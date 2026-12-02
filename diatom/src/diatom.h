@@ -406,6 +406,13 @@ typedef enum {
 	 * Sounds Off). No answer; ERROR code=bad_pop for a file it cannot read,
 	 * and then none. */
 	DIATOM_MSG_SETPOP,
+	/* The launcher wants the battery save on the card now (the lid's sleep,
+	 * which is about to freeze this process), and Diatom answers FLUSHED
+	 * once it is written. Unlike the flush on the way out, this one writes
+	 * even when the SRAM looks unchanged: the game may have saved in the
+	 * second before the close, and a queued write of the same bytes may still
+	 * be in the writer's hands. No other answer. */
+	DIATOM_MSG_FLUSH,
 	/* The launcher went away - or was displaced by a newer one, which means
 	 * the same thing. The game keeps running. */
 	DIATOM_MSG_HANGUP
@@ -693,6 +700,10 @@ void diatom_proto_emit_fatal(const char *line);
 bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path);
 void diatom_save_tick(void);       /* once per frame; may schedule a write */
 void diatom_save_flush(void);      /* synchronous; exit and signal paths */
+/* The lid's `FLUSH`: the SRAM written now and answered only once it is on
+ * the card, even when it looks unchanged - the writer's queued copy may be
+ * older, and the kernel is about to freeze this process. */
+void diatom_save_flush_force(void);
 void diatom_save_shutdown(void);
 bool diatom_state_save(diatom_core *c, const char *path);
 bool diatom_state_load(diatom_core *c, const char *path);
