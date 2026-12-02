@@ -3,7 +3,8 @@ CHECKS += check-resident
 #| made-up Diatom on a socket of its own: SETPLAYER2's answer read while paused with the picture on
 #| the way noted, a resume the core refused (REFUSED) on the way kept for the launcher, once, in a
 #| reader or the wait loop, a game's EXIT before the answer left for the wait loop (which then ends the game)
-#| rather than eaten, and no answer after the time given (needs SDL2); MP4 behind a running game
+#| rather than eaten, and no answer after the time given (needs SDL2); the lid's
+#| save flush answered (FLUSH / FLUSHED, so a close can sleep knowing the SRAM is on the card); MP4 behind a running game
 #| told each step of its volume boost as its LEVEL line is read, before the pause or the end, and
 #| never a line from before Diatom took the launcher's cells; two screenshots in a running game
 #| each heard as it is taken (HOTKEY key=shot, for its shutter, once a shot) and the first again as
