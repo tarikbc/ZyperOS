@@ -278,6 +278,24 @@ static bool g_lock_asked;                /* MENU's Lock Screen, for mp4_menu */
 
 void mp4_ask_lock(void) { g_lock_asked = true; }
 
+/* The lid, closed while MP4 plays (src/lid.h): the same lock, asked by
+ * plat_lid_poll. Taken by the next MP4 screen's mp4_keys, or by the shelf
+ * (src/main.c) when one of MP4's screens is not what the player is looking
+ * at. The sound goes on either way. */
+static bool g_lid_lock;
+
+void mp4_ask_lid_lock(void) { g_lid_lock = true; }
+
+bool mp4_lid_lock_take(void)
+{
+	bool asked = g_lid_lock;
+
+	g_lid_lock = false;
+	/* The request is the lid's, so it is live only while the lid is shut: an
+	 * open the screen never got to is a request that came and went. */
+	return asked && plat_lid_event() == LID_CLOSED;
+}
+
 /* QUIT: MP4's MENU, its last row or X on any row, as the in-game menu's Quit
  * and its X (2026-11-18). MP4 closes as SELECT closes it - MP4_CLOSE up
  * through every screen of it to mp4_shelf_screen, which puts back what it
@@ -436,11 +454,14 @@ bool mp4_keys(app *a)
 static bool keys_lock(app *a)
 {
 	in_state *in = &a->in;
+	bool lid = mp4_lid_lock_take();
 
 	levels_keys(in, BOOST_OPEN);
-	if (in->pressed[IN_X] || g_mp4_said == MP4C_LOCK) {
+	if (in->pressed[IN_X] || g_mp4_said == MP4C_LOCK || lid) {
 		if (lock_allowed()) { uisound_play(DS_SOUND_ACCEPT); return true; }
-		uisound_play(DS_SOUND_DENY);       /* nothing playing to lock over */
+		/* A lid close that cannot lock is not the player's press: nothing
+		 * is said for it. */
+		if (!lid) uisound_play(DS_SOUND_DENY);       /* nothing playing to lock over */
 	}
 	return false;
 }
