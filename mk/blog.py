@@ -16,13 +16,15 @@ the page's address, https://zyperos.com/blog/<slug>/. The keys:
     crumb        optional: a shorter name for the breadcrumb
     related      optional: up to three slugs for Read next, comma-separated
     weight       optional: lower comes first among posts of the same day (50)
+    device       optional: the handheld a guide is for, an id in site/devices.json
+                 (pixel2); its side box points to that handheld's install guide
 
 In the article, the first paragraph is the lead, and the ZyperOS box goes
 after it. Every <h2> is a line in On this page. An <img src="/img/NAME.png">
 is a screenshot from res/readme/, light theme only, copied beside the page,
 with its size filled in. In a table cell, [yes: what it has], [no: what it
-lacks] and [unk] become the landing page's tick, cross and dash, the words
-as the mark's tooltip. Comparison posts end with a Sources section.
+lacks] and [unk] (or [unk: why]) become the landing page's tick, cross and
+dash, the words as the mark's tooltip. Comparison posts end with a Sources section.
 First-party guides can explain the product without a research section.
 A post written ahead of the release it describes waits in site/blog/drafts/,
 which nothing here reads; it goes live when it moves up to site/blog/ with
@@ -64,9 +66,9 @@ AUTHOR = {"@type": "Person", "@id": SITE + "/#tarik", "name": "Tarik Caramanico"
 TOPICS = {"compare": ("Comparison", "Comparisons"), "guide": ("Guide", "Guides"), "story": ("Story", "Stories")}
 REQUIRED = ("title", "description", "summary", "topic", "published", "updated", "image", "image_alt")
 TITLE_MAX, DESC_MAX = 60, 155
-INDEX_TITLE = "GKD Pixel 2 Guides and Comparisons | ZyperOS Blog"
-INDEX_DESC = ("Guides and firmware comparisons for the GKD Pixel 2: installing, Wi-Fi, adding games, "
-              "PortMaster, box art, and how ZyperOS compares.")
+INDEX_TITLE = "GKD Pixel 2 and R36S Guides and Comparisons | ZyperOS Blog"
+INDEX_DESC = ("Guides and firmware comparisons for the GKD Pixel 2, and installing on the R36S: Wi-Fi, "
+              "adding games, PortMaster, box art, and how ZyperOS compares.")
 
 TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>'
@@ -129,6 +131,8 @@ def parse(path):
         raise Fail("%s: the description has %d characters, %d at most" % (path.name, len(meta["description"]), DESC_MAX))
     if not (SHOTS / (meta["image"] + ".png")).is_file():
         raise Fail("%s: no res/readme/%s.png" % (path.name, meta["image"]))
+    if meta.get("device") and meta["device"] not in INSTALL:
+        raise Fail("%s: device %s has no install guide in INSTALL" % (path.name, meta["device"]))
     meta["slug"] = path.stem
     meta["url"] = "%s/blog/%s/" % (SITE, path.stem)
     meta["weight"] = int(meta.get("weight", "50"))
@@ -153,8 +157,9 @@ def load_posts():
 
 def mark(kind, words):
     if kind == "unk":
+        words = words or UNKNOWN
         return ('<span class="ic unk" tabindex="0" role="img" aria-label="Unknown. %s" data-tip="%s">–</span>'
-                % (UNKNOWN, UNKNOWN))
+                % (words, words))
     words = words or ("Yes" if kind == "yes" else "No")
     return ('<span class="ic %s" tabindex="0" role="img" aria-label="%s. %s" data-tip="%s">%s</span>'
             % (kind, "Yes" if kind == "yes" else "No", words, words, TICK if kind == "yes" else CROSS))
@@ -328,9 +333,24 @@ ZBOX = """<aside class="zbox" aria-label="ZyperOS guides">
 ZMINI = """<div class="zmini">
   <img src="/img/zyper.svg" width="56" height="59" alt="">
   <b>ZyperOS</b>
-  <p>Ready to start? Install ZyperOS on your Pixel 2.</p>
-  <a class="btn go" href="/blog/install-custom-firmware-gkd-pixel-2/#installing-zyperos">Installation guide</a>
+  <p>Ready to start? Install ZyperOS on your {short}.</p>
+  <a class="btn go" href="/blog/{install}">Installation guide</a>
 </div>"""
+
+# Each handheld's install guide, for the side box of a post with that device
+INSTALL = {"pixel2": "install-custom-firmware-gkd-pixel-2/#installing-zyperos",
+           "r36s": "install-custom-firmware-r36s/#write-zyperos-to-the-card"}
+
+
+def handhelds():
+    """site/devices.json's handhelds that a release carries: {id: (name, short)}."""
+    data = json.loads((ROOT / "site" / "devices.json").read_text(encoding="utf-8"))
+    return {d["id"]: (d["name"], d["short"]) for d in data["devices"] if not d.get("test")}
+
+
+def zmini(post):
+    device = post.get("device") or "pixel2"
+    return ZMINI.format(short=esc(handhelds()[device][1]), install=INSTALL[device])
 
 
 def related_for(post, posts):
@@ -371,7 +391,8 @@ def render_post(post, posts, assets, used):
          "inLanguage": "en", "articleSection": label, "wordCount": words(body),
          "isPartOf": {"@type": "Blog", "@id": SITE + "/blog/#blog", "name": "ZyperOS Blog", "url": SITE + "/blog/"},
          "about": {"@type": "SoftwareApplication", "@id": SITE + "/#software", "name": "ZyperOS",
-                   "operatingSystem": "GKD Pixel 2", "applicationCategory": "GameApplication"}},
+                   "operatingSystem": ", ".join(n for n, _ in handhelds().values()),
+                   "applicationCategory": "GameApplication"}},
         crumb_graph([("ZyperOS", SITE + "/"), ("Blog", SITE + "/blog/"), (crumb, post["url"])]),
     ]
     extra = ('<meta property="article:published_time" content="%s">\n'
@@ -406,7 +427,7 @@ def render_post(post, posts, assets, used):
 </main>
 """.format(crumb=esc(crumb), label=label, title=esc(post["title"]), when=when, mins=minutes,
            lead=lead.group(1).strip(), zbox=ZBOX if post["topic"] == "compare" else "",
-           toc=toc_items, rest=rest, rel=rel, zmini="" if post["topic"] == "story" else ZMINI)
+           toc=toc_items, rest=rest, rel=rel, zmini="" if post["topic"] == "story" else zmini(post))
     return page + footer()
 
 
@@ -435,8 +456,8 @@ def render_index(posts, assets):
     page += nav()
     page += """<main class="in">
   <header class="blog-head">
-    <h1>Guides and comparisons for the GKD Pixel 2</h1>
-    <p class="soft">How to set up the GKD Pixel 2, and how ZyperOS compares with the other systems for it, with a source for every claim about them.</p>
+    <h1>Guides and comparisons for the GKD Pixel 2 and the R36S</h1>
+    <p class="soft">How to set up the GKD Pixel 2 and the R36S, and how ZyperOS compares with the other systems for the Pixel 2, with a source for every claim about them.</p>
     <div class="chips" role="group" aria-label="Show" hidden>{chips}</div>
   </header>
   <ul class="cards">
@@ -494,7 +515,7 @@ def llms_order(posts):
 
 
 def llms_section(posts):
-    out = ["", "## Blog", "- [Blog index](%s/blog/): guides and comparisons for the GKD Pixel 2." % SITE]
+    out = ["", "## Blog", "- [Blog index](%s/blog/): guides and comparisons for the GKD Pixel 2, and installing on the R36S." % SITE]
     for p in llms_order(posts):
         out.append("- [%s](%s): %s" % (p["title"], p["url"], p["summary"]))
     return "\n".join(out) + "\n"
@@ -602,9 +623,9 @@ def plain(body):
     """A post's article as llms-full.txt has it: a mark as its words (Yes,
     No or Unknown, its tooltip after it), then PlainText."""
     def mark(m):
-        if m.group(1) == "unk":
-            return "Unknown"
         words = (m.group(2) or "").strip()
+        if m.group(1) == "unk":
+            return "Unknown" + (" (%s)" % words if words else "")
         return ("Yes" if m.group(1) == "yes" else "No") + (" (%s)" % words if words else "")
     t = PlainText()
     t.feed(re.sub(r"\[(yes|no|unk)(?::\s*([^\]]*))?\]", mark, body))

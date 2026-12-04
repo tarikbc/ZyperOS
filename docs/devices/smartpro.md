@@ -16,19 +16,48 @@ A release is published only with a `Tested on smartpro:` line in its notes
 
 ## What the Smart Pro has
 
-Each line is a feature on the Smart Pro as main has it; the work that adds
-the rest updates this list.
+Each line is a feature on the Smart Pro as 1.1.1 has it; the work that adds
+more updates this list.
 
-- Wi-Fi of its own, its own hotspot for File Transfer, and Bluetooth
-  headphones for game sound.
+- Wi-Fi of its own, and Bluetooth headphones for game sound.
 - Its 1280x720 panel, mounted turned, filled in 16:9; both sticks reach games.
+  The kernel turns each page of fb0 onto the panel with the G2D, which probes
+  before the display driver (`linux/patches/0005-The-G2D-probes-before-the-display-driver.patch`
+  and the `g2d@06480000` node); without it the kernel hangs at fb_init.
+- Both halves' pads on uart3 and uart4 (the nodes and their serial3 and
+  serial4 aliases), which sppad reads as one gamepad.
 - The GPU systems (Dreamcast, NAOMI, Atomiswave, Nintendo 64, PSP, Saturn),
   the old-screen shaders, Screen Colors and Night Mode, as on the Brick.
 - The Brick's closed files (graphics and Wi-Fi), from ZyperOS Installer.
 - Each unit's memory timing found on its first start and kept on its card
   (below).
-- Not yet: PortMaster's ports, OpenBOR and your PICO-8, NES Player 2, the
-  Link Cable, rumble and its side lights.
+- PortMaster's ports, OpenBOR and your PICO-8 with its Shader and Border, with
+  the ports' part of the Brick's system (`zyperos/ports.config`) and
+  portkeys, zyhome and the ports' files in its payload; PortMaster gets
+  1280x720, 16:9 and two sticks (`sd/smartpro/portmaster.txt`). No port
+  needs turning: the kernel turns fb0, so `HAS_PORT_TURN` stays 0.
+- The in-game menu over a port and over your PICO-8 (MENU), and Home on
+  MENU+START held.
+- PortMaster for use without Wi-Fi, from ZyperOS Installer.
+- Left Stick as D-pad (MENU > System, under Hotkeys, On): the left stick moves
+  the d-pad in games of systems with no stick, and in your PICO-8 (its
+  mapping line names sppad's ABS_X and ABS_Y as `leftx:a0,lefty:a1`).
+- Rumble (PH3, GPIO 227, the Brick's motor path), the side lights and L2+R2's
+  battery level on its 23 LEDs (`board/smartpro/rootfs-overlay/etc/default/gauge`:
+  LED 0, the bottom centre light, then both stick rings in three runs), and
+  the low-battery cutoff at 3400 mV.
+- NES Player 2 and the Link Cable over Wi-Fi (no USB host, so no Link Cable
+  over a cable).
+- The charging screen when a charger goes in while it is off
+  (`CONFIG_TRIMUI_CHARGER_STARTS` in its U-Boot).
+- A computer sees "TrimUI Smart Pro" on the USB cable, and Developer Mode
+  reads `.userdata/smartpro/developer`.
+- The release checks its image has dropbear and dropbearkey (`IMAGE_NEEDS`
+  in `smartpro.flavor`), which USB File Transfer and Developer Mode run.
+- Not yet seen on a unit: where each group of LEDs starts in the stick rings
+  and which way it runs (one line in the gauge file), its own hotspot for
+  File Transfer and Player 2 (AP mode), the Charge Limit and the charging
+  screen.
 
 ## The DX delays
 
@@ -135,7 +164,7 @@ only. A partial scan is used but not saved, so the next start tries the saved
 values again; scanned values that fail the check too fall back to the
 configured values. One scan a start, never more.
 
-Tarik chose this (2026-12-03) of three ways: the other two were the
+I chose this of three ways: the other two were the
 configured values now with the sector cleared, so the next start scans; or,
 as boot0, one more setup with the saved values and then the configured ones.
 A scan is the only one of them that learns the unit's new window on that

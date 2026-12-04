@@ -3,12 +3,13 @@ description: Install ZyperOS custom firmware on the R36S: pick your board in Zyp
 summary: Pick your board in ZyperOS Installer, write the card, and see what works on the R36S in 1.1.1.
 crumb: Install on the R36S
 topic: guide
-published: YYYY-MM-DD
-updated: YYYY-MM-DD
+published: 2026-12-04
+updated: 2026-12-04
 image: tour-language
 image_alt: Zyper says hello at the first start, above the list of languages
 related: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 weight: 12
+device: r36s
 ---
 <p>From 1.1.1, ZyperOS runs on the R36S, the vertical handheld with two sticks and the GKD Pixel 2's chip, the RK3326. ZyperOS Installer writes it to a microSD card for your R36S's board, from macOS, Windows or Linux. The R36S has no storage of its own: it starts from the card in its slot, so the card it came with stays as it is, and putting that card back brings its own system back.</p>
 <p class="note">These steps cover <strong>ZyperOS 1.1.1</strong>, the first release for the R36S. Check your version in <strong>MENU &gt; About</strong>.</p>
@@ -67,21 +68,24 @@ weight: 12
     <tr><th scope="row">Charging</th><td>[yes] From the DC port, in the top bar and on the charging screen. The OTG port does not charge it</td></tr>
     <tr><th scope="row">Its light</th><td>[yes] One light, red or green, in <strong>MENU &gt; Side Lights</strong>: Charging Bar, Low Battery, Files and Covers, Achievements</td></tr>
     <tr><th scope="row">Memory speed</th><td>[yes] 528 MHz, the speed its own firmware uses</td></tr>
-    <tr><th scope="row">Wi-Fi</th><td>[no] None built in, and USB Wi-Fi adapters do not work on it yet</td></tr>
+    <tr><th scope="row">Wi-Fi</th><td>[yes] None built in: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot</td></tr>
     <tr><th scope="row">Bluetooth</th><td>[no] None built in</td></tr>
-    <tr><th scope="row">PortMaster's ports</th><td>[no] Not yet</td></tr>
-    <tr><th scope="row">NES Player 2</th><td>[no] Not yet</td></tr>
+    <tr><th scope="row">PortMaster's ports</th><td>[yes] With the in-game menu over a port; OpenBOR and your own PICO-8 too</td></tr>
+    <tr><th scope="row">Old-screen shaders</th><td>[yes] CRT, CRT Curved, Scanlines and LCD Grid, with their pictures in the Shader list</td></tr>
+    <tr><th scope="row">NES Player 2</th><td>[yes] On a friend's phone, over the hotspot of a USB Wi-Fi adapter. Not on a computer over the USB cable yet</td></tr>
+    <tr><th scope="row">File Transfer over USB</th><td>[no] Not yet: the USB cable does not reach a computer on the R36S. Use Wi-Fi File Transfer, or the card in a computer</td></tr>
+    <tr><th scope="row">USB tethering</th><td>[unk: Not tried on one yet] An Android phone's, with no adapter: it is there, but nobody has tried it on an R36S yet</td></tr>
     <tr><th scope="row">Link Cable</th><td>[yes] With a GKD Pixel 2, on one USB-C cable: the R36S gives the power and joins</td></tr>
     <tr><th scope="row">Rumble</th><td>[no] The R36S has none</td></tr>
     <tr><th scope="row">Charge Limit</th><td>[no] Its DC port charges through a charger ZyperOS cannot stop</td></tr>
   </tbody>
 </table>
 </div>
-<p class="meta">A tick means the R36S has it in 1.1.1, and a cross that it does not.</p>
-<p>With no network, what comes from the internet waits on the R36S: box art and video snaps from the scrapers, RetroAchievements, and System Update over Wi-Fi.</p>
+<p class="meta">A tick means the R36S has it in 1.1.1, a cross that it does not, and a dash that nobody has tried it on one yet.</p>
+<p>With no Wi-Fi adapter in, what comes from the internet waits on the R36S: box art and video snaps from the scrapers, RetroAchievements, and System Update over Wi-Fi.</p>
 
 <h2>Add your games</h2>
-<p>Put the card back in the computer. Its large partition shows up as the <strong>ZYPEROS</strong> drive. Copy games into their system folders in <code>Roms/</code>; <a href="/blog/zyperos-systems-and-folders/">the systems and folders guide</a> lists each one.</p>
+<p>Put the card back in the computer. Its large partition shows up as the <strong>ZYPEROS</strong> drive. Or, with a USB Wi-Fi adapter in the R36S, send them with <strong>MENU &gt; Wi-Fi File Transfer</strong>; File Transfer over the USB cable does not work on the R36S yet. Copy games into their system folders in <code>Roms/</code>; <a href="/blog/zyperos-systems-and-folders/">the systems and folders guide</a> lists each one.</p>
 <p>Coming from ArkOS, dArkOS or ROCKNIX? Copy each console's folder from the old card, such as <code>nes</code> or <code>psx</code>, into <code>Roms/</code> as it is. ZyperOS reads it as that system, with the covers and video snaps its scraper left (<a href="/blog/zyperos-systems-and-folders/#use-folders-from-another-system">how</a>).</p>
 <p>Windows can offer to format the card's system partitions. Choose <strong>Cancel</strong>. Those partitions contain ZyperOS and do not need formatting.</p>
 <p>To update ZyperOS later, put the card in the computer, select it in ZyperOS Installer and choose <strong>Update</strong>. This changes the system and keeps your games, music, saves and settings.</p>
