@@ -69,7 +69,7 @@ void premap_build(premap_list *out, const premap_sys *sys, int nsys,
 
 	premap_clear(out);
 	/* Recents' and Favorites' games, a system turned off the home or not:
-	 * it keeps its games there, one press from a start (Tarik, #621) */
+	 * it keeps its games there, one press from a start (#621) */
 	for (i = 0; i < nfirst; i++) {
 		const char *c = game_core(sys, nsys, &first[i]);
 

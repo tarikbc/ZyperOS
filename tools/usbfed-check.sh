@@ -1,6 +1,6 @@
 #!/bin/sh
 # A GKD Pixel 2 fed by another ZyperOS handheld's port (the Link Cable,
-# T-82, 2026-12-03): its PHY sees a computer's port there (BC1.2: SDP) and its
+# 2026-12-03): its PHY sees a computer's port there (BC1.2: SDP) and its
 # RK817 took 1.5 A, which the other one's boost drew from its battery on top
 # of its own game, and the host restarted on its RK817's undervoltage reset
 # (ON_SOURCE 0x14). A computer's port keeps its 1.5 A; the two ends tell each
@@ -47,7 +47,7 @@
 #  6. USB Drive offers the drive alone: usbdrive's export sets every
 #     configuration but c.1 aside before the drive goes in c.1 and makes
 #     them again after (src/cfgaside.c, replayed by check-usbdrive). With c.2
-#     left beside it, a Mac set configuration 2 (2026-12-03, Tarik's Pixel
+#     left beside it, a Mac set configuration 2 (2026-12-03, my Pixel
 #     2): no drive on the Mac, and the input held to 450 mA as for a handheld.
 # No Docker, no kernel, no device.
 set -u

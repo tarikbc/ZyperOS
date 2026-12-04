@@ -94,8 +94,8 @@ xfer_del xfer_delete_rule(const char *abs, const char **why);
  * directly in ROMs or in Save States (the launcher files a system's states
  * under its folder's name) whose name is a system's. The shelf looks for a
  * system's games there by that name, so the page never moves, renames or
- * deletes it (1.0.6 rc.3, Tarik: "Can we not allow moving console folders in
- * the file transfer portal?"); everything in it moves, renames and deletes as
+ * deletes it (1.0.6 rc.3: the file transfer page no longer moves console
+ * folders); everything in it moves, renames and deletes as
  * before, a person's own folders of games too. Pure. */
 bool xfer_console(const char *abs);
 

@@ -3,8 +3,8 @@
  * and the boost past their top.
  *
  * The speaker's window: its top test.7's step 15 (the Pixel 2's speaker
- * window, read from src/device/pixel2_levels.h), where Tarik heard
- * distortion begin on his V21; the Pixel 2's speaker span under it, so each
+ * window, read from src/device/pixel2_levels.h), where I heard
+ * distortion begin on my V21; the Pixel 2's speaker span under it, so each
  * press is the same number of dB; every press a step up and none bigger than
  * another by more than one raw step. The boost: four of every handheld's
  * 3 dB cells, so the top and the cells together are test.7's first cell
@@ -173,7 +173,7 @@ static void the_ceiling(void)
 	   "test.7's step 15 at full scale (%.2f dB)", top + lim_db, reg_db(test7_raw(15)));
 }
 
-/* The brightness as test.7 had it, which Tarik's V21 called good: the Pixel
+/* The brightness as test.7 had it, which looked good on my V21: the Pixel
  * 2's rungs, read from src/device/pixel2_levels.h */
 static void the_backlight(void)
 {

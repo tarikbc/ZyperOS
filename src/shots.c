@@ -3080,7 +3080,7 @@ void shot_loadstate_take(app *a)
 }
 
 /* --tour sticks: its stage's measure, at --stickcal's stage (the left
- * stick spun, by default), as Tarik's R36S-V21's sticks would make it */
+ * stick spun, by default), as my R36S-V21's sticks would make it */
 static struct { stickcal_run run; int raw[2][2]; uint32_t at; } g_shot_ts;
 
 static void shot_tour_sticks(void *ctx, SDL_Renderer *r, float x, float y, float w, float h, float op,

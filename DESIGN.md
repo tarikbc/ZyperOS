@@ -527,7 +527,7 @@ its own says why beside it.
 | **tab-move-name** | 96 | a tab's turn (L1, R1): the tab names move this far the press's way |
 | **tab-move-in** | 64 | ...and the new tab's rows come in from this far, the Controls tab's handheld with them |
 | **ctl-side** | 280 | the Controls tab's handheld column: its rows and their focus fill start this far in from the content's left |
-| **sc-side** | 192 | Screen Colors' color chart column: its six rows and their focus fill start this far in from the content's left (the design session's mock, 2026-11-16) |
+| **sc-side** | 192 | Screen Colors' color chart column: its six rows and their focus fill start this far in from the content's left (the design mock, 2026-11-16) |
 | **ctl-device-x** | 99 | the handheld's middle from the content's left: half the Pixel 2's drawing at its tab pose, so its left edge is on the heading rule's left end |
 | **ctl-device-y** | 458 | the handheld's middle on the screen: one place on every tab and page that has it, as their panel is as tall as the screen allows (the mock's, 2026-11-13) |
 | **hud-band** | 152 | On-Screen Stats' band: the screen's strip where the line goes, the line at Far (48) under the level bar (94 + 49) and at the foot; on the grid, 95 whole pixels on the Pixel 2 (150 until 1.0.6) |
@@ -638,9 +638,9 @@ pill. A pill is only ever a pill: the bar, button glyphs, chips.
   accent, and a grey frame lets the focused row be the brightest thing on
   the panel. A system's menu says which system it is in its heading; its
   heading rule is **edge** and its light in Salt & Pepper the neutral one,
-  as every menu's. Tarik's for 1.0.6 rc.2: "why the line below the header
-  in the menu varies with the system? can we not do that?", and the light
-  the same for all systems too, "yeah".)*
+  as every menu's. My call for 1.0.6 rc.2: the line under the header no
+  longer changes with the system, and the light is the same for every
+  system too.)*
 - Covers keep their own corners (square for album covers, as now).
 
 ---
@@ -781,8 +781,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
   the player's rung if it is under the floor already) while files are on
   their way, so a transfer can still be
   watched. A press, a browser arriving or files starting light it fully;
-  a press that lights it does nothing else, POWER's too. *(Tarik,
-  2026-11-10.)*
+  a press that lights it does nothing else, POWER's too. *(2026-11-10.)*
 - **Menus now open and close.** A panel opens in **move** (out): from 96% to
   full size and from clear to opaque, with its scrim fading in over the same
   time; it closes in **exit** (in), back the same way. The focus fill glides
@@ -848,8 +847,8 @@ game, its menu included, and while MP4 plays, they are not heard on a
 headset, and on one every tick comes after the headset's own delay. The
 volume keys set them there as the rest, through the headset's own volume,
 and the Brick's mute switch cuts them there too, the launcher's mix ramping
-to silence and back over 10 ms. *(Tarik, 2026-11-30: "let's have sounds on
-bluetooth. delay is negligible", after a tester heard games but no menu
+to silence and back over 10 ms. *(2026-11-30: sounds on Bluetooth too,
+since the delay is negligible, after a tester heard games but no menu
 music and no menu sounds on a headset, on a Smart Pro and a Brick. Until
 then they were off on a headset, this document's call, for its delay and
 its one player at a time.)* They follow Audio Channels: mono on one side
@@ -1287,11 +1286,10 @@ Video Snaps, Menu Music:
   is **preview-col-w** (336) units, narrower where the choices run long, to
   **preview-col-min** (200), so every choice keeps its words; the list is as wide as the column and its
   longest choice need (`menu_pick_hover`, src/menu_pick.h).
-- **What the cursor shows** (Tarik's: "When choosing the options,
-  actually show how it would look like as we hover through"; `src/ds/
-  hover.h`, section 15). A list whose choice can be seen or heard shows the
-  one under the cursor from the frame the cursor reaches it, before A takes
-  it; B, MENU or POWER put back what is kept, and nothing is saved until A.
+- **What the cursor shows** (`src/ds/hover.h`, section 15). A list whose
+  choice can be seen or heard shows the one under the cursor from the frame
+  the cursor reaches it, before A takes it; B, MENU or POWER put back what
+  is kept, and nothing is saved until A.
   The tick stays on the kept choice, and the list's width with it. Four
   kinds, by what the choice changes:
   - *On the whole screen*: Appearance (the theme Light, Dark or Auto gives
@@ -1372,8 +1370,8 @@ Video Snaps, Menu Music:
   now and then shows the frame before again, the ball stopping for one,
   its two places ringed in the accent - one refresh in four here, one in
   about 170 on the Pixel 2, so it can be seen at all. Under it, what each
-  does in a sentence. *(Tarik's for 1.0.6 rc.2: "improve the timing screen
-  to explain/demonstrate that".)* **Super Game Boy**'s two open their list
+  does in a sentence. *(1.0.6 rc.2: the timing screen explains and shows
+  it.)* **Super Game Boy**'s two open their list
   the same way, a picture of each (11.58).
 - **Left and Right step every row**, as before, and show the change at
   once, so a look before choosing is one press away. A scale (minutes,
@@ -1425,9 +1423,8 @@ slot that comes to n). Both triangles show on such a list, since there is
 always more.
 
 **A question with two answers** *(my picks in the confirm panels lab,
-2026-11-22, `~/Documents/ZyperOS/labs/confirm-panels-lab.html`: "Our UI has
-to be flawless and consistent")*. Every question the launcher asks with two
-answers is one panel, 42 of them in one table (`src/confirmq.h`): Delete
+2026-11-22: the UI has to be flawless and consistent)*. Every question the
+launcher asks with two answers is one panel, 42 of them in one table (`src/confirmq.h`): Delete
 Game, Wi-Fi's and Bluetooth's Forget, Storage's, Downloads', Reset, the USB
 offer, Update Channel's Switch to Test. A
 question with three answers or more stays as it is (11.18, 11.36).
@@ -1544,7 +1541,7 @@ or a paired headset (Bluetooth) asks first, a question with two answers
 it and will lose the network." on the one the handheld is on), or **Forget
 Headset**, "Forget WH-1000XM4? Pair it again to use it.", Cancel and
 **Forget**, the cursor on Cancel, Forget in **warning**. *(Bluetooth's forgot
-at once until 1.1.0; Tarik's, 2026-11-23, after the confirm panels lab
+at once until 1.1.0; my call, 2026-11-23, after the confirm panels lab
 listed it: it asks as Wi-Fi's does.)*
 
 **A headset's sound follows the Bluetooth screen.** A headset connected
@@ -1669,22 +1666,21 @@ name. Moving between those two rungs blinks one frame at the floor: the
 PX30 loads its table with the table off. A rung kept before 1.0.6 moved once
 to the new rung nearest its light. The player's Screen Colors (11.42) go in
 the same table, on every rung. *(Discord, 1.0.6: "one or two dimmer
-steps"; Tarik, 2026-11-15, after a 20 kHz backlight went black under 17.)*
+steps"; 2026-11-15, after a 20 kHz backlight went black under 17.)*
 
 On the R36S (src/device/r36s_levels.h) the twenty volume steps are the
 Pixel 2's 1.8 dB a press, but under a lower top: its speaker plays on the
 codec's headphone output through an amplifier of its own, louder for the
 same value than the Pixel 2's. Step 20 is attenuation 24 (-9 dB), the step
-15 of the Pixel 2's window where distortion began on Tarik's R36S, and step
+15 of the Pixel 2's window where distortion began on my R36S, and step
 1 is 34 dB under it. Its volume boost has four cells, not six, so the top
 and every cell reach exactly the old window's first cell past 20 (+3 dB)
 and no further. On the jack the steps are the Pixel 2's EarPods window with
 its top at -6.75 dB, the stock firmware's own ceiling on that register,
-which no R36S step passes. Its brightness is the Pixel 2's rungs. *(Tarik,
-2026-11-30, on his R36S V21: "i started seeing distortions on level 15. so i
-would have regular volume go up to the 15 db level, and boost go up to what
-we have in 21"; "brightness looks good". moroboshi69 on his V21 put the
-safe top lower, at step 10.)*
+which no R36S step passes. Its brightness is the Pixel 2's rungs. *(My
+R36S V21, 2026-11-30: distortion began at step 15, so the volume tops out
+there and the boost goes up to the old step 21; the brightness looked
+good. moroboshi69 on his V21 put the safe top lower, at step 10.)*
 
 **The boost past the top** (src/boost.h, src/levels.c). Some films and
 games are quiet even at volume 20, and the top rung of brightness is already
@@ -1737,10 +1733,10 @@ starts at the top without it.
   voice at full about 3.5, 4.5 and 5.7 (1.6), a loud film about 8.5, 11 and
   14.5 (6.4); a sine at -12 dB of full scale comes out with about 3%, 11%
   and 32% THD+N, nothing at cells 1 to 3; a held note moves the compressor
-  under 0.2 dB (`check-eqdsp`). *(Tarik, 2026-11-20, on 1.1.0-rc.8, of a
-  loud PICO-8 cart the limiter left only flatter: "Yes, compress harder";
-  his pick: "compressing harder only in the top cells, so cells 1 to 3 sound
-  as clean as now, and cells 4 to 6 trade some cleanness for loudness.")*
+  under 0.2 dB (`check-eqdsp`). *(2026-11-20, on 1.1.0-rc.8, of a loud
+  PICO-8 cart the limiter left only flatter: compress harder, but only in
+  the top cells; my pick: cells 1 to 3 sound as clean as before, and cells
+  4 to 6 trade some cleanness for loudness.)*
   It opens in MP4 (MP4, told with a GAIN line), in a game (Diatom) and
   over a port (the zyperos-eq plugin, now in every port's chain, the gain in
   the shared file that portkeys writes during the port). Over your PICO-8
@@ -1794,8 +1790,8 @@ what it holds, centered, as tall and as high as the bar: the mark's 84 (the
 room the steps start after), the word, and the bar's own 30 at the end
 (src/osdbar.c's osdbar_pill_w). Over a Diatom game, which has no font for
 the word, the same rule leaves the crossed speaker in an 84-wide pill that
-hugs it, from the launcher's SETMUTE. *(Tarik, 2026-11-26, on the first
-shots: the muted pill "too wide".)* The switch flipped while the bar is up
+hugs it, from the launcher's SETMUTE. *(2026-11-26, on the first shots:
+the muted pill was too wide.)* The switch flipped while the bar is up
 replaces it whole on the next frame, the word measured before the pill is
 painted: its width is what it holds, not a level, so it does not slide as
 the level's mark does. The level still moves under it, as it did.
@@ -2662,8 +2658,8 @@ Every page uses the standard menu panel and one measured width. The **meta**
 sits at the right of the panel's heading, with space reserved around the
 centered title. No page text floats over the shelf. No row changes a
 setting. Host shots: `--about 0` to `5`, and `--about-scroll F` (0 to 1) for the name's page or the thanks scrolled F of the way down. *(I picked Details, then asked
-to put its page information inside the panel, 2026-11-04. On 2026-11-06 he
-asked for the page on the name, a tribute to his dog, and a thank-you page to
+to put its page information inside the panel, 2026-11-04. On 2026-11-06 I
+asked for the page on the name, a tribute to my dog, and a thank-you page to
 the open-source work ZyperOS is built on. On 2026-11-07 I asked for it to stop scrolling by itself, so I can scroll it. On 2026-11-16 I asked for the thanks to be one page that scrolls, like the name's, so I can thank those who help me with other handhelds there. On 2026-11-28 I asked for a helper's handhelds to go on to a second line rather than be cut or shortened, and for a thank-you page with the Discord's QR code and a page of its own for an honest, optional tip with its own, one code a page.)*
 
 Storage is the mounted card's filesystem in decimal GB. Free is the available
@@ -3126,7 +3122,7 @@ when Wi-Fi is back." Every state's words are
 in tools/sysupdate-check.c. *(My picks in the update lab, 2026-11-05:
 its own row, the full page, once a day on Wi-Fi.)*
 
-**Update Channel** *(Tarik's, 2026-11-30, asked for on the
+**Update Channel** *(My call, 2026-11-30, asked for on the
 Discord: "like if I want the latest stable or this nightly version")*. A
 MENU row in System right under System Update, and only with it (a card with
 the update program): **Update Channel**, its value **Stable**, as it ships,
@@ -3176,7 +3172,7 @@ is lit, never over a game; a wall charger is never asked. Where usbrole
 says which host configured the gadget (fed=, src/usbpower.h), asked once a
 computer has, and never for another ZyperOS handheld that powers this one
 (the Link Cable's power, its kernel's "Fed by a handheld" configuration,
-2026-12-03, T-82): its menus stay open. Developer (SSH)
+2026-12-03, #627): its menus stay open. Developer (SSH)
 answers with a one-line message (11.8): "Developer link on. Unplug to end
 it." Opens and closes as every panel does (8.2). A host shot:
 `--shot out.png --usb-ask [N]`, tile N focused. *(My picks in the USB
@@ -3519,10 +3515,9 @@ the copy's line, which its init ends with the card's `.userdata/<device>/languag
 (11.21), else English: a new card, which has no language yet, says it in
 English, and the first start's first step asks.
 
-**Slower than usual** *(Tarik, 2026-11-23: "let's have the boot screen have a
-message when it's taking too long and maybe something that can help us debug
-if users ever see it"; his picks in the boot notice lab, 2026-11-24,
-`~/Documents/ZyperOS/labs/boot-notice-lab.html`, https://claude.ai/artifact/5oDVrw8dKG4dJd53yJ7Eud)*.
+**Slower than usual** *(2026-11-23: the boot screen says so when a start
+takes too long, with something that helps debug it if players ever see it;
+my picks in the boot notice lab, 2026-11-24)*.
 A start reaches the home in 1.4 to 2 s on a Pixel 2 (its kernel's log, seven
 starts) and about 2.2 s on a Brick; one that does not says so, over the
 animation, in the theme and the language of the copy's line, in two steps:
@@ -3546,7 +3541,7 @@ animation, in the theme and the language of the copy's line, in two steps:
   the first line and the help coming down 14 as they do, the step in place.
   A step that follows another is simply the next.
 
-*(Tarik's pick put the help under the step at the foot. Measured on the frames
+*(My pick put the help under the step at the foot. Measured on the frames
 and the drawn lines: the animation is from 157 to 658 on every handheld, and a
 Chinese or Japanese letter at meta reaches 35 units over its baseline and 11
 under, so two lines under the wordmark either touch it or pass the screen's
@@ -3577,8 +3572,8 @@ new.
   frame 15 s at the most; now as long as the start takes, half an hour at
   the most. The R36S's splash is the Pixel 2's, at the same scale.
 
-**Checking the card** *(Tarik, 2026-11-29: his Pixel 2 sat on "Checking the
-card · C3" after a crash and he took it for stuck; one player's check of
+**Checking the card** *(2026-11-29: my Pixel 2 sat on "Checking the
+card · C3" after a crash and I took it for stuck; one player's check of
 141,000 files took 237 s)*. The card's check (C3) after a power-off that was
 not clean prints nothing as it goes, so its screen shows that it moves, from
 the step's 5 s, over Zyper where a slow start's two lines are:
@@ -3724,7 +3719,7 @@ within 5 minutes of the last time. No sound: the slow-down is nothing the
 player did.
 
 On the home and the shelves Zyper says it himself *(My pick, "Zyper's
-bubble", with his note: a thermometer in it too)*: 220 tall, his middle at
+bubble", with my note: a thermometer in it too)*: 220 tall, his middle at
 (200, 632), he comes up from under the bottom edge in **move**, hopping and
 panting - a dog cools off that way - and as he lands his bubble comes in
 beside him in **quick**, sliding up 6: the tutorial's bubble (11.10),
@@ -3785,12 +3780,12 @@ and the launcher powers off under the device's empty voltage whatever the
 level says (src/battempty.h).
 
 ### 11.25 Charging while off
-The screen of a handheld that is off and on a charger *(2026-11-06:
-"Can we have a charging screen as well for when the pixel is off but
-charging? With info like charging speed, eta"; his picks in the charging lab,
+The screen of a handheld that is off and on a charger *(2026-11-06: a
+charging screen for a Pixel that is off but charging, with the charging
+speed and the time left; my picks in the charging lab,
 docs/design/mock/charging-lab.html: Zyper asleep over the numbers, the speed
-too, lit 10 seconds, hold POWER to start - with his note, "tell to press and
-hold like we do on the unlock screen" - and the power-off on a charger going
+too, lit 10 seconds, hold POWER to start - with my note, to say press and
+hold as the unlock screen does - and the power-off on a charger going
 to it)*. Two ways in. A charger plugged into a Pixel 2 that is off wakes it:
 plastron's bootloader starts it with `zycharge=1` on the kernel's line
 instead of turning it straight off again, and this is the launcher's first
@@ -3821,9 +3816,8 @@ for its first 30 seconds, "Almost full", "Fully charged"); and at the foot
 
 Lit for **hold-charge-lit** from the last button, then dark, the side lights
 showing the charge; any button lights it again. POWER held for
-**hold-power**, one second, the same as Power Button's Hold (11.47; Tarik,
-1.0.6: "Can we have the hold power to turn on on charging screen also be one
-second?"), starts ZyperOS: a start the charger made goes on, and a
+**hold-power**, one second, the same as Power Button's Hold (11.47; since
+1.0.6), starts ZyperOS: a start the charger made goes on, and a
 power-off on a charger starts afresh, back into a game as any start goes. The
 cable out: "Unplugged" for **hold-short**, the screen dims to the ground and
 the handheld turns off; the cable back while it dims, or in the 5 s after
@@ -3885,7 +3879,7 @@ lit screen, is a full charge this time only: the hint says "Charging to 100%
 this time" in its place, the time goes to full, and the saved limit is back
 when the cable comes out or the battery is full (a file in /tmp, so a
 restart ends it too). A Y that lights a dark screen only lights it.
-*(Tarik, 2026-11-11: until then it was "Hold (A) for a full charge", and only
+*(2026-11-11: until then it was "Hold (A) for a full charge", and only
 once held at the limit.)* A battery charged full before the limit was set is
 held at 100%: the screen says "Charged" and "Fully charged" as any full one,
 with the plug, and offers no full charge. The corner's battery has
@@ -3894,7 +3888,7 @@ the plug while it is held, everywhere.
 ### 11.27 Side lights
 
 My picks in the side lights lab (`docs/design/mock/side-lights-lab.html`,
-2026-11-06), after he asked whether the lights could be lit one by one for
+2026-11-06), after I asked whether the lights could be lit one by one for
 more modes. The GKD Pixel 2's four lights under POWER, bottom to top: the
 bottom one red or green (both at once read as yellow on the device, as I
 saw it 2026-11-06), then three green. Each is on
@@ -4232,10 +4226,10 @@ systems with Release Date, a letter with A to Z.
 
 ZyperOS speaks **English**, **简体中文**, **Español**, **Português
 (Brasil)**, **Français**, **Deutsch**, **日本語** and **Italiano** *(
-2026-11-07: "the most famous 5 languages, including portuguese", his picks
-in the languages lab, docs/design/mock/languages-lab.html; then "add german,
-italian, and japanese")*: in that order wherever they are listed, the five
-by how many speak them and the three he added after them, each named in its
+2026-11-07: the five most spoken languages, Portuguese among them, my picks
+in the languages lab, docs/design/mock/languages-lab.html; then German,
+Italian and Japanese)*: in that order wherever they are listed, the five
+by how many speak them and the three I added after them, each named in its
 own words. Hindi and Arabic would need a text shaper and right to left.
 Every word a player reads comes from one table,
 `res/strings/`, a block a string and a line a language, in the terms of
@@ -4297,7 +4291,7 @@ keeps its saves in them. A folder another port on the shelf names stays.
 PortMaster itself, which every port runs on, never goes: "PortMaster runs
 every port. It stays."; nor does a port nothing names a folder for:
 "Nothing says which folders are Mystery's. It stays." Both are said before
-anything is asked. *(2026-11-08, from Tarik's Pixel 2: Storage showed each
+anything is asked. *(2026-11-08, from my Pixel 2: Storage showed each
 port as its script alone, and deleting one from there left its folders.
 Ports had had no Delete Game, since nothing had said what was a port's.)*
 
@@ -4423,10 +4417,10 @@ City") or by its name: "Its script is not on the card, so the shelf cannot
 start it." A on it asks before its folder goes; PortMaster's folder is never
 one. On every system's page a last row, **Other Files**, holds what no game
 on it owns (art of games gone, a loose file), so the rows come to the
-system's whole. *(2026-11-08, from Tarik's Pixel 2.)*
+system's whole. *(2026-11-08, from my Pixel 2.)*
 
 **A media folder's page**: A on Music, Videos or Audiobooks *(2026-11-08:
-"why can't I explore videos/songs in storage?")*. Its name as the heading,
+Storage had no way into the videos and songs)*. Its name as the heading,
 its folder picture from the File Transfer page at the left (the first of its
 two frames), its size in **title** and its songs, videos or books at the
 right, and the bar its share of the card. Its rows are what MP4's shelf calls
@@ -4894,8 +4888,8 @@ The question the shelf asks when something on the Pixel 2's USB port wants
 power and gives none (plastron's usbrole, src/usbpower.h), 2026-11-10: a
 USB accessory (headphones, a Wi-Fi adapter, a keyboard), a computer
 whose port took the sink side, or a phone, which the handheld cannot tell
-apart without powering it. A list since 2026-11-13 (Tarik: "improve the
-what did you plug in screen design"; three tiles 272 wide left USB
+apart without powering it. A list since 2026-11-13 (a better design for
+the What did you plug in screen; three tiles 272 wide left USB
 Accessory's examples three lines and the other two none): heading **What
 did you plug in?** over its rule, then three rows the panel's width (the
 screen's insets), as a phone's "Use USB for" is, each **raised**
@@ -4925,7 +4919,7 @@ press answers at once, POWER always. Its button hints show from the half
 second, their room kept.
 
 **Phone.** A phone takes the side that waits for power at every plug: its
-port prefers it, where a computer's takes either at random (Tarik, an iPhone
+port prefers it, where a computer's takes either at random (an iPhone
 and an Android phone, 2026-11-13: Computer, then the replug message, again
 and again, for good). The handheld has no Type-C controller and no USB Power
 Delivery, so it cannot ask the phone to swap, and on a USB-C to USB-C cable
@@ -5413,7 +5407,7 @@ turning View moves only the middle:
 
 Host shots: `shelf-list-snap` (the test picture, the details up) and
 `shelf-list-rest` (`--band F`, the details F of the way down), with
-tools/i18n-shots.py. The lab: ~/Documents/ZyperOS/labs/list-view-lab.html.
+tools/i18n-shots.py. The lab: the list view lab.
 
 *(2026-11-12: I wanted my folders in a system kept on the shelf, with
 their own look in the pixel style, and a list to switch to from MENU. Host
@@ -5588,10 +5582,9 @@ the list itself: the theme's ground and three of the shelf's small pixel
 folders, the middle one at three units a cell and the two beside it at two
 and faded, as the shelf's are, in the color under the cursor, or System
 Colors' three systems (the shelf's in the middle). B, MENU or POWER put back
-the look as it was; A keeps the one chosen. *(Tarik's for 1.0.6 rc.2: "Can
-we have the theme accent preview on hover? same for all other theme
-options"; Folder Color for rc.3: "What sets the folders colors? can we
-customize them in theme to be per system or a custom color for all?")*
+the look as it was; A keeps the one chosen. *(1.0.6 rc.2: the theme's
+accent and its other options show on hover; Folder Color for rc.3: the
+folders' color set in the theme, per system or one color for all.)*
 
 **Appearance** is Light, Dark or Auto, three, so A opens their list, each
 with what it does under it (Light and Dark day and night; Auto dark in Night
@@ -5641,9 +5634,9 @@ under the chart; A keeps it, B puts back what was set, and a look under
 the cursor never reaches Diatom or portkeys. Screenshots and the pictures
 of save states never show the colors, being taken before the table; nor do
 the boot splash's first second and USB Drive's screen. *(Asked for on the
-Discord; the first page approved by Tarik, 2026-11-16, "All approved"; the
-second, with "more options and granularity", negative numbers and a
-preview on hover, approved the same day.)*
+Discord; the first page approved 2026-11-16; the second, with more
+options and finer steps, negative numbers and a preview on hover,
+approved the same day.)*
 
 **Screen Colors in a game** (1.1.0). The in-game menu's Display tab (11.28)
 has a **Screen Colors** row where the display has a table, after the game's
@@ -5690,9 +5683,9 @@ display at once, and By Hours turns at the hour in games and ports too:
 one frame's blink, as any table load, and no fade, whose every step would
 blink. Night Mode never changes the theme (Appearance's Auto does, by the
 same hours), and the Look list has no Night
-look. *(Tarik's move from Screen Colors' Night look and Appearance's Auto,
-approved on the sheet 2026-11-16; one row and its page for 1.0.6 rc.2, his:
-"Can the night mode settings be all in night mode row".)*
+look. *(My move from Screen Colors' Night look and Appearance's Auto,
+approved on the sheet 2026-11-16; one row and its page for 1.0.6 rc.2, all
+of Night Mode's settings in Night Mode's row.)*
 
 ### 11.43 Player 2
 A friend plays an NES game's second controller in a browser, with nothing
@@ -5968,8 +5961,8 @@ over the menu (src/achtab.h, src/achtab_screen.h).
 - **No list**: a sentence where the list would be, **menu** **text-soft**,
   filled across the list's width onto up to six lines, A doing nothing on it:
   each line as far as it goes, to the panel's right margin, as the panel's
-  other text is (Tarik, testing 1.0.6: "The empty achievements text in the
-  menu is not using the full menu's width"; balanced, it stood in a narrow
+  other text is (found testing 1.0.6: the empty achievements text did not
+  use the menu's full width; balanced, it stood in a narrow
   column at the left of a panel as wide as every tab). In the order that
   decides it: a set on the card is always the list; no hash for the system,
   or for the kind of file; nobody signed in; the set on its way (a first play
@@ -6442,8 +6435,8 @@ when its change lands.
 
 ### 11.23 File Transfer while files move
 File Transfer is a session of its own, and its screen (the transfer panel,
-11.3, or the hotspot screen, 11.16) is a view of it *(2026-11-06:
-"maybe instead of closing the channel it should minimize?"; his picks in the
+11.3, or the hotspot screen, 11.16) is a view of it *(2026-11-06: minimize
+the channel instead of closing it; my picks in the
 File Transfer 2 lab, `docs/design/mock/transfer2-lab.html`)*:
 
 - **B with nothing moving** closes it, as before. The panel's legend says
@@ -6577,8 +6570,8 @@ which is too easy to do accidentally." My pick: a MENU setting.)*
 **Power Button** in MENU's System tab, over Auto Off, the first of the rows
 about the handheld going off: **Press**, the default on every card, POWER
 pressed saves the game and turns the handheld off, as it always has; **Hold**,
-POWER held for **hold-power**, one second (Tarik, 2026-11-17: "so make it 1
-second"; the charging screen's Hold (POWER) to start is the same second,
+POWER held for **hold-power**, one second (my pick, 2026-11-17; the
+charging screen's Hold (POWER) to start is the same second,
 11.25), with the pill of 11.6 filling while it is held. Two choices, so A switches it, as Left and Right do, heard as a ring.
 
 One rule wherever POWER is read (src/powerhold.h): every screen of the
@@ -7022,7 +7015,7 @@ second line, Download and the kinds in **text-dim** with no value and no
 focus, over the keys the transfer mark and "Add games to the card first.",
 and the keys START Settings (the accounts can be set up first) and B Close;
 A, Y, Up, Down, Left and Right play **deny**. MENU's row says `No games`.
-*(Tarik's R36S on 1.1.1-rc.1, an empty card: the page said `Counting…` for
+*(My R36S on 1.1.1-rc.1, an empty card: the page said `Counting…` for
 good. A card with no system was never counted, and the page took its turn
 after a count that had already ended; `make check-dl-empty` holds it, with
 one game and with PICO-8 carts alone.)*
@@ -7159,9 +7152,9 @@ game's with its file. Host shots: `menu-rumble`, `menu-rumble-list` (and
 
 ### 11.55 Your PICO-8
 
-My picks in the native PICO-8 lab (`~/Documents/ZyperOS/labs/pico8-native-lab.html`,
-2026-11-19), from a player's ask on Discord: Lexaloffle's own PICO-8, for every
-cart's full compatibility and for Splore, its online cart browser.
+My picks in the native PICO-8 lab (2026-11-19), from a player's ask on
+Discord: Lexaloffle's own PICO-8, for every cart's full compatibility and for
+Splore, its online cart browser.
 
 **Whose it is.** PICO-8 is Lexaloffle's to sell, and its license lets no one
 pass it on. ZyperOS never ships it, never downloads it and keeps no copy of it:
@@ -7541,10 +7534,9 @@ Host shots: `home-collections`, `shelf-collections`, `shelf-collection-in`,
 `--collect-page K` and `--collect-delete`.
 
 ### 11.57 The Video view
-*(metior on the Discord asked for a video-centered layout; Tarik: "perfect".
-My pick in the Library lab, 2026-11-19: the snap starts at once, and "when
-rested for more than 2s, the bottom bar goes down (into a compact mode) so
-you can see the full preview".)*
+*(metior on the Discord asked for a video-centered layout. My pick in the
+Library lab, 2026-11-19: the snap starts at once, and after 2 s at rest the
+bottom bar goes down into a compact mode, so the whole preview shows.)*
 
 The fourth **View** (11.39), after Covers, Grid and List, kept by the
 shelf's tag as the others are (`view.<tag>` = `video`); START steps to it
@@ -7626,9 +7618,9 @@ way down), `system-menu-view-video` and `system-menu-view-video-list`
 
 ### 11.58 The Famicom Disk System and the Super Game Boy
 
-*(Tarik's picks in the Display lab, 2026-11-19: the FDS fix, a pop-up for
+*(My picks in the Display lab, 2026-11-19: the FDS fix, a pop-up for
 the disk's side, and a Super Game Boy row of three: Off, Its Games, Every
-Game. Every Game dropped the same day, the coordinator's call: see below.)*
+Game. Every Game dropped the same day: see below.)*
 
 **A Famicom Disk System game** (an `.fds` image on the NES shelf, FCEUmm)
 needs `disksys.rom` in `Bios/`; a cartridge beside it needs nothing. The
@@ -7692,7 +7684,7 @@ Host shots: `system-menu-sgb`, `system-menu-sgb-list-off|games`,
 
 ### 11.59 Border
 
-*(Tarik's picks in the Display lab, 2026-11-19: the row is called Border,
+*(My picks in the Display lab, 2026-11-19: the row is called Border,
 its folder Borders/<System>/, NextUI's Overlays/<system>/ read too; the
 handheld frames come after, the three Game Boys first.)*
 
@@ -7741,7 +7733,7 @@ battery's dot and every notice stay on top of it.
 
 #### The handheld frames
 
-*(Tarik's picks in the Display lab, 2026-11-19: two frames, Handheld and
+*(My picks in the Display lab, 2026-11-19: two frames, Handheld and
 Handheld, Whole; the three Game Boys first; Handheld Color for the Game Boy
 Color in its six.)*
 
@@ -7749,7 +7741,7 @@ Two more kinds in Border's list, for a system with a frame (the Game Boy,
 the Game Boy Color, the Game Boy Advance): ZyperOS's own drawing of the real
 handheld's face around its game, at the game's own scale.
 
-*(1.1.0's test run, 2026-11-20: Tarik saw no Border row and no frame. A
+*(1.1.0's test run, 2026-11-20: I saw no Border row and no frame. A
 system starts at Full Screen, which covers the screen, and the row hid with
 the mode, so on a card that never chose Sharp Pixels the frames could not be
 found.)* So the frames are offered in every display mode, and choosing one
@@ -8087,9 +8079,9 @@ PICO-8 its own 128 x 128 picture as before, over any other port the whole
 frame on the panel, turned back to landscape, to `Screenshots/<System>/<the
 game> <time>.png` (the launcher hands the folder over to every port), with
 the shutter, the buzz and the pop-up with the shot in it. **The lock** is
-the launcher's own, as on every screen and in a game *(Tarik on the R36S,
-2026-12-03: "why can't it behave like the other locks where the screen goes
-dark and we have that popup for holding start+select?"; until then portkeys
+the launcher's own, as on every screen and in a game *(on my R36S,
+2026-12-03: it behaves like the other locks, the screen dark and the
+pop-up for holding START+SELECT; until then portkeys
 held the keys and a pop-up over the running port, the screen lit)*: the
 program stops where it is as for the in-game menu, its sound with it, and
 portkeys starts the launcher for the lock alone (`--port-menu TAG GAME
@@ -8232,7 +8224,7 @@ Host shots: `hotkeys-menu-keys`, `hotkeys-menu-capture`,
 `menu-shot-notice`; `make check-menukeys` presses them in desk mode.
 
 ### 11.62 Two cores on a shelf: Gambatte
-*(DoctorIssa on the Discord asked for Gambatte; Tarik: "all good". mGBA
+*(DoctorIssa on the Discord asked for Gambatte. mGBA
 stays the default.)*
 
 A system's menu has **Core** where its shelf lists more than one core in
@@ -8269,7 +8261,7 @@ which builds a small core systems.cfg names and the vendor folder lacks and
 only looks when none is missing; mk/payload.sh, which refuses a card without
 it, names that command.
 
-The SNES shelf has two cores the same way (Tarik's OK, after 1.1.1-rc.8):
+The SNES shelf has two cores the same way (my call, after 1.1.1-rc.8):
 **snes9x2010**, the default it always was, or **snes9x**, libretro's
 current Snes9x (libretro/snes9x at 204ea1c, Snes9x 1.63), built in the same
 image by the same script, not patched. A resume point is one core's own
@@ -8278,7 +8270,7 @@ current Snes9x has no frameskip option of its own, so fast forward draws
 every frame it runs on it (src/coreopts.c).
 
 ### 11.63 Zipped games
-*(NextUI's top ten; Tarik: "ok".)*
+*(NextUI's top ten.)*
 
 A cartridge's game in a zip, one game a zip as No-Intro sets come: Diatom
 unpacks the zip's largest entry, the game, whatever else is beside it (a
@@ -9020,8 +9012,8 @@ ways); `check-gamenames-shots` the List view's rows under each, as the Pixel
 `check-menus` the row's place and words.
 
 ### 11.70 The last start's restart
-*(Tarik, 2026-11-23, with the slow start of 11.20: "something that can help us
-debug if users ever see it"; his picks in the boot notice lab, 2026-11-24:
+*(2026-11-23, with the slow start of 11.20: something that helps debug it
+if players ever see it; my picks in the boot notice lab, 2026-11-24:
 Zyper's bubble on the home, the report and the Discord, the code "K1W ·
 0.6 s", also a freeze while playing, a row in About.)*
 
@@ -9677,11 +9669,10 @@ player can open every core in one session.
 
 ### 11.76 Left Stick as D-pad
 
-*(Tarik on his R36S, 2026-12-03: "pico 8 is working on the r36s, but I'm
-missing an option to have the left stick act as d-pad (should be on by
-default). Can we implement that on pico 8 and other
-dpad-only-or-lacking-sticks systems?" On by default is his word, over the
-rule that a new setting starts as things were.)*
+*(On my R36S, 2026-12-03: PICO-8 worked, but nothing let the left stick
+act as the d-pad, there or on the other systems made for a d-pad alone.
+On by default is my call, over the rule that a new setting starts as
+things were.)*
 
 **What.** In a game of a system whose own controllers had a d-pad and no
 stick, the handheld's left stick moves as the d-pad too, and the d-pad still
@@ -9697,7 +9688,7 @@ for the handheld, not a game's choice.
 **Which systems.** `config/systems.cfg`'s `lstick|tag|dpad` lines, whose
 comment gives the reasons: every system whose games were made for a pad or
 joystick of four switches (the Atari 2600 to the Game Boy Advance, the
-Nintendo DS, PICO-8, TIC-80), and Arcade and MAME, Tarik's choice when he
+Nintendo DS, PICO-8, TIC-80), and Arcade and MAME, my choice when I
 approved it: nearly every cabinet's joystick was four or eight switches, and
 the few games with a wheel, a dial or a paddle still read the stick as that.
 Not the systems with a stick of their own (the Atari 5200's and the
@@ -9721,7 +9712,7 @@ held-at-start rule all see it as the d-pad (`diatom/src/stick.c`,
 `stick_dpad_of`; RUN `lstick=dpad`). The core still reads the stick as its
 left analog stick, which these cores read for nothing, or for a pointer
 (fake08's mouse), the 2600's paddles, an arcade game's wheel or dial, or a
-DS game's analog patch, both moving at once, which Tarik found fine; Off
+DS game's analog patch, both moving at once, which I found fine; Off
 leaves those the stick alone.
 
 **Your PICO-8.** Lexaloffle's PICO-8 is no Diatom game. It reads a

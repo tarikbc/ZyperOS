@@ -6,7 +6,7 @@
  * configuration file; a configuration is removed with them, and not while
  * a function's link or a strings/0x409 is in it.
  *
- * The case it is for (T-82, 2026-12-03): USB Drive on a GKD Pixel 2 left
+ * The case it is for (2026-12-03): USB Drive on a GKD Pixel 2 left
  * S40usbgadget's c.2 "Fed by a handheld" (NCM, 450 mA) beside the drive in
  * c.1, a Mac set configuration 2, got no drive, and usbrole held the input
  * to 450 mA. The drive must be the gadget's one configuration, and c.2 come

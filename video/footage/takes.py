@@ -520,7 +520,7 @@ shots('v11-hotkeys', [(PS1, ['--hotkeys', str(r)], ms) for r, ms in ((0, 500), (
       [(PS1, ['--hotkeys', '4', '--hk-capture', '1'], 600), (PS1, ['--hotkeys', '4', '--hk-capture', '2', '--hk-key', '3'], 1400)],
       card=V11)
 # The Video view: Crash with no snap, its card whole, then Symphony of the
-# Night's snap (Tarik's ScreenScraper clip, SNAP_SOURCE) on the whole screen
+# Night's snap (my ScreenScraper clip, SNAP_SOURCE) on the whole screen
 VVIEW_ENV = {'SNAP_I420': '{work}/snap.yuv', 'DYLD_INSERT_LIBRARIES': str(ROOT / 'video/rec/snapsub.dylib')}
 shots('v11-vview', [(('PS1', 'Crash Bandicoot (USA).chd'), ['--screen', 'games', '--view', 'video'], 900),
                     (SOTN, ['--screen', 'games', '--view', 'video', '--snap', '1', '--snap-frame', '{i}'], motion(0, 4200))],
@@ -603,7 +603,7 @@ for _src in ['poweroff', 'homegrid', 'snap', 'v11-vview', 'v11-dl', 'quicksave',
     brick(_src)
 # System Update as a Brick on 1.0.6 saw 1.1.0 (card.py's brick_intro)
 TAKES['bi-update'] = {**TAKES['update'], 'device': 'brick', 'card': 'bi'}
-# Made as if the Brick has every feature the Pixel 2 has (Tarik, 2026-11-22:
+# Made as if the Brick has every feature the Pixel 2 has (my call, 2026-11-22:
 # the video waits for them, so it shows them): the shader and border lists,
 # the Ports shelf and PortMaster, your PICO-8 with Splore, Player 2, the
 # charge limit, and the Rumble and lights pages, each on the Brick's profile

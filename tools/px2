@@ -35,7 +35,7 @@
 # command ends, however it ends: Ctrl-C, an error, a dropped cable.
 #
 # Then the card: /sys/block/mmcblk0/size. The 32 GB test card (62333952
-# sectors) and a VM's card are fine; the owner's own 128 GB card (249737216)
+# sectors) and a VM's card are fine; my own 128 GB card (249737216)
 # or any other is refused unless --real-card says so.
 #
 # The device: PX2_HOST (10.42.0.1, or its Wi-Fi address) and PX2_PORT (22) as tools/px2-deploy.sh
@@ -217,8 +217,8 @@ check_card() {
 	vm\ *) ;;
 	"$REAL_CARD_SECTORS")
 		[ -n "$real_card" ] ||
-			die "the Pixel 2 has the owner's own 128 GB card in ($size sectors): put the 32 GB test card in, or say --real-card"
-		echo "px2: the owner's own 128 GB card, as --real-card says" >&2 ;;
+			die "the Pixel 2 has my own 128 GB card in ($size sectors): put the 32 GB test card in, or say --real-card"
+		echo "px2: my own 128 GB card, as --real-card says" >&2 ;;
 	*)
 		[ -n "$real_card" ] ||
 			die "a card that is not the test card ($size sectors): say --real-card to use it" ;;

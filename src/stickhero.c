@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Try It's hero: see stickhero.h. His moves and his shapes are the stick
- * calibration Zyper lab's (~/Documents/ZyperOS/labs/stickcal-zyper-lab.html). */
+ * calibration Zyper lab's. */
 #include "stickhero.h"
 
 #include <string.h>

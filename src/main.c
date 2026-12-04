@@ -691,7 +691,7 @@ bool core_offered_at(const system_cfg *s, int i, char *out, int cap)
 /* ---------- your PICO-8, from a zip copied by hand (src/pico8.h) ---------- */
 
 /* What the launcher says once the home is up about the zip it took, "" for
- * nothing (Tarik's pick, 2026-11-19: the zip as it comes, or its files) */
+ * nothing (my pick, 2026-11-19: the zip as it comes, or its files) */
 char g_p8_said[256];
 
 void p8_take_now(void)
@@ -758,7 +758,7 @@ void core_load(app *a)
 
 /* ---------- a game's own core (2026-11-27) -------------------------------
  *
- * Tarik's decision with the Link Cable: a game can run on a core of its own
+ * My decision with the Link Cable: a game can run on a core of its own
  * among its shelf's, over the shelf's Core row. Kept as core.<TAG>.<file>
  * (as a game's own buttons are map.<tag>.<file>); none, the shelf's choice.
  * The Link Cable's question on mGBA sets it to Gambatte for that game
@@ -1430,7 +1430,7 @@ void sort_shelf(app *a, int sys)
 	        ? sort_favorites_first(v->list.items + v->nfold, v->list.count - v->nfold,
 	                               a->sys.systems[sys].tag)
 	        : 0;
-	/* Splore first among the PICO-8 shelf's, whatever the order (Tarik's
+	/* Splore first among the PICO-8 shelf's, whatever the order (my
 	 * pick, 2026-11-19: the shelf's first entry), ahead of the favorites
 	 * too: it is no game to favorite */
 	if (!strcmp(a->sys.systems[sys].tag, P8_TAG)) {

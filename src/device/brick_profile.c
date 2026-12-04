@@ -45,8 +45,8 @@ const device_profile device_profile_brick = {
 	.bluetooth = true,
 	/* The old screens' shaders and the GPU consoles on the GPU path (#312),
 	 * tried on real Bricks in the test kits (the picture's way up fixed in
-	 * #422) and on in releases from 1.1.0 (2026-11-21, Tarik: "i think a
-	 * tester checked it on the brick. it's all good. cant we enabled it?") */
+	 * #422) and on in releases from 1.1.0 (2026-11-21: a tester checked it
+	 * on the Brick, and it was all good) */
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	/* The Pixel 2's, its rumble too, until a Brick's own are measured

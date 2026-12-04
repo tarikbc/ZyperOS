@@ -726,7 +726,7 @@ link_page_end link_page(app *a, SDL_Texture *bg)
 
 /* ---- on mGBA: the game again on Gambatte ----------------------------------
  *
- * Tarik's decision (2026-11-27): the row shows on a Game Boy or Game Boy
+ * My decision (2026-11-27): the row shows on a Game Boy or Game Boy
  * Color game whichever core it runs on; on mGBA it asks first
  * (CQ_LINK_GAMBATTE), and its yes gives this game Gambatte as its own core
  * (core_game_set: the shelf and its other games stay as they are, and the
@@ -758,7 +758,7 @@ bool link_restart_on_core(app *a)
 	s = &a->sys.systems[o];
 	if (!core_ready(s, LINK_CORE)) return false;
 	snprintf(rom, sizeof rom, "%s/%s/%s", P_ROMS, s->folder, sv->list.items[sv->cursor].file);
-	/* This game's own core from now on (Tarik's pick, 2026-11-27): the
+	/* This game's own core from now on (my pick, 2026-11-27): the
 	 * shelf and its other games stay as they are; the game's details page
 	 * steps it back (its Core row) */
 	core_game_set(s, sv->list.items[sv->cursor].file, LINK_CORE);

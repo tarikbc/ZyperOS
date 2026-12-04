@@ -5,8 +5,8 @@ together (src/premap.h, src/premap_home.c, diatom/src/core.c).
 
     make check-premap-home        (after make native; builds Diatom and its stub)
 
-Tarik's decision, 2026-12-03: "B, and also, if we don't have roms, no need
-to map it as well. make this very optimized". The real launcher in desk
+My decision, 2026-12-03 (option B): as lean as it can be, with no core
+mapped for a system with no games. The real launcher in desk
 mode's dummy window, with Diatom's desktop build as the resident, on cards
 whose cores folder holds Diatom's stub core under seven cores' names, so a
 mapped core is a "diatom: dlopen" line in Diatom's log:
@@ -284,7 +284,7 @@ def main():
         finally:
             r.stop()
 
-        # Tarik, #621: a system turned off keeps its games on Favorites and
+        # #621: a system turned off keeps its games on Favorites and
         # Recents, and their cores stay mapped
         r = Run(desk, tmp, 'gb-off-fav', three, ['home.hidden=GB'],
                 [('fav.GB\tTetris (World).gb', '1')])

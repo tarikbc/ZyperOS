@@ -235,7 +235,7 @@ tools/test-card.sh [--dry-run] [--worktree DIR] [--commit REV] [--version V] IMA
 for example, in the worktree the card was built in:
 
 ```
-tools/test-card.sh --dry-run ~/Documents/ZyperOS/images/ZyperOS-v1.1.1-r36s-test.7-r36s.img.xz r36s notes.md
+tools/test-card.sh --dry-run path/to/ZyperOS-v1.1.1-r36s-test.7-r36s.img.xz r36s notes.md
 ```
 
 It checks the image (`xz -t`, and its `.sha256` or the `SHA256SUMS` beside

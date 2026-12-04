@@ -4,6 +4,6 @@
 /src-tauri/gen/
 .DS_Store
 
-# Planning notes from AI tools stay out of the repository
+# Planning notes stay out of the repository
 docs/superpowers/
 .superpowers/

@@ -149,7 +149,7 @@ class StandIn:
 def start_diatom(card, env, tmp):
     """The resident emulator as tools/desk's start_diatom starts it, from
     diatom/build/gblink and with its files in `tmp`, so a desk window of
-    Tarik's and its card are never touched"""
+    mine and its card are never touched"""
     binary = Path(os.environ.get("GBLINK_DIATOM") or ROOT / "diatom/build/gblink/diatom")
     cores = tmp / "cores"
     for link, to in ((card / "ZyperOS/diatom", binary), (card / "ZyperOS/cores", cores)):

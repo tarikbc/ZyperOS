@@ -1,6 +1,6 @@
 /**
  * The 1.0.6 video's music, its own (the tour and the Reddit cut keep
- * src/music.ts's): Tarik's pick, "Level 1" from Juhani Junkala's "5 Chiptunes
+ * src/music.ts's): my pick, "Level 1" from Juhani Junkala's "5 Chiptunes
  * (Action)", CC0 (LICENSES.md has the page). scripts/prepare-assets.sh fetches
  * it into a cache outside the repository, checks it, and writes
  * public/music/level1-loop.wav: the file from its first downbeat, its 56-bar

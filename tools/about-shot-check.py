@@ -89,7 +89,7 @@ for device in ids():   # every handheld in config/handhelds
             got = subprocess.run([zbar, "-q", "--raw", os.path.join(t.D, name + ".png")],
                                  stdout=subprocess.PIPE, text=True).stdout.split()
             t.ck(got == want, "%s: the page's codes read %s, not %s alone" % (name, got, want[0]))
-# Tarik's voice on those pages has no colon, in any language
+# My voice on those pages has no colon, in any language
 inside = False
 for line in open(os.path.join(ROOT, "res", "strings", "about.txt"), encoding="utf-8"):
     if line.startswith("["):

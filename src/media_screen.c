@@ -652,7 +652,7 @@ void media_screen(app *a, int owner, const game_entry *g)
 	/* A way out (net_internet: Wi-Fi, or a phone's tethering), not merely an
 	 * interface up: on a Pixel 2 with no adapter the USB cable's network is
 	 * up and leads nowhere, and a page that asked anyway said "Nothing
-	 * found." (2026-11-09, from Tarik's Pixel 2). mf_unreachable catches
+	 * found." (2026-11-09, from my Pixel 2). mf_unreachable catches
 	 * what this misses. */
 	v->net = net_online() && net_internet(NULL);
 	/* The one async slot, which an account answer may still hold */

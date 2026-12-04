@@ -53,7 +53,7 @@ closed_check() {
 # zyperos-no-start.txt (ZyperOS's init copies /tmp/zyperos-no-start.txt to
 # the games partition, which a computer shows, once it is mounted; /tmp is
 # gone at the next start). The files of a card that failed were whole on a
-# computer (T-78, 2026-12-02), so what the boot saw is the question: every
+# computer (2026-12-02), so what the boot saw is the question: every
 # listed file with its listed size and the card's, the boot partition's
 # mount (its status and message, given as $2 and $3, and /proc/mounts), the
 # folders as they are, the system and its slot, the card's partitions, and

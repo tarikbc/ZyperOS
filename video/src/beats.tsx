@@ -24,7 +24,7 @@ const Row: React.FC<{ y: number; name: string; t: number; done: boolean; color: 
 );
 
 /**
- * ZyperOS's start against stock firmware's: Tarik's own timing, about 2 s
+ * ZyperOS's start against stock firmware's: my own timing, about 2 s
  * against 30 to 40. ZyperOS's side is the device on the left, the real boot
  * animation into the home; stock's is a plain loading panel, nothing of its
  * own interface, its timer sped up once ZyperOS is done.

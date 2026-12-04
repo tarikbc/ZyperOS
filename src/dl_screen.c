@@ -1394,7 +1394,7 @@ static void sysgames_draw(dl_view *v, dl_frame *f, unsigned now)
  * The stream (the newest landing big, the six before it) and done's wall
  * were the page's own and went with it, so a run left to go on with B came
  * back with the pictures that had come gone and only what arrived after it
- * opened again (Tarik on 1.1.0-rc.3). In the lab the run is the queue's, not
+ * opened again (found on 1.1.0-rc.3). In the lab the run is the queue's, not
  * the page's, and what landed stays with it. So they are kept here, for the
  * session: newest first, DL_RING at most, the oldest dropped; taken after
  * each step of a lane (dlq_on_step: downloads_stepped), the page open or

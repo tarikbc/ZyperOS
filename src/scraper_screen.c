@@ -49,12 +49,12 @@
 
 /* ---------- MENU > Scraper: one page (DESIGN.md 11.19) -------------------
  *
- * Tarik, 2026-11-13, over five rounds of shots: the old panel was "very
- * confusing" ("stuck on 0/523 while the game on the header is changing"),
- * "too verbose", its video part "an afterthought"; he asked to see "the
- * images coming in, more icons", and the scope: "Is it getting video for
- * all my roms? What is 1.4gb? Can i pick which ones gets videos? Or which
- * systems gets arts?" This page answers those on itself, in the look of
+ * 2026-11-13, over five rounds of shots: the old panel was very confusing
+ * (stuck on 0/523 while the game in the header changed), too verbose, and
+ * its video part an afterthought; it should show the images coming in, with
+ * more icons, and the scope: are videos fetched for every game, what the
+ * 1.4 GB is, which games get videos and which systems get art. This page
+ * answers those on itself, in the look of
  * Flash Drive's page:
  *
  *   the plan     before a run: each system's icon with a cover mark and a

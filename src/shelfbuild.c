@@ -1794,7 +1794,7 @@ bool pm_only_offer(const app *a, int sys)
  *
  * Wherever the card's ZyperOS has the script that runs your PICO-8 (the
  * Pixel 2's, whose launch.sh runs a shelf's script), the PICO-8 shelf lists
- * Splore first, PICO-8 on the card or not (Tarik's pick, 2026-11-19): A
+ * Splore first, PICO-8 on the card or not (my pick, 2026-11-19): A
  * opens Splore once your PICO-8 is there, and until then a page that says
  * how to add it. */
 

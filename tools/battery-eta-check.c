@@ -342,7 +342,7 @@ static void rounding(void)
 /* ---- the gauge's own estimate, from the first read ------------------------- */
 
 /* Off the cable: the charge over the current, less the charge under the
- * floor. Tarik's Pixel 2, 2026-11-08: 1353124 of 1730000 uAh at 78%. */
+ * floor. My Pixel 2, 2026-11-08: 1353124 of 1730000 uAh at 78%. */
 static void gauge_discharge(void)
 {
 	/* 1353 mAh at 500 mA, 2% of 1730 (35 mAh) under the floor: 2 h 38 min */

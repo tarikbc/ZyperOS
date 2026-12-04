@@ -320,8 +320,8 @@ static void xfer_mark(canvas *cv, const status_marks *m, const ds_theme *th)
  * clockwise from the top in **accent-ink** as far as the download. The ring
  * and the arrow take the battery outline's 3-unit stroke and fill the row,
  * so the mark stands as tall and as heavy as the fan and the battery beside
- * it (Tarik, 1.1.0: "Can we have the downloading topbar icon match the size
- * of other icons?" - its 2-unit ring and small arrow read a size smaller). */
+ * it (1.1.0: the download mark in the top bar now matches the other marks'
+ * size - its 2-unit ring and small arrow read a size smaller). */
 static void update_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 {
 	shape shaft = { .kind = SH_LINES, .n = 2, .p = { 12, 5, 12, 12.5f }, .w = 1.5f };

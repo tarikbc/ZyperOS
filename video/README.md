@@ -82,7 +82,7 @@ cd video && npx remotion render ZyperOSTour out/zyperos-tour-raw.mp4 --crf=6 && 
 `SNAP_GAME` is the system's tag and the file on the card (`video/footage/card.py`
 lists them), `SNAP_START` where in the clip to start, in seconds. The snap plays
 from the moment the cover turns, at its own rate. The tour as published uses
-Symphony of the Night's ScreenScraper snap from Tarik's card, from 2 s in; the
+Symphony of the Night's ScreenScraper snap from my card, from 2 s in; the
 clip itself stays outside the repository.
 
 ## Layout
@@ -257,7 +257,7 @@ script refuses to make a file while one is left.
 make native
 python3 video/footage/takes.py bi-poweroff bi-homegrid ...   # every bi- take but bi-vview,
                                      # and v11-brick-home v11-brick-grid v11-brick-gpu v11-brick
-SNAP_SOURCE=~/Documents/ZyperOS/video/snaps/sotn.mp4 SNAP_START=2 python3 video/footage/takes.py bi-vview   # its own run:
+SNAP_SOURCE=/path/to/sotn.mp4 SNAP_START=2 python3 video/footage/takes.py bi-vview   # its own run:
                                      # the snap file is made once a run, from SNAP_SOURCE
 cd video && npm run stills:brick-intro
 npx remotion render BrickIntro out/brick-intro/zyperos-brick-raw.mp4 --crf=6 --concurrency=4

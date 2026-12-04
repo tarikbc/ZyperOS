@@ -17,7 +17,7 @@
  *     write;
  *   - saved values that fail the check, or find another size: a scan at once
  *     from where a first start scans, saved over the record when it passes
- *     (Tarik's choice, docs/devices/smartpro.md), never when it is partial,
+ *     (my choice, docs/devices/smartpro.md), never when it is partial,
  *     the configured values when it fails too; one scan, never more;
  *   - FEL or another boot place, no chip ID: no card I/O at all.
  *
@@ -513,7 +513,7 @@ static void saved_fail(void)
 	struct dxrec r;
 
 	/* The saved values fail the check (the unit's window moved): a scan at
-	 * once, from where a first start scans, saved over the record (Tarik,
+	 * once, from where a first start scans, saved over the record (my choice,
 	 * 2026-12-03); the start after uses the new values */
 	unit();
 	start();

@@ -17,7 +17,7 @@ state "configured".
 ZyperOS's GKD Pixel 2 offers a second configuration, the same NCM function
 at the stock 450 mA, which another ZyperOS handheld picks when its port
 feeds this one: plastron's usbrole reads it here and holds the charger's
-input to 450 mA for that cable (T-82: 1.5 A drawn from the other one's
+input to 450 mA for that cable (1.5 A drawn from the other one's
 battery restarted it on its RK817's undervoltage reset). A computer picks
 the first configuration and nothing changes.
 ---

@@ -31,7 +31,7 @@ bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
 # file written before it returns. The client gets the descriptors it was
 # given, the lock's among them unless the script closes it: busybox 1.37's
 # -b closes only those up to the /dev/null it opens (3), checked with the
-# Brick image's own busybox, 2026-12-03 (T-89)
+# Brick image's own busybox, 2026-12-03
 cat > "$T/bin/start-stop-daemon" << EOF
 #!/bin/sh
 mode= sig=TERM pidf= name= exe= bg= mk=

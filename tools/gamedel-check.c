@@ -416,7 +416,7 @@ static void deleted(const char *what, const shelf *s, const char *file, const ch
 
 /* ---- the Ports shelf ------------------------------------------------------- */
 
-/* As PortMaster lays a card out (2026-11-08, Tarik's Pixel 2): a port whose
+/* As PortMaster lays a card out (2026-11-08, my Pixel 2): a port whose
  * port.json names its script and its folder, one whose script's GAMEDIR
  * names its folder, PortMaster's own script and folder, a script nothing
  * names a folder for, two ports that share a folder, and a port folder whose

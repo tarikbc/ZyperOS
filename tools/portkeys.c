@@ -2869,18 +2869,17 @@ static void shot_take(void)
  * then opens nothing as it is let go, and MENU alone still opens the menu.
  *
  * The lock is the launcher's own, as on every screen and over a Diatom game
- * (Tarik on the R36S, 2026-12-03: "why can't it behave like the other locks
- * where the screen goes dark and we have that popup for holding
- * start+select?"). The program stops where it is and the launcher starts
- * for the lock alone, as for the in-game menu (menu_show_as with
- * PORT_MENU_LOCK_ARG, src/portmenu.h): its panel and how to open it as it
- * locks and at each press, the screen dark between, the volume keys through,
- * SELECT and START held for Hold to Unlock (src/menukeys_screen.c's
- * lock_run, src/mp4lock.h's rules). Opened, the program goes on where it
- * was, with nothing pressed for the lock in its queues; Auto Off or the
- * battery run flat while it is locked end it and turn the handheld off as
- * POWER over its menu does. The backlight is the launcher's, on each
- * handheld its own (plat_backlight). */
+ * (on my R36S, 2026-12-03: it behaves like the other locks, the screen dark
+ * and the pop-up for holding START+SELECT). The program stops where it is and
+ * the launcher starts for the lock alone, as for the in-game menu
+ * (menu_show_as with PORT_MENU_LOCK_ARG, src/portmenu.h): its panel and how to
+ * open it as it locks and at each press, the screen dark between, the volume
+ * keys through, SELECT and START held for Hold to Unlock
+ * (src/menukeys_screen.c's lock_run, src/mp4lock.h's rules). Opened, the
+ * program goes on where it was, with nothing pressed for the lock in its
+ * queues; Auto Off or the battery run flat while it is locked end it and turn
+ * the handheld off as POWER over its menu does. The backlight is the
+ * launcher's, on each handheld its own (plat_backlight). */
 
 /* The chords' keys, and Hold to Unlock for the log, as the launcher keeps
  * them */

@@ -200,9 +200,8 @@ cs_step ch_screen_tick(ch_screen *s, unsigned now, bool any_press, bool power_do
 			s->held_at = now;
 		}
 		s->lit_at = now;
-		/* One second, as Power Button on Hold's turn-off (Tarik, 1.0.6:
-		 * "Can we have the hold power to turn on on charging screen also
-		 * be one second?") */
+		/* One second, as Power Button on Hold's turn-off (since
+		 * 1.0.6) */
 		if (now - s->held_at >= DS_MS_HOLD_POWER) return s->step = CS_START;
 	} else
 		s->holding = false;

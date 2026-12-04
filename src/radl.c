@@ -160,7 +160,7 @@ static int name_cmp(const void *a, const void *b)
 /* The names in a folder, sorted, for bsearch: one directory read in place
  * of a look for each game's file. On a FAT card every look for a name walks
  * the folder, so a look a game cost the folder's length a game, and opening
- * MENU > Downloads waited on it (Tarik, 1.1.0: "It took a while to open"). */
+ * MENU > Downloads waited on it (1.1.0: it took a while to open). */
 static char **dir_names(const char *dir, int *n)
 {
 	DIR *d = opendir(dir);

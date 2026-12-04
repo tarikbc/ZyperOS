@@ -3,7 +3,7 @@
  * state was left in (src/dsresume.h). The firmware's language as DSperate's
  * direct boot takes it, from made-up 256 KB images; the language a game
  * starts in, for each option; the .lang beside a state, read and written; and
- * the decision, Tarik's Mario Kart DS among the cases: a state from before
+ * the decision, my Mario Kart DS among the cases: a state from before
  * .lang files on a card whose firmware.bin is Spanish, the game now in
  * English, starts fresh once and then resumes. Plain C, scratch files under
  * build-native/dsresume. */

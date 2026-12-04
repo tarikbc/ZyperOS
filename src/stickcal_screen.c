@@ -661,7 +661,7 @@ void stickcal_screen(app *a, const menu_style *over, void *ctx)
 
 /* ---- the shots ------------------------------------------------------------------ */
 
-/* Tarik's R36S-V21's sticks at gain 100 (#558's ends at the board's 200,
+/* My R36S-V21's sticks at gain 100 (#558's ends at the board's 200,
  * halved; a side that met 1800 there 10% past it, as the lab models it) */
 static const int SHOT_ENDS[2][2][2] = {
 	{ { -652, 995 }, { -831, 707 } },

@@ -67,7 +67,7 @@ unsigned pace_rest(const pace *p, unsigned now, unsigned redraw_at, unsigned cap
  * PACE_RAM_IDLE_MS */
 bool pace_ram_idle(const pace *p, unsigned now);
 
-/* USB File Transfer's screen left alone on the cable (Tarik, 2026-11-10):
+/* USB File Transfer's screen left alone on the cable (2026-11-10):
  * after Auto Off's time without a press it turns off when nothing is
  * moving, and only dims while files are on their way, so a transfer can be
  * watched. A press, a browser arriving (more browsers than before) or files

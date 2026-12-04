@@ -193,7 +193,7 @@ int main(void)
 
 	printf("  another ZyperOS handheld that feeds this one is no computer (usbrole's fed=):\n");
 	g_power_read = true;
-	/* The Link Cable (T-82): the PHY says SDP, as for a computer, then the
+	/* The Link Cable: the PHY says SDP, as for a computer, then the
 	 * feeding handheld's kernel configures the gadget, at once in its
 	 * second configuration, "Fed by a handheld" */
 	g_port = USB_PEER_COMPUTER;

@@ -36,7 +36,7 @@
  * let go once after locking before it counts, so a hold that runs on past
  * the lock does not unlock it again.
  *
- * DARK UNTIL UNLOCKED, also his pick, but for the way out: the lock screen
+ * DARK UNTIL UNLOCKED, also my pick, but for the way out: the lock screen
  * shows for a moment when it locks (MP4_SHOW_MS), so locking is seen to
  * happen and the way out is read, and again for the same moment at every
  * press of a blocked button - mine, 2026-11-09: "show that popup every time
@@ -53,8 +53,8 @@
  * let go, since a SELECT pressed a moment before START is the start of the
  * pair (mp4chord below).
  *
- * START ALONE TURNS, Tarik's ask of 2026-11-19 ("allow changing with start
- * as we do on the launcher"): MP4's shelf's View, and Now Playing's Player
+ * START ALONE TURNS, my ask of 2026-11-19 (START changes it, as on the
+ * launcher): MP4's shelf's View, and Now Playing's Player
  * Look (DESIGN.md 11.67). As SELECT does, as it is let go and only when
  * SELECT never joined it: a START pressed a moment before SELECT is the
  * start of the pair, and locks without turning anything first. */

@@ -216,9 +216,9 @@ static inline bool port_resets(const char *tag)
 
 /* After the tag and the game, in place of PORT_MENU_WAITING: MENU's lock
  * chord over the program (src/menukeys.h, DESIGN.md 11.61). The lock is the
- * launcher's own, as on every screen and over a Diatom game (Tarik on the
- * R36S, 2026-12-03: "why can't it behave like the other locks where the
- * screen goes dark and we have that popup for holding start+select?"):
+ * launcher's own, as on every screen and over a Diatom game (on my R36S,
+ * 2026-12-03: it behaves like the other locks, the screen dark and the
+ * pop-up for holding START+SELECT):
  * portkeys stops the program and lets go of its display as for the menu,
  * and the launcher locks over it (mk_lock_port), the panel and how to open
  * it as it locks and at each press, the screen dark between, until SELECT

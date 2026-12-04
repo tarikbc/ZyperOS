@@ -1846,7 +1846,7 @@ int main(void)
 		/* A card from before the list: its roots are walked once and the
 		 * list written at the walk's end; the next open does not walk. Not
 		 * in the open, which held the Computer Connected question frozen
-		 * for 9.4 s on Tarik's Pixel 2 (2026-12-03): by the server's polls
+		 * for 9.4 s on my Pixel 2 (2026-12-03): by the server's polls
 		 * after it, the page up meanwhile. A part from before the open,
 		 * three folders down and on no list, says which. One made since the
 		 * open began is somebody's at work (a cover MP4 writes, a download)

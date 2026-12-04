@@ -1,6 +1,6 @@
 # The GKD Pixel 2's port follows its ID pin (no ROLE= here: package/usbrole).
 #
-# Fed by another ZyperOS handheld's port (the Link Cable, T-82, 2026-12-03),
+# Fed by another ZyperOS handheld's port (the Link Cable, 2026-12-03),
 # the Pixel 2's PHY sees a computer's port (BC1.2: SDP) and its RK817 takes
 # 1.5 A, which the other one's boost draws from its battery on top of its own
 # game: the host restarted on its RK817's undervoltage reset (ON_SOURCE 0x14).

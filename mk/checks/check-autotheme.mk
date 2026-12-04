@@ -5,7 +5,7 @@ CHECKS += check-autotheme
 #| (every minute of a day, and New York's at summer time's end), the row's three, the first start's
 #| migration once a card (a 1.0.5 card's Auto kept on its old hours, an Auto picked since left
 #| alone at every start), and the boot screen's word with the hours, read by plastron's splash to
-#| the launcher's theme every minute of the day. And Tarik's no-conflict rules: Auto writes no
+#| the launcher's theme every minute of the day. And my no-conflict rules: Auto writes no
 #| night.* key (picking it, leaving it, starts, a day and a half of ticks), Night Mode the same
 #| under Light, Dark and Auto (3 x 3 modes x 8 times), the theme turning on the warmth's own second
 #| at From and Until with no table load of its own (also at a minute set by hand and in New York at

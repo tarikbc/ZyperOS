@@ -1056,7 +1056,7 @@ static bool card_space(long long *free, long long *total)
  * A part-file a transfer that died left behind is hidden from listings, and
  * keeps its folder from being deleted, so they went at every open. They were
  * found by a walk of every root four folders deep with a stat of every entry,
- * on the open's first frame. On Tarik's Pixel 2 (2026-12-02)
+ * on the open's first frame. On my Pixel 2 (2026-12-02)
  * USB File Transfer took 3.2 s to open, all of it that phase ("xfer: opened
  * in 3204 ms (link 7, art 0, systems 2, server and SSH 3195)"): a card of some
  * 31,600 entries in its roots, 29,781 of them in Roms, which find walked in
@@ -1072,8 +1072,8 @@ static bool card_space(long long *free, long long *total)
  *
  * A card from before the list has none, and its roots are walked once for the
  * parts an older server left (walk_step), then the list is written, so it is
- * the last. Not in the open: on Tarik's Pixel 2 (2026-12-03), the first USB
- * File Transfer of 1.1.1-link.3 on his card, three minutes after USB Drive
+ * the last. Not in the open: on my Pixel 2 (2026-12-03), the first USB
+ * File Transfer of 1.1.1-link.3 on my card, three minutes after USB Drive
  * gave the card back, the open took 9.4 s, all of it that walk ("xfer: opened
  * in 9447 ms (link 17, art 1, systems 4, server and SSH 9425)"), and the
  * Computer Connected question stood frozen on the screen for all of it, the

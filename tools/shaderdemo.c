@@ -461,7 +461,7 @@ static v3 shimmerless_cpu(const tap *cx, const tap *cy, int dx, int dy)
 static tap g_cx[2048], g_cy[2048];
 static bool g_cpu;   /* the device draws Sharp-Shimmerless on its CPU (the Brick) */
 
-/* The Shader list's picture of CRT Curved (Tarik, 1.0.6): its whole screen,
+/* The Shader list's picture of CRT Curved (1.0.6): its whole screen,
  * as the small screen's inside holds it, with the curve made larger so it
  * reads at that size. At the game's curve the bow is 2% of the width and the
  * round corner smaller still: at a third of the panel, two or three pixels,

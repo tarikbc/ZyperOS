@@ -64,7 +64,7 @@ static int run(const char *what, const step *st, int n, unsigned end, int grant_
 }
 
 /* The data build's trace, 2026-11-10 (times in ms of uptime): the Mac on
- * the cable from boot; then Tarik's plugs in the order he made them. The
+ * the cable from boot; then my plugs in the order I made them. The
  * port is never host and the launcher would ask about one plug only, the
  * seventh, where the Mac's port sat on the sink side after the cable had
  * been out for half a minute. */
@@ -678,7 +678,7 @@ static void fed_word(void)
 	CHECK(!strcmp(ur_fed_word(1, 1, 3), "computer"), "another configuration than UR_FED_CONFIG not \"computer\"");
 }
 
-/* The two ends of the Link Cable together, as T-82's R36S log has a Pixel
+/* The two ends of the Link Cable together, as an R36S's log has a Pixel
  * 2 met over its port (2026-12-02: "Product: GKD Pixel 2", 0.185 s after
  * "new high-speed USB device"): the fed one's power, its detection, its
  * bind, the feeding one's kernel setting UR_FED_CONFIG at its first

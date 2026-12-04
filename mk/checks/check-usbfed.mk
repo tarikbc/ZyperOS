@@ -1,5 +1,5 @@
 CHECKS += check-usbfed
-#| a GKD Pixel 2 fed by another ZyperOS handheld's port (the Link Cable, T-82) takes the stock
+#| a GKD Pixel 2 fed by another ZyperOS handheld's port (the Link Cable) takes the stock
 #| 450 mA, a computer's port keeps its 1.5 A: S40usbgadget's configuration 2, "Fed by a handheld",
 #| the same NCM function at 450 mA after configuration 1 (a computer's), usbrole's
 #| `UR_FED_CONFIG` and the Pixel 2's `FED_INPUT_UA` matching it; the kernel's gadget

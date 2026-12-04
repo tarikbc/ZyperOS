@@ -13,7 +13,7 @@ them CC0 1.0 (`res/bgm/LICENSE-CC0-1.0.txt`; each one's author and page are in
 and the downbeat the tour starts on. The end card credits the track named
 there: "Music: <title> by <artist> (CC0), from ZyperOS's menu music."
 
-The tour plays **Leap by nene**, picked by Tarik. It is exactly 156 BPM, a
+The tour plays **Leap by nene**, my pick. It is exactly 156 BPM, a
 104-bar loop of 160.0 s whose downbeats start 0.015 s in. Its sections, in bars
 of 1.54 s (a fill on every fourth bar): the full band 0 to 15, a break 16 to 19,
 the band 20 to 23, a break 24 to 27, the band 28 to 31, a bridge 32 and 33, a
@@ -38,7 +38,7 @@ start is checked by ear and on the beat grid):
 | The Arplands | LordZintick | 120.0 | 0.273 s | 16.273 s (its drums) | 144 s |
 | Truth | HydroGene | 156.0 | 0.031 s | the start | 111 s |
 
-The 1.0.6 video (`src/v106`) has its own track, Tarik's pick: **Level 1** from
+The 1.0.6 video (`src/v106`) has its own track, my pick: **Level 1** from
 Juhani Junkala's "5 Chiptunes (Action)", **CC0 1.0**
 (<https://opengameart.org/content/5-chiptunes-action>). It is not in the
 repository: `scripts/prepare-assets.sh` fetches the file

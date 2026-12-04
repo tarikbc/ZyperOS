@@ -8,7 +8,7 @@
 #
 # Arguments: a command it does not know, or one given the wrong arguments, is
 # refused before the lock is taken or the device is reached. The card: the
-# test card and a VM's go ahead, the owner's 128 GB card and any other only
+# test card and a VM's go ahead, my 128 GB card and any other only
 # with --real-card. The lock: taken with an owner file naming the command,
 # let go after a command that worked, one that failed and one stopped by
 # Ctrl-C or a TERM; a lock someone else holds is a refusal naming them, left
@@ -66,7 +66,7 @@ check "the lock is let go after" '[ ! -e "$D/lock" ]'
 check "and was held with an owner file naming the command and this process" \
 	'grep -qx "command=tools/px2 status " "$D/owner-seen" && grep -q "^pid=[0-9]" "$D/owner-seen"'
 out=$(FAKE_CARD=249737216 "$PX2" status 2>&1); rc=$?
-check "the owner's 128 GB card is refused" '[ $rc -eq 1 ] && printf "%s" "$out" | grep -q "128 GB" && ! printf "%s" "$out" | grep -q "^px2-open"'
+check "my 128 GB card is refused" '[ $rc -eq 1 ] && printf "%s" "$out" | grep -q "128 GB" && ! printf "%s" "$out" | grep -q "^px2-open"'
 check "and the lock let go" '[ ! -e "$D/lock" ]'
 out=$(FAKE_CARD=249737216 "$PX2" --real-card status 2>&1); rc=$?
 check "but used with --real-card" '[ $rc -eq 0 ] && printf "%s" "$out" | grep -qx "px2-open"'
@@ -501,7 +501,7 @@ out=$(dep restore --from-system 2>&1); rc=$?
 check "restore --from-system puts back this system's own copy" \
 	'[ $rc -eq 0 ] && grep -q "rc.10 launcher" "$D/card/ZyperOS/zyperos.elf" && said "restored zyperos.elf (the system'"'"'s own)" && [ ! -e "$D/card/.px2-deploy" ]'
 
-# Kept by an older deploy, which wrote down no system (the owner's card had
+# Kept by an older deploy, which wrote down no system (my card had
 # one, 2026-11-21): a restore would put a version long gone back over this one
 fresh; build
 mkdir -p "$D/card/.px2-deploy/orig"

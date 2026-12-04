@@ -415,7 +415,7 @@ ja = ケーブルで通信できません。こちらで参加を選び、もう
 it = Nessun collegamento sul cavo. Scegli Unisciti qui, poi Ospita sull'altro Pixel 2.
 
 [link.gambatte_heading]
-note = The heading of the question the Link Cable row asks on a Game Boy or Game Boy Color game running on mGBA (Tarik's decision, 2026-11-27): the link runs on Gambatte, so the game starts again on it. A heading in Title Case, the action, never a question. Gambatte is a core's name, never translated.
+note = The heading of the question the Link Cable row asks on a Game Boy or Game Boy Color game running on mGBA (my decision, 2026-11-27): the link runs on Gambatte, so the game starts again on it. A heading in Title Case, the action, never a question. Gambatte is a core's name, never translated.
 en = Restart on Gambatte
 zh-Hans = 在 Gambatte 上重新启动
 es = Reiniciar en Gambatte

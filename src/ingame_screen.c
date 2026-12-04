@@ -714,7 +714,7 @@ void gm_gather(app *a, gm_ui *out)
 			u.player2_value = gm_player2_value(p2_row_state());
 		}
 		/* The Game Boy's Link Cable, on a shelf with Gambatte, on either
-		 * of its cores (on mGBA it asks to start again on Gambatte, Tarik's
+		 * of its cores (on mGBA it asks to start again on Gambatte, my
 		 * decision of 2026-11-27), with Gambatte on the card, on a device
 		 * with the hotspot it is built on; quiet with no adapter in (a shot
 		 * draws it on the host) */
@@ -2714,7 +2714,7 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 		                                      a->view[a->sys_cursor].cursor)];
 
 		/* On mGBA: the Link Cable is Gambatte's, so the game starts again
-		 * on it, asked first (Tarik's decision, 2026-11-27) */
+		 * on it, asked first (my decision, 2026-11-27) */
 		if (!link_on_core(q->core)) {
 			char text[512];
 

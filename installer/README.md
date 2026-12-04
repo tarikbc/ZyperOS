@@ -383,15 +383,15 @@ kept for an older build made macOS ask over and over while a card was
 written. A Developer ID signature stays the same across versions, so the
 answer is kept.
 
-The files are on the Mac that makes releases, in
-`~/Documents/ZyperOS/signing/` (never in the repository): `devid.p12` (the
+The files are on the Mac that makes releases, in a signing folder
+outside the repository (never in it): `devid.p12` (the
 certificate and its key), `p12-password.txt`, and `AuthKey_<id>.p8`, an App
 Store Connect API key with the Developer role, for the notary service. Keep a
 copy of them somewhere safe. They go into five secrets, which only a release
 tag's build reads:
 
 ```bash
-S=~/Documents/ZyperOS/signing
+S=/path/to/signing
 base64 -i $S/devid.p12 | tr -d '\n' | gh secret set APPLE_CERTIFICATE --repo tarikbc/ZyperOS
 gh secret set APPLE_CERTIFICATE_PASSWORD --repo tarikbc/ZyperOS < $S/p12-password.txt
 gh secret set APPLE_API_KEY_P8 --repo tarikbc/ZyperOS < $S/AuthKey_<id>.p8

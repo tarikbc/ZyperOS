@@ -6,7 +6,7 @@
 #include "db.h"
 #include "design.h"   /* rest-read, hold-steady */
 
-/* Each stick direction's calibration (T-68): a stick's two halves reach
+/* Each stick direction's calibration (#597): a stick's two halves reach
  * different lengths on each unit (an R36S-V21, 2026-12-01: X -1304..1800,
  * RX -1800..1230 of -1800..1800 at the board's gain), so a game read the
  * short side as a part push. The joypad driver scales each direction by a

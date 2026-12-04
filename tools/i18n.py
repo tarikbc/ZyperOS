@@ -85,7 +85,7 @@ OUT_WEB = os.path.join(ROOT, "res", "web", "i18n")
 # which numbers take the "one" form. English is first and is the fallback.
 # My five (2026-11-07, docs/design/mock/languages-lab.html): the most
 # spoken languages ZyperOS can draw, in the order of how many speak them; and
-# the three he added the same day, German, Japanese and Italian, after them
+# the three I added the same day, German, Japanese and Italian, after them
 # in the same order. Chinese and Japanese have no plural: their counts are
 # one form.
 LANGS = [

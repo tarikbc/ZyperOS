@@ -11,7 +11,7 @@
  *   one its own four, their clicks L3 and R3;
  * - no headphone jack read (RK_JACK 0): the jack's line (gpio2 PC6) reads
  *   high with headphones in and with none, at the start and through plugs in
- *   and out, its interrupt never counted (Tarik's R36S-V21 on test.8 and
+ *   and out, its interrupt never counted (my R36S-V21 on test.8 and
  *   test.9, 2026-12-01; R36S-V12 read it the same, 2026-11-26), and the
  *   stock firmware reads no jack either. A switch that never moves would
  *   only say "no headphones" with headphones in, so there is none: no
@@ -27,7 +27,7 @@
  *   the power-off onto it (docs/devices/r36s.md, "Charging");
  * - its levels (RK_LEVELS_H, src/device/r36s_levels.h): the volume's windows
  *   for a speaker on the headphone output through an amplifier of its own,
- *   the top where distortion began on Tarik's V21; its profile's four boost
+ *   the top where distortion began on my V21; its profile's four boost
  *   cells come from there too.
  *
  * Its panel scans 640x480 as it is seen, so pixel2.c's turn, which follows

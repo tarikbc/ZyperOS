@@ -33,7 +33,7 @@
  * skips, and a skip leaves the sticks as they were.
  *
  * Then four choices make the handheld the player's (2026-11-06, and
- * his picks in the onboarding lab): the theme, the home screen's layout, the
+ * my picks in the onboarding lab): the theme, the home screen's layout, the
  * UI sounds and the menu music, each the choices of a MENU row side by side.
  * LEFT and RIGHT look at them, the caller applying the focused one at once
  * so it is seen and heard, and A keeps it, which the caller saves to MENU's

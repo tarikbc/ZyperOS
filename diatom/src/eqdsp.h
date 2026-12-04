@@ -50,8 +50,8 @@
  * gain and the limiter alone, as they always were), a compressor and a soft
  * clip come between the gain and the limiter, harder with each cell: a loud
  * game or cart, whose peaks the limiter already holds, gets louder too, by
- * giving up some of its cleanness (Tarik, 2026-11-20, on 1.1.0-rc.8, of a
- * loud PICO-8 cart: "Yes, compress harder"). See eq_comp_block. */
+ * giving up some of its cleanness (2026-11-20, on 1.1.0-rc.8, of a loud
+ * PICO-8 cart: compress harder). See eq_comp_block. */
 
 #include <math.h>
 #include <stdint.h>

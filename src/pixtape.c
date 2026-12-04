@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The pixel tape: see pixtape.h. The cells are worked out on the CPU once,
  * from the drawing's shapes sampled at each cell's middle, as the Pixel
- * Tapes lab draws them (~/Documents/ZyperOS/labs/tape-styles-pixel-lab.html). */
+ * Tapes lab draws them. */
 #include "pixtape.h"
 
 #include "cassette.h"

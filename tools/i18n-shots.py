@@ -1807,7 +1807,7 @@ for _name, _kind in (("gamemenu-link", "linked"), ("gamemenu-link-waiting", "wai
     EXTRA.setdefault(_name, ("demo", "GB", ["--screen", "games", "--gamemenu", "4", "--link", _kind]))
     SHOT_SETTINGS[_name] = {"core.GB": "gambatte"}
 
-# On mGBA (Tarik's decision, 2026-11-27): the Link Cable row on a Game Boy
+# On mGBA (my decision, 2026-11-27): the Link Cable row on a Game Boy
 # game running on mgba, and a game's own core on its details page, on a
 # card with both cores (stand-ins, gbcores_card): the shelf's ("mgba
 # (Shelf's)") and its own (gambatte, as the Link Cable's restart leaves it)

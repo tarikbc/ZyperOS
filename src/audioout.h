@@ -69,8 +69,8 @@ const char *aout_device(const aout_state *s);
  * (measured 2026-09-25), so it is handed between them rather than shared:
  * MP4 while it is heard, a game while one runs or waits under its menu, and
  * the launcher on its own screens, for its interface sounds and its menu
- * music (DESIGN.md 9). Tarik, 2026-11-30: "let's have sounds on bluetooth.
- * delay is negligible". The one letting go always does so before the next
+ * music (DESIGN.md 9). Since 2026-11-30 sounds play on Bluetooth too: the
+ * delay is negligible. The one letting go always does so before the next
  * one opens it (src/aout_route.c). */
 typedef enum {
 	AOUT_HOLDS_LAUNCHER = 0,

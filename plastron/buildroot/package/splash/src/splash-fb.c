@@ -109,7 +109,7 @@
  * seeds (src/brightseed.h, src/db.c) on its ladder for the Brick and the
  * Smart Pro (src/device/brick_levels.h), both read from ZyperOS's own
  * headers (splash.mk), so the light does not step when the launcher takes
- * over. Tarik's choice, 2026-12-03, over the kernel's 4 of 255. */
+ * over. My choice, 2026-12-03, over the kernel's 4 of 255. */
 #include "brightseed.h"
 #include "device/brick_levels.h"
 _Static_assert(BRIGHT_SEED_RUNG >= 0 && BRIGHT_SEED_RUNG <= BRIGHT_MAX, "brightseed.h's rung is off the ladder");

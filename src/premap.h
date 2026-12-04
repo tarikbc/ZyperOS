@@ -6,11 +6,11 @@
  * game once the launcher has drawn (its PREMAP), so the first start skips them
  * too: a cold dlopen is 10-179 ms by the core (diatom/src/core.c). Until
  * 2026-12-03 that was every core on the card, memory on a handheld that never
- * plays most of those systems (moroboshi69 on the Discord). Tarik's decision
- * that day: "B, and also, if we don't have roms, no need to map it as well.
- * make this very optimized": the cores of the systems on the home, which have
+ * plays most of those systems (moroboshi69 on the Discord). My decision
+ * that day (option B), as lean as it can be, with no core mapped for a
+ * system with no games: the cores of the systems on the home, which have
  * games on the card and are not turned off in MENU > Display > Home Systems
- * (src/homesys.h). And his second the same day (#621): the cores of the
+ * (src/homesys.h). And my second the same day (#621): the cores of the
  * games on Recents and Favorites too, whatever home.hidden says of their
  * systems, as a system turned off keeps its games there. A game of any other
  * system starts as before; its core opens at its RUN, cold, and stays open

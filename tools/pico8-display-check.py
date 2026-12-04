@@ -197,7 +197,7 @@ exit 0
         if stuck is not None:
             # What it was doing at the limit, for the cause: alone it runs
             # in about 1.5 s, and once in a merge train's gate it passed 40 s
-            # with every step right (2026-12-01; the T-07 list)
+            # with every step right (2026-12-01)
             print('    what launch.sh was running at 40 s (pid ppid age state command):')
             for row in stuck or ['(nothing: launch.sh itself)']:
                 print(f'      {row}')

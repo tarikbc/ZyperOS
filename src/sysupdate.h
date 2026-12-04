@@ -90,7 +90,7 @@ typedef struct {
 void su_page_build(const su_view *v, su_page *p);
 
 /* What the launcher starts by itself, from every screen's loop and a
- * game's tick (2026-11-11, Tarik's first update over slow Wi-Fi):
+ * game's tick (2026-11-11, my first update over slow Wi-Fi):
  * - a look each time Wi-Fi connects (the adapter at boot, a network joined
  *   by hand), unless one came in the last 5 minutes, and once a day;
  * - a download cut short (Wi-Fi gone, the handheld off) going on, from the

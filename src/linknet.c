@@ -75,7 +75,7 @@ void linknet_close(int s)
  * thousand as likely: two bytes at a time, and a pair of 60000 or more read
  * again, so 0000 to 9999 come equally often. (The security review: the
  * first password was made from the network's name. Four digits are
- * Tarik's choice for typing them, src/link.h says what they cost.) */
+ * my choice for typing them, src/link.h says what they cost.) */
 bool linknet_code(char *out, unsigned n)
 {
 	int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC), k;

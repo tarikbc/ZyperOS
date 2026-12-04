@@ -338,7 +338,7 @@ static void read_request(void)
  * own registers (FACTS_DWC2, dwc2_line), each gadget controller's state (a
  * computer's session: "configured"), and the USB devices on the bus. What a
  * rule for that port can be built from: whether a computer's power reaches
- * anything the system can read (Tarik's R36S, 2026-11-28). Nothing written
+ * anything the system can read (my R36S, 2026-11-28). Nothing written
  * to any of them. Each second since test.3, whose logs had none of it from
  * the session the cable went in: the card's log now follows the kernel's
  * (sd/r36s/device.sh), with the kernel's time on each line. A USB supply's

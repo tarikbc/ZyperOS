@@ -10,8 +10,7 @@
  * confirm_ask. Plain C over the string tables (src/i18n.h), no SDL, so
  * tools/confirm-check.c holds every question without a screen.
  *
- * My picks in the confirm panels lab (2026-11-22,
- * ~/Documents/ZyperOS/labs/confirm-panels-lab.html): the two answers side by
+ * My picks in the confirm panels lab (2026-11-22): the two answers side by
  * side, Cancel on the left with the cursor on it, the answer that loses
  * something in **warning**, a short heading with the item's name in the
  * question, B's glyph in the answer B gives, a press before the panel goes,

@@ -7,8 +7,8 @@
  * same in both themes; a background tone for each theme, one of DS_TONE's
  * three; corners rounded or square; and Zyper on or off. And since 1.0.6
  * rc.3 the folders' color: each system's own, or one of the accents for
- * every folder (Tarik: "can we customize them in theme to be per system or a
- * custom color for all?"). Each starts as the themes ship, which is
+ * every folder (set in the theme, per system or one color for all). Each
+ * starts as the themes ship, which is
  * LOOK_DEFAULT.
  *
  * From an accent and a tone this works out the whole theme - its surfaces,

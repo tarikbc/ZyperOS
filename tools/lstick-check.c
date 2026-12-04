@@ -29,7 +29,7 @@ static int fails, checks;
 } while (0)
 
 /* The systems whose controllers had no stick, as systems.cfg's comment
- * gives them, the arcade shelves with them (Tarik's choice for #620); and
+ * gives them, the arcade shelves with them (my choice for #620); and
  * those that keep the stick, with a stick of their own or a
  * core that reads it as something else, or no Diatom game at all. A system
  * added to systems.cfg is in one list or the check fails: someone decides. */

@@ -23,7 +23,7 @@
  *               digits the host shows, and it joins for the game's time
  *               (nothing saved); its Wi-Fi comes back as it was
  *
- * Four digits are quick to type, and Tarik chose them knowing what they
+ * Four digits are quick to type, and I chose them knowing what they
  * cost: someone near who captures the handshake tries the ten thousand
  * codes offline in seconds. So the link's network carries nothing else of
  * the launcher's: the beat binds the link's own address alone, and while
@@ -41,7 +41,7 @@
  *               paused, so a menu is never a lost link.
  *
  * Or over one USB-C cable between two Pixel 2s, with no code and no Wi-Fi
- * adapter (LINK_CABLE, Tarik's ask of 2026-11-22; plat_link_cable: the
+ * adapter (LINK_CABLE, my ask of 2026-11-22; plat_link_cable: the
  * Brick's port has no USB host, so its link is the Wi-Fi's alone). The Pixel 2's port has
  * no Type-C controller its software can talk to: its CC lines take either
  * side by themselves (a Mac's port met them on either, 2026-11-10), so on
@@ -114,7 +114,7 @@
  * list: the Game Boy's and the Game Boy Color's "mgba,gambatte") have
  * Gambatte, whichever of them the game runs on, on a device with the
  * hotspot it is built on (`device`: plat_link_wifi, the Pixel 2 and the
- * Brick). Tarik's
+ * Brick). My
  * decision of 2026-11-27: the row on mGBA too, which asks to restart the
  * game on Gambatte (CQ_LINK_GAMBATTE) before the page. */
 bool link_offered(const char *cores, bool device);

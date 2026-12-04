@@ -12,7 +12,7 @@ question, how it laid it out. This fails on a question whose answers are not
 side by side, whose words are not all shown whole (a heading or an answer cut),
 or whose question scrolls; and on a question or a language missing. The panel
 is as wide on the Smart Pro's wide canvas as on the 4:3 screens (menu_most_w,
-Tarik's rule for the 4:3 room); with its profile in the tree it is laid out
+my rule for the 4:3 room); with its profile in the tree it is laid out
 there too.
 
 Then the fallbacks, with a name made long on purpose: Delete Game's question in

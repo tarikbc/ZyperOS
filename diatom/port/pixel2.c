@@ -56,7 +56,7 @@
  * driver, /sys/class/devfreq/dmc. Not on the R36S (RK_DMC 0), whose DMC has
  * one step (528 MHz, its own firmware's), so there is nothing to lower it
  * to. Before its tree turned the DMC on, every level's write failed there,
- * and its log said "could not set every clock ceiling" at each one (Tarik's
+ * and its log said "could not set every clock ceiling" at each one (my
  * R36S, 2026-11-28). */
 #ifndef RK_DMC
 #define RK_DMC 1

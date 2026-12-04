@@ -23,9 +23,9 @@ host's own profile and the Pixel 2's (--device after the game):
     All Controls; /tmp/zyperos-port-menu-mem), and B is Continue (10);
   - over a program still starting (--waiting), Keep Waiting and Quit;
   - MENU's lock over it (--lock, src/portmenu.h's PORT_MENU_LOCK_ARG), the
-    launcher's own lock as on every screen (Tarik on the R36S, 2026-12-03:
-    "why can't it behave like the other locks where the screen goes dark
-    and we have that popup for holding start+select?"), in its order:
+    launcher's own lock as on every screen (on my R36S, 2026-12-03: it
+    behaves like the other locks, the screen dark and the pop-up for
+    holding START+SELECT), in its order:
     locked, the pop-up ("Locked") with the screen lit, the screen dark by
     itself, a press lighting the pop-up again at the lowest rung, dark again,
     SELECT+START held for Hold to Unlock opening it, Continue (10), on which

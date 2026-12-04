@@ -54,8 +54,8 @@ unsigned long long snaps_cover_bytes(const char *roms, const char *folder, int *
  *
  * MENU > Scraper's Systems grid switches a system's videos: whether a run
  * gets them for it. Off to start, because each video is about 2.5 MB of
- * the card and one ScreenScraper lookup (Tarik: "Is it getting video for
- * all my roms? What is 1.4gb?"). Getting only: whether the shelf plays
+ * the card and one ScreenScraper lookup (are videos fetched for every
+ * game, and what are those 1.4 GB?). Getting only: whether the shelf plays
  * the videos a system has is snaps_play and snaps_console_on, as before,
  * so videos already on the card play as they did.
  *

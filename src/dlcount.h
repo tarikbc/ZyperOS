@@ -6,8 +6,8 @@
  *
  * A count reads the card: a system's folder, its covers' and videos'
  * folders, the library's titles, its .cheevos folder. On a big card that is
- * seconds, and the page used to take all of them before it drew (Tarik,
- * 1.1.0: "we need a loading state. It took a while to open"). So a count
+ * seconds, and the page used to take all of them before it drew (1.1.0:
+ * it took a while to open, with nothing to say it was loading). So a count
  * goes a system at a time, inside a frame's budget, while the page draws and
  * takes keys; the page shows what it has, and a count it made before stays
  * on the screen while a new one goes (the library's is kept between

@@ -3042,8 +3042,8 @@ static void button_fonts_free(void)
 
 /* The d-pad's hint (keyhints.h): "< >" its left and right, "^ v" its up and
  * down. Drawn as the d-pad itself (dpad_key), the arms it means lit, not as a
- * pill with the signs on it (1.0.6: Tarik, "fix the arrow buttons hint design.
- * Check the pixel 2 3d model for reference on how they look"). Which arms:
+ * pill with the signs on it (1.0.6: a better arrow buttons hint, drawn as
+ * the Pixel 2's 3D model shows them). Which arms:
  * 1 left and right, 2 up and down, 0 for any other glyph. */
 static int key_dpad(ds_key k)
 {

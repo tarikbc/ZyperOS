@@ -395,8 +395,8 @@ static void bt_volume_follow(const char *out, bool fresh)
  * has already been quieted and the menu music made way; Diatom from a game's
  * launch until the shelf; and the launcher on its own screens, for its
  * interface sounds and its menu music, through its own mix of the two
- * (src/pcm_share.h). Tarik, 2026-11-30: "let's have sounds on bluetooth.
- * delay is negligible".
+ * (src/pcm_share.h). Since 2026-11-30 sounds play on Bluetooth too: the
+ * delay is negligible.
  *
  * Release before acquire, or the second open fails and falls back. The
  * launcher lets go first and waits for it (pcm_share_hand_over), as nobody

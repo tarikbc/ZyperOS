@@ -173,7 +173,7 @@ bool lib_refresh_title(db *d, const char *folder, game_entry *entry);
  * Adventure (USA)" and "PC Genjin (Japan)", get one name from a download
  * (ScreenScraper's for the game, the US one), or one name from their files
  * (lib_title cuts the brackets), and stood on the shelf as the same game
- * twice. Tarik's pick: each keeps its name, and where two games of `l`
+ * twice. My pick: each keeps its name, and where two games of `l`
  * show the same title (in any case), each gets what tells it from the
  * other, from its file:
  *

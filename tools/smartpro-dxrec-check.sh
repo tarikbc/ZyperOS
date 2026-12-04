@@ -52,7 +52,7 @@ fi
 
 # 2. The check fails on a start that scans every time (patch 0002 alone), on
 # a record that is not the unit's, on saved values that fail the check with
-# no new scan (the configured values instead, as before Tarik's choice), and
+# no new scan (the configured values instead, as before my choice), and
 # on a new scan that starts from the saved values, not the configured ones
 mutate() {
 	python3 - "$T/rec/dram_sun50i_a133_dxrec.h" "$1/dram_sun50i_a133_dxrec.h" "$2" "$3" <<'EOF'

@@ -3,9 +3,9 @@
  *
  * MENU > Power Button chooses. **Press**, as it has always been: POWER
  * pressed saves the game and turns the handheld off. **Hold**: POWER held
- * for DS_MS_HOLD_POWER, one second (Tarik, 2026-11-17: "so make it 1
- * second"); a press does nothing but show how far a hold has to go. The
- * charging screen's Hold POWER to start is the same second (Tarik, 1.0.6),
+ * for DS_MS_HOLD_POWER, one second (my pick, 2026-11-17); a press does
+ * nothing but show how far a hold has to go. The
+ * charging screen's Hold POWER to start is the same second (since 1.0.6),
  * and takes the hold it starts with (powerhold_consume). Asked for on the
  * Discord (drmoze: "A long press on the power button should be required to
  * shut down. My Pixel shuts down after a momentary press, which is too easy

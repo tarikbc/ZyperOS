@@ -1914,7 +1914,7 @@ void song_popup_draw(app *a, unsigned now)
 
 /* Zyper saying it himself, in his bubble, as in the tutorial (DESIGN.md 10,
  * 11.10 and 11.23; my pick in the battery and heat lab, 2026-11-06, with
- * his note: a thermometer in it too). On the home and the shelves, never
+ * my note: a thermometer in it too). On the home and the shelves, never
  * over a menu or a game: he comes up from under the bottom edge at the left
  * in **move**, hopping and panting - a dog cools off that way - and his
  * bubble comes in beside him in **quick** as he lands: "I'm getting hot!" in

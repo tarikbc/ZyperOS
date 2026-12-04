@@ -94,7 +94,7 @@ const device_profile device_profile_r36s = {
 	.coreopts = dev_coreopts_r36s,
 	.speaker_mono = true,   /* one speaker, between the d-pad and A B X Y */
 	/* Four of the boost's 3 dB cells: 12 dB over its top is test.7's first
-	 * cell, as far as Tarik asked for (r36s_levels.h) */
+	 * cell, as far as I asked for (r36s_levels.h) */
 	.boost_vol_cells = R36S_BOOST_VOL_CELLS,
 	/* None: ROCKNIX's R36S joypad sets no rumble and its tree has no
 	 * pwm-vibrator */
@@ -112,7 +112,7 @@ const device_profile device_profile_r36s = {
 	 * cable with a Pixel 2 (link_cable). Its OTG port is a host from the
 	 * boot on (ROLE=host), so on the cable it always gives the power and
 	 * joins, and the Pixel 2 is the gadget that hosts at 10.42.0.1
-	 * (link.h). Tried with a Pixel 2 on the cable (T-82, 2026-12-02: two
+	 * (link.h). Tried with a Pixel 2 on the cable (2026-12-02: two
 	 * games of 5 and 15 minutes); over an adapter's Wi-Fi not yet. Two
 	 * R36Ses have no cable link: neither port is ever the gadget. */
 	.link_wifi = true,

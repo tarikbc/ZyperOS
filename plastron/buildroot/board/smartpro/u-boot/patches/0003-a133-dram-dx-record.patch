@@ -479,7 +479,7 @@ Subject: [PATCH] The Smart Pro's DX delays found once per unit, as TrimUI's
 +		/*
 +		 * The saved values failed the check (or found another size):
 +		 * the scan, from where a first start scans, and its result
-+		 * saved over this record when it passes (Tarik, 2026-12-03,
++		 * saved over this record when it passes (my choice, 2026-12-03,
 +		 * docs/devices/smartpro.md, "When the saved values fail").
 +		 */
 +		dxrec_log(&p, "saved, failed the check", start);

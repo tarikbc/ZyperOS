@@ -236,7 +236,7 @@ static void menu_zyper_draw(app *a, const SDL_Rect *panel, int pad)
  * menus pass a width measured across both of them so the panel never resizes;
  * the in-game menu has no values to cycle and sizes to itself. */
 /* `accent` is whose menu it is: a system's color, or MENU_ZYPEROS for a menu
- * that is no system's. Since 1.0.6 rc.2 (Tarik's) the panel draws nothing in
+ * that is no system's. Since 1.0.6 rc.2 (my call) the panel draws nothing in
  * it - its rule is **edge** and its light the neutral one on every menu -
  * and it stays only as the callers' word until the cleanup after 1.0.6. The shelf's own menu passes MENU_ZYPEROS because that
  * menu is ZyperOS, not whichever card is under the cursor; a menu that
@@ -480,8 +480,8 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	const SDL_Color on = ui_col(thm->on_accent, 255);
 	const SDL_Color on_quiet = ui_col(thm->on_accent, 184);
 	/* The heading's rule and the list's: **edge**, on every menu, a
-	 * system's too (1.0.6 rc.2, Tarik's: "why the line below the header in
-	 * the menu varies with the system? can we not do that?"). Whose menu it
+	 * system's too (1.0.6 rc.2, my call: the line under the heading no
+	 * longer changes with the system). Whose menu it
 	 * is, its heading says. */
 	const ds_rgb rule = thm->edge;
 	TTF_Font *fm = ui_font(UI_F_MENU), *fh = ui_font(UI_F_LABEL);
@@ -822,7 +822,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	/* DESIGN.md 11.3: **surface** in an **edge** frame, lifted off what is
 	 * behind it - a shadow on Beard, a neutral light in Salt & Pepper - the
 	 * same on every menu, a system's too: no system's color on the panel,
-	 * its frame, its rule or its light (1.0.6 rc.2, Tarik's) */
+	 * its frame, its rule or its light (1.0.6 rc.2, my call) */
 	/* Moving, the lift goes straight on the screen at the panel's size and
 	 * its strength, and the panel into the pass: a shadow or a glow drawn
 	 * into a clear texture and copied out with its alpha would be faded

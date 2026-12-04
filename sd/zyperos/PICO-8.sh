@@ -15,7 +15,7 @@
 # Where it keeps things, with -home: its settings (config.txt, which it writes
 # on its way out), Splore's carts (bbs/), favourites and its log, in
 # Saves/PICO-8. A cart's own saves (cartdata) are one set for both players
-# (Tarik's pick, 2026-11-19): fake08's Saves/cdata, bound over its cdata/ for
+# (my pick, 2026-11-19): fake08's Saves/cdata, bound over its cdata/ for
 # the run (launch.sh's port_unmount takes the bind off after). Its root, where
 # its own file list looks, is the PICO-8 shelf's folder.
 #

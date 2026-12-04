@@ -83,14 +83,14 @@ PANEL_W, PANEL_H = 640, 480
 PANEL_PER_UNIT = 640 / 1024.0           # DESIGN.md 2: 0.625 panel px to a unit
 
 # Where the launcher puts his frame, in its 1024x768 drawing space: the left
-# edge of the text column, under the words (port_loading_screen, claude/
-# lexend-cards 6cb4ef2). 504 and 528 units are whole panel pixels.
+# edge of the text column, under the words (port_loading_screen,
+# 6cb4ef2). 504 and 528 units are whole panel pixels.
 CORNER_UNITS = (504, 528)
 CORNER = (int(CORNER_UNITS[0] * PANEL_PER_UNIT + 0.5), int(CORNER_UNITS[1] * PANEL_PER_UNIT + 0.5))
 
 # ---- the two themes ------------------------------------------------------------
 #
-# DESIGN.md 3.2 (tools/designdef.py on claude/themes): the roles the loading
+# DESIGN.md 3.2 (tools/designdef.py): the roles the loading
 # screen is drawn from, per theme. `word` is what the launcher writes to
 # /tmp/zyperos-theme, `dir` where the frames are, under res/loading/.
 
@@ -369,7 +369,7 @@ def write(out):
             "# Panel pixels, 640x480 landscape, the frame's top-left corner:\n"
             "# (%d, %d) in the launcher's 1024x768 drawing space, the left edge\n"
             "# of the text column, under the words. port_loading_screen() in\n"
-            "# the launcher (claude/lexend-cards) leaves this %dx%d area free\n"
+            "# the launcher leaves this %dx%d area free\n"
             "# of text and of the cover.\n"
             "# The still under it is not flat: it has the cover blurred as a\n"
             "# backdrop and the cover lifted, so the splash must copy the\n"

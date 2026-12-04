@@ -18,7 +18,7 @@ limit.
 Why: a GKD Pixel 2 fed by another one's port (the Link Cable) sees a
 computer's port there (BC1.2: SDP) and takes 1.5 A, which the other one's
 boost draws from its battery on top of its own game: the host restarted on
-its RK817's undervoltage reset, ON_SOURCE 0x14 (T-82, 2026-12-03).
+its RK817's undervoltage reset, ON_SOURCE 0x14 (2026-12-03).
 ZyperOS's usbrole writes 450000 here, the stock firmware's limit for such a
 port, once the other handheld has picked the gadget's configuration for
 being fed by a handheld (9-px2-usbfed-1-gadget-configuration.patch). A

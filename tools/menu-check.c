@@ -3632,7 +3632,7 @@ static void lstick_row(void)
 	sys_menu_build(&u, rows, &b, &heading);
 	ck(!strcmp(rows[PM_LSTICK].label, "Left Stick as D-pad") && rows[PM_LSTICK].live,
 	   "it is there and live, its name in Title Case");
-	ck(!strcmp(val(&rows[PM_LSTICK]), "On"), "On when nothing is set, as it ships (Tarik: on by default)");
+	ck(!strcmp(val(&rows[PM_LSTICK]), "On"), "On when nothing is set, as it ships (on by default)");
 	ck(b.sound[PM_LSTICK] == MENU_SND_RING, "switched on A too, heard as a ring");
 	u.lstick_off = true;
 	sys_menu_build(&u, rows, &b, &heading);

@@ -17,7 +17,7 @@ A on the first album, A on its first song (PLAY), and then, by MENU > X
   - playing: MP4's screens close as SELECT closes them, no STOP, the song
     heard behind the home with its mark in the header and the power-off row
     saying playing - which also shows the header's reading sees a mark.
-Pixel 2 Tarik found it on 1.1.1-test.3: play, pause, MENU > Quit, and the top
+Found on my Pixel 2 on 1.1.1-test.3: play, pause, MENU > Quit, and the top
 bar still showed MP4's paused song on the home, MP4 closed.
 
 Every wait is for an event, never a time: the home's or the shelf's foot

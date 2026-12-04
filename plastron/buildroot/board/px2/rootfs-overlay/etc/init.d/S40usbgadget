@@ -86,7 +86,7 @@ start)
 	# the board's usbrole defaults say so (FED_INPUT_UA, the Pixel 2's; the
 	# R36S charges from its DC port, so it offers this and holds nothing):
 	# the other one's battery is not asked for 1.5 A on top of its own game
-	# (T-82, 2026-12-03: the host restarted on its RK817's undervoltage
+	# (2026-12-03: the host restarted on its RK817's undervoltage
 	# reset, ON_SOURCE 0x14). And the launcher asks no Computer Connected
 	# for it (usbrole's fed=). c.1 is made first, so it is first.
 	mkdir -p configs/c.2/strings/0x409

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Your PICO-8: Lexaloffle's own PICO-8, the player's copy, as the PICO-8
- * shelf's first player, with Splore, its online cart browser (Tarik's picks
+ * shelf's first player, with Splore, its online cart browser (my picks
  * in the native PICO-8 lab, 2026-11-19; DESIGN.md 11.55).
  *
  * PICO-8 is Lexaloffle's to sell, and its license lets no one pass it on, so
@@ -88,7 +88,7 @@ bool p8_version_from_manual(const char *text, size_t len, char *out, size_t n);
 bool p8_elf_aarch64(const unsigned char *h, size_t n);
 const char *p8_zip_member(const char *path);
 
-/* A zip the player copied into Bios/PICO-8 by hand (Tarik's pick: the zip as
+/* A zip the player copied into Bios/PICO-8 by hand (my pick: the zip as
  * it comes, or its two files). The newest .zip there is read when pico8_64 is
  * not there, or older than the zip: its pico8_64 and pico8.dat, and its
  * license, go beside it, each written whole under a temporary name and then

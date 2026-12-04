@@ -125,7 +125,7 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	ans_h = l->side ? row : 2 * row;
 
 	/* The question: wrapped in **menu** to the answers' row, so its lines
-	 * stand as wide as the two slabs under them (Tarik on 1.1.1-rc.8's
+	 * stand as wide as the two slabs under them (seen on 1.1.1-rc.8's
 	 * Switch to Test, 2026-12-01: the content's width, then balanced, left
 	 * it a narrow column over a full-width row); in **meta** when that does
 	 * not fit over the answers; scrolling in its room only past that */

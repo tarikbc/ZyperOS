@@ -426,7 +426,7 @@ void chg_draw(app *a, unsigned now, float dim, float k)
 	chg_zs(a->r, since, k * (1.0f - dim));
 	/* The clock in its corner, the header's (11.12): at the left end, as
 	 * on every other screen; it stood at the right, where the header's marks
-	 * go, since the charging lab (Tarik, 2026-12-01) */
+	 * go, since the charging lab (moved 2026-12-01) */
 	if (status_clock(time(NULL), clk, sizeof clk)) topbar_clock(a->r, clk, theme_index(), k);
 	/* The mark and the percentage as one row, centered */
 	snprintf(pct, sizeof pct, "%d%%", g_chg.valid ? g_chg.r.pct : 0);

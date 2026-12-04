@@ -474,7 +474,7 @@ pub(crate) mod tests {
         // A FAT folder's first two entries are "." and "..", plain short
         // entries. fatfs 0.3.6 put a long-name entry before each, and a Mac's
         // repair of a card pulled without Eject took closed/ for a file and
-        // freed the Brick's files in it (T-78, Cargo.toml's [patch])
+        // freed the Brick's files in it (Cargo.toml's [patch])
         let files = vec![("libEGL.so".to_string(), b"egl".to_vec())];
         let boot = into_boot(boot_fat(), &[(FOLDER, &files), (crate::pico8::FOLDER, &files)]).unwrap();
         for folder in [FOLDER, crate::pico8::FOLDER] {

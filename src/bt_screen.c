@@ -250,7 +250,7 @@ void bt_screen(app *a)
 		}
 
 		/* X forgets a paired headset, and only that, after asking as Wi-Fi's
-		 * Forget asks (CQ_BT_FORGET; Tarik's, 2026-11-23): it has to be
+		 * Forget asks (CQ_BT_FORGET; my call, 2026-11-23): it has to be
 		 * paired again to be used */
 		if (a->in.pressed[IN_X])
 			uisound_play(u.cursor >= 0 && u.cursor < u.n && u.dev[u.cursor].bonded

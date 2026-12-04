@@ -21,7 +21,7 @@ on the page's first pass (pass=0), before it has read any picture. A loaded
 machine only makes it slower (on GitHub's runner, 3 checks at a time, the
 first version raced a picture landing between its list and B).
 
-Tarik on 1.1.0-rc.3: left in the background and opened again, the page had
+Found on 1.1.0-rc.3: left in the background and opened again, the page had
 lost the pictures that had come and showed only what came after. This fails
 unless the page opened again lists every arrival of the run so far, newest
 first and at most 14 (the stream's 7 and done's wall of 14), those it showed

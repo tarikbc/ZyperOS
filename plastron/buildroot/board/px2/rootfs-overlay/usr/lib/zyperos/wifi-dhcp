@@ -93,7 +93,7 @@ CONNECTED | DISCONNECTED)
 		# the descriptors up to the /dev/null it opens, 3, so the client
 		# kept 9 and with it the lock for as long as it ran, and stop,
 		# which takes the lock before it ends the client, waited forever:
-		# Wi-Fi Off and Player 2 hung after any join (T-89, a Brick's
+		# Wi-Fi Off and Player 2 hung after any join (a Brick's
 		# wifi-stop.txt, 2026-12-03: stop's flock in locks_lock_inode_wait)
 		signal "$DHCP_PID" udhcpc USR1 || {
 			rm -f "$DHCP_PID"

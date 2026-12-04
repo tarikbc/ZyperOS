@@ -22,8 +22,8 @@
  *     splash reading it (plastron's splash/src/zytheme.h) to the same theme
  *     as the launcher, every minute of the day
  *
- * And Tarik's rule for it, "add in a way that doesn't conflict with the
- * night mode settings" (2026-11-20), as four:
+ * And my rule for it, that it never conflicts with the Night Mode
+ * settings (2026-11-20), as four:
  *
  *   1. Auto writes no night.* key: picking it, leaving it, starts and the
  *      hours passing leave Night Mode's settings as they were, byte for byte

@@ -123,7 +123,7 @@ static void respawn_resident(app *a)
  * program that has no menu, and the system's Display row (its display.<TAG>
  * name, "integer" for Sharp Pixels), which launch.sh hands a "run:" script as
  * ZYPEROS_DISPLAY: your PICO-8 draws Sharp Pixels at 3x and every other mode
- * at the panel's full height (Tarik's pick, 2026-11-19). Empty fields stay
+ * at the panel's full height (my pick, 2026-11-19). Empty fields stay
  * fields: launch.sh splits the line by hand, not with read, which would run
  * two tabs together. A launch.sh from before 1.0.7 reads three fields and
  * gives the fourth to the tag, which no menu has: the old launch.sh is never
@@ -569,7 +569,7 @@ static bool splore_join(app *a)
 
 /* A on Splore's entry: the page while your PICO-8 is not on the card; with
  * no way out to the internet and a radio to turn on, the question first
- * (Turn On Wi-Fi, Open Offline: Tarik's pick); then Splore, on your PICO-8
+ * (Turn On Wi-Fi, Open Offline: my pick); then Splore, on your PICO-8
  * (its script's -splore, for the entry's file) */
 static void splore_open(app *a, const system_cfg *s, const char *file)
 {

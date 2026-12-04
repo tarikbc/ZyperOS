@@ -3,11 +3,11 @@
  * controllers had a d-pad and no stick, the handheld's left stick moves as
  * the d-pad too, and the d-pad still works.
  *
- * Asked for by Tarik on his R36S, 2026-12-03: "pico 8 is working on the
- * r36s, but I'm missing an option to have the left stick act as d-pad
- * (should be on by default). Can we implement that on pico 8 and other
- * dpad-only-or-lacking-sticks systems?" So it is On from the start, his
- * word over DESIGN.md's rule that a new setting starts as things were.
+ * My ask on my R36S, 2026-12-03: PICO-8 worked there, but nothing let the
+ * left stick act as the d-pad, on PICO-8 or on the other systems made for
+ * a d-pad alone, and it should be on by default. So it is On from the
+ * start, my call over DESIGN.md's rule that a new setting starts as things
+ * were.
  *
  * Which systems: config/systems.cfg's `lstick|tag|dpad` lines, which say why
  * each is there and why the others (the N64's, the PlayStation's, the

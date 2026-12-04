@@ -4,8 +4,8 @@ Subject: [PATCH] usb: misc: zyperos-fed: a ZyperOS handheld this port feeds gets
 
 Not from upstream. ZyperOS's GKD Pixel 2 offers two configurations, the
 same NCM function in both: the first for a computer, the second ("Fed by a
-handheld", 450 mA) for another ZyperOS handheld whose port feeds it (T-82:
-on it the Pixel 2 holds its charger's input to 450 mA, and asks its player
+handheld", 450 mA) for another ZyperOS handheld whose port feeds it (on
+it the Pixel 2 holds its charger's input to 450 mA, and asks its player
 nothing, as no computer is there).
 
 The USB core's own choice is the first configuration, and switching to the
@@ -56,7 +56,7 @@ reprobed when it registers.
 + * ZyperOS's GKD Pixel 2 offers two configurations, the same NCM network in
 + * both: the first for a computer, the second ("Fed by a handheld", 450 mA)
 + * for another ZyperOS handheld whose port feeds it. On the second it holds
-+ * its charger's input to the stock 450 mA (T-82: 1.5 A drawn from the
++ * its charger's input to the stock 450 mA (1.5 A drawn from the
 + * feeding handheld's battery restarted it on its RK817's undervoltage
 + * reset) and asks its player nothing, as no computer is there. The kernel's
 + * own choice is the first configuration, and a switch to the second after

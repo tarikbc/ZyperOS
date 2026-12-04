@@ -41,7 +41,7 @@
 /* A computer on the cable, asked once per plug over the shelf (usblink.h):
  * Charge Only, File Transfer, or on a development image Developer (SSH), as
  * three tiles side by side (DESIGN.md 11.18; my pick in the USB lab,
- * 2026-11-05), starting on Charge Only, his pick too, so a quick A keeps it
+ * 2026-11-05), starting on Charge Only, my pick too, so a quick A keeps it
  * charging. Left/Right move, A chooses; B, MENU or the cable coming out
  * keep charging only. */
 /* The tiles of that question: two, and on a development image a third */

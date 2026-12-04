@@ -101,7 +101,7 @@ int main(void)
 		got = list_for(card, 4, NULL, first, 4, NULL, 0);
 		ck(!strcmp(got, "genesis_plus_gx,mgba,snes9x2010,fceumm"),
 		   "Recents' and Favorites' games first, in their order", got);
-		/* Tarik, #621: a system turned off keeps its games on Recents and
+		/* #621: a system turned off keeps its games on Recents and
 		 * Favorites, and their cores stay mapped */
 		got = list_for(card, 4, "MD", first, 4, NULL, 0);
 		ck(!strcmp(got, "genesis_plus_gx,mgba,snes9x2010,fceumm"),

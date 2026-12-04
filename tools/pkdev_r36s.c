@@ -5,7 +5,7 @@
  * first):
  *
  * - its levels, src/device/r36s_levels.h's: the speaker's window topped where
- *   Tarik's V21 began to distort, the jack's at the stock kernel's ceiling,
+ *   my V21 began to distort, the jack's at the stock kernel's ceiling,
  *   and the Pixel 2's backlight rungs;
  * - no jack read (RK_JACK 0 there): its line reads the same with headphones
  *   in and with none, so the volume stays on the speaker's window, as on the

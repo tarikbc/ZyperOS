@@ -5,7 +5,7 @@
  * NCM's place) is the gadget's one configuration.
  *
  * The GKD Pixel 2's gadget has a second one, S40usbgadget's c.2 "Fed by a
- * handheld" (the same NCM at 450 mA, for the Link Cable, T-82). Left there
+ * handheld" (the same NCM at 450 mA, for the Link Cable). Left there
  * beside the drive, a Mac set it, not the drive (2026-12-03: the gadget's
  * configuration 2 two seconds after the enumeration): the computer got the
  * network and no drive, and usbrole held the Pixel 2's input to 450 mA as

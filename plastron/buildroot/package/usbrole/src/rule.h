@@ -145,7 +145,7 @@ void ur_regulator_line(const char *state, const char *microvolts, const char *us
                        char *out, unsigned long n);
 
 /*
- * A ZyperOS handheld fed by another one's port (T-82, 2026-12-03). The fed
+ * A ZyperOS handheld fed by another one's port (2026-12-03). The fed
  * one's PHY sees a computer's port there (BC1.2: SDP) and its charger takes
  * 1.5 A, which the other one's boost draws from its battery on top of its own
  * game: the host restarted on its RK817's undervoltage reset. A computer's

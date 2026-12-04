@@ -3,9 +3,9 @@
  * answers, in every language.
  *
  *   - The 38 questions of the confirm panels lab's inventory (2026-11-22),
- *     Bluetooth's Forget, which asks since (Tarik's, 2026-11-23), Storage's
+ *     Bluetooth's Forget, which asks since (my call, 2026-11-23), Storage's
  *     Unpacked DS Games (src/dscache.h, 2026-11-23), the Link Cable's
- *     Restart on Gambatte on mGBA (Tarik's, 2026-11-27) and Reset Sticks
+ *     Restart on Gambatte on mGBA (my call, 2026-11-27) and Reset Sticks
  *     (the stick calibration lab's, 2026-12-01), each named once.
  *   - The answer that loses something marked on exactly the 36 that lose
  *     something (the inventory's 32, Bluetooth's Forget, Unpacked DS Games,

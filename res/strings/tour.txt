@@ -767,7 +767,7 @@ ja = それは %s です。%s を押しましょう。
 it = Hai premuto %s. Prova %s.
 
 [tour.wrong.stick]
-note = Zyper's answer to the right stick pushed (the R36S's and the Smart Pro's), as tour.wrong is to a button: the first %s is the stick and its way (tour.key.right_stick_left and the rest), the second what to press, as in tour.wrong. The same words as tour.wrong but where a stick is moved, not pressed. review: pt-BR says "You moved %s" (Moveu %s), as a stick is moved, in Tarik's own words
+note = Zyper's answer to the right stick pushed (the R36S's and the Smart Pro's), as tour.wrong is to a button: the first %s is the stick and its way (tour.key.right_stick_left and the rest), the second what to press, as in tour.wrong. The same words as tour.wrong but where a stick is moved, not pressed. review: pt-BR says "You moved %s" (Moveu %s), as a stick is moved, in my own words
 en = That's %s. Try %s.
 zh-Hans = 这是 %s。试试 %s。
 es = Eso es %s. Usa %s.

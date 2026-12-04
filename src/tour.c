@@ -985,7 +985,7 @@ static int missed(tour *t, tour_key k, uint32_t now)
 
 	/* On the Brick a volume key there is "That's volume. Try F1 or F2.",
 	 * the answer every other wrong press gets */
-	/* The right stick is moved, not pressed (pt-BR's "Moveu %s.", Tarik's
+	/* The right stick is moved, not pressed (pt-BR's "Moveu %s.", my
 	 * words): its own answer, with S_TOUR_WRONG's place. It reaches no
 	 * other: WRONG_FIRST is X's, HOLD_KEY the lock's button's, which a MENU
 	 * chord takes from the face keys, the shoulders and START (src/hotkeys.c
@@ -1157,7 +1157,7 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 	/* Move Around's L1/R1, which its note names: they jump the little shelf
 	 * 3 cards as on the home (HOME_JUMP), as far as it has cards, the edge's
 	 * sound at its end, and are no wrong press; but no move, which LEFT and
-	 * RIGHT alone are (Tarik's call on the R36S test of 1.1.1-test.3) */
+	 * RIGHT alone are (my call on the R36S test of 1.1.1-test.3) */
 	if (t->step == TOUR_MOVE && (k == TK_L1 || k == TK_R1)) {
 		const float from = take_shelf(t, now);
 		int to = t->pos + (k == TK_L1 ? -3 : 3);

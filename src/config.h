@@ -182,7 +182,7 @@ void cfg_sort_systems(systems_cfg *s);
 /* The RUN keys for a game on `s`, tab separated, into `out`: a two-screen
  * game's (`dual`) screens=2 and frameskip=late (a frame that starts late is
  * run undrawn, so the game keeps its speed: always, since 1.0.6's When Slow
- * row went, Tarik 2026-11-17), then power=, controller= and rumble=, and on a
+ * row went, 2026-11-17), then power=, controller= and rumble=, and on a
  * system with a Timing row pace=, `pace` the player's choice ("smooth" or
  * "exact"; NULL or another word is the system's own, src/pacing.h) */
 void cfg_run_keys(const system_cfg *s, bool dual, const char *pace, char *out, int cap);

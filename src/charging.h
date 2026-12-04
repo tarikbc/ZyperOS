@@ -153,7 +153,7 @@ cs_step ch_screen_tick(ch_screen *s, unsigned now, bool any_press, bool power_do
 /* How far POWER's hold has got, 0 to 1 */
 float ch_screen_hold(const ch_screen *s, unsigned now);
 
-/* Y: charge to 100% this time (Tarik, 2026-11-11; until then "Hold A for a
+/* Y: charge to 100% this time (2026-11-11; until then "Hold A for a
  * full charge", and only once held at the limit). Offered with a charge
  * limit saved (MENU > Charge Limit), the cable in and the battery short of
  * full, whether it is still charging up to the limit or held there. It
