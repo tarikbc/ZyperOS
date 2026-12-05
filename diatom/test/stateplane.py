@@ -121,6 +121,14 @@ def drain_until(token, t=30.0):
         if l: got.append(l)
         if token in l: return got + drain()
     return got
+def started():
+    """A RUN's lines, up to its AUDIO. The game's first frame says where its
+    sound goes, and it says it after it has read the messages waiting
+    (audio_tick follows the message poll in Diatom's loop): where the core
+    took longer to load than the fence took to come, the fence was answered
+    first and AUDIO went into the next list, which an exact check then had
+    a line too many in (2026-12-03, a CI runner on Ubuntu)"""
+    return drain_until("AUDIO\tdevice=")
 
 fails = []
 def check(name, got, want):
@@ -143,7 +151,7 @@ send("INPUTS"); check("no labels while idle", drain(), ["INPUTS\tcount=0"])
 send("DISC"); check("no disc while idle", drain(), ["DISC\tcount=0"])
 
 send(f"RUN\tcore={ROOT}/build/desktop/stubcore.so")
-run = drain(3.0)
+run = started()
 print("RUN ->", run)
 
 send("INPUTS"); got = drain()
@@ -411,7 +419,7 @@ send("SETSCREENS\tlayout=focus"); drain()
 send("STOP"); drain(3.0)
 
 send(f"RUN\tcore={ROOT}/build/desktop/stubcore.so")
-drain(3.0)
+started()
 send("SCREENS")
 check("the next game is one screen, the layout held for the next DS game", drain(),
       ["SCREENS\tlayout=focus\tswap=1\tdual=0"])
@@ -477,7 +485,7 @@ with open(ovl, "wb") as f:
     f.write(bytes([40, 30, 20, 200]) * (W * H))       # BGRA, mostly opaque
 
 send(f"RUN\tcore={ROOT}/build/desktop/stubcore.so")
-drain(2.0)
+started()
 # Several games into a resident core, which ran retro_init once, at the first.
 # The tray it handed over then has to still be its tray now.
 send("DISC"); check("the tray survives a resident core's later games", drain(),

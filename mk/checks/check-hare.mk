@@ -1,5 +1,4 @@
 CHECKS += check-hare
-CHECKS_LINUX_SKIP += check-hare
 #| nothing on the file server is reachable without the PIN; the page is named after its link
 #| (`/link.js`: the cable's or Wi-Fi's, never kept by a browser), and a web folder from before that
 #| still serves its page; an upload or an update's file of an exact multiple of 128 KiB sent with

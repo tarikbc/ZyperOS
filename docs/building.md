@@ -47,8 +47,8 @@ Game Boy Advance shelves open onto nothing. Restore the fetch and delete the
 script the day that fork syncs.
 
 `make check` runs before every commit, and GitHub runs it on every pull
-request (`.github/workflows/check.yml`, on macOS, and on Linux without the checks
-its `CHECKS_SKIP` names, which do not pass there yet). It builds the host launcher
+request (`.github/workflows/check.yml`, on Linux, and on macOS the two checks that
+need a Mac: `check-simulator` and `check-qemu-image`). It builds the host launcher
 once, then runs every check at once, as many at a time as there are cores
 (`CHECK_JOBS=1 make check` for one after another): a line as each ends, each
 one's output in `build-native/check-logs/CHECK.log`, and the whole log of any
@@ -65,14 +65,18 @@ that is a link, is refused). Five runs at once had put the load past 30 and desk
 presses were lost (2026-11-20). `python3 tools/check-run.py check-i18n-shots`
 runs one heavy check under a slot too.
 
-On CI the macOS suite is four jobs, `check 1/4` to `check 4/4`, one runner
-each (`make check CHECK_SHARD=I/4`), and `check` is green when all four are.
+On CI the suite is four jobs on Ubuntu 24.04, `check 1/4` to `check 4/4`, one
+runner each (`make check` with `CHECK_SHARD=I/4`), beside `check-macos`
+(`make check-simulator check-qemu-image`: the simulator's Swift tests draw
+with CoreGraphics, and `tools/qemu-run.sh start` is a Mac's), and `check` is
+green when all five are. Until 2026-12-03 the four parts ran on macOS, whose
+runners often waited longer in GitHub's queue than the suite takes.
 `tools/check-run.py --shard` deals the checks out by CI's own times
 (`tools/check-times.tsv`, longest first, each to the part with the least), and
 `check-i18n-shots` shoots its own part of the languages and handhelds in each
 (`--part`: dealt by cost, a Brick run counting as two and a half Pixel 2
 runs, each part with English on the handhelds it has, and the first with
-English on both for the strings no shot draws). One runner took 32 to 39 minutes, 26 of them `check-i18n-shots`.
+English on both for the strings no shot draws). One macOS runner took 32 to 39 minutes, 26 of them `check-i18n-shots`.
 After a check is added or gets much slower, write the table again from a
 green run: `gh run view RUN --log | python3 tools/check-run.py --times-from -`.
 
@@ -81,18 +85,20 @@ On a fresh Ubuntu 24.04 machine (a container, a VM, a cloud workspace),
 GitHub runner's own tools a plain Ubuntu lacks; it installs only what is
 missing, so it can run at every start, and a cloud workspace can take the file
 whole as its setup script. Then, from a git checkout (`check-np-footer` reads
-`HEAD`), `make native`, `make check-linux` (check-linux's list) and
-`make check-device-compile` run there as on CI. In an `ubuntu:24.04` container
+`HEAD`), `make native`, `make check` and `make check-device-compile` run there
+as on CI, but for `check-portal` and `check-play`, which need a Chrome (the
+runner has Google's, which is x86_64 only; Ubuntu's Chromium is a snap, which
+a container cannot run). In an `ubuntu:24.04` container
 on 4 cores the first setup took 2 minutes and a second one a tenth of a
-second, and the Linux list passed: 238 checks in 250 s, two at a time; on a
-4-core x86_64 cloud VM, as root, 238 in 211 s. The
+second, and the checks that passed on Linux then passed: 238 checks in 250 s,
+two at a time; on a 4-core x86_64 cloud VM, as root, 238 in 211 s. The
 card image (plastron in Docker, the device SDKs) and anything that talks to a
 handheld stay on the Mac.
 
 Each check registers itself in a file of its own, `mk/checks/NAME.mk`:
-`CHECKS += NAME`, `CHECKS_LINUX_SKIP += NAME` while it does not pass on
-Linux yet (CI's check-linux job, `make check-linux`, leaves those out), and
-its row of the table below as lines that start `#|`. `make building-doc`
+`CHECKS += NAME`, and its row of the table below as lines that start `#|`.
+Every check runs on Linux and on a Mac; one that needs what a computer lacks
+says it skipped there (the simulator's off a Mac, the GL ones off Linux). `make building-doc`
 writes the table from those files, in the names' order, and
 `check-building-doc` fails while it is not current, or a check has no rule.
 Two pull requests that each add a check add a file each and merge without a
@@ -660,8 +666,8 @@ The gate is the CI the PRs would have had, here and once for all, under a
 check slot (`/tmp/zyperos-check-1` or `-2`, as every full check takes one;
 it waits while both are taken): the fresh worktree's `make check`, then the
 Linux jobs' own commands from `.github/workflows/check.yml` (check-linux's
-`make check` with its `CHECKS_SKIP`, the devices job's `make
-check-device-compile`) in `ubuntu:24.04` set up by `tools/ubuntu-setup.sh`,
+`make check`, whole, as no `CHECK_SHARD` is set there, and the devices job's
+`make check-device-compile`) in `ubuntu:24.04` set up by `tools/ubuntu-setup.sh`,
 on a copy of the tree, as a user that is not root, as on the runner. The
 image is built once a version of that script (`zyperos-ubuntu-ci`, a few
 minutes) and kept; it is arm64 on a Mac, where CI is x86_64. `--no-docker`

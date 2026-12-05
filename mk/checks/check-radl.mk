@@ -1,5 +1,4 @@
 CHECKS += check-radl
-CHECKS_LINUX_SKIP += check-radl
 #| MENU > Achievements' Download (src/radl.h) against a RetroAchievements of the check's own, the
 #| check as curl: a mixed card (a set right, one out of date, one new, an unknown hash, one with
 #| nothing to earn, a `.none` RetroAchievements knows now, a game on another console's shelf, a

@@ -1,5 +1,4 @@
 CHECKS += check-putpace
-CHECKS_LINUX_SKIP += check-putpace
 #| finished pictures put on screen a few a frame: the pace's rules with the costs handed in, then
 #| the workers' own cards on a software renderer, slow uploads included - every frame inside its
 #| share or one picture, every picture in its own slot in a few frames, none lost when more finish

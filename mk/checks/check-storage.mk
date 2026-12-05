@@ -1,5 +1,4 @@
 CHECKS += check-storage
-CHECKS_LINUX_SKIP += check-storage
 #| MENU > Storage's numbers on a scratch card: each part, each game's bytes (what Delete Game gives
 #| back) and the bar held to the clusters the files take; a second start reads the cache and lists
 #| no folder again, a game added lists its own folder alone, a cache it cannot read is measured

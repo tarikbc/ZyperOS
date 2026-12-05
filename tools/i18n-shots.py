@@ -12,7 +12,7 @@
                                                 alone (src/device/profile.h)
     python3 tools/i18n-shots.py --part 2/4      the second of four parts of the
                                                 languages and handhelds (CI's
-                                                macOS job, one part a runner)
+                                                Linux job, one part a runner)
 
 Every screen is shot as each handheld ZyperOS runs on (DEVICES, from
 config/handhelds: the Pixel 2, the README's, first, then the Brick, the

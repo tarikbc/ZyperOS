@@ -4727,6 +4727,23 @@ wifi_state menu_wifi(char *ssid, int cap)
 	return st;
 }
 
+/* The routes, as /proc/net/route lists them, for the two below: the
+ * handheld's own. The host build (ZYPEROS_DESK) has no network of its own, on
+ * Linux as on a Mac, which has no such file: its shots and checks draw a
+ * handheld with no way out, never the computer's routes (a Linux runner's
+ * default route had System Update say it could look, 2026-12-03). */
+static void route_table(char *out, size_t cap)
+{
+	size_t n = 0;
+#if defined(__linux__) && !defined(ZYPEROS_DESK)
+	FILE *f = fopen("/proc/net/route", "r");
+
+	n = f ? fread(out, 1, cap - 1, f) : 0;
+	if (f) fclose(f);
+#endif
+	out[n] = '\0';
+}
+
 /* A way out to the internet, for every row and page that fetches from it
  * (box art, a game's cover and video, System Update, achievements,
  * PortMaster): Wi-Fi joined, or a default route out on another link, a
@@ -4743,11 +4760,8 @@ bool net_internet(bool *metered)
 
 	if (!at || now - at >= 500u) {
 		char route[4096];     /* about 30 routes; a line is 128 bytes */
-		FILE *f = fopen("/proc/net/route", "r");
-		size_t n = f ? fread(route, 1, sizeof route - 1, f) : 0;
 
-		if (f) fclose(f);
-		route[n] = '\0';
+		route_table(route, sizeof route);
 		out = phonelink_way_out(menu_wifi(NULL, 0) == WIFI_CONNECTED, route, &meter);
 		at = now ? now : 1;
 	}
@@ -4768,11 +4782,8 @@ bool net_via_phone(void)
 
 	if (!at || now - at >= 500u) {
 		char route[4096];
-		FILE *f = fopen("/proc/net/route", "r");
-		size_t n = f ? fread(route, 1, sizeof route - 1, f) : 0;
 
-		if (f) fclose(f);
-		route[n] = '\0';
+		route_table(route, sizeof route);
 		phonelink_way_out(false, route, &via);
 		at = now ? now : 1;
 	}

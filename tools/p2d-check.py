@@ -866,14 +866,23 @@ def key_on_request(tmp):
         check(pic.is_the_feeds(), 'and it unpacks to what the feed drew')
         ws.ack(20)
         check(ws.frame(0.3) is None, 'K sent more than the one frame')
-        # Asked again with frames flowing: a KEY among the next two (one may
-        # have been on its way before the K was read)
+        # Asked again with frames flowing, as the page asks: from inside a
+        # frame it has nothing to add to, before that frame's ack (play.js,
+        # take() then frame()). That frame still holds one of p2d's two
+        # places in flight (GUEST_FLIGHT), so one other at most was on its
+        # way before the K was read, and a KEY is among the next two. Sent
+        # after the ack, as this did, both places could be filled first and
+        # the KEY came third (2026-12-03, a CI runner on Ubuntu; 2 of 40
+        # under load in a container, none of 40 asked as the page asks)
         ws.close()
     with Rig(tmp) as r:
         ws, pic = WS(r.port), Picture()
         check(ws.status() == PLAYER2, 'not player 2')
-        play(ws, pic, 5)
+        play(ws, pic, 4)
+        f = ws.frame(picture=pic)
+        check(f is not None, 'frames stopped for a guest that acks every one')
         ws.send(2, b'K')
+        ws.ack(f[3])
         keys = []
         for _ in range(2):
             f = ws.frame(picture=pic)

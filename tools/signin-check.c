@@ -30,6 +30,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -70,7 +71,9 @@ static int failures;
 
 /* ---- src/net.c, with this binary for its curl --------------------------- */
 
-static char g_self[1024];       /* this binary, the curl net.c runs */
+/* this binary, the curl net.c runs: realpath() writes up to PATH_MAX
+ * bytes, 4096 on Linux, where glibc stops a smaller buffer at once */
+static char g_self[PATH_MAX];
 static bool g_online = true;    /* what net_online says, step by step */
 
 /* Every file net.c made with open(O_CREAT): its path, flags and mode */

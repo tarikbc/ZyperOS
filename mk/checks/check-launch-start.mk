@@ -1,5 +1,4 @@
 CHECKS += check-launch-start
-CHECKS_LINUX_SKIP += check-launch-start
 #| launch.sh's start on a card a power cut broke, on each device (`sd/zyperos/launch.sh` with its
 #| `sd/DEVICE/device.sh` beside it) with the card's paths moved to a scratch folder and the
 #| device's commands stood in for: a junk boot.env is read as off and the script goes on to the

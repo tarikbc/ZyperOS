@@ -1,5 +1,4 @@
 CHECKS += check-portal
-CHECKS_LINUX_SKIP += check-portal
 #| the File Transfer page in headless Chrome over the real routes and a scratch card: its folders'
 #| art, the hidden dot folders, each game's picture and video on a card with EmulationStation's
 #| layouts (Knulli's `gamelist.xml`, `images/` and `videos/`, Skraper's `media/`, ArkOS's

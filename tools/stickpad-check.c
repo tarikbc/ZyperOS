@@ -113,11 +113,17 @@ int main(void)
 		CHECK(v == 0 && r == 1800, "a centred axis with no flat (%d, %d)", v, r);
 		v = stickpad_centred(5, 0, 100, 60, &r);
 		CHECK(v == 0 && r == 0, "a flat wider than the axis: no room, nothing (%d, %d)", v, r);
-		/* At rest with a drift inside the flat: no direction ever */
-		stickpad_update(&s, stickpad_centred(2048 + 50, 0, 4096, 64, &r),
-		                stickpad_centred(2048 - 60, 0, 4096, 64, &r), r);
-		CHECK(held_count(&s) == 0, "a stick drifting inside its flat holds nothing");
-		stickpad_update(&s, stickpad_centred(4000, 0, 4096, 64, &r), stickpad_centred(2048, 0, 4096, 64, &r), r);
+		/* At rest with a drift inside the flat: no direction ever. Each
+		 * axis read before the update, as src/inengine.c does: C leaves the
+		 * order of a call's arguments open, and x86_64's GCC reads r first,
+		 * which here was the 0 of the line before */
+		int x = stickpad_centred(2048 + 50, 0, 4096, 64, &r);
+		int y = stickpad_centred(2048 - 60, 0, 4096, 64, &r);
+		stickpad_update(&s, x, y, r);
+		CHECK(r == 2048 - 64 && held_count(&s) == 0, "a stick drifting inside its flat holds nothing (%d)", r);
+		x = stickpad_centred(4000, 0, 4096, 64, &r);
+		y = stickpad_centred(2048, 0, 4096, 64, &r);
+		stickpad_update(&s, x, y, r);
 		CHECK(only(&s, STICK_RIGHT), "pushed right on the raw axis: right");
 	}
 

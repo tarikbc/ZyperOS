@@ -537,15 +537,19 @@ static bool icon_key_ok(const char *k, size_t n)
 	return true;
 }
 
-/* A hook's JSON answer, or its reason as a 500. */
-static void reply_json(httpd_req *r, char *json, size_t len, const char *why,
+/* A hook's JSON answer, or its reason as a 500. Its length by address: each
+ * caller passes the hook's call itself as json, with &len, and C leaves the
+ * order of a call's arguments open, so a length passed by value could be
+ * read before the hook wrote it. x86_64's GCC reads it first: every answer
+ * went out empty (2026-12-03, check-hare and check-portal on Ubuntu). */
+static void reply_json(httpd_req *r, char *json, const size_t *len, const char *why,
                        const char *fallback)
 {
 	if (!json) {
 		httpd_reply_status(r, 500, why[0] ? why : fallback);
 		return;
 	}
-	httpd_reply(r, 200, "application/json", json, len, NULL);
+	httpd_reply(r, 200, "application/json", json, *len, NULL);
 	free(json);
 }
 
@@ -2015,7 +2019,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 				httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 				if (httpd_content_len(r) > 0) return;   /* answered once it is gone */
 			}
-			reply_json(r, g_update(op, name, NULL, 0, &len, why, sizeof why), len, why, T(S_HARE_COULD_NOT));
+			reply_json(r, g_update(op, name, NULL, 0, &len, why, sizeof why), &len, why, T(S_HARE_COULD_NOT));
 			return;
 		}
 		/* A file: where it goes is the hook's to say, before a byte lands */
@@ -2076,7 +2080,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		}
 		note(T(S_HARE_RECEIVED), name);
 		reply_json(r, g_update(HARE_UPDATE_FILED, name, dest, sizeof dest, &len, why, sizeof why),
-		           len, why, T(S_HARE_COULD_NOT));
+		           &len, why, T(S_HARE_COULD_NOT));
 		return;
 	}
 
@@ -2152,7 +2156,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		if (!g_albums_wanted) { httpd_reply_status(r, 404, "no album covers here"); return; }
-		reply_json(r, g_albums_wanted(&len, why, sizeof why), len, why, T(S_HARE_COULD_NOT_LOOK));
+		reply_json(r, g_albums_wanted(&len, why, sizeof why), &len, why, T(S_HARE_COULD_NOT_LOOK));
 		return;
 	}
 	if (!strcmp(path, "/api/albums/pick") && !strcmp(m, "POST")) {
@@ -2186,7 +2190,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		}
 		n = strlen(reply);
 		reply_json(r, g_albums_pick(atoi(idq), reply, n, &len, why, sizeof why),
-		           len, why, T(S_HARE_COULD_NOT_PICK));
+		           &len, why, T(S_HARE_COULD_NOT_PICK));
 		free(reply);
 		return;
 	}
@@ -2224,7 +2228,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		}
 		if (op == HARE_SGDB_KEY) body = httpd_body(r, &n);
 		reply_json(r, g_sgdb(op, body ? body : "", n, &len, why, sizeof why),
-		           len, why, T(S_HARE_COULD_NOT));
+		           &len, why, T(S_HARE_COULD_NOT));
 		/* The key itself, in the request's own buffer: gone before httpd
 		 * frees it, so no later allocation can hand it on. */
 		if (body && n) memset((char *)body, 0, n);

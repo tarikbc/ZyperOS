@@ -39,9 +39,12 @@ fail() { echo "FAIL $dev: $*"; fails=$((fails + 1)); }
 # The copies of launch.sh and device.sh, and a check that each edit found its
 # line in launch.sh: an edit that finds nothing would test the device's paths
 # instead. device.sh names the card only through launch.sh's SDCARD.
+# /tmp/ first: sed runs each -e on what the ones before it wrote, and $D is
+# itself under /tmp where TMPDIR is not set (Linux), so a /tmp/ edit after
+# the others moved their scratch paths too, and nothing ran
 edit() {
-	sed -e "s#/mnt/SDCARD#$D/card#g" -e "s#/usr/share/zyperos/card#$D/seed#g" \
-	    -e "s#/tmp/#$D/tmp/#g" -e "s#/dev/kmsg#$D/kmsg#g" -e 's#( sleep 8$#( exit#' \
+	sed -e "s#/tmp/#$D/tmp/#g" -e "s#/mnt/SDCARD#$D/card#g" -e "s#/usr/share/zyperos/card#$D/seed#g" \
+	    -e "s#/dev/kmsg#$D/kmsg#g" -e 's#( sleep 8$#( exit#' \
 	    -e "s#/etc/zyperos/system#$D/system#g" "$1"
 }
 prepare() {

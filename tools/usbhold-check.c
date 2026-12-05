@@ -228,10 +228,13 @@ static void link_pump(void)
 		snprintf(line, sizeof line, "bind (%s)", role);
 		say(line);
 	} else {
+		/* Said before the session's end shows: usbrole's loop is another
+		 * process, and it made the port a host on "not attached" before
+		 * the line came, once in a loaded CI run ("3 5 4") */
+		say("unbind");
 		get(g_bound, b, sizeof b);
 		put(g_bound, "0\n");
 		put(g_state, "not attached\n");  /* the gadget gone: no session */
-		say("unbind");
 	}
 	g_want = -1;
 }

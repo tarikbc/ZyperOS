@@ -1,5 +1,4 @@
 CHECKS += check-play
-CHECKS_LINUX_SKIP += check-play
 #| NES player 2's play page (`res/web/play`) in headless Chrome over the host's p2d and a feed of
 #| the codec check's fixture frames, in French: the canvas is the frame it says it drew, past the
 #| fixture going round and a periodic KEY; every key and touch reaches the share's pad (X and Right

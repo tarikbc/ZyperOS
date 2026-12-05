@@ -21,6 +21,7 @@
  * is the check's, so the minute a 429 asks for passes at once. */
 #include <dirent.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -62,7 +63,7 @@ static int failures;
 
 /* ---- src/net.c, with this binary for its curl --------------------------- */
 
-static char g_self[1024];
+static char g_self[PATH_MAX];  /* realpath() writes up to PATH_MAX: 4096 on Linux */
 static bool g_online = true;
 
 #define NET_CURL_BINARIES g_self

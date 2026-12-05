@@ -33,11 +33,23 @@
 #include "deskcable.h"
 #endif
 
+/* The Brick's own hardware: a device build's alone (mk/cross.mk). The host
+ * build (mk/native.mk, ZYPEROS_DESK) takes the host's half beside it on
+ * Linux as on a Mac, since a Linux computer has none of the Brick's pins,
+ * panel, codec or input devices either: its shots and checks never read that
+ * computer's own GPIOs, sysfs, thermal zones or input devices, where a Mac's
+ * read nothing. With __linux__ alone choosing it, the Linux host ran this
+ * half, and its shots were not the Mac's (2026-12-03: the mute switch, Screen
+ * Colors' Saturation and the Sticks row). */
+#if defined(__linux__) && !defined(ZYPEROS_DESK)
+#define BRICK_HW 1
+#endif
+
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
-#ifdef __linux__
+#ifdef BRICK_HW
 #include <linux/input.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
@@ -109,7 +121,7 @@ const char *P_USERDATA = "/mnt/SDCARD/.userdata/" ZYPEROS_DEVICE_ID;
 #define BOOT_DEV "/dev/mmcblk0p1"
 #define BOOT_RUN "/run/zyperos-boot-theme"
 
-#if defined(__linux__) && !defined(ZYPEROS_DESK)
+#ifdef BRICK_HW
 static int boot_theme_failed(const char *step, const char *what)
 {
 	fprintf(stderr, "boot theme: %s %s: %s\n", step, what, strerror(errno));
@@ -137,7 +149,7 @@ static bool boot_mounted(char *dir, size_t n, bool *ro)
 
 int plat_boot_theme(const char *text)
 {
-#if defined(__linux__) && !defined(ZYPEROS_DESK)
+#ifdef BRICK_HW
 	const unsigned long flags = MS_NOATIME | MS_NOSUID | MS_NODEV;
 	char dir[256], path[320], tmp[320];
 	size_t len = strlen(text);
@@ -382,7 +394,7 @@ void plat_present(void)
 	plat_screen_finish();
 	if (!shown) {
 		signal_splash(SIGUSR1);
-#ifdef __linux__
+#ifdef BRICK_HW
 		struct timespec now;
 		char line[64];
 		int fd;
@@ -454,7 +466,7 @@ void plat_video_under(SDL_Texture *tex, const SDL_Rect *src, const SDL_Rect *dst
  * splash-fb has none; sd/brick/device.sh's HAS_PORT_STILL) */
 bool plat_save_screen(const char *path) { (void)path; return false; }
 
-#ifdef __linux__
+#ifdef BRICK_HW
 /* Flash Drive's pictures for usbdrive (src/usbdrive_screen.c): the frame
  * just drawn, never shown, read back and made 0.625 of the canvas, 640x480
  * on a 4:3 one and 855x480 on the Smart Pro's 1368x768, the size usbdrive's
@@ -567,7 +579,7 @@ done:
 bool plat_video_init(void)
 {
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-#ifdef __linux__
+#ifdef BRICK_HW
 	SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengl");
 	/* plastron loads the GPU's display driver while ZyperOS starts rather than
 	 * before it, as nothing needs it until here: so this waits for it, which
@@ -677,7 +689,7 @@ if (screen_tex) { SDL_DestroyTexture(screen_tex); screen_tex = NULL; }
 	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
-#ifdef __linux__
+#ifdef BRICK_HW
 /* Every input device this file wants, found by what each reports, not by
  * number, in one pass, as pixel2.c finds the Pixel 2's: there is no udev, and
  * enumeration order is not a promise. Every node is kept but the ones not
@@ -724,7 +736,7 @@ bool plat_input_init(void)
 	char marker[512];
 	snprintf(marker, sizeof marker, "%s/.input_debug", P_ROOT);
 	dbg_input = getenv("ZYPEROS_INPUT_DEBUG") != NULL || access(marker, F_OK) == 0;
-#ifdef __linux__
+#ifdef BRICK_HW
 	if (fd_pad < 0 || fd_keys < 0 || fd_power < 0) input_scan();
 	if (fd_pad < 0)   fprintf(stderr, "input: no gamepad found\n");
 	if (fd_keys < 0)  fprintf(stderr, "input: no volume keys found\n");
@@ -747,7 +759,7 @@ void plat_input_flush(void)
 		SDL_PumpEvents();
 		while (SDL_PollEvent(&e)) { }
 	}
-#ifdef __linux__
+#ifdef BRICK_HW
 	{
 		struct input_event ev;
 		int fds[3], i;
@@ -785,7 +797,7 @@ void plat_input_quit(void) { }
  * mode reads the computer's own keys there. */
 void plat_input_alone(void)
 {
-#if defined(__linux__) && !defined(ZYPEROS_DESK)
+#ifdef BRICK_HW
 	const int fds[3] = { fd_pad, fd_keys, fd_power };
 	int i, held = 0;
 
@@ -803,7 +815,7 @@ void plat_input_alone(void)
  * buzz ends by itself. The rail is read once and never written. In a game
  * Diatom's port drives the pin; the launcher only buzzes over a paused one,
  * which Diatom holds still. */
-#ifdef __linux__
+#ifdef BRICK_HW
 #include <pthread.h>
 #include "../../diatom/port/brick_motor.h"
 
@@ -950,7 +962,7 @@ static void motor_safe(void)
 
 bool plat_rumble_buzz(float scale, int ms)
 {
-#ifdef __linux__
+#ifdef BRICK_HW
 	if (!plat_has_rumble()) return false;
 	if (scale <= 0.0f || ms <= 0) return true;      /* Off: nothing to feel */
 	if (!motor_ready()) return false;
@@ -968,7 +980,7 @@ bool plat_rumble_buzz(float scale, int ms)
 
 static void poll_fd(int fd, in_state *st)
 {
-#ifdef __linux__
+#ifdef BRICK_HW
 	struct input_event ev;
 
 	/* Every button, MENU and the volume keys too, through the profile's
@@ -1086,7 +1098,7 @@ void plat_input_poll(in_state *st)
  * set again on the way back all the same: a game's Diatom sets it at a
  * night's start or end, and a game that ended mid-change may have left
  * another one. */
-#ifdef __linux__
+#ifdef BRICK_HW
 static void display_gamma(const char *when);
 static void screen_colors_init(void);
 #endif
@@ -1110,7 +1122,7 @@ void device_display_take(void)
 #ifdef ZYPEROS_DESK
 	if (desk_on()) desk_game_end();
 #endif
-#ifdef __linux__
+#ifdef BRICK_HW
 	display_gamma("taking the display back");
 	motor_safe();
 #endif
@@ -1131,7 +1143,7 @@ bool device_power_pressed(void)
 			if (plat_power_event(edge == 1)) pressed = true;
 	}
 #endif
-#ifdef __linux__
+#ifdef BRICK_HW
 	struct input_event ev;
 
 	while (fd_power >= 0 && read(fd_power, &ev, sizeof ev) == (ssize_t)sizeof ev)
@@ -1186,7 +1198,7 @@ static void mute_say(int now)
 	fprintf(stderr, "brick: mute switch %s\n", now ? "on" : "off");
 }
 
-#ifdef __linux__
+#ifdef BRICK_HW
 #include <sys/ioctl.h>
 
 /* From the kernel UAPI (sound/asound.h), vendored rather than depended on.
@@ -1462,9 +1474,6 @@ static bool file_starts(const char *path, const char *word)
 
 bool plat_cable_link(char *addr, size_t n)
 {
-#ifdef ZYPEROS_DESK
-	if (deskcable_on()) return deskcable_link(addr, n);
-#endif
 	if (!file_starts("/sys/class/net/usb0/carrier", "1") ||
 	    !file_starts("/sys/class/power_supply/axp2202-usb/online", "1"))
 		return false;
@@ -1487,11 +1496,6 @@ bool plat_cable_way(char *addr, size_t n)
 
 const char *plat_cable_addr(void)
 {
-#ifdef ZYPEROS_DESK
-	static char desk[32];
-
-	if (deskcable_on() && deskcable_link(desk, sizeof desk)) return desk;
-#endif
 	return CABLE_ADDR;
 }
 
@@ -1568,9 +1572,6 @@ static bool host_seen(void)
 
 usb_peer plat_usb_peer(void)
 {
-#ifdef ZYPEROS_DESK
-	if (deskcable_on()) return deskcable_peer();
-#endif
 	/* The link's work, at every look at the port (gadget.h) */
 	link_setup();
 	gadget_pump();
@@ -1613,9 +1614,6 @@ usb_peer plat_usb_peer(void)
  * work asked is done (gadget.h), which says its end in the log. */
 bool plat_usb_link(int op)
 {
-#ifdef ZYPEROS_DESK
-	if (deskcable_on()) return deskcable_usb_link(op);
-#endif
 	link_setup();
 	if (op < 0) return link_on;
 	link_on = gadget_link(op);
@@ -1634,9 +1632,6 @@ bool plat_usb_link(int op)
 /* The controller's state says nothing here (CABLE_UDC's comment) */
 int plat_usb_configured(void)
 {
-#ifdef ZYPEROS_DESK
-	if (deskcable_on()) return deskcable_configured();
-#endif
 	return -1;
 }
 
@@ -1687,9 +1682,6 @@ void plat_cable_join(bool on) { (void)on; }
  * count. */
 void plat_cable_reconnect(void)
 {
-#ifdef ZYPEROS_DESK
-	if (deskcable_on()) { deskcable_reconnect(); return; }
-#endif
 	link_setup();
 	gadget_fresh();
 }
@@ -1973,10 +1965,6 @@ void plat_screen_colors(const screen_colors *c, bool keep)
 {
 	panelgamma_color want = { c->temp, c->tint, c->contrast, c->gamma, 0, 0 };
 
-#ifdef ZYPEROS_DESK
-	desk_note_colors(c, keep);   /* a Linux host's desk mode, which has no /dev/disp */
-#endif
-
 	panelgamma_color_clamp(&want);
 	if (keep) {
 		screen_kept = want;
@@ -2082,7 +2070,7 @@ void plat_display_plain(void)
 		fprintf(stderr, "video: the display's gamma table off for the program after this one\n");
 }
 
-#else   /* not __linux__ */
+#else   /* not BRICK_HW: the host build, on a Mac or Linux */
 
 /* The host build exists to look at the shelf while changing how it looks
  * (mk/native.mk). There is no codec and no display engine here, so the
@@ -2244,7 +2232,7 @@ void plat_settings_init(void)
 	 * all there is and nothing needs applying to hardware. */
 }
 
-#endif  /* __linux__ */
+#endif  /* BRICK_HW */
 
 /* Called by the transport the moment a game hands input back: whatever this
  * side remembers about the jack and the switch was formed while something
@@ -2257,7 +2245,7 @@ void device_levels_forget(void)
 
 int plat_volume_get(void)     { return cur_vol; }
 int plat_brightness_get(void) { return cur_bright; }
-#ifdef __linux__
+#ifdef BRICK_HW
 /* The display engine's own value at a rung (DISP_LCD_SET_BRIGHTNESS), for the
  * boot screens (src/boottheme.h); the host has no ladder to give */
 int plat_brightness_raw(int level) { return level >= 0 && level <= BRIGHT_MAX ? bright_ladder[level] : -1; }
@@ -2328,7 +2316,7 @@ bool plat_has_wifi(void)      { return true; }
  * 20 s): a script still going then is killed, as spawn_capture killed it. */
 #define WIFI_SCRIPT "/etc/init.d/wpa_supplicant"
 #define RADIO_S     20
-#if defined(__linux__) && !defined(ZYPEROS_DESK)
+#ifdef BRICK_HW
 static long     g_radio_pid;   /* the script bringing the chip on, while it runs */
 static unsigned g_radio_t0;
 static int      g_radio_on;    /* its answer once it ended: 1 on, -1 not; 0 before */
@@ -2349,7 +2337,7 @@ static int radio_ended(int rc)
 
 int plat_wifi_radio_on(void)
 {
-#if defined(__linux__) && !defined(ZYPEROS_DESK)
+#ifdef BRICK_HW
 	char *argv[] = { (char *)WIFI_SCRIPT, (char *)"radio", NULL };
 	int rc = -1;
 
@@ -2372,7 +2360,7 @@ int plat_wifi_radio_on(void)
 
 void plat_wifi_radio_off(void)
 {
-#if defined(__linux__) && !defined(ZYPEROS_DESK)
+#ifdef BRICK_HW
 	char *argv[] = { (char *)WIFI_SCRIPT, (char *)"stop", NULL };
 
 	/* An on still going (the hotspot closed as it started) ends first,
@@ -2462,7 +2450,7 @@ bool plat_chip_temp(int *mc)
 			return true;
 		}
 	}
-#ifdef __linux__
+#ifdef BRICK_HW
 	if ((v = thermal_max_c(plat_profile()->thermal_zones, NULL)) < 0) return false;
 	*mc = v * 1000;
 	return true;
@@ -2478,7 +2466,7 @@ bool plat_chip_temp(int *mc)
 #define AXP_BATTERY    "/sys/class/power_supply/axp2202-battery"
 #define AXP_USB_ONLINE "/sys/class/power_supply/axp2202-usb/online"
 
-#ifdef __linux__
+#ifdef BRICK_HW
 /* A sysfs number, or -1 for no file or nothing in it */
 static int read_int(const char *path)
 {
@@ -2573,7 +2561,7 @@ bool plat_charge_read(ch_reading *r)
 		fclose(f);
 		if (ok) return true;
 	}
-#ifdef __linux__
+#ifdef BRICK_HW
 	{
 		char st[16] = "";
 		int v;
@@ -2621,7 +2609,7 @@ const char *plat_battery_info_path(void)
 
 	if (dir && *dir)
 		return dir;
-#ifdef __linux__
+#ifdef BRICK_HW
 	return AXP_BATTERY;
 #else
 	return NULL;
@@ -2641,7 +2629,7 @@ bool plat_battery(int *pct, bool *charging)
 			return true;
 		}
 	}
-#ifdef __linux__
+#ifdef BRICK_HW
 	if (pct) {
 		FILE *f = fopen(AXP_BATTERY "/capacity", "r");
 		if (!f) return false;

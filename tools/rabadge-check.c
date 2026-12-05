@@ -30,6 +30,7 @@
 #include <SDL.h>
 #include <SDL_image.h>
 #include <dirent.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,7 +72,7 @@ static int failures;
 
 /* ---- src/net.c, with this binary for its curl --------------------------- */
 
-static char g_self[1024];
+static char g_self[PATH_MAX];  /* realpath() writes up to PATH_MAX: 4096 on Linux */
 static bool g_online = true;
 
 #define NET_CURL_BINARIES g_self

@@ -265,6 +265,15 @@ class Rig:
 CHROME_FLAGS = ['--disable-renderer-backgrounding', '--disable-background-timer-throttling',
                 '--disable-backgrounding-occluded-windows']
 
+# A laptop's mouse, which the page shows its keys for ((hover: hover) and
+# (pointer: fine), play.css), said to every tab by the check itself. Chrome
+# otherwise says the computer's own: a Mac's always a mouse, a headless one on
+# Linux none at all (no input device), so a laptop's keys were missing there.
+# Emulation.setTouchEmulationEnabled, on or off, puts the computer's own back
+# in a tab, so a laptop's tab never calls it (Tab, phone=False) and a phone's
+# turns touch on once.
+MOUSE = '--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2'
+
 class Browser:
     """Headless Chrome, its tabs opened over its DevTools HTTP endpoint"""
 
@@ -281,7 +290,7 @@ class Browser:
             [chrome, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={profile}',
              '--no-first-run', '--no-default-browser-check', '--hide-scrollbars',
              '--disable-background-networking', '--disable-component-update', '--disable-sync',
-             '--no-pings'] + CHROME_FLAGS + ['about:blank'],
+             '--no-pings', MOUSE] + CHROME_FLAGS + ['about:blank'],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         port = profile / 'DevToolsActivePort'
         if not wait_for(lambda: port.is_file() and port.read_text().strip(), 30, 0.1):
@@ -290,7 +299,8 @@ class Browser:
         self.port = port.read_text().split()[0]
 
     def tab(self, width=390, height=844, scale=2, phone=True):
-        """A new tab, a phone held upright unless said otherwise, with touch"""
+        """A new tab, a phone held upright with touch unless said otherwise;
+        phone=False, a laptop's, with the mouse (MOUSE)"""
         req = urllib.request.Request(f'http://127.0.0.1:{self.port}/json/new?about:blank', method='PUT')
         return Tab(self, json.load(urllib.request.urlopen(req, timeout=30)), width, height, scale, phone)
 
@@ -311,7 +321,8 @@ class Tab:
         self.dt.call('Page.enable')
         self.dt.call('Emulation.setDeviceMetricsOverride', width=width, height=height,
                      deviceScaleFactor=scale, mobile=phone)
-        self.dt.call('Emulation.setTouchEmulationEnabled', enabled=True, maxTouchPoints=5)
+        if phone:
+            self.dt.call('Emulation.setTouchEmulationEnabled', enabled=True, maxTouchPoints=5)
         # Keys go to a page that has the focus, which a tab in a headless
         # browser of several is not sure to have
         self.dt.call('Emulation.setFocusEmulationEnabled', enabled=True)
@@ -696,11 +707,11 @@ def scale_rule(room_w, room_h, dpr):
     return whole if whole >= 0.85 * exact else exact
 
 
-def settled(tab, metrics, touch):
-    """The tab at another size, waited for until the picture has its new size"""
+def settled(tab, metrics):
+    """The phone's tab at another size, waited for until the picture has its
+    new size"""
     before = tab.js(LAYOUT)['pic']
     tab.dt.call('Emulation.setDeviceMetricsOverride', **metrics)
-    tab.dt.call('Emulation.setTouchEmulationEnabled', enabled=touch, maxTouchPoints=5)
     tab.until(f"document.getElementById('screen').getBoundingClientRect().width !== {before['w']}")
     time.sleep(0.3)
     return tab.js(LAYOUT)
@@ -715,30 +726,48 @@ def picture_size(tab, rig, fixture, say):
     bad = apart(tab)
     check(not bad, f'the picture and the pad clear of each other{": " + str(bad) if bad else ""}')
     # On its side and on a laptop, each with the device pixels an NES pixel
-    # is: whole on the common ones. In an order where each picture's width
-    # differs from the one before, which settled() waits for.
-    for name, (w, h, dpr), touch, keys, px in (
-            ('a phone on its side', (844, 390, 2), True, False, 3),
-            ('a laptop', (1280, 800, 1), False, True, 3),
-            ('a 667x375 phone on its side', (667, 375, 2), True, False, 2),
-            ('a 731x411 phone on its side', (731, 411, 2.625), True, False, 3),
-            ('an 844x390 phone at 3x on its side', (844, 390, 3), True, False, 4),
-            ('a laptop at 2x', (1280, 800, 2), False, True, 6)):
-        got = settled(tab, dict(width=w, height=h, deviceScaleFactor=dpr, mobile=touch), touch)
-        pic, view = got['pic'], got['view']
-        want = scale_rule(view['w'], view['h'], got['dpr'])
-        check(view['h'] >= got['inner'] - 1, f"{name}: the picture's room is the whole height: {view['h']:.0f} of {got['inner']:.0f}")
-        check(abs(pic['w'] - W * want) <= 1 and abs(pic['h'] - H * want) <= 1,
-              f"{name}: the picture {pic['w']:.1f}x{pic['h']:.1f}, the rule's {W * want:.1f}x{H * want:.1f} "
-              f"in {view['w']:.0f}x{view['h']:.0f} at {got['dpr']}x")
-        each = pic['w'] * got['dpr'] / W
-        check(abs(each - px) < 0.01 and abs(pic['h'] * got['dpr'] / H - px) < 0.01,
-              f"{name}: an NES pixel is {px} device pixels each way, whole: {each:.2f} "
-              f"({pic['w']:.1f}x{pic['h']:.1f} at {got['dpr']}x)")
-        check(got['keys']['shown'] == keys, f"{name}: the keys {'shown' if keys else 'not shown'}")
-        bad = apart(tab)
-        check(not bad, f'{name}: the picture and the pad clear of each other{": " + str(bad) if bad else ""}')
-    settled(tab, dict(width=390, height=844, deviceScaleFactor=2, mobile=True), True)
+    # is: whole on the common ones. The phones in this tab, in an order where
+    # each picture's width differs from the one before, which settled() waits
+    # for.
+    for name, (w, h, dpr), px in (
+            ('a phone on its side', (844, 390, 2), 3),
+            ('a 667x375 phone on its side', (667, 375, 2), 2),
+            ('a 731x411 phone on its side', (731, 411, 2.625), 3),
+            ('an 844x390 phone at 3x on its side', (844, 390, 3), 4)):
+        sized(tab, name, settled(tab, dict(width=w, height=h, deviceScaleFactor=dpr, mobile=True)), False, px)
+    settled(tab, dict(width=390, height=844, deviceScaleFactor=2, mobile=True))
+    # A laptop, in a tab of its own at each size: one that never had touch
+    # emulated, so it has the mouse (MOUSE). A third link, so told the game
+    # is full, its pad the NES's as this tab's: what is held is the page's
+    # layout, which the state does not move.
+    for name, (w, h, dpr), px in (('a laptop', (1280, 800, 1), 3), ('a laptop at 2x', (1280, 800, 2), 6)):
+        t = tab.browser.tab(w, h, dpr, phone=False)
+        try:
+            t.open(rig.origin + '/play/')
+            t.until("document.getElementById('screen').style.width !== ''")
+            sized(t, name, t.js(LAYOUT), True, px)
+        finally:
+            t.close()
+    # The player's tab in front again, as the cases after this one had it
+    tab.dt.call('Page.bringToFront')
+
+
+def sized(tab, name, got, keys, px):
+    """The picture's room, its size by the rule, an NES pixel `px` device
+    pixels, the keys shown or not, and the pad's parts clear"""
+    pic, view = got['pic'], got['view']
+    want = scale_rule(view['w'], view['h'], got['dpr'])
+    check(view['h'] >= got['inner'] - 1, f"{name}: the picture's room is the whole height: {view['h']:.0f} of {got['inner']:.0f}")
+    check(abs(pic['w'] - W * want) <= 1 and abs(pic['h'] - H * want) <= 1,
+          f"{name}: the picture {pic['w']:.1f}x{pic['h']:.1f}, the rule's {W * want:.1f}x{H * want:.1f} "
+          f"in {view['w']:.0f}x{view['h']:.0f} at {got['dpr']}x")
+    each = pic['w'] * got['dpr'] / W
+    check(abs(each - px) < 0.01 and abs(pic['h'] * got['dpr'] / H - px) < 0.01,
+          f"{name}: an NES pixel is {px} device pixels each way, whole: {each:.2f} "
+          f"({pic['w']:.1f}x{pic['h']:.1f} at {got['dpr']}x)")
+    check(got['keys']['shown'] == keys, f"{name}: the keys {'shown' if keys else 'not shown'}")
+    bad = apart(tab)
+    check(not bad, f'{name}: the picture and the pad clear of each other{": " + str(bad) if bad else ""}')
 
 
 def picture_off(tab, rig, fixture, say):

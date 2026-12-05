@@ -6,8 +6,9 @@
 # without a device"). A headless run (ZYPEROS_HEADLESS) is the shots' and the
 # checks'.
 BUILD := build-native
-# The Brick's device file, whose hardware is behind __linux__ with a host stub
-# beside it: that is what this build has always run.
+# The Brick's device file: its hardware is a device build's alone (BRICK_HW,
+# never with ZYPEROS_DESK), and this build runs the host's half beside it, on
+# a Mac and on Linux alike.
 DEVICE ?= brick
 # The string tables are generated, not committed (Makefile, I18N_SRC), so
 # they are named on their own: the wildcard is read before they exist. Their
