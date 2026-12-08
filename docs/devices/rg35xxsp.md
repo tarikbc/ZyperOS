@@ -172,7 +172,7 @@ The payload carries the 18 cores `mk/fetch-vendor.sh` fetches (held to their
 pins by `make check-corepins`) and the ones built for it locally. The first
 local batch, 2026-11-30, in the owner's order of urgency: each was built by the
 script named, then verified before its shelf joined
-`config/systems-rg35xxsp.cfg` — `file` says an ARM aarch64 shared object, the
+`config/systems.cfg` — `file` says an ARM aarch64 shared object, the
 libraries it names in NEEDED are the ones the device has, nothing else is
 undefined but the unversioned OpenGL ES/EGL entry points where it draws with
 the GPU, and the version it declares is the script's pin.
