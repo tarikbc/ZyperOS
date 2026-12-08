@@ -60,7 +60,11 @@ APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/ZyperOS Instal
 ditto -c -k --keepParent "$APP" "$DIST/$NAME-macOS.zip"
 
 say "Windows: a portable exe, cross-built with cargo-xwin"
+# Both cross builds compile src-tauri/build.rs, which reads plastron's closed
+# list (../../plastron from src-tauri): the repository's plastron goes at
+# /plastron, beside /src, which is the installer alone.
 docker run --rm --platform linux/amd64 -v "$ROOT":/src \
+	-v "$ROOT/../plastron:/plastron:ro" \
 	-v zyperos-installer-cargo:/usr/local/cargo/registry \
 	-v zyperos-installer-xwin:/root/.cache/cargo-xwin \
 	-v zyperos-installer-rustup:/usr/local/rustup \
@@ -74,7 +78,8 @@ if [ -z "$(docker images -q zyperos-installer-linux)" ]; then
 fi
 # By its ID: OrbStack won't run an amd64 image by name on an Apple Silicon Mac
 IMAGE=$(docker images --no-trunc -q zyperos-installer-linux | head -1)
-docker run --rm -v "$ROOT":/src -v zyperos-installer-cargo-linux:/root/.cargo/registry \
+docker run --rm -v "$ROOT":/src -v "$ROOT/../plastron:/plastron:ro" \
+	-v zyperos-installer-cargo-linux:/root/.cargo/registry \
 	-w /src/src-tauri -e CARGO_TARGET_DIR=target/linux \
 	"$IMAGE" cargo tauri build --bundles deb,rpm
 BUNDLE=src-tauri/target/linux/release/bundle
