@@ -119,19 +119,21 @@ Diatom's.
   (`buildroot/board/rg35xxsp/u-boot`). The committed
   `buildroot/board/rg35xxsp/bootloader/u-boot-sunxi-with-spl.bin` is these two
   built together.
-- **The panel descriptors**,
-  `buildroot/board/rg35xxsp/firmware/panels/anbernic,rg35xx-plus-panel.panel`
-  and `anbernic,rg35xx-sp-v2-panel.panel`, from **ROCKNIX** at the commit
-  above, `projects/ROCKNIX/packages/linux-firmware/kernel-firmware/
-  extra-firmware/panels/`, unchanged, embedded in the kernel. **ROCKNIX
-  publishes no licence text for these files, and no licence for them is
-  published elsewhere.** They are data files describing panels Anbernic's own
-  firmware drives, shipped inside ROCKNIX's `kernel-firmware` package (whose
-  `PKG_LICENSE` is `"other"`, for linux-firmware's mixed contents) with no
-  per-file text. They are redistributed exactly as ROCKNIX publishes them,
-  under ROCKNIX's terms, with ROCKNIX's own `LICENSE.md` beside them in that
-  folder, which licenses ROCKNIX's software as GPL-2.0 and does not name these
-  data files. The board's README says so too.
+- **The panel descriptors**, `anbernic,rg35xx-plus-panel.panel` and
+  `anbernic,rg35xx-sp-v2-panel.panel`, from **ROCKNIX** at commit
+  `e1ccfe503e722df800d8d5cc47280d4f9916739b`, `projects/ROCKNIX/packages/
+  linux-firmware/kernel-firmware/extra-firmware/panels/`. They are not
+  committed here: `scripts/fetch-rg35xxsp-panels.sh` fetches both at build
+  time, checking each against its sha256 (`9aaee6fe776a45cc83596bc8df76184c2f3fba8be1b551b2b8224b5bc347afaa`
+  and `2251794f1454376faac2c50438a517c1ef76501509b6f4d505a2c5d64bcf6e4f`),
+  and the kernel embeds them. **ROCKNIX publishes no licence text for these
+  files, and no licence for them is published elsewhere.** They are data files
+  describing panels Anbernic's own firmware drives, shipped inside ROCKNIX's
+  `kernel-firmware` package (whose `PKG_LICENSE` is `"other"`, for
+  linux-firmware's mixed contents) with no per-file text. They are fetched and
+  used exactly as ROCKNIX publishes them, under ROCKNIX's terms; ROCKNIX's own
+  `LICENSE.md` in that folder licenses ROCKNIX's software as GPL-2.0 and does
+  not name these data files. The board's README says so too.
 - **Realtek's rtw88 firmware**, `rtw88/rtw8821c_fw.bin` from
   **linux-firmware** 20251011 as Buildroot's `linux-firmware` package installs
   it (https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git):
@@ -250,11 +252,11 @@ Diatom's.
                    both built from source, in the one file genimage writes
                    (scripts/build-rg35xxsp-bootloader.sh pins both commits).
 
-  buildroot/board/rg35xxsp/firmware/panels/
-                   ROCKNIX's panel descriptors for the SP, unchanged, under
-                   ROCKNIX's terms. ROCKNIX publishes no licence text for
-                   them; its LICENSE.md, which does not name them, is beside
-                   them, and board/rg35xxsp/README.md says so.
+  scripts/fetch-rg35xxsp-panels.sh
+                   Fetches the SP's two ROCKNIX panel descriptors at build
+                   time, checking each against its pinned sha256; they are not
+                   committed here because ROCKNIX publishes no licence text
+                   for them. board/rg35xxsp/README.md says so.
 
   buildroot/board/brick/linux/patches/
                    Patches to Allwinner's Linux 4.9, our own, bringing in

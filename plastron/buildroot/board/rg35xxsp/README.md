@@ -24,21 +24,22 @@ builds the whole card, with the same kernel in it.
 ## The kernel, and the firmware it embeds
 
 The kernel is kernel.org's 7.2.0 with `patches/linux` applied.
-`linux-rg35xxsp.config` names five files in `CONFIG_EXTRA_FIRMWARE`, copied
-into the kernel tree's `external-firmware/` (`CONFIG_EXTRA_FIRMWARE_DIR`) by
-`scripts/build-rg35xxsp-kernel.sh` and, in the Buildroot build, by
-`buildroot/external.mk` before the kernel builds. They are built into `Image`:
+`linux-rg35xxsp.config` names five files in `CONFIG_EXTRA_FIRMWARE`, fetched
+or copied into the kernel tree's `external-firmware/`
+(`CONFIG_EXTRA_FIRMWARE_DIR`) by `scripts/build-rg35xxsp-kernel.sh` and, in the
+Buildroot build, by `buildroot/external.mk` before the kernel builds. They are built into `Image`:
 
 | file in `external-firmware/` | what it is | source | licence |
 | --- | --- | --- | --- |
-| `panels/anbernic,rg35xx-plus-panel.panel` | the unit's panel descriptor | ROCKNIX (below) | ROCKNIX's terms (below) |
-| `panels/anbernic,rg35xx-sp-v2-panel.panel` | the v2 panel's descriptor | ROCKNIX (below) | ROCKNIX's terms (below) |
+| `panels/anbernic,rg35xx-plus-panel.panel` | the unit's panel descriptor | ROCKNIX, fetched at build time (below) | ROCKNIX's terms; no licence published (below) |
+| `panels/anbernic,rg35xx-sp-v2-panel.panel` | the v2 panel's descriptor | ROCKNIX, fetched at build time (below) | ROCKNIX's terms; no licence published (below) |
 | `rtw88/rtw8821c_fw.bin` | the RTL8821CS's Wi-Fi firmware | Buildroot's `linux-firmware` package | `LICENCE.rtlwifi_firmware.txt` |
 | `regulatory.db` | wireless-regdb's channel database | Buildroot's `wireless-regdb` package | ISC |
 | `regulatory.db.p7s` | its signature | Buildroot's `wireless-regdb` package | ISC |
 
-Only the two panels are kept in this repository. The other three are taken
-from the Buildroot packages `rg35xxsp_defconfig` already selects
+None of the five is kept in this repository: the two panels are fetched from
+ROCKNIX at build time (below), and the other three are taken from the
+Buildroot packages `rg35xxsp_defconfig` already selects
 (`BR2_PACKAGE_LINUX_FIRMWARE_RTL_RTW88` and `BR2_PACKAGE_WIRELESS_REGDB`), at
 the versions Buildroot 2026.02.3 pins, checked against the sha256 sums in
 Buildroot's own `.hash` files; Buildroot also installs the same files, with
@@ -55,13 +56,16 @@ Buildroot installs, not a second copy with a life of its own.
 
 ### The panels
 
-Both files are ROCKNIX's, from
+Neither descriptor is in this repository: ROCKNIX publishes no licence for
+them, and this port does not commit them. Both build paths fetch them at build
+time with `scripts/fetch-rg35xxsp-panels.sh` (the standalone kernel build and,
+in the Buildroot build, `buildroot/external.mk` call it), from
 
     https://github.com/ROCKNIX/distribution
     commit e1ccfe503e722df800d8d5cc47280d4f9916739b (2026-11-28)
     projects/ROCKNIX/packages/linux-firmware/kernel-firmware/extra-firmware/panels/
 
-and are byte-identical to the files at that commit:
+and each is checked against its pinned sha256 before it is used:
 
 | file | sha256 |
 | --- | --- |
@@ -72,14 +76,12 @@ and are byte-identical to the files at that commit:
 (`sun50i-h700-anbernic-rg35xxsp-zyperos.dtb`); `anbernic,rg35xx-sp-v2-panel.panel`
 is for a unit with the v2 panel
 (`sun50i-h700-anbernic-rg35xxsp-v2panel-zyperos.dtb`). No other Anbernic
-panel's descriptor is shipped: ten of them are in ROCKNIX's folder, and the
+panel's descriptor is fetched: ten of them are in ROCKNIX's folder, and the
 eight this board does not use are not this board's to carry.
 
-`LICENSE.rocknix.md` beside them is ROCKNIX's own licence statement, verbatim
-from the same commit (sha256
-`61a24be2b0bc521542d0fa0a22f3452242609fd7570d982e17712a284de79ab4`). It says
-the distribution's original software and scripts are GPL-2.0, and that
-bundled works keep their own licences.
+The fetch is checked: a file that is not the bytes pinned above stops the
+build with the expected and actual hashes printed, and a cached download is
+checked on every use, not only when it was first made.
 
 **Plainly: ROCKNIX publishes no licence text for these descriptors, and none
 is published for them anywhere else.** They are data files describing panels
@@ -87,9 +89,9 @@ Anbernic's own firmware drives; ROCKNIX ships them inside its `kernel-firmware`
 package (which declares `PKG_LICENSE="other"` for linux-firmware's mixed
 contents) with no per-file text, and its `LICENSE.md` does not name them,
 either as its own work or as a bundled work with a separate licence. They are
-redistributed here exactly as ROCKNIX publishes them, under ROCKNIX's terms,
-with that statement beside them. This is not a licence ZyperOS chooses for
-them, and this file does not claim one.
+fetched at build time and used exactly as ROCKNIX publishes them, under
+ROCKNIX's terms. This is not a licence ZyperOS chooses for them, and this file
+does not claim one.
 
 ### The Wi-Fi firmware and wireless-regdb
 
@@ -115,8 +117,10 @@ the hash Buildroot's file gives. The `wireless-regdb` tarball is
 `package/wireless-regdb/wireless-regdb.hash`).
 
 `scripts/build-rg35xxsp-kernel.sh` fetches the same pins when it builds the
-kernel alone, and stops on a hash it did not expect; the Buildroot build takes
-them from the packages' own sources, which Buildroot has already checked.
+kernel alone, and stops on a hash it did not expect; the Buildroot build for
+the panels does the same through `scripts/fetch-rg35xxsp-panels.sh`, and takes
+the Wi-Fi firmware and wireless-regdb from the packages' own sources, which
+Buildroot has already checked.
 
 ### Bluetooth: not shipped, not built
 

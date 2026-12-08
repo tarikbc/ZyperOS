@@ -42,8 +42,11 @@ endif
 # H700 chain, which the patches bring in), copied into mainline's allwinner
 # folder and given rules beside the trees there; and the firmware
 # linux-rg35xxsp.config embeds (CONFIG_EXTRA_FIRMWARE_DIR). Of that firmware,
-# only the two panel descriptors are in board/rg35xxsp/firmware: the RTL8821CS's
-# Wi-Fi firmware and wireless-regdb are taken from the Buildroot packages the
+# the two panel descriptors are fetched from ROCKNIX by
+# scripts/fetch-rg35xxsp-panels.sh, which pins the commit and both sha256 sums
+# (they are not in this repository: ROCKNIX publishes no licence for them, and
+# board/rg35xxsp/README.md says so); the RTL8821CS's Wi-Fi firmware and
+# wireless-regdb are taken from the Buildroot packages the
 # defconfig already selects (BR2_PACKAGE_LINUX_FIRMWARE_RTL_RTW88,
 # BR2_PACKAGE_WIRELESS_REGDB), so the kernel builds from the same files, at the
 # same versions and hashes, that Buildroot installs in /lib/firmware with their
@@ -57,8 +60,10 @@ endif
 define RG35XXSP_LINUX_ADD_FILES
 	cp $(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/dts/*.dts $(@D)/arch/arm64/boot/dts/allwinner/
 	rm -rf $(@D)/external-firmware
+	PANEL_CACHE=$(BUILD_DIR)/rg35xxsp-panels \
+		sh $(BR2_EXTERNAL_PX2_PATH)/scripts/fetch-rg35xxsp-panels.sh \
+		$(@D)/external-firmware
 	mkdir -p $(@D)/external-firmware/rtw88
-	cp -a $(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/firmware/. $(@D)/external-firmware/
 	cp $(LINUX_FIRMWARE_DIR)/rtw88/rtw8821c_fw.bin $(@D)/external-firmware/rtw88/
 	cp $(WIRELESS_REGDB_DIR)/regulatory.db $(WIRELESS_REGDB_DIR)/regulatory.db.p7s \
 		$(@D)/external-firmware/

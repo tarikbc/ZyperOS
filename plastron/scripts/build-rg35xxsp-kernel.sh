@@ -4,8 +4,11 @@
 # kernel's fixes for it), the unit's own config with
 # board/rg35xxsp/linux-rg35xxsp.fragment merged in, and the firmware that
 # config embeds (copied to external-firmware/, which CONFIG_EXTRA_FIRMWARE_DIR
-# names): the board's two panel descriptors, and the RTL8821CS's Wi-Fi
-# firmware and wireless-regdb from the versions Buildroot's packages pin. The
+# names): the board's two panel descriptors, fetched from ROCKNIX by
+# fetch-rg35xxsp-panels.sh (the commit and both hashes are pinned there; they
+# are not in this repository, because ROCKNIX publishes no licence for them),
+# and the RTL8821CS's Wi-Fi firmware and wireless-regdb from the versions
+# Buildroot's packages pin. The
 # board's device trees (board/rg35xxsp/dts) are copied in and built with it.
 # Output in /work/rg35xxsp-kernel: Image, each board device tree, and the
 # config it was built with.
@@ -173,11 +176,12 @@ for p in "$BOARD"/patches/linux/*.patch; do
 done
 
 # The firmware CONFIG_EXTRA_FIRMWARE names, relative to the tree's root. The
-# board's own are its two panel descriptors; the RTL8821CS's Wi-Fi firmware and
+# board's own are its two panel descriptors, fetched from ROCKNIX at the commit
+# the fetch script pins, with its hashes; the RTL8821CS's Wi-Fi firmware and
 # wireless-regdb are Buildroot's packages' files, taken at the versions those
 # packages pin (Buildroot 2026.02.3: linux-firmware 20251011, wireless-regdb
 # 2026.05.30) and checked against the hashes those packages' .hash files give.
-cp -a "$BOARD"/firmware "$SRC/external-firmware"
+PANEL_CACHE=$DIR/dl sh "$(dirname "$0")/fetch-rg35xxsp-panels.sh" "$SRC/external-firmware"
 fetch rtw8821c_fw.bin \
 	"$LINUX_FIRMWARE_PLAIN/rtw88/rtw8821c_fw.bin?h=$LINUX_FIRMWARE_VERSION" \
 	"$RTW8821C_FW_SHA256"
