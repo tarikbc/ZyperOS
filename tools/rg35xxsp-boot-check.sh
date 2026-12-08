@@ -11,7 +11,7 @@
 # slot go on the kernel's line; and a card with neither slot boots nothing and
 # says so.
 #
-#   tools/spboot-check.sh [SCRIPT]
+#   tools/rg35xxsp-boot-check.sh [SCRIPT]
 #
 # SCRIPT is another copy of the script to run instead (a boot.scr's own text,
 # dumped with `tail -c +65`), so what the card carries can be checked too.
@@ -22,7 +22,7 @@
 set -u
 cd "$(dirname "$0")/.."
 SCRIPT=${1:-plastron/buildroot/board/rg35xxsp/boot-slot.cmd}
-[ -f "$SCRIPT" ] || { echo "check-spboot: no $SCRIPT" >&2; exit 1; }
+[ -f "$SCRIPT" ] || { echo "check-rg35xxsp-boot: no $SCRIPT" >&2; exit 1; }
 SCRIPT=$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")
 
 fails=0
@@ -143,7 +143,7 @@ case $out in
 esac
 
 if [ $fails -gt 0 ]; then
-	echo "check-spboot: $fails failed"
+	echo "check-rg35xxsp-boot: $fails failed"
 	exit 1
 fi
-echo "check-spboot: all passed"
+echo "check-rg35xxsp-boot: all passed"

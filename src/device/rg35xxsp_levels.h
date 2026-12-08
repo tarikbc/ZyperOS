@@ -9,7 +9,7 @@
  * brightness and the first position of its volume; and its codec's controls.
  * Read by src/device/rg35xxsp.c, Diatom's port for it
  * (diatom/port/rg35xxsp.c) and tools/devices-check.c
- * (tools/spfeatures-check.c holds the numbers below). No SDL. */
+ * (tools/rg35xxsp-features-check.c holds the numbers below). No SDL. */
 
 /* Whether the sunxi display node is there to take the gamma table. The SP's
  * kernel is mainline sun4i-drm, which has no DRM GAMMA_LUT and (with

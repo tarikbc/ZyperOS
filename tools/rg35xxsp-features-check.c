@@ -6,7 +6,7 @@
  * its audio and Wi-Fi need named in its board config.
  *
  * The launcher's gamma path is checked on its PREPROCESSED source, not its
- * text: Makefile's check-spfeatures passes build-native/spfeatures-launcher.i
+ * text: Makefile's check-rg35xxsp-features passes build-native/spfeatures-launcher.i
  * (src/device/rg35xxsp.c with the device's defines) and
  * build-native/spfeatures-profile.i (src/profile.c), so a comment or a dead
  * #if cannot satisfy the check. The Diatom half is the same idea in
@@ -15,7 +15,7 @@
  * Plain C, no SDL, no device: the unit proves the numbers sound and feel
  * right; this proves the tree carries this board's and not the Pixel 2's.
  *
- *     spfeatures-check LAUNCHER_I PROFILE_I REPO_ROOT
+ *     rg35xxsp-features-check LAUNCHER_I PROFILE_I REPO_ROOT
  *
  * Absolute paths, so the binary runs from any working directory. */
 #include <errno.h>
@@ -112,7 +112,7 @@ int main(int argc, char **argv)
 	char *launch, *prof;
 
 	if (argc != 4) {
-		fprintf(stderr, "usage: spfeatures-check LAUNCHER_I PROFILE_I REPO_ROOT\n");
+		fprintf(stderr, "usage: rg35xxsp-features-check LAUNCHER_I PROFILE_I REPO_ROOT\n");
 		return 2;
 	}
 	launcher_i = argv[1];
@@ -147,7 +147,7 @@ int main(int argc, char **argv)
 		char path[4096];
 		int fd;
 
-		snprintf(path, sizeof path, "%s/build-native/spfeatures-disp-XXXXXX", root);
+		snprintf(path, sizeof path, "%s/build-native/rg35xxsp-features-disp-XXXXXX", root);
 		fd = mkstemp(path);
 		if (fd < 0) {
 			/* Its own failure, not the gate's: a scratch node could not

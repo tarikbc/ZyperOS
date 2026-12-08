@@ -2013,10 +2013,10 @@ check-rootswitch:
 	    -o build-native/rootswitch-rg35xxsp plastron/buildroot/package/brick-rootswitch/src/rootswitch.c && \
 	echo "check-rootswitch: the Brick's and the SP's rootswitch both build"
 
-# The RG35XX SP's slot boot, run the way U-Boot runs it (tools/spboot-check.sh):
+# The RG35XX SP's slot boot, run the way U-Boot runs it (tools/rg35xxsp-boot-check.sh):
 # a slot with its files boots, one without its Image.lz4 falls back to the other
-check-spboot:
-	@sh tools/spboot-check.sh
+check-rg35xxsp-boot:
+	@sh tools/rg35xxsp-boot-check.sh
 
 # Where the Brick's first start puts the games partition (its datapart): after
 # root B, partition 5, never over what a card of another layout holds
@@ -2448,31 +2448,26 @@ device-files:
 	@mkdir -p config/device
 	./build-native/devicegen config/device
 
-# The RG35XX SP's own numbers and files (tools/spfeatures-check.c): its
+# The RG35XX SP's own numbers and files (tools/rg35xxsp-features-check.c): its
 # 8% default on its 0..2499 ladder, the H616 codec's DAC control and window,
 # its route switches, its own asound.conf, the deleted headphone switch, the
 # board's packages, and the sunxi gamma path and gate on the PREPROCESSED
 # launcher and profile, so comments and dead #ifs cannot satisfy them. The
 # binary takes absolute paths and the repository root, so it runs from any
 # working directory.
-check-spfeatures: build-native/spfeatures-check build-native/spfeatures-launcher.i build-native/spfeatures-profile.i
+check-rg35xxsp-features: build-native/rg35xxsp-features-check
 	@if [ "$$(uname -s)" != Linux ]; then echo "skipped: the SP's launcher file includes <linux/input.h>"; exit 0; fi; \
-	./build-native/spfeatures-check "$(CURDIR)/build-native/spfeatures-launcher.i" \
+	mkdir -p build-native && \
+	SDL="$$(pkg-config --cflags sdl2 2>/dev/null || sdl2-config --cflags 2>/dev/null)"; \
+	$(CC) -std=gnu11 -D_GNU_SOURCE -Isrc $$SDL -DZYPEROS_DEVICE_ID='"rg35xxsp"' -E -P src/device/rg35xxsp.c -o build-native/spfeatures-launcher.i && \
+	$(CC) -std=gnu11 -D_GNU_SOURCE -Isrc -DZYPEROS_PROFILE=device_profile_rg35xxsp -E -P src/profile.c -o build-native/spfeatures-profile.i && \
+	./build-native/rg35xxsp-features-check "$(CURDIR)/build-native/spfeatures-launcher.i" \
 		"$(CURDIR)/build-native/spfeatures-profile.i" "$(CURDIR)"
 
-build-native/spfeatures-check: tools/spfeatures-check.c src/device/rg35xxsp_levels.h FORCE
+build-native/rg35xxsp-features-check: tools/rg35xxsp-features-check.c src/device/rg35xxsp_levels.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -o $@ tools/spfeatures-check.c
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -o $@ tools/rg35xxsp-features-check.c
 
-build-native/spfeatures-launcher.i: src/device/rg35xxsp.c src/device/rg35xxsp_levels.h \
-                                    src/device/rg35xxsp_usb.h src/device/rg35xxsp_usb.c FORCE
-	@mkdir -p build-native
-	@SDL="$$(pkg-config --cflags sdl2 2>/dev/null || sdl2-config --cflags 2>/dev/null)"; \
-	$(CC) -std=gnu11 -D_GNU_SOURCE -Isrc $$SDL -DZYPEROS_DEVICE_ID='"rg35xxsp"' -E -P $< -o $@
-
-build-native/spfeatures-profile.i: src/profile.c src/device/profile.h FORCE
-	@mkdir -p build-native
-	$(CC) -std=gnu11 -D_GNU_SOURCE -Isrc -DZYPEROS_PROFILE=device_profile_rg35xxsp -E -P $< -o $@
 
 check-devicegen: build-native/devicegen
 	@mkdir -p build-native/devicegen-out

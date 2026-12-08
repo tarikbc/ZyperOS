@@ -1098,7 +1098,7 @@ struct px_ctl_tlv {
 
 /* Its backlight's rungs and its codec's windows, with why each is what it
  * is: src/device/rg35xxsp_levels.h, which Diatom's port for this board and
- * tools/spfeatures-check.c read too (check-spfeatures holds the numbers). */
+ * tools/rg35xxsp-features-check.c read too (check-rg35xxsp-features holds the numbers). */
 static const int bright_ladder[] = RG35XXSP_BRIGHT_LADDER;
 #define BRIGHT_MAX ((int)(sizeof bright_ladder / sizeof bright_ladder[0]) - 1)
 #define VOL_MAX    PLAT_VOL_MAX
