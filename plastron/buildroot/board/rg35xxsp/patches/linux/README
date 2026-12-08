@@ -25,7 +25,7 @@ Why five of ROCKNIX's thirty-two files are absent
   0203-sound-soc-Add-sunxi_v2-for-h616-ahub.patch.disabled  ROCKNIX's own
       audio HUB driver, which they ship switched off.
 
-The nine that are not ROCKNIX's text as published
+The ten that are not ROCKNIX's text as published
   0002-rg35xx-enable-HDMI-LCD.patch  regenerated against vanilla 7.2.0. Its
       two sun8i_mixer.c hunks (the unused phy_index, and the engine.ops
       assignment the DE33 branch makes itself) no longer apply to 7.2.0's
@@ -35,7 +35,17 @@ The nine that are not ROCKNIX's text as published
       block now sits where it anchors), so 0110 carries the driver and its
       Makefile line, and the entry comes from here. It sorts after 0002 and
       before 0110.
-  0010-..., 0126-..., 0127-..., 0152-..., 0153-..., 0159-..., 0204-...
+  0110-v2_20250226_kikuchan98_drm_panel_add_generic_mipi_panel_driver.patch
+      the generic MIPI-DSI/DPI(+SPI) panel driver. It lost its DRM_PANEL_MIPI
+      Kconfig hunk in 7.2.0, so the driver and its Makefile line travel from
+      here and the Kconfig entry comes from 0002a.
+  0010-rg35xx-enable-pwm-backlight.patch,
+  0126-20241018_macroalpha82_rg35xx_add_additional_hardware_support.patch,
+  0127-enable-mmc1-for-RG35XX-2024.patch,
+  0152-rg35xx-2024-enable-usb-otg.patch,
+  0153-enable-rgb-leds.patch,
+  0159-arm64-dts-rg35xx-2024-keep-the-second-sd-card-powered.patch,
+  0204-dts-Enable-hdmi-sound.patch
       their context lines taken from 7.2.0, the changes untouched (0127 also
       keeps the leading space of a context line it lost on the way to us,
       which patch(1) forgives and git apply does not). Buildroot applies a

@@ -102,9 +102,7 @@ Diatom's.
   `buildroot/board/rg35xxsp/patches/linux` are ROCKNIX's as published and are
   GPL-2.0 (ROCKNIX's own work under the GPL-2.0 licence of its software, and
   the kernel's); the ones regenerated against 7.2.0 are GPL-2.0 too, and
-  plastron's own file (`0002a-rg35xx-sp-7.2-fixups.patch`) as well.
-  `5-rocknix-joypad.patch` is ROCKNIX's **rocknix-joypad** driver (GPL-2.0),
-  from https://github.com/ROCKNIX/rocknix-joypad at 3bc3ef6. The patch
+  plastron's own file (`0002a-rg35xx-sp-7.2-fixups.patch`) as well. The patch
   README says which file is which.
 - **The device trees**, `buildroot/board/rg35xxsp/dts/*.dts` (GPL-2.0 or
   MIT), plastron's, over the H700 chain ROCKNIX's patches add.
