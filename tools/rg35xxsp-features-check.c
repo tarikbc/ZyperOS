@@ -6,8 +6,9 @@
  * named in its board config.
  *
  * The launcher's codec route is checked on its PREPROCESSED source, not its
- * text: Makefile's check-rg35xxsp-features passes build-native/spfeatures-launcher.i
- * (src/device/rg35xxsp.c with the device's defines), so a comment or a dead
+ * text: Makefile's check-rg35xxsp-features passes
+ * build-native/rg35xxsp-features-launcher.i (src/device/rg35xxsp.c with the
+ * device's defines), so a comment or a dead
  * #if cannot satisfy the check. The Diatom half is the same idea in
  * tools/diatom-ports-check.py, run by check-device-compile.
  *

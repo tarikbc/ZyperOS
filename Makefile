@@ -2452,10 +2452,10 @@ check-rg35xxsp-features: build-native/rg35xxsp-features-check
 	@if [ "$$(uname -s)" != Linux ]; then echo "skipped: the SP's launcher file includes <linux/input.h>"; exit 0; fi; \
 	mkdir -p build-native && \
 	SDL="$$(pkg-config --cflags sdl2 2>/dev/null || sdl2-config --cflags 2>/dev/null)"; \
-	$(CC) -std=gnu11 -D_GNU_SOURCE -Isrc $$SDL -DZYPEROS_DEVICE_ID='"rg35xxsp"' -E -P src/device/rg35xxsp.c -o build-native/spfeatures-launcher.i && \
-	$(CC) -std=gnu11 -D_GNU_SOURCE -Isrc -DZYPEROS_PROFILE=device_profile_rg35xxsp -E -P src/profile.c -o build-native/spfeatures-profile.i && \
-	./build-native/rg35xxsp-features-check "$(CURDIR)/build-native/spfeatures-launcher.i" \
-		"$(CURDIR)/build-native/spfeatures-profile.i" "$(CURDIR)"
+	$(CC) -std=gnu11 -D_GNU_SOURCE -Isrc $$SDL -DZYPEROS_DEVICE_ID='"rg35xxsp"' -E -P src/device/rg35xxsp.c -o build-native/rg35xxsp-features-launcher.i && \
+	$(CC) -std=gnu11 -D_GNU_SOURCE -Isrc -DZYPEROS_PROFILE=device_profile_rg35xxsp -E -P src/profile.c -o build-native/rg35xxsp-features-profile.i && \
+	./build-native/rg35xxsp-features-check "$(CURDIR)/build-native/rg35xxsp-features-launcher.i" \
+		"$(CURDIR)/build-native/rg35xxsp-features-profile.i" "$(CURDIR)"
 
 build-native/rg35xxsp-features-check: tools/rg35xxsp-features-check.c src/device/rg35xxsp_levels.h FORCE
 	@mkdir -p build-native

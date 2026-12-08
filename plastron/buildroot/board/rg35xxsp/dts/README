@@ -13,9 +13,9 @@ arch/arm64/boot/dts/allwinner and appends a dtb- rule for each):
       HARDWARE - the port's own unit has the plus-panel. Build it by name
       (make ... allwinner/sun50i-h700-anbernic-rg35xxsp-v2panel-zyperos.dtb)
       for a v2 unit and check the picture before trusting it. A wrong
-      compatible loads a different panel firmware blob and, per the design
-      (specs/2026-11-30-rg35xxsp-port-design.md, "Panel variants"), gives a
-      garbled screen.
+      compatible loads a different panel firmware blob and gives a garbled
+      screen. Both trees are on the card, and rg35xxsp-boot.txt picks one
+      (zy_panel=plus or v2) for the prelude to load.
 
 Where each node comes from
 
