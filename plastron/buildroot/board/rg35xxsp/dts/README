@@ -5,7 +5,7 @@ as allwinner/<name>.dtb (the script copies *.dts into
 arch/arm64/boot/dts/allwinner and appends a dtb- rule for each):
 
   sun50i-h700-anbernic-rg35xxsp-zyperos.dts   the unit this port was written
-      on: the "plus-panel", 640x480. Task 4's defconfig and Task 6's boot
+      on: the "plus-panel", 640x480. The defconfig and the boot
       script name its DTB, sun50i-h700-anbernic-rg35xxsp-zyperos.dtb.
   sun50i-h700-anbernic-rg35xxsp-v2panel-zyperos.dts   the same tree for a
       unit with the "v2" panel: the one property that differs is the panel's
@@ -27,7 +27,7 @@ board. The file says only what the chain does not.
 
   node                          comes from
   ----------------------------  -------------------------------------------
-  display-engine, mixer0,       sun50i-h616.dtsi (Task 1's patch 0002 adds
+  display-engine, mixer0,       sun50i-h616.dtsi (patch 0002 adds
   mixer1, tcon_top, tcon_lcd0   the DE33 half: mixer, TCON TOP and the LCD
                                 TCON). 2024.dts enables &de and &tcon_lcd0;
                                 the other two are enabled by absence of a
@@ -67,9 +67,8 @@ board. The file says only what the chain does not.
                                 holds the same pads, and ROCKNIX's 0140
                                 deleted it before adding the joypad).
 
-Two corrections to the port plan's text, from the unit's own decompiled tree
-(~/.tmp/opencode/rg35xxsp/sp-rocknix.dts, made from the dtb.img the unit
-boots):
+Two corrections to this port's earlier description, from the unit's own
+decompiled tree (sp-rocknix.dts, made from the dtb.img the unit boots):
 
   - The panel is not on &spi0. It is on "spi_lcd: spi", a spi-gpio bus on
     PI8 (CS), PI9 (SCK), PI10 (MOSI); the panel's path on the unit is

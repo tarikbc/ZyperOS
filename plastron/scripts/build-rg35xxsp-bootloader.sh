@@ -17,12 +17,10 @@
 # Needs what building U-Boot needs: aarch64-linux-gnu-gcc, patch(1), Python 3
 # with its development headers (Python.h) and setuptools, and swig 4.3.x
 # (pylibfdt, which binman imports to write u-boot-sunxi-with-spl.bin in
-# v2026.04; only 4.3.x is known to build it, and anything else is refused). On
-# Void, xbps-install patch python3-devel python3-setuptools, and swig 4.3.x
-# from its wheel (Void's own swig is 4.4.1, which this tree is not tested
-# with):
-#   pip install --user --break-system-packages --no-deps swig==4.3.1
-# The brick-boot image (make rg35xxsp-bootloader) has all of them.
+# v2026.04; only 4.3.x is known to build it, and anything else is refused).
+# swig 4.3.1 may have to be installed from its wheel rather than a
+# distribution package. The brick-boot image (make rg35xxsp-bootloader) has
+# all of them.
 set -eu
 # The patches apply in filename order: 0001 before 0002, whatever the locale.
 LC_ALL=C
@@ -62,7 +60,7 @@ command -v "$CROSS_COMPILE"gcc >/dev/null 2>&1 || {
 	exit 1
 }
 command -v patch >/dev/null 2>&1 || {
-	echo "rg35xxsp-bootloader: no patch(1): the board's two U-Boot patches are applied with it (Void: xbps-install patch)" >&2
+	echo "rg35xxsp-bootloader: no patch(1): the board's two U-Boot patches are applied with it" >&2
 	exit 1
 }
 command -v swig >/dev/null 2>&1 || {
@@ -76,17 +74,17 @@ case $_swigv in
 *)
 	echo "rg35xxsp-bootloader: swig ${_swigv:-unknown} will not build this tree's" \
 		"pylibfdt: only 4.3.x is known to (4.5.1 emits the Python 2 API, 4.4" \
-		"is untested). Void carries 4.4.1; use pip install --user" \
-		"--break-system-packages --no-deps swig==4.3.1, or the brick-boot image." >&2
+		"is untested). Install swig 4.3.1 from its wheel, or use the" \
+		"brick-boot image, which has it." >&2
 	exit 1 ;;
 esac
 _pyinc=$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["include"])' 2>/dev/null || true)
 [ -n "$_pyinc" ] && [ -f "$_pyinc/Python.h" ] || {
-	echo "rg35xxsp-bootloader: $(command -v python3 || echo python3) has no Python.h in ${_pyinc:-its include path}: pylibfdt is a C extension (Void: xbps-install python3-devel)" >&2
+	echo "rg35xxsp-bootloader: $(command -v python3 || echo python3) has no Python.h in ${_pyinc:-its include path}: pylibfdt is a C extension (install Python's development headers)" >&2
 	exit 1
 }
 python3 -c 'import setuptools' >/dev/null 2>&1 || {
-	echo "rg35xxsp-bootloader: $(command -v python3 || echo python3) has no setuptools: pylibfdt's setup.py needs it (Void: xbps-install python3-setuptools)" >&2
+	echo "rg35xxsp-bootloader: $(command -v python3 || echo python3) has no setuptools: pylibfdt's setup.py needs it (install setuptools for that Python)" >&2
 	exit 1
 }
 

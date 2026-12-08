@@ -1,7 +1,6 @@
-# Anbernic RG35XX SP (Allwinner H700), a test card (docs/superpowers/specs/
-# 2026-11-30-rg35xxsp-port-design.md): the GKD Pixel 2's system (configs/
-# px2_defconfig, whose comments say why each line is there) with the SP's
-# kernel config, device trees, card and launcher. ZyperOS goes on top:
+# Anbernic RG35XX SP (Allwinner H700), a test card: the GKD Pixel 2's system
+# (configs/px2_defconfig, whose comments say why each line is there) with the
+# SP's kernel config, device trees, card and launcher. ZyperOS goes on top:
 # board/zyperos/zyperos.config and board/rg35xxsp/rg35xxsp.config, merged in
 # by scripts/build.sh (FLAVOR=rg35xxsp, make rg35xxsp).
 BR2_PLASTRON_DEVICE="rg35xxsp"
