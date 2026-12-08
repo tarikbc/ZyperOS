@@ -35,3 +35,25 @@ setenv kernel_addr_r 0x40200000
 # says the same; its U-Boot sets the variable, this one has no reason to have
 # another value.
 setenv zy_charge 0
+
+# The panel: SP units come with one of two panels, and the card cannot tell
+# which one a unit has (board/rg35xxsp/dts/README has both trees). Both are
+# built and on the card (post-image.sh, genimage.cfg), and the plus panel is
+# the default, today's card. rg35xxsp-boot.txt on the boot partition picks one,
+# so a tester with the other panel edits that line on any computer and starts
+# the unit again, with nothing to rebuild.
+setenv zy_panel_default plus
+# The tester's own settings, KEY=VALUE lines (zy_panel=), read over the ones
+# above. Loaded where the kernel goes next: nothing else is there yet.
+if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /rg35xxsp-boot.txt; then
+	env import -t ${kernel_addr_r} ${filesize}
+fi
+# An empty line, and a name the card does not know, are the plus panel
+if test -z "${zy_panel}"; then
+	setenv zy_panel ${zy_panel_default}
+fi
+if test "${zy_panel}" = "v2"; then
+	setenv zy_dtb rg35xxsp-v2panel.dtb
+else
+	setenv zy_dtb rg35xxsp.dtb
+fi

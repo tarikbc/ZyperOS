@@ -14,9 +14,12 @@
 # the design, "Card and updates").
 set -eu
 BOARD_DIR=$(dirname "$0")
-# The device tree the kernel build for this port installs, written to the card
-# under the short name the boot script and genimage.cfg use
+# The device trees the kernel build for this port installs, written to the card
+# under the short names the boot script and genimage.cfg use: the plus panel's
+# (the default) and the v2 panel's, so a tester picks one in
+# rg35xxsp-boot.txt without a rebuild
 DTB=sun50i-h700-anbernic-rg35xxsp-zyperos.dtb
+DTB_V2=sun50i-h700-anbernic-rg35xxsp-v2panel-zyperos.dtb
 # Fixed dates, so the same files pack to the same bytes
 export SOURCE_DATE_EPOCH=1791936000
 
@@ -30,10 +33,13 @@ find "$D" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 	gzip -9 -n > "$BINARIES_DIR/initramfs.cpio.gz"
 rm -r "$D"
 
-for f in Image "$DTB"; do
+for f in Image "$DTB" "$DTB_V2"; do
 	[ -f "$BINARIES_DIR/$f" ] || { echo "no $f from the kernel build" >&2; exit 1; }
 done
 cp "$BINARIES_DIR/$DTB" "$BINARIES_DIR/rg35xxsp.dtb"
+cp "$BINARIES_DIR/$DTB_V2" "$BINARIES_DIR/rg35xxsp-v2panel.dtb"
+# The boot text that picks one of them, at the boot partition's root
+cp "$BOARD_DIR/rg35xxsp-boot.txt" "$BINARIES_DIR/"
 # The kernel LZ4-compressed too, which boot.scr boots: U-Boot reads the card
 # at about 17 MB/s, and the file half the size saves the read for a little
 # unpacking. Image stays beside it, for U-Boot's own boot command.
@@ -42,7 +48,7 @@ cp "$BOARD_DIR/bootloader/u-boot-sunxi-with-spl.bin" "$BINARIES_DIR/"
 # boot.scr, bootstate.txt, genimage, and root B moved to partition 4
 sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/post-image-slots.sh" "$BOARD_DIR" "$BOARD_DIR/boot-slot.cmd" rootfs
 
-# boot.scr loads each of these from the slot's folder: all four in a/
+# boot.scr loads each of these from the slot's folder: all five in a/
 fail() { echo "rg35xxsp post-image: boot.vfat $*" >&2; exit 1; }
 fail_script() { echo "rg35xxsp post-image: boot.scr $*" >&2; exit 1; }
 # And boots the root each slot resolves to. The resolution is bootstate.cmd's
@@ -91,6 +97,8 @@ if bad:
 print("rg35xxsp post-image: boot.scr boots partitions %s, the card's two roots"
       % ", ".join(str(p) for p in want))
 PY
-for f in Image.lz4 initramfs.cpio.gz rg35xxsp.dtb Image; do
+for f in Image.lz4 initramfs.cpio.gz rg35xxsp.dtb rg35xxsp-v2panel.dtb Image; do
 	"$HOST_DIR/bin/mdir" -i "$BINARIES_DIR/boot.vfat" "::a/$f" > /dev/null 2>&1 || fail "has no a/$f"
 done
+"$HOST_DIR/bin/mdir" -i "$BINARIES_DIR/boot.vfat" "::rg35xxsp-boot.txt" > /dev/null 2>&1 ||
+	fail "has no rg35xxsp-boot.txt"
