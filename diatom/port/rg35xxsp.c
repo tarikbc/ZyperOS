@@ -61,8 +61,6 @@
 #define USB_ATT_TOP      RG35XXSP_USB_ATT_TOP
 #define USB_ATT_BOTTOM   RG35XXSP_USB_ATT_BOTTOM
 #define RK_HEADROOM      RG35XXSP_HEADROOM
-/* The sunxi display's gamma table, not the PX30 VOP's GAMMA_LUT */
-#define RK_GAMMA_SUNXI
 /* The codec's line out and speaker on before any level is heard */
 #define RK_AUDIO_ROUTE() sp_audio_route()
 static void sp_audio_route(void);

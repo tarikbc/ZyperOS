@@ -273,9 +273,9 @@ static void rg35xxsp(void)
 	   p->speaker_mono && !p->rumble && !p->player2 && !p->usb_shared_port && p->wifi == DEV_WIFI_BUILTIN,
 	   "rg35xxsp: no model yet, no Bluetooth, GPU shaders and frames, one speaker, no motor until the "
 	   "joypad driver is in, no Player 2, a port of its own and built-in Wi-Fi");
-	ck(!p->mute_switch && p->screen_colors && p->batt_empty_mv == 0,
-	   "rg35xxsp: no mute switch, Screen Colors on the sunxi table, and no empty voltage until its cutoff "
-	   "is measured");
+	ck(!p->mute_switch && !p->screen_colors && p->batt_empty_mv == 0,
+	   "rg35xxsp: no mute switch, no Screen Colors (this kernel has no gamma table), and no empty "
+	   "voltage until its cutoff is measured");
 	ck(menu && !strcmp(menu->label, "MENU") && menu->cap == DEV_CAP_ROUND && menu->icon == DEV_ICON_NONE,
 	   "rg35xxsp: MENU is the word on a round key");
 	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN) &&

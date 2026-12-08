@@ -1,14 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The RG35XX SP's own numbers and files, where they can be held on a build
  * machine: the default brightness against the design's 10% ceiling, the
- * H616 codec's control and its window, the sunxi gamma path, the headphone
- * switch deleted from its codec node, its own asound.conf, and the packages
- * its audio and Wi-Fi need named in its board config.
+ * H616 codec's control and its window, the headphone switch deleted from its
+ * codec node, its own asound.conf, and the packages its audio and Wi-Fi need
+ * named in its board config.
  *
- * The launcher's gamma path is checked on its PREPROCESSED source, not its
+ * The launcher's codec route is checked on its PREPROCESSED source, not its
  * text: Makefile's check-rg35xxsp-features passes build-native/spfeatures-launcher.i
- * (src/device/rg35xxsp.c with the device's defines) and
- * build-native/spfeatures-profile.i (src/profile.c), so a comment or a dead
+ * (src/device/rg35xxsp.c with the device's defines), so a comment or a dead
  * #if cannot satisfy the check. The Diatom half is the same idea in
  * tools/diatom-ports-check.py, run by check-device-compile.
  *
@@ -73,22 +72,6 @@ static void contains(const char *text, const char *needle, const char *what)
 	ck(text && strstr(text, needle) != NULL, what);
 }
 
-static void lacks(const char *text, const char *needle, const char *what)
-{
-	ck(text && strstr(text, needle) == NULL, what);
-}
-
-static size_t count_of(const char *text, const char *needle)
-{
-	size_t n = 0, len = strlen(needle);
-
-	while (text && (text = strstr(text, needle))) {
-		n++;
-		text += len;
-	}
-	return n;
-}
-
 /* A file in the repository, named relative to its root. */
 static void has_file(const char *root, const char *rel, const char *needle, const char *what)
 {
@@ -136,54 +119,14 @@ int main(int argc, char **argv)
 	ck(ladder[RG35XXSP_BRIGHT_DEFAULT] == 225,
 	   "sp-features: the default is rung 3, 225 of 2499 (9.0%)");
 
-	/* The gamma gate's behaviour, not its words: absent when there is no
-	 * node, present when there is. The menu uses this through
-	 * plat_screen_colors_present (ZyperOS's src/device/rg35xxsp.c). */
-	ck(!rg35xxsp_screen_colors_at(NULL),
-	   "sp-features: no node, no Screen Colors (NULL)");
-	ck(!rg35xxsp_screen_colors_at("/nonexistent/zyperos-disp"),
-	   "sp-features: no node, no Screen Colors (missing path)");
-	{
-		char path[4096];
-		int fd;
-
-		snprintf(path, sizeof path, "%s/build-native/rg35xxsp-features-disp-XXXXXX", root);
-		fd = mkstemp(path);
-		if (fd < 0) {
-			/* Its own failure, not the gate's: a scratch node could not
-			 * be made. */
-			printf("  FAIL sp-features: a scratch node for the gate (%s: %s)\n",
-			       path, strerror(errno));
-			checks++;
-			fails++;
-		} else {
-			ck(rg35xxsp_screen_colors_at(path),
-			   "sp-features: a readable/writable node offers Screen Colors");
-			close(fd);
-			unlink(path);
-		}
-	}
-
-	/* The launcher, as the compiler sees it after the device's defines: its
-	 * strong gate, the sunxi table, no VOP GAMMA_LUT call, and the route. */
-	contains(launch, "return rg35xxsp_screen_colors_at(\"/dev/disp\");",
-	         "sp-features: the launcher's gate asks for /dev/disp");
-	contains(launch, "n = panelgamma_sunxi_apply(",
-	         "sp-features: the launcher applies the sunxi gamma table");
-	lacks(launch, "n = panelgamma_apply_color(",
-	      "sp-features: the launcher does not compile the VOP GAMMA_LUT call");
+	/* The launcher, as the compiler sees it after the device's defines: the
+	 * H616 codec's route. */
 	contains(launch, "ctl_write(\"DAC Playback Switch\", 1)",
 	         "sp-features: the launcher's route closes the DAC switch");
 	contains(launch, "ctl_write(\"Line Out Playback Volume\", 18)",
 	         "sp-features: the launcher's route keeps the unit's line out");
 	contains(launch, "ctl_write(\"Speaker Switch\", 1)",
 	         "sp-features: the launcher's route connects the speaker");
-
-	/* The gate lives in src/profile.c: both rows must go through it. */
-	ck(count_of(prof, "active->screen_colors && plat_screen_colors_present()") == 2,
-	   "sp-features: Screen Colors and Night Mode are both gated at runtime");
-	contains(prof, "plat_screen_colors_present()",
-	         "sp-features: the profile asks the device's gamma node");
 
 	/* Audio: the H616 codec's own control, the window inside it, the route
 	 * switches, the USB control and the conservative headroom */

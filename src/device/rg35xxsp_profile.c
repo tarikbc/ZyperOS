@@ -98,13 +98,11 @@ const device_profile device_profile_rg35xxsp = {
 	 * is built in, so no adapter shares the port and nothing is unplugged
 	 * for the cable (the Pixel 2's and R36S's shared port is not this) */
 	.usb_shared_port = false,
-	/* The DE33 display engine has a gamma table, through the sunxi path
-	 * (src/panelgamma_sunxi.h, /dev/disp), not the RK3326 VOP's DRM
-	 * GAMMA_LUT: the SP's sun4i-drm has no such property. The rows are
-	 * shown only while that node exists (src/device/rg35xxsp.c's
-	 * plat_screen_colors_present), so a kernel without it hides them
-	 * rather than offering controls that do nothing. */
-	.screen_colors = true,
+	/* This kernel has no gamma table: mainline sun4i-drm has no DRM
+	 * GAMMA_LUT and does not build the sunxi node (/dev/disp), so the
+	 * Screen Colors and Night Mode rows would offer controls that do
+	 * nothing. */
+	.screen_colors = false,
 	.wifi = DEV_WIFI_BUILTIN,
 	.thermal_zones = rg35xxsp_zones,
 	/* None until a real SP's cutoff is measured: the level's rule alone */

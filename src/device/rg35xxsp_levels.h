@@ -11,17 +11,6 @@
  * (diatom/port/rg35xxsp.c) and tools/devices-check.c
  * (tools/rg35xxsp-features-check.c holds the numbers below). No SDL. */
 
-/* Whether the sunxi display node is there to take the gamma table. The SP's
- * kernel is mainline sun4i-drm, which has no DRM GAMMA_LUT and (with
- * CONFIG_VIDEO_SUNXI/FB_SUNXI off) no /dev/disp: the Screen Colors and Night
- * Mode rows are hidden then, by plat_screen_colors_present in
- * src/device/rg35xxsp.c, rather than offering controls that do nothing. A
- * kernel that provides the node makes them appear. Pure, for the check. */
-static inline bool rg35xxsp_screen_colors_at(const char *disp)
-{
-	return disp && *disp && access(disp, R_OK | W_OK) == 0;
-}
-
 /* The default brightness is 8% of the panel, the design's figure, on the
  * rung nearest it: 2499 * 8 / 100 is 199.9, between rung 2 (167, 6.7%) and
  * rung 3 (225, 9.0%), and 225 is the nearer in ratio (1.13x against 0.84x)

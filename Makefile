@@ -2445,10 +2445,9 @@ device-files:
 # The RG35XX SP's own numbers and files (tools/rg35xxsp-features-check.c): its
 # 8% default on its 0..2499 ladder, the H616 codec's DAC control and window,
 # its route switches, its own asound.conf, the deleted headphone switch, the
-# board's packages, and the sunxi gamma path and gate on the PREPROCESSED
-# launcher and profile, so comments and dead #ifs cannot satisfy them. The
-# binary takes absolute paths and the repository root, so it runs from any
-# working directory.
+# board's packages, and the launcher's route on the PREPROCESSED source, so
+# comments and dead #ifs cannot satisfy it. The binary takes absolute paths
+# and the repository root, so it runs from any working directory.
 check-rg35xxsp-features: build-native/rg35xxsp-features-check
 	@if [ "$$(uname -s)" != Linux ]; then echo "skipped: the SP's launcher file includes <linux/input.h>"; exit 0; fi; \
 	mkdir -p build-native && \

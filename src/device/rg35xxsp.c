@@ -20,11 +20,9 @@
  *   "Speaker Switch" (rg35xxsp_levels.h), set once at the start;
  * - its backlight is the device tree's pwm-backlight, 0..2499 (the twelve
  *   rungs in rg35xxsp_levels.h), not the Pixel 2's 0..255;
- * - its Screen Colors and Night Mode take the sunxi gamma table
- *   (panelgamma_sunxi_apply, rg35xxsp_levels.h), and the rows are hidden
- *   while /dev/disp is absent: mainline sun4i-drm has no DRM GAMMA_LUT and
- *   this kernel does not build the sunxi node, so a menu there would be a
- *   menu that lies (plat_screen_colors_present);
+ * - its kernel has no gamma table (mainline sun4i-drm has no DRM
+ *   GAMMA_LUT and does not build the sunxi node, /dev/disp), so it has
+ *   no Screen Colors or Night Mode rows;
  * - its charger and gauge are the AXP717's (axp20x-usb and axp20x-battery),
  *   not the RK817's;
  * - its radio is on the board: the RTL8821CS, so wlan0 gone is Wi-Fi off,
@@ -66,7 +64,6 @@ static rg35xxsp_usb sp_usb;      /* the cable probe's state (rg35xxsp_usb.h) */
 #include "nightkeep.h"
 #include "levels.h"
 #include "panelgamma.h"
-#include "panelgamma_sunxi.h"   /* the sunxi display's table, not the VOP's */
 #include "phonelink.h"
 #include "platform.h"
 #include "portmenu.h"
@@ -271,10 +268,8 @@ static void signal_splash(int sig)
  * Only the boot animation is a splash to stop and end. */
 extern bool g_port_menu;
 
-/* The display's gamma table as the backlight's value asks, while this
- * process holds the display (below, after the levels) */
+/* While this process holds the display (below, after the levels) */
 static bool display_held;
-static void display_gamma(const char *when);
 /* The first frame is up and the splash ended (plat_present): a video init
  * after it is the launcher's own again, after a game in its own process */
 static bool video_shown;
@@ -289,14 +284,7 @@ static void take_from_splash(void)
 		SDL_Delay(1);
 	fprintf(stderr, "video: took the display from the splash in %u ms\n",
 	        (unsigned)(SDL_GetTicks() - t0));
-	/* Before the first frame: the gamma table as the backlight's value asks
-	 * (panelgamma.h) - the dimming one at the two rungs under the floor,
-	 * else none, which also empties the table a splash from a system image
-	 * up to 1.0.4 filled. The value is the player's, set by the splash from
-	 * zybright or by plat_settings_init. With the table already right, a
-	 * few ioctls; else a refresh's wait while the controller loads it. */
 	display_held = true;
-	display_gamma("taking the display from the splash");
 	/* On the kernel's clock, beside the splash's "panel lit", so the boot
 	 * from power to shelf reads off one log. */
 	{
@@ -327,10 +315,7 @@ static bool take_back(unsigned max_ms, int *err)
 	if (waited > 0)
 		fprintf(stderr, "video: the display was free %d ms after the game; took it back\n",
 		        waited);
-	/* Diatom set the table for its own steps; this is the backlight's value
-	 * now, which a game that crashed mid-step may have left untabled */
 	display_held = true;
-	display_gamma("taking the display back");
 	/* With no panel found (said once, at the start), nothing to light */
 	lit = px_panel.crtc ? displayback_relight(drm_fd, &px_panel) : 0;
 	if (lit > 0)
@@ -684,14 +669,9 @@ bool plat_video_init(void)
 		        "the screen may stay dark\n");
 	/* Again after a game in its own process (src/launch_screen.c's fallback,
 	 * when the resident refused the game or died in it): no splash holds the
-	 * display now, so it is this process's at once, with the table the
-	 * backlight's value asks for - which that game's Diatom may have left
-	 * at another rung's. Without this the launcher's steps set no table
-	 * until the next game in the resident. */
-	if (video_shown && drm_fd >= 0 && ioctl(drm_fd, PX_DRM_IOCTL_SET_MASTER, 0) == 0) {
+	 * display now, so it is this process's at once. */
+	if (video_shown && drm_fd >= 0 && ioctl(drm_fd, PX_DRM_IOCTL_SET_MASTER, 0) == 0)
 		display_held = true;
-		display_gamma("taking the display back after a game in its own process");
-	}
 
 	if (SDL_GetRendererInfo(ren, &ri) == 0)
 		fprintf(stderr, "renderer: %s, driver: %s, vsync %s, panel %dx%d\n",
@@ -1148,16 +1128,6 @@ static unsigned backlight_ms(void)
 	return (unsigned)(t.tv_sec * 1000u + t.tv_nsec / 1000000);
 }
 
-static int backlight_level_now(void)
-{
-	int raw;
-
-	pthread_mutex_lock(&backlight_mx);
-	raw = px2bl_level_now(&backlight);
-	pthread_mutex_unlock(&backlight_mx);
-	return raw;
-}
-
 static void backlight_level(int raw)
 {
 	pthread_mutex_lock(&backlight_mx);
@@ -1279,31 +1249,6 @@ static void usb_volume_create(void)
  * Standard until plat_settings_init reads the saved ones */
 static panelgamma_color screen_color;
 
-/* /dev/disp, for the sunxi display's own gamma table. The SP's display is
- * the DE33's through sun4i-drm, which carries no DRM GAMMA_LUT property (the
- * Pixel 2's VOP path); a kernel with CONFIG_VIDEO_SUNXI and its node makes
- * the table, and plat_screen_colors_present holds the menu rows to it. */
-static int gamma_disp_fd = -1;
-
-/* The table for the Screen Colors and Night Mode, at the panel's own pixels
- * (the sunxi table is not per brightness: every rung here is over
- * PANELGAMMA_FLOOR). Only while this process holds the display - at the start
- * the splash still does, and take_from_splash sets it then. */
-static void display_gamma(const char *when)
-{
-	int raw, n;
-
-	if (gamma_disp_fd < 0) return;
-	raw = backlight_level_now();
-	n = panelgamma_sunxi_apply(gamma_disp_fd, &screen_color) == 0 ? 1 : -1;
-	if (n > 0)
-		fprintf(stderr, "video: the display's gamma table set for brightness %d, %s\n",
-		        raw, when);
-	else if (n < 0)
-		fprintf(stderr, "video: could not set the display's gamma table for brightness %d, "
-		        "%s\n", raw, when);
-}
-
 /* The kept colors (night 0) and Night Mode as kept, with its nights about
  * now (src/nightmode.h): what the file says. Night Warmth's list shows its
  * cursor's warmth meanwhile (night_preview), which nothing else sees. */
@@ -1361,17 +1306,6 @@ bool plat_stick_tuning_here(void)
 	return false;
 }
 
-/* Screen Colors' and Night Mode's table is the sunxi one, and this kernel may
- * not have its node: mainline sun4i-drm has no DRM GAMMA_LUT and
- * CONFIG_VIDEO_SUNXI is off, so /dev/disp is absent. The menu asks this
- * (src/profile.c) and hides the rows rather than offering controls that do
- * nothing; a kernel that provides the node makes them appear, and the port
- * writes the same table at the panel's own pixels. */
-bool plat_screen_colors_present(void)
-{
-	return rg35xxsp_screen_colors_at("/dev/disp");
-}
-
 bool plat_screen_saturation_here(void)
 {
 	return access(SCREEN_SATURATION_FILE, W_OK) == 0;
@@ -1400,7 +1334,6 @@ static void screen_colors_load(void)
 	screen_color = screen_want;
 	screen_held = false;
 	screen_loaded_at = SDL_GetTicks();
-	display_gamma("Screen Colors");
 }
 
 void plat_screen_colors_tick(bool now)
@@ -1490,7 +1423,6 @@ static void apply_brightness(int b)
 {
 	cur_bright = b;
 	backlight_level(bright_ladder[b]);
-	display_gamma("a brightness step");
 }
 
 static void levels_save(void)
@@ -1505,9 +1437,6 @@ void plat_settings_init(void)
 
 	mixer_fd = open("/dev/snd/controlC0", O_RDWR | O_CLOEXEC);
 	if (mixer_fd < 0) fprintf(stderr, "settings: no /dev/snd/controlC0\n");
-	gamma_disp_fd = open("/dev/disp", O_RDWR | O_CLOEXEC);
-	if (gamma_disp_fd < 0)
-		fprintf(stderr, "video: no /dev/disp; Screen Colors have no table\n");
 	/* The codec's route before any level: the DAC switch, the line out and
 	 * the speaker pin, so the volume keys move a level that is heard */
 	sp_audio_route();

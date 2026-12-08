@@ -96,9 +96,6 @@
 #include "hud.h"
 #include "osdbar.h"
 #include "panelgamma.h"
-#ifdef RK_GAMMA_SUNXI
-#include "panelgamma_sunxi.h"   /* the sunxi display's table, not the VOP's */
-#endif
 #include "port_clock.h"
 #include "port_cpufreq.h"
 #include "port_power.h"
@@ -134,11 +131,6 @@
 /* ---------- the display ---------------------------------------------------- */
 
 static int                 g_drm_fd = -1;
-#ifdef RK_GAMMA_SUNXI
-/* /dev/disp, the sunxi display's gamma table: the SP's sun4i-drm has no
- * GAMMA_LUT CRTC property (the Pixel 2's VOP path). */
-static int                 g_disp_fd = -1;
-#endif
 static struct gbm_device  *g_gbm;
 static struct gbm_surface *g_gbm_surface;
 static struct gbm_bo      *g_shown_bo;      /* on glass, released after the next flip */
@@ -898,12 +890,7 @@ static void display_gamma(void)
 		}
 	}
 	if (want == g_gamma_have) return;
-#ifdef RK_GAMMA_SUNXI
-	if (g_disp_fd < 0) { g_gamma_have = want; return; }   /* said once, at init */
-	n = panelgamma_sunxi_apply(g_disp_fd, &g_gamma_color) == 0 ? 1 : -1;
-#else
 	n = panelgamma_apply_color(g_drm_fd, want, &g_gamma_color);
-#endif
 	if (n > 0)
 		port_logf(DIATOM_LOG_INFO, RK_PORT ": the display's gamma table set for brightness %d%s",
 		          want, g_gamma_color.night ? ", Night Mode on" : "");
@@ -1895,11 +1882,6 @@ bool diatom_port_init(diatom_port_caps *out)
 	g_thread_running = true;
 
 	g_mixer_fd = open("/dev/snd/controlC0", O_RDWR | O_CLOEXEC);
-#ifdef RK_GAMMA_SUNXI
-	g_disp_fd = open("/dev/disp", O_RDWR | O_CLOEXEC);
-	if (g_disp_fd < 0)
-		port_logf(DIATOM_LOG_WARN, RK_PORT ": no /dev/disp; Screen Colors have no table");
-#endif
 	jack_open();
 #ifdef RK_AUDIO_ROUTE
 	/* A port whose codec needs its output path switched on before a level
@@ -1960,9 +1942,6 @@ void diatom_port_shutdown(void)
 	if (g_pad_fd >= 0)   close(g_pad_fd);
 	if (g_keys_fd >= 0)  close(g_keys_fd);
 	if (g_jack_fd >= 0)  close(g_jack_fd);
-#ifdef RK_GAMMA_SUNXI
-	if (g_disp_fd >= 0)  close(g_disp_fd);
-#endif
 	pthread_mutex_lock(&g_audio_dev_mx);
 	if (g_audio)         SDL_CloseAudioDevice(g_audio);
 	g_audio = 0;
