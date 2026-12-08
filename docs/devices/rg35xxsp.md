@@ -1,16 +1,42 @@
-# The RG35XX SP: the start
+# The RG35XX SP: a start
 
-The Anbernic RG35XX SP is the Anbernic H700 (four Cortex-A53, Mali-G31) with a
-640x480 panel on an RGB+SPI interface, one SD slot, a USB-C port that follows
-its ID pin, and no HDMI port, no camera, no PCIe and no second radio. ZyperOS's
-port is `plastron/buildroot/board/rg35xxsp/`.
+The Anbernic RG35XX SP is the Anbernic H700 (four Cortex-A53, Mali-G31) in a
+clamshell case: a 640x480 panel on an RGB+SPI interface, **two microSD
+slots**, a USB-C port that follows its ID pin, and no HDMI, camera, PCIe or
+second radio. The two slots divide the work: **TF1** carries the system - the
+`ZyperOS/` folder, saves, states, BIOS and settings; **TF2** is for extra
+games, in a later PR (below, "What is left, in order"). ZyperOS's port is
+`plastron/buildroot/board/rg35xxsp/`.
 
-This page is about the port's own facts: the time between the power press and
-ZyperOS's first frame and the 2.2 s gate the design sets for it, what this
-port's kernel and bootloader leave out to get there, and - in "The face
-buttons' codes" - the one board mapping the port corrects.
+The port was written on one unit, whose panel is the one this page calls
+"plus". It is not a release device yet: no release, ZyperOS Installer or
+zyperos.com has it. This page is for whoever picks it up: what was observed on
+that unit, what is known about the hardware and where each fact comes from,
+what the test card does, what is left in order, and what a tester can answer
+that a build host cannot.
 
-## The budget
+## Tried on an RG35XX SP
+
+The port's own unit ran ROCKNIX's kernel and U-Boot before the split, and this
+port was written from what it showed: its decompiled device tree
+(`sp-rocknix.dts`), its boot log, and three cold starts under a stopwatch. The
+panel it drives is the "plus" panel; its device tree names the real panel bus
+and reset line, and the button pads and codes were read from its tree.
+
+| Part | What was seen |
+| --- | --- |
+| The boot chain under ROCKNIX | about 2.9 s from the power press to ROCKNIX's first frame, over three cold starts; the two inner edges from dmesg and the front end's log (below) |
+| The panel | 640x480, the "plus" panel; a black screen means the other panel or a wrong tree, not a dead unit |
+| The panel bus | not `spi0`: a bit-banged `spi-gpio` bus on PI8 (CS), PI9 (SCK), PI10 (MOSI), panel reset on PI14 active-low, from the unit's decompiled tree |
+| The buttons | 17 GPIO keys in the vendor joypad node; its X and Y pads are labelled the other way round from the caps (below, "The face buttons' codes") |
+| The card slots | two, TF1 and TF2; only TF1 was used for the port's cards |
+
+What the unit did not show, and this page marks as unmeasured throughout: the
+first ZyperOS frame and the boot budget's inner edges, every button press under
+ZyperOS (the joypad driver is not in the kernel yet), the lid and suspend, the
+Wi-Fi, brightness and volume levels, and the battery and charger readings.
+
+### The boot budget
 
 The three segments, in the design's own split:
 
@@ -21,48 +47,43 @@ The three segments, in the design's own split:
 | `/init` to first frame | 0.10 s | **pending the unit run** | dmesg's `Run /init` and the launcher's own `boot: first frame` |
 | **Press to first frame** | about 2.9 s | target at or under **2.2 s**, 2.0 s the aim | three cold starts, a stopwatch, the median |
 
-"ROCKNIX's chain" is the column the design records from the unit while it ran
+"ROCKNIX's chain" is what the design recorded from the unit while it ran
 ROCKNIX's kernel and U-Boot; it is what the port started from, not this build.
-The three "pending" cells are the measurement of section "The measurement"
-below and belong to the unit; nothing on a build host can stand in for them.
-
-## How the segments are read
+The three "pending" cells belong to the unit; nothing on a build host can stand
+in for them.
 
 A stopwatch gives the total and nothing inside it. Two inner edges come from
-the card as it boots normally:
+the card as it boots normally: dmesg's `Run /init`, at CLOCK_MONOTONIC's own
+ticks, is the boundary between the kernel's share and userspace's; the
+launcher's log line `boot: first frame` marks the other end, in the same clock,
+as `docs/device-test-ab.md` uses it. The kernel's first edge - the instant the
+kernel takes over from U-Boot - is in neither: stamping it needs a program as
+the initramfs's `/rdinit`, and that tool is not in this tree yet. Until it
+lands, "BROM, boot0 and U-Boot" is the stopwatch's total minus the two inner
+edges, and the table says so.
 
-- dmesg's `Run /init`, at CLOCK_MONOTONIC's own ticks, is the boundary
-  between the kernel's share and userspace's;
-- the launcher's log line `boot: first frame` marks the other end of the
-  userspace share, in the same clock, as `docs/device-test-ab.md` uses it.
-
-The kernel's first edge - the instant the kernel takes over from U-Boot - is
-in neither: stamping it needs a program as the initramfs's `/rdinit`, and
-that tool is not in this tree yet. Until it lands, "BROM, boot0 and U-Boot"
-is the stopwatch's total minus the two inner edges, and the table says so.
-
-## What the kernel leaves out
+### What the kernel leaves out
 
 The kernel is ROCKNIX's H700 config, merged with
 `board/rg35xxsp/linux-rg35xxsp.fragment`; every line of that fragment is held
 against the built config by `plastron/scripts/build-rg35xxsp-kernel.sh`, so a
-trim that did not take is a build that stops. The steps, each its own commit,
-with what it was expected to save and why (the expectation is arithmetic from
-the unit's log of ROCKNIX's kernel, which shares this config; the measurement
-is the unit run):
+trim that did not take is a build that stops. Each line's expected saving is
+arithmetic from the unit's log of ROCKNIX's kernel, which shares this config;
+the measurement is the unit run.
 
 | What is not built | Why it is dead weight here | Expected |
 | --- | --- | --- |
 | `VT`, `LOGO` | no console and no tty: inittab starts no getty, the kernel's line passes `console=ttyS0` and no `tty0`; `FRAMEBUFFER_CONSOLE` and `VT_CONSOLE` cannot exist once `VT` is off | 2 ms or less, and the console drivers' code |
-| `BTRFS_FS`, `F2FS_FS`, `ISO9660_FS`/`ZISOFS`, `UDF_FS`, `NTFS3_FS`, `MSDOS_FS`, `EXT2_FS`, `NFS_FS`/`NFSD`, `9P_FS` | the card carries FAT (boot), squashfs (root A and B) and exFAT (the games partition datapart makes); nothing else is ever mounted | **509 ms**: `fs/btrfs/Kconfig` selects `RAID6_PQ`, whose boot benchmark picks a parity function by timing eight of them (`raid6: int64x1 816 MB/s` to `neonx8 1874 MB/s`, 0.049 s to 0.558 s in the unit's log). It is the only selector in this config — `MD_RAID456`, the other, is off — so the benchmark goes with btrfs. The filesystems' own init calls are another 25 ms |
-| `MD` (RAID and device-mapper) | one card slot, no RAID, no LVM, no dm-crypt; the image has no mdadm, lvm2 or cryptsetup | 1 ms or so, and the drivers' code |
+| `BTRFS_FS`, `F2FS_FS`, `ISO9660_FS`/`ZISOFS`, `UDF_FS`, `NTFS3_FS`, `MSDOS_FS`, `EXT2_FS`, `NFS_FS`/`NFSD`, `9P_FS` | the card carries FAT (boot), squashfs (root A and B) and exFAT (the games partition datapart makes); nothing else is ever mounted | **509 ms**: `fs/btrfs/Kconfig` selects `RAID6_PQ`, whose boot benchmark picks a parity function by timing eight of them (`raid6: int64x1 816 MB/s` to `neonx8 1874 MB/s`, 0.049 s to 0.558 s in the unit's log). It is the only selector in this config - `MD_RAID456`, the other, is off - so the benchmark goes with btrfs. The filesystems' own init calls are another 25 ms |
+| `MD` (RAID and device-mapper) | two card slots, but no RAID, LVM or dm-crypt; the image has no mdadm, lvm2 or cryptsetup | 1 ms or so, and the drivers' code |
 | `SND_SEQUENCER`, `SND_SPI`, `SND_SUN4I_SPDIF` | no MIDI, no SPI codec, and the SP does not bring SPDIF out; the H700's codec over sun4i-i2s is what ZyperOS's `asound.conf` opens and it stays | 2 ms or so |
-| `SERIO` (AT keyboard and PS/2 mice with it), `INPUT_MOUSE`, `KEYBOARD_ADC`, `INPUT_MATRIXKMAP`, `INPUT_PWM_VIBRA` | the H700 has no i8042 or PS/2 port; the buttons are GPIOs the joypad driver will poll (its 7.2 port is the next change, so nothing is built for it yet), and its rumble is on PWM 2; the lid's gpio-keys and axp20x-pek stay | 1 ms or less |
+| `SERIO` (AT keyboard and PS/2 mice with it), `INPUT_MOUSE`, `KEYBOARD_ADC`, `INPUT_MATRIXKMAP`, `INPUT_PWM_VIBRA` | the H700 has no i8042 or PS/2 port; the buttons are GPIOs the joypad driver will poll (its 7.2 port is PR C, so nothing is built for it yet), and its rumble is on PWM 2; the lid's gpio-keys and axp20x-pek stay | 1 ms or less |
 | `PCI` | the H616's tree has no PCIe controller and no node for one; the bus, its port driver, AER, ASPM, endpoint mode, and the PCI front ends of EHCI/OHCI and ALSA are for a bus that cannot be there | 2 ms or so |
 | `DRM_SUN6I_DSI`, `DRM_ITE_IT6263` | the panel is DPI (RGB from tcon-lcd0, mode and init from the SPI panel driver); no DSI node exists in this tree, and the IT6263 is an LVDS-to-HDMI bridge for other boards | no measurable time; 60 KB or so of code |
 
-Sum: about 0.54 s off the kernel-to-`/init` segment, which is 1.143 s today -
-hence the expected 0.62 s. The 509 ms is 45% of that segment on its own.
+Sum: about 0.54 s off the kernel-to-`/init` segment, which is 1.143 s under
+ROCKNIX's config - hence the expected 0.62 s. The 509 ms is 45% of that
+segment on its own.
 
 The trims also shorten what the bootloader reads: the Image these lines build
 measures 25,102,344 bytes against the 29,054,984 the same tree built with
@@ -71,7 +92,7 @@ ROCKNIX's filesystem and RAID lines (13.6% less), and the LZ4 the card boots,
 0.14 s of read, so the bootloader's segment gets shorter with the kernel's
 trim as well as its own.
 
-### What the kernel keeps, and why
+The kernel keeps, and why:
 
 - **The HDMI controller.** The SP has no HDMI port, but the unit's tree
   enables `6000000.hdmi` and 0204's HDMI sound machine names it, and
@@ -88,13 +109,12 @@ trim as well as its own.
   the R36S have it: a `/dev/fb0` nothing on this board opens, not a console,
   and it is one buffer at the display engine's probe.
 
-## What the bootloader has left
+### What the bootloader has left
 
 Step 3 of the boot job asked for `bootdelay=0`, no USB or network
 initialisation, `Image.lz4`, and an environment small enough to load in one
-read. What the SP's U-Boot (U-Boot v2026.04's `anbernic_rg35xx_h700_defconfig`
-plus `board/rg35xxsp/u-boot/u-boot-rg35xxsp.fragment`) already was, and what
-is left:
+read. The SP's U-Boot (U-Boot v2026.04's `anbernic_rg35xx_h700_defconfig` plus
+`board/rg35xxsp/u-boot/u-boot-rg35xxsp.fragment`) already had most of it:
 
 | Item | State | Evidence |
 | --- | --- | --- |
@@ -106,51 +126,45 @@ is left:
 | Environment | `ENV_IS_IN_FAT`, 64 KiB, and no `uboot.env` on the card: the read is a FAT lookup that misses | `genimage.cfg`'s boot partition |
 
 Nothing here is worth removing: the network code costs binary size and no boot
-time (it runs only where there is no card to boot), the environment read
-misses before it reads anything, and branch (USB, `CMD_USB`) is off. What the
-remaining 1.66 s of that segment is made of - the DDR4 initialisation, U-Boot's
-own init, and the kernel's read - is not a config line: the kernel's
-`Image.lz4` on the card is 13.0 MB, about 0.76 s of it at the card's 17 MB/s,
-and the place to look for it is the read's speed and the file's size, not the
-bootloader's options.
+time (it runs only where the card has already failed to boot).
 
-## The measurement
+## The hardware
 
-To be run on the unit, all the way off, three times:
+Every row names where the fact comes from and whether the unit measured it.
+"From the unit's tree" means the decompiled ROCKNIX device tree the port was
+written from; "chosen" means a value ZyperOS's tree or code sets, not a reading.
 
-1. The release card in the slot, the unit on a table, a stopwatch in hand.
-2. Power all the way off (POWER held, the menu's power off, or the battery
-   switch), then press POWER and start the stopwatch on the press. Stop it on
-   the first ZyperOS frame.
-3. Repeat three times; record the median, not the best.
-4. From the booted card, `dmesg | grep 'Run /init'` and the launcher's
-   `boot: first frame` line for the two inner edges of each of the three
-   starts.
+| Part | The fact | Source | Measured? |
+| --- | --- | --- | --- |
+| Panel | 640x480, RGB/DPI from tcon-lcd0; mode and init over a 3-wire SPI bus | `dts/README`; 2024.dts, from ROCKNIX's 0111 | the "plus" panel shows a picture on the unit; the "v2" panel is unverified |
+| Panel bus | not `spi0`: `spi_lcd` is a bit-banged SPI-GPIO bus on PI8 (CS), PI9 (SCK), PI10 (MOSI); panel reset PI14 active-low, 3.125 MHz | the unit's decompiled tree; `dts/README` | yes, node by node against the unit's tree |
+| Display engine | DE33: display-engine, mixer0, mixer1, tcon_top, tcon_lcd0 | `sun50i-h616.dtsi` plus the board's patch 0002 | the nodes match the unit's tree; no frame timed |
+| GPU | Mali-G31 over Panfrost, the Pixel 2's path (KMS/DRM, GBM, EGL) | `src/device/rg35xxsp.c` header | no: GPU steps and their cost are unmeasured |
+| Buttons | 17 GPIO keys in a polled joypad node, `amux-count 0`, poll 10 ms, rumble on PWM 2; no stick | `dts/README`; the unit's tree | codes read from the dtb, not with evtest; the driver is not in this kernel yet (PR C) |
+| Volume | two keys of their own, PE1 (down) and PE2 (up), not a rocker axis | 2024.dts; `src/device/rg35xxsp_input.h` | unmeasured |
+| Power key | the AXP717's `axp20x-pek`, which sends `KEY_POWER` | `dts/README`; `src/device/rg35xxsp.c` | no power-key event read under ZyperOS |
+| Wi-Fi | the RTL8821CS is on the board, so a missing `wlan0` is Wi-Fi off, not a missing adapter | `src/device/rg35xxsp.c` header | not tried |
+| Lid | `gpio-keys-lid`, PE7, `SW_LID`, `wakeup-source` | the unit's tree; inherited from `sun50i-h700-anbernic-rg35xx-sp.dts` | not tried; suspend is PR B |
+| RTC | the SoC's RTC, inherited from `sun50i-h616.dtsi`; no board node of its own | `dts/README` (the file adds only what the chain does not) | unmeasured |
+| PMIC / battery | the AXP717's charger and gauge (`axp20x-usb`, `axp20x-battery`), not the RK817's | `src/device/rg35xxsp.c` header | voltage, charge and `usb_type` unmeasured on the unit |
+| Backlight | `pwm-backlight` on pwm0, PD28, 40,000 ns period; eight anchor levels expanded to 0..2499, default level 0; the launcher's twelve rungs | `dts/README`; `src/device/rg35xxsp_levels.h` | chosen, not measured: the levels, the default and the top are unverified |
+| USB-C | follows its ID pin; no fixed role. A computer's cable makes it a device, as File Transfer and the charging screen expect | `src/device/rg35xxsp.c` header; `rg35xxsp_usb.h` | the cable probe waits 3 s; unmeasured on a computer |
+| Headphone jack | none: the codec node has no `hp-det-gpios` (the dts deletes it), and the speaker's window is the only sound | `src/device/rg35xxsp.c` header | not tried |
+| Sound | the SoC's H616 codec: "DAC Playback Volume", "Line Out Playback Volume", "Speaker Switch" | `src/device/rg35xxsp_levels.h` | volume levels unmeasured |
+| Suspend | none claimed; the lid is a wakeup key only until PR B | the unit's tree | unmeasured |
 
-Then this table's "This port" column and the stopwatch's median go above, with
-the date and the card's build in the sentence under it.
-
-## Where the pieces are
-
-| Part | Where |
-| --- | --- |
-| The kernel's config and its trims | `board/rg35xxsp/linux-rg35xxsp.config`, `board/rg35xxsp/linux-rg35xxsp.fragment` |
-| The kernel build and its fragment guard | `plastron/scripts/build-rg35xxsp-kernel.sh` |
-| The bootloader's config | `board/rg35xxsp/u-boot/`, `board/rg35xxsp/boot-prelude.cmd`, `board/rg35xxsp/boot-slot.cmd`, `board/rg35xxsp/bootloader/` |
-| The start's inner edges | dmesg's `Run /init`, and the launcher's `boot: first frame` (src/main.c) |
-| The card's own check | `make -C plastron rg35xxsp`, and `board/rg35xxsp/post-image.sh` |
-
-## The face buttons' codes
+### The face buttons' codes
 
 The caps decide what a button is, not the pads' names in the device tree. The
-SP's tree inherits the vendor tree's names for two face pads, and those two
-are the caps the other way round: the pad called "GPIO BTN-X" (PA3) sits under
-the cap printed **Y**, and "GPIO BTN-Y" (PA2) under the cap printed **X**. The
+SP's tree inherits the vendor tree's names for two face pads, and those two are
+the caps the other way round: the pad called "GPIO BTN-X" (PA3) sits under the
+cap printed **Y**, and "GPIO BTN-Y" (PA2) under the cap printed **X**. The
 tree's `linux,code` values used to follow those names, so the cap printed X
-sent BTN_WEST (0x134) and anything reading the kernel's codes straight - Diatom
-and every game behind it, not only the launcher - had X and Y exchanged. The
-launcher answered the caps only because its table carried the swap instead
-(commit f370d324), which left the codes wrong for everything else.
+sent BTN_WEST (0x134) and anything reading the kernel's codes straight -
+Diatom and every game behind it, not only the launcher - had X and Y
+exchanged. The launcher answered the caps only because its table carried the
+swap instead (commit f370d324), which left the codes wrong for everything else.
+
 `board/rg35xxsp/dts` now gives the cap printed X BTN_NORTH (0x133) and the one
 printed Y BTN_WEST (0x134) - the Linux positions, the pairing the R36S's table
 has - and the launcher's table (`src/device/rg35xxsp_input.h`) follows the
@@ -164,48 +178,162 @@ from, and both its `es_input.cfg` and its RetroArch `H700 Gamepad` profile
 button, the fourth of its keys in code order, **X**, and BTN_NORTH, the third,
 **Y** - the same two answers as the launcher's table after f370d324. Anbernic's
 A and B names disagree with their codes the same way, and there the caps are
-what the launcher follows too.
+what the launcher follows too. The codes are the unit's dtb's until a tester
+presses them under ZyperOS (below, "For a tester with an RG35XX SP").
 
-## The card's cores
+## A test card
 
-The payload carries the 18 cores `mk/fetch-vendor.sh` fetches (held to their
-pins by `make check-corepins`) and the ones built for it locally. The first
-local batch, 2026-11-30, in the owner's order of urgency: each was built by the
-script named, then verified before its shelf joined
-`config/systems.cfg` — `file` says an ARM aarch64 shared object, the
-libraries it names in NEEDED are the ones the device has, nothing else is
-undefined but the unversioned OpenGL ES/EGL entry points where it draws with
-the GPU, and the version it declares is the script's pin.
+### Building it
 
-| Core | Built by | Verified 2026-11-30 |
-| --- | --- | --- |
-| gambatte | `mk/build-small-cores.sh` | aarch64; NEEDED libstdc++, libm, libc; no other undefined symbol; dlopen'd in its build image with an environment callback, declares Gambatte `v0.5.0-netlink77f2567`; sha256 `2235b575…` as pinned |
-| mgba | `mk/build-mgba-bridge.sh` | aarch64; NEEDED libc, libm, libpthread; zlib's `crc32` linked and 10 `_chk`/stack-protector symbols, as the script requires; dlopen'd, declares mGBA `0.11.0`; sha256 `fa58e9e9…` as pinned once the image is built `--platform linux/arm64` (a build host's own architecture gave a different cross-gcc core and an LTO archive without `crc32`, 2026-11-30) |
-| pcsx_rearmed | `mk/build-pcsx-rearmed.sh` | aarch64; NEEDED libc and ld-linux only; without its patch the tree rebuilds the buildbot core byte for byte, and `mk/pcsx-memcard-check.sh` passed on it; dlopen'd, declares PCSX-ReARMed `r26 7b0e8f8` (its start line `r26l-137-g7b0e8f8`, the script's describe) |
-| parallel_n64 | `mk/build-parallel-n64.sh` | aarch64; NEEDED libGLESv2, libstdc++, libm, libgcc_s, libpthread, libc; the only unversioned undefined are GLES's; dlopen'd, declares ParaLLEl N64 `2.0-rc2 334998e` |
-| mupen64plus_next | `mk/build-mupen64plus-next.sh` | aarch64; NEEDED libEGL, libGLESv2 and the same C/C++ set; the only unversioned undefined are GLES's and EGL's; dlopen'd, declares Mupen64Plus-Next `2.8-GLES3 f275caf` |
-| flycast2021 | `mk/build-flycast2021.sh` | aarch64; NEEDED libGLESv2 and the same C/C++ set; the only unversioned undefined are GLES's; dlopen'd, declares Flycast `0.1 603814c` |
+    make -C plastron rg35xxsp DEV_KEYS=
 
-Their shelves: Game Boy and Game Boy Color (mGBA, Gambatte), Game Boy
-Advance (mGBA), PlayStation (PCSX-ReARMed), Nintendo 64 (ParallelN64,
-Mupen64Plus-Next) and Dreamcast (Flycast 2021).
+Needs Docker; the first build takes hours (the whole toolchain). It is the
+Pixel 2's system with the SP's kernel and device trees, its launcher
+(`src/device/rg35xxsp.c`, `DEVICE=rg35xxsp`) and Diatom port
+(`diatom/port/rg35xxsp.c`), and writes `plastron/out/rg35xxsp-sdcard.img`.
+`DEV_KEYS=` leaves out the SSH key a development image otherwise takes from
+`plastron/local/authorized_keys`.
 
-A second batch the same day, the optional small systems the owner does not
-have on hand yet, each held to the same checks:
+### Flashing it
 
-| Core | Built by | Verified 2026-11-30 |
-| --- | --- | --- |
-| gearcoleco | `mk/build-small-cores.sh` | aarch64; NEEDED libstdc++, libm, libc; dlopen'd, declares Gearcoleco `063fa52`; sha256 `4028827a…` as pinned; its BIOS is held by `bios|COLECO` and the three 8 KB `firmware|` lines |
-| mednafen_vb | `mk/build-small-cores.sh` | aarch64, built `HAVE_OPENGL=0 HAVE_GLES=0` so it draws in software; NEEDED libstdc++, libm, libgcc_s, libc; dlopen'd, declares Beetle VB `v1.31.0d5ae54c`; sha256 `959ec699…` as pinned |
-| vecx | `mk/build-small-cores.sh` | aarch64, built `HAS_GPU=0`; NEEDED libc only; dlopen'd, declares VecX `1.2dccff54`; sha256 `cc8dfcab…` as pinned |
-| prboom | `mk/build-small-cores.sh` | aarch64; NEEDED libm, libpthread, librt, libc; dlopen'd, declares PrBoom `v2.5.04849268`; sha256 `5acac015…` as pinned; `prboom.wad` is compiled in |
-| tic80 | `mk/build-tic80.sh` | aarch64; NEEDED libpthread, libdl, libstdc++, libm, libgcc_s, libc; dlopen'd, declares TIC-80 `1.4.0` (the tree's macro at v1.4.1's commit `b3dbd59`); sha256 `c11a2276…` as pinned |
+Write `rg35xxsp-sdcard.img` to a microSD card with any program that writes disk
+images (balenaEtcher, Raspberry Pi Imager, `dd`). It erases the whole card.
+Put it in **TF1**, with nothing in TF2. The first start adds the games
+partition over the rest of the card and copies ZyperOS onto it, which takes a
+few minutes.
 
-Their shelves: ColecoVision, Vectrex, Doom, Virtual Boy and TIC-80. ScummVM,
-the last of that batch and the largest build, was left for its own batch; with
-it the card would reach `config/systems.cfg`'s full list.
+### What it does differently from a release
 
-Card: 36 shelves. The eleven cores were read back out of the card's squashfs
-and match the builds byte for byte after the Buildroot strip's `.comment`
-removal, except 14 bytes of mGBA's empty rpath string (`::::::::::::::` →
-`XXXXXXXXXXXXX`), which the same post-processing rewrites.
+- The kernel writes its messages on the screen as it starts (DRM's log
+  client) and on the serial port (`ttyS0`), so a start that stops shows where.
+- `rg35xxsp-boot.txt` on the boot partition changes the start without building
+  anything. Each line in it says what it does; a line starting with `#` is off.
+- Its log says what a report needs: the device tree that booted and the
+  kernel's lines about the panel and the cards.
+- It is not a release: there is no installer image and no update path, and
+  the second card slot is not wired into the launcher yet.
+
+### Switching panels
+
+SP units come with one of two panels, and the card cannot tell which one a
+unit has. With nothing set, it drives the "plus" panel, the one most units
+have (and the port's own). If the screen stays black, edit `rg35xxsp-boot.txt`
+on the boot partition: take the `#` off the `zy_panel=` line and put `v2`
+after the `=`.
+
+    #zy_panel=plus
+
+The two names are `plus` and `v2`; anything else is the plus panel. The v2 tree
+differs in the panel's first compatible string
+(`anbernic,rg35xx-sp-v2-panel`); it is unverified on hardware, and a wrong
+compatible loads a different panel firmware blob and gives a garbled screen
+(`dts/README`).
+
+### Where the pieces are
+
+| Part | Where |
+| --- | --- |
+| The kernel's config and its trims | `board/rg35xxsp/linux-rg35xxsp.config`, `board/rg35xxsp/linux-rg35xxsp.fragment` |
+| The kernel build and its fragment guard | `plastron/scripts/build-rg35xxsp-kernel.sh` |
+| The device trees and the panel variants | `board/rg35xxsp/dts/`, `plastron/scripts/fetch-rg35xxsp-panels.sh` |
+| The bootloader's config and boot text | `board/rg35xxsp/u-boot/`, `board/rg35xxsp/boot-prelude.cmd`, `board/rg35xxsp/boot-slot.cmd`, `board/rg35xxsp/rg35xxsp-boot.txt` |
+| The start's inner edges | dmesg's `Run /init`, and the launcher's `boot: first frame` (`src/main.c`) |
+| The card's own checks | `make check-rg35xxsp-boot check-rg35xxsp-features check-rg35xxsp-cable` |
+
+## What is left, in order
+
+1. **The buttons under ZyperOS (PR C).** The joypad driver is not in this
+   kernel: 17 GPIO keys are described in the tree, but nothing polls them, so
+   no button reaches the launcher. The table and codes above are what the
+   driver will deliver; they are not measured until PR C is on a card.
+2. **The lid and suspend (PR B).** `gpio-keys-lid` (PE7, `SW_LID`,
+   `wakeup-source`) is in the tree, but closing the lid does nothing that has
+   been measured: no suspend entry, no wake, no lid event under ZyperOS.
+3. **The unmeasured hardware.** The GPU steps (whether Panfrost renders and
+   what it costs), the volume window and the twelve brightness rungs (their
+   top, their floor, the default of 0), and the AXP717's `usb_type` are all
+   chosen or inherited, not read on the unit. The cable probe's 3 s wait is
+   equally unmeasured on a real computer.
+4. **The installer choice.** There is no installer image for the SP yet, and
+   nothing has decided whether it will be a dedicated SP image or a shared
+   H700 one; that decision belongs with the release.
+5. **The second card.** TF1 carries the system today; TF2 is reserved for
+   extra games in a later PR. Nothing mounts TF2 yet, and the games partition
+   still grows over the rest of TF1 on the first start.
+
+## For a tester with an RG35XX SP
+
+What answers most of the questions below needs only a card, a computer and
+calipers for the photos; nothing here writes to the device's own firmware.
+
+### 1. Build and start the card
+
+Build the test card (above, "A test card"), write it to TF1, and leave TF2
+empty. Start the unit; if the screen stays black, try `zy_panel=v2` first
+(above, "Switching panels") before reporting anything.
+
+### 2. The panel
+
+- Say which panel the unit has, and which name made it show a picture:
+  `plus` (the default) or `v2`.
+- If neither works, photograph the screen and say whether it is black, white,
+  or garbled, and at which point (before or after the first frame).
+
+### 3. The buttons
+
+With the card's buttons working (PR C), run `evtest` and press every key once,
+in this order: UP, DOWN, LEFT, RIGHT, A, B, X, Y, L1, L2, R1, R2, SELECT,
+START, MENU, then VOL- and VOL+ on the volume keys, then POWER.
+
+- On the joypad, save the whole output; the important lines are the cap and the
+  code it sends. In particular, confirm that the cap printed **X** sends
+  `BTN_NORTH` (0x133) and **Y** `BTN_WEST` (0x134), and that A is `BTN_EAST`
+  and B `BTN_SOUTH`.
+- On the volume device, confirm that VOL+ and VOL- are two keys, not an axis.
+- On the power key, confirm `KEY_POWER`; then hold POWER to see the power menu.
+- Save each device's output to a file, and say which device each one was.
+
+### 4. Logs back
+
+- On the card: `zyperos-setup.txt` on the boot partition (the first start,
+  written as it goes), and `.userdata/rg35xxsp/logs/` on the games partition
+  (each start's `zyperos.log`).
+- With File Transfer, once the screen and the keys work: **Download logs** on
+  its page. Wi-Fi is on the board (RTL8821CS), so no adapter is needed.
+
+### 5. Power behaviour
+
+- Plug in a charger and say whether the charging screen appears and what it
+  shows; unplug it and say whether it goes.
+- With a computer's USB-C cable, open File Transfer and say whether the unit
+  appears as a device, and whether the cable probe's 3 s wait is visible as a
+  delay.
+- Run the unit on battery from a full charge to its shutdown and report the
+  percentage and voltage it reported at the end, and whether the AXP717's
+  `usb_type` said what was plugged in.
+- Close the lid and say what happens: nothing, a suspend, or a wakeup on
+  opening. (Lid support is PR B; until then "nothing" is the expected answer.)
+- Time three cold starts with a stopwatch, press to first ZyperOS frame, and
+  give the median, plus `dmesg | grep 'Run /init'` and the launcher's
+  `boot: first frame` line from each.
+
+## What only a real RG35XX SP can answer
+
+- Which panel each unit has and how the two are told apart beyond a black
+  screen; whether the v2 tree is right at all.
+- Whether the kernel's codes match the caps under ZyperOS (above, "The face
+  buttons' codes"), and whether every one of the 17 keys and the two volume
+  keys arrives.
+- The first frame's timing: the three-segment budget, the stopwatch's median,
+  and the two inner edges - all pending the unit run, none measurable on a
+  build host.
+- Whether Panfrost renders, and what the GPU steps cost.
+- The brightness rungs (0..2499: the default 0, the top, and whether the panel
+  is visible at the low end) and the volume window (where it is loud and where
+  it distorts).
+- The AXP717's readings: `usb_type`, charge state, the gauge's percentages and
+  the real cutoff.
+- Whether the lid suspends and wakes the unit (PR B), and whether a computer on
+  the USB-C cable is recognised as a device (the 3 s probe).
+- That TF2 works as the second card: that the launcher and the games partition
+  use it as the later PR intends.

@@ -38,7 +38,7 @@
  * Its joypad driver is not in this kernel yet (the maintainer's next step),
  * so no button reaches the launcher until it is: the key table here is the
  * unit's device tree's, not measured with evtest. docs/devices/rg35xxsp.md,
- * "For a tester", says how. */
+ * "For a tester with an RG35XX SP", says how. */
 #include "rg35xxsp_levels.h"
 #include "rg35xxsp_usb.h"
 /* The board's cable facts and this device's plat_cable_link, in their own
