@@ -552,7 +552,8 @@ const HEADS = {
 	card: () => ["Which card?", state.cards.length ? "Cards show up here by themselves when you put them in." : null],
 	action: (card) => ["What do you want to do?", card ? cardName(card) + " · " + size(card.size_bytes) : null],
 	board: () => ["Which board is in your " + DEVICE[state.device] + "?",
-		"Its name is printed on the board, under the back cover. It tells the card which screen panel to drive."],
+		"Its name is printed on the board, under the back cover. It tells the card which screen panel to drive. "
+		+ "Clone boards are not supported, even those printed R36S-V12: a genuine V12 has two RAM chips at the top left, the clones one."],
 	source: () => ["Which ZyperOS?", !state.release && state.releaseError ? "No release can be downloaded now: choose an image file."
 		: state.release && state.devices && !state.devices.includes(state.device)
 			? "The latest release has no card image for " + THE[state.device] + ": choose an image file for it."
