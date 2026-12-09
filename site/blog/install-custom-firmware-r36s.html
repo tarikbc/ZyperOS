@@ -19,7 +19,7 @@ device: r36s
 <ul>
   <li><strong>The installer lists the genuine boards:</strong> R36S-V12 (with panel 4 or panel 0), R36S-V21, R36S-V22, R36S-V30, R36S-Y02, R36XX-V21, HL-R36H-V20 and V21, and RK3326-D3. Each name picks the screen for that board.</li>
   <li><strong>Tried on:</strong> testers on the ZyperOS Discord run it on R36S-V12 boards with panel 4 and panel 0, and on V21 and V22 boards. I test it on my own V21.</li>
-  <li><strong>Clone boards are not supported.</strong> Some handhelds sold as the R36S have another board inside, with a name such as G80CA-MB or K36 printed on it. Some even have <code>R36S-V12 2023-08-18</code> printed on them, the genuine V12's own name: a genuine V12 has two RAM chips at the top left of the board, and those clones one. Testers have tried some with ZyperOS, and each needs work of its own. The R36S Plus is not supported either: none of ZyperOS's screen settings drives its square 720x720 screen.</li>
+  <li><strong>Clone boards are not supported yet.</strong> Some handhelds sold as the R36S have another board inside, with a name such as G80CA-MB or K36 printed on it. Some even have <code>R36S-V12 2023-08-18</code> printed on them, the genuine V12's own name: a genuine V12 has two RAM chips at the top left of the board, and those clones one. Testers have tried some with ZyperOS, and each needs work of its own. Support for the clone boards is planned. The R36S Plus is not supported either: none of ZyperOS's screen settings drives its square 720x720 screen.</li>
   <li><strong>The R36H</strong> (the HL-R36H boards) has no FN key, and FN is ZyperOS's MENU key, so its menus do not open yet.</li>
 </ul>
 <p>dArkOSRE's <a href="https://github.com/southoz/dArkOSRE-R36/blob/3f372c85aa53a26b265c3dc0c2661ec0fae5faf0/README.md#L29-L68">list of board names</a> says which boards are genuine and which are clones. Its R36S-V12 "Variant" boards are clones, though only <code>R36S-V12 2023-08-18</code> is printed on them.</p>
@@ -92,7 +92,7 @@ device: r36s
 
 <h2>If something goes wrong</h2>
 <ul>
-  <li><strong>The screen stays black:</strong> pick another board in ZyperOS Installer and install again. On a computer, <code>r36s-boot.txt</code> on the card's <strong>R36SBOOT</strong> drive also picks the screen, and its first lines say how. If no choice lights it, look for the clone's single RAM chip (<a href="#which-r36s">Which R36S</a>): no screen setting lights a clone's screen.</li>
+  <li><strong>The screen stays black:</strong> pick another board in ZyperOS Installer and install again. On a computer, <code>r36s-boot.txt</code> on the card's <strong>R36SBOOT</strong> drive also picks the screen, and its first lines say how. If no choice lights it, look for the clone's single RAM chip (<a href="#which-r36s">Which R36S</a>): none of today's screen settings lights a clone's screen.</li>
   <li><strong>The first start stops:</strong> wait a minute. The card records setup details in <code>zyperos-setup.txt</code> on its <strong>R36SBOOT</strong> drive. Keep that file when you ask for help on <a href="https://discord.gg/Ust8sE22Tm">the ZyperOS Discord</a>.</li>
   <li><strong>To go back to the R36S's own system,</strong> turn it off and put its original card in <strong>TF1-OS</strong>.</li>
 </ul>

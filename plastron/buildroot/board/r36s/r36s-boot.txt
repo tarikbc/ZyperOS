@@ -12,10 +12,11 @@
 # Black with every one of them? Then the board is most likely a clone, and
 # ZyperOS does not run on clones yet. Some clones have R36S-V12 2023-08-18
 # printed on them, the genuine V12's own name, but their screen's reset and
-# power, and every button, are wired to other pins, so no panel here can
-# light them. A genuine R36S-V12 has two RAM chips at the top left, beside
-# the Rockchip chip; the V12 clones opened so far have one (ZyperOS's
-# docs/devices/r36s.md, "Clones").
+# power, and every button, are wired to other pins, so none of the panels
+# here can light them today. A genuine R36S-V12 has two RAM chips at the
+# top left, beside the Rockchip chip; the V12 clones opened so far have one
+# (ZyperOS's docs/devices/r36s.md, "Clones"). Support for the clone boards
+# is planned.
 #
 # The panels' overlays are in overlays/ on this partition (panel-0.dtbo ...
 # panel-4.dtbo, panel-4v22.dtbo). For a panel none of them lights, make the

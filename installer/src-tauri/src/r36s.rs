@@ -61,10 +61,10 @@ pub const NOT_SURE: &str = "not-sure";
 /// 28f5427f7ae953ee6e813618705baf569fef0f27, boot/dtb/r36s/<board>/
 /// rk3326-r36s-linux.dtb, rk3326-r36h-linux.dtb for the HL-R36H), its
 /// "r36s" variant in boot/dtb/r36_devices.ini: the genuine boards. Read as
-/// data, nothing copied from them. Left out: its clones (variant "clone"
-/// and "soysauce", which need their own system; six of its clone boards are
-/// printed R36S-V12 2023-08-18, as the genuine V12 is, and the page says how
-/// to tell them apart), R36S-Plus-V20 (a 720x720
+/// data, nothing copied from them. Left out for now: its clones (variant
+/// "clone" and "soysauce", which need a device tree of their own; six of
+/// its clone boards are printed R36S-V12 2023-08-18, as the genuine V12 is,
+/// and the page says how to tell them apart), R36S-Plus-V20 (a 720x720
 /// panel no overlay drives), and its other handhelds (HL-R40PRO-MAX,
 /// HL-R45H, HL-R46H, HL-R50H, HL-R50S).
 pub const BOARDS: [Board; 18] = [
