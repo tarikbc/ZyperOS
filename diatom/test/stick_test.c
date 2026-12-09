@@ -1,6 +1,7 @@
 /* The d-pad as the left analog stick (src/stick.h): the axes for each
  * direction, and the SELECT rule that keeps the N64's own D-pad in reach,
- * poll by poll.
+ * poll by poll. And the other way round, the left stick as the d-pad
+ * (stick_dpad_of): its lines, its eight ways, and no flutter at a line.
  *
  * Offline and instant, like check-chord: it links src/stick.c and nothing
  * else. */
@@ -156,10 +157,81 @@ static void select_rule(void)
 	ck(dpad[9], "a C button under one SELECT leaves the next one free");
 }
 
+/* The stick at `deg` degrees (0 right, 90 down, as libretro's y), `pct` of
+ * the way out, after the stick held `was` */
+#define LMAX 0x7fff
+static uint32_t lstick_at(uint32_t was, double deg, int pct)
+{
+	const double r = LMAX * pct / 100.0, a = deg * M_PI / 180.0;
+
+	return stick_dpad_of(was, (int)lround(r * cos(a)), (int)lround(r * sin(a)), LMAX);
+}
+
+static void lstick(void)
+{
+	static const struct { double deg; uint32_t way; const char *name; } eight[] = {
+		{   0, RIGHT, "right" },        {  45, RIGHT | DOWN, "down-right" },
+		{  90, DOWN, "down" },          { 135, DOWN | LEFT, "down-left" },
+		{ 180, LEFT, "left" },          { 225, LEFT | UP, "up-left" },
+		{ 270, UP, "up" },              { 315, UP | RIGHT, "up-right" },
+	};
+	char what[96];
+	uint32_t w, was;
+	int i, deg, n[16] = { 0 }, bad = 0, flips;
+
+	ck(stick_dpad_of(0, 0, 0, LMAX) == 0, "the stick at rest holds nothing");
+	ck(stick_dpad_of(0, LMAX, 0, 0) == 0, "no range: nothing");
+	for (i = 0; i < 8; i++) {
+		snprintf(what, sizeof what, "pushed %s all the way: %s", eight[i].name, eight[i].name);
+		ck(lstick_at(0, eight[i].deg, 100) == eight[i].way, what);
+	}
+
+	/* The lines: held past half the way, let go under a third */
+	ck(lstick_at(0, 0, 49) == 0, "under half the way, from rest: nothing");
+	ck(lstick_at(0, 0, 52) == RIGHT, "past half the way: right");
+	ck(lstick_at(RIGHT, 0, 40) == RIGHT, "held, back to 40%: still right");
+	ck(lstick_at(RIGHT, 0, 34) == RIGHT, "held, back to 34%: still right");
+	ck(lstick_at(RIGHT, 0, 30) == 0, "held, under a third: let go");
+	ck(lstick_at(0, 0, 40) == 0, "40% from rest: nothing, the let-go line holds only what was held");
+	ck(lstick_at(0, 45, 52) == (RIGHT | DOWN), "a diagonal past half the way, by its further axis");
+
+	/* The sweep: every degree all the way out is one of the eight, never
+	 * two opposite ways, each of the eight an equal eighth */
+	for (deg = 0; deg < 360; deg++) {
+		w = lstick_at(0, deg, 100);
+		if (!w || ((w & LEFT) && (w & RIGHT)) || ((w & UP) && (w & DOWN))) bad++;
+		n[(w & RIGHT ? 1 : 0) | (w & LEFT ? 2 : 0) | (w & DOWN ? 4 : 0) | (w & UP ? 8 : 0)]++;
+	}
+	ck(bad == 0, "every way out is a way, never two opposite ones");
+	for (i = 0, bad = 0; i < 16; i++)
+		if (n[i] && (n[i] < 44 || n[i] > 46)) bad++;
+	ck(bad == 0, "each of the eight takes an eighth of the circle");
+
+	/* No flutter: a stick wobbling a degree each side of the line between
+	 * right and down-right holds one of them, not first one and then the
+	 * other */
+	was = lstick_at(0, 20, 90);
+	ck(was == RIGHT, "20 degrees: right");
+	for (i = 0, flips = 0; i < 20; i++) {
+		w = lstick_at(was, i & 1 ? 23.5 : 21.5, 90);
+		if (i && w != was) flips++;
+		was = w;
+	}
+	ck(flips <= 1, "wobbling across the right/down-right line: no flutter");
+	ck(lstick_at(RIGHT | DOWN, 20, 90) == (RIGHT | DOWN), "down-right held: still down-right at 20 degrees");
+	ck(lstick_at(RIGHT | DOWN, 15, 90) == RIGHT, "and right again at 15");
+	ck(lstick_at(RIGHT, 21, 90) == RIGHT, "right held: still right at 21 degrees");
+	ck(lstick_at(RIGHT, 24, 90) == (RIGHT | DOWN), "and down-right from 24");
+
+	/* Only the d-pad's bits count as what was held */
+	ck(lstick_at(A | B | SEL, 0, 40) == 0, "buttons are not a held d-pad");
+}
+
 int main(void)
 {
 	axes();
 	select_rule();
+	lstick();
 	printf("stick: %d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;
 }

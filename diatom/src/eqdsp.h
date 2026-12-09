@@ -50,8 +50,8 @@
  * gain and the limiter alone, as they always were), a compressor and a soft
  * clip come between the gain and the limiter, harder with each cell: a loud
  * game or cart, whose peaks the limiter already holds, gets louder too, by
- * giving up some of its cleanness (Tarik, 2026-11-20, on 1.1.0-rc.8, of a
- * loud PICO-8 cart: "Yes, compress harder"). See eq_comp_block. */
+ * giving up some of its cleanness (2026-11-20, on 1.1.0-rc.8, of a loud
+ * PICO-8 cart: compress harder). See eq_comp_block. */
 
 #include <math.h>
 #include <stdint.h>
@@ -101,9 +101,9 @@ typedef struct {
 #define EQ_LIM_T       (0.8913f * 32768.0f)   /* -1 dB of full scale */
 #define EQ_LIM_REL_MS  100
 
-/* The top cells (my pick, 2026-11-20: "compressing harder only in the top
- * cells, so cells 1 to 3 sound as clean as now, and cells 4 to 6 trade some
- * cleanness for loudness"). Above EQ_COMP_FROM dB of gain, src/boost.h's
+/* The top cells (my pick, 2026-11-20: compress harder only in the top
+ * cells, so cells 1 to 3 sound as clean as before, and cells 4 to 6 trade
+ * some cleanness for loudness). Above EQ_COMP_FROM dB of gain, src/boost.h's
  * first three cells of EQ_COMP_CELL dB, the gain goes through two more
  * stages before the limiter, each harder a cell (EQ_COMP_TAB):
  *

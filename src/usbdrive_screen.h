@@ -67,6 +67,7 @@ typedef struct {
 
 /* What main.c uses of it; each is described where it is defined */
 extern bool shot_usb_drive;
+extern bool shot_drive_key;
 extern const ud_rows UD_PAGE;
 extern int shot_usbdrive_vals;
 extern const int UP_MARK[UP_TILES];
@@ -81,6 +82,13 @@ SDL_Rect ud_page_tile(bool in);
 void ud_page_foot(SDL_Renderer *r, const char *k1, const char *l1, const char *k2, const char *l2);
 ds_page_frame page_top(app *a, float smile);
 void usb_drive_draw(app *a, int which);
+/* Flash Drive (DESIGN.md 11.18): its pictures saved, ZyperOS leaves and
+ * launch.sh starts plastron's usbdrive; from Computer Connected's tile, and
+ * on a port that is a host by default from File Transfer's Y */
+void usb_drive(app *a);
+/* Whether File Transfer's way in over the cable offers Y for Flash Drive
+ * (usbport_drive_key), on this image */
+bool usb_drive_key(bool cable, bool met, bool configured);
 bool usb_drive_atlas(app *a, const char *raw, const char *txt, FILE *shot);
 void usb_ask(app *a);
 int usb_power_rows(menu_row rows[UP_TILES + 1]);

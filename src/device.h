@@ -65,9 +65,22 @@ void plat_in_battery(void (*fn)(void));   /* shared: platform.c */
 void plat_menu_forget(void);   /* shared: platform.c */
 /* At each poll's end, every device: a chord taken is carried out */
 void plat_menu_after(in_state *st);   /* shared: platform.c */
+/* A video picture that a device keeps out of the texture its frame is drawn
+ * in and puts under it only on the panel (plat_video_under: the Pixel 2's,
+ * the Smart Pro's), as plat_video_under was given it */
+typedef struct {
+	SDL_Texture *tex;   /* NULL: the ground alone */
+	SDL_Rect     src;   /* the part of tex to draw; w 0 for all of it */
+	SDL_Rect     dst;   /* in screen coordinates */
+	SDL_Color    bg;    /* the frame everywhere else */
+} plat_under;
 /* At each present's start, every device, before the bar over it: the frame
- * read back for a screenshot when one is asked (plat_grab_next) */
-void plat_grab_frame(SDL_Renderer *r);   /* shared: platform.c */
+ * read back for a screenshot when one is asked (plat_grab_next). `under` is
+ * the video the device puts under this frame on the panel, NULL where the
+ * frame holds all of it (the picture drawn into it, or no video): the frame
+ * read back goes over it as the panel shows it. Nothing more is drawn while
+ * no grab is asked. */
+void plat_grab_frame(SDL_Renderer *r, const plat_under *under);   /* shared: platform.c */
 /* SIGTERM arrived */
 bool plat_terminating(void);   /* shared: platform.c */
 /* The last game ended on power */

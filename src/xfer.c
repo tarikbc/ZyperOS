@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See xfer.h for why every path the browser sends comes through here. */
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "xfer.h"
@@ -47,8 +49,8 @@ void xfer_init(const char *roms_dir, const char *card_dir,
 	/* And MP4's films and series, its third folder, for the same reason. */
 	add_root("videos", S_TRANSFER_ROOT_VIDEOS, "%s/Videos", card_dir, false);
 	/* The menu music's own folder (src/bgm.h), filled from here as Music is
-	 * (2026-11-13: "a specific BGM folder for those custom songs in flash
-	 * drive mode/sd card/web portal") */
+	 * (2026-11-13: a folder of its own for the owner's songs, filled from
+	 * Flash Drive, the card or this page) */
 	add_root("bgm",   S_TRANSFER_ROOT_BGM,   "%s/Menu Music", card_dir, false);
 	add_root("bios",  S_TRANSFER_ROOT_BIOS,  "%s/Bios",  card_dir, false);
 	/* Two different things, both called saves in conversation.
@@ -239,6 +241,34 @@ bool xfer_name_ok(const char *name)
 		if (strchr("\\:*?\"<>|", *name)) return false;
 	}
 	return true;
+}
+
+bool xfer_inside(const char *abs)
+{
+	char dir[XFER_PATH_MAX], rdir[PATH_MAX], rroot[PATH_MAX];
+	const xfer_root *root;
+	const char *p, *seg;
+	size_t n;
+	int depth;
+
+	if (!abs || abs[0] != '/' || !(root = root_of(abs, &depth))) return false;
+	/* Name by name past the root, as xfer_resolve decides them: the root's
+	 * own path is the launcher's, and realpath below speaks for it */
+	p = abs + strlen(root->path);
+	if (*p != '/') return false;                     /* the root itself */
+	do {
+		seg = ++p;
+		while (*p && *p != '/') p++;
+		n = (size_t)(p - seg);
+		if (!n || (n == 1 && seg[0] == '.') || (n == 2 && seg[0] == '.' && seg[1] == '.'))
+			return false;
+	} while (*p);
+	/* Its folder where the links take it, under where they take the root */
+	if (snprintf(dir, sizeof dir, "%s", abs) >= (int)sizeof dir) return false;
+	*strrchr(dir, '/') = '\0';
+	if (!realpath(dir, rdir) || !realpath(root->path, rroot)) return false;
+	n = strlen(rroot);
+	return !strncmp(rdir, rroot, n) && (rdir[n] == '\0' || rdir[n] == '/');
 }
 
 bool xfer_resolve(const char *url_path, char *out, size_t outn)

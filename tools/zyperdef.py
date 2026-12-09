@@ -5,9 +5,9 @@ dark cap over the forehead and around the eyes, a white muzzle bridge that
 runs down between the eyes into the beard, long white brows that droop
 outward past the eyes, soft natural ears folded forward with a sliver of pink
 showing, a short mid-grey coat, the head tilted the way he listened, and the
-tongue out to one side. Flat shapes only, the dark details knocked out in the
-ground color, no strokes: it has to read at 16 px in a browser tab and at
-300 px on the boot screen.
+tongue out to one side. Flat shapes, put on a grid of square cells wherever
+he is drawn (pixel art, the R36S video's look): he has to read at 16 px in a
+browser tab and at 300 px on the boot screen.
 
 The lettering is the system's own, not a font: seven letters as round-capped,
 round-joined strokes on a cap height of 100, with the Z in the accent and the
@@ -18,8 +18,8 @@ config/systems.cfg and of the launcher's cyan, which the menus keep.
 This module is the source and imports nothing outside the standard library,
 so tools/checkmark.py can run it on any machine:
 
-  tools/genzyper.py  draws it with PIL into res/readme, res/web and
-                     src/zypermark.h (triangles, since C cannot import this)
+  tools/genzyper.py  draws it into res/readme and res/web, and writes
+                     src/zypermark.h (the shapes, since C cannot import this)
   tools/genboot.py   animates it into the boot splash
   tools/checkmark.py proves src/zypermark.h still matches
 
@@ -35,6 +35,8 @@ COAT   = (150, 153, 152)      # the short grey coat
 BEARD  = (228, 226, 216)      # brows, muzzle bridge, beard; and the word
 PINK   = (222, 146, 158)      # the ear insides
 TONGUE = (214, 118, 146)
+OUT    = (43, 45, 44)         # the pixel head's outline, a cell round him
+SHINE  = (245, 244, 238)      # the light in a big pixel eye
 LIME   = (190, 242, 60)       # the accent: the Z
 LIME_INK = (71, 107, 0)       # the Z on a light ground: DESIGN.md's accent-ink
                               # in Beard, 4.9:1 there, where lime is 1.03:1
@@ -87,7 +89,9 @@ def head(tilt=TILT, tongue=1.0, brow_lift=None, ear_swing=0.0, blink=0.0,
     closes the eyes, flattening each to a tenth of its height at 1, and
     `tongue_dx` moves the tongue sideways in design units, and `mouth` 0..1
     shuts the mouth onto its top line, to a tenth of its depth at 1 (asleep,
-    on the charging screen; the tongue goes in with it, `tongue` 0)."""
+    on the charging screen; the tongue goes in with it, `tongue` 0). The
+    mouth shuts as the tongue goes in, too, so he never shows an empty one:
+    the tongue all the way in is a mouth shut as asleep."""
     if brow_lift is None:
         brow_lift = BROW_LIFT * (tilt / TILT if TILT else 0.0)
     S = []
@@ -123,9 +127,10 @@ def head(tilt=TILT, tongue=1.0, brow_lift=None, ear_swing=0.0, blink=0.0,
           (38, 112), (20, 130), (0, 122)]
     S.append((BEARD, br + [(-x, y) for x, y in reversed(br[1:-1])]))
     # the open mouth, and the nose
-    mo = [(-40, 44), (40, 44)] + _arc(0, 44, 40, 0, 180, 14, ry=34)[1:-1]
-    if mouth:
-        mo = [(x, MOUTH_Y + (y - MOUTH_Y) * (1.0 - MOUTH_SHUT * min(1.0, mouth))) for x, y in mo]
+    mo = [(-40, 44), (40, 44)] + _arc(0, 44, 40, 0, 180, 14, ry=MOUTH_DEPTH)[1:-1]
+    shut = max(min(1.0, mouth), 1.0 - tongue)
+    if shut > 0:
+        mo = [(x, MOUTH_Y + (y - MOUTH_Y) * (1.0 - MOUTH_SHUT * shut)) for x, y in mo]
     S.append((INK, mo))
     S.append((INK, [(-24, -14), (24, -14), (26, 0), (14, 14), (-14, 14), (-26, 0)]))
     # the tongue, last, hanging out to his left; scaled toward TONGUE_Y0 so
@@ -196,153 +201,363 @@ def arc_point(cx, cy, rx, ry, a):
     return (cx + rx * math.cos(math.radians(a)), cy + ry * math.sin(math.radians(a)))
 
 
-# ---- triangles, for C ---------------------------------------------------------
+# ---- the shapes, for C ---------------------------------------------------------
 #
-# SDL has no polygon fill; src/main.c draws with SDL_RenderGeometry, which
-# wants triangles. The beard, the brows and the ears are concave, so a fan
-# from the centroid would fold over itself: ear clipping instead, which works
-# for any simple polygon. The result goes into src/zypermark.h as a flat
-# vertex table, and tools/checkmark.py regenerates it to prove it is current.
+# src/zyperhead.c makes the pixel head in C, from head()'s shapes, posed as
+# head() poses them; C cannot import this, so tools/genzyper.py writes them
+# into src/zypermark.h, and tools/checkmark.py regenerates it to prove it is
+# current. What moves with a pose is written as head() moves it: one ear, one
+# pink and one brow, the other the mirror; the tongue as offsets from where it
+# hangs, `tx`; the mouth open. The eyes are stamped on the cells, so only their
+# middles are needed.
 
-def _area2(p):
-    return sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1]
-               for i in range(len(p)))
-
-
-def _cross(o, a, b):
-    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-
-
-def _inside(pt, a, b, c):
-    d1, d2, d3 = _cross(a, b, pt), _cross(b, c, pt), _cross(c, a, pt)
-    return not ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0))
-
-
-def triangulate(poly):
-    """Ear clipping. Returns a list of (a, b, c) point triples."""
-    pts = [p for i, p in enumerate(poly) if p != poly[i - 1]]   # drop repeats
-    if _area2(pts) < 0:
-        pts.reverse()                                            # CCW in y-down terms
-    idx = list(range(len(pts)))
-    tris = []
-    guard = 0
-    while len(idx) > 3 and guard < 10000:
-        guard += 1
-        found = False
-        for k in range(len(idx)):
-            i0, i1, i2 = idx[k - 1], idx[k], idx[(k + 1) % len(idx)]
-            a, b, c = pts[i0], pts[i1], pts[i2]
-            if _cross(a, b, c) <= 1e-9:                          # reflex or flat
-                continue
-            if any(_inside(pts[j], a, b, c) for j in idx if j not in (i0, i1, i2)):
-                continue
-            tris.append((a, b, c))
-            del idx[k]
-            found = True
-            break
-        if not found:
-            # Only collinear slivers are left on an arc; drop the flattest.
-            k = min(range(len(idx)), key=lambda k: abs(_cross(
-                pts[idx[k - 1]], pts[idx[k]], pts[idx[(k + 1) % len(idx)]])))
-            del idx[k]
-    if len(idx) == 3:
-        tris.append((pts[idx[0]], pts[idx[1]], pts[idx[2]]))
-    return tris
-
-
-# Where the C moves the parts head() moves (src/zyperdraw.c, draw_zyper): the line
-# a blink shuts the eyes onto and how much of their height it takes, and the
-# fold the ear at the picture's left swings about, the other ear's being its
-# mirror. head() says the same in its own numbers; tools/checkmark.py moves
-# the header's vertices by these and holds them to head()'s triangles.
-EYE_Y = -22.0
-EYE_SHUT = 0.9
 MOUTH_Y = 44.0                 # the mouth's top line, which it shuts onto
 MOUTH_SHUT = 0.9
+MOUTH_DEPTH = 34.0             # the open mouth, below its top line
 EAR_FOLD = (-50.0, -100.0)
+EYE = (32.0, -22.0)            # the right eye's middle; the left's is its mirror
 
 
-def _moved(a, b):
-    """The indexes of the shapes that differ between two poses."""
-    return [i for i, ((_, p), (_, q)) in enumerate(zip(a, b)) if p != q]
+def _c_pts(name, pts):
+    return ("static const zs_pt %s[] = {\n" % name
+            + "".join("\t{ %r, %r },\n" % (float(x), float(y)) for x, y in pts) + "};")
 
 
 def c_header():
-    """src/zypermark.h: the untilted head with the tongue fully out, as
-    colored triangles. The tilt and the tongue are applied in C, because the
-    shutdown animation moves both; so are a blink, the ears' swing and the
-    high brow's lift, because the menu's Zyper moves those, and the header
-    marks which vertices are the eyes, the ears and that brow. A part is
-    found by what moves when head() moves it, not by its place in the list,
-    so a shape added to head() cannot shift a mark onto its neighbour."""
-    shapes = head(tilt=0.0, tongue=1.0, brow_lift=BROW_LIFT)
-    x0, y0, x1, y1 = bbox(head())                 # the tilted extent, for sizing
-    parts = {"EYES": _moved(shapes, head(0.0, 1.0, BROW_LIFT, blink=1.0)),
-             "EARS": _moved(shapes, head(0.0, 1.0, BROW_LIFT, ear_swing=10.0)),
-             "BROW": _moved(shapes, head(0.0, 1.0, 0.0)),
-             "MOUTH": _moved(shapes, head(0.0, 1.0, BROW_LIFT, mouth=1.0))}
-    verts, tongue_first, span = [], None, []
-    for col, pts in shapes:
-        if col == TONGUE:
-            tongue_first = len(verts)
-        first = len(verts)
-        for tri in triangulate(pts):
-            for (x, y) in tri:
-                verts.append((x, y, col))
-        span.append((first, len(verts)))
-    marks = []
-    for name, idx in parts.items():
-        # one run of shapes each, so one run of vertices
-        assert idx and idx == list(range(idx[0], idx[-1] + 1)), name
-        marks += ["#define ZYPER_%s_FIRST %d" % (name, span[idx[0]][0]),
-                  "#define ZYPER_%s_END %d" % (name, span[idx[-1]][1])]
-    o = ["/* Zyper, as triangles. Generated by tools/genzyper.py from",
-         " * tools/zyperdef.py, which is the definition: edit that and rerun it.",
-         " * tools/checkmark.py fails when this file and the definition disagree.",
+    """src/zypermark.h: head()'s shapes untilted with the tongue out, the ears
+    still and the mouth open, and the numbers that pose them."""
+    S = head(tilt=0.0, tongue=1.0, brow_lift=0.0)
+    names = ["coat", "cap", "ear", None, "pink", None, "bridge", None, None,
+             "brow", None, "beard", "mouth", "nose", None]
+    tongue = [(-16.0, TONGUE_Y0), (16.0, TONGUE_Y0)] + [
+        (16 * math.cos(math.radians(0 + (180 - 0) * i / 10)),
+         94 + 16 * math.sin(math.radians(0 + (180 - 0) * i / 10))) for i in range(11)]
+    o = ["/* Zyper's head, the shapes his pixel head is made of. Generated by",
+         " * tools/genzyper.py from tools/zyperdef.py, which is the definition: edit",
+         " * that and rerun it. tools/checkmark.py fails when this file and the",
+         " * definition disagree, and tools/zyperhead-check.c when src/zyperhead.c's",
+         " * cells and the definition's do.",
          " *",
-         " * Untilted, tongue fully out, in design units about the head's origin.",
-         " * The tilt and the tongue are applied by draw_zyper() in src/main.c,",
-         " * since the shutdown animation moves both. ZYPER_H is the tilted",
-         " * height, which is what a caller sizes by, and ZYPER_W the tilted",
-         " * width, which is what one beside something else is placed by.",
-         " *",
-         " * The menu's Zyper moves three parts more, each a run of vertices from",
-         " * _FIRST up to but not including _END: the EYES shut toward ZYPER_EYE_Y",
-         " * by ZYPER_EYE_SHUT of their height, the EARS swing about their folds,",
-         " * (ZYPER_EAR_FOLD_X, ZYPER_EAR_FOLD_Y) for the one at the left and its",
-         " * mirror for the other, and the high-side BROW is drawn ZYPER_BROW_LIFT",
-         " * up, which a brow that follows the tilt takes back down. Asleep (the",
-         " * charging screen), the MOUTH shuts onto ZYPER_MOUTH_Y by",
-         " * ZYPER_MOUTH_SHUT of its depth. */",
+         " * ZYPER_H and ZYPER_W are his resting extent, tilted ZYPER_TILT_DEG, which",
+         " * a caller sizes and places him by, and (ZYPER_CX, ZYPER_CY) its middle,",
+         " * in design units about the head's origin. The shapes, for",
+         " * src/zyperhead.c alone (ZYPER_SHAPES), are untilted with the tongue out,",
+         " * the ears still and the mouth open, posed there as head() poses them: an",
+         " * ear, a pink and a brow, each other one their mirror, and the tongue as",
+         " * offsets from where it hangs. */",
          "#define ZYPER_TILT_DEG %.1ff" % TILT,
-         "#define ZYPER_TONGUE_Y0 %.1ff" % TONGUE_Y0,
-         "#define ZYPER_BROW_LIFT %.1ff" % BROW_LIFT,
-         "#define ZYPER_EYE_Y %.1ff" % EYE_Y,
-         "#define ZYPER_EYE_SHUT %.1ff" % EYE_SHUT,
-         "#define ZYPER_MOUTH_Y %.1ff" % MOUTH_Y,
-         "#define ZYPER_MOUTH_SHUT %.1ff" % MOUTH_SHUT,
-         "#define ZYPER_EAR_FOLD_X %.1ff" % EAR_FOLD[0],
-         "#define ZYPER_EAR_FOLD_Y %.1ff" % EAR_FOLD[1],
-         "#define ZYPER_H %.1ff" % (y1 - y0),
-         "#define ZYPER_W %.1ff" % (x1 - x0),
-         "#define ZYPER_CX %.3ff" % ((x0 + x1) / 2),
-         "#define ZYPER_CY %.3ff" % ((y0 + y1) / 2),
-         "#define ZYPER_NVERT %d" % len(verts),
-         "#define ZYPER_TONGUE_FIRST %d" % tongue_first] + marks + [
-         "/* The high brow's lift at a tilt, as head() lifts it when it is not",
-         " * given: in step with the tilt, ZYPER_BROW_LIFT at rest. checkmark holds",
-         " * head() to this. */",
-         "static inline float zyper_brow_lift(float tilt)",
-         "{",
-         "\treturn ZYPER_BROW_LIFT * tilt / ZYPER_TILT_DEG;",
-         "}",
-         "static const struct { float x, y; unsigned char r, g, b; } zyper_verts[ZYPER_NVERT] = {"]
-    for i in range(0, len(verts), 3):
-        o.append("\t" + " ".join("{%.2ff,%.2ff,%d,%d,%d}," % (x, y, c[0], c[1], c[2])
-                                 for (x, y, c) in verts[i:i + 3]))
-    o.append("};")
+         "#define ZYPER_H %.1ff" % ZH,
+         "#define ZYPER_W %.1ff" % ZW,
+         "#define ZYPER_CX %.3ff" % ZCX,
+         "#define ZYPER_CY %.3ff" % ZCY,
+         "/* The grid's frame: his resting extent and 6 units round it, to a tenth */",
+         "#define ZYPER_VX (%.1ff)" % VX,
+         "#define ZYPER_VY (%.1ff)" % VY,
+         "#define ZYPER_VW %.1ff" % VW,
+         "",
+         "#ifdef ZYPER_SHAPES",
+         ] + ["#define ZS_%s (%r)" % (k, float(v)) for k, v in (
+             ("VX", VX), ("VY", VY), ("VW", VW), ("ZCX", ZCX), ("ZCY", ZCY), ("ZH", ZH),
+             ("TILT", TILT), ("BROW_LIFT", BROW_LIFT), ("TONGUE_Y0", TONGUE_Y0),
+             ("TONGUE_X", 12.0), ("MOUTH_Y", MOUTH_Y), ("MOUTH_SHUT", MOUTH_SHUT),
+             ("EAR_FOLD_X", EAR_FOLD[0]), ("EAR_FOLD_Y", EAR_FOLD[1]),
+             ("EYE_X", EYE[0]), ("EYE_Y", EYE[1]), ("SQUASH", SQUASH))] + [
+         "/* Where the tongue hangs, ZS_TONGUE_X, is head()'s; and its mouth, as",
+         " * thick as ZS_MOUTH_DEPTH below its top line when open */",
+         "#define ZS_MOUTH_DEPTH (%r)" % 34.0,
+         "/* The cells' colors, 0xRRGGBB, in src/zyper.h's order */",
+         "#define ZS_RGB { 0, " + ", ".join("0x%02X%02X%02X" % PIXEL_RGB[k] for k in PIXEL) + " }",
+         "",
+         "typedef struct { double x, y; } zs_pt;"]
+    for name, (_, pts) in zip(names, S):
+        if name:
+            o.append(_c_pts("zs_" + name, pts))
+    o.append(_c_pts("zs_tongue", tongue))
+    o.append("#endif")
     return "\n".join(o) + "\n"
 
 
 def hexf(rgb):
     return "#%02X%02X%02X" % rgb
+
+
+# ---- the pixel head -----------------------------------------------------------
+#
+# Zyper as ZyperOS draws him: these shapes put on a grid of square cells, the
+# R36S video's method, every pose of him made the same way at any size. The
+# launcher does it in C (src/zyperhead.c), the tools here; tools/zyperhead-
+# check.c holds the two to the same cells.
+#
+# The grid is VW wide over the video's frame, his resting extent and 6 units
+# round it, to a tenth: n cells across it, a cell u = VW / n units. A cell is
+# looked at in 4 x 4 points: under 7 of the 16 in a shape it is empty, else it
+# is the color most of them are in (the first seen of two as many); the ink
+# from 4 points, so a thin dark line stays, the tongue from 5. The eyes are not
+# sampled: each is stamped, 2 cells wide and 3 tall with a light cell at its
+# top left from n 30, 2 x 2 under it, where the sampled eye is, a little out
+# and up, and moved off the nose or the mouth when it would touch one along a
+# side. A shut eye is a dash of 3 cells, its outer end a cell up (2 cells under
+# n 30). A mouth thinner than a cell, shut or nearly, is not sampled either: its
+# lower edge is drawn corner to corner as a joined line of cells. Then a cell
+# of OUT round him on the four sides.
+#
+# His pose on the grid: `tilt` degrees, `tongue` 0 to 1 out, `tdx` the tongue
+# sideways in units, `ears` degrees, `mouth` 0 to 1 shut (asleep), `squash` his
+# height about his chin (the width going the other way), `shut` the eyes,
+# `pant` the tongue a cell lower, `outline` the cell round him.
+
+VX, VY, VW = -114.6, -125.1, 248.9
+# His resting extent (ZYPER_H, ZYPER_W, its middle ZYPER_CX, ZYPER_CY), as the
+# launcher has always sized and placed him by: to a tenth and a thousandth
+_X0, _Y0, _X1, _Y1 = bbox(head())
+ZH, ZW = round(_Y1 - _Y0, 1), round(_X1 - _X0, 1)
+ZCX, ZCY = round((_X0 + _X1) / 2, 3), round((_Y0 + _Y1) / 2, 3)
+CHIN = ZCY + ZH / 2
+SQUASH = 0.94                  # the one squashed frame, a hop's landing
+
+# The cells' colors, by name and in src/zyper.h's order (0 is no cell)
+PIXEL = ("coat", "cap", "pink", "beard", "ink", "tongue", "out", "shine")
+PIXEL_RGB = {"coat": COAT, "cap": CAP, "pink": PINK, "beard": BEARD, "ink": INK,
+             "tongue": TONGUE, "out": OUT, "shine": SHINE}
+# head()'s shapes, by color name; and which are the eyes, the mouth, the tongue
+KINDS = ("coat", "cap", "cap", "cap", "pink", "pink", "beard", "ink", "ink",
+         "beard", "beard", "beard", "ink", "ink", "tongue")
+S_EYES, S_MOUTH, S_TONGUE = (7, 8), 12, 14
+
+
+def jround(v):
+    """Half up, as the launcher and the lab round a place on the grid."""
+    return math.floor(v + 0.5)
+
+
+def grid(h, sc):
+    """The grid for a head `h` units tall (the launcher's 1024 x 768 units) on
+    a panel of `sc` pixels a unit: n, and a cell's pixels. A cell is 2, 3 or 4
+    of the GKD Pixel 2's pixels (0.625 a unit) by size, up to 80 units, up to
+    160, past that; on another panel as many of its own as are nearest that
+    size."""
+    cref = 2 if h <= 80 else 3 if h <= 160 else 4
+    n = max(10, jround(VW * h * 0.625 / (ZH * cref)))
+    return n, max(1, jround(cref / 0.625 * sc))
+
+
+def _crossings(p, y):
+    """Where the edges of `p` cross the line at `y`: a point on it is inside
+    when an odd number of these are past it (the even-odd rule)."""
+    out = []
+    j = len(p) - 1
+    for i in range(len(p)):
+        xi, yi = p[i]
+        xj, yj = p[j]
+        if (yi > y) != (yj > y):
+            out.append((xj - xi) * (y - yi) / (yj - yi) + xi)
+        j = i
+    return out
+
+
+def cells(n, tilt=TILT, tongue=1.0, tdx=0.0, ears=0.0, mouth=0.0, squash=1.0,
+          shut=False, pant=False, outline=False):
+    """His head on n cells across VW: (i0, j0, rows), the cell box's corner
+    in cells from VX, VY and its rows of color names (None for no cell)."""
+    u = VW / n
+    sq = squash
+    wide = 1 / math.sqrt(sq) if sq != 1 else 1
+
+    def xf(x, y):
+        return ZCX + (x - ZCX) * wide, CHIN + (y - CHIN) * sq
+
+    S = [[KINDS[i], i, p] for i, (_, p) in enumerate(
+        head(tilt=tilt, tongue=tongue, ear_swing=ears, tongue_dx=tdx, mouth=mouth))]
+    if pant:
+        S[S_TONGUE][2] = [(x, y + u) for x, y in S[S_TONGUE][2]]
+    if tongue == 0:
+        S = [s for s in S if s[1] != S_TONGUE]
+    T = []
+    for k, i, p in S:
+        if i in S_EYES:
+            continue
+        if sq != 1:
+            p = [xf(x, y) for x, y in p]
+        xs = [x for x, _ in p]
+        ys = [y for _, y in p]
+        T.append((k, i, p, min(xs), min(ys), max(xs), max(ys)))
+    shutby = max(min(1, mouth), 1 - tongue)
+    mline = None
+    if MOUTH_DEPTH * (1 - MOUTH_SHUT * shutby) * sq < u:
+        mline = next(t[2] for t in T if t[1] == S_MOUTH)
+        T = [t for t in T if t[1] != S_MOUTH]
+    X0 = min(t[3] for t in T); Y0 = min(t[4] for t in T)
+    X1 = max(t[5] for t in T); Y1 = max(t[6] for t in T)
+    i0 = math.floor((X0 - VX) / u) - 1
+    i1 = math.ceil((X1 - VX) / u) + 1
+    j0 = math.floor((Y0 - VY) / u) - 1
+    j1 = math.ceil((Y1 - VY) / u) + 1
+    w, h = i1 - i0, j1 - j0
+    xs = [[VX + (i0 + px + (sx + .5) / 4) * u for sx in range(4)] for px in range(w)]
+    g = []
+    for py in range(h):
+        top = [[None] * 4 for _ in range(w)]
+        rows = []
+        for sy in range(4):
+            y = VY + (j0 + py + (sy + .5) / 4) * u
+            row = [None] * (4 * w)
+            for k, _, p, x0, y0, x1, y1 in T:
+                if not (y0 <= y <= y1):
+                    continue
+                cr = _crossings(p, y)
+                for px in range(w):
+                    for sx in range(4):
+                        x = xs[px][sx]
+                        if x0 <= x <= x1 and sum(1 for c in cr if x < c) % 2:
+                            row[4 * px + sx] = k
+            rows.append(row)
+        out = []
+        for px in range(w):
+            cnt = {}
+            cov = 0
+            for sy in range(4):
+                for sx in range(4):
+                    k = rows[sy][4 * px + sx]
+                    if k:
+                        cnt[k] = cnt.get(k, 0) + 1
+                        cov += 1
+            col = None
+            if cov >= 7:
+                bn = -1
+                for k, v in cnt.items():
+                    if v > bn:
+                        bn, col = v, k
+                if cnt.get("ink", 0) >= 4:
+                    col = "ink"
+                elif cnt.get("tongue", 0) >= 5:
+                    col = "tongue"
+            out.append(col)
+        g.append(out)
+
+    def at(x, y):
+        return 0 <= y < h and 0 <= x < w
+
+    if mline:
+        path = [(math.floor((x - VX) / u - i0), math.floor((y - VY) / u - j0))
+                for x, y in mline[1:] + mline[:1]]
+        for (x, y), (x1, y1) in zip(path, path[1:]):
+            dx, dy = abs(x1 - x), -abs(y1 - y)
+            stx, sty = (1 if x < x1 else -1), (1 if y < y1 else -1)
+            e = dx + dy
+            while True:
+                if at(x, y) and g[y][x] and g[y][x] != "tongue":
+                    g[y][x] = "ink"
+                if x == x1 and y == y1:
+                    break
+                e2 = 2 * e
+                if e2 >= dy:
+                    e += dy
+                    x += stx
+                if e2 <= dx:
+                    e += dx
+                    y += sty
+
+    def put(x, y, c):
+        if at(x, y) and g[y][x]:
+            g[y][x] = c
+
+    big = n >= 30
+    c, s = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+    for ex0, ey0, side in ((-32, -22, -1), (32, -22, 1)):
+        ex, ey = ex0 * c - ey0 * s, ex0 * s + ey0 * c
+        if sq != 1:
+            ex, ey = xf(ex, ey)
+        cx = (ex - VX) / u - i0 + side * .7
+        cy = (ey - VY) / u - j0 - .6
+        if shut:
+            y = jround(cy)
+            x0 = jround(cx - (1.5 if big else 1))
+            for x in range(x0, x0 + (3 if big else 2)):
+                put(x, y, "ink")
+            if big:
+                put(x0 + (0 if side < 0 else 2), y - 1, "ink")
+            continue
+        x0, y0 = jround(cx - 1), jround(cy - (1.5 if big else 1))
+        eh = 3 if big else 2
+
+        def clean(ax, ay):
+            for y in range(ay - 1, ay + eh + 1):
+                for x in range(ax - 1, ax + 3):
+                    in_eye = ay <= y < ay + eh and ax <= x < ax + 2
+                    corner = y in (ay - 1, ay + eh) and x in (ax - 1, ax + 2)
+                    if in_eye and not (at(x, y) and g[y][x]):
+                        return False
+                    if not in_eye and not corner and at(x, y) and g[y][x] == "ink":
+                        return False
+            return True
+
+        for dx, dy in ((0, 0), (side, 0), (0, -1), (side, -1), (0, 1), (side, 1)):
+            if clean(x0 + dx, y0 + dy):
+                x0 += dx
+                y0 += dy
+                break
+        for y in range(y0, y0 + eh):
+            for x in range(x0, x0 + 2):
+                put(x, y, "ink")
+
+        def light(x, y):
+            return at(x, y) and g[y][x] in ("beard", "shine")
+
+        if big and not light(x0, y0 - 1) and not light(x0 - 1, y0):
+            put(x0, y0, "shine")
+    if outline:
+        _outline(g, w, h)
+    return i0, j0, g
+
+
+def _outline(g, w, h):
+    def on(x, y):
+        return 0 <= y < h and 0 <= x < w and g[y][x] and g[y][x] != "out"
+
+    for y in range(h):
+        for x in range(w):
+            if not g[y][x] and (on(x - 1, y) or on(x + 1, y) or on(x, y - 1) or on(x, y + 1)):
+                g[y][x] = "out"
+
+
+def check_frames():
+    """The frames tools/zyperhead-check.c makes in C and holds to these: every
+    size class and both eye sizes, tilts both ways, the tongue in, going and
+    out, and each of the rest of a pose alone and together."""
+    extras = ({}, {"shut": True}, {"pant": True}, {"squash": True}, {"asleep": True},
+              {"ears": -8}, {"tdx": 4}, {"ears": 7, "tdx": -3},
+              {"squash": True, "pant": True}, {"shut": True, "asleep": True})
+    k = 0
+    for n in (10, 12, 16, 20, 24, 26, 29, 30, 31, 36, 40, 47, 52, 64, 80):
+        for tilt in (-18, -8, 0, 10, 18):
+            for tongue in (0, 4, 7, 8):
+                o = dict(tilt=tilt, tongue=tongue, tdx=0, ears=0, asleep=False, squash=False,
+                         shut=False, pant=False, outline=k % 2 == 0)
+                o.update(extras[k % len(extras)])
+                k += 1
+                yield n, o
+
+
+def check_text():
+    """check_frames() as lines: the pose, then the box and its cells, a digit
+    a cell in src/zyper.h's colors, rows split by '/'."""
+    code = {None: "0"}
+    code.update({k: str(i + 1) for i, k in enumerate(PIXEL)})
+    out = []
+    for n, o in check_frames():
+        i0, j0, g = cells(n, tilt=o["tilt"], tongue=o["tongue"] / 8, tdx=o["tdx"], ears=o["ears"],
+                          mouth=1.0 if o["asleep"] else 0.0, squash=SQUASH if o["squash"] else 1.0,
+                          shut=o["shut"], pant=o["pant"], outline=o["outline"])
+        out.append("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %s" % (
+            n, o["tilt"], o["tongue"], o["tdx"], o["ears"], o["asleep"], o["squash"], o["shut"],
+            o["pant"], o["outline"], i0, j0, len(g[0]), len(g),
+            "/".join("".join(code[c] for c in r) for r in g)))
+    return "\n".join(out) + "\n"
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["cells"]:
+        sys.stdout.write(check_text())
+    else:
+        sys.exit("usage: zyperdef.py cells   (the frames tools/zyperhead-check.c holds C to)")

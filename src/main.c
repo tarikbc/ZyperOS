@@ -691,7 +691,7 @@ bool core_offered_at(const system_cfg *s, int i, char *out, int cap)
 /* ---------- your PICO-8, from a zip copied by hand (src/pico8.h) ---------- */
 
 /* What the launcher says once the home is up about the zip it took, "" for
- * nothing (Tarik's pick, 2026-11-19: the zip as it comes, or its files) */
+ * nothing (my pick, 2026-11-19: the zip as it comes, or its files) */
 char g_p8_said[256];
 
 void p8_take_now(void)
@@ -752,11 +752,13 @@ void core_load(app *a)
 	}
 	/* A Display never set goes by the core now chosen */
 	for (i = 0; i < sys_kept(a); i++) dmode_settle(a, i);
+	/* Every scan comes here: the home's cores gathered again for Diatom */
+	premap_home_changed();
 }
 
 /* ---------- a game's own core (2026-11-27) -------------------------------
  *
- * Tarik's decision with the Link Cable: a game can run on a core of its own
+ * My decision with the Link Cable: a game can run on a core of its own
  * among its shelf's, over the shelf's Core row. Kept as core.<TAG>.<file>
  * (as a game's own buttons are map.<tag>.<file>); none, the shelf's choice.
  * The Link Cable's question on mGBA sets it to Gambatte for that game
@@ -790,6 +792,7 @@ void core_game_set(const system_cfg *s, const char *file, const char *core)
 	core_game_key(s, file, key, sizeof key);
 	if (core && *core) db_set_str(db_dev(), key, core);
 	else db_del(db_dev(), key);
+	premap_home_changed();
 	fprintf(stderr, "core: %s/%s %s%s\n", s->folder, file, core && *core ? "runs on " : "goes by its shelf",
 	        core && *core ? core : "");
 }
@@ -828,6 +831,7 @@ void core_step(app *a, int sys, int d)
 	db_set_str(db_dev(), key, s->core);
 	fprintf(stderr, "core: %s now runs on %s\n", s->name, s->core);
 	dmode_settle(a, sys);
+	premap_home_changed();
 }
 
 /* ---------- the Nintendo DS's game language ------------------------------- */
@@ -1320,7 +1324,7 @@ void view_set(app *a, int sys, int k, bool keep)
 /* The home's layout turned, `dir` 1 or -1 round Spotlight, Gallery and Grid,
  * saved, the home on the same system: START on the home goes forward, as it
  * turns a shelf's View, and MENU's Home Screen row either way (2026-11-17:
- * "also implement start in the home menu with the systems") */
+ * START on the home with the systems too) */
 void home_turn(app *a, int dir)
 {
 	a->home_layout = (home_layout)(((int)a->home_layout + (dir < 0 ? HOME_LAYOUTS - 1 : 1)) % HOME_LAYOUTS);
@@ -1426,7 +1430,7 @@ void sort_shelf(app *a, int sys)
 	        ? sort_favorites_first(v->list.items + v->nfold, v->list.count - v->nfold,
 	                               a->sys.systems[sys].tag)
 	        : 0;
-	/* Splore first among the PICO-8 shelf's, whatever the order (Tarik's
+	/* Splore first among the PICO-8 shelf's, whatever the order (my
 	 * pick, 2026-11-19: the shelf's first entry), ahead of the favorites
 	 * too: it is no game to favorite */
 	if (!strcmp(a->sys.systems[sys].tag, P8_TAG)) {
@@ -2428,8 +2432,8 @@ static bool es_art_has(const char *dir, const char *file, const char *stem, es_k
 
 /* A PICO-8 cart is a cover too (src/cartlabel.h): the shelf draws its
  * label, so Box Art fetches nothing over it and MENU > Downloads does not
- * count it as missing (1.1.1-rc.1: "PICO-8 uses its own game carts for
- * boxart"). Cover and Video still fetches one for a game, which then comes
+ * count it as missing (1.1.1-rc.1: PICO-8 uses its own carts as box
+ * art). Cover and Video still fetches one for a game, which then comes
  * first, as for an ES cover. */
 bool es_art_cover(const char *dir, const char *file, const char *stem)
 {
@@ -2948,7 +2952,7 @@ void free_all_textures(app *a)
 	/* Anything in flight was asked for against the shelf as it was. */
 	texload_bump();
 	if (g_panel_tex) { SDL_DestroyTexture(g_panel_tex); g_panel_tex = NULL; }
-	zyper_shadows_free();
+	zyper_textures_free();
 	home_free(&a->home);
 	/* Now Playing's cover is a texture of this renderer too, and the fallback
 	 * that runs a game (launch) destroys the renderer after this: left,
@@ -4723,6 +4727,23 @@ wifi_state menu_wifi(char *ssid, int cap)
 	return st;
 }
 
+/* The routes, as /proc/net/route lists them, for the two below: the
+ * handheld's own. The host build (ZYPEROS_DESK) has no network of its own, on
+ * Linux as on a Mac, which has no such file: its shots and checks draw a
+ * handheld with no way out, never the computer's routes (a Linux runner's
+ * default route had System Update say it could look, 2026-12-03). */
+static void route_table(char *out, size_t cap)
+{
+	size_t n = 0;
+#if defined(__linux__) && !defined(ZYPEROS_DESK)
+	FILE *f = fopen("/proc/net/route", "r");
+
+	n = f ? fread(out, 1, cap - 1, f) : 0;
+	if (f) fclose(f);
+#endif
+	out[n] = '\0';
+}
+
 /* A way out to the internet, for every row and page that fetches from it
  * (box art, a game's cover and video, System Update, achievements,
  * PortMaster): Wi-Fi joined, or a default route out on another link, a
@@ -4739,11 +4760,8 @@ bool net_internet(bool *metered)
 
 	if (!at || now - at >= 500u) {
 		char route[4096];     /* about 30 routes; a line is 128 bytes */
-		FILE *f = fopen("/proc/net/route", "r");
-		size_t n = f ? fread(route, 1, sizeof route - 1, f) : 0;
 
-		if (f) fclose(f);
-		route[n] = '\0';
+		route_table(route, sizeof route);
 		out = phonelink_way_out(menu_wifi(NULL, 0) == WIFI_CONNECTED, route, &meter);
 		at = now ? now : 1;
 	}
@@ -4764,25 +4782,24 @@ bool net_via_phone(void)
 
 	if (!at || now - at >= 500u) {
 		char route[4096];
-		FILE *f = fopen("/proc/net/route", "r");
-		size_t n = f ? fread(route, 1, sizeof route - 1, f) : 0;
 
-		if (f) fclose(f);
-		route[n] = '\0';
+		route_table(route, sizeof route);
 		phonelink_way_out(false, route, &via);
 		at = now ? now : 1;
 	}
 	return via;
 }
 
-/* USB File Transfer has a link without Wi-Fi: the cable to a computer, or a
- * phone's tethering that has its address (only looked at: phone_link_follow
- * set it up). MENU's build and the lists that name its rows ask the same. */
+/* USB File Transfer has a way without Wi-Fi: the cable to a computer, its
+ * link up or on its way (plat_cable_way), or a phone's tethering that has its
+ * address (only looked at: phone_link_follow set it up). MENU's build and the
+ * lists that name its rows ask the same, and the screen opens as they say
+ * (xs_open). */
 bool xfer_link_up(void)
 {
 	char pip[64];
 
-	return plat_cable_link(NULL, 0) || (plat_phone_link(false, NULL, 0, pip, sizeof pip) && pip[0]);
+	return plat_cable_way(NULL, 0) || (plat_phone_link(false, NULL, 0, pip, sizeof pip) && pip[0]);
 }
 
 /* Gather what the device currently is, and hand it to sys_menu_build.
@@ -4959,6 +4976,7 @@ const su_view *up_view(bool now)
 	up_first_line(p, g_up.prev, sizeof g_up.prev);
 	up_read("/etc/zyperos/system", text, sizeof text);
 	sscanf(text, "version %63s", sysv);
+	snprintf(g_up.system, sizeof g_up.system, "%s", sysv);
 	if (g_up.prev[0] && sysv[0] && su_version_cmp(g_up.prev, sysv) < 0) g_up.prev[0] = 0;
 	/* On a card with two system slots, Roll Back goes to the system in the
 	 * other slot (zyperos-update rollback decides; it says which) */
@@ -5418,6 +5436,7 @@ void panel_close_at(app *a, int lv, bool cut, unsigned now)
 	mm_close(lv, now, shown, g_menu_closing);
 	g_snap_next->ok = false;
 	memset(a->in.pressed, 0, sizeof a->in.pressed);
+	a->in.presses = 0;
 	if (mm_leaving(anim_now()).moving) redraw_now();
 }
 
@@ -6733,11 +6752,16 @@ static int port_played_main(void)
  * the buttons and the faces. No scan of the card, no Diatom, no MP4, no menu
  * music, no File Transfer: the port has the memory, and the menu wants none
  * of them. Auto Off is off: a port has no state to come back to after it,
- * and the battery run flat is still POWER (idle_due). */
+ * and the battery run flat is still POWER (idle_due). But over MENU's lock
+ * (PORT_MENU_LOCK_ARG) Auto Off is MENU > Auto Off's, as the lock's is on
+ * every screen and over a game: a handheld locked and left is nobody
+ * playing, and its time with nothing pressed ends the program and turns the
+ * handheld off as POWER does (port_lock). */
 static int port_menu_main(int argc, char **argv)
 {
 	static app a;
 	const char *tag = argc > 2 ? argv[2] : "", *game = argc > 3 ? argv[3] : "";
+	const bool lock = argc > 4 && !strcmp(argv[4], PORT_MENU_LOCK_ARG);
 	const char *dot = strrchr(game, '.');
 	const system_cfg *s = NULL;
 	char path[CFG_STR * 2];
@@ -6822,15 +6846,22 @@ static int port_menu_main(int argc, char **argv)
 	a.r = plat_renderer();
 	tour_hint_draw_set(keyhints_width, tour_hint);
 	plat_input_init();
+	/* The buttons this menu's alone where portkeys cannot empty the
+	 * stopped program's queues of its presses afterwards (platform.h) */
+	plat_input_alone();
 	plat_settings_init();
 	levels_init();   /* the boosts past the top kept from before (src/levels.c) */
+	/* The sticks' gains from their calibration, before any game or port
+	 * reads them (src/stickcal.h): nothing where none was kept, or on a
+	 * handheld whose sticks take none */
+	stickcal_apply(db_dev());
 	if (!ui_init(a.r, P_FONT)) fprintf(stderr, "port menu: font init failed\n");
 	ui_fonts_for(i18n_lang());
 	page_fonts_init(P_FONT);
 	clock24_load();
 	batt_icon_load();
 	a.tint = s->accent;
-	a.auto_off = 0;
+	a.auto_off = lock ? auto_off_load() : 0;
 	a.running = true;
 	/* The systems' Display rows, for the row over your PICO-8, by the core
 	 * each runs on (a row never set goes by it) */
@@ -6863,8 +6894,11 @@ static int port_menu_main(int argc, char **argv)
 	 * paused game (src/levels.h), and portkeys reads the cells back */
 	levels_game_paused(true);
 	/* Next Display over your PICO-8 (portkeys's hotkey): its question
-	 * alone, no menu; and Reset Game's, the same way */
-	if (argc > 4 && !strcmp(argv[4], PORT_MENU_DISPLAY_ARG) && port_menu_display(s->tag))
+	 * alone, no menu; and Reset Game's, the same way; and MENU's lock over
+	 * any program of its own */
+	if (lock)
+		how = port_lock(&a);
+	else if (argc > 4 && !strcmp(argv[4], PORT_MENU_DISPLAY_ARG) && port_menu_display(s->tag))
 		how = port_display_next(&a);
 	else if (argc > 4 && !strcmp(argv[4], PORT_MENU_RESET_ARG) && port_resets(s->tag))
 		how = port_reset_ask(&a);
@@ -7373,7 +7407,8 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--pico8-said") && i + 1 < argc) g_p8_said_shot = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--portmaster")) {
 			/* The Install PortMaster page, as ZYPEROS_PM_STATUS's file
-			 * says, with any of running, nonet, nopython, installed; and
+			 * says, with any of running, nonet, nopython, installed, card
+			 * (PortMaster's file in Roms/Ports/PortMaster-offline); and
 			 * Reinstall PortMaster's with repair, or failed (the error
 			 * ZYPEROS_PM_WHY says, a missing module when it says none) */
 			g_pm_shot = 0;
@@ -7385,6 +7420,7 @@ int main(int argc, char *argv[])
 				if (strstr(w, "installed")) g_pm_shot |= PM_SHOT_INSTALLED;
 				if (strstr(w, "repair"))    g_pm_shot |= PM_SHOT_REPAIR;
 				if (strstr(w, "failed"))    g_pm_shot |= PM_SHOT_FAILED;
+				if (strstr(w, "card"))      g_pm_shot |= PM_SHOT_CARD;
 			}
 		}
 		else if (!strcmp(argv[i], "--storage-sort") && i + 1 < argc) {
@@ -7694,6 +7730,7 @@ int main(int argc, char *argv[])
 			memset(v, 0, sizeof *v);
 			v->st = P2_WAITING;
 			v->link = P2_HOTSPOT;
+			v->other = P2_NO_LINK;          /* no Y: only the network's kinds have one */
 			v->players = 2;
 			v->ssid = "ZyperOS-7A2B";
 			v->pass = "q7mx-3kpa";
@@ -7713,17 +7750,44 @@ int main(int argc, char *argv[])
 				v->link = P2_CABLE;
 				v->url = "zyperos.local/play";
 			}
+			/* On the Wi-Fi network the handheld has joined: its code with
+			 * the PIN, before A, once a phone is in, coming back from the
+			 * handheld's own Wi-Fi, the handheld's own with Y back to it,
+			 * and a network's name of 32 letters with a long address, for
+			 * the fit */
+			else if (!strncmp(kind, "network", 7) || !strcmp(kind, "joining")) {
+				const bool lng = !strcmp(kind, "network-long");
+
+				v->link = P2_NETWORK;
+				v->other = P2_HOTSPOT;
+				v->net = lng ? "Apartment 4B Guest Network 5 GHz" : "MyHome";
+				v->pin = "4071";
+				v->url = lng ? "192.168.100.200/play" : "192.168.1.73/play";
+				v->qr = lng ? "http://192.168.100.200/play/#4071" : "http://192.168.1.73/play/#4071";
+				if (!strcmp(kind, "network-off")) v->st = P2_OFF;
+				else if (!strcmp(kind, "network-connected")) { v->st = P2_CONNECTED; v->guests = 1; }
+				else if (!strcmp(kind, "joining")) v->joining = true;
+				else if (!strcmp(kind, "network-own")) {
+					v->link = P2_HOTSPOT;
+					v->other = P2_NETWORK;
+					v->url = P2_HOTSPOT_ADDR "/play";
+					v->qr = qr;
+				}
+			}
 		}
 		/* --link KIND: the Link Cable's page over a paused Game Boy game
 		 * (src/link_screen.h's kinds: tiles, no-adapter, starting,
 		 * waiting, looking, found, joining, linked, lost, failed,
-		 * stopping, failed-network, -join, -busy, -game, -code); with --gamemenu the in-game menu, its row saying it */
+		 * stopping, failed-network, -join, -busy, -game, -code); with --gamemenu the in-game menu, its row saying it;
+		 * this handheld named by its profile ("Brick 7F2A"), the other one
+		 * by --link-peer MODEL ("Smart Pro 0C11"), else by this one's model */
 		else if (!strcmp(argv[i], "--link") && i + 1 < argc) {
 			if (!link_shot_parse(argv[++i])) {
 				fprintf(stderr, "--link: no such kind %s\n", argv[i]);
 				return 2;
 			}
 		}
+		else if (!strcmp(argv[i], "--link-peer") && i + 1 < argc) g_shot_link_peer = argv[++i];
 		else if (!strcmp(argv[i], "--hotspot")) {
 			shot_hot = 1;
 			if (i + 1 < argc && argv[i + 1][0] != '-') shot_hot_ssid   = argv[++i];
@@ -7739,6 +7803,10 @@ int main(int argc, char *argv[])
 		 * which cable, as on a port that is a host until File Transfer
 		 * (usbport.h, cable_hint) */
 		else if (!strcmp(argv[i], "--hare-cable-note")) shot_steps_cable_note = true;
+		/* --hare-drive-key: the way in over the cable with Y for Flash
+		 * Drive in its legend, as on a port that is a host by default once
+		 * a computer has the link (usb_drive_key) */
+		else if (!strcmp(argv[i], "--hare-drive-key")) shot_steps_drive_key = true;
 		else if (!strcmp(argv[i], "--hare-steps") && i + 2 < argc) {
 			shot_steps_way = argv[++i];
 			shot_steps_state = argv[++i];
@@ -8318,6 +8386,9 @@ int main(int argc, char *argv[])
 	/* Before the scan, which titles each game by it */
 	game_names_load();
 	power_button_load();
+	/* ZyperOS Installer's Systems step, on a card it erased: read once, at
+	 * the first start (launch.sh copied it), never in a shot */
+	if (!shot_path) homesys_setup();
 	homesys_load();
 
 	/* Before the scan, because the scan builds the Favorites shelf out of
@@ -8356,6 +8427,9 @@ int main(int argc, char *argv[])
 		dlq_on_step(downloads_stepped);
 		p2_setup();
 		link_setup();
+		/* This handheld's own name (cableid.h), answered beside
+		 * zyperos.local on the USB cable alone (mdns.h) */
+		mdns_use_own(plat_cable_id()->name);
 		heat_init(&g_heat);
 
 		/* Without this every HTTPS request fails verification, because the
@@ -8560,6 +8634,10 @@ int main(int argc, char *argv[])
 	 * the shipped default ahead of the level the player last chose. */
 	plat_settings_init();
 	levels_init();   /* the boosts past the top kept from before (src/levels.c) */
+	/* The sticks' gains from their calibration, before any game or port
+	 * reads them (src/stickcal.h): nothing where none was kept, or on a
+	 * handheld whose sticks take none */
+	stickcal_apply(db_dev());
 	t_mark("settings");
 
 	/* Before ui_init, which is where the sizes are decided; it persists across
@@ -8830,9 +8908,8 @@ int main(int argc, char *argv[])
 		 * game (DESIGN.md 11.67): held under it, paused at its second, with
 		 * no screen of its own - the game comes first - so that SELECT in
 		 * the menu the game comes back with is Now Playing on it, as it was
-		 * before the power-off. Mine, 1.1.0-rc.3: "when i clicked select in
-		 * the menu after powering on again it didnt show the video playing
-		 * that video paused". Before the launch, which only returns when
+		 * before the power-off. Mine, 1.1.0-rc.3: SELECT in the menu after
+		 * the power-on did not show that video, paused. Before the launch, which only returns when
 		 * the game ends. */
 		if (!shot_path && !hand_back) resume_start();
 		a.screen = SCREEN_GAMES;
@@ -9154,15 +9231,16 @@ int main(int argc, char *argv[])
 			    (focus_due && !(focus_ok(&a) && plat_screen_kept()))) {
 				tick_tint(&a);
 				render(&a);
-				/* With the first frame up, Diatom maps its cores now (its
-				 * PREMAP). Mapped the moment it listened, they were read off
-				 * the card beside this process's GPU libraries and firmware,
-				 * and the first frame came about 0.4 s later on most Brick
-				 * boots (measured 2026-10-18). A Diatom that predates it maps
-				 * them at once anyway; none at all, and this does nothing. */
+				/* With the first frame up, Diatom maps the home's cores now
+				 * (its PREMAP, src/premap.h). Mapped the moment it listened,
+				 * they were read off the card beside this process's GPU
+				 * libraries and firmware, and the first frame came about
+				 * 0.4 s later on most Brick boots (measured 2026-10-18). A
+				 * Diatom that predates it maps them at once anyway; none at
+				 * all, and this does nothing. */
 				if (!last_render) {
 					t_mark("first frame");
-					plat_resident_line("PREMAP");
+					premap_home_say(&a);
 					start_reached_home();
 				}
 				last_render = plat_now_ms();
@@ -9185,6 +9263,10 @@ int main(int argc, char *argv[])
 				}
 				plat_input_wait(xs_moving() ? 4 : rest);
 			}
+			/* The home's cores said again when they changed (a scan, Home
+			 * Systems, a core chosen) or Diatom is a new one: one compare a
+			 * pass when neither (src/premap_home.c) */
+			if (last_render) premap_home_say(&a);
 
 			/* The memory down to its slower clock once nothing has been
 			 * pressed and no art decoded for RAM_IDLE_MS, and back at full as

@@ -134,14 +134,4 @@ typedef struct {
 void blur_slice(const blur_shadow *s, int ox, int oy, int ow, int oh,
                 blur_rect src[9], blur_rect dst[9]);
 
-/* A shape made of triangles, as a grid of `w` x `h` texels for a shadow in
- * its own shape (Zyper's on Beard, src/main.c): each texel of `a` set to the
- * share of it, 0 to 1, that any of the `n` / 3 triangles in `xy` covers, by
- * 4 x 4 samples a texel. `xy` is x, y pairs in texels, three to a triangle,
- * as SDL_RenderGeometry takes a list with no indices, in either winding.
- * A union and not a sum: a shape drawn over another casts one shadow, and an
- * edge two triangles share is covered once. False, with `a` all zero, when
- * there is no memory for the samples. */
-bool blur_fill_tris(float *a, int w, int h, const float *xy, int n);
-
 #endif

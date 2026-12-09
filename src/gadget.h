@@ -62,6 +62,14 @@ void gadget_pump(void);
 /* Nothing asked and no job on its way */
 bool gadget_idle(void);
 
+/* The launcher asked for the link (1 or 2) and has not let it go (0) since.
+ * The link's network (usb0's address, udhcpd) comes up only then: a gadget
+ * bound by anything else (plastron's usbrole binds it at a computer's power,
+ * so that another handheld that powers a Pixel 2 can tell it is one) is
+ * bound, and gadget_link(-1) says so, but it is not the player's answer, so
+ * usb0 stays down and nothing on the handheld can be reached over it. */
+bool gadget_ours(void);
+
 /* The controller's state file says "configured": 1, 0, or -1 when it cannot
  * tell (no file, or a state that says nothing: state_tells) */
 int gadget_configured(void);

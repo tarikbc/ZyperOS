@@ -17,7 +17,7 @@
  * seconds to cross), its shares far above the steps. A song was not: at ten
  * seconds a repeat it crossed a minute a second from the first repeat and a
  * minute a step after one second held, end to end in under two seconds
- * (1.1.1-rc.1: "Seek is too fast"). `len` is the track's length in seconds,
+ * (1.1.1-rc.1: seek was too fast). `len` is the track's length in seconds,
  * 0 when not known yet: the steps as they are then. Pure, for the check. */
 
 #define SEEK_TAP_S 10.0

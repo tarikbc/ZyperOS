@@ -2,14 +2,14 @@
 /* SSH over USB File Transfer's cable, with the screen's PIN.
  *
  * While USB File Transfer is open on the GKD Pixel 2, the launcher runs
- * plastron's dropbear on the cable's address alone (10.42.0.1:22, never
- * Wi-Fi), and stops it when the screen closes, which ends open sessions too.
+ * plastron's dropbear on the cable's address alone (plat_cable_addr, port
+ * 22, never Wi-Fi), and stops it when the screen closes, which ends open sessions too.
  * A release image starts no SSH at boot and carries no keys (plastron's
  * post-build takes dropbear's start script and root's .ssh out); this is the
  * only way in, and only from a computer on the cable while somebody has the
  * screen open.
  *
- *   ssh root@10.42.0.1      the password is the PIN on the screen
+ *   ssh root@10.42.37.1     the address on the screen; the password is its PIN
  *   ssh-copy-id root@...    saves a key on the card; later logins skip the PIN
  *
  * dropbear checks passwords against /etc/shadow, which on plastron's
@@ -75,8 +75,8 @@ bool sshlink_repin(const char *addr, const char *pin);
 bool sshlink_start_cable_keys(const char *addr, const char *keydir);
 
 /* `ifname`'s IPv4 address into `addr` while the interface is up: the cable's
- * usb0 with 10.42.0.1, as over a port, where portkeys has no USB code of its
- * own. False when it is not there, down, or has none. */
+ * usb0 with its own address, as over a port, where portkeys has no USB code
+ * of its own. False when it is not there, down, or has none. */
 bool sshlink_if_addr(const char *ifname, char *addr, size_t n);
 
 /* dropbear's log, which sshlink_poll reads; -1 while nothing runs. A loop

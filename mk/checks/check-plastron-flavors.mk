@@ -4,7 +4,9 @@ CHECKS += check-plastron-flavors
 #| devices: each one's defconfig and fragments are there; a handheld's flavor names the device its
 #| system's `BR2_PLASTRON_DEVICE` says, with its name and SoC family; one flavor a handheld and one for
 #| every `config/device/<id>.mk`; every device in `config/devices` has one with `RELEASE=1`, whose
-#| board has its `release-sources.sh`
+#| board has its `release-sources.sh`; and a handheld's with `RELEASE=1` names in `IMAGE_NEEDS` the
+#| dropbear and dropbearkey that USB File Transfer and Developer Mode run (`src/sshlink.c`), so
+#| plastron's release fails on an image without them
 
 check-plastron-flavors:
 	@python3 tools/plastron_flavors.py

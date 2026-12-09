@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The Shader list's demonstration (DESIGN.md 11.3, a choice with a picture):
- * a game-like scene of its own (Zyper on a ledge, a bone, a score, stars;
- * no game's art), drawn here at a console's 256x224, through
+ * a game-like scene of its own (Zyper on a ledge, a bone, a score, a night
+ * sky; no game's art), in the launcher's colors and with Zyper as the
+ * launcher draws him (his cells, src/zyper.h: Try It's hero and his head),
+ * drawn here at a console's 256x224, through
  * each of Diatom's filters as the handheld draws it, and the top left of it
  * kept at the handheld's own pixels, one image a filter and, for an old
  * screen, a Strength step. CRT Curved's is its whole screen instead, its
@@ -40,6 +42,8 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "zyper.h"   /* Zyper's cells, the launcher's own */
+
 /* A 256x224 console's picture, as NES, Super NES and Mega Drive games draw,
  * shown 4:3 as Original Shape shows it: a scale no panel divides evenly,
  * where Off's pixels come out of two sizes and Sharp-Shimmerless's do not */
@@ -50,7 +54,24 @@ static unsigned char scene[SH][SW][3];
 /* The scene's size: SW x SH, or the handheld's, smaller (draw_handheld) */
 static int g_sw = SW, g_sh = SH;
 
-/* ---- the scene: a sky, a score, a hero on a ledge, a coin, a slope ---------- */
+/* ---- the scene: a night sky, a score, Zyper on a ledge, a bone, hills ------- */
+
+/* The launcher's colors (tools/designdef.py: the themes' tokens and the ten
+ * accents), and the night of ZyperOS's pixel art; Zyper's are his own
+ * (zy_rgb, src/zyper.h) */
+#define INK      0x111310u   /* ink */
+#define OUTLINE  0x2b2d2cu   /* the cell round Zyper (ZY_OUT) */
+#define DIM      0x5a5d5au   /* text-dim */
+#define CREAM    0xf5f4eeu   /* surface */
+#define GROUND   0xe6e4dau   /* ground */
+#define RAISED   0xd9d7ccu   /* raised */
+#define EDGE     0xc9c7bcu   /* edge */
+#define STONE_LO 0xa9a79cu   /* edge, in shade */
+#define LIME     0xbef23cu   /* accent */
+#define LIME_INK 0x476b00u   /* accent-ink */
+#define GOLD     0xf2d27au   /* light, Salt & Pepper's */
+#define GREEN    0x5ee08au   /* the green accent */
+#define YELLOW   0xffd84du   /* the yellow accent */
 
 static void put(int x, int y, unsigned rgb)
 {
@@ -60,13 +81,29 @@ static void put(int x, int y, unsigned rgb)
 	scene[y][x][2] = (unsigned char)rgb;
 }
 
+/* The 4x4 ordered dither's threshold at (x, y), 0 to 15 */
+static int bayer(int x, int y)
+{
+	static const int B[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+
+	return B[(y & 3) * 4 + (x & 3)];
+}
+
 /* A 3x5 font for the score's letters and digits */
 static const char *GLYPH(char c)
 {
 	switch (c) {
 	case '0': return "111101101101111";
+	case '1': return "010110010010111";
 	case '2': return "111001111100111";
+	case '3': return "111001111001111";
 	case '4': return "101101111001001";
+	case '5': return "111100111001111";
+	case '6': return "111100111101111";
+	case '7': return "111001001010010";
+	case '8': return "111101111101111";
+	case '9': return "111101111001111";
+	case 'x': return "000101010101000";
 	case 'S': return "111100111001111";
 	case 'C': return "111100100100111";
 	case 'O': return "111101101101111";
@@ -90,106 +127,202 @@ static void text(int x, int y, const char *s, unsigned rgb, unsigned shadow)
 	}
 }
 
-/* Zyper, ZyperOS's own schnauzer, 16 x 16: his ears, white brows and
- * beard, his nose and tongue, sitting */
-static const char *ZYPER[16] = {
-	"....KK....KK....",
-	"...KGGK..KGGK...",
-	"...KGGGKKGGGK...",
-	"..KGGGGGGGGGGK..",
-	"..KGWWGGGGWWGK..",
-	"..KGGEGGGGEGGK..",
-	"..KGGGGGGGGGGK..",
-	"...KWWWNNWWWK...",
-	"...KWWWWWWWWK...",
-	"....KWWPPWWK....",
-	".....KWPPWK.....",
-	"....KKKKKKKK....",
-	"...KGGGGGGGGK...",
-	"..KGGGGGGGGGGK..",
-	"..KGGK....KGGK..",
-	"..KKK......KKK..",
-};
-
-static void zyper(int x, int y)
+/* Cells of Zyper's (src/zyper.h), a scene pixel a cell */
+static void zyper_cells(const uint8_t *c, int w, int h, int stride, int x, int y)
 {
-	for (int j = 0; j < 16; j++)
-		for (int i = 0; i < 16; i++) {
-			unsigned c;
+	for (int j = 0; j < h; j++)
+		for (int i = 0; i < w; i++)
+			if (c[j * stride + i] != ZY_NONE) put(x + i, y + j, zy_rgb[c[j * stride + i]]);
+}
 
-			switch (ZYPER[j][i]) {
-			case 'K': c = 0x2b2b33; break;
-			case 'G': c = 0x8a8f9a; break;
-			case 'W': c = 0xf2f2f2; break;
-			case 'E': case 'N': c = 0x111111; break;
-			case 'P': c = 0xff7aa8; break;
-			default:  continue;
+/* Zyper whole, from the side, as Try It draws him (zy_body): standing,
+ * his tongue out, the cell round him; his feet on row `ground` */
+static void zyper_hero(int x, int ground)
+{
+	static uint8_t c[ZY_BODY_ROWS][ZY_BODY_COLS];
+	const zy_body_pose p = { .gait = ZY_BODY_STAND, .squash = 1.0f, .pant = 1.0f };
+
+	memset(c, 0, sizeof c);
+	zy_body(&p, 0, c);
+	zy_outline(&c[0][0], ZY_BODY_COLS, ZY_BODY_ROWS, ZY_BODY_COLS);
+	/* His feet are on row ZY_BODY_ROWS - 2, the cell round them under */
+	zyper_cells(&c[0][0], ZY_BODY_COLS, ZY_BODY_ROWS, ZY_BODY_COLS, x, ground - (ZY_BODY_ROWS - 2));
+}
+
+/* His head from the front, n cells across his frame (zy_head), at rest:
+ * the lives' mark beside a score. (x, y) is its box's top left. */
+static void zyper_head(int n, int x, int y)
+{
+	static zy_frame f;
+	const zy_look o = zy_rest();
+
+	if (zy_head(n, &o, &f)) zyper_cells(&f.c[0][0], f.w, f.h, ZY_MAX, x, y);
+}
+
+/* A bone, 12 x 6 and the cell round it, as Zyper's: its knobs, its bar,
+ * a shade under */
+static void bone(int x, int y, unsigned light, unsigned shade, unsigned line)
+{
+	static const char *B[8] = {
+		".oo......oo.",
+		"oLLo....oLLo",
+		"oLLLooooLLLo",
+		".oLLLLLLLLo.",
+		".oLSSSSSSLo.",
+		"oLSSooooSSLo",
+		"oSSo....oSSo",
+		".oo......oo.",
+	};
+
+	for (int j = 0; j < 8; j++)
+		for (int i = 0; i < 12; i++)
+			switch (B[j][i]) {
+			case 'L': put(x + i, y + j, light); break;
+			case 'S': put(x + i, y + j, shade); break;
+			case 'o': put(x + i, y + j, line); break;
+			default: break;
 			}
-			put(x + i, y + j, c);
-		}
+}
+
+/* A star: a dot, or a twinkle with four arms of `arm` */
+static void star(int x, int y, int arms, unsigned core, unsigned arm)
+{
+	put(x, y, core);
+	for (int k = 1; k <= arms; k++) {
+		put(x - k, y, arm);
+		put(x + k, y, arm);
+		put(x, y - k, arm);
+		put(x, y + k, arm);
+	}
+}
+
+/* A coin, 6 x 8: its rim and its shine */
+static void coin(int x, int y)
+{
+	static const char *C[8] = { ".oooo.", "oYYYYo", "oYWYDo", "oYWYDo", "oYWYDo", "oYYYDo", "oDDDDo", ".oooo." };
+
+	for (int j = 0; j < 8; j++)
+		for (int i = 0; i < 6; i++)
+			switch (C[j][i]) {
+			case 'Y': put(x + i, y + j, YELLOW); break;
+			case 'W': put(x + i, y + j, CREAM); break;
+			case 'D': put(x + i, y + j, 0xc79a1eu); break;
+			case 'o': put(x + i, y + j, OUTLINE); break;
+			default: break;
+			}
+}
+
+/* Pale stone blocks, 12 x 7, every other row moved half a block: a joint
+ * line, a light top edge, a shade at the bottom */
+static unsigned stone(int x, int y)
+{
+	const int row = y / 7, u = (x + (row & 1) * 6) % 12, v = y % 7;
+
+	if (v == 6 || u == 11) return DIM;
+	if (v == 0 || u == 0) return GROUND;
+	if (v == 5 || u == 10) return STONE_LO;
+	return (u * 7 + row * 5) % 13 == 0 ? EDGE : RAISED;
+}
+
+/* A grass edge: tufts on its first row, the lime, its dark line */
+static unsigned grass(int x, int dy)
+{
+	if (dy == 0) return x % 5 == 2 || x % 7 == 4 ? LIME : 0;
+	if (dy < 3) return LIME;
+	if (dy == 3) return LIME_INK;
+	return 0;
 }
 
 static void draw_scene(void)
 {
 	g_sw = SW;
 	g_sh = SH;
-	/* The sky in bands, deep blue to pale, as a console's palette steps */
-	static const unsigned SKY[8] = { 0x16205a, 0x1d2c74, 0x25398c, 0x2e49a3, 0x3a5cb8,
-	                                 0x4f75cb, 0x6a92db, 0x8cb2ea };
+	/* The night in bands, deep to a violet glow over the hills, each band
+	 * dithered into the next over its last rows, as a console's palette
+	 * steps */
+	static const unsigned SKY[] = { 0x13151cu, 0x181b26u, 0x1e2233u, 0x262b42u, 0x2f3452u,
+	                                0x3a3c62u, 0x4a4470u, 0x5b4c7au };
+	const int nsky = (int)(sizeof SKY / sizeof SKY[0]), band = 20;
 	for (int y = 0; y < SH; y++)
-		for (int x = 0; x < SW; x++) put(x, y, SKY[y * 8 / 150 < 8 ? y * 8 / 150 : 7]);
-	/* Stars */
-	static const int STAR[][2] = { { 12, 22 }, { 47, 15 }, { 70, 28 }, { 88, 10 }, { 130, 18 },
-	                               { 170, 30 }, { 210, 12 }, { 260, 24 }, { 300, 8 } };
-	for (size_t k = 0; k < sizeof STAR / sizeof STAR[0]; k++) {
-		put(STAR[k][0], STAR[k][1], 0xffffff);
-		put(STAR[k][0] + 1, STAR[k][1], 0x9fb4ff);
-		put(STAR[k][0], STAR[k][1] + 1, 0x9fb4ff);
-	}
-	/* A cloud */
-	for (int y = 0; y < 14; y++)
-		for (int x = 0; x < 40; x++) {
-			int dx = x - 20, dy = y - 9;
+		for (int x = 0; x < SW; x++) {
+			int b = y / band, in = y % band;
 
-			if (dx * dx / 4 + dy * dy * 2 < 100 || (x > 6 && x < 22 && y > 2 && (x - 14) * (x - 14) + (y - 7) * (y - 7) < 40))
-				put(150 + x, 36 + y, y > 10 ? 0xc6d4f2 : 0xf4f7ff);
+			if (b >= nsky - 1) { put(x, y, SKY[nsky - 1]); continue; }
+			/* the band's last four rows: a quarter, half, three quarters */
+			if (in >= band - 4 && bayer(x, y) < (in - (band - 4) + 1) * 4 - 1) b++;
+			put(x, y, SKY[b]);
 		}
-	/* The score, top left */
-	text(4, 4, "SCORE", 0x9ff0c8, 0x101830);
-	text(28, 4, "4200", 0xffffff, 0x101830);
-	/* A grassy ledge of stone blocks under him: a grass edge with tufts,
-	 * then grey blocks with dark joints */
-	for (int y = 48; y < 74; y++)
-		for (int x = 0; x < 64; x++) {
-			unsigned c;
+	/* The moon, a crescent lit from below right, and the stars */
+	for (int y = -14; y <= 14; y++)
+		for (int x = -14; x <= 14; x++) {
+			const int d = x * x + y * y, e = (x + 4) * (x + 4) + (y + 6) * (y + 6);
 
-			if (y < 51) c = (y == 48 && x % 5 == 2) ? 0x9ef06a : 0x4cc24a;
-			else if (y == 51) c = 0x2e8a36;
-			else {
-				bool joint = (y - 52) % 7 == 6 || ((x + ((y - 52) / 7 % 2) * 6) % 12 == 11);
+			if (d <= 144 && e > 110) put(210 + x, 30 + y, d <= 60 && y > -8 ? CREAM : GOLD);
+		}
+	static const int STAR[][3] = { { 66, 13, 1 }, { 9, 24, 0 }, { 38, 17, 0 }, { 71, 44, 0 }, { 104, 10, 1 },
+	                               { 128, 30, 0 }, { 162, 14, 0 }, { 180, 52, 1 }, { 244, 64, 0 },
+	                               { 236, 12, 0 }, { 92, 58, 0 }, { 150, 70, 0 } };
+	for (size_t k = 0; k < sizeof STAR / sizeof STAR[0]; k++)
+		star(STAR[k][0], STAR[k][1], STAR[k][2], CREAM, 0x8d93b8u);
+	/* A cloud past the moon: three puffs on a flat foot, lit from above */
+	static const int PUFF[][3] = { { 10, 9, 6 }, { 21, 6, 8 }, { 32, 9, 6 }, { 40, 11, 4 } };
+	for (int y = 0; y < 15; y++)
+		for (int x = 0; x < 46; x++) {
+			bool in = false;
 
-				c = joint ? 0x3b3f4a : ((x + y) % 9 == 0 ? 0x9aa0ad : 0x7d8391);
+			for (size_t k = 0; k < sizeof PUFF / sizeof PUFF[0]; k++) {
+				const int dx = x - PUFF[k][0], dy = y - PUFF[k][1];
+
+				in |= dx * dx + dy * dy <= PUFF[k][2] * PUFF[k][2];
 			}
+			if (in) put(124 + x, 34 + y, y < 6 ? 0x9da3c6u : y < 11 ? 0x6b72a0u : 0x4d5380u);
+		}
+	/* Far hills, a darker violet */
+	for (int x = 0; x < SW; x++) {
+		const int far = 132 + (int)lroundf(9.0f * sinf((float)x * 0.045f) + 4.0f * sinf((float)x * 0.13f));
+
+		for (int y = far; y < SH; y++) put(x, y, y == far ? 0x4a4470u : 0x342f55u);
+	}
+	/* A floating ledge over the hills, coins over it */
+	for (int y = 96; y < 110; y++)
+		for (int x = 156; x < 204; x++) {
+			const unsigned g = grass(x, y - 96);
+
+			if (g) put(x, y, g);
+			else if (y >= 100) put(x, y, stone(x, y - 100));
+		}
+	for (int k = 0; k < 4; k++) coin(160 + k * 11, 82);
+	/* The score, top left; the lives, top right */
+	text(4, 4, "SCORE", LIME, INK);
+	text(28, 4, "4200", CREAM, INK);
+	zyper_head(9, 227, 2);
+	text(240, 5, "x3", CREAM, INK);
+	/* The ledge he stands on: a grass edge over pale stone, down to the
+	 * bottom */
+	for (int y = 51; y < SH; y++)
+		for (int x = 0; x < 64; x++) {
+			const unsigned g = grass(x, y - 51);
+
+			if (g) put(x, y, g);
+			else if (y >= 55) put(x, y, x == 63 ? DIM : stone(x, y - 55));
+		}
+	/* The near hills, green and rolling, in front of the ledge's foot */
+	for (int x = 0; x < SW; x++) {
+		const int top = 168 - (x - 64) / 5 + (int)lroundf(7.0f * sinf((float)x * 0.06f));
+
+		for (int y = top; y < SH; y++) {
+			const int dy = y - top;
+			unsigned c = dy < 2 ? GREEN : dy == 2 ? 0x2f9e62u : 0x1f7a4cu;
+
+			/* the green's dark below, dithered in */
+			if (dy > 6 && bayer(x, y) < (dy - 6) / 2) c = 0x175c3au;
 			put(x, y, c);
 		}
-	/* Zyper on it, a bone floating past the edge */
-	zyper(16, 32);
-	for (int y = 0; y < 6; y++)
-		for (int x = 0; x < 12; x++) {
-			bool knob = (x < 3 || x > 8) && (y < 2 || y > 3), bar = x >= 2 && x <= 9 && y >= 2 && y <= 3;
-
-			if (knob || bar) put(48 + x, 24 + y, (y == 0 || y == 5 || (bar && y == 3)) ? 0xd9d2c0 : 0xfffbea);
-		}
-	/* A green slope from the ledge's foot up to the right, outlined */
-	for (int x = 64; x < SW; x++) {
-		int top = 74 - (x - 64) / 2;
-
-		if (top < 40) top = 40;
-		for (int y = top; y < SH; y++) put(x, y, y == top ? 0x174a1a : (y - top < 3 ? 0x3fbf4a : 0x2f8f3a));
 	}
-	/* The ground under it all */
-	for (int y = 74; y < SH; y++)
-		for (int x = 0; x < 64; x++) put(x, y, ((x / 8 + y / 8) & 1) ? 0x7a3a18 : 0x8c4620);
+	/* Zyper on it, a bone floating past the edge, its twinkle */
+	zyper_hero(-7, 52);
+	bone(47, 26, CREAM, EDGE, OUTLINE);
+	star(62, 22, 1, CREAM, LIME);
 }
 
 /* A Game Boy Color's 160x144: the same things on the white most of its
@@ -210,37 +343,26 @@ static void draw_handheld(void)
 			int dx = x - 15, dy = y - 7;
 
 			if (dx * dx / 4 + dy * dy * 2 < 60)
-				put(44 + x, 6 + y, y > 8 ? 0xb8d8f0 : 0xdcecfc);
+				put(64 + x, 4 + y, y > 8 ? 0xc8dcf5u : 0xe4eefbu);
 		}
-	/* Far hills, light green, under the ledge's level */
+	/* Far hills, a light green, under the ledge's level */
 	for (int x = 0; x < HW; x++) {
-		int top = 34 + (int)lroundf(3.0f * sinf((float)x * 0.11f));
+		int top = 40 + (int)lroundf(3.0f * sinf((float)x * 0.11f));
 
-		for (int y = top; y < HH; y++) put(x, y, y == top ? 0x88c070 : 0xb8e0a0);
+		for (int y = top; y < HH; y++) put(x, y, y == top ? 0x9ad86au : 0xd6f2b0u);
 	}
-	text(3, 3, "SCORE", 0x203028, 0xc8d0c8);
-	text(26, 3, "4200", 0x203028, 0xc8d0c8);
-	/* A ledge: a grass edge, then bricks with dark joints */
-	for (int y = 30; y < HH; y++)
-		for (int x = 0; x < 44; x++) {
-			unsigned c;
+	text(3, 2, "SCORE", INK, EDGE);
+	text(26, 2, "4200", INK, EDGE);
+	/* A ledge: a grass edge, then pale stone */
+	for (int y = 34; y < HH; y++)
+		for (int x = 0; x < 48; x++) {
+			const unsigned g = grass(x, y - 34);
 
-			if (y < 32) c = (y == 30 && x % 5 == 2) ? 0xc8f080 : 0x58b048;
-			else if (y == 32) c = 0x285828;
-			else {
-				bool joint = (y - 33) % 6 == 5 || ((x + ((y - 33) / 6 % 2) * 5) % 10 == 9);
-
-				c = joint ? 0x402818 : 0xc07840;
-			}
-			put(x, y, c);
+			if (g) put(x, y, g);
+			else if (y >= 38) put(x, y, x == 47 ? DIM : stone(x, y - 38));
 		}
-	zyper(10, 14);
-	for (int y = 0; y < 6; y++)
-		for (int x = 0; x < 12; x++) {
-			bool knob = (x < 3 || x > 8) && (y < 2 || y > 3), bar = x >= 2 && x <= 9 && y >= 2 && y <= 3;
-
-			if (knob || bar) put(32 + x, 18 + y, (y == 0 || y == 5 || (bar && y == 3)) ? 0x908870 : 0xfffbea);
-		}
+	zyper_hero(-9, 35);
+	bone(43, 12, CREAM, EDGE, OUTLINE);
 }
 
 /* ---- GLSL in C ---------------------------------------------------------------- */
@@ -461,7 +583,7 @@ static v3 shimmerless_cpu(const tap *cx, const tap *cy, int dx, int dy)
 static tap g_cx[2048], g_cy[2048];
 static bool g_cpu;   /* the device draws Sharp-Shimmerless on its CPU (the Brick) */
 
-/* The Shader list's picture of CRT Curved (Tarik, 1.0.6): its whole screen,
+/* The Shader list's picture of CRT Curved (1.0.6): its whole screen,
  * as the small screen's inside holds it, with the curve made larger so it
  * reads at that size. At the game's curve the bow is 2% of the width and the
  * round corner smaller still: at a third of the panel, two or three pixels,
@@ -657,14 +779,18 @@ static int image_mode(char **argv)
 
 int main(int argc, char **argv)
 {
-	/* Each handheld: its panel, which the 4:3 picture fills (640x480 on
-	 * the Pixel 2, 1024x768 on the Brick), the close-up its preview's screen
-	 * holds at its own pixels (304 x 228 units), and the filters it offers
-	 * (the old screens where the GPU draws them) */
+	/* Each panel a handheld has (tools/shaderdemo-check.py holds the list
+	 * to their profiles): the 4:3 picture on it (the whole of 640x480 on
+	 * the Pixel 2 and 1024x768 on the Brick, 960x720 in the Smart Pro's
+	 * 1280x720, as Original Shape shows it), the close-up its preview's
+	 * screen holds at its own pixels (304 x 228 units), and the filters it
+	 * offers (the old screens where the GPU draws them) */
 	static const struct { const char *id; int pw, ph, cw, ch; bool gpu, cpu; } DEV[] = {
 		{ "640x480",   640, 480, 190, 142, true, false },  /* the Pixel 2: every filter a GLSL pass */
 		{ "1024x768", 1024, 768, 304, 228, true, true },   /* the Brick (Sharp-Shimmerless on its CPU),
 		                                                    * and the host's shots (the old screens) */
+		{ "1280x720",  960, 720, 285, 213, true, true },   /* the Smart Pro: its 16:9 panel, the 4:3
+		                                                    * picture inside it, its CPU's as the Brick's */
 	};
 	int bad = 0;
 

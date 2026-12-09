@@ -315,3 +315,37 @@ void ur_usb2phy_line(long status, long control, char *out, unsigned long n)
 	else
 		snprintf(out + used, n - used, "; control 0x%04lx", (unsigned long)control & 0xffff);
 }
+
+int ur_fed_power(ur_fed *f, int vbus, int data)
+{
+	int now;
+
+	if (vbus < 0)
+		return 0;
+	now = vbus == 1 && data;
+	if (vbus == 0)
+		f->capped = 0;
+	if (now == f->data_was)
+		return 0;
+	f->data_was = now;
+	return now;
+}
+
+int ur_fed_cap(ur_fed *f, int vbus, int configuration)
+{
+	if (vbus != 1 || configuration != UR_FED_CONFIG || f->capped)
+		return 0;
+	f->capped = 1;
+	return 1;
+}
+
+const char *ur_fed_word(int told, int data, int configuration)
+{
+	if (!told)
+		return "-";
+	if (!data)
+		return "no";
+	if (configuration <= 0)
+		return "wait";
+	return configuration == UR_FED_CONFIG ? "handheld" : "computer";
+}

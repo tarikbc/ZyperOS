@@ -4,7 +4,7 @@
  * a browser and for the README's pictures of it (tools/readme-shots.py).
  *
  *     make build-native/portal-serve
- *     build-native/portal-serve CARD WEB [usb] [update=off|on|test|ready] [space=FREE/TOTAL] [lang=CODE]
+ *     build-native/portal-serve CARD WEB [usb] [update=off|on|test|ready|system] [space=FREE/TOTAL] [lang=CODE]
  *                                         [folders=WORD]
  *     build-native/portal-serve CARD WEB games
  *
@@ -17,8 +17,10 @@
  * answers Settings' update over the cable with a stand-in for the launcher
  * and its update program (src/xfer_screen.c's xfer_update): "off" as an image with no
  * release key, "on" as one that takes the files and installs them over a few
- * seconds, "ready" as one with an update staged; the files the page sends
- * land in CARD/.userdata/pixel2/update/cable and nothing is checked or
+ * seconds, "ready" as one with an update staged, "system" as "on" for a
+ * Brick with two system slots whose folder has 0.4.1 and whose system is
+ * still 0.4.0; the files the page sends land in
+ * CARD/.userdata/<device>/update/cable and nothing is checked or
  * installed. "space=88.4/119" answers the card's room, in GB, as a card of
  * that size would rather than the computer's disk. "lang=fr" is MENU >
  * Language: the page and the server's words in that language (src/i18n.h),
@@ -189,7 +191,7 @@ static bool card_space(long long *free, long long *total)
 
 /* ---- the update's stand-in ------------------------------------------- */
 
-static const char *g_update;            /* off, on, test (on, on the Test channel), ready */
+static const char *g_update;            /* off, on, test (on, on the Test channel), ready, system */
 static char        g_cable[1024];
 static const char *g_state = "idle";
 static long long   g_time = 1;
@@ -209,6 +211,7 @@ static char *update_hook(int op, const char *name, char *path, size_t pn,
 {
 	char json[1024];
 	bool on = strcmp(g_update, "off") != 0;
+	bool sys = !strcmp(g_update, "system");
 	bool running = g_doing && time(NULL) - g_work < 3;
 
 	if (g_doing && !running) {
@@ -246,13 +249,14 @@ static char *update_hook(int op, const char *name, char *path, size_t pn,
 		return dup_len("{\"restarting\":true}", len);
 	}
 	snprintf(json, sizeof json,
-	         "{\"on\":%s,\"why\":%s,\"device\":\"pixel2\",\"installed\":\"0.4.0\",\"system\":\"0.4.0\","
-	         "\"slots\":false,\"running\":%s,\"state\":\"%s\",\"version\":\"0.4.1\",\"kind\":\"folder\","
+	         "{\"on\":%s,\"why\":%s,\"device\":\"%s\",\"installed\":\"%s\",\"system\":\"0.4.0\","
+	         "\"slots\":%s,\"running\":%s,\"state\":\"%s\",\"version\":\"0.4.1\",\"kind\":\"folder\","
 	         "\"download\":0,\"done\":%d,\"total\":100,\"files_done\":0,\"files_total\":0,"
 	         "\"message\":\"\",\"result\":\"\",\"time\":%lld,\"battery\":80,\"charging\":true,\"files\":[],"
 	         "\"channel\":\"%s\"}",
 	         on ? "true" : "false",
 	         on ? "\"\"" : "\"This system image has no release key yet, so it cannot check that an update is real. Use the ZyperOS Installer.\"",
+	         sys ? "brick" : "pixel2", sys ? "0.4.1" : "0.4.0", sys ? "true" : "false",
 	         running ? "true" : "false", g_state, running ? (int)((time(NULL) - g_work) * 33) : 0, g_time,
 	         strcmp(g_update, "test") ? "stable" : "test");
 	return dup_len(json, len);
@@ -278,7 +282,7 @@ int main(int argc, char **argv)
 	struct pollfd in = { .fd = 0, .events = POLLIN };
 
 	if (argc < 3) {
-		fprintf(stderr, "usage: %s CARD WEB [usb] [update=off|on|test|ready] [space=FREE/TOTAL] [lang=CODE] "
+		fprintf(stderr, "usage: %s CARD WEB [usb] [update=off|on|test|ready|system] [space=FREE/TOTAL] [lang=CODE] "
 		        "[folders=WORD]\n       %s CARD WEB games\n", argv[0], argv[0]);
 		return 2;
 	}
@@ -294,7 +298,7 @@ int main(int argc, char **argv)
 	for (int i = 3; i < argc; i++) {
 		if (!strcmp(argv[i], "usb")) {
 			hare_set_cable(true);
-			hare_set_ssh("root@10.42.0.1");
+			hare_set_ssh("root@10.42.99.45");
 		} else if (!strncmp(argv[i], "space=", 6)) {
 			double f = 0, t = 0;
 
@@ -313,7 +317,8 @@ int main(int argc, char **argv)
 		} else if (!strncmp(argv[i], "update=", 7)) {
 			g_update = argv[i] + 7;
 			if (!strcmp(g_update, "ready")) g_state = "ready";
-			snprintf(g_cable, sizeof g_cable, "%s/.userdata/pixel2/update/cable", argv[1]);
+			snprintf(g_cable, sizeof g_cable, "%s/.userdata/%s/update/cable", argv[1],
+			         strcmp(g_update, "system") ? "pixel2" : "brick");
 			hare_set_update(update_hook);
 		}
 	}

@@ -6,6 +6,7 @@
 #include "../src/device/pixel2_input.h"
 #include "../src/device/brick_input.h"
 #include "../src/device/r36s_input.h"
+#include "../src/device/smartpro_input.h"
 
 static int fails;
 #define CHECK(c, m) do { if (!(c)) { printf("FAIL: %s\n", m); fails++; } } while (0)
@@ -31,13 +32,14 @@ static void table(const char *name, const dev_input *in, int menu, int start)
 int main(void)
 {
 	zychord c;
-	const dev_input px2 = PIXEL2_INPUT, brick = BRICK_INPUT, r36s = R36S_INPUT;
+	const dev_input px2 = PIXEL2_INPUT, brick = BRICK_INPUT, r36s = R36S_INPUT, sp = SMARTPRO_INPUT;
 
 	/* FUNCTION on the Pixel 2; MENU on the Brick and FN on the R36S, both
 	 * BTN_MODE; START is BTN_START on all three */
 	table("pixel2", &px2, EVC_BTN_TRIGGER_HAPPY1, EVC_BTN_START);
 	table("brick", &brick, EVC_BTN_MODE, EVC_BTN_START);
 	table("r36s", &r36s, EVC_BTN_MODE, EVC_BTN_START);
+	table("smartpro", &sp, EVC_BTN_MODE, EVC_BTN_START);
 	CHECK(zychord_btn_of(&brick, EVC_BTN_THUMBL) == ZC_NONE && zychord_btn_of(&brick, EVC_BTN_SELECT) == ZC_NONE,
 	      "brick: F1 and SELECT are neither");
 	CHECK(zychord_btn_of(&px2, EVC_BTN_MODE) == ZC_NONE, "pixel2: BTN_MODE is not its MENU");

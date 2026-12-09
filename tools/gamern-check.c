@@ -197,6 +197,7 @@ int main(void)
 	db_set_str(db_lib(), "artsrc.Game Boy/Tetris (World)", "lr");
 	db_set_str(db_lib(), "map.GB.Tetris (World).gb", "a:b,b:a");
 	db_set_str(db_lib(), "stick.GB.Tetris (World).gb", "1");
+	db_set_str(db_lib(), "lstick.GB.Tetris (World).gb", "off");
 	db_set_str(db_lib(), "cheats.GB.Tetris (World).gb", "0badf00d");
 	db_set_str(db_lib(), "cheats-asked.GB.Tetris (World).gb", "1");
 	db_set_str(db_lib(), "map.GB.Tetris (World) (Rev 1).gb", "x:y");
@@ -268,6 +269,9 @@ int main(void)
 	CHECK(db_get_str(db_lib(), "stick.GB.Tetris DX Test.gb", t, sizeof t, NULL) && !strcmp(t, "1"));
 	CHECK(!db_has(db_lib(), "map.GB.Tetris (World).gb") && !db_has(db_lib(), "stick.GB.Tetris (World).gb"));
 	CHECK(db_has(db_lib(), "map.GB.Tetris (World) (Rev 1).gb"));            /* the neighbour's */
+	/* and its own Left Stick as D-pad (src/lstick.h) */
+	CHECK(db_get_str(db_lib(), "lstick.GB.Tetris DX Test.gb", t, sizeof t, NULL) && !strcmp(t, "off"));
+	CHECK(!db_has(db_lib(), "lstick.GB.Tetris (World).gb"));
 	/* Its cheats that are on, and its first cheat's question, follow it */
 	CHECK(db_get_str(db_lib(), "cheats.GB.Tetris DX Test.gb", t, sizeof t, NULL) && !strcmp(t, "0badf00d"));
 	CHECK(db_has(db_lib(), "cheats-asked.GB.Tetris DX Test.gb"));

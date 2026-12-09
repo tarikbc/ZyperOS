@@ -10,8 +10,8 @@
  * A folder's back with its tab, two sheets of paper standing out of it, and
  * its front, in the system's color, with the count of its games on a paper
  * label in pixel digits. My pick of three looks drawn for it (2026-11-13:
- * "can the folder actually look like a folder in the system? maybe a pixel
- * art folder", then "B, with papers").
+ * a folder that looks like a folder, in pixel art; then look B, with
+ * papers).
  *
  * No TTF and no renderer: surfaces only, so the art workers draw it. */
 #include <SDL.h>

@@ -22,10 +22,25 @@ length, then its bytes) and generic-dsi's panel_description lines (G for
 the panel's globals, M for a mode, I for an init command), as plastron's
 kernel patch 4-rocknix-panel-generic-dsi.patch reads them.
 """
+import hashlib
 import os
 import re
 import subprocess
 import sys
+
+# Panels with no enable wait, known by their init sequence (the sha256 of
+# their I lines, joined by newlines). Panel 4v22, an NV3051D (stock tree
+# rk3326-r36s-panel4-type2-linux.dtb): its table already ends with SLPOUT
+# and 200 ms, then DISPON and 20 ms, as mainline's
+# panel-newvision-nv3051d.c powers this controller up, with nothing after;
+# generic-dsi's own DISPON and SLPOUT after the table do nothing in Display
+# On and Sleep Out mode (New Vision's NV3052C datasheet, V01, p.46 and
+# p.39; the NV3051D's own is not public). On my R36S (board V21) its boot
+# logo shows 0.12 s sooner without the 120 ms. The other panels keep it:
+# none of them was tested.
+NO_ENABLE_WAIT = {
+    '751b6b95703be8be3c7c28f2863391937cd420063a40762441206a23cd35a996': 'panel 4v22',
+}
 
 
 def dts_of(path):
@@ -151,6 +166,10 @@ def main():
     # flags. The stock trees' own delay properties are the BSP driver's, which
     # counts its waits differently, and generic-dsi's would reset for 1 ms.
     delays = (20, 150, 20, 120, 20)
+    init = init_lines(seq)
+    no_enable = NO_ENABLE_WAIT.get(hashlib.sha256('\n'.join(init).encode()).hexdigest())
+    if no_enable:
+        delays = (20, 150, 20, 0, 20)
     fmt = {0: 'rgb888', 1: 'rgb666', 2: 'rgb666_packed', 3: 'rgb565'}.get(one(props, 'dsi,format', 0), 'rgb888')
     lines = ['G size=%d,%d delays=%s format=%s lanes=%d flags=0x%x' % (
         width, height, ','.join(str(d) for d in delays), fmt, one(props, 'dsi,lanes', 4),
@@ -164,10 +183,12 @@ def main():
     modes = [(None, None, t)]
     lines.append('M clock=%d horizontal=%s vertical=%s default=1' % (
         t['clock'], ','.join(map(str, t['h'])), ','.join(map(str, t['v']))))
-    lines += init_lines(seq)
+    lines += init
     dts = ['/dts-v1/;', '/plugin/;', '',
-           '/* An R36S panel, from %s, by plastron/scripts/r36s-panel.py */' % os.path.basename(src),
-           '&internal_display {', '\tcompatible = "rocknix,generic-dsi";',
+           '/* An R36S panel, from %s, by plastron/scripts/r36s-panel.py */' % os.path.basename(src)]
+    if no_enable:
+        dts.append('/* %s: no enable wait (NO_ENABLE_WAIT in r36s-panel.py says why) */' % no_enable)
+    dts += ['&internal_display {', '\tcompatible = "rocknix,generic-dsi";',
            '\tpanel_description =']
     dts += ['\t\t"%s"%s' % (l, ',' if k < len(lines) - 1 else ';') for k, l in enumerate(lines)]
     dts += ['};', '']

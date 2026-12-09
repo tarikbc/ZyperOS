@@ -21,7 +21,23 @@
  * off (the panel's preferred mode); QEMU's display (XRGB8888 frames; and with
  * no frame to learn from, ARGB8888 refused and XRGB8888 used); a Diatom that
  * never lets go (refused on the bound, EBUSY, a bounded number of tries); the
- * per-frame try (one ask, no wait); no master; no display. */
+ * per-frame try (one ask, no wait); no master; no display.
+ *
+ * And the boot splash, played by the stand-in as plastron's splash.c is to
+ * the kernel: master from the start, let go a given time after it is told to
+ * stop (or never), and Diatom as a third file asking for master as its first
+ * frame does. The cases: a start to the home (the launcher's first frame
+ * tells it, master given once it lets go, a game after that never tells it
+ * again); a start straight back into a game, the display let go for the game
+ * before any frame (the splash told and waited for, master dropped, the
+ * game's first ask given; the wait's own release while the game plays asking
+ * nothing; the in-game menu's first frame after PAUSED telling nothing and
+ * waiting for nothing); the old way, for the record (master dropped alone,
+ * the splash playing on, every frame of the game refused); a splash that
+ * never lets go (refused on the bound, told once, the next release at once);
+ * the port menu (nothing told); no display. Then the device file the R36S
+ * and the Pixel 2 build (src/device/pixel2.c, which src/device/r36s.c
+ * includes) is read for its two hooks going through these. */
 #include "../src/displayback.h"
 
 #include <errno.h>
@@ -32,6 +48,7 @@
 /* include/uapi/drm/drm.h's numbers on Linux, as the kernel's headers give
  * them (printed from plastron's SDK, 2026-11-14) */
 #define LINUX_SET_MASTER     0x641Eul
+#define LINUX_DROP_MASTER    0x641Ful
 #define LINUX_GETRESOURCES   0xC04064A0ul
 #define LINUX_GETCRTC        0xC06864A1ul
 #define LINUX_SETCRTC        0xC06864A2ul
@@ -83,7 +100,7 @@ struct create_dumb {
 
 /* ---- the stand-in clock ---------------------------------------------------- */
 
-static unsigned now, sleeps, slept[64];
+static unsigned now, sleeps, slept[64], long_sleeps;
 
 static unsigned fake_now(void) { return now; }
 
@@ -91,6 +108,7 @@ static void fake_sleep(unsigned ms)
 {
 	if (sleeps < sizeof slept / sizeof slept[0]) slept[sleeps] = ms;
 	sleeps++;
+	if (ms > 1) long_sleeps++;
 	now += ms;
 }
 
@@ -116,8 +134,9 @@ static const struct modeinfo BIGGER = {
 
 #define US 1          /* master: this process */
 #define DIATOM 2      /* master: Diatom's file */
+#define SPLASH 3      /* master: the boot splash's file */
 
-static int master;               /* 0 free, US, DIATOM */
+static int master;               /* 0 free, US, DIATOM, SPLASH */
 static long diatom_closes_at;    /* when Diatom's file closes; -1 never */
 static int close_turns_crtc_off; /* the kernel turns the CRTC off at that close */
 static int encoder_lit;          /* the DSI encoder shows CRTC_BIG */
@@ -152,15 +171,52 @@ static void diatom_maybe_closes(void)
 	master = 0;
 }
 
+/* The boot splash: told to stop (its SIGUSR1) at splash_told_at, it lets go
+ * of master splash_lets_go ms later, after the frame and the flip under way;
+ * -1 never. Told any number of times, it stops once. */
+static long splash_told_at, splash_lets_go;
+static int tells, drops;
+
+static void fake_tell(void)
+{
+	tells++;
+	if (splash_told_at < 0) splash_told_at = (long)now;
+}
+
+static void splash_maybe_lets_go(void)
+{
+	if (master == SPLASH && splash_told_at >= 0 && splash_lets_go >= 0 &&
+	    (long)now >= splash_told_at + splash_lets_go)
+		master = 0;
+}
+
+/* Diatom's first frame asks for master (diatom/port/pixel2.c, take_display):
+ * 0 given, else the kernel's refusal */
+static int diatom_takes(void)
+{
+	splash_maybe_lets_go();
+	if (master) return EBUSY;
+	master = DIATOM;
+	diatom_closes_at = -1;
+	return 0;
+}
+
 static int fake_ioctl(int fd, unsigned long request, void *arg)
 {
 	(void)fd;
 	diatom_maybe_closes();
+	splash_maybe_lets_go();
 	switch (request) {
 	case LINUX_SET_MASTER:
 		set_master_tries++;
-		if (master == DIATOM) { errno = EBUSY; return -1; }
+		if (master == DIATOM || master == SPLASH) { errno = EBUSY; return -1; }
 		master = US;
+		return 0;
+	case LINUX_DROP_MASTER:
+		/* drm_dropmaster_ioctl: only the master may */
+		if (master != US) { errno = EINVAL; return -1; }
+		drops++;
+		master = 0;
 		return 0;
 	case LINUX_GETRESOURCES: {
 		static const uint32_t crtcs[] = { CRTC_BIG, CRTC_LIT }, conns[] = { CONN_OTHER, CONN_DSI };
@@ -336,6 +392,45 @@ static void game_up(long closes_at, int turns_off)
 	last_set_conn = 0;
 }
 
+/* A start: the splash master and playing, letting go `lets_go` ms after it
+ * is told to stop (-1: never), the launcher not drawn yet, no game */
+static void splash_up(long lets_go)
+{
+	game_up(-1, 0);
+	master = SPLASH;
+	crtc.fb = 0;
+	splash_told_at = -1;
+	splash_lets_go = lets_go;
+	tells = drops = 0;
+	long_sleeps = 0;
+}
+
+/* A source file's text (run from the repository's top, as make runs it), or
+ * an empty one */
+static const char *source(const char *path)
+{
+	static char text[256 * 1024];
+	FILE *f = fopen(path, "r");
+	size_t n = f ? fread(text, 1, sizeof text - 1, f) : 0;
+
+	if (f) fclose(f);
+	text[n] = '\0';
+	return text;
+}
+
+/* A function's text in a source file, from its definition's line to the
+ * first lone "}" after it, or NULL */
+static const char *function_of(const char *path, const char *head)
+{
+	static char fn[16 * 1024];
+	const char *b = strstr(source(path), head), *e = b ? strstr(b, "\n}\n") : NULL;
+
+	if (!e || (size_t)(e - b) >= sizeof fn) return NULL;
+	memcpy(fn, b, (size_t)(e - b));
+	fn[e - b] = '\0';
+	return fn;
+}
+
 static int fails;
 
 #define CHECK(cond, what) do { \
@@ -490,6 +585,116 @@ int main(void)
 	diatom_maybe_closes();
 	r = displayback_relight(3, &p);
 	CHECK(r == -1 && errno == EACCES && crtc.fb == 0, "without master: refused (-1, EACCES), nothing up");
+
+	/* The boot splash. A start to the home: the launcher's first frame tells
+	 * it, and it lets go 12 ms later, after its frame and flip */
+	{
+		displayback_splash s = { 0 };
+
+		splash_up(12);
+		err = 0;
+		waited = displayback_splash_take(&s, 3, fake_tell, 300, &err);
+		CHECK(waited == 12 && master == US && tells == 1 && s.told,
+		      "a start to the home: the first frame tells the splash once, master given as it lets go (12 ms)");
+		CHECK(long_sleeps == 0 && set_master_tries == 13,
+		      "  ...asked for every millisecond, not on a growing wait");
+		set_master_tries = 0;
+		r = displayback_give(&s, 3, fake_tell, 300, &err);
+		CHECK(r == -2 && tells == 1 && set_master_tries == 0 && drops == 1 && master == 0,
+		      "  ...a game after it: master dropped, the splash not told again, nothing waited for");
+		CHECK(diatom_takes() == 0, "  ...and the game's first frame given master");
+		CHECK(unknown == 0, "  ...every request a number Linux knows");
+	}
+
+	/* A start straight back into the game the power went in: the display
+	 * let go for the game before the launcher has drawn anything */
+	{
+		displayback_splash s = { 0 };
+		int busy = 0;
+
+		splash_up(12);
+		err = 0;
+		r = displayback_give(&s, 3, fake_tell, 300, &err);
+		CHECK(r == 12 && tells == 1 && s.told,
+		      "a game before the first frame: the splash told to stop, and waited for until it let go (12 ms)");
+		CHECK(drops == 1 && master == 0, "  ...then master dropped, the display free for the game");
+		CHECK(diatom_takes() == 0 && master == DIATOM,
+		      "  ...so the game's first frame is given master (it was refused, EBUSY, every frame)");
+		set_master_tries = 0;
+		sleeps = 0;
+		r = displayback_give(&s, 3, fake_tell, 300, &err);
+		CHECK(r == -2 && tells == 1 && set_master_tries == 0 && sleeps == 0 && master == DIATOM,
+		      "  ...the wait's own release while the game plays: nothing told, nothing asked, the game's master kept");
+		/* PAUSED: Diatom drops master, the launcher takes it back, and the
+		 * in-game menu is its first frame */
+		master = 0;
+		displayback_master(3, 1000, &err);
+		set_master_tries = 0;
+		sleeps = 0;
+		waited = displayback_splash_take(&s, 3, fake_tell, 300, &err);
+		CHECK(waited == 0 && tells == 1 && master == US && sleeps == 0 && set_master_tries == 1,
+		      "  ...the in-game menu's first frame after PAUSED: nothing told again, master at once");
+
+		/* The old way, for the record: master dropped alone, with the splash
+		 * never told before the game */
+		splash_up(12);
+		for (int frame = 0; frame < 10; frame++, now += 16) busy += diatom_takes() == EBUSY;
+		CHECK(busy == 10 && master == SPLASH && tells == 0,
+		      "the old way (master dropped alone): the splash plays on and every frame of the game is refused");
+		CHECK(unknown == 0, "  ...every request a number Linux knows");
+	}
+
+	/* A splash that never lets go */
+	{
+		displayback_splash s = { 0 };
+
+		splash_up(-1);
+		err = 0;
+		r = displayback_give(&s, 3, fake_tell, 300, &err);
+		CHECK(r == -1 && err == EBUSY && tells == 1 && now - 1000 == 300,
+		      "a splash that never lets go: refused on the bound (300 ms), EBUSY, told once");
+		CHECK(set_master_tries <= 302, "  ...after a bounded number of tries");
+		set_master_tries = 0;
+		sleeps = 0;
+		r = displayback_give(&s, 3, fake_tell, 300, &err);
+		CHECK(r == -2 && tells == 1 && sleeps == 0 && set_master_tries == 0,
+		      "  ...the next release at once: the bound paid once, not at every release");
+	}
+
+	/* The port menu: the splash is a port's loading screen there, and stays */
+	{
+		displayback_splash s = { 0 };
+
+		splash_up(12);
+		r = displayback_give(&s, 3, NULL, 300, &err);
+		CHECK(tells == 0 && r == -1 && master == SPLASH,
+		      "the port menu (nothing to tell): nothing told, its splash kept, refused on the bound");
+	}
+
+	/* No display: the splash still told */
+	{
+		displayback_splash s = { 0 };
+
+		splash_up(12);
+		set_master_tries = 0;
+		r = displayback_give(&s, -1, fake_tell, 300, &err);
+		CHECK(r == 0 && tells == 1 && set_master_tries == 0 && drops == 0,
+		      "no display: the splash told, no request made");
+	}
+
+	/* The device file of the Pixel 2 and the R36S: its two hooks go through
+	 * these, with one splash between them */
+	{
+		const char *f = function_of("src/device/pixel2.c", "\nvoid device_display_release(void)\n{");
+
+		CHECK(f && strstr(f, "displayback_give(&px_splash, drm_fd,"),
+		      "src/device/pixel2.c: device_display_release stops the splash for a game (displayback_give)");
+		f = function_of("src/device/pixel2.c", "\nstatic void take_from_splash(void)\n{");
+		CHECK(f && strstr(f, "displayback_splash_take(&px_splash, drm_fd,"),
+		      "  ...and take_from_splash, the first frame's, through the same splash (displayback_splash_take)");
+		CHECK(strstr(source("src/device/r36s.c"), "\n#include \"pixel2.c\"\n") != NULL,
+		      "  ...and src/device/r36s.c is that file, with the R36S's own lines");
+	}
 
 	/* No display */
 	r = displayback_find(-1, &p);

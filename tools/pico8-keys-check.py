@@ -8,8 +8,9 @@ CTRL-R, Auto Off) is check-pkkeys's and check-portkeys-flow's.
 1. sd/zyperos/PICO-8.sh, its card in a scratch folder and a stand-in
    pico8_64 that writes what it was started with: with no line in /tmp the
    pad's mapping is the one that ships (O on the B cap, X on the A cap); the
-   launcher's line for this pad is taken as it is; a line of another pad, or
-   with characters no mapping has, is not.
+   launcher's line for this pad is taken as it is, the left stick in it
+   too (Left Stick as D-pad); a line of another pad, or with characters no
+   mapping has, is not.
 2. The real launcher (build-native/zyperos, make native) in desk mode's
    dummy window, a card with your PICO-8 on it, hotkeys.PICO8 and map.PICO8
    in its library:
@@ -41,7 +42,14 @@ CTRL-R, Auto Off) is check-pkkeys's and check-portkeys-flow's.
    - the menu opens where the last one over the cart was left (its tab and
      row, src/portmenu.h's PORT_MENU_MEM), and on Game, on Continue, with
      no memory;
-   - over OpenBOR there is no Reset row.
+   - over OpenBOR there is no Reset row;
+   - as the R36S, a handheld with a left stick, each of the pad's lines
+     ends with the left stick (Left Stick as D-pad, src/lstick.h), and
+     with the old MENU > System Off (lstick.dpad), which a cart with no
+     choice of its own keeps, none has it; the Pixel 2's have none;
+   - as the Smart Pro, the same: portkeys's pad's line, and its own pad's
+     (sppad's, where its profile names it), end with the left stick, and
+     with the setting Off none does.
 Every wait in the walks is for an event, never a time or a count of frames
 (tools/deskwalk.py): the panel a key lands on, as desk's `state` says it, a
 setting, a file, the launcher's end. On a runner busy with other checks the
@@ -73,11 +81,25 @@ BSHIPS = (BGUID + SHIPS[len(GUID):].replace('dpup:b10,dpdown:b11,dpleft:b12,dpri
                                             'dpup:b13,dpdown:b14,dpleft:b15,dpright:b16,')
           .replace('crc:d243,', 'crc:ec1e,'))
 BSWAPPED = BSHIPS.replace('a:b1,b:b0,', 'a:b0,b:b1,')
+# The Smart Pro's, sppad's (src/device/smartpro_input.h's SMARTPRO_SDL_PAD):
+# no front keys, so its d-pad from b11
+SGUID = '06002fd7536d6172742050726f204700,Smart Pro Gamepad,'
+SSHIPS = (SGUID + SHIPS[len(GUID):].replace('dpup:b10,dpdown:b11,dpleft:b12,dpright:b13,',
+                                            'dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,')
+          .replace('crc:d243,', 'crc:d72f,'))
+SSWAPPED = SSHIPS.replace('a:b1,b:b0,', 'a:b0,b:b1,')
 # The pad portkeys gives PICO-8 while it holds the joypad (tools/pkvpad.h):
 # its own GUID and name, the same body, no checksum
 VGUID = '06000000595a00000900000001000000,ZyperOS pad for PICO-8,'
 VSHIPS = VGUID + SHIPS[len(GUID):].replace('crc:d243,', '')
 VSWAPPED = VSHIPS.replace('a:b1,b:b0,', 'a:b0,b:b1,')
+# The R36S's pad (src/device/r36s_input.h's R36S_SDL_PAD): its d-pad from
+# b13, after FN and the sticks' clicks, and its A cap BTN_EAST, b1, so O (a)
+# on the B cap is b0; portkeys's pad passes on its codes, so the same there
+RGUID = '19003982010000008811000088010000,r36s_Gamepad,'
+RSHIPS = BSHIPS.replace(BGUID, RGUID).replace('a:b1,b:b0,', 'a:b0,b:b1,').replace('crc:ec1e,', 'crc:8239,')
+RSWAPPED = RSHIPS.replace('a:b0,b:b1,', 'a:b1,b:b0,')
+RVSHIPS = VSWAPPED
 RESET, RESTART = 13, 14
 fails = []
 
@@ -106,6 +128,9 @@ def script(tmp):
     # The pad as each handheld's device.sh exports it (sd/<device>/device.sh)
     PIXEL2 = {'ZYPEROS_SDL_PAD': GUID, 'ZYPEROS_SDL_PAD_CRC': 'd243', 'ZYPEROS_SDL_PAD_DPAD': '10'}
     BRICK = {'ZYPEROS_SDL_PAD': BGUID, 'ZYPEROS_SDL_PAD_CRC': 'ec1e', 'ZYPEROS_SDL_PAD_DPAD': '13'}
+    SMARTPRO = {'ZYPEROS_SDL_PAD': SGUID, 'ZYPEROS_SDL_PAD_CRC': 'd72f', 'ZYPEROS_SDL_PAD_DPAD': '11'}
+    R36S = {'ZYPEROS_SDL_PAD': RGUID, 'ZYPEROS_SDL_PAD_CRC': '8239', 'ZYPEROS_SDL_PAD_DPAD': '13',
+            'ZYPEROS_SDL_PAD_A': '1'}
 
     def run(line, pad=PIXEL2):
         shutil.rmtree(d, ignore_errors=True)
@@ -143,6 +168,12 @@ def script(tmp):
           'the launcher\'s two lines: both taken')
     got, log = run(SWAPPED)
     check(got == SWAPPED + '\n' + VSHIPS, 'the joypad\'s line alone: taken, portkeys\'s pad\'s as it ships')
+    # Left Stick as D-pad (src/lstick.h, src/p8pad.h): the left stick
+    # named in both lines, as the launcher writes them on a handheld with one
+    STICK = 'leftx:a0,lefty:a1,'
+    got, log = run(SWAPPED + STICK + '\n' + VSWAPPED + STICK)
+    check(got == SWAPPED + STICK + '\n' + VSWAPPED + STICK,
+          'the launcher\'s two lines with the left stick in them: both taken as they are')
     got, log = run('030000005e0400008e02000014010000,xbox,a:b0,')
     check(got == SHIPS + '\n' + VSHIPS and 'another pad' in log, 'another pad\'s line: the ones that ship')
     got, log = run(GUID + 'a:b1;reboot,b:b0,')
@@ -156,6 +187,21 @@ def script(tmp):
     got, log = run(SWAPPED, BRICK)
     check(got == BSHIPS + '\n' + VSHIPS and 'another pad' in log,
           'as the Brick, the Pixel 2\'s line: another pad\'s, the ones that ship')
+    # The Smart Pro's (sd/smartpro/device.sh, the Brick's file): sppad's GUID
+    # and checksum, its d-pad from b11
+    got, log = run(None, SMARTPRO)
+    check(got == SSHIPS + '\n' + VSHIPS, f'as the Smart Pro, no lines in /tmp: its pad\'s line that ships ({got})')
+    got, log = run(SSWAPPED + '\n' + VSWAPPED, SMARTPRO)
+    check(got == SSWAPPED + '\n' + VSWAPPED, 'as the Smart Pro, the launcher\'s two lines: both taken')
+    got, log = run(BSWAPPED, SMARTPRO)
+    check(got == SSHIPS + '\n' + VSHIPS and 'another pad' in log,
+          'as the Smart Pro, the Brick\'s line: another pad\'s, the ones that ship')
+    # The R36S's pad (sd/r36s/device.sh): its A cap b1, so O on its B cap
+    # is a:b0 in both lines, portkeys's pad's too
+    got, log = run(None, R36S)
+    check(got == RSHIPS + '\n' + RVSHIPS, f'as the R36S, no lines in /tmp: O on its B cap (b0) in both ({got})')
+    got, log = run(RSWAPPED + '\n' + VSHIPS, R36S)
+    check(got == RSWAPPED + '\n' + VSHIPS, 'as the R36S, the launcher\'s two lines: both taken')
     # A handheld that names no pad: portkeys's pad's line alone, SDL's own
     # mapping for the joypad, said
     got, log = run(SWAPPED + '\n' + VSWAPPED, {})
@@ -282,8 +328,9 @@ def launcher(tmp):
         check(shots.startswith(f'{card}/Screenshots/PICO-8/') and shots.rsplit('/', 1)[-1].lower().startswith('celeste'),
               f'and where a screenshot goes, the cart by its name ({shots})')
         lock = [flags / f'zyperos-port-lock-{t}.dtov' for t in ('light', 'dark')]
-        check(all(f.exists() and f.read_bytes()[:4] == b'DTOV' for f in lock),
-              'and MENU\'s lock over it, "Locked" in both themes (PORT_LOCK_LIGHT, _DARK)')
+        check(not any(f.exists() for f in lock),
+              'and no picture of MENU\'s lock for portkeys to hold: the lock over it is the launcher\'s '
+              '(--lock, check-port-menu)')
         pad = pad_file.read_text().rstrip('\n') if pad_file.exists() else ''
         check(pad == SWAPPED + '\n' + VSWAPPED,
               f'PICO-8.sh gets the joypad\'s and portkeys\'s pad\'s lines from map.PICO8 ({pad})')
@@ -305,6 +352,68 @@ def launcher(tmp):
         pops = [flags / f'zyperos-port-shader-{n}-{t}.dtov' for n in names for t in ('light', 'dark')]
         check(all(dtov_slot(f) is not None for f in pops),
               'Next Shader has a key: "Shader / <name>" for each of PICO-8\'s shaders, in both themes')
+
+        # Left Stick as D-pad (src/lstick.h): on a handheld with a left
+        # stick, each of the launcher's lines names it, as it ships, and with
+        # the old MENU > System Off (lstick.dpad "off", kept by a cart with no
+        # choice of its own) not; on the Pixel 2, above, none does (it has no
+        # stick)
+        def opened(name, args):
+            w = start(name, args)
+            dw.until(lambda: w.sock.exists() and w.state().get('ok'))
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.settimeout(dw.CEILING)
+            s.connect(str(cdir / 'ctl.sock'))
+            s.sendall(f'open\tpath={cart}\n'.encode())
+            said = s.makefile().readline().strip()
+            s.close()
+            ok = said.startswith('ok') and w.ends() == 0
+            return [l for l in pad_file.read_text().splitlines() if l] if ok and pad_file.exists() else None
+
+        pad_file.unlink(missing_ok=True)
+        got = opened('shelf-r36s', ['--device', 'r36s'])
+        vpad = [l for l in got or [] if ',ZyperOS pad for PICO-8,' in l]
+        check(got and vpad and all(l.endswith(',platform:Linux,leftx:a0,lefty:a1,') for l in got),
+              f'on the R36S, as it ships, the left stick ends each line, portkeys\'s pad\'s too ({got})')
+        dev = next(iter(sorted(card.rglob('zyperos.db'))), None)
+        check(dev is not None, 'the handheld\'s own settings')
+        if dev is not None:
+            settings(dev, {'lstick.dpad': 'off'})
+        pad_file.unlink(missing_ok=True)
+        got = opened('shelf-r36s-off', ['--device', 'r36s'])
+        check(got and any(',ZyperOS pad for PICO-8,' in l for l in got) and
+              all(l.endswith(',platform:Linux,') for l in got),
+              f'and Left Stick as D-pad Off: none names it ({got})')
+        if dev is not None:
+            settings(dev, {'lstick.dpad': 'on'})
+        # The Smart Pro: its left stick is sppad's ABS_X and ABS_Y
+        # (SMARTPRO_INPUT), so SDL's a0 and a1 (p8_pad_stick). The stick
+        # ends portkeys's pad's line, and the Smart Pro's own pad's where its
+        # profile names that pad as SDL does (its sdl_pad, which
+        # check-devices holds: sppad's "Smart Pro Gamepad" once the Smart Pro
+        # plays your PICO-8)
+        names = '.sdl_pad' in (ROOT / 'src/device/smartpro_profile.c').read_text()
+
+        def smartpro(name):
+            pad_file.unlink(missing_ok=True)
+            got = opened(name, ['--device', 'smartpro'])
+            own = [l for l in got or [] if l.startswith('06002fd7536d6172742050726f204700,Smart Pro Gamepad,')]
+            vpad = [l for l in got or [] if ',ZyperOS pad for PICO-8,' in l]
+            ok = bool(got) and len(vpad) == 1 and len(own) == (1 if names else 0) and len(got) == len(own) + 1
+            return got, ok
+
+        whose = 'portkeys\'s pad\'s line and its own pad\'s' if names else 'portkeys\'s pad\'s line'
+        got, ok = smartpro('shelf-smartpro')
+        check(ok and all(l.endswith(',platform:Linux,leftx:a0,lefty:a1,') for l in got),
+              f'on the Smart Pro, as it ships, the left stick ends {whose} ({got})')
+        if dev is not None:
+            settings(dev, {'lstick.dpad': 'off'})
+        got, ok = smartpro('shelf-smartpro-off')
+        check(ok and all(l.endswith(',platform:Linux,') for l in got),
+              f'and Left Stick as D-pad Off: neither names it ({got})' if names else
+              f'and Left Stick as D-pad Off: it does not name it ({got})')
+        if dev is not None:
+            settings(dev, {'lstick.dpad': 'on'})
 
         print('the in-game menu over it, Reset:')
         w = start('menu', ['--port-menu', 'PICO8', cart])

@@ -264,9 +264,8 @@ def main():
     # PREMAP: the cores are mapped when the launcher says it has drawn, not
     # the moment Diatom listens, so the mapping doesn't read the card beside
     # the launcher's own start. An empty cores folder is enough: what is
-    # checked is when the mapping runs, which its log line says. The five
-    # second fallback for a launcher that never sends it is not waited out
-    # here, to keep this a second long.
+    # checked is when the mapping runs, which its log line says. Which cores
+    # it maps (only those PREMAP names) is test/premap.py's.
     with tempfile.TemporaryDirectory() as cores, \
          tempfile.TemporaryFile() as err:
         def mapped():
@@ -276,7 +275,7 @@ def main():
             d.line("READY")
             time.sleep(0.3)
             ck(not mapped(), "the cores wait for the launcher's PREMAP")
-            d.send("PREMAP")
+            d.send("PREMAP\tcores=fceumm")
             deadline = time.time() + 30
             while not mapped() and time.time() < deadline:
                 time.sleep(0.02)

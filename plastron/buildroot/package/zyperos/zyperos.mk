@@ -61,7 +61,8 @@ define ZYPEROS_BUILD_CMDS
 		device-programs
 endef
 #
-# device-programs is the launcher, MP4 and the device's helpers
+# device-programs is the launcher, MP4, cableid (every device's, below) and
+# the device's helpers
 # (mk/cross.mk, config/device/<id>.mk's ZYDEV_HELPERS): on the Brick btplayer
 # (tools/btplayer.c, a headset's keys and volume for MP4), zyhome
 # (MENU+START home), p2d, portkeys and p8fx.so; on the Pixel 2
@@ -101,8 +102,18 @@ define ZYPEROS_INSTALL_TARGET_CMDS
 		VENDOR_DIR=/zyperos-vendor \
 		sh $(@D)/mk/payload.sh
 	$(ZYPEROS_INSTALL_SYSTEM)
+	$(ZYPEROS_INSTALL_CABLEID)
 	$(if $(filter update,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_UPDATE))
 	$(if $(filter sppad,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_SPPAD))
+endef
+
+# This handheld's own place on its USB cable's network (ZyperOS's
+# tools/cableid.c and src/cableid.h): the board's gadget script (board/px2's
+# S40usbgadget, board/brick's usbgadget) runs it at boot for usb0's MAC
+# addresses, Developer Mode's address and the cable's udhcpd file, before
+# ZyperOS could bind anything, so it is part of the system on every device
+define ZYPEROS_INSTALL_CABLEID
+	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/cableid $(TARGET_DIR)/usr/lib/zyperos/cableid
 endef
 
 # The TrimUI Smart Pro's gamepad reader (ZyperOS's tools/sppad.c): every
@@ -117,14 +128,19 @@ endef
 # log and the launcher: its version, whether System Update is on it, its
 # device, then its card as ZyperOS states it (config/device/<id>.system: the
 # partition table and the partitions by number) and what the image has of
-# the programs the launcher asks about (plat_system_has).
+# the programs the launcher asks about (plat_system_has). usbdrive-hold: its
+# usbdrive built with its board's own facts (package/usbdrive's
+# USBDRIVE_FACTS), the R36S's, which hold a port that is a host by default
+# after the launcher and read its cable's end from the bus (hostport.h); an
+# image from before it has a usbdrive with another handheld's facts, which
+# File Transfer's Flash Drive key is never offered with.
 define ZYPEROS_INSTALL_SYSTEM
 	mkdir -p $(TARGET_DIR)/etc/zyperos
 	printf 'version %s\nupdate %s\ndevice %s\n' "$(ZYPEROS_VERSION_NUMBER)" \
 		"$(if $(filter update,$(ZYDEV_HELPERS)),1,0)" "$(ZYPEROS_DEVICE)" \
 		> $(TARGET_DIR)/etc/zyperos/system
 	cat $(@D)/config/device/$(ZYPEROS_DEVICE).system >> $(TARGET_DIR)/etc/zyperos/system
-	printf 'has%s\n' "$(if $(BR2_PACKAGE_USBDRIVE), usbdrive)$(if $(BR2_PACKAGE_HOSTAPD), hostapd)" \
+	printf 'has%s\n' "$(if $(BR2_PACKAGE_USBDRIVE), usbdrive$(if $(USBDRIVE_FACTS), usbdrive-hold))$(if $(BR2_PACKAGE_HOSTAPD), hostapd)" \
 		>> $(TARGET_DIR)/etc/zyperos/system
 endef
 

@@ -10,12 +10,17 @@
  * switch, no display table, no side lights, no cable network, no radio.
  *
  * Nothing here is reached on the Pixel 2, the R36S, the Brick, the Smart Pro
- * or the host: their platform files define every hook, so the link takes
- * theirs. These are for a handheld being brought up, and keep one answer per
- * hook instead of one copy in each new platform file. */
+ * or the host but plat_stick_gains, which a handheld's sticks file defines
+ * (src/device/build.h, `sticks`) and the Pixel 2 and the Brick have none of,
+ * and plat_cable_way, whose answer is their link on every one of them but
+ * the Brick's (and the Smart Pro's): their platform files define every
+ * other hook, so the link takes theirs.
+ * These are for a handheld being brought up, and keep one answer per hook
+ * instead of one copy in each new platform file. */
 #include "device.h"
 #include "device/hwfacts.h"
 #include "hwreport.h"
+#include "stickcal.h"
 #include "usbpeer.h"
 #include "usbport.h"
 
@@ -34,9 +39,16 @@ PLAT_DEFAULT SDL_Texture *plat_shown(void) { return NULL; }
 /* No pictures of the panel to load */
 PLAT_DEFAULT SDL_Texture *plat_load_screen(const char *path) { (void)path; return NULL; }
 
-/* ---- the sticks: none the driver tunes ---- */
+/* ---- the buttons ---- */
 
-PLAT_DEFAULT bool plat_stick_tuning_here(void) { return false; }
+/* portkeys empties a stopped program's input queues after the menu over it */
+PLAT_DEFAULT void plat_input_alone(void) { }
+
+/* ---- the sticks: none to calibrate ---- */
+
+/* No stick reader: a handheld whose build names no sticks file
+ * (src/device/build.h, `sticks`), the Pixel 2's and the Brick's among them */
+PLAT_DEFAULT const struct stickcal_gains *plat_stick_gains(void) { return NULL; }
 
 /* ---- the motor ---- */
 
@@ -82,8 +94,9 @@ PLAT_DEFAULT void plat_charge_limit_set(int pct) { (void)pct; }
 
 /* No radio: everything that needs one is hidden */
 PLAT_DEFAULT bool plat_has_wifi(void) { return false; }
-/* Off is where it already is; on never comes */
-PLAT_DEFAULT bool plat_wifi_radio(bool on) { return !on; }
+/* On never comes; off is where it already is */
+PLAT_DEFAULT int  plat_wifi_radio_on(void) { return -1; }
+PLAT_DEFAULT void plat_wifi_radio_off(void) { }
 
 /* ---- side lights ---- */
 
@@ -100,6 +113,9 @@ PLAT_DEFAULT int plat_boot_theme(const char *text) { (void)text; return 0; }
 
 /* Files move over Wi-Fi: no network over the cable */
 PLAT_DEFAULT bool plat_cable_link(char *addr, size_t n) { (void)addr; (void)n; return false; }
+/* The way is the link: false with no cable network. The Pixel 2 and the
+ * R36S take this one, their link being the port's role. */
+PLAT_DEFAULT bool plat_cable_way(char *addr, size_t n) { return plat_cable_link(addr, n); }
 PLAT_DEFAULT void plat_cable_reconnect(void) { }
 /* The link is not the launcher's to bind, so it keeps its own */
 PLAT_DEFAULT usb_peer plat_usb_peer(void) { return USB_PEER_UNKNOWN; }
@@ -119,6 +135,7 @@ PLAT_DEFAULT bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, s
 	return false;
 }
 PLAT_DEFAULT bool plat_usb_iphone(void) { return false; }
+PLAT_DEFAULT bool plat_usb_handheld(void) { return false; }
 /* No cable address of its own to take off */
 PLAT_DEFAULT void plat_cable_join(bool on) { (void)on; }
 /* A USB device first, as every port was before host_default: its PHY tells

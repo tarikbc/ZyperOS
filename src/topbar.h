@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The top bar, DESIGN.md 11.12: the one header every screen that has one
  * draws, in one layout. The clock at the left end, from x 64, in **action**
- * **text** with tabular digits (2026-11-05: "remove zyperOS from the top left
- * and put the time there instead"); at the right end, ending at x 960, the
+ * **text** with tabular digits (2026-11-05: the time in the top left, where
+ * the ZyperOS wordmark was); at the right end, ending at x 960, the
  * marks (src/status.h) and the battery's words left of the battery - its
  * percentage, or its time left - in **chrome** with tabular digits. One row 24
  * units tall, centered on y 64.
@@ -10,8 +10,8 @@
  * Who draws it: the home and the games shelves, and the menus over them; every
  * screen over a paused game (#40); and every MP4 screen - its shelf, an
  * album's tracks, Now Playing, a video with its controls, and the lock screen
- * over them (2026-11-09: "the same top bar component as the home screen and
- * the in-game menu"). Each in its own theme and with its own colour for the
+ * over them (2026-11-09: the same top bar component as the home screen and
+ * the in-game menu). Each in its own theme and with its own colour for the
  * battery's words: the theme's text-soft, or text over a paused game, where a
  * white frame under scrim.game leaves text-soft at 4.4:1.
  *

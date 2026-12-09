@@ -18,7 +18,7 @@ usr/lib/brick/sincereset 32755
 usr/lib/brick/brick-pad.ko 32754
 usr/share/zoneinfo/posix/UTC 32753
 etc/hostname 32752
-etc/udhcpd.conf 32751
+usr/lib/zyperos/cableid 32751
 usr/lib/brick/backlight 32750
 usr/lib/libSDL2-2.0.so.0.3200.10 32749
 lib/libm.so.6 32748

@@ -5,11 +5,11 @@
   </picture>
 </p>
 
-<h3 align="center">A fast, light firmware for the GKD Pixel 2 and the TrimUI Brick that plays your whole retro library.</h3>
+<h3 align="center">A fast, light OS for retro handhelds that plays your whole library.</h3>
 
 <p align="center">
-  <b>On in about 2 seconds. The stock firmware takes 30 to 40.</b><br>
-  Turn it off mid-game; turn it on, and 2 seconds later you're back where you were.<br>
+  <b>One system for the GKD Pixel 2, the TrimUI Brick, the TrimUI Smart Pro and the R36S.</b><br>
+  Turn it off mid-game; turn it on, and you're back where you were. On the Pixel 2 that takes about 2 seconds, where its stock firmware takes 30 to 40.<br>
   Forty-five systems with their box art, PortMaster ports, RetroAchievements, and your music and videos. Free and open source.
 </p>
 
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://zyperos.com"><b>zyperos.com</b></a> &nbsp;·&nbsp; <a href="#why-zyperos">Why ZyperOS</a> &nbsp;·&nbsp; <a href="#features">Features</a> &nbsp;·&nbsp;
+  <a href="https://zyperos.com"><b>zyperos.com</b></a> &nbsp;·&nbsp; <a href="#why-zyperos">Why ZyperOS</a> &nbsp;·&nbsp; <a href="#the-handhelds">Handhelds</a> &nbsp;·&nbsp; <a href="#features">Features</a> &nbsp;·&nbsp;
   <a href="#supported-systems">Systems</a> &nbsp;·&nbsp; <a href="#try-it-on-your-mac">Try it on a Mac</a> &nbsp;·&nbsp; <a href="docs/guide.md">Guide</a> &nbsp;·&nbsp; <a href="https://discord.gg/Ust8sE22Tm">Discord</a>
 </p>
 
@@ -31,24 +31,29 @@
 
 ## Why ZyperOS
 
+- **One system, whichever handheld.** The same shelves, menus and settings on each one, drawn for its own screen and buttons, and the same folders on the card ([the handhelds](#the-handhelds)).
 - **Your library looks the part.** Every game shows its real box art, found on the handheld itself from libretro, ScreenScraper and SteamGridDB, and a few seconds of video when you rest on it.
-- **On in about 2 seconds.** The stock firmware takes 30 to 40 (my test, on my Pixel 2). Turn it off mid-game, and the next start puts you back where you were, 2 seconds later. Games start the moment you press A.
-- **Plays more, smoothly.** Forty-five systems, the PSP among them, and PortMaster's ports. On my Pixel 2, Super Mario 64 keeps its 30 frames a second, and Mario Kart DS holds 60 in light scenes and drops to about 40 in a busy race.
+- **Quick to start, and back where you were.** Turn it off mid-game, and the next start puts you back in the game. On my Pixel 2 that is about 2 seconds, where the stock firmware takes 30 to 40. Games start the moment you press A.
+- **Plays more, smoothly.** Forty-five systems, the PSP among them, and PortMaster's ports. On my Pixel 2, Super Mario 64 keeps its 30 frames a second, and Mario Kart DS holds 60 in light scenes and drops to about 40 in a busy race. On the Brick and the Smart Pro, the graphics chip draws the Dreamcast, the Nintendo 64, the PSP and the Saturn.
 - **No more taking the card out.** Add games, music and saves from any browser over Wi-Fi or the USB cable, and update ZyperOS the same way.
 - **Made to be picked up.** A first start that teaches every button, eight languages, light and dark, and a menu that never makes you wait.
 - **Free and open source,** under GPL-3.0, with nothing locked behind a payment.
 
-## Two handhelds, and two in testing
+## The handhelds
+
+ZyperOS is one system for many handhelds. Each one gets the same launcher and menus, drawn for its own screen and keys, and runs ZyperOS from a microSD card. Today that is four, each with what it has and what it doesn't have yet:
 
 - **GKD Pixel 2:** the handheld ZyperOS began on. It has no Wi-Fi of its own: a USB Wi-Fi adapter gives it Wi-Fi, and the USB cable moves files without one.
-- **TrimUI Brick (TG3040), from 1.0.6:** drawn for its own 1024x768 screen and its keys, with Wi-Fi built in. It runs from its own microSD card and never writes to the Brick's storage: take the card out, and the Brick starts its own system again. From 1.1.1 it has PortMaster's ports, rumble, NES Player 2, the Link Cable, its own hotspot, the charge limit, the side lights on its LEDs and the rest of the Pixel 2's extras; the in-game menu over a port is not there yet ([the list](docs/guide.md#the-trimui-brick)).
-- **TrimUI Smart Pro (TG5040), in testing:** no release carries it yet. Testers on the ZyperOS Discord run test cards, which ZyperOS Installer writes only from an image file you choose, with the Brick's closed files for its graphics and Wi-Fi. The launcher fills its 1280x720 screen in 16:9, both sticks reach your games, and the GPU systems and the old-screen shaders are on it. Ports, NES Player 2, the Link Cable, rumble and its lights are not there yet, and one tester's unit still stops a few seconds after the start.
-- **R36S (RK3326), in testing:** no release carries it yet. Testers run test images; ZyperOS Installer writes one from an image file you choose and asks which board the R36S has (V12, V21, V22, V30 and their kin), for its screen. It needs no closed files; clone boards are not supported. Ports, NES Player 2, the Link Cable, Bluetooth, rumble and the headphone jack are not there yet, and USB Wi-Fi adapters do not work on it yet.
+- **TrimUI Brick (TG3040), from 1.0.6:** drawn for its own 1024x768 screen and its keys, with Wi-Fi built in. It runs from its own microSD card and never writes to the Brick's storage: take the card out, and the Brick starts its own system again. From 1.1.1 it has PortMaster's ports with the in-game menu over them, rumble, NES Player 2, the Link Cable over Wi-Fi, its own hotspot, the charge limit, the side lights on its LEDs and the rest of the Pixel 2's extras ([the list](docs/guide.md#the-trimui-brick)). Not on it yet: a phone's USB tethering, and the Link Cable over a USB cable.
+- **TrimUI Smart Pro (TG5040), from 1.1.1:** the Brick's system on TrimUI's wide handheld, from its own microSD card. ZyperOS Installer writes it, with the Brick's closed files for its graphics and Wi-Fi. The launcher fills its 1280x720 screen in 16:9, both sticks reach your games, and the GPU systems and the old-screen shaders are on it. It has PortMaster's ports with the in-game menu over them, OpenBOR and your own PICO-8, rumble, NES Player 2, the Link Cable over Wi-Fi, the side lights on its LEDs and Left Stick as D-pad ([the list](docs/guide.md#the-trimui-smart-pro)).
+- **R36S (RK3326), from 1.1.1:** the Pixel 2's chip in a cheap vertical handheld with two sticks, from the card in its first slot. ZyperOS Installer writes it and asks which board the R36S has (V12, V21, V22, V30 and their kin), for its screen; it needs no closed files, and clone boards are not supported. It has PortMaster's ports with the in-game menu over them, OpenBOR and your own PICO-8, the old-screen shaders, NES Player 2 on a friend's phone, the Link Cable with a Pixel 2 over one USB-C cable, and its one light in Side Lights. A USB Wi-Fi adapter in its OTG port gives it Wi-Fi and its own hotspot. Its port cannot tell a computer is there, so File Transfer, Player 2 and SSH over the USB cable start from **USB File Transfer**, opened before the cable goes in; a phone's USB tethering is there, but not tried on one yet. It has no Bluetooth, no rumble motor and no Wi-Fi of its own, and it charges from its DC port, so no charge limit ([the list](docs/guide.md#the-r36s)).
+
+Have another handheld? Work on more of them happens with their owners in [the Discord](https://discord.gg/Ust8sE22Tm)'s device channels.
 
 ## Install in three steps
 
 1. **Download ZyperOS Installer** for macOS, Windows or Linux from [the latest release](https://github.com/tarikbc/ZyperOS/releases/latest).
-2. **Write the card.** Put the microSD card in the computer, pick the GKD Pixel 2 or the TrimUI Brick, the latest release and the card, and choose **Fresh install**.
+2. **Write the card.** Put the microSD card in the computer. The installer asks one thing at a time: pick the GKD Pixel 2, the TrimUI Brick, the TrimUI Smart Pro or the R36S (and the R36S's board), then the card, then **Erase and install**.
 3. **Play.** Put the card in the handheld and turn it on. The first start sets the card up in about a minute, then shows you each button.
 
 Then add games over Wi-Fi, the USB cable or the card itself. [The guide](docs/guide.md#installing) covers the card image, updates and the Wi-Fi adapter.
@@ -81,7 +86,7 @@ Questions, ideas, or want to help build it? Come say hi on [the ZyperOS Discord]
 Each line has its details in [the guide](docs/guide.md).
 
 - **Forty-five systems,** from the Atari 2600 and the SG-1000 to the PSP, Dreamcast and Saturn, with Arcade, MAME, Doom, ScummVM, PICO-8 and OpenBOR ([the list](#supported-systems)).
-- **Ports:** the Ports shelf installs the official [PortMaster](https://portmaster.games) with one press and runs its games, such as Stardew Valley and Celeste, with ZyperOS's in-game menu over every port (on the Brick from 1.1.1, without that menu yet) ([how](docs/guide.md#portmaster)).
+- **Ports:** the Ports shelf installs the official [PortMaster](https://portmaster.games) with one press and runs its games, such as Stardew Valley and Celeste, with ZyperOS's in-game menu over every port (on the Brick, the Smart Pro and the R36S from 1.1.1) ([how](docs/guide.md#portmaster)).
 - **Your own PICO-8:** add the PICO-8 for Raspberry Pi zip you bought from Lexaloffle with ZyperOS Installer, or copy it to the card, and your PICO-8 plays the carts, with Splore, its online cart browser, first on the PICO-8 shelf, and your hotkeys, Reset and your own buttons over it. ZyperOS never ships or downloads PICO-8; without it, FAKE-08 plays the carts ([how](docs/guide.md#pico-8)).
 - **Nintendo DS your way:** [DSperate](https://github.com/beebono/DSperate) with three screen layouts, a d-pad stylus and a language you pick for each game ([notes](docs/guide.md#nintendo-ds)).
 - **Nintendo 64 and Dreamcast:** ParallelN64 with Glide64 holds Super Mario 64 and Mario Kart 64 at 30 frames a second on my Pixel 2, and flycast2021 runs the Dreamcast ([Dreamcast](docs/guide.md#dreamcast)).
@@ -111,11 +116,11 @@ Each line has its details in [the guide](docs/guide.md).
 - **Coming from Knulli, ROCKNIX, ArkOS or ROGUE OS:** copy their `roms` folders over as they are, with the covers, video snaps, names and favorites their scrapers left ([what ZyperOS reads](docs/guide.md#coming-from-emulationstation)).
 - **Rename or delete a game** on the handheld: its saves, states, cover and play time follow the new name or go with the game. From 1.1.1, arcade sets and ports keep their files and show the name you give them ([Delete Game](docs/guide.md#delete-game)).
 - **Storage, as a phone shows it:** what fills the card by part, by system and by game, with three recommendations for room to clear ([Storage](docs/guide.md#storage)).
-- **Wi-Fi and USB File Transfer:** move games, music, videos, saves and covers from any browser behind a PIN; with no Wi-Fi around the handheld makes its own network, and an upload that loses Wi-Fi goes on where it stopped ([how](docs/guide.md#file-transfer)).
-- **USB that only charges until you say so,** and an Android phone's USB tethering that gives the Pixel 2 the phone's internet ([plugging in](docs/guide.md#plugging-something-in)).
+- **Wi-Fi and USB File Transfer:** move games, music, videos, saves and covers from any browser behind a PIN; with no Wi-Fi around the handheld makes its own network, and an upload that loses Wi-Fi goes on where it stopped (on the R36S, open USB File Transfer before the cable goes in) ([how](docs/guide.md#file-transfer)).
+- **USB that only charges until you say so,** and an Android phone's USB tethering that gives the handheld the phone's internet, on the Pixel 2 and the R36S (not tried on an R36S yet) ([plugging in](docs/guide.md#plugging-something-in)).
 - **System Update** over Wi-Fi or the USB cable: only what changed, signed, with roll back ([how](docs/guide.md#system-update)).
-- **Player 2 on a friend's phone,** in NES games on the Pixel 2, and on the Brick from 1.1.1, with no app and no account ([how](docs/guide.md#player-2)).
-- **Link Cable** (1.1.1): a Game Boy or Game Boy Color game linked with a friend's, to trade and battle, two Pixel 2s over a USB-C cable or over Wi-Fi with adapters, and Bricks over Wi-Fi with each other or with a Pixel 2 ([how](docs/guide.md#link-cable)).
+- **Player 2 on a friend's phone,** in NES games on every handheld (the Brick, the Smart Pro and the R36S from 1.1.1), with no app and no account ([how](docs/guide.md#player-2)).
+- **Link Cable** (1.1.1): a Game Boy or Game Boy Color game linked with a friend's, to trade and battle, two Pixel 2s over a USB-C cable or over Wi-Fi with adapters, Bricks and Smart Pros over Wi-Fi with each other or with a Pixel 2, and a Pixel 2 with an R36S over one USB-C cable ([how](docs/guide.md#link-cable)).
 - **Autosave and resume,** six save slots, quick save and quick load on **SELECT + R1** and **L1**, **Undo Load**, and a **Disc** row for games on more than one disc ([in a game](docs/guide.md#in-a-game)).
 - **Faster and slower** (1.5x, 2x, 3x and, from 1.1.1, Max, as fast as the handheld goes), a **Fast Forward** hotkey that turns your speed on and off (1.1.1), **turbo** buttons and **On-Screen Stats** over the game ([in a game](docs/guide.md#in-a-game)).
 - **Core Settings** (1.1.1): the running core's options in the in-game menu, kept for each system, with the Neo Geo's MVS, AES or UNIBIOS mode ([Core Settings](docs/guide.md#core-settings)).
@@ -123,12 +128,12 @@ Each line has its details in [the guide](docs/guide.md).
 - **Your screenshots on the home:** every shot in a group of its own, OpenBOR's too, newest first, opened on the whole screen ([screenshots](docs/guide.md#screenshots)).
 - **Change what a button does,** for one game or a whole system, two buttons on one game button if you like, a button that turns the d-pad into the stick (each press, or while held) among the choices, with the handheld drawn beside the rows, and every control listed in the game with the handheld's own buttons ([controls](docs/guide.md#controls-and-menus)).
 - **Cheats** from libretro's cheat list or a `.cht` file of your own, on and off per game in the in-game menu; achievements wait while one is on ([cheats](docs/guide.md#cheats)).
-- **Rumble** on the Pixel 2 and the TrimUI Brick for Dreamcast, PlayStation, Game Boy Color and Nintendo 64 games, Off, Low, Medium or Full for every game or one ([rumble](docs/guide.md#rumble)).
-- **Sound your way:** a USB-C headphone adapter on the Pixel 2, Bluetooth headphones on the Brick (a tester has used them), and mono audio for anyone who hears with one ear ([audio](docs/guide.md#audio)).
+- **Rumble** on the Pixel 2, the TrimUI Brick and the Smart Pro for Dreamcast, PlayStation, Game Boy Color and Nintendo 64 games, Off, Low, Medium or Full for every game or one ([rumble](docs/guide.md#rumble)).
+- **Sound your way:** a USB-C headphone adapter on the Pixel 2, the headphone jack on the Smart Pro and the R36S, Bluetooth headphones on the Brick and the Smart Pro (testers have used them), and mono audio for anyone who hears with one ear ([audio](docs/guide.md#audio)).
 - **Louder than the top:** hold VOL+ a second at the top, or press it three more times, for up to +18 dB on quiet films and games, with a limiter; the brightness key lifts a dark picture the same way ([boost](docs/guide.md#past-the-top-the-boost)).
 - **An equalizer for everything you hear:** Bass, Voice, Treble or five bands of your own, one preset for the speaker and one for headphones, heard live as you tune it ([equalizer](docs/guide.md#equalizer)).
 - **MP4 and menu music:** a player for your music, audiobooks and videos that keeps playing behind the shelf and comes back paused where it was after a power-off, its albums as covers, a grid or a list (START turns them), showing a song as its cover, a cassette whose reels turn, a record in the cover's color, or bars that move to the music, and ten free 8-bit tracks, or your own, behind the menus ([MP4](docs/guide.md#mp4)).
-- **The top bar and side lights:** the clock, Wi-Fi and the battery with its time left, and side lights for the battery, volume, transfers and achievements, on the Pixel 2 and, from 1.1.1, on the Brick's LEDs.
+- **The top bar and side lights:** the clock, Wi-Fi and the battery with its time left, and side lights for the battery, volume, transfers and achievements, on the Pixel 2 and, from 1.1.1, on the Brick's and the Smart Pro's LEDs; the R36S's one light shows charging, low battery, transfers and achievements.
 - **Battery care:** a charging screen while it is off, a charge limit of 80, 85 or 90% (both on the Brick from 1.1.1), a warning before it gets hot, a Power Button that asks for a hold, and clocks for each system that save battery ([battery and power](docs/guide.md#battery-and-power)).
 - **A start that says what it does** (1.1.1): what a slow start is doing, a card check after a bad power-off that shows its time, the time left and a bar, and after a restart a **Last Restart** code and a crash report to send ([questions](docs/guide.md#a-start-that-takes-too-long-or-a-restart)).
 - **Play Time,** **Continue** or start from the start, favorites, sorting, a QWERTY keyboard that keeps up with the d-pad, and **MENU + START** for a way out of anything.
@@ -164,7 +169,7 @@ No handheld yet? ZyperOS runs on a Mac in a window drawn as the handheld itself,
 ```sh
 brew install sdl2 sdl2_image sdl2_ttf xz
 git clone https://github.com/tarikbc/ZyperOS && cd ZyperOS
-make desk          # the GKD Pixel 2; make desk-brick for the TrimUI Brick
+make desk          # the GKD Pixel 2; make desk-brick or make desk-r36s for the others
 ```
 
 The first run takes a few minutes: it builds the launcher, Diatom and a NES core, and makes a sample card with a game on each system. The keyboard is the buttons: the arrows for the d-pad, X Z S A for A B X Y, Q W E R for L1 R1 L2 R2, Return for START, Right Shift for SELECT and Esc for MENU. The mouse presses the drawn keys, Option shows each key's letter, and F1 lists the rest. Linux works too ([Building](docs/building.md#work-on-the-ui-without-a-device)).
@@ -203,7 +208,8 @@ To run it on your computer first, see [Try it on your Mac](#try-it-on-your-mac).
 ZyperOS stands on other people's work:
 
 - **Eric Reinsmidt**, for [TortOS](https://github.com/ericreinsmidt/TortOS), [TortOS Installer](https://github.com/ericreinsmidt/TortOS-Installer), [plastron](https://github.com/ericreinsmidt/plastron) and [Diatom](https://github.com/ericreinsmidt/diatom), where ZyperOS's launcher, installer, Linux and emulator started. His code in ZyperOS keeps his copyright and notices.
-- **[ROCKNIX](https://github.com/ROCKNIX/distribution)**, for the RK3326 kernel patches, the Pixel 2 device tree, the U-Boot setup and the DDR clock driver.
+- **[ROCKNIX](https://github.com/ROCKNIX/distribution)**, for the RK3326 kernel patches, the Pixel 2's and the R36S's device trees, the U-Boot setup and the DDR clock driver.
+- **Allwinner**, through **Creality**'s [Sonic Pad SDK](https://github.com/CrealityTech/sonic_pad_os), for the A133's Linux and its drivers, which the TrimUI Brick and the Smart Pro run on, and **[Knulli](https://github.com/knulli-cfw/knulli-linux)**, for the copy of TrimUI's Wi-Fi firmware that ZyperOS Installer puts on their cards.
 - **[PortMaster](https://portmaster.games)**, for the ports and the runtimes they run on.
 - **[plorpOS](https://github.com/thwonp/plorpOS)** by Thwonp, for the DSperate libretro wrapper and the FAKE-08 patches.
 - **congusbongus** (Napping on a Cloud), **Zane Little Music** (Apple Cider, Hush Hamlet), **HydroGene** (Truth), **Spring Spring** (Scheatt), **TAD** (Ice Cave), **John Oestmann** (Starfall Island), **nene** (Leap), **LordZintick** (The Arplands) and **Joth** (Bossa Nova), whose free 8-bit tracks are the menu music a fresh card plays, all given away under CC0 on [OpenGameArt](https://opengameart.org) ([THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)).
@@ -212,7 +218,7 @@ ZyperOS stands on other people's work:
 - **Eclipse Temurin** (OpenJDK) and **DejaVu Sans**, the Java runtime and the font J2ME games run with.
 - **minimp3** by lieff and **stb_vorbis** by Sean Barrett, which decode the menu music.
 - **zadpos**, for [Sharp-Shimmerless](https://github.com/Woohyun-Kang/Sharp-Shimmerless-Shader) and its scanlines and grid (CC0), and **Timothy Lottes**, for his CRT shader, CRTS (public domain), which the Shader row draws with.
-- **Rockchip**, for the firmware that starts the Pixel 2 and runs its memory at full speed.
+- **Rockchip**, for the firmware that starts the Pixel 2 and the R36S and runs their memory at full speed.
 
 ## License
 

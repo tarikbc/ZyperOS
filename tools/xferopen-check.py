@@ -148,7 +148,7 @@ def run(desk, tmp, name, bound, state, carrier, answers, expect, delay=DELAY_MS)
         m = wait_for(logf, r'xfer: opened in (\d+) ms', after=mark)
         opened = int(m.group(1)) if m else None
         f = wait_for(logf, r"xfer: the page's first frame (\d+) ms after it was asked for \(([^;]*); "
-                           r"drawn by (\d+) ms, its present (\d+) ms\)", after=mark)
+                           r"drawn by (\d+) ms, its present (\d+) ms[;)]", after=mark)
         first = int(f.group(1)) if f else None
         drawn = int(f.group(3)) if f else None
         times.setdefault(name, []).append((opened, drawn, first))
@@ -167,13 +167,19 @@ def run(desk, tmp, name, bound, state, carrier, answers, expect, delay=DELAY_MS)
             check(f is not None and f.group(2) == 'the loading bar', f'{name}: the loading bar while the link comes')
             check('usb: the link to the computer is on' not in text,
                   f'{name}: the page up before the bind landed ({DELAY_MS} ms a write)')
-            # B leaves at once, the bind still on its way
+            # B leaves at once, the bind still on its way: the frame after
+            # the press (desk's latency is answered as it is presented) comes
+            # before the bind lands, DELAY_MS after it was asked for. Not a
+            # time of this computer's: a loaded runner's next frame came
+            # 896 ms after the press, the bind still 2 s away.
             mark2 = len(logf.read_text(errors='replace'))
             lat = ask(sock, 'latency b')
             ms = lat.get('press_to_present_ms')
+            landed = 'usb: the link to the computer is on' in logf.read_text(errors='replace')[mark:]
             c = wait_for(logf, r'xfer: closed', after=mark2, timeout=3)
-            check(c is not None and ms is not None and ms < 500,
-                  f'{name}: B left the page with the bind on its way ({ms} ms to the next frame)')
+            check(c is not None and ms is not None and not landed,
+                  f'{name}: B left the page with the bind on its way (its next frame {ms} ms after the press, '
+                  f'{"after" if landed else "before"} the bind landed)')
             check(wait_for(logf, r'usb: the controller did not answer \(the gadget.s bind', after=mark, timeout=4) is not None,
                   f'{name}: the slow bind said, past 2 s, and the launcher went on')
             check(wait_for(logf, r'usb: the link to the computer is on \(fake\.udc\)', after=mark, timeout=8) is not None,

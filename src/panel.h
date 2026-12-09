@@ -595,6 +595,7 @@ typedef struct {
 	 * cable's (the link is the phone's network, as Wi-Fi's is) */
 	bool        phone;
 	bool        hot_failed, ssh_shown;
+	bool        hot_up;         /* the hotspot came up: a failure after is its stop, not its start */
 	bool        services;       /* the cable's SSH and name, once usb0 has its address */
 	bool        drawn;          /* the page's first frame is up: the cable's services may start */
 	bool        rescan_due;     /* ended behind the shelf with the shelf changed */
@@ -613,8 +614,9 @@ typedef struct {
 	 * signed in. The screen is the way in until then and its news after,
 	 * and stays the news when they leave (DESIGN.md 11.35) */
 	bool        met;
-	/* The cable's loading bar (xs_load_step): its fill as drawn, 0..1, and
-	 * the moment it last moved */
+	/* The loading bar, the cable's (xs_load_step) or the hotspot's while it
+	 * starts (xs_hot_load_step): its fill as drawn, 0..1, and the moment it
+	 * last moved */
 	float       load_k;
 	unsigned    load_ms;
 	unsigned    sense_at;
@@ -679,8 +681,8 @@ bool xs_before_game(app *a);
 #define AUTO_OFF_COUNT ((int)(sizeof AUTO_OFF / sizeof AUTO_OFF[0]))
 #define CHARGE_LIMITS_COUNT ((int)(sizeof CHARGE_LIMITS / sizeof CHARGE_LIMITS[0]))
 /* MENU > Battery Icon: the corner's battery as the mark alone ("bars", the
- * default), with its charge written beside it ("percentage"), my ask of
- * 2026-11-05, or with the time left written there ("time"), my ask of
+ * default), with its charge written beside it ("percentage"), since
+ * 2026-11-05, or with the time left written there ("time"), since
  * 2026-11-07. Read with the clock's setting; draw_topbar writes the text.
  * The time left is the estimate in src/battery_eta.h off the cable and the
  * time to full (or to the charge limit) on it, from the gauge's charge and

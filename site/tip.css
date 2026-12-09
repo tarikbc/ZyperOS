@@ -22,7 +22,7 @@
 .tip-art-strip img { width: 98px; height: 98px; image-rendering: pixelated; }
 .tip-art-strip img:nth-child(2) { transform: translateY(28px); }
 .tip-sticker { position: absolute; right: 0; bottom: 30px; display: flex; align-items: center; gap: 8px; padding: 12px 16px 12px 4px; background: var(--surface); border: 1px solid var(--edge); border-radius: 14px; transform: rotate(7deg); box-shadow: 0 6px 9px -8px rgb(0 0 0 / .25); }
-.tip-sticker > img { width: 56px; height: 56px; }
+.tip-sticker > img { width: 60px; height: 58px; }
 .tip-sticker > span { font-size: 11px; line-height: 1.6; }
 .tip-card { grid-area: card; margin-top: 7px; padding: 34px; background: var(--surface); border: 1px solid var(--edge); border-radius: 28px; box-shadow: 0 25px 60px -48px rgb(0 0 0 / .4); }
 .tip-card-heart { display: grid; place-items: center; width: 66px; height: 66px; border-radius: 18px; background: var(--ground); margin-bottom: 26px; transform: rotate(-7deg); }
@@ -56,7 +56,7 @@
 .tip-photo figcaption { font-size: 10px; color: #3d403e; text-align: center; margin-top: 15px; }
 .tip-story h2 { font-size: 35px; letter-spacing: -.045em; margin: 0 0 22px; }
 .tip-story p { font-size: 15px; line-height: 1.8; color: var(--text-soft); max-width: 44ch; margin: 0 0 15px; }
-.tip-story-zyper { width: 116px; height: auto; align-self: end; transform: rotate(8deg); }
+.tip-story-zyper { width: 120px; height: auto; align-self: end; transform: rotate(8deg); }
 .tip-text-link { display: inline-flex; align-items: center; gap: 14px; padding-block: 10px; font-size: 13px; font-weight: 600; text-decoration: none; }
 .tip-text-link:hover { text-decoration: underline; }
 .tip-other { display: grid; grid-template-columns: 1.2fr 1fr; gap: 50px; padding-block: 66px; }

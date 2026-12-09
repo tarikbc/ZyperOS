@@ -25,8 +25,8 @@
 # The source is PPSSPP's git tree at the release's commit with its
 # submodules, at the commits the tree records: git checks every object by its
 # hash, so the commit names all of it. The build itself reads nothing from
-# the network. Twelve patches of ours, and mk/core-stamp.sh holds the core to
-# them (each patch says why):
+# the network. Fourteen patches of ours, and mk/core-stamp.sh holds the core
+# to them (each patch says why):
 #   mk/patches/ppsspp-serialize-size.patch  the emulation thread runs again
 #                                           after the core measures a state,
 #                                           and is paused for the state that
@@ -74,6 +74,16 @@
 #                                           joins the loader thread, so the
 #                                           next PSP game starts (it failed
 #                                           an assert in a resident Diatom)
+# and the OpenGL ES 3 calls on the TrimUI Smart Pro and Brick, whose EGL
+# (Imagination's 1.4, for the GE8300) has none of them, so every PSP game
+# crashed at address 0 there:
+#   mk/patches/ppsspp-gl3-frontend-procs.patch
+#                                           the core asks the frontend
+#                                           (hw_render.get_proc_address) for
+#                                           its OpenGL ES 3 calls, not EGL
+#   mk/patches/ppsspp-gl3-fallback.patch    with them missing, an ES 3
+#                                           context is used as ES 2.0 (a fix
+#                                           of PPSSPP's own, backported)
 #
 # In mk/cmake-cores.Dockerfile, Debian bullseye's g++ 10 and CMake.
 # SOURCE_DATE_EPOCH is the release's date: the libpng PPSSPP bundles writes
@@ -94,7 +104,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=${1:-/tmp/zyperos-ppsspp}
 PIN=fa50bb1976065c4f8b1b47af227d367fe9771555   # hrydgard/ppsspp v1.20.4
 EPOCH=1778934711                               # v1.20.4's commit time
-SHA=d53efd2460153c28f0d67e3157f69baecce346a2957dca83a3acebd9bbf0716d
+SHA=8ae353e0c3f005077259b44d388a450834992edfe83f972fb1ac4b4e537cd089
 DATA_SHA=28710ec72df453e824376c055b49d33197bb91bf4245c7c2fda6b59b287f4b30
 # What the libretro core builds from (OpenXR's SDK and miniupnp for their
 # headers alone: Common/VR and Core/Util/PortManager.h include them on every
@@ -129,6 +139,8 @@ git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-jit-blocks.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-tc-float-bounds.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-frontend-frameskip.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-boot-unload.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-gl3-frontend-procs.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-gl3-fallback.patch"
 
 docker run --rm --platform linux/arm64 -v "$SRC:/src" -e SOURCE_DATE_EPOCH="$EPOCH" \
 	zyperos-cmake-cores bash -c '

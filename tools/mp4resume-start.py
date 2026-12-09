@@ -342,10 +342,9 @@ def main():
         log = start(desk, tmp, card, 'broken', HOME)
         check('mp4: resumed' not in log, 'a broken row: nothing')
 
-        # Mine, 1.1.0-rc.3: "I powered off while having a video playing in
-        # mp4 and running a gbc game and when i clicked select in the menu
-        # after powering on again it didnt show the video playing that video
-        # paused"
+        # Mine, 1.1.0-rc.3: powered off with a video playing in MP4 over a
+        # Game Boy Color game, SELECT in the menu after the power-on did not
+        # show that video, paused
         print('a video playing over a game when the power went:')
         game_left_running(card)
         row(card, f'playing\talbum\t42.0\t{VIDEO}', True)

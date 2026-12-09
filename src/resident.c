@@ -436,9 +436,13 @@ static void (*d_on_hotkey)(const char *key, const char *path);
 
 void plat_resident_on_hotkey(void (*fn)(const char *key, const char *path)) { d_on_hotkey = fn; }
 
-/* What the last PAUSED was for: "reset" or "quit" from a hotkey, "" for
- * MENU's (plat_resident_paused_for) */
-static char d_pause_for[8];
+/* What the last PAUSED was for: "reset" or "quit" from a hotkey, "lock"
+ * from MENU's lock chord, "link" and "linklost" from the Link Cable's holds,
+ * "" for MENU's (plat_resident_paused_for). As long as Diatom's own
+ * (diatom/src/main.c's g_pause_for): at 8 it held "linklost" as "linklos",
+ * which no reason matched, and a pulled cable opened the in-game menu
+ * instead of the Link Lost question. */
+static char d_pause_for[16];
 
 const char *plat_resident_paused_for(void) { return d_pause_for; }
 
@@ -1288,6 +1292,13 @@ static int diatom_wait(void)
 					const char *f = strstr(l, "\tfor=");
 					int fl = f ? (int)strcspn(f + 5, "\t") : 0;
 
+					/* Whole or not at all: a reason cut short reads as
+					 * another one ("linklost" as "link", the other hold) */
+					if (fl >= (int)sizeof d_pause_for) {
+						fprintf(stderr, "resident: PAUSED for=%.*s is longer than %d: taken as MENU's\n",
+						        fl, f + 5, (int)sizeof d_pause_for - 1);
+						fl = 0;
+					}
 					snprintf(d_pause_for, sizeof d_pause_for, "%.*s", fl, f ? f + 5 : "");
 				}
 				d_rumble_asked = strstr(l, "\trumble=1") != NULL;

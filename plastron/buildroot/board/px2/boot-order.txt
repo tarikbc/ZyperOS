@@ -1,0 +1,78 @@
+# What the boot reads from the root, in the order it reads it, for the
+# squashfs's file order (board/zyperos/boot-sort.sh, external.mk): these
+# files first, packed together at the image's front, so they come off the
+# card in a few large reads. The Pixel 2's and the R36S's.
+#
+# A program or a library brings the libraries it loads after it, so they are
+# not listed. "needs" brings the libraries alone of a program the boot runs
+# from the card; "maybe" is a file only some builds have. A * stands for the
+# part of a path that changes with a version (the kernel's, in lib/modules).
+#
+# Not here: what the boot does not read. FFmpeg's libraries were, ahead of
+# the init scripts, and nothing at the boot loads them: MP4's daemon starts
+# the first time MP4 plays (ZyperOS src/mp4c.c), and on my Pixel 2 not one
+# of their pages was in memory 36 s after a start (1.1.1-rc.10).
+
+# init, and the boot animation
+bin/busybox
+etc/inittab
+etc/init.d/splash
+usr/bin/splash
+usr/share/splash/frames.bin
+usr/sbin/hwdog
+
+# The card's games partition, a crash's log, then ZyperOS's start
+etc/fstab
+etc/init.d/datapart
+etc/default/datapart
+usr/sbin/crashlog
+etc/default/crashlog
+etc/zyperos/system
+etc/init.d/zyperos
+
+# launch.sh: the kernel's log into ZyperOS's, then Diatom and the launcher,
+# from the card
+bin/dmesg
+needs usr/share/zyperos/card/ZyperOS/diatom
+needs usr/share/zyperos/card/ZyperOS/zyperos.elf
+
+# The launcher's start: the clock's zone, the sound, then the display, whose
+# driver Mesa's EGL loads
+usr/share/zoneinfo/posix/America/New_York
+usr/share/alsa/alsa.conf
+etc/asound.conf
+usr/share/alsa/cards/aliases.conf
+usr/share/alsa/pcm/default.conf
+usr/share/alsa/pcm/dmix.conf
+usr/share/alsa/pcm/dsnoop.conf
+usr/share/alsa/pcm/hdmi.conf
+usr/share/alsa/ctl/default.conf
+usr/lib/libEGL.so.1
+usr/lib/libgbm.so.1
+usr/lib/gbm/dri_gbm.so
+usr/lib/libGLESv2.so.2
+
+# rcS, beside the launcher's start
+etc/init.d/rcS
+etc/init.d/S01governor
+etc/init.d/S02sysctl
+etc/init.d/S11modules
+etc/modprobe.d/rtl8188eu.conf
+lib/modules/*/modules.dep
+lib/modules/*/modules.alias
+lib/modules/*/modules.builtin
+etc/init.d/S40network
+etc/network/interfaces
+etc/network/if-pre-up.d/wait_iface
+etc/network/if-up.d/wpasupplicant
+etc/hostname
+etc/hosts
+etc/init.d/S40usbgadget
+usr/lib/zyperos/cableid
+usr/sbin/usbrole
+etc/default/usbrole
+usr/sbin/jackswitch
+usr/sbin/gauge
+maybe etc/init.d/S50dropbear
+usr/sbin/dropbear
+etc/init.d/S99bootdone

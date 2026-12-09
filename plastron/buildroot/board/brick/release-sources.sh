@@ -43,6 +43,8 @@ cat > "$OUTPUT/legal-info/PROPRIETARY.txt" <<-EOF
 	  license stated. Package xr829-firmware.
 
 	Both as Creality's Sonic Pad SDK has them (github.com/CrealityTech/
-	sonic_pad_os at 7f37a7f), each checked against the sum plastron's build
-	checks.
+	sonic_pad_os at 7f37a7f), but for fw_xr829.bin, the Wi-Fi firmware
+	TrimUI's own firmware runs (XR_C09.08.52.73), as Knulli carries it
+	(github.com/knulli-cfw/knulli-linux at 7dabcbb), each checked against
+	the sum plastron's build checks.
 	EOF

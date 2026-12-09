@@ -2,8 +2,9 @@
 # Whether the installer's page still wears ZyperOS's design, as the rest of
 # this repository has it: ui/style.css's color block against the one
 # tools/designdef.py writes into res/web/app.css (make design), and the
-# fonts and Zyper marks in ui/ against res/. They are copies because the
-# page is built from ui/ alone (Tauri's frontendDist), on every system.
+# fonts and Zyper marks in ui/ against res/, and the 3D handhelds in ui/3d
+# against site/ (tools/site-3d.py). They are copies because the page is
+# built from ui/ alone (Tauri's frontendDist), on every system.
 set -eu
 cd "$(dirname "$0")/.."
 RES=../res
@@ -24,7 +25,8 @@ elif ! cmp -s "$A" "$B"; then
 	fail=1
 fi
 for pair in "fonts/menu.ttf ui/fonts/menu.ttf" "fonts/title.ttf ui/fonts/title.ttf" "fonts/OFL.txt ui/fonts/OFL.txt" \
-	"web/mark.svg ui/mark.svg" "web/mark-light.svg ui/mark-light.svg" "web/zyper.svg ui/zyper.svg"; do
+	"web/mark.svg ui/mark.svg" "web/mark-light.svg ui/mark-light.svg" "web/zyper.svg ui/zyper.svg" \
+	"web/zyper-wrong.svg ui/zyper-wrong.svg" "web/zyper-land.svg ui/zyper-land.svg"; do
 	set -- $pair
 	if ! cmp -s "$RES/$1" "$2"; then
 		echo "check-design: $2 differs from res/$1: copy it over" >&2
@@ -32,4 +34,7 @@ for pair in "fonts/menu.ttf ui/fonts/menu.ttf" "fonts/title.ttf ui/fonts/title.t
 	fi
 done
 [ $fail = 0 ] && echo "check-design: the installer has ZyperOS's colors, fonts and marks"
+# The site's 3D handhelds in ui/3d (the renderer, the models, their posters
+# and screens, and the list): the site's own files, as they are
+python3 tools/site-3d.py --check || fail=1
 exit $fail

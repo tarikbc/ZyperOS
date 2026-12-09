@@ -24,8 +24,9 @@
 # and its card check: use those when another session may use the device.
 #
 # Needs a development build of plastron (its SSH key in the image), or
-# Developer Mode with a key, and the device at 10.42.0.1 (PX2_HOST: its
-# Wi-Fi address, docs/building.md), on SSH's port 22 (PX2_PORT: a QEMU VM's
+# Developer Mode with a key, and the device on this computer's cable
+# (tools/cable-host: its own address there; PX2_HOST: another, or its Wi-Fi
+# address, docs/building.md), on SSH's port 22 (PX2_PORT: a QEMU VM's
 # forwarded port, tools/qemu-run.sh). A few round trips whatever the number
 # of files, so a deploy over the Pixel's slow Wi-Fi costs the bytes, not the
 # files: the card's checksums of the files DIR has, then the files that
@@ -89,7 +90,8 @@ set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/.." && pwd)
-HOST=${PX2_HOST:-10.42.0.1}
+HOST=${PX2_HOST:-$("$HERE/cable-host" | head -n 1)}
+HOST=${HOST:-zyperos.local}
 PORT=${PX2_PORT:-22}
 KEY=${PX2_KEY:-$HOME/.ssh/zyperos_pixel2}
 SSH_BIN=${PX2_SSH:-ssh}
@@ -121,7 +123,8 @@ OPTS="-o ConnectTimeout=8 -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKn
 SSH="$SSH_BIN $OPTS -p $PORT -i $KEY root@$HOST"
 # Compressed off the cable: over Wi-Fi the radio is what is slow
 Z=-C
-case $HOST in 10.42.0.1 | 127.0.0.1 | localhost) Z= ;; esac
+case $HOST in 127.0.0.1 | localhost) Z= ;; esac
+"$HERE/cable-host" | grep -qxF "$HOST" && Z=
 SCP="$SCP_BIN -O -q -r $Z $OPTS -P $PORT -i $KEY"
 TAB=$(printf '\t')
 

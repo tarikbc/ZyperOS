@@ -3,6 +3,7 @@
 
     tools/update-pack.py --payload DIR --version 0.2.0 --device pixel2 --out OUTDIR
         [--card-extra DIR] [--min-system 0.2.0] [--notes docs/releases/v0.2.0.md]
+        [--kind system [--closed DIR]]
 
 DIR is a payload's ZyperOS folder (mk/payload.sh's, or the one in the system
 image at /usr/share/zyperos/card/ZyperOS). Writes, in OUTDIR:
@@ -22,7 +23,13 @@ folder above DIR): its Licenses/ files and its empty Roms folders go in under
 device's own, res/update/min-system-<device>. --notes takes the release
 notes' first eight bullet points ("- " lines, markdown taken out) as the
 list's "note" lines, which the device shows as What's New: signed with the
-rest.
+rest. --closed, for a system, is the image's own lists of the closed files it
+links to and never carries (plastron's /usr/share/zyperos/closed/*.list on
+the Brick: size, name on the card, SHA-256 and URL a line): each becomes a
+"closed" line, which the device fetches from that URL and checks before it
+switches to the system, when its card lacks it. A list with any is format 2,
+which an updater from before them refuses instead of installing a system
+whose closed files it would never fetch.
 
 Standard library only: it runs on the Mac and in plastron's build container.
 """
@@ -39,6 +46,10 @@ RESERVED = {".files", ".update", ".ready", ".trial", ".staged"}
 # The launcher's own state in its folder, never part of a release
 STATE = {".last", ".playing"}
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$")
+# A closed file's line in the image's list, as update/manifest.c takes it:
+# its name on the card the sum's first 16 digits and a name of its own
+CLOSED_RE = re.compile(r"^([0-9]+) (([0-9a-f]{16})-[A-Za-z0-9._+-]{1,100}) ([0-9a-f]{64}) (https://[!-~]{1,500})$")
+CLOSED_MAX = 16 << 20
 
 
 def path_ok(p):
@@ -101,6 +112,30 @@ def release_notes(path, most=12, longest=500):
     return notes
 
 
+def closed_lines(folder):
+    """The system's closed files, from the image's own lists in `folder`
+    (each *.list): a "closed <sha256> <size> <name> <url>" line each, by name.
+    Every line must be well made, its name its sum's, and no name twice."""
+    out, seen = [], set()
+    lists = sorted(n for n in os.listdir(folder) if n.endswith(".list"))
+    if not lists:
+        sys.exit("update-pack: no lists of closed files in %s" % folder)
+    for n in lists:
+        with open(os.path.join(folder, n), encoding="utf-8") as f:
+            for line in f.read().splitlines():
+                if not line.strip():
+                    continue
+                m = CLOSED_RE.match(line)
+                if not m or not m.group(4).startswith(m.group(3)) or int(m.group(1)) > CLOSED_MAX:
+                    sys.exit("update-pack: %s: not a closed file's line (size, name on the card, "
+                             "SHA-256, https URL): %r" % (n, line))
+                if m.group(2) in seen:
+                    sys.exit("update-pack: %s: %s twice" % (n, m.group(2)))
+                seen.add(m.group(2))
+                out.append((m.group(2), "closed %s %s %s %s" % (m.group(4), m.group(1), m.group(2), m.group(5))))
+    return [l for _, l in sorted(out)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--payload", required=True)
@@ -113,6 +148,7 @@ def main():
     # system: the payload is the system (root.squashfs, boot/Image, boot/<dtb>)
     # for a card with two system slots (docs/updates.md, layer 2)
     ap.add_argument("--kind", choices=("folder", "system"), default="folder")
+    ap.add_argument("--closed")
     a = ap.parse_args()
 
     if not VERSION_RE.match(a.version):
@@ -138,6 +174,12 @@ def main():
             have = f.read().strip()
         if have != a.version:
             sys.exit("update-pack: %s says %s, not %s" % (vfile, have, a.version))
+
+    closed = []
+    if a.closed:
+        if a.kind != "system":
+            sys.exit("update-pack: closed files go with a system, never a folder")
+        closed = closed_lines(a.closed)
 
     entries = []  # (path in the list, file on disk)
     files, empty = walk(a.payload)
@@ -193,7 +235,7 @@ def main():
             offset += len(stored)
 
     head = [
-        "zyperos-update 1",
+        "zyperos-update %d" % (2 if closed else 1),
         "kind " + a.kind,
         "device " + a.device,
         "version " + a.version,
@@ -201,7 +243,7 @@ def main():
         "pack %s %d %s" % (pack_name, offset, whole.hexdigest()),
     ]
     notes = ["note " + t for t in release_notes(a.notes)] if a.notes else []
-    body = head + notes + ["dir " + d for d in sorted(set(dirs))] + lines + ["end %d" % len(lines)]
+    body = head + notes + closed + ["dir " + d for d in sorted(set(dirs))] + lines + ["end %d" % len(lines)]
     unsigned = os.path.join(a.out, "ZyperOS-%s-%s.txt.unsigned" % (a.device, word))
     with open(unsigned, "w", newline="\n") as f:
         f.write("\n".join(body) + "\n")

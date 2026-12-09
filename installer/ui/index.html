@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ZyperOS Installer</title>
 <link rel="stylesheet" href="style.css">
+<!-- three.js for the handheld's model (3d/pixel2.js, the site's renderer),
+     from this folder: the CSP allows nothing else. Tauri hashes this inline
+     map into the CSP's script-src at build time, as it does every inline
+     script. A web view with no import maps or no WebGL shows the posters -->
+<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }</script>
 </head>
 <body>
 <header class="top" data-tauri-drag-region>
@@ -17,35 +22,70 @@
 	<span class="ver" id="ver" data-tauri-drag-region></span>
 </header>
 
-<!-- The choices: device, which ZyperOS, which card, the player's PICO-8, what to do -->
+<!-- Where the player is: each step that applies to the choices made, the one
+     on screen, those done (a click goes back to one) and, past the review,
+     the write (app.js, renderTrack()) -->
+<nav class="track" id="track" aria-label="Steps"><ol id="track-list"></ol></nav>
+
+<!-- The steps, one on screen at a time, each one choice (app.js's FLOW): the
+     handheld, the card, what to do, the R36S's board, which ZyperOS, the
+     extras (the player's PICO-8, PortMaster for use without Wi-Fi), for an
+     erase the systems on the home, and the review that names the card and
+     its size before anything is written -->
+<!-- The step or the write on the left, and the handheld the card is for on
+     the right (the side) -->
+<div class="body">
 <main class="screen" id="main">
-	<section class="group">
-		<h2>Device</h2>
-		<!-- A button a device, from app.js's DEVICES: each this installer's
-		     release carries, each the newest release has a card image for,
-		     and an image file's own device (offered()); the rest stay hidden -->
-		<div class="seg" data-group="device" role="radiogroup" aria-label="Device"></div>
+	<div class="head">
+		<h1 id="step-title"></h1>
+		<p class="lede" id="step-sub"></p>
+	</div>
+
+	<!-- A card a device, from app.js's DEVICES, its picture to scale with
+	     the others (3d/devices.json, the site's list) and its name: each this
+	     installer's release carries, each the newest release has a card image
+	     for, and an image file's own device (offered()); the rest stay hidden.
+	     The chosen one's picture is its model, turning -->
+	<section class="step" data-step="device" hidden>
+		<div class="picks" data-group="device" role="radiogroup" aria-labelledby="step-title"></div>
+	</section>
+
+	<section class="step" data-step="card" hidden>
+		<div class="list" id="cards" role="radiogroup" aria-labelledby="step-title"></div>
+		<div class="empty" id="no-card">
+			<svg viewBox="0 0 32 40" aria-hidden="true"><path d="M5 2h15l9 9v25a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M10 6v7M14 6v7M18 6v7"/></svg>
+			<span><b id="no-card-title">Looking for cards</b><span id="no-card-what">Asking this computer for its removable disks.</span></span>
+		</div>
+	</section>
+
+	<section class="step" data-step="action" hidden>
+		<div class="list" data-group="action" role="radiogroup" aria-labelledby="step-title">
+			<button class="row" data-value="update" role="radio">
+				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5"/></svg></span>
+				<span class="text"><b>Update card</b><span id="update-what">Keeps the games, music and saves.</span></span>
+			</button>
+			<button class="row erase" data-value="fresh" role="radio">
+				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z M12 10v4.5 M12 17v.2"/></svg></span>
+				<span class="text"><b>Erase and install</b><span>Erases everything on the card, then puts ZyperOS on it.</span></span>
+			</button>
+			<!-- A started card only: PICO-8 and PortMaster's file into its
+			     ZYPEROS volume, no system -->
+			<button class="row" data-value="add" role="radio" hidden>
+				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+				<span class="text"><b id="add-title">Add PICO-8</b><span id="add-what">Writes no system. Keeps the rest.</span></span>
+			</button>
+		</div>
 	</section>
 
 	<!-- A device whose board is picked (the R36S): its board, for the panel
-	     its card drives (app.js, renderBoard(); the list is r36s.rs's). The button opens #board-menu,
-	     which floats over the page -->
-	<section class="group" id="board-group" hidden>
-		<h2>Board</h2>
-		<div class="list board">
-			<div class="row pick">
-				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5.5h14v13H5z M8.5 9h3v3h-3z M14 9h1.5 M14 12h1.5 M8.5 15h7 M9 3v2.5 M15 3v2.5 M9 18.5V21 M15 18.5V21"/></svg></span>
-				<span class="text"><b id="board-title">Which board?</b><span id="board-what">The name printed on the board, under the back cover</span></span>
-				<button class="picker" id="board" type="button" aria-haspopup="listbox" aria-expanded="false"
-					aria-controls="board-menu" aria-labelledby="board-title board-value"><span id="board-value"></span><i aria-hidden="true"></i></button>
-			</div>
-		</div>
-		<p class="hint" id="board-hint">If the screen stays black, pick another board and install again.</p>
+	     its card drives (app.js, renderBoards(); the list is r36s.rs's) -->
+	<section class="step" data-step="board" hidden>
+		<div id="boards"></div>
+		<p class="hint">If the screen stays black, pick another board and install again.</p>
 	</section>
 
-	<section class="group">
-		<h2>ZyperOS</h2>
-		<div class="list" data-group="source" role="radiogroup" aria-label="ZyperOS">
+	<section class="step" data-step="source" hidden>
+		<div class="list" data-group="source" role="radiogroup" aria-labelledby="step-title">
 			<button class="row" data-value="release" role="radio">
 				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg></span>
 				<span class="text"><b>Latest release</b><span id="release-what">Looking on GitHub</span></span>
@@ -59,45 +99,85 @@
 		</div>
 	</section>
 
-	<section class="group">
-		<h2>Card</h2>
-		<div class="list" id="cards" role="radiogroup" aria-label="Card"></div>
-		<div class="empty" id="no-card">
+	<section class="step" data-step="extras" hidden>
+		<div class="group">
+			<h2>PICO-8</h2>
+			<!-- Optional: the PICO-8 for Raspberry Pi zip the player bought,
+			     read on this computer and copied to this card only, never
+			     downloaded or kept (app.js, renderPico8()) -->
+			<div class="list pico8">
+				<button class="row" id="pico8-row">
+					<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17H6z M8.5 6.5h7v6h-7z M8.5 16h3"/></svg></span>
+					<span class="text"><b id="pico8-title">Your PICO-8</b><span id="pico8-what">Optional. The PICO-8 for Raspberry Pi zip you bought. You can drop it here.</span></span>
+					<span class="value" id="pico8-value">Choose</span>
+				</button>
+				<button class="x" id="pico8-clear" title="Remove" aria-label="Remove the PICO-8 zip" hidden>&times;</button>
+			</div>
+		</div>
+
+		<!-- A device that runs ports, on an update or Add of a started card:
+		     PortMaster's own full installer, from PortMaster's latest release,
+		     into Roms/Ports/PortMaster-offline, where Install PortMaster on the
+		     Ports shelf takes it with no Wi-Fi (app.js, renderPortMaster();
+		     portmaster.rs). Off until clicked -->
+		<div class="group" id="pm-group" hidden>
+			<h2>PortMaster</h2>
+			<div class="list">
+				<button class="row" id="pm-row" role="switch" aria-checked="false">
+					<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10h16v9.5H4z M4 10l2.5-4.5h11L20 10 M12 5.5V10 M9.5 14h5"/></svg></span>
+					<span class="text"><b id="pm-title">PortMaster for use without Wi-Fi</b><span id="pm-what">Optional. Looking for PortMaster's latest release.</span></span>
+					<span class="value" id="pm-value">Off</span>
+				</button>
+			</div>
+		</div>
+		<!-- A device that runs ports, on a card whose first start is still to
+		     come: what to do for PortMaster then -->
+		<p class="hint" id="pm-later" hidden></p>
+	</section>
+
+	<!-- An erase only: which systems the home shows, all on as they ship,
+	     a box each in the home's order (app.js's SYSTEMS, renderSystems()).
+	     The card's first start sets MENU > Display > Home Systems from it;
+	     nothing is left off the card -->
+	<section class="step" data-step="systems" hidden>
+		<div class="group">
+			<div class="sys-head">
+				<h2 id="sys-systems-title">Systems</h2>
+				<span class="sys-count" id="sys-systems-count"></span>
+				<button class="link" type="button" data-sys="all" aria-label="Turn on every system">All</button>
+				<button class="link" type="button" data-sys="none" aria-label="Turn off every system">None</button>
+			</div>
+			<div class="list sys-list" id="sys-systems" role="group" aria-labelledby="sys-systems-title"></div>
+		</div>
+		<div class="group">
+			<div class="sys-head">
+				<h2 id="sys-apps-title">Engines and apps</h2>
+				<span class="sys-count" id="sys-apps-count"></span>
+				<button class="link" type="button" data-sys="all" aria-label="Turn on every engine and app">All</button>
+				<button class="link" type="button" data-sys="none" aria-label="Turn off every engine and app">None</button>
+			</div>
+			<div class="list sys-list" id="sys-apps" role="group" aria-labelledby="sys-apps-title"></div>
+		</div>
+		<p class="hint">Nothing is left off the card. A system that is off leaves the home, but its games still start from Favorites and Recents. Turn it on again in MENU &gt; Display &gt; Home Systems.</p>
+	</section>
+
+	<!-- Before anything is written: the card by name and size, each choice
+	     with a way back to it, what happens to the card, and for an erase a
+	     box to tick -->
+	<section class="step" data-step="review" hidden>
+		<div class="target">
 			<svg viewBox="0 0 32 40" aria-hidden="true"><path d="M5 2h15l9 9v25a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M10 6v7M14 6v7M18 6v7"/></svg>
-			<span><b id="no-card-title">Looking for cards</b><span id="no-card-what">Asking this computer for its removable disks.</span></span>
+			<span class="text"><b id="review-name"></b><span id="review-detail"></span></span>
+			<span class="size" id="review-size"></span>
 		</div>
-	</section>
-
-	<section class="group">
-		<h2>PICO-8</h2>
-		<!-- Optional: the PICO-8 for Raspberry Pi zip the player bought, read on
-		     this computer and copied to this card only, never downloaded or
-		     kept (app.js, renderPico8()) -->
-		<div class="list pico8">
-			<button class="row" id="pico8-row">
-				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17H6z M8.5 6.5h7v6h-7z M8.5 16h3"/></svg></span>
-				<span class="text"><b id="pico8-title">Your PICO-8</b><span id="pico8-what">Optional. The PICO-8 for Raspberry Pi zip you bought. You can drop it here.</span></span>
-				<span class="value" id="pico8-value">Choose</span>
-			</button>
-			<button class="x" id="pico8-clear" title="Remove" aria-label="Remove the PICO-8 zip" hidden>&times;</button>
+		<div class="list summary" id="summary"></div>
+		<div class="what" id="review-box">
+			<p id="review-what"></p>
+			<label class="check" id="erase-row"><input type="checkbox" id="erase-check"><span id="erase-text"></span></label>
 		</div>
-	</section>
-
-	<section class="group">
-		<h2>What to do</h2>
-		<div class="seg" data-group="action" role="radiogroup" aria-label="What to do">
-			<button class="opt" data-value="update" role="radio"><b>Update</b><span id="update-what">Keeps the games, music and saves.</span></button>
-			<button class="opt" data-value="fresh" role="radio"><b>Fresh install</b><span>Erases the whole card.</span></button>
-			<!-- A started card only: PICO-8 into its ZYPEROS volume, no system -->
-			<button class="opt" data-value="pico8" role="radio" hidden><b>Add PICO-8</b><span id="pico8-add-what">Choose your zip above first.</span></button>
-		</div>
+		<p class="hint" id="review-hint"></p>
 	</section>
 </main>
-
-<footer class="bottom" id="bottom">
-	<p class="note" id="note"></p>
-	<button class="go" id="go" disabled>Install</button>
-</footer>
 
 <!-- The write, and how it ended -->
 <section class="screen center" id="working" hidden>
@@ -106,6 +186,7 @@
 	<ol class="steps" id="steps">
 		<li data-step="get"><i></i><span id="step-get">Download</span></li>
 		<li data-step="pico8" hidden><i></i><span>PICO-8</span></li>
+		<li data-step="portmaster" hidden><i></i><span>PortMaster</span></li>
 		<li data-step="write"><i></i><span>Write</span></li>
 		<li data-step="check"><i></i><span>Read back</span></li>
 		<li data-step="eject"><i></i><span>Eject</span></li>
@@ -117,33 +198,38 @@
 </section>
 
 <section class="screen center" id="finished" hidden>
-	<img class="zyper" id="zyper" src="zyper.svg" alt="">
+	<div class="zyper" id="zyper" aria-hidden="true">
+		<img class="rest" src="zyper.svg" alt="" width="120" height="116">
+		<img class="wrong" src="zyper-wrong.svg" alt="" width="120" height="116">
+		<img class="land" src="zyper-land.svg" alt="" width="120" height="116">
+	</div>
 	<h1 id="finished-title">Done</h1>
 	<p class="lead" id="finished-head"></p>
 	<p class="detail" id="finished-what"></p>
 	<button class="go" id="finished-back">Done</button>
 </section>
 
-<!-- One more step before anything is written: the card, by name and size -->
-<div class="scrim" id="confirm" hidden>
-	<div class="panel" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-		<h3 id="confirm-title">Erase this card?</h3>
-		<div class="target">
-			<svg viewBox="0 0 32 40" aria-hidden="true"><path d="M5 2h15l9 9v25a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M10 6v7M14 6v7M18 6v7"/></svg>
-			<span class="text"><b id="confirm-name"></b><span id="confirm-detail"></span></span>
-			<span class="size" id="confirm-size"></span>
-		</div>
-		<p id="confirm-what"></p>
-		<label class="check" id="confirm-check-row"><input type="checkbox" id="confirm-check"><span id="confirm-check-text"></span></label>
-		<div class="buttons">
-			<button id="confirm-back">Cancel</button>
-			<button class="go" id="confirm-go">Erase and install</button>
-		</div>
+<!-- The handheld the card is for, as zyperos.com shows it (app.js,
+     renderSide()), once one is chosen: on the Handheld step, large; on every
+     step after it and through the write, small; turning slowly either way.
+     Its poster until its model draws, and in place of the model when the web
+     view can't draw it -->
+<aside class="side" id="side" aria-label="Handheld">
+	<div class="stage" id="stage">
+		<span class="device" id="model" hidden>
+			<img class="device-poster" id="model-poster" alt="" draggable="false">
+			<canvas id="model-canvas" role="img"></canvas>
+		</span>
 	</div>
+	<p class="side-name"><span id="side-name"></span><span class="side-test" id="side-test" hidden>In testing</span></p>
+</aside>
 </div>
 
-<!-- The board menu, over everything on the main screen (app.js, openBoardMenu()) -->
-<div class="menu" id="board-menu" role="listbox" tabindex="-1" aria-labelledby="board-title" hidden></div>
+<footer class="bottom" id="bottom">
+	<button id="back">Back</button>
+	<p class="note" id="note" aria-live="polite"></p>
+	<button class="go" id="next" disabled>Next</button>
+</footer>
 
 <div class="drop" id="drop" hidden><span id="drop-what">Drop the card image to use it</span></div>
 

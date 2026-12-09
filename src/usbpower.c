@@ -10,17 +10,29 @@
 #include <string.h>
 #include <unistd.h>
 
+/* fed='s word (usbpower.h); one this launcher does not know is untold, so a
+ * newer usbrole's word never stops the question */
+static int fed_of(const char *w)
+{
+	/* in USBPOWER_FED_* order */
+	static const char *const words[] = { "-", "no", "wait", "computer", "handheld" };
+
+	for (int i = 0; i < (int)(sizeof words / sizeof words[0]); i++)
+		if (!strcmp(w, words[i])) return i;
+	return USBPOWER_FED_UNTOLD;
+}
+
 bool usbpower_parse(const char *text, usb_power *o)
 {
-	char role[16] = "";
+	char role[16] = "", fed[16] = "-";
 	int ask = 0, computer = 0, automatic = 0, paused = 0, got;
 
 	memset(o, 0, sizeof *o);
 	if (!text)
 		return false;
-	got = sscanf(text, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%15s auto=%d paused=%d",
-	             &o->plug, &ask, &o->pin, &o->vbus, &computer, role, &automatic, &paused);
-	if (got != 7 && got != 8)
+	got = sscanf(text, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%15s auto=%d paused=%d fed=%15s",
+	             &o->plug, &ask, &o->pin, &o->vbus, &computer, role, &automatic, &paused, fed);
+	if (got < 7 || got > 9)
 		return false;
 	if (strcmp(role, "host") && strcmp(role, "device"))
 		return false;
@@ -29,6 +41,7 @@ bool usbpower_parse(const char *text, usb_power *o)
 	o->automatic = automatic == 1;
 	o->paused = paused == 1;
 	o->host = !strcmp(role, "host");
+	o->fed = fed_of(fed);
 	o->known = true;
 	return true;
 }

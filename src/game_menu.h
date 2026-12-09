@@ -381,10 +381,9 @@ int gm_disc_step(int disc, int discs, int d);
  * Over a program of its own (u->port: your PICO-8, OpenBOR, a port,
  * PortMaster, the standalone Flycast) the same tabs, the rows the stopped
  * program can answer to in a game's places, and no Achievements tab
- * (gm_tab_count), as none earns any (1.1.0-rc.8, mine: "why pico 8 menu has
- * no tabs? we should use the same component as in other systems", "openbor
- * is also missing the menu as we have in other systems", "yeah have the
- * same menu in ports as well"):
+ * (gm_tab_count), as none earns any (1.1.0-rc.8, mine: PICO-8's menu had
+ * no tabs, OpenBOR's lacked the menu other systems have, and the ports get
+ * the same menu too):
  *   Game      Continue (Keep Waiting while it starts), Reset (your PICO-8
  *             once it has drawn: u->port_reset), Quit
  *   Display   your PICO-8's picture rows (u->port_display): Display, Border

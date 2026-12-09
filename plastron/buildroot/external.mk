@@ -82,16 +82,55 @@ ifeq ($(BR2_PACKAGE_PVR_GE8300),y)
 SDL2_CONF_OPTS += --enable-video-pvrfb
 endif
 
-# The squashfs root with the boot's files first, in the order it reads them
-# (each board's squashfs-sort.txt), packed together at the image's front so
-# they come off the card in a few large reads. Here, as Buildroot's squashfs
-# options have no sort list (its compression options follow the compressor
-# and can't be set), and this file is read after fs/*.mk. The Brick is told
-# apart by its rootswitch, the GKD Pixel 2 by its usbrole
+# The squashfs root with the boot's files first, in the order it reads them,
+# packed together at the image's front so they come off the card in a few
+# large reads. Here, as Buildroot's squashfs options have no sort list (its
+# compression options follow the compressor and can't be set), and this file
+# is read after fs/*.mk. The Brick is told apart by its rootswitch, and its
+# list is written out (board/brick/squashfs-sort.txt). The GKD Pixel 2 and
+# the R36S, told apart by their usbrole, have theirs made as the image is
+# packed, from the image itself: board/px2/boot-order.txt with the libraries
+# each program loads (board/zyperos/boot-sort.sh), so a library's new
+# version or a new library is in it without anyone writing it in. The base
+# system alone (make base) has none of ZyperOS's files, and takes what it has.
 ifeq ($(BR2_PACKAGE_BRICK_ROOTSWITCH),y)
 ROOTFS_SQUASHFS_ARGS += -sort $(BR2_EXTERNAL_PX2_PATH)/board/brick/squashfs-sort.txt
 else ifeq ($(BR2_PACKAGE_USBROLE),y)
-ROOTFS_SQUASHFS_ARGS += -sort $(BR2_EXTERNAL_PX2_PATH)/board/px2/squashfs-sort.txt
+PX2_BOOT_SORT = $(FS_DIR)/squashfs-boot-sort.txt
+define PX2_BOOT_SORT_MAKE
+	sh $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/boot-sort.sh $(TARGET_DIR) \
+		$(BR2_EXTERNAL_PX2_PATH)/board/px2/boot-order.txt $(TARGET_READELF) \
+		$(if $(BR2_PACKAGE_ZYPEROS),,skip-missing) > $(PX2_BOOT_SORT)
+endef
+ROOTFS_SQUASHFS_PRE_GEN_HOOKS += PX2_BOOT_SORT_MAKE
+ROOTFS_SQUASHFS_ARGS += -sort $(PX2_BOOT_SORT)
+# ZyperOS on the Pixel 2 also reads those files ahead, in that order, from
+# the start's first moment (board/px2/boot-read.sh says why). Not on the
+# R36S, whose start is not measured with it.
+ifeq ($(PLASTRON_DEVICE)$(BR2_PACKAGE_ZYPEROS),pixel2y)
+define PX2_BOOT_READ_MAKE
+	sh $(BR2_EXTERNAL_PX2_PATH)/board/px2/boot-read.sh $(TARGET_DIR) $(PX2_BOOT_SORT)
+endef
+ROOTFS_SQUASHFS_PRE_GEN_HOOKS += PX2_BOOT_READ_MAKE
+endif
+endif
+
+# SQLite links its library against readline and ncurses, which only its
+# sqlite3 shell uses: Buildroot's sqlite.mk passes -lreadline -lncurses as
+# the whole build's LDFLAGS where both are selected (bash selects them, for
+# ports), and its configure puts those into libsqlite3.so's link too. So
+# every program with a database, the launcher first, loaded 0.7 MB of
+# libraries it never calls at each start (libsqlite3.so's NEEDED,
+# 1.1.1-rc.10). SQLite's own configure keeps readline to the shell
+# (--with-readline-ldflags), so the flags go there instead. The Pixel 2's
+# and the R36S's.
+ifeq ($(BR2_PACKAGE_USBROLE)$(BR2_PACKAGE_SQLITE)$(BR2_PACKAGE_NCURSES)$(BR2_PACKAGE_READLINE),yyyy)
+SQLITE_CONF_ENV = \
+	CFLAGS="$(filter-out -DHAVE_READLINE=1,$(SQLITE_CFLAGS))" \
+	LDFLAGS="$(filter-out -lreadline -lncurses,$(SQLITE_LDFLAGS))"
+SQLITE_CONF_OPTS += --enable-readline \
+	--with-readline-cflags=-I$(STAGING_DIR)/usr/include \
+	--with-readline-ldflags="-lreadline -lncurses"
 endif
 
 # Desktop OpenGL in SDL2, on the display through EGL, for PortMaster's ports:

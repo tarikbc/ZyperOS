@@ -1,0 +1,91 @@
+From: plastron
+Subject: [PATCH] usb: gadget: composite: the configuration the host set, in sysfs
+
+Not from upstream. A gadget with more than one configuration has no way to
+tell userspace which one the host picked: the UDC's "state" says only
+"configured". This adds "configuration" beside "suspended" on the gadget's
+device (/sys/class/udc/<udc>/device/gadget.N/configuration): the
+bConfigurationValue the host set, 0 while unconfigured.
+
+set_config now sets cdev->config before it moves the state to
+USB_STATE_CONFIGURED. The state's change schedules the UDC core's work that
+does sysfs_notify() on "state", so a reader woken by that (poll() for
+POLLPRI on the UDC's "state") always reads the new configuration, also when
+a host goes from one configuration straight to another, which leaves the
+state "configured".
+
+ZyperOS's GKD Pixel 2 offers a second configuration, the same NCM function
+at the stock 450 mA, which another ZyperOS handheld picks when its port
+feeds this one: plastron's usbrole reads it here and holds the charger's
+input to 450 mA for that cable (1.5 A drawn from the other one's
+battery restarted it on its RK817's undervoltage reset). A computer picks
+the first configuration and nothing changes.
+---
+ drivers/usb/gadget/composite.c | 33 ++++++++++++++++++++++++++++++++-
+ 1 file changed, 32 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/usb/gadget/composite.c b/drivers/usb/gadget/composite.c
+--- a/drivers/usb/gadget/composite.c
++++ b/drivers/usb/gadget/composite.c
+@@ -983,8 +983,13 @@
+ 	if (!c)
+ 		goto done;
+ 
+-	usb_gadget_set_state(gadget, USB_STATE_CONFIGURED);
++	/*
++	 * The configuration first, then the state: the state's change wakes
++	 * whoever polls the UDC's "state", and the gadget's "configuration"
++	 * must already say which one it is by then.
++	 */
+ 	cdev->config = c;
++	usb_gadget_set_state(gadget, USB_STATE_CONFIGURED);
+ 
+ 	/* Initialize all interfaces by setting them to altsetting zero. */
+ 	for (tmp = 0; tmp < MAX_CONFIG_INTERFACES; tmp++) {
+@@ -2330,6 +2335,26 @@
+ }
+ static DEVICE_ATTR_RO(suspended);
+ 
++/*
++ * The configuration the host set, its bConfigurationValue, 0 for none: so
++ * userspace can tell which of a gadget's configurations a host picked.
++ * Read it when the UDC's "state" changes (it is set before the state).
++ */
++static ssize_t configuration_show(struct device *dev,
++				  struct device_attribute *attr, char *buf)
++{
++	struct usb_gadget *gadget = dev_to_usb_gadget(dev);
++	struct usb_composite_dev *cdev = get_gadget_data(gadget);
++	unsigned long flags;
++	int value;
++
++	spin_lock_irqsave(&cdev->lock, flags);
++	value = cdev->config ? cdev->config->bConfigurationValue : 0;
++	spin_unlock_irqrestore(&cdev->lock, flags);
++	return sysfs_emit(buf, "%d\n", value);
++}
++static DEVICE_ATTR_RO(configuration);
++
+ static void __composite_unbind(struct usb_gadget *gadget, bool unbind_driver)
+ {
+ 	struct usb_composite_dev	*cdev = get_gadget_data(gadget);
+@@ -2423,6 +2448,11 @@
+ 	ret = device_create_file(&gadget->dev, &dev_attr_suspended);
+ 	if (ret)
+ 		goto fail_dev;
++	ret = device_create_file(&gadget->dev, &dev_attr_configuration);
++	if (ret) {
++		device_remove_file(&gadget->dev, &dev_attr_suspended);
++		goto fail_dev;
++	}
+ 
+ 	cdev->req->complete = composite_setup_complete;
+ 	cdev->req->context = cdev;
+@@ -2509,6 +2539,7 @@
+ 		cdev->req = NULL;
+ 	}
+ 	cdev->next_string_id = 0;
++	device_remove_file(&cdev->gadget->dev, &dev_attr_configuration);
+ 	device_remove_file(&cdev->gadget->dev, &dev_attr_suspended);
+ 
+ 	/*

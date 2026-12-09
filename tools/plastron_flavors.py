@@ -10,7 +10,10 @@ the device its system says (BR2_PLASTRON_DEVICE, "pixel2" where none says),
 its NAME and its SOC; one flavor a handheld, one for each ZyperOS device
 (config/device/<id>.mk); every device a release carries (config/devices) has
 a flavor with RELEASE=1, and every released board says what of it is built
-outside Buildroot (its release-sources.sh). plastron's build, release and
+outside Buildroot (its release-sources.sh); a handheld's released flavor
+names in IMAGE_NEEDS the dropbear and dropbearkey that ZyperOS's USB File
+Transfer and Developer Mode run (src/sshlink.c), so plastron's release
+checks its image has them. plastron's build, release and
 package list, and ZyperOS's tools/release.sh, read these files in place of a
 list of devices, so a new handheld adds its own file and edits none of them."""
 import glob
@@ -64,8 +67,21 @@ def plastron_device(defconfig, fragments):
     return device
 
 
+def ssh_programs():
+    """The programs ZyperOS's SSH over the cable runs from a handheld's image
+    on every handheld, USB File Transfer's and Developer Mode's (src/sshlink.c's
+    DROPBEAR and DROPBEARKEY), as IMAGE_NEEDS names them: under the root,
+    without the first /"""
+    with open(os.path.join(ROOT, "src", "sshlink.c"), encoding="utf-8") as f:
+        text = f.read()
+    return [m.group(1).lstrip("/") for m in re.finditer(r'^#define DROPBEAR(?:KEY)?\s+"([^"]+)"', text, re.M)]
+
+
 def check():
     bad = []
+    ssh = ssh_programs()
+    if len(ssh) != 2:
+        bad.append(f"src/sshlink.c: DROPBEAR and DROPBEARKEY not found ({ssh})")
     all_flavors = flavors()
     by_device = {}
     for name, found in all_flavors.items():
@@ -96,6 +112,12 @@ def check():
                 bad.append(f"{where}: DEVICE={device} is no ZyperOS device (no config/device/{device}.mk)")
             if facts.get("RELEASE") == "1" and not os.path.isfile(os.path.join(BR, "board", board, "release-sources.sh")):
                 bad.append(f"{where} has RELEASE=1, and board/{board} has no release-sources.sh")
+            needs = facts.get("IMAGE_NEEDS", "").split()
+            for prog in ssh if facts.get("RELEASE") == "1" else []:
+                if prog not in needs:
+                    bad.append(f"{where} has RELEASE=1, and its IMAGE_NEEDS lacks {prog}, which ZyperOS's "
+                               f"USB File Transfer and Developer Mode run (src/sshlink.c): the release would "
+                               f"not check that its image has it")
     for device, wheres in by_device.items():
         if len(wheres) > 1:
             bad.append(f"{device} has more than one flavor: {', '.join(wheres)}")

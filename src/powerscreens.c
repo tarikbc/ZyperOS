@@ -95,8 +95,7 @@ void lowbatt_draw(app *a, unsigned now, const zr_pose *p, float dim, float k,
 	SDL_RenderClear(a->r);
 	SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
 	zyper_shadow_draw(a->r, ZYPEROS_SCREEN_W / 2.0f, LOWBATT_ZYPER_CY, LOWBATT_ZYPER_H, p->tilt, 1.0f - dim);
-	draw_zyper_pose(a->r, ZYPEROS_SCREEN_W / 2.0f, LOWBATT_ZYPER_CY, LOWBATT_ZYPER_H, p,
-	                zyper_brow_lift(p->tilt), dim, 255);
+	draw_zyper_pose(a->r, ZYPEROS_SCREEN_W / 2.0f, LOWBATT_ZYPER_CY, LOWBATT_ZYPER_H, p, dim, 255);
 	if (ft && fl && k > 0.0f) {
 		/* The mark and the title as one row, centered, the mark on the
 		 * title's capitals */
@@ -277,7 +276,7 @@ static bool chg_held(void)
  * tilt, rising and falling with a slow breath */
 static zr_pose chg_pose(unsigned t)
 {
-	zr_pose p = { ZYPER_TILT_DEG, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f };
+	zr_pose p = { ZYPER_TILT_DEG, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f };
 	float ph = (float)(t % CHG_BREATH_MS) / (float)CHG_BREATH_MS;
 
 	p.dy = -3.0f * (0.5f - 0.5f * cosf(2.0f * (float)M_PI * ph));
@@ -420,13 +419,12 @@ void chg_draw(app *a, unsigned now, float dim, float k)
 	SDL_RenderClear(a->r);
 	SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
 	zyper_shadow_draw(a->r, ZYPEROS_SCREEN_W / 2.0f, CHG_ZYPER_CY, CHG_ZYPER_H, p.tilt, 1.0f - dim);
-	draw_zyper_pose(a->r, ZYPEROS_SCREEN_W / 2.0f, CHG_ZYPER_CY, CHG_ZYPER_H, &p,
-	                zyper_brow_lift(p.tilt), dim, 255);
+	draw_zyper_pose(a->r, ZYPEROS_SCREEN_W / 2.0f, CHG_ZYPER_CY, CHG_ZYPER_H, &p, dim, 255);
 	if (!ft || !fl || !fm || k <= 0.0f) return;
 	chg_zs(a->r, since, k * (1.0f - dim));
 	/* The clock in its corner, the header's (11.12): at the left end, as
 	 * on every other screen; it stood at the right, where the header's marks
-	 * go, since the charging lab (Tarik, 2026-12-01) */
+	 * go, since the charging lab (moved 2026-12-01) */
 	if (status_clock(time(NULL), clk, sizeof clk)) topbar_clock(a->r, clk, theme_index(), k);
 	/* The mark and the percentage as one row, centered */
 	snprintf(pct, sizeof pct, "%d%%", g_chg.valid ? g_chg.r.pct : 0);

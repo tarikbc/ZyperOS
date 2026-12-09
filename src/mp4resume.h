@@ -5,9 +5,8 @@
 /* MP4 picks up where it was after a power-off (DESIGN.md 11.67): what was
  * playing when the power went - a power cut, an empty battery, a forced off,
  * or the launcher's own power-off - is there at the next start, paused at its
- * second, on Now Playing. Mine, 2026-11-19: "make sure that if powered off
- * while playing, when powered on it turns on with the media paused where it
- * was".
+ * second, on Now Playing. Mine, 2026-11-19: powered off while playing, it
+ * comes back with the media paused where it was.
  *
  * One row in the handheld's database, MP4RESUME_KEY, beside a book's and a
  * video's places: whether it was playing or paused, the queue (an album's, a

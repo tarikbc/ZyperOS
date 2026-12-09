@@ -56,7 +56,9 @@ const ROOT: usize = 2;
 /// whose PICO-8 rides along in the same boot partition (pico8.rs); `panel`
 /// the R36S's panel, picked by its board, which goes in that partition's
 /// r36s-boot.txt (r36s.rs; None for every other device, and for an R36S
-/// left to the card's own default).
+/// left to the card's own default); `home_off` the systems an erase leaves
+/// off the home, which go in that partition's zyperos-home.txt (home.rs;
+/// none for every system on, and never for an update).
 #[allow(clippy::too_many_arguments)]
 pub fn write_here(
     card_id: &str,
@@ -66,6 +68,7 @@ pub fn write_here(
     closed: &[PathBuf],
     pico8: Option<&Path>,
     panel: Option<&str>,
+    home_off: &[String],
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
@@ -79,6 +82,11 @@ pub fn write_here(
     // the card
     let checked = crate::closed::load_checked(crate::closed::LIST, closed)?;
     let p8 = pico8.map(crate::pico8::load).transpose()?;
+    // An erase only: an update keeps the started card's own home
+    let home = match action {
+        Action::Fresh => crate::home::text(home_off)?,
+        _ => None,
+    };
     let mut folders: Vec<(&str, &crate::closed::Files)> = Vec::new();
     if !checked.is_empty() {
         folders.push((crate::closed::FOLDER, &checked));
@@ -86,7 +94,7 @@ pub fn write_here(
     if let Some(p) = &p8 {
         folders.push((crate::pico8::FOLDER, &p.files));
     }
-    let over = if folders.is_empty() && panel.is_none() {
+    let over = if folders.is_empty() && panel.is_none() && home.is_none() {
         None
     } else {
         if p8.is_some() {
@@ -104,6 +112,10 @@ pub fn write_here(
         // these bytes, as with every other
         if let Some(panel) = panel {
             boot = crate::r36s::into_boot(boot, panel)?;
+        }
+        // The home's systems, read back the same way
+        if let Some(home) = &home {
+            boot = crate::home::into_boot(boot, home)?;
         }
         Some((at, std::sync::Arc::new(boot)))
     };
@@ -134,20 +146,35 @@ pub fn run(
     closed: &[PathBuf],
     pico8: Option<&Path>,
     panel: Option<&str>,
+    home_off: &[String],
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
     #[cfg(target_os = "linux")]
-    return run_helper(card_id, action, source, card_bytes, closed, pico8, panel, progress, cancel);
+    return run_helper(card_id, action, source, card_bytes, closed, pico8, panel, home_off, progress, cancel);
     #[cfg(not(target_os = "linux"))]
-    return write_here(card_id, action, source, card_bytes, closed, pico8, panel, progress, cancel);
+    return write_here(card_id, action, source, card_bytes, closed, pico8, panel, home_off, progress, cancel);
 }
 
-/// No PICO-8 zip, in the helper's arguments; and no panel
+/// No PICO-8 zip, in the helper's arguments; no panel; and no system off
+/// the home
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const NO_PICO8: &str = "-";
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const NO_PANEL: &str = "-";
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+const NO_HOME: &str = "-";
+
+/// The systems off the home as the helper's argument: their tags with
+/// commas, or NO_HOME; and back
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn home_arg(off: &[String]) -> String {
+    if off.is_empty() { NO_HOME.to_string() } else { off.join(",") }
+}
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn home_from_arg(arg: &str) -> Vec<String> {
+    if arg == NO_HOME { Vec::new() } else { arg.split(',').map(str::to_string).collect() }
+}
 
 /// Linux: pkexec runs this program again as root with `--write`, which asks
 /// for the password through the desktop's own prompt.
@@ -161,6 +188,7 @@ fn run_helper(
     closed: &[PathBuf],
     pico8: Option<&Path>,
     panel: Option<&str>,
+    home_off: &[String],
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
@@ -174,6 +202,7 @@ fn run_helper(
         .arg(card_bytes.to_string())
         .arg(pico8.map_or_else(|| std::ffi::OsString::from(NO_PICO8), |p| p.as_os_str().to_owned()))
         .arg(panel.unwrap_or(NO_PANEL))
+        .arg(home_arg(home_off))
         .args(closed)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -234,20 +263,23 @@ fn parse_line(line: &str) -> Option<Line> {
 }
 
 /// The helper: `--write update|brick-update|fresh CARD SOURCE CARD_BYTES
-/// PICO8 PANEL [CLOSED...]`, run as root on Linux; PICO8 the player's PICO-8
-/// zip for a card that never started, or `-`, PANEL the R36S's panel for its
-/// r36s-boot.txt (one of r36s::PANELS), or `-`, and CLOSED the Brick's closed
-/// files the window fetched and checked. It checks them again itself.
+/// PICO8 PANEL HOME [CLOSED...]`, run as root on Linux; PICO8 the player's
+/// PICO-8 zip for a card that never started, or `-`, PANEL the R36S's panel
+/// for its r36s-boot.txt (one of r36s::PANELS), or `-`, HOME the tags of the
+/// systems an erase leaves off the home, with commas (home.rs), or `-`, and
+/// CLOSED the Brick's closed files the window fetched and checked. It checks
+/// them again itself.
 /// Prints progress at most every few hundred milliseconds.
 pub fn helper(args: &[String]) -> i32 {
-    let usage = "usage: zyperos-installer --write update|brick-update|fresh CARD SOURCE CARD_BYTES PICO8|- PANEL|- [CLOSED...]";
-    let (Some(action), Some(card), Some(source), Some(card_bytes), Some(pico8), Some(panel)) = (
+    let usage = "usage: zyperos-installer --write update|brick-update|fresh CARD SOURCE CARD_BYTES PICO8|- PANEL|- HOME|- [CLOSED...]";
+    let (Some(action), Some(card), Some(source), Some(card_bytes), Some(pico8), Some(panel), Some(home)) = (
         args.first().and_then(|a| Action::parse(a)),
         args.get(1),
         args.get(2).map(PathBuf::from),
         args.get(3).and_then(|n| n.parse::<u64>().ok()),
         args.get(4),
         args.get(5).map(String::as_str),
+        args.get(6).map(|a| home_from_arg(a)),
     ) else {
         eprintln!("{usage}");
         return 2;
@@ -258,17 +290,21 @@ pub fn helper(args: &[String]) -> i32 {
         eprintln!("{usage}");
         return 2;
     }
-    let closed: Vec<PathBuf> = args.iter().skip(6).map(PathBuf::from).collect();
+    let closed: Vec<PathBuf> = args.iter().skip(7).map(PathBuf::from).collect();
     let mut last = std::time::Instant::now();
     let mut last_word = "";
     let mut progress = |p: Progress| {
         let (word, done, total) = match p {
             // The window downloads, and checks a local image, before the
-            // helper starts, and copies PICO-8 to a started card itself
+            // helper starts, and copies PICO-8 and PortMaster's file to a
+            // started card itself
             Progress::Downloading { .. }
             | Progress::Verifying { .. }
             | Progress::Fetching { .. }
-            | Progress::Pico8Check { .. } => return,
+            | Progress::Pico8Check { .. }
+            | Progress::PortMaster { .. }
+            | Progress::PortMasterCopy { .. }
+            | Progress::PortMasterCheck { .. } => return,
             Progress::Pico8 { done, total } => ("pico8", done, total),
             Progress::Writing { done, total } => ("writing", done, total),
             Progress::Checking { done, total } => ("checking", done, total),
@@ -280,7 +316,7 @@ pub fn helper(args: &[String]) -> i32 {
         }
     };
     let never = AtomicBool::new(false);
-    match write_here(card, action, &source, card_bytes, &closed, pico8.as_deref(), panel, &mut progress, &never) {
+    match write_here(card, action, &source, card_bytes, &closed, pico8.as_deref(), panel, &home, &mut progress, &never) {
         Ok(()) => {
             println!("ok");
             0
@@ -309,5 +345,13 @@ mod tests {
         assert!(parse_line("something else").is_none());
         assert_eq!(Action::parse("fresh").map(Action::word), Some("fresh"));
         assert_eq!(Action::parse("brick-update").map(Action::word), Some("brick-update"));
+    }
+
+    #[test]
+    fn the_homes_systems_go_to_the_helper_and_back() {
+        for off in [vec![], vec!["N64".to_string()], vec!["N64".to_string(), "DC".to_string(), "PRT".to_string()]] {
+            assert_eq!(home_from_arg(&home_arg(&off)), off);
+        }
+        assert_eq!(home_arg(&[]), NO_HOME);
     }
 }

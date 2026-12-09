@@ -127,7 +127,7 @@ static void show(unsigned gen)
 	char path[sizeof L.path];
 	uint32_t *frame = NULL, *shown = NULL, seq;
 	uint64_t t0, asked, came = 0;
-	unsigned in_ms, frames = 0;
+	unsigned in_ms, hold_ms, frames = 0, looks = 0;
 	int w, h;
 	loadpic_stage stage0;
 	loadpic pic;
@@ -148,6 +148,7 @@ static void show(unsigned gen)
 	w = L.w;
 	h = L.h;
 	in_ms = L.in_ms;
+	hold_ms = L.hold_ms;
 	t0 = L.t0_us;
 	stage0 = L.stage;
 	if (unlink(path) != 0 && errno != ENOENT)
@@ -157,7 +158,7 @@ static void show(unsigned gen)
 	asked = diatom_port_now_us();
 	/* Shown only if still loading at the hold: from there the end waits for
 	 * this thread, which may be drawing */
-	if (!sleep_until(t0 + (uint64_t)L.hold_ms * 1000u, gen)) return;
+	if (!sleep_until(t0 + (uint64_t)hold_ms * 1000u, gen)) return;
 	L.showing = true;
 	pthread_mutex_unlock(&L.mx);
 
@@ -180,12 +181,26 @@ static void show(unsigned gen)
 
 		pthread_mutex_unlock(&L.mx);
 		now = diatom_port_now_us();
-		if (!have && frame && (have = read_pic(path, w, h, seq, &pic, &said))) {
-			came = now;
-			if (!pic.from) pic.from = shown;
-			fprintf(stderr, "diatom: loading: still loading %u ms in; its picture shown %u ms "
-			        "after it was asked for\n", (unsigned)((now - t0) / 1000u),
-			        (unsigned)((came - asked) / 1000u));
+		if (!have && frame) {
+			have = read_pic(path, w, h, seq, &pic, &said);
+			/* Whether the launcher's file was ready by the hold, and at
+			 * which look it came: the hold's target, read the same way on
+			 * a handheld (docs/device-test-loading.md) and in the check
+			 * (tools/loadstate-check.py) */
+			if (++looks == 1)
+				fprintf(stderr, "diatom: loading: the hold, %u ms, at %u ms in: its picture's "
+				        "file %s\n", hold_ms, (unsigned)((now - t0) / 1000u),
+				        have ? "complete" : "not there yet");
+			if (have) {
+				came = now;
+				if (!pic.from) pic.from = shown;
+				fprintf(stderr, "diatom: loading: its picture at look %u (one each %u ms from "
+				        "the hold), %u ms in\n", looks, LOADING_FRAME_US / 1000u,
+				        (unsigned)((now - t0) / 1000u));
+				fprintf(stderr, "diatom: loading: still loading %u ms in; its picture shown %u ms "
+				        "after it was asked for\n", (unsigned)((now - t0) / 1000u),
+				        (unsigned)((came - asked) / 1000u));
+			}
 		}
 		if (have) {
 			loadpic_frame(&pic, frame, (unsigned)((now - came) / 1000u), in_ms, stage, progress);
@@ -209,8 +224,8 @@ static void show(unsigned gen)
 			        frames, cpu, frames ? cpu / frames : 0.0);
 		else
 			fprintf(stderr, "diatom: loading: the load ended %u ms after the picture was "
-			        "asked for, before it came\n",
-			        (unsigned)((diatom_port_now_us() - asked) / 1000u));
+			        "asked for, before it came (%u looks)\n",
+			        (unsigned)((diatom_port_now_us() - asked) / 1000u), looks);
 	}
 	free(frame);
 	free(shown);

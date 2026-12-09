@@ -470,8 +470,8 @@ void update_games(app *a)
 	 * shot on the whole screen, B closes it, X deletes it */
 	if (shots && shots_keys(a, v)) return;
 	/* START turns the shelf's View on, Covers to Grid to List and round, as
-	 * MENU's View row does (2026-11-13: "make clicking start in a system
-	 * change view mode to list and vice versa"; the grid between them,
+	 * MENU's View row does (2026-11-13: START on a system's shelf switches
+	 * it to List and back; the grid between them,
 	 * 2026-11-15). Not with MENU or SELECT held: MENU + START is the way
 	 * out (tools/zyhome.c), SELECT + START MP4's lock. */
 	if (a->in.pressed[IN_START] && !a->in.down[IN_MENU] && !a->in.down[IN_SELECT]) {

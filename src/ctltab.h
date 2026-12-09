@@ -24,6 +24,11 @@
  *   [the note]        "This game keeps its own buttons.", dead, under it,
  *                     while it says the system and the game has its own
  *   [D-pad as Stick]  On or Off, always this game's
+ *   [Left Stick as D-pad]
+ *                     On or Off, for the scope Applies To shows, on a
+ *                     system whose controllers had no stick and a handheld
+ *                     with a left stick; in accent-ink when the scope has
+ *                     its own value (src/lstick.h)
  *   [Pak]             an N64 game's, as before
  *   [Rumble]          Off, Low, Medium or Full, for the scope Applies To
  *                     shows, where the core asked for the motor and the
@@ -48,7 +53,7 @@
 /* A row's identity, whatever its place: a warning is CT_WARN plus the
  * target (RT_*) it is about */
 typedef enum {
-	CT_SCOPE, CT_OWN_NOTE, CT_STICK, CT_PAK, CT_RUMBLE, CT_FACE, CT_BUTTON,
+	CT_SCOPE, CT_OWN_NOTE, CT_STICK, CT_LSTICK, CT_PAK, CT_RUMBLE, CT_FACE, CT_BUTTON,
 	CT_WARN = CT_BUTTON + RM_BUTTONS, CT_RESET = CT_WARN + 16, CT_HOTKEYS, CT_STICKS, CT_MAX
 } ct_row;
 
@@ -71,6 +76,9 @@ typedef struct {
 	 * for This Game, ZyperOS's for the system */
 	rm_table    cur, def;
 	bool        stick_offered, stick_on;
+	/* Left Stick as D-pad's row (lstick_offered), the scope's value
+	 * (lstick_scope) and whether the scope has its own (lstick_own) */
+	bool        lstick_offered, lstick_on, lstick_own;
 	/* The Pak row's value, as gm_pak_name says it; NULL for no row */
 	const char *pak;
 	/* The Rumble row's value, the scope's level by name (rumble_scope);
@@ -130,8 +138,9 @@ int ct_rows(const ct_model *m, ct_row *ids, menu_row *out, unsigned *vcol, ct_bu
 /* The keys of the handheld row `id` is about, 1u << TD_*: a button its own
  * and its swap partner's (the buttons that differ from `base` besides its
  * own); D-pad as Stick the d-pad, and SELECT where the stick's rule takes it
- * (the N64's and the Dreamcast's own d-pad); Face Buttons the faces it
- * sets; Reset Buttons every changed button; the rest none. */
+ * (the N64's and the Dreamcast's own d-pad); Left Stick as D-pad the left
+ * stick and the d-pad; Face Buttons the faces it sets; Reset Buttons every
+ * changed button; the rest none. */
 unsigned ct_lit(const ct_model *m, ct_row id);
 
 /* The handheld's lean, degrees off the front pose (DESIGN.md 11.45) */

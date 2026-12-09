@@ -15,7 +15,9 @@
  *   exported The partition is the computer's (configfs f_mass_storage,
  *            in NCM's place in the gadget). It ends when the computer ejects
  *            it (the LUN's file goes empty once it had one), the cable comes
- *            out (no power in for DRV_UNPLUG_MS), or POWER is pressed.
+ *            out (no power in for DRV_UNPLUG_MS; on a port that reads no
+ *            power coming in, the gadget's bus suspended after the computer
+ *            had it awake: drv_wait_bus), or POWER is pressed.
  *   return   Un-exported; checked if the computer left it dirty (datapart's
  *            repair) and mounted again; ZyperOS starts again (launch.sh), or
  *            for POWER the handheld turns off, the card un-exported first.
@@ -42,6 +44,7 @@ typedef enum {
 	DRV_POWER,       /* POWER: un-export, then off */
 	DRV_NOHOST,      /* no computer took it (a charger, a cable for power only) */
 	DRV_PIXEL,       /* ejected from the handheld (B): the medium taken away first */
+	DRV_SUSPENDED,   /* the computer let the bus go: the cable out, or the computer asleep */
 } drv_end;
 
 typedef struct {
@@ -49,6 +52,7 @@ typedef struct {
 	unsigned start;       /* exported at */
 	bool     had_file;    /* the LUN had the partition: what an eject clears */
 	bool     configured;  /* a computer configured the gadget */
+	bool     awake;       /* and drove its bus, not suspended (drv_wait_bus) */
 	unsigned unpowered;   /* since when no power comes in, 0 for power */
 } drv_wait;
 
@@ -56,6 +60,18 @@ typedef struct {
  * configured by a computer, POWER pressed */
 drv_end drv_wait_step(drv_wait *w, bool vbus, bool lun_file, bool configured, bool power,
                       unsigned now);
+
+/* The same look on a port that reads no power coming in (the R36S's, a USB
+ * host by default: hostport.h), where the cable's end is the gadget's bus
+ * suspended (its "suspended") in place of power: the controller says so 3 ms
+ * after the bus goes idle, which a cable pulled out leaves it. Once the
+ * computer configured the drive and drove the bus (not suspended), a
+ * suspended bus ends it at once, DRV_SUSPENDED. No wait: the gadget is told
+ * of the suspend once, and nothing it can read tells a cable pulled out from
+ * a computer gone to sleep, which ends it too. A bus suspended before the
+ * computer had it awake is not it. */
+drv_end drv_wait_bus(drv_wait *w, bool suspended, bool lun_file, bool configured, bool power,
+                     unsigned now);
 
 /* The handheld's own buttons on the page (2026-11-11). The brightness chord
  * is the launcher's: FUNCTION (MENU) held, a volume key, one rung of the

@@ -15,8 +15,8 @@
  * Mirrors markdef.heart(), which is the definition. The Favorites card's
  * heart is the same curve, drawn from it once by the script that drew that
  * card. The same curve still marks favorite games: change the curve and that
- * mark is redrawn by hand to match. The zyper mark no longer needs this,
- * since src/zypermark.h is generated and checked (see draw_zyper).
+ * mark is redrawn by hand to match. Zyper never needed this: his head's
+ * shapes are generated into src/zypermark.h and checked (see src/zyper.h).
  *
  * Fanned from a point BELOW the center rather than from the center itself. The
  * notch between the lobes is the one concave part of the shape, and a fan

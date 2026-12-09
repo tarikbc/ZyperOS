@@ -10,9 +10,8 @@
  * bar shows the cells, a hold or three presses on the top open them, VOL-
  * empties one before the level moves, and each cell reaches MP4 - where the
  * home showed the bar with no cells and a press down closed the whole boost
- * and took a step too (2026-11-20, on 1.1.0-rc.3: "if i'm playing something
- * that has the software audio boost, i should be able to still control that
- * audio boost from home"). With nothing heard, the menus' own: the bar as it
+ * and took a step too (2026-11-20, on 1.1.0-rc.3: something playing with the
+ * software boost keeps that boost in reach from the home). With nothing heard, the menus' own: the bar as it
  * was, nothing opens, a press under the top folds a kept boost. MP4's lock
  * screen never opens one, heard or not.
  *

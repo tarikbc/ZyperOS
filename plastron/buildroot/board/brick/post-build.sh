@@ -36,11 +36,6 @@ DATAPART=$TARGET_DIR/etc/init.d/datapart
 sed -i "s/^BUILT=.*/BUILT=$(date +%s)/" "$DATAPART"
 grep "^BUILT=" "$DATAPART"
 
-# The gauge's board file is the Brick's LEDs (etc/default/gauge): the Smart
-# Pro's are elsewhere on its chain and it has no Side Lights, so its gauge
-# finds no lights and waits
-[ "${2:-brick}" = brick ] || rm -f "$TARGET_DIR/etc/default/gauge"
-
 # plastron's crash report (crashlog), the Pixel 2's script itself rather than
 # a copy of it: the start's report, the launcher's own crash, and the
 # Brick's markers and PMIC word (its settings, rootfs-overlay's
@@ -84,8 +79,8 @@ ln -s state/bluealsa "$TARGET_DIR/var/lib/bluealsa"
 ln -sfn ../../var/lib/state/xr_bt.conf "$TARGET_DIR/etc/bluetooth/xr_bt.conf"
 
 # The ports' part of the system, as on the Pixel 2 (board/zyperos/ports.config,
-# which scripts/build.sh merges into the Brick's; a step finds nothing to do
-# on a system without it, the Smart Pro's so far)
+# which scripts/build.sh merges into the Brick's and the Smart Pro's; a step
+# finds nothing to do on a system without it)
 sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/ports-post-build.sh" "$TARGET_DIR"
 
 # The licenses, on the card where a player can find them: a Licenses folder

@@ -37,7 +37,7 @@ done
 # The Pixel 2 for pixel2.js's own default and the download and tip pages;
 # every handheld's model, poster, thumbnail and music picture come with the
 # list (mk/site_devices.py, below)
-cp "$ROOT/site/models/pixel2.glb" "$ROOT/site/models/pixel2-poster.png" "$OUT/models/"
+cp "$ROOT/site/models/pixel2.glb" "$ROOT/site/models/pixel2-poster.webp" "$OUT/models/"
 cp "$ROOT/res/web/icon.svg" "$ROOT/res/web/zyper.svg" "$OUT/img/"
 # Every screenshot in the light theme; dark/ only for the light-and-dark section
 for f in lockup lockup-light systems gallery shelf shelf-n64 shelf-snes favorites info cheevos cheevo-notice menu scraper \
@@ -84,15 +84,15 @@ for filename in ('landing.js', 'player-two.js'):
     script = out / filename
     script.write_text(script.read_text().replace("import('./pixel2.js')", "import('./pixel2.js?v=" + version('pixel2.js') + "')"))
 page = out / 'index.html'
-page.write_text(re.sub(r'(?:landing\.(?:css|js)|features\.(?:css|js)|music\.js|player-two\.(?:css|js)|models/pixel2-poster\.png|img/[\w/-]+\.png)(?=")',
+page.write_text(re.sub(r'(?:landing\.(?:css|js)|features\.(?:css|js)|music\.js|player-two\.(?:css|js)|models/pixel2-poster\.webp|img/[\w/-]+\.png)(?=")',
                        lambda match: match[0] + '?v=' + version(match[0]), page.read_text()))
 tip = out / 'tip/index.html'
 tip_text = tip.read_text().replace('href="/blog.css"',
     'href="/blog.css?v=' + hashlib.sha1((out / 'blog.css').read_bytes()).hexdigest()[:8] + '"')
-tip.write_text(re.sub(r'/(?:tip\.(?:css|js)|models/pixel2-poster\.png)(?=")',
+tip.write_text(re.sub(r'/(?:tip\.(?:css|js)|models/pixel2-poster\.webp)(?=")',
                      lambda match: match[0] + '?v=' + version(match[0][1:]), tip_text))
 download = out / 'download/index.html'
-download.write_text(re.sub(r'/(?:download\.css|downloads\.js|models/pixel2-poster\.png)(?=")',
+download.write_text(re.sub(r'/(?:download\.css|downloads\.js|models/pixel2-poster\.webp)(?=")',
                           lambda match: match[0] + '?v=' + version(match[0][1:]), download.read_text()))
 PY
 # Zyper's photo, in The name

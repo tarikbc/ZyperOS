@@ -87,13 +87,13 @@ static const cq_def CQ[CQ_COUNT] = {
 	                     S_DOWNLOADS_DELETE_SETS_BODY, CANCEL, DEL, CQ_LOSES },
 	[CQ_DL_SYS_CHEATS] = { "dl-sys-cheats", S_DOWNLOADS_DELETE_CHEATS_HEADING, S_DOWNLOADS_DELETE_SYS_CHEATS_ASK,
 	                       S_DOWNLOADS_DELETE_CHEATS_BODY, CANCEL, DEL, CQ_LOSES },
-	/* Tarik's, after the lab (2026-11-23): Bluetooth's Forget asks, as Wi-Fi's does */
+	/* My call after the lab (2026-11-23): Bluetooth's Forget asks, as Wi-Fi's does */
 	[CQ_BT_FORGET] = { "bt-forget", S_BT_FORGET_HEADING, S_BT_FORGET_ASK, NONE, CANCEL, S_BT_FORGET, CQ_LOSES },
-	/* Tarik's decision, 2026-11-27: the link is Gambatte's, so on mGBA the
+	/* My decision, 2026-11-27: the link is Gambatte's, so on mGBA the
 	 * game starts again on it; play since its last save is lost */
 	[CQ_LINK_GAMBATTE] = { "link-gambatte", S_LINK_GAMBATTE_HEADING, S_LINK_GAMBATTE_ASK,
 	                       S_LINK_GAMBATTE_LOST, CANCEL, S_LINK_GAMBATTE_YES, CQ_LOSES },
-	/* Tarik's, 2026-11-30, from the Discord: the Test channel says what it
+	/* My call, 2026-11-30, from the Discord: the Test channel says what it
 	 * means before it is on; Stable comes back with no question, so nothing
 	 * is lost */
 	[CQ_UPDATE_TEST] = { "update-test", S_UPDATE_TEST_HEADING, S_UPDATE_TEST_ASK, NONE,
@@ -102,6 +102,12 @@ static const cq_def CQ[CQ_COUNT] = {
 	 * asked first; a calibration once gone takes a new one */
 	[CQ_STICKS_RESET] = { "sticks-reset", S_STICKS_RESET_HEADING, S_STICKS_RESET_ASK, S_STICKS_RESET_LOST,
 	                      CANCEL, S_STICKS_RESET, CQ_LOSES },
+	/* A port that is a host by default powers a phone with no question, so
+	 * its tethering is asked about as it comes (DESIGN.md 11.36): only a yes
+	 * gives the handheld a lease and a way out through it; B is Cancel, and
+	 * nothing is lost */
+	[CQ_PHONE_NET] = { "phone-net", S_XFER_PHONE_NET_HEADING, S_XFER_PHONE_NET_ASK, NONE,
+	                   CANCEL, S_XFER_PHONE_NET_YES, 0 },
 };
 
 const cq_def *cq_of(cq_id q)

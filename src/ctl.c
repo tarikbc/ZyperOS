@@ -210,6 +210,7 @@ static bool sock_path(const char *dir, struct sockaddr_un *sa)
 int ctl_listen(const char *dir)
 {
 	struct sockaddr_un sa;
+	char path[sizeof sa.sun_path];
 	struct stat st;
 	int fd;
 
@@ -227,16 +228,30 @@ int ctl_listen(const char *dir)
 		fprintf(stderr, "ctl: cannot close %s to others\n", dir);
 		return -1;
 	}
+	/* The socket's name is there only once a connect to it works. bind()
+	 * makes the file and listen() makes it take connections, and px2-open or
+	 * a check that found the file between the two had its connect refused,
+	 * as if no launcher were up (check-pico8-display on a busy computer). So
+	 * the socket is bound under a name of its own beside it, closed to
+	 * others, listening, and then renamed onto CTL_SOCK_NAME, which puts it
+	 * there in one step, as Diatom's is (diatom/src/proto.c). The rename
+	 * replaces one a launcher before this one left. */
 	if (!sock_path(dir, &sa)) return -1;
+	snprintf(path, sizeof path, "%s", sa.sun_path);
+	if ((size_t)snprintf(sa.sun_path, sizeof sa.sun_path, "%s.new", path) >= sizeof sa.sun_path) {
+		fprintf(stderr, "ctl: %s is too long for the socket's folder\n", dir);
+		return -1;
+	}
 	unlink(sa.sun_path);
 	if ((fd = socket(AF_UNIX, SOCK_STREAM, 0)) < 0) return -1;
 	fcntl(fd, F_SETFD, FD_CLOEXEC);
 	fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
 	if (bind(fd, (struct sockaddr *)&sa, sizeof sa) != 0 || chmod(sa.sun_path, 0600) != 0 ||
-	    listen(fd, 4) != 0) {
-		fprintf(stderr, "ctl: cannot listen on %s: %s\n", sa.sun_path, strerror(errno));
+	    listen(fd, 4) != 0 || rename(sa.sun_path, path) != 0) {
+		fprintf(stderr, "ctl: cannot listen on %s: %s\n", path, strerror(errno));
 		close(fd);
 		unlink(sa.sun_path);
+		unlink(path);
 		return -1;
 	}
 	return fd;
@@ -350,8 +365,10 @@ void ctl_shut(int lfd, const char *dir)
 	struct sockaddr_un sa;
 
 	if (lfd < 0) return;
-	close(lfd);
+	/* The name first, then the socket: a connect from here on finds no
+	 * socket, never one that refuses it */
 	if (sock_path(dir, &sa)) unlink(sa.sun_path);
+	close(lfd);
 }
 
 static void port_file(const char *dir, char *out, size_t n)

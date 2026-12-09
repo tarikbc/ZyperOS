@@ -9,15 +9,19 @@
  * system found by its folder in either case, the game by its launch path or
  * its disc folder; a core named by its name or by what the Core row says; and
  * the socket itself in a folder in /tmp: closed to others, a command in and
- * an answer out, and the port record read back.
+ * an answer out, the port record read back, and a client that connects the
+ * moment ctl.sock is there never refused.
  */
 #include <errno.h>
+#include <sched.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "../src/ctl.h"
@@ -287,6 +291,94 @@ static void check_socket(void)
 	rmdir(root);
 }
 
+/* A client that connects the moment ctl.sock is there, as px2-open and the
+ * desk checks do (a check waits for the file, then connects): it is never
+ * refused, since the name is there only once the socket listens. bind()
+ * makes the file and listen() makes it take connections; with the name
+ * bound in place, a connect between the two was refused (check-pico8-display
+ * on a busy computer).
+ *
+ * The client is a child that connects over and over, each try the moment a
+ * try before it found no file, from before the listener starts until it
+ * finds one; then it says what that connect got. Each round the launcher's
+ * side starts listening only once the child says it is trying, and shuts
+ * only once the child has its answer, so every round is one connect at the
+ * moment the name appears, whatever the computer's load. One connect a
+ * listener: never a full queue, which macOS also answers with a refusal. */
+#define RACE_ROUNDS 300
+
+static void race_client(const struct sockaddr_un *sa, int say, int hear)
+{
+	char c;
+
+	for (;;) {
+		int fd, r, e;
+
+		if (write(say, "t", 1) != 1) _exit(1);           /* trying */
+		do {
+			if ((fd = socket(AF_UNIX, SOCK_STREAM, 0)) < 0) _exit(1);
+			r = connect(fd, (const struct sockaddr *)sa, sizeof *sa);
+			e = errno;
+			close(fd);
+			if (r != 0 && e == ENOENT) sched_yield();
+		} while (r != 0 && e == ENOENT);
+		c = r == 0 ? 'c' : e == ECONNREFUSED ? 'r' : 'e';
+		if (write(say, &c, 1) != 1) _exit(1);
+		if (read(hear, &c, 1) != 1 || c != 's') _exit(0); /* shut; or the end */
+	}
+}
+
+static void check_never_refused(void)
+{
+	struct sockaddr_un sa = { .sun_family = AF_UNIX };
+	char root[] = "/tmp/ctl-race-XXXXXX", dir[300], c;
+	int up[2], down[2], round, connected = 0, refused = 0, other = 0, lfd;
+	pid_t pid;
+
+	printf("  a client that connects the moment ctl.sock is there, %d times:\n", RACE_ROUNDS);
+	if (!mkdtemp(root)) { CHECK(0, "no folder in /tmp"); return; }
+	snprintf(dir, sizeof dir, "%s/zyperos", root);
+	if ((size_t)snprintf(sa.sun_path, sizeof sa.sun_path, "%s/%s", dir, CTL_SOCK_NAME) >= sizeof sa.sun_path) {
+		CHECK(0, "the socket's path is too long");
+		return;
+	}
+	if (pipe(up) != 0 || pipe(down) != 0) { CHECK(0, "no pipes"); return; }
+	if ((pid = fork()) < 0) { CHECK(0, "no child"); return; }
+	if (pid == 0) {
+		close(up[0]);
+		close(down[1]);
+		race_client(&sa, up[1], down[0]);
+		_exit(0);
+	}
+	close(up[1]);
+	close(down[0]);
+	for (round = 0; round < RACE_ROUNDS; round++) {
+		if (read(up[0], &c, 1) != 1 || c != 't') { CHECK(0, "the client gone at round %d", round); break; }
+		if ((lfd = ctl_listen(dir)) < 0) { CHECK(0, "no socket at round %d", round); break; }
+		if (read(up[0], &c, 1) != 1) { CHECK(0, "the client gone at round %d", round); ctl_shut(lfd, dir); break; }
+		if (c == 'c') connected++;
+		else if (c == 'r') refused++;
+		else other++;
+		ctl_shut(lfd, dir);
+		/* "s" another round, "e" the end */
+		if (write(down[1], round + 1 < RACE_ROUNDS ? "s" : "e", 1) != 1) {
+			CHECK(0, "the client gone at round %d", round);
+			break;
+		}
+	}
+	/* Stopped part way, the client may be trying still */
+	if (round < RACE_ROUNDS) kill(pid, SIGKILL);
+	close(down[1]);
+	close(up[0]);
+	waitpid(pid, NULL, 0);
+	CHECK(refused == 0, "%d of %d connects refused: ctl.sock was there before its socket listened",
+	      refused, RACE_ROUNDS);
+	CHECK(other == 0, "%d of %d connects failed another way", other, RACE_ROUNDS);
+	CHECK(connected == RACE_ROUNDS - refused - other, "%d of %d connects made", connected, RACE_ROUNDS);
+	rmdir(dir);
+	rmdir(root);
+}
+
 int main(void)
 {
 	printf("ctl-check:\n");
@@ -295,6 +387,7 @@ int main(void)
 	check_real();
 	check_find();
 	check_socket();
+	check_never_refused();
 	if (failures) {
 		printf("ctl-check: %d failed\n", failures);
 		return 1;

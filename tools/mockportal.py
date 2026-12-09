@@ -38,7 +38,7 @@ def main():
     with open(os.path.join(web, "app.css")) as f:
         css = f.read()
     marks = {}
-    for name in ("mark", "mark-light", "zyper", "zyper-shut", "icon"):
+    for name in ("mark", "mark-light", "zyper", "zyper-shut", "zyper-wrong", "zyper-land", "icon"):
         marks[name] = data_uri(os.path.join(web, name + ".svg"), "image/svg+xml")
     icons = {}
     folder = os.path.join(ROOT, "res", "system-icons")

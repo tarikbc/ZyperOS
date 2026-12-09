@@ -1,9 +1,11 @@
 # The sticks' calibration (src/stickcal_screen.c, DESIGN.md 11.74): the
 # Sticks row in a game's Controls tab and in MENU > System, Calibrate
 # Sticks, Reset's question and Try It, on a handheld whose sticks the
-# driver can scale (the R36S). The handheld's two sticks are named as the
-# tutorial names them (tour.key.right_stick_left): stick in es, fr and it,
-# analógico in pt-BR, Stick in de, 摇杆 in zh-Hans, スティック in ja.
+# driver can scale (the R36S); and Left Stick as D-pad, a row of a game's
+# Controls tab (src/lstick.h), on a handheld with a left stick. The
+# handheld's two sticks are named as the tutorial names them
+# (tour.key.right_stick_left): stick in es, fr and it, analógico in pt-BR,
+# Stick in de, 摇杆 in zh-Hans, スティック in ja.
 
 [sticks.row]
 note = The row in a game's Controls tab (after Hotkeys) and in MENU > System (after Hotkeys) that opens the calibration; its value sticks.calibrated or controls.default. A row's label: in the Controls tab's 580-unit column, beside its value. The handheld's two sticks together.
@@ -15,6 +17,17 @@ fr = Sticks
 de = Sticks
 ja = スティック
 it = Stick
+
+[sticks.lstick_row]
+note = A row of a game's Controls tab, right under Applies To, On or Off (menu.on_title, menu.off_title) for this game or every game of its system: in a game of a system whose controllers had a d-pad and no stick (NES, Game Boy, PICO-8), the handheld's left stick moves as the d-pad too. Only on a handheld with a left stick (the R36S, the Smart Pro). A row's label in the Controls tab's 580-unit column: with its value and the 36-unit gap it has 575, so beside a long Off the whole phrase does not fit (es "Stick como cruceta" 456 units beside "Desactivado" 298; pt-BR, fr, de, ja and it the same). The row is the other way round from controls.dpad_stick_title, and says it as that row does: es, pt-BR and it name the d-pad alone (Cruceta, Direcional, Croce), as Palanca, Analógico and Levetta name the stick; fr Mode croix, as Mode stick; de Stick als Kreuz and ja スティックで十字, Kreuz als Stick and 十字でスティック turned round. A game of such a system has no D-pad as Stick row, so the two never share a tab. Title Case in English.
+en = Left Stick as D-pad
+zh-Hans = 左摇杆当方向键
+es = Cruceta
+pt-BR = Direcional
+fr = Mode croix
+de = Stick als Kreuz
+ja = スティックで十字
+it = Croce
 
 [sticks.calibrated]
 note = The Sticks row's value once the sticks are calibrated (else controls.default, Default); and Try It's Y hint back to the calibration from sticks.key_before. Begins with a capital, as every value does; the plural where the language agrees it with the sticks.
@@ -171,7 +184,7 @@ ja = 調整した内容は消えます。
 it = La tua calibrazione verrà cancellata.
 
 [sticks.try_heading]
-note = The panel after a calibration is saved, where the sticks are tried in a stand-in game: a dog that walks under 90% of a push and runs past it. Title Case in English.
+note = The panel after a calibration is saved, where the sticks are tried in a stand-in game: Zyper, a dog, walks under 90% of a push and runs past it; up and down he looks, jumps and lies down. Title Case in English.
 en = Try It
 zh-Hans = 试一试
 es = Pruébalo
@@ -182,7 +195,7 @@ ja = 試してみる
 it = Prova
 
 [sticks.try_calibrated]
-note = Try It's line over the push's share, with the calibration on: the dog runs past %d%% of a full push (90). In meta, beside the circle; one line of about 540 units.
+note = Try It's line over the push's share, with the calibration on: Zyper runs past %d%% of a full push (90). In meta, beside the circle; one line of about 540 units.
 en = Calibrated: run past %d%%.
 zh-Hans = 已校准：超过 %d%% 就跑。
 es = Calibrados: corre desde el %d%%.
@@ -204,7 +217,7 @@ ja = 調整前：%d%% を超えると走ります。
 it = Prima: corre oltre il %d%%.
 
 [sticks.still]
-note = Try It's dog under the push: standing (under 12% of a push). A value beside the circle, begun with a capital.
+note = What Zyper, Try It's dog, does at the stick's push: standing (under 12% of a push). A value beside the circle, begun with a capital. The seven of these words (sticks.still, walk, run, look_up, look_down, jump, lie_down) each say one thing he does, in the same form.
 en = Still
 zh-Hans = 不动
 es = Quieto
@@ -215,7 +228,7 @@ ja = 停止
 it = Fermo
 
 [sticks.walk]
-note = As sticks.still: walking (under 90% of a push).
+note = As sticks.still: walking (a push left or right under 90%).
 en = Walk
 zh-Hans = 走
 es = Camina
@@ -226,7 +239,7 @@ ja = 歩く
 it = Cammina
 
 [sticks.run]
-note = As sticks.still: running (past 90% of a push), in accent-ink.
+note = As sticks.still: running (a push left or right past 90%), in accent-ink.
 en = Run
 zh-Hans = 跑
 es = Corre
@@ -235,6 +248,50 @@ fr = Court
 de = Rennt
 ja = 走る
 it = Corre
+
+[sticks.look_up]
+note = As sticks.still: his head turned up, his legs still (a push up under 90%). Title Case in English.
+en = Look Up
+zh-Hans = 抬头
+es = Mira arriba
+pt-BR = Olha para cima
+fr = Regarde en haut
+de = Schaut hoch
+ja = 上を見る
+it = Guarda su
+
+[sticks.look_down]
+note = As sticks.look_up: his head turned down (a push down under 90%).
+en = Look Down
+zh-Hans = 低头
+es = Mira abajo
+pt-BR = Olha para baixo
+fr = Regarde en bas
+de = Schaut runter
+ja = 下を見る
+it = Guarda giù
+
+[sticks.jump]
+note = As sticks.still: jumping (a push up past 90%), in accent-ink.
+en = Jump
+zh-Hans = 跳
+es = Salta
+pt-BR = Pula
+fr = Saute
+de = Springt
+ja = 跳ぶ
+it = Salta
+
+[sticks.lie_down]
+note = As sticks.still: lying down on the ground (a push down past 90%), in accent-ink. Title Case in English.
+en = Lie Down
+zh-Hans = 趴下
+es = Se echa
+pt-BR = Deita
+fr = Se couche
+de = Liegt
+ja = 伏せる
+it = Si sdraia
 
 [sticks.left_pct]
 note = Try It's big number: the push's way and its share of a full push, %d its percent (100 is the end). In the title size, beside the stick's glyph (L3 or R3).

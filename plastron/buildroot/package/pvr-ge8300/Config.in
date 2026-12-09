@@ -31,7 +31,8 @@ config BR2_PACKAGE_PVR_GE8300
 	  and the headers are Khronos's. Nothing else will do:
 	  they must match the kernel's GPU driver exactly, and other copies
 	  around (TrimUI's are DDK 1.19) don't. The build checks each file
-	  against files.sha256 and stops on any difference.
+	  against board/brick/closed-files.txt, the one list of the
+	  Brick's closed files, and stops on any difference.
 
 if BR2_PACKAGE_PVR_GE8300
 

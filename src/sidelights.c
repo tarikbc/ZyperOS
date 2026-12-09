@@ -84,8 +84,8 @@ const char *side_lights_value(side_lights on, side_lights parts, char *buf, size
 	on &= parts;
 	for (i = 0; i < LP_COUNT; i++) n += side_lights_has(on, (side_light_part)i);
 	/* "All on" only when every part is, Battery Level too: a new card,
-	 * Battery Level off, reads "5 on" (2026-11-21: "on the led settings
-	 * Battery level was off and it said all on") */
+	 * Battery Level off, reads "5 on" (2026-11-21: with Battery
+	 * Level off, the row said All on) */
 	if (parts && on == parts) return T(S_LIGHTS_ALL_ON);
 	if (n == 0) return T(S_MENU_OFF_TITLE);
 	snprintf(buf, cap, TN(S_LIGHTS_SOME_ON, n), n);

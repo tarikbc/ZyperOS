@@ -5,7 +5,7 @@
  * thread running on Mesa's llvmpipe, each frame read back from its target
  * the way that device's display reads it, and every pixel held to where the
  * picture puts it. For make check-gpu-upright (tools/gpu-upright-check.py),
- * which builds it twice, with the hooks each port defines:
+ * which builds it three times, with the hooks each port defines:
  *
  *   -DUPRIGHT_BRICK   the TrimUI Brick's target (port/brick.c): a page of
  *                     fb0 as a texture under a framebuffer object, on a
@@ -17,6 +17,10 @@
  *                     with glReadPixels, whose first row is that one. A
  *                     plain texture stands in for the page's image: Mesa
  *                     makes no dma-buf of ordinary memory.
+ *   -DUPRIGHT_SMARTPRO the TrimUI Smart Pro's: the Brick's port and target
+ *                     on its 1280x720 panel, a surface wider than 4:3, where
+ *                     the level bar and On-Screen Stats take the launcher's
+ *                     scale from the height (720 / 768) and not the width.
  *   -DUPRIGHT_PIXEL2  the GKD Pixel 2's (port/pixel2.c): its window surface,
  *                     here a pbuffer, the portrait panel turned. The window's
  *                     top row is the one the display scans first; GL reads
@@ -47,11 +51,22 @@
 #include "hud.h"
 #include "osdbar.h"
 
-#if defined(UPRIGHT_BRICK) == defined(UPRIGHT_PIXEL2)
-#error "build it as one port: -DUPRIGHT_BRICK or -DUPRIGHT_PIXEL2"
+/* The Smart Pro runs the Brick's port (port/brick.c): its hooks, its panel */
+#ifdef UPRIGHT_SMARTPRO
+#define UPRIGHT_BRICK
 #endif
 
-#ifdef UPRIGHT_BRICK
+#if defined(UPRIGHT_BRICK) == defined(UPRIGHT_PIXEL2)
+#error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO or -DUPRIGHT_PIXEL2"
+#endif
+
+#ifdef UPRIGHT_SMARTPRO
+#define PORT_NAME "smartpro"
+#define PANEL_W 1280
+#define PANEL_H 720
+#define SURF_W  1280
+#define SURF_H  720
+#elif defined(UPRIGHT_BRICK)
 #define PORT_NAME "brick"
 #define PANEL_W 1024
 #define PANEL_H 768
@@ -305,9 +320,16 @@ static bool black(const uint8_t *p) { return p[0] < 8 && p[1] < 8 && p[2] < 8; }
 
 /* The test picture, w x h, 0x00RRGGBB: its top-left quarter white, the rest
  * black, its first row red and its first column green, so a frame turned or
- * mirrored any way is not itself */
+ * mirrored any way is not itself. A whole number of the surface's pixels to
+ * each of its own, a DS screen's half of the surface too, so Nearest is the
+ * same pixel by pixel whatever rounds: 45 rows on the Smart Pro's 720 (360 a
+ * screen), 48 on the others. */
 #define PW 64
+#ifdef UPRIGHT_SMARTPRO
+#define PH 45
+#else
 #define PH 48
+#endif
 static uint32_t pic(int x, int y, int w, int h)
 {
 	if (y == 0) return 0xff0000;
@@ -668,16 +690,21 @@ int main(int argc, char **argv)
 	}
 
 	/* The level bar, On-Screen Stats and the low-battery disc, each alone
-	 * over a black frame, nowhere but in its place */
+	 * over a black frame, nowhere but in its place. The bar and the line at
+	 * the launcher's scale: its canvas is 768 units high on every handheld
+	 * (ZyperOS's src/canvas.h), so the surface's height over 768, 1 at most,
+	 * which on the Smart Pro is not its width over 1024. The bar in the
+	 * surface's middle, as the launcher has it in its canvas's. */
 	{
-		const float s = (float)SURF_W / 1024.0f;
+		const float s = SURF_H < 768 ? (float)SURF_H / 768.0f : 1.0f;
 		int w, h, x, y;
 
 		fill(pic_black, PW, PH);
 		scene_state(false, true, false);
 		present(PW, PH, whole(), DIATOM_FILTER_NEAREST);
 		osdbar_size(s, &w, &h);
-		only_in("the level bar", (int)roundf(OSDBAR_X * s), (int)roundf(OSDBAR_Y * s), w, h);
+		only_in("the level bar", (int)roundf((SURF_W - OSDBAR_W * s) / 2.0f),
+		        (int)roundf(OSDBAR_Y * s), w, h);
 
 		scene_state(false, false, true);
 		present(PW, PH, whole(), DIATOM_FILTER_NEAREST);

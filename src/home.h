@@ -9,8 +9,8 @@
 #include "rowmotion.h"
 #include "gridrule.h"
 
-/* Every system's still stays resident (2026-11-05: "have the systems
- * pictures pre-loaded on ram so it doesn't have to load while we scroll"):
+/* Every system's still stays resident (2026-11-05: the systems'
+ * pictures kept in RAM, so nothing loads while the home scrolls):
  * 48 of them, 128 square, are 3 MiB. An atlas is a design's first pose,
  * 256 square, and the moving region of each pose (src/systemart_data.h);
  * they are 35 MiB together decoded, at most 2.1 MiB each, so only the
@@ -110,7 +110,7 @@ const char *home_label(const char *key, const char *canonical);
 const char *home_art_key(const char *tag);
 void home_reset(home *h, int cursor, int count, uint32_t now);
 void home_select(home *h, int cursor, int count, int direction, uint32_t now);
-/* L1/R1 on the home (2026-11-06: "r1/l1 jumps 3 systems"): the system
+/* L1/R1 on the home (2026-11-06: R1 and L1 jump 3 systems): the system
  * HOME_JUMP along from `cursor`, `dir` -1 or 1, coming round past either end
  * as a step does - home_select moves the row the whole way, in the press's
  * direction. On a row too short for the whole jump to land somewhere new it

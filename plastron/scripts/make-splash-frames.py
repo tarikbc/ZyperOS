@@ -98,7 +98,9 @@ framebuffer's 1280x720: the animation at the launcher's own scale there (its
 768-unit canvas on 720 rows, 0.9375), 960x720 in the middle, on the
 animation's own ground beside it, the colour of the first frame's corner.
 Zyper and the word are drawn in the middle of a flat ground, so this is the
-animation as a 1368-unit canvas would draw it.
+animation as a 1368-unit canvas would draw it. ZyperOS's genboot.py
+--smartpro draws its frames at that 960x720 already (build/boot-frames-
+smartpro), so Zyper's pixel cells stay whole: the scale does nothing to them.
 
 The Brick's (--brick) is "TSPZ" instead, for splash-fb.c: the same header and
 offsets, then per frame only the band of rows that changed from the frame

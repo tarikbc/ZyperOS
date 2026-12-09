@@ -128,8 +128,8 @@ static void levels_act(int k, int dir, int did, unsigned now)
  * open it, a press down empties a cell before the level moves, and each cell
  * reaches MP4 and the ports' file, and the game at RESUME. With neither, the
  * menus' own: the menu music is never boosted (2026-11-20, on 1.1.0-rc.3:
- * "if i'm playing something that has the software audio boost, i should be
- * able to still control that audio boost from home"). MP4's lock screen
+ * something playing with the software boost keeps that boost in reach
+ * from the home). MP4's lock screen
  * stays FILL. */
 static int levels_where(int where)
 {

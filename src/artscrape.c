@@ -580,7 +580,7 @@ static bool g_running;
  * names, years, synopses - for games that have a cover (P_META, asked of
  * ScreenScraper). The details went first on each console once, and on a
  * card of 8,800 games with covers from elsewhere that was "Fetching 0 /
- * 523" while names went by for minutes (Tarik, 2026-11-13): the covers are
+ * 523" while names went by for minutes (2026-11-13): the covers are
  * what the player asked for. Each console's details are counted before the
  * part begins (P_DCOUNT), so it has a total of its own. */
 static bool g_details;

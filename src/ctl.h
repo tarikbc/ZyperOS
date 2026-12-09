@@ -90,7 +90,9 @@ bool ctl_core_is(const char *want, const char *core);
 
 /* The listening socket in `dir`, made 0700 if it is not there; -1, said in
  * the log, when the folder is not a folder of this user's alone or the
- * socket cannot be made. Non-blocking: ctl_take never waits for a peer. */
+ * socket cannot be made. Non-blocking: ctl_take never waits for a peer.
+ * CTL_SOCK_NAME is there only once the socket listens, so a peer that
+ * connects the moment it sees the name is never refused. */
 int ctl_listen(const char *dir);
 
 /* A command waiting: its connection, the line read into `line`; -1 when
@@ -102,7 +104,7 @@ int ctl_take(int lfd, char *line, size_t n);
 /* The answer, one line, and the connection closed */
 void ctl_answer(int cfd, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 
-/* The socket closed and removed */
+/* The socket removed and closed, in that order */
 void ctl_shut(int lfd, const char *dir);
 
 /* The port record: written as a port starts, read by px2-open, removed when

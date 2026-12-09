@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
-"""Zyper waits: the loading animation, drawn from the mark's own shapes.
+"""Zyper waits: the loading animation, his pixel head from the mark's own shapes.
 
     python3 tools/genloading.py                 res/loading/ and res/loading/light/
     python3 tools/genloading.py --check         whether they are what it draws
                                                 (make check-genloading)
     python3 tools/genloading.py --preview DIR   GIFs and contact sheets of every
                                                 loop in both themes, for choosing
-    python3 tools/genloading.py --layout LIGHT.png DARK.png
-                                                res/loading/layout.png, composed
-                                                from two 1024x768 shots of the
-                                                launcher's own loading screen
 
 A port or a standalone emulator can take most of a minute to start (Stardew
 Valley's Mono). port_loading_screen() in src/main.c draws the game's cover on
@@ -23,8 +19,11 @@ y 330.
 The frames are PNGs with transparency in PANEL pixels, the GKD Pixel 2's
 640x480 landscape, not the launcher's 1024x768 drawing space: splash draws
 straight to the framebuffer. loading.txt beside them says how many, how fast
-and where. Flat shapes at 1x: everything is drawn at 4x and downsampled, and
-the loop is seamless, its last frame leading back into its first.
+and where. Zyper is pixel art here as everywhere (DESIGN.md 10): his head is
+tools/zyperdef.py's cells(), the launcher's own, on cells of 3 panel pixels,
+the size the launcher gives a head this big, with the cell round him. Each
+cell is a square of whole pixels, so nothing is resampled, and the loop is
+seamless, its last frame leading back into its first.
 
 Two themes (DESIGN.md 3.1), two sets of frames, the same size, so a player
 treats them alike. The launcher writes the word `light` or `dark` to
@@ -46,21 +45,13 @@ that went up with him would be a drop shadow on a sticker that slides, where
 this is a head that leaves the page and comes back to it.
 
 Both sets are on one canvas, found by drawing both and keeping what they
-touch: 120x116, where the first version's frames were 96x96, since the shadow
-reaches 12 px past the head at the sides and 18 below it. He is on it where
-he was, and Salt & Pepper's frames are the first version's pixel for pixel in
-a larger transparent frame.
+touch, with the head where the first version's 96x96 frame had it: his
+middle at its middle, his chin 9 px from its foot (6 then: the cell round
+him is the 3 more).
 
-Beard's frames come down from the 4x drawing by BOX, each pixel its coverage,
-and Salt & Pepper's by LANCZOS, as they were. LANCZOS rings at an edge: a rim
-up to 17 levels over the beard's own white inside it and a white pixel of
-alpha 4 outside, which is an edge light on a dark ground and a halo on a light
-one, where the beard is the ground's color.
-
-Nothing here is redrawn. tools/zyperdef.head() takes the tilt, the tongue,
-the ear swing and the tongue's sideways offset as arguments; a loop is a
-function of the phase that chooses them, plus a bob and a squash applied to
-the finished shapes.
+Nothing here is redrawn. tools/zyperdef.cells() takes the tilt, the tongue,
+the ear swing, the tongue's sideways offset and the squash as arguments; a
+loop is a function of the phase that chooses them, plus a hop in whole cells.
 """
 import math
 import os
@@ -68,29 +59,26 @@ import shutil
 import sys
 import tempfile
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zyperdef as Z   # noqa: E402
-import genzyper as G   # noqa: E402
 import gendrift        # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "res", "loading")
-FONTS = os.path.join(ROOT, "res", "fonts")      # the captions of layout.png
 
-PANEL_W, PANEL_H = 640, 480
 PANEL_PER_UNIT = 640 / 1024.0           # DESIGN.md 2: 0.625 panel px to a unit
 
 # Where the launcher puts his frame, in its 1024x768 drawing space: the left
-# edge of the text column, under the words (port_loading_screen, claude/
-# lexend-cards 6cb4ef2). 504 and 528 units are whole panel pixels.
+# edge of the text column, under the words (port_loading_screen,
+# 6cb4ef2). 504 and 528 units are whole panel pixels.
 CORNER_UNITS = (504, 528)
 CORNER = (int(CORNER_UNITS[0] * PANEL_PER_UNIT + 0.5), int(CORNER_UNITS[1] * PANEL_PER_UNIT + 0.5))
 
 # ---- the two themes ------------------------------------------------------------
 #
-# DESIGN.md 3.2 (tools/designdef.py on claude/themes): the roles the loading
+# DESIGN.md 3.2 (tools/designdef.py): the roles the loading
 # screen is drawn from, per theme. `word` is what the launcher writes to
 # /tmp/zyperos-theme, `dir` where the frames are, under res/loading/.
 
@@ -118,28 +106,36 @@ SHADOW_FADE = 0.25 / 7.0                 # alpha -25% there
 
 FRAME = 96                              # px, square, the frame the head was drawn in
 HEAD_H = 76.0                           # his resting height inside it
-FOOT = FRAME - 6                        # his chin, in that frame
-SS = 4
+# His chin, in that frame: 6 px from its foot in the first version, and a
+# cell higher now, for the cell round him, so the canvas stays the size the
+# launcher keeps free (portload.c's LOAD_ZYPER_W and _H)
+FOOT = FRAME - 9
+# The grid a head HEAD_H px tall gets on the panel: n cells across, 3 px each
+GRID_N, CPX = Z.grid(HEAD_H / PANEL_PER_UNIT, PANEL_PER_UNIT)
+HOP = 7.0                               # px, the top of a hop
 
 # ---- the loops ---------------------------------------------------------------
 #
 # Each returns, for a phase t in [0,1): (tilt, tongue, ear_swing, tongue_dx,
-# bob_px, squash). bob is up (negative y) in panel pixels; squash scales the
-# height about his bottom edge, width the other way, volume kept.
+# bob_px, squash). bob is up in panel pixels, drawn to the nearest whole cell;
+# squash is zyperdef's, about his chin.
 
 def _s(t): return math.sin(2 * math.pi * t)
 def _c(t): return math.cos(2 * math.pi * t)
 
 
 def loop_bounce(t):
-    """Two little hops a second, ears lagging a quarter behind, the tongue
-    wagging once. The happy wait. Head straight, not cocked: My call,
-    2026-11-03, so the hop reads as the motion rather than the tilt."""
-    hop = abs(_s(t))                       # two hops per loop
-    bob = -7.0 * hop
-    squash = 1.0 - 0.06 * (1.0 - hop) ** 4   # flattens at the bottom of each
-    ears = 10.0 * abs(_s(t - 0.12)) - 3.0  # lift as he rises, lag behind
-    return 0.0, 1.0, ears, 5.0 * _s(t), bob, squash
+    """Two little hops a second: up and back down for three quarters of each,
+    then a frame squashed on the ground; the ears in as he rises and out as
+    he lands, the tongue swinging once a loop. Head straight, not cocked: my
+    call, 2026-11-03, so the hop reads as the motion rather than the tilt. As
+    I picked it in the pixel Zyper lab (2026-12-05)."""
+    ph = (2.0 * t) % 1.0
+    tdx = Z.jround(4.0 * _s(t))
+    if ph < 0.75:
+        up = math.sin(math.pi * ph / 0.75)
+        return 0.0, 1.0, -8.0 * up, tdx, HOP * up, 1.0
+    return 0.0, 1.0, 6.0, tdx, 0.0, Z.SQUASH
 
 
 def loop_tilt(t):
@@ -148,7 +144,7 @@ def loop_tilt(t):
     wait."""
     tilt = Z.TILT * _c(t)
     ears = 2.0 * abs(_c(t)) - 1.0
-    return tilt, 1.0, ears, -6.0 * _c(t), -1.5 * abs(_s(t)), 1.0
+    return tilt, 1.0, ears, Z.jround(-6.0 * _c(t)), 1.5 * abs(_s(t)), 1.0
 
 
 LOOPS = {
@@ -204,45 +200,37 @@ def canvas(name):
 
 # ---- the head -----------------------------------------------------------------
 
-def head_frame(loop_fn, t, cv, ss=SS, lift=None, resample=Image.LANCZOS):
-    """Zyper alone, RGBA, on the canvas. `lift` replaces the loop's bob (in px
-    up, zero for the head where it rests): the shadow is cast by the head at
-    rest. `resample` is how the 4x drawing comes down: LANCZOS is what the
-    frames were made with and what Salt & Pepper keeps, but it rings at an
-    edge, a bright rim a few levels over the beard's own white and a white
-    alpha-4 pixel outside it, which on a dark ground is an edge light and on
-    Beard's is a halo; Beard's frames come down by BOX, the plain coverage
-    of each pixel, which cannot overshoot."""
+def head_frame(loop_fn, t, cv, lift=None):
+    """Zyper alone, RGBA, on the canvas, his cells whole pixels. `lift`
+    replaces the loop's bob (in px up, zero for the head where it rests):
+    the shadow is cast by the head at rest. The grid stays put from frame to
+    frame: its corner is where his resting middle and chin land on the old
+    frame's, and a hop moves him by whole cells."""
     tilt, tongue, ears, tdx, bob, squash = loop_fn(t)
     if lift is not None:
-        bob = -lift
-    S = Z.head(tilt=tilt, tongue=tongue, ear_swing=ears, tongue_dx=tdx)
-    rx0, ry0, rx1, ry1 = Z.bbox(Z.head())        # the resting extent sizes him
-    k = HEAD_H / (ry1 - ry0) * ss
-    cx = (rx0 + rx1) / 2.0
-    bottom = ry1                                   # squash is about his chin
-    im = Image.new("RGBA", (cv.w * ss, cv.h * ss), (0, 0, 0, 0))
+        bob = lift
+    i0, j0, rows = Z.cells(GRID_N, tilt=tilt, tongue=tongue, tdx=tdx, ears=ears,
+                           squash=squash, outline=True)
+    k = CPX * GRID_N / Z.VW                       # px a unit
+    gx = Z.jround(cv.left + FRAME / 2.0 - (Z.ZCX - Z.VX) * k)
+    gy = Z.jround(cv.top + FOOT - (Z.CHIN - Z.VY) * k) - Z.jround(bob / CPX) * CPX
+    im = Image.new("RGBA", (cv.w, cv.h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    # He sits on the old frame's lower edge with a little room, so the bob has
-    # somewhere to go and the frame can be set down on a baseline.
-    foot = (cv.top + FOOT) * ss
-    mid = (cv.left + FRAME / 2.0) * ss
-
-    def T(x, y):
-        x = cx + (x - cx) / math.sqrt(squash)
-        y = bottom + (y - bottom) * squash
-        return ((x - cx) * k + mid, (y - bottom) * k + foot + bob * ss)
-    G.draw_shapes(d, S, T)
-    return im.resize((cv.w, cv.h), resample)
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c is not None:
+                px, py = gx + (i0 + x) * CPX, gy + (j0 + y) * CPX
+                d.rectangle([px, py, px + CPX - 1, py + CPX - 1], fill=Z.PIXEL_RGB[c] + (255,))
+    return im
 
 
-def shadow_layer(loop_fn, t, cv, ss=SS):
+def shadow_layer(loop_fn, t, cv):
     """The focus-small shadow under Zyper at phase t, RGBA, ink with the
     shadow's alpha: his silhouette where he rests, lowered SHADOW_Y, blurred,
     at SHADOW_A, all softened and lightened by how far this frame has lifted
     him. PIL's GaussianBlur takes the standard deviation."""
-    lift = max(0.0, -loop_fn(t)[4])
-    sil = head_frame(loop_fn, t, cv, ss, lift=0.0, resample=Image.BOX).getchannel("A")
+    lift = max(0.0, Z.jround(loop_fn(t)[4] / CPX) * CPX)
+    sil = head_frame(loop_fn, t, cv, lift=0.0).getchannel("A")
     moved = Image.new("L", sil.size, 0)
     moved.paste(sil, (0, int(round(SHADOW_Y))))
     blur = moved.filter(ImageFilter.GaussianBlur(SHADOW_SIGMA * (1.0 + SHADOW_SOFTEN * lift)))
@@ -252,13 +240,13 @@ def shadow_layer(loop_fn, t, cv, ss=SS):
     return layer
 
 
-def _layers(loop_fn, t, theme, cv, ss=SS):
+def _layers(loop_fn, t, theme, cv):
     """(frame, shadow) for the theme: the frame is RGBA; Salt & Pepper's has no
     shadow, and Beard's has it composed under the head."""
     if theme == "dark":
-        return head_frame(loop_fn, t, cv, ss), None
-    head = head_frame(loop_fn, t, cv, ss, resample=Image.BOX)
-    sh = shadow_layer(loop_fn, t, cv, ss)
+        return head_frame(loop_fn, t, cv), None
+    head = head_frame(loop_fn, t, cv)
+    sh = shadow_layer(loop_fn, t, cv)
     out = Image.alpha_composite(sh, head)
     # where nothing is drawn, nothing: not ink at alpha 0
     out.paste((0, 0, 0, 0), mask=out.getchannel("A").point(lambda v: 255 if v == 0 else 0))
@@ -269,27 +257,6 @@ def frames(name, theme):
     fn, n, fps = LOOPS[name]
     cv = canvas(name)
     return [_layers(fn, i / float(n), theme, cv)[0] for i in range(n)], fps
-
-
-# ---- the screen, as the launcher draws it -----------------------------------
-
-def compose_layout(light_png, dark_png, path):
-    """layout.png: the launcher's own loading screens, one shot per theme, each
-    1024x768 as it draws and brought to panel size by BOX, Beard on the left
-    and Salt & Pepper on the right with a name under each. The shots are
-    `--portload` of the launcher, which has Zyper's first frame at the corner."""
-    gap, strip = 16, 28
-    sheet = Image.new("RGB", (PANEL_W * 2 + gap, PANEL_H + strip), (128, 128, 128))
-    d = ImageDraw.Draw(sheet)
-    lf = ImageFont.truetype(os.path.join(FONTS, "menu.ttf"), 16)
-    for i, (th, shot) in enumerate(zip(THEMES, (light_png, dark_png))):
-        im = Image.open(shot).convert("RGB")
-        if im.size != (1024, 768):
-            sys.exit("%s is %dx%d, not 1024x768" % (shot, im.width, im.height))
-        sheet.paste(im.resize((PANEL_W, PANEL_H), Image.BOX), (i * (PANEL_W + gap), 0))
-        d.text((i * (PANEL_W + gap) + PANEL_W / 2, PANEL_H + strip / 2),
-               "%s (%s)" % (th[1], th[0]), font=lf, fill=(24, 24, 24), anchor="mm")
-    sheet.save(path)
 
 
 def gif(name, theme, path, scale=2):
@@ -369,7 +336,7 @@ def write(out):
             "# Panel pixels, 640x480 landscape, the frame's top-left corner:\n"
             "# (%d, %d) in the launcher's 1024x768 drawing space, the left edge\n"
             "# of the text column, under the words. port_loading_screen() in\n"
-            "# the launcher (claude/lexend-cards) leaves this %dx%d area free\n"
+            "# the launcher leaves this %dx%d area free\n"
             "# of text and of the cover.\n"
             "# The still under it is not flat: it has the cover blurred as a\n"
             "# backdrop and the cover lifted, so the splash must copy the\n"
@@ -384,8 +351,7 @@ def write(out):
 
 
 def check():
-    """res/loading against a fresh drawing of it. layout.png is not this
-    mode's: it is composed from shots of the launcher (--layout)."""
+    """res/loading against a fresh drawing of it"""
     tmp = tempfile.mkdtemp(prefix="genloading-")
     try:
         write(tmp)
@@ -405,12 +371,7 @@ def check():
 def main():
     if "--check" in sys.argv:
         sys.exit(check())
-    layout = arg("--layout", 2)
     pd = arg("--preview")
-    if layout:
-        compose_layout(layout[0], layout[1], os.path.join(OUT, "layout.png"))
-        print("  res/loading/layout.png")
-        return
     if pd:
         pd = pd[0]
         os.makedirs(pd, exist_ok=True)

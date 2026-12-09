@@ -58,6 +58,13 @@ int main(void)
 	CHECK(!phonelink_is_iphone("18d1", "QCS_KALAMAP-HDK_CID:0437_SN:9C6287A0"), "the Thor taken for an iPhone");
 	CHECK(!phonelink_is_iphone("05ac", NULL), "Apple with no product taken for an iPhone");
 	CHECK(!phonelink_is_iphone(NULL, "iPhone"), "no vendor taken for an iPhone");
+	/* Another ZyperOS handheld's gadget (the Link Cable's other end), by the
+	 * maker plastron's S40usbgadget gives it, as sysfs reads it: no phone */
+	CHECK(phonelink_is_handheld("ZyperOS\n") && phonelink_is_handheld("ZyperOS"),
+	      "another ZyperOS handheld's gadget not seen");
+	CHECK(!phonelink_is_handheld("Google\n") && !phonelink_is_handheld("ZyperOSX") &&
+	      !phonelink_is_handheld("") && !phonelink_is_handheld(NULL),
+	      "a phone's maker, or none, taken for a ZyperOS handheld");
 	/* As sysfs gives them: each file ends in a newline (seen on the device,
 	 * 2026-11-13: the iPhone on the bus and no iPhone message) */
 	CHECK(phonelink_is_iphone("05ac\n", "iPhone\n"), "an iPhone not seen as sysfs reads it");

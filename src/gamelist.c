@@ -399,9 +399,8 @@ static int gl_details_ground(const gl_info *in, int games)
 }
 
 /* The details over the media's foot (my pick in the List View lab,
- * 2026-11-23: "show the details on top of the video in a very subtle way,
- * maybe with a gradient, and collapse the details in 2s so u can see the
- * full media"): over the picture at `pic` (its frame, as the cover turns
+ * 2026-11-23: the details over the video, subtle, on a gradient, and down
+ * after 2 s so the whole picture shows): over the picture at `pic` (its frame, as the cover turns
  * into the snap), A's hint inset from the box's foot and the picture's
  * left, the facts standing on it, on the ground fading up from the foot
  * over GL_FADE above them. At rest, `down` of the way: they fade and sink

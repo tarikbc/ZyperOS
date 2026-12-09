@@ -12,7 +12,10 @@
  * lays out its code (src/hotpanel.c): the QR code a phone's camera joins
  * by, large, at the left, the line over it that says the game opens, and
  * beside it the network's name, its password and the page's address for a
- * phone whose sign-in page does not open by itself. Otherwise one column:
+ * phone whose sign-in page does not open by itself. On the Wi-Fi network
+ * the handheld has joined, the same: the code opens the page with the PIN,
+ * and beside it the network's name, the PIN at title size as the hot
+ * panel's, and the address to type with it. Otherwise one column:
  * the line that
  * says what to do (open zyperos.local/play on the computer, what A will
  * start, what to plug in). Under either, a line for each player a friend can
@@ -27,6 +30,9 @@ typedef struct {
 	const char *qr;         /* the code's text (captive_wifi_qr); NULL or "": none */
 	const char *ssid;       /* beside the code */
 	const char *pass;
+	const char *ssid_what;  /* what each is: "Network", "Password" or "PIN" */
+	const char *pass_what;
+	bool        pass_big;   /* the second at title size: the PIN */
 	const char *addr;       /* under them: "Or open 10.42.1.1/play" */
 	const char *how;        /* the line that says what to do */
 	/* A line per player: "Player 2" and "waiting" */

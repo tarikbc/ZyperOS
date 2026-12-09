@@ -104,11 +104,17 @@ static void *server_loop(void *u)
 	return NULL;
 }
 
-static bool serve_up(const char *web)
+/* The server's polls on their own thread, as the screen's frames make them */
+static void serve_polls(void)
 {
 	g_stop = 0;
-	if (!hare_start(g_roms, g_card, g_shared, web)) return false;
 	pthread_create(&g_thread, NULL, server_loop, NULL);
+}
+
+static bool serve_up(const char *web)
+{
+	if (!hare_start(g_roms, g_card, g_shared, web)) return false;
+	serve_polls();
 	return true;
 }
 
@@ -536,6 +542,17 @@ static bool wait_have(const char *key, long long want, bool busy)
 	return false;
 }
 
+/* `path`'s time an hour back: a part an older server left */
+static bool backdate(const char *path)
+{
+	struct timeval tv[2];
+
+	gettimeofday(&tv[0], NULL);
+	tv[0].tv_sec -= 3600;
+	tv[1] = tv[0];
+	return utimes(path, tv) == 0;
+}
+
 /* Until `path` is gone */
 static bool wait_gone(const char *path)
 {
@@ -543,6 +560,86 @@ static bool wait_gone(const char *path)
 
 	while (exists(path) && (int)(until - now_ms32()) > 0) usleep(10000);
 	return !exists(path);
+}
+
+/* ---- the list of part-files (src/hare.c, PARTS_LIST) --------------------- */
+
+static void list_path(char *out, size_t n)
+{
+	snprintf(out, n, "%s/transfer-parts.txt", g_shared);
+}
+
+/* How many lines the list has, and whether one of them is `path`; -1 lines
+ * when there is no list */
+static int list_has(const char *path, bool *found)
+{
+	char p[300], line[1200];
+	FILE *f;
+	int n = 0;
+
+	list_path(p, sizeof p);
+	if (found) *found = false;
+	if (!(f = fopen(p, "r"))) return -1;
+	while (fgets(line, sizeof line, f)) {
+		line[strcspn(line, "\n")] = '\0';
+		n++;
+		if (found && path && !strcmp(line, path)) *found = true;
+	}
+	fclose(f);
+	return n;
+}
+
+static bool listed(const char *path)
+{
+	bool found;
+
+	list_has(path, &found);
+	return found;
+}
+
+/* Until `path` is on the list or off it, as `want` says: the server's thread
+ * takes lines off once nothing is being received */
+static bool wait_listed(const char *path, bool want)
+{
+	const unsigned until = now_ms32() + WAIT_MS;
+
+	while (listed(path) != want && (int)(until - now_ms32()) > 0) usleep(10000);
+	return listed(path) == want;
+}
+
+/* Until the list has `want` lines */
+static bool wait_lines(int want)
+{
+	const unsigned until = now_ms32() + WAIT_MS;
+
+	while (list_has(NULL, NULL) != want && (int)(until - now_ms32()) > 0) usleep(10000);
+	return list_has(NULL, NULL) == want;
+}
+
+/* A line onto the list as the server writes one, or as it is when the card
+ * lost its end (`whole` false) */
+static void list_add(const char *line, bool whole)
+{
+	char p[300];
+	FILE *f;
+
+	list_path(p, sizeof p);
+	if ((f = fopen(p, "a"))) {
+		fprintf(f, "%s%s", line, whole ? "\n" : "");
+		fclose(f);
+	}
+}
+
+/* File Transfer closed and opened again, and signed in to */
+static bool reopen(void)
+{
+	char pin[8];
+
+	serve_down();
+	if (!serve_up(g_web)) return false;
+	g_cookie[0] = '\0';
+	snprintf(pin, sizeof pin, "%s", hare_pin());
+	return req("POST", "/api/auth", NULL, pin, 4, NULL, 0) == 200 && g_cookie[0];
 }
 
 /* A PUT's whole answer, head and all, with no body sent: what a refusal
@@ -1584,19 +1681,25 @@ int main(void)
 		      "asking about a kept upload needed no PIN");
 
 		/* File Transfer closed and opened again keeps it; a part of a
-		 * transfer that died is swept as ever */
+		 * transfer that died goes, by the list of parts. What a launcher
+		 * that died in the middle of a plain upload leaves: its part, and
+		 * the line it wrote before the part's first byte. */
 		snprintf(url, sizeof url, "/api/file?%s&from=0", K);
 		put_cut(url, data, sizeof data, 300000, false);
 		CHECK(wait_have(K, 300000, false), "the cut before closing is not kept");
+		CHECK(listed(part), "a kept part is not on the list of part-files");
 		mkfile(stray, "LEFT OVER");
+		list_add(stray, true);
 		serve_down();
 		CHECK(serve_up(g_web), "the server did not start again");
 		g_cookie[0] = '\0';
 		snprintf(b, sizeof b, "%s", hare_pin());
 		CHECK(req("POST", "/api/auth", NULL, b, 4, NULL, 0) == 200 && g_cookie[0], "no session after opening again");
-		CHECK(!exists(stray), "a dead transfer's part outlived opening again");
+		CHECK(!exists(stray), "a dead transfer's listed part outlived opening again");
+		CHECK(!listed(stray), "a part the open removed is still listed");
 		CHECK(exists(part) && upload_have(K, NULL, NULL) == 300000,
 		      "the kept part did not outlive closing and opening again");
+		CHECK(listed(part), "the kept part is off the list after opening again");
 
 		/* Past the page's ten minutes no longer one on its way; past the
 		 * half hour, gone */
@@ -1606,8 +1709,192 @@ int main(void)
 		g_clock_add = HARE_KEEP_MS + 1000;
 		CHECK(wait_gone(part), "a part kept past HARE_KEEP_MS is still there");
 		CHECK(upload_have(K, NULL, NULL) == 0, "an expired part is still said to be kept");
+		CHECK(wait_listed(part, false), "an expired part is still listed");
 		g_clock_add = 0;
 		hare_set_clock(NULL);
+	}
+
+	/* The open goes through the server's list of its part-files, not the
+	 * card: a walk of every root was 3.2 s of USB File Transfer's opening on
+	 * a card of 31,600 entries (src/hare.c, PARTS_LIST) */
+	printf("  the list of part-files: made before a part, read at the open, never past the roots:\n");
+	{
+		static char data[200000];
+		char p[300], plain[300], kept[300], moved[300], url[400], b[512], away[300], line[400];
+		const char *K = "p=roms/NES/Box/Big.bin&size=200000&mod=7";
+		struct {
+			char line[400];     /* as the list has it */
+			char file[300];     /* the file it would take */
+			bool made;          /* made here for it, not the card's own */
+		} odd[6];
+		int fd, i, n = 0;
+
+		memset(data, 'x', sizeof data);
+		CHECK(wait_lines(0), "the list is not empty at rest: %d lines", list_has(NULL, NULL));
+
+		/* A plain upload's part is listed from its head, before a byte of
+		 * it lands, and off the list once it is gone */
+		snprintf(plain, sizeof plain, "%s/NES/Slow.nes.part", g_roms);
+		fd = put_cut("/api/file?p=roms/NES/Slow.nes", data, 1000, 0, true);
+		CHECK(fd >= 0 && wait_listed(plain, true) && !exists(plain),
+		      "a plain upload's part is not listed before its first byte");
+		if (fd >= 0) {
+			const unsigned until = now_ms32() + WAIT_MS;
+
+			put_all(fd, data, 300);
+			while (!exists(plain) && (int)(until - now_ms32()) > 0) usleep(10000);
+			CHECK(exists(plain) && listed(plain), "a plain upload's part is not there and listed");
+			close(fd);
+		}
+		CHECK(wait_gone(plain) && wait_listed(plain, false), "a plain upload cut halfway left its part or its line");
+
+		/* A batch of whole files leaves nothing on the list */
+		for (i = 0; i < 20; i++) {
+			snprintf(url, sizeof url, "/api/file?p=roms/NES/Batch%02d.nes", i);
+			CHECK(req("PUT", url, g_cookie, data, 100, NULL, 0) == 200, "upload %d of the batch was refused", i);
+		}
+		CHECK(wait_lines(0), "a batch of whole files left %d lines on the list", list_has(NULL, NULL));
+		for (i = 0; i < 20; i++) {
+			snprintf(p, sizeof p, "%s/NES/Batch%02d.nes", g_roms, i);
+			remove(p);
+		}
+
+		/* A paused part is on the list, and its new path with it when the
+		 * page renames or moves its folder, before it goes there */
+		snprintf(p, sizeof p, "%s/NES/Box", g_roms);    mkdir(p, 0777);
+		snprintf(p, sizeof p, "%s/NES/Shelf", g_roms);  mkdir(p, 0777);
+		snprintf(kept, sizeof kept, "%s/NES/Box/Big.bin.part", g_roms);
+		snprintf(url, sizeof url, "/api/file?%s&from=0", K);
+		put_cut(url, data, sizeof data, 50000, false);
+		CHECK(wait_have(K, 50000, false) && listed(kept) && list_has(NULL, NULL) == 1,
+		      "a paused part is not the list's one line: %d lines", list_has(NULL, NULL));
+		CHECK(post("/api/rename?p=roms/NES/Box&to=Crate", g_cookie) == 200, "the folder was not renamed");
+		snprintf(moved, sizeof moved, "%s/NES/Crate/Big.bin.part", g_roms);
+		CHECK(exists(moved) && wait_listed(moved, true) && wait_listed(kept, false),
+		      "the list did not follow the part's folder renamed");
+		CHECK(post("/api/move?p=roms/NES/Crate&to=roms/NES/Shelf", g_cookie) == 200, "the folder was not moved");
+		snprintf(moved, sizeof moved, "%s/NES/Shelf/Crate/Big.bin.part", g_roms);
+		CHECK(exists(moved) && wait_listed(moved, true) && wait_lines(1),
+		      "the list did not follow the part's folder moved: %d lines", list_has(NULL, NULL));
+		/* The page went on with it under its old path, which is gone: not a
+		 * part anybody goes on with, so the open takes it where it went */
+		CHECK(reopen(), "File Transfer did not open again");
+		CHECK(!exists(moved) && !listed(moved), "a part moved with its folder outlived the open");
+		snprintf(url, sizeof url, "/api/upload?%s", K);
+		req("DELETE", url, g_cookie, NULL, 0, b, sizeof b);
+		snprintf(p, sizeof p, "%s/NES/Shelf/Crate", g_roms);   rmdir(p);
+		snprintf(p, sizeof p, "%s/NES/Shelf", g_roms);         rmdir(p);
+		CHECK(wait_lines(0), "the list is not empty after the moves: %d lines", list_has(NULL, NULL));
+
+		/* Lines the server never writes, each naming a file that is there:
+		 * none of them is removed, whatever the line says, and none is
+		 * listed after. One dead part of its own beside them goes. */
+		snprintf(away, sizeof away, "%s/away", g_root);
+		mkdir(away, 0777);
+		snprintf(p, sizeof p, "%s/Link", g_roms);
+		CHECK(symlink(away, p) == 0, "no link to test with: %s", strerror(errno));
+		snprintf(p, sizeof p, "%s/NES/Ln.part", g_roms);
+		snprintf(line, sizeof line, "%s/secret.txt", g_card);
+		CHECK(symlink(line, p) == 0, "no link to test with: %s", strerror(errno));
+#define ODD(l, f, m) do { snprintf(odd[n].line, sizeof odd[n].line, "%s", l); \
+                          snprintf(odd[n].file, sizeof odd[n].file, "%s", f); odd[n++].made = m; } while (0)
+		snprintf(line, sizeof line, "%s/Outside.part", g_card);
+		ODD(line, line, true);                                         /* no root's */
+		snprintf(line, sizeof line, "%s/NES/../../Climb.part", g_roms);
+		snprintf(p, sizeof p, "%s/Climb.part", g_card);
+		ODD(line, p, true);                                            /* out by ".." */
+		snprintf(line, sizeof line, "%s/NES/Contra.nes", g_roms);
+		ODD(line, line, false);                                        /* no part: a game */
+		snprintf(line, sizeof line, "%s/Link/Far.part", g_roms);
+		snprintf(p, sizeof p, "%s/Far.part", away);
+		ODD(line, p, true);                                            /* out by a link */
+		snprintf(line, sizeof line, "%s.part", g_roms);
+		ODD(line, line, true);                                         /* beside a root */
+		snprintf(line, sizeof line, "%s/NES/Torn.part", g_roms);
+		ODD(line, line, true);                                         /* no end: never made */
+#undef ODD
+		for (i = 0; i < n; i++)
+			if (odd[i].made) mkfile(odd[i].file, "NOT YOURS");
+		snprintf(plain, sizeof plain, "%s/NES/Dead.part", g_roms);
+		mkfile(plain, "LEFT OVER");
+		list_add(plain, true);
+		snprintf(p, sizeof p, "%s/NES/Ln.part", g_roms);
+		list_add(p, true);                                             /* a link itself */
+		for (i = 0; i < n; i++) list_add(odd[i].line, i < n - 1);
+		CHECK(reopen(), "File Transfer did not open again");
+		CHECK(!exists(plain), "a dead part on the list outlived the open beside lines the server never writes");
+		for (i = 0; i < n; i++) {
+			CHECK(exists(odd[i].file), "the open removed %s, for a line \"%s\"", odd[i].file, odd[i].line);
+			CHECK(!listed(odd[i].line), "\"%s\" is still listed", odd[i].line);
+		}
+		snprintf(p, sizeof p, "%s/secret.txt", g_card);
+		CHECK(file_bytes(p, b, sizeof b) == 9 && !memcmp(b, "TOPSECRET", 9), "a link's target was touched");
+		snprintf(p, sizeof p, "%s/NES/Ln.part", g_roms);
+		{
+			struct stat st;
+
+			CHECK(lstat(p, &st) == 0 && S_ISLNK(st.st_mode), "a link named .part was removed");
+		}
+		CHECK(list_has(NULL, NULL) == 0, "the list after the open is not empty: %d lines", list_has(NULL, NULL));
+		remove(p);
+		snprintf(p, sizeof p, "%s/Link", g_roms);       remove(p);
+		for (i = 0; i < n; i++)
+			if (odd[i].made) remove(odd[i].file);
+		snprintf(p, sizeof p, "%s/Far.part", away);     remove(p);
+		rmdir(away);
+
+		/* A card from before the list: its roots are walked once and the
+		 * list written at the walk's end; the next open does not walk. Not
+		 * in the open, which held the Computer Connected question frozen
+		 * for 9.4 s on my Pixel 2 (2026-12-03): by the server's polls
+		 * after it, the page up meanwhile. A part from before the open,
+		 * three folders down and on no list, says which. One made since the
+		 * open began is somebody's at work (a cover MP4 writes, a download)
+		 * and stays, and so does one the roots reach only by a link. */
+		snprintf(p, sizeof p, "%s/NES/Sub", g_roms);       mkdir(p, 0777);
+		snprintf(plain, sizeof plain, "%s/NES/Sub/Old.nes.part", g_roms);
+		snprintf(kept, sizeof kept, "%s/NES/Sub/New.nes.part", g_roms);
+		snprintf(away, sizeof away, "%s/away", g_root);    mkdir(away, 0777);
+		snprintf(moved, sizeof moved, "%s/Far.part", away);
+		snprintf(p, sizeof p, "%s/Link", g_roms);
+		CHECK(symlink(away, p) == 0, "no link to test with: %s", strerror(errno));
+		list_path(p, sizeof p);
+		CHECK(remove(p) == 0, "no list to take away: %s", strerror(errno));
+		mkfile(plain, "LEFT OVER");
+		mkfile(moved, "NOT YOURS");
+		CHECK(backdate(plain) && backdate(moved), "no old time to give: %s", strerror(errno));
+		serve_down();
+		CHECK(hare_start(g_roms, g_card, g_shared, g_web), "File Transfer did not open again");
+		CHECK(exists(plain) && list_has(NULL, NULL) == -1,
+		      "the open walked a card with no list itself, before its first poll");
+		mkfile(kept, "BEING WRITTEN");
+		serve_polls();
+		CHECK(wait_gone(plain), "the polls did not walk a card with no list for its dead parts");
+		CHECK(wait_lines(0), "the walk did not write the list: %d", list_has(NULL, NULL));
+		CHECK(exists(kept), "the walk took a part made since the open began");
+		CHECK(exists(moved), "the walk went out of the roots by a link");
+		remove(kept);
+		mkfile(plain, "NOT LISTED");
+		CHECK(backdate(plain), "no old time to give: %s", strerror(errno));
+		CHECK(reopen(), "File Transfer did not open again");
+		CHECK(exists(plain), "an open with a list walked the card");
+
+		/* A walk the close cuts short leaves no list, so the next open
+		 * walks the card again: here closed before its first poll */
+		list_path(p, sizeof p);
+		CHECK(remove(p) == 0, "no list to take away: %s", strerror(errno));
+		serve_down();
+		CHECK(hare_start(g_roms, g_card, g_shared, g_web), "File Transfer did not open again");
+		hare_stop();
+		CHECK(exists(plain) && list_has(NULL, NULL) == -1, "a walk cut short left a list: %d lines",
+		      list_has(NULL, NULL));
+		CHECK(reopen(), "File Transfer did not open again");
+		CHECK(wait_gone(plain) && wait_lines(0), "the open after a walk cut short did not walk");
+
+		remove(moved);
+		rmdir(away);
+		snprintf(p, sizeof p, "%s/Link", g_roms);          remove(p);
+		snprintf(p, sizeof p, "%s/NES/Sub", g_roms);       rmdir(p);
 	}
 
 	printf("  stopping after the files on their way:\n");

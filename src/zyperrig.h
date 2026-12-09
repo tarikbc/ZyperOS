@@ -61,6 +61,8 @@ typedef struct {
 	float squash;   /* his height about his chin, 1 at rest: a hop's landing */
 	float mouth;    /* 0 open, 1 shut: asleep, on the charging screen; the
 	                 * rig leaves it open */
+	float pant;     /* how far through a pant's beat, 0 to 1 and back: the
+	                 * tongue drops a cell at the top of each */
 } zr_pose;
 
 /* At rest at `now`, nothing booked, the first blink 1.2 to 3.7 s on. `seed`

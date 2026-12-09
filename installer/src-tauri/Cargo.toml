@@ -1,6 +1,6 @@
 [package]
 name = "zyperos-installer"
-version = "1.1.0"
+version = "1.1.1"
 description = "Puts ZyperOS on a microSD card for the GKD Pixel 2 or the TrimUI Brick, or updates one"
 # Built on TortOS Installer by Eric Reinsmidt
 authors = ["Tarik Caramanico", "Eric Reinsmidt"]
@@ -64,7 +64,7 @@ strip = true
 # entries in front of them. 0.3.6 writes one before each, so a FAT check finds
 # no "." where it must be: a Mac's repair of a card pulled without Eject then
 # takes the boot partition's closed/ and pico8/ for files and frees what is in
-# them, and the Brick says its closed files are missing (T-78).
+# them, and the Brick says its closed files are missing.
 # vendor/fatfs/CHANGELOG.md has the change on top.
 [patch.crates-io]
 fatfs = { path = "vendor/fatfs" }

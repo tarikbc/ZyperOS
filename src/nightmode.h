@@ -5,9 +5,9 @@
  * the hours the player sets, over whatever Screen Colors they have.
  *
  * In 1.0.6 it replaced Appearance's Auto, which turned the theme dark by the
- * same kind of hours (Tarik, after the Screen Colors look, 2026-11-16:
- * "instead of auto hours affecting appearance, let's have it be night mode
- * hours and remove auto from appearance"). Night Mode never changes the
+ * same kind of hours (my call after the Screen Colors look, 2026-11-16:
+ * the auto hours became Night Mode's hours, and Auto left Appearance).
+ * Night Mode never changes the
  * theme. 1.1.0 brought Auto back on these same Night Hours (src/theme.h):
  * one schedule for both, each on its own setting, so Night Mode Off with
  * Appearance Auto still turns the theme at night_from and night_until.
@@ -41,7 +41,7 @@ typedef enum { NIGHT_OFF, NIGHT_ON, NIGHT_HOURS } night_mode;
  * Colors had before (Temperature +8) */
 #define NIGHT_WARMTH_DEFAULT 8
 /* Night Hours, minutes into the local day, on NIGHT_HOURS_STEP: from 21:00
- * to 7:00 as it ships (the sheet Tarik approved, 2026-11-16), Appearance
+ * to 7:00 as it ships (the sheet I approved, 2026-11-16), Appearance
  * Auto's too (src/theme.h's, one pair) */
 #define NIGHT_FROM_DEFAULT  THEME_NIGHT_FROM
 #define NIGHT_UNTIL_DEFAULT THEME_NIGHT_UNTIL
@@ -81,7 +81,7 @@ void night_schedule(const night_cfg *n, time_t now, panelgamma_night *out);
  *
  *   - Appearance is left as it is. 1.0.6 turned "auto" into the theme Auto
  *     gave at that moment; since 1.1.0 Auto is a setting again, on the Night
- *     Hours, so a 1.0.5 card's Auto stays Auto (Tarik's (a), 2026-11-20).
+ *     Hours, so a 1.0.5 card's Auto stays Auto (my pick (a), 2026-11-20).
  *   - Auto's hours become the Night Hours, Light From as Until and Dark
  *     From as From, unless Night Hours are kept already: an Auto player's
  *     hours as they were in force (19:00 to 7:00 if never set, 1.0.5's),

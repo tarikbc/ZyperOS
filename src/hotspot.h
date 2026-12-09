@@ -19,8 +19,8 @@
  *
  * The supplicant is stopped for it and comes back as it was when the screen
  * closes, so the Wi-Fi the player had is the Wi-Fi they get back. Between
- * the two the platform has the radio on with no supplicant (plat_wifi_radio:
- * the Brick's chip goes off with its Wi-Fi).
+ * the two the platform has the radio on with no supplicant
+ * (plat_wifi_radio_on: the Brick's chip goes off with its Wi-Fi).
  *
  * Like wifi.c, a client of programs the system already has, started with
  * fork/execv and never through a shell. On the host build every call fails
@@ -28,7 +28,8 @@
 
 typedef enum {
 	HOTSPOT_OFF,
-	HOTSPOT_STARTING,   /* hostapd is bringing the access point up */
+	HOTSPOT_STARTING,   /* the Wi-Fi off, the radio on, hostapd bringing the access
+	                     * point up (hotspot_step says which) */
 	HOTSPOT_UP,         /* phones can join */
 	HOTSPOT_FAILED      /* it did not come up; hotspot_stop cleans up */
 } hotspot_state;
@@ -38,10 +39,14 @@ typedef enum {
  * ask every time a menu is built. */
 bool hotspot_available(void);
 
-/* Stops the supplicant, makes the name, password and QR text, writes the
- * configurations and starts hostapd. Takes as long as the supplicant takes to
- * stop, up to two seconds; the rest happens in hotspot_poll. False when it
- * could not even start. */
+/* Begins it, and waits on nothing: the supplicant's stop is started (a
+ * child), and hotspot_poll takes on each step as the one before ends - the
+ * radio, then the name, password and QR text, the configurations and
+ * hostapd, then hostapd's ENABLED. A frame's work, a wpa_cli's answer at most,
+ * so the screen that asked draws on (its loading bar, hotspot_step). False
+ * when it could not even begin. The name, password and QR text are empty
+ * until the radio is on (hotspot_step past HOTSPOT_STEP_RADIO), the caller's
+ * at once for hotspot_start_named. */
 bool hotspot_start(void);
 
 /* The same, for a caller that does not want this file to answer the DNS.
@@ -67,8 +72,16 @@ bool hotspot_start_named(const char *ssid, const char *pass);
  * DNS questions waiting, and notices hostapd going away. Bounded work. */
 hotspot_state hotspot_poll(void);
 
+/* While it starts, the step it is on, and in `ms` how long it has been on
+ * it: for a screen's loading bar, a third a step (xfer_screen.c). The
+ * supplicant going off (only when it ran), the radio coming on, and hostapd
+ * until it says ENABLED (START_MS at most). */
+enum { HOTSPOT_STEP_WIFI, HOTSPOT_STEP_RADIO, HOTSPOT_STEP_AP };
+int hotspot_step(unsigned *ms);
+
 /* Everything off, and the supplicant back if it was running before. Blocks
- * while it comes back (wifi_up), a second or two. Safe to call in any state. */
+ * while it comes back (wifi_up), a second or two, and in a start cut short
+ * for the step under way to end first. Safe to call in any state. */
 void hotspot_stop(void);
 
 /* What the screen shows. Empty strings until hotspot_start has run. */

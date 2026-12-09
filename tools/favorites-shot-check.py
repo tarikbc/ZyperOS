@@ -4,8 +4,8 @@
 
     make check-favorites-shots
 
-2026-11-07: "In the favorites screen, let's have the system written
-below the game name", then "have the system right below the name". The real
+2026-11-07: on Favorites, the system under the game's name, then right
+under the name. The real
 launcher draws a card with favorites from three systems, in both themes: under
 a one-line name the system takes the second line's place, clear of A's hint;
 under a name of two lines it leads the line below; on that system's own shelf,

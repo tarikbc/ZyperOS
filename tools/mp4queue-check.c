@@ -171,8 +171,8 @@ static void empty(void)
 	muq_free(&q);
 }
 
-/* Y on a video turns MP4's Repeat as its MENU's row does (2026-11-19: "Make
- * the y button change it"): Off, One, All and round */
+/* Y on a video turns MP4's Repeat as its MENU's row does (2026-11-19: Y
+ * changes it): Off, One, All and round */
 static void video_repeat(void)
 {
 	printf("videos' Repeat, Y on a video\n");

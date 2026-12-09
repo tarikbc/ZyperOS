@@ -13,12 +13,12 @@
 
 /* Six pages: the system, its details, the name, the thanks, the thank-you
  * with the Discord's QR code and the tip's with its own (2026-11-28) (
- * 2026-11-06: "another page ... telling the story of the name that it's a
- * tribute to my dog that passed away, and a thank you page to the Open
- * source repos we got stuff"). The story is the README's own words, laid
+ * 2026-11-06: a page telling the story of the name, a tribute to my dog
+ * that passed away, and a thank-you page to the open-source projects
+ * ZyperOS builds on). The story is the README's own words, laid
  * out as a synopsis is (syn_layout): taller than the panel, it walks. The
- * thanks were three pages until 2026-11-16 ("so it scrolls instead of being
- * multiple pages, like the one that explains the name"): one page now,
+ * thanks were three pages until 2026-11-16 (then one page that scrolls, like
+ * the one that explains the name): one page now,
  * walked by hand as the story is. */
 #define ABOUT_PAGES 6
 

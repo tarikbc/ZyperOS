@@ -292,7 +292,7 @@ int main(void)
 			CHECK(!strcmp(rows[i].label, names[i]) && rows[i].live,
 			      "row %d is %s", i, names[i]);
 		CHECK(!strcmp(rows[CLOCK_ROW_ZONE].value, "New York"),
-		      "Time Zone first, as I asked, and it says the zone");
+		      "Time Zone first, and it says the zone");
 		CHECK(!strcmp(rows[CLOCK_ROW_FIELD0 + CLK_HOUR].value, "6 PM"),
 		      "the fields after it read the time");
 		CHECK(clock_row_field(CLOCK_ROW_ZONE) < 0 &&

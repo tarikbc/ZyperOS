@@ -150,6 +150,7 @@ void ds_gauge_draw(SDL_Renderer *r, const ds_gauge *g)
 			const float a = (float)k * PI_F / 4;
 			const bool on = g->steady && g->steady[k];
 
+			if (g->four && k % 2) continue;
 			disc(r, cx + cosf(a) * R, cy + sinf(a) * R, DS_GAUGE_MARK, role(on ? t->accent_ink : t->edge, op));
 		}
 	/* The wait, filling from the top, clockwise */

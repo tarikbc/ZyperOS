@@ -8,6 +8,8 @@
  *   'P' + u16   the buttons it holds now, RetroPad bits
  *   'K'         a KEY next: it drew nothing for a while (Picture off, the
  *               tab hidden), so it has no frame to add a delta to
+ *   'N' + 1..8  the game's PIN, its digits as text, once p2d asked for it
+ *               (main.c's --pin: on the network the handheld has joined)
  *
  * Anything else, and anything ws_parse refuses, closes it: the play page is
  * the only client and is written beside this file, so a message it would
@@ -42,6 +44,7 @@
 #define GUEST_HEAD     10    /* the longest frame head, ws_frame_head's */
 #define GUEST_FLIGHT   2     /* frames sent and not acked, at most */
 #define GUEST_QUIET_MS 5000  /* a frame unacked and not a byte from it */
+#define GUEST_PIN_MAX  8     /* an 'N' message's digits, at most */
 
 typedef struct {
 	int      fd;                    /* -1: the slot is free */
@@ -69,6 +72,9 @@ typedef struct {
 	int  pad;                       /* the last 'P' read, -1 when none came */
 	bool key;                       /* a 'K' came */
 	bool moved;                     /* a byte went either way */
+	bool pin_said;                  /* an 'N' came: the first one's digits */
+	char pin[GUEST_PIN_MAX];        /* ...as it sent them, not terminated */
+	int  pin_len;
 } guest_news;
 
 /* The slot's frame buffer, once at start, for messages of up to `cap` bytes */

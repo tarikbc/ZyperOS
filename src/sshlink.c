@@ -495,7 +495,7 @@ static pid_t spawn(sshlink_mode mode, const char *listen, const char *key, int e
  * carries the adapter or the cable, never both). Where there is one, SSH does
  * not start, and stops if one comes up: dropbear binds the cable's address,
  * but Linux answers a packet for any of its addresses on any interface, so a
- * stranger on the same Wi-Fi who routes 10.42.0.1 at the device would reach
+ * stranger on the same Wi-Fi who routes its cable address at it would reach
  * it. Without netfilter in the kernel, staying off is the guard. */
 static bool radio_named(char *ifname, size_t in)
 {

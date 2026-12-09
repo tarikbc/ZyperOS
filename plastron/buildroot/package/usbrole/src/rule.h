@@ -119,10 +119,12 @@ int ur_request_held(const char *text);
  * failed reading (uv < 0). */
 const char *ur_vbus_words(long uv);
 
-/* The DWC2's debugfs regdump (lines "GOTGCTL = 0x000980dc") as one line in
- * words, only what a fact is made of, so it changes only when one does: the
- * mode it is in (GINTSTS's current mode bit alone: reading a host register
- * in device mode raises its mode mismatch, and the frame numbers move), the
+/* The DWC2's registers as "NAME = 0x..." lines ("GOTGCTL = 0x000980dc",
+ * usbrole's dwc2_line, which reads only the mode's own: a register of the
+ * other mode raises the controller's mode mismatch) as one line in words,
+ * only what a fact is made of, so it changes only when one does: the
+ * mode it is in (GINTSTS's current mode bit alone: the frame numbers and the
+ * other bits move), the
  * sessions and the ID it sees and whether the B session is the driver's
  * override (GOTGCTL), whether a device role is forced (GUSBCFG), its pull-up
  * (DCTL), the device side's suspend, speed and D+ D- lines (DSTS), and the
@@ -141,6 +143,60 @@ int ur_default(const char *text, const char *key, char *out, unsigned long n);
  * none was. Cut at n - 1. */
 void ur_regulator_line(const char *state, const char *microvolts, const char *users,
                        char *out, unsigned long n);
+
+/*
+ * A ZyperOS handheld fed by another one's port (2026-12-03). The fed
+ * one's PHY sees a computer's port there (BC1.2: SDP) and its charger takes
+ * 1.5 A, which the other one's boost draws from its battery on top of its own
+ * game: the host restarted on its RK817's undervoltage reset. A computer's
+ * port must keep giving 1.5 A, and only a bound gadget lets the two ends
+ * tell each other apart, so:
+ *
+ *  - the fed one binds its gadget each time power comes in from a data port
+ *    (SDP or CDP; not a charger, DCP), where its board names the gadget
+ *    (FED_GADGET in /etc/default/usbrole): ur_fed_power;
+ *  - its gadget offers two configurations, the same network in both: a
+ *    computer takes the first, and the handheld that feeds it UR_FED_CONFIG,
+ *    "Fed by a handheld" (board/px2's S40usbgadget), which its kernel sets
+ *    at the first SET_CONFIGURATION for a ZyperOS handheld directly on its
+ *    port (9-px2-usbfed-3-host-configuration.patch, built into the Pixel 2's
+ *    and the R36S's kernels), so the fed one never sees the first in between;
+ *  - the fed one, its gadget now in that configuration, caps its charger's
+ *    input (FED_INPUT_UA, the stock 450 mA) until the cable comes out, when
+ *    the kernel lets the cap go (9-px2-usbfed-2-rk817-input-cap.patch):
+ *    ur_fed_cap. It learns the configuration from the gadget's own
+ *    "configuration" (9-px2-usbfed-1-gadget-configuration.patch), read when
+ *    the UDC's state changes;
+ *  - and it tells the launcher, whose Computer Connected waits for a
+ *    configuration and is never asked on UR_FED_CONFIG: fed= in its state
+ *    line, ur_fed_word.
+ */
+#define UR_FED_CONFIG 2
+
+typedef struct {
+	int data_was;   /* the last reading: power in from a data port */
+	int capped;     /* this cable's input capped already */
+} ur_fed;
+
+/* A reading of the port: power in (vbus: 1, 0, -1 unreadable) and whether
+ * the PHY saw a data port (SDP or CDP). 1 when the gadget should be bound
+ * now: power has just come in from a data port, the first reading included
+ * (a start with the cable in). An unreadable power changes nothing; power
+ * gone ends the cable (its cap is the kernel's to let go). */
+int ur_fed_power(ur_fed *f, int vbus, int data);
+
+/* The gadget's configuration as the host set it (0 none, -1 unreadable),
+ * with power in (vbus): 1 when the cable's input should be capped now, the
+ * host having picked UR_FED_CONFIG; once a cable, whatever the write does
+ * (a kernel that refuses it says so once, not at every look). */
+int ur_fed_cap(ur_fed *f, int vbus, int configuration);
+
+/* fed= for the launcher (src/usbpower.h): "-" where the board binds no
+ * gadget or its configuration cannot be followed (told 0); "no" without
+ * power in from a data port (data, ur_fed's data_was); "wait" with it, the
+ * gadget not configured yet (0) or unreadable (-1, not bound yet); then
+ * "handheld" on UR_FED_CONFIG and "computer" on any other. */
+const char *ur_fed_word(int told, int data, int configuration);
 
 /* The RK3326's (PX30's) USB2 PHY's OTG port from its two GRF registers, as
  * the kernel's phy-rockchip-inno-usb2 reads them (rk3328_phy_cfgs, the

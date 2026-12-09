@@ -9,7 +9,7 @@
 # list: all of it in Saves/openbor on the card, with the card's other saves.
 #
 # The pad is SDL's: plastron's SDL2 maps the handheld's pad itself (the
-# standard gamepad codes on the Pixel 2 and the Brick alike,
+# standard gamepad codes on the Pixel 2, the Brick and the Smart Pro alike,
 # res/portmaster/control.txt), and OpenBOR lays a
 # known pad out as attack on A, jump on B, the second attack on X, special on
 # Y, the two others on L1 and R1, START its pause and SELECT a screenshot

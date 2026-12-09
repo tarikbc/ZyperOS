@@ -4,7 +4,7 @@ Everything that builds and runs [the ZyperOS Discord](https://discord.gg/Ust8sE2
 
 | | |
 |---|---|
-| `setup.py` | The server itself: icon and description, Community mode, roles, categories and channels (the help, bug-reports and ideas forums with their tags), the welcome and rules posts, onboarding, the welcome screen, AutoMod, the bot's name and pictures, and one permanent invite. Safe to run again: what exists is reused or updated. `--check` says what it would change. |
+| `setup.py` | The server itself: icon and description, Community mode, roles, categories and channels (the bug-reports and ideas forums with their tags, and a test channel for each handheld), the welcome and rules posts, onboarding (each player's handheld and role), the welcome screen, AutoMod, the bot's name and pictures, and one permanent invite. Safe to run again: what exists is reused or updated. `--check` says what it would change. |
 | `register.py` | Zyper's slash commands on the server, and Discord pointed at the Worker. |
 | `worker/` | Zyper, a Cloudflare Worker. Discord sends each slash command to it, signed; it answers, posts `/bug` reports in the bug-reports forum, and opens the week's "What are you playing?" thread every Monday. |
 

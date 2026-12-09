@@ -21,7 +21,7 @@ static SDL_Texture *no_cover(void *ctx, int index, int *w, int *h, float *bottom
  * the band's own slide; none once they have landed and nothing plays. It
  * asked for none for the glide, so its last frame stayed up with a cover
  * half faded at the band's side until the next picture or the heartbeat
- * (2026-11-19, on the 1.1.0 test build: "a black box stays on the side") */
+ * (2026-11-19, on the 1.1.0 test build: a black box stayed at the side) */
 static void video_view_glide(void)
 {
     SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormat(0, 1024, 768, 32, SDL_PIXELFORMAT_ARGB8888);

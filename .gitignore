@@ -38,5 +38,5 @@ __pycache__/
 # with the lab, never committed. menu-music.js beside them is.
 /docs/design/mock/audio/
 
-# Design specs and plans stay on the author's computer, not in the repo
+# Design specs and plans stay on my computer, not in the repo
 docs/superpowers/

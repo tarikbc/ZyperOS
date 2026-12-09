@@ -114,6 +114,7 @@
 	--t-hold-zyper-fail: 860ms;
 	--t-zyper-pop: 360ms;
 	--t-zyper-ears: 420ms;
+	--t-zyper-follow: 60ms;
 	--t-tour-reward: 1100ms;
 	--t-tour-pulse: 440ms;
 	--t-hold-unlock: 2000ms;
@@ -359,31 +360,41 @@ button {
 .gate h1 { font-size: var(--fs-title); font-weight: 600; margin-bottom: 4px; }
 .gate .sub { color: var(--text-dim); font-size: 15px; margin-bottom: 22px; }
 
-/* Zyper over the heading (DESIGN.md 10): he breathes at rest and blinks; he
- * shuts his eyes while the PIN is typed, cocks his head at a wrong one and
- * hops at the right one. Two stills laid over each other, eyes open and
- * shut, both from tools/genzyper.py. In Beard he casts focus-small's shadow,
- * since his beard is the ground's own white. */
+/* Zyper over the heading (DESIGN.md 10), pixel art on cells of 3 CSS
+ * pixels: he breathes at rest and blinks; he shuts his eyes while the PIN is
+ * typed, looks the other way with his tongue in at a wrong one and hops at
+ * the right one. Four stills laid over each other (at rest, eyes shut, the
+ * wrong PIN's, the hop's landing), all from tools/genzyper.py in one box,
+ * one shown at a time. He moves by whole cells, so every move here steps
+ * (step-end) and the hop's height is cells of the rig's hop: 15 px up, 5
+ * cells, on a sine, then the landing's still. In Beard he casts
+ * focus-small's shadow, since his beard is the ground's own white. */
 .zy {
 	position: relative;
-	width: 74px;
-	height: 78px;
-	margin: 0 auto 10px;
-	transform-origin: 50% 70%;
-	transition: transform var(--t-zyper-tilt) var(--ease-out);
-	animation: breathe var(--t-zyper-breathe) ease-in-out infinite;
+	width: 90px;
+	height: 87px;
+	margin: 0 auto 4px;
+	animation: breathe var(--t-zyper-breathe) step-end infinite;
 }
-.zy img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.zy .shut { visibility: hidden; }
-.zy.shut .shut { visibility: visible; }
-.zy.shut img:first-child { visibility: hidden; }
-.zy.tilt { transform: rotate(-18deg); }
-.zy.hop { animation: hop var(--t-zyper-hop) var(--ease-out); }
+.zy img { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+.zy .rest, .zy.shut .shut, .zy.tilt .wrong { visibility: visible; }
+.zy.shut .rest, .zy.tilt .rest { visibility: hidden; }
+.zy.hop { animation: hop var(--t-zyper-hop) step-end; }
+.zy.hop .rest { animation: hop-rest var(--t-zyper-hop) step-end; }
+.zy.hop .land { animation: hop-land var(--t-zyper-hop) step-end; }
 @media (prefers-color-scheme: light) {
 	.zy img { filter: drop-shadow(0 8px 10px rgba(var(--ink-rgb), .18)); }
 }
-@keyframes breathe { 50% { translate: 0 -2px; } }
-@keyframes hop { 40% { translate: 0 -15px; } 85% { scale: 1.04 .94; } }
+/* the breath, 2 px on a sine, is a cell up for the middle third of it */
+@keyframes breathe { 33.3% { translate: 0 -3px; } 66.7% { translate: 0 0; } }
+@keyframes hop {
+	2.3% { translate: 0 -3px; } 7% { translate: 0 -6px; } 12% { translate: 0 -9px; }
+	17.8% { translate: 0 -12px; } 25.7% { translate: 0 -15px; } 46.3% { translate: 0 -12px; }
+	54.2% { translate: 0 -9px; } 60% { translate: 0 -6px; } 65% { translate: 0 -3px; }
+	69.7% { translate: 0 0; }
+}
+@keyframes hop-rest { 74.3% { visibility: hidden; } 97.8% { visibility: visible; } }
+@keyframes hop-land { 74.3% { visibility: visible; } 97.8% { visibility: hidden; } }
 
 .boxes { display: flex; gap: 10px; justify-content: center; }
 .boxes input {
@@ -430,7 +441,7 @@ button {
 	gap: 22px;
 }
 .brand { display: grid; gap: 4px; padding: 0 10px; }
-.brand img { display: block; height: 36px; width: auto; }
+.brand img { display: block; height: 40px; width: auto; }
 .appname { color: var(--text-dim); font-size: var(--fs-meta); }
 
 .places { display: grid; gap: 2px; }
@@ -563,6 +574,9 @@ a.btn { text-decoration: none; }
 .steps .n.ok { background: var(--accent); color: var(--on-accent); }
 .steps .t { display: grid; gap: 8px; padding-top: 3px; justify-items: start; min-width: 0; }
 .steps .t > span { color: var(--text-soft); }
+/* A link for each of the update's files, a long name on two lines on a phone */
+.steps .dl { display: grid; gap: 8px; justify-items: start; max-width: 100%; }
+.steps .dl .btn { white-space: normal; overflow-wrap: anywhere; text-align: left; padding-block: 8px; }
 .steps .files { display: grid; gap: 2px; color: var(--text-dim); font-size: var(--fs-meta); overflow-wrap: anywhere; }
 .steps .files .have { color: var(--accent-ink); }
 /* Where the downloaded files are dropped: lit while they are over it */

@@ -475,6 +475,12 @@ bool core_offered_at(const system_cfg *s, int i, char *out, int cap);
 bool core_game_get(const system_cfg *s, const char *file, char *out, int cap);
 void core_game_set(const system_cfg *s, const char *file, const char *core);
 void core_game_step(const system_cfg *s, const char *file, int d, char *out, int cap);
+/* The cores Diatom maps ahead, the home's (src/premap.h, src/premap_home.c):
+ * marked for gathering again when the home changes (its systems, a system's
+ * core or a game's own), and said as PREMAP from the home's loop once its
+ * first frame is up, again whenever the list or the Diatom is new */
+void premap_home_changed(void);
+void premap_home_say(app *a);
 bool is_mp4(const system_cfg *s);
 void gm_quit(void);
 /* A pop-up over the running game, as the quick slot's (main.c's popup_now):

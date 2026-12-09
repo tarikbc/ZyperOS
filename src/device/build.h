@@ -47,6 +47,17 @@ typedef struct {
 	 * games partition */
 	int part_boot, part_root_a, part_root_b, part_games;
 	unsigned helpers;        /* dev_helper bits */
+	/* src/device/<this>_sticks.c: what reads its sticks, for the stick
+	 * calibration (src/stickcal.h), the file that answers plat_stick_gains;
+	 * NULL where the sticks take no gains or there are none */
+	const char *sticks;
+	/* The Shader and Strength lists' pictures its payload carries
+	 * (res/shaderdemo/<this>/, src/shaderdemo.h): its panel's size as the
+	 * launcher reads it (dmode_surface: the profile's panel, turned, which
+	 * is Diatom's surface too), "640x480" on the Pixel 2 and the R36S,
+	 * "1280x720" on the Smart Pro. NULL for 1024x768, the Brick's.
+	 * tools/shaderdemo-check.py holds it to the profile */
+	const char *shaderdemo;
 } dev_build;
 
 /* Each handheld's, device_build_<id> in src/device/<id>_build.c, for every

@@ -28,6 +28,12 @@
  * B ejects from the handheld (f_mass_storage's forced_eject, so the computer
  * sees the medium go), asking first on confirm.raw if the computer wrote in
  * the last 5 s.
+ *
+ * On a port that is a USB host by default (the R36S's, hostport.h), the
+ * port is held for the computer while the card is its own, as ZyperOS's File
+ * Transfer holds it, and let go once the drive is unbound; and the cable's
+ * end is the gadget's bus suspended, as such a port reads no power coming
+ * in (drive.h's drv_wait_bus).
  */
 #include <dirent.h>
 #include <errno.h>
@@ -48,9 +54,11 @@
 #include <unistd.h>
 
 #include "atlas.h"
+#include "cfgaside.h"
 #include "device.h"
 #include "drive.h"
 #include "drivestat.h"
+#include "hostport.h"
 #include "panel.h"
 
 #define CARD       "/mnt/SDCARD"
@@ -58,15 +66,15 @@
 #define GADGET     DEV_GADGET
 #define MS         GADGET "/functions/mass_storage.0"
 #define LUN        MS "/lun.0"
-#define VBUS_IN    DEV_VBUS_IN
 #define PART_STAT  DEV_PART_STAT
 #define BACKLIGHT  "/sys/class/backlight/backlight/brightness"
 #define GAUGE_FIFO "/run/gauge"   /* the side lights' gauge (package/gauge) */
 #define BRIGHT_OUT "/tmp/zyperos_usbdrive_bright"   /* the rung, for ZyperOS to keep */
-#define BTN_FN     BTN_TRIGGER_HAPPY1               /* FUNCTION, the launcher's MENU */
 #define BAR_MS     1500u                            /* the bar up this long after a press */
 
 static pid_t still;          /* splash --still showing a frame */
+/* Where power coming in is read, NULL on a port that reads none (device.h) */
+static const char *const vbus_in = DEV_VBUS_IN;
 static char  frames[PATH_MAX];
 
 static void say(const char *fmt, const char *arg)
@@ -542,6 +550,49 @@ static void card_on(void)
 }
 
 static char udc[64];
+/* The gadget's other configurations while the card is the computer's */
+static cfg_aside_t aside;
+
+/* The port held for the computer while the card is its own, on a port that
+ * is a USB host by default (DEV_PORT_HOLD, hostport.h): the launcher's hold,
+ * handed to launch.sh, which this process is now, written again with this
+ * id; and let go once the drive is unbound, so usbrole makes the port a host
+ * again, its 5 V on. Nothing on a port that is a device first. */
+static const char *const port_request = DEV_PORT_HOLD;
+static bool port_gone;
+
+static void port_hold(void)
+{
+	if (!port_request) return;
+	if (hostport_hold(port_request, (long)getpid())) say("usbdrive: the port held for the computer (%s)\n", port_request);
+	else say("usbdrive: the port's hold could not be written again (%s)\n", port_request);
+}
+
+/* Once, whichever way it ends: the request is this process's (handed to it,
+ * or written by it) */
+static void port_let_go(void)
+{
+	if (!port_request || port_gone) return;
+	hostport_let_go(port_request);
+	port_gone = true;
+	say("usbdrive: the port let go: a host again once no computer's session is on it\n", NULL);
+}
+
+/* The cable's end on a port that reads no power coming in: the gadget's bus
+ * suspended (hostport.h), each change said; unreadable is not suspended, so
+ * the computer's eject, B and POWER still end it */
+static bool bus_suspended(void)
+{
+	static int was = -2;
+	int now = hostport_suspended("/sys/class/udc", udc);
+
+	if (now != was) {
+		say(now < 0 ? "usbdrive: the gadget's bus: unreadable\n"
+		    : now ? "usbdrive: the gadget's bus: suspended\n" : "usbdrive: the gadget's bus: awake\n", NULL);
+		was = now;
+	}
+	return now == 1;
+}
 
 static void gadget_bind(bool on)
 {
@@ -556,11 +607,18 @@ static void gadget_bind(bool on)
 	put(GADGET "/UDC", on ? udc : "\n");
 }
 
-/* The partition as the gadget's one function, in NCM's place; a device id
- * of its own (bcdDevice), so Windows does not reuse what it chose for NCM */
+/* The partition as the gadget's one function, in NCM's place, and its one
+ * configuration: the others set aside (cfgaside.h; a Mac set the Pixel 2's
+ * c.2, "Fed by a handheld", over the drive in c.1, and got no drive). A
+ * device id of its own (bcdDevice), so Windows does not reuse what it chose
+ * for NCM */
 static bool export_on(void)
 {
 	gadget_bind(false);
+	if (cfg_aside(GADGET, &aside)) {
+		say("usbdrive: the gadget's other configurations would not go: not exported\n", NULL);
+		return false;
+	}
 	unlink(GADGET "/configs/c.1/ncm.usb0");
 	mkdir(MS, 0755);
 	put(LUN "/removable", "1");
@@ -586,6 +644,8 @@ static void export_off(void)
 	put(GADGET "/configs/c.1/strings/0x409/configuration", "NCM");
 	if (symlink(GADGET "/functions/ncm.usb0", GADGET "/configs/c.1/ncm.usb0") && errno != EEXIST)
 		say("usbdrive: NCM not linked back\n", NULL);
+	if (cfg_back(GADGET, &aside))
+		say("usbdrive: a configuration set aside did not come back whole\n", NULL);
 	/* Unbound: ZyperOS binds it when it is asked to (its usblink.h) */
 }
 
@@ -650,11 +710,11 @@ static drv_act keys_read(int fd, drv_keys *k, unsigned now)
 
 		if (ev.type != EV_KEY || ev.value == 2) continue;
 		switch (ev.code) {
-		case BTN_FN:        key = DRV_K_FN; break;
+		case DEV_KEY_FN:    key = DRV_K_FN; break;
 		case KEY_VOLUMEUP:  key = DRV_K_VOLUP; break;
 		case KEY_VOLUMEDOWN:key = DRV_K_VOLDN; break;
-		case BTN_SOUTH:     key = DRV_K_A; break;
-		case BTN_EAST:      key = DRV_K_B; break;
+		case DEV_KEY_A:     key = DRV_K_A; break;
+		case DEV_KEY_B:     key = DRV_K_B; break;
 #ifdef USBDRIVE_BRICK
 		/* F1 and F2, the Brick's brightness keys: the chord's step,
 		 * FUNCTION taken as held for the press */
@@ -694,6 +754,7 @@ static void back_to_zyperos(const char *launch)
 
 	if (fd >= 0) close(fd);
 	if (still > 0) { kill(still, SIGTERM); waitpid(still, NULL, 0); still = 0; }
+	port_let_go();
 	say("usbdrive: back to ZyperOS\n", NULL);
 	execl("/bin/sh", "sh", launch, (char *)NULL);
 	say("usbdrive: %s did not start\n", launch);
@@ -718,6 +779,7 @@ int main(int argc, char **argv)
 	signal(SIGPIPE, SIG_IGN);
 	signal(SIGHUP, SIG_IGN);
 	show("finishing.raw");
+	port_hold();
 	say("usbdrive: the card for the computer: freeing it\n", NULL);
 	/* Fail closed: not exported unless unmounted and nothing holds it */
 	if (!card_off() || !drv_may_export(mounted(), holders(0))) {
@@ -747,7 +809,7 @@ int main(int argc, char **argv)
 	}
 	bright_start();
 	pfd = power_open();
-	pad = input_with(BTN_SOUTH);
+	pad = input_with(DEV_KEY_A);
 #ifdef USBDRIVE_BRICK
 	/* The Brick's volume keys are its gamepad's (brick-pad): a second
 	 * reader of the same device would see each press twice */
@@ -795,15 +857,22 @@ int main(int argc, char **argv)
 			break;
 		}
 		bright_follow(now);
-		get(VBUS_IN, v, sizeof v);
 		{
 			char p[160], file[PATH_MAX];
 
 			snprintf(p, sizeof p, "/sys/class/udc/%s/state", udc);
 			get(p, st, sizeof st);
 			get(LUN "/file", file, sizeof file);
-			end = drv_wait_step(&w, !strcmp(v, "1"), file[0] != '\0', !strcmp(st, "configured"),
-			                    power_pressed(pfd), now_ms());
+			/* The cable by the power coming in where the port reads it,
+			 * else by the gadget's bus */
+			if (vbus_in) {
+				get(vbus_in, v, sizeof v);
+				end = drv_wait_step(&w, !strcmp(v, "1"), file[0] != '\0', !strcmp(st, "configured"),
+				                    power_pressed(pfd), now_ms());
+			} else {
+				end = drv_wait_bus(&w, bus_suspended(), file[0] != '\0', !strcmp(st, "configured"),
+				                   power_pressed(pfd), now_ms());
+			}
 		}
 		live_follow();
 	}
@@ -812,6 +881,7 @@ int main(int argc, char **argv)
 	say(end == DRV_EJECTED ? "usbdrive: ejected by the computer\n"
 	    : end == DRV_PIXEL ? "usbdrive: ejected on the handheld\n"
 	    : end == DRV_UNPLUGGED ? "usbdrive: the cable came out\n"
+	    : end == DRV_SUSPENDED ? "usbdrive: the computer let the bus go: the cable came out, or it went to sleep\n"
 	    : end == DRV_POWER ? "usbdrive: POWER\n" : "usbdrive: no computer took it\n", NULL);
 	show("finishing.raw");
 	/* splash has the display now; the live page's buffer can go */
@@ -819,6 +889,9 @@ int main(int argc, char **argv)
 	live_stop();
 	export_off();
 	sync();
+	/* Unbound: the port can be a host again (the link off first, then the
+	 * hold, as File Transfer's close does) */
+	port_let_go();
 	if (pfd >= 0) { ioctl(pfd, EVIOCGRAB, 0); close(pfd); }
 	if (pad >= 0) close(pad);
 	if (vol >= 0) close(vol);

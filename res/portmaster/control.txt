@@ -34,28 +34,37 @@ SDLDBUSERFILE="${HOME}/.config/SDL-GameControllerDB/gamecontrollerdb.txt"
 
 # The handheld's own file (sd/<device>/portmaster.txt), first: its terminal
 # (CUR_TTY), its pad's name for PortMaster (PM_PARAM_DEVICE), what its video
-# needs said, and pm_device, its facts, for after device_info.txt below
+# needs said, and pm_device, its facts, for after device_info.txt below. And
+# where its pad needs them, its sticks (PM_ANALOG_STICKS) and its pad's
+# database line (PM_SDL_LINE): the R36S's
 source /mnt/SDCARD/ZyperOS/portmaster/device.txt
 
-# Both pads report the standard gamepad codes (BTN_SOUTH, BTN_DPAD_UP, ...)
-# and no axes: the Pixel 2's from ROCKNIX's joypad driver, the Brick's from
-# plastron's brick-pad, which sends the Pixel 2's codes. SDL maps such a pad
-# by itself (plastron's SDL2 is patched to see a pad with no axes at all), so
-# there is no database line to pick out: an empty file, and SDL's own
-# mapping. No sticks.
+# The Pixel 2's and the Brick's pads report the standard gamepad codes
+# (BTN_SOUTH, BTN_DPAD_UP, ...) and no axes: the Pixel 2's from ROCKNIX's
+# joypad driver, the Brick's from plastron's brick-pad, which sends the
+# Pixel 2's codes. SDL maps such a pad by itself (plastron's SDL2 is patched
+# to see a pad with no axes at all), so there is no database line to pick
+# out: an empty file, and SDL's own mapping. No sticks. A handheld whose pad
+# SDL's own mapping lays out otherwise, or that has sticks, gives its line
+# and its sticks in its own file (the R36S: its A cap sends BTN_EAST, and two
+# sticks), which go in the same file instead.
 #
 # The hotkey is SELECT, not guide: MENU is ZyperOS's in-game menu (portkeys),
 # BTN_TRIGGER_HAPPY1 on the Pixel 2, which SDL's mapping takes for no guide,
-# and BTN_MODE on the Brick. SELECT + START closes a port.
+# and BTN_MODE on the Brick and the R36S. SELECT + START closes a port.
 get_controls() {
-  ANALOGSTICKS=0
+  ANALOGSTICKS=${PM_ANALOG_STICKS:-0}
   LOWRES="N"
   DEVICE=""
   param_device="$PM_PARAM_DEVICE"
   export HOTKEY="back"
   export SDL_GAMECONTROLLERCONFIG_FILE="/tmp/gamecontrollerdb.txt"
-  : > /tmp/gamecontrollerdb.txt
-  sdl_controllerconfig=""
+  if [ -n "${PM_SDL_LINE:-}" ]; then
+    printf '%s\n' "$PM_SDL_LINE" > /tmp/gamecontrollerdb.txt
+  else
+    : > /tmp/gamecontrollerdb.txt
+  fi
+  sdl_controllerconfig="${PM_SDL_LINE:-}"
 }
 
 source $controlfolder/device_info.txt
@@ -69,8 +78,46 @@ CFW_VERSION="$(cat /mnt/SDCARD/ZyperOS/VERSION 2> /dev/null || echo Unknown)"
 DEVICE_ARCH="aarch64"
 DEVICE_HAS_AARCH64="Y"
 DEVICE_HAS_ARMHF="N"
-ANALOG_STICKS=0
+ANALOG_STICKS=${PM_ANALOG_STICKS:-0}
 pm_device
 
 GPTOKEYB2="$ESUDO env LD_PRELOAD=$controlfolder/libinterpose.${DEVICE_ARCH}.so $controlfolder/gptokeyb2 $ESUDOKILL2"
 GPTOKEYB="$ESUDO $controlfolder/gptokeyb $ESUDOKILL"
+
+# PortMaster's capabilities (DEVICE_CAPABILITIES), which it matches each
+# port's requirements against (harbourmaster's match_requirements), are
+# worked out by device_info.txt from its own guesses, before pm_device puts
+# the facts right: on the Smart Pro, a 2160 x 1280 screen (fb0's three pages)
+# with no sticks (sd/smartpro/portmaster.txt). So the ones that come from the
+# screen and the sticks are made again from the facts, by device_info.txt's
+# own rules (PortMaster-GUI's PortMaster/device_info.txt, DEVICE_INFO_VERSION
+# 0.2.9): the size and the shape as words, a 16:10 screen 16:9 too, hires at
+# 960 wide or 720 high, lowres under 640 or 480, wide from 3:2, square within
+# 5:4 either way, and analog_0 up to the number of sticks. The rest it found
+# (the chip, the GPU, the memory) stays as it is.
+pm_capabilities() {
+  local cap caps="" i
+  for cap in $DEVICE_CAPABILITIES; do
+    case "$cap" in
+      [0-9]*x[0-9]* | [0-9]*:[0-9]* | hires | lowres | wide | square | analog_[0-9]*) ;;
+      *) caps="$caps $cap" ;;
+    esac
+  done
+  caps="$caps ${DISPLAY_WIDTH}x${DISPLAY_HEIGHT} ${ASPECT_X}:${ASPECT_Y}"
+  [ "$ASPECT_X" -eq 16 ] && [ "$ASPECT_Y" -eq 10 ] && caps="$caps 16:9"
+  if [ "$DISPLAY_WIDTH" -ge 960 ] || [ "$DISPLAY_HEIGHT" -ge 720 ]; then
+    caps="$caps hires"
+  elif [ "$DISPLAY_WIDTH" -lt 640 ] || [ "$DISPLAY_HEIGHT" -lt 480 ]; then
+    caps="$caps lowres"
+  fi
+  if [ $((ASPECT_X * 10 / ASPECT_Y)) -ge 15 ]; then
+    caps="$caps wide"
+  elif [ $((DISPLAY_WIDTH * 100 / DISPLAY_HEIGHT)) -le 125 ] && [ $((DISPLAY_HEIGHT * 100 / DISPLAY_WIDTH)) -le 125 ]; then
+    caps="$caps square"
+  fi
+  for ((i = 0; i <= ${ANALOG_STICKS:-0}; i++)); do
+    caps="$caps analog_$i"
+  done
+  export DEVICE_CAPABILITIES="$(printf '%s\n' $caps | sort -u | tr '\n' ' ' | sed 's/[ \t]*$//')"
+}
+pm_capabilities

@@ -51,6 +51,30 @@ int main(void)
 	CHECK(!usbpower_parse("plug=1 ask=1 pin=1 vbus=0 computer=0 role=otg auto=0\n", &p), "a role of no kind read");
 	CHECK(!usbpower_parse("", &p) && !usbpower_parse(NULL, &p), "nothing read");
 
+	/* fed= (usbrole's ur_fed_word): which host configured the gadget, for
+	 * Computer Connected (usblink.c); lines without it, and words this
+	 * launcher does not know, untold, so the question is asked as ever */
+	CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=1 computer=0 role=device auto=0 paused=0 fed=handheld\n", &p) &&
+	      p.known && p.vbus == 1 && !p.paused && p.fed == USBPOWER_FED_HANDHELD,
+	      "a gadget configured by a ZyperOS handheld that feeds this one not read (fed %d)", p.fed);
+	CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=1 computer=0 role=device auto=0 paused=0 fed=computer\n", &p) &&
+	      p.fed == USBPOWER_FED_COMPUTER, "a computer's configuration not read (fed %d)", p.fed);
+	CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=1 computer=0 role=device auto=0 paused=0 fed=wait\n", &p) &&
+	      p.fed == USBPOWER_FED_WAIT, "a data port's power, not configured yet, not read (fed %d)", p.fed);
+	CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=0 computer=0 role=device auto=0 paused=0 fed=no\n", &p) &&
+	      p.fed == USBPOWER_FED_NO, "no data port's power not read (fed %d)", p.fed);
+	CHECK(usbpower_parse("plug=2 ask=1 pin=1 vbus=0 computer=0 role=device auto=1 paused=1 fed=-\n", &p) &&
+	      p.fed == USBPOWER_FED_UNTOLD && p.ask && p.automatic && p.paused,
+	      "a board without the gadget (the R36S) read as told, or the rest of its line lost");
+	CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=1 computer=0 role=device auto=0 paused=0\n", &p) &&
+	      p.fed == USBPOWER_FED_UNTOLD, "a usbrole from before fed= read as told (fed %d)", p.fed);
+	CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=1 computer=0 role=device auto=0\n", &p) &&
+	      p.fed == USBPOWER_FED_UNTOLD, "a usbrole from before paused= read as told (fed %d)", p.fed);
+	CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=1 computer=0 role=device auto=0 paused=0 fed=tablet\n", &p) &&
+	      p.fed == USBPOWER_FED_UNTOLD, "a word this launcher does not know read as told (fed %d)", p.fed);
+	CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=1 computer=0 role=device auto=0 paused=0 fed=handhelds\n", &p) &&
+	      p.fed == USBPOWER_FED_UNTOLD, "a longer word read as handheld (fed %d)", p.fed);
+
 	/* Once per plug, after 2 s of being askable; a plug that stops being
 	 * askable starts again; a new plug is asked about again */
 	usbpower_parse("plug=4 ask=1 pin=1 vbus=0 computer=0 role=device auto=0", &p);

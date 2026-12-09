@@ -9,8 +9,8 @@
 #include "../mp4frame.h"
 
 /* WHETHER A VIDEO IS TOO BIG FOR THIS CPU (mpf_head.trouble's MPF_TOO_BIG,
- * which MP4 says in words; 2026-11-19: "If a size cannot keep up, MP4 must
- * say so plainly"). src/mp4d/vid.c notes every picture it shows or drops
+ * which MP4 says in words; 2026-11-19: a size that cannot keep up is said
+ * plainly). src/mp4d/vid.c notes every picture it shows or drops
  * while playing, and this judges them in stretches of VIDTRY_STRETCH:
  *
  *   bad   more than a quarter of a stretch's pictures dropped

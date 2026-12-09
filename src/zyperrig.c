@@ -16,8 +16,8 @@
 #include "clamp.h"
 #include "design.h"
 
-/* At rest: ZYPER_TILT_DEG, src/zypermark.h's, which this cannot include
- * (it holds his vertices); tools/checkmark.py holds the two to one value */
+/* At rest: ZYPER_TILT_DEG, src/zypermark.h's, which this does not include
+ * (it holds his shapes); tools/checkmark.py holds the two to one value */
 #define REST_TILT    10.0f
 /* The breath: this far up at the middle of DS_MS_ZYPER_BREATHE */
 #define BREATH_UP    2.0f
@@ -28,9 +28,8 @@
 #define HOP_UP       24.0f
 #define HOP_SQUASH   0.06f
 #define HOP_LAND     0.72f
-/* The boot loop's pant: the tongue this much in, three beats in
- * DS_MS_ZYPER_PANT */
-#define PANT_DEPTH   0.18f
+/* The pant: three beats in DS_MS_ZYPER_PANT, the tongue a cell lower at
+ * the top of each (zy_look_at) */
 #define PANT_BEAT_MS ((float)DS_MS_ZYPER_PANT / 3.0f)
 /* A blink, DS_MS_ZYPER_BLINK: shut in SHUT, held to HELD, open by its end;
  * one every DS_MS_ZYPER_BLINK_GAP to twice it, the first sooner, FIRST to
@@ -179,11 +178,11 @@ zr_pose zr_pose_at(const zr_rig *z, unsigned now)
 	p.dy = 0.0f;
 	p.squash = 1.0f;
 	p.mouth = 0.0f;
+	p.pant = 0.0f;
 
 	since = now - z->pant_at;
 	if (since < z->pant_ms)
-		p.tongue *= 1.0f - PANT_DEPTH *
-		            (0.5f - 0.5f * cosf(2.0f * (float)M_PI * (float)since / PANT_BEAT_MS));
+		p.pant = 0.5f - 0.5f * cosf(2.0f * (float)M_PI * (float)since / PANT_BEAT_MS);
 
 	since = now - z->hop_at;
 	if (since < DS_MS_ZYPER_HOP) {

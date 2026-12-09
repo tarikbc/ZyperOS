@@ -15,8 +15,8 @@
  * its foot on the box's, so the details over that foot stand at one height
  * for every shape: A's hint inset from the foot, the facts on it, inset from
  * the picture's left and right. My pick
- * in the List View lab, 2026-11-23: "FUll height, show the details on top
- * of the video in a very subtle way".
+ * in the List View lab, 2026-11-23: full height, the details over the
+ * video, subtle.
  *
  * Pure: no font, no renderer. tools/listbox-check.c holds the boxes on
  * the 4:3 canvas and the Smart Pro's. */

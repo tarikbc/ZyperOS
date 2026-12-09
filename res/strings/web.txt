@@ -2038,8 +2038,19 @@ de = ZyperOS %s ist da. Du hast %s.
 ja = ZyperOS %s が公開されました。お使いのバージョンは %s です。
 it = È uscito ZyperOS %s. Hai la %s.
 
+[web.update.out_system]
+note = The same when only the handheld's system image is older than the newest release (its ZyperOS folder has it already, on a card with two system slots): the newest release's version, then the system's
+en = ZyperOS %s is out. The handheld's system is %s.
+zh-Hans = ZyperOS %s 已发布。掌机的系统是 %s。
+es = Ya salió ZyperOS %s. El sistema de la consola es %s.
+pt-BR = O ZyperOS %s saiu. O sistema do console é o %s.
+fr = ZyperOS %s est disponible. Le système de la console est en version %s.
+de = ZyperOS %s ist da. Das System der Konsole hat Version %s.
+ja = ZyperOS %s が公開されました。本体のシステムは %s です。
+it = È uscito ZyperOS %s. Il sistema della console è alla %s.
+
 [web.update.download_text]
-note = Step 1: how many files (always two or four) and their size
+note = Step 1, over a link for each file (its name): how many files (always two or four) and their size
 en = Download the update: %d files, %s, from GitHub.
 zh-Hans = 从 GitHub 下载更新：%d 个文件，%s。
 es = Descarga la actualización: %d archivos, %s, desde GitHub.
@@ -2048,16 +2059,6 @@ fr = Téléchargez la mise à jour : %d fichiers, %s, depuis GitHub.
 de = Lade das Update herunter: %d Dateien, %s, von GitHub.
 ja = GitHub からアップデートをダウンロード：%d 個のファイル、%s。
 it = Scarica l'aggiornamento: %d file, %s, da GitHub.
-
-[web.update.download_again]
-en = Download again
-zh-Hans = 重新下载
-es = Descargar de nuevo
-pt-BR = Baixar de novo
-fr = Télécharger à nouveau
-de = Erneut herunterladen
-ja = もう一度ダウンロード
-it = Scarica di nuovo
 
 [web.update.drop]
 note = Step 2

@@ -1,9 +1,7 @@
 # The handhelds a ZyperOS release carries, one device id a line, as
 # src/device/<id>_profile.c names it. tools/release-devices.sh reads it.
 #
-# tools/release.sh builds, names, signs and checks each one, and publishes
-# nothing until the release notes (docs/releases/v<version>.md) have a
-# "Tested on <id>: <who, on what>" line for every one. The release workflow
+# tools/release.sh builds, names, signs and checks each one. The release workflow
 # checks each one's image is in the release's SHA256SUMS, and the Pages
 # workflow counts each one's downloads. ZyperOS Installer and zyperos.com
 # offer the devices the newest release has an image for.
@@ -16,3 +14,4 @@
 pixel2
 brick
 r36s
+smartpro

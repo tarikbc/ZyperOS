@@ -44,14 +44,48 @@ PortMaster's control.txt and its per-system files for ZyperOS are not
 written here: launch.sh copies them in before every port, PortMaster's own
 window among them, because PortMaster's updates write their own.
 
+With no network: from a file on the card. A handheld with no Wi-Fi (many
+have none, or no adapter) gets PortMaster from one of PortMaster's own
+release files in Roms/Ports/PortMaster-offline (OFFLINE_DIR), put there by
+ZyperOS Installer's "PortMaster for use without Wi-Fi" or by hand over File
+Transfer. When that folder holds one, it is used instead of the download,
+network or not, and the status says so (source card):
+
+- Install.Full.PortMaster.sh: PortMaster and the runtimes most ports need,
+  for aarch64. Install.PortMaster.sh: PortMaster alone. Both are makeself
+  archives: a shell header whose skip= line says how many of its lines come
+  before the payload, filesizes= the payload's size, MD5= its MD5; then a
+  gzip'd tar of PortMaster.zip, installer.sh and, in the full one,
+  runtimes.zip. The header is read as data, never run (makeself's own
+  MS_Check finds the payload the same way); a file whose size is not the
+  header's plus the payload's is cut short or not PortMaster's, and is
+  refused before anything is written. One pass over the payload checks its
+  MD5 (and gzip's own CRC) while PortMaster.zip and runtimes.zip are taken
+  out of it into the staging folder. installer.sh is never run: on a system
+  it does not know it unzips PortMaster.zip over the Ports folder with its
+  own control.txt, where ZyperOS's goes.
+- PortMaster.zip: the zip alone, checked against PortMaster.zip.md5 when
+  that is beside it.
+
+PortMaster.zip is then tested whole (every member's CRC) and unpacked as a
+download is (4, 5 above), and runtimes.zip is unpacked into PortMaster/libs,
+as PortMaster's own installer.sh does it (its members are the runtimes'
+.squashfs files; their CRCs are checked as they are written). The file on
+the card is kept: it is the player's, and Reinstall PortMaster uses it
+again with no network. Deleting the folder makes Install download again.
+
 The status file, a "key value" line each, replaced whole as it changes:
 
-    state checking|downloading|verifying|unpacking|done|error
+    state checking|reading|downloading|verifying|unpacking|done|error
     kind reinstall               a --reinstall run (an install says none)
+    source card                  installing from the file on the card
     version 2026.06.23-0015      the release, once known
-    total N                      bytes: the download, or what unpacks
+    total N                      bytes: the download, the file on the card
+                                 being read, or what unpacks
     done N                       of them so far
-    error network|download|checksum|space|unpack|release|internal
+    error network|download|checksum|space|unpack|release|archive|internal
+                                 archive: the file on the card is cut short,
+                                 damaged or not PortMaster's
     need N                       with error space: the bytes it needed free
     time T                       unix seconds
 
@@ -61,17 +95,22 @@ why), 3 another copy is running.
 import argparse
 import contextlib
 import fcntl
+import gzip
 import hashlib
+import io
 import json
 import os
+import re
 import shutil
 import signal
 import ssl
 import sys
+import tarfile
 import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 
 SOURCE = "https://github.com/PortsMaster/PortMaster-GUI/releases/latest/download/version.json"
 API = "https://api.github.com/repos/PortsMaster/PortMaster-GUI/releases/tags/"
@@ -87,6 +126,19 @@ STAGE = ".zyperos-portmaster"       # under Roms/Ports: dot folders are no port
 MARGIN = 64 << 20
 TIMEOUT = 30                        # seconds without a byte: the network is gone
 AGENT = "ZyperOS-PortMaster-installer"
+# The file on the card, for no network: the folder under Roms/Ports, and
+# PortMaster's own release files it may hold, by their own names, the first
+# there used. src/pminstall.h has the same (PM_OFFLINE_DIR,
+# PM_OFFLINE_FILES), for the page; check-pmhelper holds the two together.
+# A folder of the Ports shelf's is never looked into for ports
+# (src/library.c), and File Transfer reaches it (Roms).
+OFFLINE_DIR = "PortMaster-offline"
+OFFLINE_FILES = ("Install.Full.PortMaster.sh", "Install.PortMaster.sh", "PortMaster.zip")
+RUNTIMES = "runtimes.zip"
+# makeself's header is about 28 KB (2.5.0); its fields are in the first lines
+HEADER_MAX = 256 << 10
+NO_MD5 = "0" * 32                   # makeself's word for "not computed"
+NO_SHA = "0" * 64
 
 status = {}
 status_path = None
@@ -109,7 +161,7 @@ def write_status(force=False, **kv):
     last_write = now
     tmp = status_path + ".tmp"
     with open(tmp, "w") as f:
-        for k in ("state", "kind", "version", "total", "done", "error", "need", "time"):
+        for k in ("state", "kind", "source", "version", "total", "done", "error", "need", "time"):
             if k in status:
                 f.write("%s %s\n" % (k, status[k]))
     os.replace(tmp, status_path)
@@ -268,8 +320,45 @@ def safe_member(name):
     return parts
 
 
-def unpack(zpath, into, version):
-    """PortMaster.zip into `into`/PortMaster, every member checked first."""
+def safe_runtime(name):
+    """A runtimes.zip member's path as parts under PortMaster/libs, or None
+    when it would land anywhere else (absolute, ..)."""
+    if "\\" in name or name.startswith("/") or "\0" in name:
+        return None
+    parts = [p for p in name.split("/") if p]
+    if not parts or any(p in (".", "..") for p in parts):
+        return None
+    return parts
+
+
+def unzip_into(z, members, where, done):
+    """Each member into the folder `where(member)` names, its CRC checked
+    as zipfile reads it to its end; `done` the bytes so far, returned with
+    these added"""
+    for m in members:
+        path = where(m)
+        if m.is_dir():
+            os.makedirs(path, exist_ok=True)
+            continue
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            with z.open(m) as src, open(path, "wb") as dst:
+                while True:
+                    chunk = src.read(256 << 10)
+                    if not chunk:
+                        break
+                    dst.write(chunk)
+                    done += len(chunk)
+                    write_status(done=done)
+        except (zipfile.BadZipFile, OSError, RuntimeError) as e:
+            raise Failed("unpack", "%s: %s" % (m.filename, e))
+    return done
+
+
+def unpack(zpath, into, version, runtimes=None):
+    """PortMaster.zip into `into`/PortMaster, every member checked first;
+    and runtimes.zip, when there is one, into its libs/ (PortMaster's own
+    installer.sh unzips it there), one bar for both."""
     try:
         z = zipfile.ZipFile(zpath)
     except (zipfile.BadZipFile, OSError) as e:
@@ -281,31 +370,33 @@ def unpack(zpath, into, version):
                 raise Failed("unpack", "a member outside PortMaster/: %r" % m.filename)
         if not any(m.filename == "PortMaster/pugwash" for m in members):
             raise Failed("unpack", "no PortMaster/pugwash in the zip")
-        total = sum(m.file_size for m in members)
-        need = total + MARGIN
-        if free_bytes(into) < need:
-            raise Failed("space", "not room to unpack %d bytes" % total, need)
-        state("unpacking", version=version, total=total, done=0)
-        done = 0
-        for m in members:
-            path = os.path.join(into, *safe_member(m.filename))
-            if m.is_dir():
-                os.makedirs(path, exist_ok=True)
-                continue
-            os.makedirs(os.path.dirname(path), exist_ok=True)
+        rz, rmembers = None, []
+        if runtimes:
             try:
-                with z.open(m) as src, open(path, "wb") as dst:
-                    while True:
-                        chunk = src.read(256 << 10)
-                        if not chunk:
-                            break
-                        dst.write(chunk)
-                        done += len(chunk)
-                        write_status(done=done)
-            except (zipfile.BadZipFile, OSError, RuntimeError) as e:
-                raise Failed("unpack", "%s: %s" % (m.filename, e))
+                rz = zipfile.ZipFile(runtimes)
+            except (zipfile.BadZipFile, OSError) as e:
+                raise Failed("archive", "runtimes.zip is not a zip: %s" % e)
+            rmembers = rz.infolist()
+            for m in rmembers:
+                if safe_runtime(m.filename) is None:
+                    rz.close()
+                    raise Failed("archive", "a runtime outside PortMaster/libs: %r" % m.filename)
+        try:
+            total = sum(m.file_size for m in members) + sum(m.file_size for m in rmembers)
+            need = total + MARGIN
+            if free_bytes(into) < need:
+                raise Failed("space", "not room to unpack %d bytes" % total, need)
+            state("unpacking", version=version, total=total, done=0)
+            done = unzip_into(z, members, lambda m: os.path.join(into, *safe_member(m.filename)), 0)
+            if rz:
+                libs = os.path.join(into, "PortMaster", "libs")
+                done = unzip_into(rz, rmembers, lambda m: os.path.join(libs, *safe_runtime(m.filename)), done)
+        finally:
+            if rz:
+                rz.close()
         write_status(force=True, done=done)
-    log("unpacked %d files, %d bytes" % (sum(1 for m in members if not m.is_dir()), total))
+    files = sum(1 for m in members + rmembers if not m.is_dir())
+    log("unpacked %d files, %d bytes%s" % (files, total, ", runtimes in libs/" if rz else ""))
 
 
 def remove_tree(path):
@@ -408,6 +499,244 @@ def version_of(ports):
     return "unknown"
 
 
+# ---- the file on the card ---------------------------------------------------
+
+
+def offline_file(ports):
+    """The PortMaster release file in Roms/Ports/PortMaster-offline, the
+    first of OFFLINE_FILES there; None when there is none"""
+    for name in OFFLINE_FILES:
+        path = os.path.join(ports, OFFLINE_DIR, name)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def makeself_parts(path):
+    """A makeself archive's payload as its header states it: where it
+    starts, and each part's size, MD5 and SHA-256 (None where the header
+    says it computed none). The header is read as text, never run; the
+    payload starts after its first skip= lines, as makeself's MS_Check
+    finds it. A file of another size than header and payload together is
+    refused here, before anything is written."""
+    name = os.path.basename(path)
+    try:
+        size = os.path.getsize(path)
+        with open(path, "rb") as f:
+            head = f.read(HEADER_MAX)
+    except OSError as e:
+        raise Failed("archive", "%s: %s" % (name, e))
+    if not head.startswith(b"#!"):
+        raise Failed("archive", "%s is not a makeself archive: no #! line" % name)
+
+    def field(key, text):
+        m = re.search(rb'^' + key + rb'="([^"\n]*)"', text, re.M)
+        return m.group(1).decode("ascii", "replace").split() if m else None
+
+    skip = field(b"skip", head)
+    if not skip or len(skip) != 1 or not skip[0].isdigit():
+        raise Failed("archive", "%s is not a makeself archive: no skip= line" % name)
+    offset = 0
+    for _ in range(int(skip[0])):
+        nl = head.find(b"\n", offset)
+        if nl < 0:
+            raise Failed("archive", "%s: its header is not %s lines" % (name, skip[0]))
+        offset = nl + 1
+    head = head[:offset]
+    sizes = field(b"filesizes", head)
+    if not sizes or not all(s.isdigit() for s in sizes):
+        raise Failed("archive", "%s: its header has no filesizes= line" % name)
+    sizes = [int(s) for s in sizes]
+    want = offset + sum(sizes)
+    if size != want:
+        raise Failed("archive", "%s is %d bytes, its header says %d%s" %
+                     (name, size, want, ": cut short" if size < want else ""))
+
+    def sums(key, none, n):
+        """Each part's sum, None where the header has none (all zeros)"""
+        got = [s.lower() for s in field(key, head) or []]
+        out = []
+        for i in range(n):
+            s = got[i] if i < len(got) else none
+            if s == none:
+                out.append(None)
+            elif len(s) != len(none) or any(c not in "0123456789abcdef" for c in s):
+                raise Failed("archive", "%s: its header's %s is not one" % (name, key.decode()))
+            else:
+                out.append(s)
+        return out
+
+    md5s = sums(b"MD5", NO_MD5, len(sizes))
+    shas = sums(b"SHA", NO_SHA, len(sizes))
+    return offset, list(zip(sizes, md5s, shas))
+
+
+class Part(io.RawIOBase):
+    """`size` bytes of an open file from where it is, hashed as they are
+    read, the bar moved by each read; ends there"""
+
+    def __init__(self, f, size, hashes, moved):
+        super().__init__()
+        self.f, self.left, self.hashes, self.moved = f, size, hashes, moved
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        n = min(len(b), self.left)
+        if n <= 0:
+            return 0
+        data = self.f.read(n)
+        if not data:
+            raise Failed("archive", "the file ended %d bytes early" % self.left)
+        b[:len(data)] = data
+        self.left -= len(data)
+        for h in self.hashes:
+            h.update(data)
+        self.moved(len(data))
+        return len(data)
+
+
+def take(tar, m, dest):
+    """A tar member, a file, into `dest`: reading it is the archive's
+    (a cut-off or damaged payload), writing it the card's"""
+    need = m.size + MARGIN
+    if free_bytes(os.path.dirname(dest)) < need:
+        raise Failed("space", "not room for %s, %d bytes" % (os.path.basename(dest), m.size), need)
+    src = tar.extractfile(m)
+    try:
+        with open(dest, "wb") as dst:
+            while True:
+                try:
+                    chunk = src.read(256 << 10)
+                except (OSError, EOFError, zlib.error, tarfile.TarError) as e:
+                    raise Failed("archive", "%s: %s" % (m.name, e))
+                if not chunk:
+                    break
+                dst.write(chunk)
+            dst.flush()
+            os.fsync(dst.fileno())
+    except OSError as e:
+        raise Failed("unpack", "%s: %s" % (dest, e))
+    if os.path.getsize(dest) != m.size:
+        raise Failed("archive", "%s: %d of %d bytes" % (m.name, os.path.getsize(dest), m.size))
+
+
+def from_archive(path, stage):
+    """PortMaster.zip and runtimes.zip out of a makeself archive into
+    `stage`, in one pass over its payload that checks the payload's MD5
+    (and SHA-256 when its header has one) and gzip's own CRC on the way.
+    Returns the two paths, runtimes None when it has none."""
+    offset, parts = makeself_parts(path)
+    total = sum(size for size, _, _ in parts)
+    state("reading", total=total, done=0)
+    got = {}
+    done = [0]
+
+    def moved(n):
+        done[0] += n
+        write_status(done=done[0])
+
+    with open(path, "rb") as f:
+        f.seek(offset)
+        for i, (size, md5, sha) in enumerate(parts):
+            hashes = [hashlib.md5() if md5 else None, hashlib.sha256() if sha else None]
+            raw = io.BufferedReader(Part(f, size, [h for h in hashes if h], moved), 256 << 10)
+            try:
+                if raw.peek(2)[:2] != b"\x1f\x8b":
+                    raise Failed("archive", "part %d of %s is not gzip, as PortMaster's are" %
+                                 (i + 1, os.path.basename(path)))
+                gz = gzip.GzipFile(fileobj=raw, mode="rb")
+                with tarfile.open(fileobj=gz, mode="r|") as tar:
+                    for m in tar:
+                        name = m.name[2:] if m.name.startswith("./") else m.name
+                        if name in (ZIP_NAME, RUNTIMES) and m.isreg() and name not in got:
+                            take(tar, m, os.path.join(stage, name))
+                            got[name] = os.path.join(stage, name)
+                # The rest of the part: tar's padding, then gzip's end, whose
+                # CRC and length GzipFile checks; then the part's last bytes,
+                # for its sums
+                while gz.read(1 << 20):
+                    pass
+                while raw.read(1 << 20):
+                    pass
+            except Failed:
+                raise
+            except (OSError, EOFError, zlib.error, tarfile.TarError) as e:
+                raise Failed("archive", "%s, part %d: %s" % (os.path.basename(path), i + 1, e))
+            if md5 and hashes[0].hexdigest() != md5:
+                raise Failed("archive", "md5 %s, its header says %s" % (hashes[0].hexdigest(), md5))
+            if sha and hashes[1].hexdigest() != sha:
+                raise Failed("archive", "sha256 %s, its header says %s" % (hashes[1].hexdigest(), sha))
+    write_status(force=True, done=done[0])
+    if ZIP_NAME not in got:
+        raise Failed("archive", "no PortMaster.zip in %s" % os.path.basename(path))
+    log("read %s: %d bytes, %s; %s" % (os.path.basename(path), total,
+        "md5 matches" if all(m for _, m, _ in parts) else "gzip's CRC holds",
+        ", ".join(sorted(got))))
+    return got[ZIP_NAME], got.get(RUNTIMES)
+
+
+def zip_md5_beside(zpath):
+    """The MD5 in the PortMaster.zip.md5 beside a zip ("<md5>" or
+    "<md5>  PortMaster.zip"), None without one"""
+    try:
+        with open(zpath + ".md5", "rb") as f:
+            text = f.read(256).decode("ascii", "replace").split()
+    except OSError:
+        return None
+    md5 = text[0].lower() if text else ""
+    if len(md5) != 32 or any(c not in "0123456789abcdef" for c in md5):
+        raise Failed("archive", "%s.md5 holds no MD5" % os.path.basename(zpath))
+    return md5
+
+
+def version_in(zpath):
+    """PortMaster/version in the zip, the release; None when it has none"""
+    try:
+        with zipfile.ZipFile(zpath) as z:
+            v = z.read("PortMaster/version")[:64].decode("ascii", "replace").strip()
+    except (KeyError, zipfile.BadZipFile, OSError, RuntimeError):
+        return None
+    return v if v and len(v) <= 31 and not any(c.isspace() for c in v) else None
+
+
+def from_card(path, stage):
+    """PortMaster from the file on the card: its zip (and runtimes.zip),
+    checked whole, and its version. The file itself is never changed."""
+    runtimes = None
+    if os.path.basename(path) == ZIP_NAME:
+        zpath = path
+        state("verifying")
+        want = zip_md5_beside(path)
+        if want:
+            h = hashlib.md5()
+            try:
+                with open(path, "rb") as f:
+                    for chunk in iter(lambda: f.read(1 << 20), b""):
+                        h.update(chunk)
+            except OSError as e:
+                raise Failed("archive", "%s: %s" % (path, e))
+            if h.hexdigest() != want:
+                raise Failed("archive", "md5 %s, PortMaster.zip.md5 says %s" % (h.hexdigest(), want))
+    else:
+        zpath, runtimes = from_archive(path, stage)
+        state("verifying")
+    # Every member's CRC, before a byte of it is unpacked
+    try:
+        with zipfile.ZipFile(zpath) as z:
+            bad = z.testzip()
+    except (zipfile.BadZipFile, OSError, RuntimeError) as e:
+        raise Failed("archive", "PortMaster.zip: %s" % e)
+    if bad:
+        raise Failed("archive", "PortMaster.zip: %s does not match its CRC" % bad)
+    version = version_in(zpath)
+    if version:
+        write_status(force=True, version=version)
+    log("PortMaster %s from %s, PortMaster.zip tested whole" % (version or "(no version)", path))
+    return zpath, runtimes, version
+
+
 def run(args):
     ports = args.ports
     testing = args.source is not None
@@ -435,6 +764,27 @@ def run(args):
                 raise Failed("unpack", "PortMaster.sh: %s" % e)
             log("PortMaster was on the card; PortMaster.sh put back")
         state("done", version=version_of(ports))
+        return
+    card = offline_file(ports)
+    if card:
+        # The file on the card, with no download, network or not
+        status["source"] = "card"
+        state("checking")
+        log("installing from %s, the file on the card: no download" % card)
+        os.makedirs(os.path.join(stage, "unpack"), exist_ok=True)
+        zpath, runtimes, version = from_card(card, stage)
+        unpack(zpath, os.path.join(stage, "unpack"), version, runtimes)
+        # What was taken out of the file into the staging folder; never
+        # the file itself
+        for p in (zpath, runtimes):
+            if p and os.path.dirname(p) == stage:
+                with contextlib.suppress(OSError):
+                    os.unlink(p)
+        put_in_place(ports, stage)
+        remove_tree(stage)
+        log("PortMaster %s installed in %s from the file on the card, which stays" %
+            (version or "(no version)", ports))
+        state("done", **({"version": version} if version else {}))
         return
     state("checking")
     op = Opener(args.cacert, testing)

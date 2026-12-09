@@ -47,7 +47,7 @@ void dl_count_again(app *a, const char *only)
 	g_t0 = plat_now_ms();
 	/* A card with no system (no games yet) is counted too, at once: its
 	 * count is one of nothing. It was never counted, so the page said
-	 * Counting until it closed (Tarik's R36S, 1.1.1-rc.1, an empty card) */
+	 * Counting until it closed (my R36S, 1.1.1-rc.1, an empty card) */
 	g_working = true;
 	scraper_count_begin();
 	if (!a || a->sys.count <= 0) dl_count_step(a, 0);

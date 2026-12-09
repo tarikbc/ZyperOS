@@ -295,7 +295,7 @@ LAYOUT = [
     ("tab-move-name",   96,  "a tab's turn (L1, R1): the tab names move this far the press's way"),
     ("tab-move-in",     64,  "...and the new tab's rows come in from this far, the Controls tab's handheld with them"),
     ("ctl-side",        280, "the Controls tab's handheld column: its rows and their focus fill start this far in from the content's left"),
-    ("sc-side",         192, "Screen Colors' color chart column: its six rows and their focus fill start this far in from the content's left (the design session's mock, 2026-11-16)"),
+    ("sc-side",         192, "Screen Colors' color chart column: its six rows and their focus fill start this far in from the content's left (the design mock, 2026-11-16)"),
     ("ctl-device-x",    99,  "the handheld's middle from the content's left: half the Pixel 2's drawing at its tab pose, so its left edge is on the heading rule's left end"),
     ("ctl-device-y",    458, "the handheld's middle on the screen: one place on every tab and page that has it, as their panel is as tall as the screen allows (the mock's, 2026-11-13)"),
     ("hud-band",        152, "On-Screen Stats' band: the screen's strip where the line goes, the line at Far (48) under the level bar (94 + 49) and at the foot; on the grid, 95 whole pixels on the Pixel 2 (150 until 1.0.6)"),
@@ -440,6 +440,7 @@ MOTION = [
     ("hold-zyper-fail", 860, "-",  "Zyper's cocked head after a failure, before he settles"),
     ("zyper-pop",   360,  "-",     "Zyper popping in by scale for the tutorial's hello, with his overshoot"),
     ("zyper-ears",  420,  "-",     "Zyper's ears swinging out and back as he says hello"),
+    ("zyper-follow", 60,  "follow", "Zyper's head and his lying down as they follow a stick each frame, in the stick calibration's Try It (DESIGN.md 11.74): follow's tau"),
     ("tour-reward", 1100, "-",     "a tutorial step's reward, before the next"),
     ("tour-pulse",  440,  "-",     "the right glyph's two pulses after a press of the wrong button"),
     ("hold-unlock", 2000, "-",     "MP4's lock: SELECT and START held together this long unlock it"),
@@ -496,7 +497,7 @@ SOUNDS = [
 ]
 
 # The shutter, the same in every voice (2026-11-20, on the PICO-8 hotkeys
-# test: "Can we have the screenshot make a photo sound and vibrate?"): a
+# test: a screenshot makes a camera sound and a buzz): a
 # camera's two clicks, the shutter opening and closing 115 ms apart, each a
 # bright snap of noise, a darker body under it and a soft thump; the second a
 # little softer and lower, as it falls back. 175 ms in all. Louder than a

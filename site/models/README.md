@@ -27,8 +27,10 @@ The script writes:
 
 - `site/models/pixel2.glb`: self-contained glTF 2.0, metres, Y up, front +Z.
   No compression decoder or external textures are required.
-- `site/models/pixel2-poster.png`: transparent fallback render using the same
-  rest pose and the `systems.png` screenshot.
+- `site/models/pixel2-poster.webp`: transparent fallback render using the same
+  rest pose and the `systems.png` screenshot. Every poster is WebP: its alpha
+  lossless, its colours at quality 90, about a twentieth of the PNG's bytes.
+- `site/models/pixel2-thumb.png`: a quarter of the poster, for the hero's row.
 - `site/models/pixel2-music.png`: the native player capture from
   `site/music/now-playing.png` on the same product.
 - `build/pixel2-model/pixel2.blend`: editable parts, materials and studio setup.
@@ -98,6 +100,13 @@ quarter-size thumbnail for the hero's row (`<id>-thumb.png`) and the music
 section's picture (`<id>-music.png`, the poster's pose with its own Now Playing
 on the screen), all written by its `tools/build-<id>-model.py`.
 
+ZyperOS Installer shows the same handhelds, with the same files: its Handheld
+step's cards show each poster, the chosen card and the side after it the
+`.glb` through `site/pixel2.js`. `installer/tools/site-3d.py` copies them,
+`site/pixel2.js` and
+`site/devices.json` into `installer/ui/3d`: after one changes, run it and
+commit the copy, or `installer/tools/check-design.sh` fails.
+
 Every script lights the product the same way: Blender's own studio light
 (`studio.exr`, Poly Haven's studio_small_01, CC0) for its reflections, the
 area lights for clean highlights, and a broad softbox behind the camera that a
@@ -107,10 +116,15 @@ sellers show it), the Brick's purple `#564f78` (TrimUI's photo on trimui.com).
 On the page, three.js lights the `.glb` with its own studio, and each
 handheld's `model.studio` in `site/devices.json` (reflections, a tone on the
 colours, the softbox, the clear coat) holds its face near that colour.
+Those values are set for three.js 0.187.0, the version in `site/index.html`'s
+import map and in `installer/ui/vendor/three`. A new three.js can light the
+same values differently (r181's reflections are lighter, r183 moved the room):
+after an update, set them again until each face, light and dark, matches the
+old version's.
 
 ## TrimUI Brick
 
-`brick.glb`, `brick-poster.png` and `brick-thumb.png` are the TrimUI Brick, built by
+`brick.glb`, `brick-poster.webp` and `brick-thumb.png` are the TrimUI Brick, built by
 `tools/build-brick-model.py` from the published outline (73.2 x 109.9 mm; 11.8
 deep above the back ledge, 19.9 below) and the key places measured for `src/device/brick_model.c`, the numbers it
 draws the launcher's own Brick with. The product images those were measured on are reference
@@ -130,7 +144,7 @@ the Brick's own captures on it.
 
 ## R36S
 
-`r36s.glb`, `r36s-poster.png` and `r36s-thumb.png` are the R36S, built by
+`r36s.glb`, `r36s-poster.webp` and `r36s-thumb.png` are the R36S, built by
 `tools/build-r36s-model.py` from the maker's product sheet (80 x 119 x 35 mm,
 the sticks included) and the key places measured on straight-on photos of a
 real one for `src/device/r36s_model.c` (`docs/devices/r36s.md` names them).
@@ -143,8 +157,7 @@ as Nintendo Switch-style sticks in light grey rings (a black collar, the
 cap with a raised rim and a dished top, as the Smart Pro's), the seam under the glass, the grille's dot
 and the microphone's hole, one volume rocker, the ribs down the sides' lower
 part, the panel and the ribbed grip on the back, and the shoulders as black
-paddles angled out past it. The site shows it as a test handheld
-(`"test": true` in `site/devices.json`).
+paddles angled out past it. 1.1.1 is its first release.
 
 ```sh
 R36S_SCREEN=SHOT.png blender -t 4 --background --python-exit-code 1 --python tools/build-r36s-model.py -- --render
@@ -160,7 +173,7 @@ millimetre.
 
 ## TrimUI Smart Pro
 
-`smartpro.glb`, `smartpro-poster.png`, `smartpro-thumb.png` and
+`smartpro.glb`, `smartpro-poster.webp`, `smartpro-thumb.png` and
 `smartpro-music.png` are the TrimUI Smart Pro, built by
 `tools/build-smartpro-model.py` from the published outline (188 x 80 x 17
 mm) and the key places measured on the line drawing in TrimUI's user manual,
@@ -179,7 +192,6 @@ the sticks' shape are measured on TrimUI's six-view product image (the white
 Smart Pro, 5.54 px a millimetre): L and R 1 mm proud down the corner, L2
 and R2 no taller but triggers reaching behind the back, and Switch-style
 sticks, a cap 11.6 across with a raised rim and a dished top on a collar.
-The site shows it as a test handheld.
 
 ```sh
 blender --background --python-exit-code 1 --python tools/build-smartpro-model.py -- --render

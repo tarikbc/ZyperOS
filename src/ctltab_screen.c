@@ -18,6 +18,7 @@
 #include "home.h"
 #include "i18n.h"
 #include "keyhints.h"
+#include "lstick.h"
 #include "platform.h"
 #include "remapstore.h"
 #include "shots.h"
@@ -165,6 +166,18 @@ static void refresh(const ctlscr_game *g)
 	m->stick_offered = rms_stick_offered(g->s);
 	m->stick_on = rms_stick_get(g->s, file);
 	m->stick_default = rms_stick_default(g->s);
+	/* Left Stick as D-pad for the scope shown, on a system whose
+	 * controllers had no stick and a handheld with a left stick: the
+	 * system's under Applies To's system, else the game's; each falls back
+	 * as src/lstick.h says */
+	m->lstick_offered = lstick_offered(g->s, plat_profile());
+	if (m->lstick_offered) {
+		const char *lf = m->scope_all ? NULL : file;
+		bool own;
+
+		m->lstick_on = lstick_scope(g->s->tag, lf);
+		m->lstick_own = lstick_own(g->s->tag, lf, &own);
+	}
 	m->pak = g->pak;
 	/* The scope's level: the system's under Applies To's system, else the
 	 * game's; each falls back as src/rumble.h says */
@@ -230,6 +243,18 @@ static void put_rumble(const ctlscr_game *g, rumble_level l)
 	send_rumble(g);
 	plat_rumble_buzz((float)rumble_run_pct(g->s->rumble, l) / 100.0f, RUMBLE_BUZZ_MS);
 	g_cs.stale = true;
+}
+
+/* The left stick as the d-pad for the game running, at once: its own over
+ * its system's over the old MENU row's (src/lstick.h). No answer to wait
+ * for, as SETRUMBLE has none. */
+static void send_lstick(const ctlscr_game *g)
+{
+	const bool on = lstick_scope(g->s->tag, g->file);
+
+	if (!g->running) return;
+	fprintf(stderr, "controls: lstick %s %s\n", g->s->tag, on ? "dpad" : "off");
+	plat_resident_line("SETLSTICK\tlstick=%s", on ? "dpad" : "off");
 }
 
 /* The map and, on a system with a stick, the stick after it: a button
@@ -711,8 +736,8 @@ int ctlscr_rows(app *a, const ctlscr_game *g, menu_row *rows, unsigned *vcol,
 		const ct_row id = g_cs.ids[i];
 
 		/* Left and right step a value round on every row that has one */
-		if (sound) sound[i] = rows[i].live && (id == CT_SCOPE || id == CT_STICK || id == CT_PAK ||
-		                                       id == CT_FACE || ct_button_of(id) >= 0)
+		if (sound) sound[i] = rows[i].live && (id == CT_SCOPE || id == CT_STICK || id == CT_LSTICK ||
+		                                       id == CT_PAK || id == CT_FACE || ct_button_of(id) >= 0)
 		                      ? MENU_SND_RING : 0;
 		if (ids) ids[i] = id;
 	}
@@ -1073,6 +1098,14 @@ menu_result ctlscr_key(app *a, const ctlscr_game *g, in_button key, int id)
 		g_cs.stale = true;
 		break;
 	}
+	case CT_LSTICK:
+		/* On or Off for the scope shown, kept and sent at once; over your
+		 * PICO-8, for its next start (port_buttons_kept) */
+		if (!m->lstick_offered) break;
+		lstick_put(g->s->tag, m->scope_all ? NULL : g->file, !m->lstick_on);
+		send_lstick(g);
+		g_cs.stale = true;
+		break;
 	case CT_RUMBLE:
 		if (!m->rumble) break;
 		if (side) {

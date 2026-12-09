@@ -1,0 +1,224 @@
+From: plastron
+Subject: [PATCH] power: supply: rk817: input_current_limit caps the limit for a cable
+
+Not from upstream. The charger supply's input_current_limit was read-only:
+the limit follows the port's kind (2 A from a dedicated charger, 1.5 A from
+anything else) and the charge limit's 80 mA hold. Written now, it caps that
+limit for the cable that is in: the largest step of the table not over the
+value, never more than the port's own limit, and the charge limit's hold
+still wins. The cap is let go at every plug-in and plug-out, so each cable
+starts at its port's limit, and a write with no cable in is refused
+(-ENODEV), so a cap never outlives its cable. It stays across a shutdown
+with the cable in: what feeds the handheld is the same while it is off.
+
+The limit is computed and written under a mutex with the plug state and the
+cap, so a write that races the cable coming out still ends at the port's
+limit.
+
+Why: a GKD Pixel 2 fed by another one's port (the Link Cable) sees a
+computer's port there (BC1.2: SDP) and takes 1.5 A, which the other one's
+boost draws from its battery on top of its own game: the host restarted on
+its RK817's undervoltage reset, ON_SOURCE 0x14 (2026-12-03).
+ZyperOS's usbrole writes 450000 here, the stock firmware's limit for such a
+port, once the other handheld has picked the gadget's configuration for
+being fed by a handheld (9-px2-usbfed-1-gadget-configuration.patch). A
+computer picks the other configuration and keeps its 1.5 A.
+---
+ drivers/power/supply/rk817_charger.c | 118 +++++++++++++++++++++++++++++++++++-------
+ 1 file changed, 104 insertions(+), 14 deletions(-)
+
+diff --git a/drivers/power/supply/rk817_charger.c b/drivers/power/supply/rk817_charger.c
+--- a/drivers/power/supply/rk817_charger.c
++++ b/drivers/power/supply/rk817_charger.c
+@@ -13,6 +13,7 @@
+ #include <linux/extcon.h>
+ #include <linux/mfd/rk808.h>
+ #include <linux/irq.h>
++#include <linux/mutex.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/power_supply.h>
+@@ -183,6 +184,17 @@
+ 	struct extcon_dev *edev;
+ 	struct notifier_block dcp_nb;
+ 	struct work_struct ilim_work;
++
++	/*
++	 * A cap on the input current limit for this cable, in mA, 0 for none:
++	 * what userspace wrote to the charger's input_current_limit while the
++	 * cable was in. The limit set is then the largest step of the table
++	 * not over it, and never more than the port's own above. Let go at
++	 * every plug-in and plug-out, so a cable starts at its port's limit.
++	 * ilim_lock keeps it, plugged_in and the register written in step.
++	 */
++	int input_cap_ma;
++	struct mutex ilim_lock;
+ };
+ 
+ /* ADC coefficients extracted from BSP kernel */
+@@ -669,28 +681,53 @@
+ #define RK817_ILIM_2000MA	0x05
+ 
+ /*
+- * A dedicated charger (DCP, or a charger with its data lines open, which the
+- * PHY reports the same way) may give the device 2 A, which is what its BSP
+- * kernel lets it take; any other port, or no charger detection at all, keeps
+- * the 1.5 A this driver has always set. The input voltage limit (4.5 V) stays
+- * on, so a supply that sags under the load is drawn on less.
++ * ILIM_SEL for the cable now. A dedicated charger (DCP, or a charger with
++ * its data lines open, which the PHY reports the same way) may give the
++ * device 2 A, which is what its BSP kernel lets it take; any other port, or
++ * no charger detection at all, keeps the 1.5 A this driver has always set.
++ * Under a cap (cap_ma, 0 for none) the largest step not over it, if one is
++ * under the port's own. Held at the charge limit, 80 mA whatever else: the
++ * battery gives what 80 mA does not.
+  */
++static int rk817_ilim_pick(bool dcp, int cap_ma, bool held)
++{
++	int sel = dcp ? RK817_ILIM_2000MA : RK817_ILIM_1500MA;
++	int best = -1;
++	unsigned int i;
++
++	if (cap_ma > 0 && cap_ma < rk817_ilim_ma[sel]) {
++		for (i = 0; i < ARRAY_SIZE(rk817_ilim_ma); i++)
++			if (rk817_ilim_ma[i] <= cap_ma &&
++			    (best < 0 || rk817_ilim_ma[i] > rk817_ilim_ma[best]))
++				best = i;
++		if (best >= 0)
++			sel = best;
++	}
++	if (held)
++		sel = RK817_ILIM_80MA;
++	return sel;
++}
++
++/*
++ * The input current limit set for the cable now (rk817_ilim_pick). The input
++ * voltage limit (4.5 V) stays on, so a supply that sags under the load is
++ * drawn on less.
++ */
+ static void rk817_set_input_limit(struct rk817_charger *charger)
+ {
+ 	struct rk808 *rk808 = charger->rk808;
+-	u8 sel = RK817_ILIM_1500MA;
+-
+-	if (charger->edev &&
+-	    extcon_get_state(charger->edev, EXTCON_CHG_USB_DCP) > 0)
+-		sel = RK817_ILIM_2000MA;
+-	/* Held at the charge limit: the battery gives what 80 mA does not */
+-	if (charger->held && charger->plugged_in)
+-		sel = RK817_ILIM_80MA;
++	bool dcp = charger->edev &&
++		   extcon_get_state(charger->edev, EXTCON_CHG_USB_DCP) > 0;
++	int sel;
+ 
++	mutex_lock(&charger->ilim_lock);
++	sel = rk817_ilim_pick(dcp, charger->plugged_in ? charger->input_cap_ma : 0,
++			      charger->held && charger->plugged_in);
+ 	regmap_write_bits(rk808->regmap, RK817_PMIC_CHRG_IN,
+ 			  RK817_USB_ILIM_SEL, sel);
+ 	regmap_write_bits(rk808->regmap, RK817_PMIC_CHRG_IN, RK817_USB_ILIM_EN,
+ 			  (0x01 << 3));
++	mutex_unlock(&charger->ilim_lock);
+ }
+ 
+ static void rk817_ilim_work(struct work_struct *work)
+@@ -793,7 +830,11 @@
+ 	struct rk817_charger *charger;
+ 
+ 	charger = (struct rk817_charger *)cg;
++	/* A new cable: no cap from the one before (input_cap_ma) */
++	mutex_lock(&charger->ilim_lock);
+ 	charger->plugged_in = 1;
++	charger->input_cap_ma = 0;
++	mutex_unlock(&charger->ilim_lock);
+ 	power_supply_changed(charger->chg_ps);
+ 	power_supply_changed(charger->bat_ps);
+ 	/* try to recalibrate capacity if we hit full charge. */
+@@ -814,7 +855,11 @@
+ 
+ 	charger = (struct rk817_charger *)cg;
+ 	rk808 = charger->rk808;
++	/* The cable's cap goes with it (input_cap_ma) */
++	mutex_lock(&charger->ilim_lock);
+ 	charger->plugged_in = 0;
++	charger->input_cap_ma = 0;
++	mutex_unlock(&charger->ilim_lock);
+ 	power_supply_changed(charger->bat_ps);
+ 	power_supply_changed(charger->chg_ps);
+ 
+@@ -902,6 +947,44 @@
+ 	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
+ };
+ 
++/*
++ * input_current_limit written: a cap for this cable (input_cap_ma), in uA,
++ * at least the table's least step (80 mA); refused with no cable in, so a
++ * cap never outlives the cable it was for. The plug-out lets it go. A value
++ * over the port's own limit leaves that limit as it is.
++ */
++static int rk817_chg_set_prop(struct power_supply *ps,
++			      enum power_supply_property prop,
++			      const union power_supply_propval *val)
++{
++	struct rk817_charger *charger = power_supply_get_drvdata(ps);
++
++	switch (prop) {
++	case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
++		if (val->intval < rk817_ilim_ma[RK817_ILIM_80MA] * 1000)
++			return -EINVAL;
++		mutex_lock(&charger->ilim_lock);
++		if (!charger->plugged_in) {
++			mutex_unlock(&charger->ilim_lock);
++			return -ENODEV;
++		}
++		charger->input_cap_ma = val->intval / 1000;
++		mutex_unlock(&charger->ilim_lock);
++		rk817_set_input_limit(charger);
++		dev_info(charger->dev, "input current limit capped at %d mA for this cable\n",
++			 val->intval / 1000);
++		return 0;
++	default:
++		return -EINVAL;
++	}
++}
++
++static int rk817_chg_prop_writeable(struct power_supply *psy,
++				    enum power_supply_property psp)
++{
++	return psp == POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT;
++}
++
+ static int rk817_bat_prop_writeable(struct power_supply *psy,
+ 				    enum power_supply_property psp)
+ {
+@@ -933,6 +1016,8 @@
+ 	.properties = rk817_chg_props,
+ 	.num_properties = ARRAY_SIZE(rk817_chg_props),
+ 	.get_property = rk817_chg_get_prop,
++	.set_property = rk817_chg_set_prop,
++	.property_is_writeable = rk817_chg_prop_writeable,
+ };
+ 
+ static int rk817_read_battery_nvram_values(struct rk817_charger *charger)
+@@ -1725,6 +1810,10 @@
+ 	charger->dev = &pdev->dev;
+ 	platform_set_drvdata(pdev, charger);
+ 
++	ret = devm_mutex_init(&pdev->dev, &charger->ilim_lock);
++	if (ret)
++		return ret;
++
+ 	/*
+ 	 * No charge limit until one is asked for, and the charger enabled, as
+ 	 * Rockchip's own driver has it at its start (a kernel may have left it
+@@ -1930,7 +2019,8 @@
+ /*
+  * Off or restarting: the input limit the cable came with put back, as a
+  * charger plugged into a handheld that is off charges it with no kernel to
+- * keep a limit
++ * keep a limit. A cap for this cable (input_cap_ma) stays until it comes
++ * out: what feeds it is the same while this one is off.
+  */
+ static void rk817_charger_shutdown(struct platform_device *pdev)
+ {

@@ -229,14 +229,14 @@ static void menu_zyper_draw(app *a, const SDL_Rect *panel, int pad)
 	p = zr_pose_at(g_menu_zyper, g_menu_zyper_at);
 	SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
 	zyper_shadow_draw(a->r, cx, cy, MENU_ZYPER_H, p.tilt, 1.0f);
-	draw_zyper_pose(a->r, cx, cy, MENU_ZYPER_H, &p, zyper_brow_lift(p.tilt), 0.0f, 255);
+	draw_zyper_pose(a->r, cx, cy, MENU_ZYPER_H, &p, 0.0f, 255);
 }
 
 /* `fixed_w` is the content width to use, or 0 to size to these rows. The shelf
  * menus pass a width measured across both of them so the panel never resizes;
  * the in-game menu has no values to cycle and sizes to itself. */
 /* `accent` is whose menu it is: a system's color, or MENU_ZYPEROS for a menu
- * that is no system's. Since 1.0.6 rc.2 (Tarik's) the panel draws nothing in
+ * that is no system's. Since 1.0.6 rc.2 (my call) the panel draws nothing in
  * it - its rule is **edge** and its light the neutral one on every menu -
  * and it stays only as the callers' word until the cleanup after 1.0.6. The shelf's own menu passes MENU_ZYPEROS because that
  * menu is ZyperOS, not whichever card is under the cursor; a menu that
@@ -348,9 +348,9 @@ static float menu_tabs_p(const menu_tabs *t)
  * going on round, laid out from it outward across the whole band between
  * the L1 and R1 glyphs (`lo` to `hi`); what reaches an end fades into it
  * over MENU_TAB_FADE, so a long name is shown as far as it fits and never
- * cut hard (2026-11-12: "use the full width up to the zyper icon (if
- * present) and kinda fade away on the extremes before the shoulder
- * buttons"). Returns the tab's name's width, for the bar under it. `dx` and
+ * cut hard (2026-11-12: the full width up to Zyper's icon (if
+ * present), fading away at the ends before the shoulder
+ * buttons). Returns the tab's name's width, for the bar under it. `dx` and
  * `op` draw it moved and faded, for a move. */
 #define MENU_TAB_FADE 64
 static int menu_tab_row(app *a, const menu_tabs *tabs, int at, int cx, int cy,
@@ -480,8 +480,8 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	const SDL_Color on = ui_col(thm->on_accent, 255);
 	const SDL_Color on_quiet = ui_col(thm->on_accent, 184);
 	/* The heading's rule and the list's: **edge**, on every menu, a
-	 * system's too (1.0.6 rc.2, Tarik's: "why the line below the header in
-	 * the menu varies with the system? can we not do that?"). Whose menu it
+	 * system's too (1.0.6 rc.2, my call: the line under the heading no
+	 * longer changes with the system). Whose menu it
 	 * is, its heading says. */
 	const ds_rgb rule = thm->edge;
 	TTF_Font *fm = ui_font(UI_F_MENU), *fh = ui_font(UI_F_LABEL);
@@ -822,7 +822,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	/* DESIGN.md 11.3: **surface** in an **edge** frame, lifted off what is
 	 * behind it - a shadow on Beard, a neutral light in Salt & Pepper - the
 	 * same on every menu, a system's too: no system's color on the panel,
-	 * its frame, its rule or its light (1.0.6 rc.2, Tarik's) */
+	 * its frame, its rule or its light (1.0.6 rc.2, my call) */
 	/* Moving, the lift goes straight on the screen at the panel's size and
 	 * its strength, and the panel into the pass: a shadow or a glow drawn
 	 * into a clear texture and copied out with its alpha would be faded

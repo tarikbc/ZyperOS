@@ -38,10 +38,11 @@ static const float PAD_Y[HUD_SIZES] = { 10, 8 };
 #define CP_BATTERY 0xe000u
 #define CP_BATTERY_END (CP_BATTERY + 10)
 
-/* What it keeps clear of, in units (the 1024-unit screen) and with this gap:
- * the level bar's pill (src/osdbar.h: 452 x 64, centered, 22 under the top)
- * and the low-battery disc (pixel2.c's draw_low_battery: radius 9, centered
- * 34 px from the top and right edges of the 640-pixel panel, 0.625 px to the
+/* What it keeps clear of, in units and with this gap: the level bar's pill
+ * (src/osdbar.h: 452 x 64, 22 under the top, in the middle of the screen's
+ * width, which is 1024 units on a 4:3 panel and more on a wider one) and the
+ * low-battery disc (pixel2.c's draw_low_battery: radius 9, centered 34 px
+ * from the top and right edges of the 640-pixel panel, 0.625 px to the
  * unit) */
 #define GAP 8
 #define BAR_L ((1024 - 452) / 2)
@@ -348,8 +349,12 @@ void hud_place(const hud_style *st, float scale, int w, int h, int sw, int sh, i
 	ux = right ? SW - edge - W : edge;
 	uy = top ? edge : SH - edge - H;
 	if (top) {
-		/* The level bar is where Diatom draws it: on the 1024 units */
-		const float bl = BAR_L - GAP, br = BAR_R + GAP;
+		/* The level bar is where Diatom and the launcher draw it: in the
+		 * middle of the screen's units, 1024 of them on 4:3 and 1365 on
+		 * the Smart Pro's 1280x720, so its 4:3 edges move by half the
+		 * extra width */
+		const float mid = (SW - (BAR_L + BAR_R)) / 2.0f;
+		const float bl = BAR_L + mid - GAP, br = BAR_R + mid + GAP;
 		const float dl = SW - DISC_IN - DISC_R - GAP, db = DISC_IN + DISC_R + GAP;
 
 		/* Left of the disc, in the top right */
@@ -363,11 +368,14 @@ void hud_place(const hud_style *st, float scale, int w, int h, int sw, int sh, i
 		}
 	}
 	/* The line's own box at its corner: a right one ends where the widest
-	 * would, so it grows left; a bottom one sits on the widest's bottom */
-	if (right) ux += W - w / scale;
-	if (!top) uy += H - h / scale;
-	*x = (int)lroundf(ux * scale);
-	*y = (int)lroundf(uy * scale);
+	 * would, so it grows left; a bottom one sits on the widest's bottom.
+	 * That edge is rounded to a pixel once, and the box's own size taken
+	 * from it: rounded after the size, an edge on a half pixel (the Smart
+	 * Pro's 0.9375 makes 24 units 22.5 px) fell on either side of it as
+	 * the line's width changed, and the line moved a pixel with its
+	 * numbers. */
+	*x = right ? (int)lroundf((ux + W) * scale) - w : (int)lroundf(ux * scale);
+	*y = top ? (int)lroundf(uy * scale) : (int)lroundf((uy + H) * scale) - h;
 }
 
 /* Signed distance to a rounded box whose ends are half circles */

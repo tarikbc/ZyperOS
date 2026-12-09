@@ -15,8 +15,8 @@
  * Zyper is on the notice an unlock makes over a game (DESIGN.md 11.7),
  * as the badge's partner at the right end of the slab. The notice is a
  * file of pixels that Diatom lays over the game, so there is no renderer to
- * hand his triangles to: they are filled here, from the same table and the
- * same placement as the menus' (src/zyperplace.c).
+ * hand his cells to: they are filled here, the Zyper module's (src/zyper.h),
+ * as the menus' are, each cell a square of whole pixels.
  *
  * Both are SDL surfaces and nothing more - no renderer, no window - so a
  * game that is running is never touched, and tools/noticeart-check.c holds
@@ -34,11 +34,11 @@
  * not positive or there is no memory. */
 SDL_Surface *noticeart_plain(int size, const ds_theme *t, bool locked);
 
-/* Zyper, `h` tall, cocked and panting as he rests in the menus, in his own
- * colors. With `shadow`, as on Beard (DESIGN.md 10), the **focus-small**
- * shadow under him in the theme's **ink**; the surface is then larger than
- * he is, by `*pad` pixels on each side (the shadow's reach), and he is
- * `h` tall at its middle. Without it `*pad` is 0 and the surface is his
+/* Zyper, cocked and panting as he rests in the menus, in his own colors, his
+ * cells whole pixels: as many as fit `h` tall, the cell round him too. With
+ * `shadow`, as on Beard (DESIGN.md 10), the **focus-small** shadow under
+ * him in the theme's **ink**; the surface is then larger than he is, by
+ * `*pad` pixels on each side (the shadow's reach), and he is at its middle. Without it `*pad` is 0 and the surface is his
  * extent. `pad` may be NULL. NULL when `h` is not positive or there is no
  * memory. */
 SDL_Surface *noticeart_zyper(int h, bool shadow, const ds_theme *t, int *pad);

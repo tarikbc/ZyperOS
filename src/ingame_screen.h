@@ -119,7 +119,8 @@ void game_menu(app *a);
  * not and back to the game (PAUSED for=reset) */
 void game_reset_ask(app *a);
 /* MENU's lock chord over a game Diatom paused for it (PAUSED for=lock):
- * locked as on every screen, then the game again (src/menukeys.h) */
+ * locked as on every screen, over the paused frame as the in-game menu is,
+ * then the game again (src/menukeys.h) */
 void game_lock(app *a);
 /* Next Shader (`shader`) or Next Display, the hotkeys, while the game runs:
  * stepped, kept and sent; the name now on into out, for the pop-up */
@@ -147,6 +148,12 @@ int port_display_next(app *a);
  * (game_reset_ask). PORT_MENU_RESET for Reset, PORT_MENU_POWER for POWER,
  * else PORT_MENU_CONTINUE */
 int port_reset_ask(app *a);
+/* --lock (PORT_MENU_LOCK_ARG): MENU's lock chord over a program of its own,
+ * with no menu: locked as on every screen (mk_lock_port), over the frame
+ * the program stopped on as the menu is, then PORT_MENU_CONTINUE once
+ * opened, PORT_MENU_POWER for Auto Off or the battery run flat while it was
+ * locked */
+int port_lock(app *a);
 /* PICO-8's 128 x 128 screen cut out of `frame` (the panel as the menu found
  * it) where Display mode `k` put it: the Display list's picture over it, and
  * its shot's. A texture to destroy, or NULL */
@@ -162,5 +169,14 @@ void gm_rows_report(app *a);
 /* The Link Cable's page over a game just started on Gambatte for it (the
  * question on mGBA, link_restart_on_core), then the game goes on */
 void game_link_open(app *a);
+/* The other handheld's menu is open and Diatom holds this game for it
+ * (PAUSED for=link): link_held over the paused frame, then the game goes
+ * on, or X quits it */
+void game_link_held(app *a);
+/* The other linked handheld's game went (DESIGN.md 11.72): Diatom holds this
+ * one rather than let it read bytes from nobody (PAUSED for=linklost), and
+ * link_lost_ask asks what next over the paused frame; linked again or alone,
+ * the game goes on as from the menu, and Quit ends it as the menu's Quit */
+void game_link_lost(app *a);
 
 #endif

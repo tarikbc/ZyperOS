@@ -18,6 +18,8 @@
 #include "../src/p8pad.h"
 #include "../src/device/brick_input.h"
 #include "../src/device/pixel2_input.h"
+#include "../src/device/r36s_input.h"
+#include "../src/device/smartpro_input.h"
 #include "../src/padglyph.h"
 #include "../src/remap.h"
 #include "../src/remapstore.h"
@@ -815,13 +817,18 @@ static int store_checks(void)
 #define P8_SHIPS "190043d2010000000221000000010000,gkd_pixel2_joypad,a:b1,b:b0,x:b2,y:b3,back:b8," \
                  "start:b9,leftshoulder:b4,rightshoulder:b5,dpup:b10,dpdown:b11,dpleft:b12," \
                  "dpright:b13,lefttrigger:b6,righttrigger:b7,crc:d243,platform:Linux,"
-static const dev_sdl_pad PX2_PAD = PIXEL2_SDL_PAD, BRICK_PAD = BRICK_SDL_PAD;
+static const dev_sdl_pad PX2_PAD = PIXEL2_SDL_PAD, BRICK_PAD = BRICK_SDL_PAD, SP_PAD = SMARTPRO_SDL_PAD,
+                         R36S_PAD = R36S_SDL_PAD;
 #define BRICK_HEAD "19001eec427269636b2047616d657000,Brick Gamepad,a:b1,b:b0,x:b2,y:b3,"
+#define SP_HEAD    "06002fd7536d6172742050726f204700,Smart Pro Gamepad,a:b1,b:b0,x:b2,y:b3,"
+/* The R36S's A cap sends BTN_EAST, b1, and its B cap BTN_SOUTH, b0: O on the
+ * B cap at the bottom and X on the A cap at the right, as on the Pixel 2 */
+#define R36S_HEAD "19003982010000008811000088010000,r36s_Gamepad,a:b0,b:b1,x:b2,y:b3,"
 
 static void pico8_pad_line(void)
 {
 	char line[600], small[40];
-	const dev_sdl_pad none = { NULL, NULL, NULL, 0 };
+	const dev_sdl_pad none = { NULL, NULL, NULL, 0, 0 };
 	rm_table t;
 
 	rm_identity(&t);
@@ -859,15 +866,36 @@ static void pico8_pad_line(void)
 	t = parsed("l1:up");
 	p8_pad_line(&t, &BRICK_PAD, line, sizeof line);
 	report(strstr(line, "dpup:b13,dpup:b4,") != NULL, "pico8 pad: on the Brick, a button on Up beside its d-pad's own");
+	/* The Smart Pro's, sppad's: no front keys, so its d-pad from b11 */
+	rm_identity(&t);
+	report(p8_pad_line(&t, &SP_PAD, line, sizeof line) && !strncmp(line, SP_HEAD, sizeof SP_HEAD - 1) &&
+	       strstr(line, ",dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,") && strstr(line, ",crc:d72f,platform:Linux,"),
+	       "pico8 pad: the Smart Pro's line, sppad's GUID and checksum, its d-pad from b11");
+	t = parsed("l1:up");
 	report(!p8_pad_line(&t, &none, line, sizeof line) && !line[0] && !p8_pad_line(&t, NULL, line, sizeof line),
 	       "pico8 pad: no line for a pad SDL's name is not known for");
+	/* The R36S's pad: its GUID (vendor 1, product 0x1188, version 0x188 from
+	 * its tree), its checksum, A and B the other way round and its d-pad from
+	 * b13, after MENU and the sticks' clicks */
+	rm_identity(&t);
+	report(p8_pad_line(&t, &R36S_PAD, line, sizeof line) &&
+	       !strncmp(line, R36S_HEAD, sizeof R36S_HEAD - 1) &&
+	       strstr(line, ",dpup:b13,dpdown:b14,dpleft:b15,dpright:b16,") && strstr(line, ",crc:8239,platform:Linux,"),
+	       "pico8 pad: the R36S's line, O on its B cap (b0) and X on its A cap (b1), its d-pad from b13");
+	t = parsed("a:b,b:a");
+	p8_pad_line(&t, &R36S_PAD, line, sizeof line);
+	report(strstr(line, ",a:b1,b:b0,x:b2,") != NULL, "pico8 pad: on the R36S, A and B swapped: O on the A cap (b1)");
 	rm_identity(&t);
 	/* portkeys's pad (tools/pkvpad.h): its GUID and name, the Pixel 2's
 	 * joypad's body, no checksum */
-	p8_vpad_line(&t, line, sizeof line);
+	p8_vpad_line(&t, 0, line, sizeof line);
 	report(!strncmp(line, "06000000595a00000900000001000000,ZyperOS pad for PICO-8,a:b1,b:b0,x:b2,", 71) &&
 	       !strstr(line, "crc:") && strstr(line, ",dpright:b13,lefttrigger:b6,righttrigger:b7,platform:Linux,"),
 	       "pico8 pad: portkeys's pad's line, the joypad's body under its own GUID");
+	/* On the R36S it passes on the R36S's own codes, so its A and B too */
+	p8_vpad_line(&t, R36S_PAD.a, line, sizeof line);
+	report(!strncmp(line, "06000000595a00000900000001000000,ZyperOS pad for PICO-8,a:b0,b:b1,x:b2,", 71),
+	       "pico8 pad: portkeys's pad on the R36S, O on the B cap (b0)");
 }
 
 int main(void)

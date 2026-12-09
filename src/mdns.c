@@ -101,21 +101,29 @@ static bool read_rr(const uint8_t *p, size_t n, size_t *off, rr *r)
 	return true;
 }
 
-/* The name a packet would say, lowercase: "zyperos.local" */
-static void fqdn(const mdns_self *me, char *out, size_t n)
+/* The name a packet would say, lowercase: "zyperos.local"; "" for none */
+static void fqdn(const char *host, char *out, size_t n)
 {
 	size_t i;
 
-	snprintf(out, n, "%s.local", me->host);
+	if (!host[0]) {
+		if (n) out[0] = '\0';
+		return;
+	}
+	snprintf(out, n, "%s.local", host);
 	for (i = 0; out[i]; i++)
 		if (out[i] >= 'A' && out[i] <= 'Z') out[i] = (char)(out[i] + 32);
 }
+
+/* me's names: zyperos (none once given up) and its own (none when not set) */
+#define NAMES 2
+static const char *name_of(const mdns_self *me, int k) { return k ? me->own : me->host; }
 
 typedef struct {
 	uint8_t *p;
 	size_t   n, at;
 	bool     bad;
-	size_t   name_at;     /* where the name was first written, for pointers */
+	size_t   name_at[NAMES];   /* where each name was first written, for pointers */
 } wbuf;
 
 static void w8(wbuf *w, unsigned v)
@@ -144,20 +152,20 @@ static void wname_full(wbuf *w, const char *host)
 	w8(w, 0);
 }
 
-/* The name, as a pointer to its first time when there was one */
-static void wname(wbuf *w, const char *host)
+/* me's name `k`, as a pointer to its first time when there was one */
+static void wname(wbuf *w, const mdns_self *me, int k)
 {
-	if (w->name_at) {
-		w16(w, 0xC000 | (unsigned)w->name_at);
+	if (w->name_at[k]) {
+		w16(w, 0xC000 | (unsigned)w->name_at[k]);
 		return;
 	}
-	w->name_at = w->at;
-	wname_full(w, host);
+	w->name_at[k] = w->at;
+	wname_full(w, name_of(me, k));
 }
 
-static void w_a(wbuf *w, const mdns_self *me, unsigned cls, unsigned long ttl)
+static void w_a(wbuf *w, const mdns_self *me, int k, unsigned cls, unsigned long ttl)
 {
-	wname(w, me->host);
+	wname(w, me, k);
 	w16(w, T_A);
 	w16(w, cls);
 	w32(w, ttl);
@@ -167,14 +175,14 @@ static void w_a(wbuf *w, const mdns_self *me, unsigned cls, unsigned long ttl)
 
 /* There is an A record and nothing else (RFC 6762 6.1): the next name is
  * the name itself, in full, and the bitmap has A's bit alone */
-static void w_nsec(wbuf *w, const mdns_self *me, unsigned cls, unsigned long ttl)
+static void w_nsec(wbuf *w, const mdns_self *me, int k, unsigned cls, unsigned long ttl)
 {
-	wname(w, me->host);
+	wname(w, me, k);
 	w16(w, T_NSEC);
 	w16(w, cls);
 	w32(w, ttl);
-	w16(w, (unsigned)strlen(me->host) + 8 + 3);
-	wname_full(w, me->host);
+	w16(w, (unsigned)strlen(name_of(me, k)) + 8 + 3);
+	wname_full(w, name_of(me, k));
 	w8(w, 0);           /* window 0 */
 	w8(w, 1);           /* one byte of bits */
 	w8(w, 0x40);        /* type 1, A */
@@ -196,13 +204,14 @@ mdns_reply mdns_respond(const mdns_self *me, const uint8_t *p, size_t n,
 {
 	mdns_reply r = { 0, false };
 	const bool legacy = src_port != MDNS_PORT;
-	char fq[MDNS_HOST_MAX + 8], name[256];
-	bool want_a = false, want_nsec = false, any = false, qu = true;
-	unsigned flags, qd, an, i;
+	char fq[NAMES][MDNS_HOST_MAX + 8], name[256];
+	bool want_a[NAMES] = { false }, want_nsec[NAMES] = { false }, any = false, qu = true;
+	unsigned flags, qd, an, i, nan = 0, nar = 0;
 	size_t off = 12, qend;
-	wbuf w = { out, on, 0, false, 0 };
+	wbuf w = { out, on, 0, false, { 0 } };
 	unsigned long ttl = legacy ? MDNS_LEGACY_TTL : MDNS_TTL;
 	unsigned cls = legacy ? C_IN : (C_IN | C_FLUSH);
+	int k;
 
 	if (n < 12) return r;
 	flags = rd16(p + 2);
@@ -210,7 +219,7 @@ mdns_reply mdns_respond(const mdns_self *me, const uint8_t *p, size_t n,
 	if ((flags >> 11) & 0xF) return r;          /* not a standard query */
 	qd = rd16(p + 4);
 	an = rd16(p + 6);
-	fqdn(me, fq, sizeof fq);
+	for (k = 0; k < NAMES; k++) fqdn(name_of(me, k), fq[k], sizeof fq[k]);
 	for (i = 0; i < qd; i++) {
 		unsigned type, qcls;
 
@@ -218,41 +227,57 @@ mdns_reply mdns_respond(const mdns_self *me, const uint8_t *p, size_t n,
 		type = rd16(p + off);
 		qcls = rd16(p + off + 2);
 		off += 4;
-		if (strcmp(name, fq)) continue;
 		if ((qcls & 0x7FFF) != C_IN && (qcls & 0x7FFF) != T_ANY) continue;
-		any = true;
-		if (type == T_A || type == T_ANY) want_a = true;
-		else want_nsec = true;              /* AAAA above all: there is none */
-		if (!(qcls & C_QU)) qu = false;
+		for (k = 0; k < NAMES; k++) {
+			if (!fq[k][0] || strcmp(name, fq[k])) continue;
+			any = true;
+			if (type == T_A || type == T_ANY) want_a[k] = true;
+			else want_nsec[k] = true;       /* AAAA above all: there is none */
+			if (!(qcls & C_QU)) qu = false;
+		}
 	}
 	if (!any) return r;
 	qend = off;
 	/* What the asker already knows, with at least half its life left, is
 	 * not said again (7.1) */
 	for (i = 0; i < an; i++) {
-		rr k;
+		rr kn;
 
-		if (!read_rr(p, n, &off, &k)) break;
-		if (strcmp(k.name, fq) || k.ttl < MDNS_TTL / 2) continue;
-		if (k.type == T_A && k.dlen == 4 && !memcmp(k.data, me->addr, 4)) want_a = false;
-		if (k.type == T_NSEC) want_nsec = false;
+		if (!read_rr(p, n, &off, &kn)) break;
+		if (kn.ttl < MDNS_TTL / 2) continue;
+		for (k = 0; k < NAMES; k++) {
+			if (!fq[k][0] || strcmp(kn.name, fq[k])) continue;
+			if (kn.type == T_A && kn.dlen == 4 && !memcmp(kn.data, me->addr, 4)) want_a[k] = false;
+			if (kn.type == T_NSEC) want_nsec[k] = false;
+		}
 	}
-	if (!want_a && !want_nsec) return r;
+	for (k = 0; k < NAMES; k++) {
+		if (!want_a[k] && !want_nsec[k]) continue;
+		nan += want_a[k] + want_nsec[k];
+		nar += 2 - (want_a[k] + want_nsec[k]);
+	}
+	if (!nan) return r;
 
 	/* The answer section has what was asked, the additional section the
 	 * other: the A beside an NSEC, the NSEC beside an A, so one answer says
-	 * both that the address is this and that there is no IPv6 one. A
-	 * one-shot resolver gets its ID and its questions back (6.7). */
+	 * both that the address is this and that there is no IPv6 one; for each
+	 * of its names that was asked. A one-shot resolver gets its ID and its
+	 * questions back (6.7). */
 	if (legacy) {
-		w_head(&w, rd16(p), F_QR | F_AA, qd, want_a + want_nsec, 0, 2 - (want_a + want_nsec));
+		w_head(&w, rd16(p), F_QR | F_AA, qd, nan, 0, nar);
 		wbytes(&w, p + 12, qend - 12);
 	} else {
-		w_head(&w, 0, F_QR | F_AA, 0, want_a + want_nsec, 0, 2 - (want_a + want_nsec));
+		w_head(&w, 0, F_QR | F_AA, 0, nan, 0, nar);
 	}
-	if (want_a) w_a(&w, me, cls, ttl);
-	if (want_nsec) w_nsec(&w, me, cls, ttl);
-	if (!want_a) w_a(&w, me, cls, ttl);
-	if (!want_nsec) w_nsec(&w, me, cls, ttl);
+	for (k = 0; k < NAMES; k++) {
+		if (want_a[k]) w_a(&w, me, k, cls, ttl);
+		if (want_nsec[k]) w_nsec(&w, me, k, cls, ttl);
+	}
+	for (k = 0; k < NAMES; k++) {
+		if (!want_a[k] && !want_nsec[k]) continue;
+		if (!want_a[k]) w_a(&w, me, k, cls, ttl);
+		if (!want_nsec[k]) w_nsec(&w, me, k, cls, ttl);
+	}
 	if (w.bad) return r;
 	r.len = w.at;
 	r.unicast = legacy || qu;
@@ -261,24 +286,29 @@ mdns_reply mdns_respond(const mdns_self *me, const uint8_t *p, size_t n,
 
 size_t mdns_probe_packet(const mdns_self *me, uint8_t *out, size_t on)
 {
-	wbuf w = { out, on, 0, false, 0 };
+	wbuf w = { out, on, 0, false, { 0 } };
 
 	w_head(&w, 0, 0, 1, 0, 1, 0);
-	wname(&w, me->host);
+	wname(&w, me, 0);
 	w16(&w, T_ANY);
 	w16(&w, C_IN | C_QU);
-	w_a(&w, me, C_IN, MDNS_TTL);       /* the authority: what it means to own */
+	w_a(&w, me, 0, C_IN, MDNS_TTL);    /* the authority: what it means to own */
 	return w.bad ? 0 : w.at;
 }
 
 size_t mdns_announce_packet(const mdns_self *me, uint8_t *out, size_t on, bool goodbye)
 {
-	wbuf w = { out, on, 0, false, 0 };
+	wbuf w = { out, on, 0, false, { 0 } };
 	unsigned long ttl = goodbye ? 0 : MDNS_TTL;
+	unsigned names = (me->host[0] != '\0') + (me->own[0] != '\0');
+	int k;
 
-	w_head(&w, 0, F_QR | F_AA, 0, 1, 0, 1);
-	w_a(&w, me, C_IN | C_FLUSH, ttl);
-	w_nsec(&w, me, C_IN | C_FLUSH, ttl);
+	if (!names) return 0;
+	w_head(&w, 0, F_QR | F_AA, 0, names, 0, names);
+	for (k = 0; k < NAMES; k++)
+		if (name_of(me, k)[0]) w_a(&w, me, k, C_IN | C_FLUSH, ttl);
+	for (k = 0; k < NAMES; k++)
+		if (name_of(me, k)[0]) w_nsec(&w, me, k, C_IN | C_FLUSH, ttl);
 	return w.bad ? 0 : w.at;
 }
 
@@ -289,13 +319,14 @@ int mdns_clash(const mdns_self *me, const uint8_t *p, size_t n)
 	size_t off = 12;
 	bool asks = false, lost = false, other = false, won = false;
 
+	/* zyperos alone: the own name is the cable's, which nobody else is on */
 	if (n < 12) return MDNS_NO_CLASH;
 	flags = rd16(p + 2);
 	qd = rd16(p + 4);
 	an = rd16(p + 6);
 	ns = rd16(p + 8);
 	ar = rd16(p + 10);
-	fqdn(me, fq, sizeof fq);
+	fqdn(me->host, fq, sizeof fq);
 	for (i = 0; i < qd; i++) {
 		if (!mdns_read_name(p, n, &off, name, sizeof name) || off + 4 > n) return MDNS_NO_CLASH;
 		off += 4;
@@ -370,7 +401,7 @@ int mdns_accept(const mdns_self *me, const uint8_t mask[4], const mdns_from *f)
 	if (f->to_group) {
 		static const uint8_t group[4] = { 224, 0, 0, 251 };
 
-		if (memcmp(f->dst, group, 4) || f->ttl != 255) return MDNS_DROP;
+		if (memcmp(f->dst, group, 4)) return MDNS_DROP;
 		return subnet ? MDNS_ON_SUBNET : MDNS_ON_LINK;
 	}
 	if (memcmp(f->dst, me->addr, 4) || !subnet) return MDNS_DROP;
@@ -392,6 +423,12 @@ void mdns_engine_init(mdns_engine *e, const uint8_t addr[4], const uint8_t mask[
 	e->send = send;
 	e->ctx = ctx;
 	e->state = ST_PROBING;          /* timed at the first tick */
+}
+
+void mdns_engine_own(mdns_engine *e, const char *own)
+{
+	/* The cable alone: an engine that probes is on a shared network */
+	snprintf(e->me.own, sizeof e->me.own, "%s", own && !e->probe ? own : "");
 }
 
 bool mdns_engine_ready(const mdns_engine *e)
@@ -423,7 +460,19 @@ void mdns_engine_packet(mdns_engine *e, const uint8_t *p, size_t n, const mdns_f
 
 	if (e->state == ST_OFF) return;
 	if ((where = mdns_accept(&e->me, e->mask, f)) == MDNS_DROP) return;
-	clash = mdns_clash(&e->me, p, n);
+	/* What can take the name (an answer for it with another address, or
+	 * a probe for it that wins the tie-break) counts only from a packet
+	 * with IP TTL 255, from port 5353. Every router lowers the TTL, so
+	 * such a packet came from the link whatever its addresses say; one
+	 * from off the link, sent to the group by a router that should not
+	 * have, or to our address with a source made up, never renames us or
+	 * holds our probes back. RFC 6762 11 asks responders to send their
+	 * answers with 255, and this sends its probes and answers with it too.
+	 * An answer from another port is ignored (6), and a probe comes from
+	 * 5353 as well; a query from another port is a one-shot resolver's
+	 * (6.7). Anything else is only a question, answered below whatever its
+	 * TTL and port. */
+	clash = f->ttl == 255 && f->port == MDNS_PORT ? mdns_clash(&e->me, p, n) : MDNS_NO_CLASH;
 	if (clash == MDNS_CLASH) {
 		if (e->state == ST_PROBING) {
 			/* Taken: the next name, a few times. Somebody who claims
@@ -504,6 +553,7 @@ static struct {
 	bool               on;
 	char               ifname[IFNAMSIZ];
 	char               addr[INET_ADDRSTRLEN];
+	char               own[MDNS_HOST_MAX];    /* mdns_use_own's */
 	char               name[MDNS_HOST_MAX + 8];
 	char               said[MDNS_HOST_MAX];   /* the name last logged */
 	struct sockaddr_in from;                  /* the packet being answered */
@@ -527,10 +577,15 @@ static void sock_send(void *ctx, const uint8_t *b, size_t len, bool unicast)
 	if (sendto(g.fd, b, len, 0, (const struct sockaddr *)to, sizeof *to) < 0) { }
 }
 
+void mdns_use_own(const char *host)
+{
+	snprintf(g.own, sizeof g.own, "%s", host ? host : "");
+}
+
 const char *mdns_name(void)
 {
 	if (!g.on || g.e.gave_up) return NULL;
-	snprintf(g.name, sizeof g.name, "%s.local", g.e.me.host);
+	snprintf(g.name, sizeof g.name, "%s.local", g.e.me.own[0] ? g.e.me.own : g.e.me.host);
 	return g.name;
 }
 
@@ -595,7 +650,8 @@ bool mdns_start(const char *ifname, const char *addr, bool probe)
 	/* Our own packets back would read as somebody else probing */
 	setsockopt(g.fd, IPPROTO_IP, IP_MULTICAST_LOOP, &loop, sizeof loop);
 
-	/* Each packet's TTL and where it was sent, for mdns_accept */
+	/* Where each packet was sent, for mdns_accept, and its TTL, for what
+	 * may take the name (mdns_engine_packet) */
 #ifdef IP_PKTINFO
 	setsockopt(g.fd, IPPROTO_IP, IP_PKTINFO, &one, sizeof one);
 #endif
@@ -619,6 +675,7 @@ bool mdns_start(const char *ifname, const char *addr, bool probe)
 		snprintf(g.ifname, sizeof g.ifname, "%s", ifname);
 		snprintf(g.addr, sizeof g.addr, "%s", addr);
 		mdns_engine_init(&g.e, (const uint8_t *)&ia, mask, probe, sock_send, NULL);
+		mdns_engine_own(&g.e, g.own);
 	}
 	g.said[0] = '\0';
 	g.on = true;
@@ -633,7 +690,7 @@ void mdns_stop(void)
 {
 	if (g.fd >= 0) {
 		if (g.on && mdns_engine_ready(&g.e)) {
-			uint8_t b[128];
+			uint8_t b[512];
 
 			sock_send(NULL, b, mdns_announce_packet(&g.e.me, b, sizeof b, true), false);
 			fprintf(stderr, "mdns: %s.local let go\n", g.e.me.host);
@@ -703,6 +760,10 @@ void mdns_poll(unsigned now)
 		        g.e.clashes - 1, g.ifname);
 	} else if (mdns_engine_ready(&g.e) && strcmp(g.said, g.e.me.host)) {
 		snprintf(g.said, sizeof g.said, "%s", g.e.me.host);
-		fprintf(stderr, "mdns: %s.local is %s on %s\n", g.e.me.host, g.addr, g.ifname);
+		if (g.e.me.own[0])
+			fprintf(stderr, "mdns: %s.local and %s.local are %s on %s\n", g.e.me.host, g.e.me.own,
+			        g.addr, g.ifname);
+		else
+			fprintf(stderr, "mdns: %s.local is %s on %s\n", g.e.me.host, g.addr, g.ifname);
 	}
 }

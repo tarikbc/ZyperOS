@@ -5,7 +5,9 @@
  *
  * The masking on lines a log really carries - a network, a headset, an
  * account, a Bluetooth address both ways BlueZ writes one - and then a whole
- * pack built from a folder of logs, unpacked with the same tar and read back.
+ * pack built from a folder of logs, unpacked with the same tar and read back;
+ * and the ports' own logs: the newest only, each its end only, masked, and
+ * never through a link out of the Ports folder.
  *
  * No SDL, no device.
  */
@@ -13,7 +15,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
+#include <utime.h>
 
 #include "../src/logpack.h"
 
@@ -83,7 +87,7 @@ static void lines(void)
 
 static void pack(void)
 {
-	char dir[] = "/tmp/logpack-check.XXXXXX", p[600], out[600], cmd[1400], line[512];
+	char dir[] = "/tmp/logpack-check.XXXXXX", p[600], out[600], cmd[1400], line[512], ports[600];
 	char err[128];
 	FILE *f;
 	bool found_net = false, found_mac = false, found_about = false, found_sys = false;
@@ -125,7 +129,10 @@ static void pack(void)
 
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
-	CHECK(logpack_build(p, "ZyperOS 1.0.3\nss: ericr\n",
+	/* No Ports folder on the card (a handheld that runs no ports, or a card
+	 * that has none yet): the pack is what it was before ports' logs */
+	snprintf(ports, sizeof ports, "%s/Ports", dir);
+	CHECK(logpack_build(p, ports, "ZyperOS 1.0.3\nss: ericr\n",
 	                    "Nov 21 22:10:01 zyperos daemon.err bluetoothd[812]: a2dp-source profile connect failed for C0:86:B3:A7:48:7F\n"
 	                    "Nov 21 22:10:02 zyperos daemon.info udhcpc: lease of 192.168.1.5 obtained from ReinFi\n",
 	                    SECRETS, NSECRETS,
@@ -232,7 +239,7 @@ static void tail(void)
 	logpack_system_logs[0] = NULL;
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
-	CHECK(logpack_build(p, "", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err), "built: %s", err);
+	CHECK(logpack_build(p, NULL, "", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err), "built: %s", err);
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && wc -c < t/wifi.log && cat t/wifi.log", dir);
 	if ((f = popen(cmd, "r"))) {
 		if (fgets(line, sizeof line, f)) size = atol(line);
@@ -249,6 +256,178 @@ static void tail(void)
 	if (system(cmd) != 0) { }
 }
 
+/* `text` into `path`, last written at `when` (0: now) */
+static void put(const char *path, const char *text, time_t when)
+{
+	FILE *f = fopen(path, "w");
+
+	if (!f) { printf("  FAIL: could not write %s\n", path); failures++; return; }
+	fputs(text, f);
+	fclose(f);
+	if (when) {
+		struct utimbuf t = { when, when };
+
+		utime(path, &t);
+	}
+}
+
+/* Whether the unpacked pack in `dir` has `rel` */
+static bool has(const char *dir, const char *rel)
+{
+	char p[1200];
+
+	snprintf(p, sizeof p, "%s/%s", dir, rel);
+	return access(p, F_OK) == 0;
+}
+
+/* The ports' own logs: PortMaster's and the newest LOGPACK_PORT_LOGS of
+ * the ports', each its end only, masked, with the time it was written, and
+ * nothing through a link or that is no log */
+static void ports(void)
+{
+	char dir[] = "/tmp/logpack-ports.XXXXXX", p[600], q[600], out[600], cmd[1400], line[4096];
+	char err[128], un[64];
+	const time_t base = 1764720000;   /* 2025-12-03, any fixed time */
+	FILE *f;
+	struct stat st;
+	long size = 0;
+	bool first = false, last = false, whole = true, leak = false, net = false;
+	int i, folders = -1;
+
+	printf("the ports' own logs, the newest, their ends, masked, no link followed\n");
+	if (!mkdtemp(dir)) { perror("mkdtemp"); failures++; return; }
+	snprintf(p, sizeof p, "%s/logs", dir);           /* no log of its own */
+	mkdir(p, 0755);
+	snprintf(p, sizeof p, "%s/Ports", dir);
+	mkdir(p, 0755);
+
+	/* Two more ports than the pack takes, p00 the oldest */
+	for (i = 0; i < LOGPACK_PORT_LOGS + 2; i++) {
+		char text[200];
+
+		snprintf(p, sizeof p, "%s/Ports/p%02d", dir, i);
+		mkdir(p, 0755);
+		snprintf(p, sizeof p, "%s/Ports/p%02d/log.txt", dir, i);
+		snprintf(text, sizeof text, "port p%02d: Error: libSDL2_mixer-2.0.so.0 not found\n", i);
+		put(p, text, base + 60 * i);
+		snprintf(p, sizeof p, "%s/Ports/p%02d.sh", dir, i);
+		put(p, "#!/bin/bash\n", base + 60 * i);
+	}
+	/* The newest a long one: its last 256 KB, from a whole line, and a
+	 * network's name and a headset's address in it masked as in any log */
+	snprintf(p, sizeof p, "%s/Ports/p%02d/log.txt", dir, LOGPACK_PORT_LOGS + 1);
+	if ((f = fopen(p, "w"))) {
+		fputs("FIRSTLINE port start\n", f);
+		for (i = 0; i < 20000; i++)
+			fprintf(f, "%d: GL4ES: Warning, unsupported texture format 0x8C92\n", i);
+		fputs("joined ReinFi, headset C0:86:B3:A7:48:7F\nLASTLINE\n", f);
+		fclose(f);
+	}
+	{
+		struct utimbuf t = { base + 3600, base + 3600 };
+
+		utime(p, &t);
+	}
+	/* PortMaster's own, older than every port's: in all the same */
+	snprintf(p, sizeof p, "%s/Ports/PortMaster", dir);
+	mkdir(p, 0755);
+	snprintf(p, sizeof p, "%s/Ports/PortMaster/log.txt", dir);
+	put(p, "PortMaster: pugwash started\n", base - 86400);
+
+	/* Newer than all, but not a port's log: a link to a folder outside the
+	 * Ports folder, a log that is a link to a file outside it, a log that
+	 * is a folder, a folder with no log, a hidden folder, a script */
+	snprintf(q, sizeof q, "%s/outside", dir);
+	mkdir(q, 0755);
+	snprintf(q, sizeof q, "%s/outside/log.txt", dir);
+	put(q, "OUTSIDE secret file\n", base + 7200);
+	snprintf(q, sizeof q, "%s/outside", dir);
+	snprintf(p, sizeof p, "%s/Ports/linked", dir);
+	CHECK(symlink(q, p) == 0, "a link to a folder outside");
+	snprintf(p, sizeof p, "%s/Ports/leak", dir);
+	mkdir(p, 0755);
+	snprintf(q, sizeof q, "%s/outside/log.txt", dir);
+	snprintf(p, sizeof p, "%s/Ports/leak/log.txt", dir);
+	CHECK(symlink(q, p) == 0, "a log that is a link to a file outside");
+	snprintf(p, sizeof p, "%s/Ports/dirlog", dir);
+	mkdir(p, 0755);
+	snprintf(p, sizeof p, "%s/Ports/dirlog/log.txt", dir);
+	mkdir(p, 0755);
+	snprintf(p, sizeof p, "%s/Ports/nolog", dir);
+	mkdir(p, 0755);
+	snprintf(p, sizeof p, "%s/Ports/.media", dir);
+	mkdir(p, 0755);
+	snprintf(p, sizeof p, "%s/Ports/.media/log.txt", dir);
+	put(p, "not a port\n", base + 7200);
+	snprintf(p, sizeof p, "%s/Ports/log.txt", dir);
+	put(p, "a log at the top, no port's\n", base + 7200);
+
+	logpack_system_logs[0] = NULL;
+	snprintf(p, sizeof p, "%s/logs", dir);
+	snprintf(q, sizeof q, "%s/Ports", dir);
+	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
+	CHECK(logpack_build(p, q, "", NULL, SECRETS, NSECRETS, "pk", out, err, sizeof err),
+	      "built with the ports' logs alone: %s", err);
+	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && ls pk/ports | wc -l", dir);
+	if ((f = popen(cmd, "r"))) {
+		if (fgets(line, sizeof line, f)) folders = atoi(line);
+		pclose(f);
+	}
+	snprintf(un, sizeof un, "%s/pk", dir);
+	CHECK(folders == LOGPACK_PORT_LOGS + 1, "PortMaster's and %d ports' logs: %d folders",
+	      LOGPACK_PORT_LOGS, folders);
+	CHECK(has(un, "ports/PortMaster/log.txt"), "PortMaster's own, the oldest of all, went in");
+	CHECK(!has(un, "ports/p00") && !has(un, "ports/p01"), "the two oldest ports' logs stayed out");
+	for (i = 2; i < LOGPACK_PORT_LOGS + 2; i++) {
+		snprintf(p, sizeof p, "ports/p%02d/log.txt", i);
+		CHECK(has(un, p), "a newer port's log went in: %s", p);
+	}
+	CHECK(!has(un, "ports/linked") && !has(un, "ports/leak") && !has(un, "ports/dirlog") &&
+	      !has(un, "ports/nolog") && !has(un, "ports/.media") && !has(un, "ports/log.txt"),
+	      "no link, no folder for a log, no folder with none, no hidden folder, no stray file");
+	snprintf(p, sizeof p, "%s/ports/p03/log.txt", un);
+	CHECK(stat(p, &st) == 0 && st.st_mtime == base + 180,
+	      "the time the log was written kept: %ld, wanted %ld", (long)st.st_mtime, (long)(base + 180));
+
+	snprintf(cmd, sizeof cmd, "cd '%s' && grep -rh . pk/ports", dir);
+	if ((f = popen(cmd, "r"))) {
+		while (fgets(line, sizeof line, f)) {
+			if (strstr(line, "OUTSIDE") || strstr(line, "not a port") || strstr(line, "no port's"))
+				leak = true;
+			if (strstr(line, "ReinFi") || strstr(line, "C0:86"))
+				CHECK(0, "a name got through a port's log: %s", line);
+			if (strstr(line, "joined R...i, headset XX:XX:XX:XX:XX:7F")) net = true;
+		}
+		pclose(f);
+	}
+	CHECK(!leak, "nothing from outside the Ports folder, nor a log that is no port's");
+	CHECK(net, "a port's log masked as any log");
+
+	snprintf(cmd, sizeof cmd, "cd '%s' && wc -c < pk/ports/p%02d/log.txt && cat pk/ports/p%02d/log.txt",
+	         dir, LOGPACK_PORT_LOGS + 1, LOGPACK_PORT_LOGS + 1);
+	if ((f = popen(cmd, "r"))) {
+		if (fgets(line, sizeof line, f)) size = atol(line);
+		if (fgets(line, sizeof line, f) && !strstr(line, ": GL4ES: Warning")) whole = false;
+		do {
+			if (strstr(line, "FIRSTLINE")) first = true;
+			if (strstr(line, "LASTLINE")) last = true;
+		} while (fgets(line, sizeof line, f));
+		pclose(f);
+	}
+	CHECK(size > 0 && size <= LOGPACK_WIFI_TAIL, "a long port's log, at most the cap: %ld bytes", size);
+	CHECK(!first && last && whole, "its end, from a whole line: first %d last %d whole %d",
+	      first, last, whole);
+
+	snprintf(p, sizeof p, "%s/Ports/p%02d/log.txt", dir, LOGPACK_PORT_LOGS + 1);
+	if ((f = fopen(p, "r"))) {
+		CHECK(fgets(line, sizeof line, f) && strstr(line, "FIRSTLINE"),
+		      "the port's log on the card is left as it was");
+		fclose(f);
+	}
+	snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
+	if (system(cmd) != 0) { }
+}
+
 int main(void)
 {
 	printf("logpack: the logs, masked and packed\n");
@@ -257,6 +436,7 @@ int main(void)
 	syslog_lines();
 	pack();
 	tail();
+	ports();
 	if (failures) {
 		printf("\n%d failure%s\n", failures, failures == 1 ? "" : "s");
 		return 1;

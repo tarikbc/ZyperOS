@@ -7,3 +7,4 @@ ZYDEV_CPU = cortex-a35
 ZYDEV_BACKEND = pixel2
 ZYDEV_DIATOM_PORT = pixel2
 ZYDEV_HELPERS = portkeys zyhome update p2d ports p8fx
+ZYDEV_SHADERDEMO = 640x480

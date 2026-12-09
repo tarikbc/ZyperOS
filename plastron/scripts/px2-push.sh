@@ -3,8 +3,8 @@
 # taking the card out: `make push` (`make push BOOT=1` for boot.scr too,
 # `make push LOADER=1` for the bootloader). Needs a development build's SSH
 # key (local/authorized_keys) on the card already, and the device on the
-# cable at 10.42.0.1, or PX2_HOST (its Wi-Fi address, with ZyperOS's SSH
-# over Wi-Fi on).
+# cable (ZyperOS's tools/cable-host: its own address there), or PX2_HOST
+# (another, or its Wi-Fi address, with ZyperOS's SSH over Wi-Fi on).
 #
 # It writes the system slot the device is NOT running, as System Update does
 # (ZyperOS's docs/updates.md, layer 2): the root into that slot's partition,
@@ -32,7 +32,8 @@
 #     scripts/px2-push.sh rootfs.squashfs Image rk3326s-gkd-pixel2.dtb
 set -eu
 
-HOST=${PX2_HOST:-10.42.0.1}
+HOST=${PX2_HOST:-$("$(dirname "$0")/../../tools/cable-host" | head -n 1)}
+HOST=${HOST:-zyperos.local}
 KEY=${PX2_KEY:-$HOME/.ssh/zyperos_pixel2}
 USAGE="usage: px2-push.sh rootfs.squashfs Image DTB"
 ROOTFS=${1:?$USAGE}

@@ -49,12 +49,12 @@
 
 /* ---------- MENU > Scraper: one page (DESIGN.md 11.19) -------------------
  *
- * Tarik, 2026-11-13, over five rounds of shots: the old panel was "very
- * confusing" ("stuck on 0/523 while the game on the header is changing"),
- * "too verbose", its video part "an afterthought"; he asked to see "the
- * images coming in, more icons", and the scope: "Is it getting video for
- * all my roms? What is 1.4gb? Can i pick which ones gets videos? Or which
- * systems gets arts?" This page answers those on itself, in the look of
+ * 2026-11-13, over five rounds of shots: the old panel was very confusing
+ * (stuck on 0/523 while the game in the header changed), too verbose, and
+ * its video part an afterthought; it should show the images coming in, with
+ * more icons, and the scope: are videos fetched for every game, what the
+ * 1.4 GB is, which games get videos and which systems get art. This page
+ * answers those on itself, in the look of
  * Flash Drive's page:
  *
  *   the plan     before a run: each system's icon with a cover mark and a
@@ -1135,8 +1135,8 @@ static int scp_ask(scp_view *v, int kind, const char *heading, const char *sub, 
 /* Videos for's choices: for each, the videos still to fetch and their
  * size, added up over the systems with videos on - which the line under
  * the heading says, so a system's own figure (Systems' foot) is not taken
- * for the whole (2026-11-14, on the Pixel 2: "in the videos for popup it's
- * saying 1.9gb for all games, when collapsed it says 883mb") */
+ * for the whole (2026-11-14, on the Pixel 2: the videos pop-up said
+ * 1.9 GB for all games, the collapsed line 883 MB) */
 static void scp_for_rows(const scp_view *v, menu_row *tiles, char *sub, size_t subn)
 {
 	static char val[SNAPS_FOR_COUNT][96];

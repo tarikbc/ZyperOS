@@ -49,31 +49,34 @@ define PVR_GE8300_INSTALL_STAGING_CMDS
 endef
 
 # On the card, not in the image: each library and the firmware, which the
-# kernel driver loads on first use, a link into /boot/closed (the boot
-# partition, which init.d/brick mounts before the driver loads); the
-# versioned names programs link against, links to those; the window system
-# setting the libraries read, ours; and the list of the files with their
-# sizes, which init.d/brick checks the card against at every start
+# kernel driver loads on first use, a link to its name in /boot/closed (the
+# boot partition, which init.d/brick mounts before the driver loads), as
+# board/brick/closed-files.txt names it; the versioned names programs link
+# against, links to those; the window system setting the libraries read,
+# ours; and the image's list of the files (size, name on the card, sum and
+# URL), which init.d/brick checks the card against at every start and System
+# Update fetches what a card lacks by
 PVR_GE8300_FIRMWARE = rgx.fw.22.102.54.38
+PVR_GE8300_CLOSED = sh $(BR2_EXTERNAL_PX2_PATH)/board/brick/closed-files.sh
 define PVR_GE8300_INSTALL_TARGET_CMDS
+	mkdir -p $(TARGET_DIR)/lib/firmware $(TARGET_DIR)/usr/share/zyperos/closed
 	$(foreach lib,$(PVR_GE8300_LIBS),
-		ln -sfn /boot/closed/$(lib) $(TARGET_DIR)/usr/lib/$(lib))
+		$(PVR_GE8300_CLOSED) link pvr-ge8300 lib64/$(lib) $(TARGET_DIR)/usr/lib/$(lib))
 	ln -sf libEGL.so $(TARGET_DIR)/usr/lib/libEGL.so.1
 	ln -sf libGLESv2.so $(TARGET_DIR)/usr/lib/libGLESv2.so.2
 	ln -sf libGLES_CM.so $(TARGET_DIR)/usr/lib/libGLES_CM.so.1
-	mkdir -p $(TARGET_DIR)/lib/firmware $(TARGET_DIR)/usr/share/zyperos/closed
-	ln -sfn /boot/closed/$(PVR_GE8300_FIRMWARE) $(TARGET_DIR)/lib/firmware/$(PVR_GE8300_FIRMWARE)
+	$(PVR_GE8300_CLOSED) link pvr-ge8300 lib64/firmware/$(PVR_GE8300_FIRMWARE) \
+		$(TARGET_DIR)/lib/firmware/$(PVR_GE8300_FIRMWARE)
 	$(INSTALL) -D -m 0644 $(PVR_GE8300_PKGDIR)/powervr.ini \
 		$(TARGET_DIR)/etc/powervr.ini
-	cd $(@D)/lib64 && for f in $(PVR_GE8300_LIBS) firmware/$(PVR_GE8300_FIRMWARE); do \
-		echo "$$(stat -c %s $$f) $${f##*/}"; \
-	done > $(TARGET_DIR)/usr/share/zyperos/closed/pvr-ge8300.list
+	$(PVR_GE8300_CLOSED) list pvr-ge8300 $(@D) > $(TARGET_DIR)/usr/share/zyperos/closed/pvr-ge8300.list
 endef
 
 # Only DDK 1.11@5516664 matches the kernel's GPU driver: every file is
-# checked before anything is installed (see Config.in for what they are)
+# checked against board/brick/closed-files.txt before anything is installed
+# (see Config.in for what they are)
 define PVR_GE8300_CHECK_FILES
-	cd $(@D) && sha256sum -c --quiet $(PVR_GE8300_PKGDIR)/files.sha256 || { \
+	$(PVR_GE8300_CLOSED) check pvr-ge8300 $(@D) || { \
 		echo "pvr-ge8300: these aren't the DDK 1.11@5516664 libraries the" \
 			"kernel's GPU driver needs (see package/pvr-ge8300/Config.in)" >&2; \
 		exit 1; }

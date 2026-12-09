@@ -236,6 +236,24 @@ int main(void)
 	su_page_build(&v, &pg);
 	CHECK(!strcmp(pg.sub, "Installed and checked") && is(&pg, "A", "Restart Now", SUA_RESTART), "a system ready: Restart Now");
 
+	/* A system offered at the folder's own version: an updater too old to
+	 * read the system's list took the folder's alone, and the system is
+	 * still the older one. The offer stands until the system is that
+	 * version. */
+	v = base("state available\nversion 0.3.0\ndownload 95000000\nkind system\n");
+	snprintf(v.installed, sizeof v.installed, "0.3.0");
+	snprintf(v.system, sizeof v.system, "0.1.0");
+	su_page_build(&v, &pg);
+	CHECK(!strcmp(pg.from, "0.1.0") && !strcmp(pg.to, "0.3.0") && is(&pg, "A", "Download", SUA_DOWNLOAD),
+	      "a system behind a folder of its version: 0.1.0 to 0.3.0, A Download");
+	CHECK(strcmp(su_menu_value(&v, buf, sizeof buf), "0.3.0"), "a system behind a folder of its version: MENU's row says so");
+	v.st.state = SU_READY;
+	su_page_build(&v, &pg);
+	CHECK(is(&pg, "A", "Restart Now", SUA_RESTART), "a system behind a folder of its version, ready: Restart Now");
+	snprintf(v.system, sizeof v.system, "0.3.0");
+	su_page_build(&v, &pg);
+	CHECK(!pg.to[0] && is(&pg, "A", "Look Again", SUA_CHECK), "the system switched to it: up to date");
+
 	/* A cut download, with no network: it says it goes on by itself */
 	v = base("state stopped\nversion 0.3.0\nkind system\ndone 50\ntotal 200\n");
 	v.wifi = false;

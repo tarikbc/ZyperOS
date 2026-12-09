@@ -240,7 +240,7 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
 .thanks { padding-left: 18px; color: var(--text-soft); font-size: 12px; }
 .thanks li { margin-block: 10px; }
 .about { border-top: 1px solid var(--edge); padding-block: 45px; display: flex; align-items: center; gap: 24px; }
-.about > img { width: 88px; flex: none; }
+.about > img { width: 90px; flex: none; }
 .about h2 { font-size: 23px; margin-bottom: 10px; letter-spacing: -.03em; }
 .about p { font-size: 13px; color: var(--text-soft); max-width: 60ch; }
 .about .small { margin-top: 6px; font-size: 11px; }
@@ -367,7 +367,7 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
   .questions summary { font-size: 14px; }
   .questions details { font-size: 13px; padding-block: 18px; }
   .about { flex-wrap: wrap; padding-block: 30px; gap: 18px; }
-  .about > img { width: 64px; }
+  .about > img { width: 60px; }
   .about > div { flex: 1; min-width: 200px; }
   .about h2 { font-size: 21px; }
   .about .text-link { margin-left: 82px; }

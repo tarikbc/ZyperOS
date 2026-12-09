@@ -1,0 +1,19 @@
+# The GKD Pixel 2's port follows its ID pin (no ROLE= here: package/usbrole).
+#
+# Fed by another ZyperOS handheld's port (the Link Cable, 2026-12-03),
+# the Pixel 2's PHY sees a computer's port (BC1.2: SDP) and its RK817 takes
+# 1.5 A, which the other one's boost draws from its battery on top of its own
+# game: the host restarted on its RK817's undervoltage reset (ON_SOURCE 0x14).
+# A computer's port keeps its 1.5 A; only a bound gadget lets the two ends
+# tell each other apart (package/usbrole/src/rule.h, ur_fed_*):
+# - this gadget (S40usbgadget's) is bound each time power comes in from a
+#   data port (SDP or CDP), so a computer sees the network while the Pixel 2
+#   charges, as in Developer Mode, with no address until ZyperOS's question
+#   says File Transfer or Developer (SSH);
+# - the handheld that feeds it picks the gadget's second configuration,
+#   "Fed by a handheld", and the charger's input is then held to this, the
+#   stock firmware's limit for a computer's port, until the cable comes out
+#   (the kernel's 9-px2-usbfed-2-rk817-input-cap.patch lets it go then).
+# The R36S has its own file (board/r36s): it charges from its DC port.
+FED_GADGET=/sys/kernel/config/usb_gadget/px2
+FED_INPUT_UA=450000

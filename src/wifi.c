@@ -116,6 +116,13 @@ void wifi_down(void)
 	spawn_capture(argv, NULL, 0, 0);
 }
 
+long wifi_down_begin(void)
+{
+	char *argv[] = { (char *)"/etc/init.d/wpa_supplicant",
+	                 (char *)"stop", NULL };
+	return spawn_child(argv);
+}
+
 /* Saved networks, so the list can say which ones are already known. */
 static int known_ssids(char list[][WIFI_SSID_MAX], int max)
 {
@@ -561,6 +568,7 @@ void wifi_join_temp_end(void)
 
 bool wifi_up(void) { return false; }
 void wifi_down(void) { }
+long wifi_down_begin(void) { return -1; }
 int wifi_scan(wifi_net *out, int max) { (void)out; (void)max; return -1; }
 int wifi_known(wifi_net *out, int max) { (void)out; (void)max; return 0; }
 bool wifi_scan_start(void) { return false; }

@@ -36,7 +36,7 @@ OPTS = ['-o', 'ConnectTimeout=8', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChe
         '-o', 'UserKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR']
 # The card's size, then ZyperOS's version: what tools/px2 reads to know it
 ASK = 'cat /sys/block/mmcblk0/size 2> /dev/null || echo ?; cat /mnt/SDCARD/ZyperOS/VERSION 2> /dev/null || echo ?'
-CARDS = {'62333952': 'the 32 GB test card', '249737216': "the owner's own 128 GB card"}
+CARDS = {'62333952': 'the 32 GB test card', '249737216': "my own 128 GB card"}
 
 
 def by_name(seconds=4.0):

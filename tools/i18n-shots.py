@@ -12,7 +12,7 @@
                                                 alone (src/device/profile.h)
     python3 tools/i18n-shots.py --part 2/4      the second of four parts of the
                                                 languages and handhelds (CI's
-                                                macOS job, one part a runner)
+                                                Linux job, one part a runner)
 
 Every screen is shot as each handheld ZyperOS runs on (DEVICES, from
 config/handhelds: the Pixel 2, the README's, first, then the Brick, the
@@ -691,13 +691,13 @@ for _k, _m in enumerate(_MONTHS):
         EXTRA.setdefault("slots-" + _m, ("demo", "PS1", _f))
 EXTRA.setdefault("slots-empty", ("demo", "PS1", ["--slots", "5"]))
 EXTRA.setdefault("slots-save", ("demo", "PS1", ["--slots", "1", "--slot-save"]))
-EXTRA.setdefault("hare-cable", ("demo", "PS1", ["--hare", "10.42.0.1", "1 signed in", "Tobu Tobu Girl.gb"]))
+EXTRA.setdefault("hare-cable", ("demo", "PS1", ["--hare", "cable", "1 signed in", "Tobu Tobu Girl.gb"]))
 # File Transfer's news on Flash Drive's page (DESIGN.md 11.23): the tiles in
 # each state, over Wi-Fi and over the cable (SSH beside the browsers)
 for _move in ("idle", "in", "out", "both", "closing", "finish", "gone", "paused"):
     EXTRA.setdefault("hare-move-" + _move, ("demo", "PS1", ["--hare", "http://192.168.1.42", "1 connected",
                                                            "Tobu Tobu Girl.gb", "--hare-move", _move]))
-    EXTRA.setdefault("hare-cable-move-" + _move, ("demo", "PS1", ["--hare", "10.42.0.1", "1 connected",
+    EXTRA.setdefault("hare-cable-move-" + _move, ("demo", "PS1", ["--hare", "cable", "1 connected",
                                                                  "Tobu Tobu Girl.gb", "--hare-move", _move]))
 # File Transfer's steps (src/linksteps.h) in every state, with each hint
 for _way, _states in (("usb", ("unplugged", "taking", "opening", "nocomputer", "noanswer", "nodriver", "address",
@@ -714,6 +714,12 @@ for _way, _states in (("usb", ("unplugged", "taking", "opening", "nocomputer", "
 # a host until File Transfer holds it (src/usbport.h, cable_hint)
 EXTRA.setdefault("steps-usb-cable-note", ("demo", "PS1", ["--hare-cable-note", "--hare-steps", "usb", "taking"]))
 EXTRA.setdefault("steps-usb-cable-note-unplugged", ("demo", "PS1", ["--hare-cable-note", "--hare-steps", "usb", "unplugged"]))
+# and Y for Flash Drive in its legend once a computer has the link (src/usbport.h,
+# usbport_drive_key): under the loading bar, on the way in, and under a stalled
+# step's hint
+for _state in ("taking", "browser", "noaddress"):
+    EXTRA.setdefault("steps-usb-drive-key-" + _state,
+                     ("demo", "PS1", ["--hare-drive-key", "--hare-cable-note", "--hare-steps", "usb", _state]))
 # the hotspot once someone came in: the news, network and PIN in the heading
 EXTRA.setdefault("hotspot-in", ("demo", "PS1", ["--hotspot", "ZyperOS-7A2B", "q7mx-3kpa", "1 signed in", "Tobu Tobu Girl.gb", "--hotspot-in"]))
 # What did you plug in? (DESIGN.md 11.36): each row focused, and the
@@ -744,7 +750,7 @@ CONFIRM_QUESTIONS = (
     "screenshot-delete", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
-    "link-gambatte", "update-test")
+    "link-gambatte", "update-test", "phone-net")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # System Update (DESIGN.md 11.17, 2026-11-11): What's New scrolled to its
@@ -1016,13 +1022,25 @@ for _name, _tag, _flags in (
 EXTRA.setdefault("gamemenu-sticks", ("demo", "N64", ["--screen", "games", "--gm-tab", "2", "--gamemenu", "40",
                                                      "--sticks-kept", "1"]))
 EXTRA.setdefault("menu-system-sticks", ("demo", "PS1", ["--menu-tab", "4", "--menu", "4", "--sticks-kept", "0"]))
+# Left Stick as D-pad (src/lstick.h, DESIGN.md 11.76), an NES game's Controls
+# tab on a handheld with a left stick (the R36S, the Smart Pro; the Pixel 2
+# and the Brick have no row, and the cursor is on A there): On, as it ships,
+# under Applies To, the cursor on it; and Off, the longer word, from the old
+# MENU > System row's Off (lstick.dpad), which a game with no choice of its
+# own keeps
+EXTRA.setdefault("gamemenu-lstick", ("demo", "NES", ["--screen", "games", "--gm-tab", "2", "--gamemenu", "1"]))
+EXTRA.setdefault("gamemenu-lstick-off", ("demo", "NES", ["--screen", "games", "--gm-tab", "2", "--gamemenu", "1"]))
+SHOT_SETTINGS["gamemenu-lstick-off"] = {"lstick.dpad": "off"}
 for _i, _name in enumerate(("rest", "left", "left-hold", "right", "right-hold", "try", "try-before", "reset")):
     EXTRA.setdefault("stickcal-" + _name, ("demo", "PS1", ["--stickcal", str(_i), "--sticks-kept", "1"]))
 # Try It's other pushes, so each of its words is drawn: both sticks let go
-# (Still), the right stick fully right (R3, Right, Run), the left 60% up and
-# the right 50% down (Walk)
-for _name, _push in (("still", ["0", "0", "0"]), ("right", ["1", "100", "0"]),
-                     ("up", ["0", "0", "-60"]), ("down", ["1", "0", "50"])):
+# (Still), the right stick fully right (R3, Right, Run), the left half left
+# (Walk), the left 60% up and the right 50% down (Look Up, Look Down, Zyper's
+# head that way); and the left fully up (Jump, at its top) and fully down
+# (Lie Down)
+for _name, _push in (("still", ["0", "0", "0"]), ("right", ["1", "100", "0"]), ("walk", ["0", "-50", "0"]),
+                     ("up", ["0", "0", "-60"]), ("down", ["1", "0", "50"]),
+                     ("jump", ["0", "0", "-100"]), ("lie", ["0", "0", "100"])):
     EXTRA.setdefault("stickcal-try-" + _name, ("demo", "PS1", ["--stickcal", "5", "--sticks-kept", "1",
                                                               "--stickcal-push"] + _push))
 EXTRA.setdefault("stickcal-game", ("demo", "N64", ["--screen", "games", "--gm-tab", "2", "--gamemenu", "40",
@@ -1085,8 +1103,8 @@ for _name, _pick in (("coreopts-page-arrows", "GBC Gray \u2190B"), ("coreopts-pa
 # two systems off ("8 of 10"), its page at the top, and on the one-system card
 # with both its notes; and Recents, the games played last, on the home and as
 # a shelf, from play sessions put in the card's library for the shot alone.
-# Each game's line says when it was last played (1.1.0-rc.8: "the recents
-# page should show when was it last played"), so the sessions are this
+# Each game's line says when it was last played (1.1.0-rc.8: Recents
+# shows when each game was last played), so the sessions are this
 # morning, last night at 21:40 and three days ago, on the card's clock (its
 # zone as it ships), as the Screenshots shelf's shots are of days near now
 
@@ -1774,22 +1792,26 @@ EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-
 # (--player2), the code on the hotspot with nobody yet and its address under
 # it, a player connected, the cable, before A on each link, with neither
 # plugged in, after a failure, the hotspot's start, and the stop on each
-# link; and the in-game menu on its row, which says connected
+# link; on the joined Wi-Fi network its code with the PIN, before A, coming
+# back from the hotspot, the hotspot with Y back to the network, and a long
+# network name; and the in-game menu on its row, which says connected
 for _kind in ("hotspot", "connected", "cable", "off", "off-cable", "none", "failed", "starting",
-              "closing", "closing-cable"):
+              "closing", "closing-cable", "network", "network-off", "joining", "network-own",
+              "network-long"):
     EXTRA.setdefault("player2-" + _kind, ("demo", "NES", ["--screen", "games", "--player2", _kind]))
 EXTRA.setdefault("gamemenu-player2", ("demo", "NES", ["--screen", "games", "--gamemenu", "4",
                                                        "--player2", "connected"]))
 # The Game Boy's Link Cable (src/link.h, DESIGN.md 11.72): its page over a
 # paused Game Boy game in every state (--link), Host and Join, the host's
 # network starting and waiting, the joiner looking and the hosts found, joining,
-# linked, after a lost link and each failure, and the Wi-Fi coming back; and
-# the in-game menu on its row on Gambatte, linked, waiting, lost and with no
-# adapter in
+# linked, after a lost link and each failure, the Wi-Fi coming back, this
+# game held while the other one's menu is open, and the question over it once
+# the other one's game went; and the in-game menu on its row on Gambatte,
+# linked, waiting, lost and with no adapter in
 for _kind in ("tiles", "starting", "waiting", "looking", "found", "joining", "linked", "lost",
               "failed", "stopping", "failed-network", "failed-join", "failed-busy", "failed-game",
               "failed-code", "cable-tiles", "cable-waiting", "cable-joining", "failed-cable",
-              "cable-tiles-host", "failed-cable-join"):
+              "cable-tiles-host", "failed-cable-join", "held", "lost-ask"):
     EXTRA.setdefault("link-" + _kind, ("demo", "GB", ["--screen", "games", "--link", _kind]))
 # ...and the joiner's keyboard asking for the code the host shows
 EXTRA.setdefault("keyboard-link", ("demo", "PS1", ["--keyboard", "0", "48", "--kb-link"]))
@@ -1798,7 +1820,7 @@ for _name, _kind in (("gamemenu-link", "linked"), ("gamemenu-link-waiting", "wai
     EXTRA.setdefault(_name, ("demo", "GB", ["--screen", "games", "--gamemenu", "4", "--link", _kind]))
     SHOT_SETTINGS[_name] = {"core.GB": "gambatte"}
 
-# On mGBA (Tarik's decision, 2026-11-27): the Link Cable row on a Game Boy
+# On mGBA (my decision, 2026-11-27): the Link Cable row on a Game Boy
 # game running on mgba, and a game's own core on its details page, on a
 # card with both cores (stand-ins, gbcores_card): the shelf's ("mgba
 # (Shelf's)") and its own (gambatte, as the Link Cable's restart leaves it)
@@ -1918,6 +1940,12 @@ PM_STATES = {
     "portmaster-space": ("state error\nversion 2026.06.23-0015\nerror space\nneed 108000000\n", "none"),
     "portmaster-unpack": ("state error\nversion 2026.06.23-0015\nerror unpack\n", "nonet"),
     "portmaster-release": ("state error\nerror release\n", "none"),
+    # From PortMaster's own file on the card (Roms/Ports/PortMaster-offline),
+    # with no network: the offer, the file read, checked, and one cut short
+    "portmaster-from-card": ("", "nonet,card"),
+    "portmaster-reading": ("state reading\nsource card\ntotal 663950225\ndone 120000000\n", "running,nonet,card"),
+    "portmaster-checking-file": ("state verifying\nsource card\nversion 2026.06.23-0015\n", "running,nonet,card"),
+    "portmaster-archive": ("state error\nsource card\nerror archive\n", "nonet,card"),
     # Reinstall PortMaster: the offer from its details page, the page that
     # says it closed with an error, at work, done, failed
     "portmaster-reinstall": ("", "installed,repair"),
@@ -2042,7 +2070,8 @@ EXTRA["pico8-colors-page"] = ("pico8", "PICO8", ["--screen", "games", "--gamemen
                                                  "--look-page", "screen", "1"])
 EXTRA["pico8-menu-hud"] = ("pico8", "PICO8", ["--screen", "games", "--gamemenu", "5", "port", "--gm-tab", "1"])
 EXTRA["pico8-menu-hud-on"] = ("pico8", "PICO8", ["--screen", "games", "--gamemenu", "5", "port", "--gm-tab", "1"])
-# ...and the Controls tab, a game's, the cursor on the A cap's row, the
+# ...and the Controls tab, a game's, the cursor on its second row (the A
+# cap's, or Left Stick as D-pad's on a handheld with a left stick), the
 # handheld beside it; and the start again new buttons ask for as the menu
 # closes back to the cart
 EXTRA["pico8-controls"] = ("pico8", "PICO8", ["--screen", "games", "--gamemenu", "1", "port", "--gm-tab", "2"])

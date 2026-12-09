@@ -1,0 +1,75 @@
+ZyperOS: the core's OpenGL ES 3 calls (Common/GPU/OpenGL/gl3stub.c) come
+from the frontend's hw_render.get_proc_address, not from eglGetProcAddress.
+
+gl3stubInit() asked eglGetProcAddress for each of them. EGL owes core calls
+there only from 1.5 on, or with EGL_KHR_get_all_proc_addresses; before that,
+extensions alone. Imagination's EGL for the GE8300, the GPU of the TrimUI
+Smart Pro and the Brick, is "1.4 build 1.11@5516664" without that
+extension: its libIMGegl.so has the name of none of the 104 calls
+gl3stubInit() checks, while its libGLESv2.so exports every one. So on that
+driver's OpenGL ES 3.2 context gl3stubInit() failed, CheckGLExtensions()
+kept the version at 3 with GLES3 off, and called glGetStringi(GL_EXTENSIONS,
+i) through a null pointer: every PSP game on a Smart Pro crashed at address
+0 as it started.
+
+A libretro core's GL calls are the frontend's to give, as it made the
+context: hw_render.get_proc_address is how the core asks for them. The core
+keeps it already (libretro_get_proc_address, LibretroGraphicsContext.cpp,
+set before any context reset) for its desktop OpenGL build, whose glew asks
+it (libretro/ext/glew/glew.c), and PPSSPP's Switch 2 core resolves its GL
+calls through it too (LibretroGLContext.cpp on master). So in the libretro
+core gl3stubInit() asks it for every call it loads, the three EXT timer
+calls with them; the standalone builds keep eglGetProcAddress.
+
+Diatom's answer is EGL's first, then the libraries' own symbols on the
+Brick and Smart Pro (diatom/port/brick.c, diatom_port_gpu_proc), and EGL's
+alone on the Pixel 2 and R36S (diatom/port/gles_gpu.h), so on Mesa nothing
+changes: the same eglGetProcAddress, asked for the same names.
+
+PPSSPP's master still loads them with eglGetProcAddress alone, and since
+2b9d556772 drops to OpenGL ES 2.0 when they are missing
+(ppsspp-gl3-fallback.patch has that).
+
+diff --git a/Common/GPU/OpenGL/gl3stub.c b/Common/GPU/OpenGL/gl3stub.c
+index 9f47314c35..b4a6b4fb28 100644
+--- a/Common/GPU/OpenGL/gl3stub.c
++++ b/Common/GPU/OpenGL/gl3stub.c
+@@ -22,8 +22,24 @@
+ #if !PPSSPP_PLATFORM(IOS)
+ #include "EGL/egl.h"
+ 
++#if defined(__LIBRETRO__)
++// ZyperOS: in the libretro core the frontend made the context, and its
++// hw_render.get_proc_address is where the core's GL calls come from, as the
++// desktop GL build's glew already asks it (libretro/ext/glew/glew.c).
++// eglGetProcAddress owes core calls only from EGL 1.5 or with
++// EGL_KHR_get_all_proc_addresses: Imagination's EGL 1.4 for the GE8300 (the
++// TrimUI Smart Pro's and Brick's GPU) answers NULL for every ES 3.0 call, so
++// gl3stubInit() failed on its ES 3.2 context and CheckGLExtensions() called
++// glGetStringi through a null pointer: every PSP game crashed at boot.
++#include <libretro.h>
++extern retro_hw_get_proc_address_t libretro_get_proc_address;
++#define GL3_PROC(name) ((void *)libretro_get_proc_address(name))
++#else
++#define GL3_PROC(name) ((void *)eglGetProcAddress(name))
++#endif
++
+ GLboolean gl3stubInit() {
+-    #define FIND_PROC(s) s = (void*)eglGetProcAddress(#s)
++    #define FIND_PROC(s) s = GL3_PROC(#s)
+     FIND_PROC(glReadBuffer);
+     FIND_PROC(glDrawRangeElements);
+     FIND_PROC(glTexImage3D);
+@@ -39,9 +55,9 @@ GLboolean gl3stubInit() {
+     FIND_PROC(glGetQueryiv);
+     FIND_PROC(glGetQueryObjectuiv);
+     // GL_EXT_disjoint_timer_query - load EXT suffix versions into non-suffix pointers
+-    glQueryCounter = (void*)eglGetProcAddress("glQueryCounterEXT");
+-    glGetQueryObjecti64v = (void*)eglGetProcAddress("glGetQueryObjecti64vEXT");
+-    glGetQueryObjectui64v = (void*)eglGetProcAddress("glGetQueryObjectui64vEXT");
++    glQueryCounter = GL3_PROC("glQueryCounterEXT");
++    glGetQueryObjecti64v = GL3_PROC("glGetQueryObjecti64vEXT");
++    glGetQueryObjectui64v = GL3_PROC("glGetQueryObjectui64vEXT");
+     FIND_PROC(glUnmapBuffer);
+     FIND_PROC(glGetBufferPointerv);
+     FIND_PROC(glDrawBuffers);

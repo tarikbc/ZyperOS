@@ -46,6 +46,19 @@
  * src/usbport.h), and stays a device after while a computer's session is
  * on the cable (rule.c, ur_fixed_want).
  *
+ * And a ZyperOS handheld fed by another one's port (rule.h, ur_fed_*): where
+ * the board's DEFAULTS name its gadget (FED_GADGET) and the cap (FED_INPUT_UA),
+ * it binds the gadget each time power comes in from a data port, and caps
+ * its charger's input once the handheld that feeds it has picked the
+ * gadget's configuration for that (UR_FED_CONFIG), read from the gadget's
+ * "configuration" whenever the UDC's state changes, and says in its state
+ * line which it is (fed=), so the launcher's Computer Connected waits for
+ * the configuration and is not asked for a handheld. (The handheld that
+ * feeds it sets that configuration in its kernel, at the first
+ * SET_CONFIGURATION: 9-px2-usbfed-3-host-configuration.patch.) The bind,
+ * which can wait on the USB stack, is a child's, never waited for, so the
+ * role is never held up behind it.
+ *
  * And it loads the driver for anything plugged in that has one as a module,
  * by the alias the kernel gives the device, as udev would: a USB Wi-Fi
  * adapter's, whose driver and wireless stack are modules so a boot without
@@ -65,7 +78,6 @@
 #include <sys/ioctl.h>
 #include <sys/inotify.h>
 #include <sys/mman.h>
-#include <sys/mount.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -86,7 +98,11 @@ static int run_ok;             /* RUN_DIR is root's own directory */
 static const char *fixed_role; /* "host" or "device" for good, or NULL */
 #define DEFAULTS   "/etc/default/usbrole"
 /* Power coming in from the other end: a computer or a charger */
-#define VBUS_IN "/sys/class/power_supply/rk817-charger/online"
+#define SUPPLY  "/sys/class/power_supply/rk817-charger"
+#define VBUS_IN SUPPLY "/online"
+/* Its input current limit, which a write caps for the cable in (the
+ * kernel's 9-px2-usbfed-2-rk817-input-cap.patch) */
+#define INPUT_LIMIT SUPPLY "/input_current_limit"
 
 static void log_to_kernel(const char *text)
 {
@@ -204,6 +220,8 @@ static int computer_on_bus(void)
 
 static ur_state rule;
 static void read_mode(void);
+/* fed= in the state line (rule.h, ur_fed_word): fed_look keeps it */
+static const char *fed_word = "-";
 
 /* RUN_DIR made, or found, and checked to be root's own directory and no
  * link: else nothing is written or read there, and no plug can be powered */
@@ -237,8 +255,9 @@ static void write_state(const ur_sense *in, const char *role)
 
 	if (!run_ok)
 		return;
-	n = snprintf(line, sizeof line, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%s auto=%d paused=%d\n",
-	             rule.plug, rule.can_ask, in->pin, in->vbus, rule.computer, role, rule.auto_mode, rule.paused);
+	n = snprintf(line, sizeof line, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%s auto=%d paused=%d fed=%s\n",
+	             rule.plug, rule.can_ask, in->pin, in->vbus, rule.computer, role, rule.auto_mode, rule.paused,
+	             fed_word);
 	if (n <= 0 || !strcmp(line, last))
 		return;
 	fd = open(STATE_FILE ".new", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
@@ -316,10 +335,10 @@ static void read_request(void)
  * whenever one changes (looked at on each USB or power event, and every
  * FACTS_MS): every power supply's online and uevent (its moving values left
  * out, rule.c), the role switch, each extcon's cables, the USB controller's
- * own registers where debugfs has them, each gadget controller's state (a
+ * own registers (FACTS_DWC2, dwc2_line), each gadget controller's state (a
  * computer's session: "configured"), and the USB devices on the bus. What a
  * rule for that port can be built from: whether a computer's power reaches
- * anything the system can read (Tarik's R36S, 2026-11-28). Nothing written
+ * anything the system can read (my R36S, 2026-11-28). Nothing written
  * to any of them. Each second since test.3, whose logs had none of it from
  * the session the cable went in: the card's log now follows the kernel's
  * (sd/r36s/device.sh), with the kernel's time on each line. A USB supply's
@@ -340,20 +359,100 @@ static void read_flat(const char *path, char *out, size_t n)
 	for (char *c = out; *c; c++) if (*c == '\n') *c = ' ';
 }
 
-/* A regdump file in words (rule.c), "-" unreadable. The whole dump: every
- * endpoint's and host channel's registers come before HPRT0 */
-static void regdump_line(const char *path, char *out, size_t n)
+/* One page of registers at the base a board's DEFAULTS key names, mapped
+ * through /dev/mem read-only; NULL when the key is not there, or with why
+ * said (base_out, when given, the base) */
+static const volatile unsigned *map_named_page(const char *key, unsigned long *base_out,
+                                               char *why, size_t n)
 {
-	static char dump[32768];
-	int fd = open(path, O_RDONLY | O_CLOEXEC);
-	ssize_t got = 0, k;
+	char v[32];
+	unsigned long base;
+	long page = sysconf(_SC_PAGESIZE);
+	void *m;
+	int fd;
 
-	if (fd < 0) { snprintf(out, n, "-"); return; }
-	while (got < (ssize_t)sizeof dump - 1 && (k = read(fd, dump + got, sizeof dump - 1 - got)) > 0)
-		got += k;
+	if (!ur_default(defaults, key, v, sizeof v) || page <= 0)
+		return NULL;
+	base = strtoul(v, NULL, 0);
+	if (base_out) *base_out = base;
+	if (!base || (base & ((unsigned long)page - 1))) {
+		snprintf(why, n, "unread (%.32s is not a page's start)", v);
+		return NULL;
+	}
+	if ((fd = open("/dev/mem", O_RDONLY | O_SYNC | O_CLOEXEC)) < 0) {
+		snprintf(why, n, "unread (/dev/mem: %s)", strerror(errno));
+		return NULL;
+	}
+	m = mmap(NULL, (size_t)page, PROT_READ, MAP_SHARED, fd, (off_t)base);
 	close(fd);
-	dump[got] = '\0';
-	ur_dwc2_line(dump, out, n);
+	if (m == MAP_FAILED) {
+		snprintf(why, n, "unread (its mapping: %s)", strerror(errno));
+		return NULL;
+	}
+	return m;
+}
+
+/* The DWC2 controller's registers in words (rule.c, ur_dwc2_line), read
+ * through /dev/mem at its DEFAULTS' FACTS_DWC2 base, read-only, and only the
+ * ones of the mode it is in: GOTGCTL, GUSBCFG and GINTSTS, which both modes
+ * have, then HPRT0 in host mode, or DCTL and DSTS in device mode. A register
+ * of the other mode raises the controller's Mode Mismatch interrupt, which
+ * its driver logs as a warning: its debugfs regdump, read here each second
+ * until 1.1.1, reads every register of both, and put 289 of them into the
+ * kernel's log in 7 ms each second on the R36S, more than its 16 KB holds,
+ * so the log of a plug was gone a second later (2026-12-02). Read only while
+ * the dwc2 driver holds the controller, so its clocks are on. 0 when the
+ * board names no FACTS_DWC2 (out untouched), else 1 and out said. */
+static const volatile unsigned *dwc2_regs;
+static unsigned long dwc2_base;
+static int dwc2_tried;
+static char dwc2_why[96];
+
+static int dwc2_bound(unsigned long base)
+{
+	char at[24];
+	DIR *d = opendir("/sys/bus/platform/drivers/dwc2");
+	struct dirent *e;
+	int found = 0;
+
+	if (!d) return 0;
+	snprintf(at, sizeof at, "%lx.", base);    /* its device: "ff300000.usb" */
+	while (!found && (e = readdir(d)))
+		found = !strncmp(e->d_name, at, strlen(at));
+	closedir(d);
+	return found;
+}
+
+static int dwc2_line(char *out, size_t n)
+{
+	char regs[160];
+	unsigned gintsts;
+	int k;
+
+	if (!dwc2_tried) {
+		dwc2_tried = 1;
+		dwc2_regs = map_named_page("FACTS_DWC2", &dwc2_base, dwc2_why, sizeof dwc2_why);
+	}
+	if (!dwc2_regs && !dwc2_why[0])
+		return 0;
+	if (!dwc2_regs) {
+		snprintf(out, n, "%s", dwc2_why);
+		return 1;
+	}
+	if (!dwc2_bound(dwc2_base)) {
+		snprintf(out, n, "unread (no dwc2 driver holds it)");
+		return 1;
+	}
+	gintsts = dwc2_regs[0x014 / 4];         /* bit 0: 1 in host mode */
+	k = snprintf(regs, sizeof regs, "GOTGCTL = 0x%08x\nGUSBCFG = 0x%08x\nGINTSTS = 0x%08x\n",
+	             dwc2_regs[0x000 / 4], dwc2_regs[0x00c / 4], gintsts);
+	if (gintsts & 1)
+		snprintf(regs + k, sizeof regs - (size_t)k, "HPRT0 = 0x%08x\n", dwc2_regs[0x440 / 4]);
+	else
+		snprintf(regs + k, sizeof regs - (size_t)k, "DCTL = 0x%08x\nDSTS = 0x%08x\n",
+		         dwc2_regs[0x804 / 4], dwc2_regs[0x808 / 4]);
+	ur_dwc2_line(regs, out, n);
+	return 1;
 }
 
 /* Once a start, with one role for good, the first time the port is a device
@@ -365,8 +464,8 @@ static void regdump_line(const char *path, char *out, size_t n)
  * computer's port (its pull-downs) or nothing shows both low. */
 static int line_probe(void)
 {
-	DIR *d, *g;
-	struct dirent *e, *u;
+	DIR *d;
+	struct dirent *e;
 	char path[320], words[700], line[800];
 	int ran = 0;
 
@@ -385,16 +484,7 @@ static int line_probe(void)
 		}
 		usleep(100000);
 		words[0] = '\0';
-		if ((g = opendir("/sys/kernel/debug/usb"))) {
-			while ((u = readdir(g)))
-				if (u->d_name[0] != '.' && strstr(u->d_name, e->d_name)) {
-					char rp[320];
-
-					snprintf(rp, sizeof rp, "/sys/kernel/debug/usb/%s/regdump", u->d_name);
-					regdump_line(rp, words, sizeof words);
-				}
-			closedir(g);
-		}
+		dwc2_line(words, sizeof words);        /* device mode: DCTL, DSTS */
 		if (write(fd, "connect", 7) != 7) { /* said by the facts that follow */ }
 		close(fd);
 		/* the device side's part alone: the host port's lines follow it */
@@ -421,6 +511,8 @@ static int line_probe(void)
  *   and users (/sys/class/regulator): the R36S's vcc_host, the OTG port's
  *   5 V as the controller's vbus-supply, usb_midu, the RK817's boost, and
  *   otg_switch, the RK817's switch out of its charger input (the DC side);
+ * - FACTS_DWC2, the DWC2 controller's register base: the registers of the
+ *   mode it is in (dwc2_line), through /dev/mem, read-only;
  * - FACTS_PX30_USB2PHY, the RK3326's USB2 PHY's GRF base: its OTG port's
  *   status and control registers (rule.c, ur_usb2phy_line), read through
  *   /dev/mem, read-only. The R36S's device tree leaves that port disabled,
@@ -437,31 +529,9 @@ static char phy_grf_why[96];             /* why it is not, for the facts */
 
 static void phy_grf_map(void)
 {
-	char v[32];
-	unsigned long base;
-	long page = sysconf(_SC_PAGESIZE);
-	void *m;
-	int fd;
-
 	if (phy_grf_tried) return;
 	phy_grf_tried = 1;
-	if (!ur_default(defaults, "FACTS_PX30_USB2PHY", v, sizeof v) || page <= 0)
-		return;
-	base = strtoul(v, NULL, 0);
-	if (!base || (base & ((unsigned long)page - 1))) {
-		snprintf(phy_grf_why, sizeof phy_grf_why, "unread (%.32s is not a page's start)", v);
-		return;
-	}
-	if ((fd = open("/dev/mem", O_RDONLY | O_SYNC | O_CLOEXEC)) < 0) {
-		snprintf(phy_grf_why, sizeof phy_grf_why, "unread (/dev/mem: %s)", strerror(errno));
-		return;
-	}
-	m = mmap(NULL, (size_t)page, PROT_READ, MAP_SHARED, fd, (off_t)base);
-	if (m == MAP_FAILED)
-		snprintf(phy_grf_why, sizeof phy_grf_why, "unread (its mapping: %s)", strerror(errno));
-	else
-		phy_grf = m;
-	close(fd);
+	phy_grf = map_named_page("FACTS_PX30_USB2PHY", NULL, phy_grf_why, sizeof phy_grf_why);
 }
 
 /* The named regulator's facts in words, "-" when it is not found */
@@ -579,22 +649,12 @@ static void log_facts(void)
 		}
 		closedir(d);
 	}
-	/* The DWC2's own registers (its debugfs regdump, where debugfs is
-	 * mounted), in words (rule.c, ur_dwc2_line): the mode, the sessions and
-	 * the ID it sees, the pull-up, the device side's state and lines, the
-	 * host port's power and connection */
-	if ((d = opendir("/sys/kernel/debug/usb"))) {
-		while ((e = readdir(d))) {
-			char what[300];
-
-			if (e->d_name[0] == '.' || !strstr(e->d_name, ".usb")) continue;
-			snprintf(path, sizeof path, "/sys/kernel/debug/usb/%s/regdump", e->d_name);
-			snprintf(what, sizeof what, "controller %.40s", e->d_name);
-			regdump_line(path, v, sizeof v);
-			ADD(what, v);
-		}
-		closedir(d);
-	}
+	/* The DWC2's own registers of the mode it is in, in words (dwc2_line):
+	 * the mode, the sessions and the ID it sees, a forced role, then the
+	 * pull-up and the device side's state and lines, or the host port's
+	 * power, connection and lines */
+	if (dwc2_line(v, sizeof v))
+		ADD("controller", v);
 	{
 		char names[256], *tok, *save = NULL;
 
@@ -663,6 +723,143 @@ static void udc_state(char *out, size_t n)
 		if (read_line(path, out, n) < 0) out[0] = '\0';
 	}
 	if (d) closedir(d);
+}
+
+/* ---- a handheld fed by another one's port (rule.h, ur_fed_*) ------------ */
+
+static ur_fed fed;
+static char fed_gadget[200];     /* FED_GADGET: bound at a data port's power */
+static char fed_input[16];       /* FED_INPUT_UA: the cap once fed by a handheld */
+static int  fed_state_fd = -1;   /* the UDC's state, polled for its changes */
+
+/* The first gadget controller's name ("ff300000.usb"), "" for none */
+static void udc_name(char *out, size_t n)
+{
+	DIR *d = opendir("/sys/class/udc");
+	struct dirent *e;
+
+	out[0] = '\0';
+	while (d && !out[0] && (e = readdir(d)))
+		if (e->d_name[0] != '.')
+			snprintf(out, n, "%s", e->d_name);
+	if (d) closedir(d);
+}
+
+/* The board's FED_ keys (DEFAULTS), and the UDC's state opened and read once,
+ * so poll() reports its next change (POLLPRI): the kernel's sysfs_notify on
+ * "state" at every configuration the host sets */
+static void fed_setup(void)
+{
+	char udc[256], path[320], v[64];
+
+	if (!ur_default(defaults, "FED_GADGET", fed_gadget, sizeof fed_gadget))
+		fed_gadget[0] = '\0';
+	if (!ur_default(defaults, "FED_INPUT_UA", fed_input, sizeof fed_input) ||
+	    strtol(fed_input, NULL, 10) <= 0)
+		fed_input[0] = '\0';
+	if (!fed_input[0])
+		return;
+	udc_name(udc, sizeof udc);
+	snprintf(path, sizeof path, "/sys/class/udc/%s/state", udc);
+	if (!udc[0] || (fed_state_fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) {
+		log_to_kernel("usbrole: no gadget controller's state: a handheld that feeds this one is never seen\n");
+		return;
+	}
+	if (read(fed_state_fd, v, sizeof v) < 0) { /* armed all the same */ }
+}
+
+/* The gadget bound to the first controller, in a child: power has just come
+ * in from a data port. Its UDC file read and written there, where a write
+ * held up on the USB stack (gadget.h says why) holds up no one; a gadget
+ * bound already (Developer Mode, File Transfer) is left as it is. */
+static void fed_bind(void)
+{
+	char path[260], cur[64], udc[256], line[512];
+	int fd, ok;
+
+	if (!fed_gadget[0] || fork() != 0)
+		return;
+	snprintf(path, sizeof path, "%s/UDC", fed_gadget);
+	if (read_line(path, cur, sizeof cur) < 0) {
+		log_to_kernel("usbrole: power from a data port, and no gadget to bind\n");
+		_exit(1);
+	}
+	if (cur[0])
+		_exit(0);
+	udc_name(udc, sizeof udc);
+	fd = udc[0] ? open(path, O_WRONLY | O_CLOEXEC) : -1;
+	ok = fd >= 0 && write(fd, udc, strlen(udc)) == (ssize_t)strlen(udc);
+	snprintf(line, sizeof line, ok ? "usbrole: power from a data port: the gadget bound (%s), so a handheld "
+	         "that feeds this one can tell it is one\n" : "usbrole: power from a data port: the gadget not "
+	         "bound (%s)\n", ok ? udc : strerror(errno));
+	if (fd >= 0) close(fd);
+	log_to_kernel(line);
+	_exit(ok ? 0 : 1);
+}
+
+/* The configuration the host set, from the gadget's own "configuration"
+ * beside the controller (the kernel's 9-px2-usbfed-1-gadget-configuration.patch):
+ * 0 none, -1 unreadable (no gadget bound, or a kernel without it) */
+static int gadget_configuration(void)
+{
+	char udc[256], dir[320], path[600], v[16];
+	DIR *d;
+	struct dirent *e;
+	int got = -1;
+
+	udc_name(udc, sizeof udc);
+	snprintf(dir, sizeof dir, "/sys/class/udc/%s/device", udc);
+	if (!udc[0] || !(d = opendir(dir)))
+		return -1;
+	while (got < 0 && (e = readdir(d))) {
+		if (strncmp(e->d_name, "gadget", 6)) continue;
+		snprintf(path, sizeof path, "%s/%s/configuration", dir, e->d_name);
+		if (read_line(path, v, sizeof v) == 0) got = atoi(v);
+	}
+	closedir(d);
+	return got;
+}
+
+/* The gadget's configuration as the host set it, for the launcher (fed_word);
+ * and fed by a ZyperOS handheld, its gadget now in UR_FED_CONFIG, the
+ * charger's input capped for this cable (FED_INPUT_UA), once; the kernel
+ * lets the cap go when the cable comes out. Looked at on each power event
+ * and each change of the UDC's state (both through follow_pin, which writes
+ * the state line after). Only where the board binds a gadget and its UDC's
+ * state is followed (fed_setup): else "-", and the launcher asks as ever. */
+static void fed_look(void)
+{
+	char vbus[8], line[200];
+	int v, conf, fd, ok, told = fed_gadget[0] && fed_state_fd >= 0;
+
+	conf = told ? gadget_configuration() : -1;
+	fed_word = ur_fed_word(told, fed.data_was, conf);
+	if (!fed_input[0])
+		return;
+	v = read_line(VBUS_IN, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
+	if (!ur_fed_cap(&fed, v, conf))
+		return;
+	fd = open(INPUT_LIMIT, O_WRONLY | O_CLOEXEC);
+	ok = fd >= 0 && write(fd, fed_input, strlen(fed_input)) == (ssize_t)strlen(fed_input);
+	snprintf(line, sizeof line, ok ? "usbrole: fed by a ZyperOS handheld (configuration %d): the input held to "
+	         "%s uA until the cable comes out\n" : "usbrole: fed by a ZyperOS handheld (configuration %d), "
+	         "the input not held: %s\n", conf, ok ? fed_input : strerror(errno));
+	if (fd >= 0) close(fd);
+	log_to_kernel(line);
+}
+
+/* A reading of the port (power in, the PHY's cables): the gadget bound when
+ * power has just come in from a data port (SDP or CDP), and the cap looked
+ * at. Bound only: usb0 stays down, no address and no DHCP from here (the
+ * launcher brings it up on the player's answer), so the computer sees the
+ * network adapter and nothing on the handheld answers over it. */
+static void fed_follow(int vbus, const char *ext)
+{
+	int data = strstr(ext, "SDP=1") || strstr(ext, "CDP=1");
+
+	if (ur_fed_power(&fed, vbus, data) && fed_gadget[0])
+		fed_bind();
+	fed_look();
 }
 
 /* The launcher's hold (DEVICE_FILE): a regular file of root's, a few bytes,
@@ -759,16 +956,17 @@ static unsigned follow_pin(void)
 	}
 	if (in.computer)
 		log_to_kernel("usbrole: a computer on the bus: device until it is unplugged\n");
-	if (!strcmp(role, want))
-		return again;
-	fd = open(role_file, O_WRONLY | O_CLOEXEC);
-	if (fd < 0)
-		return again;
-	if (write(fd, want, strlen(want)) > 0)
-		log_to_kernel(strcmp(want, "host") ?
-		              "usbrole: device, nothing plugged in wants power\n" :
-		              "usbrole: host, something plugged in wants power\n");
-	close(fd);
+	if (strcmp(role, want) && (fd = open(role_file, O_WRONLY | O_CLOEXEC)) >= 0) {
+		if (write(fd, want, strlen(want)) > 0)
+			log_to_kernel(strcmp(want, "host") ?
+			              "usbrole: device, nothing plugged in wants power\n" :
+			              "usbrole: host, something plugged in wants power\n");
+		close(fd);
+	}
+	/* power in from a data port only on a device port: a host's power
+	 * reading is its own 5 V; and the state line again, its fed= now */
+	fed_follow(strcmp(want, "device") ? 0 : in.vbus, ext);
+	write_state(&in, want);
 	return again;
 }
 
@@ -869,16 +1067,13 @@ int main(void)
 
 	signal(SIGCHLD, SIG_IGN);
 	run_dir();
+	fed_setup();
 	int watch = run_ok ? inotify_init1(IN_NONBLOCK | IN_CLOEXEC) : -1;
 
 	if (watch >= 0 && inotify_add_watch(watch, RUN_DIR, IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE) < 0) {
 		close(watch);
 		watch = -1;
 	}
-	/* The controller's registers for the facts (log_facts): debugfs, which
-	 * only setuplog mounts, and only on a first start */
-	if (fixed_role && access("/sys/kernel/debug/usb", F_OK) != 0 &&
-	    mount("debugfs", "/sys/kernel/debug", "debugfs", 0, NULL) < 0) { /* the facts go without */ }
 	unsigned again = follow_pin();
 	/* A DAC already in, if init restarted us. Card 0 is the RK817. */
 	for (int card = 1; card < 8; card++)
@@ -888,16 +1083,30 @@ int main(void)
 	 * "change@/devices/.../extcon/extcon0". A sound card's controls arrive
 	 * as "add@/devices/.../sound/card1/controlC1", the node already made. */
 	for (;;) {
-		struct pollfd p[2] = { { .fd = sock, .events = POLLIN }, { .fd = watch, .events = POLLIN } };
+		/* poll() leaves out an entry whose fd is -1 */
+		struct pollfd p[3] = { { .fd = sock, .events = POLLIN }, { .fd = watch, .events = POLLIN },
+		                       { .fd = fed_state_fd, .events = POLLPRI } };
 		ssize_t got;
 		const char *last;
 		int r;
 
 		/* The grace running out: looked at again on time, events or not */
-		r = poll(p, watch >= 0 ? 2 : 1, again ? (int)again : -1);
+		r = poll(p, 3, again ? (int)again : -1);
 		if (r == 0) {
 			again = follow_pin();
 			continue;
+		}
+		/* The UDC's state changed (a host set a configuration, a reset, the
+		 * cable out): read again to wait for the next, and the port looked
+		 * at again, which looks at the cap and says fed= */
+		if (fed_state_fd >= 0 && (p[2].revents & (POLLPRI | POLLERR))) {
+			char st[64];
+
+			if (lseek(fed_state_fd, 0, SEEK_SET) < 0 || read(fed_state_fd, st, sizeof st) < 0) {
+				close(fed_state_fd);
+				fed_state_fd = -1;
+			}
+			again = follow_pin();
 		}
 		/* The launcher's request, the moment it is written */
 		if (watch >= 0 && (p[1].revents & POLLIN)) {

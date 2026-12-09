@@ -81,6 +81,7 @@ const device_profile device_profile_r36s = {
 		.stick_dpad = true,
 	},
 	.input = R36S_INPUT,
+	.sdl_pad = R36S_SDL_PAD,
 	.buttons = r36s_buttons,
 	.n_buttons = (int)(sizeof r36s_buttons / sizeof r36s_buttons[0]),
 	.model = &td_model_r36s,
@@ -93,7 +94,7 @@ const device_profile device_profile_r36s = {
 	.coreopts = dev_coreopts_r36s,
 	.speaker_mono = true,   /* one speaker, between the d-pad and A B X Y */
 	/* Four of the boost's 3 dB cells: 12 dB over its top is test.7's first
-	 * cell, as far as Tarik asked for (r36s_levels.h) */
+	 * cell, as far as I want it (r36s_levels.h) */
 	.boost_vol_cells = R36S_BOOST_VOL_CELLS,
 	/* None: ROCKNIX's R36S joypad sets no rumble and its tree has no
 	 * pwm-vibrator */
@@ -101,7 +102,21 @@ const device_profile device_profile_r36s = {
 	/* rocknix-singleadc-joypad, the Pixel 2's driver, with its sticks'
 	 * gains in sysfs (src/stickcal.h) */
 	.stick_gains = true,
-	.player2 = false,       /* not built or tried on it */
+	/* NES Player 2, as the Pixel 2's: a phone on the handheld's own Wi-Fi
+	 * (the hotspot, on a USB Wi-Fi adapter that can make one), or a
+	 * computer on the cable, the port held for it as File Transfer holds it
+	 * (src/usbport.h). Not tried on an R36S yet */
+	.player2 = true,
+	/* The Game Boy's Link Cable: the in-game row (link_wifi, which also
+	 * lets a USB Wi-Fi adapter carry it, as the Pixel 2's) and one USB-C
+	 * cable with a Pixel 2 (link_cable). Its OTG port is a host from the
+	 * boot on (ROLE=host), so on the cable it always gives the power and
+	 * joins, and the Pixel 2 is the gadget that hosts at its own cable
+	 * address (link.h). Tried with a Pixel 2 on the cable (2026-12-02: two
+	 * games of 5 and 15 minutes); over an adapter's Wi-Fi not yet. Two
+	 * R36Ses have no cable link: neither port is ever the gadget. */
+	.link_wifi = true,
+	.link_cable = true,
 	/* Its OTG port is for the computer and accessories alike; its DC port
 	 * charges */
 	.usb_shared_port = true,

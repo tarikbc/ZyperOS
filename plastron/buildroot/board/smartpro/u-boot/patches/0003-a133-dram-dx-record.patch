@@ -1,0 +1,516 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico
+Subject: [PATCH] The Smart Pro's DX delays found once per unit, as TrimUI's
+ boot0 finds them: its libdram scans TPR11 and TPR12 only while dram_tpr13
+ bit 11 is set, and its U-Boot copies the result into the boot0 header on
+ the eMMC, so later starts set the saved values up and test them, with no
+ scan. SPL never writes over its own image on the card: one sector of the
+ gap before the boot partition (DRAM_SUNXI_A133_DX_RECORD_SECTOR, 8191)
+ holds the values a full scan found and the check passed, with the SoC's
+ chip ID, the SPL's eGON checksum, a CRC-32 of the DRAM values and the
+ size found. A start from the card's 128 KiB reads it after a setup with
+ the configured values (SPL's BSS, where the card driver keeps its state,
+ is in DRAM): this unit's values from this SPL are set up and go through
+ the scan's own check; anything else scans as before and saves. A sector
+ that is not empty and not a record is never written over; FEL, eMMC and
+ a zero chip ID read and write nothing. Saved values that fail the check
+ scan at once, as a first start does, and the result is saved over the
+ record when it passes. DRAM_SUNXI_A133_DX_RECORD, the Smart Pro's
+ defconfig only
+---
+--- a/arch/arm/mach-sunxi/Kconfig
++++ b/arch/arm/mach-sunxi/Kconfig
+@@ -198,6 +198,30 @@ config DRAM_SUNXI_A133_DX_SCAN
+ 	  Takes TPR10's DX_BIT_DELAY0 and DX_BIT_DELAY1 bits. U-Boot proper
+ 	  puts the values used in the kernel's device tree, /dram.
+ 
++config DRAM_SUNXI_A133_DX_RECORD
++	bool "Keep each unit's scanned DX delays on its SD card"
++	depends on DRAM_SUNXI_A133_DX_SCAN && SPL_MMC && !SPL_DM_MMC
++	select SPL_MMC_WRITE
++	select SPL_CRC32
++	help
++	  The DX scan runs once per unit, as the vendor's boot0 runs its own:
++	  a scan that found every lane's window and passed the check is
++	  saved in one sector of the SD card, with the SoC's chip ID, the
++	  SPL's eGON checksum and a CRC. Later starts set those values up and
++	  check them with no scan. Values that fail the check, a card in
++	  another unit, another SPL, or a sector that is empty or damaged
++	  scan again. A sector that is not
++	  empty and not a record is never written over. Only when SPL came
++	  from the SD card at 128 KiB.
++
++config DRAM_SUNXI_A133_DX_RECORD_SECTOR
++	int "SD card sector of the saved DX delays"
++	depends on DRAM_SUNXI_A133_DX_RECORD
++	default 8191
++	help
++	  A sector between the boot loader (128 KiB on) and the first
++	  partition, which nothing else writes.
++
+ choice
+ 	prompt "DRAM PHY pin mapping selection"
+ 	default DRAM_SUNXI_PHY_ADDR_MAP_0
+--- a/arch/arm/mach-sunxi/dram_sun50i_a133.c
++++ b/arch/arm/mach-sunxi/dram_sun50i_a133.c
+@@ -30,6 +30,15 @@
+ #include <log.h>
+ #include <time.h>
+ 
++#if IS_ENABLED(CONFIG_DRAM_SUNXI_A133_DX_RECORD)
++#include <blk.h>
++#include <mmc.h>
++#include <sunxi_image.h>
++#include <asm/arch/spl.h>
++#include <asm/sections.h>
++#include <u-boot/crc.h>
++#endif
++
+ #ifdef CONFIG_DRAM_SUNXI_PHY_ADDR_MAP_1
+ static const u8 phy_init[] = {
+ #ifdef CONFIG_SUNXI_DRAM_DDR3
+@@ -1391,6 +1400,33 @@ static unsigned long mctl_dx_init_checked(const struct dram_para *p,
+ 	return size;
+ }
+ 
++/*
++ * The configured values, once the values found failed the check: through
++ * mctl_dx_init_checked(), and when that fails too, set up as without the
++ * scan. The clock stays CONFIG_DRAM_CLK; the log says why.
++ */
++static unsigned long mctl_dx_init_configured(struct dram_config *config,
++					     const char *why)
++{
++	struct dram_para p = para;
++	unsigned long size;
++
++	size = mctl_dx_init_checked(&p, config);
++	if (size) {
++		printf("\nDRAM: %u MHz, dram_tpr11 = 0x%08x, dram_tpr12 = 0x%08x, configured: %s\nDRAM:",
++		       p.clk, p.tpr11, p.tpr12, why);
++		return size;
++	}
++
++	printf("\nDRAM: %u MHz, dram_tpr11 = 0x%08x, dram_tpr12 = 0x%08x, configured: no values passed the check\nDRAM:",
++	       p.clk, p.tpr11, p.tpr12);
++	mctl_auto_detect_dram_size(&p, config);
++	if (!mctl_core_init(&p, config))
++		return 0;
++
++	return calculate_dram_size(config);
++}
++
+ /*
+  * The scanned values, then the configured ones, each through
+  * mctl_dx_init_checked(). The clock stays CONFIG_DRAM_CLK. When neither
+@@ -1417,24 +1453,76 @@ static unsigned long mctl_dx_init(struct dram_config *config)
+ 		return size;
+ 	}
+ 
+-	p.tpr11 = para.tpr11;
+-	p.tpr12 = para.tpr12;
+-	size = mctl_dx_init_checked(&p, config);
+-	if (size) {
+-		printf("\nDRAM: %u MHz, dram_tpr11 = 0x%08x, dram_tpr12 = 0x%08x, configured: the scanned values failed the check\nDRAM:",
+-		       p.clk, p.tpr11, p.tpr12);
+-		return size;
+-	}
++	return mctl_dx_init_configured(config,
++				       "the scanned values failed the check");
++}
+ 
+-	printf("\nDRAM: %u MHz, dram_tpr11 = 0x%08x, dram_tpr12 = 0x%08x, configured: no values passed the check\nDRAM:",
+-	       p.clk, p.tpr11, p.tpr12);
+-	mctl_auto_detect_dram_size(&p, config);
+-	if (!mctl_core_init(&p, config))
+-		return 0;
++#if IS_ENABLED(CONFIG_DRAM_SUNXI_A133_DX_RECORD)
++#include "dram_sun50i_a133_dxrec.h"
+ 
+-	return calculate_dram_size(config);
++/* The card's side of dram_sun50i_a133_dxrec.h */
++
++static enum dxrec_state dxrec_unit(struct dxrec_id *id)
++{
++	struct boot_file_head *egon = (void *)SPL_ADDR;
++
++	/*
++	 * Only where our card has its boot loader, as sunxi_get_boot_source()
++	 * reads it: FEL and any other place get no sector read or written.
++	 */
++	if (memcmp(egon->magic, BOOT0_MAGIC, sizeof(egon->magic)) ||
++	    readb(&egon->boot_media) != SUNXI_BOOTED_FROM_MMC0_HIGH)
++		return DXREC_OFF;
++
++	if (sunxi_get_sid(id->sid) ||
++	    !(id->sid[0] | id->sid[1] | id->sid[2] | id->sid[3]))
++		return DXREC_NOID;
++
++	id->spl_sum = readl(&egon->check_sum);
++	id->para_crc = crc32(0, (const unsigned char *)&para, sizeof(para));
++	id->clk = para.clk;
++
++	return DXREC_OK;
++}
++
++static bool dxrec_bss_ok(const struct dram_config *config)
++{
++	ulong words = DIV_ROUND_UP(__bss_end - __bss_start, 4);
++
++	return !mctl_dx_lane_errors((ulong)__bss_start, max(words, 1UL),
++				    config->bus_full_width ? 4 : 2);
+ }
+ 
++/*
++ * As crt0 hands BSS to board_init_r(): it clears BSS again after
++ * board_init_f(), and SPL starts the card again to load U-Boot.
++ */
++static void *dxrec_card(void)
++{
++	struct mmc *mmc;
++
++	memset(__bss_start, 0, __bss_end - __bss_start);
++	if (mmc_initialize(NULL))
++		return NULL;
++
++	mmc = find_mmc_device(0);
++	if (!mmc || mmc_init(mmc))
++		return NULL;
++
++	return mmc_get_blk_desc(mmc);
++}
++
++static bool dxrec_rw(void *card, bool write, struct dxrec *r)
++{
++	ulong lba = CONFIG_DRAM_SUNXI_A133_DX_RECORD_SECTOR;
++
++	if (write)
++		return blk_dwrite(card, lba, 1, r) == 1;
++
++	return blk_dread(card, lba, 1, r) == 1;
++}
++#endif
++
+ unsigned long sunxi_dram_init(void)
+ {
+ 	struct dram_config config;
+@@ -1443,6 +1531,9 @@ unsigned long sunxi_dram_init(void)
+ 	setbits_le32(0x03000160, BIT(8));
+ 	clrbits_le32(0x03000168, 0x3f);
+ 
++#if IS_ENABLED(CONFIG_DRAM_SUNXI_A133_DX_RECORD)
++	return mctl_dx_init_saved(&config);
++#endif
+ 	if (IS_ENABLED(CONFIG_DRAM_SUNXI_A133_DX_SCAN))
+ 		return mctl_dx_init(&config);
+ 
+--- a/arch/arm/mach-sunxi/dram_sun50i_a133_dxrec.h
++++ b/arch/arm/mach-sunxi/dram_sun50i_a133_dxrec.h
+@@ -0,0 +1,296 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * The A133's DX delays found once per unit and kept on the card
++ * (DRAM_SUNXI_A133_DX_RECORD), as TrimUI's boot0 keeps them. Its libdram
++ * (boot0 V0.696) scans TPR11 and TPR12 only while dram_tpr13 bit 11 is
++ * set, and clears that bit when the scan passes; the result reaches the
++ * boot0 header on the unit's eMMC when its U-Boot writes boot0 there
++ * (sunxi_sprite_download_boot0(): the 32 dram_para words copied in, a new
++ * eGON checksum). From then on boot0 sets the saved values up, checks
++ * them with a short DRAM test and never scans again: a running stock
++ * Smart Pro has dram_tpr13 0x7521, its header's 0x81d20 with bit 11 off.
++ *
++ * Our boot loader is on the card, and SPL never writes over its own
++ * image: one sector of the card's gap between the boot loader and the boot
++ * partition holds the result instead, with the unit's chip ID, the SPL
++ * that made it and a CRC. A start whose sector holds this unit's values
++ * from this SPL sets them up and checks them as the scan's own result is
++ * checked (mctl_dx_init_checked()); when they fail, and on any other
++ * start, SPL scans as the first start does and saves what passed. The
++ * installer writes the gap with the image's zeros, so a card written
++ * again scans again.
++ *
++ * dram_sun50i_a133.c includes this after its DRAM helpers and defines the
++ * card's side after it (dxrec_unit(), dxrec_bss_ok(), dxrec_card(),
++ * dxrec_rw()). ZyperOS's host check, tools/smartpro-dxrec-check.c,
++ * includes it with fake hardware, so the same code runs on both.
++ */
++
++#define DXREC_MAGIC		0x5844595a	/* "ZYDX" */
++#define DXREC_VERSION		1
++#define DXREC_WORDS		128		/* one 512-byte sector */
++#define DXREC_LANES		0x3f3f3f3f	/* DX_DELAY_MAX in each lane */
++
++/* Little-endian words, as the A133 and the host both are */
++struct dxrec {
++	u32 magic;
++	u32 version;
++	u32 sid[4];		/* the unit: the SoC's chip ID */
++	u32 spl_sum;		/* the SPL that made it: its eGON checksum */
++	u32 para_crc;		/* and the DRAM values it starts from */
++	u32 clk;		/* MHz */
++	u32 tpr11;		/* the write delays found, lane 0 lowest */
++	u32 tpr12;		/* the read delays found */
++	u32 size_mb;		/* what the check found then */
++	u32 zero[DXREC_WORDS - 13];
++	u32 crc;		/* CRC-32 of all the words before it */
++};
++
++_Static_assert(sizeof(struct dxrec) == 512, "a record is one sector");
++
++/* What a record has to match: this unit, this SPL and its DRAM values */
++struct dxrec_id {
++	u32 sid[4];
++	u32 spl_sum;
++	u32 para_crc;
++	u32 clk;
++};
++
++/* The states a sector may be written over come first, up to DXREC_SPL */
++enum dxrec_state {
++	DXREC_OK,		/* this unit's, from this SPL: used */
++	DXREC_FAILED,		/* that, but its values failed the check */
++	DXREC_EMPTY,		/* zeros: a new card or one written again */
++	DXREC_TORN,		/* ours, but its CRC or values are wrong */
++	DXREC_OLD,		/* ours, another format */
++	DXREC_UNIT,		/* another unit's: the card moved */
++	DXREC_SPL,		/* another SPL's, or other DRAM values */
++	DXREC_OTHER,		/* not ours: never written over */
++	DXREC_NODRAM,		/* the configured values failed under BSS */
++	DXREC_UNREAD,		/* the card did not read */
++	DXREC_NOID,		/* the chip ID read as zeros */
++	DXREC_OFF,		/* SPL did not come from the card's 128 KiB */
++};
++
++static const char *const dxrec_why[] = {
++	[DXREC_OK]	= "saved",
++	[DXREC_FAILED]	= "the saved values failed the check",
++	[DXREC_EMPTY]	= "none on the card",
++	[DXREC_TORN]	= "damaged",
++	[DXREC_OLD]	= "an older format",
++	[DXREC_UNIT]	= "another unit's",
++	[DXREC_SPL]	= "another boot loader's",
++	[DXREC_OTHER]	= "the sector is not ours",
++	[DXREC_NODRAM]	= "no memory for the card driver",
++	[DXREC_UNREAD]	= "the card did not read",
++	[DXREC_NOID]	= "no chip ID",
++	[DXREC_OFF]	= "not started from the card",
++};
++
++/*
++ * The card's side, after this: this unit and this SPL (DXREC_OK, else
++ * DXREC_OFF or DXREC_NOID, and no card I/O); the memory SPL's BSS takes
++ * reads back what was written; the card's driver from a clean BSS; one
++ * sector read or written.
++ */
++static enum dxrec_state dxrec_unit(struct dxrec_id *id);
++static bool dxrec_bss_ok(const struct dram_config *config);
++static void *dxrec_card(void);
++static bool dxrec_rw(void *card, bool write, struct dxrec *r);
++
++static u32 dxrec_crc(const struct dxrec *r)
++{
++	return crc32(0, (const unsigned char *)r, offsetof(struct dxrec, crc));
++}
++
++static void dxrec_pack(struct dxrec *r, const struct dxrec_id *id,
++		       u32 tpr11, u32 tpr12, u32 size_mb)
++{
++	memset(r, 0, sizeof(*r));
++	r->magic = DXREC_MAGIC;
++	r->version = DXREC_VERSION;
++	memcpy(r->sid, id->sid, sizeof(r->sid));
++	r->spl_sum = id->spl_sum;
++	r->para_crc = id->para_crc;
++	r->clk = id->clk;
++	r->tpr11 = tpr11;
++	r->tpr12 = tpr12;
++	r->size_mb = size_mb;
++	r->crc = dxrec_crc(r);
++}
++
++static enum dxrec_state dxrec_check(const struct dxrec *r,
++				    const struct dxrec_id *id)
++{
++	const u32 *w = (const u32 *)r;
++	unsigned int i;
++
++	for (i = 0; i < DXREC_WORDS && !w[i]; i++)
++		;
++	if (i == DXREC_WORDS)
++		return DXREC_EMPTY;
++	if (r->magic != DXREC_MAGIC)
++		return DXREC_OTHER;
++	if (r->crc != dxrec_crc(r) || (r->tpr11 & ~DXREC_LANES) ||
++	    (r->tpr12 & ~DXREC_LANES) || !r->size_mb)
++		return DXREC_TORN;
++	if (r->version != DXREC_VERSION)
++		return DXREC_OLD;
++	if (memcmp(r->sid, id->sid, sizeof(r->sid)))
++		return DXREC_UNIT;
++	if (r->spl_sum != id->spl_sum || r->para_crc != id->para_crc ||
++	    r->clk != id->clk)
++		return DXREC_SPL;
++
++	return DXREC_OK;
++}
++
++/* A sector SPL may write over: one it read, empty or ours */
++static bool dxrec_may_write(enum dxrec_state state)
++{
++	return state <= DXREC_SPL;
++}
++
++/* A start that scanned tries to save, unless the sector is not ours */
++static bool dxrec_may_save(enum dxrec_state state)
++{
++	return state != DXREC_OTHER && state != DXREC_NOID &&
++	       state != DXREC_OFF;
++}
++
++/*
++ * The card's sector. The card driver keeps its state in SPL's BSS, which
++ * is in DRAM and only cleared after board_init_f(): so DRAM is set up
++ * first with the configured values, as SPL ran before the scan, and the
++ * memory BSS takes is tested. Neither touches the values a start uses.
++ */
++static enum dxrec_state dxrec_load(const struct dram_para *p,
++				   struct dram_config *config,
++				   const struct dxrec_id *id, struct dxrec *rec)
++{
++	const struct dram_config ranks = *config;
++	enum dxrec_state state = DXREC_NODRAM;
++	void *card;
++
++	mctl_auto_detect_dram_size(p, config);
++	if (mctl_core_init(p, config) && dxrec_bss_ok(config)) {
++		state = DXREC_UNREAD;
++		card = dxrec_card();
++		if (card && dxrec_rw(card, false, rec))
++			state = dxrec_check(rec, id);
++	}
++
++	*config = ranks;
++	return state;
++}
++
++/*
++ * After a scan whose every lane found its window and that passed the
++ * check: the sector is read again, now with those values, and written
++ * only when it is empty or ours and holds other values, then read back.
++ */
++static void dxrec_save(const struct dxrec_id *id, const struct dram_para *p,
++		       unsigned long size)
++{
++	struct dxrec rec, now;
++	enum dxrec_state state;
++	void *card;
++
++	card = dxrec_card();
++	if (!card || !dxrec_rw(card, false, &now)) {
++		printf("\nDRAM: not saved, %s", dxrec_why[DXREC_UNREAD]);
++		return;
++	}
++
++	state = dxrec_check(&now, id);
++	if (!dxrec_may_write(state)) {
++		printf("\nDRAM: not saved, %s", dxrec_why[state]);
++		return;
++	}
++
++	dxrec_pack(&rec, id, p->tpr11, p->tpr12, size >> 20);
++	if (!memcmp(&rec, &now, sizeof(rec))) {
++		printf("\nDRAM: sector %d has these values already",
++		       CONFIG_DRAM_SUNXI_A133_DX_RECORD_SECTOR);
++		return;
++	}
++
++	if (!dxrec_rw(card, true, &rec) || !dxrec_rw(card, false, &now) ||
++	    memcmp(&rec, &now, sizeof(rec))) {
++		printf("\nDRAM: not saved, the card did not keep it");
++		return;
++	}
++
++	printf("\nDRAM: saved to sector %d",
++	       CONFIG_DRAM_SUNXI_A133_DX_RECORD_SECTOR);
++}
++
++static void dxrec_log(const struct dram_para *p, const char *how, ulong start)
++{
++	printf("\nDRAM: %u MHz, dram_tpr11 = 0x%08x, dram_tpr12 = 0x%08x, %s (%lu ms)",
++	       p->clk, p->tpr11, p->tpr12, how, (timer_get_us() - start) / 1000);
++}
++
++/*
++ * The start: this unit's saved values when they pass the check; else the
++ * scan (mctl_dx_init()'s), whose result is saved when every lane found its
++ * window and the check passed. Saved values that fail the check go the same
++ * way, as a first start: one scan from the configured values, saved when it
++ * passes, and the configured values when it does not. The clock stays
++ * CONFIG_DRAM_CLK.
++ */
++static unsigned long mctl_dx_init_saved(struct dram_config *config)
++{
++	struct dram_para p = para;
++	struct dram_config ranks;
++	enum dxrec_state state;
++	struct dxrec_id id;
++	struct dxrec rec;
++	unsigned long size;
++	ulong start;
++	u32 failed;
++
++	start = timer_get_us();
++	auto_detect_ranks(&p, config);
++	ranks = *config;
++	state = dxrec_unit(&id);
++	if (state == DXREC_OK)
++		state = dxrec_load(&p, config, &id, &rec);
++
++	if (state == DXREC_OK) {
++		p.tpr11 = rec.tpr11;
++		p.tpr12 = rec.tpr12;
++		size = mctl_dx_init_checked(&p, config);
++		if (size && size >> 20 == rec.size_mb) {
++			dxrec_log(&p, "saved", start);
++			printf("\nDRAM:");
++			return size;
++		}
++
++		/*
++		 * The saved values failed the check (or found another size):
++		 * the scan, from where a first start scans, and its result
++		 * saved over this record when it passes (my choice, 2026-12-03,
++		 * docs/devices/smartpro.md, "When the saved values fail").
++		 */
++		dxrec_log(&p, "saved, failed the check", start);
++		state = DXREC_FAILED;
++		p = para;
++		*config = ranks;
++	} else {
++		printf("\nDRAM: no saved DX delays, %s", dxrec_why[state]);
++	}
++
++	failed = mctl_dx_scan(&p, config);
++	size = mctl_dx_init_checked(&p, config);
++	if (size) {
++		dxrec_log(&p, failed ? "partly scanned" : "scanned", start);
++		if (!failed && dxrec_may_save(state))
++			dxrec_save(&id, &p, size);
++		printf("\nDRAM:");
++		return size;
++	}
++
++	return mctl_dx_init_configured(config,
++				       "the scanned values failed the check");
++}
+--- a/configs/trimui-smartpro_defconfig
++++ b/configs/trimui-smartpro_defconfig
+@@ -22,6 +22,8 @@ CONFIG_DRAM_SUNXI_TPR14=0x2023211f
+ CONFIG_MACH_SUN50I_A133=y
+ CONFIG_SUNXI_DRAM_A133_LPDDR4=y
+ CONFIG_DRAM_SUNXI_A133_DX_SCAN=y
++CONFIG_DRAM_SUNXI_A133_DX_RECORD=y
++CONFIG_DRAM_SUNXI_A133_DX_RECORD_SECTOR=8191
+ CONFIG_R_I2C_ENABLE=y
+ CONFIG_ENV_VARS_UBOOT_CONFIG=y
+ # CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set

@@ -26,6 +26,7 @@
  * Makes no real request. The account is made up; its token is a fixture.
  */
 #include <SDL.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -60,7 +61,7 @@ static int failures;
 
 /* ---- src/net.c, with this binary for its curl --------------------------- */
 
-static char g_self[1024];
+static char g_self[PATH_MAX];  /* realpath() writes up to PATH_MAX: 4096 on Linux */
 static bool g_online;
 
 #define NET_CURL_BINARIES g_self

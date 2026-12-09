@@ -7,6 +7,7 @@
  * asks. Each is described in src/zyperdraw.c. */
 #include "app.h"
 #include "status.h"
+#include "zyper.h"
 #include "zyperrig.h"
 
 #include <SDL.h>
@@ -15,16 +16,26 @@
 /* The heart, about (cx, cy), `rad` its radius */
 void draw_heart(SDL_Renderer *r, float cx, float cy, float rad,
                 SDL_Color col);
-/* Zyper about his center, `h` tall, in the rig's pose `p` */
+/* Zyper, the Zyper module's pixel art (src/zyper.h): his head about its
+ * middle, `h` units tall at rest, in the rig's pose `p`; `dim` fades him
+ * toward the ground */
 void draw_zyper_pose(SDL_Renderer *r, float cx, float cy, float h,
-                     const zr_pose *p, float brow, float dim, Uint8 alpha);
+                     const zr_pose *p, float dim, Uint8 alpha);
+/* ...popping in or out by `scale`, a cell at a time */
+void draw_zyper_scaled(SDL_Renderer *r, float cx, float cy, float h, const zr_pose *p,
+                       float scale, float dim, Uint8 alpha);
 /* ...in a tilt and a tongue alone */
 void draw_zyper(SDL_Renderer *r, float cx, float cy, float h,
                 float tilt, float tongue, float dim, Uint8 alpha);
-/* His shadow, on Beard only, drawn before him; and its textures let go */
+/* His shadow, on Beard only, drawn before him */
 void zyper_shadow_draw(SDL_Renderer *r, float cx, float cy, float h,
                        float tilt, float k);
-void zyper_shadows_free(void);
+/* His whole body from the side, Try It's hero */
+void draw_zyper_body(SDL_Renderer *r, const zy_body_pose *p, int face, float cx, float ground,
+                     float shadow, uint32_t now);
+/* His frames, his shadows and his body's texture let go, before the
+ * renderer goes */
+void zyper_textures_free(void);
 
 /* The battery, as the corner, Diatom's disc and Auto Off read it */
 bool battery_now(int *pct, bool *charging);

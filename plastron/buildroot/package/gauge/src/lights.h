@@ -29,7 +29,7 @@
  * after the other three. So an older gauge reads the battery parts right, and
  * a card that never had the file, or still has today's bare "auto", gets
  * every part. Battery Level is the one part off whatever the first word: it
- * shows only once the file says "battery" (my ask after testing 1.0.6,
+ * shows only once the file says "battery" (from my test of 1.0.6,
  * 2026-11-17), so a card that never turned it on sees what it saw before. */
 struct lights_cfg {
 	int bar;     /* the charging bar, on the cable */

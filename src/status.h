@@ -183,7 +183,7 @@ void status_marks_render(uint32_t *px, int w, int h, int stride, float scale,
  * Playing, two eighth notes on one beam: heads of radius 3.5, stems and the
  * beam a 2.5-unit stroke as File Transfer's arrows; paused, the two bars of
  * a pause, 4.5 wide. In **accent-ink** (DESIGN.md 11.12). Mine, 2026-11-09:
- * the note of filled rectangles and discs it was "looks bad". */
+ * the filled rectangles and discs it was before looked bad. */
 #define STATUS_NOTE 24
 void status_note_size(float scale, int *w, int *h);
 void status_note_render(uint32_t *px, int w, int h, int stride, float scale,

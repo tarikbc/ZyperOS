@@ -28,17 +28,18 @@
 # Every command first takes the device's lock on this computer, a folder
 # made with mkdir (atomic, so two sessions never both have it) with an owner
 # file saying who: /tmp/px2-lock for the Pixel 2 on port 22, over the cable
-# (10.42.0.1) or over Wi-Fi (any other address: SSH over Wi-Fi), and
+# (its own address there) or over Wi-Fi (SSH over Wi-Fi), and
 # /tmp/px2-lock-HOST-PORT for anything on this computer or another port (a
 # VM), or PX2_LOCK. A lock held
 # is a refusal naming its owner, or a wait with --wait. It is let go when the
 # command ends, however it ends: Ctrl-C, an error, a dropped cable.
 #
 # Then the card: /sys/block/mmcblk0/size. The 32 GB test card (62333952
-# sectors) and a VM's card are fine; the owner's own 128 GB card (249737216)
+# sectors) and a VM's card are fine; my own 128 GB card (249737216)
 # or any other is refused unless --real-card says so.
 #
-# The device: PX2_HOST (10.42.0.1, or its Wi-Fi address) and PX2_PORT (22) as tools/px2-deploy.sh
+# The device: PX2_HOST (the handheld on this computer's cable, tools/cable-host,
+# or its Wi-Fi address) and PX2_PORT (22) as tools/px2-deploy.sh
 # takes them, or --vm NAME for a VM of tools/qemu-run.sh's (its port);
 # PX2_KEY (~/.ssh/zyperos_pixel2; for a VM with neither, the key
 # tools/qemu-run.sh made for its VMs), and PX2_DEVICE (pixel2), whose .userdata
@@ -53,7 +54,8 @@ set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/.." && pwd)
-HOST=${PX2_HOST:-10.42.0.1}
+HOST=${PX2_HOST:-$("$HERE/cable-host" | head -n 1)}
+HOST=${HOST:-zyperos.local}
 PORT=${PX2_PORT:-22}
 KEY=${PX2_KEY:-$HOME/.ssh/zyperos_pixel2}
 SSH_BIN=${PX2_SSH:-ssh}
@@ -217,8 +219,8 @@ check_card() {
 	vm\ *) ;;
 	"$REAL_CARD_SECTORS")
 		[ -n "$real_card" ] ||
-			die "the Pixel 2 has the owner's own 128 GB card in ($size sectors): put the 32 GB test card in, or say --real-card"
-		echo "px2: the owner's own 128 GB card, as --real-card says" >&2 ;;
+			die "the Pixel 2 has my own 128 GB card in ($size sectors): put the 32 GB test card in, or say --real-card"
+		echo "px2: my own 128 GB card, as --real-card says" >&2 ;;
 	*)
 		[ -n "$real_card" ] ||
 			die "a card that is not the test card ($size sectors): say --real-card to use it" ;;

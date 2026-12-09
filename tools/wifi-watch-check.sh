@@ -3,9 +3,25 @@
 # against a stand-in wpa_cli and log, with its times cut to seconds: the
 # signal lines, the line when the link drops, and the one retry after a drop
 # that cut a handshake, never more, and never for a network that has not
-# joined. Runs with the computer's sh; the device's is busybox 1.37's ash.
+# joined.
+#
+# The device's shell is busybox 1.37's ash, and the watcher waits on its log
+# with `read -t`, which ash and bash have and POSIX does not: Ubuntu's sh is
+# dash, which stops at it ("read: Illegal option -t"). So the watcher runs
+# under busybox's ash where there is one (CI's Ubuntu installs it), else the
+# first of sh and bash whose read takes -t (a Mac's sh is bash).
 set -u
 WATCH=plastron/buildroot/board/px2/rootfs-overlay/usr/lib/zyperos/wifi-watch
+if command -v busybox > /dev/null 2>&1 && echo | busybox sh -c 'read -r -t 1 x' 2> /dev/null; then
+	WSH="busybox sh"
+elif echo | sh -c 'read -r -t 1 x' 2> /dev/null; then
+	WSH=sh
+elif command -v bash > /dev/null 2>&1; then
+	WSH=bash
+else
+	echo "wifi-watch: FAIL no shell here whose read takes -t (busybox's ash, or bash)"
+	exit 1
+fi
 T=$(mktemp -d "${TMPDIR:-/tmp}/wifi-watch-check.XXXXXX")
 fails=0
 pid=
@@ -50,12 +66,13 @@ wait_lines() {
 calls() { grep -c -- "$1" "$T/cli.log"; }
 
 signal -60
+# shellcheck disable=SC2086
 WIFI_LOG="$T/wifi.log" WPA_CLI="$T/wpa_cli" WIFI_FIFO="$T/fifo" LOOK=1 EVERY=4 JUMP=8 \
-	sh "$WATCH" < /dev/null > "$T/out" 2>&1 &
+	$WSH "$WATCH" < /dev/null > "$T/out" 2>&1 &
 pid=$!
 sleep 1
 
-echo "wifi-watch:"
+echo "wifi-watch: under $WSH"
 # Not joined yet: no signal line, though the signal answers
 sleep 1.5
 [ "$(lines 'zyperos: signal')" -eq 0 ] && ok "no signal line before a join" || bad "a signal line before any join"

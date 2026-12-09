@@ -141,8 +141,8 @@ in a comment.
 
 **The platform layer.** `src/device/<backend>.c` (and its `_hw.c`) is what
 the launcher asks the handheld. Every hook in `src/platform.h`,
-`src/device.h`, `src/usbpeer.h`, `src/usbport.h` and `src/hwreport.h` ends
-in one mark:
+`src/device.h`, `src/usbpeer.h`, `src/usbport.h`, `src/hwreport.h` and
+`src/stickcal.h` ends in one mark:
 
 - `/* required */`: the platform file defines it (the display and its
   present, input, the levels, the backlight, the battery, the cable's
@@ -156,6 +156,17 @@ in one mark:
 Start with the required ones and add the rest part by part.
 `make check-platform-hooks` finds each backend from `config/device/*.mk`
 and fails on a required hook it lacks.
+
+**Sticks to calibrate.** What reads the sticks is a file of its own,
+`src/device/<name>_sticks.c`, which answers `plat_stick_gains` with a
+reader (`src/stickcal.h`: here, measure, read, write, own); the build names
+it (`sticks` in `src/device/<id>_build.c`, `ZYDEV_STICKS`). The R36S's is
+`rocknix_sticks.c` (its joypad driver's gain files), the Smart Pro's
+`sppad_sticks.c` (its pad program's socket). A handheld whose sticks read
+the same way names that file; one of another kind adds its own. Nothing
+shared changes: the Sticks row, the measure, Try It and the tutorial step
+come with the reader (DESIGN.md 11.74). Checks: `make check-stickcal`, `make
+check-platform-hooks`.
 
 Checks: `make check-devicegen`, `make check-platform-hooks`, `make
 check-plastron-flavors`, `make check-inmodel`, and on Linux `make
@@ -197,7 +208,24 @@ has. Look at it on the computer:
 
     build-native/zyperos --shot /tmp/tour.png --device <id> --tour menu 2000
 
-Checks: `make check-devices`, `make check-inmodel`.
+**The Shader list's pictures.** The in-game menu's Shader and Strength
+lists show a scene through each filter at the panel's own pixels, read
+from `res/shaderdemo/<W>x<H>/`, where W x H is the panel as the launcher
+reads it (`dmode_surface`: the profile's panel, turned, which is Diatom's
+surface too). A panel no handheld had before needs its own set, or the
+list shows a black picture: add its row to `DEV` in `tools/shaderdemo.c`
+(the 4:3 picture on the panel, the close-up at its pixels, Sharp-Shimmerless
+on the CPU or the GPU as its Diatom port draws it), set `.shaderdemo =
+"<W>x<H>"` in `src/device/<id>_build.c` (none carries 1024x768) and run
+`make device-files`, then `make shaderdemo`, look at them, and
+`python3 tools/shaderdemo-check.py --write`. Look at the list on the
+computer:
+
+    python3 tools/i18n-shots.py --lang en --device <id> --keep /tmp/shots gamemenu-shader-list-crt
+
+Checks: `make check-devices`, `make check-inmodel`, `make check-shaderdemo`
+(it fails on a listed handheld whose panel has no set, or whose build
+carries another panel's).
 
 ## 3. Diatom
 
@@ -205,10 +233,11 @@ Checks: `make check-devices`, `make check-inmodel`.
 `diatom_port_*` functions in `diatom/include/diatom_port.h`. They are the
 picture (`present`, the GPU path, the planes, the overlay and the border),
 the sound (`audio_write`, `audio_set`, mute), the keys and sticks
-(`input_poll`, `input_state`, `input_axes`), rumble, the volume and
-brightness bar (`level_*`), the power and clock (`power`, `fast_clock`)
-and the low battery. A port on another's board is that one's file with its
-own keys, as `diatom/port/r36s.c` is. Its libraries and extra sources go
+(`input_poll`, `input_state`, `input_axes`, and `input_lstick`, the left
+stick with the launcher's own dead middle out, for Left Stick as D-pad),
+rumble, the volume and brightness bar (`level_*`), the power and clock
+(`power`, `fast_clock`) and the low battery. A port on another's board is
+that one's file with its own keys, as `diatom/port/r36s.c` is. Its libraries and extra sources go
 in `diatom/port/<port>.mk` (a port on another's hardware includes that
 one's, as `r36s.mk` includes `pixel2.mk`); `diatom/Makefile` names no
 port. Add the port's line to `check-device-compile`'s Diatom part.
@@ -371,12 +400,13 @@ the games partition; File Transfer's **Download logs** gets them too.
 it joins `config/devices` then, never before, and stays. It needs its
 `res/update/min-system-<id>` for System Update; in its flavor file
 `RELEASE=1`, `SYSTEM_BOOT` for the boot files System Update's system pack
-carries beside the kernel, and `IMAGE_NEEDS` for the programs the image
+carries beside the kernel (and `SYSTEM_BOOT_LZ4` for the ones it carries
+LZ4-compressed too, `docs/updates.md`, "The kernel's form"), and
+`IMAGE_NEEDS` for the programs the image
 must carry; a `board/<board>/release-sources.sh` that lists what is built
 outside Buildroot (even nothing; `release.sh` refuses a released board
-without one); a `release-<id>` target in `plastron/Makefile`; and a
-`Tested on <id>: <who, on what>` line in the release notes
-(`docs/releases/README.md`). `third-party.py` takes its name from the
+without one); and a `release-<id>` target in `plastron/Makefile`.
+`third-party.py` takes its name from the
 flavor's `NAME`. A handheld that
 needs closed files (the Brick's GPU and Wi-Fi) has them fetched by the
 installer onto the player's card, never in the image or the release.
@@ -399,6 +429,7 @@ in [docs/building.md](building.md)). For a new handheld:
 | `check-inmodel` | every key, stick, chord and tutorial lesson |
 | `check-model`, `check-handhelds` | the drawing and the Simulator's copy |
 | `check-tour-shots`, `check-tour-chords` | the tutorial on it |
+| `check-shaderdemo` | the Shader list's pictures for its panel, and its payload carrying them |
 | `check-controls`, `check-controls-shots`, `check-capture-glyphs` | Controls and Hotkeys in its glyphs |
 | `check-i18n-shots`, `check-about-shots`, `check-confirm` | every string fits |
 | `check-site-devices` | the site with its entry |

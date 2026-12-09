@@ -42,6 +42,8 @@ typedef struct {
 	bool wifi;                /* a network to look with */
 	bool metered;             /* and it is a phone's mobile data, likely */
 	char installed[32];       /* ZyperOS/VERSION */
+	char system[32];          /* /etc/zyperos/system's version, the system that
+	                           * runs; "" where there is none */
 	char prev[32];            /* the version Roll Back goes to; "" for none */
 	char result[80];          /* update/result: "updated A B", "failed V", "rolled-back V" */
 	bool notes;               /* the release has a What's New */
@@ -90,7 +92,7 @@ typedef struct {
 void su_page_build(const su_view *v, su_page *p);
 
 /* What the launcher starts by itself, from every screen's loop and a
- * game's tick (2026-11-11, Tarik's first update over slow Wi-Fi):
+ * game's tick (2026-11-11, my first update over slow Wi-Fi):
  * - a look each time Wi-Fi connects (the adapter at boot, a network joined
  *   by hand), unless one came in the last 5 minutes, and once a day;
  * - a download cut short (Wi-Fi gone, the handheld off) going on, from the

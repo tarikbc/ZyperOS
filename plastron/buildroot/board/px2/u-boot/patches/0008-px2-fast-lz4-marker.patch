@@ -1,0 +1,40 @@
+From: plastron
+Subject: [PATCH] RK3326 handhelds: the kernel's device tree says U-Boot unpacks
+ LZ4 at speed
+
+An empty /chosen/zyperos,fast-lz4 in the device tree the kernel gets, from
+the board's ft_board_setup (OF_BOARD_SETUP, px2.config). ZyperOS's System
+Update reads it (/proc/device-tree/chosen/zyperos,fast-lz4) and puts the
+slot's kernel on the boot partition LZ4-compressed only where it is there:
+a U-Boot without patches/0007 unpacks an LZ4 kernel too, but starts it
+0.36 s later than the plain one, and System Update never writes the loader.
+Nothing else reads it. U-Boot's own u-boot,version in /chosen is 2025.10
+with or without these patches, so it cannot tell them apart.
+---
+--- a/board/hardkernel/odroid_go2/go2.c
++++ b/board/hardkernel/odroid_go2/go2.c
+@@ -13,6 +13,7 @@
+ #include <power/rk8xx_pmic.h>
+ #include <linux/delay.h>
+ #include <command.h>
++#include <fdt_support.h>
+ 
+ #define DTB_DIR			"rockchip/"
+ 
+@@ -202,3 +203,16 @@
+ 
+ 	return 0;
+ }
++
++/*
++ * plastron: the kernel's device tree says this U-Boot unpacks an LZ4 kernel
++ * at speed (patches/0007): /chosen/zyperos,fast-lz4. ZyperOS's System Update
++ * reads it under /proc/device-tree and puts a slot's kernel LZ4-compressed
++ * on the boot partition only then, since an older U-Boot starts one 0.36 s
++ * later than the plain kernel. The boot script loads the slot's
++ * Image either way: booti tells the two by their first bytes.
++ */
++int ft_board_setup(void *blob, struct bd_info *bd)
++{
++	return fdt_find_and_setprop(blob, "/chosen", "zyperos,fast-lz4", NULL, 0, 1);
++}

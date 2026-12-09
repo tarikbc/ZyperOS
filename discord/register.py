@@ -13,9 +13,9 @@ APP, GUILD = "1569500359448338452", "1569495086528729141"
 TOKEN = open(os.path.expanduser("~/.config/zyperos/discord-bot.token")).read().strip()
 
 COMMANDS = [
-    ("install", "How to install ZyperOS on a GKD Pixel 2"),
+    ("install", "How to install ZyperOS on your handheld"),
     ("bios", "Which BIOS files each system needs, and where they go"),
-    ("wifi", "Wi-Fi on the Pixel 2: which USB adapter works"),
+    ("wifi", "Wi-Fi on each handheld: built in, or which USB adapter works"),
     ("transfer", "How to add games, music and videos"),
     ("portmaster", "How to install PortMaster and ports"),
     ("update", "How to update ZyperOS"),

@@ -18,11 +18,7 @@
  *   line through the shadow at every corner;
  *   a texture made at half size whose boxes spread light more or less than
  *   the boxes at full size, or that is drawn back up off by a texel, is a
- *   shadow softer, harder or further out than DESIGN.md's numbers;
- *   and a shape of triangles filled for a shadow in its own shape (Zyper's)
- *   that sums where they overlap, or misses an edge two of them share, is a
- *   darker blot where his cap is drawn over his coat, or a pale line along
- *   a seam of his triangulation.
+ *   shadow softer, harder or further out than DESIGN.md's numbers.
  *
  * So the check blurs what it can add up, draws the nine pieces into a buffer
  * the way SDL_RenderCopy would, nearest texel, at the texture's own size,
@@ -511,35 +507,6 @@ static void half_is_whole(void)
 	}
 }
 
-/* A shape made of triangles, filled for a shadow cast in its own shape
- * (Zyper's on Beard): a square of two triangles is its own texels and
- * nothing else, the edge they share included and counted once; the same
- * triangle twice, or a shape drawn over another, is the union of them and
- * not their sum; a triangle's coverage adds up to its area; and either
- * winding fills alike. */
-static void tris_fill(void)
-{
-	enum { W = 16, H = 12 };
-	float a[W * H], b[W * H];
-	/* [2, 6) by [3, 7), split on its diagonal, one triangle each way round */
-	const float sq[] = { 2, 3, 6, 3, 6, 7,   2, 3, 2, 7, 6, 7 };
-	const float tri[] = { 8, 1, 15, 1, 8, 9 };          /* legs of 7 and 8 */
-	const float twice[] = { 8, 1, 15, 1, 8, 9,   8, 9, 15, 1, 8, 1 };
-	int x, y, exact = 1;
-
-	ck(blur_fill_tris(a, W, H, sq, 6), "a square fills");
-	for (y = 0; y < H; y++)
-		for (x = 0; x < W; x++)
-			if (a[y * W + x] != (x >= 2 && x < 6 && y >= 3 && y < 7 ? 1.0f : 0.0f))
-				exact = 0;
-	ck(exact, "a square of two triangles is its own texels, its diagonal once");
-
-	ck(blur_fill_tris(a, W, H, tri, 3), "a triangle fills");
-	ck(fabs(total(a, W * H) - 28.0) < 0.5, "a triangle's coverage is its area");
-	ck(blur_fill_tris(b, W, H, twice, 6), "the same triangle twice fills");
-	ck(!memcmp(a, b, sizeof a), "and is the union, in either winding: once");
-}
-
 int main(void)
 {
 	one_pass();
@@ -549,7 +516,6 @@ int main(void)
 	pieces_tile();
 	pieces_are_the_shadow();
 	half_is_whole();
-	tris_fill();
 	if (fails) { printf("\n%d FAILED\n", fails); return 1; }
 	printf("\nok: a shadow keeps its light, reaches its padding, has no seams, "
 	       "and made at half size is the one made whole\n");

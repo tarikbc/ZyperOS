@@ -7,7 +7,18 @@
  * board/smartpro/genimage.cfg): GPT, SMARTBOOT at 1, root A at 2, plastron's
  * state at 3, root B at 4, the games partition at 5. Every button and both
  * sticks come from two serial halves, which sppad (tools/sppad.c) turns into
- * one gamepad from the system's start script. */
+ * one gamepad from the system's start script. NES Player 2's helper (p2d) as
+ * the Brick's: the same hotspot and USB cable. Its payload carries what the
+ * Brick's does for ports and Home, read from sppad's gamepad: Home
+ * (MENU+START held, tools/zyhome.c, its MENU and START from
+ * src/device/smartpro_input.h), PortMaster's files, OpenBOR, your PICO-8's
+ * scripts and its Shader and Border's library (plastron's
+ * board/zyperos/ports.config is the system's part, as the Brick's), and
+ * portkeys, the volume keys, POWER and MENU+VOL brightness over a port
+ * (tools/portkeys.c, its hardware the Brick's, tools/pkdev_brick.c). A port
+ * draws in landscape: fb0 is 1280x720 and the kernel's display driver turns
+ * each page onto the upright panel with the G2D, as TrimUI's own system
+ * does (sd/smartpro/portmaster.txt says how). */
 #include "build.h"
 
 const dev_build device_build_smartpro = {
@@ -22,5 +33,10 @@ const dev_build device_build_smartpro = {
 	.part_root_a = 2,
 	.part_root_b = 4,
 	.part_games = 5,
-	.helpers = DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA | DEV_HELPER_SPPAD,
+	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA |
+	           DEV_HELPER_SPPAD | DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX,
+	/* sppad's gain for each direction, on its socket (tools/sppad.h) */
+	.sticks = "sppad",
+	/* Its 720x1280 panel, turned: fb0 and Diatom's surface are 1280x720 */
+	.shaderdemo = "1280x720",
 };

@@ -38,6 +38,11 @@ typedef enum {
  * control socket, so a caller can treat it as "make wifi usable". */
 bool wifi_up(void);
 void wifi_down(void);
+/* wifi_down without the wait, for a screen that draws on while it happens
+ * (the hotspot's start, hotspot.h): the service's stop started as a child,
+ * its pid for spawn_ended, or -1 when it could not be started. The stop
+ * takes up to two seconds, its own script's wait for the supplicant to go. */
+long wifi_down_begin(void);
 
 /* Trigger a scan and read the results, strongest first, one entry per SSID.
  * Returns the count, or -1 if the supplicant is not reachable. Hidden

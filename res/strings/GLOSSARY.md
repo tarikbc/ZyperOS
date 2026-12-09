@@ -40,9 +40,9 @@ written to match. Change a term here first, then everywhere it is used.
   *Not connected*, *Desativado*, *Non connecté*, *Aus*, *Auto (stereo)*): its
   first letter only, the rest as the language writes it. A name keeps its
   own case (a core's *pcsx_rearmed*, a network's, a song's), and a number or
-  a unit begins as it begins (*30 s*, *1 min*, *80%*). Tarik, 2026-11-17:
-  "menu options are inconsistent. some say "never" some say "Press". make
-  sure they are all capitalized". tools/i18n-shots.py fails on a value of
+  a unit begins as it begins (*30 s*, *1 min*, *80%*). Since 2026-11-17,
+  when some options said "never" and others "Press", every one is
+  capitalized. tools/i18n-shots.py fails on a value of
   the table's that begins with a small letter on any screen, and
   tools/menu-rows-check.py on any option row's choice.
 - **Wi-Fi** is WLAN in German, as German devices write it; Wi-Fi in every

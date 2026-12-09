@@ -719,6 +719,17 @@ def find_chrome():
     return mac
 CHROME=find_chrome()
 
+def chrome_failed(err, code):
+    """A Chrome that never opened its DevTools port, said: how it ended (its
+    exit code or signal, or still running) and the last of its own lines,
+    kept in `err`"""
+    how=('still running' if code is None else f'killed by signal {-code}' if code<0
+         else f'exited with code {code}')
+    try: tail=Path(err).read_text(errors='replace').splitlines()[-25:]
+    except OSError: tail=[]
+    return (f'Chrome never opened its DevTools port ({how}); its last lines ({err}):\n'
+            +'\n'.join('  '+l for l in tail))
+
 def portal_card(card):
     """A card as the first boot leaves it, a folder per console, with a few
     freeware games and the demonstration albums"""

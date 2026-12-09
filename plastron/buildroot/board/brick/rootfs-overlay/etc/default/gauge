@@ -13,9 +13,9 @@
 # nothing else. FRAME_LEVEL is a lit channel, of the kernel's 60 at most
 # (TrimUI's own limit).
 #
-# The Smart Pro runs the Brick's system but has its LEDs elsewhere and no
-# Side Lights: board/brick/post-build.sh leaves this file out of its image,
-# and the gauge then waits with nothing to drive.
+# The Smart Pro runs the Brick's system with the same 23 LEDs in other
+# places: its own file (board/smartpro/rootfs-overlay/etc/default/gauge)
+# goes down over this one.
 BATTERY=/sys/class/power_supply/axp2202-battery/capacity
 STATUS=/sys/class/power_supply/axp2202-battery/status
 CHARGER=/sys/class/power_supply/axp2202-usb/online

@@ -703,6 +703,12 @@ static int mp4_card_of(const sysview *v, int album)
  *
  * The screen and the cursor are put back on the way out, so whatever opened
  * MP4 is still there when it closes. */
+/* MP4's screens are up: its shelf, and every screen and menu over it, for
+ * as long as mp4_shelf_screen runs (mp4_up) */
+static int g_mp4_up;
+
+bool mp4_up(void) { return g_mp4_up > 0; }
+
 void mp4_shelf_screen(app *a, bool now)
 {
 	int prev_screen = a->screen, prev_sys = a->sys_cursor;
@@ -714,6 +720,7 @@ void mp4_shelf_screen(app *a, bool now)
 		if (is_mp4(&a->sys.systems[i])) { mp4 = i; break; }
 	if (mp4 < 0 || a->view[mp4].list.count <= 0) return;
 
+	g_mp4_up++;
 	a->sys_cursor = mp4;
 	mp4_input_reset();
 	enter_system(a);                      /* the screen, the coverflow, the window */
@@ -842,6 +849,7 @@ void mp4_shelf_screen(app *a, bool now)
 	a->sys_cursor = prev_sys;
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
+	g_mp4_up--;
 }
 
 /* ---- MP4: Album Art -------------------------------------------------------- */

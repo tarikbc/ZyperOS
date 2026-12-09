@@ -145,6 +145,22 @@ bool up_slots_init(void)
 	return !stat(g_part[0], &sb) && !stat(g_part[1], &sb);
 }
 
+/* The running U-Boot unpacks an LZ4 kernel at speed: it says so in the
+ * device tree it gives the kernel, /chosen/zyperos,fast-lz4 (the RK3326
+ * U-Boot's patches/0008, plastron's board/px2/u-boot). One from before
+ * unpacks LZ4 too, but slower than it reads the plain kernel.
+ * ZYPEROS_UPDATE_DT stands for /proc/device-tree in the checks
+ * (tools/update-check.sh). */
+bool up_boot_fast_lz4(void)
+{
+	const char *dt = getenv("ZYPEROS_UPDATE_DT");
+	char p[512];
+	struct stat sb;
+
+	snprintf(p, sizeof p, "%s/chosen/zyperos,fast-lz4", dt ? dt : "/proc/device-tree");
+	return !stat(p, &sb);
+}
+
 char up_slot_running(void) { return g_slot; }
 bool up_slot_trial(void) { return g_trial; }
 char up_slot_other(void) { return g_slot == 'b' ? 'a' : 'b'; }

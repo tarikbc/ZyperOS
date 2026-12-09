@@ -8,6 +8,9 @@
 # again cost 90 ms), no swapon (there is no swap), and no getty on tty1
 # (with the kernel console off, nothing on screen would show it).
 
+# On the Pixel 2, a line right after the splash's reads the boot's files
+# ahead: board/px2/boot-read.sh adds it as the image is made, and finds the
+# splash's line by its text.
 ::sysinit:/etc/init.d/splash start
 # The hardware watchdog petted from here on (package/hwdog): the kernel pets
 # it only until something opens it, 60 s into the start at most

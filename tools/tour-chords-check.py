@@ -152,10 +152,15 @@ def run(device, tmp, menu_alone):
         check(not any(l.startswith('lock: ') for l in logfile.read_text().splitlines()),
               'and locks only the stage: the launcher\'s lock never comes')
         time.sleep(0.5)
+        # Held until Select comes, then let go, as a player watching the bar
+        # does: the launcher times the hold by its own frames, as the lock
+        # screen's bar fills. Held a fixed 2.4 s, a launcher whose frames came
+        # 470 ms apart saw 1958 ms of it, then the let-go in the same late
+        # frame, and it stayed shut. The same 6.4 s in all as before.
         ask(sock, 'press select+start')
-        time.sleep(2.4)
+        got = to('select', 6.4)
         ask(sock, 'release select+start')
-        check(to('select') == 'select', f'SELECT+START held opens it, Select comes ({step()})')
+        check(got == 'select', f'SELECT+START held opens it, Select comes ({got})')
         return res, logfile.read_text()
     finally:
         try:

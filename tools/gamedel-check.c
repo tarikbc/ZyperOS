@@ -252,6 +252,9 @@ static void rows_for(const shelf *s, const char *file, const char *title)
 	CHECK(db_set_str(db_lib(), key, "a:b"));
 	snprintf(key, sizeof key, "stick.%s.%s", s->tag, file);
 	CHECK(db_set_str(db_lib(), key, "1"));
+	/* its own Left Stick as D-pad (src/lstick.h) */
+	snprintf(key, sizeof key, "lstick.%s.%s", s->tag, file);
+	CHECK(db_set_str(db_lib(), key, "off"));
 	/* and its cheats that are on (src/cheats.h) */
 	snprintf(key, sizeof key, "cheats.%s.%s", s->tag, file);
 	CHECK(db_set_str(db_lib(), key, "0badf00d"));
@@ -299,7 +302,7 @@ static void rows_there(const char *what, const shelf *s, const char *file, bool 
 {
 	bool d = details(s, file), f = fav_row(s, file), fm;
 	char key[700];
-	bool mk, sk, ck;
+	bool mk, sk, lk, ck;
 	int n = sessions(s, file);
 
 	fav_load();
@@ -308,6 +311,8 @@ static void rows_there(const char *what, const shelf *s, const char *file, bool 
 	mk = db_has(db_lib(), key);
 	snprintf(key, sizeof key, "stick.%s.%s", s->tag, file);
 	sk = db_has(db_lib(), key);
+	snprintf(key, sizeof key, "lstick.%s.%s", s->tag, file);
+	lk = db_has(db_lib(), key);
 	snprintf(key, sizeof key, "cheats.%s.%s", s->tag, file);
 	ck = db_has(db_lib(), key);
 	if (want) {
@@ -315,8 +320,8 @@ static void rows_there(const char *what, const shelf *s, const char *file, bool 
 			printf("  FAIL %s: %s's cheats went\n", what, file);
 			failures++;
 		}
-		if (!mk || !sk) {
-			printf("  FAIL %s: %s's map/stick went (%d/%d)\n", what, file, mk, sk);
+		if (!mk || !sk || !lk) {
+			printf("  FAIL %s: %s's map/stick/lstick went (%d/%d/%d)\n", what, file, mk, sk, lk);
 			failures++;
 		}
 		if (!d || !f || !fm || n != 2) {
@@ -324,8 +329,8 @@ static void rows_there(const char *what, const shelf *s, const char *file, bool 
 			       what, file, d, f, fm, n);
 			failures++;
 		}
-	} else if (mk || sk) {
-		printf("  FAIL delete_drops_map_and_stick: %s's map/stick stayed (%d/%d)\n", file, mk, sk);
+	} else if (mk || sk || lk) {
+		printf("  FAIL delete_drops_map_and_stick: %s's map/stick/lstick stayed (%d/%d/%d)\n", file, mk, sk, lk);
 		failures++;
 	} else if (ck) {
 		printf("  FAIL delete_drops_cheats: %s's cheats stayed\n", file);
@@ -416,7 +421,7 @@ static void deleted(const char *what, const shelf *s, const char *file, const ch
 
 /* ---- the Ports shelf ------------------------------------------------------- */
 
-/* As PortMaster lays a card out (2026-11-08, Tarik's Pixel 2): a port whose
+/* As PortMaster lays a card out (2026-11-08, my Pixel 2): a port whose
  * port.json names its script and its folder, one whose script's GAMEDIR
  * names its folder, PortMaster's own script and folder, a script nothing
  * names a folder for, two ports that share a folder, and a port folder whose

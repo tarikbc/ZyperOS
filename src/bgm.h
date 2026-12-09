@@ -4,11 +4,11 @@
  *
  * The card's own come from Menu Music, a folder of their own at the top of
  * the card beside Music and Videos, filled as they are: on the card in a
- * computer, in Flash Drive, or on File Transfer's page (2026-11-13: "a
- * specific BGM folder for those custom songs in flash drive mode/sd card/web
- * portal"; named Menu Music, my pick, as MENU calls it). It is the only one:
+ * computer, in Flash Drive, or on File Transfer's page (2026-11-13: a
+ * folder of its own for the owner's songs, filled from Flash Drive, the card
+ * or the File Transfer page; named Menu Music, my pick, as MENU calls it). It is the only one:
  * ROGUE OS's Roms/BGM, which played until 1.0.5, is an ordinary folder now
- * ("if we are getting rid of roms/bgm, then only menu music"). ZyperOS ships
+ * (with Roms/BGM gone, only Menu Music). ZyperOS ships
  * a few free 8-bit tracks of its own (res/bgm/, credited in
  * THIRD-PARTY-LICENSES.md), played with the card's own while ZyperOS Tracks
  * is on, and whatever it says while the card has none (bgm_scan_all).
@@ -89,8 +89,8 @@ typedef struct {
  * folder is an empty list, not a failure. Frees what `l` held first. */
 void bgm_scan(const char *dir, bgm_list *l);
 void bgm_free(bgm_list *l);
-/* Everything that plays (2026-11-13: "being able to disable the standard
- * tracks"): the card's own, Menu Music's, and ZyperOS's after them while
+/* Everything that plays (2026-11-13: the standard tracks can be turned
+ * off): the card's own, Menu Music's, and ZyperOS's after them while
  * `with_builtin` (MENU > Menu Music > ZyperOS Tracks) is on. With none of
  * the card's own, ZyperOS's play whatever it says, so there is always music
  * to turn on. One of ZyperOS's that the card has a copy of by name plays
@@ -134,8 +134,8 @@ int  bgm_deck_next(bgm_deck *d);
 
 /* ---- going back ------------------------------------------------------------------
  *
- * L2 on the shelf is the track before, R2 the next (2026-11-06: "have
- * clicking r2 advance and l2 prev the song"). The deck knows what comes, not
+ * L2 on the shelf is the track before, R2 the next (2026-11-06: R2
+ * goes to the next song and L2 to the one before). The deck knows what comes, not
  * what went, so the player keeps what was heard: the last BGM_HIST tracks
  * and which of them plays. Back walks along them; next after a back walks
  * forward again to the track it came from before the deck deals anything

@@ -64,6 +64,7 @@ _Static_assert(offsetof(struct db_fb_cmd2, modifier) == 72, "drm_mode_fb_cmd2.mo
 _Static_assert(sizeof(struct db_create_dumb) == 32, "drm_mode_create_dumb");
 
 #define DB_SET_MASTER    DB_IO(0x1e)
+#define DB_DROP_MASTER   DB_IO(0x1f)
 #define DB_GETRESOURCES  DB_IOWR(0xA0, sizeof(struct db_card_res))
 #define DB_GETCRTC       DB_IOWR(0xA1, sizeof(struct db_crtc))
 #define DB_SETCRTC       DB_IOWR(0xA2, sizeof(struct db_crtc))
@@ -336,4 +337,33 @@ int displayback_relight(int fd, displayback_panel *p)
 	if (light(fd, p, &mode, format ? format : DB_ARGB8888) == 0) return 1;
 	if (format || errno != EINVAL) return -1;
 	return light(fd, p, &mode, DB_XRGB8888) == 0 ? 1 : -1;
+}
+
+/* Every millisecond, as the splash lets go within a frame and a flip of the
+ * signal: 0 to 21 ms in every Pixel 2 and R36S log I have. displayback_master's
+ * growing wait would add up to its step to that. */
+int displayback_splash_take(displayback_splash *s, int fd, void (*tell)(void),
+                            unsigned max_ms, int *err)
+{
+	unsigned t0 = displayback_now_ms();
+
+	if (!s->told && tell) tell();
+	s->told = 1;
+	if (fd < 0) return 0;
+	for (;;) {
+		if (displayback_ioctl(fd, DB_SET_MASTER, NULL) == 0)
+			return (int)(displayback_now_ms() - t0);
+		if (err) *err = errno;
+		if (displayback_now_ms() - t0 >= max_ms) return -1;
+		displayback_sleep_ms(1);
+	}
+}
+
+int displayback_give(displayback_splash *s, int fd, void (*tell)(void),
+                     unsigned max_ms, int *err)
+{
+	int took = s->told ? -2 : displayback_splash_take(s, fd, tell, max_ms, err);
+
+	if (fd >= 0) displayback_ioctl(fd, DB_DROP_MASTER, NULL);
+	return took;
 }

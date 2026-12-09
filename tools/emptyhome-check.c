@@ -26,7 +26,8 @@ int main(void)
 			s.builtin_wifi = dev == 1;           /* the Brick */
 			s.ok[EH_USB] = mask & 1;
 			s.ok[EH_WIFI] = mask & 2;
-			snprintf(s.cable_addr, sizeof s.cable_addr, "%s", dev ? "10.55.0.2" : "10.42.0.1");
+			/* each unit's own (src/cableid.h), the longest one can be */
+			snprintf(s.cable_addr, sizeof s.cable_addr, "%s", "10.42.255.253");
 			for (int w = 0; w < EH_WAYS; w++) {
 				eh_words(&s, (eh_way)w, &t, buf, sizeof buf);
 				CHECK(t.name && t.key && t.step[0] && t.step[1] && t.step[2]);

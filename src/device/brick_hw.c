@@ -16,13 +16,15 @@
 #include <sys/stat.h>
 
 #ifdef __linux__
-/* The closed files: each of the image's lists (size and name a line) against
- * the boot partition's closed/ */
+/* The closed files: each of the image's lists (plastron's board/brick/
+ * closed-files.txt: size, name on the card, sum and URL a line) against the
+ * boot partition's closed/. A line is read whole, however long its URL, and
+ * only its size and name count (ZyperOS's check-brick-closed) */
 static void closed_count(hw_facts *f)
 {
 	static const char *const lists[] = { "/usr/share/zyperos/closed/pvr-ge8300.list",
 	                                     "/usr/share/zyperos/closed/xr829-firmware.list" };
-	char line[160], name[128], path[200];
+	char line[512], name[128], path[200];
 	long size;
 	struct stat st;
 	size_t i;
@@ -32,6 +34,11 @@ static void closed_count(hw_facts *f)
 		FILE *l = fopen(lists[i], "r");
 
 		while (l && fgets(line, sizeof line, l)) {
+			int c;
+
+			/* Longer still: the rest is this line's, not one of its own */
+			if (!strchr(line, '\n'))
+				while ((c = fgetc(l)) != EOF && c != '\n') {}
 			if (sscanf(line, "%ld %127s", &size, name) != 2) continue;
 			f->closed_total++;
 			snprintf(path, sizeof path, "/boot/closed/%s", name);

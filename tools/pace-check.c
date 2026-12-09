@@ -95,8 +95,8 @@ int main(void)
 		CHECK(pace_menu(1, NULL, NULL, 0, -1) == pace_menu(1, NULL, NULL, 0, -1), "no rows: not the same key");
 	}
 
-	/* File Transfer's light, Auto Off at 120 s on the cable (Tarik,
-	 * 2026-11-10): off when nothing moves, dim while files move; a press,
+	/* File Transfer's light, Auto Off at 120 s on the cable
+	 * (2026-11-10): off when nothing moves, dim while files move; a press,
 	 * a browser arriving or files starting light it fully */
 	{
 		pace_screen sc;

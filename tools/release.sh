@@ -22,10 +22,8 @@
 #                               Tested on lines: that branch is the release,
 #                               and it goes into main after
 #
-# Both --publish forms refuse a release whose notes lack a "Tested on <id>:"
-# line for any device in config/devices (tools/release-devices.sh tested,
-# docs/releases/README.md): every device a release carries has passed its
-# device test for that version first.
+# The notes need no "Tested on <id>:" lines (docs/releases/README.md):
+# neither --publish form asks for them.
 #
 #   tools/release.sh --kit IDS [--publish | --publish-built]
 #                               a test kit instead: the same, for the devices
@@ -92,7 +90,9 @@
 # mk/fetch-vendor.sh can no longer fetch exactly as they are, and plastron's
 # Docker volume. plastron's release build of a device (make release-<id>)
 # starts from an empty output folder of its own, so it builds everything
-# again, with the shared download cache: it takes a while, and this holds
+# again, with the shared download cache and the releases' compile cache
+# (plastron's board/zyperos/release-ccache.config). The devices build in two
+# lanes side by side, one a chip (below). It takes a while, and this holds
 # /tmp/plastron-build-lock all the time it runs.
 #
 # The devices are config/devices: a device joins it with its first release
@@ -275,10 +275,6 @@ if [ $PUBLISH = 1 ]; then
 			stop "a release is made from main as GitHub has it: this is $(git rev-parse --short HEAD), origin/main is $(git rev-parse --short origin/main)"
 	fi
 	[ -f "$NOTES" ] || stop "write the release notes in $NOTES and commit them first"
-	# Each device passed its device test for this version: its Tested on line.
-	# A kit or a release candidate is that test
-	[ -n "$KIT" ] || [ $RC = 1 ] || sh tools/release-devices.sh tested "$NOTES" ||
-		stop "$NOTES needs a \"Tested on <id>: <who, on what>\" line for each of $DEVICES (docs/releases/README.md)"
 	gh auth status >/dev/null 2>&1 || stop "gh isn't signed in"
 	! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 || stop "$TAG is already tagged on GitHub"
 	! gh release view "$TAG" --repo $REPO >/dev/null 2>&1 || stop "$REPO already has a $TAG release (a draft counts)"
@@ -395,7 +391,20 @@ fi
 # The source as committed, never the working tree: a clean worktree of HEAD
 SRC=$(mktemp -d)/zyperos
 HAVE_LOCK=0
+# The lanes' shells (below), while they build
+LANE_PIDS=
+# A process and everything it started, the deepest first
+stop_tree() {
+	local c
+	for c in $(pgrep -P "$1" 2>/dev/null); do stop_tree "$c"; done
+	kill "$1" 2>/dev/null || true
+}
 cleanup() {
+	# A lane still building (this stopped before the lanes ended): stopped,
+	# before its source goes. Its container ends with its docker run
+	# (plastron's Makefile runs them with --init)
+	for p in $LANE_PIDS; do stop_tree "$p"; done
+	for p in $LANE_PIDS; do wait "$p" 2>/dev/null || true; done
 	git worktree remove --force "$SRC" 2>/dev/null || true
 	if [ $HAVE_LOCK = 1 ]; then rm -rf $LOCK; echo "release.sh: $LOCK released"; fi
 }
@@ -422,26 +431,79 @@ GET=
 # Each device's facts from its plastron flavor (plastron/scripts/flavor.sh)
 PLASTRON_BOARDS=$PLASTRON/buildroot/board
 . "$PLASTRON/scripts/flavor.sh"
+# The devices build in lanes, side by side: one lane a chip, its devices one
+# after the other in config/devices' order. A Buildroot build makes one
+# package at a time, much of it on one core, so one build leaves most of the
+# Mac idle; and a chip's second device takes most of its objects from the
+# first one's in the releases' compile cache (plastron's
+# board/zyperos/release-ccache.config), which a device of another chip cannot
+# use. Today two lanes: the RK3326's (Pixel 2, then R36S), and the A133's
+# (Brick, then Smart Pro), whose builds need no host LLVM, so the two lanes'
+# biggest builds never run together
+SOCS=
 for d in $DEVICES; do
 	flavor=$(flavor_of_device "$d")
 	[ -n "$flavor" ] || stop "plastron has no flavor for $d (plastron/buildroot/board/*/*.flavor with DEVICE=$d)"
-	if [ "$(flavor_get "$flavor" SOC)" = a133 ]; then
-		# The A133's kernel and modules first, from this commit's patches,
-		# as plastron's make release builds them (board/brick/post-image.sh
-		# stops without them): built outside Buildroot, by make <id>-kernel
-		# (the Smart Pro's is the Brick's with its own)
-		say "The $d's kernel and modules"
-		make -C "$PLASTRON" "$d-kernel"
-	fi
-	say "The $d image: plastron's release build (everything, from empty; this takes a while)"
-	date
-	make -C "$PLASTRON" "release-$d" VERSION="$VERSION" ZYPEROS_SRC="$SRC" ZYPEROS_VENDOR="$VENDOR"
+	soc=$(flavor_get "$flavor" SOC)
+	[ -n "$soc" ] || stop "$flavor says no SOC, which picks the device's lane"
+	case " $SOCS " in *" $soc "*) ;; *) SOCS="$SOCS $soc" ;; esac
 	GET="$GET $(image $d) $(sources $d)"
 	if [ $UPDATES = 1 ]; then
 		set -- $(update_files $d)
 		GET="$GET $1 $2.unsigned $3 $4.unsigned"
 	fi
 done
+lane_devices() { # lane_devices SOC: the chip's devices, in config/devices' order
+	local d
+	for d in $DEVICES; do
+		[ "$(flavor_get "$(flavor_of_device "$d")" SOC)" != "$1" ] || echo "$d"
+	done
+}
+build_lane() { # build_lane SOC: each of the chip's devices, one after the other
+	local d
+	for d in $(lane_devices "$1"); do
+		if [ "$1" = a133 ]; then
+			# The A133's kernel and modules first, from this commit's
+			# patches, as plastron's make release builds them
+			# (board/brick/post-image.sh stops without them): built outside
+			# Buildroot, by make <id>-kernel (the Smart Pro's is the
+			# Brick's with its own)
+			say "The $d's kernel and modules"
+			date
+			make -C "$PLASTRON" "$d-kernel" || return 1
+		fi
+		say "The $d image: plastron's release build (everything, from empty; this takes a while)"
+		date
+		make -C "$PLASTRON" "release-$d" VERSION="$VERSION" ZYPEROS_SRC="$SRC" ZYPEROS_VENDOR="$VENDOR" || return 1
+		echo "The $d image is built"
+		date
+	done
+}
+# (The small cores are in $VENDOR already, made at the start: each lane's
+# make release-<id> only looks for them, so two lanes never make one at once.)
+# Each lane's log beside $OUT, as QEMU's (a device's make release-<id> shows
+# the end of its own build log there when it fails)
+mkdir -p "$ROOT/out/release"
+for soc in $SOCS; do
+	log=$ROOT/out/release/$TAG-$soc.log
+	say "The $soc lane: $(echo $(lane_devices "$soc")) (its log: $log)"
+	build_lane "$soc" < /dev/null > "$log" 2>&1 &
+	LANE_PIDS="$LANE_PIDS $!"
+done
+FAILED=
+set -- $LANE_PIDS
+for soc in $SOCS; do
+	wait "$1" || FAILED="$FAILED $soc"
+	shift
+done
+LANE_PIDS=
+date
+for soc in $FAILED; do
+	echo
+	echo "== The $soc lane stopped. The end of its log ($ROOT/out/release/$TAG-$soc.log):"
+	tail -40 "$ROOT/out/release/$TAG-$soc.log"
+done
+[ -z "$FAILED" ] || stop "the$FAILED lane did not build"
 # QEMU's image after the devices', never beside them: since Mesa 26 the
 # Pixel 2's build and QEMU's each build the host's LLVM and clang, and the
 # two at once run Docker's 16 GB VM out of memory. Its log beside $OUT

@@ -59,10 +59,14 @@ def report(binary, card, tag, focus, tmp, lang="en"):
     shot = Path(tmp) / ("rows-%s-%s.png" % (tag, lang))
     cmd = [str(binary), "--shot", str(shot), "--lang", lang, "--screen", "systems",
            "--status", "10:08 24h wifi=off batt=82", "--fn-volume", "--rows-report"]
+    # The report on stdout alone: the launcher's stderr is line-buffered and
+    # its stdout is not when a pipe, so in one pipe a "wrote" line lands in
+    # the middle of a row once the rows pass stdout's buffer (4096 bytes on
+    # Linux), and that row is cut
     r = subprocess.run(cmd, cwd=ROOT, env=R.env_for(card), text=True, errors="replace",
-                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     rows = [l[6:].split("\t") for l in r.stdout.splitlines() if l.startswith("rows: ")]
-    assert rows, "%s: no rows reported (exit %d): %s" % (tag, r.returncode, r.stdout[-600:])
+    assert rows, "%s: no rows reported (exit %d): %s" % (tag, r.returncode, (r.stdout + r.stderr)[-600:])
     return rows
 
 

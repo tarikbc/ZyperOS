@@ -20,9 +20,8 @@ typedef struct { int item; float offset,alpha; } games_slot;
 typedef struct {
     const char *system,*title,*played;
     /* The focused game's own system, on a shelf of many systems' games
-     * (Favorites): first on the line under its name (2026-11-07: "In
-     * the favorites screen, let's have the system written below the game
-     * name"). NULL on a console's own shelf, where the heading says it. */
+     * (Favorites): first on the line under its name (2026-11-07: on
+     * Favorites, the system under the game's name). NULL on a console's own shelf, where the heading says it. */
     const char *origin;
     /* The game under the cursor is a favorite: a heart before its name.
      * False on Favorites, where every game is one. */

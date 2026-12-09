@@ -49,6 +49,8 @@
 static int  g_listen = -1;
 static int  g_conn   = -1;
 static int  g_wake   = -1;   /* see diatom_proto_wake_fd */
+static int  g_watch  = -1;   /* see diatom_proto_watch_fd */
+static bool g_watch_ready;
 static char g_path[256];
 static char g_in[4096];      /* accumulates until a newline arrives */
 static size_t g_used;
@@ -239,6 +241,7 @@ static void parse_line(char *line, diatom_msg *out)
 	else if (!strcmp(field, "STYLUS"))     out->kind = DIATOM_MSG_STYLUS;
 	else if (!strcmp(field, "SETSTYLUS"))  out->kind = DIATOM_MSG_SETSTYLUS;
 	else if (!strcmp(field, "SETSTICK"))   out->kind = DIATOM_MSG_SETSTICK;
+	else if (!strcmp(field, "SETLSTICK"))  out->kind = DIATOM_MSG_SETLSTICK;
 	else if (!strcmp(field, "SETHOTKEYS")) out->kind = DIATOM_MSG_SETHOTKEYS;
 	else if (!strcmp(field, "PLAYER2"))    out->kind = DIATOM_MSG_PLAYER2;
 	else if (!strcmp(field, "SETPLAYER2")) out->kind = DIATOM_MSG_SETPLAYER2;
@@ -278,6 +281,8 @@ static void parse_line(char *line, diatom_msg *out)
 			                          ? strtoul(v + 2, NULL, 16) : strtoul(v, NULL, 10));
 		else if (!strcmp(field, "players")) out->players = strtol(v, NULL, 10);
 		else if (!strcmp(field, "core")) snprintf(out->core, sizeof out->core, "%s", v);
+		/* PREMAP's: the cores to map ahead, by name (core.c) */
+		else if (!strcmp(field, "cores")) snprintf(out->cores, sizeof out->cores, "%s", v);
 		else if (!strcmp(field, "rom"))  snprintf(out->rom,  sizeof out->rom,  "%s", v);
 		/* A key the original protocol did not define, which costs nothing to
 		 * add because unknown keys are ignored: an older Diatom drops it and
@@ -332,6 +337,8 @@ static void parse_line(char *line, diatom_msg *out)
 			out->controller = (unsigned)strtoul(v, NULL, 10);
 		else if (!strcmp(field, "stick"))
 			snprintf(out->stick, sizeof out->stick, "%s", v);
+		else if (!strcmp(field, "lstick"))
+			snprintf(out->lstick, sizeof out->lstick, "%s", v);
 		/* RUN's hotkeys= and SETHOTKEYS' keys=, one slot */
 		else if (!strcmp(field, "hotkeys") || !strcmp(field, "keys"))
 			snprintf(out->hotkeys, sizeof out->hotkeys, "%s", v);
@@ -417,10 +424,13 @@ static bool accept_newest(void)
 
 void diatom_proto_wake_fd(int fd) { g_wake = fd; }
 
+void diatom_proto_watch_fd(int fd) { g_watch = fd; g_watch_ready = false; }
+bool diatom_proto_watch_ready(void) { return g_watch_ready; }
+
 diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 {
-	struct pollfd p[3];
-	int n = 0, li = -1, ci = -1, wi = -1;
+	struct pollfd p[4];
+	int n = 0, li = -1, ci = -1, wi = -1, xi = -1;
 	ssize_t got;
 
 	memset(out, 0, sizeof *out);
@@ -435,8 +445,13 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 	p[n].fd = g_listen; p[n].events = POLLIN; li = n++;
 	if (g_conn >= 0) { p[n].fd = g_conn; p[n].events = POLLIN; ci = n++; }
 	if (g_wake >= 0) { p[n].fd = g_wake;  p[n].events = POLLIN; wi = n++; }
+	if (g_watch >= 0 && !g_watch_ready) { p[n].fd = g_watch; p[n].events = POLLIN; xi = n++; }
 
 	if (poll(p, (nfds_t)n, timeout_ms) <= 0) return DIATOM_MSG_NONE;
+
+	/* Its bytes are its owner's: only noted, and no longer watched */
+	if (xi >= 0 && (p[xi].revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL)))
+		g_watch_ready = true;
 
 	/* Drained and thrown away. The only information a wake byte carries is
 	 * that this call should return so the caller can look at its flags. */
@@ -577,6 +592,12 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * so the row is for its games alone. Additive, so proto stays 14:
 		 * an old Diatom ignores the verb, and an old launcher reads PAUSED
 		 * by its first six letters. */
+		/* SETLSTICK lstick=dpad|off: the left stick as the d-pad too, or
+		 * not, from now (the in-game menu's Controls tab's Left Stick as
+		 * D-pad), over a game that runs or is paused, as RUN lstick=dpad
+		 * says it at a start. No answer. Additive, so proto stays 14: an
+		 * old Diatom ignores the verb, and the change holds from the
+		 * game's next start. */
 		/* SETEQ bands=5,2,0,0,1: the equalizer for where the game plays
 		 * (ZyperOS's src/eq.h), all 0 flat, from the sound's next push,
 		 * over a game that runs or is paused. Additive, so proto stays 14:
@@ -588,6 +609,30 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * a state load; while one has been on, achievements stop for the
 		 * game and CHEEVOS says paused=cheats. Additive, so proto stays
 		 * 14: an old Diatom ignores both, and a game starts with none. */
+		/* PREMAP cores=fceumm,mgba: the cores to map ahead are the ones it
+		 * names, the systems on the launcher's home, and a later PREMAP
+		 * maps what its list adds (core.c, diatom_core_premap). Additive,
+		 * so proto stays 14: an older Diatom ignores the key and maps every
+		 * core in its folder, as it did, and a PREMAP with no list maps
+		 * none. */
+		/* PAUSED for=link and LINKBACK, the Link Cable's hold (main.c's
+		 * link_hold): the other linked handheld's game paused, and
+		 * Gambatte asked this one's to be held inside its frame. Paused
+		 * as for MENU, PREVIEW first, until the link has something; then
+		 * LINKBACK, and the launcher hands the display back as from its
+		 * menu (RESUMING, RESUME). STOP and QUIT end the game meanwhile;
+		 * SAVE, LOAD and RESET are refused (inside a frame). Additive, so
+		 * proto stays 14: an old launcher says no "pause" in its hello or
+		 * welcome, so neither linked core sends HOLD (src/link.c). */
+		/* PAUSED for=linklost, the Link Cable's other hold (main.c's
+		 * link_hold): the other handheld's game went (the cable out, its
+		 * game ended), and Gambatte asked this one's to be held rather
+		 * than read 0xFF from it. Paused as for MENU, PREVIEW first, no
+		 * socket watched; the launcher asks the player, sets the link's
+		 * options for the answer and resumes (RESUMING, RESUME), or ends
+		 * the game (STOP, QUIT). SAVE, LOAD and RESET are refused, as in
+		 * the other hold. Additive, so proto stays 14: an old launcher
+		 * shows its menu for a pause it does not know. */
 		diatom_proto_send("READY\tproto=14\tstate=%s", running ? "running" : "idle");
 		/* A displaced launcher is a vanished one, and every loop already
 		 * knows what that means - the in-game menu resumes the game. Said

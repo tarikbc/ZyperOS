@@ -70,6 +70,17 @@ de = Es wird über WLAN von GitHub heruntergeladen.
 ja = Wi-Fi で GitHub からダウンロードします。
 it = Si scarica da GitHub tramite Wi-Fi.
 
+[portmaster.from_card]
+note = Where the bar goes, before Install is pressed, when PortMaster's own release file is on the card (in Roms/Ports/PortMaster-offline, put there by ZyperOS Installer or File Transfer): it installs from that file, with no download and no Wi-Fi
+en = It installs from the PortMaster file on the card.
+zh-Hans = 从存储卡上的 PortMaster 文件安装。
+es = Se instala desde el archivo de PortMaster de la tarjeta.
+pt-BR = É instalado do arquivo do PortMaster no cartão.
+fr = Il s'installe depuis le fichier PortMaster de la carte.
+de = Es wird aus der PortMaster-Datei auf der Karte installiert.
+ja = カード上の PortMaster ファイルからインストールします。
+it = Si installa dal file di PortMaster sulla scheda.
+
 [portmaster.looking]
 note = The line under "PortMaster" while it asks GitHub which release is the newest
 en = Looking for the newest release…
@@ -102,6 +113,28 @@ fr = Vérification du téléchargement
 de = Download wird geprüft
 ja = ダウンロードを確認中
 it = Verifica del download
+
+[portmaster.reading]
+note = Under the bar, left, while PortMaster's file on the card is read through and checked, and PortMaster and its runtimes are taken out of it
+en = Reading the file
+zh-Hans = 正在读取文件
+es = Leyendo el archivo
+pt-BR = Lendo o arquivo
+fr = Lecture du fichier
+de = Datei wird gelesen
+ja = ファイルを読み込み中
+it = Lettura del file
+
+[portmaster.checking_file]
+note = Under the bar, left, while PortMaster, out of the file on the card, is checked whole before it is unpacked
+en = Checking the file
+zh-Hans = 正在校验文件
+es = Comprobando el archivo
+pt-BR = Verificando o arquivo
+fr = Vérification du fichier
+de = Datei wird geprüft
+ja = ファイルを確認中
+it = Verifica del file
 
 [portmaster.unpacking]
 note = Under the bar, left, while PortMaster is unpacked onto the card
@@ -212,6 +245,17 @@ fr = Impossible d'écrire PortMaster sur la carte. Vérifiez la carte, puis rée
 de = PortMaster konnte nicht auf die Karte geschrieben werden. Prüfe die Karte und versuche es erneut.
 ja = PortMaster をカードに書き込めませんでした。カードを確認してから、もう一度お試しください。
 it = Impossibile scrivere PortMaster sulla scheda. Controlla la scheda, poi riprova.
+
+[portmaster.err_archive]
+note = The problem, said in full: PortMaster's file on the card (Roms/Ports/PortMaster-offline) is cut short, damaged or not PortMaster's, so nothing was installed and the PortMaster on the card is as it was; copying the file to the card again fixes it
+en = The PortMaster file on the card is incomplete or damaged, so nothing was installed. Copy it again.
+zh-Hans = 存储卡上的 PortMaster 文件不完整或已损坏，因此未安装任何内容。请重新复制该文件。
+es = El archivo de PortMaster de la tarjeta está incompleto o dañado, así que no se instaló nada. Vuelve a copiarlo.
+pt-BR = O arquivo do PortMaster no cartão está incompleto ou danificado, então nada foi instalado. Copie-o de novo.
+fr = Le fichier PortMaster de la carte est incomplet ou abîmé\u00a0: rien n'a été installé. Copiez-le à nouveau.
+de = Die PortMaster-Datei auf der Karte ist unvollständig oder beschädigt, daher wurde nichts installiert. Kopiere sie erneut.
+ja = カード上の PortMaster ファイルが不完全か壊れているため、インストールしませんでした。もう一度コピーしてください。
+it = Il file di PortMaster sulla scheda è incompleto o danneggiato, quindi non è stato installato nulla. Copialo di nuovo.
 
 [portmaster.err_release]
 note = The problem, said in full: GitHub answered, but PortMaster's list of releases was not what the installer understands

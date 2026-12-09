@@ -634,6 +634,10 @@ int gr_follow(const char *folder, const char *tag, const char *file, const char 
 	snprintf(a, sizeof a, "rumble.%s.%s", tag, file);
 	snprintf(b, sizeof b, "rumble.%s.%s", tag, new_file);
 	n += db_key_move(db_lib(), a, b);
+	/* And its own Left Stick as D-pad (src/lstick.h) */
+	snprintf(a, sizeof a, "lstick.%s.%s", tag, file);
+	snprintf(b, sizeof b, "lstick.%s.%s", tag, new_file);
+	n += db_key_move(db_lib(), a, b);
 	/* And which of its cheats are on, whether its first cheat has asked,
 	 * and its crash question (src/cheats.h, DESIGN.md 11.66) */
 	{

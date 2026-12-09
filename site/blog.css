@@ -91,7 +91,7 @@ p { margin: 0; }
 .post-head .meta { font-size: 15px; }
 .lead { font-size: 21px; line-height: 1.55; color: var(--text-soft); text-wrap: pretty; }
 
-.zbox { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 20px; align-items: center; padding: 20px 22px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 3px var(--edge); }
+.zbox { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 20px; align-items: center; padding: 20px 22px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 3px var(--edge); }
 .zbox img, .zmini img { width: 100%; height: auto; filter: var(--zshadow); }
 .zbox > div { display: grid; gap: 10px; justify-items: start; }
 .zbox p { font-size: 17px; color: var(--text-soft); }
@@ -111,7 +111,7 @@ p { margin: 0; }
 .toc a:hover { color: var(--text); }
 .toc a[aria-current] { color: var(--text); border-left-color: var(--accent-ink); }
 .zmini { display: grid; gap: 10px; justify-items: start; padding: 18px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 3px var(--edge); }
-.zmini img { width: 56px; }
+.zmini img { width: 60px; }
 .zmini b { font-weight: 600; font-size: 17px; }
 .zmini p { color: var(--text-soft); }
 .zmini .btn { font-size: 15px; padding: 11px 14px; }

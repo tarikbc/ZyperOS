@@ -24,6 +24,23 @@
  * cannot change format), and SDL's next flip replaces it. A clean end costs
  * one ioctl more: the CRTC's state, which says a picture is up.
  *
+ * And the display taken from plastron's boot splash (its splash.c), which
+ * holds master while it plays. Its animation ends in a loop it plays until it
+ * is told to stop: a SIGUSR1, at which it stops on the frame it is showing,
+ * drops master and keeps that frame up for the next picture to replace.
+ * Until then nobody else is given master. The launcher told it at its own
+ * first frame only, and a game can come before that frame: a start straight
+ * back into the game the power went in hands the display to Diatom before the
+ * launcher has drawn anything (its in-game menu comes after the game's first
+ * frames). Diatom's every SET_MASTER was refused (EBUSY) while the splash
+ * played on, the launcher's wait for the display back after PAUSED ran out a
+ * second later, and only the menu's first frame told the splash: on my R36S
+ * on 1.1.1-rc.10 the first picture came at 3.48 s, against 2.02 to 2.17 s on
+ * a start to the home, and the Pixel 2's logs show the same second. So the
+ * splash is told by whichever comes first, the launcher's first frame or the
+ * display let go for a game, and master is waited for before the game is
+ * sent.
+ *
  * The kernel's own ioctls, with the numbers and structures written out as
  * src/panelgamma.c writes them: the launcher links no libdrm, the structures
  * are the kernel's fixed ABI, and the check (tools/displayback-check.c)
@@ -65,5 +82,29 @@ int displayback_master(int fd, unsigned max_ms, int *err);
  * the format of SDL's own frames on fd, so SDL's next page flip may replace
  * it; -1 when that failed, errno saying why. */
 int displayback_relight(int fd, displayback_panel *p);
+
+/* The boot splash, as this process has dealt with it: told to stop or not */
+typedef struct {
+	int told;
+} displayback_splash;
+
+/* The splash told to stop (tell: the device's SIGUSR1 to it; NULL tells
+ * nothing, as over the port menu, where the splash is a port's loading
+ * screen that must stay), the first time only, then master asked for every
+ * millisecond until the splash has let go of it or max_ms have passed: a
+ * frame and a flip at most, and bounded, so a stuck splash costs a log line
+ * and not the launcher. With fd -1, the telling alone. Returns the ms it
+ * took, or -1 with *err the last refusal's errno. */
+int displayback_splash_take(displayback_splash *s, int fd, void (*tell)(void),
+                            unsigned max_ms, int *err);
+
+/* The display let go for a game: master dropped, so the game's first
+ * SET_MASTER is given. With the splash not told yet (no first frame of this
+ * process's, and no game before), it is stopped first, as
+ * displayback_splash_take stops it: otherwise it would hold master past the
+ * game's every frame. Returns what that took (-1 past max_ms, *err why), or
+ * -2 with the splash told already, nothing waited for. */
+int displayback_give(displayback_splash *s, int fd, void (*tell)(void),
+                     unsigned max_ms, int *err);
 
 #endif

@@ -41,9 +41,9 @@
  * this is the loop that reads the buttons, plays the sounds, turns the real
  * volume and brightness, and lends the drawing Zyper. */
 
-/* Zyper as the tutorial poses him, by the menu's draw_zyper_pose: the high
- * brow following his tilt (zyper_brow_lift) as the menu's does, and on Beard
- * his shadow first, where he stands, so a hop or a breath lifts him off it. */
+/* Zyper as the tutorial poses him, by the menu's draw_zyper_pose, and on
+ * Beard his shadow first, where he stands, so a hop or a breath lifts him
+ * off it; popping in, his cells a few at a time. */
 void tour_zyper_draw(void *ctx, float cx, float cy, float h, const tour_zyper *z)
 {
 	app *a = ctx;
@@ -51,8 +51,10 @@ void tour_zyper_draw(void *ctx, float cx, float cy, float h, const tour_zyper *z
 	SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
 	if (z->shadow > 0.0f)
 		zyper_shadow_draw(a->r, cx, cy, h, z->pose.tilt, z->shadow * (1.0f - z->dim));
-	draw_zyper_pose(a->r, cx, cy, h, &z->pose, zyper_brow_lift(z->pose.tilt), z->dim,
-	                z->alpha);
+	if (z->scale != 1.0f)
+		draw_zyper_scaled(a->r, cx, cy, h, &z->pose, z->scale, z->dim, z->alpha);
+	else
+		draw_zyper_pose(a->r, cx, cy, h, &z->pose, z->dim, z->alpha);
 }
 
 /* The power step's stage plays the power-off's own frames, small. */
@@ -101,8 +103,8 @@ static void sticks_stage(void *ctx, SDL_Renderer *r, float x, float y, float w, 
 
 static void sticks_begin(uint32_t now)
 {
-	g_ts.have_before = stickcal_read(NULL, g_ts.before);
-	stickcal_measure(NULL);
+	g_ts.have_before = stickcal_read(g_ts.before);
+	stickcal_measure();
 	plat_sticks_raw(true);
 	stickcal_begin(&g_ts.run, g_ts.have_before ? g_ts.before : NULL, now);
 	memset(g_ts.raw, 0, sizeof g_ts.raw);
@@ -114,8 +116,8 @@ static void sticks_end(void)
 {
 	if (!g_ts.on) return;
 	if (!g_ts.saved) {
-		if (g_ts.have_before) stickcal_write(NULL, g_ts.before);
-		else stickcal_apply(db_dev(), NULL);
+		if (g_ts.have_before) stickcal_write(g_ts.before);
+		else stickcal_apply(db_dev());
 	}
 	plat_sticks_raw(false);
 	g_ts.on = false;
@@ -141,7 +143,7 @@ static void sticks_frame(tour *t, uint32_t now)
 			stickcal_reaches(&g_ts.run, i, reach);
 			stickcal_keep(db_dev(), i, reach);
 		}
-		stickcal_apply(db_dev(), NULL);
+		stickcal_apply(db_dev());
 		g_ts.saved = true;
 		fprintf(stderr, "tour: the sticks calibrated and kept\n");
 		tour_sound(tour_sticks_done(t, now));
@@ -308,15 +310,15 @@ void tour_run(app *a, bool first)
 		/* SELECT and START held together: the unlock lesson's hold */
 		tour_sound(tour_hold(&t, a->in.down[IN_SELECT], a->in.down[IN_START], now));
 		tour_set_music(&t, bgm_count() > 0);
-		n = tour_buttons(&t, a->in.pressed, now, snd);
+		n = tour_buttons(&t, a->in.pressed, a->in.order, a->in.presses, now, snd);
 		/* A choice looked at is applied before its press is heard, so the
 		 * sounds' step plays in the voice it lands on; a kept one is saved */
 		{
 			const int c = tour_choice_of(t.step);
 
 			/* The menu music plays from the moment its step comes on, on
-			 * the On it starts on (My note: "have the menu music play the
-			 * music when it's on in onboarding") */
+			 * the On it starts on (My note: the menu music plays in that
+			 * step while it is on) */
 			if (t.step != was_step && t.step == TOUR_MUSIC) tour_apply(a, c, t.pick[c], false);
 			was_step = t.step;
 			if (c >= 0 && t.pick[c] != looked[c]) {

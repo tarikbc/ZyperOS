@@ -1,6 +1,6 @@
 # What ZyperOS Installer is built from
 
-`tools/third-party-list.py` makes this file from the build's own records: the crates from `src-tauri/Cargo.lock` through cargo, and the fonts from their files. Do not edit it by hand. After a dependency changes, run `python3 tools/third-party-list.py` in this folder and commit the file; `tools/release.sh` stops when it is out of date.
+`tools/third-party-list.py` makes this file from the build's own records: the crates from `src-tauri/Cargo.lock` through cargo, the fonts from their files, and three.js from its own. Do not edit it by hand. After a dependency changes, run `python3 tools/third-party-list.py` in this folder and commit the file; `tools/release.sh` stops when it is out of date.
 
 ## ZyperOS Installer's own code
 
@@ -40,6 +40,10 @@ The page is set in the fonts in `ui/fonts`. Their names, versions and copyrights
 |---|---|---|---|---|
 | [`menu.ttf`](ui/fonts/menu.ttf) | Lexend Regular | 1.008 | Copyright 2019 The Lexend Project Authors (https://github.com/googlefonts/lexend) | SIL Open Font License 1.1 |
 | [`title.ttf`](ui/fonts/title.ttf) | Lexend SemiBold | 1.008 | Copyright 2019 The Lexend Project Authors (https://github.com/googlefonts/lexend) | SIL Open Font License 1.1 |
+
+### three.js
+
+The page draws the handheld's 3D model with three.js 0.187.0 (MIT, <https://github.com/mrdoob/three.js>), from the files it needs in `ui/vendor/three`: its module and its glTF loader and studio light. Copyright © 2010-2026 three.js authors. Its license is in [`ui/vendor/three/LICENSE`](ui/vendor/three/LICENSE).
 
 ## Crates
 

@@ -10,8 +10,8 @@
  * wifi.log.1 (the Wi-Fi supplicant's joins and drops, on the Pixel 2),
  * card-check.txt (what the card check after a dirty power-off found, from
  * plastron's datapart), crash-*.txt (a panic's or a reset's report, from
- * plastron's crashlog), an about.txt the caller writes, gzipped into one tar
- * by the device's own tar.
+ * plastron's crashlog), an about.txt the caller writes, the ports' own logs
+ * (LOGPACK_PORT_LOGS below), gzipped into one tar by the device's own tar.
  * Over The Hare's Download logs button is the one caller.
  *
  * MASKED ON THE WAY OUT, never on the card. A log names the Wi-Fi network,
@@ -62,13 +62,39 @@ int logpack_syslog(const char *raw, char *out, size_t cap,
 #define LOGPACK_SYSTEM_LOGS 4
 extern const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS];
 
+/* The ports' own logs. A PortMaster port's script writes everything its
+ * start prints to log.txt in its folder, fresh at each start
+ * (`> "$GAMEDIR/log.txt" && exec > >(tee "$GAMEDIR/log.txt") 2>&1`), and
+ * PortMaster's launcher its own beside its program (PM_LOG, src/pminstall.h):
+ * the library, runtime or screen size a port that does not start lacked.
+ * zyperos.log has what a port prints too, but among everything else, cut to
+ * 2 MB a boot and only for the ten boots it keeps; log.txt is the port's
+ * last start alone, from however long ago, and the file a port's helpers
+ * ask for (the Binding of Isaac port's had to be read over SSH, 2026-12-03).
+ *
+ * Each into the pack as ports/<its folder>/log.txt, masked as the rest, its
+ * last LOGPACK_WIFI_TAIL from a whole line, with the time it was written:
+ * PortMaster's whenever it is there, and the LOGPACK_PORT_LOGS written last
+ * of the ports'. Ten, as zyperos.log keeps ten boots: a player tries a few
+ * ports before sending a report, and the one that failed is among the last
+ * they ran, not among the hundreds a full card holds. At most 2.8 MB before
+ * gzip, against 20 MB for the ten boots' own logs (src/logcap.h). Each
+ * port's folder is looked at (two stats), and no log read but the eleven
+ * that go in, so a card with 300 ports makes no big pack and no slow button.
+ *
+ * Only a folder of the Ports folder that is a folder, and a log that is a
+ * file: a link to either, or anything else, is passed over, so nothing
+ * outside the Ports folder goes out. */
+#define LOGPACK_PORT_LOGS 10
+
 /* Pack `logs_dir`'s zyperos.log files and `about` into `out` (a .tar.gz), with
  * everything inside one folder named `folder`, and `syslog` (logread's text,
  * NULL for none) as system.log, through logpack_syslog, when a line of it is
- * kept. The staging happens under /tmp and is removed again. False with a
- * reason in `err` when it could not. */
-bool logpack_build(const char *logs_dir, const char *about, const char *syslog,
-                   const char *const *secrets, int n,
+ * kept, and the ports' logs from `ports_dir` (the Ports shelf's folder, NULL
+ * or one that is not there for none). The staging happens under /tmp and is
+ * removed again. False with a reason in `err` when it could not. */
+bool logpack_build(const char *logs_dir, const char *ports_dir, const char *about,
+                   const char *syslog, const char *const *secrets, int n,
                    const char *folder, const char *out, char *err, size_t en);
 
 #endif

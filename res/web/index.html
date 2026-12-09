@@ -25,8 +25,10 @@
 <section id="gate" class="gate">
   <div class="panel">
     <div id="gatezy" class="zy" aria-hidden="true">
-      <img src="/web/zyper.svg" alt="" width="74" height="78">
-      <img class="shut" src="/web/zyper-shut.svg" alt="" width="74" height="78">
+      <img class="rest" src="/web/zyper.svg" alt="" width="90" height="87">
+      <img class="shut" src="/web/zyper-shut.svg" alt="" width="90" height="87">
+      <img class="wrong" src="/web/zyper-wrong.svg" alt="" width="90" height="87">
+      <img class="land" src="/web/zyper-land.svg" alt="" width="90" height="87">
     </div>
     <h1 class="pagename"></h1>
     <p class="sub" data-t="gate.sub"></p>
@@ -47,10 +49,11 @@
 <div id="app" class="app" hidden>
   <aside class="side">
     <!-- The real drawn size, so nothing moves on a cold load before the
-         stylesheet arrives. The lockup's viewBox is 968.3 x 275.6. -->
+         stylesheet arrives: the lockup's viewBox, 145 x 40, a pixel of it a
+         CSS pixel, so Zyper's cells stay whole. -->
     <div class="brand">
       <picture><source srcset="/web/mark.svg" media="(prefers-color-scheme: dark)">
-      <img src="/web/mark-light.svg" alt="ZyperOS" width="127" height="36"></picture>
+      <img src="/web/mark-light.svg" alt="ZyperOS" width="145" height="40"></picture>
       <span class="appname pagename"></span>
     </div>
     <nav id="places" class="places" data-t-aria="side.folders"></nav>
@@ -89,8 +92,8 @@
   <main class="main">
     <header class="head">
       <!-- A phone's: Zyper beside the folder's name, where the sidebar's
-           lockup would be. -->
-      <img class="headzy" src="/web/zyper.svg" alt="" width="28" height="30">
+           lockup would be; the gate's head at a CSS pixel a cell. -->
+      <img class="headzy" src="/web/zyper.svg" alt="" width="30" height="29">
       <nav id="crumbs" class="crumbs" data-t-aria="crumbs"></nav>
       <div id="tools" class="tools">
         <button id="newfolder" type="button" class="btn quiet i i-newfolder" data-t="tool.new_folder"></button>

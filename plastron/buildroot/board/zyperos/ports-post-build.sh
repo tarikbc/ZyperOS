@@ -36,3 +36,20 @@ done
 if [ -e "$TARGET_DIR/bin/bash" ]; then
 	ln -sfn mnt/SDCARD/Roms "$TARGET_DIR/roms"
 fi
+
+# The system's name for PortMaster: OS_NAME=ZyperOS in os-release. Our
+# control.txt (ZyperOS's res/portmaster/control.txt) sources PortMaster's
+# device_info.txt and then says CFW_NAME="ZyperOS", which picks
+# libgl_ZyperOS.txt (gl4es with SDL's window) and mod_ZyperOS.txt. But some
+# port scripts source device_info.txt again after control.txt (Stardew
+# Valley's), and its guess, from os-release, was Buildroot: the port got
+# PortMaster's default gl4es settings (its GBM mode), gl4es found no
+# extensions, and MonoGame stopped with NoSuitableGraphicsDeviceException.
+# device_info.txt reads OS_NAME before NAME, for a system whose NAME is its
+# base's (UnofficialOS, JELOS), so with it the guess is ours too.
+osr="$TARGET_DIR/usr/lib/os-release"
+if [ -e "$TARGET_DIR/bin/bash" ] && [ -f "$osr" ]; then
+	grep -v '^OS_NAME=' "$osr" > "$osr.new" || true
+	echo 'OS_NAME=ZyperOS' >> "$osr.new"
+	mv "$osr.new" "$osr"
+fi

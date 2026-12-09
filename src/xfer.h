@@ -57,6 +57,18 @@ const xfer_root *xfer_root_at(int i);
  * and that is the caller's question, not this one's. */
 bool xfer_resolve(const char *url_path, char *out, size_t outn);
 
+/* AN ABSOLUTE PATH READ BACK FROM THE CARD, not from a URL: is it strictly
+ * inside a root? Every name after the root's is a plain one (no "", ".",
+ * ".."), and its folder, symbolic links followed, is still below the root's
+ * own (realpath, both). False at a root itself, outside every root, and when
+ * its folder is not there.
+ *
+ * For what the server wrote down itself and trusts no more for that: the list
+ * of its part-files (src/hare.c), which is a file on the card like any other.
+ * A path that passes may still be anything there; what it is, is the caller's
+ * question. */
+bool xfer_inside(const char *abs);
+
 /* WHAT A DELETE MAY TAKE, for a folder `abs` that resolved into a root.
  *
  * A file is always the file alone. A folder is one of three, decided here and
@@ -82,8 +94,8 @@ xfer_del xfer_delete_rule(const char *abs, const char **why);
  * directly in ROMs or in Save States (the launcher files a system's states
  * under its folder's name) whose name is a system's. The shelf looks for a
  * system's games there by that name, so the page never moves, renames or
- * deletes it (1.0.6 rc.3, Tarik: "Can we not allow moving console folders in
- * the file transfer portal?"); everything in it moves, renames and deletes as
+ * deletes it (1.0.6 rc.3: the file transfer page no longer moves console
+ * folders); everything in it moves, renames and deletes as
  * before, a person's own folders of games too. Pure. */
 bool xfer_console(const char *abs);
 

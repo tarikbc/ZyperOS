@@ -11,11 +11,10 @@
  *
  * After **hold-band** on a game whose snap plays, with no press, nothing
  * covers it: the band slides down off the screen in **move**, and the
- * name's card goes up off the top with it (2026-11-20, the viewer's: "the
- * top card ... should animate and disappear as well. so we can see the
- * whole image. also the collapsed footer can be nothing"; 2026-11-22, the
- * Video view's too: "make title disappear in video mode like in
- * screenshots and remove the bottom bar"). Any press brings them back in
+ * name's card goes up off the top with it (2026-11-20, the viewer's: the
+ * top card goes away too, so the whole image shows, and the collapsed
+ * footer is nothing; 2026-11-22, the Video view's too: the title goes as
+ * on Screenshots, and the bottom bar too). Any press brings them back in
  * **quick**, and does what it does. A game with no snap shows its card
  * whole above the band, which stays up.
  *

@@ -39,4 +39,15 @@ static const dev_code R36S_KEYS[] = {
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    R36S_STICK_DEAD }, \
 	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, R36S_STICK_DEAD } } }
 
+/* r36s_Gamepad as SDL knows it (devinput.h's dev_sdl_pad): the Pixel 2's
+ * driver, so BUS_HOST, with the vendor, product and version its tree gives
+ * the joypad (joypad-vendor 0x0001, joypad-product 0x1188, joypad-revision
+ * 0x0188, plastron's board/r36s/dts) and the CRC-16 of its name, 8239. SDL
+ * numbers its buttons by their codes: BTN_SOUTH (the B cap) b0, BTN_EAST
+ * (the A cap) b1, NORTH, WEST, the four shoulders, SELECT and START to b9,
+ * then MODE (FN) and the sticks' clicks, THUMBL and THUMBR, so the d-pad
+ * from b13; its A cap is b1. sd/r36s/device.sh exports the same for your
+ * PICO-8's script. */
+#define R36S_SDL_PAD { "19003982010000008811000088010000", "r36s_Gamepad", "8239", 13, 1 }
+
 #endif

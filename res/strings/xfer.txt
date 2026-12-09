@@ -157,6 +157,39 @@ de = Weiter fragen
 ja = 毎回確認する
 it = Continua a chiedere
 
+[xfer.phone_net_heading]
+note = The heading of the question a handheld whose USB port powers whatever is plugged into it, with no question (the R36S), asks on the shelf when a phone on that port turns on its USB tethering (DESIGN.md 11.36): the handheld goes online through the phone. Its question is xfer.phone_net_ask, its answers Cancel and xfer.phone_net_yes. A heading, the action, Title Case in English, never a question.
+en = Use the Phone's Internet
+zh-Hans = 使用手机网络
+es = Usar la internet del celular
+pt-BR = Usar a internet do celular
+fr = Utiliser l'Internet du téléphone
+de = Internet vom Handy nutzen
+ja = スマートフォンのネットを使う
+it = Usa la rete del telefono
+
+[xfer.phone_net_ask]
+note = The question under xfer.phone_net_heading: a phone on the USB cable turned on its USB tethering, so it offers its internet over the cable; the handheld takes it only when the player says so (anything plugged in can say it is a network). "Its internet" is the phone's. Wrapped to the panel.
+en = The phone on the cable is sharing its internet. Go online through it?
+zh-Hans = 线缆上的手机正在共享网络。要通过它上网吗？
+es = El celular del cable está compartiendo su internet. ¿Conectarse a través de él?
+pt-BR = O celular no cabo está compartilhando a internet. Usar a internet dele?
+fr = Le téléphone sur le câble partage son Internet. Se connecter par lui ?
+de = Das Handy am Kabel teilt sein Internet. Darüber online gehen?
+ja = ケーブルのスマートフォンがネットを共有しています。このスマートフォン経由で接続しますか？
+it = Il telefono sul cavo condivide la sua rete. Andare online tramite il telefono?
+
+[xfer.phone_net_yes]
+note = The answer on the right of xfer.phone_net_ask, which takes the phone's internet: the handheld goes online through the phone. Beside Cancel on one line, so short. An action in a button, sentence case outside English.
+en = Go Online
+zh-Hans = 联网
+es = Conectarse
+pt-BR = Conectar
+fr = Se connecter
+de = Online gehen
+ja = 接続する
+it = Vai online
+
 [xfer.usb_offer_heading]
 note = The heading of Zyper's one-time offer (DESIGN.md 11.36): its question is xfer.usb_offer, then xfer.usb_offer_said. A heading, the action: Automatic, sysmenu.usb_auto.
 en = Power Automatically
@@ -846,7 +879,7 @@ ja = 応答できませんでした
 it = impossibile rispondere
 
 [xfer.tile_usb_drive]
-note = A tile of Computer Connected (the question a computer on the USB cable gets): the card becomes a plain flash drive the computer opens with no driver, until it is ejected; ZyperOS steps aside meanwhile. The idea in each language's everyday word for a USB stick, not the English one: Flash Drive, Pen drive (pt-BR), U 盘, Memoria USB, Clé USB, USB-Stick, USBメモリ, Chiavetta USB. Title Case in English.
+note = A tile of Computer Connected (the question a computer on the USB cable gets): the card becomes a plain flash drive the computer opens with no driver, until it is ejected; ZyperOS steps aside meanwhile. The idea in each language's everyday word for a USB stick, not the English one: Flash Drive, Pen drive (pt-BR), U 盘, Memoria USB, Clé USB, USB-Stick, USBメモリ, Chiavetta USB. Title Case in English. Also the word of a button hint, Y, on File Transfer's way in over the cable on a handheld with no such question (the R36S): a capital first.
 en = Flash Drive
 zh-Hans = U 盘
 es = Memoria USB

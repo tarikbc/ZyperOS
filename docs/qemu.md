@@ -245,7 +245,7 @@ It does not stand in for the hardware:
   on a full battery on the cable, for one), nor how its gauge learns a
   battery's capacity.
 - **USB.** No USB controller: no USB gadget (USB File Transfer's address,
-  10.42.0.1, isn't reachable; the file transfer page is on the VM's web port,
+  the handheld's own on the cable, isn't reachable; the file transfer page is on the VM's web port,
   `qemu-run.sh info`), no USB-C DAC, no USB Wi-Fi adapter (no wlan0, so Wi-Fi
   menus show no adapter).
 - **Sound.** QEMU's virtio sound card, not the RK817: the volume works

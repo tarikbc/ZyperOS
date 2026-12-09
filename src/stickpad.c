@@ -5,11 +5,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The axis a held direction is on stays the one while it is at least this
- * share of the other, in percent: pushed exactly corner-ways, a stick does
- * not flip between up and right */
-#define STICK_KEEP_PCT 80
-
 int stickpad_centred(int value, int min, int max, int flat, int *range)
 {
 	const long mid = ((long)min + max) / 2, half = ((long)max - min) / 2;

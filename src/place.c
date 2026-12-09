@@ -64,9 +64,9 @@ void playing_set(app *a)
 }
 
 /* The third line, "off": the power-off was asked for (playing_mark_clean).
- * Only then does the next start go back into the game (2026-11-09: "if
- * zyperos crashes and turns off, turning back on should go to home and not
- * continue the last game"). */
+ * Only then does the next start go back into the game (2026-11-09: after a
+ * crash that turns it off, the next start goes to the home, not back into
+ * the last game). */
 void playing_mark_clean(void)
 {
 	char p[CFG_STR * 2];

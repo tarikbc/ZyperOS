@@ -1,0 +1,144 @@
+From: plastron
+Subject: [PATCH] usb: misc: zyperos-fed: a ZyperOS handheld this port feeds gets
+ its "Fed by a handheld" configuration
+
+Not from upstream. ZyperOS's GKD Pixel 2 offers two configurations, the
+same NCM function in both: the first for a computer, the second ("Fed by a
+handheld", 450 mA) for another ZyperOS handheld whose port feeds it (on
+it the Pixel 2 holds its charger's input to 450 mA, and asks its player
+nothing, as no computer is there).
+
+The USB core's own choice is the first configuration, and switching to the
+second from userspace after it shows the fed handheld the first for a
+moment: enough for it to take the feeding handheld for a computer and ask
+"Computer Connected". So this small USB device driver, as r8152's
+cfgselector does for its vendor mode, chooses the second at the first
+SET_CONFIGURATION: for a device whose manufacturer string is "ZyperOS",
+directly on a root port, with a configuration 2. It matches nothing else, so
+every other device keeps the generic driver; for this one the generic
+driver still does the rest (generic_subclass). Built in (bool): it has no
+device ID table to load a module by, and a device on the port at boot is
+reprobed when it registers.
+---
+--- a/drivers/usb/misc/Kconfig
++++ b/drivers/usb/misc/Kconfig
+@@ -359,3 +359,15 @@
+ 	  during hub start-up configuration stage. It is must to enable this
+ 	  option on AMD Kria KR260 Robotics Starter Kit as this hub is
+ 	  connected to USB-SD converter which mounts the root filesystem.
++
++config USB_ZYPEROS_FED
++	bool "ZyperOS handheld fed by this port: its fed-by-a-handheld configuration"
++	depends on USB=y
++	help
++	  Say Y here on a ZyperOS handheld whose USB port can feed another
++	  one (the Link Cable). A ZyperOS handheld that appears directly on
++	  a root port, with a configuration 2 ("Fed by a handheld"), gets that
++	  configuration at its first SET_CONFIGURATION instead of the first,
++	  which is a computer's: it then holds its charger's input to the
++	  stock 450 mA and asks its player nothing, as no computer is there.
++	  Every other device is left to the generic driver.
+--- a/drivers/usb/misc/Makefile
++++ b/drivers/usb/misc/Makefile
+@@ -35,3 +35,4 @@
+ obj-$(CONFIG_USB_LINK_LAYER_TEST)	+= lvstest.o
+ obj-$(CONFIG_BRCM_USB_PINMAP)		+= brcmstb-usb-pinmap.o
+ obj-$(CONFIG_USB_ONBOARD_DEV)		+= onboard_usb_dev.o
++obj-$(CONFIG_USB_ZYPEROS_FED)		+= zyperos-fed.o
+--- /dev/null
++++ b/drivers/usb/misc/zyperos-fed.c
+@@ -0,0 +1,94 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * A ZyperOS handheld fed by this port: its "Fed by a handheld"
++ * configuration, set at its first SET_CONFIGURATION.
++ *
++ * ZyperOS's GKD Pixel 2 offers two configurations, the same NCM network in
++ * both: the first for a computer, the second ("Fed by a handheld", 450 mA)
++ * for another ZyperOS handheld whose port feeds it. On the second it holds
++ * its charger's input to the stock 450 mA (1.5 A drawn from the
++ * feeding handheld's battery restarted it on its RK817's undervoltage
++ * reset) and asks its player nothing, as no computer is there. The kernel's
++ * own choice is the first configuration, and a switch to the second after
++ * it (from userspace) shows the fed one a computer for a moment, enough for
++ * it to ask "Computer Connected". So this device driver chooses the second
++ * itself, as r8152's cfgselector chooses its vendor mode: for a device
++ * whose manufacturer is "ZyperOS", directly on a root port (behind a hub,
++ * the hub's own supply would feed it) and with a configuration 2. Every
++ * other device is left to the generic driver, which also does the rest for
++ * this one (generic_subclass).
++ */
++#include <linux/errno.h>
++#include <linux/module.h>
++#include <linux/string.h>
++#include <linux/usb.h>
++
++/* S40usbgadget's c.2 on the Pixel 2, usbrole's UR_FED_CONFIG */
++#define ZYPEROS_FED_CONFIG	2
++#define ZYPEROS_FED_MAX		8	/* the USB core keeps 8 configurations at most */
++
++/* zyperos_fed_pick: the device's manufacturer string, whether it is on a
++ * root port, and its configurations' bConfigurationValues; the one to set,
++ * or -ENODEV to leave the choice to the USB core. (tools/usbfed-check.sh
++ * runs this function on its own, from "zyperos_fed_pick:" to its end.) */
++static int zyperos_fed_pick(const char *manufacturer, bool root_port,
++			    const u8 *values, int n)
++{
++	int i;
++
++	if (!manufacturer || strcmp(manufacturer, "ZyperOS") || !root_port)
++		return -ENODEV;
++	for (i = 0; i < n; i++)
++		if (values[i] == ZYPEROS_FED_CONFIG)
++			return ZYPEROS_FED_CONFIG;
++	return -ENODEV;
++}
++/* zyperos_fed_pick: end */
++
++static int zyperos_fed_config(struct usb_device *udev)
++{
++	u8 values[ZYPEROS_FED_MAX];
++	int i, n = min_t(int, udev->descriptor.bNumConfigurations, ZYPEROS_FED_MAX);
++
++	if (!udev->config)
++		return -ENODEV;
++	for (i = 0; i < n; i++)
++		values[i] = udev->config[i].desc.bConfigurationValue;
++	return zyperos_fed_pick(udev->manufacturer,
++				udev->parent && !udev->parent->parent, values, n);
++}
++
++/* Only such a handheld: the generic driver gives way to a driver that
++ * matches (usb_generic_driver_match) */
++static bool zyperos_fed_match(struct usb_device *udev)
++{
++	return zyperos_fed_config(udev) > 0;
++}
++
++static int zyperos_fed_choose(struct usb_device *udev)
++{
++	int config = zyperos_fed_config(udev);
++
++	if (config > 0)
++		dev_info(&udev->dev,
++			 "a ZyperOS handheld this port feeds: configuration %d, fed by a handheld\n",
++			 config);
++	return config;
++}
++
++static struct usb_device_driver zyperos_fed_driver = {
++	.name = "zyperos-fed",
++	.match = zyperos_fed_match,
++	.choose_configuration = zyperos_fed_choose,
++	.generic_subclass = 1,
++	.supports_autosuspend = 1,
++};
++
++static int __init zyperos_fed_init(void)
++{
++	return usb_register_device_driver(&zyperos_fed_driver, THIS_MODULE);
++}
++module_init(zyperos_fed_init);
++
++MODULE_DESCRIPTION("A ZyperOS handheld fed by this port: its fed-by-a-handheld configuration");
++MODULE_LICENSE("GPL");

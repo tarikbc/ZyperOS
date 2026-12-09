@@ -7,7 +7,7 @@
  * screen waits (the rest in **text-dim**, the hold in **accent-ink**), and
  * the stick's push as an **accent-ink** dot in a **surface** ring. Try It's
  * gauge has the run line instead: a **track** band from it to the ring, the
- * line in **text-dim**. Drawn from triangles each frame (SDL_RenderGeometry),
+ * line in **text-dim**, and the marks of the four ways alone. Drawn from triangles each frame (SDL_RenderGeometry),
  * like the tutorial's stage; nothing kept. Part of the design system
  * (src/ds/, DESIGN.md "Where each part lives"). */
 #ifndef ZYPEROS_DS_GAUGE_H
@@ -46,6 +46,7 @@ typedef struct {
 	 * outline's part of each way and its mark on the ring in accent-ink */
 	const bool  *steady;
 	bool         marks;         /* the eight ways' marks on the ring */
+	bool         four;          /* ...only up, down, left and right's */
 	float        px, py;        /* the push, of full scale (+ right, down) */
 	bool         dot;           /* draw it */
 	float        wait;          /* the wait's ring, 0 to 1 (0 none) */

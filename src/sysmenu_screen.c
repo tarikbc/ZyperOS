@@ -1414,7 +1414,7 @@ static void time_of_day(int m, char *out, size_t n)
  * display has a table (plat_night_here). night_keep saves a change and puts
  * it on the display at once, with one frame's blink as every table change;
  * Night Warmth's list shows the warmth under its cursor on the whole screen,
- * as the Look list does, and B puts back what was set. Tarik's move,
+ * as the Look list does, and B puts back what was set. My move,
  * approved on the sheet 2026-11-16. */
 #define NM_STEP NIGHT_HOURS_STEP
 
@@ -1512,8 +1512,8 @@ int night_row_widest(menu_row *out)
 	return 1;
 }
 
-/* MENU > Display > Night Mode's page (DESIGN.md 11.42; Tarik's for 1.0.6,
- * "the night mode settings all in the night mode row"): Night Mode, Night
+/* MENU > Display > Night Mode's page (DESIGN.md 11.42; my call for 1.0.6:
+ * all of Night Mode's settings in Night Mode's row): Night Mode, Night
  * Warmth, Night From and Until on one page, as Screen Colors has its own.
  * Each is an option row (DESIGN.md 9): A opens its list, Left and Right
  * step it, and a change is kept and on the display at once. Night Warmth's
@@ -1640,7 +1640,7 @@ enum { SC_LOOK, SC_TEMP, SC_TINT, SC_CONTRAST, SC_SAT, SC_GAMMA, SC_ROWS };
 
 /* The looks, by their place in the list and on Left and Right; the values in
  * platform.h's order: temp, tint, contrast, saturation, gamma (the ranges
- * sheet Tarik approved, 2026-11-16) */
+ * sheet I approved, 2026-11-16) */
 typedef struct { int name, note; screen_colors c; } sc_look_def;
 static const sc_look_def SC_LOOKS[] = {
 	{ S_SCREEN_STANDARD, S_SCREEN_STANDARD_NOTE, {  0, 0,  0,  0,  0 } },

@@ -42,9 +42,9 @@
  * it the cover, the old one kept as Before, which A puts back. Under a rule
  * the game's video snap, its picture playing muted while a row of it has the
  * cursor: Watch it with its sound, Download or Replace it, Delete it.
- * *(2026-11-09: "Currently I just see 'Trocar capa' which is confusing. I
- * don't know what it is changing to, I can't pick, and I don't know what
- * goes on with the video preview." My picks in the Cover and Video lab,
+ * *(2026-11-09: until then it was only 'Trocar capa', which did not say
+ * what the cover changed to, let no one pick, and said nothing of the
+ * video preview. My picks in the Cover and Video lab,
  * the same day.)*
  *
  * What the sources offer comes from src/mediafetch.h, a step a frame; the
@@ -340,8 +340,8 @@ static void media_build(media_view *v, unsigned now)
 	}
 	/* Download (Replace, with a video) only when there is one to fetch or
 	 * one coming; otherwise the empty tile and a line where the rows would
-	 * be say why (2026-11-09: "always have the Baixar button, even if no
-	 * wifi or no videos found") */
+	 * be say why (2026-11-09: the Download button always there, even with
+	 * no Wi-Fi or no video found) */
 	p->vid_note = NULL;
 	if (st->video_coming || (!offline && st->video_offer)) {
 		const char *val = NULL;
@@ -652,7 +652,7 @@ void media_screen(app *a, int owner, const game_entry *g)
 	/* A way out (net_internet: Wi-Fi, or a phone's tethering), not merely an
 	 * interface up: on a Pixel 2 with no adapter the USB cable's network is
 	 * up and leads nowhere, and a page that asked anyway said "Nothing
-	 * found." (2026-11-09, from Tarik's Pixel 2). mf_unreachable catches
+	 * found." (2026-11-09, from my Pixel 2). mf_unreachable catches
 	 * what this misses. */
 	v->net = net_online() && net_internet(NULL);
 	/* The one async slot, which an account answer may still hold */

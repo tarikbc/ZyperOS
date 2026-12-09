@@ -6,5 +6,13 @@ set -eu
 BOARD_DIR=$(dirname "$0")
 
 cp "$BOARD_DIR/bootloader/u-boot-px2.bin" "$BINARIES_DIR/"
+# The kernel LZ4-compressed too, 7.1 MB for 13.8, which slot a gets as a/Image
+# (genimage.cfg) and the system pack as boot/lz4/Image (zyperos.flavor's
+# SYSTEM_BOOT_LZ4). U-Boot reads the card at about 22 MB/s, and its
+# patches/0007 unpack the kernel in 0.13 s: U-Boot's part of the start is
+# 0.17 s shorter. The Brick's own command (board/brick/post-image.sh),
+# whose frames U-Boot's booti unpacks. host-lz4 is built for the root's LZ4
+# squashfs (px2_defconfig)
+"$HOST_DIR/bin/lz4" -9 -f -q --no-frame-crc "$BINARIES_DIR/Image" "$BINARIES_DIR/Image.lz4"
 # boot.scr, bootstate.txt, genimage, and root B as partition 4
 sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/post-image-slots.sh" "$BOARD_DIR"

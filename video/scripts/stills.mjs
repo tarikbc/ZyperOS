@@ -38,10 +38,12 @@ if (!frames.length) {
   }
 }
 const serveUrl = await bundle({ entryPoint: path.join(root, "src/index.ts") });
-const composition = await selectComposition({ serveUrl, id: comp });
+// STILLS_PROPS: input props as JSON (the TrimUI video's {"draft":true} before all its takes exist)
+const inputProps = JSON.parse(process.env.STILLS_PROPS ?? "{}");
+const composition = await selectComposition({ serveUrl, id: comp, inputProps });
 for (const frame of frames) {
   const file = path.join(out, `${String(frame).padStart(4, "0")}.jpeg`);
-  await renderStill({ serveUrl, composition, frame, output: file, imageFormat: "jpeg", jpegQuality: 85 });
+  await renderStill({ serveUrl, composition, inputProps, frame, output: file, imageFormat: "jpeg", jpegQuality: 85 });
   process.stdout.write(`${frame} `);
 }
 console.log();

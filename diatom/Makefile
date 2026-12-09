@@ -119,7 +119,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-border-e2e check-pace check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-hotkeys check-coreend check-rtc check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-border-e2e check-pace check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-coreend check-rtc check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -160,7 +160,7 @@ $(CHEEVOS_TEST): test/cheevos_test.c src/cheevos.c $(RC_OBJ)
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
 	      -Iinclude -Isrc -I$(RC_DIR)/include -DRC_DISABLE_LUA \
-	      -o $@ test/cheevos_test.c src/cheevos.c $(RC_OBJ)
+	      -o $@ test/cheevos_test.c src/cheevos.c $(RC_OBJ) -lm
 
 # Two screens in one frame (src/screens.h): the DS layouts' rects on the GKD
 # Pixel 2's 640x480, the preview they compose, and the stylus - every one of
@@ -467,6 +467,16 @@ check-resident:
 	$(FRESH_IF_BUILT)
 	@python3 test/resident.py
 .PHONY: check-resident
+
+# The cores mapped ahead are the ones PREMAP names (core.c's
+# diatom_core_premap): the launcher's home's, not the folder's every core;
+# one it did not name opens at its RUN, and a later PREMAP maps what its list
+# adds in the same Diatom. On check-stateplane's terms: the stub core, a few
+# seconds, skipped unbuilt.
+check-premap:
+	$(FRESH_IF_BUILT)
+	@python3 test/premap.py
+.PHONY: check-premap
 
 # What Diatom runs now (src/now.h): the file there exactly while a game is
 # loaded, and its counters written again only while a tool asks. On

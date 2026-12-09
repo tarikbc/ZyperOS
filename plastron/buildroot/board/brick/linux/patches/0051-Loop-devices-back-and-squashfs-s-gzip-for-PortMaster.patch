@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] Loop devices back in brick_defconfig, and squashfs's gzip,
+ for PortMaster's runtimes. A port that needs one (Mono, Godot, Solarus,
+ Westonpack...) mounts PortMaster/libs/<runtime>.squashfs, a file on the
+ card, so through a loop device, which BusyBox's mount sets up by itself.
+ 0019 took the loop driver out with the RAM disks while the Brick ran no
+ ports, and nothing put it back when ports came to it (2026-11-29): every
+ runtime's mount failed, "mount: can't setup loop device: No such device or
+ address", and the port stopped where it runs the runtime ("solarus-1.6.5:
+ command not found", Ocean's Heart on a Smart Pro with 1.1.1-rc.11). With
+ the driver back the mount would still fail: 0033 left squashfs with LZ4
+ alone, for the root, and Westonpack's runtime (weston_pkg_0.2) is gzip,
+ mksquashfs's default (compression 1 in its superblock). TrimUI's own
+ settings (0008) have both, zlib by the kernel's default, and so do the
+ Pixel 2's and the R36S's kernels (board/px2/linux.config). The kernel's 8
+ loop devices and /dev/loop-control are made at boot; zlib's inflate was
+ in already, for the initramfs. About 11 KB of the LZ4 Image the boot
+ reads (loop.o is 17 KB, squashfs's zlib wrapper 1.4 KB)
+
+---
+ arch/arm64/configs/brick_defconfig | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/configs/brick_defconfig b/arch/arm64/configs/brick_defconfig
+index 0c629d5..7aad348 100644
+--- a/arch/arm64/configs/brick_defconfig
++++ b/arch/arm64/configs/brick_defconfig
+@@ -96,6 +96,7 @@ CONFIG_DEVTMPFS=y
+ CONFIG_DEVTMPFS_MOUNT=y
+ CONFIG_DMA_CMA=y
+ CONFIG_SUNXI_NSI=y
++CONFIG_BLK_DEV_LOOP=y
+ CONFIG_SUNXI_RFKILL=y
+ CONFIG_NETDEVICES=y
+ CONFIG_TUN=y
+@@ -261,7 +262,7 @@ CONFIG_TMPFS=y
+ CONFIG_TMPFS_POSIX_ACL=y
+ CONFIG_SQUASHFS=y
+ CONFIG_SQUASHFS_DECOMP_MULTI_PERCPU=y
+-# CONFIG_SQUASHFS_ZLIB is not set
++CONFIG_SQUASHFS_ZLIB=y
+ CONFIG_SQUASHFS_LZ4=y
+ CONFIG_PSTORE=y
+ # CONFIG_PSTORE_DEFLATE_COMPRESS is not set

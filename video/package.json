@@ -13,7 +13,9 @@
     "stills:106": "STILLS_COMP=Release106 STILLS_TIMELINE=src/v106/timeline.ts STILLS_MUSIC=src/v106/music.ts STILLS_OUT=out/v106 node scripts/stills.mjs",
     "stills:110": "STILLS_COMP=Release110 STILLS_TIMELINE=src/v110/timeline.ts STILLS_MUSIC=src/v110/music.ts STILLS_OUT=out/v110 node scripts/stills.mjs",
     "stills:brick-intro": "STILLS_COMP=BrickIntro STILLS_TIMELINE=src/brick-intro/timeline.ts STILLS_MUSIC=src/v110/music.ts STILLS_OUT=out/brick-intro node scripts/stills.mjs",
-    "stills:reddit110": "STILLS_COMP=Reddit110 STILLS_TIMELINE=src/reddit110/timeline.ts STILLS_MUSIC=src/reddit110/music.ts STILLS_OUT=out/reddit110 node scripts/stills.mjs"
+    "stills:reddit110": "STILLS_COMP=Reddit110 STILLS_TIMELINE=src/reddit110/timeline.ts STILLS_MUSIC=src/reddit110/music.ts STILLS_OUT=out/reddit110 node scripts/stills.mjs",
+    "stills:r36": "STILLS_COMP=R36Launch STILLS_TIMELINE=src/r36s/timeline.ts STILLS_MUSIC=src/r36s/music.ts STILLS_OUT=out/r36s node scripts/stills.mjs",
+    "stills:tu": "STILLS_COMP=TrimUILaunch STILLS_TIMELINE=src/trimui/timeline.ts STILLS_MUSIC=src/trimui/music.ts STILLS_OUT=out/trimui node scripts/stills.mjs"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.529",

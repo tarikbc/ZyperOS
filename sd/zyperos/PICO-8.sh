@@ -15,7 +15,7 @@
 # Where it keeps things, with -home: its settings (config.txt, which it writes
 # on its way out), Splore's carts (bbs/), favourites and its log, in
 # Saves/PICO-8. A cart's own saves (cartdata) are one set for both players
-# (Tarik's pick, 2026-11-19): fake08's Saves/cdata, bound over its cdata/ for
+# (my pick, 2026-11-19): fake08's Saves/cdata, bound over its cdata/ for
 # the run (launch.sh's port_unmount takes the bind off after). Its root, where
 # its own file list looks, is the PICO-8 shelf's folder.
 #
@@ -81,8 +81,9 @@ NEG_OK=1
 
 # The window PICO-8 gets: the panel, landscape, as SDL turns a portrait panel
 # (launch.sh). As the handheld's device.sh says it (ZYPEROS_PANEL, the
-# Brick's: its framebuffer is no DRM display), else the first mode of the DRM
-# display, else 640 x 480
+# Brick's and the Smart Pro's: a framebuffer is no DRM display; the Smart
+# Pro's kernel turns its 1280 x 720 onto the panel), else the first mode of
+# the DRM display, else 640 x 480
 W=640 H=480
 case ${ZYPEROS_PANEL:-} in
 [0-9]*x[0-9]*) W=${ZYPEROS_PANEL%%x*} H=${ZYPEROS_PANEL#*x} ;;
@@ -143,8 +144,12 @@ export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-kmsdrm}"
 # is the handheld's, as its device.sh exports it: ZYPEROS_SDL_PAD, its GUID
 # and name as SDL knows them, ZYPEROS_SDL_PAD_CRC, the name's checksum, and
 # ZYPEROS_SDL_PAD_DPAD, SDL's number for the d-pad's up, the four in a row
-# (the Brick's pad has MENU and two front keys before them). Without them,
-# no line for the joypad: SDL's own mapping, O and X as it lays them.
+# (the Brick's pad has MENU and two front keys before them), and
+# ZYPEROS_SDL_PAD_A, SDL's number for the A cap: 0 unset, as on the Pixel 2
+# and the Brick, whose A cap sends BTN_SOUTH; 1 on the R36S, whose A cap
+# sends BTN_EAST and its B cap BTN_SOUTH, so O is b0 there, still the B cap.
+# Without them, no line for the joypad: SDL's own mapping, O and X as it
+# lays them.
 #
 # And the player's buttons over that (DESIGN.md 11.45, src/p8pad.h): the
 # launcher turns the PICO-8 shelf's remap rows for this cart into the same
@@ -157,9 +162,11 @@ export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-kmsdrm}"
 # changed
 JOY=${ZYPEROS_SDL_PAD:-}
 VPAD="06000000595a00000900000001000000,ZyperOS pad for PICO-8,"
-# The body for a pad whose d-pad starts at SDL's button $1
+case ${ZYPEROS_SDL_PAD_A:-0} in 1) PAD_A=1 ;; *) PAD_A=0 ;; esac
+# The body for a pad whose d-pad starts at SDL's button $1, its A cap SDL's
+# button PAD_A: O (SDL's a) on the B cap, X (b) on the A cap
 body() {
-	echo "a:b1,b:b0,x:b2,y:b3,back:b8,start:b9,leftshoulder:b4,rightshoulder:b5,dpup:b$1,dpdown:b$(($1 + 1)),dpleft:b$(($1 + 2)),dpright:b$(($1 + 3)),lefttrigger:b6,righttrigger:b7,"
+	echo "a:b$((1 - PAD_A)),b:b$PAD_A,x:b2,y:b3,back:b8,start:b9,leftshoulder:b4,rightshoulder:b5,dpup:b$1,dpdown:b$(($1 + 1)),dpleft:b$(($1 + 2)),dpright:b$(($1 + 3)),lefttrigger:b6,righttrigger:b7,"
 }
 PAD=
 case ${ZYPEROS_SDL_PAD_DPAD:-} in

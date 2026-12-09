@@ -74,8 +74,8 @@ static SDL_Texture *demo_tex(SDL_Renderer *r, const char *path)
 	 * Pixel 2's SDL (2.32, GLES2) draws an RGB888 texture into the screen's
 	 * target with alpha 0, which the panel's copy of the screen then blends
 	 * over black - the picture came out black there, never on a computer,
-	 * whose SDL writes 255 (2026-11-19, on the 1.1.0 test build: "Shaders
-	 * preview box is not working. It's rendering black") */
+	 * whose SDL writes 255 (2026-11-19, on the 1.1.0 test build: the Shader
+	 * preview box drew black) */
 	c = SDL_ConvertSurfaceFormat(s, PLAT_TARGET_FORMAT, 0);
 	SDL_FreeSurface(s);
 	if (!c) return NULL;

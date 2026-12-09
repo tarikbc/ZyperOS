@@ -82,8 +82,8 @@ uis_cue uisound_step(uis_steps *st, bool moved, bool repeat);
  * codec's "default" for the speaker and the jack, the DAC's mixed device, and
  * a Bluetooth headset's own PCM while the launcher holds it (`headset_ours`:
  * its A2DP stream is one program's at a time, src/audioout.h's
- * aout_headset_holder). While a game or MP4 holds it, NULL: nowhere. Tarik,
- * 2026-11-30: "let's have sounds on bluetooth. delay is negligible". */
+ * aout_headset_holder). While a game or MP4 holds it, NULL: nowhere. Since
+ * 2026-11-30 sounds play on Bluetooth too: the delay is negligible. */
 const char *uisound_device(const aout_state *s, bool headset_ours);
 
 /* Which sides carry them, for Audio Channels: mono on one side plays them on

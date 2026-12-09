@@ -17,6 +17,7 @@ static const char *g_bus = "/sys/bus/usb/devices";
 static const char *g_role = "/sys/class/usb_role";
 static const char *g_udc = "/sys/class/udc";
 static bool g_held;
+static bool g_hand;     /* the next let-go hands the hold on (usbport_hand_over) */
 
 void usbport_set_dirs(const char *run_dir, const char *bus_dir, const char *role_dir,
                       const char *udc_dir)
@@ -63,9 +64,9 @@ static bool first_file(const char *dir, const char *name, char *out, size_t n)
 	return got;
 }
 
-/* The request, whole: written beside and renamed, root's alone as usbrole
- * wants it (a regular file, a few bytes) */
-static bool request_write(void)
+/* The request for process `pid`, whole: written beside and renamed, root's
+ * alone as usbrole wants it (a regular file, a few bytes) */
+static bool request_write(pid_t pid)
 {
 	char path[300], tmp[310], text[24];
 	int fd, n;
@@ -73,7 +74,7 @@ static bool request_write(void)
 
 	snprintf(path, sizeof path, "%s/device", g_run);
 	snprintf(tmp, sizeof tmp, "%s.new", path);
-	n = snprintf(text, sizeof text, "%ld\n", (long)getpid());
+	n = snprintf(text, sizeof text, "%ld\n", (long)pid);
 	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
 	if (fd < 0) return false;
 	ok = write(fd, text, (size_t)n) == n;
@@ -113,7 +114,7 @@ void usbport_hold(bool on)
 	if (on) {
 		unsigned took = 0;
 
-		if (!request_write()) {
+		if (!request_write(getpid())) {
 			fprintf(stderr, "usb: the port held for a computer, and the request for usbrole could not be written\n");
 			return;
 		}
@@ -122,10 +123,32 @@ void usbport_hold(bool on)
 		else
 			fprintf(stderr, "usb: the port held for a computer, but no device role in %u ms: "
 			        "the link asked for anyway (its pull-up waits for the device role)\n", took);
+	} else if (g_hand) {
+		pid_t to = getppid();
+
+		g_hand = false;
+		if (request_write(to)) {
+			fprintf(stderr, "usb: the port handed on to %ld (Flash Drive): a device still, until it lets go\n",
+			        (long)to);
+			return;
+		}
+		unlink(path);
+		fprintf(stderr, "usb: the port could not be handed on: let go, a host again once no computer's "
+		        "session is on it\n");
 	} else {
 		unlink(path);
 		fprintf(stderr, "usb: the port let go: a host again, its 5 V on, once no computer's session is on it\n");
 	}
+}
+
+void usbport_hand_over(void)
+{
+	if (plat_usb_port()->host_default && g_held) g_hand = true;
+}
+
+bool usbport_drive_key(bool drive, bool cable, bool met, bool configured)
+{
+	return plat_usb_port()->host_default && drive && cable && !met && configured;
 }
 
 bool usbport_held(void)
@@ -138,7 +161,7 @@ bool usbport_reset(void)
 	char path[300], tmp[310];
 	bool was;
 
-	g_held = false;
+	g_held = g_hand = false;
 	if (!plat_usb_port()->host_default) return false;
 	snprintf(path, sizeof path, "%s/device", g_run);
 	snprintf(tmp, sizeof tmp, "%s.new", path);

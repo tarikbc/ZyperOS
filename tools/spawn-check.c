@@ -86,7 +86,10 @@ static long parent_of(long pid)
 
 int main(void)
 {
-	char dir[] = "/tmp/spawn-check.XXXXXX", path[PATH_MAX], line[PATH_MAX], want[PATH_MAX];
+	char dir[] = "/tmp/spawn-check.XXXXXX", line[PATH_MAX], want[PATH_MAX];
+	/* dir and "/out" exactly, so gcc knows the script below always fits
+	 * (-Wformat-truncation, an error under -Werror on Linux) */
+	char path[sizeof dir + sizeof "/out" - 1];
 	char script[PATH_MAX * 2];
 	long pid;
 	int st, kept;

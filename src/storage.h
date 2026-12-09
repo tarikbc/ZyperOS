@@ -164,9 +164,8 @@ unsigned long long st_delete_media(const st_paths *p, st_media_kind k, const cha
 /* The root folder of a kind under the card: "Music", "Videos", "Audiobooks" */
 const char *st_media_root(st_media_kind k);
 
-/* A Storage list's order, which X steps through (2026-11-08: "can we have
- * like press X to change sorting? sort by size, by alphabetic, by last
- * played"). Size is the largest first; A to Z by name, case not counting;
+/* A Storage list's order, which X steps through (2026-11-08: X changes
+ * the order: by size, A to Z or last played). Size is the largest first; A to Z by name, case not counting;
  * Last Played the newest first, then what was never played (or cannot say:
  * MP4 keeps no record of what was played) by size. Every order falls back
  * to the others and at last to the row's place, so a list never reshuffles

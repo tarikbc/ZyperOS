@@ -76,7 +76,7 @@ int main(void)
 	   "Sharp Pixels, Zoomed covers a known picture too");
 	ck(!border_room(NULL, 160, 144, 0, 640, 480) && !border_room("integer", 160, 144, 0, 0, 0), "no mode, no surface");
 
-	/* The frames in every display mode (Tarik's 1.1.0 test run: a card left
+	/* The frames in every display mode (my 1.1.0 test run: a card left
 	 * at Full Screen, the mode a system starts in, showed no Border row and
 	 * so no frame): Blur and Your Own only with room, the frames without */
 	{

@@ -20,7 +20,7 @@
 #define PORT_RETURN  "/tmp/zyperos_port_return"
 
 enum { PM_SHOT_RUNNING = 1, PM_SHOT_NONET = 2, PM_SHOT_NOPYTHON = 4, PM_SHOT_INSTALLED = 8,
-       PM_SHOT_REPAIR = 16, PM_SHOT_FAILED = 32 };
+       PM_SHOT_REPAIR = 16, PM_SHOT_FAILED = 32, PM_SHOT_CARD = 64 };
 
 /* What main.c uses of it; each is described where it is defined */
 extern int g_pm_shot;
@@ -52,5 +52,11 @@ void p8_keys_save(const system_cfg *s, const char *file, const char *shots);
  * PORT_KEYS_FILE for portkeys, its one line */
 void port_shots_save(const char *shots);
 void p8_pad_save(const system_cfg *s, const char *file);
+/* What p8_pad_save writes, into `text` of `n` (P8_PAD_TEXT holds it): the
+ * pad's lines with the buttons and Left Stick as D-pad in force. False,
+ * `text` "", where there is no line to write. The in-game menu over the
+ * cart compares it as it opens and ends (src/ingame_screen.c). */
+#define P8_PAD_TEXT 1220
+bool p8_pad_text(const system_cfg *s, const char *file, char *text, size_t n);
 
 #endif

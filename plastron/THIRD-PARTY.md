@@ -173,7 +173,11 @@ Diatom's.
   - **XRadio's** firmware for the XR829 Wi-Fi and Bluetooth chip, with no
     license stated.
 
-  Both as Creality's Sonic Pad SDK has them.
+  Both as Creality's Sonic Pad SDK has them, but for the XR829's Wi-Fi
+  firmware itself (`fw_xr829.bin`): the one **TrimUI's** own firmware runs,
+  XR_C09.08.52.73, the bytes of its 1.1.1, as Knulli carries them
+  (https://github.com/knulli-cfw/knulli-linux at 7dabcbb,
+  `board/allwinner/a133/fsoverlay/lib/firmware`).
 
 ## R36S (a start, no image yet)
 

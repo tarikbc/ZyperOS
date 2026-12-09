@@ -13,9 +13,8 @@
  * screen, as A on its card would; any other button goes back to the shelf as
  * it was.
  *
- * *(A request, 2026-11-12: "a screensaver that plays videos from random
- * games in the collection; if you press Start on one of the videos, that game
- * boots".)*
+ * *(2026-11-12: a screensaver of random games' videos from the
+ * collection, where Start on one boots that game.)*
  *
  * This file is the policy, with no SDL and no device, so tools/saver-check.c
  * holds it: when it starts and what keeps it from starting, when it ends on

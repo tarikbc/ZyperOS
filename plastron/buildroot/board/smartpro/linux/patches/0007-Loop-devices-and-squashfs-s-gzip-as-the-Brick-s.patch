@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] Loop devices and squashfs's gzip, as the Brick's has them.
+ board/brick/linux/patches/0051 put both back in brick_defconfig, for
+ PortMaster's runtimes, which a port mounts from a squashfs file on the card
+ through a loop device: without them Ocean's Heart stopped on a Smart Pro
+ with 1.1.1-rc.11 ("mount: can't setup loop device: No such device or
+ address", then "solarus-1.6.5: command not found"). smartpro_defconfig
+ (0001 here) is a copy made after the Brick's trim took them out. The same
+ change, here. About 11 KB of the LZ4 Image the boot reads
+
+---
+ arch/arm64/configs/smartpro_defconfig | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/configs/smartpro_defconfig b/arch/arm64/configs/smartpro_defconfig
+index ad6ba5a..1731855 100644
+--- a/arch/arm64/configs/smartpro_defconfig
++++ b/arch/arm64/configs/smartpro_defconfig
+@@ -96,6 +96,7 @@ CONFIG_DEVTMPFS=y
+ CONFIG_DEVTMPFS_MOUNT=y
+ CONFIG_DMA_CMA=y
+ CONFIG_SUNXI_NSI=y
++CONFIG_BLK_DEV_LOOP=y
+ CONFIG_SUNXI_RFKILL=y
+ CONFIG_NETDEVICES=y
+ CONFIG_TUN=y
+@@ -266,7 +267,7 @@ CONFIG_TMPFS=y
+ CONFIG_TMPFS_POSIX_ACL=y
+ CONFIG_SQUASHFS=y
+ CONFIG_SQUASHFS_DECOMP_MULTI_PERCPU=y
+-# CONFIG_SQUASHFS_ZLIB is not set
++CONFIG_SQUASHFS_ZLIB=y
+ CONFIG_SQUASHFS_LZ4=y
+ CONFIG_PSTORE=y
+ # CONFIG_PSTORE_DEFLATE_COMPRESS is not set

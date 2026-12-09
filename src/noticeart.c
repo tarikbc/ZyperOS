@@ -3,8 +3,7 @@
 #include "noticeart.h"
 
 #include "blur.h"
-#include "zyperplace.h"
-#include "zypermark.h"
+#include "zyper.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -97,141 +96,97 @@ SDL_Surface *noticeart_plain(int size, const ds_theme *t, bool locked)
 
 /* ---- Zyper --------------------------------------------------------------- */
 
-/* A triangle's inside, at the centers of the samples of a hi-res buffer.
- * Painted in the table's order, so what is drawn later covers what is
- * drawn before it, as SDL_RenderGeometry paints him in the menus. */
-static void fill_tri(uint32_t *buf, int w, int h, const float *p, uint32_t col)
+/* The rows and columns of a frame that hold any of him, the cell round him
+ * too */
+static void extent(const zy_frame *f, int *x0, int *y0, int *x1, int *y1)
 {
-	float minx = fminf(p[0], fminf(p[2], p[4])), maxx = fmaxf(p[0], fmaxf(p[2], p[4]));
-	float miny = fminf(p[1], fminf(p[3], p[5])), maxy = fmaxf(p[1], fmaxf(p[3], p[5]));
-	int x0 = (int)floorf(minx), x1 = (int)ceilf(maxx);
-	int y0 = (int)floorf(miny), y1 = (int)ceilf(maxy);
 	int x, y;
 
-	if (x0 < 0) x0 = 0;
-	if (y0 < 0) y0 = 0;
-	if (x1 > w - 1) x1 = w - 1;
-	if (y1 > h - 1) y1 = h - 1;
-	for (y = y0; y <= y1; y++) {
-		float py = y + 0.5f;
-
-		for (x = x0; x <= x1; x++) {
-			float px = x + 0.5f;
-			float e0 = (p[2] - p[0]) * (py - p[1]) - (p[3] - p[1]) * (px - p[0]);
-			float e1 = (p[4] - p[2]) * (py - p[3]) - (p[5] - p[3]) * (px - p[2]);
-			float e2 = (p[0] - p[4]) * (py - p[5]) - (p[1] - p[5]) * (px - p[4]);
-
-			if ((e0 >= 0.0f && e1 >= 0.0f && e2 >= 0.0f) ||
-			    (e0 <= 0.0f && e1 <= 0.0f && e2 <= 0.0f))
-				buf[(size_t)y * w + x] = col;
-		}
-	}
+	*x0 = f->w; *y0 = f->h; *x1 = -1; *y1 = -1;
+	for (y = 0; y < f->h; y++)
+		for (x = 0; x < f->w; x++)
+			if (f->c[y][x]) {
+				if (x < *x0) *x0 = x;
+				if (x > *x1) *x1 = x;
+				if (y < *y0) *y0 = y;
+				if (y > *y1) *y1 = y;
+			}
 }
-
-/* Samples to a side of a pixel: the hi-res buffer is drawn at this times
- * the size and averaged down, which is what keeps an edge two triangles
- * share from showing as a seam, as filling each with a coverage would */
-#define Z_SS 4
 
 SDL_Surface *noticeart_zyper(int h, bool shadow, const ds_theme *t, int *pad)
 {
-	const zr_pose pose = { ZYPER_TILT_DEG, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f };
-	float xy[ZYPER_NVERT * 2], xy1[ZYPER_NVERT * 2];
-	float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+	static zy_frame f;
+	const zy_look o = zy_rest();
 	blur_shadow bs = { 0 };
 	SDL_Surface *s = NULL;
-	uint32_t *hi = NULL;
 	float *sh = NULL, *line = NULL;
-	int i, x, y, zw, zh, m = 0, sw, sht;
+	int n, cpx, x, y, x0, y0, x1, y1, zw, zh, m = 0, sw, sht;
 
 	if (pad) *pad = 0;
 	if (h <= 0) return NULL;
-	/* Placed at the sample scale, about the origin, then moved to the corner
-	 * of his extent: the same pose and brow as the menus' rest */
-	zyper_place(0.0f, 0.0f, (float)h * Z_SS, &pose, zyper_brow_lift(ZYPER_TILT_DEG), xy);
-	for (i = 0; i < ZYPER_NVERT; i++) {
-		x0 = fminf(x0, xy[i * 2]);     x1 = fmaxf(x1, xy[i * 2]);
-		y0 = fminf(y0, xy[i * 2 + 1]); y1 = fmaxf(y1, xy[i * 2 + 1]);
+	/* The notice's pixels taken as the Pixel 2's: the grid of his size there,
+	 * then a cell fewer across until all of him, the cell round him too, is
+	 * as tall as asked */
+	zy_grid((float)h / 0.625f, 0.625f, &n, &cpx);
+	for (;; n--) {
+		if (n < 3 || !zy_head(n, &o, &f)) return NULL;
+		extent(&f, &x0, &y0, &x1, &y1);
+		if (y1 >= y0 && (y1 - y0 + 1) * cpx <= h) break;
 	}
-	zw = (int)ceilf((x1 - x0) / Z_SS);
-	zh = (int)ceilf((y1 - y0) / Z_SS);
-	for (i = 0; i < ZYPER_NVERT; i++) {
-		xy[i * 2]     -= x0;
-		xy[i * 2 + 1] -= y0;
-	}
+	zw = (x1 - x0 + 1) * cpx;
+	zh = (y1 - y0 + 1) * cpx;
 	if (shadow) {
-		/* As the menus' (src/zyperdraw.c): the blur alone, at a texel a unit */
+		/* As the menus' (src/zyperdraw.c): the blur alone, at a texel a pixel */
 		bs = blur_shadow_size(DS_SHADOW_FOCUS_SMALL_BLUR, 0, 1);
 		m = bs.m;
 	}
 	sw = zw + 2 * m;
 	sht = zh + 2 * m;
-
-	hi = calloc((size_t)zw * Z_SS * (size_t)zh * Z_SS, sizeof *hi);
-	s = SDL_CreateRGBSurfaceWithFormat(0, sw, sht, 32, SDL_PIXELFORMAT_ARGB8888);
-	if (!hi || !s) goto fail;
-	for (i = 0; i + 2 < ZYPER_NVERT; i += 3)
-		fill_tri(hi, zw * Z_SS, zh * Z_SS, &xy[i * 2],
-		         0xFF000000u | (uint32_t)zyper_verts[i].r << 16 |
-		         (uint32_t)zyper_verts[i].g << 8 | zyper_verts[i].b);
-
+	if (!(s = SDL_CreateRGBSurfaceWithFormat(0, sw, sht, 32, SDL_PIXELFORMAT_ARGB8888)))
+		goto fail;
 	if (shadow) {
-		sh = malloc((size_t)sw * sht * sizeof *sh);
+		sh = calloc((size_t)sw * sht, sizeof *sh);
 		line = malloc((size_t)(sw > sht ? sw : sht) * sizeof *line);
 		if (!sh || !line) goto fail;
-		for (i = 0; i < ZYPER_NVERT; i++) {
-			xy1[i * 2]     = xy[i * 2] / Z_SS + m;
-			xy1[i * 2 + 1] = xy[i * 2 + 1] / Z_SS + m;
-		}
-		if (!blur_fill_tris(sh, sw, sht, xy1, ZYPER_NVERT)) goto fail;
+		for (y = 0; y < zh; y++)
+			for (x = 0; x < zw; x++)
+				if (f.c[y0 + y / cpx][x0 + x / cpx]) sh[(size_t)(y + m) * sw + x + m] = 1.0f;
 		blur_box3_by(sh, sw, sht, bs.rad, line);
 	}
-
 	for (y = 0; y < sht; y++) {
 		uint8_t *row = (uint8_t *)s->pixels + (size_t)y * s->pitch;
 
 		for (x = 0; x < sw; x++) {
-			double za = 0.0, zr = 0.0, zg = 0.0, zb = 0.0, sa = 0.0, oa;
-			int zx = x - m, zy = y - m;
+			const int zx = x - m, zy = y - m;
+			const uint8_t c = zx >= 0 && zx < zw && zy >= 0 && zy < zh
+			                  ? f.c[y0 + zy / cpx][x0 + zx / cpx] : ZY_NONE;
+			double sa = 0.0;
 
-			if (zx >= 0 && zx < zw && zy >= 0 && zy < zh) {
-				int n = 0, u, v;
-				unsigned r = 0, g = 0, b = 0;
-
-				for (v = 0; v < Z_SS; v++)
-					for (u = 0; u < Z_SS; u++) {
-						uint32_t c = hi[(size_t)(zy * Z_SS + v) * (zw * Z_SS) + zx * Z_SS + u];
-
-						if (!(c >> 24)) continue;
-						n++;
-						r += (c >> 16) & 255u; g += (c >> 8) & 255u; b += c & 255u;
-					}
-				if (n) {
-					za = (double)n / (Z_SS * Z_SS);
-					zr = (double)r / n; zg = (double)g / n; zb = (double)b / n;
-				}
+			if (c) {
+				/* his cells are whole: he covers his shadow */
+				row[x * 4 + 0] = (uint8_t)(zy_rgb[c] & 255u);
+				row[x * 4 + 1] = (uint8_t)(zy_rgb[c] >> 8 & 255u);
+				row[x * 4 + 2] = (uint8_t)(zy_rgb[c] >> 16 & 255u);
+				row[x * 4 + 3] = 255;
+				continue;
 			}
 			if (shadow && y - DS_SHADOW_FOCUS_SMALL_Y >= 0) {
-				double v = sh[(size_t)(y - DS_SHADOW_FOCUS_SMALL_Y) * sw + x];
+				const double v = sh[(size_t)(y - DS_SHADOW_FOCUS_SMALL_Y) * sw + x];
 
 				sa = (v > 1.0 ? 1.0 : v) * DS_SHADOW_FOCUS_SMALL_A / 255.0;
 			}
-			/* Him over his shadow */
-			oa = za + sa * (1.0 - za);
-			if (oa <= 0.0) { memset(row + x * 4, 0, 4); continue; }
-			row[x * 4 + 0] = (uint8_t)((zb * za + t->ink.b * sa * (1.0 - za)) / oa + 0.5);
-			row[x * 4 + 1] = (uint8_t)((zg * za + t->ink.g * sa * (1.0 - za)) / oa + 0.5);
-			row[x * 4 + 2] = (uint8_t)((zr * za + t->ink.r * sa * (1.0 - za)) / oa + 0.5);
-			row[x * 4 + 3] = (uint8_t)(oa * 255.0 + 0.5);
+			if (sa <= 0.0) { memset(row + x * 4, 0, 4); continue; }
+			row[x * 4 + 0] = t->ink.b;
+			row[x * 4 + 1] = t->ink.g;
+			row[x * 4 + 2] = t->ink.r;
+			row[x * 4 + 3] = (uint8_t)(sa * 255.0 + 0.5);
 		}
 	}
-	free(hi);
 	free(sh);
 	free(line);
 	if (pad) *pad = m;
 	return s;
 fail:
-	free(hi);
 	free(sh);
 	free(line);
 	if (s) SDL_FreeSurface(s);

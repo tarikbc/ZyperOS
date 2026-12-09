@@ -65,7 +65,8 @@ string in accented letters and 40% longer, in brackets, so that a screen drawn
 in it shows what does not fit before a translation does (make check-i18n-shots).
 
 Where an ID is used decides the check of its use: web.* on the page
-(res/web), play.* on the play page (res/web/play), boot.* by
+(res/web), or on the play page by its name without web. (its PIN gate's,
+gate.sub), play.* on the play page (res/web/play), boot.* by
 tools/genfirststart.py, everything else in the launcher's C (src/). Standard
 library only, but for --widths.
 """
@@ -85,7 +86,7 @@ OUT_WEB = os.path.join(ROOT, "res", "web", "i18n")
 # which numbers take the "one" form. English is first and is the fallback.
 # My five (2026-11-07, docs/design/mock/languages-lab.html): the most
 # spoken languages ZyperOS can draw, in the order of how many speak them; and
-# the three he added the same day, German, Japanese and Italian, after them
+# the three I added the same day, German, Japanese and Italian, after them
 # in the same order. Chinese and Japanese have no plural: their counts are
 # one form.
 LANGS = [
@@ -464,13 +465,16 @@ def uses():
                 for m in re.finditer(r"\bS_[A-Z0-9_]+\b", line):
                     c.setdefault(m.group(0), []).append("%s:%d" % (os.path.relpath(path, ROOT), n))
     # The File Transfer page names a string without its web., the play
-    # page by its whole ID
+    # page its own by their whole ID and File Transfer's PIN words (one
+    # /i18n.js has both) without the web.
     for folder, prefix in ((("res", "web"), "web."), (("res", "web", "play"), "")):
         for path in glob.glob(os.path.join(ROOT, *folder, "*.js")) + glob.glob(os.path.join(ROOT, *folder, "*.html")):
             with open(path, encoding="utf-8") as f:
                 for n, line in enumerate(f, 1):
                     for m in re.finditer(r"""(?:\bt|\btn)\(\s*["']([a-z0-9_.]+)["']|data-t(?:-[a-z]+)?=["']([a-z0-9_.]+)["']""", line):
-                        web.setdefault(prefix + (m.group(1) or m.group(2)), []).append("%s:%d" % (os.path.relpath(path, ROOT), n))
+                        sid = m.group(1) or m.group(2)
+                        pre = prefix if prefix or sid.startswith("play.") else "web."
+                        web.setdefault(pre + sid, []).append("%s:%d" % (os.path.relpath(path, ROOT), n))
     return c, web
 
 

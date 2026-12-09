@@ -125,6 +125,32 @@ grep -q 'DC_CHARGING' "$G" plastron/buildroot/package/gauge/src/gauge.c &&
 	bad "the gauge still takes the battery's \"Charging\" for the cable (DC_CHARGING): it says so only with the RK817's own input in"
 grep -q '^FRAME' "$G" && bad "the R36S's gauge file names a frame of LEDs too"
 
+# 6. Over a port, portkeys drives it as the launcher does (tools/pkdev_r36s.c,
+# the Pixel 2's file with the R36S's three said first): its levels, no jack
+# (the speaker's window, as RK_JACK 0) and the DC port's charger for the
+# battery's charging, the same file as RK_DC_ONLINE
+K=tools/pkdev_r36s.c
+grep -q '^#define PKDEV_LEVELS_H[[:space:]]*"device/r36s_levels.h"' "$K" &&
+	grep -q '^#define PKDEV_JACK[[:space:]]*0' "$K" &&
+	grep -q "^#define PKDEV_DC_ONLINE[[:space:]]*\"$DC\"" "$K" &&
+	grep -q '^#include "pkdev_pixel2.c"' "$K" &&
+	grep -q 'px2_gain_raw(vol, PKDEV_JACK && jack)' tools/pkdev_pixel2.c &&
+	ok "portkeys over a port: the R36S's levels, no jack, the DC port's charger (tools/pkdev_r36s.c)" ||
+	bad "tools/pkdev_r36s.c does not give portkeys the R36S's levels, RK_JACK 0's speaker window and $DC"
+
+# 7. PortMaster's facts for it (sd/r36s/portmaster.txt): its two sticks and
+# its pad's line, A on the A cap (BTN_EAST, b1) as on the Pixel 2, with the
+# GUID and checksum its profile names (src/device/r36s_input.h)
+M=sd/r36s/portmaster.txt
+guid=$(sed -n 's/^#define R36S_SDL_PAD { "\([0-9a-f]*\)".*/\1/p' src/device/r36s_input.h)
+[ -n "$guid" ] && grep -qx 'PM_ANALOG_STICKS=2' "$M" &&
+	grep -q "^PM_SDL_LINE=\"$guid,r36s_Gamepad,a:b1,b:b0,x:b2,y:b3," "$M" &&
+	grep -q ',dpup:b13,dpdown:b14,dpleft:b15,dpright:b16,leftx:a0,lefty:a1,rightx:a2,righty:a3,crc:8239,' "$M" &&
+	grep -q "ZYPEROS_SDL_PAD=\"$guid,r36s_Gamepad,\" ZYPEROS_SDL_PAD_CRC=8239" "$D" &&
+	grep -q 'ZYPEROS_SDL_PAD_DPAD=13 ZYPEROS_SDL_PAD_A=1' "$D" &&
+	ok "PortMaster and your PICO-8: the R36S's pad, its A cap b1, its d-pad from b13, its sticks" ||
+	bad "sd/r36s/portmaster.txt or device.sh does not name the R36S's pad as src/device/r36s_input.h does"
+
 if [ "$fails" -gt 0 ]; then
 	echo "r36s-board-check: $fails failed"
 	exit 1

@@ -4,8 +4,9 @@ Subject: [PATCH] The TrimUI Brick starts when a charger is plugged in while it
  is off, and boot.scr is told why: SPL leaves the PMIC's power-on reason
  (REG 20) in the RTC's general purpose register 5, and a start the cable
  alone made boots to ZyperOS's charging screen (zycharge=1), as the
- Pixel 2 does. TRIMUI_CHARGER_STARTS, the Brick's defconfig only: the
- Smart Pro, on these patches too, still powers off again (patch 0009)
+ Pixel 2 does. TRIMUI_CHARGER_STARTS, the Brick's defconfig, and the
+ Smart Pro's from 1.1.1 (board/smartpro's patch 0001); a board without it
+ still powers off again (patch 0009)
 
 ---
 --- a/arch/arm/mach-sunxi/Kconfig
@@ -51,7 +52,7 @@ Subject: [PATCH] The TrimUI Brick starts when a charger is plugged in while it
 +		 * register 6 for its reboot word (the device tree's gpr_cur_pos)
 +		 * and touches no other.
 +		 *
-+		 * Without it (the Smart Pro's, for now), a start the cable alone
++		 * Without it (a board whose defconfig lacks it), a start the cable alone
 +		 * made powers off again (REG 27 bit 0), and the battery charges
 +		 * with the handheld off.
  		 */

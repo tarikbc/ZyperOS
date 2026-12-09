@@ -1,0 +1,55 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+#
+# The TrimUI Smart Pro as PortMaster's control.txt says it (res/portmaster/
+# control.txt, which sources this from ZyperOS/portmaster/device.txt, where
+# mk/payload.sh puts it). It runs the Brick's system (sd/brick/portmaster.txt
+# has the same terminal and seat), with its own screen and pad.
+
+# No console terminal: the kernel has no virtual terminals (CONFIG_VT is off,
+# the Brick's kernel config), so there is no /dev/tty0, and a port script's
+# "> $CUR_TTY" would make a file of that name
+CUR_TTY=/dev/null
+
+# The same missing terminal for PortMaster's Westonpack: its seatd binds the
+# seat to one unless told not to (sd/pixel2/portmaster.txt). Its other
+# settings there are Mesa's; this GPU is PowerVR's, untried here.
+export SEATD_VTBOUND=0
+
+# The pad's name for PortMaster's helpers (get_controls' param_device)
+PM_PARAM_DEVICE="trimui-smart-pro"
+
+# Two sticks, which sppad (tools/sppad.c) gives its gamepad as ABS_X/ABS_Y and
+# ABS_RX/ABS_RY. device_info.txt counts a TrimUI's sticks by the serial ports
+# its own input daemon holds (trimui_inputd), and finds none on a pad made in
+# uinput by any other program, so it says 0. Its buttons are the standard
+# gamepad codes (BTN_SOUTH for A, BTN_DPAD_UP...), as the Brick's, which SDL
+# maps by itself: no database line.
+PM_ANALOG_STICKS=2
+
+# SDL's video is plastron's pvrfb (sd/brick/device.sh exports it), whose
+# display is fb0's page: 1280 x 720. The panel is 720 x 1280, mounted turned;
+# the kernel's display driver turns each page onto it with the G2D as it is
+# panned to (CONFIG_SUNXI_DISP2_FB_HW_ROTATION_SUPPORT, fb_g2d_rot.c), as on
+# TrimUI's own system, whose kernel has the same code and gives fb0 the same
+# 1280 x 720 (Knulli's board/batocera/allwinner/a133 boots TrimUI's kernel and
+# device tree: fb0_width 1280, fb0_height 720, lcd_x 720, lcd_y 1280). So a
+# port draws landscape and needs no turning of its own, as on that system,
+# where no firmware turns a port either (NextUI, CrossMix-OS).
+
+# What device_info.txt guesses, put right: fb0 lists no mode, so it takes
+# fb0's virtual size, 1280 x 2160 (three pages), for the screen, and makes it
+# a turned 2160 x 1280. The chip by PortMaster's own name for the A133P
+# (device_info.txt's sun50iw10 is a133plus), with 1 GB; the screen as
+# PortMaster's own test data has a Smart Pro (tools/test_suite/data/
+# device_info.json: 1280x720, 16:9, two sticks).
+pm_device() {
+  DEVICE_NAME="TrimUI Smart Pro"
+  DEVICE_CPU="a133plus"
+  DEVICE_RAM=1
+  DISPLAY_WIDTH=1280
+  DISPLAY_HEIGHT=720
+  ASPECT_X=16
+  ASPECT_Y=9
+  DISPLAY_ORIENTATION=0
+}

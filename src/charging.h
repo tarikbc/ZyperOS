@@ -29,8 +29,10 @@
 
 /* What the charger is, by the port's BC1.2 answer (the USB PHY's extcon
  * state): a wall charger (DCP), which the Pixel 2 draws 2 A from, or a
- * computer (SDP, or CDP, a computer's charging port), 1.5 A. CH_PENDING: not
- * named yet, and so not said yet (ch_kind_settle). */
+ * computer (SDP, or CDP, a computer's charging port), 1.5 A; another ZyperOS
+ * handheld's port answers as a computer's, and there plastron's usbrole holds
+ * the Pixel 2 to 450 mA (its rule.h, ur_fed_*). CH_PENDING: not named yet,
+ * and so not said yet (ch_kind_settle). */
 typedef enum { CH_UNKNOWN, CH_WALL, CH_COMPUTER, CH_PENDING } ch_kind;
 
 typedef struct ch_reading {
@@ -151,7 +153,7 @@ cs_step ch_screen_tick(ch_screen *s, unsigned now, bool any_press, bool power_do
 /* How far POWER's hold has got, 0 to 1 */
 float ch_screen_hold(const ch_screen *s, unsigned now);
 
-/* Y: charge to 100% this time (Tarik, 2026-11-11; until then "Hold A for a
+/* Y: charge to 100% this time (2026-11-11; until then "Hold A for a
  * full charge", and only once held at the limit). Offered with a charge
  * limit saved (MENU > Charge Limit), the cable in and the battery short of
  * full, whether it is still charging up to the limit or held there. It

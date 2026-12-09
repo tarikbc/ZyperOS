@@ -3,7 +3,7 @@
 #define ZYPEROS_FOCUSGEO_H
 
 /* The focus's marks on whole panel pixels (DESIGN.md 11.47, Highlight in
- * 3.5; my picks in the focus lab, 2026-11-19: "attention to details").
+ * 3.5; my picks in the focus lab, 2026-11-19: the details polished).
  *
  * The launcher draws in the 1024 x 768 design space. The Brick shows it a
  * unit a pixel. The Pixel 2 scales the whole picture to 640 x 480 with

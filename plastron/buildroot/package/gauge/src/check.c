@@ -751,6 +751,20 @@ static void board(void)
 	      "the Brick's four groups over its 23 LEDs");
 	CHECK(m.light[0] == 0 && m.light[5] == 0 && m.light[6] == 1 && m.light[17] == 2 && m.light[22] == 3,
 	      "each LED its light, bottom to top");
+	/* The Smart Pro's (board/smartpro): the centre light at the bottom, then
+	 * its two rings of 11 in three runs, both rings together */
+	CHECK(lights_map_parse(&m, "0 1-4,12-15 5-8,16-19 9-11,20-22", 23, 40) && m.count == 23,
+	      "the Smart Pro's four groups over its 23 LEDs");
+	CHECK(m.light[0] == 0 && m.light[1] == 1 && m.light[12] == 1 && m.light[15] == 1 && m.light[8] == 2 &&
+	      m.light[16] == 2 && m.light[11] == 3 && m.light[22] == 3,
+	      "the centre light alone at the bottom, each ring's runs in both rings");
+	{
+		int lit = 0;
+
+		for (int i = 0; i < 23; i++)
+			lit += m.light[i] != FRAME_NONE;
+		CHECK(lit == 23, "every one of the Smart Pro's 23 LEDs in a light: %d", lit);
+	}
 	CHECK(lights_map_parse(&m, "3 2 1 0", 23, 40) && m.light[3] == 0 && m.light[0] == 3 && m.light[10] == FRAME_NONE,
 	      "single LEDs, and the rest of the chain dark");
 	CHECK(lights_map_parse(&m, "0,2 4-5,7 9 10", 12, 1) && m.light[2] == 0 && m.light[7] == 1 && m.light[1] == FRAME_NONE,

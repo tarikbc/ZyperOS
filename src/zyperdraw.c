@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "zyperdraw.h"
+#include "zyper.h"
 #include "link_screen.h"
-#include "zyperplace.h"
 
 #include "battery_eta.h"
 #include "battempty.h"
@@ -24,106 +24,202 @@
 
 /* ---------- drawing ------------------------------------------------------- */
 
-
-#include "zypermark.h"
-
-/* Zyper, drawn about his own center, in any pose the menu's rig gives him
- * (src/zyperrig.h).
+/* Zyper as pixel art, from the Zyper module (src/zyper.h): his head's
+ * frames, kept as textures, a texel a cell, and drawn a whole number of the
+ * panel's pixels a cell on whole pixels, so every cell is sharp and square
+ * at every size and on every handheld; his shadow on Beard; and his whole
+ * body for Try It.
  *
- * The triangles are tools/genzyper.py's, from tools/zyperdef.py, which is the
- * definition; tools/checkmark.py (in `make check`) fails when the header and
- * the definition disagree, and when its marks do not move him as the
- * definition does, so nothing here is hand-kept.
- *
- * `h` is his height in pixels at rest. The pose: `tilt` is the head's cock
- * in degrees, ZYPER_TILT_DEG at rest and 0 straight; `tongue` is how far the
- * tongue is out, 1 to 0, its vertices scaled toward the line it leaves the
- * mouth on, so at 0 it is gone behind the lip; `ears` swings each ear tip
- * out about its fold by that many degrees; `blink` shuts the eyes, 0 to 1,
- * onto ZYPER_EYE_Y; `squash` is his height about his chin, the foot of his
- * resting extent, his width going the other way so he keeps his size; and
- * `dy` moves the whole of him, after all of that. `brow` is how far the high
- * brow is lifted, ZYPER_BROW_LIFT as the header draws it: the menu's follows
- * the tilt, as tools/zyperdef.py's does, and draw_zyper keeps the header's.
- * `dim` fades the whole of him toward the ground, 0 to 1, by drawing him
- * again in the ground color at that alpha: the light going out, which is
- * how the shutdown animation ends. */
-void draw_zyper_pose(SDL_Renderer *r, float cx, float cy, float h,
-                     const zr_pose *p, float brow, float dim, Uint8 alpha)
+ * A frame is a pose on a grid (zy_look and n): the first time one is asked
+ * for, src/zyperhead.c makes its cells and they go up as two textures, his
+ * colors and his shape in white, which is the dim. ZYPER_FRAMES are kept,
+ * the one used longest ago going for a new one: a place's moves are a few
+ * dozen frames (the rig's tilt in 2-degree steps, the tongue in eighths, the
+ * blink, the pant and the landing each one frame), so after its first time
+ * a move costs a texture copy a frame. Making one takes 0.04 ms for the
+ * menu's n of 20 and 0.09 ms for low battery's 36 on an M3 host (-O2), and
+ * only the first time. */
+#define ZYPER_FRAMES 48
+
+static struct {
+	bool         used;
+	int          n;
+	zy_look      look;
+	SDL_Texture *tex;      /* his colors; NULL when it could not be made */
+	SDL_Texture *mask;     /* his shape in white, tinted the ground for the dim */
+	int          i0, j0, w, h;
+	unsigned     last;     /* when it was last drawn, by g_zf_clock */
+} g_zf[ZYPER_FRAMES];
+static unsigned g_zf_clock;
+
+static bool same_look(const zy_look *a, const zy_look *b)
 {
-	static SDL_Vertex v[ZYPER_NVERT];
-	static float xy[ZYPER_NVERT * 2];
-	int i;
+	return a->tilt == b->tilt && a->tongue == b->tongue && a->tdx == b->tdx &&
+	       a->ears == b->ears && a->asleep == b->asleep && a->squash == b->squash &&
+	       a->shut == b->shut && a->pant == b->pant && a->outline == b->outline;
+}
 
-	/* Where every vertex goes: src/zyperplace.c, which the notice over a game
-	 * shares */
-	zyper_place(cx, cy, h, p, brow, xy);
-	for (i = 0; i < ZYPER_NVERT; i++) {
-		v[i].position.x = xy[i * 2 + 0];
-		v[i].position.y = xy[i * 2 + 1];
-		v[i].color.r = zyper_verts[i].r;
-		v[i].color.g = zyper_verts[i].g;
-		v[i].color.b = zyper_verts[i].b;
-		v[i].color.a = alpha;
-		v[i].tex_coord.x = v[i].tex_coord.y = 0;
+static SDL_Texture *cells_texture(SDL_Renderer *r, const uint8_t *c, int w, int h, int stride,
+                                  bool white)
+{
+	static uint32_t px[ZY_MAX * ZY_MAX];
+	SDL_Texture *t;
+	int x, y;
+
+	if (w > ZY_MAX || h > ZY_MAX) return NULL;
+	for (y = 0; y < h; y++)
+		for (x = 0; x < w; x++) {
+			const uint8_t k = c[y * stride + x];
+
+			px[y * w + x] = !k ? 0 : 0xFF000000u | (white ? 0xFFFFFFu : zy_rgb[k]);
+		}
+	if (!(t = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h)))
+		return NULL;
+	SDL_UpdateTexture(t, NULL, px, w * (int)sizeof px[0]);
+	SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+	SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest);
+	return t;
+}
+
+static void frame_free(int i)
+{
+	if (g_zf[i].tex) SDL_DestroyTexture(g_zf[i].tex);
+	if (g_zf[i].mask) SDL_DestroyTexture(g_zf[i].mask);
+	memset(&g_zf[i], 0, sizeof g_zf[i]);
+}
+
+/* The frame for a look on `n` cells, made if it is not kept; -1 for none */
+static int frame_for(SDL_Renderer *r, int n, const zy_look *o)
+{
+	static zy_frame f;
+	static bool said;
+	int i, slot = 0;
+
+	g_zf_clock++;
+	for (i = 0; i < ZYPER_FRAMES; i++) {
+		if (g_zf[i].used && g_zf[i].n == n && same_look(&g_zf[i].look, o)) {
+			g_zf[i].last = g_zf_clock;
+			return i;
+		}
+		if (!g_zf[i].used) slot = i;
+		else if (g_zf[slot].used && g_zf[i].last < g_zf[slot].last) slot = i;
 	}
-	/* The tongue all the way in is flat on its line: a GPU draws nothing of
-	 * it, and SDL's software renderer, the shots', a pink row. Left out. */
-	SDL_RenderGeometry(r, NULL, v, p->tongue > 0.0f ? ZYPER_NVERT : ZYPER_TONGUE_FIRST,
-	                   NULL, 0);
-	if (dim > 0.0f) {
+	frame_free(slot);
+	g_zf[slot].used = true;
+	g_zf[slot].n = n;
+	g_zf[slot].look = *o;
+	g_zf[slot].last = g_zf_clock;
+	if (!zy_head(n, o, &f)) {
+		if (!said) fprintf(stderr, "zyper: no frame of %d cells across; drawn without\n", n);
+		said = true;
+		return slot;
+	}
+	g_zf[slot].i0 = f.i0;
+	g_zf[slot].j0 = f.j0;
+	g_zf[slot].w = f.w;
+	g_zf[slot].h = f.h;
+	g_zf[slot].tex = cells_texture(r, &f.c[0][0], f.w, f.h, ZY_MAX, false);
+	g_zf[slot].mask = cells_texture(r, &f.c[0][0], f.w, f.h, ZY_MAX, true);
+	return slot;
+}
+
+static float render_scale(SDL_Renderer *r)
+{
+	float sx = 1.0f, sy = 1.0f;
+
+	SDL_RenderGetScale(r, &sx, &sy);
+	return sx > 0.0f ? sx : 1.0f;
+}
+
+/* Zyper's head about his middle (cx, cy), `h` units tall at rest, in a look
+ * on the cells (zy_look), moved `dy` units (a hop, a breath: whole cells),
+ * on a grid of `n` cells (0 for the grid of his size, zy_grid). `dim` fades
+ * him toward the ground, 0 to 1, by drawing his shape again in the ground's
+ * color at that alpha: the light going out, which is how the shutdown
+ * animation ends. */
+static void draw_look(SDL_Renderer *r, float cx, float cy, float h, const zy_look *o, int n_at,
+                      float dy, float dim, Uint8 alpha)
+{
+	const float sc = render_scale(r);
+	int n, cpx, gx, gy, i, x, y;
+	SDL_FRect d;
+
+	zy_grid(h, sc, &n, &cpx);
+	if (n_at > 0) n = n_at;
+	if (alpha == 0 || (i = frame_for(r, n, o)) < 0 || !g_zf[i].tex) return;
+	zy_origin(n, cpx, sc, cx, cy, &gx, &gy);
+	x = gx + g_zf[i].i0 * cpx;
+	y = gy + g_zf[i].j0 * cpx + (int)floorf(dy * sc / (float)cpx + 0.5f) * cpx;
+	d = (SDL_FRect){ (float)x / sc, (float)y / sc, (float)(g_zf[i].w * cpx) / sc,
+	                 (float)(g_zf[i].h * cpx) / sc };
+	SDL_SetTextureAlphaMod(g_zf[i].tex, alpha);
+	SDL_RenderCopyF(r, g_zf[i].tex, NULL, &d);
+	if (dim > 0.0f && g_zf[i].mask) {
 		/* Toward the ground he is on, so at 1 he is gone into it. */
 		const ds_rgb g = theme()->ground;
 
-		SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-		for (i = 0; i < ZYPER_NVERT; i++) {
-			v[i].color.r = g.r; v[i].color.g = g.g; v[i].color.b = g.b;
-			v[i].color.a = (Uint8)(alpha * (dim > 1.0f ? 1.0f : dim));
-		}
-		SDL_RenderGeometry(r, NULL, v, p->tongue > 0.0f ? ZYPER_NVERT : ZYPER_TONGUE_FIRST,
-		                   NULL, 0);
+		SDL_SetTextureColorMod(g_zf[i].mask, g.r, g.g, g.b);
+		SDL_SetTextureAlphaMod(g_zf[i].mask, (Uint8)(alpha * (dim > 1.0f ? 1.0f : dim)));
+		SDL_RenderCopyF(r, g_zf[i].mask, NULL, &d);
 	}
 }
 
-/* Zyper as the power-off screen and the sequence card draw him: a tilt and
- * a tongue and nothing else, the high brow where the header has it. */
+/* Zyper about his middle, `h` tall, in the rig's pose `p` (src/zyperrig.h),
+ * on the cells as zy_look_at puts it: the high brow follows his tilt. */
+void draw_zyper_pose(SDL_Renderer *r, float cx, float cy, float h,
+                     const zr_pose *p, float dim, Uint8 alpha)
+{
+	const zy_look o = zy_look_at(p);
+
+	draw_look(r, cx, cy, h, &o, 0, p->dy, dim, alpha);
+}
+
+/* ...popping in or out by `scale` (the tutorial's overshoot): fewer cells
+ * across, each the size of his whole size's, so he grows a cell at a time */
+void draw_zyper_scaled(SDL_Renderer *r, float cx, float cy, float h, const zr_pose *p,
+                       float scale, float dim, Uint8 alpha)
+{
+	const zy_look o = zy_look_at(p);
+	int n, cpx;
+
+	zy_grid(h, render_scale(r), &n, &cpx);
+	n = (int)floorf((float)n * scale + 0.5f);
+	if (n < 3) return;
+	draw_look(r, cx, cy, h, &o, n, p->dy, dim, alpha);
+}
+
+/* Zyper as the power-off screen and the pages draw him: a tilt and a tongue
+ * and nothing else. */
 void draw_zyper(SDL_Renderer *r, float cx, float cy, float h,
                 float tilt, float tongue, float dim, Uint8 alpha)
 {
-	const zr_pose p = { tilt, tongue, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f };
+	const zr_pose p = { tilt, tongue, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };
 
-	draw_zyper_pose(r, cx, cy, h, &p, ZYPER_BROW_LIFT, dim, alpha);
+	draw_zyper_pose(r, cx, cy, h, &p, dim, alpha);
 }
 
 /* His shadow on Beard, DESIGN.md 10: there his beard is the ground's own
- * white, and drawn flat he loses his outline, so he casts the **focus-small**
- * shadow, 8 down, blurred 20, ink at 18%, the way everything in Beard is
- * lifted. Salt & Pepper casts none.
+ * white, and he casts the **focus-small** shadow, 8 down, blurred 20, ink at
+ * 18%, the way everything in Beard is lifted. Salt & Pepper casts none.
  *
- * In his own shape, his triangles at rest,
- * untilted and the tongue out, filled into a grid a texel to BLUR_UNIT units
- * at the size he is drawn (blur_fill_tris), blurred by focus-small's three
- * boxes as Beard's other shadows are (blur_shadow_size, blur_box3_by), and
- * kept as a white texture whose alpha is the shadow, tinted **ink** as it is
- * drawn. The tongue, the eyes and the brows are all inside his outline, so
- * his rest pose casts the shadow of every pose the menu and the power-off
- * give him but for the tilt, and that is drawn by turning the texture about
- * his origin as draw_zyper_pose turns him. Filled here rather than drawn
- * into a render target and read back: the triangles are at hand, and the
- * grid is the same on any GPU and before the first frame.
+ * In his own shape: his cells at the size he is drawn, untilted with the
+ * tongue out and the cell round him, filled into a grid a texel to
+ * BLUR_UNIT units, blurred by focus-small's three boxes as Beard's other
+ * shadows are (blur_shadow_size, blur_box3_by), and kept as a white texture
+ * whose alpha is the shadow, tinted **ink** as it is drawn. The tongue, the
+ * eyes and the brows are all inside his outline, so his rest pose casts the
+ * shadow of every pose but for the tilt, and that is drawn by turning the
+ * texture about his origin as he turns. Under a 20-unit blur a cell's step
+ * is gone: the shadow is soft, as the lab's was.
  *
  * Its blur is baked, so it is the shadow of one drawn size: one each for
- * the sizes he is drawn at on Beard, the menu's, the power-off's and the
- * tutorial's three (its welcome and finish, its corner, and the power step's
- * stage), made the first time each is asked for and dropped with the other textures,
- * before the renderer goes. The fill and the blur take 0.3 ms for the
- * menu's 59 x 58 texels and 2.2 ms for the power-off's 137 x 136 on the
- * host, a few times that on the handheld: the frame that first asks is
- * that much late, once. Not made at start, as src/ui.c's shadows are: the
- * menu's is a third of a millisecond on the host, and the power-off's is
- * asked for on the way out. A size that cannot be made, or a size past the
+ * the sizes he is drawn at on Beard, made the first time each is asked for
+ * and dropped with the other textures, before the renderer goes. The fill
+ * and the blur take 0.3 ms for the menu's and 2 ms for the power-off's on
+ * the host, a few times that on the handheld: the frame that first asks is
+ * that much late, once. A size that cannot be made, or a size past the
  * ZYPER_SHADOWS made, is drawn without one, said once on stderr. */
-#define ZYPER_SHADOWS 5
+#define ZYPER_SHADOWS 6
 
 static struct {
 	float        h;        /* the height it was made for; 0 is a free slot */
@@ -132,26 +228,18 @@ static struct {
 	float        w, hh;    /* its size in units */
 } zyper_sh[ZYPER_SHADOWS];
 
-void zyper_shadows_free(void)
-{
-	int i;
-
-	for (i = 0; i < ZYPER_SHADOWS; i++) {
-		if (zyper_sh[i].tex) SDL_DestroyTexture(zyper_sh[i].tex);
-		memset(&zyper_sh[i], 0, sizeof zyper_sh[i]);
-	}
-}
+static SDL_Texture *g_body_tex;
 
 static int zyper_shadow_for(SDL_Renderer *r, float h)
 {
 	static bool full_said;
-	static float xy[ZYPER_NVERT * 2];
-	const float k = h / ZYPER_H / BLUR_UNIT;      /* texels a design unit */
-	float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
-	float *a = NULL, *line = NULL;
+	static zy_frame f;
+	const float sc = render_scale(r);
+	zy_look o = zy_rest();
+	float *a = NULL, *line = NULL, k, cell;
 	SDL_Surface *sf = NULL;
 	blur_shadow bs;
-	int i, x, y, w, ht, slot = -1;
+	int i, x, y, w, ht, n, cpx, slot = -1;
 
 	for (i = 0; i < ZYPER_SHADOWS; i++) {
 		if (zyper_sh[i].h == h) return i;
@@ -165,22 +253,26 @@ static int zyper_shadow_for(SDL_Renderer *r, float h)
 		return -1;
 	}
 	zyper_sh[slot].h = h;
+	zy_grid(h, sc, &n, &cpx);
+	o.tilt = 0;
+	if (!zy_head(n, &o, &f)) goto out;
 	/* The blur alone: the corner is a rect's, and his shape is his own */
 	bs = blur_shadow_size(DS_SHADOW_FOCUS_SMALL_BLUR, 0, BLUR_UNIT);
-
-	for (i = 0; i < ZYPER_NVERT; i++) {
-		x0 = fminf(x0, zyper_verts[i].x); x1 = fmaxf(x1, zyper_verts[i].x);
-		y0 = fminf(y0, zyper_verts[i].y); y1 = fmaxf(y1, zyper_verts[i].y);
-	}
-	w = (int)ceilf((x1 - x0) * k) + 2 * bs.m;
-	ht = (int)ceilf((y1 - y0) * k) + 2 * bs.m;
-	for (i = 0; i < ZYPER_NVERT; i++) {
-		xy[2 * i] = (zyper_verts[i].x - x0) * k + bs.m;
-		xy[2 * i + 1] = (zyper_verts[i].y - y0) * k + bs.m;
-	}
-	a = malloc((size_t)w * ht * sizeof *a);
+	k = zy_unit(n, cpx, sc);                   /* units a design unit */
+	cell = (float)cpx / sc;                     /* units a cell */
+	w = (int)ceilf((float)f.w * cell / BLUR_UNIT) + 2 * bs.m;
+	ht = (int)ceilf((float)f.h * cell / BLUR_UNIT) + 2 * bs.m;
+	a = calloc((size_t)w * ht, sizeof *a);
 	line = malloc((size_t)(w > ht ? w : ht) * sizeof *line);
-	if (!a || !line || !blur_fill_tris(a, w, ht, xy, ZYPER_NVERT)) goto out;
+	if (!a || !line) goto out;
+	for (y = 0; y < ht; y++)
+		for (x = 0; x < w; x++) {
+			const int cx = (int)floorf(((float)(x - bs.m) + 0.5f) * BLUR_UNIT / cell);
+			const int cy = (int)floorf(((float)(y - bs.m) + 0.5f) * BLUR_UNIT / cell);
+
+			if (cx >= 0 && cy >= 0 && cx < f.w && cy < f.h && f.c[cy][cx])
+				a[(size_t)y * w + x] = 1.0f;
+		}
 	blur_box3_by(a, w, ht, bs.rad, line);
 	if (!(sf = SDL_CreateRGBSurfaceWithFormat(0, w, ht, 32, SDL_PIXELFORMAT_ARGB8888)))
 		goto out;
@@ -197,8 +289,9 @@ static int zyper_shadow_for(SDL_Renderer *r, float h)
 	if ((zyper_sh[slot].tex = SDL_CreateTextureFromSurface(r, sf))) {
 		SDL_SetTextureBlendMode(zyper_sh[slot].tex, SDL_BLENDMODE_BLEND);
 		SDL_SetTextureScaleMode(zyper_sh[slot].tex, SDL_ScaleModeLinear);
-		zyper_sh[slot].ox = (bs.m - x0 * k) * BLUR_UNIT;
-		zyper_sh[slot].oy = (bs.m - y0 * k) * BLUR_UNIT;
+		/* his origin, design (0, 0), from the box's corner */
+		zyper_sh[slot].ox = (float)(bs.m * BLUR_UNIT) - (ZYPER_VX + (float)f.i0 * ZYPER_VW / (float)n) * k;
+		zyper_sh[slot].oy = (float)(bs.m * BLUR_UNIT) - (ZYPER_VY + (float)f.j0 * ZYPER_VW / (float)n) * k;
 		zyper_sh[slot].w = (float)(w * BLUR_UNIT);
 		zyper_sh[slot].hh = (float)(ht * BLUR_UNIT);
 	}
@@ -219,23 +312,82 @@ void zyper_shadow_draw(SDL_Renderer *r, float cx, float cy, float h,
                        float tilt, float k)
 {
 	const ds_rgb ink = theme()->ink;
-	const float u = h / ZYPER_H;
-	int i;
+	const float sc = render_scale(r);
+	int i, n, cpx, gx, gy;
+	float ox, oy;
 
 	if (theme_index() != DS_LIGHT || !(k > 0.0f)) return;
 	if ((i = zyper_shadow_for(r, h)) < 0 || !zyper_sh[i].tex) return;
 	if (k > 1.0f) k = 1.0f;
+	/* his origin where draw_zyper_pose puts it */
+	zy_grid(h, sc, &n, &cpx);
+	zy_origin(n, cpx, sc, cx, cy, &gx, &gy);
+	ox = (float)gx / sc - ZYPER_VX * zy_unit(n, cpx, sc);
+	oy = (float)gy / sc - ZYPER_VY * zy_unit(n, cpx, sc);
 	SDL_SetTextureColorMod(zyper_sh[i].tex, ink.r, ink.g, ink.b);
 	SDL_SetTextureAlphaMod(zyper_sh[i].tex, (Uint8)(DS_SHADOW_FOCUS_SMALL_A * k + 0.5f));
-	/* His origin is at (cx, cy) less ZYPER_CX, ZYPER_CY (draw_zyper_pose),
-	 * and the texture is turned about it, then dropped */
 	SDL_RenderCopyExF(r, zyper_sh[i].tex, NULL,
-	                  &(SDL_FRect){ cx - ZYPER_CX * u - zyper_sh[i].ox,
-	                                cy - ZYPER_CY * u - zyper_sh[i].oy
-	                                + DS_SHADOW_FOCUS_SMALL_Y,
+	                  &(SDL_FRect){ ox - zyper_sh[i].ox, oy - zyper_sh[i].oy + DS_SHADOW_FOCUS_SMALL_Y,
 	                                zyper_sh[i].w, zyper_sh[i].hh },
 	                  tilt, &(SDL_FPoint){ zyper_sh[i].ox, zyper_sh[i].oy },
 	                  SDL_FLIP_NONE);
+}
+
+/* Zyper's whole body from the side, Try It's hero (src/zyperbody.c), with
+ * the cell round him: each cell a whole number of the panel's pixels (2 of
+ * the Pixel 2's) and on its grid, his feet on `ground`, facing left when
+ * `face` is negative, and a shadow under him `shadow` of its width (a jump
+ * makes it smaller). */
+void draw_zyper_body(SDL_Renderer *r, const zy_body_pose *p, int face, float cx, float ground,
+                     float shadow, uint32_t now)
+{
+	uint8_t cells[ZY_BODY_ROWS][ZY_BODY_COLS];
+	uint32_t px[ZY_BODY_ROWS * ZY_BODY_COLS];
+	const float sc = render_scale(r);
+	float cell, sw;
+	SDL_FRect d;
+	int x, y;
+
+	if (!g_body_tex) {
+		g_body_tex = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+		                               ZY_BODY_COLS, ZY_BODY_ROWS);
+		if (!g_body_tex) return;
+		SDL_SetTextureScaleMode(g_body_tex, SDL_ScaleModeNearest);
+		SDL_SetTextureBlendMode(g_body_tex, SDL_BLENDMODE_BLEND);
+	}
+	zy_body(p, now, cells);
+	zy_outline(&cells[0][0], ZY_BODY_COLS, ZY_BODY_ROWS, ZY_BODY_COLS);
+	for (y = 0; y < ZY_BODY_ROWS; y++)
+		for (x = 0; x < ZY_BODY_COLS; x++)
+			px[y * ZY_BODY_COLS + x] = cells[y][x] ? 0xFF000000u | zy_rgb[cells[y][x]] : 0;
+	SDL_UpdateTexture(g_body_tex, NULL, px, ZY_BODY_COLS * (int)sizeof px[0]);
+
+	cell = roundf(ZY_BODY_CELL * sc);
+	if (cell < 1.0f) cell = 1.0f;
+	cell /= sc;
+	d.w = ZY_BODY_COLS * cell;
+	d.h = ZY_BODY_ROWS * cell;
+	d.x = roundf((cx - d.w / 2) * sc) / sc;
+	/* the ground is under the grid's last row but one */
+	d.y = roundf((ground - (ZY_BODY_ROWS - 1) * cell) * sc) / sc;
+	sw = roundf(shadow * 9.0f) * cell;
+	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+	SDL_SetRenderDrawColor(r, 0, 0, 0, 61);
+	SDL_RenderFillRectF(r, &(SDL_FRect){ d.x + d.w / 2 - sw, d.y + (ZY_BODY_ROWS - 1) * cell, 2 * sw, cell });
+	SDL_RenderCopyExF(r, g_body_tex, NULL, &d, 0.0, NULL, face < 0 ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+}
+
+void zyper_textures_free(void)
+{
+	int i;
+
+	for (i = 0; i < ZYPER_FRAMES; i++) frame_free(i);
+	for (i = 0; i < ZYPER_SHADOWS; i++) {
+		if (zyper_sh[i].tex) SDL_DestroyTexture(zyper_sh[i].tex);
+		memset(&zyper_sh[i], 0, sizeof zyper_sh[i]);
+	}
+	if (g_body_tex) SDL_DestroyTexture(g_body_tex);
+	g_body_tex = NULL;
 }
 
 /* The corner, Diatom's warning and Auto Off share one reading. Capacity stays

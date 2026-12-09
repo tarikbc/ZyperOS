@@ -22,7 +22,7 @@
  *
  * Under the floor (1.0.6): the backlight goes no lower than its value 17 - the
  * device tree gives 1 to 16 the same output, and a longer PWM period that
- * would have let the duty go lower left the panel black under 17 (Tarik,
+ * would have let the duty go lower left the panel black under 17 (tried
  * 2026-11-15) - so the two bottom brightness steps, sysfs values 9 and 13,
  * keep the backlight there and take the light down with this table: every
  * channel's code value times (raw/17)^(1/2.2), so the light, which goes

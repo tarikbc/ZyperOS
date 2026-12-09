@@ -65,6 +65,23 @@ const usb_port *plat_usb_port(void);   /* optional: a device first */
 void usbport_hold(bool on);
 /* Whether the port is held now */
 bool usbport_held(void);
+/* The hold handed on, at the next usbport_hold(false), to the process that
+ * started this launcher (launch.sh) instead of let go: Flash Drive's way in
+ * from File Transfer over the cable (usbdrive_screen.c's usb_drive), where
+ * launch.sh becomes plastron's usbdrive in place (exec) once this launcher
+ * ends, and usbdrive keeps the port a computer's USB device until the card
+ * is back, then lets it go (its hostport.h). Asked before File Transfer
+ * closes: its close lets the link go first, then hands the hold on, the
+ * request written whole with the parent's id, so usbrole keeps the port a
+ * device all the way. Nothing on a port that nothing holds. */
+void usbport_hand_over(void);
+/* Whether File Transfer's way in offers Flash Drive as a key (Y, DESIGN.md
+ * 11.35): on a port that is a host by default, where no plug question can
+ * offer it, with usbdrive in the image (`drive`), over the cable, before
+ * anyone came in (`met`: a browser's PIN or SSH, which the drive would cut
+ * off), once a computer configured the link (`configured`: with none, the
+ * drive would wait for one that never comes) */
+bool usbport_drive_key(bool drive, bool cable, bool met, bool configured);
 /* At the launcher's start: a hold a launcher before this one left (a crash)
  * removed. Whether there was one. */
 bool usbport_reset(void);

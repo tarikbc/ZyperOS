@@ -44,7 +44,11 @@ STAMP := -e PLASTRON_COMMIT=$(PLASTRON_COMMIT) -e "PLASTRON_WHO=$(USER) with pla
 # and says so), or when what an image carries must not depend on what was
 # built before it.
 STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
-DOCKER_RUN := docker run --rm -t $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
+# A build's container ends when its docker run is stopped (ZyperOS's
+# tools/release.sh stops a lane's so). Without --init the container's first
+# process is its PID 1, which ignores the SIGTERM that docker run passes
+# on, and the build goes on with nothing waiting for it
+DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
 .PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-qemu third-party
 
@@ -112,7 +116,7 @@ brick-inputs:
 		"Brick's Wi-Fi needs XRadio's firmware files, which plastron doesn't include" \
 		"(buildroot/package/xr829-firmware/Config.in says which and where from; make brick-fetch" \
 		"fetches them)" >&2; exit 1; }
-BRICK_RUN := docker run --rm -t $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) \
+BRICK_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) \
 	-v $(BRICK_GPU):/brick-gpu:ro -v $(BRICK_XR829):/brick-xr829:ro -v $(VOLUME):/work $(IMAGE)
 # Its kernel and modules come from make brick-kernel, in this volume.
 brick: builder volume brick-inputs cores
@@ -160,7 +164,7 @@ r36s-kernel: builder volume
 BRICK_KERNEL_IMAGE := plastron-brick-kernel
 brick-kernel: volume
 	docker build -q -t $(BRICK_KERNEL_IMAGE) docker/brick-kernel
-	docker run --rm -v $(CURDIR):/src:ro -v $(VOLUME):/work $(BRICK_KERNEL_IMAGE) \
+	docker run --rm --init -v $(CURDIR):/src:ro -v $(VOLUME):/work $(BRICK_KERNEL_IMAGE) \
 		sh /src/scripts/build-brick-kernel.sh
 
 # The TrimUI Smart Pro's, the same way: the Brick's patches, then
@@ -168,7 +172,7 @@ brick-kernel: volume
 # device tree, into the volume's smartpro-kernel/images
 smartpro-kernel: volume
 	docker build -q -t $(BRICK_KERNEL_IMAGE) docker/brick-kernel
-	docker run --rm -v $(CURDIR):/src:ro -v $(VOLUME):/work $(BRICK_KERNEL_IMAGE) \
+	docker run --rm --init -v $(CURDIR):/src:ro -v $(VOLUME):/work $(BRICK_KERNEL_IMAGE) \
 		sh /src/scripts/build-brick-kernel.sh smartpro
 
 # The TrimUI Brick's boot loader: TF-A's BL31 and U-Boot, built by
@@ -327,8 +331,9 @@ release-brick: brick-inputs cores
 	$(BRICK_RUN) sh /src/scripts/release.sh $(VERSION) brick > out/release-brick.log 2>&1 || \
 		{ tail -30 out/release-brick.log; exit 1; }
 
-# The TrimUI Smart Pro's, for its test kits (ZyperOS's tools/release.sh --kit
-# smartpro): make smartpro-kernel first, as release-brick needs brick-kernel
+# The TrimUI Smart Pro's, for its releases from 1.1.1 and its test kits
+# (ZyperOS's tools/release.sh): make smartpro-kernel first, as release-brick
+# needs brick-kernel
 release-smartpro: brick-inputs cores
 	@mkdir -p out
 	$(BRICK_RUN) sh /src/scripts/release.sh $(VERSION) smartpro > out/release-smartpro.log 2>&1 || \

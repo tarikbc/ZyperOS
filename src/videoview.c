@@ -268,7 +268,7 @@ uint32_t vv_draw(snaprest *m, const games_row *row, SDL_Renderer *r, const vv_in
 	 * band slid or a button was down, and its last frame stayed up until
 	 * the snap's next picture or the heartbeat: a cover left at the side of
 	 * the band, half faded, for up to a second after the press (2026-11-19,
-	 * on the 1.1.0 test build: "a black box stays on the side") */
+	 * on the 1.1.0 test build: a black box stayed at the side) */
 	if (row_moving(&row->motion, now)) wait = 0;
 	top = (int)lroundf(VV_BAND_TOP + (ZYPEROS_SCREEN_H - VV_BAND_TOP) * down);
 

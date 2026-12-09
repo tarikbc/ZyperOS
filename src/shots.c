@@ -361,7 +361,7 @@ const char *shot_hot_ssid   = "ZyperOS-7A2B";
 const char *shot_hot_pass   = "q7mx-3kpa";
 const char *shot_hot_phones = "1 joined";
 const char *shot_hot_now    = "receiving Contra (USA).zip";
-const char *shot_hare_addr = "192.168.1.42";
+const char *shot_hare_addr = "192.168.1.42";   /* "cable": the unit's own (plat_cable_id) */
 const char *shot_hare_who  = "1 connected";
 const char *shot_hare_head = "Contra (USA).zip";   /* the file the Now row names */
 const char *shot_hare_move;                         /* --hare-move: the tiles' state */
@@ -371,6 +371,7 @@ const char *shot_hare_move;                         /* --hare-move: the tiles' s
 const char *shot_steps_way, *shot_steps_state, *shot_steps_addr;
 bool shot_steps_noname;      /* ... noname: as when mDNS could not start */
 bool shot_steps_cable_note;  /* --hare-cable-note: the line about which cable */
+bool shot_steps_drive_key;   /* --hare-drive-key: Y for Flash Drive in the legend */
 const char *shot_wait, *shot_wait_msg;   /* NULL: library.scanning's */
 int shot_osd_kind, shot_osd_val; /* --osd volume|brightness|power LEVEL */
 int shot_osd_boost;              /* ... +CELLS: the boost open past the top */
@@ -1008,8 +1009,11 @@ static void shot_draw_gamemenu(app *a)
  * hotspot, its code with nobody yet; connected, player 2 playing; cable, a
  * computer on the cable; off and off-cable, before A on each link; none,
  * neither plugged in; failed; starting, the hotspot's start; closing and
- * closing-cable, the stop on each link. With --gamemenu the in-game menu
- * instead, its Player 2 row saying that state. */
+ * closing-cable, the stop on each link; network, network-off, joining,
+ * network-own and network-long, the Wi-Fi network the handheld has joined
+ * (its code with the PIN, before A, the way back from the handheld's own
+ * Wi-Fi, the handheld's own with Y back, a long name). With --gamemenu the
+ * in-game menu instead, its Player 2 row saying that state. */
 static void shot_draw_player2(app *a)
 {
 	SDL_Texture *bg = shot_backdrop ? IMG_LoadTexture(a->r, shot_backdrop)
@@ -2208,7 +2212,8 @@ static void shot_compose_once(app *a)
 	if (shot_dev >= 0) {
 		/* Developer Mode's page, as dev_screen builds it, the message the
 		 * unlock leaves and SSH over Wi-Fi's, in the language that is on.
-		 * The cursor rests on SSH over Wi-Fi, as the page opens. */
+		 * The cursor rests on SSH over Wi-Fi, as the page opens. The cable's
+		 * address is this unit's (desk mode's test serial) */
 		char lines[DEV_LINES][DEV_LINE], said[32];
 		menu_row rows[DEV_ROWS];
 		int n;
@@ -2216,7 +2221,7 @@ static void shot_compose_once(app *a)
 		ui_scrim(a->r, 0);
 		snprintf(said, sizeof said, TN(S_SSH_SIGNED_IN, 1), 1);
 		if (shot_dev < 3) {
-			n = dev_rows(rows, lines, false, false, true, "10.42.0.1", NULL, "x7k4mq2d",
+			n = dev_rows(rows, lines, false, false, true, plat_cable_addr(), NULL, "x7k4mq2d",
 			             shot_dev == 0 ? 1 : shot_dev == 1 ? 12 : 0, T(S_SSH_WAITING));
 			menu_draw(a, T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI, menu_std_width(a), MENU_ZYPEROS);
 		} else if (shot_dev == 4) {
@@ -2239,7 +2244,7 @@ static void shot_compose_once(app *a)
 			menu_draw(a, T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI, menu_std_width(a), MENU_ZYPEROS);
 		} else if (shot_dev == 8) {
 			/* the cursor on Developer Mode */
-			n = dev_rows(rows, lines, false, false, true, "10.42.0.1", NULL, "x7k4mq2d", 1,
+			n = dev_rows(rows, lines, false, false, true, plat_cable_addr(), NULL, "x7k4mq2d", 1,
 			             T(S_SSH_WAITING));
 			menu_draw(a, T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_MODE, menu_std_width(a), MENU_ZYPEROS);
 		} else {
@@ -2287,10 +2292,10 @@ static void shot_compose_once(app *a)
 		};
 		const bool phone = !strcmp(shot_steps_way, "phone");
 		const bool cable = strcmp(shot_steps_way, "wifi") != 0 && !phone;
-		const char *addr = cable ? "10.42.0.1" : phone ? "192.168.42.37" : "192.168.1.42";
+		const char *addr = cable ? plat_cable_addr() : phone ? "192.168.42.37" : "192.168.1.42";
 		link_steps st = { 0 };
 		menu_row rows[STEP_ROWS];
-		char head[192], hint[320], lines[3][LB_LINE];
+		char head[192], hint[320], lines[3][LB_LINE], own[48];
 		int k, n, h = LH_NONE;
 
 		st.started = true;
@@ -2300,24 +2305,27 @@ static void shot_compose_once(app *a)
 				st.sub = ST[k].sub;
 				h = ST[k].hint;
 			}
-		/* Off Wi-Fi the heading says so, with no name, as the screen does */
-		const char *name = shot_steps_noname || phone ? "" : "zyperos.local";
+		/* Off Wi-Fi the heading says so, with no name, as the screen does;
+		 * on the cable the name is the unit's own (mdns_name) */
+		snprintf(own, sizeof own, "%s.local", plat_cable_id()->name);
+		const char *name = shot_steps_noname || phone ? "" : cable ? own : "zyperos.local";
 
-		if (!cable && st.step == LS_LINK) hare_head(head, sizeof head, false, NULL, T(S_XFER_WIFI_GONE), "4071");
-		else hare_head(head, sizeof head, cable, name, addr, "4071");
+		/* the steps' heading, in a menu's panel */
+		if (!cable && st.step == LS_LINK) hare_head(head, sizeof head, 0, NULL, T(S_XFER_WIFI_GONE), "4071");
+		else hare_head(head, sizeof head, menu_std_width(a), name, addr, "4071");
 		draw_shelf(a);
 		ui_scrim(a->r, 0);
 		/* As the screen chooses (xfer_screen_way): the way in, or the steps
 		 * while one before the browser stalls */
 		if (xs_way_hint(h)) {
 			n = xs_step_rows(a, rows, lines, hint, sizeof hint, &st, h, cable,
-			                 b_legend(S_KEYHINT_CLOSE));
+			                 xs_way_legend(cable && shot_steps_drive_key));
 			xs_view_draw(a, XS_VIEW_STEPS, head, rows, n, 0.0f);
 		} else {
 			xs_way_set(cable, phone, name, shot_steps_addr ? shot_steps_addr : addr, "4071");
 			n = xs_way_rows(rows, &st, cable || phone,
 			                cable && shot_steps_cable_note ? T(S_XFER_CABLE_A_TO_C) : NULL,
-			                b_legend(S_KEYHINT_CLOSE));
+			                xs_way_legend(cable && shot_steps_drive_key));
 			/* over the cable, before the address: the loading bar, its
 			 * step waited on for a second and a half */
 			if (cable && st.step < LS_BROWSER)
@@ -2383,11 +2391,15 @@ static void shot_compose_once(app *a)
 			xs_page_show(a, XFER_NAME_WIFI, rows, xs_finish_rows(rows, now, sizeof now, shot_hare_head));
 		} else {
 			const bool gone = m == 6 || m == 7;
+			/* "cable": the unit's own cable address and name, USB File
+			 * Transfer's, with SSH beside the browsers */
+			const bool cable = !strcmp(shot_hare_addr, "cable");
+			char own[48];
 
-			hare_preview(a, gone ? "" : "zyperos.local", gone ? T(S_XFER_WIFI_GONE) : shot_hare_addr,
-			             "4071", shot_hare_who,
-			             /* the cable's address is USB File Transfer, with SSH */
-			             !strcmp(shot_hare_addr, "10.42.0.1") ? "1 signed in" : NULL, now,
+			snprintf(own, sizeof own, "%s.local", plat_cable_id()->name);
+			hare_preview(a, gone ? "" : cable ? own : "zyperos.local",
+			             gone ? T(S_XFER_WIFI_GONE) : cable ? plat_cable_addr() : shot_hare_addr,
+			             "4071", shot_hare_who, cable ? "1 signed in" : NULL, now,
 			             m == 4 ? S_KEYHINT_HIDE
 			             : MV[m].on[0] || MV[m].on[1] || m == 7 ? S_KEYHINT_KEEP_GOING_OR_STOP
 			             : S_KEYHINT_CLOSE);
@@ -3080,7 +3092,7 @@ void shot_loadstate_take(app *a)
 }
 
 /* --tour sticks: its stage's measure, at --stickcal's stage (the left
- * stick spun, by default), as Tarik's R36S-V21's sticks would make it */
+ * stick spun, by default), as my R36S-V21's sticks would make it */
 static struct { stickcal_run run; int raw[2][2]; uint32_t at; } g_shot_ts;
 
 static void shot_tour_sticks(void *ctx, SDL_Renderer *r, float x, float y, float w, float h, float op,

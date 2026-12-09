@@ -138,7 +138,9 @@ def make_card(name, cores, listed):
 def two_games(name, core, premap=False):
     """Two games in a row on `core` in one Diatom: what the stub says it has
     loaded since it was opened, and how often Diatom opened and initialized it.
-    With `premap`, as the launcher starts it: the cores folder mapped at boot."""
+    With `premap`, as the launcher starts it: the folder's cores named in its
+    PREMAP, as a home with a game on each of their systems names them, and
+    mapped before the first game."""
     log = f"{TMP}/{name}.loads"
     r = Run(name, cores=os.path.dirname(core) if premap else None, STUBCORE_INIT_LOG=log)
     r.pump(30, "READY")
@@ -146,13 +148,14 @@ def two_games(name, core, premap=False):
         # The thread maps the folder while this waits, until it says it has
         # (main.c), not 1.5 s as until 2026-11-24, which a busy machine's
         # thread could take
-        r.send("PREMAP")
+        names = sorted(f[:-len("_libretro.so")] for f in os.listdir(os.path.dirname(core)))
+        r.send("PREMAP\tcores=" + ",".join(names))
         end = time.time() + 30
         while "diatom: premapped" not in open(r.err, errors="replace").read() and time.time() < end:
             r.pump(0.05)
-        n = len(os.listdir(os.path.dirname(core)))
-        check(f"PREMAP maps the cores folder's {n} cores before {name}'s games",
-              f"diatom: premapped {n} core(s)" in open(r.err, errors="replace").read(),
+        n = len(names)
+        check(f"PREMAP maps the {n} cores it names before {name}'s games",
+              f"diatom: premapped {n} of {n} core(s) named" in open(r.err, errors="replace").read(),
               open(r.err, errors="replace").read()[-300:])
     for _ in range(2):
         r.send(f"RUN\tcore={core}")
@@ -183,7 +186,7 @@ for what, core, want in (
            "is closed and opened afresh for each game, two dlopens and two retro_inits"
     check(f"{what} {verb}", got == want, got)
 
-# The same at boot, the launcher's way: the folder premapped before the first
+# The same at boot, the launcher's way: the cores premapped before the first
 # game. A shipped core is opened once, by the premap, and its first game is warm;
 # an added one is opened by the premap too, and then again for its second game
 for core, want in (("fceumm", (["loads=1", "loads=2"], 1, 1)),

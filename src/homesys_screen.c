@@ -18,6 +18,7 @@
 #include "sys_menu.h"
 #include "ui.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -83,6 +84,29 @@ void homesys_screen(app *a)
 	if (!pg.changed) return;
 	wait_panel(a, T(S_SYSMENU_HOME_SYSTEMS), T(S_LIBRARY_SCANNING));
 	shelves_reload(a);
+}
+
+void homesys_setup(void)
+{
+	char path[512], text[HOMESYS_WORD + 512], word[HOMESYS_WORD], have[HOMESYS_WORD];
+	FILE *f;
+	size_t len;
+
+	snprintf(path, sizeof path, "%s/%s", P_USERDATA, HOMESYS_SETUP_FILE);
+	f = fopen(path, "r");
+	if (!f) return;
+	len = fread(text, 1, sizeof text - 1, f);
+	fclose(f);
+	text[len] = '\0';
+	db_get_str(db_dev(), HOMESYS_KEY, have, sizeof have, "");
+	if (have[0])
+		fprintf(stderr, "home: the installer's systems not used, the card has its own (off: %s)\n", have);
+	else if (homesys_setup_word(text, word, sizeof word)) {
+		db_set_str(db_dev(), HOMESYS_KEY, word);
+		fprintf(stderr, "home: the installer's systems, off: %s\n", word);
+	} else
+		fprintf(stderr, "home: the installer's file names no system\n");
+	if (remove(path) != 0) fprintf(stderr, "home: %s stays: %s\n", path, strerror(errno));
 }
 
 void homesys_load(void)

@@ -50,7 +50,10 @@ LIBEXT = "dylib" if MAC else "so"
 def build(args, src_name, src):
     path = f"{TMP}/{src_name}.c"
     with open(path, "w") as f: f.write(src)
-    r = subprocess.run([CC] + args + [path], capture_output=True, text=True, cwd=TMP)
+    # The source before the flags: a library names what it gives to the
+    # objects before it, and Ubuntu's gcc links --as-needed, so a -l ahead of
+    # its user was dropped and the core needed no library at all
+    r = subprocess.run([CC, path] + args, capture_output=True, text=True, cwd=TMP)
     if r.returncode != 0:
         print(f"  --   {src_name}: the compiler said no: {r.stderr.strip().splitlines()[-1:]}")
         return False

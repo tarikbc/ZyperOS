@@ -9,6 +9,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "brightseed.h"
 #include "db.h"
 #include "titletext.h"
 
@@ -24,7 +25,9 @@ static const db_default device_defaults[] = {
 	 * here would put two units under one key, and 15 percent would then be
 	 * indistinguishable from rung 15. (40 * 20 + 50) / 100 = 8. */
 	{ "volume",     "8"  },
-	{ "brightness", "7"  },
+	/* A rung too, of the device's own ladder: src/brightseed.h, which the
+	 * Brick's and Smart Pro's splash lights a card's first start at */
+	{ "brightness", BRIGHT_SEED_WORD },
 	{ "audioout",   "auto" },  /* auto | speaker - see src/audioout.h */
 	{ "channels",   "auto" },  /* auto | stereo | mono | left | right - ditto */
 	{ "home",       "spotlight" }, /* home layout, independent of Appearance */

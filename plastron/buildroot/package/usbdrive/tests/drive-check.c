@@ -104,6 +104,52 @@ int main(void)
 	CHECK(drv_wait_step(&w, false, true, true, false, 0xffffff00u + DRV_UNPLUG_MS) == DRV_UNPLUGGED,
 	      "unplugged across the wrap");
 
+	/* A port that reads no power coming in (the R36S's): the cable's end is
+	 * the gadget's bus suspended once the computer had it awake */
+	memset(&w, 0, sizeof w);
+	CHECK(drv_wait_bus(&w, false, true, false, false, 0) == DRV_STAY, "bus: at once: ended");
+	CHECK(drv_wait_bus(&w, false, true, true, false, 300) == DRV_STAY, "bus: configured: ended");
+	CHECK(drv_wait_bus(&w, false, true, true, false, 60000) == DRV_STAY, "bus: a minute in use: ended");
+	CHECK(drv_wait_bus(&w, false, false, true, false, 61000) == DRV_EJECTED, "bus: the file cleared: not ejected");
+	/* The cable out: the state stays "configured" (the driver's B session
+	 * override), the bus suspended: ended at once, on that look */
+	memset(&w, 0, sizeof w);
+	drv_wait_bus(&w, false, true, false, false, 0);
+	drv_wait_bus(&w, false, true, true, false, 200);
+	CHECK(drv_wait_bus(&w, true, true, true, false, 400) == DRV_SUSPENDED, "bus: the cable out, not ended at once");
+	/* A bus suspended before the computer had it awake: not an end, and a
+	 * suspend left from then (none clears it on Rockchip but a reset) is
+	 * not one when the computer configures it: only a suspend after the
+	 * computer drove the bus */
+	memset(&w, 0, sizeof w);
+	CHECK(drv_wait_bus(&w, true, true, false, false, 0) == DRV_STAY, "bus: suspended before any computer, ended");
+	CHECK(drv_wait_bus(&w, true, true, true, false, 200) == DRV_STAY, "bus: an old suspend at the configuration, ended");
+	CHECK(drv_wait_bus(&w, false, true, true, false, 400) == DRV_STAY, "bus: awake, ended");
+	CHECK(drv_wait_bus(&w, true, true, true, false, 600) == DRV_SUSPENDED, "bus: suspended after awake, not ended");
+	/* A computer that resets the bus and configures it again keeps it */
+	memset(&w, 0, sizeof w);
+	drv_wait_bus(&w, false, true, true, false, 0);
+	CHECK(drv_wait_bus(&w, false, true, false, false, 200) == DRV_STAY, "bus: a reset (not attached), ended");
+	CHECK(drv_wait_bus(&w, false, true, true, false, 400) == DRV_STAY, "bus: configured again, ended");
+	CHECK(drv_wait_bus(&w, true, true, true, false, 600) == DRV_SUSPENDED, "bus: the cable out after a reset, not ended");
+	/* The computer's eject and POWER come first, on the same look */
+	memset(&w, 0, sizeof w);
+	drv_wait_bus(&w, false, true, true, false, 0);
+	CHECK(drv_wait_bus(&w, true, false, true, false, 200) == DRV_EJECTED, "bus: an eject and a suspend, not the eject");
+	memset(&w, 0, sizeof w);
+	drv_wait_bus(&w, false, true, true, false, 0);
+	CHECK(drv_wait_bus(&w, true, true, true, true, 200) == DRV_POWER, "bus: POWER and a suspend, not POWER");
+	/* Unreadable is not suspended: the drive stays until an eject, B or
+	 * POWER, never ended by a guess */
+	memset(&w, 0, sizeof w);
+	for (t = 0; t < 3 * DRV_NOHOST_MS; t += 200)
+		CHECK(drv_wait_bus(&w, false, true, true, false, t) == DRV_STAY, "bus: awake, ended at %u", t);
+	/* Nobody takes it: given up in a minute, suspended or not */
+	memset(&w, 0, sizeof w);
+	for (t = 0; t < DRV_NOHOST_MS; t += 200)
+		CHECK(drv_wait_bus(&w, (t / 200) % 2, true, false, false, t) == DRV_STAY, "bus: no computer: ended at %u", t);
+	CHECK(drv_wait_bus(&w, true, true, false, false, DRV_NOHOST_MS) == DRV_NOHOST, "bus: no computer: never given up");
+
 	/* The Flash Drive page's numbers (drivestat.h) */
 	{
 		static const struct { unsigned long long b; const char *want; } T[] = {
@@ -441,6 +487,7 @@ int main(void)
 		return 1;
 	}
 	printf("usbdrive drive-check: never exported mounted or held; ejected, unplugged (1.5 s), POWER, "
-	       "no computer in a minute; the page's numbers each way, idle in 2 s, a counter going back; the side lights' line, still under 64 KB/s; the atlas and bright.txt, read as untrusted; B's eject and its question, failing safe; the gadget's counters; FN + volume, its rung on the side lights\n");
+	       "no computer in a minute; on a port with no power to read, the bus suspended after the computer had it "
+	       "awake, at once, never before; the page's numbers each way, idle in 2 s, a counter going back; the side lights' line, still under 64 KB/s; the atlas and bright.txt, read as untrusted; B's eject and its question, failing safe; the gadget's counters; FN + volume, its rung on the side lights\n");
 	return 0;
 }

@@ -403,6 +403,15 @@ uint32_t diatom_port_input_state(void);
  * is the d-pad's, where RUN stick=dpad says so (stick.h). */
 bool diatom_port_input_axes(int16_t axes[4]);
 
+/* The left stick as ZyperOS's launcher reads it on its own screens, for the
+ * stick as the d-pad (RUN lstick=dpad, stick.h): x and y in libretro's range,
+ * + right and down, with the launcher's dead middle for this handheld taken
+ * out (its src/device/<handheld>_input.h: the R36S's 384, where the kernel's
+ * flat is 32; none more on the Smart Pro, whose reader takes its own out),
+ * the rest stretched to the ends. Read at the last poll. False, and nothing
+ * written, on a handheld with no left stick. */
+bool diatom_port_input_lstick(int16_t *x, int16_t *y);
+
 /* The buttons that went down during the last poll, whether they are held now
  * or were let go again before it ended: a tap that went down and up between
  * two polls is here and not in diatom_port_input_state. A slow game polls

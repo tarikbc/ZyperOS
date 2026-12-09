@@ -2,11 +2,12 @@
 """Prove src/zypermark.h is what tools/zyperdef.py says.
 
 zyperdef.py is the definition and the generators import it, but
-src/zyperdraw.c cannot: it is C. So tools/genzyper.py writes the head out as
-a vertex table, src/zypermark.h, and that file is a copy that can go stale
-the moment someone edits the definition and forgets to rerun the generator.
-The failure is silent otherwise: the README and the boot animation would
-show one Zyper and the shutdown animation another.
+src/zyperhead.c cannot: it is C. So tools/genzyper.py writes the head's
+shapes out, src/zypermark.h, and that file is a copy that can go stale the
+moment someone edits the definition and forgets to rerun the generator. The
+failure is silent otherwise: the README and the boot animation would show
+one Zyper and the menu another. (That the C makes the definition's cells from
+them, cell for cell, is tools/zyperhead-check.c's.)
 
 So the check regenerates the header in memory and compares. No PIL needed,
 which is why zyperdef.py imports only the standard library: this runs from
@@ -28,7 +29,6 @@ would put a seam around the mark at the moment the shelf comes up.
 
 Exits non-zero and prints what drifted. No output when everything agrees.
 """
-import math
 import os
 import re
 import sys
@@ -52,79 +52,22 @@ def defines(text):
     return out
 
 
-def verts(text):
-    return [(float(x), float(y))
-            for x, y in re.findall(r"\{(-?[0-9.]+)f,(-?[0-9.]+)f,", text)]
+# A number in the header: the shapes are written to the last bit (%r), so
+# the C makes the cells the definition does from the same points
+NUM = re.compile(r"-?[0-9]+\.[0-9]+(?:e[-+]?[0-9]+)?")
 
 
-def brow(d):
-    """head()'s brow at a tilt, when it is not given, is the header's brow
-    lifted by zyper_brow_lift() - ZYPER_BROW_LIFT * tilt / ZYPER_TILT_DEG,
-    the rule the menu draws him by - and turned by that tilt."""
-    base = z.head(tilt=0.0, tongue=1.0, brow_lift=z.BROW_LIFT)
-    high = z._moved(base, z.head(0.0, 1.0, 0.0))
-    bad = []
-    for t in (0.0, 5.0, 10.0, 18.0, 22.0):
-        lift = d["ZYPER_BROW_LIFT"] * t / d["ZYPER_TILT_DEG"]
-        moved = [(col, [(x, y + (z.BROW_LIFT - lift if i in high else 0.0)) for x, y in pts])
-                 for i, (col, pts) in enumerate(base)]
-        got = z.rotate(moved, t) if t else moved
-        want = z.head(tilt=t)
-        if any(abs(p[0] - q[0]) > 1e-6 or abs(p[1] - q[1]) > 1e-6
-               for (_, a), (_, b) in zip(got, want) for p, q in zip(a, b)):
-            bad.append("tools/zyperdef.py's head() lifts the brow at tilt %g other than "
-                       "zyper_brow_lift() in src/zypermark.h does" % t)
-    return bad
-
-
-def moves(text):
-    """The header's vertices moved as draw_zyper moves them - the high brow
-    to its lift, the eyes shut toward their line, the ears about their folds,
-    the tongue toward its line - are the triangles of head() in that pose.
-    The marks are what say which vertices are which, and a mark one vertex
-    off would swing a sliver of the cap with the ear, which nothing else
-    would catch until it was seen on the panel."""
-    d, v = defines(text), verts(text)
-    names = ("ZYPER_BROW_LIFT", "ZYPER_EYES_FIRST", "ZYPER_EYES_END", "ZYPER_EYE_Y",
-             "ZYPER_EYE_SHUT", "ZYPER_EARS_FIRST", "ZYPER_EARS_END", "ZYPER_EAR_FOLD_X",
-             "ZYPER_EAR_FOLD_Y", "ZYPER_BROW_FIRST", "ZYPER_BROW_END", "ZYPER_TONGUE_FIRST",
-             "ZYPER_TONGUE_Y0", "ZYPER_MOUTH_FIRST", "ZYPER_MOUTH_END", "ZYPER_MOUTH_Y",
-             "ZYPER_MOUTH_SHUT")
-    missing = [n for n in names if n not in d]
-    if missing:
-        return ["src/zypermark.h does not mark %s: run python3 tools/genzyper.py"
-                % ", ".join(missing)]
-    bad = []
-    for lift, swing, blink, tongue, mouth in ((0.0, 0.0, 0.0, 1.0, 0.0), (14.4, 0.0, 1.0, 0.05, 1.0),
-                                              (3.0, 7.0, 0.5, 0.82, 0.0), (8.0, -8.0, 0.25, 0.5, 0.4)):
-        want = [p for col, pts in z.head(tilt=0.0, tongue=tongue, brow_lift=lift,
-                                         ear_swing=swing, blink=blink, mouth=mouth)
-                for tri in z.triangulate(pts) for p in tri]
-        got = []
-        c, s = math.cos(math.radians(swing)), math.sin(math.radians(swing))
-        for i, (x, y) in enumerate(v):
-            if d["ZYPER_BROW_FIRST"] <= i < d["ZYPER_BROW_END"]:
-                y += d["ZYPER_BROW_LIFT"] - lift
-            if d["ZYPER_EYES_FIRST"] <= i < d["ZYPER_EYES_END"]:
-                y = d["ZYPER_EYE_Y"] + (y - d["ZYPER_EYE_Y"]) * (1 - d["ZYPER_EYE_SHUT"] * blink)
-            if d["ZYPER_MOUTH_FIRST"] <= i < d["ZYPER_MOUTH_END"]:
-                y = d["ZYPER_MOUTH_Y"] + (y - d["ZYPER_MOUTH_Y"]) * (1 - d["ZYPER_MOUTH_SHUT"] * mouth)
-            if d["ZYPER_EARS_FIRST"] <= i < d["ZYPER_EARS_END"]:
-                # each ear about its own fold, the far one the mirror way
-                k = 1.0 if x < 0 else -1.0
-                fx, fy = d["ZYPER_EAR_FOLD_X"] * k, d["ZYPER_EAR_FOLD_Y"]
-                x, y = (fx + (x - fx) * c - (y - fy) * s * k,
-                        fy + (x - fx) * s * k + (y - fy) * c)
-            if i >= d["ZYPER_TONGUE_FIRST"]:
-                y = d["ZYPER_TONGUE_Y0"] + (y - d["ZYPER_TONGUE_Y0"]) * tongue
-            got.append((x, y))
-        far = [i for i, (p, q) in enumerate(zip(got, want))
-               if abs(p[0] - q[0]) > 0.02 or abs(p[1] - q[1]) > 0.02]
-        if len(got) != len(want) or far:
-            bad.append("src/zypermark.h's marks do not move him as head(brow_lift=%g, "
-                       "ear_swing=%g, blink=%g, tongue=%g, mouth=%g) does: vertex %s"
-                       % (lift, swing, blink, tongue, mouth, far[0] if far else "count"))
-    return bad
+def same_header(have, want):
+    """The header as the definition writes it here. Its points come from
+    math.cos and math.sin, whose last bit is the C library's: macOS's and
+    glibc's differ there (16 cos 126 degrees ends ...186 on one and ...193 on
+    the other), so a header written on one computer is the definition's on
+    the other to that bit. The text matches but for its numbers, and each
+    number to a billionth of itself."""
+    if have is None or NUM.sub("#", have) != NUM.sub("#", want):
+        return False
+    return all(abs(float(a) - float(b)) <= 1e-9 * max(1.0, abs(float(b)))
+               for a, b in zip(NUM.findall(have), NUM.findall(want)))
 
 
 def main():
@@ -135,7 +78,7 @@ def main():
         have = open(HDR).read()
     except OSError:
         have = None
-    if have != want:
+    if not same_header(have, want):
         bad.append("src/zypermark.h is not what tools/zyperdef.py draws: "
                    "run python3 tools/genzyper.py")
 
@@ -144,10 +87,6 @@ def main():
         bad.append("zyperdef.BG is %s but Salt & Pepper's ground in "
                    "tools/designdef.py is %s: they are one color"
                    % ("#%02x%02x%02x" % tuple(z.BG), "#" + ground["dark"]))
-
-    if have is not None:
-        bad += moves(have)
-        bad += brow(defines(have))
 
     # The menu's rig rests at the definition's tilt; it cannot include the
     # header, which holds his vertices

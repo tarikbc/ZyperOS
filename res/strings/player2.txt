@@ -1,8 +1,8 @@
 # NES Player 2 on the handheld (src/p2.c, src/p2panel.c, src/main.c): the
 # in-game menu's row on an NES game, the page it opens over the paused game
-# (how a friend joins, on the handheld's own Wi-Fi or a computer on the USB
-# cable, and who is playing), and the notices over the game as a player
-# joins or leaves. The play page itself, on the friend's phone, is
+# (how a friend joins, on the Wi-Fi network the handheld has joined, on the
+# handheld's own Wi-Fi or a computer on the USB cable, and who is playing),
+# and the notices over the game as a player joins or leaves. The play page itself, on the friend's phone, is
 # play.txt's. Its words for the network and the password are hotpanel.txt's
 # and panel.txt's, its keys keyhint.txt's.
 
@@ -84,7 +84,7 @@ ja = プレイヤー %d が退出しました
 it = Giocatore %d è uscito
 
 [player2.scan]
-note = On the Player 2 page beside the QR code, over the network's name and password: the friend's phone camera reads the code, joins the handheld's Wi-Fi, and the play page opens on the phone by itself. Wrapped onto two lines at most.
+note = On the Player 2 page beside the QR code, over the network's name and password (or its PIN): the friend's phone camera reads the code, joins the handheld's Wi-Fi or opens the page on the network both are on, and the play page opens on the phone by itself. Wrapped onto two lines at most.
 en = Scan with your phone's camera; the game opens.
 zh-Hans = 用手机相机扫码，游戏就会打开。
 es = Escanea con la cámara de tu celular y se abre el juego.
@@ -127,6 +127,28 @@ de = Ein Freund spielt am Handy, in einem WLAN nur für dieses Spiel.
 ja = 友だちがスマホで参加できます。このゲーム専用の Wi-Fi を使います。
 it = Un amico gioca sul telefono, su una rete Wi-Fi solo per questo gioco.
 
+[player2.intro_network]
+note = On the Player 2 page before A starts it, with the handheld on a Wi-Fi network (a home network): %s is the network's name, MyHome. The friend's phone or computer is on the same network and opens the page there; Y offers the handheld's own Wi-Fi instead.
+en = A friend on %s plays on their phone or computer.
+zh-Hans = %s 上的朋友可以用手机或电脑一起玩。
+es = Un amigo en %s juega en su celular o computadora.
+pt-BR = Um amigo na rede %s joga no celular ou no computador.
+fr = Un ami sur %s joue sur son téléphone ou son ordinateur.
+de = Ein Freund in %s spielt am Handy oder Computer.
+ja = %s につないだ友だちが、スマホかパソコンで参加できます。
+it = Un amico su %s gioca sul telefono o sul computer.
+
+[player2.joining]
+note = On the Player 2 page after Y left the handheld's own Wi-Fi for the network it was on: %s is the network's name, MyHome, which the handheld joins again before a friend can open the page there (a few seconds).
+en = Joining %s...
+zh-Hans = 正在加入 %s…
+es = Uniéndose a %s...
+pt-BR = Entrando em %s...
+fr = Connexion à %s...
+de = Verbinde mit %s ...
+ja = %s に参加しています…
+it = Connessione a %s...
+
 [player2.intro_cable]
 note = On the Player 2 page before A starts it, with a computer on the USB cable: the friend plays in that computer's browser.
 en = A friend plays on the computer, over the USB cable.
@@ -139,7 +161,7 @@ ja = 友だちが USB ケーブルでつないだパソコンで参加できま�
 it = Un amico gioca sul computer, tramite il cavo USB.
 
 [player2.failed]
-note = On the Player 2 page when it could not start, or stopped by itself during the game (its server ended, or the Wi-Fi it made went away); A starts it again.
+note = On the Player 2 page when it could not start, or stopped by itself during the game (its server ended, the Wi-Fi it made went away, or the network it was on did, or did not come back after the handheld's own Wi-Fi); A starts it again.
 en = Player 2 had a problem and stopped.
 zh-Hans = 玩家 2 出现问题，已停止。
 es = Jugador 2 tuvo un problema y se detuvo.
@@ -150,7 +172,7 @@ ja = プレイヤー 2 で問題が起きたため、停止しました。
 it = Giocatore 2 ha avuto un problema e si è fermato.
 
 [player2.stopped]
-note = The notice over the game, under player2.notice, when Player 2 stopped by itself during the game (its server ended, or the Wi-Fi it made went away): the friend can no longer play, and MENU's Player 2 row starts it again. Short: a notice's large line.
+note = The notice over the game, under player2.notice, when Player 2 stopped by itself during the game (its server ended, or the Wi-Fi it made or was on went away): the friend can no longer play, and MENU's Player 2 row starts it again. Short: a notice's large line.
 en = Player 2 stopped
 zh-Hans = 玩家 2 已停止
 es = Jugador 2 se detuvo
@@ -161,7 +183,7 @@ ja = プレイヤー 2 が停止しました
 it = Giocatore 2 si è fermato
 
 [player2.or_open]
-note = On the Player 2 page under the network's password, beside the QR code: for a phone whose sign-in page does not open by itself once it joined the Wi-Fi, the address to open in its browser, %s being 10.42.1.1/play. One short line.
+note = On the Player 2 page under the network's password, beside the QR code: for a phone whose sign-in page does not open by itself once it joined the Wi-Fi, the address to open in its browser, %s being 10.42.1.1/play; on the handheld's home network, under its PIN, the address there, 192.168.1.73/play, for a computer or a phone that types it. One short line.
 en = Or open %s
 zh-Hans = 或打开 %s
 es = O abre %s
@@ -172,7 +194,7 @@ ja = または %s を開く
 it = Oppure apri %s
 
 [player2.stopping]
-note = On the Player 2 page with a computer on the USB cable, for the moment A takes to stop Player 2 (on the handheld's own Wi-Fi the page says xfer.closing_hotspot instead).
+note = On the Player 2 page with a computer on the USB cable or on a Wi-Fi network the handheld has joined, for the moment A takes to stop Player 2 (on the handheld's own Wi-Fi the page says xfer.closing_hotspot instead).
 en = Stopping Player 2...
 zh-Hans = 正在停止玩家 2…
 es = Deteniendo Jugador 2...

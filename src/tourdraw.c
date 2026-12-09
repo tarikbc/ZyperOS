@@ -368,8 +368,9 @@ static void zyper(const tour_hooks *hk, float cx, float cy, float h, const zr_po
 	z.pose = *p;
 	z.dim = dim;
 	z.shadow = rest ? clampf(g_op, 0.0f, 1.0f) : 0.0f;
+	z.scale = hs / h;
 	z.alpha = (Uint8)(255.0f * clampf(g_op, 0.0f, 1.0f) + 0.5f);
-	hk->zyper(hk->ctx, cx + g_ox, cy + h / 2.0f - hs / 2.0f + g_oy, hs, &z);
+	hk->zyper(hk->ctx, cx + g_ox, cy + h / 2.0f - hs / 2.0f + g_oy, h, &z);
 }
 
 /* Where s's second sentence starts, after ". " or a Chinese full stop with

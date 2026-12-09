@@ -75,6 +75,17 @@ de = Das Spiel ist beendet
 ja = ゲームが終了しました
 it = La partita è finita
 
+[play.pin_closed]
+note = On the PIN screen, after 10 wrong PINs in all for this game's code, from any browser: the handheld takes no PIN until its player turns multiplayer off and on again, which makes a new code to scan. "The host" is the handheld's player, as in play.state.stopped
+en = Too many wrong PINs. Ask the host to turn multiplayer off and on again for a new code.
+zh-Hans = PIN 错误次数过多。请让主机关闭再打开多人游戏，以获取新的代码。
+es = Demasiados PIN incorrectos. Pide al anfitrión que desactive y vuelva a activar el multijugador para tener un código nuevo.
+pt-BR = Muitos PINs incorretos. Peça ao anfitrião para desativar e ativar o multijogador de novo para ter um código novo.
+fr = Trop de PIN incorrects. Demandez à l'hôte de désactiver puis réactiver le multijoueur pour obtenir un nouveau code.
+de = Zu viele falsche PINs. Bitte den Host, den Mehrspielermodus aus- und wieder einzuschalten, um einen neuen Code zu bekommen.
+ja = PIN の誤りが多すぎます。新しいコードをもらうには、ホストにマルチプレイをオフにしてからオンにしてもらってください。
+it = Troppi PIN errati. Chiedi all'host di disattivare e riattivare il multigiocatore per avere un nuovo codice.
+
 [play.old_browser]
 note = Instead of the game, on a browser that cannot unpack the game's pictures (Safari before 16.4, Chrome before 103). review: zh-Hans says "this app" (应用): the font cut has no 浏 for 浏览器
 en = This browser is too old to show the game. Update it, or open this page in another browser.

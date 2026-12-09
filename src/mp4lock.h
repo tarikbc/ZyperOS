@@ -18,8 +18,8 @@
  * chip's own cut-off, about ten seconds of holding POWER, which no software
  * sees.
  *
- * THE VOLUME KEYS GET THROUGH, mine, 2026-11-06: "allow volume change
- * while locked". The same steps and the same bar as on every other screen
+ * THE VOLUME KEYS GET THROUGH, mine, 2026-11-06: the volume changes
+ * while locked. The same steps and the same bar as on every other screen
  * (src/osdbar.h). A volume key in a pocket changes how loud it is and
  * nothing else, which is the one press a locked player is worth answering:
  * turning it down without unlocking. With music the screen is dark, so a
@@ -36,11 +36,11 @@
  * let go once after locking before it counts, so a hold that runs on past
  * the lock does not unlock it again.
  *
- * DARK UNTIL UNLOCKED, also his pick, but for the way out: the lock screen
+ * DARK UNTIL UNLOCKED, also my pick, but for the way out: the lock screen
  * shows for a moment when it locks (MP4_SHOW_MS), so locking is seen to
  * happen and the way out is read, and again for the same moment at every
- * press of a blocked button - mine, 2026-11-09: "show that popup every time
- * any button is pressed while the screen is locked, not only once". A press
+ * press of a blocked button - mine, 2026-11-09: that pop-up at every press
+ * of any button while the screen is locked, not only once. A press
  * that does nothing says why and how to open it, rather than nothing; a key
  * held lights it once, as it goes down, so a pocket leaning on one does not
  * keep the screen on. Then it shows while the pair is held, with the bar
@@ -53,8 +53,8 @@
  * let go, since a SELECT pressed a moment before START is the start of the
  * pair (mp4chord below).
  *
- * START ALONE TURNS, Tarik's ask of 2026-11-19 ("allow changing with start
- * as we do on the launcher"): MP4's shelf's View, and Now Playing's Player
+ * START ALONE TURNS, since 2026-11-19 (START changes it, as on the
+ * launcher): MP4's shelf's View, and Now Playing's Player
  * Look (DESIGN.md 11.67). As SELECT does, as it is let go and only when
  * SELECT never joined it: a START pressed a moment before SELECT is the
  * start of the pair, and locks without turning anything first. */

@@ -4,6 +4,7 @@
 #include <stdarg.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +15,7 @@
 #include <sys/statvfs.h>
 #include <time.h>
 
+#include "atomic.h"
 #include "captive.h"
 #include "clients.h"
 #include "esmedia.h"
@@ -535,15 +537,19 @@ static bool icon_key_ok(const char *k, size_t n)
 	return true;
 }
 
-/* A hook's JSON answer, or its reason as a 500. */
-static void reply_json(httpd_req *r, char *json, size_t len, const char *why,
+/* A hook's JSON answer, or its reason as a 500. Its length by address: each
+ * caller passes the hook's call itself as json, with &len, and C leaves the
+ * order of a call's arguments open, so a length passed by value could be
+ * read before the hook wrote it. x86_64's GCC reads it first: every answer
+ * went out empty (2026-12-03, check-hare and check-portal on Ubuntu). */
+static void reply_json(httpd_req *r, char *json, const size_t *len, const char *why,
                        const char *fallback)
 {
 	if (!json) {
 		httpd_reply_status(r, 500, why[0] ? why : fallback);
 		return;
 	}
-	httpd_reply(r, 200, "application/json", json, len, NULL);
+	httpd_reply(r, 200, "application/json", json, *len, NULL);
 	free(json);
 }
 
@@ -1049,6 +1055,256 @@ static bool card_space(long long *free, long long *total)
 	return true;
 }
 
+/* ---- where the part-files are ---------------------------------------------
+ *
+ * A part-file a transfer that died left behind is hidden from listings, and
+ * keeps its folder from being deleted, so they went at every open. They were
+ * found by a walk of every root four folders deep with a stat of every entry,
+ * on the open's first frame. On my Pixel 2 (2026-12-02)
+ * USB File Transfer took 3.2 s to open, all of it that phase ("xfer: opened
+ * in 3204 ms (link 7, art 0, systems 2, server and SSH 3195)"): a card of some
+ * 31,600 entries in its roots, 29,781 of them in Roms, which find walked in
+ * 6.8 s cold and 1.7 s warm. It found no part at all.
+ *
+ * So the server writes down where it makes them, rather than looking: every
+ * part-file's path is a line of PARTS_LIST, in the card's shared folder,
+ * written and synced to the card before the part's first byte, so a power cut
+ * cannot leave a part the list does not name. The open goes through the list
+ * and not the card (parts_open): a listed part that is still there, inside a
+ * root and not one the page may go on with (kept_part) goes, and the list is
+ * written again with what is left.
+ *
+ * A card from before the list has none, and its roots are walked once for the
+ * parts an older server left (walk_step), then the list is written, so it is
+ * the last. Not in the open: on my Pixel 2 (2026-12-03), the first USB
+ * File Transfer of 1.1.1-link.3 on my card, three minutes after USB Drive
+ * gave the card back, the open took 9.4 s, all of it that walk ("xfer: opened
+ * in 9447 ms (link 17, art 1, systems 4, server and SSH 9425)"), and the
+ * Computer Connected question stood frozen on the screen for all of it, the
+ * loading bar drawn only after. So the walk is the server's slice of each
+ * poll, as httpd's bytes are (WALK_SLICE_MS), with the page already up; and
+ * it reads only the folders, by the type readdir gives every name, with an
+ * lstat for a .part name alone, as fts(3) does with FTS_NOSTAT. The old walk
+ * made a stat, an exFAT lookup, of each of the 29,780 names in his Roms
+ * (find, which does the same, took 3.3 s over them warm that night) when
+ * only the folders and the parts matter.
+ *
+ * Until that walk ends the card has no list, so a walk a close cuts short is
+ * walked again by the next open: a part this open makes meanwhile is listed
+ * in memory only (parts_note), and is the next walk's should this one not
+ * end. The walk takes only a part from before the open began (walk_part).
+ *
+ * In between, the list keeps to the parts that may still be there: once
+ * nothing is being received, the lines of parts that are gone come off it
+ * (parts_settle), so a batch of thousands of files leaves no more on it than
+ * what is paused. A file or folder the page renames or moves takes its parts'
+ * new paths onto the list before it goes (parts_follow).
+ *
+ * In .userdata/shared, beside the save states' folder and not in it: the parts
+ * are in the card's roots, whichever handheld made them, and no root the page
+ * shows has it. Only this server's parts are on it, and only they go: a
+ * download's or a cover's part another part of the launcher is writing is
+ * not this file's to take. System Update's files over the cable are not
+ * listed either: they wait in <userdata>/update/cable/, outside every root,
+ * and that folder goes whole at every start and close (up_cable_tidy). */
+#define PARTS_LIST "transfer-parts.txt"
+
+static char   g_plist[XFER_PATH_MAX];   /* the list's path: hare_start */
+static char **g_parts;                  /* the parts it names that may be there */
+static int    g_nparts, g_parts_cap;
+static int    g_plines;                 /* lines in the file: g_nparts, or more */
+static bool   g_parts_whole;            /* g_parts holds every part the file names */
+static bool   g_parts_unsure;           /* a listed part may have gone since */
+
+/* The walk of a card with no list yet (walk_step): the folders open on the
+ * way down, a root and three below it as the walk at every open reached,
+ * and where. */
+#define WALK_DEPTH    4
+/* Its share of a poll, in ms: a frame's few, as httpd's POLL_BUDGET is its
+ * bytes', so the screen draws and the page is served all the while */
+#define WALK_SLICE_MS 4u
+
+static struct {
+	bool     on;                        /* walking: no list on the card yet */
+	int      root;                      /* the next root to walk */
+	int      depth;                     /* folders open in dir[] */
+	DIR     *dir[WALK_DEPTH];
+	size_t   len[WALK_DEPTH];           /* path's length at each of them */
+	char     path[XFER_PATH_MAX];       /* the deepest one's */
+	time_t   since;                     /* a part changed since is not one from before */
+	unsigned t0;
+	int      folders, removed;
+} g_walk;
+
+static int parts_find(const char *path)
+{
+	int i;
+
+	for (i = 0; i < g_nparts; i++)
+		if (!strcmp(g_parts[i], path)) return i;
+	return -1;
+}
+
+/* Into g_parts, once. False with no memory for it. */
+static bool parts_keep(const char *path)
+{
+	char *s;
+
+	if (parts_find(path) >= 0) return true;
+	if (g_nparts == g_parts_cap) {
+		int cap = g_parts_cap ? g_parts_cap * 2 : 8;
+		char **grown = realloc(g_parts, (size_t)cap * sizeof *grown);
+
+		if (!grown) return false;
+		g_parts = grown;
+		g_parts_cap = cap;
+	}
+	if (!(s = strdup(path))) return false;
+	g_parts[g_nparts++] = s;
+	return true;
+}
+
+static void parts_clear(void)
+{
+	int i;
+
+	for (i = 0; i < g_nparts; i++) free(g_parts[i]);
+	free(g_parts);
+	g_parts = NULL;
+	g_nparts = g_parts_cap = 0;
+}
+
+/* A rename on the card for good: the folder it is in, synced */
+static bool dir_sync(const char *path)
+{
+	char dir[XFER_PATH_MAX];
+	char *sl;
+	bool ok;
+	int fd;
+
+	snprintf(dir, sizeof dir, "%s", path);
+	if (!(sl = strrchr(dir, '/')) || sl == dir) return false;
+	*sl = '\0';
+	if ((fd = open(dir, O_RDONLY | O_CLOEXEC)) < 0) return false;
+	ok = fsync(fd) == 0;
+	if (close(fd) != 0) ok = false;
+	return ok;
+}
+
+/* A part-file about to be made at `path`: on the list, and the list on the
+ * card, before its first byte. A part listed already (one that goes on) is
+ * as it was. False when the card would not take the line, the file as it was
+ * before: then the part is not made. */
+static bool parts_note(const char *path)
+{
+	char line[XFER_PATH_MAX + 2], end = '\n';
+	struct stat st;
+	int n, fd;
+	bool ok;
+
+	if (parts_find(path) >= 0) return true;
+	if (!g_plist[0] || strchr(path, '\n') || strlen(path) >= XFER_PATH_MAX || !parts_keep(path))
+		return false;
+	/* The card not walked yet: in memory only, for the walk's end to write.
+	 * A list made now would say the card was walked; this part, should the
+	 * walk not end, is one the next open's walk finds. */
+	if (g_walk.on) {
+		g_parts_unsure = true;
+		return true;
+	}
+	fd = open(g_plist, O_RDWR | O_APPEND | O_CREAT | O_CLOEXEC, 0666);
+	ok = fd >= 0 && fstat(fd, &st) == 0;
+	/* The line whole or not at all: a piece of one would run into the next.
+	 * Should a piece be there all the same (the cut back failed), the line
+	 * starts after it, and the piece is a line of its own nobody can use. */
+	if (ok && st.st_size > 0 && pread(fd, &end, 1, st.st_size - 1) != 1) end = 0;
+	n = snprintf(line, sizeof line, "%s%s\n", end == '\n' ? "" : "\n", path);
+	if (ok && (write(fd, line, (size_t)n) != n || fsync(fd) != 0)) {
+		ok = false;
+		if (ftruncate(fd, st.st_size) != 0)
+			fprintf(stderr, "hare: a piece of a line is left on the list of part-files: %s\n", strerror(errno));
+	}
+	if (fd >= 0 && close(fd) != 0) ok = false;
+	if (!ok) {
+		free(g_parts[--g_nparts]);
+		return false;
+	}
+	if (g_plines < INT_MAX) g_plines++;
+	g_parts_unsure = true;
+	return true;
+}
+
+/* The list on the card as g_parts has it: emptied in place when it names
+ * nothing (should the card lose that, the next open looks up lines of parts
+ * that are gone, and nothing else), else written whole beside it and renamed
+ * over it (atomic.h). False, the file as it was, on failure: it still names
+ * every part there may be, and more. */
+static bool parts_write(void)
+{
+	FILE *f;
+	int i, fd;
+
+	/* No list before the walk of a card without one ends (walk_done) */
+	if (g_walk.on) return true;
+	/* Memory ran out for a line: what is listed in the file only is known
+	 * nowhere else, and stays there */
+	if (!g_parts_whole) { errno = ENOMEM; return false; }
+	if (!g_nparts) {
+		if ((fd = open(g_plist, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666)) < 0) return false;
+		if (close(fd) != 0) return false;
+		g_plines = 0;
+		return true;
+	}
+	if (!(f = atomic_open(g_plist, 0666))) return false;
+	for (i = 0; i < g_nparts; i++) fprintf(f, "%s\n", g_parts[i]);
+	/* The rename on the card before a line is added to what it put there */
+	if (!atomic_commit(f, g_plist) || !dir_sync(g_plist)) return false;
+	g_plines = g_nparts;
+	return true;
+}
+
+/* Nothing is being received: the parts that are gone come off the list, and
+ * the file follows when it names more than that. A part still there stays,
+ * however it came to be, for the next open to take. */
+static void parts_settle(void)
+{
+	int i, n = 0;
+
+	g_parts_unsure = false;
+	for (i = 0; i < g_nparts; i++) {
+		struct stat st;
+
+		if (lstat(g_parts[i], &st) != 0 && (errno == ENOENT || errno == ENOTDIR)) {
+			free(g_parts[i]);
+			continue;
+		}
+		g_parts[n++] = g_parts[i];
+	}
+	g_nparts = n;
+	if (g_plines > g_nparts && !parts_write())
+		fprintf(stderr, "hare: the list of part-files was not written again: %s\n", strerror(errno));
+}
+
+/* `from` about to be renamed or moved to `to`: the parts listed in it are
+ * listed again by where they are going, before they go (the old lines come
+ * off once they are gone). False when the card would not take a line: then
+ * nothing is moved. */
+static bool parts_follow(const char *from, const char *to)
+{
+	char moved[XFER_PATH_MAX];
+	size_t n = strlen(from);
+	int i, count = g_nparts;
+
+	for (i = 0; i < count; i++) {
+		const char *p = g_parts[i];
+
+		if (strncmp(p, from, n) || (p[n] != '\0' && p[n] != '/')) continue;
+		if (snprintf(moved, sizeof moved, "%s%s", to, p + n) >= (int)sizeof moved || !parts_note(moved))
+			return false;
+	}
+	return true;
+}
+
 /* ---- the entry points httpd calls ------------------------------------ */
 
 /* What a request has put on the screen, so on_end knows it has more to say. */
@@ -1069,10 +1325,11 @@ enum { TAG_SENDING = 1, TAG_RECEIVING = 2 };
  * page's File has them - not a number the page makes up, so a page loaded
  * again, or opened at the handheld's new address, sends the same file with
  * the same three and it goes on. Kept here, in memory; the bytes are in
- * <name>.part as every upload's. Nothing new on the card, and nothing to
- * trust once the launcher starts again (a power cut can leave a part's end
- * unwritten), when sweep_parts takes every part as it always did. A File
- * Transfer closed and opened again keeps them.
+ * <name>.part as every upload's, and on the list of parts as every one is
+ * (PARTS_LIST). Nothing to trust once the launcher starts again (a power cut
+ * can leave a part's end unwritten), when the open takes every part on the
+ * list as it always took them (parts_open). A File Transfer closed and opened
+ * again keeps them.
  *
  * A part nobody goes on with goes HARE_KEEP_MS after its last byte; at once
  * when the page stops it (DELETE /api/upload), when another file goes to its
@@ -1145,6 +1402,7 @@ static void kept_forget(kept_up *k)
 	kept_unwrite(k);
 	if (!k->done && part_of(k->abs, part, sizeof part)) remove(part);
 	memset(k, 0, sizeof *k);
+	g_parts_unsure = true;          /* its line comes off (parts_settle) */
 }
 
 /* A place for one more: a free one, or the one that goes - a file in place
@@ -1199,7 +1457,8 @@ static void kept_tick(void)
 	}
 }
 
-/* Is `path` a part the page may still go on with? sweep_parts leaves it. */
+/* Is `path` a part the page may still go on with? The open leaves it
+ * (parts_open, walk_part). */
 static bool kept_part(const char *path)
 {
 	char part[XFER_PATH_MAX];
@@ -1384,7 +1643,9 @@ static void put_kept(httpd_req *r, const char *abs, long trail, long long size, 
 		return;
 	}
 	media_dir(abs);
-	if (!httpd_want_body_at(r, part, from)) {
+	/* On the list before the part is made (parts_note); one that goes on is
+	 * on it already */
+	if (!parts_note(part) || !httpd_want_body_at(r, part, from)) {
 		httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 		return;
@@ -1758,7 +2019,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 				httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 				if (httpd_content_len(r) > 0) return;   /* answered once it is gone */
 			}
-			reply_json(r, g_update(op, name, NULL, 0, &len, why, sizeof why), len, why, T(S_HARE_COULD_NOT));
+			reply_json(r, g_update(op, name, NULL, 0, &len, why, sizeof why), &len, why, T(S_HARE_COULD_NOT));
 			return;
 		}
 		/* A file: where it goes is the hook's to say, before a byte lands */
@@ -1788,6 +2049,8 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 				httpd_reply_status(r, 507, T(S_HARE_NO_ROOM));
 				return;
 			}
+			/* Not on the list of part-files (PARTS_LIST): the hook's folder
+			 * is outside every root, and goes whole without it */
 			httpd_want_body(r, HTTPD_BODY_FILE, part);
 			g_uploads++;
 			snprintf(g_file, sizeof g_file, "%s", name);
@@ -1817,7 +2080,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		}
 		note(T(S_HARE_RECEIVED), name);
 		reply_json(r, g_update(HARE_UPDATE_FILED, name, dest, sizeof dest, &len, why, sizeof why),
-		           len, why, T(S_HARE_COULD_NOT));
+		           &len, why, T(S_HARE_COULD_NOT));
 		return;
 	}
 
@@ -1893,7 +2156,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		if (!g_albums_wanted) { httpd_reply_status(r, 404, "no album covers here"); return; }
-		reply_json(r, g_albums_wanted(&len, why, sizeof why), len, why, T(S_HARE_COULD_NOT_LOOK));
+		reply_json(r, g_albums_wanted(&len, why, sizeof why), &len, why, T(S_HARE_COULD_NOT_LOOK));
 		return;
 	}
 	if (!strcmp(path, "/api/albums/pick") && !strcmp(m, "POST")) {
@@ -1927,7 +2190,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		}
 		n = strlen(reply);
 		reply_json(r, g_albums_pick(atoi(idq), reply, n, &len, why, sizeof why),
-		           len, why, T(S_HARE_COULD_NOT_PICK));
+		           &len, why, T(S_HARE_COULD_NOT_PICK));
 		free(reply);
 		return;
 	}
@@ -1965,7 +2228,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		}
 		if (op == HARE_SGDB_KEY) body = httpd_body(r, &n);
 		reply_json(r, g_sgdb(op, body ? body : "", n, &len, why, sizeof why),
-		           len, why, T(S_HARE_COULD_NOT));
+		           &len, why, T(S_HARE_COULD_NOT));
 		/* The key itself, in the request's own buffer: gone before httpd
 		 * frees it, so no later allocation can hand it on. */
 		if (body && n) memset((char *)body, 0, n);
@@ -2121,6 +2384,12 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 				httpd_reply_status(r, 400, T(S_HARE_LONG_NAME));
 				return;
 			}
+			/* On the list before its first byte (parts_note) */
+			if (!parts_note(part)) {
+				httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+				httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
+				return;
+			}
 			httpd_want_body(r, HTTPD_BODY_FILE, part);
 			g_uploads++;
 			snprintf(g_file, sizeof g_file, "%s", base_of(abs));
@@ -2211,6 +2480,11 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			}
 			strcpy(slash + 1, dec);
 		}
+		/* The parts in it listed where they are going first (parts_follow) */
+		if (!parts_follow(abs, dst)) {
+			httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
+			return;
+		}
 		/* In Music or Audiobooks, MP4 stopped first if it plays this or from
 		 * in here, and the launcher told after, as for Tidy names */
 		music = tidy_root(abs) != NULL;
@@ -2265,7 +2539,8 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 					skipped++;
 					continue;
 				}
-				if (rename(from, to) == 0) renamed++; else skipped++;
+				/* Its parts listed where they are going first (parts_follow) */
+				if (parts_follow(from, to) && rename(from, to) == 0) renamed++; else skipped++;
 			}
 			snprintf(from, sizeof from, "%s", abs);
 			for (i = 0; i < n; i++) {
@@ -2275,7 +2550,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 					skipped++;
 					continue;
 				}
-				if (rename(from, to) == 0) {
+				if (parts_follow(from, to) && rename(from, to) == 0) {
 					renamed++;
 					note_write(from);
 					snprintf(abs, sizeof abs, "%s", to);
@@ -2514,6 +2789,12 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 				return;
 			}
 		}
+		/* The parts in them listed where they are going first (parts_follow) */
+		for (i = 0; i < n; i++)
+			if (!parts_follow(from[i], into[i])) {
+				httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
+				return;
+			}
 		/* In Music or Audiobooks, MP4 stopped first if it plays this, and
 		 * the launcher told after, as for a rename */
 		music = tidy_root(abs) != NULL;
@@ -2567,31 +2848,209 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 /* ---- opening and closing --------------------------------------------- */
 
-/* Part-files from a transfer that died. Swept at open rather than at close,
+/* Part-files from a transfer that died: gone at open rather than at close,
  * because the death that leaves one is usually the death that stops close
  * from running. Not a part the page may still go on with (kept_part): those
  * go by their own clock (kept_tick), which runs first. */
-static void sweep_parts(const char *dir, int depth)
+
+/* Every part the page may go on with on the list, whatever the file said:
+ * true when one was not on it */
+static bool parts_list_kept(void)
 {
-	DIR *d;
-	struct dirent *e;
+	char part[XFER_PATH_MAX];
+	bool changed = false;
+	int i;
 
-	if (depth > 3) return;
-	d = opendir(dir);
-	if (!d) return;
-	while ((e = readdir(d))) {
-		char full[XFER_PATH_MAX];
+	for (i = 0; i < KEPT_MAX; i++) {
 		struct stat st;
-		size_t n = strlen(e->d_name);
 
-		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-		if (snprintf(full, sizeof full, "%s/%s", dir, e->d_name) >= (int)sizeof full)
+		if (!g_kept[i].used || g_kept[i].done || !part_of(g_kept[i].abs, part, sizeof part) ||
+		    parts_find(part) >= 0 || lstat(part, &st) != 0)
 			continue;
-		if (stat(full, &st) != 0) continue;
-		if (S_ISDIR(st.st_mode)) sweep_parts(full, depth + 1);
-		else if (n > 5 && !strcmp(e->d_name + n - 5, ".part") && !kept_part(full)) remove(full);
+		if (!parts_keep(part)) g_parts_whole = false;
+		changed = true;
 	}
-	closedir(d);
+	return changed;
+}
+
+/* A .part the walk met (walk_step): gone when an older server left it - a
+ * file changed before this open began, on no list and not one the page may
+ * go on with. One changed since is somebody's at work, as the walk now runs
+ * beside them: an upload of this open's, a cover MP4 writes in a root's
+ * .media (src/mp4d/cover.c), a download's. FAT keeps a file's time in 2 s
+ * steps, rounded down, so `since` is 2 s before the open. One that would not
+ * go is listed, for the next open, as parts_open keeps one. */
+static void walk_part(const char *path)
+{
+	struct stat st;
+
+	if (lstat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_mtime >= g_walk.since ||
+	    kept_part(path) || parts_find(path) >= 0)
+		return;
+	if (remove(path) == 0) g_walk.removed++;
+	else if (errno != ENOENT && !parts_keep(path)) g_parts_whole = false;
+}
+
+/* Into folder `path`, one deeper: false past WALK_DEPTH, or when it will not
+ * open */
+static bool walk_enter(const char *path)
+{
+	size_t n = strlen(path);
+	DIR *d;
+
+	if (g_walk.depth >= WALK_DEPTH || n >= sizeof g_walk.path || !(d = opendir(path))) return false;
+	memcpy(g_walk.path, path, n + 1);
+	g_walk.dir[g_walk.depth] = d;
+	g_walk.len[g_walk.depth] = n;
+	g_walk.depth++;
+	g_walk.folders++;
+	return true;
+}
+
+/* Out of the deepest folder, back in the one above */
+static void walk_leave(void)
+{
+	closedir(g_walk.dir[--g_walk.depth]);
+	if (g_walk.depth > 0) g_walk.path[g_walk.len[g_walk.depth - 1]] = '\0';
+}
+
+/* Cut short (hare_stop): every folder closed, and still no list, so the next
+ * open walks the card again */
+static void walk_stop(void)
+{
+	while (g_walk.depth > 0) walk_leave();
+	g_walk.on = false;
+}
+
+/* Every root walked: the list written, with the parts the page may go on
+ * with and those this open made meanwhile (parts_note), so it is the last */
+static void walk_done(void)
+{
+	walk_stop();
+	parts_list_kept();
+	g_plines = 0;
+	if (!parts_write()) {
+		fprintf(stderr, "hare: the list of part-files was not written: %s\n", strerror(errno));
+		g_plines = INT_MAX;          /* not what g_parts has: written again at a settle */
+	}
+	fprintf(stderr, "hare: the card had no list of part-files: its roots walked once, %d folders, "
+	        "%d parts from before removed, in %u ms\n", g_walk.folders, g_walk.removed,
+	        now_ms32() - g_walk.t0);
+}
+
+/* The walk's slice of a poll: names for WALK_SLICE_MS, at least one. Only a
+ * folder is gone into and only a .part name looked at, by the type readdir
+ * gives each name (an lstat where the file system gives none): a link is
+ * neither, so the walk never leaves the roots by one. */
+static void walk_step(void)
+{
+	const unsigned t0 = now_ms32();
+
+	do {
+		char full[XFER_PATH_MAX];
+		struct dirent *e;
+		unsigned char type;
+		size_t n;
+
+		if (g_walk.depth == 0) {
+			if (g_walk.root >= xfer_root_count()) { walk_done(); return; }
+			walk_enter(xfer_root_at(g_walk.root++)->path);
+			continue;
+		}
+		if (!(e = readdir(g_walk.dir[g_walk.depth - 1]))) {
+			walk_leave();
+			continue;
+		}
+		n = strlen(e->d_name);
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") ||
+		    snprintf(full, sizeof full, "%s/%s", g_walk.path, e->d_name) >= (int)sizeof full)
+			continue;
+		type = e->d_type;
+		if (type == DT_UNKNOWN) {
+			struct stat st;
+
+			if (lstat(full, &st) != 0) continue;
+			type = S_ISDIR(st.st_mode) ? DT_DIR : S_ISREG(st.st_mode) ? DT_REG : DT_UNKNOWN;
+		}
+		if (type == DT_DIR) walk_enter(full);
+		else if (type == DT_REG && n > 5 && !strcmp(e->d_name + n - 5, ".part")) walk_part(full);
+	} while (now_ms32() - t0 < WALK_SLICE_MS);
+}
+
+/* The parts a transfer that died left, gone, by the list (PARTS_LIST): a
+ * lookup for each line, and none for the rest of the card. When the card has
+ * no list yet, or one that cannot be read to its end, its roots are walked by
+ * the polls after (walk_step), not here, and the list is written at the
+ * walk's end, so that walk is the last. Every part the page may go on with
+ * stays, and is on the list after, whatever the file said. False when the
+ * list's path does not fit. */
+static bool parts_open(const char *shared_dir)
+{
+	char *line = NULL;
+	size_t cap = 0;
+	ssize_t len;
+	bool walk, changed = false;
+	FILE *f;
+	int lines = 0;
+
+	walk_stop();
+	parts_clear();
+	g_parts_whole = true;
+	g_parts_unsure = false;
+	if (snprintf(g_plist, sizeof g_plist, "%s/%s", shared_dir, PARTS_LIST) >= (int)sizeof g_plist) {
+		g_plist[0] = '\0';
+		return false;
+	}
+	f = fopen(g_plist, "r");
+	walk = !f;
+	while (f && (len = getline(&line, &cap, f)) > 0) {
+		struct stat st;
+
+		lines++;
+		/* A line the card has whole, its end written and no NUL in it, that
+		 * names a part in a root as the server makes them, and a file. The
+		 * rest is not this file's to remove: off the list, and left. */
+		if (line[len - 1] != '\n' || strlen(line) != (size_t)len) { changed = true; continue; }
+		line[--len] = '\0';
+		if (len <= 5 || strcmp(line + len - 5, ".part") || !xfer_inside(line)) {
+			changed = true;
+			continue;
+		}
+		if (lstat(line, &st) != 0) {
+			/* Gone; or the card would not say, and it stays listed */
+			if (errno == ENOENT || errno == ENOTDIR) changed = true;
+			else if (!parts_keep(line)) g_parts_whole = false;
+			continue;
+		}
+		if (!S_ISREG(st.st_mode)) { changed = true; continue; }
+		/* One the page may go on with stays, and so does one that would not
+		 * go, for the next open; the rest go */
+		if (kept_part(line) || (remove(line) != 0 && errno != ENOENT)) {
+			if (!parts_keep(line)) g_parts_whole = false;
+			continue;
+		}
+		changed = true;
+	}
+	if (f) {
+		if (ferror(f)) walk = true;   /* the parts named past where it broke */
+		fclose(f);
+	}
+	free(line);
+	if (walk) {
+		memset(&g_walk, 0, sizeof g_walk);
+		g_walk.on = true;
+		g_walk.since = time(NULL) - 2;
+		g_walk.t0 = now_ms32();
+		g_plines = 0;
+		return true;
+	}
+	if (parts_list_kept()) changed = true;
+	g_plines = lines;
+	if ((changed || lines != g_nparts) && !parts_write()) {
+		fprintf(stderr, "hare: the list of part-files was not written: %s\n", strerror(errno));
+		g_plines = INT_MAX;          /* not what g_parts has: written again at a settle */
+	}
+	return true;
 }
 
 bool hare_start(const char *roms_dir, const char *card_dir,
@@ -2628,13 +3087,16 @@ bool hare_start(const char *roms_dir, const char *card_dir,
 
 	/* A root that is missing is one nobody can make: the page does not edit
 	 * the roots themselves, and the card's top level is not a root. v1.0
-	 * shipped no Music/, and updating only ZyperOS/ does not bring one. EEXIST
+	 * shipped no Music/, and updating only ZyperOS/ does not bring one. The
+	 * shared folder holds the states' root and the list of part-files. EEXIST
 	 * is the usual answer and is ignored with the rest. */
 	kept_tick();
-	for (i = 0; i < xfer_root_count(); i++) {
-		mkdir(xfer_root_at(i)->path, 0777);
-		sweep_parts(xfer_root_at(i)->path, 0);
-	}
+	mkdir(shared_dir, 0777);
+	for (i = 0; i < xfer_root_count(); i++) mkdir(xfer_root_at(i)->path, 0777);
+	/* The parts a transfer that died left, by the list of them: not a walk
+	 * of the card, which held the first frame for seconds (PARTS_LIST). A
+	 * card with no list is walked by the polls after (walk_step). */
+	if (!parts_open(shared_dir)) return false;
 
 	if (!httpd_start(ports, (int)(sizeof ports / sizeof ports[0]))) return false;
 	note("%s", T(S_HARE_WAITING));
@@ -2661,6 +3123,13 @@ void hare_stop(void)
 	g_uploads = 0;
 	g_sends = 0;
 	g_closing = false;
+	/* A walk of a card with no list, cut short: no list yet, so the next
+	 * open walks it again (walk_step) */
+	walk_stop();
+	/* The list of part-files down to the paused ones, which the next open
+	 * reads again (parts_open) */
+	parts_settle();
+	parts_clear();
 	g_captive[0] = '\0';   /* the next screen says again whether it is one */
 	g_cable = false;       /* and which link it is */
 }
@@ -2676,6 +3145,13 @@ int hare_poll(void)
 	int did = httpd_poll(on_request, on_end, NULL);
 
 	kept_tick();
+	/* The lines of the parts that are gone off the list (parts_settle): once
+	 * after uploads, when none is being received, so no part on it is still
+	 * to be made */
+	if (g_uploads > 0) g_parts_unsure = true;
+	else if (g_parts_unsure) parts_settle();
+	/* A card with no list of part-files: its walk, a slice at a time */
+	if (g_walk.on) walk_step();
 	httpd_traffic(&in, &out);
 	g_in += in;
 	g_out += out;

@@ -6,8 +6,8 @@
  *     make check-snaprest
  *
  * The real src/snaprest.c on a clock this file moves by hand. My pick in
- * the List View lab, 2026-11-23: "collapse the details in 2s so u can see
- * the full media". Up while the snap is not playing, however long; down
+ * the List View lab, 2026-11-23: the details down after 2 s, so the whole
+ * picture shows. Up while the snap is not playing, however long; down
  * after hold-band (2 s) counted from the snap's start, not from the focus;
  * a press in the rest starts it again; once down, a press brings them up in
  * quick, and so does the snap going (a move, the dark screen); the frame
@@ -59,7 +59,7 @@ int main(void)
 	      "the snap's start: up, the next frame hold-band on (%u)", wait);
 	CHECK(at(true, play + DS_MS_HOLD_BAND - 1) == 0 && wait == 1,
 	      "up just before hold-band, a frame at its end (%u)", wait);
-	CHECK(DS_MS_HOLD_BAND == 2000, "hold-band is not Tarik's 2 s: %d", DS_MS_HOLD_BAND);
+	CHECK(DS_MS_HOLD_BAND == 2000, "hold-band is not the chosen 2 s: %d", DS_MS_HOLD_BAND);
 	CHECK(at(true, play + DS_MS_HOLD_BAND) == 0 && wait == 0,
 	      "the slide down does not start at hold-band, a frame each (%u)", wait);
 	{

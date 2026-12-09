@@ -33,10 +33,6 @@ pub struct Spec {
     pub name: &'static str,
     /// Its name in a sentence: "This card is for the R36S."
     pub the: &'static str,
-    /// The page's line under its name: shown from app.js's copy, held to
-    /// this one by the_page_has_the_same_devices
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub note: &'static str,
     /// Its boot partition's FAT label, which says a card or an image is its
     pub boot_label: &'static str,
     /// The variable that names a card image to use instead of downloading
@@ -50,6 +46,10 @@ pub struct Spec {
     /// The boards picked on the page, each with the panel its card drives
     /// (r36s.rs); empty where a card is the same for every board
     pub boards: &'static [crate::r36s::Board],
+    /// Its system runs PortMaster's ports ("ports" in its build's
+    /// ZYDEV_HELPERS, config/device/<id>.mk): the page offers PortMaster for
+    /// use without Wi-Fi for its cards (portmaster.rs), and only for them
+    pub ports: bool,
 }
 
 /// Every handheld this installer knows, in the order the page shows them.
@@ -60,47 +60,47 @@ pub static DEVICES: [Spec; 4] = [
         id: "pixel2",
         name: "GKD Pixel 2",
         the: "the GKD Pixel 2",
-        note: "The system ZyperOS is made for",
         boot_label: "PX2BOOT",
         // The first device, before there were others to tell apart
         image_var: "ZYPEROS_IMAGE",
         brick_system: false,
         boards: &[],
+        ports: true,
     },
     Spec {
         id: "brick",
         name: "TrimUI Brick",
         the: "the TrimUI Brick",
-        note: "Brick and Brick Hammer",
         boot_label: "BRICKBOOT",
         image_var: "ZYPEROS_BRICK_IMAGE",
         brick_system: true,
         boards: &[],
+        ports: true,
     },
     // The TrimUI Smart Pro runs the Brick's system: its card is the Brick's
-    // layout, with the same closed files
+    // layout, with the same closed files, and it runs ports as the Brick does
     Spec {
         id: "smartpro",
         name: "TrimUI Smart Pro",
         the: "the TrimUI Smart Pro",
-        note: "TG5040, not the Smart Pro S",
         boot_label: "SMARTBOOT",
         image_var: "ZYPEROS_SMARTPRO_IMAGE",
         brick_system: true,
         boards: &[],
+        ports: true,
     },
     // The R36S, on the Pixel 2's system and card layout with its own boot
     // partition (plastron's board/r36s). Its board's panel is picked on the
-    // page (r36s.rs)
+    // page (r36s.rs), and it runs ports as the Pixel 2 does
     Spec {
         id: "r36s",
         name: "R36S",
         the: "the R36S",
-        note: "Pick its board next",
         boot_label: "R36SBOOT",
         image_var: "ZYPEROS_R36S_IMAGE",
         brick_system: false,
         boards: &crate::r36s::BOARDS,
+        ports: true,
     },
 ];
 
@@ -192,6 +192,9 @@ pub struct Card {
     /// version, "" when its version.txt doesn't say (put there by hand), None
     /// when there is none (pico8.rs)
     pub pico8: Option<String>,
+    /// PortMaster's own full installer in Roms/Ports/PortMaster-offline on
+    /// its games partition, for an install with no Wi-Fi (portmaster.rs)
+    pub portmaster: bool,
 }
 
 /// The device whose system a boot partition's label names (Spec::boot_label):
@@ -287,6 +290,7 @@ fn read_contents(card: &mut Card, root: &Path, system: Option<Device>) {
     card.songs = count_songs(&root.join("Music"));
     card.books = count_books(root);
     card.pico8 = system.and_then(|_| crate::pico8::on_card(root));
+    card.portmaster = system.is_some_and(|d| d.spec().ports) && crate::portmaster::on_card(root);
 }
 
 #[cfg(target_os = "macos")]
@@ -387,6 +391,7 @@ mod system {
                 volume: None,
                 started,
                 pico8: None,
+                portmaster: false,
             };
             // Where the games are: ZYPEROS on a card with ZyperOS's own system
             // (on a Brick card not started yet the largest is its root), else
@@ -561,6 +566,7 @@ mod system {
                 volume: None,
                 started,
                 pico8: None,
+                portmaster: false,
             };
             // Where the games are: ZYPEROS on a card with ZyperOS's own system,
             // never its root, which a desktop may mount too (and whose label,
@@ -807,6 +813,7 @@ mod system {
                 volume: None,
                 started,
                 pico8: None,
+                portmaster: false,
             };
             match games {
                 Some((letter, l)) => {
@@ -847,7 +854,7 @@ mod tests {
     fn card() -> Card {
         Card { id: "t".into(), name: String::new(), size_bytes: 0, reader: String::new(), locked: false,
                device: None, os: None, version: None, games: 0, songs: 0, books: 0, volume: None, started: true,
-               pico8: None }
+               pico8: None, portmaster: false }
     }
 
     #[test]
@@ -880,10 +887,20 @@ mod tests {
         write(root.join("Bios/PICO-8/version.txt"), "0.2.7\n").unwrap();
         read_contents(&mut c, &root, Some(dev("pixel2")));
         assert_eq!(c.pico8.as_deref(), Some("0.2.7"));
+        // PortMaster's full installer, for an install with no Wi-Fi: on a
+        // card of a device that runs ports
+        assert!(!c.portmaster);
+        create_dir_all(root.join("Roms/Ports/PortMaster-offline")).unwrap();
+        write(root.join("Roms/Ports/PortMaster-offline/Install.Full.PortMaster.sh"), "#!/bin/sh\n").unwrap();
+        read_contents(&mut c, &root, Some(dev("pixel2")));
+        assert!(c.portmaster);
+        read_contents(&mut c, &root, Some(dev("r36s")));
+        assert!(c.portmaster, "the R36S runs ports too");
         // A card with no ZyperOS isn't asked
         let mut other = card();
         read_contents(&mut other, &root, None);
         assert_eq!(other.pico8, None);
+        assert!(!other.portmaster);
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -1140,6 +1157,10 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{}'s build: {e}", s.id));
             let backend = build.lines().find_map(|l| l.strip_prefix("ZYDEV_BACKEND = ")).map(str::trim);
             assert_eq!(s.brick_system, backend == Some("brick"), "{}: ZYDEV_BACKEND {backend:?}", s.id);
+            // Ports where its build carries PortMaster's part (mk/payload.sh's
+            // has_helper ports): PortMaster without Wi-Fi only for those
+            let helpers = build.lines().find_map(|l| l.strip_prefix("ZYDEV_HELPERS = ")).unwrap_or("");
+            assert_eq!(s.ports, helpers.split_whitespace().any(|h| h == "ports"), "{}: ZYDEV_HELPERS {helpers}", s.id);
             assert_eq!(system_of(s.boot_label), Some(d));
             for o in Device::all().filter(|&o| o != d) {
                 let t = o.spec();
@@ -1159,7 +1180,8 @@ mod tests {
         let want: Vec<serde_json::Value> = Device::all()
             .map(|d| {
                 let s = d.spec();
-                serde_json::json!({ "id": s.id, "name": s.name, "the": s.the, "note": s.note, "boards": !s.boards.is_empty() })
+                serde_json::json!({ "id": s.id, "name": s.name, "the": s.the, "boards": !s.boards.is_empty(),
+                                    "ports": s.ports })
             })
             .collect();
         assert_eq!(page, serde_json::Value::from(want), "app.js's DEVICES is not cards.rs's DEVICES");

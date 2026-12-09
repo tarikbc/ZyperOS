@@ -50,8 +50,8 @@ static inline bool port_menu_for(const char *core)
 
 /* Of those, the programs MP4 keeps playing over, as over a Diatom game:
  * your PICO-8, by its script (src/pico8.h's P8_CORE; written out here,
- * which portkeys includes too). Mine, 2026-11-20: "mp4 should keep playing
- * while pico 8 is running like we do on other systems". launch.sh stops MP4
+ * which portkeys includes too). Mine, 2026-11-20: MP4 keeps playing while
+ * PICO-8 runs, as over every other system. launch.sh stops MP4
  * for every other one, as a port such as Stardew Valley takes most of the
  * 1 GB; PICO-8 takes little of it. The launcher says so in the port request's
  * fifth field (PORT_KEEPS_MP4), hands MP4's queue over (src/mp4hand.h), and
@@ -68,7 +68,7 @@ static inline bool port_keeps_mp4(const char *core)
 /* Of those, the programs whose picture follows the system's Display row:
  * your PICO-8, by its tag, whose script hands the row's mode to pico8_64
  * (sd/zyperos/PICO-8.sh, src/p8draw.h). The in-game menu over it has a
- * Display row (2026-11-20, "cover all those": the gap map's in-game
+ * Display row (2026-11-20: all of the gap map's in-game
  * Display): PICO-8 cannot change its picture while it runs, so a mode
  * picked there asks first, the cursor on Cancel, as Reset Game's hotkey
  * does, and then the cart starts again in it (port_restart_ask,
@@ -130,10 +130,12 @@ static inline bool port_menu_pads(const char *tag)
 	return tag && (!strcmp(tag, "OPENBOR") || !strcmp(tag, "PICO8"));
 }
 
-/* The frame as the panel showed it when MENU was tapped, at the panel's own
- * size and turn: "ZPST", the width and the height as uint16 little-endian,
- * then width * height pixels of XRGB8888, row by row. In /tmp, which is
- * memory: 1.2 MB on the Pixel 2, written at every open. */
+/* The frame as the panel showed it when MENU was tapped, or MENU's lock
+ * chord pressed, at the panel's own size and turn: "ZPST", the width and the
+ * height as uint16 little-endian, then width * height pixels of XRGB8888,
+ * row by row. The in-game menu, its questions and the lock are drawn over it.
+ * In /tmp, which is memory: 1.2 MB on the Pixel 2, written at every open,
+ * never while the port plays. */
 #define PORT_MENU_STILL    "/tmp/zyperos-port-still.raw"
 #define PORT_MENU_MAGIC    "ZPST"
 
@@ -214,12 +216,22 @@ static inline bool port_resets(const char *tag)
  * menu; a missing file is no hotkeys and no screenshot. */
 #define PORT_KEYS_FILE "/tmp/zyperos-port-keys"
 
-/* "Locked" and how to open it, MENU's lock over a port (src/menukeys.h,
- * DESIGN.md 11.61), in both themes, for portkeys to hold over the port
- * while it is locked: the launcher cannot draw while the port runs. DTOV as
- * the heat notice's. */
-#define PORT_LOCK_LIGHT "/tmp/zyperos-port-lock-light.dtov"
-#define PORT_LOCK_DARK  "/tmp/zyperos-port-lock-dark.dtov"
+/* After the tag and the game, in place of PORT_MENU_WAITING: MENU's lock
+ * chord over the program (src/menukeys.h, DESIGN.md 11.61). The lock is the
+ * launcher's own, as on every screen and over a Diatom game (on my R36S,
+ * 2026-12-03: it behaves like the other locks, the screen dark and the
+ * pop-up for holding START+SELECT):
+ * portkeys stops the program and lets go of its display as for the menu,
+ * and the launcher locks over it (mk_lock_port), the panel and how to open
+ * it as it locks and at each press, the screen dark between, until SELECT
+ * and START are held for Hold to Unlock. Over the frame the program stopped
+ * on (PORT_MENU_STILL, kept for the lock as for the menu), under
+ * scrim.game, as the menu over it is. No menu. PORT_MENU_CONTINUE once
+ * it is opened, and the program goes on where it was; PORT_MENU_POWER when
+ * Auto Off or the battery came while it was locked, which ends the program
+ * and turns the handheld off as POWER over its menu does. Over a program
+ * still starting too: the lock needs no cart. */
+#define PORT_MENU_LOCK_ARG "--lock"
 
 /* "Screenshot saved" over a port, in both themes, for portkeys to show
  * with the shot itself in it (DESIGN.md 11.61's pop-up): the launcher cannot

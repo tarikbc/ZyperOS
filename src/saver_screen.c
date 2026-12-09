@@ -460,7 +460,7 @@ static bool saver_pass_once(app *a)
 	 * the Video view's snap playing on the shelf: a video somebody is
 	 * watching, which the screensaver's own would take the place of, and
 	 * whose first press it would eat (2026-11-19, on the 1.1.0 test build:
-	 * every key "just expands the collapsed bar") */
+	 * every key only brought the collapsed bar up) */
 	busy = mp4c_playing() || g_xs.on || long_task_busy() || shelf_video_playing();
 
 	if (!g_sv.on) {

@@ -7,7 +7,7 @@
 build-native/portal-serve serves the real page (res/web) and the real routes
 (src/hare.c) over a scratch card of freeware names, as tools/readme-shots.py
 does for its pictures, and headless Chrome runs the page over the DevTools
-protocol. What it holds, each a thing I asked for on 2026-11-06:
+protocol. What it holds, each a thing added on 2026-11-06:
 
   - every folder wears its pixel art (the shelf's, served at /icons/KEY.png):
     a console its own, Atomiswave too though it has no games, the card's
@@ -26,6 +26,11 @@ protocol. What it holds, each a thing I asked for on 2026-11-06:
     rest stay on the computer and the panel says so
   - Settings: the update over the cable, off on an image with no release key,
     and with one, the files dropped, sent, checked and installed
+  - a Brick whose system is behind its folder (2026-12-05: of its four files
+    from GitHub only the last came): the heading names the system's version,
+    each file has a link of its own, and each clicked brings its file to the
+    computer from another address, as GitHub's are, the page staying; then
+    chosen, ticked as they come, they go and install
   - the page in the handheld's language (MENU > Language, 2026-11-07): every
     word from its strings, the name the cable's, sizes the language's way
   - a row dragged onto a folder's row or a crumb above moves there on the
@@ -40,7 +45,10 @@ protocol. What it holds, each a thing I asked for on 2026-11-06:
   - the page named after its link, as the handheld's screen is: USB File
     Transfer over the cable and Wi-Fi File Transfer over Wi-Fi, in its tab,
     on the PIN screen and over the folders, and never a name the browser
-    kept from the other link
+    kept from the other link, nor one a tab kept open from the File
+    Transfer before: the PIN screen that comes back when the next one
+    opens at the same address, the page after its PIN, and a page the
+    browser brings back with Back are the new link's
   - the PIN screen (2026-11-19, an idea on the Discord): the first box has
     the cursor as the page comes up, before the handheld has answered, so
     the PIN can be typed straight away and what is typed stays; a digit
@@ -52,9 +60,9 @@ protocol. What it holds, each a thing I asked for on 2026-11-06:
     go of its part; ten minutes with no answer give up, and Try again goes
     on from the part; a page loaded again, with the same file picked again,
     goes on from it too
-  - a console's own folder (GBA, NES...) stays where it is (1.0.6 rc.3,
-    "Can we not allow moving console folders in the file transfer
-    portal?"): its menu opens it and says why that is all, a drag, a pick
+  - a console's own folder (GBA, NES...) stays where it is (1.0.6 rc.3:
+    console folders do not move on the File Transfer
+    page): its menu opens it and says why that is all, a drag, a pick
     or a finger held on it says the same and nothing moves, Cmd+A leaves it
     out, the device refuses its move, rename and delete itself, and a
     folder of games in it still moves
@@ -77,15 +85,19 @@ check says so and fails, as a check that cannot run is not a pass.
 import argparse
 import base64
 import contextlib
+import http.server
 import importlib.util
 import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from types import SimpleNamespace
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -125,6 +137,9 @@ class Page:
 
     def __init__(self, chrome, base):
         self.profile = base / 'chrome'
+        # Chrome's own lines kept, for a Chrome that never comes up
+        self.err = base / 'chrome-stderr.txt'
+        err = open(self.err, 'wb')
         self.browser = subprocess.Popen(
             [chrome, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={self.profile}',
              '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
@@ -134,7 +149,8 @@ class Page:
              # its renderer down, and the page's timed steps came late
              '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
              '--disable-backgrounding-occluded-windows', 'about:blank'],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            stdout=subprocess.DEVNULL, stderr=err)
+        err.close()
         # Chrome writes its port once it is up: a minute at most, as a
         # loaded machine starts it slowly (2026-11-24: 10 s, under make
         # check's parallel run, left DevToolsActivePort unwritten)
@@ -144,7 +160,14 @@ class Page:
             if port.is_file() and port.read_text().strip():
                 break
             time.sleep(0.1)
-        debug = (self.profile / 'DevToolsActivePort').read_text().split()[0]
+        port = self.profile / 'DevToolsActivePort'
+        if not (port.is_file() and port.read_text().strip()):
+            code = self.browser.poll()
+            if code is None:
+                self.browser.kill()
+                self.browser.wait()
+            raise RuntimeError(rs.chrome_failed(self.err, code))
+        debug = port.read_text().split()[0]
         target = next(t for t in json.load(urllib.request.urlopen(f'http://127.0.0.1:{debug}/json/list'))
                       if t['type'] == 'page')
         self.dt = rs.DevTools(target['webSocketDebuggerUrl'])
@@ -193,6 +216,71 @@ class Server:
         except BrokenPipeError:
             pass
         self.p.wait(timeout=10)
+
+
+class Relay:
+    """One address for the page across servers, as http://zyperos.local is
+    the page's address over either link: the handheld closes one File
+    Transfer and opens the next, a new server with a new PIN, at the same
+    address. Each connection goes on to the server of the moment (to)."""
+
+    def __init__(self):
+        self.listen = socket.socket()
+        self.listen.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.listen.bind(('127.0.0.1', 0))
+        self.listen.listen(16)
+        self.listen.settimeout(0.2)
+        self.origin = f'http://127.0.0.1:{self.listen.getsockname()[1]}'
+        self.port = None
+        self.closed = False
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    def to(self, server):
+        self.port = int(server.origin.rsplit(':', 1)[1])
+        return server
+
+    def at(self, server):
+        """The server as the page reaches it: the relay's address, its PIN"""
+        return SimpleNamespace(origin=self.origin, pin=server.pin)
+
+    def accept(self):
+        while not self.closed:
+            try:
+                near, _ = self.listen.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            near.settimeout(None)
+            try:
+                far = socket.create_connection(('127.0.0.1', self.port))
+            except OSError:
+                near.close()
+                continue
+            for a, b in ((near, far), (far, near)):
+                threading.Thread(target=self.pipe, args=(a, b), daemon=True).start()
+
+    @staticmethod
+    def pipe(a, b):
+        """One way until either end closes, then both ends shut: a server
+        that stops closes the browser's connection, as the handheld's does"""
+        try:
+            while True:
+                data = a.recv(65536)
+                if not data:
+                    break
+                b.sendall(data)
+        except OSError:
+            pass
+        for s in (a, b):
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def close(self):
+        self.closed = True
+        self.listen.close()
 
 
 def fresh(page, url):
@@ -329,6 +417,51 @@ def _rel(tag, draft=False, pre=True, list_=True):
     if list_:
         assets.append({'name': 'ZyperOS-pixel2-update.txt', 'size': 18000, 'browser_download_url': 'https://example.invalid/l'})
     return {'tag_name': tag, 'draft': draft, 'prerelease': pre, 'assets': assets}
+
+
+# A Brick's: the folder's list and pack, then the system's (app.js needed())
+BRICK_FILES = ['ZyperOS-brick-update.txt', 'ZyperOS-v0.4.1-brick-update.zpk',
+               'ZyperOS-brick-system.txt', 'ZyperOS-v0.4.1-brick-system.zpk']
+
+
+class Downloads:
+    """GitHub's release downloads, on another address than the page's as
+    github.com is: /download/NAME sends on to /assets/NAME, which answers
+    the file (its name, as its bytes) as an attachment, as GitHub does"""
+
+    def __init__(self):
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(h):
+                kind, name = h.path.split('/')[1:3]
+                if kind == 'download':
+                    h.send_response(302)
+                    h.send_header('Location', '/assets/' + name)
+                    h.send_header('Content-Length', '0')
+                    h.end_headers()
+                    return
+                body = name.encode()
+                h.send_response(200)
+                h.send_header('Content-Type', 'application/octet-stream')
+                h.send_header('Content-Disposition', 'attachment; filename=' + name)
+                h.send_header('Content-Length', str(len(body)))
+                h.end_headers()
+                h.wfile.write(body)
+
+            def log_message(h, *args):
+                pass
+
+        self.httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.origin = f'http://127.0.0.1:{self.httpd.server_address[1]}'
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def release(self):
+        return {'tag_name': 'v0.4.1', 'assets': [
+            {'name': n, 'size': 9000000 if n.endswith('.zpk') else 18000,
+             'browser_download_url': f'{self.origin}/download/{n}'} for n in BRICK_FILES]}
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
 
 
 # The release list on the Test channel (docs/updates.md, "Channels"): rc.9
@@ -620,6 +753,75 @@ def main():
                       ('Test: the newest release candidate, no test card, draft or kit' if chan == 'test'
                        else 'Stable: the latest release, the list not read') + ': ' +
                       str(page.js("document.getElementById('updbody').innerText.split('\\n')[0]")))
+                server.stop()
+
+            # A Brick on 0.4.1 whose system is still 0.4.0: four files, the
+            # folder's and the system's. GitHub is another site, so a browser
+            # ignores a link's download there and opens each as a page in the
+            # tab, and links clicked for the person at once cancelled one
+            # another: only the last came. Each control in step 1 is clicked
+            # as a person does, the next once the file before is on the
+            # computer.
+            server = Server(card, web, 'usb', 'update=system')
+            github = Downloads()
+            got = base / 'downloads'
+            got.mkdir()
+            page.dt.call('Page.setDownloadBehavior', behavior='allow', downloadPath=str(got))
+
+            def landed():
+                return sorted(f.name for f in got.iterdir() if not f.name.endswith('.crdownload'))
+
+            def until_landed(n, seconds=30):
+                end = time.time() + seconds
+                while time.time() < end and len(landed()) < n:
+                    time.sleep(0.1)
+                return len(landed()) >= n
+
+            try:
+                fresh(page, f'{server.origin}/#settings')
+                page.until("document.readyState === 'complete' && typeof sendPin === 'function'")
+                page.js("window.ZYPEROS_RELEASES = 'data:application/json,' + encodeURIComponent(" +
+                        json.dumps(json.dumps(github.release())) + ")")
+                page.js(f"sendPin({json.dumps(server.pin)})")
+                check(page.until("/0\\.4\\.1 is out\\. The handheld's system is 0\\.4\\.0\\./"
+                                 ".test(document.getElementById('updbody').textContent)"),
+                      'a system behind its folder: the heading names the system\'s version: ' +
+                      str(page.js("document.getElementById('updbody').innerText.split('\\n')[0]")))
+                step1 = "document.querySelectorAll('#updbody .steps > li:first-child .i-down')"
+                links = page.js(f"[...{step1}].map((a) => [a.textContent, a.href || ''])") or []
+                check(links == [[n, f'{github.origin}/download/{n}'] for n in BRICK_FILES],
+                      f'step 1 has a link of its own for each of the four files, in order: {links}')
+                here = page.js("location.href")
+                for i in range(len(links)):
+                    page.js(f"{step1}[{i}].scrollIntoView({{ block: 'center' }})")
+                    x, y = page.js(f"(() => {{ const b = {step1}[{i}].getBoundingClientRect();"
+                                   " return [b.left + b.width / 2, b.top + b.height / 2]; })()")
+                    page.dt.call('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
+                    page.dt.call('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button='left', clickCount=1)
+                    page.dt.call('Input.dispatchMouseEvent', type='mouseReleased', x=x, y=y, button='left', clickCount=1)
+                    until_landed(i + 1)
+                until_landed(len(BRICK_FILES), 5)
+                check(landed() == sorted(BRICK_FILES) and
+                      all((got / n).read_bytes() == n.encode() for n in landed()),
+                      f'each link clicked brought its own file to the computer, all four: {landed()}')
+                check(page.js("location.href") == here and page.js("!!document.querySelector('#updbody .steps')"),
+                      'and the page stayed where it was')
+                if landed() == sorted(BRICK_FILES):
+                    picker = page.dt.call('Runtime.evaluate', expression="document.getElementById('updpicker')")
+                    page.dt.call('DOM.setFileInputFiles', objectId=picker['result']['objectId'],
+                                 files=[str(got / n) for n in BRICK_FILES[:3]])
+                    check(page.until("document.querySelectorAll('#updbody .dz .have').length === 3") and
+                          not (card / '.userdata/brick/update/cable').exists(),
+                          'three chosen: the zone ticks them and waits for the fourth')
+                    page.dt.call('DOM.setFileInputFiles', objectId=picker['result']['objectId'],
+                                 files=[str(got / BRICK_FILES[3])])
+                    check(page.until("/is ready/.test(document.getElementById('updbody').textContent)", 30),
+                          'the fourth chosen: sent, checked and installed')
+                    cable = card / '.userdata/brick/update/cable'
+                    check(all((cable / n).is_file() and (cable / n).read_bytes() == n.encode() for n in BRICK_FILES),
+                          'the four files landed on the card under their own names')
+            finally:
+                github.close()
                 server.stop()
 
             print('dragging moves files on the card, by mouse and by finger:')
@@ -919,6 +1121,49 @@ def main():
             check(signed_in(page, server) and page.js(f"{names}.every((n) => n === 'Wi-Fi File Transfer')"),
                   f"the page is Wi-Fi File Transfer: {page.js(names)}")
             server.stop()
+
+            print('one tab from one File Transfer to the next, over the other link:')
+            # A tab left open on the handheld's address meets the next File
+            # Transfer there: the page's next question is refused, the PIN
+            # screen comes back, and after the new PIN the page goes on
+            # without loading again. 1.1.1-rc.9 kept the first one's name
+            # through all of it: Wi-Fi File Transfer beside a handheld that
+            # said USB File Transfer, the cable's SSH line on the same page.
+            relay = Relay()
+            try:
+                server = relay.to(Server(card, web, 'update=off'))
+                check(signed_in(page, relay.at(server)) and
+                      page.js(f"{names}.every((n) => n === 'Wi-Fi File Transfer')"),
+                      f'the tab came up over Wi-Fi: {page.js(names)}')
+                for link, name in (('usb', 'USB File Transfer'), ('wifi', 'Wi-Fi File Transfer')):
+                    server.stop()
+                    server = relay.to(Server(card, web, *(['usb'] if link == 'usb' else []), 'update=off'))
+                    page.js("go('roms').catch(() => {}), true")
+                    gate = "!document.getElementById('gate').hidden"
+                    check(page.until(gate) and
+                          page.until(f"document.querySelector('#gate .pagename').textContent === {json.dumps(name)}", 5),
+                          f'the next File Transfer over {link}: the PIN screen is {name}: {page.js(names)}')
+                    page.js(f"sendPin({json.dumps(server.pin)})")
+                    check(page.until("!document.getElementById('app').hidden && "
+                                     "document.querySelectorAll('#list li').length > 0") and
+                          page.until(f"{names}.every((n) => n === {json.dumps(name)})", 5),
+                          f'past its PIN, the tab is {name}: {page.js(names)}')
+                # The page left for another one, the handheld's File Transfer
+                # changed meanwhile, then Back: the browser brings the page
+                # back as it was (its back/forward cache), not loaded again
+                page.js("window.__kept = true")
+                page.dt.call('Page.navigate', url='about:blank')
+                page.until("location.href === 'about:blank'")
+                server.stop()
+                server = relay.to(Server(card, web, 'usb', 'update=off'))
+                page.js('history.back(), true')
+                back = page.until("location.href.startsWith('http') && document.readyState === 'complete'")
+                check(back and page.until(f"{names}.every((n) => n === 'USB File Transfer')", 5),
+                      f"back to the page ({'kept' if back and page.js('window.__kept === true') else 'loaded again'}), "
+                      f'the tab is USB File Transfer: {page.js(names)}')
+                server.stop()
+            finally:
+                relay.close()
 
             print('the PIN screen: the cursor in the first box from the start:')
             server = Server(card, web, 'update=off')

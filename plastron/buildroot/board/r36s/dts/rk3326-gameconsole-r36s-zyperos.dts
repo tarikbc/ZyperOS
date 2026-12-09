@@ -2,13 +2,13 @@
 /*
  * ZyperOS's R36S device tree: ROCKNIX's (rk3326-gameconsole-r36s.dts,
  * unchanged beside it) with the card the R36S boots from first among the
- * SD cards, the display's gamma table, the watchdog and the DDR's rate
- * (below). The RK3326's boot ROM starts from the sdmmc controller alone,
- * so the card that holds this system is always there; ROCKNIX's tree names
- * the sdio controller mmc0, which made the boot card mmcblk1. plastron's
- * scripts, the boot script's root= and ZyperOS find the system's card as
- * mmcblk0, as on the Pixel 2, so the two are swapped here. The other slot,
- * on sdio, is mmcblk1. (docs/devices/r36s.md, "The card")
+ * SD cards, the display's gamma table, the watchdog, that card's tuning and
+ * the DDR's rate (below). The RK3326's boot ROM starts from the sdmmc
+ * controller alone, so the card that holds this system is always there;
+ * ROCKNIX's tree names the sdio controller mmc0, which made the boot card
+ * mmcblk1. plastron's scripts, the boot script's root= and ZyperOS find the
+ * system's card as mmcblk0, as on the Pixel 2, so the two are swapped here.
+ * The other slot, on sdio, is mmcblk1. (docs/devices/r36s.md, "The card")
  * And the headphone jack's line and the red and green light as the stock
  * tree and firmware have them (below).
  */
@@ -111,12 +111,26 @@
  * into every start, the RK817 left on, so the card stayed in its 1.8 V
  * signalling and the boot ROM could not read it. The screen black until a
  * power-off, at a quarter of the first start's copy and 5 s into the
- * launcher's tutorial (Tarik's R36S-V21 2024-12-18 2604, 2026-11-28). The
+ * launcher's tutorial (my R36S-V21 2024-12-18 2604, 2026-11-28). The
  * kernel pets it from the probe on, plastron's hwdog from init's first step
  * (r36s_defconfig, boot-prelude.cmd's watchdog.open_timeout).
  */
 &wdt {
 	status = "okay";
+};
+
+/*
+ * The boot card's SDR104 tuning in 4 degree steps, not the driver's 360
+ * single degrees, as on the Pixel 2 (its rk3326s-gkd-pixel2.dts, &sdmmc,
+ * says how 90 was chosen there: 282 ms down to 136-141). Each phase tried is
+ * a tuning exchange with the card, and the root mount waits for them all:
+ * with 360, 144 to 273 ms from the card's 150 MHz to its "new UHS-I" line on
+ * my R36S-V21 (2026-12-03). The driver still picks the middle of the
+ * widest window of good phases. Here and not in ROCKNIX's tree beside it,
+ * which stays as ROCKNIX has it.
+ */
+&sdmmc {
+	rockchip,desired-num-phases = <90>;
 };
 
 /*
@@ -208,7 +222,7 @@
  * DDR_GRF_CON1), and rk3326.dtsi's DMC is off until a board turns it on, as
  * in ROCKNIX's ("enabled only on the eeclone until other boards are tested",
  * its PR 3437). So the R36S's DDR3 stayed at 333 MHz (setuplog's "DDR rates:
- * -" on Tarik's R36S-V21, 2026-11-29).
+ * -" on my R36S-V21, 2026-11-29).
  *
  * The stock card's tree (rk3326-rg351mp-linux.dtb, "R36S for linux") has
  * one step on, 528 MHz at 0.975 V (666 and 786 there, both disabled), and

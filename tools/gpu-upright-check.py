@@ -6,20 +6,24 @@
     python3 tools/gpu-upright-check.py --docker   anywhere with Docker: the same,
                                                   in tools/p8fx-gl.Dockerfile's Linux
 
-The shared presenting code (diatom/port/gles_*.h) built twice by
-diatom/test/upright_test.c, once with the TrimUI Brick's hooks and once with
-the GKD Pixel 2's, each port's PRESENT_TOP_DOWN taken from its own file
-(diatom/port/brick.c, diatom/port/pixel2.c), and run on Mesa's llvmpipe with
-no display: each frame read back from the target as that device's display
-reads it, the Brick's page of fb0 from its first byte, the Pixel 2's window
-from its top row, the portrait panel turned. This fails when, on either:
+The shared presenting code (diatom/port/gles_*.h) built three times by
+diatom/test/upright_test.c, with the TrimUI Brick's hooks at its 1024x768,
+with the same hooks at the TrimUI Smart Pro's 1280x720 (the Brick's port runs
+there) and with the GKD Pixel 2's, each port's PRESENT_TOP_DOWN taken from its
+own file (diatom/port/brick.c, diatom/port/pixel2.c), and run on Mesa's
+llvmpipe with no display: each frame read back from the target as that
+device's display reads it, the Brick's and the Smart Pro's page of fb0 from
+its first byte, the Pixel 2's window from its top row, the portrait panel
+turned. This fails when, on any of them:
   - a frame at Nearest is not, to the pixel, the picture the right way up;
     at Sharp, Sharp-Shimmerless, CRT, CRT Curved, Scanlines, LCD Grid and
     LCD No Backlight, and under 100%, its bright quarter is not top left;
   - a DS frame's top screen is not at the top, or a GPU core's frame, drawn
     GL's way up or top down, is not the picture to the pixel;
   - the Border, a notice, the level bar, On-Screen Stats or the low-battery
-    disc is drawn anywhere but in its place, or a notice upside down;
+    disc is drawn anywhere but in its place, or not at all, or a notice
+    upside down; the bar and the line at the launcher's scale, the
+    surface's height over 768 (0.9375 on the Smart Pro);
   - a capture (a screenshot) of a frame or of a GPU core's frame is not the
     picture the right way up;
   - the launcher's CRT Curved, drawn from a target texture as the Brick's is
@@ -40,6 +44,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # The image check-p8fx-gl builds: the same Ubuntu, SDL2 and Mesa
 IMAGE = "zyperos-p8fx-gl"
 PORTS = [("brick", "diatom/port/brick.c", "UPRIGHT_BRICK"),
+         ("smartpro", "diatom/port/brick.c", "UPRIGHT_SMARTPRO"),
          ("pixel2", "diatom/port/pixel2.c", "UPRIGHT_PIXEL2")]
 
 

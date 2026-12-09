@@ -8,25 +8,37 @@ Writes, from tools/zyperdef.py alone:
   res/readme/lockup.png    the head beside the word, transparent, for the README
   res/readme/lockup-light.png  the same with the word dark, for a light page
   res/readme/zyper.png     the head alone, transparent
+  res/readme/icon.svg      the same head, square, a cell a unit: the big
+                           icons' (tools/site-art.sh, installer/tools/icons.sh)
   res/readme/wordmark.png  the word alone, transparent
   res/web/mark.svg         the lockup, Over The Hare's logo
   res/web/mark-light.svg   the same with the word dark, for the page in Beard
-  res/web/icon.svg         the head, square, the favicon
+  res/web/icon.svg         the head on fewer cells, square, the favicon and
+                           the small icons'
   res/web/zyper.svg        the head, on the PIN gate and beside the name
   res/web/zyper-shut.svg   the same with the eyes shut, laid over it while a
                            PIN is typed and for a blink
-  src/zypermark.h          the head as triangles, for SDL_RenderGeometry
+  res/web/zyper-wrong.svg  the head the other way with the tongue in, laid
+                           over it at a wrong PIN
+  res/web/zyper-land.svg   the hop's landing, squashed, for the right PIN
+  src/zypermark.h          the head's shapes and extent, for src/zyperhead.c
 
-PNGs are drawn at 4x and downsampled with LANCZOS, since PIL's polygon
-rasterizer has no antialiasing of its own. The SVGs are polygons for the head
-and stroked paths for the letters, with round caps and joins, the same model
-PIL draws from, so the two cannot drift.
+Zyper is pixel art wherever he is (DESIGN.md 10): the head is zyperdef's
+cells(), a grid of square cells with the cell round him, at a size picked for
+each file, as the launcher picks one for each place. A PNG draws each cell as
+a square of whole pixels; an SVG as squares of one unit with crisp edges, its
+width and height in the page a whole number of pixels a cell where it can be.
+The stills of one place (zyper*.svg) share one box, so they lay exactly over
+each other.
+
+The word stays the smooth lettering: round-capped strokes, drawn at 4x and
+downsampled with LANCZOS in a PNG (PIL's rasterizer has no antialiasing of its
+own) and as stroked paths in an SVG, the same model, so the two cannot drift.
 
 Transparent PNGs, because GitHub renders the README on a light or a dark
 ground depending on the reader; the word is in the beard's white, which is
 for a dark ground, and the README's header is a dark card for that reason.
 """
-import math
 import os
 import sys
 
@@ -38,13 +50,87 @@ import zyperdef as Z  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SS = 4
 
+# The sizes, in cells across the grid (zyperdef.VW) and a cell's pixels. The
+# README's lockup and head are big enough for the eyes' light (n 30 and up);
+# the web page's head is the File Transfer page's, 3 CSS pixels a cell (the
+# R36S video's n 26); the logo and the favicon are as small as he still reads.
+README_N, README_CPX = 32, 10       # lockup.png: 400 px tall...
+LOCKUP_W = 1405                     # ...and this wide, the size the site's header,
+                                    # the blog and the videos lay it out at
+HEAD_N = 32                         # zyper.png: the biggest whole cell in 512,
+                                    # and readme/icon.svg, the big icons
+WEB_N, WEB_CPX = 26, 3              # zyper*.svg on the PIN gate
+MARK_N, MARK_CPX = 16, 2            # mark.svg in the web page's sidebar
+ICON_N = 16                         # web/icon.svg, the favicon and the icons
+                                    # too small for HEAD_N's cells
 
-# ---- PIL ----------------------------------------------------------------------
 
-def draw_shapes(d, shapes, T):
-    for col, pts in shapes:
-        d.polygon([T(*p) for p in pts], fill=col + (255,))
+# ---- the cells ------------------------------------------------------------------
 
+def frame(n, **pose):
+    """His head on n cells, with the cell round him: (i0, j0, rows), the box's
+    corner in cells and its rows of color names (None for no cell)."""
+    return Z.cells(n, outline=True, **pose)
+
+
+def union(frames):
+    """The box all of `frames` fit in, in cells: (i0, j0, w, h)."""
+    i0 = min(f[0] for f in frames)
+    j0 = min(f[1] for f in frames)
+    i1 = max(f[0] + len(f[2][0]) for f in frames)
+    j1 = max(f[1] + len(f[2]) for f in frames)
+    return i0, j0, i1 - i0, j1 - j0
+
+
+def runs(f, box):
+    """{color name: [(x, y, length)]}, a frame's cells as runs along its
+    rows, in cells from the box's corner."""
+    i0, j0, rows = f
+    out = {}
+    for y, row in enumerate(rows):
+        x = 0
+        while x < len(row):
+            c = row[x]
+            if c is None:
+                x += 1
+                continue
+            e = x
+            while e < len(row) and row[e] == c:
+                e += 1
+            out.setdefault(c, []).append((i0 - box[0] + x, j0 - box[1] + y, e - x))
+            x = e
+    return out
+
+
+def draw_cells(im, f, box, x, y, cpx):
+    """A frame's cells onto `im`, the box's corner at (x, y), whole pixels."""
+    d = ImageDraw.Draw(im)
+    for c, rs in runs(f, box).items():
+        col = Z.PIXEL_RGB[c] + (255,)
+        for cx, cy, n in rs:
+            d.rectangle([x + cx * cpx, y + cy * cpx, x + (cx + n) * cpx - 1, y + (cy + 1) * cpx - 1],
+                        fill=col)
+
+
+def svg_cells(f, box, x=0.0, y=0.0, k=1.0):
+    """A frame's cells as one path per color, the box's corner at (x, y) and
+    a cell k units a side."""
+    out = []
+    for c in Z.PIXEL:
+        rs = runs(f, box).get(c)
+        if not rs:
+            continue
+        d = "".join("M%s %sh%sv%sh-%sz" % (num(x + cx * k), num(y + cy * k), num(n * k), num(k), num(n * k))
+                    for cx, cy, n in rs)
+        out.append('<path fill="%s" d="%s"/>' % (Z.hexf(Z.PIXEL_RGB[c]), d))
+    return "".join(out)
+
+
+def num(v):
+    return ("%.2f" % v).rstrip("0").rstrip(".")
+
+
+# ---- the word -----------------------------------------------------------------
 
 def draw_stroke(d, stroke, col, T, k, dx=0.0):
     w = Z.STROKE * k
@@ -68,65 +154,6 @@ def draw_word(d, x0, base, k, on_dark=True):
     for i, ch, dx, strokes in letters:
         for s in strokes:
             draw_stroke(d, s, cols[i], lambda x, y: (x0 + x * k, base + y * k), k, dx)
-
-
-def png_head(size, pad=8):
-    S = Z.head()
-    x0, y0, x1, y1 = Z.bbox(S)
-    side = max(x1 - x0, y1 - y0) + 2 * pad
-    k = size * SS / side
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    im = Image.new("RGBA", (size * SS, size * SS), (0, 0, 0, 0))
-    draw_shapes(ImageDraw.Draw(im), S,
-                lambda x, y: ((x - cx) * k + size * SS / 2, (y - cy) * k + size * SS / 2))
-    return im.resize((size, size), Image.LANCZOS)
-
-
-def lockup_layout():
-    """The head at the left, the word to its right, the word's cap height
-    about two fifths of the head's. Everything in design units; returns the
-    head's center, the word's origin and scale, and the total box."""
-    S = Z.head()
-    hx0, hy0, hx1, hy1 = Z.bbox(S)
-    hh = hy1 - hy0
-    kw = 0.42 * hh / Z.CAPH
-    _, ww = Z.word()
-    gap = 0.16 * hh
-    wx = hx1 + gap
-    base = (hy0 + hy1) / 2 + Z.CAPH / 2 * kw
-    pad = 0.05 * hh
-    box = (hx0 - pad, hy0 - pad, wx + ww * kw + Z.STROKE * kw + pad, hy1 + pad)
-    return S, wx, base, kw, box
-
-
-def png_lockup(height, on_dark=True):
-    S, wx, base, kw, (bx0, by0, bx1, by1) = lockup_layout()
-    k = height * SS / (by1 - by0)
-    W = int(round((bx1 - bx0) * k / SS))
-    im = Image.new("RGBA", (W * SS, height * SS), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    T = lambda x, y: ((x - bx0) * k, (y - by0) * k)
-    draw_shapes(d, S, T)
-    draw_word(d, *T(wx, base), kw * k, on_dark)
-    return im.resize((W, height), Image.LANCZOS)
-
-
-def png_word(height):
-    _, ww = Z.word()
-    pad = Z.STROKE
-    k = height * SS / (Z.CAPH + 45 + 2 * pad)
-    W = int(round((ww + 2 * pad) * k / SS))
-    im = Image.new("RGBA", (W * SS, height * SS), (0, 0, 0, 0))
-    draw_word(ImageDraw.Draw(im), pad * k, (Z.CAPH + pad) * k, k)
-    return im.resize((W, height), Image.LANCZOS)
-
-
-# ---- SVG ----------------------------------------------------------------------
-
-def svg_shapes(shapes):
-    return "".join('<polygon points="%s" fill="%s"/>'
-                   % (" ".join("%.2f,%.2f" % p for p in pts), Z.hexf(col))
-                   for col, pts in shapes)
 
 
 def svg_word(x0, base, k, on_dark=True):
@@ -160,31 +187,106 @@ def svg_word(x0, base, k, on_dark=True):
     return "".join(out)
 
 
-def svg_doc(box, inner, label):
-    x0, y0, x1, y1 = box
-    return ('<svg viewBox="%.1f %.1f %.1f %.1f" xmlns="http://www.w3.org/2000/svg" '
-            'role="img" aria-label="%s">%s</svg>\n' % (x0, y0, x1 - x0, y1 - y0, label, inner))
+def png_word(height):
+    _, ww = Z.word()
+    pad = Z.STROKE
+    k = height * SS / (Z.CAPH + 45 + 2 * pad)
+    W = int(round((ww + 2 * pad) * k / SS))
+    im = Image.new("RGBA", (W * SS, height * SS), (0, 0, 0, 0))
+    draw_word(ImageDraw.Draw(im), pad * k, (Z.CAPH + pad) * k, k)
+    return im.resize((W, height), Image.LANCZOS)
+
+
+# ---- the lockup -----------------------------------------------------------------
+
+def lockup_layout(n, cpx, pad=None):
+    """The head at the left on n cells of cpx pixels, the word to its right,
+    its cap height two fifths of the head's height, as the lockup always was.
+    In pixels: the frame and its box, the head's corner, the word's origin
+    and scale, and the whole size."""
+    f = frame(n)
+    box = union([f])
+    hw, hh = box[2] * cpx, box[3] * cpx
+    if pad is None:
+        pad = round(hh / 14)
+    kw = 0.42 * hh / Z.CAPH
+    _, ww = Z.word()
+    wx = pad + hw + 0.16 * hh
+    base = pad + hh / 2 + Z.CAPH / 2 * kw
+    W = wx + (ww + Z.STROKE) * kw + pad
+    return f, box, (pad, pad), (wx, base, kw), (W, hh + 2 * pad)
+
+
+def png_lockup(on_dark=True):
+    f, box, (hx, hy), (wx, base, kw), (W, H) = lockup_layout(README_N, README_CPX)
+    # in the middle of the size it is laid out at, whole pixels
+    dx = (LOCKUP_W - round(W)) // 2
+    W = LOCKUP_W
+    im = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
+    draw_word(ImageDraw.Draw(im), (wx + dx) * SS, base * SS, kw * SS, on_dark)
+    im = im.resize((W, H), Image.LANCZOS)
+    draw_cells(im, f, box, hx + dx, hy, README_CPX)
+    return im
 
 
 def svg_lockup(on_dark=True):
-    S, wx, base, kw, box = lockup_layout()
-    return svg_doc(box, svg_shapes(S) + svg_word(wx, base, kw, on_dark), "ZyperOS")
+    """The lockup at its size in the web page and the installer, a cell
+    MARK_CPX pixels and a pixel round it; the SVG's units are those pixels,
+    so the page shows it at its viewBox's height and every cell is whole."""
+    f, box, (hx, hy), (wx, base, kw), (W, H) = lockup_layout(MARK_N, MARK_CPX, pad=1)
+    W = round(W)
+    inner = svg_cells(f, box, hx, hy, MARK_CPX) + svg_word(wx, base, kw, on_dark)
+    return svg_doc((0, 0, W, H), inner, "ZyperOS", cells=False)
 
 
-def svg_head(square, pad=6.0, blink=0.0):
-    """The head, in a box worked out from the open head, so the shut one
-    (`blink` 1, the eyes as a blink shuts them) lays exactly over it."""
-    x0, y0, x1, y1 = Z.bbox(Z.head())
-    S = Z.head(blink=blink) if blink else Z.head()
-    if square:
-        # A favicon is drawn into a square whatever we say, so the box is
-        # chosen here where the padding can stay even.
-        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-        half = max(x1 - x0, y1 - y0) / 2 + pad
-        box = (cx - half, cy - half, cx + half, cy + half)
-    else:
-        box = (x0 - pad, y0 - pad, x1 + pad, y1 + pad)
-    return svg_doc(box, svg_shapes(S), "Zyper")
+def svg_doc(box, inner, label, cells=True):
+    x0, y0, x1, y1 = box
+    crisp = ' shape-rendering="crispEdges"' if cells else ""
+    return ('<svg viewBox="%s %s %s %s" xmlns="http://www.w3.org/2000/svg"%s '
+            'role="img" aria-label="%s">%s</svg>\n'
+            % (num(x0), num(y0), num(x1 - x0), num(y1 - y0), crisp, label, inner))
+
+
+# ---- the head alone -----------------------------------------------------------
+
+def png_head(size, n):
+    """The head on n cells, as big as whole pixels a cell fit in `size`,
+    in the middle of a transparent square."""
+    f = frame(n)
+    box = union([f])
+    cpx = size // max(box[2], box[3])
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw_cells(im, f, box, (size - box[2] * cpx) // 2, (size - box[3] * cpx) // 2, cpx)
+    return im
+
+
+def svg_icon(n):
+    """The head in a square a cell wider than he is, a cell a unit: a
+    favicon is drawn into a square whatever we say, so the box is chosen
+    here, where the cells can stay whole."""
+    f = frame(n)
+    box = union([f])
+    side = max(box[2], box[3]) + 2
+    return svg_doc((0, 0, side, side), svg_cells(f, box, (side - box[2]) // 2, (side - box[3]) // 2),
+                   "Zyper")
+
+
+# The PIN gate's poses, DESIGN.md 10: at rest, the eyes shut while the PIN is
+# typed and for a blink, the other way with his tongue in at a wrong PIN (the
+# rest tilt's mirror, less), and a hop's landing at the right one
+WEB_POSES = (
+    ("zyper.svg", {}),
+    ("zyper-shut.svg", {"shut": True}),
+    ("zyper-wrong.svg", {"tilt": -8.0, "tongue": 0.0}),
+    ("zyper-land.svg", {"squash": Z.SQUASH}),
+)
+
+
+def web_heads():
+    frames = [(name, frame(WEB_N, **pose)) for name, pose in WEB_POSES]
+    box = union([f for _, f in frames])
+    return box, [(name, svg_doc((0, 0, box[2], box[3]), svg_cells(f, box), "Zyper"))
+                 for name, f in frames]
 
 
 def main():
@@ -194,18 +296,20 @@ def main():
     # Two lockups: GitHub picks one by the reader's color scheme through a
     # <picture> element in the README, since the word is white for a dark
     # ground and the cap's dark for a light one.
-    png_lockup(400).save(os.path.join(rd, "lockup.png"), dpi=(144, 144))
-    png_lockup(400, on_dark=False).save(os.path.join(rd, "lockup-light.png"), dpi=(144, 144))
-    png_head(512).save(os.path.join(rd, "zyper.png"), dpi=(144, 144))
+    png_lockup().save(os.path.join(rd, "lockup.png"), dpi=(144, 144))
+    png_lockup(on_dark=False).save(os.path.join(rd, "lockup-light.png"), dpi=(144, 144))
+    png_head(512, HEAD_N).save(os.path.join(rd, "zyper.png"), dpi=(144, 144))
     png_word(320).save(os.path.join(rd, "wordmark.png"), dpi=(144, 144))
-    print("  res/readme/lockup.png lockup-light.png zyper.png wordmark.png")
+    open(os.path.join(rd, "icon.svg"), "w").write(svg_icon(HEAD_N))
+    print("  res/readme/lockup.png lockup-light.png zyper.png wordmark.png icon.svg")
     # Two lockups for Over The Hare as for the README: the page wears Beard
     # or Salt & Pepper as the browser asks, and picks the one for its ground.
-    for name, doc in (("mark.svg", svg_lockup()), ("mark-light.svg", svg_lockup(False)),
-                      ("icon.svg", svg_head(True)), ("zyper.svg", svg_head(False)),
-                      ("zyper-shut.svg", svg_head(False, blink=1.0))):
+    box, heads = web_heads()
+    for name, doc in [("mark.svg", svg_lockup()), ("mark-light.svg", svg_lockup(False)),
+                      ("icon.svg", svg_icon(ICON_N))] + heads:
         open(os.path.join(web, name), "w").write(doc)
-    print("  res/web/mark.svg mark-light.svg icon.svg zyper.svg zyper-shut.svg")
+    print("  res/web/mark.svg mark-light.svg icon.svg %s (%d x %d px)"
+          % (" ".join(n for n, _ in heads), box[2] * WEB_CPX, box[3] * WEB_CPX))
     open(os.path.join(ROOT, "src", "zypermark.h"), "w").write(Z.c_header())
     print("  src/zypermark.h")
 

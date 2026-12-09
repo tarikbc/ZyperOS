@@ -32,6 +32,13 @@ extern const unsigned char *const pkdev_ladder;
  * backlight is read no such way (the Brick's display engine) */
 extern const char *const pkdev_backlight_file;
 
+/* The panel as a Linux framebuffer, for the in-game menu over a port
+ * (tools/pkfb.h): the framebuffer's file where the display is one whose
+ * pages each program's own display context pans (the Brick's fb0 and its
+ * PowerVR), NULL where the display is DRM's and the port holds its master,
+ * which the menu borrows instead (the Pixel 2's) */
+extern const char *const pkdev_menu_fb;
+
 /* Position `vol` (0 to PK_VOL_MAX) on the codec, by its controls on the
  * mixer `mixer` (/dev/snd/controlC0, -1 for none), for the output in use:
  * `jack` a plug in the headphone jack */

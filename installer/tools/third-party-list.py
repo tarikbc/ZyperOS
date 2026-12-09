@@ -3,7 +3,8 @@
 """Makes installer/THIRD-PARTY.md, the list of what ZyperOS Installer is built
 from: its own code's licenses, Tauri, the web view each system draws the
 window with, the fonts in ui/fonts (name, version and copyright read from the
-font files), and every Rust crate compiled into the three apps, with its
+font files), three.js in ui/vendor/three (read from its package.json and
+LICENSE), and every Rust crate compiled into the three apps, with its
 license, its repository and which apps carry it.
 
     python3 tools/third-party-list.py            writes THIRD-PARTY.md
@@ -37,6 +38,7 @@ REPO = INSTALLER.parent
 MANIFEST = INSTALLER / 'src-tauri' / 'Cargo.toml'
 OUT = INSTALLER / 'THIRD-PARTY.md'
 FONTS = INSTALLER / 'ui' / 'fonts'
+THREE = INSTALLER / 'ui' / 'vendor' / 'three'
 SCRIPT = 'tools/third-party-list.py'
 
 # The apps and the targets each one is built for (tools/release.sh): the macOS
@@ -253,7 +255,7 @@ def build():
     w('# What ZyperOS Installer is built from')
     w('')
     w(f'`{SCRIPT}` makes this file from the build\'s own records: the crates from '
-      '`src-tauri/Cargo.lock` through cargo, and the fonts from their files. Do not edit it by hand. '
+      '`src-tauri/Cargo.lock` through cargo, the fonts from their files, and three.js from its own. Do not edit it by hand. '
       f'After a dependency changes, run `python3 {SCRIPT}` in this folder and commit the file; '
       '`tools/release.sh` stops when it is out of date.')
     w('')
@@ -327,6 +329,22 @@ def build():
     w('')
     w(table(['File', 'Font', 'Version', 'Copyright', 'License'], [font_row(f) for f in fonts]))
     w('')
+    # three.js, which draws the handheld's model with site/pixel2.js
+    # (tools/site-3d.py copies the files it needs into ui/vendor/three)
+    if THREE.is_dir():
+        pkg = json.loads(read(THREE / 'package.json'))
+        if pkg.get('name') != 'three':
+            fail('ui/vendor/three/package.json is not three.js\'s')
+        notice = [l.strip() for l in read(THREE / 'LICENSE').splitlines() if l.startswith('Copyright')]
+        repo = pkg.get('repository') or {}
+        repo = re.sub(r'^git\+|\.git$', '', repo.get('url', '') if isinstance(repo, dict) else repo) or pkg.get('homepage', '')
+        w('### three.js')
+        w('')
+        w(f'The page draws the handheld\'s 3D model with three.js {cell(pkg["version"])} ({cell(pkg.get("license") or "no license in its package")}, '
+          f'{url_cell(repo)}), from the files it needs in `ui/vendor/three`: its module and its glTF loader and studio light. '
+          + (f'{cell(notice[0])}. ' if notice else '')
+          + 'Its license is in [`ui/vendor/three/LICENSE`](ui/vendor/three/LICENSE).')
+        w('')
 
     # 3 and 4. The crates and how many there are
     w('## Crates')

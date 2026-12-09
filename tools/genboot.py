@@ -3,6 +3,7 @@
 
 Run from the repo root:  python3 tools/genboot.py   (or make boot)
                          python3 tools/genboot.py --light   Beard's frames only
+                         python3 tools/genboot.py --smartpro   the Smart Pro's
 
 Output: its PNG frames in build/boot-frames (1024x768, 60 fps) with
 build/boot-frames/loop.txt, and res/boot/zyperos-fly.mp4, the intro and the
@@ -18,8 +19,8 @@ The intro: Zyper is asleep when the panel lights, eyes shut and ears down.
 The word writes itself under him, a pen stroke per letter, the lime Z first,
 and the writing wakes him: his eyes open as the Z is finished, his ears
 perk, and once the word is written he hops up, lands with his head cocked
-and puts his tongue out. The loop: he pants, the tongue a little in and out
-three times a second, and blinks once. Only the tongue and the eyes move, so
+and puts his tongue out. The loop: he pants, the tongue a cell lower for
+half of each beat, three times a second, and blinks once. Only the tongue and the eyes move, so
 the loop changes a narrow band of the screen and costs little in plastron's
 splash file, which stores the rows of the panel that changed.
 
@@ -29,10 +30,19 @@ repeats the one before as nothing, and the splash file stays near 0.9 MB.
 Motion follows DESIGN.md section 8: the interface's curves for the word (the
 pen's smoothstep), and Zyper's own moves (8.3: hop, tilt, tongue), the only
 thing allowed to overshoot and settle. The head, the word and the colors are
-tools/zyperdef.py's, drawn through tools/genzyper.py's PIL routines, so this
-cannot drift from the README's lockup or from src/zypermark.h. Everything is
-drawn at 3x and downsampled with LANCZOS: PIL's polygon rasterizer has no
+tools/zyperdef.py's, the word drawn through tools/genzyper.py's PIL routines,
+so this cannot drift from the README's lockup or from src/zypermark.h. The
+word is drawn at 3x and downsampled with LANCZOS: PIL's rasterizer has no
 antialiasing of its own.
+
+Zyper is pixel art (DESIGN.md 10): his head is zyperdef's cells(), each pose
+put on the cells as the launcher's rig puts one (src/zyperhead.c's
+zy_look_at: the tilt to 2 degrees, the tongue to an eighth, one frame shut,
+one squashed, the pant a cell), and every move by whole cells. Each
+handheld's head is on whole pixels a cell: the frames at 1024x768 are on
+cells of 8 on a grid of 8, which the Brick shows as they are and the Pixel 2
+and the R36S take as 5 (make-splash-frames.py scales them by area, 5 of 8);
+the Smart Pro's are drawn at its own 960x720, on cells of 7 (--smartpro).
 """
 
 import math
@@ -62,6 +72,11 @@ THEMES = {
     "dark": dict(ground=Z.BG, on_dark=True, dir=TMP_DIR),
     "light": dict(ground=(230, 228, 218), on_dark=False, dir=TMP_DIR + "-light"),
 }
+# The sizes the frames are drawn at: (the share of 1024x768, px a cell). The
+# Pixel 2's, the R36S's and the Brick's from the first; the Smart Pro's at its
+# 960x720 (its splash pads it to 1280x720), Salt & Pepper only, as its splash
+# has it.
+SIZES = {"": (1.0, 8), "smartpro": (960 / 1024.0, 7)}
 # focus-small in Beard, in the launcher's units (1 px here): 8 down, 20 blur
 # (src/blur.h's box, as a Gaussian of the same spread), ink at 18%
 SHADOW_Y, SHADOW_A = 8.0, 0.18
@@ -139,7 +154,7 @@ def blink(k, at, close=3, hold=1, open_=4):
 def loop(k):
     """Frame k of the loop; loop(0) and loop(LOOP) are the lockup at rest."""
     s = 0.5 - 0.5 * math.cos(2 * math.pi * (k % PANT) / float(PANT))
-    pose = dict(REST, tongue=1.0 - 0.18 * s, blink=blink(k, 64))
+    pose = dict(REST, tongue=1.0, pant=s, blink=blink(k, 64))
     return pose, lambda i: 1.0, 1.0
 
 
@@ -176,12 +191,12 @@ def stroke_len(stroke):
     return sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
 
 
-def draw_word(d, letter, on_dark=True):
+def draw_word(d, letter, on_dark=True, scale=1.0):
     """The word, each letter drawn to its share, its strokes in order by
     length, as a pen would."""
     letters, ww = Z.word()
-    k = WORD_W / ww * SS
-    x0, base = (W / 2.0 - WORD_W / 2.0) * SS, WORD_BASE * SS
+    k = WORD_W * scale / ww * SS
+    x0, base = (W / 2.0 - WORD_W / 2.0) * scale * SS, WORD_BASE * scale * SS
     cols = Z.word_colors(on_dark)
     for i, ch, dx, strokes in letters:
         left = letter(i) * sum(stroke_len(s) for s in strokes)
@@ -194,73 +209,83 @@ def draw_word(d, letter, on_dark=True):
             left -= sl
 
 
-def draw_zyper(d, pose):
-    """Zyper by pose: scale, tilt, tongue, ears, blink, bob (px up), squash
-    (height about his chin, width the other way, volume kept)."""
-    S = Z.head(tilt=pose.get("tilt", Z.TILT), tongue=pose.get("tongue", 1.0),
-               ear_swing=pose.get("ears", 0.0), blink=pose.get("blink", 0.0))
-    # Sized by the resting head, not this frame's box, so growing is growing
-    # and tilting does not also shrink him to keep a bounding box constant.
-    rx0, ry0, rx1, ry1 = Z.bbox(Z.head())
-    k = HEAD_H / (ry1 - ry0) * pose.get("scale", 1.0) * SS
-    cx, cy = (rx0 + rx1) / 2.0, (ry0 + ry1) / 2.0
-    sq = pose.get("squash", 1.0)
-    bob = pose.get("bob", 0.0) * SS
-
-    def T(x, y):
-        x = cx + (x - cx) / math.sqrt(sq)
-        y = ry1 + (y - ry1) * sq
-        return ((x - cx) * k + W / 2.0 * SS, (y - cy) * k + HEAD_CY * SS - bob)
-    G.draw_shapes(d, S, T)
+def look(pose):
+    """The pose on the cells, as the launcher's rig puts one there
+    (src/zyperhead.c's zy_look_at)"""
+    tongue = max(0, min(8, Z.jround(pose.get("tongue", 1.0) * 8.0)))
+    return dict(tilt=2 * Z.jround(pose.get("tilt", Z.TILT) / 2.0), tongue=tongue / 8.0,
+                ears=Z.jround(pose.get("ears", 0.0)),
+                squash=Z.SQUASH if pose.get("squash", 1.0) < 0.985 else 1.0,
+                shut=pose.get("blink", 0.0) >= 0.5,
+                pant=pose.get("tongue", 1.0) > 0.5 and pose.get("pant", 0.0) > 0.5,
+                outline=True)
 
 
-def shadow(pose, alpha):
+def zyper(pose, size, scale, cell, bob=None):
+    """Zyper by pose, RGBA, on cells of `cell` px: his head `scale` of the
+    1024x768 drawing's and `pose`'s own scale (n cells the fewer, as the
+    launcher grows him), its middle where it rests, the grid on whole cells,
+    moved up by `bob` px (the pose's) to the nearest whole cell."""
+    n = Z.jround(Z.VW * HEAD_H * scale * pose.get("scale", 1.0) / (Z.ZH * cell))
+    i0, j0, rows = Z.cells(n, **look(pose))
+    k = cell * n / Z.VW                             # px a unit
+    gx = Z.jround((W / 2.0 * scale + (Z.VX - Z.ZCX) * k) / cell) * cell
+    # a cell lower than his middle would put him: the cell round him is on
+    # top of his ears, and his top (and Beard's shadow over it) stays under
+    # the slow start's lines over him (plastron's slowline.h)
+    gy = Z.jround((HEAD_CY * scale + (Z.VY - Z.ZCY) * k) / cell) * cell + cell
+    if bob is None:
+        bob = pose.get("bob", 0.0)
+    gy -= Z.jround(bob * scale / cell) * cell
+    im = Image.new("RGBA", size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c is not None:
+                px, py = gx + (i0 + x) * cell, gy + (j0 + y) * cell
+                d.rectangle([px, py, px + cell - 1, py + cell - 1], fill=Z.PIXEL_RGB[c] + (255,))
+    return im
+
+
+def shadow(pose, alpha, size, scale, cell):
     """Beard's focus-small shadow: his silhouette where he rests (no bob),
     lowered and blurred, ink at its alpha; softer and lighter as a hop lifts
     him off the page, as tools/genloading.py's"""
-    lift = max(0.0, pose.get("bob", 0.0))
-    sil = Image.new("L", (W * SS, H * SS), 0)
-    draw_zyper(_Fill(ImageDraw.Draw(sil)), dict(pose, bob=0.0))
+    lift = max(0.0, Z.jround(pose.get("bob", 0.0) * scale / cell) * cell / scale)
+    sil = zyper(pose, size, scale, cell, bob=0.0).getchannel("A")
     moved = Image.new("L", sil.size, 0)
-    moved.paste(sil, (0, int(round(SHADOW_Y * SS))))
-    blur = moved.filter(ImageFilter.GaussianBlur(SHADOW_SIGMA * SS * (1.0 + SHADOW_SOFTEN * lift)))
+    moved.paste(sil, (0, int(round(SHADOW_Y * scale))))
+    blur = moved.filter(ImageFilter.GaussianBlur(SHADOW_SIGMA * scale * (1.0 + SHADOW_SOFTEN * lift)))
     k = SHADOW_A * max(0.0, 1.0 - SHADOW_FADE * lift) * alpha
     layer = Image.new("RGBA", sil.size, Z.INK + (0,))
     layer.putalpha(blur.point(lambda v: int(v * k + 0.5)))
     return layer
 
 
-class _Fill:
-    """An ImageDraw that fills every shape white: a silhouette"""
-    def __init__(self, d): self.d = d
-    def __getattr__(self, name):
-        f = getattr(self.d, name)
-        def white(*a, **kw):
-            if "fill" in kw: kw["fill"] = 255
-            if "outline" in kw and kw["outline"] is not None: kw["outline"] = 255
-            return f(*a, **kw)
-        return white
-
-
-def render(frame, theme="dark"):
+def render(frame, theme="dark", device=""):
     t = THEMES[theme]
+    scale, cell = SIZES[device]
+    size = (Z.jround(W * scale), Z.jround(H * scale))
     pose, letter, alpha = frame
-    im = Image.new("RGBA", (W * SS, H * SS), t["ground"] + (255,))
-    draw_word(ImageDraw.Draw(im), letter, t["on_dark"])
+    im = Image.new("RGBA", (size[0] * SS, size[1] * SS), t["ground"] + (255,))
+    draw_word(ImageDraw.Draw(im), letter, t["on_dark"], scale)
+    im = im.resize(size, Image.LANCZOS)
     if alpha > 0:
         if not t["on_dark"]:
-            im = Image.alpha_composite(im, shadow(pose, alpha))
-        L = Image.new("RGBA", im.size, (0, 0, 0, 0))
-        draw_zyper(ImageDraw.Draw(L), pose)
+            im = Image.alpha_composite(im, shadow(pose, alpha, size, scale, cell))
+        L = zyper(pose, size, scale, cell)
         if alpha < 1:
             L.putalpha(L.getchannel("A").point(lambda v: int(v * alpha)))
         im = Image.alpha_composite(im, L)
-    return im.convert("RGB").resize((W, H), Image.LANCZOS)
+    return im.convert("RGB")
 
 
 def main():
     if "--light" in sys.argv[1:]:
         frames_only("light")
+        return
+    if "--smartpro" in sys.argv[1:]:
+        frames_only("dark", "smartpro")
         return
     if len(sys.argv) == 3 and sys.argv[1] == "--frame-light":
         render(loop(0), "light").save(sys.argv[2])
@@ -276,7 +301,7 @@ def main():
             im = render(f)
         im.save(os.path.join(TMP_DIR, "f%04d.png" % i))
     # the seam: the frame after the loop's last is its first
-    assert repr(loop(0)[0]) == repr(loop(LOOP)[0]) == repr(dict(REST, tongue=1.0, blink=0.0))
+    assert repr(loop(0)[0]) == repr(loop(LOOP)[0]) == repr(dict(REST, tongue=1.0, pant=0.0, blink=0.0))
     with open(os.path.join(TMP_DIR, "loop.txt"), "w") as f:
         f.write("%d\n" % INTRO)
     mp4 = os.path.join(OUT_DIR, "zyperos-fly.mp4")
@@ -292,17 +317,18 @@ def main():
         mp4, len(frames), INTRO, LOOP, os.path.getsize(mp4)))
 
 
-def frames_only(theme):
-    """The animation's PNG frames and loop.txt in one theme's folder, for
-    plastron's scripts/make-splash-frames.py (no video)"""
-    out = THEMES[theme]["dir"]
+def frames_only(theme, device=""):
+    """The animation's PNG frames and loop.txt in one theme's folder (and
+    one handheld's, for the Smart Pro), for plastron's
+    scripts/make-splash-frames.py (no video)"""
+    out = THEMES[theme]["dir"] + ("-" + device if device else "")
     if os.path.isdir(out):
         shutil.rmtree(out)
     os.makedirs(out)
     frames = [intro(n) for n in range(INTRO)] + [loop(k) for k in range(LOOP)]
     for i, f in enumerate(frames):
         if i % 2 == 0:
-            im = render(f, theme)
+            im = render(f, theme, device)
         im.save(os.path.join(out, "f%04d.png" % i))
     with open(os.path.join(out, "loop.txt"), "w") as f:
         f.write("%d\n" % INTRO)

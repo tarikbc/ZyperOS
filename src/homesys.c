@@ -81,3 +81,31 @@ int homesys_hidden_count(void)
 {
 	return g_noff;
 }
+
+bool homesys_setup_word(const char *text, char *out, size_t n)
+{
+	static const char key[] = "hidden=";
+	const char *line = text;
+	char word[HOMESYS_WORD];
+
+	if (n) out[0] = '\0';
+	while (line && *line) {
+		const char *end = strchr(line, '\n');
+		size_t len = end ? (size_t)(end - line) : strlen(line);
+
+		if (len > sizeof key - 1 && !strncmp(line, key, sizeof key - 1)) {
+			len -= sizeof key - 1;
+			if (len >= sizeof word) len = sizeof word - 1;
+			memcpy(word, line + sizeof key - 1, len);
+			word[len] = '\0';
+			/* A Windows line end, as a hand edit can leave one */
+			if (len && word[len - 1] == '\r') word[len - 1] = '\0';
+			homesys_parse(word);
+			if (!g_noff) return false;
+			homesys_word(out, n);
+			return true;
+		}
+		line = end ? end + 1 : NULL;
+	}
+	return false;
+}

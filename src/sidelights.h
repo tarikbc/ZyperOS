@@ -18,8 +18,8 @@
  *                          twice every 2 s
  *   Battery Level          the level all the time, still, the picture L2+R2
  *                          flashes, under everything else; off the cable, and
- *                          on it with the bar off. Off to start (my ask after
- *                          testing 1.0.6, 2026-11-17)
+ *                          on it with the bar off. Off to start (from my test
+ *                          of 1.0.6, 2026-11-17)
  *   Volume and Brightness  the level on the lights while it changes, eight
  *                          steps, a blinking light for a half
  *   Files and Covers       a wave while files move to or from the card

@@ -301,3 +301,14 @@ fr = Passer
 de = Beenden
 ja = スキップ
 it = Salta
+
+[keyhint.own_wifi]
+note = A button hint's word, beside its button's glyph (src/keyhints.h): NES Player 2's page on a Wi-Fi network: Y makes a Wi-Fi network of the handheld's own for the game instead (player2.intro_wifi), for a network that keeps phones apart. Short, a hint's capitals as the tiles' hints have them (Title Case in English).
+en = Own Wi-Fi
+zh-Hans = 专用 Wi-Fi
+es = Wi-Fi propio
+pt-BR = Wi-Fi próprio
+fr = Wi-Fi dédié
+de = Eigenes WLAN
+ja = 専用 Wi-Fi
+it = Wi-Fi dedicato

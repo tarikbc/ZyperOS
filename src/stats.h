@@ -79,8 +79,8 @@ int stats_forget(const char *tag, const char *file);
  * launcher again after it (src/launch_screen.c, launch_port_core). So their
  * session cannot be held in memory from RUN to EXIT, as a Diatom game's is,
  * and none was kept for them at all: a cart played on your PICO-8 never
- * reached Recents, Played or the play time (1.1.0-rc.8: "The recents page
- * is not considering pico-8 games").
+ * reached Recents, Played or the play time (1.1.0-rc.8: Recents left out
+ * PICO-8 games).
  *
  * The launcher hands the session over as it hands the program over: its row
  * in the library database at once, "open" at 0 s - the same marker a power

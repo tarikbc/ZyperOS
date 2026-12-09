@@ -2,8 +2,10 @@
 # on the Brick's board files, with its own device (BR2_PLASTRON_DEVICE, which
 # picks ZyperOS's smartpro build and profile) and name. Its kernel comes from
 # make smartpro-kernel and its boot loader from board/smartpro, which
-# board/brick's post scripts take from BR2_ROOTFS_POST_SCRIPT_ARGS. Keep it
-# the Brick's in all else: a line changed there is changed here.
+# board/brick's post scripts take from BR2_ROOTFS_POST_SCRIPT_ARGS. Its own
+# files (board/smartpro/rootfs-overlay: its LEDs' places for the gauge) go
+# down over the Brick's overlay. Keep it the Brick's in all else: a line
+# changed there is changed here.
 #
 # The Brick's note follows.
 # TrimUI Brick (Allwinner A133P): the libraries and programs for our own
@@ -41,7 +43,7 @@ BR2_TARGET_TZ_INFO=y
 # Brick's is, and the keyboard PortMaster's gptokeyb makes for a port, with
 # no udev. Then the Brick's own: SDL2's pvrfb video and its GLES 2 shaders.
 BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_PX2_PATH)/board/zyperos/patches $(BR2_EXTERNAL_PX2_PATH)/board/brick/patches"
-BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/brick/rootfs-overlay"
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/brick/rootfs-overlay $(BR2_EXTERNAL_PX2_PATH)/board/smartpro/rootfs-overlay"
 # udhcpd for the USB link: see the fragment; then the ports' applets (pgrep,
 # pkill...), board/zyperos/ports-busybox.fragment, the same on every board
 BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_PX2_PATH)/board/brick/busybox.fragment $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/ports-busybox.fragment"

@@ -60,4 +60,17 @@ bool homesys_set(const char *tag, bool shown);
 /* How many tags are off */
 int homesys_hidden_count(void);
 
+/* ZyperOS Installer's Systems step (installer/src-tauri/src/home.rs): an
+ * erase puts the tags it turned off in zyperos-home.txt on the card's boot
+ * partition, a hidden= line and comments; launch.sh copies the file here,
+ * into the device's folder in .userdata, at the card's first start, and the
+ * launcher reads it once before homesys_load (homesys_setup). */
+#define HOMESYS_SETUP_FILE "home-setup.txt"
+
+/* The file's text, its hidden= line taken as the setting (homesys_parse,
+ * so spaces and repeats read as the page would write them), and its word
+ * into out (n bytes); false, with the setting as it was, when the text has
+ * no such line or the line no tag. */
+bool homesys_setup_word(const char *text, char *out, size_t n);
+
 #endif

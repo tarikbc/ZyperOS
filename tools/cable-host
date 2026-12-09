@@ -1,0 +1,33 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# cable-host: the ZyperOS handhelds on this computer's USB cables, by address.
+#
+#   tools/cable-host            one address a line, the first cable's first
+#
+# Each handheld has an address of its own on its cable (src/cableid.h): the
+# first of a /30 in 10.42.2.0 to 10.42.255.255, its udhcpd giving this
+# computer the second. So a handheld here is the other end of each such /30
+# this computer has, as its interfaces say (ifconfig on macOS, ip on Linux).
+# Exit 1, and nothing printed, when there is none. tools/px2,
+# tools/px2-deploy.sh, tools/shaderdemo-device.sh and plastron's
+# scripts/px2-push.sh take the first when PX2_HOST says none; with two
+# handhelds on two cables PX2_HOST names the one (its File Transfer page
+# shows its address).
+set -u
+
+if command -v ip > /dev/null 2>&1 && [ "$(uname -s)" = Linux ]; then
+	ip -4 -o addr show 2> /dev/null
+else
+	ifconfig 2> /dev/null
+fi | awk '
+	{
+		for (i = 1; i < NF; i++) {
+			if ($i != "inet") continue
+			a = $(i + 1); m = ""
+			if (a ~ /\/30$/) { sub(/\/30$/, "", a); m = "30" }
+			else if ($(i + 2) == "netmask" && ($(i + 3) == "0xfffffffc" || $(i + 3) == "255.255.255.252")) m = "30"
+			if (m == "" || split(a, o, ".") != 4 || o[1] != 10 || o[2] != 42 || o[3] < 2) continue
+			if (o[4] % 4 == 2 && !seen[a]++) { print o[1] "." o[2] "." o[3] "." (o[4] - 1); n++ }
+		}
+	}
+	END { exit n ? 0 : 1 }'

@@ -238,6 +238,64 @@ int main(void)
 		      "no Try Again without a network, and why");
 	}
 
+	/* PortMaster's own file on the card (Roms/Ports/PortMaster-offline):
+	 * Install with no network, from it, said where the bar goes */
+	v = view("", false);
+	v.network = false;
+	v.offline = true;
+	p = page(&v, &nn, notes);
+	CHECK(is(&p, "A", "Install", SUA_DOWNLOAD) && is(&p, "B", "Back", SUA_BACK),
+	      "Install with no network when the file is on the card");
+	CHECK(!strcmp(p.line, "It installs from the PortMaster file on the card.") && !p.warn[0],
+	      "and where it installs from");
+	v.network = true;
+	p = page(&v, &nn, notes);
+	CHECK(!strcmp(p.line, "It installs from the PortMaster file on the card."),
+	      "the file on the card goes first, network or not");
+	v = view("state checking\nsource card\n", true);
+	p = page(&v, &nn, notes);
+	CHECK(!strcmp(p.sub, "By the PortMaster team") &&
+	      !strcmp(p.line, "It installs from the PortMaster file on the card."),
+	      "from the card nothing is looked for on GitHub");
+	v = view("state reading\nsource card\ntotal 663950225\ndone 120000000\n", true);
+	CHECK(v.st.state == PM_READING && v.st.card, "reading, from the card, reads back");
+	p = page(&v, &nn, notes);
+	CHECK(p.bar && !strcmp(p.bar_left, "Reading the file") && !strcmp(p.bar_right, "120 of 664 MB") &&
+	      is(&p, "B", "Continue in background", SUA_BACK), "the file read, by bytes");
+	v = view("state verifying\nsource card\nversion 2026.06.23-0015\n", true);
+	p = page(&v, &nn, notes);
+	CHECK(!strcmp(p.bar_left, "Checking the file") && !strcmp(p.sub, "Version 2026.06.23-0015"),
+	      "checking the file, not a download");
+	v = view("state reading\nsource card\ntotal 663950225\ndone 120000000\n", false);
+	v.network = false;
+	v.offline = true;
+	p = page(&v, &nn, notes);
+	CHECK(!strcmp(p.warn, "The install stopped before it finished. Try again.") &&
+	      is(&p, "A", "Try Again", SUA_DOWNLOAD), "a read cut off: Try Again, with no network");
+	v = view("state error\nsource card\nerror archive\n", false);
+	v.network = false;
+	v.offline = true;
+	p = page(&v, &nn, notes);
+	CHECK(v.st.error == PM_ERR_ARCHIVE &&
+	      !strcmp(p.warn, "The PortMaster file on the card is incomplete or damaged, so nothing was installed. "
+	                      "Copy it again.") && is(&p, "A", "Try Again", SUA_DOWNLOAD),
+	      "a file cut short or damaged, said in full, Try Again");
+	v.offline = false;
+	p = page(&v, &nn, notes);
+	CHECK(!btn(&p, "A") && !strcmp(p.line, "Connect to Wi-Fi to download."),
+	      "the file gone and no network: no Try Again, and why");
+	v = repair("", false, false);
+	v.network = false;
+	v.offline = true;
+	p = page(&v, &nn, notes);
+	CHECK(is(&p, "A", "Reinstall", SUA_DOWNLOAD) && !strcmp(p.line, "It installs from the PortMaster file on the card."),
+	      "Reinstall from the file on the card, with no network");
+	v.crashed = true;
+	snprintf(v.failed, sizeof v.failed, "ModuleNotFoundError: No module named 'sdl2'");
+	p = page(&v, &nn, notes);
+	CHECK(is(&p, "A", "Reinstall", SUA_DOWNLOAD) && !strcmp(p.line, "ModuleNotFoundError: No module named 'sdl2'"),
+	      "closed with an error, no network, the file there: Reinstall, the log's line kept");
+
 	/* Every language has words for every state (a missing string is "") */
 	{
 		int lg;
@@ -253,6 +311,19 @@ int main(void)
 			p = page(&v, &nn, notes);
 			if (nn != 2 || !notes[1][0] || !p.line[0]) {
 				printf("  FAIL %s: the offer has an empty part\n", lang_code((lang)lg));
+				fails++;
+			}
+			v = view("state error\nsource card\nerror archive\n", false);
+			v.offline = true;
+			p = page(&v, &nn, notes);
+			if (!p.warn[0]) {
+				printf("  FAIL %s: the file on the card's error has no words\n", lang_code((lang)lg));
+				fails++;
+			}
+			v = view("state reading\nsource card\ntotal 10\ndone 5\n", true);
+			p = page(&v, &nn, notes);
+			if (!p.bar_left[0]) {
+				printf("  FAIL %s: reading the file has no words\n", lang_code((lang)lg));
 				fails++;
 			}
 		}

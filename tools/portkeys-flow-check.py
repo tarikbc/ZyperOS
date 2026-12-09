@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Compile the actual portkeys reader and loop with deterministic syscall doubles."""
+"""Compile the actual portkeys reader and loop, its menu's and lock's stop and go on a
+framebuffer panel (menu_show_fb), and the menu over a port still starting (menu_waiting), with
+deterministic syscall doubles."""
 from pathlib import Path
 import os
 import shlex
@@ -12,6 +14,14 @@ source = (root / 'tools/portkeys.c').read_text()
 start = source.index('/* Devices:')
 main = source.index('int main(int argc, char **argv)')
 loop = source.index('\n\tfor (;;) {\n\t\tstatic pk_key keys[PK_PASS_MAX];', main)
+# And the in-game menu's and MENU's lock's stop and go on a framebuffer panel,
+# whole: from menu_show_fb to the comment over menu_show_as
+fb = source.index('static int menu_show_fb(const char *extra)\n{')
+fb_end = source.index('/* `extra` after the tag and the game', fb)
+# And the menu over a port still starting, whole: menu_waiting, to the comment
+# over proc_state
+wait = source.index('static int menu_waiting(bool lock)\n{')
+wait_end = source.index("/* A process's state letter", wait)
 with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     generated = Path(tmp) / 'portkeys-flow.inc'
     generated.write_text(
@@ -20,6 +30,10 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
         + '\nstatic int run_loop(void)\n{\n\tint i;\n'
         + f'#line {source[:loop].count(chr(10)) + 1} "tools/portkeys.c"\n'
         + source[loop:])
+    (Path(tmp) / 'portkeys-menu-fb.inc').write_text(
+        f'#line {source[:fb].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[fb:fb_end])
+    (Path(tmp) / 'portkeys-menu-waiting.inc').write_text(
+        f'#line {source[:wait].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[wait:wait_end])
     binary = str(Path(tmp) / 'check')
     command = shlex.split(os.environ.get('CC', 'cc'))
     command += shlex.split(os.environ.get('PK_FLOW_CFLAGS', '-O2 -Wall -Wextra -Werror'))

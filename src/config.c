@@ -155,6 +155,7 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 		}
 		if (n == 3 && (!strcmp(fld[0], "power") || !strcmp(fld[0], "map") || !strcmp(fld[0], "pace") ||
 		               !strcmp(fld[0], "controller") || !strcmp(fld[0], "stick") ||
+		               !strcmp(fld[0], "lstick") ||
 		               !strcmp(fld[0], "rumble") || !strcmp(fld[0], "needs") ||
 		               !strcmp(fld[0], "frameskip") ||
 	               !strcmp(fld[0], "bios") || !strcmp(fld[0], "es"))) {
@@ -199,6 +200,8 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 				snprintf(s->stick, sizeof s->stick, "%s", extra[i].value);
 			else if (!strcmp(extra[i].kind, "stickoff"))
 				s->stick_off = true;
+			else if (!strcmp(extra[i].kind, "lstick"))
+				s->lstick_dpad = !strcmp(extra[i].value, "dpad");
 			else if (!strcmp(extra[i].kind, "bios")) {
 				snprintf(s->disc_bios, sizeof s->disc_bios, "%s", extra[i].value);
 				s->bios_every = true;

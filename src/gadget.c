@@ -24,6 +24,7 @@ static int      g_known = -1;          /* bound, as the last job or read left it
 static unsigned g_bound_at, g_fail_at;
 static bool     g_failed;
 static bool     g_before;
+static bool     g_ours;                /* gadget_ours */
 
 void gadget_test_before(bool on) { g_before = on; }
 
@@ -33,7 +34,7 @@ void gadget_init(const gadget_cfg *c)
 	g_udc_dir[0] = g_udc_name[0] = '\0';
 	g_job = J_NONE;
 	g_want = -1;
-	g_fresh = g_failed = false;
+	g_fresh = g_failed = g_ours = false;
 	g_known = -1;
 	g_bound_at = g_fail_at = 0;
 }
@@ -82,7 +83,11 @@ const char *gadget_udc_dir(void)
 	if (!g.udc_class || !(d = opendir(g.udc_class))) return NULL;
 	while ((e = readdir(d)))
 		if (e->d_name[0] != '.') {
-			snprintf(g_udc_name, sizeof g_udc_name, "%s", e->d_name);
+			/* a name cut short is no UDC to bind by: the next one */
+			if (snprintf(g_udc_name, sizeof g_udc_name, "%s", e->d_name) >= (int)sizeof g_udc_name) {
+				g_udc_name[0] = '\0';
+				continue;
+			}
 			snprintf(g_udc_dir, sizeof g_udc_dir, "%s/%s", g.udc_class, e->d_name);
 			break;
 		}
@@ -235,9 +240,13 @@ bool gadget_link(int op)
 		if (hwput_busy()) return g_known == 1;
 		return read_bound(&b) && b;
 	}
+	g_ours = op != 0;
 	if (op == 1) {
 		if (g_want < 0 && g_job == J_NONE && !hwput_busy()) {
-			if (!read_bound(&b)) return false;       /* no gadget */
+			if (!read_bound(&b)) {                  /* no gadget */
+				g_ours = false;
+				return false;
+			}
 			if (b) return true;
 		}
 		if (g_want != 2) g_want = 1;
@@ -259,4 +268,9 @@ void gadget_fresh(void)
 bool gadget_idle(void)
 {
 	return g_want < 0 && !g_fresh && g_job == J_NONE && !hwput_busy();
+}
+
+bool gadget_ours(void)
+{
+	return g_ours;
 }

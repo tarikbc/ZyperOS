@@ -2982,6 +2982,16 @@ bool diatom_port_input_axes(int16_t axes[4])
 	return true;
 }
 
+/* The left stick as the d-pad's: as the core has it, since the Smart Pro's
+ * reader already took its dead middle out (ZyperOS's SMARTPRO_INPUT, dead 0) */
+bool diatom_port_input_lstick(int16_t *x, int16_t *y)
+{
+	if (g_axis_max <= 0) return false;
+	*x = g_axes[0];
+	*y = g_axes[1];
+	return true;
+}
+
 /* ---- the rumble motor ----------------------------------------------------
  *
  * PH3 (GPIO 227), on the AXP2202's BLDO3 rail, which two testers' Bricks

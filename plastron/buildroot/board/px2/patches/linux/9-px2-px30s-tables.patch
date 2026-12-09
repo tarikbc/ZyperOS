@@ -1,0 +1,140 @@
+From: plastron
+Subject: [PATCH] soc: rockchip: px30s-tables: a PX30S's CPU and GPU on SCMI
+
+On a PX30S, the CPU and the GPU are clocked through BL31's SCMI clocks
+with the PX30S's own voltage tables, as Rockchip's U-Boot sets them for
+its kernel (arch/arm/mach-rockchip/px30/px30.c, rk_board_fdt_fixup); a
+PX30 or an RK3326 keeps the CRU's clocks and the tree's own tables. The
+chip is told by Rockchip's own test, rockchip-cpuinfo's soc_is_px30s()
+(2-rk3326-026; bits 15:14 of the DDR GRF's CON1 both set on a PX30S),
+whose rockchip_soc_id_init() is run here, before its pure_initcall; it
+runs once either way.
+
+The board's device tree says what changes: on a PX30S, every property
+named "zyperos,px30s-<name>" replaces <name> in its node. It runs as an
+early initcall, before any device is made from the tree, and in the
+kernel rather than in U-Boot so that a card a system update moved on
+gets it too: such a card keeps the U-Boot it was written with.
+---
+diff -urN a/drivers/soc/rockchip/Kconfig b/drivers/soc/rockchip/Kconfig
+--- a/drivers/soc/rockchip/Kconfig
++++ b/drivers/soc/rockchip/Kconfig
+@@ -42,6 +42,16 @@
+ 	  above 1008 MHz. Without it vdd_logic is only what the DDR and the
+ 	  GPU ask for, as low as 0.95 V under a CPU at its top clock.
+ 
++config ROCKCHIP_PX30S_TABLES
++	bool "PX30S CPU and GPU on SCMI clocks with its own tables"
++	depends on OF_DYNAMIC && ROCKCHIP_CPUINFO=y
++	help
++	  On a PX30S, the CPU and the GPU are clocked through BL31's SCMI
++	  clocks with the PX30S's own voltage tables, as Rockchip's U-Boot
++	  sets them for its kernel; a PX30 or an RK3326 keeps the CRU's
++	  clocks. The board's device tree says what changes: on a PX30S
++	  every "zyperos,px30s-<name>" property replaces <name> in its node.
++
+ config ROCKCHIP_DTPM
+ 	tristate "Rockchip DTPM hierarchy"
+ 	depends on DTPM && m
+diff -urN a/drivers/soc/rockchip/Makefile b/drivers/soc/rockchip/Makefile
+--- a/drivers/soc/rockchip/Makefile
++++ b/drivers/soc/rockchip/Makefile
+@@ -7,3 +7,4 @@
+ obj-$(CONFIG_ROCKCHIP_IODOMAIN) += io-domain.o
+ obj-$(CONFIG_ROCKCHIP_DTPM) += dtpm.o
+ obj-$(CONFIG_ROCKCHIP_PX30_LOGIC_FLOOR) += px30-logic-floor.o
++obj-$(CONFIG_ROCKCHIP_PX30S_TABLES) += px30s-tables.o
+diff -urN a/drivers/soc/rockchip/px30s-tables.c b/drivers/soc/rockchip/px30s-tables.c
+--- a/drivers/soc/rockchip/px30s-tables.c
++++ b/drivers/soc/rockchip/px30s-tables.c
+@@ -0,0 +1,90 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * PX30S: the CPU and the GPU on BL31's SCMI clocks with the PX30S's own
++ * voltage tables, chosen at start by the chip, as Rockchip's U-Boot chooses
++ * them for its kernel (arch/arm/mach-rockchip/px30/px30.c,
++ * rk_board_fdt_fixup): on a PX30S it points the CPUs and the GPU at the
++ * tree's PX30S tables and their clocks at firmware/scmi's clock protocol;
++ * on a PX30 or an RK3326 it leaves the CRU's clocks and the tree's own
++ * tables. The chip is told by Rockchip's own test (rockchip-cpuinfo.c,
++ * px30_init: bits 15:14 of the DDR GRF's CON1 both set on a PX30S), run
++ * here before its pure_initcall would run it; it runs once either way.
++ *
++ * Here the board's tree says what changes: on a PX30S, every property named
++ * "zyperos,px30s-<name>" replaces <name> in its node, for example
++ * "zyperos,px30s-clocks" the node's "clocks". A tree without such
++ * properties is left as it is. Done in the kernel, before any device is
++ * made from the tree, so that a card a system update moved on gets it too:
++ * such a card keeps the U-Boot it was written with.
++ */
++
++#include <linux/init.h>
++#include <linux/of.h>
++#include <linux/printk.h>
++#include <linux/rockchip/cpu.h>
++#include <linux/slab.h>
++#include <linux/string.h>
++
++#define PREFIX "zyperos,px30s-"
++
++static bool __init has_px30s_props(void)
++{
++	struct device_node *np;
++	struct property *pp;
++
++	for_each_of_allnodes(np)
++		for_each_property_of_node(np, pp)
++			if (strstarts(pp->name, PREFIX))
++				return true;
++	return false;
++}
++
++/* The property's value under its name without the prefix */
++static int __init take(struct device_node *np, const struct property *from)
++{
++	struct property *to = kzalloc(sizeof(*to), GFP_KERNEL);
++
++	if (!to)
++		return -ENOMEM;
++	to->name = kstrdup(from->name + strlen(PREFIX), GFP_KERNEL);
++	to->value = kmemdup(from->value, from->length, GFP_KERNEL);
++	to->length = from->length;
++	if (!to->name || !to->value) {
++		kfree(to->name);
++		kfree(to->value);
++		kfree(to);
++		return -ENOMEM;
++	}
++	return of_update_property(np, to);
++}
++
++static int __init px30s_tables(void)
++{
++	struct device_node *np;
++	struct property *pp;
++	int n = 0, err;
++
++	if (!cpu_is_px30() || !has_px30s_props())
++		return 0;
++	rockchip_soc_id_init();
++	if (!soc_is_px30s()) {
++		pr_info("px30s: not a PX30S (soc id %#lx): the CRU's clocks and the tree's tables\n",
++			rockchip_soc_id);
++		return 0;
++	}
++
++	for_each_of_allnodes(np) {
++		for_each_property_of_node(np, pp) {
++			if (!strstarts(pp->name, PREFIX))
++				continue;
++			err = take(np, pp);
++			if (err)
++				pr_err("px30s: %pOF: %s not taken: %d\n", np, pp->name, err);
++			else
++				n++;
++		}
++	}
++	pr_info("px30s: a PX30S (soc id %#lx): %d properties of its own taken\n", rockchip_soc_id, n);
++	return 0;
++}
++early_initcall(px30s_tables);

@@ -44,7 +44,8 @@ fi
 # (plastron_fresh, below). Off unless asked for, so a build without it is
 # the build it always was. An output keeps it once set, because its compiler
 # wrapper then goes through ccache; it leaves it only clean (make DEV=0
-# CLEAN=1). Never for a release, which starts from an empty output.
+# CLEAN=1). Never for a release, which starts from an empty output (and
+# compiles through a ccache of the releases' own, below).
 dev_mark=$OUTPUT/.plastron-dev
 if [ "${PLASTRON_DEV:-}" = 0 ] && [ -e "$dev_mark" ] && [ -z "${PLASTRON_CLEAN:-}" ]; then
 	echo "plastron: $OUTPUT is a development output (its compiler wrapper goes through ccache):" >&2
@@ -84,6 +85,24 @@ if [ -n "$DEV" ]; then
 		"$OUTPUT/.config" /src/buildroot/board/zyperos/dev.config >/dev/null
 	make -C "$OUTPUT" olddefconfig >/dev/null
 	touch "$dev_mark"
+fi
+# A release build compiles through ccache too, with the releases' own cache
+# in /work/ccache-release (board/zyperos/release-ccache.config): it still
+# builds every package from its source in an empty output, and only a file
+# compiled before with the same compiler, flags and inputs comes from the
+# cache. The next release, and a chip's second handheld, take most of their
+# objects from it.
+# The output's own path is hashed away for the host's compiles too:
+# BR2_CCACHE_USE_BASEDIR reaches only the target's, through Buildroot's
+# toolchain wrapper, and a host package (LLVM and clang above all, 20 minutes
+# of the Pixel 2's build and the R36S's) goes to ccache straight, with this
+# output's absolute paths in its -I flags. CCACHE_BASEDIR is the same setting the wrapper gives
+# the target's compiles
+if [ -n "${PLASTRON_RELEASE:-}" ]; then
+	"$BUILDROOT/support/kconfig/merge_config.sh" -m -O "$OUTPUT" \
+		"$OUTPUT/.config" /src/buildroot/board/zyperos/release-ccache.config >/dev/null
+	make -C "$OUTPUT" olddefconfig >/dev/null
+	export CCACHE_BASEDIR=$OUTPUT
 fi
 # Buildroot copies a local package's source (SITE_METHOD = local: the
 # launcher, Diatom, the gauge, the splash, ...) into the output once and never

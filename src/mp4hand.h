@@ -5,8 +5,8 @@
 /* MP4's queue handed from one process to the next while a program of its
  * own plays over it: your PICO-8 (DESIGN.md 11.55), which keeps MP4 playing
  * as a Diatom game does (src/portmenu.h, port_keeps_mp4). Mine, 2026-11-20:
- * "mp4 should keep playing while pico 8 is running like we do on other
- * systems. and menu and select should open the mp4 like other systems".
+ * MP4 keeps playing while PICO-8 runs, and MENU and SELECT open MP4, as
+ * over every other system.
  *
  * The daemon (src/mp4d/) plays one file and knows nothing of what comes
  * next; the queue is the launcher's (src/mp4c.h), and the launcher exits for

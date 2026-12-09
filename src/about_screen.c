@@ -41,8 +41,8 @@
 /* ---------- About --------------------------------------------------------- */
 
 /* Zyper's photo on The name's page, at the body's right, the story wrapped
- * in the column left of it (2026-11-06: "can we put a photo of him in
- * that section?"). res/zyper.png, beside the launcher on the card: 300 x 400
+ * in the column left of it (2026-11-06: a photo of him in
+ * that section). res/zyper.png, beside the launcher on the card: 300 x 400
  * with radius.card's corners already cut, and no camera data. */
 #define ABOUT_PHOTO_W 300
 #define ABOUT_PHOTO_H 400
@@ -101,7 +101,7 @@ static const struct { const char *who, *handheld; } ABOUT_HANDHELD_THANKS[] = {
 
 /* A helper's row, and under it the rest of their handhelds when they do not
  * fit beside the name at the panel's widest: no text is cut, the layout
- * changes (DESIGN.md 12; Tarik, 2026-11-28, "TrimUI Brick, Smart Pro, R36S"
+ * changes (DESIGN.md 12; 2026-11-28, "TrimUI Brick, Smart Pro, R36S"
  * on a 4:3 panel). A line breaks after a comma, else at a space, as many
  * handhelds on it as fit with a row's height of air beside the name; the
  * rest goes right-aligned on a row with no name, as many rows as it takes.
@@ -146,7 +146,7 @@ static int handheld_rows(about_view *v, menu_row *out, int room_rows, const char
 
 /* ---- the last two pages: a thank-you and the Discord, and the tip ----
  *
- * Tarik, 2026-11-28: a warm thank-you to everyone who supports ZyperOS, the
+ * 2026-11-28: a warm thank-you to everyone who supports ZyperOS, the
  * Discord, and a tip to help it keep going, honest that a tip is optional,
  * one time and unlocks nothing (as zyperos.com/tip says). A handheld cannot
  * open a link, so each has its QR code for a phone, one code a page, so a
@@ -262,8 +262,8 @@ void about_pages(app *a, about_view *v)
 		                             t->what ? t->what : T(t->what_s), false };
 	}
 	/* The people who help with the other handhelds, under a heading of
-	 * their own (2026-11-16: "I'll thank those who help me with other
-	 * devices in that page") */
+	 * their own (2026-11-16: so I can thank those who help me with
+	 * other devices on that page) */
 	if (ABOUT_HANDHELD_THANKS[0].who) {
 		v->thanks[n++] = MENU_HR;
 		v->thanks[n++] = MENU_NOTE(T(S_ABOUT_THANKS_HANDHELDS));

@@ -203,6 +203,16 @@ static const char *const GAME_ANSWERS[] = {
 	 * file once written, between them; then MENU */
 	"HOTKEY\tkey=shot\nSHOT\tpath=/tmp/Screenshots/SNES/Game 2026-11-20 21.40.05.png\n"
 	"HOTKEY\tkey=shot\nPAUSED\n",
+	/* each pause Diatom says what it is for (PAUSE_FOR below), one a RESUME */
+	"PAUSED\tfor=quit\n", "PAUSED\tfor=reset\n", "PAUSED\tfor=lock\n", "PAUSED\tfor=link\n",
+	"PAUSED\tfor=linklost\n", "PAUSED\tfor=abcdefghijklmno\trumble=1\n",
+	"PAUSED\tfor=abcdefghijklmnop\n",
+};
+/* What each of those pauses is for, as plat_resident_paused_for gives it:
+ * every reason diatom/src/main.c sets in g_pause_for (16 bytes), the longest
+ * it can hold (15), and one longer, which is MENU's rather than cut short */
+static const char *const PAUSE_FOR[] = {
+	"quit", "reset", "lock", "link", "linklost", "abcdefghijklmno", "",
 };
 
 static void fake_game(int listener)
@@ -499,6 +509,20 @@ int main(void)
 	      "each shot is heard as it is taken (its shutter, once), and the first again as its file is said");
 	if (strcmp(hotkeys_heard, "shot:taken shot:file shot:taken")) printf("         heard: %s\n", hotkeys_heard);
 	plat_resident_on_hotkey(NULL);
+	/* What a pause is for decides what the launcher opens over it
+	 * (launch_screen.c): "linklost" read as "linklos" opened the in-game
+	 * menu on a pulled cable, not the Link Lost question (DESIGN.md 11.72) */
+	printf("what each pause is for, read whole:\n");
+	for (size_t i = 0; i < sizeof PAUSE_FOR / sizeof PAUSE_FOR[0]; i++) {
+		char what[64];
+
+		snprintf(what, sizeof what, "PAUSED for=%s%s", PAUSE_FOR[i][0] ? PAUSE_FOR[i] : "(longer)",
+		         PAUSE_FOR[i][0] ? "" : ": MENU's, never cut short");
+		CHECK(plat_resident_line("RESUME") && plat_resident_wait() == RES_PAUSED &&
+		      !strcmp(plat_resident_paused_for(), PAUSE_FOR[i]), what);
+		if (strcmp(plat_resident_paused_for(), PAUSE_FOR[i]))
+			printf("         read: \"%s\"\n", plat_resident_paused_for());
+	}
 	kill(pid, SIGTERM);
 	waitpid(pid, NULL, 0);
 	unlink(path);

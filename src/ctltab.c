@@ -207,6 +207,13 @@ int ct_rows(const ct_model *m, ct_row *ids, menu_row *out, unsigned *vcol, ct_bu
 		ROW(CT_STICK, ((menu_row){ T(S_CONTROLS_DPAD_STICK_TITLE),
 		                           T(m->stick_on ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), true }),
 		    m->stick_on != m->stick_default ? 1u : 0u);
+	/* The left stick as the d-pad too, for this game or its system, on a
+	 * system whose controllers had no stick (src/lstick.h); in accent-ink
+	 * when the scope has its own value, as Rumble's level is */
+	if (m->lstick_offered)
+		ROW(CT_LSTICK, ((menu_row){ T(S_STICKS_LSTICK_ROW),
+		                            T(m->lstick_on ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), true }),
+		    m->lstick_own ? 1u : 0u);
 	if (m->pak) ROW(CT_PAK, ((menu_row){ T(S_GAMEMENU_PAK), m->pak, true }), 0u);
 	/* How hard the motor runs for this game or its system (src/rumble.h) */
 	if (m->rumble) ROW(CT_RUMBLE, ((menu_row){ T(S_SYSMENU_RUMBLE), m->rumble, true }),
@@ -304,6 +311,10 @@ unsigned ct_lit(const ct_model *m, ct_row id)
 		k = 1u << TD_DPAD;
 		if (m->stick_on && (m->select_held_c || m->select_held_dpad)) k |= 1u << TD_SELECT;
 		return k;
+	case CT_LSTICK:
+		/* The left stick, and the d-pad it moves as (a model whose stick
+		 * is no key, the Smart Pro's, lights the d-pad alone) */
+		return 1u << TD_L3 | 1u << TD_DPAD;
 	case CT_FACE:
 		for (i = RM_A; i <= RM_Y; i++)
 			if (face_mask(m) >> i & 1u) k |= 1u << KEY[i];

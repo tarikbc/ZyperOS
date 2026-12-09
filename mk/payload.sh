@@ -129,9 +129,11 @@ cp "$ROOT/res/bgm/"*.mp3 "$P/res/bgm/"
 mkdir -p "$P/res/tour"
 cp "$ROOT/res/tour/"*.png "$P/res/tour/"
 # The Shader and Strength lists' pictures (src/shaderdemo.h), made by
-# tools/shaderdemo.c for each panel: the device's own panel's alone. The
-# Pixel 2's 640x480, the Brick's 1024x768.
-if [ "$DEVICE" = pixel2 ]; then DEMO=640x480; else DEMO=1024x768; fi
+# tools/shaderdemo.c for each panel: the device's own panel's alone, as its
+# build says it (ZYDEV_SHADERDEMO: the Pixel 2's and the R36S's 640x480,
+# the Smart Pro's 1280x720), the Brick's 1024x768 where it says none.
+DEMO=$(sed -n 's/^ZYDEV_SHADERDEMO = *//p' "$DEVFILE")
+DEMO=${DEMO:-1024x768}
 mkdir -p "$P/res/shaderdemo/$DEMO"
 cp "$ROOT/res/shaderdemo/$DEMO/"*.png "$P/res/shaderdemo/$DEMO/"
 # Wi-Fi File Transfer's page. The launcher serves these off the card at P_WEB, so a
@@ -255,10 +257,12 @@ if [ -n "$missing" ]; then
 	exit 1
 fi
 
-# And no more than the resident Diatom keeps open. It premaps every core in
-# the folder, in folder order, and refuses the ones past DIATOM_MAX_RESIDENT:
-# 1.0.5's card had 34 for 32, and Vectrex and Saturn ran every game in the
-# launcher's one-off Diatom (tools/core-room-check.sh checks systems.cfg).
+# And no more than the resident Diatom keeps open. It refuses the cores past
+# DIATOM_MAX_RESIDENT: 1.0.5's card had 34 for 32, premapped every one in
+# folder order, and Vectrex and Saturn ran every game in the launcher's
+# one-off Diatom (tools/core-room-check.sh checks systems.cfg). It premaps
+# only the home's cores now (DESIGN.md 11.75), but a card with games for every
+# system opens them all.
 room=$(awk '$1 == "#define" && $2 == "DIATOM_MAX_RESIDENT" { print $3 }' "$ROOT/diatom/src/diatom.h")
 ncores=$(ls "$P/cores" | grep -c '_libretro\.so$')
 if [ -z "$room" ] || [ "$ncores" -gt "$room" ]; then
@@ -277,7 +281,7 @@ chmod +x "$P/launch.sh" "$P/zyperos.elf" "$P/diatom" "$P/mp4d"
 # before each port, and the installer the shelf runs when PortMaster is not on
 # the card (src/pminstall.h), with its entry's covers and its page's icon
 # (the system art's, res/system-art/original/utility). The devices that
-# run ports (the Pixel 2 and the Brick: HAS_PORTS in their device.sh), each
+# run ports (the Pixel 2, the Brick and the Smart Pro: HAS_PORTS in their device.sh), each
 # with its own facts for control.txt (sd/<device>/portmaster.txt), which
 # control.txt sources from here.
 if has_helper ports; then
@@ -292,7 +296,7 @@ if has_helper ports; then
 	# OpenBOR, the OpenBOR shelf's program (mk/build-openbor.sh), beside the
 	# script its "run:" names (mk/card-scripts.sh put it there), on every
 	# device whose device.sh has launch.sh run a shelf's script. One aarch64
-	# build on SDL2 for both: it links only what both systems have.
+	# build on SDL2 for all: it links only what every system has.
 	[ -f "$VENDOR_DIR/openbor/OpenBOR" ] ||
 		{ echo "payload: no OpenBOR in vendor/; run mk/build-openbor.sh" >&2; exit 1; }
 	mkdir -p "$P/openbor"

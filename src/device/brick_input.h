@@ -39,9 +39,10 @@ static const dev_code SMARTPRO_KEYS[] = { BRICK_FAMILY_KEYS };
 /* brick-pad as SDL knows it (devinput.h's dev_sdl_pad): BUS_HOST with no
  * vendor or product, so SDL makes the GUID of the name, "Brick Gamep" (its
  * first eleven letters), after the CRC-16 of all of it, ec1e; its d-pad
- * after A to START, MENU (BTN_MODE) and F1 and F2 (BTN_THUMBL, BTN_THUMBR).
- * sd/brick/device.sh exports the same for your PICO-8's script. */
-#define BRICK_SDL_PAD { "19001eec427269636b2047616d657000", "Brick Gamepad", "ec1e", 13 }
+ * after A to START, MENU (BTN_MODE) and F1 and F2 (BTN_THUMBL, BTN_THUMBR);
+ * its A cap BTN_SOUTH, b0. sd/brick/device.sh exports the same for your
+ * PICO-8's script. */
+#define BRICK_SDL_PAD { "19001eec427269636b2047616d657000", "Brick Gamepad", "ec1e", 13, 0 }
 #define SMARTPRO_INPUT { DEV_KEYS(SMARTPRO_KEYS), { \
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    0 }, \
 	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, 0 } } }

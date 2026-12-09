@@ -227,7 +227,7 @@ int main(int argc, char **argv)
 	 * peak still under -1 dB of full scale; back to 0, the sound as it came,
 	 * to the bit.
 	 * The plugin's part of the boost over a port, your PICO-8's included
-	 * (1.1.0-rc.8: "volume boost while in pico 8 is not working") */
+	 * (1.1.0-rc.8: the boost did not work over PICO-8) */
 	{
 		static float fl[RATE], fr[RATE];
 		const int ramp = RATE / 1000 * EQ_RAMP_MS;

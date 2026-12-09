@@ -541,7 +541,7 @@ static void chinese(void)
  *
  * The in-game menu's Achievements tab says why a game has no list in a panel
  * as wide as every tab, and balanced, its lines stopped well short of the
- * panel's right margin (Tarik, testing 1.0.6). lb_fill fills them: each line
+ * panel's right margin (found testing 1.0.6). lb_fill fills them: each line
  * as far as it goes, which is the greedy break the oracle above makes, never
  * over the cap or the box, and cut at the end of the last as lb_balance cuts
  * a text that does not fit. */

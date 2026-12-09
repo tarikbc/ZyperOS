@@ -40,8 +40,8 @@ static bool ask_name(app *a, const char *title, char *typed, size_t n, int self)
 	coll_name_err why;
 
 	for (;;) {
-		/* A new name's first letter a capital (2026-11-19: "Name input
-		 * should have the keyboard start with shift on"); a name being
+		/* A new name's first letter a capital (2026-11-19: a name's
+		 * keyboard starts with Shift on); a name being
 		 * changed opens on its own letters, where this does nothing */
 		kb_capital_next();
 		if (keyboard_prompt(a, title, typed, (int)n) != KB_ACCEPT || !a->running) return false;

@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* On-Screen Stats (src/hud.h): its line for each item, the speed as a
  * multiplier and none at full speed, rounded and clamped; the items kept
- * as words; every style's place, at both scales, for every set of items,
- * inside the screen, clear of the level bar and the low-battery disc, and
- * where it was as the numbers change; its colors where they should be; and
- * Diatom's copies of the three files the same as ZyperOS's.
+ * as words; every style's place, at each scale (1 on the 1024x768 screen,
+ * 0.625 on the 640x480 one, 0.9375 on the Smart Pro's 1280x720, wider than
+ * 4:3), for every set of items, inside the screen, clear of the level bar
+ * and the low-battery disc, and where it was as the numbers change; its
+ * colors where they should be; and Diatom's copies of the three files the
+ * same as ZyperOS's.
  *
  *   hud-check                           the checks
  *   hud-check --dump FILE TEXT SCALE THEME ITEMS CORNER EDGE BG OPACITY COLOR SIZE
@@ -205,16 +207,22 @@ int main(int argc, char **argv)
 		ck(hud_items_parse("") == hud_default.items, "none is the default's");
 	}
 
-	printf("every style's place, at both scales, every set of items:\n");
+	printf("every style's place, at each scale, every set of items:\n");
 	{
+		/* The screens On-Screen Stats is drawn on: the scale is the
+		 * height over 768 units (src/canvas.h), the width the panel's */
+		static const struct { float s; int sw, sh; } screens[] = {
+			{ 1.0f, 1024, 768 }, { 0.625f, 640, 480 }, { 0.9375f, 1280, 720 },
+		};
 		int bad_in = 0, bad_bar = 0, bad_disc = 0, bad_still = 0, bad_buf = 0, n = 0;
 		int c, e, b, sz, items;
 
-		for (i = 0; i < 2; i++) {
-			const float s = i ? 0.625f : 1.0f;
-			const int sw = (int)(1024 * s + 0.5f), sh = (int)(768 * s + 0.5f);
-			/* The level bar's pill and the disc, in pixels */
-			const float bl = (1024 - 452) / 2.0f * s, br = bl + 452 * s, bb = 86 * s;
+		for (i = 0; i < (int)(sizeof screens / sizeof screens[0]); i++) {
+			const float s = screens[i].s;
+			const int sw = screens[i].sw, sh = screens[i].sh;
+			/* The level bar's pill, in the screen's middle as the launcher
+			 * and Diatom draw it, and the disc, in pixels */
+			const float bl = (sw - 452 * s) / 2.0f, br = bl + 452 * s, bb = 86 * s;
 			const float dcx = sw - 34 * s / 0.625f, dcy = 34 * s / 0.625f, dr = 9 * s / 0.625f;
 
 			for (items = 1; items < (1 << HUD_ITEMS); items++)
@@ -268,6 +276,11 @@ int main(int argc, char **argv)
 		hud_size("59.7 fps", 0.625f, NULL, &w, &h);
 		hud_place(NULL, 0.625f, w, h, 640, 480, &x, &y);
 		ck(x == 15 && y == 15, "the default at 24 units from the top left");
+		/* And on the Smart Pro's wider screen, where the bar is in the
+		 * middle of 1365 units and far from the corner */
+		hud_size("59.7 fps", 0.9375f, NULL, &w, &h);
+		hud_place(NULL, 0.9375f, w, h, 1280, 720, &x, &y);
+		ck(x == 23 && y == 23, "the default at 24 units from the top left of 1280x720");
 	}
 
 	printf("its colors:\n");

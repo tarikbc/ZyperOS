@@ -16,8 +16,9 @@
  *     caller waiting; a link bound a moment ago is left; the Brick's.
  *   - klog.h: the kept lines (usb:, xfer:, ...) reach the kernel's log (a
  *     file here) whole and in order, the others do not, the log is synced
- *     after them by its own thread, a flood is held to the rate; and what
- *     the filter costs a line that is not kept, measured.
+ *     after them by its own thread, a flood is held to the rate (on a clock
+ *     the check moves, so a busy computer's clock lets no line more
+ *     through); and what the filter costs a line that is not kept, measured.
  *   - wdog.h: with short times, a loop that feeds is left alone, a held long
  *     task too, a stuck one (the test hook, SIGUSR2) has its screen put out
  *     and back on when it comes round, and one that never comes round is
@@ -222,23 +223,54 @@ static void check_klog(void)
 
 }
 
+/* The rate's clock here, in ms: it moves only where the check moves it */
+static unsigned g_rate_ms;
+
+static unsigned rate_ms(void) { return g_rate_ms; }
+
 /* A flood held to the rate, and what the filter costs */
 static void check_klog_rate(void)
 {
 	printf("  klog: a flood held to the rate; the cost\n");
-	klog_rate_reset();
-	/* A flood: held to the rate, the rest said once */
+	/* A flood: held to the rate, the rest said once. On the check's clock:
+	 * the real one moves on between the lines on a busy computer, a line
+	 * more let through for each 250 ms of it (42 of 120 under a full
+	 * make check's load), so what the rate lets through is said exactly */
+	klog_rate_clock(rate_ms);
 	{
 		unsigned m0 = klog_mirrored(), d0 = klog_dropped();
 
 		for (int i = 0; i < 120; i++) fprintf(stderr, "usb: flood %d\n", i);
-		CHECK(klog_mirrored() - m0 <= 41 && klog_dropped() - d0 >= 79,
-		      "a flood of 120: %u copied, %u left out", klog_mirrored() - m0, klog_dropped() - d0);
-		nap(300);
+		CHECK(klog_mirrored() - m0 == 40 && klog_dropped() - d0 == 80,
+		      "a flood of 120 at once: %u copied, %u left out, not the burst (40) and the rest",
+		      klog_mirrored() - m0, klog_dropped() - d0);
+		/* A line more for each 250 ms (KMSG_EVERY_MS) after, not sooner,
+		 * and the first one says how many were left out */
+		g_rate_ms += 249;
+		fprintf(stderr, "usb: 249 ms after the flood\n");
+		g_rate_ms += 1;
 		fprintf(stderr, "usb: after the flood\n");
-		CHECK(kmsg_has("zyperos: log: ") && kmsg_has("kept lines not copied here, over the rate") &&
-		      kmsg_has("zyperos: usb: after the flood"), "the line after a flood, or its note, missing");
+		CHECK(!kmsg_has("zyperos: usb: 249 ms after the flood") &&
+		      kmsg_has("<13>zyperos: log: 81 kept lines not copied here, over the rate\n"
+		               "<13>zyperos: usb: after the flood\n"),
+		      "the line after a flood, or its note, missing, or a line let through too soon");
 	}
+	/* An hour later the burst is whole, and no more than whole; a flood
+	 * spread over 1190 ms (10 ms between its lines) has the burst and a
+	 * line for each 250 ms of it */
+	g_rate_ms += 3600u * 1000u;
+	{
+		unsigned m0 = klog_mirrored(), d0 = klog_dropped();
+
+		for (int i = 0; i < 120; i++) {
+			fprintf(stderr, "usb: a slow flood %d\n", i);
+			g_rate_ms += 10;
+		}
+		CHECK(klog_mirrored() - m0 == 44 && klog_dropped() - d0 == 76,
+		      "a flood of 120 over 1190 ms: %u copied, %u left out, not 40 + 4 and the rest",
+		      klog_mirrored() - m0, klog_dropped() - d0);
+	}
+	klog_rate_clock(NULL);
 
 	/* What it costs: a line that is not kept, the filter against a plain
 	 * stream on the same descriptor (both to /dev/null) */
@@ -506,7 +538,13 @@ static void check_wdog(void)
 	s = wdog_done();
 	CHECK(s.darks == 0 && g_lights_seen == 0, "a loop that feeds put out (%u)", s.darks);
 	/* The file is the count, ten digits and a line end, written whole each
-	 * time: the thread may have gone on since */
+	 * time: the thread may have gone on since. A beat counts first and
+	 * writes after (src/wdog.c, beat), so the count read here may be one
+	 * whose write has not landed yet (a gate's Linux half, 2026-12-06: the
+	 * heartbeat 27, its file 26): wait for that write. The 5 s only end a
+	 * watchdog that never writes it */
+	for (t0 = ms_now(); ms_now() - t0 < 5000 && strtoul(slurp(beat), NULL, 10) < s.beats;)
+		nap(1);
 	snprintf(want, sizeof want, "%s", slurp(beat));
 	b1 = (unsigned)strtoul(want, NULL, 10);
 	CHECK(s.beats >= 10 && strlen(want) == 11 && want[10] == '\n' && b1 >= s.beats &&

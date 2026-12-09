@@ -163,7 +163,7 @@ assert not any(fell for _, _, fell in swept), \
 # over a ground cut to their old rects, so on the machines whose frames reach
 # the row the ring lost a corner, the lifted still dropped and lost its
 # shadow, and the stepped-back stills lit up, a frame each (2026-11-19, on
-# the 1.1.0 test build: "glitching on spotlight view mode"). Bar is the
+# the 1.1.0 test build: Spotlight glitched). Bar is the
 # sweep above. Machines whose frames reach the row, two poses each.
 import sqlite3
 def highlight(f):

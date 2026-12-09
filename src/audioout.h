@@ -69,8 +69,8 @@ const char *aout_device(const aout_state *s);
  * (measured 2026-09-25), so it is handed between them rather than shared:
  * MP4 while it is heard, a game while one runs or waits under its menu, and
  * the launcher on its own screens, for its interface sounds and its menu
- * music (DESIGN.md 9). Tarik, 2026-11-30: "let's have sounds on bluetooth.
- * delay is negligible". The one letting go always does so before the next
+ * music (DESIGN.md 9). Since 2026-11-30 sounds play on Bluetooth too: the
+ * delay is negligible. The one letting go always does so before the next
  * one opens it (src/aout_route.c). */
 typedef enum {
 	AOUT_HOLDS_LAUNCHER = 0,
@@ -106,8 +106,8 @@ const char *aout_dest_label(aout_dest d);
 /* AUTO, the default since 2026-11-09, is a choice and not a mix: mono on
  * the speaker of a handheld with one speaker (the GKD Pixel 2), stereo
  * everywhere else - headphones, a headset, a DAC, and the Brick's two
- * speakers. My call: "the Pixel 2 has a single speaker, so audio should be
- * mono by default there". A stereo mix on one speaker is whatever the codec
+ * speakers. My call: the Pixel 2 has a single speaker, so audio is mono
+ * there by default. A stereo mix on one speaker is whatever the codec
  * makes of two channels at one cone, and a song panned hard to one side lost
  * that side; mono puts both in it. The cable decides between the speaker and
  * headphones (the jack switch, SW_HEADPHONE_INSERT), so plugging them in

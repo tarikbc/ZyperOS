@@ -11,4 +11,6 @@ CHECKS += check-resident
 #| the pid file a resident the launcher started again goes in
 #| (`plat_resident_note_pid`): launch.sh's own format, written over the crashed one's through a
 #| renamed file; and a core's options (`plat_resident_options`), the last option's OPTMORE lines
-#| (its more=) waited for though they come later, none left behind for the next answer
+#| (its more=) waited for though they come later, none left behind for the next answer; and what
+#| each PAUSED is for (`plat_resident_paused_for`) read whole, every reason Diatom sets and the
+#| longest its own buffer holds, a longer one taken as MENU's rather than cut into another reason

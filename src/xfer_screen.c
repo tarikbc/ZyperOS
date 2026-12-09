@@ -16,6 +16,7 @@
 #include "hare.h"
 #include "hareart.h"
 #include "hotpanel.h"
+#include "keyhints.h"
 #include "logpack.h"
 #include "look.h"
 #include "mdns.h"
@@ -80,29 +81,41 @@
  * it contains a newline, which is exactly two things worth copying.
  *
  * Everything else is status and belongs below the rule. */
-/* With the handheld's name (zyperos.local, mdns.h): the address first, over
- * the cable as over Wi-Fi, and the name beside the PIN. Over the cable the
- * name went first until 2026-11-23, but Windows does not resolve it there
+/* With the handheld's name (mdns.h: over the cable its own,
+ * pixel2-4f2a.local, which zyperos.local reaches too but only for one of
+ * two handhelds on one computer; over Wi-Fi zyperos.local): the address
+ * first, over the cable as over Wi-Fi, and the name beside the PIN. Over
+ * the cable the name went first until 2026-11-23, but Windows does not resolve it there
  * (Discord: Edge, Chrome and Firefox could not open http://zyperos.local
  * over the cable, the address could), and the address works on every
  * computer. The name is written bare here, as Wi-Fi's is: with http:// it
  * no longer fit beside the PIN in a heading's line, and slid; the way in,
  * which has the room, writes it with http:// over the cable (xs_way_set).
  * With no name (mDNS could not start, gave the name up, or the link is down
- * and `addr` says so), the address over the PIN. */
-void hare_head(char *out, size_t n, bool cable, const char *name, const char *addr,
+ * and `addr` says so), the address over the PIN. Where the PIN and the name
+ * do not fit one line of a heading `room` wide (**label**; the steps' panel
+ * in Chinese, with the cable's own name), the PIN moves up beside the
+ * address and the name has the second line, so neither slides, as
+ * hot_head does; `room` 0 for a heading that has the room. */
+void hare_head(char *out, size_t n, int room, const char *name, const char *addr,
                const char *pin)
 {
 	/* A fixture's "http://192.168.1.42" is the address the screen shows */
 	if (name && name[0] && !strncmp(addr, "http://", 7)) addr += 7;
-	(void)cable;
-	if (name && name[0]) snprintf(out, n, "%s\nPIN %s · %s", addr, pin, name);
-	else snprintf(out, n, "%s\nPIN %s", addr, pin);
+	if (!name || !name[0]) {
+		snprintf(out, n, "%s\nPIN %s", addr, pin);
+		return;
+	}
+	snprintf(out, n, "PIN %s · %s", pin, name);
+	if (room <= 0 || ui_text_width(ui_font(UI_F_LABEL), out) <= room)
+		snprintf(out, n, "%s\nPIN %s · %s", addr, pin, name);
+	else
+		snprintf(out, n, "%s · PIN %s\n%s", addr, pin, name);
 }
 
-/* THE WAY IN (DESIGN.md 11.35, 2026-11-12: "while nobody inputted the PIN
- * yet ... show the URL/IP/PIN full size in the popup; only after someone
- * connected we show the stats"). Until someone has signed in, the panel is
+/* THE WAY IN (DESIGN.md 11.35, 2026-11-12: until someone gives the PIN,
+ * the address and the PIN at full size in the panel; the stats only once
+ * someone has come in). Until someone has signed in, the panel is
  * the screen's name, the first thing to type as large as it fits whole, the
  * other way to reach it under that, and the PIN as four keys; under them the
  * step the link is on, the rule and the legend. The steps and their hint
@@ -216,8 +229,8 @@ void xs_way_draw(app *a, const menu_row *rows, int n)
 	g_menu_header_h = 0;
 }
 
-/* THE CABLE'S LOADING BAR (DESIGN.md 11.35, 2026-11-12: "usb file transfer
- * takes a while to start, we need a loading state"). Over the cable the
+/* THE CABLE'S LOADING BAR (DESIGN.md 11.35, 2026-11-12: USB File Transfer
+ * takes a while to start, so it shows that it is loading). Over the cable the
  * address and the PIN cannot work until the computer has taken the handheld,
  * opened its network on it and taken its address, a few seconds and more the
  * first time Windows sees it. Until then the way in's panel says so, in the
@@ -228,8 +241,17 @@ void xs_way_draw(app *a, const menu_row *rows, int n)
  * the step row under the rule says which. Once the address is in, the bar
  * runs to its end and the way in takes its place. A stalled step's hint
  * still takes the whole panel (xs_step_rows). g_load_k is what the header
- * draws. */
+ * draws.
+ *
+ * The hotspot's start has the same (2026-12-03: as the cable
+ * does): "Starting the hotspot..." over the bar, a third for each of
+ * its steps (hotspot_step: the Wi-Fi going off, the radio coming on, hostapd
+ * coming up), and "Network: Starting" under the rule. Up, the bar runs to
+ * its end and the hotspot's screen takes its place, its code shown only
+ * then, so a phone that scans it at once can join. g_load_say is the line
+ * over the bar, the cable's when NULL. */
 static float g_load_k;
+static const char *g_load_say;
 
 #define XS_LOAD_BAR_W 420
 #define XS_LOAD_CREEP_MS 3000.0f   /* a waited step's creep: 63% of its room in this */
@@ -252,13 +274,21 @@ float xs_load_target(const link_steps *s, unsigned now)
 	return ((float)k + creep) / 3.0f;
 }
 
-/* One pass of the bar (the session's fill `k` and the moment `ms` it last
- * moved): the fill eases up toward where it should be, and drops at once
- * when a step is lost (the cable out). True while it is short of its end,
- * when the loading view is the one up. */
-static bool xs_load_step(const link_steps *s, float *k, unsigned *ms, unsigned now)
+/* The hotspot's: a third for each of its steps (hotspot_step), the one under
+ * way creeping as the cable's do, and the whole once it is up */
+static float xs_hot_load_target(int step, unsigned ms, bool up)
 {
-	float target = xs_load_target(s, now), dt;
+	if (up) return 1.0f;
+	return ((float)step + 0.75f * (1.0f - expf(-(float)ms / XS_LOAD_CREEP_MS))) / 3.0f;
+}
+
+/* One pass of the bar toward `target` (the session's fill `k` and the
+ * moment `ms` it last moved): the fill eases up toward where it should be,
+ * and drops at once when a step is lost (the cable out). True while it is
+ * short of its end, when the loading view is the one up. */
+static bool xs_load_ease(float target, float *k, unsigned *ms, unsigned now)
+{
+	float dt;
 
 	dt = *ms ? (float)(now - *ms) : 0.0f;
 	if (dt > 100.0f) dt = 100.0f;
@@ -269,10 +299,39 @@ static bool xs_load_step(const link_steps *s, float *k, unsigned *ms, unsigned n
 	return *k < 1.0f;
 }
 
+static bool xs_load_step(const link_steps *s, float *k, unsigned *ms, unsigned now)
+{
+	return xs_load_ease(xs_load_target(s, now), k, ms, now);
+}
+
+/* The hotspot's bar, a pass of it: true while it is the view, until the
+ * hotspot is up and the bar at its end */
+static bool xs_hot_load_step(hotspot_state hs, float *k, unsigned *ms, unsigned now)
+{
+	unsigned in;
+	int step = hotspot_step(&in);
+
+	return xs_load_ease(xs_hot_load_target(step, in, hs == HOTSPOT_UP), k, ms, now);
+}
+
+/* Its rows: the network starting, the rule, the legend; and the header's
+ * title, with no cable line under the bar */
+static int xs_hot_load_rows(menu_row *out, const char *title, const char *legend)
+{
+	int n = 0;
+
+	g_way.title = title;
+	g_way.note = NULL;
+	out[n++] = (menu_row){ T(S_HOTPANEL_NETWORK), T(S_HOTPANEL_STARTING), true };
+	out[n++] = MENU_RULE;
+	out[n++] = MENU_NOTE(legend);
+	return n;
+}
+
 static void xs_load_header(app *a, const SDL_Rect *q)
 {
 	const ds_theme *t = theme();
-	const char *say = T(S_XFER_CONNECTING);
+	const char *say = g_load_say ? g_load_say : T(S_XFER_CONNECTING);
 	TTF_Font *fm = ui_font(UI_F_META), *fl = ui_font(UI_F_LABEL);
 	const int cx = q->x + q->w / 2, y = q->y;
 	SDL_Rect bar = { cx - XS_LOAD_BAR_W / 2, y + 232, XS_LOAD_BAR_W, UI_BAR_H };
@@ -445,6 +504,14 @@ void hot_preview(app *a, const char *ssid, const char *pass,
 	panel_show(a, PANEL_HOT, XFER_NAME_WIFI, rows, 7, -1, 0, 0u, NULL, false, 0, NULL);
 }
 
+/* The consoles as the transfer page sees their folders: every system the card
+ * knows, from systems.cfg itself and not the launcher's shelves, which leave
+ * out a system with no games - so an empty Atomiswave folder had no color on
+ * the page (2026-11-06). Download logs takes the Ports folder from it too.
+ * Read when File Transfer opens. */
+static systems_cfg g_xfer_sys;
+static bool        g_xfer_sys_ok;
+
 /* Download logs, from Wi-Fi File Transfer: see logpack.h. The names to hide are
  * gathered here, at the moment of the download, because only the launcher
  * knows them - every saved network rather than just the one it is on, since
@@ -457,7 +524,7 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 	wifi_net   nets[WIFI_MAX_NETS];
 	bt_device  bt[BT_MAX];
 	const char *secrets[WIFI_MAX_NETS + BT_MAX + 5];
-	char       now_ssid[WIFI_SSID_MAX] = "", ip[64], logs[CFG_STR * 2];
+	char       now_ssid[WIFI_SSID_MAX] = "", ip[64], logs[CFG_STR * 2], ports[CFG_STR * 2] = "";
 	char       folder[64], about[8192 + HWREPORT_KIT_ROOM], err[128], stamp[32], sysver[64] = "-",
 	           hw[3072 + HWREPORT_KIT_ROOM];
 	hw_facts   facts;
@@ -551,11 +618,17 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 
 		if (spawn_capture(argv, slog, sizeof slog, 5) != 0) slog[0] = '\0';
 	}
+	/* The ports' own logs (logpack.h), from the Ports shelf's folder: the
+	 * system of the port core in systems.cfg, on every handheld that has
+	 * one, with or without a port in it */
+	for (i = 0; g_xfer_sys_ok && i < g_xfer_sys.count && !ports[0]; i++)
+		if (!strcmp(g_xfer_sys.systems[i].core, PORT_CORE) && g_xfer_sys.systems[i].folder[0])
+			snprintf(ports, sizeof ports, "%s/%s", P_ROMS, g_xfer_sys.systems[i].folder);
 	snprintf(name, nn, "%s.tar.gz", folder);
 	snprintf(path, pn, "/tmp/%s", name);
 	/* tar, waited for as long as it takes (wdog.h) */
 	wdog_hold("Download logs");
-	if (!logpack_build(logs, about, slog, secrets, n, folder, path, err, sizeof err)) {
+	if (!logpack_build(logs, ports, about, slog, secrets, n, folder, path, err, sizeof err)) {
 		wdog_release();
 		fprintf(stderr, "logs: could not pack them: %s\n", err);
 		return false;
@@ -725,13 +798,6 @@ static bool xfer_wants_hotspot(void)
 	return wifi_status(NULL, 0, ip, sizeof ip) != WIFI_CONNECTED || !ip[0];
 }
 
-/* The consoles as the transfer page sees their folders: every system the card
- * knows, from systems.cfg itself and not the launcher's shelves, which leave
- * out a system with no games - so an empty Atomiswave folder had no color on
- * the page (2026-11-06). Read when File Transfer opens. */
-static systems_cfg g_xfer_sys;
-static bool        g_xfer_sys_ok;
-
 static const system_cfg *xfer_sys_of(const char *folder)
 {
 	int i;
@@ -786,9 +852,8 @@ static void xfer_stop(bool cable)
 	if (cable) usblink_after_transfer(db_dev());
 }
 
-/* FILE TRANSFER'S TWO WAYS (DESIGN.md 11.35; 2026-11-13: "can't we use the
- * same upload/download popup design system in wifi file transfer as we do
- * for flash drive mode?"). Once someone came in, File Transfer's news is
+/* FILE TRANSFER'S TWO WAYS (DESIGN.md 11.35; 2026-11-13: the same upload
+ * and download news in Wi-Fi File Transfer as in Flash Drive). Once someone came in, File Transfer's news is
  * Flash Drive's page with its two tiles, drawn by ud_tile: Download, to the
  * card (a browser's upload), and Upload, from it (a browser's download),
  * each with its speed, once a second, and its total since the screen
@@ -906,7 +971,11 @@ void xs_view_draw(app *a, int view, const char *head, const menu_row *rows, int 
                   float load_k)
 {
 	if (view == XS_VIEW_IN) xs_way_draw(a, rows, n);
-	else if (view == XS_VIEW_LOAD) xs_load_draw(a, rows, n, load_k);
+	else if (view == XS_VIEW_LOAD || view == XS_VIEW_HOT_LOAD) {
+		/* kept after the frame: the copy that leaves draws with it */
+		g_load_say = view == XS_VIEW_HOT_LOAD ? T(S_XFER_STARTING_HOTSPOT) : NULL;
+		xs_load_draw(a, rows, n, load_k);
+	}
 	else if (view == XS_VIEW_STEPS) menu_draw(a, head, rows, n, -1, menu_std_width(a), MENU_ZYPEROS);
 	else xs_page_show(a, head, rows, n);
 }
@@ -921,7 +990,7 @@ void hare_preview(app *a, const char *name, const char *addr, const char *pin,
 	char head[192];
 	int n = xs_page_rows(rows, who, ssh, now, word);
 
-	hare_head(head, sizeof head, !strcmp(addr, "10.42.0.1"), name, addr, pin);
+	hare_head(head, sizeof head, 0, name, addr, pin);
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
 	xs_page_show(a, head, rows, n);
@@ -992,9 +1061,9 @@ static char *xfer_sgdb(int op, const char *body, size_t n, size_t *len,
 
 /* ---- File Transfer, open or behind the shelf ----------------------------
  *
- * 2026-11-06: "maybe instead of closing the channel it should
- * minimize? so transfer continues while we can operate the zyperOS? if gaming
- * affects it, prohibit gaming while transfering." So the server is a session
+ * 2026-11-06: File Transfer goes behind the shelf rather than closing, so
+ * files keep moving while ZyperOS is used, and no game runs while it would
+ * get in their way. So the server is a session
  * of its own and its screen is a view of it (DESIGN.md 11.14, my picks
  * in the lab, 2026-11-06): B closes it when nothing moves, and while files
  * move it asks - keep going behind the shelf, stop after the file on its way,
@@ -1019,6 +1088,24 @@ static char *xfer_sgdb(int op, const char *body, size_t n, size_t *len,
 #define XS_LEGEND_END b_legend(S_KEYHINT_HIDE)
 
 xfer_sess g_xs;
+
+/* The way in's legend: B Close, and with `drive` Y for Flash Drive first
+ * (DESIGN.md 11.35): on a port that is a host by default no plug question
+ * offers it, so File Transfer's way in over the cable does, once a computer
+ * has the link and before anyone came in (usb_drive_key). Y as a key that
+ * opens another page, beside B's close; its word the tile's, as Computer
+ * Connected names it on the other handhelds. */
+const char *xs_way_legend(bool drive)
+{
+	if (!drive) return XS_LEGEND;
+	return keyhints_legend((key_hint[]){ { "Y", T(S_XFER_TILE_USB_DRIVE) }, { "B", T(S_KEYHINT_CLOSE) } }, 2);
+}
+
+/* That key, now */
+static bool xs_drive_key(void)
+{
+	return usb_drive_key(g_xs.cable, g_xs.met, g_xs.sensed && g_xs.sense.configured);
+}
 
 static void xs_stop(app *a, bool panels);
 
@@ -1433,8 +1520,8 @@ static void xs_cable_services(const char *ip)
 	snprintf(keys, sizeof keys, "%s/ssh", P_USERDATA);
 	snprintf(g_xs.login, sizeof g_xs.login, "root@%s", ip);
 	if (!sshlink_repin(ip, g_xs.pin)) sshlink_start(ip, g_xs.pin, keys);
-	/* zyperos.local on the cable: only the computer is on this link, so
-	 * the name is ours at once, with no probing (mdns.h) */
+	/* zyperos.local and the own name on the cable: only the computer is on
+	 * this link, so the names are ours at once, with no probing (mdns.h) */
 	if (!mdns_start("usb0", ip, false)) fprintf(stderr, "xfer: no zyperos.local on the cable\n");
 	g_xs.services = true;
 	fprintf(stderr, "xfer: the cable's SSH and name in %u ms\n", plat_now_ms() - t0);
@@ -1445,10 +1532,15 @@ static bool xs_open(app *a, int way)
 	char        ip[64], path[512];
 	unsigned    t0 = plat_now_ms(), t_link, t_art, t_sys;
 	/* A phone's tethering (way 2, or whichever: the port a host with a
-	 * phone's network on it, which the cable cannot be then) */
-	const bool  phone = way == 2 || (way < 0 && !plat_cable_link(NULL, 0) &&
+	 * phone's network on it, which the cable cannot be then). Whichever is
+	 * the cable while it is the way (plat_cable_way: on the Brick, a
+	 * computer on it), its link up or not yet: the screen waits for the
+	 * link and says how far it is, where the link alone (plat_cable_link,
+	 * usb0's carrier on the Brick) opened it as Wi-Fi File Transfer with a
+	 * computer on the cable, and the page named and offered as Wi-Fi's. */
+	const bool  phone = way == 2 || (way < 0 && !plat_cable_way(NULL, 0) &&
 	                                 plat_phone_link(false, NULL, 0, ip, sizeof ip) && ip[0]);
-	const bool  cable = !phone && (way < 0 ? plat_cable_link(NULL, 0) : way == 1);
+	const bool  cable = !phone && (way < 0 ? plat_cable_way(NULL, 0) : way == 1);
 	const char *name  = cable || phone ? XFER_NAME_CABLE : XFER_NAME_WIFI;
 	const bool  hot   = !cable && !phone && xfer_wants_hotspot();
 	bool        due   = g_xs.rescan_due;
@@ -1465,7 +1557,9 @@ static bool xs_open(app *a, int way)
 	 * fresh one when it needs it, since a computer can drop it while the
 	 * device believes it is still up: not whole, or the computer not
 	 * answering over it (plat_cable_reconnect, cablefresh.h). Neither waits
-	 * on the controller for long (hwput.h). */
+	 * on the controller for long (hwput.h). That fresh link is for the
+	 * cable as the screen finds it; a computer that comes after the open
+	 * has its own look, in xs_tick (usblink_transfer_watch). */
 	if (cable) {
 		usblink_for_transfer();
 		plat_cable_reconnect();
@@ -1510,19 +1604,20 @@ static bool xs_open(app *a, int way)
 	snprintf(path, sizeof path, "%s/system-icons", P_ROOT);
 	hare_set_icons(path);
 	t_sys = plat_now_ms();
+	/* The hotspot begun and never waited on (hotspot.h): the screen's
+	 * loading bar moves while the Wi-Fi goes off, the radio comes on and
+	 * hostapd comes up (xs_tick polls it), and its code is shown once it is
+	 * up. Here it waited, on a still panel, for all of that, up to
+	 * hotspot_poll's fifteen seconds for hostapd (2026-12-03). */
 	if (hot) {
-		wait_panel(a, name, T(S_XFER_STARTING_HOTSPOT));
-		/* Up before the code is shown, so a phone that scans it at once can
-		 * join: a second or two, and hotspot_poll gives up at fifteen */
-		if (hotspot_start())
-			while ((g_xs.hs = hotspot_poll()) == HOTSPOT_STARTING) SDL_Delay(50);
-		if (g_xs.hs != HOTSPOT_UP) {
+		if (!hotspot_start()) {
 			menu_row row = { T(S_XFER_HOTSPOT_FAILED), NULL, false };
 
 			hotspot_stop();
 			timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
 			return false;
 		}
+		g_xs.hs = HOTSPOT_STARTING;
 	}
 	if (!hare_start(P_ROMS, P_CARD, P_SHARED, P_WEB)) {
 		menu_row row = { T(S_XFER_COULD_NOT_START), NULL, false };
@@ -1542,9 +1637,7 @@ static bool xs_open(app *a, int way)
 		if (hare_port() == 80) snprintf(self, sizeof self, "%s", hotspot_addr());
 		else snprintf(self, sizeof self, "%s:%d", hotspot_addr(), hare_port());
 		hare_set_captive(self);
-		/* zyperos.local there too, for a phone that asks by mDNS rather
-		 * than the hotspot's DNS (which answers every name with itself) */
-		mdns_start("wlan0", hotspot_addr(), true);
+		/* zyperos.local there too once it is up (xs_tick) */
 	}
 	snprintf(g_xs.pin, sizeof g_xs.pin, "%s", hare_pin());
 	/* SSH over the same cable, behind the same PIN (sshlink.h), and its
@@ -1586,8 +1679,12 @@ void xs_tick(app *a)
 	if (g_xs.cable && g_xs.drawn && !g_xs.services && sshlink_if_addr("usb0", ip, sizeof ip))
 		xs_cable_services(ip);
 	/* The link, step by step (linksteps.h): the cable's facts five times a
-	 * second; Wi-Fi's from the address check below */
+	 * second; Wi-Fi's from the address check below. The steps only say
+	 * where the link is; a computer that comes onto the cable after the
+	 * open has its link looked at, and made fresh once if it did not take
+	 * it, by the watch (usblink_transfer_watch) */
 	if (g_xs.cable) {
+		usblink_transfer_watch(now);
 		if (!g_xs.sense_at || now - g_xs.sense_at >= 200u) {
 			int was = g_xs.steps.step, sub = g_xs.steps.sub;
 
@@ -1636,7 +1733,17 @@ void xs_tick(app *a)
 	}
 	if (g_xs.st.in || g_xs.st.out || hare_inflight() > 0) g_xs.moved_at = now ? now : 1;
 	/* The hotspot's DNS answers and its start, every frame (bounded) */
-	if (g_xs.hot && (g_xs.hs = hotspot_poll()) == HOTSPOT_FAILED) g_xs.hot_failed = true;
+	if (g_xs.hot) {
+		g_xs.hs = hotspot_poll();
+		if (g_xs.hs == HOTSPOT_FAILED) g_xs.hot_failed = true;
+		/* Up: zyperos.local there too, for a phone that asks by mDNS
+		 * rather than the hotspot's DNS (which answers every name with
+		 * itself), once its address is on wlan0 */
+		if (g_xs.hs == HOTSPOT_UP && !g_xs.hot_up) {
+			g_xs.hot_up = true;
+			mdns_start("wlan0", hotspot_addr(), true);
+		}
+	}
 
 	/* Two seconds, because wifi_status forks wpa_cli and this runs every
 	 * frame. Same cache the About screen uses. Over a cable the address
@@ -1650,6 +1757,12 @@ void xs_tick(app *a)
 		bool up = g_xs.cable ? plat_cable_link(ip, sizeof ip)
 		        : g_xs.phone ? plat_phone_link(false, NULL, 0, ip, sizeof ip) && ip[0]
 		        : wifi_status(ssid, sizeof ssid, ip, sizeof ip) == WIFI_CONNECTED && ip[0];
+		/* Over the cable with its link on its way: the cable still the way
+		 * (plat_cable_way, a computer on it) and its network not up yet.
+		 * The address the browser will open, as the Pixel 2 shows it then,
+		 * while the steps say how far the link is: not "Cable unplugged"
+		 * and not the link lost. Never true where the way is the link. */
+		bool coming = g_xs.cable && !up && plat_cable_way(ip, sizeof ip) && ip[0];
 
 		g_xs.addr_at = now;
 		/* On a phone's tethering, joined while the phone gives an address;
@@ -1663,7 +1776,7 @@ void xs_tick(app *a)
 			if (up) mdns_start("wlan0", ip, true);
 			else mdns_stop();
 		}
-		if (up) {
+		if (up || coming) {
 			/* Port 80 needs no colon, and the address is being copied by
 			 * hand off a three-inch screen - so it is only shown when it is
 			 * not the one everybody assumes. */
@@ -1789,8 +1902,10 @@ static void xs_stop(app *a, bool panels)
 	 * it, there is nobody left to ask. */
 	changed = hare_shelf_changed();
 	if (panels && g_xs.hot) {
+		/* One that never came up did not start; one that did, stopped */
 		if (g_xs.hot_failed) {
-			menu_row row = { T(S_XFER_HOTSPOT_STOPPED), NULL, false };
+			menu_row row = { T(g_xs.hot_up ? S_XFER_HOTSPOT_STOPPED : S_XFER_HOTSPOT_FAILED),
+			                 NULL, false };
 
 			timed_message(a, g_xs.name, &row, 1, 0, MENU_ZYPEROS);
 		}
@@ -1962,8 +2077,8 @@ static int xs_stop_ask(app *a)
 	return xs_ask(a, T(S_XFER_STILL_MOVING), XS_STOP_L, XS_STOP_M, XS_STOP_W, 3, XS_STOP_LEGEND);
 }
 
-/* A game asked for while File Transfer is on (My note: "if gaming affects it,
- * prohibit gaming while transfering"; it does - the game takes the loop that
+/* A game asked for while File Transfer is on (My note: no game while it would get
+ * in the way of the files; it does - the game takes the loop that
  * moves the files, and a port restarts the launcher). With nothing moving,
  * it closes for the game and says so; with files on their way, the player
  * says: not now, after the file on its way, or cancel and play. True when
@@ -2036,8 +2151,9 @@ static bool xs_steps_shown(void)
 	return g_xs.cable ? g_xs.sensed : true;
 }
 
-/* The way the device has now: over the cable when it links, else over the
- * air, as MENU's row says - or the one already open */
+/* The way the device has now: over the cable when it is the way
+ * (plat_cable_way), else over the air, as MENU's row says - or the one
+ * already open */
 void xfer_screen(app *a)
 {
 	xfer_screen_way(a, -1);
@@ -2055,7 +2171,7 @@ void xfer_screen_way(app *a, int way)
 	/* which view is up: the way in, the cable's loading bar, the steps, the
 	 * news, the hotspot's */
 	enum { WAY_IN = XS_VIEW_IN, WAY_LOAD = XS_VIEW_LOAD, WAY_STEPS = XS_VIEW_STEPS,
-	       WAY_NEWS = XS_VIEW_NEWS, WAY_HOT = XS_VIEW_HOT } view;
+	       WAY_NEWS = XS_VIEW_NEWS, WAY_HOT = XS_VIEW_HOT, WAY_HOT_LOAD = XS_VIEW_HOT_LOAD } view;
 	unsigned   cover_at = 0, cover_next = 0;   /* the embedded covers, below */
 	int        cover_left = -1, cover_albums = -1;
 	unsigned long long cover_moved = 0;
@@ -2065,10 +2181,11 @@ void xfer_screen_way(app *a, int way)
 	/* Left alone on the cable, Auto Off's time turns the screen off, or
 	 * only dims it while files move (src/pace.h, pace_screen_step) */
 	pace_screen scr;
-	unsigned   asked_at = plat_now_ms(), drawn_at;
+	unsigned   asked_at = plat_now_ms(), opened_at, pass_at = 0, drawn_at;
 	bool       first = true;
 
 	if (!g_xs.on && !xs_open(a, way)) return;
+	opened_at = plat_now_ms();
 	g_xs.shown = true;
 	lv = panel_open();
 	pace_init(&pc, plat_now_ms());
@@ -2081,16 +2198,23 @@ void xfer_screen_way(app *a, int way)
 		 * in a frame - see httpd.h. */
 		xs_tick(a);
 		if (!a->running || !g_xs.on) break;
+		/* The hotspot did not come up: closed, and xs_stop says so */
+		if (g_xs.hot_failed && !g_xs.hot_up) { stop = true; break; }
 
 		/* Every album's embedded cover copied out to .media, where the page
 		 * can show it and Album Art can judge it: an album the shelf never
 		 * drew had none there, so the page showed nothing and asked
 		 * MusicBrainz over a cover the files already carried (Eric,
 		 * 2026-10-05). cover_file asks MP4 as the shelf does, one album
-		 * each tenth of a second, again for any MP4 has not answered. */
-		mp4_poll();
-		cover_answers();
-		mp4_file_albums();             /* read again on the way out, if moved */
+		 * each tenth of a second, again for any MP4 has not answered.
+		 * After the first frame, as the cable's SSH is (xs_cable_services):
+		 * MP4 started (two forks of the launcher) and the covers looked
+		 * for on the card are nothing the press waits for. */
+		if (!first) {
+			mp4_poll();
+			cover_answers();
+			mp4_file_albums();         /* read again on the way out, if moved */
+		}
 		/* One round of the albums as the screen opens, and another after
 		 * files have moved or the library changed, then still: going round
 		 * for as long as the screen was open asked MP4 about every album
@@ -2101,7 +2225,7 @@ void xfer_screen_way(app *a, int way)
 			cover_moved = (unsigned long long)g_xs.in + (unsigned long long)g_xs.out;
 			cover_left = g_mp4.nalbums;
 		}
-		if (g_cov && g_mp4.nalbums > 0 && cover_left > 0 && now - cover_at >= 100u) {
+		if (!first && g_cov && g_mp4.nalbums > 0 && cover_left > 0 && now - cover_at >= 100u) {
 			char pic[LIB_PATH * 2 + 8];
 
 			int al = (int)(cover_next++ % (unsigned)g_mp4.nalbums);
@@ -2132,7 +2256,7 @@ void xfer_screen_way(app *a, int way)
 			if (hare_port() == 80) snprintf(name, sizeof name, "%s", mdns_name());
 			else snprintf(name, sizeof name, "%s:%d", mdns_name(), hare_port());
 		}
-		hare_head(head, sizeof head, g_xs.cable, name, g_xs.addr, g_xs.pin);
+		hare_head(head, sizeof head, 0, name, g_xs.addr, g_xs.pin);
 		/* Until someone comes in, the way in, or the steps while one before
 		 * the browser stalls; after, the news, whoever leaves (DESIGN.md
 		 * 11.35). The hotspot's way in is its own screen (hot_show). */
@@ -2141,14 +2265,17 @@ void xfer_screen_way(app *a, int way)
 			int h = link_steps_hint(&g_xs.steps, now);
 
 			view = xs_steps_shown() && xs_way_hint(h) ? WAY_STEPS : WAY_IN;
-			if (view == WAY_STEPS)
+			if (view == WAY_STEPS) {
+				/* a menu's panel, narrower than the page's */
+				hare_head(head, sizeof head, menu_std_width(a), name, g_xs.addr, g_xs.pin);
 				nrows = xs_step_rows(a, rows, lines, hint, sizeof hint, &g_xs.steps, h,
-				                     g_xs.cable, XS_LEGEND);
-			else {
+				                     g_xs.cable, xs_way_legend(xs_drive_key()));
+			} else {
 				xs_way_set(g_xs.cable, g_xs.phone, name, g_xs.addr, g_xs.pin);
 				nrows = xs_way_rows(rows, &g_xs.steps, g_xs.cable || g_xs.phone,
 				                    g_xs.cable && plat_usb_port()->cable_hint
-				                    ? T(plat_usb_port()->cable_hint) : NULL, XS_LEGEND);
+				                    ? T(plat_usb_port()->cable_hint) : NULL,
+				                    xs_way_legend(xs_drive_key()));
 				/* Over a cable the device can read, the loading bar until
 				 * the computer has its address and the bar its end */
 				if (g_xs.cable && g_xs.sensed
@@ -2158,6 +2285,12 @@ void xfer_screen_way(app *a, int way)
 		} else if (!g_xs.met) {
 			view = WAY_HOT;
 			nrows = 0;
+			/* Starting: its loading bar, until it is up and the bar at
+			 * its end */
+			if (!g_xs.hot_failed && xs_hot_load_step(g_xs.hs, &g_xs.load_k, &g_xs.load_ms, now)) {
+				view = WAY_HOT_LOAD;
+				nrows = xs_hot_load_rows(rows, g_xs.name, XS_LEGEND);
+			}
 		}
 		if (view == WAY_NEWS) {
 			if (g_xs.hot)
@@ -2215,6 +2348,15 @@ void xfer_screen_way(app *a, int way)
 			power_off(a);
 			return;
 		}
+		/* Y on the way in, where its legend says so: Flash Drive in File
+		 * Transfer's place. ZyperOS leaves, and File Transfer's close hands
+		 * the port on to usbdrive (usb_drive) */
+		if (a->in.pressed[IN_Y] && view != WAY_NEWS && xs_drive_key()) {
+			uisound_play(DS_SOUND_ACCEPT);
+			usb_drive(a);
+			if (!a->running) return;
+			continue;
+		}
 		/* The files the question let finish are in: closed */
 		if (hare_closing() && hare_inflight() == 0) { stop = true; done = true; }
 		/* B: closed when nothing moves; while files move, the question.
@@ -2261,13 +2403,15 @@ void xfer_screen_way(app *a, int way)
 			    : view == WAY_IN
 			    ? pace_str(pace_str(pace_rows(NULL, rows, nrows, -1, k, a->tint), g_way.first),
 			               g_way.second)
-			    : view == WAY_LOAD
-			    ? pace_int(pace_rows(NULL, rows, nrows, -1, k, a->tint), (int)(g_xs.load_k * 1000.0f))
+			    : view == WAY_LOAD || view == WAY_HOT_LOAD
+			    ? pace_int(pace_int(pace_rows(NULL, rows, nrows, -1, k, a->tint),
+			                        (int)(g_xs.load_k * 1000.0f)), view)
 			    : xs_move_key(pace_rows(head, rows, nrows, -1, k, a->tint));
 			/* the bar catching up draws every pass; its creep, slow, by its key */
 			bool moving = xs_moving() || (g_xs.hot && g_xs.hs == HOTSPOT_STARTING)
 			              || (view == WAY_LOAD
-			                  && xs_load_target(&g_xs.steps, nowp) - g_xs.load_k > 0.002f);
+			                  && xs_load_target(&g_xs.steps, nowp) - g_xs.load_k > 0.002f)
+			              || view == WAY_HOT_LOAD;
 			bool busy = moving || pace_busy(a);
 
 			if (!pace_due(&pc, key, nowp, g_redraw_at, busy)) {
@@ -2281,6 +2425,7 @@ void xfer_screen_way(app *a, int way)
 			}
 			ram_idle_set(false);
 			g_redraw_at = REDRAW_NEVER;
+			if (first) pass_at = plat_now_ms();
 			draw_shelf(a);
 			ui_scrim_k(a->r, 0, k);
 			if (view == WAY_HOT) hot_show(a, g_xs.name, g_xs.pin, g_xs.hs == HOTSPOT_STARTING, now_line, legend);
@@ -2292,16 +2437,22 @@ void xfer_screen_way(app *a, int way)
 			/* The press to the page's first frame, for the log: the link is
 			 * never waited on (gadget.h), so this is a frame or two. Its
 			 * present apart: on the handheld a flip, in desk mode the
-			 * window's face drawn around it */
+			 * window's face drawn around it. And where the time before the
+			 * draw went: the open (xs_open), then the loop's pass up to the
+			 * draw (2026-12-03: 417 ms there on a card USB Drive had just
+			 * given back, 44 and 65 ms on 12-02, the log unable to say which) */
 			if (first) {
 				first = false;
 				g_xs.drawn = true;
 				fprintf(stderr, "xfer: the page's first frame %u ms after it was asked for (%s; "
-				        "drawn by %u ms, its present %u ms)\n",
+				        "drawn by %u ms, its present %u ms; the open %u ms, the pass to the draw %u ms)\n",
 				        plat_now_ms() - asked_at,
-				        view == WAY_LOAD ? "the loading bar" : view == WAY_STEPS ? "the steps"
+				        view == WAY_LOAD ? "the loading bar"
+				        : view == WAY_HOT_LOAD ? "the hotspot's loading bar"
+				        : view == WAY_STEPS ? "the steps"
 				        : view == WAY_IN ? "the way in" : view == WAY_HOT ? "the hotspot" : "the page",
-				        drawn_at - asked_at, plat_now_ms() - drawn_at);
+				        drawn_at - asked_at, plat_now_ms() - drawn_at, opened_at - asked_at,
+				        pass_at - opened_at);
 			}
 		}
 		/* Shorter than the usual 8ms: this loop is also the server's, and a

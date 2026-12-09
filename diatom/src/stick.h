@@ -55,4 +55,34 @@ bool stick_turn(stick *s, uint32_t held, uint32_t was);
  * Opposite directions held together cancel. */
 void stick_axes(uint32_t held, int16_t *x, int16_t *y);
 
+/* The other way round: the handheld's left stick as the d-pad (RUN
+ * lstick=dpad), for a system whose controllers had a d-pad and no stick (the
+ * NES's, the Game Boy's, PICO-8's: config/systems.cfg's pad| lines say
+ * which). The d-pad itself still works, and the core still sees the stick as
+ * its left analog stick, which such a core reads for nothing or for a
+ * pointer of its own (fake08's mouse).
+ *
+ * As the launcher reads the stick on its own screens (ZyperOS's
+ * src/stickpad.h, whose numbers these are; tools/stickpad-check.c holds the
+ * two the same): the port takes the stick's dead middle out first, the
+ * launcher's own (diatom_port_input_lstick), then a direction is held from
+ * half the way to the edge and let go under a third, so a stick resting near
+ * the line does not flutter. In eight ways, where the launcher's lists take
+ * one axis at a time: a game's d-pad has diagonals. So the way out is the
+ * stick's distance from the middle, which for a straight push is the
+ * launcher's own measure, and a diagonal is as far out as a straight push. Each axis is held while
+ * it is at least tan(22.5 degrees) of the other, so each of the eight takes
+ * an equal eighth of the circle; one already held stays held down to 80% of
+ * that line, as the launcher keeps its axis, so a stick pushed exactly
+ * between a straight way and a diagonal does not flip between them. */
+#define STICKPAD_ON_PCT        50
+#define STICKPAD_OFF_PCT       33
+#define STICKPAD_KEEP_PCT      80
+#define STICKPAD_DIAG_PERMILLE 414   /* tan(22.5 degrees), in thousandths */
+
+/* The d-pad the stick at (x, y) holds, of -max..max with + right and down;
+ * `was` is what it held at the last poll (only its d-pad counts). A d-pad
+ * mask of STICK_DPAD's bits: never two opposite ways. */
+uint32_t stick_dpad_of(uint32_t was, int x, int y, int max);
+
 #endif

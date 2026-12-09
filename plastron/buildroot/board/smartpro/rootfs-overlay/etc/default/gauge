@@ -1,0 +1,28 @@
+# plastron's gauge on the TrimUI Smart Pro (package/gauge), in place of the
+# Brick's (board/brick/rootfs-overlay, which configs/smartpro_defconfig lays
+# down first): the same AXP2202 battery and charger, its MENU > Side Lights
+# setting in its own card folder, and the same 23 RGB LEDs on the A133's LED
+# controller, written as one frame (kernel patch 0046, /sys/class/led/frame).
+# Their 5 V is PD11, which the start script holds high for the pads
+# (etc/init.d/brick), so the LED driver has no pin of its own here (its
+# device tree, scripts/make-smartpro-dts.py).
+#
+# Where each LED is: moroboshi69 lit them one by one in the Hardware Check
+# (ZyperOS's Discord, 2026-11-30): LED 0 is the light at the bottom centre
+# (three dots), LEDs 1-11 the ring round the left stick, 12-22 the ring round
+# the right one. TrimUI's firmware and NextUI name the same three places
+# (the logo, the left and right sticks). So the four lights the gauge draws,
+# bottom to top, are the centre light, then each ring in three runs, both
+# rings together, in their order on the chain. Where in its ring each run
+# sits is not known yet: a tester's photo of L2+R2 at a known level says,
+# and these numbers change, nothing else. The bottom light, which says low
+# (red) and charging (green), is the centre one. FRAME_LEVEL is a lit
+# channel, of the kernel's 60 at most (led_max_level, TrimUI's own limit).
+BATTERY=/sys/class/power_supply/axp2202-battery/capacity
+STATUS=/sys/class/power_supply/axp2202-battery/status
+CHARGER=/sys/class/power_supply/axp2202-usb/online
+MODE=/mnt/SDCARD/.userdata/smartpro/side-lights
+FRAME=/sys/class/led/frame
+FRAME_LEDS=23
+FRAME_LIGHTS="0 1-4,12-15 5-8,16-19 9-11,20-22"
+FRAME_LEVEL=40

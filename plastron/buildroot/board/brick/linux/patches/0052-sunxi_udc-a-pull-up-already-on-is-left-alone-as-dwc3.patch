@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] sunxi_udc: a pull-up already on is left alone, as dwc3 does
+ since 69e131d1ac4e ("usb: dwc3: gadget: Prevent repeat pullup()"). A
+ connect written to the UDC's soft_connect went through sunxi_udc_enable()
+ every time, and that sets the gadget's speed to unknown. With D+ pulled up
+ already, the computer sees no change on the bus and sends no reset, and
+ only a reset or a request on ep0 sets the speed again: a computer that has
+ configured the gadget sends neither. So after a second connect,
+ sunxi_udc_queue() refused every request with -ESHUTDOWN. NCM's "connected"
+ notice when usb0 came up never went out, no packet moved, and Windows
+ never asked for an address (File Transfer's no-address hint); only an
+ unbind and a bind brought the link back. plastron's usbgadget writes
+ connect when the cable's power comes back, up to a second after the plug,
+ when the launcher has bound the gadget for the plug already and the
+ computer may have configured it. The 4.9 core's soft_connect does not look
+ at the state either. The pull-up's state is now kept in struct sunxi_udc:
+ on where sunxi_udc_enable() pulls D+ up (with a gadget driver only, as
+ cfg_udc_command() does), off in sunxi_udc_disable(). A request for the
+ state it is in returns at once.
+
+---
+diff --git a/drivers/usb/sunxi_usb/include/sunxi_udc.h b/drivers/usb/sunxi_usb/include/sunxi_udc.h
+index 1ff3dca..dd9896c 100644
+--- a/drivers/usb/sunxi_usb/include/sunxi_udc.h
++++ b/drivers/usb/sunxi_usb/include/sunxi_udc.h
+@@ -252,6 +252,7 @@ typedef struct sunxi_udc {
+ 	unsigned			req_config : 1;
+ 	unsigned			req_pending : 1;
+ 	u8				vbus;
++	u8				pullup_on; /* D+ pulled up: sunxi_udc_enable() */
+ 	struct dentry			*regs_info;
+ 
+ 	sunxi_udc_io_t			*sunxi_udc_io;
+diff --git a/drivers/usb/sunxi_usb/udc/sunxi_udc.c b/drivers/usb/sunxi_usb/udc/sunxi_udc.c
+index 935c290..08bbb08 100644
+--- a/drivers/usb/sunxi_usb/udc/sunxi_udc.c
++++ b/drivers/usb/sunxi_usb/udc/sunxi_udc.c
+@@ -2839,6 +2839,18 @@ static int sunxi_udc_set_pullup(struct sunxi_udc *udc, int is_on)
+ 		return 0;
+ 	}
+ 
++	/*
++	 * The pull-up is already as asked: nothing to do. sunxi_udc_enable()
++	 * sets the speed to unknown, and only a bus reset or a request on ep0
++	 * sets it again, so a second connect while a host has the gadget
++	 * configured would leave every endpoint refusing its requests
++	 * (sunxi_udc_queue, -ESHUTDOWN) on a bus the host sees no change on.
++	 * As dwc3 does since 69e131d1ac4e ("usb: dwc3: gadget: Prevent repeat
++	 * pullup()").
++	 */
++	if (!!is_on == udc->pullup_on)
++		return 0;
++
+ 	if (is_on) {
+ 		sunxi_udc_enable(udc);
+ 	} else {
+@@ -3003,6 +3015,9 @@ static void sunxi_udc_enable(struct sunxi_udc *dev)
+ 			USBC_EP_TYPE_TX, 0);
+ 
+ 	cfg_udc_command(SW_UDC_P_ENABLE);
++
++	/* cfg_udc_command() pulls D+ up only with a gadget driver */
++	dev->pullup_on = dev->driver != NULL;
+ }
+ 
+ static void sunxi_udc_disable(struct sunxi_udc *dev)
+@@ -3016,6 +3031,7 @@ static void sunxi_udc_disable(struct sunxi_udc *dev)
+ 	/* Clear the interrupt registers */
+ 	clear_all_irq();
+ 	cfg_udc_command(SW_UDC_P_DISABLE);
++	dev->pullup_on = 0;
+ 
+ 	/* Set speed to unknown */
+ 	dev->gadget.speed = USB_SPEED_UNKNOWN;

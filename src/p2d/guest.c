@@ -241,6 +241,16 @@ static bool message(guest *g, const ws_msg *m, guest_news *news)
 		news->key = true;
 		return true;
 	}
+	/* The PIN: only the first in a poll is looked at, so a page that sends
+	 * a hundred is one guess, and main.c closes it after a wrong one */
+	if (m->opcode == OP_BINARY && m->len >= 2 && m->len <= 1 + GUEST_PIN_MAX && m->data[0] == 'N') {
+		if (!news->pin_said) {
+			news->pin_said = true;
+			news->pin_len = (int)m->len - 1;
+			memcpy(news->pin, m->data + 1, m->len - 1);
+		}
+		return true;
+	}
 	guest_close(g, 1003);          /* "cannot accept that kind of data" */
 	return !g->dead;
 }
@@ -301,6 +311,8 @@ bool guest_poll(guest *g, long now_ms, guest_news *news)
 	news->pad = -1;
 	news->key = false;
 	news->moved = false;
+	news->pin_said = false;
+	news->pin_len = 0;
 	if (g->fd < 0 || g->dead) return gone(g, "dead");
 	if (!flush(g, &news->moved)) return gone(g, "a send to it failed");
 	if (!take(g, now_ms, news) || g->dead) return gone(g, "gone");

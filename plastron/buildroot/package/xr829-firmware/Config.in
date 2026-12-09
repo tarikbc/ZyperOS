@@ -12,7 +12,16 @@ config BR2_PACKAGE_XR829_FIRMWARE
 	  part of plastron, are never committed, and come with no license
 	  from us. The build takes them from a folder mounted at
 	  /brick-xr829 (BRICK_XR829 in the Makefile, ~/brick-runtime/xr829
-	  by default), as Creality's Sonic Pad SDK has them:
+	  by default). fw_xr829.bin, the Wi-Fi firmware itself, is the one
+	  TrimUI's own firmware runs on the Brick and the Smart Pro
+	  (XR_C09.08.52.73, in /lib/firmware of TrimUI's 1.1.1 for the
+	  Smart Pro, trimui_tg5040_20251128_v1.1.1.zip). TrimUI publishes
+	  it only inside that image; Knulli carries the same bytes as a
+	  file, which is where it is fetched from:
+	  https://github.com/knulli-cfw/knulli-linux/tree/7dabcbbfaa93512530e99a130e40ab1e4166987a/board/allwinner/a133/fsoverlay/lib/firmware
+	  The other three as Creality's Sonic Pad SDK has them (boot and
+	  sdd are the same bytes as TrimUI's):
 	  https://github.com/CrealityTech/sonic_pad_os/tree/7f37a7f/package/firmware/linux-firmware/xr829
-	  The build checks each file against files.sha256 before
-	  installing anything.
+	  The build checks each file against board/brick/closed-files.txt,
+	  the one list of the Brick's closed files with their sums and
+	  where each is published, before installing anything.

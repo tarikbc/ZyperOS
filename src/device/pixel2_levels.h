@@ -59,7 +59,7 @@
  *
  * Players wanted dimmer still at night (1.0.6, Discord), and the backlight
  * cannot give it: a test system image with a 50 us period and the table
- * one-to-one down to 6 lit 17 and went black at 13, 10, 8 and 6 (Tarik,
+ * one-to-one down to 6 lit 17 and went black at 13, 10, 8 and 6 (tried
  * 2026-11-15). So the two bottom rungs, 9 and 13, keep the backlight at its
  * floor - 1 to 16 light it as 17 does - and the display's gamma table takes
  * the light to 9/17 and 13/17 of it (src/panelgamma.h, which the launcher,

@@ -23,10 +23,9 @@
 #define SNAPS_WAIT_MS DS_MS_HOLD_SNAP
 /* Halfway through that wait, the snap is asked for held: its file opened and
  * its first picture ready, so the cover turns the moment the bar is full.
- * 2026-11-07: "when the video bar finishes loading, it still takes
- * half a second to show the video. We should load the video as the bar fills
- * up, or like 500ms after it starts filling up, to avoid affecting scrolling
- * performance". Not at once: a shelf being scrolled asks for nothing. */
+ * 2026-11-07: the video showed half a second after the bar was full, so
+ * it loads as the bar fills, about 500 ms after it starts, and scrolling
+ * stays smooth. Not at once: a shelf being scrolled asks for nothing. */
 #define SNAPS_ASK_MS (SNAPS_WAIT_MS / 2)
 
 bool snaps_fetch(void);           /* 1.0.4's Fetch with Box Art: read by snaps_get */
@@ -54,8 +53,8 @@ unsigned long long snaps_cover_bytes(const char *roms, const char *folder, int *
  *
  * MENU > Scraper's Systems grid switches a system's videos: whether a run
  * gets them for it. Off to start, because each video is about 2.5 MB of
- * the card and one ScreenScraper lookup (Tarik: "Is it getting video for
- * all my roms? What is 1.4gb?"). Getting only: whether the shelf plays
+ * the card and one ScreenScraper lookup (are videos fetched for every
+ * game, and what are those 1.4 GB?). Getting only: whether the shelf plays
  * the videos a system has is snaps_play and snaps_console_on, as before,
  * so videos already on the card play as they did.
  *

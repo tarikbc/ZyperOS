@@ -37,6 +37,13 @@
 #ifndef RK_STICKS
 #define RK_STICKS 0
 #endif
+/* The dead middle the launcher takes out of the left stick before it moves
+ * as the d-pad (its src/device/<handheld>_input.h), for Diatom's stick as
+ * the d-pad (diatom_port_input_lstick): none past the axis's flat unless the
+ * handheld's port says */
+#ifndef RK_STICK_DEAD
+#define RK_STICK_DEAD 0
+#endif
 /* Whether the headphone jack's switch is read (SW_HEADPHONE_INSERT on the
  * codec's input), for the volume's window: the Pixel 2's and the R36S's are,
  * as the launcher reads them (ZyperOS's src/device/pixel2.c, RK_JACK). 0 is
@@ -49,7 +56,7 @@
  * driver, /sys/class/devfreq/dmc. Not on the R36S (RK_DMC 0), whose DMC has
  * one step (528 MHz, its own firmware's), so there is nothing to lower it
  * to. Before its tree turned the DMC on, every level's write failed there,
- * and its log said "could not set every clock ceiling" at each one (Tarik's
+ * and its log said "could not set every clock ceiling" at each one (my
  * R36S, 2026-11-28). */
 #ifndef RK_DMC
 #define RK_DMC 1
@@ -1365,19 +1372,25 @@ static void sticks_read(void)
 	          g_stick[0].min, g_stick[0].max, g_stick[0].flat, g_stick[2].min, g_stick[2].max, g_stick[2].flat);
 }
 
-/* One axis in libretro's range: its middle 0, its flat 0 too, the rest
- * stretched to the ends */
-static int16_t stick_axis(int i)
+/* One axis in libretro's range: its middle 0, `dead` of it each side 0 too,
+ * the rest stretched to the ends */
+static int16_t stick_axis_dead(int i, int dead)
 {
 	const long mid = ((long)g_stick[i].min + g_stick[i].max) / 2;
 	const long half = ((long)g_stick[i].max - g_stick[i].min) / 2;
-	long v = (long)g_stick[i].value - mid, room = half - g_stick[i].flat;
+	long v = (long)g_stick[i].value - mid, room = half - dead;
 
-	if (v > -g_stick[i].flat && v < g_stick[i].flat) return 0;
+	if (v > -dead && v < dead) return 0;
 	if (room <= 0) return 0;
-	v = v > 0 ? v - g_stick[i].flat : v + g_stick[i].flat;
+	v = v > 0 ? v - dead : v + dead;
 	v = v * 0x7fff / room;
 	return (int16_t)(v > 0x7fff ? 0x7fff : v < -0x7fff ? -0x7fff : v);
+}
+
+/* The core's: the axis's own flat out */
+static int16_t stick_axis(int i)
+{
+	return stick_axis_dead(i, g_stick[i].flat);
 }
 
 bool diatom_port_input_axes(int16_t axes[4])
@@ -1387,6 +1400,22 @@ bool diatom_port_input_axes(int16_t axes[4])
 	if (g_sticks < 0) sticks_read();
 	if (g_sticks <= 0) return false;
 	for (i = 0; i < 4; i++) axes[i] = stick_axis(i);
+	return true;
+}
+
+/* The stick as the d-pad's: the launcher's dead middle out (RK_STICK_DEAD,
+ * its table's, where the handheld's port gives it), or the flat where that
+ * is wider, as the launcher takes it (its src/inengine.c) */
+bool diatom_port_input_lstick(int16_t *x, int16_t *y)
+{
+	int dx, dy;
+
+	if (g_sticks < 0) sticks_read();
+	if (g_sticks <= 0) return false;
+	dx = g_stick[0].flat > RK_STICK_DEAD ? g_stick[0].flat : RK_STICK_DEAD;
+	dy = g_stick[1].flat > RK_STICK_DEAD ? g_stick[1].flat : RK_STICK_DEAD;
+	*x = stick_axis_dead(0, dx);
+	*y = stick_axis_dead(1, dy);
 	return true;
 }
 

@@ -87,7 +87,7 @@ void ds_page_foot(SDL_Renderer *r, const ds_page_frame *f, const char *const *ke
                   const char *const *words, int n, int gap, int tight);
 
 /* A page's tile: two share the line from inset to inset, DS_PAGE_TILE_W
- * on a 4:3 canvas, each half the extra width wider on a wider one (Tarik's
+ * on a 4:3 canvas, each half the extra width wider on a wider one (my
  * pick, 2026-11-20: the tiles grow). The Scraper's, Achievements', the
  * Downloads' and the transfer pages' tiles. */
 static inline int ds_page_tile_w(void) { return DS_PAGE_TILE_W + (canvas_w - 1024) / 2; }

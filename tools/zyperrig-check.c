@@ -63,7 +63,7 @@ static zr_pose at(zr_rig *z, unsigned t)
 static int resting(zr_pose p, unsigned t)
 {
 	return near(p.tilt, 10.0f, 0.01f) && near(p.tongue, 1.0f, 0.001f) &&
-	       near(p.ears, 0.0f, 0.001f) && near(p.squash, 1.0f, 0.0001f) &&
+	       near(p.ears, 0.0f, 0.001f) && near(p.squash, 1.0f, 0.0001f) && near(p.pant, 0.0f, 0.001f) &&
 	       near(p.dy, breath(t), 0.01f);
 }
 
@@ -237,9 +237,10 @@ static void works(unsigned t0)
 	ck(near(p.dy - breath(t0 + DS_MS_ZYPER_HOP * 36 / 100), -24.0f, 0.5f),
 	   "a success is a hop, at once");
 	p = at(&z, t0 + BEAT / 2);
-	ck(near(p.tongue, 0.82f, 0.01f), "and a pant: the tongue 18% in at the middle of a beat");
+	ck(near(p.pant, 1.0f, 0.01f) && near(p.tongue, 1.0f, 0.001f),
+	   "and a pant: the top of a beat at its middle, the tongue out");
 	p = at(&z, t0 + BEAT);
-	ck(near(p.tongue, 1.0f, 0.01f), "and out again at its end, three beats a second");
+	ck(near(p.pant, 0.0f, 0.01f), "and down again at its end, three beats a second");
 	ck(near(p.tilt, 10.0f, 0.001f), "a success leaves his head as it was");
 	p = at(&z, t0 + PANT);
 	ck(resting(p, t0 + PANT), "the pant is over in a second");
@@ -250,7 +251,7 @@ static void works(unsigned t0)
 		zr_pose b;
 		unsigned t;
 		int smooth = 1;
-		float last = 0.0f, tlast = 1.0f;
+		float last = 0.0f, tlast = 0.0f;
 
 		zr_init(&z, t0 - 5000, 3);
 		zr_tick(&z, t0);
@@ -261,15 +262,15 @@ static void works(unsigned t0)
 				zr_press(&z, t);
 				zr_works(&z, t);
 				b = zr_pose_at(&z, t);
-				if (!near(p.dy, b.dy, 0.001f) || !near(p.tongue, b.tongue, 0.001f) ||
+				if (!near(p.dy, b.dy, 0.001f) || !near(p.pant, b.pant, 0.001f) ||
 				    !near(p.squash, b.squash, 0.0001f))
 					smooth = 0;
 			}
 			b = zr_pose_at(&z, t);
-			if (t != t0 && (fabsf(b.dy - last) > 0.6f || fabsf(b.tongue - tlast) > 0.01f))
+			if (t != t0 && (fabsf(b.dy - last) > 0.6f || fabsf(b.pant - tlast) > 0.06f))
 				smooth = 0;
 			last = b.dy;
-			tlast = b.tongue;
+			tlast = b.pant;
 		}
 		ck(smooth, "a success during a hop or a pant lets it run on: nothing jumps");
 		/* the hop under way at 90, 180 and 270 ran on, and the success at
@@ -281,9 +282,9 @@ static void works(unsigned t0)
 		/* the pant goes on a second past the last success, at 450, to the
 		 * end of the beat it is in then: the fifth, 1667 ms from its start */
 		p = zr_pose_at(&z, t0 + 4 * BEAT + BEAT / 2);
-		ck(near(p.tongue, 0.82f, 0.01f), "the pant goes on a second past the last success");
+		ck(near(p.pant, 1.0f, 0.01f), "the pant goes on a second past the last success");
 		p = zr_pose_at(&z, t0 + 5 * BEAT + 2);
-		ck(near(p.tongue, 1.0f, 0.0001f), "and ends on a whole beat");
+		ck(near(p.pant, 0.0f, 0.001f), "and ends on a whole beat");
 	}
 }
 

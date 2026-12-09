@@ -21,8 +21,8 @@
  * every tab shares, as wide as the widest. Balanced there, its lines stopped
  * well short of the panel's right edge, a narrow column in a wide panel,
  * and a short first line alone ("ZyperOS kann" over a long one in German):
- * "The empty achievements text in the menu is not using the full menu's
- * width" (Tarik, testing 1.0.6). Filled, it reads as the panel's text, as
+ * the empty achievements text did not use the menu's full width (found
+ * testing 1.0.6). Filled, it reads as the panel's text, as
  * the same menu's synopsis and an achievement's description do (wrap_text). */
 
 #include <stddef.h>

@@ -4,7 +4,8 @@
  * that is on (accent, with on-accent on it), and as a mark for progress and
  * success (accent-ink, since the fill's lime is 1.3:1 on Beard's ground);
  * soft corners; snappy motion that is there before the hand is off the
- * mouse. Warning is for what erases and what went wrong, nothing else.
+ * mouse. Warning is for what erases and what went wrong, nothing else: the
+ * Erase and install choice, its box and its button.
  *
  * The color block below is ZyperOS's, as tools/designdef.py writes it into
  * res/web/app.css (Wi-Fi File Transfer's page): copied as it is, so the
@@ -105,6 +106,7 @@
 	--t-hold-zyper-fail: 860ms;
 	--t-zyper-pop: 360ms;
 	--t-zyper-ears: 420ms;
+	--t-zyper-follow: 60ms;
 	--t-tour-reward: 1100ms;
 	--t-tour-pulse: 440ms;
 	--t-hold-unlock: 2000ms;
@@ -206,7 +208,11 @@
 	--fade-out: 200ms;
 	--zyper-hop: 280ms;
 	--pad: 24px;
+	/* Text on warning as a fill (the erase choice and button): 5.2:1 on
+	 * Beard's warning, 5.9:1 on Salt & Pepper's */
+	--on-warning: var(--surface);
 }
+@media (prefers-color-scheme: dark) { :root { --on-warning: var(--ground); } }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -255,6 +261,8 @@ button:disabled { cursor: default; }
 	color: var(--text-dim);
 	border-color: var(--edge);
 }
+/* The review's button when it erases the card */
+.go.erase:not(:disabled) { background: var(--warning); color: var(--on-warning); }
 
 /* ---- the header: the lockup, the window's handle ------------------------ */
 
@@ -267,7 +275,7 @@ button:disabled { cursor: default; }
 	padding: 28px var(--pad) 8px;
 }
 picture { display: contents; }
-.logo { height: 34px; width: auto; display: block; }
+.logo { height: 40px; width: auto; display: block; }
 .product {
 	font-size: var(--label);
 	color: var(--text-dim);
@@ -301,9 +309,78 @@ picture { display: contents; }
 	transition: width var(--quick) linear;
 }
 
-/* ---- the choices -------------------------------------------------------- */
+/* ---- the track: the steps, where the player is ------------------------- */
+
+/* Each step that applies as a number in a ring and its name, joined by a
+ * line: done ones in accent-ink with a tick (a click goes back), the one on
+ * screen filled with the accent, the rest in text-dim. When the names don't
+ * fit on one line (a narrow window, the R36S's eight steps), only the one
+ * on screen keeps its name (app.js, fitTrack()) */
+.track { flex: none; padding: 2px var(--pad) 12px; }
+.track ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; }
+.track li { display: flex; align-items: center; flex: none; }
+.track li + li::before {
+	content: "";
+	flex: none;
+	width: 10px;
+	height: var(--frame);
+	margin: 0 3px;
+	background: var(--edge);
+}
+.track li.done + li::before { background: var(--accent-ink); }
+.track button {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 8px 2px 2px;
+	border-color: transparent;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--text-dim);
+	font-size: var(--meta);
+	white-space: nowrap;
+}
+.track button:disabled { cursor: default; }
+.track .n {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	border: var(--frame) solid var(--edge);
+	display: grid;
+	place-items: center;
+	font-size: 11.5px;
+	font-variant-numeric: tabular-nums;
+	transition: background var(--quick) var(--out), border-color var(--quick) var(--out);
+}
+.track .now button { color: var(--text); font-weight: 600; }
+.track .now .n { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.track .done button { color: var(--text-soft); }
+.track button:not(:disabled) { cursor: pointer; }
+.track button:not(:disabled):hover { background: var(--raised); color: var(--text); }
+.track .done .n { border-color: var(--accent-ink); font-size: 0; color: var(--accent-ink); }
+/* Out of the circle's grid: its number, hidden, is a grid item still, and
+ * the tick in the grid sat in a second row, a pixel and a half low */
+.track .n { position: relative; }
+.track .done .n::after { position: absolute; inset: 0; margin: auto; width: 13px; height: 13px; }
+/* A step done that is no longer complete (its card taken out) */
+.track .bad .n { border-color: var(--warning); color: var(--warning); }
+.track .bad button { color: var(--warning); }
+.track.tight li:not(.now) .label { display: none; }
+.track.tight li:not(.now) button { padding-right: 2px; }
+
+/* ---- the steps ---------------------------------------------------------- */
 
 .screen { flex: 1; min-height: 0; overflow-y: auto; padding: 4px var(--pad) 12px; }
+
+/* The question the step asks, and a line under it */
+.head { margin: 4px 2px 18px; }
+.head h1 { margin: 0; }
+.lede { margin: 4px 0 0; color: var(--text-dim); font-size: var(--meta); }
+
+/* A step comes in with a short fade, there before the hand is off the mouse */
+.step { animation: step-in var(--move) var(--out); }
+@keyframes step-in { from { opacity: 0; transform: translateY(4px); } }
 
 .group { margin: 0 0 14px; }
 .group h2 {
@@ -313,10 +390,8 @@ picture { display: contents; }
 	color: var(--text-dim);
 }
 
-/* Two options side by side (three with Add PICO-8), and a list of rows: one
- * is on, as an accent fill, the way a focused row is on the handheld */
-.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.seg.three { grid-template-columns: 1fr 1fr 1fr; }
+/* A list of rows: one is on, as an accent fill, the way a focused row is
+ * on the handheld */
 .list {
 	background: var(--surface);
 	border: var(--frame) solid var(--edge);
@@ -326,17 +401,10 @@ picture { display: contents; }
 	flex-direction: column;
 	gap: 2px;
 }
-.opt, .row {
+.row {
 	text-align: left;
 	display: flex;
 	color: var(--text-soft);
-}
-.opt {
-	flex-direction: column;
-	gap: 1px;
-	padding: 10px 16px;
-	background: var(--surface);
-	border-radius: var(--radius-panel);
 }
 .row {
 	align-items: center;
@@ -345,21 +413,21 @@ picture { display: contents; }
 	background: transparent;
 	border-color: transparent;
 }
-.opt b, .row b, .target b { font-weight: 600; color: var(--text); font-size: var(--menu); }
-.opt span, .row .text > span { font-size: var(--meta); color: var(--text-dim); }
+.row b, .target b { font-weight: 600; color: var(--text); font-size: var(--menu); }
+.row .text > span { font-size: var(--meta); color: var(--text-dim); }
 .row .text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.row .text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A row's line wraps: each step has the room, and a warning is read whole */
+.row .text > span { overflow-wrap: anywhere; }
 .row .value { color: var(--text-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.opt:hover:not(:disabled):not(.on), .row:hover:not(:disabled):not(.on) { background: var(--raised); }
+.row:hover:not(:disabled):not(.on) { background: var(--raised); }
 
-.opt.on, .row.on { background: var(--accent); border-color: transparent; }
-.opt.on b, .opt.on span, .row.on b, .row.on .text > span, .row.on .value, .row.on .mark-glyph { color: var(--on-accent); }
-.row.on .text > span, .opt.on span { opacity: 0.8; }
+.row.on { background: var(--accent); border-color: transparent; }
+.row.on b, .row.on .text > span, .row.on .value, .row.on .mark-glyph { color: var(--on-accent); }
+.row.on .text > span { opacity: 0.8; }
 
 /* A dead choice says why in its own line, in text-dim: never hidden */
-.opt:disabled, .row:disabled { background: transparent; }
-.opt:disabled { border-style: dashed; }
-.opt:disabled b, .row:disabled b { color: var(--text-dim); }
+.row:disabled { background: transparent; }
+.row:disabled b { color: var(--text-dim); }
 
 .mark-glyph {
 	flex: none;
@@ -374,8 +442,77 @@ picture { display: contents; }
 .row.on .mark-glyph { background: rgba(var(--on-accent-rgb), 0.12); }
 .mark-glyph svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-.row .warn, .note.warn, .warn-text { color: var(--warning); }
-.row.on .warn { color: var(--on-accent); }
+/* The handheld cards, side by side, as many in a line as fit: each one's
+ * picture to scale with the others, as the site's row has them (--px-mm a
+ * millimetre, app.js's renderScale(); the poster's clear room around the
+ * body taken back, so the bodies stand on one line), and its name under it.
+ * A wide handheld's card is two columns wide. The chosen card's name is on,
+ * in the accent, as a row is; its picture is its model, turning (app.js,
+ * renderSide()) */
+.picks {
+	--px-mm: 1px;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+	gap: 12px;
+}
+.pick.wide { grid-column: span 2; }
+.pick {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding: 12px 0 0;
+	overflow: hidden;
+	background: var(--surface);
+	border: var(--frame) solid var(--edge);
+	border-radius: var(--radius-panel);
+	color: var(--text);
+}
+.pick:hover:not(.on) { background: var(--raised); }
+.pick .pic {
+	display: none;
+	height: clamp(110px, 28vh, 230px);
+	align-items: flex-end;
+	justify-content: center;
+}
+.pick.pictured .pic { display: flex; }
+.pick .shot {
+	position: relative;
+	flex: none;
+	width: calc(var(--frame-w) * var(--px-mm));
+	height: calc(var(--frame-h) * var(--px-mm));
+	margin: calc((var(--body-h) - var(--frame-h)) / 2 * var(--px-mm)) calc((var(--body-w) - var(--frame-w)) / 2 * var(--px-mm));
+}
+.pick-poster { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pick-name {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	margin-top: 10px;
+	padding: 9px 10px 11px;
+	text-align: center;
+	text-wrap: balance;
+}
+.pick-name b { font-weight: 600; font-size: var(--menu); }
+.pick .test { font-size: var(--meta); color: var(--text-dim); }
+.pick.on { border-color: var(--accent); }
+.pick.on .pick-name { background: var(--accent); color: var(--on-accent); }
+.pick.on .test { color: var(--on-accent); opacity: 0.8; }
+
+/* A row's line in warning's color: as specific as the line's own rule
+ * above, which it follows */
+.row .text > span.warn, .note.warn, .warn-text { color: var(--warning); }
+.row.on .text > span.warn { color: var(--on-accent); }
+
+/* Erase and install: its line in warning's color, and warning as its fill
+ * when it is on, so the choice that erases never looks like the others */
+.row.erase .text > span { color: var(--warning); }
+.row.erase .mark-glyph { color: var(--warning); }
+.row.erase.on { background: var(--warning); }
+.row.erase.on b, .row.erase.on .text > span, .row.erase.on .mark-glyph { color: var(--on-warning); opacity: 1; }
+.row.erase.on .mark-glyph { background: rgba(var(--ground-rgb), 0.16); }
 
 /* The PICO-8 row's remove button: a round x at its right end, over the row
  * (a button can't hold one), in the row's own ink */
@@ -401,94 +538,97 @@ picture { display: contents; }
 .row.on + .x { color: var(--on-accent); }
 .row.on + .x:hover { background: rgba(var(--on-accent-rgb), 0.12); color: var(--on-accent); }
 
-/* The R36S's board: a row with a key at its right end that opens the board
- * menu, and a plain line under the list */
-.row.pick { cursor: default; }
-/* Not a choice itself: only its key answers the mouse */
-.row.pick:hover { background: transparent; }
-.picker {
-	flex: none;
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	max-width: 300px;
-	padding: 7px 12px 7px 14px;
-	color: var(--text);
-}
-.picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.picker:hover, .picker[aria-expanded="true"] { border-color: var(--text-dim); }
-/* A chevron in the key's own ink, turned up while the menu is open */
-.picker i {
-	flex: none;
-	width: 7px;
-	height: 7px;
-	margin: -3px 2px 0;
-	border-right: 1.8px solid var(--text-soft);
-	border-bottom: 1.8px solid var(--text-soft);
-	transform: rotate(45deg);
-	transition: transform var(--quick) var(--out), margin var(--quick) var(--out);
-}
-.picker[aria-expanded="true"] i { transform: rotate(-135deg); margin-top: 3px; }
-
-/* The board menu: a raised panel over the page, never in its flow, placed
- * under the key (above it when there is no room below) and as tall as the
- * window allows, with its own scroll. Its groups' names as headers, the
- * board under the cursor on raised, the chosen one marked */
-.menu {
-	position: fixed;
-	z-index: 20;
-	min-width: 260px;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	padding: 6px;
-	background: var(--surface);
-	border: var(--frame) solid var(--edge);
-	border-radius: var(--radius-panel);
-	box-shadow: var(--panel-lift);
-	opacity: 0;
-	transform: translateY(-4px) scale(0.98);
-	transform-origin: top right;
-	transition: opacity var(--quick) var(--out), transform var(--quick) var(--out);
-}
-.menu.up { transform-origin: bottom right; transform: translateY(4px) scale(0.98); }
-.menu.open { opacity: 1; transform: none; }
-.menu.closing { transition-duration: var(--exit); transition-timing-function: var(--in); }
-.menu:focus { outline: none; }
-.menu .head {
-	padding: 10px 12px 4px;
-	font-size: var(--meta);
-	color: var(--text-dim);
-}
-.menu .head:first-child { padding-top: 4px; }
-.menu [role="option"] {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 7px 12px 7px 10px;
-	border-radius: var(--radius-row);
-	color: var(--text-soft);
-	cursor: pointer;
-	white-space: nowrap;
-}
-.menu [role="option"]::before {
-	content: "";
-	flex: none;
-	width: 10px;
-	height: 5px;
-	margin-top: -3px;
-	border-left: 1.8px solid transparent;
-	border-bottom: 1.8px solid transparent;
-	transform: rotate(-45deg);
-}
-.menu [role="option"].active { background: var(--raised); color: var(--text); }
-.menu [role="option"][aria-selected="true"] { color: var(--text); font-weight: 600; }
-.menu [role="option"][aria-selected="true"]::before { border-color: var(--accent-ink); }
-
 .hint {
 	margin: 8px 2px 0;
 	font-size: var(--meta);
 	color: var(--text-dim);
 }
+
+/* The Systems step: a group's name, how many are on, All and None on one
+ * line, and its boxes as many in a line as fit. A box on is the accent with
+ * the track's tick; a system off is in text-dim, as is PICO-8's note under
+ * its name */
+.sys-head { display: flex; align-items: center; gap: 2px; margin: 0 0 6px 2px; }
+.sys-head h2 { margin: 0 6px 0 0; }
+.sys-count { flex: 1; font-size: var(--meta); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.sys-head .link:disabled { color: var(--text-dim); opacity: 0.5; background: transparent; }
+.list.sys-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 0 4px;
+}
+.sys {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	padding: 6px 8px;
+	border-radius: var(--radius-row);
+	color: var(--text);
+	font-size: var(--meta);
+	cursor: pointer;
+}
+.sys[hidden] { display: none; }
+.sys:hover { background: var(--raised); }
+.sys span { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.sys.off { color: var(--text-dim); }
+.sys-note { display: block; margin-top: 1px; color: var(--text-dim); }
+.sys input {
+	appearance: none;
+	flex: none;
+	position: relative;
+	margin: 0;
+	width: 18px;
+	height: 18px;
+	border: var(--frame) solid var(--edge);
+	border-radius: 5px;
+	background: var(--surface);
+	cursor: pointer;
+}
+.sys input:checked { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.sys input:checked::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: 12px;
+	height: 12px;
+	background: currentColor;
+	-webkit-mask: var(--tick) center/contain no-repeat;
+	mask: var(--tick) center/contain no-repeat;
+}
+
+/* The R36S's boards: a short row each, its panel at its right end */
+.list.boards .row { padding: 6px 12px; }
+
+/* The review: the choices, each with a way back to its step */
+.summary { margin-top: 12px; }
+.summary .row { cursor: default; padding: 6px 6px 6px 12px; }
+.list.summary .row:hover:not(:disabled) { background: transparent; }
+.summary .key { flex: none; width: 92px; font-size: var(--meta); color: var(--text-dim); }
+.summary .text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link {
+	flex: none;
+	padding: 4px 10px;
+	border-color: transparent;
+	background: transparent;
+	color: var(--accent-ink);
+	font-size: var(--meta);
+}
+.link:hover { background: var(--raised); }
+/* What happens to the card; an erase in warning's color, in a box with
+ * the card's name and size to tick */
+.what { margin: 14px 0 0; padding: 0 2px; }
+.what p { margin: 0 0 10px; color: var(--text-soft); }
+.what.erase {
+	padding: 14px 16px 12px;
+	border: var(--frame) solid var(--warning);
+	border-radius: var(--radius-panel);
+	background: rgba(var(--warning-rgb), 0.06);
+}
+.what.erase p { color: var(--warning); }
+.what.erase .check { font-weight: 600; }
+.what.erase .check input { accent-color: var(--warning); }
 
 .empty {
 	display: flex;
@@ -503,6 +643,78 @@ picture { display: contents; }
 .empty > span { display: flex; flex-direction: column; font-size: var(--meta); }
 .empty b { color: var(--text-soft); font-size: var(--menu); font-weight: 600; }
 
+/* ---- the handheld in the side ------------------------------------------ */
+
+/* The step (or the write) on the left, the handheld the card is for on the
+ * right, small, with its name under it (app.js, renderSide()): on every step
+ * after the Handheld step, where the chosen card shows it. None on the
+ * Handheld step and until a handheld is chosen: the step has the whole
+ * width */
+.body { flex: 1; min-height: 0; display: flex; }
+.body > .screen { flex: 1; min-width: 0; }
+.side {
+	flex: none;
+	width: 168px;
+	display: flex;
+	flex-direction: column;
+	padding: 8px var(--pad) 12px 0;
+	transition: width var(--t-turn) var(--out);
+}
+@media (max-width: 700px) { .side { width: 136px; } }
+.side.vacant { width: 0; padding: 0; overflow: hidden; visibility: hidden; }
+.stage { position: relative; flex: none; display: flex; justify-content: center; }
+/* The model's box has its poster's shape, so the model stands in it as on
+ * its poster (frame_mm): as wide as the side, and at most 220 px tall */
+.device {
+	position: relative;
+	display: block;
+	width: min(100%, calc(220px * var(--ratio)));
+	aspect-ratio: var(--ratio);
+}
+.device-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* The one canvas, in the side's box or in the chosen card's picture,
+ * shown once its handheld's model has drawn */
+.device canvas, .shot canvas {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	cursor: grab;
+	touch-action: pan-y;
+	opacity: 0;
+	transition: opacity var(--t-turn) var(--out);
+}
+.device canvas:active, .shot canvas:active { cursor: grabbing; }
+.device.ready canvas, .pick.ready .shot canvas { opacity: 1; }
+.device.ready .device-poster, .pick.ready .pick-poster { visibility: hidden; }
+/* Its shadow on the floor, in Beard, where everything is lifted (DESIGN.md
+ * 7); none in Salt & Pepper, as its lifts */
+.device::after {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	left: calc(50% - var(--body) * 0.42);
+	width: calc(var(--body) * 0.84);
+	bottom: calc(var(--floor) - 2.5%);
+	height: 14px;
+	border-radius: 50%;
+	background: var(--ink);
+	opacity: 0.13;
+	filter: blur(12px);
+}
+@media (prefers-color-scheme: dark) { .device::after { display: none; } }
+.side-name {
+	margin: 10px 0 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	font-size: var(--meta);
+	color: var(--text-soft);
+}
+.side-test { color: var(--text-dim); }
+
 /* ---- the bar under the choices ----------------------------------------- */
 
 .bottom {
@@ -515,6 +727,8 @@ picture { display: contents; }
 	background: var(--ground);
 }
 .note { flex: 1; margin: 0; font-size: var(--meta); color: var(--text-soft); }
+/* Back on the first step: not there, but its room kept */
+.gone { visibility: hidden; }
 
 /* ---- the write ---------------------------------------------------------- */
 
@@ -551,15 +765,22 @@ h1 { margin: 0 0 4px; font-size: var(--title); font-weight: 600; }
 .steps li.now { color: var(--text); }
 .steps li.now i { border-color: var(--accent-ink); border-width: 2px; }
 .steps li.done { color: var(--text-soft); }
-.steps li.done i { background: var(--accent); border-color: transparent; }
-.steps li.done i::after {
+.steps li.done i { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.steps li.done i::after { width: 11px; height: 11px; }
+/* A step done, in the track and in the write's steps: res/web/app.css's own
+ * tick (File Transfer's chosen row), in the circle's color, its weight on
+ * the circle's middle. Its ink sits lower than its box's middle (the short
+ * arm's corner): the track's 13 px tick is drawn a quarter pixel up for it,
+ * which puts its ink within 0.1 px of the middle; the write's 11 px one is
+ * there as it is (measured at 4x, both themes) */
+.track .done .n::after, .steps li.done i::after {
 	content: "";
-	width: 4px;
-	height: 8px;
-	border: solid var(--on-accent);
-	border-width: 0 2px 2px 0;
-	transform: translateY(-1px) rotate(45deg);
+	background: currentColor;
+	-webkit-mask: var(--tick) center / contain no-repeat;
+	mask: var(--tick) center / contain no-repeat;
 }
+.track .done .n::after { transform: translateY(-0.25px); }
+:root { --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E"); }
 
 /* DESIGN.md 11.2's bar: track, and the accent as a mark */
 .bar {
@@ -585,58 +806,41 @@ h1 { margin: 0 0 4px; font-size: var(--title); font-weight: 600; }
 .lead.bad { color: var(--warning); }
 
 /* Zyper for the moment that matters: he hops in, once (DESIGN.md 8.3 and
- * 10). In Beard he casts focus-small, as everything there is lifted */
+ * 10), or looks the other way with his tongue in when it failed. Pixel art
+ * on cells of 4 px, the File Transfer page's stills laid over each other,
+ * one shown at a time; he moves by whole cells, so the hop steps (step-end):
+ * 16 px up, 4 cells, on a sine, then the landing's still. In Beard he casts
+ * focus-small, as everything there is lifted */
 .zyper {
-	width: 112px;
-	height: auto;
+	position: relative;
+	width: 120px;
+	height: 116px;
 	margin-bottom: 14px;
+}
+.zyper img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	visibility: hidden;
 	filter: drop-shadow(0 8px 10px rgba(var(--ink-rgb), 0.18));
 }
-@media (prefers-color-scheme: dark) { .zyper { filter: none; } }
-.zyper.hop { animation: hop var(--zyper-hop) var(--out) 2; }
-.zyper.tilt { transform: rotate(-10deg); transition: transform 160ms var(--out); }
+@media (prefers-color-scheme: dark) { .zyper img { filter: none; } }
+.zyper .rest, .zyper.tilt .wrong { visibility: visible; }
+.zyper.tilt .rest { visibility: hidden; }
+.zyper.hop { animation: hop var(--zyper-hop) step-end 2; }
+.zyper.hop .rest { animation: hop-rest var(--zyper-hop) step-end 2; }
+.zyper.hop .land { animation: hop-land var(--zyper-hop) step-end 2; }
 @keyframes hop {
-	0% { transform: translateY(0) scaleY(1); }
-	45% { transform: translateY(-16px) scaleY(1); }
-	85% { transform: translateY(0) scaleY(0.94); }
-	100% { transform: translateY(0) scaleY(1); }
+	2.9% { translate: 0 -4px; } 8.8% { translate: 0 -8px; } 15.5% { translate: 0 -12px; }
+	24.4% { translate: 0 -16px; } 47.6% { translate: 0 -12px; } 56.5% { translate: 0 -8px; }
+	63.2% { translate: 0 -4px; } 69.1% { translate: 0 0; }
 }
+@keyframes hop-rest { 74.3% { visibility: hidden; } 97.8% { visibility: visible; } }
+@keyframes hop-land { 74.3% { visibility: visible; } 97.8% { visibility: hidden; } }
 
-/* ---- the confirm sheet: scrim.menu, a panel that opens in move ---------- */
+/* ---- the review's card ------------------------------------------------- */
 
-.scrim {
-	position: fixed;
-	inset: 0;
-	display: grid;
-	place-items: center;
-	padding: var(--pad);
-	background: rgba(var(--ink-rgb), 0.28);
-	animation: fade-in var(--move) var(--out);
-}
-@media (prefers-color-scheme: dark) { .scrim { background: rgba(var(--ink-rgb), 0.47); } }
-.panel {
-	width: min(500px, 100%);
-	background: var(--surface);
-	border: var(--frame) solid var(--edge);
-	border-radius: var(--radius-panel);
-	padding: 22px 24px 20px;
-	box-shadow: var(--panel-lift);
-	animation: open var(--move) var(--out);
-}
-.scrim.closing { animation: fade-out var(--exit) var(--in) forwards; }
-.scrim.closing .panel { animation: close var(--exit) var(--in) forwards; }
-@keyframes open { from { opacity: 0; transform: scale(0.96); } }
-@keyframes close { to { opacity: 0; transform: scale(0.96); } }
-@keyframes fade-in { from { opacity: 0; } }
-@keyframes fade-out { to { opacity: 0; } }
-
-.panel h3 {
-	margin: 0 0 14px;
-	padding-bottom: 12px;
-	font-size: var(--label);
-	font-weight: 600;
-	border-bottom: 2px solid var(--edge);
-}
 .target {
 	display: flex;
 	align-items: center;
@@ -648,11 +852,8 @@ h1 { margin: 0 0 4px; font-size: var(--title); font-weight: 600; }
 .target .text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .target .text > span { color: var(--text-dim); font-size: var(--meta); }
 .target .size { font-weight: 600; font-size: var(--label); font-variant-numeric: tabular-nums; }
-.panel p { margin: 14px 2px; color: var(--text-soft); }
-.panel p.erase { color: var(--warning); }
 .check { display: flex; gap: 10px; align-items: flex-start; margin: 0 2px 4px; color: var(--text); cursor: pointer; }
 .check input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--accent-ink); flex: none; }
-.buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 
 /* ---- a file dragged over the window ------------------------------------- */
 
@@ -668,6 +869,7 @@ h1 { margin: 0 0 4px; font-size: var(--title); font-weight: 600; }
 	color: var(--accent-ink);
 	animation: fade-in var(--quick) var(--out);
 }
+@keyframes fade-in { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }

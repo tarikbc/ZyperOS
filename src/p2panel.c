@@ -30,16 +30,19 @@
 #define P2P_TOP      96                  /* a grid step under the status corner's row */
 #define P2P_FOOT     24                  /* off the screen's foot */
 #define P2P_HOW_LINES 3
+#define P2P_ADDR_LINES 2
 
 /* Where everything goes, worked out once for the rect and the drawing */
 typedef struct {
 	SDL_Rect panel;
 	bool     code;
 	ui_font_role role;                  /* the line's and the players' */
-	int      side, code_y, col_x;
+	int      side, code_y, col_x, room;   /* room: the column's width */
 	int      head_y, rule_y, how_y, net_y, pass_y, addr_y, who_y, who_step, rule2_y, legend_cy;
 	char     how[P2P_HOW_LINES][LB_LINE];
 	int      nhow;
+	char     addr[P2P_ADDR_LINES][LB_LINE];
+	int      naddr;
 } p2p_geom;
 
 static void geom(const p2panel *p, p2p_geom *g)
@@ -67,18 +70,25 @@ static void geom(const p2panel *p, p2p_geom *g)
 	g->how_y = y = g->rule_y + DS_RULE + P2P_GAP;
 	y += g->nhow * line + (g->nhow ? P2P_GAP * (g->code ? 1 : 2) : 0);
 	if (g->code) {
-		/* The code at the left; beside it the network and its password, as
-		 * the hot panel's entries (what it is in **meta**, the value at menu
-		 * size), the address under them in **meta**, and the players at the
-		 * column's foot */
+		/* The code at the left; beside it the network and its password (or
+		 * the PIN, at title size), as the hot panel's entries (what it is in
+		 * **meta**, the value at menu size), the address under them in
+		 * **meta**, and the players at the column's foot */
 		g->side = hotpanel_code_side(p->qr, P2P_MODULE);
 		g->code_y = y;
 		g->col_x = P2P_PAD + g->side + P2P_COL_GAP;
+		g->room = g->panel.w - P2P_PAD - g->col_x;
 		g->net_y = y;
 		g->pass_y = g->net_y + meta + menu + P2P_GAP;
-		g->addr_y = g->pass_y + meta + menu + P2P_GAP;
-		col_h = g->addr_y + (p->addr && *p->addr ? meta : 0) - y + P2P_GAP +
-		        p->nwho * g->who_step;
+		g->addr_y = g->pass_y + meta + (p->pass_big ? ui_font_line(UI_F_TITLE) : menu) + P2P_GAP;
+		/* The address on two lines when one is too narrow for it: the
+		 * network's can be 192.168.100.200, wider than the hotspot's
+		 * 10.42.1.1, and a friend types it, so it never slides */
+		g->naddr = p->addr && *p->addr
+		         ? ui_balance_lines(ui_font(UI_F_META), p->addr, g->room, P2P_ADDR_LINES, g->addr)
+		         : 0;
+		if (g->naddr > 1) ui_fit_drawn(p->addr);
+		col_h = g->addr_y + g->naddr * meta - y + P2P_GAP + p->nwho * g->who_step;
 		body_h = g->side > col_h ? g->side : col_h;
 		g->who_y = y + body_h - p->nwho * g->who_step;
 	} else {
@@ -117,14 +127,21 @@ SDL_Rect p2panel_rect(const p2panel *p)
 }
 
 /* One of the column's entries, as the hot panel's: what it is in **meta**
- * **text-dim**, and the value under it in **text** at menu size */
-static void entry(SDL_Renderer *r, int x, int y, const char *what, const char *value)
+ * **text-dim**, and the value under it in **text** at menu size, or title
+ * for the PIN; one wider than the column (a network's name of 32 letters)
+ * slides, as the hot panel's does */
+static void entry(SDL_Renderer *r, int x, int y, int room, const char *what, const char *value,
+                  ui_font_role role)
 {
-	TTF_Font *fs = ui_font(UI_F_META), *fv = ui_font(UI_F_MENU);
+	TTF_Font *fs = ui_font(UI_F_META), *fv = ui_font(role);
+	int vy = ui_line_y(role, y + ui_font_line(UI_F_META));
 
-	ui_text(r, fs, what, x, ui_line_y(UI_F_META, y), -1, UI_TEXT_DIM);
-	ui_text_tabular(r, fv, value ? value : "", x,
-	                ui_line_y(UI_F_MENU, y + ui_font_line(UI_F_META)), -1, UI_TEXT);
+	ui_text(r, fs, what ? what : "", x, ui_line_y(UI_F_META, y), -1, UI_TEXT_DIM);
+	if (!value) value = "";
+	if (ui_text_tabular_width(fv, value) <= room)
+		ui_text_tabular(r, fv, value, x, vy, -1, UI_TEXT);
+	else
+		ui_text_marquee(r, fv, value, x, vy, room, SDL_GetTicks(), UI_TEXT);
 }
 
 void p2panel_draw(SDL_Renderer *r, const p2panel *p, bool lift)
@@ -154,11 +171,14 @@ void p2panel_draw(SDL_Renderer *r, const p2panel *p, bool lift)
 	if (g.nhow > 1) ui_fit_drawn(p->how);
 	if (g.code) {
 		hotpanel_code(r, x0, g.code_y, P2P_MODULE, p->qr);
-		entry(r, g.col_x, g.net_y, T(S_HOTPANEL_NETWORK), p->ssid);
-		entry(r, g.col_x, g.pass_y, T(S_PANEL_PASSWORD), p->pass);
-		if (p->addr && *p->addr)
-			ui_text(r, ui_font(UI_F_META), p->addr, g.col_x, ui_line_y(UI_F_META, g.addr_y), -1,
-			        UI_TEXT_DIM);
+		entry(r, g.col_x, g.net_y, g.room, p->ssid_what ? p->ssid_what : T(S_HOTPANEL_NETWORK),
+		      p->ssid, UI_F_MENU);
+		entry(r, g.col_x, g.pass_y, g.room, p->pass_what ? p->pass_what : T(S_PANEL_PASSWORD),
+		      p->pass, p->pass_big ? UI_F_TITLE : UI_F_MENU);
+		for (i = 0; i < g.naddr; i++)
+			ui_text(r, ui_font(UI_F_META), g.addr[i], g.col_x,
+			        ui_line_y(UI_F_META, g.addr_y + i * ui_font_line(UI_F_META)), -1, UI_TEXT_DIM);
+		if (g.naddr > 1) ui_fit_drawn(p->addr);
 	}
 	/* A line per player: the name in **text-soft**, the state at the right
 	 * in **text-dim**, as the hot panel's status lines */

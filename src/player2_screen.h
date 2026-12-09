@@ -15,10 +15,15 @@ typedef struct {
 	p2_state    st;
 	p2_link     link;
 	bool        starting;   /* the hotspot coming up, or about to (A's wait) */
+	bool        joining;    /* back from the hotspot, the Wi-Fi joining its network */
 	bool        closing;    /* the stop's wait */
 	unsigned    guests;
 	int         players;
 	const char *ssid, *pass, *qr, *url;
+	/* The Wi-Fi network the handheld has joined (its name, "" for none),
+	 * the game's PIN there, and the way Y takes (P2_NO_LINK: no Y) */
+	const char *net, *pin;
+	p2_link     other;
 } p2_view;
 
 /* What main.c uses of it; each is described where it is defined */

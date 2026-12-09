@@ -23,7 +23,8 @@ set -u
 OUT=${1:?usage: tools/shaderdemo-device.sh OUT_DIR}
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/.." && pwd)
-HOST=${PX2_HOST:-10.42.0.1}
+HOST=${PX2_HOST:-$("$HERE/cable-host" | head -n 1)}
+HOST=${HOST:-zyperos.local}
 KEY=${PX2_KEY:-$HOME/.ssh/zyperos_pixel2}
 LOCK=${PX2_LOCK:-/tmp/px2-lock}
 TEST_CARD_SECTORS=62333952

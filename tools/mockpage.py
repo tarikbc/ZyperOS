@@ -41,8 +41,10 @@ def main():
         svg = f.read()
     box = re.search(r'viewBox="([^"]+)"', svg).group(1)
     body = re.sub(r"^<svg[^>]*>|</svg>\s*$", "", svg.strip())
+    # his cells keep their crisp edges inside the symbol too
     symbol = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true">'
-              '<symbol id="zyper" viewBox="%s">%s</symbol></svg>' % (box, body))
+              '<symbol id="zyper" viewBox="%s"><g shape-rendering="crispEdges">%s</g></symbol></svg>'
+              % (box, body))
     page = page.replace("<!--ZYPER-->", symbol)
     left = [m for m in ('href="kit.css"', 'src="tokens.js"', 'src="kit.js"', 'src="sounds.js"',
                         'src="menu-music.js"', 'src="portal.js"', 'src="ideas.js"', "<!--ZYPER-->")

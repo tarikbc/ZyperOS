@@ -20,6 +20,13 @@ enum { STICK_LEFT, STICK_RIGHT, STICK_UP, STICK_DOWN, STICK_DIRS };
 
 #define STICK_ON_PCT  50   /* held from half the way */
 #define STICK_OFF_PCT 33   /* let go under a third */
+/* The axis a held direction is on stays the one while it is at least this
+ * share of the other, in percent: pushed exactly corner-ways, a stick does
+ * not flip between up and right */
+#define STICK_KEEP_PCT 80
+/* Diatom's stick as the d-pad in a game (its src/stick.h, stick_dpad_of)
+ * has these three as its own: tools/lstick-check.c holds them the same, so
+ * the stick moves a game as it moves these screens */
 
 typedef struct {
 	bool held[STICK_DIRS];

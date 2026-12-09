@@ -515,21 +515,29 @@
 &cpu0 {
 	operating-points-v2 = <&gkd_pixel2_cpu0_opp_table>;
 	cpu-supply = <&vdd_arm>;
+	zyperos,px30s-clocks = <&scmi_clk 0>;
+	zyperos,px30s-operating-points-v2 = <&px30s_cpu0_opp_table>;
 };
 
 &cpu1 {
 	operating-points-v2 = <&gkd_pixel2_cpu0_opp_table>;
 	cpu-supply = <&vdd_arm>;
+	zyperos,px30s-clocks = <&scmi_clk 0>;
+	zyperos,px30s-operating-points-v2 = <&px30s_cpu0_opp_table>;
 };
 
 &cpu2 {
 	operating-points-v2 = <&gkd_pixel2_cpu0_opp_table>;
 	cpu-supply = <&vdd_arm>;
+	zyperos,px30s-clocks = <&scmi_clk 0>;
+	zyperos,px30s-operating-points-v2 = <&px30s_cpu0_opp_table>;
 };
 
 &cpu3 {
 	operating-points-v2 = <&gkd_pixel2_cpu0_opp_table>;
 	cpu-supply = <&vdd_arm>;
+	zyperos,px30s-clocks = <&scmi_clk 0>;
+	zyperos,px30s-operating-points-v2 = <&px30s_cpu0_opp_table>;
 };
 
 &display_subsystem {
@@ -573,11 +581,23 @@
 		 * (simple_strtoul(val, NULL, 16)), and ROCKNIX's port wrote them
 		 * as decimal milliseconds, so 100, 120, 10 and 50 slept 256, 288,
 		 * 16 and 80 ms: 640 ms where 280 were meant, measured on the
-		 * device. They're written in hex below: 0x64, 0x78, 0xa, 0x32.
-		 * delays= is decimal (get_options) and unchanged.
+		 * device. They're written in hex below: 0x64, 0x78, 0xa (the 50
+		 * after DISPON is gone, see below). delays= is decimal
+		 * (get_options).
+		 */
+		/*
+		 * plastron: no wait after DISPON (29) and none after the
+		 * driver's own exit_sleep_mode (enable 0). The ST7701S
+		 * datasheet (V1.4) sets no time for DISPON (p.210), and its
+		 * second SLPOUT comes 120 ms after the table's own (11), with
+		 * the panel in Sleep Out already (p.201); mainline's
+		 * panel-sitronix-st7701.c waits after neither. The waits up to
+		 * SLPOUT stay: it may come only 120 ms after the reset ends
+		 * (p.55, note 7), which init 20 and D0's 100 make. The first
+		 * picture comes about 0.18 s sooner, measured on the device.
 		 */
 		panel_description =
-			"G size=68,121 delays=20,150,20,120,20 format=rgb888 lanes=2 flags=0xe03",
+			"G size=68,121 delays=20,150,20,0,20 format=rgb888 lanes=2 flags=0xe03",
 			"M clock=25000 horizontal=480,40,10,40 vertical=640,40,10,40 default=1",
 			"I seq=ff7701000013",
 			"I seq=ef08",
@@ -610,7 +630,7 @@
 			"I seq=e8000c wait=a",
 			"I seq=e80000",
 			"I seq=ff7701000000",
-			"I seq=29 wait=32";
+			"I seq=29";
 		backlight = <&backlight>;
 		vdd-supply = <&vcc_mipi_lcd0>;
 		iovcc-supply = <&vcc_mipi_lcd0>;
@@ -657,6 +677,13 @@
 	 */
 	operating-points-v2 = <&gkd_pixel2_gpu_opp_table>;
 	mali-supply = <&vdd_logic>;
+	/* On a PX30S (px30s-tables, the end of this file): the rate from
+	 * BL31 (scmi_clk_gpu), the CRU's gate held open as its "bus" clock,
+	 * so clk_disable_unused never closes it under a GPU no longer
+	 * clocked from the CRU */
+	zyperos,px30s-clocks = <&scmi_clk 1>, <&cru SCLK_GPU>;
+	zyperos,px30s-clock-names = "core", "bus";
+	zyperos,px30s-operating-points-v2 = <&px30s_gpu_opp_table>;
 	status = "okay";
 };
 
@@ -1103,6 +1130,121 @@
 
 		soc_slppin_slp: soc_slppin_slp {
 			rockchip,pins = <0 RK_PA4 1 &pcfg_pull_none>;
+		};
+	};
+};
+
+/*
+ * A PX30S's CPU and GPU, clocked as GKD's own firmware clocks them: its
+ * U-Boot (Rockchip's, arch/arm/mach-rockchip/px30/px30.c) moves a PX30S's
+ * CPU and GPU onto BL31's SCMI clocks and the PX30S tables, and leaves a
+ * PX30 or an RK3326 on the CRU's. Here the kernel makes the same choice
+ * (plastron's 9-px2-px30s-tables.patch): on a PX30S every
+ * "zyperos,px30s-<name>" property above replaces <name>. GKD's tree
+ * (rk3326s-gkd-pixel2.dtb, from the stock card) carries
+ * px30s-cpu0-opp-table and px30s-gpu-opp-table, copied here with their
+ * plain (L0, highest) voltages: at 1296 MHz the CPU runs at 1.10 V, where
+ * the RK3326 table above asks 1.35 V. This board's BL31 already has the
+ * two clocks: scmi_clk_cpu, id 0, and scmi_clk_gpu, id 1 (its rk_scmi
+ * clock table). The SMC id, the protocol and the shared memory are the
+ * stock tree's (and rk356x.dtsi's, the same 0x10f000); the stock tree has
+ * them on every chip, as here. The memory stays as every Pixel 2 has it
+ * (px30s_dmc_opp_table above). The GPU's steps take the PX30S table's top,
+ * 1.00 V, as their most: the stock table's single values made each step's
+ * most its target, and vdd_logic's floor (1.0 V while the CPU runs past
+ * 1008 MHz, logic-floor above) then found no voltage both allowed:
+ * "Restricting voltage, 1000000-950000uV", the GPU's step and the floor
+ * both refused.
+ */
+/ {
+	firmware {
+		scmi: scmi {
+			compatible = "arm,scmi-smc";
+			arm,smc-id = <0x82000010>;
+			shmem = <&scmi_shmem>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			scmi_clk: protocol@14 {
+				reg = <0x14>;
+				#clock-cells = <1>;
+			};
+		};
+	};
+
+	sram@10f000 {
+		compatible = "mmio-sram";
+		reg = <0x0 0x0010f000 0x0 0x100>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0x0 0x0 0x0010f000 0x100>;
+
+		scmi_shmem: sram@0 {
+			compatible = "arm,scmi-shmem";
+			reg = <0x0 0x100>;
+		};
+	};
+
+	px30s_cpu0_opp_table: px30s-cpu0-opp-table {
+		compatible = "operating-points-v2";
+		opp-shared;
+
+		opp-408000000 {
+			opp-hz = /bits/ 64 <408000000>;
+			opp-microvolt = <850000 850000 1150000>;
+			clock-latency-ns = <40000>;
+			opp-suspend;
+		};
+		opp-600000000 {
+			opp-hz = /bits/ 64 <600000000>;
+			opp-microvolt = <850000 850000 1150000>;
+			clock-latency-ns = <40000>;
+		};
+		opp-816000000 {
+			opp-hz = /bits/ 64 <816000000>;
+			opp-microvolt = <850000 850000 1150000>;
+			clock-latency-ns = <40000>;
+		};
+		opp-1008000000 {
+			opp-hz = /bits/ 64 <1008000000>;
+			opp-microvolt = <950000 950000 1150000>;
+			clock-latency-ns = <40000>;
+		};
+		opp-1200000000 {
+			opp-hz = /bits/ 64 <1200000000>;
+			opp-microvolt = <1050000 1050000 1150000>;
+			clock-latency-ns = <40000>;
+		};
+		opp-1248000000 {
+			opp-hz = /bits/ 64 <1248000000>;
+			opp-microvolt = <1075000 1075000 1150000>;
+			clock-latency-ns = <40000>;
+		};
+		opp-1296000000 {
+			opp-hz = /bits/ 64 <1296000000>;
+			opp-microvolt = <1100000 1100000 1150000>;
+			clock-latency-ns = <40000>;
+		};
+	};
+
+	px30s_gpu_opp_table: px30s-gpu-opp-table {
+		compatible = "operating-points-v2";
+
+		opp-200000000 {
+			opp-hz = /bits/ 64 <200000000>;
+			opp-microvolt = <950000 950000 1000000>;
+		};
+		opp-300000000 {
+			opp-hz = /bits/ 64 <300000000>;
+			opp-microvolt = <950000 950000 1000000>;
+		};
+		opp-400000000 {
+			opp-hz = /bits/ 64 <400000000>;
+			opp-microvolt = <950000 950000 1000000>;
+		};
+		opp-520000000 {
+			opp-hz = /bits/ 64 <520000000>;
+			opp-microvolt = <1000000 1000000 1000000>;
 		};
 	};
 };

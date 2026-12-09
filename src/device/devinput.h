@@ -56,10 +56,14 @@ typedef struct {
  * SDL's number for the d-pad's up, the four in a row. SDL numbers a pad's
  * buttons in the order of their codes, so where the d-pad starts is the
  * table's: after A to START (b0 to b9) on the Pixel 2, and after MENU and
- * the two front keys too on the Brick. guid NULL where none is known. */
+ * the two front keys too on the Brick. And SDL's number for the A cap, 0 or
+ * 1, by the same order: 0 where the A cap sends BTN_SOUTH (the Pixel 2, the
+ * Brick, the Smart Pro), 1 where it sends BTN_EAST (the R36S, its B cap
+ * BTN_SOUTH); B is the other of the two. guid NULL where none is known. */
 typedef struct {
 	const char *guid, *name, *crc;
 	int         dpad;
+	int         a;
 } dev_sdl_pad;
 
 /* A table's rows and their count, for dev_input's first two */

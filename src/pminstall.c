@@ -12,14 +12,14 @@
 static const struct { const char *word; pm_state st; } STATES[] = {
 	{ "checking", PM_CHECKING }, { "downloading", PM_DOWNLOADING },
 	{ "verifying", PM_VERIFYING }, { "unpacking", PM_UNPACKING },
-	{ "done", PM_DONE }, { "error", PM_ERROR },
+	{ "done", PM_DONE }, { "error", PM_ERROR }, { "reading", PM_READING },
 };
 
 static const struct { const char *word; pm_error err; } ERRORS[] = {
 	{ "network", PM_ERR_NETWORK }, { "download", PM_ERR_DOWNLOAD },
 	{ "checksum", PM_ERR_CHECKSUM }, { "space", PM_ERR_SPACE },
 	{ "unpack", PM_ERR_UNPACK }, { "release", PM_ERR_RELEASE },
-	{ "internal", PM_ERR_INTERNAL },
+	{ "internal", PM_ERR_INTERNAL }, { "archive", PM_ERR_ARCHIVE },
 };
 
 void pm_status_parse(const char *text, pm_status *out)
@@ -51,6 +51,8 @@ void pm_status_parse(const char *text, pm_status *out)
 				if (!strcmp(val, ERRORS[i].word)) out->error = ERRORS[i].err;
 		} else if (!strcmp(line, "kind")) {
 			out->reinstall = !strcmp(val, "reinstall");
+		} else if (!strcmp(line, "source")) {
+			out->card = !strcmp(val, "card");
 		} else if (!strcmp(line, "version")) {
 			snprintf(out->version, sizeof out->version, "%s", val);
 		} else if (!strcmp(line, "done")) {
@@ -103,10 +105,11 @@ static float frac(unsigned long long a, unsigned long long b)
 }
 
 /* Install, or Try Again: refused, with the reason where the bar goes, with
- * no way out to the internet */
+ * no way out to the internet and no PortMaster file on the card to install
+ * from instead */
 static void install_key(su_page *p, const pm_view *v, const char *label)
 {
-	if (!v->network)
+	if (!v->network && !v->offline)
 		snprintf(p->line, sizeof p->line, "%s", T(S_UPDATE_NEED_WIFI_DOWNLOAD));
 	else
 		key(p, "A", label, SUA_DOWNLOAD);
@@ -125,6 +128,7 @@ static void error_words(const pm_status *st, char *buf, size_t n)
 		snprintf(buf, n, T(S_PORTMASTER_ERR_SPACE), need);
 		break;
 	case PM_ERR_UNPACK:   snprintf(buf, n, "%s", T(S_PORTMASTER_ERR_UNPACK)); break;
+	case PM_ERR_ARCHIVE:  snprintf(buf, n, "%s", T(S_PORTMASTER_ERR_ARCHIVE)); break;
 	case PM_ERR_RELEASE:  snprintf(buf, n, "%s", T(S_PORTMASTER_ERR_RELEASE)); break;
 	default:              snprintf(buf, n, "%s", T(S_PORTMASTER_ERR_INTERNAL)); break;
 	}
@@ -206,14 +210,25 @@ void pm_page_build(const pm_view *v, su_page *p, char notes[PM_NOTES][120], int 
 		} else {
 			snprintf(p->sub, sizeof p->sub, "%s", T(S_PORTMASTER_FROM));
 		}
-		if (!v->network) p->line[0] = 0;
+		if (!v->network && !v->offline) p->line[0] = 0;
 		install_key(p, v, T(rep ? S_PORTMASTER_REINSTALL : S_PORTMASTER_INSTALL));
-		if (!p->line[0]) snprintf(p->line, sizeof p->line, "%s", T(S_PORTMASTER_FROM_GITHUB));
+		/* PortMaster's file on the card goes first, network or not
+		 * (pm-install.py takes it whenever it is there) */
+		if (!p->line[0])
+			snprintf(p->line, sizeof p->line, "%s",
+			         T(v->offline ? S_PORTMASTER_FROM_CARD : S_PORTMASTER_FROM_GITHUB));
 		break;
 	case PM_CHECKING:
-		snprintf(p->sub, sizeof p->sub, "%s", T(S_PORTMASTER_LOOKING));
+		/* From the file on the card nothing is looked for: it is opened */
+		if (v->st.card || v->offline) {
+			snprintf(p->sub, sizeof p->sub, "%s", T(S_PORTMASTER_FROM));
+			snprintf(p->line, sizeof p->line, "%s", T(S_PORTMASTER_FROM_CARD));
+		} else {
+			snprintf(p->sub, sizeof p->sub, "%s", T(S_PORTMASTER_LOOKING));
+		}
 		key(p, "B", T(S_UPDATE_BACK_GOES_ON), SUA_BACK);
 		return;
+	case PM_READING:
 	case PM_DOWNLOADING:
 	case PM_VERIFYING:
 	case PM_UNPACKING:
@@ -234,11 +249,13 @@ void pm_page_build(const pm_view *v, su_page *p, char notes[PM_NOTES][120], int 
 		p->bar = true;
 		if (s == PM_VERIFYING) {
 			p->frac = 1.0f;
-			snprintf(p->bar_left, sizeof p->bar_left, "%s", T(S_PORTMASTER_CHECKING));
+			snprintf(p->bar_left, sizeof p->bar_left, "%s",
+			         T(v->st.card ? S_PORTMASTER_CHECKING_FILE : S_PORTMASTER_CHECKING));
 		} else {
 			p->frac = frac(v->st.done, v->st.total);
 			snprintf(p->bar_left, sizeof p->bar_left, "%s",
-			         T(s == PM_UNPACKING ? S_PORTMASTER_UNPACKING : S_UPDATE_DOWNLOADING));
+			         T(s == PM_UNPACKING ? S_PORTMASTER_UNPACKING :
+			           s == PM_READING ? S_PORTMASTER_READING : S_UPDATE_DOWNLOADING));
 			if (v->st.total) of_size(v->st.done, v->st.total, p->bar_right, sizeof p->bar_right);
 		}
 		key(p, "B", T(S_UPDATE_BACK_GOES_ON), SUA_BACK);

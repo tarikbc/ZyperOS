@@ -95,7 +95,11 @@
  * And a slow load: STUBCORE_LOAD_MS=N spends N ms in retro_load_game, as a
  * Dreamcast's first start (about 1 s on a Pixel 2) or a Nintendo 64 game's
  * (1.2 s), so a game's loading picture can be asked for (test/loading.py);
- * STUBCORE_RESET_MS=N the same in retro_reset, for a resume's.
+ * STUBCORE_RESET_MS=N the same in retro_reset, for a resume's; and
+ * STUBCORE_LOAD_UNTIL=<file> and STUBCORE_RESET_UNTIL=<file> on in
+ * retro_load_game and retro_reset until the file is there, a start's and a
+ * resume's load as long as its check wants, its picture up meanwhile
+ * (tools/loadstate-check.py).
  *
  * Test fixture. Not part of Diatom's runtime.
  */
@@ -107,6 +111,7 @@
 #include <string.h>
 #include <math.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "libretro.h"
 
@@ -554,6 +559,12 @@ bool retro_load_game(const struct retro_game_info *game)
 		struct timespec ts = { ms / 1000, (ms % 1000) * 1000000L };
 
 		if (ms > 0) nanosleep(&ts, NULL);
+		e = getenv("STUBCORE_LOAD_UNTIL");
+		if (e && *e) {
+			const struct timespec turn = { 0, 10 * 1000000L };
+
+			while (access(e, F_OK) != 0) nanosleep(&turn, NULL);
+		}
 	}
 	{
 		const char *e = getenv("STUBCORE_INIT_LOG");
@@ -834,6 +845,12 @@ void retro_reset(void)
 	struct timespec ts = { ms / 1000, (ms % 1000) * 1000000L };
 
 	if (ms > 0) nanosleep(&ts, NULL);
+	e = getenv("STUBCORE_RESET_UNTIL");
+	if (e && *e) {
+		const struct timespec turn = { 0, 10 * 1000000L };
+
+		while (access(e, F_OK) != 0) nanosleep(&turn, NULL);
+	}
 	frame = 0;
 }
 /* Cheats, written down: STUBCORE_CHEAT_LOG=<file> gets "reset" for each

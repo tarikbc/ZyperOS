@@ -1,0 +1,36 @@
+# The TrimUI Brick's closed files (the Smart Pro's too, which runs the
+# Brick's system): what its image links to and never carries (ZyperOS's spec,
+# section 7: the player's own copy). The one list of them, which everything
+# reads: the packages pvr-ge8300 and xr829-firmware (the sums they check, the
+# links, and the image's lists in /usr/share/zyperos/closed, which
+# init.d/brick checks the card against at every start), make brick-fetch
+# (scripts/fetch-brick-inputs.sh), the ZyperOS Installer (its build.rs), and
+# System Update (ZyperOS's tools/update-pack.py, from the image's lists).
+# ZyperOS's make check-brick-closed holds them to it.
+#
+# A line a file: its package; its path in that package's folder (BRICK_GPU
+# or BRICK_XR829, mounted at /brick-gpu or /brick-xr829); its SHA-256; its
+# name on the card, in closed/ on the boot partition: the first 16 hex digits
+# of the SHA-256, a dash and the file's own name, so a file whose bytes change
+# gets a name of its own, and on a card with two system slots each system
+# finds its own bytes; and where it is published, which the installer, make
+# brick-fetch and System Update fetch it from.
+#
+# Imagination's PowerVR DDK 1.11@5516664 for the GE8300, and XRadio's XR829
+# firmware, as Creality's Sonic Pad SDK has them at 7f37a7f; but for the
+# XR829's Wi-Fi firmware itself, TrimUI's own (XR_C09.08.52.73, in
+# /lib/firmware of TrimUI's 1.1.1 for the Smart Pro), which TrimUI publishes
+# only inside its firmware image: Knulli's copy of it, at 7dabcbb.
+pvr-ge8300 lib64/libEGL.so 09aad21b26c0fefe35cc010739a46822e1722fc31091cd87a51cd7ef3c688ca3 09aad21b26c0fefe-libEGL.so https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/libs/libgpu/ge8300/fbdev/glibc/lib64/libEGL.so
+pvr-ge8300 lib64/libGLESv2.so 3208de84cd811c38fa39c25d5dd7ccaded377608a5e3fb08df2bae2972d72084 3208de84cd811c38-libGLESv2.so https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/libs/libgpu/ge8300/fbdev/glibc/lib64/libGLESv2.so
+pvr-ge8300 lib64/libGLES_CM.so f22bf493799f7302912dbb66b48a10b65d01641bd064ad4c870d4a786780b4ec f22bf493799f7302-libGLES_CM.so https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/libs/libgpu/ge8300/fbdev/glibc/lib64/libGLES_CM.so
+pvr-ge8300 lib64/libIMGegl.so cae9835bc514ef15b83a7c30ca0f989134110b6ccb45ba761e7d8962cd4b1251 cae9835bc514ef15-libIMGegl.so https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/libs/libgpu/ge8300/fbdev/glibc/lib64/libIMGegl.so
+pvr-ge8300 lib64/libsrv_um.so 7b21d0437d8ca00251595103bb5c1812b1a47ec8f7fd0b67776bc20889b755dc 7b21d0437d8ca002-libsrv_um.so https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/libs/libgpu/ge8300/fbdev/glibc/lib64/libsrv_um.so
+pvr-ge8300 lib64/libglslcompiler.so 4aeac50dcbbd8d8ce88e31f7f4159a497c1e322157a1ea982a51f8fb69316470 4aeac50dcbbd8d8c-libglslcompiler.so https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/libs/libgpu/ge8300/fbdev/glibc/lib64/libglslcompiler.so
+pvr-ge8300 lib64/libusc.so 1f3fc37aac597ec89132dda290418192c10a2f545e72fa7a8c8fb20ac9f4676b 1f3fc37aac597ec8-libusc.so https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/libs/libgpu/ge8300/fbdev/glibc/lib64/libusc.so
+pvr-ge8300 lib64/libpvrNULL_WSEGL.so 33cbe242f3f4b05e9e990444fc2f2dd037cf92ccbf8f63f47d8355c0218a9e1b 33cbe242f3f4b05e-libpvrNULL_WSEGL.so https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/libs/libgpu/ge8300/fbdev/glibc/lib64/libpvrNULL_WSEGL.so
+pvr-ge8300 lib64/firmware/rgx.fw.22.102.54.38 6f91fdeca61e40976ed37f078870b6b8ad57b329cd0d94e0ff56945611cb6f59 6f91fdeca61e4097-rgx.fw.22.102.54.38 https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/libs/libgpu/ge8300/fbdev/glibc/lib64/firmware/rgx.fw.22.102.54.38
+xr829-firmware boot_xr829.bin 4912ad59f8fcdadba8c10f2ace82f5dce3a4ac37d5e03e5cb814656ce53efff5 4912ad59f8fcdadb-boot_xr829.bin https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/firmware/linux-firmware/xr829/boot_xr829.bin
+xr829-firmware fw_xr829_bt.bin 6220399dda4204f5039de286ec92bc8792d10f278660634ce6abd815bb0ead99 6220399dda4204f5-fw_xr829_bt.bin https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/firmware/linux-firmware/xr829/fw_xr829_bt.bin
+xr829-firmware sdd_xr829.bin a504e3517d45b70404495c6a810fd04231a5d70143d9efac9ffd3de4caf14cdd a504e3517d45b704-sdd_xr829.bin https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/package/firmware/linux-firmware/xr829/sdd_xr829.bin
+xr829-firmware fw_xr829.bin f702cd028538830b8c197c90efd76f6de278a04caec8d626d6625d32ab0669e4 f702cd028538830b-fw_xr829.bin https://raw.githubusercontent.com/knulli-cfw/knulli-linux/7dabcbbfaa93512530e99a130e40ab1e4166987a/board/allwinner/a133/fsoverlay/lib/firmware/fw_xr829.bin

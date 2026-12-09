@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The pixel tape: see pixtape.h. The cells are worked out on the CPU once,
  * from the drawing's shapes sampled at each cell's middle, as the Pixel
- * Tapes lab draws them (~/Documents/ZyperOS/labs/tape-styles-pixel-lab.html). */
+ * Tapes lab draws them. */
 #include "pixtape.h"
 
 #include "cassette.h"
@@ -64,8 +64,8 @@ SDL_Rect pt_snap(const pt_grid *g, float x0, float y0, float x1, float y1)
 }
 
 /* Clear's label: a card along the top, its own thing on the see-through
- * shell (my brief on the Pixel Tapes lab: "we need a better way to present
- * the label and etc on this one"). Its foot no lower than the strip it
+ * shell (my note on the Pixel Tapes lab: a better way to show the label on
+ * this one). Its foot no lower than the strip it
  * was, at the hubs' tops; the reels' packs pass behind it. An outline cell
  * round it, its paper's dark rows at its foot and right, and its shadow on
  * what is under it; the song's row and the line under it inside, both

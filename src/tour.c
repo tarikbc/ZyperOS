@@ -118,8 +118,8 @@ static const step_def STEPS[TOUR_STEPS] = {
 	 * pops is the one a favorite gets. */
 	[TOUR_Y]       = { S_TOUR_Y_TITLE, S_TOUR_Y_LINE,
 	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_FACE, "Y", NO_TEXT, "Y", NULL, &LOOP_Y },
-	/* MENU's chords on every screen as its note (2026-11-22: "add to
-	 * tutorial"), as the shoulders ride on Move Around and Music; the
+	/* MENU's chords on every screen as its note (2026-11-22: in the
+	 * tutorial too), as the shoulders ride on Move Around and Music; the
 	 * handheld lights MENU alone, so it stays turned to MENU */
 	[TOUR_MENU]    = { S_TOUR_MENU_TITLE, S_TOUR_MENU_LINE,
 	                   NO_TEXT, S_TOUR_MENU_NOTE, NO_TEXT, TG_PILL, "MENU", NO_TEXT, "MENU", NULL,
@@ -985,7 +985,7 @@ static int missed(tour *t, tour_key k, uint32_t now)
 
 	/* On the Brick a volume key there is "That's volume. Try F1 or F2.",
 	 * the answer every other wrong press gets */
-	/* The right stick is moved, not pressed (pt-BR's "Moveu %s.", Tarik's
+	/* The right stick is moved, not pressed (pt-BR's "Moveu %s.", my
 	 * words): its own answer, with S_TOUR_WRONG's place. It reaches no
 	 * other: WRONG_FIRST is X's, HOLD_KEY the lock's button's, which a MENU
 	 * chord takes from the face keys, the shoulders and START (src/hotkeys.c
@@ -1030,7 +1030,7 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 	if (k < 0 || k >= TK_KEYS || t->over) return TOUR_QUIET;
 
 	/* Any press stops the languages going round, where they are (my
-	 * note: "until the user has any input") */
+	 * note: until the player presses anything) */
 	if (t->step == TOUR_LANG && !t->lang_touched) {
 		t->lang_pick = tour_lang_focus(t, now);
 		t->lang_touched = true;
@@ -1157,7 +1157,7 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 	/* Move Around's L1/R1, which its note names: they jump the little shelf
 	 * 3 cards as on the home (HOME_JUMP), as far as it has cards, the edge's
 	 * sound at its end, and are no wrong press; but no move, which LEFT and
-	 * RIGHT alone are (Tarik's call on the R36S test of 1.1.1-test.3) */
+	 * RIGHT alone are (my call on the R36S test of 1.1.1-test.3) */
 	if (t->step == TOUR_MOVE && (k == TK_L1 || k == TK_R1)) {
 		const float from = take_shelf(t, now);
 		int to = t->pos + (k == TK_L1 ? -3 : 3);
@@ -1194,14 +1194,20 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 	return landed(t, now);
 }
 
-int tour_buttons(tour *t, const bool pressed[IN_COUNT], uint32_t now, int sounds[IN_COUNT])
+int tour_buttons(tour *t, const bool pressed[IN_COUNT], const in_button *order, int n_order, uint32_t now,
+                 int sounds[IN_COUNT])
 {
-	int b, n = 0;
+	bool done[IN_COUNT] = { false };
+	int i, n = 0;
 
-	for (b = 0; b < IN_COUNT && !t->over; b++) {
+	/* The presses in the order they came, then any pressed with no place
+	 * in it, in the buttons' order */
+	for (i = 0; i < n_order + IN_COUNT && !t->over; i++) {
+		const int b = i < n_order ? (int)order[i] : i - n_order;
 		int snd;
 
-		if (b == IN_POWER || !pressed[b]) continue;
+		if (b < 0 || b >= IN_COUNT || b == IN_POWER || !pressed[b] || done[b]) continue;
+		done[b] = true;
 		snd = tour_press(t, tour_key_of((in_button)b), now);
 		if (snd != TOUR_QUIET) sounds[n++] = snd;
 	}

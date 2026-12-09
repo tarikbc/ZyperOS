@@ -61,8 +61,8 @@ bool snapshelf_moving(const snapshelf *s);
  * It must also look again when the card's media changed under the same
  * focus: a Box Art run from a shelf, or MENU > Scraper, can bring the very
  * game's snap while the shelf keeps its focus under the page (2026-11-14,
- * on the Pixel 2: "after i download a video from A4, and go back to the game
- * list, the video doesnt render automaticlaly"). A run says so with
+ * on the Pixel 2: a video downloaded from A4 did not play by itself back on
+ * the game list). A run says so with
  * snapshelf_media_changed; snapshelf_refocus compares where the file was
  * worked out with where the shelf is now, generation and all. Pure. */
 typedef struct {

@@ -513,106 +513,71 @@ void lock_panel(app *a, const mp4lock *l)
 
 static void np_next_name(char *next, size_t n);
 
+/* MP4 under the lock (src/menukeys_screen.h's mk_live): the one lock's loop
+ * draws Now Playing, or the video playing with its picture moving, under its
+ * scrim and panel. Locked by MP4's own keys (mp4_locked), or by MENU+L2 on
+ * any screen of MP4's with something loaded (mp4_live): the same picture
+ * either way, as the chord's lock had none and showed a blank page over a
+ * video that went on playing (1.1.1-rc.11). */
+static int g_live_sec = -1;              /* the second of the time last drawn */
+
+static void live_hold(bool locked)
+{
+	/* Under the lock nothing moves: a look's bars rest, and with no frame
+	 * of bars the daemon stops measuring (mp4c_bands_keep) */
+	npl_still(locked);
+	g_live_sec = -1;
+	if (locked) return;
+	mp4c_video_show(false);
+	mp4_input_reset();
+}
+
+/* A video playing keeps the screen lit: what it was locked to watch. Paused
+ * it is a still picture, and the screen goes dark as over music. */
+static bool live_poll(void)
+{
+	mp4_screen_poll();
+	return mp4c_video() && mp4c_playing();
+}
+
+/* Pictures are decoded only while somebody looks at them: none while the
+ * screen is dark */
+static bool live_changed(app *a, bool shown)
+{
+	bool video = mp4c_video(), fresh = false;
+
+	mp4c_video_show(video && shown);
+	if (video && shown) fresh = mp4v_update(a->r);
+	return fresh || (int)mp4c_now()->at != g_live_sec;
+}
+
+static void live_draw(app *a)
+{
+	const mu_now *mn = mp4c_now();
+	char next[128] = "";
+
+	if (mp4c_video()) {
+		np_draw_video(a, mn, 0, 1);
+	} else {
+		np_next_name(next, sizeof next);
+		np_draw_now(a, mn, next);
+	}
+	g_live_sec = (int)mn->at;
+}
+
+static const mk_live MP4_LIVE = { live_hold, live_poll, live_changed, live_draw, mp4_power };
+
+const mk_live *mp4_live(void)
+{
+	const mu_state st = mp4c_now()->state;
+
+	return mp4_up() && (st == MU_PLAYING || st == MU_PAUSED) ? &MP4_LIVE : NULL;
+}
+
 /* Locked, until SELECT and START are held, or Auto Off. See above. */
 void mp4_locked(app *a)
 {
-	mp4lock l = { 0 };
-	bool panel_was = true, dark = false;
-	unsigned shown_serial = 0;
-	int drawn_k = -1, drawn_sec = -1;
-	Uint32 osd_due = UINT32_MAX;            /* the volume bar's next look */
-
-	fprintf(stderr, "mp4: locked\n");
-	/* Under the lock nothing moves: a look's bars rest, and with no frame
-	 * of bars the daemon stops measuring (mp4c_bands_keep) */
-	npl_still(true);
-	/* Held as long as MENU > System > Hotkeys' Hold to Unlock says */
-	l.hold_ms = mk_now()->hold_ms;
-	mp4lock_engage(&l, plat_now_ms(), a->in.down[MP4_UNLOCK_A] && a->in.down[MP4_UNLOCK_B]);
-	plat_input_flush();
-	memset(&a->in, 0, sizeof a->in);
-	while (!want_quit && a->running) {
-		bool video, lit, awake, panel, fresh = false, vol = false;
-		const mu_now *mn;
-
-		mp4_screen_poll();
-		plat_input_poll(&a->in);
-		if (a->in.quit_requested) { a->running = false; break; }
-		/* Auto Off, once the music has stopped long enough: no button, so
-		 * the lock does not stand in its way. The light first, so the
-		 * power-off animation is seen. */
-		if (idle_due(a)) {
-			plat_backlight_dim(false);
-			plat_backlight(true, "mp4 lock auto off");
-			mp4_power(a);
-			break;
-		}
-		if (mp4lock_step(&l, plat_now_ms(), a->in.down, a->in.pressed)) break;
-		/* The volume keys, the two that get through (mp4lock_passes): the
-		 * same steps and the same bar as unlocked, repeating when held. */
-		if (levels_keys(&a->in, BOOST_FILL)) vol = true;
-		mn = mp4c_now();
-		video = mp4c_video();
-		lit = mp4lock_lit(&l);
-		awake = mp4lock_awake(&l);
-		/* The lock panel: over music whenever the screen is on, the volume
-		 * bar over it; over a video only as it locks and while the pair is
-		 * held, so a volume press brings the bar alone over the picture. */
-		panel = video ? lit : awake;
-		mp4c_video_show(video);
-		if (video) fresh = mp4v_update(a->r);
-
-		if (!video && !awake) {
-			/* Dark: nothing drawn, a present would be work for nobody. */
-			if (!dark) { plat_backlight(false, "mp4 lock dark"); dark = true; }
-			panel_was = false;
-			osd_due = UINT32_MAX;
-			SDL_Delay(30);
-			continue;
-		}
-		/* Drawn for a new picture, the ring moving, the light coming on, a
-		 * volume step or the bar moving, or a new second on the clock - not
-		 * every pass of a lit screen. */
-		if (fresh || vol || panel != panel_was || shown_serial == 0 ||
-		    (osd_due != UINT32_MAX && (int)(plat_now_ms() - osd_due) >= 0) ||
-		    (int)(mp4lock_progress(&l) * 100) != drawn_k || (int)(mn->at) != drawn_sec) {
-			char next[128] = "";
-
-			tick_theme(a);
-			if (video) {
-				np_draw_video(a, mn, 0, 1);
-			} else {
-				np_next_name(next, sizeof next);
-				np_draw_now(a, mn, next);
-			}
-			if (panel) {
-				ui_scrim(a->r, 0);
-				lock_panel(a, &l);
-			}
-			/* Asked after the draw, which retires a bar whose time is up. */
-			plat_draw_osd(a->r);
-			osd_due = plat_osd_until();
-			plat_present();
-			shown_serial++;
-			drawn_k = (int)(mp4lock_progress(&l) * 100);
-			drawn_sec = (int)mn->at;
-			/* The light after the frame, so it comes on to the lock screen
-			 * rather than to whatever the panel held last; and at the lowest
-			 * rung, since a press in a pocket or in the dark is what wakes
-			 * it (2026-11-09). Unlocking puts the level back. */
-			if (dark) { plat_backlight_dim(true); plat_backlight(true, "mp4 lock wake"); dark = false; }
-		}
-		panel_was = panel;
-		SDL_Delay(video || awake ? 8 : 30);
-	}
-	mp4c_video_show(false);
-	npl_still(false);
-	plat_backlight_dim(false);
-	plat_backlight(true, "mp4 unlock");
-	fprintf(stderr, "mp4: unlocked\n");
-	plat_input_flush();
-	memset(&a->in, 0, sizeof a->in);
-	mp4_input_reset();
+	mk_lock_live(a, &MP4_LIVE);
 }
 
 /* MENU, from any MP4 screen: MP4's own menu, the one its shelf has always
@@ -702,9 +667,9 @@ static void np_next_name(char *next, size_t n)
  *                 them, or hides them at once
  *   the header    goes and comes with the controls, at the same pace, and
  *                 the ground around the picture goes to pure black with it
- *                 (2026-11-18: "when the footer times out and disappears
- *                 while video is playing, the top bar should too, and the
- *                 background should go pitch black"): hidden, there is
+ *                 (2026-11-18: when the footer times out while a video
+ *                 plays, the top bar goes with it and the ground goes
+ *                 pitch black): hidden, there is
  *                 the picture and black, as a TV's player has it. A title
  *                 wider than the header's row slides there, as a long name
  *                 does everywhere (ui_text_marquee), from its start each
@@ -712,8 +677,8 @@ static void np_next_name(char *next, size_t n)
  *   full screen   with the surround gone, the picture grows to the whole
  *                 screen, its shape kept, black only where its shape is not
  *                 the screen's: a 4:3 film fills the Pixel 2 (2026-11-19:
- *                 "if we could make the video go full size when the
- *                 surround collapses that's better"). Over turn, after the
+ *                 the video at full size once the surround is
+ *                 gone). Over turn, after the
  *                 surround has gone; back to its box over quick, before
  *                 the surround comes back, so the header never stands over
  *                 the picture. A 16:9 film is the same size either way (its
@@ -1135,7 +1100,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 		/* The mode, on music; on a book, which plays in order whatever the
 		 * mode says, its speed; on a video, Repeat: Off, One, All and round,
 		 * as MP4's MENU > Repeat turns it, kept, its mark beside the time as
-		 * the controls come up (2026-11-19: "Make the y button change it") */
+		 * the controls come up (2026-11-19: Y changes it) */
 		if (a->in.pressed[IN_Y]) {
 			uisound_play(DS_SOUND_ACCEPT);
 			if (video)                 video_cycle_repeat();

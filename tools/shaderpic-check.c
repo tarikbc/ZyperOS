@@ -33,7 +33,7 @@ static int failures;
 
 int main(void)
 {
-	static const int panel[2][2] = { { 640, 480 }, { 1024, 768 } };
+	static const int panel[][2] = { { 640, 480 }, { 1024, 768 }, { 1280, 720 } };
 	SDL_Surface *win;
 	SDL_Renderer *r;
 	int n = 0;
@@ -45,7 +45,7 @@ int main(void)
 	r = win ? SDL_CreateSoftwareRenderer(win) : NULL;
 	if (!r) { printf("  FAIL: no renderer: %s\n", SDL_GetError()); return 1; }
 	P_ROOT = ".";
-	for (int p = 0; p < 2; p++)
+	for (int p = 0; p < (int)(sizeof panel / sizeof panel[0]); p++)
 		for (int k = 0; k < SHADER_COUNT; k++)
 			for (int st = STRENGTH_MIN; st <= 100; st += STRENGTH_STEP) {
 				SDL_Texture *t = shader_demo_texture(r, k, st, panel[p][0], panel[p][1]);

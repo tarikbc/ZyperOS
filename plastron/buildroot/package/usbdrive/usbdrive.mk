@@ -25,11 +25,18 @@ USBDRIVE_DEVICE_FLAGS =
 USBDRIVE_PANEL = panel.c
 USBDRIVE_PANEL_LIBS = $$($(PKG_CONFIG_HOST_BINARY) --cflags --libs libdrm)
 endif
+# A handheld whose board has its own facts (board/<id>/usbdrive.h, which
+# src/device.h reads in place of the Pixel 2's): the R36S's. Outside this
+# folder, so plastron's build.sh is told to watch it too, and builds usbdrive
+# again when it changes
+USBDRIVE_FACTS = $(wildcard $(BR2_EXTERNAL_PX2_PATH)/board/$(ZYDEV_ID)/usbdrive.h)
+USBDRIVE_DEVICE_FLAGS += $(if $(USBDRIVE_FACTS),-DUSBDRIVE_FACTS='"$(USBDRIVE_FACTS)"')
+USBDRIVE_PLASTRON_INPUTS = $(USBDRIVE_FACTS)
 
 define USBDRIVE_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) -Wall -Wextra $(USBDRIVE_DEVICE_FLAGS) \
 		-o $(@D)/usbdrive $(@D)/usbdrive.c $(@D)/drive.c $(@D)/drivestat.c \
-		$(@D)/atlas.c $(@D)/$(USBDRIVE_PANEL) \
+		$(@D)/atlas.c $(@D)/cfgaside.c $(@D)/hostport.c $(@D)/$(USBDRIVE_PANEL) \
 		$(USBDRIVE_PANEL_LIBS)
 endef
 

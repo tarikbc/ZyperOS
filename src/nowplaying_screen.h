@@ -6,6 +6,7 @@
  * lock screen, and the video view. The screens are src/nowplaying_screen.c;
  * the player is src/mp4c.c, the lock's rule src/mp4lock.c. */
 #include "app.h"
+#include "menukeys_screen.h"
 #include "mp4lock.h"
 #include "mp4c.h"
 #include "platform.h"
@@ -39,9 +40,16 @@ bool mp4_select(void);
 bool mp4_start(void);    /* START alone, let go: the screen turns (11.67) */
 void mp4_input_reset(void);
 bool mp4_keys(app *a);
-/* The lock screen: its panel, and the screen until it is let go */
+/* The lock screen: its panel, and MP4's own keys' lock until it is let go
+ * (src/menukeys_screen.h's one lock, over MP4's live picture) */
 void lock_panel(app *a, const mp4lock *l);
 void mp4_locked(app *a);
+/* Whether MP4's screens are up (src/mp4_screen.c's mp4_shelf_screen and
+ * everything over it); and MP4's picture for the lock while they are and
+ * something is loaded, playing or paused (what SELECT opens Now Playing
+ * on), else NULL: MENU+L2 there locks over it, live */
+bool mp4_up(void);
+const mk_live *mp4_live(void);
 /* MP4's menu, from Now Playing and the shelf */
 mp4_exit mp4_menu(app *a);
 

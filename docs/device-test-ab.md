@@ -39,7 +39,7 @@ partition after root B, and the real start times.
 
 | # | Do | Expect |
 |---|---|---|
-| 1 | Fresh install of the image with the ZyperOS Installer (card in the Mac's reader) | The installer writes it and reads it back |
+| 1 | **Erase and install** the image with the ZyperOS Installer (card in the Mac's reader) | The installer writes it and reads it back |
 | 2 | First boot | Boots; `cat /proc/cmdline` has `zyperos.slot=a zyperos.trial=0`; `/proc/partitions` has p1 64 MB, p2 512 MB, p4 512 MB, and p3 (games) over the rest; `sfdisk -d /dev/mmcblk0` shows p2 at 163840, p4 at 1212416, and p3 starting after p4 ends (sector 2260992 or later) |
 | 3 | `mount /dev/mmcblk0p1 /mnt && cat /mnt/bootstate.txt; ls /mnt/a; umount /mnt` | `slot=a trial=0 try=0 fell=- a=<version> b=-`; `/a` has `Image` and the DTB; no `/b` |
 | 4 | Boot time | `boot: first frame` in the launcher's log within ~100 ms of today's main image (boot.scr reads one small file more and writes nothing on a normal start) |

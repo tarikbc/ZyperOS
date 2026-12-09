@@ -74,7 +74,7 @@ export const POWER_MS = { off: B, on: 12 * B - 2000, back: 12 * B };
 export const SCENES: Scene[] = [
   { id: "open", bars: 3, pose: "main", enter: "whip", screen: [{ take: "fast-shelf", from: 3400, to: "fill", rate: 1.2 }],
     label: "Your whole retro library.", sub: "Fast, light firmware for the GKD Pixel 2", labelAt: 1 },
-  // ZyperOS on in about 2 s against stock firmware's 30 to 40 (Tarik's own timing)
+  // ZyperOS on in about 2 s against stock firmware's 30 to 40 (my own timing)
   { id: "boot", bars: 4, pose: "split", enter: "whip",
     screen: [{ gap: 300 }, { video: "boot/zyperos-fly.mp4", from: 0, to: 2000 }, { take: "home", from: 150, to: "fill" }],
     label: "On in 2 seconds", sub: "Stock firmware: 30 to 40" },

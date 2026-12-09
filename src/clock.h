@@ -18,8 +18,8 @@
 #include "menu.h"
 
 /* The screen's rows that change the time, in order. Time Zone comes before
- * them (2026-11-06: "in date/time settings, timezone should come
- * first": the zone is set once, and moves every field's value) and is not a
+ * them (2026-11-06: in Date & Time the time zone comes
+ * first: the zone is set once, and moves every field's value) and is not a
  * field of the time. */
 typedef enum {
 	CLK_YEAR, CLK_MONTH, CLK_DAY, CLK_HOUR, CLK_MINUTE, CLK_FIELDS
@@ -126,8 +126,8 @@ typedef struct {
 } clock_zone_change;
 clock_zone_change clock_zone_choose(const char *id, bool autoz, int choice);
 
-/* The list A on the Time Zone row opens (2026-11-14: "when clicking on the
- * time zone row, i should see a list of all the options"): Auto first, as
+/* The list A on the Time Zone row opens (2026-11-14: A on the
+ * Time Zone row lists every choice): Auto first, as
  * clock_zone_value says it ("Auto (Sao Paulo)" once it has found a zone),
  * then every zone of the list, west to east. Into `rows`, with no values,
  * Auto's words in `auto_buf`; how many, at most `max` (CLOCK_ZONE_LIST_MAX

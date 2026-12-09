@@ -5,7 +5,9 @@
 # the Brick's but for those lines, so a change to the Brick's is the Smart
 # Pro's too, and its boot loader's memory values are the ones TrimUI's boot0
 # carries for it (the device-modular spec's appendix, "the Smart Pro's
-# firmware"), which nothing on this Mac can try.
+# firmware"), where its scan of the DX delays starts (patch 0002), which
+# nothing on this Mac can try; the scan runs once per unit and its result is
+# kept on the card (patch 0003, check-smartpro-dxrec).
 set -u
 cd "$(dirname "$0")/.."
 B=plastron/buildroot
@@ -18,8 +20,8 @@ trap 'rm -rf "$T"' EXIT
 # Lines that are not comments or blank
 lines() { grep -v '^[[:space:]]*#' "$1" | grep -v '^[[:space:]]*$'; }
 
-# 1. Buildroot: the Brick's, with its own device, name, post-script argument
-# and boot pictures (its panel's 1280x720)
+# 1. Buildroot: the Brick's, with its own device, name, post-script argument,
+# boot pictures (its panel's 1280x720) and overlay after the Brick's
 lines $B/configs/brick_defconfig |
 	sed -e 's/^BR2_TARGET_GENERIC_HOSTNAME="brick"$/BR2_TARGET_GENERIC_HOSTNAME="smartpro"/' \
 	    -e 's/^BR2_TARGET_GENERIC_ISSUE="brick"$/BR2_TARGET_GENERIC_ISSUE="smartpro"/' \
@@ -28,10 +30,11 @@ lines $B/configs/brick_defconfig |
 	    -e 's/^BR2_PACKAGE_SPLASH_FRAMES_LIGHT="frames-brick-light.bin"$/BR2_PACKAGE_SPLASH_FRAMES_LIGHT=""/' \
 	    -e 's/^BR2_PACKAGE_SPLASH_SLOW="brick"$/BR2_PACKAGE_SPLASH_PICTURES="smartpro"\nBR2_PACKAGE_SPLASH_SLOW="smartpro"/' \
 	    -e 's#^\(BR2_ROOTFS_POST_BUILD_SCRIPT=.*/board/brick/post-build.sh"\)$#\1\nBR2_ROOTFS_POST_SCRIPT_ARGS="smartpro"#' \
+	    -e 's#^\(BR2_ROOTFS_OVERLAY=".*/board/brick/rootfs-overlay\)"$#\1 $(BR2_EXTERNAL_PX2_PATH)/board/smartpro/rootfs-overlay"#' \
 	> "$T/want"
 lines $B/configs/smartpro_defconfig > "$T/have"
 if cmp -s "$T/want" "$T/have"; then
-	ok "smartpro_defconfig is brick_defconfig with its own device, name, post-script argument and boot pictures"
+	ok "smartpro_defconfig is brick_defconfig with its own device, name, post-script argument, boot pictures and overlay"
 else
 	bad "smartpro_defconfig is not brick_defconfig with its own lines:"; diff "$T/want" "$T/have" | sed 's/^/       /'
 fi
@@ -72,6 +75,17 @@ grep -q 'a/smartpro.dtb' "$P" && ! grep -q 'a/brick.dtb' "$P" &&
 	ok "the boot loader: the memory values boot0 leaves, DCDC3 at 1.1 V, smartpro.dtb in its fallback" ||
 	bad "the boot loader's fallback does not load smartpro.dtb"
 
+# 4a. A charger plugged into a Smart Pro that is off starts it on the
+# charging screen, as on the Brick (board/brick's u-boot patch 0012): its
+# defconfig asks for it, and the committed SPL has it, the instruction that
+# makes the mark's top half (movz #0x5a43, lsl 16, which the Brick's SPL has
+# too) in its first 64 KiB, as little-endian words
+spl_mark() { od -An -tx4 -v -N 65536 "$1" | tr -s ' ' '\n' | grep -c '^[5d]2ab48[67][0-9a-f]$'; }
+grep -qx '+CONFIG_TRIMUI_CHARGER_STARTS=y' "$P" && [ "$(spl_mark $B/board/brick/bootloader/u-boot-sunxi-with-spl.bin)" -ge 1 ] &&
+	[ "$(spl_mark $B/board/smartpro/bootloader/u-boot-sunxi-with-spl.bin)" -ge 1 ] &&
+	ok "the boot loader: a charger starts it, as the Brick's (TRIMUI_CHARGER_STARTS, in the committed SPL)" ||
+	bad "the Smart Pro's boot loader does not let a charger start it (TRIMUI_CHARGER_STARTS), or its SPL is built without it"
+
 # 5. Its start: sppad, never brick-pad, on a Smart Pro
 I=$B/board/brick/rootfs-overlay/etc/init.d/brick
 awk '/device smartpro/,/^\telse$/' "$I" > "$T/sp"
@@ -92,11 +106,114 @@ ledc $B/board/brick/dts/sun50iw10p1-trimui-brick.dts | grep -q 'led_power_gpio =
 	ok "the device tree: no led_power_gpio, PD11 left to the start script as in TrimUI's" ||
 	bad "the Smart Pro's device tree gives PD11 (GPIO 107, the pads' 5 V) to the LED driver, or the Brick's ledc moved"
 
+# 5b. Its LEDs for the gauge (MENU > Side Lights, L2+R2): its own board file
+# over the Brick's, its own card folder, its 23 LEDs as four lights, the
+# centre light at the bottom (moroboshi69's Hardware Check walk), and the
+# kernel's level limit kept, TrimUI's 60
+G=$B/board/smartpro/rootfs-overlay/etc/default/gauge
+grep -qx 'MODE=/mnt/SDCARD/.userdata/smartpro/side-lights' "$G" && grep -qx 'FRAME=/sys/class/led/frame' "$G" &&
+	grep -qx 'FRAME_LEDS=23' "$G" && grep -qx 'FRAME_LIGHTS="0 1-4,12-15 5-8,16-19 9-11,20-22"' "$G" &&
+	grep -qx 'BATTERY=/sys/class/power_supply/axp2202-battery/capacity' "$G" &&
+	ok "the gauge's board file: its own folder, its 23 LEDs as four lights, the centre one at the bottom" ||
+	bad "board/smartpro's etc/default/gauge does not name its folder, the frame and its four lights"
+ledc "$DT" | grep -q 'led_max_level = <0x3c>;' &&
+	ok "the device tree: the LEDs held to 60, TrimUI's limit" ||
+	bad "the Smart Pro's device tree does not hold its LEDs to 60 (led_max_level)"
+
 # 6. Its part of the card script: the Brick's, which takes its folder from the
 # system's device line (tools/launch-start-check.sh runs it as the Smart Pro)
 cmp -s sd/brick/device.sh sd/smartpro/device.sh && grep -q '^smartpro) DEVICE_ID=smartpro ;;$' sd/brick/device.sh &&
 	ok "the card script's device.sh is the Brick's, with the Smart Pro's own folder" ||
 	bad "sd/smartpro/device.sh is not the Brick's, or the Brick's does not know the Smart Pro"
+
+# 6a. The ports' part of the system, as the Brick's: the same fragments over
+# its defconfig (plastron's scripts/build.sh merges them), for the ports the
+# card script runs on it (HAS_PORTS, the Brick's device.sh)
+frags() { sed -n 's/^FRAGMENTS=//p' "$1"; }
+[ -n "$(frags $B/board/brick/brick.flavor)" ] &&
+	[ "$(frags $B/board/smartpro/smartpro.flavor)" = "$(frags $B/board/brick/brick.flavor)" ] &&
+	ok "its flavor merges the Brick's fragments, the ports' part with them" ||
+	bad "smartpro.flavor's FRAGMENTS are not brick.flavor's ($(frags $B/board/smartpro/smartpro.flavor))"
+
+# 7. Its DX delays found on each unit (patch 0002 after 0001, the Smart
+# Pro's defconfig turning it on, the clock never lowered), once per unit and
+# kept on the card (patch 0003), the committed boot loader built with both,
+# and the values U-Boot puts in /dram logged by the start script
+S=$B/board/smartpro/u-boot/patches/0002-a133-dram-dx-scan.patch
+if [ -f "$S" ] && [ "$(ls $B/board/smartpro/u-boot/patches/)" = "$(printf '0001-trimui-smartpro-board.patch\n0002-a133-dram-dx-scan.patch\n0003-a133-dram-dx-record.patch')" ] &&
+	grep -qx '+CONFIG_DRAM_SUNXI_A133_DX_SCAN=y' "$S" && ! grep -q 'FALLBACK_CLK' "$S" &&
+	grep -q '^+static u32 mctl_dx_sweep' "$S" && grep -q '^+		r = sunxi_dram_a133_ft_fixup(blob);' "$S"; then
+	ok "the boot loader: patch 0002 scans the DX delays per unit and puts them in /dram"
+else
+	bad "the boot loader's patches are not 0001, 0002 and 0003, or 0002 does not scan the DX delays on the Smart Pro"
+fi
+grep -aq 'DX scan %s:' $B/board/smartpro/bootloader/u-boot-sunxi-with-spl.bin &&
+	grep -aq 'the DX delays do not read back' $B/board/smartpro/bootloader/u-boot-sunxi-with-spl.bin &&
+	ok "the committed boot loader is built with the DX scan" ||
+	bad "the committed boot loader has no DX scan: make smartpro-bootloader"
+grep -aq 'no saved DX delays, %s' $B/board/smartpro/bootloader/u-boot-sunxi-with-spl.bin &&
+	grep -aq 'saved to sector %d' $B/board/smartpro/bootloader/u-boot-sunxi-with-spl.bin &&
+	ok "the committed boot loader keeps the DX delays on the card" ||
+	bad "the committed boot loader scans at every start, no DX record: make smartpro-bootloader"
+mkdir -p "$T/dram"
+printf '\000\000\003\030' > "$T/dram/dram_clk"
+printf '\041\033\025\036' > "$T/dram/dram_tpr11"
+printf '\024\024\023\022' > "$T/dram/dram_tpr12"
+got=$(BRICK_INIT_TEST=1; . "$I"; dram_values "$T/dram"; dram_values "$T/none")
+[ "$got" = "792 MHz, dram_tpr11 0x211b151e, dram_tpr12 0x14141312" ] &&
+	ok "the start script logs /dram's clock and DX delays, and nothing without them" ||
+	bad "the start script's dram_values says \"$got\""
+
+# 8. The halves' serial ports in its device tree, where sppad reads them
+# (tools/sppad.c: the right half on /dev/ttyS3, the left on /dev/ttyS4):
+# uart3 and uart4 on, and their serial3 and serial4 aliases, without which
+# Allwinner's driver fails their probe and the ports never appear (the
+# Brick's tree has neither: its buttons are GPIOs)
+DT=$B/board/smartpro/dts/sun50iw10p1-trimui-smartpro.dts
+uarts=0
+for u in 3:05000c00 4:05001000; do
+	n=${u%%:*} base=${u#*:}
+	grep -q "^		serial$n = \"/soc@03000000/uart@$base\\\\0" "$DT" &&
+		awk -v h="uart$n: uart@$base {" 'index($0, h) { on = 1 } on && /status = "okay";/ { ok = 1 } on && /^\t\t};/ { exit } END { exit !ok }' "$DT" &&
+		grep -q "\"/dev/ttyS$n\"" tools/sppad.c && uarts=$((uarts + 1))
+done
+[ "$uarts" = 2 ] && ok "the device tree: uart3 and uart4 on, aliased serial3 and serial4, the ports sppad reads" ||
+	bad "the device tree lacks uart3 or uart4 (on, with its serialN alias) for sppad's ports"
+
+# 9. The G2D that turns fb0, there before the display driver needs it. The
+# tree turns the 1280x720 framebuffer onto the 720x1280 panel
+# (disp_rotation_used 1), so the display driver's fb_init asks the G2D for
+# the turn (fb_g2d_rot_create, g2d_open), and g2d_open takes a mutex that
+# only g2d_probe sets up: without the G2D's node, or with the G2D's
+# module_init after drivers/video's in the link order, the kernel stops
+# there, at "no boot_fb0", before userspace (the RAM-log card's 21 starts;
+# start.1 and start.2, built from a main without either, stayed dark). So: the turn's
+# kernel options in smartpro_defconfig (patch 0001), TrimUI's G2D node on,
+# and a patch of the Smart Pro's that makes g2d_module_init a
+# subsys_initcall on the A133 (CONFIG_ARCH_SUN50IW10P1)
+K=$B/board/smartpro/linux/patches
+disp() { awk 'index($0, "disp: disp@06000000 {") { on = 1 } on { print } on && /^\t\t};/ { exit }' "$1"; }
+g2d() { awk 'index($0, "g2d: g2d@06480000 {") { on = 1 } on { print } on && /^\t\t};/ { exit }' "$1"; }
+disp "$DT" | grep -q 'disp_rotation_used = <0x01>;' && disp "$DT" | grep -q 'degree0 = <0x03>;' &&
+	grep -qx '+CONFIG_SUNXI_G2D=y' $K/0001-*.patch && grep -qx '+CONFIG_SUNXI_G2D_ROTATE=y' $K/0001-*.patch &&
+	grep -qx '+CONFIG_SUNXI_DISP2_FB_HW_ROTATION_SUPPORT=y' $K/0001-*.patch &&
+	ok "the device tree turns fb0 with the G2D, and smartpro_defconfig has the G2D and the turn" ||
+	bad "the device tree does not turn fb0 (disp_rotation_used 1, degree0 3), or smartpro_defconfig lacks the G2D or the turn"
+g2d "$DT" > "$T/g2d"
+n=0
+for p in 'compatible = "allwinner,sunxi-g2d";' 'reg = <0x00 0x6480000 0x00 0x3ffff>;' 'interrupts = <0x00 0x5b 0x04>;' \
+	'clocks = <&clk_g2d>;' 'iommus = <&mmu_aw 0x05 0x01>;' 'status = "okay";'; do
+	grep -qF "$p" "$T/g2d" && n=$((n + 1))
+done
+[ "$n" = 6 ] && ok "the device tree: the G2D's node on, TrimUI's (0x06480000, IRQ 91, its clock, IOMMU master 5)" ||
+	bad "the device tree has no G2D node on (g2d@06480000, TrimUI's): fb_init's turn waits on a G2D that never probed"
+# The patch: a hunk of drivers/char/sunxi_g2d/g2d_driver.c whose new lines
+# put the A133 beside the A40i on subsys_initcall
+awk '/^\+\+\+ b\/drivers\/char\/sunxi_g2d\/g2d_driver\.c/ { on = 1; next } /^\+\+\+ / { on = 0 }
+	on && /^\+#if .*defined\(CONFIG_ARCH_SUN50IW10P1\)/ { a = 1; next }
+	on && a && /^ subsys_initcall\(g2d_module_init\);$/ { ok = 1 } { a = 0 } END { exit !ok }' $K/*.patch &&
+	ok "the kernel: the G2D probes before the display driver (g2d_module_init a subsys_initcall on the A133)" ||
+	bad "no Smart Pro kernel patch makes g2d_module_init a subsys_initcall on the A133: the display driver's fb_init runs first and stops"
 
 echo "smartpro-board: $fails failed"
 [ "$fails" = 0 ]

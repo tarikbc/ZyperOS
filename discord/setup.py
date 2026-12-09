@@ -25,12 +25,15 @@ VIEW, SEND, SEND_THREADS, CREATE_PUBLIC_THREADS, ADD_REACTIONS = 1 << 10, 1 << 1
 
 SITE, REPO = "https://zyperos.com", "https://github.com/tarikbc/ZyperOS"
 
-ROLES = [  # name, color
-    ("Developer", 0xBEF23C),
-    ("Tester", 0x5BC0EB),
-    ("Translator", 0xF4A261),
-    ("Pixel 2 owner", 0x969998),
+ROLES = [  # name, color, mentionable (by everyone; moderators can mention any role)
+    ("Developer", 0xBEF23C, True),
+    ("Tester", 0x5BC0EB, True),
+    ("GKD Pixel 2", 0x969998, False),
+    ("TrimUI Brick", 0x969998, False),
+    ("TrimUI Smart Pro", 0x969998, False),
+    ("R36S", 0x969998, False),
 ]
+RENAMED_ROLES = {"Pixel 2 owner": "GKD Pixel 2"}  # old name -> new, members kept
 
 # category -> [(name, type, topic, options)]; options: ro (read-only), tags (forum), staff (hidden)
 PLAN = [
@@ -41,23 +44,26 @@ PLAN = [
         ("releases", NEWS, "Every new ZyperOS release, with its notes and downloads", {"ro": True}),
     ]),
     ("Community", [
-        ("general", TEXT, "Talk about ZyperOS and the GKD Pixel 2", {}),
-        ("what-are-you-playing", TEXT, "What's on your Pixel 2 this week?", {}),
-        ("show-your-setup", TEXT, "Screenshots, shelves, themes and your Pixel 2 setups", {}),
-        ("music-and-media", TEXT, "MP4, menu music, audiobooks and video clips on the Pixel 2", {}),
+        ("general", TEXT, "Talk about ZyperOS and your handhelds, and ask your questions", {}),
+        ("what-are-you-playing", TEXT, "What are you playing this week, and on which handheld?", {}),
+        ("show-your-setup", TEXT, "Screenshots, shelves, themes and your handheld setups", {}),
+        ("share-your-pet", TEXT, "Photos and videos of your pets", {}),
+        ("music-and-media", TEXT, "MP4, menu music, audiobooks and video clips on your handheld", {}),
         ("off-topic", TEXT, "Anything else, kindly", {}),
     ]),
     ("Help", [
-        ("help", FORUM, "One post per question. Say your ZyperOS version (MENU > About) and what you tried.",
-         {"tags": ["Install", "Games and BIOS", "Wi-Fi and transfer", "PortMaster", "Update", "Solved"]}),
-        ("bug-reports", FORUM, "One post per bug: your ZyperOS version, the system or game, the steps, and what happened.",
+        ("bug-reports", FORUM, "One post per bug: your handheld and ZyperOS version, the system or game, the steps, and what happened.",
          {"tags": ["Launcher", "Emulator", "Port", "File Transfer", "Update", "Fixed"]}),
         ("ideas", FORUM, "Ideas and requests for ZyperOS. One idea per post, and react to the ones you want.",
          {"tags": ["Idea", "Planned", "Done"]}),
     ]),
-    ("Development", [
-        ("dev-general", TEXT, "Building ZyperOS: code, the simulator, plastron and Diatom. " + REPO, {}),
-        ("translations", TEXT, "ZyperOS in eight languages, and more to come", {}),
+    ("Development", [  # a handheld's test builds go in its channel; the Pixel 2's in dev-general
+        ("dev-general", TEXT, "Building ZyperOS: code, the simulator, plastron and Diatom, and the GKD Pixel 2's test builds. " + REPO, {}),
+        ("dev-trimui-brick", TEXT, "The TrimUI Brick: test builds, logs and what works on it", {}),
+        ("dev-r36s", TEXT, "The R36S: test builds, logs and what works on it", {}),
+        ("dev-trimui-smart-pro", TEXT, "The TrimUI Smart Pro: test builds, logs and what works on it", {}),
+        ("dev-rgxx", TEXT, "Anbernic's RG handhelds: work on ZyperOS for them, builds and logs", {}),
+        ("dev-rk3326-clones", TEXT, "R36S clones and other RK3326 handhelds: work on ZyperOS for them, builds and logs", {}),
     ]),
     ("Hangout", [
         ("Hangout", VOICE, None, {}),
@@ -70,27 +76,29 @@ PLAN = [
 
 WELCOME = f"""**Welcome to the ZyperOS community!**
 
-ZyperOS is a free and open source firmware for the GKD Pixel 2. It's on in about 2 seconds, puts you back in your game after you turn it off, and keeps every system working the same way. It's named after my dog Zyper, who you'll meet on the first start.
+ZyperOS is a free and open source OS for retro handhelds: the GKD Pixel 2, the TrimUI Brick, the TrimUI Smart Pro and the R36S. It starts fast, puts you back in your game after you turn it off, and keeps every system working the same way on each handheld. It's named after my dog Zyper, who you'll meet on the first start.
 
 **Get it:** {SITE}
 **Code and releases:** {REPO}
 
 **Where things are**
-• <#{{help}}> for questions, one post each
-• <#{{bug}}> for bugs: say your version (MENU > About), the system or game, and the steps
+• <#{{general}}> for questions and everything ZyperOS
+• <#{{bug}}> for bugs: say your handheld and version (MENU > About ZyperOS), the system or game, and the steps
 • <#{{ideas}}> for ideas and requests
-• <#{{playing}}> and <#{{setup}}> to share what you play and how your Pixel 2 looks
-• <#{{dev}}> and <#{{tr}}> if you'd like to help build or translate it
+• <#{{playing}}> and <#{{setup}}> to share what you play and your setup
+• <#{{pets}}> for photos and videos of your pets
+• <#{{dev}}> for the Pixel 2's test builds, and if you'd like to help build or translate ZyperOS
+• <#{{brick}}>, <#{{smartpro}}> and <#{{r36s}}> for those handhelds' test builds
 
-Pick your roles in **Channels & Roles** at the top of the channel list. Have fun, and thanks for being here.
+Pick your handheld and your roles in **Channels & Roles** at the top of the channel list. Have fun, and thanks for being here.
 """
 
 RULES = f"""**Rules**
 
 1. **Be kind.** Everyone here was new once. No harassment, slurs or personal attacks.
 2. **No piracy.** ZyperOS ships no games and no BIOS. Don't post or ask for links to ROMs, BIOS files or anything you don't own.
-3. **Keep help in <#{{help}}> and bugs in <#{{bug}}>**, one post each, so answers stay findable. Search first, someone may have asked already.
-4. **Say your ZyperOS version** (MENU > About) when you ask for help or report a bug.
+3. **Keep bugs in <#{{bug}}> and ideas in <#{{ideas}}>**, one post each, so answers stay findable. Search first, someone may have posted it already.
+4. **Say your handheld and ZyperOS version** (MENU > About ZyperOS) when you ask for help or report a bug.
 5. **No spam or self-promotion.** Sharing your own ZyperOS mods, themes or ports is welcome.
 6. **English is the common language,** and every language is welcome. ZyperOS speaks eight of them.
 7. **Keep it safe for work.**
@@ -98,7 +106,7 @@ RULES = f"""**Rules**
 Breaking these can get your messages removed or you removed from the server. Questions about the rules go to the moderators.
 """
 
-SERVER_DESCRIPTION = "The community for ZyperOS, the free and open source firmware for the GKD Pixel 2. Help, bug reports, ideas and development."
+SERVER_DESCRIPTION = "The community for ZyperOS, the free and open source OS for retro handhelds. Help, bug reports, ideas and development."
 
 
 def api(method, path, body=None, reason="ZyperOS setup"):
@@ -147,12 +155,17 @@ def main():
 
     # Roles
     roles = {r["name"]: r for r in api("GET", f"/guilds/{gid}/roles")}
-    for name, color in ROLES:
+    for old, new in RENAMED_ROLES.items():
+        if old in roles and new not in roles:
+            change(f"rename role {old} to {new}", "PATCH", f"/guilds/{gid}/roles/{roles[old]['id']}", {"name": new})
+            roles[new] = dict(roles.pop(old), name=new)
+    for name, color, mentionable in ROLES:
         if name not in roles:
             roles[name] = change(f"create role {name}", "POST", f"/guilds/{gid}/roles",
-                                 {"name": name, "color": color, "mentionable": True})
-        elif roles[name]["color"] != color:
-            change(f"recolor role {name}", "PATCH", f"/guilds/{gid}/roles/{roles[name]['id']}", {"color": color})
+                                 {"name": name, "color": color, "mentionable": mentionable})
+        elif (roles[name]["color"], roles[name]["mentionable"]) != (color, mentionable):
+            change(f"update role {name}", "PATCH", f"/guilds/{gid}/roles/{roles[name]['id']}",
+                   {"color": color, "mentionable": mentionable})
     everyone = gid  # @everyone's role id is the guild id
 
     # Categories and channels: forums need Community, which needs #rules
@@ -242,9 +255,10 @@ def sync_channels(gid, guild, everyone):
 def finish(gid, guild, ids, roles, me, everyone):
 
     # The welcome and rules posts, edited in place when they exist
-    links = {"help": ids["help"], "bug": ids["bug-reports"], "ideas": ids["ideas"],
+    links = {"general": ids["general"], "bug": ids["bug-reports"], "ideas": ids["ideas"],
              "playing": ids["what-are-you-playing"], "setup": ids["show-your-setup"],
-             "dev": ids["dev-general"], "tr": ids["translations"]}
+             "pets": ids["share-your-pet"], "dev": ids["dev-general"], "brick": ids["dev-trimui-brick"],
+             "smartpro": ids["dev-trimui-smart-pro"], "r36s": ids["dev-r36s"]}
     me = api("GET", "/users/@me") if not CHECK else me
     for chan, text in (("welcome", WELCOME), ("rules", RULES)):
         body = {"content": text.format(**links), "allowed_mentions": {"parse": []}}
@@ -262,16 +276,22 @@ def finish(gid, guild, ids, roles, me, everyone):
     onboarding = {
         "enabled": True, "mode": 0,
         "default_channel_ids": [ids[c] for c in ("welcome", "rules", "announcements", "releases", "general",
-                                                  "what-are-you-playing", "show-your-setup", "music-and-media",
-                                                  "off-topic", "help", "bug-reports", "ideas")],
+                                                  "what-are-you-playing", "show-your-setup", "share-your-pet",
+                                                  "music-and-media", "off-topic", "bug-reports", "ideas")],
         "prompts": [{
+            "type": 0, "title": "Which handheld do you play on?", "single_select": False,
+            "required": False, "in_onboarding": True,
+            "options": [  # each with its channel, where its test builds are
+                opt("GKD Pixel 2", "Its test builds are in #dev-general", "🎮", "GKD Pixel 2", ("dev-general",)),
+                opt("TrimUI Brick", "Its test builds are in #dev-trimui-brick", "🎮", "TrimUI Brick", ("dev-trimui-brick",)),
+                opt("TrimUI Smart Pro", "Its test builds are in #dev-trimui-smart-pro", "🎮", "TrimUI Smart Pro", ("dev-trimui-smart-pro",)),
+                opt("R36S", "Its test builds are in #dev-r36s", "🎮", "R36S", ("dev-r36s",)),
+            ]}, {
             "type": 0, "title": "What brings you to ZyperOS?", "single_select": False,
             "required": False, "in_onboarding": True,
             "options": [
-                opt("I play on a GKD Pixel 2", "Show me around", "🎮", "Pixel 2 owner"),
                 opt("I'd like to test new builds", "Try things early and report what breaks", "🧪", "Tester"),
                 opt("I write code", "Help build ZyperOS", "🛠️", "Developer", ("dev-general",)),
-                opt("I can translate", "Help ZyperOS speak your language", "🌍", "Translator", ("translations",)),
             ]}]}
     if not CHECK:
         # Discord wants an id on each question and answer: the ones it has, or
@@ -287,10 +307,10 @@ def finish(gid, guild, ids, roles, me, everyone):
                 o["id"] = ho[o["title"]]["id"] if o["title"] in ho else str(base + i * 100 + k + 1)
         change("set up onboarding", "PUT", f"/guilds/{gid}/onboarding", onboarding)
         change("set up the welcome screen", "PATCH", f"/guilds/{gid}/welcome-screen", {
-            "enabled": True, "description": "The community for ZyperOS, the firmware for the GKD Pixel 2.",
+            "enabled": True, "description": "The community for ZyperOS, the OS for retro handhelds.",
             "welcome_channels": [
                 {"channel_id": ids["welcome"], "description": "Start here", "emoji_name": "👋"},
-                {"channel_id": ids["help"], "description": "Ask a question", "emoji_name": "🙋"},
+                {"channel_id": ids["general"], "description": "Ask a question", "emoji_name": "🙋"},
                 {"channel_id": ids["bug-reports"], "description": "Report a bug", "emoji_name": "🐞"},
                 {"channel_id": ids["show-your-setup"], "description": "Show your setup", "emoji_name": "📸"},
                 {"channel_id": ids["releases"], "description": "New releases", "emoji_name": "🚀"},

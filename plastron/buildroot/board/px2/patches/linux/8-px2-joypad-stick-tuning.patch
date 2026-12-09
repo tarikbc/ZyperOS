@@ -17,10 +17,10 @@ GPcal does for the drivers of the handhelds it calibrates. Read at the
 next poll; the device tree's values stay the default.
 ---
 diff --git a/drivers/input/joystick/rocknix-singleadc-joypad.c b/drivers/input/joystick/rocknix-singleadc-joypad.c
-index 3245131..3e9db3e 100644
+index d4d15bc..ae81b60 100644
 --- a/drivers/input/joystick/rocknix-singleadc-joypad.c
 +++ b/drivers/input/joystick/rocknix-singleadc-joypad.c
-@@ -383,6 +383,108 @@ static struct attribute_group joypad_rumble_attr_group = {
+@@ -390,6 +390,108 @@ static struct attribute_group joypad_rumble_attr_group = {
  	.attrs = joypad_rumble_attrs,
  };
  
@@ -127,9 +127,9 @@ index 3245131..3e9db3e 100644
 +};
 +
  /*----------------------------------------------------------------------------*/
- static void joypad_gpio_check(struct input_polled_dev *poll_dev)
+ static void joypad_gpio_check(struct input_dev *input)
  {
-@@ -1411,6 +1513,17 @@ static int joypad_probe(struct platform_device *pdev)
+@@ -1421,6 +1523,17 @@ static int joypad_probe(struct platform_device *pdev)
  		return error;
  	}
  

@@ -23,8 +23,25 @@
 #include <stdbool.h>
 
 /* usbrole's state line:
- * "plug=3 ask=1 pin=1 vbus=0 computer=0 role=device auto=0 paused=0"
- * (paused= is read as 0 when a usbrole from before it leaves it out) */
+ * "plug=3 ask=1 pin=1 vbus=0 computer=0 role=device auto=0 paused=0 fed=-"
+ * (paused= is read as 0, and fed= as USBPOWER_FED_UNTOLD, when a usbrole
+ * from before them leaves them out) */
+
+/* fed=: whether another ZyperOS handheld feeds this one over the cable
+ * (plastron's usbrole, rule.h ur_fed_word): such a handheld sets the
+ * gadget's second configuration, "Fed by a handheld", at its first
+ * SET_CONFIGURATION (the kernel's 9-px2-usbfed-3), and a computer the
+ * first. So with power in from a data port, which a computer's and a
+ * handheld's port both are to the PHY, the gadget's configuration is what
+ * tells them apart, and Computer Connected waits for it (usblink.h). */
+enum {
+	USBPOWER_FED_UNTOLD,    /* "-": a board without the gadget (the R36S), or an older usbrole */
+	USBPOWER_FED_NO,        /* "no": no power in from a data port, as usbrole saw last */
+	USBPOWER_FED_WAIT,      /* "wait": from a data port, the gadget not configured yet */
+	USBPOWER_FED_COMPUTER,  /* "computer": configured, a computer's (the first) */
+	USBPOWER_FED_HANDHELD   /* "handheld": configured "Fed by a handheld" */
+};
+
 typedef struct {
 	bool     known;       /* read and whole */
 	unsigned plug;        /* the plug that wants power, 0 none yet */
@@ -35,6 +52,7 @@ typedef struct {
 	bool     automatic;   /* usbrole powers accessories by itself (the setting) */
 	bool     paused;      /* ...but not now: a computer was just on the port,
 	                       * so a plug is asked about (rule.h) */
+	int      fed;         /* USBPOWER_FED_* */
 } usb_power;
 
 bool usbpower_parse(const char *text, usb_power *out);
@@ -116,7 +134,7 @@ int usbpower_follow(usbpower_follow_state *f, const usb_power *p, unsigned now_m
 bool usbpower_resume(const usb_power *p, bool kept, unsigned since_start_ms);
 
 /* The same Wi-Fi adapter plugged in day after day was asked about every
- * time (my ask of 2026-11-13: "cant zyper remember?"). So the player's USB
+ * time (until 2026-11-13, when Zyper learned to remember). So the player's USB
  * Accessory answers are counted, and at the USBPOWER_OFFER_AT-th, while the
  * setting is Ask and the offer was never answered, the shelf offers
  * Automatic once the accessory has its power (DESIGN.md 11.36): Automatic

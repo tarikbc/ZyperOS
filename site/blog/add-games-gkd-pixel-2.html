@@ -4,7 +4,7 @@ summary: Folder names and file types, then the ways in: the card in a computer, 
 crumb: Adding games
 topic: guide
 published: 2026-11-07
-updated: 2026-11-15
+updated: 2026-12-07
 image: portal
 image_alt: The File Transfer page on a computer, with an NES folder open and an upload going
 related: zyperos-systems-and-folders, box-art-gkd-pixel-2, gkd-pixel-2-bios-files
@@ -12,6 +12,7 @@ weight: 20
 ---
 <p>On ZyperOS, a game is a file in its console's folder on the microSD card. You can put it there with the card in a computer, over Wi-Fi from any browser, or over the USB cable with no Wi-Fi at all: from a computer's browser, with the card as a plain flash drive, or from an Android phone's own browser. This guide covers the folders first, then each way in.</p>
 <p class="note">These steps cover <strong>ZyperOS 1.0.5</strong>. Check your version in <strong>MENU &gt; About</strong>.</p>
+<p class="note">On a TrimUI Brick, TrimUI Smart Pro or R36S, the folders, the card reader and Wi-Fi File Transfer work the same way. The Brick and the Smart Pro have Wi-Fi built in; the R36S needs a USB Wi-Fi adapter, as the Pixel 2 does. On the R36S, open <strong>USB File Transfer</strong> first, then plug in the computer with a USB-A to USB-C cable.</p>
 
 <h2>The folders</h2>
 <p>At the first boot, ZyperOS turns the rest of the card into a partition named <strong>ZYPEROS</strong>, which a computer can read. Games go in <code>Roms/</code>, in a folder named after the console the way people say it:</p>
@@ -72,14 +73,14 @@ weight: 20
 <p>The same page, over the USB cable, with no Wi-Fi. It works with a Mac, Linux or Windows 11. Windows 10 has no driver for this kind of connection.</p>
 <ol>
   <li>Plug the Pixel 2 into the computer. The port only charges until you say otherwise, so the handheld asks: <strong>Charge Only</strong>, <strong>File Transfer</strong> or <strong>Flash Drive</strong>. Choose File Transfer.</li>
-  <li>Open <code>http://zyperos.local</code> in a browser on that computer, or <code>http://10.42.0.1</code>, and type the PIN from the screen.</li>
+  <li>Open <code>http://zyperos.local</code>, or the address on the File Transfer page, in a browser on that computer, and type the PIN from the screen. From 1.1.1, each handheld has an address and a name of its own, so with two handhelds on one computer, use the address or the name from each one's screen.</li>
   <li>Drag games into their console's folders.</li>
 </ol>
 <figure class="shot small"><img src="/img/usb-ask.png" alt="Computer Connected: Charge Only, File Transfer or Developer (SSH)"><figcaption>A computer on the cable gets a question first. A wall charger never does.</figcaption></figure>
 <figure class="shot small"><img src="/img/usb-steps.png" alt="USB File Transfer when the computer takes no address: Address waiting, and a hint to check Network adapters in Device Manager"><figcaption>When a step waits too long, the handheld says what to check.</figcaption></figure>
-<p>If the page does not open, look at the handheld. It shows a bar while the computer connects, then the address and the PIN, and under them where the connection is. When a step before the browser waits too long, it shows three steps, <strong>Cable</strong> (the computer took the handheld and opened its network), <strong>Address</strong> (the computer took <code>10.42.0.2</code>) and <strong>Browser</strong>, with a hint under the one that waits: try another cable or port, or check Device Manager on Windows. If the browser still does not get there, turn off a VPN or proxy that sends the address somewhere else.</p>
+<p>If the page does not open, look at the handheld. It shows a bar while the computer connects, then the address and the PIN, and under them where the connection is. When a step before the browser waits too long, it shows three steps, <strong>Cable</strong> (the computer took the handheld and opened its network), <strong>Address</strong> (the computer took the address beside the handheld's) and <strong>Browser</strong>, with a hint under the one that waits: try another cable or port, or check Device Manager on Windows. If the browser still does not get there, turn off a VPN or proxy that sends the address somewhere else.</p>
 <p class="note">The cable that connects every time is a USB-A to USB-C cable, with USB-A at the computer. On a USB-C to USB-C cable, the two ports settle which side gives power at each plug, and some computers' USB-C ports never connect that way. If the handheld says your computer didn't connect, unplug the cable and plug it back in, or use that cable; a computer with only USB-C ports can use it through a USB-C to USB-A adapter or a hub.</p>
-<p>While USB File Transfer is open, the computer can also open a shell on the handheld with <code>ssh root@10.42.0.1</code>, the PIN as the password. To copy with <code>scp</code>, add its <code>-O</code> flag, because the handheld has no SFTP server: <code>scp -O game.zip root@10.42.0.1:/roms/SNES/</code>.</p>
+<p>While USB File Transfer is open, the computer can also open a shell on the handheld with <code>ssh root@zyperos.local</code>, or <code>ssh root@</code> and the address on the File Transfer page, the PIN as the password. To copy with <code>scp</code>, add its <code>-O</code> flag, because the handheld has no SFTP server: <code>scp -O game.zip root@zyperos.local:/roms/SNES/</code>.</p>
 
 <h2>Way 4: Flash Drive</h2>
 <p>No browser and no driver: choose <strong>Flash Drive</strong> when the handheld asks about the computer, and the card becomes a plain flash drive that any computer opens, Windows 10 included. ZyperOS steps aside, and its screen shows how much the computer copies to the card and reads from it. Copy games into <code>Roms/</code> as you would with the card in a reader, then eject the drive on the computer, or pull the cable. The card is checked if it needs it, and ZyperOS comes back where it was.</p>

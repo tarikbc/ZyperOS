@@ -10,8 +10,7 @@
  * confirm_ask. Plain C over the string tables (src/i18n.h), no SDL, so
  * tools/confirm-check.c holds every question without a screen.
  *
- * My picks in the confirm panels lab (2026-11-22,
- * ~/Documents/ZyperOS/labs/confirm-panels-lab.html): the two answers side by
+ * My picks in the confirm panels lab (2026-11-22): the two answers side by
  * side, Cancel on the left with the cursor on it, the answer that loses
  * something in **warning**, a short heading with the item's name in the
  * question, B's glyph in the answer B gives, a press before the panel goes,
@@ -68,6 +67,7 @@ typedef enum {
 	CQ_STORE_DS_COPIES,      /* Storage's Unpacked DS Games (src/dscache.h) */
 	CQ_UPDATE_TEST,          /* MENU > Update Channel going to Test */
 	CQ_STICKS_RESET,         /* X on Calibrate Sticks, a calibration kept */
+	CQ_PHONE_NET,            /* a phone's tethering on a port that is a host by default */
 	CQ_COUNT
 } cq_id;
 

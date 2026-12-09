@@ -18,7 +18,7 @@ times are kept in build-native/check-logs/times.tsv), so the wall time is the
 longest single check rather than the last one to be reached.
 
 --shard I/N (make check CHECK_SHARD=I/N) runs the I-th of N parts of the list,
-as CI's macOS job does on four runners at once: the checks dealt out by their
+as CI's Linux job does on four runners at once: the checks dealt out by their
 times in tools/check-times.tsv, the longest first, each to the part with the
 least so far, so every part's own copy of this script deals the same hand
 whatever its runner's last run took. A check in SPLIT runs in every part and
@@ -79,7 +79,7 @@ SPLIT = {'check-i18n-shots'}
 HEAVY = {'check-i18n-shots', 'check-diatom',
          'check-desk', 'check-homekeys', 'check-videoview', 'check-menukeys', 'check-tour-chords', 'check-saver-art', 'check-saver-place', 'check-mp4views', 'check-mp4resume', 'check-mp4quit',
          'check-ingame-colors', 'check-loadstate', 'check-coreopts-x', 'check-pico8-display', 'check-pico8-keys', 'check-pico8-mp4',
-         'check-p8fx', 'check-xferopen'}
+         'check-p8fx', 'check-xferopen', 'check-lstick-tab'}
 DOCKER = {'check-gpu-upright': 'UPRIGHT_DOCKER', 'check-p8fx-gl': 'P8FX_DOCKER'}
 SLOTS_DIR = Path(os.environ.get('CHECK_HEAVY_DIR') or
                  (Path.home() / 'Library/Caches/ZyperOS/heavy-slots' if sys.platform == 'darwin' else

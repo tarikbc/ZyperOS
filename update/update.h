@@ -20,7 +20,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define UP_FORMAT        1
+#define UP_FORMAT        2     /* the newest list this reads (1 or 2) */
 #define UP_SHA_HEX       64
 #define UP_MAX_MANIFEST  (8u << 20)
 #define UP_MAX_FILES     20000
@@ -35,7 +35,22 @@ typedef struct {
 	char *path;
 } up_file;
 
+/* A closed file a system links to and never carries (the Brick's GPU and
+ * Wi-Fi files, ZyperOS's spec section 7): its name on the card, in closed/
+ * on the boot partition (its sum's first 16 digits, a dash and a name of its
+ * own, so other bytes are another name), its size and sum, and where it is
+ * published. Only a system's list names them, from format 2 on. */
+#define UP_CLOSED_MAX   (16u << 20)
+#define UP_MAX_CLOSED   64
 typedef struct {
+	char sha[UP_SHA_HEX + 1];
+	uint64_t size;
+	char name[128];
+	char url[512];
+} up_closed;
+
+typedef struct {
+	int format;             /* the first line's: 1, or 2 with closed lines */
 	char kind[16];          /* "folder" (the card's ZyperOS) or "system" */
 	char device[32], version[32], min_system[32];
 	char pack[160];
@@ -45,6 +60,8 @@ typedef struct {
 	int nfiles;
 	char **dirs;            /* empty folders to make, relative like paths */
 	int ndirs;
+	up_closed *closed;      /* the system's closed files, by name */
+	int nclosed;
 	uint64_t total;         /* every file's size added up */
 	char keyid[17];
 	unsigned char sig[64];
@@ -58,6 +75,9 @@ bool up_manifest_parse(const char *text, size_t len, up_manifest *m, char *err, 
 /* The signature, against <keys_dir>/<keyid>.pem. */
 bool up_manifest_verify(const up_manifest *m, const char *keys_dir, char *err, size_t errn);
 void up_manifest_free(up_manifest *m);
+/* A closed file's name on the card: its sum's first 16 digits, a dash, and
+ * 1 to 100 of A-Z a-z 0-9 . _ + - (never "/", never a dot file) */
+bool up_closed_name_ok(const char *name, const char *sha);
 /* A relative path the manifest may name: no "..", no absolute path, no
  * backslash or control characters, no empty part. */
 bool up_path_ok(const char *p);
@@ -116,6 +136,7 @@ bool up_slot_trial(void);              /* this start is a trial (zyperos.trial=1
 const char *up_slot_part(char slot);   /* its root partition */
 bool up_slot_size(char slot, uint64_t *out);  /* how many bytes it holds */
 const char *up_boot_open(char *err, size_t errn);  /* the boot partition, mounted */
+bool up_boot_fast_lz4(void);            /* U-Boot unpacks an LZ4 kernel at speed */
 void up_boot_close(void);
 bool up_bootstate_read(const char *dir, up_bootstate *b);
 bool up_bootstate_write(const char *dir, const up_bootstate *b);

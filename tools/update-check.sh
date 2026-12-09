@@ -11,12 +11,14 @@
 #   changed pack are all refused; the switch keeps the launcher's state; the
 #   step back and forward; a version that does not start goes back by itself;
 #   a switch cut between its renames is finished; a release that needs a
-#   newer system image says so; the update channel: Test picks the newest
-#   release candidate from a GitHub release list (never a test card, a draft
-#   or a kit), Stable the latest release, and back on Stable nothing steps
-#   back and a staged candidate goes; on Stable a candidate is never
-#   installed, also with a restart before the next look or a switch during
-#   its download.
+#   newer system image says so; a system's closed files (format 2): the ones
+#   the card lacks fetched and checked before the switch, a wrong or missing
+#   one stopping it with nothing switched, and the ones no system names any
+#   more gone; the update channel: Test picks the newest release candidate
+#   from a GitHub release list (never a test card, a draft or a kit), Stable
+#   the latest release, and back on Stable nothing steps back and a staged
+#   candidate goes; on Stable a candidate is never installed, also with a
+#   restart before the next look or a switch during its download.
 #
 # Needs OpenSSL 3 or newer (Ed25519 signing) and the libcrypto, libcurl and
 # zlib the program links; skips without them.
@@ -481,6 +483,187 @@ newcard
 run check --source "file://$T/rel2/"
 expect "slots: a folder list as the system's is refused; the folder is offered" "$?:$(state):$(field kind):$(field version)" "0:available::0.2.0"
 grep -q 'a folder list where a system list belongs' "$CARD/.userdata/pixel2/update/log" && ok "  ...for its kind" || bad "  ...not for its kind"
+
+# --- the kernel's form ---------------------------------------------------------
+# A system that carries its kernel LZ4-compressed too (boot/lz4/Image) puts
+# that form in the slot, as Image, only where the running U-Boot says in its
+# device tree that it unpacks LZ4 at speed (/chosen/zyperos,fast-lz4); with
+# a U-Boot from before, and from a system without that file, the plain
+# kernel (docs/updates.md, "The kernel's form"). boot/lz4/ itself never goes
+# onto the boot partition, and the room asked for is the form's.
+rm -rf "$SL/sys7" "$SL/sys8" "$SL/dt"
+mkdir -p "$SL/sys7/boot/lz4" "$SL/sys8/boot" "$SL/dt/chosen"
+noise 1500000 "$SL/sys7/root.squashfs"
+noise 300000 "$SL/sys7/boot/Image"
+noise 120000 "$SL/sys7/boot/lz4/Image"
+noise 5000 "$SL/sys7/boot/board.dtb"
+cp "$SL/sys7/root.squashfs" "$SL/sys8/"
+cp "$SL/sys7/boot/Image" "$SL/sys7/boot/board.dtb" "$SL/sys8/boot/"
+for r in 7 8; do
+	python3 "$ROOT/tools/update-pack.py" --kind system --payload "$SL/sys$r" --version 0.$r.0 \
+		--device pixel2 --out "$T/rel$r" > /dev/null &&
+	sh "$ROOT/tools/update-key.sh" sign "$T/rel$r/ZyperOS-pixel2-system.txt.unsigned" \
+		"$T/rel$r/ZyperOS-pixel2-system.txt" "$KEY" > /dev/null || bad "packing system 0.$r.0"
+done
+grep -q ' boot/lz4/Image$' "$T/rel7/ZyperOS-pixel2-system.txt" && ok "kernel form: the system's list names boot/lz4/Image" ||
+	bad "kernel form: boot/lz4/Image is not in the system's list"
+formcard() {
+	rm -rf "$SL/boot/b"
+	printf 'slot=a\ntrial=0\ntry=0\nfell=-\na=0.1.0\nb=-\n' > "$SL/boot/bootstate.txt"
+	echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
+	head -c 3000000 /dev/zero > "$SL/p4"
+	newcard
+}
+formput() { # formput REL: check and download it into slot b
+	run check --source "file://$T/$1/" > /dev/null
+	run download --source "file://$T/$1/"
+}
+export ZYPEROS_UPDATE_DT=$SL/dt
+formcard
+formput rel7
+expect "kernel form: a U-Boot from before (no marker) gets the plain kernel" "$?:$(state):$(bootstate b)" "0:ready:0.7.0"
+cmp -s "$SL/boot/b/Image" "$SL/sys7/boot/Image" && ok "  .../b/Image is the plain kernel" || bad "  .../b/Image is not the plain kernel"
+[ -e "$SL/boot/b/lz4" ] || [ -e "$SL/boot/b/Image.lz4" ] && bad "  ...the LZ4 form put on the boot partition too" ||
+	ok "  ...and the LZ4 form not put there"
+: > "$SL/dt/chosen/zyperos,fast-lz4"
+formcard
+formput rel7
+expect "kernel form: a U-Boot that unpacks LZ4 at speed gets the LZ4 kernel" "$?:$(state):$(bootstate b)" "0:ready:0.7.0"
+cmp -s "$SL/boot/b/Image" "$SL/sys7/boot/lz4/Image" && ok "  ...as /b/Image" || bad "  .../b/Image is not the LZ4 form"
+cmp -s "$SL/boot/b/board.dtb" "$SL/sys7/boot/board.dtb" && ok "  ...the device tree beside it as it is" ||
+	bad "  .../b/board.dtb is wrong"
+[ -e "$SL/boot/b/lz4" ] && bad "  ...a /b/lz4 folder made" || ok "  ...and no /b/lz4 folder"
+grep -q 'boot/lz4/Image goes into slot b as Image' "$CARD/.userdata/pixel2/update/log" && ok "  ...and the log says so" ||
+	bad "  ...not in the log"
+formcard
+formput rel8
+expect "kernel form: the marker, and a system without the LZ4 file: the plain kernel" "$?:$(state):$(bootstate b)" "0:ready:0.8.0"
+cmp -s "$SL/boot/b/Image" "$SL/sys8/boot/Image" && ok "  .../b/Image is the plain kernel" || bad "  .../b/Image is not the plain kernel"
+# Room for the LZ4 kernel and the device tree, and the kernel once more for
+# its copy (245000 bytes), not for the plain kernel's 605000
+formcard
+(export ZYPEROS_UPDATE_BOOT_FREE=300000; formput rel7)
+expect "kernel form: the room asked for is the LZ4 form's" "$(state):$(bootstate b)" "ready:0.7.0"
+rm "$SL/dt/chosen/zyperos,fast-lz4"
+formcard
+(export ZYPEROS_UPDATE_BOOT_FREE=300000; formput rel7)
+expect "  ...and the plain kernel's without the marker: no room" "$(state):$(bootstate b)" "error:-"
+unset ZYPEROS_UPDATE_DT
+
+# --- closed files (format 2) --------------------------------------------------
+# A system that names closed files (the Brick's GPU and Wi-Fi files, which no
+# release carries): the ones the card lacks are fetched from where they are
+# published and checked before anything of the slots is touched; one that is
+# not the bytes the list names, or cannot be had, stops it there with the
+# running system as it was; the files no system on the card names any more
+# go. Published here as file:// (the device takes https only, but from a
+# test's own source); the image's lists as plastron's closed-files.sh writes
+# them.
+sha() { shasum -a 256 "$1" | cut -c1-64; }
+cname() { echo "$(sha "$1" | cut -c1-16)-$2"; }
+PUB=$SL/published
+rm -rf "$PUB" "$SL/sys5" "$SL/lists5" "$SL/running"
+mkdir -p "$PUB" "$SL/sys5/boot" "$SL/lists5" "$SL/running" "$SL/have"
+noise 1500000 "$SL/sys5/root.squashfs"
+noise 6000 "$SL/sys5/boot/Image"
+noise 3000 "$SL/have/libEGL.so"          # on the card already, by its name
+noise 4000 "$PUB/fw_xr829.bin"           # new in this system: published
+noise 4000 "$SL/have/fw_xr829.bin"       # the running system's own
+EGL=$(cname "$SL/have/libEGL.so" libEGL.so)
+FW=$(cname "$PUB/fw_xr829.bin" fw_xr829.bin)
+OLDFW=$(cname "$SL/have/fw_xr829.bin" fw_xr829.bin)
+{
+	echo "$(wc -c < "$SL/have/libEGL.so" | tr -d ' ') $EGL $(sha "$SL/have/libEGL.so") https://example.invalid/libEGL.so"
+	echo "$(wc -c < "$PUB/fw_xr829.bin" | tr -d ' ') $FW $(sha "$PUB/fw_xr829.bin") https://example.invalid/fw_xr829.bin"
+} > "$SL/lists5/brick.list"
+printf '3000 %s\n4000 %s\n' "$EGL" "$OLDFW" > "$SL/running/brick.list"
+export ZYPEROS_UPDATE_CLOSED_LISTS=$SL/running
+python3 "$ROOT/tools/update-pack.py" --kind system --payload "$SL/sys5" --version 0.5.0 \
+	--device pixel2 --out "$T/rel5" --closed "$SL/lists5" > /dev/null || bad "packing a system with closed files"
+expect "closed: the system's list is format 2, a closed line a file" \
+	"$(head -1 "$T/rel5/ZyperOS-pixel2-system.txt.unsigned"):$(grep -c '^closed ' "$T/rel5/ZyperOS-pixel2-system.txt.unsigned")" \
+	"zyperos-update 2:2"
+sed "s|https://example.invalid/|file://$PUB/|" "$T/rel5/ZyperOS-pixel2-system.txt.unsigned" > "$T/rel5/sys.unsigned"
+sh "$ROOT/tools/update-key.sh" sign "$T/rel5/sys.unsigned" "$T/rel5/ZyperOS-pixel2-system.txt" "$KEY" > /dev/null ||
+	bad "signing the system with closed files"
+closedcard() { # the running system's files in closed/, and one no system names
+	rm -rf "$SL/boot/closed" "$SL/boot/b"
+	mkdir -p "$SL/boot/closed"
+	cp "$SL/have/libEGL.so" "$SL/boot/closed/$EGL"
+	cp "$SL/have/fw_xr829.bin" "$SL/boot/closed/$OLDFW"
+	noise 100 "$SL/boot/closed/libEGL.so"
+	printf 'slot=a\ntrial=0\ntry=0\nfell=-\na=0.1.0\nb=0.1.5\n' > "$SL/boot/bootstate.txt"
+	echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
+	head -c 3000000 /dev/zero > "$SL/p4"
+	cp "$SL/p4" "$SL/p4.before"
+	newcard
+}
+untouched() { # untouched WHAT: bootstate, root B and closed/ as they were
+	expect "  ...bootstate as it was ($1)" "$(bootstate slot):$(bootstate trial):$(bootstate b)" "a:0:0.1.5"
+	cmp -s "$SL/p4" "$SL/p4.before" && ok "  ...root B untouched ($1)" || bad "  ...root B was written ($1)"
+	[ -e "$SL/boot/closed/$FW" ] || [ -n "$(ls "$SL/boot/closed" | grep '\.new$')" ] &&
+		bad "  ...a closed file put on the card ($1)" || ok "  ...closed/ as it was ($1)"
+}
+slots_env
+mv "$PUB/fw_xr829.bin" "$SL/fw.good"
+noise 4000 "$PUB/fw_xr829.bin"           # the same size, other bytes
+closedcard
+run check --source "file://$T/rel5/"
+expect "closed: check counts the closed file the card lacks" "$?:$(state):$(field kind)" "0:available:system"
+dl=$(field download)
+[ "${dl:-0}" -ge 4000 ] && ok "  ...in the bytes to download ($dl)" || bad "  ...not in the bytes to download ($dl)"
+run download --source "file://$T/rel5/"
+expect "closed: a closed file that is not the list's stops the update" "$?:$(state)" "2:error"
+grep -q "closed file $FW is not the one the list names" "$CARD/.userdata/pixel2/update/status" &&
+	ok "  ...saying which and why" || bad "  ...not said: $(field message)"
+untouched "a wrong file"
+rm "$PUB/fw_xr829.bin"
+run download --source "file://$T/rel5/"
+expect "closed: a closed file that cannot be had stops it, to go on later" "$?:$(state)" "2:stopped"
+grep -q "could not get the closed file $FW" "$CARD/.userdata/pixel2/update/status" &&
+	ok "  ...saying which" || bad "  ...not said: $(field message)"
+untouched "no file"
+mv "$SL/fw.good" "$PUB/fw_xr829.bin"
+run download --source "file://$T/rel5/"
+expect "closed: published again, Download goes on and installs" "$?:$(state):$(bootstate slot):$(bootstate trial):$(bootstate b)" "0:ready:b:1:0.5.0"
+cmp -s "$SL/boot/closed/$FW" "$PUB/fw_xr829.bin" && ok "  ...the new closed file in closed/, by its own name" ||
+	bad "  ...closed/$FW is not the published file"
+cmp -s "$SL/boot/closed/$EGL" "$SL/have/libEGL.so" && ok "  ...the one the card had kept, not fetched" ||
+	bad "  ...closed/$EGL changed"
+cmp -s "$SL/boot/closed/$OLDFW" "$SL/have/fw_xr829.bin" && ok "  ...the running system's own file kept beside it" ||
+	bad "  ...the running system's closed/$OLDFW is gone or changed"
+[ -e "$SL/boot/closed/libEGL.so" ] && bad "  ...a file no system names is left" || ok "  ...and a file no system names is gone"
+ls "$SL/boot/closed" | grep -q '\.new$' && bad "  ...a .new is left" || ok "  ...nothing half written left"
+[ -d "$CARD/.zyperos-system" ] && bad "  ...the staging is left" || ok "  ...the staging is gone"
+
+# The running system's lists out of reach: nothing in closed/ goes
+closedcard
+(export ZYPEROS_UPDATE_CLOSED_LISTS=$SL/nothing; run check --source "file://$T/rel5/"; run download --source "file://$T/rel5/")
+expect "closed: without the running system's lists" "$(state):$(bootstate b)" "ready:0.5.0"
+[ -e "$SL/boot/closed/libEGL.so" ] && [ -e "$SL/boot/closed/$OLDFW" ] && ok "  ...closed/ only gains" ||
+	bad "  ...a file in closed/ went without the running system's lists"
+
+# No room for them on the boot partition stops it before anything is written:
+# room for the kernel (6000 bytes, and once more for its copy), not for the
+# 4000 of the closed file too
+closedcard
+run check --source "file://$T/rel5/" > /dev/null
+(export ZYPEROS_UPDATE_BOOT_FREE=14000; run download --source "file://$T/rel5/")
+expect "closed: no room on the boot partition for them stops it" "$(state)" "error"
+untouched "no room"
+
+# A closed line in a format-1 list is refused (an updater of that format
+# would switch without the file), and the folder's check goes on
+sed '1s/.*/zyperos-update 1/' "$T/rel5/sys.unsigned" > "$T/rel5/sys1.unsigned"
+mkdir -p "$T/rel6"
+cp "$T/rel5/"*.zpk "$T/rel2/ZyperOS-pixel2-update.txt" "$T/rel2/ZyperOS-v0.2.0-pixel2-update.zpk" "$T/rel6/"
+sh "$ROOT/tools/update-key.sh" sign "$T/rel5/sys1.unsigned" "$T/rel6/ZyperOS-pixel2-system.txt" "$KEY" > /dev/null
+closedcard
+run check --source "file://$T/rel6/"
+expect "closed: a format-1 list with a closed line is refused; the folder is offered" "$?:$(state):$(field kind):$(field version)" "0:available::0.2.0"
+grep -q 'a closed line in a format-1 list' "$CARD/.userdata/pixel2/update/log" && ok "  ...for its format" || bad "  ...not for its format"
+unset ZYPEROS_UPDATE_CLOSED_LISTS
+rm -f "$SL/p4.before"
 unset ZYPEROS_UPDATE_CMDLINE ZYPEROS_UPDATE_BOOT ZYPEROS_UPDATE_PART2 ZYPEROS_UPDATE_PART4
 
 # --- the card's partitions, as the image names them ---------------------------

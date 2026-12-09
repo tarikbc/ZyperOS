@@ -37,7 +37,7 @@ export default {
   async scheduled(event, env) {
     const week = new Date().toISOString().slice(0, 10);
     const msg = await discord(env, "POST", `/channels/${env.PLAYING_CHANNEL}/messages`, {
-      content: "What are you playing on your Pixel 2 this week? Share the game, the system, and a screenshot if you have one.",
+      content: "What are you playing this week? Share the game, the system, your handheld, and a screenshot if you have one.",
     });
     await discord(env, "POST", `/channels/${env.PLAYING_CHANNEL}/messages/${msg.id}/threads`, {
       name: `What are you playing? Week of ${week}`, auto_archive_duration: 10080,
@@ -81,7 +81,7 @@ async function version() {
   return embed({
     title: rel.name || `ZyperOS ${rel.tag}`, url: rel.url,
     text: `The newest ZyperOS is **${rel.tag}**, out <t:${day}:R>.\n\n` +
-          `On the Pixel 2: **MENU > System Update** gets it over Wi-Fi, or **Update ZyperOS** on the File Transfer page over the USB cable.\n` +
+          `On your handheld: **MENU > System Update** gets it over Wi-Fi, or **Update ZyperOS** on the File Transfer page over the USB cable.\n` +
           `New card: ZyperOS Installer, from ${rel.url}`,
   });
 }
@@ -93,7 +93,7 @@ function bugModal() {
     custom_id: "bug", title: "Report a bug",
     components: [
       field("title", "In a few words, what went wrong?", 1, "Mario Kart DS video restarts the launcher", true, 100),
-      field("version", "ZyperOS version (MENU > About)", 1, "1.0.2", true, 20),
+      field("version", "Your handheld and ZyperOS version", 1, "TrimUI Brick, 1.1.1 (MENU > About ZyperOS)", true, 60),
       field("where", "Which system, game or screen?", 1, "Nintendo DS, the shelf, File Transfer...", true, 200),
       field("steps", "What did you do, step by step?", 2, "1. Open ...\n2. Press ...", true),
       field("what", "What happened, and what did you expect?", 2, "It went back to the home. I expected the video to play.", true),
@@ -117,7 +117,7 @@ async function bugReport(it, env) {
   if (await cache.match(key)) return nope("Thanks! One report every two minutes, please. Try again in a moment.");
   await cache.put(key, new Response("1", { headers: { "Cache-Control": `max-age=${REPORT_EVERY_S}` } }));
   const body =
-    `**Version:** ${v.version}\n**Where:** ${v.where}\n\n**Steps**\n${v.steps}\n\n**What happened**\n${v.what}`;
+    `**Handheld and version:** ${v.version}\n**Where:** ${v.where}\n\n**Steps**\n${v.steps}\n\n**What happened**\n${v.what}`;
   const issue = new URL(`https://github.com/${REPO}/issues/new`);
   issue.searchParams.set("title", v.title);
   issue.searchParams.set("body", body.replaceAll("**", "") + "\n\n(From the ZyperOS Discord)");

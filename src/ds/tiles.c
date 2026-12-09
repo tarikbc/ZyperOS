@@ -155,8 +155,8 @@ static void tile_sub_lay(const char *label, const char *value, int w, tile_sub *
 	o->h = o->nn * (o->small ? ls : lm) + 4 + o->ns * ls;
 }
 
-/* What did you plug in? as a list (DESIGN.md 11.36, 2026-11-13: "improve
- * the what did you plug in screen design"): three rows the panel's width,
+/* What did you plug in? as a list (DESIGN.md 11.36, 2026-11-13: a better
+ * design for that screen): three rows the panel's width,
  * as a phone's "Use USB for" is, each its mark at the left (64, in a 96
  * square), its name in the menu's size and under it, in **meta**, what it
  * does, on one line (two where a language needs them). The focused row in

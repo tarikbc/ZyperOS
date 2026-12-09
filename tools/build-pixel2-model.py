@@ -596,9 +596,14 @@ if '--render' in sys.argv:
     display.node_tree.links.new(emission.outputs[0],output.inputs['Surface'])
     scene.render.filepath=str(OUT/'hero.png')
     bpy.ops.render.render(write_still=True)
-    bpy.data.images['Render Result'].save_render(str(ROOT/'site/models/pixel2-poster.png'))
+    # The poster as WebP, a twentieth of a PNG's bytes: its alpha lossless,
+    # its colours at quality 90. The thumbnail and the music picture stay PNG
+    settings=scene.render.image_settings; was=(settings.file_format,settings.color_mode,settings.quality)
+    settings.file_format='WEBP'; settings.color_mode='RGBA'; settings.quality=90
+    bpy.data.images['Render Result'].save_render(str(ROOT/'site/models/pixel2-poster.webp'))
+    settings.file_format,settings.color_mode,settings.quality=was
     # The page's row of handhelds shows a quarter of it (site/devices.json)
-    thumb=bpy.data.images.load(str(ROOT/'site/models/pixel2-poster.png'))
+    thumb=bpy.data.images.load(str(OUT/'hero.png'))
     thumb.scale(thumb.size[0]//4,thumb.size[1]//4)
     thumb.filepath_raw=str(ROOT/'site/models/pixel2-thumb.png'); thumb.file_format='PNG'; thumb.save()
     # Static product illustrations reuse the same geometry and real launcher

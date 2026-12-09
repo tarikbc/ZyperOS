@@ -7,7 +7,7 @@ time.
     python3 tools/dl-empty-check.py        (make check-dl-empty, after make native)
     python3 tools/dl-empty-check.py --binary PATH    another launcher's walk
 
-Tarik's R36S on 1.1.1-rc.1, an empty card: MENU > Downloads said Counting
+My R36S on 1.1.1-rc.1, an empty card: MENU > Downloads said Counting
 and never anything else. A card with no system was never counted
 (dl_count_again only counted when there was a system to step), and once that
 count ended at once the page took its turn after it, so it waited for a turn

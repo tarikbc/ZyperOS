@@ -44,7 +44,7 @@ static inline int canvas_wide(void) { return canvas_w > 1024; }
 
 /* The widest a panel over the screen is: the 4:3 canvas's width. A panel
  * over a game or a page (the in-game menu, MENU's pages) keeps its 4:3
- * width on a wider canvas, in the middle (Tarik's pick, 2026-11-20); a
+ * width on a wider canvas, in the middle (my pick, 2026-11-20); a
  * narrower canvas gives it what it has. */
 static inline int canvas_panel_room(void) { return canvas_w < 1024 ? canvas_w : 1024; }
 

@@ -367,7 +367,7 @@ static int bar(const struct lights_state *s, long now, int *w)
 }
 
 /* Battery Level: the level all the time, still, the picture L2+R2 flashes,
- * under everything else (my ask after testing 1.0.6, 2026-11-17: off the
+ * under everything else (from my test of 1.0.6, 2026-11-17: off the
  * cable the lights were dark although there was battery). Off the cable, and
  * on it when the bar is off: on and showing the level is what the row says.
  * Under LOW off the cable it gives way to Low Battery's flash, which says

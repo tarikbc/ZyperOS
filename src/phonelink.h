@@ -46,6 +46,12 @@ int phonelink_pick(const char *const *names, const char *const *drivers, int n);
  * Both as read from sysfs: a trailing newline or space is left out */
 bool phonelink_is_iphone(const char *vendor, const char *product);
 
+/* The device on the bus is another ZyperOS handheld, by its manufacturer
+ * string as read from sysfs ("ZyperOS", plastron's S40usbgadget): the Link
+ * Cable's other end, whose USB network is no phone's tethering (src/link.h
+ * takes its lease itself) */
+bool phonelink_is_handheld(const char *manufacturer);
+
 /* Once per link: true when the link `ifname` at `ip` is new since the last
  * call that said true, so the phone message goes once it has its address,
  * and the launcher logs the link once, not twice a second while the same

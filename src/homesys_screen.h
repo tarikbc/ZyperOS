@@ -9,6 +9,11 @@
 #include <stddef.h>
 
 void homesys_screen(app *a);
+/* ZyperOS Installer's choice (src/homesys.h, HOMESYS_SETUP_FILE), which
+ * launch.sh copied out of the boot partition at the card's first start: into
+ * the device database's setting when it has none yet, and the file taken
+ * away either way. Before homesys_load. */
+void homesys_setup(void);
 /* The setting from the device database, once, before the first scan */
 void homesys_load(void);
 /* The row's value, "All" or "12 of 15", into out when it is the second */

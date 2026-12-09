@@ -198,15 +198,29 @@ static void upload_frame(const mailbox_frame *f)
 	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 }
 
+/* The launcher's scale on this surface: output pixels per unit of its canvas,
+ * whose height is 768 units on every handheld (ZyperOS's src/canvas.h), so
+ * the surface's height over 768, and 1 on a taller one. 0.625 on the 640x480
+ * panel, 1 on the Brick's 1024x768, 0.9375 on the Smart Pro's 1280x720: the
+ * Brick's CPU path draws its bar and On-Screen Stats at the same (brick.c's
+ * bar_frame and hud_cpu_update). The width is no measure of it: the Smart
+ * Pro's 1280 / 1024 is 1.25, and at that the GPU path drew neither the bar
+ * nor the line. */
+static float unit_scale(void)
+{
+	return g_surface_h > 0 && g_surface_h < 768 ? (float)g_surface_h / 768.0f : 1.0f;
+}
+
 /* The level bar: the launcher's own pill, from the same code (osdbar.c, which
  * is ZyperOS's src/osdbar.c), so a volume press looks the same in a game as on
- * the shelf and over a port. Drawn into pixels at the surface's scale - 0.625
- * of the launcher's 1024 on the 640x480 panel - and redrawn only when the
- * look (the level, its mark moving, the boost past the top), the fade or the
- * theme moves; the slide is the quad's place. A change of the fade alone is
- * osdbar_render_look's conversion of what it last painted, not a paint. BGRA
- * with straight alpha, the overlay's own layout, so it goes up the overlay's
- * way. */
+ * the shelf and over a port. Drawn into pixels at the launcher's scale
+ * (unit_scale) and redrawn only when the look (the level, its mark moving,
+ * the boost past the top), the fade or the theme moves; the slide is the
+ * quad's place, in the surface's middle as the launcher puts it in its
+ * canvas's (OSDBAR_X is that middle on a 4:3 surface alone). A change of the
+ * fade alone is osdbar_render_look's conversion of what it last painted, not
+ * a paint. BGRA with straight alpha, the overlay's own layout, so it goes up
+ * the overlay's way. */
 /* The look's colors as last handed to osdbar_colors, for draw_level_bar to
  * paint again when they move (render thread) */
 static unsigned g_osd_colors_seen;
@@ -219,10 +233,10 @@ static void draw_level_bar(const osdbar_look *look, int theme, float alpha,
 	static bool drawn_any;
 	static int drawn_theme, drawn_a, w, h;
 	static unsigned drawn_gen;
-	const float s = (float)g_surface_w / 1024.0f;
+	const float s = unit_scale();
 	int a = (int)(alpha * 255 + 0.5f);
 
-	if (s <= 0 || s > 1) return;
+	if (g_surface_w <= 0) return;
 	if (!drawn_any || memcmp(look, &drawn, sizeof drawn) ||
 	    theme != drawn_theme || a != drawn_a || drawn_gen != g_osd_colors_seen) {
 		osdbar_size(s, &w, &h);
@@ -238,23 +252,23 @@ static void draw_level_bar(const osdbar_look *look, int theme, float alpha,
 	glUseProgram(g_prog_plain);
 	glUniform1i(uloc(g_prog_plain, "u_tex"), 0);
 	glUniform2f(uloc(g_prog_plain, "u_size"), (float)w, (float)h);
-	draw_quad(roundf(OSDBAR_X * s), roundf((OSDBAR_Y - rise) * s), (float)w, (float)h,
-	          (float)w, (float)h, turned);
+	draw_quad(roundf((g_surface_w - OSDBAR_W * s) / 2.0f), roundf((OSDBAR_Y - rise) * s),
+	          (float)w, (float)h, (float)w, (float)h, turned);
 }
 
 /* On-Screen Stats (hud.c, ZyperOS's src/hud.c): painted into pixels at the
- * surface's scale, 0.625 on the 640x480 panel, only when its line, style or
- * the look's colors moved (twice a second at most), and drawn as one quad
- * where hud_place puts it on every frame while it is on. BGRA with straight
- * alpha, the level bar's way. */
+ * launcher's scale (unit_scale), only when its line, style or the look's
+ * colors moved (twice a second at most), and drawn as one quad where
+ * hud_place puts it on every frame while it is on. BGRA with straight alpha,
+ * the level bar's way. */
 static void draw_hud(bool repaint, const char *text, const hud_style *st,
                      const ds_theme *colors, bool turned)
 {
 	static uint32_t px[1024 * 128];
 	static int w, h, x, y;
-	const float s = (float)g_surface_w / 1024.0f;
+	const float s = unit_scale();
 
-	if (s <= 0 || s > 1) return;
+	if (g_surface_w <= 0) return;
 	if (repaint) {
 		hud_size(text, s, st, &w, &h);
 		if (!w || w > 1024 || h > 128) { w = h = 0; return; }

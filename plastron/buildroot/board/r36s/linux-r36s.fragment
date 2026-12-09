@@ -15,14 +15,15 @@
 # overlay instead (docs/devices/r36s.md, "Panels").
 CONFIG_DRM_PANEL_SITRONIX_ST7703=y
 
-# A test card: the kernel's messages on the screen as it starts, so a tester
-# with no serial cable sees how far it got (and on the serial port, ttyS2,
-# board/r36s/boot-prelude.cmd), by DRM's log client, which needs no VT (the
-# Pixel 2's config has none). The Pixel 2 starts dark and fast instead
-# (board/px2/linux-px2.config); a release for the R36S would too.
-CONFIG_DRM_CLIENT_LOG=y
-CONFIG_DRM_CLIENT_DEFAULT_LOG=y
-CONFIG_DRM_CLIENT_DEFAULT="log"
+# No DRM client of its own: the Pixel 2's fbdev one (board/px2/linux.config),
+# whose first mode-set powers the panel from a work item at the DRM bind
+# (board/px2/patches/linux/6-px2-drm-rockchip-async-client-setup.patch), so
+# the panel's power-on (about 0.66 s on panel 4v22, mostly its init
+# sequence's fixed delays) runs beside the rest of the start. DRM's log
+# client, which this fragment took until 2026-12-03, never set a mode (no
+# console= names its console) and so showed nothing; the splash's own
+# mode-set powered the panel instead, after init: the panel lit at 1.43 to
+# 1.77 s on an R36S-V21, the Pixel 2's at 0.89 to 0.95 s.
 
 # The DC port's charger line (rk3326-gameconsole-r36s-zyperos.dts,
 # dc-charger): gpio0 PB3, the stock tree's dc_det_gpio, as mainline's

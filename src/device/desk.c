@@ -559,6 +559,13 @@ static void shot_to_desktop(void)
 static void fb_buttons(void);
 static uint32_t diatom_buttons(Uint32 held);
 static uint32_t g_game_press;    /* a press in a game: Diatom's bit, until a frame used it */
+/* A tap in a game is let go only once Diatom has read it: a frame it made
+ * after the press, made with it (`polled`). Let go at its time alone, a
+ * Diatom that polls less often than that (a busy computer's) never saw it:
+ * MENU tapped, and no menu came. g_tap_unread: taps not read yet, each with
+ * the frame count at its press; g_tap_due: those whose time is up. */
+static Uint32 g_tap_unread, g_tap_due;
+static uint32_t g_tap_at[IN_COUNT];
 
 static void set_btn(in_state *st, in_button b, bool down)
 {
@@ -862,9 +869,19 @@ static ctl_wait g_waits[8];
 static int g_nwaits;
 static int g_listen = -1;
 
+/* An answer can come long after its line (a wait for frames, a line read
+ * only as the launcher looks at the socket again after a game), to a client
+ * gone by then: a write to it raises SIGPIPE, which ends the launcher, so
+ * none, as src/ctl.c's */
+#ifdef MSG_NOSIGNAL
+#define DESK_NOSIGPIPE MSG_NOSIGNAL
+#else
+#define DESK_NOSIGPIPE 0     /* SO_NOSIGPIPE instead, at accept (ctl_thread) */
+#endif
+
 static void reply(int fd, const char *fmt, ...)
 {
-	char buf[1024];
+	char buf[4096];
 	va_list ap;
 	int n;
 
@@ -874,7 +891,7 @@ static void reply(int fd, const char *fmt, ...)
 	if (n < 0) n = 0;
 	if (n > (int)sizeof buf - 2) n = (int)sizeof buf - 2;
 	buf[n++] = '\n';
-	if (write(fd, buf, (size_t)n) < 0) { /* the client went */ }
+	if (send(fd, buf, (size_t)n, DESK_NOSIGPIPE) < 0) { /* the client went */ }
 	close(fd);
 }
 
@@ -891,6 +908,13 @@ static void *ctl_thread(void *arg)
 			if (errno == EINTR) continue;
 			return NULL;
 		}
+#ifdef SO_NOSIGPIPE
+		{
+			int one = 1;
+
+			setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+		}
+#endif
 		while (used < sizeof line - 1 && (n = read(fd, line + used, sizeof line - 1 - used)) > 0) {
 			used += (size_t)n;
 			if (memchr(line, '\n', used)) break;
@@ -919,20 +943,29 @@ static void ctl_start(void)
 	/* Once a run: the window can be made again (a port's menu) */
 	if (g_ctl_event != (Uint32)-1) return;
 	g_ctl_event = SDL_RegisterEvents(1);
-	if (!path || !*path || strlen(path) >= sizeof a.sun_path) return;
-	unlink(path);
-	g_listen = socket(AF_UNIX, SOCK_STREAM, 0);
-	if (g_listen < 0) return;
+	if (!path || !*path) return;
 	memset(&a, 0, sizeof a);
 	a.sun_family = AF_UNIX;
-	snprintf(a.sun_path, sizeof a.sun_path, "%s", path);
+	/* Bound and listening under a name of its own, then renamed onto the
+	 * path, as the launcher's command socket is (src/ctl.c): a check that
+	 * waits for the path and asks at once is never refused */
+	if (snprintf(a.sun_path, sizeof a.sun_path, "%s.new", path) >= (int)sizeof a.sun_path) {
+		fprintf(stderr, "desk: no control socket at %s (too long)\n", path);
+		return;
+	}
+	unlink(a.sun_path);
+	g_listen = socket(AF_UNIX, SOCK_STREAM, 0);
+	if (g_listen < 0) return;
 	mode_t old = umask(077);
-	int ok = bind(g_listen, (struct sockaddr *)&a, sizeof a) == 0 && listen(g_listen, 8) == 0;
+	int ok = bind(g_listen, (struct sockaddr *)&a, sizeof a) == 0 && listen(g_listen, 8) == 0 &&
+	         rename(a.sun_path, path) == 0;
 	umask(old);
 	if (!ok || pthread_create(&t, NULL, ctl_thread, NULL) != 0) {
 		fprintf(stderr, "desk: no control socket at %s (%s)\n", path, strerror(errno));
 		close(g_listen);
 		g_listen = -1;
+		unlink(a.sun_path);
+		unlink(path);
 		return;
 	}
 	pthread_detach(t);
@@ -984,6 +1017,12 @@ void desk_note_colors(const screen_colors *c, bool keep)
 	g_colors_kept = keep;
 }
 
+/* The backlight: lit, as a launcher starts, until it is put out */
+static bool g_lit = true, g_dim;
+
+void desk_note_backlight(bool on) { g_lit = on; }
+void desk_note_dim(bool dim) { g_dim = dim; }
+
 /* `state`'s colors: null until the launcher has put any on the panel */
 static void colors_json(char *out, size_t cap)
 {
@@ -1032,11 +1071,38 @@ static void json_copy(char *out, size_t cap, const char *in)
 	out[n] = '\0';
 }
 
+/* Every cursor a drawn frame showed since the last `state`, in order: a
+ * check that holds a key reads each step from it. Read by polling `state`
+ * alone, a step was missed whenever two came between two of its asks, as a
+ * busy computer's late ask did (check-shelfkeys on CI: 17 then 19, 18 never
+ * seen). More than TRAIL_MAX between two asks: `trail_lost`. */
+#define TRAIL_MAX 128
+static int g_trail[TRAIL_MAX], g_ntrail;
+static bool g_trail_lost;
+
 void desk_note_focus(const char *screen, int cursor, const char *name)
 {
+	char was[sizeof g_focus_screen];
+
+	snprintf(was, sizeof was, "%s", g_focus_screen);
 	json_copy(g_focus_screen, sizeof g_focus_screen, screen);
+	if (cursor != g_focus_cursor || strcmp(was, g_focus_screen)) {
+		if (g_ntrail < TRAIL_MAX) g_trail[g_ntrail++] = cursor;
+		else g_trail_lost = true;
+	}
 	g_focus_cursor = cursor;
 	json_copy(g_focus_name, sizeof g_focus_name, name);
+}
+
+/* `state`'s trail, emptied as it is said */
+static void trail_json(char *out, size_t cap)
+{
+	size_t used = 0;
+
+	out[0] = '\0';
+	for (int i = 0; i < g_ntrail; i++)
+		used += (size_t)snprintf(out + used, used < cap ? cap - used : 0, "%s%d", i ? "," : "", g_trail[i]);
+	g_ntrail = 0;
 }
 
 static void ctl_event(const SDL_Event *e, in_state *st)
@@ -1047,7 +1113,11 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 	}
 	if (e->user.code == CTL_RELEASE) {
 		Uint32 m = (Uint32)(uintptr_t)e->user.data1;
-		for (int b = 0; b < IN_COUNT; b++) if (m >> b & 1) set_btn(st, (in_button)b, false);
+		for (int b = 0; b < IN_COUNT; b++) {
+			if (!(m >> b & 1)) continue;
+			if (g_game && (g_tap_unread >> b & 1)) g_tap_due |= 1u << b;   /* once Diatom has it */
+			else set_btn(st, (in_button)b, false);
+		}
 		return;
 	}
 	char *line = e->user.data1, verb[32] = "", a1[512] = "", a2[64] = "";
@@ -1055,15 +1125,19 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 	sscanf(line, "%31s %511s %63s", verb, a1, a2);
 
 	if (!strcmp(verb, "state")) {
-		char held[256], colors[160];
+		char held[256], colors[160], trail[TRAIL_MAX * 7 + 1];
+		bool lost = g_trail_lost;
 		held_json(held, sizeof held);
 		colors_json(colors, sizeof colors);
+		trail_json(trail, sizeof trail);
+		g_trail_lost = false;
 		reply(fd, "{\"ok\":true,\"device\":\"%s\",\"panel\":[%d,%d],\"zoom\":%.2f,\"frame\":%s,"
 		          "\"hz\":%.0f,\"fps\":%.0f,\"held\":[%s],\"screen\":\"%s\",\"cursor\":%d,\"focus\":\"%s\","
-		          "\"colors\":%s,\"game\":%s}",
+		          "\"colors\":%s,\"game\":%s,\"lit\":%s,\"dim\":%s,\"trail\":[%s],\"trail_lost\":%s}",
 		      plat_profile()->id, g_pw, g_ph, g_zoom * g_ratio, face_on() ? "true" : "false", g_hz,
 		      fps_last_second(), held, g_focus_screen, g_focus_cursor, g_focus_name, colors,
-		      g_game ? "true" : "false");
+		      g_game ? "true" : "false", g_lit ? "true" : "false", g_dim ? "true" : "false", trail,
+		      lost ? "true" : "false");
 	} else if (!strcmp(verb, "press") || !strcmp(verb, "release") || !strcmp(verb, "tap") ||
 	           !strcmp(verb, "latency")) {
 		Uint32 m = chord(a1);
@@ -1074,8 +1148,15 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 			bool down = strcmp(verb, "release") != 0;
 			if (!strcmp(verb, "latency")) g_press_t0 = -1;    /* this press is the one timed */
 			for (int b = 0; b < IN_COUNT; b++) if (m >> b & 1) set_btn(st, (in_button)b, down);
-			if (!strcmp(verb, "tap") || !strcmp(verb, "latency"))
+			if (!strcmp(verb, "tap") || !strcmp(verb, "latency")) {
+				for (int b = 0; b < IN_COUNT; b++)
+					if (g_game && g_fb && (m >> b & 1) && diatom_buttons(1u << b)) {
+						g_tap_unread |= 1u << b;
+						g_tap_due &= ~(1u << b);
+						g_tap_at[b] = __atomic_load_n(&g_fb->frames, __ATOMIC_ACQUIRE);
+					}
 				SDL_AddTimer((Uint32)ms, release_timer, (void *)(uintptr_t)m);
+			}
 			if (!strcmp(verb, "latency") && g_nwaits < 8)
 				g_waits[g_nwaits++] = (ctl_wait){ fd, 0, true };
 			else
@@ -1218,11 +1299,33 @@ void desk_game_begin(void)
 	fb_buttons();
 }
 
+/* A frame from Diatom made with `polled`, `frames` in all: the taps it read
+ * are read, and those whose time is up let go */
+static void taps_read(uint32_t polled, uint32_t frames)
+{
+	static in_state none;    /* the launcher reads no buttons in a game */
+
+	for (int b = 0; b < IN_COUNT; b++) {
+		if (!(g_tap_unread >> b & 1) || (int32_t)(frames - g_tap_at[b]) <= 0 ||
+		    !(polled & diatom_buttons(1u << b)))
+			continue;
+		g_tap_unread &= ~(1u << b);
+		if (g_tap_due >> b & 1) {
+			g_tap_due &= ~(1u << b);
+			set_btn(&none, (in_button)b, false);
+		}
+	}
+}
+
 void desk_game_end(void)
 {
 	if (!g_game) return;
 	g_game = false;
 	g_game_press = 0;
+	/* Taps the game took away without a frame (MENU's pause): let go here,
+	 * the launcher having never had them down */
+	g_held &= ~g_tap_due;
+	g_tap_unread = g_tap_due = 0;
 	fb_buttons();
 	g_dirty = true;
 }
@@ -1265,6 +1368,7 @@ unsigned desk_game_wait(unsigned ms)
 			g_press_read = true;
 			g_game_press = 0;
 		}
+		if (g_tap_unread) taps_read(g_fb->polled, g_fb->frames);
 		g_fb_seq = seq;
 		compose(g_ren, true);
 		return 0;

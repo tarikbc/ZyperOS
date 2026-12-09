@@ -7,7 +7,9 @@ Subject: [PATCH] The TrimUI Smart Pro (A133P, LPDDR4, AXP717): the Brick's
  (LPDDR4 at 792 MHz, mainline's SUNXI_DRAM_A133_LPDDR4 path, whose mode
  registers MR1-MR4 are boot0's already), DCDC3 at 1.1 V as boot0 sets it
  for LPDDR4 (it sets 1.2 V for the Brick's LPDDR3), and smartpro.dtb in the
- fallback boot command; its device tree is the Brick's with its own name.
+ fallback boot command, and TRIMUI_CHARGER_STARTS, the Brick's (its patch
+ 0012), so a charger plugged into a Smart Pro that is off starts it on
+ ZyperOS's charging screen; its device tree is the Brick's with its own name.
  The DRAM values are the ones boot0 leaves after its own setup, as the
  Brick's defconfig has its own: TPR1, TPR11, TPR12 and TPR13 as a running
  Smart Pro has them (TPR11 and TPR12 are the per-lane DX delays boot0
@@ -19,7 +21,7 @@ Subject: [PATCH] The TrimUI Smart Pro (A133P, LPDDR4, AXP717): the Brick's
 diff -Nru a/configs/trimui-smartpro_defconfig b/configs/trimui-smartpro_defconfig
 --- a/configs/trimui-smartpro_defconfig
 +++ b/configs/trimui-smartpro_defconfig
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,63 @@
 +CONFIG_ARM=y
 +CONFIG_ARCH_SUNXI=y
 +CONFIG_DEFAULT_DEVICE_TREE="allwinner/sun50i-a133-trimui-smartpro"
@@ -82,6 +84,7 @@ diff -Nru a/configs/trimui-smartpro_defconfig b/configs/trimui-smartpro_defconfi
 +CONFIG_REGEX=y
 +CONFIG_SPL_CRC8=y
 +CONFIG_TOOLS_MKEFICAPSULE=y
++CONFIG_TRIMUI_CHARGER_STARTS=y
 diff -Nru a/dts/upstream/src/arm64/allwinner/sun50i-a133-trimui-smartpro.dts b/dts/upstream/src/arm64/allwinner/sun50i-a133-trimui-smartpro.dts
 --- a/dts/upstream/src/arm64/allwinner/sun50i-a133-trimui-smartpro.dts
 +++ b/dts/upstream/src/arm64/allwinner/sun50i-a133-trimui-smartpro.dts

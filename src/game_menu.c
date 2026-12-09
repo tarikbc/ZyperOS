@@ -116,7 +116,7 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 	 * network too: what is on the card is still shown there, a video still
 	 * plays, and Before is still put back. Its value is what is missing. It
 	 * was Get or Replace Box Art, which fetched one cover nobody saw first
-	 * (2026-11-09: "I don't know what it is changing to, I can't pick"). */
+	 * (2026-11-09: it did not say what it changed to, nor let one pick). */
 	(void)net;
 	if (!gi->own_art)
 		out[n++] = (menu_row){ T(S_MEDIA_ROW),

@@ -24,9 +24,9 @@ int main(void)
 	powerhold p = { 0 };
 	const unsigned t0 = 5000, step = POWERHOLD_MS / OSDBAR_POWER_STEPS;
 
-	/* The hold is one second (Tarik, 2026-11-17: "so make it 1 second"), its
+	/* The hold is one second (my pick, 2026-11-17), its
 	 * own design time, which the charging screen's Hold POWER to start uses
-	 * too (Tarik, 1.0.6; tools/charging-check.c); MP4's unlock keeps its two
+	 * too (since 1.0.6; tools/charging-check.c); MP4's unlock keeps its two
 	 * (DS_MS_HOLD_UNLOCK) */
 	ck(POWERHOLD_MS == 1000, "Hold: one second");
 	ck(POWERHOLD_MS == DS_MS_HOLD_POWER && DS_MS_HOLD_UNLOCK == 2000,

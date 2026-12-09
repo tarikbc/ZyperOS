@@ -1,0 +1,42 @@
+From 8761866e5aaed979e071353a921220f27275d689 Mon Sep 17 00:00:00 2001
+From: Shawn Lin <shawn.lin@rock-chips.com>
+Date: Thu, 24 Sep 2026 16:50:23 +0800
+Subject: [PATCH] mmc: dw_mmc-rockchip: use a tighter per-command tuning
+ timeout
+
+dw_mmc-rockchip's execute_tuning() scans the tuning window phase by phase
+through mmc_send_tuning(), which applied the whole-sequence 150 ms
+bound as the data timeout of every single CMD19/CMD21.  With HS200
+eMMC the TMOUT register saturates at ~112 ms for the requested
+150 ms, so every phase that misses the window stalls that long, and
+multi-second boot slowdowns have been reported[1].
+
+Use 5 ms per tuning command via mmc_send_tuning_timeout() instead:
+~1.3x the spec-implied per-execution device budget (150 ms / 40 =
+3.75 ms, excluding host overhead), 30x below the 150 ms ceiling, and
+the reporter verified that tuning keeps passing with it.  A wrong
+sampling phase normally fails fast with a CRC error anyway, so the
+timeout only catches devices which never return the tuning block at
+all.  This also bounds the cost of runtime re-tuning.
+
+Link: https://bugzilla.kernel.org/show_bug.cgi?id=221781 [1]
+Signed-off-by: Shawn Lin <shawn.lin@rock-chips.com>
+Signed-off-by: Ulf Hansson <ulfh@kernel.org>
+Upstream: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=8761866e5aaed979e071353a921220f27275d689 (v7.4-rc1)
+---
+ drivers/mmc/host/dw_mmc-rockchip.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/mmc/host/dw_mmc-rockchip.c b/drivers/mmc/host/dw_mmc-rockchip.c
+index 75c82ff20f1770..a07707a99a787b 100644
+--- a/drivers/mmc/host/dw_mmc-rockchip.c
++++ b/drivers/mmc/host/dw_mmc-rockchip.c
+@@ -327,7 +327,7 @@ static int dw_mci_rk3288_execute_tuning(struct dw_mci *host, u32 opcode)
+ 						i,
+ 						priv->num_phases));
+ 
+-		v = !mmc_send_tuning(mmc, opcode, NULL);
++		v = !mmc_send_tuning_timeout(mmc, opcode, NULL, 5);
+ 
+ 		if (i == 0)
+ 			first_v = v;

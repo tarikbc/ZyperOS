@@ -11,10 +11,12 @@
 # libraries: libevdev.so.2", on 1.1.0-rc.6, and libudev.so.1 on 1.1.0. A
 # command missing stops a port where its script runs it: the GameMaker ports
 # did at "zip -r -0 game.port ./assets/" on 1.1.0. So, for each device with
-# HAS_PORTS=1 in its sd/<device>/device.sh (the Pixel 2 and the Brick), each
-# line's option is set in the device's Buildroot config (its defconfig with
-# the fragments plastron's scripts/build.sh merges over it: the Pixel 2's
-# board/zyperos/zyperos.config, and board/zyperos/ports.config on both), and
+# HAS_PORTS=1 in its sd/<device>/device.sh (the Pixel 2, the R36S, the Brick
+# and the Smart Pro), each line's option is set in the device's Buildroot
+# config (its defconfig with the fragments plastron's scripts/build.sh merges
+# over it, in its flavor's order: board/zyperos/zyperos.config on the Pixel 2
+# and the R36S, board/zyperos/ports.config on all four, and the R36S's own
+# board/r36s/r36s.config last), and
 # each line's package is in the device's package list
 # (board/<board>/third-party-packages.md, which plastron's make release holds
 # to the build's own manifest). The board's own list of libraries goes with
@@ -29,8 +31,8 @@
 # for it: the Brick's image had no pgrep and pkill on 1.1.1-rc.7 (PortMaster
 # stopped at its start, "No such file or directory: 'pgrep'"), because the
 # Pixel 2's fragment asked for them and the Brick's did not. The Smart Pro's
-# defconfig is the Brick's (make check-smartpro-board), and its fragments
-# are held the same way, though it runs no ports yet.
+# defconfig is the Brick's (make check-smartpro-board), and is held the same
+# way.
 #
 # Then plastron's scripts/ports-libs.sh, which scripts/release.sh runs over
 # the built image, over roots made here: every library there (files, and
@@ -179,17 +181,13 @@ done
 echo "the image of each device that runs ports asks for every library they load and command they run"
 device pixel2 "$P/configs/px2_defconfig" "$P/board/zyperos/zyperos.config" "$P/board/zyperos/ports.config" -- \
 	"$P/board/px2/third-party-packages.md" "$P/board/px2/ports-libs.txt"
+# The R36S's system is the Pixel 2's with its own last fragment; its release
+# reads no board list of its own (it has no board/r36s/ports-libs.txt)
+device r36s "$P/configs/r36s_defconfig" "$P/board/zyperos/zyperos.config" "$P/board/zyperos/ports.config" \
+	"$P/board/r36s/r36s.config" -- "$P/board/r36s/third-party-packages.md"
 device brick "$P/configs/brick_defconfig" "$P/board/zyperos/ports.config" -- "$P/board/brick/third-party-packages.md"
-
-# The Smart Pro runs no ports yet (sd/smartpro/device.sh), but its system is
-# the Brick's: its BusyBox has the ports' applets as the Brick's does
-applets smartpro "$P/configs/smartpro_defconfig" > "$D.sp"
-if [ -s "$D.sp" ]; then
-	cat "$D.sp"
-	fails=$((fails + $(wc -l < "$D.sp")))
-else
-	ok "smartpro: its BusyBox fragments ask for every applet the ports run, as the Brick's"
-fi
+device smartpro "$P/configs/smartpro_defconfig" "$P/board/zyperos/ports.config" -- \
+	"$P/board/smartpro/third-party-packages.md"
 
 # The fragments as 1.1.1-rc.7 had them: the Brick's alone, with no pgrep or
 # pkill, fails on those two and names them; the Pixel 2's had both
@@ -382,6 +380,25 @@ if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')"
 	ok "an image without pgrep and pkill (the Brick's 1.1.1-rc.7): fails on those two"
 else
 	fail "an image without pgrep and pkill: exit $s, $out"
+fi
+
+# And what 1.1.1-rc.11's lacked on every handheld: libwebp, whose demux
+# library Blupimania loads ("bin/blupimania: error while loading shared
+# libraries: libwebpdemux.so.2"), and the three that come with it; and
+# libmodplug.so.1, which Dodgin Diamonds 2D loads (since 1.1.0)
+cp -R "$D/full" "$D/rc11"
+for so in libwebpdemux.so.2 libwebp.so.7 libsharpyuv.so.0 libwebpmux.so.3 libmodplug.so.1; do
+	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: a port loads it (libwebp's for Blupimania, libmodplug for Dodgin Diamonds 2D)"
+	rm -f "$D/rc11/usr/lib/$so" "$D/rc11/usr/lib/$so.real"
+done
+out=$(sh "$LIBS" "$D/rc11" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 5 ] &&
+	printf '%s\n' "$out" | grep -q 'libwebpdemux.so.2 is not in the image (webp, BR2_PACKAGE_WEBP_DEMUX): Blupimania' &&
+	printf '%s\n' "$out" | grep -q 'libmodplug.so.1 is not in the image (libmodplug, BR2_PACKAGE_LIBMODPLUG): Dodgin Diamonds 2D'; then
+	ok "an image without libwebp and libmodplug (1.1.1-rc.11's): fails on those five, libwebpdemux.so.2 (Blupimania) and libmodplug.so.1 (Dodgin Diamonds 2D) among them"
+else
+	fail "an image without libwebp and libmodplug: exit $s, $out"
 fi
 
 # A board's own list (the Pixel 2's GPU libraries) read after the shared

@@ -212,7 +212,7 @@ ja = 名前の由来
 it = Il nome
 
 [about.story]
-note = About, page 3, beside a photo of Zyper: Tarik's words about his dog Zyper, who died, after whom ZyperOS is named. Warm and plain; review: Tarik's own words, pt-BR above all. "zippy" and "hyper" are the two English words in the name: keep them in English and say what they mean. Signed "Tarik".
+note = About, page 3, beside a photo of Zyper: my words about my dog Zyper, who died, after whom ZyperOS is named. Warm and plain; review: my own words, pt-BR above all. "zippy" and "hyper" are the two English words in the name: keep them in English and say what they mean. Signed "Tarik".
 en = ZyperOS is named after Zyper, my dog, who passed away. He was quick, light on his feet and full of energy, and that is what this system tries to be.\n\nThe name is also two words in one: zippy and hyper. Games start the moment you press A, and the menus never make you wait.\n\nTarik
 zh-Hans = ZyperOS 以我已经离开的狗狗 Zyper 命名。它敏捷、轻快、精力十足，这正是这个系统想成为的样子。\n\n这个名字也是两个英文单词的合体：zippy（敏捷）和 hyper（活力十足）。按下 A，游戏立刻开始；菜单也从不让你等待。\n\nTarik
 es = ZyperOS lleva el nombre de Zyper, mi perro, que ya no está. Era rápido, ágil y lleno de energía, y eso es lo que este sistema intenta ser.\n\nEl nombre también une dos palabras en inglés: zippy (veloz) y hyper (enérgico). Los juegos empiezan en cuanto pulsas A, y los menús nunca te hacen esperar.\n\nTarik
@@ -388,7 +388,7 @@ ja = ライセンス全文：Licenses/
 it = Tutte le licenze sono in Licenses/
 
 [about.support]
-note = The heading of About's fifth page: Tarik thanks everyone who plays, tests and shares ZyperOS, beside the Discord's QR code. Title Case in English. Not the same word as about.thanks (the credits page) where the language has two.
+note = The heading of About's fifth page: my thanks to everyone who plays, tests and shares ZyperOS, beside the Discord's QR code. Title Case in English. Not the same word as about.thanks (the credits page) where the language has two.
 en = Thank You
 zh-Hans = 谢谢你
 es = Gracias
@@ -399,7 +399,7 @@ ja = ありがとう
 it = Grazie
 
 [about.support_thanks]
-note = About's fifth page, beside the Discord's QR code: Tarik's thank-you, warm and plain, one sentence, no colon.
+note = About's fifth page, beside the Discord's QR code: my thank-you, warm and plain, one sentence, no colon.
 en = Thank you for playing, testing and sharing ZyperOS.
 zh-Hans = 谢谢你游玩、测试和分享 ZyperOS。
 es = Gracias por jugar, probar y compartir ZyperOS.
@@ -421,7 +421,7 @@ ja = Discord に参加
 it = Unisciti al Discord
 
 [about.support_tip_heading]
-note = The heading of About's sixth and last page: a tip to help Tarik keep ZyperOS going, beside the tip page's QR code. Title Case in English.
+note = The heading of About's sixth and last page: a tip to help me keep ZyperOS going, beside the tip page's QR code. Title Case in English.
 en = Support ZyperOS
 zh-Hans = 支持 ZyperOS
 es = Apoya ZyperOS
@@ -432,7 +432,7 @@ ja = ZyperOS を応援
 it = Sostieni ZyperOS
 
 [about.support_tip_note]
-note = About's last page, beside the tip page's QR code (zyperos.com/tip). Tarik's own words, warm and plain, never pushy, no colon: a tip is optional, paid once, and unlocks no features, as the site says.
+note = About's last page, beside the tip page's QR code (zyperos.com/tip). My own words, warm and plain, never pushy, no colon: a tip is optional, paid once, and unlocks no features, as the site says.
 en = If you'd like to help me keep it going, a one-time tip is welcome. It's optional and unlocks nothing.
 zh-Hans = 如果你想帮我把它继续做下去，欢迎一次性打赏。完全自愿，也不会解锁任何东西。
 es = Si quieres ayudarme a mantenerlo, una propina única es bienvenida. Es opcional y no desbloquea nada.

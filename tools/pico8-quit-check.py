@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """check-pico8-quit: MENU, then X over your PICO-8 ends it at once, as Quit
-ends a game in Diatom (1.1.0-rc.8: "menu and then X on the pico 8 has to be
-done twice for it to close pico 8").
+ends a game in Diatom (1.1.0-rc.8, where MENU then X over PICO-8 took two
+tries to close it).
 
 sd/zyperos/PICO-8.sh execs pico8_64, so PICO-8 is its own group's leader and
 the only process in it. launch.sh's port_end TERMs a port's processes but its
@@ -113,7 +113,8 @@ def run(tmp, script, signal_name):
         p.mkdir(parents=True, exist_ok=True)
     put(zy / 'launch.sh', edit(ROOT / 'sd/zyperos/launch.sh'), False)
     put(zy / 'device.sh', edit(ROOT / 'sd/pixel2/device.sh') + '\ndevice_radios() { :; }\n', False)
-    for c in ('poweroff', 'reboot'):
+    # sync too: this computer's own flushes its every disk (recents-played-check.py)
+    for c in ('poweroff', 'reboot', 'sync'):
         put(bin_ / c, f'#!/bin/sh\necho {c} >> "{calls}"\n')
     put(bin_ / 'pidof', '#!/bin/sh\nexit 1\n')
     put(bin_ / 'dmesg', '#!/bin/sh\n:\n')

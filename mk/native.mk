@@ -6,8 +6,9 @@
 # without a device"). A headless run (ZYPEROS_HEADLESS) is the shots' and the
 # checks'.
 BUILD := build-native
-# The Brick's device file, whose hardware is behind __linux__ with a host stub
-# beside it: that is what this build has always run.
+# The Brick's device file: its hardware is a device build's alone (BRICK_HW,
+# never with ZYPEROS_DESK), and this build runs the host's half beside it, on
+# a Mac and on Linux alike.
 DEVICE ?= brick
 # The string tables are generated, not committed (Makefile, I18N_SRC), so
 # they are named on their own: the wildcard is read before they exist. Their
@@ -31,7 +32,7 @@ MAIN_SRC := src/main.c src/about_screen.c src/aout_route.c src/bgm_screen.c \
             src/gamern_screen.c src/hotkeys_screen.c src/hover_sweep.c src/hudmenu_screen.c src/ingame_screen.c src/coreopts_page.c src/launch_screen.c \
             src/lights_screen.c src/media_screen.c src/menu_panel.c src/menu_runner.c src/menukeys_screen.c \
             src/mp4_screen.c src/nowplaying_looks.c src/nowplaying_screen.c src/place.c src/player2_screen.c src/link_screen.c \
-            src/portload.c src/loadstate.c src/powerscreens.c src/radl_screen.c src/raqueue.c src/saver_screen.c \
+            src/portload.c src/loadstate.c src/powerscreens.c src/premap_home.c src/radl_screen.c src/raqueue.c src/saver_screen.c \
             src/scraper_screen.c src/search_screen.c src/shelf_draw.c src/shelf_keys.c \
             src/shelfbuild.c src/shots.c src/shots_screen.c src/signin_screen.c src/stats_screen.c src/stickcal_screen.c \
             src/storage_screen.c src/sysmenu_screen.c src/homesys_screen.c src/collect_screen.c src/tour_screen.c \

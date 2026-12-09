@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """check-link-core: the Link Cable on a Game Boy game running on mGBA, and a
-game's own core (Tarik's decision of 2026-11-27, DESIGN.md 11.72), in desk
+game's own core (my decision of 2026-11-27, DESIGN.md 11.72), in desk
 mode's launcher on a card of its own, driven as a person would:
 
   - A game on the Game Boy shelf, which runs on mgba (the shelf's choice),
@@ -14,6 +14,9 @@ mode's launcher on a card of its own, driven as a person would:
   - The first game starts on gambatte again, on its own core.
   - Its details page (X) says gambatte on its Core row; Right steps it to
     the shelf's ("mgba (Shelf's)"), the key gone, and it starts on mgba.
+  - After each quit px2-open's status goes from the game to the shelf with
+    no screen between: the shelf's first frame after a game is not a screen
+    over the shelf, so an open sent as a game ends is never refused as busy.
 
 The cores here are Gambatte built for this computer (tools/gblink-core.sh)
 under both names: the launcher's choice is what is checked (its "launch:"
@@ -126,12 +129,24 @@ def main():
         return ctlcmd("status")
 
     def until_shelf(secs=10):
+        """The states px2-open's status says, one after another, until the
+        shelf's. One status is always waiting, so the first moment the
+        launcher asks for commands answers it, the game's end included"""
+        seen = []
         end = time.time() + secs
         while time.time() < end:
-            if "game=" not in status() and "running" not in status():
-                return True
-            time.sleep(0.2)
-        return False
+            st = next((f[6:] for f in status().split("\t") if f.startswith("state=")), "?")
+            if not seen or seen[-1] != st:
+                seen.append(st)
+            if st == "shelf":
+                break
+        return seen
+
+    def quit_to_shelf(what):
+        ctlcmd("quit")
+        seen = until_shelf()
+        ck(seen[-1:] == ["shelf"] and "screen" not in seen,
+           f"{what} quit: back to the shelf, no screen on the way", " > ".join(seen))
 
     def db_core(key):
         with sqlite3.connect(card / "userdata/zyperos.db") as d:
@@ -173,22 +188,19 @@ def main():
            db_core("core.GB.Link One.gb"))
         ck(db_core("core.GB") in (None, "mgba"), "the shelf's core untouched", db_core("core.GB"))
         tap("b", 1)          # the page closes, the game goes on
-        ctlcmd("quit")
-        until_shelf()
+        quit_to_shelf("Link One's")
         here()
         ck(ctlcmd(f"open\tpath={two}").startswith("ok"), "Link Two opens")
         ck(wait_for("launch: Game Boy/Link Two.gb on mgba", 8), "another Game Boy game still starts on mgba",
            since()[-300:])
         time.sleep(2)
-        ctlcmd("quit")
-        until_shelf()
+        quit_to_shelf("Link Two's")
         here()
         ctlcmd(f"open\tpath={one}")
         ck(wait_for("launch: Game Boy/Link One.gb on gambatte", 8), "Link One starts on its own gambatte",
            since()[-300:])
         time.sleep(2)
-        ctlcmd("quit")
-        until_shelf()
+        quit_to_shelf("Link One's own gambatte")
         time.sleep(1)
         here()
         # Its details page: X on it on the shelf, the Core row first (no scrape)

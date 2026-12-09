@@ -44,7 +44,7 @@ void stickcal_gauge_of(const stickcal_run *r, int stick, const int raw[2], uint3
                        float cx, float cy, float R, ds_gauge *g);
 
 /* For the shots (src/shots.c, --stickcal STAGE): the measure at each of its
- * stages, as Tarik's R36S-V21's sticks would make it (#558's ends), Try It
+ * stages, as my R36S-V21's sticks would make it (#558's ends), Try It
  * calibrated and before, and Reset's question over the measure */
 enum { SCS_REST, SCS_LEFT, SCS_LEFT_HOLD, SCS_RIGHT, SCS_RIGHT_HOLD, SCS_TRY, SCS_TRY_BEFORE, SCS_ASK,
        SCS_STAGES };

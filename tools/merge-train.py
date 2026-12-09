@@ -49,7 +49,12 @@ on this Mac, and the Linux job's own commands (read from
 and the devices job's make check-device-compile) in ubuntu:24.04 set up by
 tools/ubuntu-setup.sh, the image built once and kept (zyperos-ubuntu-ci,
 tagged by that script's hash), on a copy of the tree, as a user that is not
-root as on CI's runner. arm64 on an Apple Mac, where CI is x86_64. It takes
+root as on CI's runner, under Docker's default seccomp profile
+(tools/vendor/moby-seccomp) with the one rule Playwright's Docker guide adds
+for Chrome's sandbox (check-portal, check-play): user namespaces, which the
+runner's VM allows and the default profile refuses a container, and with
+--init, which reaps the processes Chrome leaves. arm64 on an Apple Mac,
+where CI is x86_64. It takes
 one of the check slots first (/tmp/zyperos-check-1 or -2, an owner file,
 looking every two minutes while both are taken), and lets it go when it
 ends. CHECK_JOBS goes to both as it is (Docker: 4 unless it is set).
@@ -453,12 +458,37 @@ def ubuntu_image(tree):
     return tag
 
 
+# Playwright's rule for Chromium's sandbox in Docker
+# (https://playwright.dev/docs/docker, utils/docker/seccomp_profile.json):
+# clone, setns and unshare whatever their flags, so a user that is not root
+# can make the user namespaces Chrome's sandbox needs. Docker's default
+# profile allows them only to a container with CAP_SYS_ADMIN, a much wider
+# grant; without them Chrome stops, "No usable sandbox!" (its setuid sandbox
+# too: "failed to move to new namespaces"). clone3 stays as the default
+# profile has it, ENOSYS, so glibc makes its threads with clone
+USERNS_RULE = {"comment": "Allow create user namespaces",
+               "names": ["clone", "setns", "unshare"],
+               "action": "SCMP_ACT_ALLOW", "args": [], "includes": {}, "excludes": {}}
+
+
+def seccomp_profile(tree, tmp):
+    """Docker's default seccomp profile, as Docker Engine has it built in
+    (moby/profiles, tools/vendor/moby-seccomp/default.json), with
+    USERNS_RULE: the file docker run's --security-opt takes"""
+    profile = json.loads((tree / "tools/vendor/moby-seccomp/default.json").read_text())
+    profile["syscalls"].append(USERNS_RULE)
+    path = tmp / "seccomp.json"
+    path.write_text(json.dumps(profile, indent=1) + "\n")
+    return path
+
+
 def linux_half(tree, tmp, log):
     """The Linux jobs' commands in Ubuntu 24.04, on a copy of the tree
     (Docker Desktop's mounts are no place to build: the tree goes in
     read-only as a tar and is a git repository of its own in there, for
     the checks that ask git about it). Each command's (job, line, rc, s)."""
     tag = ubuntu_image(tree)
+    seccomp = seccomp_profile(tree, tmp)
     (tmp / "in").mkdir(exist_ok=True)
     tar = tmp / "in" / "train.tar"
     with open(tar, "wb") as f:
@@ -472,7 +502,13 @@ def linux_half(tree, tmp, log):
         t0 = time.time()
         print("merge train: %s in %s: %s" % (job, tag, line if len(line) < 90 else line[:87] + "..."),
               flush=True)
-        r = subprocess.run(["docker", "run", "--rm", "-u", "ci", "-e", "CHECK_JOBS=" + jobs,
+        # No --shm-size or --ipc=host, which Playwright's Docker guide gives
+        # for a Chromium that ran out of /dev/shm: this one keeps its shared
+        # memory in memfds, and check-portal and check-play at once wrote
+        # nothing to /dev/shm (2026-12-06, Chrome for Testing 159, sampled
+        # every 5 ms), so Docker's 64 MB is more than it takes
+        r = subprocess.run(["docker", "run", "--rm", "--init", "-u", "ci", "-e", "CHECK_JOBS=" + jobs,
+                            "--security-opt", "seccomp=%s" % seccomp,
                             "-v", "%s:/in:ro" % tar.parent, tag, "bash", "-c", script],
                            stdout=log, stderr=subprocess.STDOUT)
         results.append((job, line, r.returncode, time.time() - t0))

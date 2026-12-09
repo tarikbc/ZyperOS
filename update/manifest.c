@@ -5,13 +5,15 @@
  * shell and in the installer, and nothing in it needs a JSON parser on the
  * device:
  *
- *   zyperos-update 1
+ *   zyperos-update 1                (2: it names closed files)
+ *   kind system                     (or folder, the default)
  *   device pixel2
  *   version 0.2.0
  *   min-system 0.2.0
  *   pack ZyperOS-v0.2.0-pixel2-update.zpk <size> <sha256>
  *   dir <path>
  *   file <sha256> <size> <offset> <stored> <g|r> <path>
+ *   closed <sha256> <size> <name> <url>       (format 2, a system's only)
  *   end <number of file lines>
  *   sign <key id> <base64 Ed25519 signature>
  *
@@ -21,7 +23,11 @@
  * root instead (Licenses/, the Roms folders), which the switch adds to and
  * never removes from. Unknown keywords before "end" are skipped, so a later
  * format can add lines an older updater reads past; a change that must not
- * be read past bumps the first line. */
+ * be read past bumps the first line. Format 2 is one: a "closed" line names
+ * a file the system links to on the card's boot partition and never
+ * carries, which the card must have before the switch (docs/updates.md), and
+ * an updater from before it would switch without it, to a system that
+ * cannot start. */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -136,6 +142,25 @@ static bool num(const char *s, uint64_t *out)
 	return !errno && !*e;
 }
 
+bool up_closed_name_ok(const char *name, const char *sha)
+{
+	size_t n = strlen(name), i;
+
+	if (n < 18 || n > 117 || strncmp(name, sha, 16) || name[16] != '-' || name[17] == '.') return false;
+	for (i = 17; i < n; i++) {
+		char c = name[i];
+		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+		      c == '.' || c == '_' || c == '+' || c == '-'))
+			return false;
+	}
+	return true;
+}
+
+static int cmp_closed(const void *a, const void *b)
+{
+	return strcmp(((const up_closed *)a)->name, ((const up_closed *)b)->name);
+}
+
 static int cmp_path(const void *a, const void *b)
 {
 	return strcmp(((const up_file *)a)->path, ((const up_file *)b)->path);
@@ -196,7 +221,9 @@ bool up_manifest_parse(const char *text, size_t len, up_manifest *m, char *err, 
 		lineno++;
 		p = line;
 		if (lineno == 1) {
-			if (strcmp(line, "zyperos-update 1")) { free(copy); return fail(err, errn, "not a format-1 ZyperOS update list", NULL, 1); }
+			if (!strcmp(line, "zyperos-update 1")) m->format = 1;
+			else if (!strcmp(line, "zyperos-update 2")) m->format = 2;
+			else { free(copy); return fail(err, errn, "not a format-1 or format-2 ZyperOS update list", NULL, 1); }
 			continue;
 		}
 		if (signed_) { free(copy); return fail(err, errn, "text after the signature", NULL, lineno); }
@@ -271,6 +298,33 @@ bool up_manifest_parse(const char *text, size_t len, up_manifest *m, char *err, 
 			if (!f.path) { free(copy); return fail(err, errn, "out of memory", NULL, 0); }
 			m->files[m->nfiles++] = f;
 			m->total += f.size;
+		} else if (!strcmp(kw, "closed")) {
+			up_closed c;
+			char *sha = word(&p), *sz = word(&p), *name = word(&p), *url = word(&p);
+			const char *u;
+			memset(&c, 0, sizeof c);
+			/* Format 1 never had them: one there is a broken list, which
+			 * an updater of that format would install without them */
+			if (m->format < 2) { free(copy); return fail(err, errn, "a closed line in a format-1 list", NULL, lineno); }
+			for (u = url; u && *u; u++)
+				if ((unsigned char)*u <= 0x20 || *u == 0x7f) url = NULL;
+			/* The URL is a word of printable characters; that it is
+			 * https is the download's to hold (main.c, curl_common), as
+			 * for the release's own addresses */
+			if (!sha || !url || *p || !is_hex64(sha) || !num(sz, &c.size) || c.size > UP_CLOSED_MAX ||
+			    !up_closed_name_ok(name, sha) || strlen(url) >= sizeof c.url || !strstr(url, "://")) {
+				free(copy);
+				return fail(err, errn, "bad closed line", NULL, lineno);
+			}
+			if (m->nclosed >= UP_MAX_CLOSED) { free(copy); return fail(err, errn, "too many closed files", NULL, lineno); }
+			if (!m->closed && !(m->closed = calloc(UP_MAX_CLOSED, sizeof *m->closed))) {
+				free(copy);
+				return fail(err, errn, "out of memory", NULL, 0);
+			}
+			strcpy(c.sha, sha);
+			snprintf(c.name, sizeof c.name, "%s", name);
+			snprintf(c.url, sizeof c.url, "%s", url);
+			m->closed[m->nclosed++] = c;
 		} else if (!strcmp(kw, "end")) {
 			if (!num(p, &declared) || declared != (uint64_t)m->nfiles) {
 				free(copy);
@@ -295,6 +349,14 @@ bool up_manifest_parse(const char *text, size_t len, up_manifest *m, char *err, 
 		if (f->offset > m->pack_size || f->stored > m->pack_size - f->offset)
 			return fail(err, errn, "%s lies outside the pack", f->path, 0);
 	}
+	/* Closed files go with a system, which links to them; a folder never
+	 * names one */
+	if (m->nclosed && strcmp(m->kind, "system"))
+		return fail(err, errn, "closed files in a folder's list", NULL, 0);
+	if (m->nclosed) qsort(m->closed, (size_t)m->nclosed, sizeof *m->closed, cmp_closed);
+	for (i = 1; i < m->nclosed; i++)
+		if (!strcmp(m->closed[i - 1].name, m->closed[i].name))
+			return fail(err, errn, "closed file %s is listed twice", m->closed[i].name, 0);
 	qsort(m->files, (size_t)m->nfiles, sizeof *m->files, cmp_path);
 	for (i = 1; i < m->nfiles; i++)
 		if (!strcmp(m->files[i - 1].path, m->files[i].path))
@@ -309,6 +371,7 @@ void up_manifest_free(up_manifest *m)
 	for (i = 0; i < m->ndirs; i++) free(m->dirs[i]);
 	free(m->files);
 	free(m->dirs);
+	free(m->closed);
 	free(m->text);
 	memset(m, 0, sizeof *m);
 }

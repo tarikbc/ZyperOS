@@ -18,6 +18,11 @@
 #   RELEASE    1 where make release-<device> builds it (scripts/release.sh)
 #   SYSTEM_BOOT  the boot files System Update's system pack carries beside
 #              the kernel and the device trees, from the output's images/
+#   SYSTEM_BOOT_LZ4  boot files the system pack also carries LZ4-compressed,
+#              each as boot/lz4/<name> from the output's images/<name>.lz4:
+#              System Update puts that form in a slot under <name> where the
+#              running U-Boot says it unpacks LZ4 at speed (ZyperOS's
+#              docs/updates.md, "The kernel's form")
 #   IMAGE_NEEDS  programs a release's image must carry, under its root
 #
 # Sourced by build.sh, release.sh and build-brick-kernel.sh in the

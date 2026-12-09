@@ -149,9 +149,13 @@ static unsigned mono_ms(void)
 	return (unsigned)(ts.tv_sec * 1000u + (unsigned)(ts.tv_nsec / 1000000));
 }
 
+/* The clock the rate reads: the monotonic one, or the check's
+ * (klog_rate_clock) */
+static unsigned (*g_rate_clock)(void) = mono_ms;
+
 static bool kmsg_allowed(void)
 {
-	unsigned now = mono_ms(), gained = (now - g_tok_at) / KMSG_EVERY_MS;
+	unsigned now = g_rate_clock(), gained = (now - g_tok_at) / KMSG_EVERY_MS;
 
 	if (gained) {
 		g_tokens = g_tokens + (int)gained > KMSG_BURST ? KMSG_BURST : g_tokens + (int)gained;
@@ -218,7 +222,13 @@ bool klog_settle(unsigned ms)
 void klog_rate_reset(void)
 {
 	g_tokens = KMSG_BURST;
-	g_tok_at = mono_ms();
+	g_tok_at = g_rate_clock();
+}
+
+void klog_rate_clock(unsigned (*now)(void))
+{
+	g_rate_clock = now ? now : mono_ms;
+	klog_rate_reset();
 }
 
 unsigned klog_mirrored(void) { return g_mirrored; }
@@ -351,7 +361,7 @@ bool klog_open(const char *kmsg)
 	 * comes in pieces and is put back together (stream_bytes) */
 	setvbuf(f, NULL, _IOLBF, 4096);
 	fflush(stderr);
-	g_tok_at = mono_ms();
+	g_tok_at = g_rate_clock();
 	g_sync_thread = pthread_create(&t, NULL, sync_run, NULL) == 0;
 	if (g_sync_thread) pthread_detach(t);
 	stderr = f;

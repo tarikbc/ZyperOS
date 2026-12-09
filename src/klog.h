@@ -25,7 +25,7 @@
  * after them, by a thread of its own: the line is on the card a moment later
  * and the caller never waits for the card. Every other line goes as it
  * always did. These are rare (a dozen when a cable is plugged in), so the
- * normal paths cost nothing: tools/klog-check.c measures it.
+ * normal paths cost nothing: tools/usbhang-check.c measures it.
  *
  * Where it can (glibc's fopencookie, macOS's funopen), klog_open puts a
  * filter in front of stderr: every fprintf(stderr, ...) goes through it, a
@@ -72,6 +72,12 @@ unsigned klog_synced(void);
 
 /* For the check: the rate's burst whole again */
 void klog_rate_reset(void);
+
+/* For the check: the clock the rate reads, in ms, from a whole burst on it;
+ * NULL is the real one (CLOCK_MONOTONIC). A flood is then the same flood on
+ * a computer busy with other checks, where the real clock moves on between
+ * its lines. */
+void klog_rate_clock(unsigned (*now)(void));
 
 /* For the check: the sync thread done with everything asked of it (up to
  * `ms`); true when it is */

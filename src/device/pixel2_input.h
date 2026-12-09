@@ -29,7 +29,7 @@ static const dev_code PIXEL2_KEYS[] = {
 
 /* The joypad as SDL knows it (devinput.h's dev_sdl_pad): BUS_HOST, vendor
  * 1, product 0x2102, version 0x100, "gkd_pixel2_joypad"; its d-pad after A
- * to START */
-#define PIXEL2_SDL_PAD { "190043d2010000000221000000010000", "gkd_pixel2_joypad", "d243", 10 }
+ * to START; its A cap BTN_SOUTH, b0 */
+#define PIXEL2_SDL_PAD { "190043d2010000000221000000010000", "gkd_pixel2_joypad", "d243", 10, 0 }
 
 #endif

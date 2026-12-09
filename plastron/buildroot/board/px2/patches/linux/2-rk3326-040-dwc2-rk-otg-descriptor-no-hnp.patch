@@ -1,0 +1,45 @@
+From: plastron
+Subject: [PATCH] usb: dwc2: rockchip: an OTG descriptor that offers no HNP
+
+Not from upstream. dwc2_set_rk_params() says the Rockchip controller
+has no HNP and no SRP, but leaves otg_caps.otg_rev at 0, and with an
+otg_rev of 0 usb_otg_descriptor_init() ignores those two and writes the
+OTG 1.x default, SRP | HNP. A gadget on a controller in OTG mode
+(gadget.is_otg) gets that descriptor at bind (configfs), so a GKD Pixel
+2's gadget tells a host it can do HNP.
+
+A Linux host built with CONFIG_USB_OTG believes it: on its OTG port
+(dwc2 makes its root port the bus's otg_port) usb_enumerate_device_otg()
+sends SET_FEATURE(B_HNP_ENABLE), dwc2's gadget stalls it (it handles no
+such feature), and the -EPIPE fails the enumeration. The hub tries four
+times, power-cycling the port half way, and gives up:
+
+  usb 1-1: new high-speed USB device number 2 using dwc2
+  usb 1-1: Dual-Role OTG device on HNP port
+  usb 1-1: can't set HNP mode: -32
+  ... (numbers 3, 4 and 5)
+  usb usb1-port1: unable to enumerate USB device
+
+That is the Link Cable between two GKD Pixel 2s (or an R36S and a Pixel
+2), which run this same kernel with CONFIG_USB_OTG=y. A Mac never sends
+the request, so File Transfer works there.
+
+Say OTG 2.0, as upstream does for the STM32MP15's dwc2, which has no
+HNP or SRP either (dwc2_set_stm32mp15_*_params). The descriptor then
+carries the controller's real capabilities, none, and the host's
+usb_enumerate_device_otg() sees no HNP bit and asks for nothing.
+---
+ drivers/usb/dwc2/params.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/usb/dwc2/params.c b/drivers/usb/dwc2/params.c
+--- a/drivers/usb/dwc2/params.c
++++ b/drivers/usb/dwc2/params.c
+@@ -120,6 +120,7 @@
+ 
+ 	p->otg_caps.hnp_support = false;
+ 	p->otg_caps.srp_support = false;
++	p->otg_caps.otg_rev = 0x200;
+ 	p->host_rx_fifo_size = 525;
+ 	p->host_nperio_tx_fifo_size = 128;
+ 	p->host_perio_tx_fifo_size = 256;

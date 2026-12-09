@@ -4,8 +4,8 @@ launcher draws them.
 
     make check-zyper
 
-tools/zyperrig-check.c holds his moves as numbers, and tools/checkmark.py
-holds his triangles to their definition; neither sees what src/main.c does
+tools/zyperrig-check.c holds his moves as numbers, and
+tools/zyperhead-check.c his cells to their definition; neither sees what src/main.c does
 with them, which is where a menu that should not have him gets him, a shadow
 falls on Salt & Pepper, a shadow outlives the light going out, or a failure
 is answered with a hop. So this shoots the host build headless and reads the
@@ -27,8 +27,8 @@ pixels back:
     out, Beard's shadow is a quarter of that or less, and at 900, the last
     frame, it is gone.
 
-His colors are zyperdef's, drawn by SDL_RenderGeometry with no blending
-over anything, so they are exact in a shot from SDL's software renderer. The
+His colors are zyperdef's, his cells opaque squares of whole pixels, so
+they are exact in a shot from SDL's software renderer. The
 card is a scratch tree under build-native/zyper-check: systems.cfg as
 shipped and a Game Boy shelf of one empty file. It needs the launcher built,
 which needs SDL2, and skips cleanly without it, as check-flip does. The PNGs

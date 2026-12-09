@@ -1,7 +1,7 @@
 # The R36S's part of boot.scr; board/zyperos/boot-slots.cmd follows. The
 # Pixel 2's (board/px2/boot-prelude.cmd says why each line is what it is),
-# with the R36S's device tree, kernel messages on the screen and on the
-# serial port while it is a test card, and r36s-boot.txt on the boot
+# with the R36S's device tree, a serial console on the kernel's line while
+# it is a test card, and r36s-boot.txt on the boot
 # partition, which a tester edits on any computer to try another device tree
 # or a panel's overlay without building anything (docs/devices/r36s.md, "On
 # a test card").

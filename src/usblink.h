@@ -12,7 +12,7 @@
  *
  * Developer Mode keeps the link bound whenever the cable is in, with no
  * question, so the development image's dropbear is always reachable at
- * 10.42.0.1. It is on by default in a development image (one that starts
+ * its cable address (src/cableid.h). It is on by default in a development image (one that starts
  * dropbear at boot: /etc/init.d/S50dropbear) and does not exist in a release
  * image. It is kept in the device database and mirrored to a file on the
  * card, .userdata/<device>/developer ("1" or "0"), which a development
@@ -27,8 +27,10 @@
 #ifndef USBLINK_H
 #define USBLINK_H
 
-/* Developer Mode's link at a new plug: looked at this long after, and made
- * fresh only if the computer has not configured it by then (usblink.c) */
+/* Developer Mode's link at a new plug, and USB File Transfer's at a computer
+ * that comes after its open (usblink_transfer_watch): looked at this long
+ * after, and made fresh only if the computer has not configured it by then
+ * (usblink.c) */
 #define USBLINK_SETTLE_MS 3000u
 
 #include <stdbool.h>
@@ -60,7 +62,10 @@ void usblink_sync(db *dev, const char *userdata);
 
 /* One pass of the shelf's loop: binds or lets go as Developer Mode and the
  * cable say, and true exactly once per plug of a computer, when the question
- * is to be asked. Cheap: the port is read five times a second at most. */
+ * is to be asked: where usbrole says which host configured the gadget
+ * (usbpower.h, fed=), once a computer has, and never for another ZyperOS
+ * handheld that feeds this one. Cheap: the port is read five times a second
+ * at most. */
 bool usblink_follow(db *dev, unsigned now_ms);
 
 /* The same look from anywhere else (the menus' loop), the question not
@@ -83,13 +88,23 @@ void usblink_skip_ask(void);
  * Developer (SSH) answer keeps it. On a port that is a host by default
  * (usbport.h), held for the screen: the link off first, then the hold let
  * go, whatever Developer Mode says (its link lives only while File Transfer
- * holds the port). */
+ * holds the port). The screen's watch (usblink_transfer_watch) ends here. */
 void usblink_after_transfer(db *dev);
 
 /* Before USB File Transfer opens from MENU: the link on for this plug. On a
  * port that is a host by default, held first, the link asked for once the
  * role reads "device" (usbport_hold). */
 void usblink_for_transfer(void);
+
+/* One look of USB File Transfer's watch on the cable, from its loop while it
+ * is open over the cable (five looks a second at most; it ends with
+ * usblink_after_transfer). A computer that comes onto the cable after the
+ * open, or whose session comes back after the port was a host, has its link
+ * looked at USBLINK_SETTLE_MS later, as Developer Mode's is at a plug: left
+ * alone if the computer took it, made fresh if not, once per plug and never
+ * a loop (usblink.c). While it is on, Developer Mode's plug check leaves the
+ * plug to it. */
+void usblink_transfer_watch(unsigned now_ms);
 
 /* Once, as the launcher starts: on a port that is a host by default, what a
  * launcher before this one left (a crash) dropped, its hold and its link, so

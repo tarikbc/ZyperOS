@@ -24,7 +24,12 @@ versions the page's addresses. Every handheld in the list gets:
   names joined ("A, B and C", "A, B or C", "A, B, C"): the handhelds a
   release carries, not the test ones
 - its name on the download page's card image button (download/index.html's
-  #device-names, which downloads.js reads), for any release that carries it
+  #device-names, which downloads.js reads), for any release that carries it,
+  and the same {{device_names}} and {{device_names_or}} in that page
+
+A title or description too long for every name names none of them: the
+names become "Retro Handhelds" in a title and "your retro handheld" in a
+description, so no "the" or "your" goes before a name token there.
 
 Then the CSS that shows one handheld's lines at a time (:has(), and
 html[data-device] for the page's script), its screen's shape (--screen) for
@@ -333,17 +338,46 @@ def data(out, devices):
     return f'<script type="application/json" id="device-data">{text}</script>'
 
 
-def download_names(out, devices):
+def fill_names(page, names, where):
+    """{{device_names}}, {{device_names_or}} and {{device_list}} in a page, then
+    its title and description shortened when every name makes them too long"""
+    for token, words in (("{{device_names}}", joined(names)), ("{{device_names_or}}", joined(names, "or")),
+                         ("{{device_list}}", ", ".join(names))):
+        page = page.replace(token, esc(words))
+    title = re.search(r"<title>(.*?)</title>", page).group(1)
+    if len(html.unescape(title)) > TITLE_MAX:
+        short = title
+        for words in (joined(names), joined(names, "or")):
+            short = short.replace(esc(words), "Retro Handhelds")
+        page = page.replace(f"<title>{title}</title>", f"<title>{short}</title>")
+    description = re.search(r'<meta name="description" content="([^"]*)">', page).group(1)
+    if len(html.unescape(description)) > DESCRIPTION_MAX:
+        short = description
+        for words in (joined(names), joined(names, "or")):
+            short = short.replace(esc(words), "your retro handheld")
+        page = page.replace(description, short)
+    for tag, text in (("title", re.search(r"<title>(.*?)</title>", page).group(1)),
+                      ("description", re.search(r'<meta name="description" content="([^"]*)">', page).group(1))):
+        if re.search(r"\b(the|your) (your|Retro Handhelds)\b", text, re.I):
+            fail(f"{where}: the short {tag} reads '{text}': no 'the' or 'your' before a name token")
+    return page
+
+
+def download_names(out, devices, names):
     """The download page's names for the card image buttons: every handheld's,
-    by id, so a release's image for any of them is named as the site names it"""
+    by id, so a release's image for any of them is named as the site names it;
+    and the released handhelds' names in its words"""
     path = out / "download/index.html"
     page = path.read_text(encoding="utf-8")
     token = "<!--devices:names-->"
     if page.count(token) != 1:
         fail(f"site/download/index.html needs one {token}")
     text = json.dumps({d["id"]: d["name"] for d in devices}, separators=(",", ":")).replace("</", "<\\/")
-    path.write_text(page.replace(token, f'<script type="application/json" id="device-names">{text}</script>'),
-                    encoding="utf-8")
+    page = fill_names(page.replace(token, f'<script type="application/json" id="device-names">{text}</script>'),
+                      names, "site/download/index.html")
+    if "{{device" in page:
+        fail("site/download/index.html: a device placeholder left in the page")
+    path.write_text(page, encoding="utf-8")
 
 
 def build(out, devices_file):
@@ -357,16 +391,7 @@ def build(out, devices_file):
             fail(f"{d['id']}: the page already has an element with that id")
     # The handhelds a release carries; every one, if none is released yet
     names = [d["name"] for d in devices if not d["test"]] or [d["name"] for d in devices]
-    for token, words in (("{{device_names}}", joined(names)), ("{{device_names_or}}", joined(names, "or")),
-                         ("{{device_list}}", ", ".join(names))):
-        page = page.replace(token, esc(words))
-    # A title or description too long for every name names none of them
-    title = re.search(r"<title>(.*?)</title>", page).group(1)
-    if len(html.unescape(title)) > TITLE_MAX:
-        page = page.replace(f"<title>{title}</title>", "<title>" + title.replace(esc(joined(names)), "Retro Handhelds") + "</title>")
-    description = re.search(r'<meta name="description" content="([^"]*)">', page).group(1)
-    if len(html.unescape(description)) > DESCRIPTION_MAX:
-        page = page.replace(description, description.replace(esc(joined(names)), "your retro handheld"))
+    page = fill_names(page, names, "site/index.html")
     for place, part in (("hero", hero(out, devices)), ("facts", facts(devices)), ("fact-notes", fact_notes(devices)),
                         ("install", install(devices)), ("after-install", after_install(devices)),
                         ("player-two", player_two(out, devices)), ("music", music(out, devices)),
@@ -381,7 +406,7 @@ def build(out, devices_file):
     if "{{device" in page or "<!--devices:" in page:
         fail("a device placeholder left in the page")
     page_path.write_text(page, encoding="utf-8")
-    download_names(out, devices)
+    download_names(out, devices, names)
     print(f"devices: {', '.join(d['id'] for d in devices)}")
 
 

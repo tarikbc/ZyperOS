@@ -84,7 +84,9 @@ typedef struct {
 } store_view;
 
 /* MENU's row: the room left, asked of the card at most every 2 s, as About
- * asks it */
+ * asks it; in a shot once, as a shot is one moment (shot_time's clock): a
+ * page read twice 2 s apart read another room left, the computer's other
+ * work writing to the same disk (check-hover-sweep on a loaded runner) */
 static char     g_store_val[48];
 static unsigned g_store_val_at;
 
@@ -93,7 +95,7 @@ const char *storage_menu_value(void)
 	struct statvfs vf;
 	unsigned now = plat_now_ms();
 
-	if (g_store_val_at && now - g_store_val_at < 2000) return g_store_val;
+	if (g_store_val_at && (shot_st.shot || now - g_store_val_at < 2000)) return g_store_val;
 	g_store_val_at = now | 1;
 	if (statvfs(P_CARD, &vf) == 0) {
 		char sz[24];
@@ -1049,8 +1051,8 @@ static void store_act(store_view *v)
 	case SR_MUSIC:
 	case SR_VIDEOS:
 	case SR_BOOKS:
-		/* Its page: what it holds, by size (2026-11-08: "why can't I
-		 * explore videos/songs in storage?") */
+		/* Its page: what it holds, by size (2026-11-08: videos and
+		 * songs can be looked through in Storage too) */
 		uisound_play(DS_SOUND_ACCEPT);
 		v->main_sel = v->pg.sel;
 		v->media = r->kind == SR_MUSIC ? STM_MUSIC : r->kind == SR_VIDEOS ? STM_VIDEOS : STM_BOOKS;
@@ -1166,9 +1168,8 @@ static void store_close(store_view *v)
  * five rows. Further the longer it is held, and never round an end. A row
  * the order keeps in its place, the recommendations and Delete Video Snaps
  * at the top and Other Files at the foot, is a letter of its own
- * (2026-11-22: "should skip by letter when pressing and holding up/down
- * buttons"; 2026-11-26: "also implement faster scroll when holding down and
- * sorted by size. maybe skip 5") */
+ * (2026-11-22: held up and down skip by letter; 2026-11-26: held and
+ * sorted by size, they scroll faster, five at a time) */
 static int store_held(const store_view *v, int dir, unsigned held_ms)
 {
 	unsigned char *keys;

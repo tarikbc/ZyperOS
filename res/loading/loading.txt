@@ -25,7 +25,7 @@ ground.dark 17 19 16
 # Panel pixels, 640x480 landscape, the frame's top-left corner:
 # (504, 528) in the launcher's 1024x768 drawing space, the left edge
 # of the text column, under the words. port_loading_screen() in
-# the launcher (claude/lexend-cards) leaves this 120x116 area free
+# the launcher leaves this 120x116 area free
 # of text and of the cover.
 # The still under it is not flat: it has the cover blurred as a
 # backdrop and the cover lifted, so the splash must copy the

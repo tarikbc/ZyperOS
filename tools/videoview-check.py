@@ -9,16 +9,15 @@ The snap playing holds the screensaver (DESIGN.md 11.37): past its delay
 with nothing pressed, Right still steps to the next game. The screensaver
 took the screen over the view with videos of its own, and ate the press
 that ended it (2026-11-19, on the 1.1.0 test build: on full-screen video
-every key "just expands the collapsed bar"). The covers' glide is
+every key only brought the collapsed bar up). The covers' glide is
 check-games' (vv_draw's frames), the snap held under a page check-snapshelf's.
 
 The Screenshots viewer (DESIGN.md 11.68): at rest nothing covers the shot,
 the band off the foot of the screen with no strip and the name's card off
-the top (2026-11-20: "the top card that contains the name and etc should
-animate and disappear as well ... the collapsed footer can be nothing"); A
+the top (2026-11-20: the top card with the name goes away too, and the
+collapsed footer is nothing); A
 there puts them away at once, held too, and the next press brings them back
-("when clicking A while in play mode, it goes straight to full without
-needing to wait for it to collapse").
+(straight to full, with no wait for them to go).
 build-native/zyperos must be built (make native)."""
 import json
 import os

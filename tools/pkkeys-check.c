@@ -1751,9 +1751,20 @@ static void the_vpad_writes(void)
 	ck(r == 2 * (ssize_t)sizeof e[0] && e[0].code == PKHOT_BTN_SELECT && e[0].value == 0 && e[1].type == 0,
 	   "vpad: only what changed, let go, and a report");
 	ck(pkvpad_put(fds[1], 0, B_(MENU)) && !pkvpad_put(-1, 0, B_(A)), "vpad: MENU is no button of it; none to write on is false");
+	/* The left stick (Left Stick as D-pad over your PICO-8): an axis, then
+	 * a report; the joypad's range carried over */
+	ck(pkvpad_axis(fds[1], 1, -40000), "vpad: the stick's y written");
+	r = read(fds[0], e, sizeof e);
+	ck(r == 2 * (ssize_t)sizeof e[0] && e[0].type == 3 && e[0].code == 1 && e[0].value == -PKVPAD_AXIS &&
+	   e[1].type == 0 && e[1].code == 0, "vpad: ABS_Y at its end (past it held there), then a report");
+	ck(!pkvpad_axis(fds[1], 2, 0) && !pkvpad_axis(-1, 0, 0), "vpad: no third axis; none to write on is false");
+	ck(pkvpad_scale(0, -1800, 1800) == 0 && pkvpad_scale(1800, -1800, 1800) == PKVPAD_AXIS &&
+	   pkvpad_scale(-900, -1800, 1800) == -PKVPAD_AXIS / 2 && pkvpad_scale(5, 0, 0) == 0 &&
+	   pkvpad_scale(2048, 0, 4096) == 0 && pkvpad_scale(4096, 0, 4096) == PKVPAD_AXIS,
+	   "vpad: the R36S's -1800..1800 and a 0..4096 axis in the pad's range, the middle 0");
 	close(fds[1]);
 	r = read(fds[0], e, sizeof e);
-	ck(r == 0, "vpad: and MENU wrote nothing");
+	ck(r == 0, "vpad: and MENU and the third axis wrote nothing");
 	close(fds[0]);
 }
 

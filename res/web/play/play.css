@@ -23,7 +23,8 @@
  * A game pad, not a document: nothing on it selects, and the page takes
  * every touch (touch-action: none, on the page and every element in it),
  * so a finger anywhere on it never scrolls, pinches or double-tap zooms it
- * (play.js's noZoom says the rest). The picture is as large as its room
+ * (play.js's noZoom says the rest); the PIN's boxes alone, on the network,
+ * are typed into. The picture is as large as its room
  * takes it (play.js's fit) and drawn as pixels. Every control is 48 CSS px
  * or more each way, a thumb's.
  *
@@ -128,6 +129,7 @@
 	--t-hold-zyper-fail: 860ms;
 	--t-zyper-pop: 360ms;
 	--t-zyper-ears: 420ms;
+	--t-zyper-follow: 60ms;
 	--t-tour-reward: 1100ms;
 	--t-tour-pulse: 440ms;
 	--t-hold-unlock: 2000ms;
@@ -580,7 +582,7 @@ kbd {
 
 /* ---- a browser too old -------------------------------------------- */
 
-.old {
+.old, .gate {
 	min-height: 100vh;
 	min-height: 100dvh;
 	display: flex;
@@ -588,7 +590,7 @@ kbd {
 	justify-content: center;
 	padding: 24px var(--gut);
 }
-.old .panel {
+.old .panel, .gate .panel {
 	width: 100%;
 	max-width: 420px;
 	background: var(--surface);
@@ -598,8 +600,38 @@ kbd {
 	text-align: center;
 	box-shadow: var(--panel-lift);
 }
-.old h1 { margin: 0 0 8px; font-size: var(--fs-title); font-weight: 600; }
-.old p { margin: 0; color: var(--text-soft); }
+.old h1, .gate h1 { margin: 0 0 8px; font-size: var(--fs-title); font-weight: 600; }
+.old p, .gate p { margin: 0; color: var(--text-soft); }
+
+/* The PIN's boxes, as File Transfer's (res/web/app.css): a field each, the
+ * accent's ink where the cursor is, the warning's after a wrong PIN. Typed
+ * into, so selectable and tappable, which the rest of the page is not. */
+.gate form { margin: 22px 0 0; }
+.boxes { display: flex; gap: 10px; justify-content: center; }
+.boxes input {
+	width: 58px;
+	height: 68px;
+	min-width: 0;
+	flex: 0 1 58px;
+	padding: 0;
+	border-radius: calc(var(--radius-key) * var(--corner));
+	background: var(--ground);
+	border: 1px solid var(--edge);
+	color: var(--text);
+	font: inherit;
+	font-size: 30px;
+	font-weight: 600;
+	text-align: center;
+	caret-color: var(--accent-ink);
+	-webkit-user-select: text;
+	user-select: text;
+	touch-action: manipulation;
+	transition: border-color var(--t-quick) var(--ease-out);
+}
+.boxes input:focus { border: 2px solid var(--accent-ink); outline: none; }
+.boxes.bad input { border: 2px solid var(--warning); color: var(--warning); }
+.boxes.busy input { opacity: .6; }
+.gate .msg { min-height: 1.45em; margin-top: 16px; color: var(--warning); font-size: var(--fs-meta); }
 
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after { transition: none !important; animation: none !important; }

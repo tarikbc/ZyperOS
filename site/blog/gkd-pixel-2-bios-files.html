@@ -4,7 +4,7 @@ summary: Each system's BIOS file names, where they go, and which systems run wit
 crumb: BIOS files
 topic: guide
 published: 2026-11-07
-updated: 2026-11-15
+updated: 2026-12-07
 image: gallery
 image_alt: The ZyperOS Gallery home, with animated pixel-art consoles
 related: add-games-gkd-pixel-2, nintendo-ds-gkd-pixel-2, gkd-pixel-2-music-video
@@ -12,6 +12,7 @@ weight: 70
 ---
 <p>Most retro systems run on the GKD Pixel 2 with nothing but the game. A few, mostly the CD consoles, also need the console's own startup code, its BIOS, as a file on the card. With ZyperOS the BIOS files go loose in one folder, <code>Bios/</code>, under the exact names below. This guide lists every system that needs one, and the ones where it is optional.</p>
 <p class="note">These steps cover <strong>ZyperOS 1.0.5</strong>. Check your version in <strong>MENU &gt; About</strong>.</p>
+<p class="note">The same files go in the same place on the TrimUI Brick, the TrimUI Smart Pro and the R36S.</p>
 
 <h2>Where BIOS files go</h2>
 <p>Put them loose in <code>Bios/</code> at the top of the card, not in a folder per system. ZyperOS hands that folder to each emulator, and the emulator asks for a file name inside it. Three exceptions use a folder of their own: the Neo Geo CD, the Dreamcast family and MSX2, as the table says.</p>

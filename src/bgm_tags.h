@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* A menu music track's name, for Zyper's pop-up that says it on the shelf
- * (DESIGN.md 11.22; 2026-11-06: "whenever the bg song changes, can we
- * have zyper popup and say the new song name?").
+ * (DESIGN.md 11.22; 2026-11-06: Zyper pops up with the new song's name
+ * whenever the menu music changes).
  *
  * From the file's own tags where it has them - an MP3's ID3v2 frames, or the
  * ID3v1 block at its end, and an Ogg's Vorbis comments - and from its file

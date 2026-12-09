@@ -176,7 +176,7 @@ static void card(void)
 	put("Bios/scph5501.bin", 524288);
 	put("ZyperOS/zyperos.elf", 1500000);
 	put("Emulators/Flycast/flycast", 250000);
-	/* The Ports shelf, as PortMaster lays it out (2026-11-08, Tarik's Pixel
+	/* The Ports shelf, as PortMaster lays it out (2026-11-08, my Pixel
 	 * 2): a port by its port.json, one by its GAMEDIR, PortMaster, a port
 	 * whose script is gone, a folder of nothing's, and a loose file */
 	put_text("Roms/Ports/StardewValley.sh", "#!/bin/bash\nGAMEDIR=/$directory/ports/stardewvalley\n");

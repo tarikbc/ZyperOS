@@ -11,6 +11,13 @@
 # on TrimUI's own system (PortMaster's mod_TrimUI.txt gives /dev/fd/1).
 CUR_TTY=/dev/null
 
+# The same missing terminal for PortMaster's Westonpack: its seatd binds the
+# seat to one unless told not to, and with no VT every input device was
+# refused and weston stopped (found on a Pixel 2, whose kernel has none
+# either: sd/pixel2/portmaster.txt). The Pixel 2's two other Westonpack
+# settings are its Mesa's; the Brick's GPU is PowerVR's, untried here.
+export SEATD_VTBOUND=0
+
 # The pad's name for PortMaster's helpers (get_controls' param_device)
 PM_PARAM_DEVICE="trimui-brick"
 

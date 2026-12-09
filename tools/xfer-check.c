@@ -299,6 +299,26 @@ int main(void)
 	CHECK(xfer_name_ok("apostrophe's & ampersand.zip"),
 	      "an apostrophe or ampersand was refused");
 
+	/* A path read back from the card (the server's list of its part-files,
+	 * src/hare.c): every refusal here is by its names alone, before the card
+	 * is asked anything, so none of these needs one. What a symbolic link
+	 * does to a path that passes is tools/hare-check.c's, on a real tree. */
+	printf("  a path read back from the card is inside a root, or refused:\n");
+	CHECK(!xfer_inside("/mnt/SDCARD/secret.part"),             "the card's top level passed");
+	CHECK(!xfer_inside("/mnt/SDCARD/ZyperOS/zyperos.elf"),     "the launcher passed");
+	CHECK(!xfer_inside("/mnt/SDCARD/Roms"),                    "a root itself passed");
+	CHECK(!xfer_inside("/mnt/SDCARD/Roms/"),                   "a root with a slash passed");
+	CHECK(!xfer_inside("/mnt/SDCARD/Roms.part"),               "a name beside a root passed");
+	CHECK(!xfer_inside("/mnt/SDCARD/Roms/../ZyperOS/x.part"),  "\"..\" climbed out");
+	CHECK(!xfer_inside("/mnt/SDCARD/Roms/NES/../../x.part"),   "\"..\" in the middle climbed out");
+	CHECK(!xfer_inside("/mnt/SDCARD/Roms/NES/.."),             "\"..\" at the end passed");
+	CHECK(!xfer_inside("/mnt/SDCARD/Roms/./NES/x.part"),       "\".\" passed");
+	CHECK(!xfer_inside("/mnt/SDCARD/Roms//NES/x.part"),        "an empty name passed");
+	CHECK(!xfer_inside("/mnt/SDCARD/Roms/NES/"),               "a trailing slash passed");
+	CHECK(!xfer_inside("mnt/SDCARD/Roms/NES/x.part"),          "a relative path passed");
+	CHECK(!xfer_inside(""),                                    "nothing passed");
+	CHECK(!xfer_inside(NULL),                                  "NULL passed");
+
 	if (failures) { printf("\n%d check(s) failed\n", failures); return 1; }
 	printf("\nok: every check passed\n");
 	return 0;

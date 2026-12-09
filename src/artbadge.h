@@ -20,9 +20,9 @@
  * AB_D across on a focused card at rest, inset AB_INSET from the art's
  * corner, both scaled with the card as the row scales it.
  *
- * Mine, 2026-11-09: "show a small heart badge when the game is a favorite",
- * and in All "each item's art shows a small badge saying what it is ... in
- * the same badge component and style as the heart."
+ * Mine, 2026-11-09: a small heart badge on a favorite game, and in All a
+ * small badge on each item's art saying what it is, in the heart's badge
+ * component and style.
  *
  * Drawn here as pixels, by signed distance, as the status marks are
  * (src/status.c's way, a copy of the idea and not of the file): plain C, no

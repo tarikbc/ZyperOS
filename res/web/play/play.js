@@ -14,9 +14,13 @@
  * is player N with the game's buttons M; "taken", every player's place
  * held; "stopped", the handheld turned multiplayer off with the game going
  * on (the page keeps trying, for when it is turned on again); "ended", the
- * game's end. To it, binary only: 'A' and a frame's number once that frame
- * is drawn, 'P' and the buttons held, 'K' for a KEY next when it has no
- * frame to add a delta to. p2d sends a frame only while fewer than two wait
+ * game's end; and on the network the handheld has joined, "pin", the game's
+ * PIN asked for, "wrong" with the tries "left", "locked" (this address
+ * waits 30 s) or "closed" (too many wrong PINs for this code: a new one on
+ * the handheld), the PIN, below.
+ * To it, binary only: 'A' and a frame's number once that frame is drawn, 'P'
+ * and the buttons held, 'K' for a KEY next when it has no frame to add a
+ * delta to, 'N' and the PIN's digits when it is asked for them. p2d sends a frame only while fewer than two wait
  * for their ack, and drops a guest that holds one unacked and says nothing
  * for 5 s, so every frame is acked, drawn or not: with Picture off or the
  * tab hidden, at once.
@@ -36,16 +40,29 @@ const $ = (id) => document.getElementById(id);
  * The handheld's language: /i18n.js, loaded before this file, is p2d's
  * res/web/i18n/<code>.js for the language that is on, which tools/i18n.py
  * writes from res/strings/play.txt. t(id, ...) is the string of that ID with
- * its %d and %s filled, as app.js's t. tools/i18n.py counts a string as used
- * only where its ID is written out in quotes, in a call of t or in a data-t
- * attribute: an ID is never built from pieces. */
+ * its %d and %s filled, as app.js's t; tn(id, n, ...) the form a count of n
+ * takes, filled with n when nothing else is given. The PIN's words are File
+ * Transfer's, in the same file without their web. (gate.sub). tools/i18n.py
+ * counts a string as used only where its ID is written out in quotes, in a
+ * call of t or tn or in a data-t attribute: an ID is never built from
+ * pieces. */
 const WORDS = window.ZYPEROS_STRINGS || {};
+const PLURAL = window.ZYPEROS_PLURAL || ((n) => (n === 1 ? 0 : 1));
+
+function format(w, args) {
+	let at = 0;
+	return w.replace(/%(?:(\d+)\$)?([sd%])/g, (m, pos, c) =>
+		c === '%' ? '%' : !args.length ? m : String(args[pos ? pos - 1 : at++]));
+}
 
 function t(id, ...args) {
 	const w = WORDS[id];
-	let at = 0;
-	return (typeof w === 'string' ? w : id).replace(/%(?:(\d+)\$)?([sd%])/g, (m, pos, c) =>
-		c === '%' ? '%' : !args.length ? m : String(args[pos ? pos - 1 : at++]));
+	return format(typeof w === 'string' ? w : id, args);
+}
+
+function tn(id, n, ...args) {
+	const w = WORDS[id];
+	return format(Array.isArray(w) ? w[PLURAL(n)] : typeof w === 'string' ? w : id, args.length ? args : [n]);
 }
 
 document.documentElement.lang = window.ZYPEROS_LANG || 'en';
@@ -352,6 +369,146 @@ function letGo() {
 	update();
 }
 
+/* ---- the PIN -------------------------------------------------------------
+ *
+ * On the network the handheld has joined, p2d asks for the game's PIN
+ * before the game, S{"state":"pin"} (src/p2d/main.c's door). The code on the
+ * handheld's screen carries it after "#" (http://192.168.1.73/play/#4071),
+ * which a browser never sends in a request: read here, taken out of the
+ * address bar at once, and kept for the tab (sessionStorage), so a reload,
+ * a link that dropped, or Player 2 stopped and started again plays again by
+ * itself, as the PIN is the same all game. It goes on the socket, 'N' and
+ * its digits, only when p2d asks: never on the hotspot or the cable. An
+ * address typed by hand has none, and the gate asks for it: four boxes, as
+ * File Transfer's, with no socket open until the fourth digit lands. A wrong
+ * one, a door that waits or is closed, and the game's end forget it. */
+const PIN_KEY = 'zyperos.p2.pin';
+const PIN_RE = /^[0-9]{1,8}$/;
+const gate = $('gate');
+const boxes = [...$('boxes').querySelectorAll('input')];
+let pin = '';
+let checking = false;           /* a typed PIN on its way: the gate waits */
+
+function pinLoad() {
+	const h = location.hash.slice(1);
+	if (PIN_RE.test(h)) pin = h;
+	if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+	try {
+		if (pin) sessionStorage.setItem(PIN_KEY, pin);
+		else pin = sessionStorage.getItem(PIN_KEY) || '';
+	} catch (e) { /* no storage: the PIN lasts as long as the page */ }
+	if (!PIN_RE.test(pin)) pin = '';
+}
+
+function pinKeep(p) {
+	pin = p;
+	try { sessionStorage.setItem(PIN_KEY, p); } catch (e) { /* as long as the page, then */ }
+}
+
+function pinForget() {
+	pin = '';
+	try { sessionStorage.removeItem(PIN_KEY); } catch (e) { /* nothing kept */ }
+}
+
+/* The PIN to p2d, which asked for it */
+function sendPin(sock) {
+	const b = new Uint8Array(1 + pin.length);
+	b[0] = 0x4e;
+	for (let i = 0; i < pin.length; i++) b[1 + i] = pin.charCodeAt(i);
+	sock.send(b);
+}
+
+function focusFirstEmpty() {
+	const i = boxes.findIndex((b) => !b.value);
+	boxes[i < 0 ? boxes.length - 1 : i].focus();
+}
+
+/* The gate up in the game's place, saying `msg` (a wrong PIN's, a closed
+ * door's) or nothing; no socket while it is up */
+function gateUp(msg) {
+	checking = false;
+	clearTimeout(retry);
+	letGo();
+	game.hidden = true;
+	gate.hidden = false;
+	$('gatemsg').textContent = msg || '';
+	boxes.forEach((b) => { b.value = ''; });
+	$('boxes').classList.remove('busy');
+	$('boxes').classList.toggle('bad', !!msg);
+	focusFirstEmpty();
+}
+
+function gateDown() {
+	checking = false;
+	if (gate.hidden) return;
+	gate.hidden = true;
+	game.hidden = false;
+	fit();
+}
+
+/* Digits from a key, a paste or a phone's one-time code, laid into the boxes
+ * from `at`; the fourth sends them */
+function fillBoxes(at, text) {
+	const ds = text.replace(/\D/g, '');
+	for (let i = 0; i < ds.length && at + i < boxes.length; i++) boxes[at + i].value = ds[i];
+	boxes[Math.min(at + ds.length, boxes.length - 1)].focus();
+	typed();
+}
+
+function typed() {
+	const d = boxes.map((b) => b.value).join('');
+	if (d) {
+		$('boxes').classList.remove('bad');
+		$('gatemsg').textContent = '';
+	}
+	if (checking || d.length !== boxes.length) return;
+	pinKeep(d);
+	checking = true;
+	$('boxes').classList.add('busy');
+	clearTimeout(retry);
+	if (!ws) connect();
+}
+
+function gateSetup() {
+	boxes.forEach((b, i) => {
+		b.setAttribute('aria-label', i ? t('gate.digit', i + 1) : t('gate.digit_first', 1));
+		b.addEventListener('input', () => {
+			const v = b.value;
+			b.value = '';
+			fillBoxes(i, v);
+		});
+		b.addEventListener('paste', (e) => {
+			e.preventDefault();
+			boxes.forEach((x) => { x.value = ''; });
+			fillBoxes(0, (e.clipboardData || window.clipboardData).getData('text'));
+		});
+		b.addEventListener('keydown', (e) => {
+			if (e.key === 'Backspace' && !b.value && i > 0) {
+				e.preventDefault();
+				boxes[i - 1].value = '';
+				boxes[i - 1].focus();
+				typed();
+			} else if (e.key === 'ArrowLeft' && i > 0) {
+				e.preventDefault();
+				boxes[i - 1].focus();
+			} else if (e.key === 'ArrowRight' && i < boxes.length - 1) {
+				e.preventDefault();
+				boxes[i + 1].focus();
+			}
+		});
+		b.addEventListener('focus', () => b.select());
+	});
+	$('pinform').addEventListener('submit', (e) => { e.preventDefault(); typed(); });
+	/* A digit typed with no box under the cursor goes into the first empty one */
+	document.addEventListener('keydown', (e) => {
+		if (gate.hidden || checking || boxes.includes(document.activeElement)) return;
+		if (e.ctrlKey || e.metaKey || e.altKey || !/^[0-9]$/.test(e.key)) return;
+		e.preventDefault();
+		const i = boxes.findIndex((b) => !b.value);
+		fillBoxes(i < 0 ? boxes.length - 1 : i, e.key);
+	});
+}
+
 /* ---- the link ----------------------------------------------------------- */
 
 /* The status and the frames, the frames in their order. Ended is the end:
@@ -386,7 +543,22 @@ function connect() {
 		let msg = null;
 		try { msg = e.data[0] === 'S' ? JSON.parse(e.data.slice(1)) : null; } catch (err) { /* not ours */ }
 		const s = msg && msg.state;
-		if (s === 'playing') {
+		if (s === 'pin') {
+			/* The PIN it has, or the gate, with this socket closed: p2d
+			 * would close one that says nothing at its door anyway */
+			if (pin) {
+				sendPin(sock);
+			} else {
+				ws = null;
+				sock.close();
+				gateUp('');
+			}
+		} else if (s === 'wrong' || s === 'locked' || s === 'closed') {
+			pinForget();
+			gateUp(s === 'closed' ? t('play.pin_closed') : s === 'locked' ? t('gate.locked')
+				: Number.isInteger(msg.left) ? tn('gate.wrong_left', msg.left) : t('gate.wrong'));
+		} else if (s === 'playing') {
+			gateDown();
 			/* A new player's first frame is a KEY with its palette */
 			idx = null;
 			/* The game's buttons, which p2d names; an NES's if it does not */
@@ -397,6 +569,8 @@ function connect() {
 		} else if (s === 'stopped') {
 			show('stopped');
 		} else if (s === 'ended') {
+			/* The next game has a PIN of its own */
+			pinForget();
 			show('ended');
 		}
 	};
@@ -404,6 +578,12 @@ function connect() {
 		/* A socket the page closed itself as it was left (pagehide) */
 		if (ws !== sock) return;
 		ws = null;
+		/* The gate waits for a PIN, not for a try: a typed one that got no
+		 * answer is said so, and typed again */
+		if (!gate.hidden) {
+			if (checking) gateUp(t('gate.unreachable'));
+			return;
+		}
 		if (state === 'ended') return;
 		const was = state;
 		if (state !== 'stopped' && (state !== 'full' || !opened)) show('connecting');
@@ -424,7 +604,7 @@ function leave() {
 }
 
 function back(e) {
-	if (!e.persisted || ws || state === 'ended') return;
+	if (!e.persisted || ws || state === 'ended' || !gate.hidden) return;
 	clearTimeout(retry);
 	if (state !== 'stopped') show('connecting');
 	connect();
@@ -476,6 +656,7 @@ function play() {
 	game.addEventListener('contextmenu', (e) => e.preventDefault());
 
 	document.addEventListener('keydown', (e) => {
+		if (!gate.hidden) return;
 		/* A Mac sends no keyup for a key let go while Cmd is down: what is
 		 * held goes when Cmd comes, rather than staying held */
 		if (e.key === 'Meta') {
@@ -512,6 +693,8 @@ function play() {
 		resume();
 	});
 
+	gateSetup();
+	pinLoad();
 	setButtons(NES);
 	show('connecting');
 	connect();

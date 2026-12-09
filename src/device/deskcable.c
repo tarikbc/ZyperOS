@@ -75,7 +75,7 @@ static void setup(void)
 	snprintf(gadget, sizeof gadget, "%s/gadget/UDC", root());
 	snprintf(net, sizeof net, "%s/net", root());
 	snprintf(g_answers, sizeof g_answers, "%s/answers", root());
-	gadget_init(&(gadget_cfg){ udc, NULL, gadget, net, "usb0", "10.42.0.2", true, NULL, plat_now_ms });
+	gadget_init(&(gadget_cfg){ udc, NULL, gadget, net, "usb0", plat_cable_id()->peer, true, NULL, plat_now_ms });
 	cable_fresh_test_probe(answers);
 	if (d) hwput_test_delay((unsigned)atoi(d));
 	/* 1.1.0's, for the check's "before": every write waited for */
@@ -85,9 +85,10 @@ static void setup(void)
 	}
 }
 
+/* The worn device's own address, as a handheld's (plat_cable_id) */
 bool deskcable_link(char *addr, size_t n)
 {
-	if (addr && n) snprintf(addr, n, "10.42.0.1");
+	if (addr && n) snprintf(addr, n, "%s", plat_cable_id()->addr);
 	return true;
 }
 

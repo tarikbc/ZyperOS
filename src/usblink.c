@@ -21,11 +21,20 @@ static bool     g_asked;           /* this plug has had its question */
 static bool     g_want;            /* the last look: a computer on the cable, not asked yet */
 static bool     g_held;            /* the link is on for this plug */
 static bool     g_dev_answer;      /* ... because of Developer (SSH) */
+static bool     g_fed_said;        /* this plug's wait for its configuration said in the log */
 static unsigned g_at;
-/* Developer Mode's new plug: when it came, and whether its link is still to
- * be looked at (USBLINK_SETTLE_MS) */
+/* A computer's new plug, Developer Mode's or File Transfer's: when it came,
+ * and whether its link is still to be looked at (USBLINK_SETTLE_MS) */
 static unsigned g_plug_at;
 static bool     g_plug_check;
+/* File Transfer's watch on the cable (usblink_transfer_watch): on from its
+ * first look to usblink_after_transfer; its last look (1 a computer's
+ * session, 0 none, -2 none yet) and when; and a fresh link of its own the
+ * computer has not taken yet */
+static bool     g_xw_on;
+static int      g_xw_peer = -2;
+static unsigned g_xw_at;
+static bool     g_xw_spent;
 /* The setting as the database has it (-1 its default, 0, 1), or -2 before it
  * is read: usblink_follow asks five times a second, and only
  * usblink_set_developer writes it */
@@ -112,6 +121,67 @@ void usblink_skip_ask(void)
 	g_peer = USB_PEER_COMPUTER;
 }
 
+/* Whether a data port's plug may have its question yet. To the PHY, another
+ * ZyperOS handheld's port is a computer's (SDP), so where usbrole says
+ * (usbpower.h, fed=) the question waits until the host on the cable has
+ * configured the gadget: a computer takes the first configuration, and
+ * this plug is asked about; a ZyperOS handheld that feeds this one has its
+ * kernel set "Fed by a handheld" at once, and the plug is answered with no
+ * question, as no computer is there (the Link Cable). Where usbrole does
+ * not say (no usbrole, a board without the gadget, an older usbrole), asked
+ * as ever. A host that never configures the gadget (a computer asleep) gets
+ * its question when it does; MENU > USB File Transfer is there meanwhile. */
+static bool fed_lets_ask(void)
+{
+	usb_power p;
+
+	if (!plat_usb_power(&p) || !p.known || p.fed == USBPOWER_FED_UNTOLD) return true;
+	if (p.fed == USBPOWER_FED_COMPUTER) return true;
+	if (p.fed == USBPOWER_FED_HANDHELD) {
+		g_asked = true;
+		fprintf(stderr, "usb: fed by another ZyperOS handheld (its configuration for that): "
+		        "no computer, nothing asked\n");
+		return false;
+	}
+	if (!g_fed_said) {
+		g_fed_said = true;
+		fprintf(stderr, "usb: asked once the host configures the link (fed=%s)\n",
+		        p.fed == USBPOWER_FED_WAIT ? "wait" : "no");
+	}
+	return false;
+}
+
+/* A computer came onto the cable: its link is looked at USBLINK_SETTLE_MS
+ * from now (settle_follow) */
+static void settle_begin(unsigned now_ms)
+{
+	g_plug_at = now_ms;
+	g_plug_check = true;
+	fprintf(stderr, "usb: a computer is on the cable: its link looked at in %u s\n",
+	        USBLINK_SETTLE_MS / 1000);
+}
+
+/* The plug's link once it is due: left alone if the computer took it, made
+ * fresh if not; nothing once `computer` (still on the cable) is false. True
+ * when it was made fresh. */
+static bool settle_follow(bool computer, unsigned now_ms)
+{
+	if (!computer) {
+		g_plug_check = false;
+		return false;
+	}
+	if (!g_plug_check || now_ms - g_plug_at < USBLINK_SETTLE_MS) return false;
+	g_plug_check = false;
+	if (plat_usb_configured() == 1) {
+		fprintf(stderr, "usb: the computer took the link: left as it is\n");
+		return false;
+	}
+	plat_usb_link(2);
+	fprintf(stderr, "usb: the computer did not take the link in %u s: a fresh link\n",
+	        USBLINK_SETTLE_MS / 1000);
+	return true;
+}
+
 /* One look at the cable (five a second at most; between, the last look
  * stands): binds or lets go as Developer Mode says, ends a plug that went,
  * and says whether a computer waits for its question; `take` asks it */
@@ -139,33 +209,22 @@ static bool look(db *dev, unsigned now_ms, bool take)
 			 * is left alone, as a rebind at every plug made the computer
 			 * meet the handheld three times over and held the screen
 			 * (2026-11-24). Where the controller cannot tell (the Brick),
-			 * the fresh link comes at once, as before. */
-			if (peer == USB_PEER_COMPUTER && g_peer != USB_PEER_COMPUTER && g_peer != -2) {
+			 * the fresh link comes at once, as before. While USB File
+			 * Transfer is open on the cable, the plug is its watch's
+			 * (usblink_transfer_watch), so no plug gets two. */
+			if (peer == USB_PEER_COMPUTER && g_peer != USB_PEER_COMPUTER && g_peer != -2 &&
+			    !g_xw_on) {
 				if (plat_usb_configured() < 0) {
 					plat_usb_link(2);
 					fprintf(stderr, "usb: a computer is on the cable: a fresh link\n");
 				} else {
 					if (!plat_usb_link(-1)) plat_usb_link(1);
-					g_plug_at = now_ms;
-					g_plug_check = true;
-					fprintf(stderr, "usb: a computer is on the cable: its link looked at in %u s\n",
-					        USBLINK_SETTLE_MS / 1000);
+					settle_begin(now_ms);
 				}
 			} else if (!plat_usb_link(-1)) {
 				plat_usb_link(1);
 			}
-			if (peer != USB_PEER_COMPUTER) {
-				g_plug_check = false;
-			} else if (g_plug_check && now_ms - g_plug_at >= USBLINK_SETTLE_MS) {
-				g_plug_check = false;
-				if (plat_usb_configured() == 1) {
-					fprintf(stderr, "usb: the computer took the link: left as it is\n");
-				} else {
-					plat_usb_link(2);
-					fprintf(stderr, "usb: the computer did not take the link in %u s: a fresh link\n",
-					        USBLINK_SETTLE_MS / 1000);
-				}
-			}
+			if (!g_xw_on) settle_follow(peer == USB_PEER_COMPUTER, now_ms);
 			g_peer = peer;
 			g_asked = peer == USB_PEER_COMPUTER;
 			g_want = false;
@@ -175,14 +234,14 @@ static bool look(db *dev, unsigned now_ms, bool take)
 			/* Out, or only a charger: whatever this plug had ends */
 			if (g_held || plat_usb_link(-1)) plat_usb_link(0);
 			if (g_peer == USB_PEER_COMPUTER) fprintf(stderr, "usb: the computer went away\n");
-			g_held = g_dev_answer = g_asked = false;
+			g_held = g_dev_answer = g_asked = g_fed_said = false;
 			g_peer = peer;
 			g_want = false;
 			return false;
 		}
 		if (g_peer != USB_PEER_COMPUTER) fprintf(stderr, "usb: a computer is on the cable\n");
 		g_peer = peer;
-		g_want = !g_asked;
+		g_want = !g_asked && fed_lets_ask();
 	}
 	if (!g_want) return false;
 	if (take) {
@@ -223,8 +282,69 @@ void usblink_for_transfer(void)
 	plat_usb_link(1);
 }
 
+/* The open's own fresh link (plat_cable_reconnect) is for the cable as the
+ * screen found it. A computer that comes after it, its port a moment ago a
+ * host, can find a controller that no longer offers itself: on my Pixel 2 a
+ * Mac's port first took the sink side, so usbrole made the port a host 1 s
+ * after the open, the open's fresh link went in that moment (the
+ * controller's soft reset timed out), and when the Mac came back as a
+ * computer the link stayed "computer 1 configured 0" until File Transfer
+ * was closed and opened again. Developer Mode's plug check (look) has the
+ * answer for that, but nothing runs it while the screen is open, so the
+ * screen's loop runs the same check here: the link looked at
+ * USBLINK_SETTLE_MS after the computer came, left alone if it took it,
+ * made fresh once if not.
+ *
+ * Once per plug, never a loop. The port a host ends a computer's session,
+ * whatever the PHY still says, so a session that comes back after it is a
+ * new plug. A fresh link of the watch's own that the computer does not
+ * take is the last until the computer takes one: on a port whose computer
+ * is read from the controller's own state (the R36S's, udcpeer.h) the
+ * fresh link itself makes the computer go and come back, and without that
+ * a computer that never configures the link would get one every few
+ * seconds. Where the controller cannot tell (the Brick, the Smart Pro) the
+ * computer is one that already reset the bus (their probe), so the
+ * controller offers itself: nothing to do. A link let go (the cable out on
+ * the shelf's look) is not brought back here. */
+void usblink_transfer_watch(unsigned now_ms)
+{
+	usb_power p;
+	bool computer;
+
+	if (!g_xw_on) {
+		g_xw_on = true;
+		g_xw_peer = -2;
+		g_xw_spent = false;
+		g_plug_check = false;            /* a plug before the open is the open's */
+	}
+	if (g_xw_peer != -2 && now_ms - g_xw_at < 200u) return;
+	g_xw_at = now_ms;
+	computer = plat_usb_peer() == USB_PEER_COMPUTER;
+	if (plat_usb_power(&p) && p.known && p.host) computer = false;
+	if (computer && g_xw_peer == 0) {
+		if (plat_usb_configured() < 0)
+			fprintf(stderr, "usb: a computer is on the cable: the controller cannot tell, "
+			        "its link left as it is\n");
+		else if (!plat_usb_link(-1))
+			fprintf(stderr, "usb: a computer is on the cable: its link is off, left so\n");
+		else if (g_xw_spent)
+			fprintf(stderr, "usb: a computer is on the cable again: its fresh link not taken yet, "
+			        "left as it is\n");
+		else
+			settle_begin(now_ms);
+	}
+	if (g_xw_spent && plat_usb_configured() == 1) g_xw_spent = false;
+	if (settle_follow(computer, now_ms)) g_xw_spent = true;
+	g_xw_peer = computer;
+}
+
 void usblink_after_transfer(db *dev)
 {
+	/* The watch ends with the screen, and its plug's look with it */
+	if (g_xw_on) {
+		g_xw_on = false;
+		g_plug_check = false;
+	}
 	/* Held: the link off first, then the hold let go. usbrole makes the
 	 * port a host again, its 5 V on, once the gadget controller says no
 	 * computer's session is left, which the link off ends ("not attached"):

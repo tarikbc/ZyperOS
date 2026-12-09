@@ -14,7 +14,7 @@ Each step of a held direction once read the button twice in a frame
 (`in_repeat(UP) || in_repeat(DOWN)`, then `in_repeat(DOWN) ? 1 : -1`), and
 a repeat's second read is false: a held Down went down once and then back
 up, row by row, on the Grid and on Spotlight both (2026-11-19, on the 1.1.0
-test build: "pressing and hold up/down is not behaving as expected").
+test build: held up and down did not step as they should).
 build-native/zyperos must be built (make native)."""
 import importlib.machinery
 import importlib.util
@@ -44,8 +44,10 @@ def ask(sock, line, timeout=10):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(timeout)
     s.connect(str(sock))
+    # One line, read to its newline (desk.c's ctl_thread), and no shutdown
+    # after it: desk can have answered and closed by then, and a shutdown of
+    # a socket its peer closed fails (macOS: ENOTCONN, a starved check)
     s.sendall((line + '\n').encode())
-    s.shutdown(socket.SHUT_WR)
     out = b''
     while True:
         b = s.recv(4096)
@@ -98,27 +100,46 @@ def card(base, n):
     return env
 
 
-def hold(sock, button, done, limit=10.0, on_frames=12, on_ms=700):
-    """`button` held until done(seen) is true or `limit` seconds, the cursor
-    read as it goes; then held on through `on_frames` more frames and at
-    least `on_ms` (a repeat is due every 90 ms after 300: several, on any
-    computer, and as many frames as a slow one draws). Each cursor it showed,
-    and how many of them there were when done() came true: any more came
-    while it was held on past it. No wall clock decides where it ends, so a
-    slow runner holds longer, not differently."""
+def hold(sock, button, done, still=60, on_frames=12, on_ms=700):
+    """`button` held until done(seen) is true, or the cursor stays put through
+    `still` drawn frames short of it (a second at 60 a second, the repeat's
+    first 300 ms three times over), every cursor drawn read as it goes;
+    then held on through `on_frames` more frames and at least `on_ms` (a
+    repeat is due every 90 ms after 300: several, on any computer, and as
+    many frames as a slow one draws). Each cursor it showed, and how many of
+    them there were when done() came true: any more came while it was held
+    on past it. No wall clock decides where it ends, so a slow runner holds
+    longer, not differently: held to 10 s, a slow runner was still walking
+    a shelf of 20 when they were up, and reached its end after
+    (check-shelfkeys on CI)."""
     seen = [ask(sock, 'state')['cursor']]
+    reached = [len(seen) if done(seen) else -1]
     ask(sock, f'press {button}')
 
     def look():
-        c = ask(sock, 'state')['cursor']
-        if c != seen[-1]:
-            seen.append(c)
+        # Every cursor drawn since the last ask (desk's `trail`), not only
+        # the last: an ask that comes late on a busy computer misses no
+        # step. done() asked at each, so a late ask that reads it and more
+        # says where it came true, and the more as held on past it.
+        st = ask(sock, 'state')
+        if st.get('trail_lost'):
+            check(False, f'{button} held: desk kept every cursor drawn (more than its trail holds)')
+        moved = False
+        for c in st.get('trail', []):
+            if c != seen[-1]:
+                seen.append(c)
+                moved = True
+                if reached[0] < 0 and done(seen):
+                    reached[0] = len(seen)
+        return moved
 
-    t0 = time.monotonic()
-    while not done(seen) and time.monotonic() - t0 < limit:
-        look()
-        time.sleep(0.01)
-    reached = len(seen) if done(seen) else -1
+    put = 0
+    while reached[0] < 0 and put < still:
+        try:
+            ask(sock, 'wait-frames 1', timeout=30)
+        except OSError:
+            break                       # no frame drawn at all: the launcher stopped
+        put = 0 if look() else put + 1
     t1 = time.monotonic()
     if on_frames > 0:
         ask(sock, f'wait-frames {on_frames}', timeout=30)
@@ -129,7 +150,7 @@ def hold(sock, button, done, limit=10.0, on_frames=12, on_ms=700):
     ask(sock, f'release {button}')
     time.sleep(0.15)
     look()
-    return seen, reached
+    return seen, reached[0]
 
 
 def settle(sock):
@@ -192,8 +213,10 @@ def run(tmp, n, cols):
         for layout in ('gallery', 'grid', 'spotlight'):
             tap(sock, 'start')
             settle(sock)
-            if layout == 'grid':
-                hold(sock, 'left', lambda v: v[-1] == 0, on_frames=0, on_ms=0)   # back to the first system
+            if layout == 'grid' and ask(sock, 'state')['cursor'] != 0:
+                # back to the first system; Left pressed on it goes round to
+                # the last (a starved check's held walk had come round to it)
+                hold(sock, 'left', lambda v: v[-1] == 0, on_frames=0, on_ms=0)
         tapped = [ask(sock, 'state')['cursor']]
         for _ in range(len(held) - 1):
             tap(sock, 'down')

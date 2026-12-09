@@ -18,16 +18,16 @@ setexpr.l pllcpux *0x03001000
 setenv devtype mmc
 setenv devnum 0
 setenv distro_bootpart 1
-# A start a charger alone made, the cable plugged into a Brick that was off:
-# ZyperOS's charging screen (zycharge=1 on the kernel's line, boot-slot.cmd),
-# as on the Pixel 2. SPL leaves the PMIC's power-on reason (REG 20: bit 2 the
-# cable, bit 0 the power key) in the RTC's general purpose register 5 at
-# every start, under 0x5a43 (u-boot patch 0012); the cable without the key is
-# a charger's start. A boot loader without it (one from before patch 0012, or
-# the Smart Pro's, whose defconfig has no TRIMUI_CHARGER_STARTS) leaves no mark
-# there and powers the handheld off again on a charger (patch 0009), so with
-# it no start is a charger's. "&" quoted: hush takes a bare one for a syntax
-# error.
+# A start a charger alone made, the cable plugged into a Brick or a Smart
+# Pro that was off: ZyperOS's charging screen (zycharge=1 on the kernel's
+# line, boot-slot.cmd), as on the Pixel 2. SPL leaves the PMIC's power-on
+# reason (REG 20: bit 2 the cable, bit 0 the power key) in the RTC's general
+# purpose register 5 at every start, under 0x5a43 (u-boot patch 0012,
+# TRIMUI_CHARGER_STARTS in both boards' defconfigs); the cable without the
+# key is a charger's start. A boot loader without it (one from before patch
+# 0012, or the Smart Pro's before 1.1.1) leaves no mark there and powers the
+# handheld off again on a charger (patch 0009), so with it no start is a
+# charger's. "&" quoted: hush takes a bare one for a syntax error.
 setenv zy_charge 0
 setexpr.l zy_src *0x07000114
 setexpr zy_src ${zy_src} "&" 0xffff0005

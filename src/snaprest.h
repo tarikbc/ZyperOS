@@ -6,10 +6,10 @@
  * and keys (DESIGN.md 11.57, src/videoview.h), and the List view's details
  * over the media (11.39, src/gamelist.h). One rule, one clock.
  *
- * The Video view's (my pick in the Library lab, 2026-11-19: "when rested
- * for more than 2s, the bottom bar goes down"), and the List view's (the
- * List View lab, 2026-11-23: "collapse the details in 2s so u can see the
- * full media"): after **hold-band** with no press on a game whose snap
+ * The Video view's (my pick in the Library lab, 2026-11-19: at rest for
+ * more than 2 s, the bottom bar goes down), and the List view's (the List
+ * View lab, 2026-11-23: the details down after 2 s, so the whole picture
+ * shows): after **hold-band** with no press on a game whose snap
  * plays, counted from the later of the last press and the snap's start, it
  * goes down in **move** (out); a press brings it back up in **quick** (out),
  * and so does the snap stopping (a move, the dark screen). A game with no
@@ -39,8 +39,8 @@ void snaprest_reset(snaprest *m, uint32_t now);
 void snaprest_touch(snaprest *m, uint32_t now);
 
 /* Down now, in move, as the rest would take it after hold-band (A in the
- * Screenshots viewer, 2026-11-20: "it goes straight to full without
- * needing to wait for it to collapse"); the next press brings it back */
+ * Screenshots viewer, 2026-11-20: straight to full, with no wait for them
+ * to go); the next press brings it back */
 void snaprest_rest(snaprest *m, uint32_t now);
 
 /* Where it is at `now`, 0 up to 1 down, eased; 0 before it was set */

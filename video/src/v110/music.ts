@@ -1,7 +1,7 @@
 /**
  * The 1.1 videos' music, their own (the older videos keep theirs; the Reddit
- * cut's is src/reddit110/music.ts). Picked for the preview from
- * ~/Documents/ZyperOS/video/song-candidates.md, both by Zane Little Music,
+ * cut's is src/reddit110/music.ts). Picked for the preview from my list
+ * of song candidates, both by Zane Little Music,
  * CC0 on OpenGameArt (his Bandcamp album says CC BY 4.0, so the credit is
  * given as CC BY asks). scripts/prepare-assets.sh fetches
  * each into a cache outside the repository, checks its sha256, and writes it

@@ -20,9 +20,11 @@
  * The sticks have no launcher button of their own (src/inbutton.h): the
  * left one is the d-pad's (src/stickpad.h). As printed (TrimUI's manual):
  * SELECT a square, START a play triangle, MENU TrimUI's mark, so its word
- * (no vendor's logo is a glyph), as on the Brick. */
+ * (no vendor's logo is a glyph), as on the Brick. Its table and its pad as
+ * SDL knows it are src/device/smartpro_input.h's. */
 #include "profile.h"
-#include "brick_input.h"
+#include "smartpro_input.h"
+#include "../sidelights.h"   /* LIGHTS_ALL */
 
 /* The Brick's core options (src/device/brick_coreopts.c), which its build
  * links too: the same A133P and PowerVR GE8300, and none measured on either
@@ -69,11 +71,20 @@ const device_profile device_profile_smartpro = {
 		.aspect_w = 16, .aspect_h = 9,
 		.still = false,
 	},
+	/* And Home, MENU+START held a second: zyhome runs in its payload
+	 * (src/device/smartpro_build.c) and reads sppad's MENU and START, as on
+	 * the Pixel 2 and the Brick */
 	.chords = {
 		.bright = DEV_BRIGHT_MENU_VOL,
 		.menu_on_release = true,
+		/* L2 and R2 are keys of their own (SMARTPRO_INPUT), so together
+		 * they are the battery on its lights, as on the Brick */
+		.lr2_taps = true,
+		.battery_chord = true,
+		.home_chord = true,
 	},
 	.input = SMARTPRO_INPUT,
+	.sdl_pad = SMARTPRO_SDL_PAD,
 	.buttons = smartpro_buttons,
 	.n_buttons = (int)(sizeof smartpro_buttons / sizeof smartpro_buttons[0]),
 	.model = &td_model_smartpro,
@@ -87,13 +98,37 @@ const device_profile device_profile_smartpro = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_brick,
 	.speaker_mono = false,
-	/* GPIO 227 on bldo3, as the Brick's: not run until a tester has felt it */
-	.rumble = false,
-	.player2 = false,
+	/* PH3 (GPIO 227) on BLDO3, as the Brick's, run as a duty cycle
+	 * (diatom/port/brick_motor.h): moroboshi69 felt the Hardware Check buzz
+	 * it (2026-11-30), and its log shows bldo3 on at 3.3 V and gpio227
+	 * pulsed. TrimUI's own firmware, NextUI and Knulli drive the same pin */
+	.rumble = true,
+	/* sppad's gain for each stick direction (tools/sppad.h), given by the
+	 * calibration (src/device/sppad_sticks.c) */
+	.stick_gains = true,
+	/* NES Player 2 on its own radio's hotspot (hostapd on its XR829,
+	 * plastron's shared defconfig) and on the USB cable to a computer
+	 * (usb0, its own address, src/cableid.h), the Brick's system's. Not yet tried on a Smart Pro */
+	.player2 = true,
+	/* The Link Cable over its own Wi-Fi, the same hotspot as Player 2's. Not
+	 * on the USB cable: its kernel is the Brick's, which has no USB host
+	 * (src/device/brick_profile.c) */
+	.link_wifi = true,
+	.link_cable = false,
 	.usb_shared_port = false,
 	/* The A133's TCON gamma table and its display engine's saturation, as
 	 * on the Brick (src/panelgamma_sunxi.h) */
 	.screen_colors = true,
+	/* Its 23 LEDs (plastron's board/smartpro gauge file): the light at the
+	 * bottom centre and a ring of 11 round each stick, every part as the
+	 * Brick's (moroboshi69's Hardware Check walk, 2026-11-30) */
+	.side_lights = LIGHTS_ALL,
 	.wifi = DEV_WIFI_BUILTIN,
 	.thermal_zones = smartpro_zones,
+	/* 3.40 V, the Brick's: the same AXP717 and a 4.2 V cell. The chip's own
+	 * power-off voltage is its reset value, 2.6 V (REG 24 bits 6:4 at 0, the
+	 * AXP717's datasheet), which plastron's kernel never writes, and
+	 * TrimUI's tree names a safe voltage of 3.5 V (charger0's pmu_safe_vol,
+	 * firmware 1.1.1). Nothing measured on a Smart Pro */
+	.batt_empty_mv = 3400,
 };

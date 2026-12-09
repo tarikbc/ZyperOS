@@ -144,7 +144,13 @@ from the next. `make CLEAN=1` empties the kept output first, with or without
 (a development build says so), when a file was removed from an overlay or a
 package (an incremental build never empties `target/`), and for anything that
 ships: `make release` (ZyperOS's `tools/release.sh`) always builds clean, in
-an output of its own, never as a development build.
+an output of its own, never as a development build. A release build compiles
+through a ccache of the releases' own (`board/zyperos/release-ccache.config`,
+the cache in `/work/ccache-release`, 20 GB at most): it still builds every
+package from its source, and a file compiled before with the same compiler,
+flags and inputs comes from the cache, so the next release, and the second
+handheld of a chip (the R36S after the Pixel 2, the Smart Pro after the
+Brick), take most of their objects from it.
 
 The Brick's build needs its two closed parts, which plastron doesn't include:
 Imagination's GPU libraries, in `BRICK_GPU`, and XRadio's XR829 firmware, in
@@ -153,8 +159,15 @@ Imagination's GPU libraries, in `BRICK_GPU`, and XRadio's XR829 firmware, in
 come from Creality's Sonic Pad SDK: the GPU libraries from
 [`package/libs/libgpu/ge8300/fbdev/glibc`](https://github.com/CrealityTech/sonic_pad_os/tree/7f37a7f/package/libs/libgpu/ge8300/fbdev/glibc)
 and the firmware from
-[`package/firmware/linux-firmware/xr829`](https://github.com/CrealityTech/sonic_pad_os/tree/7f37a7f/package/firmware/linux-firmware/xr829).
+[`package/firmware/linux-firmware/xr829`](https://github.com/CrealityTech/sonic_pad_os/tree/7f37a7f/package/firmware/linux-firmware/xr829),
+except the Wi-Fi firmware itself, `fw_xr829.bin`: TrimUI's own, which
+TrimUI publishes only inside its firmware image, from Knulli's copy of it in
+[`board/allwinner/a133/fsoverlay/lib/firmware`](https://github.com/knulli-cfw/knulli-linux/tree/7dabcbbfaa93512530e99a130e40ab1e4166987a/board/allwinner/a133/fsoverlay/lib/firmware).
 Only those copies match the checksums the build checks them against.
+`buildroot/board/brick/closed-files.txt` is the one list of them, with
+each file's sum, its name on the card and its URL: the packages, `make
+brick-fetch` (which gets them all), the ZyperOS Installer and System Update
+all read it.
 
 To get SSH access, put a public key in `local/authorized_keys` before
 building. `local/` is not tracked, so a worktree has none of its own: a
@@ -224,19 +237,24 @@ partition is mounted at `/mnt/SDCARD` (labeled ZYPEROS, or PIXEL2 on the
 Pixel 2's base image).
 
 With the USB cable plugged into a computer, each device appears as a network
-interface, and gives the computer an address:
+interface, and gives the computer an address. Each handheld has its own: a
+/30 in 10.42.2.0 to 10.42.255.255, the handheld at its first address and the
+computer at its second, with MAC addresses of its own, all made from a
+SHA-256 of the SoC's serial (ZyperOS's `src/cableid.h`), which none of them
+carries, by `/usr/lib/zyperos/cableid` at boot, so two handhelds can be on
+one computer at once. The gadget scripts
+(`S40usbgadget`, the Brick's `usbgadget`) take them from it before anything
+can bind the gadget, and it writes udhcpd's file to `/run/udhcpd-cable.conf`.
+A shell in a development build is `ssh root@` that address, with the key
+above; ZyperOS's `tools/cable-host` prints the address of each handheld on
+the computer's cables, and its File Transfer page shows it.
 
-| | Device | Computer | Shell, in a development build |
-|---|---|---|---|
-| Pixel 2 | 10.42.0.1 | 10.42.0.2 | `ssh root@10.42.0.1`, with the key above |
-| Brick | 10.55.0.2 | 10.55.0.1 | `ssh root@10.55.0.2`, with the key above |
-
-The Pixel 2's link is a /30 (`/etc/udhcpd.conf` hands out the one address,
-`10.42.0.2`, with netmask 255.255.255.252): narrower than any other network
-the computer is on, so `10.42.0.1` is always routed down the cable, even when
-the computer's Wi-Fi or a VPN also uses `10.42.0.0/24`. While ZyperOS's USB
-File Transfer (or Developer Mode's SSH) has the link, the launcher answers
-multicast DNS on `usb0` for `zyperos.local`.
+A /30 is narrower than any other network the computer is on, so the
+handheld's address is always routed down the cable, even when the computer's
+Wi-Fi or a VPN also uses `10.42.0.0/16`. While ZyperOS's USB File Transfer
+(or Developer Mode's SSH) has the link, the launcher answers multicast DNS on
+`usb0` for `zyperos.local` and for the handheld's own name
+(`pixel2-4f2a.local`).
 
 On the Pixel 2 the USB port charges only until asked. A development build
 starts in Developer Mode, so the link above is up from boot with no
@@ -247,7 +265,8 @@ on the card as `.userdata/pixel2/developer` ("1" or "0"), which `S40usbgadget`
 reads at boot; a release build never binds at boot and ignores the file.
 
 In a release build, choose File Transfer (or open USB File Transfer on the
-handheld) and `ssh root@10.42.0.1` with the PIN it shows; `ssh-copy-id` saves a
+handheld) and `ssh root@zyperos.local`, or the address on the File Transfer
+page, with the PIN it shows; `ssh-copy-id` saves a
 key on the card for later. SSH stops when the screen closes.
 
 ## Layout

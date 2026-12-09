@@ -45,6 +45,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -94,7 +95,10 @@ def launch_sh(tmp):
             p.mkdir(parents=True, exist_ok=True)
         put(zy / 'launch.sh', edit(ROOT / 'sd/zyperos/launch.sh'))
         put(zy / 'device.sh', edit(ROOT / 'sd/pixel2/device.sh') + '\ndevice_radios() { :; }\n')
-        for c in ('poweroff', 'reboot'):
+        # sync too: launch.sh syncs before poweroff, and this computer's own
+        # sync flushes its every disk, network shares included (14.7 s once,
+        # 2026-12-03: launch.sh ran past its limit in a merge train's gate)
+        for c in ('poweroff', 'reboot', 'sync'):
             put(bin_ / c, f'#!/bin/sh\necho {c} >> "{calls}"\n', True)
         put(bin_ / 'pidof', '#!/bin/sh\nexit 1\n', True)
         put(bin_ / 'dmesg', '#!/bin/sh\n:\n', True)
@@ -226,8 +230,23 @@ def run(env, *args, extra=None):
     return r.stderr
 
 
+@contextmanager
 def lib(base):
-    return sqlite3.connect(base / 'shared/.zyperos/library.db')
+    """The card's library for one look or one write: committed, and closed
+    at the end of the with, before the next launcher starts. sqlite3's own
+    with only commits. The connection stays open (its statement cache holds
+    it in a cycle) until Python's collector gets to it, and that can be in
+    the next run(), after the launcher has started. The last connection to
+    close checkpoints the library under an exclusive lock, a few ms on a
+    loaded runner, and the launcher's open, which does not wait for a lock
+    (src/db.c), fails in that time: "cannot open the settings database" on
+    --set, in a gate run's check-linux (2026-12-04)."""
+    db = sqlite3.connect(base / 'shared/.zyperos/library.db')
+    try:
+        with db:
+            yield db
+    finally:
+        db.close()
 
 
 def sessions(base, tag=None):

@@ -13,6 +13,7 @@
 #include "keyrepeat.h" /* hold-to-repeat's 300 ms and 90 ms, which portkeys repeats on too */
 #include "platform.h"
 #include "spawn.h"
+#include "stickcal.h" /* plat_stick_tuning_here: the handheld's stick reader */
 
 #include "levels.h"
 #include "osdbar.h" /* the volume and brightness bar, drawn here and elsewhere */
@@ -22,6 +23,7 @@
 #include "ui.h"     /* the muted bar's word */
 
 #include <errno.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -247,9 +249,11 @@ bool plat_power_due(void)
 int plat_power_hold(void) { return powerhold_permille(&g_power, SDL_GetTicks()); }
 void plat_power_consume(void) { powerhold_consume(&g_power); power_pill(); }
 
+static void press(in_state *st, in_button b);
+
 void plat_power_poll(in_state *st)
 {
-	if (plat_power_due()) st->pressed[IN_POWER] = true;
+	if (plat_power_due()) press(st, IN_POWER);
 }
 
 unsigned plat_power_wait(unsigned ms)
@@ -320,7 +324,13 @@ static void sink_hold(void *ctx, in_button b, bool down)
 	st->down[b] = down;
 }
 
-static void sink_press(void *ctx, in_button b) { ((in_state *)ctx)->pressed[b] = true; }
+/* `b` pressed this frame, after the ones already pressed in it */
+static void press(in_state *st, in_button b)
+{
+	if (!st->pressed[b] && st->presses >= 0 && st->presses < IN_COUNT) st->order[st->presses++] = b;
+	st->pressed[b] = true;
+}
+static void sink_press(void *ctx, in_button b) { press(ctx, b); }
 static void sink_hand(void *ctx, in_button b, bool down) { ((in_state *)ctx)->held[b] = down; }
 
 static ie_sink sink_of(in_state *st)
@@ -347,6 +357,7 @@ void plat_in_axis(int code, int value, int min, int max, int flat) { ie_axis(eng
 void plat_in_abs(int code, int value) { ie_abs(engine(), code, value); }
 void plat_sticks_raw(bool on) { ie_sticks_raw(engine(), on); }
 bool plat_stick_at(int stick, int *x, int *y) { return ie_stick_at(engine(), stick, x, y); }
+bool plat_stick_tuning_here(void) { return stickcal_here(); }
 
 void plat_in_sync(in_state *st)
 {
@@ -367,11 +378,17 @@ void plat_menu_forget(void)
 	ie_forget(engine());
 }
 
+static bool g_menu_again;
+
+void plat_menu_again(void) { g_menu_again = true; }
+
 void plat_menu_after(in_state *st)
 {
 	in_button b = ie_due(engine());
 
-	if (b != IN_NONE && g_menu_run) g_menu_run(st, b);
+	if (b == IN_NONE && !g_menu_again) return;
+	g_menu_again = false;
+	if (g_menu_run) g_menu_run(st, b);
 }
 
 /* ---- a frame read back (plat_grab_next) ------------------------------------ */
@@ -380,11 +397,52 @@ static void (*g_grab)(SDL_Surface *frame);
 
 void plat_grab_next(void (*done)(SDL_Surface *frame)) { g_grab = done; }
 
-void plat_grab_frame(SDL_Renderer *r)
+/* The frame in `frame` over the video `u`, as the panel shows the two (the
+ * Pixel 2's show_screen, the Smart Pro's show_scaled): the ground, the
+ * picture in its place, then the frame over them. Drawn over a clear
+ * texture, the frame's colors are premultiplied by its alpha (SDL's blend
+ * writes them so), so it goes over with ONE, as on the panel. Into a
+ * texture of the frame's size, made for this one read and left as the
+ * render target; NULL when it cannot be made, and the frame is read as it
+ * is. Over a video the frame is clear where the picture shows through, and
+ * a shot read from it alone had a hole there: MP4's player came out blank
+ * (2026-12-05, 1.1.1-rc.11). */
+static SDL_Texture *grab_under(SDL_Renderer *r, SDL_Texture *frame, int w, int h, const plat_under *u)
+{
+	const SDL_BlendMode premul = SDL_ComposeCustomBlendMode(
+		SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
+		SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+	SDL_Texture *t = SDL_CreateTexture(r, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, w, h);
+	SDL_BlendMode was;
+	bool ok;
+
+	if (!t || SDL_GetTextureBlendMode(frame, &was) != 0 || SDL_SetRenderTarget(r, t) != 0) {
+		fprintf(stderr, "grab: no room for the video under the frame (%s); the frame alone\n",
+		        SDL_GetError());
+		if (t) SDL_DestroyTexture(t);
+		SDL_SetRenderTarget(r, frame);
+		return NULL;
+	}
+	SDL_SetRenderDrawColor(r, u->bg.r, u->bg.g, u->bg.b, 255);
+	SDL_RenderClear(r);
+	if (u->tex) SDL_RenderCopy(r, u->tex, u->src.w > 0 ? &u->src : NULL, &u->dst);
+	ok = SDL_SetTextureBlendMode(frame, premul) == 0 && SDL_RenderCopy(r, frame, NULL, NULL) == 0;
+	SDL_SetTextureBlendMode(frame, was);
+	if (!ok) {
+		fprintf(stderr, "grab: the frame over the video: %s; the frame alone\n", SDL_GetError());
+		SDL_SetRenderTarget(r, frame);
+		SDL_DestroyTexture(t);
+		return NULL;
+	}
+	return t;
+}
+
+void plat_grab_frame(SDL_Renderer *r, const plat_under *under)
 {
 	void (*done)(SDL_Surface *) = g_grab;
-	SDL_Texture *t;
+	SDL_Texture *t, *whole = NULL;
 	SDL_Surface *s;
+	Uint8 cr, cg, cb, ca;
 	int w = 0, h = 0;
 
 	if (!done) return;
@@ -397,11 +455,18 @@ void plat_grab_frame(SDL_Renderer *r)
 		done(NULL);
 		return;
 	}
+	SDL_GetRenderDrawColor(r, &cr, &cg, &cb, &ca);
+	if (under && t) whole = grab_under(r, t, w, h, under);
 	if (SDL_RenderReadPixels(r, NULL, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch) != 0) {
 		fprintf(stderr, "grab: %s\n", SDL_GetError());
 		SDL_FreeSurface(s);
 		s = NULL;
 	}
+	if (whole) {
+		SDL_SetRenderTarget(r, t);
+		SDL_DestroyTexture(whole);
+	}
+	SDL_SetRenderDrawColor(r, cr, cg, cb, ca);
 	done(s);
 }
 
@@ -418,11 +483,11 @@ void plat_set_btn(in_state *st, in_button b, bool down)
 			st->last_repeat[b] = 0;
 		}
 		st->down[b] = down;
-		if (plat_power_event(down)) st->pressed[b] = true;
+		if (plat_power_event(down)) press(st, b);
 		return;
 	}
 	if (down && !st->down[b]) {
-		st->pressed[b] = true;
+		press(st, b);
 		st->down_since[b] = SDL_GetTicks();
 		st->last_repeat[b] = 0;
 	}
@@ -841,4 +906,55 @@ void plat_clock_zone(const char *id)
 	if (!id || !id[0]) return;
 	setenv("TZ", id, 1);
 	tzset();
+}
+
+/* ---- this handheld's place on its cable's network (cableid.h) ------------ */
+/* Made once, on whichever thread asks first (the cable's network thread can,
+ * beside the main one), and the same for the rest of the start. The device's
+ * id is its profile's, as plastron's gadget scripts name it to
+ * tools/cableid.c; its card folder keeps a made value where the device tree
+ * has no serial. Desk mode has neither: a fixed serial for the worn device,
+ * so the shots and the checks see one handheld's own name and address. */
+static cable_id       g_cable_id;
+static pthread_once_t g_cable_once = PTHREAD_ONCE_INIT;
+
+static void cable_id_make(void)
+{
+	char serial[64] = "";
+#ifdef ZYPEROS_DESK
+	const char *e = getenv("ZYPEROS_DESK_SERIAL");
+
+	snprintf(serial, sizeof serial, "%s", e && *e ? e : CABLEID_TEST_SERIAL);
+#else
+	char keep[320], conf[600];
+	const char *keeps[2];
+
+	snprintf(keep, sizeof keep, "%s/" CABLEID_KEEP_NAME, P_USERDATA);
+	keeps[0] = keep;
+	keeps[1] = CABLEID_RUN_KEEP;
+	if (!cableid_serial(CABLEID_DT_SERIAL, keeps, 2, serial, sizeof serial))
+		fprintf(stderr, "cable: no serial and no random value for this handheld's cable address\n");
+#endif
+	if (!cableid_make(plat_profile()->id, serial, &g_cable_id)) {
+		fprintf(stderr, "cable: no cable address for %s\n", plat_profile()->id);
+		return;
+	}
+	fprintf(stderr, "cable: %s.local, %s (the computer %s), usb0 %s\n", g_cable_id.name,
+	        g_cable_id.addr, g_cable_id.peer, g_cable_id.dev_mac);
+#ifndef ZYPEROS_DESK
+	/* udhcpd's file for the cable, which the gadget script writes at boot
+	 * (tools/cableid.c): written here where it is not, so the launcher's own
+	 * bring-up of the cable gives the computer this address on a system
+	 * from before the script did */
+	if (access(CABLEID_UDHCPD_CONF, F_OK) != 0 &&
+	    cableid_udhcpd_conf(&g_cable_id, CABLEID_UDHCPD_LEASES, conf, sizeof conf) &&
+	    cableid_write(CABLEID_UDHCPD_CONF, conf))
+		fprintf(stderr, "cable: %s written, the system had none\n", CABLEID_UDHCPD_CONF);
+#endif
+}
+
+const cable_id *plat_cable_id(void)
+{
+	pthread_once(&g_cable_once, cable_id_make);
+	return &g_cable_id;
 }

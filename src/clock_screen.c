@@ -317,11 +317,16 @@ static int clock_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	clock_ui *c = ctx;
 	char id[64], found[64];
+	/* In a shot, the shot's one moment (shot_time), as the menu's Date & Time
+	 * row shows: the host's clock read twice, a minute apart on a slow
+	 * sweep, made the same page two pages (check-hover-sweep) */
+	time_t now = time(NULL);
 
+	shot_time(&now);
 	*heading = T(S_DATETIME_TITLE);
 	db_get_str(db_lib(), "timezone", id, sizeof id, "America/New_York");
 	db_get_str(db_lib(), AUTOZONE_FOUND_KEY, found, sizeof found, "");
-	return clock_page_rows(c, time(NULL), id, zone_auto_on(), found, plat_has_wifi(),
+	return clock_page_rows(c, now, id, zone_auto_on(), found, plat_has_wifi(),
 	                       rows, max);
 }
 

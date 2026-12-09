@@ -7,7 +7,9 @@ has the interface sounds (res/sounds, as mk/payload.sh puts them on a card),
 and the launcher reads every one. Each one's
 panel is its size (a shot is the panel's pixels, 640x480 or 1024x768), the
 zoom and the handheld around the screen change the window and come back in `state`, a
-press is held until let go, a tap's frame is timed, and `quit` ends it.
+press is held until let go, a tap's frame is timed, a late answer to a client
+already gone is dropped with the launcher still answering the next one, and
+`quit` ends it.
 build-native/zyperos must be built (make native)."""
 import importlib.machinery
 import importlib.util
@@ -119,6 +121,27 @@ def run(desk, tmp, device, size):
         ms = lat.get('press_to_present_ms')
         check(lat.get('ok') and ms is not None and 0 <= ms <= took + 0.1,
               f'{device}: a tap is timed to its frame ({ms} ms, in an ask of {took:.1f} ms)')
+        # An answer that comes late, to a client gone by then (as a line
+        # read only when the launcher looks at the socket again after a
+        # game): a wait for a frame on the still shelf, its client closed
+        # at once; a press draws the frame, the answer goes to nobody, and
+        # the launcher still answers the next client. A write to the gone
+        # one raised SIGPIPE and ended it.
+        gone = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        gone.connect(str(sock))
+        gone.sendall(b'wait-frames 1\n')
+        gone.close()
+        time.sleep(0.3)
+        try:
+            ask(sock, 'latency up', timeout=10)
+            st = ask(sock, 'state', timeout=10)
+        except OSError:
+            st = {}
+        check(p.poll() is None and st.get('device') == device,
+              f'{device}: a late answer to a client gone is dropped, and the next client answered '
+              f'({"running" if p.poll() is None else f"exit {p.poll()}"})')
+        if p.poll() is not None:
+            return
         ask(sock, 'zoom 2')
         ask(sock, 'frame 0')
         st = ask(sock, 'state')

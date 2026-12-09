@@ -302,6 +302,13 @@ pub enum Progress {
     Pico8 { done: u64, total: u64 },
     /// ...and read back from Bios/PICO-8
     Pico8Check { done: u64, total: u64 },
+    /// PortMaster's full installer coming from PortMaster's GitHub, in bytes,
+    /// before anything is written (portmaster.rs)
+    PortMaster { done: u64, total: u64 },
+    /// ...copied to Roms/Ports/PortMaster-offline on the card, in bytes
+    PortMasterCopy { done: u64, total: u64 },
+    /// ...and read back from there
+    PortMasterCheck { done: u64, total: u64 },
 }
 
 /// The image, from its first byte, as many times as asked.

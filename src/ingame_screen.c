@@ -714,7 +714,7 @@ void gm_gather(app *a, gm_ui *out)
 			u.player2_value = gm_player2_value(p2_row_state());
 		}
 		/* The Game Boy's Link Cable, on a shelf with Gambatte, on either
-		 * of its cores (on mGBA it asks to start again on Gambatte, Tarik's
+		 * of its cores (on mGBA it asks to start again on Gambatte, my
 		 * decision of 2026-11-27), with Gambatte on the card, on a device
 		 * with the hotspot it is built on; quiet with no adapter in (a shot
 		 * draws it on the host) */
@@ -2199,6 +2199,15 @@ void gm_quit(void)
 	plat_resident_line("STOP");
 }
 
+/* The frame portkeys kept as it stopped the program (src/portmenu.h's
+ * PORT_MENU_STILL), for everything this process draws over it: the in-game
+ * menu, its questions and MENU's lock. A texture to destroy, or NULL. Through
+ * plat_flag, which a handheld leaves as it is, so a check can hand one over */
+static SDL_Texture *port_still(void)
+{
+	return plat_load_screen(plat_flag(PORT_MENU_STILL));
+}
+
 /* ---------- over your PICO-8: Display, and a start again ------------------
  *
  * PICO-8 draws its picture where its script told it as it started
@@ -2265,7 +2274,7 @@ int port_restart_ask(app *a, const menu_style *over, void *ctx, cq_id q, const c
 
 	if (!over) {
 		c.a = a;
-		c.bg = plat_load_screen(PORT_MENU_STILL);
+		c.bg = port_still();
 		c.st.follow_tint = true;
 		c.st.backdrop = gm_backdrop;
 		c.st.on_power = gm_power;
@@ -2368,7 +2377,7 @@ int port_reset_ask(app *a)
 	bool yes;
 
 	c.a = a;
-	c.bg = plat_load_screen(PORT_MENU_STILL);
+	c.bg = port_still();
 	c.st.follow_tint = true;
 	c.st.backdrop = gm_backdrop;
 	c.st.on_power = gm_power;
@@ -2380,20 +2389,18 @@ int port_reset_ask(app *a)
 }
 
 /* Its buttons over your PICO-8: the Controls tab's rows, as a game's,
- * Applies To, the buttons, Reset Buttons and Hotkeys, kept on the card as a
- * game's are (src/remapstore.h). PICO-8's SDL reads its buttons as it
- * starts (src/p8pad.h), so a change cannot reach the cart that runs. The
- * pad's line as the menu opened, to tell new buttons by (port_menu) */
-static char g_p8_pad0[600];
+ * Applies To, Left Stick as D-pad, the buttons, Reset Buttons and Hotkeys,
+ * kept on the card as a game's are (src/remapstore.h, src/lstick.h).
+ * PICO-8's SDL reads its buttons and the left stick as it starts
+ * (src/p8pad.h), so a change cannot reach the cart that runs. The pad's
+ * lines as the menu opened, to tell new buttons by (port_menu) */
+static char g_p8_pad0[P8_PAD_TEXT];
 
 static void port_pad_line(app *a, char *out, size_t n)
 {
-	rm_table t;
-
 	out[0] = '\0';
 	if (!g_port_file) return;
-	rms_sent(&a->sys.systems[a->sys_cursor], g_port_file, false, &t);
-	p8_pad_line(&t, &plat_profile()->sdl_pad, out, n);
+	p8_pad_text(&a->sys.systems[a->sys_cursor], g_port_file, out, n);
 }
 
 /* New buttons as the menu ends, however it ends: the pad's line written
@@ -2714,7 +2721,7 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 		                                      a->view[a->sys_cursor].cursor)];
 
 		/* On mGBA: the Link Cable is Gambatte's, so the game starts again
-		 * on it, asked first (Tarik's decision, 2026-11-27) */
+		 * on it, asked first (my decision, 2026-11-27) */
 		if (!link_on_core(q->core)) {
 			char text[512];
 
@@ -3083,22 +3090,110 @@ void game_link_open(app *a)
 	if (c.bg) SDL_DestroyTexture(c.bg);
 }
 
+/* A menu on one linked handheld pauses both games (DESIGN.md 11.72): Diatom
+ * holds this one inside its frame while the other's menu is open (PAUSED
+ * for=link), and link_held says so over the paused frame until Diatom says
+ * LINKBACK; then the game goes on as from the menu */
+void game_link_held(app *a)
+{
+	gm_ctx c = { 0 };
+	const char *pv = plat_resident_last_preview();
+	link_held_end end;
+
+	c.a = a;
+	if (pv && *pv) {
+		SDL_Surface *sf = IMG_Load(pv);
+
+		if (sf) {
+			c.bg = SDL_CreateTextureFromSurface(a->r, sf);
+			SDL_FreeSurface(sf);
+		}
+	}
+	gm_preview_frame(c.bg);
+	end = link_held(a, c.bg);
+	gm_preview_frame(NULL);
+	if (end == LINK_HELD_QUIT) gm_quit();
+	if (end != LINK_HELD_ON || want_quit || !a->running) {
+		if (end == LINK_HELD_ON) plat_resident_line("STOP");
+		if (c.bg) SDL_DestroyTexture(c.bg);
+		return;
+	}
+	gm_resume(a, c.bg);
+	if (c.bg) SDL_DestroyTexture(c.bg);
+}
+
+/* The other linked handheld's game went (DESIGN.md 11.72): Diatom holds this
+ * one, inside its frame or before it, rather than let it read 0xFF from a
+ * partner that is gone (PAUSED for=linklost); link_lost_ask asks what next
+ * over the paused frame. Linked again (the core's link as it was, or as the
+ * page set it) or alone (the core's link off), the game goes on as from the
+ * menu, and the core reads its link's options then */
+void game_link_lost(app *a)
+{
+	gm_ctx c = { 0 };
+	const char *pv = plat_resident_last_preview();
+	link_lost_end end;
+
+	c.a = a;
+	if (pv && *pv) {
+		SDL_Surface *sf = IMG_Load(pv);
+
+		if (sf) {
+			c.bg = SDL_CreateTextureFromSurface(a->r, sf);
+			SDL_FreeSurface(sf);
+		}
+	}
+	gm_preview_frame(c.bg);
+	end = link_lost_ask(a, c.bg);
+	gm_preview_frame(NULL);
+	if (end == LINK_LOST_QUIT) gm_quit();
+	if (end == LINK_LOST_QUIT || end == LINK_LOST_STOPPED || want_quit || !a->running) {
+		if (end != LINK_LOST_QUIT && end != LINK_LOST_STOPPED) plat_resident_line("STOP");
+		if (c.bg) SDL_DestroyTexture(c.bg);
+		return;
+	}
+	gm_resume(a, c.bg);
+	if (c.bg) SDL_DestroyTexture(c.bg);
+}
+
 /* MENU's lock chord in a game (src/menukeys.h): Diatom paused the game for
  * it (PAUSED for=lock), and the handheld locks as on every screen, the
  * screen dark until SELECT and START are held; then back to the game where
- * it was. Auto Off while it is locked stops the game as POWER over its menu
- * does (gm_power), and the handheld turns off after it. */
+ * it was. Over the paused frame, the preview Diatom wrote before PAUSED as
+ * for its menu, read once here: the game under the lock's panel as under the
+ * in-game menu, and the frame the resume hands back. Auto Off while it is
+ * locked stops the game as POWER over its menu does (gm_power), and the
+ * handheld turns off after it. */
 void game_lock(app *a)
 {
-	if (mk_lock_game(a)) {
+	const char *pv = plat_resident_last_preview();
+	SDL_Texture *frame = pv && *pv ? IMG_LoadTexture(a->r, pv) : NULL;
+
+	if (mk_lock_game(a, frame))
 		gm_power(a, NULL);
-		return;
-	}
-	if (want_quit || !a->running) {
+	else if (want_quit || !a->running)
 		plat_resident_line("STOP");
-		return;
-	}
-	gm_resume(a, NULL);
+	else
+		gm_resume(a, frame);
+	if (frame) SDL_DestroyTexture(frame);
+}
+
+/* MENU's lock chord over a program of its own (src/portmenu.h's
+ * PORT_MENU_LOCK_ARG): portkeys stopped it and started this process for the
+ * lock alone, which is game_lock's over a Diatom game. Over the frame it
+ * stopped on, which portkeys keeps for the lock as for the menu, so the
+ * panel shows over the game as the in-game menu does, not over a blank
+ * ground. Auto Off while it is locked says POWER, and portkeys ends the
+ * program and turns the handheld off as for POWER over its menu; a TERM to
+ * this process is no answer, and the program goes on (port_menu's rule). */
+int port_lock(app *a)
+{
+	SDL_Texture *frame = port_still();
+	bool off = mk_lock_port(a, frame);
+
+	if (frame) SDL_DestroyTexture(frame);
+	if (off && !want_quit) return PORT_MENU_POWER;
+	return PORT_MENU_CONTINUE;
 }
 
 /* Next Shader and Next Display, the hotkeys (src/hotkeys.h), while the game
@@ -3139,7 +3234,7 @@ int port_menu(app *a)
 
 	uisound_play(DS_SOUND_ACCEPT);
 	c.a = a;
-	c.bg = plat_load_screen(PORT_MENU_STILL);
+	c.bg = port_still();
 	/* Over your PICO-8: its 128x128 screen out of the frame, where the
 	 * Border list's picture draws it with each kind round it */
 	g_gm_pico8 = gm_over_pico8(a);

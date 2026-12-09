@@ -20,8 +20,8 @@
  * Fast Forward (2026-11-23, asked for on the Discord) is last here, and
  * listed after Slower (hk_order).
  *
- * The Screenshot is no hotkey of these (2026-11-28: "there must be
- * just one Screenshot hotkey that works anywhere"): it is MENU's chord
+ * The Screenshot is no hotkey of these (2026-11-28: there is
+ * one Screenshot hotkey, and it works anywhere): it is MENU's chord
  * (src/menukeys.h, MENU+L1 from the start), on every screen and in a game,
  * Diatom's too. A table stored with a "shot" pair from before reads as if
  * it had none (hk_stored_shot finds it, for mk_merge_shot). */

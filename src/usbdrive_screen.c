@@ -15,6 +15,7 @@
 #include "uisound.h"
 #include "usblink.h"
 #include "usblog.h"
+#include "usbport.h"
 #include "zyperdraw.h"
 #include "zypermark.h"
 
@@ -24,6 +25,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <math.h>
+#include <net/if.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,7 +41,7 @@
 /* A computer on the cable, asked once per plug over the shelf (usblink.h):
  * Charge Only, File Transfer, or on a development image Developer (SSH), as
  * three tiles side by side (DESIGN.md 11.18; my pick in the USB lab,
- * 2026-11-05), starting on Charge Only, his pick too, so a quick A keeps it
+ * 2026-11-05), starting on Charge Only, my pick too, so a quick A keeps it
  * charging. Left/Right move, A chooses; B, MENU or the cable coming out
  * keep charging only. */
 /* The tiles of that question: two, and on a development image a third */
@@ -52,6 +54,21 @@ bool shot_usb_drive;
 bool usb_drive_offered(void)
 {
 	return shot_usb_drive || plat_system_has("usbdrive");
+}
+
+/* File Transfer's Y over the cable to Flash Drive (usbport_drive_key):
+ * only with an image whose usbdrive holds the port after the launcher and
+ * reads the cable's end from the bus ("has usbdrive-hold", package/usbdrive's
+ * hostport.h). An image from before it has a usbdrive with another
+ * handheld's facts. Read once: the screen asks every pass, and the image
+ * does not change under it. --hare-drive-key's shots say it has. */
+bool shot_drive_key;
+bool usb_drive_key(bool cable, bool met, bool configured)
+{
+	static int has = -1;
+
+	if (has < 0) has = shot_drive_key || plat_system_has("usbdrive-hold");
+	return usbport_drive_key(has == 1, cable, met, configured);
 }
 
 int usb_ask_tiles(menu_row tiles[4], int what[4], int marks[4], bool dev)
@@ -74,8 +91,6 @@ int usb_ask_tiles(menu_row tiles[4], int what[4], int marks[4], bool dev)
 	}
 	return n;
 }
-
-static void usb_drive(app *a);
 
 /* ---------- USB Drive (plastron's usbdrive, DESIGN.md 11.18) -----------
  *
@@ -492,7 +507,7 @@ static bool usb_drive_bright(const char *txt, const char *raw)
 	return fclose(f) == 0;
 }
 
-static void usb_drive(app *a)
+void usb_drive(app *a)
 {
 	static const char *const NAME[UD_FRAMES] = { "connected.raw", "finishing.raw", "failed.raw", "confirm.raw" };
 	char path[256], txt[256];
@@ -536,12 +551,20 @@ static void usb_drive(app *a)
 		fprintf(stderr, "usb: USB Drive: no brightness for its page\n");
 		unlink(txt);
 	}
-	/* What it was doing comes back after, as from a power-off */
+	/* What it was doing comes back after, as from a power-off. From File
+	 * Transfer over the cable on a port that is a host by default, its
+	 * close hands the port's hold on to launch.sh, which becomes usbdrive,
+	 * so the port stays the computer's device (usbport_hand_over) */
+	usbport_hand_over();
 	xs_end();
 	snap_off();
 	remember_place(a);
 	book_keep(true);
-	if (!(f = fopen(USB_DRIVE_ASK, "w"))) return;
+	if (!(f = fopen(USB_DRIVE_ASK, "w"))) {
+		/* no usbdrive after all: the hold handed on is let go */
+		usbport_reset();
+		return;
+	}
 	fclose(f);
 	/* usbdrive steps the backlight on these rungs but sets no gamma table:
 	 * the light at the two under the floor is the floor's there, and the
@@ -871,6 +894,48 @@ static void replug_off(void)
  * network). The link mark comes and goes with the route out
  * (net_via_phone), so a frame is asked for when that changes: a shelf at
  * rest draws nothing until something does. */
+/* A port that is a host by default (usbport.h: the R36S's) powers a phone
+ * with no question, so no plug there is ever answered Phone. A phone's
+ * network that comes up on it is asked about instead (CQ_PHONE_NET, on the
+ * shelf, usb_questions), once for each interface the kernel makes: a phone
+ * whose tethering goes off and on again makes a new one, and is asked again.
+ * Only the interface answered yes is named, brought up and given a lease,
+ * as a plug answered Phone is; another ZyperOS handheld's gadget (the Link
+ * Cable's other end) is never asked about. By the interface's index, which
+ * its rename keeps. */
+static unsigned g_net_asked;    /* the interface last asked about */
+static unsigned g_net_yes;      /* the one answered yes, 0 none */
+static unsigned g_net_due;      /* one to ask about on the shelf, 0 none */
+
+static void host_phone_follow(void)
+{
+	static char last[64];
+	static bool acted;                  /* plat_phone_link set it up */
+	char ifname[32], ip[64];
+	unsigned idx;
+
+	if (!plat_phone_link(false, ifname, sizeof ifname, ip, sizeof ip)) {
+		/* none: the client of one that went goes too */
+		if (acted) plat_phone_link(true, NULL, 0, NULL, 0);
+		acted = false;
+		g_net_due = 0;
+		if (last[0]) phonelink_new(last, NULL, NULL);
+		return;
+	}
+	if (plat_usb_handheld() || !(idx = if_nametoindex(ifname))) return;
+	if (idx == g_net_yes) {
+		acted = true;
+		if (!plat_phone_link(true, ifname, sizeof ifname, ip, sizeof ip)) ifname[0] = ip[0] = '\0';
+		if (!phonelink_new(last, ifname, ip)) return;
+		fprintf(stderr, "usb: the phone shared its network: %s on %s\n", ip, ifname);
+		ulog_note("phone network");
+		return;
+	}
+	if (idx == g_net_asked) return;
+	g_net_asked = g_net_due = idx;
+	fprintf(stderr, "usb: a phone's network on the port (%s): asked about on the shelf\n", ifname);
+}
+
 void phone_link_follow(void)
 {
 	static unsigned looked;
@@ -887,6 +952,10 @@ void phone_link_follow(void)
 		via = !via;
 		fprintf(stderr, "usb: %s\n", via ? "online through the phone" : "no longer online through the phone");
 		redraw_now();
+	}
+	if (plat_usb_port()->host_default) {
+		host_phone_follow();
+		return;
 	}
 	if (!g_phone_plug || !plat_usb_power(&p) || !p.host || p.plug != g_phone_plug) {
 		/* not the phone's plug, or the port no host: none is looked for
@@ -929,6 +998,27 @@ bool usb_questions(app *a)
 		g_power_ask = 0;
 		saver_stop(a, "something was plugged in");
 		usb_power_ask(a, plug);
+		asked = true;
+	}
+	/* A phone's tethering on a port that is a host by default (above,
+	 * host_phone_follow): whether to go online through it */
+	if (g_net_due) {
+		const unsigned idx = g_net_due;
+		usbpower_guard guard;
+		char q[512];
+		int r;
+
+		g_net_due = 0;
+		saver_stop(a, "a phone shared its network");
+		cq_text(CQ_PHONE_NET, q, sizeof q);
+		ask_guard_start(a, &guard);
+		r = confirm_ask_ex(a, CQ_PHONE_NET, q, NULL, NULL, &guard);
+		g_tiles_hints = true;
+		plat_input_flush();
+		memset(&a->in, 0, sizeof a->in);
+		if (r == CQ_RIGHT) g_net_yes = idx;
+		fprintf(stderr, "usb: the phone's network: %s\n", r == CQ_RIGHT ? "used" : "not used");
+		ulog_note(r == CQ_RIGHT ? "asked: the phone's internet, used" : "asked: the phone's internet, not used");
 		asked = true;
 	}
 	return asked;

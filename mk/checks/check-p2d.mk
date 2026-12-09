@@ -11,4 +11,11 @@ CHECKS += check-p2d
 #| silent 5 s with a frame unacked dropped and one that acks kept; pings answered, a message the
 #| page never sends closing it; the share removed, its magic cleared or a SIGTERM, the guest told
 #| the game ended and p2d gone within a second, and gone with 1 after 5 s with no share; the DNS
-#| answer; `p2d-feed`'s buttons, players and `--rgba` frames
+#| answer; `p2d-feed`'s buttons, players and `--rgba` frames; with `--pin` (the network) the PIN
+#| asked first, nothing to or from a browser before the right one, a wrong one told the tries left,
+#| an address that waits 30 s after five in a row (the right PIN then too) while another address
+#| plays and has its own count (`tools/p2door-check.c`, several addresses at once), no PIN taken
+#| after ten in all for the PIN, from any addresses, 30 s later too, that count kept in `--wrong`'s
+#| file and a p2d started again going on from it (a stop and a start gives no new count), a
+#| browser silent at the door closed after 5 s, no PIN in the log, and with no `--pin` an `N` is
+#| nothing

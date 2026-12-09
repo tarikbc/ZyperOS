@@ -45,6 +45,27 @@
   </div>
 </main>
 
+<!-- The PIN, on the Wi-Fi network the handheld has joined, where anyone on
+     it could open this page: p2d asks for it before the game, and the code
+     on the handheld's screen carries it, so a scan never sees this. An
+     address typed by hand does: four boxes, one digit each, as File
+     Transfer's gate, and the PIN goes as the fourth lands (play.js). -->
+<section id="gate" class="gate" hidden>
+  <div class="panel">
+    <h1 data-t="play.name"></h1>
+    <p data-t="gate.sub"></p>
+    <form id="pinform" autocomplete="off">
+      <div id="boxes" class="boxes" role="group" aria-label="PIN">
+        <input inputmode="numeric" maxlength="1" autocomplete="one-time-code">
+        <input inputmode="numeric" maxlength="1">
+        <input inputmode="numeric" maxlength="1">
+        <input inputmode="numeric" maxlength="1">
+      </div>
+    </form>
+    <p id="gatemsg" class="msg" role="status"></p>
+  </div>
+</section>
+
 <!-- A browser that cannot unpack the frames (no DecompressionStream for
      raw deflate: Safari before 16.4) says so rather than showing a black
      picture, and opens no socket. -->

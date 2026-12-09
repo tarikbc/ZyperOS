@@ -5,10 +5,11 @@
  * R36SBOOT at 1, root A at 2, games at 3, root B at 4 (plastron's
  * board/r36s/genimage.cfg and board/zyperos/post-image-slots.sh).
  *
- * Its helpers for a first test card: Home (MENU+START, tools/zyhome.c, its
- * FN from src/device/r36s_input.h) and System Update. Not yet PortMaster's ports and their
- * keys (tools/portkeys.c reads the Pixel 2's MENU code alone), NES Player 2
- * or your PICO-8's Shader and Border: each when it is tried on one. */
+ * Its helpers, the Pixel 2's, whose system it runs: Home (MENU+START,
+ * tools/zyhome.c, its FN from src/device/r36s_input.h), System Update,
+ * PortMaster's ports with portkeys over them (its MENU from its profile's
+ * table, its hardware tools/pkdev_r36s.c), NES Player 2's server, and your
+ * PICO-8's Shader and Border. */
 #include "build.h"
 
 const dev_build device_build_r36s = {
@@ -25,5 +26,13 @@ const dev_build device_build_r36s = {
 	.part_root_a = 2,
 	.part_root_b = 4,
 	.part_games = 3,
-	.helpers = DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE,
+	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_P2D |
+	           DEV_HELPER_PORTS | DEV_HELPER_P8FX,
+	/* Its 640x480 panel as it scans: the Shader list's pictures for it, the
+	 * Pixel 2's (the payload gave it the Brick's 1024x768 ones, which the
+	 * launcher never asks for there, so the list showed none) */
+	.shaderdemo = "640x480",
+	/* Its joypad driver's gain for each direction (plastron's kernel patch
+	 * 8-px2-joypad-stick-tuning) */
+	.sticks = "rocknix",
 };

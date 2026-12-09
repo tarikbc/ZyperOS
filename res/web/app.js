@@ -91,9 +91,31 @@ for (const e of document.querySelectorAll('*')) {
  * /link.js says (hare_set_cable). Over the cable it was Wi-Fi File Transfer
  * too, beside a handheld that said USB File Transfer. A handheld that does
  * not answer it, or a computer serving res/web, leaves it unset: Wi-Fi's. */
-const pageName = window.ZYPEROS_LINK === 'usb' ? t('name.usb') : t('name.wifi');
-document.title = pageName;
-for (const e of document.querySelectorAll('.pagename')) e.textContent = pageName;
+function nameThePage() {
+	const name = window.ZYPEROS_LINK === 'usb' ? t('name.usb') : t('name.wifi');
+	document.title = name;
+	for (const e of document.querySelectorAll('.pagename')) e.textContent = name;
+}
+nameThePage();
+
+/* The page outlives the server it came from. The handheld closes File
+ * Transfer and opens it again, over the cable or over Wi-Fi, at the same
+ * address, and this page meets the new server without loading again: at
+ * the PIN screen, which its next question to the handheld brings back
+ * (showGate), or when the browser's Back brings the page back from its
+ * back/forward cache (pageshow).
+ * The link is asked again each time, as at load. Asked only at load, a tab
+ * opened during Wi-Fi File Transfer went on saying Wi-Fi File Transfer
+ * over the cable, beside a handheld that said USB File Transfer
+ * (1.1.1-rc.9, on a Pixel 2 and a Brick). */
+function askLink() {
+	const s = document.createElement('script');
+	s.src = '/link.js';
+	s.onload = () => { s.remove(); nameThePage(); };
+	s.onerror = () => s.remove();
+	document.head.append(s);
+}
+addEventListener('pageshow', (e) => { if (e.persisted) askLink(); });
 
 let cwd = '';                 /* the path the listing is showing */
 let entries = [];
@@ -104,8 +126,8 @@ let info = {};                /* what the roots' listing says besides: ssh */
 const PLACE_MARK = { roms: 'roms', music: 'music', books: 'books', videos: 'videos',
                      bgm: 'bgm', bios: 'bios', saves: 'saves', states: 'states' };
 
-/* Every folder wears ZyperOS's pixel art (2026-11-06: "can we use our
- * pixel art icon for all folders in the portal?"): a system's folder the
+/* Every folder wears ZyperOS's pixel art (chosen 2026-11-06: our
+ * pixel art icon for every folder on the page): a system's folder the
  * shelf's own picture of it, on a tile in its color, which the listing names
  * ("icon", "color"); the card's own folders theirs (Menu Music the
  * cassette that Roms/BGM wears too); and any
@@ -188,13 +210,16 @@ function focusFirstEmpty() {
 
 /* `keep` is the first load's gate: it has been up since the page came, with
  * the cursor in it (autofocus), and digits typed before the handheld said
- * there was no session stay where they are. */
+ * there was no session stay where they are. Any other is a session that
+ * ended, which may be a File Transfer the handheld opened again over the
+ * other link: its name asked again (askLink). */
 function showGate(msg, keep) {
 	closeMenu(true);
 	closeDialog(null);
 	$('app').hidden = true;
 	$('gate').hidden = false;
 	if (!keep) {
+		askLink();
 		gateSay(msg || '', false);
 		boxes.forEach((b) => { b.value = ''; });
 		$('boxes').classList.remove('bad', 'busy');
@@ -474,8 +499,8 @@ async function go(path, hist) {
 
 /* ---- Settings ------------------------------------------------------------
  *
- * 2026-11-06: "can we have a settings page in the portal ... then we
- * move the steamgriddb, logs, etc and art stuff there". A page in the main
+ * 2026-11-06: a Settings page on the site, with SteamGridDB, the logs
+ * and the art settings moved there. A page in the main
  * area, opened from the foot of the sidebar (a phone's ⋯) as a folder is,
  * with its own place in history and the fragment (#settings). */
 const SETTINGS = 'settings';
@@ -811,7 +836,7 @@ function openRowMenu(e, at, row) {
 
 /* ---- moving: pick and drag (2026-11-13) -------------------------------- *
  *
- * "we should be able to drag files around to organize them": a row, or the
+ * Files dragged around to organize them: a row, or the
  * rows picked with it, dragged onto a folder's row or onto a crumb of a
  * folder above, moves there on the card (/api/move, src/hare.c), a disc set
  * whole and a .cue with its tracks. A mouse drags once it has gone a few
@@ -1455,8 +1480,8 @@ let heldGone = false;     /* and it went, rather than closing after the file */
 
 /* ---- room on the card -------------------------------------------------
  *
- * 2026-11-06: "are we checking if the files we are sending can
- * actually fit in the free space?" The device says how much room the card
+ * 2026-11-06: the files being sent are checked against the free space
+ * before they go. The device says how much room the card
  * has (GET /api/state) and keeps a little of it for saves, which no upload
  * gets (HARE_RESERVE); the page adds a batch up against the rest before it
  * sends a byte, and offers the files that fit, in their order. The device
@@ -2025,8 +2050,8 @@ function retryAll() {
 
 /* ---- the time left -----------------------------------------------------
  *
- * For the whole queue (2026-11-06: "can the current transfers
- * component in the portal show an ETA for all file transfer to complete?"):
+ * For the whole queue (2026-11-06: the transfers panel says
+ * when the whole queue will be done):
  * the bytes left over the speed of the last 20 seconds, which a single slow
  * second does not move much, and the words changed at most once a second,
  * so the line reads rather than flickers. Nothing until there are three
@@ -2624,8 +2649,8 @@ $('sgdbdel').addEventListener('click', delSgdb);
 /* ---- Update ZyperOS through the computer ---------------------------------
  *
  * Over the USB cable the handheld has no internet, and this computer has
- * (2026-11-06: "a way to update it through usb? so the portal fetches
- * the latest version and do the update?"). The handheld checks and installs
+ * (2026-11-06: an update over USB, the page fetching the
+ * latest version and handing it over). The handheld checks and installs
  * what this page hands it exactly as System Update does (docs/updates.md):
  * the release list's signature against the keys in its system image, every
  * file's SHA-256 against the list. The computer only carries the files, so
@@ -2636,8 +2661,8 @@ $('sgdbdel').addEventListener('click', delSgdb);
  * it sends to, release-assets.githubusercontent.com, give no CORS header, so
  * the browser keeps their bytes from any page (checked 2026-11-06). So the
  * page reads which release is newest and which files this handheld needs,
- * its button downloads exactly those to the computer, and they are dropped
- * here, or chosen, to go to the handheld. An image with no release key takes
+ * a link for each downloads exactly those to the computer, and they are
+ * dropped here, or chosen, to go to the handheld. An image with no release key takes
  * no update at all, and the page says so (/api/update's "on" and "why"). */
 const RELEASES = 'https://api.github.com/repos/tarikbc/ZyperOS/releases/latest';
 /* On the handheld's Test channel (/api/update's "channel", docs/updates.md
@@ -2825,13 +2850,15 @@ async function drawUpdate() {
 		return;
 	}
 	const size = want.reduce((n, f) => n + rel.assets[f].size, 0);
-	nodes[0] = el('p', 'now', t('update.out', rel.version, d.installed));
+	/* Only the system behind, its folder on the newest already: the
+	 * system's version is the one that is old */
+	nodes[0] = el('p', 'now', vcmp(rel.version, d.installed) > 0 || !d.system
+		? t('update.out', rel.version, d.installed) : t('update.out_system', rel.version, d.system));
 	const have = want.filter((n) => upFiles.has(n)).length;
 	const steps = el('ol', 'steps');
 	const one = el('li'), t1 = el('div', 't');
 	one.append(el('span', 'n' + (have === want.length ? ' ok' : ''), '1'), t1);
-	t1.append(el('span', '', t('update.download_text', want.length, human(size))),
-	          btn(have ? t('update.download_again') : t('act.download'), 'i i-down', () => upDownload(want)));
+	t1.append(el('span', '', t('update.download_text', want.length, human(size))), upLinks(want));
 	const two = el('li'), t2 = el('div', 't');
 	two.append(el('span', 'n', '2'), t2);
 	t2.append(el('span', '', t('update.drop')), dropZone(want));
@@ -2840,18 +2867,21 @@ async function drawUpdate() {
 	body.replaceChildren(...nodes);
 }
 
-/* Downloads to the computer: a link each, opened as GitHub's own download
- * (an attachment, so the page stays) */
-function upDownload(want) {
+/* Downloads to the computer: a link for each file, opened as GitHub's own
+ * download (an attachment, so the page stays), as on the release's page.
+ * One click a file: GitHub is another site, so a browser ignores the
+ * links' download and opens each as a page in this tab, and links clicked
+ * for the person all at once cancelled one another, so of a Brick's four
+ * files only the last came. */
+function upLinks(want) {
+	const box = el('div', 'dl');
 	for (const n of want) {
-		const a = document.createElement('a');
+		const a = el('a', 'btn i i-down', n);
 		a.href = rel.assets[n].url;
-		a.rel = 'noopener';
 		a.download = n;
-		document.body.append(a);
-		a.click();
-		a.remove();
+		box.append(a);
 	}
+	return box;
 }
 
 /* Where the files go: the names it waits for, ticked as they come */

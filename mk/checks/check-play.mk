@@ -1,5 +1,4 @@
 CHECKS += check-play
-CHECKS_LINUX_SKIP += check-play
 #| NES player 2's play page (`res/web/play`) in headless Chrome over the host's p2d and a feed of
 #| the codec check's fixture frames, in French: the canvas is the frame it says it drew, past the
 #| fixture going round and a periodic KEY; every key and touch reaches the share's pad (X and Right
@@ -11,4 +10,9 @@ CHECKS_LINUX_SKIP += check-play
 #| Picture off holds the canvas still while the acks go on; a second tab is told the game is full
 #| and keeps trying, and is player 2 once the first closes; a browser without `DecompressionStream`
 #| says it is too old and opens no socket; and the share removed, the page says the game ended and
-#| stays so, and a tab told the game is full says it is connecting once p2d has gone (needs Chrome)
+#| stays so, and a tab told the game is full says it is connecting once p2d has gone; a PIN in the
+#| link is never sent to a p2d that asks for none; with `--pin`, the code's link plays at once, the
+#| PIN out of the address bar and kept for the tab through a reload and a restarted p2d, a typed
+#| address gets the gate with no socket open, wrong PINs count down the tries and the fifth makes
+#| the address wait, the right PIN too; the tenth for the code says no PIN is taken and to ask the
+#| host for a new code (needs Chrome)

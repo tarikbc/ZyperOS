@@ -35,7 +35,7 @@ static const uint16_t CODES[] = {
 };
 #define NCODES (sizeof CODES / sizeof CODES[0])
 
-int pkvpad_open(const char *path, char *node, size_t n)
+int pkvpad_open(const char *path, char *node, size_t n, bool stick)
 {
 	if (n) node[0] = '\0';
 #ifdef __linux__
@@ -60,7 +60,26 @@ int pkvpad_open(const char *path, char *node, size_t n)
 	if (ioctl(fd, UI_SET_EVBIT, EV_KEY) < 0) goto fail;
 	for (k = 0; k < NCODES; k++)
 		if (ioctl(fd, UI_SET_KEYBIT, CODES[k]) < 0) goto fail;
-	if (ioctl(fd, UI_DEV_SETUP, &us) < 0 || ioctl(fd, UI_DEV_CREATE) < 0) goto fail;
+	if (ioctl(fd, UI_DEV_SETUP, &us) < 0) goto fail;
+	/* The left stick's two axes, where the handheld has one */
+	if (stick) {
+#ifdef UI_ABS_SETUP
+		static const uint16_t AXES[2] = { ABS_X, ABS_Y };
+		struct uinput_abs_setup as;
+
+		if (ioctl(fd, UI_SET_EVBIT, EV_ABS) < 0) goto fail;
+		for (k = 0; k < 2; k++) {
+			memset(&as, 0, sizeof as);
+			as.code = AXES[k];
+			as.absinfo.minimum = -PKVPAD_AXIS;
+			as.absinfo.maximum = PKVPAD_AXIS;
+			if (ioctl(fd, UI_SET_ABSBIT, AXES[k]) < 0 || ioctl(fd, UI_ABS_SETUP, &as) < 0) goto fail;
+		}
+#else
+		fprintf(stderr, "portkeys: no stick on PICO-8's pad (this kernel's uinput has no UI_ABS_SETUP)\n");
+#endif
+	}
+	if (ioctl(fd, UI_DEV_CREATE) < 0) goto fail;
 	/* Its node, by the name the kernel gave it: inputN, and its eventM */
 	if (ioctl(fd, UI_GET_SYSNAME(sizeof sys), sys) >= 0) {
 		snprintf(dir, sizeof dir, "/sys/devices/virtual/input/%s", sys);
@@ -70,7 +89,8 @@ int pkvpad_open(const char *path, char *node, size_t n)
 			closedir(d);
 		}
 	}
-	fprintf(stderr, "portkeys: a pad for PICO-8, %s\n", node[0] ? node : "its node not found");
+	fprintf(stderr, "portkeys: a pad for PICO-8%s, %s\n", stick ? " with the left stick" : "",
+	        node[0] ? node : "its node not found");
 	return fd;
 fail:
 	fprintf(stderr, "portkeys: no pad for PICO-8 (uinput: %s)\n", strerror(errno));
@@ -78,6 +98,7 @@ fail:
 	return -1;
 #else
 	(void)path;
+	(void)stick;
 	fprintf(stderr, "portkeys: no pad for PICO-8 (no uinput on this system)\n");
 	return -1;
 #endif
@@ -110,6 +131,25 @@ bool pkvpad_put(int fd, uint32_t was, uint32_t now)
 	}
 	if (any) ok = put(fd, 0 /* EV_SYN */, 0 /* SYN_REPORT */, 0) && ok;
 	return ok;
+}
+
+bool pkvpad_axis(int fd, int k, int value)
+{
+	if (fd < 0 || k < 0 || k > 1) return false;
+	if (value > PKVPAD_AXIS) value = PKVPAD_AXIS;
+	if (value < -PKVPAD_AXIS) value = -PKVPAD_AXIS;
+	/* ABS_X is 0 and ABS_Y 1 */
+	return put(fd, 3 /* EV_ABS */, k, value) && put(fd, 0 /* EV_SYN */, 0 /* SYN_REPORT */, 0);
+}
+
+int pkvpad_scale(int value, int min, int max)
+{
+	const long half = ((long)max - min) / 2, mid = ((long)min + max) / 2;
+	long v;
+
+	if (half <= 0) return 0;
+	v = ((long)value - mid) * PKVPAD_AXIS / half;
+	return (int)(v > PKVPAD_AXIS ? PKVPAD_AXIS : v < -PKVPAD_AXIS ? -PKVPAD_AXIS : v);
 }
 
 void pkvpad_close(int fd)

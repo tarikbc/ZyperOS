@@ -126,8 +126,7 @@ static void rules(unsigned b)
 	CHECK(ch_screen_tick(&s, b + 20000 + DS_MS_HOLD_CHARGE_LIT, false, false, true) == CS_DARK, "and it goes dark again");
 
 	/* POWER: a press lights, a hold starts. One second, Power Button on
-	 * Hold's (hold-power; Tarik, 1.0.6: "Can we have the hold power to turn
-	 * on on charging screen also be one second?"), not the lock's two */
+	 * Hold's (hold-power, since 1.0.6), not the lock's two */
 	CHECK(DS_MS_HOLD_POWER == 1000, "the hold to start is one second");
 	CHECK(ch_screen_tick(&s, b + 40000, true, true, true) == CS_LIT, "POWER down lights it");
 	CHECK(ch_screen_hold(&s, b + 40000 + DS_MS_HOLD_POWER / 2) > 0.49f &&

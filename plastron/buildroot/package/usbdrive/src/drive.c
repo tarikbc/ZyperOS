@@ -10,22 +10,43 @@ bool drv_may_export(bool mounted, int holders)
 	return !mounted && holders == 0;
 }
 
-drv_end drv_wait_step(drv_wait *w, bool vbus, bool lun_file, bool configured, bool power,
-                      unsigned now)
+static void wait_start(drv_wait *w, unsigned now)
 {
-	if (!w->started) {
-		w->started = true;
-		w->start = now;
-		w->had_file = false;
-		w->configured = false;
-		w->unpowered = 0;
-	}
+	if (w->started) return;
+	w->started = true;
+	w->start = now;
+	w->had_file = false;
+	w->configured = false;
+	w->awake = false;
+	w->unpowered = 0;
+}
+
+/* What ends a look whatever tells the cable: POWER, then the computer's
+ * eject. DRV_STAY for neither. */
+static drv_end wait_ends(drv_wait *w, bool lun_file, bool configured, bool power)
+{
 	if (power) return DRV_POWER;
 	if (lun_file) w->had_file = true;
 	if (configured) w->configured = true;
 	/* Ejected: the file it had is gone (the computer's SCSI eject clears
 	 * a removable LUN's file) */
 	if (w->had_file && !lun_file) return DRV_EJECTED;
+	return DRV_STAY;
+}
+
+/* Exported and nobody took it: a charger, or a cable that only charges */
+static drv_end wait_nohost(const drv_wait *w, unsigned now)
+{
+	return !w->configured && now - w->start >= DRV_NOHOST_MS ? DRV_NOHOST : DRV_STAY;
+}
+
+drv_end drv_wait_step(drv_wait *w, bool vbus, bool lun_file, bool configured, bool power,
+                      unsigned now)
+{
+	drv_end e;
+
+	wait_start(w, now);
+	if ((e = wait_ends(w, lun_file, configured, power)) != DRV_STAY) return e;
 	/* The cable out: no power in, for a while (a moment's dip is not it) */
 	if (!vbus) {
 		if (!w->unpowered) w->unpowered = now ? now : 1;
@@ -33,9 +54,21 @@ drv_end drv_wait_step(drv_wait *w, bool vbus, bool lun_file, bool configured, bo
 	} else {
 		w->unpowered = 0;
 	}
-	/* Power in but nobody took it: a charger, or a cable that only charges */
-	if (!w->configured && now - w->start >= DRV_NOHOST_MS) return DRV_NOHOST;
-	return DRV_STAY;
+	return wait_nohost(w, now);
+}
+
+drv_end drv_wait_bus(drv_wait *w, bool suspended, bool lun_file, bool configured, bool power,
+                     unsigned now)
+{
+	drv_end e;
+
+	wait_start(w, now);
+	if ((e = wait_ends(w, lun_file, configured, power)) != DRV_STAY) return e;
+	/* The computer has the drive and drives its bus */
+	if (configured && !suspended) w->awake = true;
+	/* and let it go since: the cable out, or the computer asleep */
+	if (w->awake && suspended) return DRV_SUSPENDED;
+	return wait_nohost(w, now);
 }
 
 bool drv_copying(bool sure, bool wrote, unsigned now, unsigned last_write, unsigned long dirty_kb)

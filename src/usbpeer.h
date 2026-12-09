@@ -36,8 +36,8 @@ int plat_usb_configured(void);   /* optional: -1 */
  * (linksteps.h): the computer, the controller, usb0's carrier and the
  * computer's address there. While the computer has no address it is asked
  * for one (an ARP request, by sending it a datagram), at most once a second.
- * False on a device that cannot tell (the Brick), which shows no steps. A few
- * small reads: the screen asks five times a second. */
+ * False on a device that cannot tell, which shows no steps. A few small
+ * reads: the screen asks five times a second. */
 bool plat_cable_sense(link_sense *out);   /* optional: false */
 /* plastron's usbrole and the launcher (usbpower.h): its state now, and Power
  * It for a plug. False on a device without usbrole (the Brick). */
@@ -56,12 +56,17 @@ bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n);   /
 /* The device the port powers is an iPhone (or an iPad), which shares its
  * network only with a computer it trusts */
 bool plat_usb_iphone(void);   /* optional: false */
+/* The device the port powers is another ZyperOS handheld (phonelink.h's
+ * phonelink_is_handheld): the Link Cable's other end, never asked about as
+ * a phone */
+bool plat_usb_handheld(void);   /* optional: false */
 /* The Link Cable's joiner on the USB-C cable (src/link.h): while `on`, this
- * handheld's own cable address (10.42.0.1, USB File Transfer's gadget's,
- * which a development image's Developer Mode binds at boot and which stays
- * on usb0 after any File Transfer) is taken off and not put back, since the
- * other one's gadget is 10.42.0.1 and a joiner with that address its own
- * sends its hello and its game's connection to itself. Off puts it back
+ * handheld's own cable address (plat_cable_addr, USB File Transfer's
+ * gadget's, which a development image's Developer Mode binds at boot and
+ * which stays on usb0 after any File Transfer) is taken off and not put
+ * back, since should the other one's gadget have the same block (cableid.h:
+ * about one pair in 16,256), a joiner with that address its own sends its
+ * hello and its game's connection to itself. Off puts it back
  * where the gadget is bound. Nothing on a device with no such address. */
 void plat_cable_join(bool on);   /* optional: nothing */
 

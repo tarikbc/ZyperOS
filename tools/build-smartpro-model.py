@@ -408,8 +408,13 @@ if '--render' in sys.argv:
     display.node_tree.links.new(emission.outputs[0],output.inputs['Surface'])
     scene.render.filepath=str(OUT/'hero.png')
     bpy.ops.render.render(write_still=True)
-    bpy.data.images['Render Result'].save_render(str(ROOT/'site/models/smartpro-poster.png'))
-    thumb=bpy.data.images.load(str(ROOT/'site/models/smartpro-poster.png'))
+    # The poster as WebP, a twentieth of a PNG's bytes: its alpha lossless,
+    # its colours at quality 90. The thumbnail and the music picture stay PNG
+    settings=scene.render.image_settings; was=(settings.file_format,settings.color_mode,settings.quality)
+    settings.file_format='WEBP'; settings.color_mode='RGBA'; settings.quality=90
+    bpy.data.images['Render Result'].save_render(str(ROOT/'site/models/smartpro-poster.webp'))
+    settings.file_format,settings.color_mode,settings.quality=was
+    thumb=bpy.data.images.load(str(OUT/'hero.png'))
     thumb.scale(thumb.size[0]//4,thumb.size[1]//4)
     thumb.filepath_raw=str(ROOT/'site/models/smartpro-thumb.png'); thumb.file_format='PNG'; thumb.save()
     # The music section's picture, as the Pixel 2's: the same pose and

@@ -173,7 +173,7 @@ ja = %s と通信中
 it = Collegato a %s
 
 [link.pause_line]
-note = Under link.linked_with: the two games run in step, so while one handheld's menu is open the other's game stands still at its next link transfer (for ten seconds at most, then that transfer is given up).
+note = Under link.linked_with: the two games run in step, so while one handheld's menu is open the other's game is paused too, and goes on when the menu closes (link.held over it meanwhile).
 en = While a menu is open on one, the other one waits.
 zh-Hans = 一台打开菜单时，另一台会等待。
 es = Mientras uno tiene el menú abierto, el otro espera.
@@ -182,6 +182,28 @@ fr = Pendant qu'un menu est ouvert sur l'un, l'autre attend.
 de = Ist auf einem das Menü offen, wartet der andere.
 ja = 片方でメニューを開いている間、もう片方は待機します。
 it = Mentre su uno è aperto il menu, l'altro aspetta.
+
+[link.held]
+note = The large line over this handheld's paused game while the other handheld's menu is open: a menu on one pauses both games, %s the other handheld's name "Pixel 2 7F2A". No full stop.
+en = %s paused its game
+zh-Hans = %s 暂停了游戏
+es = %s pausó su juego
+pt-BR = %s pausou o jogo
+fr = %s a mis son jeu en pause
+de = %s hat sein Spiel pausiert
+ja = %s がゲームを一時停止しました
+it = %s ha messo in pausa il suo gioco
+
+[link.held_line]
+note = Under link.held: this game goes on by itself as soon as the other one's does; meanwhile X quits it, as the key hint under it says.
+en = This game goes on when that one does.
+zh-Hans = 对方继续时，这个游戏也会继续。
+es = Este juego sigue cuando siga el otro.
+pt-BR = Este jogo continua quando o outro continuar.
+fr = Ce jeu reprend quand l'autre reprend.
+de = Dieses Spiel geht weiter, sobald das andere weitergeht.
+ja = 相手が再開すると、このゲームも再開します。
+it = Questo gioco riprende quando riprende l'altro.
 
 [link.value_waiting]
 note = A value, begun with a capital: the Link Cable row's while this handheld hosts and the other has not joined.
@@ -217,7 +239,7 @@ ja = 切断
 it = Perso
 
 [link.lost]
-note = The notice's line over the game when the other handheld stopped answering for some seconds (out of range, off): the game goes on alone. Short, no full stop.
+note = The notice's line over the game when the other handheld stopped answering for some seconds (out of range, off); the question link.lost_heading holds the game then. Short, no full stop.
 en = Link lost
 zh-Hans = 联机已断开
 es = Enlace perdido
@@ -248,6 +270,72 @@ fr = La liaison a été perdue. Hébergez ou rejoignez à nouveau.
 de = Die Verbindung ist weg. Hoste oder tritt erneut bei.
 ja = 通信が切れました。もう一度ホストか参加をしてください。
 it = Il collegamento si è perso. Ospita o unisciti di nuovo.
+
+[link.lost_heading]
+note = The heading of the question over this handheld's held game when the other handheld's game went while linked (the cable out, its game ended, out of range or off), so this game is never fed bytes from nobody: Link Again, Keep Playing and Quit under it. Title Case, never a question.
+en = Link Lost
+zh-Hans = 联机已断开
+es = Enlace perdido
+pt-BR = Conexão perdida
+fr = Liaison perdue
+de = Verbindung verloren
+ja = 通信が切れました
+it = Collegamento perso
+
+[link.again]
+note = A row of link.lost_heading's question, the one the cursor starts on and B's: the Link Cable page opens again over the held game (Host or Join), and once linked the game goes on where it was. A row's name, Title Case.
+en = Link Again
+zh-Hans = 重新联机
+es = Enlazar de nuevo
+pt-BR = Conectar de novo
+fr = Relier à nouveau
+de = Erneut verbinden
+ja = もう一度つなぐ
+it = Collega di nuovo
+
+[link.again_line]
+note = The small line under link.again: host or join once more (link.host, link.join), and the game goes on from where it stopped. One line, two where a language needs them.
+en = Host or Join, and the game goes on where it was.
+zh-Hans = 主持或加入，游戏从停下的地方继续。
+es = Sé anfitrión o únete, y el juego sigue donde estaba.
+pt-BR = Hospede ou entre, e o jogo continua de onde parou.
+fr = Hébergez ou rejoignez, et le jeu reprend où il était.
+de = Hoste oder tritt bei, und das Spiel geht weiter, wo es war.
+ja = ホストか参加をすると、止まったところから続きます。
+it = Ospita o unisciti, e il gioco riprende da dov'era.
+
+[link.alone]
+note = A row of link.lost_heading's question: the link ends and this game goes on by itself, as a Game Boy with no cable. A row's name, Title Case.
+en = Keep Playing
+zh-Hans = 继续游戏
+es = Seguir jugando
+pt-BR = Continuar jogando
+fr = Continuer à jouer
+de = Weiterspielen
+ja = このまま遊ぶ
+it = Continua a giocare
+
+[link.alone_line]
+note = The small line under link.alone: the game goes on without the other handheld, as a Game Boy with its cable pulled out, where some games stop or go wrong. A handheld, never a model. One line, two where a language needs them.
+en = Without the other one. Some games stop or go wrong.
+zh-Hans = 没有另一台掌机。有些游戏会停住或出错。
+es = Sin la otra consola. Algunos juegos se paran o fallan.
+pt-BR = Sem o outro portátil. Alguns jogos travam ou dão erro.
+fr = Sans l'autre console. Certains jeux s'arrêtent ou se dérèglent.
+de = Ohne den anderen Handheld. Manche Spiele bleiben stehen oder spinnen.
+ja = もう一台なしで続けます。止まったりおかしくなったりするゲームもあります。
+it = Senza l'altra console. Alcuni giochi si fermano o vanno in errore.
+
+[link.quit_line]
+note = The small line under Quit (gamemenu.quit) in link.lost_heading's question: the game ends, as from the in-game menu's Quit.
+en = The game ends.
+zh-Hans = 游戏结束。
+es = El juego termina.
+pt-BR = O jogo termina.
+fr = Le jeu s'arrête.
+de = Das Spiel endet.
+ja = ゲームを終了します。
+it = Il gioco finisce.
 
 [link.fail_network]
 note = Under the tiles when the Wi-Fi adapter would not make its network or scan: errors say what happened and what to do.
@@ -415,7 +503,7 @@ ja = ケーブルで通信できません。こちらで参加を選び、もう
 it = Nessun collegamento sul cavo. Scegli Unisciti qui, poi Ospita sull'altro Pixel 2.
 
 [link.gambatte_heading]
-note = The heading of the question the Link Cable row asks on a Game Boy or Game Boy Color game running on mGBA (Tarik's decision, 2026-11-27): the link runs on Gambatte, so the game starts again on it. A heading in Title Case, the action, never a question. Gambatte is a core's name, never translated.
+note = The heading of the question the Link Cable row asks on a Game Boy or Game Boy Color game running on mGBA (my decision, 2026-11-27): the link runs on Gambatte, so the game starts again on it. A heading in Title Case, the action, never a question. Gambatte is a core's name, never translated.
 en = Restart on Gambatte
 zh-Hans = 在 Gambatte 上重新启动
 es = Reiniciar en Gambatte

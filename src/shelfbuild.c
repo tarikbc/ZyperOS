@@ -14,6 +14,7 @@
 #include "pico8.h"
 #include "pminstall.h"
 #include "savedlib.h"
+#include "shelf_draw.h"   /* no_games */
 #include "shelfdir.h"
 #include "shots_screen.h"
 #include "shotname.h"
@@ -74,7 +75,8 @@ static void view_free(sysview *v)
  * sys_kept): its games stay on Favorites and Recents, start from there and
  * resume at boot on them, as Davistoa asked to hide every system and live in
  * Favorites (my OK, 2026-11-19). Random Game and Search are the home's and
- * leave them out.
+ * leave them out. A home left with no game at all has them back on it
+ * (show_off_systems).
  *
  * A system whose cores need GPU frames on a handheld without them
  * (config/systems.cfg's needs lines, plat_gpu_frames: the Brick today) leaves
@@ -143,6 +145,23 @@ static void hide_empty_systems(app *a)
 	free(off_sys);
 	free(off_view);
 	if (a->sys_cursor >= n) a->sys_cursor = n ? n - 1 : 0;
+}
+
+/* Every system with games turned off the home, and no group with a game of
+ * theirs: the empty home would say the card has no games, so the systems
+ * turned off are on the home, this build only, and home.hidden stays as it
+ * is (my OK, 2026-12-03). MENU > Home Systems keeps one system on, so only a
+ * setting from elsewhere leaves a home so: ZyperOS Installer's Systems step
+ * with every system the card has games for turned off, or the one system on
+ * whose games left the card. After the groups, which may show their games,
+ * and before MP4, the last shelf, which is no game (no_games). */
+static void show_off_systems(app *a)
+{
+	if (a->parked <= 0 || !no_games(a)) return;
+	fprintf(stderr, "home: every system with games is off the home and no group shows one: "
+	        "the %d of them on the home, home.hidden kept\n", a->parked);
+	a->sys.count += a->parked;
+	a->parked = 0;
 }
 
 /* ---- folders on a shelf (src/shelfdir.h) ---- */
@@ -1775,7 +1794,7 @@ bool pm_only_offer(const app *a, int sys)
  *
  * Wherever the card's ZyperOS has the script that runs your PICO-8 (the
  * Pixel 2's, whose launch.sh runs a shelf's script), the PICO-8 shelf lists
- * Splore first, PICO-8 on the card or not (Tarik's pick, 2026-11-19): A
+ * Splore first, PICO-8 on the card or not (my pick, 2026-11-19): A
  * opens Splore once your PICO-8 is there, and until then a page that says
  * how to add it. */
 
@@ -2096,8 +2115,11 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 	coll_load(P_CARD);
 	build_collections_shelf(a);
 	build_shots_shelf(a);
-	build_mp4_shelf(a, true);
+	/* Before show_off_systems: a Ports shelf with PortMaster's entry alone
+	 * is no game (no_games, pm_only_offer) */
 	pm_offer_refresh(a);
+	show_off_systems(a);
+	build_mp4_shelf(a, true);
 	return from_saved;
 }
 
@@ -2584,6 +2606,9 @@ void shelf_drop_game(app *a, const char *tag, const char *file)
 	}
 	if (a->sys.count > 0) a->tint = a->sys.systems[a->sys_cursor].accent;
 	home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
+	/* A system gone with its last game: the list Diatom is told is the home's
+	 * (its core stays mapped, as every core does) */
+	premap_home_changed();
 }
 
 /* Rename (src/gamern.h, DESIGN.md 11.41): the game's entry under its new

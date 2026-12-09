@@ -64,7 +64,7 @@ static int run(const char *what, const step *st, int n, unsigned end, int grant_
 }
 
 /* The data build's trace, 2026-11-10 (times in ms of uptime): the Mac on
- * the cable from boot; then Tarik's plugs in the order he made them. The
+ * the cable from boot; then my plugs in the order I made them. The
  * port is never host and the launcher would ask about one plug only, the
  * seventh, where the Mac's port sat on the sink side after the cable had
  * been out for half a minute. */
@@ -457,6 +457,17 @@ static void r36s_facts(void)
 	CHECK(!strcmp(a, "host mode; B session 1, A session 1, ID A; forced host; pull-up off; "
 	                 "host port power 1, connected 1, enabled 1, lines D+ 0 D- 0"),
 	      "a host with a device on its port, no override: '%s'", a);
+	/* what usbrole's dwc2_line reads now: the mode's own registers alone */
+	ur_dwc2_line("GOTGCTL = 0x000d0000\nGUSBCFG = 0x2000140f\nGINTSTS = 0x04000021\n"
+	             "HPRT0 = 0x00001000\n", a, sizeof a);
+	CHECK(!strcmp(a, "host mode; B session 1, A session 1, ID B; forced host; "
+	                 "host port power 1, connected 0, enabled 0, lines D+ 0 D- 0"),
+	      "a host's own registers, no device side: '%s'", a);
+	ur_dwc2_line("GOTGCTL = 0x000980dc\nGUSBCFG = 0x4000140f\nGINTSTS = 0x04008020\n"
+	             "DCTL = 0x00000002\nDSTS = 0x00400003\n", a, sizeof a);
+	CHECK(!strcmp(a, "device mode; B session 1 (the driver's override, 1), A session 0, ID B; "
+	                 "forced device; pull-up off; device side suspended 1, speed full, lines D+ 1 D- 0"),
+	      "a device's own registers, no host port: '%s'", a);
 	ur_dwc2_line("", a, sizeof a);
 	CHECK(!strcmp(a, "-"), "no registers: '%s'", a);
 	ur_dwc2_line(t3, a, 20);
@@ -571,6 +582,169 @@ static void diag_facts(void)
 	CHECK(strlen(a) == 19, "cut to its room, ended: '%s'", a);
 }
 
+/* ---- a handheld fed by another one's port (rule.h, ur_fed_*) ------------ */
+
+static char *slurp(const char *path)
+{
+	static char text[8192];
+	FILE *f = fopen(path, "r");
+	size_t got;
+
+	if (!f) return NULL;
+	got = fread(text, 1, sizeof text - 1, f);
+	fclose(f);
+	text[got] = '\0';
+	return text;
+}
+
+/* The fed one's readings as a Pixel 2 fed by another one's port gives them,
+ * each event of a cable in order: power first (rk817-charger online), the
+ * PHY's detection a few hundred ms later (SDP), the other end's pick of the
+ * configuration after the gadget is bound, then the cable out. The gadget is
+ * bound once a power-in, the input capped once a cable and never for a
+ * computer's configuration. */
+static void fed_guest(void)
+{
+	ur_fed f;
+	int binds = 0, caps = 0;
+
+	memset(&f, 0, sizeof f);
+	binds += ur_fed_power(&f, 0, 0);                 /* booted with nothing in */
+	binds += ur_fed_power(&f, 1, 0);                 /* the cable: power first */
+	CHECK(binds == 0, "bound before the PHY saw a data port");
+	binds += ur_fed_power(&f, 1, 1);                 /* SDP */
+	CHECK(binds == 1, "not bound when power came in from a data port");
+	binds += ur_fed_power(&f, 1, 1);                 /* more events, the same reading */
+	binds += ur_fed_power(&f, -1, 0);                /* a failed reading changes nothing */
+	binds += ur_fed_power(&f, 1, 1);
+	CHECK(binds == 1, "bound %d times for one power-in", binds);
+	caps += ur_fed_cap(&f, 1, -1);                   /* no gadget yet / no attribute */
+	caps += ur_fed_cap(&f, 1, 0);                    /* bound, not configured */
+	caps += ur_fed_cap(&f, 1, 1);                    /* the kernel's own first choice */
+	CHECK(caps == 0, "capped before the other end picked UR_FED_CONFIG");
+	caps += ur_fed_cap(&f, 1, UR_FED_CONFIG);        /* the feeding handheld's pick */
+	CHECK(caps == 1, "not capped once fed by a handheld");
+	caps += ur_fed_cap(&f, 1, UR_FED_CONFIG);        /* every later look */
+	caps += ur_fed_cap(&f, -1, UR_FED_CONFIG);
+	CHECK(caps == 1, "capped %d times for one cable", caps);
+	ur_fed_power(&f, 0, 0);                          /* the cable out */
+	CHECK(!f.capped, "a cable out kept its cap's mark");
+	caps += ur_fed_cap(&f, 0, UR_FED_CONFIG);        /* no power: nothing to cap */
+	CHECK(caps == 1, "capped with no power in");
+	binds += ur_fed_power(&f, 1, 0);
+	binds += ur_fed_power(&f, 1, 1);                 /* the next cable */
+	caps += ur_fed_cap(&f, 1, UR_FED_CONFIG);
+	CHECK(binds == 2 && caps == 2, "the next cable: bound %d, capped %d (want 2, 2)", binds, caps);
+}
+
+/* A computer's port (SDP, or CDP), a charger (DCP), a start with the cable in */
+static void fed_computer_charger(void)
+{
+	ur_fed f;
+	int binds = 0, caps = 0;
+
+	memset(&f, 0, sizeof f);
+	binds += ur_fed_power(&f, 1, 1);                 /* a start with a Mac on the cable */
+	CHECK(binds == 1, "a start with a computer's power in did not bind");
+	for (int i = 0; i < 20; i++)                     /* the Mac takes configuration 1 */
+		caps += ur_fed_cap(&f, 1, i % 3 == 0 ? 0 : 1);
+	CHECK(caps == 0, "a computer's configuration capped the input");
+	ur_fed_power(&f, 0, 0);
+	memset(&f, 0, sizeof f);
+	binds = 0;
+	binds += ur_fed_power(&f, 1, 0);                 /* a wall charger: DCP, no data */
+	binds += ur_fed_power(&f, 1, 0);
+	CHECK(binds == 0, "a charger's power bound the gadget");
+	binds += ur_fed_power(&f, 0, 0);
+	binds += ur_fed_power(&f, 1, 1);                 /* a powered hub's port: CDP */
+	CHECK(binds == 1, "a CDP port did not bind");
+	binds += ur_fed_power(&f, 0, 0);                 /* a quick replug */
+	binds += ur_fed_power(&f, 1, 1);
+	CHECK(binds == 2, "a quick replug did not bind again");
+}
+
+/* fed= for the launcher's Computer Connected (src/usbpower.h) */
+static void fed_word(void)
+{
+	CHECK(!strcmp(ur_fed_word(0, 1, UR_FED_CONFIG), "-"), "a board with no gadget followed told the launcher");
+	CHECK(!strcmp(ur_fed_word(0, 0, -1), "-"), "a board with no gadget (the R36S) told the launcher");
+	CHECK(!strcmp(ur_fed_word(1, 0, -1), "no") && !strcmp(ur_fed_word(1, 0, 1), "no") &&
+	      !strcmp(ur_fed_word(1, 0, UR_FED_CONFIG), "no"),
+	      "no power from a data port (out, a charger, a host port) not \"no\"");
+	CHECK(!strcmp(ur_fed_word(1, 1, -1), "wait"), "a data port's power, the gadget not bound yet, not \"wait\"");
+	CHECK(!strcmp(ur_fed_word(1, 1, 0), "wait"), "a data port's power, not configured yet, not \"wait\"");
+	CHECK(!strcmp(ur_fed_word(1, 1, UR_FED_CONFIG), "handheld"), "UR_FED_CONFIG not \"handheld\"");
+	CHECK(!strcmp(ur_fed_word(1, 1, 1), "computer"), "a computer's configuration not \"computer\"");
+	CHECK(!strcmp(ur_fed_word(1, 1, 3), "computer"), "another configuration than UR_FED_CONFIG not \"computer\"");
+}
+
+/* The two ends of the Link Cable together, as an R36S's log has a Pixel
+ * 2 met over its port (2026-12-02: "Product: GKD Pixel 2", 0.185 s after
+ * "new high-speed USB device"): the fed one's power, its detection, its
+ * bind, the feeding one's kernel setting UR_FED_CONFIG at its first
+ * SET_CONFIGURATION (9-px2-usbfed-3), the fed one's cap, and fed= at each
+ * step: never "computer", so Computer Connected is never asked. Then a
+ * computer's plug, which reads "computer" only once configured. Then the
+ * boards' own files: the Pixel 2's names its gadget and the stock 450 mA,
+ * the R36S's (its charger on the DC side) names neither. */
+static void fed_link_cable(void)
+{
+	ur_fed guest;
+	char out[256], *t, gadget[256] = "", said[128] = "";
+	int bound = 0, conf = -1, capped = 0;
+
+#define SAY() snprintf(said + strlen(said), sizeof said - strlen(said), " %s", \
+	               ur_fed_word(1, guest.data_was, conf))
+	memset(&guest, 0, sizeof guest);
+	/* 0 ms the feeding port's 5 V; ~300 ms the PHY's SDP */
+	ur_fed_power(&guest, 1, 0);
+	SAY();
+	if (ur_fed_power(&guest, 1, 1)) bound = 1;
+	SAY();                                           /* the child still binding */
+	if (bound) conf = 0;                             /* bound, the host enumerating */
+	SAY();
+	capped += ur_fed_cap(&guest, 1, conf);
+	if (bound) conf = UR_FED_CONFIG;                 /* the host's first SET_CONFIGURATION */
+	SAY();
+	capped += ur_fed_cap(&guest, 1, conf);
+	CHECK(bound && conf == UR_FED_CONFIG && capped == 1,
+	      "the Link Cable's two ends: bound %d, configuration %d, capped %d", bound, conf, capped);
+	CHECK(!strcmp(said, " no wait wait handheld"), "the Link Cable's fed= went%s (want no wait wait handheld)",
+	      said);
+	ur_fed_power(&guest, 0, 0);                      /* the cable out */
+	conf = -1;
+	said[0] = '\0';
+	SAY();
+	ur_fed_power(&guest, 1, 1);                      /* a Mac's port */
+	conf = 0;
+	SAY();
+	conf = 1;
+	SAY();
+	CHECK(!strcmp(said, " no wait computer"), "a computer's fed= went%s (want no wait computer)", said);
+#undef SAY
+
+	t = slurp("plastron/buildroot/board/px2/rootfs-overlay/etc/init.d/S40usbgadget");
+	CHECK(t != NULL, "board/px2's S40usbgadget is there (run from the repository's top)");
+	if (t && strstr(t, "\nGADGET=")) {
+		const char *g = strstr(t, "\nGADGET=") + 8;
+		size_t n = strcspn(g, "\n");
+
+		snprintf(gadget, sizeof gadget, "%.*s", (int)n, g);
+	}
+	t = slurp("plastron/buildroot/board/px2/rootfs-overlay/etc/default/usbrole");
+	CHECK(t != NULL, "the Pixel 2's /etc/default/usbrole is there");
+	if (t) {
+		CHECK(!ur_fixed_role(t), "the Pixel 2's port has a role for good: it follows its pin");
+		CHECK(ur_default(t, "FED_GADGET", out, sizeof out) && gadget[0] && !strcmp(out, gadget),
+		      "the Pixel 2's FED_GADGET '%s' is not S40usbgadget's gadget '%s'", out, gadget);
+		CHECK(ur_default(t, "FED_INPUT_UA", out, sizeof out) && !strcmp(out, "450000"),
+		      "the Pixel 2's cap is not the stock 450 mA: '%s'", out);
+	}
+	t = slurp("plastron/buildroot/board/r36s/rootfs-overlay/etc/default/usbrole");
+	CHECK(t && !ur_default(t, "FED_GADGET", out, sizeof out) && !ur_default(t, "FED_INPUT_UA", out, sizeof out),
+	      "the R36S's usbrole defaults name a fed gadget or cap: its port is a host by default, its charger on the DC side");
+}
+
 int main(void)
 {
 	fixed_and_facts();
@@ -588,12 +762,16 @@ int main(void)
 	automatic_mac_loop();
 	power_after_grant();
 	never();
+	fed_guest();
+	fed_computer_charger();
+	fed_word();
+	fed_link_cable();
 	if (fails) {
 		fprintf(stderr, "usbrole rule-check: %d failed\n", fails);
 		return 1;
 	}
 	printf("usbrole rule-check: the Mac's plugs of 2026-11-10 never host unanswered; the quick swap and a "
 	       "game's plug asked and powered on the answer; Power Automatically after its settle, fed to the Mac's dropping port at most once; never with "
-	       "power in, a detection, a failed reading or a computer on the bus; a port that is a host for good a device only while the launcher holds it or a computer's session lasts, and a host again when its launcher is gone; the facts one line each, the R36S's regulators and PHY in words\n");
+	       "power in, a detection, a failed reading or a computer on the bus; a port that is a host for good a device only while the launcher holds it or a computer's session lasts, and a host again when its launcher is gone; the facts one line each, the R36S's regulators and PHY in words; a handheld fed by another one's port bound at each data port's power, capped once a cable on UR_FED_CONFIG and never on a computer's, a charger never bound, fed= for the launcher never \"computer\" on the Link Cable and \"computer\" for a computer only once configured, the boards' FED_ keys\n");
 	return 0;
 }

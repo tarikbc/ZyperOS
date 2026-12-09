@@ -202,18 +202,29 @@ static void rollback_key(su_page *p, const su_view *v)
 	key(p, "Y", l, SUA_ROLLBACK);
 }
 
+/* The version a status is about. A system's (kind system) is the running
+ * system's: the folder can be ahead of it, as after an updater too old to
+ * read the system's list took the folder's alone, and the system is still
+ * the one to update. A folder's, and a step back, the folder's. */
+static const char *have(const su_view *v)
+{
+	if (v->st.system && v->system[0] && v->st.state != SU_ROLLBACK) return v->system;
+	return v->installed;
+}
+
 /* The state as it stands now: the status file is the program's last word,
- * and the switch at the next start changes the folder under it. A status
- * about the installed version or an older one is done (a "ready 0.2.0"
- * left from before the restart that installed 0.2.0); a step back is done
- * once the folder is the version it went back to. */
+ * and the switch at the next start changes the folder (or the system) under
+ * it. A status about the installed version or an older one is done (a
+ * "ready 0.2.0" left from before the restart that installed 0.2.0); a step
+ * back is done once the folder is the version it went back to. */
 static su_state effective(const su_view *v)
 {
 	su_state s = v->st.state;
+	const char *h = have(v);
 	int c;
 
-	if (v->running || !v->st.version[0] || !v->installed[0]) return s;
-	c = su_version_cmp(v->st.version, v->installed);
+	if (v->running || !v->st.version[0] || !h[0]) return s;
+	c = su_version_cmp(v->st.version, h);
 	if (s == SU_ROLLBACK) return c == 0 ? SU_UPTODATE : s;
 	if (c <= 0 && s != SU_UPTODATE && s != SU_UNSUPPORTED && s != SU_IDLE &&
 	    s != SU_CHECKING && s != SU_ERROR)
@@ -227,7 +238,7 @@ void su_page_build(const su_view *v, su_page *p)
 	bool running = v->running, went_back;
 
 	memset(p, 0, sizeof *p);
-	snprintf(p->from, sizeof p->from, "%s", v->installed[0] ? v->installed : "?");
+	snprintf(p->from, sizeof p->from, "%s", have(v)[0] ? have(v) : "?");
 	if (s == SU_UNSUPPORTED) {
 		snprintf(p->sub, sizeof p->sub, "%s", T(S_UPDATE_UNSUPPORTED));
 		snprintf(p->line, sizeof p->line, "%s", T(S_UPDATE_UNSUPPORTED_HOW));
@@ -347,8 +358,8 @@ void su_page_build(const su_view *v, su_page *p)
 	case SU_SPACE:
 		/* How much it needs and how much is free, and A to check again
 		 * once there is room: the update program measures again, and
-		 * downloads if it fits (2026-11-22: "should say how much needed
-		 * and check again option") */
+		 * downloads if it fits (2026-11-22: say how much it needs,
+		 * and offer Check Again) */
 		size_line(v, p->sub, sizeof p->sub);
 		if (v->st.need) {
 			char need[24], have[24];

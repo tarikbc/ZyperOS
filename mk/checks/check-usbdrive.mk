@@ -16,4 +16,11 @@ CHECKS += check-usbdrive
 #| /proc/meminfo's Dirty read as the kernel writes them; across the clock's wrap; the side lights'
 #| line (src/drivestat.c dst_lights_line): each way's bytes a second over the last look alone, a
 #| way under 64 KB/s still, `move 0 0` once when both go still, a short look counted at its length,
-#| a counter that goes back
+#| a counter that goes back; and the drive the gadget's one configuration while the card is the
+#| computer's (src/cfgaside.c on a gadget made in a folder, configfs's mkdir and rmdir faked): the
+#| Pixel 2's c.2 "Fed by a handheld" set aside and made again after with its string, MaxPower and
+#| link, the Brick's c.1 alone untouched, and one that will not go leaving every configuration as it
+#| was and no drive; on a port with no power to read (the R36S's), the cable's end the gadget's bus
+#| suspended once the computer had it awake, at once, an earlier suspend never; and usbdrive's hold
+#| for usbrole (src/hostport.c) written whole, its owner's alone, never through a link, and let go,
+#| and the gadget's "suspended" read under the controller's device whatever its number

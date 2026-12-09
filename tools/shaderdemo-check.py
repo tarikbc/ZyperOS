@@ -7,7 +7,13 @@
 
 res/shaderdemo/ holds, for each panel, every filter's picture and each old
 screen's Strength steps, made by tools/shaderdemo.c from Diatom's filters in C.
-This fails when:
+The launcher reads a handheld's by its panel's size (dmode_surface: the
+profile's panel, turned) and its payload carries that one folder alone
+(ZYDEV_SHADERDEMO, mk/payload.sh). This fails when:
+  - a handheld (config/handhelds) has a panel the tool makes no pictures for
+    (a row in DEV, tools/shaderdemo.c), or its build carries another
+    panel's (.shaderdemo in src/device/<id>_build.c, 1024x768 where it says
+    none): its Shader list would show a black picture;
   - the pictures are not what tools/shaderdemo.c makes now (made again into a
     folder of its own and compared pixel for pixel);
   - a filter the Shader rows offer (SHADERS, src/app.h) has a picture missing;
@@ -29,7 +35,31 @@ ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "res" / "shaderdemo"
 SOURCES = DEMO / "SOURCES"
 TOOL = ROOT / "build-native" / "shaderdemo"
-PANELS = ["640x480", "1024x768"]
+# What a build carries where its .shaderdemo says none (mk/payload.sh)
+DEFAULT_PANEL = "1024x768"
+sys.path.insert(0, str(ROOT / "tools"))
+from handhelds import ids  # noqa: E402
+
+
+def panel_of(dev):
+    """A handheld's panel as the launcher reads it: its profile's, turned"""
+    text = (ROOT / ("src/device/%s_profile.c" % dev)).read_text(encoding="utf-8")
+    m = re.search(r"\.panel_w\s*=\s*(\d+),\s*\.panel_h\s*=\s*(\d+),\s*\.turn\s*=\s*(\d+)", text)
+    if not m:
+        return None
+    w, h, turn = (int(g) for g in m.groups())
+    return "%dx%d" % ((h, w) if turn % 180 else (w, h))
+
+
+def carried(dev):
+    """The pictures its payload carries (ZYDEV_SHADERDEMO)"""
+    text = (ROOT / ("config/device/%s.mk" % dev)).read_text(encoding="utf-8")
+    m = re.search(r"^ZYDEV_SHADERDEMO\s*=\s*(\S+)", text, re.M)
+    return m.group(1) if m else DEFAULT_PANEL
+
+
+# Every panel a handheld has
+PANELS = sorted({panel_of(d) for d in ids() if panel_of(d)}, key=lambda p: [int(n) for n in p.split("x")])
 
 
 def between(path, start, end):
@@ -85,6 +115,14 @@ def main():
             bad.append("%s changed since res/shaderdemo was made: port it into tools/shaderdemo.c, "
                        "make shaderdemo, look, compare on a Pixel 2 (tools/shaderdemo-device.sh), and record it "
                        "(tools/shaderdemo-check.py --write)" % k)
+    # Every handheld's panel, and its build carrying that panel's pictures
+    for dev in ids():
+        size = panel_of(dev)
+        if not size:
+            bad.append("src/device/%s_profile.c: no .panel_w, .panel_h and .turn to read its panel from" % dev)
+        elif carried(dev) != size:
+            bad.append("%s's panel is %s, but its payload carries res/shaderdemo/%s: set .shaderdemo = \"%s\" in "
+                       "src/device/%s_build.c and run make device-files" % (dev, size, carried(dev), size, dev))
     # Every offered filter's pictures
     for panel in PANELS:
         for name, gpu in offered():
@@ -98,6 +136,14 @@ def main():
 
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([str(TOOL), tmp], check=True)
+            made_panels = sorted(p.name for p in Path(tmp).iterdir() if p.is_dir())
+            for size in sorted(set(PANELS) - set(made_panels)):
+                bad.append("no handheld's panel may lack pictures, and tools/shaderdemo.c makes none for %s: add its "
+                           "row to DEV there (the 4:3 picture on the panel, the close-up at its pixels), then make "
+                           "shaderdemo" % size)
+            for size in sorted(set(made_panels) - set(PANELS)):
+                bad.append("tools/shaderdemo.c makes pictures for %s, which no handheld's panel is (config/handhelds): "
+                           "drop its row in DEV" % size)
             for panel in PANELS:
                 made = sorted(p.name for p in (Path(tmp) / panel).glob("*.png"))
                 held = sorted(p.name for p in (DEMO / panel).glob("*.png"))

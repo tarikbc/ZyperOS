@@ -93,9 +93,8 @@ shelf_frame games_frame(void)
  * outward) and how much of it shows; a cover between two seats is between
  * them in all four. Five covers, the four beside the focused one turned as
  * MP4's album row turns its side cards (src/coverflow.c's tilt, 0.82, and its
- * side alpha, 150), the far pair smaller (2026-11-18: "can we fit more covers
- * instead of three? and make the furthest ones a bit inclined like we do in
- * the mp4 player?"). Three flat covers before, the two beside at 72% and 42%,
+ * side alpha, 150), the far pair smaller (2026-11-18: more covers than
+ * three, the furthest ones a bit inclined as in the MP4 player). Three flat covers before, the two beside at 72% and 42%,
  * 390 out. A turned cover is narrower, which is what lets five fit the width
  * with the focused one at its size; the far pair stands partly past the edge
  * for the widest boxes, as MP4's do. The last seat shows nothing: the cover
@@ -407,7 +406,7 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
         unsigned next=ui_pingpong_wait(ui_text_width(title,name)-tw,phase); if(next<wait) wait=next;
     }
     /* The game's own system on Favorites, right under its name (
-     * 2026-11-07: "have the system right below the name"): in the second
+     * 2026-11-07, right under the name): in the second
      * line's place when the name takes one, clear of A's hint; under a name
      * of two lines there is no room above the line below, so it leads that
      * line instead. */

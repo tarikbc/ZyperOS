@@ -116,8 +116,8 @@ def run(cc, B):
         % (cc, B, m.group(1)),
         "%s -O2 -Wall -Wextra -std=gnu11 -o %s/standin tools/p8fx-standin.c $(pkg-config --cflags --libs sdl2)"
         % (cc, B),
-        "%s -std=gnu11 -O2 -Wall -Wextra $(pkg-config --cflags sdl2 SDL2_image) -o %s/shaderdemo "
-        "tools/shaderdemo.c $(pkg-config --libs sdl2 SDL2_image) -lm" % (cc, B),
+        "%s -std=gnu11 -O2 -Wall -Wextra -Isrc $(pkg-config --cflags sdl2 SDL2_image) -o %s/shaderdemo "
+        "tools/shaderdemo.c src/zyperhead.c src/zyperbody.c $(pkg-config --libs sdl2 SDL2_image) -lm" % (cc, B),
     ]
     for b in builds:
         r = sh(b, cwd=ROOT)

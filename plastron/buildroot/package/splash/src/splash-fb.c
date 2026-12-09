@@ -33,6 +33,16 @@
  * draws (half an hour at the most; it was 15 s until a slow start had lines
  * to show).
  *
+ * On a framebuffer its driver turns onto the panel, the Smart Pro's, the
+ * panel shows only a copy of the page the driver makes at each pan
+ * (fbpage.h), so there each write to the page is followed by a pan to it.
+ * Without that the panel held the first frame, the animation's plain ground,
+ * for the whole start: the Smart Pro's dram.1 and dram.2 cards logged all
+ * 179 frames drawn while their testers saw a lit, empty screen, and a card's
+ * first start, a minute of copying ZyperOS onto the card, looked dark from
+ * end to end (2026-12-01 to 12-03). Where the panel shows the page itself,
+ * the Brick's, nothing changes.
+ *
  * A start that takes longer than it should says so, as the Pixel 2's
  * splash.c does: from 5 s the step under way, from 20 s "Taking longer than
  * usual" and what to do; SELECT held 2 s shows the kernel's latest lines;
@@ -41,7 +51,12 @@
  * shows its time, the time left when there is a fair estimate, and a bar.
  *
  * Started first thing, by inittab's first line; the framebuffer is there long
- * before the panel lights, so the first frame is waiting when it does.
+ * before the panel lights, so the first frame is waiting when it does. Just
+ * before it the backlight goes to the player's brightness (zybright on the
+ * kernel's line, bright.h), through the display engine, as the Pixel 2's
+ * splash.c sets its backlight before its first light; on a card that keeps
+ * none yet (zybright "-", its first start), the level ZyperOS's launcher
+ * gives a new card (FIRST_BRIGHT).
  *
  * A line under the animation, when the start has one to say: which panel
  * the kernel found (init.d/brick puts it in /tmp/splash-say), looked for
@@ -84,8 +99,21 @@
 #include <unistd.h>
 #include <zlib.h>
 
+#include "bright.h"
 #include "slowio.h"
 #include "zytheme.h"
+#include "fbpage.h"
+
+/* The backlight for a card that keeps no level yet, its first start: the
+ * level ZyperOS's launcher gives a new card, the rung its device database
+ * seeds (src/brightseed.h, src/db.c) on its ladder for the Brick and the
+ * Smart Pro (src/device/brick_levels.h), both read from ZyperOS's own
+ * headers (splash.mk), so the light does not step when the launcher takes
+ * over. My choice, 2026-12-03, over the kernel's 4 of 255. */
+#include "brightseed.h"
+#include "device/brick_levels.h"
+_Static_assert(BRIGHT_SEED_RUNG >= 0 && BRIGHT_SEED_RUNG <= BRIGHT_MAX, "brightseed.h's rung is off the ladder");
+#define FIRST_BRIGHT ((int)bright_ladder[BRIGHT_SEED_RUNG])
 
 #define FRAMES     "/usr/share/splash/frames.bin"
 #define FRAMES_LIGHT "/usr/share/splash/frames-light.bin"
@@ -122,6 +150,33 @@ static void log_to_kernel(const char *text)
 		if (write(fd, text, strlen(text)) < 0) { /* a missing line is not fatal */ }
 		close(fd);
 	}
+}
+
+/* The backlight at the player's brightness before the first frame (zybright,
+ * bright.h), as the Pixel 2's splash.c sets it, here through the display
+ * engine (splash_bright_disp): the kernel lights the panel at its device
+ * tree's lcd_backlight, 4 of 255, and without this it stayed there until
+ * plastron's init (bright_keep) set the player's level. None kept yet ("-",
+ * a card's first start, with no level for bright_keep either): FIRST_BRIGHT
+ * (splash_bright_disp_first). A boot.scr from before zybright: the kernel's
+ * own level, as before. */
+static void bright_apply(void)
+{
+	const char *w = getenv("zybright");
+	unsigned long a[4];
+	char line[96];
+	int fd = -1, v;
+
+	if (!w) return;
+	v = splash_bright_disp_first(w, FIRST_BRIGHT, a);
+	if (v > 0) fd = open("/dev/disp", O_RDWR | O_CLOEXEC);
+	if (fd >= 0 && ioctl(fd, SPLASH_DISP_LCD_SET_BRIGHTNESS, a) >= 0)
+		snprintf(line, sizeof line, "splash: the backlight at %d, %s\n", v,
+		         strcmp(w, "-") ? "the player's" : "a new card's (none kept yet)");
+	else
+		snprintf(line, sizeof line, "splash: no backlight takes zybright=%.16s\n", w);
+	if (fd >= 0) close(fd);
+	log_to_kernel(line);
 }
 
 /* The frames file, mapped: header, offset table, then each frame's band */
@@ -183,17 +238,6 @@ static int frame_decode(unsigned n, uint8_t *pixels, unsigned *first, unsigned *
 	return 0;
 }
 
-/* The page still shows the frame: 64 pixels spread over it compared */
-static int page_intact(const uint32_t *page, const uint32_t *pixels, size_t words)
-{
-	for (size_t i = 0; i < 64; i++) {
-		size_t at = i * (words / 64) + (i * 7919) % (words / 64);
-
-		if (page[at] != pixels[at]) return 0;
-	}
-	return 1;
-}
-
 /* Where the screen is panned to now */
 static uint32_t pan_now(int fd)
 {
@@ -227,6 +271,29 @@ static int still_ours(int fd, uint32_t yoffset, int *took_back)
 	var.xoffset = 0;
 	var.yoffset = yoffset;
 	return ioctl(fd, FBIOPAN_DISPLAY, &var) == 0;
+}
+
+/* The framebuffer and this one's page in it, for page_pan */
+static struct {
+	int fd;
+	uint32_t yoffset;
+} fb;
+
+/*
+ * The page shown again after a write, on a turned framebuffer (fbpage.h's
+ * pan): a pan to it, where the driver has the G2D turn the page into the
+ * buffer the display shows from its next vertical blank, and waits for that
+ * blank, so it paces the frames as the panel scans them. Never while the
+ * screen is on another page, EGL's or ZyperOS's: still_ours sees that next.
+ */
+static int page_pan(void *ctx)
+{
+	struct fb_var_screeninfo var;
+
+	(void)ctx;
+	if (ioctl(fb.fd, FBIOGET_VSCREENINFO, &var) || var.yoffset != fb.yoffset) return -1;
+	var.xoffset = 0;
+	return ioctl(fb.fd, FBIOPAN_DISPLAY, &var);
 }
 
 /* The line's letters (glyphs.bin): "TSPG", height, baseline, first, count,
@@ -514,6 +581,21 @@ int main(int argc, char **argv)
 		perror("splash: memory");
 		return 1;
 	}
+	/* Each write to the page from the first frame on, and on a framebuffer
+	 * the driver turns onto the panel the pan that takes it there (fbpage.h) */
+	fb.fd = fd;
+	fb.yoffset = yoffset;
+	struct fbpage fp = {
+		.page = page, .pixels = (const uint8_t *)pixels, .line = fix.line_length, .rows = var.yres,
+		.turned = fbpage_turned(var.rotate), .pan = page_pan,
+	};
+	if (fp.turned) {
+		char said[96];
+
+		snprintf(said, sizeof said, "splash: fb0 is turned onto the panel (rotate 0x%x): a pan after each frame\n",
+		         var.rotate);
+		log_to_kernel(said);
+	}
 
 	/* The theme's frames: Beard's where the choice is Beard and the system
 	 * has them, else frames.bin, Salt & Pepper's (the missing-files picture
@@ -562,6 +644,8 @@ int main(int argc, char **argv)
 		say_draw(pixels, fix.line_length / 4, var.yres, &say_top, &say_rows);
 	}
 	memcpy(page, pixels, size);
+	/* The player's brightness, or a new card's, before the first frame */
+	bright_apply();
 	var.xoffset = 0;
 	var.yoffset = yoffset;
 	if (ioctl(fd, FBIOPAN_DISPLAY, &var)) {
@@ -586,9 +670,10 @@ int main(int argc, char **argv)
 	 * screen is seen well before its presents come round to this page.
 	 * Each frame goes in just after a vertical blank, and the copy (about
 	 * 3 ms) stays ahead of the scan down the panel (16 ms), so it doesn't
-	 * tear.
+	 * tear. On a turned framebuffer the pan after each copy takes the frame
+	 * to the panel, whole, at the next blank, and waits for it (page_pan).
 	 */
-	unsigned shown = 0, repaired = 0;
+	unsigned shown = 0;
 	int stopped = 0, took_back = 0;
 	for (unsigned n = 1; n < frame_count && !stopped; n++) {
 		double due = first + (double)n / fps;
@@ -637,13 +722,8 @@ int main(int argc, char **argv)
 			stopped = 1;
 			break;
 		}
-		memcpy(page + (size_t)first_row * fix.line_length,
-		       (uint8_t *)pixels + (size_t)first_row * fix.line_length,
-		       (size_t)rows * fix.line_length);
-		if (!page_intact((uint32_t *)page, pixels, size / 4)) {
-			memcpy(page, pixels, size);
-			repaired++;
-		}
+		/* The band onto the page, and onto a turned panel */
+		fbpage_put(&fp, first_row, first_row + rows);
 		shown = n;
 		sl.frames++;
 	}
@@ -654,32 +734,33 @@ int main(int argc, char **argv)
 	sl.hold = 1;        /* no frame writes over the lines from here */
 	while (!stopped && since_boot() < give_up) {
 		struct timespec t = { 0, 8000000 };
-		unsigned lo, hi;
+		unsigned lo = 0, hi = 0;
 
 		if (!still_ours(fd, yoffset, &took_back)) {
 			stopped = 1;
 			break;
 		}
-		/* The slow start's lines, their changed rows straight to the page */
-		if (slow_tick(pixels, fix.line_length / 4, var.yres, since_boot(), &lo, &hi))
-			memcpy(page + (size_t)lo * fix.line_length, (uint8_t *)pixels + (size_t)lo * fix.line_length,
-			       (size_t)(hi - lo) * fix.line_length);
+		/* The slow start's lines, their changed rows */
+		if (!slow_tick(pixels, fix.line_length / 4, var.yres, since_boot(), &lo, &hi))
+			lo = hi = 0;
 		if (!charging && !sl.said_off && since_boot() - say_looked >= 0.1) {
 			say_looked = since_boot();
 			if (say_read()) {
 				say_draw(pixels, fix.line_length / 4, var.yres, &say_top, &say_rows);
-				memcpy(page, pixels, size);
+				lo = 0;
+				hi = var.yres;
 			}
 		}
-		if (!page_intact((uint32_t *)page, pixels, size / 4)) {
-			memcpy(page, pixels, size);
-			repaired++;
-		}
+		/* Onto the page, the whole page again if EGL's setup cleared it,
+		 * and onto a turned panel when anything changed */
+		fbpage_put(&fp, lo, hi);
 		nanosleep(&t, NULL);
 	}
-	snprintf(line, sizeof(line), "splash: %s at frame %u of %u, %.3f s%s, page rewritten %u times\n",
+	char pans[48] = "";
+	if (fp.turned) snprintf(pans, sizeof pans, ", panned to %u times", fp.panned);
+	snprintf(line, sizeof(line), "splash: %s at frame %u of %u, %.3f s%s, page rewritten %u times%s\n",
 		 stopped ? "ZyperOS took over" : "gave up waiting for ZyperOS", shown, frame_count, since_boot(),
-		 took_back ? " (after putting EGL's first pan back)" : "", repaired);
+		 took_back ? " (after putting EGL's first pan back)" : "", fp.repaired, pans);
 	log_to_kernel(line);
 	/* The picture stays in the framebuffer's memory without this process */
 	return 0;

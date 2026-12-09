@@ -1,16 +1,21 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See logpack.h. */
 #include "logpack.h"
+#include "pminstall.h"   /* PM_FOLDER, PM_LOG */
 
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
+#include <utime.h>
 
 void logpack_mask_word(const char *word, char *out, size_t n)
 {
@@ -20,8 +25,9 @@ void logpack_mask_word(const char *word, char *out, size_t n)
 	snprintf(out, n, "%c...%c", word[0], word[len - 1]);
 }
 
-/* Replace `len` bytes at `at` in `line` with `with`, within `cap`. */
-static void splice(char *line, size_t cap, char *at, size_t len, const char *with)
+/* Replace `len` bytes at `at` in `line` with `with`, within `cap`. Not
+ * "splice": glibc's fcntl.h has one under _GNU_SOURCE. */
+static void line_splice(char *line, size_t cap, char *at, size_t len, const char *with)
 {
 	size_t wl = strlen(with), tail = strlen(at + len);
 
@@ -89,7 +95,7 @@ static void mask_ssids(char *line, size_t cap)
 			len = (size_t)(end - name);
 			snprintf(word, sizeof word, "%.*s", (int)(len < sizeof word ? len : sizeof word - 1), name);
 			logpack_mask_word(word, masked, sizeof masked);
-			splice(line, cap, name, len, masked);
+			line_splice(line, cap, name, len, masked);
 			p = name + strlen(masked);
 			if (p >= line + strlen(line)) break;
 		}
@@ -120,7 +126,7 @@ void logpack_mask_line(char *line, size_t cap, const char *const *secrets, int n
 
 		logpack_mask_word(s, masked, sizeof masked);
 		for (p = strstr(line, s); p; p = strstr(p + strlen(masked), s))
-			splice(line, cap, p, sl, masked);
+			line_splice(line, cap, p, sl, masked);
 	}
 
 	for (p = line; strlen(p) >= 17; p++) {
@@ -172,7 +178,7 @@ static size_t mask_span(char *line, size_t cap, size_t at, size_t len)
 	if (!len) return 0;
 	snprintf(word, sizeof word, "%.*s", (int)(len < sizeof word ? len : sizeof word - 1), line + at);
 	logpack_mask_word(word, masked, sizeof masked);
-	splice(line, cap, line + at, len, masked);
+	line_splice(line, cap, line + at, len, masked);
 	return strlen(masked);
 }
 
@@ -198,7 +204,7 @@ static void mask_syslog_line(char *line, size_t cap)
 			else break;
 		}
 		if (parts == 4 && !isalnum((unsigned char)*q)) {
-			splice(line, cap, p, (size_t)(q - p), "x.x.x.x");
+			line_splice(line, cap, p, (size_t)(q - p), "x.x.x.x");
 			p += 6;
 		}
 	}
@@ -260,17 +266,16 @@ int logpack_syslog(const char *raw, char *out, size_t cap,
 
 /* ---- the pack ------------------------------------------------------------- */
 
-/* `from` copied to `to`, every line masked. With `tail` above 0, only the
- * last `tail` bytes of a longer file, from its first whole line: wifi.log
- * grows for as long as the radio stays on (it is cut when the radio starts),
- * and the pack must stay small whatever its size. */
-static bool copy_masked(const char *from, const char *to,
-                        const char *const *secrets, int n, long tail)
+/* `in` copied to `to`, every line masked, and closed. With `tail` above 0,
+ * only the last `tail` bytes of a longer file, from its first whole line:
+ * wifi.log grows for as long as the radio stays on (it is cut when the radio
+ * starts), and the pack must stay small whatever its size. */
+static bool copy_masked_from(FILE *in, const char *to,
+                             const char *const *secrets, int n, long tail)
 {
-	FILE *in = fopen(from, "r"), *out;
+	FILE *out;
 	char line[4096];
 
-	if (!in) return false;
 	if (!(out = fopen(to, "w"))) { fclose(in); return false; }
 	if (tail > 0 && fseek(in, 0, SEEK_END) == 0 && ftell(in) > tail) {
 		int c;
@@ -286,6 +291,128 @@ static bool copy_masked(const char *from, const char *to,
 	}
 	fclose(in);
 	return fclose(out) == 0;
+}
+
+/* The same from the file at `from` */
+static bool copy_masked(const char *from, const char *to,
+                        const char *const *secrets, int n, long tail)
+{
+	FILE *in = fopen(from, "r");
+
+	return in && copy_masked_from(in, to, secrets, n, tail);
+}
+
+/* ---- the ports' own logs -------------------------------------------------- */
+
+/* A port's log in the running: its folder's name, when the log was written */
+typedef struct {
+	char   name[256];
+	time_t when;
+} port_log;
+
+/* Whether `a` goes in before `b`: written later, or at the same second the
+ * first by name, so the same card always makes the same pack */
+static bool port_before(const port_log *a, const port_log *b)
+{
+	return a->when != b->when ? a->when > b->when : strcmp(a->name, b->name) < 0;
+}
+
+/* `folder`'s log in the Ports folder `pfd`, open to read, or NULL: a folder
+ * that is not a link, then a log that is not a link and is a file. Opened a
+ * step at a time with O_NOFOLLOW, so what the listing saw cannot be swapped
+ * for a link to somewhere else before the read. `st` gets the log's stat. */
+static FILE *open_port_log(int pfd, const char *folder, struct stat *st)
+{
+	int dfd = openat(pfd, folder, O_RDONLY | O_DIRECTORY | O_NOFOLLOW), fd;
+	FILE *f;
+
+	if (dfd < 0) return NULL;
+	/* O_NONBLOCK: a pipe by that name cannot hold the pack up before fstat
+	 * turns it away */
+	fd = openat(dfd, PM_LOG, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+	close(dfd);
+	if (fd < 0) return NULL;
+	if (fstat(fd, st) != 0 || !S_ISREG(st->st_mode) || !(f = fdopen(fd, "r"))) {
+		close(fd);
+		return NULL;
+	}
+	return f;
+}
+
+/* One port's log into `dir`/ports/<folder>/log.txt, masked, its tail only,
+ * with the time it was written (tar keeps it, so whoever reads the pack
+ * sees when the port last ran) */
+static bool pack_port_log(int pfd, const char *folder, const char *dir,
+                          const char *const *secrets, int n)
+{
+	char path[1024];
+	struct stat st;
+	struct utimbuf when;
+	FILE *in;
+
+	if (!(in = open_port_log(pfd, folder, &st))) return false;
+	snprintf(path, sizeof path, "%s/ports/%s", dir, folder);
+	if (mkdir(path, 0755) != 0 && errno != EEXIST) { fclose(in); return false; }
+	snprintf(path, sizeof path, "%s/ports/%s/%s", dir, folder, PM_LOG);
+	if (!copy_masked_from(in, path, secrets, n, LOGPACK_WIFI_TAIL)) return false;
+	when.actime = when.modtime = st.st_mtime;
+	utime(path, &when);
+	return true;
+}
+
+/* The ports' logs (logpack.h) from the Ports folder `ports` into `dir`:
+ * PortMaster's, and the LOGPACK_PORT_LOGS written last. How many went in. */
+static int pack_ports(const char *ports, const char *dir,
+                      const char *const *secrets, int n)
+{
+	port_log best[LOGPACK_PORT_LOGS], pm = { "", 0 };
+	char path[1024];
+	int pfd, ld, kept = 0, packed = 0, i;
+	DIR *d;
+	struct dirent *e;
+
+	if (!ports || !*ports || (pfd = open(ports, O_RDONLY | O_DIRECTORY)) < 0) return 0;
+	/* The listing on a copy of the folder's descriptor: closedir closes it */
+	if ((ld = dup(pfd)) < 0 || !(d = fdopendir(ld))) {
+		if (ld >= 0) close(ld);
+		close(pfd);
+		return 0;
+	}
+	while ((e = readdir(d))) {
+		port_log l;
+		struct stat st;
+
+		/* ".", "..", and the shelf's .media: none is a port */
+		if (e->d_name[0] == '.' || strlen(e->d_name) >= sizeof l.name) continue;
+		/* Looked at, not opened: a folder that is no link, with a log in it
+		 * that is no link and a file. Two stats a port, the whole cost of a
+		 * card with hundreds */
+		if (fstatat(pfd, e->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0 || !S_ISDIR(st.st_mode))
+			continue;
+		snprintf(path, sizeof path, "%s/%s", e->d_name, PM_LOG);
+		if (fstatat(pfd, path, &st, AT_SYMLINK_NOFOLLOW) != 0 || !S_ISREG(st.st_mode))
+			continue;
+		snprintf(l.name, sizeof l.name, "%s", e->d_name);
+		l.when = st.st_mtime;
+		/* PortMaster's own, whenever it is there; in any case, as the
+		 * card (exFAT) matches names */
+		if (!strcasecmp(l.name, PM_FOLDER)) { pm = l; continue; }
+		/* Into the newest, in order, the oldest falling off the end */
+		if (kept == LOGPACK_PORT_LOGS && !port_before(&l, &best[kept - 1])) continue;
+		if (kept < LOGPACK_PORT_LOGS) kept++;
+		for (i = kept - 1; i > 0 && port_before(&l, &best[i - 1]); i--) best[i] = best[i - 1];
+		best[i] = l;
+	}
+	closedir(d);
+	if (pm.name[0] || kept) {
+		snprintf(path, sizeof path, "%s/ports", dir);
+		if (mkdir(path, 0755) != 0 && errno != EEXIST) { close(pfd); return 0; }
+	}
+	if (pm.name[0] && pack_port_log(pfd, pm.name, dir, secrets, n)) packed++;
+	for (i = 0; i < kept; i++)
+		if (pack_port_log(pfd, best[i].name, dir, secrets, n)) packed++;
+	close(pfd);
+	return packed;
 }
 
 static bool run(char *const argv[])
@@ -324,8 +451,8 @@ static bool packed(const char *name)
 
 const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS] = { "/tmp/sppad.log", NULL };
 
-bool logpack_build(const char *logs_dir, const char *about, const char *syslog,
-                   const char *const *secrets, int n,
+bool logpack_build(const char *logs_dir, const char *ports_dir, const char *about,
+                   const char *syslog, const char *const *secrets, int n,
                    const char *folder, const char *out, char *err, size_t en)
 {
 	char stage[] = "/tmp/zyperos-logpack.XXXXXX", dir[512], path[1024], from[1024];
@@ -373,6 +500,7 @@ bool logpack_build(const char *logs_dir, const char *about, const char *syslog,
 			if (copy_masked(logpack_system_logs[i], path, secrets, n, LOGPACK_WIFI_TAIL)) logs++;
 		}
 	}
+	logs += pack_ports(ports_dir, dir, secrets, n);
 	snprintf(path, sizeof path, "%s/about.txt", dir);
 	if ((f = fopen(path, "w"))) {
 		const char *line = about ? about : "";

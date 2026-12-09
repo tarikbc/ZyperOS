@@ -10,4 +10,12 @@ CHECKS += check-portkeys-flow
 #| it, a gap past IDLE_GAP_MS starting it again, the loop looking inside that gap, Never ending
 #| nothing; and the pad PICO-8 reads, every joypad event handed to it in order and no other
 #| device's, asked each pass, told of a resync and of the joypad gone, and no menu from a MENU let
-#| go after MENU+START sent the port home.
+#| go after MENU+START sent the port home; MENU+L2 the launcher's lock once, then the power key
+#| drained and the keys resynced; and the real menu_show_fb, the menu's and the lock's stop and go:
+#| the port's group stopped, its frame written for the launcher (`PORT_MENU_STILL`), the launcher
+#| with `--lock` (over a port still starting too), then the
+#| frame put back, the port's queues emptied and the group going on in that order, Auto Off's POWER
+#| one USR1 to launch.sh after it, a killed launcher Continue; and the real menu_waiting, MENU and
+#| MENU's lock over a port still starting: the launcher waited for to its end even when TERM lands
+#| in that wait (launch.sh ending portkeys after the port ended under the menu), then the loading
+#| screen back and the group going on.

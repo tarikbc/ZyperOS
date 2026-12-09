@@ -9,7 +9,6 @@
  * including a complete static zlib. RTLD_GLOBAL would let its crc32 answer for
  * everyone, silently.
  */
-#include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
 #include <pthread.h>
@@ -179,6 +178,13 @@ static bool bind_core(diatom_core *c)
 			memcpy(&c->cheat_set, &s, sizeof s);
 		}
 	}
+	/* Gambatte's alone, ZyperOS's patch (mk/patches/gambatte-link.patch):
+	 * a menu on one linked handheld pauses both games */
+	{
+		void *p = dlsym(c->handle, "retro_zyperos_link_pause");
+
+		if (p) memcpy(&c->link_pause, &p, sizeof p);
+	}
 
 	return true;
 }
@@ -257,28 +263,43 @@ bool diatom_core_open(diatom_core *c, const char *path)
  * next shelf that crosses it is caught before a card has it. An empty slot
  * costs its path, 1 kB, and options.c's table for it, untouched BSS until a
  * core uses it. The number is DIATOM_MAX_RESIDENT, in diatom.h, which
- * options.c sizes its tables by. */
+ * options.c sizes its tables by.
+ *
+ * Since 2026-12-03 the premap maps only the cores of the launcher's home
+ * (diatom_core_premap), so a card with few systems fills few slots. The bound
+ * stays the whole card's: a player who starts a game of every system in one
+ * session opens every core, and each stays. */
 #define MAX_RESIDENT DIATOM_MAX_RESIDENT
 static diatom_core      g_resident[MAX_RESIDENT];
 static char             g_resident_path[MAX_RESIDENT][1024];
 static int              g_nresident;
 static pthread_mutex_t  g_resident_lock = PTHREAD_MUTEX_INITIALIZER;
 
-static diatom_core *resident_locked(const char *path)
+/* The slot `path` has in the registry, open or closed after its last game;
+ * -1 for none */
+static int resident_slot_locked(const char *path)
 {
 	int i;
 
 	for (i = 0; i < g_nresident; i++)
-		if (!strcmp(g_resident_path[i], path)) {
-			/* Closed after its last game (diatom_core_stop): opened again
-			 * into the same slot, so a pointer handed out stays good. */
-			if (!g_resident[i].handle) {
-				if (!diatom_core_open(&g_resident[i], g_resident_path[i]))
-					return NULL;
-				g_resident[i].path = g_resident_path[i];
-			}
-			return &g_resident[i];
+		if (!strcmp(g_resident_path[i], path)) return i;
+	return -1;
+}
+
+static diatom_core *resident_locked(const char *path)
+{
+	int i = resident_slot_locked(path);
+
+	if (i >= 0) {
+		/* Closed after its last game (diatom_core_stop): opened again
+		 * into the same slot, so a pointer handed out stays good. */
+		if (!g_resident[i].handle) {
+			if (!diatom_core_open(&g_resident[i], g_resident_path[i]))
+				return NULL;
+			g_resident[i].path = g_resident_path[i];
 		}
+		return &g_resident[i];
+	}
 
 	if (g_nresident >= MAX_RESIDENT) {
 		fprintf(stderr, "diatom: core registry full (%d)\n", MAX_RESIDENT);
@@ -314,7 +335,7 @@ diatom_core *diatom_core_resident(const char *path)
 	return c;
 }
 
-/* Map every core in `dir` before anyone asks for one.
+/* Map the cores the launcher names before anyone asks for one.
  *
  * launch.sh used to warm the page cache by reading the cores with cat during
  * the boot animation - 480 ms cold to read every byte, and it bought only the
@@ -325,28 +346,66 @@ diatom_core *diatom_core_resident(const char *path)
  * Run on a thread of its own once the socket is listening, so the launcher's
  * connect is answered at once rather than after every core is mapped, and
  * only once the launcher has drawn (its PREMAP), so the mapping doesn't read
- * the card beside the launcher's own start; see main.c. A RUN that arrives meanwhile waits at most for the core being mapped
- * at that moment (see the registry's lock above).
+ * the card beside the launcher's own start; see main.c. A RUN that arrives
+ * meanwhile waits at most for the core being mapped at that moment (see the
+ * registry's lock above).
+ *
+ * Only the cores PREMAP names, since 2026-12-03: the ones the systems on the
+ * launcher's home run (ZyperOS's src/premap.h), not every core in the folder.
+ * Every core on the card mapped was memory on a handheld that never plays
+ * most of those systems (moroboshi69 on the Discord); a card with games for
+ * two systems maps two. A core it does not name opens at its first RUN, as a
+ * core always could, and stays open after, as every core does. A later
+ * PREMAP (more games, a system turned back on) maps what it adds; nothing
+ * mapped is let go, as nothing ever is.
+ *
+ * A name is a core file's stem: nothing with a slash, nothing hidden, so the
+ * list can only name files in `dir`. A core already in the registry is left
+ * as it is, even closed after its last game (one_game_per_load, a core
+ * ZyperOS did not ship): its next RUN opens it, as it would have.
  *
  * A core that fails here is not fatal: it will be tried again by name when a
  * RUN asks for it, and fail there with the launcher listening. */
-int diatom_core_premap(const char *dir)
+static bool premap_name_ok(const char *p, size_t n)
 {
-	DIR *d = opendir(dir);
-	struct dirent *e;
+	size_t i;
+
+	if (n == 0 || n > 64 || p[0] == '.') return false;
+	for (i = 0; i < n; i++)
+		if (p[i] == '/' || p[i] == '\\' || (unsigned char)p[i] <= ' ') return false;
+	return true;
+}
+
+int diatom_core_premap(const char *dir, const char *names, int *had, int *absent,
+                       bool (*stop)(void *ctx), void *ctx)
+{
+	const char *p = names;
 	int n = 0;
 
-	if (!d) return 0;
-	while ((e = readdir(d))) {
+	*had = *absent = 0;
+	if (!dir || !*dir) return 0;
+	while (p && *p) {
+		size_t len = strcspn(p, ",");
 		char path[1024];
-		size_t len = strlen(e->d_name);
+		struct stat st;
 
-		if (len < 12 || strcmp(e->d_name + len - 12, "_libretro.so") != 0)
-			continue;
-		snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
-		if (diatom_core_resident(path)) n++;
+		if (stop && stop(ctx)) break;
+		if (len == 0) {
+			/* "a,,b" or a comma at the end: nothing named there */
+		} else if (!premap_name_ok(p, len)) {
+			fprintf(stderr, "diatom: premap: not a core's name: \"%.*s\"\n", (int)len, p);
+		} else if (snprintf(path, sizeof path, "%s/%.*s_libretro.so", dir, (int)len, p) >= (int)sizeof path ||
+		           stat(path, &st) != 0) {
+			(*absent)++;
+		} else {
+			pthread_mutex_lock(&g_resident_lock);
+			if (resident_slot_locked(path) >= 0) (*had)++;
+			else if (resident_locked(path)) n++;
+			pthread_mutex_unlock(&g_resident_lock);
+		}
+		p += len;
+		if (*p == ',') p++;
 	}
-	closedir(d);
 	return n;
 }
 

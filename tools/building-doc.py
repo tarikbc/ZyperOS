@@ -7,9 +7,8 @@
                                              (make check-building-doc)
 
 Each check registers itself in mk/checks/NAME.mk, which the Makefile
-includes: `CHECKS += NAME`, `CHECKS_LINUX_SKIP += NAME` while it does not
-pass on Linux yet (CI's check-linux job leaves those out), and its row of
-the table as comment lines that start `#|`, joined with spaces. Its rule can
+includes: `CHECKS += NAME` and its row of the table as comment lines that
+start `#|`, joined with spaces. Its rule can
 stay in the Makefile beside the ones like it, or sit in the file too.
 
 Every pull request that added a check used to add a name at the end of two
@@ -21,7 +20,8 @@ their names are next to each other in that order, and then `make
 building-doc` writes the table again.
 
 --check fails, saying which, on: a file whose CHECKS name is not its own, a
-name added twice, a file with no row; a CHECKS added to in the Makefile
+name added twice, a file with no row, a file that still adds to
+CHECKS_LINUX_SKIP; a CHECKS added to in the Makefile
 itself; a check with no rule; and a table that is not what --write writes.
 """
 from pathlib import Path
@@ -37,7 +37,7 @@ END = '<!-- The end of the checks -->'
 
 
 def fragments():
-    """Each check's (name, linux skip, row, problems), in name order"""
+    """Each check's (name, row, problems), in name order"""
     got = []
     for f in sorted(DIR.glob('*.mk'), key=lambda f: f.stem):
         text = f.read_text()
@@ -47,16 +47,20 @@ def fragments():
         row = ' '.join(line[2:].strip() for line in text.splitlines() if line.startswith('#|'))
         if adds != [f.stem]:
             bad.append(f'{f.relative_to(ROOT)} adds {adds or "nothing"} to CHECKS, not its own name {f.stem}')
-        if skips not in ([], [f.stem]):
-            bad.append(f'{f.relative_to(ROOT)} adds {skips} to CHECKS_LINUX_SKIP, not its own name')
+        # The list of checks CI's Linux job left out, gone since every check
+        # passes on Linux (2026-12-03): one added still, by a branch from
+        # before, would be read by nothing
+        if skips:
+            bad.append(f'{f.relative_to(ROOT)} adds {skips} to CHECKS_LINUX_SKIP, which is gone: every '
+                       f'check runs on Linux (CI), and one that cannot there says it skipped')
         if not row:
             bad.append(f'{f.relative_to(ROOT)} has no row for docs/building.md (#| lines)')
-        got.append((f.stem, bool(skips), row, bad))
+        got.append((f.stem, row, bad))
     return got
 
 
 def table(frags):
-    return [START, '| | |', '|---|---|'] + ['| `%s` | %s |' % (n, row) for n, _, row, _ in frags] + [END]
+    return [START, '| | |', '|---|---|'] + ['| `%s` | %s |' % (n, row) for n, row, _ in frags] + [END]
 
 
 def written(doc, frags):

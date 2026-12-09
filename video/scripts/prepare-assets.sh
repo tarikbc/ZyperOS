@@ -67,6 +67,32 @@ fetch_track https://opengameart.org/sites/default/files/it_takes_a_hero.mp3 it_t
 	d733e5a437e875b2cf14edb954e60de6dca5a6d2621b25dfbf260098c068a209 0.0241 it-takes-a-hero.wav
 fetch_track https://opengameart.org/sites/default/files/space_cadet_training_montage.mp3 space_cadet_training_montage.mp3 \
 	894d706b047dd662640d9944bc60ee797898626e61e9a377ea335407dd7ee548 0.0263 space-cadet-training-montage.wav
+# The R36S launch video's (src/r36s/music.ts): Zane Little Music's
+# Interstellar Fleet 1, played once from its first downbeat to its own ending
+fetch_track https://opengameart.org/sites/default/files/interstellar_fleet_1.mp3 interstellar_fleet_1.mp3 \
+	42cb344cc90080566ad382c10bf0a58ecf5523c5e2dab80cd08642f40a40beb0 0.0268 interstellar-fleet-1.wav
+# ...and the longer cut the video plays: bars 30 to 49 a second time. Bar 49
+# repeats bar 29 (a sample correlation of 0.97), so the song goes on from bar
+# 49 into bar 30 as it went from 29 into 30: bars 0 to 49, then bar 30 to the
+# song's own ending, a 12 ms crossfade centred on the join (76.5 bars)
+if [ ! -f "$PUB/music/interstellar-fleet-1-long.wav" ]; then
+	set -- $(python3 -c "b=60/130*4; print(f'{50*b+0.006:.6f} {30*b-0.006:.6f}')")
+	ffmpeg -loglevel error -y -i "$PUB/music/interstellar-fleet-1.wav" -filter_complex \
+		"[0:a]asplit[x][y];[x]atrim=end=$1,asetpts=PTS-STARTPTS[a];[y]atrim=start=$2,asetpts=PTS-STARTPTS[b];[a][b]acrossfade=d=0.012:c1=tri:c2=tri" \
+		-ar 48000 "$PUB/music/interstellar-fleet-1-long.wav"
+fi
+# ...and its captions' pixel font, Pixelify Sans (SIL Open Font License),
+# Google Fonts' Latin file, fetched once into a cache outside the repository
+FONT_CACHE="${ZYPEROS_FONT_CACHE:-$HOME/Library/Caches/zyperos-video-fonts}"
+PIXELIFY="$FONT_CACHE/pixelify-sans-latin.woff2"
+if [ ! -f "$PIXELIFY" ]; then
+	mkdir -p "$FONT_CACHE"
+	curl -sSfL --max-time 60 -o "$PIXELIFY.part" https://fonts.gstatic.com/s/pixelifysans/v3/CHylV-3HFUT7aC4iv1TxGDR9Jn0Ei0tSaJ0.woff2
+	mv "$PIXELIFY.part" "$PIXELIFY"
+fi
+[ "$(shasum -a 256 "$PIXELIFY" | cut -d' ' -f1)" = 0f2216c1b7bf13b775e7b825c15e1c8414f3899cbd4120f275cdc96001a053a0 ] ||
+	{ echo "$PIXELIFY is not the Pixelify Sans that was checked" >&2; exit 1; }
+cp "$PIXELIFY" "$PUB/fonts/"
 cp "$ROOT"/res/sounds/wood/*.wav "$PUB/audio/ui/"
 snap="$ART/Sega_-_Mega_Drive_-_Genesis/Named_Snaps/Sonic The Hedgehog 2 (World).png"
 [ -f "$snap" ] || { echo "no $snap: run video/footage/takes.py first, which fills the art cache" >&2; exit 1; }
@@ -75,6 +101,10 @@ cp "$snap" "$PUB/img/sonic2.png"
 snap="$ART/Nintendo_-_Nintendo_Entertainment_System/Named_Snaps/Super Mario Bros. 3 (USA).png"
 [ -f "$snap" ] || { echo "no $snap: run video/footage/takes.py first, which fills the art cache" >&2; exit 1; }
 cp "$snap" "$PUB/img/smb3.png"
+# Pokemon Red's, on the GKD Pixel 2 the R36S links with (src/r36s, footage/takes.py's r36-link)
+snap="$ART/Nintendo_-_Game_Boy/Named_Snaps/Pokemon - Red Version (USA, Europe) (SGB Enhanced).png"
+[ -f "$snap" ] || { echo "no $snap: run video/footage/takes.py first, which fills the art cache" >&2; exit 1; }
+cp "$snap" "$PUB/img/pokemon-red.png"
 # The Shader row's six looks on Balloon Fight, the README's picture of them
 # (made in the QEMU machine with Diatom's own shaders) cut into one each, at
 # the screen's size, for the Reddit cut's shaders scene (src/reddit)

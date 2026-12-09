@@ -16,6 +16,7 @@
  *
  * Links src/db.c and NOT SDL. If it ever needs SDL, the split has failed.
  */
+#include "../src/brightseed.h"
 #include "../src/db.h"
 #include "../src/strength.h"
 
@@ -72,7 +73,7 @@ static void opens_and_seeds(void)
 
 	/* A rung, not the percentage config/zyperos.cfg shipped: one key, one unit. */
 	ck(db_get_int(d, "volume", -1) == 8, "volume seeded as a rung");
-	ck(db_get_int(d, "brightness", -1) == 7, "brightness seeded");
+	ck(db_get_int(d, "brightness", -1) == BRIGHT_SEED_RUNG, "brightness seeded, src/brightseed.h's rung");
 	db_get_str(d, "audioout", buf, sizeof buf, "");
 	ck(!strcmp(buf, "auto"), "audioout seeded to auto");
 	/* Two minutes, which is what auto_off_load() returned when no file
@@ -93,7 +94,7 @@ static void a_default_never_beats_a_choice(void)
 
 	d = db_open(DEV, DB_DEVICE);              /* seeds again on every open */
 	ck(db_get_int(d, "volume", -1) == 12, "and it is still 12 after a reopen");
-	ck(db_get_int(d, "brightness", -1) == 7, "while an untouched key keeps its default");
+	ck(db_get_int(d, "brightness", -1) == BRIGHT_SEED_RUNG, "while an untouched key keeps its default");
 	db_close(d);
 }
 

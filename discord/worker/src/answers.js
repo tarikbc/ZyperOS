@@ -22,9 +22,9 @@ export const ANSWERS = {
     url: R + "install-in-three-steps",
     text:
       "1. **Download ZyperOS Installer** for macOS, Windows or Linux from https://github.com/tarikbc/ZyperOS/releases/latest\n" +
-      "2. **Write the card.** Put the microSD card in the computer, pick the GKD Pixel 2, the latest release and the card, and choose **Fresh install**. It erases the card.\n" +
-      "3. **Play.** Put the card in the Pixel 2 and turn it on. The first start sets the card up in about a minute, then shows you each button.\n\n" +
-      "Use a spare card if you want to keep the stock one as it is. You can also write the `.img.xz` with any disk image writer, such as Raspberry Pi Imager.",
+      "2. **Write the card.** Put the microSD card in the computer. The installer asks one thing at a time: your handheld (the GKD Pixel 2, the TrimUI Brick, the TrimUI Smart Pro or the R36S, and the R36S's board), then the card, then **Erase and install**. It erases the card.\n" +
+      "3. **Play.** Put the card in the handheld and turn it on (on the R36S, in the slot marked **TF1-OS**). The first start sets the card up in about a minute, then shows you each button.\n\n" +
+      "Use a spare card if you want to keep the stock one as it is. The Brick and the Smart Pro need the installer: it adds the closed files their graphics and Wi-Fi need. On the R36S, the board's name is under its back cover; clone boards aren't supported yet.",
   },
   bios: {
     title: "BIOS files",
@@ -41,19 +41,21 @@ export const ANSWERS = {
       "The guide's Supported systems list has every system.",
   },
   wifi: {
-    title: "Wi-Fi on the Pixel 2",
-    url: G + "wi-fi-on-the-pixel-2",
+    title: "Wi-Fi on your handheld",
+    url: R + "the-handhelds",
     text:
-      "The Pixel 2 has no Wi-Fi of its own. A **USB Wi-Fi adapter** in its USB-C port gives it Wi-Fi while it's plugged in, and with it box art, RetroAchievements, System Update and Wi-Fi File Transfer.\n\n" +
-      "It needs a Realtek chip ZyperOS has a driver for, like the **TP-Link TL-WN725N** on a USB-C adapter. When the shelf asks **What did you plug in?**, choose **USB Accessory**, or set **MENU > USB Accessories** to **Automatic**.\n\n" +
-      "No adapter? **USB File Transfer** moves games over the USB cable instead, and no network around? Wi-Fi File Transfer makes the Pixel 2 its own hotspot.",
+      "**TrimUI Brick and Smart Pro:** Wi-Fi is built in. Join a network in **MENU > Wi-Fi**.\n\n" +
+      "**GKD Pixel 2 and R36S:** no Wi-Fi of their own. A **USB Wi-Fi adapter** gives them Wi-Fi while it's plugged in, and with it box art, RetroAchievements, System Update and Wi-Fi File Transfer. It needs a Realtek chip ZyperOS has a driver for, like the **TP-Link TL-WN725N**.\n" +
+      "• **Pixel 2:** the adapter goes in its USB-C port, on a USB-C adapter. When the shelf asks **What did you plug in?**, choose **USB Accessory**, or set **MENU > USB Accessories** to **Automatic**.\n" +
+      "• **R36S:** the adapter goes in its OTG port, on a USB-C to USB-A adapter.\n\n" +
+      "No adapter? **USB File Transfer** moves games over the USB cable instead, and no network around? Wi-Fi File Transfer makes the handheld its own hotspot, if its Wi-Fi can make one.",
   },
   transfer: {
     title: "Adding games",
     url: G + "adding-games-over-wi-fi",
     text:
       "**Over Wi-Fi:** join a network in **MENU > Wi-Fi**, open **MENU > Wi-Fi File Transfer**, then open `http://zyperos.local` (or the address it shows) in a browser and type the PIN.\n" +
-      "**Over the USB cable:** plug the Pixel 2 into a Mac, Linux or Windows 11 computer, choose **File Transfer** when it asks, and open the address it shows, `http://10.42.0.1`, and type the PIN. `http://zyperos.local` works too, but Windows may not open it over the cable: use the address there.\n\n" +
+      "**Over the USB cable:** plug the handheld into a Mac, Linux or Windows 11 computer, choose **File Transfer** when it asks, then open the address it shows in a browser and type the PIN. On the R36S, open **MENU > USB File Transfer** first, then plug the cable in. `http://zyperos.local` works too, but Windows may not open it over the cable: use the address there.\n\n" +
       "Drag games into their console's folder, albums into `Music`, books into `Audiobooks` and films into `Videos`. They're on the shelf when you leave the screen. A card with no games shows both ways on its home.\n\n" +
       "**Your computer didn't connect?** Unplug the cable and plug it back in: it can take a few tries. A USB-A to USB-C cable, with USB-A at the computer, connects every time.\n\n" +
       "**Card in a card reader on Windows?** ZYPEROS is the large exFAT drive. If Windows asks to format a drive, choose **Cancel**: that's ZyperOS's system. No drive letter? Disk Management, right-click ZYPEROS, **Change Drive Letter and Paths**, **Add**.\n\n" +
@@ -84,6 +86,6 @@ export const ANSWERS = {
       "• **SELECT + R1 / L1** quick save and load, **SELECT + R2 / L2** faster and slower.\n" +
       "• **MENU + START**, held a second, takes you home from anything.\n" +
       "• **POWER** saves and turns off; the next start puts you back in the game.\n\n" +
-      "**Controls** in the in-game menu lists every button for the game you're playing.",
+      "**Controls** in the in-game menu lists every button for the game you're playing. On the R36S, **FN** is MENU.",
   },
 };

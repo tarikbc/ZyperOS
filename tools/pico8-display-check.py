@@ -131,7 +131,10 @@ def launch_sh(tmp):
             p.mkdir(parents=True, exist_ok=True)
         put(zy / 'launch.sh', edit(ROOT / 'sd/zyperos/launch.sh'), False)
         put(zy / 'device.sh', edit(ROOT / 'sd/pixel2/device.sh') + '\ndevice_radios() { :; }\n', False)
-        for c in ('poweroff', 'reboot'):
+        # sync too: this computer's own flushes its every disk, network
+        # shares included (14.7 s once, 2026-12-03); the cause of launch.sh
+        # passing its limit here once (#592's note)
+        for c in ('poweroff', 'reboot', 'sync'):
             put(bin_ / c, f'#!/bin/sh\necho {c} >> "{calls}"\n')
         put(bin_ / 'pidof', '#!/bin/sh\nexit 1\n')
         put(bin_ / 'dmesg', '#!/bin/sh\n:\n')
@@ -194,7 +197,7 @@ exit 0
         if stuck is not None:
             # What it was doing at the limit, for the cause: alone it runs
             # in about 1.5 s, and once in a merge train's gate it passed 40 s
-            # with every step right (2026-12-01; the T-07 list)
+            # with every step right (2026-12-01)
             print('    what launch.sh was running at 40 s (pid ppid age state command):')
             for row in stuck or ['(nothing: launch.sh itself)']:
                 print(f'      {row}')
@@ -308,6 +311,10 @@ def defaults(tmp):
         """a cart opened as px2-open opens it: the request's Display"""
         if dsock.exists():
             dsock.unlink()
+        # ...and the channel's, which a launcher ended by the kill below
+        # leaves: the wait for ctl.sock is then for this launcher's, which
+        # is there only once it listens (src/ctl.c)
+        (cdir / 'ctl.sock').unlink(missing_ok=True)
         request.unlink(missing_ok=True)
         shelf('PICO8', 'celeste.p8')
         log = open(tmp / 'open.log', 'w')

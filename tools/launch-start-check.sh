@@ -27,6 +27,10 @@
 #      Installer left in the boot partition's pico8/, into Bios/PICO-8; a
 #      later start never reads the boot partition, and a first start with
 #      no PICO-8 there makes nothing.
+#   8. the same first start copies zyperos-home.txt, the systems ZyperOS
+#      Installer's Systems step turned off, beside the device database as
+#      home-setup.txt for the launcher (src/homesys.h); a later start never
+#      copies it, and with none in the boot partition there is no copy.
 D=${TMPDIR:-/tmp}/zyperos-launch-check.$$
 trap 'rm -rf "$D"' EXIT
 fails=0
@@ -35,9 +39,12 @@ fail() { echo "FAIL $dev: $*"; fails=$((fails + 1)); }
 # The copies of launch.sh and device.sh, and a check that each edit found its
 # line in launch.sh: an edit that finds nothing would test the device's paths
 # instead. device.sh names the card only through launch.sh's SDCARD.
+# /tmp/ first: sed runs each -e on what the ones before it wrote, and $D is
+# itself under /tmp where TMPDIR is not set (Linux), so a /tmp/ edit after
+# the others moved their scratch paths too, and nothing ran
 edit() {
-	sed -e "s#/mnt/SDCARD#$D/card#g" -e "s#/usr/share/zyperos/card#$D/seed#g" \
-	    -e "s#/tmp/#$D/tmp/#g" -e "s#/dev/kmsg#$D/kmsg#g" -e 's#( sleep 8$#( exit#' \
+	sed -e "s#/tmp/#$D/tmp/#g" -e "s#/mnt/SDCARD#$D/card#g" -e "s#/usr/share/zyperos/card#$D/seed#g" \
+	    -e "s#/dev/kmsg#$D/kmsg#g" -e 's#( sleep 8$#( exit#' \
 	    -e "s#/etc/zyperos/system#$D/system#g" "$1"
 }
 prepare() {
@@ -148,6 +155,7 @@ for dev in $(python3 tools/handhelds.py list); do
 	U=$D/card/.userdata/$dev
 	rm -rf "$U"
 	mkdir -p "$D/bootfs/pico8"
+	printf '# the installer\nhidden=N64,DC\n' > "$D/bootfs/zyperos-home.txt"
 	printf 'program' > "$D/bootfs/pico8/pico8_64"
 	printf 'data' > "$D/bootfs/pico8/pico8.dat"
 	echo 0.2.7 > "$D/bootfs/pico8/version.txt"
@@ -171,20 +179,27 @@ for dev in $(python3 tools/handhelds.py list); do
 	[ -x "$D/card/Bios/PICO-8/pico8_64" ] || fail "pico8_64 was copied not runnable"
 	grep -q 'pico8: your PICO-8 copied from the boot partition into Bios/PICO-8' "$LOG" ||
 		fail "the log does not say PICO-8 was copied"
+	[ "$(cat "$U/home-setup.txt" 2> /dev/null)" = "$(printf '# the installer\nhidden=N64,DC')" ] ||
+		fail "the first start did not copy zyperos-home.txt for the launcher: $(tail -n 3 "$D/out")"
+	grep -q "home: the installer's Home Systems copied for the launcher" "$LOG" ||
+		fail "the log does not say the home's systems were copied"
 	if [ "$dev" = pixel2 ]; then
 		grep -q umount "$D/calls" 2> /dev/null || fail "the boot partition was not let go of"
 	fi
 	# Any later start, the boot partition never read again
 	printf 'newer' > "$D/bootfs/pico8/pico8_64"
-	rm -f "$D/card/Bios/PICO-8/pico8_64"
+	rm -f "$D/card/Bios/PICO-8/pico8_64" "$U/home-setup.txt"
 	run
-	[ ! -f "$D/card/Bios/PICO-8/pico8_64" ] && ! grep -q -x mount "$D/calls" 2> /dev/null ||
+	[ ! -f "$D/card/Bios/PICO-8/pico8_64" ] && [ ! -f "$U/home-setup.txt" ] &&
+		! grep -q -x mount "$D/calls" 2> /dev/null ||
 		fail "a start after the first read the boot partition"
-	# A first start with no PICO-8 in the boot partition: nothing made
-	rm -rf "$U" "$D/bootfs/pico8" "$D/card/Bios/PICO-8"
+	# A first start with no PICO-8 in the boot partition: nothing made; and
+	# with no zyperos-home.txt, no copy of it
+	rm -rf "$U" "$D/bootfs/pico8" "$D/card/Bios/PICO-8" "$D/bootfs/zyperos-home.txt"
 	run
 	[ ! -d "$D/card/Bios/PICO-8" ] || fail "a first start with no PICO-8 made Bios/PICO-8"
+	[ ! -f "$U/home-setup.txt" ] || fail "a first start with no zyperos-home.txt made home-setup.txt"
 	rm -rf "$D/bootfs"
-	[ "$fails" = 0 ] && echo "ok $dev: a fresh install's PICO-8 copied from the boot partition at the first start only"
+	[ "$fails" = 0 ] && echo "ok $dev: a fresh install's PICO-8 and home's systems copied from the boot partition at the first start only"
 done
 [ "$fails" = 0 ] || exit 1

@@ -22,10 +22,11 @@
  * leaves his shadow on Beard where it was, and a hop's squash), toward the
  * ground by `dim`; `alpha` is his opacity, and `shadow` how strong that
  * shadow is, 0 for none: his shadow is baked for the height he stands at,
- * so none while he pops in by scale. */
+ * so none while he pops in by `scale` of his size, which takes his cells a
+ * few at a time (draw_zyper_scaled). */
 typedef struct {
 	zr_pose pose;
-	float   dim, shadow;
+	float   dim, shadow, scale;
 	Uint8   alpha;
 } tour_zyper;
 

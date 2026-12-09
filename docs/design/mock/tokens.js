@@ -345,6 +345,10 @@ window.ZYPER_TOKENS = {
       "ms": 420,
       "curve": "-"
     },
+    "zyper-follow": {
+      "ms": 60,
+      "curve": "follow"
+    },
     "tour-reward": {
       "ms": 1100,
       "curve": "-"

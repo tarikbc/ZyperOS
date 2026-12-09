@@ -22,5 +22,9 @@ CONFIG_FEATURE_SEAMLESS_GZ=y
 CONFIG_NTPD=y
 CONFIG_TIMEOUT=y
 
+# ionice, for the Pixel 2's read of its boot files in the idle IO class
+# (board/px2/boot-read.sh)
+CONFIG_IONICE=y
+
 # pgrep and pkill, and the other applets the ports run, are the ports' part:
 # board/zyperos/ports-busybox.fragment, listed after this one

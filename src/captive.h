@@ -20,7 +20,8 @@
  * That is the whole captive portal. */
 
 /* The hotspot's own address and the subnet it hands out. The USB cable's link
- * is 10.42.0.1 (plastron's S40usbgadget); the two never run together - the
+ * is a /30 of its own in 10.42.2.0 to 10.42.255.255 (src/cableid.h), never
+ * 10.42.1.x; the two never run together - the
  * adapter makes the USB port a host - but a different subnet keeps them
  * apart in anybody's head as well. */
 #define CAPTIVE_ADDR      "10.42.1.1"

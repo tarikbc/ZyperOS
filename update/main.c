@@ -552,6 +552,7 @@ static bool staged_ready(const up_manifest *m)
 /* ---- the system slots (update/slots.c) ------------------------------------ */
 
 static bool copy_checked(const char *src, const char *tmp, const up_file *f);
+static bool enough_space(uint64_t need);
 static bool channel_refuses(const char *version);
 static int refuse_test_build(const char *version);
 
@@ -582,15 +583,38 @@ static void sys_tick(uint64_t done, uint64_t total)
 	if (time(NULL) != last) { last = time(NULL); up_status_write(&S); }
 }
 
+/* The form of a boot file its slot gets. A system can carry one
+ * LZ4-compressed too, as boot/lz4/<name> beside boot/<name> (plastron's
+ * release.sh, its flavor's SYSTEM_BOOT_LZ4): with `fast`, a U-Boot that
+ * unpacks LZ4 at speed (up_boot_fast_lz4), the slot gets that form under
+ * <name>. The boot script loads <name> either way, and U-Boot's booti tells
+ * the forms apart by their first bytes. Without it, or without that file,
+ * the plain one: a U-Boot from before unpacks LZ4 slower than it reads the
+ * plain kernel. boot/'s folders never go onto the boot partition as they
+ * are, and a zyperos-update from before skips them. */
+static const up_file *boot_form(const up_manifest *m, const up_file *f, bool fast)
+{
+	char alt[PATH_MAX];
+	int i;
+
+	if (!fast) return f;
+	snprintf(alt, sizeof alt, "boot/lz4/%s", f->path + 5);
+	for (i = 0; i < m->nfiles; i++)
+		if (!strcmp(m->files[i].path, alt)) return &m->files[i];
+	return f;
+}
+
 /* Whether the boot partition (mounted at boot) has room for the system's
- * boot files in slot `slot`'s folder: what they need, the largest once more
- * for its copy beside the old file, against what is free and what that
- * folder's files of the same names give back. ZYPEROS_UPDATE_BOOT_FREE stands
+ * boot files in slot `slot`'s folder, in the form each goes in
+ * (boot_form), and `extra` bytes more (the closed
+ * files it adds): what they need, the largest once more for its copy beside
+ * the old file, against what is free and what that folder's files of the
+ * same names give back. ZYPEROS_UPDATE_BOOT_FREE stands
  * for the free bytes in the checks (tools/update-check.sh). False with why
  * in err. */
-static bool boot_room(const char *boot, char slot, const up_manifest *m, char *err, size_t errn)
+static bool boot_room(const char *boot, char slot, const up_manifest *m, bool fast, uint64_t extra, char *err, size_t errn)
 {
-	uint64_t need = 0, largest = 0, have = 0;
+	uint64_t need = extra, largest = 0, have = 0;
 	struct statvfs vfs;
 	struct stat sb;
 	char p[PATH_MAX];
@@ -598,11 +622,12 @@ static bool boot_room(const char *boot, char slot, const up_manifest *m, char *e
 	int i;
 
 	for (i = 0; i < m->nfiles; i++) {
-		const up_file *f = &m->files[i];
+		const up_file *f = &m->files[i], *put;
 
 		if (strncmp(f->path, "boot/", 5) || strchr(f->path + 5, '/')) continue;
-		need += f->size;
-		if (f->size > largest) largest = f->size;
+		put = boot_form(m, f, fast);
+		need += put->size;
+		if (put->size > largest) largest = put->size;
 		snprintf(p, sizeof p, "%s/%c/%s", boot, slot, f->path + 5);
 		if (!stat(p, &sb)) have += (uint64_t)sb.st_size;
 	}
@@ -619,10 +644,259 @@ static bool boot_room(const char *boot, char slot, const up_manifest *m, char *e
 	return false;
 }
 
-/* The staged, checked system into the slot that is not running: the root
- * written over its partition and read back, the kernel and the device tree
- * into the boot partition's folder for that slot, and bootstate.txt told to
- * boot it on trial. The running slot is not touched. */
+/* ---- the closed files (docs/updates.md, "Closed files") ------------------ */
+
+/* A system's list (format 2) names the closed files it links to on the boot
+ * partition's closed/ and never carries (the Brick's GPU and Wi-Fi files,
+ * the player's own copy). Each has a name of its own bytes, so one the card
+ * lacks is added beside the running system's, never over them: the system in
+ * either slot finds its own. Before anything of the slots is touched, the
+ * ones the card lacks are fetched from where they are published into the
+ * staging and checked (closed_stage), then copied into closed/ and read back
+ * (closed_place); only then is the other slot written. One that cannot be
+ * had stops the update there, and the running system goes on as it was. */
+
+/* The running image's lists of its closed files (plastron's .list files in
+ * /usr/share/zyperos/closed: size, name, ... a line);
+ * ZYPEROS_UPDATE_CLOSED_LISTS in the checks */
+static const char *closed_lists(void)
+{
+	const char *d = getenv("ZYPEROS_UPDATE_CLOSED_LISTS");
+	return d ? d : "/usr/share/zyperos/closed";
+}
+
+/* Whether `path` holds c's bytes: a plain file of its size and sum. With
+ * drop, the bytes come off the card, not from the cache. */
+static bool closed_is(const char *path, const up_closed *c, bool drop)
+{
+	struct stat sb;
+	char hex[UP_SHA_HEX + 1];
+
+	return !lstat(path, &sb) && S_ISREG(sb.st_mode) && (uint64_t)sb.st_size == c->size &&
+	       up_sha256_file(path, hex, drop) && !strcmp(hex, c->sha);
+}
+
+struct filebuf { FILE *f; uint64_t n, max; bool over; };
+
+static size_t file_write(char *d, size_t sz, size_t nm, void *u)
+{
+	struct filebuf *b = u;
+	size_t n = sz * nm;
+	if (b->n + n > b->max) { b->over = true; return 0; }   /* more than the list says: not it */
+	if (fwrite(d, 1, n, b->f) != n) return 0;
+	b->n += n;
+	return n;
+}
+
+/* url's bytes into `path`, at most `max` of them, synced. False with why. */
+static bool fetch_file(const char *url, const char *path, uint64_t max, char *err, size_t errn)
+{
+	struct filebuf b = { NULL, 0, max, false };
+	char eb[CURL_ERROR_SIZE] = "";
+	CURLcode rc;
+	bool ok;
+
+	/* Never anything but https from the release's own servers' peers: a
+	 * test's file:// source is the one other way (curl_common holds it too,
+	 * where libcurl can) */
+	if (!C.source_given && strncmp(url, "https://", 8)) { snprintf(err, errn, "not an https address"); return false; }
+	if (!(b.f = fopen(path, "wb"))) { snprintf(err, errn, "cannot write %s: %s", path, strerror(errno)); return false; }
+	curl_common(g_curl);
+	curl_easy_setopt(g_curl, CURLOPT_URL, url);
+	curl_easy_setopt(g_curl, CURLOPT_WRITEFUNCTION, file_write);
+	curl_easy_setopt(g_curl, CURLOPT_WRITEDATA, &b);
+	curl_easy_setopt(g_curl, CURLOPT_ERRORBUFFER, eb);
+	curl_easy_setopt(g_curl, CURLOPT_NOPROGRESS, 0L);
+	curl_easy_setopt(g_curl, CURLOPT_XFERINFOFUNCTION, progress_cb);
+	rc = curl_easy_perform(g_curl);
+	ok = rc == CURLE_OK;
+	if (!ok) snprintf(err, errn, "%s", b.over ? "more bytes than the list says" : eb[0] ? eb : curl_easy_strerror(rc));
+	if (fflush(b.f) || fsync(fileno(b.f))) ok = false;
+	if (fclose(b.f)) ok = false;
+	return ok;
+}
+
+/* For check's line: the bytes of m's closed files the boot partition has
+ * none of by that name and size (each name is its bytes'), and how many */
+static uint64_t closed_missing(const up_manifest *m, int *n)
+{
+	char err[300], p[PATH_MAX];
+	const char *boot;
+	uint64_t sum = 0;
+	int i;
+
+	if (!m->nclosed || !(boot = up_boot_open(err, sizeof err))) return 0;
+	for (i = 0; i < m->nclosed; i++) {
+		struct stat sb;
+		snprintf(p, sizeof p, "%s/closed/%s", boot, m->closed[i].name);
+		if (!lstat(p, &sb) && S_ISREG(sb.st_mode) && (uint64_t)sb.st_size == m->closed[i].size) continue;
+		sum += m->closed[i].size;
+		(*n)++;
+	}
+	up_boot_close();
+	return sum;
+}
+
+/* The ones of m's closed files the boot partition lacks (want[i]), each
+ * fetched into the staging's .closed/ and checked there; their bytes in
+ * *need. Returns 0, or 2 with the state said: stopped when one could not
+ * be had (the network; Download goes on from here), error when one is not
+ * what the list names. Nothing of the slots or the boot partition is
+ * written. */
+static int closed_stage(const up_manifest *m, bool *want, uint64_t *need)
+{
+	char err[300], p[PATH_MAX], dir[PATH_MAX], part[PATH_MAX + 8];
+	const char *boot;
+	uint64_t total = 0;
+	int i, n = 0;
+
+	*need = 0;
+	if (!m->nclosed) return 0;
+	if (!(boot = up_boot_open(err, sizeof err))) { say("error", "%s", err); return 2; }
+	for (i = 0; i < m->nclosed; i++) {
+		snprintf(p, sizeof p, "%s/closed/%s", boot, m->closed[i].name);
+		want[i] = !closed_is(p, &m->closed[i], false);
+		if (want[i]) { *need += m->closed[i].size; n++; }
+	}
+	up_boot_close();
+	if (!n) return 0;
+	if (!enough_space(*need)) {
+		S.need = *need + SPACE_MARGIN;
+		say("space", "the card needs %llu MB free for the system's closed files", (unsigned long long)(S.need >> 20));
+		return 2;
+	}
+	snprintf(dir, sizeof dir, "%s/.closed", C.next);
+	if (mkdirs(dir)) { say("error", "cannot make %s: %s", dir, strerror(errno)); return 2; }
+	S.done = 0;
+	S.total = *need;
+	S.files_done = 0;
+	S.files_total = n;
+	for (i = 0; i < m->nclosed; i++) {
+		const up_closed *c = &m->closed[i];
+
+		if (!want[i]) continue;
+		snprintf(p, sizeof p, "%s/%s", dir, c->name);
+		if (!closed_is(p, c, false)) {
+			logf_("the system's closed file %s, from %s", c->name, c->url);
+			say("downloading", NULL);
+			snprintf(part, sizeof part, "%s.part", p);
+			if (!fetch_file(c->url, part, c->size, err, sizeof err)) {
+				unlink(part);
+				if (g_stop) { say("stopped", "stopped: it goes on from here next time"); return 2; }
+				say("stopped", "could not get the closed file %s: %s", c->name, err);
+				return 2;
+			}
+			if (!closed_is(part, c, true)) {
+				unlink(part);
+				say("error", "the closed file %s is not the one the list names (its size or checksum differs)", c->name);
+				return 2;
+			}
+			if (rename(part, p)) { unlink(part); say("error", "cannot keep %s", p); return 2; }
+		}
+		total += c->size;
+		S.done = total;
+		S.files_done++;
+		up_status_write(&S);
+	}
+	logf_("the system's closed files: %d fetched and checked, %llu bytes", n, (unsigned long long)total);
+	return 0;
+}
+
+/* The staged closed files (want[i]) into the boot partition's closed/: each
+ * copied beside as <name>.new, checked as it goes, renamed into place and
+ * read back off the card. False with why. */
+static bool closed_place(const char *boot, const up_manifest *m, const bool *want, char *err, size_t errn)
+{
+	char dir[PATH_MAX], src[PATH_MAX], dst[PATH_MAX], tmp[PATH_MAX + 8];
+	int i;
+
+	snprintf(dir, sizeof dir, "%s/closed", boot);
+	if (m->nclosed && mkdirs(dir)) { snprintf(err, errn, "cannot make %s: %s", dir, strerror(errno)); return false; }
+	for (i = 0; i < m->nclosed; i++) {
+		const up_closed *c = &m->closed[i];
+		up_file f;
+
+		if (!want[i]) continue;
+		memset(&f, 0, sizeof f);
+		snprintf(f.sha, sizeof f.sha, "%s", c->sha);
+		f.size = c->size;
+		snprintf(src, sizeof src, "%s/.closed/%s", C.next, c->name);
+		snprintf(dst, sizeof dst, "%s/%s", dir, c->name);
+		snprintf(tmp, sizeof tmp, "%s.new", dst);
+		if (!copy_checked(src, tmp, &f) || rename(tmp, dst) || !closed_is(dst, c, true)) {
+			unlink(tmp);
+			snprintf(err, errn, "cannot put the closed file %s on the boot partition", c->name);
+			return false;
+		}
+	}
+	return true;
+}
+
+/* What is in closed/ that neither the running system's lists nor the new
+ * system's list names goes: the files of the system in the other slot, which
+ * is being written over (bootstate already says it holds none), and anything
+ * cut short. Only with both lists at hand: without the running one's, it
+ * cannot tell what the running system needs, and nothing goes. */
+static void closed_sweep(const char *boot, const up_manifest *m)
+{
+	char dir[PATH_MAX], p[PATH_MAX], line[1024], name[128];
+	char **keep = NULL;
+	int nkeep = 0, cap = 0, i;
+	DIR *d;
+	struct dirent *e;
+	bool lists = false;
+
+	if (!m->nclosed) return;
+	if ((d = opendir(closed_lists()))) {
+		while ((e = readdir(d))) {
+			size_t l = strlen(e->d_name);
+			FILE *f;
+
+			if (l < 6 || strcmp(e->d_name + l - 5, ".list")) continue;
+			snprintf(p, sizeof p, "%s/%s", closed_lists(), e->d_name);
+			if (!(f = fopen(p, "r"))) continue;
+			lists = true;
+			while (fgets(line, sizeof line, f)) {
+				unsigned long long size;
+				if (sscanf(line, "%llu %127s", &size, name) != 2) continue;
+				if (nkeep == cap) {
+					char **k = realloc(keep, (size_t)(cap = cap ? cap * 2 : 32) * sizeof *k);
+					if (!k) { fclose(f); closedir(d); goto out; }
+					keep = k;
+				}
+				if (!(keep[nkeep] = strdup(name))) { fclose(f); closedir(d); goto out; }
+				nkeep++;
+			}
+			fclose(f);
+		}
+		closedir(d);
+	}
+	if (!lists) { logf_("no lists of the running system's closed files in %s: closed/ kept as it is", closed_lists()); goto out; }
+	snprintf(dir, sizeof dir, "%s/closed", boot);
+	if (!(d = opendir(dir))) goto out;
+	while ((e = readdir(d))) {
+		bool named = false;
+		struct stat sb;
+
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+		for (i = 0; i < nkeep && !named; i++) named = !strcmp(keep[i], e->d_name);
+		for (i = 0; i < m->nclosed && !named; i++) named = !strcmp(m->closed[i].name, e->d_name);
+		snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+		if (named || lstat(p, &sb) || !S_ISREG(sb.st_mode)) continue;
+		if (!unlink(p)) logf_("closed/%s: no system here needs it, removed", e->d_name);
+	}
+	closedir(d);
+out:
+	for (i = 0; i < nkeep; i++) free(keep[i]);
+	free(keep);
+}
+
+/* The staged, checked system into the slot that is not running: first the
+ * closed files it names and the card lacks, fetched, checked and put in
+ * closed/ (a failure stops it here, nothing of the slots touched); then the
+ * root written over its partition and read back, the kernel and the device
+ * tree into the boot partition's folder for that slot, and bootstate.txt
+ * told to boot it on trial. The running slot is not touched. */
 static int install_system(const up_manifest *m)
 {
 	char err[300], src[PATH_MAX], dir[PATH_MAX], dst[PATH_MAX], tmp[PATH_MAX + 8], old[32], pv[32];
@@ -630,11 +904,14 @@ static int install_system(const up_manifest *m)
 	const up_file *root = NULL;
 	up_bootstate bs;
 	char other = up_slot_other();
-	int i;
+	bool want[UP_MAX_CLOSED], fast = up_boot_fast_lz4();
+	uint64_t closed_need;
+	int i, rc;
 
 	for (i = 0; i < m->nfiles; i++)
 		if (!strcmp(m->files[i].path, "root.squashfs")) root = &m->files[i];
 	if (!root) { say("error", "the system's list has no root.squashfs"); return 2; }
+	if ((rc = closed_stage(m, want, &closed_need))) return rc;
 	S.files_done = 0;
 	S.files_total = 0;
 	/* The other slot's system goes from here: a cut write leaves it half
@@ -646,7 +923,8 @@ static int install_system(const up_manifest *m)
 	/* Room for the slot's kernel and device tree (and the Brick's
 	 * initramfs) first: short of it, nothing is written, the other slot's
 	 * system included */
-	if (!boot_room(boot, other, m, err, sizeof err)) { up_boot_close(); say("error", "%s", err); return 2; }
+	if (!boot_room(boot, other, m, fast, closed_need, err, sizeof err)) { up_boot_close(); say("error", "%s", err); return 2; }
+	if (!closed_place(boot, m, want, err, sizeof err)) { up_boot_close(); say("error", "%s", err); return 2; }
 	up_bootstate_read(boot, &bs);
 	snprintf(old, sizeof old, "%s", up_bootstate_version(&bs, other));
 	up_bootstate_set_version(&bs, other, "-");
@@ -654,6 +932,7 @@ static int install_system(const up_manifest *m)
 	strcpy(bs.trial, "0");
 	strcpy(bs.try_, "0");
 	if (!up_bootstate_write(boot, &bs)) { up_boot_close(); say("error", "cannot write bootstate.txt"); return 2; }
+	closed_sweep(boot, m);
 	up_boot_close();
 	snprintf(tmp, sizeof tmp, "%s/rollback", C.state);
 	unlink(tmp);
@@ -669,12 +948,14 @@ static int install_system(const up_manifest *m)
 	snprintf(dir, sizeof dir, "%s/%c", boot, other);
 	mkdirs(dir);
 	for (i = 0; i < m->nfiles; i++) {
-		const up_file *f = &m->files[i];
+		const up_file *f = &m->files[i], *put;
 		if (strncmp(f->path, "boot/", 5) || strchr(f->path + 5, '/')) continue;
-		snprintf(src, sizeof src, "%s/%s", C.next, f->path);
+		put = boot_form(m, f, fast);
+		if (put != f) logf_("%s goes into slot %c as %s: this U-Boot unpacks LZ4 at speed", put->path, other, f->path + 5);
+		snprintf(src, sizeof src, "%s/%s", C.next, put->path);
 		snprintf(dst, sizeof dst, "%s/%s", dir, f->path + 5);
 		snprintf(tmp, sizeof tmp, "%s.new", dst);
-		if (!copy_checked(src, tmp, f) || rename(tmp, dst)) {
+		if (!copy_checked(src, tmp, put) || rename(tmp, dst)) {
 			up_boot_close();
 			say("error", "cannot put %s on the boot partition", f->path);
 			return 2;
@@ -1072,6 +1353,7 @@ static int do_check(up_manifest *m, bool keep)
 		return 0;
 	}
 	S.download = download_size(m, &nfiles);
+	if (G_SYS) S.download += closed_missing(m, &nfiles);
 	if (!S.download) S.download = 1;   /* nothing to fetch still has a step */
 	say("available", "%s: %d files, %llu bytes to download", m->version, nfiles, (unsigned long long)S.download);
 	return 0;
