@@ -465,7 +465,9 @@ void plat_present(void)
 
 	wdog_feed();                    /* the loop came round (wdog.h) */
 	SDL_GetRenderDrawColor(ren, &r, &g, &b, &a);
-	plat_grab_frame(ren, NULL);   /* no video kept under the frame */
+	/* A video goes under the frame on the panel alone (show_screen), so a
+	 * shot of it is put together as the panel shows it */
+	plat_grab_frame(ren, under.on ? &(plat_under){ under.tex, under.src, under.dst, under.bg } : NULL);
 	plat_overlay_present(ren);
 	if (!video_shown) {
 		take_from_splash();
