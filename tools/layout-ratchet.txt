@@ -7,6 +7,9 @@
 1 device/brick.c
 1 device/pixel2_levels.h
 2 device/r36s_levels.h
+1 device/rg35xxsp.c
+1 device/rg35xxsp_gpu.h
+2 device/rg35xxsp_levels.h
 2 device/rk817_levels.h
 2 dl_screen.c
 2 ds/gauge.h

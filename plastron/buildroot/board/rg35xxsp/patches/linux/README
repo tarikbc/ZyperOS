@@ -1,0 +1,91 @@
+The RG35XX SP's kernel patches, and the firmware its config embeds
+
+These are ROCKNIX's, from
+https://github.com/ROCKNIX/distribution, projects/ROCKNIX/devices/H700/
+patches/linux (the H700 handhelds' stack: the RG35XX SP, Plus, 2024 and H).
+scripts/build-rg35xxsp-kernel.sh applies them, in filename order, to
+kernel.org's linux-7.2.tar.xz with git apply -p1 -C1; plastron's Buildroot
+build applies the same directory with patch -F0 -g0 -p1 (no fuzz at all), in
+the order the series file here gives. A patch that does not apply stops
+either build, and the two produce the same tree (the context note below).
+
+Why five of ROCKNIX's thirty-two files are absent
+  0140-rg35xx-2024-use-rocknix-joypad-driver.patch  the board's device tree
+      writes the joypad node itself (board/rg35xxsp/dts), so the 2024 tree's
+      node and ROCKNIX's patch for it are not ours.
+  0144-Update-sun50i-h700-anbernic-rg35xx-h.dts.patch  sets amux-count under
+      the RG35XX H's &joypad, which is 0140's label: with 0140 out, the -h
+      tree does not parse, and `make dtbs` stops on it for every Anbernic
+      H700 board, not only the H. The H is not this port's device, and the
+      two trees in board/rg35xxsp/dts build in that run without it.
+  0150-add-forcefeedback.patch  adds rumble properties to the node 0140
+      creates. Without 0140 there is nothing for it to apply to.
+  0154-rocknix-dt-id.patch  names ROCKNIX's own bootloader id; the SP's tree
+      is the port's, not ROCKNIX's image.
+  0203-sound-soc-Add-sunxi_v2-for-h616-ahub.patch.disabled  ROCKNIX's own
+      audio HUB driver, which they ship switched off.
+
+The ten that are not ROCKNIX's text as published
+  0002-rg35xx-enable-HDMI-LCD.patch  regenerated against vanilla 7.2.0. Its
+      two sun8i_mixer.c hunks (the unused phy_index, and the engine.ops
+      assignment the DE33 branch makes itself) no longer apply to 7.2.0's
+      context, and are folded in rather than shipped as a fixup patch.
+  0002a-rg35xx-sp-7.2-fixups.patch  the DRM_PANEL_MIPI Kconfig entry. It
+      travels in 0110, whose hunk 7.2.0 no longer takes (a Motorola panel
+      block now sits where it anchors), so 0110 carries the driver and its
+      Makefile line, and the entry comes from here. It sorts after 0002 and
+      before 0110.
+  0110-v2_20250226_kikuchan98_drm_panel_add_generic_mipi_panel_driver.patch
+      the generic MIPI-DSI/DPI(+SPI) panel driver. It lost its DRM_PANEL_MIPI
+      Kconfig hunk in 7.2.0, so the driver and its Makefile line travel from
+      here and the Kconfig entry comes from 0002a.
+  0010-rg35xx-enable-pwm-backlight.patch,
+  0126-20241018_macroalpha82_rg35xx_add_additional_hardware_support.patch,
+  0127-enable-mmc1-for-RG35XX-2024.patch,
+  0152-rg35xx-2024-enable-usb-otg.patch,
+  0153-enable-rgb-leds.patch,
+  0159-arm64-dts-rg35xx-2024-keep-the-second-sd-card-powered.patch,
+  0204-dts-Enable-hdmi-sound.patch
+      their context lines taken from 7.2.0, the changes untouched (0127 also
+      keeps the leading space of a context line it lost on the way to us,
+      which patch(1) forgives and git apply does not). Buildroot applies a
+      patch directory with patch -F0 (support/scripts/apply-patches.sh): no
+      fuzz at all, and these hunks were generated where the Anbernic device
+      trees had more lines around them than 7.2.0's, so patch found no place
+      for them while git apply -C1 did. Regenerating the context (not the
+      change) lets the one stack apply both ways: a fresh tree patched with
+      patch -F0 -g0 -p1 and one patched with git apply -p1 -C1 come out
+      byte-identical (2026-11-30).
+
+The firmware
+  linux-rg35xxsp.config's CONFIG_EXTRA_FIRMWARE names five files, and none is
+  in this repository. scripts/fetch-rg35xxsp-panels.sh fetches the two panel
+  descriptors from ROCKNIX, at the commit and with the sha256 sums it pins; and
+  scripts/build-rg35xxsp-kernel.sh fetches the RTL8821CS's Wi-Fi firmware and
+  wireless-regdb at the versions Buildroot's linux-firmware and wireless-regdb
+  packages pin. The Buildroot build fetches the panels the same way and takes
+  the other two from those packages. board/rg35xxsp/README.md gives the
+  versions, commits, sha256 sums and licences, and says why they are embedded
+  rather than left in /lib/firmware. Nothing is fetched at kernel build time
+  that is not pinned and checked.
+
+  panels/anbernic,rg35xx-plus-panel.panel,
+  panels/anbernic,rg35xx-sp-v2-panel.panel  the descriptors
+      panel-mipi-dpi-spi reads for the unit's panel and the v2 panel's: each
+      panel's name, size, timing and init sequence (the plus-panel is the
+      640x480 one). From ROCKNIX's projects/ROCKNIX/packages/linux-firmware/
+      kernel-firmware/extra-firmware/panels/, at the commit board/README.md
+      pins. ROCKNIX publishes no licence text that names these descriptors:
+      they are fetched at build time and used as ROCKNIX publishes them, under
+      ROCKNIX's terms, and board/README.md and THIRD-PARTY.md say so plainly.
+  rtw88/rtw8821c_fw.bin  the RTL8821CS's Wi-Fi firmware, from linux-firmware,
+      whose WHENCE declares the rtw88 files "Redistributable. See
+      LICENCE.rtlwifi_firmware.txt for details"; taken from Buildroot's
+      linux-firmware package.
+  regulatory.db, regulatory.db.p7s  wireless-regdb's channel database and its
+      signature, ISC, taken from Buildroot's wireless-regdb package.
+
+  No copy of those files or their licence texts ships in this repository: the
+  panels are fetched at build time, and Buildroot's packages install the other
+  three, licence texts included, in the card's /lib/firmware, with the kernel
+  embedding the same bytes. THIRD-PARTY.md names both licences.

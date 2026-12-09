@@ -1,0 +1,9 @@
+# The RG35XX SP test card's boot settings, read by its boot script before it
+# starts Linux. Edit on any computer; a line starting with # is off.
+#
+# BLACK SCREEN? SP units come with one of two panels (screens), and the card
+# cannot tell which one yours has. With nothing set here it drives the plus
+# panel, the one most units have. If the screen stays black, take the # off
+# the zy_panel line below, put v2 after the =, save, and start the unit again.
+# The two names are plus and v2; anything else is the plus panel.
+#zy_panel=plus

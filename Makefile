@@ -704,6 +704,7 @@ check-core-stamp:
 check-core-room:
 	@sh tools/core-room-check.sh
 
+
 # The debugging tools (docs/building.md, "Debugging on the device"). px2-perf's
 # percentiles, frame times, CPU ticks and speed against the clock
 # (tools/px2-perf.h), plain C on this computer; px2-snap's choice of a game's
@@ -1544,6 +1545,29 @@ build-native/emptyhome-check: tools/emptyhome-check.c src/emptyhome.c src/emptyh
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
 	      -o $@ tools/emptyhome-check.c src/emptyhome.c src/canvas.c $(I18N_SRC)
 
+
+# The RG35XX SP's cable, from the board's two facts to File Transfer's three
+# ways in: the probe (src/device/rg35xxsp_usb.h) walked as the platform walks
+# it, the link it gives, then the empty home's A, MENU's row and Developer
+# Mode's gate through their own functions.
+check-rg35xxsp-cable: build-native/rg35xxsp-cable-check
+	@./build-native/rg35xxsp-cable-check
+
+build-native/rg35xxsp-cable-check: tools/rg35xxsp-cable-check.c src/emptyhome.c src/emptyhome.h \
+                                   src/device/rg35xxsp_usb.c src/device/rg35xxsp_usb.h src/sys_menu.c \
+                                   src/wifi_menu.c src/wifi.c src/homesys.c src/menu.c src/game_menu.c \
+                                   src/controls.c src/hotkeys.c src/powerhold.c src/remap.c src/ctltab.c \
+                                   src/audioout.c src/sidelights.c src/keyhints.c src/spawn.c \
+                                   src/device/td_model.c src/device/pixel2_model.c \
+                                   src/device/brick_model.c src/canvas.c $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
+	      -o $@ tools/rg35xxsp-cable-check.c src/device/rg35xxsp_usb.c src/emptyhome.c src/sys_menu.c \
+	      src/wifi_menu.c src/wifi.c src/homesys.c src/menu.c src/game_menu.c src/controls.c \
+	      src/hotkeys.c src/powerhold.c src/remap.c src/ctltab.c src/audioout.c src/sidelights.c \
+	      src/keyhints.c src/spawn.c src/device/td_model.c src/device/pixel2_model.c \
+	      src/device/brick_model.c src/canvas.c $(I18N_SRC)
+
 check-roundrect: build-native/roundrect-check
 	@./build-native/roundrect-check | tail -1
 
@@ -2036,12 +2060,33 @@ check-border-lists:
 	else echo "check-border-lists: skipped, no SDL2"; fi
 
 # How the Brick's initramfs (plastron's brick-rootswitch) reads the kernel's
-# line: the slot's root the boot script names, and a developer's root update
+# line: the slot's root the boot script names, and a developer's root update.
+# And both boards' rootswitch.c, as their packages build it: the Brick's with
+# its defaults, the RG35XX SP's with the two defines package/
+# rg35xxsp-rootswitch/rg35xxsp-rootswitch.mk passes (asserted here, so a flag
+# changed or mistyped there fails). rootswitch.c is Linux (devtmpfs, mount(2),
+# /sys), so the two builds are skipped where its headers are not.
 check-rootswitch:
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -O1 -g -Iplastron/buildroot/package/brick-rootswitch/src \
 	      -o build-native/rootswitch-check tools/rootswitch-check.c
 	@./build-native/rootswitch-check
+	@defines=$$(grep -o -e '-DROOTSWITCH_[A-Z_]*=[01]' \
+	    plastron/buildroot/package/rg35xxsp-rootswitch/rg35xxsp-rootswitch.mk | paste -sd' ' -); \
+	[ "$$defines" = "-DROOTSWITCH_NAMED_PARTS=0 -DROOTSWITCH_ROOT_UPDATE=0" ] || \
+	  { echo "check-rootswitch: rg35xxsp-rootswitch.mk passes '$$defines', not the SP's two defines" >&2; exit 1; }
+	@if [ "$$(uname -s)" != Linux ]; then echo "check-rootswitch: rootswitch.c is Linux; both builds skipped"; exit 0; fi; \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O2 -Iplastron/buildroot/package/brick-rootswitch/src \
+	    -o build-native/rootswitch-brick plastron/buildroot/package/brick-rootswitch/src/rootswitch.c && \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O2 -Iplastron/buildroot/package/brick-rootswitch/src \
+	    -DROOTSWITCH_NAMED_PARTS=0 -DROOTSWITCH_ROOT_UPDATE=0 \
+	    -o build-native/rootswitch-rg35xxsp plastron/buildroot/package/brick-rootswitch/src/rootswitch.c && \
+	echo "check-rootswitch: the Brick's and the SP's rootswitch both build"
+
+# The RG35XX SP's slot boot, run the way U-Boot runs it (tools/rg35xxsp-boot-check.sh):
+# a slot with its files boots, one without its Image.lz4 falls back to the other
+check-rg35xxsp-boot:
+	@sh tools/rg35xxsp-boot-check.sh
 
 # Where the Brick's first start puts the games partition (its datapart): after
 # root B, partition 5, never over what a card of another layout holds
@@ -2483,6 +2528,26 @@ device-files:
 	@mkdir -p config/device
 	./build-native/devicegen config/device
 
+# The RG35XX SP's own numbers and files (tools/rg35xxsp-features-check.c): its
+# 8% default on its 0..2499 ladder, the H616 codec's DAC control and window,
+# its route switches, its own asound.conf, the deleted headphone switch, the
+# board's packages, and the launcher's route on the PREPROCESSED source, so
+# comments and dead #ifs cannot satisfy it. The binary takes absolute paths
+# and the repository root, so it runs from any working directory.
+check-rg35xxsp-features: build-native/rg35xxsp-features-check
+	@if [ "$$(uname -s)" != Linux ]; then echo "skipped: the SP's launcher file includes <linux/input.h>"; exit 0; fi; \
+	mkdir -p build-native && \
+	SDL="$$(pkg-config --cflags sdl2 2>/dev/null || sdl2-config --cflags 2>/dev/null)"; \
+	$(CC) -std=gnu11 -D_GNU_SOURCE -Isrc $$SDL -DZYPEROS_DEVICE_ID='"rg35xxsp"' -E -P src/device/rg35xxsp.c -o build-native/rg35xxsp-features-launcher.i && \
+	$(CC) -std=gnu11 -D_GNU_SOURCE -Isrc -DZYPEROS_PROFILE=device_profile_rg35xxsp -E -P src/profile.c -o build-native/rg35xxsp-features-profile.i && \
+	./build-native/rg35xxsp-features-check "$(CURDIR)/build-native/rg35xxsp-features-launcher.i" \
+		"$(CURDIR)/build-native/rg35xxsp-features-profile.i" "$(CURDIR)"
+
+build-native/rg35xxsp-features-check: tools/rg35xxsp-features-check.c src/device/rg35xxsp_levels.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -o $@ tools/rg35xxsp-features-check.c
+
+
 check-devicegen: build-native/devicegen
 	@mkdir -p build-native/devicegen-out
 	@./build-native/devicegen build-native/devicegen-out
@@ -2510,7 +2575,7 @@ build-native/devices-check: tools/devices-check.c src/profile.c src/canvas.c src
 # (the Smart Pro's are the Brick's platform layer with its own folder) with
 # each one's sticks' reader (ZYDEV_STICKS: src/device/<it>_sticks.c),
 # src/profile.c with each device's profile and model, the Smart Pro's pads
-# reader, Diatom's two ports, and portkeys whole (check-portkeys-flow
+# reader, Diatom's three ports, and portkeys whole (check-portkeys-flow
 # compiles its reader and loop alone). Syntax
 # only, so it needs the headers and no device. Elsewhere it says it skipped,
 # so it is not in CHECKS (a Mac's make check would only ever skip it), and CI
@@ -2544,6 +2609,10 @@ check-device-compile:
 		diatom/port/pixel2.c diatom/port/rumble_evdev.c diatom/port/panelgamma.c; \
 	echo "  diatom: port/r36s.c (port/pixel2.c with the R36S's keys)"; \
 	$(CC) $$F $$D $$(pkg-config --cflags sdl2 egl glesv2 gbm libdrm) diatom/port/r36s.c; \
+	echo "  diatom: port/rg35xxsp.c (port/pixel2.c with the SP's keys and codec)"; \
+	$(CC) $$F $$D $$(pkg-config --cflags sdl2 egl glesv2 gbm libdrm) diatom/port/rg35xxsp.c; \
+	echo "  diatom: each port's power ceilings and thermal zones are its own device's"; \
+	python3 tools/diatom-ports-check.py "$(CC)" "-std=gnu11 -D_GNU_SOURCE $$D $$(pkg-config --cflags sdl2 egl glesv2 gbm libdrm)"; \
 	echo "  portkeys: tools/portkeys.c, whole, for each handheld that carries it (ZYDEV_HELPERS),"; \
 	echo "    with its platform layer's hardware (tools/pkdev_<backend>.c)"; \
 	for d in $(DEVICE_IDS); do \
