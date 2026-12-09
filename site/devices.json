@@ -198,14 +198,14 @@
         "wifi-faq": "For Wi-Fi, yes: the R36S has none built in, and takes a USB Wi-Fi adapter in its OTG port, which gives it Wi-Fi and its own hotspot. File Transfer over the USB cable does not work on it yet. USB tethering from an Android phone is there with no adapter, but not tried on one yet.",
         "guide": "The guide shows the GKD Pixel 2; the R36S installs the same way, with its board on the installer's Board step."
       },
-      "install": "Pick it in ZyperOS Installer, which asks which board your R36S has, for its screen. Clone boards are not supported. It needs no closed files.",
+      "install": "Pick it in ZyperOS Installer, which asks which board your R36S has, for its screen. Clone boards are not supported yet. It needs no closed files.",
       "after_install": "The R36S has no storage of its own: it starts from this card.",
       "faq": [
         {
           "id": "r36s-faq",
           "q": "Does it run on the R36S?",
           "a": [
-            "Yes, from 1.1.1: the R36S (RK3326), from its first card slot. Its boards and screens differ, so ZyperOS Installer asks which board you have: the V12, V21, V22, V30 and their kin. Clone boards are not supported. It runs on a tester's V12 board, and I test it on my own V21. Headphones play, charging from the DC port shows, its red and green light is in MENU > Side Lights, and the Link Cable plays with a Pixel 2 over one USB-C cable. PortMaster's ports, OpenBOR and your own PICO-8, the old-screen shaders, and NES Player 2 on a friend's phone come with it too. A USB Wi-Fi adapter in its OTG port gives it Wi-Fi and its own hotspot. File Transfer over the USB cable does not work on it yet, and USB tethering from an Android phone is there but not tried on one yet. It has no Bluetooth, no rumble motor and no Wi-Fi of its own.",
+            "Yes, from 1.1.1: the R36S (RK3326), from its first card slot. Its boards and screens differ, so ZyperOS Installer asks which board you have: the V12, V21, V22, V30 and their kin. Clone boards are not supported yet, and support for them is planned. It runs on a tester's V12 board, and I test it on my own V21. Headphones play, charging from the DC port shows, its red and green light is in MENU > Side Lights, and the Link Cable plays with a Pixel 2 over one USB-C cable. PortMaster's ports, OpenBOR and your own PICO-8, the old-screen shaders, and NES Player 2 on a friend's phone come with it too. A USB Wi-Fi adapter in its OTG port gives it Wi-Fi and its own hotspot. File Transfer over the USB cable does not work on it yet, and USB tethering from an Android phone is there but not tried on one yet. It has no Bluetooth, no rumble motor and no Wi-Fi of its own.",
             "Players on the ZyperOS Discord test it with me, and their logs show me what to fix."
           ],
           "link": "See the page for the R36S"
