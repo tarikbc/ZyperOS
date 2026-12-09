@@ -465,7 +465,7 @@ void plat_present(void)
 
 	wdog_feed();                    /* the loop came round (wdog.h) */
 	SDL_GetRenderDrawColor(ren, &r, &g, &b, &a);
-	plat_grab_frame(ren);
+	plat_grab_frame(ren, NULL);   /* no video kept under the frame */
 	plat_overlay_present(ren);
 	if (!video_shown) {
 		take_from_splash();
@@ -991,6 +991,7 @@ void plat_input_poll(in_state *st)
 	wdog_feed();
 	backlight_watch();
 	memset(st->pressed, 0, sizeof st->pressed);
+	st->presses = 0;
 	st->power_tap = false;
 	if (plat_terminating()) st->quit_requested = true;
 	plat_in_battery(ask_gauge);
@@ -1298,13 +1299,6 @@ static void night_plan(time_t now, bool force)
 #define SCREEN_SATURATION_FILE "/sys/devices/platform/ff460000.vop/saturation"
 #define SCREEN_SATURATION_LIT  "/sys/devices/platform/ff470000.vop/saturation"
 static int screen_saturation_on = 0;   /* the step on the knob now */
-
-/* The SP has no stick of any kind, so there is no gain to calibrate: the
- * joypad's sysfs has no such directory whether or not its driver is built */
-bool plat_stick_tuning_here(void)
-{
-	return false;
-}
 
 bool plat_screen_saturation_here(void)
 {
@@ -2238,8 +2232,13 @@ void plat_brightness_set(int level)
  * missing adapter, and the menus must still offer Wi-Fi to turn it on. No
  * Bluetooth. */
 bool plat_has_wifi(void)      { return true; }
-/* The radio's wlan0 stays as the supplicant goes: nothing to power */
-bool plat_wifi_radio(bool on) { return !on || plat_has_wifi(); }
+/* The radio's wlan0 stays as the supplicant goes: nothing to power, and
+ * nothing to wait for. The test is wlan0's presence, not plat_has_wifi(),
+ * which is true whether or not the interface is up: a wlan0 away is the
+ * radio off, and hotspot's radio_step gives up on it (-1) rather than
+ * starting hostapd on nothing. */
+int  plat_wifi_radio_on(void)  { return access("/sys/class/net/wlan0", F_OK) == 0 ? 1 : -1; }
+void plat_wifi_radio_off(void) { }
 /* Bluetooth, the GPU's shaders, one speaker, brightness on FUNCTION with a
  * volume key (key_event), the side lights and Player 2: its profile's
  * (src/device/pixel2_profile.c). */
