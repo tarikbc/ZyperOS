@@ -461,8 +461,12 @@ def main():
         time.sleep(0.3)
         held = frames(sock, tmp, 'held')
         ask(sock, 'release menu')
-        time.sleep(1.0)
-        opened = frames(sock, tmp, 'opened')
+        # The menu as it opens: its screen named first, then its frame,
+        # each waited for, not read a fixed time after the release: a slow
+        # runner drew it more than 1.0 s after (#740's CI, the shelf as it
+        # was in the frame read then)
+        until(lambda: ask(sock, 'state').get('screen'), lambda s: s != 'games', 10.0)
+        opened = until(lambda: frames(sock, tmp, 'opened'), lambda f: apart(before, f) > 0.15, 5.0)
         k = apart(before, held)
         check(k < 0.05, f'MENU held alone opens nothing yet ({k:.1%} apart)')
         k = apart(before, opened)
