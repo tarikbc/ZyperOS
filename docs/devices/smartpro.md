@@ -50,10 +50,10 @@ more updates this list.
   battery level on its 23 LEDs (`board/smartpro/rootfs-overlay/etc/default/gauge`:
   LED 0, the bottom centre light, then both stick rings in three runs), and
   the low-battery cutoff at 3400 mV.
-- NES Player 2 and the Link Cable over Wi-Fi, and the Link Cable over one
-  USB-C cable as the fed end: the Brick's kernel has the USB host, but its
-  AXP2202's Type-C logic is off (`pmu_usb_typec_used` 0 in TrimUI's tree), so
-  usbrole never makes its port a host. Not tried.
+- NES Player 2 and the Link Cable over Wi-Fi. No Link Cable over a cable:
+  the Brick's kernel has the USB host, but its AXP2202's Type-C logic is off
+  (`pmu_usb_typec_used` 0 in TrimUI's tree), so usbrole never makes its port
+  a host.
 - The charging screen when a charger goes in while it is off
   (`CONFIG_TRIMUI_CHARGER_STARTS` in its U-Boot).
 - A computer sees "TrimUI Smart Pro" on the USB cable, and Developer Mode

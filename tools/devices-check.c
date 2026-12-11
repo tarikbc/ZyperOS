@@ -217,10 +217,10 @@ static void smartpro(void)
 	   p->chords.lr2_taps && p->chords.home_chord && p->chords.battery_chord,
 	   "smartpro: brightness on MENU+VOL, MENU on release, Home, L2+R2 the battery on its LEDs (plastron's gauge)");
 	ck(p->model == &td_model_smartpro && !p->model_borrowed && p->bluetooth && p->gpu_shaders && p->gpu_frames &&
-	   !p->speaker_mono && p->player2 && p->link_wifi && p->link_cable && !p->usb_shared_port &&
+	   !p->speaker_mono && p->player2 && p->link_wifi && !p->link_cable && !p->usb_shared_port &&
 	   p->wifi == DEV_WIFI_BUILTIN,
 	   "smartpro: its own drawing, the Brick's board's answers, the GPU path, Player 2 and the Link Cable "
-	   "over Wi-Fi and the USB cable as the Brick's");
+	   "over Wi-Fi as the Brick's, not on the USB cable (its Type-C logic off: never a host)");
 	ck(!p->mute_switch, "smartpro: no mute switch (the Brick's side switch is not on it)");
 	ck(dev_button_of(p, IN_SELECT)->icon == DEV_ICON_SQUARE && dev_button_of(p, IN_START)->icon == DEV_ICON_PLAY,
 	   "smartpro: SELECT's square and START's triangle, as printed");

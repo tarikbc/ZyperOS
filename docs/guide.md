@@ -175,7 +175,7 @@ From 1.1.1, ZyperOS runs on the TrimUI Smart Pro (TG5040), TrimUI's wide handhel
 - **As on the Brick:** Wi-Fi built in; the Dreamcast, NAOMI, Atomiswave, Nintendo 64, PSP and Saturn, drawn by its graphics chip, with some stutter in heavy Nintendo 64 games; the old-screen [shaders](#shaders); [Screen Colors and Night Mode](#screen-colors-and-night-mode); Bluetooth headphones for game sound; and wired headphones in its jack.
 - **Ports:** [PortMaster's ports](#portmaster), OpenBOR, your own [PICO-8](#pico-8) and Splore. Over a port, VOL+ and VOL- change the sound, **MENU+VOL** the brightness, and POWER works as on the Brick; **MENU** opens the [in-game menu over it](#portmaster), over your PICO-8 too, with its Shader and Border. The volume bar and a screenshot do not show over a port, as on the Brick. Ports that need Weston (PortMaster's Westonpack) may not start. With no Wi-Fi, ZyperOS Installer can put PortMaster on the card ([PortMaster without Wi-Fi](#portmaster-without-wi-fi)).
 - **Also:** [rumble](#rumble); the battery and the [side lights](#controls-and-menus) on its LEDs, with **L2+R2** for the battery level; [NES Player 2](#player-2) over Wi-Fi or the USB cable; the [Link Cable](#link-cable) over Wi-Fi with another Smart Pro, a Brick or a Pixel 2; and **MENU + START** held to go home. A computer lists it as TrimUI Smart Pro.
-- **There, but not tried on a Smart Pro yet:** its own network for File Transfer and Player 2 when there is no Wi-Fi around, the [Charge Limit](#battery-care), the charging screen when a charger goes in while it is off, and the question a computer's cable asks; and the [Link Cable](#link-cable) over one USB-C cable as the handheld that is fed, with a Brick or a Pixel 2 that gives the power. Its port is never a USB host: its chip's Type-C logic is off in TrimUI's own system too, so nothing tells it what is plugged in, and two Smart Pros cannot link on a cable.
+- **There, but not tried on a Smart Pro yet:** its own network for File Transfer and Player 2 when there is no Wi-Fi around, the [Charge Limit](#battery-care), the charging screen when a charger goes in while it is off, and the question a computer's cable asks. Its port is never a USB host: its chip's Type-C logic is off in TrimUI's own system too, so nothing tells it what is plugged in. So there is no phone's USB tethering and no Link Cable over one cable on it: the Link Cable is over Wi-Fi.
 - **The rest is the Brick's,** with three differences: its folder on the card is `.userdata/smartpro` (`.userdata/brick` on the Brick), brightness is **MENU+VOL** (it has no F1 and F2), and it has no mute switch. USB File Transfer is at `10.55.0.2`, as on the Brick.
 
 I don't have a Smart Pro myself: players on [the ZyperOS Discord](https://discord.gg/Ust8sE22Tm) test it for me. If you have one, your logs help a lot (**Download logs** on File Transfer's page, or the card's `.userdata/smartpro/logs`).
@@ -2078,14 +2078,13 @@ of the handheld's (Developer Mode's SSH over Wi-Fi among it) answers on its
 network.
 
 **With a USB-C cable instead** (two Pixel 2s, two Bricks, a Pixel 2 with an
-R36S, a Brick or a Smart Pro, or a Brick with an R36S or a Smart Pro; not
-tried on a Brick or a Smart Pro yet): take the Wi-Fi adapters out and
+R36S or a Brick, or a Brick with an R36S; not tried on a Brick yet; not the
+Smart Pro, whose port is never a USB host): take the Wi-Fi adapters out and
 join the two with one USB-C to USB-C cable. The cable itself picks which one
 gives the power, each time it goes in, and that one joins first. An R36S
 always gives the power, from the moment the cable goes in, so it always joins
-first and the Pixel 2's row shows `Off` at once; a Smart Pro never gives it,
-so the other one always joins; two R36Ses, or two Smart Pros, cannot link on
-a cable:
+first and the Pixel 2's row shows `Off` at once; two R36Ses cannot link on a
+cable:
 
 1. Open MENU on both. On one, **Link Cable** shows `Off` and its page says
    **Join here first**; on the other it says `Needs Wi-Fi`, since it sees

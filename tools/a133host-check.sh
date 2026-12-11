@@ -14,7 +14,9 @@
 #     5 V the AXP2202's drivevbus (drvvbus-supply), drivevbus fed by vmid and
 #     the PMIC's drive-vbus-en; the manager's port type 0, its own scan off,
 #     so the role is usbrole's alone; and the gadget's controller (udc) and
-#     the manager's other properties as they were;
+#     the manager's other properties as they were; the Brick Pro's tree,
+#     which includes the Brick's, leaving that port as it is, its Type-C
+#     logic on, the Smart Pro's off;
 #  4. usbrole in both images, started by init, its defaults the AXP2202's
 #     supply and its Type-C state; and the gadget's link, usbrole's too,
 #     told the port is a host before the role goes to host and a device
@@ -106,6 +108,19 @@ for b in brick smartpro; do
 		ok "the $n's gadget controller (udc) and the manager's ID line and power as they were" ||
 		bad "the $n's gadget controller or the manager's other properties changed"
 done
+# The Brick Pro's tree, on the Brick's image: the Brick's, which it includes,
+# with its USB-C port's nodes left as they are (TrimUI's own Brick Pro tree
+# has the same: ehci0 and ohci0 on drivevbus, the AXP2202's Type-C logic on,
+# the same OTG port), so its port hosts as the Brick's; and its Type-C logic
+# on in the Brick's tree, where the Smart Pro's is off
+bp=$B/board/brick/dts/sun50iw10p1-trimui-brickpro.dts
+grep -qx '/include/ "sun50iw10p1-trimui-brick.dts"' "$bp" 2>/dev/null &&
+	! grep -Eq '^&(usbc0|ehci0|ohci0|udc|reg_drivevbus|reg_vmid|usb_power_supply|pmu0)[[:space:]]*\{' "$bp" &&
+	! grep -Eq '(usbc0|ehci0|ohci0|drivevbus|vmid|usb_power_supply|pmu_usb_typec_used|usb_port_type)' "$bp" &&
+	node $B/board/brick/dts/sun50iw10p1-trimui-brick.dts usb_power_supply | grep -qx '[[:space:]]*pmu_usb_typec_used = <0x01>;' &&
+	node $B/board/smartpro/dts/sun50iw10p1-trimui-smartpro.dts usb_power_supply | grep -qx '[[:space:]]*pmu_usb_typec_used = <0x00>;' &&
+	ok "the Brick Pro's tree keeps the Brick's USB-C port, its Type-C logic on (the Smart Pro's off)" ||
+	bad "the Brick Pro's tree changes the Brick's USB-C port, or the Brick's Type-C logic is not on and the Smart Pro's off"
 
 # 4. usbrole: in both images, started by init, the AXP2202's supply and CC
 for b in brick smartpro; do

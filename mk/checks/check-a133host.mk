@@ -6,7 +6,8 @@ CHECKS += check-a133host
 #| Allwinner's BSP registers them) and its USB supply's Type-C state; their device trees' ehci0 and
 #| ohci0 as TrimUI's, their 5 V drivevbus, the manager a device port that scans nothing
 #| (`usb_port_type` 0, the role usbrole's alone), the gadget's controller and the manager's ID line
-#| and power as they were; and usbrole in both images, started by init, its defaults the AXP2202's
+#| and power as they were, the Brick Pro's tree (the Brick's included) leaving that port as it is, its
+#| Type-C logic on and the Smart Pro's off; and usbrole in both images, started by init, its defaults the AXP2202's
 #| supply and Type-C state, and the gadget's link it owns told the port is a host before the role
 #| goes to host and a device after, so the port's own 5 V is never a plug
 
