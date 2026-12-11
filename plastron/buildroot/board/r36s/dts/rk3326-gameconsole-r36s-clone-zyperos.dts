@@ -134,10 +134,12 @@
 /*
  * The headphone jack's line, gpio2 PC6 with its pull-up (the EE clone's
  * hp_det, as the stock trees pull it): active high, as the EE clone has it,
- * low with nothing in the jack. A G80CA-MB Panel 8 read it low at both of
- * its starts with nothing in the jack, "gpio-22 ... in lo" with the pin's
- * pull up (a tester's log, 2026-12-11), so read active low, as the clones'
- * stock trees write it, the kernel said headphones were in. Nothing in the
+ * low with nothing in the jack. A G80CA-MB Panel 8 read it low at two
+ * starts that played nothing at all, "gpio-22 ... in lo" with the pin's
+ * pull up, and its headphones play at HP, where it was held, so none were
+ * in; in a later test the line moved with each plug (a tester's logs,
+ * 2026-12-11). Read active low, as the clones' stock trees write it, the
+ * kernel said headphones were in with none there. Nothing in the
  * stock firmware reads that flag: it holds "Playback Path" at SPK_HP, both
  * outputs, whatever the jack says (alsa_path = SPK_HP for every board in
  * dArkOSRE's boot/dtb/r36_devices.ini, southoz/dArkOSRE-R36 at

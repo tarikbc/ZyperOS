@@ -109,8 +109,9 @@ setenv zy_panel_default 4
 # jackswitch): a clone's jack line moves, and the sound card its overlay
 # turns on says where its speaker is, on an amplifier fed from the
 # headphone output (HP) or on the RK817's own class D (SPK), which HP
-# leaves silent: no sound at all on a G80CA-MB Panel 8 held at HP (a
-# tester's log, 2026-12-11). A zy_audio= line in r36s-boot.txt still wins.
+# leaves silent: held at HP, a G80CA-MB Panel 8 played its headphones and
+# never its speaker (a tester's logs, 2026-12-11). A zy_audio= line in
+# r36s-boot.txt still wins.
 if test -n "${zy_clone}"; then
 	setenv zy_dtb rk3326-gameconsole-r36s-clone-zyperos.dtb
 	setenv zy_overlay overlays/clone-${zy_clone}.dtbo

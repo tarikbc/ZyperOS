@@ -95,9 +95,10 @@ SHARED = dict(dc=P('gpio3 PA5'), host=P('gpio3 PA4'), led=P('gpio0 PC1'), jack=P
 
 # The headphone jack's line, gpio2 PC6 with its pull-up, as a clone reads it:
 # low with nothing in the jack, high with a plug. A G80CA-MB Panel 8 read it
-# low at both of its starts with nothing in the jack ("gpio-22 ... in lo",
-# the pin's pull up: a tester's log, 2026-12-11), and its speaker stayed
-# silent with the output held at HP
+# low at two starts that played nothing at all ("gpio-22 ... in lo", the
+# pin's pull up), held at HP, where its headphones play, so none were in; in
+# a later test the line moved with each plug, and its speaker stayed silent
+# with headphones in or out (a tester's logs, 2026-12-11)
 JACK_LINE = dict(empty=0, plug=1)
 
 failed = []
