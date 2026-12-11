@@ -224,6 +224,12 @@ void db_shutdown(void);
 db  *db_dev(void);      /* per handheld  */
 db  *db_lib(void);      /* per card      */
 
+/* The pages `d` has read so far, from SQLite's cache or from the card
+ * (sqlite3_db_status's cache hits and misses): what a screen's frames cost
+ * the database, which desk mode's `stats` says (tools/desk), so a check
+ * holds a screen that draws every frame to reading nothing while it does */
+long db_reads(db *d);
+
 /* --- boot.env -------------------------------------------------------------
  * launch.sh needs two values before zyperos.elf exists: whether each radio
  * should come up. It is POSIX shell with busybox sed, and there is no sqlite3 binary

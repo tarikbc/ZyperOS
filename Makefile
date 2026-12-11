@@ -1625,9 +1625,10 @@ check-mdns: build-native/mdns-check
 # Each handheld's own place on its USB cable's network (src/cableid.h): one
 # serial always the same address, MACs and name, two serials two of each,
 # every block a /30 in 10.42.2.0 to 10.42.255.255; with no serial one random
-# value kept on the card and in /run, two processes at once keeping one; and
-# the boot helper plastron's gadget scripts run saying what the launcher's
-# code says.
+# value kept on the card and in /run, two processes at once keeping one; the
+# built-in Wi-Fi's own MAC address from the same value (the TrimUI
+# handhelds' XR829); and the boot helper plastron's gadget and Wi-Fi scripts
+# run saying what the launcher's code says.
 check-cableid: build-native/cableid-check build-native/cableid
 	@./build-native/cableid-check build-native
 
@@ -3981,6 +3982,14 @@ check-homesys-setup: native
 .PHONY: check-recents-played
 check-recents-played: native
 	@python3 tools/recents-played-check.py
+
+# MENU > Play Time's frames (tools/playtime-frames-check.py): desk mode's
+# dummy window as the Pixel 2 on a card with 16 games played; A after MENU
+# sat still opens the page at the memory's full clock, and its frames read
+# nothing from the library, each row's name made once as it first shows
+.PHONY: check-playtime-frames
+check-playtime-frames: native
+	@python3 tools/playtime-frames-check.py
 
 # A late frame left undrawn reaches Diatom when the launcher starts a Diatom
 # of its own for the game (no resident one), as RUN's frameskip=late does

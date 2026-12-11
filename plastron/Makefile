@@ -440,8 +440,10 @@ charge-limit-check:
 # The Pixel 2's battery level at a start (board/px2/start-soc-check.c): the
 # voltage at rest and where a start's level comes from, taken out of its
 # kernel patch as they stand (rk817_rest_uv and rk817_start_from, with
-# RK817_START_CHARGING_UA and rk817_start_level out of the wear3-charger-start
-# patch), the full charge a start measures out of the wear patch
+# RK817_START_CHARGING_UA out of the wear3-charger-start patch and the level
+# a start begins from, rk817_kept_soc, rk817_start_keeps_full and
+# rk817_start_soc, out of the wear4-kept-level patch), the full charge a
+# start measures out of the wear patch
 # (rk817_learn_fcc), the empty end out of the wear2-empty patch
 # (rk817_empty_due and its RK817_EMPTY_ limits) with ZyperOS's own
 # BATT_EMPTY_PCT beside them, and the OCV table, the internal resistance and
@@ -456,10 +458,13 @@ WEAR_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear.patch
 # before it: Buildroot applies a folder's patches in LC_ALL=C order of their
 # names, so it must sort after it
 EMPTY_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear2-empty.patch
-# and a charger's start (RK817_START_CHARGING_UA as it is now, and
-# rk817_start_level), which needs all three before it
+# and a charger's start (RK817_START_CHARGING_UA as it is now), which needs
+# all three before it
 CHARGER_START_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear3-charger-start.patch
-SOC_PATCH_ORDER := $(notdir $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH))
+# and the level a start begins from (the level kept over a power-off, and
+# after a full charge), which needs all four before it
+KEPT_LEVEL_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear4-kept-level.patch
+SOC_PATCH_ORDER := $(notdir $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH) $(KEPT_LEVEL_PATCH))
 start-soc-check:
 	@[ "$$(printf '%s\n' $(SOC_PATCH_ORDER) | LC_ALL=C sort | tr '\n' ' ')" = "$(SOC_PATCH_ORDER) " ] || \
 		{ echo "start-soc-check: the battery's patches must sort in this order, each after what it" \
@@ -473,7 +478,9 @@ start-soc-check:
 		  sed -n '/^+static int rk817_learn_fcc(/,/^+}/s/^+//p' $(WEAR_PATCH) && \
 		  sed -n 's/^+\(#define RK817_EMPTY_[A-Z_]*[[:space:]]\)/\1/p' $(EMPTY_PATCH) && \
 		  sed -n '/^+static bool rk817_empty_due(/,/^+}/s/^+//p' $(EMPTY_PATCH) && \
-		  sed -n '/^+static int rk817_start_level(/,/^+}/s/^+//p' $(CHARGER_START_PATCH) && \
+		  for f in 'int rk817_kept_soc' 'bool rk817_start_keeps_full' 'int rk817_start_soc'; do \
+			sed -n "/^+static $$f(/,/^+}/s/^+//p" $(KEPT_LEVEL_PATCH); \
+		  done && \
 		  sed -n 's/^#define BATT_EMPTY_PCT[[:space:]]/#define ZYPEROS_BATT_EMPTY_PCT /p' \
 			$(ZYPEROS_SRC)/src/status.h; \
 		} > $(START_SOC_OUT)/rule.c && \

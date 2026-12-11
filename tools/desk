@@ -41,15 +41,18 @@ Simulator: one command, its JSON answer.
                                          the shelf's screen, cursor and focus, the
                                          Screen Colors the panel's table would hold
                                          (colors, null for none yet), whether the art
-                                         workers are idle (art) and the menu music's
-                                         pop-up is up (songpop)
+                                         workers are idle (art), the menu music's
+                                         pop-up is up (songpop) and the memory's clock
+                                         the launcher asked for is the slow one (ram_slow;
+                                         ram_slow_pressed: as the last press went down)
     tools/desk press|release BUTTON[+BUTTON]
     tools/desk tap BUTTON[+BUTTON] [MS]  (80 ms)
     tools/desk latency BUTTON            a tap, and ms from it to its frame
     tools/desk shot FILE.png             the panel, at its own pixels
     tools/desk shot FILE.png window      the whole window, the drawn handheld too
     tools/desk wait-frames N
-    tools/desk stats                     frames a second, the last presses' ms
+    tools/desk stats                     frames a second, the last presses' ms, the
+                                         pages the library database has read (lib_reads)
     tools/desk zoom N | frame 0|1 | hints 0|1 | help [0|1] | quit
     tools/desk stick l|r X Y             a stick of the handheld's where it has one
                                          (the R36S's), at X, Y of -1800..1800: as the

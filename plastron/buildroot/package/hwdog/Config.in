@@ -1,13 +1,16 @@
 config BR2_PACKAGE_HWDOG
 	bool "hwdog"
 	help
-	  Pets the PX30's hardware watchdog (/dev/watchdog), which U-Boot
-	  starts and the kernel pets until this opens it: from init's first
-	  step on, every 10 s with a 60 s timeout, locked in RAM and at a
-	  real-time priority, so a long copy to a slow card never makes it
-	  late. A kernel that stops is reset. Stopped by a shutdown's TERM.
-	  While ZyperOS's launcher runs it writes a heartbeat into
-	  /run/zyperos-heartbeat; unchanged for 150 s, this lists the
-	  blocked tasks (sysrq w) and stops petting, so the watchdog's
-	  pre-timeout panic keeps the log in pstore and restarts.
+	  Pets the SoC's hardware watchdog (/dev/watchdog) from init's
+	  first steps on, locked in RAM and at a real-time priority, so a
+	  long copy to a slow card never makes it late, at a sixth of the
+	  timeout the device takes (60 s asked: the PX30 takes it, the
+	  A133 keeps its 16 s). A kernel that stops is reset. Stopped by a
+	  shutdown's TERM. While ZyperOS's launcher runs it writes a
+	  heartbeat into /run/zyperos-heartbeat; unchanged for 150 s, this
+	  lists the blocked tasks (sysrq w) and stops petting, so the
+	  watchdog resets the handheld (the PX30's first stage panics
+	  first, and pstore keeps the log). With -n FILE:OFFSET it keeps
+	  a note of how a session ended where a reset leaves it (the
+	  A133's RTC registers) and says the last one at the next start.
 	  zytest=hang or zytest=stall on the kernel's line tests the chain.

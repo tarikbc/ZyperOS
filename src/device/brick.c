@@ -2470,7 +2470,14 @@ void plat_side_lights_say(const char *line) { (void)line; }
 #endif
 
 /* The A133's DRAM clock is its kernel's, with nothing here to lower. */
-void plat_ram_idle(bool idle) { (void)idle; }
+void plat_ram_idle(bool idle)
+{
+#ifdef ZYPEROS_DESK
+	desk_note_ram(idle);
+#else
+	(void)idle;
+#endif
+}
 /* No clock of its own changes under the Brick's sound */
 void plat_sound_clocks(bool playing) { (void)playing; }
 

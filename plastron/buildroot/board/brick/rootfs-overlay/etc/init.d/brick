@@ -2,8 +2,8 @@
 # The Brick's hardware, from inittab's sysinit after the splash and the mounts,
 # before the card and ZyperOS (datapart, zyperos): what the Pixel 2's kernel and
 # its daemons bring up on their own. The card's read-ahead, the RCU pace, the
-# watchdog, the CPU governor for the boot, the GPU's modules, the pad's, and
-# the mute switch's pin. The kernel modules and the system's own tools are in
+# CPU governor for the boot, the GPU's modules, the pad's, and the mute
+# switch's pin. The kernel modules and the system's own tools are in
 # the root (/usr/lib/brick). Each step's time since the kernel started goes to
 # /tmp/boot-times.
 
@@ -119,7 +119,7 @@ start() {
 	# four in turn, 186 ms of ZyperOS's start where it is 17 ms expedited
 	# (measured 2026-10-12). Diatom does the same at every game.
 	echo 1 > /sys/kernel/rcu_expedited
-	watchdog -t 4 /dev/watchdog 2>/dev/null
+	# The watchdog is plastron's hwdog's, from inittab's line before this one
 	mark init
 
 	# Which of its six panels the kernel found (kernel patch 0012 says it in

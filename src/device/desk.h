@@ -71,6 +71,13 @@ void desk_note_colors(const screen_colors *c, bool keep);
 void desk_note_backlight(bool on);
 void desk_note_dim(bool dim);
 
+/* The memory's clock as the launcher last asked for it (plat_ram_idle):
+ * slow, the screen still, or full, for `state`'s "ram_slow", and as it was
+ * when the socket's last press went down, "ram_slow_pressed": the host has
+ * no DDR to slow, so this is where a script sees which a screen runs at and
+ * which a press was read at (tools/playtime-frames-check.py) */
+void desk_note_ram(bool slow);
+
 /* Zyper's song pop-up up or not, as the shelf last drew it (song_popup_draw),
  * for `state`'s "songpop": a script that compares two shots of the home
  * waits for it to go (tools/lockground-check.py) */

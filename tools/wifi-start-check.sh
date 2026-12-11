@@ -12,6 +12,16 @@
 # Brick, a stop while radio (the hotspot's chip on, no supplicant) is still
 # loading the chip's modules waits for it, and takes them out after.
 #
+# And the XR829's own address, which it has none of: the driver gets the
+# unit's (macaddr=, the boot helper's WLAN_MAC, ZyperOS's src/cableid.h,
+# built here from the tree) from its serial in the device tree, the same at
+# every load, another for another unit, the Smart Pro's from its own card
+# folder; never from /sys/class/sunxi_info, whose serial was every word
+# 0xffffffff on every unit (the TF-A BL31 there has no Allwinner monitor
+# call), so every Brick and Smart Pro had a6:60:ff:cd:8f:7a and two of them
+# could not link. A helper that fails leaves the driver its own address,
+# and says so.
+#
 # And on the Brick, why the radio did not come up: a start or a radio whose
 # chip module does not load (insmod's "Connection timed out", as a Smart
 # Pro's did, 2026-12-08) says on standard error, which its callers put in
@@ -36,6 +46,12 @@ fails=0
 # The computer's own flock, looked for once: a stand-in made for one script
 # is not the next one's
 have_flock=$(command -v flock)
+# The boot helper, as the image carries it (/usr/lib/zyperos/cableid), and
+# two units' serials in the form U-Boot's serial# has on the TrimUI
+# handhelds (the SID's first word and a CRC-32 of the other three)
+CABLEID=$TOP/cableid
+SERIAL1=5a17e2c04d9b3f61
+SERIAL2=1f6a00c3e2d4b809
 # And its SHA-256, under the stand-in that counts each look: sha256sum, or
 # macOS's shasum where there is none
 if real_sha=$(command -v sha256sum); then :; else real_sha="shasum -a 256"; fi
@@ -119,7 +135,7 @@ if [ "\${1##*/}" = "\${INSMOD_FAIL:-}.ko" ]; then
 	echo "insmod: can't insert '\$1': Connection timed out" >&2
 	exit 1
 fi
-echo "insmod \${1##*/}" >> "$T/actions"
+echo "insmod \${1##*/}\${2:+ \$2}" >> "$T/actions"
 EOF
 	# The kernel's log, and the SHA-256: each look said in looks
 	cat > "$T/bin/dmesg" << EOF
@@ -174,7 +190,15 @@ EOF
 	WIFI_NET=$T/net
 	WIFI_WATCH=$T/bin/watch
 	WIFI_DHCP=$T/bin/dhcp
-	export PATH USERDATA_PATH WIFI_RUN WIFI_NET WIFI_WATCH WIFI_DHCP
+	# The unit: its system file, its card, and the serial U-Boot put in its
+	# device tree, which the boot helper reads (CABLEID_DT)
+	WIFI_CABLEID=$CABLEID
+	WIFI_SYSTEM=$T/system
+	WIFI_CARD=$T/card
+	CABLEID_DT=$T/serial-number
+	echo "device brick" > "$T/system"
+	echo "$SERIAL1" > "$T/serial-number"
+	export PATH USERDATA_PATH WIFI_RUN WIFI_NET WIFI_WATCH WIFI_DHCP WIFI_CABLEID WIFI_SYSTEM WIFI_CARD CABLEID_DT
 	PIDF=$T/run/wpa_supplicant.pid
 }
 
@@ -271,6 +295,9 @@ common() {
 		bad "a stop after two starts at once left the supplicant running: nothing can stop it"
 }
 
+${CC:-cc} -std=gnu11 -D_GNU_SOURCE -Wall -Wextra -Werror -o "$CABLEID" tools/cableid.c src/cableid.c \
+	2> "$TOP/cableid.log"
+
 echo "wifi start and stop, the Pixel 2's and the R36S's (board/px2 init.d/wpa_supplicant):"
 setup px2 "$ROOT/plastron/buildroot/board/px2/rootfs-overlay/etc/init.d/wpa_supplicant"
 common px2
@@ -294,6 +321,82 @@ out=$(at "rmmod xr829_wlan")
 [ $st1 -eq 0 ] && [ "$in" -gt 0 ] && [ "$up" -gt "$in" ] && [ "$out" -gt "$up" ] &&
 	ok "a stop while radio loads the chip waits for it: the module out after it is in and wlan0 up" ||
 	bad "a stop while radio loads the chip: radio $st1, '$(tr '\n' ',' < "$T/actions")'"
+
+# The XR829's own address: the unit's, from the boot helper, given to the
+# driver as it loads. ADDR1 and ADDR2 are what the helper says for the two
+# serials; the helper's own scheme is check-cableid's
+helper_mac() {
+	CABLEID_DT=$1 "$CABLEID" "$2" "$T/card/.userdata/$2" | sed -n 's/^WLAN_MAC=//p'
+}
+# The macaddr= the last radio gave xr829_core, "none" for none
+given() {
+	l=$(grep '^insmod xr829_core.ko' "$T/actions" | tail -n 1)
+	case "$l" in
+	*" macaddr="*) echo "${l##* macaddr=}" ;;
+	*) echo none ;;
+	esac
+}
+# A radio after a stop, as a restart or the next hotspot: every module
+# loaded again (the computer's /proc/modules has none of the XR829's)
+fresh_radio() {
+	: > "$T/actions"
+	svc stop
+	svc radio
+}
+if [ ! -x "$CABLEID" ]; then
+	bad "the boot helper did not build: $(cat "$TOP/cableid.log")"
+else
+	echo "$SERIAL2" > "$T/serial-number2"
+	ADDR1=$(helper_mac "$T/serial-number" brick)
+	ADDR2=$(helper_mac "$T/serial-number2" brick)
+	fresh_radio
+	got1=$(given)
+	[ -n "$ADDR1" ] && [ "$got1" = "$ADDR1" ] &&
+		ok "radio gives the XR829 this unit's own address as its driver loads (macaddr=$got1)" ||
+		bad "radio gave xr829_core macaddr '$got1', not the unit's '$ADDR1' (the boot helper's WLAN_MAC)"
+	case "$got1" in
+	[0-9a-f][26ae]:*) ok "the address is unicast and locally administered" ;;
+	*) bad "the address '$got1' is not unicast and locally administered" ;;
+	esac
+	fresh_radio
+	[ "$(given)" = "$got1" ] &&
+		ok "the same unit, the same address at the next load (a restart, the hotspot)" ||
+		bad "the next load gave '$(given)', not '$got1': the router sees a new device"
+	echo "$SERIAL2" > "$T/serial-number"
+	fresh_radio
+	got2=$(given)
+	[ -n "$ADDR2" ] && [ "$got2" = "$ADDR2" ] && [ "$got2" != "$got1" ] &&
+		ok "another unit, another address ($got2): two of them can link" ||
+		bad "another unit's serial gave '$got2' (its own is '$ADDR2', the first unit's '$got1')"
+	[ "$got1" != a6:60:ff:cd:8f:7a ] && [ "$got2" != a6:60:ff:cd:8f:7a ] &&
+		ok "neither is a6:60:ff:cd:8f:7a, the one every Brick and Smart Pro had" ||
+		bad "a6:60:ff:cd:8f:7a again: every Brick and Smart Pro one address"
+	# The Smart Pro runs this script too: its own card folder for the
+	# helper, so a unit with no serial keeps its value where its cable
+	# address's is
+	echo "device smartpro" > "$T/system"
+	echo "$SERIAL1" > "$T/serial-number"
+	ADDRS=$(helper_mac "$T/serial-number" smartpro)
+	fresh_radio
+	[ "$(given)" = "$ADDRS" ] && [ "$ADDRS" = "$ADDR1" ] &&
+		ok "the Smart Pro: its device's own card folder, and the address the serial's alone" ||
+		bad "the Smart Pro gave '$(given)', the helper says '$ADDRS' (the Brick's for that serial '$ADDR1')"
+	echo "device brick" > "$T/system"
+	# The serial the kernel's sunxi_info printed on every unit is no source
+	grep -v '^[[:space:]]*#' "$SCRIPT" | grep -q 'sunxi_info\|sunxi_serial' &&
+		bad "the script reads /sys/class/sunxi_info: its serial was 0xffffffff in every word on every unit" ||
+		ok "the script takes no address from /sys/class/sunxi_info (all-ones on every unit)"
+	# A helper that cannot say: the driver's own address, a line on stderr,
+	# and the chip still comes up
+	: > "$T/actions"
+	svc stop
+	WIFI_CABLEID=$T/no-such-helper sh "$SCRIPT" radio > /dev/null 2> "$T/radio.err"
+	st=$?
+	[ $st -eq 0 ] && [ "$(given)" = none ] && did "insmod xr829_wlan.ko" && grep -q 'XR829' "$T/radio.err" &&
+		ok "no helper: no macaddr=, it says so, and the chip comes up" ||
+		bad "no helper: status $st, macaddr '$(given)', stderr '$(cat "$T/radio.err")'"
+	svc stop
+fi
 
 # Why the radio did not come up. The kernel's log: a load that worked, its
 # driver out again, other drivers' lines, and the last load, whose chip

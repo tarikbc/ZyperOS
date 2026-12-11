@@ -3,4 +3,8 @@ CHECKS += check-hwdog
 #| shutdown's TERM (the magic close), nothing with no device, and its two tests (zytest=hang holds
 #| init, zytest=stall never pets); and the launcher's heartbeat (`src/wdog.h`), with short times: one
 #| that changes, none, or one that goes away is petted on, one that stands still gets sysrq w and no
-#| more petting, which a shutdown's TERM no longer undoes; Linux only
+#| more petting, which a shutdown's TERM no longer undoes; and its note across a reset (`-n`, a
+#| 32-byte file for the A133's RTC registers): the session before's said first at a `-b` start
+#| (`hwdS` a shutdown, `hwdA` no shutdown while petted, `hwdL` a stuck launcher, else none), then
+#| `hwdA` once armed, `hwdL` when the heartbeat stands still, `hwdS` at a shutdown's TERM, the other
+#| words untouched, and the respawn line's copy says nothing of the session before; Linux only

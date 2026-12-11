@@ -1042,6 +1042,16 @@ void db_shutdown(void)
 db *db_dev(void) { return g_dev; }
 db *db_lib(void) { return g_lib; }
 
+long db_reads(db *d)
+{
+	int hit = 0, miss = 0, most = 0;
+
+	if (!d) return 0;
+	sqlite3_db_status(d->h, SQLITE_DBSTATUS_CACHE_HIT, &hit, &most, 0);
+	sqlite3_db_status(d->h, SQLITE_DBSTATUS_CACHE_MISS, &miss, &most, 0);
+	return (long)hit + miss;
+}
+
 /* --- boot.env, see db.h -------------------------------------------------- */
 bool db_write_boot_env(void)
 {

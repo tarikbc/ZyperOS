@@ -12,6 +12,8 @@
 #include "zyperdraw.h"
 #include "levels.h"
 
+#include "device/desk.h"
+
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -27,11 +29,92 @@
  * and the rows around the list. */
 #define STATS_VISIBLE 8
 
+/* A row's name and time as the list shows them, made the first time the row
+ * is on screen and kept until the rows are folded again (entry, and a view
+ * change).
+ *
+ * A game's name is two lookups in the library database (lib_display_title:
+ * the player's own name, then the downloaded one), and every row on screen
+ * asked them again on every frame, for names that cannot change while the
+ * page is open: 6 statements a frame with the 3 rows a 768 canvas shows, 12
+ * with the 6 of a canvas 1024 tall, 1.0 to 1.5 ms of each frame on my
+ * Pixel 2, whose frame draws in 2.2 ms without them (the median,
+ * 2026-12-11). The shelf
+ * works its titles out once, when it is built (src/shelfbuild.c); so does
+ * this list now, one row at a time, so a long list costs nothing at the
+ * start and a step costs the one row it brings. */
+typedef struct {
+	char label[80], val[32];
+	unsigned fold;          /* the fold it was made for (g_fold), 0 for none */
+} stats_line;
+static stats_line g_lines[STATS_MAX];
+static unsigned g_fold;
+
+/* The rows folded again: every line made before is stale */
+static int lines_fold(stats_window win, bool by_sys, long now)
+{
+	if (++g_fold == 0) g_fold = 1;
+	return stats_summarize(win, by_sys, now);
+}
+
+/* Row `i`'s line, made now if this fold has not made it yet */
+static const stats_line *line_at(app *a, int i, bool by_sys)
+{
+	stats_line *l;
+	const char *tag, *file;
+	long secs;
+	int launches;
+
+	if (i < 0 || i >= STATS_MAX) return NULL;
+	l = &g_lines[i];
+	if (l->fold == g_fold) return l;
+	if (!stats_at(i, &tag, &file, &secs, &launches)) return NULL;
+	if (by_sys) {
+		/* stats.c knows the tag and nothing else - the display name
+		 * lives in systems.cfg, which is this side of the seam. A
+		 * system no longer on the card keeps its tag rather than
+		 * disappearing: the time was still spent. */
+		int k, found = 0;
+
+		for (k = 0; k < sys_kept(a); k++)      /* off the home too */
+			if (!strcmp(a->sys.systems[k].tag, tag)) {
+				snprintf(l->label, sizeof l->label, "%s", a->sys.systems[k].name);
+				found = 1;
+				break;
+			}
+		if (!found)
+			snprintf(l->label, sizeof l->label, "%s", tag);
+	} else {
+		/* The extension is noise in a list of names. Last dot only, so a
+		 * title with dots of its own keeps them. */
+		const char *dot = strrchr(file, '.');
+		const int len = dot && dot != file ? (int)(dot - file) : (int)strlen(file);
+		/* Extension off, then the same title rule the shelf uses, so
+		 * "Contra (USA).zip" reads as "Contra" here too. It was
+		 * printing the cataloging: a column of names where every one
+		 * ends in a region and a revision is a column you cannot
+		 * scan. */
+		char bare[LIB_NAME];
+		const char *folder = NULL;
+
+		snprintf(bare, sizeof bare, "%.*s", len, file);
+		for (int k = 0; k < sys_kept(a); k++)  /* off the home too */
+			if (!strcmp(a->sys.systems[k].tag, tag)) {
+				folder = a->sys.systems[k].folder;
+				break;
+			}
+		lib_display_title(db_lib(), folder, file, bare, l->label, sizeof l->label);
+	}
+	stats_format(secs, l->val, sizeof l->val);
+	l->fold = g_fold;
+	return l;
+}
+
 /* Returns true if it sent the player to a shelf, so the menu above it closes
  * rather than redrawing over a screen that has moved on. */
 bool stats_screen(app *a)
 {
-	char vals[STATS_VISIBLE + 1][32], labels[STATS_VISIBLE + 1][80];
+	char total_label[80];
 	/* +3: the total row above the list, then a rule and two notes below it. */
 	menu_row rows[STATS_VISIBLE + 4];
 	/* The total row says more than a duration, so it gets its own buffer
@@ -41,7 +124,7 @@ bool stats_screen(app *a)
 	stats_window win = STATS_ALL;
 	bool by_sys = false;
 	long now = (long)time(NULL);
-	int ngames = stats_summarize(win, by_sys, now);
+	int ngames = lines_fold(win, by_sys, now);
 	int cursor = 0, top = 0;
 	/* The total above the list, then a rule and two notes below it. What is
 	 * left over is the list, and it is asked rather than assumed. */
@@ -64,74 +147,27 @@ bool stats_screen(app *a)
 		/* The window's name IS the total's label. A row already sat here
 		 * saying "Total", and a heading that also said which slice would
 		 * have said the same thing twice in two type sizes. */
-		snprintf(labels[0], sizeof labels[0], "%s", stats_window_name(win));
+		snprintf(total_label, sizeof total_label, "%s", stats_window_name(win));
 		/* "over" spelled out put "This Month  2h 16m over 143 launches" at
 		 * 764px against 704 of content, and menu_draw answered by cutting
 		 * the LABEL - so the row said "This Y...". The separator is the
 		 * cheapest 60px on the screen. */
 		snprintf(total_val, sizeof total_val, TN(S_PLAYTIME_TOTAL, stats_total_launches()),
 		         total, stats_total_launches());
-		rows[shown++] = (menu_row){ labels[0], total_val, false };
+		rows[shown++] = (menu_row){ total_label, total_val, false };
 
 		for (i = top; i < ngames && shown <= vis; i++) {
-			const char *tag, *file;
-			long secs;
-			int launches;
-			const char *dot;
-			int len;
+			const stats_line *l = line_at(a, i, by_sys);
 
-			if (!stats_at(i, &tag, &file, &secs, &launches)) break;
-			if (by_sys) {
-				/* stats.c knows the tag and nothing else - the display name
-				 * lives in systems.cfg, which is this side of the seam. A
-				 * system no longer on the card keeps its tag rather than
-				 * disappearing: the time was still spent. */
-				int k, found = 0;
-
-				for (k = 0; k < sys_kept(a); k++)      /* off the home too */
-					if (!strcmp(a->sys.systems[k].tag, tag)) {
-						snprintf(labels[shown], sizeof labels[0], "%s",
-						         a->sys.systems[k].name);
-						found = 1;
-						break;
-					}
-				if (!found)
-					snprintf(labels[shown], sizeof labels[0], "%s", tag);
-			} else {
-			/* The extension is noise in a list of names. Last dot only, so a
-			 * title with dots of its own keeps them. */
-			dot = strrchr(file, '.');
-			len = dot && dot != file ? (int)(dot - file) : (int)strlen(file);
-			{
-				/* Extension off, then the same title rule the shelf uses, so
-				 * "Contra (USA).zip" reads as "Contra" here too. It was
-				 * printing the cataloging: a column of names where every one
-				 * ends in a region and a revision is a column you cannot
-				 * scan. */
-				char bare[LIB_NAME];
-
-				snprintf(bare, sizeof bare, "%.*s", len, file);
-				const char *folder = NULL;
-				for (int k = 0; k < sys_kept(a); k++)  /* off the home too */
-					if (!strcmp(a->sys.systems[k].tag, tag)) {
-						folder = a->sys.systems[k].folder;
-						break;
-					}
-				lib_display_title(db_lib(), folder, file, bare,
-				                  labels[shown], sizeof labels[0]);
-			}
-			}
-			stats_format(secs, vals[shown], sizeof vals[0]);
+			if (!l) break;
 			/* live, not selected. The selection is menu_draw's `sel`
 			 * argument; passing it here instead drew every other row
 			 * quiet and highlighted none of them. */
-			rows[shown] = (menu_row){ labels[shown], vals[shown], true };
-			shown++;
+			rows[shown++] = (menu_row){ l->label, l->val, true };
 		}
 
 		if (ngames == 0) {
-			snprintf(labels[1], sizeof labels[1], "%s", T(S_PLAYTIME_NOTHING));
-			rows[1] = (menu_row){ labels[1], NULL, false };
+			rows[1] = (menu_row){ T(S_PLAYTIME_NOTHING), NULL, false };
 			shown = 2;
 			detail[0] = '\0';
 		} else {
@@ -236,7 +272,7 @@ bool stats_screen(app *a)
 			}
 			if (changed) {
 				now = (long)time(NULL);
-				ngames = stats_summarize(win, by_sys, now);
+				ngames = lines_fold(win, by_sys, now);
 				stats_format(stats_total_seconds(), total, sizeof total);
 				cursor = top = 0;
 			}
@@ -262,6 +298,12 @@ bool stats_screen(app *a)
 		menu_draw(a, T(S_PLAYTIME_TITLE), rows, shown,
 		          ngames ? cursor - top + 1 : -1, menu_std_width(a),
 		          MENU_ZYPEROS);
+#ifdef ZYPEROS_DESK
+		/* tools/desk's `state`: the page's heading and the row under the
+		 * cursor, as a menu says its own */
+		desk_note_focus(T(S_PLAYTIME_TITLE), ngames ? cursor : -1,
+		                ngames ? rows[cursor - top + 1].label : "");
+#endif
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);

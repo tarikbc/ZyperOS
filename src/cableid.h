@@ -34,6 +34,17 @@
  * where a name that stays the same from network to network would let others
  * follow the handheld.
  *
+ * The same value gives the TrimUI handhelds' built-in Wi-Fi its MAC address
+ * (cableid_wlan_mac): their XR829 has none of its own. Each took one from
+ * the kernel's /sys/class/sunxi_info serial, which Allwinner's SID driver
+ * reads through a call to Allwinner's own secure monitor; the TF-A BL31
+ * these handhelds boot has no such call and answers it SMC_UNK, so every
+ * word read 0xffffffff, every Brick and Smart Pro had one address
+ * (a6:60:ff:cd:8f:7a), and two of them could not link: hostapd turns away
+ * a station with its own address, and each Link Cable host's name ends in
+ * the address's last two bytes, so a Brick took another Brick's network
+ * for its own.
+ *
  * With no serial (none in the device tree, or one of zeros), a random value
  * is made once and kept on the card (.userdata/<device>/cable-id) and in
  * /run, so the same card on the same handheld keeps one address from start
@@ -41,7 +52,8 @@
  *
  * Who takes it from here: plastron's gadget scripts at boot (the MACs on
  * the gadget before anything can bind it, Developer Mode's address and the
- * udhcpd file) through tools/cableid.c, and the launcher through
+ * udhcpd file) and the TrimUI handhelds' Wi-Fi script (the XR829's address
+ * as its driver loads) through tools/cableid.c, and the launcher through
  * plat_cable_id (platform.h), whose plat_cable_addr every server for the
  * computer binds. The other end of a cable (the Link Cable's joiner) never
  * knows the host's address beforehand: it takes it from its own lease
@@ -76,6 +88,10 @@
 /* Hashed before the serial: what is made here is this scheme's alone. A new
  * scheme takes a new prefix. */
 #define CABLEID_SALT "zyperos-cable-v1:"
+/* The same for the built-in Wi-Fi's own MAC address (cableid_wlan_mac), a
+ * hash of its own: an address every network around hears, from which
+ * neither the serial nor the cable's values can be had */
+#define CABLEID_WLAN_SALT "zyperos-wlan-v1:"
 
 typedef struct {
 	char addr[16];        /* the handheld's, usb0's: "10.42.37.1" */
@@ -89,6 +105,17 @@ typedef struct {
  * or spaces around it left out). False, and `out` empty, for a device id
  * that is not one or an empty serial. The same two always give the same. */
 bool cableid_make(const char *device, const char *serial, cable_id *out);
+
+/* The built-in Wi-Fi's MAC address for `serial` (the unit's value, as
+ * cableid_serial gives it), "aa:bb:cc:dd:ee:ff": unicast and locally
+ * administered (the first byte's bits 0 and 1 clear and set), the rest of
+ * its six bytes from a SHA-256 of CABLEID_WLAN_SALT and the serial. For a
+ * chip with no address of its own, which takes one as its driver loads:
+ * the TrimUI handhelds' XR829 (plastron's board/brick init.d/wpa_supplicant
+ * gives it as macaddr=, through tools/cableid). The same serial always
+ * gives the same address. False, and `out` empty, for an empty serial or
+ * `n` under 18. */
+bool cableid_wlan_mac(const char *serial, char *out, size_t n);
 
 /* The other end of `addr` on a /30 (`mask` "255.255.255.252"): the block's
  * second address for its first, the first for its second. False for any

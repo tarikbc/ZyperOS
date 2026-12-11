@@ -5,7 +5,9 @@ CHECKS += check-link
 #| (`Pixel 2 7F2A`, `Brick 0C11`, a model that cannot be one `ZyperOS`) and the network's
 #| (`ZyperOS-Link-Pixel 2 7F2A`, within WPA2's 32 for the longest model), with no adapter (the
 #| cable) the serial's last four digits (`Pixel 2 1C2D`, never 0000), a scan's names read back to
-#| hosts, a Pixel 2's and a Brick's (not File Transfer's, a home's, one with no model or its own);
+#| hosts, a Pixel 2's and a Brick's (not File Transfer's, a home's, one with no model), another
+#| handheld under this one's own name listed and joined (Join stops this one's host before its
+#| scan), two hosts under one name one row;
 #| the host's code four digits from the kernel's random (the real maker's 20000 draws even), new
 #| each time it hosts under the same name, the WPA2 password made from it alone, a typed code read
 #| as four digits or refused, and a wrong one joining nothing; an address as Gambatte's twelve

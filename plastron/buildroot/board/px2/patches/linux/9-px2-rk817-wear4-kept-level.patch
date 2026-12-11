@@ -1,0 +1,327 @@
+From: plastron
+Subject: [PATCH] power: supply: rk817: the level kept over a power-off, and after a full charge
+
+A GKD Pixel 2 charged full read 97% after a rest, and then lost a point or
+two at each start after a few minutes off (a player's logs on ZyperOS
+1.1.1, 2026-12-07).
+
+Off under 30 minutes, a start kept the counter (Q_PRES), and the counter is
+not the battery's charge while the PMIC is off. That Pixel 2, started after
+260 minutes off, had its counter at 69% where the level kept before the
+power-off and the voltage at rest both said 97%; others came back at 0%
+after 6 to 42 hours off, the voltage at rest within 2 points of the level
+kept (5 once). After 10 minutes off its counter read 98% over a 100% kept,
+and 92% over 93%: the walk down. Rockchip's own U-Boot sets the counter back
+to the level kept at every start, taking the counter only when it rose (a
+charge while off), and its kernel driver keeps that level. ROCKNIX's kernel
+since its 20261001 release takes the counter at every start instead, which
+on a Pixel 2 starts low after any time off.
+
+After 30 minutes or more off, a start made the level from the voltage at
+rest even right after a full charge. The OCV table's 100% (4.333 V, the
+stock firmware's table) is a fuller charge than the charger gives, which
+ends at 300 mA (charge-term-current) at 4.35 V: charged full, 3 mAh out,
+4.299 V at rest after 40 minutes, 97%; another Pixel 2, 1 mAh out, 4.281 V
+after 320 minutes, 95%. That start also cleared the mark the full charge's
+measure needs (9-px2-rk817-wear.patch), and over 50% at rest it cannot
+measure: both starts in the players' logs that could have measured came
+near full, so no Pixel 2 ever measured its full charge.
+
+Now:
+
+- After less than 30 minutes off, and at a charger's start, the level kept,
+  or the counter when it rose over it (a charge while off: an R36S on its DC
+  charger).
+- After 30 minutes or more off, while the counter counts from a full charge
+  (RK817_NV_FULL) and the voltage at rest is over 50% (RK817_LEARN_MAX_SOC),
+  the level kept, and the mark stays. At 50% or under, the start measures
+  the full charge and takes the voltage's level, as before; without the
+  mark (an R36S, whose RK817 charger is off), the voltage's level, as before.
+- The start's line says it: "from the level before the power-off, off under
+  30 min", "counting from a full charge", or "from the counter, over the
+  level kept".
+
+Named to sort after 9-px2-rk817-wear3-charger-start.patch in LC_ALL=C order,
+as Buildroot applies them; start-soc-check fails if the order is ever wrong.
+---
+ drivers/power/supply/rk817_charger.c | 187 ++++++++++++++++++++++++++++----------
+ 1 file changed, 132 insertions(+), 55 deletions(-)
+
+diff --git a/drivers/power/supply/rk817_charger.c b/drivers/power/supply/rk817_charger.c
+index f9a8ec1..789fe26 100644
+--- a/drivers/power/supply/rk817_charger.c
++++ b/drivers/power/supply/rk817_charger.c
+@@ -1013,7 +1013,7 @@ static int rk817_rest_uv(int boot_uv, int boot_ua, int r_uohm)
+  * fall by tens of points over the time off, with no charge lost (a report
+  * on ZyperOS 1.0.5: 85% when turned off, 49% two hours later). So a
+  * charger's start keeps the level it had before the power-off
+- * (rk817_start_level). A drift in it is set right at the next start from
++ * (rk817_start_soc). A drift in it is set right at the next start from
+  * rest or at the next full charge.
+  *
+  * 300 mA: the charger's own end of a charge (the device tree's
+@@ -1042,7 +1042,7 @@ static int rk817_rest_uv(int boot_uv, int boot_ua, int r_uohm)
+ /* Where a start's level comes from */
+ enum rk817_start_from {
+ 	RK817_START_VOLTAGE,	/* off 30 min or more: the sample, at rest */
+-	RK817_START_COUNTER,	/* off less: the counter, kept */
++	RK817_START_COUNTER,	/* off less: the level before it, kept */
+ 	RK817_START_CHARGER,	/* a charger's start: the level before it, kept */
+ 	RK817_START_NEW,	/* a battery new to the gauge: the sample */
+ };
+@@ -1050,13 +1050,11 @@ enum rk817_start_from {
+ /*
+  * off_min: the minutes OFF_CNT counted before this start (it counts tens of
+  * minutes, and stops at 2550). After 30 minutes or more off, the level is
+- * made again from the sample, as before: the driver's first author found
+- * that the counter drifts down when the RK817 is off for long. About 100 mA:
+- * 89 to 111 mA over 70 to 280 minutes off in a player's logs, while the
+- * battery's voltage at rest moved a point or two (as much as the sleep
+- * current the device tree gives the gauge,
+- * rockchip,sleep-filter-current-microamp, 100 mA). A battery new to the
+- * gauge has no counter to keep.
++ * made again from the sample, as before, unless the counter counts from a
++ * full charge (rk817_start_keeps_full). Never from the counter: the driver's
++ * first author found that it drifts down when the RK817 is off, and it falls
++ * however short the time off (rk817_start_soc). A battery new to the gauge
++ * has no level kept.
+  */
+ static enum rk817_start_from rk817_start_from(bool new_battery, int off_min,
+ 					      int boot_ua)
+@@ -1079,37 +1077,6 @@ static enum rk817_start_from rk817_start_from(bool new_battery, int off_min,
+  */
+ #define RK817_LEARN_MAX_SOC	50000
+ 
+-/*
+- * The level a start begins from, in thousandths of a percent, by where it
+- * comes from (rk817_start_from): the voltage's at rest; after a short time
+- * off, the counter (Q_PRES), which drifted down a few minutes' worth at most;
+- * and at a charger's start the level kept at the last update before the
+- * power-off (left_mah, the nvram's remaining capacity, over fcc_mah). A
+- * charger's start comes after 30 minutes or more off, and the counter has
+- * drifted down for all of it, about 100 mA: 50 mAh, 3 points, after 30
+- * minutes, and 600 mAh, 35 points, after six hours. The level kept has not,
+- * as Rockchip's own driver keeps it over a power-off. With none kept
+- * (left_mah < 0), the counter's.
+- */
+-static int rk817_start_level(enum rk817_start_from from, int voltage_soc,
+-			     int counter_soc, int left_mah, int fcc_mah)
+-{
+-	int kept;
+-
+-	switch (from) {
+-	case RK817_START_VOLTAGE:
+-	case RK817_START_NEW:
+-		return voltage_soc;
+-	case RK817_START_CHARGER:
+-		if (left_mah < 0 || fcc_mah <= 0)
+-			return counter_soc;
+-		kept = (int)div_s64((s64)left_mah * 100000, fcc_mah);
+-		return kept > 100000 ? 100000 : kept;
+-	default:
+-		return counter_soc;
+-	}
+-}
+-
+ /*
+  * The full charge a start measures (RK817_NV_FULL), in mAh, or 0 when this
+  * start cannot measure it.
+@@ -1145,14 +1112,98 @@ static int rk817_learn_fcc(int fcc_mah, int left_mah, int rest_soc,
+ 	return (fcc_mah + measured + 1) / 2;
+ }
+ 
++/*
++ * The level kept at the last update before the power-off, in thousandths of
++ * a percent: the nvram's remaining capacity (left_mah) over the full charge
++ * it was kept against (fcc_mah), 100% at most. -1 with none kept. Rounded
++ * up, so the counter set from it at the start (the level times the full
++ * charge, cut to the mAh) is left_mah again: cut twice, each start would
++ * lose a mAh.
++ */
++static int rk817_kept_soc(int left_mah, int fcc_mah)
++{
++	int kept;
++
++	if (left_mah < 0 || fcc_mah <= 0)
++		return -1;
++	kept = (int)div_s64((s64)left_mah * 100000 + fcc_mah - 1, fcc_mah);
++	return kept > 100000 ? 100000 : kept;
++}
++
++/*
++ * Whether a start after 30 minutes or more off keeps the level kept and
++ * goes on counting from a full charge, instead of making the level again
++ * from the voltage at rest: when the counter counts from a full charge
++ * (RK817_NV_FULL) and the voltage at rest is over the levels a start
++ * measures the full charge at (RK817_LEARN_MAX_SOC).
++ *
++ * Since a full charge the counter counts from the charger's own end of a
++ * charge, and the level kept moves only by what it counted out while on.
++ * Over 50% at rest the voltage measures nothing (rk817_learn_fcc), and near
++ * full it is wrong: the OCV table's 100% (4.333 V on a GKD Pixel 2, the
++ * stock firmware's table) is a fuller charge than the charger gives, which
++ * ends at 300 mA (charge-term-current) at 4.35 V. A Pixel 2 charged full, 3
++ * mAh out since, read 4.299 V at rest after 40 minutes off, which the table
++ * reads as 97%; another, 1 mAh out, 4.281 V after 320 minutes, 95%. So each
++ * such start set a full battery 3 to 5 points under full, and cleared the
++ * mark, so the full charge was never measured either: in the players' logs
++ * both starts that could have measured it came near full. At 50% or under
++ * at rest, a start measures the full charge and takes the voltage's level,
++ * as before.
++ */
++static bool rk817_start_keeps_full(bool from_full, int rest_soc)
++{
++	return from_full && rest_soc > RK817_LEARN_MAX_SOC;
++}
++
++/*
++ * The level a start begins from, in thousandths of a percent, by where it
++ * comes from (rk817_start_from): the voltage's at rest after 30 minutes or
++ * more off, and for a battery new to the gauge. Otherwise the level kept at
++ * the last update before the power-off (kept_soc, rk817_kept_soc): after a
++ * short time off, at a charger's start, and while the counter counts from
++ * a full charge (keeps_full, rk817_start_keeps_full). The counter (Q_PRES)
++ * only when it rose over the level kept, a charge while off, or with none
++ * kept.
++ *
++ * The counter is not the battery's charge while the PMIC is off. A GKD
++ * Pixel 2 started again after 260 minutes off had its counter at 69%, where
++ * the level kept and the voltage at rest both said 97%. Others came back
++ * at 0% after 6 to 42 hours off, the voltage at rest within 2 points of the
++ * level kept (5 once). It fell about 100 to 160 mA's worth on Pixel 2s, and
++ * more on an R36S. So after a short time off the counter lost a point or
++ * two at each start: that Pixel 2, turned on for a few seconds and off
++ * again for 10 minutes or so, read 100% and then 98%, 93% and then 92%, and
++ * walked down that way. Rockchip's own U-Boot sets the counter back to the
++ * level kept at every start, and takes the counter only when it rose over
++ * it, a charge while off; its kernel driver keeps that level. A handheld
++ * that charges while off (an R36S on its DC charger) comes back with the
++ * counter over the level kept: one Pixel 2 came back after 760 minutes off
++ * with its counter at 92% over the 88% kept, and 4.296 V at rest, 96%.
++ * ROCKNIX's kernel takes the counter at every start since its 20261001
++ * release, and sets it right later from the gauge's relax voltage once it
++ * is 5 points off: on a Pixel 2 that starts low after any time off.
++ */
++static int rk817_start_soc(enum rk817_start_from from, bool keeps_full,
++			   int voltage_soc, int counter_soc, int kept_soc)
++{
++	if (from == RK817_START_NEW ||
++	    (from == RK817_START_VOLTAGE && !keeps_full))
++		return voltage_soc;
++	if (kept_soc < 0 || counter_soc > kept_soc)
++		return counter_soc > 100000 ? 100000 : counter_soc;
++	return kept_soc;
++}
++
+ static int
+ rk817_read_or_set_full_charge_on_boot(struct rk817_charger *charger,
+ 				struct power_supply_battery_info *bat_info)
+ {
+ 	static const char *const from_text[] = {
+ 		[RK817_START_VOLTAGE] = "the voltage",
+-		[RK817_START_COUNTER] = "the counter, off under 30 min",
+-		[RK817_START_CHARGER] = "the level before the power-off, a charger's start",
++		/* After "the level before the power-off, " (rk817_start_soc) */
++		[RK817_START_COUNTER] = "off under 30 min",
++		[RK817_START_CHARGER] = "a charger's start",
+ 		[RK817_START_NEW] = "the voltage, a battery new to the gauge",
+ 	};
+ 	struct rk808 *rk808 = charger->rk808;
+@@ -1160,8 +1211,10 @@ rk817_read_or_set_full_charge_on_boot(struct rk817_charger *charger,
+ 	u32 boot_voltage, boot_charge_mah;
+ 	int ret, reg, off_time = 0, tmp, on_source = 0;
+ 	int boot_ua, rest_uv, voltage_soc, counter_soc = -1;
+-	int left_mah = -1, was_fcc, learned = 0, learns;
++	int left_mah = -1, was_fcc, learned = 0, learns, kept_soc;
+ 	enum rk817_start_from from;
++	bool keeps_full;
++	const char *source, *why;
+ 	char counter[16] = "none", kept[16] = "none", wear[96];
+ 	bool first_boot;
+ 
+@@ -1246,7 +1299,9 @@ rk817_read_or_set_full_charge_on_boot(struct rk817_charger *charger,
+ 		/*
+ 		 * Check if the columb counter has been off for more than 30
+ 		 * minutes as it tends to drift downward. If so, re-init soc
+-		 * with the boot voltage instead (rk817_start_from). Note the
++		 * with the boot voltage instead (rk817_start_from); after
++		 * less, the level kept, as the counter drifts however short
++		 * the time off (rk817_start_soc). Note the
+ 		 * unit values for the OFF_CNT register appear to be in
+ 		 * decaminutes and stops counting at 2550 (0xFF) minutes. BSP
+ 		 * kernel used OCV, but for me occasionally that would show
+@@ -1258,19 +1313,30 @@ rk817_read_or_set_full_charge_on_boot(struct rk817_charger *charger,
+ 	}
+ 
+ 	from = rk817_start_from(first_boot, off_time * 10, boot_ua);
++	keeps_full = from == RK817_START_VOLTAGE &&
++		     rk817_start_keeps_full(charger->nv_flags & RK817_NV_FULL,
++					    voltage_soc);
++	kept_soc = rk817_kept_soc(left_mah, charger->fcc_mah);
+ 	if (!first_boot)
+-		charger->soc = rk817_start_level(from, voltage_soc, counter_soc,
+-						 left_mah, charger->fcc_mah);
++		charger->soc = rk817_start_soc(from, keeps_full, voltage_soc,
++					       counter_soc, kept_soc);
+ 
+ 	/*
+ 	 * The full charge, measured at a start from the voltage at rest when
+ 	 * the counter counted to it from a full charge (rk817_learn_fcc). From
+ 	 * the voltage, the counter starts from that level now, not from a full
+-	 * charge, whether this start measured or not.
++	 * charge, whether this start measured or not. A start that keeps the
++	 * level kept goes on counting from the full charge
++	 * (rk817_start_keeps_full).
+ 	 */
+ 	was_fcc = charger->fcc_mah;
+ 	learns = charger->nv_flags >> RK817_NV_LEARNS_SHIFT;
+-	if (from == RK817_START_VOLTAGE && (charger->nv_flags & RK817_NV_FULL)) {
++	if (keeps_full) {
++		snprintf(wear, sizeof(wear),
++			 "counting from a full charge: %d mAh out since full, %d%% at rest",
++			 was_fcc - left_mah, (voltage_soc + 500) / 1000);
++	} else if (from == RK817_START_VOLTAGE &&
++		   (charger->nv_flags & RK817_NV_FULL)) {
+ 		learned = rk817_learn_fcc(charger->fcc_mah, left_mah, voltage_soc,
+ 					  charger->bat_charge_full_design_uah / 1000);
+ 		if (learned) {
+@@ -1286,7 +1352,8 @@ rk817_read_or_set_full_charge_on_boot(struct rk817_charger *charger,
+ 			 (charger->nv_flags & RK817_NV_FULL) ?
+ 			 "counting from a full charge" : "not counting from a full charge");
+ 	}
+-	if (from == RK817_START_VOLTAGE || from == RK817_START_NEW)
++	if ((from == RK817_START_VOLTAGE && !keeps_full) ||
++	    from == RK817_START_NEW)
+ 		charger->nv_flags &= ~RK817_NV_FULL;
+ 	charger->nv_flags = (charger->nv_flags & RK817_NV_FULL) |
+ 			    (learns << RK817_NV_LEARNS_SHIFT);
+@@ -1301,13 +1368,23 @@ rk817_read_or_set_full_charge_on_boot(struct rk817_charger *charger,
+ 		snprintf(counter, sizeof(counter), "%d%%",
+ 			 (counter_soc + 500) / 1000);
+ 	/* The level kept before the power-off, beside the counter's drift */
+-	if (left_mah >= 0)
+-		snprintf(kept, sizeof(kept), "%d%%",
+-			 (rk817_start_level(RK817_START_CHARGER, 0, 0, left_mah,
+-					    was_fcc) + 500) / 1000);
++	if (kept_soc >= 0)
++		snprintf(kept, sizeof(kept), "%d%%", (kept_soc + 500) / 1000);
++	/* Where the level came from, as rk817_start_soc took it */
++	if (from == RK817_START_NEW ||
++	    (from == RK817_START_VOLTAGE && !keeps_full)) {
++		source = from_text[from];
++		why = "";
++	} else {
++		source = kept_soc < 0 || counter_soc > kept_soc ?
++			 "the counter, over the level kept, " :
++			 "the level before the power-off, ";
++		why = keeps_full ? "counting from a full charge" :
++				   from_text[from];
++	}
+ 	dev_info(charger->dev,
+-		 "battery at start: %d%% from %s; off %d%s min, on 0x%02x, sampled %d mV at %d mA, at rest %d mV (%d%%), counter %s, kept %s\n",
+-		 (charger->soc + 500) / 1000, from_text[from], off_time * 10,
++		 "battery at start: %d%% from %s%s; off %d%s min, on 0x%02x, sampled %d mV at %d mA, at rest %d mV (%d%%), counter %s, kept %s\n",
++		 (charger->soc + 500) / 1000, source, why, off_time * 10,
+ 		 off_time >= 0xff ? "+" : "", on_source,
+ 		 (int)boot_voltage / 1000, boot_ua / 1000, rest_uv / 1000,
+ 		 (voltage_soc + 500) / 1000, counter, kept);

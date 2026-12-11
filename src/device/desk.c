@@ -4,6 +4,7 @@
 #include "inmodel.h"   /* the buttons' words */
 
 #include "../device.h"
+#include "../db.h"         /* db_reads: `stats`' lib_reads */
 #include "../texload.h"    /* texload_idle: `state`'s art */
 #include "deskface.h"
 #include "keymap.h"
@@ -1028,6 +1029,13 @@ static bool g_lit = true, g_dim;
 void desk_note_backlight(bool on) { g_lit = on; }
 void desk_note_dim(bool dim) { g_dim = dim; }
 
+/* The memory's clock: full, as a launcher starts, until a still screen
+ * asks for the slow one; and what it was as the socket's last press went
+ * down, before the launcher read it */
+static bool g_ram_slow, g_ram_slow_pressed;
+
+void desk_note_ram(bool slow) { g_ram_slow = slow; }
+
 /* Zyper's song pop-up, up or not, as the shelf last drew it */
 static bool g_songpop_up;
 
@@ -1150,11 +1158,12 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		reply(fd, "{\"ok\":true,\"device\":\"%s\",\"panel\":[%d,%d],\"zoom\":%.2f,\"frame\":%s,"
 		          "\"hz\":%.0f,\"fps\":%.0f,\"held\":[%s],\"screen\":\"%s\",\"cursor\":%d,\"focus\":\"%s\","
 		          "\"colors\":%s,\"game\":%s,\"lit\":%s,\"dim\":%s,\"trail\":[%s],\"trail_lost\":%s,"
-		          "\"art\":%s,\"songpop\":%s}",
+		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s}",
 		      plat_profile()->id, g_pw, g_ph, g_zoom * g_ratio, face_on() ? "true" : "false", g_hz,
 		      fps_last_second(), held, g_focus_screen, g_focus_cursor, g_focus_name, colors,
 		      g_game ? "true" : "false", g_lit ? "true" : "false", g_dim ? "true" : "false", trail,
-		      lost ? "true" : "false", texload_idle() ? "true" : "false", g_songpop_up ? "true" : "false");
+		      lost ? "true" : "false", texload_idle() ? "true" : "false", g_songpop_up ? "true" : "false",
+		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false");
 	} else if (!strcmp(verb, "press") || !strcmp(verb, "release") || !strcmp(verb, "tap") ||
 	           !strcmp(verb, "latency")) {
 		Uint32 m = chord(a1);
@@ -1165,6 +1174,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 			bool down = strcmp(verb, "release") != 0;
 			if (!strcmp(verb, "latency")) g_press_t0 = -1;    /* this press is the one timed */
 			for (int b = 0; b < IN_COUNT; b++) if (m >> b & 1) set_btn(st, (in_button)b, down);
+			if (down) g_ram_slow_pressed = g_ram_slow;
 			if (!strcmp(verb, "tap") || !strcmp(verb, "latency")) {
 				for (int b = 0; b < IN_COUNT; b++)
 					if (g_game && g_fb && (m >> b & 1) && diatom_buttons(1u << b)) {
@@ -1197,8 +1207,8 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		for (unsigned i = 0; i < n; i++)
 			used += (size_t)snprintf(lat + used, sizeof lat - used, "%s%.1f", i ? "," : "",
 			                         g_lat[(g_nlat - n + i) % 16]);
-		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s]}",
-		      fps_last_second(), g_presents, lat);
+		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s],\"lib_reads\":%ld}",
+		      fps_last_second(), g_presents, lat, db_reads(db_lib()));
 	} else if (!strcmp(verb, "zoom") && atof(a1) > 0) {
 		zoom_to((float)atof(a1));
 		reply(fd, "{\"ok\":true,\"zoom\":%.2f}", g_zoom * g_ratio);

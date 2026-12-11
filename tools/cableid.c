@@ -20,9 +20,15 @@
  *   CABLE_DEV_MAC=02:e5:65:03:35:01
  *   CABLE_HOST_MAC=02:e5:65:03:35:02
  *   CABLE_NAME=pixel2-4f2a
+ *   WLAN_MAC=ba:c0:c5:75:fb:9c
+ *
+ * WLAN_MAC is the built-in Wi-Fi's own address from the same value
+ * (cableid_wlan_mac), which the TrimUI handhelds' Wi-Fi script gives their
+ * XR829 as its driver loads; the gadget scripts leave it.
  *
  * Exit 1, and nothing printed, when it could not make them. CABLEID_DT
- * names another device tree file, for tools/usbfed-check.sh. */
+ * names another device tree file, for tools/usbfed-check.sh and
+ * tools/wifi-start-check.sh. */
 #include "../src/cableid.h"
 
 #include <stdio.h>
@@ -30,7 +36,7 @@
 
 int main(int argc, char **argv)
 {
-	char serial[64], keep[320], conf[600];
+	char serial[64], keep[320], conf[600], wlan[18];
 	const char *keeps[2], *dt = getenv("CABLEID_DT");
 	cable_id id;
 
@@ -42,7 +48,7 @@ int main(int argc, char **argv)
 	keeps[0] = keep;
 	keeps[1] = CABLEID_RUN_KEEP;
 	if (!cableid_serial(dt && *dt ? dt : CABLEID_DT_SERIAL, keeps, 2, serial, sizeof serial) ||
-	    !cableid_make(argv[1], serial, &id)) {
+	    !cableid_make(argv[1], serial, &id) || !cableid_wlan_mac(serial, wlan, sizeof wlan)) {
 		fprintf(stderr, "cableid: no cable address for %s\n", argv[1]);
 		return 1;
 	}
@@ -50,7 +56,7 @@ int main(int argc, char **argv)
 	                  !cableid_write(argv[3], conf)))
 		fprintf(stderr, "cableid: %s not written\n", argv[3]);
 	printf("CABLE_ADDR=%s\nCABLE_PEER=%s\nCABLE_PREFIX=" CABLEID_PREFIX "\n"
-	       "CABLE_DEV_MAC=%s\nCABLE_HOST_MAC=%s\nCABLE_NAME=%s\n",
-	       id.addr, id.peer, id.dev_mac, id.host_mac, id.name);
+	       "CABLE_DEV_MAC=%s\nCABLE_HOST_MAC=%s\nCABLE_NAME=%s\nWLAN_MAC=%s\n",
+	       id.addr, id.peer, id.dev_mac, id.host_mac, id.name, wlan);
 	return 0;
 }

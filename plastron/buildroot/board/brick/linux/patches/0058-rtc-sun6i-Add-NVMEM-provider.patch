@@ -1,0 +1,152 @@
+From 581d6d8f483696ff164f52a71beb43a87b718592 Mon Sep 17 00:00:00 2001
+From: Samuel Holland <samuel@sholland.org>
+Date: Wed, 13 Apr 2022 23:17:30 +0000
+Subject: [PATCH] rtc: sun6i: Add NVMEM provider
+
+commit 581d6d8f483696ff164f52a71beb43a87b718592 upstream.
+
+The sun6i RTC provides 32 bytes of general-purpose data registers.
+They can be used to save data in the always-on RTC power domain.
+The registers are writable via 32-bit MMIO accesses only.
+
+Expose them with a NVMEM provider so they can be used by other drivers.
+
+Signed-off-by: Samuel Holland <samuel@sholland.org>
+Acked-by: Jernej Skrabec <jernej.skrabec@gmail.com>
+Signed-off-by: Alexandre Belloni <alexandre.belloni@bootlin.com>
+Link: https://lore.kernel.org/r/20220413231731.56709-1-samuel@sholland.org
+
+[ Backported to the A133's 4.9.191 kernel (TrimUI Brick, Smart Pro): the
+  A133's RTC is the BSP's rtc-sunxi here, with the same 32 bytes at 0x100
+  (its device tree's gpr_offset and gpr_len). 4.9 has no
+  devm_rtc_nvmem_register(), so nvmem_register() under the name
+  sunxi-rtc-gpdata (/sys/bus/nvmem/devices/sunxi-rtc-gpdata0/nvmem), and
+  nvmem_unregister() at remove and on the probe's failure paths. 4.9's
+  nvmem core lets a sysfs read or write start at any byte, so the two
+  callbacks refuse an offset or a length off a 32-bit word. The registers
+  keep their value across the watchdog's reset and a power-off with the
+  battery in, where the RAM keeps nothing: plastron's hwdog keeps its note
+  of how a session ended in word 7. Word 6 is the BSP's reboot flag
+  (gpr_cur_pos), and TrimUI's boot0 and U-Boot name words 2 and 6 only. ]
+---
+diff --git a/drivers/rtc/rtc-sunxi.c b/drivers/rtc/rtc-sunxi.c
+index 890d632..a3f294f 100644
+--- a/drivers/rtc/rtc-sunxi.c
++++ b/drivers/rtc/rtc-sunxi.c
+@@ -22,6 +22,7 @@
+ #include <linux/io.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
++#include <linux/nvmem-provider.h>
+ #include <linux/of.h>
+ #include <linux/of_address.h>
+ #include <linux/of_device.h>
+@@ -37,6 +38,12 @@
+ 
+ static void __iomem *global_pgregbase;
+ 
++/* General-purpose data, in the always-on RTC power domain */
++#define SUNXI_GP_DATA				0x0100
++#define SUNXI_GP_DATA_SIZE			0x20
++
++static struct nvmem_device *sunxi_rtc_nvmem;
++
+ atomic_t rtc_sync_flag = ATOMIC_INIT(0);
+ 
+ static struct sunxi_rtc_data_year data_year_param =
+@@ -744,6 +751,51 @@ static struct device_attribute sunxi_rtc_flag_attr =
+ 	__ATTR(flag, 0664, sunxi_rtc_flag_show, sunxi_rtc_flag_store);
+ #endif
+ 
++/*
++ * The registers take 32-bit accesses only. Linux 4.9's nvmem core leaves a
++ * read or write through sysfs at any byte offset (later cores refuse one off
++ * the stride), so an offset or a length off a word is refused here.
++ */
++static int sunxi_rtc_nvmem_read(void *priv, unsigned int offset, void *_val, size_t bytes)
++{
++	struct sunxi_rtc_dev *chip = priv;
++	u32 *val = _val;
++	int i;
++
++	if (!IS_ALIGNED(offset, 4) || !IS_ALIGNED(bytes, 4))
++		return -EINVAL;
++
++	for (i = 0; i < bytes / 4; ++i)
++		val[i] = readl(chip->base + SUNXI_GP_DATA + offset + 4 * i);
++
++	return 0;
++}
++
++static int sunxi_rtc_nvmem_write(void *priv, unsigned int offset, void *_val, size_t bytes)
++{
++	struct sunxi_rtc_dev *chip = priv;
++	u32 *val = _val;
++	int i;
++
++	if (!IS_ALIGNED(offset, 4) || !IS_ALIGNED(bytes, 4))
++		return -EINVAL;
++
++	for (i = 0; i < bytes / 4; ++i)
++		writel(val[i], chip->base + SUNXI_GP_DATA + offset + 4 * i);
++
++	return 0;
++}
++
++static struct nvmem_config sunxi_rtc_nvmem_cfg = {
++	.name		= "sunxi-rtc-gpdata",
++	.owner		= THIS_MODULE,
++	.reg_read	= sunxi_rtc_nvmem_read,
++	.reg_write	= sunxi_rtc_nvmem_write,
++	.size		= SUNXI_GP_DATA_SIZE,
++	.word_size	= 4,
++	.stride		= 4,
++};
++
+ static int sunxi_rtc_probe(struct platform_device *pdev)
+ {
+ 	struct sunxi_rtc_dev *chip;
+@@ -924,6 +976,14 @@ no_clk:
+ 	device_create_file(&pdev->dev, &sunxi_rtc_min_year_attr);
+ 	device_create_file(&pdev->dev, &sunxi_rtc_max_year_attr);
+ 
++	sunxi_rtc_nvmem_cfg.dev = &pdev->dev;
++	sunxi_rtc_nvmem_cfg.priv = chip;
++	sunxi_rtc_nvmem = nvmem_register(&sunxi_rtc_nvmem_cfg);
++	if (IS_ERR(sunxi_rtc_nvmem)) {
++		dev_err(&pdev->dev, "Could not register the general-purpose data\n");
++		goto fail_nvmem;
++	}
++
+ #ifdef CONFIG_SUNXI_BOOTUP_EXTEND
+ 		ret = of_property_read_u32(pdev->dev.of_node,
+ 						"gpr_offset", &gpr_offset);
+@@ -987,14 +1047,17 @@ no_clk:
+ 		return 0;
+ 
+ fail_3:
++		nvmem_unregister(sunxi_rtc_nvmem);
++#else
++		return 0;
++#endif
++
++fail_nvmem:
+ 		device_remove_file(&pdev->dev, &sunxi_rtc_min_year_attr);
+ 		device_remove_file(&pdev->dev, &sunxi_rtc_max_year_attr);
+ 		devm_free_irq(&pdev->dev, chip->irq, chip);
+ 		if (!IS_ERR(chip->clk))
+ 			clk_disable_unprepare(chip->clk);
+-#else
+-		return 0;
+-#endif
+ 
+ fail:
+ 	pm_runtime_put_sync(&pdev->dev);
+@@ -1008,6 +1071,7 @@ static int sunxi_rtc_remove(struct platform_device *pdev)
+ #ifdef CONFIG_SUNXI_BOOTUP_EXTEND
+ 	unregister_reboot_notifier(&sunxi_reboot_notifier);
+ #endif
++	nvmem_unregister(sunxi_rtc_nvmem);
+ 	device_remove_file(&pdev->dev, &sunxi_rtc_min_year_attr);
+ 	device_remove_file(&pdev->dev, &sunxi_rtc_max_year_attr);
+ 

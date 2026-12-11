@@ -19,6 +19,9 @@ protocol. What it holds, each a thing added on 2026-11-06:
   - a batch that does not fit the card is asked about before a byte goes,
     with the files that fit offered in their order
   - the uploads show the time left for all of them, once there is a speed
+  - a folder of hundreds of small files, picked whole (2026-12-11: a game's
+    folder of 2,500 went at two or three files a second): each lands to the
+    byte, and the page makes each file's row once, however long the queue
   - a file of an exact multiple of 128 KiB, which Safari over the cable
     never hears the answer to, goes with the page's trailer and lands to the
     byte: an upload, a cover, an update's file (2026-11-07)
@@ -419,6 +422,9 @@ def _rel(tag, draft=False, pre=True, list_=True):
     return {'tag_name': tag, 'draft': draft, 'prerelease': pre, 'assets': assets}
 
 
+# A game's folder of small files, as a port's is (the folder step)
+FOLDER_FILES = 240
+
 # A Brick's: the folder's list and pack, then the system's (app.js needed())
 BRICK_FILES = ['ZyperOS-brick-update.txt', 'ZyperOS-v0.4.1-brick-update.zpk',
                'ZyperOS-brick-system.txt', 'ZyperOS-v0.4.1-brick-system.zpk']
@@ -650,6 +656,41 @@ def main():
                             if any(part.startswith('.') and part != '.media' for part in p.relative_to(nes).parts))
             check(not hidden, f'nothing hidden but .media reached the card: {hidden}')
             page.js("fresh()")
+
+            print('a folder of hundreds of small files, picked whole:')
+            # 2026-12-11, USB File Transfer on an R36S on 1.1.1: a game's folder of
+            # 2,500 small files went at two or three files a second, and the
+            # browser ground to a halt. Every step of every file made the
+            # page draw its whole list of uploads again, each row made anew,
+            # so each file cost more the longer the queue was. Here a folder
+            # of FOLDER_FILES files in folders, as the Upload folder picker
+            # hands it over: each lands to the byte, and the page makes each
+            # file's row once, whatever the length of the queue.
+            big = base / 'big' / 'Big Game'
+            sent = {}
+            for i in range(FOLDER_FILES):
+                f = big / ('Content', 'Data', 'Maps')[i % 3] / f'Part{i // 40:02d}' / f'Asset{i:04d}.xnb'
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(bytes([i % 251]) * (500 + i % 7 * 300))
+                sent[f.relative_to(big.parent)] = f.read_bytes()
+            ports = card / 'Roms/Ports'
+            page.js("go('roms/Ports', 'none')")
+            page.js(BATCH + """; window.__rows = 0;
+                window.__rowsSeen = new MutationObserver((ms) => { for (const r of ms) for (const a of r.addedNodes)
+                    if (a.nodeType === 1 && a.classList.contains('job')) __rows++; });
+                __rowsSeen.observe(document.getElementById('queuelist'), { childList: true });""")
+            picker = page.dt.call('Runtime.evaluate', expression="document.getElementById('folderpicker')")
+            page.dt.call('DOM.setFileInputFiles', objectId=picker['result']['objectId'], files=[str(big)])
+            went = page.until(f"!sending && __jobs.length === {FOLDER_FILES} && __jobs.every((j) => j.state === 'done')", 180)
+            landed = {p.relative_to(ports): p.read_bytes() for p in (ports / 'Big Game').rglob('*') if p.is_file()}
+            done = page.js("__jobs.filter((j) => j.state === 'done').length")
+            check(went and landed == sent,
+                  f'all {FOLDER_FILES} went up and each is on the card to the byte: '
+                  f'{sum(landed.get(k) == v for k, v in sent.items())} of {len(sent)} on the card, {done} done')
+            rows = page.js("__rowsSeen.disconnect(), __rows")
+            check(rows == FOLDER_FILES, f"the page made each file's row once: {rows} rows for {FOLDER_FILES} files")
+            page.js("fresh()")
+            shutil.rmtree(ports / 'Big Game', ignore_errors=True)
 
             print('files of an exact multiple of 128 KiB, and the rest:')
             # Safari never hears the answer to a PUT of such a size, so the

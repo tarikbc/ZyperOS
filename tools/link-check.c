@@ -598,17 +598,17 @@ static void host_failures(void)
 
 static void join_side(void)
 {
-	/* A Pixel 2 and a Brick hosting, File Transfer's, a home's, this
-	 * handheld's own network */
+	/* A Pixel 2 and a Brick hosting, File Transfer's, a home's (this
+	 * handheld's own network is never in its scan: same_name) */
 	static const char *seen[] = { "Home", "ZyperOS-Link-Pixel 2 0C11", "ZyperOS-7F2A", "ZyperOS-Link-Pixel 2 0C11",
-	                              "ZyperOS-Link-Pixel 2 7F2A", "ZyperOS-Link-Brick BEEF" };
+	                              "ZyperOS-Link-Brick BEEF" };
 	char want[96], pass[16];
 	int i;
 
 	link_stop();
 	reset_log();
-	for (i = 0; i < 6; i++) g_scan[i] = seen[i];
-	g_nscan = 6;
+	for (i = 0; i < 5; i++) g_scan[i] = seen[i];
+	g_nscan = 5;
 	g_scan_state = 0;
 	CHECK(link_join_look("Tetris DX"));
 	CHECK(link_state_now() == LINK_JOIN_LOOKING && !link_scanned());
@@ -616,8 +616,7 @@ static void join_side(void)
 	CHECK(link_host_count() == 0);
 	g_scan_state = 1;
 	run(100);
-	/* The links' networks once each, not File Transfer's, not a home's,
-	 * not this handheld's own */
+	/* The links' networks once each, not File Transfer's, not a home's */
 	CHECK(link_scanned());
 	CHECK(link_host_count() == 2);
 	CHECK(!strcmp(link_host_name(0), "Pixel 2 0C11"));
@@ -1179,6 +1178,60 @@ static void real_socket(void)
 	linknet_close(b);
 }
 
+/* Two handhelds that share a name: a host's name ends in its address's
+ * last two bytes, so another Pixel 2 whose adapter also ends in 7f:2a hosts
+ * as "Pixel 2 7F2A", this one's own name (every TrimUI did until 1.1.2:
+ * one address on all of them). The joiner lists it and joins it. Skipping
+ * its own name hid each from the other, and kept nothing out: Join stops
+ * this handheld's host before it scans, so its own network is not there. */
+static void same_name(void)
+{
+	static const char *twin[] = { "ZyperOS-Link-Pixel 2 7F2A" };
+	static const char *two[] = { "ZyperOS-Link-Brick BEEF", "ZyperOS-Link-Brick BEEF" };
+	const char *kept[8];
+	int stop, scan, nkept = g_nscan, state = g_scan_state, hs = g_hs;
+
+	/* join_failures goes on with join_side's scan: kept, and put back */
+	memcpy(kept, g_scan, sizeof kept);
+	/* Hosting, then Join: the host down before the scan starts */
+	link_stop();
+	reset_log();
+	g_hs = HOTSPOT_UP;
+	CHECK(link_host("Tetris"));
+	run(100);
+	g_scan[0] = twin[0];
+	g_nscan = 1;
+	g_scan_state = 1;
+	CHECK(link_join_look("Tetris"));
+	stop = at("hotspot stop");
+	scan = at("scan");
+	CHECK(stop >= 0 && scan > stop);
+	run(100);
+	CHECK(link_scanned());
+	CHECK(link_host_count() == 1);
+	CHECK(!strcmp(link_host_name(0), "Pixel 2 7F2A"));
+	CHECK(!strcmp(link_host_name(0), link_self_name()));
+	reset_log();
+	CHECK(link_join_pick(0, "7310"));
+	CHECK(at("join ZyperOS-Link-Pixel 2 7F2A zyperlink7310") >= 0);
+	link_stop();
+
+	/* Two hosts under one name at once: one row. The Wi-Fi scan keeps one
+	 * row a network name (src/wifi.c), and the join goes by the name */
+	g_scan[0] = two[0];
+	g_scan[1] = two[1];
+	g_nscan = 2;
+	g_scan_state = 1;
+	CHECK(link_join_look("Tetris"));
+	run(100);
+	CHECK(link_host_count() == 1 && !strcmp(link_host_name(0), "Brick BEEF"));
+	link_stop();
+	memcpy(g_scan, kept, sizeof kept);
+	g_nscan = nkept;
+	g_scan_state = state;
+	g_hs = hs;
+}
+
 int main(void)
 {
 	/* link.c's lines are the launcher's log; the check says only what failed */
@@ -1195,6 +1248,7 @@ int main(void)
 	host_side();
 	host_failures();
 	join_side();
+	same_name();
 	join_failures();
 	game_end_is_quiet();
 	old_peer();

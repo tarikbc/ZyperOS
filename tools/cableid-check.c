@@ -20,8 +20,15 @@
  *   - with no serial, one random value made, kept on the card and in /run,
  *     the same at every ask after, two processes at once keeping one, and a
  *     card that could not take it given it the next time;
+ *   - the built-in Wi-Fi's MAC address (cableid_wlan_mac, the TrimUI
+ *     handhelds' XR829's): one serial always one address, two serials two
+ *     (sixteen of one batch sixteen, and sixteen last two bytes, which end
+ *     the Link Cable host's name), unicast and locally administered, from
+ *     SHA-256 of its own prefix and the serial, so neither the serial nor
+ *     the cable's values are in it;
  *   - and the boot helper (tools/cableid.c), which plastron's gadget
- *     scripts run, saying what the launcher's code says.
+ *     scripts and the TrimUI handhelds' Wi-Fi script run, saying what the
+ *     launcher's code says.
  *
  *   build-native/cableid-check BUILD_NATIVE_DIR */
 #include "../src/cableid.h"
@@ -236,6 +243,85 @@ static void hashed(void)
 	}
 }
 
+/* A MAC address as the XR829's driver takes it (macaddr=): six bytes in
+ * lower case hex, unicast and locally administered */
+static bool wlan_ok(const char *mac)
+{
+	unsigned m[6];
+	int k;
+
+	if (strlen(mac) != 17 || sscanf(mac, "%2x:%2x:%2x:%2x:%2x:%2x", &m[0], &m[1], &m[2], &m[3], &m[4], &m[5]) != 6)
+		return false;
+	for (k = 0; k < 17; k++)
+		if (k % 3 == 2 ? mac[k] != ':' : !strchr("0123456789abcdef", mac[k])) return false;
+	return (m[0] & 0x03u) == 0x02u;
+}
+
+/* The built-in Wi-Fi's own address (cableid_wlan_mac): every TrimUI had the
+ * one address the kernel's all-ones serial gave, and two of them could not
+ * link. Now one serial, one address; two serials, two; its last two bytes,
+ * which end the Link Cable host's name, apart for one batch's units */
+static void wlan(void)
+{
+	static const char *const serials[] = { CABLEID_TEST_SERIAL, "5a17e2c04d9b3f61", "0000000012AB4F2A", "unit-x" };
+	char a[18], b[18], batch[16][18], msg[160], want[18], small[17];
+	uint8_t d[32];
+	cable_id c;
+	size_t i, j;
+
+	/* The test serial's, pinned: what tools/cableid's comment shows */
+	CHECK(cableid_wlan_mac(CABLEID_TEST_SERIAL, a, sizeof a) && !strcmp(a, "ba:c0:c5:75:fb:9c"),
+	      "the test serial's Wi-Fi address moved: %s", a);
+	/* U-Boot's serial# on the TrimUI handhelds, as on every sunxi: the
+	 * SID's first word and a CRC-32 of the other three, sixteen hex digits */
+	CHECK(cableid_wlan_mac("5a17e2c04d9b3f61", b, sizeof b) && !strcmp(b, "da:5d:15:d9:49:63"),
+	      "the second serial's Wi-Fi address: %s", b);
+	CHECK(strcmp(a, b), "two serials, one Wi-Fi address: %s", a);
+
+	/* The same serial, the same address, its line end and spaces aside */
+	CHECK(cableid_wlan_mac("5a17e2c04d9b3f61\n", a, sizeof a) && !strcmp(a, b), "a line end moved it: %s", a);
+	CHECK(cableid_wlan_mac("  5a17e2c04d9b3f61 \r\n", a, sizeof a) && !strcmp(a, b), "spaces moved it: %s", a);
+
+	/* Sixteen units of one batch, serials apart in the last digit alone:
+	 * sixteen addresses, and sixteen last two bytes (the host's name) */
+	for (i = 0; i < 16; i++) {
+		char serial[32];
+
+		snprintf(serial, sizeof serial, "5a17e2c04d9b3f6%zx", i);
+		CHECK(cableid_wlan_mac(serial, batch[i], sizeof batch[i]) && wlan_ok(batch[i]), "%s: %s", serial, batch[i]);
+	}
+	for (i = 0; i < 16; i++)
+		for (j = i + 1; j < 16; j++) {
+			CHECK(strcmp(batch[i], batch[j]), "serials ...%zx and ...%zx share %s", i, j, batch[i]);
+			CHECK(strcmp(batch[i] + 12, batch[j] + 12), "serials ...%zx and ...%zx: one host name's end, %s",
+			      i, j, batch[i] + 12);
+		}
+
+	/* Every address the form the driver takes, and its bytes the hash's:
+	 * of CABLEID_WLAN_SALT and the serial, not the cable's prefix, not the
+	 * serial alone, so it is none of the cable's MACs */
+	for (i = 0; i < sizeof serials / sizeof serials[0]; i++) {
+		CHECK(cableid_wlan_mac(serials[i], a, sizeof a) && wlan_ok(a), "%s: %s is no address", serials[i], a);
+		snprintf(msg, sizeof msg, "%s%s", CABLEID_WLAN_SALT, serials[i]);
+		cableid_sha256(msg, strlen(msg), d);
+		snprintf(want, sizeof want, "%02x:%02x:%02x:%02x:%02x:%02x", (d[0] & 0xfcu) | 0x02u, d[1], d[2], d[3],
+		         d[4], d[5]);
+		CHECK(!strcmp(a, want), "%s: %s, not the hash's %s", serials[i], a, want);
+		CHECK(cableid_make("brick", serials[i], &c) && strncmp(a + 3, c.dev_mac + 3, 11) &&
+		      strncmp(a + 3, c.host_mac + 3, 11), "%s: the Wi-Fi address %s is the cable's %s", serials[i], a,
+		      c.dev_mac);
+		cableid_sha256(serials[i], strlen(serials[i]), d);
+		snprintf(want, sizeof want, "%02x:%02x:%02x:%02x:%02x:%02x", (d[0] & 0xfcu) | 0x02u, d[1], d[2], d[3],
+		         d[4], d[5]);
+		CHECK(strcmp(a, want), "%s: the Wi-Fi address is the serial's own hash, with no prefix", serials[i]);
+	}
+
+	/* No serial, or no room, makes none */
+	CHECK(!cableid_wlan_mac("", a, sizeof a) && !a[0], "an empty serial gave %s", a);
+	CHECK(!cableid_wlan_mac(" \n", a, sizeof a) && !cableid_wlan_mac(NULL, a, sizeof a), "a blank serial");
+	CHECK(!cableid_wlan_mac(CABLEID_TEST_SERIAL, small, sizeof small) && !small[0], "a cut address was made");
+}
+
 static void other_end(void)
 {
 	char out[16], own[16], peer[16];
@@ -387,6 +473,7 @@ static void boot_helper(const char *bin, const char *tmp)
 {
 	char cmd[1200], line[160], dt[300], conf[300], text[600], want[600];
 	char addr[160] = "", peer[160] = "", pfx[160] = "", dmac[160] = "", hmac[160] = "", name[160] = "";
+	char wmac[160] = "", wwant[18] = "";
 	cable_id c;
 	FILE *p;
 	int status;
@@ -406,6 +493,7 @@ static void boot_helper(const char *bin, const char *tmp)
 		else if (!strncmp(line, "CABLE_DEV_MAC=", 14)) snprintf(dmac, sizeof dmac, "%s", line + 14);
 		else if (!strncmp(line, "CABLE_HOST_MAC=", 15)) snprintf(hmac, sizeof hmac, "%s", line + 15);
 		else if (!strncmp(line, "CABLE_NAME=", 11)) snprintf(name, sizeof name, "%s", line + 11);
+		else if (!strncmp(line, "WLAN_MAC=", 9)) snprintf(wmac, sizeof wmac, "%s", line + 9);
 		else CHECK(false, "the boot helper said \"%s\", no assignment the scripts know", line);
 	}
 	status = pclose(p);
@@ -415,6 +503,9 @@ static void boot_helper(const char *bin, const char *tmp)
 	      !strcmp(dmac, c.dev_mac) && !strcmp(hmac, c.host_mac) && !strcmp(name, c.name),
 	      "the boot helper's %s %s /%s %s %s %s is not the launcher's %s %s %s %s %s", addr, peer, pfx, dmac, hmac,
 	      name, c.addr, c.peer, c.dev_mac, c.host_mac, c.name);
+	cableid_wlan_mac(CABLEID_TEST_SERIAL, wwant, sizeof wwant);
+	CHECK(wwant[0] && !strcmp(wmac, wwant), "the boot helper's Wi-Fi address '%s' is not cableid_wlan_mac's %s", wmac,
+	      wwant);
 	cableid_udhcpd_conf(&c, CABLEID_UDHCPD_LEASES, want, sizeof want);
 	{
 		FILE *f = fopen(conf, "r");
@@ -449,6 +540,7 @@ int main(int argc, char **argv)
 	}
 	scheme();
 	hashed();
+	wlan();
 	other_end();
 	dhcpd_file();
 	made_values(tmp);
@@ -459,6 +551,7 @@ int main(int argc, char **argv)
 		fprintf(stderr, "check-cableid: %d of %d failed\n", failures, checks);
 		return 1;
 	}
-	printf("check-cableid: %d checks passed (each handheld its own cable address, MACs and name)\n", checks);
+	printf("check-cableid: %d checks passed (each handheld its own cable address, MACs and name, and Wi-Fi address)\n",
+	       checks);
 	return 0;
 }

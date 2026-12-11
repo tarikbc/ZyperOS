@@ -8,9 +8,11 @@
 # never pets it. And the launcher's heartbeat (ZyperOS's src/wdog.h), with
 # short times: one that changes is left alone, as is none, or one that goes
 # away (the launcher ended on purpose); one that stands still gets sysrq w,
-# said, and no more petting, which a TERM no longer undoes. The ioctls fail
-# on a plain file, so the petting itself is the device's to show
-# (docs/building.md). Linux only: linux/watchdog.h.
+# said, and no more petting, which a TERM no longer undoes. And its note
+# across a reset (-n, the A133's RTC registers, here a plain file): the
+# session before's said first at a -b start, then this one's kept at each of
+# its three moments. The ioctls fail on a plain file, so the petting itself
+# is the device's to show (docs/building.md). Linux only: linux/watchdog.h.
 set -u
 if [ "$(uname -s)" != Linux ]; then
 	echo "skipped: hwdog builds on Linux (check-linux, CI)"
@@ -142,5 +144,79 @@ sleep 5
 [ -n "$p" ] && kill -TERM $p
 wait_for "hwdog: stopped at the shutdown" && ok "and stopped at a shutdown" || bad "not stopped"
 
-[ "$fails" = 0 ] && echo "ok: hwdog arms the watchdog at once, stops it at a shutdown, its two tests, and the launcher's heartbeat" && exit 0
+# The note across a reset (-n FILE:OFFSET): a 32-byte file stands for the
+# A133's RTC registers (/sys/bus/nvmem/devices/sunxi-rtc-gpdata0/nvmem), the
+# note in word 7, bytes 28 to 31, the other words never touched
+NOTE=$T/note
+note_set() { printf '%s' "$1" | dd of="$NOTE" bs=1 seek=28 count=4 conv=notrunc 2> /dev/null; }
+note_get() { dd if="$NOTE" bs=1 skip=28 count=4 2> /dev/null; }
+others() { dd if="$NOTE" bs=1 count=28 2> /dev/null | od -An -tx1 | tr -d ' \n'; }
+printf '0123456789abcdefghijklmnopqr0000' > "$NOTE"
+OTHERS=$(others)
+BEFORE="hwdog: the session before ended"
+
+echo "the note across a reset: the session before's said at the start, then this one's kept"
+: > "$T/dev7"; : > "$T/kmsg"; note_set hwdS
+HWDOG_DEVICE=$T/dev7 HWDOG_KMSG=$T/kmsg "$T/hwdog" -b -n "$NOTE:28"
+wait_for "hwdog: $T/dev7 armed" || bad "not armed: $(cat "$T/kmsg")"
+p=$(daemon dev7)
+pids="$pids $p"
+said "$BEFORE with a shutdown (the note in $NOTE)" && ok "a shutdown's note (hwdS): said as a shutdown" ||
+	bad "a shutdown's note not said: $(cat "$T/kmsg")"
+grep -n "$BEFORE" "$T/kmsg" | grep -q '^1:' && ok "said first, before the arming" ||
+	bad "the session before not said first: $(cat "$T/kmsg")"
+[ "$(note_get)" = hwdA ] && ok "armed: the note is hwdA" || bad "armed, the note is \"$(note_get)\", not hwdA"
+said "armed: 0 s, petted every 10 s" && ok "a device that says no timeout: petted every 10 s" ||
+	bad "no timeout from the device, not petted every 10 s: $(grep armed "$T/kmsg")"
+[ -n "$p" ] && kill -TERM $p
+wait_for "hwdog: stopped at the shutdown" && [ "$(note_get)" = hwdS ] && ok "a shutdown's TERM: the note is hwdS" ||
+	bad "after a shutdown's TERM the note is \"$(note_get)\", not hwdS"
+[ "$(others)" = "$OTHERS" ] && ok "the other words untouched" || bad "the other words changed: $(others)"
+
+echo "the note: a reset while petted (hwdA left), then a stuck launcher's (hwdL)"
+: > "$T/dev8"; : > "$T/kmsg"; : > "$T/sysrq"; note_set hwdA; beat 0
+HWDOG_DEVICE=$T/dev8 HWDOG_KMSG=$T/kmsg HWDOG_BEAT=$T/beat HWDOG_PET_S=1 HWDOG_BEAT_S=3 "$T/hwdog" -b -n "$NOTE:28"
+wait_for "hwdog: $T/dev8 armed" || bad "not armed: $(cat "$T/kmsg")"
+p=$(daemon dev8)
+pids="$pids $p"
+said "$BEFORE with no shutdown while the watchdog was petted" && ok "hwdA left: said as no shutdown while petted" ||
+	bad "hwdA left, not said: $(cat "$T/kmsg")"
+wait_long "$STUCK" 70 && [ "$(note_get)" = hwdL ] && ok "a heartbeat that stands still: the note is hwdL" ||
+	bad "a stuck launcher, the note is \"$(note_get)\", not hwdL"
+[ -n "$p" ] && kill -TERM $p
+sleep 0.5
+[ "$(note_get)" = hwdL ] && ok "a TERM after it: still hwdL" || bad "a TERM after it wrote \"$(note_get)\" over hwdL"
+[ -n "$p" ] && kill -9 $p 2> /dev/null
+: > "$T/dev9"; : > "$T/kmsg"
+HWDOG_DEVICE=$T/dev9 HWDOG_KMSG=$T/kmsg "$T/hwdog" -b -n "$NOTE:28"
+wait_for "hwdog: $T/dev9 armed" || bad "not armed: $(cat "$T/kmsg")"
+p=$(daemon dev9)
+pids="$pids $p"
+said "$BEFORE in the watchdog's reset: the launcher's heartbeat had stood still" &&
+	ok "the start after: said as the watchdog's reset of a stuck launcher" || bad "hwdL not said: $(cat "$T/kmsg")"
+[ -n "$p" ] && kill -9 $p 2> /dev/null
+[ "$(others)" = "$OTHERS" ] && ok "the other words untouched" || bad "the other words changed: $(others)"
+
+echo "the note: none yet, none to read, and the respawn line's copy"
+: > "$T/dev10"; : > "$T/kmsg"; note_set '0000'
+HWDOG_DEVICE=$T/dev10 HWDOG_KMSG=$T/kmsg "$T/hwdog" -b -n "$NOTE:28"
+wait_for "hwdog: $T/dev10 armed" || bad "not armed: $(cat "$T/kmsg")"
+pids="$pids $(daemon dev10)"
+said "no note from the session before in $NOTE:28 (30303030)" && ok "no note yet: said, with its bytes" ||
+	bad "no note yet, not said: $(cat "$T/kmsg")"
+: > "$T/dev11"; : > "$T/kmsg"
+HWDOG_DEVICE=$T/dev11 HWDOG_KMSG=$T/kmsg "$T/hwdog" -b -n "$T/no-note:28"
+wait_for "hwdog: $T/dev11 armed" && said "no note across a reset: $T/no-note" &&
+	ok "no note's file: said, and armed all the same" || bad "no note's file: $(cat "$T/kmsg")"
+pids="$pids $(daemon dev11)"
+: > "$T/dev12"; : > "$T/kmsg"; note_set hwdS
+HWDOG_DEVICE=$T/dev12 HWDOG_KMSG=$T/kmsg "$T/hwdog" -n "$NOTE:28" &
+h=$!
+pids="$pids $h"
+wait_for "hwdog: $T/dev12 armed" && ! said "$BEFORE" && [ "$(note_get)" = hwdA ] &&
+	ok "the respawn line's copy: says nothing of the session before, and writes hwdA once armed" ||
+	bad "the respawn line's copy: $(cat "$T/kmsg"), the note \"$(note_get)\""
+kill -9 $h 2> /dev/null
+
+[ "$fails" = 0 ] && echo "ok: hwdog arms the watchdog at once, stops it at a shutdown, its two tests, the launcher's heartbeat, and its note across a reset" && exit 0
 exit 1

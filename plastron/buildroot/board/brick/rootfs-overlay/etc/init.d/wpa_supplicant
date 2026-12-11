@@ -28,10 +28,11 @@
 # supplicant and the DHCP client's owner. One of them holding it would keep
 # every later start, stop and radio waiting for as long as it ran.
 #
-# WIFI_RUN, WIFI_NET, WIFI_DHCP, WIFI_CLOSED_LIST and WIFI_CLOSED_DIR are for
-# tools/wifi-start-check.sh, which runs this on a computer with stand-ins for
-# the supplicant, wpa_cli, ifconfig, insmod, rmmod, wifi-dhcp, dmesg and the
-# chip's firmware files.
+# WIFI_RUN, WIFI_NET, WIFI_DHCP, WIFI_CABLEID, WIFI_SYSTEM, WIFI_CARD,
+# WIFI_CLOSED_LIST and WIFI_CLOSED_DIR are for tools/wifi-start-check.sh,
+# which runs this on a computer with stand-ins for the supplicant, wpa_cli,
+# ifconfig, insmod, rmmod, wifi-dhcp, dmesg, the chip's firmware files and
+# the boot helper built there.
 M=/usr/lib/brick
 CONF=${USERDATA_PATH:-/mnt/SDCARD/.userdata/brick}/wifi/wpa_supplicant.conf
 RUN=${WIFI_RUN:-/var/run}
@@ -39,27 +40,42 @@ NET=${WIFI_NET:-/sys/class/net}
 PID=$RUN/wpa_supplicant.pid
 LOCK=$RUN/wpa_supplicant.lock
 DHCP=${WIFI_DHCP:-/usr/lib/zyperos/wifi-dhcp}
+CABLEID=${WIFI_CABLEID:-/usr/lib/zyperos/cableid}
+SYSTEM=${WIFI_SYSTEM:-/etc/zyperos/system}
+CARD=${WIFI_CARD:-/mnt/SDCARD}
 # The chip's firmware: the image's list of it (xr829-firmware's, a line a
 # file: size, name on the card, SHA-256, where it is published) and the boot
 # partition's closed/, where /lib/firmware's links go
 CLOSED_LIST=${WIFI_CLOSED_LIST:-/usr/share/zyperos/closed/xr829-firmware.list}
 CLOSED_DIR=${WIFI_CLOSED_DIR:-/boot/closed}
 
-# One address per Brick, the same on every boot, through system updates and a
-# rewritten card. The XR829 driver otherwise makes up a new one each time it
-# loads (it would keep it in /etc/wifi/xr_wifi.conf, on the read-only root),
-# so the router saw a new device and gave it a new lease at every boot. From
-# a hash of the chip's serial, which can't be read back from it; locally
-# administered and unicast. Given to the driver as it loads (macaddr=, kernel
-# patch 0038): it gives the chip its address only then, and one set on the
-# interface later reached the frames but not the chip, which went on
-# listening for its old address and never heard the router
+# One address per handheld, its own, the same on every boot, through system
+# updates and a rewritten card. The XR829 has none: its driver otherwise
+# makes up a new one each time it loads (it would keep it in
+# /etc/wifi/xr_wifi.conf, on the read-only root), so the router saw a new
+# device and gave it a new lease at every boot. Given to the driver as it
+# loads (macaddr=, kernel patch 0038): it gives the chip its address only
+# then, and one set on the interface later reached the frames but not the
+# chip, which went on listening for its old address and never heard the
+# router.
+#
+# From the unit's own value, the one its cable address comes from (the boot
+# helper's WLAN_MAC, ZyperOS's src/cableid.h): the SoC's serial, which
+# U-Boot reads from the SID and puts in the device tree, else a value made
+# once and kept on the card; hashed with a prefix of its own, locally
+# administered and unicast. Not /sys/class/sunxi_info's sunxi_serial:
+# Allwinner's SID driver reads it through a call to Allwinner's own secure
+# monitor, which the TF-A BL31 here does not have (it answers SMC_UNK), so
+# every word was 0xffffffff on every unit, and every Brick and Smart Pro
+# had one address, a6:60:ff:cd:8f:7a. Two of them could not link: hostapd
+# turns away a station with its own address, and a Brick took another
+# Brick's Link Cable network for its own.
 wifi_mac() {
-	serial=$(sed -n 's/^sunxi_serial *: *//p' /sys/class/sunxi_info/sys_info 2> /dev/null)
-	[ -n "$serial" ] || return 1
-	hash=$(echo "plastron wlan0 $serial" | md5sum | cut -c1-12)
-	first=$(( (0x$(echo $hash | cut -c1-2) & 0xfc) | 0x02 ))
-	printf '%02x%s\n' $first "$(echo $hash | cut -c3-12 | sed 's/../:&/g')"
+	id=$(sed -n 's/^device //p' "$SYSTEM" 2> /dev/null)
+	id=${id:-brick}
+	WLAN_MAC=
+	eval "$("$CABLEID" "$id" "$CARD/.userdata/$id")"
+	[ -n "$WLAN_MAC" ] && echo "$WLAN_MAC"
 }
 
 # The chip on and wlan0 up, with no supplicant: ZyperOS's hotspot
@@ -67,9 +83,16 @@ wifi_mac() {
 # point. stop takes it down again.
 radio() {
 	for m in cfg80211 xr829_mac xr829_core xr829_wlan; do
+		grep -q "^$m " /proc/modules && continue
 		arg=
-		[ $m = xr829_core ] && mac=$(wifi_mac) && arg="macaddr=$mac"
-		grep -q "^$m " /proc/modules || insmod $M/$m.ko $arg || return 1
+		if [ $m = xr829_core ]; then
+			if mac=$(wifi_mac); then
+				arg="macaddr=$mac"
+			else
+				echo "wpa_supplicant: no address of this unit's for the XR829 ($CABLEID failed): its driver makes one up" >&2
+			fi
+		fi
+		insmod $M/$m.ko $arg || return 1
 	done
 	for i in $(seq 1 50); do
 		[ -d "$NET/wlan0" ] && break

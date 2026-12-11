@@ -140,6 +140,21 @@ bool cableid_make(const char *device, const char *serial, cable_id *out)
 	return true;
 }
 
+bool cableid_wlan_mac(const char *serial, char *out, size_t n)
+{
+	char w[128], msg[sizeof CABLEID_WLAN_SALT + sizeof w];
+	uint8_t d[32];
+
+	if (n) out[0] = '\0';
+	if (n < 18 || !serial || !word_of(serial, w, sizeof w)) return false;
+	snprintf(msg, sizeof msg, "%s%s", CABLEID_WLAN_SALT, w);
+	cableid_sha256(msg, strlen(msg), d);
+	/* Unicast (bit 0 clear) and locally administered (bit 1 set): an
+	 * address made here, no maker's */
+	snprintf(out, n, "%02x:%02x:%02x:%02x:%02x:%02x", (d[0] & 0xfcu) | 0x02u, d[1], d[2], d[3], d[4], d[5]);
+	return true;
+}
+
 bool cableid_other_end(const char *addr, const char *mask, char *out, size_t n)
 {
 	struct in_addr a, m;

@@ -2691,14 +2691,17 @@ percent and capped at 100, explicitly "100% estimate" rather than a measured
 wear claim. Missing, zero or invalid capacity readings show "unknown". On the
 GKD Pixel 2 the full charge was only ever the design's 1730 mAh, so health was
 100% on any battery. Its kernel now measures it (plastron's
-9-px2-rk817-wear.patch): a full charge marks the gauge's counter, and the next
-start after 30 minutes or more off, at 50% or under at rest, compares what went
+9-px2-rk817-wear.patch): a full charge marks the gauge's counter, and the first
+start after 30 minutes or more off at 50% or under at rest compares what went
 out with that level and moves the full charge half way to the measure, kept in
-the PMIC over updates, slots and cards. It says how many times it measured
-(charge_full_learned); until the first, Battery health and Full charge both
-read "Not measured yet", not a 100% that says nothing. The Brick's gauge does
-not say, and shows the estimate as before. *(Checked 2026-11-19:
-updates did not lose the battery's health; it had never been measured.)* Storage
+the PMIC over updates, slots and cards. A start over 50% at rest keeps the
+mark (9-px2-rk817-wear4-kept-level.patch): until then every rest after a full
+charge came near full, cleared it, and nothing was ever measured. It says how
+many times it measured (charge_full_learned); until the first, Battery health
+and Full charge both read "Not measured yet", not a 100% that says nothing.
+The Brick's gauge does not say, and shows the estimate as before. *(Checked
+2026-11-19: updates did not lose the battery's health; it had never been
+measured.)* Storage
 and capacity refresh every two seconds while About is open. The charge row
 uses the shared battery cache and follows the charging corner's timing.
 
@@ -3882,11 +3885,20 @@ rules; a host shot: `--lowbatt MS [charging|off]`.
 
 The level a start reads is the battery gauge's. On the GKD Pixel 2 it is its
 kernel's (plastron's rk817 patches): after 30 minutes or more off, the
-battery's voltage at rest, with its current's drop taken out; after less, the
-gauge's counter; and at a charger's start, over 300 mA into the battery (the
-charger's own end of a charge), the level kept before the power-off. A sample
+battery's voltage at rest, with its current's drop taken out, unless the
+counter counts from a full charge and the voltage at rest is over 50%;
+otherwise, after less time off and at a charger's start (over 300 mA into the
+battery, the charger's own end of a charge), the level kept before the
+power-off, or the counter when it rose over it (a charge while off). A sample
 under a charger's current reads high (1.0.5: 85% at the power-off, 49% two
-hours later), and the counter falls about 100 mA while the handheld is off.
+hours later), and the counter is not the battery while the handheld is off: it
+falls 100 to 160 mA's worth, so in 1.1.1 a few minutes off took a point or two
+at each start (100% and then 98% after 10 minutes off). Near full the voltage
+is wrong too: the table's 100% (4.333 V) is a fuller charge than the charger's
+end, 300 mA at 4.35 V, so a Pixel 2 charged full read 97% after 40 minutes off
+(4.299 V at rest), and another 95% after 320 minutes (4.281 V). Rockchip's own
+U-Boot and kernel driver keep the level kept over a power-off too
+(9-px2-rk817-wear4-kept-level.patch).
 The line was 100 mA, and a Pixel 2 whose starts from POWER read +110 mA with
 no cable in kept a falling counter at every start: at 93% by its voltage it
 read 64%, 38% and 30%, and once 0%, and this screen powered it off *(a
@@ -9656,7 +9668,14 @@ words.
 host's own name (`ZyperOS-Link-Pixel 2 7F2A`, `ZyperOS-Link-Brick 0C11`;
 `ZyperOS-Link-7F2A` until 1.1.1, which named every host a Pixel 2), so a
 scan tells it from File Transfer's `ZyperOS-7F2A` and the joiner lists each
-host by its model, and a code of four digits, new from the kernel's
+host by its model. A host under the joiner's own name is another handheld
+whose address ends in the same two bytes, and is listed: Join stops this
+handheld's own host before it scans, so its own network is never in the
+list (until 1.1.2 the joiner skipped its own name, and as every TrimUI had
+one address, a Brick never saw another Brick). Two hosts under one name at
+once (a third handheld that sees both) are one row, as the Wi-Fi scan
+keeps one row a network name, and the join goes by the name, so the
+supplicant picks one of them. The host has a code of four digits, new from the kernel's
 random each time it hosts, 0000 to 9999 each as likely: the host's page
 shows it and the joiner types it. The WPA2 password is `zyperlink` and the
 code, as WPA2 wants eight characters at least. *(The first build made the

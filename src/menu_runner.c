@@ -295,6 +295,20 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		if (st->sel_out) *st->sel_out = sel;
 
 		plat_input_poll(&a->in);
+		/* The memory back at full before a press is acted on, whatever it
+		 * opens, as the shelf's loop has it (main.c). This loop raised it
+		 * only as it drew, after the keys below: A on a row runs the
+		 * screen it opens, in that screen's own loop, from here, and a
+		 * screen with a loop of its own never raised it. MENU still for
+		 * 2 s, then A on Play Time: the page ran its whole visit with the
+		 * DDR at 328 MHz on my Pixel 2, and a held key there drew 55 to 57
+		 * frames a second instead of 60 (2026-12-11). */
+		if (g_ram_idle)
+			for (b = 0; b < IN_COUNT; b++)
+				if (a->in.pressed[b] || a->in.down[b]) {
+					ram_idle_set(false);
+					break;
+				}
 		/* Where the sound goes, followed in the menus too: a headset connected
 		 * from the Bluetooth screen, or a cable plugged in, only took the sound
 		 * once the menus were left - seen 2026-09-26. It sends only on a change.
