@@ -280,6 +280,12 @@ static void check_pages(void)
 			CHECK(!acts[i].ask, "%s's %s asks, and changes nothing", devtools_page_name(acts[i].page),
 			      acts[i].what);
 	}
+	/* The tests are the Output group's alone: the motor, the lights, a
+	 * pattern, a tone; every other A reads */
+	for (i = 0; i < nacts; i++)
+		if (acts[i].kind == DT_ACT_TEST)
+			CHECK(devtools_page_group(acts[i].page) == DT_OUTPUT || acts[i].page == DT_BUTTONS,
+			      "%s's A is a test outside Output", devtools_page_name(acts[i].page));
 	/* GPIO reads only, as its page says (Read Only) */
 	for (i = 0; i < nacts; i++)
 		if (acts[i].page == DT_GPIO) CHECK(acts[i].kind == DT_ACT_READ, "GPIO's A does more than read");

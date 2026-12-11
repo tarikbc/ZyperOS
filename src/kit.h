@@ -17,10 +17,6 @@
 #include "app.h"
 #include "hwreport.h"
 
-/* The kit's page, Y on MENU > About (src/about_screen.c). Weak: a device
- * with no kit file links none, and Y does nothing there. */
-void kit_page(app *a) __attribute__((weak));
-
 /* The kit's facts for the log pack's hardware report, read after the
  * device's own (its plat_hw_facts) */
 void kit_hw_facts(hw_facts *f);

@@ -2147,7 +2147,7 @@ check-hwreport:
 check-kitbuild:
 	@CC='$(CC)' DEVICE_PROFILES='$(DEVICE_PROFILES)' DEVICE_BUILDS='$(DEVICE_BUILDS)' sh tools/kitbuild-check.sh
 
-# The Brick kit's lights walk (src/device/brick_kit_walk.h), on a hand clock:
+# Hardware Check's lights walk (src/ledwalk.h), on a hand clock:
 # the LEDs in the kernel's order by number, the 5 V on first and off last,
 # each LED alone for its second, writes 40 ms apart and one a pass, a stop
 # turning off what is lit, and the row's words as it goes

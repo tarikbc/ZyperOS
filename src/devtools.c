@@ -18,6 +18,9 @@ static const char *const GROUP_NAME[DT_GROUPS] = {
 static const struct { const char *name, *id; dt_group group; } PAGE[DT_PAGES] = {
 	[DT_BUTTONS] = { "Buttons and Input", "buttons", DT_INPUT },
 	[DT_GPIO]    = { "GPIO",              "gpio",    DT_INPUT },
+	[DT_HWCHECK] = { "Hardware Check",    "hwcheck", DT_OUTPUT },
+	[DT_SCREEN]  = { "Screen",            "screen",  DT_OUTPUT },
+	[DT_SOUND]   = { "Sound",             "sound",   DT_OUTPUT },
 };
 
 const char *devtools_group_name(dt_group g)
@@ -66,6 +69,12 @@ static const dt_act ACTS[] = {
 	{ DT_BUTTONS, "Start Test", DT_ACT_TEST, NULL },
 	/* A line's facts; nothing is ever written to a line from here */
 	{ DT_GPIO,    "Details",    DT_ACT_READ, NULL },
+	/* Output's are tests, put back as they end: the motor once at the
+	 * level shown or the lights one at a time, a pattern on the whole
+	 * screen (the backlight's steps there put back), a tone */
+	{ DT_HWCHECK, "Buzz, or Walk the Lights", DT_ACT_TEST, NULL },
+	{ DT_SCREEN,  "Show",       DT_ACT_TEST, NULL },
+	{ DT_SOUND,   "Play",       DT_ACT_TEST, NULL },
 };
 
 const dt_act *devtools_acts(int *n)

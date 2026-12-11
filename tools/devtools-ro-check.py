@@ -3,12 +3,14 @@
 
     make check-devtools
 
-Nothing on its pages changes the handheld's state unless A asked first,
-and today no page writes at all: the only file it writes is a snapshot,
-the page's text and picture in the card's Developer folder, which Y asks
-for. So every call that could write - a file opened to write, a write,
-an ioctl, a mount that is not read-only, a sysfs value set - is held here
-to the snapshot's own functions (SNAPSHOT), and a mount to MS_RDONLY.
+Nothing on its pages changes the handheld's state unless A asked first:
+the files it writes are a snapshot, the page's text and picture in the
+card's Developer folder, which Y asks for, the log pack beside it, which
+START on Logs asks for, and a test's, which A starts and which ends as it
+began (Hardware Check's lights). So every call that could write - a file
+opened to write, a write, an ioctl, a mount that is not read-only, a sysfs
+value set - is held here to those functions (SNAPSHOT, TESTED), and a
+mount to MS_RDONLY.
 
 A page that comes to write (a clock step, a GPIO level) does it through a
 question, and that function joins ASKED with its question's row in
@@ -26,6 +28,10 @@ FILES = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "src").glob("devtools*.
 SNAPSHOT = {"src/devtools_screen.c": {"snapshot", "snap_write", "snap_text", "mkdir_p"}}
 # Writes a question asked for first (none yet)
 ASKED = set()
+# A test's writes, which A alone starts and which end as they began
+# (devtools_acts' DT_ACT_TEST): Hardware Check's lights, each LED's level
+# through the LED class, every lit one back to 0 as the walk ends
+TESTED = {"src/devtools_hwcheck.c": {"act"}}
 
 WRITES = [
     (re.compile(r'\bfopen\s*\([^;]*?,\s*"[wa+]'), "a file opened to write"),
@@ -69,7 +75,7 @@ for rel in FILES:
         for rx, what in WRITES:
             for m in rx.finditer(body):
                 # fprintf(stderr, ...) is a log line, not a write
-                if name in SNAPSHOT.get(rel, ()) or name in ASKED:
+                if name in SNAPSHOT.get(rel, ()) or name in TESTED.get(rel, ()) or name in ASKED:
                     continue
                 print("  FAIL %s: %s() has %s: %s" % (rel, name, what, m.group(0).strip()))
                 fails += 1
@@ -80,4 +86,4 @@ for rel in FILES:
 if fails:
     print("devtools-ro-check: %d write%s outside the snapshot and the questions" % (fails, "" if fails == 1 else "s"))
     sys.exit(1)
-print("devtools-ro-check: ok, nothing written but the snapshot, and every mount read-only")
+print("devtools-ro-check: ok, nothing written but the snapshot, the log pack and a test, and every mount read-only")

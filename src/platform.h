@@ -248,6 +248,12 @@ void plat_input_alone(void);   /* optional: nothing, the queues emptied after */
  * chosen (src/rumble.h). True when it buzzed, or `scale` is 0 (Off); false
  * where the handheld has no motor it can run (plat_has_rumble). */
 bool plat_rumble_buzz(float scale, int ms);   /* optional: false, no motor */
+/* The lights' own power for Hardware Check's walk (Developer Tools,
+ * src/devtools_hwcheck.c), on before its first write and back as it was
+ * after its last: the Brick's and the Smart Pro's LEDs have a 5 V of their
+ * own that their kernel leaves off (src/device/brick_hw.c). True where it
+ * is on now, or where the lights need nothing. */
+bool plat_lights_power(bool on);   /* optional: true, nothing to power */
 void plat_input_quit(void);   /* required */
 void plat_input_poll(in_state *st);   /* required */
 void plat_input_flush(void);   /* required */

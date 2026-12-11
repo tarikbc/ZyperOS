@@ -40,6 +40,9 @@
 static const dt_page_ops *const OPS[DT_PAGES] = {
 	[DT_BUTTONS] = &devtools_buttons_ops,
 	[DT_GPIO]    = &devtools_gpio_ops,
+	[DT_HWCHECK] = &devtools_hwcheck_ops,
+	[DT_SCREEN]  = &devtools_screen_ops,
+	[DT_SOUND]   = &devtools_sound_ops,
 };
 
 static struct {

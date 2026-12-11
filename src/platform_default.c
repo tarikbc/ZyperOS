@@ -53,6 +53,7 @@ PLAT_DEFAULT const struct stickcal_gains *plat_stick_gains(void) { return NULL; 
 /* ---- the motor ---- */
 
 PLAT_DEFAULT bool plat_rumble_buzz(float scale, int ms) { (void)scale; (void)ms; return false; }
+PLAT_DEFAULT bool plat_lights_power(bool on) { (void)on; return true; }
 
 /* ---- the brightness past the backlight, and the display's table ---- */
 

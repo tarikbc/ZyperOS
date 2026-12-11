@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-#ifndef ZYPEROS_BRICK_KIT_WALK_H
-#define ZYPEROS_BRICK_KIT_WALK_H
+#ifndef ZYPEROS_LEDWALK_H
+#define ZYPEROS_LEDWALK_H
 
-/* The Hardware Check's lights walk (src/device/brick_kit.c), with no file in
+/* Hardware Check's lights walk (Developer Tools, src/devtools_hwcheck.c;
+ * the Brick and the Smart Pro test kits' page before it), with no file in
  * it: which LED is which among /sys/class/leds' names, and the walk as steps
  * the page's loop takes one at a time, each when it comes due, so the page
- * never waits (make check-kitwalk). Static, as only the kit's file and its
- * check include it.
- *
+ * never waits (make check-kitwalk). Static, as only that page, the kits'
+ * facts (src/device/brick_kit.c) and the check include it.
  * The walk: the LEDs' 5 V on, every channel the kernel holds at a value
  * other than 0 back to 0, then each LED white alone for KW_LIT_MS in the
  * kernel's order, by number (sunxi_led0, 1, 2 ... 22, not 0, 1, 10, 11),
@@ -48,7 +48,7 @@ typedef struct {
 	int  nch;
 } kw_led;
 
-static int kw_led_cmp(const void *a, const void *b)
+static inline int kw_led_cmp(const void *a, const void *b)
 {
 	const kw_led *x = a, *y = b;
 	size_t lx = strlen(x->stem), ly = strlen(y->stem);
@@ -67,7 +67,7 @@ static int kw_led_cmp(const void *a, const void *b)
 /* The LEDs among `n` LED devices' names: a name ending in r, g or b after a
  * digit is that LED's channel (sunxi_led7r, sunxi_led7g, sunxi_led7b), any
  * other a one-channel LED. In the kernel's order. The number found. */
-static int kw_group(const char names[][KW_NAME], int n, kw_led *leds, int max)
+static inline int kw_group(const char names[][KW_NAME], int n, kw_led *leds, int max)
 {
 	int nl = 0, i, j;
 
@@ -151,7 +151,7 @@ typedef struct {
 
 /* The walk over `n` LEDs from `now`, `held` the levels the kernel holds for
  * each LED's channels (its brightness files), NULL for all 0 */
-static void kw_start(kw_walk *w, const kw_led *leds, int n, const unsigned char (*held)[3], unsigned now)
+static inline void kw_start(kw_walk *w, const kw_led *leds, int n, const unsigned char (*held)[3], unsigned now)
 {
 	memset(w, 0, sizeof *w);
 	w->leds = leds;
@@ -162,20 +162,20 @@ static void kw_start(kw_walk *w, const kw_led *leds, int n, const unsigned char 
 	w->due = now;
 }
 
-static bool kw_running(const kw_walk *w)
+static inline bool kw_running(const kw_walk *w)
 {
 	return w->state == KW_RUN;
 }
 
 /* When the next step is due, KW_NEVER when none is */
-static unsigned kw_due(const kw_walk *w)
+static inline unsigned kw_due(const kw_walk *w)
 {
 	return w->state == KW_RUN ? w->due : KW_NEVER;
 }
 
 /* Stop: the lit channels off, then the 5 V, each a step as before, the
  * first no sooner than KW_GAP_MS after the last write */
-static void kw_stop(kw_walk *w, unsigned now)
+static inline void kw_stop(kw_walk *w, unsigned now)
 {
 	if (w->state != KW_RUN || w->stopping) return;
 	w->stopping = true;
@@ -195,7 +195,7 @@ static void kw_stop(kw_walk *w, unsigned now)
  * for none. `any`: on past LED `at` to the last one, as the clearing and a
  * stop look (a channel a stopped clearing left lit would stay lit), not
  * only in it, as the walk's own off steps do */
-static bool kw_next_lit(const kw_walk *w, int *at, int *ch, bool any)
+static inline bool kw_next_lit(const kw_walk *w, int *at, int *ch, bool any)
 {
 	for (; *at < w->n; (*at)++, *ch = 0) {
 		for (; *ch < w->leds[*at].nch; (*ch)++)
@@ -208,7 +208,7 @@ static bool kw_next_lit(const kw_walk *w, int *at, int *ch, bool any)
 /* The step due at `now` into `a`, and the walk past it; false when none is
  * due. Each step's wait is counted from when it is taken, so a page that
  * was held up (the motor's 300 ms) never takes two steps in one pass. */
-static bool kw_next(kw_walk *w, unsigned now, kw_act *a)
+static inline bool kw_next(kw_walk *w, unsigned now, kw_act *a)
 {
 	if (w->state != KW_RUN || (int)(now - w->due) < 0) return false;
 	w->last = now;
@@ -274,26 +274,26 @@ static bool kw_next(kw_walk *w, unsigned now, kw_act *a)
 	}
 }
 
-/* What the walk's end writes to PD11 (GPIO 107), the LEDs' 5 V, given its
- * sysfs state before the walk ("out, 1", "in, 0", "not exported", "" for
- * never asked) and whether this is the Smart Pro: "high", "low", "in", or
- * NULL to write nothing; `unexport` says to give the pin back to the kernel.
- * On the Smart Pro the pin is also the two controllers' 5 V (plastron's
- * init.d/brick drives it high before sppad), so there it is never low,
- * whatever was read: low left the Smart Pro with no buttons. Elsewhere, back
- * as it was found. */
-static const char *kw_power_end(const char *was, bool smartpro, bool *unexport)
+/* What the walk's end writes to the LEDs' 5 V pin, given its sysfs state
+ * before the walk ("out, 1", "in, 0", "not exported", "" for never asked)
+ * and whether the pin powers more than the LEDs (`shared`): "high", "low",
+ * "in", or NULL to write nothing; `unexport` says to give the pin back to
+ * the kernel. A shared pin is never taken low, whatever was read: on the
+ * Smart Pro PD11 is also the two controllers' 5 V (plastron's init.d/brick
+ * drives it high before sppad), and low left it with no buttons
+ * (src/device/brick_hw.c). Elsewhere, back as it was found. */
+static inline const char *kw_power_end(const char *was, bool shared, bool *unexport)
 {
 	*unexport = false;
-	if (!was || !was[0]) return smartpro ? "high" : NULL;
-	if (smartpro || !strncmp(was, "out, 1", 6)) return "high";
+	if (!was || !was[0]) return shared ? "high" : NULL;
+	if (shared || !strncmp(was, "out, 1", 6)) return "high";
 	if (!strncmp(was, "in", 2)) return "in";
 	*unexport = !strcmp(was, "not exported");
 	return "low";
 }
 
 /* The Lights row's value for the walk as it is: idle, as it goes, ended */
-static void kw_text(const kw_walk *w, char *out, size_t n)
+static inline void kw_text(const kw_walk *w, char *out, size_t n)
 {
 	switch (w->state) {
 	case KW_IDLE:    snprintf(out, n, "Press A (one at a time)"); break;

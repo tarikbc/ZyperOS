@@ -59,6 +59,9 @@ typedef enum { DT_INPUT, DT_OUTPUT, DT_HARDWARE, DT_SYSTEM, DT_DESIGN, DT_GROUPS
 typedef enum {
 	DT_BUTTONS,   /* Buttons and Input: the controls, their test */
 	DT_GPIO,      /* GPIO: every line the device tree names, read only */
+	DT_HWCHECK,   /* Hardware Check: the motor's buzz, the lights' walk */
+	DT_SCREEN,    /* Screen: test patterns, the backlight's steps, frame time */
+	DT_SOUND,     /* Sound: tones on each side, the volume's window */
 	DT_PAGES
 } dt_page;
 
