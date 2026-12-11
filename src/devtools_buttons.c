@@ -4,7 +4,7 @@
  * kernel sends and lets nothing navigate or fire (src/devtools.h). */
 #include "devtools_page.h"
 
-#include "ds/gauge.h"       /* ds_gauge, ds_ring_fill */
+#include "ds/gauge.h"       /* ds_ring_fill */
 #include "inengine.h"       /* ie_code */
 #include "inmodel.h"        /* in_info_of */
 #include "panel.h"
@@ -26,7 +26,8 @@
 #define BT_FACE    48
 #define BT_KEY     44
 #define BT_DPAD    108
-#define BT_STICK   24
+#define BT_STICK   30
+#define BT_DOT     7
 #define BT_LOG     32
 
 static struct {
@@ -48,31 +49,35 @@ static void glyph(app *a, in_button b, int cx, int cy, int size)
 	ui_button_pressed(a->r, in_info_of(b)->name, cx, cy, size, UI_BUTTON_PLAIN, lit(a, b), 1.0f, 1.0f);
 }
 
-/* A stick: its gauge (DESIGN.md 11.74's), the push where the kernel says it
- * is, its click lit as a ring round it */
+/* Where stick `i` is, of full scale each way (STICKCAL_FULL), as the kernel
+ * last said; a shot's stand-in; false before it said */
+static bool stick_at(int i, int *x, int *y)
+{
+	if (dt_shooting()) {
+		*x = i ? -560 : 1240;
+		*y = i ? 300 : -820;
+		return true;
+	}
+	return plat_stick_at(i, x, y);
+}
+
+/* A stick: its well a ring in **edge**, the push a dot in **accent-ink**
+ * where the kernel says it is, its click lit as the ring in **accent-ink** */
 static void stick_draw(app *a, int i, int cx, int cy, int rad)
 {
-	ds_gauge g;
-	int x = 0, y = 0;
+	const ds_theme *t = theme();
+	const bool click = a->in.held[i ? IN_R3 : IN_L3];
+	int x, y;
 
-	memset(&g, 0, sizeof g);
-	g.cx = (float)cx;
-	g.cy = (float)cy;
-	g.R = (float)rad;
-	g.op = 1.0f;
-	g.dot = true;
-	if (dt_shooting()) {
-		x = i ? -560 : 1240;
-		y = i ? 300 : -820;
-	} else if (!plat_stick_at(i, &x, &y)) {
-		g.dot = false;
+	ds_ring_fill(a->r, (float)cx, (float)cy, (float)rad, click ? 6.0f : 3.0f, 1.0f,
+	             dt_col(click ? t->accent_ink : t->edge));
+	if (stick_at(i, &x, &y)) {
+		const float k = (float)rad / STICKCAL_FULL;
+		const int dx = (int)(x * k), dy = (int)(y * k);
+
+		ui_round_rect(a->r, &(SDL_Rect){ cx + dx - BT_DOT, cy + dy - BT_DOT, 2 * BT_DOT, 2 * BT_DOT }, BT_DOT,
+		              dt_col(t->accent_ink));
 	}
-	g.px = (float)x / STICKCAL_FULL;
-	g.py = (float)y / STICKCAL_FULL;
-	ds_gauge_draw(a->r, &g);
-	if (a->in.held[i ? IN_R3 : IN_L3])
-		ds_ring_fill(a->r, (float)cx, (float)cy, (float)rad + DS_GAUGE_WAIT_OUT, DS_GAUGE_WAIT, 1.0f,
-		             dt_col(theme()->accent_ink));
 }
 
 /* Every control the handheld has, each lit while the hand holds it (the
@@ -82,7 +87,7 @@ static void stick_draw(app *a, int i, int cx, int cy, int rad)
 static void pad_draw(app *a, int px, int py)
 {
 	const device_profile *p = prof();
-	const int fx = px + 330, fy = py + 132, fd = 46, by = py + 250;
+	const int fx = px + 330, fy = py + 132, fd = 46, by = py + 250, rw = ui_rocker_width(BT_KEY);
 	float arm[UI_DPAD_ARMS] = { lit(a, IN_UP), lit(a, IN_DOWN), lit(a, IN_LEFT), lit(a, IN_RIGHT) };
 
 	glyph(a, IN_L2, px + 40, py + 24, BT_KEY);
@@ -102,11 +107,12 @@ static void pad_draw(app *a, int px, int py)
 	if (g_bt.cap.on)
 		ds_ring_fill(a->r, (float)fx, (float)(fy + fd), BT_FACE / 2.0f + DS_GRID + 2.0f, 6.0f,
 		             devtools_cap_ring(&g_bt.cap, dt_now()), dt_col(theme()->accent_ink));
-	ui_rocker(a->r, px + 70, by, BT_KEY, lit(a, IN_VOLDN), lit(a, IN_VOLUP), 1.0f, 1.0f);
-	ui_power(a->r, px + 166, by, BT_KEY, lit(a, IN_POWER), 1.0f, 1.0f);
+	/* the volume rocker from the picture's left edge, POWER beside it */
+	ui_rocker(a->r, px + rw / 2, by, BT_KEY, lit(a, IN_VOLDN), lit(a, IN_VOLUP), 1.0f, 1.0f);
+	ui_power(a->r, px + rw + 2 * DS_GRID + BT_KEY / 2, by, BT_KEY, lit(a, IN_POWER), 1.0f, 1.0f);
 	if (p->input.stick[DEV_STICK_L].present || p->input.stick[DEV_STICK_R].present) {
-		if (p->input.stick[DEV_STICK_L].present) stick_draw(a, DEV_STICK_L, px + 262, by, BT_STICK);
-		if (p->input.stick[DEV_STICK_R].present) stick_draw(a, DEV_STICK_R, px + 356, by, BT_STICK);
+		if (p->input.stick[DEV_STICK_L].present) stick_draw(a, DEV_STICK_L, px + 278, by, BT_STICK);
+		if (p->input.stick[DEV_STICK_R].present) stick_draw(a, DEV_STICK_R, px + 360, by, BT_STICK);
 	} else {
 		if (has(IN_BRIGHTDN)) glyph(a, IN_BRIGHTDN, px + 266, by, BT_KEY);
 		if (has(IN_BRIGHTUP)) glyph(a, IN_BRIGHTUP, px + 346, by, BT_KEY);
@@ -139,7 +145,8 @@ static int facts(dt_row *rows, char (*v)[64])
 	return n + 1;
 }
 
-/* An event's button, as a log row draws it before its code; its width */
+/* An event's button, as a log row draws it before its code; its width. The
+ * volume keys are their own pills ("VOL+"), narrower than the rocker */
 static int event_glyph(app *a, in_button b, int x, int mid)
 {
 	const char *name = in_info_of(b)->name;
@@ -151,10 +158,6 @@ static int event_glyph(app *a, in_button b, int x, int mid)
 		arm[b == IN_UP ? UI_DPAD_UP : b == IN_DOWN ? UI_DPAD_DOWN : b == IN_LEFT ? UI_DPAD_LEFT : UI_DPAD_RIGHT] = 1.0f;
 		w = BT_LOG + 4;
 		ui_dpad(a->r, x + w / 2, mid, w, arm, 1.0f, 1.0f);
-		return w;
-	case IN_VOLUP: case IN_VOLDN:
-		w = ui_rocker_width(BT_LOG);
-		ui_rocker(a->r, x + w / 2, mid, BT_LOG, b == IN_VOLDN, b == IN_VOLUP, 1.0f, 1.0f);
 		return w;
 	case IN_POWER:
 		ui_power(a->r, x + BT_LOG / 2, mid, BT_LOG, 0.0f, 1.0f, 1.0f);
@@ -173,7 +176,7 @@ static void body(app *a, const SDL_Rect *r)
 	const int cx = r->x + BT_PAD_W + BT_COL_GAP, cw = r->w - BT_PAD_W - BT_COL_GAP;
 	const int bottom = r->y + BT_PAD_H, under = r->y + BT_PAD_H + 2 * DS_GRID;
 	char line[160];
-	int y, i;
+	int y, i, left_w = 0;
 
 	pad_draw(a, r->x, r->y);
 	/* The readout under the picture and the rows: the last thing the kernel
@@ -183,11 +186,29 @@ static void body(app *a, const SDL_Rect *r)
 
 		devtools_code_text(g_bt.last_code, code, sizeof code);
 		snprintf(line, sizeof line, "%s \xc2\xb7 %d", code, g_bt.last_value);
-		dt_fits(f, line, r->w);
+		dt_fits(f, line, r->w - 2 * DT_ROW_IN);
 		dt_line_draw(a, r->x + DT_ROW_IN, under, line, t->text, -1);
+		left_w = ui_text_width(f, line);
 	} else {
 		dt_line_draw(a, r->x + DT_ROW_IN, under, g_bt.cap.on ? "Press any key" : "A starts the test",
 		             t->text_soft, -1);
+	}
+	/* ...and where the sticks are, raw, at its right during the test */
+	if (g_bt.cap.on) {
+		int x[2] = { 0, 0 }, y[2] = { 0, 0 };
+		bool l = prof()->input.stick[DEV_STICK_L].present && stick_at(DEV_STICK_L, &x[0], &y[0]);
+		bool rs = prof()->input.stick[DEV_STICK_R].present && stick_at(DEV_STICK_R, &x[1], &y[1]);
+
+		if (l || rs) {
+			char sl[48] = "", sr[48] = "";
+
+			if (l) snprintf(sl, sizeof sl, "L %d, %d", x[0], y[0]);
+			if (rs) snprintf(sr, sizeof sr, "R %d, %d", x[1], y[1]);
+			snprintf(line, sizeof line, "%s%s%s", sl, l && rs ? " \xc2\xb7 " : "", sr);
+			/* beside the code's line, with room between them */
+			dt_fits(f, line, r->w - 2 * DT_ROW_IN - left_w - 4 * DS_GRID);
+			dt_line_draw(a, r->x + r->w - DT_ROW_IN, under, line, t->text_soft, 1);
+		}
 	}
 	if (!g_bt.cap.on) {
 		dt_row rows[8];

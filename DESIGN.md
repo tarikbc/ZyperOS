@@ -10473,8 +10473,10 @@ shutter.
 **Buttons and Input** (Input): the readout is every control the handheld
 has, drawn as it prints them (11.9): the shoulders over the d-pad, SELECT,
 START and MENU, the face buttons; under them the volume rocker, POWER, and
-the F keys or the sticks' gauges (11.74's, at radius 30), each lit while the
-hand holds it (the engine's `held`, on every handheld alike). Beside it the
+the F keys or the sticks (each a well in **edge**, its push a dot in
+**accent-ink**, its click the well lit), each lit while the hand holds it
+(the engine's `held`, on every handheld alike). During the test the line
+under the picture also says where the sticks are, raw. Beside it the
 rows: **Start Test**, the key codes the handheld sends, its sticks, what
 MENU does, and how the last test ended. **A starts the test** (capture):
 every key, both sticks, MENU, START, the shoulders, the volume keys and the
