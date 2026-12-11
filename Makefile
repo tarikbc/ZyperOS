@@ -2647,8 +2647,12 @@ build-native/devmode-check: tools/devmode-check.c src/devmode.c src/devmode.h sr
 # short B a key, ten seconds of nothing the end) and the input engine under
 # it (no MENU chord, no battery chord), its groups and pages, what
 # each page's A does (a write asks first), every handheld's GPIO table and
-# the kernel's list of GPIOs as 7.1 and 4.9 write it; and nothing in its
-# code writes but the snapshot (tools/devtools-ro-check.py).
+# the kernel's list of GPIOs as 7.1 and 4.9 write it, what the pages read
+# from the kernel's text, and Logs' reads bounded by their buffers (under
+# the address sanitizer where the compiler has it: a log longer than the
+# buffer, and one at its edge); and nothing in its code writes but the
+# snapshot, the log pack and a test (tools/devtools-ro-check.py).
+DEVTOOLS_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address,undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
 check-devtools: build-native/devtools-check
 	@./build-native/devtools-check
 	@python3 tools/devtools-ro-check.py
@@ -2657,7 +2661,7 @@ build-native/devtools-check: tools/devtools-check.c src/devtools.c src/devtools.
                              src/inengine.c src/inengine.h src/stickpad.c src/profile.c src/canvas.c \
                              $(DEVICE_PROFILES) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(DEVTOOLS_SAN) -Isrc \
 	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
 	      -o $@ tools/devtools-check.c src/devtools.c src/inengine.c src/stickpad.c src/profile.c src/canvas.c \
 	      $(DEVICE_PROFILES) -lm

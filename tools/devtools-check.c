@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../src/design.h"
 #include "../src/devtools.h"
@@ -279,6 +280,82 @@ static void check_reads(void)
 	      devtools_contrast(0x767676, 0xffffff));
 }
 
+/* A file of `n` bytes: lines "line NNNN\n" of ten bytes, the last cut to
+ * fit; its path */
+static const char *file_of(size_t n)
+{
+	static char path[64];
+	FILE *f;
+	size_t i;
+
+	snprintf(path, sizeof path, "/tmp/devtools-check-%d.txt", (int)getpid());
+	if (!(f = fopen(path, "w"))) return path;
+	for (i = 0; i < n; i++) {
+		const size_t at = i % 10;
+		char line[16];
+
+		snprintf(line, sizeof line, "line %04d\n", (int)(i / 10 % 10000));
+		fputc(line[at], f);
+	}
+	fclose(f);
+	return path;
+}
+
+/* Logs' reads: a file's tail and the Restart text, into buffers exactly as
+ * big as they say (malloc'd, so an address sanitizer sees one byte past) */
+static void check_tail(void)
+{
+	enum { CAP = 64 };
+	char *buf = malloc(CAP), *one = malloc(1);
+	const size_t sizes[] = { 0, 9, 10, CAP - 2, CAP - 1, CAP, CAP + 1, 10 * CAP, 1000 * CAP };
+	size_t k;
+	long n;
+
+	printf("  Logs' reads, bounded by their buffers:\n");
+	if (!buf || !one) {
+		CHECK(0, "no memory for the buffers");
+		return;
+	}
+	for (k = 0; k < sizeof sizes / sizeof sizes[0]; k++) {
+		const char *path = file_of(sizes[k]);
+		char whole[16];
+
+		memset(buf, 'x', CAP);
+		n = devtools_tail(path, buf, CAP);
+		CHECK(n >= 0 && (size_t)n <= CAP - 1 && buf[n] == '\0' && strlen(buf) == (size_t)n,
+		      "a file of %d bytes: %ld read, ended inside the %d", (int)sizes[k], n, CAP);
+		if (sizes[k] <= CAP - 1)
+			CHECK((size_t)n == sizes[k], "a file of %d bytes fits whole (%ld)", (int)sizes[k], n);
+		else {
+			/* the tail from a line's start, and the file's very end */
+			CHECK(n == 0 || !strncmp(buf, "line ", 5), "a file of %d bytes: cut at a line's start (\"%.10s\")",
+			      (int)sizes[k], buf);
+			snprintf(whole, sizeof whole, "line %04d\n", (int)((sizes[k] - 1) / 10 % 10000));
+			CHECK(sizes[k] % 10 != 0 || (n >= 10 && !strcmp(buf + n - 10, whole)),
+			      "a file of %d bytes: its last line last", (int)sizes[k]);
+		}
+		memset(buf, 'x', CAP);
+		n = (long)devtools_restart_text("L1-W", path, buf, CAP);
+		CHECK((size_t)n <= CAP - 1 && buf[n] == '\0' && !strncmp(buf, "code L1-W\n", 10),
+		      "Restart's text over a summary of %d bytes: its code first, %ld in %d", (int)sizes[k], n, CAP);
+		unlink(path);
+	}
+	memset(buf, 'x', CAP);
+	CHECK(devtools_tail("/nonexistent/devtools-check", buf, CAP) == -1 && buf[0] == '\0',
+	      "a file that is not there: -1 and nothing");
+	one[0] = 'x';
+	CHECK(devtools_tail(file_of(100), one, 0) == 0 && one[0] == 'x', "no room: nothing read, nothing written");
+	CHECK(devtools_restart_text("L1-W", file_of(100), one, 1) == 0 && one[0] == '\0',
+	      "one byte of room: the text is only its end");
+	memset(buf, 'x', CAP);
+	n = (long)devtools_restart_text("a code longer than the whole of the room it is given here, and then some",
+	                                file_of(100), buf, 16);
+	CHECK(n == 15 && buf[15] == '\0' && buf[16] == 'x', "a header longer than the room is cut to it (%ld)", n);
+	unlink(file_of(0));
+	free(buf);
+	free(one);
+}
+
 static void check_pages(void)
 {
 	dt_group groups[DT_GROUPS];
@@ -487,6 +564,7 @@ int main(void)
 	check_engine();
 	check_pages();
 	check_reads();
+	check_tail();
 	check_gpio_parse();
 	{
 		char s[48];

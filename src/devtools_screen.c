@@ -162,6 +162,7 @@ bool dt_read(const char *abs, char *out, size_t n)
 	size_t len;
 	char *p;
 
+	if (!n) return false;
 	if (dt_read_all(abs, buf, sizeof buf) < 0) {
 		if (n) out[0] = '\0';
 		return false;

@@ -10,6 +10,7 @@
 #include "devtools_page.h"
 
 #include "devmode.h"        /* DEVMODE_KEYS_DIR */
+#include "devtools.h"       /* devtools_tail */
 #include "hwreport.h"       /* hw_klog_text */
 #include "lastboot.h"
 #include "panel.h"
@@ -68,26 +69,11 @@ static void lines_of(void)
 	(void)total;
 }
 
-/* The file's last LG_TEXT bytes, from a line's start */
+/* The file's last bytes, as many as the text holds, from a line's start
+ * (devtools_tail: bounded by the buffer, always ended) */
 static void tail(const char *path)
 {
-	FILE *f = fopen(path, "r");
-	long size;
-	size_t got;
-
-	g_lg.text[0] = '\0';
-	if (!f) return;
-	fseek(f, 0, SEEK_END);
-	size = ftell(f);
-	fseek(f, size > LG_TEXT - 1 ? size - (LG_TEXT - 1) : 0, SEEK_SET);
-	got = fread(g_lg.text, 1, LG_TEXT - 1, f);
-	g_lg.text[got] = '\0';
-	fclose(f);
-	if (size > LG_TEXT - 1) {
-		char *nl = strchr(g_lg.text, '\n');
-
-		if (nl) memmove(g_lg.text, nl + 1, strlen(nl + 1) + 1);
-	}
+	devtools_tail(path, g_lg.text, sizeof g_lg.text);
 }
 
 static void crashes_read(void)
@@ -146,13 +132,10 @@ static void read_src(void)
 		snprintf(path, sizeof path, "%s/%s", P_USERDATA, LASTBOOT_FILE);
 		g_lg.text[0] = '\0';
 		if (lastboot_read(path, &lb)) {
+			/* the code first, then the summary in the room left
+			 * (devtools_restart_text: nothing moved, nothing past the end) */
 			lastboot_code(&lb, code, sizeof code);
-			snprintf(g_lg.text, sizeof g_lg.text, "code %s\n", code);
-			tail(path);
-			memmove(g_lg.text + strlen(code) + 6, g_lg.text, strlen(g_lg.text) + 1);
-			memcpy(g_lg.text, "code ", 5);
-			memcpy(g_lg.text + 5, code, strlen(code));
-			g_lg.text[5 + strlen(code)] = '\n';
+			devtools_restart_text(code, path, g_lg.text, sizeof g_lg.text);
 		} else {
 			snprintf(g_lg.text, sizeof g_lg.text, "No restart ZyperOS made is kept (%s)\n", LASTBOOT_FILE);
 		}

@@ -118,6 +118,17 @@ bool devtools_proc_status(const char *text, char *name, size_t n, long *rss);
 /* Microvolts, microamps or millidegrees as power_supply and thermal write
  * them, as a number: false for none */
 bool devtools_long(const char *text, long *out);
+/* The end of the file at `path` into `buf`, `cap` bytes in all: as much of
+ * its tail as fits in cap - 1, from the first line that starts inside it
+ * (a file that fits whole, whole), always ended with a NUL, nothing written
+ * past buf[cap - 1]. Its length, -1 where the file cannot be read (buf
+ * then ""); 0 with a cap of 0, nothing written */
+long devtools_tail(const char *path, char *buf, size_t cap);
+/* Logs' Restart: "code <code>" on its own line, then the tail of the kept
+ * summary at `path` in what room is left, into `buf` of `cap` bytes; the
+ * header cut to the room where the room is less, the text always ended
+ * with a NUL inside buf. Its length */
+size_t devtools_restart_text(const char *code, const char *path, char *buf, size_t cap);
 
 /* WCAG's contrast of two colors (0xRRGGBB), in hundredths: 2100 is 21:1,
  * black on white; 100 is a color on itself */

@@ -4,6 +4,7 @@
 
 #include <stdlib.h>
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "design.h"
@@ -155,7 +156,7 @@ bool devtools_proc_status(const char *text, char *name, size_t n, long *rss)
 	const char *p = strstr(text, "Name:");
 	size_t len;
 
-	if (!p || (p != text && p[-1] != '\n')) return false;
+	if (!n || !p || (p != text && p[-1] != '\n')) return false;
 	p += 5;
 	while (*p == ' ' || *p == '\t') p++;
 	len = strcspn(p, "\n");
@@ -165,6 +166,51 @@ bool devtools_proc_status(const char *text, char *name, size_t n, long *rss)
 	*rss = field(text, "VmRSS:");
 	if (*rss < 0) *rss = 0;
 	return true;
+}
+
+long devtools_tail(const char *path, char *buf, size_t cap)
+{
+	FILE *f;
+	long size, from;
+	size_t got;
+	char *nl;
+
+	if (!cap) return 0;
+	buf[0] = '\0';
+	if (!path || !(f = fopen(path, "r"))) return -1;
+	if (fseek(f, 0, SEEK_END) != 0 || (size = ftell(f)) < 0) {
+		fclose(f);
+		return -1;
+	}
+	from = size > (long)(cap - 1) ? size - (long)(cap - 1) : 0;
+	if (fseek(f, from, SEEK_SET) != 0) {
+		fclose(f);
+		return -1;
+	}
+	got = fread(buf, 1, cap - 1, f);
+	fclose(f);
+	buf[got] = '\0';
+	/* cut inside the file: from the next line's start, in place */
+	if (from > 0 && (nl = memchr(buf, '\n', got))) {
+		got -= (size_t)(nl + 1 - buf);
+		memmove(buf, nl + 1, got + 1);
+	}
+	return (long)got;
+}
+
+size_t devtools_restart_text(const char *code, const char *path, char *buf, size_t cap)
+{
+	int head;
+	size_t off;
+	long tail;
+
+	if (!cap) return 0;
+	head = snprintf(buf, cap, "code %s\n", code ? code : "-");
+	/* snprintf says what it would have written; the room is what it did */
+	off = head < 0 ? 0 : (size_t)head < cap ? (size_t)head : cap - 1;
+	buf[off] = '\0';
+	tail = devtools_tail(path, buf + off, cap - off);
+	return off + (tail > 0 ? (size_t)tail : 0);
 }
 
 bool devtools_long(const char *text, long *out)
