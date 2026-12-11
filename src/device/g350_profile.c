@@ -116,4 +116,6 @@ const device_profile device_profile_g350 = {
 	.batt_empty_mv = 0,
 	.gpio = G350_GPIO,
 	.n_gpio = (int)(sizeof G350_GPIO / sizeof G350_GPIO[0]),
+	/* The port's 5 V: its rk817's, the controller's vbus-supply (rk3326-batlexp-g350-zyperos.dts) */
+	.usb_5v = "otg_switch",
 };

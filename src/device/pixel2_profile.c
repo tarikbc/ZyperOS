@@ -83,4 +83,6 @@ const device_profile device_profile_pixel2 = {
 	.batt_empty_mv = PX2_BATT_EMPTY_MV,
 	.gpio = PIXEL2_GPIO,
 	.n_gpio = (int)(sizeof PIXEL2_GPIO / sizeof PIXEL2_GPIO[0]),
+	/* The port's 5 V: its rk817's OTG_SWITCH, the controller's vbus-supply (rk3326s-gkd-pixel2.dts) */
+	.usb_5v = "otg_switch",
 };

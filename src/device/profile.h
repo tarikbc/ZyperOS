@@ -197,6 +197,10 @@ typedef struct device_profile {
 	 * NULL and 0 where none is stated (the host's desktop) */
 	const dev_gpio    *gpio;
 	int                n_gpio;
+	/* The regulator that powers the USB port's 5 V out, by the name its
+	 * tree gives it (the controller's vbus-supply): Developer Tools' Power
+	 * and USB page reads whether it is on. NULL where none is known */
+	const char        *usb_5v;
 } device_profile;
 
 /* Each handheld's, device_profile_<id> in src/device/<id>_profile.c, for

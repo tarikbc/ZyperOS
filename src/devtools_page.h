@@ -59,6 +59,9 @@ extern const dt_page_ops devtools_gpio_ops;
 extern const dt_page_ops devtools_hwcheck_ops;
 extern const dt_page_ops devtools_screen_ops;
 extern const dt_page_ops devtools_sound_ops;
+extern const dt_page_ops devtools_power_ops;
+extern const dt_page_ops devtools_clocks_ops;
+extern const dt_page_ops devtools_memory_ops;
 
 /* ---- what the shell gives its pages ------------------------------------------ */
 

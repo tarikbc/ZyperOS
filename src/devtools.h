@@ -62,6 +62,9 @@ typedef enum {
 	DT_HWCHECK,   /* Hardware Check: the motor's buzz, the lights' walk */
 	DT_SCREEN,    /* Screen: test patterns, the backlight's steps, frame time */
 	DT_SOUND,     /* Sound: tones on each side, the volume's window */
+	DT_POWER,     /* Power and USB: the battery, the chargers, the port */
+	DT_CLOCKS,    /* Clocks: the CPU's, the GPU's and the memory's steps */
+	DT_MEMORY,    /* Memory and Card: RAM by process, the card's speed */
 	DT_PAGES
 } dt_page;
 
@@ -93,6 +96,22 @@ typedef struct {
 
 /* Every page's A, `n` of them */
 const dt_act *devtools_acts(int *n);
+
+/* ---- what the pages read, plain ---------------------------------------------- */
+
+/* The frequencies a sysfs list holds ("408000 600000 816000", cpufreq's in
+ * kHz, devfreq's in Hz), each divided by `per` (1000 for kHz, 1000000 for
+ * Hz) into MHz, in `out`, at most `max`, in the list's order; how many */
+int devtools_freqs(const char *text, long per, int *out, int max);
+/* /proc/meminfo's total, available and cached, in kB; false where the
+ * text has no total */
+bool devtools_meminfo(const char *text, long *total, long *avail, long *cached);
+/* A /proc/<pid>/status: its Name and its VmRSS in kB (0 for a kernel
+ * thread, which has none); false where the text has no Name */
+bool devtools_proc_status(const char *text, char *name, size_t n, long *rss);
+/* Microvolts, microamps or millidegrees as power_supply and thermal write
+ * them, as a number: false for none */
+bool devtools_long(const char *text, long *out);
 
 /* ---- the button test ------------------------------------------------------ */
 

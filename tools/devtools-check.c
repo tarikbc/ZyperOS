@@ -242,6 +242,38 @@ static void check_engine(void)
 
 /* ---- the groups, the pages, and what A does ---------------------------------------- */
 
+/* What the pages read, from the kernel's own text */
+static void check_reads(void)
+{
+	int f[8], n;
+	long t, av, ca, rss;
+	char name[24];
+
+	printf("  what the pages read:\n");
+	n = devtools_freqs("408000 600000 816000 1008000 1200000 1296000 \n", 1000, f, 8);
+	CHECK(n == 6 && f[0] == 408 && f[5] == 1296, "cpufreq's kHz list as MHz (%d steps)", n);
+	n = devtools_freqs("200000000 300000000 400000000 480000000", 1000000, f, 8);
+	CHECK(n == 4 && f[0] == 200 && f[3] == 480, "devfreq's Hz list as MHz");
+	n = devtools_freqs("1 2 3 4 5 6 7 8 9 10", 1, f, 8);
+	CHECK(n == 8, "a list longer than the room stops at it");
+	CHECK(devtools_freqs("", 1000, f, 8) == 0, "an empty list has no steps");
+	CHECK(devtools_meminfo("MemTotal:        1013540 kB\nMemFree:          402112 kB\n"
+	                       "MemAvailable:     611204 kB\nBuffers: 1 kB\nCached:           187440 kB\n"
+	                       "SwapCached: 0 kB\n", &t, &av, &ca) &&
+	      t == 1013540 && av == 611204 && ca == 187440,
+	      "meminfo's total, available and cached (not SwapCached)");
+	CHECK(devtools_meminfo("MemTotal: 2048 kB\nMemFree: 1024 kB\n", &t, &av, &ca) && av == 1024,
+	      "an old kernel's free as available");
+	CHECK(!devtools_meminfo("nothing\n", &t, &av, &ca), "no total, no reading");
+	CHECK(devtools_proc_status("Name:\tzyperos\nState:\tS\nVmRSS:\t   61240 kB\n", name, sizeof name, &rss) &&
+	      !strcmp(name, "zyperos") && rss == 61240, "a process's name and memory");
+	CHECK(devtools_proc_status("Name:\tkworker/0:1\nState:\tI\n", name, sizeof name, &rss) && rss == 0,
+	      "a kernel thread holds none");
+	CHECK(!devtools_proc_status("State:\tS\nXName:\tx\n", name, sizeof name, &rss), "no Name line, no process");
+	CHECK(devtools_long("-412000\n", &t) && t == -412000, "a current out of the battery");
+	CHECK(!devtools_long("", &t) && !devtools_long(NULL, &t), "no number, none read");
+}
+
 static void check_pages(void)
 {
 	dt_group groups[DT_GROUPS];
@@ -449,6 +481,7 @@ int main(void)
 	check_idle();
 	check_engine();
 	check_pages();
+	check_reads();
 	check_gpio_parse();
 	{
 		char s[48];

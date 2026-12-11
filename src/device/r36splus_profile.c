@@ -77,4 +77,6 @@ const device_profile device_profile_r36splus = {
 	 * overlay (plastron's board/r36s/overlays/panel-plus.dts) */
 	.gpio = R36S_GPIO,
 	.n_gpio = (int)(sizeof R36S_GPIO / sizeof R36S_GPIO[0]),
+	/* The port's 5 V: the R36S's tree's */
+	.usb_5v = "vcc_host",
 };

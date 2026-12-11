@@ -134,4 +134,6 @@ const device_profile device_profile_smartpro = {
 	.batt_empty_mv = 3400,
 	.gpio = SMARTPRO_GPIO,
 	.n_gpio = (int)(sizeof SMARTPRO_GPIO / sizeof SMARTPRO_GPIO[0]),
+	/* The port's 5 V: the AXP2202's DRIVEVBUS (sun50iw10p1-trimui-smartpro.dts) */
+	.usb_5v = "axp2202-drivevbus",
 };

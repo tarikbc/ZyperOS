@@ -21,6 +21,9 @@ static const struct { const char *name, *id; dt_group group; } PAGE[DT_PAGES] = 
 	[DT_HWCHECK] = { "Hardware Check",    "hwcheck", DT_OUTPUT },
 	[DT_SCREEN]  = { "Screen",            "screen",  DT_OUTPUT },
 	[DT_SOUND]   = { "Sound",             "sound",   DT_OUTPUT },
+	[DT_POWER]   = { "Power and USB",     "power",   DT_HARDWARE },
+	[DT_CLOCKS]  = { "Clocks",            "clocks",  DT_HARDWARE },
+	[DT_MEMORY]  = { "Memory and Card",   "memory",  DT_HARDWARE },
 };
 
 const char *devtools_group_name(dt_group g)
@@ -75,12 +78,87 @@ static const dt_act ACTS[] = {
 	{ DT_HWCHECK, "Buzz, or Walk the Lights", DT_ACT_TEST, NULL },
 	{ DT_SCREEN,  "Show",       DT_ACT_TEST, NULL },
 	{ DT_SOUND,   "Play",       DT_ACT_TEST, NULL },
+	/* Hardware's: live already, A reads nothing more on two; the card
+	 * read for its speed on the third */
+	{ DT_POWER,   "Nothing",    DT_ACT_READ, NULL },
+	{ DT_CLOCKS,  "Nothing",    DT_ACT_READ, NULL },
+	{ DT_MEMORY,  "Measure Card", DT_ACT_READ, NULL },
 };
 
 const dt_act *devtools_acts(int *n)
 {
 	*n = (int)(sizeof ACTS / sizeof ACTS[0]);
 	return ACTS;
+}
+
+/* ---- what the pages read ---------------------------------------------------- */
+
+int devtools_freqs(const char *text, long per, int *out, int max)
+{
+	const char *p = text;
+	int n = 0;
+
+	while (p && *p && n < max) {
+		char *end;
+		long v = strtol(p, &end, 10);
+
+		if (end == p) {
+			p++;
+			continue;
+		}
+		if (v > 0 && per > 0) out[n++] = (int)((v + per / 2) / per);
+		p = end;
+	}
+	return n;
+}
+
+/* The number after `key` at a line's start, in kB, -1 for none */
+static long field(const char *text, const char *key)
+{
+	const size_t k = strlen(key);
+	const char *p = text;
+
+	while (p && *p) {
+		if (!strncmp(p, key, k)) return strtol(p + k, NULL, 10);
+		p = strchr(p, '\n');
+		if (p) p++;
+	}
+	return -1;
+}
+
+bool devtools_meminfo(const char *text, long *total, long *avail, long *cached)
+{
+	*total = field(text, "MemTotal:");
+	*avail = field(text, "MemAvailable:");
+	*cached = field(text, "Cached:");
+	if (*avail < 0) *avail = field(text, "MemFree:");
+	return *total > 0;
+}
+
+bool devtools_proc_status(const char *text, char *name, size_t n, long *rss)
+{
+	const char *p = strstr(text, "Name:");
+	size_t len;
+
+	if (!p || (p != text && p[-1] != '\n')) return false;
+	p += 5;
+	while (*p == ' ' || *p == '\t') p++;
+	len = strcspn(p, "\n");
+	if (len >= n) len = n - 1;
+	memcpy(name, p, len);
+	name[len] = '\0';
+	*rss = field(text, "VmRSS:");
+	if (*rss < 0) *rss = 0;
+	return true;
+}
+
+bool devtools_long(const char *text, long *out)
+{
+	char *end;
+
+	if (!text) return false;
+	*out = strtol(text, &end, 10);
+	return end != text;
 }
 
 /* ---- the button test ------------------------------------------------------ */
