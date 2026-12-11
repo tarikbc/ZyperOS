@@ -59,7 +59,7 @@
       "id": "g350",
       "name": "BatleXP G350",
       "boot_label": "G350BOOT",
-      "released": false,
+      "released": true,
       "brick_system": false,
       "update_skip": 32768,
       "boards": false,
