@@ -10231,8 +10231,9 @@ battery: **Off**, the default on every card, the CPU's top 1296 MHz as
 before; **On**, the CPU may go to 1416 and 1512 MHz when a game needs it.
 Two choices, so Left and Right turn it over, heard as a ring; A opens the
 two with what each does under the list, as Game Names (11.71) does: Off's
-note says it is the CPU's usual top speed, On's that it is faster in the
-games that need it and runs hotter and uses more battery. Kept in the
+note says it is the CPU's usual top speed, On's that it is faster but
+runs hotter and uses more battery, each in two lines at most (one in
+Chinese: the list's notes are two lines and a third is lost). Kept in the
 handheld's database (`cpuboost`, 1 for On). A change reaches the kernel at
 once, so the next game has it; the kernel starts every time with boost off,
 so a start with it On sets it again, and a start with it Off writes

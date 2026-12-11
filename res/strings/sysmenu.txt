@@ -313,26 +313,26 @@ ja = CPUブースト
 it = Turbo CPU
 
 [sysmenu.cpu_boost_off_note]
-note = What Off does, under CPU Boost's list (sysmenu.cpu_boost): the CPU keeps its usual top speed, as the handheld ships. One short line
+note = What Off does, under CPU Boost's list (sysmenu.cpu_boost): the CPU keeps its usual top speed, as the handheld ships. Two short lines at most (no long words: the list loses a third line)
 en = The CPU's usual top speed.
 zh-Hans = CPU 以平时的最高速度运行。
 es = La velocidad máxima habitual de la CPU.
 pt-BR = A velocidade máxima normal da CPU.
 fr = La vitesse maximale habituelle du CPU.
-de = Die übliche Höchstgeschwindigkeit der CPU.
+de = Der übliche Höchsttakt der CPU.
 ja = CPUはいつもの最高速度で動きます。
 it = La velocità massima abituale della CPU.
 
 [sysmenu.cpu_boost_on_note]
-note = What On does, under CPU Boost's list (sysmenu.cpu_boost): the CPU may run faster in games that need it, and the handheld runs hotter and uses more battery. Two short lines at most
-en = Faster in games that need it. Runs hotter and uses more battery.
-zh-Hans = 需要时游戏更快。发热更多，也更费电。
-es = Más rápida en los juegos que lo necesitan. Se calienta más y gasta más batería.
-pt-BR = Mais rápida nos jogos que precisam. Esquenta mais e gasta mais bateria.
-fr = Plus rapide dans les jeux exigeants. Chauffe plus et use plus la batterie.
-de = Schneller in anspruchsvollen Spielen. Wird wärmer und braucht mehr Akku.
-ja = 重いゲームで速くなります。熱くなり、バッテリーを多く使います。
-it = Più veloce nei giochi che lo richiedono. Scalda di più e consuma più batteria.
+note = What On does, under CPU Boost's list (sysmenu.cpu_boost): the CPU faster, and the handheld runs hotter and uses more battery. Two short lines at most (about 55 letters); Chinese one line
+en = Faster, but runs hotter and uses more battery.
+zh-Hans = 更快，但更热也更费电。
+es = Más rápida, pero se calienta más y gasta más batería.
+pt-BR = Mais rápida, mas esquenta mais e gasta mais bateria.
+fr = Plus rapide, mais chauffe plus et use plus la batterie.
+de = Schneller, aber wärmer und braucht mehr Akku.
+ja = 速くなりますが、熱くなりバッテリーを多く使います。
+it = Più veloce, ma scalda di più e consuma più batteria.
 
 [sysmenu.home_screen]
 note = A MENU row: the home's layout, Spotlight or Gallery
