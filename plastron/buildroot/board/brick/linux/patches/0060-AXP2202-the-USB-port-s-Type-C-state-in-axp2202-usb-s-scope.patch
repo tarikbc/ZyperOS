@@ -12,7 +12,7 @@ Subject: [PATCH] AXP2202: the USB port's Type-C state in axp2202-usb's scope,
 
 ---
 diff --git a/drivers/power/supply/axp2202_charger.c b/drivers/power/supply/axp2202_charger.c
-index 2151d2c..1d8fcde 100644
+index 2151d2c..fd83a4a 100644
 --- a/drivers/power/supply/axp2202_charger.c
 +++ b/drivers/power/supply/axp2202_charger.c
 @@ -148,6 +148,9 @@ struct axp2202_device_info {
@@ -33,17 +33,8 @@ index 2151d2c..1d8fcde 100644
  };
  
  static int axp2202_read_vbat(struct power_supply *ps,
-@@ -640,6 +644,8 @@ static int axp2202_usb_get_property(struct power_supply *psy,
- 	unsigned int data;
- 	int ret;
- 
-+	if (psp == POWER_SUPPLY_PROP_SCOPE)
-+		return axp2202_get_cc_status(psy, val);
- 	if (psp != POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT)
- 		return axp2202_usb_ac_get_property(psy, psp, val);
- 	ret = regmap_read(di->regmap, AXP2202_IIN_LIM, &data);
-@@ -649,6 +655,47 @@ static int axp2202_usb_get_property(struct power_supply *psy,
- 	return 0;
+@@ -619,6 +623,47 @@ static int axp2202_usb_ac_get_property(struct power_supply *psy,
+ 	return ret;
  }
  
 +/*
@@ -87,9 +78,18 @@ index 2151d2c..1d8fcde 100644
 +	return 0;
 +}
 +
- static int axp2202_usb_set_property(struct power_supply *psy,
- 				    enum power_supply_property psp,
- 				    const union power_supply_propval *val)
+ /*
+  * The USB input current limit (REG 17: 100 mA plus 50 mA a step). On a plug-in
+  * the PMIC sets it itself: what a Type-C source offers on CC when that is
+@@ -640,6 +685,8 @@ static int axp2202_usb_get_property(struct power_supply *psy,
+ 	unsigned int data;
+ 	int ret;
+ 
++	if (psp == POWER_SUPPLY_PROP_SCOPE)
++		return axp2202_get_cc_status(psy, val);
+ 	if (psp != POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT)
+ 		return axp2202_usb_ac_get_property(psy, psp, val);
+ 	ret = regmap_read(di->regmap, AXP2202_IIN_LIM, &data);
 @@ -1142,6 +1189,21 @@ static irqreturn_t axp2202_irq_handler_usb_out(int irq, void *data)
  	return IRQ_HANDLED;
  }
