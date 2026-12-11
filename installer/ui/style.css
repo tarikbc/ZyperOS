@@ -138,6 +138,7 @@
 	--t-hold-low-battery: 6000ms;
 	--t-hold-heat: 4000ms;
 	--t-hold-charge-lit: 10000ms;
+	--t-hold-corner: 5000ms;
 }
 @media (prefers-color-scheme: dark) {
 	:root {
