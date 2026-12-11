@@ -3,8 +3,9 @@
  *
  * Made from Allwinner's A133 device tree as it came on the Brick (decompiled),
  * with what our system doesn't use taken out: the old boot loader's
- * leftovers, the old system's settings, USB host, and the rest that
- * carapace's make-dt.py removed. The labels are Allwinner's names, from the
+ * leftovers, the old system's settings, and the rest that carapace's
+ * make-dt.py removed. The USB host on the USB-C port (ehci0, ohci0) is
+ * back, as TrimUI's tree has it, for the Link Cable and accessories. The labels are Allwinner's names, from the
  * tree's __symbols__. Each node keeps its phandle number from that tree, so a
  * reference still written as a number points where it did.
  *
@@ -2972,10 +2973,23 @@
 
 
 
+		/*
+		 * The USB-C port's manager (Allwinner's otg manager). TrimUI's
+		 * tree says 2 here, OTG, and the manager then scans the ID line
+		 * and the cable's power once a second and sets the role from
+		 * them: a device only while power comes in (its controller off
+		 * otherwise, under the gadget the system binds), and a host on
+		 * ID low even with power coming in (do_vbus1_id0), which would
+		 * put the port's 5 V against a charger's. 0, a device port: the
+		 * manager makes it a device at its start and scans nothing, and
+		 * the role changes only when plastron's usbrole writes otg_role
+		 * (usb_host, usb_device), from the PMIC's Type-C state and every
+		 * safety rule of its own (its rule.h).
+		 */
 		usbc0: usbc0@0 {
 			device_type = "usbc0";
 			compatible = "allwinner,sunxi-otg-manager";
-			usb_port_type = <0x02>;
+			usb_port_type = <0x00>;
 			usb_detect_type = <0x01>;
 			usb_id_gpio = <0x45 0x07 0x08 0x00 0x00 0xffffffff 0xffffffff>;
 			usb_det_vbus_gpio = "axp_ctrl";
@@ -3000,6 +3014,33 @@
 			det_vbus_supply = <&usb_power_supply>;
 			udc-supply = <&reg_cldo3>;
 			phandle = <0x177>;
+		};
+
+		/* The USB host on the same port, as TrimUI's tree has it: its
+		 * 5 V from the AXP2202's boost (drvvbus-supply, kernel patch
+		 * 0059's drivevbus), on only while the manager makes it a host */
+		ehci0: ehci0-controller@0x05101000 {
+			compatible = "allwinner,sunxi-ehci0";
+			reg = <0x00 0x5101000 0x00 0xfff 0x00 0x00 0x00 0x100 0x00 0x5100000 0x00 0x1000 0x00 0x7010250 0x00 0x10 0x00 0x5200000 0x00 0x1000>;
+			interrupts = <0x00 0x1e 0x04>;
+			clocks = <&clk_usbphy0 &clk_usbehci0 &clk_usbehci1 &clk_usbphy1>;
+			hci_ctrl_no = <0x00>;
+			status = "okay";
+			drvvbus-supply = <&reg_drivevbus>;
+			hci-supply = <&reg_cldo3>;
+			phandle = <0x178>;
+		};
+
+		ohci0: ohci0-controller@0x05101400 {
+			compatible = "allwinner,sunxi-ohci0";
+			reg = <0x00 0x5101000 0x00 0xfff 0x00 0x00 0x00 0x100 0x00 0x5100000 0x00 0x1000 0x00 0x7010250 0x00 0x10 0x00 0x5200000 0x00 0x1000>;
+			interrupts = <0x00 0x1f 0x04>;
+			clocks = <&clk_usbphy0 &clk_usbohci0 &clk_usbohci1 &clk_usbphy1>;
+			hci_ctrl_no = <0x00>;
+			status = "okay";
+			drvvbus-supply = <&reg_drivevbus>;
+			hci-supply = <&reg_cldo3>;
+			phandle = <0x179>;
 		};
 
 

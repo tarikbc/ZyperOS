@@ -1,0 +1,140 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] AXP2202: the USB port's Type-C state in axp2202-usb's scope,
+ read as X-Powers' axp2202_usb_power.c reads it (the CC status's low
+ nibble): System when this end is the source, a sink on the other end (an
+ OTG adapter, a USB-C accessory, another handheld waiting for power), Device
+ when this end is the sink (a charger, a computer), Unknown otherwise or with
+ the board's Type-C logic off (the Smart Pro's pmu_usb_typec_used 0). A
+ Type-C attach or detach sends the supply's uevent. That driver turns a
+ source attach into its board's ID line for the USB manager; here usbrole
+ reads the state and decides the port's role itself.
+
+---
+diff --git a/drivers/power/supply/axp2202_charger.c b/drivers/power/supply/axp2202_charger.c
+index 2151d2c..1d8fcde 100644
+--- a/drivers/power/supply/axp2202_charger.c
++++ b/drivers/power/supply/axp2202_charger.c
+@@ -148,6 +148,9 @@ struct axp2202_device_info {
+ 	int                        limit_start;
+ 	bool                       limit_held;
+ 	unsigned int               iin_saved;
++	/* plastron: the USB node's pmu_usb_typec_used, for the Type-C state
++	 * (axp2202_get_cc_status) */
++	bool                       typec_used;
+ };
+ 
+ static enum power_supply_property axp2202_props[] = {
+@@ -174,6 +177,7 @@ static enum power_supply_property axp2202_usb_props[] = {
+ 	POWER_SUPPLY_PROP_PRESENT,
+ 	POWER_SUPPLY_PROP_ONLINE,
+ 	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
++	POWER_SUPPLY_PROP_SCOPE,
+ };
+ 
+ static int axp2202_read_vbat(struct power_supply *ps,
+@@ -640,6 +644,8 @@ static int axp2202_usb_get_property(struct power_supply *psy,
+ 	unsigned int data;
+ 	int ret;
+ 
++	if (psp == POWER_SUPPLY_PROP_SCOPE)
++		return axp2202_get_cc_status(psy, val);
+ 	if (psp != POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT)
+ 		return axp2202_usb_ac_get_property(psy, psp, val);
+ 	ret = regmap_read(di->regmap, AXP2202_IIN_LIM, &data);
+@@ -649,6 +655,47 @@ static int axp2202_usb_get_property(struct power_supply *psy,
+ 	return 0;
+ }
+ 
++/*
++ * plastron: the Type-C state of the USB port, as X-Powers' axp2202_usb_power.c
++ * (the driver TrimUI's kernel runs for this node) reads it: the CC status's
++ * low nibble says which end the PMIC's CC logic took. 5, 6, 9 and 12, this
++ * end the source: a sink on the other end (an OTG adapter, a USB-C
++ * accessory, another handheld that waits for power), "System" in the scope
++ * file; 2, 3, 10 and 11, this end the sink: a source on the other end (a
++ * charger, a computer), "Device"; anything else, or the board's Type-C logic
++ * off (pmu_usb_typec_used 0, the Smart Pro's), "Unknown". That driver turns
++ * a source attach into its board's ID line for the USB manager; here the
++ * state is the power supply's own, for plastron's usbrole, which decides
++ * the port's role.
++ */
++static int axp2202_get_cc_status(struct power_supply *ps,
++				 union power_supply_propval *val)
++{
++	struct axp2202_device_info *di = power_supply_get_drvdata(ps);
++	unsigned int data;
++	int ret;
++
++	if (!di->typec_used) {
++		val->intval = POWER_SUPPLY_SCOPE_UNKNOWN;
++		return 0;
++	}
++
++	ret = regmap_read(di->regmap, AXP2202_CC_STAT0, &data);
++	if (ret < 0)
++		return ret;
++
++	data &= 0x0f;
++
++	if (data == 5 || data == 6 || data == 9 || data == 12)
++		val->intval = POWER_SUPPLY_SCOPE_SYSTEM;	/* source/host */
++	else if (data == 2 || data == 3 || data == 10 || data == 11)
++		val->intval = POWER_SUPPLY_SCOPE_DEVICE;	/* sink */
++	else
++		val->intval = POWER_SUPPLY_SCOPE_UNKNOWN;	/* disable */
++
++	return 0;
++}
++
+ static int axp2202_usb_set_property(struct power_supply *psy,
+ 				    enum power_supply_property psp,
+ 				    const union power_supply_propval *val)
+@@ -1142,6 +1189,21 @@ static irqreturn_t axp2202_irq_handler_usb_out(int irq, void *data)
+ 	return IRQ_HANDLED;
+ }
+ 
++/*
++ * plastron: a Type-C attach or detach (X-Powers' "type-c_insert" and
++ * "type-c_remove", on which its driver moves the board's ID line): the USB
++ * supply's state changed (axp2202_get_cc_status), so its uevent goes out,
++ * and usbrole, which sleeps on the kernel's uevents, reads it
++ */
++static irqreturn_t axp2202_irq_handler_typec(int irq, void *data)
++{
++	struct axp2202_device_info *di = data;
++
++	power_supply_changed(di->usb);
++
++	return IRQ_HANDLED;
++}
++
+ static irqreturn_t axp2202_irq_handler_thread(int irq, void *data)
+ {
+ 	struct irq_desc *id = irq_to_desc(irq);
+@@ -1185,6 +1247,8 @@ enum axp2202_virq_index {
+ 	AXP2202_VIRQ_BAT_OVTEMP_WORK,
+ 	AXP2202_VIRQ_BAT_UNTEMP_CHG,
+ 	AXP2202_VIRQ_BAT_OVTEMP_CHG,
++	AXP2202_VIRQ_TYPEC_IN,
++	AXP2202_VIRQ_TYPEC_OUT,
+ 
+ 	AXP2202_VIRQ_MAX_VIRQ,
+ };
+@@ -1212,6 +1276,8 @@ static struct axp_interrupts axp_charger_irq[] = {
+ 					  axp2202_irq_handler_thread },
+ 	[AXP2202_VIRQ_BAT_OVTEMP_CHG] = { "battery_over_temp_chg",
+ 					  axp2202_irq_handler_thread },
++	[AXP2202_VIRQ_TYPEC_IN] = { "type-c_insert", axp2202_irq_handler_typec },
++	[AXP2202_VIRQ_TYPEC_OUT] = { "type-c_remove", axp2202_irq_handler_typec },
+ };
+ 
+ static void axp2202_charger_sysconfig(struct axp2202_device_info *di)
+@@ -1283,6 +1349,7 @@ static void axp2202_usb_input_init(struct axp2202_device_info *di)
+ 		of_property_read_u32(np, "pmu_usb_typec_used", &typec_used);
+ 		of_node_put(np);
+ 	}
++	di->typec_used = typec_used;
+ 
+ 	/* The input voltage limit: 3.88 V plus 80 mV a step */
+ 	data = (clamp_val(usbad_vol, 3880, 5080) - 3880) / 80;
