@@ -182,11 +182,26 @@ static bool led5v_put(const char *path, const char *text)
 	return ok;
 }
 
+/* Whether PD11 is the lights' 5 V here: the profile's GPIO table says so
+ * (the Brick's and the Smart Pro's, led_power_gpio). Where it powers
+ * something else alone, the lights need nothing from the walk */
+static bool led5v_ours(void)
+{
+	const device_profile *p = plat_profile();
+	int i;
+
+	for (i = 0; i < p->n_gpio; i++)
+		if (p->gpio[i].number == LED5V_GPIO) return p->gpio[i].group == DEV_GPIO_LIGHTS;
+	return false;
+}
+
 bool plat_lights_power(bool on)
 {
 	char path[64], n[8], after[32];
 	const char *to;
 	bool ok, unexport = false;
+
+	if (!led5v_ours()) return true;
 
 	snprintf(n, sizeof n, "%d", LED5V_GPIO);
 	snprintf(path, sizeof path, "/sys/class/gpio/gpio%d/direction", LED5V_GPIO);
