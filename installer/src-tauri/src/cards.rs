@@ -57,13 +57,19 @@ pub struct Spec {
     /// ZYDEV_HELPERS, config/device/<id>.mk): the page offers PortMaster for
     /// use without Wi-Fi for its cards (portmaster.rs), and only for them
     pub ports: bool,
+    /// The handheld whose card image carries it, on that one's system with
+    /// a board of its own (config/handhelds: "id image"), "" for one with an
+    /// image of its own: the TrimUI Brick Pro's is the Brick's. Its card is
+    /// that image with a line naming it (carried.rs), and its boot label,
+    /// build and image file that handheld's
+    pub carried_by: &'static str,
 }
 
 /// Every handheld this installer knows, in the order the page shows them.
 /// A test handheld is here too: the page offers it as In testing, and its
 /// card is written only from an image file that is for it, until a release
 /// carries its image (config/devices).
-pub static DEVICES: [Spec; 5] = [
+pub static DEVICES: [Spec; 6] = [
     Spec {
         id: "pixel2",
         name: "GKD Pixel 2",
@@ -74,6 +80,7 @@ pub static DEVICES: [Spec; 5] = [
         brick_system: false,
         boards: &[],
         ports: true,
+        carried_by: "",
     },
     Spec {
         id: "brick",
@@ -84,6 +91,7 @@ pub static DEVICES: [Spec; 5] = [
         brick_system: true,
         boards: &[],
         ports: true,
+        carried_by: "",
     },
     // The TrimUI Smart Pro runs the Brick's system: its card is the Brick's
     // layout, with the same closed files, and it runs ports as the Brick does
@@ -96,6 +104,7 @@ pub static DEVICES: [Spec; 5] = [
         brick_system: true,
         boards: &[],
         ports: true,
+        carried_by: "",
     },
     // The R36S, on the Pixel 2's system and card layout with its own boot
     // partition (plastron's board/r36s). Its board's panel is picked on the
@@ -109,6 +118,22 @@ pub static DEVICES: [Spec; 5] = [
         brick_system: false,
         boards: &crate::r36s::BOARDS,
         ports: true,
+        carried_by: "",
+    },
+    // The TrimUI Brick Pro (TG4040), on the Brick's image with a board of its
+    // own: its card is the Brick's, with brick-boot.txt naming it
+    // (carried.rs). Only the TG4040: TrimUI's TG4070, the Brick Pro U, is
+    // another chip in the same body, which ZyperOS doesn't run on
+    Spec {
+        id: "brickpro",
+        name: "TrimUI Brick Pro",
+        the: "the TrimUI Brick Pro",
+        boot_label: "BRICKBOOT",
+        image_var: "ZYPEROS_BRICK_IMAGE",
+        brick_system: true,
+        boards: &[],
+        ports: true,
+        carried_by: "brick",
     },
     // The BatleXP G350, on the RK3326 card layout with its own boot partition
     // (plastron's board/g350) and PortMaster support
@@ -121,6 +146,7 @@ pub static DEVICES: [Spec; 5] = [
         brick_system: false,
         boards: &[],
         ports: true,
+        carried_by: "",
     },
 ];
 
@@ -169,6 +195,17 @@ impl Device {
         self.0.brick_system
     }
 
+    /// The handheld whose card image it is written with: its own, or the
+    /// one that carries it (Spec::carried_by)
+    pub fn image(self) -> Device {
+        Device::from_id(self.0.carried_by).unwrap_or(self)
+    }
+
+    /// Whether another's image carries it (Spec::carried_by)
+    pub fn carried(self) -> bool {
+        self.image() != self
+    }
+
     pub fn from_id(id: &str) -> Option<Device> {
         Device::all().find(|d| d.id() == id)
     }
@@ -178,6 +215,16 @@ impl Device {
 #[cfg(test)]
 pub fn dev(id: &str) -> Device {
     Device::from_id(id).unwrap_or_else(|| panic!("no device {id}"))
+}
+
+/// The installers' shared data, as the Android app reads it from its assets:
+/// tools/installer-data.py writes it from this repository's sources, these
+/// tables among them, and each module's tests hold its part to its own
+/// tables, so the two installers cannot drift
+#[cfg(test)]
+pub(crate) fn installer_data() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../../android/app/src/main/assets/installer-data.json"))
+        .expect("installer-data.json is JSON")
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -232,10 +279,11 @@ fn read_flash_drive(card: &mut Card, root: &str) {
 }
 
 /// The device whose system a boot partition's label names (Spec::boot_label):
-/// PX2BOOT the GKD Pixel 2's, BRICKBOOT the Brick's, and so on. None for any
-/// other label.
+/// PX2BOOT the GKD Pixel 2's, BRICKBOOT the Brick's, and so on; a handheld
+/// another's image carries has that one's label, which names that one. None
+/// for any other label.
 pub fn system_of(label: &str) -> Option<Device> {
-    Device::all().find(|d| d.0.boot_label == label)
+    Device::all().find(|d| !d.carried() && d.0.boot_label == label)
 }
 
 /// The games partition's label: ZYPEROS, or TORTOS on a card made before
@@ -1424,7 +1472,8 @@ mod tests {
         assert_eq!(Device::from_id("pixel2"), Some(dev("pixel2")));
         assert_eq!(Device::from_id("brick"), Some(dev("brick")));
         assert_eq!(Device::from_id("Pixel2"), None);
-        assert_eq!(Device::from_id("brickpro"), None);
+        assert_eq!(Device::from_id("brickpro"), Some(dev("brickpro")));
+        assert_eq!(Device::from_id("tg4070"), None);
     }
 
     /// Each device's facts as the installer had them when each was its own
@@ -1446,10 +1495,23 @@ mod tests {
                 ("brick", "TrimUI Brick", "the TrimUI Brick", "BRICKBOOT", "ZYPEROS_BRICK_IMAGE", true, false),
                 ("smartpro", "TrimUI Smart Pro", "the TrimUI Smart Pro", "SMARTBOOT", "ZYPEROS_SMARTPRO_IMAGE", true, false),
                 ("r36s", "R36S", "the R36S", "R36SBOOT", "ZYPEROS_R36S_IMAGE", false, true),
+                ("brickpro", "TrimUI Brick Pro", "the TrimUI Brick Pro", "BRICKBOOT", "ZYPEROS_BRICK_IMAGE", true, false),
                 ("g350", "BatleXP G350", "the BatleXP G350", "G350BOOT", "ZYPEROS_G350_IMAGE", false, false),
             ]
         );
         assert_eq!(dev("r36s").spec().boards, &crate::r36s::BOARDS[..]);
+    }
+
+    /// The Brick Pro on the Brick's image, the only handheld another's image
+    /// carries here; a Brick's card is the Brick's
+    #[test]
+    fn the_brick_pro_is_on_the_bricks_image() {
+        let pro = dev("brickpro");
+        assert!(pro.carried() && pro.image() == dev("brick"));
+        for d in Device::all().filter(|&d| d != pro) {
+            assert!(!d.carried() && d.image() == d, "{d:?}");
+        }
+        assert_eq!(system_of("BRICKBOOT"), Some(dev("brick")), "a BRICKBOOT card is the Brick's system");
     }
 
     /// Each row says what ZyperOS says of the handheld: its name and boot
@@ -1466,6 +1528,7 @@ mod tests {
                 Some(rest[..rest.find('"')?].to_string())
             })
         };
+        let handhelds = fs::read_to_string(repo.join("config/handhelds")).unwrap();
         for d in Device::all() {
             let s = d.spec();
             assert!(!s.id.is_empty() && s.id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()), "{}", s.id);
@@ -1474,7 +1537,14 @@ mod tests {
             assert_eq!(field(&profile, "name").as_deref(), Some(s.name), "{}'s name", s.id);
             assert_eq!(field(&profile, "boot_label").as_deref(), Some(s.boot_label), "{}'s boot label", s.id);
             assert_eq!(s.the, format!("the {}", s.name));
-            let build = fs::read_to_string(repo.join(format!("config/device/{}.mk", s.id)))
+            // Carried where config/handhelds says so ("id image"), and then
+            // its image's handheld's build, boot label and image file
+            let line = handhelds.lines().find(|l| l.split_whitespace().next() == Some(s.id));
+            let carrier = line.and_then(|l| l.split_whitespace().nth(1)).unwrap_or("");
+            assert_eq!(s.carried_by, carrier, "{}: config/handhelds' line {line:?}", s.id);
+            let i = d.image().spec();
+            assert!(!d.carried() || (s.boot_label == i.boot_label && s.image_var == i.image_var), "{}", s.id);
+            let build = fs::read_to_string(repo.join(format!("config/device/{}.mk", i.id)))
                 .unwrap_or_else(|e| panic!("{}'s build: {e}", s.id));
             let backend = build.lines().find_map(|l| l.strip_prefix("ZYDEV_BACKEND = ")).map(str::trim);
             assert_eq!(s.brick_system, backend == Some("brick"), "{}: ZYDEV_BACKEND {backend:?}", s.id);
@@ -1482,16 +1552,44 @@ mod tests {
             // has_helper ports): PortMaster without Wi-Fi only for those
             let helpers = build.lines().find_map(|l| l.strip_prefix("ZYDEV_HELPERS = ")).unwrap_or("");
             assert_eq!(s.ports, helpers.split_whitespace().any(|h| h == "ports"), "{}: ZYDEV_HELPERS {helpers}", s.id);
-            assert_eq!(system_of(s.boot_label), Some(d));
-            for o in Device::all().filter(|&o| o != d) {
+            assert_eq!(system_of(s.boot_label), Some(d.image()));
+            for o in Device::all().filter(|&o| o != d && !o.carried() && !d.carried()) {
                 let t = o.spec();
                 assert!(t.boot_label != s.boot_label && t.image_var != s.image_var, "{} and {}", s.id, t.id);
             }
         }
     }
 
+    /// The Android app's copy of the devices (installer-data.json) is this
+    /// table's, in its order, with the ones a release carries the image of
+    /// (config/devices) marked and the image that carries each, and the
+    /// Flash Drive's vendor is this one
+    #[test]
+    fn the_android_app_has_the_same_devices() {
+        let data = installer_data();
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let released = fs::read_to_string(repo.join("config/devices")).unwrap();
+        let released: Vec<&str> =
+            released.lines().map(|l| l.split('#').next().unwrap().trim()).filter(|l| !l.is_empty()).collect();
+        let rows = data["handhelds"].as_array().expect("handhelds");
+        assert_eq!(rows.len(), DEVICES.len());
+        for (row, d) in rows.iter().zip(Device::all()) {
+            let s = d.spec();
+            assert_eq!(row["id"], s.id);
+            assert_eq!(row["name"], s.name, "{}", s.id);
+            assert_eq!(row["boot_label"], s.boot_label, "{}", s.id);
+            assert_eq!(row["brick_system"], s.brick_system, "{}", s.id);
+            assert_eq!(row["boards"], !s.boards.is_empty(), "{}", s.id);
+            assert_eq!(row["carried_by"], s.carried_by, "{}", s.id);
+            assert_eq!(row["released"], released.contains(&d.image().id()), "{}", s.id);
+        }
+        assert_eq!(data["flash_drive_vendor"], FLASH_DRIVE_VENDOR);
+    }
+
     /// The page's copy of the devices (app.js's DEVICES, which it draws its
-    /// device buttons and names from) is this table's
+    /// device buttons and names from) is this table's, and the line under a
+    /// name is the page's own: the Brick Pro's says the TG4040, as TrimUI's
+    /// TG4070 (the Brick Pro U) is another chip in the same body
     #[test]
     fn the_page_has_the_same_devices() {
         let js = include_str!("../../ui/app.js");
@@ -1501,8 +1599,9 @@ mod tests {
         let want: Vec<serde_json::Value> = Device::all()
             .map(|d| {
                 let s = d.spec();
+                let note = if s.id == "brickpro" { "TG4040 only" } else { "" };
                 serde_json::json!({ "id": s.id, "name": s.name, "the": s.the, "boards": !s.boards.is_empty(),
-                                    "ports": s.ports, "closed": s.brick_system })
+                "ports": s.ports, "closed": s.brick_system, "image": d.image().id(), "note": note })
             })
             .collect();
         assert_eq!(page, serde_json::Value::from(want), "app.js's DEVICES is not cards.rs's DEVICES");

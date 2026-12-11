@@ -6,13 +6,15 @@
 
 /* The sticks of a joypad driver with a gain for each direction in sysfs
  * (src/device/rocknix_sticks.c): rocknix-singleadc-joypad with plastron's
- * kernel patch 8-px2-joypad-stick-tuning, the R36S's. Its reader for the
+ * kernel patch 8-px2-joypad-stick-tuning, the R36S's, and brick-pad with
+ * the Brick's kernel patch 0057, the Brick Pro's. Its reader for the
  * stick calibration (src/stickcal.h) is plat_stick_gains; the folder's
  * functions are here too, for tools/stickcal-check.c, which holds them
  * against a folder standing for the driver's. */
 
 /* The gain the driver takes when its device tree names none for a
- * direction (5-rocknix-joypad.patch, ADC_TUNING_DEFAULT) */
+ * direction (5-rocknix-joypad.patch, ADC_TUNING_DEFAULT; brick-pad's
+ * TUNING_DEFAULT is the same) */
 #define ROCKNIX_TREE_DEFAULT 180
 
 /* The folder holding the driver's files ("" when no joypad has them: no

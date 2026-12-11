@@ -35,6 +35,7 @@
 #include "esmedia.h"
 #include "folderart.h"
 #include "homesys_screen.h"
+#include "xfer_screen.h"     /* lib_read_again */
 #include "hotspot.h"
 #include "linebreak.h"
 #include "look.h"
@@ -1022,6 +1023,7 @@ static void menu_choices(app *a, int sys, bool games)
 	P[1].lab[BATT_BARS] = T(S_PANEL_BATTERY_BARS);
 	P[1].lab[BATT_PCT] = T(S_PANEL_BATTERY_PERCENTAGE);
 	P[1].lab[BATT_TIME] = T(S_PANEL_BATTERY_TIME);
+	P[1].lab[BATT_BOTH] = T(S_PANEL_BATTERY_BOTH);
 	g_pm_choice[PM_BATTERY] = ch_make(&P[1], BATT_MODES, g_batt_mode, false);
 	g_pm_choice[PM_BATTERY].hover = &PM_BATT_HOVER;
 	for (i = 0, cur = 0; i < CHARGE_LIMITS_COUNT; i++) {
@@ -1279,7 +1281,8 @@ int menu_build(app *a, screen_id screen, int sys,
 
 			u.homesys = homesys_value(hs, sizeof hs);
 		}
-		u.battery = g_batt_mode == BATT_TIME ? T(S_PANEL_BATTERY_TIME)
+		u.battery = g_batt_mode == BATT_BOTH ? T(S_PANEL_BATTERY_BOTH)
+		          : g_batt_mode == BATT_TIME ? T(S_PANEL_BATTERY_TIME)
 		          : g_batt_mode == BATT_PCT ? T(S_PANEL_BATTERY_PERCENTAGE) : T(S_PANEL_BATTERY_BARS);
 		u.ui_sounds  = uisound_setting_name(uisound_setting());
 		u.menu_music = bgm_menu_value(bgm_on(), bgm_count());
@@ -2846,12 +2849,11 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			downloads_page(a, a->sys.systems[a->sys_cursor].folder);
 			if (sys_menu_account_pending()) return MENU_DONE;
 		}
+		/* The card read again behind the shelf, as a start reads it, Zyper
+		 * saying so at once (lib_read_again, DESIGN.md 11.79): the menu
+		 * closes, and the shelf works on while it reads */
 		if (sel == SM_RESCAN) {
-			wait_panel(a, a->sys.systems[a->sys_cursor].name, T(S_LIBRARY_SCANNING));
-			rescan_all(a);
-			/* Close, rather than redraw this menu over a shelf that may have
-			 * just lost the system it was built for. Acting and closing is
-			 * also what pressing it means. */
+			lib_read_again(a, true);
 			return MENU_DONE;
 		}
 		return MENU_STAY;
@@ -3045,8 +3047,9 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		clock24_save(!g_clock24);
 		return MENU_CHANGED;
 	}
-	/* Bars, Percentage or Time Left: three positions round, as Charge Limit
-	 * goes, Right forward and Left back (A opens the list), saved as its word */
+	/* Bars, Percentage, Time Left or Both: four positions round, as Charge
+	 * Limit goes, Right forward and Left back (A opens the list), saved as its
+	 * word */
 	if (sel == PM_BATTERY && (d || key == IN_ACCEPT)) {
 		g_batt_mode = (g_batt_mode + (d < 0 ? BATT_MODES - 1 : 1)) % BATT_MODES;
 		db_set_str(db_dev(), "battery_icon", BATT_IDS[g_batt_mode]);

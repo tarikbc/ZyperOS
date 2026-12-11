@@ -10,8 +10,8 @@ MENU > Display's own Screen Colors page over the paused game.
 The real launcher in desk mode's dummy window, as check-mp4resume runs it, on
 the README's demonstration card, with a Diatom of the check's own on the
 resident's socket (src/resident.c): a game a power-off left running, so the
-start goes straight back into it with the menu up. Then, as the Pixel 2 and
-as the Brick:
+start goes straight back into it with the menu up. Then, as every handheld
+in config/handhelds:
   - R1 to the Display tab: Screen Colors is drawn, a row of it;
   - Up twice, round past the first row: the row right over On-Screen Stats,
     the tab's last; A on it: the page's rows (Temperature) are drawn;
@@ -53,6 +53,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from handhelds import ids  # noqa: E402
 # The game a power-off left running, its auto state beside it: the next
 # start goes back into it with the menu up (src/place.c's playing_restore)
 GAME_TAG, GAME_FOLDER, GAME = 'GBC', 'Game Boy Color', 'Colors Test.gbc'
@@ -362,7 +364,7 @@ def main():
         desk.card_sounds(base)
         subprocess.run([str(binary), '--set', 'tour.done=1'], env=desk.card_env(base, None), check=True,
                        stdout=subprocess.DEVNULL)
-        for device in ('pixel2', 'brick', 'desktop'):
+        for device in ids() + ['desktop']:   # every handheld in config/handhelds, and the host's
             print(f'as the {device}:')
             card = tmp / device
             shutil.copytree(base, card, symlinks=True)

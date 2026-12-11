@@ -10,7 +10,9 @@ window, as check-ingame-colors runs it, on the README's demonstration card,
 with a Diatom of the check's own on the resident's socket (src/resident.c):
 a game a power-off left running, so the start goes straight back into it
 with the menu up, its RUN line kept. Then:
-  - as the R36S and the Smart Pro, a Game Boy game (a system whose
+  - as every handheld in config/handhelds whose profile has a left stick
+    (the R36S and the Smart Pro; desk's `stick l` answered), a Game Boy
+    game (a system whose
     controllers had no stick, config/systems.cfg's lstick| lines): RUN says
     lstick=dpad, as it ships; R1, R1, the Controls tab: Left Stick as D-pad
     right under Applies To; Right on it keeps This Game's Off
@@ -21,15 +23,14 @@ with the menu up, its RUN line kept. Then:
     game goes on;
   - as the R36S, an N64 game (its games read the stick): no row, and RUN
     says no lstick;
-  - as the Pixel 2 and the Brick, which have no left stick: no row, and RUN
-    says no lstick;
+  - as every other handheld (the Pixel 2 and the Brick), which have no left
+    stick: no row, and RUN says no lstick;
   - as the R36S, a card whose handheld turned the old MENU > System row Off
     (lstick.dpad off in the device's database): RUN says no lstick, and
     Right on the row keeps This Game's On (lstick.GB.<file> on), which only
     an Off row turns to: the Off carries over;
-  - as the R36S and the Smart Pro, MENU > System from the home: Hotkeys and
-    Power Button there, no Left Stick as D-pad (nor on any other row of the
-    tab);
+  - as every handheld, MENU > System from the home: Hotkeys and Power
+    Button there, no Left Stick as D-pad (nor on any other row of the tab);
   - as the R36S, the menu over your PICO-8 (--port-menu PICO8 CART): its
     Controls tab has the row under Applies To; Right keeps the cart's Off
     (lstick.PICO8.<cart>); B asks to start the cart again (PICO-8 reads it
@@ -56,6 +57,8 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from handhelds import ids  # noqa: E402
 ROW = 'Left Stick as D-pad'
 RESTART_Q = 'Start Cart Again'
 fails = []
@@ -213,6 +216,13 @@ def controls(w):
     return w.rows() if ok else []
 
 
+def left_stick(s):
+    """Whether the handheld the launcher runs as has a left stick, as its
+    profile says (desk's `stick l` is answered where it has one, as
+    src/lstick.c's lstick_here reads it); 0 0 leaves it where it rests"""
+    return bool(dw.ask(s.sock, 'stick l 0 0').get('ok'))
+
+
 def game_walk(binary, desk, tmp, base, device):
     """A Game Boy game's Controls tab as `device`"""
     card = tmp / f'gb-{device}'
@@ -221,12 +231,12 @@ def game_walk(binary, desk, tmp, base, device):
     left_running(card, 'GB', 'Game Boy', game)
     lib = card / 'shared/.zyperos/library.db'
     s = Start(binary, desk, tmp, card, device, f'gb-{device}')
-    here = device in ('r36s', 'smartpro')
     name = f'{device}, a Game Boy game'
     try:
         if not s.paused():
             check(False, f'{name}: the start goes back into the game, the menu up')
             return
+        here = left_stick(s)
         run = s.diatom.run()
         if here:
             check('lstick=dpad' in run, f'{name}: RUN says lstick=dpad, On as it ships ({sorted(run)})')
@@ -393,14 +403,16 @@ def main():
         desk.card_sounds(base)
         subprocess.run([str(binary), '--set', 'tour.done=1'], env=desk.card_env(base, None), check=True,
                        stdout=subprocess.DEVNULL)
-        for device in ('r36s', 'smartpro', 'pixel2', 'brick'):
+        # Every handheld in config/handhelds: the row where its profile
+        # has a left stick, none where it has not, and never in MENU > System
+        for device in ids():
             print(f'as the {device}, a Game Boy game:')
             game_walk(binary, desk, tmp, base, device)
         print('as the r36s, an N64 game:')
         n64_walk(binary, desk, tmp, base)
         print('as the r36s, the old MENU > System row Off:')
         moved_walk(binary, desk, tmp, base)
-        for device in ('r36s', 'smartpro'):
+        for device in ids():
             print(f'as the {device}, MENU > System:')
             system_walk(binary, desk, tmp, base, device)
         print('as the r36s, over your PICO-8:')

@@ -105,6 +105,13 @@ void tourdev_draw(SDL_Renderer *r, const tour *t, uint32_t now, float op);
 /* Lets the kept texture go, with the tutorial's (tour_draw_free) */
 void tourdev_free(void);
 
+/* The key that opens MENU on every drawing of the handheld (the tutorial's,
+ * the Controls tab's): TD_MENU, or the player's MENU Button's (TD_R3, TD_L3,
+ * TD_SELECT; src/menubutton.h). And `keys` (1u << TD_*) with MENU's bit
+ * moved onto it. */
+void tourdev_menu_key(td_key k);
+unsigned tourdev_menu_bits(unsigned keys);
+
 /* Measures model `m`'s handheld in every lesson of the tutorial and every
  * frame of the turn into it, with either brightness chord, against its kept
  * texture's box (td_box_holds): the count out of it, and in *measured how

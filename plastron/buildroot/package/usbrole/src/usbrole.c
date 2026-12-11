@@ -62,8 +62,18 @@
  * And it loads the driver for anything plugged in that has one as a module,
  * by the alias the kernel gives the device, as udev would: a USB Wi-Fi
  * adapter's, whose driver and wireless stack are modules so a boot without
- * one starts none of it. Everything else here is built in, and modprobe
- * finds nothing to load for it.
+ * one starts none of it, and a Wi-Fi chip's on the board's SDIO slot (the
+ * RK915 on the R36S clones that carry one), which the kernel finds at boot.
+ * Everything else here is built in, and modprobe finds nothing to load for
+ * it.
+ *
+ * And the gadget's link, where the board's DEFAULTS name the gadget
+ * (LINK_GADGET, and SUPPLY for the cable's power: the TrimUI Brick's and the
+ * Smart Pro's): usbrole is then the one writer of its UDC file and of the
+ * controller's soft_connect, following the cable and taking ZyperOS's and
+ * usbdrive's requests (link.h says why, linkio.h how). Their port is a
+ * device for good (ROLE=device) and their 4.9 kernel has no role switch:
+ * the role's part above is off there, and the link is what it follows.
  *
  * And it runs usb_modeswitch for a device that starts in a mode of no use
  * here, as usb_modeswitch_data's udev rule (40-usb_modeswitch.rules) has udev
@@ -91,6 +101,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "linkio.h"
 #include "rule.h"
 
 /* Room for a directory name of the most a name can be, 255 */
@@ -105,12 +116,23 @@ static char role_file[320];    /* the role switch */
 static int run_ok;             /* RUN_DIR is root's own directory */
 static const char *fixed_role; /* "host" or "device" for good, or NULL */
 #define DEFAULTS   "/etc/default/usbrole"
-/* Power coming in from the other end: a computer or a charger */
-#define SUPPLY  "/sys/class/power_supply/rk817-charger"
-#define VBUS_IN SUPPLY "/online"
+/* Power coming in from the other end: a computer or a charger. The supply is
+ * the board's (SUPPLY= in DEFAULTS, the AXP2202's "axp2202-usb" on the TrimUI
+ * Brick and Smart Pro), the RK817's charger where it names none. */
+#define SUPPLY_DEFAULT "rk817-charger"
+static char vbus_in[320];      /* its "online" */
 /* Its input current limit, which a write caps for the cable in (the
  * kernel's 9-px2-usbfed-2-rk817-input-cap.patch) */
-#define INPUT_LIMIT SUPPLY "/input_current_limit"
+static char input_limit[320];
+/* The gadget's link, usbrole's alone where the board names the gadget
+ * (LINK_GADGET= in DEFAULTS): link.h says why, linkio.h how */
+static char link_gadget[200];
+static ul_io gadget_link;
+static int link_on;
+/* A port that is a device for good with no role switch to set (the 4.9
+ * kernel of the TrimUI Brick and Smart Pro has none): no role, no pin and no
+ * facts to follow, only the link */
+static int role_off;
 
 static void log_to_kernel(const char *text)
 {
@@ -516,8 +538,10 @@ static int line_probe(void)
  *
  * - FACTS_REGULATORS, regulators by their names, each one's state, voltage
  *   and users (/sys/class/regulator): the R36S's vcc_host, the OTG port's
- *   5 V as the controller's vbus-supply, usb_midu, the RK817's boost, and
- *   otg_switch, the RK817's switch out of its charger input (the DC side);
+ *   5 V as the controller's vbus-supply, usb_midu, the RK817's boost,
+ *   otg_switch, the RK817's switch out of its charger input (the DC side),
+ *   and the RK817's LDO9, vcc_wifi where a board's overlay names it (the
+ *   R36XX's Wi-Fi chip on the port's lines), LDO_REG9 where none does;
  * - FACTS_DWC2, the DWC2 controller's register base: the registers of the
  *   mode it is in (dwc2_line), through /dev/mem, read-only;
  * - FACTS_PX30_USB2PHY, the RK3326's USB2 PHY's GRF base: its OTG port's
@@ -841,10 +865,10 @@ static void fed_look(void)
 	fed_word = ur_fed_word(told, fed.data_was, conf);
 	if (!fed_input[0])
 		return;
-	v = read_line(VBUS_IN, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
+	v = read_line(vbus_in, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
 	if (!ur_fed_cap(&fed, v, conf))
 		return;
-	fd = open(INPUT_LIMIT, O_WRONLY | O_CLOEXEC);
+	fd = open(input_limit, O_WRONLY | O_CLOEXEC);
 	ok = fd >= 0 && write(fd, fed_input, strlen(fed_input)) == (ssize_t)strlen(fed_input);
 	snprintf(line, sizeof line, ok ? "usbrole: fed by a ZyperOS handheld (configuration %d): the input held to "
 	         "%s uA until the cable comes out\n" : "usbrole: fed by a ZyperOS handheld (configuration %d), "
@@ -909,7 +933,7 @@ static unsigned follow_pin(void)
 	int fd;
 	static unsigned said;   /* the plug last said to wait for an answer */
 
-	if (read_line(role_file, role, sizeof role) < 0)
+	if (role_off || read_line(role_file, role, sizeof role) < 0)
 		return 0;
 	if (fixed_role) {
 		static int probed;
@@ -939,7 +963,7 @@ static unsigned follow_pin(void)
 		return FACTS_MS;
 	}
 	in.pin = read_line(host_state, state, sizeof state) < 0 ? -1 : !strcmp(state, "1");
-	in.vbus = read_line(VBUS_IN, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
+	in.vbus = read_line(vbus_in, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
 	/* Every cable of the PHY's extcon, one a line: its charger detection */
 	in.charger = 0;
 	if ((fd = open(ext_state, O_RDONLY | O_CLOEXEC)) >= 0) {
@@ -1018,11 +1042,12 @@ static void dac_full(int card)
 	}
 }
 
-/* The driver for a device, by its alias ("usb:v0BDAp8179..."). Not waited
- * for: SIGCHLD is ignored, so nothing has to reap it. */
+/* The driver for a device, by its alias ("usb:v0BDAp8179...",
+ * "sdio:c00v0296d5347"; ur_module_alias). Not waited for: SIGCHLD is
+ * ignored, so nothing has to reap it. */
 static void load_driver(const char *alias)
 {
-	if (strncmp(alias, "usb:", 4) || fork() != 0)
+	if (!ur_module_alias(alias) || fork() != 0)
 		return;
 	execl("/sbin/modprobe", "modprobe", "-q", alias, (char *)NULL);
 	_exit(127);
@@ -1085,18 +1110,52 @@ static void load_present(void)
 	closedir(d);
 }
 
+/* The SDIO cards the kernel found at boot, before this started: a Wi-Fi
+ * chip soldered on the sdio slot, which is there from the boot on. A card
+ * found later says so with its own event, as a USB device does. */
+static void load_present_sdio(void)
+{
+	DIR *d = opendir("/sys/bus/sdio/devices");
+	struct dirent *e;
+
+	if (!d)
+		return;
+	while ((e = readdir(d))) {
+		char path[320], alias[256];
+
+		if (e->d_name[0] == '.')
+			continue;
+		snprintf(path, sizeof path, "/sys/bus/sdio/devices/%s/modalias", e->d_name);
+		if (read_line(path, alias, sizeof alias) == 0)
+			load_driver(alias);
+	}
+	closedir(d);
+}
+
 int main(void)
 {
 	struct sockaddr_nl addr = { .nl_family = AF_NETLINK, .nl_groups = 1 };
-	char msg[4096];
+	char msg[4096], supply[64];
 	int sock;
 
 	fixed_role = read_fixed();
+	if (!ur_default(defaults, "SUPPLY", supply, sizeof supply) || strchr(supply, '/'))
+		snprintf(supply, sizeof supply, "%s", SUPPLY_DEFAULT);
+	snprintf(vbus_in, sizeof vbus_in, "/sys/class/power_supply/%s/online", supply);
+	snprintf(input_limit, sizeof input_limit, "/sys/class/power_supply/%s/input_current_limit", supply);
+	if (!ur_default(defaults, "LINK_GADGET", link_gadget, sizeof link_gadget))
+		link_gadget[0] = '\0';
 	if (find_files() < 0) {
-		log_to_kernel("usbrole: no USB-HOST cable or no role switch\n");
-		/* init respawns us; don't spin */
-		sleep(10);
-		return 1;
+		/* A port that is a device for good and has no role switch: the
+		 * link is all there is to follow, where the board names it */
+		if (link_gadget[0] && fixed_role && !strcmp(fixed_role, "device") && !role_file[0]) {
+			role_off = 1;
+		} else {
+			log_to_kernel("usbrole: no USB-HOST cable or no role switch\n");
+			/* init respawns us; don't spin */
+			sleep(10);
+			return 1;
+		}
 	}
 	sock = socket(AF_NETLINK, SOCK_DGRAM | SOCK_CLOEXEC, NETLINK_KOBJECT_UEVENT);
 	if (sock < 0 || bind(sock, (struct sockaddr *)&addr, sizeof addr) < 0) {
@@ -1108,6 +1167,13 @@ int main(void)
 	signal(SIGCHLD, SIG_IGN);
 	run_dir();
 	fed_setup();
+	if (link_gadget[0] && run_ok) {
+		ul_io_start(&gadget_link, &(ul_cfg){ RUN_DIR, link_gadget, "/sys/class/udc", vbus_in, "/dev/kmsg",
+		                              now_ms });
+		link_on = 1;
+	} else if (link_gadget[0]) {
+		log_to_kernel("usbrole: no run directory of its own: the gadget's link is left as it is\n");
+	}
 	int watch = run_ok ? inotify_init1(IN_NONBLOCK | IN_CLOEXEC) : -1;
 
 	if (watch >= 0 && inotify_add_watch(watch, RUN_DIR, IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE) < 0) {
@@ -1119,19 +1185,34 @@ int main(void)
 	for (int card = 1; card < 8; card++)
 		dac_full(card);
 	load_present();
+	load_present_sdio();
 	/* The PHY's extcon announces each change of its cables as a uevent:
 	 * "change@/devices/.../extcon/extcon0". A sound card's controls arrive
 	 * as "add@/devices/.../sound/card1/controlC1", the node already made. */
 	for (;;) {
 		/* poll() leaves out an entry whose fd is -1 */
-		struct pollfd p[3] = { { .fd = sock, .events = POLLIN }, { .fd = watch, .events = POLLIN },
+		struct pollfd p[5] = { { .fd = sock, .events = POLLIN }, { .fd = watch, .events = POLLIN },
 		                       { .fd = fed_state_fd, .events = POLLPRI } };
 		ssize_t got;
 		const char *last;
-		int r;
+		unsigned wait = again;
+		int r, n = 3;
 
+		/* The link: its controller's state and a job's end, and its clock */
+		if (link_on) {
+			unsigned lw = ul_io_wait(&gadget_link);
+
+			n += ul_io_fds(&gadget_link, p + 3);
+			if (lw && (!wait || lw < wait))
+				wait = lw;
+		}
 		/* The grace running out: looked at again on time, events or not */
-		r = poll(p, 3, again ? (int)again : -1);
+		r = poll(p, (nfds_t)n, wait ? (int)wait : -1);
+		/* The link looks at everything of its own at each wake: a job's
+		 * end, the power, the controller's state, a request, Developer
+		 * Mode, the clock; a few small files */
+		if (link_on)
+			ul_io_look(&gadget_link);
 		if (r == 0) {
 			again = follow_pin();
 			continue;

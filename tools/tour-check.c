@@ -621,13 +621,13 @@ static void keys(void)
 		{ IN_L2, TK_L2 }, { IN_R2, TK_R2 },
 		{ IN_L3, TK_L3 }, { IN_R3, TK_R3 },
 		{ IN_RS_LEFT, TK_RS_LEFT }, { IN_RS_RIGHT, TK_RS_RIGHT }, { IN_RS_UP, TK_RS_UP },
-		{ IN_RS_DOWN, TK_RS_DOWN },
+		{ IN_RS_DOWN, TK_RS_DOWN }, { IN_HOME, TK_HOME },
 	};
 	static const char *const names[TK_KEYS] = {
 		"Up", "Down", "Left", "Right", "A", "B", "X", "Y", "L1", "R1", "L2", "R2",
 		"START", "SELECT", "MENU", "volume", "brightness", "POWER", "L3", "R3",
 		"Left on the right stick", "Right on the right stick", "Up on the right stick",
-		"Down on the right stick", "lock", "screenshot" };
+		"Down on the right stick", "lock", "screenshot", "HOME" };
 	size_t i;
 	int k;
 
@@ -689,6 +689,18 @@ static void buttons(void)
 	pressed[IN_POWER] = true;
 	ck(tour_buttons(&t, pressed, NULL, 0, T0, snd) == 0 && !t.done,
 	   "POWER is the caller's, not the frame's: tour_takes_power says");
+	/* HOME (the Brick Pro's) goes Home through zyhome: nothing in every
+	 * step, never a wrong press */
+	for (i = TOUR_FIRST_LESSON; i < TOUR_FIRST_LESSON + TOUR_LESSONS; i++) {
+		char what[80];
+
+		tour_pose(&t, (tour_step)i, T0, 2000, -1, DEV(false));
+		memset(pressed, 0, sizeof pressed);
+		pressed[IN_HOME] = true;
+		n = tour_buttons(&t, pressed, NULL, 0, T0, snd);
+		snprintf(what, sizeof what, "HOME in %s is nothing, no wrong press", tour_step_info((tour_step)i)->title);
+		ck((n == 0 || (n == 1 && snd[0] == TOUR_QUIET)) && !t.wrong && !t.done && !t.over, what);
+	}
 	tour_pose(&t, TOUR_A, T0, 2000, -1, DEV(false));
 	memset(pressed, 0, sizeof pressed);
 	pressed[IN_START] = true;
@@ -785,7 +797,7 @@ static void every_key(void)
 				if ((key == TK_VOL && st != TOUR_VOL && st != TOUR_BRIGHT) ||
 				    (key == TK_BRIGHT && st != TOUR_BRIGHT) ||
 				    (key == TK_POWER && st != TOUR_POWER) || (key == TK_LOCK && st != TOUR_LOCK) ||
-				    (key == TK_SHOT && st != TOUR_MENU))
+				    (key == TK_SHOT && st != TOUR_MENU) || key == TK_HOME)
 					quiet = true;
 				want = lands ? DS_SOUND_REWARD
 				     : key == TK_START && st != TOUR_UNLOCK ? DS_SOUND_BACK

@@ -202,6 +202,10 @@ void plat_set_menu_keys(bool (*take)(in_button b), void (*run)(in_state *st, in_
  * for a chord carried out over more than one poll (the lock, which waits for
  * the frame it is over to be presented and read back, plat_grab_next) */
 void plat_menu_again(void);   /* shared: platform.c */
+/* MENU's stand-in, the player's MENU Button (src/menubutton.h): IN_NONE for
+ * the handheld's own key alone, IN_R3 or IN_L3, or IN_SELECT for SELECT
+ * held. Kept across a profile change on the host (--device) */
+void plat_menu_as(in_button as);   /* shared: platform.c */
 /* The next frame presented, as it was drawn and before the volume bar over
  * it, given to `done` as an ARGB8888 surface at the drawing's size (the
  * caller's to free), on this thread; NULL to forget one asked for. A video

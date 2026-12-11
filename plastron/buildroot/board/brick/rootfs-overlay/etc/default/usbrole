@@ -1,0 +1,14 @@
+# The TrimUI Brick's port, and the Smart Pro's, which runs this root
+# (package/usbrole).
+#
+# A device for good: the A133's 4.9 kernel has no role switch, and ZyperOS
+# offers no host on this port. So usbrole sets no role here; it is the
+# gadget's link's one owner (LINK_GADGET): the only writer of the gadget's UDC
+# and of the controller's soft_connect. It follows the cable's power (the
+# AXP2202's USB input, SUPPLY) all the time, a game's too, checks each plug
+# for a computer, and binds and lets go; the launcher and usbdrive ask it
+# (/run/usbrole/linkreq). The gadget is usbgadget's (/etc/init.d/usbgadget),
+# made at boot and never bound there.
+ROLE=device
+SUPPLY=axp2202-usb
+LINK_GADGET=/sys/kernel/config/usb_gadget/brick

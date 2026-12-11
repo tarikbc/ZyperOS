@@ -21,9 +21,13 @@
 #include "ui.h"
 #include "uisound.h"
 #include "zyperdraw.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"
+#endif
 
 int shot_sticks_kept = -1;
 int shot_stickcal_push[3] = { -1, 0, 0 };
+int shot_stickcal_egg;
 
 /* ---- the row ------------------------------------------------------------------- */
 
@@ -219,12 +223,28 @@ static void tri(SDL_Renderer *r, float x0, float y0, float x1, float y1, float x
 
 /* Zyper (src/stickhero.h), drawn by the Zyper module: his cells each a
  * whole number of the panel's pixels (2 of the R36S's) and on its grid, his
- * feet on `ground`, a shadow under him that a jump makes smaller */
+ * feet on `ground`, a shadow under him that a jump makes smaller and a
+ * flight takes away; his cape the accent you chose, its lining that a
+ * shade darker, toward his outline; his z's asleep. Away, he is not here. */
 static void hero(SDL_Renderer *r, const sh_hero *h, float cx, float ground, uint32_t now)
 {
 	const zy_body_pose p = sh_body(h);
+	const ds_rgb a = theme()->accent;
+	const uint32_t edge = zy_rgb[ZY_OUT];
+	zy_body_extra x;
+	float shadow = 1.0f - 0.45f * h->jy / SH_JUMP;
 
-	draw_zyper_body(r, &p, h->face, cx, ground, 1.0f - 0.45f * h->jy / SH_JUMP, now);
+	if (!sh_seen(h)) return;
+	x.cape = (uint32_t)a.r << 16 | (uint32_t)a.g << 8 | a.b;
+	x.cape_in = (uint32_t)((a.r * 11 + (edge >> 16 & 255u) * 9) / 20) << 16 |
+	            (uint32_t)((a.g * 11 + (edge >> 8 & 255u) * 9) / 20) << 8 |
+	            (uint32_t)((a.b * 11 + (edge & 255u) * 9) / 20);
+	x.sx = (float)h->face * h->sx;
+	x.lift = h->fy;
+	x.zees = sh_zees(h, now);
+	x.zees_t = h->zees_ms;
+	if (h->fy > 0.0f) shadow *= h->fy >= SH_BACK_UP ? 0.0f : 1.0f - h->fy / SH_BACK_UP;
+	draw_zyper_body(r, &p, h->face, cx, ground, shadow, now, &x);
 }
 
 static void strip(app *a, const SDL_Rect *q, const sh_hero *who, uint32_t now)
@@ -306,7 +326,9 @@ static void readout(float x, float y, char *pct, size_t n, float *m)
 }
 
 /* The hero, `dt` ms of him at what the stick gives: a way of the stick's
- * counted is the measure's own sound for one, all four **reward** */
+ * counted is the measure's own sound for one, all four **reward**; asleep,
+ * his snore once a breath in, and his whoosh as he flies off, softer as he
+ * comes back */
 static void try_walk(unsigned dt)
 {
 	const int stick = try_stick();
@@ -317,6 +339,9 @@ static void try_walk(unsigned dt)
 	ev = sh_step(&g_sc.hero, stick, x, y, dt, g_sc.now);
 	if (ev & SH_EV_GLAD) uisound_play(DS_SOUND_REWARD);
 	else if (ev & SH_EV_WAY) uisound_cue((uis_cue){ DS_SOUND_MOVE, DS_SOUND_HELD_LEVEL });
+	if (ev & SH_EV_SNORE) uisound_play(DS_SOUND_SNORE);
+	if (ev & SH_EV_OFF) uisound_play(DS_SOUND_WHOOSH);
+	if (ev & SH_EV_BACK) uisound_cue((uis_cue){ DS_SOUND_WHOOSH, 0.6f });
 }
 
 static void try_header(app *a, const SDL_Rect *r)
@@ -338,7 +363,7 @@ static void try_header(app *a, const SDL_Rect *r)
 	static const str_id WORD[SH_DOS] = {
 		[SH_DO_STILL] = S_STICKS_STILL, [SH_DO_WALK] = S_STICKS_WALK, [SH_DO_RUN] = S_STICKS_RUN,
 		[SH_DO_LOOK_UP] = S_STICKS_LOOK_UP, [SH_DO_LOOK_DOWN] = S_STICKS_LOOK_DOWN,
-		[SH_DO_JUMP] = S_STICKS_JUMP, [SH_DO_LIE] = S_STICKS_LIE_DOWN,
+		[SH_DO_JUMP] = S_STICKS_JUMP, [SH_DO_LIE] = S_STICKS_LIE_DOWN, [SH_DO_CRAWL] = S_STICKS_CRAWL,
 	};
 	const sh_do doing = g_sc.hero.doing;
 	ds_gauge g;
@@ -375,7 +400,8 @@ static void try_header(app *a, const SDL_Rect *r)
 	ui_text_tabular(a->r, big, pct, gx, ui_line_y(UI_F_TITLE, top + l1), -1, UI_TEXT);
 	ui_fit_drawn(pct);   /* drawn in runs, its digits in cells, so said whole to the host's check */
 	ui_text(a->r, word, T(WORD[doing]), tx, ui_line_y(UI_F_MENU, top + l1 + l2), -1,
-	        doing == SH_DO_RUN || doing == SH_DO_JUMP || doing == SH_DO_LIE ? ui_col(theme()->accent_ink, 255) : UI_TEXT_SOFT);
+	        doing == SH_DO_RUN || doing == SH_DO_JUMP || doing == SH_DO_LIE || doing == SH_DO_CRAWL
+	        ? ui_col(theme()->accent_ink, 255) : UI_TEXT_SOFT);
 }
 
 /* ---- the panel ------------------------------------------------------------------ */
@@ -596,6 +622,11 @@ static void try_it(app *a, sc_page *p)
 		read_sticks();
 		try_walk(g_sc.now - was);
 		was = g_sc.now;
+#ifdef ZYPEROS_DESK
+		/* for a desk walk: Try It up, the cursor what the hero is doing
+		 * (his sh_mode), with no words for it */
+		desk_note_focus(T(S_STICKS_TRY_HEADING), (int)g_sc.hero.mode, "");
+#endif
 		if (!panel_frame(a, lv, &k)) continue;
 		tick_theme(a);
 		draw(a, p, k);
@@ -678,6 +709,51 @@ uint32_t stickcal_shot_run(stickcal_run *r, int stage, int left[2], int right[2]
 	return t;
 }
 
+/* The left stick held at (x, y), 16 ms a step from `t`, until the hero is
+ * in `mode` `at` ms (or `ms` have gone, when `mode` is SH_PLAY); the stick
+ * stays there for the shot's readout. The clock it ends at. */
+static uint32_t egg_push(float x, float y, sh_mode mode, unsigned at, unsigned ms, uint32_t t)
+{
+	const uint32_t end = t + ms;
+
+	g_sc.raw[0][0] = (int)lroundf(x * STICKCAL_FULL);
+	g_sc.raw[0][1] = (int)lroundf(y * STICKCAL_FULL);
+	while (t < end || mode != SH_PLAY) {
+		sh_step(&g_sc.hero, 0, x, y, 16, t += 16);
+		if (mode != SH_PLAY && g_sc.hero.mode == mode && g_sc.hero.mode_ms >= at) break;
+		if (t > end + 60000u) break;   /* never: a script that misses its mode */
+	}
+	return t;
+}
+
+/* Try It's hero partway through his secret (shot_stickcal_egg), the left
+ * stick as the script leaves it: the clock the shot is at */
+static uint32_t egg_shot(int pose)
+{
+	uint32_t t = 0;
+
+	sh_begin(&g_sc.hero);
+	g_sc.try_stick = 0;
+	g_sc.raw[1][0] = g_sc.raw[1][1] = 0;
+	if (pose <= 3) {
+		/* down until he is curled up asleep, let go: his z's and breath */
+		t = egg_push(0.0f, 1.0f, SH_SLEEP, DS_MS_ZYPER_DOZE, 0, t);
+		t = egg_push(0.0f, 0.0f, SH_PLAY, 0, 1700, t);
+		/* right wakes him: in the bow with his yawn, then his hind legs */
+		if (pose == 2) t = egg_push(1.0f, 0.0f, SH_WAKE, DS_MS_ZYPER_STRETCH * 30 / 100, 0, t);
+		if (pose == 3) t = egg_push(1.0f, 0.0f, SH_WAKE, DS_MS_ZYPER_STRETCH * 70 / 100, 0, t);
+		return t;
+	}
+	/* up until he stands in his cape, flies, is away */
+	t = egg_push(0.0f, -1.0f, SH_CAPE, DS_MS_MOVE + DS_MS_HOLD_CAPE / 2, 0, t);
+	if (pose == 5) t = egg_push(0.0f, -1.0f, SH_FLY, DS_MS_ZYPER_FLY * 3 / 10, 0, t);
+	if (pose >= 6) {
+		t = egg_push(0.0f, -1.0f, SH_AWAY, 0, 0, t);
+		t = egg_push(0.0f, 0.0f, SH_BACK, DS_MS_ZYPER_RETURN * 6 / 10, 0, t);
+	}
+	return t;
+}
+
 void stickcal_shot(app *a, const menu_style *over, int stage, bool kept)
 {
 	sc_page p;
@@ -707,7 +783,9 @@ void stickcal_shot(app *a, const menu_style *over, int stage, bool kept)
 			g_sc.try_stick = s;
 		}
 		/* The hero as that push has him: at a jump's top, or 0.6 s in */
-		{
+		if (shot_stickcal_egg > 0) {
+			g_sc.now = egg_shot(shot_stickcal_egg);
+		} else {
 			const int s = g_sc.try_stick;
 			float x, y;
 			uint32_t t;

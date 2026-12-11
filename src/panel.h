@@ -645,6 +645,9 @@ const snap_names *snap_names_for(const char *roms, const char *folder, const cha
  * is defined ---- */
 #define HEAT_HEAD T(S_HEAT_HEAD)
 #define HEAT_BODY T(S_HEAT_SLOWING)
+/* "Battery almost empty" over a port (DESIGN.md 11.78) */
+#define BATTSAVE_HEAD T(S_BATTSAVE_HEAD)
+#define BATTSAVE_BODY T(S_BATTSAVE_BODY)
 extern unsigned t_back0;
 extern long g_sync_game;
 extern bool g_sync_flush;
@@ -684,19 +687,18 @@ bool xs_before_game(app *a);
  * is defined ---- */
 #define AUTO_OFF_COUNT ((int)(sizeof AUTO_OFF / sizeof AUTO_OFF[0]))
 #define CHARGE_LIMITS_COUNT ((int)(sizeof CHARGE_LIMITS / sizeof CHARGE_LIMITS[0]))
-/* MENU > Battery Icon: the corner's battery as the mark alone ("bars", the
- * default), with its charge written beside it ("percentage"), since
- * 2026-11-05, or with the time left written there ("time"), since
- * 2026-11-07. Read with the clock's setting; draw_topbar writes the text.
- * The time left is the estimate in src/battery_eta.h off the cable and the
- * time to full (or to the charge limit) on it, from the gauge's charge and
- * current at the first read. Where there is none yet but one is coming it
- * writes three dots filling in turn (2026-11-08, from a first try on the Pixel
- * 2 that kept the percentage for minutes); held at the charge limit, "On
- * hold"; full on the cable, "Charged"; and where none can come - a gauge
- * that cannot say its current on the cable - the percentage, so the corner
- * is never empty. */
-enum { BATT_BARS, BATT_PCT, BATT_TIME, BATT_MODES };
+/* MENU > Battery Icon: the corner's battery as the mark alone ("bars"),
+ * with its charge inside the mark ("percentage", the default on a new card
+ * since 2026-12-11; beside it from 2026-11-05 until then), with the time
+ * left written left of the mark ("time", since 2026-11-07), or the charge in
+ * the mark and the time left beside it ("both", 2026-12-11). Read with the
+ * clock's setting; draw_topbar and src/topbar.c draw them. The time left is
+ * the estimate in src/battery_eta.h off the cable and the time to full (or
+ * to the charge limit) on it, from the gauge's charge and current at the
+ * first read: "2h 15m"; held at the charge limit, "On hold"; full on the
+ * cable, "Charged"; and nothing while there is none yet or none can come, as
+ * the battery says the rest. */
+enum { BATT_BARS, BATT_PCT, BATT_TIME, BATT_BOTH, BATT_MODES };
 /* The system menu's context. It holds the app rather than a copy of what was
  * on screen when it opened, so `a->screen` and `a->sys_cursor` are read live
  * exactly as the hand-written loop read them. Neither can change while the

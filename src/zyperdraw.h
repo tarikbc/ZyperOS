@@ -30,9 +30,23 @@ void draw_zyper(SDL_Renderer *r, float cx, float cy, float h,
 /* His shadow, on Beard only, drawn before him */
 void zyper_shadow_draw(SDL_Renderer *r, float cx, float cy, float h,
                        float tilt, float k);
-/* His whole body from the side, Try It's hero */
+/* His whole body from the side, Try It's hero, his feet on `ground` about
+ * `cx`, and what he has besides his pose (NULL for none): his cape's colors
+ * (the accent, src/zyper.h's ZY_CAPE), where he is off his place as he flies
+ * (by whole cells; his shadow stays on the ground), and his z's asleep */
+typedef struct {
+	uint32_t cape, cape_in;   /* 0xRRGGBB */
+	float    sx, lift;        /* units: along the screen, and up off the ground */
+	float    zees;            /* how much his z's show, 0 to 1 */
+	uint32_t zees_t;          /* ...ms since they began (zy_zee_at) */
+} zy_body_extra;
 void draw_zyper_body(SDL_Renderer *r, const zy_body_pose *p, int face, float cx, float ground,
-                     float shadow, uint32_t now);
+                     float shadow, uint32_t now, const zy_body_extra *x);
+/* His z's asleep (zy_zee), over a head `h` tall about (cx, cy) as
+ * draw_zyper_pose draws it, on its cells: from the cell nearest (ax, ay)
+ * up and to the right, `t` ms after they began, `alpha` of them */
+void draw_zyper_zees(SDL_Renderer *r, float cx, float cy, float h, float ax, float ay, uint32_t t,
+                     float alpha);
 /* His frames, his shadows and his body's texture let go, before the
  * renderer goes */
 void zyper_textures_free(void);

@@ -14,6 +14,14 @@
 # secret, which only a tag's build reads; the signatures are checked against
 # the public key in tauri.conf.json before anything is uploaded.
 #
+# The Android app (android/) is built here too, at the same version, as
+# ZyperOS-Installer-<version>-Android.apk: signed with the project's key from
+# the ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS
+# and ANDROID_KEY_PASSWORD secrets, which only a tag's build reads, and
+# checked against that key and the version before anything is uploaded
+# (android/README.md, "Releases and signing"). Android installs an update of
+# an app only when it is signed with the same key, so the key never changes.
+#
 # A pull request that changes this file builds the apps the same way, signs
 # them with a throwaway key made in the run, and stops before the release, to
 # try it.
@@ -24,9 +32,10 @@
 # Its installer offers that kit and nothing else (installer/src-tauri/src/
 # release.rs).
 #
-# dtolnay/rust-toolchain is a third-party action and runs with the job's
-# token, so it is pinned to a commit of its stable branch, not to the branch
-# name: a moved branch cannot change what runs here. Move the SHA on purpose.
+# dtolnay/rust-toolchain and gradle/actions are third-party actions and run
+# with the job's token, so each is pinned to a commit (rust-toolchain's of its
+# stable branch), not to a branch or a tag name: a moved one cannot change
+# what runs here. Move the SHA on purpose.
 name: Release
 
 on:
@@ -250,8 +259,89 @@ jobs:
           name: installer-linux
           path: dist/*
 
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      # The wrapper jar against Gradle's own checksums, before it runs
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+      # Signed like a release's, with a key that is thrown away after the run
+      - name: A throwaway signing key, for a pull request
+        if: github.ref_type != 'tag'
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -storetype PKCS12 \
+            -alias throwaway -keyalg RSA -keysize 3072 -validity 1 \
+            -storepass throwaway -keypass throwaway -dname "CN=Throwaway" > /dev/null
+          {
+            echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PASSWORD=throwaway"
+            echo "ANDROID_KEY_ALIAS=throwaway"
+            echo "ANDROID_KEY_PASSWORD=throwaway"
+          } >> "$GITHUB_ENV"
+      - name: The project's signing key, for a tag
+        if: github.ref_type == 'tag'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "no ANDROID_KEYSTORE_BASE64: set the Android signing secrets (android/README.md, Releases and signing)" >&2; exit 1; }
+          ( umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks" )
+          echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Unit tests, and the APK signed
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEYSTORE_PASSWORD || env.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEY_ALIAS || env.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEY_PASSWORD || env.ANDROID_KEY_PASSWORD }}
+        run: |
+          for v in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            eval "test -n \"\$$v\"" || { echo "no $v: set the Android signing secrets (android/README.md, Releases and signing)" >&2; exit 1; }
+          done
+          # The unit tests android.yml runs for a pull request: the Android Gradle Plugin makes
+          # them for the tested build type only, debug, and they run the same code R8 then
+          # shrinks into the release
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+      # What a phone will check an update against: the key it was signed
+      # with. A secret holding another key, or an APK at another version,
+      # stops the release here, before anything is uploaded
+      - name: The APK is signed with that key, at this version
+        env:
+          V: ${{ needs.version.outputs.version }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEYSTORE_PASSWORD || env.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEY_ALIAS || env.ANDROID_KEY_ALIAS }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          apk=app/build/outputs/apk/release/app-release.apk
+          test -s "$apk" || { echo "no signed $apk" >&2; exit 1; }
+          want=$(keytool -exportcert -keystore "$ANDROID_KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" | sha256sum | cut -d' ' -f1)
+          got=$("$BT/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          echo "signed by $got"
+          test -n "$want" && test "$got" = "$want" || { echo "the APK isn't signed with the keystore's key ($want)" >&2; exit 1; }
+          "$BT/aapt2" dump badging "$apk" | grep -q "versionName='$V'" || { echo "the APK's version isn't $V" >&2; exit 1; }
+          rm -f "$ANDROID_KEYSTORE"
+      - name: Name
+        env:
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk "../dist/ZyperOS-Installer-$V-Android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-android
+          path: dist/*
+
   publish:
-    needs: [version, macos, windows, linux]
+    needs: [version, macos, windows, linux, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -267,14 +357,14 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: The four installer files, and the updates' files
+      - name: The five installer files, and the updates' files
         run: |
           cd dist
           # A kit has no .rpm (the Linux job says why)
           rpm="ZyperOS-Installer-$V-x86_64.rpm"
           case $V in *-*) rpm= ;; esac
           for f in "ZyperOS-Installer-$V-macOS.zip" "ZyperOS-Installer-$V-Windows.exe" \
-                   "ZyperOS-Installer-$V-amd64.deb" $rpm \
+                   "ZyperOS-Installer-$V-amd64.deb" $rpm "ZyperOS-Installer-$V-Android.apk" \
                    "ZyperOS-Installer-$V-macOS-update.tar.gz" "ZyperOS-Installer-$V-macOS-update.tar.gz.sig" \
                    "ZyperOS-Installer-$V-Windows.exe.sig"; do
             test -s "$f" || { echo "missing $f" >&2; exit 1; }

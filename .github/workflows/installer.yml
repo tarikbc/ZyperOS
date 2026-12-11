@@ -13,6 +13,8 @@ on:
   pull_request:
     paths:
       - installer/**
+      # The installers' shared data, which the tests hold to the tables
+      - android/app/src/main/assets/installer-data.json
       - .github/workflows/installer.yml
   workflow_dispatch:
 

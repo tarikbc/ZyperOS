@@ -1900,13 +1900,17 @@ void song_watch(void)
 	redraw_now();
 }
 
-/* The pop-up at `now`: DESIGN.md 11.7's notice slab, **surface** at 85% with
- * **radius.panel**, Zyper where an achievement's badge is, and beside him
- * where the song is from in **meta** **text-dim** over the song in **label**
- * **text**, a name too wide for the panel scrolling. Centered, its top
- * SONG_TOP, sliding down into place as it fades in. Every frame while it is
- * up: Zyper moves the whole time. */
-void song_popup_draw(app *a, unsigned now)
+/* Zyper's slab at `now`, `k` of the way in and `rise` above its place: the
+ * song pop-up's and the library's (zyper_slab_draw's callers). `head` in
+ * **meta** **text-dim** over `body` in **label** **text**. A song's name
+ * wider than the panel's room scrolls, `phase` ms into its slide; `own`
+ * words, ZyperOS's and never a name, are drawn whole, and one too long
+ * overflows the slab, which the host's shots say (check-i18n-shots), as no
+ * word of the interface may slide or be cut (DESIGN.md 12). `count` draws
+ * the head's digits each as wide as the widest (ui_text_tabular), for a
+ * number that changes while it is up. */
+static void zyper_slab_draw(app *a, const char *head, const char *body, bool own, bool count,
+                            float k, float rise, zr_rig *rig, unsigned phase, unsigned now)
 {
 	const ds_theme *t = theme();
 	TTF_Font *fh = ui_font(UI_F_META), *fb = ui_font(UI_F_LABEL);
@@ -1916,13 +1920,13 @@ void song_popup_draw(app *a, unsigned now)
 	          zw = look_zyper_off() ? -padx : song_zyper_w();
 	const int l1 = ui_font_line(UI_F_META), l2 = ui_font_line(UI_F_LABEL);
 	int tw, bw, hw, h, w, x, y, tx;
-	float k, rise, zcx, zcy;
+	float zcx, zcy;
 	zr_pose p;
 
-	if (!fb || !songpop_at(&g_songpop, now, &k, &rise)) return;
+	if (!fb) return;
 	if (!fh) fh = fb;
-	hw = ui_text_width(fh, g_songpop.head);
-	bw = ui_text_width(fb, g_songpop.body);
+	hw = count ? ui_text_tabular_width(fh, head) : ui_text_width(fh, head);
+	bw = ui_text_width(fb, body);
 	tw = hw > bw ? hw : bw;
 	if (tw > song_text_w()) tw = song_text_w();
 	/* The notice's two lines, and the quarter of the body's descender room
@@ -1934,31 +1938,125 @@ void song_popup_draw(app *a, unsigned now)
 	tx = x + padx + zw + padx;
 
 	/* Lifted as a menu panel is (**elevation.panel**): over the shelf, not
-	 * over a game as the notice is, it is a layer laid on what it covers */
+	 * over a game as the notice is, it is a layer laid on what it covers,
+	 * a games shelf's heading too, which is another layer's to the host's
+	 * fit check, as under a scrim */
+	ui_fit_frame();
 	ui_lift_k(a->r, &(SDL_Rect){ x, y, w, h }, CFG_NO_COLOR, UI_LIFT_PANEL, k);
 	ui_round_rect(a->r, &(SDL_Rect){ x, y, w, h }, DS_RADIUS_PANEL,
 	              ui_col(t->surface, (Uint8)(217 * k + 0.5f)));
 	/* The small line is a game's or an artist's name: as long as the song's
 	 * at most, and scrolled like it past that */
-	ui_text_marquee(a->r, fh, g_songpop.head, tx, ui_line_y(UI_F_META, y + pady),
-	                tw, now - g_songpop.changed_at, ui_fade(ui_col(t->text_dim, 255), k));
-	ui_text_marquee(a->r, fb, g_songpop.body, tx, ui_line_y(UI_F_LABEL, y + pady + l1),
-	                tw, now - g_songpop.changed_at, ui_fade(ui_col(t->text, 255), k));
+	if (own) {
+		if (count) {
+			ui_text_tabular(a->r, fh, head, tx, ui_line_y(UI_F_META, y + pady), -1,
+			                ui_fade(ui_col(t->text_dim, 255), k));
+			/* drawn a digit at a time, so said whole to the host's check */
+			ui_fit_drawn(head);
+		} else
+			ui_text(a->r, fh, head, tx, ui_line_y(UI_F_META, y + pady), -1,
+			        ui_fade(ui_col(t->text_dim, 255), k));
+		ui_text(a->r, fb, body, tx, ui_line_y(UI_F_LABEL, y + pady + l1), -1,
+		        ui_fade(ui_col(t->text, 255), k));
+	} else {
+		ui_text_marquee(a->r, fh, head, tx, ui_line_y(UI_F_META, y + pady),
+		                tw, phase, ui_fade(ui_col(t->text_dim, 255), k));
+		ui_text_marquee(a->r, fb, body, tx, ui_line_y(UI_F_LABEL, y + pady + l1),
+		                tw, phase, ui_fade(ui_col(t->text, 255), k));
+	}
 
 	/* Zyper standing in the slab's middle at its left, his shadow first on
 	 * Beard; his hop takes him up over its edge */
 	zcx = x + padx + zw / 2.0f;
 	zcy = y + h / 2.0f;
-	zr_tick(&g_songpop_zyper, now);
-	p = zr_pose_at(&g_songpop_zyper, now);
+	zr_tick(rig, now);
+	p = zr_pose_at(rig, now);
 	if (!look_zyper_off()) {
 		SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
 		zyper_shadow_draw(a->r, zcx, zcy, SONG_ZYPER_H, p.tilt, k);
 		draw_zyper_pose(a->r, zcx, zcy, SONG_ZYPER_H, &p, 0.0f,
 		                (Uint8)(255 * k + 0.5f));
 	}
-	g_songpop_drawn = now;
+	/* Every frame while it is up: Zyper moves the whole time */
 	redraw_now();
+}
+
+/* The pop-up at `now`: DESIGN.md 11.7's notice slab, **surface** at 85% with
+ * **radius.panel**, Zyper where an achievement's badge is, and beside him
+ * where the song is from in **meta** **text-dim** over the song in **label**
+ * **text**, a name too wide for the panel scrolling. Centered, its top
+ * SONG_TOP, sliding down into place as it fades in. Every frame while it is
+ * up: Zyper moves the whole time. */
+void song_popup_draw(app *a, unsigned now)
+{
+	float k, rise;
+
+	if (!ui_font(UI_F_LABEL) || !songpop_at(&g_songpop, now, &k, &rise)) return;
+	zyper_slab_draw(a, g_songpop.head, g_songpop.body, false, false, k, rise, &g_songpop_zyper,
+	                now - g_songpop.changed_at, now);
+	g_songpop_drawn = now;
+}
+
+/* ---------- the library's pop-up (DESIGN.md 11.79, src/libpop.h) ---------- */
+
+/* Zyper saying the start's read of the card again: on the song pop-up's
+ * slab and in its place, never over a menu, a game or MP4's screens. One
+ * slab at a time: while the song's is up it has the place, and the
+ * library's comes in again once it has gone, as it does after another
+ * screen had the display (SONG_GAP_MS). He hops as it comes up and as its
+ * end is said, and breathes and blinks between. */
+libpop   g_libpop;
+static zr_rig   g_libpop_zyper;
+static unsigned g_libpop_drawn;      /* when render last drew it */
+static unsigned g_libpop_serial;     /* g_libpop.serial Zyper last hopped for */
+/* What the frame drew of it, for focus_ok and desk mode's state */
+static bool     g_libpop_up;
+static char     g_libpop_head[128], g_libpop_body[160];
+
+bool libpop_drawn(void)
+{
+	return g_libpop_up;
+}
+
+void libpop_shot(app *a, unsigned up_at, unsigned now)
+{
+	zr_init(&g_libpop_zyper, up_at, 1);
+	zr_works(&g_libpop_zyper, up_at);
+	g_libpop_serial = g_libpop.serial;
+	g_libpop_drawn = now;
+	libpop_draw(a, now);
+}
+
+void libpop_draw(app *a, unsigned now)
+{
+	libpop_show what;
+	float k, rise;
+
+	g_libpop_up = false;
+	if (!g_libpop.on) return;
+	redraw_at(libpop_due(&g_libpop));
+	/* The song's pop-up has the place while it is up */
+	if (g_songpop.on) return;
+	if (g_libpop_drawn && now - g_libpop_drawn > SONG_GAP_MS) libpop_again(&g_libpop, now);
+	what = libpop_at(&g_libpop, now, &k, &rise);
+	if (what == LIBPOP_NONE) {
+		g_libpop_drawn = 0;
+		return;
+	}
+	libpop_words(&g_libpop, what, g_libpop_head, sizeof g_libpop_head, g_libpop_body, sizeof g_libpop_body);
+	if (g_libpop.serial != g_libpop_serial) {
+		if (!g_libpop_drawn) zr_init(&g_libpop_zyper, now, now ^ 0x4c4942u);
+		zr_works(&g_libpop_zyper, now);
+		g_libpop_serial = g_libpop.serial;
+		/* What it said, as drawn: the way to see on a card nobody here can
+		 * look at when it came and what it told the player */
+		fprintf(stderr, "library: said %s / %s, %u ms into the read\n", g_libpop_head, g_libpop_body,
+		        now - g_libpop.began);
+	}
+	zyper_slab_draw(a, g_libpop_head, g_libpop_body, true, what == LIBPOP_READING, k, rise,
+	                &g_libpop_zyper, now - g_libpop.shown_at, now);
+	g_libpop_drawn = now;
+	g_libpop_up = true;
 }
 
 /* ---------- "Getting hot" on the home ------------------------------------ */
@@ -2209,7 +2307,7 @@ void song_keys(app *a)
 bool focus_ok(const app *a)
 {
 	return a->screen == SCREEN_SYSTEMS && a->sys.count > 0 && !no_games(a) &&
-	       !g_songpop.on && !g_heatpop.on && plat_osd_until() == UINT32_MAX &&
+	       !g_songpop.on && !g_libpop_up && !g_heatpop.on && plat_osd_until() == UINT32_MAX &&
 	       /* the replug message: a focus frame drew the sprite over it
 	        * (2026-11-10, on the device) */
 	       !replug_shown() &&
@@ -2273,6 +2371,7 @@ void render(app *a)
 	if (panel_leave_draw(a, 0)) redraw_now();
 	/* Under the volume bar, which comes first where they meet */
 	song_popup_draw(a, plat_now_ms());
+	libpop_draw(a, plat_now_ms());
 	heatpop_draw(a, plat_now_ms());
 	/* The pop-up pill (src/ds/pop.h): the second card's news */
 	ds_pop_draw(a->r, plat_now_ms());
@@ -2287,6 +2386,11 @@ void render(app *a)
 	/* tools/desk's `state`: the song's pop-up, as drawn (song_popup_draw
 	 * puts it out once it has faded), and where the shelf's cursor is */
 	desk_note_songpop(g_songpop.on);
+	/* ...the library's, as drawn, and how far into the read; and the
+	 * home's row making room for the systems that came (home_arrive) */
+	desk_note_libpop(g_libpop_up, (unsigned)(plat_now_ms() - g_libpop.began), g_libpop_head,
+	                 g_libpop_body);
+	desk_note_arrival(a->home.arrivals, a->home.came);
 	if (a->sys.count > 0) {
 		sysview *v = &a->view[a->sys_cursor];
 		bool games = a->screen == SCREEN_GAMES;

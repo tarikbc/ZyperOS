@@ -1,0 +1,61 @@
+package com.zyperos.installer.core;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * The lines a card's boot partition gets for the handheld and the board picked, put in the image's
+ * boot partition on its way to the card, then read back from it, as the desktop installer's
+ * r36s.rs and carried.rs do. Each refuses, with nothing written, an image that has nothing for
+ * what was picked: an image older than the board or the handheld.
+ */
+public final class BootLines {
+    private BootLines() {
+    }
+
+    private static String text(byte[] b) {
+        return b == null ? null : new String(b, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * r36s-boot.txt for {@code board} (one that writes: a panel or a clone board, and the handheld
+     * it names or none), refused when the image has no overlay for it or no r36s-boot.txt
+     */
+    public static void board(BootFat fat, InstallerData.R36s r, InstallerData.Board board) throws IOException {
+        String value = board.value();
+        if (value == null || !r.known(value) || (board.handheld != null && !r.handhelds.contains(board.handheld))) {
+            throw new CoreException(CoreException.Kind.NO_OVERLAY, board.id);
+        }
+        String text = text(fat.read(r.bootTxt));
+        if (text == null) throw new CoreException(CoreException.Kind.IMAGE, "its boot partition has no " + r.bootTxt);
+        String overlay = R36sBoot.overlayOf(r, value);
+        if (fat.read(overlay) == null) throw new CoreException(CoreException.Kind.NO_OVERLAY, overlay);
+        fat.put("", r.bootTxt, R36sBoot.forBoard(r, text, board).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Whether r36s-boot.txt reads back with {@code board}'s lines */
+    public static void checkBoard(BootFat fat, InstallerData.R36s r, InstallerData.Board board) throws IOException {
+        String text = text(fat.read(r.bootTxt));
+        String value = board.value();
+        String picked = text == null ? null
+                : r.clones.contains(value) ? R36sBoot.cloneIn(text) : R36sBoot.panelIn(text);
+        String named = text == null ? null : R36sBoot.handheldIn(text);
+        boolean sameHandheld = board.handheld == null ? named == null : board.handheld.equals(named);
+        if (!value.equals(picked) || !sameHandheld) throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
+    }
+
+    /**
+     * The file naming handheld {@code id}, which another's image carries (the Brick Pro on the
+     * Brick's), refused when the image has no device tree for it: an image from before it, whose
+     * card would boot the other's tree
+     */
+    public static void carried(BootFat fat, InstallerData.Carried c, String id) throws IOException {
+        if (fat.read(c.treeOf(id)) == null) throw new CoreException(CoreException.Kind.OLDER, c.treeOf(id));
+        fat.put("", c.bootTxt, c.text(id).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Whether the file reads back naming {@code id} */
+    public static void checkCarried(BootFat fat, InstallerData.Carried c, String id) throws IOException {
+        if (!c.text(id).equals(text(fat.read(c.bootTxt)))) throw new CoreException(CoreException.Kind.READ_BACK, c.bootTxt);
+    }
+}

@@ -90,6 +90,16 @@ void lib_folder_choose(const char *root, const char *log, const char *shown,
                        const char *exts, const roms_dirs *d,
                        char *folder, size_t fn, game_list *out, roms_unread *unread)
 {
+	lib_folder_choose_seen(root, log, shown, tag, home, es, exts, d, folder, fn, out, unread,
+	                       NULL, NULL);
+}
+
+void lib_folder_choose_seen(const char *root, const char *log, const char *shown,
+                            const char *tag, const char *home, const char *es,
+                            const char *exts, const roms_dirs *d,
+                            char *folder, size_t fn, game_list *out, roms_unread *unread,
+                            lib_seen_fn seen, void *ctx)
+{
 	system_cfg one;
 	const char *there[ES_PICK_MAX];
 	game_list lists[ES_PICK_MAX];
@@ -103,14 +113,14 @@ void lib_folder_choose(const char *root, const char *log, const char *shown,
 
 		if (on_card && strcasecmp(on_card, home)) there[n++] = on_card;
 	}
-	lib_scan_listing(root, home, exts, out);
+	lib_scan_listing_seen(root, home, exts, out, seen, ctx);
 	if (unread && lib_read_fault(out->err)) roms_unread_add(unread, home);
 	snprintf(folder, fn, "%s", home);
 	if (n == 0) return;
 	home_games = out->count;
 	memset(lists, 0, sizeof lists);
 	for (k = 0; k < n; k++) {
-		lib_scan_listing(root, there[k], exts, &lists[k]);
+		lib_scan_listing_seen(root, there[k], exts, &lists[k], seen, ctx);
 		if (unread && lib_read_fault(lists[k].err)) roms_unread_add(unread, there[k]);
 		games[k] = lists[k].count;
 	}

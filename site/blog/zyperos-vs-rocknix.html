@@ -4,7 +4,7 @@ summary: ROCKNIX's 120 systems and updates over the air, beside ZyperOS's first-
 crumb: ZyperOS vs ROCKNIX
 topic: compare
 published: 2026-11-07
-updated: 2026-12-09
+updated: 2026-12-11
 image: shelf
 image_alt: A system's games as a row of covers on the ZyperOS shelf
 related: best-custom-firmware-gkd-pixel-2, zyperos-vs-rogue-os, install-custom-firmware-gkd-pixel-2
@@ -62,7 +62,7 @@ weight: 20
 <p>ROCKNIX's RK3326 builds include DraStic, the default for the DS in its RK3326 list, along with melonDS, DeSmuME, SkyEmu and DSperate, and they include PortMaster. ZyperOS ships DSperate with three screen layouts, a d-pad stylus and a language you pick for each game. ZyperOS installs PortMaster from its Ports shelf with one press, over Wi-Fi, from PortMaster's own releases, and PortMaster updates itself after that; ZyperOS's in-game menu opens over every port. See <a href="/blog/nintendo-ds-gkd-pixel-2/">the DS guide</a> and <a href="/blog/portmaster-gkd-pixel-2/">the PortMaster guide</a>.</p>
 
 <h2>Wi-Fi and Bluetooth</h2>
-<p>The Pixel 2 has no radio of its own, so both need a USB adapter for Wi-Fi. ROCKNIX's RK3326 kernel builds many USB Wi-Fi drivers, Realtek's newer rtw88 and rtw89 among them, though it publishes no list of adapters tested on the Pixel 2. It also builds the driver for USB Bluetooth dongles, and its README lists Bluetooth audio and controllers; no source I read says a dongle was tried on the Pixel 2. ZyperOS's kernel has fewer Wi-Fi drivers: the RTL8188EU family, tested with the TP-Link TL-WN725N, the other chips the kernel's rtl8xxxu drives, and rtw88's 8822BU and 8821CU. ZyperOS 1.1.0 has no Bluetooth on the Pixel 2, but an Android phone's USB tethering gives the Pixel 2 the phone's internet with no adapter at all. <a href="/blog/gkd-pixel-2-wifi-adapter/">The Wi-Fi guide</a> has the details.</p>
+<p>The Pixel 2 has no radio of its own, so both need a USB adapter for Wi-Fi. ROCKNIX's RK3326 kernel builds many USB Wi-Fi drivers, Realtek's newer rtw88 and rtw89 among them, though it publishes no list of adapters tested on the Pixel 2. It also builds the driver for USB Bluetooth dongles, and its README lists Bluetooth audio and controllers; no source I read says a dongle was tried on the Pixel 2. ZyperOS's kernel has fewer Wi-Fi drivers: the RTL8188EU family, tested with the TP-Link TL-WN725N, the other chips the kernel's rtl8xxxu drives, rtw88's USB chips (8822BU, 8821CU, 8821AU, 8812AU, 8814AU, 8822CU and 8723DU), MediaTek's MT7601U, MT7610U and MT7612U, and Ralink's rt2800usb chips. ZyperOS 1.1.0 has no Bluetooth on the Pixel 2, but an Android phone's USB tethering gives the Pixel 2 the phone's internet with no adapter at all. <a href="/blog/gkd-pixel-2-wifi-adapter/">The Wi-Fi guide</a> has the details.</p>
 
 <h2>Battery</h2>
 <p>ROCKNIX's Pixel 2 settings turn on a battery script for its side lights: a red light at 10% or less, one to four green lights for the level, and a blinking light while charging. It powers the handheld off when the measured voltage stays at or under 3.4 V. ZyperOS's side lights show the battery too, plus volume, finished transfers and achievements, each on or off. It adds a charge limit, a charging screen while off, a warning before it gets hot, and a battery health in <strong>MENU &gt; About</strong> that it measures after a full charge. <a href="/blog/gkd-pixel-2-battery-charge-limit/">The battery guide</a> shows them.</p>

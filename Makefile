@@ -6,7 +6,8 @@
 # docs/building.md says how to work on a device.
 
 .PHONY: all clean native desk desk-brick desk-r36s desk-g350 handhelds px2-payload vendor boot system-art check yuvtarget \
-        landbench design sounds strings cjk-font tour-previews check-prep release check-site-devices building-doc
+        landbench design sounds strings cjk-font tour-previews check-prep release check-site-devices building-doc \
+        installer-data
 
 all: check
 
@@ -118,6 +119,17 @@ check-menu-tap:
 		python3 diatom/test/menutap.py diatom/build/menutap; \
 	else \
 		echo "check-menu-tap: skipped, no SDL2"; \
+	fi
+
+# The MENU Button in a game (diatom/test/menubutton.py, RUN menu=): R3's press
+# MENU and never the game's, SELECT held a second MENU, against the stub at
+# 10 fps. Its own build folder, as check-menu-tap's. Skipped without SDL2.
+check-menu-button-game:
+	@if pkg-config --exists sdl2 2>/dev/null || command -v sdl2-config > /dev/null; then \
+		$(MAKE) --no-print-directory -C diatom $(NATIVE_J) BUILD=build/menubutton all stub && \
+		python3 diatom/test/menubutton.py diatom/build/menubutton; \
+	else \
+		echo "check-menu-button-game: skipped, no SDL2"; \
 	fi
 
 # zyperos.com's blog (mk/blog.py): the whole site built in a scratch folder as
@@ -773,6 +785,13 @@ build-native/battempty-check: tools/battempty-check.c src/battempty.c src/battem
 check-charging: build-native/charging-check
 	@./build-native/charging-check
 
+# The charging screen's z's are Zyper's pixel z's (tools/charging-zees-check.py):
+# the real launcher's shot as the Brick, its panel the screen's pixels, in
+# both themes, the first z whole: the beard's white on his head's cells with
+# his outline round it, and no letter z drawn
+check-charging-zees: native
+	@python3 tools/charging-zees-check.py
+
 build-native/charging-check: tools/charging-check.c src/charging.c src/charging.h src/design.h \
                             $(I18N_SRC) FORCE
 	@mkdir -p build-native
@@ -870,12 +889,12 @@ build-native/pkkeys-check: tools/pkkeys-check.c tools/pkkeys.c tools/pkkeys.h sr
                            tools/pkvpad.c tools/pkvpad.h \
                            src/dmodefit.c src/dmodefit.h src/rumble.c src/rumble.h \
                            tools/pkfeel.c tools/pkfeel.h src/uisound.c src/uisound.h \
-                           src/db.c src/db.h src/atomic.c $(I18N_SRC) FORCE
+                           src/db.c src/db.h src/atomic.c src/menubutton.c src/menubutton.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc -Idiatom/src -Idiatom/include \
 	      -o $@ tools/pkkeys-check.c tools/pkkeys.c tools/pkhot.c diatom/src/chord.c tools/pkkbd.c \
 	      tools/pkshot.c tools/pkvpad.c src/p8draw.c src/dmodefit.c src/audioout.c src/rumble.c src/db.c \
-	      tools/pkfeel.c src/uisound.c src/atomic.c src/menukeys.c src/hotkeys.c $(I18N_SRC) -lsqlite3 -lz -lm
+	      tools/pkfeel.c src/uisound.c src/atomic.c src/menukeys.c src/menubutton.c src/hotkeys.c $(I18N_SRC) -lsqlite3 -lz -lm
 
 # Which theme is on: MENU > Appearance's three settings, Auto's seven to seven
 # by the handheld's clock and the minute it may be late by, and the file the
@@ -1274,16 +1293,19 @@ build-native/zyperos-update: $(UPDATE_SRC) update/update.h FORCE
 # file only when the database cannot be read - against scratch databases that
 # are missing, empty, not databases or locked. SQLite, no SDL, no device.
 # MENU+START's chord (tools/zychord.h): a second's hold, either order, once
-# per hold, nothing for a tap of both; and MENU and START from each
-# handheld's input table
+# per hold, nothing for a tap of both; HOME's press, once a press, where a
+# handheld has it; and MENU, START and HOME from each handheld's input
+# table and each image's
 check-zyhome: build-native/zyhome-check
 	@./build-native/zyhome-check
 
+# Built with every handheld's profile and build (config/handhelds), so each
+# one that carries zyhome is held to its own input table
 build-native/zyhome-check: tools/zyhome-check.c tools/zychord.h src/device/devinput.h src/device/evcode.h \
-                           src/device/pixel2_input.h src/device/brick_input.h src/device/r36s_input.h \
-                           src/device/g350_input.h src/device/smartpro_input.h
+                           src/device/handhelds.h $(wildcard src/device/*_input.h) $(DEVICE_PROFILES) \
+                           $(DEVICE_BUILDS)
 	@mkdir -p build-native
-	@$(CC) -Wall -Wextra -Werror -std=gnu11 -o $@ tools/zyhome-check.c
+	@$(CC) -Wall -Wextra -Werror -std=gnu11 -Isrc -o $@ tools/zyhome-check.c $(DEVICE_PROFILES) $(DEVICE_BUILDS)
 
 # The launcher's canvas on a panel (src/canvasfit.h) as the launcher, its
 # copy onto the panel, Diatom and portkeys take it: each profile's canvas the
@@ -1649,7 +1671,7 @@ check-mdns: build-native/mdns-check
 check-cableid: build-native/cableid-check build-native/cableid
 	@./build-native/cableid-check build-native
 
-build-native/cableid-check: tools/cableid-check.c src/cableid.c src/cableid.h FORCE
+build-native/cableid-check: tools/cableid-check.c src/cableid.c src/cableid.h src/device/handhelds.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
 	      -o $@ tools/cableid-check.c src/cableid.c
@@ -1795,6 +1817,14 @@ check-storage-walk: native
 check-lstick-tab: native
 	@python3 tools/lstick-tab-check.py
 
+# Try It leaves the stick calibration as it was (tools/stickcal-try-check.py):
+# desk mode's dummy window as the R36S, MENU > System > Sticks measured from a
+# fresh card twice, the same way each time, then in Try It once with Zyper
+# asleep and flown off and back, once with the same pushes too short for it;
+# the gains the reader was given last and the reaches kept the same
+check-stickcal-try: native
+	@python3 tools/stickcal-try-check.py
+
 # A kind of download that needs an account (Videos, Names and Details,
 # Achievements) sends the player to MENU > Connections, the cursor on the
 # account's row (DESIGN.md 11.53): from MENU's Downloads, a console's and the
@@ -1814,11 +1844,17 @@ check-start-soc:
 # When the Pixel 2's USB port may be a host (plastron's usbrole, its
 # src/rule.c): the nine plugs of a Mac traced on 2026-11-10 never host, and a
 # DAC only on USB Accessory for its own plug; never with power in, a computer's
-# power or a failed reading. Host compiler only, no device.
+# power or a failed reading. And the gadget's link where usbrole is its one
+# owner (src/link.c, src/linkio.c), on a tree of its own with a clock of its
+# own. Host compiler only, no device.
 check-usbrole:
 	@mkdir -p build-native && cc -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O1 $(MEDIA_SAN) \
 		-o build-native/usbrole-rule-check plastron/buildroot/package/usbrole/tests/rule-check.c \
 		plastron/buildroot/package/usbrole/src/rule.c && build-native/usbrole-rule-check
+	@cc -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O1 $(MEDIA_SAN) \
+		-o build-native/usbrole-link-check plastron/buildroot/package/usbrole/tests/link-check.c \
+		plastron/buildroot/package/usbrole/src/link.c plastron/buildroot/package/usbrole/src/linkio.c -lpthread && \
+		build-native/usbrole-link-check
 
 # USB Device Connected, the launcher's half of usbrole (src/usbpower.h):
 # usbrole's state lines, a request written whole and never through a link,
@@ -1962,14 +1998,31 @@ check-inmodel: build-native/inmodel-check
 
 build-native/inmodel-check: tools/inmodel-check.c src/inengine.c src/inengine.h src/inmodel.h src/inbutton.h \
                             src/device/devinput.h src/device/profile.h src/stickpad.c src/tour.c src/tour.h \
-                            src/menukeys.c src/hotkeys.c tools/pkkeys.c tools/pkkeys.h \
+                            src/menukeys.c src/hotkeys.c tools/pkkeys.c tools/pkkeys.h src/menubutton.c src/menubutton.h \
                             $(wildcard src/device/*_input.h) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -D_GNU_SOURCE -O1 -g -Isrc \
 	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
 	      -o $@ tools/inmodel-check.c src/inengine.c src/stickpad.c src/tour.c src/powerhold.c src/zyperrig.c \
 	      src/config.c src/db.c src/atomic.c src/menukeys.c src/hotkeys.c src/profile.c src/thermal.c \
-	      src/ds/button.c src/canvas.c tools/pkkeys.c src/audioout.c src/rumble.c \
+	      src/ds/button.c src/canvas.c tools/pkkeys.c src/menubutton.c src/audioout.c src/rumble.c \
+	      $(I18N_SRC) $(DEVICE_PROFILES) $(DEVICE_BUILDS) -lsqlite3 -lm
+
+# The MENU Button (src/menubutton.h): every profile's choices, a stick's press
+# and SELECT held as MENU through the engine, MENU's glyph, one hold
+# everywhere. No SDL.
+check-menubutton: build-native/menubutton-check
+	@./build-native/menubutton-check
+
+build-native/menubutton-check: tools/menubutton-check.c src/menubutton.c src/menubutton.h src/inengine.c \
+                               src/inengine.h src/inmodel.h src/inbutton.h src/ds/button.c src/ds/button.h \
+                               src/device/devinput.h src/device/profile.h tools/zychord.h diatom/src/chord.h \
+                               $(wildcard src/device/*_input.h) $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -D_GNU_SOURCE -O1 -g -Isrc -Idiatom/src -Idiatom/include \
+	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
+	      -o $@ tools/menubutton-check.c src/menubutton.c src/inengine.c src/stickpad.c src/ds/button.c \
+	      src/config.c src/db.c src/atomic.c src/profile.c src/thermal.c src/canvas.c \
 	      $(I18N_SRC) $(DEVICE_PROFILES) $(DEVICE_BUILDS) -lsqlite3 -lm
 
 # The tutorial's steps (DESIGN.md 11.10): what each launcher button is to it
@@ -2167,15 +2220,16 @@ check-strings:
 check-i18n-shots:
 	@python3 tools/i18n-shots.py $(if $(CHECK_SHARD),--part $(CHECK_SHARD))
 
-# Border's two lists, a system's menu's and a game's, on both handhelds and in
-# both themes: each held by --expect-en to the same words in the same order,
-# each once (Blur where the device draws it), so the two say the same
+# Border's two lists, a system's menu's and a game's, on every handheld
+# (config/handhelds, i18n-shots' DEVICES) and in both themes: each held by
+# --expect-en to the same words in the same order, each once (Blur where the
+# device draws it), so the two say the same
 BORDER_LIST_SHOTS := $(foreach w,off blur handheld whole own,system-menu-border-list-$(w) gamemenu-border-list-$(w))
 check-border-lists:
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
 		$(MAKE) --no-print-directory native || exit 1; \
 		for t in light dark; do \
-			ZYPEROS_SHOTS_CACHE=0 python3 tools/i18n-shots.py --lang en --device pixel2 --device brick \
+			ZYPEROS_SHOTS_CACHE=0 python3 tools/i18n-shots.py --lang en \
 				--theme $$t $(BORDER_LIST_SHOTS) || exit 1; \
 		done; \
 	else echo "check-border-lists: skipped, no SDL2"; fi
@@ -2652,12 +2706,15 @@ build-native/devices-check: tools/devices-check.c src/profile.c src/canvas.c src
 	      -o $@ tools/devices-check.c src/profile.c src/thermal.c src/ds/button.c src/canvas.c $(DEVICE_PROFILES) $(DEVICE_BUILDS)
 
 # Every device file compiled, the Linux halves the Mac's build never sees (CI
-# job "devices", .github/workflows/check.yml): the launcher's device files
-# (the Smart Pro's are the Brick's platform layer with its own folder) with
-# each one's sticks' reader (ZYDEV_STICKS: src/device/<it>_sticks.c),
-# src/profile.c with each device's profile and model, the Smart Pro's pads
-# reader, Diatom's two ports, and portkeys whole (check-portkeys-flow
-# compiles its reader and loop alone). Syntax
+# job "devices", .github/workflows/check.yml), for every handheld in
+# config/handhelds from its config/device/<id>.mk: the launcher's device
+# files (the Smart Pro's are the Brick's platform layer with its own folder)
+# with each one's sticks' reader (ZYDEV_STICKS: src/device/<it>_sticks.c),
+# src/profile.c with each device's profile and model, each platform layer's
+# test kit (src/device/<backend>_kit.c, where it has one), the pads reader
+# of each handheld that carries sppad, each Diatom port with the files its
+# port/<port>.mk names (diatom's port-syntax), and portkeys whole
+# (check-portkeys-flow compiles its reader and loop alone). Syntax
 # only, so it needs the headers and no device. Elsewhere it says it skipped,
 # so it is not in CHECKS (a Mac's make check would only ever skip it), and CI
 # gives it a job of its own.
@@ -2679,22 +2736,22 @@ check-device-compile:
 			src/device/td_model.c $$(ls src/device/$${d}_model.c 2>/dev/null) \
 			$$(for x in $$c; do echo src/device/$${x}_profile.c; ls src/device/$${x}_model.c 2>/dev/null; done); \
 	done; \
-	D="-Idiatom/include -Idiatom/src -Idiatom/vendor/rcheevos/include -Idiatom/vendor/lz4"; \
-	echo "  diatom: port/brick.c"; \
-	$(CC) $$F $$D $$(pkg-config --cflags sdl2 egl glesv2) \
-		diatom/port/brick.c diatom/port/osdbar.c diatom/port/themefile.c diatom/port/hud.c \
-		diatom/port/panelgamma.c; \
-	echo "  launcher: a test kit's src/device/brick_kit.c and src/device/brick_hw.c (ZYPEROS_KIT_BUILD)"; \
-	$(CC) $$F -DZYPEROS_KIT_BUILD -Isrc $$S src/device/brick_kit.c src/device/brick_hw.c; \
-	echo "  sppad: the Smart Pro's pads reader (tools/sppad.c)"; \
-	$(CC) $$F tools/sppad.c tools/sppad_frame.c tools/sppad_ctl.c; \
-	echo "  diatom: port/pixel2.c"; \
-	$(CC) $$F $$D $$(pkg-config --cflags sdl2 egl glesv2 gbm libdrm) \
-		diatom/port/pixel2.c diatom/port/rumble_evdev.c diatom/port/panelgamma.c; \
-	echo "  diatom: port/r36s.c (port/pixel2.c with the R36S's keys)"; \
-	$(CC) $$F $$D $$(pkg-config --cflags sdl2 egl glesv2 gbm libdrm) diatom/port/r36s.c; \
-	echo "  diatom: port/g350.c (port/pixel2.c with the BatleXP G350's keys and sticks)"; \
-	$(CC) $$F $$D $$(pkg-config --cflags sdl2 egl glesv2 gbm libdrm) diatom/port/g350.c; \
+	echo "  diatom: each handheld's port (ZYDEV_DIATOM_PORT) with the files its port/<port>.mk names"; \
+	for p in $$(for d in $(DEVICE_IDS); do sed -n 's/^ZYDEV_DIATOM_PORT = //p' config/device/$$d.mk; done | \
+		sort -u); do \
+		echo "    port/$$p.c"; \
+		$(MAKE) --no-print-directory -s -C diatom PORT=$$p port-syntax; \
+	done; \
+	for b in $$(for d in $(DEVICE_IDS); do sed -n 's/^ZYDEV_BACKEND = //p' config/device/$$d.mk; done | sort -u); do \
+		[ -f src/device/$${b}_kit.c ] || continue; \
+		echo "  launcher: a test kit's src/device/$${b}_kit.c and src/device/$${b}_hw.c (ZYPEROS_KIT_BUILD)"; \
+		$(CC) $$F -DZYPEROS_KIT_BUILD -Isrc $$S src/device/$${b}_kit.c src/device/$${b}_hw.c; \
+	done; \
+	for d in $(DEVICE_IDS); do \
+		case " $$(sed -n 's/^ZYDEV_HELPERS = //p' config/device/$$d.mk) " in *" sppad "*) ;; *) continue ;; esac; \
+		echo "  sppad: the pads reader $$d carries (tools/sppad.c)"; \
+		$(CC) $$F tools/sppad.c tools/sppad_frame.c tools/sppad_ctl.c; \
+	done; \
 	echo "  portkeys: tools/portkeys.c, whole, for each handheld that carries it (ZYDEV_HELPERS),"; \
 	echo "    with its platform layer's hardware (tools/pkdev_<backend>.c)"; \
 	for d in $(DEVICE_IDS); do \
@@ -2702,8 +2759,9 @@ check-device-compile:
 		b=$$(sed -n 's/^ZYDEV_BACKEND = //p' config/device/$$d.mk); \
 		echo "    for $$d (tools/pkdev_$$b.c)"; \
 		$(CC) $$F -Isrc -Idiatom/src -Idiatom/include -DZYPEROS_PROFILE=device_profile_$$d \
-			tools/portkeys.c tools/pkkeys.c tools/pkfeel.c src/menukeys.c src/hotkeys.c \
-			tools/pkshutter.c src/pcm_out.c tools/pkdev.c tools/pkdev_$$b.c tools/pkfb.c; \
+			tools/portkeys.c tools/pkkeys.c tools/pkfeel.c src/menukeys.c src/menubutton.c src/ctl.c src/hotkeys.c \
+			tools/pkshutter.c src/pcm_out.c tools/pkdev.c tools/pkdev_$$b.c tools/pkfb.c \
+			tools/pklayer.c tools/pklayer_sunxi.c; \
 	done; \
 	echo "  launcher: every src/*.c and src/ds/*.c as a device builds them (mk/cross.mk, no ZYPEROS_DESK),"; \
 	echo "    a call to an undeclared function an error, as plastron's GCC makes it"; \
@@ -2720,17 +2778,19 @@ check-device-compile:
 
 # The handhelds' models (src/device/td_model.h): every key once, the GKD
 # Pixel 2's places, views and kept boxes as the drawing had them, and the
-# TrimUI Brick's, the R36S's and the R36S Plus's as measured, their shoulders on
-# the back ledge. No SDL.
+# TrimUI Brick's, the Smart Pro's, the R36S's and the R36S Plus's as
+# measured, their shoulders on the back ledge. Built with every handheld's
+# profile, a carried one's too, so one with a model of its own and no
+# measures in the check fails. No SDL.
 check-model: build-native/model-check
 	@./build-native/model-check
 
-DEVICE_MODELS := $(wildcard $(foreach d,$(DEVICE_IDS) $(DEVICE_CARRIED),src/device/$(d)_model.c))
-build-native/model-check: tools/model-check.c src/device/td_model.h src/device/td_model.c \
-                          $(DEVICE_MODELS) src/tdkey.h FORCE
+# (DEVICE_PROFILES holds td_model.c and each handheld's model)
+build-native/model-check: tools/model-check.c src/device/td_model.h src/tdkey.h src/device/handhelds.h \
+                          $(DEVICE_PROFILES) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/model-check.c src/device/td_model.c $(DEVICE_MODELS)
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
+	      -o $@ tools/model-check.c $(DEVICE_PROFILES)
 
 # Developer mode (src/devmode.h): the unlock hold on a clock moved by hand,
 # the setting in a real database, the one-time password and the keys the
@@ -2826,7 +2886,7 @@ build-native/resident-check: tools/resident-check.c src/resident.c src/powerhold
 # stand-in kernel log and what the filter costs (src/klog.h), and the
 # watchdog with short times and a stuck loop (src/wdog.h). USBHANG_BEFORE=1
 # runs 1.1.0's reconnect in place of the fresh link, which it fails.
-USBHANG_SRC := tools/usbhang-check.c src/hwput.c src/klog.c src/cablefresh.c src/linksteps.c src/wdog.c
+USBHANG_SRC := tools/usbhang-check.c src/hwput.c src/klog.c src/cablefresh.c src/linkowner.c src/linksteps.c src/wdog.c
 check-usbhang: build-native/usbhang-check$(if $(USBHANG_BEFORE),-before)
 	@./build-native/usbhang-check$(if $(USBHANG_BEFORE),-before)
 
@@ -3338,11 +3398,11 @@ build-native/stickcal-sppad-check: tools/stickcal-sppad-check.c src/stickcal.c s
 check-stickhero: build-native/stickhero-check
 	@./build-native/stickhero-check
 
-build-native/stickhero-check: tools/stickhero-check.c src/stickhero.c src/stickhero.h src/zyperbody.c \
+build-native/stickhero-check: tools/stickhero-check.c src/stickhero.c src/stickhero.h src/zyperhead.c src/zyperbody.c \
                               src/zyper.h src/design.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
-	      -o $@ tools/stickhero-check.c src/stickhero.c src/zyperbody.c -lm
+	      -o $@ tools/stickhero-check.c src/stickhero.c src/zyperhead.c src/zyperbody.c -lm
 
 # Zyper's pixel head in C (src/zyperhead.c) against tools/zyperdef.py, the
 # definition: the definition's frames in, each made in C and compared cell
@@ -3381,6 +3441,30 @@ check-savedlib: build-native/savedlib-check
 		$(MAKE) --no-print-directory native || exit 1; \
 	fi
 	@sh tools/savedlib-e2e.sh
+
+# Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
+# 11.77): its life on the design's clocks, its words, and the count a read
+# says as it goes (lib_scan_listing_seen, a folder's games while its
+# directory is read); then four starts of the real launcher in desk mode,
+# one on a card that reads slowly (tools/slowcard.c, a stand-in loaded into
+# the launcher, never built into it), in tools/libpop-e2e.py.
+check-libpop: build-native/libpop-check build-native/slowcard.so
+	@./build-native/libpop-check
+	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
+		$(MAKE) --no-print-directory native || exit 1; \
+	fi
+	@python3 tools/libpop-e2e.py
+
+build-native/libpop-check: tools/libpop-check.c src/libpop.c src/libpop.h src/songpop.h src/library.c src/library.h \
+                           $(CARD2IO_SRC) src/sheet.c src/db.c src/db.h src/atomic.c src/design.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
+	      -o $@ tools/libpop-check.c src/libpop.c src/library.c $(CARD2IO_SRC) src/sheet.c src/db.c src/atomic.c \
+	      $(I18N_SRC) -lsqlite3 -lpthread
+
+build-native/slowcard.so: tools/slowcard.c
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -shared -fPIC -o $@ tools/slowcard.c -ldl
 
 build-native/savedlib-check: tools/savedlib-check.c src/savedlib.c src/savedlib.h src/library.c src/sheet.c src/library.h \
                              src/db.c src/db.h src/atomic.c FORCE
@@ -4097,6 +4181,13 @@ pico8-shots: native
 .PHONY: check-gamenames-shots
 check-gamenames-shots: native
 	@'$(PYIMG)' tools/gamenames-shot-check.py
+
+# The battery with its charge in it and the time left beside it, as every
+# handheld in both themes, and MENU > Battery Icon's four values (DESIGN.md
+# 11.12)
+.PHONY: check-battcell
+check-battcell: native
+	@'$(PYIMG)' tools/battcell-check.py
 
 check-favorites-shots: native
 	@'$(PYIMG)' tools/favorites-shot-check.py

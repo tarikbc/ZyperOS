@@ -196,9 +196,12 @@ grep -q '^+	.set_property = rk817_chg_set_prop,' "$CAP" 2>/dev/null &&
 awk '/^\+static int rk817_chg_set_prop\(/ { on = 1 } on && /return -ENODEV;/ { n = 1 } on && /^\+}/ { exit } END { exit !n }' "$CAP" 2>/dev/null &&
 	ok "a write with no cable in is refused (-ENODEV), so a cap never outlives its cable" ||
 	bad "rk817_chg_set_prop takes a cap with no cable in"
-grep -q '^#define INPUT_LIMIT SUPPLY "/input_current_limit"' $R/usbrole.c &&
-	grep -q '^#define SUPPLY[[:space:]]*"/sys/class/power_supply/rk817-charger"$' $R/usbrole.c &&
-	ok "usbrole writes the cap to rk817-charger's input_current_limit" ||
+# The supply is a board's (SUPPLY= in its defaults), the RK817's charger
+# where it names none, as the Pixel 2's do not
+grep -q '^#define SUPPLY_DEFAULT "rk817-charger"$' $R/usbrole.c &&
+	grep -q 'snprintf(input_limit, sizeof input_limit, "/sys/class/power_supply/%s/input_current_limit", supply);' $R/usbrole.c &&
+	! grep -q '^SUPPLY=' $B/board/px2/rootfs-overlay/etc/default/usbrole &&
+	ok "usbrole writes the cap to rk817-charger's input_current_limit (its default supply; the Pixel 2's defaults name no other)" ||
 	bad "usbrole does not write /sys/class/power_supply/rk817-charger/input_current_limit"
 # Buildroot applies a folder's patches in LC_ALL=C order of their names: the
 # cap rewrites rk817_set_input_limit as the DCP and charge limit patches left it
@@ -390,7 +393,7 @@ int main(int argc, char **argv)
 	snprintf(path, sizeof path, "%s/udc-class/fake.usb/state", dir);
 	put(path, "configured\n");
 	put(gudc, "\n");
-	gadget_init(&(gadget_cfg){ NULL, uclass, gudc, net, "usb0", "10.42.0.2", true, after_bind, ms });
+	gadget_init(&(gadget_cfg){ NULL, uclass, gudc, net, "usb0", "10.42.0.2", true, after_bind, ms, NULL });
 
 	/* 1. a computer's power: usbrole binds the gadget, nobody answered */
 	put(gudc, "fake.usb\n");
@@ -440,7 +443,7 @@ int main(int argc, char **argv)
 }
 EOF
 if cc -std=gnu11 -Wall -Wextra -Werror -O1 -o $T2/consent $T2/consent.c src/gadget.c src/hwput.c src/klog.c \
-	src/cablefresh.c src/linksteps.c 2>$T2/cc.log; then
+	src/cablefresh.c src/linkowner.c src/linksteps.c 2>$T2/cc.log; then
 	$T2/consent "$PWD/$T2" 2>$T2/run.log || { fails=$((fails + 1)); echo "  (its log: $T2/run.log)"; }
 else
 	bad "src/gadget.c's consent did not build ($T2/cc.log): no gadget_ours?"
@@ -477,7 +480,7 @@ grep -q 'g_want = !g_asked && fed_lets_ask();' src/usblink.c &&
 D=plastron/buildroot/package/usbdrive
 dfn() { awk -v f="$1" 'index($0, f) == 1 { on = 1 } on { print } on && /^}/ { exit }' $D/src/usbdrive.c; }
 dfn 'static bool export_on(void)' | awk '/if \(cfg_aside\(GADGET, &aside\)\) \{/ { a = NR } a && !r && /return false;/ { r = NR }
-	/luns_on\(GADGET, / { m = NR } /gadget_bind\(true\);/ { b = NR }
+	/luns_on\(GADGET, / { m = NR } /gadget_bind\(true\)/ { b = NR }
 	END { exit !(a && r && m && b && a < r && r < m && m < b) }' &&
 	grep -q '"%s/configs/c.1/mass_storage.0"' $D/src/luns.c &&
 	dfn 'static void export_off(void)' | grep -q 'if (cfg_back(GADGET, &aside))' &&

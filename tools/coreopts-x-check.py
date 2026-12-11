@@ -9,11 +9,12 @@ Cable (11.72). Cheats keeps X as its On First (11.66) and is not here.
 The real launcher in desk mode's dummy window on tools/desk's sample card,
 with Diatom's desktop build as the resident and Diatom's stub core standing
 in for the NES's (FCEUmm), whose options fill Core Settings, and for the
-Game Boy's Gambatte, the Link Cable's core. As the Brick and as the Pixel 2,
-for each page: a game runs, MENU opens the in-game menu, Down to the page's
+Game Boy's Gambatte, the Link Cable's core. As every handheld in
+config/handhelds, for each page: a game runs, MENU opens the in-game menu, Down to the page's
 row and A opens the page; B there goes back to the menu, the game still
 paused; A opens it again and X closes it and ends the game as Quit does,
-back on the shelf. The Link Cable as the Pixel 2 alone: desk mode is the
+back on the shelf. The NES is a Same Buttons system, whose Player 2 row every
+handheld has whatever its profile's .player2 says (src/p2.c). The Link Cable as the Pixel 2 alone: desk mode is the
 USB-C cable's joiner there (ZYPEROS_DESK_LINK_CABLE=1), and the Brick's
 row is quiet with no Wi-Fi adapter, so it never opens. Each step reads the
 screen and focus (desk state) and the launcher's and Diatom's logs. Skips
@@ -32,6 +33,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from handhelds import ids  # noqa: E402
 BINARY = ROOT / 'build-native/zyperos'
 DIATOM = ROOT / 'diatom/build/desktop/diatom'
 STUB = ROOT / 'diatom/build/desktop/stubcore.so'
@@ -240,7 +243,7 @@ def main():
     desk = desk_module()
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-coreoptsx-'))
     try:
-        for device in ('brick', 'pixel2'):
+        for device in ids():   # every handheld in config/handhelds
             print(f'{device}:')
             run(desk, tmp, device)
     finally:

@@ -376,6 +376,39 @@ static void port_file(const char *dir, char *out, size_t n)
 	snprintf(out, n, "%s/%s", dir, CTL_PORT_NAME);
 }
 
+bool ctl_menu_write(const char *dir, const char *word)
+{
+	char p[CTL_PATH], tmp[CTL_PATH + 8];
+	FILE *f;
+	bool ok;
+
+	/* The socket's folder, which the channel may not have made yet */
+	if (mkdir(dir, 0700) != 0 && errno != EEXIST) return false;
+	snprintf(p, sizeof p, "%s/%s", dir, CTL_MENU_NAME);
+	snprintf(tmp, sizeof tmp, "%s.tmp", p);
+	if (!(f = fopen(tmp, "w"))) return false;
+	ok = fprintf(f, "%s\n", word) > 0;
+	if (fclose(f) != 0) ok = false;
+	if (!ok || rename(tmp, p) != 0) { unlink(tmp); return false; }
+	return true;
+}
+
+bool ctl_menu_read(const char *dir, char *out, size_t n)
+{
+	char p[CTL_PATH];
+	FILE *f;
+	bool ok;
+
+	if (!n) return false;
+	out[0] = '\0';
+	snprintf(p, sizeof p, "%s/%s", dir, CTL_MENU_NAME);
+	if (!(f = fopen(p, "r"))) return false;
+	ok = fgets(out, (int)n, f) != NULL;
+	fclose(f);
+	out[strcspn(out, "\r\n")] = '\0';
+	return ok && out[0];
+}
+
 bool ctl_port_write(const char *dir, int pid, long since, const char *path)
 {
 	char p[CTL_PATH], tmp[CTL_PATH + 8];

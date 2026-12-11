@@ -55,5 +55,12 @@ void lib_folder_choose(const char *root, const char *log, const char *shown,
                        const char *tag, const char *home, const char *es,
                        const char *exts, const roms_dirs *d,
                        char *folder, size_t fn, game_list *out, roms_unread *unread);
+/* The same, each folder it reads saying how far it has got as it goes
+ * (lib_scan_listing_seen): the start's read again counting with it */
+void lib_folder_choose_seen(const char *root, const char *log, const char *shown,
+                            const char *tag, const char *home, const char *es,
+                            const char *exts, const roms_dirs *d,
+                            char *folder, size_t fn, game_list *out, roms_unread *unread,
+                            lib_seen_fn seen, void *ctx);
 
 #endif

@@ -85,6 +85,11 @@ bool plat_usb_power(usb_power *out)
 	return true;
 }
 
+/* Developer Mode as the link's owner was last told (plat_usb_developer):
+ * -1 never */
+static int g_dev_told = -1;
+void plat_usb_developer(bool on) { g_dev_told = on; }
+
 /* Fresh links (op 2) asked for; and, for a port whose computer is read from
  * the controller's own state (the R36S's udcpeer.h), the computer gone at
  * each one, as the controller lets go of the bus */
@@ -171,6 +176,7 @@ int main(void)
 	CHECK(!usblink_developer(db_dev()), "Developer Mode on a release image");
 	usblink_sync(db_dev(), dir);
 	CHECK(flag() == -1, "a release image wrote the card's file (%d)", flag());
+	CHECK(g_dev_told == 0, "the link's owner not told Developer Mode is off at the start (%d)", g_dev_told);
 	usblink_set_developer(db_dev(), dir, true);
 	CHECK(!usblink_developer(db_dev()) && flag() == -1, "Developer Mode turned on in a release image");
 
@@ -293,6 +299,7 @@ int main(void)
 	printf("  Developer Mode on a release image (src/devmode.h): the link, no question, no file:\n");
 	usblink_release_dev(true);
 	CHECK(usblink_developer(db_dev()), "the launcher's Developer Mode is not Developer Mode");
+	CHECK(g_dev_told == 1, "the link's owner not told Developer Mode is on (%d)", g_dev_told);
 	g_port = USB_PEER_COMPUTER;
 	CHECK(!wants(), "a menu would close for a computer in Developer Mode");
 	CHECK(!step(), "asked about a computer in Developer Mode");
@@ -308,6 +315,7 @@ int main(void)
 	CHECK(flag() == -1, "Developer Mode wrote the card's file on a release image (%d)", flag());
 	usblink_release_dev(false);
 	CHECK(!usblink_developer(db_dev()) && !g_bound, "turned off, Developer Mode kept the link");
+	CHECK(g_dev_told == 0, "the link's owner not told Developer Mode is off again (%d)", g_dev_told);
 	g_port = USB_PEER_NONE;
 	step();
 	g_port = USB_PEER_COMPUTER;

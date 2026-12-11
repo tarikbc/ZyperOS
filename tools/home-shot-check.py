@@ -245,52 +245,56 @@ shot(env,'setting-auto','--menu','Appearance','--press','left','--theme','light'
 assert re.search(r'^\s+appearance\s+auto$',run(env,'--dump'),re.M|re.I)
 shot(env,'setting-light-again','--menu','Appearance','--press','right','--theme','light')
 assert re.search(r'^\s+appearance\s+light$',run(env,'--dump'),re.M|re.I)
-# MENU > Battery Icon: Percentage writes the charge left of the mark and
-# changes nothing else; the real row handler saves it and Bars comes back.
-shot(env,'setting-battery','--menu','Battery Icon','--press','right','--theme','light')
-assert re.search(r'^\s+battery_icon\s+percentage$',run(env,'--dump'),re.M)
-bars=Image.open(OUT/'spotlight-light.png').convert('RGBA')
+# MENU > Battery Icon (DESIGN.md 11.12): a new card is on Percentage, the
+# charge inside the mark, so every shot above has it. The real row handler
+# saves Bars (Left) and the mark alone comes back with nothing else moved, the
+# 44-unit mark being as wide either way; Right brings Percentage back, saved.
+assert re.search(r'^\s+battery_icon\s+percentage$',run(env,'--dump'),re.M), 'a new card is on Percentage'
+shot(env,'setting-battery','--menu','Battery Icon','--press','left','--theme','light')
+assert re.search(r'^\s+battery_icon\s+bars$',run(env,'--dump'),re.M), 'Left from Percentage saves Bars'
 for layout in ('spotlight','gallery'):
     for theme in ('light','dark'):
-        pct=shot(env,f'battery-{layout}-{theme}','--home',layout,'--theme',theme)
-        plain=Image.open(OUT/f'{layout}-{theme}.png').convert('RGBA')
-        assert not same(pct.crop((560,0,1024,80)),plain.crop((560,0,1024,80))), f'{layout} {theme}: no number'
-        assert same(pct.crop((0,80,1024,768)),plain.crop((0,80,1024,768)))
-        assert same(pct.crop((0,0,560,80)),plain.crop((0,0,560,80)))
-shot(env,'setting-battery-back','--menu','Battery Icon','--press','left','--theme','light')
-assert same(shot(env,'battery-bars','--home','spotlight','--theme','light'),bars)
-# MENU > Battery Icon > Time Left (src/battery_eta.h): icon= is the setting
-# for one shot, eta= the minutes the estimate gives. With one, the corner
-# writes the time where the percentage went and nothing else moves; with none
-# yet (the first minutes after a start) it writes the percentage itself, and
-# on Bars an estimate is never written.
+        bars=shot(env,f'battery-{layout}-{theme}','--home',layout,'--theme',theme)
+        pct=Image.open(OUT/f'{layout}-{theme}.png').convert('RGBA')
+        assert not same(bars.crop((916,52,960,76)),pct.crop((916,52,960,76))), f'{layout} {theme}: no number in the mark'
+        assert same(bars.crop((0,80,1024,768)),pct.crop((0,80,1024,768)))
+        assert same(bars.crop((0,0,916,80)),pct.crop((0,0,916,80))), f'{layout} {theme}: the number moved something'
+shot(env,'setting-battery-back','--menu','Battery Icon','--press','right','--theme','light')
+assert re.search(r'^\s+battery_icon\s+percentage$',run(env,'--dump'),re.M), 'Right from Bars saves Percentage'
+assert same(shot(env,'battery-pct','--home','spotlight','--theme','light'),Image.open(OUT/'spotlight-light.png').convert('RGBA'))
+# MENU > Battery Icon > Time Left and Both (src/battery_eta.h): icon= is the
+# setting for one shot, eta= the minutes the estimate gives. With one, the
+# corner writes the time left of the mark and nothing else moves; with none
+# yet (the first minutes after a start), or none to come, it writes nothing;
+# Bars and Percentage never write a time.
 def corner(name, status):
     file = OUT/(name+'.png')
     run(env,'--shot',str(file),'--screen','systems','--home','spotlight','--theme','light','--status',status)
     return Image.open(file).convert('RGBA')
+bars=corner('time-bars-plain',STATUS+' icon=bars')
 pct=corner('time-pct',STATUS+' icon=percentage')
-assert same(corner('time-none',STATUS+' icon=time'),pct), 'Time Left with no estimate must write the percentage'
+assert same(corner('time-none',STATUS+' icon=time'),bars), 'Time Left with no time to come writes nothing'
 left=corner('time-left',STATUS+' icon=time eta=205')
-assert not same(left,pct), 'Time Left with an estimate must write the time'
-assert same(left.crop((0,80,1024,768)),pct.crop((0,80,1024,768))), 'Time Left moved something below the corner'
-assert same(left.crop((0,0,560,80)),pct.crop((0,0,560,80))), 'Time Left moved something left of the corner'
+assert not same(left,bars), 'Time Left with an estimate must write the time'
+assert same(left.crop((0,80,1024,768)),bars.crop((0,80,1024,768))), 'Time Left moved something below the corner'
+assert same(left.crop((0,0,560,80)),bars.crop((0,0,560,80))), 'Time Left moved something left of the corner'
+assert same(left.crop((916,0,1024,80)),bars.crop((916,0,1024,80))), 'Time Left changed the mark'
 assert same(corner('time-bars',STATUS+' icon=bars eta=205'),bars), 'Bars must never write a time'
-# No time yet, one coming: three dots in the number's place, nothing else moves,
-# on the cable and off it. On the cable held at the limit or full, the words.
-calc=corner('time-calc',STATUS+' icon=time calc')
-assert not same(calc,pct), 'Time Left with an estimate coming must show the dots'
-assert not same(calc,left), 'the dots are not a time'
-assert same(calc.crop((0,80,1024,768)),pct.crop((0,80,1024,768))), 'the dots moved something below the corner'
-assert not same(calc,corner('time-calc0',STATUS+' icon=time calc=0')), 'the dots must fill in turn'
-assert same(corner('time-calc-bars',STATUS+' icon=bars calc'),bars), 'Bars must never write the dots'
+assert same(corner('time-pct-eta',STATUS+' icon=percentage eta=205'),pct), 'Percentage must never write a time'
+assert same(corner('time-calc',STATUS+' icon=time calc'),bars), 'no time yet: nothing beside the mark'
+both=corner('time-both',STATUS+' icon=both eta=205')
+assert same(both.crop((916,0,1024,80)),pct.crop((916,0,1024,80))), 'Both: the charge in the mark'
+assert same(both.crop((0,0,916,80)),left.crop((0,0,916,80))), 'Both: the time left of it, as Time Left writes it'
+assert same(corner('time-both-calc',STATUS+' icon=both calc'),pct), 'Both with no time yet is Percentage'
+# On the cable held at the limit or full, the words; the time to full
 held=corner('time-held',STATUS+' icon=time held')
 full=corner('time-full',STATUS+' icon=time full')
-assert not same(held,corner('time-held-pct',STATUS+' icon=percentage held')), 'held says On hold'
-assert not same(full,corner('time-full-pct',STATUS+' icon=percentage full')), 'full says Charged'
+assert not same(held,corner('time-held-bars',STATUS+' icon=bars held')), 'held says On hold'
+assert not same(full,corner('time-full-bars',STATUS+' icon=bars full')), 'full says Charged'
 assert not same(held,full), 'On hold and Charged are different words'
 assert same(held,corner('time-held-eta',STATUS+' icon=time held eta=45')), 'held says On hold, not a time'
 assert same(full,corner('time-full-eta',STATUS+' icon=time full eta=45')), 'full says Charged, not a time'
-assert not same(corner('time-on-cable',STATUS+' icon=time chg eta=45'),corner('time-on-cable-pct',STATUS+' icon=percentage chg')), 'the time to full on the cable'
+assert not same(corner('time-on-cable',STATUS+' icon=time chg eta=45'),corner('time-on-cable-bars',STATUS+' icon=bars chg')), 'the time to full on the cable'
 # One, two, empty and an unknown system remain valid native screens.
 for name,tags in [('one',{'GB'}),('two',{'GB','GBA'}),('empty',set())]:
     _,small=fixture(name,tags)
@@ -357,5 +361,5 @@ result=subprocess.run([str(BIN),'--home','vertical'],env=env,capture_output=True
 assert result.returncode==2
 result=subprocess.run([str(BIN),'--home'],env=env,capture_output=True)
 assert result.returncode==2
-print('ok: native home shots, settings persistence, appearance, music header, song pop-up, theme flips, focus frames (every Highlight), small libraries, missing/corrupt art')
+print('ok: native home shots, settings persistence, appearance, music header, song pop-up, theme flips, focus frames (every Highlight), small libraries, missing/corrupt art, Battery Icon\'s four values')
 print(OUT)

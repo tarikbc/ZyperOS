@@ -22,6 +22,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from handhelds import ids  # noqa: E402
 BINARY = ROOT / 'build-native/zyperos'
 fails = []
 
@@ -162,7 +164,7 @@ def main():
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-mp4views-'))
     try:
-        for device in ('pixel2', 'brick'):
+        for device in ids():   # every handheld in config/handhelds
             print(f'{device}:')
             run(desk, rs, tmp, device)
     finally:

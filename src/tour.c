@@ -194,6 +194,24 @@ void tour_menu_word(const char *w)
 	g_menu_word = w && *w ? w : "MENU";
 }
 
+/* MENU opened by holding its button (the MENU Button's Hold SELECT,
+ * src/menubutton.h): the lines that say "press" it say "hold" */
+static bool g_menu_held;
+
+void tour_menu_held(bool held)
+{
+	g_menu_held = held;
+}
+
+/* The line that says how MENU is opened, held where it is held */
+static str_id menu_line(str_id id)
+{
+	if (!g_menu_held) return id;
+	if (id == S_TOUR_MENU_LINE) return S_TOUR_MENU_LINE_HOLD;
+	if (id == S_TOUR_QUIT_LINE) return S_TOUR_QUIT_LINE_HOLD;
+	return id;
+}
+
 /* `id`'s words with the MENU key's word for its %s, into `buf` */
 static const char *with_menu(char *buf, size_t n, str_id id)
 {
@@ -236,7 +254,7 @@ const tour_info *tour_step_info(tour_step s)
 	                       /* POWER held, when MENU > Power Button is Hold
 	                        * (src/powerhold.h): the step lands on the hold */
 	                       s == TOUR_POWER && powerhold_mode() ? T(S_TOUR_POWER_LINE_HOLD)
-	                       : s == TOUR_MENU || s == TOUR_QUIT ? with_menu(line[s], sizeof line[s], d->line)
+	                       : s == TOUR_MENU || s == TOUR_QUIT ? with_menu(line[s], sizeof line[s], menu_line(d->line))
 	                                        : said(d->line),
 	                       with_menu(line_fn[s], sizeof line_fn[s], d->line_fn), said(d->note),
 	                       said(d->note_done), d->glyph, d->label,
@@ -347,6 +365,8 @@ static const char *const KEY_NAME[TK_KEYS] = {
 	[TK_LOCK] = "lock",
 	/* nor the screenshot taken */
 	[TK_SHOT] = "screenshot",
+	/* nor HOME, which goes Home */
+	[TK_HOME] = "HOME",
 };
 static const str_id KEY_WORDS[TK_KEYS] = {
 	[TK_UP] = S_TOUR_KEY_UP, [TK_DOWN] = S_TOUR_KEY_DOWN,
@@ -416,6 +436,7 @@ tour_key tour_key_of(in_button b)
 	case IN_RS_RIGHT: return TK_RS_RIGHT;
 	case IN_RS_UP:    return TK_RS_UP;
 	case IN_RS_DOWN:  return TK_RS_DOWN;
+	case IN_HOME:     return TK_HOME;
 	case IN_COUNT:
 	case IN_NONE:     break;
 	}
@@ -577,6 +598,7 @@ tour_part tour_part_of(in_button b)
 	case IN_RS_RIGHT:
 	case IN_RS_UP:
 	case IN_RS_DOWN:
+	case IN_HOME:
 	case IN_COUNT:
 	case IN_NONE:     break;
 	}
@@ -1033,6 +1055,9 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 		if (t->step == TOUR_BRIGHT && k == TK_VOL) return missed(t, k, now);
 		return TOUR_QUIET;
 	}
+	/* HOME goes Home through zyhome, outside the launcher, which the
+	 * tutorial ends with: no step's, never a wrong press */
+	if (k == TK_HOME) return TOUR_QUIET;
 	/* The lock, taken and opened again by the launcher as on any screen:
 	 * its step's press, and nothing in any other (it locked all the same) */
 	if (k == TK_LOCK) {

@@ -13,9 +13,13 @@ ZyperOS Installer, in `installer/`, runs on a computer and is not on the card.
 It is under the same GNU General Public License, keeps Eric Reinsmidt's MIT notice
 for the TortOS Installer code it includes
 (`LICENSES/MIT-TortOS-Installer.txt`), and names the crates it is built from in
-`installer/THIRD-PARTY.md`. The tools that build and check ZyperOS on a
-computer are not on the card either; what they carry from others is in
-`tools/THIRD-PARTY.md`.
+`installer/THIRD-PARTY.md`. ZyperOS Installer for Android, in `android/`,
+runs on a phone and is not on the card either. It is under the same GNU
+General Public License, except the code it takes from EtchDroid, which keeps
+EtchDroid's own GPL-3.0 (`NOTICE`), and names EtchDroid and the libraries it
+is built from in `android/THIRD-PARTY.md`. The tools that build and check
+ZyperOS on a computer are not on the card either; what they carry from others
+is in `tools/THIRD-PARTY.md`.
 
 Everything else on a ZyperOS card is someone else's work under its own
 license. This file names each piece, its source and its license. The card

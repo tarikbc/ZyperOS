@@ -87,6 +87,8 @@ extern int shot_controls;
  * the capture screen waiting, 2 with SELECT and --hk-key K down; --hk-ask
  * 1 the swap question for K, 2 Reset Hotkeys', 3 Reset Game's */
 extern int shot_hotkeys, shot_hk_scope, shot_hk_capture, shot_hk_key;
+/* --menu-button WORD: the MENU Button for the shot (src/menubutton.h) */
+extern const char *shot_menu_button;
 /* --stickcal STAGE: the sticks' calibration (src/stickcal_screen.h, SCS_*),
  * over MENU, or over a game with --gamemenu and --gm-tab 2; --sticks-kept
  * 0|1 a calibration kept or not, for the Sticks row and X Reset */
@@ -160,6 +162,8 @@ extern const char *shot_songpop;
 extern const char *shot_card2;
 void shot_card2_set(app *a);
 extern int shot_songpop_ms;
+extern const char *shot_libpop;
+extern int shot_libpop_ms;
 extern const char *shot_song;
 extern bool shot_song_paused;
 extern int shot_flip;

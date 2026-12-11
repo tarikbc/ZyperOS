@@ -28,7 +28,9 @@
 #include "place.h"
 #include "rafetch.h"
 #include "sgdb.h"
+#include "card2_shelf.h"  /* card2_shelf_reread */
 #include "shelfbuild.h"
+#include "shelf_draw.h"   /* g_libpop, no_games */
 #include "signin_screen.h"
 #include "ss.h"
 #include "spawn.h"
@@ -1492,7 +1494,7 @@ bool xs_moving(void)
  * empty folder. Box Art and the Scraper made one before each try, and the
  * card itself came with one in every console until mk/payload.sh stopped
  * (2026-11-06). As File Transfer ends, and once a start's shelf is up
- * (after_start_thread). */
+ * (read_thread). */
 static void media_tidy(void)
 {
 	DIR *d = opendir(P_ROMS);
@@ -1507,32 +1509,123 @@ static void media_tidy(void)
 	if (d) closedir(d);
 }
 
-/* After a start's first frame, on a thread of their own: the card read again
- * against the shelves the saved library put up (lib_check, src/shelfbuild.h),
- * and media_tidy, which was before the first frame and is not wanted there:
- * each console's .media with box art in it is a folder the scan never reads,
- * and rmdir has to look inside it to find it is not empty, which after a cold
- * boot is a read off the card for each one, 150-195 ms on my card (35
- * folders, 2026-11-07). Both read the card, so both wait until the art the
- * first frame asked for is in (after_start_step). */
+/* The card read again behind the shelves, against what they show (lib_check,
+ * src/shelfbuild.h), on a thread of its own, with Zyper's pop-up saying so
+ * (src/libpop.h, DESIGN.md 11.79). One path for every such read: the start's,
+ * after its first frame, and the ones asked for later (lib_read_again):
+ * Rescan Folder, File Transfer's end, the files it brought behind the shelf.
+ * The shelves stay up and every press works while it reads; the shelves are
+ * built again on the frame's own thread at its end, the place kept.
+ *
+ * The start's waits until the art the first frame asked for is in, or 3 s,
+ * and after it the thread empties the card's .media folders and packs loose
+ * achievement badges, which was before the first frame and is not wanted
+ * there: each console's .media with box art in it is a folder the scan never
+ * reads, and rmdir has to look inside it to find it is not empty, which after
+ * a cold boot is a read off the card for each one, 150-195 ms on my card (35
+ * folders, 2026-11-07). The shelves are built again before that tidying,
+ * which no shelf shows, and which on a card with many loose badges takes as
+ * long as their packing does.
+ *
+ * A read asked for later goes at once, forgets EmulationStation's indexes
+ * first (a gamelist.xml copied on is read again), and builds every shelf
+ * again at its end whatever it found, as a rescan always did: MP4's albums
+ * and the covers are not in what the check compares. One read at a time: one
+ * asked for while another runs comes right after it, the pop-up up between
+ * them, its end saying what they changed together. */
 static struct {
 	lib_check   *check;
-	bool         begun, started;
+	bool         begun;           /* the start's read begun */
+	bool         started;         /* this read's thread started */
+	bool         start;           /* this read is the start's */
+	bool         now;             /* start it at once, art or not */
+	bool         again;           /* another read asked for while this one runs */
+	bool         asked;           /* ...and asked for by the player */
+	bool         force;           /* every shelf built again at its end */
+	bool         forget;          /* EmulationStation's indexes forgotten first */
+	bool         chained;         /* it follows a read the pop-up is still saying */
 	unsigned     at;
-	SDL_atomic_t done;
-} g_after;
+	SDL_atomic_t checked;
+	lib_change   sum;             /* what the reads chained so far changed */
+} g_read;
 
-static int after_start_thread(void *unused)
+/* The read's own part, then the start's tidying. What it reads is taken
+ * as it begins: no next read is made ready before this one says it is done
+ * (`checked`), and the tidying after that reads nothing of it. */
+static int read_thread(void *unused)
 {
+	lib_check *c = g_read.check;
+	bool start = g_read.start;
+
 	(void)unused;
-	if (g_after.check) lib_check_run(g_after.check);
-	if (g_after.check) lib_check_import(g_after.check);
-	media_tidy();
-	/* A card's loose achievement badges into their sets' packs, once: a
-	 * hundred thousand files made fsck.exfat take minutes (src/rapack.h) */
-	radl_badges_migrate(P_ROMS);
-	SDL_AtomicSet(&g_after.done, 1);
+	if (g_read.forget) es_forget();
+	lib_check_run(c);
+	lib_check_import(c);
+	SDL_AtomicSet(&g_read.checked, 1);
+	if (start) {
+		media_tidy();
+		/* A card's loose achievement badges into their sets' packs, once:
+		 * a hundred thousand files made fsck.exfat take minutes
+		 * (src/rapack.h) */
+		radl_badges_migrate(P_ROMS);
+	}
 	return 0;
+}
+
+/* A read made ready: what the shelves show now, to compare the card with.
+ * False with nothing to read (no shelves). */
+static bool read_ready(bool start, unsigned now)
+{
+	if (!(g_read.check = lib_check_begin())) return false;
+	g_read.started = false;
+	g_read.start = start;
+	g_read.now = !start;
+	g_read.force = !start;
+	g_read.forget = !start;
+	g_read.at = now;
+	SDL_AtomicSet(&g_read.checked, 0);
+	return true;
+}
+
+/* Its thread, and the pop-up's life with it */
+static void read_go(unsigned now, bool asked)
+{
+	SDL_Thread *t;
+
+	g_read.started = true;
+	if (!g_read.chained) libpop_begin(&g_libpop, now, asked);
+	else if (asked) libpop_ask(&g_libpop);
+	fprintf(stderr, "library: reading the card again (%s)\n", g_read.start ? "the start" : "asked for");
+	t = SDL_CreateThread(read_thread, "zyperos-read", NULL);
+	if (t) SDL_DetachThread(t);
+	else read_thread(NULL);
+}
+
+void lib_read_again(app *a, bool asked)
+{
+	unsigned now = plat_now_ms();
+
+	(void)a;
+	/* Menu music's folders too, as a rescan always read them: on the
+	 * player's own thread, and quick */
+	bgm_rescan();
+	if (g_read.check) {
+		/* One under way: another right after it, which sees the card as
+		 * it is from now. One not started yet (the start's, waiting for the
+		 * art) goes now, and builds every shelf again. */
+		if (g_read.started) {
+			g_read.again = true;
+			g_read.asked |= asked;
+			if (asked) libpop_ask(&g_libpop);
+		} else {
+			g_read.now = true;
+			g_read.force = true;
+			g_read.forget = true;
+			g_read.asked |= asked;
+		}
+		return;
+	}
+	if (read_ready(false, now)) read_go(now, asked);
 }
 
 /* gamelist.xml's names and favorites, which lib_check_import just wrote to
@@ -1580,42 +1673,70 @@ static void es_imported(const char *folder, const es_import_list *l, void *ctx)
 	}
 }
 
-/* A shelf pass's share of it: begun at the first pass after the first frame,
- * started once texload is idle or 3 s on (art that never settles is no
- * reason to wait for ever), and the check applied here, on this thread, when
- * it is done. `drawn`: the first frame is up. */
-void after_start_step(app *a, bool drawn)
+/* A shelf pass's share of it: the start's read begun at the first pass
+ * after the first frame and started once texload is idle or 3 s on (art that
+ * never settles is no reason to wait for ever); the count to the pop-up; and
+ * a read that is done applied here, on this thread: the shelves built again
+ * if the card is not what they show (always, for a read asked for), the
+ * pop-up's end, and on the home the row making room for the systems that
+ * came (home_arrive). `drawn`: the first frame is up. */
+void lib_read_step(app *a, bool drawn)
 {
 	unsigned now;
 
 	if (!drawn) return;
 	now = plat_now_ms();
-	if (!g_after.begun) {
-		g_after.begun = true;
-		g_after.at = now;
-		g_after.check = lib_check_begin();
+	if (!g_read.begun) {
+		g_read.begun = true;
+		read_ready(true, now);
 		return;
 	}
-	if (!g_after.started) {
-		SDL_Thread *t;
-
-		if (!texload_idle() && now - g_after.at < 3000) return;
-		g_after.started = true;
-		t = SDL_CreateThread(after_start_thread, "zyperos-after", NULL);
-		if (t) SDL_DetachThread(t);
-		else after_start_thread(NULL);
+	if (!g_read.check) return;
+	if (!g_read.started) {
+		if (!g_read.now && !texload_idle() && now - g_read.at < 3000) return;
+		read_go(now, g_read.asked);
 		return;
 	}
-	if (g_after.check && SDL_AtomicGet(&g_after.done)) {
+	libpop_found(&g_libpop, lib_check_found(g_read.check));
+	if (SDL_AtomicGet(&g_read.checked)) {
 		es_apply ea = { a, false, false };
+		lib_change ch;
+		/* The home's row as it was drawn, for the systems that come to
+		 * arrive in it */
+		bool row = a->screen == SCREEN_SYSTEMS && !no_games(a);
 
-		if (lib_check_apply(a, g_after.check)) redraw_now();
-		lib_check_imported(g_after.check, es_imported, &ea);
+		if (lib_check_apply(a, g_read.check, &ch, g_read.force)) {
+			if (row && a->screen == SCREEN_SYSTEMS) home_arrive(&a->home);
+			redraw_now();
+		}
+		/* ...and the second card's, when it is in and used, after a read
+		 * asked for, as after any rescan of the system card */
+		if (g_read.force) card2_shelf_reread();
+		g_read.sum.known = ch.known;
+		g_read.sum.added += ch.added;
+		g_read.sum.gone += ch.gone;
+		g_read.sum.systems += ch.systems;
+		lib_check_imported(g_read.check, es_imported, &ea);
 		if (ea.fav) fav_save();
 		/* its copies of the games, with their names and the new ones */
 		if (ea.fav || ea.titles) refresh_favorites_shelf(a);
-		lib_check_free(g_after.check);
-		g_after.check = NULL;
+		lib_check_free(g_read.check);
+		g_read.check = NULL;
+		if (g_read.again) {
+			bool asked = g_read.asked;
+
+			/* The one asked for while it ran: the pop-up stays up, and
+			 * says at the end what both changed */
+			g_read.again = g_read.asked = false;
+			g_read.chained = true;
+			if (read_ready(false, plat_now_ms())) read_go(plat_now_ms(), asked);
+			g_read.chained = false;
+			if (g_read.check) return;
+		}
+		libpop_end(&g_libpop, g_read.sum.known, g_read.sum.added, g_read.sum.gone,
+		           g_read.sum.systems, plat_now_ms());
+		memset(&g_read.sum, 0, sizeof g_read.sum);
+		g_read.asked = false;
 	}
 }
 
@@ -2050,14 +2171,13 @@ static void xs_stop(app *a, bool panels)
 	bgm_rescan();
 	/* The point of the whole feature is getting ROMs onto the card, and the
 	 * shelf is scanned once at startup - so without this the file lands,
-	 * the screen says it landed, and the game is not there. */
+	 * the screen says it landed, and the game is not there. Read behind the
+	 * shelf, as a start's read is, Zyper saying so (lib_read_again): now,
+	 * asked for, as the player closed it; or on the shelf's next pass when
+	 * it ended behind another screen, which a rescan must not change under. */
 	if (changed) {
-		if (panels) {
-			wait_panel(a, g_xs.name, T(S_XFER_SCANNING));
-			rescan_all(a);
-		} else {
-			g_xs.rescan_due = true;
-		}
+		if (panels) lib_read_again(a, true);
+		else g_xs.rescan_due = true;
 	}
 }
 

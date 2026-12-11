@@ -49,6 +49,11 @@ typedef struct {
     float x, y, s, cw, ch;
     int font;
 } home_tile;
+/* A sprite Spotlight's or Gallery's row drew: its system's key and where */
+typedef struct {
+    char key[16];
+    SDL_FRect dst;
+} home_spot;
 typedef struct {
     row_motion motion;
     bool initialized;
@@ -76,6 +81,19 @@ typedef struct {
     signed char grid_map[HOME_STILLS];
     uint32_t grid_glide;
     bool grid_live, grid_gliding, grid_held;
+    /* Spotlight's and Gallery's row as drawn last (row_was: each sprite's
+     * system and place; row_live: the last home drawn was one of them), and
+     * an arrival from it (DESIGN.md 11.79): armed by home_arrive, run from
+     * the next frame drawn in ms.move, each system sliding from where it was
+     * drawn to its place now and one that was not drawn coming in.
+     * `arrivals` counts the arrivals drawn, `came` names the systems that
+     * came in the last one ("NES,SNES"), for desk mode's state. */
+    home_spot row_was[ROW_SLOTS], row_from[ROW_SLOTS];
+    int row_was_n, row_from_n;
+    bool row_live, arrive_due, arriving;
+    uint32_t arrive_at;
+    unsigned arrivals;
+    char came[160];
     /* A menu is over the home (the caller's, each frame) */
     bool covered;
     /* MP4 has something to play, so the foot offers SELECT (the caller's,
@@ -109,6 +127,14 @@ const char *home_label(const char *key, const char *canonical);
  * picture beside the system's folder (hare_set_folder_icon). */
 const char *home_art_key(const char *tag);
 void home_reset(home *h, int cursor, int count, uint32_t now);
+/* The systems changed under the home after the card was read again
+ * (src/shelfbuild.h, lib_check_apply): the row that was drawn last makes
+ * room, its systems sliding to their new places in ms.move on out, and a
+ * system that comes in rises 24 into its place from six tenths of its size,
+ * fading up over the same time; the focused system's name and count fade
+ * up in ms.quick. Run from the next frame drawn. Nothing when the home
+ * drawn last was the Grid, whose own glide moves its tiles, or no home. */
+void home_arrive(home *h);
 void home_select(home *h, int cursor, int count, int direction, uint32_t now);
 /* L1/R1 on the home (2026-11-06: R1 and L1 jump 3 systems): the system
  * HOME_JUMP along from `cursor`, `dir` -1 or 1, coming round past either end

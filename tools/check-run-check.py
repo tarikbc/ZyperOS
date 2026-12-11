@@ -330,8 +330,15 @@ def i18n_parts():
         check(all((d, 'en') in parts[0] for d in s.DEVICES), f'i18n, {n} parts: the first with English on each')
         cost = [sum(s.COST.get(d, 1.0) for d, _ in p) for p in parts]
         if n <= len(runs) // 2:
-            check(max(cost) - min(cost) <= max(s.COST.values()),
-                  f'i18n, {n} parts: within one Brick run of each other ({min(cost)} to {max(cost)})')
+            # The first part has English on every handheld from the start,
+            # which no other part carries, so with enough handhelds that
+            # alone stands more than a Brick run above the rest, and the
+            # deal gives it nothing more: it is held to what it cannot be
+            # without, the others to each other
+            one, english = max(s.COST.values()), sum(s.COST.get(d, 1.0) for d in s.DEVICES)
+            check(max(cost[1:] or cost) - min(cost) <= one and cost[0] <= max(min(cost) + one, english),
+                  f'i18n, {n} parts: within one Brick run of each other, the first by its English runs '
+                  f'({min(cost)} to {max(cost)})')
         again = [s.part_of(list(runs), s.DEVICES, i, n) for i in range(1, n + 1)]
         check(again == parts, f'i18n, {n} parts: the same deal again')
 

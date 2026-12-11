@@ -43,6 +43,9 @@ typedef struct {
 	bool lr2_taps;
 	/* MENU+START held a second goes Home from anything (tools/zyhome.c) */
 	bool home_chord;
+	/* ...and HOME, a key of its own, goes Home too, at its press (the Brick
+	 * Pro's, IN_HOME in its input): the pages name it for Home */
+	bool home_key;
 	/* L2+R2 flashes the battery's level on lights of the device's own */
 	bool battery_chord;
 	/* The pages say beside the d-pad that the left stick moves as it does,
@@ -254,7 +257,7 @@ static inline const char *dev_menu_word(const device_profile *p)
  * get the buttons this handheld does it with */
 typedef enum {
 	DEV_ROLE_BRIGHTNESS,  /* MENU+VOL on the Pixel 2, F1/F2 where they are keys */
-	DEV_ROLE_HOME,        /* MENU+START held, where zyhome runs */
+	DEV_ROLE_HOME,        /* HOME where it is a key, else MENU+START held, where zyhome runs */
 	DEV_ROLE_BATTERY      /* L2+R2, the battery's level on lights of its own */
 } dev_role;
 /* The buttons `c` does `role` with, as ids' names with "+" for together and
@@ -268,7 +271,7 @@ static inline const char *dev_role_keys(const dev_chords *c, dev_role role)
 	/* The Pixel 2's by the names its glyphs carry, MENU and VOL, as the
 	 * tutorial teaches it (DESIGN.md 12: chords with a plus) */
 	case DEV_ROLE_BRIGHTNESS: return c->bright == DEV_BRIGHT_MENU_VOL ? "MENU+VOL" : "F1/F2";
-	case DEV_ROLE_HOME:       return c->home_chord ? "MENU+START" : (const char *)0;
+	case DEV_ROLE_HOME:       return c->home_key ? "HOME" : c->home_chord ? "MENU+START" : (const char *)0;
 	case DEV_ROLE_BATTERY:    return c->battery_chord ? "L2+R2" : (const char *)0;
 	}
 	return (const char *)0;

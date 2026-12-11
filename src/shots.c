@@ -308,6 +308,7 @@ static void gm_said_preview(app *a, int k)
 
 int shot_controls = -1;
 int shot_hotkeys = -1, shot_hk_scope = -1, shot_hk_capture, shot_hk_key = -1;
+const char *shot_menu_button;
 int shot_stickcal = -1;
 /* --glyph-warm: the button faces a long session has opened asked for first
  * (src/ui.c, button_font), so a shot shows a glyph as it is drawn after an
@@ -492,6 +493,13 @@ static void shot_card2_pop(app *a)
 	fprintf(stderr, "--card2: no pop-up called %s\n", shot_card2);
 }
 int shot_songpop_ms = 1500;
+/* --libpop found:N|result:NEW,GONE,SYSTEMS|same [MS]: Zyper's pop-up while a
+ * start reads the card again (DESIGN.md 11.79): the read with N games found
+ * so far, MS after it came up; or its end, MS after it, with that many new
+ * games, games gone and new systems, or nothing new ("same"), the read's
+ * state up before it. 1400 by default: in, his hop over, held. */
+const char *shot_libpop;
+int shot_libpop_ms = 1400;
 const char *shot_song;
 bool shot_song_paused;
 /* --status's words into shot_st, the corner's stand-ins; false on a word it
@@ -530,16 +538,15 @@ bool shot_status_parse(const char *spec)
 		/* on the cable, held at the charge limit: the plug */
 		else if (!strcmp(w, "held")) shot_st.m.charging = shot_st.m.held = true;
 		else if (!strcmp(w, "blinkoff")) shot_st.m.blink_off = true;
-		/* what MENU > Battery Icon > Time Left writes: eta=200 is 3 h 20 min,
-		 * on the cable the time to full; without it, the percentage */
+		/* what MENU > Battery Icon > Time Left and Both write: eta=135 is
+		 * 2h 15m, on the cable the time to full; without it, none can come */
 		else if (!strncmp(w, "eta=", 4) && w[4] >= '0' && w[4] <= '9') shot_st.eta = atoi(w + 4);
-		/* Time Left before it has a time: calc is the dots two filled, calc=N
-		 * N of them (0 to 3); full is Charged, on the cable */
-		else if (!strcmp(w, "calc")) shot_st.calc = 2;
-		else if (!strncmp(w, "calc=", 5) && w[5] >= '0' && w[5] <= '3' && !w[6]) shot_st.calc = w[5] - '0';
+		/* Time Left before it has a time, one on its way: calc; full is
+		 * Charged, on the cable */
+		else if (!strcmp(w, "calc")) shot_st.calc = 1;
 		else if (!strcmp(w, "full")) shot_st.m.charging = shot_st.full = true;
 		/* MENU > Battery Icon for this shot, not the saved one: icon=bars,
-		 * icon=percentage or icon=time */
+		 * icon=percentage, icon=time or icon=both */
 		else if (!strncmp(w, "icon=", 5)) {
 			int k;
 
@@ -2632,6 +2639,13 @@ static void shot_compose_once(app *a)
 			 * (core_resume_fresh) */
 			shot_notice_head = T(S_POPUP_CORESTATE_HEAD);
 			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_CORESTATE_BODY));
+		} else if (!strcmp(shot_popup, "battsave")) {
+			/* "Battery almost empty" over a port (DESIGN.md 11.78): what
+			 * the launcher renders for portkeys as it hands over
+			 * (launch_port), the battery mark where a badge goes */
+			shot_notice_head = BATTSAVE_HEAD;
+			snprintf(pbody, sizeof pbody, "%s", BATTSAVE_BODY);
+			shot_notice_mark = NOTICE_MARK_BATTERY;
 		} else if (!strcmp(shot_popup, "player2_joined") || !strcmp(shot_popup, "player2_left")) {
 			/* A friend's browser joining NES Player 2 or leaving it
 			 * (p2op_notice): the player's name over what happened */
@@ -2717,10 +2731,10 @@ static void shot_compose_once(app *a)
 		snprintf(dt, sizeof dt, "%s.dtov", shot_path);
 		if ((shot_popup_pic ? notice_render_ex(shot_notice_head, shot_notice, shot_popup_pic, NOTICE_PICTURE,
 		                                        0, 0, dt, theme_index())
-		     : shot_popup ? notice_render(shot_notice_head, shot_notice, dt, theme_index())
 		     : shot_notice_mark
 		     ? notice_render_mark(shot_notice_head, shot_notice, (notice_mark)shot_notice_mark,
 		                          dt, theme_index())
+		     : shot_popup ? notice_render(shot_notice_head, shot_notice, dt, theme_index())
 		     : notice_render_ex(shot_notice_head, shot_notice, shot_notice_badge,
 		                        notice_look(shot_notice_kind), shot_notice_value,
 		                        shot_notice_target, dt, theme_index())) &&
@@ -2762,6 +2776,28 @@ static void shot_compose_once(app *a)
 		songpop_show(&g_songpop, head, body, song_hold(head, body), T0);
 		zr_works(&g_songpop_zyper, T0);
 		song_popup_draw(a, T0 + (unsigned)shot_songpop_ms);
+	}
+	/* The library's, on a clock of its own as the song's is: the read began
+	 * at T0 and came up a hold-scan later */
+	if (shot_libpop) {
+		const unsigned T0 = 100000, up = T0 + DS_MS_HOLD_SCAN, end = up + 2000;
+		int n[3] = { 0, 0, 0 }, found = 0;
+		float k, rise;
+
+		libpop_begin(&g_libpop, T0, false);
+		if (sscanf(shot_libpop, "found:%d", &found) == 1) {
+			libpop_found(&g_libpop, found);
+			libpop_at(&g_libpop, up, &k, &rise);
+			libpop_shot(a, up, up + (unsigned)shot_libpop_ms);
+		} else if (!strcmp(shot_libpop, "same") ||
+		           sscanf(shot_libpop, "result:%d,%d,%d", &n[0], &n[1], &n[2]) == 3) {
+			libpop_found(&g_libpop, 4454);
+			libpop_at(&g_libpop, up, &k, &rise);
+			libpop_end(&g_libpop, true, n[0], n[1], n[2], end);
+			libpop_shot(a, up, end + (unsigned)shot_libpop_ms);
+		} else {
+			fprintf(stderr, "--libpop: found:N, result:NEW,GONE,SYSTEMS or same, not %s\n", shot_libpop);
+		}
 	}
 	if (shot_card2 && !strncmp(shot_card2, "pop-", 4)) shot_card2_pop(a);
 	if (shot_heatpop >= 0) {
@@ -3268,7 +3304,7 @@ static void shot_tour_draw(app *a)
 		if (shot_tour_ids) {
 			static const char *const NAME[] = {
 				"dpad", "a", "b", "x", "y", "select", "start", "menu", "volup", "voldn", "power",
-				"l1", "r1", "l2", "r2", "f1", "f2", "l3", "r3",
+				"l1", "r1", "l2", "r2", "f1", "f2", "l3", "r3", "home",
 				"menu-dot-low", "menu-dot-middle", "menu-dot-high", "rest"
 			};
 			int i;
@@ -3277,7 +3313,8 @@ static void shot_tour_draw(app *a)
 			for (i = 0; i < TD_IDS; i++) fprintf(stderr, "TOUR-ID: %s %06x\n", NAME[i], td_id_color(i));
 			td_ids(true);
 		}
-		tour_menu_word(dev_menu_word(plat_profile()));
+		tour_menu_word(mk_menu_word());
+		tour_menu_held(mk_menu_held());
 		tour_pose(&t, (tour_step)shot_tour, now, shot_tour_ms, shot_tour_done,
 		          &c, dev_tutorial_model(plat_profile(), &c));
 		tour_lang_from(&t, (int)i18n_lang());
@@ -3431,6 +3468,21 @@ void take_shot(app *a)
 		}
 	} else {
 		if (shot_flip) shot_flip_theme(a);
+		if (shot_from.set) {
+			/* A moment of the corner's glide: a frame of where it starts,
+			 * at rest, and then the shot's own, --glide-at into the change */
+			shot_status keep = shot_st;
+			int mode = g_batt_mode;
+
+			shot_st = shot_from;
+			shot_st.shot = keep.shot;
+			if (shot_from.icon >= 0) g_batt_mode = shot_from.icon;
+			shot_glide_prime = true;
+			shot_compose(a);
+			shot_glide_prime = false;
+			shot_st = keep;
+			g_batt_mode = mode;
+		}
 		shot_compose(a);
 	}
 	if (out) {

@@ -105,6 +105,9 @@ typedef struct diatom_session {
 	const char   *shots;
 	/* RUN menukeys=: MENU's chords (chord.h, mchord), "" for none */
 	const char   *menukeys;
+	/* RUN menu=: the player's MENU Button where it is not the handheld's
+	 * own key: "r3", "l3", "select"; "" for the key's own */
+	const char   *menu;
 } diatom_session;
 
 static bool game_msg(const diatom_msg *m);
@@ -2797,18 +2800,43 @@ static unsigned g_sel_acts;
  * made for the frame loop, and their keys as the launcher said them */
 static mchord   g_mc;
 static unsigned g_mc_acts;
+/* RUN menu=select, the MENU Button's SELECT held (chord.h): how long, 0 for
+ * none; a chord taken under the hold's MENU, so the menu stays shut as it
+ * is let go; and whether the hold was MENU at the last poll */
+static unsigned g_sel_menu_ms;
+static bool     g_sel_mc, g_sel_held_was;
+/* The level keys' presses as the hold became MENU: one under it (MENU+VOL,
+ * the backlight) made it a chord too */
+static unsigned g_sel_presses;
 
 static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 {
 	const uint32_t view = chord_view(&g_sel, pad, g_sel_pad, pressed, g_sel_live);
 	chord_out o = chord_turn(&g_sel, view, g_sel_was,
 	                         diatom_port_now_us() / 1000, g_sel_live);
-	const uint32_t mine = mchord_poll(&g_mc, pad, pressed, &g_mc_acts);
+	const unsigned mc_before = g_mc_acts;
+	/* The hold is MENU: its chords see the key as where the handheld has
+	 * one, and so does the port's brightness (MENU+VOL) */
+	const uint32_t menu_pad = pad | (o.menu_held ? DIATOM_BIT(DIATOM_BTN_MENU) : 0);
+	const uint32_t mine = mchord_poll(&g_mc, menu_pad, pressed, &g_mc_acts);
 
 	g_sel_was = view;
 	g_sel_pad = pad;
 	g_sel_acts |= o.acts;
 	g_sel_took |= o.took;
+	if (o.menu_held && !g_sel_held_was) {
+		g_sel_mc = false;
+		g_sel_presses = diatom_levels_presses();
+	}
+	if (o.menu_held && g_mc_acts != mc_before) g_sel_mc = true;
+	if (o.menu && diatom_levels_presses() != g_sel_presses) g_sel_mc = true;
+	if (o.menu_held != g_sel_held_was) diatom_port_input_menu(diatom_env_menu_as(), o.menu_held);
+	/* Let go inside the hold: the menu opens unless a chord under it took
+	 * it, read at the next turn's MENU check as a pause the game did not
+	 * ask for (a brightness step under it took it too). Standalone
+	 * has no menu, and a hold there stays nothing. */
+	if (o.menu && !g_sel_mc && diatom_proto_active()) g_pause_requested = true;
+	g_sel_held_was = o.menu_held;
 	*give = o.give & ~mine;
 	return o.hide | mine;
 }
@@ -2833,6 +2861,9 @@ static void sel_reset(uint32_t pad)
 {
 	chord_reset(&g_sel);
 	if (g_hk_keyed) chord_set_keys(&g_sel, g_hk_key);
+	chord_menu_hold(&g_sel, g_sel_menu_ms);
+	if (g_sel_held_was) diatom_port_input_menu(diatom_env_menu_as(), false);
+	g_sel_mc = g_sel_held_was = false;
 	sel_live_update();
 	g_sel_was = g_sel_pad = pad;
 	g_sel_acts = 0;
@@ -2840,6 +2871,22 @@ static void sel_reset(uint32_t pad)
 	mchord_restart(&g_mc, pad);
 	g_mc_acts = 0;
 	diatom_env_poll_hook(sel_poll);
+}
+
+/* The player's MENU Button (RUN menu=): R3's or L3's press is MENU in the
+ * pad, SELECT held a second is MENU by chord.h's rule; none, the handheld's
+ * own MENU alone. Said at a game's start, before its first sel_reset */
+static void menu_button_set(const char *word)
+{
+	const bool r3 = word && !strcmp(word, "r3"), l3 = word && !strcmp(word, "l3");
+
+	diatom_input_set_menu_as(r3 ? DIATOM_BIT(DIATOM_BTN_R3) : l3 ? DIATOM_BIT(DIATOM_BTN_L3) : 0);
+	g_sel_menu_ms = word && !strcmp(word, "select") ? DIATOM_MENU_HOLD_MS : 0;
+	chord_menu_hold(&g_sel, g_sel_menu_ms);
+	if (word && word[0]) {
+		printf("diatom: MENU is %s too\n", word);
+		fflush(stdout);
+	}
 }
 
 /* The launcher's MENU chords (RUN menukeys=): "" none, MENU's buttons the
@@ -3039,6 +3086,7 @@ static int run_session_inner(const diatom_session *sn)
 	g_sel_states = true;
 	hotkeys_set(sn->hotkeys, false);
 	menukeys_set(sn->menukeys);
+	menu_button_set(sn->menu);
 	ffspeed_set(sn->ffspeed);
 	snprintf(g_shots, sizeof g_shots, "%s", sn->shots ? sn->shots : "");
 	diatom_env_core_quit_reset();
@@ -4738,6 +4786,7 @@ int main(int argc, char **argv)
 			sn.ffspeed = m.ffspeed;
 			sn.shots   = m.shots;
 			sn.menukeys = m.menukeys;
+			sn.menu = m.menu;
 			sn.mode   = start_mode;
 			sn.filter = start_filter;
 			sn.strength = start_strength;

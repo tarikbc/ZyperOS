@@ -86,6 +86,25 @@ pub fn device_of(path: &Path) -> io::Result<Option<crate::cards::Device>> {
     Ok(None)
 }
 
+/// The handhelds another's image carries that this image, of `device`, has
+/// the files for (carried.rs: the Brick Pro's a/brickpro.dtb in the Brick's
+/// image). Reads the image's boot partition only where some handheld is
+/// carried by `device`; none for an image from before them.
+pub fn carries(path: &Path, device: crate::cards::Device) -> Result<Vec<crate::cards::Device>, String> {
+    let carried: Vec<_> = crate::cards::Device::all().filter(|d| d.carried() && d.image() == device).collect();
+    if carried.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (_, boot) = crate::closed::boot_of(&|| open(path))?;
+    let mut out = Vec::new();
+    for d in carried {
+        if crate::carried::has(&boot, &crate::carried::tree(d.id()))? {
+            out.push(d);
+        }
+    }
+    Ok(out)
+}
+
 /// An xz number: seven bits a byte, low first, the top bit saying more follow.
 fn varint(buf: &[u8], at: &mut usize) -> Option<u64> {
     let mut n = 0u64;

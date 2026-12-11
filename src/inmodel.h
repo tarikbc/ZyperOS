@@ -38,7 +38,7 @@ typedef enum {
 	IK_DPAD,       /* the d-pad's four, which the left stick moves too */
 	IK_FACE,       /* A B X Y */
 	IK_SHOULDER,   /* L1 R1 L2 R2 */
-	IK_KEY,        /* SELECT START MENU */
+	IK_KEY,        /* SELECT START MENU HOME */
 	IK_LEVEL,      /* the volume and brightness keys */
 	IK_POWER,
 	IK_CLICK,      /* a stick pressed: L3 R3 */
@@ -84,10 +84,11 @@ static const in_info IN_INFO[] = {
 	{ IN_RS_RIGHT, "RS RIGHT", "rsright",  IK_STICK,    TD_R3     },
 	{ IN_RS_UP,    "RS UP",    "rsup",     IK_STICK,    TD_R3     },
 	{ IN_RS_DOWN,  "RS DOWN",  "rsdown",   IK_STICK,    TD_R3     },
+	{ IN_HOME,     "HOME",   "home",       IK_KEY,      TD_HOME   },
 };
 _Static_assert(sizeof IN_INFO / sizeof IN_INFO[0] == IN_COUNT, "one row for every button");
 
-/* Every button's, IN_LEFT to IN_RS_DOWN, in their order; NULL for anything
+/* Every button's, IN_LEFT to IN_HOME, in their order; NULL for anything
  * else (IN_NONE, IN_COUNT) */
 static inline const in_info *in_info_of(in_button b)
 {

@@ -24,6 +24,7 @@
  * Links tools/pkkeys.c, src/db.c and SQLite, and NOT SDL. */
 #include "../src/db.h"
 #include "../src/device/brick_input.h"
+#include "../src/device/r36s_input.h"
 #include "../src/device/pixel2_levels.h"
 #include "../src/eqdsp.h"
 #include "../src/keyrepeat.h"
@@ -1906,6 +1907,104 @@ static void the_screenshot(void)
 	}
 }
 
+/* The MENU Button over a port (src/menubutton.h, as the launcher's): a
+ * stick's press is MENU, its tap the menu, its chords MENU's, the stick
+ * never its own; SELECT held a second alone is MENU, MENU's tap as it is
+ * let go, a short SELECT nothing of MENU's, a button under it first its
+ * chord, one already held a plain SELECT; the poll woken for the hold */
+static void the_menu_button(void)
+{
+	static const dev_input r36s = R36S_INPUT;
+	rig r;
+	pk_key e[2];
+	const int r3 = dev_code_of(&r36s, IN_R3), sel = dev_code_of(&r36s, IN_SELECT);
+	const int start = dev_code_of(&r36s, IN_START), a = dev_code_of(&r36s, IN_ACCEPT);
+	const int l1 = dev_code_of(&r36s, IN_L1), left = dev_code_of(&r36s, IN_LEFT);
+
+	rig_init(&r, 4, 7);
+	pkkeys_use(&r.k, &r36s);
+	pkkeys_menu_keys(&r.k, IN_L1, IN_L2);
+	pkkeys_menu_as(&r.k, IN_R3);
+	ck(pkkeys_relevant(&r.k, (uint16_t)r3, 1), "R3 as MENU: R3 is read");
+	r.now = 1000;
+	tap(&r, r3, 80);
+	ck(pkkeys_menu_tapped(&r.k), "R3 as MENU: its tap is the menu");
+	r.now = 2000;
+	e[0] = ev(2000000, r3, 1);
+	pass(&r, e, 1, 2000001);
+	r.now = 2100;
+	e[0] = ev(2100000, l1, 1);
+	pass(&r, e, 1, 2100001);
+	r.now = 2200;
+	e[0] = ev(2200000, l1, 0);
+	e[1] = ev(2200100, r3, 0);
+	pass(&r, e, 2, 2200200);
+	ck(pkkeys_menu_acts(&r.k) == 1u << MK_SHOT && !pkkeys_menu_tapped(&r.k),
+	   "R3+L1: the screenshot, and R3 opens nothing");
+	pkkeys_menu_as(&r.k, IN_NONE);
+	r.now = 3000;
+	tap(&r, r3, 80);
+	ck(!pkkeys_menu_tapped(&r.k), "MENU Button back to FN: R3 is nothing of MENU's");
+
+	/* SELECT held */
+	pkkeys_menu_as(&r.k, IN_SELECT);
+	ck(pkkeys_relevant(&r.k, (uint16_t)sel, 1) && pkkeys_relevant(&r.k, (uint16_t)a, 1),
+	   "SELECT held as MENU: SELECT and every button are read");
+	r.now = 10000;
+	tap(&r, sel, 200);
+	ck(!pkkeys_menu_tapped(&r.k), "a short SELECT: nothing of MENU's");
+	r.now = 20000;
+	e[0] = ev(20000000, sel, 1);
+	pass(&r, e, 1, 20000001);
+	ck(pkkeys_wait(&r.k, r.now) == MB_HOLD_MS, "SELECT down: the poll is woken at the hold (%d)",
+	   pkkeys_wait(&r.k, r.now));
+	run_to(&r, 20000 + MB_HOLD_MS + 10);
+	ck(r.k.menu_held, "SELECT held a second: MENU held");
+	r.now = 21500;
+	e[0] = ev(21500000, sel, 0);
+	pass(&r, e, 1, 21500001);
+	ck(pkkeys_menu_tapped(&r.k), "and let go: the menu");
+	/* SELECT+START together: no MENU */
+	r.now = 30000;
+	e[0] = ev(30000000, sel, 1);
+	e[1] = ev(30000040, start, 1);
+	pass(&r, e, 2, 30000100);
+	run_to(&r, 33000);
+	ck(!r.k.menu_held, "SELECT+START together, held: no MENU");
+	e[0] = ev(33000000, start, 0);
+	e[1] = ev(33000010, sel, 0);
+	pass(&r, e, 2, 33000100);
+	ck(!pkkeys_menu_tapped(&r.k), "and no menu as they are let go");
+	/* A held, then SELECT: a plain SELECT */
+	r.now = 40000;
+	e[0] = ev(40000000, a, 1);
+	e[1] = ev(40100000, sel, 1);
+	pass(&r, e, 2, 40100001);
+	run_to(&r, 43000);
+	ck(!r.k.menu_held, "A held, then SELECT held: no MENU");
+	e[0] = ev(43000000, sel, 0);
+	e[1] = ev(43000010, a, 0);
+	pass(&r, e, 2, 43000100);
+	/* LEFT held, then SELECT: the hold all the same */
+	r.now = 50000;
+	e[0] = ev(50000000, left, 1);
+	e[1] = ev(50100000, sel, 1);
+	pass(&r, e, 2, 50100001);
+	run_to(&r, 50100 + MB_HOLD_MS + 10);
+	ck(r.k.menu_held, "LEFT held, then SELECT held a second: MENU");
+	r.now = 52000;
+	e[0] = ev(52000000, sel, 0);
+	e[1] = ev(52000010, left, 0);
+	pass(&r, e, 2, 52000100);
+	ck(pkkeys_menu_tapped(&r.k), "and the menu as SELECT is let go");
+	/* A stall: down and up in one pass, past the hold */
+	r.now = 60000 + MB_HOLD_MS + 300;
+	e[0] = ev(60000000, sel, 1);
+	e[1] = ev((60000 + MB_HOLD_MS + 200) * 1000LL, sel, 0);
+	pass(&r, e, 2, (60000 + MB_HOLD_MS + 250) * 1000LL);
+	ck(pkkeys_menu_tapped(&r.k), "SELECT down and up read late, past the hold: the menu");
+}
+
 /* MENU's chords over a port (src/menukeys.h, the one Screenshot): a button
  * pressed under MENU by the handheld's own table, MENU then opening nothing;
  * MENU alone still the menu; the chord's button alone nothing of MENU's */
@@ -1967,6 +2066,7 @@ int main(void)
 {
 	the_ladder();
 	the_menu_chords();
+	the_menu_button();
 	the_chord();
 	the_kernel_repeat();
 	the_clock();

@@ -1,0 +1,102 @@
+From: plastron
+Subject: [PATCH] mmc: sdio: the RK915's function FUNCE, by its device tree node
+
+Rockchip's RK915 SDIO Wi-Fi chip's function CIS has a FUNCE tuple that
+the core can't read as the SDIO spec has it. The driver's own kernel patch
+for a Rockchip 5.x BSP kernel (https://github.com/gamely-code/rk915,
+0001-rk915.patch, MMC_CAP2_WIFI_RK912 in sdio_cis.c) lets it pass when
+it is shorter than the spec's 28 or 42 bytes, and takes 512-byte blocks
+and the default one-second enable timeout instead of the tuple's.
+Without that the tuple is "bad", sdio_read_func_cis() fails and the
+card is never attached. Every RK915 port carries the same three lines:
+lcdyk0517/arkos.bsp.4.4 (3e479178), arkos.bsp.5.10 (778da611), and
+https://github.com/ImanolBarba/rk915 at
+bf237144d8fde7dffaef1777350b23d5d40d0920 (patches/3002), which Batocera
+builds for the R36 Ultra.
+
+Here it is a card quirk, MMC_QUIRK_BROKEN_FUNCE, set the way mainline
+sets the quirks of the cards it knows, from sdio_card_init_methods:
+that table runs before any CIS is read. It is keyed on the compatible
+of the card's node in the device tree, "rockchip,rk915", as silabs,wf200
+and ti,wl1251 are, and not on the SDIO ids: the RK915 answers with
+Microchip's WILC1000 ids (0x0296:0x5347), and a WILC1000's tuple is
+read as the spec has it. With the quirk the tuple's bytes are not read
+at all, so a short one is never read past its end (the BSP read bytes
+12, 13, 28 and 29 of it whatever its size).
+---
+diff --git a/drivers/mmc/core/card.h b/drivers/mmc/core/card.h
+index a7c364d..e63a473 100644
+--- a/drivers/mmc/core/card.h
++++ b/drivers/mmc/core/card.h
+@@ -311,6 +311,11 @@ static inline int mmc_card_broken_mdt(const struct mmc_card *c)
+ 	return c->quirks & MMC_QUIRK_BROKEN_MDT;
+ }
+ 
++static inline int mmc_card_broken_funce(const struct mmc_card *c)
++{
++	return c->quirks & MMC_QUIRK_BROKEN_FUNCE;
++}
++
+ static inline int mmc_card_fixed_secure_erase_trim_time(const struct mmc_card *c)
+ {
+ 	return c->quirks & MMC_QUIRK_FIXED_SECURE_ERASE_TRIM_TIME;
+diff --git a/drivers/mmc/core/quirks.h b/drivers/mmc/core/quirks.h
+index 940549d..d2fee75 100644
+--- a/drivers/mmc/core/quirks.h
++++ b/drivers/mmc/core/quirks.h
+@@ -219,6 +219,14 @@ static const struct mmc_fixup __maybe_unused sdio_card_init_methods[] = {
+ 			      MMC_QUIRK_LENIENT_FN0 |
+ 			      MMC_QUIRK_BLKSZ_FOR_BYTE_MODE),
+ 
++	/*
++	 * Rockchip's RK915 answers with Microchip's WILC1000 SDIO ids
++	 * (0x0296:0x5347), so only its node in the device tree tells it
++	 * apart
++	 */
++	SDIO_FIXUP_COMPATIBLE("rockchip,rk915", add_quirk,
++			      MMC_QUIRK_BROKEN_FUNCE),
++
+ 	END_FIXUP
+ };
+ 
+diff --git a/drivers/mmc/core/sdio_cis.c b/drivers/mmc/core/sdio_cis.c
+index afaa6ca..16a9f5c 100644
+--- a/drivers/mmc/core/sdio_cis.c
++++ b/drivers/mmc/core/sdio_cis.c
+@@ -17,6 +17,7 @@
+ #include <linux/mmc/sdio.h>
+ #include <linux/mmc/sdio_func.h>
+ 
++#include "card.h"
+ #include "sdio_cis.h"
+ #include "sdio_ops.h"
+ 
+@@ -186,6 +187,16 @@ static int cistpl_funce_func(struct mmc_card *card, struct sdio_func *func,
+ 	vsn = func->card->cccr.sdio_vsn;
+ 	min_size = (vsn == SDIO_SDIO_REV_1_00) ? 28 : 42;
+ 
++	/*
++	 * A card whose function FUNCE can't be read as the spec has it gets
++	 * 512-byte blocks and the default enable timeout, whatever its size
++	 */
++	if (mmc_card_broken_funce(card)) {
++		func->max_blksize = 512;
++		func->enable_timeout = jiffies_to_msecs(HZ);
++		return 0;
++	}
++
+ 	if (size == 28 && vsn == SDIO_SDIO_REV_1_10) {
+ 		pr_warn("%s: card has broken SDIO 1.1 CIS, forcing SDIO 1.0\n",
+ 			mmc_hostname(card->host));
+diff --git a/include/linux/mmc/card.h b/include/linux/mmc/card.h
+index 9dc4750..368691a 100644
+--- a/include/linux/mmc/card.h
++++ b/include/linux/mmc/card.h
+@@ -331,6 +331,7 @@ struct mmc_card {
+ #define MMC_QUIRK_NO_UHS_DDR50_TUNING	(1<<18) /* Disable DDR50 tuning */
+ #define MMC_QUIRK_BROKEN_MDT    (1<<19) /* Wrong manufacturing year */
+ #define MMC_QUIRK_FIXED_SECURE_ERASE_TRIM_TIME	(1<<20) /* Secure erase/trim time is fixed regardless of size */
++#define MMC_QUIRK_BROKEN_FUNCE	(1<<21)		/* SDIO function FUNCE tuple short or not to be trusted */
+ 
+ 	bool			written_flag;	/* Indicates eMMC has been written since power on */
+ 	bool			reenable_cmdq;	/* Re-enable Command Queue */

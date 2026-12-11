@@ -466,6 +466,11 @@ typedef struct {
 	 * the lock, "shot:l1,lock:l2" (chord.h, mchord); absent, none, as
 	 * ever: MENU's buttons the game's */
 	char menukeys[48];
+	/* RUN menu=: the player's MENU Button where it is not the handheld's own
+	 * key (ZyperOS's src/menubutton.h): "r3" or "l3", that stick's press is
+	 * MENU; "select", SELECT alone held a second is MENU (chord.h's
+	 * chord_menu_hold). Absent, the handheld's own MENU, as ever */
+	char menu[8];
 	/* RUN ffspeed= and SETHOTKEYS ffspeed=: the speed the Fast Forward
 	 * hotkey (ffwd) turns on from 1x, "1.5", "2", "3" or "max"; absent or
 	 * anything else, 2x */
@@ -548,6 +553,12 @@ uint32_t diatom_input_stick_keys(uint32_t *hold);
  * RUN that does not say so. SETLSTICK says it again over a game that runs
  * or is paused: the in-game menu's Controls tab's row. */
 void diatom_input_set_lstick(bool on);
+/* RUN menu=r3 or menu=l3, the player's MENU Button (ZyperOS's
+ * src/menubutton.h): that stick's press (DIATOM_BIT) is MENU, in the pad
+ * Diatom and the core read, so the core never sees it; 0, the handheld's own
+ * MENU alone, at every RUN that does not say so */
+void diatom_input_set_menu_as(uint32_t bit);
+uint32_t diatom_env_menu_as(void);
 /* Same Buttons: port 1 answers as port 0, its joypad and its sticks, read
  * through the same map, turbo and SELECT chords, so a game played in turns
  * hears the same pad as player 2 (my pick in the Take Turns lab, 2026-12-10:

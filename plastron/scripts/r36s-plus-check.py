@@ -242,6 +242,20 @@ def main():
 
     txt = read('plastron/buildroot/board/r36s/r36s-boot.txt').split('\n')
     check('#zy_panel=plus' in txt, 'r36s-boot.txt shows an R36S Plus\'s owner the line, zy_panel=plus')
+    # Every handheld the R36S's image carries has a line in r36s-boot.txt,
+    # its # taken off, that names it on the kernel's line: the R36S Plus's
+    # panel, the R36H's zy_handheld=r36h (its panels are the R36S's)
+    examples = [l[1:].strip() for l in txt if re.match(r'#zy_[a-z_]+=\S+$', l.strip())]
+    for row in rows:
+        if len(row) != 2 or row[1] != 'r36s':
+            continue
+        try:
+            named = any(handheld_words([e]) == ['zyperos.handheld=%s' % row[0]] for e in examples)
+        except ValueError as e:
+            named = False
+            print('  (%s)' % e)
+        check(named, 'r36s-boot.txt has a line that names %s, a handheld the R36S\'s image carries, '
+              'once its # is off' % row[0])
 
     if fails:
         print('r36s-plus-check: %d failed' % fails)

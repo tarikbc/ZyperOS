@@ -39,6 +39,10 @@ const char *const pkdev_backlight_file = BACKLIGHT;
 /* Its display is DRM's (the VOP's), whose master the port holds */
 const char *const pkdev_menu_fb = NULL;
 
+/* And the overlay goes on its cursor window, with a copy of the port's
+ * file (tools/portkeys.c): no layer of its own */
+const struct pklayer_ops *const pkdev_layer = NULL;
+
 void pkdev_volume(int mixer, int vol, bool jack)
 {
 	pkdev_ctl_write(mixer, GAIN_CTL, px2_gain_raw(vol, PKDEV_JACK && jack));

@@ -250,4 +250,10 @@ int ur_switch_event(const char *msg, unsigned long len, char *name, unsigned lon
  * /usr/share/usb_modeswitch). */
 int ur_switch_config(const char *const *dirs, const char *id);
 
+/* 1 for a device alias usbrole loads a driver for, as udev would: a USB
+ * device's ("usb:v0BDAp8179..."), and an SDIO card's ("sdio:c00v0296d5347"),
+ * a Wi-Fi chip soldered on the board's sdio slot (Rockchip's RK915 on the
+ * R36S clones that carry one) whose driver is a module too. Nothing else. */
+int ur_module_alias(const char *alias);
+
 #endif

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """check-desk: desk mode (src/device/desk.h, tools/desk), in SDL's dummy
-window, so no window opens: the host launcher as the Pixel 2 and as the
-Brick on tools/desk's sample card, driven over its control socket. The card
-has the interface sounds (res/sounds, as mk/payload.sh puts them on a card),
-and the launcher reads every one. Each one's
-panel is its size (a shot is the panel's pixels, 640x480 or 1024x768), the
+window, so no window opens: the host launcher as each handheld tools/desk
+runs (every one in config/handhelds) on tools/desk's sample card, driven
+over its control socket. The card has the interface sounds (res/sounds, as
+mk/payload.sh puts them on a card), and the launcher reads every one. Each
+one's panel is its size as its profile says it and tools/desk reads it (a
+shot is the panel's pixels: 640x480, 1024x768, 1280x720...), the
 zoom and the handheld around the screen change the window and come back in `state`, a
 press is held until let go, a tap's frame is timed, a late answer to a client
 already gone is dropped with the launcher still answering the next one, and
@@ -173,10 +174,11 @@ def main():
     desk = desk_module()
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-deskcheck-'))
     try:
-        run(desk, tmp, 'pixel2', (640, 480))
-        run(desk, tmp, 'brick', (1024, 768))
-        run(desk, tmp, 'r36s', (640, 480))
-        run(desk, tmp, 'g350', (640, 480))
+        # Every handheld tools/desk runs, at the panel it reads from the
+        # profile: the launcher's own `state` says the same, or it fails
+        for device in desk.DEVICES:
+            if device != 'desktop':
+                run(desk, tmp, device, desk.PANEL[device])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f'desk: {"all passed" if not fails else f"{len(fails)} failed"}')

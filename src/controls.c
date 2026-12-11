@@ -38,8 +38,9 @@ static menu_row row_volume(void)
 {
 	return (menu_row){ T(S_CONTROLS_KEY_VOLUME), T(S_CONTROLS_SOUND), false };
 }
-/* MENU+START, held a second (tools/zyhome.c), and brightness, as this
- * handheld does them (src/profile.c, dev_role_keys) */
+/* MENU+START, held a second (tools/zyhome.c), or HOME where it is a key,
+ * and brightness, as this handheld does them (src/profile.c,
+ * dev_role_keys) */
 static menu_row row_home(void)  { return (menu_row){ dev_role_keys(&chords, DEV_ROLE_HOME), T(S_CONTROLS_HOME), false }; }
 static menu_row row_brightness(void)
 {
@@ -52,7 +53,7 @@ static menu_row row_brightness(void)
  * two of the pages' own: the whole d-pad and the volume rocker */
 static const char *const GLYPH_NAMES[] = {
 	"A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "SELECT", "START", "MENU",
-	"POWER", "F1", "F2", "VOL", "VOL+", "VOL-", "DPAD", "< >", "^ v"
+	"POWER", "F1", "F2", "VOL", "VOL+", "VOL-", "HOME", "DPAD", "< >", "^ v"
 };
 
 static bool glyph_name(const char *s, size_t len)

@@ -4,6 +4,7 @@
 #include "blur.h"
 #include "design.h"
 #include "device/profile.h"   /* dev_menu_word */
+#include "menukeys_screen.h"  /* mk_menu_word: the MENU Button's */
 #include "ds/layout.h"  /* DS_FOOT_Y */
 #include "home.h"       /* page_font: **support** */
 #include "linebreak.h"
@@ -59,7 +60,11 @@ static const char *load_hold(str_id id)
 	static int at;
 	char *b = buf[at++ % 4];
 
-	snprintf(b, sizeof buf[0], T(id), dev_menu_word(plat_profile()));
+	/* Held as MENU (Hold SELECT), it is held first and START after */
+	if (mk_menu_held())
+		id = id == S_PORTLOAD_GO_BACK ? S_PORTLOAD_GO_BACK_HOLD
+		   : id == S_PORTLOAD_STILL_GO_BACK ? S_PORTLOAD_STILL_GO_BACK_HOLD : id;
+	snprintf(b, sizeof buf[0], T(id), mk_menu_word());
 	return b;
 }
 

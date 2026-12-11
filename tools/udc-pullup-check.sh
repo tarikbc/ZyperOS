@@ -13,13 +13,30 @@
 #    disables, keeps the state in struct sunxi_udc, sets it in
 #    sunxi_udc_enable() and clears it in sunxi_udc_disable();
 # 2. no later patch, the Smart Pro's included, touches the driver;
-# 3. the Smart Pro's kernel takes the Brick's patches, and both build the
-#    driver (CONFIG_USB_SUNXI_UDC0=y in their defconfigs as their patches
-#    leave them).
+# 3. the Smart Pro's kernel takes the Brick's patches, and every A133
+#    handheld (its flavor's SOC=a133: the Brick and the Smart Pro) builds
+#    the driver (CONFIG_USB_SUNXI_UDC0=y in its defconfig as its patches
+#    leave it, tools/kernelcfg.sh).
 set -u
 cd "$(dirname "$0")/.."
 P=plastron
 B=$P/buildroot
+PLASTRON_BOARDS=$B/board
+. $P/scripts/flavor.sh
+. tools/kernelcfg.sh
+# The A133's handhelds (each by the flavor of the image it runs, its own or
+# the one config/handhelds says carries it), and the boards whose patches go
+# over the Brick's, each once
+A133=
+BOARDS=
+for d in $(kernel_handhelds); do
+	fl=$(flavor_of_device "$(handheld_image "$d")")
+	[ -n "$fl" ] && [ "$(flavor_get "$fl" SOC)" = a133 ] || continue
+	A133="$A133 $d"
+	b=${fl%/*}
+	b=${b##*/}
+	case " brick$BOARDS " in *" $b "*) ;; *) BOARDS="$BOARDS $b" ;; esac
+done
 fails=0
 ok() { echo "  ok   $1"; }
 bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
@@ -32,7 +49,8 @@ H=drivers/usb/sunxi_usb/include/sunxi_udc.h
 # function, line" with the unit separator between (a patch line has tabs),
 # in the order they apply
 U=$(printf '\037')
-for p in $B/board/brick/linux/patches/*.patch $B/board/smartpro/linux/patches/*.patch; do
+# shellcheck disable=SC2086 # board names, one a word
+for p in $B/board/brick/linux/patches/*.patch $(for b in $BOARDS; do echo $B/board/$b/linux/patches/*.patch; done); do
 	awk -v p="$p" -v u="$U" '
 		/^\+\+\+ / { f = $2; sub(/^b\//, "", f); fn = ""; next }
 		/^--- / { next }
@@ -92,24 +110,16 @@ grep -q '^BOARD=/src/buildroot/board/brick/linux$' $S &&
 	grep -qx 'SOC=a133' $B/board/smartpro/smartpro.flavor &&
 	ok "the Smart Pro's kernel takes the Brick's patches, then its own (scripts/build-brick-kernel.sh, SOC=a133)" ||
 	bad "scripts/build-brick-kernel.sh or board/smartpro/smartpro.flavor no longer give the Smart Pro the Brick's patches: this check holds the wrong thing"
-patched() { # the folder, then the boards whose patches it takes, in order
-	o=$T/$1
-	shift
-	mkdir -p "$o"
-	for b in "$@"; do
-		for p in "$PWD/$B/board/$b/linux/patches/"*.patch; do
-			(cd "$o" && git apply --include='arch/arm64/configs/*' "$p") || return 1
-		done
-	done
-}
-for b in brick smartpro; do
-	case $b in brick) n=Brick ;; *) n="Smart Pro" ;; esac
-	if [ $b = brick ]; then patched brick brick; else patched smartpro brick smartpro; fi ||
-		{ bad "the $n's kernel patches do not apply"; continue; }
-	f=$T/$b/arch/arm64/configs/${b}_defconfig
-	[ -f "$f" ] && grep -qx 'CONFIG_USB_SUNXI_UDC0=y' "$f" &&
-		ok "the $n's kernel builds the driver (${b}_defconfig after its patches)" ||
-		bad "the $n's kernel (${b}_defconfig after its patches) has no CONFIG_USB_SUNXI_UDC0=y"
+[ -n "$A133" ] || bad "no handheld in config/handhelds has a flavor with SOC=a133: this check read no kernel"
+for d in $A133; do
+	if ! kernel_configs "$d" "$T"; then
+		bad "$d (SOC=a133): $KWHY"
+		continue
+	fi
+	# shellcheck disable=SC2086 # plastron's paths, no spaces
+	[ -z "$(kernel_unset USB_SUNXI_UDC0 -- $KCFG)" ] &&
+		ok "$d's kernel builds the driver ($KWHAT)" ||
+		bad "$d's kernel ($KWHAT) has no CONFIG_USB_SUNXI_UDC0=y"
 done
 
 echo "udc-pullup: $fails failed"

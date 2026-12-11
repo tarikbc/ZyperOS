@@ -123,6 +123,7 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_TYPE_GAME_TITLE 37
 #define DS_TYPE_CARD 71
 #define DS_TYPE_CLOCK 120
+#define DS_TYPE_CELL 18
 #define DS_FONT_REGULAR "menu.ttf"
 #define DS_FONT_SEMIBOLD "title.ttf"
 #define DS_FONT_CJK "zh-menu.otf"
@@ -203,6 +204,15 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_MS_ZYPER_POP 360
 #define DS_MS_ZYPER_EARS 420
 #define DS_MS_ZYPER_FOLLOW 60
+#define DS_MS_HOLD_EGG 5000
+#define DS_MS_ZYPER_DOZE 600
+#define DS_MS_ZYPER_SLEEP 4000
+#define DS_MS_ZYPER_Z 3000
+#define DS_MS_ZYPER_STRETCH 1000
+#define DS_MS_HOLD_CAPE 320
+#define DS_MS_ZYPER_FLY 900
+#define DS_MS_HOLD_AWAY 600
+#define DS_MS_ZYPER_RETURN 1000
 #define DS_MS_TOUR_REWARD 1100
 #define DS_MS_TOUR_PULSE 440
 #define DS_MS_HOLD_UNLOCK 2000
@@ -229,10 +239,12 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_MS_SHARPEN 200
 #define DS_MS_HOLD_LOAD 500
 #define DS_MS_LOAD_IN 200
+#define DS_MS_HOLD_SCAN 1000
 #define DS_MS_REST_READ 600
 #define DS_MS_HOLD_STEADY 1000
 #define DS_MS_HOLD_LOW_BATTERY 6000
 #define DS_MS_HOLD_HEAT 4000
+#define DS_MS_HOLD_SAVE_NOW 6000
 #define DS_MS_HOLD_CHARGE_LIT 10000
 
 /* out: arriving and moving. Quintic ease-out. */
@@ -270,9 +282,11 @@ typedef enum {
 	DS_SOUND_SHUTTER,
 	DS_SOUND_TAPE_KEY,
 	DS_SOUND_TAPE_WIND,
+	DS_SOUND_SNORE,
+	DS_SOUND_WHOOSH,
 	DS_SOUNDS
 } ds_sound;
-static const char *const DS_SOUND_ID[DS_SOUNDS] = { "move", "edge", "accept", "back", "deny", "reward", "shutter", "tape-key", "tape-wind" };
+static const char *const DS_SOUND_ID[DS_SOUNDS] = { "move", "edge", "accept", "back", "deny", "reward", "shutter", "tape-key", "tape-wind", "snore", "whoosh" };
 typedef enum {
 	DS_VOICE_WOOD,
 	DS_VOICE_GLASS,

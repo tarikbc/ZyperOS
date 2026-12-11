@@ -111,6 +111,18 @@ bool lib_scan(const char *roms_root, const char *folder, const char *exts,
  * folder. lib_scan_listing's answer is lib_scan's. */
 bool lib_scan_listing(const char *roms_root, const char *folder, const char *exts,
                       game_list *out);
+/* The same, saying as it goes how many games it has found in the folder so
+ * far: `seen(n, ctx)` each time that number grows, from the thread the read
+ * runs on, so a screen can count with it while the card is read (the start's
+ * read again, DESIGN.md 11.79). The top of the folder is counted as its
+ * directory is read, a game a file the shelf takes, so a folder of thousands
+ * counts up while it is read and not only once it has been; the folders in it
+ * as each is gone through. The last number said can be a little over the
+ * listing's count, by the discs a playlist beside them hides (the listing's
+ * count is the answer). `seen` NULL is lib_scan_listing. */
+typedef void (*lib_seen_fn)(int games, void *ctx);
+bool lib_scan_listing_seen(const char *roms_root, const char *folder, const char *exts,
+                           game_list *out, lib_seen_fn seen, void *ctx);
 void lib_scan_finish(const char *folder, game_list *l);
 /* A finished list's games added to another's (a second card's games to a
  * shelf, src/card2lib.h), `more` emptied, and the two told apart and put in

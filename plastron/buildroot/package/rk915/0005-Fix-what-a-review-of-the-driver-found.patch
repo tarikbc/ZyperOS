@@ -1,0 +1,173 @@
+From: plastron
+Subject: [PATCH] Fix what a review of the driver found
+
+- scan(): the scan's IEs were copied into scan_req.ie, 256 bytes on the
+  stack, with the length mac80211 gave, while max_scan_ie_len promised
+  userspace IEEE80211_MAX_DATA_LEN (2304): a scan with large IEs
+  overflowed the stack. max_scan_ie_len is now that buffer's size
+  (ieee80211_register_hw() takes mac80211's own IEs from it), and scan()
+  refuses IEs, channels or SSIDs beyond what scan_req holds (-EINVAL),
+  before it marks a scan as running.
+- set_key(): an unsupported cipher unlocked priv->mutex, which is only
+  taken after the switch. The unlock goes.
+- rpu_fw_priv_cmd_done(): the dump's size was trusted: it is now held to
+  the event's own length (skb->len) and to the room left in the buffer,
+  with no sum that can wrap, and the text stays ended after each piece.
+- fw_info's ADC dump: an offset that is not a multiple of 4 made the
+  loop's unsigned length wrap and read on; it reads whole words only.
+- rpu_rx_frame(): a frame shorter than the chip's RX header was read past
+  its end; it is dropped.
+---
+ inc/rpu_if.h  |  2 +-
+ src/main.c    | 31 +++++++++++++++++++++----------
+ src/procfs.c  |  2 +-
+ src/rpu_if.c  |  2 +-
+ src/rx.c      |  6 ++++++
+ src/umac_if.c | 15 +++++++++++++--
+ 6 files changed, 43 insertions(+), 15 deletions(-)
+
+diff --git a/inc/rpu_if.h b/inc/rpu_if.h
+index 3b3b2f4..d0e8cf5 100755
+--- a/inc/rpu_if.h
++++ b/inc/rpu_if.h
+@@ -233,7 +233,7 @@ extern void rpu_mac_stats(struct umac_event_mac_stats *mac_stats,
+ 				  void *context);
+ 
+ extern void rpu_fw_priv_cmd_done(struct fw_priv_cmd_done *event,
+-			   void *context);
++				 unsigned int len, void *context);
+ 
+ extern void rpu_fw_info_dump_start(void *context, unsigned int type, unsigned int reg);
+ 
+diff --git a/src/main.c b/src/main.c
+index 9cdbbdb..40e2f71 100755
+--- a/src/main.c
++++ b/src/main.c
+@@ -258,23 +258,34 @@ void rpu_fw_info_dump_start(void *context, unsigned int type, unsigned int reg)
+ }
+ 
+ void rpu_fw_priv_cmd_done(struct fw_priv_cmd_done *event,
+-			   void *context)
++			   unsigned int len, void *context)
+ {
+ 	struct img_priv *priv = (struct img_priv *)context;
++	struct fw_info_dump *info = priv->fw_info;
++	const unsigned int head = offsetof(struct fw_priv_cmd_done, info.data);
+ 
+-	if (priv->fw_info->offset+event->info.size >= priv->fw_info->len) {
++	/*
++	 * The size the event gives against the bytes it came with, and
++	 * against the room left in the buffer, with one byte kept for the
++	 * string's end: no sum that can wrap
++	 */
++	if (len < head || event->info.size > len - head) {
++		RPU_ERROR_MAIN("%s: dump of %u bytes in an event of %u\n",
++			       __func__, event->info.size, len);
++		return;
++	}
++	if (info->offset >= info->len ||
++	    event->info.size >= info->len - info->offset) {
+ 		RPU_ERROR_MAIN("%s: fw_info buf overflow\n", __func__);
+ 		return;
+ 	}
+ 
+-	memcpy(priv->fw_info->info + priv->fw_info->offset,
+-					event->info.data, event->info.size);
+-	priv->fw_info->type = event->hdr.descriptor_id;
+-	priv->fw_info->offset += event->info.size;
+-	if (event->info.end) {
+-		priv->fw_info->info[priv->fw_info->offset] = 0;
+-		priv->fw_info->finish = 1;
+-	}
++	memcpy(info->info + info->offset, event->info.data, event->info.size);
++	info->type = event->hdr.descriptor_id;
++	info->offset += event->info.size;
++	info->info[info->offset] = 0;
++	if (event->info.end)
++		info->finish = 1;
+ 
+ 	if (event->hdr.descriptor_id == DUMP_FW_CRASH_INFO) {
+ 		RPU_ERROR_MAIN("\n%s\n", priv->fw_info->info);
+diff --git a/src/procfs.c b/src/procfs.c
+index 1702ada..a7723b1 100755
+--- a/src/procfs.c
++++ b/src/procfs.c
+@@ -998,7 +998,7 @@ static int fw_info_seq_show(struct seq_file *s, void *v)
+ 	} else if (fw_info->type == DUMP_ADC_CAPTURE_DATA) {
+ 		unsigned int len = fw_info->offset;
+ 		unsigned int *pt = (unsigned int *)fw_info->info;
+-		while (len > 0) {
++		while (len >= 4) {
+ 			seq_printf(s, "%08x\n", *pt);
+ 			len -= 4;
+ 			pt++;
+diff --git a/src/rpu_if.c b/src/rpu_if.c
+index 6ece0d7..a36073d 100755
+--- a/src/rpu_if.c
++++ b/src/rpu_if.c
+@@ -3027,7 +3027,7 @@ int rpu_msg_handler(void *nbuff)
+ 	} else if (event == RPU_EVENT_FW_PRIV_CMD_DONE) {
+ 		struct fw_priv_cmd_done *info =
+ 				(struct fw_priv_cmd_done *)buff;
+-		rpu_fw_priv_cmd_done(info, p->context);
++		rpu_fw_priv_cmd_done(info, skb->len, p->context);
+ #ifdef SDIO_TXRX_STABILITY_TEST		
+ 	} else if (event == RPU_EVENT_TXRX_TEST) {
+ 		struct host_rpu_msg_hdr *hdr = (struct host_rpu_msg_hdr *)buff;
+diff --git a/src/rx.c b/src/rx.c
+index 1ea8bd5..7523a0d 100755
+--- a/src/rx.c
++++ b/src/rx.c
+@@ -685,6 +685,12 @@ void rpu_rx_frame(struct sk_buff *skb, void *context)
+ 	static unsigned int rssi_index;
+ 	unsigned char mic_status;
+ 
++	/* The chip's RX control information comes first: no frame without it */
++	if (skb->len < sizeof(struct wlan_rx_pkt)) {
++		dev_kfree_skb_any(skb);
++		return;
++	}
++
+ 	memcpy(&rx_control_info, skb->data, sizeof(struct wlan_rx_pkt));
+         /* Remove RX control information:
+          * unused more_cmd_data in RX direction is used to indicate QoS/Non-Qos
+diff --git a/src/umac_if.c b/src/umac_if.c
+index f2c7902..e1d78fe 100755
+--- a/src/umac_if.c
++++ b/src/umac_if.c
+@@ -1369,7 +1369,6 @@ static int set_key(struct ieee80211_hw *hw,
+ 	default:
+ 		result = -EOPNOTSUPP;
+ 		RPU_ERROR_CRYPTO("%s: not support cipher (%x)\n", __func__, key_conf->cipher);
+-		mutex_unlock(&priv->mutex);
+ 		goto out;
+ 	}
+ 
+@@ -1691,7 +1690,12 @@ static void init_hw(struct ieee80211_hw *hw)
+ 	hw->wiphy->max_scan_ssids = MAX_NUM_SSIDS; /* 4 */
+ 	 /* Low priority bg scan */
+ 	hw->wiphy->features |= NL80211_FEATURE_LOW_PRIORITY_SCAN;
+-	hw->wiphy->max_scan_ie_len = IEEE80211_MAX_DATA_LEN;
++	/*
++	 * The room scan() has for the scan's IEs (struct scan_req's ie[]);
++	 * ieee80211_register_hw() takes the IEs mac80211 adds from it, so
++	 * userspace's never overflow it
++	 */
++	hw->wiphy->max_scan_ie_len = sizeof(((struct scan_req *)0)->ie);
+ 	hw->max_listen_interval = 10;
+ 	hw->wiphy->max_remain_on_channel_duration = 5000; /*ROC*/
+ 	hw->offchannel_tx_hw_queue = WLAN_AC_VO;
+@@ -1923,6 +1927,13 @@ int scan(struct ieee80211_hw *hw,
+ 	}*/
+ 
+ 	RPU_DEBUG_UMACIF("%s: %s\n", UMAC_IF_TAG, __func__);
++
++	/* What struct scan_req and the firmware's command can hold */
++	if (req->ie_len > sizeof(scan_req.ie) ||
++	    req->n_channels > ARRAY_SIZE(scan_req.center_freq) ||
++	    req->n_ssids > ARRAY_SIZE(scan_req.ssids))
++		return -EINVAL;
++
+ 	scan_req.n_ssids = req->n_ssids;
+ 	scan_req.n_channels = req->n_channels;
+ 	scan_req.ie_len = req->ie_len;

@@ -81,3 +81,17 @@ and all of them, compared with the ones here, from a copy of dArkOSen-R36S's
 boot/dtb/clone/:
 
     python3 plastron/scripts/r36s-clone-check.py --stock DIR
+
+The genuine boards' own overlays, board-ID.dts and board-ID.dtbo, go on the
+genuine R36S's tree, after the panel's overlay, for a board with a part of
+its own that tree leaves out. The card holds them all, and r36s-boot.txt's
+zy_board=ID picks one (boot-slots.cmd); never on a clone's tree. Each is
+written by hand from its board's own tree, and board-ID.dtbo is dtc's build
+of it (dtc -@ -I dts -O dtb):
+
+  board-r36xx  the R36XX's Wi-Fi chip: the RK817's LDO9 as vcc_wifi, 3.3 V,
+               always on, from lcdyk0517/arkos4clone (MIT), commit
+               984506ce201e1433aafacba87409a9969fab1943,
+               boot/dArkOS/consoles/r36xx/rk3326-r36xx-linux.dtb
+
+plastron/scripts/r36s-board-check.py (make check-r36s-boards) holds them.

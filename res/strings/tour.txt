@@ -179,6 +179,17 @@ de = Drücke überall %s für Einstellungen.
 ja = %s でどこでも設定を開けます。
 it = Premi %s per le impostazioni, ovunque.
 
+[tour.menu.line_hold]
+note = As tour.menu.line, where MENU is opened by holding a button (MENU > System > Hotkeys > MENU Button: Hold SELECT). %s is the button as it is printed (SELECT). Keep it as it is, in Latin letters.
+en = Hold %s for settings, anywhere.
+zh-Hans = 随时长按 %s 打开设置。
+es = Mantén %s para la configuración.
+pt-BR = Segure %s para as configurações.
+fr = Maintenez %s pour les paramètres.
+de = Halte überall %s für Einstellungen.
+ja = %s 長押しでどこでも設定を開けます。
+it = Tieni %s per le impostazioni, ovunque.
+
 [tour.menu.note]
 note = The MENU lesson's note, beside Zyper's corner: MENU held with a button takes a screenshot on every screen and in a game too, the one Screenshot hotkey there is. %s is the keys as printed, "MENU+L1" ("FN+L1" on the R36S); the lock, MENU's other chord, is the lesson after (tour.lock). Keep it about as long as English's.
 en = %s takes a screenshot, in a game too.
@@ -211,6 +222,17 @@ fr = En jeu, appuyez sur %s, puis X.
 de = Im Spiel %s drücken, dann X.
 ja = ゲーム中に %s、続けて X。
 it = In gioco, premi %s, poi X.
+
+[tour.quit.line_hold]
+note = As tour.quit.line, where MENU is opened by holding a button (MENU Button: Hold SELECT). %s is the button as it is printed (SELECT). Keep it as it is, in Latin letters, and X too.
+en = In a game, hold %s, then press X.
+zh-Hans = 游戏中长按 %s，再按 X。
+es = En un juego, mantén %s y luego X.
+pt-BR = No jogo, segure %s e depois X.
+fr = En jeu, maintenez %s, puis X.
+de = Im Spiel %s halten, dann X.
+ja = ゲーム中に %s を長押し、続けて X。
+it = In gioco, tieni %s, poi premi X.
 
 [tour.quit.note]
 note = The second line: the game keeps its resume point, and the next start of it goes on from there. Keep it about as long as English's.

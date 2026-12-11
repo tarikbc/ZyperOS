@@ -379,6 +379,39 @@ de = Halten zum Entsperren
 ja = ロック解除の長押し
 it = Tieni per sbloccare
 
+[hotkeys.menu_button]
+note = A row of MENU > System > Hotkeys, first under MENU's chords: which button opens MENU. Its value is the button, as printed (MENU, FN, R3, L3), or hotkeys.menu_button_hold; Left and Right step through the ones this handheld has. A row's name, in Title Case where English writes one; MENU is the button's printed name, never translated.
+en = MENU Button
+zh-Hans = MENU 按键
+es = Botón MENU
+pt-BR = Botão MENU
+fr = Bouton MENU
+de = MENU-Taste
+ja = MENU ボタン
+it = Tasto MENU
+
+[hotkeys.menu_button_hold]
+note = A value of the MENU Button row: SELECT held alone for a second opens MENU (a short press is still SELECT's). SELECT is the button's printed name, never translated. Short: a row's value in the widest panel.
+en = Hold SELECT
+zh-Hans = 长按 SELECT
+es = Mantener SELECT
+pt-BR = Segurar SELECT
+fr = Maintenir SELECT
+de = SELECT halten
+ja = SELECT 長押し
+it = Tieni SELECT
+
+[hotkeys.menu_button_note]
+note = The footer of MENU > System > Hotkeys while the cursor is on MENU Button: the button chosen opens MENU on every screen and in a game, and a game never sees it. One line at the menu's size in the widest panel, about 750 units: about as long as English's.
+en = Opens MENU. Games never see it.
+zh-Hans = 用于打开 MENU，游戏收不到它。
+es = Abre MENU. Los juegos no lo ven.
+pt-BR = Abre o MENU. Jogos não o veem.
+fr = Ouvre MENU. Les jeux l'ignorent.
+de = Öffnet MENU. Spiele sehen sie nie.
+ja = MENU を開く。ゲームには届かない。
+it = Apre MENU. I giochi non la vedono.
+
 [hotkeys.menu_capture_hint]
 note = The capture screen's first line under the keys for Screenshot or Lock Screen, MENU's chords: hold MENU, then press one more button. %s is the MENU key as it is printed: MENU, or FN on the R36S. Keep it as it is, in Latin letters. One line, about 760 units, as hotkeys.capture_hint.
 en = Hold %s, then press a button.

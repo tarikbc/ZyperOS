@@ -257,6 +257,7 @@ bool plat_usb_link(int op)
 }
 
 int plat_usb_configured(void) { return -1; }
+void plat_usb_developer(bool on) { (void)on; }
 /* usbrole's state for Computer Connected (usbpower.h): none, asked as ever */
 bool plat_usb_power(usb_power *out) { (void)out; return false; }
 

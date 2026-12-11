@@ -380,6 +380,7 @@ the pause's word, the print) stays Lexend.
 | **game-title** | 37 (23 px on the Pixel 2) | SemiBold | the full game name below its cover row: meta's size, title's weight; its lines 40 apart (38 and 44 until 1.0.6) |
 | **card** | 71 (44 px on the Pixel 2) | Regular | the title drawn into a generated card (512 px wide) |
 | **clock** | 120 (75 px on the Pixel 2) | SemiBold | MP4's Classic look: the time played, large; digits only, so Lexend in every language |
+| **cell** | 18 (11 px on the Pixel 2) | SemiBold | the battery's charge inside its mark in the top bar (11.12): digits 13 units tall, the most the mark's 24 holds; digits only, so Lexend in every language |
 <!-- /generated:type -->
 
 - Text is placed by its capitals, not its em box: centered on them in a row,
@@ -749,6 +750,15 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **zyper-pop** | 360 | - | Zyper popping in by scale for the tutorial's hello, with his overshoot |
 | **zyper-ears** | 420 | - | Zyper's ears swinging out and back as he says hello |
 | **zyper-follow** | 60 | follow | Zyper's head and his lying down as they follow a stick each frame, in the stick calibration's Try It (DESIGN.md 11.74): follow's tau |
+| **hold-egg** | 5000 | - | a stick held past the run line of the stick calibration's Try It, down or up, this long without a break, before Zyper falls asleep or puts on his cape |
+| **zyper-doze** | 600 | out | Zyper falling asleep: his head going down onto his paws, his eyes shut at 60% of it; then he curls up |
+| **zyper-sleep** | 4000 | - | a sleeping Zyper's breath, one loop (Try It, and the charging screen) |
+| **zyper-z** | 3000 | - | each of a sleeping Zyper's three pixel z's on its way up, a third of it apart |
+| **zyper-stretch** | 1000 | turn | Zyper waking: a play bow with a yawn, then his hind legs stretched back, then up, each part on the turn curve |
+| **hold-cape** | 320 | - | Zyper standing in his cape once it has unfurled (move), before he crouches (press) and flies off |
+| **zyper-fly** | 900 | in | Zyper flying up and away in his cape |
+| **hold-away** | 600 | - | Zyper away after he flew off, before he may come back |
+| **zyper-return** | 1000 | out | Zyper flying back in from the other side; his cape then folds away in exit |
 | **tour-reward** | 1100 | - | a tutorial step's reward, before the next |
 | **tour-pulse** | 440 | - | the right glyph's two pulses after a press of the wrong button |
 | **hold-unlock** | 2000 | - | MP4's lock: SELECT and START held together this long unlock it |
@@ -775,10 +785,12 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **sharpen** | 200 | fade | a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it |
 | **hold-load** | 500 | - | a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it |
 | **load-in** | 200 | fade | ...and the loading picture coming in over what the panel showed |
+| **hold-scan** | 1000 | - | the card read again after a start still going this long after it began, before Zyper's pop-up says the library is updating (DESIGN.md 11.79): a read that is done by then never shows it; a read the player asked for (Rescan Folder) shows at once |
 | **rest-read** | 600 | - | both sticks let go and still this long before the stick calibration reads their middle (DESIGN.md 11.74), a ring filling round its circle |
 | **hold-steady** | 1000 | - | ...and a stick's outline steady this long, every way reached, before that stick is done by itself |
 | **hold-low-battery** | 6000 | - | the low-battery start screen before the handheld powers off |
 | **hold-heat** | 4000 | - | "Getting hot", on the home and over a game |
+| **hold-save-now** | 6000 | - | "Battery almost empty" over a port or your PICO-8, which keep no save state: half again a notice's four seconds, so it is read in the middle of play |
 | **hold-charge-lit** | 10000 | - | the charging screen lit after the last button, before it goes dark |
 <!-- /generated:motion -->
 
@@ -898,6 +910,8 @@ audio rows.)*
 | **shutter** | the Screenshot hotkey's shot, over a game or your PICO-8 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 |
 | **tape-key** | MP4's tape, A pressed: its mechanism's click (the Cassette look) | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 |
 | **tape-wind** | MP4's tape, a new song: the click as it winds (the Cassette look) | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 |
+| **snore** | Zyper asleep in the stick calibration's Try It, once a breath | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms |
+| **whoosh** | Zyper flying off in his cape in Try It (and softer as he comes back) | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms |
 <!-- /generated:sound -->
 
 - A step that moves plays **move**. A step that cannot, at the end of a list,
@@ -932,6 +946,14 @@ audio rows.)*
 - The Screenshot hotkey plays **shutter** as the shot is taken, in a game and
   over your PICO-8 (11.61), and nothing under UI Sounds Off. It is the one
   sound that plays while a game runs.
+- **snore** and **whoosh** are Zyper's in Try It (11.74), the same in every
+  voice, as the shutter is, and nothing under UI Sounds Off: a snore once a
+  breath as he sleeps, under **move**'s level, and a whoosh as he flies off
+  in his cape, at 60% as he comes back. What is breathed or blown swells
+  rather than strikes: each of their tones has a sixth number, the ms over
+  which it rises on half a cosine to its peak, and over the rest it falls to
+  silence on the other half (`tools/gensounds.py`), so neither starts or
+  ends with a click.
 
 ---
 
@@ -975,7 +997,7 @@ menus:
   cocked with his tongue in; the power-off from where he stands, or a hop
   and a pant when a charger goes in.
 - **Charging while off** (11.25): asleep, his eyes and mouth shut, breathing
-  slowly, his z's going up.
+  slowly, his pixel z's going up.
 
 - **An achievement won** (11.7): over a game, at the right end of the unlock's
   notice, a still picture of him as he rests in the menus. *(2026-11-07.)*
@@ -1011,7 +1033,28 @@ draws the cells. *(My picks in the pixel Zyper lab, 2026-12-05.)*
   cell lower, a blink is one shut frame, a landing one frame squashed 6%,
   and a hop or a breath moves him by whole cells.
 - **Try It's hero**: the side view on cells of 3.2 units with the cell round
-  him; lying down, his back legs go back, behind his tail.
+  him; lying down, his back legs go back, behind his tail. Crawling, each
+  leg reaches on past where lying puts it and back, so he stays on his
+  belly. His secret's poses (11.74) are new shapes on the same cells, never
+  a picture turned or stretched: asleep, his head on his paws with his eyes
+  a dash (three cells of ink stamped on the row through the eye, as the
+  head's shut eye is), then curled up in a round loaf with his tail tucked
+  and his haunch drawn in the cap's grey; the play bow, his fore legs bent
+  at the elbow (a leg's lower part turns about its knee), standing on his
+  lowest paw, with a yawn (his jaw dropped open over the beard, the tongue
+  in it); his hind legs stretched back; his cape, a cloth from his
+  shoulders over his back, its near face and a cell of lining along the
+  hem, tied at his neck, swaying as he stands and streaming back with a
+  ripple six times a second as he flies; and flying, fore legs ahead and
+  hind legs back.
+- **His z's**, asleep: z, z and Z, 4, 5 and 6 cells high, the beard's white
+  with the cell round them, on his own cells (`zy_zee`): Try It's sleeper's
+  and the charging screen's (11.25), the same art at any size. Each is in a
+  lane of its own, 7 cells along and 5 up from the last's, so none covers
+  another; each drifts up 3 cells and fades in and out over **zyper-z**, a
+  third of it after the last, and they come in over their first 900 ms.
+  A z is never turned: facing left, he sends them up to the left, the
+  letters as they are.
 - **The loading loop and the boot**: the same story as before with the
   pixel head, each handheld's head on whole pixels a cell.
 - **The lockup**: the pixel head beside the word, which stays the stroked
@@ -1123,7 +1166,9 @@ menu is over the home the glide waits at its start, drawing no more frames
 than the home would; it runs from the frame the menu starts to leave, so it
 is seen; a press during it moves the focus with its system. It runs only from a grid drawn last: never on the first frame, nor
 from Spotlight or Gallery. A frame of the glide is the same stills drawn at
-places between: nothing is decoded for it.
+places between: nothing is decoded for it. On Spotlight and Gallery the row
+makes room in the same way when a start's read of the card brings systems
+(11.79).
 
 MENU remains at the left footer with START after it, the position in the
 middle, and A at the right. SELECT still opens the player without another footer caption.
@@ -1701,7 +1746,15 @@ largest; it follows the level in **quick** (out), up and down. It is in
 **accent-ink** for volume and **light** for brightness, and one segment per
 step in the same color over **track**. In **quick** (out) sliding down 14,
 held **hold.bar** after the last press, out in **fade.out**. The same pixels
-on the shelf, over a Diatom game and over a port. Diatom reads the theme
+on the shelf, over a Diatom game and over a port. Over a port portkeys puts
+it, with whatever else is up over the port ("Getting hot", over your PICO-8
+the disc and On-Screen Stats), in one frame on the panel's cursor window on
+the Pixel 2, the R36S and the G350, and on the Brick, the Brick Pro and the
+Smart Pro on a layer of the display engine's own above the port's picture
+(channel 2, as TrimUI's own system puts its notices there): the same pixels
+from the same code, turned on the Smart Pro as its kernel turns the port's
+picture, the layer off as the last thing up goes, nothing of the port's
+taken or waited for (tools/pklayer.h). Diatom reads the theme
 from `/tmp/zyperos-theme`, which the launcher writes; portkeys, over a port
 the launcher has exited for, reads Appearance from the launcher's database
 and resolves Auto by the launcher's rule in the zone Date & Time saved, and
@@ -2426,7 +2479,8 @@ of the player's own goes on from wherever the loop was.
   the bubble stays. `check-i18n-shots` draws every step's wrong press in
   every language on every handheld. In the brightness step a
   volume key alone says "That's volume. Hold MENU too." ("Try F1 or F2." on
-  the Brick), and MENU alone "Hold MENU, then press VOL+." START, POWER and
+  the Brick), and MENU alone "Hold MENU, then press VOL+." START, POWER, HOME
+  (the Brick Pro's, which goes Home through zyhome, outside the launcher) and
   the volume and brightness keys are not wrong presses, and a press in the
   first 250 ms of a step, of any key, is the last step's thumb and is not
   heard. L1/R1 are wrong presses in every lesson but Move Around, whose note
@@ -2632,15 +2686,66 @@ it has priority for direct volume or brightness feedback.
   half-stroke; on the cable and held at the charge limit (11.26), a plug in
   **text** in the bolt's place, cut out the same way: two prongs, its body
   and its cord. It replaces the low-battery dot.
-- **Battery Icon** (MENU, under Home Screen): **Bars**, the default, is the
-  mark alone; **Percentage** writes the charge, "82%", 8 units left of the
-  mark in the clock's font and tabular digits, in the mark's own color
-  (**text-soft**, or **warning** when it is low), so the clock and the marks
-  before it move left by its width *(2026-11-05: the percentage or
-  just the bars)*; **Time Left** writes the time in the same place the same
-  way, "3 h 25 min" *(2026-11-07)*. Left and Right go round the three, A
-  forward. Saved as `battery_icon` ("bars", "percentage" or "time") in the
-  device's database.
+- **The charge in the battery** (Battery Icon's **Percentage** and **Both**,
+  below; what I chose on 2026-12-11, from each way drawn on the five
+  handhelds at their real size): the number alone, "82" with no percent
+  sign, inside the body, in Lexend SemiBold at **cell** (18), the largest
+  the body's height allows: a 0 is 13 units tall, its ink on the row's
+  middle (8 panel pixels on the Pixel 2, 0.62 mm on its 48.8 mm of glass,
+  small there; 0.83 mm on the Brick, 0.89 on the R36S and the G350, 0.91 on
+  the R36S Plus, 1.04 on the Smart Pro), the digits centered on their advance
+  (proportional: centered in the body, they move nothing beside it). The
+  fill is the level, 1 unit inside the outline, up to 32 x 16 with 4-unit
+  corners, at least 4 wide while there is any charge, and the digits are cut
+  out of it, so the ground shows through them where they cross it; past the
+  fill's end they are in the outline's ink. The number and the level are
+  read at once, over the filled part and the empty part alike. The body
+  grows for "100": it is as wide as the digits and 10 more
+  (`STATUS_NUM_AIR`: the outline, the fill's unit, air), never under 40, so
+  only 100% makes it wider, by 4, and the marks before it glide left by
+  that (below). Charging: the fill in **accent-ink**, the digits cut out of it as
+  always, nothing over the body, and the bolt beside it: 0.8 of the mark's
+  bolt (13.2 x 18.4) in **accent-ink**, on the row's middle, at the right end
+  of 17 units of room right of the tip (`STATUS_BESIDE`), so the marks glide
+  left by 17 on the cable; held at the Charge Limit, the plug there, as
+  tall, in **text**. Low, 10% and under off the cable, all of it in
+  **warning**: the outline, the tip, the fill and the digits; at 5% the fill
+  blinks as the mark's does, and the digits stay. The digits are drawn into
+  the marks' texture with the rest (`src/topbar.c`'s cell_digits renders
+  them once a value, `src/status.c` cuts them out of the fill), so the
+  corner paints again only when the percent changes. The other marks keep
+  their 12 to whatever is beside them. It replaces the percentage written
+  left of the mark, "82%" in the clock's font, from 2026-11-05: no
+  percentage is written beside the battery any more. The low-battery start
+  screen (11.24) and the charging screen (11.25) keep the mark without it.
+- **Battery Icon** (MENU, under Home Screen): **Bars** is the mark alone;
+  **Percentage**, the default on a new card since 2026-12-11, is the charge
+  in the battery (above); **Time Left** writes the time 8 units left of the
+  mark in the clock's font and tabular digits, in **text-soft** (**text**
+  over a paused game, where a white frame under **scrim.game** leaves
+  text-soft short of its contrast) or **warning** when the battery is low
+  *(2026-11-07)*; **Both** is the charge in the battery and
+  the time left beside it, at once *(2026-12-11; asked for on the Discord on
+  2026-12-06, "Battery percentage + Time left?")*. Nothing takes turns. The
+  marks before the time stand 12 units left of it. When what stands left of
+  the battery's right end changes width - the time comes, goes or changes
+  width, the battery grows for 100, the bolt's room comes or goes with the
+  cable - it glides to its new place in **move** (160 ms) on the **out**
+  curve, from wherever it is, a new change taking over from there (the
+  menus' `src/tween.h`): the marks, the time and the battery itself, by
+  whole units, and the song's room between them and the clock with them.
+  The bolt slides in with its room from the right end, fading in as far as
+  the room has opened, and out the same way. The time's words show only as
+  far as their room has opened, so they never pass under the marks still on
+  their way *(2026-12-11: a glide, not a jump)*. The marks' texture is
+  painted where they rest and blitted in two parts, the marks and the
+  battery, so a glide paints nothing; the frames come only while it moves.
+  Left and Right go round the four, A forward. Saved as
+  `battery_icon` ("bars", "percentage", "time" or "both") in the device's
+  database; a card that has one keeps it (the default was Bars until
+  2026-12-11, and seeding writes only what is absent).
+  The time is short: "2h 15m", "45m" under an hour, "3h" on the hour
+  *(2026-12-11)*, each language's own short form (`corner.left_*`).
   Off the cable the time is `src/battery_eta.h`'s: the gauge reads whole
   percent, so it is read from how long a percent takes to fall, as an
   exponential average over 10 minutes weighted by each fall's length, with
@@ -2662,16 +2767,14 @@ it has priority for direct volume or brightness feedback.
   cable the gauge's straight line (the charge to the Charge Limit, or to
   full, over the current going in; 50 mA or more) is blended over 30 s into
   the charging screen's time to full (`src/charging.h`, CC then CV, after its
-  30 s settle). `batt_corner_kind` says what the corner writes: the time;
-  three dots filling in turn (STATUS_CALC_W wide, a step every 400 ms,
-  asking for a frame only for the first minute of them) while there is no
-  time yet and one is coming, in **text-soft** and **track** as the fan's lit
-  and unlit parts; "On hold" held at the Charge Limit, and "Charged" when
-  full, in the time's place beside the plug or the bolt *(2026-11-08)*; and
-  the percentage only where none can come (a charger whose gauge cannot say
-  its current), so the corner is never without a number or a word. Up to
-  `STATUS_PCT_MAX` (160) units are kept for the text; the corner asks for a
-  frame each minute while it shows a time, as the clock does.
+  30 s settle). `batt_corner_kind` says what the corner writes: the time, the
+  time to full on the cable; "On hold" held at the Charge Limit, and
+  "Charged" when full, in the time's place beside the plug or the bolt
+  *(2026-11-08)*; and nothing while there is no time yet, or where none can
+  come (a charger whose gauge cannot say its current): the battery says the
+  rest *(2026-12-11; three dots and the percentage stood there before)*. Up
+  to `STATUS_PCT_MAX` (160) units are kept for the text; the corner asks for
+  a frame each minute while it shows a time, as the clock does.
 
 The games title lives below the cover row (11.1), separate from the header.
 Status marks are cached in a small texture when their values change; the
@@ -3933,7 +4036,9 @@ that scrolls has reached its end and rested there, whichever is longer; out
 over **fade-out**. A new song while it is up changes the words where it is,
 back to full at once if it was fading, with no second slide: songs do not
 queue behind one another. No sound of its own; an **L2**/**R2** press plays
-**move**, or **deny** with no music to move. It never takes a press.
+**move**, or **deny** with no music to move. It never takes a press. The
+library's pop-up (11.79) shares its place, one slab at a time: while a
+song's is up it has the place, and the library's comes in again after.
 
 **MP4's track.** While MP4 is heard behind the shelf, **L2**/**R2** move MP4
 (11.14), and the same pop-up says MP4's track as the press lands: music and
@@ -3976,7 +4081,8 @@ takes the display. Due over a menu, MP4 or the tutorial, it waits for the
 home, and goes unsaid if the chip cools under 85 C first. Over a game it is the notice (11.7) with a thermometer in
 **warning** where an achievement's badge goes, the lines left-aligned
 beside it, held **hold-heat**, ahead of every pop-up waiting (an alert,
-src/noticeq.h). Host shots: `--heatpop MS` (MS ms after he starts up) and
+src/noticeq.h). Over a port it is the same notice, put up by portkeys where
+11.6 says the bar goes, on every handheld with ports. Host shots: `--heatpop MS` (MS ms after he starts up) and
 `--notice "Slowing down to cool off." "Getting hot" --notice-heat`.
 
 At 115 C the kernel powers the handheld off in order (/sbin/poweroff): the
@@ -4049,9 +4155,12 @@ on a charger: the game saved and the send-off played as ever, then this in
 place of black, ZyperOS off (the music too).
 
 On the ground: Zyper asleep, 211 tall, his middle at (512, 198), his eyes and
-mouth shut, tongue in, rising and falling with a slow breath (4 s), and three
-z's in **text-dim** going up from his head and fading, in **meta**,
-**menu** and **title**; the clock in its corner (11.12); under him the
+mouth shut, tongue in, rising and falling with a slow breath
+(**zyper-sleep**), and his pixel z's (10.1) on his head's own cells, from
+the cell nearest his head's right edge at his middle, up and to the right,
+fading in and out (2026-12-11: the same pixel z's as Try It's
+sleeper; they were the letters z, z and Z in **text-dim** at **meta**,
+**menu** and **title**); the clock in its corner (11.12); under him the
 status corner's battery mark, half again as large and charging, before the
 percentage in **title** **text**, centered as one row at y 390; at y 506 the
 speed in **label** **text-soft**, "Charging · 7.4 W · wall charger" ("Plugged
@@ -7188,7 +7297,7 @@ the tiles' style is read off a name.
 | A choice's picture | `src/ds/preview.c`, `preview.h` | 11.3: the column at an option list's left (`menu_pick_hover`): `ds_preview_layout` on the layout engine (the small screen a 4:3 leaf, **preview-note-gap**, the note's room in meta lines, the set's tallest), `ds_preview_screen_begin` / `ds_preview_screen_end` (the screen's ink, its **edge** frame of `DS_FRAME` and its corners `DS_RADIUS_ROW`, the focus fill's beside it), `ds_preview_note`; the column **preview-col-w**, to **preview-col-min** where the choices run long (`ds_preview_col_w`), **preview-gap** from the rows. The Display list's picture is `src/dmodepreview.c`, each mode placed as Diatom places it (`src/dmodefit.c`, `check-dmodefit`). |
 | A row's scale | `src/ds/scale.c`, `scale.h` | 11.3: the graded bar a row carries as its value (`ds_scale_value`, `ds_scale_parse`), drawn by `menu_draw` in the page's scales' column (`ds_scale_draw`, `DS_SCALE_MIN_W`, `ds_scale_num_w`); `check-scale` holds the value's round trip and range and the knob's place in both themes. |
 | A color chart | `src/ds/colorref.c`, `colorref.h` | 11.3: `ds_color_ref_draw`, the 24-patch chart, a grey ramp and the hues, tall in a column or wide in a list's picture. |
-| Status corner | `src/status.c` | 11.12. Its marks keep drawings of their own, by decision (2026-11-14, round 2 of the design system): at 24 units, 15 pixels on the panel, each shows a state - a signal's lit arcs, a charge, a sweep - and is drawn for that size as a distance field, where `ui_glyph`'s are 56 to 72-unit marks for a choice. They share their distances (`src/ds/sdf.h`), not their shapes. |
+| Status corner | `src/status.c`; the charge's digits `src/topbar.c` (cell_digits) | 11.12. Its marks keep drawings of their own, by decision (2026-11-14, round 2 of the design system): at 24 units, 15 pixels on the panel, each shows a state - a signal's lit arcs, a charge, a sweep - and is drawn for that size as a distance field, where `ui_glyph`'s are 56 to 72-unit marks for a choice. They share their distances (`src/ds/sdf.h`), not their shapes. |
 | Zyper | `tools/zyperdef.py` → `src/zypermark.h`; `src/zyper.h` (`src/zyperhead.c`, `src/zyperbody.c`); `src/zyperdraw.c` | section 10 |
 | Art | `res/` | the table below |
 
@@ -8132,7 +8241,9 @@ panel, counted at each vertical blank as `px2-shot --fps` counts them, and
 Speed left out, as PICO-8 says nothing of it. portkeys draws both on the
 panel's cursor window with the volume bar and "Getting hot", in one frame
 (tools/pkover.h), and keeps PICO-8's display borrowed while they show (only
-over your PICO-8, whose script opens its display once). On-Screen Stats is
+over your PICO-8, whose script opens its display once). On the display
+engine's layer (11.6) nothing is borrowed, and the line leaves FPS out for
+now: that display gives a program no vertical blank to count frames at. On-Screen Stats is
 turned on in the menu over it (its row: On or Off on Left and Right, A its
 page, the same one as over a game) or over a Diatom game; portkeys reads it as
 the menu closes.
@@ -8820,7 +8931,10 @@ the launcher's (`menukeys` in its database). **The screenshot**: over your
 PICO-8 its own 128 x 128 picture as before, over any other port the whole
 frame on the panel, turned back to landscape, to `Screenshots/<System>/<the
 game> <time>.png` (the launcher hands the folder over to every port), with
-the shutter, the buzz and the pop-up with the shot in it. **The lock** is
+the shutter, the buzz and the pop-up with the shot in it. On the Brick, the
+Brick Pro and the Smart Pro the frame is the page of fb0 its pan shows, as
+the in-game menu keeps it, read and nothing written: the port's own frame,
+landscape before the Smart Pro's kernel turns it. **The lock** is
 the launcher's own, as on every screen and in a game *(on my R36S,
 2026-12-03: it behaves like the other locks, the screen dark and the
 pop-up for holding START+SELECT; until then portkeys
@@ -9001,8 +9115,9 @@ yet: their keys are portkeys'.
   on, not MP4's own lock, and on the home over the theme's plain color. One
   lock code for the whole OS: the picture under it, live, where the screen
   can draw it, else the screen as it was, blurred.)*
-- **MENU > System > Hotkeys** ends with them, under a rule, the footer saying
-  "On every screen, in a game too." while the cursor is on them: Screenshot
+- **MENU > System > Hotkeys** ends with them, under a rule, first **MENU
+  Button** (below), the footer saying
+  "On every screen, in a game too." while the cursor is on the chords: Screenshot
   and Lock Screen with their chords (A captures: MENU held, then a button,
   MENU let go keeps it; a button the other has asks the swap question), and
   **Hold to Unlock**, 0.5, 1, 2, 3 or 5 s ("0,5 s" where the language writes
@@ -9016,6 +9131,55 @@ yet: their keys are portkeys'.
   stand-in on the stage, never the handheld. Settings lights MENU alone: with the
   shoulders lit too it turned to show them and MENU's dots went out of
   sight; the lock's lesson faces front, MENU a tab and L2 standing up.
+
+**MENU Button** *(2026-12-10: the R36H is the R36S's board in a case with
+no key on FN's pin, so it never reached MENU; my pick: a row on every
+handheld, the choices each one has: "have it for all systems, but for those
+that don't have a stick, show the MENU and hold SELECT options". The hold
+builds on a contributor's change for the R36H, #689)*. Which button opens
+MENU, the first row under MENU's rule, round on Left and Right (A too), its
+value that button drawn as its glyph (its own key's for its own), or
+**Hold SELECT** in words, in the
+**accent-ink** where it is not the handheld's first; its footer "Opens MENU
+everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
+
+- **The choices**, from the profile, never a list of handhelds: the
+  handheld's own key (MENU, FN) where it prints one; **R3** and **L3** where
+  it prints that stick; **Hold SELECT** always. The first is its own key,
+  else R3, and is kept as no setting at all (`menubutton` in the device's
+  database, the choice's word otherwise). The Pixel 2, the Brick and the
+  Smart Pro show MENU and Hold SELECT; the R36S FN, R3, L3 and Hold SELECT;
+  a handheld with no MENU key and two sticks, R3 (first), L3 and Hold SELECT.
+- **The handheld's own key stays MENU** whatever the choice: it has no other
+  use, and no choice leaves a player with no MENU.
+- **R3 or L3** is MENU's alone, on every screen, in a game and over a
+  program: MENU held while it is, its press as it is let go, MENU's chords
+  under it (R3+L1 the screenshot, R3+L2 the lock, R3+VOL the backlight where
+  that is MENU's, R3+START held Home). A game never sees it: Diatom turns it
+  into MENU before the core reads the pad (RUN `menu=r3`), so a PlayStation
+  game loses R3 and Gearcoleco its keypad's 8, which Button remapping can
+  give another button. A program sees it, as it sees MENU's chords'
+  buttons: portkeys holds no pad (above), and opens the in-game menu as it
+  is let go.
+- **Hold SELECT**: SELECT alone held a second is MENU, held from then, its
+  chords MENU's, and opens MENU as it is let go unless one of them took it;
+  a SELECT let go sooner is SELECT's press, given as it is let go, on the
+  launcher's screens and in a game alike. A button pressed under SELECT
+  first makes it SELECT's chord and no MENU: the hotkeys (SELECT+R1 saves)
+  and Hold to Unlock (SELECT and START together) work as ever, and SELECT
+  held a second, then START held, is Home. A game button already held as
+  SELECT comes makes SELECT the game's at once (the soft reset), the d-pad
+  aside, which a hand holds to play. The capture screen of the hotkeys reads
+  SELECT as their holder, however long.
+- **MENU is drawn as the handheld's own key** wherever the launcher names
+  MENU, as that key opens it whatever the choice; on a handheld with none,
+  as the MENU Button: hints, the tutorial's lessons and its drawing (the key
+  lit), the chords' rows ("R3+L1"), the words ("Press R3 for settings",
+  "Hold SELECT for settings, anywhere."). The row's value is always the
+  button chosen.
+- The launcher, Diatom (RUN `menu=`), portkeys (the same setting) and Home
+  (tools/zyhome.c, from a word the launcher leaves beside its socket) judge
+  it by one rule and one hold.
 
 Host shots: `hotkeys-menu-keys`, `hotkeys-menu-capture`,
 `hotkeys-menu-capture-keys`, `menu-locked` (`--menu-lock K`) and
@@ -10606,7 +10770,13 @@ his legs go only for a left or right share. Up and down use the same line:
 under 90% his head follows the stick (**zyper-follow**) and no leg moves;
 past it up he jumps 42 units (**zyper-hop**, **quick** on the ground before
 the next, a 6% squash for **press** as he lands, his ear back, a shadow under
-him that the jump makes smaller); past it down he lies down, his tail going.
+him that the jump makes smaller); past it down he lies down, his tail going,
+and past it down with a left or right share of 12% or more he crawls the
+share's way on his belly, 50 to 160 units a second by the share, each leg
+reaching on past where lying puts it and back, a front leg with the hind
+leg of the other side. One pose at a time: a thumb's full push down drifts
+10 to 30% to a side, and until 2026-12-11 he lay down and ran at once on it
+(his gait came from the push's length, his lying from its down share).
 Under the strip, the stick's dot in a circle with the run line at 90% and a
 mark at each of the four ways: a way's mark turns **accent-ink**, with the
 measure's **move** for a way, the first time its own share passes 90% (a
@@ -10616,14 +10786,52 @@ stick and a set of gains: the hop of 8.3, a pant (**zyper-pant**) and
 stick's click glyph (L3 or R3) and the push in the **title** size ("Left
 100%"), and what Zyper does at that push, one word for each thing: Still,
 Walk and Run for a push left or right, Look Up and Look Down for one up or
-down under 90%, Jump and Lie Down past it (Run, Jump and Lie Down, the ones
-past the line, in **accent-ink**). A jump or lying down is said before his
-gait, his gait before his head; the word is the hero's own
+down under 90%, Jump, Lie Down and Crawl past it (Run, Jump, Lie Down and
+Crawl, the ones past the line, in **accent-ink**). A jump, lying down or a
+crawl is said before his gait, his gait before his head; the word is the
+hero's own
 (`sh_hero.doing`), so it cannot say another thing than he does. The stick
 pushed further is the one shown. Y puts the gains of before on the driver
 (**Before**, "Before: run past 90%.") and Y again the calibration's, and the
 ways are counted again each time, so a short side stays unlit on the gains
 of before; A or B leaves, and the calibration is what stays.
+
+**Zyper's secret.** *(2026-12-11.)* Nothing on the screen, in the guide or
+in any string says it is there. A stick held past the run line down for
+**hold-egg** (5 s) without a break, and Zyper falls asleep where he is: his
+head goes down onto his paws over **zyper-doze** (out), his eyes shut at 60%
+of it, and at its end he curls up in a ball, his tail tucked round him,
+breathing slowly (**zyper-sleep**), his pixel z's going up (10.1) and a soft
+**snore** as he breathes in, once a breath. A dip under the line starts the
+count again; it counts the push, not the pose, so a crawl counts too. Let
+go, he sleeps on, so the handheld can be put down to watch him: the push
+that put him to sleep never wakes him, even drifting to a side, but any
+other push does, a new one any way or that one turning another way. His
+z's go in **exit**, and he stretches over **zyper-stretch**, each part on the
+turn curve: into a play bow, his rump up on straight hind legs and his
+chest down on his fore legs, bent at the elbow, forearms flat on the ground
+before him, yawning (his eyes shut, his jaw dropped open);
+then forward onto straight fore legs with his hind legs stretched out
+behind him; then up. Then he does what the push says.
+
+A stick held past the line up for **hold-egg**, jumping all the while, and
+once he lands a cape unfurls from his shoulders (**move**, out) in the
+accent you chose (3.5), its lining that a shade darker, toward his
+outline; he stands in it for **hold-cape**, crouches for **press**, and flies
+up and away toward the way he faces over **zyper-fly** (in) with a
+**whoosh**, his fore legs ahead, his hind legs back and his cape streaming,
+by whole cells, his shadow going as he rises. Held up, he stays away; once
+the stick is let go, and away at least **hold-away**, he flies back in from
+the other side, as if round the world, over **zyper-return** (out), with a
+softer whoosh (60%), lands where he took off with the **press** squash, his
+cape folds away in **exit**, and he pants once, proud.
+
+Only Zyper changes. The word beside the circle stays the push's all the
+while (Lie Down while he sleeps on a held Down, Still once it is let go,
+Jump while Up is held), the four ways go on counting, A, B and Y do what
+they always do, and the calibration is what it was: the hero
+(`src/stickhero.h`) has no part in the gains, and the same pushes through
+the real screen save the same gains with his secret as without it.
 
 **The tutorial.** The sticks step (11.10) after Power, before the choices:
 the same measure on the stage, the step's glyph the stick measured. Every
@@ -10648,14 +10856,26 @@ rest only, each way's gain, the measure's readings, the commands),
 `plat_stick_gains`),
 `check-stickhero` (Try It's hills keep their greens as they go by; Zyper's
 head by a push under the line and no leg for it, a whole jump past it up in
-**zyper-hop** and **quick** before the next, lying past it down, his walk
+**zyper-hop** and **quick** before the next, lying past it down and
+crawling past it down with a share to a side, never lying and walking or
+running at once, his walk
 and run, each way counted once by its own share, glad once a stick and again
 after the other gains, his word and what he does the same at every push of
 a grid of them, and his drawing whole on its grid in every pose; the
-rules before run beside these and are caught), `check-tour` (the step only
+rules before run beside these and are caught; his secret on the step's own
+clock: asleep at **hold-egg** and not a step before, the count started again
+by a dip, his eyes shut, curled up and snoring on time, asleep on when let
+go or drifting, woken by any other push, the stretch's bow, yawn and hind
+legs in their order in **zyper-stretch**, the cape after the landing, the
+crouch, the take-off and the whoosh, away after **zyper-fly** and back only
+once let go after **hold-away**, landing after **zyper-return**, his word the
+push's throughout, and the same ways and glads with it as without; his z's,
+their shapes, their lanes and their times; and every pose of it whole on
+its grid), `check-tour` (the step only
 where the sticks can be calibrated), and the i18n shots: the row in both
 places, each stage of the measure, Try It in every push word and each of
-Zyper's seven, Reset's question, and the tutorial step.
+Zyper's eight, his secret's six (asleep, the bow, the hind stretch, the
+cape, flying off, coming back), Reset's question, and the tutorial step.
 
 ### 11.75 The cores Diatom maps ahead
 
@@ -11020,3 +11240,150 @@ cover row), `card2-grey-list`, `card2-grey-grid`, `card2-grey-video`,
 `card2-info-second`, `card2-info-system`, `card2-info-out` and
 `card2-corner`; the walk is `check-card2-walk`, the rules
 `check-card2-library`.
+
+### 11.78 Battery almost empty, over a port
+
+*(My ask, 2026-12-11: a port keeps no save state, so what a player had not
+saved in it was lost when the battery ran out and the port ended, with
+nothing said before. Over a Diatom game nothing is lost that way: the
+launcher saves the game and its state as it powers off.)*
+
+**What.** Over any port (PortMaster's, OpenBOR, a standalone emulator) and
+your PICO-8, the notice over a game (11.7), as "Getting hot" is over a port
+(11.23): a slab of **surface** at 85%, **radius.panel**, at the bottom
+center, "Battery almost empty" in **meta** **text-dim** over "Save your game
+now." in **label** **text**, left-aligned beside a mark as tall as the two
+lines, where an achievement's badge goes. The mark is the status corner's
+battery (11.12), as wide as a badge, at the critical level off the charger:
+its outline and the sliver of its fill in **warning**, as the start with a
+battery too low draws it (11.24). Held **hold-save-now**, half again a
+notice's four seconds, since it comes in the middle of play and asks for
+something to be done. It takes no press, as no notice over a game does: in
+play there is a key down at almost every moment, and a press that took it
+down would take it down unread. No sound (9).
+
+**When.** portkeys reads the battery every 5 s, with the readings the empty
+battery is judged by (src/battempty.h), and says it at the first reading at
+the critical level off the charger, `status_batt_level`'s 5% or under: the
+level at which the corner's battery and your PICO-8's low-battery disc
+blink. Once a crossing: a gauge that reads 5, 6, then 5 again says it once.
+A reading on the charger lets it be said again at the next crossing, and
+lets go of one not up yet. A program still starting has no display to show
+it on, so it goes up as soon as the program's display has settled, and is
+held its time from then. A heat notice or a screenshot's pop-up that comes
+after it takes its place, as one notice over a port takes another's.
+
+**The end is as before.** At 2% on two readings in a row, or under the
+handheld's empty voltage on three, the port ends and the handheld turns off
+as POWER does (11.24, src/battempty.h). A worn battery whose level reads high
+and runs out by its voltage reaches that end with no notice first: the
+voltage has no "almost empty" line yet.
+
+**Where it shows.** On the handhelds whose display portkeys draws over: the
+Pixel 2, the R36S and the BatleXP G350, on the cursor window the volume bar
+uses (11.6). The TrimUI Brick and Smart Pro draw nothing over a port yet (their
+framebuffer has no master to borrow), as they draw neither the bar nor
+"Getting hot" there.
+
+**Made where.** The launcher renders it in both themes as it hands over to
+the port, beside the heat notice (`launch_port`; `src/portmenu.h`'s
+`PORT_BATT_LIGHT` and `PORT_BATT_DARK`; `NOTICE_MARK_BATTERY`), and portkeys
+scales it to the panel and shows it in the theme the bar would be in at
+that minute (`batt_save_note`, `batt_save_up`). Host shot: `--popup
+battsave`.
+
+**Checks.** `check-portkeys-flow` (the real loop: said once at the first
+critical reading over a port as over your PICO-8, the next pass at once to
+put it up, before the empty battery's end; never on the charger, at 10% or
+from no reading; once however the gauge wobbles over the line; again only
+after the charger came and went),
+`check-i18n-shots` (`popup-battsave` in every language on every handheld),
+`check-strings` and `check-design`.
+
+### 11.79 Updating the library
+
+*(2026-12-06: a player copied thousands of games onto his card and the
+start's read of it took 15 to 20 s with nothing on screen to say so; he
+went into the menus thinking something had gone wrong, and back on the home
+everything was there. Its place, its words and its timing are my choices
+of 2026-12-11.)*
+
+**What.** A start shows the saved library at once (`src/savedlib.h`) and
+reads the card again on a thread of its own once the first frame's art is
+in (`lib_read_step`, `lib_check`). While that read goes on, Zyper says
+so in a pop-up on the home and the games shelf: the song pop-up's slab
+(11.22) in its place, the top at y 96, with **"Updating the library"** in
+**label** **text** under the games found so far in **meta** **text-dim**
+("1240 games found", its digits tabular). Nothing waits for it: every press
+works as before, a game starts, a menu opens; the pop-up is never drawn over
+a menu, a game or MP4's screens, and comes in again when the shelf is back.
+
+**One read for every reading of the card again.** MENU > a system > Rescan
+Folder, closing File Transfer, and the files File Transfer brings in behind
+the shelf read the card the same way, on the same thread, with the same
+pop-up (`lib_read_again`): no "Scanning..." panel, no shelf frozen while it
+reads. Rescan Folder closes its menu at once and the shelf works on. A read
+asked for later forgets EmulationStation's lists first, so a `gamelist.xml`
+copied on is read again, and builds every shelf again at its end whatever it
+found, as Rescan Folder always did: MP4's albums and new covers are not in
+what the read compares. One read at a time: one asked for while another
+runs comes right after it, the pop-up staying up between them, its end
+saying what they changed together.
+
+**When.** A start's read only when it is still going **hold-scan** (1000 ms)
+after it began. On my card, 8,844 games with nothing changed, the read is 0.6
+to 0.7 s, so a usual start never shows it. A read the player asked for
+(Rescan Folder, closing File Transfer) comes up at once, the answer to the
+press. In over **quick** on **out**, sliding down 14 as it fades up, as the
+song's; Zyper hops as it comes and breathes and blinks while it stays.
+
+**The count.** The games the read has found so far, growing as it reads:
+each folder's games are said one by one while its directory is read
+(`lib_scan_listing_seen`), not only once the folder is done, so a folder of
+thousands counts up on a card that reads slowly. It never goes back.
+
+**At the end.** The shelves are built again, the place kept, and the
+pop-up says what changed, a fact a line, where it was: the new games
+("4307 new games"), or the games gone when none came, under the systems
+that came ("4 new systems"), else the games gone beside new ones, else "On
+the shelves now". A read that was up and found nothing new says "No new
+games" under "The card is as the shelves show it". A new and a gone game
+are counted by their files against what the shelf showed, so a renamed one
+is both. Held **hold-short** from the end, then out over **fade-out**; Zyper
+hops again as it changes, with no second slide. A start's read over before
+**hold-scan**, or one the files File Transfer brought began, says nothing
+unless games came or went, and then only what changed; a read asked for
+always says its end. A read whose answer is nobody's (the shelves read again
+meanwhile another way: System Order turned, a game deleted or renamed) goes
+over **fade-out** with nothing said. A read begun while the last one's words
+are up takes the slab where it is.
+
+**The row makes room.** On Spotlight and Gallery, when the end lands on
+the home, the row drawn last makes room: each system slides from where it
+was drawn to its new place in **move** on **out**, and a system that came
+rises 24 into its place from six tenths of its size as it fades up over the
+same time; the focused system's name and count fade up in **quick**. The
+Grid's own glide (11.1) moves its tiles. On a games shelf the shelf changes
+in place, as before.
+
+**One Zyper at a time.** The song's pop-up has the place while it is up;
+Zyper's bubbles with news (11.70, System Update's, Downloads') wait while
+the library's is up, as they wait for the song's. The thread that reads the
+card hands the count to the frame through one atomic number; the shelves
+are built on the frame's own thread, as before.
+
+**What keeps its panel.** MP4's own Rescan Folder, which reads its music,
+books and videos and not the games, and Home Systems, which builds the
+shelves again from the saved library, keep their "Scanning..." panel.
+
+**Checks.** `check-libpop`: the pop-up's life on the design's clocks and its
+words, an asked read's, the count said while a directory is read, and five
+starts of the launcher in desk mode, two on a card that reads slowly
+(`tools/slowcard.c`, each directory entry 1 ms): up a hold-scan in and not
+before, its count rising also inside a folder, a press moving the cursor
+meanwhile, the end's words and SNES coming into the row; an unchanged card
+that shows nothing; a game more that says only that; and MENU > Rescan
+Folder with games copied on while it runs, the menu closing at once, no
+"Scanning..." panel, the pop-up up at once and counting, the shelf working
+meanwhile and the end's words. The i18n shots of each state in every
+language.

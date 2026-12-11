@@ -15,6 +15,14 @@ void ds_keys_set(const dev_button *table, int n)
 	g_n = g_table ? n : 0;
 }
 
+/* MENU's stand-in (ds_keys_menu_as), IN_NONE for the handheld's own key */
+static in_button g_menu_as = IN_NONE;
+
+void ds_keys_menu_as(in_button as)
+{
+	g_menu_as = as;
+}
+
 /* The ids' names, as screens write them, the input model's (src/inmodel.h):
  * what the face buttons, shoulders and the keys under the screen are called
  * on every handheld, and F1 and F2 for the brightness keys of a handheld
@@ -48,6 +56,11 @@ ds_key ds_key_of(const char *name)
 	if (!strcmp(name, "DPAD")) return (ds_key){ DS_KEY_DPAD, DS_KEY_MARK_NONE, name };
 	if (!strcmp(name, "VOL")) return (ds_key){ DS_KEY_ROCKER, DS_KEY_MARK_NONE, name };
 	id = ds_key_id(name);
+	/* MENU is drawn as the button that opens it: R3's stick, SELECT */
+	if (id == IN_MENU && g_menu_as != IN_NONE) {
+		id = g_menu_as;
+		name = in_info_of(id)->name;
+	}
 	for (i = 0; id != IN_NONE && i < g_n; i++)
 		if (g_table[i].id == id) b = &g_table[i];
 	if (!b || !b->label) return classic(name);

@@ -1,10 +1,10 @@
 title: GKD Pixel 2 Wi-Fi: Which USB Adapter Works
 description: The GKD Pixel 2 has no Wi-Fi of its own. Which USB Wi-Fi adapter to buy for ZyperOS, how to plug it in, what it unlocks, and which chips do not work.
-summary: The Pixel 2 has no Wi-Fi. A Realtek USB adapter in the USB-C port adds it, and the TP-Link TL-WN725N is tested.
+summary: The Pixel 2 has no Wi-Fi. A USB adapter with a Realtek, MediaTek or Ralink chip in the USB-C port adds it, and the TP-Link TL-WN725N is tested.
 crumb: Wi-Fi adapter
 topic: guide
 published: 2026-11-07
-updated: 2026-12-09
+updated: 2026-12-11
 image: hotspot
 image_alt: Wi-Fi File Transfer as the handheld's own network: a QR code, the network's name, its password and the PIN
 related: add-games-gkd-pixel-2, box-art-gkd-pixel-2, retroachievements-gkd-pixel-2
@@ -12,7 +12,7 @@ weight: 25
 ---
 <p>The GKD Pixel 2 has no Wi-Fi radio and no Bluetooth. What it has is a USB-C port that can host a device, so a small USB Wi-Fi adapter gives it Wi-Fi while it is plugged in. On ZyperOS that unlocks box art, RetroAchievements and Wi-Fi File Transfer. This guide says which adapter to get, and which chips will not work.</p>
 <p class="note">These steps cover <strong>ZyperOS 1.0.5</strong>. Check your version in <strong>MENU &gt; About</strong>.</p>
-<p class="note">The TrimUI Brick and the TrimUI Smart Pro have Wi-Fi built in and need no adapter. The R36S has no Wi-Fi of its own either: a USB Wi-Fi adapter goes in its OTG port, on a USB-C to USB-A adapter, and the TL-WN725N's chip has a driver there too.</p>
+<p class="note">The TrimUI Brick and the TrimUI Smart Pro have Wi-Fi built in and need no adapter. The R36S has no Wi-Fi of its own either: a USB Wi-Fi adapter goes in its OTG port, on a USB-C to USB-A adapter, and every driver below is there too. The Brick's and the Smart Pro's system has none of these drivers: their Wi-Fi is their own chip's.</p>
 
 <h2>The short answer</h2>
 <ul>
@@ -32,7 +32,11 @@ weight: 25
     <tr><th scope="row">The kernel's rtl8xxxu</th><td>Other Realtek 802.11n chips it drives, such as the RTL8188FU, RTL8192EU and RTL8723BU (<code>0bda:b720</code>)</td><td>[unk: Not tested yet] Its driver and the chip's firmware are in ZyperOS</td></tr>
     <tr><th scope="row">The kernel's rtw88 (8822BU)</th><td>RTL8822BU / RTL8812BU USB, such as Edimax EW-7822ULC (<code>7392:b822</code>) and many AC1200 dongles</td><td>[yes: Joins networks] Joins networks; hotspot uses the same hostapd path as 8188eu (try it; say if it fails)</td></tr>
     <tr><th scope="row">The kernel's rtw88 (8821CU)</th><td>RTL8821CU / RTL8811CU USB, such as many AC600 dongles. Some first show up as a CD drive with a Windows driver on it (<code>0bda:1a2b</code>); ZyperOS switches those to Wi-Fi with usb_modeswitch</td><td>[no: Does not work yet on an R36S] Its driver and the chip's firmware are in ZyperOS, but on at least one R36S its scans find no networks and the adapter drops off USB. I'm still on it</td></tr>
-    <tr><th scope="row">None</th><td>Other Realtek 802.11ac chips not built in (8812AU, 8821AU, …), and MediaTek, Atheros and Intel chips</td><td>[no: No driver in ZyperOS's kernel] No driver</td></tr>
+    <tr><th scope="row">The kernel's rtw88 (8821AU, 8812AU, 8814AU)</th><td>RTL8821AU / RTL8811AU USB (AC600, such as <code>0bda:0811</code> and <code>2357:011e</code>), RTL8812AU (AC1200, such as <code>0bda:8812</code> and <code>2357:0101</code>) and RTL8814AU (AC1900, <code>0bda:8813</code>)</td><td>[unk: Not tested yet] Its driver and the chip's firmware are in ZyperOS</td></tr>
+    <tr><th scope="row">The kernel's rtw88 (8822CU, 8723DU)</th><td>RTL8822CU USB (AC1200, such as D-Link AC13U, <code>2001:3329</code>) and RTL8723DU (802.11n, such as Edimax EW-7611ULB V2, <code>7392:d611</code>)</td><td>[unk: Not tested yet] Its driver and the chip's firmware are in ZyperOS</td></tr>
+    <tr><th scope="row">The kernel's mt7601u, mt76x0u and mt76x2u</th><td>MediaTek MT7601U (802.11n, <code>148f:7601</code>), MT7610U (AC600, such as Asus USB-AC51, <code>0b05:17d1</code>) and MT7612U (AC1200, such as Alfa AWUS036ACM, <code>0e8d:7612</code>). Some first show up as a CD drive (<code>148f:2878</code>, <code>0e8d:2870</code>); ZyperOS switches those to Wi-Fi with usb_modeswitch</td><td>[unk: Not tested yet] Its driver and the chip's firmware are in ZyperOS</td></tr>
+    <tr><th scope="row">The kernel's rt2800usb</th><td>Ralink RT2870, RT3070, RT3370, RT3572, RT5370 and RT5572 USB, such as <code>148f:3070</code> and <code>148f:5370</code></td><td>[unk: Not tested yet] Its driver and the chip's firmware are in ZyperOS</td></tr>
+    <tr><th scope="row">None</th><td>Wi-Fi 6 adapters (such as MediaTek's MT7921AU and Realtek's rtw89 chips), and Atheros and Intel chips</td><td>[no: No driver in ZyperOS's kernel] No driver</td></tr>
   </tbody>
 </table>
 </div>
@@ -79,7 +83,7 @@ weight: 25
 
 <h2>Sources</h2>
 <ol class="sources">
-  <li><a href="https://github.com/tarikbc/ZyperOS/tree/main/plastron">plastron</a>: <code>buildroot/board/px2/linux-px2.config</code> (the Wi-Fi drivers its kernel builds: rtl8xxxu, and rtw88's 8822BU and 8821CU), <code>buildroot/configs/px2_defconfig</code> (their firmware, and usb_modeswitch for the adapters that start as a CD drive) and <code>buildroot/board/zyperos/rootfs-overlay/etc/modprobe.d/rtl8188eu.conf</code> (RTL8188EU adapters to Realtek's 8188eu, for the access point).</li>
-  <li>Linux kernel, <a href="https://github.com/torvalds/linux/blob/d48723711bae9b8cdc56719c448ba42fef28cbee/drivers/net/wireless/realtek/rtl8xxxu/Kconfig">rtl8xxxu's Kconfig</a> and <a href="https://github.com/torvalds/linux/blob/d48723711bae9b8cdc56719c448ba42fef28cbee/drivers/net/wireless/realtek/rtl8xxxu/core.c#L8015-L8106">its tested device table</a> and <a href="https://github.com/torvalds/linux/blob/d48723711bae9b8cdc56719c448ba42fef28cbee/drivers/net/wireless/realtek/rtw88/Kconfig">rtw88's Kconfig</a>: which chips each driver covers.</li>
+  <li><a href="https://github.com/tarikbc/ZyperOS/tree/main/plastron">plastron</a>: <code>buildroot/board/px2/linux-px2.config</code> (the Wi-Fi drivers its kernel builds: rtl8xxxu, rtw88's USB chips, mt7601u, mt76x0u, mt76x2u and rt2800usb), <code>buildroot/configs/px2_defconfig</code> (their firmware, and usb_modeswitch for the adapters that start as a CD drive) and <code>buildroot/board/zyperos/rootfs-overlay/etc/modprobe.d/rtl8188eu.conf</code> (RTL8188EU adapters to Realtek's 8188eu, for the access point).</li>
+  <li>Linux kernel, <a href="https://github.com/torvalds/linux/blob/d48723711bae9b8cdc56719c448ba42fef28cbee/drivers/net/wireless/realtek/rtl8xxxu/Kconfig">rtl8xxxu's Kconfig</a> and <a href="https://github.com/torvalds/linux/blob/d48723711bae9b8cdc56719c448ba42fef28cbee/drivers/net/wireless/realtek/rtl8xxxu/core.c#L8015-L8106">its tested device table</a>, <a href="https://github.com/torvalds/linux/blob/d48723711bae9b8cdc56719c448ba42fef28cbee/drivers/net/wireless/realtek/rtw88/Kconfig">rtw88's Kconfig</a>, <a href="https://github.com/torvalds/linux/blob/d48723711bae9b8cdc56719c448ba42fef28cbee/drivers/net/wireless/mediatek/mt7601u/Kconfig">mt7601u's</a>, <a href="https://github.com/torvalds/linux/blob/d48723711bae9b8cdc56719c448ba42fef28cbee/drivers/net/wireless/mediatek/mt76/mt76x0/Kconfig">mt76x0's</a>, <a href="https://github.com/torvalds/linux/blob/d48723711bae9b8cdc56719c448ba42fef28cbee/drivers/net/wireless/mediatek/mt76/mt76x2/Kconfig">mt76x2's</a> and <a href="https://github.com/torvalds/linux/blob/d48723711bae9b8cdc56719c448ba42fef28cbee/drivers/net/wireless/ralink/rt2x00/Kconfig">rt2x00's</a>: which chips each driver covers.</li>
   <li>TP-Link: <a href="https://www.tp-link.com/us/home-networking/adapter/tl-wn725n/">the TL-WN725N's specifications</a> (2.4 GHz, up to 150 Mbps) and <a href="https://www.tp-link.com/us/support/download/tl-wn725n/">its support page</a> (hardware versions and their drivers), read 7 November 2026.</li>
 </ol>

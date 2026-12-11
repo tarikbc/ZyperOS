@@ -162,9 +162,31 @@ static int entry_type(const char *full, const struct dirent *e)
 	}
 }
 
+/* What a walk says as it goes (lib_scan_listing_seen): the games found in
+ * the folder so far, said each time the number grows. `read` is the top's,
+ * counted while its directory is read: on a card that reads slowly a folder
+ * of thousands is most of the time the walk takes, and its games would
+ * otherwise all land at once at its end. */
+typedef struct {
+	lib_seen_fn seen;
+	void       *ctx;
+	const char *exts;   /* the shelf's: a file at the top it takes is a game */
+	int         read;   /* the top's games, as its directory is read */
+	int         said;   /* the last number said */
+} scan_count;
+
+static void count_say(scan_count *c, int n)
+{
+	if (!c || n <= c->said) return;
+	c->said = n;
+	c->seen(n, c->ctx);
+}
+
 /* Every entry of `path` but the dot ones, which nobody put there as a game:
- * false when it cannot be opened, or memory runs out partway */
-static bool dir_read(const char *path, dir_list *l)
+ * false when it cannot be opened, or memory runs out partway. `top`: the
+ * shelf's own folder of a walk that says how far it has got, its games
+ * counted as they are read, or NULL. */
+static bool dir_read(const char *path, dir_list *l, scan_count *top)
 {
 	/* the second card's folders opened with no link on the way */
 	DIR *d = card2io_opendir(path);
@@ -220,6 +242,9 @@ static bool dir_read(const char *path, dir_list *l)
 		l->type[l->n] = type == DT_REG || type == DT_DIR ? (unsigned char)type : 0;
 		l->used += len;
 		l->n++;
+		/* A file the shelf takes, at its top, is a game (walk_folder) */
+		if (top && type == DT_REG && lib_ext_allowed(ext_of(e->d_name), top->exts))
+			count_say(top, ++top->read);
 	}
 	closedir(d);
 	return ok;
@@ -464,7 +489,7 @@ int lib_discs(const char *roms_root, const char *folder, const char *file,
 		set_info si;
 
 		snprintf(path + at, sizeof path - at, "/%.*s", (int)(slash - file), file);
-		if (dir_read(path, &l)) {
+		if (dir_read(path, &l, NULL)) {
 			set_read(&l, &si);
 			n = si.images;
 		}
@@ -976,6 +1001,7 @@ typedef struct {
 	game_list  *out;
 	int         cap;
 	bool        full;      /* no memory for more */
+	scan_count *count;     /* says how far it has got, or NULL */
 } scan_walk;
 
 /* The next entry, cleared, or NULL. Grows the list only once the memory is
@@ -1013,6 +1039,8 @@ static bool walk_game(scan_walk *w, const char *rel, const char *path, const cha
 	snprintf(g->name, sizeof g->name, "%s", name);
 	g->dir = (unsigned short)rl;
 	w->out->count++;
+	/* the top's were said as its directory was read */
+	count_say(w->count, w->out->count);
 	return true;
 }
 
@@ -1065,7 +1093,7 @@ static int walk_folder(scan_walk *w, const char *abs, const char *rel,
 		snprintf(full, sizeof full, "%s/%s", abs, nm);
 		snprintf(sub, sizeof sub, "%s%s%s", rel, *rel ? "/" : "", nm);
 		snprintf(shown, sizeof shown, "%s/", sub);
-		if (!dir_read(full, &in)) { dir_free(&in); note_skip(w->out, shown); continue; }
+		if (!dir_read(full, &in, NULL)) { dir_free(&in); note_skip(w->out, shown); continue; }
 		for (int k = first; k < files_n; k++)
 			if (!strcasecmp(w->out->items[k].name, nm)) { shadowed = true; break; }
 
@@ -1203,15 +1231,22 @@ out:
 bool lib_scan_listing(const char *roms_root, const char *folder, const char *exts,
                       game_list *out)
 {
+	return lib_scan_listing_seen(roms_root, folder, exts, out, NULL, NULL);
+}
+
+bool lib_scan_listing_seen(const char *roms_root, const char *folder, const char *exts,
+                           game_list *out, lib_seen_fn seen, void *ctx)
+{
 	char dirpath[LIB_PATH * 2];
 	dir_list top;
 	scan_walk w;
+	scan_count count = { seen, ctx, exts, 0, 0 };
 
 	lib_free(out);
 	out->scanned = true;
 	out->skipped = 0;
 	snprintf(dirpath, sizeof dirpath, "%s/%s", roms_root, folder);
-	if (!dir_read(dirpath, &top)) {
+	if (!dir_read(dirpath, &top, seen ? &count : NULL)) {
 		out->err = top.err;
 		dir_free(&top);
 		/* What was read before memory ran out is no listing: none */
@@ -1223,6 +1258,7 @@ bool lib_scan_listing(const char *roms_root, const char *folder, const char *ext
 	w.scripts = lib_shelf_scripts(exts);
 	w.discs = shelf_discs(exts);
 	w.out = out;
+	w.count = seen ? &count : NULL;
 	walk_folder(&w, dirpath, "", &top, 0);
 	out->err = top.err;
 	dir_free(&top);

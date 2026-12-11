@@ -539,6 +539,26 @@ pub(crate) mod tests {
         crate::squashfs::files_in(&open, 0, fs.len() as u64, &LISTS, ".list", &mut |_, _| {}, &|| false).unwrap().unwrap()
     }
 
+    /// The Android app reads the same lists from the same place in an image
+    /// (installer-data.json), and knows the same files of the images from
+    /// before their sums
+    #[test]
+    fn the_android_app_reads_the_same_lists() {
+        let data = crate::cards::installer_data();
+        let c = &data["closed"];
+        assert_eq!(c["lists"], serde_json::json!(LISTS));
+        assert_eq!(c["suffix"], ".list");
+        assert_eq!(c["folder"], FOLDER);
+        assert_eq!(c["root_partition"], ROOT + 1);
+        assert_eq!(c["max_bytes"], MAX_BYTES);
+        assert_eq!(c["sdk"], SDK);
+        let before: Vec<serde_json::Value> = BEFORE_SUMS
+            .iter()
+            .map(|(name, path, sha256)| serde_json::json!({"name": name, "path": path, "sha256": sha256}))
+            .collect();
+        assert_eq!(c["before_sums"], serde_json::Value::Array(before));
+    }
+
     #[test]
     fn reads_a_list_as_1_1_1_has_it() {
         let lists = lists_111();

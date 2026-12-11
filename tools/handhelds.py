@@ -5,6 +5,7 @@ every one, and the check that every list of them agrees.
 
     from handhelds import ids          every handheld's id, in config/handhelds' order
     from handhelds import images       the ones with an image of their own
+    from handhelds import panel        a handheld's panel as the launcher reads it
     python3 tools/handhelds.py list    every handheld's id, one a line
     python3 tools/handhelds.py images  the ones with an image of their own
     python3 tools/handhelds.py carried IMAGE  the ones IMAGE's image carries
@@ -92,6 +93,22 @@ def images():
     """The handhelds with an image of their own: a build, a card folder and
     config/device files"""
     return [d for d, image in rows() if d == image]
+
+
+PANEL = re.compile(r"\.panel_w\s*=\s*(\d+),\s*\.panel_h\s*=\s*(\d+),\s*\.turn\s*=\s*(\d+)")
+
+
+def panel(dev):
+    """(w, h): a handheld's panel as the launcher reads it, its profile's
+    .panel_w and .panel_h turned by its .turn (dmode_surface, Diatom's
+    surface and desk mode's window too); None when its profile does not say
+    them in that order"""
+    path = ROOT / "src" / "device" / f"{dev}_profile.c"
+    m = PANEL.search(path.read_text(encoding="utf-8")) if path.exists() else None
+    if not m:
+        return None
+    w, h, turn = (int(g) for g in m.groups())
+    return (h, w) if turn % 180 else (w, h)
 
 
 def header(names, own, carried=()):

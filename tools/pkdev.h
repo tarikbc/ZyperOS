@@ -39,6 +39,14 @@ extern const char *const pkdev_backlight_file;
  * which the menu borrows instead (the Pixel 2's) */
 extern const char *const pkdev_menu_fb;
 
+/* A layer of the display's own for the overlay over a port, the bar, the
+ * notices, the disc and the line (tools/pklayer.h): the display engine's
+ * where the panel is one no program is the master of (the A133's disp2,
+ * tools/pklayer_sunxi.c), NULL where the overlay goes on the DRM display's
+ * cursor window, borrowed from the port (the Pixel 2's) */
+struct pklayer_ops;
+extern const struct pklayer_ops *const pkdev_layer;
+
 /* Position `vol` (0 to PK_VOL_MAX) on the codec, by its controls on the
  * mixer `mixer` (/dev/snd/controlC0, -1 for none), for the output in use:
  * `jack` a plug in the headphone jack */

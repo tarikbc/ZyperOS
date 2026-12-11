@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Rockchip's RK915 SDIO Wi-Fi chip (802.11b/g/n, 2.4 GHz), as the R36S-family
+ * clone boards that carry it wire it to the RK3326's sdio controller, for a
+ * board's tree to include. Driven by the rk915 package (plastron's
+ * package/rk915) and the kernel's 9-r36s-rk915-* patches.
+ *
+ * The wiring, from the boards' own device trees for lcdyk0517's
+ * arkos.bsp.5.10 kernel (commit 54f84f58f38f697768b385a3cf7c7f15d167156c,
+ * arch/arm64/boot/dts/rockchip/rk3326-*-linux.dts) and their RK915 commit
+ * there (778da611, "power the chip through an mmc-pwrseq-simple on the seven
+ * RK915 boards"): dc35v, h7, k36s, r36ultra, r36ultrax, xf28 and xf35h, and
+ * the trees that include one of them and keep it (dc40v, xf40v, rs16, go2,
+ * r36t, r36tmax, rf35h, xf40h, rf40h). Batocera's R36 Ultra tree has the
+ * same pins, GPIO0_A2 to power it and GPIO0_A1 for its interrupt
+ * (batocera-linux/batocera.linux, board/batocera/rockchip/rk3326/dts/
+ * rockchip/rk3326-gameconsole-r36ultra.dts).
+ *
+ * - The chip's enable line (WIFI_REG_ON) is GPIO0_A2 on every one of them,
+ *   high to run, as an mmc-pwrseq-simple's reset line (active low), held up
+ *   200 ms before the slot is scanned. The MMC core owns it: it raises it
+ *   before it looks for the card, so the card is found at boot. On the clones
+ *   with a second card slot the same pin is that slot's card detect, which
+ *   is why those properties go.
+ * - The slot runs at 50 MHz, four bits, SDIO only, the card soldered on.
+ * - The chip's host-wake line is GPIO0_A1 on dc35v, h7, r36ultra, r36ultrax
+ *   and xf28, GPIO0_A5 on k36s and xf35h (WIFI,host_wake_irq), so the board
+ *   gives it, on its rising edge, as the driver asks for it:
+ *
+ *	&rk915 {
+ *		interrupts-extended = <&gpio0 RK_PA1 IRQ_TYPE_EDGE_RISING>;
+ *	};
+ *
+ *   Without it the driver takes the SDIO interrupt, which no RK915 board
+ *   uses.
+ * - The chip's node, wifi@1 (function 1), is how the kernel tells it apart:
+ *   it answers with Microchip's WILC1000 SDIO ids. The mmc core's quirk for
+ *   its function tuple goes by its compatible; the slot's supports-rk915
+ *   asks dw_mmc to wait for data before each CMD52 and never to stop the
+ *   card's clock.
+ * - Its MAC address: a "local-mac-address" here if a boot loader gives one,
+ *   else one made from the SoC's id in the OTP (cpu_id), the same on every
+ *   start.
+ *
+ * The slot's supplies and its I/O voltage (io-domains) are the board's.
+ */
+
+/ {
+	rk915_pwrseq: rk915-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		reset-gpios = <&gpio0 RK_PA2 GPIO_ACTIVE_LOW>;
+		post-power-on-delay-ms = <200>;
+	};
+};
+
+&sdio {
+	/delete-property/ cd-gpios;
+	/delete-property/ card-detect-delay;
+	/delete-property/ cap-mmc-highspeed;
+	/delete-property/ sd-uhs-sdr12;
+	/delete-property/ sd-uhs-sdr25;
+	/delete-property/ sd-uhs-sdr50;
+	/delete-property/ sd-uhs-sdr104;
+	#address-cells = <1>;
+	#size-cells = <0>;
+	bus-width = <4>;
+	cap-sd-highspeed;
+	keep-power-in-suspend;
+	max-frequency = <50000000>;
+	mmc-pwrseq = <&rk915_pwrseq>;
+	no-mmc;
+	no-sd;
+	non-removable;
+	supports-rk915;
+	status = "okay";
+
+	rk915: wifi@1 {
+		compatible = "rockchip,rk915";
+		reg = <1>;
+		nvmem-cells = <&cpu_id>;
+		nvmem-cell-names = "soc-id";
+	};
+};

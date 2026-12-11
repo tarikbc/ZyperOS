@@ -62,5 +62,9 @@ extern int shot_sticks_kept;
  * right (-1 the default, the left fully left), X and Y in percent of a
  * full push, Y below 0 up */
 extern int shot_stickcal_push[3];
+/* Try It's hero in a shot partway through his secret (--stickcal-egg N): 1
+ * asleep, 2 waking in his bow with a yawn, 3 stretching his hind legs, 4
+ * in his cape, 5 flying off, 6 coming back; 0 none */
+extern int shot_stickcal_egg;
 
 #endif

@@ -287,6 +287,7 @@ playtime.lost.other
 # portload: no shot draws it yet
 portload.starting_a_minute  # the start's line on one line, drawn only where it fits the column, which it does in no language; portload draws its two sentences
 portload.still_go_back  # the line after a minute on one line, which never fits the column; portload-later draws its two sentences
+portload.still_go_back_hold  # as portload.still_go_back, which never fits the column; portload-later-hold draws its two sentences
 
 # portmaster: no shot draws it yet
 portmaster.err_internal
@@ -520,7 +521,6 @@ xfer.play_after_says
 xfer.finishing_the_file
 xfer.closed_for_game
 xfer.hotspot_stopped
-xfer.scanning
 xfer.key_removed
 xfer.err_memory
 xfer.err_could_not_say

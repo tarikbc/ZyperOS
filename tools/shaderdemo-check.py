@@ -38,17 +38,13 @@ TOOL = ROOT / "build-native" / "shaderdemo"
 # What a build carries where its .shaderdemo says none (mk/payload.sh)
 DEFAULT_PANEL = "1024x768"
 sys.path.insert(0, str(ROOT / "tools"))
-from handhelds import images, rows  # noqa: E402
+from handhelds import images, panel, rows  # noqa: E402
 
 
 def panel_of(dev):
     """A handheld's panel as the launcher reads it: its profile's, turned"""
-    text = (ROOT / ("src/device/%s_profile.c" % dev)).read_text(encoding="utf-8")
-    m = re.search(r"\.panel_w\s*=\s*(\d+),\s*\.panel_h\s*=\s*(\d+),\s*\.turn\s*=\s*(\d+)", text)
-    if not m:
-        return None
-    w, h, turn = (int(g) for g in m.groups())
-    return "%dx%d" % ((h, w) if turn % 180 else (w, h))
+    size = panel(dev)
+    return "%dx%d" % size if size else None
 
 
 def carried(dev):

@@ -202,6 +202,7 @@ enum Keyboard {
         case .power: return "P"
         case .brightdown: return "["
         case .brightup: return "]"
+        case .l3, .r3: return ""
         }
     }
 
@@ -225,6 +226,8 @@ enum Keyboard {
         case .power: return "POWER (p)"
         case .brightdown: return "Brightness down, F1 ([)"
         case .brightup: return "Brightness up, F2 (])"
+        case .l3: return "L3, the left stick pressed"
+        case .r3: return "R3, the right stick pressed"
         }
     }
 

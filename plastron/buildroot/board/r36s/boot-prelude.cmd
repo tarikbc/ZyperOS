@@ -92,6 +92,10 @@ fi
 # computer (files/BOOT/dtb/select_devices.sh), ArkOS R3XS by keys held at
 # power-on (AeolusUX/ArkOS-R3XS README). docs/devices/r36s.md, "Panels".
 setenv zy_panel_default 4
+# zy_board=ID: a genuine R36S board with parts of its own the tree leaves
+# out, overlays/board-ID.dtbo, laid on the tree after the panel's overlay
+# (boot-slots.cmd): board-r36xx.dtbo powers the R36XX's own Wi-Fi chip
+# (docs/devices/r36s.md, "The R36XX"). Read from r36s-boot.txt above.
 # zy_clone=ID: a clone board (docs/devices/r36s.md, "Clones"), its buttons,
 # sticks and power rails on other pins than the genuine R36S's. Its device
 # tree is ZyperOS's clone tree (rk3326-gameconsole-r36s-clone-zyperos.dts,
@@ -101,8 +105,9 @@ setenv zy_panel_default 4
 # dArkOSen-R36S names it after (board/r36s/overlays/README). The installer
 # writes it from its Clone boards list. Last, so a clone never gets the
 # genuine R36S's panel default: on the clone tree a genuine panel's overlay
-# drives the wrong reset line. Nor a carried handheld (zy_handheld): each is
-# a genuine R36S board's, and the clone tree is none of theirs.
+# drives the wrong reset line, and no genuine board's overlay, made for the
+# genuine tree. Nor a carried handheld (zy_handheld): each is a genuine R36S
+# board's, and the clone tree is none of theirs.
 #
 # And its sound follows its headphone jack (zyaudio=JACK, package/
 # jackswitch), where the genuine R36S's is held at HP (etc/default/
@@ -116,6 +121,7 @@ if test -n "${zy_clone}"; then
 	setenv zy_dtb rk3326-gameconsole-r36s-clone-zyperos.dtb
 	setenv zy_overlay overlays/clone-${zy_clone}.dtbo
 	setenv zy_panel_default
+	setenv zy_board
 	setenv zy_handheld
 	if test -z "${zy_audio}"; then
 		setenv zy_audio JACK

@@ -32,6 +32,7 @@
  *
  *   build-native/cableid-check BUILD_NATIVE_DIR */
 #include "../src/cableid.h"
+#include "../src/device/handhelds.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -84,7 +85,10 @@ static bool well_formed(const char *device, const cable_id *c)
 
 static void scheme(void)
 {
-	static const char *const devices[] = { "pixel2", "r36s", "brick", "smartpro" };
+	/* Every handheld in config/handhelds: a name is its id and the block */
+#define ZY_NAME(id) #id,
+	static const char *const devices[] = { ZY_HANDHELDS(ZY_NAME) };
+#undef ZY_NAME
 	cable_id a, b;
 	char serial[32];
 	int i, j, k;
@@ -102,7 +106,7 @@ static void scheme(void)
 	      !strcmp(b.name, "pixel2-90d9"), "the second serial gives %s %s", b.addr, b.name);
 
 	/* The same serial, the same everything, its line end and spaces aside */
-	for (i = 0; i < 4; i++) {
+	for (i = 0; i < (int)(sizeof devices / sizeof devices[0]); i++) {
 		static const char *const forms[] = { "5a17e2c04d9b3f61", "5a17e2c04d9b3f61\n", "  5a17e2c04d9b3f61 \n",
 		                                     "5a17e2c04d9b3f61\r\n" };
 

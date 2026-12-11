@@ -92,6 +92,16 @@ endif
 all: $(BIN)
 
 
+# The port's own files (port/$(PORT).c and those its port/$(PORT).mk adds)
+# as its device build compiles them, syntax only: ZyperOS's
+# check-device-compile runs it for each handheld's port (ZYDEV_DIATOM_PORT),
+# on Linux with the port's libraries' headers, so the files compiled are
+# the ones the port's build names, never a list kept beside it
+.PHONY: port-syntax
+port-syntax:
+	$(CC) $(filter-out -MMD -MP,$(CFLAGS)) -fsyntax-only $(filter port/%,$(SRC))
+
+
 # A libretro core that is not an emulator, so Diatom can be exercised end to end
 # with no third-party binary present. See test/stubcore.c.
 STUB := $(BUILD)/stubcore.so

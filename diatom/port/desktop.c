@@ -877,6 +877,14 @@ void diatom_port_input_poll(void)
 uint32_t diatom_port_input_state(void) { return g_buttons; }
 uint32_t diatom_port_input_pressed(void) { return g_pressed; }
 
+/* The desktop's keys have no volume key of their own to make brightness
+ * under MENU: nothing here reads MENU, so nothing to keep */
+void diatom_port_input_menu(uint32_t also, bool held)
+{
+	(void)also;
+	(void)held;
+}
+
 /* No sticks: the keyboard is a d-pad. A script's left stick where it moves
  * one (DIATOM_INPUT_SCRIPT's lx= and ly=), the right one in the middle. */
 bool diatom_port_input_axes(int16_t axes[4])

@@ -22,6 +22,12 @@ typedef struct {
 	bool        state_tells;  /* its state is worth reading (linksteps.h) */
 	bool        just_bound;   /* the link was bound under LINK_FRESH_MS ago */
 	const char *net;          /* NULL: /sys/class/net (a check's own folder) */
+	/* The link's owner's folder (linkowner.h), or NULL: the fresh link is
+	 * then a "reconnect" request for `plug` with `id`, written by the
+	 * job's child once the computer has not answered, and the owner makes
+	 * the soft_connect writes; never written here */
+	const char *owner;
+	unsigned    plug, id;
 } cable_fresh_cfg;
 
 void cable_fresh(const cable_fresh_cfg *c);

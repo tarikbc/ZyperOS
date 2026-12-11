@@ -1,17 +1,20 @@
 CHECKS += check-shotvideo
 #| a screenshot over MP4's video (MENU+L1, and any frame read back through `plat_grab_next`): the
-#| present code of `src/device/pixel2.c` (the GKD Pixel 2's and the R36S's) and `src/device/brick.c`
-#| (the Smart Pro's and the Brick's), cut out of the files as they are, with the shared grab of
-#| `src/platform.c`, on SDL's software renderer: a frame of MP4's player, its picture under the
-#| frame and the controls' band and a soft edge over it, is shot the frame's size and opaque, the
-#| picture in its place (its own part of the texture), the band, the soft edge blended over the
-#| picture as the panel blends it, and the ground around; on the Pixel 2's turned panel, the R36S's
-#| and QEMU's, the R36S Plus's square one under its 1024 x 1024 canvas, and the Smart Pro's scaled
-#| canvas, where 1.1.1-rc.11 saved a blank player (a hole
-#| where the video is), and with CRT Curved on and on the Brick's own panel, where the picture is in
-#| the frame; the shot taken once, on the frame asked for, and the frame's draw color given back; a
-#| frame with no shot asked makes and reads back nothing more. Skips where SDL's software renderer
-#| has no premultiplied blend (SDL 2.30's on Linux)
+#| present code of `src/device/pixel2.c` (the GKD Pixel 2's, the R36S's and the BatleXP G350's) and
+#| `src/device/brick.c`
+#| (the Smart Pro's, the Brick's and the Brick Pro's), cut out of the files as they are, with the shared grab of
+#| `src/platform.c`, on SDL's software renderer, a case for every handheld in config/handhelds by
+#| the file its image's platform layer runs (one with no case, or on neither file, fails): a frame
+#| of MP4's
+#| player, its picture under the frame and the controls' band and a soft edge over it, is shot the
+#| frame's size and opaque, the picture in its place (its own part of the texture), the band, the
+#| soft edge blended over the picture as the panel blends it, and the ground around; on the Pixel
+#| 2's turned panel, the R36S's, the R36H's, the G350's and QEMU's, the R36S Plus's square one under its 1024 x
+#| 1024 canvas, and the Smart Pro's scaled canvas, where 1.1.1-rc.11
+#| saved a blank player (a hole where the video is), and with CRT Curved on and on the Brick's own
+#| panel, where the picture is in the frame; the shot taken once, on the frame asked for, and the
+#| frame's draw color given back; a frame with no shot asked makes and reads back nothing more.
+#| Skips where SDL's software renderer has no premultiplied blend (SDL 2.30's on Linux)
 
 # The parts of the files the check builds, cut from them at each run: from the
 # line that starts with $(2) to the end of the function whose first line
@@ -23,8 +26,19 @@ SV_CUT = awk -v s='$(2)' -v e='$(3)' '!on && index($$0, s) == 1 { on = 1 } on { 
 SV_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -D_GNU_SOURCE -O1 -g \
             $$(pkg-config --cflags sdl2) -Isrc -I$(SV_DIR)
 
+# Each handheld in config/handhelds by the present code its platform layer
+# runs (ZYDEV_BACKEND): the Pixel 2's file, or one that includes it (the
+# R36S's), or the Brick's (which the Smart Pro runs); each build is given
+# its handhelds and fails one it has no case for. A handheld on another
+# file is held by neither and fails here.
 check-shotvideo: $(SV_DIR)/pixel2-check $(SV_DIR)/brick-check
-	@SDL_VIDEODRIVER=dummy ./$(SV_DIR)/pixel2-check && SDL_VIDEODRIVER=dummy ./$(SV_DIR)/brick-check
+	@px=; br=; for row in $$(awk '{ sub(/#.*/, "") } NF { print $$1 ":" $$NF }' config/handhelds); do \
+		d=$${row%%:*}; b=$$(sed -n 's/^ZYDEV_BACKEND = //p' config/device/$${row#*:}.mk); \
+		if [ "$$b" = pixel2 ] || grep -q '^#include "pixel2.c"' src/device/$$b.c 2>/dev/null; then px="$$px $$d"; \
+		elif [ "$$b" = brick ] || grep -q '^#include "brick.c"' src/device/$$b.c 2>/dev/null; then br="$$br $$d"; \
+		else echo "  FAIL check-shotvideo: $$d's platform layer (src/device/$$b.c) runs neither src/device/pixel2.c's nor src/device/brick.c's present code: give it its cut and its build here"; exit 1; fi; \
+	done; \
+	SDL_VIDEODRIVER=dummy ./$(SV_DIR)/pixel2-check $$px && SDL_VIDEODRIVER=dummy ./$(SV_DIR)/brick-check $$br
 
 $(SV_DIR)/parts: src/platform.c src/device/pixel2.c src/device/brick.c FORCE
 	@mkdir -p $(SV_DIR)

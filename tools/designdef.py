@@ -18,6 +18,12 @@ Writes, from the tables in this file alone:
                                --check also holds the page's text pairs
   res/web/play/play.css        the same block, for NES player 2's play page,
                                held to the same pairs
+  android/app/src/main/res/values/design.xml, values-night/design.xml
+                               ZyperOS Installer for Android's colors, Beard
+                               and Salt & Pepper by the phone's dark theme
+  android/app/src/main/java/com/zyperos/installer/ui/Design.kt
+                               the same for its Compose screens, with the
+                               page's type sizes and radii
 
 DESIGN.md says what each token is for and why; this file only says what it
 is. Standard library only, so `make check` runs it anywhere, as
@@ -199,6 +205,7 @@ TYPE = [
     ("game-title", 37, "SemiBold", "the full game name below its cover row: meta's size, title's weight; its lines 40 apart (38 and 44 until 1.0.6)"),
     ("card",  71, "Regular",  "the title drawn into a generated card (512 px wide)"),
     ("clock", 120, "SemiBold", "MP4's Classic look: the time played, large; digits only, so Lexend in every language"),
+    ("cell",  18, "SemiBold", "the battery's charge inside its mark in the top bar (11.12): digits 13 units tall, the most the mark's 24 holds; digits only, so Lexend in every language"),
 ]
 
 # ---- space and shape -----------------------------------------------------------
@@ -442,6 +449,15 @@ MOTION = [
     ("zyper-pop",   360,  "-",     "Zyper popping in by scale for the tutorial's hello, with his overshoot"),
     ("zyper-ears",  420,  "-",     "Zyper's ears swinging out and back as he says hello"),
     ("zyper-follow", 60,  "follow", "Zyper's head and his lying down as they follow a stick each frame, in the stick calibration's Try It (DESIGN.md 11.74): follow's tau"),
+    ("hold-egg",    5000, "-",     "a stick held past the run line of the stick calibration's Try It, down or up, this long without a break, before Zyper falls asleep or puts on his cape"),
+    ("zyper-doze",  600,  "out",   "Zyper falling asleep: his head going down onto his paws, his eyes shut at 60% of it; then he curls up"),
+    ("zyper-sleep", 4000, "-",     "a sleeping Zyper's breath, one loop (Try It, and the charging screen)"),
+    ("zyper-z",     3000, "-",     "each of a sleeping Zyper's three pixel z's on its way up, a third of it apart"),
+    ("zyper-stretch", 1000, "turn", "Zyper waking: a play bow with a yawn, then his hind legs stretched back, then up, each part on the turn curve"),
+    ("hold-cape",   320,  "-",     "Zyper standing in his cape once it has unfurled (move), before he crouches (press) and flies off"),
+    ("zyper-fly",   900,  "in",    "Zyper flying up and away in his cape"),
+    ("hold-away",   600,  "-",     "Zyper away after he flew off, before he may come back"),
+    ("zyper-return", 1000, "out",  "Zyper flying back in from the other side; his cape then folds away in exit"),
     ("tour-reward", 1100, "-",     "a tutorial step's reward, before the next"),
     ("tour-pulse",  440,  "-",     "the right glyph's two pulses after a press of the wrong button"),
     ("hold-unlock", 2000, "-",     "MP4's lock: SELECT and START held together this long unlock it"),
@@ -468,10 +484,12 @@ MOTION = [
     ("sharpen",     200,  "fade",  "a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it"),
     ("hold-load",   500,  "-",     "a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it"),
     ("load-in",     200,  "fade",  "...and the loading picture coming in over what the panel showed"),
+    ("hold-scan",   1000, "-",     "the card read again after a start still going this long after it began, before Zyper's pop-up says the library is updating (DESIGN.md 11.79): a read that is done by then never shows it; a read the player asked for (Rescan Folder) shows at once"),
     ("rest-read",   600,  "-",     "both sticks let go and still this long before the stick calibration reads their middle (DESIGN.md 11.74), a ring filling round its circle"),
     ("hold-steady", 1000, "-",     "...and a stick's outline steady this long, every way reached, before that stick is done by itself"),
     ("hold-low-battery", 6000, "-", "the low-battery start screen before the handheld powers off"),
     ("hold-heat",   4000, "-",     "\"Getting hot\", on the home and over a game"),
+    ("hold-save-now", 6000, "-",   "\"Battery almost empty\" over a port or your PICO-8, which keep no save state: half again a notice's four seconds, so it is read in the middle of play"),
     ("hold-charge-lit", 10000, "-", "the charging screen lit after the last button, before it goes dark"),
 ]
 
@@ -481,7 +499,9 @@ MOTION = [
 # is what src/uisound.c plays. A tone is (wave, Hz, ms, peak 0-1, start ms),
 # its Hz one pitch or a (from, to) pair that glides over the tone's first
 # third; a chord is several tones, and a "noise" is a band of white noise at
-# the pitch, for what is struck rather than rung. Three voices of the same
+# the pitch, for what is struck rather than rung. A sixth number makes a tone
+# swell over that many ms to its peak and fall away smoothly to its end, for
+# what is breathed or blown rather than struck. Three voices of the same
 # seven sounds: Wood is a new device's, and MENU > UI Sounds picks another or
 # none. my, 2026-11-04, in the sound lab.
 
@@ -495,6 +515,8 @@ SOUNDS = [
     ("shutter", "the Screenshot hotkey's shot, over a game or your PICO-8"),
     ("tape-key", "MP4's tape, A pressed: its mechanism's click (the Cassette look)"),
     ("tape-wind", "MP4's tape, a new song: the click as it winds (the Cassette look)"),
+    ("snore",  "Zyper asleep in the stick calibration's Try It, once a breath"),
+    ("whoosh", "Zyper flying off in his cape in Try It (and softer as he comes back)"),
 ]
 
 # The shutter, the same in every voice (2026-11-20, on the PICO-8 hotkeys
@@ -517,6 +539,16 @@ SHUTTER = [
 TAPE_KEY = [("noise", 2600, 40, 0.16, 0), ("sine", 140, 60, 0.06, 30)]
 TAPE_WIND = [("noise", 1600, 40, 0.16, 0), ("sine", 210, 60, 0.06, 30)]
 
+# Zyper's breath and flight in Try It, the same in every voice, as the
+# shutter: what is breathed or blown swells, so each of their tones has a
+# sixth number, the ms it swells over to its peak (gensounds.py: a breath's
+# rise and fall instead of a strike's). A snore once a breath in, soft,
+# under move's level: a low buzz under the breath's noise, both falling a
+# little as he breathes in; and a whoosh as he takes off, a band of noise
+# rising as he goes.
+SNORE = [("square", (64, 56), 900, 0.012, 0, 360), ("noise", (700, 320), 900, 0.03, 0, 360)]
+WHOOSH = [("noise", (700, 2600), 420, 0.06, 0, 170)]
+
 VOICES = [
     # A soft mallet on a wooden bar. Each note settles from 5% sharp as it is
     # struck, and a quiet partial four times up is the strike, gone in 6 ms.
@@ -534,6 +566,8 @@ VOICES = [
         "shutter": SHUTTER,
         "tape-key": TAPE_KEY,
         "tape-wind": TAPE_WIND,
+        "snore": SNORE,
+        "whoosh": WHOOSH,
     }),
     # Pure high ticks and clicks: what the design lab played and DESIGN.md
     # first wrote down.
@@ -547,6 +581,8 @@ VOICES = [
         "shutter": SHUTTER,
         "tape-key": TAPE_KEY,
         "tape-wind": TAPE_WIND,
+        "snore": SNORE,
+        "whoosh": WHOOSH,
     }),
     # Drops that pop: forward runs up, back runs down, the end and deny are
     # short falls.
@@ -560,6 +596,8 @@ VOICES = [
         "shutter": SHUTTER,
         "tape-key": TAPE_KEY,
         "tape-wind": TAPE_WIND,
+        "snore": SNORE,
+        "whoosh": WHOOSH,
     }),
 ]
 VOICE_DEFAULT = "wood"
@@ -823,8 +861,9 @@ def tokens_js():
         "curves": {"out": "cubic-bezier(.23,1,.32,1)", "in": "cubic-bezier(.32,0,.67,0)",
                    "turn": "cubic-bezier(.45,0,.55,1)", "fade": "linear"},
         "sound": {"voices": {vid: {"name": vn, "sounds": {
-                      n: [{"wave": w, "hz": list(hz) if isinstance(hz, tuple) else hz,
-                           "ms": ms, "peak": pk, "at": at} for w, hz, ms, pk, at in tones[n]]
+                      n: [dict({"wave": t[0], "hz": list(t[1]) if isinstance(t[1], tuple) else t[1],
+                                "ms": t[2], "peak": t[3], "at": t[4]}, **({"swell": t[5]} if len(t) > 5 else {}))
+                          for t in tones[n]]
                       for n, _ in SOUNDS}} for vid, vn, tones in VOICES},
                   "default": VOICE_DEFAULT, "held": SOUND_HELD},
         "look": {"accents": [{"id": i, "name": n, "fill": "#" + h} for i, n, h in ACCENTS],
@@ -834,6 +873,66 @@ def tokens_js():
     return ("/* ZyperOS's design tokens for the mock kit. GENERATED by\n"
             " * tools/designdef.py: edit there, run `make design`. */\n"
             "window.ZYPER_TOKENS = " + json.dumps(out, indent=2) + ";\n")
+
+
+ANDROID_RES = "android/app/src/main/res"
+ANDROID_KT = "android/app/src/main/java/com/zyperos/installer/ui/Design.kt"
+
+
+def kt_name(role):
+    head, *rest = role.split("-")
+    return head + "".join(w.capitalize() for w in rest)
+
+
+def android_colors(theme):
+    """ZyperOS Installer for Android's colors as resources, one theme's:
+    values/ holds Beard, values-night/ Salt & Pepper, so the window and the
+    launcher icon's tile follow the phone's dark theme before Compose draws."""
+    t = THEMES.index(theme)
+    L = ['<?xml version="1.0" encoding="utf-8"?>',
+         "<!-- ZyperOS's colors for the Android app, %s (the %s theme). GENERATED by"
+         % (THEME_NAMES[theme], theme),
+         "     tools/designdef.py (make design) from DESIGN.md 3's roles: edit there, never here. -->",
+         "<resources>"]
+    for role, *v in COLORS:
+        L.append('    <color name="zy_%s">#%s</color>' % (role.replace("-", "_"), v[t]))
+    L.append("</resources>")
+    return "\n".join(L) + "\n"
+
+
+def android_kt():
+    """The same colors, with the page's type and radii (DESIGN.md 11.14's
+    scale), for the app's Compose screens."""
+    L = ["// ZyperOS's design tokens for the Android app. GENERATED by tools/designdef.py",
+         "// (make design) from DESIGN.md 3's roles, 4's type and 6's radii at Wi-Fi File",
+         "// Transfer's page's scale: edit there, never here.",
+         "package com.zyperos.installer.ui",
+         "",
+         "/** One theme's colors, each 0xAARRGGBB. */",
+         "class DesignPalette("]
+    for role, *_ in COLORS:
+        L.append("    val %s: Long," % kt_name(role))
+    L += [")", "", "object Design {",
+          "    /** The font, in its two weights (res/font, from res/fonts) */",
+          '    const val FONT = "%s"' % FONT, ""]
+    for ti, t in enumerate(THEMES):
+        L.append("    /** %s, the %s theme */" % (THEME_NAMES[t], t))
+        L.append("    val %s = DesignPalette(" % t)
+        for role, *v in COLORS:
+            L.append("        %s = 0xFF%s," % (kt_name(role), v[ti].upper()))
+        L.append("    )")
+        L.append("")
+    L.append("    // DESIGN.md 4's type, with menu at 16 sp")
+    for role, px in PAGE_TYPE.items():
+        L.append("    const val TYPE_%s = %sf" % (role.upper(), "%g" % px))
+    L.append("")
+    L.append("    // DESIGN.md 6's radii, at the Pixel 2's 0.625, in dp")
+    for name, units, _ in SHAPE:
+        if name.startswith("radius-"):
+            L.append("    const val %s = %d" % (name.replace("-", "_").upper(), round(units * PAGE_SCALE)))
+    L.append("    const val FRAME = %d" % max(1, round(dict((n, u) for n, u, _ in SHAPE)["frame"] * PAGE_SCALE)))
+    L.append("}")
+    return "\n".join(L) + "\n"
 
 
 def page_panel_lift(panel_w):
@@ -962,9 +1061,10 @@ def md_tables():
         rows.append("| **%s** | %d | %s | %s |" % (n, ms, c, f))
     T["motion"] = rows
     def tone(t):
-        w, hz, ms, pk, at = t
+        w, hz, ms, pk, at = t[:5]
         pitch = "%g-%g" % hz if isinstance(hz, tuple) else "%g" % hz
-        return "%s %s Hz %d ms %g at %d" % (w, pitch, ms, pk, at)
+        return "%s %s Hz %d ms %g at %d%s" % (w, pitch, ms, pk, at,
+                                              ", swelling %d ms" % t[5] if len(t) > 5 else "")
     rows = ["| Sound | For | %s |" % " | ".join(
                 "%s%s" % (vn, " (default)" if vid == VOICE_DEFAULT else "") for vid, vn, _ in VOICES),
             "|---|---|" + "---|" * len(VOICES)]
@@ -1000,6 +1100,9 @@ def outputs():
     }
     for name, text in css.items():
         out[os.path.join(ROOT, name)] = fill_css(text, css[PAGE_CSS[0]], name)
+    out[os.path.join(ROOT, ANDROID_RES, "values", "design.xml")] = android_colors("light")
+    out[os.path.join(ROOT, ANDROID_RES, "values-night", "design.xml")] = android_colors("dark")
+    out[os.path.join(ROOT, ANDROID_KT)] = android_kt()
     return out
 
 
@@ -1036,7 +1139,7 @@ def main():
         print("  FAIL %s is not what tools/designdef.py writes: run `make design`" % s)
     if bad or unlisted or same or stale:
         sys.exit(1)
-    print("design: tokens, DESIGN.md, src/design.h, src/ds/layout.h, the mock kit, Wi-Fi File Transfer's page and the play page agree;"
+    print("design: tokens, DESIGN.md, src/design.h, src/ds/layout.h, the mock kit, Wi-Fi File Transfer's page, the play page and the Android app agree;"
           " every color meets its contrast, the page's text pairs too; the accent is one value in both themes")
 
 
