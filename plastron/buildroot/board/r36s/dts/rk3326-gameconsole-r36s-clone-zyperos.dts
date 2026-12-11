@@ -120,25 +120,38 @@
 /*
  * The speaker's amplifier, off until a board's overlay names it: the
  * stock trees of Variants 1 and 3 and Variant 2 Panel 1 A put it on
- * gpio3 PA7 (the codec's spk-ctl-gpios), Variant 2 Panel 1's has none, and
- * a pin no board says it has is left alone. Each overlay turns on one of the
- * EE clone's two sound cards, with the amplifier or without, as ROCKNIX's
- * rocknix_dtbo.py does.
+ * gpio3 PA7 (the codec's spk-ctl-gpios), Variant 2 Panel 1's and the G80
+ * boards' have none, and a pin no board says it has is left alone. Each
+ * overlay turns on one of the EE clone's two sound cards, as ROCKNIX's
+ * rocknix_dtbo.py does: with the amplifier, the speaker on it, fed from the
+ * codec's headphone output (HP), or without, the speaker on the RK817's own
+ * class D (SPKO, the codec's SPK).
  */
 &spk_amp {
 	status = "disabled";
 };
 
 /*
- * The headphone jack's line, gpio2 PC6, active low with its pull-up, as all
- * six stock trees have it (the EE clone's is active high).
+ * The headphone jack's line, gpio2 PC6 with its pull-up (the EE clone's
+ * hp_det, as the stock trees pull it): active high, as the EE clone has it,
+ * low with nothing in the jack. A G80CA-MB Panel 8 read it low at both of
+ * its starts with nothing in the jack, "gpio-22 ... in lo" with the pin's
+ * pull up (a tester's log, 2026-12-11), so read active low, as the clones'
+ * stock trees write it, the kernel said headphones were in. Nothing in the
+ * stock firmware reads that flag: it holds "Playback Path" at SPK_HP, both
+ * outputs, whatever the jack says (alsa_path = SPK_HP for every board in
+ * dArkOSRE's boot/dtb/r36_devices.ini, southoz/dArkOSRE-R36 at
+ * 3f372c85aa53a26b265c3dc0c2661ec0fae5faf0). The BatleXP G350, the same
+ * codec on the same line, reads low with nothing in its jack too
+ * (rk3326-batlexp-g350-zyperos.dts). jackswitch moves the sound by this
+ * switch on a clone (board/r36s/boot-prelude.cmd, zy_audio).
  */
 &{/rk817-sound-amplified} {
-	simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_LOW>;
+	simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
 };
 
 &{/rk817-sound-simple} {
-	simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_LOW>;
+	simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
 };
 
 /*

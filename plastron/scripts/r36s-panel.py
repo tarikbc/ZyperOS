@@ -241,12 +241,13 @@ def dtc_overlay(dts, dst):
 # rather than written wrong.
 
 # The clone tree's: each GPIO line it holds for every board, as (bank, pin,
-# active low), and the buttons' pins
+# active low) as the board's stock tree names it, and the buttons' pins
 CLONE_TREE = {
     'dc_det': (3, 5, 0),       # the DC port (dc-charger)
     'vcc_host': (3, 4, 0),     # the OTG port's 5 V
     'sdio_cd': (0, 2, 1),      # the second slot's card detect
-    'hp_det': (2, 22, 1),      # the headphone jack
+    'hp_det': (2, 22, 1),      # the headphone jack (the clone tree reads it
+                               # active high: its dts says why)
 }
 CLONE_BUTTONS = {(2, 13), (2, 14), (3, 10), (3, 11), (3, 12), (3, 13), (3, 14), (3, 16),
                  (3, 17), (3, 18), (3, 19), (3, 20), (3, 21), (3, 22), (3, 23), (3, 24), (3, 25)}
@@ -485,14 +486,16 @@ def clone_main(args):
     dts += ['};', '']
     # The sound card with the amplifier when the stock tree's codec has
     # one's line (spk-ctl-gpios), as rocknix_dtbo.py chooses; without one,
-    # the card the genuine R36S's codec has (no line there either)
+    # the card whose speaker is the RK817's own class D (SPKO), which the
+    # stock kernel's codec plays the speaker on when its tree names no
+    # external amplifier (the Rockchip BSP's rk817_codec.c, use-ext-amplifier)
     if amp:
         dts += ['/* Its speaker on an amplifier of its own, from the headphone output */',
                 '&spk_amp {', '\tstatus = "okay";', '\tenable-gpios = ' + gpio_cells(amp), '};', '',
                 '&spk_amp_enable_h {', '\trockchip,pins = ' + pins_cells(amp), '};', '',
                 '&{/rk817-sound-amplified} {', '\tstatus = "okay";', '};', '']
     else:
-        dts += ['/* No amplifier line in its stock tree, as on the genuine R36S */',
+        dts += ['/* No amplifier line in its stock tree: its speaker on the RK817\'s class D (SPKO) */',
                 '&{/rk817-sound-simple} {', '\tstatus = "okay";', '};', '']
     pairs = ', '.join('<%d %d>' % (mv * 1000, 100 - 5 * k) for k, mv in enumerate(reversed(ocv)))
     dts += ['/* Its battery and charging */',

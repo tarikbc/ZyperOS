@@ -103,9 +103,20 @@ setenv zy_panel_default 4
 # genuine R36S's panel default: on the clone tree a genuine panel's overlay
 # drives the wrong reset line. Nor a carried handheld (zy_handheld): each is
 # a genuine R36S board's, and the clone tree is none of theirs.
+#
+# And its sound follows its headphone jack (zyaudio=JACK, package/
+# jackswitch), where the genuine R36S's is held at HP (etc/default/
+# jackswitch): a clone's jack line moves, and the sound card its overlay
+# turns on says where its speaker is, on an amplifier fed from the
+# headphone output (HP) or on the RK817's own class D (SPK), which HP
+# leaves silent: no sound at all on a G80CA-MB Panel 8 held at HP (a
+# tester's log, 2026-12-11). A zy_audio= line in r36s-boot.txt still wins.
 if test -n "${zy_clone}"; then
 	setenv zy_dtb rk3326-gameconsole-r36s-clone-zyperos.dtb
 	setenv zy_overlay overlays/clone-${zy_clone}.dtbo
 	setenv zy_panel_default
 	setenv zy_handheld
+	if test -z "${zy_audio}"; then
+		setenv zy_audio JACK
+	fi
 fi
