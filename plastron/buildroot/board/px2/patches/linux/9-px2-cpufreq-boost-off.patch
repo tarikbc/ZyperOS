@@ -1,0 +1,58 @@
+From: plastron
+Subject: [PATCH] cpufreq: boost off takes cpuinfo.max_freq back down
+
+cpufreq_boost_set_sw(), the boost of cpufreq-dt and the other drivers
+whose frequency table is all they have, works the policy's limits out
+again from the table with cpufreq_frequency_table_cpuinfo(). That one
+only ever raises cpuinfo.max_freq: it leaves a top a driver set above its
+table as it is, for the drivers that set their own (538b0188da46). So
+once boost had been on, cpuinfo.max_freq stayed at the boost top after
+boost went off, and policy_set_boost() set boost_freq_req (6e39ba4e5a82)
+to that same top: the boost frequencies were in reach again at the next
+policy update, with boost off. Mainline has the same two functions.
+
+On a GKD Pixel 2 with the PX30S table's turbo-mode steps: boost 1, then
+boost 0, left cpuinfo_max_freq at 1512000; a write of it to
+scaling_max_freq, as a game's full power profile makes, and of it to
+scaling_min_freq then ran the CPU at 1512 MHz (BL31's scmi_clk_cpu read
+1512000000) with boost at 0.
+
+A driver that uses cpufreq_boost_set_sw() has only its table, so the
+table's top is the right one either way: start cpuinfo.max_freq from
+nothing before the table is read. boost_freq_req then follows it down,
+and its notifier puts the policy's limits through cpufreq_set_policy().
+---
+diff -urN a/drivers/cpufreq/cpufreq.c b/drivers/cpufreq/cpufreq.c
+--- a/drivers/cpufreq/cpufreq.c
++++ b/drivers/cpufreq/cpufreq.c
+@@ -2776,14 +2776,28 @@
+  *********************************************************************/
+ int cpufreq_boost_set_sw(struct cpufreq_policy *policy, int state)
+ {
++	unsigned int max_was;
+ 	int ret;
+ 
+ 	if (!policy->freq_table)
+ 		return -ENXIO;
+ 
+-	ret = cpufreq_frequency_table_cpuinfo(policy);
+-	if (ret)
++	/*
++	 * The table is all a driver that uses this has: its top, with the
++	 * boost frequencies or without them, is cpuinfo.max_freq. So work it
++	 * out again from the table each time. cpufreq_frequency_table_cpuinfo()
++	 * only raises cpuinfo.max_freq (it keeps one a driver set above its
++	 * table), so with boost going off it stayed at the boost top, and
++	 * policy_set_boost() left boost_freq_req there with it: the next
++	 * policy update went back to the boost frequencies, boost off.
++	 */
++	max_was = policy->cpuinfo.max_freq;
++	policy->cpuinfo.max_freq = 0;
++	ret = cpufreq_frequency_table_cpuinfo(policy);
++	if (ret) {
++		policy->cpuinfo.max_freq = max_was;
+ 		pr_err("%s: Policy frequency update failed\n", __func__);
++	}
+ 
+ 	return ret;
+ }
