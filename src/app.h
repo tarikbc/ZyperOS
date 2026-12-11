@@ -397,6 +397,14 @@ void charge_full_end(void);
 bool charge_full_active(void);
 int  charge_limit_saved(void);
 
+/* CPU Boost (DESIGN.md 11.78), in the handheld's database under this key, 1
+ * for On: offered where the profile's cpu_boost and this unit's kernel have
+ * such steps (src/main.c); set, it is saved and applied at once */
+#define CPU_BOOST_KEY "cpuboost"
+extern bool g_cpu_boost;
+bool cpu_boost_offered(void);
+void cpu_boost_set(bool on);
+
 /* "Getting hot": the chip's temperature, read */
 void heat_tick(void);
 

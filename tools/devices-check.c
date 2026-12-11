@@ -119,6 +119,15 @@ static void pixel2(void)
 	ck(p->batt_empty_mv == 3450,
 	   "pixel2: its battery empty under 3.45 V under load, 50 mV over its 3.40 V design minimum (src/battempty.h)");
 	ck(p->side_lights == LIGHTS_ALL, "pixel2: its four side lights show every part of Side Lights");
+	ck(p->cpu_boost, "pixel2: CPU Boost, a PX30S's 1416 and 1512 MHz (the unit's own kernel says, pixel2_cpuboost.h)");
+	{
+		/* No other handheld's table keeps CPU steps for boost */
+		int i;
+
+		for (i = 0; plat_profile_at(i); i++)
+			if (plat_profile_at(i) != p)
+				ck(!plat_profile_at(i)->cpu_boost, "and no other handheld has CPU Boost");
+	}
 }
 
 static void brick(void)

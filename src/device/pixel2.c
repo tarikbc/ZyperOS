@@ -1148,6 +1148,7 @@ struct px_ctl_tlv {
  * RK_LEVELS_H names (above) */
 #include RK_LEVELS_H
 #include "pixel2_backlight.h"
+#include "pixel2_cpuboost.h"   /* MENU > CPU Boost: plat_cpu_boost_* */
 _Static_assert(VOL_MAX == PLAT_VOL_MAX, "the levels header vs PLAT_VOL_MAX");
 _Static_assert(BRIGHT_MAX == PLAT_BRIGHT_MAX, "bright_ladder vs PLAT_BRIGHT_MAX");
 
@@ -2885,6 +2886,22 @@ void plat_charge_limit_set(int pct)
 			fclose(f);
 		}
 	}
+}
+
+/* MENU > CPU Boost: the PX30S table's steps over 1296 MHz, on a Pixel 2 whose
+ * CPU runs on that table (src/device/pixel2_cpuboost.h says which, and why a
+ * Pixel 2 with an RK3326 has none) */
+bool plat_cpu_boost_here(void) { return px2_cpuboost_here(""); }
+
+void plat_cpu_boost_set(bool on)
+{
+	char top[32] = "";
+	bool ok = px2_cpuboost_set("", on);
+
+	px2_cb_read("", PX2_CB_CPUFREQ "/policy0/scaling_max_freq", top, sizeof top);
+	top[strcspn(top, "\n")] = '\0';
+	fprintf(stderr, "cpu boost: %s%s, the CPU's ceiling %s kHz\n", on ? "on" : "off",
+	        ok ? "" : " not set (no boost steps here, or a write failed)", top[0] ? top : "?");
 }
 
 /* ---- battery ---- */

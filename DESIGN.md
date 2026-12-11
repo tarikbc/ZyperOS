@@ -1558,7 +1558,7 @@ where it was.)*
 | **Display** | Appearance, Theme, Home Screen, System Order, Home Systems, Game Names (11.71), Battery Icon, Screensaver, Shader and Strength (ZyperOS's own screens', 11.50; not on the Smart Pro), Screen Colors, Night Mode (its page: Night Mode, Night Warmth, Night From, Until) |
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, USB Accessories, Developer Mode |
-| **System** | Date & Time, Clock, Language, Hotkeys, Power Button, Auto Off, Charge Limit, Side Lights, Storage, System Update, Update Channel (11.17) |
+| **System** | Date & Time, Clock, Language, Hotkeys, Power Button, Auto Off, Charge Limit, Side Lights, CPU Boost (a Pixel 2 with a PX30S, 11.78), Storage, System Update, Update Channel (11.17) |
 | **About** | About ZyperOS, Controls, Show Tutorial |
 
 **Wi-Fi and Bluetooth forget after asking.** X on a saved network (Wi-Fi)
@@ -10217,3 +10217,50 @@ none with the setting Off or on the Pixel 2), `check-gamern` and
 `check-gamedel` (a game's key moved and removed with it), and the i18n shots
 of an NES game's Controls tab on the R36S and the Smart Pro, On and Off, in
 every language.
+
+### 11.78 CPU Boost
+
+*(Asked for on GitHub for a CPU-heavy port, which ran slower here than on
+the GKD Pixel 2's own firmware. My pick: the PX30S table's two steps over
+1296 MHz, through BL31's clock as GKD's firmware has them, Off unless the
+player turns them on.)*
+
+**What.** **CPU Boost** in MENU's System tab, under Side Lights (under
+Charge Limit where there are no lights), the last of the rows about the
+battery: **Off**, the default on every card, the CPU's top 1296 MHz as
+before; **On**, the CPU may go to 1416 and 1512 MHz when a game needs it.
+Two choices, so Left and Right turn it over, heard as a ring; A opens the
+two with what each does under the list, as Game Names (11.71) does: Off's
+note says it is the CPU's usual top speed, On's that it is faster in the
+games that need it and runs hotter and uses more battery. Kept in the
+handheld's database (`cpuboost`, 1 for On). A change reaches the kernel at
+once, so the next game has it; the kernel starts every time with boost off,
+so a start with it On sets it again, and a start with it Off writes
+nothing.
+
+**Where.** Only a GKD Pixel 2 with a PX30S has the row (the profile's
+`cpu_boost`, and the unit's own kernel asked: `plat_cpu_boost_here`,
+src/device/pixel2_cpuboost.h). There plastron's kernel runs the CPU on
+BL31's SCMI clock and the PX30S table, as GKD's firmware does, and that
+table has 1416 and 1512 MHz at its plain 1.15 V as turbo-mode steps, which
+cpufreq keeps out of reach until its boost is on. A Pixel 2 with an RK3326
+runs on the CRU and the RK3326 table, whose own turbo step is 1416 MHz at
+1.35 V, the step that crashed a Pixel 2 here in 2026-11: there the row is
+not offered and boost is never written, so those units run as they did. No
+other handheld has the row, nor a Pixel 2 on a system from before the steps.
+
+**What On does.** cpufreq's boost on (`/sys/devices/system/cpu/cpufreq/boost`),
+then the CPU's ceiling at the top that gives (`cpuinfo_max_freq` into
+`scaling_max_freq`, as a game's full power profile puts it): the kernel
+keeps `scaling_max_freq` as a ceiling of its own beside boost's. The
+governor stays ondemand, and a game's power profiles (Diatom's) still lower
+the ceiling as before. Off is boost off and the ceiling at 1296 MHz again
+(plastron's `9-px2-cpufreq-boost-off.patch`: without it the kernel kept the
+boost top after boost went off).
+
+**Checks.** `check-cpu-boost` (the device tree's two steps, the tops with
+boost off and on, the RK3326 table as it was, the boost-off patch, the
+hooks on stand-in trees of a PX30S, an RK3326 and an older system),
+`check-menus` (the row's place, its values and sound, none where it is not
+offered), `check-devices` (the Pixel 2's profile alone has it) and
+`check-strings`.

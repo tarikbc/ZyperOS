@@ -1414,6 +1414,13 @@ EXTRA.setdefault("menu-display-theme", ("demo", "PS1", ["--menu-tab", "1", "--me
 for _k in range(2):
     EXTRA.setdefault("menu-game-names-%d" % _k, ("demo", "PS1", ["--menu-tab", "1", "--menu", "5", "--press", "a",
                                                                 "--pick-at", str(_k)]))
+# CPU Boost (DESIGN.md 11.78), where the handheld has the steps (a Pixel 2 with
+# a PX30S): its row, and its two with the note of each under the list, Off
+# and On
+EXTRA.setdefault("menu-cpu-boost", ("demo", "PS1", ["--menu", "CPU Boost"]))
+for _k in range(2):
+    EXTRA.setdefault("menu-cpu-boost-list-%d" % _k, ("demo", "PS1", ["--menu", "CPU Boost", "--press", "a",
+                                                                    "--pick-at", str(_k)]))
 # Display's Screensaver at off: "Off", a status begun with a capital as every
 # row's value is (menu.off, and scraper.off and ssh.off, its words)
 EXTRA.setdefault("menu-saver-off", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver"]))

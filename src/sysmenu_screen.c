@@ -799,7 +799,7 @@ static void menu_choices(app *a, int sys, bool games)
 {
 	/* A system's menu and MENU each their own words: the shelf under MENU
 	 * builds a system's rows too, and must not write over MENU's */
-	static ch_pool PS[PS_SLOTS], PM[14];
+	static ch_pool PS[PS_SLOTS], PM[15];
 	ch_pool *P = games ? PS : PM;
 	int i, n, cur;
 
@@ -1127,6 +1127,20 @@ static void menu_choices(app *a, int sys, bool games)
 		g_pm_choice[PM_RUMBLE].notes = rnotes;
 		g_pm_choice[PM_RUMBLE].hover = &PM_RUMBLE_HOVER;
 	}
+	{
+		/* CPU Boost's two, Off first as it ships, each with what it does
+		 * under the list (DESIGN.md 11.78): two, so A would turn it over,
+		 * but its list opens all the same for the notes, as Game Names' */
+		static const char *bnotes[2];
+
+		P[14].lab[0] = T(S_MENU_OFF_TITLE);
+		P[14].lab[1] = T(S_MENU_ON_TITLE);
+		bnotes[0] = T(S_SYSMENU_CPU_BOOST_OFF_NOTE);
+		bnotes[1] = T(S_SYSMENU_CPU_BOOST_ON_NOTE);
+		g_pm_choice[PM_CPUBOOST] = ch_make(&P[14], 2, g_cpu_boost ? 1 : 0, false);
+		g_pm_choice[PM_CPUBOOST].notes = bnotes;
+		g_pm_choice[PM_CPUBOOST].list = true;
+	}
 	g_pm_choice[PM_LANGUAGE] = (menu_choice){ .n = LANG_COUNT, .cur = (unsigned char)i18n_lang(), .own = true };
 }
 
@@ -1160,6 +1174,8 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.no_screen_colors = !plat_screen_colors_here();
 	u.no_charge_limit = !charge_limit_offered();
 	u.charge_limit = g_charge_limit;
+	u.no_cpu_boost = !cpu_boost_offered();
+	u.cpu_boost = g_cpu_boost;
 	u.no_usb_power = !usb_power_offered();
 	u.usb_auto = g_usb_auto;
 	u.no_usb_wait = !usb_wait_row();
@@ -2769,6 +2785,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		               .no_lights = !plat_side_light_parts(),
 		               .no_screen_colors = !plat_screen_colors_here(),
 		               .no_charge_limit = !charge_limit_offered(),
+		               .no_cpu_boost = !cpu_boost_offered(),
 		               .no_usb_power = !usb_power_offered(),
 		               .no_usb_wait = !usb_wait_row(),
 		               /* the same rule as the build's (menu_build): a card with
@@ -2877,6 +2894,14 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		g_charge_limit = CHARGE_LIMITS[at];
 		db_set_int(db_dev(), "chargelimit", g_charge_limit);
 		charge_limit_apply();
+		redraw_now();
+		return MENU_CHANGED;
+	}
+	/* CPU Boost, Off or On (DESIGN.md 11.78): Left and Right turn it over,
+	 * A opens the two with their notes (menu_choose sends Left or Right);
+	 * saved, and the kernel told at once, so a game started next has it */
+	if (sel == PM_CPUBOOST && d) {
+		cpu_boost_set(!g_cpu_boost);
 		redraw_now();
 		return MENU_CHANGED;
 	}
@@ -3101,6 +3126,7 @@ void zyperos_menu_for(app *a, int screen)
 		               .no_lights = !plat_side_light_parts(),
 		               .no_screen_colors = !plat_screen_colors_here(),
 		               .no_charge_limit = !charge_limit_offered(),
+		               .no_cpu_boost = !cpu_boost_offered(),
 		               .no_usb_power = !usb_power_offered(),
 		               .no_usb_wait = !usb_wait_row(),
 		               .update = up_have() ? "" : NULL,

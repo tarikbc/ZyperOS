@@ -74,6 +74,8 @@ const device_profile device_profile_pixel2 = {
 	.link_cable = true,
 	.usb_shared_port = true,
 	.screen_colors = true,
+	/* A PX30S's 1416 and 1512 MHz, behind CPU Boost (src/cpuboost.h) */
+	.cpu_boost = true,
 	/* Its four side lights show every part (DESIGN.md 11.27) */
 	.side_lights = LIGHTS_ALL,
 	.wifi = DEV_WIFI_ADAPTER,

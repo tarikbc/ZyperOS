@@ -3090,6 +3090,40 @@ void charge_full_once(void)
 	fprintf(stderr, "charging: a full charge, this time\n");
 }
 
+/* MENU > CPU Boost (DESIGN.md 11.78): the CPU's steps over its usual top,
+ * which the kernel keeps for cpufreq's boost (turbo-mode in the device tree),
+ * Off on a new card, as the handheld ships. Kept in the handheld's database
+ * ("cpuboost") and set at every start that has it On: the kernel starts with
+ * boost off, so a start with it Off writes nothing. Offered where the
+ * handheld's profile has such steps (cpu_boost: the GKD Pixel 2) and this
+ * unit's kernel has them (plat_cpu_boost_here: a PX30S's, not an RK3326's,
+ * nor a system from before them); the host, with no kernel to ask, wears the
+ * profile alone. */
+bool g_cpu_boost;
+
+bool cpu_boost_offered(void)
+{
+	if (!plat_profile()->cpu_boost) return false;
+#ifdef ZYPEROS_DESK
+	return true;
+#else
+	return plat_cpu_boost_here();
+#endif
+}
+
+static bool cpu_boost_load(void)
+{
+	return cpu_boost_offered() && db_get_int(db_dev(), CPU_BOOST_KEY, 0) == 1;
+}
+
+void cpu_boost_set(bool on)
+{
+	if (!cpu_boost_offered()) return;
+	g_cpu_boost = on;
+	db_set_int(db_dev(), CPU_BOOST_KEY, on ? 1 : 0);
+	plat_cpu_boost_set(on);
+}
+
 bool g_full_shot;          /* --charging N tofull: asked for, in a shot */
 bool charge_full_active(void) { return g_full_shot || access(CHG_FULL_ONCE, F_OK) == 0; }
 int  charge_limit_saved(void) { return g_charge_limit; }
@@ -8440,6 +8474,8 @@ int main(int argc, char *argv[])
 		/* A full charge asked for ends with the cable out, here too */
 		if (!on_charger()) remove(CHG_FULL_ONCE);
 		charge_limit_apply();
+		g_cpu_boost = cpu_boost_load();
+		if (g_cpu_boost) plat_cpu_boost_set(true);
 		g_aout_policy = aout_load();
 		g_channels = channels_load();
 

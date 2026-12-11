@@ -3650,6 +3650,49 @@ static void power_row(void)
 	ck(k < n && k > 0 && tab[k - 1] == PM_HOTKEYS, "and right under Hotkeys where there is no stick at all");
 }
 
+/* CPU Boost (DESIGN.md 11.78): on System, under Side Lights, Off as it
+ * ships and On when set, a ring on Left and Right, its list opening on A
+ * with what each does; only where the handheld has CPU steps kept for boost
+ * (no_cpu_boost: every handheld but a GKD Pixel 2 with a PX30S) */
+static void cpu_boost_row(void)
+{
+	sys_ui u;
+	menu_bufs b;
+	menu_row rows[MENU_MAX_ROWS];
+	const char *heading;
+	pm_row tab[PM_ROWS], pm[PM_ROWS];
+	int n, k, i;
+
+	printf("the CPU Boost row:\n");
+	ck(sys_menu_tab_of(PM_CPUBOOST) == PT_SYSTEM && PM_CPUBOOST == PM_LIGHTS + 1,
+	   "CPU Boost is on System, under Side Lights");
+	memset(&u, 0, sizeof u);
+	u.tab = PT_TABS;
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(rows[PM_CPUBOOST].label, "CPU Boost") && rows[PM_CPUBOOST].live,
+	   "it is there and live where the handheld has the steps");
+	ck(!strcmp(val(&rows[PM_CPUBOOST]), "Off"), "Off when nothing is set, as it ships");
+	ck(b.sound[PM_CPUBOOST] == MENU_SND_RING, "turned over on Left and Right, heard as a ring");
+	u.cpu_boost = true;
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val(&rows[PM_CPUBOOST]), "On"), "On when it is set");
+	u.tab = PT_SYSTEM;
+	n = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
+	for (k = 0; k < n && tab[k] != PM_CPUBOOST; k++) ;
+	ck(k < n && k > 0 && tab[k - 1] == PM_LIGHTS && k + 1 < n && tab[k + 1] == PM_STORAGE,
+	   "on System's page between Side Lights and Storage");
+	u.no_lights = true;
+	n = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
+	for (k = 0; k < n && tab[k] != PM_CPUBOOST; k++) ;
+	ck(k < n && k > 0 && tab[k - 1] == PM_CHARGE, "and right under Charge Limit where there are no lights");
+	u.no_cpu_boost = true;
+	u.tab = PT_TABS;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	k = sys_menu_zyperos_rows(&u, pm);
+	ck(n == k && !has_label(rows, n, "CPU Boost"), "a handheld without the steps has no row");
+	for (i = 0; i < k; i++) ck(pm[i] != PM_CPUBOOST, "and the list does not name it");
+}
+
 /* Left Stick as D-pad (src/lstick.h, DESIGN.md 11.76) is a game's choice,
  * in its Controls tab (ctl_tab's ct_rows_lstick): no row of any tab of MENU
  * says it, with Sticks or without (the R36S, the Smart Pro) */
@@ -4140,6 +4183,7 @@ int main(void)
 	rumble_row();
 	charge_row();
 	power_row();
+	cpu_boost_row();
 	sticks_row();
 	lstick_not_in_menu();
 	homesys_rows();

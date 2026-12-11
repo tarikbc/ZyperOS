@@ -806,6 +806,13 @@ bool plat_charge_read(struct ch_reading *r);   /* optional: false */
 bool plat_charge_limit_supported(void);   /* optional: false */
 void plat_charge_limit_set(int pct);   /* optional: nothing */
 
+/* MENU > CPU Boost (src/cpuboost.h): whether this handheld's kernel has CPU
+ * steps over its usual top that cpufreq keeps for boost (turbo-mode in the
+ * device tree), and the CPU's ceiling moved with boost turned on or off. A
+ * GKD Pixel 2 with a PX30S has two; one with an RK3326 has none it offers. */
+bool plat_cpu_boost_here(void);   /* optional: false */
+void plat_cpu_boost_set(bool on);   /* optional: nothing */
+
 /* Whether the device has a Wi-Fi or Bluetooth radio at all - not whether it
  * is on. A radio that is off is the player's to turn on; a device without one
  * hides everything that needs it (src/sys_menu.h). */

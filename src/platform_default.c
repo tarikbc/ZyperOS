@@ -89,6 +89,9 @@ PLAT_DEFAULT bool plat_chip_temp(int *mc) { (void)mc; return false; }
 PLAT_DEFAULT bool plat_charge_read(struct ch_reading *r) { (void)r; return false; }
 PLAT_DEFAULT bool plat_charge_limit_supported(void) { return false; }
 PLAT_DEFAULT void plat_charge_limit_set(int pct) { (void)pct; }
+/* No CPU steps kept for boost: no CPU Boost row */
+PLAT_DEFAULT bool plat_cpu_boost_here(void) { return false; }
+PLAT_DEFAULT void plat_cpu_boost_set(bool on) { (void)on; }
 
 /* ---- the radio ---- */
 

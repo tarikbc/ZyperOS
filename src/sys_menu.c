@@ -57,6 +57,7 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (!u->update && (r == PM_UPDATE || r == PM_CHANNEL)) continue;
 		if (u->no_lights && r == PM_LIGHTS) continue;
 		if (u->no_charge_limit && r == PM_CHARGE) continue;
+		if (u->no_cpu_boost && r == PM_CPUBOOST) continue;
 		if (u->no_usb_power && r == PM_USB) continue;
 		if ((u->no_usb_power || u->no_usb_wait) && r == PM_USB_WAIT) continue;
 		/* The screens' Shader where the device draws an old screen, and
@@ -92,7 +93,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
 	case PM_POWER: case PM_SLEEP:
-	case PM_CHARGE: case PM_LIGHTS: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
+	case PM_CHARGE: case PM_LIGHTS: case PM_CPUBOOST: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
 		return PT_SYSTEM;
 	case PM_ABOUT: case PM_CONTROLS: case PM_TOUR:
 		return PT_ABOUT;
@@ -325,6 +326,7 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	[PM_SLEEP]      = MENU_SND_NO_A,
 	[PM_POWER]      = MENU_SND_RING,
 	[PM_CHARGE]     = MENU_SND_RING,
+	[PM_CPUBOOST]   = MENU_SND_RING,
 	[PM_SAVER]      = MENU_SND_NO_A,
 	[PM_APPEARANCE] = MENU_SND_RING,
 	[PM_SHADER]     = MENU_SND_RING,
@@ -729,6 +731,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * setting. */
 	full[PM_LIGHTS]       = (menu_row){ T(S_SYSMENU_SIDE_LIGHTS),
 	                                   u->lights ? u->lights : T(S_LIGHTS_ALL_ON), true };
+	/* Off or On, the CPU's steps over its usual top (DESIGN.md 11.78) */
+	full[PM_CPUBOOST]     = (menu_row){ T(S_SYSMENU_CPU_BOOST),
+	                                   u->cpu_boost ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	/* The screensaver's delay, or off (src/saver.h) */
 	sys_menu_saver_label(u->saver, b->sv, sizeof b->sv);
 	full[PM_SAVER]        = (menu_row){ T(S_SYSMENU_SCREENSAVER), b->sv, true };

@@ -154,6 +154,13 @@ typedef struct device_profile {
 	 * (DESIGN.md 11.26), and no limit set. False, the default, offers it
 	 * wherever the charger's driver has one (plat_charge_limit_supported) */
 	bool no_charge_limit;
+	/* CPU steps over its usual top that the player can turn on, MENU >
+	 * System > CPU Boost (src/cpuboost.h): the GKD Pixel 2's, whose PX30S
+	 * table has 1416 and 1512 MHz as turbo steps. On a handheld its device
+	 * file says whether this unit's kernel has them (plat_cpu_boost_here: a
+	 * Pixel 2 with an RK3326 has not); the host, with no kernel to ask,
+	 * reads this, so its shots and desk mode show what the handheld does */
+	bool cpu_boost;
 	/* A gamma table between the frame and the panel, per channel, that
 	 * MENU > Display > Screen Colors sets (src/panelgamma.h): the Pixel 2's VOP */
 	bool screen_colors;

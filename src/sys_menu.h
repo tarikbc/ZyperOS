@@ -107,6 +107,12 @@
  * Calibrate Sticks (src/stickcal_screen.h, DESIGN.md 11.74), the same as a
  * game's Controls tab's row; only where the sticks can be calibrated
  * (no_sticks). My picks in the stick calibration lab, 2026-12-01. */
+/* PM_CPUBOOST is CPU Boost, under Side Lights, the last of the rows about
+ * the battery: Off, as it ships, or On, the CPU's steps over its usual top
+ * that the kernel keeps for boost (src/device/profile.h's cpu_boost; DESIGN.md
+ * 11.78). Two, so Left and Right turn it over, and A opens the two with what
+ * each does under the list, as Game Names'. Only where the handheld has such
+ * steps (no_cpu_boost: a GKD Pixel 2 with a PX30S). */
 /* MENU IS IN TABS (DESIGN.md 11.3, my picks 2026-11-12): Games, Display,
  * Sound, Connections, System and About, L1 and R1 going round them. The rows
  * are in the enum by tab, and in a tab in the enum's order; which tab a row
@@ -159,7 +165,7 @@ typedef enum {
 	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_USB, PM_DEVELOPER,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_POWER, PM_SLEEP, PM_CHARGE,
-	PM_LIGHTS,
+	PM_LIGHTS, PM_CPUBOOST,
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
 	/* About */
 	PM_ABOUT, PM_CONTROLS, PM_TOUR,
@@ -413,6 +419,10 @@ typedef struct {
 	/* No charge limit on this device's charger (plat_charge_limit_supported),
 	 * so no Charge Limit row, as no_lights is for Side Lights */
 	bool        no_charge_limit;
+	/* No CPU steps kept for boost here (cpu_boost_offered), so no CPU
+	 * Boost row; cpu_boost is its value, On or Off */
+	bool        no_cpu_boost;
+	bool        cpu_boost;
 	/* The Pixel 2's USB port powers an accessory only when told (plastron's
 	 * usbrole, src/usbpower.h): USB Accessories, Ask or Automatic, under
 	 * File Transfer; no row where nothing decides that (the Brick). And
