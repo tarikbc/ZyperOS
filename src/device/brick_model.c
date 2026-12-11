@@ -107,7 +107,7 @@ const td_model td_model_brick = {
 	 * td_box_holds), with two units to spare: the tutorial's reaches x 14.5
 	 * to 265.9 and y 97.7 to 426.5 on the screen, the Controls tab's x
 	 * -108.6 to 109.2 and y -145.4 to 143.8 about the handheld's middle */
-	.keep_tour = { 12, 95, 256, 334 },
-	.keep_tab = { 111, 148, 224, 294 },
+	.keep_tour = { 12, 84, 256, 355 },
+	.keep_tab = { 111, 148, 224, 302 },
 	.flat = &brick_flat,
 };

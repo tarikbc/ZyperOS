@@ -121,6 +121,7 @@ const device_profile device_profile_smartpro = {
 	.link_wifi = true,
 	.link_cable = true,
 	.usb_shared_port = false,
+	.card_slots = 1,          /* one card slot */
 	/* The A133's TCON gamma table and its display engine's saturation, as
 	 * on the Brick (src/panelgamma_sunxi.h) */
 	.screen_colors = true,

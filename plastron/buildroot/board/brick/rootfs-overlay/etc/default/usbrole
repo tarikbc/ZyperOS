@@ -10,7 +10,17 @@
 # rule never gives power then (rule.h). The Smart Pro's Type-C logic is off
 # (its tree's pmu_usb_typec_used 0), so its scope reads Unknown and its port
 # is never a host.
+#
+# usbrole is also the gadget's link's one owner (LINK_GADGET): the only writer
+# of the gadget's UDC and of the controller's soft_connect. While the port is
+# a device it follows the cable's power (SUPPLY) all the time, a game's too,
+# checks each plug for a computer, and binds and lets go; while the port is a
+# host, the power on the cable is its own, no plug, and the gadget is let go
+# (link.h). The launcher and usbdrive ask it (/run/usbrole/linkreq). The
+# gadget is usbgadget's (/etc/init.d/usbgadget), made at boot and never bound
+# there.
 SUPPLY=axp2202-usb
 PIN=cc
+LINK_GADGET=/sys/kernel/config/usb_gadget/brick
 # The host's 5 V (kernel patch 0059), in the port's facts
 FACTS_REGULATORS=axp2202-drivevbus axp2202-vmid

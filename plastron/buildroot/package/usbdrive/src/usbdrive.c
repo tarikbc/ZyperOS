@@ -34,6 +34,17 @@
  * Transfer holds it, and let go once the drive is unbound; and the cable's
  * end is the gadget's bus suspended, as such a port reads no power coming
  * in (drive.h's drv_wait_bus).
+ *
+ * On a handheld with a second card slot (package/cardslot, second.h), the
+ * second card goes to the computer too, as a second drive: once the system
+ * card is free, cardslot is asked to hold the card, and when it says "held"
+ * the card's partition is the drive function's lun.1 (luns.h), with an
+ * inquiry of its own beside the games partition's (inquiry.h). The export
+ * then ends once the computer ejected both drives, on B (both taken away),
+ * at the cable's end or on POWER; the card is then given back to cardslot,
+ * which reads it again, checks it if the computer left it dirty, and mounts
+ * it. The page is ZyperOS's connected2.raw then, naming both drives. A card
+ * cardslot will not lend leaves the drive as it was, the system card alone.
  */
 #include <dirent.h>
 #include <errno.h>
@@ -54,19 +65,21 @@
 #include <unistd.h>
 
 #include "atlas.h"
+#include "cardslot.h"   /* package/cardslot: the second card's files */
 #include "cfgaside.h"
 #include "device.h"
 #include "drive.h"
 #include "drivestat.h"
+#include "gbind.h"
 #include "hostport.h"
 #include "inquiry.h"
+#include "luns.h"
 #include "panel.h"
+#include "second.h"
 
 #define CARD       "/mnt/SDCARD"
 #define PART       DEV_PART
 #define GADGET     DEV_GADGET
-#define MS         GADGET "/functions/mass_storage.0"
-#define LUN        MS "/lun.0"
 #define PART_STAT  DEV_PART_STAT
 #define BACKLIGHT  "/sys/class/backlight/backlight/brightness"
 #define GAUGE_FIFO "/run/gauge"   /* the side lights' gauge (package/gauge) */
@@ -74,6 +87,15 @@
 #define BAR_MS     1500u                            /* the bar up this long after a press */
 
 static pid_t still;          /* splash --still showing a frame */
+/* The drives the computer gets: 1 the games partition, 2 with the second
+ * card's (luns.h) */
+static int luns = 1;
+/* The second card, held from cardslot for lun.1 (second.h): its device and
+ * its partition's /sys stat */
+static bool card2_held;
+static char card2_file[64], card2_stat[96];
+/* The connected page ZyperOS left: connected2.raw names both drives */
+static const char *connected = "connected.raw";
 /* Where power coming in is read, NULL on a port that reads none (device.h) */
 static const char *const vbus_in = DEV_VBUS_IN;
 static char  frames[PATH_MAX];
@@ -213,7 +235,7 @@ static bool live_start(void)
 	live.atlas = malloc(n * 4);
 	live.page = malloc(n * 4);
 	if (!live.base || !live.atlas || !live.page) return false;
-	snprintf(path, sizeof path, "%s/connected.raw", frames);
+	snprintf(path, sizeof path, "%s/%s", frames, connected);
 	if (!at_load(path, live.l.w, live.l.h, DEV_TURNED, live.base)) return false;
 	snprintf(path, sizeof path, "%s/atlas.raw", frames);
 	if (!at_load(path, live.l.w, live.l.h, DEV_TURNED, live.atlas)) return false;
@@ -367,12 +389,14 @@ static int io_find(void)
 	return pid;
 }
 
-/* The bytes read from the card and written to it: the thread's, or the
- * stat's sectors when it cannot be read (io.sure says which) */
+/* The bytes read from the cards and written to them: the thread's, which
+ * serves every LUN of the function and so counts both drives, or the
+ * stat's sectors when it cannot be read (io.sure says which), each drive's
+ * partition added up */
 static bool io_read(unsigned long long *rd, unsigned long long *wr)
 {
 	char text[512], p[64];
-	unsigned long long f[7] = { 0 };
+	unsigned long long r2, w2;
 	int fd;
 	ssize_t n;
 
@@ -389,11 +413,11 @@ static bool io_read(unsigned long long *rd, unsigned long long *wr)
 		if (!io.sure) io.pid = 0;     /* gone, or not that thread: looked for again */
 	}
 	if (io.sure) return true;
-	if (get(PART_STAT, text, sizeof text) ||
-	    sscanf(text, "%llu %llu %llu %llu %llu %llu %llu", &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6]) != 7)
-		return false;
-	*rd = f[2] * 512;
-	*wr = f[6] * 512;
+	if (get(PART_STAT, text, sizeof text) || !dst_parse_stat(text, rd, wr)) return false;
+	if (luns < 2) return true;
+	if (get(card2_stat, text, sizeof text) || !dst_parse_stat(text, &r2, &w2)) return false;
+	*rd += r2;
+	*wr += w2;
 	return true;
 }
 
@@ -550,7 +574,67 @@ static void card_on(void)
 	if (system("/etc/init.d/datapart start > /dev/null 2>&1")) say("usbdrive: the card did not mount again\n", NULL);
 }
 
+/* Whether `dev` or a partition of it is mounted; true when /proc/mounts
+ * cannot be read, so a card that cannot be told free is not exported */
+static bool dev_mounted(const char *dev)
+{
+	char line[512];
+	FILE *f = fopen("/proc/mounts", "r");
+	bool on = !f;
+
+	while (f && !on && fgets(line, sizeof line, f)) on = sc_mounted(line, dev);
+	if (f) fclose(f);
+	return on;
+}
+
+/* The second card for lun.1, on a handheld with a second card slot: held
+ * from cardslot when it can lend it (second.h), unmounted by it, and
+ * nothing of it mounted. Nothing to say with no slot (no state file). */
+static void second_hold(void)
+{
+	sc_state st, held;
+	const char *name;
+
+	if (!sc_read(CS_STATE, &st)) return;
+	if (!sc_lendable(&st)) {
+		say("usbdrive: the second card is %s: the system card alone\n", st.state);
+		return;
+	}
+	if (!sc_hold(CS_CTL, CS_STATE, &held)) {
+		sc_read(CS_STATE, &st);
+		say("usbdrive: cardslot kept the second card (%s): the system card alone\n",
+		    st.refused[0] ? st.refused : st.state[0] ? st.state : "no answer");
+		return;
+	}
+	card2_held = true;
+	if (!sc_lun_file(&held, card2_file, sizeof card2_file)) {
+		say("usbdrive: the second card was held with no device to give: the system card alone\n", NULL);
+		return;
+	}
+	if (!drv_may_export(dev_mounted(card2_file), 0)) {
+		say("usbdrive: %s is still mounted: the system card alone\n", card2_file);
+		return;
+	}
+	name = strrchr(card2_file, '/') + 1;
+	snprintf(card2_stat, sizeof card2_stat, "/sys/class/block/%s/stat", name);
+	luns = 2;
+	say("usbdrive: the second card held for the computer (%s)\n", card2_file);
+}
+
+/* The second card back to cardslot, which reads it again, checks it if the
+ * computer left it dirty and mounts it. After the system card's own mount:
+ * a check's report goes on the system card (cardslot.h's CHECK_LOG) */
+static void second_release(void)
+{
+	if (!card2_held) return;
+	card2_held = false;
+	if (sc_request(CS_CTL, CS_REQ_RELEASE)) say("usbdrive: the second card given back to cardslot\n", NULL);
+	else say("usbdrive: no cardslot to give the second card back to: it reads the card when it starts\n", NULL);
+}
+
 static char udc[64];
+/* The USB link's owner, NULL where this writes the UDC file (device.h) */
+static const char *const link_owner = DEV_LINK_OWNER;
 /* The gadget's other configurations while the card is the computer's */
 static cfg_aside_t aside;
 
@@ -595,7 +679,10 @@ static bool bus_suspended(void)
 	return now == 1;
 }
 
-static void gadget_bind(bool on)
+/* The gadget on the controller, or let go: by the link's owner where the
+ * board has one (gbind.h, DEV_LINK_OWNER), which says when it is done; else
+ * the UDC file written here. False when it was not done. */
+static bool gadget_bind(bool on)
 {
 	if (!udc[0]) {
 		DIR *d = opendir("/sys/class/udc");
@@ -605,42 +692,47 @@ static void gadget_bind(bool on)
 			if (e->d_name[0] != '.') { snprintf(udc, sizeof udc, "%s", e->d_name); break; }
 		if (d) closedir(d);
 	}
-	put(GADGET "/UDC", on ? udc : "\n");
+	return gb_bind(GADGET, udc, link_owner, on, say);
 }
 
 /* The partition as the gadget's one function, in NCM's place, and its one
  * configuration: the others set aside (cfgaside.h; a Mac set the Pixel 2's
  * c.2, "Fed by a handheld", over the drive in c.1, and got no drive). A
  * device id of its own (bcdDevice), so Windows does not reuse what it chose
- * for NCM */
+ * for NCM. With the second card held, its partition the function's second
+ * LUN (luns.h) */
 static bool export_on(void)
 {
-	gadget_bind(false);
+	/* What each drive tells the computer it is (inquiry.h) */
+	const luns_drive drives[LUNS_MAX] = { { PART, INQUIRY }, { card2_file, INQUIRY_SECOND } };
+	int took;
+
+	/* With an owner, the configuration is edited only once it has let the
+	 * gadget go (its configs cannot change under a bound gadget) */
+	if (!gadget_bind(false) && link_owner) return false;
 	if (cfg_aside(GADGET, &aside)) {
 		say("usbdrive: the gadget's other configurations would not go: not exported\n", NULL);
 		return false;
 	}
 	unlink(GADGET "/configs/c.1/ncm.usb0");
-	mkdir(MS, 0755);
-	put(LUN "/removable", "1");
-	put(LUN "/ro", "0");
-	put(LUN "/nofua", "0");
-	put(LUN "/inquiry_string", INQUIRY);   /* its games partition, as the computer sees it (inquiry.h) */
-	if (put(LUN "/file", PART)) { say("usbdrive: the LUN did not take " PART "\n", NULL); return false; }
-	if (symlink(MS, GADGET "/configs/c.1/mass_storage.0") && errno != EEXIST) return false;
+	if (!(took = luns_on(GADGET, drives, luns))) {
+		say("usbdrive: the LUN did not take " PART "\n", NULL);
+		return false;
+	}
+	if (took < luns) {
+		say("usbdrive: the second LUN did not take %s: the system card alone\n", card2_file);
+		luns = took;
+	}
 	put(GADGET "/bcdDevice", "0x0301");
 	put(GADGET "/configs/c.1/strings/0x409/configuration", "Mass Storage");
-	gadget_bind(true);
+	if (!gadget_bind(true) && link_owner) return false;
 	return true;
 }
 
 static void export_off(void)
 {
 	gadget_bind(false);
-	put(LUN "/file", "\n");
-	unlink(GADGET "/configs/c.1/mass_storage.0");
-	rmdir(LUN);
-	rmdir(MS);
+	if (!luns_off(GADGET)) say("usbdrive: the drive's function did not come down whole\n", NULL);
 	put(GADGET "/bcdDevice", "0x0201");
 	put(GADGET "/configs/c.1/strings/0x409/configuration", "NCM");
 	if (symlink(GADGET "/functions/ncm.usb0", GADGET "/configs/c.1/ncm.usb0") && errno != EEXIST)
@@ -790,14 +882,24 @@ int main(int argc, char **argv)
 		if (!mounted()) card_on();
 		back_to_zyperos(argv[2]);
 	}
+	second_hold();
 	if (!export_on()) {
 		export_off();
 		show("failed.raw");
 		sleep(5);
 		card_on();
+		second_release();
 		back_to_zyperos(argv[2]);
 	}
-	say("usbdrive: the card is the computer's\n", NULL);
+	say(luns > 1 ? "usbdrive: both cards are the computer's\n" : "usbdrive: the card is the computer's\n", NULL);
+	/* ZyperOS's page for two drives names both */
+	if (luns > 1) {
+		char p[PATH_MAX + 32];
+
+		snprintf(p, sizeof p, "%s/connected2.raw", frames);
+		if (!access(p, R_OK)) connected = "connected2.raw";
+		else say("usbdrive: no page for two drives: the page for one\n", NULL);
+	}
 	/* The live page when the atlas is there; else the page as ZyperOS drew
 	 * it, as before. The page goes up before splash lets go, so the panel
 	 * never goes black between them. */
@@ -806,7 +908,7 @@ int main(int argc, char **argv)
 		say("usbdrive: the page's rows follow the card\n", NULL);
 		live_follow();
 	} else {
-		show("connected.raw");
+		show(connected);
 	}
 	bright_start();
 	pfd = power_open();
@@ -848,30 +950,33 @@ int main(int argc, char **argv)
 				live.covered = false;
 				panel_update(live.page, 0, 0, live.l.w, live.l.h);
 			} else {
-				show("connected.raw");
+				show(connected);
 			}
 		} else if (act == DRV_A_EJECT) {
-			/* The medium taken away, as a computer sees a card pulled from
-			 * its reader: it lets go of it, then the export ends as an eject */
-			put(LUN "/forced_eject", "1");
+			/* Each drive's medium taken away, as a computer sees a card
+			 * pulled from its reader: it lets go of them, then the export
+			 * ends as an eject */
+			luns_eject(GADGET, luns);
 			end = DRV_PIXEL;
 			break;
 		}
 		bright_follow(now);
 		{
-			char p[160], file[PATH_MAX];
+			char p[160];
+			/* A drive the computer has not ejected yet: the export ends
+			 * once every one is (luns.h) */
+			bool files = luns_any_file(GADGET, luns);
 
 			snprintf(p, sizeof p, "/sys/class/udc/%s/state", udc);
 			get(p, st, sizeof st);
-			get(LUN "/file", file, sizeof file);
 			/* The cable by the power coming in where the port reads it,
 			 * else by the gadget's bus */
 			if (vbus_in) {
 				get(vbus_in, v, sizeof v);
-				end = drv_wait_step(&w, !strcmp(v, "1"), file[0] != '\0', !strcmp(st, "configured"),
+				end = drv_wait_step(&w, !strcmp(v, "1"), files, !strcmp(st, "configured"),
 				                    power_pressed(pfd), now_ms());
 			} else {
-				end = drv_wait_bus(&w, bus_suspended(), file[0] != '\0', !strcmp(st, "configured"),
+				end = drv_wait_bus(&w, bus_suspended(), files, !strcmp(st, "configured"),
 				                   power_pressed(pfd), now_ms());
 			}
 		}
@@ -902,6 +1007,7 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	card_on();
+	second_release();
 	back_to_zyperos(argv[2]);
 	return 0;
 }

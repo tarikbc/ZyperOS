@@ -321,7 +321,7 @@ int shelf_move(app *a, sysview *v)
 	in_button sb = IN_NONE;              /* the step's button, for its sound */
 	int dir = 0, was = v->cursor;
 	/* L1/R1's jump: a screenful of covers, or of the list's rows */
-	int page = v->listed ? GL_ROWS : CF_WINDOW;
+	int page = v->listed ? gl_in_sight() : CF_WINDOW;
 
 	/* The list (MENU > View) is the row turned: Up and Down step along it,
 	 * Left and Right jump a letter (DESIGN.md 11.39) */
@@ -334,7 +334,7 @@ int shelf_move(app *a, sysview *v)
 	if (v->grid) {
 		int cols = gg_cols(&v->gm), to = v->cursor;
 
-		page = cols * GG_ROWS;
+		page = cols * gg_rows(&v->gm);
 		jup = jdn = IN_NONE;
 		if (in_repeat(&a->in, IN_UP)) {
 			if (to >= cols) to -= cols;

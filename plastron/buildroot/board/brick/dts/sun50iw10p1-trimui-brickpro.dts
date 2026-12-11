@@ -1,0 +1,174 @@
+/*
+ * The TrimUI Brick Pro (TG4040, Allwinner A133P): its device tree, which the
+ * Brick's image carries beside brick.dtb (a card that names the handheld,
+ * zy_handheld=brickpro in brick-boot.txt, boots it: board/brick/boot-slot.cmd).
+ *
+ * It is the Brick's tree with what TrimUI's own Brick Pro tree (firmware
+ * 1.1.1, trimui_tg4040.awimg's sunxi.fex) has otherwise. Every other node
+ * the two trees share is the same, property for property:
+ *   - the panel's timings (lcd0): 57 MHz, 1184 x 800 in all, its porches and
+ *     syncs; the same 1024x768, reset pin, supplies and PWM as the Brick's;
+ *   - the panel's backlight enable on PH11 (the Brick's is PH18, which is
+ *     the Brick Pro's HOME key);
+ *   - twi3 on PE3 and PE4, the bus of the two sticks' converters (/dev/i2c-3);
+ *   - the battery's capacity: 5000 mAh, as TrimUI's box and product page
+ *     say. TrimUI's tree still has the Brick's 3000, with the Brick's voltage
+ *     table, which stays here until a Brick Pro's discharge says otherwise.
+ *
+ * The sticks' converters run on the 5 V that PD11 switches, as the Smart
+ * Pro's pads do: TrimUI's start script drives it high before anything reads
+ * them (/usr/trimui/bin/runtrimui.sh, GPIO 107). Here it is a fixed
+ * regulator that stays on, so the LED controller gets no led_power_gpio,
+ * which on the Brick turns that 5 V off while its LEDs are dark (kernel
+ * patch 0046), as TrimUI's tree has none.
+ */
+/include/ "sun50iw10p1-trimui-brick.dts"
+
+/ {
+	aliases {
+		twi3 = "/soc@03000000/twi@0x05002c00\0/soc@03000000/twi@0x05002c00";
+	};
+
+	/* The sticks' 5 V: PD11, high from the start, as TrimUI's start script */
+	vcc_5v_sticks: vcc-5v-sticks {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc-5v-sticks";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		gpio = <&pio 0x03 0x0b 0x01 0x01 0x01 0x01>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+};
+
+&lcd0 {
+	lcd_dclk_freq = <0x39>;
+	lcd_hbp = <0x28>;
+	lcd_ht = <0x4a0>;
+	lcd_hspw = <0x0a>;
+	lcd_vbp = <0x0b>;
+	lcd_vt = <0x320>;
+	lcd_bl_en = <&pio 0x07 0x0b 0x01 0x01 0x00 0x03 0x01>;
+};
+
+&twi3_pins_a {
+	allwinner,pins = "PE3\0PE4";
+	allwinner,muxsel = <0x02>;
+};
+
+&twi3_pins_b {
+	allwinner,pins = "PE3\0PE4";
+};
+
+&soc {
+	twi3: twi@0x05002c00 {
+		#address-cells = <0x01>;
+		#size-cells = <0x00>;
+		compatible = "allwinner,sun50i-twi";
+		device_type = "twi3";
+		reg = <0x00 0x5002c00 0x00 0x400>;
+		interrupts = <0x00 0x0a 0x04>;
+		clocks = <&clk_twi3>;
+		clock-frequency = <0x30d40>;
+		pinctrl-names = "default\0sleep";
+		pinctrl-0 = <&twi3_pins_a>;
+		pinctrl-1 = <&twi3_pins_b>;
+		status = "okay";
+		twi-supply = <&reg_aldo2>;
+		twi_vol = <0x325aa0>;
+	};
+
+	/* The SoC's watchdog, as the Brick's tree has it (the same A133): said
+	 * here again so this tree's own text shows it on, for hwdog */
+	watchdog@030090a0 {
+		compatible = "allwinner,sun50i-wdt";
+		reg = <0x00 0x30090a0 0x00 0x20>;
+		interrupts = <0x00 0x35 0x04>;
+		phandle = <0x15b>;
+	};
+};
+
+&ledc {
+	/delete-property/ led_power_gpio;
+};
+
+&bat_power_supply {
+	pmu_battery_cap = <0x1388>;
+};
+
+/*
+ * The keys and the two sticks, which brick-pad reads (kernel patch 0057), as
+ * TrimUI's input daemon has them (/usr/trimui/bin/trimui_inputd, firmware
+ * 1.1.1, not stripped: its pin table at 0x403240 with the labels at
+ * 0x403440, its stick thread trimui_poll_thread_joy_i2c, its defaults in
+ * pk_read_cal_config).
+ *
+ * The keys: the Brick's codes on the Brick Pro's pins. Against the Brick,
+ * L1 and L2 trade pins (PB2, PB4), and SELECT, START, MENU, F1 and F2 are
+ * on PH13, PH14, PH12, PH15 and PH16. Its three keys more have codes the
+ * Brick never sends, so one table of codes serves both (ZyperOS's
+ * src/device/brick_input.h): L3 and R3, the sticks' clicks on PE7 and PE8,
+ * BTN_TRIGGER_HAPPY2 and 3 (the Brick's F1 and F2 have BTN_THUMBL and
+ * BTN_THUMBR, and BTN_TRIGGER_HAPPY1 is the GKD Pixel 2's MENU), and HOME on
+ * PH18, KEY_HOMEPAGE, the code TrimUI's own pad sends for it.
+ *
+ * The sticks: a converter each on twi3 (/dev/i2c-3), the left at 0x29 and
+ * the right at 0x28 (the daemon reads 0x52 and then 0x50, shifted down one,
+ * as the X and Y of its first stick and then of its second). Register 0xb0
+ * gives four bytes, X then Y, each a 12-bit reading, big-endian, every
+ * 16 ms (its usleep(16000)). The daemon reports each axis inverted (a
+ * higher reading is left or up) and scaled to full at its defaults, the
+ * middle 2048, 1450 one way and 2750 the other (x_min, x_max, x_zero and
+ * the same for y): from the middle 702 up and 598 down, so a gain of 257%
+ * on the reading's positive side and 302% on its negative side brings
+ * each end to full scale (1800). Its dead middle is round, 0.1 of full
+ * scale (its deadzone, 0.1): 180. It reports a change of more than 127 of
+ * its 32760: 7 of 1800, the fuzz. The middle is where each stick rests as
+ * brick-pad starts, as on the R36S; the gains a calibration measures
+ * replace these (src/stickcal.h).
+ */
+&brick_pad {
+	key-gpios = <&pio 0x03 0x0c 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x0d 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x12 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x13 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x01 0x02 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x11 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x01 0x04 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x01 0x05 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x0d 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x0e 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x0c 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x0f 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x10 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x11 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x0e 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x0f 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x10 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x14 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x15 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x04 0x07 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x04 0x08 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x12 0x00 0x01 0xffffffff 0xffffffff>;
+	linux,codes = <0x130 0x131 0x133 0x134 0x136 0x137 0x138 0x139 0x13a 0x13b 0x13c 0x13d 0x13e 0x220 0x221 0x222 0x223 0x72 0x73 0x2c1 0x2c2 0xac>;
+	key-names = "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "Menu", "F1", "F2", "Up", "Down", "Left", "Right", "Volume down", "Volume up", "L3", "R3", "Home";
+	sticks-i2c-bus = <&twi3>;
+	sticks-i2c-addrs = <0x29 0x28>;
+	sticks-i2c-reg = <0xb0>;
+	sticks-poll-interval = <0x10>;
+	sticks-deadzone = <0xb4>;
+	sticks-fuzz = <0x07>;
+	abs_x-p-tuning = <0x101>;
+	abs_x-n-tuning = <0x12e>;
+	abs_y-p-tuning = <0x101>;
+	abs_y-n-tuning = <0x12e>;
+	abs_rx-p-tuning = <0x101>;
+	abs_rx-n-tuning = <0x12e>;
+	abs_ry-p-tuning = <0x101>;
+	abs_ry-n-tuning = <0x12e>;
+	invert-absx;
+	invert-absy;
+	invert-absrx;
+	invert-absry;
+};

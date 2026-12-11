@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "sheet.h"
+#include "card2io.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -100,7 +101,8 @@ void sheet_read(const char *root, const char *rel, sheet_names *s, int depth)
 
 	snprintf(dir, sizeof dir, "%.*s", slash ? (int)(slash - rel) : 0, rel);
 	if (snprintf(path, sizeof path, "%s/%s", root, rel) >= (int)sizeof path) return;
-	if (!(f = fopen(path, "rb"))) return;
+	/* on the second card, never a link or a FIFO (src/card2io.h) */
+	if (!(f = card2io_fopen(path, "rb"))) return;
 	buf = malloc(SHEET_MAX + 1);
 	if (!buf) { fclose(f); return; }
 	got = fread(buf, 1, SHEET_MAX, f);

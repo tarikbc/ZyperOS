@@ -1,0 +1,25 @@
+config BR2_PACKAGE_RK915
+	bool "rk915"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Rockchip's RK915 SDIO Wi-Fi chip (802.11b/g/n, 2.4 GHz), on
+	  R36S-family clone boards (R36 Ultra, K36S, R36T, XF35H,
+	  XF40H and others): its driver, rk915.ko, and the two files of
+	  firmware it loads into the chip when wlan0 first goes up,
+	  rk915_fw.bin and rk915_patch.bin, in /lib/firmware.
+
+	  Rockchip's own driver, ported to mainline Linux 6.x by
+	  Imanol-Mikel Barba (GPL-2.0-only), at the commit Batocera
+	  builds for the R36 Ultra, with plastron's patches for Linux
+	  7.1 and for how its kernel powers the chip (the board's
+	  mmc-pwrseq) and loads its firmware (the kernel's firmware
+	  loader):
+	  https://github.com/ImanolBarba/rk915
+
+	  The firmware is Rockchip's, closed, with no license of its own:
+	  the same two files as that repository and Batocera ship. The
+	  build refuses either file unless its SHA-256 is the one below.
+
+	  The kernel's side: the board's device tree includes
+	  board/r36s/dts/rk3326-rk915.dtsi, and the kernel carries
+	  board/px2/patches/linux/9-r36s-rk915-*.

@@ -103,6 +103,7 @@
 	--t-hold-bar: 1500ms;
 	--t-hold-short: 1600ms;
 	--t-hold-long: 2200ms;
+	--t-hold-line: 600ms;
 	--t-zyper-hop: 280ms;
 	--t-zyper-tilt: 160ms;
 	--t-zyper-tongue: 160ms;
@@ -115,6 +116,15 @@
 	--t-zyper-pop: 360ms;
 	--t-zyper-ears: 420ms;
 	--t-zyper-follow: 60ms;
+	--t-hold-egg: 5000ms;
+	--t-zyper-doze: 600ms;
+	--t-zyper-sleep: 4000ms;
+	--t-zyper-z: 3000ms;
+	--t-zyper-stretch: 1000ms;
+	--t-hold-cape: 320ms;
+	--t-zyper-fly: 900ms;
+	--t-hold-away: 600ms;
+	--t-zyper-return: 1000ms;
 	--t-tour-reward: 1100ms;
 	--t-tour-pulse: 440ms;
 	--t-hold-unlock: 2000ms;
@@ -141,10 +151,12 @@
 	--t-sharpen: 200ms;
 	--t-hold-load: 500ms;
 	--t-load-in: 200ms;
+	--t-hold-scan: 1000ms;
 	--t-rest-read: 600ms;
 	--t-hold-steady: 1000ms;
 	--t-hold-low-battery: 6000ms;
 	--t-hold-heat: 4000ms;
+	--t-hold-save-now: 6000ms;
 	--t-hold-charge-lit: 10000ms;
 }
 @media (prefers-color-scheme: dark) {
@@ -332,6 +344,12 @@ button {
 .i-bios { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='6' width='12' height='12' rx='2'/%3E%3Cpath d='M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4'/%3E%3C/svg%3E"); }
 .i-saves { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM8 3v5h7V3M8 21v-7h8v7'/%3E%3C/svg%3E"); }
 .i-states { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+/* The second card's place (DESIGN.md 11.15): a microSD card, its top right
+ * corner cut and a notch in its right side, filled; out of its slot, the
+ * outline crossed: the second card lab's two marks, as the handheld draws
+ * them, at the lab's 100-unit shapes. */
+.i-card { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M21 10H63L79 26V40L74 45V55L79 60V90H21Z' fill='black' stroke='black' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.i-card-out { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M21 10H63L79 26V40L74 45V55L79 60V90H21Z' fill='none' stroke='black' stroke-width='8' stroke-linejoin='round'/%3E%3Cpath d='M12 94L88 6' stroke='black' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E"); }
 .i-gear { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Ccircle cx='12' cy='12' r='6.6'/%3E%3Cpath d='M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8'/%3E%3C/svg%3E"); }
 
 /* ---- the gate ---------------------------------------------------------- */
@@ -456,6 +474,15 @@ button {
 	transition: background-color var(--t-quick) var(--ease-out);
 }
 .places button::before { color: var(--text-dim); }
+/* The second card's mark at the pixel art's size, in the place's own color:
+ * dim with it while the card is out */
+.places button.i-card::before, .places button.i-card-out::before {
+	width: 30px;
+	height: 30px;
+	margin: -4px -2px -4px -4px;
+	color: inherit;
+}
+.places button.dim, .chips button.dim { color: var(--text-dim); }
 /* A folder's pixel art (the shelf's own, DESIGN.md 11.15): drawn at 30 in
  * the sidebar, where a line mark was 19 */
 .places button img { width: 30px; height: 30px; margin: -4px -2px -4px -4px; flex: none; object-fit: contain; }
@@ -489,6 +516,12 @@ button {
 .room { display: grid; gap: 6px; padding: 0 10px; color: var(--text-dim); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
 .room b { color: var(--text-soft); font-weight: 600; }
 .meter { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+/* The second card's line and meter, under the system card's */
+.room2 { display: grid; gap: 6px; margin-top: 8px; }
+/* A card's name before its room makes a line that may wrap: in two even
+ * halves, a size never cut from its unit */
+#roomline, #roomline2 { text-wrap: balance; }
+.room b, .room .n { white-space: nowrap; }
 .meter span { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--text-dim); transition: width var(--t-move) var(--ease-out); }
 .job { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; font-size: var(--fs-meta); }
 .job .n { color: var(--text-soft); overflow-wrap: anywhere; }
@@ -662,6 +695,11 @@ a.btn { text-decoration: none; }
 .crumbs button:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .crumbs .sep { color: var(--text-dim); }
 .crumbs .here { color: var(--text); font-size: var(--fs-title); font-weight: 600; overflow-wrap: anywhere; }
+/* ROMs beside a second card: "· system card" after its name, quiet */
+.crumbs .oncard { color: var(--text-dim); }
+.crumbs .here.oncard { font-weight: 400; }
+.crumbs .here.oncard .nm { color: var(--text); font-weight: 600; }
+.crumbs button.oncard .nm { color: var(--text-soft); }
 .tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .chips, .fab, .dock, #more, .headzy { display: none; }
 
@@ -714,6 +752,11 @@ a.btn { text-decoration: none; }
 .row.menued::before, .row.menued + .row::before,
 .row:has(.name:focus-visible)::before, .row:has(.name:focus-visible) + .row::before { opacity: 0; }
 .row .size { color: var(--text-dim); font-size: var(--fs-meta); white-space: nowrap; }
+/* A system's folder on the second card, by the card's own name: the
+ * system's name under it */
+.row .name.withsys { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+.row .name .sys { color: var(--text-dim); font-size: var(--fs-meta); }
+.row:has(.name:focus-visible) .sys { color: var(--on-accent); }
 .row:hover .size, .row.menued .size { color: var(--text-soft); }
 .row .iconbtn { width: 36px; height: 36px; color: var(--text-dim); }
 .row:hover .iconbtn, .row.menued .iconbtn { color: var(--text-soft); }
@@ -850,6 +893,12 @@ a.btn { text-decoration: none; }
 .i-check { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3'/%3E%3Cpath d='m8 12 3 3 5-6'/%3E%3C/svg%3E"); }
 
 .empty { color: var(--text-dim); text-align: center; padding: 40px 16px; }
+/* The second card's place: under its list, that its folders are the card's
+ * own; and while the card is out, its mark crossed over the handheld's words */
+.placenote { color: var(--text-dim); font-size: var(--fs-meta); padding: 12px 4px 0; }
+.cardout { display: grid; justify-items: center; gap: 16px; padding: 48px 16px; color: var(--text-soft); text-align: center; }
+.cardout .i { display: grid; }
+.cardout .i::before { width: 64px; height: 64px; }
 .hint { color: var(--text-dim); font-size: var(--fs-meta); text-align: center; }
 .hint.armed { color: var(--accent-ink); font-weight: 600; }
 
@@ -1068,6 +1117,8 @@ a.btn { text-decoration: none; }
 	/* While rows are picked, the bar is where Upload was, over the uploads'
 	 * line when there are any */
 	.app.picking .fab { display: none; }
+	/* Nor with the second card out: nothing goes to it */
+	.app.card2out .fab { display: none; }
 	/* Two lines on a phone: how many and Select all, then Move to folder
 	 * across under the thumb, and Delete */
 	.selbar:not([hidden]) {

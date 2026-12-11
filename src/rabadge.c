@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Achievement badges. See src/rabadge.h. */
 #include "rabadge.h"
+#include "card2img.h"
+#include "card2io.h"
 #include "cheevos.h"
 #include "net.h"
 #include "noticeart.h"
@@ -48,7 +50,7 @@ bool rb_have(const char *set_path, const char *name)
 {
 	char p[1024];
 
-	return rb_path(set_path, name, p, sizeof p) && (access(p, R_OK) == 0 || rb_packed(set_path, name));
+	return rb_path(set_path, name, p, sizeof p) && (card2io_access(p, R_OK) == 0 || rb_packed(set_path, name));
 }
 
 /* The badge as a picture, from its own file or else the set's pack */
@@ -59,7 +61,7 @@ static SDL_Surface *rb_load(const char *set_path, const char *name, const char *
 	size_t len;
 	void *b;
 
-	if (access(path, R_OK) == 0 && (img = IMG_Load(path))) return img;
+	if (card2io_access(path, R_OK) == 0 && (img = card2_img_load(path))) return img;
 	if (!rp_pack_path(set_path, pack, sizeof pack) || !(b = rp_read(pack, name, &len))) return NULL;
 	img = IMG_Load_RW(SDL_RWFromConstMem(b, (int)len), 1);
 	free(b);
@@ -76,7 +78,7 @@ bool rb_file(const char *set_path, const char *name, char *out, size_t n)
 
 	if (!n) return false;
 	if (!rb_path(set_path, name, out, n)) return false;
-	if (access(out, R_OK) == 0) return true;
+	if (card2io_access(out, R_OK) == 0) return true;
 	out[0] = '\0';
 	if (!rp_pack_path(set_path, pack, sizeof pack) || !(b = rp_read(pack, name, &len))) return false;
 	mkdir(RB_TMP, 0755);
@@ -284,6 +286,7 @@ static struct {
 static int run(void *unused)
 {
 	const char *urls[RB_MAX], *paths[RB_MAX];
+	static char ram[RB_MAX][96];
 	char dir[1024];
 	int i, got;
 
@@ -291,11 +294,28 @@ static int run(void *unused)
 	/* The badges folder, beside the set's own */
 	snprintf(dir, sizeof dir, "%s", g.path[0]);
 	if (strrchr(dir, '/')) *strrchr(dir, '/') = '\0';
-	mkdir(dir, 0755);
-	for (i = 0; i < g.n; i++) { urls[i] = g.url[i]; paths[i] = g.path[i]; }
+	card2io_mkdir(dir, 0755);
+	/* curl writes by a path and follows a link: a second card's set's
+	 * badges come to RAM and are put beside it from there (card2io_place) */
+	mkdir(RB_TMP, 0755);
+	for (i = 0; i < g.n; i++) {
+		snprintf(ram[i], sizeof ram[i], RB_TMP "/fetch-%d.png", i);
+		urls[i] = g.url[i];
+		paths[i] = card2io_landing(g.path[i], ram[i]);
+	}
 	/* A second a badge at worst on a slow link, and never less than half a
 	 * minute: a whole set on the device's Wi-Fi is a few seconds */
 	got = net_get_pngs(urls, paths, g.n, 30 + g.n);
+	for (i = 0; i < g.n; i++) {
+		char part[1100];
+
+		if (paths[i] == g.path[i] || access(paths[i], F_OK) != 0) continue;
+		snprintf(part, sizeof part, "%s.part", g.path[i]);
+		if (!card2io_place(paths[i], part, g.path[i])) {
+			unlink(paths[i]);
+			got--;
+		}
+	}
 	fprintf(stderr, "badges: %d of %d fetched into %s\n", got, g.n, dir);
 	/* Into the set's pack, the loose files gone once it is safe */
 	if (got > 0) rp_pack(g.set, (const char (*)[RP_NAME])g.names, g.nnames, NULL);

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "inmodel.h"
+#include "menubutton.h"   /* MB_HOLD_MS */
 
 void ie_init(inengine *e, const device_profile *p)
 {
@@ -18,6 +19,7 @@ void ie_init(inengine *e, const device_profile *p)
 	e->battery = battery;
 	e->vol_as[0] = e->vol_as[1] = IN_NONE;
 	e->due = IN_NONE;
+	e->menu_as = IN_NONE;
 }
 
 in_button ie_code(const device_profile *p, int code)
@@ -104,11 +106,82 @@ static void tap_edge(inengine *e, const ie_sink *s, in_button b, bool down)
 	if (!e->lr2[0] && !e->lr2[1]) e->lr2_chorded = false;
 }
 
+static void source(inengine *e, const ie_sink *s, in_button b, int src, bool down);
+
+/* A button other than SELECT held now, the d-pad's and the sticks' pushes,
+ * the level keys and POWER aside: what makes SELECT, as it comes, a game's
+ * combo at once (the soft reset, A+B+START+SELECT), where the d-pad is how a
+ * hand holds the pad to play and still reaches the hold */
+static bool combo_held(const inengine *e)
+{
+	int b;
+
+	for (b = 0; b < IN_COUNT; b++) {
+		const in_info *in = in_info_of((in_button)b);
+
+		if (b == IN_SELECT || !e->src[b] || !in) continue;
+		if (in->kind == IK_DPAD || in->kind == IK_STICK || in->kind == IK_LEVEL || in->kind == IK_POWER)
+			continue;
+		return true;
+	}
+	return false;
+}
+
+/* SELECT, where it is MENU's stand-in held (src/menubutton.h): it waits,
+ * held with no press, to see whose it is. Let go before the hold, it is
+ * SELECT's press, as it is let go; held MB_HOLD_MS alone (ie_tick) it is
+ * MENU, held, and opens MENU as it is let go unless a chord took it; a
+ * button pressed under it first makes it SELECT's chord, and neither. One
+ * already held as it comes makes it a plain SELECT at once. */
+static void select_edge(inengine *e, const ie_sink *s, bool down)
+{
+	if (down) {
+		if (combo_held(e)) {
+			e->sel_wait = false;
+			s->set(s->ctx, IN_SELECT, true);
+			return;
+		}
+		e->sel_wait = true;
+		e->sel_chorded = false;
+		e->sel_down = e->now;
+		s->hold(s->ctx, IN_SELECT, true);
+		return;
+	}
+	if (e->sel_menu) {
+		e->sel_menu = false;
+		source(e, s, IN_MENU, IE_SRC_AS, false);
+		return;
+	}
+	if (!e->sel_wait) {
+		s->set(s->ctx, IN_SELECT, false);
+		return;
+	}
+	e->sel_wait = false;
+	s->hold(s->ctx, IN_SELECT, false);
+	if (e->sel_chorded) return;
+	/* Held long enough with no poll's start between (a stall read the
+	 * press and the let-go late): MENU's press all the same */
+	if (e->now - e->sel_down >= MB_HOLD_MS) {
+		source(e, s, IN_MENU, IE_SRC_AS, true);
+		source(e, s, IN_MENU, IE_SRC_AS, false);
+		return;
+	}
+	s->press(s->ctx, IN_SELECT);
+}
+
 /* What `b` does as the hand takes it or lets it go */
 static void edge(inengine *e, const ie_sink *s, in_button b, bool down)
 {
 	const in_info *in = in_info_of(b);
 
+	/* A button under SELECT that waits as MENU's stand-in: SELECT's chord,
+	 * and no MENU (the level keys and POWER are no game's buttons) */
+	if (down && e->sel_wait && b != IN_SELECT && in->kind != IK_LEVEL && in->kind != IK_POWER)
+		e->sel_chorded = true;
+	if (b == IN_SELECT && e->menu_as == IN_SELECT) {
+		select_edge(e, s, down);
+		return;
+	}
 	switch (in->kind) {
 	case IK_POWER:
 		s->set(s->ctx, b, down);
@@ -148,6 +221,11 @@ static void source(inengine *e, const ie_sink *s, in_button b, int src, bool dow
 	bool was, now;
 
 	if (!in_info_of(b) || !e->p) return;
+	/* A stick's press that is MENU's stand-in is MENU, never itself */
+	if (b == e->menu_as && (b == IN_R3 || b == IN_L3)) {
+		b = IN_MENU;
+		src = IE_SRC_AS;
+	}
 	was = e->src[b] != 0;
 	if (down) e->src[b] |= (uint8_t)(1u << src);
 	else e->src[b] &= (uint8_t)~(1u << src);
@@ -271,6 +349,41 @@ int ie_made_of(const device_profile *p, in_button b, in_button out[2])
 	return 1;
 }
 
+void ie_menu_as(inengine *e, const ie_sink *s, in_button as)
+{
+	if (as != IN_R3 && as != IN_L3 && as != IN_SELECT) as = IN_NONE;
+	if (as == e->menu_as) return;
+	/* What the old one held is let go with no press: SELECT waiting, or
+	 * MENU as its stand-in */
+	if (e->sel_wait) s->hold(s->ctx, IN_SELECT, false);
+	e->sel_wait = e->sel_menu = e->sel_chorded = false;
+	if (e->src[IN_MENU] & (1u << IE_SRC_AS)) {
+		e->menu_chorded = true;
+		source(e, s, IN_MENU, IE_SRC_AS, false);
+	}
+	e->menu_as = as;
+}
+
+void ie_tick(inengine *e, const ie_sink *s, uint32_t now_ms)
+{
+	e->now = now_ms;
+	if (!e->sel_wait || e->sel_chorded || now_ms - e->sel_down < MB_HOLD_MS) return;
+	/* SELECT alone held long enough: MENU, held, SELECT no more */
+	e->sel_wait = false;
+	e->sel_menu = true;
+	s->hold(s->ctx, IN_SELECT, false);
+	source(e, s, IN_MENU, IE_SRC_AS, true);
+}
+
+int ie_wait(const inengine *e, uint32_t now_ms)
+{
+	uint32_t held;
+
+	if (!e->sel_wait || e->sel_chorded) return -1;
+	held = now_ms - e->sel_down;
+	return held >= MB_HOLD_MS ? 0 : (int)(MB_HOLD_MS - held);
+}
+
 void ie_poll_begin(inengine *e, const ie_sink *s)
 {
 	int b;
@@ -301,6 +414,7 @@ void ie_forget(inengine *e)
 	e->vol_as[0] = e->vol_as[1] = IN_NONE;
 	e->due = IN_NONE;
 	e->lr2[0] = e->lr2[1] = e->lr2_chorded = false;
+	e->sel_wait = e->sel_chorded = e->sel_menu = false;
 	/* The sticks held nothing; where they are, they are, and the next
 	 * report says what they hold */
 	for (i = 0; i < DEV_STICKS; i++) {

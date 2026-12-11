@@ -1,0 +1,622 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] brick-pad takes its keys from the device tree, and reads the
+ sticks of a handheld that has them: each key's pin, pull and code from a
+ node of its own (compatible "zyperos,brick-pad"), so the Brick's tree and
+ the Brick Pro's, which includes it and puts the keys on other pins, each
+ say their own, and the driver names no handheld. Where the node names
+ the sticks' I2C bus, their two converters are read every 16 ms as the
+ Brick Pro's original input daemon reads them (register 0xb0, four bytes,
+ X then Y, 12 bits each), scaled by a gain each way that sysfs takes as
+ the ROCKNIX joypad's does, inside a round dead middle. A platform driver
+ now: both polls run on the freezable workqueue and stop in its suspend,
+ before the I2C bus does. The Brick's input device is the same: its name,
+ bus, the 19 codes on the same pins, no axis
+
+---
+diff --git a/drivers/input/joystick/Kconfig b/drivers/input/joystick/Kconfig
+--- a/drivers/input/joystick/Kconfig
++++ b/drivers/input/joystick/Kconfig
+@@ -332,11 +332,12 @@ config JOYSTICK_MAPLE
+ 
+ config JOYSTICK_BRICK_PAD
+ 	tristate "TrimUI Brick buttons"
+-	depends on GPIOLIB && ARCH_SUNXI
++	depends on GPIOLIB && ARCH_SUNXI && OF && I2C
+ 	help
+ 	  Say Y or M here for the TrimUI Brick's buttons, d-pad and
+-	  triggers, read from their pins, as keys with the GKD Pixel 2's
+-	  codes.
++	  triggers, read from the pins its device tree names, as keys with
++	  the GKD Pixel 2's codes, and the two sticks of a handheld on the
++	  same board that has them (the Brick Pro's, on I2C).
+ 
+ 	  To compile this driver as a module, choose M here: the
+ 	  module will be called brick-pad.
+diff --git a/drivers/input/joystick/brick-pad.c b/drivers/input/joystick/brick-pad.c
+--- a/drivers/input/joystick/brick-pad.c
++++ b/drivers/input/joystick/brick-pad.c
+@@ -1,149 +1,495 @@
+ // SPDX-License-Identifier: GPL-2.0
+ /*
+- * The TrimUI Brick's buttons, as keys. The Brick's original system reads them
+- * from userspace, from the pin registers, so its device tree has nothing for
+- * them; this reads the same 19 pins every 10 ms, the volume keys among them.
++ * The TrimUI Brick's buttons, as keys, and the sticks of a handheld on the
++ * same board that has them (the Brick Pro). The original systems read the
++ * buttons from userspace, from the pin registers, so the stock device trees
++ * have nothing for them. This driver reads the pins its device tree node
++ * names, every 10 ms, the volume keys among them, and the sticks every
++ * 16 ms where the node names their converters.
+  *
+- * Every one is a key, with the codes the GKD Pixel 2's pad sends, so ZyperOS
+- * and Diatom read both devices the same way, by code: A, B, X and Y as
+- * BTN_SOUTH, EAST, NORTH and WEST, named for their labels as the Pixel's are,
+- * the d-pad as BTN_DPAD_*, L2 and R2 as BTN_TL2 and BTN_TR2. Menu and the two
+- * front keys, which the Pixel doesn't have, are BTN_MODE, BTN_THUMBL and
+- * BTN_THUMBR. The device tree gives the volume keys to the LRADC keyboard,
+- * but on the Brick it never reports a thing, on the original kernel either:
+- * they are pins.
++ * The node (compatible "zyperos,brick-pad"):
++ *   key-gpios    each key's pin, <&pio bank pin 0 pull 0xffffffff
++ *                0xffffffff>: the buttons pull the pins low, and the pull
++ *                cell (1, up) is set here, as no pinctrl state covers these
++ *                pins
++ *   linux,codes  each key's code, in the same order
++ *   key-names    each key's name, for its pin's label
++ * and, for sticks:
++ *   sticks-i2c-bus     the bus of the two converters
++ *   sticks-i2c-addrs   the left stick's converter, then the right's
++ *   sticks-i2c-reg     the register that gives four bytes, X then Y, each a
++ *                      12-bit reading, big-endian
++ *   sticks-poll-interval, sticks-deadzone, sticks-fuzz
++ *   abs_{x,y,rx,ry}-{p,n}-tuning, invert-abs{x,y,rx,ry}
++ *                      each side's gain and each axis's invert, as
++ *                      ROCKNIX's rocknix-singleadc-joypad names them
+  *
+- * The buttons pull the pins low; the pull-ups are set here, as no pinctrl
+- * state covers these pins yet.
++ * Every key reports its code: on the Brick the GKD Pixel 2's codes, so
++ * ZyperOS and Diatom read both devices the same way, by code: A, B, X and Y
++ * as BTN_SOUTH, EAST, NORTH and WEST, named for their labels as the Pixel's
++ * are, the d-pad as BTN_DPAD_*, L2 and R2 as BTN_TL2 and BTN_TR2, MENU and
++ * the two front keys BTN_MODE, BTN_THUMBL and BTN_THUMBR. The device tree
++ * gives the volume keys to the LRADC keyboard, but on the Brick it never
++ * reports a thing, on the original kernel either: they are pins.
++ *
++ * A stick reads as the Brick Pro's original input daemon reads it: one
++ * converter a stick on its I2C bus, the register's four bytes, each value
++ * clamped to 12 bits. Each axis reports its distance from its middle, the
++ * first value read, scaled by its side's gain (percent) and clamped to
++ * -1800..1800, inside a round dead middle taken out as that daemon takes it
++ * out, and then inverted where the tree says, as the daemon reports a
++ * higher reading as left and up. The gains are in sysfs too, as plastron's
++ * patch for the ROCKNIX joypad has them, named by the direction the input
++ * device reports, so a calibration measured on the unit can set them.
++ *
++ * Both polls run on the freezable workqueue and stop in the driver's
++ * suspend, so no I2C transfer is under way when the bus suspends (the
++ * sunxi I2C driver does at noirq): the Brick Pro's original daemon has to
++ * stop its stick polling by hand before a suspend.
+  */
+ #include <linux/gpio.h>
++#include <linux/i2c.h>
+ #include <linux/input.h>
+ #include <linux/io.h>
++#include <linux/kernel.h>
+ #include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/of_gpio.h>
++#include <linux/platform_device.h>
++#include <linux/slab.h>
++#include <linux/sunxi-gpio.h>
+ #include <linux/workqueue.h>
+ 
+ #define PIO_BASE	0x0300b000
+ #define PIO_BANK_SIZE	0x24
+ #define PIO_PULL0	0x1c
++/* PA to PH on this block; PL is the R_PIO's */
++#define PIO_BANKS	8
+ 
+ #define POLL_MS		10
+ 
+-/* sunxi GPIO numbers: bank * 32 + pin, PB = 1, PD = 3, PH = 7 */
+-#define PB(n) (1 * 32 + (n))
+-#define PD(n) (3 * 32 + (n))
+-#define PH(n) (7 * 32 + (n))
++#define STICK_MAX	0xfff
++#define STICK_FULL	1800
++/* A side's gain where the tree names none, as the ROCKNIX joypad's
++ * (ADC_TUNING_DEFAULT), so ZyperOS's stick reader reads one rule for both */
++#define TUNING_DEFAULT	180
+ 
+-struct brick_button {
++struct brick_key {
+ 	int gpio;
+ 	unsigned int code;
+-	const char *name;
+ };
+ 
+-static const struct brick_button buttons[] = {
+-	{ PD(12), BTN_SOUTH,      "A" },
+-	{ PD(13), BTN_EAST,       "B" },
+-	{ PD(18), BTN_NORTH,      "X" },
+-	{ PD(19), BTN_WEST,       "Y" },
+-	{ PB(4),  BTN_TL,         "L1" },
+-	{ PH(17), BTN_TR,         "R1" },
+-	{ PB(2),  BTN_TL2,        "L2" },
+-	{ PB(5),  BTN_TR2,        "R2" },
+-	{ PH(15), BTN_SELECT,     "Select" },
+-	{ PH(16), BTN_START,      "Start" },
+-	{ PH(14), BTN_MODE,       "Menu" },
+-	{ PH(12), BTN_THUMBL,     "F1" },
+-	{ PH(13), BTN_THUMBR,     "F2" },
+-	{ PD(17), BTN_DPAD_UP,    "Up" },
+-	{ PD(14), BTN_DPAD_DOWN,  "Down" },
+-	{ PD(15), BTN_DPAD_LEFT,  "Left" },
+-	{ PD(16), BTN_DPAD_RIGHT, "Right" },
+-	{ PD(20), KEY_VOLUMEDOWN, "Volume down" },
+-	{ PD(21), KEY_VOLUMEUP,   "Volume up" },
++/* One axis of a stick: its middle (the first value read), its two sides'
++ * gains, and whether its report is inverted */
++struct brick_axis {
++	unsigned int code;
++	int middle;
++	bool found;
++	int tuning_p, tuning_n;
++	bool invert;
+ };
+ 
+-static struct input_dev *pad;
+-static struct delayed_work poll_work;
++struct brick_pad {
++	struct device *dev;
++	struct input_dev *input;
++	struct brick_key *keys;
++	int n_keys;
++	struct delayed_work keys_work;
++	/* The sticks: none where bus is NULL */
++	struct i2c_adapter *bus;
++	u32 addr[2];
++	u32 reg;
++	u32 sticks_ms;
++	int deadzone;
++	struct brick_axis axis[4];	/* X, Y of the left; X, Y of the right */
++	struct delayed_work sticks_work;
++	/* One frame at a time from the two polls */
++	struct mutex report;
++};
+ 
+-static void brick_pad_poll(struct work_struct *work)
++static void brick_pad_keys(struct work_struct *work)
+ {
++	struct brick_pad *pad = container_of(to_delayed_work(work), struct brick_pad, keys_work);
+ 	int i;
+ 
+-	for (i = 0; i < ARRAY_SIZE(buttons); i++)
+-		input_report_key(pad, buttons[i].code, !gpio_get_value(buttons[i].gpio));
+-	input_sync(pad);
++	mutex_lock(&pad->report);
++	for (i = 0; i < pad->n_keys; i++)
++		input_report_key(pad->input, pad->keys[i].code, !gpio_get_value(pad->keys[i].gpio));
++	input_sync(pad->input);
++	mutex_unlock(&pad->report);
+ 
+-	schedule_delayed_work(&poll_work, msecs_to_jiffies(POLL_MS));
++	queue_delayed_work(system_freezable_wq, &pad->keys_work, msecs_to_jiffies(POLL_MS));
+ }
+ 
+-/* Pull-up, 01 in the pin's two bits of its bank's pull register */
+-static void brick_pad_pullups(void)
++/* One converter's X and Y, each clamped to 12 bits, as the original daemon
++ * reads them: the register written, then four bytes read */
++static int brick_stick_read(struct brick_pad *pad, int stick, int raw[2])
+ {
+-	void __iomem *pio = ioremap(PIO_BASE, 0x400);
+-	int i;
++	u8 reg = pad->reg, buf[4];
++	struct i2c_msg msgs[2] = {
++		{ .addr = pad->addr[stick], .flags = 0, .len = 1, .buf = &reg },
++		{ .addr = pad->addr[stick], .flags = I2C_M_RD, .len = sizeof(buf), .buf = buf },
++	};
++	int err = i2c_transfer(pad->bus, msgs, ARRAY_SIZE(msgs));
+ 
+-	if (!pio)
+-		return;
+-	for (i = 0; i < ARRAY_SIZE(buttons); i++) {
+-		int bank = buttons[i].gpio / 32, pin = buttons[i].gpio % 32;
+-		void __iomem *reg = pio + bank * PIO_BANK_SIZE + PIO_PULL0 + (pin / 16) * 4;
+-		int shift = (pin % 16) * 2;
++	if (err != ARRAY_SIZE(msgs))
++		return err < 0 ? err : -EIO;
++	raw[0] = min(buf[0] << 8 | buf[1], STICK_MAX);
++	raw[1] = min(buf[2] << 8 | buf[3], STICK_MAX);
++	return 0;
++}
++
++/* An axis's reading from its middle, by its side's gain */
++static int brick_axis_value(struct brick_axis *a, int raw)
++{
++	int v;
+ 
+-		writel((readl(reg) & ~(3 << shift)) | (1 << shift), reg);
++	if (!a->found) {
++		a->middle = raw;
++		a->found = true;
+ 	}
+-	iounmap(pio);
++	v = raw - a->middle;
++	return v * (v < 0 ? READ_ONCE(a->tuning_n) : READ_ONCE(a->tuning_p)) / 100;
+ }
+ 
+-static void brick_pad_free_gpios(int count)
++static void brick_pad_sticks(struct work_struct *work)
+ {
+-	while (count--)
+-		gpio_free(buttons[count].gpio);
++	struct brick_pad *pad = container_of(to_delayed_work(work), struct brick_pad, sticks_work);
++	int v[4] = { 0 }, s, i;
++	bool read[2];
++
++	for (s = 0; s < 2; s++) {
++		int raw[2], err = brick_stick_read(pad, s, raw);
++		int *x = &v[s * 2], *y = &v[s * 2 + 1];
++
++		read[s] = !err;
++		if (err) {
++			dev_err_ratelimited(pad->dev, "stick %d (0x%02x on %s): %d\n", s, pad->addr[s],
++			                    pad->bus->name, err);
++			continue;
++		}
++		*x = clamp(brick_axis_value(&pad->axis[s * 2], raw[0]), -STICK_FULL, STICK_FULL);
++		*y = clamp(brick_axis_value(&pad->axis[s * 2 + 1], raw[1]), -STICK_FULL, STICK_FULL);
++		/* The dead middle, round, after the gains and the clamp: inside
++		 * it the stick is still, outside it as it is, as the original
++		 * daemon has it */
++		if (*x * *x + *y * *y < pad->deadzone * pad->deadzone)
++			*x = *y = 0;
++	}
++
++	mutex_lock(&pad->report);
++	for (i = 0; i < 4; i++)
++		if (read[i / 2])
++			input_report_abs(pad->input, pad->axis[i].code, pad->axis[i].invert ? -v[i] : v[i]);
++	input_sync(pad->input);
++	mutex_unlock(&pad->report);
++
++	queue_delayed_work(system_freezable_wq, &pad->sticks_work, msecs_to_jiffies(pad->sticks_ms));
+ }
+ 
+-static int __init brick_pad_init(void)
++/*
++ * /sys/devices/platform/brick-pad/abs_{x,y,rx,ry}_{neg,pos}_tuning [rw]
++ *
++ * Each stick direction's gain in percent, the device tree's
++ * abs_*-{n,p}-tuning, named by the direction the input device reports: the
++ * invert comes after the gain, so an inverted axis's reported negative side
++ * is its reading's positive one, tuning_p. Taken at the next poll; 1 to
++ * 1000. As plastron's patch gives the ROCKNIX joypad's.
++ */
++struct brick_tuning_attr {
++	struct device_attribute attr;
++	int axis;
++	bool neg;
++};
++
++static int *brick_tuning_of(struct brick_pad *pad, struct brick_tuning_attr *ta)
+ {
+-	int i, err;
++	struct brick_axis *a = &pad->axis[ta->axis];
+ 
+-	for (i = 0; i < ARRAY_SIZE(buttons); i++) {
+-		err = gpio_request_one(buttons[i].gpio, GPIOF_IN, buttons[i].name);
++	return ta->neg != a->invert ? &a->tuning_n : &a->tuning_p;
++}
++
++static ssize_t brick_show_tuning(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct brick_pad *pad = dev_get_drvdata(dev);
++	struct brick_tuning_attr *ta = container_of(attr, struct brick_tuning_attr, attr);
++
++	return scnprintf(buf, PAGE_SIZE, "%d\n", READ_ONCE(*brick_tuning_of(pad, ta)));
++}
++
++static ssize_t brick_store_tuning(struct device *dev, struct device_attribute *attr,
++				  const char *buf, size_t count)
++{
++	struct brick_pad *pad = dev_get_drvdata(dev);
++	struct brick_tuning_attr *ta = container_of(attr, struct brick_tuning_attr, attr);
++	unsigned int v;
++	int err = kstrtouint(buf, 10, &v);
++
++	if (err)
++		return err;
++	if (v < 1 || v > 1000)
++		return -EINVAL;
++	WRITE_ONCE(*brick_tuning_of(pad, ta), v);
++	return count;
++}
++
++#define BRICK_TUNING_ATTR(_name, _axis, _neg)						\
++	static struct brick_tuning_attr dev_attr_##_name = {				\
++		.attr = __ATTR(_name, 0644, brick_show_tuning, brick_store_tuning),	\
++		.axis = _axis,								\
++		.neg = _neg,								\
++	}
++
++BRICK_TUNING_ATTR(abs_x_neg_tuning, 0, true);
++BRICK_TUNING_ATTR(abs_x_pos_tuning, 0, false);
++BRICK_TUNING_ATTR(abs_y_neg_tuning, 1, true);
++BRICK_TUNING_ATTR(abs_y_pos_tuning, 1, false);
++BRICK_TUNING_ATTR(abs_rx_neg_tuning, 2, true);
++BRICK_TUNING_ATTR(abs_rx_pos_tuning, 2, false);
++BRICK_TUNING_ATTR(abs_ry_neg_tuning, 3, true);
++BRICK_TUNING_ATTR(abs_ry_pos_tuning, 3, false);
++
++static struct attribute *brick_tuning_attrs[] = {
++	&dev_attr_abs_x_neg_tuning.attr.attr,
++	&dev_attr_abs_x_pos_tuning.attr.attr,
++	&dev_attr_abs_y_neg_tuning.attr.attr,
++	&dev_attr_abs_y_pos_tuning.attr.attr,
++	&dev_attr_abs_rx_neg_tuning.attr.attr,
++	&dev_attr_abs_rx_pos_tuning.attr.attr,
++	&dev_attr_abs_ry_neg_tuning.attr.attr,
++	&dev_attr_abs_ry_pos_tuning.attr.attr,
++	NULL,
++};
++
++static const struct attribute_group brick_tuning_group = {
++	.attrs = brick_tuning_attrs,
++};
++
++/* The pin's pull, its two bits of its bank's pull register, from the tree's
++ * pull cell (1, up); a pin whose cell says nothing is left as it is */
++static int brick_pad_pull(struct device *dev, int gpio, u32 pull)
++{
++	int bank = gpio / 32, pin = gpio % 32, shift = (pin % 16) * 2;
++	void __iomem *pio, *reg;
++
++	if (pull == GPIO_PULL_DEFAULT)
++		return 0;
++	if (bank >= PIO_BANKS || pull > 2) {
++		dev_err(dev, "pin %d: pull %u is not one this block sets\n", gpio, pull);
++		return -EINVAL;
++	}
++	pio = ioremap(PIO_BASE, 0x400);
++	if (!pio)
++		return -ENOMEM;
++	reg = pio + bank * PIO_BANK_SIZE + PIO_PULL0 + (pin / 16) * 4;
++	writel((readl(reg) & ~(3 << shift)) | (pull << shift), reg);
++	iounmap(pio);
++	return 0;
++}
++
++static int brick_pad_keys_probe(struct brick_pad *pad)
++{
++	struct device_node *np = pad->dev->of_node;
++	int i, n = of_gpio_named_count(np, "key-gpios");
++
++	if (n <= 0 || of_property_count_u32_elems(np, "linux,codes") != n) {
++		dev_err(pad->dev, "key-gpios and linux,codes must name the same keys\n");
++		return -EINVAL;
++	}
++	pad->keys = devm_kcalloc(pad->dev, n, sizeof(*pad->keys), GFP_KERNEL);
++	if (!pad->keys)
++		return -ENOMEM;
++	for (i = 0; i < n; i++) {
++		struct gpio_config cfg = { .pull = GPIO_PULL_DEFAULT };
++		const char *name = "brick-pad";
++		int gpio, err;
++
++		gpio = of_get_named_gpio_flags(np, "key-gpios", i, (enum of_gpio_flags *)&cfg);
++		if (gpio < 0)
++			return gpio;
++		of_property_read_string_index(np, "key-names", i, &name);
++		err = devm_gpio_request_one(pad->dev, gpio, GPIOF_IN, name);
+ 		if (err) {
+-			pr_err("brick-pad: pin %d (%s): %d\n", buttons[i].gpio, buttons[i].name, err);
+-			brick_pad_free_gpios(i);
++			dev_err(pad->dev, "pin %d (%s): %d\n", gpio, name, err);
+ 			return err;
+ 		}
++		err = brick_pad_pull(pad->dev, gpio, cfg.pull);
++		if (err)
++			return err;
++		pad->keys[i].gpio = gpio;
++		of_property_read_u32_index(np, "linux,codes", i, &pad->keys[i].code);
++		input_set_capability(pad->input, EV_KEY, pad->keys[i].code);
+ 	}
+-	brick_pad_pullups();
++	pad->n_keys = n;
++	return 0;
++}
++
++static int brick_pad_sticks_probe(struct brick_pad *pad)
++{
++	static const char *const names[4] = { "x", "y", "rx", "ry" };
++	static const unsigned int codes[4] = { ABS_X, ABS_Y, ABS_RX, ABS_RY };
++	struct device_node *np = pad->dev->of_node, *bus_np;
++	u32 fuzz = 0, deadzone = 0;
++	int i, s;
++
++	bus_np = of_parse_phandle(np, "sticks-i2c-bus", 0);
++	if (!bus_np)
++		return 0;
++	pad->bus = of_get_i2c_adapter_by_node(bus_np);
++	of_node_put(bus_np);
++	if (!pad->bus)
++		return -EPROBE_DEFER;
++	if (of_property_read_u32_array(np, "sticks-i2c-addrs", pad->addr, 2) ||
++	    of_property_read_u32(np, "sticks-i2c-reg", &pad->reg) ||
++	    of_property_read_u32(np, "sticks-poll-interval", &pad->sticks_ms) || !pad->sticks_ms) {
++		dev_err(pad->dev, "sticks-i2c-bus needs sticks-i2c-addrs, sticks-i2c-reg and sticks-poll-interval\n");
++		return -EINVAL;
++	}
++	of_property_read_u32(np, "sticks-deadzone", &deadzone);
++	of_property_read_u32(np, "sticks-fuzz", &fuzz);
++	pad->deadzone = deadzone;
++
++	for (i = 0; i < 4; i++) {
++		struct brick_axis *a = &pad->axis[i];
++		char prop[24];
++		u32 p = TUNING_DEFAULT, n = TUNING_DEFAULT;
++
++		a->code = codes[i];
++		snprintf(prop, sizeof(prop), "abs_%s-p-tuning", names[i]);
++		of_property_read_u32(np, prop, &p);
++		snprintf(prop, sizeof(prop), "abs_%s-n-tuning", names[i]);
++		of_property_read_u32(np, prop, &n);
++		a->tuning_p = p;
++		a->tuning_n = n;
++		snprintf(prop, sizeof(prop), "invert-abs%s", names[i]);
++		a->invert = of_property_read_bool(np, prop);
++		input_set_abs_params(pad->input, a->code, -STICK_FULL, STICK_FULL, fuzz, 0);
++	}
++	/* Each stick's middle: where it rests as the driver starts, as the
++	 * ROCKNIX joypad takes it; a stick not read now takes it at its first
++	 * read */
++	for (s = 0; s < 2; s++) {
++		int raw[2], err = brick_stick_read(pad, s, raw);
++
++		if (err) {
++			dev_err(pad->dev, "stick %d (0x%02x on %s): %d\n", s, pad->addr[s], pad->bus->name, err);
++			continue;
++		}
++		brick_axis_value(&pad->axis[s * 2], raw[0]);
++		brick_axis_value(&pad->axis[s * 2 + 1], raw[1]);
++		dev_info(pad->dev, "stick %d middle %d %d\n", s, raw[0], raw[1]);
++	}
++	return 0;
++}
++
++static void brick_pad_put_bus(void *data)
++{
++	i2c_put_adapter(data);
++}
++
++static int brick_pad_probe(struct platform_device *pdev)
++{
++	struct brick_pad *pad;
++	int err;
+ 
+-	pad = input_allocate_device();
+-	if (!pad) {
+-		brick_pad_free_gpios(ARRAY_SIZE(buttons));
++	pad = devm_kzalloc(&pdev->dev, sizeof(*pad), GFP_KERNEL);
++	if (!pad)
+ 		return -ENOMEM;
++	pad->dev = &pdev->dev;
++	mutex_init(&pad->report);
++	INIT_DELAYED_WORK(&pad->keys_work, brick_pad_keys);
++	INIT_DELAYED_WORK(&pad->sticks_work, brick_pad_sticks);
++	platform_set_drvdata(pdev, pad);
++
++	pad->input = devm_input_allocate_device(&pdev->dev);
++	if (!pad->input)
++		return -ENOMEM;
++	pad->input->name = "Brick Gamepad";
++	pad->input->phys = "brick-pad/input0";
++	pad->input->id.bustype = BUS_HOST;
++
++	err = brick_pad_keys_probe(pad);
++	if (err)
++		return err;
++	err = brick_pad_sticks_probe(pad);
++	if (pad->bus) {
++		int e = devm_add_action_or_reset(&pdev->dev, brick_pad_put_bus, pad->bus);
++
++		if (e)
++			return e;
++	}
++	if (err)
++		return err;
++	if (pad->bus) {
++		err = sysfs_create_group(&pdev->dev.kobj, &brick_tuning_group);
++		if (err)
++			return err;
+ 	}
+-	pad->name = "Brick Gamepad";
+-	pad->phys = "brick-pad/input0";
+-	pad->id.bustype = BUS_HOST;
+-	for (i = 0; i < ARRAY_SIZE(buttons); i++)
+-		input_set_capability(pad, EV_KEY, buttons[i].code);
+ 
+-	err = input_register_device(pad);
++	err = input_register_device(pad->input);
+ 	if (err) {
+-		input_free_device(pad);
+-		brick_pad_free_gpios(ARRAY_SIZE(buttons));
++		if (pad->bus)
++			sysfs_remove_group(&pdev->dev.kobj, &brick_tuning_group);
+ 		return err;
+ 	}
+ 
+-	INIT_DELAYED_WORK(&poll_work, brick_pad_poll);
+-	schedule_delayed_work(&poll_work, 0);
++	queue_delayed_work(system_freezable_wq, &pad->keys_work, 0);
++	if (pad->bus)
++		queue_delayed_work(system_freezable_wq, &pad->sticks_work, 0);
+ 	return 0;
+ }
+ 
+-static void __exit brick_pad_exit(void)
++static int brick_pad_remove(struct platform_device *pdev)
+ {
+-	cancel_delayed_work_sync(&poll_work);
+-	input_unregister_device(pad);
+-	brick_pad_free_gpios(ARRAY_SIZE(buttons));
++	struct brick_pad *pad = platform_get_drvdata(pdev);
++
++	cancel_delayed_work_sync(&pad->keys_work);
++	cancel_delayed_work_sync(&pad->sticks_work);
++	if (pad->bus)
++		sysfs_remove_group(&pdev->dev.kobj, &brick_tuning_group);
++	return 0;
+ }
+ 
+-module_init(brick_pad_init);
+-module_exit(brick_pad_exit);
+-MODULE_DESCRIPTION("TrimUI Brick buttons");
++/* Both polls stop before the system suspends, so nothing reads a pin or the
++ * sticks' bus while the bus and the pins go down; they start again after */
++static int __maybe_unused brick_pad_suspend(struct device *dev)
++{
++	struct brick_pad *pad = dev_get_drvdata(dev);
++
++	cancel_delayed_work_sync(&pad->keys_work);
++	cancel_delayed_work_sync(&pad->sticks_work);
++	return 0;
++}
++
++static int __maybe_unused brick_pad_resume(struct device *dev)
++{
++	struct brick_pad *pad = dev_get_drvdata(dev);
++
++	queue_delayed_work(system_freezable_wq, &pad->keys_work, 0);
++	if (pad->bus)
++		queue_delayed_work(system_freezable_wq, &pad->sticks_work, 0);
++	return 0;
++}
++
++static SIMPLE_DEV_PM_OPS(brick_pad_pm, brick_pad_suspend, brick_pad_resume);
++
++static const struct of_device_id brick_pad_of_match[] = {
++	{ .compatible = "zyperos,brick-pad" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, brick_pad_of_match);
++
++static struct platform_driver brick_pad_driver = {
++	.probe = brick_pad_probe,
++	.remove = brick_pad_remove,
++	.driver = {
++		.name = "brick-pad",
++		.of_match_table = brick_pad_of_match,
++		.pm = &brick_pad_pm,
++	},
++};
++module_platform_driver(brick_pad_driver);
++
++MODULE_DESCRIPTION("TrimUI Brick buttons, and the sticks of a handheld on its board");
+ MODULE_LICENSE("GPL");

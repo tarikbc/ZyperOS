@@ -12,9 +12,11 @@ BOARD_DIR=$(dirname "$0")
 cp "$BOARD_DIR/../px2/bootloader/u-boot-px2.bin" "$BINARIES_DIR/"
 cp "$BOARD_DIR/r36s-boot.txt" "$BINARIES_DIR/"
 # The known panels' overlays (overlays/*.dts says where each comes from),
-# which r36s-boot.txt's zy_panel= picks from, and the clone boards', which
-# its zy_clone= picks from
-cp "$BOARD_DIR"/overlays/panel-*.dtbo "$BOARD_DIR"/overlays/clone-*.dtbo "$BINARIES_DIR/"
+# which r36s-boot.txt's zy_panel= picks from, the clone boards', which
+# its zy_clone= picks from, and the genuine boards' own, which its zy_board=
+# picks from
+cp "$BOARD_DIR"/overlays/panel-*.dtbo "$BOARD_DIR"/overlays/clone-*.dtbo "$BOARD_DIR"/overlays/board-*.dtbo \
+	"$BINARIES_DIR/"
 # Each clone board's overlay laid on the clone tree this build made, with
 # the kernel's own fdtoverlay (libfdt's fdt_overlay_apply, as U-Boot's fdt
 # apply) and dtc, and the tree that comes out checked line by line
@@ -22,6 +24,14 @@ cp "$BOARD_DIR"/overlays/panel-*.dtbo "$BOARD_DIR"/overlays/clone-*.dtbo "$BINAR
 set -- "$BUILD_DIR"/linux-*/scripts/dtc
 python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/r36s-clone-check.py" \
 	--base "$BINARIES_DIR/rk3326-gameconsole-r36s-clone-zyperos.dtb" --fdtoverlay "$1/fdtoverlay" --dtc "$1/dtc"
+# Built-in Wi-Fi on the clones with Rockchip's RK915 (package/rk915): the
+# root has its driver for the card's SDIO alias and both firmware files,
+# each with its sum, or the image is not made
+python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/r36s-rk915-check.py" --target "$TARGET_DIR"
+# Each genuine board's overlay laid on the R36S's tree this build made,
+# after each panel's, as the boot script lays them (scripts/r36s-board-check.py)
+python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/r36s-board-check.py" \
+	--base "$BINARIES_DIR/rk3326-gameconsole-r36s-zyperos.dtb" --fdtoverlay "$1/fdtoverlay" --dtc "$1/dtc"
 # boot.scr (with the R36S's own tail, board/r36s/boot-slots.cmd),
 # bootstate.txt, genimage, and root B as partition 4
 sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/post-image-slots.sh" "$BOARD_DIR" "$BOARD_DIR/boot-slots.cmd"

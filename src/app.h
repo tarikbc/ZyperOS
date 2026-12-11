@@ -364,7 +364,7 @@ void preview_path(app *a, int s, const game_entry *g, char *out, size_t n);
 void card_frame_path(app *a, int s, const game_entry *g, char *out, size_t n);
 void state_path(app *a, int s, const game_entry *g, char *out, size_t n);
 int  shelf_owner(app *a, int sysidx, int item);
-void box_art_path(const char *folder, const char *name, char *out, size_t n);
+void box_art_path(const char *roms, const char *folder, const char *name, char *out, size_t n);
 SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb);
 
 /* MP4: the place in a book or a film kept, and the player polled */
@@ -446,6 +446,9 @@ void fav_first_turn(app *a, int sys);
 void sort_all(app *a);
 /* Every texture of the renderer the launcher holds, let go */
 void free_all_textures(app *a);
+/* All of them but the home's systems' pictures, which are each system's art
+ * by its key and not by its place: what a rebuild of the shelves lets go */
+void free_shelf_textures(app *a);
 /* A copy that leaves the destination alone when the source is missing */
 void copy_file(const char *from, const char *to);
 bool file_nonempty(const char *p);
@@ -525,13 +528,20 @@ typedef struct {
 	int          minutes;
 	int          h24;          /* -1 for the saved setting */
 	int          eta;          /* minutes left for Time Left, -1 for none */
-	int          calc;         /* the calculating dots, this many filled, -1 for none */
+	int          calc;         /* a time on its way and none yet (calc), -1 for not */
 	bool         full;         /* on the cable and charged */
 	int          icon;         /* BATT_BARS.., -1 for the saved setting */
 	int          year, mon, mday;  /* date=YYYY-MM-DD, the day the shot shows; 0 for today */
 	status_marks m;
 } shot_status;
+#define SHOT_STATUS_NONE { .minutes = -1, .h24 = -1, .eta = -1, .calc = -1, .icon = -1 }
 extern shot_status shot_st;
+/* A moment of the corner's glide (DESIGN.md 11.12) for a shot: from the
+ * corner --status-from gives, at --glide-at MS after the change to
+ * --status's (main.c) */
+extern shot_status shot_from;
+extern int shot_glide_at;
+extern bool shot_glide_prime;
 
 /* For MENU > Storage (src/storage_screen.c): MP4's place in a book or film
  * let go of the file about to be deleted */

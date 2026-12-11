@@ -18,6 +18,7 @@
  * R3, which the launcher names and draws; in a game Diatom gives the core
  * both sticks and both clicks. */
 #include "profile.h"
+#include "r36s_buttons.h"   /* its keys and sensors, the R36S Plus's too */
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
 #include "r36s_input.h"
 #include "r36s_levels.h"     /* R36S_BOOST_VOL_CELLS */
@@ -26,36 +27,6 @@
 /* Its core options (src/device/r36s_coreopts.c), linked in its build alone */
 extern const dev_default dev_coreopts_r36s[];
 
-static const dev_button r36s_buttons[] = {
-	{ IN_UP,     "UP",     DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_DOWN,   "DOWN",   DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_LEFT,   "LEFT",   DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_RIGHT,  "RIGHT",  DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_ACCEPT, "A",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_BACK,   "B",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_X,      "X",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_Y,      "Y",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_L1,     "L1",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	{ IN_R1,     "R1",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	{ IN_L2,     "L2",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	{ IN_R2,     "R2",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	/* The sticks, pressed: drawn as the stick, its name on it */
-	{ IN_L3,     "L3",     DEV_CAP_STICK,    DEV_ICON_NONE, 0 },
-	{ IN_R3,     "R3",     DEV_CAP_STICK,    DEV_ICON_NONE, 0 },
-	/* Round blank keys, the words printed on the body under them: the
-	 * glyph is the word */
-	{ IN_SELECT, "SELECT", DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_START,  "START",  DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	/* FN, printed over a round blank key */
-	{ IN_MENU,   "FN",     DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_VOLUP,  "VOL+",   DEV_CAP_ROCKER,   DEV_ICON_NONE, 0 },
-	{ IN_VOLDN,  "VOL-",   DEV_CAP_ROCKER,   DEV_ICON_NONE, 0 },
-	{ IN_POWER,  "POWER",  DEV_CAP_PILL,     DEV_ICON_NONE, 0 },
-};
-
-/* The RK3326's two sensors as px30.dtsi names their zones, as on the
- * Pixel 2 */
-static const char *const r36s_zones[] = { "soc-thermal", "gpu-thermal", NULL };
 
 const device_profile device_profile_r36s = {
 	.id = "r36s",
@@ -121,6 +92,14 @@ const device_profile device_profile_r36s = {
 	/* Its OTG port is for the computer and accessories alike; its DC port
 	 * charges */
 	.usb_shared_port = true,
+	/* Two card slots: TF1-OS (sdmmc, mmc0, the system card) and TF2-GAME
+	 * (sdio, mmc1), each with its own card-detect pin (TF2's gpio3 PB6,
+	 * rk3326-gameconsole-r3xs.dtsi; plastron's r36s tree pins the mmc
+	 * aliases so TF2 is mmcblk1). The R36S Plus and the clone boards print
+	 * the same names. plastron's cardslot mounts TF2 (board/r36s's
+	 * /etc/default/cardslot) */
+	.card_slots = 2,
+	.slot2_name = "TF2",
 	/* ...and it is a USB host by default, as ArkOS, dArkOSRE-R36 and
 	 * ArkOS4Clone have it: a USB Wi-Fi adapter (the R36S has no Wi-Fi of its
 	 * own) works on a plain USB-C to USB-A adapter with no question and no

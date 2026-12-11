@@ -4,6 +4,7 @@
 Run from the repo root:  python3 tools/genboot.py   (or make boot)
                          python3 tools/genboot.py --light   Beard's frames only
                          python3 tools/genboot.py --smartpro   the Smart Pro's
+                         python3 tools/genboot.py --r36splus   the R36S Plus's, both themes
 
 Output: its PNG frames in build/boot-frames (1024x768, 60 fps) with
 build/boot-frames/loop.txt, and res/boot/zyperos-fly.mp4, the intro and the
@@ -42,7 +43,10 @@ one squashed, the pant a cell), and every move by whole cells. Each
 handheld's head is on whole pixels a cell: the frames at 1024x768 are on
 cells of 8 on a grid of 8, which the Brick shows as they are and the Pixel 2
 and the R36S take as 5 (make-splash-frames.py scales them by area, 5 of 8);
-the Smart Pro's are drawn at its own 960x720, on cells of 7 (--smartpro).
+the Smart Pro's are drawn at its own 960x720, on cells of 7 (--smartpro); the
+R36S Plus's at 720x540, the 4:3 block of its 720x720 panel at the launcher's
+0.703 px a unit, on cells of 5 (--r36splus, both themes: its splash draws
+through DRM as the R36S's does, Beard's frames too).
 """
 
 import math
@@ -75,8 +79,10 @@ THEMES = {
 # The sizes the frames are drawn at: (the share of 1024x768, px a cell). The
 # Pixel 2's, the R36S's and the Brick's from the first; the Smart Pro's at its
 # 960x720 (its splash pads it to 1280x720), Salt & Pepper only, as its splash
-# has it.
-SIZES = {"": (1.0, 8), "smartpro": (960 / 1024.0, 7)}
+# has it; the R36S Plus's at 720x540 (its splash pads it to 720x720, the 4:3
+# block in the middle of its 1:1 canvas, as the launcher lays a one-piece
+# screen out), on whole cells of 5 as the Smart Pro's take 7 of 7.5.
+SIZES = {"": (1.0, 8), "smartpro": (960 / 1024.0, 7), "r36splus": (720 / 1024.0, 5)}
 # focus-small in Beard, in the launcher's units (1 px here): 8 down, 20 blur
 # (src/blur.h's box, as a Gaussian of the same spread), ink at 18%
 SHADOW_Y, SHADOW_A = 8.0, 0.18
@@ -221,6 +227,21 @@ def look(pose):
                 outline=True)
 
 
+def grid_top(pose):
+    """His grid's top in the 1024x768 drawing, in units, as zyper() puts it
+    there: the frames the slow start's lines over him (plastron's
+    slowline.h) have their room measured on, Beard's shadow over him too.
+    Another size's own cells can round his middle half a cell higher than
+    that (the R36S Plus's cells of 5 at 0.703 put him 3.6 units up, and
+    Beard's shadow under the help's letters), so zyper() never puts him over
+    it: its nearest whole cell there, a tie going down, away from the
+    lines"""
+    scale, cell = SIZES[""]
+    n = Z.jround(Z.VW * HEAD_H * scale * pose.get("scale", 1.0) / (Z.ZH * cell))
+    k = cell * n / Z.VW
+    return (Z.jround((HEAD_CY * scale + (Z.VY - Z.ZCY) * k) / cell) * cell + cell) / scale
+
+
 def zyper(pose, size, scale, cell, bob=None):
     """Zyper by pose, RGBA, on cells of `cell` px: his head `scale` of the
     1024x768 drawing's and `pose`'s own scale (n cells the fewer, as the
@@ -232,8 +253,11 @@ def zyper(pose, size, scale, cell, bob=None):
     gx = Z.jround((W / 2.0 * scale + (Z.VX - Z.ZCX) * k) / cell) * cell
     # a cell lower than his middle would put him: the cell round him is on
     # top of his ears, and his top (and Beard's shadow over it) stays under
-    # the slow start's lines over him (plastron's slowline.h)
-    gy = Z.jround((HEAD_CY * scale + (Z.VY - Z.ZCY) * k) / cell) * cell + cell
+    # the slow start's lines over him (plastron's slowline.h); and never over
+    # the 1024x768 drawing's place for him, on this size's nearest whole cell
+    # (grid_top)
+    gy = max(Z.jround((HEAD_CY * scale + (Z.VY - Z.ZCY) * k) / cell) * cell + cell,
+             Z.jround(grid_top(pose) * scale / cell) * cell)
     if bob is None:
         bob = pose.get("bob", 0.0)
     gy -= Z.jround(bob * scale / cell) * cell
@@ -286,6 +310,10 @@ def main():
         return
     if "--smartpro" in sys.argv[1:]:
         frames_only("dark", "smartpro")
+        return
+    if "--r36splus" in sys.argv[1:]:
+        frames_only("dark", "r36splus")
+        frames_only("light", "r36splus")
         return
     if len(sys.argv) == 3 and sys.argv[1] == "--frame-light":
         render(loop(0), "light").save(sys.argv[2])

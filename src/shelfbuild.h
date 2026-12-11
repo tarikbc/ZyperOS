@@ -13,6 +13,12 @@
 
 /* Every shelf read from the card again, keeping the system */
 void rescan_all(app *a);
+/* Every shelf built again with the second card's games as the library now
+ * holds them (src/card2_shelf.h): joined, gone, or grey no more. Nothing
+ * of the system card is read again: its games are the shelves', taken as
+ * they are, and a check of the card running meanwhile still counts. Each
+ * shelf's cursor stays on its game. */
+void shelves_card2_rebuild(app *a);
 /* MP4's card alone, at the end of `a`'s systems: for a process with no other
  * shelf (src/mp4hand.h) */
 void mp4_shelf_alone(app *a);
@@ -41,7 +47,24 @@ void scan_all_start(app *a, bool use_saved);
 typedef struct lib_check lib_check;
 lib_check *lib_check_begin(void);
 void lib_check_run(lib_check *c);
-bool lib_check_apply(app *a, lib_check *c);
+/* While it runs, from any thread: the games it has found so far, counted
+ * as it reads each folder (lib_scan_listing_seen), for the home to say
+ * (DESIGN.md 11.79). It only grows, but for the discs a playlist beside
+ * them hides once their folder is read. */
+int lib_check_found(lib_check *c);
+/* What lib_check_apply found: the games new on the card and gone from it
+ * against what the shelves showed, by their files, and the systems that
+ * came onto the home. `known` false: the card was read again since the
+ * check read it (a rescan, a game deleted or renamed), and its answer is
+ * nobody's. */
+typedef struct {
+	bool known;
+	int  added, gone, systems;
+} lib_change;
+/* `force`: every shelf built again from what it read even when the card is
+ * what they show (a read asked for: MP4's albums and the covers are not in
+ * what it compares). True when the shelves were built again. */
+bool lib_check_apply(app *a, lib_check *c, lib_change *ch, bool force);
 /* After lib_check_run, on its thread: each folder's gamelist.xml, where
  * EmulationStation left one, into the card's library for its games with no
  * row there (es_import, src/esmedia.h). And after lib_check_apply, on the

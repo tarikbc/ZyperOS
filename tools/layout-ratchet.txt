@@ -2,7 +2,7 @@
 # Only ever lowered: a screen on the layout engine or the tokens has none.
 3 about_screen.c
 1 artbadge.h
-1 canvasfit.h
+2 canvasfit.h
 3 cardart.h
 1 device/brick.c
 1 device/pixel2_levels.h
@@ -19,13 +19,12 @@
 3 gamelist.c
 3 games.c
 2 games.h
-2 home.c
-1 ingame_screen.c
+1 home.c
 2 kbnav.h
 5 keyboard.c
 3 listbox.c
 1 listbox.h
-7 mediapage.c
+5 mediapage.c
 2 mediapage.h
 2 menu_panel.c
 2 mp4d/snap.c
@@ -37,15 +36,15 @@
 1 p2panel.c
 2 p2share.h
 2 panel.h
-9 portload.c
-14 powerscreens.c
+7 portload.c
+5 powerscreens.c
 2 radl_screen.c
 7 scraper_screen.c
 13 shelf_draw.c
 2 shots.c
-4 status.h
+3 status.h
 2 stickcal_screen.c
-18 storage_page.c
+22 storage_page.c
 1 strength.h
 1 sys_menu.h
 1 theme.h

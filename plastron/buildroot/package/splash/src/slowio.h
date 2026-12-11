@@ -24,10 +24,12 @@
 /* One word, the step under way, from datapart and zyperos.init: a plain
  * echo (no fork at boot), so a read may find it empty for an instant */
 #define SLOW_STAGE_FILE "/tmp/splash-stage"
+/* The lines at the image's own panel's scale; a panel the image carries
+ * the pictures of in a folder of its own (src/paneldir.h) has its lines
+ * in that folder's slow/ */
 #define SLOW_DIR        "/usr/share/splash/slow"
-/* The tester's view's letters at this handheld's scale (tools/genbootslow.py),
- * else the start's line's */
-#define SLOW_TESTER_GLYPHS SLOW_DIR "/glyphs.bin"
+/* The tester's view's letters at this panel's scale (tools/genbootslow.py,
+ * glyphs.bin beside the lines), else the start's line's */
 #define SLOW_GLYPHS     "/usr/share/splash/glyphs.bin"
 
 /* A whole small file into a fresh buffer: its size, 0 for none */
@@ -54,24 +56,28 @@ static size_t slowio_slurp(const char *path, uint8_t **out)
 	return (size_t)n;
 }
 
-/* The language's lines (zylang, as the first start's line takes it), else
- * English's; and the letters. 0 when the lines are there. */
-static int slowio_load(slow_run *r, const char *lang)
+/* The language's lines in `dir` (zylang, as the first start's line takes
+ * it), else English's; and the letters. 0 when the lines are there. */
+static int slowio_load(slow_run *r, const char *dir, const char *lang)
 {
-	char path[128];
+	char path[192];
 	uint8_t *f;
 	size_t n = 0;
 
 	if (lang && *lang && strcmp(lang, "-") && strlen(lang) < 16 && !strchr(lang, '/')) {
-		snprintf(path, sizeof path, SLOW_DIR "/%s.bin", lang);
+		snprintf(path, sizeof path, "%s/%s.bin", dir, lang);
 		n = slowio_slurp(path, &f);
 	}
-	if (!n) n = slowio_slurp(SLOW_DIR "/en.bin", &f);
+	if (!n) {
+		snprintf(path, sizeof path, "%s/en.bin", dir);
+		n = slowio_slurp(path, &f);
+	}
 	if (!n) return -1;
 	r->have = slow_load(f, n, &r->set) == 0;
 	free(f);
 	/* The letters stay in their buffer: slow_glyphs points into it */
-	if ((n = slowio_slurp(SLOW_TESTER_GLYPHS, &f)) || (n = slowio_slurp(SLOW_GLYPHS, &f)))
+	snprintf(path, sizeof path, "%s/glyphs.bin", dir);
+	if ((n = slowio_slurp(path, &f)) || (n = slowio_slurp(SLOW_GLYPHS, &f)))
 		r->have_g = slow_glyphs_load(f, n, &r->g) == 0;
 	return r->have ? 0 : -1;
 }

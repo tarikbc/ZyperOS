@@ -30,9 +30,9 @@
  * no cable (a gauge correcting itself), since what was learned was about
  * another charge.
  *
- * What the corner writes in its place is batt_corner_kind's: the time, three
- * dots while there is no number yet (but one is coming), "On hold" at the
- * charge limit, "Charged" when full, or the percentage when none can come.
+ * What the corner writes left of the battery is batt_corner_kind's: the
+ * time ("2h 15m", batt_eta_text), "On hold" at the charge limit, "Charged"
+ * when full, and nothing while there is no time yet or none can come.
  *
  * Plain C, no SDL, no files; the caller gives the millisecond clock (a
  * uint32_t that wraps, as plat_now_ms is) and the readings, so
@@ -41,6 +41,7 @@
 #define ZYPEROS_BATTERY_ETA_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* The average's time constant, 10 minutes: a fall takes 1.5 to 5 minutes at
@@ -81,6 +82,13 @@ int batt_eta_minutes(const batt_eta *e, uint32_t now, int floor_pct);
  * hour from there. A multiple of 60 from 600 up, which the caller writes as
  * hours alone. */
 int batt_eta_round(int minutes);
+
+/* The minutes as the corner writes them, rounded by batt_eta_round, into
+ * `out`: `fm` under an hour ("%dm", "45m"), `fh` on the hour ("%dh", "3h"),
+ * `fhm` the hours then the minutes ("%dh %dm", "2h 15m"); the formats are
+ * the language's (res/strings/corner.txt) */
+void batt_eta_text(int minutes, const char *fm, const char *fh, const char *fhm,
+                   char *out, size_t n);
 
 /* ---- the gauge's own estimate, from the first read ------------------------- */
 
@@ -125,8 +133,8 @@ int batt_eta_blend(int quick, int slow, int weight);
 /* ---- what the corner writes ------------------------------------------------ */
 
 typedef enum {
-	CORNER_PCT,    /* the percentage: no time can come */
-	CORNER_CALC,   /* three dots: none yet, one is coming */
+	CORNER_PCT,    /* nothing: no time can come */
+	CORNER_CALC,   /* nothing yet: a time is coming */
 	CORNER_TIME,   /* the time, `minutes` of it */
 	CORNER_HELD,   /* "On hold": the cable in and held at the charge limit */
 	CORNER_FULL,   /* "Charged": the cable in and the battery full */
@@ -143,13 +151,11 @@ typedef struct {
 } corner_in;
 
 /* Full beats held (a full battery is not waiting on a limit), both beat a
- * time, a time beats the dots, and the dots beat the percentage. */
+ * time, and a time beats a time on its way. */
 corner_kind batt_corner_kind(const corner_in *in);
 
-/* The dots' frame, 0 to 3 filled, for a clock at `now` ms: a step every
- * CORNER_DOT_MS, so the animation asks for a frame 2 or 3 times a second, and
- * only while the dots are on screen */
+/* A step of three dots filling in turn: Cover and Video's dots while it asks
+ * a source (src/media_screen.c), at the pace the corner's dots had */
 #define CORNER_DOT_MS     400u
-int batt_corner_dots(uint32_t now);
 
 #endif

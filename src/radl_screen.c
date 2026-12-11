@@ -18,8 +18,12 @@
 #include "sidelights.h"
 #include "signin_screen.h"
 #include "sys_menu.h"
+#include "sysmenu_screen.h"
 #include "uisound.h"
 #include "usbdrive_screen.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"
+#endif
 #include "zyperdraw.h"
 #include "levels.h"
 
@@ -50,8 +54,10 @@
  *                as marks; the games ready offline and the account's unlocks
  *                said plainly.
  *
- * The run is radl.c's, stepped here a frame at a time; the account is the
- * sign-in it always had (ra_signin_screen), now behind Y. */
+ * The run is radl.c's, stepped here a frame at a time; the account is MENU >
+ * Connections' RetroAchievements row (DESIGN.md 11.53): A signed out, A on a
+ * refused account and Y close the page and open MENU there, on the row
+ * (sys_menu_to_account). */
 
 #define RDL_SHOW   12       /* the newest set's badges in the run: two rows of six */
 #define RDL_RING   14       /* the sets that came, for done's wall: two rows of seven */
@@ -673,6 +679,8 @@ static void ra_lane_done(dlq_end how)
 {
 	radl_status(&g_ra_last);
 	if (radl_running()) radl_cancel();
+	/* The account was refused: MENU > Connections' row says Sign in again */
+	if (g_ra_last.problem == RADL_SIGN_IN) ra_account_refused();
 	if (how == DLQ_ENDED && g_ra_last.problem == RADL_OK) plat_side_lights_say(SIDE_LIGHTS_DONE);
 }
 
@@ -762,11 +770,12 @@ static void rdl_finish(rdl_view *v)
 	v->where = RDL_DONE;
 }
 
-/* The account: the sign-in it always had, then the card counted again */
-static void rdl_account(rdl_view *v)
+/* The account: its row in MENU > Connections, the page closing behind it
+ * (rdl_page leaves while sys_menu_account_pending). A device with no way to
+ * the internet has no such row, and the press is denied. */
+static void rdl_account(void)
 {
-	ra_signin_screen(v->a);
-	rdl_count(v);
+	uisound_play(sys_menu_to_account(true) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 }
 
 static void rdl_page(app *a)
@@ -843,13 +852,10 @@ static void rdl_page(app *a)
 		} else if (a->in.pressed[IN_ACCEPT]) {
 			if (v->where == RDL_DONE) rdl_count(v);
 			if (v->where == RDL_DONE && v->ended == RDL_REFUSED) {
-				/* The fix: sign in, then the plan as it is now */
-				uisound_play(DS_SOUND_ACCEPT);
-				rdl_account(v);
-				v->where = RDL_PLAN;
+				/* The fix: sign in again, on the account's row */
+				rdl_account();
 			} else if (!v->in) {
-				uisound_play(DS_SOUND_ACCEPT);
-				rdl_account(v);
+				rdl_account();
 			} else if (!v->net) {
 				uisound_play(DS_SOUND_DENY);
 				result_message(a, T(S_SYSMENU_CHEEVOS), MSG_NEEDS_WIFI);
@@ -859,11 +865,10 @@ static void rdl_page(app *a)
 			}
 			dirty = true;
 		} else if (a->in.pressed[IN_Y] && v->where == RDL_PLAN && v->in) {
-			uisound_play(DS_SOUND_ACCEPT);
-			rdl_account(v);
+			rdl_account();
 			dirty = true;
 		}
-		if (g_menu_closing) break;
+		if (g_menu_closing || sys_menu_account_pending()) break;
 
 		/* A frame while badges land, a pause counts down, or once a second */
 		anim = v->where == RDL_RUN &&
@@ -879,6 +884,10 @@ static void rdl_page(app *a)
 		tick_theme(a);
 		rdl_draw(v, now);
 		panel_leave_draw(a, 0);
+#ifdef ZYPEROS_DESK
+		/* tools/desk's `state`: the page's heading, as a menu says its own */
+		desk_note_focus(T(S_SYSMENU_CHEEVOS), -1, "");
+#endif
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);

@@ -9,10 +9,14 @@
  * (the front at -8.5, the back at 8.5), the body's middle at 0. A pose turns
  * it by `phi` about its upright axis - more than 0 shows the right side -
  * tilts it back by its pitch - more than 0 shows the top, as seen from a
- * little above, its upright edges staying upright - and draws it
- * orthographic, `s` units a millimetre, so a key on a face is that face's
- * flat shape squashed, and every shape stays a fan of triangles from
- * SDL_RenderGeometry.
+ * little above, its upright edges staying upright - and draws it in
+ * perspective, as an eye EYE_LONG times the handheld's longest side away
+ * sees it, `s` units a millimetre at its middle (DESIGN.md 11.10, "Turned to
+ * the key"), so the near side of a turned handheld is drawn larger than its
+ * far side, a key on a face is that face's flat shape seen from the eye, and
+ * every shape stays a fan of triangles from SDL_RenderGeometry. Which faces
+ * show follows from where the eye is: a side only once the eye is past its
+ * plane, so a handheld turned a little shows none.
  *
  * Every shape is filled and edged as a band that does not overlap its fill,
  * so the first lesson's fade-in shows no seam. */
@@ -23,11 +27,14 @@
 
 #include "clamp.h"
 #include "design.h"
+#include "device/r36h_measures.h"   /* LAND_R36H */
 #include "platform.h"   /* PLAT_TARGET_FORMAT */
 #include "theme.h"
 #include "tourdevice.h"
 #include "inmodel.h"   /* the key a button lights */
 #include "ui.h"
+#include "device/r36splus_measures.h"   /* SLAB_R36SPLUS */
+#include "device/brickpro_measures.h"   /* SLAB_BRICKPRO */
 
 /* ---- the model ----------------------------------------------------------- */
 
@@ -82,6 +89,12 @@ static const td_key SHOULDER[4] = { TD_L1, TD_R1, TD_L2, TD_R2 };
 
 /* ---- the poses ------------------------------------------------------------- */
 
+/* The eye is this many times the handheld's longest side away from its
+ * middle, as zyperos.com's 3D handheld's camera (site/pixel2.js): a mild
+ * perspective, about 20 degrees across a frame a third larger than the
+ * handheld (DESIGN.md 11.10) */
+#define EYE_LONG 3.7f
+
 /* How far a side key stands out of its edge as a tab in the both-sides
  * view, mm; a lit
  * shoulder stands as far out of the top edge */
@@ -111,9 +124,33 @@ static unsigned lock_key_bit(void)
 	return in && in->key < TD_KEYS ? 1u << in->key : 0u;
 }
 
+/* The key that opens MENU on the drawing: MENU's own, or the player's MENU
+ * Button (tourdev_menu_key: R3's stick, SELECT) */
+static td_key g_menu_key = TD_MENU;
+
+void tourdev_menu_key(td_key k)
+{
+	g_menu_key = k < TD_KEYS ? k : TD_MENU;
+}
+
+/* `keys` with MENU's bit on the key that opens MENU */
+unsigned tourdev_menu_bits(unsigned keys)
+{
+	if (g_menu_key == TD_MENU || !(keys & 1u << TD_MENU)) return keys;
+	return (keys & ~(1u << TD_MENU)) | 1u << g_menu_key;
+}
+
+static unsigned lit_raw(const tour *t, tour_step s);
+
+/* The keys lesson `s` lights, MENU's on the key that opens it */
+static unsigned lit_of(const tour *t, tour_step s)
+{
+	return tourdev_menu_bits(lit_raw(t, s));
+}
+
 /* The keys lesson `s` lights with `t`'s chords: Brightness's are MENU+VOL or
  * the device's own keys (F1 and F2) */
-static unsigned lit_of(const tour *t, tour_step s)
+static unsigned lit_raw(const tour *t, tour_step s)
 {
 	switch (s) {
 	/* The left stick too, which moves as the d-pad does, where the
@@ -188,8 +225,9 @@ static const tour_part PART[TD_KEYS] = {
 	[TD_VOLUP] = TP_VOLUP, [TD_VOLDN] = TP_VOLDN, [TD_POWER] = TP_POWER,
 	[TD_L1] = TP_L1, [TD_R1] = TP_R1, [TD_L2] = TP_L2, [TD_R2] = TP_R2,
 	[TD_F1] = TP_F1, [TD_F2] = TP_F2,
-	/* The sticks' caps have no part of the lesson's: they never show a press */
-	[TD_L3] = TP_PARTS, [TD_R3] = TP_PARTS };
+	/* The sticks' caps have no part of the lesson's: they never show a press;
+	 * nor HOME, which no lesson teaches */
+	[TD_L3] = TP_PARTS, [TD_R3] = TP_PARTS, [TD_HOME] = TP_PARTS };
 static const tour_part ARM_PART[4] = { TP_UP, TP_DOWN, TP_LEFT, TP_RIGHT };
 
 /* Where a spinning lesson's handheld is sent by the player's own hand: a
@@ -274,8 +312,14 @@ bool tourdev_shown(const tour *t)
  * while it is drawn. */
 typedef struct {
 	SDL_Renderer *r;
-	float cx, cy, s, cp, sp, op;
-	float cq, sq;                 /* the pitch's cosine and sine */
+	float cx, cy, s, op;
+	/* How much each face turns to the eye, the cosine from its normal to
+	 * the eye: the front (more than 0) or the back (less), the right side
+	 * or the left, the top or the bottom, 0 where neither shows */
+	float cp, sp, sq;
+	float cq;                     /* the pitch's cosine */
+	float yc, ys, ps;             /* the turn's cosine and sine, the pitch's sine */
+	float eye, ex, ey, ez;        /* the eye: how far from the middle, mm, and where, in the model's */
 	float deep;                   /* how much of their depth the shoulders show, 0 to 1 */
 	unsigned body, line, side, glass, screen, key, key_line, pocket, mark;
 	unsigned lit, lit_line, dot, ink, on_accent;
@@ -287,25 +331,54 @@ typedef struct {
 	td_part part[TD_KEYS];        /* the model's keys by key, zero where it has none */
 } view;
 
-/* The words of a look: the theme's colors and whether it is dark. A pose
- * drawn under another look is another picture, so a kept texture is found
- * by them too (look_of). */
+/* The words of a look: the theme's colors and whether it is dark (and
+ * whether it is drawn in td_ids' colors). A pose drawn under another look is
+ * another picture, so a kept texture is found by them too (look_of). */
 #define LOOK_N 15
+
+/* Each key in a color of its own (td_ids), for the shot checks */
+static bool g_ids;
+
+void td_ids(bool on)
+{
+	g_ids = on;
+}
+
+unsigned td_id_color(int id)
+{
+	/* A run of blues no theme's role is, 9 steps of green apart */
+	return 0x0400F8u | (unsigned)(8 + 9 * id) << 8;
+}
+
+static SDL_Color id_col(int id)
+{
+	const unsigned c = td_id_color(id);
+
+	return (SDL_Color){ (Uint8)(c >> 16), (Uint8)(c >> 8), (Uint8)c, 255 };
+}
 
 static SDL_Color col(const view *v, unsigned c, float a)
 {
+	/* td_ids: all that is not a key's own face is the rest's, drawn or not */
+	if (g_ids) {
+		SDL_Color r = id_col(TD_ID_REST);
+
+		if (a * v->op <= 0.0f) r.a = 0;
+		return r;
+	}
 	return (SDL_Color){ (Uint8)(c >> 16), (Uint8)(c >> 8), (Uint8)c,
 	                    (Uint8)(255.0f * clampf(a * v->op, 0.0f, 1.0f) + 0.5f) };
 }
 
 /* A model point on the screen: turned about its upright axis, then seen
- * from the pitch above, where a point further back is higher. At pitch 0
- * the height is z exactly (z * 1 + 0), so the level poses are as they were. */
+ * from the pitch above, where a point further back is higher, and drawn as
+ * much larger than the middle as it is nearer the eye (smaller, further) */
 static SDL_FPoint at(const view *v, float x, float y, float z)
 {
-	const float up = z * v->cq + (y * v->cp - x * v->sp) * v->sq;
+	const float back = y * v->yc - x * v->ys, up = z * v->cq + back * v->ps;
+	const float k = v->eye / (v->eye + back * v->cq - z * v->ps);
 
-	return (SDL_FPoint){ v->cx + v->s * (x * v->cp + y * v->sp), v->cy - v->s * up };
+	return (SDL_FPoint){ v->cx + v->s * k * (x * v->yc + y * v->ys), v->cy - v->s * k * up };
 }
 
 /* ---- shapes ----------------------------------------------------------------------- */
@@ -535,8 +608,8 @@ static int oval(float cx, float cy, float rx, float ry, SDL_FPoint *p)
 }
 
 /* A circle of radius `r` about a model point, on the front's plane (`side`
- * 0) or a side face's (`side` -1 or 1): its points on the screen. Level, the
- * callers keep their oval, the ellipse it is then; tilted, it is slanted. */
+ * 0) or a side face's (`side` -1 or 1): its points on the screen, as the eye
+ * sees it */
 static int disc(const view *v, int side, float x, float y, float z, float r, SDL_FPoint *p)
 {
 	enum { N = 32 };
@@ -555,11 +628,13 @@ static int disc(const view *v, int side, float x, float y, float z, float r, SDL
 /* A key's colors, `on` of the way lit */
 static SDL_Color key_fill(const view *v, int k)
 {
+	if (g_ids) return id_col(k);
 	return col(v, ui_mix(v->key, v->lit, v->on[k]), 1.0f);
 }
 
 static SDL_Color key_edge(const view *v, int k)
 {
+	if (g_ids) return id_col(k);
 	return col(v, ui_mix(v->key_line, v->lit_line, v->on[k]), 1.0f);
 }
 
@@ -571,7 +646,7 @@ static void halo(const view *v, float on, float press, float cx, float cy, float
 	const float k = on * (HALO_A + HALO_A_PRESS * press);
 	int n;
 
-	if (k <= 0.004f) return;
+	if (k <= 0.004f || g_ids) return;
 	n = oval(cx, cy, rx, ry, a);
 	oval(cx, cy, rx + HALO_IN, ry + HALO_IN, b);
 	oval(cx, cy, rx + HALO_OUT, ry + HALO_OUT, c);
@@ -605,9 +680,7 @@ static void face_key(const view *v, int k, float y)
 	SDL_FPoint p[MAXP];
 	const float q = 1.0f - (1.0f - 0.92f) * v->press[k];
 	const td_part *pa = &v->part[k];
-	const SDL_FPoint c = at(v, pa->x, y, pa->z);
-	const int n = v->sq == 0.0f ? oval(c.x, c.y, pa->r * v->s * v->cp * q, pa->r * v->s * q, p)
-	                            : disc(v, 0, pa->x, y, pa->z, pa->r * q, p);
+	const int n = disc(v, 0, pa->x, y, pa->z, pa->r * q, p);
 
 	shape(v, p, n, key_fill(v, k), key_edge(v, k), DS_FRAME);
 }
@@ -970,6 +1043,27 @@ static float facing_of(const td_model *m, float phi)
 	return clampf(1.0f - fabsf(sinf(phi)) / sinf(m->right.deg * (float)M_PI / 180.0f), 0.0f, 1.0f);
 }
 
+/* How much the face with normal (nx, ny, nz) through (px, py, pz) turns to
+ * the eye: the cosine from its normal to the eye */
+static float to_eye(const view *v, float nx, float ny, float nz, float px, float py, float pz)
+{
+	const float dx = v->ex - px, dy = v->ey - py, dz = v->ez - pz;
+	const float l = sqrtf(dx * dx + dy * dy + dz * dz);
+
+	return l > 0.0f ? (dx * nx + dy * ny + dz * nz) / l : 0.0f;
+}
+
+/* The pair of faces across the axis (nx, ny, nz), each `half` from the
+ * middle: how much the one on its side turns to the eye, or minus how much
+ * the other does, 0 where the eye is between their planes and neither shows */
+static float faces(const view *v, float nx, float ny, float nz, float half)
+{
+	const float a = to_eye(v, nx, ny, nz, nx * half, ny * half, nz * half);
+	const float b = to_eye(v, -nx, -ny, -nz, -nx * half, -ny * half, -nz * half);
+
+	return a > 0.0f ? a : b > 0.0f ? -b : 0.0f;
+}
+
 /* The view of `p` in the theme in force */
 static void view_of(view *v, const td_pose *p)
 {
@@ -983,10 +1077,20 @@ static void view_of(view *v, const td_pose *p)
 	v->cx = p->cx;
 	v->cy = p->cy;
 	v->s = p->scale;
-	v->cp = cosf(phi);
-	v->sp = sinf(phi);
+	v->yc = cosf(phi);
+	v->ys = sinf(phi);
 	v->cq = cosf(p->pitch * (float)M_PI / 180.0f);
-	v->sq = sinf(p->pitch * (float)M_PI / 180.0f);
+	v->ps = sinf(p->pitch * (float)M_PI / 180.0f);
+	/* The eye, in front of the middle as turned and tilted (at() puts it at
+	 * `back` -eye): a turn to the right brings it round to the right side,
+	 * a tilt back raises it over the top */
+	v->eye = EYE_LONG * (v->m ? fmaxf(v->m->body_w, v->m->body_h) : 100.0f);
+	v->ex = v->eye * v->cq * v->ys;
+	v->ey = -v->eye * v->cq * v->yc;
+	v->ez = v->eye * v->ps;
+	v->cp = faces(v, 0.0f, -1.0f, 0.0f, 0.0f);
+	v->sp = v->m ? faces(v, 1.0f, 0.0f, 0.0f, v->m->body_w / 2.0f) : 0.0f;
+	v->sq = v->m ? faces(v, 0.0f, 0.0f, 1.0f, v->m->body_h / 2.0f) : 0.0f;
 	v->deep = clampf(p->pitch / SH_DEEP_DEG, 0.0f, 1.0f);
 	v->op = p->op;
 	td_colors(v);
@@ -1004,7 +1108,7 @@ static void look_of(const view *v, unsigned look[LOOK_N])
 	_Static_assert(offsetof(view, on_accent) == offsetof(view, body) + 13 * sizeof(unsigned),
 	               "the colors lie together");
 	memcpy(look, &v->body, 14 * sizeof(unsigned));
-	look[14] = v->dark;
+	look[14] = v->dark | (g_ids ? 2u : 0u);
 }
 
 /* Whether there is a handheld to draw for `t` at `op`: tourdev_shown, and
@@ -1048,8 +1152,8 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 	memset(out, 0, sizeof *out);
 	out->model = m;
 	/* in the column, which a wider canvas widens by its difference */
-	out->cx = TOURDEV_X + (ZYPEROS_SCREEN_W - 1024) / 2;
-	out->cy = TOURDEV_Y;
+	out->cx = TOURDEV_X + canvas_col_x();
+	out->cy = TOURDEV_Y + canvas_row_y();
 	out->scale = p0.s + (p1.s - p0.s) * k;
 	out->deg = deg;
 	/* ...and tilts back to show its top, or level again, in the same turn
@@ -1061,6 +1165,12 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 
 		out->on[i] = now_lit && was_lit ? 1.0f : now_lit ? in : was_lit ? 1.0f - in : 0.0f;
 		out->press[i] = PART[i] < TP_PARTS ? tour_part_press(t, PART[i], now) : 0.0f;
+		/* The key that opens MENU shows MENU's press too */
+		if ((td_key)i == g_menu_key && g_menu_key != TD_MENU) {
+			const float mp = tour_part_press(t, TP_MENU, now);
+
+			if (mp > out->press[i]) out->press[i] = mp;
+		}
 	}
 	/* An arm's press shows only on the lit d-pad (dpad) */
 	for (i = 0; i < 4 && out->on[TD_DPAD] > 0.0f; i++)
@@ -1071,7 +1181,7 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 
 /* ---- the TrimUI Brick and the R36S ----------------------------------------------- */
 
-/* The slab handhelds' art (TD_ART_BRICK, TD_ART_R36S): a body of two
+/* The slab handhelds' art (TD_ART_BRICK, TD_ART_BRICKPRO, TD_ART_R36S, TD_ART_R36SPLUS, TD_ART_G350): a body of two
  * blocks, the thin part, the whole outline from the front, and behind it a
  * thicker part below a ledge across the back, which carries the shoulders.
  * Each one's measures and marks are its own `slab`, below; its keys are
@@ -1091,7 +1201,16 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
  * ledge (z 9.5), the shoulders tall paddles on it with nothing between them;
  * the glass from the top edge; the speaker's slots between the d-pad and
  * A B X Y; the two sticks, which are no keys of the launcher's and never
- * lit; POWER a pill and the reset hole under it. */
+ * lit; POWER a pill and the reset hole under it.
+ *
+ * The R36S Plus: the R36S's, longer and thinner, the thin part 13.9 deep,
+ * the grip to 20.2, the ledge lower (z -1.5) and the shoulders taller.
+ *
+ * The TrimUI Brick Pro: the Brick's, larger (86 x 130), the thin part 12.0
+ * deep and the grip to 22.0, the ledge lower (z 5.3) and the shoulders
+ * taller blocks on it; the Brick's pills, marks, grilles, slider over
+ * POWER and light bar; two sticks with a light ring round each; HOME, a
+ * pill under the volume keys; ribs across the grip's back. */
 typedef struct {
 	float w, top, rt, rb, rb_r;        /* the body, its half height, its corners (rb_r 0: same as rb) */
 	float front, thin, back, ledge;    /* depths from the middle; the ledge's z */
@@ -1186,6 +1305,64 @@ static const slab SLAB_R36S = {
 	.key_low = 5.4f, .key_press = 1.2f, .key_out = 3.0f,
 	.panel_w = 60.0f, .panel_h = 28.0f, .panel_z = 41.0f,
 	.rib_z = -6.0f, .rib_gap = 3.0f, .rib_w = 64.0f, .rib_n = 15,
+};
+
+/* The R36S Plus's grille, the R36S's pattern at its own rows and columns
+ * (src/device/r36splus_measures.h) */
+#define R36SP_ROW(i)  (R36SP_GRILLE_Z + (1 - (i)) * R36SP_GRILLE_DZ)
+static const float R36SPLUS_SLOTS[9][3] = {
+	{ -R36SP_GRILLE_DX, R36SP_ROW(0), R36SP_SLOT_LONG },
+	{ 0.0f, R36SP_ROW(0), R36SP_SLOT_SHORT },
+	{ R36SP_GRILLE_DX, R36SP_ROW(0), R36SP_SLOT_LONG },
+	{ -R36SP_GRILLE_DX, R36SP_ROW(1), R36SP_SLOT_SHORT },
+	{ 0.0f, R36SP_ROW(1), R36SP_SLOT_LONG },
+	{ R36SP_GRILLE_DX, R36SP_ROW(1), R36SP_SLOT_SHORT },
+	{ -R36SP_GRILLE_DX, R36SP_ROW(2), R36SP_SLOT_LONG },
+	{ 0.0f, R36SP_ROW(2), R36SP_SLOT_SHORT },
+	{ R36SP_GRILLE_DX, R36SP_ROW(2), R36SP_SLOT_LONG },
+};
+
+/* Its measures, each with where it comes from, and the few guessed, in
+ * src/device/r36splus_measures.h: the grip as deep as the tape's 0.80 in,
+ * the front half of it before the middle */
+static const slab SLAB_R36SPLUS = {
+	.w = R36SP_BODY_W, .top = R36SP_BODY_H / 2.0f, .rt = R36SP_CORNER_TOP, .rb = R36SP_CORNER_BOT,
+	.front = -R36SP_DEPTH / 2.0f, .thin = -R36SP_DEPTH / 2.0f + R36SP_THIN, .back = R36SP_DEPTH / 2.0f,
+	.ledge = R36SP_LEDGE_Z,
+	.glass_w = R36SP_GLASS_W, .glass_h = R36SP_GLASS_H, .glass_x = 0.0f, .glass_z = R36SP_GLASS_Z,
+	.glass_r = 2.0f, .screen_w = R36SP_SCREEN, .screen_h = R36SP_SCREEN,
+	.arm = 3.75f,
+	.slots = R36SPLUS_SLOTS, .n_slots = 9, .slot_h = R36SP_SLOT_H,
+	.mic_z = R36SP_MIC_Z, .mic_r = .45f,
+	.seam_z = R36SP_SEAM_Z,
+	.stick_x = R36SP_STICK_X, .stick_z = R36SP_STICK_Z, .stick_well = R36SP_STICK_WELL,
+	.stick_cap = R36SP_STICK_CAP, .stick_ring = R36SP_STICK_RING,
+	.vol_w = R36SP_SIDE_W, .power_pill = true,
+	.reset_z = R36SP_RESET_Z, .reset_r = R36SP_RESET_R,
+	.key_low = R36SP_KEY_LOW, .key_press = 1.2f, .key_out = R36SP_KEY_OUT,
+	.panel_w = R36SP_PANEL_W, .panel_h = R36SP_PANEL_H, .panel_z = R36SP_PANEL_Z,
+	.rib_z = R36SP_RIB_Z, .rib_gap = R36SP_RIB_GAP, .rib_w = R36SP_RIB_W, .rib_n = R36SP_RIB_N,
+};
+
+/* Its measures, each with where it comes from, and the few guessed, in
+ * src/device/brickpro_measures.h */
+static const slab SLAB_BRICKPRO = {
+	.w = BRICKPRO_BODY_W, .top = BRICKPRO_BODY_H / 2.0f, .rt = BRICKPRO_CORNER_TOP, .rb = BRICKPRO_CORNER_BOT,
+	.front = -BRICKPRO_DEPTH / 2.0f, .thin = -BRICKPRO_DEPTH / 2.0f + BRICKPRO_THIN, .back = BRICKPRO_DEPTH / 2.0f,
+	.ledge = BRICKPRO_LEDGE_Z,
+	.glass_w = BRICKPRO_GLASS_W, .glass_h = BRICKPRO_GLASS_H, .glass_x = 0.0f, .glass_z = BRICKPRO_GLASS_Z,
+	.glass_r = 0.6f, .screen_w = BRICKPRO_SCREEN_W, .screen_h = BRICKPRO_SCREEN_H,
+	.arm = BRICKPRO_DPAD_ARM, .pill_h = BRICKPRO_PILL_H, .icon = 1.6f,
+	.grille_x = { -BRICKPRO_GRILLE_X, BRICKPRO_GRILLE_X }, .grille_z = BRICKPRO_GRILLE_Z, .dot_r = 0.4f,
+	.grille_n = 6,
+	.stick_x = BRICKPRO_STICK_X, .stick_z = BRICKPRO_STICK_Z, .stick_well = BRICKPRO_STICK_WELL,
+	.stick_cap = BRICKPRO_STICK_CAP, .stick_ring = BRICKPRO_STICK_RING,
+	.vol_w = BRICKPRO_SIDE_W,
+	.fn_z = BRICKPRO_SWITCH_Z, .fn_l = BRICKPRO_SWITCH_L, .fn_w = 3.0f,
+	.bar_w = BRICKPRO_BAR_W,
+	.key_low = BRICKPRO_KEY_LOW, .key_press = 1.2f,
+	.rib_z = BRICKPRO_RIB_Z, .rib_gap = BRICKPRO_RIB_GAP, .rib_w = BRICKPRO_RIB_W, .rib_n = BRICKPRO_RIB_N,
+	.usb_w = BRICKPRO_USB_W, .usb_rise = 0.6f, .port_w = BRICKPRO_PORT_W, .port_h = BRICKPRO_PORT_H,
 };
 
 /* The G350's six diagonal DMG speaker slots in the curved bottom-right corner */
@@ -1318,7 +1495,7 @@ static void block(const view *v, const float *xz, int n, float ya, float yb,
 	}
 	m = hull(p, 2 * n, pt);
 	shape(v, pt, m, col(v, v->side, 1.0f), col(v, v->line, 1.0f), DS_FRAME);
-	if (v->sq > 0.0f) {
+	if (v->ez > zt) {
 		const float q[4][3] = { { -half, ya, zt }, { half, ya, zt }, { half, yb, zt }, { -half, yb, zt } };
 
 		face_quad(v, q, col(v, top_col(v), 1.0f), col(v, v->line, 1.0f));
@@ -1670,10 +1847,17 @@ static void bk_side_spots(const view *v, spot *spots, int *ns)
 		n = bk_power_pts(v, 1.0f, pt);
 		spots[(*ns)++] = spot_of(v, TD_POWER, pt, n, vis);
 	}
+	if (bk_side_of(v, TD_HOME) == side && v->on[TD_HOME] > 0.0f) {
+		const td_part *pa = &v->part[TD_HOME];
+
+		n = bk_side_rr(v, side, g_slab->vol_w, 2.0f * pa->r, pa->x, pa->z, pt);
+		spots[(*ns)++] = spot_of(v, TD_HOME, pt, n, vis);
+	}
 }
 
 /* The side that shows, its keys on its own plane: the volume keys with
- * their + and -; POWER, and what is drawn by it and never lit, the Brick's
+ * their + and -; HOME, a pill as they are, where the model has it (the
+ * Brick Pro's); POWER, and what is drawn by it and never lit, the Brick's
  * FN slider above it, the R36S's reset hole under it */
 static void bk_side_keys(const view *v)
 {
@@ -1691,6 +1875,13 @@ static void bk_side_keys(const view *v)
 			face_shape(v, pt, n, key_fill(v, i), key_edge(v, i), DS_FRAME);
 			if (thinness(pt, n) >= DS_FRAME) bk_vol_sign(v, i, q);
 		}
+	if (bk_side_of(v, TD_HOME) == side && v->part[TD_HOME].r > 0.0f) {
+		const td_part *pa = &v->part[TD_HOME];
+		const float q = 1.0f - 0.08f * v->press[TD_HOME];
+
+		n = bk_side_rr(v, side, g_slab->vol_w * q, 2.0f * pa->r * q, pa->x, pa->z, pt);
+		face_shape(v, pt, n, key_fill(v, TD_HOME), key_edge(v, TD_HOME), DS_FRAME);
+	}
 	if (bk_side_of(v, TD_POWER) == side) {
 		const td_part *pw = &v->part[TD_POWER];
 		const float l = g_slab->fn_l, w = g_slab->fn_w;
@@ -1929,57 +2120,154 @@ static void slab_draw(view *v, const slab *sl)
 		if (spots[i].ring) ring(v, spots[i].on, spots[i].cx, spots[i].cy, spots[i].rx, spots[i].ry);
 }
 
-/* ---- the TrimUI Smart Pro -------------------------------------------------------- */
+/* ---- the landscape handhelds: the TrimUI Smart Pro and the R36H ------------ */
 
-/* The TrimUI Smart Pro's art (TD_ART_SMARTPRO), its keys where its model has
- * them (src/device/smartpro_model.c), in its millimetres: x right, z up, y
- * deep, from the body's middle. One block, 188 x 80 and 17 deep, its ends
- * rounded: on its front the glass and the picture, the d-pad, A B X Y, the
- * two sticks in their light rings, MENU, SELECT and START, the speaker
- * grilles; on its top edge L and R toward the front with L2 and R2 behind
- * them, POWER, the USB-C port and the volume keys. The sticks are no keys
- * of the launcher's: drawn, never lit. Original art from the published
- * outline (188 x 80 x 17) and the places in TrimUI's manual drawing; no
- * maker's mark (MENU and the d-pad's middle are plain). */
-#define SP_W        188.0f
-#define SP_TOP      40.0f
-#define SP_R        27.0f               /* the ends' corners */
-#define SP_FRONT    -8.5f
-#define SP_BACK     8.5f
-/* The glass and the lit picture in it */
-#define SP_GLASS_W  122.1f
-#define SP_GLASS_H  69.1f
-#define SP_GLASS_Z  0.8f
-#define SP_SCREEN_W 113.3f
-#define SP_SCREEN_H 63.7f
-/* The d-pad's arms, half as wide as they are (7.0); SELECT's and START's
- * marks */
-#define SP_ARM      3.5f
-#define SP_ICON     1.7f
-/* The sticks: a light ring (the mood light), the well in it, the cap */
-static const float SP_STICK_X[2] = { -73.0f, 72.9f };
-#define SP_STICK_Z  -12.2f
-#define SP_RING_OUT 9.6f
-#define SP_RING_IN  8.0f
-#define SP_CAP      4.8f
-/* The speaker grilles, two rows of six dots, and the light between them */
-static const float SP_GRILLE_X[2] = { -56.2f, 56.4f };
-#define SP_GRILLE_Z -35.8f
-#define SP_GRILLE_N 6
-#define SP_DOT_R    0.35f
-/* The keys on the top edge, as bands across its depth: L and R toward the
- * front, L2 and R2 behind them, POWER, the port and the volume keys in the
- * middle; a press takes a top this far down. L2 and R2 are triggers: they
- * reach 2.8 past the back, as TrimUI's six-view product image shows them */
-#define SP_ROW_Y0   -5.4f
-#define SP_ROW_Y1   0.1f
-#define SP_REAR_Y0  2.7f
-#define SP_REAR_Y1  (SP_BACK + 2.8f)
-#define SP_MID_Y0   -3.8f
-#define SP_MID_Y1   1.0f
-#define SP_KEY_PRESS 0.6f
-#define SP_PORT_W   8.8f
-#define SP_PORT_H   2.6f
+/* The landscape handhelds' art (TD_ART_SMARTPRO, TD_ART_R36H): one block,
+ * its four corners rounded, with its keys on the front and on the top edge
+ * and none on its sides or its back. Each one's measures are its own
+ * `land`, below; its keys are where its model has them
+ * (src/device/smartpro_model.c, r36h_model.c), in its millimetres: x right,
+ * z up, y deep, from the body's middle. Original art from the published
+ * outlines and the measured places; no maker's mark.
+ *
+ * The TrimUI Smart Pro: 188 x 80 and 17 deep, its ends rounded: on its
+ * front the glass and the picture, the d-pad, A B X Y, the two sticks in
+ * their light rings, MENU, SELECT and START, the speaker grilles; on its
+ * top edge L and R toward the front with L2 and R2 behind them, POWER, the
+ * USB-C port and the volume keys. Its sticks are no keys of the launcher's:
+ * drawn, never lit. From the published outline (188 x 80 x 17) and the
+ * places in TrimUI's manual drawing (MENU and the d-pad's middle plain).
+ *
+ * The R36H: 151 x 73.7 and 16.6 deep (src/device/r36h_measures.h): on its
+ * front the glass, SELECT and START near-square in the top corners, the
+ * left stick over the d-pad and A B X Y over the right stick, each stick in
+ * the case's light ring; on its top edge the four shoulders side by side,
+ * POWER, the reset key and the volume pills. Its sticks are keys, L3 and
+ * R3, lit and pressed as any. */
+typedef struct {
+	float w, top, r, front, back;      /* the body, its half height, its corners, its depths */
+	/* The glass and the lit picture in it */
+	float glass_w, glass_h, glass_z, glass_r, screen_w, screen_h, screen_r;
+	/* The d-pad's arms, half as wide as they are; SELECT's and START's
+	 * marks (0 none) */
+	float arm, icon;
+	/* SELECT and START near-square, this tall and as wide as their model's
+	 * half widths say (0: round keys) */
+	float selstart_h;
+	/* The sticks: a light ring, the well in it, the cap. Where the model
+	 * has no L3 and R3 they are art at (stick_x, stick_z), never lit; where
+	 * it has, they stand where its keys are, its caps their size */
+	float stick_x[2], stick_z, ring_out, ring_in, cap;
+	/* The speaker grilles, two rows of grille_n dots, and the light between
+	 * them (grille_n 0 none) */
+	float grille_x[2], grille_z, dot_r;
+	int   grille_n;
+	/* The keys on the top edge, as bands across its depth: L and R (row),
+	 * L2 and R2 (rear), POWER and the volume keys (mid); a press takes a
+	 * top this far down */
+	float row_y0, row_y1, rear_y0, rear_y1, mid_y0, mid_y1, key_press;
+	/* The USB-C port on the top edge (w 0 none) */
+	float port_w, port_h;
+	/* A key on the top edge that is no input (the R36H's reset), drawn and
+	 * never lit: its middle and half length (r 0 none) */
+	float reset_x, reset_r;
+	/* The back, where the handheld is turned round: two grip pads, at x
+	 * -pad_x and pad_x and pad_z, pad_w x pad_h with corners pad_r (w 0
+	 * none), and the label plate (w 0 none) */
+	float pad_x, pad_z, pad_w, pad_h, pad_r;
+	float plate_x, plate_z, plate_w, plate_h;
+	/* The bottom edge's openings, where it is tilted to show it: each one's
+	 * kind, its middle along the edge, its length along it and its height
+	 * across the edge's depth, about the depth's middle */
+	const struct land_hole { int kind; float x, w, h; } *holes;
+	int n_holes;
+} land;
+
+/* The kinds of opening on a bottom edge: a USB-C port, a card's slot, the
+ * headphone jack (w its diameter), a speaker grille (w its length, slots in
+ * rows of 2, 3 and 2) */
+enum { LH_USBC, LH_SLOT, LH_JACK, LH_GRILLE };
+
+static const land LAND_SMARTPRO = {
+	.w = 188.0f, .top = 40.0f, .r = 27.0f, .front = -8.5f, .back = 8.5f,
+	.glass_w = 122.1f, .glass_h = 69.1f, .glass_z = 0.8f, .glass_r = 1.0f,
+	.screen_w = 113.3f, .screen_h = 63.7f, .screen_r = 0.4f,
+	/* The d-pad's arms, 7.0 wide */
+	.arm = 3.5f, .icon = 1.7f,
+	.stick_x = { -73.0f, 72.9f }, .stick_z = -12.2f, .ring_out = 9.6f, .ring_in = 8.0f, .cap = 4.8f,
+	.grille_x = { -56.2f, 56.4f }, .grille_z = -35.8f, .dot_r = 0.35f, .grille_n = 6,
+	/* L2 and R2 are triggers: they reach 2.8 past the back, as TrimUI's
+	 * six-view product image shows them */
+	.row_y0 = -5.4f, .row_y1 = 0.1f, .rear_y0 = 2.7f, .rear_y1 = 8.5f + 2.8f,
+	.mid_y0 = -3.8f, .mid_y1 = 1.0f, .key_press = 0.6f,
+	.port_w = 8.8f, .port_h = 2.6f,
+};
+
+/* The R36H's bottom edge, left to right as the front faces you
+ * (src/device/r36h_measures.h): a grille, OTG, TF1-OS, the jack, TF2-GAME,
+ * DC, a grille */
+static const struct land_hole R36H_HOLES[] = {
+	{ LH_GRILLE, -R36H_GRILLE_X, R36H_GRILLE_W, 0.0f },
+	{ LH_USBC,   R36H_OTG_X,     R36H_USBC_W,   R36H_USBC_H },
+	{ LH_SLOT,   R36H_TF1_X,     R36H_TF_W,     R36H_TF_H },
+	{ LH_JACK,   R36H_JACK_X,    R36H_JACK_D,   R36H_JACK_D },
+	{ LH_SLOT,   R36H_TF2_X,     R36H_TF_W,     R36H_TF_H },
+	{ LH_USBC,   R36H_DC_X,      R36H_USBC_W,   R36H_USBC_H },
+	{ LH_GRILLE, R36H_GRILLE_X,  R36H_GRILLE_W, 0.0f },
+};
+
+/* Its measures (src/device/r36h_measures.h): the shoulders side by side
+ * across the same band of the edge's depth, the pills a narrower one, both
+ * about its middle */
+static const land LAND_R36H = {
+	.w = R36H_BODY_W, .top = R36H_BODY_H / 2.0f, .r = R36H_CORNER,
+	.front = -R36H_DEPTH / 2.0f, .back = R36H_DEPTH / 2.0f,
+	.glass_w = R36H_GLASS_W, .glass_h = R36H_GLASS_H, .glass_z = R36H_GLASS_Z, .glass_r = 2.0f,
+	.screen_w = R36H_SCREEN_W, .screen_h = R36H_SCREEN_H, .screen_r = 0.3f,
+	.arm = R36H_DPAD_ARM, .selstart_h = R36H_SELSTART_H,
+	.ring_out = R36H_STICK_WELL, .ring_in = R36H_STICK_WELL - 1.4f,
+	.row_y0 = -R36H_SHOULDER_D / 2.0f, .row_y1 = R36H_SHOULDER_D / 2.0f,
+	.rear_y0 = -R36H_SHOULDER_D / 2.0f, .rear_y1 = R36H_SHOULDER_D / 2.0f,
+	.mid_y0 = -R36H_PILL_D / 2.0f, .mid_y1 = R36H_PILL_D / 2.0f, .key_press = 0.6f,
+	.reset_x = R36H_RESET_X, .reset_r = R36H_RESET_R,
+	.pad_x = R36H_PAD_X, .pad_z = R36H_PAD_Z, .pad_w = R36H_PAD_W, .pad_h = R36H_PAD_H, .pad_r = R36H_PAD_R,
+	.plate_x = R36H_PLATE_X, .plate_z = R36H_PLATE_Z, .plate_w = R36H_PLATE_W, .plate_h = R36H_PLATE_H,
+	.holes = R36H_HOLES, .n_holes = (int)(sizeof R36H_HOLES / sizeof R36H_HOLES[0]),
+};
+
+/* The landscape handheld being drawn (land_draw) */
+static const land *g_land = &LAND_SMARTPRO;
+
+#define SP_W        (g_land->w)
+#define SP_TOP      (g_land->top)
+#define SP_R        (g_land->r)
+#define SP_FRONT    (g_land->front)
+#define SP_BACK     (g_land->back)
+#define SP_GLASS_W  (g_land->glass_w)
+#define SP_GLASS_H  (g_land->glass_h)
+#define SP_GLASS_Z  (g_land->glass_z)
+#define SP_SCREEN_W (g_land->screen_w)
+#define SP_SCREEN_H (g_land->screen_h)
+#define SP_ARM      (g_land->arm)
+#define SP_ICON     (g_land->icon)
+#define SP_STICK_X  (g_land->stick_x)
+#define SP_STICK_Z  (g_land->stick_z)
+#define SP_RING_OUT (g_land->ring_out)
+#define SP_RING_IN  (g_land->ring_in)
+#define SP_CAP      (g_land->cap)
+#define SP_GRILLE_X (g_land->grille_x)
+#define SP_GRILLE_Z (g_land->grille_z)
+#define SP_GRILLE_N (g_land->grille_n)
+#define SP_DOT_R    (g_land->dot_r)
+#define SP_ROW_Y0   (g_land->row_y0)
+#define SP_ROW_Y1   (g_land->row_y1)
+#define SP_REAR_Y0  (g_land->rear_y0)
+#define SP_REAR_Y1  (g_land->rear_y1)
+#define SP_MID_Y0   (g_land->mid_y0)
+#define SP_MID_Y1   (g_land->mid_y1)
+#define SP_KEY_PRESS (g_land->key_press)
+#define SP_PORT_W   (g_land->port_w)
+#define SP_PORT_H   (g_land->port_h)
 
 /* The front's outline in (x, z), counterclockwise from the bottom right, all
  * four corners SP_R. Into `xz`, its count. */
@@ -2009,10 +2297,11 @@ static void sp_front_face(const view *v)
 	SDL_FPoint pt[MAXP];
 	int i, j, n;
 
-	n = front_rr(v, SP_GLASS_W, SP_GLASS_H, 1.0f, 0.0f, SP_FRONT, SP_GLASS_Z, pt);
+	n = front_rr(v, SP_GLASS_W, SP_GLASS_H, g_land->glass_r, 0.0f, SP_FRONT, SP_GLASS_Z, pt);
 	face_shape(v, pt, n, col(v, v->glass, 1.0f), col(v, 0, 0.0f), 0.0f);
-	n = front_rr(v, SP_SCREEN_W, SP_SCREEN_H, 0.4f, 0.0f, SP_FRONT, SP_GLASS_Z, pt);
+	n = front_rr(v, SP_SCREEN_W, SP_SCREEN_H, g_land->screen_r, 0.0f, SP_FRONT, SP_GLASS_Z, pt);
 	face_shape(v, pt, n, col(v, v->screen, 1.0f), col(v, 0, 0.0f), 0.0f);
+	if (SP_GRILLE_N < 2) return;
 	for (i = 0; i < 2; i++)
 		for (j = 0; j < 2 * SP_GRILLE_N; j++) {
 			const float x = SP_GRILLE_X[i] - 3.6f + 7.2f * (float)(j % SP_GRILLE_N) / (SP_GRILLE_N - 1);
@@ -2025,22 +2314,71 @@ static void sp_front_face(const view *v)
 	fill(v->r, pt, n, col(v, v->mark, 1.0f));
 }
 
-/* A stick: its light ring, the well, the cap; or, with `cap_only`, the cap
- * alone, over the keys */
-static void sp_stick(const view *v, float x, bool cap_only)
+/* Stick `i` (0 left, 1 right): its key where the model has the stick's
+ * press (L3, R3), else TD_KEYS and the art's own place */
+static int sp_stick_key(const view *v, int i)
 {
+	const int k = i ? TD_R3 : TD_L3;
+
+	return v->part[k].r > 0.0f ? k : TD_KEYS;
+}
+
+static void sp_stick_at(const view *v, int i, float *x, float *z, float *cap)
+{
+	const int k = sp_stick_key(v, i);
+
+	*x = k < TD_KEYS ? v->part[k].x : SP_STICK_X[i];
+	*z = k < TD_KEYS ? v->part[k].z : SP_STICK_Z;
+	*cap = k < TD_KEYS ? v->part[k].r : SP_CAP;
+}
+
+/* Stick `i`: its light ring, the well, the cap; or, with `cap_only`, the
+ * cap alone, over the keys: a key's, lit and pressed, where it is one */
+static void sp_stick(const view *v, int i, bool cap_only)
+{
+	const int k = sp_stick_key(v, i);
 	SDL_FPoint pt[MAXP];
+	float x, z, cap;
 	int n;
 
+	sp_stick_at(v, i, &x, &z, &cap);
 	if (!cap_only) {
-		n = disc(v, 0, x, SP_FRONT, SP_STICK_Z, SP_RING_OUT, pt);
+		n = disc(v, 0, x, SP_FRONT, z, SP_RING_OUT, pt);
 		face_shape(v, pt, n, col(v, v->mark, 1.0f), col(v, v->line, 1.0f), DS_FRAME);
-		n = disc(v, 0, x, SP_FRONT, SP_STICK_Z, SP_RING_IN, pt);
+		n = disc(v, 0, x, SP_FRONT, z, SP_RING_IN, pt);
 		face_shape(v, pt, n, col(v, v->pocket, 1.0f), col(v, v->line, 1.0f), DS_FRAME);
 		return;
 	}
-	n = disc(v, 0, x, SP_FRONT - 1.0f, SP_STICK_Z, SP_CAP, pt);
-	face_shape(v, pt, n, col(v, v->key, 1.0f), col(v, v->key_line, 1.0f), DS_FRAME);
+	if (k == TD_KEYS) {
+		n = disc(v, 0, x, SP_FRONT - 1.0f, z, cap, pt);
+		face_shape(v, pt, n, col(v, v->key, 1.0f), col(v, v->key_line, 1.0f), DS_FRAME);
+		return;
+	}
+	n = disc(v, 0, x, SP_FRONT - 1.0f, z, cap * (1.0f - 0.08f * v->press[k]), pt);
+	face_shape(v, pt, n, key_fill(v, k), key_edge(v, k), DS_FRAME);
+}
+
+/* SELECT or START near-square (selstart_h), about its place, `press` of
+ * the way to 92%: its points into `p`, their count */
+static int sp_square_pts(const view *v, int k, float press, float y, SDL_FPoint *p)
+{
+	const td_part *pa = &v->part[k];
+	const float q = 1.0f - 0.08f * press;
+	float ab[MAXP * 2];
+	const int n = rrect(2.0f * pa->r * q, g_land->selstart_h * q, 0.8f * q, 0.0f, 4, ab);
+	int i;
+
+	for (i = 0; i < n; i++) p[i] = at(v, pa->x + ab[i * 2], y, pa->z + ab[i * 2 + 1]);
+	return n;
+}
+
+/* A front key's points: SELECT and START near-square where the art says,
+ * every other one round */
+static int sp_key_pts(const view *v, int k, float press, SDL_FPoint *p)
+{
+	if (g_land->selstart_h > 0.0f && (k == TD_SELECT || k == TD_START))
+		return sp_square_pts(v, k, press, SP_FRONT, p);
+	return round_pts(v, k, press, SP_FRONT, p);
 }
 
 /* The round keys on the front */
@@ -2062,10 +2400,20 @@ static void sp_front_spots(const view *v, spot *spots, int *ns)
 		spots[(*ns)++].press = 0.0f;
 	}
 	for (i = 0; i < SP_NROUND; i++)
-		if (v->on[SP_ROUND[i]] > 0.0f) {
-			n = round_pts(v, SP_ROUND[i], 0.0f, SP_FRONT, pt);
+		if (v->on[SP_ROUND[i]] > 0.0f && v->part[SP_ROUND[i]].r > 0.0f) {
+			n = sp_key_pts(v, SP_ROUND[i], 0.0f, pt);
 			spots[(*ns)++] = spot_of(v, SP_ROUND[i], pt, n, vis);
 		}
+	/* The sticks that are keys, about their caps */
+	for (i = 0; i < 2; i++) {
+		const int k = sp_stick_key(v, i);
+		float x, z, cap;
+
+		if (k == TD_KEYS || v->on[k] <= 0.0f) continue;
+		sp_stick_at(v, i, &x, &z, &cap);
+		n = disc(v, 0, x, SP_FRONT - 1.0f, z, cap, pt);
+		spots[(*ns)++] = spot_of(v, k, pt, n, vis);
+	}
 }
 
 /* The front's keys, and the sticks' caps */
@@ -2076,12 +2424,15 @@ static void sp_front_keys(const view *v)
 
 	cross(v, SP_FRONT, SP_ARM);
 	for (i = 0; i < SP_NROUND; i++) {
-		n = round_pts(v, SP_ROUND[i], v->press[SP_ROUND[i]], SP_FRONT, pt);
+		if (v->part[SP_ROUND[i]].r <= 0.0f) continue;
+		n = sp_key_pts(v, SP_ROUND[i], v->press[SP_ROUND[i]], pt);
 		face_shape(v, pt, n, key_fill(v, SP_ROUND[i]), key_edge(v, SP_ROUND[i]), DS_FRAME);
 	}
-	icon(v, TD_SELECT, SP_FRONT, SP_ICON);
-	icon(v, TD_START, SP_FRONT, SP_ICON);
-	for (i = 0; i < 2; i++) sp_stick(v, SP_STICK_X[i], true);
+	if (SP_ICON > 0.0f) {
+		icon(v, TD_SELECT, SP_FRONT, SP_ICON);
+		icon(v, TD_START, SP_FRONT, SP_ICON);
+	}
+	for (i = 0; i < 2; i++) sp_stick(v, i, true);
 }
 
 /* A key's band across the top edge's depth (TD_KEYS: the USB-C port's) */
@@ -2237,7 +2588,7 @@ static void sp_top(const view *v, spot *spots, int *ns)
 		if (n) spots[(*ns)++] = spot_of(v, k, pt, n, vis);
 	}
 	halos(v, spots, first, *ns);
-	if (v->sq > 0.0f) {
+	if (v->sq > 0.0f && SP_PORT_W > 0.0f) {
 		float ab[MAXP * 2];
 		SDL_FPoint p[MAXP];
 		const int m = rrect(SP_PORT_W, SP_PORT_H, SP_PORT_H / 2.0f, 0.0f, 4, ab);
@@ -2257,33 +2608,119 @@ static void sp_top(const view *v, spot *spots, int *ns)
 		sp_top_key(v, pa->x - pa->r, pa->x + pa->r, y0, y1, pa->z - SP_TOP - SP_KEY_PRESS * v->press[k],
 		           key_fill(v, k), key_edge(v, k), pt, room, true);
 	}
+	/* A key that is no input (the R36H's reset), standing as POWER does */
+	if (g_land->reset_r > 0.0f) {
+		const td_part *pw = &v->part[TD_POWER];
+		const float rise = pw->r > 0.0f ? pw->z - SP_TOP : 0.8f;
+
+		sp_top_key(v, g_land->reset_x - g_land->reset_r, g_land->reset_x + g_land->reset_r, SP_MID_Y0,
+		           SP_MID_Y1, rise, col(v, v->key, 1.0f), col(v, v->key_line, 1.0f), pt, room, true);
+	}
 }
 
-/* The Smart Pro as `v` has it, into v->r: the body, its front, the lit
- * keys' halos, the keys, the top edge's keys, the rings over everything */
-static void smartpro_draw(view *v)
+/* The back, where it faces the viewer: the grip pads and the label plate */
+static void sp_back_face(const view *v)
+{
+	SDL_FPoint pt[MAXP];
+	int i, n;
+
+	for (i = 0; g_land->pad_w > 0.0f && i < 2; i++) {
+		n = front_rr(v, g_land->pad_w, g_land->pad_h, g_land->pad_r, i ? g_land->pad_x : -g_land->pad_x,
+		             SP_BACK, g_land->pad_z, pt);
+		face_shape(v, pt, n, col(v, v->key, 1.0f), col(v, v->key_line, 1.0f), DS_FRAME);
+	}
+	if (g_land->plate_w > 0.0f) {
+		n = front_rr(v, g_land->plate_w, g_land->plate_h, 1.0f, g_land->plate_x, SP_BACK, g_land->plate_z, pt);
+		face_shape(v, pt, n, col(v, v->pocket, 1.0f), col(v, v->line, 1.0f), DS_FRAME);
+	}
+}
+
+/* A rounded rect on the bottom face, `w` along the edge and `h` across its
+ * depth, about (x, the depth's middle + dy): its points into `p` */
+static int bottom_rr(const view *v, float x, float dy, float w, float h, SDL_FPoint *p)
+{
+	float ab[MAXP * 2];
+	const float ym = (SP_FRONT + SP_BACK) / 2.0f + dy;
+	const int n = rrect(w, h, h / 2.0f, 0.0f, 4, ab);
+	int i;
+
+	for (i = 0; i < n; i++) p[i] = at(v, x + ab[i * 2], ym + ab[i * 2 + 1], -SP_TOP);
+	return n;
+}
+
+/* The bottom edge's openings, where the tilt shows it */
+static void sp_bottom(const view *v)
+{
+	static const int ROWS[3] = { 2, 3, 2 };
+	SDL_FPoint pt[MAXP];
+	int i, j, k, n;
+
+	for (i = 0; i < g_land->n_holes; i++) {
+		const struct land_hole *h = &g_land->holes[i];
+
+		switch (h->kind) {
+		case LH_USBC:
+		case LH_SLOT:
+			n = bottom_rr(v, h->x, 0.0f, h->w, h->h, pt);
+			face_shape(v, pt, n, col(v, v->glass, 1.0f), col(v, 0, 0.0f), 0.0f);
+			break;
+		case LH_JACK:
+			n = bottom_rr(v, h->x, 0.0f, h->w, h->w, pt);
+			face_shape(v, pt, n, col(v, v->mark, 1.0f), col(v, v->line, 1.0f), DS_FRAME);
+			n = bottom_rr(v, h->x, 0.0f, h->w * 0.6f, h->w * 0.6f, pt);
+			face_shape(v, pt, n, col(v, v->glass, 1.0f), col(v, 0, 0.0f), 0.0f);
+			break;
+		case LH_GRILLE:
+			/* Rows of slots across the edge's depth, each slot a quarter of
+			 * the grille's length */
+			for (j = 0; j < 3; j++)
+				for (k = 0; k < ROWS[j]; k++) {
+					const float slot = h->w / 4.0f, step = h->w / 3.0f;
+					const float x = h->x + ((float)k - (ROWS[j] - 1) / 2.0f) * step;
+
+					n = bottom_rr(v, x, ((float)j - 1.0f) * 3.0f, slot, 1.1f, pt);
+					face_shape(v, pt, n, col(v, v->mark, 1.0f), col(v, 0, 0.0f), 0.0f);
+				}
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+/* A landscape handheld as `v` has it, with `ld`'s measures, into v->r: the
+ * body, its front (or its back, turned round), the lit keys' halos, the
+ * keys, the top edge's keys where the top shows (or the bottom edge's
+ * openings where it is tilted down), the rings over everything */
+static void land_draw(view *v, const land *ld)
 {
 	float out[MAXP];
-	const int n = sp_outline(out);
+	int n, ns = 0, i;
 	spot spots[TD_KEYS + 2];
-	int ns = 0, i;
 
+	g_land = ld;
+	n = sp_outline(out);
 	block(v, out, n, SP_FRONT, SP_BACK, SP_TOP, SP_W / 2.0f - SP_R, true, true);
 	if (v->cp > 0.0f) {
 		sp_front_face(v);
-		for (i = 0; i < 2; i++) sp_stick(v, SP_STICK_X[i], false);
+		for (i = 0; i < 2; i++) sp_stick(v, i, false);
 		sp_front_spots(v, spots, &ns);
 		halos(v, spots, 0, ns);
 		sp_front_keys(v);
+	} else if (v->cp < 0.0f) {
+		sp_back_face(v);
 	}
-	sp_top(v, spots, &ns);
+	/* Tilted down, the bottom edge shows and the top edge's keys are behind
+	 * the body (no lesson tilts so; a drawing of the edge does) */
+	if (v->sq < 0.0f) sp_bottom(v);
+	else sp_top(v, spots, &ns);
 	for (i = 0; i < ns; i++)
 		if (spots[i].ring) ring(v, spots[i].on, spots[i].cx, spots[i].cy, spots[i].rx, spots[i].ry);
 }
 
 /* The handheld as `v` has it, into what `r` draws to: its model's art (the
  * Pixel 2's here, the slab handhelds' (the Brick and the R36S) in slab_draw,
- * the Smart Pro's in smartpro_draw), its keys where its model has them
+ * the Smart Pro's and the R36H's in land_draw), its keys where its model has them
  * (none without a model) */
 static void draw_view(SDL_Renderer *r, view *vp)
 {
@@ -2299,14 +2736,17 @@ static void draw_view(SDL_Renderer *r, view *vp)
 
 	if (!v.m) return;
 	v.r = r;
-	if (v.m->art == TD_ART_BRICK || v.m->art == TD_ART_R36S || v.m->art == TD_ART_G350) {
+	if (v.m->art == TD_ART_BRICK || v.m->art == TD_ART_R36S || v.m->art == TD_ART_R36SPLUS ||
+	    v.m->art == TD_ART_BRICKPRO || v.m->art == TD_ART_G350) {
 		slab_draw(&v, v.m->art == TD_ART_G350 ? &SLAB_G350 :
-		              v.m->art == TD_ART_R36S ? &SLAB_R36S : &SLAB_BRICK);
+			      v.m->art == TD_ART_R36S ? &SLAB_R36S :
+			      v.m->art == TD_ART_R36SPLUS ? &SLAB_R36SPLUS :
+			      v.m->art == TD_ART_BRICKPRO ? &SLAB_BRICKPRO : &SLAB_BRICK);
 		flush(r);
 		return;
 	}
-	if (v.m->art == TD_ART_SMARTPRO) {
-		smartpro_draw(&v);
+	if (v.m->art == TD_ART_SMARTPRO || v.m->art == TD_ART_R36H) {
+		land_draw(&v, v.m->art == TD_ART_R36H ? &LAND_R36H : &LAND_SMARTPRO);
 		flush(r);
 		return;
 	}
@@ -2319,7 +2759,7 @@ static void draw_view(SDL_Renderer *r, view *vp)
 	 * from behind the edge; its ring goes over everything with the others.
 	 * Tilted, they stand on the top face, over the body (shoulders_tilted). */
 	{
-		const bool level = v.sq == 0.0f;
+		const bool level = v.ps == 0.0f;
 
 		for (i = 0; i < 4; i++) {
 			const int k = SHOULDER[i];
@@ -2382,7 +2822,7 @@ static void draw_view(SDL_Renderer *r, view *vp)
 		/* Its outline on the screen: the hull of both */
 		n = hull(p2, 2 * m, pt);
 		shape(&v, pt, n, col(&v, v.side, 1.0f), col(&v, v.line, 1.0f), DS_FRAME);
-		if (v.sq != 0.0f) shoulders_tilted(&v, top, spots, &nspots);
+		if (v.ps != 0.0f) shoulders_tilted(&v, top, spots, &nspots);
 		for (i = 0; i < m; i++) pt[i] = at(&v, ab[i * 2] * 0.985f, BODY_FRONT, ab[i * 2 + 1] * 0.988f);
 		shape(&v, pt, m, col(&v, v.body, 1.0f), col(&v, v.line, 1.0f), DS_FRAME);
 	}
@@ -2443,8 +2883,6 @@ static void draw_view(SDL_Renderer *r, view *vp)
 
 	/* The side that shows, its keys on its own plane */
 	if (fabsf(v.sp) > 0.05f) {
-		const float ss = fabsf(v.sp);
-
 		if (v.sp < 0.0f) {
 			const float qu = 1.0f - 0.08f * v.press[TD_VOLUP], qd = 1.0f - 0.08f * v.press[TD_VOLDN];
 
@@ -2463,7 +2901,6 @@ static void draw_view(SDL_Renderer *r, view *vp)
 			shape(&v, pt, n, col(&v, v.glass, 1.0f), col(&v, 0, 0.0f), 0.0f);
 		} else {
 			const float q = 1.0f - 0.08f * v.press[TD_MENU], qp = 1.0f - 0.08f * v.press[TD_POWER];
-			const SDL_FPoint m = at(&v, SIDE_X, menu->x, menu->z);
 			/* The dots in on-accent on the lit key, as text on accent is, in
 			 * both themes; at rest a soft text on the key (4:1 and more) */
 			const SDL_Color dot = col(&v, ui_mix(v.dot, v.on_accent, v.on[TD_MENU]), 1.0f);
@@ -2475,15 +2912,11 @@ static void draw_view(SDL_Renderer *r, view *vp)
 			}
 			n = side_rr(&v, 1, 2.0f * power->r * qp, 2.3f * qp, 1.1f, -(float)M_PI / 4.0f, power->x, power->z, pt);
 			shape(&v, pt, n, key_fill(&v, TD_POWER), key_edge(&v, TD_POWER), DS_FRAME);
-			n = v.sq == 0.0f ? oval(m.x, m.y, menu->r * q * v.s * ss, menu->r * q * v.s, pt)
-			                 : disc(&v, 1, SIDE_X, menu->x, menu->z, menu->r * q, pt);
+			n = disc(&v, 1, SIDE_X, menu->x, menu->z, menu->r * q, pt);
 			shape(&v, pt, n, key_fill(&v, TD_MENU), key_edge(&v, TD_MENU), DS_FRAME);
 			for (d = -1; d <= 1; d++) {
-				const SDL_FPoint c = at(&v, SIDE_X, menu->x, menu->z + d * MENU_DOT_GAP * q);
-
-				n = v.sq == 0.0f ? oval(c.x, c.y, MENU_DOT_R * q * v.s * ss, MENU_DOT_R * q * v.s, pt)
-				                 : disc(&v, 1, SIDE_X, menu->x, menu->z + d * MENU_DOT_GAP * q, MENU_DOT_R * q, pt);
-				fill(r, pt, n, dot);
+				n = disc(&v, 1, SIDE_X, menu->x, menu->z + d * MENU_DOT_GAP * q, MENU_DOT_R * q, pt);
+				fill(r, pt, n, g_ids ? id_col(TD_ID_DOT + 1 + d) : dot);
 			}
 		}
 	}
@@ -2664,10 +3097,12 @@ void td_keep_free(td_keep *k)
 
 static td_keep g_tour_keep;
 
-/* The tutorial's kept texture, in `m`'s box for it */
+/* The tutorial's kept texture, in `m`'s box for it, moved with the column
+ * as the figure is (tourdev_pose: right by canvas_col_x on a wider canvas,
+ * down by canvas_row_y on a taller one) */
 static td_keep *tour_keep(const td_model *m)
 {
-	g_tour_keep.box = (SDL_Rect){ m->keep_tour.l + (ZYPEROS_SCREEN_W - 1024) / 2, m->keep_tour.t,
+	g_tour_keep.box = (SDL_Rect){ m->keep_tour.l + canvas_col_x(), m->keep_tour.t + canvas_row_y(),
 	                              m->keep_tour.w, m->keep_tour.h };
 	return &g_tour_keep;
 }

@@ -35,12 +35,15 @@ float gg_shape(const float *art, int n, int cutouts)
 	return 1.0f;
 }
 
-gg_geom gg_layout(int left, int top, int w, int h, float shape, int gap, int least)
+gg_geom gg_layout(int left, int top, int w, int h, int rows, float shape, int gap, int least)
 {
-	float chmax = (h - gap) / 2.0f, best = 1e9f, cw, ch;
+	float chmax, best = 1e9f, cw, ch;
 	int pick = 0, c;
 	gg_geom g;
 
+	if (rows < GG_ROWS) rows = GG_ROWS;
+	if (rows > GG_ROWS_MAX) rows = GG_ROWS_MAX;
+	chmax = (float)(h - (rows - 1) * gap) / rows;
 	if (shape <= 0) shape = GG_SHAPE_NONE;
 	for (c = 2; c <= 9; c++) {
 		float off;
@@ -48,14 +51,14 @@ gg_geom gg_layout(int left, int top, int w, int h, float shape, int gap, int lea
 		cw = (float)(w - (c - 1) * gap) / c;
 		ch = fminf(cw / shape, chmax);
 		off = fabsf(logf(cw / ch / shape));
-		if (GG_ROWS * c < least) continue;
+		if (rows * c < least) continue;
 		if (cw / ch <= shape * GG_NEAR) { pick = c; break; }
 		if (off < best) { best = off; pick = c; }
 	}
 	cw = (float)(w - (pick - 1) * gap) / pick;
 	ch = fminf(cw / shape, chmax);
-	g = (gg_geom){ left, top, pick, GG_ROWS, (int)floorf(cw), (int)floorf(ch), gap };
-	g.y = top + (h - (GG_ROWS * g.ch + (GG_ROWS - 1) * gap)) / 2;
+	g = (gg_geom){ left, top, pick, rows, (int)floorf(cw), (int)floorf(ch), gap };
+	g.y = top + (h - (rows * g.ch + (rows - 1) * gap)) / 2;
 	return g;
 }
 
@@ -76,40 +79,47 @@ static int round_row(int row, int nrows)
 }
 
 /* How far round the ends the rows are kept, before the window and after it:
- * GG_AHEAD, and one more round an end the window is at, since only there a
- * press comes round, and its glide in shows a sliver of the row past the
- * page it lands on */
-static void reach(int top, int nrows, int *before, int *after)
+ * a page (`win` rows), and one more round an end the window is at, since
+ * only there a press comes round, and its glide in shows a sliver of the row
+ * past the page it lands on */
+static void reach(int top, int win, int nrows, int *before, int *after)
 {
-	*before = GG_AHEAD + (top <= 0);
-	*after = GG_AHEAD + (top + GG_ROWS >= nrows);
+	*before = win + (top <= 0);
+	*after = win + (top + win >= nrows);
 }
 
-bool gg_row_kept(int row, int top, int nrows)
+static int window_rows(int win)
+{
+	return win < GG_ROWS ? GG_ROWS : win > GG_ROWS_MAX ? GG_ROWS_MAX : win;
+}
+
+bool gg_row_kept(int row, int top, int win, int nrows)
 {
 	int after, before, rb, ra;
 
+	win = window_rows(win);
 	if (nrows <= 0 || row < 0 || row >= nrows) return false;
-	if (row >= top && row < top + GG_ROWS) return true;
-	reach(top, nrows, &rb, &ra);
-	after = round_row(row - (top + GG_ROWS - 1), nrows);
+	if (row >= top && row < top + win) return true;
+	reach(top, win, nrows, &rb, &ra);
+	after = round_row(row - (top + win - 1), nrows);
 	before = round_row(top - row, nrows);
 	return (after >= 1 && after <= ra) || (before >= 1 && before <= rb);
 }
 
-int gg_rows_ahead(int top, int nrows, int *rows, int max)
+int gg_rows_ahead(int top, int win, int nrows, int *rows, int max)
 {
-	int near[2 * (GG_AHEAD + 1)], n = 0, rb, ra;
+	int near[2 * (GG_ROWS_MAX + 1)], n = 0, rb, ra;
 
-	if (nrows <= GG_ROWS || max <= 0) return 0;
-	reach(top, nrows, &rb, &ra);
+	win = window_rows(win);
+	if (nrows <= win || max <= 0) return 0;
+	reach(top, win, nrows, &rb, &ra);
 	/* nearest first, the row under the window before the one over it */
-	for (int d = 1; d <= GG_AHEAD + 1; d++) {
-		int cand[2] = { round_row(top + GG_ROWS - 1 + d, nrows), round_row(top - d, nrows) };
+	for (int d = 1; d <= win + 1; d++) {
+		int cand[2] = { round_row(top + win - 1 + d, nrows), round_row(top - d, nrows) };
 		bool in[2] = { d <= ra, d <= rb };
 
 		for (int k = 0; k < 2; k++) {
-			bool seen = !in[k] || (cand[k] >= top && cand[k] < top + GG_ROWS);
+			bool seen = !in[k] || (cand[k] >= top && cand[k] < top + win);
 
 			for (int j = 0; j < n && !seen; j++) seen = near[j] == cand[k];
 			if (!seen) near[n++] = cand[k];
@@ -164,11 +174,16 @@ gh_geom gh_layout(int n, int left, int top, int w, int h, int gap)
 		if (g.cols < 3) g.cols = 3;
 		g.cw = (w - (g.cols - 1) * gap) / g.cols;
 		g.rows = (n + g.cols - 1) / g.cols;
-		g.win = GH_WIN_FULL;
 	}
 	g.name = g.still >= 256 ? GH_NAME_META : g.still >= 176 ? GH_NAME_SUPPORT : GH_NAME_CHROME;
 	g.box = g.name == GH_NAME_META ? 40 : g.name == GH_NAME_SUPPORT ? 36 : 28;
 	g.ch = g.still + GH_NAME_GAP + g.box;
+	/* The full grid's window: GH_WIN_FULL rows, more where the room holds
+	 * more (a taller canvas's), never fewer */
+	if (k == GH_STEPS) {
+		g.win = (h + gap) / (g.ch + gap);
+		if (g.win < GH_WIN_FULL) g.win = GH_WIN_FULL;
+	}
 	used = g.rows < g.win ? g.rows : g.win;
 	if (k == GH_STEPS) used = g.win;
 	bh = used * g.ch + (used - 1) * gap;

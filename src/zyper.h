@@ -17,10 +17,12 @@
 #include "zypermark.h"   /* ZYPER_TILT_DEG, ZYPER_H, ZYPER_W, ZYPER_CX, ZYPER_CY */
 
 /* The cells' colors; ZY_NONE is no cell. ZY_OUT is the cell round him,
- * ZY_SHINE the light in a big eye. */
+ * ZY_SHINE the light in a big eye. ZY_CAPE and ZY_CAPE_IN are Try It's
+ * cape and its lining, which are the accent the player chose, so they have
+ * no color of their own here: whoever draws them gives it. */
 enum { ZY_NONE, ZY_COAT, ZY_CAP, ZY_PINK, ZY_BEARD, ZY_INK, ZY_TONGUE, ZY_OUT, ZY_SHINE,
-       ZY_COLORS };
-/* Each as 0xRRGGBB (ZY_NONE's is not drawn) */
+       ZY_CAPE, ZY_CAPE_IN, ZY_COLORS };
+/* Each as 0xRRGGBB (ZY_NONE's is not drawn; the cape's are 0) */
 extern const uint32_t zy_rgb[ZY_COLORS];
 
 /* ---- his head -----------------------------------------------------------------
@@ -110,11 +112,12 @@ void zy_outline(uint8_t *c, int w, int h, int stride);
 #define ZY_BODY_ROWS 42
 #define ZY_BODY_CELL 3.2f
 
-enum { ZY_BODY_STAND, ZY_BODY_WALK, ZY_BODY_RUN };
+enum { ZY_BODY_STAND, ZY_BODY_WALK, ZY_BODY_RUN, ZY_BODY_CRAWL };
 
 typedef struct {
 	float    phase;      /* his legs' beat */
-	int      gait;       /* ZY_BODY_STAND, _WALK, _RUN */
+	int      gait;       /* ZY_BODY_STAND, _WALK, _RUN, _CRAWL (lying, his legs
+	                      * paddling) */
 	bool     air;        /* in a jump or a hop */
 	float    jy;         /* ...this many units up */
 	float    jump_t;     /* how far through it, 0 to 1 */
@@ -122,10 +125,47 @@ typedef struct {
 	float    duck;       /* 0 standing, 1 lying */
 	float    pitch;      /* his head: 1 up, -1 down */
 	float    ear, wag, pant;   /* his ear back, his tail's wag, his tongue: 0 to 1 */
+	/* Asleep, waking and flying (Try It's secret, src/stickhero.h). All 0
+	 * is every pose above, cell for cell. */
+	float    sleep;      /* dozing off, 0 to 1: lying, his head going down onto
+	                      * his paws, his tail laid back */
+	bool     curled;     /* asleep, curled up: a round loaf, his tail tucked */
+	bool     shut;       /* his eyes, a dash each */
+	float    breath;     /* asleep: 0 to 1 and back over zyper-sleep */
+	float    bow;        /* waking: the play bow, 0 to 1 */
+	float    yawn;       /* ...his mouth open wide, 0 to 1 */
+	float    reach;      /* ...his hind legs stretched back, 0 to 1 */
+	float    fly;        /* flying: fore legs ahead, hind legs back, 0 to 1 */
+	float    rock;       /* all of him turned, radians, + his nose down */
+	float    cape;       /* his cape, 0 to 1 unfurled */
+	float    cape_fly;   /* ...hanging 0, streaming back 1 */
 } zy_body_pose;
 
-/* His body at `now` (any clock that only goes forward: his breath and his
- * wag), without the cell round him; zy_outline adds it */
+/* His body at `now` (any clock that only goes forward: his breath, his wag
+ * and his cape's ripple), without the cell round him; zy_outline adds it */
 void zy_body(const zy_body_pose *p, uint32_t now, uint8_t cells[ZY_BODY_ROWS][ZY_BODY_COLS]);
+
+/* Asleep, his z's go up from the top of his head toward the way he faces:
+ * the cell they start from, the curled pose's head's top, facing right */
+void zy_body_zee_cell(int *col, int *row);
+
+/* ---- his z's --------------------------------------------------------------------
+ *
+ * Asleep (Try It's secret, and the charging screen): three pixel z's over
+ * his head, z, z and Z, 4, 5 and 6 cells high, the beard's white with the
+ * cell round them, each in a lane of its own, a step up and along from the
+ * last's; each drifts up and fades in and out over **zyper-z**, a third of it
+ * after the last. They are on his own cells, so they are the same art at any
+ * size: Try It's whole body and the charging screen's head. */
+#define ZY_ZEES    3
+#define ZY_ZEE_MAX 8     /* the largest with the cell round it */
+
+/* z `i`'s cells (ZY_BEARD, ZY_OUT round it, ZY_NONE), w x h of them */
+void zy_zee(int i, uint8_t c[ZY_ZEE_MAX][ZY_ZEE_MAX], int *w, int *h);
+/* Where z `i` is `t` ms after they began: its bottom left corner, in whole
+ * cells right of and up from where they start (right is away from his face:
+ * the caller turns it for a face to the left), and how much of it shows, 0
+ * to 1 (they come in over their first 900 ms) */
+float zy_zee_at(int i, uint32_t t, int *dx, int *dy);
 
 #endif

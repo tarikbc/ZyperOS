@@ -64,6 +64,13 @@ static void merge(void)
 	   "the Game Boy's model for the GB");
 	sent(NULL, dev_coreopts_pixel2, "GBC", line, sizeof line);
 	ck(!strstr(line, "mgba_gb_model"), "and not for the Game Boy Color");
+	sent(NULL, dev_coreopts_pixel2, "GBA", line, sizeof line);
+	ck(has(line, "mgba_frameskip=auto") && has(line, "gpsp_frameskip=auto"),
+	   "the GBA's two cores, mGBA and gpSP, each at its automatic frameskip");
+	ck(has(line, "gpsp_rtc_time_source=system"), "and gpSP's cartridge clock the time of day, as mGBA's");
+	sent(NULL, NULL, "GBA", line, sizeof line);
+	ck(has(line, "gpsp_frameskip=auto") && has(line, "gpsp_rtc_time_source=system"),
+	   "gpSP's on every device, the Brick's too");
 	sent(NULL, dev_coreopts_pixel2, "PSP", line, sizeof line);
 	ck(has(line, "ppsspp_frameskip=disabled") && has(line, "ppsspp_auto_frameskip=disabled") &&
 	   has(line, "ppsspp_frame_duplication=disabled"), "the PSP draws every frame (the Pixel 2's)");

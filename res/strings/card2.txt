@@ -1,0 +1,274 @@
+# The second card (src/card2lib.h, DESIGN.md "A second card"): on a handheld
+# with two card slots, the card ZyperOS starts from is the System Card and
+# the other one the Second Card, in every place that names them (game
+# details' Card row, MENU > System > Storage's tabs, the Web Portal's
+# place). GLOSSARY.md has both. In running text they are written lower case
+# ("the second card is out"); Spanish, Portuguese and French write a
+# heading or a row in sentence case.
+
+[card2.system_card]
+note = The card ZyperOS starts from, beside a second card: game details' Card row value, Storage's tab. A name (GLOSSARY.md).
+en = System Card
+zh-Hans = 系统存储卡
+es = Tarjeta del sistema
+pt-BR = Cartão do sistema
+fr = Carte système
+de = Systemkarte
+ja = システムカード
+it = Scheda di sistema
+
+[card2.second_card]
+note = The other card, in the handheld's second slot (TF2 on the R36S): game details' Card row value, Storage's tab, the Web Portal's place. A name (GLOSSARY.md).
+en = Second Card
+zh-Hans = 第二存储卡
+es = Segunda tarjeta
+pt-BR = Segundo cartão
+fr = Deuxième carte
+de = Zweite Karte
+ja = 2枚目のカード
+it = Seconda scheda
+
+# ---- a card the launcher has not seen: the question, once for each card ----
+
+[card2.ask_heading]
+note = The question's heading when a second card the launcher has not seen is in its slot; %s is the slot's name as printed on the handheld ("TF2"). A statement, never a question.
+en = A second card is in %s
+zh-Hans = %s 中有一张第二存储卡
+es = Hay una segunda tarjeta en %s
+pt-BR = Há um segundo cartão em %s
+fr = Une deuxième carte est dans %s
+de = Eine zweite Karte steckt in %s
+ja = %s に2枚目のカードがあります
+it = C'è una seconda scheda in %s
+
+[card2.ask_facts]
+note = The question's first sentence: the card's size ("256 GB"), its format ("exFAT") and how many games are on it (card2.ask_games), joined by a middle dot.
+en = %s · %s · %s.
+zh-Hans = %s · %s · %s。
+es = %s · %s · %s.
+pt-BR = %s · %s · %s.
+fr = %s · %s · %s.
+de = %s · %s · %s.
+ja = %s · %s · %s。
+it = %s · %s · %s.
+
+[card2.ask_games]
+note = The question's count of the games on the second card; %d is how many, %s the folder they are in on the card ("roms"), followed by a slash as a folder is written.
+en.one = %d game in %s/
+en.other = %d games in %s/
+zh-Hans = %2$s/ 中有 %1$d 款游戏
+es.one = %d juego en %s/
+es.other = %d juegos en %s/
+pt-BR.one = %d jogo em %s/
+pt-BR.other = %d jogos em %s/
+fr.one = %d jeu dans %s/
+fr.other = %d jeux dans %s/
+de.one = %d Spiel in %s/
+de.other = %d Spiele in %s/
+ja = %2$s/ に %1$d 本のゲーム
+it.one = %d gioco in %s/
+it.other = %d giochi in %s/
+
+[card2.ask_games_top]
+note = The same count when the games are in system folders at the card's top, with no folder of games around them.
+en.one = %d game
+en.other = %d games
+zh-Hans = %d 款游戏
+es.one = %d juego
+es.other = %d juegos
+pt-BR.one = %d jogo
+pt-BR.other = %d jogos
+fr.one = %d jeu
+fr.other = %d jeux
+de.one = %d Spiel
+de.other = %d Spiele
+ja = %d 本のゲーム
+it.one = %d gioco
+it.other = %d giochi
+
+[card2.ask_add]
+note = The question's second sentence: whether the second card's games join the shelves, beside the system card's.
+en = Add its games to the library?
+zh-Hans = 要将其中的游戏加入游戏库吗？
+es = ¿Agregar sus juegos a la biblioteca?
+pt-BR = Adicionar os jogos dele à biblioteca?
+fr = Ajouter ses jeux à la bibliothèque ?
+de = Ihre Spiele zur Bibliothek hinzufügen?
+ja = このカードのゲームをライブラリに追加しますか？
+it = Aggiungere i suoi giochi alla libreria?
+
+[card2.not_now]
+note = The question's left answer: the card's games do not join now (MENU > System > Storage can add them later). tight
+en = Not Now
+zh-Hans = 暂不
+es = Ahora no
+pt-BR = Agora não
+fr = Pas maintenant
+de = Nicht jetzt
+ja = 今はしない
+it = Non ora
+
+[card2.add]
+note = The question's right answer, where the cursor starts: the second card's games join the shelves. tight
+en = Add Its Games
+zh-Hans = 加入游戏
+es = Agregar juegos
+pt-BR = Adicionar jogos
+fr = Ajouter ses jeux
+de = Spiele hinzufügen
+ja = ゲームを追加
+it = Aggiungi i giochi
+
+# ---- the pop-ups at the top (src/ds/pop.h) ----------------------------------
+
+[card2.pop_joined]
+note = A pop-up after Add Its Games: %d is how many of the second card's games joined the shelves.
+en.one = %d game joined from the second card
+en.other = %d games joined from the second card
+zh-Hans = 已从第二存储卡加入 %d 款游戏
+es.one = Se agregó %d juego de la segunda tarjeta
+es.other = Se agregaron %d juegos de la segunda tarjeta
+pt-BR.one = %d jogo do segundo cartão foi adicionado
+pt-BR.other = %d jogos do segundo cartão foram adicionados
+fr.one = %d jeu de la deuxième carte ajouté
+fr.other = %d jeux de la deuxième carte ajoutés
+de.one = %d Spiel von der zweiten Karte hinzugefügt
+de.other = %d Spiele von der zweiten Karte hinzugefügt
+ja = 2枚目のカードから %d 本のゲームを追加しました
+it.one = %d gioco aggiunto dalla seconda scheda
+it.other = %d giochi aggiunti dalla seconda scheda
+
+[card2.pop_unread]
+note = A further line of the pop-up when a second card's games join ("9 games joined from the second card", "Second card ready", "Second card back"): %d is how many of the folders the listing reads the card cannot read (a damaged card's), %s their names joined by ", " as the card spells them ("gba, megadrive"), three at most.
+en.one = %d folder on it cannot be read: %s
+en.other = %d folders on it cannot be read: %s
+zh-Hans = 其中有 %d 个文件夹无法读取：%s
+es.one = %d carpeta de la tarjeta no se puede leer: %s
+es.other = %d carpetas de la tarjeta no se pueden leer: %s
+pt-BR.one = %d pasta do cartão não pode ser lida: %s
+pt-BR.other = %d pastas do cartão não podem ser lidas: %s
+fr.one = %d dossier de la carte est illisible : %s
+fr.other = %d dossiers de la carte sont illisibles : %s
+de.one = %d Ordner darauf ist nicht lesbar: %s
+de.other = %d Ordner darauf sind nicht lesbar: %s
+ja = 読み込めないフォルダが %d 個あります：%s
+it.one = %d cartella della scheda non si può leggere: %s
+it.other = %d cartelle della scheda non si possono leggere: %s
+
+[card2.pop_unread_some]
+note = card2.pop_unread when more than three folders cannot be read: %d is how many, always more than three (so the plural in each language), %s the first three's names joined by ", ".
+en = %d folders on it cannot be read, %s among them
+zh-Hans = 其中有 %d 个文件夹无法读取，包括 %s
+es = %d carpetas de la tarjeta no se pueden leer, entre ellas %s
+pt-BR = %d pastas do cartão não podem ser lidas, entre elas %s
+fr = %d dossiers de la carte sont illisibles, dont %s
+de = %d Ordner darauf sind nicht lesbar, darunter %s
+ja = 読み込めないフォルダが %d 個あります（%s など）
+it = %d cartelle della scheda non si possono leggere, tra cui %s
+
+[card2.pop_put_in]
+note = The last line of the pop-up for a second card put in while the handheld runs ("9 games joined from the second card", "Second card back", "Not now"), or the pop-up's one line for a card whose games are not used: the slots share their power, and the system card resets when a card touches the second slot. Never said for a card in at the start. "it" is the second card (feminine in es, fr, de, it; masculine cartão in pt-BR); the handheld is "console" in es, pt-BR, fr, it, "Konsole" in de, "本体" in ja, "掌机" in zh-Hans, as hare.txt has them.
+en = Next time, put it in with the handheld off.
+zh-Hans = 下次请在掌机关机时插入。
+es = La próxima vez, ponla con la consola apagada.
+pt-BR = Da próxima vez, coloque-o com o console desligado.
+fr = La prochaine fois, insérez-la avec la console éteinte.
+de = Steck sie nächstes Mal bei ausgeschalteter Konsole ein.
+ja = 次からは本体の電源を切ってから入れてください。
+it = La prossima volta, inseriscila con la console spenta.
+
+[card2.pop_not_now]
+note = A pop-up after Not Now: the second card's games are not on the shelves; MENU > System > Storage (storage.title's word) can add them.
+en = Not now: Storage can add it later
+zh-Hans = 暂不加入：之后可在存储空间中加入
+es = Ahora no: Almacenamiento puede agregarla después
+pt-BR = Agora não: o Armazenamento pode adicioná-lo depois
+fr = Pas maintenant : Stockage peut l'ajouter plus tard
+de = Nicht jetzt: Speicher kann sie später hinzufügen
+ja = 今はしません：あとでストレージから追加できます
+it = Non ora: Archiviazione può aggiungerla dopo
+
+[card2.pop_out]
+note = A pop-up when the second card leaves its slot: its games stay on the shelves, grey.
+en = Second card out
+zh-Hans = 第二存储卡已拔出
+es = Segunda tarjeta fuera
+pt-BR = Segundo cartão fora
+fr = Deuxième carte retirée
+de = Zweite Karte entnommen
+ja = 2枚目のカードが抜かれました
+it = Seconda scheda rimossa
+
+[card2.pop_put_back]
+note = A pop-up when A is pressed on a grey game, one of the second card's while it is out; %s is the slot's name as printed ("TF2").
+en = Put the second card back in %s
+zh-Hans = 请将第二存储卡插回 %s
+es = Vuelve a poner la segunda tarjeta en %s
+pt-BR = Coloque o segundo cartão de volta em %s
+fr = Remettez la deuxième carte dans %s
+de = Steck die zweite Karte wieder in %s
+ja = 2枚目のカードを %s に戻してください
+it = Rimetti la seconda scheda in %s
+
+[card2.pop_back]
+note = A pop-up when a second card whose games are used is in its slot again: its games are on the shelves (no longer grey).
+en = Second card back: its games are in
+zh-Hans = 第二存储卡已插回：其中的游戏已加入
+es = Segunda tarjeta de vuelta: sus juegos están aquí
+pt-BR = Segundo cartão de volta: os jogos dele estão aqui
+fr = Deuxième carte de retour : ses jeux sont là
+de = Zweite Karte zurück: Ihre Spiele sind da
+ja = 2枚目のカードが戻りました：ゲームがあります
+it = Seconda scheda di nuovo dentro: i suoi giochi ci sono
+
+[card2.pop_ready]
+note = A pop-up a moment after the start, when the second card was in its slot: %d is how many of its games joined the shelves.
+en.one = Second card ready: %d game joined
+en.other = Second card ready: %d games joined
+zh-Hans = 第二存储卡已就绪：加入了 %d 款游戏
+es.one = Segunda tarjeta lista: se agregó %d juego
+es.other = Segunda tarjeta lista: se agregaron %d juegos
+pt-BR.one = Segundo cartão pronto: %d jogo adicionado
+pt-BR.other = Segundo cartão pronto: %d jogos adicionados
+fr.one = Deuxième carte prête : %d jeu ajouté
+fr.other = Deuxième carte prête : %d jeux ajoutés
+de.one = Zweite Karte bereit: %d Spiel hinzugefügt
+de.other = Zweite Karte bereit: %d Spiele hinzugefügt
+ja = 2枚目のカードの準備ができました：%d 本のゲームを追加
+it.one = Seconda scheda pronta: %d gioco aggiunto
+it.other = Seconda scheda pronta: %d giochi aggiunti
+
+# ---- a game on the second card -----------------------------------------------
+
+[card2.play_out]
+note = The hint by A on a grey game: one of the second card's while the card is out, which A cannot start. A hint's word (DESIGN.md 11.4).
+en = Play (card out)
+zh-Hans = 开始 (存储卡已拔出)
+es = Jugar (tarjeta fuera)
+pt-BR = Jogar (cartão fora)
+fr = Jouer (carte retirée)
+de = Spielen (Karte fehlt)
+ja = プレイ (カードなし)
+it = Gioca (scheda rimossa)
+
+[card2.card]
+note = The game details' row that says which card the game is on: System Card or Second Card (card2.system_card, card2.second_card), on a handheld with two card slots.
+en = Card
+zh-Hans = 存储卡
+es = Tarjeta
+pt-BR = Cartão
+fr = Carte
+de = Karte
+ja = カード
+it = Scheda
+
+[card2.out]
+note = The Card row's value while the game's card is out of its slot: %s is the card's name ("Second Card").
+en = %s (out)
+zh-Hans = %s (已拔出)
+es = %s (fuera)
+pt-BR = %s (fora)
+fr = %s (retirée)
+de = %s (fehlt)
+ja = %s (未挿入)
+it = %s (fuori)

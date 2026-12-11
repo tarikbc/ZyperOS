@@ -7,6 +7,7 @@
  * draw. The drawing is src/menu_panel.c, which says what each is; the
  * runner and the panel pass are main.c's. */
 #include "app.h"
+#include "ds/tabs.h"
 #include "menu.h"
 #include "menumotion.h"
 #include "panel.h"
@@ -17,21 +18,12 @@
 #include <SDL_ttf.h>
 #include <stdbool.h>
 
-/* MENU's tabs (src/sys_menu.h, DESIGN.md 11.3): the tab on, the one it came
- * from and which way (+1 for R1, -1 for L1), and when on the animation clock,
- * for the move between them; t0 0 is at rest. One for the launcher, as MENU
+/* MENU's tabs (src/sys_menu.h, DESIGN.md 11.3): src/ds/tabs.h's row, its
+ * tab on, the one it came from and its move. One for the launcher, as MENU
  * is one, kept while the handheld is on: MENU opens where it was closed.
  * `g_menu_tabs` is set around MENU's own draw, as g_menu_zyper is, and NULL
  * everywhere else, so the screens it opens draw their own headings. */
-struct menu_tabs {
-	int at, from, dir;
-	unsigned t0;
-	/* how many tabs there are, and the name of each, so the row and the
-	 * turn serve any set of tabs, not MENU's alone */
-	int count;
-	const char *(*name)(int i);
-};
-typedef struct menu_tabs menu_tabs;
+typedef struct ds_tabs menu_tabs;
 
 /* Set around a draw, and NULL or -1 everywhere else: Zyper beside the
  * heading and his moment, MENU's tabs and the row each tab was left on, the

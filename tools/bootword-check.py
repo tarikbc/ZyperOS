@@ -145,8 +145,10 @@ def hexof(c):
 def main():
     fails = []
     sys.path.insert(0, os.path.join(ROOT, "tools"))
-    from handhelds import ids
-    for d in ids():
+    # The splash is an image's (sd/<id>): a handheld another's image carries
+    # starts on that image's
+    from handhelds import images
+    for d in images():
         if not any(device == d for _, _, device in FILES):
             fails.append("%s (config/handhelds) has no row in FILES: give it its splash frames" % d)
     points = letter_points()

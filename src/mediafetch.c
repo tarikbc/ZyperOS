@@ -2,6 +2,7 @@
 /* What the sources offer for one game's Cover and Video page: see
  * src/mediafetch.h. */
 #include "mediafetch.h"
+#include "card2io.h"
 
 #include <dirent.h>
 #include <stdint.h>
@@ -431,13 +432,24 @@ static void ss_done(int r)
 static bool is_mp4_file(const char *path)
 {
 	unsigned char h[8];
-	FILE *f = fopen(path, "rb");
+	FILE *f = card2io_fopen(path, "rb");
 	size_t n;
 
 	if (!f) return false;
 	n = fread(h, 1, sizeof h, f);
 	fclose(f);
 	return n == 8 && !memcmp(h + 4, "ftyp", 4);
+}
+
+/* The video fetched, put in place: renamed, on the card it came onto, or
+ * for the second card's game copied from RAM beside it and renamed over
+ * it (card2io_place) */
+static bool video_in(const char *got, const char *dest)
+{
+	char snap[MF_PATH];
+
+	return mf_media_path(G.roms, G.folder, G.stem, ".mp4.snap", snap, sizeof snap) &&
+	       card2io_place(got, snap, dest);
 }
 
 static void video_done(int r)
@@ -447,11 +459,11 @@ static void video_done(int r)
 	S.video_coming = false;
 	if (r > 0 && is_mp4_file(G.pending) &&
 	    mf_media_path(G.roms, G.folder, G.stem, ".mp4", dest, sizeof dest) &&
-	    rename(G.pending, dest) == 0) {
+	    video_in(G.pending, dest)) {
 		S.video_done = 1;
 		return;
 	}
-	unlink(G.pending);
+	card2io_unlink(G.pending);
 	S.video_done = -1;
 }
 
@@ -559,11 +571,15 @@ bool mf_step(void)
 
 		g_video = false;
 		if (mf_media_path(G.roms, G.folder, G.stem, ".mp4.snap", dest, sizeof dest)) {
-			char media[sizeof G.dir + 16];
+			char media[sizeof G.dir + 16], ram[MF_PATH];
 
 			snprintf(media, sizeof media, "%s/.media", G.dir);
-			mkdir(media, 0777);
-			if (get(G.video_url, dest, MF_VIDEO_S, F_VIDEO, -1)) return true;
+			card2io_mkdir(media, 0777);
+
+			/* curl writes nothing on the second card: the video comes
+			 * to RAM and is copied onto it (video_in) */
+			tmp_path(ram, sizeof ram, "video", -1);
+			if (get(G.video_url, card2io_landing(dest, ram), MF_VIDEO_S, F_VIDEO, -1)) return true;
 		}
 		S.video_coming = false;
 		S.video_done = -1;

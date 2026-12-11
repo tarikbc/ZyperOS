@@ -12,6 +12,8 @@
 #include <SDL.h>
 #include <stdbool.h>
 
+#include "ds/tabs.h"
+
 #define SP_PARTS   8
 #define SP_VALUE   32
 #define SP_CAPTION 256
@@ -20,7 +22,8 @@ typedef enum {
 	SP_ICON_NONE,     /* a game: its name at the row's start */
 	SP_ICON_TEX,      /* a design's still (res/system-icons), 128 square */
 	SP_ICON_ZYPER,    /* Zyper's face: ZyperOS */
-	SP_ICON_SPARK     /* a recommendation */
+	SP_ICON_SPARK,    /* a recommendation */
+	SP_ICON_GLYPH     /* a stroke mark (src/ds/glyph.h), 48 square: Eject */
 } sp_icon;
 
 typedef struct {
@@ -29,6 +32,8 @@ typedef struct {
 	char caption[SP_CAPTION];   /* the line under the list while it is focused */
 	sp_icon icon;
 	SDL_Texture *tex;
+	int glyph;                  /* SP_ICON_GLYPH's ui_glyph */
+	bool ink;                   /* the value in **accent-ink**: a switch that is Off */
 	bool rule_after;            /* the recommendations end under it */
 	int kind, index;            /* the caller's: what A does here */
 } sp_row;
@@ -64,6 +69,20 @@ typedef struct {
 	 * link this file do not): about (cx, cy), `h` tall, his head at `tilt`,
 	 * his shadow under him when `shadow` */
 	void (*zyper)(SDL_Renderer *r, float cx, float cy, float h, float tilt, bool shadow);
+	/* A page with a tab for each card (DESIGN.md 11.32): the tab row in
+	 * place of the heading, heading_right beside R1, everything under it
+	 * SP_TAB_OFF lower, and the list sliding in on a turn, at `tabs_p` of
+	 * the move (ds_tabs_p). NULL: the heading. */
+	const ds_tabs *tabs;
+	float tabs_p;
+	/* A card's tab with nothing to measure (no card, ejected, being read):
+	 * its mark (a ui_glyph) at 96, its line, the line under it, and its
+	 * keys at the foot, in place of the numbers and the list */
+	const char *blank, *blank_sub;
+	int blank_mark;
+	const char *const *foot_keys;
+	const char *const *foot_words;
+	int nfoot;
 } sp_page;
 
 /* Where the list is: the focus fill and the window, gliding to the cursor */
@@ -82,5 +101,9 @@ void sp_draw(SDL_Renderer *r, const sp_page *p, sp_motion *m, unsigned now);
 
 /* True while the fill or the window is still moving, for the redraw clock */
 bool sp_moving(const sp_motion *m, unsigned now);
+
+/* How many lines a row's caption takes under the list, up to 3: the page
+ * draws two at most */
+int sp_caption_lines(const char *text);
 
 #endif

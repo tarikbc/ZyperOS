@@ -26,6 +26,10 @@
 #define DEV_GADGET     "/sys/kernel/config/usb_gadget/brick"
 #define DEV_VBUS_IN    "/sys/class/power_supply/axp2202-usb/online"
 #define DEV_TURNED     false
+/* One program alone writes the board's USB controller (plastron's usbrole,
+ * LINK_GADGET in its defaults): the gadget's binds are asked of it here
+ * (gbind.h), never written */
+#define DEV_LINK_OWNER "/run/usbrole"
 #else
 #define DEV_PART       "/dev/mmcblk0p3"
 #define DEV_PART_STAT  "/sys/class/block/mmcblk0p3/stat"
@@ -44,6 +48,12 @@
  * needs to hold. */
 #ifndef DEV_PORT_HOLD
 #define DEV_PORT_HOLD  NULL
+#endif
+
+/* The USB link's owner's folder (gbind.h), or NULL where this writes the
+ * gadget's UDC file itself */
+#ifndef DEV_LINK_OWNER
+#define DEV_LINK_OWNER NULL
 #endif
 
 /* The joypad's A and B caps and FUNCTION (the launcher's MENU) as its

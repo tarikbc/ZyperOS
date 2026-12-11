@@ -38,28 +38,41 @@ TOOL = ROOT / "build-native" / "shaderdemo"
 # What a build carries where its .shaderdemo says none (mk/payload.sh)
 DEFAULT_PANEL = "1024x768"
 sys.path.insert(0, str(ROOT / "tools"))
-from handhelds import ids  # noqa: E402
+from handhelds import images, panel, rows  # noqa: E402
 
 
 def panel_of(dev):
     """A handheld's panel as the launcher reads it: its profile's, turned"""
-    text = (ROOT / ("src/device/%s_profile.c" % dev)).read_text(encoding="utf-8")
-    m = re.search(r"\.panel_w\s*=\s*(\d+),\s*\.panel_h\s*=\s*(\d+),\s*\.turn\s*=\s*(\d+)", text)
-    if not m:
-        return None
-    w, h, turn = (int(g) for g in m.groups())
-    return "%dx%d" % ((h, w) if turn % 180 else (w, h))
+    size = panel(dev)
+    return "%dx%d" % size if size else None
 
 
 def carried(dev):
-    """The pictures its payload carries (ZYDEV_SHADERDEMO)"""
+    """The pictures its payload carries (ZYDEV_SHADERDEMO), a list"""
     text = (ROOT / ("config/device/%s.mk" % dev)).read_text(encoding="utf-8")
-    m = re.search(r"^ZYDEV_SHADERDEMO\s*=\s*(\S+)", text, re.M)
-    return m.group(1) if m else DEFAULT_PANEL
+    m = re.search(r"^ZYDEV_SHADERDEMO\s*=\s*(.+)$", text, re.M)
+    return m.group(1).split() if m else [DEFAULT_PANEL]
 
 
-# Every panel a handheld has
-PANELS = sorted({panel_of(d) for d in ids() if panel_of(d)}, key=lambda p: [int(n) for n in p.split("x")])
+def runs(image):
+    """The handhelds an image runs: its own, and the ones config/handhelds
+    says it carries (the R36S Plus on the R36S's)"""
+    return [d for d, img in rows() if img == image]
+
+
+def wanted(image):
+    """The panels an image's payload must carry: each handheld it runs, in
+    config/handhelds' order, once"""
+    out = []
+    for d in runs(image):
+        if panel_of(d) and panel_of(d) not in out:
+            out.append(panel_of(d))
+    return out
+
+
+# Every panel a handheld has, its own image's or one that carries it: that
+# payload carries its pictures
+PANELS = sorted({panel_of(d) for d, _ in rows() if panel_of(d)}, key=lambda p: [int(n) for n in p.split("x")])
 
 
 def between(path, start, end):
@@ -115,14 +128,17 @@ def main():
             bad.append("%s changed since res/shaderdemo was made: port it into tools/shaderdemo.c, "
                        "make shaderdemo, look, compare on a Pixel 2 (tools/shaderdemo-device.sh), and record it "
                        "(tools/shaderdemo-check.py --write)" % k)
-    # Every handheld's panel, and its build carrying that panel's pictures
-    for dev in ids():
-        size = panel_of(dev)
-        if not size:
+    # Every handheld's panel, and the build of the image that runs it
+    # carrying that panel's pictures, its own first
+    for dev, _ in rows():
+        if not panel_of(dev):
             bad.append("src/device/%s_profile.c: no .panel_w, .panel_h and .turn to read its panel from" % dev)
-        elif carried(dev) != size:
-            bad.append("%s's panel is %s, but its payload carries res/shaderdemo/%s: set .shaderdemo = \"%s\" in "
-                       "src/device/%s_build.c and run make device-files" % (dev, size, carried(dev), size, dev))
+    for dev in images():
+        want = wanted(dev)
+        if want and carried(dev) != want:
+            bad.append("%s's image runs %s, on panels %s, but its payload carries res/shaderdemo/%s: set "
+                       ".shaderdemo = \"%s\" in src/device/%s_build.c and run make device-files"
+                       % (dev, ", ".join(runs(dev)), " ".join(want), " ".join(carried(dev)), " ".join(want), dev))
     # Every offered filter's pictures
     for panel in PANELS:
         for name, gpu in offered():

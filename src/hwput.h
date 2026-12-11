@@ -33,12 +33,15 @@
  * carrier) answer from memory and never wait on the hardware. */
 
 /* One write. `say` is the line said before it; `text` is written in one
- * write, as is; then `pause_ms` before the next. */
+ * write, as is; then `pause_ms` before the next. `whole`: `path` is a file
+ * of the link's owner (linkowner.h), not a driver's, so `text` goes beside
+ * it and is renamed over it, read whole or not at all. */
 typedef struct {
 	const char *say;
 	const char *path;
 	const char *text;
 	unsigned    pause_ms;
+	bool        whole;
 } hwput_step;
 
 typedef struct {

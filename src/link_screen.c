@@ -3,6 +3,7 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "card2_shelf.h"
 #include "ctl_channel.h"
 #include "platform.h"
 #include "fileio.h"
@@ -981,7 +982,8 @@ bool link_restart_on_core(app *a)
 	if (o < 0) return false;
 	s = &a->sys.systems[o];
 	if (!core_ready(s, LINK_CORE)) return false;
-	snprintf(rom, sizeof rom, "%s/%s/%s", P_ROMS, s->folder, sv->list.items[sv->cursor].file);
+	snprintf(rom, sizeof rom, "%s/%s/%s", game_roms_root(s, &sv->list.items[sv->cursor]),
+	         game_folder(s, &sv->list.items[sv->cursor]), sv->list.items[sv->cursor].file);
 	/* This game's own core from now on (my pick, 2026-11-27): the
 	 * shelf and its other games stay as they are; the game's details page
 	 * steps it back (its Core row) */

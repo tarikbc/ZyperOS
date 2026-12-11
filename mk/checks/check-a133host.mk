@@ -7,7 +7,8 @@ CHECKS += check-a133host
 #| ohci0 as TrimUI's, their 5 V drivevbus, the manager a device port that scans nothing
 #| (`usb_port_type` 0, the role usbrole's alone), the gadget's controller and the manager's ID line
 #| and power as they were; and usbrole in both images, started by init, its defaults the AXP2202's
-#| supply and Type-C state
+#| supply and Type-C state, and the gadget's link it owns told the port is a host before the role
+#| goes to host and a device after, so the port's own 5 V is never a plug
 
 check-a133host:
 	@sh tools/a133host-check.sh

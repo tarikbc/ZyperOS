@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ZyperOS Installer's own words, in the desktop installer's terms ("write", never "flash") and the
+     firmware's (res/strings/GLOSSARY.md). Every language the firmware has: values-de, -es, -fr, -it,
+     -ja, -pt-rBR and -zh-rCN. -->
+<resources>
+    <!-- Home -->
+    <string name="zy_product">Instalador</string>
+    <string name="zy_intro">Pon ZyperOS en una tarjeta microSD desde tu celular. Necesitas un lector de tarjetas USB: la ranura de tarjeta del propio celular no se puede escribir.</string>
+    <string name="zy_credit">ZyperOS Installer para Android, de Jason3x. Basado en EtchDroid.</string>
+
+    <!-- The steps -->
+    <string name="zy_step_handheld">Consola portátil</string>
+    <string name="zy_step_action">Qué hacer</string>
+    <string name="zy_mode_erase">Borrar e instalar</string>
+    <string name="zy_mode_erase_desc">El ZyperOS más reciente en una tarjeta nueva. Se borra todo lo que hay en la tarjeta.</string>
+    <string name="zy_mode_update">Actualizar tarjeta</string>
+    <string name="zy_mode_update_desc">El ZyperOS más reciente en la tarjeta ZyperOS de esta consola. Tus juegos, partidas y ajustes se conservan.</string>
+    <string name="zy_mode_image">Archivo de imagen</string>
+    <string name="zy_mode_image_desc">Una imagen de ZyperOS en este celular (.img o .img.xz). Se borra todo lo que hay en la tarjeta.</string>
+
+    <!-- The R36S's board -->
+    <string name="zy_step_board">Placa</string>
+    <string name="zy_board_hint">¿Qué placa tiene tu %1$s? Su nombre está impreso en la placa, bajo la tapa trasera. Le indica a la tarjeta qué pantalla debe manejar.</string>
+    <string name="zy_board_group_common">Las más comunes</string>
+    <string name="zy_board_group_other">Otras placas</string>
+    <string name="zy_board_group_clone">Placas clon</string>
+    <string name="zy_board_group_panel">Por panel</string>
+    <string name="zy_board_clone_hint">Una placa con un solo chip de RAM arriba a la izquierda, junto al chip Rockchip, es un clon, incluso si dice R36S-V12 (una V12 genuina tiene dos). Los nombres son de dArkOS. Ninguna ha ejecutado ZyperOS todavía.</string>
+    <string name="zy_board_not_sure">No lo sé</string>
+    <string name="zy_board_not_sure_desc">No se escribe nada: la tarjeta maneja el panel %1$s, su valor predeterminado.</string>
+    <string name="zy_board_panel">Panel %1$s</string>
+    <string name="zy_board_clone_tested">dArkOS funciona en ella. Aún no se probó con ZyperOS.</string>
+    <string name="zy_board_clone_untested">Aún no se probó con ZyperOS ni con dArkOS.</string>
+
+    <!-- The write -->
+    <string name="zy_closed_note">Para %1$s hacen falta archivos de GPU y Wi-Fi que ZyperOS no puede incluir. El instalador los obtiene de donde se publican, comprueba cada uno y los pone en la tarjeta junto con ZyperOS.</string>
+    <string name="zy_btn_erase_write">Descargar, borrar y escribir</string>
+    <string name="zy_btn_update">Descargar y actualizar</string>
+    <string name="zy_btn_pick_image">Elegir un archivo de imagen</string>
+    <string name="zy_btn_write_again">Escribirla de nuevo</string>
+    <string name="zy_stage_download">Descargando ZyperOS</string>
+    <string name="zy_stage_check">Comprobando la descarga</string>
+    <string name="zy_stage_read">Leyendo la imagen</string>
+    <string name="zy_stage_closed">Obteniendo los archivos de GPU y Wi-Fi</string>
+    <string name="zy_stage_unpack">Preparando la partición de arranque de la tarjeta</string>
+    <string name="zy_prepared">Listo: %1$s, %2$d MB.</string>
+
+    <!-- What stops a write before it starts: each one writes nothing -->
+    <string name="zy_err_image">No se puede leer esta imagen (%1$s). No se escribió nada.</string>
+    <string name="zy_err_wrong_image">Esta imagen no es ZyperOS para %1$s. No se escribió nada.</string>
+    <string name="zy_err_closed_list">No se puede usar la lista de archivos de GPU y Wi-Fi de la imagen: %1$s. No se escribió nada.</string>
+    <string name="zy_err_closed_get">No se pudo descargar un archivo de GPU o Wi-Fi: %1$s. Revisa la conexión e inténtalo de nuevo. No se escribió nada.</string>
+    <string name="zy_err_closed_wrong">Un archivo de GPU o Wi-Fi no es el que necesita la imagen: %1$s. No se escribió nada.</string>
+    <string name="zy_err_no_room">Los archivos de GPU y Wi-Fi no caben en la partición de arranque de la imagen (%1$s). No se escribió nada.</string>
+    <string name="zy_err_no_overlay">Esta imagen no incluye nada para esa placa (%1$s). Elige otra placa o usa un ZyperOS más reciente. No se escribió nada.</string>
+    <string name="zy_err_older">Esta imagen es anterior a esta consola: no tiene %1$s. Elige un ZyperOS más reciente. No se escribió nada.</string>
+    <string name="zy_err_read_back">La partición de arranque de la imagen no se leyó igual que se escribió (%1$s). No se escribió nada.</string>
+    <string name="zy_err_checksum">No se puede comprobar la descarga: %1$s. Inténtalo de nuevo. No se escribió nada.</string>
+    <string name="zy_err_no_image">La versión más reciente de ZyperOS no tiene una imagen para %1$s.</string>
+    <string name="zy_err_not_an_image">%1$s no es una imagen de tarjeta. Elige un archivo .img o .img.xz.</string>
+    <string name="zy_err_other">Algo salió mal: %1$s. No se escribió nada.</string>
+    <string name="zy_err_update_refused">No se escribió nada. %1$s</string>
+    <string name="zy_err_flash_drive">Este es el Flash Drive de una consola: solo la parte ZYPEROS de su tarjeta. Para instalar o actualizar, pon la tarjeta en un lector de tarjetas. No se escribió nada.</string>
+    <string name="zy_err_busy">Se está escribiendo una tarjeta. Espera a que termine y vuelve a intentarlo.</string>
+
+    <!-- The check and the write -->
+    <string name="zy_update_title">Actualizar tarjeta</string>
+    <string name="zy_update_warning">Solo se escribe la parte propia de ZyperOS en la tarjeta: su inicio, su partición de arranque y su sistema. Tus juegos, partidas y ajustes se conservan. Primero se comprueba la tarjeta, y no se escribe nada si no es la tarjeta ZyperOS de esta consola.</string>
+    <string name="zy_progress_written">%1$s de %2$s escritos, %3$s/s</string>
+    <string name="zy_progress_checked">%1$s de %2$s comprobados, %3$s/s</string>
+    <string name="zy_safe_remove_title">La tarjeta está lista</string>
+    <string name="zy_safe_remove_held">Se escribió y se volvió a leer. La app conserva el lector de tarjetas, así que el celular no toca la tarjeta: desconéctalo y pon la tarjeta en tu consola.</string>
+    <string name="zy_safe_remove_ok">Aceptar</string>
+    <string name="zy_back_to_installer">Volver al instalador</string>
+
+    <!-- About: the app's legal notices -->
+    <string name="zy_about_app">ZyperOS Installer para Android, de Jason3x.</string>
+    <string name="zy_about_copyright">ZyperOS: copyright © 2026 Tarik Caramanico. Esta app está basada en EtchDroid: copyright © Davide Depau y los colaboradores de EtchDroid.</string>
+    <string name="zy_about_license">Esta app es software libre: puedes compartirla y modificarla bajo la GNU General Public License, versión 3. Se le aplican los términos adicionales de ZyperOS en NOTICE, excepto al código de EtchDroid, que sigue bajo la GNU GPL versión 3 únicamente. No incluye ninguna garantía, en la medida que la ley lo permita.</string>
+    <string name="zy_about_marks">ZyperOS, ZyperOS Installer, Zyper y el logotipo de ZyperOS son marcas comerciales (NOTICE, TRADEMARK.md).</string>
+    <string name="zy_about_libraries">También usa libaums, XZ for Java, Android Jetpack y Compose, Material Components, Lottie y Kotlin, cada una con su propia licencia, y la fuente Lexend, con la SIL Open Font License.</string>
+    <string name="zy_about_privacy">La app descarga ZyperOS y los archivos de GPU y Wi-Fi de las consolas, y no envía nada sobre ti ni sobre tu celular.</string>
+    <string name="zy_about_license_button">Licencia</string>
+    <string name="zy_about_notices_button">Avisos de terceros</string>
+    <string name="zy_about_source_button">Código fuente</string>
+</resources>

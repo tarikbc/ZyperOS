@@ -16,7 +16,10 @@
 #     so the role is usbrole's alone; and the gadget's controller (udc) and
 #     the manager's other properties as they were;
 #  4. usbrole in both images, started by init, its defaults the AXP2202's
-#     supply and its Type-C state.
+#     supply and its Type-C state; and the gadget's link, usbrole's too,
+#     told the port is a host before the role goes to host and a device
+#     after it is one again, so the port's own 5 V is never a plug that
+#     binds the gadget.
 set -u
 cd "$(dirname "$0")/.."
 B=plastron/buildroot
@@ -115,6 +118,17 @@ u=$B/board/brick/rootfs-overlay/etc/default/usbrole
 grep -qx 'SUPPLY=axp2202-usb' "$u" 2>/dev/null && grep -qx 'PIN=cc' "$u" && ! grep -q '^ROLE=' "$u" &&
 	ok "usbrole's defaults: the AXP2202's USB supply, its Type-C state the pin, no role for good" ||
 	bad "usbrole's defaults on the Brick's root are not SUPPLY=axp2202-usb, PIN=cc with no ROLE="
+# The link beside the role: told before the port's own 5 V goes out, and after
+# it is a device again (usbrole.c's follow_pin, linkio.h's ul_io_host)
+awk '/^static unsigned follow_pin\(void\)/ { on = 1 } on { print } on && /^}/ { exit }' \
+	$B/package/usbrole/src/usbrole.c > "$T/follow_pin"
+h=$(grep -n 'ul_io_host(&gadget_link, 1)' "$T/follow_pin" | head -n 1 | cut -d: -f1)
+w=$(grep -n 'ur_otg_write(role, want)' "$T/follow_pin" | head -n 1 | cut -d: -f1)
+d=$(grep -n 'ul_io_host(&gadget_link, 0)' "$T/follow_pin" | head -n 1 | cut -d: -f1)
+[ -n "$h" ] && [ -n "$w" ] && [ -n "$d" ] && [ "$h" -lt "$w" ] && [ "$w" -lt "$d" ] &&
+	grep -q '^LINK_GADGET=' "$u" &&
+	ok "the gadget's link stands aside before the port is a host and follows the cable again once it is a device" ||
+	bad "usbrole's follow_pin does not tell the gadget's link (LINK_GADGET) the port is a host before the role write and a device after: the port's own 5 V would be a plug"
 
 echo "a133host: $fails failed"
 [ "$fails" = 0 ]

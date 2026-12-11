@@ -295,6 +295,17 @@ de = der Ordner enthält mehr, als passt
 ja = フォルダの中身が多すぎます
 it = la cartella contiene troppi elementi
 
+[hare.card2_out]
+note = The second card's place on the page while the card is not mounted (pulled out, ejected, or lent to Flash Drive): what opening it says, and why an upload to it is refused. %s is the slot's printed name, TF2
+en = The second card is not in %s.
+zh-Hans = 第二存储卡不在 %s 中。
+es = La segunda tarjeta no está en %s.
+pt-BR = O segundo cartão não está em %s.
+fr = La deuxième carte n'est pas dans %s.
+de = Die zweite Karte steckt nicht in %s.
+ja = 2枚目のカードが %s に入っていません。
+it = La seconda scheda non è in %s.
+
 [hare.closing_reply]
 note = A file refused because the handheld is closing File Transfer
 en = File Transfer is closing on the handheld

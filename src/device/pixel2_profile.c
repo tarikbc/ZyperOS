@@ -73,6 +73,7 @@ const device_profile device_profile_pixel2 = {
 	.link_wifi = true,
 	.link_cable = true,
 	.usb_shared_port = true,
+	.card_slots = 1,          /* one card slot */
 	.screen_colors = true,
 	/* Its four side lights show every part (DESIGN.md 11.27) */
 	.side_lights = LIGHTS_ALL,

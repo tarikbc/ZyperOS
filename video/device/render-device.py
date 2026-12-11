@@ -15,11 +15,13 @@ The handheld is the one of site/devices.json the scene holds, and its picture's
 shape is its model.video_tall there.
 """
 import json
+import math
 import sys
 from pathlib import Path
 
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Vector
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 out = Path(argv[0])
@@ -41,11 +43,24 @@ name, stem, tall = device['name'], device['id'] + '-front', device['model']['vid
 frame = 109 * tall / 1.2
 root = bpy.data.objects[name]
 root.rotation_euler = (0, 0, 0)          # straight on, still
+# The site's camera (site/pixel2.js; DESIGN.md 11.10): in perspective, 3.7
+# times the handheld's longest side from its middle, seeing `frame` mm
+# across the picture's longer side there, so the millimetres a pixel hold at
+# its middle
+bpy.context.view_layer.update()
+corners = [ob.matrix_world @ Vector(c) for ob in root.children_recursive if ob.type == 'MESH' for c in ob.bound_box]
+lo = Vector([min(c[i] for c in corners) for i in range(3)])
+hi = Vector([max(c[i] for c in corners) for i in range(3)])
+middle = (lo + hi) / 2
+eye = 3.7 * max(hi.x - lo.x, hi.z - lo.z)
 camera = scene.camera
-camera.location = (0, -220, 0)
+camera.data.type = 'PERSP'
+camera.data.sensor_fit = 'AUTO'
+camera.data.angle = 2 * math.atan(frame / 2 / eye)
+camera.data.clip_start = eye / 10
+camera.data.clip_end = eye * 3
+camera.location = middle + Vector((0, -eye, 0))
 camera.rotation_euler = (1.5707963, 0, 0)
-camera.data.type = 'ORTHO'
-camera.data.ortho_scale = frame
 scene.render.resolution_x = width
 scene.render.resolution_y = round(width * tall)
 scene.render.resolution_percentage = 100

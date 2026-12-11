@@ -36,11 +36,13 @@ ROLE=host
 #   input, the controller's vbus-supply until test.6, which on the R36S feeds
 #   the DC side and not this port (the device tree,
 #   rk3326-gameconsole-r36s-zyperos.dts, says why), now off as unused;
+#   vcc_wifi, the RK817's LDO9 that zy_board=r36xx names, the R36XX's own
+#   Wi-Fi chip on the port's lines, and LDO_REG9, its name on other boards;
 # - the RK3326's USB2 PHY's OTG port from its GRF registers at this base
 #   (status at +0x120: the ID pin, B-valid, A-valid, the lines; control at
 #   +0x100): whether the board grounds ID, whether the port's own 5 V or a
 #   computer's reaches the PHY, and whether the lines move at a plug.
-FACTS_REGULATORS="vcc_host usb_midu otg_switch"
+FACTS_REGULATORS="vcc_host usb_midu otg_switch vcc_wifi LDO_REG9"
 FACTS_PX30_USB2PHY=0xff2c0000
 
 # And the DWC2 controller's own registers from this base, read only, only

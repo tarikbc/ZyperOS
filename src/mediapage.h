@@ -25,7 +25,9 @@
  * stand on the floor. */
 #define MPG_BOX_W    264        /* Now's box, and the focused tile's */
 #define MPG_BOX_H    DS_TILE_H  /* 232: a tile's height */
-#define MPG_TOP      (DS_HEADER + DS_SECTION)   /* 96: the content's top */
+/* The page is one piece (DESIGN.md 11.34): on a canvas taller than 768 it
+ * goes to the room's middle (canvas_row_y), its keys keeping to the foot */
+#define MPG_TOP      (DS_HEADER + DS_SECTION + canvas_row_y())   /* 96: the content's top */
 #define MPG_HEAD_GAP 16         /* the boxes under the headings' line */
 #define MPG_FLOOR    (MPG_TOP + DS_LINE_META + MPG_HEAD_GAP + MPG_BOX_H)   /* 384: what every picture stands on */
 #define MPG_GAP      DS_TILE_GAP   /* 24: between the boxes */

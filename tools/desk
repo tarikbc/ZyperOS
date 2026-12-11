@@ -3,17 +3,20 @@
 """desk: ZyperOS's launcher in a window, as a handheld, for working on the UI
 without one (docs/building.md, "Work on the UI without a device").
 
-    tools/desk [run] [--device pixel2|brick|r36s|g350] [--zoom N] [--fresh] [--roms DIR]
+    tools/desk [run] [--device ID] [--zoom N] [--fresh] [--roms DIR]
                      [--tour] [--lang CODE] [--no-frame] [--hz N] [--no-build]
 
 builds the host launcher (make native), makes a sample card once in
 build-native/desk/DEVICE/ (the README's demonstration library, a game on each
 of the systems, ZyperOS Test.nes), and opens it in a window as the handheld
-itself, drawn to its measurements around its screen: the Pixel 2's 640x480
-panel (the default), the Brick's 1024x768 or the R36S's 640x480, one panel
-pixel a display pixel, which on a Retina display is about its real size
-(--zoom 2 twice that,
---no-frame the screen alone). Settings made in it stay on that card; --fresh
+itself, drawn to its measurements around its screen: any handheld in
+config/handhelds (the Pixel 2, the default, the Brick, the Smart Pro, the
+R36S) or the host's desktop, at its panel as its profile says it (the Pixel
+2's and the R36S's 640x480, the Brick's 1024x768, the Smart Pro's 1280x720),
+one panel pixel a display pixel, which on a Retina display is about its real
+size (--zoom 2 twice that, --no-frame the screen alone). A handheld whose
+model has no flat drawing yet (td_model.h's flat: the Smart Pro's) shows its
+screen alone. Settings made in it stay on that card; --fresh
 makes a new one.
 --roms DIR shows your own Roms folder (Roms/NES/..., as on a card) instead.
 A new card skips the tutorial; --tour starts in it.
@@ -55,8 +58,9 @@ Simulator: one command, its JSON answer.
                                          pages the library database has read (lib_reads)
     tools/desk zoom N | frame 0|1 | hints 0|1 | help [0|1] | quit
     tools/desk stick l|r X Y             a stick of the handheld's where it has one
-                                         (the R36S's), at X, Y of -1800..1800: as the
-                                         kernel reports it (0 0 lets it go)
+                                         (the R36S's, the Smart Pro's), at X, Y of
+                                         -1800..1800: as the kernel reports it
+                                         (0 0 lets it go)
     tools/desk open GAME [--fresh] [--core NAME]
                                          a game by its path under Roms/ (NES/ZyperOS
                                          Test.nes), as A on it in its shelf opens it
@@ -83,10 +87,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DESK = ROOT / 'build-native/desk'
-DEVICES = ('pixel2', 'brick', 'r36s', 'g350', 'desktop')
+sys.path.insert(0, str(ROOT / 'tools'))
+from handhelds import ids, panel  # noqa: E402
+
+# Every handheld in config/handhelds, and the host's desktop, each at its
+# panel as the launcher reads it (its profile's, turned: Diatom's surface
+# too). A handheld whose profile does not say its panel stops here, so it is
+# never run at another's size.
+DEVICES = tuple(ids()) + ('desktop',)
+PANEL = {d: panel(d) for d in DEVICES}
+for _d, _p in PANEL.items():
+    if not _p:
+        sys.exit(f'desk: src/device/{_d}_profile.c says no .panel_w, .panel_h and .turn to read its panel from')
 CLIENT = ('state', 'press', 'release', 'tap', 'latency', 'shot', 'wait-frames', 'stats',
           'zoom', 'frame', 'bar', 'hints', 'help', 'stick', 'quit')
-PANEL = {'pixel2': (640, 480), 'brick': (1024, 768), 'r36s': (640, 480), 'g350': (640, 480), 'desktop': (1024, 768)}
 CORES = DESK / 'cores'
 # Cores for desk mode, built here for this computer from the source the
 # handheld's own build is from (mk/fetch-vendor.sh names each one's commit):

@@ -40,8 +40,9 @@
 #include "stickpad.h"
 
 /* Where a press comes from: the handheld's own keys, a keyboard or desk
- * mode, a stick */
-enum { IE_SRC_PAD, IE_SRC_KEYS, IE_SRC_STICK_L, IE_SRC_STICK_R };
+ * mode, a stick, and MENU's stand-in (ie_menu_as: R3 or L3 held, from the
+ * pad or a keyboard) */
+enum { IE_SRC_PAD, IE_SRC_KEYS, IE_SRC_STICK_L, IE_SRC_STICK_R, IE_SRC_AS };
 
 /* What the engine says, as it goes */
 typedef struct {
@@ -74,6 +75,15 @@ typedef struct {
 	stickpad  stick[DEV_STICKS];
 	/* The sticks read as they are (ie_sticks_raw): no push is a button */
 	bool      raw;
+	/* MENU's stand-in (src/menubutton.h, ie_menu_as): IN_NONE, IN_R3, IN_L3
+	 * or IN_SELECT; and the clock ie_tick gives, for SELECT's hold */
+	in_button menu_as;
+	uint32_t  now;
+	/* SELECT held as the stand-in: down and waiting to see whose it is,
+	 * a button pressed under it (its chord, no MENU), MENU for this hold,
+	 * and when it went down */
+	bool      sel_wait, sel_chorded, sel_menu;
+	uint32_t  sel_down;
 } inengine;
 
 /* For `p`'s handheld, nothing held */
@@ -105,6 +115,20 @@ int ie_made_of(const device_profile *p, in_button b, in_button out[2]);
 
 /* At each poll's start: a tap of the last one ends */
 void ie_poll_begin(inengine *e, const ie_sink *s);
+
+/* MENU's stand-in, the player's MENU Button (src/menubutton.h): IN_NONE for
+ * the handheld's own key alone; IN_R3 or IN_L3, that stick's press MENU's
+ * too, held as MENU and never its own button; IN_SELECT, SELECT alone held
+ * MB_HOLD_MS MENU (menubutton.h says the rule). Kept by ie_forget, cleared
+ * by ie_init. A change lets go of what the old one held. */
+void ie_menu_as(inengine *e, const ie_sink *s, in_button as);
+/* The clock, in ms, at each poll's start before its events: SELECT's hold
+ * becomes MENU here once held long enough, and its events are stamped with
+ * it (a hold is judged as the launcher reads it, as POWER's is) */
+void ie_tick(inengine *e, const ie_sink *s, uint32_t now_ms);
+/* Until the stand-in's SELECT hold is MENU, at `now_ms`: ms to wait at
+ * most, -1 for no limit */
+int ie_wait(const inengine *e, uint32_t now_ms);
 /* At its end: the chord taken, to carry out, IN_NONE for none */
 in_button ie_due(inengine *e);
 /* Everything held forgotten, no edge said: a flush, whose let-gos are

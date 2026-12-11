@@ -415,7 +415,7 @@ int main(int argc, char **argv)
 	snprintf(path, sizeof path, "%s/udc-class/fake.usb/state", dir);
 	put(path, "configured\n");
 	put(gudc, "\n");
-	gadget_init(&(gadget_cfg){ NULL, uclass, gudc, net, "usb0", "10.42.0.2", true, after_bind, ms });
+	gadget_init(&(gadget_cfg){ NULL, uclass, gudc, net, "usb0", "10.42.0.2", true, after_bind, ms, NULL });
 
 	/* 1. a computer's power: usbrole binds the gadget, nobody answered */
 	put(gudc, "fake.usb\n");
@@ -465,7 +465,7 @@ int main(int argc, char **argv)
 }
 EOF
 if cc -std=gnu11 -Wall -Wextra -Werror -O1 -o $T2/consent $T2/consent.c src/gadget.c src/hwput.c src/klog.c \
-	src/cablefresh.c src/linksteps.c 2>$T2/cc.log; then
+	src/cablefresh.c src/linkowner.c src/linksteps.c 2>$T2/cc.log; then
 	$T2/consent "$PWD/$T2" 2>$T2/run.log || { fails=$((fails + 1)); echo "  (its log: $T2/run.log)"; }
 else
 	bad "src/gadget.c's consent did not build ($T2/cc.log): no gadget_ours?"
@@ -503,8 +503,9 @@ grep -q 'g_want = !g_asked && fed_lets_ask();' src/usblink.c &&
 D=plastron/buildroot/package/usbdrive
 dfn() { awk -v f="$1" 'index($0, f) == 1 { on = 1 } on { print } on && /^}/ { exit }' $D/src/usbdrive.c; }
 dfn 'static bool export_on(void)' | awk '/if \(cfg_aside\(GADGET, &aside\)\) \{/ { a = NR } a && !r && /return false;/ { r = NR }
-	/configs\/c\.1\/mass_storage\.0/ { m = NR } /gadget_bind\(true\);/ { b = NR }
+	/luns_on\(GADGET, / { m = NR } /gadget_bind\(true\)/ { b = NR }
 	END { exit !(a && r && m && b && a < r && r < m && m < b) }' &&
+	grep -q '"%s/configs/c.1/mass_storage.0"' $D/src/luns.c &&
 	dfn 'static void export_off(void)' | grep -q 'if (cfg_back(GADGET, &aside))' &&
 	grep -q '$(@D)/cfgaside.c' $D/usbdrive.mk &&
 	ok "USB Drive offers the drive alone: the other configurations (the Pixel 2's c.2) set aside before it goes in c.1, made again after" ||

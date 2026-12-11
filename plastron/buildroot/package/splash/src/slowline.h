@@ -299,6 +299,17 @@ static inline int slow_px(const slow_set *s, int units)
 	return (int)(((long)units * (long)s->scale_milli + 500) / 1000);
 }
 
+/* A height in units as a row of a panel H pixels tall: the launcher's 4:3
+ * block, 768 units, in the middle of a panel taller than it, as ZyperOS's
+ * canvas lays a screen made as one piece out (its src/canvas.h,
+ * canvas_row_y) and as the frames there are drawn: 90 rows down on the R36S
+ * Plus's 720x720, none on a 4:3 or a 16:9 panel, where the block is the
+ * panel's height */
+static inline int slow_y(const slow_set *s, unsigned H, int units)
+{
+	return ((int)H - slow_px(s, 768)) / 2 + slow_px(s, units);
+}
+
 /*
  * A line as it is drawn: its pictures in order, a template's numbers as
  * their digits' pictures (slow_compose). A line that is no template is its
@@ -774,7 +785,7 @@ static inline void slow_bar_box(const slow_run *r, int *x0, int *y0, int *w, int
 	*h = slow_px(&r->set, SLOW_BAR_H);
 	if (*h < 2) *h = 2;
 	*x0 = (int)r->W / 2 - *w / 2;
-	*y0 = slow_px(&r->set, SLOW_BAR_Y);
+	*y0 = slow_y(&r->set, r->H, SLOW_BAR_Y);
 }
 
 static inline double slow_root(double v)
@@ -889,9 +900,9 @@ static inline void slow_want(const slow_run *r, double t, const char *stage, int
 	id[0] = top && r->set.line[SLOW_TOP].have ? SLOW_TOP : -1;
 	id[1] = step > 0 && r->set.line[step].have ? step : -1;
 	id[2] = help && r->set.line[SLOW_STUCK].have ? SLOW_STUCK : -1;
-	by[0] = slow_px(&r->set, SLOW_TOP_Y);
-	by[1] = slow_px(&r->set, SLOW_LINE_Y);
-	by[2] = slow_px(&r->set, SLOW_HELP_Y);
+	by[0] = slow_y(&r->set, r->H, SLOW_TOP_Y);
+	by[1] = slow_y(&r->set, r->H, SLOW_LINE_Y);
+	by[2] = slow_y(&r->set, r->H, SLOW_HELP_Y);
 	memset(val, 0, sizeof(int) * 6);
 	*bar = SLOW_BAR_NONE;
 	*frac = 0;
@@ -1011,7 +1022,7 @@ static inline int slow_frame(slow_run *r, uint32_t *buf, double t, const char *s
 
 		snprintf(sig, sizeof sig, "%d:%s:%.40s", nlines, nlines ? lines[nlines - 1] + 1 : "", foot);
 		if (!r->tester) {
-			r->tester_y = slow_px(&r->set, SLOW_TESTER_TOP_Y);
+			r->tester_y = slow_y(&r->set, r->H, SLOW_TESTER_TOP_Y);
 			if (r->tester_y < 0) r->tester_y = 0;
 			if (r->tester_y > (int)r->H) r->tester_y = (int)r->H;
 			free(r->under);
@@ -1085,11 +1096,11 @@ static inline int slow_frame(slow_run *r, uint32_t *buf, double t, const char *s
 static inline void slow_copy_stuck(slow_run *r, uint32_t *buf, int *lo, int *hi)
 {
 	const slow_line *l = &r->set.line[SLOW_STUCK];
-	int y0 = slow_px(&r->set, SLOW_COPY_TOP), y1 = slow_px(&r->set, SLOW_COPY_END);
+	int y0 = slow_y(&r->set, r->H, SLOW_COPY_TOP), y1 = slow_y(&r->set, r->H, SLOW_COPY_END);
 
 	if (!r->have || !l->have) return;
 	slow_clear(buf, r->stride, r->W, r->H, r->turned, 0, y0, r->W, (unsigned)(y1 - y0), r->ground);
-	slow_put(l, buf, r->stride, r->W, r->H, r->turned, (int)r->W / 2, slow_px(&r->set, SLOW_LINE_Y),
+	slow_put(l, buf, r->stride, r->W, r->H, r->turned, (int)r->W / 2, slow_y(&r->set, r->H, SLOW_LINE_Y),
 	         r->ground, r->soft, r->dim, 0, 256, NULL, NULL);
 	slow_rows(r, 0, y0, (int)r->W, y1 - y0, lo, hi);
 }

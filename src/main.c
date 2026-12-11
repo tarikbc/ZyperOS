@@ -176,6 +176,9 @@
 #include "lowbatt.h"
 #include "charging.h"
 #include "app.h"
+#include "card2.h"
+#include "card2_shelf.h"
+#include "card2io.h"
 #include "aout_route.h"
 #include "eq.h"         /* eq_share_cut: your PICO-8 quiet while MP4 plays */
 #include "bt_screen.h"
@@ -1224,7 +1227,8 @@ static void game_cover_path(app *a, int o, const game_entry *g, char *cover, siz
 {
 	/* The one lookup the handheld and File Transfer's page share
 	 * (src/esmedia.h, game_media): "" for none */
-	game_media(P_ROMS, a->sys.systems[o].folder, g->file, g->name, ES_COVER, true, cover, cn);
+	game_media(game_roms_root(&a->sys.systems[o], g), game_folder(&a->sys.systems[o], g), g->file, g->name,
+	           ES_COVER, true, cover, cn);
 }
 
 static bool recents_screen_paths(app *a, int o, const game_entry *g, char *frame, size_t fn,
@@ -1257,7 +1261,7 @@ static bool screen_card_paths(app *a, int s, int o, const game_entry *g, char *f
 		shots_png(g, frame, fn);
 		cover[0] = '\0';
 		if (SHOTS_CARD_COVER) {
-			box_art_path(a->sys.systems[o].folder, g->name, cover, cn);
+			box_art_path(P_ROMS, a->sys.systems[o].folder, g->name, cover, cn);
 			if (stat(cover, &sb) != 0 || sb.st_size <= 0) cover[0] = '\0';
 		}
 		return true;
@@ -1406,8 +1410,9 @@ void sort_shelf(app *a, int sys)
 	if (sort_needs_added(v->sort))
 		for (int i = v->nfold; i < v->list.count; i++)
 			if (v->list.items[i].added == LIB_ADDED_UNKNOWN)
-				v->list.items[i].added = lib_added(P_ROMS,
-					a->sys.systems[v->owner ? v->owner[i] : sys].folder,
+				v->list.items[i].added = lib_added(
+					game_roms_root(&a->sys.systems[v->owner ? v->owner[i] : sys], &v->list.items[i]),
+					game_folder(&a->sys.systems[v->owner ? v->owner[i] : sys], &v->list.items[i]),
 					v->list.items[i].file, v->list.items[i].dir);
 	if (v->owner) {
 		const char *tags[CFG_MAX_SYSTEMS];
@@ -2220,13 +2225,13 @@ static const char *persist_base(app *a, int s, const game_entry *g)
 void card_frame_path(app *a, int s, const game_entry *g, char *out, size_t n)
 {
 	snprintf(out, n, "%s/.zyperos/%s/%s.card.bmp",
-	         P_SHARED, a->sys.systems[s].folder, persist_base(a, s, g));
+	         P_SHARED, game_folder(&a->sys.systems[s], g), persist_base(a, s, g));
 }
 
 void preview_path(app *a, int s, const game_entry *g, char *out, size_t n)
 {
 	snprintf(out, n, "%s/.zyperos/%s/%s.%s.bmp",
-	         P_SHARED, a->sys.systems[s].folder, persist_base(a, s, g),
+	         P_SHARED, game_folder(&a->sys.systems[s], g), persist_base(a, s, g),
 	         slot_name(SLOT_AUTO));
 }
 
@@ -2262,7 +2267,7 @@ void slot_state_path(app *a, int s, const game_entry *g, int slot,
                      char *out, size_t n)
 {
 	snprintf(out, n, "%s/.zyperos/%s/%s.%s.state",
-	         P_SHARED, a->sys.systems[s].folder, persist_base(a, s, g),
+	         P_SHARED, game_folder(&a->sys.systems[s], g), persist_base(a, s, g),
 	         slot_name(slot));
 }
 
@@ -2270,7 +2275,7 @@ void slot_preview_path(app *a, int s, const game_entry *g, int slot,
                        char *out, size_t n)
 {
 	snprintf(out, n, "%s/.zyperos/%s/%s.%s.bmp",
-	         P_SHARED, a->sys.systems[s].folder, persist_base(a, s, g),
+	         P_SHARED, game_folder(&a->sys.systems[s], g), persist_base(a, s, g),
 	         slot_name(slot));
 }
 
@@ -2291,7 +2296,7 @@ void quick_bind(app *a, int s, const game_entry *g)
 	snprintf(g_quick.name, sizeof g_quick.name, "%s", sc->name);
 	snprintf(g_quick.file, sizeof g_quick.file, "%s", g->file);
 	snprintf(g_quick.stem, sizeof g_quick.stem, "%s/.zyperos/%s/%s",
-	         P_SHARED, sc->folder, persist_base(a, s, g));
+	         P_SHARED, game_folder(sc, g), persist_base(a, s, g));
 	g_quick.states = ctl_has_states(sc->tag);
 }
 
@@ -2320,12 +2325,14 @@ static bool db_paths_ready(char *dev, size_t ndev, char *lib, size_t nlib,
 	return true;
 }
 
-void persist_dir_ensure(app *a, int s)
+void persist_dir_ensure(app *a, int s, const game_entry *g)
 {
 	char d[LIB_PATH * 2];
 	snprintf(d, sizeof d, "%s/.zyperos", P_SHARED);
 	mkdir(d, 0755);
-	snprintf(d, sizeof d, "%s/.zyperos/%s", P_SHARED, a->sys.systems[s].folder);
+	/* The folder the game is in: its states keep today's key, whichever
+	 * card it is on (DESIGN.md "A second card") */
+	snprintf(d, sizeof d, "%s/.zyperos/%s", P_SHARED, game_folder(&a->sys.systems[s], g));
 	mkdir(d, 0755);
 }
 
@@ -2371,29 +2378,30 @@ sysview *owner_view(app *a)
  * of the format string only have to drift once for it to ask about one file
  * and draw another. The File Transfer page's rows ask the same one
  * (game_media_own, src/esmedia.h). */
-void box_art_path(const char *folder, const char *name, char *out, size_t n)
+void box_art_path(const char *roms, const char *folder, const char *name, char *out, size_t n)
 {
-	game_media_own(P_ROMS, folder, name, ES_COVER, out, n);
+	game_media_own(roms, folder, name, ES_COVER, out, n);
 }
 
 /* Whether it is there. An empty file is not art - the rule the info screen
  * already used, now the rule for everyone. */
-bool has_box_art(const char *folder, const char *name)
+bool has_box_art(const char *roms, const char *folder, const char *name)
 {
 	char p[LIB_PATH * 3];
 	struct stat st;
 
-	box_art_path(folder, name, p, sizeof p);
-	return stat(p, &st) == 0 && st.st_size > 0;
+	box_art_path(roms, folder, name, p, sizeof p);
+	/* on the second card a link is no art (src/card2io.h) */
+	return card2io_stat(p, &st) == 0 && !S_ISLNK(st.st_mode) && st.st_size > 0;
 }
 
 /* EmulationStation's picture for a game with no box art of its own
  * (src/esmedia.h), as the cover worker's second file: the key is the game's
  * folder, file and name, a tab between, found on the worker (TEXLOAD_LATE),
  * where the folder's gamelist.xml may be read the first time */
-static void es_cover_key(const char *folder, const game_entry *g, char *out, size_t n)
+static void es_cover_key(const char *roms, const char *folder, const game_entry *g, char *out, size_t n)
 {
-	snprintf(out, n, "%s%s\t%s\t%s", TEXLOAD_LATE, folder, g->file, g->name);
+	snprintf(out, n, "%s%s\t%s\t%s\t%s", TEXLOAD_LATE, roms, folder, g->file, g->name);
 }
 
 /* The folder a computer's file names (--meta, --titles: systems.cfg's, as
@@ -2449,15 +2457,18 @@ bool es_art_video(const char *dir, const char *file, const char *stem)
 
 static bool es_cover_late(const char *key, char *path, size_t n)
 {
-	char k[LIB_PATH * 3], *file, *name;
+	char k[LIB_PATH * 4], *folder, *file, *name;
 
 	snprintf(k, sizeof k, "%s", key);
-	if (!(file = strchr(k, '\t')) || !(name = strchr(file + 1, '\t'))) return false;
+	if (!(folder = strchr(k, '\t')) || !(file = strchr(folder + 1, '\t')) ||
+	    !(name = strchr(file + 1, '\t')))
+		return false;
+	*folder++ = '\0';
 	*file++ = '\0';
 	*name++ = '\0';
 	/* and a PICO-8 game's own cart, after the others (src/cartlabel.h) */
-	return es_media(P_ROMS, k, file, name, ES_COVER, true, path, n) ||
-	       game_media_cart(P_ROMS, k, file, path, n);
+	return es_media(k, folder, file, name, ES_COVER, true, path, n) ||
+	       game_media_cart(k, folder, file, path, n);
 }
 
 /* Whether game `i`'s slot on a shelf wants a card: it has none, or it holds a
@@ -2597,10 +2608,13 @@ SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 
 		char es[LIB_PATH * 3];
 
-		box_art_path(a->sys.systems[o].folder, v->list.items[i].name,
+		/* On the game's own card (src/card2_shelf.h) */
+		box_art_path(game_roms_root(&a->sys.systems[o], &v->list.items[i]),
+		             game_folder(&a->sys.systems[o], &v->list.items[i]), v->list.items[i].name,
 		             art, sizeof art);
 		/* and EmulationStation's, for a game with none of its own */
-		es_cover_key(a->sys.systems[o].folder, &v->list.items[i], es, sizeof es);
+		es_cover_key(game_roms_root(&a->sys.systems[o], &v->list.items[i]),
+		             game_folder(&a->sys.systems[o], &v->list.items[i]), &v->list.items[i], es, sizeof es);
 		/* Hand it to the worker and draw what the slot holds this frame:
 		 * nothing, or the card of the theme that was until its replacement
 		 * lands (theme_changed). Asking is cheap and ignores a card already
@@ -2679,6 +2693,10 @@ void shelf_put(void *ctx, texload_got *g)
 		SDL_DestroyTexture(v->tex[i]);
 		v->tex[i] = NULL;
 	}
+	/* A second card's game while its card is out: its picture grey
+	 * (DESIGN.md "A second card") */
+	if (surf && !is_mp4(&a->sys.systems[s]) && card2_shelf_grey(&v->list.items[i]))
+		card2_grey_surface(surf);
 	if (surf && g->card) {
 		/* The generated card, drawn on the worker: only its texture is
 		 * made here, marked with its theme as one made here would be. */
@@ -2763,7 +2781,7 @@ void evict_far(sysview *v, int keep)
  * of the rows ahead; they are asked for again once the grid is drawn. */
 void evict_grid(sysview *v, int cols, bool in_sight)
 {
-	int nrows, top, drawn;
+	int nrows, top, drawn, win = gg_rows(&v->gm);
 
 	if (cols <= 0 || !v->tex) return;
 	nrows = (v->list.count + cols - 1) / cols;
@@ -2771,8 +2789,8 @@ void evict_grid(sysview *v, int cols, bool in_sight)
 	drawn = (int)floorf(v->gm.top_drawn);
 	for (int i = 0; i < v->list.count; i++) {
 		int row = i / cols;
-		bool keep = in_sight ? row >= top && row < top + GG_ROWS
-		                     : gg_row_kept(row, top, nrows) || (row >= drawn && row <= drawn + GG_ROWS);
+		bool keep = in_sight ? row >= top && row < top + win
+		                     : gg_row_kept(row, top, win, nrows) || (row >= drawn && row <= drawn + win);
 
 		if (!v->tex[i] || keep)
 			continue;
@@ -2951,11 +2969,16 @@ void mp4_show_only(sysview *v, ml_kind kind)
 
 void free_all_textures(app *a)
 {
+	free_shelf_textures(a);
+	home_free(&a->home);
+}
+
+void free_shelf_textures(app *a)
+{
 	/* Anything in flight was asked for against the shelf as it was. */
 	texload_bump();
 	if (g_panel_tex) { SDL_DestroyTexture(g_panel_tex); g_panel_tex = NULL; }
 	zyper_textures_free();
-	home_free(&a->home);
 	/* Now Playing's cover is a texture of this renderer too, and the fallback
 	 * that runs a game (launch) destroys the renderer after this: left,
 	 * g_np.tex would dangle, and np_cover, which sees it made, would draw it.
@@ -3832,6 +3855,8 @@ static void usb_auto_load(void)
 		usblink_skip_ask();
 		fprintf(stderr, "usb: back from USB Drive: not asked again for this plug\n");
 	}
+	/* The second card, if a usbdrive that did not end left it held */
+	usb_drive_start();
 	/* The brightness set on Flash Drive's page (usbdrive), kept as if set
 	 * here: the same rungs, saved as the launcher saves its own */
 	{
@@ -3891,16 +3916,18 @@ void usb_offer_count(void)
 	if (n != was) db_set_int(db_dev(), "usb_accessory_answers", (int)n);
 }
 
-const char *const BATT_IDS[BATT_MODES] = { "bars", "percentage", "time" };
-int g_batt_mode;
+const char *const BATT_IDS[BATT_MODES] = { "bars", "percentage", "time", "both" };
+int g_batt_mode = BATT_PCT;
 
 static void batt_icon_load(void)
 {
 	char v[16];
 	int k;
 
-	db_get_str(db_dev(), "battery_icon", v, sizeof v, "bars");
-	g_batt_mode = BATT_BARS;
+	/* Percentage, the charge in the cell, where nothing was saved (src/db.c
+	 * seeds it on a new card; a card's saved choice stays as it is) */
+	db_get_str(db_dev(), "battery_icon", v, sizeof v, BATT_IDS[BATT_PCT]);
+	g_batt_mode = BATT_PCT;
 	for (k = 0; k < BATT_MODES; k++)
 		if (!strcmp(v, BATT_IDS[k])) g_batt_mode = k;
 }
@@ -3912,7 +3939,14 @@ static void batt_icon_load(void)
  * taken at all: then the clock is --status's or none, since a shot that
  * showed the host's would change from one minute to the next, and shots are
  * compared byte for byte (check-flip). */
-shot_status shot_st = { .minutes = -1, .h24 = -1, .eta = -1, .calc = -1, .icon = -1 };
+shot_status shot_st = SHOT_STATUS_NONE;
+/* --status-from SPEC: the corner a glide starts from, as --status's words;
+ * set (.set) only with it. --glide-at MS: the moment of that glide the shot
+ * is, from the change (0, the start); -1 for a shot of one state at rest.
+ * shot_glide_prime: the frame drawn from the start's state first. */
+shot_status shot_from = SHOT_STATUS_NONE;
+int shot_glide_at = -1;
+bool shot_glide_prime;
 
 /* Where the corner (its clock's text box and its marks), the clock alone, the
  * last panel and the games title's capitals were drawn this frame, for a
@@ -4002,13 +4036,12 @@ static bool charge_held(void)
 	return held;
 }
 
-/* What MENU > Battery Icon > Time Left writes in the corner: the kind of it
- * (src/battery_eta.h's batt_corner_kind), the minutes when it is a time, and
- * how long the dots have been going, for the animation's tick. */
+/* What MENU > Battery Icon > Time Left and Both write in the corner: the
+ * kind of it (src/battery_eta.h's batt_corner_kind) and the minutes when it
+ * is a time. */
 typedef struct {
 	corner_kind kind;
 	int         minutes;
-	unsigned    calc_ms;
 } corner_view;
 
 /* The gauge's files, read every 2 s (plat_charge_read: the charging screen's
@@ -4020,11 +4053,11 @@ typedef struct {
  * read, blended into the falls' as that earns trust (battery_minutes_left).
  * A gauge with no current file (a simulator's, or a driver's with none)
  * gives the gauge's half nothing, and the falls carry on alone; on the cable
- * it gives the percentage, since nothing can ever come. */
+ * it gives no time, since none can ever come. */
 static corner_view corner_view_now(const status_marks *m)
 {
-	static unsigned at, cable_since, calc_since;
-	static bool primed, was, ok, calcing;
+	static unsigned at, cable_since;
+	static bool primed, was, ok;
 	static ch_reading r;
 	static ch_eta eta;
 	unsigned now = plat_now_ms();
@@ -4039,10 +4072,9 @@ static corner_view corner_view_now(const status_marks *m)
 		in.expect = shot_st.calc >= 0;
 		v.kind = m->batt < 0 ? CORNER_PCT : batt_corner_kind(&in);
 		v.minutes = in.minutes;
-		v.calc_ms = 0;
 		return v;
 	}
-	if (m->batt < 0) return (corner_view){ CORNER_PCT, -1, 0 };
+	if (m->batt < 0) return (corner_view){ CORNER_PCT, -1 };
 	if (!primed || m->charging != was) {
 		/* The cable came or went: what was learned of the other is over */
 		was = m->charging;
@@ -4068,8 +4100,9 @@ static corner_view corner_view_now(const status_marks *m)
 			in.held = r.held;
 			in.minutes = batt_eta_blend(quick > 0 ? quick : -1, slow > 0 ? slow : -1,
 			                            batt_ramp(now - eta.first_at, CH_SETTLE_MS, CH_SETTLE_MS));
-			/* Dots for the first CH_SETTLE_MS when a current can be read
-			 * and none is going in yet; the percentage when none can be */
+			/* A time on its way for the first CH_SETTLE_MS when a
+			 * current can be read and none is going in yet; none to come
+			 * when none can be read */
 			in.expect = r.ma_known && now - cable_since < CH_SETTLE_MS;
 		}
 	} else {
@@ -4081,22 +4114,15 @@ static corner_view corner_view_now(const status_marks *m)
 	}
 	v.kind = batt_corner_kind(&in);
 	v.minutes = in.minutes;
-	if (v.kind != CORNER_CALC) calcing = false;
-	else if (!calcing) { calcing = true; calc_since = now; }
-	v.calc_ms = calcing ? now - calc_since : 0;
 	return v;
 }
 
-/* "45 min", "3 h", "3 h 20 min": to the minute under 10, to 5 under 10
- * hours and to the hour after (batt_eta_round), so a number changes when it
- * means something */
+/* "45m", "3h", "2h 15m" (2026-12-11: short, beside the battery's cell):
+ * to the minute under 10, to 5 under 10 hours and to the hour after
+ * (batt_eta_round), so a number changes when it means something */
 static void corner_time_text(int minutes, char *out, size_t n)
 {
-	int r = batt_eta_round(minutes);
-
-	if (r < 60)            snprintf(out, n, T(S_CORNER_TIME_MIN), r);
-	else if (r % 60 == 0)  snprintf(out, n, T(S_CORNER_TIME_H), r / 60);
-	else                   snprintf(out, n, T(S_CORNER_TIME_H_MIN), r / 60, r % 60);
+	batt_eta_text(minutes, T(S_CORNER_LEFT_M), T(S_CORNER_LEFT_H), T(S_CORNER_LEFT_H_M), out, n);
 }
 
 /* System Update's page is up: the corner's update mark stays off there */
@@ -4125,6 +4151,9 @@ static void status_gather(status_marks *m, bool moving)
 	m->bt = plat_has_bluetooth() && aout_bt_sink()[0];
 	m->phones = plat_headphones_present();
 	m->muted = plat_muted();
+	/* The second card read, checked or listed: its card pulses (the
+	 * calculating dots' steps, draw_topbar asking for them) */
+	m->card2 = card2_shelf_busy();
 	m->batt = battery_now(&pct, &chg) ? pct : -1;
 	m->charging = chg;
 	m->held = chg && charge_held();
@@ -4199,45 +4228,45 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 {
 	topbar t = { .theme = theme, .soft = soft };
 	struct timespec ts;
-	char clk[16], pct[24] = "";
+	char clk[16], left[24] = "";
 	unsigned wait;
 
 	/* One reading of the clock for what it says and when it next changes */
 	clock_gettime(CLOCK_REALTIME, &ts);
 	status_gather(&t.marks, moving);
 	wait = status_blink(&t.marks);
-	/* MENU > Battery Icon > Percentage: "82%". Time Left writes "3 h 20 min"
-	 * when it has one, else the same number, and asks for a frame every
-	 * minute while it does, as the clock does, so the time counts down. */
-	if (g_batt_mode != BATT_BARS && t.marks.batt >= 0) {
-		corner_view cv = g_batt_mode == BATT_TIME ? corner_view_now(&t.marks)
-		                                          : (corner_view){ CORNER_PCT, -1, 0 };
+	/* MENU > Battery Icon > Percentage or Both: the charge in the cell
+	 * (src/topbar.c draws it); it changes as the marks do, once a percent */
+	t.num = g_batt_mode == BATT_PCT || g_batt_mode == BATT_BOTH;
+	/* Time Left or Both: "2h 15m" left of the battery when there is a time,
+	 * the time to full on the cable, and a frame every minute while it
+	 * shows, as the clock asks, so it counts down; "On hold" at the Charge
+	 * Limit and "Charged" when full. Nothing until a time comes, or where
+	 * none can (2026-12-11): the battery alone says the rest. */
+	if ((g_batt_mode == BATT_TIME || g_batt_mode == BATT_BOTH) && t.marks.batt >= 0) {
+		corner_view cv = corner_view_now(&t.marks);
 
 		if (cv.kind == CORNER_TIME) {
 			unsigned minute = 60000;
 
-			corner_time_text(cv.minutes, pct, sizeof pct);
+			corner_time_text(cv.minutes, left, sizeof left);
 			redraw_at(plat_now_ms() + minute);
 			if (minute < wait) wait = minute;
 		} else if (cv.kind == CORNER_HELD) {
-			snprintf(pct, sizeof pct, "%s", T(S_CORNER_HELD));
+			snprintf(left, sizeof left, "%s", T(S_CORNER_HELD));
 		} else if (cv.kind == CORNER_FULL) {
-			snprintf(pct, sizeof pct, "%s", T(S_CORNER_FULL));
-		} else if (cv.kind == CORNER_CALC) {
-			/* Three dots filling in turn where the time will go: a frame
-			 * every CORNER_DOT_MS for the first minute of it, then only as
-			 * the launcher draws anyway, so a gauge that never answers
-			 * does not keep the screen awake */
-			t.marks.calc = true;
-			t.marks.calc_step = shot_st.set ? shot_st.calc : batt_corner_dots(plat_now_ms());
-			if (!shot_st.set && cv.calc_ms < 60000u) {
-				redraw_at(plat_now_ms() + CORNER_DOT_MS);
-				if (CORNER_DOT_MS < wait) wait = CORNER_DOT_MS;
-			}
-		} else {
-			snprintf(pct, sizeof pct, "%d%%", t.marks.batt > 100 ? 100 : t.marks.batt);
+			snprintf(left, sizeof left, "%s", T(S_CORNER_FULL));
 		}
-		t.batt = pct;
+		if (left[0]) t.batt = left;
+	}
+	if (t.marks.card2 && !shot_st.set) {
+		unsigned next;
+
+		t.marks.card2_step = card2_shelf_pulse(plat_now_ms(), &next);
+		if (next) {
+			redraw_at(next);
+			if (next - plat_now_ms() < wait) wait = next - plat_now_ms();
+		}
 	}
 	if (status_clock(ts.tv_sec, clk, sizeof clk)) {
 		/* The next minute. The shelf's one-second heartbeat redraws it
@@ -4249,7 +4278,21 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 		redraw_at(plat_now_ms() + left);
 		if (left < wait) wait = left;
 	}
+	/* The corner's glide on the launcher's clock; a shot is one state at
+	 * rest, or a moment of one glide (--status-from, --glide-at) */
+	if (shot_st.shot) {
+		t.still = shot_glide_at < 0 || shot_glide_prime;
+		t.start = 0;
+		t.now = shot_glide_at < 0 || shot_glide_prime ? 0 : (uint32_t)shot_glide_at;
+	} else {
+		t.start = t.now = plat_now_ms();
+	}
 	topbar_draw(r, &t, &g_topbar);
+	/* Every frame while it glides, as any motion asks */
+	if (!shot_st.shot && g_topbar.glide_wait == 0) {
+		redraw_at(plat_now_ms());
+		wait = 0;
+	}
 	g_corner_box = g_topbar.marks;
 	g_clock_box = g_topbar.clock;
 	g_marks_w = g_topbar.marks_w;
@@ -4496,7 +4539,7 @@ void snap_draw(app *a, mm_pose pose)
 	g_menu_zyper = s->zyper ? &s->zy : NULL;
 	g_menu_zyper_at = anim_now() + s->zy_ahead;
 	/* the tab row as it was, at rest, with the names of its own set */
-	rest = (menu_tabs){ s->tab, s->tab, 0, 0, s->tab_count, s->tab_name };
+	rest = (menu_tabs){ s->tab, s->tab, 0, 0, s->tab_count, s->tab_name, false };
 	g_menu_tabs = s->tab >= 0 && s->tab_name ? &rest : NULL;
 	{
 		void (*mark)(app *, const menu_row *, int, int, float) = g_row_mark;
@@ -5155,7 +5198,7 @@ static void lastboot_watch(void)
 		}
 		g_lb_state = 1;
 	}
-	if (g_lb_state != 1 || g_heatpop.on || g_songpop.on) return;
+	if (g_lb_state != 1 || g_heatpop.on || g_songpop.on || g_libpop.on) return;
 	heatpop_show(plat_now_ms());
 	lastboot_bubble(&g_lb_say);
 	lastboot_code(&g_lb_say, code, sizeof code);
@@ -5170,7 +5213,7 @@ static void up_news_watch(void)
 {
 	unsigned now = plat_now_ms();
 
-	if (!g_up_news[0][0] || g_heatpop.on || g_songpop.on) return;
+	if (!g_up_news[0][0] || g_heatpop.on || g_songpop.on || g_libpop.on) return;
 	heatpop_show(now);
 	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, "%s", g_up_news[0]);
 	snprintf(g_heatpop.line2, sizeof g_heatpop.line2, "%s", g_up_news[1]);
@@ -5193,7 +5236,7 @@ static void ra_news_watch(void)
 {
 	unsigned now = plat_now_ms();
 
-	if (g_ra_news <= 0 || g_heatpop.on || g_songpop.on || g_up_news[0][0]) return;
+	if (g_ra_news <= 0 || g_heatpop.on || g_songpop.on || g_libpop.on || g_up_news[0][0]) return;
 	heatpop_show(now);
 	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, TN(S_CHEEVOS_SENT, g_ra_news), g_ra_news);
 	snprintf(g_heatpop.line2, sizeof g_heatpop.line2, "%s", T(S_CHEEVOS_SENT_WHERE));
@@ -5207,7 +5250,7 @@ static void dl_news_watch(void)
 {
 	char l1[96], l2[160];
 
-	if (g_heatpop.on || g_songpop.on || g_up_news[0][0]) return;
+	if (g_heatpop.on || g_songpop.on || g_libpop.on || g_up_news[0][0]) return;
 	if (!downloads_news(l1, sizeof l1, l2, sizeof l2)) return;
 	heatpop_show(plat_now_ms());
 	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, "%s", l1);
@@ -5654,6 +5697,10 @@ static void confirm_rows_of(cq_id q, const char *text, menu_row rows[3], int mar
 	marks[2] = d->flags & CQ_LOSES ? DS_CONFIRM_WARN : 0;
 }
 
+/* A question's heading with the second slot's name in it (CQ_HEAD_SLOT2),
+ * kept while its panel is up */
+static char g_cq_head[256];
+
 void confirm_show(app *a, cq_id q, const char *text, int sel)
 {
 	menu_row rows[3];
@@ -5673,7 +5720,8 @@ void confirm_show(app *a, cq_id q, const char *text, int sel)
 	}
 	g_tile_marks = marks;
 	g_tile_marks_n = 3;
-	panel_show(a, PANEL_CONFIRM, T(cq_of(q)->heading), rows, 3, sel, menu_std_width(a), MENU_ZYPEROS,
+	panel_show(a, PANEL_CONFIRM, cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, 3, sel,
+	           menu_std_width(a), MENU_ZYPEROS,
 	           NULL, false, 0, NULL);
 	g_tile_marks = NULL;
 	g_tile_marks_n = 0;
@@ -5686,16 +5734,20 @@ void confirm_lay(app *a, cq_id q, const char *text, ds_confirm_lay *l)
 	ds_confirm c;
 
 	confirm_rows_of(q, text, rows, marks);
-	c = confirm_of(T(cq_of(q)->heading), rows, marks, 0, menu_std_width(a));
+	c = confirm_of(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, marks, 0, menu_std_width(a));
 	ds_confirm_layout(&c, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, MENU_TOP, MENU_AVAIL_H, l);
 }
 
 void confirm_preview(app *a, cq_id q, const char *text)
 {
-	g_cq_fill = 0.0f;
+	/* the cursor where the question starts it (cq_start: the left, or the
+	 * right where CQ_START_RIGHT says) */
+	int sel = cq_start(cq_of(q), true).sel;
+
+	g_cq_fill = (float)sel;
 	g_cq_pressed = -1;
 	g_cq_t0 = anim_now();
-	confirm_show(a, q, text, 0);
+	confirm_show(a, q, text, sel);
 }
 
 /* The keys this pass, as src/confirmq.h's rule reads them: the strongest */
@@ -5737,9 +5789,9 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 	float k;
 
 	confirm_lay(a, q, text, &lay);
-	st = cq_start(lay.side);
-	tween_snap(&fill, 0.0f);
-	g_cq_fill = 0.0f;
+	st = cq_start(d, lay.side);
+	tween_snap(&fill, (float)st.sel);
+	g_cq_fill = (float)st.sel;
 	g_cq_pressed = -1;
 	g_cq_press = 0.0f;
 	g_cq_t0 = anim_now();
@@ -5816,7 +5868,8 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the question and the answer under the cursor,
 		 * as the menu runner says its panels (src/menu_runner.c) */
-		desk_note_focus(T(d->heading), st.sel, T(st.sel ? d->right : d->left));
+		desk_note_focus(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), st.sel,
+		                T(st.sel ? d->right : d->left));
 #endif
 		plat_draw_osd(a->r);
 		plat_present();
@@ -5960,7 +6013,8 @@ void refresh_game_titles(app *a)
 			uint64_t was = lib_titles_digest(all);
 
 			for (i = 0; i < all->count; i++)
-				lib_refresh_title(db_lib(), a->sys.systems[si].folder, &all->items[i]);
+				lib_refresh_title(db_lib(), game_folder(&a->sys.systems[si], &all->items[i]),
+				                  &all->items[i]);
 			lib_titles_apart(all);
 			changed = lib_titles_digest(all) != was;
 			if (v->all && lib_titles_copy(&v->list, v->all)) changed = true;
@@ -5978,7 +6032,7 @@ void refresh_game_titles(app *a)
 					if (strcmp(e->title, sys->items[at].title)) changed = true;
 					memcpy(e->title, sys->items[at].title, sizeof e->title);
 					e->apart = sys->items[at].apart;
-				} else if (lib_refresh_title(db_lib(), a->sys.systems[o].folder, e)) {
+				} else if (lib_refresh_title(db_lib(), game_folder(&a->sys.systems[o], e), e)) {
 					changed = true;
 				}
 			}
@@ -6909,7 +6963,7 @@ static int port_menu_main(int argc, char **argv)
 	g_port_ctl = (ctl_game){ port_menu_pads(s->tag) ? s->tag : "", s->name,
 	                         home_label(s->tag, s->name), s->map, plat_turbo_map(s->tag),
 	                         dot ? dot + 1 : "", ctl_head_fits, &a, true, NULL, NULL, false,
-	                         CTL_STICK_TABLE };
+	                         CTL_STICK_TABLE, NULL };
 	/* A port's pages: what its README, its keymap and its port.json say,
 	 * or PortMaster's own buttons over PortMaster (src/portdoc.h) */
 	if (!strcmp(s->core, "port")) {
@@ -7051,6 +7105,10 @@ int main(int argc, char *argv[])
 	 * makes a report of (src/crashrec.h), in every one of this binary's
 	 * modes */
 	crashrec_install(CRASHREC_PATH, ZYPEROS_VERSION);
+	/* The handheld the boot names, where the image carries more than one
+	 * (the R36S's carries the R36S Plus: src/profile.c), first: the canvas
+	 * is its screen's, and every mode below lays out on it */
+	plat_profile_boot();
 	/* The canvas of the handheld built for (src/canvas.h); --device below
 	 * makes it another's on the host */
 	canvas_init(plat_profile());
@@ -7290,10 +7348,16 @@ int main(int argc, char *argv[])
 		 * can start, and a Brick-like device (no shared port, Wi-Fi built in)
 		 * with ",brick"; the shot draws them as the device would */
 		else if (!strcmp(argv[i], "--cheer") && i + 1 < argc) shot_cheer = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "--card2") && i + 1 < argc) shot_card2 = argv[++i];
 		else if (!strcmp(argv[i], "--songpop") && i + 1 < argc) {
 			shot_songpop = argv[++i];
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
 				shot_songpop_ms = atoi(argv[++i]);
+		}
+		else if (!strcmp(argv[i], "--libpop") && i + 1 < argc) {
+			shot_libpop = argv[++i];
+			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
+				shot_libpop_ms = atoi(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "--ways") && i + 1 < argc) {
 			const char *w = argv[++i];
@@ -7317,7 +7381,7 @@ int main(int argc, char *argv[])
 		 * H:MM (the time of day; none is a clock never set), 24h or 12h,
 		 * wifi=off|idle|1|2|3, bt, batt=PCT, chg, and blinkoff for a
 		 * critical battery caught in its second off, eta=MIN for what
-		 * MENU > Battery Icon > Time Left writes, icon=bars|percentage|time
+		 * MENU > Battery Icon > Time Left writes, icon=bars|percentage|time|both
 		 * for the setting itself, date=YYYY-MM-DD for the day (today
 		 * without it). */
 		else if (!strcmp(argv[i], "--status") && i + 1 < argc) {
@@ -7326,6 +7390,26 @@ int main(int argc, char *argv[])
 				return 2;
 			}
 		}
+		/* --status-from "WORDS" [--glide-at MS]: the top bar's corner
+		 * gliding from what these words show to what --status's do, MS
+		 * into it (0, the start, without --glide-at): the battery's
+		 * charge, its time or the cable changed, and what stands left of
+		 * the battery on its way (DESIGN.md 11.12) */
+		else if (!strcmp(argv[i], "--status-from") && i + 1 < argc) {
+			shot_status keep = shot_st;
+			bool ok;
+
+			shot_st = (shot_status)SHOT_STATUS_NONE;
+			ok = shot_status_parse(argv[++i]);
+			shot_from = shot_st;
+			shot_st = keep;
+			if (!ok) {
+				fprintf(stderr, "--status-from: cannot read \"%s\"\n", argv[i]);
+				return 2;
+			}
+			if (shot_glide_at < 0) shot_glide_at = 0;
+		}
+		else if (!strcmp(argv[i], "--glide-at") && i + 1 < argc) shot_glide_at = atoi(argv[++i]);
 		/* --gamemenu [row] [dual]: the menu over a paused game, that row
 		 * selected, with a Nintendo DS game's three screen rows when dual */
 		else if (!strcmp(argv[i], "--ingame")) shot_ingame = 1;
@@ -7495,6 +7579,7 @@ int main(int argc, char *argv[])
 				shot_tour_pick_ms = atoi(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "--tour-music")) shot_tour_music = true;
+		else if (!strcmp(argv[i], "--tour-ids")) shot_tour_ids = true;
 		else if (!strcmp(argv[i], "--tour-held") && i + 1 < argc) shot_tour_held = atoi(argv[++i]);
 		/* --port-waiting: with --gamemenu N port, the menu over a program
 		 * still starting (Keep Waiting) */
@@ -7695,6 +7780,9 @@ int main(int argc, char *argv[])
 				shot_sgdb = atoi(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "--hotkeys") && i + 1 < argc) shot_hotkeys = atoi(argv[++i]);
+		/* The MENU Button for the shot (src/menubutton.h): menu, r3, l3,
+		 * select; one the handheld does not offer is its first */
+		else if (!strcmp(argv[i], "--menu-button") && i + 1 < argc) shot_menu_button = argv[++i];
 		/* The sticks' calibration at a stage (SCS_*), and the card's
 		 * calibration kept or not (src/stickcal_screen.h) */
 		else if (!strcmp(argv[i], "--stickcal") && i + 1 < argc) shot_stickcal = atoi(argv[++i]);
@@ -7704,6 +7792,7 @@ int main(int argc, char *argv[])
 			shot_stickcal_push[1] = atoi(argv[++i]);
 			shot_stickcal_push[2] = atoi(argv[++i]);
 		}
+		else if (!strcmp(argv[i], "--stickcal-egg") && i + 1 < argc) shot_stickcal_egg = atoi(argv[++i]);
 		/* MENU's chords: the lock over the screen, the unlock held K of
 		 * the way (0 to 1); the screenshot's notice */
 		else if (!strcmp(argv[i], "--menu-lock") && i + 1 < argc) shot_menu_lock = (float)atof(argv[++i]);
@@ -7780,6 +7869,9 @@ int main(int argc, char *argv[])
 				for (v = 0; v < 6; v++)
 					if (!strcmp(argv[i + 1], V[v])) { shot_usbdrive_vals = v; i++; break; }
 			}
+			/* "two": the page for two drives, the second card's state from
+			 * ZYPEROS_CARDSLOT_STATE */
+			if (i + 1 < argc && !strcmp(argv[i + 1], "two")) { shot_drive_two = true; i++; }
 		}
 		/* MENU's USB rows on the host, which has no usbrole: Ask, or
 		 * Automatic with "auto"; "said" for Automatic's message */
@@ -8613,8 +8705,11 @@ int main(int argc, char *argv[])
 	 *
 	 * The folders' listings come from the saved library when there is one
 	 * (src/savedlib.h), and the card is read again once the shelf is up
-	 * (after_start_step): after a cold boot, 742 ms to the first frame on
+	 * (lib_read_step): after a cold boot, 742 ms to the first frame on
 	 * My card became 506-521 ms (2026-11-07). */
+	/* The second card's mount, before any thread that opens a game's
+	 * files: every open there goes through src/pathat.h (src/card2io.h) */
+	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
 	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
 
 	if (!scanner) scan_thread(&a);
@@ -8771,6 +8866,7 @@ int main(int argc, char *argv[])
 	plat_input_init();
 	/* MENU's chords on every screen: a screenshot, the lock */
 	mk_init(&a);
+	if (shot_menu_button) mk_wear_menu_button(mb_parse(plat_profile(), shot_menu_button));
 	t_mark("input");
 	/* Nothing is handed in any more. The two-tier lookup this replaces - a
 	 * shipped default and the player's saved level - is one key each in the
@@ -8970,6 +9066,7 @@ int main(int argc, char *argv[])
 		 * cursor (DESIGN.md 11.68) */
 		if (shot_shots_delete_now && shots_shelf(&a, a.sys_cursor) && a.view[a.sys_cursor].list.count > 0)
 			shots_delete_now(&a, &a.view[a.sys_cursor]);
+		if (shot_card2) shot_card2_set(&a);
 		if (a.screen == SCREEN_GAMES) prime_window(&a, a.sys_cursor);
 		if (shot_at >= 0 && !shot_launch && !shot_portload && !shot_loadstate && !shot_poweroff &&
 		    (!shot_kb || shot_press != SHOT_STEP))
@@ -9130,7 +9227,7 @@ int main(int argc, char *argv[])
 	g_ram_idle = true;
 	ram_idle_set(false);
 	/* An update the page brought over the cable that is installed now. The
-	 * card's empty .media folders go once the shelf is up (after_start_step). */
+	 * card's empty .media folders go once the shelf is up (lib_read_step). */
 	up_cable_tidy();
 	up_drive_tidy();
 
@@ -9153,7 +9250,12 @@ int main(int argc, char *argv[])
 	while (a.running) {
 		plat_input_poll(&a.in);
 		if (a.in.quit_requested || want_quit) break;
-		after_start_step(&a, last_render != 0);
+		lib_read_step(&a, last_render != 0);
+		/* The second card, on a handheld with a second slot: its state
+		 * followed, its games joined once listed, the question for a card
+		 * not seen (src/card2_shelf.h); after the first frame, which never
+		 * waits for it */
+		if (last_render) card2_shelf_step(&a);
 		/* What became of a PICO-8 zip copied by hand, once the home is up */
 		if (g_p8_said[0] && last_render) {
 			char said[sizeof g_p8_said];
@@ -9210,11 +9312,9 @@ int main(int argc, char *argv[])
 			redraw_now();
 		}
 		/* Files that arrived over a File Transfer behind the shelf, once
-		 * they have been still a moment, and the shelf after one ended */
-		if (xs_shelf_due()) {
-			rescan_all(&a);
-			redraw_now();
-		}
+		 * they have been still a moment, and the shelf after one ended:
+		 * read again behind it (lib_read_again) */
+		if (xs_shelf_due()) lib_read_again(&a, false);
 
 		/* Auto Off is the same line as the power button, on every screen
 		 * that draws. Diatom watches it during a game, because it owns the
@@ -9399,7 +9499,7 @@ int main(int argc, char *argv[])
 				 * the moment it comes, not up to 16 ms later */
 				Uint32 rest = IDLE_POLL_MS;
 
-				if (texload_idle() && !mp4c_playing() && !g_xs.on && !g_songpop.on &&
+				if (texload_idle() && !mp4c_playing() && !g_xs.on && !g_songpop.on && !libpop_drawn() &&
 				    !g_heatpop.on && plat_osd_until() == UINT32_MAX) {
 					Uint32 due = g_redraw_at < g_focus_at ? g_redraw_at : g_focus_at;
 
@@ -9425,7 +9525,7 @@ int main(int argc, char *argv[])
 			/* The song pop-up too: a song changes by itself on a shelf
 			 * nobody has touched for minutes, and Zyper's hop is drawn
 			 * every frame for its two seconds */
-			if (touched || !texload_idle() || g_songpop.on || xs_moving()) last_busy = now;
+			if (touched || !texload_idle() || g_songpop.on || libpop_drawn() || xs_moving()) last_busy = now;
 			ram_idle_set(now - last_busy >= RAM_IDLE_MS);
 		}
 	}

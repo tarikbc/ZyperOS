@@ -13,6 +13,7 @@
 #include <SDL.h>
 #include <SDL_image.h>
 #include "artshrink.h"
+#include "card2img.h"
 
 #define ARTSHRINK_PATH_MAX 2048
 
@@ -52,7 +53,7 @@ static void shrink_now(const char *path)
 	int tw, th, x, y;
 	double k, sx, sy;
 
-	if (!(raw = IMG_Load(path))) return;
+	if (!(raw = card2_img_load(path))) return;
 	if (raw->w <= ART_MAX_PX && raw->h <= ART_MAX_PX) {
 		SDL_FreeSurface(raw);
 		return;
@@ -113,13 +114,13 @@ static void shrink_now(const char *path)
 	 * off the render thread (src/texload.c), so 3ms of decode is no longer what
 	 * anyone feels. */
 	if (snprintf(tmp, sizeof tmp, "%s.tmp", path) < (int)sizeof tmp &&
-	    IMG_SavePNG(dst, tmp) == 0) {
+	    card2_img_save_png(dst, tmp) == 0) {
 		fprintf(stderr, "art: %dx%d -> %dx%d %ums %s\n",
 		        src->w, src->h, tw, th, SDL_GetTicks() - t0,
 		        strrchr(path, '/') ? strrchr(path, '/') + 1 : path);
-		if (rename(tmp, path) != 0) unlink(tmp);
+		if (card2io_rename(tmp, path) != 0) card2io_unlink(tmp);
 	} else {
-		unlink(tmp);
+		card2io_unlink(tmp);
 	}
 	SDL_FreeSurface(dst);
 	SDL_FreeSurface(src);

@@ -21,6 +21,9 @@
  * A cap b0, as on the Brick. No front keys, as the Brick has.
  * sd/brick/device.sh, the Smart Pro's too, exports the same for your
  * PICO-8's script. */
+/* What Home reads on its image (tools/zyhome.c): sppad's */
+#define SMARTPRO_IMAGE_INPUT SMARTPRO_INPUT
+
 #define SMARTPRO_SDL_PAD { "06002fd7536d6172742050726f204700", "Smart Pro Gamepad", "d72f", 11, 0 }
 
 #endif

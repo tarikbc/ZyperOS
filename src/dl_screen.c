@@ -29,9 +29,13 @@
 #include "signin_screen.h"
 #include "snaps.h"
 #include "ss.h"
+#include "sysmenu_screen.h"
 #include "sys_menu.h"
 #include "uisound.h"
 #include "usbdrive_screen.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"
+#endif
 #include "zyperdraw.h"
 
 #include <SDL.h>
@@ -95,9 +99,11 @@
 #define DL_SLOT_W   62
 #define DL_BAND     56
 #define DL_TILE_H   220
-#define DL_SYS_ROWS 5              /* Systems' rows on the screen */
+/* The lists' rows on the screen: 5 on the 4:3 canvas, a row more for each
+ * DL_ROW a taller canvas has (more rows, not more room between them) */
+#define DL_SYS_ROWS (5 + canvas_more_h() / DL_ROW)    /* Systems' rows on the screen */
 #define DL_CELL_W   (DS_PAGE_TILE_W / DLK_KINDS)   /* a Systems column: the kinds share a tile's width */
-#define DL_GAME_ROWS 5             /* a system's games on the screen */
+#define DL_GAME_ROWS (5 + canvas_more_h() / DL_ROW)   /* a system's games on the screen */
 
 static const ui_glyph KIND_MARK[DLK_KINDS] = { UI_GLYPH_COVER, UI_GLYPH_FILM, UI_GLYPH_BOOK, UI_GLYPH_TROPHY,
                                                UI_GLYPH_WAND };
@@ -271,7 +277,7 @@ static int fake_step(unsigned now_ms)
 	g_fake.at = plat_now_ms();
 	folder = g_fake.g[g_fake.i % g_fake.ngames].folder;
 	name = g_fake.g[g_fake.i % g_fake.ngames].name;
-	if (has_box_art(folder, name)) box_art_path(folder, name, path, sizeof path);
+	if (has_box_art(P_ROMS, folder, name)) box_art_path(P_ROMS, folder, name, path, sizeof path);
 	snprintf(g_fake.ap.found_path, sizeof g_fake.ap.found_path, "%s", path);
 	snprintf(g_fake.ap.found_game, sizeof g_fake.ap.found_game, "%s", name);
 	snprintf(g_fake.ap.found_folder, sizeof g_fake.ap.found_folder, "%s", folder);
@@ -1258,8 +1264,13 @@ static void sysgames_load(dl_view *v, const char *folder)
 	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, folder);
 	for (i = 0; i < gl->count; i++) {
 		const game_entry *g = &gl->items[i];
-		dl_game *d = &v->games[v->ngames++];
+		dl_game *d;
 		const char *stem = g->name, *t;
+
+		/* Downloads are the system card's: a second card's game
+		 * (src/card2lib.h) keeps its own on its card */
+		if (g->card) continue;
+		d = &v->games[v->ngames++];
 
 		snprintf(d->name, sizeof d->name, "%s", g->name);
 		snprintf(d->title, sizeof d->title, "%s", g->title[0] ? g->title : g->name);
@@ -1498,7 +1509,7 @@ void downloads_stepped(dlq_lane l)
 		cheats_status(&p);
 		if (p.seq == g_rec.seq[l]) return;
 		g_rec.seq[l] = p.seq;
-		if (has_box_art(p.got_folder, p.got_game)) box_art_path(p.got_folder, p.got_game, path, sizeof path);
+		if (has_box_art(P_ROMS, p.got_folder, p.got_game)) box_art_path(P_ROMS, p.got_folder, p.got_game, path, sizeof path);
 		rec_add(DLK_CHEATS, path, p.got_game, p.got_folder, p.got_count);
 	} else {
 		radl_progress p;
@@ -1513,7 +1524,7 @@ void downloads_stepped(dlq_lane l)
 		snprintf(name, sizeof name, "%s", b ? b + 1 : p.set_path);
 		ln = strlen(name);
 		if (ln > 4 && !strcmp(name + ln - 4, ".set")) name[ln - 4] = '\0';
-		if (has_box_art(p.folder_now, name)) box_art_path(p.folder_now, name, path, sizeof path);
+		if (has_box_art(P_ROMS, p.folder_now, name)) box_art_path(P_ROMS, p.folder_now, name, path, sizeof path);
 		rec_add(DLK_ACH, path, p.set_title[0] ? p.set_title : name, p.folder_now, p.set_count);
 	}
 }
@@ -1998,6 +2009,25 @@ static void dl_draw(dl_view *v, unsigned now)
 	}
 }
 
+#ifdef ZYPEROS_DESK
+/* tools/desk's `state`: the page's heading, as a menu says its own, and on
+ * the hub the row under the cursor, so a check's walk waits for the page a
+ * key opens (tools/deskwalk.py) */
+static void dl_note(dl_view *v)
+{
+	dl_frame *f = top_of(v);
+
+	switch (f->v) {
+	case V_HUB:
+		desk_note_focus(page_title(v), f->sel, f->sel > 0 ? kind_name((dl_kind)(f->sel - 1)) : T(S_RADL_KEY_DOWNLOAD));
+		break;
+	case V_KIND:    desk_note_focus(kind_name((dl_kind)f->kind), 0, ""); break;
+	case V_SYSTEMS: desk_note_focus(T(S_DOWNLOADS_KEY_SYSTEMS), f->row, ""); break;
+	default:        desk_note_focus(page_title(v), -1, ""); break;
+	}
+}
+#endif
+
 /* The page under a panel opened from it (g_base_page) */
 static void dl_base(app *a, void *ctx)
 {
@@ -2252,60 +2282,6 @@ static void videos_for(dl_view *v)
 	         vfor_build, vfor_key, &x);
 }
 
-/* RetroAchievements' account: who is signed in, a sign-in again, and a
- * sign-out that asks first (there was none before, anywhere) */
-enum { RA_WHO, RA_AGAIN, RA_OUT, RA_ROWS };
-typedef struct { char who[96]; bool done; } ra_ctx;
-
-static int ra_build(void *ctx, menu_row *rows, int max, const char **heading)
-{
-	ra_ctx *x = ctx;
-
-	(void)max;
-	*heading = "RetroAchievements";
-	if (!g_fx_user && !ra_signed_in()) {
-		rows[0] = (menu_row){ T(S_SYSMENU_SIGN_IN), NULL, true };
-		return 1;
-	}
-	snprintf(x->who, sizeof x->who, T(S_DOWNLOADS_SIGNED_IN_AS), g_fx_user ? g_fx_user : ra_user());
-	rows[RA_WHO] = (menu_row){ x->who, NULL, false };
-	rows[RA_AGAIN] = (menu_row){ T(S_DOWNLOADS_SIGN_IN_AGAIN), NULL, true };
-	rows[RA_OUT] = (menu_row){ T(S_DOWNLOADS_SIGN_OUT), NULL, true };
-	return RA_ROWS;
-}
-
-static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
-{
-	(void)ctx;
-	if (key != IN_ACCEPT) return MENU_STAY;
-	if (!ra_signed_in()) {
-		ra_signin_screen(a);
-		return MENU_CHANGED;
-	}
-	if (sel == RA_AGAIN) {
-		ra_signin_screen(a);
-		return MENU_CHANGED;
-	}
-	if (sel == RA_OUT) {
-		char q[512];
-
-		cq_text(CQ_RA_SIGN_OUT, q, sizeof q);
-		if (!confirm_ask(a, CQ_RA_SIGN_OUT, q)) return MENU_STAY;
-		ra_sign_out();
-		return MENU_CHANGED;
-	}
-	return MENU_STAY;
-}
-
-static void ra_account(dl_view *v)
-{
-	static ra_ctx x;
-
-	memset(&x, 0, sizeof x);
-	menu_run(v->a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(v->a), .start_sel = 1 },
-	         ra_build, ra_key, &x);
-}
-
 /* On the Card: each kind's room, and a delete that asks first for the kinds
  * a download can get again */
 typedef struct { const dl_counts *c; char val[DLK_KINDS][32]; } room_ctx;
@@ -2409,15 +2385,13 @@ static void on_the_card(dl_view *v)
 	menu_run(v->a, &(menu_style){ .accent = MENU_ZYPEROS }, room_build, room_key, &x);
 }
 
-/* Settings (START): the three accounts, Video Snaps, Names and Details, and
- * On the Card */
-/* Six rows and no rule between the accounts and the rest: at the menus' row
- * height a rule is the room the sixth row needs, and On the Card would
- * scroll out of sight (the lab's rows are shorter) */
-enum { SET_SS, SET_RA, SET_SG, SET_SNAPS, SET_NAMES, SET_ROOM, SET_ROWS };
+/* Settings (START): SteamGridDB's key, Video Snaps, Names and Details, and On
+ * the Card. The two accounts are MENU > Connections' rows (DESIGN.md 11.53),
+ * where a kind that needs one sends the player (sys_menu_to_account). */
+enum { SET_SG, SET_SNAPS, SET_NAMES, SET_ROOM, SET_ROWS };
 typedef struct {
 	dl_view *v;
-	char ss[64], ra[64], sg[32], room[32];
+	char sg[32], room[32];
 	unsigned char sound[SET_ROWS];
 	menu_choice choice[SET_ROWS];
 	const char *onoff[2];
@@ -2433,16 +2407,9 @@ static int set_build(void *ctx, menu_row *rows, int max, const char **heading)
 	(void)max;
 	*heading = T(S_HOME_SETTINGS);
 	if (g_fx_user) {
-		/* a shot's accounts, linked */
-		snprintf(s->ss, sizeof s->ss, "%s", g_fx_user);
-		snprintf(s->ra, sizeof s->ra, "%s", g_fx_user);
+		/* a shot's key, linked */
 		snprintf(s->sg, sizeof s->sg, "\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2" "1a2b");
 	} else {
-		if (!ss_have_dev()) snprintf(s->ss, sizeof s->ss, "%s", T(S_SYSMENU_NOT_IN_BUILD));
-		else if (ss_signed_in()) snprintf(s->ss, sizeof s->ss, "%s", ss_user());
-		else snprintf(s->ss, sizeof s->ss, "%s", T(S_SYSMENU_SC_LINK));
-		if (ra_signed_in()) snprintf(s->ra, sizeof s->ra, "%s", ra_user());
-		else snprintf(s->ra, sizeof s->ra, "%s", T(S_SYSMENU_SIGN_IN));
 		if (!sgdb_have_key()) snprintf(s->sg, sizeof s->sg, "%s", T(S_SYSMENU_SC_LINK));
 		else if (sgdb_key_state() == SGDB_REFUSED) snprintf(s->sg, sizeof s->sg, "%s", T(S_SCRAPER_KEY_REFUSED));
 		else sgdb_key_masked(s->sg, sizeof s->sg);
@@ -2455,8 +2422,6 @@ static int set_build(void *ctx, menu_row *rows, int max, const char **heading)
 	}
 	if (c) bytes_text((double)room, s->room, sizeof s->room);
 	else snprintf(s->room, sizeof s->room, "%s", T(S_DOWNLOADS_COUNTING));
-	rows[SET_SS] = (menu_row){ "ScreenScraper", s->ss, true };
-	rows[SET_RA] = (menu_row){ "RetroAchievements", s->ra, true };
 	rows[SET_SG] = (menu_row){ "SteamGridDB", s->sg, true };
 	rows[SET_SNAPS] = (menu_row){ T(S_SNAPS_HEADING), NULL, true };
 	s->onoff[0] = T(S_SCRAPER_ON);
@@ -2481,8 +2446,6 @@ static menu_result set_key(app *a, void *ctx, in_button key, int sel)
 	}
 	if (key != IN_ACCEPT) return MENU_STAY;
 	switch (sel) {
-	case SET_SS:    ss_page(a); break;
-	case SET_RA:    ra_account(s->v); break;
 	case SET_SG:    sgdb_screen(a); break;
 	case SET_SNAPS: snaps_screen(a); break;
 	case SET_ROOM:  on_the_card(s->v); break;
@@ -2559,7 +2522,7 @@ static void one_look(game_ctx *x)
 	char dir[LIB_PATH * 2], p[LIB_PATH * 3], t[GAME_TITLE_MAX], np[RADL_SET_PATH + 16];
 
 	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, x->sc->folder);
-	if (has_box_art(x->sc->folder, g->name) || es_art_cover(dir, g->file, g->name)) g->st[DLK_COVERS] = GS_HAVE;
+	if (has_box_art(P_ROMS, x->sc->folder, g->name) || es_art_cover(dir, g->file, g->name)) g->st[DLK_COVERS] = GS_HAVE;
 	g->st[DLK_VIDEOS] = video_there(x->sc, g) ? GS_HAVE : dl_sys_on(DLK_VIDEOS, x->sc->folder) ? GS_MISS : GS_OFF;
 	if (db_game_title(db_lib(), x->sc->folder, g->file, t, sizeof t) && t[0]) g->st[DLK_NAMES] = GS_HAVE;
 	chv_path(P_ROMS, x->sc->folder, g->name, p, sizeof p);
@@ -2805,6 +2768,15 @@ static void close_run_view(void)
 	dlq_page(DLQ_CHT, false);
 }
 
+/* A kind that needs an account (dl_kind_blocked): the page closes and MENU
+ * opens on Connections, the cursor on the account's row, where A links it
+ * (DESIGN.md 11.53). A device with no way to the internet has no such row,
+ * and the press is denied. */
+static void to_account(bool ra)
+{
+	uisound_play(sys_menu_to_account(ra) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
+}
+
 /* A: Download, or the run that goes on */
 static void download(dl_view *v, int only)
 {
@@ -2826,6 +2798,8 @@ static void download(dl_view *v, int only)
 	if (run_start(v, only)) {
 		uisound_play(DS_SOUND_ACCEPT);
 		open_run(v);
+	} else if (only >= 0 && dl_kind_blocked(v->c, (dl_kind)only)) {
+		to_account(only == DLK_ACH);
 	} else {
 		uisound_play(DS_SOUND_DENY);
 	}
@@ -2838,7 +2812,7 @@ static void hub_keys(dl_view *v, dl_frame *f, unsigned now)
 	int from = f->sel;
 
 	if (no_games(v)) {
-		/* nothing to get yet: START (the accounts) and B alone */
+		/* nothing to get yet: START (Settings) and B alone */
 		if (a->in.pressed[IN_START]) {
 			uisound_play(DS_SOUND_ACCEPT);
 			settings(v);
@@ -2874,7 +2848,7 @@ static void hub_keys(dl_view *v, dl_frame *f, unsigned now)
 		else if (f->sel - 1 == DLK_ACH) {
 			uisound_play(DS_SOUND_ACCEPT);
 			radl_screen_from_downloads(a);
-			dl_count_again(a, v->only);
+			if (!sys_menu_account_pending()) dl_count_again(a, v->only);
 		} else {
 			uisound_play(DS_SOUND_ACCEPT);
 			push(v, V_KIND);
@@ -2929,8 +2903,10 @@ static void systems_keys(dl_view *v, dl_frame *f)
 		dl_kind k = (dl_kind)f->col;
 		const dl_sys *s = &v->c->s[f->row];
 
-		if (dl_kind_blocked(v->c, k) || (k == DLK_ACH && !s->ach_sys) || (k == DLK_NAMES && !s->names_ok) ||
-		    (k == DLK_CHEATS && !s->cht_sys)) {
+		if (dl_kind_blocked(v->c, k)) {
+			to_account(k == DLK_ACH);
+		} else if ((k == DLK_ACH && !s->ach_sys) || (k == DLK_NAMES && !s->names_ok) ||
+		           (k == DLK_CHEATS && !s->cht_sys)) {
 			uisound_play(DS_SOUND_DENY);
 		} else if (!dl_kind_in(k)) {
 			/* the kind was out: in, for this system alone */
@@ -3250,6 +3226,7 @@ static void dl_page(app *a, const char *only)
 	if (!v) return;
 	v->a = a;
 	v->pending = -2;
+	sys_menu_account_clear();
 	snprintf(v->only, sizeof v->only, "%s", only ? only : "");
 	/* The last count shows at once; a new one goes behind it. Its turn is
 	 * taken first: a card with no games is counted in dl_count_again
@@ -3321,6 +3298,7 @@ static void dl_page(app *a, const char *only)
 				v->pending = -2;
 				if (f->v == V_DONE) v->depth--;
 				if (run_start(v, p)) open_run(v);
+				else if (p >= 0 && dl_kind_blocked(v->c, (dl_kind)p)) to_account(p == DLK_ACH);
 				else uisound_play(DS_SOUND_DENY);
 				f = top_of(v);
 			}
@@ -3360,12 +3338,11 @@ static void dl_page(app *a, const char *only)
 				if (v->depth <= 1) break;
 				v->depth--;
 			} else if (a->in.pressed[IN_ACCEPT]) {
-				uisound_play(DS_SOUND_ACCEPT);
 				if (v->end == END_SIGN_IN) {
-					ra_signin_screen(a);
-					dl_count_again(a, v->only);
-					v->depth--;
+					/* the account was refused: its row, Sign in again */
+					to_account(true);
 				} else {
+					uisound_play(DS_SOUND_ACCEPT);
 					/* Again: from what is missing, once the card is counted */
 					v->pending = v->run_kind;
 					if (!dl_counting()) dl_count_again(a, v->only);
@@ -3384,7 +3361,7 @@ static void dl_page(app *a, const char *only)
 			default:        hub_keys(v, f, now); break;
 			}
 		}
-		if (g_menu_closing) break;
+		if (g_menu_closing || sys_menu_account_pending()) break;
 		f = top_of(v);
 		anim = (f->v == V_RUN && now - v->land_at < DL_LAND + 40) || f->fill_from >= 0 ||
 		       (f->v == V_RUN && v->rp.state != RADL_WORKING);
@@ -3398,6 +3375,9 @@ static void dl_page(app *a, const char *only)
 		tick_theme(a);
 		dl_draw(v, now);
 		panel_leave_draw(a, 0);
+#ifdef ZYPEROS_DESK
+		dl_note(v);
+#endif
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);
@@ -3562,8 +3542,8 @@ void downloads_rows_report(app *a)
  *  12 a system's games 13 a game's panel           14 the run
  *  15 the run waiting for Wi-Fi                     16 the run paused
  *  17 done            18 stopped                   19 On the Card
- *  20 RetroAchievements' account                    21 a console's page
- *  22 Videos For      23 Cheats' page          24 RetroAchievements' account, signed out
+ *  21 a console's page                             22 Videos For
+ *  23 Cheats' page
  *  25 the hub on Names and Details              26 Covers' page, nothing missing
  *  27 no network, nobody signed in or linked */
 int shot_downloads = -1;
@@ -3651,7 +3631,7 @@ void downloads_shot(app *a)
 	g_fx_net = st != 3 && st != 27;
 	g_fx_art = g_fx_ra = g_fx_cht = st == 1 || (st >= 14 && st <= 16);
 	g_fx_pct = st == 1 ? 41 : -1;
-	g_fx_user = st == 27 || st == 24 ? NULL : "tarik";
+	g_fx_user = st == 27 ? NULL : "tarik";
 	memset(&v, 0, sizeof v);
 	v.a = a;
 	v.fixture = true;
@@ -3729,7 +3709,7 @@ void downloads_shot(app *a)
 	}
 	g_base_page = dl_base;
 	g_base_ctx = &v;
-	if (st == 4 || st == 19 || st == 20 || st == 22 || st == 13 || st == 24) {
+	if (st == 4 || st == 19 || st == 22 || st == 13) {
 		menu_row rows[16];
 		const char *h;
 		int n = 0, sel = 0;
@@ -3747,12 +3727,6 @@ void downloads_shot(app *a)
 			memset(&r, 0, sizeof r);
 			r.c = v.c;
 			n = room_build(&r, rows, 16, &h);
-		} else if (st == 20 || st == 24) {
-			static ra_ctx r;
-
-			memset(&r, 0, sizeof r);
-			n = ra_build(&r, rows, 16, &h);
-			sel = n > 1 ? 1 : 0;
 		} else if (st == 22) {
 			static vfor_ctx r;
 

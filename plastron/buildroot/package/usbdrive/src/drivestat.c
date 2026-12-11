@@ -162,3 +162,14 @@ bool dst_parse_io(const char *text, unsigned long long *rchar, unsigned long lon
 	return r && w && (r == text || r[-1] == '\n') && (w == text || w[-1] == '\n') &&
 	       sscanf(r, "rchar: %llu", rchar) == 1 && sscanf(w, "wchar: %llu", wchar) == 1;
 }
+
+bool dst_parse_stat(const char *text, unsigned long long *rd, unsigned long long *wr)
+{
+	unsigned long long f[7];
+
+	if (sscanf(text, "%llu %llu %llu %llu %llu %llu %llu", &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6]) != 7)
+		return false;
+	*rd = f[2] * 512;
+	*wr = f[6] * 512;
+	return true;
+}

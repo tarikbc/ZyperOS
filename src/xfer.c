@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See xfer.h for why every path the browser sends comes through here. */
+#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "xfer.h"
 
@@ -13,6 +15,12 @@ static xfer_root g_roots[9];
 static str_id    g_label[9];        /* each root's label, as a string's ID */
 static int       g_nroots;
 
+/* The second card (xfer_set_card2, xfer_card2_set) */
+static char       g_card2_mount[XFER_PATH_MAX];
+static bool     (*g_card2_known)(const char *folder);
+static xfer_card2 g_card2;
+static char       g_card2_games[XFER_PATH_MAX];
+
 static void add_root(const char *name, str_id label, const char *fmt,
                      const char *base, bool no_cfg)
 {
@@ -20,6 +28,7 @@ static void add_root(const char *name, str_id label, const char *fmt,
 
 	if (g_nroots >= (int)(sizeof g_roots / sizeof g_roots[0])) return;
 	r = &g_roots[g_nroots];
+	memset(r, 0, sizeof *r);
 	r->no_cfg = no_cfg;
 	snprintf(r->name,  sizeof r->name,  "%s", name);
 	r->label = T(label);
@@ -41,6 +50,12 @@ void xfer_init(const char *roms_dir, const char *card_dir,
 	 * a launcher that does not start, and the way to recover it is the card
 	 * reader this feature exists to avoid needing. */
 	add_root("roms",  S_TRANSFER_ROOT_ROMS,  "%s", roms_dir, false);
+	/* The second card, after the system card's games, where a handheld
+	 * has one (xfer_set_card2) */
+	if (g_card2_mount[0]) {
+		add_root("card2", S_TRANSFER_ROOT_CARD2, "%s", g_card2_mount, false);
+		g_roots[g_nroots - 1].card2 = true;
+	}
 	/* MP4 reads nothing but these two folders, and the card's top level is
 	 * not a root, so without them music and books were the one thing on the
 	 * card that still needed the card pulled. */
@@ -75,6 +90,41 @@ void xfer_init(const char *roms_dir, const char *card_dir,
 
 int xfer_root_count(void) { return g_nroots; }
 
+void xfer_set_card2(const char *mount, bool (*known)(const char *folder))
+{
+	/* A mount that does not fit is no place, as a root that does not fit */
+	if (!mount || snprintf(g_card2_mount, sizeof g_card2_mount, "%s", mount) >=
+	              (int)sizeof g_card2_mount)
+		g_card2_mount[0] = '\0';
+	g_card2_known = known;
+	g_card2 = XFER_CARD2_NONE;
+	g_card2_games[0] = '\0';
+}
+
+void xfer_card2_set(xfer_card2 state, const char *games)
+{
+	/* In only with its games folder, on the card: anything else is out */
+	if (state == XFER_CARD2_IN) {
+		size_t n = strlen(g_card2_mount);
+
+		if (!g_card2_mount[0] || !games || strncmp(games, g_card2_mount, n) ||
+		    (games[n] != '\0' && games[n] != '/') ||
+		    snprintf(g_card2_games, sizeof g_card2_games, "%s", games) >= (int)sizeof g_card2_games)
+			state = XFER_CARD2_OUT;
+	}
+	if (state != XFER_CARD2_IN) g_card2_games[0] = '\0';
+	g_card2 = g_card2_mount[0] ? state : XFER_CARD2_NONE;
+}
+
+xfer_card2  xfer_card2_state(void) { return g_card2; }
+const char *xfer_card2_games(void) { return g_card2_games; }
+
+/* A root a path can be in now: the second card's only while it is in */
+static bool reachable(const xfer_root *r)
+{
+	return !r->card2 || g_card2 == XFER_CARD2_IN;
+}
+
 static bool (*g_known)(const char *folder);
 
 void xfer_set_systems(bool (*known)(const char *folder))
@@ -95,6 +145,7 @@ static const xfer_root *root_of(const char *abs, int *depth)
 	for (i = 0; i < g_nroots; i++) {
 		size_t n = strlen(g_roots[i].path);
 
+		if (!reachable(&g_roots[i])) continue;
 		if (n > best && !strncmp(abs, g_roots[i].path, n) &&
 		    (abs[n] == '\0' || abs[n] == '/')) {
 			root = &g_roots[i];
@@ -115,7 +166,22 @@ bool xfer_console(const char *abs)
 	size_t n;
 	int depth;
 
-	if (!(root = root_of(abs, &depth)) || depth != 1) return false;
+	if (!(root = root_of(abs, &depth))) return false;
+	/* On the second card, directly in its games folder: its top, or the
+	 * roms/ there */
+	if (root->card2) {
+		size_t gl = strlen(g_card2_games);
+
+		if (strncmp(abs, g_card2_games, gl) || abs[gl] != '/' || !abs[gl + 1]) return false;
+		base = abs + gl + 1;
+		n = strcspn(base, "/");
+		if (base[n] && base[n + 1]) return false;          /* deeper */
+		if (n > XFER_NAME_MAX) return false;
+		memcpy(name, base, n);
+		name[n] = '\0';
+		return !g_card2_known || g_card2_known(name);
+	}
+	if (depth != 1) return false;
 	if (strcmp(root->name, "roms") != 0 && strcmp(root->name, "states") != 0) return false;
 	if (!g_known) return !strcmp(root->name, "roms");
 	/* Its name alone, a trailing slash off ("Roms/GBA/") */
@@ -146,6 +212,26 @@ xfer_del xfer_delete_rule(const char *abs, const char **why)
 	if (xfer_console(abs)) {
 		if (why) *why = T(S_TRANSFER_WHY_CONSOLE);
 		return XFER_DEL_NO;
+	}
+	/* The second card as ROMs is: its games folder stays, as the ROMs
+	 * root does, since the shelf reads the card by it; a folder at the top
+	 * of the card or of its games folder only once it is empty; anything
+	 * deeper whole */
+	if (root->card2) {
+		size_t gl = strlen(g_card2_games);
+		const char *p;
+
+		if (!strcmp(abs, g_card2_games) ||
+		    (!strncmp(abs, g_card2_games, gl) && abs[gl] == '/' && !abs[gl + 1])) {
+			if (why) *why = T(S_TRANSFER_WHY_GAMES);
+			return XFER_DEL_NO;
+		}
+		if (!strncmp(abs, g_card2_games, gl) && abs[gl] == '/' && gl > strlen(root->path))
+			for (depth = 0, p = abs + gl; *p; p++)
+				if (*p == '/' && p[1]) depth++;
+		if (depth >= 2) return XFER_DEL_ALL;
+		if (why) *why = T(S_TRANSFER_WHY_EMPTY);
+		return XFER_DEL_EMPTY;
 	}
 	if (!strcmp(root->name, "roms")) {
 		if (depth >= 2) return XFER_DEL_ALL;
@@ -292,7 +378,7 @@ bool xfer_resolve(const char *url_path, char *out, size_t outn)
 	if (*p == '/') *p++ = '\0';
 	for (i = 0; i < g_nroots; i++)
 		if (!strcmp(seg, g_roots[i].name)) { root = &g_roots[i]; break; }
-	if (!root) return false;
+	if (!root || !reachable(root)) return false;
 
 	used = strlen(root->path);
 	if (used >= outn) return false;
@@ -323,5 +409,43 @@ bool xfer_resolve(const char *url_path, char *out, size_t outn)
 		memcpy(out + used, seg, n + 1);
 		used += n;
 	}
+	/* A card that may have links (xfer.h): each name past the root, where
+	 * it is on the card. The first that is not there ends the look, since
+	 * nothing below a name that is not there is there either. */
+	if (root->card2) {
+		size_t at = strlen(root->path);
+
+		while (out[at] == '/') {
+			struct stat st;
+			char *next = strchr(out + at + 1, '/');
+			int got;
+
+			if (next) *next = '\0';
+			got = lstat(out, &st);
+			if (got == 0 && S_ISLNK(st.st_mode)) {
+				if (next) *next = '/';
+				return false;
+			}
+			if (got != 0 && errno != ENOENT && errno != ENOTDIR) {
+				if (next) *next = '/';
+				return false;            /* the card would not say */
+			}
+			if (next) *next = '/';
+			if (got != 0) break;
+			at = next ? (size_t)(next - out) : used;
+		}
+	}
 	return true;
+}
+
+bool xfer_card2_out(const char *url_path)
+{
+	char dec[XFER_PATH_MAX];
+	size_t n;
+
+	if (g_card2 != XFER_CARD2_OUT || !url_path ||
+	    !xfer_decode(url_path, dec, sizeof dec))
+		return false;
+	n = strcspn(dec, "/");
+	return n == 5 && !strncmp(dec, "card2", 5);
 }

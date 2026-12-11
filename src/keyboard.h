@@ -77,6 +77,19 @@ kb_result kb_prompt(SDL_Renderer *r, in_state *in, const char *title,
                     char *buf, int cap, kb_panel panel, kb_idle idle,
                     void *ctx);
 
+/* Fields typed one after another on one keyboard, as an account's user name
+ * and password: Done on a field goes on to the next with its title, the
+ * keyboard staying up, and Done on the last is KB_ACCEPT. MENU cancels them
+ * all. Each field's `buf` is its seed and its result, as kb_prompt's; a
+ * field's result is written as Done leaves it. kb_prompt is this with one. */
+typedef struct {
+	const char *title;
+	char *buf;
+	int cap;
+} kb_field;
+kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields,
+                           int n, kb_panel panel, kb_idle idle, void *ctx);
+
 /* One frame, no loop, for the --keyboard shot harness. The panel is dense
  * enough that laying it out against a screenshot beats laying it out against
  * a device, and the same argument already justifies --menu and --slots.

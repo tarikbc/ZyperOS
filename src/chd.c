@@ -11,6 +11,7 @@
 #include <zlib.h>
 
 #include "chd.h"
+#include "card2io.h"
 #include "flacdec.h"
 
 #define FOURCC(a, b, c, d) \
@@ -796,7 +797,7 @@ chd *chd_open(const char *path)
 	c = calloc(1, sizeof *c);
 	if (!c) return NULL;
 	c->at = -1;
-	c->f = fopen(path, "rb");
+	c->f = card2io_fopen(path, "rb");
 	if (!c->f) goto fail;
 	if (fseeko(c->f, 0, SEEK_END) != 0) goto fail;
 	c->fsize = (uint64_t)ftello(c->f);

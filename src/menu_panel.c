@@ -113,6 +113,7 @@ int menu_value_w(TTF_Font *fm, const char *v)
 		snprintf(words, sizeof words, "%.*s", (int)wn, v);
 		return ui_text_width(fm, words) + pw;
 	}
+	if (menu_glyph_is(v)) return MENU_GLYPH_SIZE + MENU_GLYPH_GAP + ui_text_width(fm, menu_glyph_words(v));
 	if (v == MENU_KEY_X) return ui_button_width("X", MENU_KEY_SIZE);
 	if (ds_scale_is(v)) return DS_SCALE_MIN_W + ds_scale_num_w();
 	if (v == MENU_KEY_Y_ON || v == MENU_KEY_Y_OFF)
@@ -329,116 +330,30 @@ unsigned g_menu_epoch;
  * still moves (asking for the next frame if it does) */
 static float menu_tabs_p(const menu_tabs *t)
 {
-	unsigned now = anim_now(), el;
+	float p = ds_tabs_p(t, anim_now());
 
-	if (!t || !t->t0) return 1.0f;
-	el = now - t->t0;
-	if (el >= DS_MS_MOVE) return 1.0f;
-	redraw_now();
-	return ds_out((float)el / DS_MS_MOVE);
-}
-
-/* How many tabs a tab row shows either side of the one that is on, as far as
- * they reach: the next and the one after, and the same back; with only a few
- * tabs, as many as fit without a name shown twice */
-#define MENU_TAB_SIDE 2
-
-/* One tab's row (DESIGN.md 11.3): the tab in **label** **text**, centered as
- * the heading was, and the tabs either side of it in **meta** **text-dim**,
- * going on round, laid out from it outward across the whole band between
- * the L1 and R1 glyphs (`lo` to `hi`); what reaches an end fades into it
- * over MENU_TAB_FADE, so a long name is shown as far as it fits and never
- * cut hard (2026-11-12: the full width up to Zyper's icon (if
- * present), fading away at the ends before the shoulder
- * buttons). Returns the tab's name's width, for the bar under it. `dx` and
- * `op` draw it moved and faded, for a move. */
-#define MENU_TAB_FADE 64
-static int menu_tab_row(app *a, const menu_tabs *tabs, int at, int cx, int cy,
-                        int lo, int hi, int dx, float op)
-{
-	TTF_Font *fh = ui_font(UI_F_LABEL), *fm = ui_font(UI_F_META);
-	const char *cur = tabs->name(at);
-	const int gap = 32, apart = 40;
-	const int count = tabs->count;
-	const int side = MENU_TAB_SIDE < (count - 1) / 2 ? MENU_TAB_SIDE : (count - 1) / 2;
-	int aw = ui_text_width(fh, cur), cur_x = cx - aw / 2, k, x;
-	SDL_Color dim = UI_TEXT_DIM, txt = UI_TEXT;
-
-	dim.a = (Uint8)(dim.a * op);
-	txt.a = (Uint8)(op * 255.0f + 0.5f);
-	/* back: the tab before, ending a gap left of the name, then the one
-	 * before that, while any of it is still inside */
-	for (k = 1, x = cur_x - gap; k <= side && x + dx > lo; k++) {
-		const char *t = tabs->name((at - k + 2 * count) % count);
-
-		x -= ui_text_width(fm, t);
-		ui_text_faded(a->r, fm, t, x + dx, ui_cap_y(fm, cy), lo, hi, MENU_TAB_FADE, dim);
-		x -= apart;
-	}
-	/* on: the tab after, then the one after that */
-	for (k = 1, x = cx + aw / 2 + gap; k <= side && x + dx < hi; k++) {
-		const char *t = tabs->name((at + k) % count);
-
-		ui_text_faded(a->r, fm, t, x + dx, ui_cap_y(fm, cy), lo, hi, MENU_TAB_FADE, dim);
-		x += ui_text_width(fm, t) + apart;
-	}
-	ui_text_faded(a->r, fh, cur, cur_x + dx, ui_cap_y(fh, cy), lo, hi, MENU_TAB_FADE, txt);
-	return aw;
+	if (p < 1.0f) redraw_now();
+	return p;
 }
 
 /* MENU's tab row in the heading band, centered on the capitals at `cy`, the
  * L1 glyph at the band's left end (`zone_l`) and R1 at its right end
  * (`zone_r`, before Zyper, or the content's edge with him off), and the tabs
- * between them. Moving, the tab it came from slides out the way the press
- * went and the new one in from the other side, in **move** on **out**, and
- * the glyphs hold still. Returns the width of the bar under the name
- * (menu_tabs_bar), which takes the new name's width as it goes. */
+ * between them: src/ds/tabs.c's row, which Storage's cards draw too.
+ * Returns the width of the bar under the name (ds_tabs_bar), which takes
+ * the new name's width as it goes. */
 static int menu_tabs_draw(app *a, const menu_tabs *t, int cx, int cy,
                           int zone_l, int zone_r)
 {
-	const int size = 40, gpad = 12;
-	int lw = ui_button_width("L1", size), rw = ui_button_width("R1", size);
-	int lo = zone_l + lw + gpad, hi = zone_r - rw - gpad;
-	float p = menu_tabs_p(t);
-	int aw, w;
-
-	ui_button(a->r, "L1", zone_l + lw / 2, cy, size, UI_BUTTON_PLAIN);
-	ui_button(a->r, "R1", zone_r - rw / 2, cy, size, UI_BUTTON_PLAIN);
-	if (p < 1.0f && t->from != t->at) {
-		/* the old one gone in the first two fifths, as its rows are */
-		float op = 1.0f - p * 2.5f;
-		int ow = op > 0.0f ? menu_tab_row(a, t, t->from, cx, cy, lo, hi,
-		                                  (int)(-t->dir * DS_TAB_MOVE_NAME * p), op)
-		                   : ui_text_width(ui_font(UI_F_LABEL),
-		                                   t->name(t->from));
-
-		aw = menu_tab_row(a, t, t->at, cx, cy, lo, hi, (int)(t->dir * DS_TAB_MOVE_NAME * (1.0f - p)), p);
-		w = (int)(ow + (aw - ow) * p + 0.5f);
-	} else {
-		w = aw = menu_tab_row(a, t, t->at, cx, cy, lo, hi, 0, 1.0f);
-	}
-	(void)aw;
-	return w;
+	return ds_tabs_draw(a->r, t, menu_tabs_p(t), cx, cy, zone_l, zone_r, 0, NULL);
 }
 
 /* Turn the tabs one way, +1 for R1 and -1 for L1, round the end: the one it
  * came from and which way are kept, for the move between them */
 void tabs_turn(menu_tabs *t, int dir)
 {
-	t->from = t->at;
-	t->at = (t->at + dir + t->count) % t->count;
-	t->dir = dir;
-	t->t0 = anim_now();
-	if (!t->t0) t->t0 = 1;
+	ds_tabs_turn(t, dir, anim_now());
 	g_menu_epoch++;
-}
-
-/* The bar on the heading's rule at `rule_y` under the tab's name: the home's
- * underline, **accent-ink**, the bar's 6 high (DESIGN.md 11.3) */
-static void menu_tabs_bar(app *a, int cx, int rule_y, int w)
-{
-	ui_round_rect(a->r, &(SDL_Rect){ cx - w / 2, rule_y + DS_RULE / 2 - DS_BAR / 2, w, DS_BAR },
-	              DS_BAR / 2, ui_col(theme()->accent_ink, 255));
 }
 
 /* menu_style's picture at the rows' left (g_menu_side), told where it is
@@ -939,7 +854,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		SDL_SetRenderDrawColor(a->r, rule.r, rule.g, rule.b, 255);
 		SDL_RenderFillRect(a->r, &(SDL_Rect){ content_x, panel.y + head_h,
 		                                      content_w, DS_RULE });
-		if (g_menu_tabs) menu_tabs_bar(a, cx, panel.y + head_h, tab_bar_w);
+		if (g_menu_tabs) ds_tabs_bar(a->r, cx, panel.y + head_h, tab_bar_w);
 		menu_zyper_draw(a, &panel, pad);
 	}
 	/* the screen's picture under the rule, its gap under it, or at the top
@@ -1310,6 +1225,35 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 				                  sel_w >= 0.5f ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN, 0.0f, 1.0f,
 				                  lc.a / 255.0f * 0.7f);
 				x += bw;
+			}
+		} else if (two_col && menu_glyph_is(rows[i].value)) {
+			/* A mark before the value's words (MENU_GLYPH_MARK): the
+			 * details page's Card row, the card and its name. The label is
+			 * a caption and keeps its width; words too long for what is
+			 * left slide after the mark, as a long value does */
+			const char *words = menu_glyph_words(rows[i].value);
+			const int ww = ui_text_width(fm, words), lw = ui_text_width(fm, rows[i].label);
+			const int room = content_w - lw - fit_gap - MENU_GLYPH_SIZE - MENU_GLYPH_GAP;
+			const int cy = y + ROW_H(rows[i]) / 2;
+			const ui_glyph g = (ui_glyph)menu_glyph_of(rows[i].value);
+			char val[192];
+
+			ui_fit_value(words);
+			ui_text(a->r, fm, rows[i].label, content_x, ty, -1, lc);
+			if (ww <= room) {
+				ui_text(a->r, fm, words, content_x + content_w, ty, 1, vc);
+				ui_glyph_draw(a->r, g, content_x + content_w - ww - MENU_GLYPH_GAP - MENU_GLYPH_SIZE / 2, cy,
+				              MENU_GLYPH_SIZE, vc);
+			} else if (room > 0) {
+				const int wx = content_x + content_w - room;
+
+				ui_glyph_draw(a->r, g, wx - MENU_GLYPH_GAP - MENU_GLYPH_SIZE / 2, cy, MENU_GLYPH_SIZE, vc);
+				if (menu_row_moves(rows[i], i == sel, visits_all)) {
+					menu_marquee(a->r, fm, words, wx, ty, room, mq_row_phase(i == sel, heading, n, sel), vc);
+				} else {
+					ui_fit_text(fm, words, val, sizeof val, room);
+					ui_text(a->r, fm, val, content_x + content_w, ty, 1, vc);
+				}
 			}
 		} else if (two_col && menu_keys_is(rows[i].value)) {
 			/* Buttons for a value (MENU_KEYS_MARK): the Hotkeys list's keys,

@@ -57,13 +57,19 @@ pub struct Spec {
     /// ZYDEV_HELPERS, config/device/<id>.mk): the page offers PortMaster for
     /// use without Wi-Fi for its cards (portmaster.rs), and only for them
     pub ports: bool,
+    /// The handheld whose card image carries it, on that one's system with
+    /// a board of its own (config/handhelds: "id image"), "" for one with an
+    /// image of its own: the TrimUI Brick Pro's is the Brick's. Its card is
+    /// that image with a line naming it (carried.rs), and its boot label,
+    /// build and image file that handheld's
+    pub carried_by: &'static str,
 }
 
 /// Every handheld this installer knows, in the order the page shows them.
 /// A test handheld is here too: the page offers it as In testing, and its
 /// card is written only from an image file that is for it, until a release
 /// carries its image (config/devices).
-pub static DEVICES: [Spec; 5] = [
+pub static DEVICES: [Spec; 6] = [
     Spec {
         id: "pixel2",
         name: "GKD Pixel 2",
@@ -74,6 +80,7 @@ pub static DEVICES: [Spec; 5] = [
         brick_system: false,
         boards: &[],
         ports: true,
+        carried_by: "",
     },
     Spec {
         id: "brick",
@@ -84,6 +91,7 @@ pub static DEVICES: [Spec; 5] = [
         brick_system: true,
         boards: &[],
         ports: true,
+        carried_by: "",
     },
     // The TrimUI Smart Pro runs the Brick's system: its card is the Brick's
     // layout, with the same closed files, and it runs ports as the Brick does
@@ -96,6 +104,7 @@ pub static DEVICES: [Spec; 5] = [
         brick_system: true,
         boards: &[],
         ports: true,
+        carried_by: "",
     },
     // The R36S, on the Pixel 2's system and card layout with its own boot
     // partition (plastron's board/r36s). Its board's panel is picked on the
@@ -109,6 +118,22 @@ pub static DEVICES: [Spec; 5] = [
         brick_system: false,
         boards: &crate::r36s::BOARDS,
         ports: true,
+        carried_by: "",
+    },
+    // The TrimUI Brick Pro (TG4040), on the Brick's image with a board of its
+    // own: its card is the Brick's, with brick-boot.txt naming it
+    // (carried.rs). Only the TG4040: TrimUI's TG4070, the Brick Pro U, is
+    // another chip in the same body, which ZyperOS doesn't run on
+    Spec {
+        id: "brickpro",
+        name: "TrimUI Brick Pro",
+        the: "the TrimUI Brick Pro",
+        boot_label: "BRICKBOOT",
+        image_var: "ZYPEROS_BRICK_IMAGE",
+        brick_system: true,
+        boards: &[],
+        ports: true,
+        carried_by: "brick",
     },
     // The BatleXP G350, on the RK3326 card layout with its own boot partition
     // (plastron's board/g350) and PortMaster support
@@ -121,6 +146,7 @@ pub static DEVICES: [Spec; 5] = [
         brick_system: false,
         boards: &[],
         ports: true,
+        carried_by: "",
     },
 ];
 
@@ -169,6 +195,17 @@ impl Device {
         self.0.brick_system
     }
 
+    /// The handheld whose card image it is written with: its own, or the
+    /// one that carries it (Spec::carried_by)
+    pub fn image(self) -> Device {
+        Device::from_id(self.0.carried_by).unwrap_or(self)
+    }
+
+    /// Whether another's image carries it (Spec::carried_by)
+    pub fn carried(self) -> bool {
+        self.image() != self
+    }
+
     pub fn from_id(id: &str) -> Option<Device> {
         Device::all().find(|d| d.id() == id)
     }
@@ -178,6 +215,16 @@ impl Device {
 #[cfg(test)]
 pub fn dev(id: &str) -> Device {
     Device::from_id(id).unwrap_or_else(|| panic!("no device {id}"))
+}
+
+/// The installers' shared data, as the Android app reads it from its assets:
+/// tools/installer-data.py writes it from this repository's sources, these
+/// tables among them, and each module's tests hold its part to its own
+/// tables, so the two installers cannot drift
+#[cfg(test)]
+pub(crate) fn installer_data() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../../android/app/src/main/assets/installer-data.json"))
+        .expect("installer-data.json is JSON")
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -232,10 +279,11 @@ fn read_flash_drive(card: &mut Card, root: &str) {
 }
 
 /// The device whose system a boot partition's label names (Spec::boot_label):
-/// PX2BOOT the GKD Pixel 2's, BRICKBOOT the Brick's, and so on. None for any
-/// other label.
+/// PX2BOOT the GKD Pixel 2's, BRICKBOOT the Brick's, and so on; a handheld
+/// another's image carries has that one's label, which names that one. None
+/// for any other label.
 pub fn system_of(label: &str) -> Option<Device> {
-    Device::all().find(|d| d.0.boot_label == label)
+    Device::all().find(|d| !d.carried() && d.0.boot_label == label)
 }
 
 /// The games partition's label: ZYPEROS, or TORTOS on a card made before
@@ -1178,6 +1226,10 @@ mod tests {
         assert!(system::unmounted(json).is_empty(), "nothing of the live stick's is mounted by the installer");
     }
 
+    /// The second card's drive's product, as usbdrive gives it (inquiry.h's
+    /// INQUIRY_SECOND_PRODUCT, held to it by refuses_the_second_card_drive_too)
+    const SECOND_CARD_PRODUCT: &str = "Second card";
+
     /// A handheld's Flash Drive beside a card in a reader: the drive is the
     /// whole disk's ZYPEROS (exFAT, no partition table, mounted as the disk
     /// itself), and lsblk's VENDOR is the drive's inquiry vendor, padded to
@@ -1207,6 +1259,18 @@ mod tests {
         // And with no VENDOR at all (a column lsblk had empty), not one
         let none = json.replace(r#""vendor":"ZyperOS ""#, r#""vendor":null"#);
         assert!(!system::parse(&none)[0].flash_drive);
+        // A handheld with a second card slot: its second card as a second
+        // drive of the same Flash Drive, its own label and product
+        let two = r#"{"blockdevices": [
+          {"name":"sdb","path":"/dev/sdb","size":59861106688,"rm":true,"hotplug":true,"ro":false,"type":"disk","vendor":"ZyperOS ","model":"Games partition","label":"ZYPEROS","fstype":"exfat","mountpoint":"/media/user/ZYPEROS"},
+          {"name":"sdd","path":"/dev/sdd","size":255869321216,"rm":true,"hotplug":true,"ro":false,"type":"disk","vendor":"ZyperOS ","model":"MODEL","label":"GAMES","fstype":"exfat","mountpoint":"/media/user/GAMES"}
+        ]}"#
+        .replace("MODEL", SECOND_CARD_PRODUCT);
+        let cards = system::parse(&two);
+        assert_eq!(cards.len(), 2, "both drives listed");
+        assert!(cards[1].flash_drive, "the second card's drive taken for a card: {:?}", cards[1]);
+        assert_eq!(writable_in(&cards, "/dev/sdd", 255869321216), Err(flash_drive_refused()));
+        assert!(system::unmounted(&two).is_empty(), "nothing of the second card's drive is mounted by the installer");
     }
 
     /// lsblk output captured on a real machine, parsed: LSBLK_JSON=file
@@ -1287,20 +1351,62 @@ mod tests {
                 "app.js's FLASH_DRIVE is not cards.rs's");
     }
 
+    /// One of usbdrive's inquiries (plastron's package/usbdrive/src/
+    /// inquiry.h, `#define NAME "..."`), split as f_mass_storage answers
+    /// INQUIRY with it: its first 8 characters the vendor, the next 16 the
+    /// product, each with its padding off
+    fn usbdrive_inquiry(name: &str) -> (String, String) {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let header = fs::read_to_string(repo.join("plastron/buildroot/package/usbdrive/src/inquiry.h")).unwrap();
+        let inquiry = header
+            .lines()
+            .find_map(|l| l.trim().strip_prefix(&format!("#define {name} ")).map(str::trim))
+            .and_then(|v| v.strip_prefix('"')?.strip_suffix('"'))
+            .unwrap_or_else(|| panic!("inquiry.h's {name}"));
+        let padded: String = format!("{inquiry:<28}");
+        (padded[..8].trim_end().to_string(), padded[8..24].trim_end().to_string())
+    }
+
     /// The vendor the installer knows a Flash Drive by is the one a handheld
     /// gives it: usbdrive's inquiry (plastron's package/usbdrive/src/
     /// inquiry.h), as f_mass_storage splits it, its first 8 characters
     #[test]
     fn knows_the_flash_drive_by_what_usbdrive_says() {
-        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let header = fs::read_to_string(repo.join("plastron/buildroot/package/usbdrive/src/inquiry.h")).unwrap();
-        let inquiry = header
-            .lines()
-            .find_map(|l| l.trim().strip_prefix("#define INQUIRY ").map(str::trim))
-            .and_then(|v| v.strip_prefix('"')?.strip_suffix('"'))
-            .expect("inquiry.h's INQUIRY");
-        let vendor: String = format!("{inquiry:<8}").chars().take(8).collect();
+        let (vendor, _) = usbdrive_inquiry("INQUIRY");
         assert!(flash_drive_vendor(&vendor), "usbdrive's vendor is {vendor:?}, not {FLASH_DRIVE_VENDOR}");
+    }
+
+    /// A handheld with a second card slot gives the computer its second card
+    /// too, as a second drive of the same Flash Drive (usbdrive's lun.1,
+    /// inquiry.h's INQUIRY_SECOND): its partition with no partition table,
+    /// where a card image would land inside the card's own files. The same
+    /// vendor, so it is refused as the first drive is, whatever its product;
+    /// here as Windows reads it (USBSTOR's descriptor), and as every system
+    /// lists it (the tests of lsblk and diskutil, each on its own system)
+    #[test]
+    fn refuses_the_second_card_drive_too() {
+        let (vendor, product) = usbdrive_inquiry("INQUIRY_SECOND");
+        let (_, games) = usbdrive_inquiry("INQUIRY");
+        assert!(flash_drive_vendor(&vendor), "the second card's drive says {vendor:?}, not {FLASH_DRIVE_VENDOR}");
+        assert!(!product.is_empty() && product != games, "the second card's drive is {product:?}, as the first");
+        assert_eq!(product, SECOND_CARD_PRODUCT, "inquiry.h's second product is not the one the tests list");
+        let mut out = vec![0u8; 36];
+        out[10] = 1;
+        let at = |out: &mut Vec<u8>, field: usize, s: &str| {
+            let offset = out.len() as u32;
+            out[field..field + 4].copy_from_slice(&offset.to_le_bytes());
+            out.extend_from_slice(s.as_bytes());
+            out.push(0);
+        };
+        at(&mut out, 12, &format!("{vendor:<8}"));
+        at(&mut out, 16, &format!("{product:<16}"));
+        let d = described(&out).unwrap();
+        assert_eq!(d, Described { removable: true, vendor: vendor.clone(), product: product.clone() });
+        assert!(flash_drive_vendor(&d.vendor), "Windows' descriptor of the second card's drive not refused");
+        let mut second = card();
+        second.flash_drive = flash_drive_vendor(&d.vendor);
+        second.size_bytes = 255869321216;
+        assert_eq!(writable_in(&[second], "t", 255869321216), Err(flash_drive_refused()));
     }
 
     #[test]
@@ -1366,7 +1472,8 @@ mod tests {
         assert_eq!(Device::from_id("pixel2"), Some(dev("pixel2")));
         assert_eq!(Device::from_id("brick"), Some(dev("brick")));
         assert_eq!(Device::from_id("Pixel2"), None);
-        assert_eq!(Device::from_id("brickpro"), None);
+        assert_eq!(Device::from_id("brickpro"), Some(dev("brickpro")));
+        assert_eq!(Device::from_id("tg4070"), None);
     }
 
     /// Each device's facts as the installer had them when each was its own
@@ -1388,10 +1495,23 @@ mod tests {
                 ("brick", "TrimUI Brick", "the TrimUI Brick", "BRICKBOOT", "ZYPEROS_BRICK_IMAGE", true, false),
                 ("smartpro", "TrimUI Smart Pro", "the TrimUI Smart Pro", "SMARTBOOT", "ZYPEROS_SMARTPRO_IMAGE", true, false),
                 ("r36s", "R36S", "the R36S", "R36SBOOT", "ZYPEROS_R36S_IMAGE", false, true),
+                ("brickpro", "TrimUI Brick Pro", "the TrimUI Brick Pro", "BRICKBOOT", "ZYPEROS_BRICK_IMAGE", true, false),
                 ("g350", "BatleXP G350", "the BatleXP G350", "G350BOOT", "ZYPEROS_G350_IMAGE", false, false),
             ]
         );
         assert_eq!(dev("r36s").spec().boards, &crate::r36s::BOARDS[..]);
+    }
+
+    /// The Brick Pro on the Brick's image, the only handheld another's image
+    /// carries here; a Brick's card is the Brick's
+    #[test]
+    fn the_brick_pro_is_on_the_bricks_image() {
+        let pro = dev("brickpro");
+        assert!(pro.carried() && pro.image() == dev("brick"));
+        for d in Device::all().filter(|&d| d != pro) {
+            assert!(!d.carried() && d.image() == d, "{d:?}");
+        }
+        assert_eq!(system_of("BRICKBOOT"), Some(dev("brick")), "a BRICKBOOT card is the Brick's system");
     }
 
     /// Each row says what ZyperOS says of the handheld: its name and boot
@@ -1408,6 +1528,7 @@ mod tests {
                 Some(rest[..rest.find('"')?].to_string())
             })
         };
+        let handhelds = fs::read_to_string(repo.join("config/handhelds")).unwrap();
         for d in Device::all() {
             let s = d.spec();
             assert!(!s.id.is_empty() && s.id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()), "{}", s.id);
@@ -1416,7 +1537,14 @@ mod tests {
             assert_eq!(field(&profile, "name").as_deref(), Some(s.name), "{}'s name", s.id);
             assert_eq!(field(&profile, "boot_label").as_deref(), Some(s.boot_label), "{}'s boot label", s.id);
             assert_eq!(s.the, format!("the {}", s.name));
-            let build = fs::read_to_string(repo.join(format!("config/device/{}.mk", s.id)))
+            // Carried where config/handhelds says so ("id image"), and then
+            // its image's handheld's build, boot label and image file
+            let line = handhelds.lines().find(|l| l.split_whitespace().next() == Some(s.id));
+            let carrier = line.and_then(|l| l.split_whitespace().nth(1)).unwrap_or("");
+            assert_eq!(s.carried_by, carrier, "{}: config/handhelds' line {line:?}", s.id);
+            let i = d.image().spec();
+            assert!(!d.carried() || (s.boot_label == i.boot_label && s.image_var == i.image_var), "{}", s.id);
+            let build = fs::read_to_string(repo.join(format!("config/device/{}.mk", i.id)))
                 .unwrap_or_else(|e| panic!("{}'s build: {e}", s.id));
             let backend = build.lines().find_map(|l| l.strip_prefix("ZYDEV_BACKEND = ")).map(str::trim);
             assert_eq!(s.brick_system, backend == Some("brick"), "{}: ZYDEV_BACKEND {backend:?}", s.id);
@@ -1424,16 +1552,44 @@ mod tests {
             // has_helper ports): PortMaster without Wi-Fi only for those
             let helpers = build.lines().find_map(|l| l.strip_prefix("ZYDEV_HELPERS = ")).unwrap_or("");
             assert_eq!(s.ports, helpers.split_whitespace().any(|h| h == "ports"), "{}: ZYDEV_HELPERS {helpers}", s.id);
-            assert_eq!(system_of(s.boot_label), Some(d));
-            for o in Device::all().filter(|&o| o != d) {
+            assert_eq!(system_of(s.boot_label), Some(d.image()));
+            for o in Device::all().filter(|&o| o != d && !o.carried() && !d.carried()) {
                 let t = o.spec();
                 assert!(t.boot_label != s.boot_label && t.image_var != s.image_var, "{} and {}", s.id, t.id);
             }
         }
     }
 
+    /// The Android app's copy of the devices (installer-data.json) is this
+    /// table's, in its order, with the ones a release carries the image of
+    /// (config/devices) marked and the image that carries each, and the
+    /// Flash Drive's vendor is this one
+    #[test]
+    fn the_android_app_has_the_same_devices() {
+        let data = installer_data();
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let released = fs::read_to_string(repo.join("config/devices")).unwrap();
+        let released: Vec<&str> =
+            released.lines().map(|l| l.split('#').next().unwrap().trim()).filter(|l| !l.is_empty()).collect();
+        let rows = data["handhelds"].as_array().expect("handhelds");
+        assert_eq!(rows.len(), DEVICES.len());
+        for (row, d) in rows.iter().zip(Device::all()) {
+            let s = d.spec();
+            assert_eq!(row["id"], s.id);
+            assert_eq!(row["name"], s.name, "{}", s.id);
+            assert_eq!(row["boot_label"], s.boot_label, "{}", s.id);
+            assert_eq!(row["brick_system"], s.brick_system, "{}", s.id);
+            assert_eq!(row["boards"], !s.boards.is_empty(), "{}", s.id);
+            assert_eq!(row["carried_by"], s.carried_by, "{}", s.id);
+            assert_eq!(row["released"], released.contains(&d.image().id()), "{}", s.id);
+        }
+        assert_eq!(data["flash_drive_vendor"], FLASH_DRIVE_VENDOR);
+    }
+
     /// The page's copy of the devices (app.js's DEVICES, which it draws its
-    /// device buttons and names from) is this table's
+    /// device buttons and names from) is this table's, and the line under a
+    /// name is the page's own: the Brick Pro's says the TG4040, as TrimUI's
+    /// TG4070 (the Brick Pro U) is another chip in the same body
     #[test]
     fn the_page_has_the_same_devices() {
         let js = include_str!("../../ui/app.js");
@@ -1443,8 +1599,9 @@ mod tests {
         let want: Vec<serde_json::Value> = Device::all()
             .map(|d| {
                 let s = d.spec();
+                let note = if s.id == "brickpro" { "TG4040 only" } else { "" };
                 serde_json::json!({ "id": s.id, "name": s.name, "the": s.the, "boards": !s.boards.is_empty(),
-                                    "ports": s.ports, "closed": s.brick_system })
+                "ports": s.ports, "closed": s.brick_system, "image": d.image().id(), "note": note })
             })
             .collect();
         assert_eq!(page, serde_json::Value::from(want), "app.js's DEVICES is not cards.rs's DEVICES");
@@ -1488,6 +1645,10 @@ mod tests {
         assert_eq!(writable_in(&[flash], "disk13", 59861106688), Err(flash_drive_refused()));
         // A handheld from before, whose drive said it was the card
         assert!(system::card_of(&disk, &info("ZyperOS R36S card Media")).unwrap().flash_drive);
+        // The second card's drive, from a handheld with a second card slot
+        let second = system::card_of(&disk, &info(&format!("ZyperOS {SECOND_CARD_PRODUCT} Media"))).unwrap();
+        assert!(second.flash_drive, "the second card's drive taken for a card: {second:?}");
+        assert_eq!(writable_in(&[second], "disk13", 59861106688), Err(flash_drive_refused()));
         // The same disk from another drive: a flash drive formatted with no
         // partition table, which the installer may erase
         let stick = system::card_of(&disk, &info("SanDisk Cruzer Blade Media")).unwrap();

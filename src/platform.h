@@ -35,13 +35,14 @@
  * So a new handheld's platform file links with the required ones alone, and
  * takes the optional ones as each part is brought up. */
 
-/* The canvas every screen is drawn in (src/canvas.h): 768 units high on
- * every handheld, and as wide as its panel's shape makes it, 1024 on a 4:3
- * panel, 1368 on a 16:9 one. A run-time width, set from the device's profile
- * at the start: a screen lays itself out from it, never from a typed 1024. */
+/* The canvas every screen is drawn in (src/canvas.h): at least 1024 x 768
+ * units, the shape of the handheld's panel, 1024 x 768 on a 4:3 panel,
+ * 1368 x 768 on a 16:9 one, 1024 x 1024 on a 1:1 one. A run-time size, set
+ * from the device's profile at the start: a screen lays itself out from it,
+ * never from a typed 1024 or 768. */
 #include "canvas.h"
 #define ZYPEROS_SCREEN_W canvas_w
-#define ZYPEROS_SCREEN_H CANVAS_H
+#define ZYPEROS_SCREEN_H canvas_h
 
 /* THE FORMAT OF EVERY TEXTURE ZYPEROS DRAWS INTO (SDL_TEXTUREACCESS_TARGET):
  * the screen itself on the Pixel 2, the menus' panel pass, the keyboard's and
@@ -201,6 +202,10 @@ void plat_set_menu_keys(bool (*take)(in_button b), void (*run)(in_state *st, in_
  * for a chord carried out over more than one poll (the lock, which waits for
  * the frame it is over to be presented and read back, plat_grab_next) */
 void plat_menu_again(void);   /* shared: platform.c */
+/* MENU's stand-in, the player's MENU Button (src/menubutton.h): IN_NONE for
+ * the handheld's own key alone, IN_R3 or IN_L3, or IN_SELECT for SELECT
+ * held. Kept across a profile change on the host (--device) */
+void plat_menu_as(in_button as);   /* shared: platform.c */
 /* The next frame presented, as it was drawn and before the volume bar over
  * it, given to `done` as an ARGB8888 surface at the drawing's size (the
  * caller's to free), on this thread; NULL to forget one asked for. A video

@@ -43,6 +43,9 @@ typedef struct {
 	bool lr2_taps;
 	/* MENU+START held a second goes Home from anything (tools/zyhome.c) */
 	bool home_chord;
+	/* ...and HOME, a key of its own, goes Home too, at its press (the Brick
+	 * Pro's, IN_HOME in its input): the pages name it for Home */
+	bool home_key;
 	/* L2+R2 flashes the battery's level on lights of the device's own */
 	bool battery_chord;
 	/* The pages say beside the d-pad that the left stick moves as it does,
@@ -147,6 +150,16 @@ typedef struct device_profile {
 	 * host for the other (usbrole) and the gadget at its own address (link.h) */
 	bool link_cable;
 	bool usb_shared_port;    /* one port for the computer and accessories */
+	/* Its card slots: 1, or 2 where a second card holds games beside the
+	 * system card (the R36S's TF2, which plastron's cardslot mounts at
+	 * /mnt/SDCARD2: src/card2.h). Every handheld states it; a second
+	 * slot's rows, tabs and questions show only where it is 2 */
+	int card_slots;
+	/* The second slot's name as printed on the handheld ("TF2"), which a
+	 * notice names where the person acts ("Put it back in TF2"); NULL
+	 * with one slot. The image's cardslot says the same (its board's
+	 * /etc/default/cardslot SLOT=; tools/cardslot-image-check.py) */
+	const char *slot2_name;
 	/* That port's policy where it is not a USB device first (src/usbport.h,
 	 * usbport_of): a host until a screen holds it for a computer
 	 * (host_default), its far end then the gadget controller's state alone
@@ -194,7 +207,8 @@ typedef struct device_profile {
 } device_profile;
 
 /* Each handheld's, device_profile_<id> in src/device/<id>_profile.c, for
- * every id in config/handhelds (src/device/handhelds.h), and the host's */
+ * every id in config/handhelds (src/device/handhelds.h), one another's image
+ * carries among them, and the host's */
 #define ZY_PROFILE_EXTERN(id) extern const device_profile device_profile_##id;
 ZY_HANDHELDS(ZY_PROFILE_EXTERN)
 #undef ZY_PROFILE_EXTERN
@@ -209,10 +223,17 @@ extern const dev_default dev_coreopts_pixel2[];
  * build was told to wear */
 const device_profile *plat_profile(void);
 /* Wear the linked profile named `id`; false, and nothing changed, when the
- * build has none by that name (a device build has its own alone) */
+ * build has none by that name (a device build has its own and the ones its
+ * image carries alone) */
 bool plat_profile_select(const char *id);
+/* Wear the profile the kernel's line names (zyperos.handheld=ID), so an
+ * image that carries another handheld runs as that one: from `line`, or from
+ * /proc/cmdline (ZYPEROS_CMDLINE_FILE in the checks). False, and the build's
+ * own kept, with no such word or no linked profile by that id */
+bool plat_profile_from_cmdline(const char *line);
+bool plat_profile_boot(void);
 /* The `i`th linked profile, from 0, or NULL past the last: every handheld on
- * the host, the device's own alone on a device */
+ * the host, the device's own and the ones its image carries on a device */
 const device_profile *plat_profile_at(int i);
 /* The linked profiles' ids, ", " between them, into `out` (for --device's
  * error: "pixel2, brick, r36s, desktop" on the host, the device's own on a device) */
@@ -236,7 +257,7 @@ static inline const char *dev_menu_word(const device_profile *p)
  * get the buttons this handheld does it with */
 typedef enum {
 	DEV_ROLE_BRIGHTNESS,  /* MENU+VOL on the Pixel 2, F1/F2 where they are keys */
-	DEV_ROLE_HOME,        /* MENU+START held, where zyhome runs */
+	DEV_ROLE_HOME,        /* HOME where it is a key, else MENU+START held, where zyhome runs */
 	DEV_ROLE_BATTERY      /* L2+R2, the battery's level on lights of its own */
 } dev_role;
 /* The buttons `c` does `role` with, as ids' names with "+" for together and
@@ -250,7 +271,7 @@ static inline const char *dev_role_keys(const dev_chords *c, dev_role role)
 	/* The Pixel 2's by the names its glyphs carry, MENU and VOL, as the
 	 * tutorial teaches it (DESIGN.md 12: chords with a plus) */
 	case DEV_ROLE_BRIGHTNESS: return c->bright == DEV_BRIGHT_MENU_VOL ? "MENU+VOL" : "F1/F2";
-	case DEV_ROLE_HOME:       return c->home_chord ? "MENU+START" : (const char *)0;
+	case DEV_ROLE_HOME:       return c->home_key ? "HOME" : c->home_chord ? "MENU+START" : (const char *)0;
 	case DEV_ROLE_BATTERY:    return c->battery_chord ? "L2+R2" : (const char *)0;
 	}
 	return (const char *)0;
@@ -327,6 +348,12 @@ bool plat_link_wifi(void);
  * and hosts at its own cable address (the Smart Pro's, whose Type-C logic is
  * off). The G350's port is never read for one. */
 bool plat_link_cable(void);
+/* The handheld's card slots (the profile's card_slots): 2 where a second
+ * card holds games (src/card2.h), else 1 */
+int plat_card_slots(void);
+/* The second slot's printed name (the profile's slot2_name, "TF2"), or ""
+ * with one slot */
+const char *plat_slot2_name(void);
 /* Whether MENU > Display offers Screen Colors (the profile's screen_colors):
  * Night Light, Contrast and the looks, made by the display's own gamma table */
 bool plat_screen_colors_here(void);

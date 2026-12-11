@@ -76,6 +76,14 @@ BR2_PACKAGE_UTIL_LINUX=y
 BR2_PACKAGE_UTIL_LINUX_BINARIES=y
 BR2_PACKAGE_UTIL_LINUX_PARTX=y
 BR2_PACKAGE_EXFATPROGS=y
+# The second card slot, TF2/EXT (package/cardslot, board/g350's
+# etc/default/cardslot), as on the R36S: fsck.fat and e2fsck check a FAT or
+# ext2/3/4 card after a power cut
+BR2_PACKAGE_CARDSLOT=y
+BR2_PACKAGE_DOSFSTOOLS=y
+BR2_PACKAGE_DOSFSTOOLS_FSCK_FAT=y
+BR2_PACKAGE_E2FSPROGS=y
+# BR2_PACKAGE_E2FSPROGS_FSCK is not set
 
 # No Wi-Fi: the G350 has no radio, and its one USB-C port is a device
 # (board/g350's etc/default/usbrole), so no USB adapter can go in. No

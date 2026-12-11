@@ -38,7 +38,10 @@
  * One index a folder, built the first time a game of it asks (es_media with
  * `wait`, from Box Art's thread or the cover worker), and kept until the card
  * changes (es_forget): which media folders it has, a stat each, and
- * gamelist.xml read once into a table of its games. A folder with neither
+ * gamelist.xml read once into a table of its games. An index is a folder's
+ * under its games root (`roms`): a second card's folder named as one of
+ * the system card's is another folder (src/card2lib.h), so every call names
+ * the root the folder is in. A folder with neither
  * costs nothing after its first look. No SDL: tools/esmedia-check.c links
  * it with src/db.c and src/library.c. */
 
@@ -64,16 +67,16 @@ bool es_media(const char *roms, const char *folder, const char *file, const char
 /* Whether the game has an EmulationStation video, from the folder's index
  * alone (no file is looked at): for the play mark on a cover, asked every
  * frame. False while the index is not built. */
-bool es_has_video(const char *folder, const char *file, const char *name);
+bool es_has_video(const char *roms, const char *folder, const char *file, const char *name);
 
 /* Whether the game has an EmulationStation cover, as es_has_video: a
  * picture gamelist.xml names for it (thumbnail, image, marquee), or one of
  * es_media's names in the folder's picture folders. From the index alone;
  * false while it is not built. */
-bool es_has_cover(const char *folder, const char *file, const char *name);
+bool es_has_cover(const char *roms, const char *folder, const char *file, const char *name);
 
 /* Whether `folder`'s index is built, so es_media without `wait` answers */
-bool es_ready(const char *folder);
+bool es_ready(const char *roms, const char *folder);
 
 /* The folder's index, built now when it is not (es_media's `wait`) */
 void es_build(const char *roms, const char *folder);
@@ -93,7 +96,7 @@ void es_forget(void);
 /* One folder's index dropped, to be built again when a game of it next asks:
  * the File Transfer page wrote its gamelist.xml or into one of its media
  * folders (src/hare.c) */
-void es_forget_folder(const char *folder);
+void es_forget_folder(const char *roms, const char *folder);
 
 /* ---- the game's own, then EmulationStation's -----------------------------
  *
@@ -136,8 +139,8 @@ bool game_media_cart(const char *roms, const char *folder, const char *file, cha
  * take the file from game_media (2026-11-23, moroboshi69 on the Discord: the
  * screensaver showed only the systems with .media, never those whose
  * gamelist.xml names ./images/..., which the shelf shows). */
-bool game_media_listed(const char *folder, const char *file, const char *name, es_kind kind,
-                       char *const *own, int nown);
+bool game_media_listed(const char *roms, const char *folder, const char *file, const char *name,
+                       es_kind kind, char *const *own, int nown);
 
 /* ---- into the library database ------------------------------------------
  *

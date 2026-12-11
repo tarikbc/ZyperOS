@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The Cover and Video page's pictures, decoded off the frame: mediatex.h. */
 #include "mediatex.h"
+#include "card2img.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -32,7 +33,7 @@ static done        g_done[MT_SLOTS];
 
 SDL_Surface *mt_load(const char *path, int px)
 {
-	SDL_Surface *raw = IMG_Load(path), *src, *dst;
+	SDL_Surface *raw = card2_img_load(path), *src, *dst;
 	double k, sx, sy;
 	int tw, th, x, y;
 

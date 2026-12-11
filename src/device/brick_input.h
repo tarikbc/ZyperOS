@@ -2,16 +2,31 @@
 #ifndef ZYPEROS_BRICK_INPUT_H
 #define ZYPEROS_BRICK_INPUT_H
 
-/* The TrimUI Brick's and the Smart Pro's controls as their pads send them
- * (src/device/devinput.h). brick-pad sends the Pixel 2's codes: A, B, X and
- * Y as SOUTH, EAST, NORTH and WEST, named for their labels, and the d-pad as
- * BTN_DPAD_*; MENU BTN_MODE; L2 and R2 plain keys. The Brick's two front
- * keys, its brightness (F1 and F2), are BTN_THUMBL and BTN_THUMBR, and it
- * has no stick. The Smart Pro's reader (tools/sppad.c, tools/sppad_frame.c)
- * sends the same codes but no front keys, and its two sticks: the left
- * (ABS_X, ABS_Y) the d-pad on the launcher's screens, the right (ABS_RX,
- * ABS_RY) its own four; sppad already takes their dead middle out, so none
- * more here. The profiles and Diatom's Brick port read these tables. */
+/* The TrimUI Brick's, the Brick Pro's and the Smart Pro's controls as their
+ * pads send them (src/device/devinput.h). brick-pad sends the Pixel 2's
+ * codes: A, B, X and Y as SOUTH, EAST, NORTH and WEST, named for their
+ * labels, and the d-pad as BTN_DPAD_*; MENU BTN_MODE; L2 and R2 plain keys.
+ * The Brick's two front keys, its brightness (F1 and F2), are BTN_THUMBL and
+ * BTN_THUMBR, and it has no stick. The Smart Pro's reader (tools/sppad.c,
+ * tools/sppad_frame.c) sends the same codes but no front keys, and its two
+ * sticks: the left (ABS_X, ABS_Y) the d-pad on the launcher's screens, the
+ * right (ABS_RX, ABS_RY) its own four; sppad already takes their dead
+ * middle out, so none more here.
+ *
+ * The Brick Pro's brick-pad (its device tree, plastron's board/brick/dts/
+ * sun50iw10p1-trimui-brickpro.dts, from TrimUI's input daemon) sends the
+ * Brick's codes on its own pins, and its three keys more on codes the
+ * Brick's never sends: the sticks' clicks, L3 and R3, BTN_TRIGGER_HAPPY2
+ * and 3 (the Brick's F1 and F2 have the THUMB codes, and BTN_TRIGGER_HAPPY1
+ * is the Pixel 2's MENU), and HOME, KEY_HOMEPAGE, the code TrimUI's pad
+ * sends for it. Its sticks are the Smart Pro's axes, and brick-pad takes
+ * their dead middle out, as TrimUI's daemon does (0.1 of full scale), so
+ * none more here either.
+ *
+ * So BRICKPRO_KEYS is every code a pad on the Brick's system sends, the
+ * table Diatom's Brick port and the image's Home (tools/zyhome.c) read on
+ * all three; each profile reads its own, which tools/inmodel-check.c holds
+ * to what it prints. */
 #include "devinput.h"
 #include "evcode.h"
 
@@ -27,12 +42,19 @@
 	{ EVC_KEY_VOLUMEUP,  IN_VOLUP },  { EVC_KEY_VOLUMEDOWN, IN_VOLDN }, \
 	{ EVC_KEY_POWER,     IN_POWER }
 
-static const dev_code BRICK_KEYS[] = {
-	BRICK_FAMILY_KEYS,
-	{ EVC_BTN_THUMBL, IN_BRIGHTDN }, { EVC_BTN_THUMBR, IN_BRIGHTUP },
-};
+/* The Brick's two front keys, F1 and F2: brightness */
+#define BRICK_FRONT_KEYS \
+	{ EVC_BTN_THUMBL, IN_BRIGHTDN }, { EVC_BTN_THUMBR, IN_BRIGHTUP }
+
+static const dev_code BRICK_KEYS[] = { BRICK_FAMILY_KEYS, BRICK_FRONT_KEYS };
 
 static const dev_code SMARTPRO_KEYS[] = { BRICK_FAMILY_KEYS };
+
+static const dev_code BRICKPRO_KEYS[] = {
+	BRICK_FAMILY_KEYS, BRICK_FRONT_KEYS,
+	{ EVC_BTN_TRIGGER_HAPPY2, IN_L3 }, { EVC_BTN_TRIGGER_HAPPY3, IN_R3 },
+	{ EVC_KEY_HOMEPAGE, IN_HOME },
+};
 
 #define BRICK_INPUT { DEV_KEYS(BRICK_KEYS), { DEV_NO_STICK, DEV_NO_STICK } }
 
@@ -46,5 +68,11 @@ static const dev_code SMARTPRO_KEYS[] = { BRICK_FAMILY_KEYS };
 #define SMARTPRO_INPUT { DEV_KEYS(SMARTPRO_KEYS), { \
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    0 }, \
 	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, 0 } } }
+#define BRICKPRO_INPUT { DEV_KEYS(BRICKPRO_KEYS), { \
+	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    0 }, \
+	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, 0 } } }
+/* What Home reads on the Brick's image (tools/zyhome.c, mk/cross.mk's
+ * <ID>_IMAGE_INPUT): every code its pads send, the Brick Pro's HOME too */
+#define BRICK_IMAGE_INPUT BRICKPRO_INPUT
 
 #endif

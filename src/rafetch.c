@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "atomic.h"
+#include "card2io.h"
 #include "db.h"
 #include "fileio.h"
 #include "i18n.h"
@@ -211,7 +212,8 @@ bool ra_set_from_json_hash(const char *json, size_t len, long gameid,
 	if (js_member(patch, "Title", &v)) { js_str(v, title, sizeof title); tsv_safe(title); }
 
 	snprintf(tmp, sizeof tmp, "%s.part", out_path);
-	out = fopen(tmp, "w");
+	/* on the second card through src/card2io.h */
+	out = card2io_fopen(tmp, "w");
 	if (!out) return false;
 
 	/* The hash last, and only when there is one, so the line is what it was
@@ -273,8 +275,8 @@ bool ra_set_from_json_hash(const char *json, size_t len, long gameid,
 	if (ferror(out)) bad = true;
 	if (fclose(out) != 0) bad = true;
 
-	if (bad || kept == 0) { unlink(tmp); return false; }
-	if (rename(tmp, out_path) != 0) { unlink(tmp); return false; }
+	if (bad || kept == 0) { card2io_unlink(tmp); return false; }
+	if (card2io_rename(tmp, out_path) != 0) { card2io_unlink(tmp); return false; }
 	if (warned)
 		fprintf(stderr, "ra: RA sent its unregistered-client notice for game %ld; "
 		                "dropped\n", gameid);
@@ -367,7 +369,7 @@ int ra_fetch_step(void)
 
 		snprintf(dir, sizeof dir, "%s", g_fq_set);
 		slash = strrchr(dir, '/');
-		if (slash) { *slash = '\0'; mkdir(dir, 0755); }
+		if (slash) { *slash = '\0'; card2io_mkdir(dir, 0755); }
 
 		ok = ra_set_from_json_hash(body, len, g_fq_game, g_fq_hash, g_fq_set);
 		if (!ok && ra_set_json_empty(body, len)) {

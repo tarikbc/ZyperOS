@@ -79,7 +79,9 @@
 #define SCP_RING  14      /* arrivals kept: the run's grid shows 7 (11 on 16:9), Done's wall 14 */
 #define SCP_LAND  520     /* a cover's landing, ms */
 #define SCP_COLS  3
-#define SCP_ROWS  3       /* the Systems grid's rows on the screen */
+/* The Systems grid's rows on the screen: 3 on the 4:3 canvas, a row more
+ * for each tile and gap a taller canvas has */
+#define SCP_ROWS  (3 + canvas_more_h() / (SCP_GRID_H + SCP_GRID_ROWG))
 #define SCP_MB_PER_VIDEO 2.5   /* a ScreenScraper snap, until the card's own say */
 #define SCP_MB_PER_COVER 0.25  /* a cover, until the card's own say */
 /* The page's frame, as Flash Drive's pages (DESIGN.md 11.18, src/ds/page.h):
@@ -360,7 +362,10 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 	if (!sc->folder[0] || a->view[i].owner || is_mp4(sc)) return false;
 	gl = sys_games(&a->view[i]);
 	if (!gl->count) return false;
-	s->games = gl->count;
+	/* The system card's games: its runs read Roms/ (a second card's games,
+	 * src/card2lib.h, get theirs from their own Cover and Video page) */
+	for (k = 0; k < gl->count; k++) s->games += !gl->items[k].card;
+	if (!s->games) return false;
 	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, sc->folder);
 	s->miss = art_missing(dir, sc->exts, NULL, NULL);
 	s->cov = box_art ? true : snaps_covers(sc->folder);
@@ -384,6 +389,8 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 		long secs = 0, last = 0;
 		bool name = false;
 		int w;
+
+		if (g->card) continue;
 
 		if (named && ((npng && bsearch(&stem, png, (size_t)npng, sizeof *png, scp_bsearch_cmp)) ||
 		              es_art_cover(dir, g->file, g->name))) {

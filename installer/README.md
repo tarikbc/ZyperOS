@@ -58,6 +58,12 @@ Add, the extras when nothing can go on that card).
    offered, unless an image file you choose is for it. Before a release
    carries the R36S or the TrimUI Smart Pro, each is offered only for an
    image file that is for it (boot partition `R36SBOOT` or `SMARTBOOT`).
+   The TrimUI Brick Pro (TG4040 only, said under its name) has no image of
+   its own: the Brick's carries it, and it is offered for a Brick image file
+   that has its device tree (`a/brickpro.dtb`). Its card is the Brick's
+   image with `zy_handheld=brickpro` in `brick-boot.txt` on the boot
+   partition (`src-tauri/src/carried.rs`); a Brick image from before it is
+   refused.
    None is chosen at first, unless a card in the computer already
    has ZyperOS: it names its device. An image file dropped on the window on
    this step chooses its device. Each handheld is a card, side by side
@@ -331,6 +337,7 @@ it is published; its device is offered even when the release has no image
 for it. The page also opens in a plain browser, on made-up cards and a
 made-up write, to look at the design: serve `ui/` and open it (add
 `?r36s` for an image file that is the R36S's, which shows its board choice,
+`?image=brickpro` for a Brick image file that carries the TrimUI Brick Pro,
 `?release` for a release to download, the Pixel 2's only, `&brick` for the
 Brick's too, `?nocard` for no card, and
 `?update=available` for a newer installer to update to; `downloading`,

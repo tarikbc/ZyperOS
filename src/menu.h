@@ -9,6 +9,8 @@
 #define ZYPEROS_MENU_H
 
 #include <stdbool.h>
+#include "design.h"
+#include <stddef.h>
 
 typedef struct {
 	const char *label;
@@ -40,6 +42,19 @@ extern const char MENU_KEY_X[];
  * at MENU_PARTNER_SIZE in the dim look after the words: the Controls tab's
  * mark of a game button another button gives too (DESIGN.md 11.45) */
 #define MENU_PARTNER_MARK "\x1bP"
+/* A value with a mark before its words: MENU_GLYPH_MARK, one byte that is
+ * 'A' plus the mark's ui_glyph (src/ds/glyph.h), then the words, drawn as
+ * the mark MENU_GLYPH_SIZE across in the value's color, MENU_GLYPH_GAP, and
+ * the words: the details page's Card row, the second card's mark before its
+ * name (DESIGN.md 11.69). Text, so a panel's snapshot keeps it as it keeps
+ * any value. menu_glyph_value writes one. */
+#define MENU_GLYPH_MARK "\x1bG"
+#define MENU_GLYPH_SIZE 40
+#define MENU_GLYPH_GAP  (DS_GRID * 3 / 2)
+bool menu_glyph_is(const char *value);
+int menu_glyph_of(const char *value);          /* its ui_glyph, -1 for none */
+const char *menu_glyph_words(const char *value);
+void menu_glyph_value(int glyph, const char *words, char *out, size_t n);
 #define MENU_PARTNER_SIZE 32
 #define MENU_KEYS_SIZE 44
 bool menu_keys_is(const char *label);

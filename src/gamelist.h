@@ -37,6 +37,10 @@ typedef struct {
 	snaprest details;
 } gl_motion;
 
+/* A grey row's name, in percent of **text-dim** (DESIGN.md "A second card":
+ * the second card lab's .sc-row.grey .nm, opacity .62) */
+#define GL_GREY_NAME 62
+
 typedef struct {
 	const char *heading;            /* the system, and the folder it is in */
 	int count, cursor;
@@ -49,6 +53,10 @@ typedef struct {
 	int (*folder_of)(void *ctx, int i);
 	/* Whether row i is a favorite: a heart at its end. NULL on Favorites. */
 	bool (*fav_of)(void *ctx, int i);
+	/* Whether row i is a second card's game while its card is out (DESIGN.md
+	 * "A second card"): its words in **text-dim**, its name at GL_GREY_NAME
+	 * of that; NULL for none */
+	bool (*grey_of)(void *ctx, int i);
 	/* The pixel folder (ui_make_folder_icon), FA_ICON_W x FA_ICON_H; NULL
 	 * draws none */
 	SDL_Texture *folder_icon;
@@ -98,5 +106,8 @@ bool gl_moving(const gl_motion *m, uint32_t now);
 /* The first row in sight for `cursor` of `count`, from `top`: the cursor
  * kept a row from the window's edge where the list allows it */
 int gl_window(int cursor, int count, int top);
+
+/* The rows in sight on this canvas (GL_ROWS on the 4:3 one): L1/R1's page */
+int gl_in_sight(void);
 
 #endif

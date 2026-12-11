@@ -39,6 +39,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../src/card2io.h"
 #include "../src/cheevos.h"
 #include "../src/design.h"
 #include "../src/net.h"
@@ -53,6 +54,8 @@
 #define ROOT NET_TMP "-card"      /* the card: the set, and its badges beside it */
 #define LOG  NET_TMP "-log"       /* what the stand-in was asked, run by run */
 #define GO   NET_TMP "-go"        /* there: a `held` stand-in goes on */
+#define CARD2 NET_TMP "-card2"    /* a second card (src/card2io.h), ext4 */
+#define SYS2  NET_TMP "-sys"      /* the system card a link on it points at */
 
 /* How long a wait below waits for what it waits for, in ms. Each returns as soon as that holds,
  * so this is only how long a broken fetch keeps the check (2026-11-24). */
@@ -225,13 +228,10 @@ static int count_alpha(SDL_Surface *s, int lo, int hi)
 
 static char g_set[512];
 
-static void write_set(void)
+static void write_set_at(const char *set)
 {
-	FILE *f;
+	FILE *f = fopen(set, "w");
 
-	snprintf(g_set, sizeof g_set, "%s/Roms/GBA/.cheevos/Game.set", ROOT);
-	sh("mkdir -p '%s/Roms/GBA/.cheevos'", ROOT);
-	f = fopen(g_set, "w");
 	/* The format cheevos.c reads (tools/cheevos-check.c): a header, then a
 	 * `#:` row an achievement with its badge last, and its conditions */
 	fputs("#! zyperos-cheevos 2\tgame=100\tconsole=5\ttitle=Test Game\n", f);
@@ -242,6 +242,13 @@ static void write_set(void)
 	fputs("#:\t3\t25\tThree\tThird, a badge RA does not have.\tgone3\n", f);
 	fputs("3\t0xH0000=3\n", f);
 	fclose(f);
+}
+
+static void write_set(void)
+{
+	snprintf(g_set, sizeof g_set, "%s/Roms/GBA/.cheevos/Game.set", ROOT);
+	sh("mkdir -p '%s/Roms/GBA/.cheevos'", ROOT);
+	write_set_at(g_set);
 }
 
 /* ---- the checks ------------------------------------------------------------- */
@@ -422,6 +429,73 @@ static void art(const ds_theme *light, const ds_theme *dark)
 	CHECK(!noticeart_zyper(0, false, dark, NULL), "no height, no Zyper");
 }
 
+/* A second card's set, a badge of it a link to a file of the system card's,
+ * as an ext4 card can have it: curl writes by a path and would write the
+ * system card's file; the badge comes to RAM and is put on the card in the
+ * link's place, the system card's file as it was */
+static void second_card(void)
+{
+	char set[512], held[16] = "";
+	struct stat st;
+	unsigned until;
+	FILE *f;
+
+	sh("mkdir -p '%s/roms/gba/.cheevos/badges'", CARD2);
+	sh("mkdir -p '%s'", SYS2);
+	sh("printf system > '%s/Real.png'", SYS2);
+	sh("ln -s '%s/Real.png' '" CARD2 "/roms/gba/.cheevos/badges/10001.png'", SYS2);
+	snprintf(set, sizeof set, "%s/roms/gba/.cheevos/Game.set", CARD2);
+	write_set_at(set);
+	card2io_mount(CARD2);
+	CHECK(chv_load(set) && chv_count() == 3, "the second card's set loads");
+	g_online = true;
+	setenv("STANDIN", "fast", 1);
+	rb_landed();
+	rb_fetch_loaded();
+	for (until = now_ms() + WAIT_MS; !rb_landed() && now_ms() < until; ) usleep(10 * 1000);
+	CHECK(now_ms() < until, "the second card's badges never landed");
+	if ((f = fopen(SYS2 "/Real.png", "rb"))) {
+		held[fread(held, 1, sizeof held - 1, f)] = '\0';
+		fclose(f);
+	}
+	CHECK(!strcmp(held, "system"), "a badge that was a link: the system card's file as it was (%s)", held);
+	/* landed in the link's place, then into the set's pack (src/rapack.h) */
+	CHECK(rb_have(set, "10001") &&
+	      (lstat(CARD2 "/roms/gba/.cheevos/badges/10001.png", &st) != 0 || !S_ISLNK(st.st_mode)),
+	      "and the badge the second card's own, the link gone");
+	sh("rm -rf '%s'", CARD2);
+	sh("rm -rf '%s'", SYS2);
+
+	/* Its badges folder a link to a folder of the system card's: nothing
+	 * is written there. The fetch ends with nothing landed, so its end is
+	 * told by the next ask starting a curl of its own (one runs at once) */
+	{
+		int calls = log_count("call");
+		DIR *d;
+		struct dirent *e;
+		int there = 0;
+
+		sh("mkdir -p '%s/roms/gba/.cheevos'", CARD2);
+		sh("mkdir -p '%s/badges'", SYS2);
+		sh("ln -s '%s/badges' '" CARD2 "/roms/gba/.cheevos/badges'", SYS2);
+		write_set_at(set);
+		CHECK(chv_load(set) && chv_count() == 3, "the second card's set loads again");
+		rb_fetch_loaded();
+		for (until = now_ms() + WAIT_MS; log_count("call") < calls + 2 && now_ms() < until; usleep(10 * 1000))
+			rb_fetch_loaded();
+		CHECK(now_ms() < until, "the fetch through a linked badges folder never ended");
+		if ((d = opendir(SYS2 "/badges"))) {
+			while ((e = readdir(d))) there += e->d_name[0] != '.';
+			closedir(d);
+		}
+		CHECK(there == 0, "a badges folder that is a link: nothing written on the system card (%d files)",
+		      there);
+	}
+	card2io_mount(NULL);
+	sh("rm -rf '%s'", CARD2);
+	sh("rm -rf '%s'", SYS2);
+}
+
 int main(int argc, char **argv)
 {
 	SDL_Surface *target;
@@ -446,6 +520,7 @@ int main(int argc, char **argv)
 
 	paths();
 	textures(r, &DS_THEME[DS_LIGHT], &DS_THEME[DS_DARK]);
+	second_card();
 	art(&DS_THEME[DS_LIGHT], &DS_THEME[DS_DARK]);
 
 	sh("rm -rf '%s'", ROOT);

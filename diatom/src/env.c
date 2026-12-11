@@ -832,11 +832,33 @@ void diatom_input_set_lstick(bool on)
 	g_lstick = g_lstick_down = g_pad_was = 0;
 }
 
+/* RUN menu=r3 or l3: the stick's press that is MENU (DIATOM_BIT), 0 none.
+ * Turned into MENU wherever the port's pad is read, so nothing past this,
+ * Diatom's own rules or the core, ever sees it as itself */
+static uint32_t g_menu_as;
+
+void diatom_input_set_menu_as(uint32_t bit)
+{
+	g_menu_as = bit & (DIATOM_BIT(DIATOM_BTN_L3) | DIATOM_BIT(DIATOM_BTN_R3));
+	diatom_port_input_menu(g_menu_as, false);
+}
+
+uint32_t diatom_env_menu_as(void)
+{
+	return g_menu_as;
+}
+
+static uint32_t as_menu(uint32_t pad)
+{
+	if (!(pad & g_menu_as)) return pad;
+	return (pad & ~g_menu_as) | DIATOM_BIT(DIATOM_BTN_MENU);
+}
+
 void diatom_env_input_poll(void)
 {
 	int16_t x, y;
 
-	g_pad_was = diatom_port_input_state() | g_lstick;
+	g_pad_was = as_menu(diatom_port_input_state()) | g_lstick;
 	diatom_port_input_poll();
 	g_lstick = g_lstick_on && diatom_port_input_lstick(&x, &y)
 	         ? stick_dpad_of(g_lstick, x, y, STICK_FULL) : 0;
@@ -845,13 +867,13 @@ void diatom_env_input_poll(void)
 
 uint32_t diatom_env_input_state(void)
 {
-	return diatom_port_input_state() | g_lstick;
+	return as_menu(diatom_port_input_state()) | g_lstick;
 }
 
 /* What went down at the last poll, the stick's d-pad's too */
 static uint32_t env_input_pressed(void)
 {
-	return diatom_port_input_pressed() | g_lstick_down;
+	return as_menu(diatom_port_input_pressed()) | g_lstick_down;
 }
 
 static void cb_input_poll(void)

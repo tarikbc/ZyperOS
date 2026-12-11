@@ -564,8 +564,104 @@ static void menu_chords(void)
 	ck(!a && !hide, "held across a resume: no press");
 }
 
+/* SELECT held as the player's MENU Button (RUN menu=select, chord_menu_hold):
+ * MENU, held, from the hold; its press as it is let go; a short press still
+ * the game's; a hotkey or a game button under it first, SELECT's as ever; a
+ * game button already held, SELECT the game's at once; and with no hold,
+ * the rule as it always was. */
+static void select_menu(void)
+{
+	const int wait = (DIATOM_MENU_HOLD_MS + TURN_MS - 1) / TURN_MS;
+	chord c;
+	chord_out o = { 0 };
+	uint32_t was = 0;
+	int t;
+
+	/* Held alone: MENU, held, nothing opened yet, nothing owed */
+	chord_reset(&c);
+	chord_menu_hold(&c, DIATOM_MENU_HOLD_MS);
+	for (t = 0; t <= wait; t++) {
+		o = chord_turn(&c, SEL, was, 1000 + (uint64_t)t * TURN_MS, ALL);
+		was = SEL;
+		if (t == wait - 1) ck(!o.menu_held && !o.menu, "hold: before the second, no MENU yet");
+		if (t == (CHORD_HOLD_MS + TURN_MS - 1) / TURN_MS + 1)
+			ck(o.hide & SEL, "hold: SELECT still hidden past CHORD_HOLD_MS (not the game's)");
+	}
+	ck(o.menu_held && !o.menu, "hold: SELECT held a second is MENU, held, nothing opened yet");
+	ck((o.hide & SEL) && !(o.give & SEL), "hold: and hidden from the game, nothing owed");
+	o = chord_turn(&c, 0, SEL, 1000 + (uint64_t)(wait + 1) * TURN_MS, ALL);
+	ck(o.menu && !o.menu_held, "hold: let go, MENU opens");
+	ck(!(o.give & SEL), "hold: and the game never had that SELECT");
+	o = chord_turn(&c, 0, 0, 1000 + (uint64_t)(wait + 2) * TURN_MS, ALL);
+	ck(!o.menu && !o.menu_held, "hold: once");
+
+	/* A short press: the game's, as it is let go */
+	chord_reset(&c);
+	chord_menu_hold(&c, DIATOM_MENU_HOLD_MS);
+	(void)chord_turn(&c, SEL, 0, 1000, ALL);
+	(void)chord_turn(&c, SEL, SEL, 1000 + TURN_MS, ALL);
+	o = chord_turn(&c, 0, SEL, 1000 + 2 * TURN_MS, ALL);
+	ck(!o.menu && (o.give & SEL), "hold: a short SELECT is the game's, given as it is let go");
+
+	/* R1 under SELECT inside the second: the save, as ever, and no MENU */
+	chord_reset(&c);
+	chord_menu_hold(&c, DIATOM_MENU_HOLD_MS);
+	(void)chord_turn(&c, SEL, 0, 1000, ALL);
+	o = chord_turn(&c, SEL | R1, SEL, 1000 + TURN_MS, ALL);
+	ck(o.acts == 1u << CHORD_SAVE, "hold: SELECT+R1 inside the second still saves");
+	for (t = 2; t <= wait + 2; t++)
+		o = chord_turn(&c, SEL, SEL, 1000 + (uint64_t)t * TURN_MS, ALL);
+	ck(!o.menu_held, "hold: and that SELECT is no MENU, however long");
+	o = chord_turn(&c, 0, SEL, 1000 + (uint64_t)(wait + 3) * TURN_MS, ALL);
+	ck(!o.menu, "hold: and opens nothing as it is let go");
+
+	/* A under SELECT first: the game's SELECT and A, no MENU */
+	chord_reset(&c);
+	chord_menu_hold(&c, DIATOM_MENU_HOLD_MS);
+	(void)chord_turn(&c, SEL, 0, 1000, ALL);
+	o = chord_turn(&c, SEL | A, SEL, 1000 + TURN_MS, ALL);
+	for (t = 2; t <= wait + 2; t++)
+		o = chord_turn(&c, SEL | A, SEL | A, 1000 + (uint64_t)t * TURN_MS, ALL);
+	ck(!o.menu_held && !(o.hide & SEL), "hold: SELECT+A is the game's, never MENU");
+
+	/* A+B+START held, then SELECT: the soft reset at once */
+	chord_reset(&c);
+	chord_menu_hold(&c, DIATOM_MENU_HOLD_MS);
+	(void)chord_turn(&c, A | B | START, 0, 1000, ALL);
+	o = chord_turn(&c, A | B | START | SEL, A | B | START, 1000 + TURN_MS, ALL);
+	ck(!(o.hide & SEL), "hold: A+B+START then SELECT, the game has SELECT at once");
+
+	/* The d-pad held: SELECT still reaches the hold */
+	chord_reset(&c);
+	chord_menu_hold(&c, DIATOM_MENU_HOLD_MS);
+	was = DIATOM_BIT(DIATOM_BTN_LEFT);
+	(void)chord_turn(&c, was, 0, 1000, ALL);
+	for (t = 1; t <= wait + 1; t++) {
+		o = chord_turn(&c, was | SEL, t == 1 ? was : was | SEL, 1000 + (uint64_t)t * TURN_MS, ALL);
+	}
+	ck(o.menu_held, "hold: with the d-pad held, SELECT held a second is still MENU");
+
+	/* A turn as long as the hold: let go past it, MENU all the same */
+	chord_reset(&c);
+	chord_menu_hold(&c, DIATOM_MENU_HOLD_MS);
+	(void)chord_turn(&c, SEL, 0, 1000, ALL);
+	o = chord_turn(&c, 0, SEL, 1000 + DIATOM_MENU_HOLD_MS + 50, ALL);
+	ck(o.menu && !(o.give & SEL), "hold: let go past the hold with no turn between, MENU");
+
+	/* No hold (0, every port before): the game's after CHORD_HOLD_MS */
+	chord_reset(&c);
+	chord_menu_hold(&c, 0);
+	was = 0;
+	for (t = 0; t <= wait; t++) {
+		o = chord_turn(&c, SEL, was, 1000 + (uint64_t)t * TURN_MS, ALL);
+		was = SEL;
+	}
+	ck(!o.menu_held && !(o.hide & SEL), "no hold: SELECT held is the game's, as ever");
+}
+
 int main(void)
 {
+	select_menu();
 	menu_chords();
 	tap();
 	chords();

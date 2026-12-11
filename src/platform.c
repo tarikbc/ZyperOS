@@ -296,8 +296,15 @@ static unsigned (*g_wait_hook)(unsigned ms);
 
 void plat_on_input_wait(unsigned (*hook)(unsigned ms)) { g_wait_hook = hook; }
 
+static inengine *engine(void);
+
 unsigned plat_input_wait_hook(unsigned ms)
 {
+	/* SELECT held as MENU's stand-in: woken when the hold is MENU, which
+	 * no event marks (src/menubutton.h) */
+	const int hold = ie_wait(engine(), SDL_GetTicks());
+
+	if (hold >= 0 && (unsigned)hold < ms) ms = (unsigned)hold;
 	return g_wait_hook ? g_wait_hook(ms) : ms;
 }
 
@@ -312,6 +319,8 @@ static bool (*g_menu_take)(in_button b);
 static void (*g_menu_run)(in_state *st, in_button b);
 static inengine g_in;
 static void (*g_battery)(void);
+/* MENU's stand-in (plat_menu_as), kept for an engine made again */
+static in_button g_menu_as = IN_NONE;
 
 void plat_set_menu_keys(bool (*take)(in_button b), void (*run)(in_state *st, in_button b))
 {
@@ -334,6 +343,7 @@ static inengine *engine(void)
 		g_in.take = g_menu_take;
 		g_in.battery = g_battery;
 		ie_init(&g_in, plat_profile());
+		g_in.menu_as = g_menu_as;
 	}
 	return &g_in;
 }
@@ -399,6 +409,19 @@ void plat_in_begin(in_state *st)
 	const ie_sink s = sink_of(st);
 
 	ie_poll_begin(engine(), &s);
+	ie_tick(engine(), &s, SDL_GetTicks());
+}
+
+void plat_menu_as(in_button as)
+{
+	/* Nothing is held through the change that its let-go would press: no
+	 * in_state to say it to, so a throwaway one */
+	in_state none;
+	const ie_sink s = sink_of(&none);
+
+	memset(&none, 0, sizeof none);
+	g_menu_as = as;
+	ie_menu_as(engine(), &s, as);
 }
 
 void plat_menu_forget(void)

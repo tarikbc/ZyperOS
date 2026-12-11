@@ -25,6 +25,19 @@
  * lands on a filesystem that has them, this becomes realpath on the parent
  * plus a prefix test, and that is not a small change - it is a different
  * function with different failure modes for files that do not exist yet.
+ *
+ * The second card is such a filesystem: it may be ext4, which has links
+ * (xfer_set_card2). Its root is lexical as the others are, and then each
+ * name on the way is looked at where it is on the card: a link anywhere on
+ * the path refuses it, whatever the link points at. Not realpath: a link
+ * that points back inside the card is still not a name the page may use,
+ * and nothing the page makes is ever one.
+ *
+ * That look is a check before a use, and a link can be put in between. So
+ * the server (src/hare.c) never opens, renames or deletes by the path this
+ * gives: every root's files, the system card's too, go from the root's own
+ * descriptor, each folder opened from the one before with no link followed
+ * and the file named in its opened folder (src/pathat.h).
  */
 
 #define XFER_PATH_MAX 1024
@@ -39,6 +52,9 @@ typedef struct {
 	 * writes. Nothing under this root may be a .cfg - not listed, not
 	 * fetched, not deleted. See xfer_init. */
 	bool no_cfg;
+	/* The second card's (xfer_set_card2): a root to every path only while
+	 * it is in (xfer_card2_set) */
+	bool card2;
 } xfer_root;
 
 /* Paths in, rather than platform.h out, so this links into a check without
@@ -48,6 +64,42 @@ void xfer_init(const char *roms_dir, const char *card_dir,
 
 int              xfer_root_count(void);
 const xfer_root *xfer_root_at(int i);
+
+/* THE SECOND CARD (src/card2.h), on a handheld with a second card slot: a
+ * place of its own after ROMs, "card2", that is the card's whole tree from
+ * its top as the card has it - another system's roms/psx stays roms/psx,
+ * and an upload lands in the card's own folders. `mount` is where it is
+ * mounted (card2_mount_path), set before xfer_init; NULL, as it starts, for
+ * none, and the roots are exactly the eight (a handheld with one slot).
+ *
+ * Its console folders are the ones directly in the folder its games are in
+ * (card2_games_root: roms/ or Roms/ any case, else the card's top) whose
+ * name `known` takes: a system's own folder or one of its EmulationStation
+ * names, any case. NULL takes every folder there, as xfer_set_systems's
+ * NULL does for ROMs. */
+void xfer_set_card2(const char *mount, bool (*known)(const char *folder));
+
+/* Where the second card stands:
+ *
+ *   NONE  no place at all: cardslot has said nothing (no state file), and
+ *         the page is the one-slot page
+ *   OUT   the place is listed, and every path into it is refused: the card
+ *         is out, ejected, held by Flash Drive, or not mounted yet
+ *   IN    mounted; `games` is the folder its games are in
+ *
+ * A root that is not in is no root to xfer_resolve, xfer_inside,
+ * xfer_console and xfer_delete_rule: nothing on it is reached, whatever is
+ * at its mount path. */
+typedef enum { XFER_CARD2_NONE, XFER_CARD2_OUT, XFER_CARD2_IN } xfer_card2;
+void       xfer_card2_set(xfer_card2 state, const char *games);
+xfer_card2 xfer_card2_state(void);
+/* Its games folder while it is in, else "" */
+const char *xfer_card2_games(void);
+/* Whether `url_path` (as xfer_resolve takes it, still encoded) is in the
+ * second card's place while it is OUT: the routes answer that, rather than
+ * that the path is no place to look. False while it is NONE, when there is
+ * no such place to be in. */
+bool xfer_card2_out(const char *url_path);
 
 /* A URL path - "roms/NES/Contra%20(USA).zip" - to an absolute one on the
  * card. False for anything that escapes a root, whatever shape the escape
@@ -76,12 +128,15 @@ bool xfer_inside(const char *abs);
  *
  *   NO     a root itself, even empty: ZyperOS's own folders, and the ones
  *          Over The Hare recreates when it starts anyway; and a console's
- *          own folder (xfer_console), even empty
+ *          own folder (xfer_console), even empty; and the second card's
+ *          games folder, its roms/, which the shelf reads it by
  *   EMPTY  only once it is empty: another folder at the top of ROMs; a
  *          folder in Save States that is no console's; and anything in BIOS
- *          or Saves, which are flat by design
+ *          or Saves, which are flat by design. On the second card, a folder
+ *          at its top or at the top of its games folder, as at ROMs's
  *   ALL    with everything in it: a game's own folder inside a console, an
- *          artist, an album, a book - the things a person deletes whole
+ *          artist, an album, a book - the things a person deletes whole;
+ *          on the second card, anything deeper than those
  *
  * Eric's, 2026-09-29. `why`, when not NULL, is set to a line the page can show
  * for NO and EMPTY. Pure, and decided on the resolved path, so no spelling of
@@ -92,7 +147,8 @@ xfer_del xfer_delete_rule(const char *abs, const char **why);
 
 /* A CONSOLE'S OWN FOLDER, for a folder `abs` that resolved into a root: one
  * directly in ROMs or in Save States (the launcher files a system's states
- * under its folder's name) whose name is a system's. The shelf looks for a
+ * under its folder's name) whose name is a system's, or one directly in the
+ * second card's games folder that its `known` takes (xfer_set_card2). The shelf looks for a
  * system's games there by that name, so the page never moves, renames or
  * deletes it (1.0.6 rc.3: the file transfer page no longer moves console
  * folders); everything in it moves, renames and deletes as

@@ -156,6 +156,50 @@ de = %s von %s frei
 ja = %s 空き（全 %s）
 it = %s liberi su %s
 
+[web.room.card]
+note = Under the folders on a handheld with a second card: each card's room, one line a card. The first %s is the card's name (web.room.system_card, or the second card's place), the second, in bold, what is free ("26.2 GB"), the third the card's whole size
+en = %s: %s free of %s
+zh-Hans = %s：%s 可用，共 %s
+es = %s: %s libres de %s
+pt-BR = %s: %s livres de %s
+fr = %s : %s libres sur %s
+de = %s: %s von %s frei
+ja = %s：%s 空き（全 %s）
+it = %s: %s liberi su %s
+
+[web.room.system_card]
+note = The handheld's own card, in the room's line on a handheld with a second card. The glossary's System Card
+en = System Card
+zh-Hans = 系统存储卡
+es = Tarjeta del sistema
+pt-BR = Cartão do sistema
+fr = Carte système
+de = Systemkarte
+ja = システムカード
+it = Scheda di sistema
+
+[web.crumb.system_card]
+note = The heading of ROMs on a handheld with a second card, to tell it from the second card: %s is ROMs. Lower case, as in running text
+en = %s · system card
+zh-Hans = %s · 系统存储卡
+es = %s · tarjeta del sistema
+pt-BR = %s · cartão do sistema
+fr = %s · carte système
+de = %s · Systemkarte
+ja = %s · システムカード
+it = %s · scheda di sistema
+
+[web.card2.note]
+note = Under the list of the second card's place: its folders are the card's own, as another system wrote them (roms/psx), and the handheld reads them so
+en = The card as it is: its own folder names, as the handheld reads them.
+zh-Hans = 存储卡原样显示：文件夹名称是它自己的，掌机也这样读取。
+es = La tarjeta tal como está: sus propios nombres de carpeta, tal como los lee la consola.
+pt-BR = O cartão como ele está: os nomes das pastas dele, como o console os lê.
+fr = La carte telle quelle : ses propres noms de dossiers, tels que la console les lit.
+de = Die Karte, wie sie ist: ihre eigenen Ordnernamen, so wie die Konsole sie liest.
+ja = カードはそのままです。フォルダ名もカードのもので、本体はそのまま読み込みます。
+it = La scheda così com'è: i suoi nomi delle cartelle, come li legge la console.
+
 [web.ssh.note]
 note = USB File Transfer only: SSH over the same cable. ssh-copy-id is a command
 en = The password is the PIN. Add your key with ssh-copy-id to skip it next time.

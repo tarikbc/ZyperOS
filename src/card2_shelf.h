@@ -1,0 +1,103 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The second card on the shelves (DESIGN.md "A second card"): on a handheld
+ * whose profile has two card slots (plat_card_slots() > 1), what cardslot
+ * says of the card in the second (src/card2.h) followed from the shelf's
+ * loop, and its games in the library as one with the system card's
+ * (src/card2lib.h).
+ *
+ *   - The home comes at its usual time with the system card's games; the
+ *     second card's are listed on a thread of their own once cardslot has it
+ *     mounted, and join the shelves in one step on the shelf's pass, each
+ *     shelf's cursor on the game it was on. While cardslot reads or checks
+ *     it, or its games are listed, the card's mark pulses in the status
+ *     corner (card2_shelf_busy).
+ *   - A card the launcher has not seen asks once (by its serial) whether
+ *     its games join; the answer is its Use for Games (card2_use), which
+ *     Storage changes after.
+ *   - Out of its slot, its games stay where they are, grey
+ *     (card2_shelf_grey); A on one is refused. Back, they are its games
+ *     again. A start without it lists none of them.
+ *
+ * Nothing here runs on a handheld with one slot: every call returns at once
+ * and the shelves are what they always were. */
+#ifndef ZYPEROS_CARD2_SHELF_H
+#define ZYPEROS_CARD2_SHELF_H
+
+#include "app.h"
+#include "card2lib.h"
+
+#include <stdbool.h>
+
+/* A pass of the shelf's loop, after its first frame: the card's state
+ * followed, a listing that is done joined, the question asked */
+void card2_shelf_step(app *a);
+
+/* Whether `g` is a second card's game while its card is out: drawn grey,
+ * and A on it refused */
+bool card2_shelf_grey(const game_entry *g);
+/* A on a grey game: the deny sound and "Put the second card back in TF2";
+ * true when `g` is one, and nothing starts */
+bool card2_shelf_deny(const game_entry *g);
+
+/* A grey game's picture, its cover or its card, made grey in place (the
+ * lab's grayscale at 75% of its light: DESIGN.md "A second card"), before
+ * it is a texture: every view draws a grey game's from it */
+void card2_grey_surface(SDL_Surface *s);
+#define CARD2_GREY_LIGHT 75
+
+/* The status corner's mark (src/status.h): whether the card is being read,
+ * checked or listed, and its pulse's step at `now`; *next is when the step
+ * changes, 0 once it stands still (after its first minute, as the
+ * calculating dots do) */
+bool card2_shelf_busy(void);
+int card2_shelf_pulse(unsigned now, unsigned *next);
+
+/* Whether a second card's games have been in the library since the start:
+ * game details' Card row shows from then on */
+bool card2_shelf_seen(void);
+
+/* The scan's part (src/shelfbuild.c): the second card's games of system
+ * `sc` added to its finished listing `l`, titled by their own folder's
+ * rows, those the system card has too left out. How many joined. */
+int card2_shelf_join(const system_cfg *sc, game_list *l);
+/* A second card's game deleted or renamed: the library's listing follows,
+ * so the shelves built again have it as the card has it */
+void card2_shelf_forget(const char *tag, const char *file);
+/* The system card's copy of a game on both cards deleted: true when the
+ * second card's copy is to join in its place (shelves_card2_rebuild) */
+bool card2_shelf_unhide(const char *tag, const char *file);
+void card2_shelf_renamed(const char *tag, const char *file, const char *new_file,
+                         const char *new_name);
+/* The card read again at the next pass, when it is in and used: after a
+ * Rescan, which reads the system card */
+void card2_shelf_reread(void);
+
+/* Where a shelf's game is: its card's games root (P_ROMS, or the second
+ * card's), and its folder there (its system's, or the one the second card
+ * keeps the system's games in). Every place that acts on one game builds
+ * its paths from these. */
+const char *game_roms_root(const system_cfg *s, const game_entry *g);
+const char *game_folder(const system_cfg *s, const game_entry *g);
+
+/* The line of a pop-up that names the folders the card could not read
+ * (card2_listing.unread), three at most: "2 folders on it cannot be read:
+ * gba, megadrive"; "" for none */
+void card2_unread_text(const card2_listing *l, char *out, size_t n);
+
+/* A pop-up's words: `fact` ("9 games joined from the second card"; NULL for
+ * none), then the folders of `l` the card could not read (NULL for none),
+ * then, with `put_in`, "Next time, put it in with the handheld off.", each
+ * after a '\n' (src/ds/pop.h) */
+void card2_facts_text(const char *fact, const card2_listing *l, bool put_in, char *out, size_t n);
+
+/* The question's words for a card of `bytes`, of format `kind`, with
+ * `count` games in its folder `shown` ("roms"; "" at its top): "256 GB ·
+ * exFAT · 1019 games in roms/. Add its games to the library?" */
+void card2_ask_text(unsigned long long bytes, const char *kind, int count, const char *shown,
+                    char *out, size_t n);
+
+/* Host shots and the checks: the card's state as if `out` (its games grey),
+ * the details' row on, the corner busy */
+void card2_shelf_pose(bool seen, bool out, bool busy);
+
+#endif

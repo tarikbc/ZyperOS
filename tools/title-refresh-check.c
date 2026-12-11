@@ -38,6 +38,9 @@ static void dated(const char *rel, bool dir, long when)
 	CHECK(utime(path, &t) == 0);
 }
 static bool is_mp4(const system_cfg *s) { return !strcmp(s->tag, "MP4"); }
+/* Where a game is (src/card2_shelf.h): every game here is the system card's */
+static const char *game_roms_root(const system_cfg *s, const game_entry *g) { (void)s; (void)g; return P_ROMS; }
+static const char *game_folder(const system_cfg *s, const game_entry *g) { (void)g; return s->folder; }
 static void mp4_order_view(sysview *v) { (void)v; failures++; }
 /* The Screenshots shelf's own order (src/shots_screen.h): no shelf here is it */
 static bool shots_shelf(app *a, int s) { (void)a; (void)s; return false; }

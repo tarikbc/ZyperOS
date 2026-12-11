@@ -18,6 +18,18 @@ setexpr.l pllcpux *0x03001000
 setenv devtype mmc
 setenv devnum 0
 setenv distro_bootpart 1
+# A handheld the card names: zy_handheld=ID in brick-boot.txt on the boot
+# partition, the line ZyperOS Installer writes for a handheld this image
+# carries beside the Brick (config/handhelds: "ID brick"), the Brick's chip on
+# a board of its own. boot-slot.cmd boots that handheld's device tree when the
+# slot's system has it, and names the handheld on the kernel's line. Only
+# that one line is taken from the file, and the variable is emptied first,
+# so only the card names a handheld. Loaded where the kernel goes later, as
+# nothing is there yet.
+setenv zy_handheld
+if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /brick-boot.txt; then
+	env import -t ${kernel_addr_r} ${filesize} zy_handheld
+fi
 # A start a charger alone made, the cable plugged into a Brick or a Smart
 # Pro that was off: ZyperOS's charging screen (zycharge=1 on the kernel's
 # line, boot-slot.cmd), as on the Pixel 2. SPL leaves the PMIC's power-on

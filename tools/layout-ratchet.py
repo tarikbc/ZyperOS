@@ -37,8 +37,12 @@ SKIP = {"design.h", "ds/layout.h", "ds/flex.c", "ds/flex.h", "hudglyphs.h", "i18
 SKIP_RE = re.compile(r"(_data\.h|_glyphs?\.h|^i18n_)")
 # Drawings: their numbers are the shape of a picture (a handheld in
 # millimeters, Zyper's face, MP4's cassette, its pixel tape and record), not places on a screen, and no
-# token holds them
+# token holds them. A handheld's device/<id>_measures.h is its body and keys in millimeters,
+# measured on photos or the maker's drawings, which its 3D drawing and the tutorial's art are made
+# from (the R36S Plus's, the R36H's, the TrimUI Brick Pro's): every one of them, by its name, so a
+# new handheld's needs no line here
 ART = {"tourdevice.c", "zypermark.h", "cassette.h", "pixtape.c", "pixtape.h", "vinyl.c", "vinyl.h", "zyperbody.c"}
+ART_RE = re.compile(r"^device/[a-z0-9]+_measures\.h$")
 
 SUFFIX = r"(?:X|Y|W|H|TOP|GAP|PAD|CX|CY|X0|X1|Y0|Y1|ROW|STEP|INSET|MARGIN|LEFT|RIGHT|DX|DY)"
 # A value of numbers alone, an arithmetic of them included ("(800-40)"): a
@@ -104,7 +108,7 @@ def sources():
             if not name.endswith((".c", ".h")):
                 continue
             rel = os.path.relpath(os.path.join(dirpath, name), SRC)
-            if rel in SKIP or rel in ART or SKIP_RE.search(name):
+            if rel in SKIP or rel in ART or ART_RE.match(rel) or SKIP_RE.search(name):
                 continue
             yield rel
 

@@ -13,9 +13,13 @@ ZyperOS Installer, in `installer/`, runs on a computer and is not on the card.
 It is under the same GNU General Public License, keeps Eric Reinsmidt's MIT notice
 for the TortOS Installer code it includes
 (`LICENSES/MIT-TortOS-Installer.txt`), and names the crates it is built from in
-`installer/THIRD-PARTY.md`. The tools that build and check ZyperOS on a
-computer are not on the card either; what they carry from others is in
-`tools/THIRD-PARTY.md`.
+`installer/THIRD-PARTY.md`. ZyperOS Installer for Android, in `android/`,
+runs on a phone and is not on the card either. It is under the same GNU
+General Public License, except the code it takes from EtchDroid, which keeps
+EtchDroid's own GPL-3.0 (`NOTICE`), and names EtchDroid and the libraries it
+is built from in `android/THIRD-PARTY.md`. The tools that build and check
+ZyperOS on a computer are not on the card either; what they carry from others
+is in `tools/THIRD-PARTY.md`.
 
 Everything else on a ZyperOS card is someone else's work under its own
 license. This file names each piece, its source and its license. The card
@@ -72,6 +76,7 @@ that rebuilds it to the same bytes.
 | `mgba_libretro.so` | Game Boy, Color and Advance | MPL-2.0 | https://github.com/libretro/mgba at e31759b plus mGBA's fixes 543a197, 685023e and 8485192 (https://github.com/mgba-emu/mgba); `mk/build-mgba-bridge.sh` builds it |
 | `snes9x2010_libretro.so` | SNES | **Non-commercial** | https://github.com/libretro/snes9x2010 at fe690dd |
 | `snes9x_libretro.so` | SNES (the second core) | **Non-commercial** | https://github.com/libretro/snes9x at 204ea1c (Snes9x 1.63), its libretro core; built by `mk/build-small-cores.sh`, not the buildbot |
+| `gpsp_libretro.so` | Game Boy Advance (the second core) | GPL-2.0 | https://github.com/libretro/gpsp at 5819380 (gpSP v1.1.0), its libretro core with its ARMv8 dynarec and its built-in BIOS (Normmatt's open GBA BIOS, `bios/`, GPL-2.0); built by `mk/build-small-cores.sh`, not the buildbot |
 | `genesis_plus_gx_libretro.so` | Genesis, Master System, Game Gear | **Non-commercial** | https://github.com/libretro/Genesis-Plus-GX at b9c2316 |
 | `stella2014_libretro.so` | Atari 2600 | GPL-2.0 | https://github.com/libretro/stella2014-libretro at 7d1361e |
 | `prosystem_libretro.so` | Atari 7800 | GPL-2.0 | https://github.com/libretro/prosystem-libretro at 8a88014 |

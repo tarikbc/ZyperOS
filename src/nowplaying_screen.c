@@ -790,7 +790,7 @@ static void np_hints(SDL_Renderer *r, bool playing, int kind, int count, int cy,
 	key_hint h[KEYHINTS_MAX];
 	int n = np_hint_list(h, playing, kind, count, video);
 
-	if (!cy) cy = DS_FOOT_Y;
+	if (!cy) cy = canvas_foot_y();
 	keyhints_draw(r, h, n, NPV_X, ZYPEROS_SCREEN_W - NPV_X, cy, KEYHINTS_SPREAD, true, alpha);
 }
 

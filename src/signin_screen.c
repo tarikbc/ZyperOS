@@ -3,6 +3,7 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "confirmq.h"
 #include "design.h"
 #include "net.h"
 #include "panel.h"
@@ -33,19 +34,38 @@
  * address in particular has nowhere else to live: the Wi-Fi screen names the
  * network, and short of asking the router there is no way to find out what
  * address the device took. */
-/* Signing in to RetroAchievements. Two prompts and a request; the account
- * screen is deliberately not a screen, because there is nothing to look at
- * until there is something to say.
+/* MENU > Connections' two account rows (DESIGN.md 11.53): the row is the
+ * account's page. Its value says where the account is, and its A asks once
+ * on a linked one (Unlink, Sign Out) and opens the sign-in on the others.
+ *
+ * Beyond the account itself, the row knows one thing: the last sign-in from
+ * it was refused, or RetroAchievements refused the account in a download. It
+ * then says Sign in again, until a sign-in works or the account goes. Not
+ * kept over a power-off: a start begins from what is stored. */
+static bool g_ss_again, g_ra_again;
+
+bool ss_sign_in_again(void) { return g_ss_again; }
+bool ra_sign_in_again(void) { return g_ra_again; }
+void ra_account_refused(void) { g_ra_again = true; }
+
+/* Signing in to RetroAchievements: the user name and the password on one
+ * keyboard, then one request; the account screen is deliberately not a
+ * screen, because the row it opens from already says everything there is.
  *
  * The password is used to get a token and then wiped. Nothing stores it -
  * ra.cfg holds the token, which is what every later call uses anyway.
  *
+ * A sign-in that works says so on the row it came from, Linked as and the
+ * name, with Zyper's hop: no message over it. One that does not says why,
+ * since the row can only say Sign in again.
+ *
  * Says how it went, for Zyper in the top menu: MENU_CHANGED signed in,
- * MENU_FAILED refused or with no network, MENU_STAY when it was left at a
- * prompt. */
+ * MENU_FAILED refused or with no network, MENU_STAY when it was left at the
+ * keyboard. */
 menu_result ra_signin_screen(app *a)
 {
 	char user[RA_USER_MAX] = "", pass[96] = "", err[160] = "";
+	kb_field f[2];
 	menu_row row;
 	kb_result kr;
 	bool ok;
@@ -58,13 +78,11 @@ menu_result ra_signin_screen(app *a)
 		return MENU_FAILED;
 	}
 
-	kr = keyboard_prompt(a, T(S_CHEEVOS_RA_USER), user, (int)sizeof user);
-	if (kr == KB_POWER) { power_off(a); return MENU_STAY; }
-	if (kr != KB_ACCEPT || !user[0]) return MENU_STAY;
-
-	kr = keyboard_prompt(a, T(S_PANEL_PASSWORD), pass, (int)sizeof pass);
+	f[0] = (kb_field){ T(S_CHEEVOS_RA_USER), user, (int)sizeof user };
+	f[1] = (kb_field){ T(S_PANEL_PASSWORD), pass, (int)sizeof pass };
+	kr = keyboard_prompt_fields(a, f, 2);
 	if (kr == KB_POWER) { memset(pass, 0, sizeof pass); power_off(a); return MENU_STAY; }
-	if (kr != KB_ACCEPT || !pass[0]) { memset(pass, 0, sizeof pass); return MENU_STAY; }
+	if (kr != KB_ACCEPT || !user[0] || !pass[0]) { memset(pass, 0, sizeof pass); return MENU_STAY; }
 
 	wait_panel(a, "RetroAchievements", T(S_PANEL_SIGNING_IN));
 	ok = ra_sign_in(user, pass, err, sizeof err);
@@ -72,16 +90,15 @@ menu_result ra_signin_screen(app *a)
 	 * The token it bought is the thing worth keeping. */
 	memset(pass, 0, sizeof pass);
 
+	g_ra_again = !ok;
 	if (ok) {
 		ra_creds_save();
-		snprintf(err, sizeof err, T(S_PANEL_SIGNED_IN_AS), ra_user());
-	} else if (!err[0]) {
-		snprintf(err, sizeof err, "%s", T(S_PANEL_SIGN_IN_FAILED));
+		return MENU_CHANGED;
 	}
-
-	row = (menu_row){ err, NULL, ok };
+	if (!err[0]) snprintf(err, sizeof err, "%s", T(S_PANEL_SIGN_IN_FAILED));
+	row = (menu_row){ err, NULL, false };
 	timed_message(a, "RetroAchievements", &row, 1, 0, MENU_ZYPEROS);
-	return ok ? MENU_CHANGED : MENU_FAILED;
+	return MENU_FAILED;
 }
 
 /* The ScreenScraper account. The same shape as the screen above, and the
@@ -102,6 +119,7 @@ menu_result ra_signin_screen(app *a)
 menu_result ss_signin_screen(app *a)
 {
 	char user[SS_USER_MAX] = "", pass[SS_PASS_MAX] = "", err[160] = "";
+	kb_field f[2];
 	menu_row row;
 	kb_result kr;
 	bool ok;
@@ -116,13 +134,11 @@ menu_result ss_signin_screen(app *a)
 		return MENU_FAILED;
 	}
 
-	kr = keyboard_prompt(a, T(S_SCRAPER_SS_USER), user, (int)sizeof user);
-	if (kr == KB_POWER) { power_off(a); return MENU_STAY; }
-	if (kr != KB_ACCEPT || !user[0]) return MENU_STAY;
-
-	kr = keyboard_prompt(a, T(S_PANEL_PASSWORD), pass, (int)sizeof pass);
+	f[0] = (kb_field){ T(S_SCRAPER_SS_USER), user, (int)sizeof user };
+	f[1] = (kb_field){ T(S_PANEL_PASSWORD), pass, (int)sizeof pass };
+	kr = keyboard_prompt_fields(a, f, 2);
 	if (kr == KB_POWER) { memset(pass, 0, sizeof pass); power_off(a); return MENU_STAY; }
-	if (kr != KB_ACCEPT || !pass[0]) { memset(pass, 0, sizeof pass); return MENU_STAY; }
+	if (kr != KB_ACCEPT || !user[0] || !pass[0]) { memset(pass, 0, sizeof pass); return MENU_STAY; }
 
 	wait_panel(a, "ScreenScraper", T(S_PANEL_SIGNING_IN));
 	ok = ss_sign_in(user, pass, err, sizeof err);
@@ -130,12 +146,42 @@ menu_result ss_signin_screen(app *a)
 
 	/* ss_sign_in stores the account itself, because it is the half that knows
 	 * whether the reply was real. Nothing to save here. */
-	if (ok) snprintf(err, sizeof err, T(S_PANEL_SIGNED_IN_AS), ss_user());
-	else if (!err[0]) snprintf(err, sizeof err, "%s", T(S_PANEL_SIGN_IN_FAILED));
-
-	row = (menu_row){ err, NULL, ok };
+	g_ss_again = !ok;
+	if (ok) return MENU_CHANGED;
+	if (!err[0]) snprintf(err, sizeof err, "%s", T(S_PANEL_SIGN_IN_FAILED));
+	row = (menu_row){ err, NULL, false };
 	timed_message(a, "ScreenScraper", &row, 1, 0, MENU_ZYPEROS);
-	return ok ? MENU_CHANGED : MENU_FAILED;
+	return MENU_FAILED;
+}
+
+/* A on the ScreenScraper row: Unlink, asked once, on a linked account that
+ * works (the password is wiped from memory and from the device's settings);
+ * the sign-in on any other, as the row says. Says how it went, as the
+ * sign-in does. */
+menu_result ss_account_row(app *a)
+{
+	if (!ss_signed_in() || g_ss_again) return ss_signin_screen(a);
+	if (!confirm_ask(a, CQ_SS_UNLINK, T(S_SCRAPER_UNLINK_ACCOUNT_ASK))) return MENU_STAY;
+	ss_creds_clear();
+	ss_creds_save();
+	g_ss_again = false;
+	return MENU_CHANGED;
+}
+
+/* A on the RetroAchievements row: Sign Out, asked once, on an account that
+ * works (earned achievements stay on the account, unlocks still waiting stay
+ * in their queue for the next sign-in); the sign-in on any other, a refused
+ * one too. */
+menu_result ra_account_row(app *a)
+{
+	char q[512];
+
+	if (!ra_signed_in() || g_ra_again) return ra_signin_screen(a);
+	cq_text(CQ_RA_SIGN_OUT, q, sizeof q);
+	if (!confirm_ask(a, CQ_RA_SIGN_OUT, q)) return MENU_STAY;
+	ra_sign_out();
+	g_ra_again = false;
+	return MENU_CHANGED;
 }
 
 /* MENU > SteamGridDB: the key for Box Art's last source (src/sgdb.h).

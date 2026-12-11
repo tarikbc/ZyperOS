@@ -9,7 +9,10 @@
  *
  * The cache keeps 48 (mark, size) textures and, full, lets the one drawn
  * longest ago go. A mark drawn, then 100 others, then drawn again must give
- * the same pixels: the slot that went was not the one in use. */
+ * the same pixels: the slot that went was not the one in use.
+ *
+ * The second card's two marks are the one mark a person tells them by: the
+ * card filled, the card out its outline alone with a line across it. */
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,7 +26,7 @@ static const char *const NAME[] = {
 	"REPEAT", "REPEAT_ONE", "SHUFFLE", "CHARGE", "TRANSFER", "TERMINAL", "USB", "WIFI",
 	"ARROWS", "FINISH", "CANCEL", "PLAY", "CHECK", "HEADPHONES", "LAPTOP", "PHONE",
 	"TO_CARD", "FROM_CARD", "COVER", "FILM", "CLOUD", "BOOK", "GRID", "HEART", "CLOCK",
-	"TROPHY", "SHELF", "WAND", "BEACON", "SEARCH", "GLOBE",
+	"TROPHY", "SHELF", "WAND", "BEACON", "SEARCH", "GLOBE", "CARD", "CARD_OUT", "EJECT",
 };
 _Static_assert(sizeof NAME / sizeof NAME[0] == UI_GLYPH_COUNT, "a ui_glyph with no name in tools/glyph-check.c");
 
@@ -45,7 +48,7 @@ static void shot(SDL_Renderer *r, SDL_Surface *s, ui_glyph g, int size, Uint32 *
 
 int main(void)
 {
-	static Uint32 before[64 * 64], after[64 * 64];
+	static Uint32 before[64 * 64], after[64 * 64], card[64 * 64], out[64 * 64];
 	SDL_Surface *s;
 	SDL_Renderer *r;
 	int g, strokes, heads, lit = 0, i;
@@ -77,6 +80,20 @@ int main(void)
 	shot(r, s, UI_GLYPH_PHONE, 48, before);
 	for (i = 0; i < 64 * 64; i++) lit += (before[i] & 0xff) > 128;
 	if (lit < 100) fail("PHONE at 48 draws almost nothing");
+	/* The second card's two: the card filled, the card out hollow and
+	 * crossed. At 48 across from (8, 8), (24, 27) is inside the card's body
+	 * away from its edges and the cross; (32, 32) is on the cross. */
+	shot(r, s, UI_GLYPH_CARD, 48, card);
+	shot(r, s, UI_GLYPH_CARD_OUT, 48, out);
+	if ((card[27 * 64 + 24] & 0xff) < 200) fail("CARD at 48 is not filled");
+	if ((out[27 * 64 + 24] & 0xff) > 50) fail("CARD_OUT at 48 is filled: it is the outline alone");
+	if ((out[32 * 64 + 32] & 0xff) < 200) fail("CARD_OUT at 48 is not crossed out");
+	/* Eject: the triangle filled at (32, 30), the bar at (32, 45), and the
+	 * ground between them at (32, 39) */
+	shot(r, s, UI_GLYPH_EJECT, 48, card);
+	if ((card[30 * 64 + 32] & 0xff) < 200) fail("EJECT at 48: its triangle is not filled");
+	if ((card[45 * 64 + 32] & 0xff) < 200) fail("EJECT at 48: no bar under the triangle");
+	if ((card[39 * 64 + 32] & 0xff) > 50) fail("EJECT at 48: the triangle and the bar meet");
 	/* 100 other (mark, size) pairs, more than the cache holds, PHONE at 48
 	 * drawn again among them now and then so it stays */
 	for (i = 0; i < 100; i++) {

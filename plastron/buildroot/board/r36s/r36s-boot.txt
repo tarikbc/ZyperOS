@@ -9,6 +9,17 @@
 # and start the R36S again. Try them in this order: 0, 4v22, 2, 3, 1.
 #zy_panel=0
 #
+# AN R36S PLUS? Its board says R36S Plus-V20 and its screen is square
+# (720x720). Write plus after the = instead: the card then drives its
+# screen and ZyperOS lays itself out for it.
+#zy_panel=plus
+#
+# AN R36H? A landscape case with no FN key; its board says HL-R36H-V20 or
+# HL-R36H-V21. Keep its panel line (zy_panel=4 on a V20, 4v22 on a V21) and
+# take the # off the line below too: ZyperOS then knows it is an R36H, and
+# its MENU is R3 (MENU > System > Hotkeys sets another).
+#zy_handheld=r36h
+#
 # A CLONE BOARD? Black with every panel, too: some R36S units are clones,
 # even ones with R36S-V12 2023-08-18 printed on the board, the genuine V12's
 # own name. Their screen's reset and power and every button are wired to
@@ -30,9 +41,16 @@
 # "Clones", says what is known).
 #zy_clone=v2p1
 #
+# AN R36XX? It is the R36S's board with a Wi-Fi chip of its own. Take the #
+# off this line, so the card powers that chip (ZyperOS's
+# docs/devices/r36s.md, "The R36XX"). It goes with a zy_panel line, never
+# with a zy_clone line.
+#zy_board=r36xx
+#
 # The panels' overlays are in overlays/ on this partition (panel-0.dtbo ...
-# panel-4.dtbo, panel-4v22.dtbo). For a panel none of them lights, make the
-# unit's own from the device tree on the card it came with
+# panel-4.dtbo, panel-4v22.dtbo, and the R36S Plus's panel-plus.dtbo). For
+# a panel none of them lights, make the unit's own from the device tree on
+# the card it came with
 # (plastron/scripts/r36s-panel.py, ZyperOS's docs/devices/r36s.md,
 # "Panels"), copy it here as overlays/panel-mine.dtbo and write
 # zy_panel=mine. An overlays/mipi-panel.dtbo here is used when no zy_panel

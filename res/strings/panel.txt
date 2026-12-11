@@ -35,7 +35,7 @@ ja = 目盛り
 it = Barre
 
 [panel.battery_percentage]
-note = MENU > Battery Icon's value: the battery's charge written beside the mark ("82%"). A named choice.
+note = MENU > Battery Icon's value: the battery's charge written inside the battery mark ("82"). A named choice.
 en = Percentage
 zh-Hans = 百分比
 es = Porcentaje
@@ -46,7 +46,7 @@ ja = パーセント
 it = Percentuale
 
 [panel.battery_time]
-note = MENU > Battery Icon's value: the time left written beside the mark ("3 h 20 min"), the time to full on the cable. A named choice.
+note = MENU > Battery Icon's value: the time left written beside the mark ("2h 15m"), the time to full on the cable. A named choice.
 en = Time Left
 zh-Hans = 剩余时间
 es = Tiempo restante
@@ -55,6 +55,17 @@ fr = Temps restant
 de = Restzeit
 ja = 残り時間
 it = Tempo
+
+[panel.battery_both]
+note = MENU > Battery Icon's value: the battery's charge inside the battery mark ("82") and the time left beside it ("2h 15m"), both at once. A named choice: both of the two values before it. review: zh-Hans 两者 (the two of them).
+en = Both
+zh-Hans = 两者
+es = Ambos
+pt-BR = Ambos
+fr = Les deux
+de = Beides
+ja = 両方
+it = Entrambi
 
 [panel.side_lights]
 note = The heading of MENU > LED Lights, the handheld's LEDs.
@@ -132,17 +143,6 @@ fr = Connexion...
 de = Wird angemeldet ...
 ja = サインイン中…
 it = Accesso in corso...
-
-[panel.signed_in_as]
-note = The message after a sign-in worked; %s is the account's user name.
-en = Signed in as %s
-zh-Hans = 已登录为 %s
-es = Sesión iniciada como %s
-pt-BR = Você entrou como %s
-fr = Connecté en tant que %s
-de = Angemeldet als %s
-ja = %s としてサインインしました
-it = Accesso eseguito come %s
 
 [panel.sign_in_failed]
 note = The message when a sign-in did not work and the service said nothing more.

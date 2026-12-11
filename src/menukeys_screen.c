@@ -5,7 +5,13 @@
 #include "aout_route.h"
 #include "blur.h"     /* the still under the lock, blurred */
 #include "canvas.h"
+#include "ctl.h"      /* the MENU Button's word for Home's chord */
 #include "db.h"
+#include "ds/button.h"
+#include "inmodel.h"
+#include "menubutton.h"
+#include "tour.h"
+#include "tourdevice.h"
 #include "design.h"
 #include "i18n.h"
 #include "ingame_screen.h"   /* paused_backdrop: the frame a program stopped on */
@@ -40,6 +46,8 @@
 #define MK_NOTICE_MS 1500
 
 static mk_table g_mk;
+/* The player's MENU Button (src/menubutton.h), for the profile in force */
+static mb_choice g_mb;
 static app *g_app;
 static bool g_cap, g_locked, g_tour;
 static int g_caught = -1;
@@ -59,6 +67,52 @@ void mk_put(const mk_table *t)
 	mk_store(t, s, sizeof s);
 	if (s[0]) db_set_str(db_dev(), MK_DB_KEY, s);
 	else db_del(db_dev(), MK_DB_KEY);
+}
+
+/* ---- MENU Button (src/menubutton.h) ---------------------------------------- */
+
+mb_choice mk_menu_button(void) { return g_mb; }
+
+const char *mk_menu_word(void) { return mb_menu_word(plat_profile(), mb_shown(plat_profile(), g_mb)); }
+
+bool mk_menu_held(void) { return mb_held(mb_shown(plat_profile(), g_mb)); }
+
+/* Everything that reads it told: the buttons (the engine); the glyph MENU is
+ * drawn as, the drawing's key and the words that name it, which show the
+ * handheld's own key where it has one (mb_shown); and Home's chord's file
+ * (tools/zyhome.c), which has no database */
+static void menu_button_apply(void)
+{
+	const in_button shown = mb_stand_in(mb_shown(plat_profile(), g_mb));
+	const in_info *in = shown != IN_NONE ? in_info_of(shown) : NULL;
+
+	plat_menu_as(mb_stand_in(g_mb));
+	ds_keys_menu_as(shown);
+	tourdev_menu_key(in ? (td_key)in->key : TD_MENU);
+	tour_menu_word(mk_menu_word());
+	tour_menu_held(mk_menu_held());
+	if (!ctl_menu_write(ctl_dir(), mb_word(g_mb)))
+		fprintf(stderr, "menubutton: cannot leave %s/%s for Home's chord\n", ctl_dir(), CTL_MENU_NAME);
+	fprintf(stderr, "menubutton: %s\n", mb_word(g_mb));
+}
+
+void mk_wear_menu_button(mb_choice c)
+{
+	if (!mb_offered(plat_profile(), c)) return;
+	g_mb = c;
+	menu_button_apply();
+}
+
+void mk_set_menu_button(mb_choice c)
+{
+	char s[16];
+
+	if (!mb_offered(plat_profile(), c)) return;
+	g_mb = c;
+	mb_store(plat_profile(), c, s, sizeof s);
+	if (s[0]) db_set_str(db_dev(), MB_DB_KEY, s);
+	else db_del(db_dev(), MB_DB_KEY);
+	menu_button_apply();
 }
 
 void mk_capture(bool on)
@@ -337,15 +391,17 @@ static bool music_plays(void)
 #define STILL_PAD   (3 * STILL_RAD)
 #define STILL_W_MAX (CANVAS_W_MAX / STILL_TEXEL)
 #define STILL_H     (ZYPEROS_SCREEN_H / STILL_TEXEL)
+#define STILL_H_MAX (CANVAS_H_MAX / STILL_TEXEL)
 #define STILL_GW_MAX (STILL_W_MAX + 2 * STILL_PAD)
 #define STILL_GH    (STILL_H + 2 * STILL_PAD)
+#define STILL_GH_MAX (STILL_H_MAX + 2 * STILL_PAD)
 
 static SDL_Texture *still_blur(app *a, SDL_Texture *pic)
 {
 	const int gw = ZYPEROS_SCREEN_W / STILL_TEXEL, gh = STILL_H;
 	const int pw = gw + 2 * STILL_PAD, sw = gw * STILL_SS, sh = gh * STILL_SS;
-	static float g[3][STILL_GW_MAX * STILL_GH];
-	float line[STILL_GW_MAX > STILL_GH ? STILL_GW_MAX : STILL_GH];
+	static float g[3][STILL_GW_MAX * STILL_GH_MAX];
+	float line[STILL_GW_MAX > STILL_GH_MAX ? STILL_GW_MAX : STILL_GH_MAX];
 	Uint8 *px = malloc((size_t)sw * sh * 4);
 	Uint32 *out = malloc((size_t)gw * gh * 4);
 	SDL_Texture *t = NULL, *tex = NULL;
@@ -723,6 +779,11 @@ void mk_init(app *a)
 	if (!mk_load(s, &g_mk)) fprintf(stderr, "menukeys: '%s' not read, ZyperOS's own\n", s);
 	merge_shot();
 	plat_set_menu_keys(take, run);
+	/* The MENU Button: a word this handheld does not offer (a card moved
+	 * from one with sticks) is its first choice */
+	db_get_str(db_dev(), MB_DB_KEY, s, sizeof s, "");
+	g_mb = mb_parse(plat_profile(), s);
+	menu_button_apply();
 	/* POWER while music plays: a click locks, a hold turns off */
 	plat_power_on_music(music_plays, power_click);
 }

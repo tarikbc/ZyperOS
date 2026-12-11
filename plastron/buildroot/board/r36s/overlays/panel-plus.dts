@@ -1,0 +1,30 @@
+/dts-v1/;
+/plugin/;
+
+/* An R36S panel, from rk3326-r36splus-linux.dtb, by plastron/scripts/r36s-panel.py */
+/* the R36S Plus's 4.0 in square: 72 x 72 mm, not the stock tree's size (PANEL_SIZE in r36s-panel.py says why) */
+&internal_display {
+	compatible = "rocknix,generic-dsi";
+	panel_description =
+		"G size=72,72 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
+		"M clock=36500 horizontal=720,45,4,45 vertical=720,15,3,11 default=1",
+		"I seq=11 wait=fa",
+		"I seq=b9f11283",
+		"I seq=ba338105f90e0e2000000000000000442500900a0000014f01000037",
+		"I seq=b82522f063",
+		"I seq=bf021100",
+		"I seq=b31010282803ff00000000",
+		"I seq=c0737350500000127000",
+		"I seq=bc46",
+		"I seq=cc0b",
+		"I seq=b480",
+		"I seq=b23c1230",
+		"I seq=e307070b0b030b00000000ff00c010",
+		"I seq=c13600323277f1cccc77773333",
+		"I seq=b50a0a",
+		"I seq=b68888",
+		"I seq=e9c8100a100fa1801231234786a180470800000d00000000000d00000048028baf4602888888888848138baf5713888888888800000000000000000000000000",
+		"I seq=ea9612010101780200000000004f318ba8317588888888884f208ba820648888888888230000010200000000000000000000000000000040a18000000000",
+		"I seq=e0000a0f293b3f4239060d10131514151017000a0f293b3f4239060d10131514151017",
+		"I seq=29 wait=32";
+};

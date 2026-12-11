@@ -2,6 +2,7 @@
 #include "gamern_screen.h"
 
 #include "app.h"
+#include "card2_shelf.h"
 #include "collect.h"
 #include "gamedel.h"
 #include "gamern.h"
@@ -37,7 +38,9 @@ static bool rename_shown(app *a, int owner, const game_entry *g, char *said, siz
 	char folder[CFG_STR], file[LIB_PATH], name[LIB_NAME], typed[LIB_NAME], plain[LIB_NAME];
 	gr_why why;
 
-	snprintf(folder, sizeof folder, "%s", s->folder);
+	/* Its name in the library is kept by the folder it is in on its own
+	 * card (src/card2_shelf.h) */
+	snprintf(folder, sizeof folder, "%s", game_folder(s, g));
 	snprintf(file, sizeof file, "%s", g->file);
 	snprintf(name, sizeof name, "%s", g->name);
 	snprintf(typed, sizeof typed, "%s", g->title[0] ? g->title : g->name);
@@ -64,7 +67,7 @@ static bool rename_shown(app *a, int owner, const game_entry *g, char *said, siz
 bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n)
 {
 	const system_cfg *s = &a->sys.systems[owner];
-	char tag[sizeof s->tag], folder[CFG_STR], core[CFG_STR], exts[CFG_STR];
+	char tag[sizeof s->tag], folder[CFG_STR], core[CFG_STR], exts[CFG_STR], roms[LIB_PATH];
 	char file[LIB_PATH], name[LIB_NAME], typed[LIB_NAME], clean[LIB_NAME];
 	char card_saves[CFG_STR * 2], card_states[CFG_STR * 2], card_cheats[CFG_STR * 2];
 	gd_card card;
@@ -77,7 +80,10 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n)
 	if (gr_shown_only(s->core, g->file, g->dir)) return rename_shown(a, owner, g, said, n);
 	/* Copies: the shelf's entries move once the game takes its name */
 	snprintf(tag, sizeof tag, "%s", s->tag);
-	snprintf(folder, sizeof folder, "%s", s->folder);
+	/* The folder it is in on its own card (src/card2_shelf.h): a second
+	 * card's game's files, details and states go by that folder's name */
+	snprintf(folder, sizeof folder, "%s", game_folder(s, g));
+	snprintf(roms, sizeof roms, "%s", game_roms_root(s, g));
 	snprintf(core, sizeof core, "%s", s->core);
 	snprintf(exts, sizeof exts, "%s", s->exts);
 	snprintf(file, sizeof file, "%s", g->file);
@@ -103,8 +109,9 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n)
 		for (k = 0; k < gl->count && no < cap; k++) {
 			const game_entry *e = &gl->items[k];
 
-			if (!strcmp(o->folder, folder) && !strcmp(e->file, file)) continue;
-			others[no++] = (gd_other){ o->folder, e->file, e->name, hooked, e->dir };
+			if (!strcmp(game_folder(o, e), folder) && e->card == g->card && !strcmp(e->file, file))
+				continue;
+			others[no++] = (gd_other){ game_folder(o, e), e->file, e->name, hooked, e->dir };
 		}
 	}
 	if (!(plan = malloc(sizeof *plan)) || (cap > 0 && !others)) {
@@ -114,7 +121,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n)
 		return false;
 	}
 	snprintf(card_cheats, sizeof card_cheats, "%s/Cheats", P_CARD);
-	card = (gd_card){ P_ROMS, card_saves, card_states, card_cheats };
+	card = (gd_card){ roms, card_saves, card_states, card_cheats };
 	gg = (gd_game){ folder, tag, core, exts, file, name, g->dir };
 	for (;;) {
 		if (keyboard_prompt(a, T(S_GAMEMENU_RENAME), typed, (int)sizeof typed) != KB_ACCEPT ||

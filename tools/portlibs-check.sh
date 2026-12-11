@@ -15,11 +15,13 @@
 # stops whatever imports it: the katanazero port stopped at its start on
 # 1.1.1, "No module named '_bz2'", as Python's bz2 module was off while
 # libbz2 itself was in the image. So, for each device with
-# HAS_PORTS=1 in its sd/<device>/device.sh (the Pixel 2, the R36S, the Brick
-# and the Smart Pro), each line's option is set in the device's Buildroot
-# config (its defconfig with the fragments plastron's scripts/build.sh merges
-# over it, in its flavor's order: board/zyperos/zyperos.config on the Pixel 2
-# and the R36S, board/zyperos/ports.config on all four, and the R36S's own
+# HAS_PORTS=1 in its sd/<device>/device.sh (every handheld in
+# config/handhelds is asked: today the Pixel 2, the R36S, the Brick and the
+# Smart Pro all run them), each line's option is set in the device's
+# Buildroot config (its defconfig with the fragments plastron's
+# scripts/build.sh merges over it, in its flavor's order: today
+# board/zyperos/zyperos.config on the Pixel 2 and the R36S,
+# board/zyperos/ports.config on all four, and the R36S's own
 # board/r36s/r36s.config last), and
 # each line's package is in the device's package list
 # (board/<board>/third-party-packages.md, which plastron's make release holds
@@ -145,8 +147,10 @@ applets() {
 	done
 }
 
-# device NAME CONFIGS... -- PACKAGES [BOARD_LIBS]: each line's option set,
-# its package listed, the board's own libraries' lines with the rest
+# device NAME CONFIGS... -- PACKAGES [BOARD_LIBS]: for a device that runs
+# ports, each line's option set, its package listed (PACKAGES "-": an image
+# no release builds yet, which has no list), the board's own libraries'
+# lines with the rest
 device() {
 	name=$1
 	shift
@@ -155,13 +159,8 @@ device() {
 	shift
 	pkgs=$1
 	board=${2:-}
-	if ! grep -qx 'HAS_PORTS=1' "sd/$name/device.sh" &&
-		! grep -q '^HAS_PORTS=1[[:space:]]' "sd/$name/device.sh"; then
-		ok "$name runs no ports (sd/$name/device.sh), so its image is not held to the list"
-		return
-	fi
 	for c in $configs; do [ -f "$c" ] || { fail "$name: no $c"; return; }; done
-	[ -f "$pkgs" ] || { fail "$name: no $pkgs"; return; }
+	[ "$pkgs" = - ] || [ -f "$pkgs" ] || { fail "$name: no $pkgs"; return; }
 	[ -z "$board" ] || [ -f "$board" ] || { fail "$name: no $board"; return; }
 	before=$fails
 	all=$lines
@@ -177,7 +176,7 @@ device() {
 			[ "$last" = "$opt=y" ] ||
 				echo "  FAIL $name: $so needs $opt=y in$configs ($who)"
 		fi
-		grep -q "^| $pkg |" "$pkgs" ||
+		[ "$pkgs" = - ] || grep -q "^| $pkg |" "$pkgs" ||
 			echo "  FAIL $name: $so's package $pkg is not in $pkgs"
 	done > "$D.dev"
 	# shellcheck disable=SC2086
@@ -186,8 +185,10 @@ device() {
 		cat "$D.dev"
 		fails=$((fails + $(wc -l < "$D.dev")))
 	fi
+	listed=", and its package listed"
+	[ "$pkgs" != - ] || listed=" (no package list: no release builds its image yet, its flavor has no RELEASE=1)"
 	[ "$fails" -eq "$before" ] &&
-		ok "$name: every library the ports load ($all), command they run ($cmds) and Python module they import ($mods) is asked for, and its package listed"
+		ok "$name: every library the ports load ($all), command they run ($cmds) and Python module they import ($mods) is asked for$listed"
 }
 
 # A board's own list, as the shared one: a soname, an option or "-", once each
@@ -208,16 +209,48 @@ for b in $P/board/*/ports-libs.txt; do
 done
 
 echo "the image of each device that runs ports asks for every library they load, command they run and Python module they import"
-device pixel2 "$P/configs/px2_defconfig" "$P/board/zyperos/zyperos.config" "$P/board/zyperos/ports.config" -- \
-	"$P/board/px2/third-party-packages.md" "$P/board/px2/ports-libs.txt"
-# The R36S's system is the Pixel 2's with its own last fragment, the same
-# Mesa among it, so the Pixel 2's GPU libraries hold for it too (its release
-# reads no board list of its own: it has no board/r36s/ports-libs.txt)
-device r36s "$P/configs/r36s_defconfig" "$P/board/zyperos/zyperos.config" "$P/board/zyperos/ports.config" \
-	"$P/board/r36s/r36s.config" -- "$P/board/r36s/third-party-packages.md" "$P/board/px2/ports-libs.txt"
-device brick "$P/configs/brick_defconfig" "$P/board/zyperos/ports.config" -- "$P/board/brick/third-party-packages.md"
-device smartpro "$P/configs/smartpro_defconfig" "$P/board/zyperos/ports.config" -- \
-	"$P/board/smartpro/third-party-packages.md"
+# Every handheld in config/handhelds, each from its plastron flavor as its
+# release reads it (plastron/scripts/release.sh): its defconfig with the
+# fragments over it in the flavor's order, its board's package list where a
+# release builds the image (RELEASE=1 in its flavor: release.sh holds the
+# list to the build; an image no release builds yet has none), and its
+# board's own list of libraries where the board has one (the Pixel 2's; the
+# R36S's board has none, so its release reads none, but its image has the
+# Pixel 2's Mesa, so the check holds it to that list too). A handheld another's
+# image carries (a line "id image" there) is held to that image's. A
+# handheld that runs ports and has no one flavor fails.
+PLASTRON_BOARDS=$P/board
+. plastron/scripts/flavor.sh
+. tools/kernelcfg.sh
+for name in $(kernel_handhelds); do
+	img=$(handheld_image "$name")
+	of=
+	[ "$img" = "$name" ] || of=" (the image of $img, config/handhelds)"
+	if ! grep -Eq '^HAS_PORTS=1([[:space:]]|$)' "sd/$img/device.sh" 2>/dev/null; then
+		ok "$name runs no ports (sd/$img/device.sh), so its image is not held to the list"
+		continue
+	fi
+	fl=$(flavor_of_device "$img")
+	if [ "$(printf '%s\n' "$fl" | grep -c .)" != 1 ]; then
+		fail "$name runs ports$of, and not one of plastron's flavors says DEVICE=$img: no image to read"
+		continue
+	fi
+	board=${fl%/*}
+	configs=$P/configs/$(flavor_get "$fl" DEFCONFIG)
+	for f in $(flavor_get "$fl" FRAGMENTS); do configs="$configs $P/board/$f"; done
+	pkgs=$board/third-party-packages.md
+	[ "$(flavor_get "$fl" RELEASE)" = 1 ] || [ -f "$pkgs" ] || pkgs=-
+	blibs=
+	[ -f "$board/ports-libs.txt" ] && blibs=$board/ports-libs.txt
+	# A flavor on the Pixel 2's system (its zyperos.config fragment) with no
+	# board list of its own, the R36S's and the G350's, is held to the Pixel
+	# 2's GPU libraries: the same Mesa is in its image
+	case " $(flavor_get "$fl" FRAGMENTS) " in
+	*" zyperos/zyperos.config "*) [ -n "$blibs" ] || blibs=$P/board/px2/ports-libs.txt ;;
+	esac
+	# shellcheck disable=SC2086 # plastron's paths, one a word
+	device "$name$of" $configs -- "$pkgs" $blibs
+done
 
 # Mesa's own libraries among them (package mesa3d-px2, the Pixel 2's, the
 # R36S's and QEMU's) are only there when its meson options build them:

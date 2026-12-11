@@ -81,8 +81,10 @@ grep -qx "ONLINE=$ONLINE" $B/rootfs-overlay/etc/default/lastoff &&
 # USB-C port feed a standalone charger IC beside the RK817 (proven on real
 # hardware for both: dc-charger/online=1 while rk817-charger/online=0 and
 # in=0 V), so their profiles hide Charge Limit and the launcher sets no limit.
-# Verify the G350's dc-charger chain matches the R36S's, and every other
-# handheld keeps the default.
+# That charger is its image's device tree's, so every handheld the image runs
+# has it (config/handhelds: the R36S Plus on the R36S's, whose stock tree has
+# the same dc_det_gpio, gpio0 PB3). Verify the G350's dc-charger chain matches
+# the R36S's, and every other handheld keeps the default.
 G=plastron/buildroot/board/g350
 GZ=$G/dts/rk3326-batlexp-g350-zyperos.dts
 code "$GZ" | grep -q 'compatible = "gpio-charger";' &&
@@ -105,15 +107,19 @@ grep -q "^#define DEV_VBUS_IN[[:space:]]*\"$ONLINE\"" $G/usbdrive.h &&
 [ ! -e "$G/rootfs-overlay/etc/default/gauge" ] &&
 	ok "the G350 ships no etc/default/gauge (no side lights; gauge parks idle)" ||
 	bad "board/g350 ships etc/default/gauge even though g350_profile.c sets side_lights = 0"
-grep -q '^	\.no_charge_limit = true,' src/device/r36s_profile.c &&
-	ok "the R36S's profile offers no Charge Limit (no_charge_limit)" ||
-	bad "src/device/r36s_profile.c does not set .no_charge_limit = true"
-grep -q '^	\.no_charge_limit = true,' src/device/g350_profile.c &&
-	ok "the G350's profile offers no Charge Limit (no_charge_limit)" ||
-	bad "src/device/g350_profile.c does not set .no_charge_limit = true"
 for f in src/device/*_profile.c; do
-	[ "$f" = src/device/r36s_profile.c ] || [ "$f" = src/device/g350_profile.c ] && continue
-	grep -q 'no_charge_limit' "$f" && bad "$f sets no_charge_limit: only the R36S and G350 DC chargers have no limit"
+	d=$(basename "$f" _profile.c)
+	[ "$d" = desktop ] && continue
+	img=$(python3 tools/handhelds.py image "$d") || { bad "$f is not a handheld in config/handhelds"; continue; }
+	case $img in
+	r36s|g350)
+		grep -q '^	\.no_charge_limit = true,' "$f" &&
+			ok "$d, on the $img's image, offers no Charge Limit (no_charge_limit)" ||
+			bad "$f does not set .no_charge_limit = true: it runs on the $img's image, with its DC charger" ;;
+	*)
+		grep -q 'no_charge_limit' "$f" &&
+			bad "$f sets no_charge_limit: only the R36S and G350 images' DC chargers have no limit" ;;
+	esac
 done
 M=src/main.c
 mfn() { awk -v f="$1" 'index($0, f) == 1 { on = 1 } on { print } on && /^}/ { exit }' "$M"; }
@@ -126,10 +132,103 @@ mfn 'static int charge_limit_load(void)' | grep -q 'if (!charge_limit_offered())
 mfn 'void charge_limit_apply(void)' | grep -q 'if (charge_limit_offered()) plat_charge_limit_set' &&
 	ok "charge_limit_apply sets the driver's limit only where it is offered" ||
 	bad "charge_limit_apply does not go through charge_limit_offered"
-[ "$(grep -c 'no_charge_limit = !charge_limit_offered()' src/sysmenu_screen.c)" = 3 ] &&
-	! grep -q 'plat_charge_limit_supported' src/sysmenu_screen.c &&
-	ok "MENU's Charge Limit row follows charge_limit_offered, all three places" ||
-	bad "src/sysmenu_screen.c does not hide the row by charge_limit_offered in its three places"
+
+# MENU's rows (sys_menu_zyperos_rows) are laid out from a sys_ui of what the
+# device has, and src/sysmenu_screen.c builds one wherever it needs them: the
+# build, the keys, a jump to a row. Each must hide Charge Limit as
+# charge_limit_offered says, or the R36S shows a limit it cannot keep, or a
+# key lands one row off the one drawn. How many places there are is the
+# file's to choose, so each is found and read: a sys_ui's braces
+# ("sys_ui v = {", "(sys_ui){") with the v.x = lines after them in that
+# function. A place is MENU's when it sets no_screen_colors, a fact only
+# MENU's rows read (a console's rows are built without it).
+S=src/sysmenu_screen.c
+# C lines with the comments and the strings' insides blanked (a "/*" in a
+# string is no comment, a "{" in one no brace); a line stays one line, so a
+# line number is the file's
+ccode() {
+	awk '{
+		o = ""; n = length($0)
+		for (i = 1; i <= n; i++) {
+			ch = substr($0, i, 1)
+			if (c) { if (substr($0, i, 2) == "*/") { c = 0; i++ } continue }
+			if (q != "") {
+				if (ch == "\\") i++
+				else if (ch == q) { o = o ch; q = "" }
+				continue
+			}
+			if (substr($0, i, 2) == "/*") { c = 1; i++; o = o " "; continue }
+			if (substr($0, i, 2) == "//") break
+			if (ch == "\"" || ch == "\047") q = ch
+			o = o ch
+		}
+		q = ""
+		print o
+	}' "$1"
+}
+# One line per place: its line, its function, whether it sets
+# no_screen_colors, whether it sets no_charge_limit = !charge_limit_offered().
+# A sys_ui copied from a call (sys_ui v = menu_dev();) is no place: its facts
+# are the call's.
+places() {
+	ccode "$1" | awk '
+	function braces(s,   t) { t = s; return gsub(/\{/, "", t) - gsub(/\}/, "", s) }
+	function flush(v) {
+		if (!(v in at)) return
+		print at[v] "\t" fn[v] "\t" (txt[v] ~ /no_screen_colors[ \t]*=[^=]/) "\t" \
+		      (txt[v] ~ /no_charge_limit[ \t]*=[ \t]*![ \t]*charge_limit_offered\(\)/)
+		delete at[v]; delete txt[v]; delete fn[v]
+	}
+	{
+		line = $0
+		if (d == 0 && line ~ /^[A-Za-z_]/ && match(line, /[A-Za-z_][A-Za-z0-9_]*[ \t]*\(/)) {
+			f = substr(line, RSTART, RLENGTH); sub(/[ \t]*\($/, "", f)
+		}
+		if (open != "") {
+			txt[open] = txt[open] "\n" line
+			od += braces(line)
+			if (od <= 0) { if (open ~ /^\(/) flush(open); open = "" }
+		} else if (match(line, /\(sys_ui\)[ \t]*\{/)) {
+			k = "(sys_ui)" NR; at[k] = NR; fn[k] = f
+			txt[k] = substr(line, RSTART); od = braces(txt[k])
+			if (od > 0) open = k; else flush(k)
+		} else if (match(line, /(^|[^A-Za-z0-9_])sys_ui[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]*[=;]/)) {
+			rest = substr(line, RSTART + RLENGTH - 1)
+			v = substr(line, RSTART, RLENGTH - 1)
+			sub(/^.*sys_ui[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
+			flush(v)
+			if (rest ~ /^=[ \t]*\{/ || rest ~ /^;/) {
+				at[v] = NR; fn[v] = f; txt[v] = rest; od = braces(rest)
+				if (od > 0) open = v
+			}
+		} else {
+			for (v in at)
+				if (v !~ /^\(/ && line ~ ("(^|[^A-Za-z0-9_.>])" v "\\.[A-Za-z_][A-Za-z0-9_]*[ \t]*=([^=]|$)"))
+					txt[v] = txt[v] "\n" line
+		}
+		d += braces(line)
+		if (d == 0) {
+			nk = 0
+			for (v in at) ks[++nk] = v
+			for (i = 1; i <= nk; i++) flush(ks[i])
+		}
+	}'
+}
+PL=$(places "$S")
+menu=$(printf '%s\n' "$PL" | awk -F'\t' '$3 == 1 { printf "%s%s", s, $2; s = ", " }')
+miss=$(printf '%s\n' "$PL" | awk -F'\t' '$3 == 1 && $4 == 0 { printf "%s%s (line %s)", s, $2, $1; s = ", " }')
+if [ -z "$menu" ]; then
+	bad "$S builds no sys_ui that sets no_screen_colors: no place MENU's rows are laid out from"
+elif [ -n "$miss" ]; then
+	bad "$S builds MENU's rows from a sys_ui with no no_charge_limit = !charge_limit_offered(): $miss"
+else
+	ok "MENU's Charge Limit row follows charge_limit_offered in each sys_ui its rows are laid out from ($menu)"
+fi
+other=$(ccode "$S" | grep -n 'no_charge_limit[[:space:]]*=[^=]' |
+	grep -v 'no_charge_limit[[:space:]]*=[[:space:]]*![[:space:]]*charge_limit_offered()[[:space:]]*[,;]')
+[ -z "$other" ] && ! ccode "$S" | grep -q 'plat_charge_limit_supported' &&
+	ok "nothing in $S hides the row past charge_limit_offered (no plat_charge_limit_supported)" ||
+	bad "$S sets no_charge_limit from something else or asks plat_charge_limit_supported${other:+ (line ${other%%:*})}"
 
 if [ "$fails" -gt 0 ]; then
 	echo "dc-charger-check: $fails failed"

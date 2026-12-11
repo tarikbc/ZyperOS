@@ -60,8 +60,10 @@ run() {
 }
 
 # Wider than any handheld's: the Brick's rune and the Pixel 2's link mark
-# (a phone's USB tethering) together
-WIDEST="00:00 24h wifi=3 bt phones=on tether=on batt=100 chg"
+# (a phone's USB tethering) together, and the battery at its widest, its
+# charge in it at 100% (the cell grown) and the bolt beside it (Percentage,
+# the default on a new card)
+WIDEST="00:00 24h wifi=3 bt phones=on tether=on batt=100 chg icon=percentage"
 fails=0
 shot() {
 	name=$1
@@ -115,13 +117,14 @@ for want in 24h 12h; do
 	fi
 done
 
-# MENU > Battery Icon > Time Left writes "9 h 55 min" where "100%" went: the
-# widest of it, in every language (Chinese's is the longest), with every mark
-# on and File Transfer's too, must still fit the room the corner keeps for it
-# (STATUS_PCT_MAX) and stay clear of the card, the title and the panels. The
-# launcher says CORNER: when the text is wider than its room.
+# MENU > Battery Icon > Both writes "9h 55m" left of the battery with its
+# charge in it: the widest of it, in every language, with the battery at its
+# widest (100% on the cable: the cell grown and the bolt beside it), every
+# mark on and File Transfer's too, must still fit the room the corner keeps
+# for it (STATUS_PCT_MAX) and stay clear of the card, the title and the
+# panels. The launcher says CORNER: when the text is wider than its room.
 echo "the widest Time Left clear of the card, the title and every panel, in every language"
-WIDEST_TIME="00:00 24h wifi=3 bt phones=on tether=on batt=100 chg xfer=on eta=595 icon=time"
+WIDEST_TIME="00:00 24h wifi=3 bt phones=on tether=on batt=100 chg xfer=on eta=595 icon=both"
 for lang in en zh-Hans es pt-BR fr de ja it; do
 	for screen in systems games menu-last; do
 		case $screen in
@@ -145,15 +148,16 @@ for lang in en zh-Hans es pt-BR fr de ja it; do
 	done
 done
 
-# On the cable, Time Left says "On hold" at the Charge Limit and "Charged" when
-# full, in the time's place, beside the battery's plug or bolt; and while it has
-# no time yet, three dots. Each in every language, with every mark on, must fit.
-echo "On hold, Charged and the calculating dots fit the corner, in every language"
+# On the cable, Time Left and Both say "On hold" at the Charge Limit and
+# "Charged" when full, in the time's place, beside the battery and its plug or
+# bolt; and while there is no time yet, nothing. Each in every language, with
+# every mark on, must fit.
+echo "On hold, Charged and no time yet fit the corner, in every language"
 for lang in en zh-Hans es pt-BR fr de ja it; do
 	for state in "held" "full" "calc"; do
 		# shellcheck disable=SC2086
 		run --shot "$D/state-$lang-$state.png" --theme light --lang $lang \
-		    --status "00:00 24h wifi=3 bt phones=on tether=on batt=100 $state xfer=on icon=time" >"$D/one.log" 2>&1
+		    --status "00:00 24h wifi=3 bt phones=on tether=on batt=100 $state xfer=on icon=both" >"$D/one.log" 2>&1
 		st=$?
 		cat "$D/one.log" >>"$D/log"
 		if grep -q "CORNER:" "$D/one.log"; then
@@ -167,10 +171,10 @@ for lang in en zh-Hans es pt-BR fr de ja it; do
 	done
 done
 
-echo "MENU > Battery Icon goes round Bars, Percentage, Time Left and back, saved"
-# Right goes forward from Bars; each press is its own process through the
-# row's real handler, the setting read back from the database. Left goes back,
-# and from Bars round to Time Left.
+echo "MENU > Battery Icon goes round Bars, Percentage, Time Left, Both and back, saved"
+# Right goes forward from Percentage, a new card's; each press is its own
+# process through the row's real handler, the setting read back from the
+# database. Left goes back, and from Bars round to Both.
 rm -f "$D"/userdata/*.db "$D"/userdata/*.sqlite 2>/dev/null
 step() {
 	key=$1
@@ -183,19 +187,19 @@ step() {
 		fails=$((fails + 1))
 	fi
 }
-step right percentage
 step right time
+step right both
 step right bars
+step right percentage
+step left bars
+step left both
 step left time
 step left percentage
-step left bars
-step left time
-step right bars
 
 if [ "$fails" -ne 0 ]; then
 	printf '\n%d FAILED\n' "$fails"
 	exit 1
 fi
 printf '\nok: the corner keeps clear of the card, the title and the panels in\n'
-printf 'the horizontal row and both themes, Time Left fits in every language,\n'
-printf 'and Clock and Battery Icon turn over and are saved\n'
+printf 'the horizontal row and both themes, Time Left and Both fit in every\n'
+printf 'language, and Clock and Battery Icon turn over and are saved\n'

@@ -5,6 +5,11 @@
     python3 tools/genfirststart.py --check      whether it is what this draws
                                                 (make check-genfirststart)
     python3 tools/genfirststart.py --preview F [light]  F: the three over a loop frame
+    python3 tools/genfirststart.py --panel 720x540 DIR  the same at another panel's
+                                                4:3 block, into DIR (not kept: the
+                                                R36S Plus's, which plastron's
+                                                make-splash-frames.py --first-start-r36splus
+                                                takes from build/first-start-r36splus)
 
 A card with no ZyperOS on it gets the copy the system image carries on its
 first start, and a newer system image puts its own in the same way on its
@@ -133,7 +138,7 @@ def write(out):
     x0, y0, x1, y1 = bar.getchannel("A").getbbox()
     with open(os.path.join(out, "first-start.txt"), "w") as f:
         f.write("# The first start's line and bar. Written by tools/genfirststart.py; edit that.\n")
-        f.write("# Panel pixels, 640x480 landscape: the bar's box, every pixel bar.png\n")
+        f.write("# Panel pixels, %dx%d landscape: the bar's box, every pixel bar.png\n" % (PANEL_W, PANEL_H))
         f.write("# draws. It fills left to right: bar.png's pixels from x to the fill,\n")
         f.write("# in its rows only; setup.png's or update.png's everywhere else.\n")
         f.write("# Salt & Pepper's pictures here, Beard's in light/, on each theme's ground.\n")
@@ -163,8 +168,15 @@ def check():
 
 
 def main():
+    global PANEL_W, PANEL_H
     if sys.argv[1:] == ["--check"]:
         sys.exit(check())
+    if len(sys.argv) == 4 and sys.argv[1] == "--panel":
+        PANEL_W, PANEL_H = (int(v) for v in sys.argv[2].split("x"))
+        x0, y0, x1, y1 = write(sys.argv[3])
+        print("%s: setup.png update.png bar.png first-start.txt at %dx%d, bar %d %d %d %d"
+              % (sys.argv[3], PANEL_W, PANEL_H, x0, y0, x1 - x0, y1 - y0))
+        return
     if len(sys.argv) in (3, 4) and sys.argv[1] == "--preview":
         preview(sys.argv[2], sys.argv[3] if len(sys.argv) == 4 else "dark")
         return

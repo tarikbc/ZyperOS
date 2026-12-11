@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The zipped DS games DSperate unpacked, kept under a cap. See src/dscache.h. */
 #include "dscache.h"
+#include "card2io.h"
 
 #include <dirent.h>
 #include <stdlib.h>
@@ -33,7 +34,8 @@ unsigned long long dsc_trim(const char *dir, unsigned long long cap, const char 
 	DIR *d;
 
 	if (removed) *removed = 0;
-	if (!dir || !(d = opendir(dir))) return 0;
+	/* the second card's through src/card2io.h */
+	if (!dir || !(d = card2io_opendir(dir))) return 0;
 	/* Every image, as DSperate's list_cache: a name ending .nds */
 	while ((e = readdir(d))) {
 		size_t len = strlen(e->d_name);
@@ -51,12 +53,12 @@ unsigned long long dsc_trim(const char *dir, unsigned long long cap, const char 
 		x = &v[n];
 		if (snprintf(x->path, sizeof x->path, "%s/%s", dir, e->d_name) >= (int)sizeof x->path)
 			continue;
-		if (stat(x->path, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+		if (card2io_stat(x->path, &st) != 0 || !S_ISREG(st.st_mode)) continue;
 		x->bytes = (unsigned long long)st.st_size;
 		x->stamp = (long)st.st_mtime;
 		/* Its tag: the path and ".tag", which `tag` has room for */
 		snprintf(tag, sizeof tag, "%s.tag", x->path);
-		if (stat(tag, &st) == 0) x->stamp = (long)st.st_mtime;
+		if (card2io_stat(tag, &st) == 0) x->stamp = (long)st.st_mtime;
 		total += x->bytes;
 		n++;
 	}
@@ -68,9 +70,9 @@ unsigned long long dsc_trim(const char *dir, unsigned long long cap, const char 
 			char tag[DSC_PATH + 8];
 
 			if (keep && !strcmp(v[i].path, keep)) continue;
-			if (unlink(v[i].path) != 0) continue;
+			if (card2io_unlink(v[i].path) != 0) continue;
 			snprintf(tag, sizeof tag, "%s.tag", v[i].path);
-			unlink(tag);
+			card2io_unlink(tag);
 			total -= v[i].bytes;
 			freed += v[i].bytes;
 			went++;

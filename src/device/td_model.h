@@ -28,10 +28,15 @@
  * the top edge (the Brick's shoulders), which no front view shows */
 typedef enum { TD_FACE_FRONT, TD_FACE_LEFT, TD_FACE_RIGHT, TD_FACE_TOP, TD_FACE_LEDGE } td_face;
 
-/* Which art draws the body and its keys (src/tourdevice.c): the Brick's
- * and the R36S's are one art of a thin part and a grip below a back ledge,
- * each with its own measures and marks; the Smart Pro's is its own */
-typedef enum { TD_ART_PIXEL2, TD_ART_BRICK, TD_ART_SMARTPRO, TD_ART_R36S, TD_ART_G350 } td_art;
+/* Which art draws the body and its keys (src/tourdevice.c): the Brick's,
+ * the Brick Pro's, the R36S's, the R36S Plus's and the G350's are one art of
+ * a thin part and a grip below a back ledge, each with its own measures and
+ * marks; the Smart Pro's and the R36H's are one landscape art, a block with
+ * its keys on the front and the top edge, each with its own measures */
+typedef enum {
+	TD_ART_PIXEL2, TD_ART_BRICK, TD_ART_SMARTPRO, TD_ART_R36S, TD_ART_G350, TD_ART_R36SPLUS, TD_ART_R36H,
+	TD_ART_BRICKPRO
+} td_art;
 
 /* A key: where on which face, and how big - a round key's radius, an
  * elongated one's half length, a shoulder's half width */
@@ -131,6 +136,9 @@ typedef struct td_flat {
 	/* The sticks, drawn and never pressed (the R36S's); NULL none */
 	const td_flat_stick *sticks;
 	int     n_sticks;
+	/* The sticks' caps are keys too, its model's L3 and R3, lit and pressed
+	 * over the sticks (the R36H's: its MENU may be one of them) */
+	bool    stick_keys;
 } td_flat;
 
 /* One of the model's keys as the flat drawing has it: where, how big, how
@@ -194,5 +202,8 @@ extern const td_model td_model_brick;
 extern const td_model td_model_smartpro;
 extern const td_model td_model_r36s;
 extern const td_model td_model_g350;
+extern const td_model td_model_r36splus;
+extern const td_model td_model_r36h;
+extern const td_model td_model_brickpro;
 
 #endif

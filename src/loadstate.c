@@ -43,14 +43,19 @@ static const str_id RESUME_WORDS[] = {
  * in **title** **text**; the bar's line in **track**, lit in **accent-ink**;
  * the words in **meta** **text-soft**, each line by its capitals' middle. */
 #define LS_ZOOM       1.25f
-#define LS_NAME_MID   DS_LOAD_NAME_MID
-#define LS_WORDS_MID  DS_LOAD_WORDS_MID
+/* The 4:3 block's places: on a canvas taller than 768 the screen is one piece
+ * in the room's middle (canvas_row_y), as a port's loading screen is */
+#define LS_COVER_Y    (DS_LOAD_COVER_Y + canvas_row_y())
+#define LS_BAR_Y      (DS_LOAD_BAR_Y + canvas_row_y())
+#define LS_NAME_MID   (DS_LOAD_NAME_MID + canvas_row_y())
+#define LS_WORDS_MID  (DS_LOAD_WORDS_MID + canvas_row_y())
 /* A resume's: Zyper's loading loop (res/loading) centered, and the words
  * under him, all over the paused frame under scrim.game, in Salt & Pepper's
  * roles as everything over a paused game is (src/ingame_screen.c) */
 #define LS_ZYPER_FRAMES 12
 #define LS_ZYPER_FPS  12
-#define LS_RESUME_MID DS_LOAD_RESUME_MID
+#define LS_ZYPER_Y    (DS_LOAD_ZYPER_Y + canvas_row_y())
+#define LS_RESUME_MID (DS_LOAD_RESUME_MID + canvas_row_y())
 /* What text is owed over the backdrop (DESIGN.md 3.2), and the scrim's
  * step up while it is short, as the port loading screen's (src/portload.c) */
 #define LS_OWED       4.5f
@@ -114,13 +119,13 @@ static SDL_Rect cover_rect(int tw, int th)
 	float k = (float)DS_LOAD_BOX_W / r < DS_LOAD_BOX_H ? (float)DS_LOAD_BOX_W / r : (float)DS_LOAD_BOX_H;
 	float w = r * k * LS_ZOOM, h = k * LS_ZOOM;
 
-	return (SDL_Rect){ (int)lroundf(cx() - w / 2), (int)lroundf(DS_LOAD_COVER_Y - DS_LOAD_RISE - h / 2),
+	return (SDL_Rect){ (int)lroundf(cx() - w / 2), (int)lroundf(LS_COVER_Y - DS_LOAD_RISE - h / 2),
 	                   (int)lroundf(w), (int)lroundf(h) };
 }
 
 static SDL_Rect bar_rect(void)
 {
-	return (SDL_Rect){ cx() - DS_LOAD_BAR_W / 2, DS_LOAD_BAR_Y, DS_LOAD_BAR_W, DS_LOAD_BAR_H };
+	return (SDL_Rect){ cx() - DS_LOAD_BAR_W / 2, LS_BAR_Y, DS_LOAD_BAR_W, DS_LOAD_BAR_H };
 }
 
 /* A line of `f` centered on the canvas, its capitals' middle at `mid`: what
@@ -265,7 +270,7 @@ static SDL_Texture *zyper_frame(app *a, int i)
 
 static SDL_Rect zyper_rect(void)
 {
-	return (SDL_Rect){ cx() - DS_LOAD_ZYPER_W / 2, DS_LOAD_ZYPER_Y, DS_LOAD_ZYPER_W, DS_LOAD_ZYPER_H };
+	return (SDL_Rect){ cx() - DS_LOAD_ZYPER_W / 2, LS_ZYPER_Y, DS_LOAD_ZYPER_W, DS_LOAD_ZYPER_H };
 }
 
 /* ---- the shots' --loadstate --------------------------------------------- */

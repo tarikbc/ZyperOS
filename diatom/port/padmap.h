@@ -8,8 +8,8 @@
  * reads, so a key is the same button over a game as on the shelf. This says
  * only what each logical button is to Diatom: a game's button (DIATOM_BTN_*),
  * a level key (DIATOM_LEVEL_KEY_*, never a core's), or neither (POWER, the
- * launcher's; the right stick's pushes, which a game reads as its analog
- * stick). Every logical button, no default: one left out does not compile
+ * launcher's; HOME, Home's (tools/zyhome.c); the right stick's pushes, which
+ * a game reads as its analog stick). Every logical button, no default: one left out does not compile
  * clean (-Wswitch). */
 #include <stddef.h>
 #include <stdint.h>
@@ -46,6 +46,7 @@ static inline int padmap_btn(in_button b)
 	case IN_RS_RIGHT:
 	case IN_RS_UP:
 	case IN_RS_DOWN:
+	case IN_HOME:
 	case IN_COUNT:
 	case IN_NONE:     break;
 	}

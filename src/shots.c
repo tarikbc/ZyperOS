@@ -9,6 +9,9 @@
 
 #include "about_screen.h"
 #include "app.h"
+#include "card2_shelf.h"
+#include "card2lib.h"
+#include "ds/pop.h"
 #include "bgm.h"
 #include "bgm_screen.h"
 #include "clock.h"
@@ -305,6 +308,7 @@ static void gm_said_preview(app *a, int k)
 
 int shot_controls = -1;
 int shot_hotkeys = -1, shot_hk_scope = -1, shot_hk_capture, shot_hk_key = -1;
+const char *shot_menu_button;
 int shot_stickcal = -1;
 /* --glyph-warm: the button faces a long session has opened asked for first
  * (src/ui.c, button_font), so a shot shows a glyph as it is drawn after an
@@ -388,13 +392,16 @@ int shot_osd_boost;              /* ... +CELLS: the boost open past the top */
  * a press of the wrong button KEY, MS ago; --fn-volume the Pixel 2's keys,
  * whose brightness is MENU+VOL. --tour-pick N [MS]: in a choice step, the
  * focus moved to choice N MS ago (default long since); --tour-music a card
- * with menu music, so the strip counts its step. */
+ * with menu music, so the strip counts its step. --tour-ids: the handheld's
+ * keys each in a color of its own (td_ids), each color said on stderr
+ * ("TOUR-ID: l2 047df8"), so a check reads where the drawing puts a key. */
 int shot_tour = -2;          /* -2 none, -1 the skip message */
 int shot_tour_ms = 2000, shot_tour_done = -1;
 int shot_tour_wrong = -1, shot_tour_wrong_ms = 300;
 int shot_tour_pick = -1, shot_tour_pick_ms = 5000;
 int shot_tour_held = -1;
 bool shot_tour_music;
+bool shot_tour_ids;
 int shot_fn_volume;
 /* The chords a shot draws with: the profile's, or with --fn-volume the
  * Pixel 2's brightness chord, MENU on release and Home over them */
@@ -414,7 +421,85 @@ int shot_cheer = -1;
 /* --songpop "HEAD|BODY" [MS]: Zyper's pop-up with a song (DESIGN.md 11.22),
  * MS into its life, 1500 by default: in, his hop and pant over, held */
 const char *shot_songpop;
+const char *shot_card2;
+
+/* --card2's pose, before the shelf's pictures are read: a grey game's is
+ * made grey as it becomes a texture */
+void shot_card2_set(app *a)
+{
+	bool grey = !strcmp(shot_card2, "grey"), second = grey || !strcmp(shot_card2, "second");
+	sysview *v = a->sys.count > 0 ? &a->view[a->sys_cursor] : NULL;
+
+	/* A handheld with one slot, or a system with no cardslot, never shows
+	 * any of it (card2_offered): its shot is the screen as it is */
+	if (!card2_offered()) return;
+	/* busy: the status corner's card, its pulse's first step */
+	if (!strcmp(shot_card2, "busy")) {
+		shot_st.m.card2 = true;
+		shot_st.m.card2_step = 0;
+		return;
+	}
+	if (strncmp(shot_card2, "pop-", 4) && v && v->list.count > 0) {
+		if (second) v->list.items[v->cursor].card = 1;
+		card2_shelf_pose(true, grey, false);
+		free_all_textures(a);
+	}
+}
+
+/* --card2 pop-*: the pop-up pill, all the way in */
+static void shot_card2_pop(app *a)
+{
+	/* `unread`: that many of a damaged card's folders it cannot read, on
+	 * a line of their own (card2_unread_text); `put_in`: put in while the
+	 * handheld ran, "Next time, put it in with the handheld off." last
+	 * (card2.pop_put_in alone: that line alone) */
+	static const struct { const char *name; str_id s; int n, mark, unread; bool put_in; } POPS[] = {
+		{ "pop-joined", S_CARD2_POP_JOINED, 9, UI_GLYPH_CARD, 0, false },
+		{ "pop-joined-1", S_CARD2_POP_JOINED, 1, UI_GLYPH_CARD, 0, false },
+		{ "pop-not-now", S_CARD2_POP_NOT_NOW, 0, UI_GLYPH_CARD, 0, false },
+		{ "pop-out", S_CARD2_POP_OUT, 0, UI_GLYPH_CARD_OUT, 0, false },
+		{ "pop-put-back", S_CARD2_POP_PUT_BACK, -1, UI_GLYPH_CARD_OUT, 0, false },
+		{ "pop-back", S_CARD2_POP_BACK, 0, UI_GLYPH_CARD, 0, false },
+		{ "pop-ready", S_CARD2_POP_READY, 9, UI_GLYPH_CARD, 0, false },
+		{ "pop-ready-1", S_CARD2_POP_READY, 1, UI_GLYPH_CARD, 0, false },
+		{ "pop-joined-unread", S_CARD2_POP_JOINED, 9, UI_GLYPH_CARD, 2, false },
+		{ "pop-back-unread-1", S_CARD2_POP_BACK, 0, UI_GLYPH_CARD, 1, false },
+		{ "pop-ready-unread-some", S_CARD2_POP_READY, 9, UI_GLYPH_CARD, 5, false },
+		{ "pop-joined-put-in", S_CARD2_POP_JOINED, 9, UI_GLYPH_CARD, 0, true },
+		{ "pop-not-now-put-in", S_CARD2_POP_NOT_NOW, 0, UI_GLYPH_CARD, 0, true },
+		{ "pop-back-unread-put-in", S_CARD2_POP_BACK, 0, UI_GLYPH_CARD, 2, true },
+		{ "pop-put-in", S_CARD2_POP_PUT_IN, 0, UI_GLYPH_CARD, 0, true },
+	};
+	static char UNREAD[][LIB_NAME] = { "gba", "megadrive", "gbc", "snes", "psx" };
+	const unsigned T0 = 100000;
+	char line[256], text[768];
+
+	if (!card2_offered()) return;
+	for (size_t i = 0; i < sizeof POPS / sizeof POPS[0]; i++) {
+		if (strcmp(shot_card2, POPS[i].name)) continue;
+		if (POPS[i].n > 0) snprintf(line, sizeof line, TN(POPS[i].s, POPS[i].n), POPS[i].n);
+		else if (POPS[i].n < 0) snprintf(line, sizeof line, T(POPS[i].s), "TF2");
+		else snprintf(line, sizeof line, "%s", T(POPS[i].s));
+		{
+			card2_listing l = { .root = "/mnt/SDCARD2/roms", .unread = UNREAD, .unread_n = POPS[i].unread };
+
+			card2_facts_text(POPS[i].s == S_CARD2_POP_PUT_IN ? NULL : line, &l, POPS[i].put_in,
+			                 text, sizeof text);
+		}
+		ds_pop_say(POPS[i].mark, text, T0);
+		ds_pop_draw(a->r, T0 + DS_MS_QUICK + DS_MS_HOLD_SHORT / 2);
+		return;
+	}
+	fprintf(stderr, "--card2: no pop-up called %s\n", shot_card2);
+}
 int shot_songpop_ms = 1500;
+/* --libpop found:N|result:NEW,GONE,SYSTEMS|same [MS]: Zyper's pop-up while a
+ * start reads the card again (DESIGN.md 11.79): the read with N games found
+ * so far, MS after it came up; or its end, MS after it, with that many new
+ * games, games gone and new systems, or nothing new ("same"), the read's
+ * state up before it. 1400 by default: in, his hop over, held. */
+const char *shot_libpop;
+int shot_libpop_ms = 1400;
 const char *shot_song;
 bool shot_song_paused;
 /* --status's words into shot_st, the corner's stand-ins; false on a word it
@@ -453,16 +538,15 @@ bool shot_status_parse(const char *spec)
 		/* on the cable, held at the charge limit: the plug */
 		else if (!strcmp(w, "held")) shot_st.m.charging = shot_st.m.held = true;
 		else if (!strcmp(w, "blinkoff")) shot_st.m.blink_off = true;
-		/* what MENU > Battery Icon > Time Left writes: eta=200 is 3 h 20 min,
-		 * on the cable the time to full; without it, the percentage */
+		/* what MENU > Battery Icon > Time Left and Both write: eta=135 is
+		 * 2h 15m, on the cable the time to full; without it, none can come */
 		else if (!strncmp(w, "eta=", 4) && w[4] >= '0' && w[4] <= '9') shot_st.eta = atoi(w + 4);
-		/* Time Left before it has a time: calc is the dots two filled, calc=N
-		 * N of them (0 to 3); full is Charged, on the cable */
-		else if (!strcmp(w, "calc")) shot_st.calc = 2;
-		else if (!strncmp(w, "calc=", 5) && w[5] >= '0' && w[5] <= '3' && !w[6]) shot_st.calc = w[5] - '0';
+		/* Time Left before it has a time, one on its way: calc; full is
+		 * Charged, on the cable */
+		else if (!strcmp(w, "calc")) shot_st.calc = 1;
 		else if (!strcmp(w, "full")) shot_st.m.charging = shot_st.full = true;
 		/* MENU > Battery Icon for this shot, not the saved one: icon=bars,
-		 * icon=percentage or icon=time */
+		 * icon=percentage, icon=time or icon=both */
 		else if (!strncmp(w, "icon=", 5)) {
 			int k;
 
@@ -485,6 +569,11 @@ bool shot_status_parse(const char *spec)
 		else if (!strcmp(w, "muted")) shot_st.m.muted = true;
 		/* online through a phone's USB tethering: the link mark */
 		else if (!strcmp(w, "tether=on")) shot_st.m.tether = true;
+		/* the second card being read: its mark, card2=STEP of its pulse */
+		else if (!strncmp(w, "card2=", 6) && w[6] >= '0' && w[6] <= '9') {
+			shot_st.m.card2 = true;
+			shot_st.m.card2_step = atoi(w + 6);
+		}
 		else if (!strncmp(w, "xfer=", 5) && w[5] >= '0' && w[5] <= '9') {
 			shot_st.m.xfer = shot_st.m.xfer_moving = true;
 			shot_st.m.xfer_pct = atoi(w + 5);
@@ -1135,7 +1224,7 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 		break;
 	case CQ_HOTKEYS_RESET_SYSTEM: case CQ_BUTTONS_RESET_ALL: cq_text(q, out, n, "Nintendo 64"); break;
 	case CQ_STORE_UNUSED_ART: case CQ_STORE_DS_COPIES: case CQ_SNAPS_DELETE_ALL: cq_text(q, out, n, gb); break;
-	case CQ_STORE_OLD_STATES: cq_text(q, out, n, 14, mb); break;
+	case CQ_STORE_OLD_STATES: case CQ_STORE_BOTH: cq_text(q, out, n, 14, mb); break;
 	case CQ_STORE_SYS_SNAPS: cq_text(q, out, n, item ? item : "PlayStation", gb); break;
 	case CQ_STORE_MEDIA_FOLDER: cq_text(q, out, n, item ? item : "Lo-fi Beats", gb); break;
 	case CQ_STORE_MEDIA_FILE: cq_text(q, out, n, item ? item : "Rainy Night.mp3", kb); break;
@@ -1150,6 +1239,12 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_DL_SYS_SETS: cq_text(q, out, n, item ? item : "Game Boy", mb38); break;
 	case CQ_DL_SYS_CHEATS: cq_text(q, out, n, item ? item : "Game Boy"); break;
 	case CQ_BT_FORGET: cq_text(q, out, n, item ? item : "WH-1000XM4 Wireless Headphones"); break;
+	/* the second card lab's card: 256 GB, exFAT, ROCKNIX's roms/ */
+	/* ...its item "1" for one game, "top" for games at the card's top */
+	case CQ_CARD2_ASK:
+		card2_ask_text(256000000000ull - 130000000ull, "exFAT", item && strchr(item, '1') ? 1 : 1019,
+		               item && strstr(item, "top") ? "" : "roms", out, n);
+		break;
 	default: cq_text(q, out, n); break;
 	}
 }
@@ -1164,6 +1259,10 @@ static void shot_ask_draw(app *a)
 		fprintf(stderr, "--ask: no question called %s\n", shot_ask);
 		return;
 	}
+	/* A question about the second slot where none can show (a handheld
+	 * with one, a system with no cardslot): never asked there, the screen
+	 * as it is */
+	if ((cq_of(q)->flags & CQ_HEAD_SLOT2) && !card2_offered()) return;
 	shot_ask_text(q, shot_ask_item, text, sizeof text);
 	ui_scrim(a->r, 0);
 	confirm_preview(a, q, text);
@@ -1255,7 +1354,7 @@ static int controls_fit_ports(app *a, const char *dev, int *pages)
 		snprintf(path, sizeof path, "%s/%s", dir, name);
 		port_doc_read(path, &doc);
 		g = (ctl_game){ "", "Ports", NULL, "", NULL, "sh", ctl_head_fits, a, true, NULL, &doc, false,
-		                CTL_STICK_TABLE };
+		                CTL_STICK_TABLE, NULL };
 		np = ctl_game_pages(&g);
 		for (p = 0; p < np; p++) {
 			menu_row rows[CTL_MAX_ROWS];
@@ -1318,7 +1417,7 @@ static void controls_fit_report(app *a)
 			for (e = 0; e < 2; e++) for (int st = CTL_STICK_TABLE; st <= CTL_STICK_ON; st++) {
 				ctl_game g = { s->tag, s->name, home_label(s->tag, s->name), s->map,
 				               plat_turbo_map(s->tag), e ? "fds" : "", ctl_head_fits, a,
-				               is_port(s), NULL, NULL, false, CTL_STICK_TABLE };
+				               is_port(s), NULL, NULL, false, CTL_STICK_TABLE, s->core };
 				int np;
 
 				if (e && strcmp(s->tag, "NES")) continue;
@@ -2138,6 +2237,7 @@ static void shot_compose_once(app *a)
 		return;
 	}
 	if (shot_usbdrive >= 0 && shot_usbdrive < UD_FRAMES) {
+		if (shot_drive_two) usb_drive_second();
 		usb_drive_draw(a, shot_usbdrive);
 		return;
 	}
@@ -2426,7 +2526,7 @@ static void shot_compose_once(app *a)
 		game_meta m;
 
 		if (v->list.count > 0 &&
-		    db_game_get(db_lib(), s->folder, v->list.items[v->cursor].file, &m) &&
+		    db_game_get(db_lib(), game_folder(s, &v->list.items[v->cursor]), v->list.items[v->cursor].file, &m) &&
 		    m.synopsis[0]) {
 			char lines[SYN_WRAP_LINES][CHV_WRAP_COLS];
 			menu_row rows[SYN_ROWS];
@@ -2539,6 +2639,13 @@ static void shot_compose_once(app *a)
 			 * (core_resume_fresh) */
 			shot_notice_head = T(S_POPUP_CORESTATE_HEAD);
 			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_CORESTATE_BODY));
+		} else if (!strcmp(shot_popup, "battsave")) {
+			/* "Battery almost empty" over a port (DESIGN.md 11.78): what
+			 * the launcher renders for portkeys as it hands over
+			 * (launch_port), the battery mark where a badge goes */
+			shot_notice_head = BATTSAVE_HEAD;
+			snprintf(pbody, sizeof pbody, "%s", BATTSAVE_BODY);
+			shot_notice_mark = NOTICE_MARK_BATTERY;
 		} else if (!strcmp(shot_popup, "player2_joined") || !strcmp(shot_popup, "player2_left")) {
 			/* A friend's browser joining NES Player 2 or leaving it
 			 * (p2op_notice): the player's name over what happened */
@@ -2624,10 +2731,10 @@ static void shot_compose_once(app *a)
 		snprintf(dt, sizeof dt, "%s.dtov", shot_path);
 		if ((shot_popup_pic ? notice_render_ex(shot_notice_head, shot_notice, shot_popup_pic, NOTICE_PICTURE,
 		                                        0, 0, dt, theme_index())
-		     : shot_popup ? notice_render(shot_notice_head, shot_notice, dt, theme_index())
 		     : shot_notice_mark
 		     ? notice_render_mark(shot_notice_head, shot_notice, (notice_mark)shot_notice_mark,
 		                          dt, theme_index())
+		     : shot_popup ? notice_render(shot_notice_head, shot_notice, dt, theme_index())
 		     : notice_render_ex(shot_notice_head, shot_notice, shot_notice_badge,
 		                        notice_look(shot_notice_kind), shot_notice_value,
 		                        shot_notice_target, dt, theme_index())) &&
@@ -2670,6 +2777,29 @@ static void shot_compose_once(app *a)
 		zr_works(&g_songpop_zyper, T0);
 		song_popup_draw(a, T0 + (unsigned)shot_songpop_ms);
 	}
+	/* The library's, on a clock of its own as the song's is: the read began
+	 * at T0 and came up a hold-scan later */
+	if (shot_libpop) {
+		const unsigned T0 = 100000, up = T0 + DS_MS_HOLD_SCAN, end = up + 2000;
+		int n[3] = { 0, 0, 0 }, found = 0;
+		float k, rise;
+
+		libpop_begin(&g_libpop, T0, false);
+		if (sscanf(shot_libpop, "found:%d", &found) == 1) {
+			libpop_found(&g_libpop, found);
+			libpop_at(&g_libpop, up, &k, &rise);
+			libpop_shot(a, up, up + (unsigned)shot_libpop_ms);
+		} else if (!strcmp(shot_libpop, "same") ||
+		           sscanf(shot_libpop, "result:%d,%d,%d", &n[0], &n[1], &n[2]) == 3) {
+			libpop_found(&g_libpop, 4454);
+			libpop_at(&g_libpop, up, &k, &rise);
+			libpop_end(&g_libpop, true, n[0], n[1], n[2], end);
+			libpop_shot(a, up, end + (unsigned)shot_libpop_ms);
+		} else {
+			fprintf(stderr, "--libpop: found:N, result:NEW,GONE,SYSTEMS or same, not %s\n", shot_libpop);
+		}
+	}
+	if (shot_card2 && !strncmp(shot_card2, "pop-", 4)) shot_card2_pop(a);
 	if (shot_heatpop >= 0) {
 		const unsigned T0 = 100000;
 
@@ -2881,6 +3011,10 @@ void shot_motion(app *a)
 		shot_t0 = t0;
 		shot_lv = panel_open();
 		shot_pressed = true;
+	} else if (shot_storage && (shot_key == IN_L1 || shot_key == IN_R1) && card2_offered()) {
+		/* L1 or R1 on Storage's page with a tab for each card: the tab
+		 * turns at the first frame (storage_shot), and nothing else moves */
+		shot_compose(a);
 	} else if (shot_menu && shot_press != SHOT_STEP) {
 		/* Opened on the shelf, as MENU opens it, by panel_open as menu_run
 		 * does: --open's press. The others' menu is at rest when theirs
@@ -3167,7 +3301,20 @@ static void shot_tour_draw(app *a)
 	} else {
 		const dev_chords c = shot_chords();
 
-		tour_menu_word(dev_menu_word(plat_profile()));
+		if (shot_tour_ids) {
+			static const char *const NAME[] = {
+				"dpad", "a", "b", "x", "y", "select", "start", "menu", "volup", "voldn", "power",
+				"l1", "r1", "l2", "r2", "f1", "f2", "l3", "r3", "home",
+				"menu-dot-low", "menu-dot-middle", "menu-dot-high", "rest"
+			};
+			int i;
+
+			_Static_assert(sizeof NAME / sizeof NAME[0] == TD_IDS, "a name for each of td_ids' colors");
+			for (i = 0; i < TD_IDS; i++) fprintf(stderr, "TOUR-ID: %s %06x\n", NAME[i], td_id_color(i));
+			td_ids(true);
+		}
+		tour_menu_word(mk_menu_word());
+		tour_menu_held(mk_menu_held());
 		tour_pose(&t, (tour_step)shot_tour, now, shot_tour_ms, shot_tour_done,
 		          &c, dev_tutorial_model(plat_profile(), &c));
 		tour_lang_from(&t, (int)i18n_lang());
@@ -3199,6 +3346,7 @@ static void shot_tour_draw(app *a)
 			tour_pose_wrong(&t, (tour_key)shot_tour_wrong, now, shot_tour_wrong_ms);
 		if (shot_tour_held >= 0) tour_pose_held(&t, now, shot_tour_held);
 		tour_draw(a->r, &t, now, &hk);
+		td_ids(false);
 	}
 	if (shot_osd_kind) {
 		levels_shot(shot_osd_kind, shot_osd_val, shot_osd_boost);
@@ -3320,6 +3468,21 @@ void take_shot(app *a)
 		}
 	} else {
 		if (shot_flip) shot_flip_theme(a);
+		if (shot_from.set) {
+			/* A moment of the corner's glide: a frame of where it starts,
+			 * at rest, and then the shot's own, --glide-at into the change */
+			shot_status keep = shot_st;
+			int mode = g_batt_mode;
+
+			shot_st = shot_from;
+			shot_st.shot = keep.shot;
+			if (shot_from.icon >= 0) g_batt_mode = shot_from.icon;
+			shot_glide_prime = true;
+			shot_compose(a);
+			shot_glide_prime = false;
+			shot_st = keep;
+			g_batt_mode = mode;
+		}
 		shot_compose(a);
 	}
 	if (out) {

@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_DEVICE_BUILD_H
 #define ZYPEROS_DEVICE_BUILD_H
 
-#include "handhelds.h"  /* ZY_HANDHELDS: every handheld in the tree (config/handhelds) */
+#include "handhelds.h"  /* ZY_IMAGES: every handheld with an image of its own (config/handhelds) */
 
 /* How a handheld is built and laid out (docs/building.md,
  * Devices): its architecture and the
@@ -54,16 +54,19 @@ typedef struct {
 	/* The Shader and Strength lists' pictures its payload carries
 	 * (res/shaderdemo/<this>/, src/shaderdemo.h): its panel's size as the
 	 * launcher reads it (dmode_surface: the profile's panel, turned, which
-	 * is Diatom's surface too), "640x480" on the Pixel 2 and the R36S,
-	 * "1280x720" on the Smart Pro. NULL for 1024x768, the Brick's.
-	 * tools/shaderdemo-check.py holds it to the profile */
+	 * is Diatom's surface too), "640x480" on the Pixel 2, "1280x720" on the
+	 * Smart Pro; and, a space between, the panel of each handheld its image
+	 * carries (config/handhelds): "640x480 720x720" on the R36S, whose image
+	 * runs the R36S Plus. NULL for 1024x768, the Brick's.
+	 * tools/shaderdemo-check.py holds it to the profiles */
 	const char *shaderdemo;
 } dev_build;
 
-/* Each handheld's, device_build_<id> in src/device/<id>_build.c, for every
- * id in config/handhelds (src/device/handhelds.h) */
+/* Each image's, device_build_<id> in src/device/<id>_build.c, for every
+ * handheld in config/handhelds with an image of its own
+ * (src/device/handhelds.h) */
 #define ZY_BUILD_EXTERN(id) extern const dev_build device_build_##id;
-ZY_HANDHELDS(ZY_BUILD_EXTERN)
+ZY_IMAGES(ZY_BUILD_EXTERN)
 #undef ZY_BUILD_EXTERN
 
 #endif

@@ -4,6 +4,7 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "card2.h"
 #include "ds/layout.h"
 #include "ds/mark.h"
 #include "ds/page.h"
@@ -321,6 +322,58 @@ ds_page_frame page_top(app *a, float smile)
  * page as usbdrive starts it, both idle; 1 a copy to the card; 2 one from
  * it; 3 both ways; 4 the widest numbers */
 int shot_usbdrive_vals;
+/* --usb-drive 0 [...] two: the page for two drives, from the second card's
+ * state as Flash Drive reads it (usb_drive_second) */
+bool shot_drive_two;
+
+/* The system card's drive as the computer names it: its games partition's
+ * label, which datapart gives it (etc/default/datapart's DATA_LABEL) */
+#define UD_SYSTEM_DRIVE "ZYPEROS"
+/* The second card's name while the connected page is drawn for two drives,
+ * "" for one; and whether it is the card's own label, or the words for a
+ * card with none */
+static char g_ud_second[80];
+static bool g_ud_labelled;
+
+bool usb_drive_second(void)
+{
+	/* The states usbdrive asks cardslot to lend the card in: ready,
+	 * ejected, or one the handheld cannot read, which the computer may.
+	 * plastron's usbdrive has the same list (src/second.c's LEND), and
+	 * check-usbdrive holds the two the same (tests/lend-check.sh) */
+	static const card2_word LEND[] = { CARD2_MOUNTED, CARD2_EJECTED, CARD2_UNREADABLE, CARD2_FAILED };
+	card2_state st;
+	bool lent = false;
+
+	g_ud_second[0] = 0;
+	if (plat_card_slots() < 2 || !card2_read(card2_state_path(), &st)) return false;
+	for (size_t i = 0; i < sizeof LEND / sizeof LEND[0]; i++) lent = lent || st.state == LEND[i];
+	if (!lent) return false;
+	g_ud_labelled = st.label[0] != 0;
+	snprintf(g_ud_second, sizeof g_ud_second, "%s", g_ud_labelled ? st.label : T(S_USBDRIVE_SECOND_CARD));
+	return true;
+}
+
+/* At the launcher's start, the second card left held by a usbdrive that did
+ * not end (it crashed, or something killed it). usbdrive and the launcher
+ * never run at the same time: launch.sh becomes usbdrive, and usbdrive
+ * becomes launch.sh again at its end, after it said "release". So a card
+ * still held when the launcher starts has no holder left, and cardslot
+ * keeps it unmounted until someone says "release": said here, once. A
+ * release cardslot already took (usbdrive's own, still on its way) finds
+ * the card no longer held, and cardslot does nothing with it. The answer
+ * comes in the state file, as every answer of cardslot's (card2.h). A power
+ * cut leaves nothing held: cardslot's state lives in /run. */
+void usb_drive_start(void)
+{
+	card2_state st;
+
+	if (plat_card_slots() < 2 || !card2_read(card2_state_path(), &st) || st.state != CARD2_HELD) return;
+	if (card2_request("release"))
+		fprintf(stderr, "usb: the second card was still held from Flash Drive: given back to cardslot\n");
+	else
+		fprintf(stderr, "usb: the second card is still held from Flash Drive, and no cardslot reads its requests\n");
+}
 
 /* One of the pages: Zyper beside the heading, as on the empty home, unless
  * the look has him off.
@@ -380,23 +433,46 @@ void usb_drive_draw(app *a, int which)
 			ud_tile(a->r, &q, &UD_PAGE, w == 0, ACTIVE[v][w], sp, ns, to, nt, -1.0f, NULL);
 		}
 	}
-	n = ui_balance_lines(fs, T(S_USBDRIVE_EJECT), ZYPEROS_SCREEN_W - 2 * DS_INSET, 2, lines);
-	if (n > 1) ui_fit_drawn(T(S_USBDRIVE_EJECT));
-	for (k = 0; k < n; k++)
-		ui_text(a->r, fs, lines[k], ZYPEROS_SCREEN_W / 2, ui_cap_y(fs, pf.news_y + k * DS_LINE_META), 0, UI_TEXT_SOFT);
-	/* Under it, quieter: ZyperOS Installer on the computer puts an update
-	 * on the card from here (docs/updates.md, "Over Flash Drive"). Another
-	 * line of words under the tiles, so the page's step to it, as File
-	 * Transfer's rest under its news: a blank meta row there leaves room
-	 * above the keys for one line only, and most languages take two */
-	{
-		int top = pf.news_y + (n - 1) * DS_LINE_META + DS_PAGE_NEWS_STEP;
+	if (g_ud_second[0]) {
+		/* Two drives: what the computer sees under the tiles, in **meta**
+		 * **text-soft**, its lines centered on the news line; and the eject
+		 * line over the keys in **meta** **text-dim** (the second card lab,
+		 * 2026-12-10), or a step under the news where it takes two lines */
+		char news[256];
+		int top, eject_y;
 
-		n = ui_balance_lines(fs, T(S_USBDRIVE_INSTALLER), ZYPEROS_SCREEN_W - 2 * DS_INSET, 2, lines);
-		if (n > 1) ui_fit_drawn(T(S_USBDRIVE_INSTALLER));
+		snprintf(news, sizeof news, T(S_USBDRIVE_TWO_DRIVES), UD_SYSTEM_DRIVE, g_ud_second);
+		n = ui_balance_lines(fs, news, ZYPEROS_SCREEN_W - 2 * DS_INSET, 2, lines);
+		if (n > 1) ui_fit_drawn(news);
+		/* the words for a card with no label are drawn inside the line */
+		if (!g_ud_labelled) ui_fit_drawn(g_ud_second);
+		top = pf.news_y - (n - 1) * DS_LINE_META / 2;
 		for (k = 0; k < n; k++)
-			ui_text(a->r, fs, lines[k], ZYPEROS_SCREEN_W / 2, ui_cap_y(fs, top + k * DS_LINE_META), 0,
-			        UI_TEXT_DIM);
+			ui_text(a->r, fs, lines[k], ZYPEROS_SCREEN_W / 2, ui_cap_y(fs, top + k * DS_LINE_META), 0, UI_TEXT_SOFT);
+		eject_y = top + (n - 1) * DS_LINE_META + DS_PAGE_NEWS_STEP;
+		if (eject_y < pf.line_y) eject_y = pf.line_y;
+		ui_balance_lines(fs, T(S_USBDRIVE_EJECT), ZYPEROS_SCREEN_W - 2 * DS_INSET, 1, lines);
+		ui_text(a->r, fs, lines[0], ZYPEROS_SCREEN_W / 2, ui_cap_y(fs, eject_y), 0, UI_TEXT_DIM);
+	} else {
+		n = ui_balance_lines(fs, T(S_USBDRIVE_EJECT), ZYPEROS_SCREEN_W - 2 * DS_INSET, 2, lines);
+		if (n > 1) ui_fit_drawn(T(S_USBDRIVE_EJECT));
+		for (k = 0; k < n; k++)
+			ui_text(a->r, fs, lines[k], ZYPEROS_SCREEN_W / 2, ui_cap_y(fs, pf.news_y + k * DS_LINE_META), 0,
+			        UI_TEXT_SOFT);
+		/* Under it, quieter: ZyperOS Installer on the computer puts an update
+		 * on the card from here (docs/updates.md, "Over Flash Drive"). Another
+		 * line of words under the tiles, so the page's step to it, as File
+		 * Transfer's rest under its news: a blank meta row there leaves room
+		 * above the keys for one line only, and most languages take two */
+		{
+			int top = pf.news_y + (n - 1) * DS_LINE_META + DS_PAGE_NEWS_STEP;
+
+			n = ui_balance_lines(fs, T(S_USBDRIVE_INSTALLER), ZYPEROS_SCREEN_W - 2 * DS_INSET, 2, lines);
+			if (n > 1) ui_fit_drawn(T(S_USBDRIVE_INSTALLER));
+			for (k = 0; k < n; k++)
+				ui_text(a->r, fs, lines[k], ZYPEROS_SCREEN_W / 2, ui_cap_y(fs, top + k * DS_LINE_META), 0,
+				        UI_TEXT_DIM);
+		}
 	}
 	ud_foot(a->r, "B", T(S_USBDRIVE_EJECT_KEY), "POWER", T(S_USBDRIVE_STOP));
 	/* A shot of FUNCTION and volume on the page (--usb-drive 0 bright): the
@@ -563,6 +639,16 @@ void usb_drive(app *a)
 		fprintf(stderr, "usb: USB Drive: no atlas; the page without live rows\n");
 		unlink(txt);
 	}
+	/* With the second card going to the computer too, the connected page
+	 * for two drives (connected2.raw), which usbdrive shows when cardslot
+	 * lent it the card; the page for one stays for when it did not */
+	snprintf(path, sizeof path, "%s/connected2.raw", USB_DRIVE_DIR);
+	unlink(path);
+	if (usb_drive_second()) {
+		usb_drive_draw(a, UD_CONNECTED);
+		if (!plat_save_screen_hidden(path)) fprintf(stderr, "usb: USB Drive: could not save %s\n", path);
+		g_ud_second[0] = 0;
+	}
 	/* And the brightness for its page; without it the chord does nothing */
 	snprintf(path, sizeof path, "%s/bright.raw", USB_DRIVE_DIR);
 	snprintf(txt, sizeof txt, "%s/bright.txt", USB_DRIVE_DIR);
@@ -578,6 +664,9 @@ void usb_drive(app *a)
 	 * so the port stays the computer's device (usbport_hand_over) */
 	usbport_hand_over();
 	xs_end();
+	/* What of the launcher still uses the second card lets go of it, so
+	 * cardslot can lend it to usbdrive (card2.h) */
+	if (plat_card_slots() > 1) card2_let_go();
 	snap_off();
 	remember_place(a);
 	book_keep(true);

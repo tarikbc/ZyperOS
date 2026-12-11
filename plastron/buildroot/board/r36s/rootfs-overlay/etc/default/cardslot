@@ -1,0 +1,16 @@
+# plastron's cardslot on the R36S (package/cardslot): its second card slot,
+# TF2-GAME, as games storage beside the system card in TF1-OS.
+#
+# DISK: TF2 is the sdio controller, mmc1 in the board's device tree
+# (rk3326-gameconsole-r36s-zyperos.dts's aliases; ROCKNIX's own order is the
+# other way round), so the kernel names its card mmcblk1 whatever is in TF1.
+# Its card-detect pin is gpio3 PB6, active low (rk3326-gameconsole-r3xs.dtsi's
+# &sdio), so the card going in or out is an event. The R36S Plus runs the
+# same tree, and ZyperOS's clone tree pins the same alias.
+DISK=mmcblk1
+# SLOT: as printed beside the slot (TF2-GAME), as ZyperOS's profile names it
+# (src/device/r36s_profile.c slot2_name)
+SLOT=TF2
+# A check's report after a power cut goes beside the system card's own
+# (etc/default/datapart's CHECK_LOG), on the system card
+CHECK_LOG=/mnt/SDCARD/.userdata/r36s/logs/second-card-check.txt

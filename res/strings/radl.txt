@@ -65,15 +65,15 @@ it.one = %d gioco senza obiettivi
 it.other = %d giochi senza obiettivi
 
 [radl.sign_in_first]
-note = The line under the page's heading when nobody is signed in to RetroAchievements: signing in comes first
-en = Sign in to download
-zh-Hans = 登录后即可下载
-es = Inicia sesión para descargar
-pt-BR = Entre para baixar
-fr = Connectez-vous pour télécharger
-de = Zum Laden anmelden
-ja = ダウンロードにはサインイン
-it = Accedi per scaricare
+note = The line under the page's heading when nobody is signed in to RetroAchievements: the Connections row links the account
+en = Link your account
+zh-Hans = 绑定你的账户
+es = Vincula tu cuenta
+pt-BR = Vincule sua conta
+fr = Liez votre compte
+de = Verknüpfe dein Konto
+ja = アカウントを連携
+it = Collega il tuo account
 
 [radl.every_checked]
 note = The line under the heading when there is nothing to download: every game on the card was asked about

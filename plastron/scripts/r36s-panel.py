@@ -52,6 +52,16 @@ NO_ENABLE_WAIT = {
     '751b6b95703be8be3c7c28f2863391937cd420063a40762441206a23cd35a996': 'panel 4v22',
 }
 
+# Panels whose stock trees give another panel's size, known by their init
+# sequence as above: (width, height) in mm, what the overlay's G line says
+# instead. The R36S Plus's ST7703, 720x720 (board R36S Plus-V20 2025-03-18):
+# all three of its stock trees (dArkOSen-R36S's, dArkOSRE-R36's and
+# arkos4clone's) say 153 x 85, a 16:9 panel's, for a 4.0 in square, 71.8 mm
+# a side by its diagonal (no unit measured yet).
+PANEL_SIZE = {
+    '2819d4e2bab93b8616025875d5ce965db86a65af7154ceea8cc6fae179a7624b': (72, 72, 'the R36S Plus\'s 4.0 in square'),
+}
+
 
 def dts_of(path):
     """The device tree as text: a .dts as it is, a .dtb through dtc"""
@@ -175,7 +185,10 @@ def panel_description(text, src):
     # counts its waits differently, and generic-dsi's would reset for 1 ms.
     delays = (20, 150, 20, 120, 20)
     init = init_lines(seq)
-    no_enable = NO_ENABLE_WAIT.get(hashlib.sha256('\n'.join(init).encode()).hexdigest())
+    known = hashlib.sha256('\n'.join(init).encode()).hexdigest()
+    no_enable = NO_ENABLE_WAIT.get(known)
+    if known in PANEL_SIZE:
+        width, height = PANEL_SIZE[known][:2]
     if no_enable:
         delays = (20, 150, 20, 0, 20)
     fmt = {0: 'rgb888', 1: 'rgb666', 2: 'rgb666_packed', 3: 'rgb565'}.get(one(props, 'dsi,format', 0), 'rgb888')
@@ -512,6 +525,10 @@ def main():
            '/* A panel, from %s, by plastron/scripts/r36s-panel.py */' % os.path.basename(src)]
     if no_enable:
         dts.append('/* %s: no enable wait (NO_ENABLE_WAIT in r36s-panel.py says why) */' % no_enable)
+    size = PANEL_SIZE.get(hashlib.sha256('\n'.join(l for l in lines if l.startswith('I ')).encode()).hexdigest())
+    if size:
+        dts.append('/* %s: %d x %d mm, not the stock tree\'s size (PANEL_SIZE in r36s-panel.py says why) */'
+                   % (size[2], size[0], size[1]))
     dts += ['&internal_display {', '\tcompatible = "rocknix,generic-dsi";']
     dts += described(lines)
     dts += ['};', '']

@@ -428,7 +428,7 @@ static int slow_tick(uint32_t *pixels, unsigned w, unsigned h, double now, unsig
 		slow_run_init(&slow, w, h, w, 0, ground(), light ? 0xff000000 | SAY_COLOR_LIGHT : 0xffc3c3ba,
 		              light ? DIM_LIGHT : 0xff969998);
 		snprintf(line, sizeof line, "splash: slow, %s\n",
-		         slowio_load(&slow, getenv("zylang")) == 0 ? "its lines ready" : "no lines to say it with");
+		         slowio_load(&slow, SLOW_DIR, getenv("zylang")) == 0 ? "its lines ready" : "no lines to say it with");
 		log_to_kernel(line);
 	}
 	slow.keep = sl.hold;

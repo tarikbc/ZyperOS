@@ -9,13 +9,24 @@
 #   src-tauri/icons/icon.ico          16 to 256, source.svg's tile
 #   src-tauri/icons/icon.icns         16 to 1024, source-macos.svg's tile
 #
-#   sh tools/icons.sh
+# and the Android app's (../android/app/src/main/res), the same head on the
+# same lime:
+#
+#   mipmap-*/ic_launcher.png          48 to 192, source.svg's tile
+#   mipmap-*/ic_launcher_round.png    the same on a round tile
+#   drawable-nodpi/ic_launcher_foreground.png   the adaptive icon's head
+#             alone, on 432 (108 dp), in the circle every launcher's mask
+#             keeps; its tile is the lime of @color/zy_accent
+#   drawable-nodpi/ic_launcher_monochrome.png   its shape, for themed icons
+#
+#   sh tools/icons.sh            all of them
+#   sh tools/icons.sh android    the Android app's alone
 #
 # The head is pixel art, so each size is drawn on its own with its cells whole
 # pixels (../tools/zyper-tile.sh says how). Needs Google Chrome (CHROME= names
-# another), ImageMagick's magick, a Python with Pillow (PYTHON= names it) and
-# macOS's iconutil. Run it again after the head changes, and commit what it
-# writes.
+# another) and ImageMagick's magick; the desktop's also a Python with Pillow
+# (PYTHON= names it) and macOS's iconutil. Run it again after the head
+# changes, and commit what it writes.
 set -eu
 cd "$(dirname "$0")/.."
 ICONS=src-tauri/icons
@@ -53,6 +64,29 @@ source_svg "ZyperOS Installer icon for macOS: Zyper (ZyperOS res/readme/icon.svg
 win() { zyper_tile "$1" $WIN "PNG32:$2"; }
 # shellcheck disable=SC2086
 mac() { zyper_tile "$1" $MAC "PNG32:$2"; }
+
+# The Android app's: each density's icon on the Windows tile and on a round
+# one (a margin of 8, a full radius, the head in 640), and the adaptive
+# icon's head on a clear 432, in 456 of 1024 so its 32 cells are 6 pixels
+android_icons() {
+	RES=../android/app/src/main/res
+	for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+		mkdir -p "$RES/mipmap-${d%%:*}"
+		win "${d##*:}" "$RES/mipmap-${d%%:*}/ic_launcher.png"
+		zyper_tile "${d##*:}" 8 512 640 "PNG32:$RES/mipmap-${d%%:*}/ic_launcher_round.png"
+	done
+	mkdir -p "$RES/drawable-nodpi"
+	ZYPER_TILE=none
+	zyper_tile 432 0 0 456 "PNG32:$RES/drawable-nodpi/ic_launcher_foreground.png"
+	ZYPER_TILE=$TILE
+	magick "$RES/drawable-nodpi/ic_launcher_foreground.png" -channel RGB -evaluate set 0 +channel \
+		-strip -define png:exclude-chunks=date,time "PNG32:$RES/drawable-nodpi/ic_launcher_monochrome.png"
+	echo "icons: the Android app's in $RES"
+}
+if [ "${1:-}" = android ]; then
+	android_icons
+	exit 0
+fi
 win 32 "$ICONS/32x32.png"
 win 128 "$ICONS/128x128.png"
 win 256 "$ICONS/128x128@2x.png"
@@ -76,3 +110,4 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$set" -o "$ICONS/icon.icns"
 echo "icons: source.svg, source-macos.svg and the app icons in $ICONS"
+android_icons

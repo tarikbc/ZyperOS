@@ -68,7 +68,7 @@ const td_model td_model_smartpro = {
 	 * 0 at x; src/tourdevice.c adds a wider canvas's half difference), the
 	 * Controls tab's x 2.8 to 283.2 and y 7.2 to 183.5 of its. L2's and
 	 * R2's triggers past the back reach out in the turns */
-	.keep_tour = { -146, 109, 567, 276 },
-	.keep_tab = { 143, 101, 286, 186 },
+	.keep_tour = { -151, 109, 578, 277 },
+	.keep_tab = { 145, 101, 290, 191 },
 	.flat = NULL,
 };

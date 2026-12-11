@@ -29,31 +29,39 @@ static void shape(const char *what, const float *art, int n, int cutouts, float 
 	NEED(fabsf(got - want) < .005f, "shape of %s: %.3f, want %.3f", what, got, want);
 }
 
-/* The room on a canvas `sw` wide: as src/gamegrid.c's gg_geom_for has it */
+/* The room on a canvas `sw` wide and `sh` high: as src/gamegrid.c's
+ * gg_geom_for has it, its foot 568 on 768 and as much lower as the canvas is
+ * taller, and its rows: two on 768, three on the R36S Plus's 1024 */
 #define LEFT 64
 #define TOP  96
 #define FOOT 568
-static void cells(const char *what, int sw, float s, int cols, int cw, int ch)
+#define FOOT_ON(sh) (FOOT + (sh) - 768)
+static void cells_on(const char *what, int sw, int sh, int rows, float s, int cols, int cw, int ch)
 {
-	gg_geom g = gg_layout(LEFT, TOP, sw - 2 * LEFT, FOOT - TOP, s, 24, 6);
+	gg_geom g = gg_layout(LEFT, TOP, sw - 2 * LEFT, FOOT_ON(sh) - TOP, rows, s, 24, 6);
 	int gw = g.cols * g.cw + (g.cols - 1) * g.gap, gh = g.rows * g.ch + (g.rows - 1) * g.gap;
 	float a = (float)g.cw / g.ch;
 
 	if (cols) NEED(g.cols == cols && g.cw == cw && g.ch == ch, "%s: %d across, %d x %d; want %d, %d x %d",
 	               what, g.cols, g.cw, g.ch, cols, cw, ch);
-	NEED(g.rows == 2, "%s: %d rows", what, g.rows);
+	NEED(g.rows == rows, "%s: %d rows, want %d", what, g.rows, rows);
 	NEED(g.cols * g.rows >= 6, "%s: %d covers", what, g.cols * g.rows);
 	NEED(g.x >= LEFT && g.x + gw <= sw - LEFT, "%s: the grid leaves its room across", what);
-	NEED(g.y >= TOP && g.y + gh <= FOOT, "%s: the grid leaves its room down (%d to %d)", what, g.y, g.y + gh);
+	NEED(g.y >= TOP && g.y + gh <= FOOT_ON(sh), "%s: the grid leaves its room down (%d to %d)", what, g.y, g.y + gh);
 	NEED(sw - 2 * LEFT - gw < g.cols, "%s: the cells do not fill the width (%d of %d)", what, gw, sw - 2 * LEFT);
 	NEED(a <= s * GG_NEAR + .01f && a >= s / GG_NEAR - .01f, "%s: a cell of %.3f for a shelf of %.3f", what, a, s);
 	/* the fewest columns: one fewer is not within 12%, or shows too few */
 	if (g.cols > 3) {
 		float cw1 = (float)(sw - 2 * LEFT - (g.cols - 2) * 24) / (g.cols - 1);
-		float ch1 = fminf(cw1 / s, (FOOT - TOP - 24) / 2.0f);
+		float ch1 = fminf(cw1 / s, (float)(FOOT_ON(sh) - TOP - (rows - 1) * 24) / rows);
 
 		NEED(cw1 / ch1 > s * GG_NEAR, "%s: %d columns would do", what, g.cols - 1);
 	}
+}
+
+static void cells(const char *what, int sw, float s, int cols, int cw, int ch)
+{
+	cells_on(what, sw, 768, GG_ROWS, s, cols, cw, ch);
 }
 
 static SDL_Surface *surface(int w, int h)
@@ -112,6 +120,18 @@ int main(void)
 	cells("16:9 art", 1024, 16.0f / 9, 3, 282, 159);
 	cells("2:1 art", 1024, 2.0f, 3, 282, 141);
 	cells("thin art", 1024, .5f, 0, 0, 0);
+	/* a taller canvas (the R36S Plus's 1024 x 1024) takes a third row of
+	 * cells as wide as 4:3's (a portrait one 2 units taller, its room's
+	 * third), more covers and not bigger ones */
+	cells_on("2:3, 1:1 canvas", 1024, 1024, 3, .667f, 5, 160, 226);
+	cells_on("square, 1:1 canvas", 1024, 1024, 3, 1.0f, 4, 206, 206);
+	cells_on("SNES boxes, 1:1 canvas", 1024, 1024, 3, 1.40f, 3, 282, 201);
+	for (float a = .5f; a <= 2.0f; a += .05f) {
+		char what[48];
+
+		snprintf(what, sizeof what, "1024 x 1024, shape %.2f", a);
+		cells_on(what, 1024, 1024, 3, a, 0, 0, 0);
+	}
 	/* a wider canvas (a 16:9 screen in the 768-high design space) takes
 	 * more columns, by the same rule */
 	for (float a = .5f; a <= 2.0f; a += .05f) {
@@ -169,29 +189,39 @@ int main(void)
 	/* The rows kept and asked ahead: the window and two rows either side,
 	 * round the ends, so a row, a page or a step round an end lands on
 	 * covers decoded already (a shelf of 13 rows, its window from row 5) */
-	NEED(gg_row_kept(3, 5, 13) && gg_row_kept(8, 5, 13), "two rows either side are kept");
-	NEED(!gg_row_kept(2, 5, 13) && !gg_row_kept(9, 5, 13), "a third row away is not");
-	NEED(gg_row_kept(10, 0, 13) && gg_row_kept(11, 0, 13) && gg_row_kept(12, 0, 13) && !gg_row_kept(9, 0, 13),
+	NEED(gg_row_kept(3, 5, 2, 13) && gg_row_kept(8, 5, 2, 13), "two rows either side are kept");
+	NEED(!gg_row_kept(2, 5, 2, 13) && !gg_row_kept(9, 5, 2, 13), "a third row away is not");
+	NEED(gg_row_kept(10, 0, 2, 13) && gg_row_kept(11, 0, 2, 13) && gg_row_kept(12, 0, 2, 13) && !gg_row_kept(9, 0, 2, 13),
 	     "at the top, the last three rows: L1 and Left come round, gliding in past the third");
-	NEED(gg_row_kept(0, 11, 13) && gg_row_kept(1, 11, 13) && gg_row_kept(2, 11, 13) && !gg_row_kept(3, 11, 13),
+	NEED(gg_row_kept(0, 11, 2, 13) && gg_row_kept(1, 11, 2, 13) && gg_row_kept(2, 11, 2, 13) && !gg_row_kept(3, 11, 2, 13),
 	     "at the foot, the first three rows: R1 and Right come round");
-	NEED(!gg_row_kept(10, 1, 13) && !gg_row_kept(2, 10, 13), "a window off the ends reaches two round them");
-	NEED(gg_row_kept(4, 0, 5) && gg_row_kept(2, 0, 5), "a short grid keeps every row");
+	NEED(!gg_row_kept(10, 1, 2, 13) && !gg_row_kept(2, 10, 2, 13), "a window off the ends reaches two round them");
+	NEED(gg_row_kept(4, 0, 2, 5) && gg_row_kept(2, 0, 2, 5), "a short grid keeps every row");
 	{
 		int rows[8], n;
 
-		n = gg_rows_ahead(5, 13, rows, 8);
+		n = gg_rows_ahead(5, 2, 13, rows, 8);
 		NEED(n == 4 && rows[0] == 3 && rows[1] == 8 && rows[2] == 4 && rows[3] == 7,
 		     "ahead: the farthest first, the row under the window asked last (decoded first)");
-		n = gg_rows_ahead(0, 13, rows, 8);
+		n = gg_rows_ahead(0, 2, 13, rows, 8);
 		NEED(n == 5 && rows[0] == 10 && rows[1] == 11 && rows[2] == 3 && rows[3] == 12 && rows[4] == 2,
 		     "ahead at the top: three round the end for the rows before it");
-		n = gg_rows_ahead(0, 3, rows, 8);
+		n = gg_rows_ahead(0, 2, 3, rows, 8);
 		NEED(n == 1 && rows[0] == 2, "ahead on three rows: the one outside the window, once");
-		n = gg_rows_ahead(0, 2, rows, 8);
+		n = gg_rows_ahead(0, 2, 2, rows, 8);
 		NEED(n == 0, "ahead on two rows: nothing outside the window");
-		n = gg_rows_ahead(5, 13, rows, 2);
+		n = gg_rows_ahead(5, 2, 13, rows, 2);
 		NEED(n == 2 && rows[0] == 4 && rows[1] == 7, "ahead, capped: the nearest rows kept");
+	}
+	/* A window of three rows (the R36S Plus's 1:1 canvas) keeps a page of
+	 * three either side */
+	NEED(gg_row_kept(2, 5, 3, 13) && gg_row_kept(10, 5, 3, 13), "three rows either side of three are kept");
+	NEED(!gg_row_kept(1, 5, 3, 13) && !gg_row_kept(11, 5, 3, 13), "a fourth row away is not");
+	{
+		int rows[2 * (GG_ROWS_MAX + 1)], n;
+
+		n = gg_rows_ahead(5, 3, 13, rows, 2 * (GG_ROWS_MAX + 1));
+		NEED(n == 6 && rows[4] == 4 && rows[5] == 8, "ahead of three: six rows, the one under the window last");
 	}
 
 	/* 4. The home's Grid sizes itself (DESIGN.md 11.1's table) */
@@ -224,6 +254,23 @@ int main(void)
 			NEED(g.cw == 129 && g.ch == 140 && g.x == 65 && g.y == 98 && g.win == 3,
 			     "home of %d: %d x %d cells from (%d, %d); want 1.0.6's 129 x 140 from (65, 98)",
 			     n, g.cw, g.ch, g.x, g.y);
+		}
+		/* on a canvas 256 taller (the R36S Plus's 1024 x 1024, the room's
+		 * foot 256 lower) the full grid shows a fourth row, in the room's
+		 * middle; the steps' grids keep their rows */
+		for (int n = 13; n <= 48; n++) {
+			g = gh_layout(n, LEFT, TOP, 1024 - 2 * LEFT, FOOT + 256 - TOP, 24);
+			NEED(g.cw == 129 && g.ch == 140 && g.win == 4 && g.y == TOP + (FOOT + 256 - TOP - (4 * 140 + 3 * 24)) / 2,
+			     "home of %d on a taller canvas: %d rows in sight from %d; want 4 from %d", n, g.win, g.y,
+			     TOP + (FOOT + 256 - TOP - (4 * 140 + 3 * 24)) / 2);
+		}
+		for (int n = 1; n <= 12; n++) {
+			gh_geom a = gh_layout(n, LEFT, TOP, 1024 - 2 * LEFT, FOOT - TOP, 24);
+
+			g = gh_layout(n, LEFT, TOP, 1024 - 2 * LEFT, FOOT + 256 - TOP, 24);
+			NEED(g.still == a.still && g.rows == a.rows && g.win == a.win,
+			     "home of %d on a taller canvas: the step's grid (%d, %d rows), not %d, %d", n, a.still, a.rows,
+			     g.still, g.rows);
 		}
 		/* every grid in its room, on this canvas and a wider one; fewer
 		 * systems never get a smaller still */

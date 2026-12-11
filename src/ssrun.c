@@ -11,6 +11,7 @@
 #include <time.h>
 
 #include "ssrun.h"
+#include "card2io.h"
 
 #include "artscrape.h"
 #include "artshrink.h"
@@ -27,6 +28,12 @@
 #ifndef SS_TMP
 #define SS_TMP "/tmp/zyperos-ss-reply.json"
 #endif
+/* Where a cover or a snap for a second card's game is fetched to, in RAM:
+ * curl writes by a path, and a link on that card is never gone through
+ * (src/card2io.h), so it is copied onto the card from here */
+#ifndef SS_RAM
+#define SS_RAM "/tmp/zyperos-ss-"
+#endif
 
 /* Sized from what actually goes in them, the way artscrape.c sizes its own.
  * A destination sized "like the directory" is how the cross compiler came to
@@ -39,6 +46,7 @@ static struct {
 	enum { R_OFF, R_ASK, R_RETRY, R_ART, R_VIDEO, R_DONE, R_FAIL } phase;
 	char      folder[64], file[LIB_PATH], stem[LIB_PATH], query[LIB_PATH];
 	char      dir[SS_DIR_MAX], dest[SS_DEST_MAX], snap[SS_DEST_MAX + 8];
+	char      land[SS_DEST_MAX + 8];  /* where curl writes the file in flight */
 	int       answer;              /* what the step says once the snap is done */
 	uint32_t  crc;
 	bool      metadata_only;
@@ -72,7 +80,7 @@ void ss_run_cancel(void)
 	if (g_run.phase == R_ASK || g_run.phase == R_RETRY || g_run.phase == R_ART ||
 	    g_run.phase == R_VIDEO)
 		net_async_abort();
-	if (g_run.phase == R_VIDEO && g_run.snap[0]) remove(g_run.snap);
+	if (g_run.phase == R_VIDEO && g_run.land[0]) card2io_unlink(g_run.land);
 	remove(SS_TMP);
 	memset(&g_run, 0, sizeof g_run);
 }
@@ -212,7 +220,7 @@ static void mkdir_media(const char *dir)
 {
 	char p[SS_DIR_MAX + 16];
 
-	if (snprintf(p, sizeof p, "%s/.media", dir) < (int)sizeof p) mkdir(p, 0777);
+	if (snprintf(p, sizeof p, "%s/.media", dir) < (int)sizeof p) card2io_mkdir(p, 0777);
 }
 
 /* And back out again when nothing landed in it: rmdir takes only an empty
@@ -223,7 +231,7 @@ static void rmdir_media(const char *dir)
 {
 	char p[SS_DIR_MAX + 16];
 
-	if (snprintf(p, sizeof p, "%s/.media", dir) < (int)sizeof p) rmdir(p);
+	if (snprintf(p, sizeof p, "%s/.media", dir) < (int)sizeof p) card2io_rmdir(p);
 }
 
 /* The snap, if this console wants snaps, the reply offered one and there is
@@ -237,11 +245,12 @@ static bool start_video(int answer)
 	if (!g_run.got.video[0] || !ss_run_video_wanted(g_run.folder, g_run.file)) return false;
 	if (snprintf(want, sizeof want, "%s/.media/%s.mp4", g_run.dir, g_run.stem)
 	    >= (int)sizeof want) return false;
-	if (stat(want, &st) == 0 && st.st_size > 0) return false;
+	if (card2io_stat(want, &st) == 0 && st.st_size > 0) return false;
 	snprintf(g_run.snap, sizeof g_run.snap, "%s.snap", want);
 	mkdir_media(g_run.dir);
+	snprintf(g_run.land, sizeof g_run.land, "%s", card2io_landing(g_run.snap, SS_RAM "snap.mp4"));
 	snprintf(g_run.where, sizeof g_run.where, "%s", T(S_SS_WHERE_SNAP));
-	if (!net_get_async(g_run.got.video, g_run.snap, SS_SNAP_WAIT_S)) return false;
+	if (!net_get_async(g_run.got.video, g_run.land, SS_SNAP_WAIT_S)) return false;
 	g_run.answer = answer;
 	g_run.phase = R_VIDEO;
 	return true;
@@ -251,7 +260,7 @@ static bool start_video(int answer)
 static bool is_mp4_file(const char *path)
 {
 	unsigned char h[8];
-	FILE *f = fopen(path, "rb");
+	FILE *f = card2io_fopen(path, "rb");
 	size_t n;
 
 	if (!f) return false;
@@ -364,8 +373,9 @@ static int run_step(void)
 		/* The folder is made by what puts the first cover in it: the card
 		 * no longer comes with one per console (mk/payload.sh) */
 		mkdir_media(g_run.dir);
+		snprintf(g_run.land, sizeof g_run.land, "%s", card2io_landing(g_run.dest, SS_RAM "cover.png"));
 		snprintf(g_run.where, sizeof g_run.where, "%s", T(S_SS_WHERE_COVER));
-		if (!net_get_async(g_run.got.art, g_run.dest, 60)) {
+		if (!net_get_async(g_run.got.art, g_run.land, 60)) {
 			g_run.phase = R_FAIL;
 			return -1;
 		}
@@ -378,9 +388,20 @@ static int run_step(void)
 
 		poll = net_async_poll();
 		if (poll == 0) return 1;
+		/* Onto the second card from RAM, beside the cover and renamed
+		 * over it: refused through a link (card2io_place) */
+		if (poll > 0 && strcmp(g_run.land, g_run.dest)) {
+			char part[SS_DEST_MAX + 8];
+
+			snprintf(part, sizeof part, "%s.part", g_run.dest);
+			if (!card2io_place(g_run.land, part, g_run.dest)) {
+				unlink(g_run.land);
+				poll = -1;
+			}
+		}
 		fprintf(stderr, "ss: %s cover: HTTP %d, %ld bytes, %d ms%s\n",
 		        g_run.file, net_async_http(),
-		        poll > 0 && stat(g_run.dest, &st) == 0 ? (long)st.st_size : 0L,
+		        poll > 0 && card2io_stat(g_run.dest, &st) == 0 ? (long)st.st_size : 0L,
 		        net_async_ms(), poll > 0 ? "" : " - failed");
 		if (poll < 0) { g_run.phase = R_FAIL; return -1; }
 		/* Down to the size a card is ever drawn at, the same as a libretro
@@ -409,13 +430,13 @@ static int run_step(void)
 		snprintf(want, sizeof want, "%s", g_run.snap);
 		k = strlen(want);
 		if (k > 5) want[k - 5] = '\0';              /* the ".snap" off */
-		if (poll > 0 && is_mp4_file(g_run.snap) && rename(g_run.snap, want) == 0) {
+		if (poll > 0 && is_mp4_file(g_run.land) && card2io_place(g_run.land, g_run.snap, want)) {
 			g_got_video = true;
 			fprintf(stderr, "ss: %s snap: HTTP %d, %ld bytes, %d ms\n", g_run.file,
-			        net_async_http(), stat(want, &st) == 0 ? (long)st.st_size : 0L,
+			        net_async_http(), card2io_stat(want, &st) == 0 ? (long)st.st_size : 0L,
 			        net_async_ms());
 		} else {
-			remove(g_run.snap);
+			card2io_unlink(g_run.land);
 			fprintf(stderr, "ss: %s snap: HTTP %d, %d ms - not kept\n", g_run.file,
 			        net_async_http(), net_async_ms());
 		}

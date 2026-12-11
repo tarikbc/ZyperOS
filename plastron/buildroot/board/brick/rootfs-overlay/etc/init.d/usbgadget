@@ -20,25 +20,17 @@
 
 mark() { echo "$(cut -d' ' -f1 /proc/uptime) $1" >> /tmp/boot-times; }
 
-# The kernel never tells the USB controller the cable went (it takes the cable
-# as always present), so the link stayed up, as if a computer were still on
-# it, through an unplug and on onto a charger. So this follows the cable's
-# power: when it goes, the controller lets go of the bus and the link drops;
-# when it comes back the controller takes the bus again, and the link comes up
-# only if a computer answers, which a charger never does. ZyperOS's Down To The
-# Wire goes by the link (src/device/brick.c). Once a second, with the shell's
-# own read
-cable_watch() {
-	u=/sys/class/udc/$udc/soft_connect
-	read was < /sys/class/power_supply/axp2202-usb/online
-	while :; do
-		sleep 1
-		read now < /sys/class/power_supply/axp2202-usb/online
-		[ "$now" = "$was" ] && continue
-		[ "$now" = 1 ] && echo connect > $u || echo disconnect > $u
-		was=$now
-	done
-}
+# The gadget is made here and never bound here. Its link has one owner,
+# plastron's usbrole (its board's /etc/default/usbrole, LINK_GADGET): the only
+# writer of the gadget's UDC and of the controller's soft_connect. It follows
+# the cable's power all the time, checks each plug for a computer, and binds
+# and lets go; ZyperOS and usbdrive ask it. Two writers on the one controller,
+# this script's watch on the cable's power (soft_connect, once a second) and
+# ZyperOS's binds (within 0.2 s of the same change), met inside each other's
+# writes on the 4.9 kernel: a connect in the middle of a bind left the
+# controller started with no gadget data, and the computer's first request
+# stopped the handheld (2026-12-05).
+RUN=/run/usbrole
 
 start() {
 	for i in $(seq 1 150); do [ -n "$(ls /sys/class/udc 2>/dev/null)" ] && break; sleep 0.1; done
@@ -82,33 +74,28 @@ start() {
 	echo MSFT100 > $g/os_desc/qw_sign
 	echo WINNCM > $g/functions/ncm.usb0/os_desc/interface.ncm/compatible_id
 	ln -s $g/configs/c.1 $g/os_desc/
-	# Charging only until asked, as on the Pixel 2 (its S40usbgadget): the
-	# gadget is made but bound to the controller only in Developer Mode, so
-	# otherwise a computer sees no device. ZyperOS tells a computer from a
-	# charger, asks once a plug and binds it for File Transfer or Developer
-	# (SSH), or hands the card over for Flash Drive (its src/usblink.h, and
-	# src/device/brick.c's plat_usb_peer). Developer Mode is a development
-	# image's only (one that starts dropbear), on unless the card's
-	# .userdata/<device>/developer, which ZyperOS keeps, says "0". A release
-	# image binds nothing here, whatever a development image left on the card.
-	dev=0
+	# Charging only until asked, as on the Pixel 2 (its S40usbgadget): usbrole
+	# binds the gadget for each plug's check and lets a charger's go; a
+	# computer's waits for ZyperOS's question (File Transfer, Developer (SSH),
+	# Flash Drive, Charge Only: its src/usblink.h). Developer Mode, a
+	# development image's (one that starts dropbear), on unless the card's
+	# .userdata/<device>/developer, which ZyperOS keeps, says "0": usbrole is
+	# told before it starts (inittab's respawn line comes after this one), so
+	# a computer's plug keeps the link from the first, with no question. A
+	# release image says nothing here, whatever a development image left on
+	# the card: ZyperOS tells usbrole its own Developer Mode.
+	[ -z "$udc" ] && mark "usb: no controller for the network"
 	if [ -e /etc/init.d/S50dropbear ]; then
 		dev=1
 		v=
 		[ -r /mnt/SDCARD/.userdata/$id/developer ] &&
 			read -r v < /mnt/SDCARD/.userdata/$id/developer
 		[ "$v" = 0 ] && dev=0
-	fi
-	if [ -z "$udc" ]; then
-		mark "usb: no controller for the network"
-	elif [ "$dev" = 1 ] && ! echo "$udc" > $g/UDC 2>/dev/null; then
-		mark "usb: network didn't bind"
+		mkdir -p -m 0700 $RUN && echo $dev > $RUN/dev.new && mv -f $RUN/dev.new $RUN/dev
 	fi
 	ifconfig usb0 "$CABLE_ADDR" netmask 255.255.255.252 up
 	udhcpd "$conf"
 	[ -x /etc/init.d/S50dropbear ] && /etc/init.d/S50dropbear start > /dev/null
-	# Whoever binds it, the bus follows the cable's power
-	[ -n "$udc" ] && cable_watch &
 	mark usb
 }
 

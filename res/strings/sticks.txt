@@ -217,7 +217,7 @@ ja = 調整前：%d%% を超えると走ります。
 it = Prima: corre oltre il %d%%.
 
 [sticks.still]
-note = What Zyper, Try It's dog, does at the stick's push: standing (under 12% of a push). A value beside the circle, begun with a capital. The seven of these words (sticks.still, walk, run, look_up, look_down, jump, lie_down) each say one thing he does, in the same form.
+note = What Zyper, Try It's dog, does at the stick's push: standing (under 12% of a push). A value beside the circle, begun with a capital. The eight of these words (sticks.still, walk, run, look_up, look_down, jump, lie_down, crawl) each say one thing he does, in the same form.
 en = Still
 zh-Hans = 不动
 es = Quieto
@@ -292,6 +292,17 @@ fr = Se couche
 de = Liegt
 ja = 伏せる
 it = Si sdraia
+
+[sticks.crawl]
+note = As sticks.lie_down: crawling on his belly, his legs paddling (a push down past 90% with a left or right share), in accent-ink.
+en = Crawl
+zh-Hans = 爬
+es = Se arrastra
+pt-BR = Rasteja
+fr = Rampe
+de = Kriecht
+ja = 這う
+it = Striscia
 
 [sticks.left_pct]
 note = Try It's big number: the push's way and its share of a full push, %d its percent (100 is the end). In the title size, beside the stick's glyph (L3 or R3).

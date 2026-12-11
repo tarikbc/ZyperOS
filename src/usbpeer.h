@@ -28,6 +28,10 @@ usb_peer plat_usb_peer(void);   /* optional: USB_PEER_UNKNOWN */
  * work goes on in the background and is said in the log. A device whose
  * link is always on says true. */
 bool plat_usb_link(int op);   /* optional: true, always on */
+/* Developer Mode as usblink has it (usblink_developer), told wherever it can
+ * change: a board whose link has an owner of its own (linkowner.h) keeps a
+ * computer's link bound by it while this is on, a game's replug too */
+void plat_usb_developer(bool on);   /* optional: nothing */
 /* Whether the controller says a computer configured the link: 1, 0, or -1
  * where it cannot tell (the TrimUI Brick's state says "configured" through
  * unplugs and chargers) */

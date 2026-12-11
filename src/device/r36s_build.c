@@ -31,7 +31,7 @@ const dev_build device_build_r36s = {
 	/* Its 640x480 panel as it scans: the Shader list's pictures for it, the
 	 * Pixel 2's (the payload gave it the Brick's 1024x768 ones, which the
 	 * launcher never asks for there, so the list showed none) */
-	.shaderdemo = "640x480",
+	.shaderdemo = "640x480 720x720",
 	/* Its joypad driver's gain for each direction (plastron's kernel patch
 	 * 8-px2-joypad-stick-tuning) */
 	.sticks = "rocknix",

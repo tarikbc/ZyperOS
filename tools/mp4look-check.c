@@ -397,13 +397,38 @@ int main(void)
 		}
 	}
 
-	/* The cell is whole pixels on every handheld: 8 units on the Pixel 2
-	 * (5) and the Brick (8), 16 on the Smart Pro (15) */
+	/* The cell is whole pixels on every handheld in config/handhelds where
+	 * 8 or 16 units are: 8 units on the Pixel 2 (5), the R36S, the R36H and
+	 * the G350 (5) and the Brick and the Brick Pro (8), 16 on the Smart Pro (15); none on the R36S
+	 * Plus's square (0.703125 a unit), which draws its tape on 8. Each
+	 * handheld has its row in DEV, a cell of 0 said there, never assumed */
 	{
+#define ZY_PROFILE(id) &device_profile_##id,
+		static const device_profile *const ALL[] = { ZY_HANDHELDS(ZY_PROFILE) };
+#undef ZY_PROFILE
 		static const struct { const device_profile *p; int cell, px; } DEV[] = {
 			{ &device_profile_pixel2, 8, 5 }, { &device_profile_brick, 8, 8 }, { &device_profile_smartpro, 16, 15 },
+			{ &device_profile_r36s, 8, 5 }, { &device_profile_g350, 8, 5 }, { &device_profile_r36splus, 0, 0 },
+			{ &device_profile_r36h, 8, 5 }, { &device_profile_brickpro, 8, 8 },
 		};
 		unsigned k;
+
+		for (k = 0; k < sizeof ALL / sizeof ALL[0]; k++) {
+			const device_profile *p = ALL[k];
+			float ppu = mp4t_px_per_unit(p->screen.panel_w, p->screen.panel_h, p->screen.turn);
+			int c = mp4t_cell(ppu);
+			unsigned j;
+			bool row = false;
+
+			for (j = 0; j < sizeof DEV / sizeof DEV[0]; j++) row |= DEV[j].p == p;
+			if (!row) {
+				printf("FAIL: %s (config/handhelds) has no row in tools/mp4look-check.c's DEV: give it its "
+				       "cell and its pixels\n", p->id);
+				fails++;
+			}
+			if (c > 0 && fabsf((float)c * ppu - roundf((float)c * ppu)) > 1e-3f)
+				fail(p->id, c * ppu, roundf(c * ppu));
+		}
 
 		for (k = 0; k < sizeof DEV / sizeof DEV[0]; k++) {
 			const device_profile *p = DEV[k].p;

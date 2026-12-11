@@ -46,6 +46,10 @@ static const struct { const char *core, *library; } LIBRARY[] = {
 	 * mk/build-small-cores.sh builds) */
 	{ "snes9x2010",       "Snes9x 2010" },
 	{ "snes9x",           "Snes9x" },
+	/* The Game Boy Advance's second, beside mGBA: libretro/gpsp's
+	 * gpsp_config.h GPSP_NAME, at the commit mk/build-small-cores.sh builds
+	 * (mk/gpsp-check.sh holds the built core to it) */
+	{ "gpsp",             "gpSP" },
 };
 
 const char *cst_library(const char *core)

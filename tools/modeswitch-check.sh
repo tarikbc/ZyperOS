@@ -9,13 +9,13 @@
 #     the ports a USB Wi-Fi adapter goes in) takes usb_modeswitch_data, and
 #     with it usb_modeswitch and its dispatcher; but a board whose usbrole
 #     holds its port as a device for good (ROLE=device in its
-#     etc/default/usbrole, which usbrole's rule keeps as "device" whatever
-#     the pin says: the BatleXP G350's) is never a host, so no adapter goes
-#     in and it takes none; nor a board with no Wi-Fi from a USB adapter
-#     (none of Realtek's firmware for the USB chips in its defconfig: the
-#     TrimUI Brick's and Smart Pro's, whose Wi-Fi is the XR829 on the board
-#     and whose kernel has no USB Wi-Fi driver), where an adapter does
-#     nothing, switched or not;
+#     etc/default/usbrole in the last of its defconfig's overlays that has
+#     one, which usbrole's rule keeps as "device" whatever the pin says: the
+#     BatleXP G350's) is never a host, so no adapter goes in and it takes
+#     none; nor a board with no Wi-Fi from a USB adapter (none of Realtek's
+#     firmware for the USB chips in its defconfig: the TrimUI Brick's and
+#     Smart Pro's, whose Wi-Fi is the XR829 on the board and whose kernel has
+#     no USB Wi-Fi driver), where an adapter does nothing, switched or not;
 #  2. usbrole's rule (src/rule.h, ur_switch_*), replayed on the kernel's
 #     events of such a plug and on folders laid out as the data lays them
 #     out (package/usbrole/tests/switch-check.c): the whole device's bind
@@ -28,6 +28,9 @@
 # Host compiler only, no device and no Buildroot.
 cd "$(dirname "$0")/.." || exit 1
 BR=plastron/buildroot
+# shellcheck disable=SC2034 # scripts/flavor.sh reads it
+PLASTRON_BOARDS=$BR/board
+. plastron/scripts/flavor.sh
 U=$BR/package/usbrole
 fails=0
 ok() { echo "  ok   $1"; }
@@ -39,7 +42,22 @@ for c in $BR/configs/*_defconfig; do
 	grep -q '^BR2_PACKAGE_USBROLE=y$' "$c" || continue
 	b=$(basename "$c" _defconfig)
 	boards="$boards $b"
-	if grep -qx 'ROLE=device' "$BR/board/$b/rootfs-overlay/etc/default/usbrole" 2>/dev/null; then
+	# the overlays of its Buildroot config (its defconfig, then the fragments
+	# of the flavor that builds it over it: the last word), the Smart Pro's
+	# over the Brick's
+	cfgs=$c
+	for fl in $BR/board/*/*.flavor; do
+		[ "$(flavor_get "$fl" DEFCONFIG)" = "${b}_defconfig" ] || continue
+		for x in $(flavor_get "$fl" FRAGMENTS); do cfgs="$cfgs $BR/board/$x"; done
+		break
+	done
+	# shellcheck disable=SC2086
+	ovl=$(cat $cfgs | sed -n 's/^BR2_ROOTFS_OVERLAY="\(.*\)"$/\1/p' | tail -n 1 | sed 's#$(BR2_EXTERNAL_PX2_PATH)#'"$BR"'#g')
+	role=
+	for o in $ovl; do
+		[ -f "$o/etc/default/usbrole" ] && role=$o/etc/default/usbrole
+	done
+	if [ -n "$role" ] && grep -qx 'ROLE=device' "$role"; then
 		ok "$b: usbrole holds its port as a device (ROLE=device), never a host: no adapter goes in, no usb_modeswitch"
 	elif ! grep -q '^BR2_PACKAGE_LINUX_FIRMWARE_RTL_' "$c"; then
 		ok "$b: usbrole, and no Wi-Fi from a USB adapter (no Realtek USB firmware): nothing to switch, no usb_modeswitch"

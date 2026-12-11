@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unknown_filename">Nom de fichier inconnu</string>
+    <string name="cancel">Annuler</string>
+    <string name="write_finished">Écriture terminée</string>
+    <string name="success_notif_content_text">%1$s a été écrit sur %2$s avec succès</string>
+    <string name="write_failed">Échec de l\'écriture</string>
+    <string name="notif_channel_job_result_desc" comment="Notification channel description">Utilisé pour afficher le résultat d’une tâche terminée</string>
+    <string name="notif_channel_job_result_name">Résultat de la tâche</string>
+    <string name="notif_channel_job_progress_name">Progression de la tâche</string>
+    <string name="notif_channel_job_progress_desc" comment="Notification channel description">Utilisé pour afficher la progression de la tâche courante</string>
+    <string name="action_required">Action requise</string>
+    <string name="notification_write_progress_title">Écriture de l\'image…</string>
+    <string name="notification_verify_progress_title">Vérification de l\'image…</string>
+    <string name="notification_write_tap_for_progress_text">Tapez pour progresser - Écrire %1$s à %2$s</string>
+    <string name="notification_verify_progress_content">%1$s contre %2$s</string>
+    <string name="usb_device_was_unplugged">Le périphérique USB a été débranché</string>
+    <string name="about">A propos de</string>
+    <string name="permission_denied_for_usb_device">Permission refusée pour le périphérique USB %1$s</string>
+    <string name="select_a_usb_drive">Sélectionner une clé USB</string>
+    <string name="connect_a_usb_drive">Connecter une clé USB</string>
+    <string name="looking_for_usb_drives">Recherche de clés USB</string>
+    <string name="confirm_operation">Confirmer l\'opération</string>
+    <string name="usb_drive">Clé USB</string>
+    <string name="destination_usb_device">Destination Dispositif USB</string>
+    <string name="unknown_device">Dispositif inconnu</string>
+    <string name="grant_access">Accorder l\'accès</string>
+    <string name="permission_granted">Permission accordée</string>
+    <string name="be_careful">Soyez prudent !</string>
+    <string name="continue_">Continuer</string>
+    <string name="verifying_image">Vérification de l\'image</string>
+    <string name="writing_image">Image en cours d\'écriture</string>
+    <string name="no_thanks">Non, merci</string>
+    <string name="sure">Oui bien sûr</string>
+    <string name="verifying">Vérification</string>
+    <string name="to">à</string>
+    <string name="getting_ready">Préparation…</string>
+    <string name="image_written_successfully">Image écrite avec succès !</string>
+    <string name="there_was_an_error">Une erreur s\'est produite</string>
+    <string name="error">Erreur</string>
+    <string name="try_again">Réessayer</string>
+    <string name="perhaps_your_usb_port_is_dirty">Le port USB est peut-être sale, l\'adaptateur est défectueux ou l\'appareil ne fournit pas suffisamment d\'énergie électrique. Envisagez d\'essayer un autre adaptateur ou un autre appareil.</string>
+    <string name="usb_drives_are_unreliable">Les clés USB ne sont pas fiables et Android n\'accorde pas suffisamment d\'autorisations pour permettre une récupération automatique. Il faut faire avec ce que l\'on a !</string>
+    <string name="representation_of_the_required_steps">Représentation des étapes nécessaires : débrancher, reconnecter, accorder l\'autorisation</string>
+    <string name="plug_in_the_same_usb">Branchez la même clé USB que précédemment !</string>
+    <string name="usb_device_reconnected_resuming">Périphérique USB reconnecté, reprise</string>
+    <string name="the_device_is_not_responding">L\'appareil ne répond pas</string>
+    <string name="the_image_is_is_larger_than_the_device">L\'image (%1$s) est plus grande que le périphérique (%2$s)</string>
+    <string name="the_usb_drive_is_too_large">Le lecteur USB est trop grand et ZyperOS Installer ne le supporte pas.</string>
+    <string name="the_usb_drive_was_unplugged">La clé USB a été débranchée</string>
+    <string name="title_activity_confirm_operation">Confirmer l\'opération</string>
+    <string name="no_image_uri_provided">Pas d\'URI d\'image fournie</string>
+    <string name="writing_the_image_will_erase">L\'écriture de l\'image effacera toutes les données sur le lecteur sélectionné</string>
+    <string name="write_image">Écrire l\'image</string>
+    <string name="lay_your_device_flat_no_accel">Posez votre appareil à plat sur une table avant de continuer.</string>
+    <string name="lay_your_device_flat">Posez votre appareil à plat sur une table et ne le touchez pas</string>
+    <string name="notification_write_no_notifications_text">Activer les notifications de progression - Écriture de %1$s à %2$s</string>
+    <string name="notification_write_progress_content">%1$s à %2$s</string>
+    <string name="disk_image">Image disque</string>
+    <string name="image_to_write">Image à écrire</string>
+    <string name="no_destination_device_selected">Aucun dispositif de destination n\'a été sélectionné</string>
+    <string name="copying">Copie</string>
+    <string name="please_avoid_using_your_device">Evitez d\'utiliser votre appareil</string>
+    <string name="against">contre</string>
+    <string name="skip">Passer</string>
+    <string name="would_you_like_to_be_notified">Souhaitez-vous être averti lorsque c\'est terminé ? Uniquement des mises à jour sur les progrès réalisés, pas de spam ni de publicité.</string>
+    <string name="i_did_not_unplug_it">Je ne l\'ai pas débranché !</string>
+    <string name="how_did_this_happen">Comment cela s\'est-il produit ?</string>
+    <string name="this_is_unexpected_it_s_probably_a_bug_please_report_it">C\'est inattendu, il s\'agit probablement d\'un bogue. Veuillez le signaler !</string>
+    <string name="to_recover_unplug">Pour récupérer votre clé USB, débranchez-la, rebranchez-la et accordez-lui à nouveau l\'autorisation d\'y accéder.</string>
+    <string name="could_not_open_the_source_file">Impossible d\'ouvrir le fichier source</string>
+    <string name="an_unknown_error_occurred">Une erreur inconnue s\'est produite : %1$s</string>
+    <string name="missing_permission_to_access_the_usb_device">Absence d\'autorisation d\'accès au périphérique USB</string>
+    <string name="the_usb_drive_stopped_responding">La clé USB ne répond plus</string>
+    <string name="service_timeout_message">Le processus de rédaction semble s\'être bloqué. Veuillez réessayer.</string>
+    <string name="the_usb_device_content_does_not_match_the_image">Le contenu du périphérique USB ne correspond pas à l\'image</string>
+    <string name="please_report_fatal_issue" comment="Displayed in the fatal error screen, prompting the users to report the issue on GitHub along with the steps to reproduce it">Si vous le pouvez, signalez ce problème sur GitHub en indiquant les étapes qui ont conduit à cette erreur.</string>
+    <string name="view_github_issues" comment="Displayed in the fatal error screen, in a small button. When pressed, the app opens the GitHub issues page. Since the button is small, please keep this short. You can replace it with &quot;GitHub issues&quot; if &quot;View GitHub issues&quot; is too long in your language.">Voir les problèmes sur GitHub</string>
+    <string name="worker_null_device_error" comment="Error message displayed when users get a mysterious NullPointerException while starting a new write. The original translation tries to give the user a general idea of the issue without being too technical.">Une tentative d\'écriture a été lancée, mais certaines informations se sont malheureusement perdues en cours de route. Veuillez réessayer.</string>
+</resources>

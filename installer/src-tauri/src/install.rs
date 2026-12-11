@@ -54,10 +54,13 @@ const ROOT: usize = 2;
 /// checked already, which go into the image's boot partition on its way to
 /// the card (none for an image that needs none, the Pixel 2's and the
 /// R36S's); `pico8` the player's PICO-8 zip, for a card that never started,
-/// whose PICO-8 rides along in the same boot partition (pico8.rs); `panel`
-/// the R36S's panel or clone board, picked by its board, which goes in that partition's
-/// r36s-boot.txt (r36s.rs; None for every other device, and for an R36S
-/// left to the card's own default); `home_off` the systems an erase leaves
+/// whose PICO-8 rides along in the same boot partition (pico8.rs); `board`
+/// the R36S's board, whose lines (its panel or clone board, and a handheld
+/// it names) go in that partition's r36s-boot.txt (r36s.rs; None for every
+/// other device, and for an R36S left to the card's own default); `handheld`
+/// a handheld the image carries (the Brick Pro on the Brick's), named in that
+/// partition's brick-boot.txt (carried.rs; None for every other); `home_off`
+/// the systems an erase leaves
 /// off the home, which go in that partition's zyperos-home.txt (home.rs;
 /// none for every system on, and never for an update).
 #[allow(clippy::too_many_arguments)]
@@ -68,7 +71,8 @@ pub fn write_here(
     card_bytes: u64,
     closed: &crate::closed::Fetched,
     pico8: Option<&Path>,
-    panel: Option<&str>,
+    board: Option<&str>,
+    handheld: Option<&str>,
     home_off: &[String],
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
@@ -93,7 +97,7 @@ pub fn write_here(
     if let Some(p) = &p8 {
         folders.push((crate::pico8::FOLDER, &p.files));
     }
-    let over = if folders.is_empty() && panel.is_none() && home.is_none() {
+    let over = if folders.is_empty() && board.is_none() && handheld.is_none() && home.is_none() {
         None
     } else {
         if p8.is_some() {
@@ -106,11 +110,16 @@ pub fn write_here(
         if p8.is_some() {
             progress(Progress::Pico8 { done: 2, total: 2 });
         }
-        // The R36S's panel in its r36s-boot.txt, read back from the FAT
-        // before the card is opened; the writer then compares the card with
-        // these bytes, as with every other
-        if let Some(panel) = panel {
-            boot = crate::r36s::into_boot(boot, panel)?;
+        // The R36S's board's lines in its r36s-boot.txt, read back from the
+        // FAT before the card is opened; the writer then compares the card
+        // with these bytes, as with every other
+        if let Some(board) = board {
+            boot = crate::r36s::into_boot(boot, board)?;
+        }
+        // The handheld the image carries, named in its brick-boot.txt and
+        // read back the same way: refused for an image from before it
+        if let Some(id) = handheld {
+            boot = crate::carried::into_boot(boot, id)?;
         }
         // The home's systems, read back the same way
         if let Some(home) = &home {
@@ -144,23 +153,26 @@ pub fn run(
     card_bytes: u64,
     closed: &crate::closed::Fetched,
     pico8: Option<&Path>,
-    panel: Option<&str>,
+    board: Option<&str>,
+    handheld: Option<&str>,
     home_off: &[String],
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
     #[cfg(target_os = "linux")]
-    return run_helper(card_id, action, source, card_bytes, closed, pico8, panel, home_off, progress, cancel);
+    return run_helper(card_id, action, source, card_bytes, closed, pico8, board, handheld, home_off, progress, cancel);
     #[cfg(not(target_os = "linux"))]
-    return write_here(card_id, action, source, card_bytes, closed, pico8, panel, home_off, progress, cancel);
+    return write_here(card_id, action, source, card_bytes, closed, pico8, board, handheld, home_off, progress, cancel);
 }
 
-/// No PICO-8 zip, in the helper's arguments; no panel; and no system off
-/// the home
+/// No PICO-8 zip, in the helper's arguments; no board; no carried handheld;
+/// and no system off the home
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const NO_PICO8: &str = "-";
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-const NO_PANEL: &str = "-";
+const NO_BOARD: &str = "-";
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+const NO_HANDHELD: &str = "-";
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const NO_HOME: &str = "-";
 
@@ -186,7 +198,8 @@ fn run_helper(
     card_bytes: u64,
     closed: &crate::closed::Fetched,
     pico8: Option<&Path>,
-    panel: Option<&str>,
+    board: Option<&str>,
+    handheld: Option<&str>,
     home_off: &[String],
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
@@ -200,7 +213,8 @@ fn run_helper(
         .arg(source)
         .arg(card_bytes.to_string())
         .arg(pico8.map_or_else(|| std::ffi::OsString::from(NO_PICO8), |p| p.as_os_str().to_owned()))
-        .arg(panel.unwrap_or(NO_PANEL))
+        .arg(board.unwrap_or(NO_BOARD))
+        .arg(handheld.unwrap_or(NO_HANDHELD))
         .arg(home_arg(home_off))
         .args(&closed.files)
         .stdout(Stdio::piped())
@@ -264,34 +278,42 @@ fn parse_line(line: &str) -> Option<Line> {
 }
 
 /// The helper: `--write update|brick-update|fresh CARD SOURCE CARD_BYTES
-/// PICO8 PANEL HOME [CLOSED...]`, run as root on Linux; PICO8 the player's
-/// PICO-8 zip for a card that never started, or `-`, PANEL the R36S's panel
-/// or clone board for its r36s-boot.txt (r36s::known), or `-`, HOME the tags of the
+/// PICO8 BOARD HANDHELD HOME [CLOSED...]`, run as root on Linux; PICO8 the
+/// player's PICO-8 zip for a card that never started, or `-`, BOARD the
+/// R36S's board whose lines go in its r36s-boot.txt (r36s::writes), or `-`,
+/// HANDHELD a handheld the image carries, for its brick-boot.txt
+/// (carried.rs), or `-`, HOME the tags of the
 /// systems an erase leaves off the home, with commas (home.rs), or `-`, and
 /// CLOSED the closed files the window fetched and checked. It reads the
 /// image's lists of them itself, and checks each against them again.
 /// Prints progress at most every few hundred milliseconds.
 pub fn helper(args: &[String]) -> i32 {
-    let usage = "usage: zyperos-installer --write update|brick-update|fresh CARD SOURCE CARD_BYTES PICO8|- PANEL|- HOME|- [CLOSED...]";
-    let (Some(action), Some(card), Some(source), Some(card_bytes), Some(pico8), Some(panel), Some(home)) = (
+    let usage = "usage: zyperos-installer --write update|brick-update|fresh CARD SOURCE CARD_BYTES PICO8|- BOARD|- HANDHELD|- HOME|- [CLOSED...]";
+    let (Some(action), Some(card), Some(source), Some(card_bytes), Some(pico8), Some(board), Some(handheld), Some(home)) = (
         args.first().and_then(|a| Action::parse(a)),
         args.get(1),
         args.get(2).map(PathBuf::from),
         args.get(3).and_then(|n| n.parse::<u64>().ok()),
         args.get(4),
         args.get(5).map(String::as_str),
-        args.get(6).map(|a| home_from_arg(a)),
+        args.get(6).map(String::as_str),
+        args.get(7).map(|a| home_from_arg(a)),
     ) else {
         eprintln!("{usage}");
         return 2;
     };
     let pico8 = (pico8 != NO_PICO8).then(|| PathBuf::from(pico8));
-    let panel = (panel != NO_PANEL).then_some(panel);
-    if panel.is_some_and(|p| !crate::r36s::known(p)) {
+    let board = (board != NO_BOARD).then_some(board);
+    if board.is_some_and(|b| !crate::r36s::writes(b)) {
         eprintln!("{usage}");
         return 2;
     }
-    let files: Vec<PathBuf> = args.iter().skip(7).map(PathBuf::from).collect();
+    let handheld = (handheld != NO_HANDHELD).then_some(handheld);
+    if handheld.is_some_and(|h| !crate::cards::Device::from_id(h).is_some_and(crate::cards::Device::carried)) {
+        eprintln!("{usage}");
+        return 2;
+    }
+    let files: Vec<PathBuf> = args.iter().skip(8).map(PathBuf::from).collect();
     let mut last = std::time::Instant::now();
     let mut last_word = "";
     let mut progress = |p: Progress| {
@@ -323,7 +345,7 @@ pub fn helper(args: &[String]) -> i32 {
     let closed = needed_by(&source, &mut |done, total| progress(Progress::Reading { done, total }))
         .map(|list| crate::closed::Fetched { list, files });
     match closed.and_then(|closed| {
-        write_here(card, action, &source, card_bytes, &closed, pico8.as_deref(), panel, &home, &mut progress, &never)
+        write_here(card, action, &source, card_bytes, &closed, pico8.as_deref(), board, handheld, &home, &mut progress, &never)
     }) {
         Ok(()) => {
             println!("ok");
@@ -364,6 +386,18 @@ mod tests {
         assert!(parse_line("something else").is_none());
         assert_eq!(Action::parse("fresh").map(Action::word), Some("fresh"));
         assert_eq!(Action::parse("brick-update").map(Action::word), Some("brick-update"));
+    }
+
+    /// The Android app's update (installer-data.json) starts where this one
+    /// does for each device, and ends with the same partition
+    #[test]
+    fn the_android_app_updates_the_same_span() {
+        let data = crate::cards::installer_data();
+        assert_eq!(data["update_through"], ROOT);
+        for (row, d) in data["handhelds"].as_array().unwrap().iter().zip(crate::cards::Device::all()) {
+            let skip = if d.on_brick_system() { BRICK_SKIP } else { PIXEL_SKIP };
+            assert_eq!(row["update_skip"], skip, "{}", d.id());
+        }
     }
 
     #[test]

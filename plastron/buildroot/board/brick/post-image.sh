@@ -30,6 +30,11 @@ for f in Image $DEV.dtb; do
 	[ -f "$KERNEL/$f" ] || { echo "no $f from make $DEV-kernel" >&2; exit 1; }
 	cp "$KERNEL/$f" "$BINARIES_DIR/"
 done
+# The trees of the handhelds this image carries beside its own (the Brick's:
+# the Brick Pro's, brickpro.dtb), each in the slot beside $DEV.dtb
+# (genimage.cfg), and in System Update's system pack, which takes every tree
+# in images/ (scripts/release.sh)
+for f in "$KERNEL"/*.dtb; do cp "$f" "$BINARIES_DIR/"; done
 # The kernel LZ4-compressed too, which boot.scr boots: U-Boot reads the card at
 # about 17 MB/s, and the file half the size saves 194 ms of reading for 33 ms
 # of unpacking. Image stays beside it, for U-Boot's own boot command.
@@ -47,6 +52,6 @@ sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/post-image-slots.sh" "$BOARD" "$BOARD/b
 
 # boot.scr loads each of these from the slot's folder: all four in a/
 fail() { echo "$DEV post-image: boot.vfat $*" >&2; exit 1; }
-for f in Image.lz4 initramfs.cpio.gz $DEV.dtb Image; do
+for f in Image.lz4 initramfs.cpio.gz $DEV.dtb Image $(sed -n 's#^[[:space:]]*file a/\([a-z0-9]*\.dtb\) .*#\1#p' "$BOARD/genimage.cfg"); do
 	"$HOST_DIR/bin/mdir" -i "$BINARIES_DIR/boot.vfat" "::a/$f" > /dev/null 2>&1 || fail "has no a/$f"
 done

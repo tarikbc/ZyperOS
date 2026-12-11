@@ -44,6 +44,8 @@ static const char *button(td_key k)
 	case TD_R2:     return ".r2";
 	case TD_F1:     return ".brightdown";
 	case TD_F2:     return ".brightup";
+	case TD_L3:     return ".l3";
+	case TD_R3:     return ".r3";
 	default:        return NULL;
 	}
 }

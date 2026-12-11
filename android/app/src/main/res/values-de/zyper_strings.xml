@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ZyperOS Installer's own words, in the desktop installer's terms ("write", never "flash") and the
+     firmware's (res/strings/GLOSSARY.md). Every language the firmware has: values-de, -es, -fr, -it,
+     -ja, -pt-rBR and -zh-rCN. -->
+<resources>
+    <!-- Home -->
+    <string name="zy_product">Installer</string>
+    <string name="zy_intro">Bring ZyperOS von deinem Handy auf eine microSD-Karte. Du brauchst einen USB-Kartenleser: Der Kartenschacht des Handys selbst kann nicht beschrieben werden.</string>
+    <string name="zy_credit">ZyperOS Installer für Android von Jason3x. Basiert auf EtchDroid.</string>
+
+    <!-- The steps -->
+    <string name="zy_step_handheld">Handheld</string>
+    <string name="zy_step_action">Was tun</string>
+    <string name="zy_mode_erase">Löschen und installieren</string>
+    <string name="zy_mode_erase_desc">Das neueste ZyperOS auf einer frischen Karte. Alles auf der Karte wird gelöscht.</string>
+    <string name="zy_mode_update">Karte aktualisieren</string>
+    <string name="zy_mode_update_desc">Das neueste ZyperOS auf der ZyperOS-Karte dieses Handhelds. Deine Spiele, Spielstände und Einstellungen bleiben erhalten.</string>
+    <string name="zy_mode_image">Image-Datei</string>
+    <string name="zy_mode_image_desc">Ein ZyperOS-Image auf diesem Handy (.img oder .img.xz). Alles auf der Karte wird gelöscht.</string>
+
+    <!-- The R36S's board -->
+    <string name="zy_step_board">Platine</string>
+    <string name="zy_board_hint">Welche Platine steckt in deinem %1$s? Ihr Name ist auf die Platine gedruckt, unter der Rückabdeckung. Er sagt der Karte, welches Display sie ansteuern soll.</string>
+    <string name="zy_board_group_common">Am häufigsten</string>
+    <string name="zy_board_group_other">Andere Platinen</string>
+    <string name="zy_board_group_clone">Klon-Platinen</string>
+    <string name="zy_board_group_panel">Nach Panel</string>
+    <string name="zy_board_clone_hint">Eine Platine mit nur einem RAM-Chip oben links neben dem Rockchip-Chip ist ein Klon, auch wenn R36S-V12 aufgedruckt ist (eine echte V12 hat zwei). Die Namen stammen von dArkOS. Keine davon lief bisher mit ZyperOS.</string>
+    <string name="zy_board_not_sure">Nicht sicher</string>
+    <string name="zy_board_not_sure_desc">Schreibt nichts: Die Karte steuert Panel %1$s an, ihren eigenen Standard.</string>
+    <string name="zy_board_panel">Panel %1$s</string>
+    <string name="zy_board_clone_tested">dArkOS läuft darauf. Mit ZyperOS noch nicht getestet.</string>
+    <string name="zy_board_clone_untested">Mit ZyperOS und dArkOS noch nicht getestet.</string>
+
+    <!-- The write -->
+    <string name="zy_closed_note">Für %1$s braucht es GPU- und WLAN-Dateien, die ZyperOS nicht enthalten kann. Der Installer holt sie von dort, wo sie veröffentlicht sind, prüft jede einzelne und legt sie zusammen mit ZyperOS auf die Karte.</string>
+    <string name="zy_btn_erase_write">Herunterladen, löschen und schreiben</string>
+    <string name="zy_btn_update">Herunterladen und aktualisieren</string>
+    <string name="zy_btn_pick_image">Image-Datei wählen</string>
+    <string name="zy_btn_write_again">Erneut schreiben</string>
+    <string name="zy_stage_download">ZyperOS wird heruntergeladen</string>
+    <string name="zy_stage_check">Download wird geprüft</string>
+    <string name="zy_stage_read">Image wird gelesen</string>
+    <string name="zy_stage_closed">GPU- und WLAN-Dateien werden geholt</string>
+    <string name="zy_stage_unpack">Boot-Partition der Karte wird vorbereitet</string>
+    <string name="zy_prepared">Bereit: %1$s, %2$d MB.</string>
+
+    <!-- What stops a write before it starts: each one writes nothing -->
+    <string name="zy_err_image">Dieses Image kann nicht gelesen werden (%1$s). Es wurde nichts geschrieben.</string>
+    <string name="zy_err_wrong_image">Dieses Image ist nicht ZyperOS für %1$s. Es wurde nichts geschrieben.</string>
+    <string name="zy_err_closed_list">Die Liste der GPU- und WLAN-Dateien im Image ist nicht brauchbar: %1$s. Es wurde nichts geschrieben.</string>
+    <string name="zy_err_closed_get">Eine GPU- oder WLAN-Datei konnte nicht heruntergeladen werden: %1$s. Prüfe die Verbindung und versuche es erneut. Es wurde nichts geschrieben.</string>
+    <string name="zy_err_closed_wrong">Eine GPU- oder WLAN-Datei ist nicht die, die das Image braucht: %1$s. Es wurde nichts geschrieben.</string>
+    <string name="zy_err_no_room">Die GPU- und WLAN-Dateien passen nicht in die Boot-Partition des Images (%1$s). Es wurde nichts geschrieben.</string>
+    <string name="zy_err_no_overlay">Dieses Image enthält nichts für diese Platine (%1$s). Wähle eine andere Platine oder nutze ein neueres ZyperOS. Es wurde nichts geschrieben.</string>
+    <string name="zy_err_older">Dieses Image ist älter als dieser Handheld: Es hat kein %1$s. Wähle ein neueres ZyperOS. Es wurde nichts geschrieben.</string>
+    <string name="zy_err_read_back">Die Boot-Partition des Images wurde nicht so zurückgelesen, wie sie geschrieben wurde (%1$s). Es wurde nichts geschrieben.</string>
+    <string name="zy_err_checksum">Der Download kann nicht geprüft werden: %1$s. Versuche es erneut. Es wurde nichts geschrieben.</string>
+    <string name="zy_err_no_image">Das neueste ZyperOS-Release hat kein Image für %1$s.</string>
+    <string name="zy_err_not_an_image">%1$s ist kein Karten-Image. Wähle eine .img- oder .img.xz-Datei.</string>
+    <string name="zy_err_other">Etwas ist schiefgelaufen: %1$s. Es wurde nichts geschrieben.</string>
+    <string name="zy_err_update_refused">Es wurde nichts geschrieben. %1$s</string>
+    <string name="zy_err_flash_drive">Das ist der Flash Drive eines Handhelds: nur der ZYPEROS-Teil seiner Karte. Zum Installieren oder Aktualisieren steck die Karte in einen Kartenleser. Es wurde nichts geschrieben.</string>
+    <string name="zy_err_busy">Gerade wird eine Karte geschrieben. Warte, bis es fertig ist, und versuche es dann erneut.</string>
+
+    <!-- The check and the write -->
+    <string name="zy_update_title">Karte aktualisieren</string>
+    <string name="zy_update_warning">Nur der ZyperOS-eigene Teil der Karte wird geschrieben: ihr Anfang, ihre Boot-Partition und ihr System. Deine Spiele, Spielstände und Einstellungen bleiben erhalten. Die Karte wird zuerst geprüft, und es wird nichts geschrieben, wenn sie nicht die ZyperOS-Karte dieses Handhelds ist.</string>
+    <string name="zy_progress_written">%1$s von %2$s geschrieben, %3$s/s</string>
+    <string name="zy_progress_checked">%1$s von %2$s geprüft, %3$s/s</string>
+    <string name="zy_safe_remove_title">Die Karte ist bereit</string>
+    <string name="zy_safe_remove_held">Sie wurde geschrieben und zurückgelesen. Die App hält den Kartenleser fest, daher lässt das Handy die Karte in Ruhe: Zieh ihn ab und steck die Karte in deinen Handheld.</string>
+    <string name="zy_safe_remove_ok">OK</string>
+    <string name="zy_back_to_installer">Zurück zum Installer</string>
+
+    <!-- About: the app's legal notices -->
+    <string name="zy_about_app">ZyperOS Installer für Android von Jason3x.</string>
+    <string name="zy_about_copyright">ZyperOS: Copyright © 2026 Tarik Caramanico. Diese App basiert auf EtchDroid: Copyright © Davide Depau und die EtchDroid-Mitwirkenden.</string>
+    <string name="zy_about_license">Diese App ist freie Software: Du kannst sie unter der GNU General Public License, Version 3, weitergeben und ändern. Die zusätzlichen Bedingungen von ZyperOS in NOTICE gelten für sie, außer für den Code von EtchDroid, der allein unter der GNU GPL Version 3 bleibt. Sie kommt ohne Gewährleistung, soweit das Gesetz es erlaubt.</string>
+    <string name="zy_about_marks">ZyperOS, ZyperOS Installer, Zyper und das ZyperOS-Logo sind Marken (NOTICE, TRADEMARK.md).</string>
+    <string name="zy_about_libraries">Sie nutzt außerdem libaums, XZ for Java, Android Jetpack und Compose, Material Components, Lottie und Kotlin, jeweils unter ihrer eigenen Lizenz, sowie die Schrift Lexend unter der SIL Open Font License.</string>
+    <string name="zy_about_privacy">Die App lädt ZyperOS und die GPU- und WLAN-Dateien der Handhelds herunter und sendet nichts über dich oder dein Handy.</string>
+    <string name="zy_about_license_button">Lizenz</string>
+    <string name="zy_about_notices_button">Hinweise zu Drittanbietern</string>
+    <string name="zy_about_source_button">Quellcode</string>
+</resources>

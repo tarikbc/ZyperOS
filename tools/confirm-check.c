@@ -14,6 +14,9 @@
  *     with nothing done: the two whose answers both go on, the USB offer
  *     (whose Keep Asking is kept for good) and PICO-8's new buttons (whose
  *     Later closes the menu). B never gives the right answer.
+ *   - A second card not seen yet (2026-12-10), whose question alone starts
+ *     on its right answer (CQ_START_RIGHT: Add Its Games, which loses
+ *     nothing) and whose heading names the slot (CQ_HEAD_SLOT2, "TF2").
  *   - The keys: the cursor on the left answer at the start; Left and Right
  *     move and go round on a press, stop at the end held (and say the edge);
  *     Up and Down only say the edge; A takes the answer under the cursor and
@@ -47,7 +50,7 @@ static const char *const LOSES[] = {
 	"screenshot-delete", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
 	"reset-buttons-game", "reset-buttons-all", "dl-sign-out", "dl-delete-videos", "dl-delete-cheats",
 	"dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget", "storage-ds-copies",
-	"link-gambatte", "sticks-reset",
+	"link-gambatte", "sticks-reset", "storage-both-cards", "storage-repair",
 };
 static const char *const B_NONE[] = { "pico8-restart-buttons", "splore-wifi", "cheats-crash", "usb-offer" };
 
@@ -77,7 +80,7 @@ static void sample(cq_id q, char *out, size_t n)
 static void keys(void)
 {
 	const cq_def *yes = cq_of(CQ_GAME_DELETE), *none = cq_of(CQ_USB_OFFER);
-	cq_state s = cq_start(true), t = cq_start(false);
+	cq_state s = cq_start(yes, true), t = cq_start(yes, false);
 	cq_step r;
 
 	check(s.sel == 0 && t.sel == 0, "the cursor starts on the left answer", NULL);
@@ -119,7 +122,14 @@ int main(void)
 	int q, l, loses = 0, bnone = 0;
 	char text[2048], what[256];
 
-	check(CQ_COUNT == 44, "44 questions with two answers", NULL);
+	check(CQ_COUNT == 47, "47 questions with two answers", NULL);
+	/* A second card not seen yet: its cursor on Add Its Games, the only
+	 * one that starts on the right; B is Not Now; its heading names the
+	 * slot as the handheld prints it */
+	check(cq_start(cq_of(CQ_CARD2_ASK), true).sel == 1, "the second card's question starts on Add Its Games", NULL);
+	check(cq_of(CQ_CARD2_ASK)->right == S_CARD2_ADD && cq_of(CQ_CARD2_ASK)->left == S_CARD2_NOT_NOW &&
+	      !(cq_of(CQ_CARD2_ASK)->flags & (CQ_LOSES | CQ_B_NONE)),
+	      "the second card's question: Not Now, Add Its Games, nothing lost, B Not Now", NULL);
 	/* The phone's tethering on a port that is a host by default: its yes
 	 * goes online through it, nothing is lost, and B is Cancel */
 	check(cq_of(CQ_PHONE_NET)->right == S_XFER_PHONE_NET_YES &&
@@ -137,10 +147,14 @@ int main(void)
 		check(!(d->flags & CQ_B_NONE) == !listed(B_NONE, sizeof B_NONE / sizeof *B_NONE, d->name), what,
 		      "gives the left answer on every question but the four that leave with nothing");
 		check(d->right != d->left, "two answers, not one twice", d->name);
+		check(!(d->flags & CQ_START_RIGHT) == (q != CQ_CARD2_ASK), "the cursor on the left answer but on "
+		      "the second card's question", d->name);
+		check(cq_start(d, true).sel == !!(d->flags & CQ_START_RIGHT) &&
+		      cq_start(d, false).sel == !!(d->flags & CQ_START_RIGHT), "where the cursor starts", d->name);
 		loses += !!(d->flags & CQ_LOSES);
 		bnone += !!(d->flags & CQ_B_NONE);
 	}
-	check(loses == 36, "36 questions lose something", NULL);
+	check(loses == 38, "38 questions lose something", NULL);
 	check(bnone == 4, "4 questions where B gives no answer", NULL);
 	keys();
 
@@ -150,8 +164,14 @@ int main(void)
 			const cq_def *d = cq_of((cq_id)q);
 
 			snprintf(what, sizeof what, "%s %s", lang_code((lang)l), d->name);
-			check(*T(d->heading) && !ends_in_question(T(d->heading)) && !strchr(T(d->heading), '%'),
-			      "a heading, the action, no question", what);
+			{
+				char head[256];
+				const char *h = cq_heading((cq_id)q, "TF2", head, sizeof head);
+
+				check(*h && !ends_in_question(h) && !strchr(h, '%'), "a heading, the action, no question", what);
+				check(!(d->flags & CQ_HEAD_SLOT2) == !strstr(h, "TF2"),
+				      "a heading names the slot only where it says so", what);
+			}
 			check(*T(d->left) && *T(d->right), "both answers' words", what);
 			sample((cq_id)q, text, sizeof text);
 			check(*text && !strstr(text, "%s") && !strstr(text, "%d") && !strstr(text, "$s"),
@@ -166,7 +186,8 @@ int main(void)
 		}
 	}
 	if (!fails)
-		printf("check-confirm: 44 questions, 36 marked as losing something, B the safe answer or "
-		       "none, the keys, and the words in %d languages\n", LANG_COUNT);
+		printf("check-confirm: 47 questions, 38 marked as losing something, B the safe answer or "
+		       "none, the second card's starting on its right answer, the keys, and the words in %d "
+		       "languages\n", LANG_COUNT);
 	return fails ? 1 : 0;
 }

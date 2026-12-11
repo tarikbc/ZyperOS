@@ -59,7 +59,11 @@ int games_slots(const games_row *r,uint32_t now,games_slot out[GAMES_WINDOW])
 }
 /* THE SHELF, LAID OUT BY RULES (src/ds/flex.h): one column between the
  * page's margins (64), from the system's line to the keys on every screen's
- * foot. Each part's box: */
+ * foot. On a canvas taller than 768 (a square panel's) the covers and the
+ * name are one piece that moves down by canvas_row_y, to the room's middle;
+ * the system's line keeps under the top bar, where the list and the grid
+ * have it too, so it does not jump when START changes the view, and the keys
+ * keep to the foot. Each part's box: */
 #define SHELF_MARGIN    DS_MARGIN      /* the page's sides (64) */
 #define SHELF_SYS_TOP   132   /* the system's line, its box's top (its middle at 152) */
 #define SHELF_SYS_H     DS_LINE_META   /* that line: meta's (40) */
@@ -74,13 +78,14 @@ shelf_frame games_frame(void)
     int root=ds_flex_begin(&F,ZYPEROS_SCREEN_W,ZYPEROS_SCREEN_H,
                            &(ds_box){.dir=DS_COL,.pad={SHELF_MARGIN,SHELF_SYS_TOP,SHELF_MARGIN,DS_FOOT_INSET}});
     int sys=ds_flex_add(&F,root,&(ds_box){.h=SHELF_SYS_H});
-    int covers=ds_flex_add(&F,root,&(ds_box){.pad={0,SHELF_COVER_GAP,0,0},.h=SHELF_COVER_GAP+GAMES_COVER_H});
+    const int over=SHELF_COVER_GAP+canvas_row_y();   /* the covers' band under the system's line */
+    int covers=ds_flex_add(&F,root,&(ds_box){.pad={0,over,0,0},.h=over+GAMES_COVER_H});
     int title=ds_flex_add(&F,root,&(ds_box){.pad={0,SHELF_TITLE_GAP,0,0},.grow=1});
     int keys=ds_flex_add(&F,root,&(ds_box){.h=DS_HINT_GLYPH});
     ds_flex_solve(&F);
     f.sys=ds_flex_rect(&F,sys);
     f.covers=ds_flex_rect(&F,covers);
-    f.covers.y+=SHELF_COVER_GAP; f.covers.h-=SHELF_COVER_GAP;
+    f.covers.y+=over; f.covers.h-=over;
     f.title=ds_flex_rect(&F,title);
     f.title.y+=SHELF_TITLE_GAP; f.title.h-=SHELF_TITLE_GAP;
     f.keys=ds_flex_rect(&F,keys);
@@ -389,12 +394,22 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
      * hard to see), in **favorite** as every heart is, centered on the
      * first line's capitals; the name moves over for it. Not on Favorites,
      * where every game is one (info->favorite is false there). */
-    int tx=sf.title.x,tw=SHELF_HINT_X-SHELF_TITLE_END-sf.title.x;
+    /* A's hint, at SHELF_HINT_X; on a second card's game while its card is
+     * out (DESIGN.md "A second card"), as far left as "Play (card out)"
+     * needs to end at the page's margin, the name and the line under it
+     * clear of it */
+    const char *a_word=info->a_word?info->a_word:
+                       T(info->folder>0||info->opens?S_GAMES_OPEN:info->howto?S_PICO8_HOW_TO_ADD:info->install?S_PORTMASTER_INSTALL:
+                         info->resumable?S_GAMES_RESUME:S_GAMES_PLAY);
+    int hint_x=SHELF_HINT_X, hint_w=page_hint_width("A",a_word,true), hint_end=sf.keys.x+sf.keys.w;
+    if(info->count && info->grey && hint_x+hint_w>hint_end) hint_x=hint_end-hint_w;
+    const int origin_right=GAMES_ORIGIN_RIGHT-(SHELF_HINT_X-hint_x);
+    int tx=sf.title.x,tw=hint_x-SHELF_TITLE_END-sf.title.x;
     if(info->favorite&&info->count) {
         int cap=ui_cap_height(title);
         float hr=cap*.55f;
         draw_heart(r,sf.title.x+hr,GAMES_TITLE_Y,hr,ui_col(theme()->favorite,255));
-        tx=sf.title.x+(int)lroundf(hr*2)+16; tw=SHELF_HINT_X-SHELF_TITLE_END-tx;
+        tx=sf.title.x+(int)lroundf(hr*2)+16; tw=hint_x-SHELF_TITLE_END-tx;
     }
     char lines[2][LB_LINE];
     int nlines=ui_balance_lines(title,name,tw,2,lines);
@@ -411,7 +426,7 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
      * of two lines there is no room above the line below, so it leads that
      * line instead. */
     bool origin=info->origin && *info->origin;
-    if(origin && (!whole || nlines<2) && sf.title.x+ui_text_width(chrome,info->origin)<=GAMES_ORIGIN_RIGHT) {
+    if(origin && (!whole || nlines<2) && sf.title.x+ui_text_width(chrome,info->origin)<=origin_right) {
         ui_text(r,chrome,info->origin,sf.title.x,ui_cap_y(chrome,GAMES_SUBLINE_Y),-1,UI_TEXT_DIM);
         origin=false;
     }
@@ -435,7 +450,7 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
         if(info->has_achievements) { char at[64]; snprintf(at,sizeof at,T(S_GAMES_ACHIEVEMENTS),info->earned,info->total); w+=ui_text_width(chrome,at); parts++; }
         if(info->cheats && *info->cheats) { w+=ui_text_width(chrome,info->cheats); parts++; }
         if(parts) w+=(parts-1)*32;
-        if(sf.title.x+w<=GAMES_ORIGIN_RIGHT) my=GAMES_SUBLINE_Y;
+        if(sf.title.x+w<=origin_right) my=GAMES_SUBLINE_Y;
     }
     if(origin) x=meta_part(r,chrome,info->origin,x,my);
     if(games_line[0]) x=meta_part(r,chrome,games_line,x,my);
@@ -452,9 +467,7 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
     }
     /* and how many of its cheats are on (DESIGN.md 11.66), last */
     if(info->cheats && *info->cheats) meta_part(r,chrome,info->cheats,x,my);
-    if(info->count) page_hint(r,"A",info->a_word?info->a_word:
-                              T(info->folder>0||info->opens?S_GAMES_OPEN:info->howto?S_PICO8_HOW_TO_ADD:info->install?S_PORTMASTER_INSTALL:
-                                info->resumable?S_GAMES_RESUME:S_GAMES_PLAY),SHELF_HINT_X,GAMES_TITLE_Y+SHELF_HINT_DY,true,false);
+    if(info->count) page_hint(r,"A",a_word,hint_x,GAMES_TITLE_Y+SHELF_HINT_DY,true,false);
     /* The foot, spread from B at the left to X at the right (DESIGN.md
      * 11.4): START turns the shelf into the grid, the next View (11.47) */
     key_hint foot[4]; int nf=0;

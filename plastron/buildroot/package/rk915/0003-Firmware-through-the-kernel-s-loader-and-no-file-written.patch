@@ -1,0 +1,218 @@
+From: plastron
+Subject: [PATCH] Firmware through the kernel's loader, and no file written
+
+The driver opened its firmware files itself, with filp_open() on four
+fixed folders, and read them in 1 KB pieces into buffers of fixed size
+without checking the room first (a larger file ran past them); it
+imported the "VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver"
+namespace for that. It also wrote the RF calibration data to
+/data/rk915_cal.bin from a procfs read, with O_CREAT and following
+links: the kernel writing a file.
+
+- rk915_fw.bin and rk915_patch.bin come through request_firmware(), and
+  rk915_cal.bin and rk915_rf_para.txt, which are optional, through
+  firmware_request_nowarn(): the kernel's loader looks in /lib/firmware.
+  A file larger than its buffer is refused before anything is copied.
+  MODULE_FIRMWARE names the two the chip needs.
+- The calibration data is still shown in /proc/net/rk915/fw_info, and no
+  longer written anywhere; nothing in the image reads that file.
+- No namespace import: nothing opens a file any more.
+---
+ src/firmware.c | 92 +++++++++++++++++++++-----------------------------
+ src/init.c     |  3 +-
+ src/procfs.c   | 24 -------------
+ 3 files changed, 41 insertions(+), 78 deletions(-)
+
+diff --git a/src/firmware.c b/src/firmware.c
+index 578c705..e4ff685 100755
+--- a/src/firmware.c
++++ b/src/firmware.c
+@@ -1,3 +1,4 @@
++#include <linux/firmware.h>
+ #include <linux/vmalloc.h>
+ 
+ #include "core.h"
+@@ -165,56 +166,39 @@ static int rk915_copy_firmware(struct firmware_info *fw_info,
+ }
+ 
+ #if FW_LOADER_FROM_USER_OPEN
+-static const char * const fw_path[] = {
+-	"/etc/firmware",
+-	"/vendor/etc/firmware",
+-	"/lib/firmware",
+-	"/system/etc/firmware"
+-};
+-
+-static int rk915_read_firmware_file(struct firmware_info *fw_info, char *name, u8 *buf, int *len)
++/*
++ * One of the chip's files, by its name, through the kernel's firmware loader
++ * (it looks in /lib/firmware), into @buf, which holds @max bytes. A file
++ * larger than its buffer is refused before anything is copied. An optional
++ * one (the RF calibration and parameters) is no error when it isn't there.
++ */
++static int rk915_read_firmware_file(struct device *dev, const char *name,
++				    u8 *buf, int max, int *len, bool optional)
+ {
+-	int i, find = 0;
+-	char path[64];
+-	struct file *file;
+-	int read, size = 1024;
+-	loff_t pos = 0;
+-
+-	for (i = 0; i < ARRAY_SIZE(fw_path); i++) {
+-		if (!fw_path[i][0])
+-			continue;
+-
+-		sprintf(path, "%s/%s", fw_path[i], name);
++	const struct firmware *fw;
++	int ret;
+ 
+-		file = filp_open(path, O_RDONLY, 0);
+-		if (IS_ERR(file))
+-			continue;
+-
+-		find = 1;
+-		break;
+-	}
+-
+-	if (!find) {
+-		RPU_ERROR_FIRMWARE("%s: failed to open %s\n", __func__, name);
+-		return -1;
++	if (optional)
++		ret = firmware_request_nowarn(&fw, name, dev);
++	else
++		ret = request_firmware(&fw, name, dev);
++	if (ret) {
++		if (!optional)
++			RPU_ERROR_FIRMWARE("%s: failed to load %s (%d)\n",
++					   __func__, name, ret);
++		return ret;
+ 	}
+ 
+-	*len = 0;
+-	while (1) {
+-		read = kernel_read(file, buf, size, &pos);
+-		if (read <= 0)
+-			break;
+-
+-		buf += read;
+-		*len += read;
++	if (fw->size > max) {
++		RPU_ERROR_FIRMWARE("%s: %s is %zu bytes, more than its %d\n",
++				   __func__, name, fw->size, max);
++		release_firmware(fw);
++		return -EFBIG;
+ 	}
+ 
+-	filp_close(file, NULL);
+-
+-	if (*len > MAX_FW_BUF_SIZE) {
+-		RPU_ERROR_FIRMWARE("%s file exceed max size %d\n", name, *len);
+-		return -1;
+-	}
++	memcpy(buf, fw->data, fw->size);
++	*len = fw->size;
++	release_firmware(fw);
+ 
+ 	return 0;
+ }
+@@ -223,35 +207,37 @@ static int rk915_get_firmware_from_open(struct host_io_info *host, struct firmwa
+ {
+ 	int ret; 
+ 
+-	RPU_INFO_FIRMWARE("firmware and patch file from open\n");
++	RPU_INFO_FIRMWARE("firmware and patch file from the firmware loader\n");
+ 
+-	ret = rk915_read_firmware_file(fw_info, "rk915_fw.bin", fw_info->fw_data, &fw_info->fw_size);
++	ret = rk915_read_firmware_file(host->dev, "rk915_fw.bin", fw_info->fw_data,
++				       MAX_FW_BUF_SIZE, &fw_info->fw_size, false);
+ 	if (ret < 0)
+ 		return -1;
+ 
+ #ifdef ENABLE_FW_SPLIT
+-	ret = rk915_read_firmware_file(fw_info, "rk915_patch_cal.bin", fw_info->patch_data, &fw_info->patch_size);
++	ret = rk915_read_firmware_file(host->dev, "rk915_patch_cal.bin", fw_info->patch_data,
++				       MAX_PATCH_BUF_SIZE, &fw_info->patch_size, false);
+ 	if (ret < 0)
+ 		return -1;
+ #endif
+ 
+-	ret = rk915_read_firmware_file(fw_info, "rk915_patch.bin", fw_info->patch2_data, &fw_info->patch2_size);
++	ret = rk915_read_firmware_file(host->dev, "rk915_patch.bin", fw_info->patch2_data,
++				       MAX_PATCH_BUF_SIZE, &fw_info->patch2_size, false);
+ 	if (ret < 0)
+ 		return -1;
+ 
+-	ret = rk915_read_firmware_file(fw_info, RF_CAL_DATA_FILE, fw_info->cal_data, &fw_info->cal_size);
++	ret = rk915_read_firmware_file(host->dev, RF_CAL_DATA_FILE, fw_info->cal_data,
++				       RF_CAL_DATA_SIZE, &fw_info->cal_size, true);
+ 	if (ret < 0) {
+ 		//RPU_INFO_FIRMWARE("%s load error!\n", RF_CAL_DATA_FILE);
+ 		fw_info->cal_size = 0;
+ 	}
+ 
+-	ret = rk915_read_firmware_file(fw_info, RF_PARA_DATA_FILE, fw_info->rf_para_data, &fw_info->rf_para_size);
++	ret = rk915_read_firmware_file(host->dev, RF_PARA_DATA_FILE, fw_info->rf_para_data,
++				       RF_PARA_DATA_SIZE, &fw_info->rf_para_size, true);
+ 	if (ret < 0) {
+ 		//RPU_INFO_FIRMWARE("%s load error!\n", RF_PARA_DATA_FILE);
+ 		fw_info->rf_para_size = 0;
+-	} else if (fw_info->rf_para_size > RF_PARA_DATA_SIZE) {
+-		RPU_ERROR_FIRMWARE("%s ivalid rf para data!\n", RF_PARA_DATA_FILE);
+-		fw_info->rf_para_size = 0;
+ 	}
+ 
+ 	ret = rk915_copy_firmware(fw_info, fw_info->fw_size, fw_info->patch_size,
+diff --git a/src/init.c b/src/init.c
+index c5339ad..7e4f87d 100755
+--- a/src/init.c
++++ b/src/init.c
+@@ -270,4 +270,5 @@ module_param_named(jtag, m0_jtag_enable, bool, 0644);
+ MODULE_AUTHOR("Rockchips");
+ MODULE_DESCRIPTION("Driver for Rockchips RK915 SDIO WiFi Devices");
+ MODULE_LICENSE("GPL");
+-MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
++MODULE_FIRMWARE("rk915_fw.bin");
++MODULE_FIRMWARE("rk915_patch.bin");
+diff --git a/src/procfs.c b/src/procfs.c
+index 31d40c3..1702ada 100755
+--- a/src/procfs.c
++++ b/src/procfs.c
+@@ -975,29 +975,6 @@ static void dump_bytes(struct seq_file *s, struct fw_info_dump *info, int word)
+ 	seq_printf(s, "\n");
+ }
+ 
+-#define RF_CAL_DATA_DIR		"/data"
+-static void save_rf_cal_data(struct fw_info_dump *info)
+-{
+-	struct file *fp;
+-	loff_t pos;
+-	u8 path[64];
+-
+-	sprintf(path, "%s/%s", RF_CAL_DATA_DIR, RF_CAL_DATA_FILE);
+-	fp = filp_open(path, O_RDWR | O_CREAT, 0644);
+-	if (fp == NULL || IS_ERR(fp)) {
+-		pr_err("%s: create %s failed\n", __func__, path);
+-		return;
+-	}
+-
+-	pos = 0;
+-	/* kernel_write replaces get_fs()/set_fs(KERNEL_DS) + vfs_write,
+-	 * which were removed in kernel 5.18.
+-	 */
+-	kernel_write(fp, info->info, info->offset, &pos);
+-
+-	filp_close(fp, NULL);
+-}
+-
+ static int fw_info_seq_show(struct seq_file *s, void *v)
+ {
+ 	struct fw_info_dump *fw_info = (struct fw_info_dump*)v;
+@@ -1028,7 +1005,6 @@ static int fw_info_seq_show(struct seq_file *s, void *v)
+ 		}
+ 	} else if (fw_info->type == DUMP_RF_CAL_DATA) {
+ 		dump_bytes(s, fw_info, 1);
+-		save_rf_cal_data(fw_info);
+ 	} else {
+ 		seq_printf(s, "%s", (char*)fw_info->info);
+ 	}

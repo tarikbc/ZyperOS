@@ -59,9 +59,13 @@ struct httpd_req {
 
 	/* --- what the handler asked for ----------------------------------- */
 	httpd_body_mode mode;
-	char  sink[XFER_PATH_MAX];
+	char  sink[XFER_PATH_MAX];  /* the path, or with sink_in its name in sink_dir */
 	FILE *sink_f;
-	/* httpd_want_body_at: where the body starts in the sink, and the sink
+	/* httpd_want_body_in: the folder the sink is in, opened by the caller
+	 * with no link followed, and the sink only ever named in it */
+	bool  sink_in;
+	int   sink_dir;
+	/* httpd_want_body_in: where the body starts in the sink, and the sink
 	 * kept when the request breaks */
 	long long sink_at;
 	bool  sink_keep;
@@ -144,6 +148,7 @@ static const char *status_text(int s)
 	case 404: return "Not Found";
 	case 405: return "Method Not Allowed";
 	case 409: return "Conflict";
+	case 410: return "Gone";
 	case 413: return "Payload Too Large";
 	case 429: return "Too Many Requests";
 	case 500: return "Internal Server Error";
@@ -221,26 +226,31 @@ void httpd_want_body(httpd_req *r, httpd_body_mode mode, const char *sink_path)
 		snprintf(r->sink, sizeof r->sink, "%s", sink_path);
 }
 
-bool httpd_want_body_at(httpd_req *r, const char *sink_path, long long at)
+bool httpd_want_body_in(httpd_req *r, int dir_fd, const char *name, int fd, long long at)
 {
-	int fd;
+	int dir;
 
-	if (at < 0 || snprintf(r->sink, sizeof r->sink, "%s", sink_path) >= (int)sizeof r->sink)
-		return false;
-	/* Opened now, not at the first byte as HTTPD_BODY_FILE's is: the end
-	 * past `at` goes whether or not a byte follows (a trailer of a broken
-	 * try, say), and a file that cannot be opened is refused before the
-	 * body, not with it. No O_TRUNC: the first `at` bytes are the point. */
-	fd = open(r->sink, O_WRONLY | O_CREAT | O_CLOEXEC, 0666);
 	if (fd < 0) return false;
-	if (ftruncate(fd, (off_t)at) != 0 || lseek(fd, (off_t)at, SEEK_SET) != (off_t)at ||
-	    !(r->sink_f = fdopen(fd, "wb"))) {
+	if (!name || !*name || strchr(name, '/') ||
+	    snprintf(r->sink, sizeof r->sink, "%s", name) >= (int)sizeof r->sink ||
+	    (dir = fcntl(dir_fd, F_DUPFD_CLOEXEC, 0)) < 0) {
 		close(fd);
 		return false;
 	}
+	/* The end past `at` goes whether or not a byte follows (a trailer of a
+	 * broken try, say); the first `at` bytes are the point */
+	if ((at >= 0 && (ftruncate(fd, (off_t)at) != 0 || lseek(fd, (off_t)at, SEEK_SET) != (off_t)at)) ||
+	    !(r->sink_f = fdopen(fd, "wb"))) {
+		close(fd);
+		if (at < 0) unlinkat(dir, r->sink, 0);       /* the new file goes */
+		close(dir);
+		return false;
+	}
 	r->mode = HTTPD_BODY_FILE;
-	r->sink_at = at;
-	r->sink_keep = true;
+	r->sink_in = true;
+	r->sink_dir = dir;
+	r->sink_at = at < 0 ? 0 : at;
+	r->sink_keep = at >= 0;
 	return true;
 }
 
@@ -323,15 +333,34 @@ void httpd_reply_status(httpd_req *r, int status, const char *text)
 bool httpd_reply_file(httpd_req *r, const char *path, const char *content_type,
                       const char *extra_headers)
 {
-	struct stat st;
+	int fd;
 
 	if (r->replied) return false;
-	if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+	if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) {
+		if (errno == ENOENT || errno == ENOTDIR) httpd_reply_status(r, 404, "no such file");
+		else httpd_reply_status(r, 403, "cannot read that");
+		return false;
+	}
+	return httpd_reply_fd(r, fd, content_type, extra_headers);
+}
+
+bool httpd_reply_fd(httpd_req *r, int fd, const char *content_type, const char *extra_headers)
+{
+	struct stat st;
+
+	/* A file its caller could not open: the caller has said why */
+	if (fd < 0) return false;
+	if (r->replied) { close(fd); return false; }
+	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+		close(fd);
 		httpd_reply_status(r, 404, "no such file");
 		return false;
 	}
-	r->resp_f = fopen(path, "rb");
-	if (!r->resp_f) { httpd_reply_status(r, 403, "cannot read that"); return false; }
+	if (!(r->resp_f = fdopen(fd, "rb"))) {
+		close(fd);
+		httpd_reply_status(r, 403, "cannot read that");
+		return false;
+	}
 	r->resp_f_left = (long)st.st_size;
 	build_head(r, 200, content_type ? content_type : "application/octet-stream",
 	           (long)st.st_size, extra_headers);
@@ -544,10 +573,19 @@ static void req_reset(httpd_req *r)
 		 * remove is a no-op.
 		 *
 		 * Unless it is kept for the next request to go on from
-		 * (httpd_want_body_at): then the route that keeps it is the one that
-		 * removes it, when nobody goes on (src/hare.c). */
-		if (!r->sink_keep) remove(r->sink);
+		 * (httpd_want_body_in): then the route that keeps it is the one that
+		 * removes it, when nobody goes on (src/hare.c).
+		 *
+		 * By its name in its folder when it was opened there
+		 * (httpd_want_body_in): what a path names may have become a link
+		 * since, and unlinkat takes the name itself, never what it points
+		 * at. */
+		if (!r->sink_keep) {
+			if (r->sink_in) unlinkat(r->sink_dir, r->sink, 0);
+			else remove(r->sink);
+		}
 	}
+	if (r->sink_in) close(r->sink_dir);
 	if (r->resp_f)   fclose(r->resp_f);
 	free(r->mem);
 	free(r->resp_body);
@@ -597,6 +635,18 @@ void httpd_drop(httpd_req *r)
 		r->ended = true;
 		conn_close(c);
 		return;
+	}
+}
+
+void httpd_each(void (*fn)(httpd_req *r, void *ctx), void *ctx)
+{
+	int i;
+
+	for (i = 0; i < MAX_CONN; i++) {
+		conn *c = &g_conn[i];
+
+		if (c->fd < 0 || !c->r.seen || c->r.ended) continue;
+		fn(&c->r, ctx);
 	}
 }
 
@@ -690,8 +740,13 @@ static bool sink_bytes(conn *c, const char *buf, size_t n)
 	}
 	if (r->mode == HTTPD_BODY_FILE) {
 		if (!r->sink_f) {
-			r->sink_f = fopen(r->sink, "wb");
-			if (!r->sink_f) return false;
+			/* A path the caller gave (a file of its own, not a card's:
+			 * those come opened, httpd_want_body_in): a link of its name
+			 * is not written through either */
+			int fd = open(r->sink, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0666);
+
+			if (fd < 0) return false;
+			if (!(r->sink_f = fdopen(fd, "wb"))) { close(fd); return false; }
 		}
 		if (fwrite(buf, 1, n, r->sink_f) != n) return false;
 		return true;

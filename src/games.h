@@ -78,6 +78,10 @@ typedef struct {
     const char *a_word;
     const key_hint *foot;
     int nfoot;
+    /* The focused game is a second card's while its card is out (DESIGN.md
+     * "A second card"): A's word is "Play (card out)", and its hint moves
+     * left as far as the word needs to end at the page's margin */
+    bool grey;
 } games_info;
 void games_reset(games_row *row,int cursor,int count,uint32_t now);
 void games_select(games_row *row,int cursor,int count,int direction,uint32_t now);

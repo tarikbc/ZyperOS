@@ -412,7 +412,7 @@ static void fixed_and_facts(void)
 		text[got] = '\0';
 		CHECK(ur_fixed_role(text) && !strcmp(ur_fixed_role(text), "host"), "the R36S's port is a host for good");
 		CHECK(got < sizeof text - 1, "the R36S's file fits usbrole's room for it");
-		CHECK(ur_default(text, "FACTS_REGULATORS", out, sizeof out) && !strcmp(out, "vcc_host usb_midu otg_switch"),
+		CHECK(ur_default(text, "FACTS_REGULATORS", out, sizeof out) && !strcmp(out, "vcc_host usb_midu otg_switch vcc_wifi LDO_REG9"),
 		      "the R36S's facts name its port's regulators: '%s'", out);
 		CHECK(ur_default(text, "FACTS_PX30_USB2PHY", out, sizeof out) && !strcmp(out, "0xff2c0000"),
 		      "the R36S's facts name its USB2 PHY's GRF: '%s'", out);
@@ -998,6 +998,21 @@ static void otg_board(void)
 	CHECK(!ur_default(t, "FED_GADGET", out, sizeof out), "the Brick's defaults bind a gadget at a data port's power");
 }
 
+/* The aliases usbrole loads a driver for: a USB device's and an SDIO card's
+ * (the RK915's functions on an R36S clone's sdio slot, as the kernel gives
+ * them), nothing else */
+static void module_aliases(void)
+{
+	CHECK(ur_module_alias("usb:v0BDAp8179d0000dc00dsc00dp00icFFiscFFipFFin00"), "a USB adapter's alias");
+	CHECK(ur_module_alias("sdio:c07v0296d5347"), "the RK915's function 1");
+	CHECK(ur_module_alias("sdio:c00v0296d5347"), "an SDIO function of class 0");
+	CHECK(!ur_module_alias("platform:rk915"), "a platform device's alias");
+	CHECK(!ur_module_alias("of:Nwifi@1T(null)Crockchip,rk915"), "a device tree node's alias");
+	CHECK(!ur_module_alias("mmc:block"), "an SD card's");
+	CHECK(!ur_module_alias("usb"), "a word with no colon");
+	CHECK(!ur_module_alias(""), "nothing");
+}
+
 int main(void)
 {
 	fixed_and_facts();
@@ -1024,12 +1039,13 @@ int main(void)
 	otg_plugs();
 	otg_writes();
 	otg_board();
+	module_aliases();
 	if (fails) {
 		fprintf(stderr, "usbrole rule-check: %d failed\n", fails);
 		return 1;
 	}
 	printf("usbrole rule-check: the Mac's plugs of 2026-11-10 never host unanswered; the quick swap and a "
 	       "game's plug asked and powered on the answer; Power Automatically after its settle, fed to the Mac's dropping port at most once; never with "
-	       "power in, a detection, a failed reading or a computer on the bus; a port that is a host for good a device only while the launcher holds it or a computer's session lasts, and a host again when its launcher is gone; the facts one line each, the R36S's regulators and PHY in words; a handheld fed by another one's port bound at each data port's power, capped once a cable on UR_FED_CONFIG and never on a computer's, a charger never bound, fed= for the launcher never \"computer\" on the Link Cable and \"computer\" for a computer only once configured, the boards' FED_ keys; the A133's otg manager's port never a host with a source on its CC, power in or a failed reading, the other end's sink asked about and powered on the answer, its role written only to change it and never over the manager's start, the Brick's defaults its AXP2202's supply and Type-C state\n");
+	       "power in, a detection, a failed reading or a computer on the bus; a port that is a host for good a device only while the launcher holds it or a computer's session lasts, and a host again when its launcher is gone; the facts one line each, the R36S's regulators and PHY in words; a handheld fed by another one's port bound at each data port's power, capped once a cable on UR_FED_CONFIG and never on a computer's, a charger never bound, fed= for the launcher never \"computer\" on the Link Cable and \"computer\" for a computer only once configured, the boards' FED_ keys; a driver loaded for a USB device's alias and an SDIO card's, nothing else; the A133's otg manager's port never a host with a source on its CC, power in or a failed reading, the other end's sink asked about and powered on the answer, its role written only to change it and never over the manager's start, the Brick's defaults its AXP2202's supply and Type-C state\n");
 	return 0;
 }

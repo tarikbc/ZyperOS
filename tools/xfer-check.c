@@ -16,15 +16,32 @@
  *   - "a/../../b", which beats a check that only looks at the first component
  *   - an embedded NUL, which truncates the path after it has been approved
  *
- * No device, no network, no filesystem. Every answer is a string.
+ * And the second card's place (xfer_set_card2), on a handheld with a slot
+ * for one: no place where there is none, a place that reaches nothing while
+ * the card is out, and inside the card only while it is in - its own
+ * folder names, "..", and a link anywhere on the way, which an ext4 card can
+ * have and the system card cannot.
+ *
+ * No device, no network, and no filesystem but for that last: a scratch
+ * card of links. Every other answer is a string.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "../src/xfer.h"
 
 static int failures;
+
+/* The second card's systems, as xfer_set_card2 asks: PlayStation's folder
+ * by EmulationStation's name, or its own, in any case */
+static bool card2_systems(const char *folder)
+{
+	return !strcasecmp(folder, "psx") || !strcasecmp(folder, "PS1");
+}
 
 /* The card's systems, as xfer_set_systems asks: NES and GBA, in any case */
 static bool known_systems(const char *folder)
@@ -318,6 +335,135 @@ int main(void)
 	CHECK(!xfer_inside("mnt/SDCARD/Roms/NES/x.part"),          "a relative path passed");
 	CHECK(!xfer_inside(""),                                    "nothing passed");
 	CHECK(!xfer_inside(NULL),                                  "NULL passed");
+
+	/* THE SECOND CARD. With none set (a handheld with one slot) the roots
+	 * above are the eight; set, it is the place after ROMs, and a path
+	 * into it lands only while the card is in. */
+	printf("  the second card: a place after ROMs, reaching nothing while it is out:\n");
+	{
+		const char *why;
+
+		xfer_set_card2("/mnt/SDCARD2", card2_systems);
+		xfer_init("/mnt/SDCARD/Roms", "/mnt/SDCARD", "/mnt/SDCARD/.userdata/shared");
+		CHECK(xfer_root_count() == 9, "expected 9 roots with a second card, got %d", xfer_root_count());
+		CHECK(xfer_root_at(1) && !strcmp(xfer_root_at(1)->name, "card2") &&
+		      !strcmp(xfer_root_at(1)->path, "/mnt/SDCARD2") && xfer_root_at(1)->card2 &&
+		      !strcmp(xfer_root_at(1)->label, "Second Card"),
+		      "the second card is not the place after ROMs: %s", xfer_root_at(1) ? xfer_root_at(1)->name : "(none)");
+		CHECK(xfer_root_at(2) && !strcmp(xfer_root_at(2)->name, "music"), "Music is not after it");
+		CHECK(xfer_card2_state() == XFER_CARD2_NONE, "the card is a place before cardslot said anything");
+		/* Nothing said yet: no place, and nothing out either */
+		deny("card2", "the second card was reached before cardslot said anything");
+		deny("card2/roms/psx/Crash.chd", "a game on the second card was reached before cardslot said anything");
+		CHECK(!xfer_card2_out("card2/roms"), "a card cardslot has said nothing of is out");
+		/* Out: the place is there, and every path into it refused */
+		xfer_card2_set(XFER_CARD2_OUT, NULL);
+		deny("card2", "the second card's top was reached while it is out");
+		deny("card2/roms/psx/Crash.chd", "a game was reached on a card that is out");
+		CHECK(xfer_card2_out("card2") && xfer_card2_out("card2/roms/psx") && xfer_card2_out("card2%2Froms"),
+		      "a path into the card out is not said to be out");
+		CHECK(!xfer_card2_out("roms/NES") && !xfer_card2_out("card2x") && !xfer_card2_out("card"),
+		      "a path that is not the card's is said to be out");
+		CHECK(!xfer_inside("/mnt/SDCARD2/roms/psx/x.part"), "a part on a card that is out is inside a root");
+		CHECK(xfer_delete_rule("/mnt/SDCARD2/roms/psx/Game", &why) == XFER_DEL_NO,
+		      "a delete on a card that is out is allowed");
+		allow("roms/NES/Contra.nes", "/mnt/SDCARD/Roms/NES/Contra.nes");
+		/* In, games in roms/ as ROCKNIX keeps them */
+		xfer_card2_set(XFER_CARD2_IN, "/mnt/SDCARD2/roms");
+		CHECK(xfer_card2_state() == XFER_CARD2_IN && !strcmp(xfer_card2_games(), "/mnt/SDCARD2/roms"),
+		      "the card is not in with its games folder");
+		CHECK(!xfer_card2_out("card2/roms"), "a card that is in is out");
+		allow("card2", "/mnt/SDCARD2");
+		allow("card2/roms/psx/Crash%20Bandicoot.chd", "/mnt/SDCARD2/roms/psx/Crash Bandicoot.chd");
+		allow("card2/bios/scph1001.bin", "/mnt/SDCARD2/bios/scph1001.bin");
+		deny("card2/..", "\"..\" left the second card");
+		deny("card2/../SDCARD/ZyperOS/zyperos.elf", "\"..\" reached the system card");
+		deny("card2/roms/../../SDCARD", "\"..\" in the middle left the second card");
+		deny("card2/%2e%2e/SDCARD", "an encoded \"..\" left the second card");
+		deny("/mnt/SDCARD2/roms", "an absolute path was taken for the card's");
+		CHECK(xfer_console("/mnt/SDCARD2/roms/psx") && xfer_console("/mnt/SDCARD2/roms/PS1/"),
+		      "PlayStation's folder on the card is no console's");
+		CHECK(!xfer_console("/mnt/SDCARD2/roms/Foo"), "a folder of no system is a console's");
+		CHECK(!xfer_console("/mnt/SDCARD2/psx"), "a folder outside the card's games folder is a console's");
+		CHECK(!xfer_console("/mnt/SDCARD2/roms/psx/Hacks"), "a folder in a console's is a console's");
+		CHECK(!xfer_console("/mnt/SDCARD2/roms"), "the games folder is a console's");
+		CHECK(xfer_delete_rule("/mnt/SDCARD2", &why) == XFER_DEL_NO, "the card's top may go");
+		CHECK(xfer_delete_rule("/mnt/SDCARD2/roms", &why) == XFER_DEL_NO && why[0] &&
+		      xfer_delete_rule("/mnt/SDCARD2/roms/", &why) == XFER_DEL_NO,
+		      "the card's games folder may go");
+		CHECK(xfer_delete_rule("/mnt/SDCARD2/roms/psx", &why) == XFER_DEL_NO, "a console's folder on the card may go");
+		CHECK(xfer_delete_rule("/mnt/SDCARD2/roms/Foo", &why) == XFER_DEL_EMPTY,
+		      "a folder at the top of the card's games is not empty-only");
+		CHECK(xfer_delete_rule("/mnt/SDCARD2/roms/psx/Game", &why) == XFER_DEL_ALL,
+		      "a game's folder on the card does not go whole");
+		CHECK(xfer_delete_rule("/mnt/SDCARD2/bios", &why) == XFER_DEL_EMPTY,
+		      "a folder at the card's top is not empty-only");
+		CHECK(xfer_delete_rule("/mnt/SDCARD2/bios/sub", &why) == XFER_DEL_ALL,
+		      "a folder deeper on the card does not go whole");
+		/* Games at the card's top, as ArkOS's second card keeps them */
+		xfer_card2_set(XFER_CARD2_IN, "/mnt/SDCARD2");
+		CHECK(xfer_console("/mnt/SDCARD2/psx") && !xfer_console("/mnt/SDCARD2/bios"),
+		      "with games at the top, its consoles are not the top's system folders");
+		CHECK(xfer_delete_rule("/mnt/SDCARD2/psx", &why) == XFER_DEL_NO, "a console's folder at the top may go");
+		/* A games folder that is not on the card is no card in */
+		xfer_card2_set(XFER_CARD2_IN, "/mnt/SDCARD/Roms");
+		CHECK(xfer_card2_state() == XFER_CARD2_OUT, "a games folder off the card made the card in");
+		xfer_card2_set(XFER_CARD2_IN, "/mnt/SDCARD2x");
+		CHECK(xfer_card2_state() == XFER_CARD2_OUT, "a games folder beside the card made the card in");
+		/* None set again: the eight */
+		xfer_set_card2(NULL, NULL);
+		xfer_init("/mnt/SDCARD/Roms", "/mnt/SDCARD", "/mnt/SDCARD/.userdata/shared");
+		CHECK(xfer_root_count() == 8, "the second card stayed with none set: %d roots", xfer_root_count());
+		deny("card2", "a handheld with one slot reached a second card");
+	}
+
+	/* An ext4 card has links, the system card none: a path into the card
+	 * through a link anywhere on the way is refused, whether it points out
+	 * of the card or back into it, a file or a folder; a name that is not
+	 * there yet (an upload's) is a name like any other. */
+	printf("  and on the second card, no link on the way:\n");
+	{
+		char dir[] = "/tmp/zyperos-xfer-card2-XXXXXX", p[256], c2[200], want[300];
+
+		if (!mkdtemp(dir)) {
+			CHECK(0, "no scratch folder for the card's links");
+		} else {
+			snprintf(c2, sizeof c2, "%s/card2", dir);
+			mkdir(c2, 0777);
+			snprintf(p, sizeof p, "%s/roms", c2);               mkdir(p, 0777);
+			snprintf(p, sizeof p, "%s/roms/psx", c2);           mkdir(p, 0777);
+			snprintf(p, sizeof p, "%s/out", c2);                symlink("/", p);
+			snprintf(p, sizeof p, "%s/roms/back", c2);          symlink("psx", p);
+			snprintf(p, sizeof p, "%s/roms/psx/game.chd", c2);  symlink("/etc/hosts", p);
+			xfer_set_card2(c2, card2_systems);
+			xfer_init("/mnt/SDCARD/Roms", "/mnt/SDCARD", "/mnt/SDCARD/.userdata/shared");
+			snprintf(p, sizeof p, "%s/roms", c2);
+			xfer_card2_set(XFER_CARD2_IN, p);
+			deny("card2/out", "a link out of the card was taken");
+			deny("card2/out/etc/hosts", "a path through a link out of the card was taken");
+			deny("card2/roms/back", "a link inside the card was taken");
+			deny("card2/roms/back/new.chd", "a path through a link inside the card was taken");
+			deny("card2/roms/psx/game.chd", "a file that is a link was taken");
+			snprintf(want, sizeof want, "%s/roms/psx/new.chd", c2);
+			allow("card2/roms/psx/new.chd", want);
+			snprintf(want, sizeof want, "%s/roms/psx/New Folder/new.chd", c2);
+			allow("card2/roms/psx/New%20Folder/new.chd", want);
+			/* A part-file's line read back (src/hare.c): inside while the
+			 * card is in, not once it is out */
+			snprintf(want, sizeof want, "%s/roms/psx/new.chd.part", c2);
+			CHECK(xfer_inside(want), "a part on the card in is not inside a root");
+			xfer_card2_set(XFER_CARD2_OUT, NULL);
+			CHECK(!xfer_inside(want), "a part on the card out is inside a root");
+			xfer_set_card2(NULL, NULL);
+			snprintf(p, sizeof p, "%s/roms/psx/game.chd", c2);  remove(p);
+			snprintf(p, sizeof p, "%s/roms/back", c2);          remove(p);
+			snprintf(p, sizeof p, "%s/out", c2);                remove(p);
+			snprintf(p, sizeof p, "%s/roms/psx", c2);           rmdir(p);
+			snprintf(p, sizeof p, "%s/roms", c2);               rmdir(p);
+			rmdir(c2);
+			rmdir(dir);
+		}
+	}
 
 	if (failures) { printf("\n%d check(s) failed\n", failures); return 1; }
 	printf("\nok: every check passed\n");

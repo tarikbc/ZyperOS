@@ -342,6 +342,46 @@ static void g_build(ui_glyph g, g_shape *s)
 		g_line(s, 0.61f, 0.61f, 0.86f, 0.86f, G_W);
 		return;
 	}
+	if (g == UI_GLYPH_CARD || g == UI_GLYPH_CARD_OUT) {
+		/* A microSD card: its top right corner cut, a notch in its right
+		 * side, from the second card's lab. Its outline is strokes along
+		 * its nine edges, whose round ends are the lab's round joins. The
+		 * card is filled: three heads fill its body up to the notch, and
+		 * two strokes the strip beside the notch, above it and below. The
+		 * card out is the outline alone, crossed from the bottom left. */
+		static const float p[9][2] = {
+			{ 0.21f, 0.10f }, { 0.63f, 0.10f }, { 0.79f, 0.26f }, { 0.79f, 0.40f },
+			{ 0.74f, 0.45f }, { 0.74f, 0.55f }, { 0.79f, 0.60f }, { 0.79f, 0.90f },
+			{ 0.21f, 0.90f },
+		};
+		const float w = g == UI_GLYPH_CARD ? 0.03f : 0.04f;
+		int i;
+
+		for (i = 0; i < 9; i++)
+			g_line(s, p[i][0], p[i][1], p[(i + 1) % 9][0], p[(i + 1) % 9][1], w);
+		if (g == UI_GLYPH_CARD_OUT) {
+			g_line(s, 0.12f, 0.94f, 0.88f, 0.06f, 0.045f);
+			return;
+		}
+		g_fill(s, (g_tri){ 0.21f, 0.10f, 0.63f, 0.10f, 0.74f, 0.21f });
+		g_fill(s, (g_tri){ 0.21f, 0.10f, 0.74f, 0.21f, 0.74f, 0.90f });
+		g_fill(s, (g_tri){ 0.21f, 0.10f, 0.74f, 0.90f, 0.21f, 0.90f });
+		g_line(s, 0.765f, 0.24f, 0.765f, 0.425f, 0.025f);
+		g_line(s, 0.765f, 0.575f, 0.765f, 0.90f, 0.025f);
+		return;
+	}
+	if (g == UI_GLYPH_EJECT) {
+		/* Eject, as a computer marks it: a triangle pointing up over a bar,
+		 * from the second card's lab (MENU > System > Storage's Eject).
+		 * The triangle is filled, its edges stroked for the lab's round
+		 * corners; the bar is one wide stroke, its ends round. */
+		g_line(s, 0.50f, 0.16f, 0.84f, 0.58f, 0.03f);
+		g_line(s, 0.84f, 0.58f, 0.16f, 0.58f, 0.03f);
+		g_line(s, 0.16f, 0.58f, 0.50f, 0.16f, 0.03f);
+		g_fill(s, (g_tri){ 0.50f, 0.16f, 0.84f, 0.58f, 0.16f, 0.58f });
+		g_line(s, 0.23f, 0.77f, 0.77f, 0.77f, 0.07f);
+		return;
+	}
 	if (g == UI_GLYPH_WAND) {
 		/* A wand from the bottom left, a star at its tip and two sparkles -
 		 * cheats */

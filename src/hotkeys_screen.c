@@ -16,6 +16,7 @@
 #include "hotkeys.h"
 #include "menukeys_screen.h"
 #include "i18n.h"
+#include "inmodel.h"   /* the MENU Button's button by name */
 #include "menu.h"
 #include "platform.h"
 #include "storage_screen.h"
@@ -27,8 +28,10 @@
  * numbers are the shots' (--hotkeys), so a row gone keeps its number free */
 enum { HKR_SCOPE = 100, HKR_HOME, HKR_FOOT_RULE, HKR_RESET, HKR_ALL,
        /* MENU's chords on every screen, MENU > System's alone (src/menukeys.h) */
-       HKR_MK_RULE, HKR_FOOT, HKR_MK_SHOT, HKR_MK_LOCK, HKR_MK_HOLD };
-#define HKR_MAX (HK_ACTS + 11)
+       HKR_MK_RULE, HKR_FOOT, HKR_MK_SHOT, HKR_MK_LOCK, HKR_MK_HOLD,
+       /* Which button opens MENU (src/menubutton.h), first of MENU's */
+       HKR_MK_BUTTON };
+#define HKR_MAX (HK_ACTS + 12)
 
 /* The capture screen's glyphs, as the keyboard's big keys: 11.9's 112 */
 #define HK_CAPTURE_GLYPH 112
@@ -58,6 +61,7 @@ typedef struct {
 	char              scope_val[CFG_STR];
 	char              mk_val[MK_ACTS][CTL_KEYS_MAX];
 	char              hold_val[24];
+	char              mb_val[CTL_KEYS_MAX];
 	/* The footer's line, for the group the cursor is in (foot_for) */
 	char              foot[160];
 } hk_page;
@@ -130,6 +134,7 @@ static str_id foot_id(int id)
 	if (id >= 0 && id < HK_ACTS) return S_HOTKEYS_GAME_NOTE;
 	if (id == HKR_MK_SHOT || id == HKR_MK_LOCK) return S_HOTKEYS_MENU_NOTE;
 	if (id == HKR_MK_HOLD) return S_HOTKEYS_HOLD_NOTE;
+	if (id == HKR_MK_BUTTON) return S_HOTKEYS_MENU_BUTTON_NOTE;
 	return S_COUNT;
 }
 
@@ -211,6 +216,18 @@ static int build(void *ctx, menu_row *rows, int max, const char **heading)
 
 		mk_default(&def);
 		ROW(HKR_MK_RULE, MENU_RULE, 0u, 0);
+		/* MENU Button (src/menubutton.h): the button that opens MENU, from
+		 * the ones this handheld has, round on Left and Right; drawn as
+		 * that button's glyph (MENU's own for its own key), or the words
+		 * where it is held */
+		{
+			const mb_choice c = mk_menu_button();
+
+			if (mb_held(c)) snprintf(p->mb_val, sizeof p->mb_val, "%s", T(S_HOTKEYS_MENU_BUTTON_HOLD));
+			else snprintf(p->mb_val, sizeof p->mb_val, "%s%s", MENU_KEYS_MARK, in_info_of(mb_button(c))->name);
+			ROW(HKR_MK_BUTTON, ((menu_row){ T(S_HOTKEYS_MENU_BUTTON), p->mb_val, true }),
+			    c != mb_default(plat_profile()) ? 1u : 0u, MENU_SND_RING);
+		}
 		for (i = 0; i < MK_ACTS; i++) {
 			char chord[24];
 
@@ -432,6 +449,9 @@ static int capture(app *a, hk_page *p, hk_act act)
 	g_cap.menu = false;
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
+	/* SELECT is the hotkeys' holder here, however long it is held: where
+	 * SELECT held is the MENU Button, it is not MENU on this screen */
+	if (mb_held(mk_menu_button())) plat_menu_as(IN_NONE);
 	while (!done && !want_quit && a->running) {
 		plat_input_poll(&a->in);
 		ui_sounds_follow();
@@ -472,6 +492,7 @@ static int capture(app *a, hk_page *p, hk_act act)
 	panel_close(a, lv, !a->running);
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
+	plat_menu_as(mb_stand_in(mk_menu_button()));
 	return key;
 }
 
@@ -506,6 +527,13 @@ static menu_result key(app *a, void *ctx, in_button k, int sel)
 	const bool side = k == IN_LEFT || k == IN_RIGHT;
 
 	if (id < 0 || (!side && k != IN_ACCEPT)) return MENU_STAY;
+	if (id == HKR_MK_BUTTON) {
+		const mb_choice c = mb_step(plat_profile(), mk_menu_button(), k == IN_LEFT ? -1 : 1);
+
+		mk_set_menu_button(c);
+		fprintf(stderr, "hotkeys: MENU Button %s\n", mb_word(c));
+		return MENU_STAY;
+	}
 	if (id == HKR_MK_HOLD) {
 		mk_table t = *mk_now();
 

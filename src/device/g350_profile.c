@@ -98,6 +98,15 @@ const device_profile device_profile_g350 = {
 	/* Single top USB-C port shared for charging and computer connection
 	 * (answers zyperos.local over the cable, src/shelf_draw.c) */
 	.usb_shared_port = true,
+	/* Two card slots: TF1/INT (sdmmc, mmc0, the system card) and TF2/EXT
+	 * (sdio, mmc1), each with its own card-detect pin (TF2's gpio3 PB6, the
+	 * R36S's rk3326-gameconsole-r3xs.dtsi, which its tree includes; its
+	 * ZyperOS tree pins the aliases so TF2 is mmcblk1; docs/devices/g350.md).
+	 * Its case prints TF2/EXT; a notice names it TF2, as on the R36S. Not
+	 * yet tried with a card in TF2. plastron's cardslot mounts it
+	 * (board/g350's /etc/default/cardslot) */
+	.card_slots = 2,
+	.slot2_name = "TF2",
 	/* No Charge Limit: proven on real hardware (2026-12-07) that charging
 	 * goes through an external charger IC (dc-charger/online=1 while
 	 * rk817-charger/online=0 and in=0 V), so RK817's charge-control

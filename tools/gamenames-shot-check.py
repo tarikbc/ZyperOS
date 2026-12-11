@@ -6,8 +6,8 @@
 
 2026-11-23, DoctorIssa on the Discord: "is there any chance there is a way
 we can have a setting to show them": the brackets of ~900 files, a version,
-a region, a disc. A SNES shelf in the List view, as the Pixel 2 and as the
-Brick, in both themes: under Short (as it ships) a row is the name less its
+a region, a disc. A SNES shelf in the List view, as every handheld in
+config/handhelds, in both themes: under Short (as it ships) a row is the name less its
 brackets; under File Name the same row runs on with them, and a downloaded
 name gives way to the file's. MENU's row turns it over at once, kept, and
 names every shelf again (its log line)."""
@@ -15,10 +15,13 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import sys
 from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from handhelds import ids  # noqa: E402
 OUT = ROOT / 'build-native/gamenames-shots'
 BIN = ROOT / 'build-native/zyperos'
 STATUS = '10:08 24h wifi=3 bt batt=82'
@@ -99,7 +102,7 @@ def right_ink(im, box):
 
 OUT.mkdir(parents=True, exist_ok=True)
 base, env = card()
-for device in ('pixel2', 'brick'):
+for device in ids():   # every handheld in config/handhelds
     for theme in ('light', 'dark'):
         names(base, 'short')
         short = shot(base, env, f'{device}-{theme}-short', device, theme)

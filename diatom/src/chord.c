@@ -10,11 +10,22 @@
  *   CS_CHORD  the hotkeys': hidden until let go, the shoulders are hotkeys
  *   CS_HELD   held alone past CHORD_HOLD_MS: seen, held, by the game, and
  *             the shoulders are still hotkeys until another button goes down
- *   CS_GAME   the game's: seen, the shoulders are the game's */
-enum { CS_IDLE, CS_WAIT, CS_CHORD, CS_HELD, CS_GAME };
+ *   CS_GAME   the game's: seen, the shoulders are the game's
+ *   CS_MENU   held alone past menu_ms, where SELECT held is the MENU
+ *             Button: MENU, held, its chords judged as the key's until it is
+ *             let go, and the menu opening then unless one of them took it */
+enum { CS_IDLE, CS_WAIT, CS_CHORD, CS_HELD, CS_GAME, CS_MENU };
 
 #define SEL  DIATOM_BIT(DIATOM_BTN_SELECT)
 #define MENU DIATOM_BIT(DIATOM_BTN_MENU)
+
+/* What a hand may already hold as SELECT comes, where SELECT held is the
+ * MENU Button: a game button is a combo (the soft reset and the like), and
+ * SELECT joins it at once, as when the two are pressed in one turn; the
+ * d-pad is how a player holds the pad to play, and it still reaches the
+ * hold's MENU */
+#define SEL_COMBO (~(SEL | MENU | DIATOM_BIT(DIATOM_BTN_UP) | DIATOM_BIT(DIATOM_BTN_DOWN) | \
+                     DIATOM_BIT(DIATOM_BTN_LEFT) | DIATOM_BIT(DIATOM_BTN_RIGHT)))
 
 /* A press of SELECT let go is given back at least this many turns: one turn
  * is a frame, and fake08 reads the pad on every other frame of a 30 fps
@@ -37,6 +48,12 @@ void chord_reset(chord *c)
 	memset(c, 0, sizeof *c);
 	chord_default_keys(c->key);
 	c->keyed = true;
+}
+
+void chord_menu_hold(chord *c, unsigned ms)
+{
+	if (!c->keyed) chord_reset(c);
+	c->menu_ms = ms;
 }
 
 void chord_set_keys(chord *c, const int key[CHORD_ACTS])
@@ -193,7 +210,7 @@ chord_out chord_turn(chord *c, uint32_t held, uint32_t was, uint64_t now_ms,
 		lead = leads(c, held, pressed, now_ms) & hot & ~c->hidden;
 		/* Pressed together, in one turn: what came with it decides */
 		if ((others & hot) || lead) c->state = CS_CHORD;
-		else if (others) c->state = CS_GAME;
+		else if (others || (c->menu_ms && (held & SEL_COMBO))) c->state = CS_GAME;
 		else {
 			c->state = CS_WAIT;
 			c->down_ms = now_ms;
@@ -201,7 +218,12 @@ chord_out chord_turn(chord *c, uint32_t held, uint32_t was, uint64_t now_ms,
 		}
 		break;
 	case CS_WAIT:
-		if (!(held & SEL)) {
+		if (!(held & SEL) && c->menu_ms && now_ms - c->down_ms >= c->menu_ms) {
+			/* Let go past the hold with no turn between (a turn as long
+			 * as the hold): MENU's press all the same, nothing owed */
+			c->state = CS_IDLE;
+			o.menu = true;
+		} else if (!(held & SEL)) {
 			owe(c, c->held);
 			c->state = CS_IDLE;
 		} else if (others & hot) {
@@ -210,10 +232,26 @@ chord_out chord_turn(chord *c, uint32_t held, uint32_t was, uint64_t now_ms,
 			/* With the other button, in this same turn: from this turn
 			 * on */
 			c->state = CS_GAME;
-		} else if (now_ms - c->down_ms >= CHORD_HOLD_MS) {
+		} else if (c->menu_ms && now_ms - c->down_ms >= c->menu_ms) {
+			/* Held alone this long, where SELECT held is the MENU
+			 * Button: MENU, held. Its chords are judged from this turn
+			 * (main.c gives them the key), and the menu opens as SELECT
+			 * is let go, unless one took the press. SELECT is never the
+			 * game's for this hold, nothing owed. */
+			c->state = CS_MENU;
+			c->held = 0;
+		} else if (!c->menu_ms && now_ms - c->down_ms >= CHORD_HOLD_MS) {
 			/* Held alone: the game's, held, from this turn on; a
 			 * shoulder is still a hotkey */
 			c->state = CS_HELD;
+		}
+		break;
+	case CS_MENU:
+		/* Let go: MENU's own press, unless a chord under it took it
+		 * (main.c reads which: a shot or a lock) */
+		if (!(held & SEL)) {
+			c->state = CS_IDLE;
+			o.menu = true;
 		}
 		break;
 	case CS_HELD:
@@ -232,8 +270,9 @@ chord_out chord_turn(chord *c, uint32_t held, uint32_t was, uint64_t now_ms,
 		o.acts = acts_of(c, t);
 		c->hidden |= t;
 	}
+	o.menu_held = c->state == CS_MENU;
 	if (c->state == CS_WAIT) c->held++;
-	if (c->state == CS_WAIT || c->state == CS_CHORD) o.hide |= SEL;
+	if (c->state == CS_WAIT || c->state == CS_CHORD || c->state == CS_MENU) o.hide |= SEL;
 	o.hide |= c->hidden;
 
 	if (c->owed > 0) {

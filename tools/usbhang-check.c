@@ -13,7 +13,9 @@
  *   - cablefresh.h: File Transfer's fresh link from fake controller files:
  *     a link the computer answers on is left alone; one it does not, or one
  *     not whole, is made fresh ("disconnect", then "connect"), without the
- *     caller waiting; a link bound a moment ago is left; the Brick's.
+ *     caller waiting; a link bound a moment ago is left; the Brick's, whose
+ *     writes are its link's owner's (linkowner.h): a "reconnect" request
+ *     for the owner, never a write to soft_connect.
  *   - klog.h: the kept lines (usb:, xfer:, ...) reach the kernel's log (a
  *     file here) whole and in order, the others do not, the log is synced
  *     after them by its own thread, a flood is held to the rate (on a clock
@@ -30,6 +32,7 @@
 #include "../src/cablefresh.h"
 #include "../src/hwput.h"
 #include "../src/klog.h"
+#include "../src/linkowner.h"
 #include "../src/linksteps.h"
 #include "../src/wdog.h"
 
@@ -321,7 +324,7 @@ static void check_hwput(void)
 	printf("  hwput: a write that never returns costs its caller the timeout and no more\n");
 	snprintf(fifo, sizeof fifo, "%s/hang", g_dir);
 	mkfifo(fifo, 0600);
-	step = (hwput_step){ "usb: soft_connect disconnect", fifo, "disconnect", 0 };
+	step = (hwput_step){ "usb: soft_connect disconnect", fifo, "disconnect", 0, false };
 	hwput_set_timeout(400);
 #ifdef USBHANG_BEFORE
 	(void)step; (void)r; (void)data; (void)fd;
@@ -378,7 +381,7 @@ static void check_hwput(void)
 	CHECK(hwput_last() == HWPUT_DONE, "its result: %d", hwput_last());
 
 	/* A failed write is said with its errno, and the job is over */
-	step = (hwput_step){ "usb: the gadget's UDC, bind", "/nonexistent/UDC", "x", 0 };
+	step = (hwput_step){ "usb: the gadget's UDC, bind", "/nonexistent/UDC", "x", 0, false };
 	r = hwput_run(&(hwput_job){ "the gadget's bind", NULL, NULL, &step, 1 }, true);
 	CHECK(r == HWPUT_FAILED && log_has("usb: the gadget's UDC, bind failed (errno"),
 	      "a failed write: %d", r);
@@ -410,7 +413,7 @@ static void fresh_case(const char *state, const char *carrier, bool state_tells,
 	(void)state_tells; (void)just_bound;
 	old_reconnect(udc);
 #else
-	cable_fresh(&(cable_fresh_cfg){ udc, "usb0", "10.42.0.2", state_tells, just_bound, net });
+	cable_fresh(&(cable_fresh_cfg){ udc, "usb0", "10.42.0.2", state_tells, just_bound, net, NULL, 0, 0 });
 #endif
 	took = ms_now() - t0;
 	CHECK(took < 100, "%s: the caller waited %u ms", what, took);
@@ -420,6 +423,48 @@ static void fresh_case(const char *state, const char *carrier, bool state_tells,
 	CHECK(!strcmp(wrote, want), "%s: wrote \"%s\", not \"%s\"", what, wrote, want);
 	CHECK(!say || log_has(say), "%s: \"%s\" not said", what, say);
 }
+
+#ifndef USBHANG_BEFORE
+/* The Brick's fresh link with an owner: nothing on soft_connect, and the
+ * request "reconnect <plug> <id>" for the owner, whole, only when the link
+ * needs it (want NULL: no request) */
+static void owner_case(const char *state, const char *carrier, int answer, const char *want,
+                       const char *what)
+{
+	static unsigned id = 40;
+	char udc[160], net[160], owner[160], path[200], req[64] = "", wrote[256];
+	int fd;
+	ssize_t n;
+
+	snprintf(udc, sizeof udc, "%s/udc", g_dir);
+	snprintf(net, sizeof net, "%s/net", g_dir);
+	snprintf(owner, sizeof owner, "%s/owner", g_dir);
+	mkdir(owner, 0700);
+	snprintf(path, sizeof path, "%s/state", udc);
+	put_file(path, state);
+	snprintf(path, sizeof path, "%s/usb0/carrier", net);
+	put_file(path, carrier);
+	snprintf(path, sizeof path, "%s/" LINKOWNER_REQ, owner);
+	unlink(path);
+	g_answer = answer;
+	got(wrote, sizeof wrote);
+	cable_fresh(&(cable_fresh_cfg){ udc, "usb0", "10.42.0.2", false, false, net, owner, 3, ++id });
+	wait_idle(2000);
+	nap(80);
+	got(wrote, sizeof wrote);
+	CHECK(!wrote[0], "%s: the launcher wrote \"%s\" to soft_connect, the owner's", what, wrote);
+	if ((fd = open(path, O_RDONLY)) >= 0) {
+		n = read(fd, req, sizeof req - 1);
+		req[n > 0 ? n : 0] = '\0';
+		close(fd);
+	}
+	if (want)
+		CHECK(!strcmp(req, want), "%s: the request \"%s\", not \"%s\"", what, req, want);
+	else
+		CHECK(!req[0], "%s: a request \"%s\" for a link that needs none", what, req);
+	if (want) CHECK(log_has("usb: a fresh link asked of the link's owner"), "%s: the request not said", what);
+}
+#endif
 
 static void check_fresh(void)
 {
@@ -453,9 +498,16 @@ static void check_fresh(void)
 	fresh_case("configured\n", "0\n", true, false, 1, "disconnect connect", NULL, "configured, no carrier");
 	fresh_case("default\n", "0\n", true, true, 0, "",
 	           "usb: the link was bound a moment ago: no fresh link", "a link bound a moment ago");
-	/* The Brick: "configured" whatever happened, so the carrier counts */
+	/* The Brick: "configured" whatever happened, so the carrier counts; and
+	 * its controller's writes are its link's owner's (linkowner.h) */
+#ifndef USBHANG_BEFORE
+	owner_case("configured\n", "0\n", 1, "reconnect 3 41\n", "the Brick, no carrier");
+	owner_case("configured\n", "1\n", 1, NULL, "the Brick, the computer answering");
+	owner_case("configured\n", "1\n", 0, "reconnect 3 43\n", "the Brick, the computer not answering");
+#else
 	fresh_case("configured\n", "0\n", false, false, 1, "disconnect connect", NULL, "the Brick, no carrier");
 	fresh_case("configured\n", "1\n", false, false, 1, "", NULL, "the Brick, the computer answering");
+#endif
 
 #ifndef USBHANG_BEFORE
 	/* The controller hangs in the fresh link's write: the caller goes on at
@@ -474,12 +526,12 @@ static void check_fresh(void)
 		reader_poke();
 		nap(20);
 		t0 = ms_now();
-		cable_fresh(&(cable_fresh_cfg){ udc, "usb0", "10.42.0.2", true, false, net });
+		cable_fresh(&(cable_fresh_cfg){ udc, "usb0", "10.42.0.2", true, false, net, NULL, 0, 0 });
 		CHECK(ms_now() - t0 < 100, "a hung fresh link held its caller %u ms", ms_now() - t0);
 		nap(700);
 		hwput_reap();
 		CHECK(log_has("usb: the controller did not answer (soft_connect"), "the hung fresh link not said");
-		cable_fresh(&(cable_fresh_cfg){ udc, "usb0", "10.42.0.2", true, false, net });
+		cable_fresh(&(cable_fresh_cfg){ udc, "usb0", "10.42.0.2", true, false, net, NULL, 0, 0 });
 		CHECK(log_has("usb: no fresh link: the controller is still in a write"),
 		      "a second fresh link while the first hangs not left out");
 		g_paused = false;

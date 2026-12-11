@@ -14,6 +14,7 @@
 #include "device/pixel2_input.h"
 #include "eqdsp.h"
 #include "keyrepeat.h"
+#include "menubutton.h"   /* MB_HOLD_MS */
 #include "menukeys.h"
 
 static const dev_input PIXEL2_IN = PIXEL2_INPUT;
@@ -28,6 +29,7 @@ void pkkeys_init(pkkeys *k)
 	memset(k, 0, sizeof *k);
 	k->in = &PIXEL2_IN;
 	k->mk[0] = k->mk[1] = IN_NONE;
+	k->menu_as = IN_NONE;
 }
 
 void pkkeys_reset(pkkeys *k)
@@ -35,10 +37,13 @@ void pkkeys_reset(pkkeys *k)
 	const dev_input *in = k->in;
 	const in_button mk0 = k->mk[0], mk1 = k->mk[1];
 
+	const in_button as = k->menu_as;
+
 	pkkeys_init(k);
 	if (in) k->in = in;
 	k->mk[0] = mk0;
 	k->mk[1] = mk1;
+	k->menu_as = as;
 }
 
 void pkkeys_use(pkkeys *k, const dev_input *in)
@@ -53,10 +58,64 @@ void pkkeys_menu_keys(pkkeys *k, in_button shot, in_button lock)
 	k->mk[MK_LOCK] = lock;
 }
 
-/* The button `code` is on the handheld, IN_NONE for none */
+void pkkeys_menu_as(pkkeys *k, in_button as)
+{
+	k->menu_as = as == IN_R3 || as == IN_L3 || as == IN_SELECT ? as : IN_NONE;
+	k->sel_wait = k->sel_chorded = k->sel_menu = false;
+}
+
+/* The button `code` is on the handheld, IN_NONE for none: a stick's press
+ * that is the MENU Button is MENU */
 static in_button button_of(const pkkeys *k, uint16_t code)
 {
-	return dev_button_of_code(k->in ? k->in : &PIXEL2_IN, code);
+	const in_button b = dev_button_of_code(k->in ? k->in : &PIXEL2_IN, code);
+
+	return b == k->menu_as && (b == IN_R3 || b == IN_L3) ? IN_MENU : b;
+}
+
+/* A game's button, held under SELECT's hold or with it: not a level key,
+ * POWER or MENU, which no game reads */
+static bool game_button(in_button b)
+{
+	return b != IN_NONE && b != IN_MENU && b != IN_POWER && b != IN_VOLUP && b != IN_VOLDN &&
+	       b != IN_BRIGHTUP && b != IN_BRIGHTDN;
+}
+
+/* MENU went down or up (its key, or the MENU Button's): armed by its press,
+ * a tap when let go still armed */
+static void menu_key(pkkeys *k, bool down)
+{
+	if (down && !k->menu_held) k->menu_armed = true;
+	if (!down && k->menu_held && k->menu_armed) k->menu_tapped = true;
+	if (!down) k->menu_armed = false;
+	k->menu_held = down;
+}
+
+/* SELECT, where SELECT held is the MENU Button (src/menubutton.h, as the
+ * launcher's src/inengine.c): it waits; held MB_HOLD_MS alone it is MENU
+ * (pkkeys_tick), let go then MENU's tap; a game button pressed under it
+ * first makes it SELECT's chord; one already held as it comes makes it a
+ * plain SELECT, the d-pad aside */
+static void select_key(pkkeys *k, bool down, int64_t at_ms)
+{
+	const uint32_t dpad = 1u << IN_UP | 1u << IN_DOWN | 1u << IN_LEFT | 1u << IN_RIGHT;
+
+	if (down) {
+		if (k->sel_wait || k->sel_menu) return;
+		k->sel_wait = !(k->held & ~dpad);
+		k->sel_chorded = false;
+		k->sel_down_ms = at_ms;
+		return;
+	}
+	if (k->sel_menu) {
+		k->sel_menu = false;
+		menu_key(k, false);
+	} else if (k->sel_wait && !k->sel_chorded && at_ms - k->sel_down_ms >= MB_HOLD_MS) {
+		/* Held long enough with no tick between: MENU's tap all the same */
+		menu_key(k, true);
+		menu_key(k, false);
+	}
+	k->sel_wait = false;
 }
 
 /* One event, in its turn. A volume key keeps what it went down as until it
@@ -73,6 +132,20 @@ static int handle(pkkeys *k, const pk_key *e, int64_t now_ms, pk_step *out, int 
 	const in_button b = button_of(k, e->code);
 
 	if (e->value == 2) return 0;
+	if (k->menu_as == IN_SELECT) {
+		if (b == IN_SELECT) {
+			select_key(k, e->value != 0, e->t_us / 1000);
+			return 0;
+		}
+		if (game_button(b) && b < 32) {
+			if (e->value) {
+				if (k->sel_wait) k->sel_chorded = true;
+				k->held |= 1u << b;
+			} else {
+				k->held &= ~(1u << b);
+			}
+		}
+	}
 	/* MENU's chord: its button pressed under MENU, which then opens
 	 * nothing (pkkeys_menu_acts) */
 	for (i = 0; i < 2; i++)
@@ -83,10 +156,7 @@ static int handle(pkkeys *k, const pk_key *e, int64_t now_ms, pk_step *out, int 
 		}
 	if (b == IN_MENU) {
 		/* A press of MENU already down is no press (a resync found it) */
-		if (e->value && !k->menu_held) k->menu_armed = true;
-		if (!e->value && k->menu_held && k->menu_armed) k->menu_tapped = true;
-		if (!e->value) k->menu_armed = false;
-		k->menu_held = e->value != 0;
+		menu_key(k, e->value != 0);
 		return 0;
 	}
 	if (b == IN_VOLUP) i = 0;
@@ -115,9 +185,11 @@ bool pkkeys_relevant(const pkkeys *k, uint16_t code, int32_t value)
 {
 	const in_button b = button_of(k, code);
 
+	/* With SELECT held as the MENU Button, every button: one pressed
+	 * under SELECT makes it its chord */
 	return (value == 0 || value == 1) && b != IN_NONE &&
 	       (b == IN_MENU || b == IN_VOLUP || b == IN_VOLDN || b == IN_BRIGHTUP || b == IN_BRIGHTDN ||
-	        b == k->mk[0] || b == k->mk[1]);
+	        b == k->mk[0] || b == k->mk[1] || k->menu_as == IN_SELECT);
 }
 
 int pkkeys_pass(pkkeys *k, const pk_key *ev, int n, int64_t cutoff_us, int64_t now_ms,
@@ -164,6 +236,13 @@ int pkkeys_tick(pkkeys *k, int64_t now_ms, pk_step *out, int max)
 	/* A queued release must settle before any repeat, even if already due. */
 	if (k->nwaiting) return 0;
 
+	/* SELECT alone held long enough, where it is the MENU Button: MENU */
+	if (k->sel_wait && !k->sel_chorded && now_ms - k->sel_down_ms >= MB_HOLD_MS) {
+		k->sel_wait = false;
+		k->sel_menu = true;
+		menu_key(k, true);
+	}
+
 	/* As in_repeat (src/platform.c): due REPEAT_DELAY_MS after the press,
 	 * then REPEAT_RATE_MS after the repeat before, counted from when each
 	 * was given rather than when it was due, as the launcher counts */
@@ -181,6 +260,11 @@ int pkkeys_wait(const pkkeys *k, int64_t now_ms)
 	int i;
 
 	if (k->nwaiting) return 0;
+	if (k->sel_wait && !k->sel_chorded) {
+		const int64_t d = k->sel_down_ms + MB_HOLD_MS - now_ms;
+
+		w = d < 0 ? 0 : d;
+	}
 	for (i = 0; i < PK_KEYS; i++) {
 		int64_t d;
 
@@ -256,6 +340,19 @@ void pk_menu_keys_load(sqlite3 *db, mk_table *out)
 		sqlite3_finalize(st);
 	}
 	if (!mk_load(v, out)) fprintf(stderr, "portkeys: menukeys '%s' not read, ZyperOS's own\n", v);
+}
+
+mb_choice pk_menu_button_load(sqlite3 *db, const device_profile *p)
+{
+	sqlite3_stmt *st;
+	char v[16] = "";
+
+	if (db && sqlite3_prepare_v2(db, "SELECT value FROM settings WHERE key='" MB_DB_KEY "';", -1, &st, NULL) == SQLITE_OK) {
+		if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0))
+			snprintf(v, sizeof v, "%s", (const char *)sqlite3_column_text(st, 0));
+		sqlite3_finalize(st);
+	}
+	return mb_parse(p, v);
 }
 
 void pk_db_set(sqlite3 *db, const char *key, int v)

@@ -17,6 +17,8 @@
 
 #include "atomic.h"
 #include "captive.h"
+#include "card2.h"
+#include "card2lib.h"
 #include "clients.h"
 #include "esmedia.h"
 #include "fileio.h"
@@ -24,6 +26,7 @@
 #include "i18n.h"
 #include "monoclock.h"
 #include "mp4lib.h"
+#include "pathat.h"
 #include "xfer.h"
 #include "sheet.h"
 
@@ -56,7 +59,10 @@ static int      g_sends;          /* downloads on their way */
 static unsigned g_last_req;       /* when a browser last asked anything */
 static char     g_file[128];      /* the upload on its way, or the last */
 static hare_update_fn g_update;
-static bool   (*g_space)(long long *free, long long *total);   /* hare_set_space */
+static bool   (*g_space)(const char *root, long long *free, long long *total);   /* hare_set_space */
+static char     g_card2_slot[16];  /* hare_set_card2: the slot's printed name, "" for none */
+static bool   (*g_card2_system)(const char *folder, const char **name, const char **icon,
+                                unsigned *color);
 static char     g_pin[PIN_LEN + 1];
 static char     g_token[MAX_SESSIONS][TOKEN_LEN + 1];
 static int      g_ntoken;
@@ -98,6 +104,10 @@ static hare_sgdb_fn g_sgdb;
 static unsigned long g_in, g_out;
 static unsigned long g_requests;     /* since hare_start (hare_stats) */
 static clients g_clients;            /* browsers, not sockets (clients.h) */
+
+/* The second card's place (below, "the second card") */
+static void card2_why(char *out, size_t n);
+static bool card2_part_away(const char *path);
 
 /* ---- randomness ------------------------------------------------------ */
 
@@ -310,13 +320,13 @@ static void note(const char *fmt, ...)
  * its next listing, not after the next rescan. Anything else in the folder
  * leaves the index be: a batch of games does not have the list read again
  * for each. */
-static void es_wrote(const char *rel)
+static void es_wrote(const char *root, const char *rel)
 {
 	char folder[XFER_NAME_MAX + 1], first[XFER_NAME_MAX + 1];
 	const char *slash = strchr(rel, '/'), *in, *end;
 
 	if (!slash) {
-		es_forget_folder(rel);
+		es_forget_folder(root, rel);
 		return;
 	}
 	if ((size_t)(slash - rel) >= sizeof folder) return;
@@ -327,12 +337,13 @@ static void es_wrote(const char *rel)
 	if ((size_t)(end - in) >= sizeof first) return;
 	snprintf(first, sizeof first, "%.*s", (int)(end - in), in);
 	if ((!*end && !strcasecmp(first, "gamelist.xml")) || lib_es_media_dir(first))
-		es_forget_folder(folder);
+		es_forget_folder(root, folder);
 }
 
 /* Did that write land somewhere the shelf reads?
  *
- * Only the ROM, Music, Audiobooks and Videos roots count; MP4 is a shelf too. A save state, a
+ * Only the ROM, Music, Audiobooks and Videos roots count, and the second
+ * card, whose games the shelves read too; MP4 is a shelf too. A save state, a
  * BIOS image or a renamed folder under Saves changes nothing the launcher
  * displays, and making those trigger a rescan would mean pulling a hundred
  * games off the card to react to a file nobody is looking at. Prefix match on
@@ -348,12 +359,21 @@ static void note_write(const char *abs)
 		size_t n;
 
 		if (strcmp(rt->name, "roms") != 0 && strcmp(rt->name, "music") != 0 &&
-		    strcmp(rt->name, "books") != 0 && strcmp(rt->name, "videos") != 0)
+		    strcmp(rt->name, "books") != 0 && strcmp(rt->name, "videos") != 0 && !rt->card2)
 			continue;
 		n = strlen(rt->path);
 		if (!strncmp(abs, rt->path, n) && (abs[n] == '/' || abs[n] == '\0')) {
 			g_shelf_changed = true;
-			if (!strcmp(rt->name, "roms") && abs[n] == '/') es_wrote(abs + n + 1);
+			if (!strcmp(rt->name, "roms") && abs[n] == '/') es_wrote(rt->path, abs + n + 1);
+			/* The second card's EmulationStation index is its games
+			 * folder's (src/esmedia.h, by root), as the shelf reads it */
+			if (rt->card2) {
+				const char *games = xfer_card2_games();
+				size_t gl = strlen(games);
+
+				if (gl && !strncmp(abs, games, gl) && abs[gl] == '/' && abs[gl + 1])
+					es_wrote(games, abs + gl + 1);
+			}
 		}
 	}
 }
@@ -397,6 +417,189 @@ static const xfer_root *move_root(const char *abs)
 		if (!strncmp(abs, rt->path, n) && (abs[n] == '/' || !abs[n])) return rt;
 	}
 	return NULL;
+}
+
+/* ---- files on a card, never through a link ------------------------------
+ *
+ * Every write, rename and delete the page makes on a card goes from the root
+ * the path is in, each folder on the way opened from the one before with no
+ * link followed, and the file named in its opened folder (src/pathat.h). The
+ * second card can be ext4, which has links, and a check of a path before its
+ * use is a race: a link can be put in between. The system card's folders go
+ * the same way, so the two are never written by different rules. */
+
+/* The root `abs` is in, opened, and its path under it in *rel ("" for the
+ * root itself); -1 outside every root */
+static int card_at(const char *abs, const char **rel)
+{
+	const xfer_root *rt = move_root(abs);
+	size_t n;
+
+	if (!rt) {
+		errno = EPERM;
+		return -1;
+	}
+	n = strlen(rt->path);
+	*rel = abs[n] == '/' ? abs + n + 1 : abs + n;
+	return at_root(rt->path);
+}
+
+/* at_open, at_lstat, at_unlink and at_rename on resolved paths, and a new
+ * folder made in its opened parent; -1 with errno, as they are */
+static int card_open(const char *abs, int flags, mode_t mode)
+{
+	const char *rel;
+	int root = card_at(abs, &rel), fd, err;
+
+	if (root < 0) return -1;
+	fd = at_open(root, rel, flags, mode);
+	err = errno;
+	close(root);
+	errno = err;
+	return fd;
+}
+
+static int card_lstat(const char *abs, struct stat *st)
+{
+	const char *rel;
+	int root = card_at(abs, &rel), r, err;
+
+	if (root < 0) return -1;
+	r = at_lstat(root, rel, st);
+	err = errno;
+	close(root);
+	errno = err;
+	return r;
+}
+
+static int card_unlink(const char *abs, int flags)
+{
+	const char *rel;
+	int root = card_at(abs, &rel), r, err;
+
+	if (root < 0) return -1;
+	r = at_unlink(root, rel, flags);
+	err = errno;
+	close(root);
+	errno = err;
+	return r;
+}
+
+/* Both under one root: a move stays in its root, a rename in its folder */
+static int card_rename(const char *from, const char *to)
+{
+	const char *rf, *rt;
+	int root = card_at(from, &rf), r, err;
+
+	if (root < 0) return -1;
+	if (move_root(to) != move_root(from)) {
+		close(root);
+		errno = EXDEV;
+		return -1;
+	}
+	rt = to + (rf - from);
+	r = at_rename(root, rf, rt);
+	err = errno;
+	close(root);
+	errno = err;
+	return r;
+}
+
+static int card_mkdir(const char *abs)
+{
+	const char *rel, *leaf;
+	int root = card_at(abs, &rel), dir, r, err;
+
+	if (root < 0) return -1;
+	dir = at_parent(root, rel, false, &leaf);
+	r = dir < 0 ? -1 : mkdirat(dir, leaf, 0777);
+	err = errno;
+	if (dir >= 0) close(dir);
+	close(root);
+	errno = err;
+	return r;
+}
+
+/* The folder that holds `abs`, opened as at_parent does, and its name in it
+ * in *leaf: for a sink (httpd_want_body_in) */
+static int card_parent(const char *abs, const char **leaf)
+{
+	const char *rel;
+	int root = card_at(abs, &rel), dir, err;
+
+	if (root < 0) return -1;
+	dir = at_parent(root, rel, false, leaf);
+	err = errno;
+	close(root);
+	errno = err;
+	return dir;
+}
+
+/* A file to send, opened from its root with no link followed, a plain file
+ * (at_open: never a FIFO, which would hold the server, or a device): its
+ * descriptor for httpd_reply_fd, or -1 with the reply set */
+static int card_read(httpd_req *r, const char *abs)
+{
+	int fd = card_open(abs, O_RDONLY, 0);
+
+	if (fd < 0) {
+		if (errno == ENOENT || errno == ENOTDIR) httpd_reply_status(r, 404, "no such file");
+		else httpd_reply_status(r, 403, "cannot read that");
+	}
+	return fd;
+}
+
+/* The folder that holds `path`, opened, and its name in it in *leaf: from
+ * its root with no link followed for a path on a card (card_parent); else
+ * by its path, a folder of the launcher's own (the update's, hare_set_update) */
+static int parent_of(const char *path, const char **leaf)
+{
+	char dir[XFER_PATH_MAX];
+	const char *slash = strrchr(path, '/');
+
+	if (move_root(path)) return card_parent(path, leaf);
+	if (!slash || slash == path || !slash[1] || (size_t)(slash - path) >= sizeof dir) {
+		errno = EINVAL;
+		return -1;
+	}
+	memcpy(dir, path, (size_t)(slash - path));
+	dir[slash - path] = '\0';
+	*leaf = slash + 1;
+	return at_root(dir);
+}
+
+/* A part-file, deleted by its name in its folder: a link of its name goes
+ * itself, never what it points at */
+static int part_drop(const char *part)
+{
+	const char *leaf;
+	int dir = parent_of(part, &leaf), r, err;
+
+	if (dir < 0) return -1;
+	r = unlinkat(dir, leaf, 0);
+	err = errno;
+	close(dir);
+	errno = err;
+	return r;
+}
+
+/* A part-file in place under its file's name, in the one folder both are in */
+static int part_place(const char *part, const char *file)
+{
+	const char *leaf, *name = strrchr(file, '/');
+	int dir = parent_of(part, &leaf), r, err;
+
+	if (dir < 0) return -1;
+	if (!name || (size_t)(name - file) != (size_t)(leaf - 1 - part) || strncmp(file, part, (size_t)(name - file))) {
+		close(dir);
+		errno = EXDEV;
+		return -1;
+	}
+	r = renameat(dir, leaf, dir, name + 1);
+	err = errno;
+	close(dir);
+	errno = err;
+	return r;
 }
 
 static const xfer_root *tidy_root(const char *abs)
@@ -517,7 +720,15 @@ void hare_set_icons(const char *dir)
 }
 
 void hare_set_update(hare_update_fn fn) { g_update = fn; }
-void hare_set_space(bool (*fn)(long long *free, long long *total)) { g_space = fn; }
+void hare_set_space(bool (*fn)(const char *root, long long *free, long long *total)) { g_space = fn; }
+
+void hare_set_card2(const char *slot,
+                    bool (*system)(const char *folder, const char **name, const char **icon,
+                                   unsigned *color))
+{
+	snprintf(g_card2_slot, sizeof g_card2_slot, "%s", slot ? slot : "");
+	g_card2_system = slot ? system : NULL;
+}
 
 void hare_close_after(void) { g_closing = true; note("%s", T(S_HARE_CLOSING)); }
 bool hare_closing(void) { return g_closing; }
@@ -555,32 +766,45 @@ static void reply_json(httpd_req *r, char *json, const size_t *len, const char *
 
 /* ---- a folder and everything in it ----------------------------------------
  *
- * lstat, so a link is removed and never followed. The card is vfat and has no
- * links (see xfer.h), and this would still not walk out of a root if it ever
- * had one. Deep enough for any album or disc game; a folder deeper than this
- * is counted as too big rather than half deleted. */
+ * From the folder's own descriptor down (src/pathat.h): each folder in it
+ * opened from the one above with O_NOFOLLOW, each name looked at and deleted
+ * in its folder (fstatat, unlinkat), so a link is counted and deleted itself
+ * and never followed, whatever is put in while it walks. Deep enough for any
+ * album or disc game; a folder deeper than this is counted as too big rather
+ * than half deleted. */
 #define TREE_DEPTH 12
 
-/* Files and folders under `dir`, stopping once past `cap`. */
-static int tree_count(const char *dir, int depth, int cap, int *files, int *folders)
+/* A folder in `dir`, opened with no link followed, or -1 */
+static int sub_dir(int dir, const char *name)
+{
+	return openat(dir, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+}
+
+/* Files and folders in the folder `dir` (a descriptor this keeps), stopping
+ * once past `cap` */
+static int tree_count(int dir, int depth, int cap, int *files, int *folders)
 {
 	DIR *d;
 	struct dirent *e;
-	int n = 0;
+	int n = 0, fd;
 
 	if (depth > TREE_DEPTH) return cap + 1;
-	if (!(d = opendir(dir))) return 0;
+	if ((fd = fcntl(dir, F_DUPFD_CLOEXEC, 0)) < 0) return 0;
+	if (!(d = fdopendir(fd))) { close(fd); return 0; }
 	while ((e = readdir(d)) && n <= cap) {
-		char p[XFER_PATH_MAX];
 		struct stat st;
 
 		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-		if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) continue;
-		if (lstat(p, &st) != 0) continue;
+		if (fstatat(dir, e->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0) continue;
 		n++;
 		if (S_ISDIR(st.st_mode)) {
+			int sub = sub_dir(dir, e->d_name);
+
 			(*folders)++;
-			n += tree_count(p, depth + 1, cap - n, files, folders);
+			if (sub >= 0) {
+				n += tree_count(sub, depth + 1, cap - n, files, folders);
+				close(sub);
+			}
 		} else {
 			(*files)++;
 		}
@@ -589,25 +813,69 @@ static int tree_count(const char *dir, int depth, int cap, int *files, int *fold
 	return n;
 }
 
-static bool tree_delete(const char *dir, int depth)
+/* Everything in the folder `dir`, deleted; the folder itself is its
+ * caller's to delete, by its name in its own folder */
+static bool tree_empty(int dir, int depth)
 {
 	DIR *d;
 	struct dirent *e;
 	bool ok = true;
+	int fd;
 
-	if (depth > TREE_DEPTH || !(d = opendir(dir))) return false;
+	if (depth > TREE_DEPTH || (fd = fcntl(dir, F_DUPFD_CLOEXEC, 0)) < 0) return false;
+	if (!(d = fdopendir(fd))) { close(fd); return false; }
 	while ((e = readdir(d))) {
-		char p[XFER_PATH_MAX];
 		struct stat st;
 
 		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-		if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) { ok = false; continue; }
-		if (lstat(p, &st) != 0) continue;
-		if (S_ISDIR(st.st_mode)) ok = tree_delete(p, depth + 1) && ok;
-		else if (remove(p) != 0) ok = false;
+		if (fstatat(dir, e->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0) continue;
+		if (S_ISDIR(st.st_mode)) {
+			int sub = sub_dir(dir, e->d_name);
+
+			if (sub < 0) { ok = false; continue; }
+			ok = tree_empty(sub, depth + 1) && ok;
+			close(sub);
+			if (unlinkat(dir, e->d_name, AT_REMOVEDIR) != 0) ok = false;
+		} else if (unlinkat(dir, e->d_name, 0) != 0) {
+			ok = false;
+		}
 	}
 	closedir(d);
-	return rmdir(dir) == 0 && ok;
+	return ok;
+}
+
+/* tree_count of the folder at a resolved path, -1 when it will not open */
+static int tree_count_at(const char *abs, int cap, int *files, int *folders)
+{
+	const char *rel;
+	int root = card_at(abs, &rel), dir, n;
+
+	if (root < 0) return -1;
+	dir = at_dir(root, rel, false);
+	close(root);
+	if (dir < 0) return -1;
+	n = tree_count(dir, 0, cap, files, folders);
+	close(dir);
+	return n;
+}
+
+/* The folder at a resolved path with everything in it, deleted */
+static bool tree_delete_at(const char *abs)
+{
+	const char *rel;
+	int root = card_at(abs, &rel), dir;
+	bool ok;
+
+	if (root < 0) return false;
+	if ((dir = at_dir(root, rel, false)) < 0) {
+		close(root);
+		return false;
+	}
+	ok = tree_empty(dir, 0);
+	close(dir);
+	ok = at_unlink(root, rel, AT_REMOVEDIR) == 0 && ok;
+	close(root);
+	return ok;
 }
 
 /* The name a listing shows for a path, or "" for a root. */
@@ -816,6 +1084,10 @@ static void route_list(httpd_req *r)
 	char  console[XFER_NAME_MAX + 1];
 	const char *sub = "", *roms = roms_root();
 	bool  games;
+	/* In the second card's place, where a name may be a link (xfer.h): a
+	 * link is not listed. Its games folder holds its consoles' folders,
+	 * by the card's own names (hare_set_card2's system). */
+	bool  card2, card2_games;
 
 	httpd_query(r, "p", raw, sizeof raw);
 	if (raw[0] && !xfer_decode(raw, req, sizeof req)) {
@@ -841,13 +1113,27 @@ static void route_list(httpd_req *r)
 		for (i = 0; i < xfer_root_count(); i++) {
 			const xfer_root *rt = xfer_root_at(i);
 
+			/* The second card while cardslot has said nothing: no place */
+			if (rt->card2 && xfer_card2_state() == XFER_CARD2_NONE) continue;
 			if (!first) JLIT(&j, ",");
 			first = false;
 			JLIT(&j, "{\"name\":");
 			hj_str(&j, rt->label);
 			JLIT(&j, ",\"path\":");
 			hj_str(&j, rt->name);
-			JLIT(&j, ",\"dir\":true,\"size\":0}");
+			JLIT(&j, ",\"dir\":true,\"size\":0");
+			/* The second card's place, and while it is not in, why */
+			if (rt->card2) {
+				JLIT(&j, ",\"card2\":true");
+				if (xfer_card2_state() != XFER_CARD2_IN) {
+					char why[160];
+
+					card2_why(why, sizeof why);
+					JLIT(&j, ",\"out\":true,\"why\":");
+					hj_str(&j, why);
+				}
+			}
+			JLIT(&j, "}");
 		}
 		JLIT(&j, "]}");
 		if (j.bad) httpd_reply_status(r, 500, j.over ? T(S_HARE_LISTING_OVER)
@@ -861,9 +1147,30 @@ static void route_list(httpd_req *r)
 		httpd_reply_status(r, 403, T(S_HARE_CANNOT_LOOK));
 		return;
 	}
-	d = opendir(abs);
-	if (!d) { httpd_reply_status(r, 404, T(S_HARE_NO_FOLDER)); return; }
+	/* The folder opened from its root with no link followed, and each name
+	 * looked at in it (src/pathat.h). One that will not open says why in
+	 * the words the page shows: not there; a link, nowhere to look; else
+	 * (a damaged card's folder gives EIO) the card would not show it. */
+	{
+		const char *rel;
+		int root = card_at(abs, &rel), fd = root < 0 ? -1 : at_dir(root, rel, false), err = errno;
+
+		if (root >= 0) close(root);
+		d = fd < 0 ? NULL : fdopendir(fd);
+		if (!d && fd >= 0) {
+			err = errno;
+			close(fd);
+		}
+		if (!d) {
+			if (err == ENOENT || err == ENOTDIR) httpd_reply_status(r, 404, T(S_HARE_NO_FOLDER));
+			else if (err == ELOOP || err == EPERM) httpd_reply_status(r, 403, T(S_HARE_CANNOT_LOOK));
+			else httpd_reply_status(r, 500, T(S_HARE_COULD_NOT_LOOK));
+			return;
+		}
+	}
 	systems = !strcmp(req, "roms") || !strcmp(req, "states");
+	card2 = !strncmp(req, "card2", 5) && (!req[5] || req[5] == '/');
+	card2_games = card2 && !strcmp(abs, xfer_card2_games());
 	games = roms && games_at(req, console, sizeof console, &sub);
 
 	j = (hj){ .max = JSON_MAX };
@@ -883,7 +1190,21 @@ static void route_list(httpd_req *r)
 		if (n > 5 && !strcmp(e->d_name + n - 5, ".part")) continue;
 		if (snprintf(full, sizeof full, "%s/%s", abs, e->d_name) >= (int)sizeof full)
 			continue;
-		if (stat(full, &st) != 0) continue;
+		/* On the second card a link is not listed; elsewhere a name is
+		 * described as it always was */
+		if (card2 && e->d_type == DT_LNK) continue;
+		if (fstatat(dirfd(d), e->d_name, &st, card2 ? AT_SYMLINK_NOFOLLOW : 0) == 0) {
+			if (card2 && S_ISLNK(st.st_mode)) continue;
+		} else {
+			/* Gone since the folder was read: not listed. One the card
+			 * will not describe (a damaged exFAT folder gives EIO) is
+			 * listed as the folder names it, a folder unless it says a
+			 * file, so the rest of the listing comes and opening it says
+			 * why; never the whole listing refused for it. */
+			if (errno == ENOENT || (card2 && e->d_type == DT_LNK)) continue;
+			memset(&st, 0, sizeof st);
+			st.st_mode = e->d_type == DT_REG ? S_IFREG : S_IFDIR;
+		}
 
 		{
 			char child[XFER_PATH_MAX];
@@ -939,6 +1260,26 @@ static void route_list(httpd_req *r)
 				}
 				/* A console's own folder: the page offers no move, rename
 				 * or delete of it (the routes refuse them all the same) */
+				if (xfer_console(full)) JLIT(&j, ",\"console\":true");
+			}
+			/* And on the second card, a system's folder by the card's own
+			 * name ("psx"): its art and color, the system's name for the
+			 * page to say under it, and its console's protection */
+			if (S_ISDIR(st.st_mode) && card2_games && e->d_name[0] != '.') {
+				const char *sname = NULL, *icon = NULL;
+				unsigned c = 0xFFFFFFFFu;
+
+				if (g_card2_system && g_card2_system(e->d_name, &sname, &icon, &c)) {
+					if (c <= 0xFFFFFF) jfmt(&j, ",\"color\":\"%06X\"", c);
+					if (icon && icon_key_ok(icon, strlen(icon))) {
+						JLIT(&j, ",\"icon\":");
+						hj_str(&j, icon);
+					}
+					if (sname && sname[0]) {
+						JLIT(&j, ",\"system\":");
+						hj_str(&j, sname);
+					}
+				}
 				if (xfer_console(full)) JLIT(&j, ",\"console\":true");
 			}
 			/* And an album's or a book's, for a folder in Music or
@@ -1016,15 +1357,42 @@ static bool trailer_off(const char *part)
 {
 	char end[TRAILER_LEN];
 	struct stat st;
+	const char *leaf;
 	bool ok;
-	int fd = open(part, O_RDWR | O_CLOEXEC);
+	int dir = parent_of(part, &leaf), fd;
 
+	if (dir < 0) return false;
+	/* By its name in its folder, a plain file and no link (at_open) */
+	fd = at_open(dir, leaf, O_RDWR, 0);
+	close(dir);
 	if (fd < 0) return false;
 	ok = fstat(fd, &st) == 0 && st.st_size >= (off_t)TRAILER_LEN &&
 	     pread(fd, end, sizeof end, st.st_size - (off_t)TRAILER_LEN) == (ssize_t)sizeof end &&
 	     !memcmp(end, TRAILER, sizeof end) &&
 	     ftruncate(fd, st.st_size - (off_t)TRAILER_LEN) == 0;
 	if (close(fd) != 0) ok = false;
+	return ok;
+}
+
+/* A part-file as a request's sink (httpd_want_body_in), opened in its folder
+ * as at_open opens a file: a new one (`at` < 0) with O_EXCL once whatever a
+ * transfer that died left under its name is deleted by that name; one that
+ * goes on as it is, from byte `at`. False when it cannot be: a link, a FIFO
+ * or a device under its name, or a link on the way to it. */
+static bool sink_into(httpd_req *r, const char *part, long long at)
+{
+	const char *leaf;
+	int dir = parent_of(part, &leaf), fd;
+	bool ok;
+
+	if (dir < 0) return false;
+	if (at < 0 && unlinkat(dir, leaf, 0) != 0 && errno != ENOENT) {
+		close(dir);
+		return false;
+	}
+	fd = at_open(dir, leaf, O_WRONLY | O_CREAT | (at < 0 ? O_EXCL : 0), 0666);
+	ok = fd >= 0 && httpd_want_body_in(r, dir, leaf, fd, at);
+	close(dir);
 	return ok;
 }
 
@@ -1042,14 +1410,15 @@ static bool room_for(const char *path, long long want)
 	return (double)vfs.f_bavail * (double)vfs.f_frsize >= (double)want + (double)HARE_RESERVE;
 }
 
-/* The card's free and whole size, as the page adds a batch up against */
-static bool card_space(long long *free, long long *total)
+/* A card's free and whole size, as the page adds a batch up against: the
+ * card root `rt` is on (ROMs's, the system card; the second card's own) */
+static bool space_of(const xfer_root *rt, long long *free, long long *total)
 {
 	struct statvfs vfs;
-	const xfer_root *rt = xfer_root_at(0);
 
-	if (g_space) return g_space(free, total);
-	if (!rt || statvfs(rt->path, &vfs) != 0) return false;
+	if (!rt) return false;
+	if (g_space) return g_space(rt->name, free, total);
+	if (statvfs(rt->path, &vfs) != 0) return false;
 	*free = (long long)vfs.f_bavail * (long long)vfs.f_frsize;
 	*total = (long long)vfs.f_blocks * (long long)vfs.f_frsize;
 	return true;
@@ -1274,7 +1643,8 @@ static void parts_settle(void)
 	for (i = 0; i < g_nparts; i++) {
 		struct stat st;
 
-		if (lstat(g_parts[i], &st) != 0 && (errno == ENOENT || errno == ENOTDIR)) {
+		if (!card2_part_away(g_parts[i]) && card_lstat(g_parts[i], &st) != 0 &&
+		    (errno == ENOENT || errno == ENOTDIR)) {
 			free(g_parts[i]);
 			continue;
 		}
@@ -1400,7 +1770,7 @@ static void kept_forget(kept_up *k)
 	char part[XFER_PATH_MAX];
 
 	kept_unwrite(k);
-	if (!k->done && part_of(k->abs, part, sizeof part)) remove(part);
+	if (!k->done && part_of(k->abs, part, sizeof part)) part_drop(part);
 	memset(k, 0, sizeof *k);
 	g_parts_unsure = true;          /* its line comes off (parts_settle) */
 }
@@ -1437,7 +1807,8 @@ static long long kept_have(const kept_up *k)
 
 	if (k->done) return k->size;
 	if (k->writer) have = k->from + httpd_body_got(k->writer);
-	else if (part_of(k->abs, part, sizeof part) && stat(part, &st) == 0) have = (long long)st.st_size;
+	else if (part_of(k->abs, part, sizeof part) && card_lstat(part, &st) == 0 && S_ISREG(st.st_mode))
+		have = (long long)st.st_size;
 	return have < k->size ? have : k->size;
 }
 
@@ -1489,6 +1860,116 @@ void hare_drop_paused(void)
 
 	for (i = 0; i < KEPT_MAX; i++)
 		if (g_kept[i].used && !g_kept[i].done) kept_forget(&g_kept[i]);
+}
+
+/* ---- the second card -----------------------------------------------------
+ *
+ * On a handheld with a second card slot (hare_set_card2) the card is a place
+ * of its own after ROMs (xfer_set_card2): listed while cardslot has a state
+ * to read, holding files only while the card is mounted. The server follows
+ * cardslot's state file by its changes, never by reading it again and
+ * again, through the launcher's one follower (src/card2lib.h's card2_follow,
+ * in hare_poll as in the shelf's loop): whichever calls it first takes the
+ * news, and card2_gen tells the other that the state moved. When the card
+ * goes - pulled out, or let go of before Eject or Flash Drive takes it
+ * (card2_on_let_go) - nothing new goes to it or comes from it, and every
+ * file the page has open on it is closed: an upload that says which file it
+ * is pauses with its part kept on the card, to go on with when the card is
+ * back; any other upload's part goes; a download is cut. */
+
+/* The follower's count of state changes the place last took (card2_gen) */
+static unsigned g_card2_gen;
+
+/* What the place says while the card is not in: its slot by name */
+static void card2_why(char *out, size_t n)
+{
+	snprintf(out, n, T(S_HARE_CARD2_OUT), g_card2_slot);
+}
+
+/* A folder directly in the card's games folder that is a system's, as
+ * xfer_set_card2 asks */
+static bool card2_known(const char *folder)
+{
+	return g_card2_system(folder, NULL, NULL, NULL);
+}
+
+/* One request into the second card, ended now that it is not in (httpd_each) */
+static void card2_end(httpd_req *r, void *ctx)
+{
+	char raw[XFER_PATH_MAX], dec[XFER_PATH_MAX];
+	int tag = httpd_tag(r);
+	kept_up *k;
+
+	(void)ctx;
+	if (!xfer_card2_out(httpd_query(r, "p", raw, sizeof raw))) return;
+	if (tag == TAG_RECEIVING && (k = kept_writing(r))) {
+		kept_unwrite(k);
+		note(T(S_HARE_PAUSED), base_of(k->abs));
+		return;
+	}
+	if (tag == TAG_RECEIVING) {
+		if (g_uploads > 0) g_uploads--;
+		g_parts_unsure = true;           /* its part goes with it (httpd_drop) */
+		if (xfer_decode(raw, dec, sizeof dec)) note(T(S_HARE_FAILED), base_of(dec));
+	}
+	if (tag == TAG_SENDING && g_sends > 0) g_sends--;
+	httpd_drop(r);
+}
+
+/* cardslot's state, into the place's: in with its games folder while it is
+ * mounted, out otherwise, and no place while there is no state to read.
+ * Going out, what the page has open on the card is closed (card2_end). */
+static void card2_place_follow(void)
+{
+	const card2_state *st = card2_now();
+	char games[XFER_PATH_MAX];
+	bool was_in = xfer_card2_state() == XFER_CARD2_IN;
+
+	if (!g_card2_slot[0]) return;
+	g_card2_gen = card2_gen();
+	if (st->state == CARD2_NONE) xfer_card2_set(XFER_CARD2_NONE, NULL);
+	else if (st->state == CARD2_MOUNTED && card2_games_root(card2_mount_path(), games, sizeof games))
+		xfer_card2_set(XFER_CARD2_IN, games);
+	else xfer_card2_set(XFER_CARD2_OUT, NULL);
+	if (was_in && xfer_card2_state() == XFER_CARD2_OUT) httpd_each(card2_end, NULL);
+}
+
+/* Eject or Flash Drive takes the card next (card2_let_go): out now, before
+ * cardslot says so, and its files closed */
+static void card2_let_go_portal(void)
+{
+	if (xfer_card2_state() != XFER_CARD2_IN) return;
+	xfer_card2_set(XFER_CARD2_OUT, NULL);
+	httpd_each(card2_end, NULL);
+}
+
+/* A part-file's line on the second card while the card is not in: left on
+ * the list, for an open with the card back to take, rather than taken for
+ * a part that is gone */
+static bool card2_part_away(const char *path)
+{
+	const char *mount = card2_mount_path();
+	size_t n = strlen(mount);
+
+	return g_card2_slot[0] && xfer_card2_state() != XFER_CARD2_IN &&
+	       !strncmp(path, mount, n) && path[n] == '/';
+}
+
+/* A request into the second card's place while it is out: why, whatever the
+ * route. The routes' own xfer_resolve refuses it all the same. */
+static bool card2_refused(httpd_req *r, bool done)
+{
+	char raw[XFER_PATH_MAX], why[160];
+
+	if (!xfer_card2_out(httpd_query(r, "p", raw, sizeof raw)) &&
+	    !(!strcmp(httpd_path(r), "/api/move") && xfer_card2_out(httpd_query(r, "to", raw, sizeof raw))))
+		return false;
+	if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+	card2_why(why, sizeof why);
+	/* 410, which no other answer here is: not 409, which an upload hears
+	 * as "go on from another byte" and a new folder as "already there" */
+	httpd_reply_status(r, 410, why);
+	return true;
 }
 
 /* The newest paused part: its bytes here, and its whole size, for the
@@ -1576,7 +2057,7 @@ static void media_dir(const char *abs)
 	snprintf(dir, sizeof dir, "%s", abs);
 	if ((sl = strrchr(dir, '/'))) {
 		*sl = '\0';
-		if (!strcmp(base_of(dir), ".media")) mkdir(dir, 0777);
+		if (!strcmp(base_of(dir), ".media")) card_mkdir(dir);
 	}
 }
 
@@ -1645,7 +2126,7 @@ static void put_kept(httpd_req *r, const char *abs, long trail, long long size, 
 	media_dir(abs);
 	/* On the list before the part is made (parts_note); one that goes on is
 	 * on it already */
-	if (!parts_note(part) || !httpd_want_body_at(r, part, from)) {
+	if (!parts_note(part) || !sink_into(r, part, from)) {
 		httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 		return;
@@ -1679,13 +2160,13 @@ static void put_kept_done(httpd_req *r, kept_up *k, long trail)
 	k->writer = NULL;
 	k->last = kept_now();
 	if (!part_of(k->abs, part, sizeof part) || (trail && !trailer_off(part)) ||
-	    stat(part, &st) != 0 || (long long)st.st_size != k->size) {
+	    card_lstat(part, &st) != 0 || !S_ISREG(st.st_mode) || (long long)st.st_size != k->size) {
 		note(T(S_HARE_FAILED), base_of(k->abs));
 		kept_forget(k);
 		httpd_reply_status(r, 400, T(S_HARE_NOT_AS_SENT));
 		return;
 	}
-	if (rename(part, k->abs) != 0) {
+	if (part_place(part, k->abs) != 0) {
 		note(T(S_HARE_FAILED), base_of(k->abs));
 		kept_forget(k);
 		httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
@@ -1720,7 +2201,7 @@ static void route_upload(httpd_req *r, bool del)
 	k = kept_find(abs);
 	if (k && (k->size != size || k->mod != mod)) k = NULL;     /* another file's */
 	/* In place, unless it is not there as it was placed any more */
-	if (k && k->done && !(stat(abs, &st) == 0 && S_ISREG(st.st_mode) && (long long)st.st_size == size)) {
+	if (k && k->done && !(card_lstat(abs, &st) == 0 && S_ISREG(st.st_mode) && (long long)st.st_size == size)) {
 		kept_forget(k);
 		k = NULL;
 	}
@@ -1946,6 +2427,10 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	 * here, past the session, so guessing at the PIN never does. */
 	if (!done) g_last_req = now_ms32();
 
+	/* The second card's place while the card is not in: why, whatever was
+	 * asked of it */
+	if (card2_refused(r, done)) return;
+
 	if (!strcmp(path, "/api/list")) {
 		if (!done) { httpd_want_body(r, HTTPD_BODY_NONE, NULL); }
 		if (done || httpd_content_len(r) == 0) route_list(r);
@@ -1977,21 +2462,43 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	 * (free, whole, and what it keeps whatever is sent), and whether the
 	 * handheld is closing File Transfer after the files on their way. */
 	if (!strcmp(path, "/api/state") && !strcmp(m, "GET")) {
-		long long free = -1, total = -1, kept = 0;
-		char json[256];
-		int n, i;
+		long long room = -1, whole = -1, kept = 0;
+		hj j = { .max = 1024 };
+		int i;
 
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
-		card_space(&free, &total);
+		space_of(xfer_root_at(0), &room, &whole);
 		/* The parts kept to go on with: on the card, so counted in free */
 		for (i = 0; i < KEPT_MAX; i++)
 			if (g_kept[i].used && !g_kept[i].done) kept += kept_have(&g_kept[i]);
-		n = snprintf(json, sizeof json,
-		             "{\"closing\":%s,\"free\":%lld,\"total\":%lld,\"reserve\":%lld,\"uploads\":%d,"
-		             "\"paused\":%d,\"kept\":%lld}",
-		             g_closing ? "true" : "false", free, total, (long long)HARE_RESERVE, g_uploads,
-		             hare_paused(), kept);
-		httpd_reply(r, 200, "application/json", json, (size_t)n, NULL);
+		jfmt(&j, "{\"closing\":%s,\"free\":%lld,\"total\":%lld,\"reserve\":%lld,\"uploads\":%d,"
+		     "\"paused\":%d,\"kept\":%lld",
+		     g_closing ? "true" : "false", room, whole, (long long)HARE_RESERVE, g_uploads,
+		     hare_paused(), kept);
+		/* The second card's room beside the system card's, while it is a
+		 * place: its own free and whole size while it is in; while it is
+		 * out, none, and why */
+		if (xfer_card2_state() != XFER_CARD2_NONE) {
+			long long room2 = -1, whole2 = -1;
+			bool in = xfer_card2_state() == XFER_CARD2_IN;
+
+			for (i = 0; in && i < xfer_root_count(); i++)
+				if (xfer_root_at(i)->card2) space_of(xfer_root_at(i), &room2, &whole2);
+			jfmt(&j, ",\"card2\":{\"in\":%s,\"free\":%lld,\"total\":%lld",
+			     in ? "true" : "false", room2, whole2);
+			if (!in) {
+				char why[160];
+
+				card2_why(why, sizeof why);
+				JLIT(&j, ",\"why\":");
+				hj_str(&j, why);
+			}
+			JLIT(&j, "}");
+		}
+		JLIT(&j, "}");
+		if (j.bad) httpd_reply_status(r, 500, T(S_HARE_NO_MEMORY));
+		else httpd_reply(r, 200, "application/json", j.p, j.used, NULL);
+		free(j.p);
 		return;
 	}
 
@@ -2051,7 +2558,11 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			}
 			/* Not on the list of part-files (PARTS_LIST): the hook's folder
 			 * is outside every root, and goes whole without it */
-			httpd_want_body(r, HTTPD_BODY_FILE, part);
+			if (!sink_into(r, part, -1)) {
+				httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+				httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
+				return;
+			}
 			g_uploads++;
 			snprintf(g_file, sizeof g_file, "%s", name);
 			note(T(S_HARE_RECEIVING), name);
@@ -2067,13 +2578,13 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			return;
 		}
 		if ((trail = trailer_of(r)) < 0 || (trail && !trailer_off(part))) {
-			remove(part);
+			part_drop(part);
 			httpd_reply_status(r, 400, T(S_HARE_NOT_AS_SENT));
 			note(T(S_HARE_FAILED), name);
 			return;
 		}
-		if (rename(part, dest) != 0) {
-			remove(part);
+		if (part_place(part, dest) != 0) {
+			part_drop(part);
 			httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 			note(T(S_HARE_FAILED), name);
 			return;
@@ -2289,7 +2800,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			char thumb[4];
 
 			if (httpd_query(r, "thumb", thumb, sizeof thumb)[0]) {
-				httpd_reply_file(r, abs, mime_for(abs), NULL);
+				httpd_reply_fd(r, card_read(r, abs), mime_for(abs), NULL);
 				return;
 			}
 		}
@@ -2298,7 +2809,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			return;
 		}
 		/* Only once the file is really going out: a 404 said "sending" too. */
-		if (httpd_reply_file(r, abs, mime_for(abs), extra[0] ? extra : NULL)) {
+		if (httpd_reply_fd(r, card_read(r, abs), mime_for(abs), extra[0] ? extra : NULL)) {
 			note(T(S_HARE_SENDING), base_of(abs));
 			httpd_set_tag(r, TAG_SENDING);
 			g_sends++;
@@ -2384,13 +2895,13 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 				httpd_reply_status(r, 400, T(S_HARE_LONG_NAME));
 				return;
 			}
-			/* On the list before its first byte (parts_note) */
-			if (!parts_note(part)) {
+			/* On the list before its first byte (parts_note), and made in
+			 * its folder from the root with no link followed (sink_into) */
+			if (!parts_note(part) || !sink_into(r, part, -1)) {
 				httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 				httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 				return;
 			}
-			httpd_want_body(r, HTTPD_BODY_FILE, part);
 			g_uploads++;
 			snprintf(g_file, sizeof g_file, "%s", base_of(abs));
 			note(T(S_HARE_RECEIVING), base_of(abs));
@@ -2416,13 +2927,13 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			 * and cut, or the whole part-file goes and the file of this name
 			 * stays as it was */
 			if (trail < 0 || (trail && !trailer_off(part))) {
-				remove(part);
+				part_drop(part);
 				httpd_reply_status(r, 400, T(S_HARE_NOT_AS_SENT));
 				note(T(S_HARE_FAILED), base_of(abs));
 				return;
 			}
-			if (rename(part, abs) != 0) {
-				remove(part);
+			if (part_place(part, abs) != 0) {
+				part_drop(part);
 				httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 				note(T(S_HARE_FAILED), base_of(abs));
 				return;
@@ -2455,7 +2966,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			const char *why = NULL;
 			struct stat st;
 
-			if (stat(abs, &st) == 0 && S_ISDIR(st.st_mode) &&
+			if (card_lstat(abs, &st) == 0 && S_ISDIR(st.st_mode) &&
 			    xfer_delete_rule(abs, &why) == XFER_DEL_NO) {
 				httpd_reply_status(r, 403, why && why[0] ? why : T(S_HARE_CANNOT_RENAME));
 				return;
@@ -2489,7 +3000,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		 * in here, and the launcher told after, as for Tidy names */
 		music = tidy_root(abs) != NULL;
 		if (music && g_before_delete) g_before_delete(abs);
-		if (rename(abs, dst) != 0) {
+		if (card_rename(abs, dst) != 0) {
 			httpd_reply_status(r, 500, strerror(errno));
 			return;
 		}
@@ -2516,7 +3027,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			httpd_reply_status(r, 403, T(S_HARE_CANNOT_WRITE));
 			return;
 		}
-		if (stat(abs, &st) != 0 || !S_ISDIR(st.st_mode)) {
+		if (card_lstat(abs, &st) != 0 || !S_ISDIR(st.st_mode)) {
 			httpd_reply_status(r, 404, T(S_HARE_NOT_FOLDER));
 			return;
 		}
@@ -2540,7 +3051,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 					continue;
 				}
 				/* Its parts listed where they are going first (parts_follow) */
-				if (parts_follow(from, to) && rename(from, to) == 0) renamed++; else skipped++;
+				if (parts_follow(from, to) && card_rename(from, to) == 0) renamed++; else skipped++;
 			}
 			snprintf(from, sizeof from, "%s", abs);
 			for (i = 0; i < n; i++) {
@@ -2550,7 +3061,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 					skipped++;
 					continue;
 				}
-				if (parts_follow(from, to) && rename(from, to) == 0) {
+				if (parts_follow(from, to) && card_rename(from, to) == 0) {
 					renamed++;
 					note_write(from);
 					snprintf(abs, sizeof abs, "%s", to);
@@ -2598,7 +3109,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			httpd_reply_status(r, 403, T(S_HARE_CANNOT_WRITE));
 			return;
 		}
-		if (stat(abs, &st) != 0) { httpd_reply_status(r, 404, T(S_HARE_NOT_THERE)); return; }
+		if (card_lstat(abs, &st) != 0) { httpd_reply_status(r, 404, T(S_HARE_NOT_THERE)); return; }
 		/* A folder goes as xfer_delete_rule says, and only with everything
 		 * in it when the page asked for that by name (all=1), having shown
 		 * what is inside first - see /api/count. It was rmdir alone once:
@@ -2613,7 +3124,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 			httpd_query(r, "all", all, sizeof all);
 			if (rule == XFER_DEL_NO) { httpd_reply_status(r, 403, why); return; }
-			if (rmdir(abs) != 0) {
+			if (card_unlink(abs, AT_REMOVEDIR) != 0) {
 				int files = 0, folders = 0, n;
 
 				if (rule != XFER_DEL_ALL) { httpd_reply_status(r, 409, why); return; }
@@ -2621,19 +3132,19 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 					httpd_reply_status(r, 409, T(S_HARE_NOT_EMPTY));
 					return;
 				}
-				n = tree_count(abs, 0, HARE_DELETE_MAX, &files, &folders);
-				if (n > HARE_DELETE_MAX) {
+				n = tree_count_at(abs, HARE_DELETE_MAX, &files, &folders);
+				if (n < 0 || n > HARE_DELETE_MAX) {
 					httpd_reply_status(r, 413, T(S_HARE_TOO_MUCH));
 					return;
 				}
 				if (g_before_delete) g_before_delete(abs);
-				if (!tree_delete(abs, 0)) {
+				if (!tree_delete_at(abs)) {
 					httpd_reply_status(r, 500, T(S_HARE_PARTLY_DELETED));
 					note_write(abs);
 					return;
 				}
 			}
-		} else if (remove(abs) != 0) {
+		} else if (card_unlink(abs, 0) != 0) {
 			httpd_reply_status(r, 500, strerror(errno));
 			return;
 		}
@@ -2659,7 +3170,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			httpd_reply_status(r, 403, T(S_HARE_CANNOT_LOOK));
 			return;
 		}
-		if (stat(abs, &st) != 0 || !S_ISDIR(st.st_mode)) {
+		if (card_lstat(abs, &st) != 0 || !S_ISDIR(st.st_mode)) {
 			httpd_reply_status(r, 404, T(S_HARE_NOT_FOLDER));
 			return;
 		}
@@ -2668,7 +3179,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		case XFER_DEL_EMPTY: rule = "empty"; break;
 		default:             rule = "no";    break;
 		}
-		n = tree_count(abs, 0, HARE_DELETE_MAX, &files, &folders);
+		n = tree_count_at(abs, HARE_DELETE_MAX, &files, &folders);
 		j.max = 512;
 		jfmt(&j, "{\"files\":%d,\"folders\":%d,\"too_many\":%s,\"rule\":\"%s\",\"why\":",
 		     files, folders, n > HARE_DELETE_MAX ? "true" : "false", rule);
@@ -2714,7 +3225,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			httpd_reply_status(r, 400, T(S_HARE_CANNOT_MOVE));
 			return;
 		}
-		if (lstat(abs, &st) != 0) { httpd_reply_status(r, 404, strerror(errno)); return; }
+		if (card_lstat(abs, &st) != 0) { httpd_reply_status(r, 404, strerror(errno)); return; }
 		/* A folder only when a delete would take it whole: a console's own
 		 * folder under ROMs, or one in BIOS or Saves, stays where the shelf
 		 * and the cores look for it (xfer_delete_rule) */
@@ -2726,7 +3237,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 				return;
 			}
 		}
-		if (stat(dir, &ds) != 0 || !S_ISDIR(ds.st_mode)) {
+		if (card_lstat(dir, &ds) != 0 || !S_ISDIR(ds.st_mode)) {
 			httpd_reply_status(r, 400, T(S_HARE_CANNOT_MOVE));
 			return;
 		}
@@ -2771,7 +3282,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 				snprintf(from[n], XFER_PATH_MAX, "%s/%s", parent, sn.name[k]);
 				for (i = 0; i < n; i++)
 					if (!strcmp(from[i], from[n])) dup = true;
-				if (dup || lstat(from[n], &ts) != 0 || !S_ISREG(ts.st_mode)) continue;
+				if (dup || card_lstat(from[n], &ts) != 0 || !S_ISREG(ts.st_mode)) continue;
 				if (snprintf(into[n], XFER_PATH_MAX, "%s/%s", dir, sn.name[k]) >= XFER_PATH_MAX) {
 					httpd_reply_status(r, 400, T(S_HARE_LONG_NAME));
 					return;
@@ -2783,7 +3294,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		for (i = 0; i < n; i++) {
 			struct stat ts;
 
-			if (lstat(into[i], &ts) == 0) {
+			if (card_lstat(into[i], &ts) == 0) {
 				snprintf(msg, sizeof msg, T(S_HARE_MOVE_EXISTS), base_of(into[i]), base_of(dir));
 				httpd_reply_status(r, 409, msg);
 				return;
@@ -2800,12 +3311,12 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		music = tidy_root(abs) != NULL;
 		if (music && g_before_delete) g_before_delete(abs);
 		for (moved = 0; moved < n; moved++)
-			if (rename(from[moved], into[moved]) != 0) break;
+			if (card_rename(from[moved], into[moved]) != 0) break;
 		if (moved < n) {
 			int err = errno;
 
 			/* Back where they were, what went, so a game is never split */
-			while (moved-- > 0) rename(into[moved], from[moved]);
+			while (moved-- > 0) card_rename(into[moved], from[moved]);
 			httpd_reply_status(r, err == EXDEV ? 400 : 500,
 			                   err == EXDEV ? T(S_HARE_CANNOT_MOVE) : strerror(err));
 			return;
@@ -2833,7 +3344,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			httpd_reply_status(r, 400, T(S_HARE_BAD_NAME));
 			return;
 		}
-		if (mkdir(abs, 0777) != 0) {
+		if (card_mkdir(abs) != 0) {
 			httpd_reply_status(r, 409, strerror(errno));
 			return;
 		}
@@ -2865,7 +3376,7 @@ static bool parts_list_kept(void)
 		struct stat st;
 
 		if (!g_kept[i].used || g_kept[i].done || !part_of(g_kept[i].abs, part, sizeof part) ||
-		    parts_find(part) >= 0 || lstat(part, &st) != 0)
+		    parts_find(part) >= 0 || card_lstat(part, &st) != 0)
 			continue;
 		if (!parts_keep(part)) g_parts_whole = false;
 		changed = true;
@@ -2884,10 +3395,10 @@ static void walk_part(const char *path)
 {
 	struct stat st;
 
-	if (lstat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_mtime >= g_walk.since ||
+	if (card_lstat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_mtime >= g_walk.since ||
 	    kept_part(path) || parts_find(path) >= 0)
 		return;
-	if (remove(path) == 0) g_walk.removed++;
+	if (part_drop(path) == 0) g_walk.removed++;
 	else if (errno != ENOENT && !parts_keep(path)) g_parts_whole = false;
 }
 
@@ -2953,8 +3464,12 @@ static void walk_step(void)
 		size_t n;
 
 		if (g_walk.depth == 0) {
+			const xfer_root *rt;
+
 			if (g_walk.root >= xfer_root_count()) { walk_done(); return; }
-			walk_enter(xfer_root_at(g_walk.root++)->path);
+			rt = xfer_root_at(g_walk.root++);
+			/* Not the second card's mount while the card is not in it */
+			if (!rt->card2 || xfer_card2_state() == XFER_CARD2_IN) walk_enter(rt->path);
 			continue;
 		}
 		if (!(e = readdir(g_walk.dir[g_walk.depth - 1]))) {
@@ -3012,11 +3527,17 @@ static bool parts_open(const char *shared_dir)
 		 * rest is not this file's to remove: off the list, and left. */
 		if (line[len - 1] != '\n' || strlen(line) != (size_t)len) { changed = true; continue; }
 		line[--len] = '\0';
+		/* One on the second card while it is out: kept for an open with
+		 * the card in */
+		if (len > 5 && !strcmp(line + len - 5, ".part") && card2_part_away(line)) {
+			if (!parts_keep(line)) g_parts_whole = false;
+			continue;
+		}
 		if (len <= 5 || strcmp(line + len - 5, ".part") || !xfer_inside(line)) {
 			changed = true;
 			continue;
 		}
-		if (lstat(line, &st) != 0) {
+		if (card_lstat(line, &st) != 0) {
 			/* Gone; or the card would not say, and it stays listed */
 			if (errno == ENOENT || errno == ENOTDIR) changed = true;
 			else if (!parts_keep(line)) g_parts_whole = false;
@@ -3025,7 +3546,7 @@ static bool parts_open(const char *shared_dir)
 		if (!S_ISREG(st.st_mode)) { changed = true; continue; }
 		/* One the page may go on with stays, and so does one that would not
 		 * go, for the next open; the rest go */
-		if (kept_part(line) || (remove(line) != 0 && errno != ENOENT)) {
+		if (kept_part(line) || (part_drop(line) != 0 && errno != ENOENT)) {
 			if (!parts_keep(line)) g_parts_whole = false;
 			continue;
 		}
@@ -3066,7 +3587,17 @@ bool hare_start(const char *roms_dir, const char *card_dir,
 	static const int ports[] = { HARE_PORTS };
 	int i;
 
+	/* The second card's place, where the handheld has a slot for one
+	 * (hare_set_card2): the state as the launcher's follower has it now
+	 * (read by it the first time), and its changes after */
+	xfer_set_card2(g_card2_slot[0] ? card2_mount_path() : NULL,
+	               g_card2_system ? card2_known : NULL);
 	xfer_init(roms_dir, card_dir, shared_dir);
+	if (g_card2_slot[0]) {
+		card2_follow();
+		card2_place_follow();
+		card2_on_let_go(card2_let_go_portal);
+	}
 	snprintf(g_web, sizeof g_web, "%s", web_dir);
 	if (!make_pin()) return false;
 	g_ntoken = 0;
@@ -3089,10 +3620,12 @@ bool hare_start(const char *roms_dir, const char *card_dir,
 	 * the roots themselves, and the card's top level is not a root. v1.0
 	 * shipped no Music/, and updating only ZyperOS/ does not bring one. The
 	 * shared folder holds the states' root and the list of part-files. EEXIST
-	 * is the usual answer and is ignored with the rest. */
+	 * is the usual answer and is ignored with the rest. Never the second
+	 * card's: its top is its mount, cardslot's to make. */
 	kept_tick();
 	mkdir(shared_dir, 0777);
-	for (i = 0; i < xfer_root_count(); i++) mkdir(xfer_root_at(i)->path, 0777);
+	for (i = 0; i < xfer_root_count(); i++)
+		if (!xfer_root_at(i)->card2) mkdir(xfer_root_at(i)->path, 0777);
 	/* The parts a transfer that died left, by the list of them: not a walk
 	 * of the card, which held the first frame for seconds (PARTS_LIST). A
 	 * card with no list is walked by the polls after (walk_step). */
@@ -3132,6 +3665,8 @@ void hare_stop(void)
 	parts_clear();
 	g_captive[0] = '\0';   /* the next screen says again whether it is one */
 	g_cable = false;       /* and which link it is */
+	g_card2_slot[0] = '\0'; /* and whether the handheld has a second card */
+	g_card2_system = NULL;
 }
 
 const char *hare_pin(void) { return g_pin; }
@@ -3144,6 +3679,11 @@ int hare_poll(void)
 	unsigned long in = 0, out = 0;
 	int did = httpd_poll(on_request, on_end, NULL);
 
+	/* The second card in, out or let go of, as cardslot says */
+	if (g_card2_slot[0]) {
+		card2_follow();
+		if (card2_gen() != g_card2_gen) card2_place_follow();
+	}
 	kept_tick();
 	/* The lines of the parts that are gone off the list (parts_settle): once
 	 * after uploads, when none is being received, so no part on it is still

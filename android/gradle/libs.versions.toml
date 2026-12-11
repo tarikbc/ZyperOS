@@ -1,0 +1,49 @@
+[versions]
+activity-compose = "1.13.0"
+android-gradle-plugin = "9.1.0"
+compose-bom = "2026.06.00"
+core-ktx = "1.18.0"
+constraintlayout-compose = "1.1.2"
+espresso-core = "3.7.0"
+junit4 = "4.13.2"
+kotlin = "2.4.21"
+lifecycle = "2.10.0"
+localbroadcastmanager = "1.1.0"
+lottie = "6.7.1"
+material = "1.14.0"
+material3 = "1.4.0"
+material3-adaptive = "1.2.0"
+test-runner = "1.7.0"
+xz = "1.10"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "android-gradle-plugin" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
+
+[libraries]
+activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity-compose" }
+compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
+compose-ui = { group = "androidx.compose.ui", name = "ui" }
+compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
+compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+constraintlayout-compose = { group = "androidx.constraintlayout", name = "constraintlayout-compose", version.ref = "constraintlayout-compose" }
+core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core-ktx" }
+espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso-core" }
+# EtchDroid's: magnusja/libaums at d85e48c6ea24 (feature/libusb-submodule with its SCSI retry
+# buffer rewind fix), from JitPack until a release has both
+libaums-core = { group = "com.github.magnusja", name = "libaums", version = "d85e48c6ea24" }
+junit4 = { group = "junit", name = "junit", version.ref = "junit4" }
+lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+lifecycle-service = { group = "androidx.lifecycle", name = "lifecycle-service", version.ref = "lifecycle" }
+localbroadcastmanager = { group = "androidx.localbroadcastmanager", name = "localbroadcastmanager", version.ref = "localbroadcastmanager" }
+lottie-compose = { group = "com.airbnb.android", name = "lottie-compose", version.ref = "lottie" }
+material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
+material3-adaptive = { group = "androidx.compose.material3.adaptive", name = "adaptive", version.ref = "material3-adaptive" }
+test-runner = { group = "androidx.test", name = "runner", version.ref = "test-runner" }
+xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }

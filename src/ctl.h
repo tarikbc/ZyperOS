@@ -37,6 +37,10 @@
 #define CTL_DIR        "/run/zyperos"
 #define CTL_SOCK_NAME  "ctl.sock"
 #define CTL_PORT_NAME  "port"
+/* The player's MENU Button's word (src/menubutton.h: "menu", "r3", "l3",
+ * "select"), beside the socket, for Home's chord (tools/zyhome.c), which has
+ * no database: written as the launcher starts and as the player changes it */
+#define CTL_MENU_NAME  "menubutton"
 /* MENU+START's mark (tools/zyhome.c): the launcher that starts next starts
  * on the home, and continues no game */
 #define CTL_HOME_FLAG  "/tmp/zyperos_home"
@@ -109,6 +113,10 @@ void ctl_shut(int lfd, const char *dir);
 
 /* The port record: written as a port starts, read by px2-open, removed when
  * the launcher starts */
+/* The MENU Button's word in `dir`, written whole (a temporary file renamed
+ * over it); and read back, false with `out` "" for none */
+bool ctl_menu_write(const char *dir, const char *word);
+bool ctl_menu_read(const char *dir, char *out, size_t n);
 bool ctl_port_write(const char *dir, int pid, long since, const char *path);
 bool ctl_port_read(const char *dir, int *pid, long *since, char *path, size_t pn);
 void ctl_port_clear(const char *dir);

@@ -27,7 +27,14 @@
  *
  * The device's files are the configuration's, so a check or desk mode can
  * give a folder of its own (tools/usbhang-check.c, src/device/deskcable.c).
- * Pure but for those files and hwput's child. */
+ * Pure but for those files and hwput's child.
+ *
+ * With an owner (gadget_cfg.owner, linkowner.h) the same calls ask it: a
+ * request at a time, its end said when the owner's state line names its id
+ * as done (the same lines: "usb: the link to the computer is on", ...), the
+ * link as it will be read from that line, and File Transfer's fresh link a
+ * "reconnect" request its child writes once the computer has not answered
+ * (cablefresh.h). tools/usbowner-check.c holds it. */
 
 #define GADGET_RETRY_MS 5000u
 
@@ -42,6 +49,12 @@ typedef struct {
 	bool        state_tells;  /* its state is worth reading (linksteps.h) */
 	void      (*after_bind)(void);   /* a new bind's network, off the main thread */
 	unsigned  (*now_ms)(void);
+	/* The link's owner's folder (linkowner.h), on a board where one program
+	 * alone writes the controller; NULL: the launcher writes it (hwput.h).
+	 * With an owner, every bind, unbind and fresh link is a request to it,
+	 * the link is read from its state line, and nothing here writes the
+	 * gadget's UDC file or soft_connect (gadget_udc may be NULL). */
+	const char *owner;
 } gadget_cfg;
 
 void gadget_init(const gadget_cfg *c);

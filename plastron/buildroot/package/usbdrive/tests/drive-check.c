@@ -475,6 +475,20 @@ int main(void)
 		CHECK(!dst_parse_io("rchar: 1\n", &rc, &wc), "io without wchar taken");
 		CHECK(!dst_parse_io("xrchar: 1\nxwchar: 2\n", &rc, &wc), "io with other names taken");
 		CHECK(!dst_parse_io("", &rc, &wc), "empty io taken");
+		/* A partition's /sys stat, the fallback; two drives' added up,
+		 * as the page counts both when the thread cannot be read */
+		{
+			unsigned long long r2, w2;
+
+			CHECK(dst_parse_stat("    1200        0    96000      800     4000        0    81920     2100"
+			                     "        0     1300     2900\n", &rc, &wc) &&
+			      rc == 96000ull * 512 && wc == 81920ull * 512, "stat: %llu %llu", rc, wc);
+			CHECK(dst_parse_stat("10 0 2048 5 20 0 4096 9 0 14 14\n", &r2, &w2) &&
+			      rc + r2 == (96000ull + 2048) * 512 && wc + w2 == (81920ull + 4096) * 512,
+			      "two drives' stats: %llu %llu", rc + r2, wc + w2);
+			CHECK(!dst_parse_stat("1 2 3 4 5 6\n", &rc, &wc), "a stat with 6 fields taken");
+			CHECK(!dst_parse_stat("", &rc, &wc), "an empty stat taken");
+		}
 		/* /proc/meminfo's Dirty */
 		CHECK(drv_parse_dirty("MemTotal: 1000 kB\nDirty:            4160 kB\nWriteback: 0 kB\n", &kb) && kb == 4160,
 		      "dirty: %lu", kb);

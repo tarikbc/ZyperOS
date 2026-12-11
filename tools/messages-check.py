@@ -54,7 +54,7 @@ def function(name):
                 return raw[match.start():token.end()]
     raise AssertionError(f"unclosed function: {name}")
 
-# The planned source guard holds coverage of all 21 sites. The C harness below
+# The planned source guard holds coverage of all 22 sites. The C harness below
 # then executes the actual loop, with the real timer, motion and snapshots.
 sites = {
     "wifi_key": (0, 3), "ra_signin_screen": (2, 0), "ss_signin_screen": (2, 0),
@@ -65,12 +65,13 @@ sites = {
     # MENU > Scraper's page: A with no network, and A with too little room
     "scp_page": (0, 2), "album_art_screen": (1, 0),
     # A port whose brought files are gone (your PICO-8's, src/pico8.h) and a
-    # port that could not start; Splore with no network joined; a game whose
+    # port that could not start; Splore with no network joined; a second
+    # card's game that is no plain file there (src/card2lib.h), a game whose
     # own file is empty or cut short (src/gamefile.h), a zip packed with a
     # method Diatom cannot read, a disc whose firmware is missing or the wrong
     # size, and a core that would not load (src/startfail.h); launch_on is
     # launch's body, launch the game's own core around it
-    "launch_port_core": (0, 2), "splore_open": (0, 1), "launch_on": (0, 4),
+    "launch_port_core": (0, 2), "splore_open": (0, 1), "launch_on": (0, 5),
 }
 for name, counts in sites.items():
     body = function(name)

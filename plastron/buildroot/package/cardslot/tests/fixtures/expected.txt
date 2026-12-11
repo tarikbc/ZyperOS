@@ -1,0 +1,5 @@
+exfat fs=exfat kind=exFAT label=Jogos ÇÃ serial=FF5F-F49F
+fat32 fs=vfat kind=FAT32 label=GAMES serial=49F8-4915
+fat16 fs=vfat kind=FAT16 label= serial=49F9-0FF9
+ext4 fs=ext4 kind=ext4 label=ext4games serial=50b87a71-e5c8-4de1-aa4e-602205d8154c
+ext2 fs=ext4 kind=ext2 label=ext2games serial=67b23e51-be28-404e-a64b-79e3d0e9c528

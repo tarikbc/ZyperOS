@@ -31,13 +31,19 @@ endif
 # again when it changes
 USBDRIVE_FACTS = $(wildcard $(BR2_EXTERNAL_PX2_PATH)/board/$(ZYDEV_ID)/usbdrive.h)
 USBDRIVE_DEVICE_FLAGS += $(if $(USBDRIVE_FACTS),-DUSBDRIVE_FACTS='"$(USBDRIVE_FACTS)"')
-USBDRIVE_PLASTRON_INPUTS = $(USBDRIVE_FACTS)
+# cardslot's files and words (package/cardslot/src/cardslot.h), for the
+# second card as a second drive (src/second.h): the header alone, on every
+# handheld; one with no second slot has no cardslot running and no state
+# file, and its drive stays the system card's
+USBDRIVE_CARDSLOT = $(BR2_EXTERNAL_PX2_PATH)/package/cardslot/src
+USBDRIVE_PLASTRON_INPUTS = $(USBDRIVE_FACTS) $(USBDRIVE_CARDSLOT)/cardslot.h
 
 define USBDRIVE_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) -Wall -Wextra $(USBDRIVE_DEVICE_FLAGS) \
+		-I$(USBDRIVE_CARDSLOT) \
 		-o $(@D)/usbdrive $(@D)/usbdrive.c $(@D)/drive.c $(@D)/drivestat.c \
-		$(@D)/atlas.c $(@D)/cfgaside.c $(@D)/hostport.c $(@D)/$(USBDRIVE_PANEL) \
-		$(USBDRIVE_PANEL_LIBS)
+		$(@D)/atlas.c $(@D)/cfgaside.c $(@D)/hostport.c $(@D)/gbind.c $(@D)/luns.c $(@D)/second.c \
+		$(@D)/$(USBDRIVE_PANEL) $(USBDRIVE_PANEL_LIBS)
 endef
 
 define USBDRIVE_INSTALL_TARGET_CMDS

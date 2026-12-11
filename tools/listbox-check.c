@@ -9,8 +9,10 @@
  * rows of 56 from y 200 to 648; the media's box beside them as tall, square
  * at 448 on 4:3 and 600 wide on the Smart Pro (a 4:3 snap's width at 448),
  * its right edge the heading's; the names in their column with 320 units
- * on 4:3; every shape whole in the box with its foot on the box's foot, so
- * the details stand in one place; and the details inside the box. */
+ * on 4:3; on a taller canvas (the R36S Plus's 1024 x 1024) a row more for
+ * each 56 past 768, twelve, the box as tall and no wider; every shape whole
+ * in the box with its foot on the box's foot, so the details stand in one
+ * place; and the details inside the box. */
 #include <math.h>
 #include <stdio.h>
 
@@ -38,18 +40,22 @@ static SDL_Rect heading(int screen_w)
 	return (SDL_Rect){ DS_MARGIN, 132, screen_w - 2 * DS_MARGIN, 40 };
 }
 
-static void canvas(const char *name, int screen_w, int media_w, int name_room)
+static void canvas(const char *name, int screen_w, int screen_h, int rows, int media_w, int name_room)
 {
 	const SDL_Rect sys = heading(screen_w);
-	const gl_boxes b = gl_boxes_for(sys, screen_w, 768);
+	const gl_boxes b = gl_boxes_for(sys, screen_w, screen_h);
 	/* the shapes a box comes in: a PSP case, a Genesis case, a square, a
 	 * SNES box, a 4:3 snap, a 16:9 one */
 	static const float shapes[][2] = { { 58, 100 }, { 70, 100 }, { 1, 1 }, { 138, 100 }, { 640, 480 }, { 1280, 720 } };
 	int i;
 
-	printf("  %s (%d x 768):\n", name, screen_w);
-	CHECK(b.list.y == 200 && b.list.h == GL_ROWS * GL_ROW_H && GL_ROWS * GL_ROW_H == 448,
-	      "the rows from 200, 448 tall (8 of 56): from %d, %d tall", b.list.y, b.list.h);
+	printf("  %s (%d x %d):\n", name, screen_w, screen_h);
+	CHECK(GL_ROWS * GL_ROW_H == 448, "8 rows of 56 on the 4:3 canvas: %d", GL_ROWS * GL_ROW_H);
+	CHECK(b.rows == rows && b.list.y == 200 && b.list.h == rows * GL_ROW_H,
+	      "the rows from 200, %d of 56: %d from %d, %d tall", rows, b.rows, b.list.y, b.list.h);
+	CHECK(screen_h - (b.list.y + b.list.h) >= 120 && screen_h - (b.list.y + b.list.h) < 120 + GL_ROW_H,
+	      "the rows' foot at least 120 over the canvas's, less than a row more: %d",
+	      screen_h - (b.list.y + b.list.h));
 	CHECK(b.list.x == DS_MARGIN, "the list's column at the margin: %d", b.list.x);
 	CHECK(b.media.y == b.list.y && b.media.h == b.list.h,
 	      "the media's box as tall as the rows: %d..%d against %d..%d",
@@ -183,8 +189,10 @@ static void contrast(void)
 int main(void)
 {
 	printf("listbox: the List view's boxes\n");
-	canvas("the 4:3 canvas (Pixel 2, Brick)", 1024, 448, 320);
-	canvas("the Smart Pro's canvas", 1368, 600, 512);
+	canvas("the 4:3 canvas (Pixel 2, Brick)", 1024, 768, 8, 448, 320);
+	canvas("the Smart Pro's canvas", 1368, 768, 8, 600, 512);
+	/* the R36S Plus's square: four rows more, the box as tall and as wide */
+	canvas("the 1:1 canvas (R36S Plus)", 1024, 1024, 12, 448, 320);
 	contrast();
 	printf("listbox: %s\n", failures ? "FAILED" : "all passed");
 	return failures ? 1 : 0;

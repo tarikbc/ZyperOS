@@ -130,7 +130,7 @@ static void hm_band(app *a, const SDL_Rect *r)
 	/* The strip from the corner's side, or from a little left of a line
 	 * longer than it, so the whole line shows */
 	if (tex) {
-		hud_place(st, 1.0f, w_, h_, 1024, 768, &x, &y);
+		hud_place(st, 1.0f, w_, h_, 1024, ZYPEROS_SCREEN_H, &x, &y);   /* a bottom corner is the canvas's */
 		if (right && x - 8 < cx) cx = x - 8 > 0 ? x - 8 : 0;
 	}
 
@@ -138,7 +138,7 @@ static void hm_band(app *a, const SDL_Rect *r)
 	SDL_SetRenderDrawColor(a->r, ink.r, ink.g, ink.b, 255);
 	SDL_RenderFillRect(a->r, r);
 	if (g_hm_bg) {
-		if (!plat_resident_rect(&game)) game = (SDL_Rect){ 0, 0, 1024, 768 };
+		if (!plat_resident_rect(&game)) game = (SDL_Rect){ 0, 0, 1024, ZYPEROS_SCREEN_H };
 		game.x += r->x - cx;
 		game.y += r->y - cy;
 		SDL_RenderCopy(a->r, g_hm_bg, NULL, &game);

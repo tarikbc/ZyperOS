@@ -122,9 +122,26 @@ static SDL_AudioDeviceID g_audio;
 static int               g_pad_fd = -1;  /* "Brick Gamepad": every button */
 static bool              g_quit;
 static uint32_t          g_buttons;
+/* MENU as the host says it besides MENU's own key (diatom_port_input_menu):
+ * the buttons that are MENU too, and MENU held by its rule */
+static uint32_t g_menu_also;
+static bool     g_menu_held;
+
+void diatom_port_input_menu(uint32_t also, bool held)
+{
+	g_menu_also = also;
+	g_menu_held = held;
+}
+
+/* MENU held, its own key or the player's MENU Button */
+static bool menu_down(void)
+{
+	return (g_buttons & (DIATOM_BIT(DIATOM_BTN_MENU) | g_menu_also)) || g_menu_held;
+}
 /* The pad's sticks, where it has them (the Smart Pro's, ABS_X and ABS_Y,
- * ABS_RX and ABS_RY from tools/sppad.c): the Brick's has none. g_axis_max is
- * ABS_X's end, 0 for no sticks. */
+ * ABS_RX and ABS_RY from tools/sppad.c; the Brick Pro's, the same axes from
+ * brick-pad): the Brick's has none. g_axis_max is ABS_X's end, 0 for no
+ * sticks. */
 static int16_t           g_axes[4];
 static int               g_axis_max;
 static uint32_t          g_pressed;     /* went down during the last poll */
@@ -2785,12 +2802,14 @@ size_t diatom_port_audio_queued(void)
 	return SDL_GetQueuedAudioSize(g_audio) / AUDIO_FRAME_BYTES;
 }
 
-/* Kernel code -> Diatom button: the launcher's table of the Brick's keys
- * (ZyperOS's src/device/brick_input.h: brick-pad sends the Pixel 2's codes,
- * MENU BTN_MODE, the two front keys BTN_THUMBL and BTN_THUMBR; the Smart
- * Pro's reader sends the same codes and no front keys), its game buttons as
- * port/padmap.h has them. */
-static padmap_row keymap[sizeof BRICK_KEYS / sizeof BRICK_KEYS[0]];
+/* Kernel code -> Diatom button: the launcher's table of every key a pad on
+ * the Brick's system sends (ZyperOS's src/device/brick_input.h,
+ * BRICKPRO_KEYS: brick-pad sends the Pixel 2's codes, MENU BTN_MODE, the two
+ * front keys BTN_THUMBL and BTN_THUMBR, and on the Brick Pro L3 and R3 and
+ * HOME on codes the Brick never sends; the Smart Pro's reader sends the same
+ * codes and no front keys), its game buttons as port/padmap.h has them. One
+ * table for the three: a code one of them does not send is never read. */
+static padmap_row keymap[sizeof BRICKPRO_KEYS / sizeof BRICKPRO_KEYS[0]];
 static size_t keymap_n;
 
 /* The four level buttons, as level keys: volume on its own two, brightness on
@@ -2800,7 +2819,7 @@ static size_t keymap_n;
  * key the events say is held is checked against the kernel, so a release this
  * port never saw cannot leave the host repeating. The stepping and the repeat
  * are the host's. */
-static struct { int code; uint32_t key; } level_buttons[sizeof BRICK_KEYS / sizeof BRICK_KEYS[0]];
+static struct { int code; uint32_t key; } level_buttons[sizeof BRICKPRO_KEYS / sizeof BRICKPRO_KEYS[0]];
 static size_t level_n;
 #define LEVEL_BUTTONS level_n
 
@@ -2810,11 +2829,11 @@ static void keymap_ready(void)
 	size_t i;
 
 	if (keymap_n) return;
-	keymap_n = padmap_build(BRICK_KEYS, sizeof BRICK_KEYS / sizeof BRICK_KEYS[0], keymap);
-	for (i = 0; i < sizeof BRICK_KEYS / sizeof BRICK_KEYS[0]; i++)
-		if (padmap_level(BRICK_KEYS[i].b))
-			level_buttons[level_n++] = (__typeof__(level_buttons[0])){ BRICK_KEYS[i].code,
-			                                                          padmap_level(BRICK_KEYS[i].b) };
+	keymap_n = padmap_build(BRICKPRO_KEYS, sizeof BRICKPRO_KEYS / sizeof BRICKPRO_KEYS[0], keymap);
+	for (i = 0; i < sizeof BRICKPRO_KEYS / sizeof BRICKPRO_KEYS[0]; i++)
+		if (padmap_level(BRICKPRO_KEYS[i].b))
+			level_buttons[level_n++] = (__typeof__(level_buttons[0])){ BRICKPRO_KEYS[i].code,
+			                                                          padmap_level(BRICKPRO_KEYS[i].b) };
 }
 static uint32_t g_level_down;      /* held, by the events */
 static uint32_t g_level_pressed;   /* went down since the host last asked */
@@ -2951,7 +2970,7 @@ void diatom_port_input_poll(void)
 			}
 			g_vol_key[key].down    = true;
 			g_vol_key[key].pressed = true;
-			g_vol_key[key].bright  = (g_buttons & DIATOM_BIT(DIATOM_BTN_MENU)) != 0;
+			g_vol_key[key].bright  = menu_down();
 		}
 	}
 }
@@ -2967,7 +2986,8 @@ bool diatom_port_input_axes(int16_t axes[4])
 }
 
 /* The left stick as the d-pad's: as the core has it, since the Smart Pro's
- * reader already took its dead middle out (ZyperOS's SMARTPRO_INPUT, dead 0) */
+ * reader and the Brick Pro's brick-pad already took its dead middle out
+ * (ZyperOS's SMARTPRO_INPUT and BRICKPRO_INPUT, dead 0) */
 bool diatom_port_input_lstick(int16_t *x, int16_t *y)
 {
 	if (g_axis_max <= 0) return false;

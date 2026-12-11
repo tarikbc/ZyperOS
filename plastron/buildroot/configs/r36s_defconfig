@@ -102,18 +102,39 @@ BR2_PACKAGE_UTIL_LINUX=y
 BR2_PACKAGE_UTIL_LINUX_BINARIES=y
 BR2_PACKAGE_UTIL_LINUX_PARTX=y
 BR2_PACKAGE_EXFATPROGS=y
+# The second card slot, TF2 (package/cardslot, board/r36s's
+# etc/default/cardslot): it checks a FAT card with dosfstools' fsck.fat and an
+# ext2/3/4 card with e2fsprogs' e2fsck after a power cut, as exfatprogs
+# checks an exFAT one. e2fsprogs' own fsck front end is not needed: cardslot
+# runs each check itself
+BR2_PACKAGE_CARDSLOT=y
+BR2_PACKAGE_DOSFSTOOLS=y
+BR2_PACKAGE_DOSFSTOOLS_FSCK_FAT=y
+BR2_PACKAGE_E2FSPROGS=y
+# BR2_PACKAGE_E2FSPROGS_FSCK is not set
 
 # Wi-Fi from a USB adapter on the OTG port, a host from the boot on (the
-# kernel's rtl8xxxu and rtw88's 8822BU, modules usbrole loads when one is
-# plugged in), as on the Pixel 2 (px2_defconfig): Realtek's firmware for the
-# chips they drive (rtl8xxxu: TL-WN725N v2/v3's RTL8188EUS among them; rtw88:
-# rtw8822b for Edimax EW-7822ULC, which test.4 and before left out, so an
-# 8822BU adapter found no firmware here), and wpa_supplicant and wpa_cli,
-# which ZyperOS drives (src/wifi.c), over nl80211, as on the Brick
+# kernel's drivers in board/px2/linux-px2.config, modules usbrole loads when
+# one is plugged in), as on the Pixel 2 (px2_defconfig): the firmware for the
+# chips they drive, from linux-firmware, one option for each driver there
+# (test.4 and before left rtw88's out, so an 8822BU adapter found no firmware
+# here), and wpa_supplicant and wpa_cli, which ZyperOS drives (src/wifi.c),
+# over nl80211, as on the Brick
 BR2_PACKAGE_LINUX_FIRMWARE=y
+# rtl8xxxu (rtlwifi/)
 BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX=y
 BR2_PACKAGE_LINUX_FIRMWARE_RTL_87XX=y
+# rtw88 (rtw88/, every chip's)
 BR2_PACKAGE_LINUX_FIRMWARE_RTL_RTW88=y
+# mt7601u
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7601U=y
+# mt76x0u (mt7610e.bin, the one it asks for first)
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7610E=y
+# mt76x2u
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT76X2E=y
+# rt2800usb (rt2870.bin; the option also installs rt2860.bin and rt3071.bin,
+# for drivers not built here)
+BR2_PACKAGE_LINUX_FIRMWARE_RALINK_RT2XX=y
 BR2_PACKAGE_WPA_SUPPLICANT=y
 BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
 BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
@@ -127,6 +148,12 @@ BR2_PACKAGE_WIRELESS_REGDB=y
 # ejects it and it comes back as the Wi-Fi device. There is no udev to run
 # the data's rule; usbrole runs the rule's program (package/usbrole)
 BR2_PACKAGE_USB_MODESWITCH_DATA=y
+# Wi-Fi built in on the clone boards with Rockchip's RK915 on their sdio
+# slot (R36 Ultra, K36S, R36T, XF35H, XF40H and others): its driver and its
+# firmware (package/rk915), loaded by the card's SDIO alias (usbrole), on a
+# board tree that includes board/r36s/dts/rk3326-rk915.dtsi. No board's tree
+# here does yet, so on the boards ZyperOS starts nothing loads it.
+BR2_PACKAGE_RK915=y
 # curl, which ZyperOS's online features run (src/net.c: scraping,
 # RetroAchievements), over OpenSSL, as on the Brick; ZyperOS brings its own CA
 # bundle
