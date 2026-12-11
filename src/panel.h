@@ -691,8 +691,10 @@ bool xs_before_game(app *a);
  * 2 that kept the percentage for minutes); held at the charge limit, "On
  * hold"; full on the cable, "Charged"; and where none can come - a gauge
  * that cannot say its current on the cable - the percentage, so the corner
- * is never empty. */
-enum { BATT_BARS, BATT_PCT, BATT_TIME, BATT_MODES };
+ * is never empty. Or the two taking turns ("both", 2026-12-11): the
+ * percentage, then the time left, each for hold-corner, in the same place
+ * (src/cornerturn.h says how they turn). */
+enum { BATT_BARS, BATT_PCT, BATT_TIME, BATT_BOTH, BATT_MODES };
 /* The system menu's context. It holds the app rather than a copy of what was
  * on screen when it opened, so `a->screen` and `a->sys_cursor` are read live
  * exactly as the hand-written loop read them. Neither can change while the

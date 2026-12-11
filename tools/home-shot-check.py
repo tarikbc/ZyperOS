@@ -291,6 +291,71 @@ assert not same(held,full), 'On hold and Charged are different words'
 assert same(held,corner('time-held-eta',STATUS+' icon=time held eta=45')), 'held says On hold, not a time'
 assert same(full,corner('time-full-eta',STATUS+' icon=time full eta=45')), 'full says Charged, not a time'
 assert not same(corner('time-on-cable',STATUS+' icon=time chg eta=45'),corner('time-on-cable-pct',STATUS+' icon=percentage chg')), 'the time to full on the cable'
+# MENU > Battery Icon > Both (src/cornerturn.h): the charge and the time left
+# take turns in the one place. turn= is a moment of the turns on their own
+# clock: at 0 the charge, as Percentage draws it; from 5400 the time, as
+# Time Left draws it, each for hold-corner (5 s) from its turn's start;
+# between, the charge fading out over fade-out and then the time in, and the
+# marks before them gliding from the one's room to the other's in move.
+def both(name, extra, t):
+    return corner(f'both-{name}-{t}', STATUS+' icon=both '+extra+f' turn={t}')
+def ink_left(im):
+    # The corner's leftmost drawn column: the first mark's left edge
+    bg = im.getpixel((560, 40))
+    for x in range(560, 1024):
+        if any(im.getpixel((x, y))[:3] != bg[:3] for y in range(50, 80)):
+            return x
+    return None
+for name, extra in [('off','eta=205'), ('low','batt=8 eta=45'), ('cable','chg eta=45'), ('held','held eta=45')]:
+    alone_pct = corner(f'both-{name}-as-pct', STATUS+' icon=percentage '+extra)
+    alone_time = corner(f'both-{name}-as-time', STATUS+' icon=time '+extra)
+    assert not same(alone_pct, alone_time), f'{name}: the charge and the time differ'
+    assert same(both(name, extra, 0), alone_pct), f'Both {name}: the charge first, as Percentage draws it'
+    assert same(both(name, extra, 4999), alone_pct), f'Both {name}: the charge for a whole hold-corner'
+    assert same(both(name, extra, 6000), alone_time), f'Both {name}: then the time, as Time Left draws it'
+    assert same(both(name, extra, 9999), alone_time), f'Both {name}: the time for its hold-corner'
+    assert same(both(name, extra, 10500), alone_pct), f'Both {name}: and round to the charge'
+    assert same(both(name, extra, 15500), alone_time), f'Both {name}: and round to the time'
+    mid = both(name, extra, 5100)
+    assert not same(mid, alone_pct) and not same(mid, alone_time), f'Both {name}: a turn between them'
+    assert same(mid.crop((0,80,1024,768)), alone_pct.crop((0,80,1024,768))), f'Both {name}: a turn moved something below the corner'
+# The fade is out, then in: halfway (200 ms), neither is drawn, and the
+# words' place is the ground
+def words_drawn(im):
+    # The words' right end, left of the battery (x 916) and its gap of 8:
+    # inside "82%" and "3 h 25 min" alike
+    bg = im.getpixel((560, 40))
+    return any(p[:3] != bg[:3] for p in im.crop((868, 50, 906, 80)).getdata())
+assert words_drawn(both('off', 'eta=205', 0)) and words_drawn(both('off', 'eta=205', 6000))
+assert not words_drawn(both('off', 'eta=205', 5200)), 'Both: halfway through a turn, neither word is drawn'
+# The room glides: the marks before the words move from the charge's room to
+# the time's in move (160 ms), on the out curve, by whole units, and only
+# then; nothing past either end
+x_pct, x_time = ink_left(both('off', 'eta=205', 0)), ink_left(both('off', 'eta=205', 6000))
+assert x_time < x_pct, 'the time is wider than the charge'
+for t in range(5000, 5420, 16):
+    x = ink_left(both('off', 'eta=205', t))
+    s_ = min(1.0, (t - 5000) / 160)
+    want = x_pct - round((x_pct - x_time) * (1 - (1 - s_) ** 5))
+    assert x == want, f'Both: the marks at {x} {t - 5000} ms into the turn, not {want}'
+# The row's fourth value, saved by the real row handler (Left from Bars goes
+# round to Both) and drawn from the saved setting with no icon=; Right goes
+# round to Bars again
+shot(env,'setting-both','--menu','Battery Icon','--press','left','--theme','light')
+assert re.search(r'^\s+battery_icon\s+both$',run(env,'--dump'),re.M), 'Left from Bars saves Both'
+assert same(corner('both-saved-0',STATUS+' eta=205 turn=0'),both('off','eta=205',0)), 'Both, saved, draws the charge first'
+assert same(corner('both-saved-6000',STATUS+' eta=205 turn=6000'),both('off','eta=205',6000)), 'Both, saved, turns to the time'
+shot(env,'setting-both-back','--menu','Battery Icon','--press','right','--theme','light')
+assert re.search(r'^\s+battery_icon\s+bars$',run(env,'--dump'),re.M), 'Right from Both goes round to Bars'
+# Charged stands alone, never turning: 100% would only say it again
+full_time = corner('both-full-as-time', STATUS+' icon=time full')
+for t in (0, 5100, 6000):
+    assert same(both('full', 'full', t), full_time), f'Both full: Charged alone at {t}'
+# Before there is a time: the charge alone, still, never the dots
+plain_pct = corner('both-calc-as-pct', STATUS+' icon=percentage')
+for t in (0, 5100, 6000):
+    assert same(both('calc', 'calc', t), plain_pct), f'Both with no time yet: the charge alone at {t}'
+    assert same(both('none', '', t), plain_pct), f'Both with no time to come: the charge alone at {t}'
 # One, two, empty and an unknown system remain valid native screens.
 for name,tags in [('one',{'GB'}),('two',{'GB','GBA'}),('empty',set())]:
     _,small=fixture(name,tags)
@@ -357,5 +422,5 @@ result=subprocess.run([str(BIN),'--home','vertical'],env=env,capture_output=True
 assert result.returncode==2
 result=subprocess.run([str(BIN),'--home'],env=env,capture_output=True)
 assert result.returncode==2
-print('ok: native home shots, settings persistence, appearance, music header, song pop-up, theme flips, focus frames (every Highlight), small libraries, missing/corrupt art')
+print('ok: native home shots, settings persistence, appearance, music header, song pop-up, theme flips, focus frames (every Highlight), small libraries, missing/corrupt art, the battery corner\'s Percentage, Time Left and Both')
 print(OUT)

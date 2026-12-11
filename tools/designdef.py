@@ -472,6 +472,7 @@ MOTION = [
     ("hold-low-battery", 6000, "-", "the low-battery start screen before the handheld powers off"),
     ("hold-heat",   4000, "-",     "\"Getting hot\", on the home and over a game"),
     ("hold-charge-lit", 10000, "-", "the charging screen lit after the last button, before it goes dark"),
+    ("hold-corner", 5000, "-",     "the battery's charge or its time left in the top bar's corner (MENU > Battery Icon > Both, DESIGN.md 11.12) before the other takes its turn: the one there fades out over fade-out, the other in over as long, and their room glides to the new width in move"),
 ]
 
 # ---- sound -----------------------------------------------------------------------

@@ -462,7 +462,7 @@ bool shot_status_parse(const char *spec)
 		else if (!strncmp(w, "calc=", 5) && w[5] >= '0' && w[5] <= '3' && !w[6]) shot_st.calc = w[5] - '0';
 		else if (!strcmp(w, "full")) shot_st.m.charging = shot_st.full = true;
 		/* MENU > Battery Icon for this shot, not the saved one: icon=bars,
-		 * icon=percentage or icon=time */
+		 * icon=percentage, icon=time or icon=both */
 		else if (!strncmp(w, "icon=", 5)) {
 			int k;
 
@@ -470,6 +470,11 @@ bool shot_status_parse(const char *spec)
 			if (k == BATT_MODES) return false;
 			shot_st.icon = k;
 		}
+		/* Both's turns, turn=MS after its words came (src/cornerturn.h):
+		 * 0, the percentage; 5100, the percentage half gone and the room
+		 * most of the way to the time's; 5300, the time half in; from
+		 * 5400, the time */
+		else if (!strncmp(w, "turn=", 5) && w[5] >= '0' && w[5] <= '9') shot_st.turn = atoi(w + 5);
 		/* File Transfer behind the shelf: xfer=on, nothing moving; xfer=62,
 		 * files moving and the ring that far round */
 		else if (!strcmp(w, "xfer=on")) shot_st.m.xfer = true;

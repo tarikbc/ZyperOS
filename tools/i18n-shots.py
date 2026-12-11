@@ -1429,15 +1429,16 @@ EXTRA.setdefault("menu-saver-off", ("demo", "PS1", ["--menu-tab", "1", "--menu",
 # cursor does under it, from a system's menu and from the in-game menu
 EXTRA.setdefault("menu-autooff-list", ("demo", "PS1", ["--menu", "Auto Off", "--press", "a"]))
 # MENU's values off their defaults, each on its row: the clock in 12 hours
-# and the battery's icon as a percentage and as time left (the shot's own
-# --status, SHOT_STATUS), Auto Off off, and the systems in release order
+# and the battery's icon as a percentage, as time left and as both in turns
+# (the shot's own --status, SHOT_STATUS), Auto Off off, and the systems in
+# release order
 SHOT_STATUS = {}
 EXTRA.setdefault("menu-hours-12h", ("demo", "PS1", ["--menu", "Language"]))
 # On a day of two digits, as the Date & Time row's widest: with no date= it
 # was the day the check ran, so the row fitted on the 19th and was tight on
 # the 20th (German on the Brick, 2026-11-20)
 SHOT_STATUS["menu-hours-12h"] = "10:08 12h wifi=off batt=82 date=2026-11-28"
-for _icon in ("percentage", "time"):
+for _icon in ("percentage", "time", "both"):
     EXTRA.setdefault("menu-battery-" + _icon, ("demo", "PS1", ["--menu-tab", "1", "--menu", "Battery Icon"]))
     SHOT_STATUS["menu-battery-" + _icon] = "10:08 24h wifi=off batt=82 eta=95 icon=" + _icon
 EXTRA.setdefault("menu-autooff-never", ("demo", "PS1", ["--menu", "Auto Off"]))

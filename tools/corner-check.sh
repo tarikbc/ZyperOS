@@ -145,6 +145,36 @@ for lang in en zh-Hans es pt-BR fr de ja it; do
 	done
 done
 
+# Both (src/cornerturn.h) in the middle of a turn, the room gliding from the
+# charge's to the widest time's, and at the time: in every language, with every
+# mark on, clear of the card, the title and the panels, the words held to
+# their room (the wider of the two is the one checked)
+echo "Both's turn, the widest time, clear of the card, the title and every panel, in every language"
+for lang in en zh-Hans es pt-BR fr de ja it; do
+	for t in 5100 6000; do
+		for screen in systems games menu-last; do
+			case $screen in
+			systems)   extra="" ;;
+			games)     extra="--screen games --phase 3200" ;;
+			menu-last) extra="--menu About\ ZyperOS" ;;
+			esac
+			# shellcheck disable=SC2086
+			eval run --shot "$D/both-$lang-$screen-$t.png" --theme dark --lang $lang $extra \
+			     --status "\"$WIDEST_TIME icon=both turn=$t\"" >"$D/one.log" 2>&1
+			st=$?
+			cat "$D/one.log" >>"$D/log"
+			if grep -q "CORNER:" "$D/one.log"; then
+				echo "  FAIL Both $lang $screen at $t ms:"
+				grep "CORNER:" "$D/one.log" | sed 's/^ */    /'
+				fails=$((fails + 1))
+			elif [ "$st" -ne 0 ] || [ ! -s "$D/both-$lang-$screen-$t.png" ]; then
+				echo "  FAIL Both $lang $screen at $t ms: the shot failed, exit $st (see $D/log)"
+				fails=$((fails + 1))
+			fi
+		done
+	done
+done
+
 # On the cable, Time Left says "On hold" at the Charge Limit and "Charged" when
 # full, in the time's place, beside the battery's plug or bolt; and while it has
 # no time yet, three dots. Each in every language, with every mark on, must fit.
@@ -167,10 +197,10 @@ for lang in en zh-Hans es pt-BR fr de ja it; do
 	done
 done
 
-echo "MENU > Battery Icon goes round Bars, Percentage, Time Left and back, saved"
+echo "MENU > Battery Icon goes round Bars, Percentage, Time Left, Both and back, saved"
 # Right goes forward from Bars; each press is its own process through the
 # row's real handler, the setting read back from the database. Left goes back,
-# and from Bars round to Time Left.
+# and from Bars round to Both.
 rm -f "$D"/userdata/*.db "$D"/userdata/*.sqlite 2>/dev/null
 step() {
 	key=$1
@@ -185,11 +215,13 @@ step() {
 }
 step right percentage
 step right time
+step right both
 step right bars
+step left both
 step left time
 step left percentage
 step left bars
-step left time
+step left both
 step right bars
 
 if [ "$fails" -ne 0 ]; then
@@ -197,5 +229,5 @@ if [ "$fails" -ne 0 ]; then
 	exit 1
 fi
 printf '\nok: the corner keeps clear of the card, the title and the panels in\n'
-printf 'the horizontal row and both themes, Time Left fits in every language,\n'
-printf 'and Clock and Battery Icon turn over and are saved\n'
+printf 'the horizontal row and both themes, Time Left and Both fit in every\n'
+printf 'language, and Clock and Battery Icon turn over and are saved\n'

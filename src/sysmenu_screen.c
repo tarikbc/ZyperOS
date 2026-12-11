@@ -1019,6 +1019,7 @@ static void menu_choices(app *a, int sys, bool games)
 	P[1].lab[BATT_BARS] = T(S_PANEL_BATTERY_BARS);
 	P[1].lab[BATT_PCT] = T(S_PANEL_BATTERY_PERCENTAGE);
 	P[1].lab[BATT_TIME] = T(S_PANEL_BATTERY_TIME);
+	P[1].lab[BATT_BOTH] = T(S_PANEL_BATTERY_BOTH);
 	g_pm_choice[PM_BATTERY] = ch_make(&P[1], BATT_MODES, g_batt_mode, false);
 	g_pm_choice[PM_BATTERY].hover = &PM_BATT_HOVER;
 	for (i = 0, cur = 0; i < CHARGE_LIMITS_COUNT; i++) {
@@ -1271,7 +1272,8 @@ int menu_build(app *a, screen_id screen, int sys,
 
 			u.homesys = homesys_value(hs, sizeof hs);
 		}
-		u.battery = g_batt_mode == BATT_TIME ? T(S_PANEL_BATTERY_TIME)
+		u.battery = g_batt_mode == BATT_BOTH ? T(S_PANEL_BATTERY_BOTH)
+		          : g_batt_mode == BATT_TIME ? T(S_PANEL_BATTERY_TIME)
 		          : g_batt_mode == BATT_PCT ? T(S_PANEL_BATTERY_PERCENTAGE) : T(S_PANEL_BATTERY_BARS);
 		u.ui_sounds  = uisound_setting_name(uisound_setting());
 		u.menu_music = bgm_menu_value(bgm_on(), bgm_count());
@@ -2964,8 +2966,9 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		clock24_save(!g_clock24);
 		return MENU_CHANGED;
 	}
-	/* Bars, Percentage or Time Left: three positions round, as Charge Limit
-	 * goes, Right forward and Left back (A opens the list), saved as its word */
+	/* Bars, Percentage, Time Left or Both: four positions round, as Charge
+	 * Limit goes, Right forward and Left back (A opens the list), saved as its
+	 * word */
 	if (sel == PM_BATTERY && (d || key == IN_ACCEPT)) {
 		g_batt_mode = (g_batt_mode + (d < 0 ? BATT_MODES - 1 : 1)) % BATT_MODES;
 		db_set_str(db_dev(), "battery_icon", BATT_IDS[g_batt_mode]);

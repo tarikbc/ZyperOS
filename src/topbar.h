@@ -28,6 +28,7 @@
 #include <SDL.h>
 #include <stdbool.h>
 
+#include "cornerturn.h"
 #include "status.h"
 
 #define TOPBAR_CLOCK_X 64                       /* the clock's left edge */
@@ -44,6 +45,16 @@ typedef struct {
 	/* The battery's words, "82%" or "3 h 20 min", or NULL for none: MENU >
 	 * Battery Icon on Bars, no reading, or marks.calc's dots in their place */
 	const char  *batt;
+	/* MENU > Battery Icon > Both (src/cornerturn.h): the words that take
+	 * turns with `batt`, the time left or "On hold", or NULL for `batt`
+	 * alone; `keys` what the two are (corner_kind), `turn` the turns' state
+	 * and `now` its clock. `turn` NULL: the words do not turn. `posed`: `now`
+	 * is a shot's moment in the turns (cturn_at), not the clock. */
+	const char  *batt2;
+	int          keys[2];
+	cturn       *turn;
+	uint32_t     now;
+	bool         posed;
 } topbar;
 
 /* Where it drew, for the screens that place a line in its row
@@ -53,7 +64,11 @@ typedef struct {
 	SDL_Rect marks;         /* the marks and the battery's words */
 	int      marks_w;       /* status_marks_width's */
 	int      batt_natural;  /* the battery's words as wide as they are, before
-	                         * STATUS_PCT_MAX held them to their room */
+	                         * STATUS_PCT_MAX held them to their room; the
+	                         * wider of the two that take turns */
+	/* When the turns change by themselves, in ms (cturn_frame's wait): 0
+	 * every frame while one moves, CTURN_NEVER with no turns */
+	uint32_t turn_wait;
 } topbar_drawn;
 
 void topbar_draw(SDL_Renderer *r, topbar *t, topbar_drawn *out);

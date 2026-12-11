@@ -758,6 +758,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **hold-low-battery** | 6000 | - | the low-battery start screen before the handheld powers off |
 | **hold-heat** | 4000 | - | "Getting hot", on the home and over a game |
 | **hold-charge-lit** | 10000 | - | the charging screen lit after the last button, before it goes dark |
+| **hold-corner** | 5000 | - | the battery's charge or its time left in the top bar's corner (MENU > Battery Icon > Both, DESIGN.md 11.12) before the other takes its turn: the one there fades out over fade-out, the other in over as long, and their room glides to the new width in move |
 <!-- /generated:motion -->
 
 - **Every motion is interruptible.** A new press retargets from wherever
@@ -2584,9 +2585,10 @@ it has priority for direct volume or brightness feedback.
   (**text-soft**, or **warning** when it is low), so the clock and the marks
   before it move left by its width *(2026-11-05: the percentage or
   just the bars)*; **Time Left** writes the time in the same place the same
-  way, "3 h 25 min" *(2026-11-07)*. Left and Right go round the three, A
-  forward. Saved as `battery_icon` ("bars", "percentage" or "time") in the
-  device's database.
+  way, "3 h 25 min" *(2026-11-07)*; **Both** writes the two in turns, in
+  that one place *(2026-12-11, below)*. Left and Right go round the four, A
+  forward. Saved as `battery_icon` ("bars", "percentage", "time" or "both")
+  in the device's database.
   Off the cable the time is `src/battery_eta.h`'s: the gauge reads whole
   percent, so it is read from how long a percent takes to fall, as an
   exponential average over 10 minutes weighted by each fall's length, with
@@ -2618,6 +2620,28 @@ it has priority for direct volume or brightness feedback.
   its current), so the corner is never without a number or a word. Up to
   `STATUS_PCT_MAX` (160) units are kept for the text; the corner asks for a
   frame each minute while it shows a time, as the clock does.
+- **Both** *(asked for on the Discord on 2026-12-06, "Battery percentage +
+  Time left?"; how it turns is what I chose on 2026-12-11, from each way
+  drawn moving)*: the percentage and the time left take turns in the words'
+  one place, on every screen with the top bar (the home, the shelves and the
+  menus over them, every screen over a paused game, every MP4 screen), each
+  for **hold-corner** (5 s) from the start of its turn, the percentage
+  first. A turn is a fade: the one there goes out over **fade-out**, linear,
+  and only then the other comes in over as long. The words' room glides from
+  the one's width to the other's in **move** (out) from the turn's start, and
+  the marks before it slide with it, and the song's room between them and the
+  clock: the corner is as wide as what it shows, never the wider of the two
+  held still. The marks' texture is painted without the room and blitted
+  either side of it, so a glide paints nothing. Low, the two go on turning,
+  both in **warning**. On the cable the percentage turns with the time to
+  full, or with "On hold" at the Charge Limit; "Charged" stands alone, as
+  "100%" would only say it again. Until there is a time, the percentage
+  alone, still, and never the dots. A turn asks for every frame of its 400
+  ms and then for the next turn's moment, nothing between (the heartbeat
+  aside). Back after a game, or anything else with no top bar, longer than a
+  turn, the one there starts its 5 s over, so no turn comes in the first
+  frame back (`src/cornerturn.h`, `check-cornerturn`; host shots:
+  `--status ... icon=both turn=MS`, MS into the turns).
 
 The games title lives below the cover row (11.1), separate from the header.
 Status marks are cached in a small texture when their values change; the
@@ -6877,7 +6901,7 @@ the tiles' style is read off a name.
 | A choice's picture | `src/ds/preview.c`, `preview.h` | 11.3: the column at an option list's left (`menu_pick_hover`): `ds_preview_layout` on the layout engine (the small screen a 4:3 leaf, **preview-note-gap**, the note's room in meta lines, the set's tallest), `ds_preview_screen_begin` / `ds_preview_screen_end` (the screen's ink, its **edge** frame of `DS_FRAME` and its corners `DS_RADIUS_ROW`, the focus fill's beside it), `ds_preview_note`; the column **preview-col-w**, to **preview-col-min** where the choices run long (`ds_preview_col_w`), **preview-gap** from the rows. The Display list's picture is `src/dmodepreview.c`, each mode placed as Diatom places it (`src/dmodefit.c`, `check-dmodefit`). |
 | A row's scale | `src/ds/scale.c`, `scale.h` | 11.3: the graded bar a row carries as its value (`ds_scale_value`, `ds_scale_parse`), drawn by `menu_draw` in the page's scales' column (`ds_scale_draw`, `DS_SCALE_MIN_W`, `ds_scale_num_w`); `check-scale` holds the value's round trip and range and the knob's place in both themes. |
 | A color chart | `src/ds/colorref.c`, `colorref.h` | 11.3: `ds_color_ref_draw`, the 24-patch chart, a grey ramp and the hues, tall in a column or wide in a list's picture. |
-| Status corner | `src/status.c` | 11.12. Its marks keep drawings of their own, by decision (2026-11-14, round 2 of the design system): at 24 units, 15 pixels on the panel, each shows a state - a signal's lit arcs, a charge, a sweep - and is drawn for that size as a distance field, where `ui_glyph`'s are 56 to 72-unit marks for a choice. They share their distances (`src/ds/sdf.h`), not their shapes. |
+| Status corner | `src/status.c`; Both's turns `src/cornerturn.c` | 11.12. Its marks keep drawings of their own, by decision (2026-11-14, round 2 of the design system): at 24 units, 15 pixels on the panel, each shows a state - a signal's lit arcs, a charge, a sweep - and is drawn for that size as a distance field, where `ui_glyph`'s are 56 to 72-unit marks for a choice. They share their distances (`src/ds/sdf.h`), not their shapes. |
 | Zyper | `tools/zyperdef.py` → `src/zypermark.h`; `src/zyper.h` (`src/zyperhead.c`, `src/zyperbody.c`); `src/zyperdraw.c` | section 10 |
 | Art | `res/` | the table below |
 

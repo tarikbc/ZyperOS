@@ -2443,14 +2443,17 @@ colors in both themes. Only the focused system animates. The top bar shows the
 clock at the left, a background song when one is playing or paused, and Wi-Fi
 and the battery at the right. A long song title shortens before the status
 marks. MENU > Battery Icon shows the battery as its mark alone (Bars), with
-its charge beside it (Percentage) or with the time left beside it (Time Left).
+its charge beside it (Percentage), with the time left beside it (Time Left),
+or with the two taking turns there, each for 5 seconds (Both).
 Time Left reads how long each percent has taken to fall, averaged over about
 ten minutes, and counts to where ZyperOS saves and powers off (2%), not to 0%.
 It shows the percentage until two falls have been seen, a few minutes after a
 start or after the cable comes out, and it never shows more than a day. On the
 cable it shows the time to full, or to the Charge Limit, from the gauge's
 current as the charging screen does, and the percentage while that settles or
-where the charger's gauge cannot say.
+where the charger's gauge cannot say. Both shows the charge alone until there
+is a time, turns with the time to full on the cable, and shows Charged alone
+when the battery is full.
 
 The games page uses a horizontal cover row. The focused cover is larger than its
 neighbors. Its full scraped title, play time and achievement count appear below.
@@ -2771,7 +2774,7 @@ The GKD Pixel 2 has several operating systems to choose from. This is ZyperOS be
 | **Rename a game on the device** | With its saves, states, art and EmulationStation entry | — | — | — | — | — |
 | **Video previews on the shelf** | Yes | — | — | — | — | — |
 | **Charge limit** | 80, 85 or 90% | — | — | — | — | — |
-| **Battery time left** | Time left, or time to full on the cable | — | — | — | — | — |
+| **Battery time left** | Time left, or time to full on the cable, alone or taking turns with the percentage | — | — | — | — | — |
 | **A DS game's language** | Picked per game, whatever `firmware.bin` says | — | — | — | — | — |
 | **Charging screen when off** | Yes | — | — | — | — | — |
 | **A second player in a browser** | NES games: a friend's phone or computer, over the handheld's own Wi-Fi or the USB cable | — | — | — | — | — |

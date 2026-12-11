@@ -568,6 +568,18 @@ build-native/battery-eta-check: tools/battery-eta-check.c src/battery_eta.c src/
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g \
 	      -o $@ tools/battery-eta-check.c src/battery_eta.c -lm
 
+# MENU > Battery Icon > Both's turns (src/cornerturn.h): each face for
+# hold-corner, the fade and the room's glide, frame by frame, on a clock the
+# check steps, with a screen that draws as the top bar's screens do. Plain C,
+# no device.
+check-cornerturn: build-native/cornerturn-check
+	@./build-native/cornerturn-check
+
+build-native/cornerturn-check: tools/cornerturn-check.c src/cornerturn.c src/cornerturn.h src/design.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g \
+	      -o $@ tools/cornerturn-check.c src/cornerturn.c -lm
+
 # Timing, a system menu row (src/pacing.h): Smooth or Exact, the words kept
 # and sent as RUN's pace=, the system's own default for a word that is none,
 # the database key by tag, and stepping round. The row on the menu is

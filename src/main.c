@@ -3891,7 +3891,7 @@ void usb_offer_count(void)
 	if (n != was) db_set_int(db_dev(), "usb_accessory_answers", (int)n);
 }
 
-const char *const BATT_IDS[BATT_MODES] = { "bars", "percentage", "time" };
+const char *const BATT_IDS[BATT_MODES] = { "bars", "percentage", "time", "both" };
 int g_batt_mode;
 
 static void batt_icon_load(void)
@@ -4197,9 +4197,13 @@ static topbar_drawn g_topbar;
 
 unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 {
+	/* MENU > Battery Icon > Both's turns (src/cornerturn.h): one corner,
+	 * on every screen that draws it, so a turn goes on from one screen to
+	 * the next */
+	static cturn turn;
 	topbar t = { .theme = theme, .soft = soft };
 	struct timespec ts;
-	char clk[16], pct[24] = "";
+	char clk[16], pct[24] = "", other[24] = "";
 	unsigned wait;
 
 	/* One reading of the clock for what it says and when it next changes */
@@ -4208,22 +4212,37 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 	wait = status_blink(&t.marks);
 	/* MENU > Battery Icon > Percentage: "82%". Time Left writes "3 h 20 min"
 	 * when it has one, else the same number, and asks for a frame every
-	 * minute while it does, as the clock does, so the time counts down. */
+	 * minute while it does, as the clock does, so the time counts down.
+	 * Both writes the two in turns: the percentage, then the time left (or
+	 * On hold at the Charge Limit); Charged alone, which 100% would only
+	 * say again; and the percentage alone until there is a time. */
 	if (g_batt_mode != BATT_BARS && t.marks.batt >= 0) {
-		corner_view cv = g_batt_mode == BATT_TIME ? corner_view_now(&t.marks)
-		                                          : (corner_view){ CORNER_PCT, -1, 0 };
+		corner_view cv = g_batt_mode == BATT_TIME || g_batt_mode == BATT_BOTH
+		               ? corner_view_now(&t.marks) : (corner_view){ CORNER_PCT, -1, 0 };
+		char *words = pct;
 
+		snprintf(pct, sizeof pct, "%d%%", t.marks.batt > 100 ? 100 : t.marks.batt);
+		t.keys[0] = CORNER_PCT;
+		if (g_batt_mode == BATT_BOTH) {
+			t.turn = &turn;
+			if (cv.kind == CORNER_FULL) t.keys[0] = CORNER_FULL;
+			else if (cv.kind == CORNER_TIME || cv.kind == CORNER_HELD) {
+				words = other;
+				t.batt2 = other;
+				t.keys[1] = cv.kind;
+			}
+		}
 		if (cv.kind == CORNER_TIME) {
 			unsigned minute = 60000;
 
-			corner_time_text(cv.minutes, pct, sizeof pct);
+			corner_time_text(cv.minutes, words, sizeof pct);
 			redraw_at(plat_now_ms() + minute);
 			if (minute < wait) wait = minute;
 		} else if (cv.kind == CORNER_HELD) {
-			snprintf(pct, sizeof pct, "%s", T(S_CORNER_HELD));
+			snprintf(words, sizeof pct, "%s", T(S_CORNER_HELD));
 		} else if (cv.kind == CORNER_FULL) {
 			snprintf(pct, sizeof pct, "%s", T(S_CORNER_FULL));
-		} else if (cv.kind == CORNER_CALC) {
+		} else if (cv.kind == CORNER_CALC && g_batt_mode == BATT_TIME) {
 			/* Three dots filling in turn where the time will go: a frame
 			 * every CORNER_DOT_MS for the first minute of it, then only as
 			 * the launcher draws anyway, so a gauge that never answers
@@ -4234,11 +4253,13 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 				redraw_at(plat_now_ms() + CORNER_DOT_MS);
 				if (CORNER_DOT_MS < wait) wait = CORNER_DOT_MS;
 			}
-		} else {
-			snprintf(pct, sizeof pct, "%d%%", t.marks.batt > 100 ? 100 : t.marks.batt);
 		}
 		t.batt = pct;
+		/* A shot's turns are a moment on their own clock (--status turn=) */
+		t.now = shot_st.set ? (uint32_t)shot_st.turn : plat_now_ms();
+		t.posed = shot_st.set;
 	}
+	if (!t.turn) cturn_reset(&turn);
 	if (status_clock(ts.tv_sec, clk, sizeof clk)) {
 		/* The next minute. The shelf's one-second heartbeat redraws it
 		 * anyway; this is the clock saying when it changes, as every
@@ -4250,6 +4271,11 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 		if (left < wait) wait = left;
 	}
 	topbar_draw(r, &t, &g_topbar);
+	/* The turns: every frame while one moves, then the next one's moment */
+	if (!t.posed && g_topbar.turn_wait != CTURN_NEVER) {
+		redraw_at(plat_now_ms() + g_topbar.turn_wait);
+		if (g_topbar.turn_wait < wait) wait = g_topbar.turn_wait;
+	}
 	g_corner_box = g_topbar.marks;
 	g_clock_box = g_topbar.clock;
 	g_marks_w = g_topbar.marks_w;
