@@ -129,7 +129,8 @@ typedef struct {
 void devtools_cap_start(dt_capture *c, unsigned now);
 /* An EV_KEY at `now`: `value` 1 down, 0 up, 2 a repeat; `b` the button the
  * handheld's table says it is (ie_code), IN_BACK being the one whose hold
- * ends the test */
+ * ends the test. The repeats and the let-go of a key that went down before
+ * the test (the A that started it) are input, and no event */
 void devtools_cap_key(dt_capture *c, int code, in_button b, int value, unsigned now);
 /* A stick pushed out of its dead middle at `now`: input, for the idle's
  * clock; no event in the log */

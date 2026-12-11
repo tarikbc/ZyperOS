@@ -98,6 +98,17 @@ static void check_every_key(const device_profile *p)
 		CHECK(c.log[0].kind == DT_EV_UP && c.log[0].ms == 400, "%s: held 400 ms in all", p->id);
 	}
 	CHECK(c.nlog <= DT_LOG, "the log keeps at most DT_LOG");
+	/* The A that started the test, let go after it started: no event */
+	{
+		const int a = dev_code_of(&p->input, IN_ACCEPT);
+
+		events = c.events;
+		devtools_cap_start(&c, t);
+		devtools_cap_key(&c, a, IN_ACCEPT, 2, t + 30);
+		devtools_cap_key(&c, a, IN_ACCEPT, 0, t + 60);
+		CHECK(c.events == 0 && c.nlog == 0 && c.last == t + 60,
+		      "%s: A's let-go from before the test is input and no event", p->id);
+	}
 }
 
 static void check_b(void)

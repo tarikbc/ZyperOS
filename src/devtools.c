@@ -113,6 +113,10 @@ void devtools_cap_key(dt_capture *c, int code, in_button b, int value, unsigned 
 	if (!c->on) return;
 	c->last = now;
 	i = held_at(c, code);
+	/* A key that went down before the test (the A that started it): its
+	 * repeats and its let-go are no event of the test's, which knows
+	 * neither when it went down nor how long it was held */
+	if (value != 1 && i < 0) return;
 	if (value == 1) {
 		/* A down while down already (a lost up) starts it again */
 		if (i < 0 && c->nheld < (int)(sizeof c->held / sizeof c->held[0])) i = c->nheld++;
