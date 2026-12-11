@@ -217,8 +217,8 @@ void devtools_code_text(int code, char *out, size_t n)
 {
 	const char *name = devtools_code_name(code);
 
-	if (name) snprintf(out, n, "%s 0x%x", name, code);
-	else snprintf(out, n, "0x%x", code);
+	if (name) snprintf(out, n, "%s %d", name, code);
+	else snprintf(out, n, "%d", code);
 }
 
 void devtools_event_text(const dt_event *e, char *out, size_t n)

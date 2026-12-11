@@ -145,7 +145,7 @@ float devtools_cap_ring(const dt_capture *c, unsigned now);
 
 /* An evdev key code's name, "BTN_SOUTH"; NULL for a code this does not know */
 const char *devtools_code_name(int code);
-/* "BTN_SOUTH 0x130", or "0x2c1" alone, into out */
+/* "BTN_SOUTH 304", or "705" alone, into out: decimal, as evtest writes it */
 void devtools_code_text(int code, char *out, size_t n);
 /* An event's value column: "Down", "Up · 212 ms", "Repeat · 33 ms" */
 void devtools_event_text(const dt_event *e, char *out, size_t n);

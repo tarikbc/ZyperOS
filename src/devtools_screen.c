@@ -213,7 +213,7 @@ static void snap_grabbed(SDL_Surface *frame)
 }
 
 /* Y: the text now, its picture the next frame, in the card's Developer
- * folder, "<page>-<date> <time>" */
+ * folder, "<page>-<yyyymmdd>-<hhmmss>" */
 static void snapshot(void)
 {
 	char dir[512], txt[600], when[32], stem[80];
@@ -223,7 +223,7 @@ static void snapshot(void)
 
 	if (g_dt.writing) return;
 	localtime_r(&now, &tm);
-	strftime(when, sizeof when, "%Y-%m-%d %H.%M.%S", &tm);
+	strftime(when, sizeof when, "%Y%m%d-%H%M%S", &tm);
 	snprintf(stem, sizeof stem, "%s-%s", devtools_page_id(page_on()), when);
 	snprintf(dir, sizeof dir, "%s/%s", P_CARD, DEVMODE_KEYS_DIR);
 	snprintf(txt, sizeof txt, "%s/%s.txt", dir, stem);
@@ -387,12 +387,13 @@ static void tools_init(void)
 	g_dt.tabs = (menu_tabs){ .count = g_dt.ngroups, .name = tab_name };
 }
 
-static menu_style list_style(app *a)
+static menu_style list_style(void)
 {
 	menu_style st;
 
 	memset(&st, 0, sizeof st);
-	st.fixed_w = menu_std_width(a);
+	/* as wide as a page, so a page's name and its line sit on one row */
+	st.fixed_w = menu_most_w();
 	st.accent = MENU_ZYPEROS;
 	st.tabs = &g_dt.tabs;
 	return st;
@@ -405,7 +406,7 @@ void devtools_screen(app *a)
 	tools_init();
 	if (!g_dt.ngroups) return;
 	fprintf(stderr, "devtools: open\n");
-	st = list_style(a);
+	st = list_style();
 	menu_run(a, &st, list_build, list_key, NULL);
 }
 
@@ -419,7 +420,7 @@ bool devtools_shot(app *a, const char *what)
 	tools_init();
 	g_dt.shot = true;
 	if (!strcmp(what, "list")) {
-		menu_style st = list_style(a);
+		menu_style st = list_style();
 		menu_row rows[DT_PAGES];
 		const char *heading;
 		int n = list_build(NULL, rows, DT_PAGES, &heading);

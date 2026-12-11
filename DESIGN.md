@@ -10466,7 +10466,7 @@ the background or once the page closes. Anything that changes the
 handheld's state asks first with A (11.3's question); a page that only reads
 says **Read Only**. **Y** saves a snapshot: the page's values as text and
 its picture, side by side in the card's `Developer` folder
-(`<page>-<date time>.txt` and `.png`), the line "Saved Developer/..." on a
+(`<page>-<yyyymmdd>-<hhmmss>.txt` and `.png`), the line "Saved Developer/..." on a
 **raised** pill over the keys for **hold-long**, and the Screenshot's
 shutter.
 
@@ -10479,10 +10479,10 @@ rows: **Start Test**, the key codes the handheld sends, its sticks, what
 MENU does, and how the last test ended. **A starts the test** (capture):
 every key, both sticks, MENU, START, the shoulders, the volume keys and the
 hotkey chords only light their picture, and the rows become what the
-kernel sent, newest first: the button's glyph, its evdev code, and the value
-1 down, 0 up and 2 a repeat with the time since its down or last repeat;
-the line under the picture names the last ("BTN_EAST 0x131 · 1"). Nothing
-navigates and nothing fires: MENU's chords and the battery's take nothing,
+kernel sent, newest first: the button's glyph, its evdev code in decimal
+as evtest writes it, and the value, 1 down, 0 up and 2 a repeat, with the
+time since its down or last repeat; the line under the picture and the rows
+names the last ("BTN_EAST 305 · 1"). Nothing navigates and nothing fires: MENU's chords and the battery's take nothing,
 the volume keys move no level, and the sticks move no cursor. **Leaving:**
 B held for **hold-test-end** (five seconds), a ring filling round B's glyph
 from the top in **accent-ink** (the stick gauge's wait ring,
@@ -10498,11 +10498,11 @@ the launcher as the way out of a screen that stops answering.
 (`src/device/<id>_gpio.h`): its keys, its jack line, its charger line, its
 motor and its lights. The readout is the filters, Left/Right going round
 All, Keys, Power, Lights and Other, the one on underlined in
-**accent-ink**, and the count and **Read Only** at the right; the rows are
+**accent-ink**, and **Read Only** at the right; the rows are
 each line's pin, number and name, and its direction and level now as the
 kernel says it (debugfs's gpio list, mounted read-only for the page where
 it is not, as the kits' Hardware Check mounts it). A line no driver holds
-says "Not Held". A shows a line's facts: the tree's direction, active level,
+says "Unused". A shows a line's facts: the tree's direction, active level,
 pull and owner, the kernel's label for it now, and **Writes: Read Only**.
 Nothing on the page writes a line.
 

@@ -22,9 +22,6 @@
 /* The kernel's list of the GPIOs its drivers hold */
 #define DEBUGFS     "/sys/kernel/debug"
 #define DEBUG_GPIO  DEBUGFS "/gpio"
-/* A row's columns: the pin, its number (its right edge), its name */
-#define GP_NUM_R    260
-#define GP_NAME_X   290
 
 static const char *const FILTER[1 + DEV_GPIO_GROUPS] = { "All", "Keys", "Power", "Lights", "Other" };
 
@@ -62,7 +59,7 @@ static void value(int i, char *out, size_t n)
 
 	if (k->known && k->level >= 0) snprintf(out, n, "%s \xc2\xb7 %d", k->out ? "Out" : "In", k->level);
 	else if (k->known) snprintf(out, n, "%s \xc2\xb7 ?", k->out ? "Out" : "In");
-	else if (g_gp.read) snprintf(out, n, "%s \xc2\xb7 Not Held", g->out ? "Out" : "In");
+	else if (g_gp.read) snprintf(out, n, "%s \xc2\xb7 Unused", g->out ? "Out" : "In");
 	else snprintf(out, n, "%s", g->out ? "Out" : "In");
 }
 
@@ -147,7 +144,7 @@ static void body(app *a, const SDL_Rect *r)
 	const device_profile *p = prof();
 	TTF_Font *f = ui_font(UI_F_META);
 	const int bottom = dt_content_bottom(r);
-	int ids[GP_MAX], n = rows_of(ids), i, y, x, vis;
+	int ids[GP_MAX], n = rows_of(ids), i, y, x, vis, num_r = 0, name_x = 0;
 
 	if (g_gp.detail && n > 0) {
 		dt_row rows[8];
@@ -167,7 +164,7 @@ static void body(app *a, const SDL_Rect *r)
 
 		x = r->x + DT_ROW_IN;
 		ui_button(a->r, KEYHINT_LEFT_RIGHT, x + gw / 2, mid, 32, UI_BUTTON_PLAIN);
-		x += gw + 3 * DS_GRID;
+		x += gw + 2 * DS_GRID;
 		for (i = 0; i <= DEV_GPIO_GROUPS; i++) {
 			const int w = ui_text_width(f, FILTER[i]);
 			const bool on = i == g_gp.filter;
@@ -176,7 +173,7 @@ static void body(app *a, const SDL_Rect *r)
 			if (on)
 				ui_round_rect(a->r, &(SDL_Rect){ x, mid + ui_cap_height(f) / 2 + DS_GRID, w, 5 },
 				              DS_RADIUS_BAR, dt_col(t->accent_ink));
-			x += w + 3 * DS_GRID;
+			x += w + 2 * DS_GRID;
 		}
 		dt_fits(f, "Read Only", r->x + r->w - DT_ROW_IN - x);
 		ui_text(a->r, f, "Read Only", r->x + r->w - DT_ROW_IN, ui_cap_y(f, mid), 1, dt_col(t->text_dim));
@@ -187,6 +184,22 @@ static void body(app *a, const SDL_Rect *r)
 	if (g_gp.sel < g_gp.top) g_gp.top = g_gp.sel;
 	if (g_gp.sel >= g_gp.top + vis) g_gp.top = g_gp.sel - vis + 1;
 	if (g_gp.top > n - vis) g_gp.top = n - vis > 0 ? n - vis : 0;
+	/* The rows' columns from the table's own words: the pin, its number
+	 * right-aligned after the widest pin, the name after the widest number */
+	{
+		int pw = 0, nw = 0, k;
+
+		for (k = 0; k < lines_n(); k++) {
+			char num[16];
+			int w = ui_text_width(f, p->gpio[k].pin);
+
+			snprintf(num, sizeof num, "%d", p->gpio[k].number);
+			if (w > pw) pw = w;
+			if ((w = ui_text_tabular_width(f, num)) > nw) nw = w;
+		}
+		num_r = DT_ROW_IN + pw + 2 * DS_GRID + nw;
+		name_x = num_r + 3 * DS_GRID;
+	}
 	if (!n) dt_line_draw(a, r->x + DT_ROW_IN, y, p->n_gpio ? "No line here" : "No lines stated for this handheld",
 	                     t->text_soft, -1);
 	for (i = g_gp.top; i < n && i < g_gp.top + vis; i++) {
@@ -204,11 +217,11 @@ static void body(app *a, const SDL_Rect *r)
 		/* the label in three columns: the pin, its number, its name */
 		ui_text(a->r, f, g->pin, r->x + DT_ROW_IN, ui_cap_y(f, mid), -1, soft);
 		snprintf(num, sizeof num, "%d", g->number);
-		ui_text_tabular(a->r, f, num, r->x + DT_ROW_IN + GP_NUM_R, ui_cap_y(f, mid), 1, dim);
-		room = r->w - GP_NAME_X - 3 * DT_ROW_IN - ui_text_tabular_width(f, val);
+		ui_text_tabular(a->r, f, num, r->x + num_r, ui_cap_y(f, mid), 1, dim);
+		room = r->w - name_x - 2 * DT_ROW_IN - ui_text_tabular_width(f, val);
 		dt_fits(f, g->name, room);
 		ui_fit_text(f, g->name, fit, sizeof fit, room);
-		ui_text(a->r, f, fit, r->x + DT_ROW_IN + GP_NAME_X, ui_cap_y(f, mid), -1, soft);
+		ui_text(a->r, f, fit, r->x + name_x, ui_cap_y(f, mid), -1, soft);
 	}
 	if (g_gp.top > 0)
 		ds_more(a->r, (float)(r->x + r->w / 2), (float)(y - DS_MORE_H - 2), true, dt_col(t->text_dim));

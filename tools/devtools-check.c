@@ -449,9 +449,9 @@ int main(void)
 		dt_event e = { 0x131, IN_BACK, DT_EV_UP, 0, 212 };
 
 		devtools_code_text(0x130, s, sizeof s);
-		CHECK(!strcmp(s, "BTN_SOUTH 0x130"), "a code's name: %s", s);
+		CHECK(!strcmp(s, "BTN_SOUTH 304"), "a code's name: %s", s);
 		devtools_code_text(0x2ff, s, sizeof s);
-		CHECK(!strcmp(s, "0x2ff"), "an unknown code alone: %s", s);
+		CHECK(!strcmp(s, "767"), "an unknown code alone: %s", s);
 		devtools_event_text(&e, s, sizeof s);
 		CHECK(!strcmp(s, "Up \xc2\xb7 212 ms"), "a let-go's value: %s", s);
 	}

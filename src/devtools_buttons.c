@@ -14,15 +14,19 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The keys' picture, and the column of rows beside it */
-#define BT_PAD_W   440
-#define BT_PAD_H   292
-#define BT_COL_GAP (4 * DS_GRID)
+/* The controls' picture at the body's left, and the column of rows beside
+ * it. The picture is a drawing: its places below are its own shape (a
+ * handheld's front, flattened), not places on the screen. Six rows stand
+ * beside it, and the readout's line goes under both */
+#define BT_PAD_W   400
+#define BT_PAD_H   (6 * DT_ROW_H)
+#define BT_COL_GAP (3 * DS_GRID)
 /* The glyphs in the picture: the face buttons, the other keys, the d-pad,
- * and a log row's */
-#define BT_FACE    52
+ * a stick's gauge; and a log row's glyph */
+#define BT_FACE    48
 #define BT_KEY     44
-#define BT_DPAD    120
+#define BT_DPAD    108
+#define BT_STICK   24
 #define BT_LOG     32
 
 static struct {
@@ -78,35 +82,36 @@ static void stick_draw(app *a, int i, int cx, int cy, int rad)
 static void pad_draw(app *a, int px, int py)
 {
 	const device_profile *p = prof();
-	const int fx = px + 365, fy = py + 132, by = py + 250;
+	const int fx = px + 330, fy = py + 132, fd = 46, by = py + 250;
 	float arm[UI_DPAD_ARMS] = { lit(a, IN_UP), lit(a, IN_DOWN), lit(a, IN_LEFT), lit(a, IN_RIGHT) };
 
-	glyph(a, IN_L2, px + 45, py + 26, BT_KEY);
-	glyph(a, IN_L1, px + 140, py + 26, BT_KEY);
-	glyph(a, IN_R1, px + 300, py + 26, BT_KEY);
-	glyph(a, IN_R2, px + 395, py + 26, BT_KEY);
-	ui_dpad(a->r, px + 75, py + 132, BT_DPAD, arm, 1.0f, 1.0f);
-	glyph(a, IN_SELECT, px + 188, py + 104, BT_KEY);
-	glyph(a, IN_START, px + 252, py + 104, BT_KEY);
-	glyph(a, IN_MENU, px + 220, py + 160, BT_KEY);
-	glyph(a, IN_X, fx, fy - 50, BT_FACE);
-	glyph(a, IN_Y, fx - 50, fy, BT_FACE);
-	glyph(a, IN_ACCEPT, fx + 50, fy, BT_FACE);
-	glyph(a, IN_BACK, fx, fy + 50, BT_FACE);
+	glyph(a, IN_L2, px + 40, py + 24, BT_KEY);
+	glyph(a, IN_L1, px + 122, py + 24, BT_KEY);
+	glyph(a, IN_R1, px + 278, py + 24, BT_KEY);
+	glyph(a, IN_R2, px + 360, py + 24, BT_KEY);
+	ui_dpad(a->r, px + 70, fy, BT_DPAD, arm, 1.0f, 1.0f);
+	/* SELECT, START and MENU down the middle, room for a word's pill */
+	glyph(a, IN_SELECT, px + 196, fy - 52, BT_KEY);
+	glyph(a, IN_START, px + 196, fy, BT_KEY);
+	glyph(a, IN_MENU, px + 196, fy + 52, BT_KEY);
+	glyph(a, IN_X, fx, fy - fd, BT_FACE);
+	glyph(a, IN_Y, fx - fd, fy, BT_FACE);
+	glyph(a, IN_ACCEPT, fx + fd, fy, BT_FACE);
+	glyph(a, IN_BACK, fx, fy + fd, BT_FACE);
 	/* B's hold under way: its ring fills round it (DS_MS_HOLD_TEST_END) */
 	if (g_bt.cap.on)
-		ds_ring_fill(a->r, (float)fx, (float)(fy + 50), BT_FACE / 2.0f + 12.0f, 6.0f,
+		ds_ring_fill(a->r, (float)fx, (float)(fy + fd), BT_FACE / 2.0f + DS_GRID + 2.0f, 6.0f,
 		             devtools_cap_ring(&g_bt.cap, dt_now()), dt_col(theme()->accent_ink));
-	ui_rocker(a->r, px + 75, by, BT_KEY, lit(a, IN_VOLDN), lit(a, IN_VOLUP), 1.0f, 1.0f);
-	ui_power(a->r, px + 185, by, BT_KEY, lit(a, IN_POWER), 1.0f, 1.0f);
+	ui_rocker(a->r, px + 70, by, BT_KEY, lit(a, IN_VOLDN), lit(a, IN_VOLUP), 1.0f, 1.0f);
+	ui_power(a->r, px + 166, by, BT_KEY, lit(a, IN_POWER), 1.0f, 1.0f);
 	if (p->input.stick[DEV_STICK_L].present || p->input.stick[DEV_STICK_R].present) {
-		if (p->input.stick[DEV_STICK_L].present) stick_draw(a, DEV_STICK_L, px + 290, by, 30);
-		if (p->input.stick[DEV_STICK_R].present) stick_draw(a, DEV_STICK_R, px + 395, by, 30);
+		if (p->input.stick[DEV_STICK_L].present) stick_draw(a, DEV_STICK_L, px + 262, by, BT_STICK);
+		if (p->input.stick[DEV_STICK_R].present) stick_draw(a, DEV_STICK_R, px + 356, by, BT_STICK);
 	} else {
-		if (has(IN_BRIGHTDN)) glyph(a, IN_BRIGHTDN, px + 300, by, BT_KEY);
-		if (has(IN_BRIGHTUP)) glyph(a, IN_BRIGHTUP, px + 380, by, BT_KEY);
-		if (has(IN_L3)) glyph(a, IN_L3, px + 300, by, BT_KEY);
-		if (has(IN_R3)) glyph(a, IN_R3, px + 380, by, BT_KEY);
+		if (has(IN_BRIGHTDN)) glyph(a, IN_BRIGHTDN, px + 266, by, BT_KEY);
+		if (has(IN_BRIGHTUP)) glyph(a, IN_BRIGHTUP, px + 346, by, BT_KEY);
+		if (has(IN_L3)) glyph(a, IN_L3, px + 266, by, BT_KEY);
+		if (has(IN_R3)) glyph(a, IN_R3, px + 346, by, BT_KEY);
 	}
 }
 
@@ -126,7 +131,7 @@ static int facts(dt_row *rows, char (*v)[64])
 	rows[n] = (dt_row){ "Sticks", v[n], false };
 	n++;
 	/* What the engine does with MENU on every handheld (src/inengine.h) */
-	rows[n++] = (dt_row){ "MENU", "When Let Go", false };
+	rows[n++] = (dt_row){ "MENU", "On Let Go", false };
 	if (g_bt.cap.ended == DT_CAP_ON) snprintf(v[n], 64, "None Yet");
 	else snprintf(v[n], 64, "%d \xc2\xb7 %s", g_bt.cap.ended_events,
 	              g_bt.cap.ended == DT_CAP_END_HOLD ? "B Held" : "Idle 10 s");
@@ -166,21 +171,22 @@ static void body(app *a, const SDL_Rect *r)
 	const ds_theme *t = theme();
 	TTF_Font *f = ui_font(UI_F_META);
 	const int cx = r->x + BT_PAD_W + BT_COL_GAP, cw = r->w - BT_PAD_W - BT_COL_GAP;
-	const int bottom = dt_content_bottom(r);
+	const int bottom = r->y + BT_PAD_H, under = r->y + BT_PAD_H + 2 * DS_GRID;
 	char line[160];
 	int y, i;
 
 	pad_draw(a, r->x, r->y);
-	/* The readout under the picture: the last thing the kernel said */
+	/* The readout under the picture and the rows: the last thing the kernel
+	 * said, its name, its code and its value */
 	if (g_bt.cap.on && g_bt.last_seen) {
 		char code[64];
 
 		devtools_code_text(g_bt.last_code, code, sizeof code);
 		snprintf(line, sizeof line, "%s \xc2\xb7 %d", code, g_bt.last_value);
-		dt_fits(f, line, BT_PAD_W + BT_COL_GAP);
-		dt_line_draw(a, r->x, r->y + BT_PAD_H, line, t->text, -1);
+		dt_fits(f, line, r->w);
+		dt_line_draw(a, r->x + DT_ROW_IN, under, line, t->text, -1);
 	} else {
-		dt_line_draw(a, r->x, r->y + BT_PAD_H, g_bt.cap.on ? "Press any key" : "A starts the test",
+		dt_line_draw(a, r->x + DT_ROW_IN, under, g_bt.cap.on ? "Press any key" : "A starts the test",
 		             t->text_soft, -1);
 	}
 	if (!g_bt.cap.on) {
@@ -212,9 +218,10 @@ static void body(app *a, const SDL_Rect *r)
 		int x = cx + DT_ROW_IN, mid = y + DT_ROW_H / 2;
 
 		if (e->b != IN_NONE) x += event_glyph(a, e->b, x, mid) + 2 * DS_GRID;
-		snprintf(code, sizeof code, "0x%x", e->code);
+		/* the code as evtest writes it, in decimal; the value as the
+		 * kernel sends it, 1 down, 0 up, 2 a repeat, and its time */
+		snprintf(code, sizeof code, "%d", e->code);
 		ui_text_tabular(a->r, f, code, x, ui_cap_y(f, mid), -1, dt_col(t->text_soft));
-		/* the value as the kernel sends it: 1 down, 0 up, 2 a repeat */
 		if (e->kind == DT_EV_DOWN) snprintf(val, sizeof val, "1");
 		else snprintf(val, sizeof val, "%d \xc2\xb7 %u ms", e->kind == DT_EV_UP ? 0 : 2, e->ms);
 		dt_fits(f, val, cx + cw - DT_ROW_IN - x - ui_text_tabular_width(f, code) - DT_ROW_IN);
@@ -269,13 +276,11 @@ static void snap(FILE *f)
 	}
 }
 
+/* The codes it sends; its sticks are on the page (a page's name and its
+ * line share a menu row) */
 static void line(char *out, size_t n)
 {
-	const device_profile *p = prof();
-	int sticks = p->input.stick[0].present + p->input.stick[1].present;
-
-	if (sticks) snprintf(out, n, "%d Keys, %d Sticks", p->input.n_keys, sticks);
-	else snprintf(out, n, "%d Keys", p->input.n_keys);
+	snprintf(out, n, "%d Keys", prof()->input.n_keys);
 }
 
 static unsigned tick(unsigned now)
