@@ -1225,6 +1225,28 @@
 			opp-microvolt = <1100000 1100000 1150000>;
 			clock-latency-ns = <40000>;
 		};
+		/*
+		 * The PX30S table's two steps over 1296, at its plain (L0)
+		 * 1.15 V, as GKD's tree and Rockchip's px30.dtsi
+		 * (develop-5.10, px30s_cpu0_opp_table) have them; BL31's
+		 * scmi_clk_cpu lists both. There they are plain steps. Here
+		 * they are turbo-mode, which cpufreq keeps out of reach until
+		 * boost is on (/sys/devices/system/cpu/cpufreq/boost): MENU >
+		 * System > CPU Boost, off as it ships. A plain RK3326 keeps
+		 * the table above as it is.
+		 */
+		opp-1416000000 {
+			opp-hz = /bits/ 64 <1416000000>;
+			opp-microvolt = <1150000 1150000 1150000>;
+			clock-latency-ns = <40000>;
+			turbo-mode;
+		};
+		opp-1512000000 {
+			opp-hz = /bits/ 64 <1512000000>;
+			opp-microvolt = <1150000 1150000 1150000>;
+			clock-latency-ns = <40000>;
+			turbo-mode;
+		};
 	};
 
 	px30s_gpu_opp_table: px30s-gpu-opp-table {
