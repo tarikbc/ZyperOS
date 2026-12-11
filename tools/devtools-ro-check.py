@@ -25,7 +25,9 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "src").glob("devtools*.c"))
 # The snapshot's text and picture, in the card's Developer folder: the
 # shell's alone
-SNAPSHOT = {"src/devtools_screen.c": {"snapshot", "snap_write", "snap_text", "mkdir_p"}}
+SNAPSHOT = {"src/devtools_screen.c": {"snapshot", "snap_write", "snap_text", "mkdir_p"},
+            # ...and the log pack, START on Logs, copied there from /tmp
+            "src/devtools_logs.c": {"pack_save"}}
 # Writes a question asked for first (none yet)
 ASKED = set()
 # A test's writes, which A alone starts and which end as they began

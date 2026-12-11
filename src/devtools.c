@@ -24,6 +24,8 @@ static const struct { const char *name, *id; dt_group group; } PAGE[DT_PAGES] = 
 	[DT_POWER]   = { "Power and USB",     "power",   DT_HARDWARE },
 	[DT_CLOCKS]  = { "Clocks",            "clocks",  DT_HARDWARE },
 	[DT_MEMORY]  = { "Memory and Card",   "memory",  DT_HARDWARE },
+	[DT_NETWORK] = { "Network",           "network", DT_SYSTEM },
+	[DT_LOGS]    = { "Logs",              "logs",    DT_SYSTEM },
 };
 
 const char *devtools_group_name(dt_group g)
@@ -83,6 +85,9 @@ static const dt_act ACTS[] = {
 	{ DT_POWER,   "Nothing",    DT_ACT_READ, NULL },
 	{ DT_CLOCKS,  "Nothing",    DT_ACT_READ, NULL },
 	{ DT_MEMORY,  "Measure Card", DT_ACT_READ, NULL },
+	/* System's: the internet asked, a crash report opened */
+	{ DT_NETWORK, "Check Internet", DT_ACT_READ, NULL },
+	{ DT_LOGS,    "Open",       DT_ACT_READ, NULL },
 };
 
 const dt_act *devtools_acts(int *n)

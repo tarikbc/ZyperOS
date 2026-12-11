@@ -62,6 +62,8 @@ extern const dt_page_ops devtools_sound_ops;
 extern const dt_page_ops devtools_power_ops;
 extern const dt_page_ops devtools_clocks_ops;
 extern const dt_page_ops devtools_memory_ops;
+extern const dt_page_ops devtools_network_ops;
+extern const dt_page_ops devtools_logs_ops;
 
 /* ---- what the shell gives its pages ------------------------------------------ */
 

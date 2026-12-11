@@ -65,6 +65,8 @@ typedef enum {
 	DT_POWER,     /* Power and USB: the battery, the chargers, the port */
 	DT_CLOCKS,    /* Clocks: the CPU's, the GPU's and the memory's steps */
 	DT_MEMORY,    /* Memory and Card: RAM by process, the card's speed */
+	DT_NETWORK,   /* Network: Wi-Fi, the cable, zyperos.local, SSH */
+	DT_LOGS,      /* Logs: zyperos.log, the kernel's, crashes, the last restart */
 	DT_PAGES
 } dt_page;
 
