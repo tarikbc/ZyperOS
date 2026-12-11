@@ -174,9 +174,9 @@ static void body(app *a, const SDL_Rect *r)
 	const ds_theme *t = theme();
 	TTF_Font *f = ui_font(UI_F_META);
 	const int cx = r->x + BT_PAD_W + BT_COL_GAP, cw = r->w - BT_PAD_W - BT_COL_GAP;
-	const int bottom = r->y + BT_PAD_H, under = r->y + BT_PAD_H + 2 * DS_GRID;
+	const int bottom = r->y + BT_PAD_H, under = r->y + BT_PAD_H + DS_GRID;
 	char line[160];
-	int y, i, left_w = 0;
+	int y, i;
 
 	pad_draw(a, r->x, r->y);
 	/* The readout under the picture and the rows: the last thing the kernel
@@ -188,12 +188,11 @@ static void body(app *a, const SDL_Rect *r)
 		snprintf(line, sizeof line, "%s \xc2\xb7 %d", code, g_bt.last_value);
 		dt_fits(f, line, r->w - 2 * DT_ROW_IN);
 		dt_line_draw(a, r->x + DT_ROW_IN, under, line, t->text, -1);
-		left_w = ui_text_width(f, line);
 	} else {
 		dt_line_draw(a, r->x + DT_ROW_IN, under, g_bt.cap.on ? "Press any key" : "A starts the test",
 		             t->text_soft, -1);
 	}
-	/* ...and where the sticks are, raw, at its right during the test */
+	/* ...and under it, during the test, where the sticks are, raw */
 	if (g_bt.cap.on) {
 		int x[2] = { 0, 0 }, y[2] = { 0, 0 };
 		bool l = prof()->input.stick[DEV_STICK_L].present && stick_at(DEV_STICK_L, &x[0], &y[0]);
@@ -205,9 +204,8 @@ static void body(app *a, const SDL_Rect *r)
 			if (l) snprintf(sl, sizeof sl, "L %d, %d", x[0], y[0]);
 			if (rs) snprintf(sr, sizeof sr, "R %d, %d", x[1], y[1]);
 			snprintf(line, sizeof line, "%s%s%s", sl, l && rs ? " \xc2\xb7 " : "", sr);
-			/* beside the code's line, with room between them */
-			dt_fits(f, line, r->w - 2 * DT_ROW_IN - left_w - 4 * DS_GRID);
-			dt_line_draw(a, r->x + r->w - DT_ROW_IN, under, line, t->text_soft, 1);
+			dt_fits(f, line, r->w - 2 * DT_ROW_IN);
+			dt_line_draw(a, r->x + DT_ROW_IN, under + 5 * DS_GRID, line, t->text_soft, -1);
 		}
 	}
 	if (!g_bt.cap.on) {
