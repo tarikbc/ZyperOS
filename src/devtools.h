@@ -67,6 +67,10 @@ typedef enum {
 	DT_MEMORY,    /* Memory and Card: RAM by process, the card's speed */
 	DT_NETWORK,   /* Network: Wi-Fi, the cable, zyperos.local, SSH */
 	DT_LOGS,      /* Logs: zyperos.log, the kernel's, crashes, the last restart */
+	DT_DSYS,      /* Design System: the tokens, the type, the motion, Zyper */
+	DT_GLYPHS,    /* Glyphs: every handheld's buttons as it prints them */
+	DT_MODEL,     /* 3D Model: the Controls tab's handheld, turned by hand */
+	DT_TEXT,      /* Text: every string in each language, overflow marked */
 	DT_PAGES
 } dt_page;
 
@@ -114,6 +118,10 @@ bool devtools_proc_status(const char *text, char *name, size_t n, long *rss);
 /* Microvolts, microamps or millidegrees as power_supply and thermal write
  * them, as a number: false for none */
 bool devtools_long(const char *text, long *out);
+
+/* WCAG's contrast of two colors (0xRRGGBB), in hundredths: 2100 is 21:1,
+ * black on white; 100 is a color on itself */
+int devtools_contrast(unsigned a, unsigned b);
 
 /* ---- the button test ------------------------------------------------------ */
 

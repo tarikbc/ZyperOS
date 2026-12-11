@@ -3,6 +3,7 @@
 #include "devtools.h"
 
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 
 #include "design.h"
@@ -26,6 +27,10 @@ static const struct { const char *name, *id; dt_group group; } PAGE[DT_PAGES] = 
 	[DT_MEMORY]  = { "Memory and Card",   "memory",  DT_HARDWARE },
 	[DT_NETWORK] = { "Network",           "network", DT_SYSTEM },
 	[DT_LOGS]    = { "Logs",              "logs",    DT_SYSTEM },
+	[DT_DSYS]    = { "Design System",     "design",  DT_DESIGN },
+	[DT_GLYPHS]  = { "Glyphs",            "glyphs",  DT_DESIGN },
+	[DT_MODEL]   = { "3D Model",          "model",   DT_DESIGN },
+	[DT_TEXT]    = { "Text",              "text",    DT_DESIGN },
 };
 
 const char *devtools_group_name(dt_group g)
@@ -88,6 +93,11 @@ static const dt_act ACTS[] = {
 	/* System's: the internet asked, a crash report opened */
 	{ DT_NETWORK, "Check Internet", DT_ACT_READ, NULL },
 	{ DT_LOGS,    "Open",       DT_ACT_READ, NULL },
+	/* Design's: drawn, nothing more */
+	{ DT_DSYS,    "Play",       DT_ACT_READ, NULL },
+	{ DT_GLYPHS,  "Nothing",    DT_ACT_READ, NULL },
+	{ DT_MODEL,   "Light Each", DT_ACT_READ, NULL },
+	{ DT_TEXT,    "Wide Only",  DT_ACT_READ, NULL },
 };
 
 const dt_act *devtools_acts(int *n)
@@ -164,6 +174,26 @@ bool devtools_long(const char *text, long *out)
 	if (!text) return false;
 	*out = strtol(text, &end, 10);
 	return end != text;
+}
+
+static double lum_channel(unsigned c)
+{
+	const double v = (double)c / 255.0;
+
+	return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4);
+}
+
+static double lum(unsigned rgb)
+{
+	return 0.2126 * lum_channel(rgb >> 16 & 0xff) + 0.7152 * lum_channel(rgb >> 8 & 0xff) +
+	       0.0722 * lum_channel(rgb & 0xff);
+}
+
+int devtools_contrast(unsigned a, unsigned b)
+{
+	const double la = lum(a), lb = lum(b), hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+
+	return (int)((hi + 0.05) / (lo + 0.05) * 100.0 + 0.5);
 }
 
 /* ---- the button test ------------------------------------------------------ */

@@ -272,6 +272,11 @@ static void check_reads(void)
 	CHECK(!devtools_proc_status("State:\tS\nXName:\tx\n", name, sizeof name, &rss), "no Name line, no process");
 	CHECK(devtools_long("-412000\n", &t) && t == -412000, "a current out of the battery");
 	CHECK(!devtools_long("", &t) && !devtools_long(NULL, &t), "no number, none read");
+	CHECK(devtools_contrast(0x000000, 0xffffff) == 2100 && devtools_contrast(0xffffff, 0x000000) == 2100,
+	      "black on white is 21:1 either way");
+	CHECK(devtools_contrast(0x777777, 0x777777) == 100, "a color on itself is 1:1");
+	CHECK(devtools_contrast(0x767676, 0xffffff) >= 450, "#767676 on white passes 4.5:1 (%d)",
+	      devtools_contrast(0x767676, 0xffffff));
 }
 
 static void check_pages(void)

@@ -2660,7 +2660,7 @@ build-native/devtools-check: tools/devtools-check.c src/devtools.c src/devtools.
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
 	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
 	      -o $@ tools/devtools-check.c src/devtools.c src/inengine.c src/stickpad.c src/profile.c src/canvas.c \
-	      $(DEVICE_PROFILES)
+	      $(DEVICE_PROFILES) -lm
 
 # Developer Tools' list and pages drawn as each handheld draws them, in both
 # themes (tools/devtools-shot-check.py): nothing cut, the test's frame its
