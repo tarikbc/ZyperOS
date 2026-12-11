@@ -35,10 +35,10 @@
  * facts (rg35xxsp_usb.h), not from the usb_role switch this board does not
  * have.
  *
- * Its joypad driver is not in this kernel yet (the maintainer's next step),
- * so no button reaches the launcher until it is: the key table here is the
- * unit's device tree's, not measured with evtest. docs/devices/rg35xxsp.md,
- * "For a tester with an RG35XX SP", says how. */
+ * Its joypad driver is the Pixel 2's, taken from board/px2/patches/linux by
+ * reference now that #624 is on main: the key table here is the unit's device
+ * tree's, not measured with evtest. docs/devices/rg35xxsp.md, "For a tester
+ * with an RG35XX SP", says how. */
 #include "rg35xxsp_levels.h"
 #include "rg35xxsp_usb.h"
 /* The board's cable facts and this device's plat_cable_link, in their own

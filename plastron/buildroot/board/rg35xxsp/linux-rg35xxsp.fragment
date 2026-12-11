@@ -109,14 +109,14 @@ CONFIG_RTW88_8821CS=y
 
 # The controls: the lid's gpio-keys, POWER's axp20x-pek and the volume keys in
 # the board's device tree, and evdev under them. The joypad node is there too,
-# but ROCKNIX's single-ADC joypad driver is NOT built: its 7.2 port is the
-# maintainer's next change, so until it lands the SP has no buttons. The
-# fragment names no line for it, and CONFIG_JOYSTICK_ROCKNIX_SINGLEADC is not
-# set. What goes is the drivers for what this board has not: no PS/2
-# controller (the H700 has no i8042), so the AT keyboard goes and the PS/2
-# mice with the mouse class, and SERIO - which carries the two - goes with
-# them; no ADC keypad; no keypad matrix map; and no PWM vibrator (the rumble
-# is the joypad's own, on PWM channel 2, and it comes back with the driver).
+# and ROCKNIX's single-ADC joypad driver is built: it is the Pixel 2's driver,
+# taken from board/px2/patches/linux by reference now that #624 is on main, and
+# its rumble and stick tuning come with it. What goes is the drivers for what
+# this board has not: no PS/2 controller (the H700 has no i8042), so the AT
+# keyboard goes and the PS/2 mice with the mouse class, and SERIO - which
+# carries the two - goes with them; no ADC keypad; no keypad matrix map; and no
+# separate PWM vibrator (the rumble is the joypad's own, on PWM channel 2).
+CONFIG_JOYSTICK_ROCKNIX_SINGLEADC=y
 # CONFIG_KEYBOARD_ATKBD is not set
 # CONFIG_SERIO is not set
 # CONFIG_INPUT_MOUSE is not set

@@ -54,10 +54,8 @@ CONFIG=$BOARD/linux-rg35xxsp.config
 # The fragment lines that may be left off for now, spelled exactly as the
 # fragment spells them, one per line: said and skipped, nothing else. There
 # are none: every line the fragment names must be in the built config,
-# exactly, or the build stops - a kernel without the panel, the backlight or
-# the Wi-Fi is not a build to hand anyone. The joypad driver is not built at
-# all yet (its 7.2 port is the next change), so the fragment names no line for
-# it rather than a may-be one.
+# exactly, or the build stops - a kernel without the panel, the backlight, the
+# Wi-Fi or the joypad is not a build to hand anyone.
 FRAGMENT_MAYBE=''
 CROSS_COMPILE=${CROSS_COMPILE:-aarch64-linux-gnu-}
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
@@ -169,6 +167,21 @@ cd "$SRC"
 # context - the device tree files they add to have grown at the end - and
 # each still lands on the line it names with one to go by.
 for p in "$BOARD"/patches/linux/*.patch; do
+	if ! git apply -p1 -C1 --whitespace=nowarn "$p"; then
+		echo "rg35xxsp-kernel: $(basename "$p") does not apply to $LINUX" >&2
+		exit 1
+	fi
+done
+
+# The joypad driver is not the SP's own: it is the Pixel 2's, on main since
+# #624. Its three patches are taken from board/px2/patches/linux by reference,
+# base driver first and then rumble and the stick tuning, so no copy here can
+# drift from that board's. -C1 for the same reason as above: their hunks sit
+# in files the SP's own patches have already changed.
+PX2_PATCHES=$(dirname "$0")/../buildroot/board/px2/patches/linux
+for p in "$PX2_PATCHES/5-rocknix-joypad.patch" \
+	"$PX2_PATCHES/8-px2-joypad-rumble.patch" \
+	"$PX2_PATCHES/8-px2-joypad-stick-tuning.patch"; do
 	if ! git apply -p1 -C1 --whitespace=nowarn "$p"; then
 		echo "rg35xxsp-kernel: $(basename "$p") does not apply to $LINUX" >&2
 		exit 1

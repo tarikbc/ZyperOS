@@ -33,8 +33,9 @@ and reset line, and the button pads and codes were read from its tree.
 
 What the unit did not show, and this page marks as unmeasured throughout: the
 first ZyperOS frame and the boot budget's inner edges, every button press under
-ZyperOS (the joypad driver is not in the kernel yet), the lid and suspend, the
-Wi-Fi, brightness and volume levels, and the battery and charger readings.
+ZyperOS (the driver is built; no key has been read with evtest), the lid and
+suspend, the Wi-Fi, brightness and volume levels, and the battery and charger
+readings.
 
 ### The boot budget
 
@@ -77,7 +78,7 @@ the measurement is the unit run.
 | `BTRFS_FS`, `F2FS_FS`, `ISO9660_FS`/`ZISOFS`, `UDF_FS`, `NTFS3_FS`, `MSDOS_FS`, `EXT2_FS`, `NFS_FS`/`NFSD`, `9P_FS` | the card carries FAT (boot), squashfs (root A and B) and exFAT (the games partition datapart makes); nothing else is ever mounted | **509 ms**: `fs/btrfs/Kconfig` selects `RAID6_PQ`, whose boot benchmark picks a parity function by timing eight of them (`raid6: int64x1 816 MB/s` to `neonx8 1874 MB/s`, 0.049 s to 0.558 s in the unit's log). It is the only selector in this config - `MD_RAID456`, the other, is off - so the benchmark goes with btrfs. The filesystems' own init calls are another 25 ms |
 | `MD` (RAID and device-mapper) | two card slots, but no RAID, LVM or dm-crypt; the image has no mdadm, lvm2 or cryptsetup | 1 ms or so, and the drivers' code |
 | `SND_SEQUENCER`, `SND_SPI`, `SND_SUN4I_SPDIF` | no MIDI, no SPI codec, and the SP does not bring SPDIF out; the H700's codec over sun4i-i2s is what ZyperOS's `asound.conf` opens and it stays | 2 ms or so |
-| `SERIO` (AT keyboard and PS/2 mice with it), `INPUT_MOUSE`, `KEYBOARD_ADC`, `INPUT_MATRIXKMAP`, `INPUT_PWM_VIBRA` | the H700 has no i8042 or PS/2 port; the buttons are GPIOs the joypad driver will poll (its 7.2 port is not in this kernel, so nothing is built for it yet), and its rumble is on PWM 2; the lid's gpio-keys and axp20x-pek stay | 1 ms or less |
+| `SERIO` (AT keyboard and PS/2 mice with it), `INPUT_MOUSE`, `KEYBOARD_ADC`, `INPUT_MATRIXKMAP`, `INPUT_PWM_VIBRA` | the H700 has no i8042 or PS/2 port; the buttons are GPIOs the joypad driver will poll (the Pixel 2's driver, taken from `board/px2/patches/linux` by reference), and its rumble is on PWM 2; the lid's gpio-keys and axp20x-pek stay | 1 ms or less |
 | `PCI` | the H616's tree has no PCIe controller and no node for one; the bus, its port driver, AER, ASPM, endpoint mode, and the PCI front ends of EHCI/OHCI and ALSA are for a bus that cannot be there | 2 ms or so |
 | `DRM_SUN6I_DSI`, `DRM_ITE_IT6263` | the panel is DPI (RGB from tcon-lcd0, mode and init from the SPI panel driver); no DSI node exists in this tree, and the IT6263 is an LVDS-to-HDMI bridge for other boards | no measurable time; 60 KB or so of code |
 
@@ -139,7 +140,7 @@ written from; "chosen" means a value ZyperOS's tree or code sets, not a reading.
 | Panel bus | not `spi0`: `spi_lcd` is a bit-banged SPI-GPIO bus on PI8 (CS), PI9 (SCK), PI10 (MOSI); panel reset PI14 active-low, 3.125 MHz | the unit's decompiled tree; `dts/README` | yes, node by node against the unit's tree |
 | Display engine | DE33: display-engine, mixer0, mixer1, tcon_top, tcon_lcd0 | `sun50i-h616.dtsi` plus the board's patch 0002 | the nodes match the unit's tree; no frame timed |
 | GPU | Mali-G31 over Panfrost, the Pixel 2's path (KMS/DRM, GBM, EGL) | `src/device/rg35xxsp.c` header | no: GPU steps and their cost are unmeasured |
-| Buttons | 17 GPIO keys in a polled joypad node, `amux-count 0`, poll 10 ms, rumble on PWM 2; no stick | `dts/README`; the unit's tree | codes read from the dtb, not with evtest; the driver is not in this kernel yet (#624 is on main) |
+| Buttons | 17 GPIO keys in a polled joypad node, `amux-count 0`, poll 10 ms, rumble on PWM 2; no stick | `dts/README`; the unit's tree | codes read from the dtb, not with evtest; the driver is the Pixel 2's, from `board/px2/patches/linux` by reference (#624 is on main) |
 | Volume | two keys of their own, PE1 (down) and PE2 (up), not a rocker axis | 2024.dts; `src/device/rg35xxsp_input.h` | unmeasured |
 | Power key | the AXP717's `axp20x-pek`, which sends `KEY_POWER` | `dts/README`; `src/device/rg35xxsp.c` | no power-key event read under ZyperOS |
 | Wi-Fi | the RTL8821CS is on the board, so a missing `wlan0` is Wi-Fi off, not a missing adapter | `src/device/rg35xxsp.c` header | not tried |
@@ -243,10 +244,10 @@ compatible loads a different panel firmware blob and gives a garbled screen
 
 ## What is left, in order
 
-1. **The buttons under ZyperOS.** The joypad driver is not in this
-   kernel: 17 GPIO keys are described in the tree, but nothing polls them, so
-   no button reaches the launcher. The table and codes above are what the
-   driver will deliver; they are not measured until the driver reaches a card.
+1. **The buttons under ZyperOS.** The joypad driver is built - the Pixel 2's,
+   taken from `board/px2/patches/linux` by reference now that #624 is on main -
+   and 17 GPIO keys are described in the tree. The table and codes above are
+   what it delivers; they are not measured until a tester presses each key.
 2. **The lid and suspend.** `gpio-keys-lid` (PE7, `SW_LID`,
    `wakeup-source`) is in the tree, but closing the lid does nothing that has
    been measured: no suspend entry, no wake, no lid event under ZyperOS.
