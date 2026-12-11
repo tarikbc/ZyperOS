@@ -96,3 +96,79 @@
 &bat_power_supply {
 	pmu_battery_cap = <0x1388>;
 };
+
+/*
+ * The keys and the two sticks, which brick-pad reads (kernel patch 0057), as
+ * TrimUI's input daemon has them (/usr/trimui/bin/trimui_inputd, firmware
+ * 1.1.1, not stripped: its pin table at 0x403240 with the labels at
+ * 0x403440, its stick thread trimui_poll_thread_joy_i2c, its defaults in
+ * pk_read_cal_config).
+ *
+ * The keys: the Brick's codes on the Brick Pro's pins. Against the Brick,
+ * L1 and L2 trade pins (PB2, PB4), and SELECT, START, MENU, F1 and F2 are
+ * on PH13, PH14, PH12, PH15 and PH16. Its three keys more have codes the
+ * Brick never sends, so one table of codes serves both (ZyperOS's
+ * src/device/brick_input.h): L3 and R3, the sticks' clicks on PE7 and PE8,
+ * BTN_TRIGGER_HAPPY2 and 3 (the Brick's F1 and F2 have BTN_THUMBL and
+ * BTN_THUMBR, and BTN_TRIGGER_HAPPY1 is the GKD Pixel 2's MENU), and HOME on
+ * PH18, KEY_HOMEPAGE, the code TrimUI's own pad sends for it.
+ *
+ * The sticks: a converter each on twi3 (/dev/i2c-3), the left at 0x29 and
+ * the right at 0x28 (the daemon reads 0x52 and then 0x50, shifted down one,
+ * as the X and Y of its first stick and then of its second). Register 0xb0
+ * gives four bytes, X then Y, each a 12-bit reading, big-endian, every
+ * 16 ms (its usleep(16000)). The daemon reports each axis inverted (a
+ * higher reading is left or up) and scaled to full at its defaults, the
+ * middle 2048, 1450 one way and 2750 the other (x_min, x_max, x_zero and
+ * the same for y): from the middle 702 up and 598 down, so a gain of 257%
+ * on the reading's positive side and 302% on its negative side brings
+ * each end to full scale (1800). Its dead middle is round, 0.1 of full
+ * scale (its deadzone, 0.1): 180. It reports a change of more than 127 of
+ * its 32760: 7 of 1800, the fuzz. The middle is where each stick rests as
+ * brick-pad starts, as on the R36S; the gains a calibration measures
+ * replace these (src/stickcal.h).
+ */
+&brick_pad {
+	key-gpios = <&pio 0x03 0x0c 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x0d 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x12 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x13 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x01 0x02 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x11 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x01 0x04 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x01 0x05 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x0d 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x0e 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x0c 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x0f 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x10 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x11 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x0e 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x0f 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x10 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x14 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x03 0x15 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x04 0x07 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x04 0x08 0x00 0x01 0xffffffff 0xffffffff>,
+	            <&pio 0x07 0x12 0x00 0x01 0xffffffff 0xffffffff>;
+	linux,codes = <0x130 0x131 0x133 0x134 0x136 0x137 0x138 0x139 0x13a 0x13b 0x13c 0x13d 0x13e 0x220 0x221 0x222 0x223 0x72 0x73 0x2c1 0x2c2 0xac>;
+	key-names = "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "Menu", "F1", "F2", "Up", "Down", "Left", "Right", "Volume down", "Volume up", "L3", "R3", "Home";
+	sticks-i2c-bus = <&twi3>;
+	sticks-i2c-addrs = <0x29 0x28>;
+	sticks-i2c-reg = <0xb0>;
+	sticks-poll-interval = <0x10>;
+	sticks-deadzone = <0xb4>;
+	sticks-fuzz = <0x07>;
+	abs_x-p-tuning = <0x101>;
+	abs_x-n-tuning = <0x12e>;
+	abs_y-p-tuning = <0x101>;
+	abs_y-n-tuning = <0x12e>;
+	abs_rx-p-tuning = <0x101>;
+	abs_rx-n-tuning = <0x12e>;
+	abs_ry-p-tuning = <0x101>;
+	abs_ry-n-tuning = <0x12e>;
+	invert-absx;
+	invert-absy;
+	invert-absrx;
+	invert-absry;
+};

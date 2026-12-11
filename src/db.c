@@ -31,7 +31,10 @@ static const db_default device_defaults[] = {
 	{ "audioout",   "auto" },  /* auto | speaker - see src/audioout.h */
 	{ "channels",   "auto" },  /* auto | stereo | mono | left | right - ditto */
 	{ "home",       "spotlight" }, /* home layout, independent of Appearance */
-	{ "battery_icon", "bars" },  /* bars | percentage | time: the corner's battery */
+	/* bars | percentage | time | both: the corner's battery; the charge in
+	 * the cell on a new card (2026-12-11; bars before, which a card that
+	 * has it keeps, as seeding writes only what is absent) */
+	{ "battery_icon", "percentage" },
 	{ "autooff",    "120" },   /* seconds without input, 0 is off */
 	{ "wifi",       "0"  },    /* what THIS device was last doing, not the */
 	{ "bluetooth",  "0"  },    /* shipped default - seeding merges the two */

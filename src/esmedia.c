@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "esmedia.h"
+#include "card2io.h"
 #include "cartlabel.h"
 #include "snaps.h"
 #include "titletext.h"
@@ -75,6 +76,10 @@ typedef struct {
 } es_game;
 
 typedef struct es_index {
+	/* The folder, under the games root it is in: the system card's Roms/,
+	 * or a second card's (src/card2lib.h), where a folder of the same name
+	 * is another folder */
+	char      roms[ES_PATH];
 	char      folder[LIB_NAME];
 	unsigned  dirs;          /* the D_ bits of the media folders it has */
 	es_game  *g;
@@ -375,18 +380,19 @@ static void stem_of(const char *rel, char *out, size_t n)
 	lower(out);
 }
 
+/* On the second card a link is no file and no folder (src/card2io.h) */
 static bool is_file(const char *p)
 {
 	struct stat st;
 
-	return stat(p, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0;
+	return card2io_stat(p, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0;
 }
 
 static bool is_dir(const char *p)
 {
 	struct stat st;
 
-	return stat(p, &st) == 0 && S_ISDIR(st.st_mode);
+	return card2io_stat(p, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
 /* ---- the index ----------------------------------------------------------- */
@@ -435,7 +441,7 @@ static void table_stems(es_index *x, const char *roms, const es_name *const *tab
 			if (!(x->dirs & (1u << dir)) || (read & (1u << dir))) continue;
 			read |= 1u << dir;
 			snprintf(p, sizeof p, "%s/%s/%s", roms, x->folder, DIRS[dir]);
-			if (!(d = opendir(p))) continue;
+			if (!(d = card2io_opendir(p))) continue;
 			while ((e = readdir(d))) {
 				size_t len = strlen(e->d_name);
 
@@ -477,10 +483,10 @@ static void media_stems(es_index *x, const char *roms)
 	table_stems(x, roms, COVER, COVER_N, 2, &x->cstems, &x->nc);
 }
 
-static es_index *index_find(const char *folder)
+static es_index *index_find(const char *roms, const char *folder)
 {
 	for (es_index *x = g_idx; x; x = x->next)
-		if (!strcmp(x->folder, folder)) return x;
+		if (!strcmp(x->folder, folder) && !strcmp(x->roms, roms)) return x;
 	return NULL;
 }
 
@@ -515,10 +521,15 @@ static char *list_read(const char *roms, const char *folder, size_t *len)
 	FILE *f;
 
 	snprintf(p, sizeof p, "%s/%s/gamelist.xml", roms, folder);
-	if (stat(p, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > ES_LIST_MAX)
+	/* the size is the opened file's: on the second card it is opened with
+	 * no link followed and only as a plain file (src/card2io.h) */
+	if (card2io_stat(p, &st) != 0 || !S_ISREG(st.st_mode)) return NULL;
+	if (!(f = card2io_fopen(p, "rb"))) return NULL;
+	if (fstat(fileno(f), &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
+	    st.st_size > ES_LIST_MAX || !(buf = malloc((size_t)st.st_size + 1))) {
+		fclose(f);
 		return NULL;
-	if (!(f = fopen(p, "rb"))) return NULL;
-	if (!(buf = malloc((size_t)st.st_size + 1))) { fclose(f); return NULL; }
+	}
 	*len = fread(buf, 1, (size_t)st.st_size, f);
 	fclose(f);
 	buf[*len] = '\0';
@@ -535,6 +546,7 @@ static es_index *index_make(const char *roms, const char *folder)
 	int cap = 0;
 
 	if (!x) return NULL;
+	snprintf(x->roms, sizeof x->roms, "%s", roms);
 	snprintf(x->folder, sizeof x->folder, "%s", folder);
 	for (int d = 0; d < D_COUNT; d++) {
 		snprintf(p, sizeof p, "%s/%s/%s", roms, folder, DIRS[d]);
@@ -598,7 +610,7 @@ void es_build(const char *roms, const char *folder)
 
 	if (!roms || !folder || !folder[0]) return;
 	pthread_mutex_lock(&g_lock);
-	x = index_find(folder);
+	x = index_find(roms, folder);
 	pthread_mutex_unlock(&g_lock);
 	if (x) return;
 	/* Built outside the lock: a frame asking without `wait` is never held
@@ -607,7 +619,7 @@ void es_build(const char *roms, const char *folder)
 	x = index_make(roms, folder);
 	if (!x) return;
 	pthread_mutex_lock(&g_lock);
-	if (index_find(folder)) {
+	if (index_find(roms, folder)) {
 		pthread_mutex_unlock(&g_lock);
 		index_free(x);
 		return;
@@ -617,12 +629,12 @@ void es_build(const char *roms, const char *folder)
 	pthread_mutex_unlock(&g_lock);
 }
 
-bool es_ready(const char *folder)
+bool es_ready(const char *roms, const char *folder)
 {
 	bool ready;
 
 	pthread_mutex_lock(&g_lock);
-	ready = folder && index_find(folder) != NULL;
+	ready = roms && folder && index_find(roms, folder) != NULL;
 	pthread_mutex_unlock(&g_lock);
 	return ready;
 }
@@ -643,14 +655,14 @@ void es_forget(void)
 	}
 }
 
-void es_forget_folder(const char *folder)
+void es_forget_folder(const char *roms, const char *folder)
 {
 	es_index **at, *x = NULL;
 
-	if (!folder) return;
+	if (!roms || !folder) return;
 	pthread_mutex_lock(&g_lock);
 	for (at = &g_idx; *at; at = &(*at)->next)
-		if (!strcmp((*at)->folder, folder)) { x = *at; *at = x->next; break; }
+		if (!strcmp((*at)->folder, folder) && !strcmp((*at)->roms, roms)) { x = *at; *at = x->next; break; }
 	pthread_mutex_unlock(&g_lock);
 	index_free(x);
 }
@@ -686,7 +698,7 @@ static bool seen(const char *roms, const char *folder, const char *file, const c
 	if (!folder || !folder[0] || !file || !name) return false;
 	if (wait) es_build(roms, folder);
 	pthread_mutex_lock(&g_lock);
-	if (!(x = index_find(folder))) { pthread_mutex_unlock(&g_lock); return false; }
+	if (!(x = index_find(roms, folder))) { pthread_mutex_unlock(&g_lock); return false; }
 	s->dirs = x->dirs;
 	if ((i = entry_of(x, file, name)) >= 0) {
 		s->listed = true;
@@ -735,18 +747,18 @@ bool es_media(const char *roms, const char *folder, const char *file, const char
 	       (out[0] = '\0', false);
 }
 
-bool es_has_video(const char *folder, const char *file, const char *name)
+bool es_has_video(const char *roms, const char *folder, const char *file, const char *name)
 {
 	char k[LIB_NAME], *key = k;
 	es_index *x;
 	bool has = false;
 	int i;
 
-	if (!folder || !file || !name) return false;
+	if (!roms || !folder || !file || !name) return false;
 	snprintf(k, sizeof k, "%s", name);
 	lower(k);
 	pthread_mutex_lock(&g_lock);
-	if ((x = index_find(folder))) {
+	if ((x = index_find(roms, folder))) {
 		has = x->nv && bsearch(&key, x->vstems, (size_t)x->nv, sizeof *x->vstems, str_cmp);
 		if (!has && (i = entry_of(x, file, name)) >= 0) has = x->g[i].media[M_VIDEO] != NULL;
 	}
@@ -754,18 +766,18 @@ bool es_has_video(const char *folder, const char *file, const char *name)
 	return has;
 }
 
-bool es_has_cover(const char *folder, const char *file, const char *name)
+bool es_has_cover(const char *roms, const char *folder, const char *file, const char *name)
 {
 	char k[LIB_NAME], *key = k;
 	es_index *x;
 	bool has = false;
 	int i;
 
-	if (!folder || !file || !name) return false;
+	if (!roms || !folder || !file || !name) return false;
 	snprintf(k, sizeof k, "%s", name);
 	lower(k);
 	pthread_mutex_lock(&g_lock);
-	if ((x = index_find(folder))) {
+	if ((x = index_find(roms, folder))) {
 		has = x->nc && bsearch(&key, x->cstems, (size_t)x->nc, sizeof *x->cstems, str_cmp);
 		if (!has && (i = entry_of(x, file, name)) >= 0)
 			has = x->g[i].media[M_THUMB] || x->g[i].media[M_IMAGE] || x->g[i].media[M_MARQUEE];
@@ -814,12 +826,12 @@ static int own_cmp(const void *a, const void *b)
 	return strcmp(*(char *const *)a, *(char *const *)b);
 }
 
-bool game_media_listed(const char *folder, const char *file, const char *name, es_kind kind,
-                       char *const *own, int nown)
+bool game_media_listed(const char *roms, const char *folder, const char *file, const char *name,
+                       es_kind kind, char *const *own, int nown)
 {
 	if (!folder || !file || !name) return false;
 	if (own && nown > 0 && bsearch(&name, own, (size_t)nown, sizeof *own, own_cmp)) return true;
-	return kind == ES_VIDEO ? es_has_video(folder, file, name) : es_has_cover(folder, file, name);
+	return kind == ES_VIDEO ? es_has_video(roms, folder, file, name) : es_has_cover(roms, folder, file, name);
 }
 
 /* ---- the details --------------------------------------------------------- */
@@ -831,7 +843,7 @@ static char *element_read(const char *roms, const char *folder, long off, int le
 	FILE *f;
 
 	snprintf(p, sizeof p, "%s/%s/gamelist.xml", roms, folder);
-	if (len <= 0 || !(f = fopen(p, "rb"))) return NULL;
+	if (len <= 0 || !(f = card2io_fopen(p, "rb"))) return NULL;
 	if (fseek(f, off, SEEK_SET) != 0 || !(buf = malloc((size_t)len + 1))) { fclose(f); return NULL; }
 	if (fread(buf, 1, (size_t)len, f) != (size_t)len || memcmp(buf, "<game", 5)) {
 		free(buf);
@@ -851,7 +863,7 @@ static bool locate(const char *roms, const char *folder, const char *file, const
 
 	es_build(roms, folder);
 	pthread_mutex_lock(&g_lock);
-	if ((x = index_find(folder)) && (i = entry_of(x, file, name)) >= 0) {
+	if ((x = index_find(roms, folder)) && (i = entry_of(x, file, name)) >= 0) {
 		*off = x->g[i].off;
 		*len = x->g[i].len;
 	}
@@ -960,7 +972,7 @@ int es_import(const char *roms, const char *folder, const game_list *list, es_im
 	if (!list || list->count <= 0 || !db_lib()) return 0;
 	es_build(roms, folder);
 	pthread_mutex_lock(&g_lock);
-	x = index_find(folder);
+	x = index_find(roms, folder);
 	len = x ? (size_t)x->n : 0;
 	pthread_mutex_unlock(&g_lock);
 	if (!len) return 0;
@@ -980,7 +992,7 @@ int es_import(const char *roms, const char *folder, const game_list *list, es_im
 		 * this list gave it */
 		if (db_titles_find(&titles, e->file) && !es) continue;
 		pthread_mutex_lock(&g_lock);
-		if ((x = index_find(folder)) && (k = entry_of(x, e->file, e->name)) >= 0) {
+		if ((x = index_find(roms, folder)) && (k = entry_of(x, e->file, e->name)) >= 0) {
 			off = x->g[k].off;
 			elen = x->g[k].len;
 		}
@@ -1200,12 +1212,12 @@ bool es_list_rename(const char *roms, const char *folder, const char *file, cons
 		if (ed[i].ve < ed[i].vb || ed[i].vb < gs || ed[i].ve > ge || (i && ed[i].vb < ed[i - 1].ve)) {
 			free(ed);
 			free(buf);
-			es_forget_folder(folder);
+			es_forget_folder(roms, folder);
 			return false;
 		}
 	snprintf(p, sizeof p, "%s/%s/gamelist.xml", roms, folder);
 	snprintf(tmp, sizeof tmp, "%s.part", p);
-	if ((f = fopen(tmp, "wb"))) {
+	if ((f = card2io_fopen(tmp, "wb"))) {
 		const char *at = buf;
 		bool w = true;
 
@@ -1217,11 +1229,11 @@ bool es_list_rename(const char *roms, const char *folder, const char *file, cons
 		w = w && fwrite(at, 1, (size_t)(buf + blen - at), f) == (size_t)(buf + blen - at);
 		w = fflush(f) == 0 && w;
 		w = fsync(fileno(f)) == 0 && w;
-		ok = fclose(f) == 0 && w && rename(tmp, p) == 0;
-		if (!ok) unlink(tmp);
+		ok = fclose(f) == 0 && w && card2io_rename(tmp, p) == 0;
+		if (!ok) card2io_unlink(tmp);
 	}
 	free(ed);
 	free(buf);
-	es_forget_folder(folder);
+	es_forget_folder(roms, folder);
 	return ok;
 }

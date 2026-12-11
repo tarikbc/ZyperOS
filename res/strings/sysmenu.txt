@@ -489,7 +489,7 @@ ja = 目盛り
 it = Barre
 
 [sysmenu.battery_percent]
-note = Battery Icon's value: the charge written beside the mark
+note = Battery Icon's value: the charge written inside the mark
 en = Percentage
 zh-Hans = 百分比
 es = Porcentaje
@@ -500,7 +500,7 @@ ja = パーセント
 it = Percentuale
 
 [sysmenu.battery_time]
-note = Battery Icon's value: the time left written beside the mark ("3 h 20 min"), or the time to full on the cable
+note = Battery Icon's value: the time left written beside the mark ("2h 15m"), or the time to full on the cable
 en = Time Left
 zh-Hans = 剩余时间
 es = Tiempo restante

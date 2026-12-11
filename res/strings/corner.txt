@@ -1,9 +1,10 @@
-# The status corner's battery, MENU > Battery Icon > Time Left (src/main.c,
-# draw_corner_at): the time left written left of the mark. Short, because
-# the clock and the marks before it move left by its width; the numbers are
-# in cells (src/ui.h's tabular digits). English's "h" and "min" as the
-# charging screen writes them (charging.txt). On the cable it writes "On hold"
-# at the Charge Limit and "Charged" when full instead, as short as the time.
+# The status corner's battery, MENU > Battery Icon > Time Left and Both
+# (src/main.c, draw_topbar): the time left written left of the mark, short
+# ("2h 15m"), because the marks before it move left by its width; the
+# numbers are in cells (src/ui.h's tabular digits). On the cable it writes
+# "On hold" at the Charge Limit and "Charged" when full instead, as short as
+# the time. corner.time_* are the long forms ("2 h 15 min") that the
+# downloads' times still use.
 
 [corner.time_min]
 note = The corner's time left, under an hour: %d is the minutes
@@ -38,8 +39,41 @@ de = %d h %d min
 ja = %d 時間 %d 分
 it = %d h %d min
 
+[corner.left_m]
+note = The top bar's time left beside the battery, under an hour, short: %d is the minutes ("45m")
+en = %dm
+zh-Hans = %d分
+es = %dm
+pt-BR = %dm
+fr = %dm
+de = %dm
+ja = %d分
+it = %dm
+
+[corner.left_h]
+note = The top bar's time left beside the battery, a whole number of hours, short: %d is the hours ("3h")
+en = %dh
+zh-Hans = %d小时
+es = %dh
+pt-BR = %dh
+fr = %dh
+de = %dh
+ja = %d時間
+it = %dh
+
+[corner.left_h_m]
+note = The top bar's time left beside the battery in hours and minutes, short: the hours, then the minutes ("2h 15m")
+en = %dh %dm
+zh-Hans = %d小时%d分
+es = %dh %dm
+pt-BR = %dh %dm
+fr = %dh %dm
+de = %dh %dm
+ja = %d時間%d分
+it = %dh %dm
+
 [corner.held]
-note = The corner's battery, Time Left, on the cable and held at the Charge Limit: replaces the time, beside the plug mark
+note = The corner's battery, Time Left or Both, on the cable and held at the Charge Limit: replaces the time, beside the plug mark
 en = On hold
 zh-Hans = 已暂停
 es = En espera
@@ -50,7 +84,7 @@ ja = 保持中
 it = In pausa
 
 [corner.full]
-note = The corner's battery, Time Left, on the cable and full: replaces the time
+note = The corner's battery, Time Left or Both, on the cable and full: replaces the time
 en = Charged
 zh-Hans = 已充满
 es = Cargado

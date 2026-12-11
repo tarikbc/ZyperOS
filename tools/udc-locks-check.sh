@@ -30,11 +30,23 @@ set -u
 cd "$(dirname "$0")/.."
 P=plastron
 B=$P/buildroot
+# shellcheck disable=SC2034 # scripts/flavor.sh reads it
+PLASTRON_BOARDS=$B/board
+. $P/scripts/flavor.sh
 fails=0
 ok() { echo "  ok   $1"; }
 bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
+
+# The A133's boards: plastron's flavors with SOC=a133, by board folder, the
+# Brick's first (its patches are the series the others take theirs after)
+boards=$(for f in $B/board/*/*.flavor; do
+	[ "$(flavor_get "$f" SOC)" = a133 ] || continue
+	b=${f%/*}
+	echo "${b##*/}"
+done | sort -u | grep -vx brick | tr '\n' ' ')
+boards="brick $boards"
 CORE=drivers/usb/gadget/udc/core.c
 CFS=drivers/usb/gadget/configfs.c
 
@@ -42,7 +54,7 @@ CFS=drivers/usb/gadget/configfs.c
 # function, line" with the unit separator between, in the order they apply;
 # a tab in the line is written <T>
 U=$(printf '\037')
-for p in $B/board/brick/linux/patches/*.patch $B/board/smartpro/linux/patches/*.patch; do
+for p in $(for b in $boards; do ls "$B/board/$b/linux/patches/"*.patch 2> /dev/null; done); do
 	awk -v p="$p" -v u="$U" '
 		/^\+\+\+ / { f = $2; sub(/^b\//, "", f); fn = ""; next }
 		/^--- / { next }
@@ -180,15 +192,15 @@ cut -d "$U" -f 4 "$T/lines" | grep -Eq '^-.*(udc_lock|gi->spinlock|gi->unbind)' 
 	bad "a patch takes a udc_lock, gi->spinlock or gi->unbind line out" ||
 	ok "no patch takes a udc_lock, gi->spinlock or gi->unbind line out"
 
-# 4. The Smart Pro's kernel is the Brick's patches, then its own; both build
-# the UEVENT template (the android_ functions above) and restart on a panic
+# 4. Every other A133 board's kernel is the Brick's patches, then its own;
+# each builds the UEVENT template (the android_ functions above) and restarts
+# on a panic
 S=$P/scripts/build-brick-kernel.sh
 grep -q '^BOARD=/src/buildroot/board/brick/linux$' $S &&
 	grep -q '^for p in "\$BOARD"/patches/\*\.patch; do patch -p1 -F0' $S &&
 	grep -q '^	for p in /src/buildroot/board/\$DEV/linux/patches/\*\.patch; do patch -p1 -F0' $S &&
-	grep -qx 'SOC=a133' $B/board/smartpro/smartpro.flavor &&
-	ok "the Smart Pro's kernel takes the Brick's patches, then its own (scripts/build-brick-kernel.sh, SOC=a133)" ||
-	bad "scripts/build-brick-kernel.sh or board/smartpro/smartpro.flavor no longer give the Smart Pro the Brick's patches: this check holds the wrong thing"
+	ok "an A133 board's kernel takes the Brick's patches, then its own (scripts/build-brick-kernel.sh, SOC=a133)" ||
+	bad "scripts/build-brick-kernel.sh no longer gives an A133 board the Brick's patches: this check holds the wrong thing"
 patched() { # the folder, then the boards whose patches it takes, in order
 	o=$T/$1
 	shift
@@ -199,9 +211,9 @@ patched() { # the folder, then the boards whose patches it takes, in order
 		done
 	done
 }
-for b in brick smartpro; do
-	case $b in brick) n=Brick ;; *) n="Smart Pro" ;; esac
-	if [ $b = brick ]; then patched brick brick; else patched smartpro brick smartpro; fi ||
+for b in $boards; do
+	n="$b board"
+	if [ $b = brick ]; then patched brick brick; else patched "$b" brick "$b"; fi ||
 		{ bad "the $n's kernel patches do not apply"; continue; }
 	f=$T/$b/arch/arm64/configs/${b}_defconfig
 	if [ ! -f "$f" ]; then bad "the $n's kernel has no ${b}_defconfig after its patches"; continue; fi

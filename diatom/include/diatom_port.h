@@ -426,6 +426,16 @@ bool diatom_port_input_lstick(int16_t *x, int16_t *y);
  * and diatom_port_input_reset clears it. */
 uint32_t diatom_port_input_pressed(void);
 
+/* Where the player's MENU Button is not the handheld's own MENU key
+ * (ZyperOS's src/menubutton.h): `also`, the buttons (DIATOM_BIT) that are
+ * MENU too (R3 or L3, 0 for none), said at each game's start; and `held`,
+ * MENU held by the host's own rule (SELECT alone held a second, chord.h),
+ * said at every turn. The port reads MENU for itself in one place only:
+ * whether a volume key that goes down is brightness (MENU+VOL, the Pixel
+ * 2's and the R36S's), which it decides under either as under MENU. It
+ * reports the buttons as they are; the host turns `also` into MENU. */
+void diatom_port_input_menu(uint32_t also, bool held);
+
 /* Called when a pause ends, before the next poll. While paused nothing polls,
  * and the launcher's menu was time somebody spent pressing buttons: a port
  * whose input queues (evdev, SDL's event queue) would read it all back on the

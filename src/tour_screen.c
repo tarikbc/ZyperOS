@@ -263,7 +263,8 @@ void tour_run(app *a, bool first)
 		tour_menu_keys(mk_in_of(m->key[MK_SHOT]), mk_in_of(m->key[MK_LOCK]), shot, lock);
 		tour_lock_hold(m->hold_ms);
 	}
-	tour_menu_word(dev_menu_word(plat_profile()));
+	tour_menu_word(mk_menu_word());
+	tour_menu_held(mk_menu_held());
 	mk_tour(true);
 	tour_start(&t, plat_now_ms(), &plat_profile()->chords,
 	           dev_tutorial_model(plat_profile(), &plat_profile()->chords));

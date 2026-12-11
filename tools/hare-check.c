@@ -29,10 +29,17 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/time.h>
+#include <sys/un.h>
+#ifdef __linux__
+#include <sys/sysmacros.h>   /* makedev */
+#endif
 
 #include <zlib.h>
 
+#include "../src/card2.h"
+#include "../src/card2lib.h"
 #include "../src/hare.h"
 #include "../src/i18n.h"
 #include "../src/monoclock.h"
@@ -651,6 +658,124 @@ static long put_head(const char *path, size_t len, char *resp, size_t n)
 	snprintf(q, sizeof q, "PUT %s HTTP/1.1\r\nHost: x\r\nCookie: hare=%s\r\nContent-Length: %zu\r\n\r\n",
 	         path, g_cookie, len);
 	return raw(q, resp, n);
+}
+
+/* ---- the second card ----------------------------------------------------- */
+
+/* The second card's systems, as the launcher answers hare_set_card2: a
+ * folder named as PlayStation's own or as EmulationStation's, in any case */
+static bool card2_sys(const char *folder, const char **name, const char **icon, unsigned *color)
+{
+	if (strcasecmp(folder, "psx") && strcasecmp(folder, "PS1")) return false;
+	if (name) *name = "PlayStation";
+	if (icon) *icon = "PS1";
+	if (color) *color = 0x2B2E83u;
+	return true;
+}
+
+/* Each card's room by its root, as portal-serve's pictures give them */
+static bool space_by(const char *root, long long *free, long long *total)
+{
+	bool second = !strcmp(root, "card2");
+
+	*free = second ? 3000 : 1000;
+	*total = second ? 4000 : 2000;
+	return true;
+}
+
+/* cardslot's state file, written whole and renamed into place as cardslot
+ * writes it (cardslot.h) */
+static void card2_state_put(const char *path, const char *text)
+{
+	char tmp[400];
+
+	snprintf(tmp, sizeof tmp, "%s.new", path);
+	mkfile(tmp, text);
+	rename(tmp, path);
+}
+
+/* Until GET `url`'s answer has `needle` (or, !want, has it no more): the
+ * server's thread follows the state file at its next poll */
+static bool wait_answer(const char *url, const char *needle, bool want)
+{
+	const unsigned until = now_ms32() + WAIT_MS;
+	char b[8192];
+
+	do {
+		if (req("GET", url, g_cookie, NULL, 0, b, sizeof b) == 200 && (strstr(b, needle) != NULL) == want)
+			return true;
+		usleep(10000);
+	} while ((int)(until - now_ms32()) > 0);
+	return false;
+}
+
+/* The server's polls stopped, for a call the launcher makes on its own
+ * thread between them (card2_let_go), and started again */
+static void polls_pause(void)
+{
+	if (g_thread) { g_stop = 1; pthread_join(g_thread, NULL); g_thread = 0; }
+}
+
+/* File Transfer opened, and signed in to */
+static bool open_in(void)
+{
+	char pin[8];
+
+	if (!serve_up(g_web)) return false;
+	g_cookie[0] = '\0';
+	snprintf(pin, sizeof pin, "%s", hare_pin());
+	return req("POST", "/api/auth", NULL, pin, 4, NULL, 0) == 200 && g_cookie[0];
+}
+
+/* ---- links, FIFOs and sockets on a card ------------------------------------ */
+
+/* A file's text as it is, or "" (none, or a link's target unreadable) */
+static void text_of(const char *path, char *out, size_t n)
+{
+	long got = file_bytes(path, out, n - 1);
+
+	out[got > 0 ? got : 0] = '\0';
+}
+
+/* A UNIX socket bound at `path`: a file name a card from another system can
+ * hold, which no open(2) reads or writes */
+static bool make_socket(const char *path)
+{
+	struct sockaddr_un a;
+	int s = socket(AF_UNIX, SOCK_STREAM, 0);
+	bool ok;
+
+	memset(&a, 0, sizeof a);
+	a.sun_family = AF_UNIX;
+	if (s < 0 || strlen(path) >= sizeof a.sun_path) {
+		if (s >= 0) close(s);
+		return false;
+	}
+	memcpy(a.sun_path, path, strlen(path) + 1);
+	ok = bind(s, (struct sockaddr *)&a, sizeof a) == 0;
+	close(s);
+	return ok;
+}
+
+/* The status of the answer waiting on `fd`, read until its head is in; -1
+ * when none comes */
+static int answer_on(int fd)
+{
+	char resp[2048];
+	size_t got = 0;
+	int status = -1;
+
+	while (got + 1 < sizeof resp) {
+		ssize_t r = recv(fd, resp + got, sizeof resp - got - 1, 0);
+
+		if (r <= 0) break;
+		got += (size_t)r;
+		resp[got] = '\0';
+		if (strstr(resp, "\r\n\r\n")) break;
+	}
+	resp[got] = '\0';
+	sscanf(resp, "HTTP/1.1 %d", &status);
+	return status;
 }
 
 int main(void)
@@ -1733,11 +1858,17 @@ int main(void)
 		CHECK(wait_lines(0), "the list is not empty at rest: %d lines", list_has(NULL, NULL));
 
 		/* A plain upload's part is listed from its head, before a byte of
-		 * it lands, and off the list once it is gone */
+		 * it lands (the part is made there, empty, after its line: opened
+		 * in its folder before the body, src/pathat.h), and off the list
+		 * once it is gone */
 		snprintf(plain, sizeof plain, "%s/NES/Slow.nes.part", g_roms);
 		fd = put_cut("/api/file?p=roms/NES/Slow.nes", data, 1000, 0, true);
-		CHECK(fd >= 0 && wait_listed(plain, true) && !exists(plain),
-		      "a plain upload's part is not listed before its first byte");
+		{
+			struct stat ps;
+
+			CHECK(fd >= 0 && wait_listed(plain, true) && (stat(plain, &ps) != 0 || ps.st_size == 0),
+			      "a plain upload's part is not listed before its first byte");
+		}
 		if (fd >= 0) {
 			const unsigned until = now_ms32() + WAIT_MS;
 
@@ -1922,6 +2053,442 @@ int main(void)
 	CHECK(hare_port() == 0, "still listening after stop");
 	CHECK(hare_pin()[0] == '\0', "the PIN outlived the screen");
 	CHECK(!hare_closing(), "closing outlived the screen");
+
+	/* THE SECOND CARD (hare_set_card2): on a handheld with a slot for one, a
+	 * place of its own after ROMs while cardslot has a state to read, the
+	 * card's tree as it has it, nothing reached through a link on it, its
+	 * own room beside the system card's, and while it is out the place
+	 * listed and everything asked of it refused with why. Before Eject or
+	 * Flash Drive takes it (card2_let_go) the server lets go: no new upload,
+	 * and the uploads and downloads on it end, an upload that says which
+	 * file it is paused with its part kept on the card. */
+	printf("  the second card: a place while cardslot says, its own room, out when it goes:\n");
+	{
+		static char big[8 * 1024 * 1024];
+		char c2[200], st[200], p[400], b[8192];
+		const char *roms_at, *card2_at, *music_at;
+		struct stat sb;
+		int fd;
+
+		snprintf(c2, sizeof c2, "%s/card2", g_root);
+		snprintf(st, sizeof st, "%s/cardslot/state", g_root);
+		mkdir(c2, 0777);
+		snprintf(p, sizeof p, "%s/roms", c2);                 mkdir(p, 0777);
+		snprintf(p, sizeof p, "%s/roms/psx", c2);             mkdir(p, 0777);
+		snprintf(p, sizeof p, "%s/roms/Foo", c2);             mkdir(p, 0777);
+		snprintf(p, sizeof p, "%s/roms/psx/Crash.chd", c2);   mkfile(p, "DISC");
+		snprintf(p, sizeof p, "%s/bios", c2);                 mkdir(p, 0777);
+		/* An ext4 card's links: out to the system card, and back in */
+		snprintf(p, sizeof p, "%s/out", c2);                  symlink(g_card, p);
+		snprintf(p, sizeof p, "%s/secret.txt", c2);           symlink("../card/secret.txt", p);
+		snprintf(p, sizeof p, "%s/roms/inside", c2);          symlink("psx", p);
+		snprintf(p, sizeof p, "%s/cardslot", g_root);         mkdir(p, 0777);
+		setenv("ZYPEROS_CARD2", c2, 1);
+		setenv("ZYPEROS_CARDSLOT_STATE", st, 1);
+
+		/* One slot: today's page */
+		CHECK(open_in(), "File Transfer did not open with one slot");
+		CHECK(req("GET", "/api/list", g_cookie, NULL, 0, b, sizeof b) == 200 && !strstr(b, "card2"),
+		      "one slot has a second card's place: %s", b);
+		CHECK(req("GET", "/api/state", g_cookie, NULL, 0, b, sizeof b) == 200 && !strstr(b, "card2"),
+		      "one slot has a second card's room: %s", b);
+		CHECK(get("/api/list?p=card2", g_cookie) == 403, "one slot reached the second card");
+		serve_down();
+
+		/* Two slots and cardslot has said nothing: today's page too */
+		hare_set_card2("TF2", card2_sys);
+		CHECK(open_in(), "File Transfer did not open with two slots");
+		CHECK(req("GET", "/api/list", g_cookie, NULL, 0, b, sizeof b) == 200 && !strstr(b, "card2"),
+		      "a second card's place with no state to read: %s", b);
+		CHECK(req("GET", "/api/state", g_cookie, NULL, 0, b, sizeof b) == 200 && !strstr(b, "card2"),
+		      "a second card's room with no state to read: %s", b);
+		CHECK(get("/api/list?p=card2", g_cookie) == 403, "the second card reached with no state to read");
+		serve_down();
+
+		/* In */
+		card2_state_put(st, "state mounted\nslot TF2\nfs ext4\n");
+		hare_set_card2("TF2", card2_sys);
+		CHECK(open_in(), "File Transfer did not open with the second card in");
+		CHECK(req("GET", "/api/list", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b),
+		      "the roots with a second card are not JSON: %s", b);
+		roms_at = strstr(b, "\"path\":\"roms\"");
+		card2_at = strstr(b, "\"path\":\"card2\"");
+		music_at = strstr(b, "\"path\":\"music\"");
+		CHECK(roms_at && card2_at && music_at && roms_at < card2_at && card2_at < music_at &&
+		      strstr(b, "{\"name\":\"Second Card\",\"path\":\"card2\",\"dir\":true,\"size\":0,\"card2\":true}"),
+		      "the second card is not the place after ROMs: %s", b);
+		hare_set_space(space_by);
+		CHECK(req("GET", "/api/state", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
+		      strstr(b, "\"free\":1000,\"total\":2000,") &&
+		      strstr(b, "\"card2\":{\"in\":true,\"free\":3000,\"total\":4000}"),
+		      "each card's room is not its own: %s", b);
+		hare_set_space(NULL);
+		{
+			struct statvfs v;
+			char want[96];
+
+			statvfs(c2, &v);
+			snprintf(want, sizeof want, ",\"total\":%lld}", (long long)v.f_blocks * (long long)v.f_frsize);
+			CHECK(req("GET", "/api/state", g_cookie, NULL, 0, b, sizeof b) == 200 && strstr(b, want),
+			      "the second card's room is not its statvfs (%s): %s", want, b);
+		}
+		/* Its tree as it is, no link listed */
+		CHECK(req("GET", "/api/list?p=card2", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
+		      strstr(b, "\"path\":\"card2/roms\"") && strstr(b, "\"path\":\"card2/bios\"") &&
+		      !strstr(b, "\"out\"") && !strstr(b, "secret"), "the card's top: %s", b);
+		CHECK(req("GET", "/api/list?p=card2/roms", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
+		      strstr(b, "\"name\":\"psx\",\"path\":\"card2/roms/psx\",\"color\":\"2B2E83\",\"icon\":\"PS1\","
+		                "\"system\":\"PlayStation\",\"console\":true") &&
+		      strstr(b, "\"name\":\"Foo\",\"path\":\"card2/roms/Foo\",\"dir\"") && !strstr(b, "inside"),
+		      "the card's games folder: %s", b);
+		CHECK(req("GET", "/api/file?p=card2/roms/psx/Crash.chd", g_cookie, NULL, 0, b, sizeof b) == 200 &&
+		      !strcmp(b, "DISC"), "a game on the second card did not come: %s", b);
+		/* Inside it, and nowhere else: "..", and any link on the way */
+		CHECK(get("/api/file?p=card2/secret.txt", g_cookie) == 403, "a link out of the card was followed");
+		CHECK(get("/api/file?p=card2/out/secret.txt", g_cookie) == 403, "a folder link out of the card was followed");
+		CHECK(get("/api/list?p=card2/out", g_cookie) == 403, "a folder link out of the card was listed");
+		CHECK(get("/api/list?p=card2/roms/inside", g_cookie) == 403, "a link inside the card was followed");
+		CHECK(get("/api/file?p=card2/..%2Fcard%2Fsecret.txt", g_cookie) == 403, "\"..\" left the card");
+		CHECK(get("/api/file?p=card2/roms/%2e%2e/%2e%2e/card/secret.txt", g_cookie) == 403, "\"..\" climbed out");
+		CHECK(req("PUT", "/api/file?p=card2/out/planted.txt", g_cookie, "X", 1, NULL, 0) == 403,
+		      "an upload through a link was taken");
+		snprintf(p, sizeof p, "%s/planted.txt", g_card);
+		CHECK(!exists(p), "an upload through a link landed outside the card");
+		/* Uploads into its own folders */
+		CHECK(req("PUT", "/api/file?p=card2/roms/psx/New.chd", g_cookie, "NEWDISC", 7, NULL, 0) == 200,
+		      "an upload to the second card was refused");
+		snprintf(p, sizeof p, "%s/roms/psx/New.chd", c2);
+		CHECK(stat(p, &sb) == 0 && sb.st_size == 7, "the upload did not land in the card's roms/psx");
+		CHECK(hare_shelf_changed(), "an upload to the second card's games did not tell the shelf");
+		/* Its console folders and its games folder stay, as ROMs's do */
+		CHECK(post("/api/delete?p=card2/roms/psx&all=1", g_cookie) == 403, "a console's folder on the card went");
+		CHECK(post("/api/rename?p=card2/roms&to=x", g_cookie) == 403, "the card's games folder was renamed");
+		CHECK(post("/api/rename?p=card2/roms/psx&to=x", g_cookie) == 403, "a console's folder on the card was renamed");
+		CHECK(post("/api/move?p=card2/roms/psx/New.chd&to=roms/NES", g_cookie) == 400, "a file crossed cards");
+
+		/* Out: listed, and why, for anything asked of it */
+		card2_state_put(st, "state absent\nslot TF2\n");
+		CHECK(wait_answer("/api/list", "\"out\":true", true), "the place is not out once the card is");
+		CHECK(req("GET", "/api/list", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
+		      strstr(b, "\"card2\":true,\"out\":true,\"why\":\"The second card is not in TF2.\""),
+		      "the place does not say why: %s", b);
+		CHECK(req("GET", "/api/list?p=card2/roms", g_cookie, NULL, 0, b, sizeof b) == 410 &&
+		      strstr(b, "The second card is not in TF2."), "opening it out: %s", b);
+		CHECK(req("PUT", "/api/file?p=card2/roms/psx/Late.chd", g_cookie, "X", 1, b, sizeof b) == 410,
+		      "an upload to the card out was not refused");
+		snprintf(p, sizeof p, "%s/roms/psx/Late.chd", c2);
+		CHECK(!exists(p), "an upload landed on a card that is out");
+		CHECK(post("/api/mkdir?p=card2/roms/new", g_cookie) == 410, "a new folder on the card out");
+		CHECK(req("GET", "/api/state", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
+		      strstr(b, "\"card2\":{\"in\":false,\"free\":-1,\"total\":-1,\"why\":\"The second card is not in TF2.\"}"),
+		      "the room of a card that is out: %s", b);
+		CHECK(get("/api/file?p=roms/NES/Contra.nes", g_cookie) == 200, "the system card went with the second");
+
+		/* Back in: as before */
+		card2_state_put(st, "state mounted\nslot TF2\nfs ext4\n");
+		CHECK(wait_answer("/api/list", "\"out\":true", false), "the place is still out with the card in");
+		CHECK(get("/api/list?p=card2/roms", g_cookie) == 200, "the card back in is not listed");
+
+		/* One follower for the shelf and the page (src/card2lib.h's
+		 * card2_follow): a change is taken once, by whichever loop asks
+		 * first, and the other sees that the state moved (card2_gen) */
+		{
+			unsigned gen;
+
+			/* The shelf's loop first, between two of the page's polls */
+			polls_pause();
+			card2_state_put(st, "state absent\nslot TF2\n");
+			CHECK(card2_follow() && card2_now()->state == CARD2_ABSENT,
+			      "the shelf's follower did not take the change");
+			serve_polls();
+			CHECK(wait_answer("/api/list", "\"out\":true", true), "the page missed a change the shelf took");
+			/* The page first: the shelf sees it by the count */
+			gen = card2_gen();
+			card2_state_put(st, "state mounted\nslot TF2\nfs ext4\n");
+			CHECK(wait_answer("/api/list", "\"out\":true", false), "the page did not take the change");
+			polls_pause();
+			CHECK(card2_gen() != gen && card2_now()->state == CARD2_MOUNTED && !card2_follow(),
+			      "the shelf did not see a change the page took: gen %u then %u, state %d",
+			      gen, card2_gen(), (int)card2_now()->state);
+			serve_polls();
+		}
+
+		/* Let go of before Eject: an upload, one that says which file it
+		 * is, and a download on their way, each on the card */
+		{
+			const char *keyed = "/api/file?p=card2/roms/psx/Kept.chd&size=600000&mod=1700000000000&from=0";
+			const char *K = "p=card2/roms/psx/Kept.chd&size=600000&mod=1700000000000";
+			char head[600], kpart[400], ppart[400];
+			int up, kup;
+			hare_stats hs;
+			unsigned until = now_ms32() + WAIT_MS;
+
+			for (size_t i = 0; i < sizeof big; i++) big[i] = (char)('a' + i % 26);
+			snprintf(p, sizeof p, "%s/roms/psx/Big.chd", c2);
+			{
+				FILE *f = fopen(p, "wb");
+
+				if (f) { fwrite(big, 1, sizeof big, f); fclose(f); }
+			}
+			up = put_cut("/api/file?p=card2/roms/psx/Plain.chd", big, 600000, 1000, true);
+			kup = put_cut(keyed, big, 600000, 2000, true);
+			/* A reader with a small window, so the 8 MB cannot all be on
+			 * their way in the sockets' buffers: the download stays one */
+			{
+				struct sockaddr_in a;
+				struct timeval tv = { WAIT_MS / 1000, 0 };
+				int small = 4096;
+
+				fd = socket(AF_INET, SOCK_STREAM, 0);
+				setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &small, sizeof small);
+				memset(&a, 0, sizeof a);
+				a.sin_family = AF_INET;
+				a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+				a.sin_port = htons((unsigned short)hare_port());
+				if (connect(fd, (struct sockaddr *)&a, sizeof a) != 0) { close(fd); fd = -1; }
+				else setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+			}
+			snprintf(head, sizeof head, "GET /api/file?p=card2/roms/psx/Big.chd HTTP/1.1\r\nHost: x\r\n"
+			         "Cookie: hare=%s\r\n\r\n", g_cookie);
+			put_all(fd, head, strlen(head));
+			snprintf(ppart, sizeof ppart, "%s/roms/psx/Plain.chd.part", c2);
+			snprintf(kpart, sizeof kpart, "%s/roms/psx/Kept.chd.part", c2);
+			do {
+				hare_status(&hs);
+				/* both parts made (their bytes are in the server's buffers
+				 * until it closes them) and the download on its way */
+				if (hs.uploads == 2 && hs.sends == 1 && exists(ppart) && exists(kpart)) break;
+				usleep(10000);
+			} while ((int)(until - now_ms32()) > 0);
+			CHECK(hs.uploads == 2 && hs.sends == 1, "the transfers did not start: %d up, %d down",
+			      hs.uploads, hs.sends);
+			polls_pause();
+			card2_let_go();
+			hare_status(&hs);
+			CHECK(hs.uploads == 0 && hs.sends == 0, "let go of, the card still has %d up, %d down",
+			      hs.uploads, hs.sends);
+			CHECK(hare_paused() == 1, "the upload that said which file it is did not pause: %d", hare_paused());
+			CHECK(!exists(ppart), "a plain upload's part is still on the card");
+			CHECK(stat(kpart, &sb) == 0 && sb.st_size == 2000, "the paused upload's part is not kept on the card");
+			serve_polls();
+			{
+				char c;
+				ssize_t got;
+				size_t total = 0;
+
+				/* the download ends short of its length */
+				while ((got = recv(fd, big, sizeof big, 0)) > 0) total += (size_t)got;
+				CHECK(total < sizeof big, "the download went on whole: %zu", total);
+				/* closed: an end, or a reset where the server had bytes of
+				 * the body it never read (Linux); still open, the wait's
+				 * time out */
+				got = up >= 0 ? recv(up, &c, 1, 0) : -1;
+				CHECK(got == 0 || (got < 0 && errno == ECONNRESET),
+				      "the plain upload's connection is still open: %zd, %s", got, strerror(errno));
+			}
+			if (fd >= 0) close(fd);
+			if (up >= 0) close(up);
+			if (kup >= 0) close(kup);
+			CHECK(req("PUT", "/api/file?p=card2/roms/psx/After.chd", g_cookie, "X", 1, NULL, 0) == 410,
+			      "an upload went to the card after it was let go of");
+			CHECK(get("/api/list?p=card2", g_cookie) == 410, "the card let go of was listed");
+			/* Ejected, then back: the paused upload goes on from its part */
+			card2_state_put(st, "state ejected\nslot TF2\nfs ext4\n");
+			CHECK(wait_answer("/api/state", "\"in\":false", true), "ejected is not out");
+			card2_state_put(st, "state mounted\nslot TF2\nfs ext4\n");
+			CHECK(wait_answer("/api/state", "\"in\":true", true), "the card back is not in");
+			CHECK(upload_have(K, NULL, NULL) == 2000, "the paused part is not there to go on with: %lld",
+			      upload_have(K, NULL, NULL));
+			hare_drop_paused();
+		}
+
+		/* Links, FIFOs and sockets on a card (an ext4 card made by another
+		 * system can hold any of them): every write, rename and delete the
+		 * page makes goes from the card's root with no link followed,
+		 * the file named in its opened folder (src/pathat.h), and only a
+		 * plain file is opened, so nothing outside the card is written,
+		 * deleted or read, and nothing holds the server. A path checked
+		 * first and used after is a race, so one case puts the link in
+		 * between the head of an upload and its body. */
+		{
+			char out[200], t[64], part[400], got[64];
+			int f2;
+
+			snprintf(out, sizeof out, "%s/outside", g_root);
+			mkdir(out, 0777);
+			snprintf(p, sizeof p, "%s/target.txt", out);        mkfile(p, "OUTSIDE");
+			snprintf(p, sizeof p, "%s/target2.txt", out);       mkfile(p, "OUTSIDE2");
+			snprintf(p, sizeof p, "%s/target3.txt", out);       mkfile(p, "OUTSIDE3");
+			snprintf(p, sizeof p, "%s/keep", out);              mkdir(p, 0777);
+			snprintf(p, sizeof p, "%s/keep/keep.txt", out);     mkfile(p, "KEEP");
+
+			/* A fresh upload whose .part name is a link out: the link
+			 * goes, never what it points at */
+			snprintf(p, sizeof p, "%s/target.txt", out);
+			snprintf(part, sizeof part, "%s/roms/psx/Evil.bin.part", c2);
+			symlink(p, part);
+			CHECK(req("PUT", "/api/file?p=card2/roms/psx/Evil.bin", g_cookie, "NEW", 3, NULL, 0) == 200,
+			      "an upload over a .part that is a link was refused");
+			text_of(p, t, sizeof t);
+			CHECK(!strcmp(t, "OUTSIDE"), "an upload wrote through a .part link, outside the card: \"%s\"", t);
+			snprintf(p, sizeof p, "%s/roms/psx/Evil.bin", c2);
+			CHECK(lstat(p, &sb) == 0 && S_ISREG(sb.st_mode) && sb.st_size == 3,
+			      "the upload is not a file of its own on the card");
+			/* The same on the system card: one rule for both */
+			snprintf(p, sizeof p, "%s/target3.txt", out);
+			snprintf(part, sizeof part, "%s/NES/Sys.nes.part", g_roms);
+			symlink(p, part);
+			CHECK(req("PUT", "/api/file?p=roms/NES/Sys.nes", g_cookie, "SYS", 3, NULL, 0) == 200,
+			      "an upload over a system card .part link was refused");
+			text_of(p, t, sizeof t);
+			CHECK(!strcmp(t, "OUTSIDE3"), "an upload wrote through a system card .part link: \"%s\"", t);
+			snprintf(p, sizeof p, "%s/NES/Sys.nes", g_roms);
+			remove(p);
+			/* A resumed upload whose .part is a link out: refused, the
+			 * file it points at as it was */
+			snprintf(p, sizeof p, "%s/target2.txt", out);
+			snprintf(part, sizeof part, "%s/roms/psx/Res.bin.part", c2);
+			symlink(p, part);
+			CHECK(req("PUT", "/api/file?p=card2/roms/psx/Res.bin&size=5&mod=9&from=0", g_cookie, "HELLO", 5,
+			          NULL, 0) != 200, "a resumed upload through a .part link was taken");
+			text_of(p, t, sizeof t);
+			CHECK(!strcmp(t, "OUTSIDE2"), "a resumed upload wrote through a .part link: \"%s\"", t);
+			CHECK(lstat(part, &sb) == 0 && S_ISLNK(sb.st_mode), "the .part link is not as it was");
+			remove(part);
+			hare_drop_paused();
+
+			/* A folder swapped for a link out between the upload's head
+			 * and its body: the body lands in the folder opened at the
+			 * head, inside the card, and is never placed through the link */
+			snprintf(p, sizeof p, "%s/roms/swap", c2);          mkdir(p, 0777);
+			snprintf(part, sizeof part, "%s/roms/swap/S.bin.part", c2);
+			fd = put_cut("/api/file?p=card2/roms/swap/S.bin", "DATA", 4, 0, true);
+			CHECK(fd >= 0 && wait_listed(part, true), "the swapped upload's head was not taken");
+			{
+				char real[400], keep[300];
+
+				snprintf(real, sizeof real, "%s/roms/swap.real", c2);
+				snprintf(keep, sizeof keep, "%s/keep", out);
+				rename(p, real);
+				symlink(keep, p);
+				if (fd >= 0) {
+					put_all(fd, "DATA", 4);
+					CHECK(answer_on(fd) != 200, "an upload was placed through a folder swapped for a link");
+					close(fd);
+				}
+				snprintf(t, sizeof t, "%s/keep/S.bin", out);
+				CHECK(!exists(t), "a swapped upload landed outside the card");
+				snprintf(t, sizeof t, "%s/keep/S.bin.part", out);
+				CHECK(!exists(t), "a swapped upload's part was made outside the card");
+				remove(p);
+				snprintf(t, sizeof t, "%s/S.bin.part", real);
+				remove(t);
+				rmdir(real);
+			}
+
+			/* Renames, moves and deletes of a link refuse; a folder
+			 * deleted whole takes a link in it and not what it points at */
+			snprintf(p, sizeof p, "%s/keep", out);
+			snprintf(t, sizeof t, "%s/roms/psx/LinkOut", c2);
+			symlink(p, t);
+			CHECK(post("/api/rename?p=card2/roms/psx/LinkOut&to=Other", g_cookie) == 403,
+			      "a link on the card was renamed");
+			CHECK(post("/api/delete?p=card2/roms/psx/LinkOut&all=1", g_cookie) == 403,
+			      "a link on the card was deleted as a folder");
+			CHECK(post("/api/move?p=card2/roms/psx/Evil.bin&to=card2/roms/psx/LinkOut", g_cookie) == 403,
+			      "a file was moved into a link");
+			remove(t);
+			snprintf(t, sizeof t, "%s/roms/psx/Game", c2);      mkdir(t, 0777);
+			snprintf(part, sizeof part, "%s/roms/psx/Game/a.bin", c2);  mkfile(part, "A");
+			snprintf(part, sizeof part, "%s/roms/psx/Game/inner", c2);  symlink(p, part);
+			CHECK(post("/api/delete?p=card2/roms/psx/Game&all=1", g_cookie) == 200 && !exists(t),
+			      "a game's folder with a link in it did not go whole");
+			snprintf(p, sizeof p, "%s/keep/keep.txt", out);
+			text_of(p, got, sizeof got);
+			CHECK(!strcmp(got, "KEEP"), "deleting a folder followed a link in it: \"%s\"", got);
+
+			/* A socket under a file's name (a device node where the check
+			 * is root): no download, no resume through it */
+			snprintf(p, sizeof p, "%s/roms/psx/Sock.bin", c2);
+			CHECK(make_socket(p), "no socket for the check: %s", strerror(errno));
+			CHECK(get("/api/file?p=card2/roms/psx/Sock.bin", g_cookie) != 200, "a socket was downloaded");
+			snprintf(part, sizeof part, "%s/roms/psx/Sock2.bin.part", c2);
+			make_socket(part);
+			CHECK(req("PUT", "/api/file?p=card2/roms/psx/Sock2.bin&size=2&mod=9&from=0", g_cookie, "AB", 2,
+			          NULL, 0) != 200, "a resume through a socket was taken");
+			remove(p);
+			remove(part);
+			hare_drop_paused();
+			if (geteuid() == 0) {
+				snprintf(p, sizeof p, "%s/roms/psx/Node.bin", c2);
+				CHECK(mknod(p, S_IFCHR | 0666, makedev(1, 3)) == 0, "no device node: %s", strerror(errno));
+				CHECK(get("/api/file?p=card2/roms/psx/Node.bin", g_cookie) != 200, "a device node was downloaded");
+				remove(p);
+			}
+
+			/* A folder the card will not open or describe (a damaged exFAT
+			 * folder gives EIO; here, a folder with no read or no search
+			 * permission stands in, where the check is not root): listed in
+			 * its parent, which lists the rest; opening it says why */
+			if (geteuid() != 0) {
+				char locked[400], blind[400];
+
+				snprintf(locked, sizeof locked, "%s/roms/psx/Locked", c2);
+				snprintf(blind, sizeof blind, "%s/roms/psx/Blind", c2);
+				mkdir(locked, 0777);
+				mkdir(blind, 0777);
+				snprintf(p, sizeof p, "%s/Inner", blind);    mkdir(p, 0777);
+				snprintf(p, sizeof p, "%s/g.bin", blind);    mkfile(p, "G");
+				chmod(locked, 0);
+				chmod(blind, 0444);
+				CHECK(req("GET", "/api/list?p=card2/roms/psx", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
+				      strstr(b, "\"name\":\"Locked\",\"path\":\"card2/roms/psx/Locked\"") &&
+				      strstr(b, "\"name\":\"Crash.chd\""), "a folder that will not open stopped its parent's listing: %s", b);
+				CHECK(req("GET", "/api/list?p=card2/roms/psx/Locked", g_cookie, NULL, 0, b, sizeof b) == 500 &&
+				      strstr(b, "could not look"), "opening a folder that will not open: %s", b);
+				CHECK(req("GET", "/api/list?p=card2/roms/psx/Blind", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
+				      strstr(b, "\"name\":\"Inner\",\"path\":\"card2/roms/psx/Blind/Inner\",\"dir\":true") &&
+				      strstr(b, "\"name\":\"g.bin\""), "names the card will not describe were left out: %s", b);
+				chmod(locked, 0755);
+				chmod(blind, 0755);
+				snprintf(p, sizeof p, "%s/Inner", blind);    rmdir(p);
+				snprintf(p, sizeof p, "%s/g.bin", blind);    remove(p);
+				rmdir(blind);
+				rmdir(locked);
+			}
+
+			/* FIFOs, last: a FIFO opened as a file holds its opener until
+			 * the other end comes, which would be the server, for good.
+			 * A download refuses; a resume refuses at once; a fresh upload
+			 * deletes the FIFO's name and makes its own file */
+			snprintf(p, sizeof p, "%s/roms/psx/Pipe.bin", c2);
+			mkfifo(p, 0666);
+			CHECK(get("/api/file?p=card2/roms/psx/Pipe.bin", g_cookie) != 200, "a FIFO was downloaded");
+			remove(p);
+			snprintf(part, sizeof part, "%s/roms/psx/Fifo.bin.part", c2);
+			mkfifo(part, 0666);
+			CHECK(req("PUT", "/api/file?p=card2/roms/psx/Fifo.bin&size=4&mod=9&from=0", g_cookie, "FIFO", 4,
+			          NULL, 0) != 200, "a resume through a FIFO was taken");
+			remove(part);
+			hare_drop_paused();
+			snprintf(part, sizeof part, "%s/roms/psx/Fifo2.bin.part", c2);
+			mkfifo(part, 0666);
+			f2 = req("PUT", "/api/file?p=card2/roms/psx/Fifo2.bin", g_cookie, "AB", 2, NULL, 0);
+			snprintf(p, sizeof p, "%s/roms/psx/Fifo2.bin", c2);
+			CHECK(f2 == 200 && lstat(p, &sb) == 0 && S_ISREG(sb.st_mode) && sb.st_size == 2,
+			      "a fresh upload over a FIFO's .part name did not land: %d", f2);
+			CHECK(get("/api/list", g_cookie) == 200, "the server is held");
+		}
+
+		/* cardslot gone: no place */
+		remove(st);
+		CHECK(wait_answer("/api/list", "card2", false), "the place outlived cardslot's state");
+		CHECK(req("GET", "/api/state", g_cookie, NULL, 0, b, sizeof b) == 200 && !strstr(b, "card2"),
+		      "the room outlived cardslot's state: %s", b);
+		serve_down();
+		unsetenv("ZYPEROS_CARD2");
+		unsetenv("ZYPEROS_CARDSLOT_STATE");
+	}
 
 	/* The repository's own page (res/web), as a card carries it, served the
 	 * way the cable serves it: the page asks /link.js before its script,

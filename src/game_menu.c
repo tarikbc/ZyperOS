@@ -57,6 +57,11 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 		out[n++] = (menu_row){ T(S_GAMEMENU_FILE), gi->file, false };
 	if (gi->file[0] && gi->discs[0])
 		out[n++] = (menu_row){ T(S_GAMEMENU_DISCS), gi->discs, false };
+	/* Which card it is on, after the file it is (DESIGN.md "A second
+	 * card"): only where there are two, and a second one's games were in
+	 * the library since the start */
+	if (gi->card[0])
+		out[n++] = (menu_row){ T(S_CARD2_CARD), gi->card, false };
 	/* The count opens the same list the in-game menu opens - which is where it
 	 * comes from. Reading "4/54" and having nowhere to go with it is the
 	 * question half-answered: which four, and what are the other fifty. A game

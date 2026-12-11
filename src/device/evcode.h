@@ -12,6 +12,7 @@
 #define EVC_KEY_VOLUMEDOWN     114
 #define EVC_KEY_VOLUMEUP       115
 #define EVC_KEY_POWER          116
+#define EVC_KEY_HOMEPAGE       172
 #define EVC_BTN_SOUTH          0x130
 #define EVC_BTN_EAST           0x131
 #define EVC_BTN_NORTH          0x133
@@ -30,6 +31,8 @@
 #define EVC_BTN_DPAD_LEFT      0x222
 #define EVC_BTN_DPAD_RIGHT     0x223
 #define EVC_BTN_TRIGGER_HAPPY1 0x2c0
+#define EVC_BTN_TRIGGER_HAPPY2 0x2c1
+#define EVC_BTN_TRIGGER_HAPPY3 0x2c2
 
 /* EV_ABS */
 #define EVC_ABS_X              0x00

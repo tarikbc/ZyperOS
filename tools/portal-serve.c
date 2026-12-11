@@ -5,7 +5,7 @@
  *
  *     make build-native/portal-serve
  *     build-native/portal-serve CARD WEB [usb] [update=off|on|test|ready|system] [space=FREE/TOTAL] [lang=CODE]
- *                                         [folders=WORD]
+ *                                         [folders=WORD] [card2=SLOT] [space2=FREE/TOTAL]
  *     build-native/portal-serve CARD WEB games
  *
  * CARD holds Roms/, Music/, Bios/, Saves/ and the rest as a card does,
@@ -26,7 +26,11 @@
  * Language: the page and the server's words in that language (src/i18n.h),
  * English without it. "folders=teal" is MENU > Display > Theme's Folder
  * Color (look.folders' word, src/look.h): every console's folder in that
- * color, each its own without it. It prints the PIN and the port on one line, then
+ * color, each its own without it. "card2=TF2" serves a handheld with a
+ * second card slot of that name (hare_set_card2): the card is where
+ * ZYPEROS_CARD2 says, its state in the file ZYPEROS_CARDSLOT_STATE names,
+ * as a check writes them (src/card2.h), and "space2=76.8/256" is its room as
+ * "space=" is the system card's. It prints the PIN and the port on one line, then
  * serves until stdin closes, or a line on it says to stop as the handheld's
  * question does:
  * "after" (once the files on their way are in) or "now"; "usb" and "wifi"
@@ -35,7 +39,8 @@
  * Wi-Fi drop: "away" stops answering anything, as a handheld off the
  * network, "cut" ends every browser's connection as a network that went
  * does (the browser hears an error, the server a hang-up), and "back"
- * answers again. Like the
+ * answers again; "letgo" lets go of the second card as Eject and Flash Drive
+ * do before they take it (card2_let_go). Like the
  * device it listens on every address (port 8080 or 8081 here, 80 needing
  * root), so use a scratch card. No SDL, no device.
  *
@@ -58,9 +63,11 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <time.h>
 #include <unistd.h>
 
+#include "../src/card2.h"
 #include "../src/esmedia.h"
 #include "../src/hare.h"
 #include "../src/i18n.h"
@@ -70,7 +77,7 @@
 
 #define MAX_SYS 64
 
-static struct { char folder[64], key[32], tag[16], exts[256], es[256]; unsigned rgb; } g_sys[MAX_SYS];
+static struct { char name[64], folder[64], key[32], tag[16], exts[256], es[256]; unsigned rgb; } g_sys[MAX_SYS];
 static int g_nsys;
 
 /* The shelf's art for a tag (src/home.c's asset_for) */
@@ -106,6 +113,7 @@ static void read_systems(const char *card)
 		if (strncmp(line, "sys|", 4) || g_nsys == MAX_SYS) continue;
 		while (n < 9 && (field[n] = strsep(&p, "|"))) n++;
 		if (n < 7) continue;
+		snprintf(g_sys[g_nsys].name, sizeof g_sys[g_nsys].name, "%s", field[1]);
 		snprintf(g_sys[g_nsys].folder, sizeof g_sys[g_nsys].folder, "%s", field[2]);
 		snprintf(g_sys[g_nsys].key, sizeof g_sys[g_nsys].key, "%s", art_key(field[4]));
 		snprintf(g_sys[g_nsys].tag, sizeof g_sys[g_nsys].tag, "%s", field[4]);
@@ -180,12 +188,37 @@ static const char *folder_icon(const char *folder)
 	return NULL;
 }
 
-/* space=FREE/TOTAL, in GB: the card's room as a card has it, for pictures */
-static long long g_free = -1, g_total = -1;
-static bool card_space(long long *free, long long *total)
+/* A folder in the second card's games folder, as hare_set_card2 asks (src/xfer_screen.c's) */
+static bool card2_system(const char *folder, const char **name, const char **icon, unsigned *color)
 {
-	*free = g_free;
-	*total = g_total;
+	int s = system_of(folder);
+
+	if (s < 0) return false;
+	if (name) *name = g_sys[s].name;
+	if (icon) *icon = g_sys[s].key;
+	if (color) *color = look_folder_rgb(g_sys[s].rgb);
+	return true;
+}
+
+/* space=FREE/TOTAL and space2=, in GB: each card's room as a card has it,
+ * for pictures; the computer's disk's for a card not given */
+static long long g_free = -1, g_total = -1, g_free2 = -1, g_total2 = -1;
+static bool card_space(const char *root, long long *free, long long *total)
+{
+	bool second = !strcmp(root, "card2");
+	long long f = second ? g_free2 : g_free, t = second ? g_total2 : g_total;
+	struct statvfs vfs;
+	const char *path = second ? card2_mount_path() : NULL;
+
+	if (t < 0) {
+		for (int i = 0; !path && i < xfer_root_count(); i++)
+			if (!strcmp(xfer_root_at(i)->name, root)) path = xfer_root_at(i)->path;
+		if (!path || statvfs(path, &vfs) != 0) return false;
+		f = (long long)vfs.f_bavail * (long long)vfs.f_frsize;
+		t = (long long)vfs.f_blocks * (long long)vfs.f_frsize;
+	}
+	*free = f;
+	*total = t;
 	return true;
 }
 
@@ -283,7 +316,7 @@ int main(int argc, char **argv)
 
 	if (argc < 3) {
 		fprintf(stderr, "usage: %s CARD WEB [usb] [update=off|on|test|ready|system] [space=FREE/TOTAL] [lang=CODE] "
-		        "[folders=WORD]\n       %s CARD WEB games\n", argv[0], argv[0]);
+		        "[folders=WORD] [card2=SLOT] [space2=FREE/TOTAL]\n       %s CARD WEB games\n", argv[0], argv[0]);
 		return 2;
 	}
 	snprintf(roms, sizeof roms, "%s/Roms", argv[1]);
@@ -299,14 +332,17 @@ int main(int argc, char **argv)
 		if (!strcmp(argv[i], "usb")) {
 			hare_set_cable(true);
 			hare_set_ssh("root@10.42.99.45");
-		} else if (!strncmp(argv[i], "space=", 6)) {
+		} else if (!strncmp(argv[i], "space=", 6) || !strncmp(argv[i], "space2=", 7)) {
+			bool second = argv[i][5] == '2';
 			double f = 0, t = 0;
 
-			if (sscanf(argv[i] + 6, "%lf/%lf", &f, &t) == 2 && t > 0) {
-				g_free = (long long)(f * 1e9);
-				g_total = (long long)(t * 1e9);
+			if (sscanf(argv[i] + (second ? 7 : 6), "%lf/%lf", &f, &t) == 2 && t > 0) {
+				*(second ? &g_free2 : &g_free) = (long long)(f * 1e9);
+				*(second ? &g_total2 : &g_total) = (long long)(t * 1e9);
 				hare_set_space(card_space);
 			}
+		} else if (!strncmp(argv[i], "card2=", 6)) {
+			hare_set_card2(argv[i] + 6, g_nsys ? card2_system : NULL);
 		} else if (!strncmp(argv[i], "lang=", 5)) {
 			i18n_set(lang_parse(argv[i] + 5));
 		} else if (!strncmp(argv[i], "folders=", 8)) {
@@ -347,6 +383,7 @@ int main(int argc, char **argv)
 			if (strstr(b, "away")) away = true;
 			if (strstr(b, "cut")) cut_all();
 			if (strstr(b, "back")) away = false;
+			if (strstr(b, "letgo")) card2_let_go();
 		}
 		if (hare_closing() && hare_inflight() == 0) { hare_stop(); return 0; }
 	}

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Sound page (DESIGN.md 11.77): test tones on the left,
+/* Developer Tools' Sound page (DESIGN.md 11.80): test tones on the left,
  * the right or both sides, where the sound goes now (the speaker, the jack,
  * a headset, a DAC), the volume's step and the boost's cells past it. A
  * plays the tone chosen, for TONE_MS, through an output of its own (the

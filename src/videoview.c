@@ -234,6 +234,7 @@ static void band(SDL_Renderer *r, const games_row *row, const vv_info *in, cf_te
 			foot[nf++] = (key_hint){ "A", T(in->folder > 0 || in->opens ? S_GAMES_OPEN
 			                                : in->howto ? S_PICO8_HOW_TO_ADD
 			                                : in->install ? S_PORTMASTER_INSTALL
+			                                : in->grey ? S_CARD2_PLAY_OUT
 			                                : in->resumable ? S_GAMES_RESUME : S_GAMES_PLAY) };
 		if (in->count > 0 && in->start_word) foot[nf++] = (key_hint){ "START", in->start_word };
 		if (in->count > 0 && in->resumable && !in->install && !in->howto && !in->opens && !in->folder)

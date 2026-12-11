@@ -62,6 +62,15 @@ const device_profile device_profile_r36splus = {
 	.link_wifi = true,
 	.link_cable = true,
 	.usb_shared_port = true,
+	/* Two card slots, the R36S's: TF1 (sdmmc, the system card) and TF2
+	 * (sdio). Both stock trees for its board (arkos4clone's r36splus and
+	 * dArkOSen-R36S's for board 2551) turn both controllers on, with the
+	 * R36S's card-detect pins: gpio0 PA3 for sdmmc, gpio3 PB6 for sdio. Its
+	 * card runs the R36S's tree with only the panel's overlay on top, so TF2
+	 * is mmcblk1 and the R36S's cardslot mounts it. Not yet tried with a
+	 * card in TF2 on a Plus */
+	.card_slots = 2,
+	.slot2_name = "TF2",
 	.no_charge_limit = true,
 	.screen_colors = true,
 	.side_lights = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER),

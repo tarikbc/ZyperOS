@@ -93,7 +93,7 @@
  * gets (src/usblink.h). My pick in the USB lab, 2026-11-05. */
 /* PM_DEVTOOLS is Developer Tools, About's last row, under Show Tutorial:
  * the pages for debugging ZyperOS on the handheld (src/devtools.h, DESIGN.md
- * 11.77), there only while Developer Mode is on (`no_devtools`), so a player
+ * 11.80), there only while Developer Mode is on (`no_devtools`), so a player
  * who never unlocks it sees no new row. About's last row, beside the
  * handheld's facts (2026-12-11); its name in English in every language, as
  * its pages are. */

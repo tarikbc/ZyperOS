@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Design System page (DESIGN.md 11.77): the tokens as this
+/* Developer Tools' Design System page (DESIGN.md 11.80): the tokens as this
  * handheld draws them (src/design.h), in four sections Left/Right go round:
  * the theme's colors with each one's contrast on the ground, the type's
  * sizes in its own font, the motion's times with A playing each, and Zyper

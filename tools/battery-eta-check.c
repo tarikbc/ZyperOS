@@ -18,6 +18,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static int failures;
 
@@ -338,6 +339,38 @@ static void rounding(void)
 	}
 }
 
+/* The time as the corner writes it, short (2026-12-11): "2h 15m", "45m",
+ * "3h", rounded first, with English's formats (res/strings/corner.txt) */
+static int text_is(int minutes, const char *want)
+{
+	char got[32];
+
+	batt_eta_text(minutes, "%dm", "%dh", "%dh %dm", got, sizeof got);
+	if (strcmp(got, want)) printf("    %d minutes: \"%s\", not \"%s\"\n", minutes, got, want);
+	return !strcmp(got, want);
+}
+
+static void text(void)
+{
+	CHECK(text_is(135, "2h 15m"), "2 hours 15 minutes is 2h 15m");
+	CHECK(text_is(133, "2h 15m"), "rounded to 5 first: 133 is 2h 15m");
+	CHECK(text_is(45, "45m"), "under an hour, the minutes alone: 45m");
+	CHECK(text_is(7, "7m"), "to the minute under 10: 7m");
+	CHECK(text_is(0, "1m"), "never under 1m");
+	CHECK(text_is(180, "3h"), "on the hour, the hours alone: 3h");
+	CHECK(text_is(62, "1h"), "62 is 60: 1h");
+	CHECK(text_is(63, "1h 5m"), "63 is 65: 1h 5m");
+	CHECK(text_is(595, "9h 55m"), "9h 55m, the widest");
+	CHECK(text_is(605, "10h"), "from 10 hours, the hours alone: 10h");
+	CHECK(text_is(1440, "24h"), "a day is 24h");
+	{
+		char got[4];
+
+		batt_eta_text(595, "%dm", "%dh", "%dh %dm", got, sizeof got);
+		CHECK(!strcmp(got, "9h "), "a short buffer is cut, never overrun");
+	}
+}
+
 
 /* ---- the gauge's own estimate, from the first read ------------------------- */
 
@@ -479,11 +512,6 @@ static void corner(void)
 	CHECK(batt_corner_kind(&in) == CORNER_FULL, "full beats held");
 	in = (corner_in){ .charging = false, .full = true, .held = true, .minutes = 30 };
 	CHECK(batt_corner_kind(&in) == CORNER_TIME, "off the cable, full and held mean nothing");
-	CHECK(batt_corner_dots(0) == 0 && batt_corner_dots(CORNER_DOT_MS) == 1 &&
-	      batt_corner_dots(3 * CORNER_DOT_MS) == 3 && batt_corner_dots(4 * CORNER_DOT_MS) == 0,
-	      "the dots fill one at a time and start over");
-	CHECK(batt_corner_dots(0xFFFFFFFFu) >= 0 && batt_corner_dots(0xFFFFFFFFu) <= 3,
-	      "and the clock's wrap is a frame like another");
 
 	/* A walk through it, off the cable: calculating until the first number,
 	 * which comes from the gauge at once; the falls blended in over 20
@@ -527,6 +555,7 @@ int main(void)
 	cable_and_gauge();
 	odd_reads();
 	rounding();
+	text();
 	gauge_discharge();
 	gauge_charge();
 	blend();

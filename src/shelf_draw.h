@@ -9,6 +9,7 @@
  * the shelf's keys are src/shelf_keys.c. */
 #include "app.h"
 #include "panel.h"
+#include "libpop.h"
 #include "songpop.h"
 #include "zyperrig.h"
 #include "lastboot.h"
@@ -86,6 +87,15 @@ void empty_watch(app *a, bool empty);
 unsigned song_hold(const char *head, const char *body);
 void song_watch(void);
 void song_popup_draw(app *a, unsigned now);
+/* The library's pop-up (src/libpop.h, DESIGN.md 11.79): its life, which the
+ * start's read of the card again moves (lib_read_step); drawn by render,
+ * after the song's; whether the last frame drew it */
+extern libpop g_libpop;
+void libpop_draw(app *a, unsigned now);
+bool libpop_drawn(void);
+/* A shot of it (--libpop): Zyper's hop from `up_at`, when it came up, and
+ * the frame at `now` as a frame drawn every pass would have it */
+void libpop_shot(app *a, unsigned up_at, unsigned now);
 void heatpop_show(unsigned now);
 void heatpop_draw(app *a, unsigned now);
 /* Zyper's bubble saying the last start's restart (src/lastboot.h), after

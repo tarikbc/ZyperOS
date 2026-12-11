@@ -25,6 +25,16 @@
  *       and a shoulder pressed after that, before any other button, is still
  *       a hotkey, so a player who holds SELECT and then finds R1 saves.
  *
+ * Where SELECT held is the player's MENU Button (RUN menu=select, ZyperOS's
+ * src/menubutton.h; chord_menu_hold), the last rule is another: SELECT alone
+ * held that long is MENU, held (chord_out's menu_held), its chords judged as
+ * MENU's, and the menu opens as it is let go (menu) unless one of them took
+ * it; SELECT never reaches the game for that hold. A game button already
+ * held as SELECT comes makes SELECT the game's at once (the soft reset), the
+ * d-pad aside, which a hand holds to play. A short press is still the
+ * game's as it is let go, so a system that maps SELECT loses only a SELECT
+ * held past the hold, which a player makes to open MENU.
+ *
  * Once another button has made a SELECT the game's, the shoulders are the
  * game's too until SELECT is let go. A system with no SELECT (the N64, the
  * PICO-8) loses nothing: a SELECT given late reaches a core that ignores it.
@@ -52,6 +62,12 @@
  * chord: two buttons pressed as one reach the pad a frame or two apart, in
  * either order. Long enough for that, short of any shoulder held for play. */
 #define CHORD_LEAD_MS 100
+
+/* How long SELECT alone is held to be MENU where it is the player's MENU
+ * Button (RUN menu=select): ZyperOS's src/menubutton.h's MB_HOLD_MS, the
+ * launcher's, portkeys' and Home's (tools/menubutton-check.c holds them
+ * equal) */
+#define DIATOM_MENU_HOLD_MS 1000
 
 /* What a chord asks for. The first four have keys from the start; the rest
  * are none until the player gives them one (the launcher's Hotkeys,
@@ -88,6 +104,8 @@ typedef struct {
 	 * says otherwise. */
 	int      key[CHORD_ACTS];
 	bool     keyed;
+	/* SELECT held this long alone is MENU (chord_menu_hold), 0 for never */
+	unsigned menu_ms;
 } chord;
 
 /* One turn's answer */
@@ -96,6 +114,10 @@ typedef struct {
 	uint32_t give;        /* buttons the core sees held, though they are not */
 	uint32_t took;        /* shoulders that went down this turn as a chord */
 	unsigned acts;        /* the acts this turn, 1 << chord_act */
+	bool     menu_held;   /* SELECT alone is past the MENU Button's hold: it
+	                       * is MENU, held, and the chords under it MENU's */
+	bool     menu;        /* SELECT was let go inside that hold: MENU opens,
+	                       * unless a chord under it took the press */
 } chord_out;
 
 /* A fresh start for SELECT, with the keys from the start (the shoulders'
@@ -104,6 +126,10 @@ void chord_reset(chord *c);
 
 /* The keys for each act, CHORD_ACTS of them, -1 for none */
 void chord_set_keys(chord *c, const int key[CHORD_ACTS]);
+
+/* SELECT held `ms` alone is MENU (RUN menu=select); 0 for never, as ever.
+ * Kept by chord_set_keys; chord_reset clears it */
+void chord_menu_hold(chord *c, unsigned ms);
 
 /* The keys from the start: R1, L1, R2, L2 for the four, none for the rest */
 void chord_default_keys(int key[CHORD_ACTS]);

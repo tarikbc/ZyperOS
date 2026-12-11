@@ -172,6 +172,12 @@ static void gl_row(SDL_Renderer *r, const gl_info *in, void *ctx, int i, int y,
 	SDL_Color ink = focus ? (on_fill ? ui_col(theme()->on_accent, 255) : UI_TEXT) : UI_TEXT_SOFT;
 	SDL_Color dim = focus && on_fill ? ui_col(theme()->on_accent, 255) : UI_TEXT_DIM;
 
+	/* A second card's game while its card is out: grey, in **text-dim** and
+	 * its name dimmer still, on the fill too (the lab's .sc-row.grey) */
+	if (in->grey_of && in->grey_of(ctx, i)) {
+		ink = focus && on_fill ? ui_col(theme()->on_accent, 255) : UI_TEXT_DIM;
+		ink.a = (Uint8)(ink.a * GL_GREY_NAME / 100);
+	}
 	if (games > 0) {
 		char num[16];
 

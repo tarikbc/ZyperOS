@@ -362,7 +362,10 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 	if (!sc->folder[0] || a->view[i].owner || is_mp4(sc)) return false;
 	gl = sys_games(&a->view[i]);
 	if (!gl->count) return false;
-	s->games = gl->count;
+	/* The system card's games: its runs read Roms/ (a second card's games,
+	 * src/card2lib.h, get theirs from their own Cover and Video page) */
+	for (k = 0; k < gl->count; k++) s->games += !gl->items[k].card;
+	if (!s->games) return false;
 	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, sc->folder);
 	s->miss = art_missing(dir, sc->exts, NULL, NULL);
 	s->cov = box_art ? true : snaps_covers(sc->folder);
@@ -386,6 +389,8 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 		long secs = 0, last = 0;
 		bool name = false;
 		int w;
+
+		if (g->card) continue;
 
 		if (named && ((npng && bsearch(&stem, png, (size_t)npng, sizeof *png, scp_bsearch_cmp)) ||
 		              es_art_cover(dir, g->file, g->name))) {

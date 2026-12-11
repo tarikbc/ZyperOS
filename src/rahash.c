@@ -13,6 +13,7 @@
 #include <fcntl.h>
 
 #include "discimg.h"
+#include "card2io.h"
 #include "rahash.h"
 
 /* ---------------------------------------------------------------- MD5 ---- */
@@ -180,7 +181,7 @@ static bool zip_lzma(const unsigned char *comp, size_t csize, unsigned char *out
  * its method, stored, Deflate or LZMA unpacked, any other refused. */
 static unsigned char *zip_largest(const char *path, size_t *out_len)
 {
-	FILE *f = fopen(path, "rb");
+	FILE *f = card2io_fopen(path, "rb");
 	unsigned char tail[66000 + 22], hdr[46], lh[30];
 	long fsize, tail_off;
 	size_t tail_len, i;
@@ -448,7 +449,7 @@ static void sibling(const char *path, const char *name, char *out, size_t n)
 /* The first line of an .m3u that is not blank and not a comment. */
 static bool m3u_first(const char *path, char *out, size_t n)
 {
-	FILE *f = fopen(path, "r");
+	FILE *f = card2io_fopen(path, "r");
 	char line[1024];
 
 	if (!f) return false;
@@ -472,7 +473,7 @@ static bool m3u_first(const char *path, char *out, size_t n)
 /* Track 1 of a .cue: the file it lives in and where it starts in it. */
 static bool cue_track1(const char *path, char *file, size_t n, long *offset)
 {
-	FILE *f = fopen(path, "r");
+	FILE *f = card2io_fopen(path, "r");
 	char line[1024], cur[1024] = "";
 	long ss = 2352;
 	bool in1 = false;
@@ -710,7 +711,7 @@ static bool hash_whole_file(const char *path, char *out)
 {
 	/* Not static: the flush worker can hash while the main thread does */
 	unsigned char *buf = malloc(64 * 1024);
-	FILE *f = buf ? fopen(path, "rb") : NULL;
+	FILE *f = buf ? card2io_fopen(path, "rb") : NULL;
 	md5_ctx m;
 	size_t got;
 	off_t done = 0;
@@ -804,7 +805,7 @@ static long dc_msf(const unsigned char *h)
  * cdreader_determine_sector_size), else the line's, as "MODE1/<size>". */
 static bool dc_gdi_track(const char *path, int want, psx_track *t)
 {
-	FILE *f = fopen(path, "r");
+	FILE *f = card2io_fopen(path, "r");
 	char line[1024], file[512] = "", bin[1024];
 	long lba = 0, size = 0;
 	bool found = false;
@@ -857,7 +858,7 @@ typedef struct {
 
 static long file_bytes(const char *path)
 {
-	FILE *f = fopen(path, "rb");
+	FILE *f = card2io_fopen(path, "rb");
 	long n = 0;
 
 	if (f && fseek(f, 0, SEEK_END) == 0) n = ftell(f);
@@ -872,7 +873,7 @@ static long file_bytes(const char *path)
  * then says where it is, as rcheevos lets it. */
 static bool dc_cue_track(const char *path, int want, psx_track *t)
 {
-	FILE *f = fopen(path, "r");
+	FILE *f = card2io_fopen(path, "r");
 	char line[1024], bin[1024];
 	unsigned char h[32];
 	dc_cue cur, prev;
@@ -1378,7 +1379,7 @@ bool ra_hash_rom(const char *path, const char *tag, char *out)
 		data = zip_largest(path, &len);
 		if (!data) return false;
 	} else {
-		FILE *f = fopen(path, "rb");
+		FILE *f = card2io_fopen(path, "rb");
 		long sz;
 
 		if (!f) return false;

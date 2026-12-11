@@ -87,7 +87,7 @@ static void setup(void)
 	snprintf(gadget, sizeof gadget, "%s/gadget/UDC", root());
 	snprintf(net, sizeof net, "%s/net", root());
 	snprintf(g_answers, sizeof g_answers, "%s/answers", root());
-	gadget_init(&(gadget_cfg){ udc, NULL, gadget, net, "usb0", plat_cable_id()->peer, true, NULL, plat_now_ms });
+	gadget_init(&(gadget_cfg){ udc, NULL, gadget, net, "usb0", plat_cable_id()->peer, true, NULL, plat_now_ms, NULL });
 	cable_fresh_test_probe(answers);
 	if (d) hwput_test_delay((unsigned)atoi(d));
 	/* 1.1.0's, for the check's "before": every write waited for */

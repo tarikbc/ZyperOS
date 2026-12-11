@@ -252,8 +252,6 @@ bool lowbatt_gate(app *a)
 #define CHG_BAR_TOP    (720 + canvas_row_y())
 #define CHG_BAR_W      400
 #define CHG_GLYPH      52
-#define CHG_BREATH_MS  4000u   /* a sleeper's breath, slower than awake */
-#define CHG_Z_MS       3000u   /* each z's way up */
 #define CHG_READ_MS    1000u   /* the gauge, read this often */
 #define CHG_TEST_BOOT  "/tmp/zyperos_charge_boot"
 #define CHG_RESTART    "/tmp/zyperos_restart"
@@ -275,33 +273,26 @@ static bool chg_held(void)
 }
 
 /* Zyper asleep at `t` ms into the screen: eyes and mouth shut, at rest's
- * tilt, rising and falling with a slow breath */
+ * tilt, rising and falling with a slow breath (**zyper-sleep**) */
 static zr_pose chg_pose(unsigned t)
 {
 	zr_pose p = { ZYPER_TILT_DEG, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f };
-	float ph = (float)(t % CHG_BREATH_MS) / (float)CHG_BREATH_MS;
+	float ph = (float)(t % DS_MS_ZYPER_SLEEP) / (float)DS_MS_ZYPER_SLEEP;
 
 	p.dy = -3.0f * (0.5f - 0.5f * cosf(2.0f * (float)M_PI * ph));
 	return p;
 }
 
-/* His z's: three, each up its own way from his head, larger as they go,
- * fading in and out, a third of the way apart */
+/* His z's: the pixel z's on his head's own cells, the same art as Try It's
+ * sleeper's (src/zyper.h's zy_zee): three, each in a lane a step up and to
+ * the right of the last, drifting up and fading in and out over
+ * **zyper-z**, a third of it apart. */
 static void chg_zs(SDL_Renderer *r, unsigned t, float k)
 {
-	static const ui_font_role role[3] = { UI_F_META, UI_F_MENU, UI_F_TITLE };
-	const ds_theme *th = theme();
-	int i;
-
-	for (i = 0; i < 3; i++) {
-		float ph = (float)((t + (unsigned)i * CHG_Z_MS / 3u) % CHG_Z_MS) / (float)CHG_Z_MS;
-		float a = sinf((float)M_PI * ph) * k;
-		TTF_Font *f = ui_font(role[i]);
-
-		if (!f || a <= 0.0f) continue;
-		ui_text(r, f, i == 2 ? "Z" : "z", 628 + i * 28 + (int)(ph * 12.0f),
-		        150 - i * 34 - (int)(ph * 28.0f), -1, ui_fade(ui_col(th->text_dim, 255), a));
-	}
+	/* from the cell of his head's grid nearest the right of his head, at
+	 * his middle */
+	draw_zyper_zees(r, ZYPEROS_SCREEN_W / 2.0f, CHG_ZYPER_CY, CHG_ZYPER_H,
+	                ZYPEROS_SCREEN_W / 2.0f + CHG_ZYPER_H * ZYPER_W / ZYPER_H / 2.0f, CHG_ZYPER_CY, t, k);
 }
 
 /* A hint with a button drawn in it: the string is its words with %s where

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Hardware Check page (DESIGN.md 11.77): the motor's buzz
+/* Developer Tools' Hardware Check page (DESIGN.md 11.80): the motor's buzz
  * at each of Rumble's levels and the lights one at a time, on every
  * handheld with a motor or lights. It was the Brick's and the Smart Pro's
  * test kits' page, Y on MENU > About (src/device/brick_kit.c); here the

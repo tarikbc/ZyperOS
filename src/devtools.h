@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_DEVTOOLS_H
 #define ZYPEROS_DEVTOOLS_H
 
-/* Developer Tools (DESIGN.md 11.77, 2026-12-11):
+/* Developer Tools (DESIGN.md 11.80, 2026-12-11):
  * pages for debugging and growing ZyperOS on the handheld itself, behind
  * MENU > About's last row, which is there only while Developer Mode is on
  * (src/devmode.h). A player who never unlocks Developer Mode sees nothing

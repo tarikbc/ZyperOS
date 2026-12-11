@@ -1,0 +1,502 @@
+From: plastron
+Subject: [PATCH] The chip's own device tree node, and no vendor storage
+
+The driver looked for its interrupt and the SoC id's nvmem cell in any
+node of the whole tree that is compatible with "rockchip,rk915", and for
+a MAC address it read raw blocks of /dev/mmcblk0 to 2 looking for
+Rockchip's vendor storage (an eMMC's), then called a BSP-only
+rockchip_wifi_mac_addr().
+
+- The interrupt and the soc-id cell come from the SDIO function's own
+  node, the slot's wifi@1 (the core gives function 1 the child node with
+  reg = <1>), as mainline's SDIO Wi-Fi bindings have them.
+- The MAC address: the module parameter, then the device tree's
+  (of_get_mac_address(): "mac-address", "local-mac-address" or an nvmem
+  cell), then the one made from the SoC's id, then a random one.
+- No vendor storage: these boards have no eMMC, and on them mmcblk0 is
+  the player's SD card, which a driver has no business reading.
+---
+ Makefile             |   3 +-
+ inc/core.h           |   1 -
+ inc/vendor_storage.h |  71 --------------
+ src/sdio.c           |  15 ++-
+ src/umac_if.c        |  56 +++++------
+ src/vendor_storage.c | 227 -------------------------------------------
+ 6 files changed, 31 insertions(+), 342 deletions(-)
+
+diff --git a/Makefile b/Makefile
+index c798eb0..94e1b2d 100755
+--- a/Makefile
++++ b/Makefile
+@@ -41,5 +41,4 @@ rk915-objs := \
+ 	src/platform.o \
+ 	src/firmware.o \
+ 	src/init.o \
+-	src/sdio.o \
+-	src/vendor_storage.o
++	src/sdio.o
+diff --git a/inc/core.h b/inc/core.h
+index 041321e..0d82b46 100755
+--- a/inc/core.h
++++ b/inc/core.h
+@@ -1095,7 +1095,6 @@ extern void read_mem_region(unsigned int,int);
+ extern bool rpu_is_cmd_has_data(unsigned char *data);
+ extern int rpu_send_cmd_datas(unsigned char *data, struct hal_priv *priv);
+ extern void dump_ieee80211_hdr_info(unsigned char *data, int len, int tx);
+-extern int rockchip_wifi_mac_addr(unsigned char *buf);
+ extern int iw_send_hang_event(struct img_priv *priv);
+ 
+ extern void init_roc_timeout_timer (struct img_priv *priv);
+diff --git a/inc/vendor_storage.h b/inc/vendor_storage.h
+deleted file mode 100644
+index 3b77e83..0000000
+--- a/inc/vendor_storage.h
++++ /dev/null
+@@ -1,71 +0,0 @@
+-/*
+- * Rockchip vendor storage reader
+- *
+- * Reads factory-provisioned data (WiFi MAC, BT MAC, serial, etc.)
+- * from the Rockchip vendor storage area on eMMC.
+- *
+- * Based on the GPL-licensed rk_vendor_storage.c from public Rockchip
+- * BSP kernels (drivers/soc/rockchip/rk_vendor_storage.c).
+- *
+- * Copyright (c) 2021, Fuzhou Rockchip Electronics Co., Ltd (original format)
+- * SPDX-License-Identifier: GPL-2.0
+- */
+-
+-#ifndef _RK_VENDOR_STORAGE_H_
+-#define _RK_VENDOR_STORAGE_H_
+-
+-#include <linux/types.h>
+-
+-/* Vendor storage header magic: "RKVS" in little-endian */
+-#define RKVS_TAG		0x524B5653
+-
+-/* Standard Rockchip vendor item IDs */
+-#define RKVS_ID_SN		1
+-#define RKVS_ID_WIFI_MAC	2
+-#define RKVS_ID_LAN_MAC	3
+-#define RKVS_ID_BT_MAC		4
+-
+-/* Vendor storage geometry */
+-#define RKVS_MAX_ITEMS		126
+-#define RKVS_HEADER_SIZE	1024	/* sizeof(struct rkvs_header) */
+-#define RKVS_PART_SIZE		(64 * 1024)	/* 64 KB per copy */
+-#define RKVS_NUM_COPIES		2
+-
+-/*
+- * Item descriptor in the vendor storage tag table.
+- * offset is relative to the data area (immediately after the header).
+- */
+-struct rkvs_item {
+-	__le16 id;
+-	__le16 offset;
+-	__le16 size;
+-	__le16 flag;
+-};
+-
+-/*
+- * Vendor storage header. Sits at byte 0 of each vendor storage copy.
+- * Total size: 4+4+2+2+2+2 + 126*8 = 1024 bytes.
+- * Data area follows immediately at offset 1024.
+- */
+-struct rkvs_header {
+-	__le32 tag;		/* RKVS_TAG */
+-	__le32 version;		/* Monotonically increasing; highest = current */
+-	__le16 next_index;	/* Write cursor (wear leveling) */
+-	__le16 item_num;	/* Number of populated items in table */
+-	__le16 free_offset;	/* Next free byte in data area */
+-	__le16 free_size;	/* Remaining bytes in data area */
+-	struct rkvs_item item[RKVS_MAX_ITEMS];
+-};
+-
+-/*
+- * Read WiFi MAC address from Rockchip vendor storage.
+- *
+- * Scans eMMC block devices for the RKVS header at known Rockchip
+- * sector offsets, then extracts the WiFi MAC (item ID 2).
+- *
+- * @mac: output buffer, must be at least 6 bytes
+- * Returns 0 on success, negative errno on failure.
+- */
+-int rkvs_read_wifi_mac(u8 *mac);
+-
+-#endif /* _RK_VENDOR_STORAGE_H_ */
+diff --git a/src/sdio.c b/src/sdio.c
+index 4bb8a59..46038c4 100755
+--- a/src/sdio.c
++++ b/src/sdio.c
+@@ -612,17 +612,14 @@ int rk915_sdio_init(struct host_io_info *phost)
+ 	host->dev = &gfunc1->dev;
+ 
+ 	host->io_ops = &sdio_host_ops;
+-	/* Get OOB IRQ from device tree if available, else use SDIO in-band */
++	/*
++	 * The OOB interrupt (the chip's host-wake line) from the SDIO
++	 * function's own DT node, the slot's wifi@1, as mainline's SDIO
++	 * Wi-Fi bindings give it; with none, the SDIO in-band interrupt
++	 */
+ 	{
+ 		int irq_ret = of_irq_get(gfunc1->dev.of_node, 0);
+-		if (irq_ret <= 0) {
+-			/* Try parent node (mmc host) */
+-			struct device_node *np = of_find_compatible_node(NULL, NULL, "rockchip,rk915");
+-			if (np) {
+-				irq_ret = of_irq_get(np, 0);
+-				of_node_put(np);
+-			}
+-		}
++
+ 		if (irq_ret <= 0) {
+ 			RPU_INFO_SDIO("No OOB IRQ found, using SDIO in-band interrupts\n");
+ 			host->irq = 0;
+diff --git a/src/umac_if.c b/src/umac_if.c
+index dddf607..f2c7902 100755
+--- a/src/umac_if.c
++++ b/src/umac_if.c
+@@ -24,6 +24,7 @@
+ #include <net/mac80211.h>
+ 
+ #include <linux/of.h>
++#include <linux/of_net.h>
+ 
+ #include "core.h"
+ #include "p2p.h"
+@@ -32,46 +33,48 @@
+ #include "hal_io.h"
+ #include "if_io.h"
+ #include "hal_common.h"
+-#include "vendor_storage.h"
+ 
+ #define UMAC_IF_TAG "UMAC_IF"
+ 
+-int __weak rockchip_wifi_mac_addr(unsigned char *buf)
++/**
++ * get_mac_from_dt - the MAC address the device tree gives the chip
++ *
++ * The SDIO function's own node (the slot's wifi@1), as
++ * of_get_mac_address() reads any network device's: "mac-address",
++ * "local-mac-address" (a boot loader may fill it in), or an nvmem cell
++ * named "mac-address".
++ */
++static int get_mac_from_dt(unsigned char *mac)
+ {
+-	return -ENODEV;
+-}
++	struct device *dev = hal_get_dev();
+ 
+-static int get_mac_from_serial(unsigned char *mac)
+-{
+-	/* Read factory WiFi MAC from Rockchip vendor storage (eMMC).
+-	 * Falls through to next source if vendor storage is not found
+-	 * or doesn't contain a WiFi MAC entry. */
+-	return rkvs_read_wifi_mac(mac);
++	if (!dev || !dev->of_node)
++		return -ENODEV;
++
++	return of_get_mac_address(dev->of_node, mac);
+ }
+ 
+ /**
+  * get_mac_from_soc_id - derive a deterministic MAC from the SoC OTP chip ID
+  *
+  * Reads the unique SoC ID from the nvmem cell named "soc-id" on the
+- * "rockchip,rk915" DT node. XOR-folds the 16-byte ID with a fixed salt
++ * SDIO function's own DT node (the slot's wifi@1). XOR-folds the 16-byte ID with a fixed salt
+  * to produce a 6-byte locally-administered unicast MAC address.
+  *
+  * Returns 0 on success (MAC written to @mac), negative on failure.
+  */
+ static int get_mac_from_soc_id(unsigned char *mac)
+ {
+-	struct device_node *np;
++	struct device *dev = hal_get_dev();
+ 	struct nvmem_cell *cell;
+ 	void *data;
+ 	size_t len;
+ 	u8 *id;
+ 
+-	np = of_find_compatible_node(NULL, NULL, "rockchip,rk915");
+-	if (!np)
++	if (!dev || !dev->of_node)
+ 		return -ENODEV;
+ 
+-	cell = of_nvmem_cell_get(np, "soc-id");
+-	of_node_put(np);
++	cell = of_nvmem_cell_get(dev->of_node, "soc-id");
+ 	if (IS_ERR(cell)) {
+ 		RPU_INFO_UMACIF("RK915: SoC ID nvmem cell not available (%ld)\n",
+ 				PTR_ERR(cell));
+@@ -2305,13 +2308,13 @@ void init_mac_addr(void)
+ 		}
+ 	}
+ 
+-	/* Priority 2: Read factory MAC from Rockchip vendor storage on eMMC */
++	/* Priority 2: the device tree's (mac-address, local-mac-address) */
+ 	if (!mac_set) {
+-		if (get_mac_from_serial(vif_macs[0]) == 0) {
++		if (get_mac_from_dt(vif_macs[0]) == 0) {
+ 			mac_set = true;
+-			mac_source = "Rockchip vendor storage (eMMC)";
++			mac_source = "device tree";
+ 		} else {
+-			RPU_INFO_UMACIF("RK915: Vendor storage MAC not available, trying next method\n");
++			RPU_INFO_UMACIF("RK915: no MAC address in the device tree, trying next method\n");
+ 		}
+ 	}
+ 
+@@ -2326,18 +2329,7 @@ void init_mac_addr(void)
+ 		}
+ 	}
+ 
+-	/* Priority 4: Rockchip BSP function (for compatibility) */
+-	if (!mac_set) {
+-		if (rockchip_wifi_mac_addr(vif_macs[0]) == 0 && is_valid_ether_addr(vif_macs[0])) {
+-			RPU_INFO_UMACIF("RK915: MAC address from rockchip_wifi_mac_addr: %pM\n", vif_macs[0]);
+-			mac_set = true;
+-			mac_source = "Rockchip BSP vendor storage";
+-		} else {
+-			RPU_INFO_UMACIF("RK915: Rockchip BSP vendor storage not available, using random MAC\n");
+-		}
+-	}
+-
+-	/* Priority 5: Random MAC (fallback) */
++	/* Priority 4: Random MAC (fallback) */
+ 	if (!mac_set) {
+ 		eth_random_addr(vif_macs[0]);
+ 		RPU_INFO_UMACIF("RK915: Generated random MAC address\n");
+diff --git a/src/vendor_storage.c b/src/vendor_storage.c
+deleted file mode 100644
+index d81bc47..0000000
+--- a/src/vendor_storage.c
++++ /dev/null
+@@ -1,227 +0,0 @@
+-/*
+- * Rockchip vendor storage reader — eMMC implementation
+- *
+- * Reads factory-provisioned data from the Rockchip vendor storage area
+- * on internal eMMC. The vendor storage is a small structured region
+- * (typically 64 KB, 2 redundant copies) that lives in the reserved area
+- * before the first user partition on eMMC. Rockchip's factory tools
+- * (rkdeveloptool, RKDevTool) write WiFi/BT MACs, serial numbers, and
+- * calibration data here during manufacturing.
+- *
+- * Format is based on the GPL-licensed rk_vendor_storage.c from public
+- * Rockchip BSP kernels. The on-disk layout:
+- *
+- *   Byte 0..1023:    struct rkvs_header (tag, version, item table)
+- *   Byte 1024..end:  data area (items reference offsets within this)
+- *
+- * This implementation scans eMMC block devices for the RKVS magic at
+- * known Rockchip byte offsets. If multiple copies exist, the one with
+- * the highest version number is used (Rockchip's write strategy).
+- *
+- * Copyright (c) 2021, Fuzhou Rockchip Electronics Co., Ltd (original format)
+- * SPDX-License-Identifier: GPL-2.0
+- */
+-
+-#include <linux/fs.h>
+-#include <linux/slab.h>
+-#include <linux/vmalloc.h>
+-#include <linux/etherdevice.h>
+-
+-#include "vendor_storage.h"
+-#include "core.h"
+-
+-/*
+- * Known Rockchip vendor storage byte offsets on eMMC.
+- *
+- * These come from public Rockchip BSP sources and rkbin partition
+- * layouts across RK3326/PX30, RK3399, RK3566/RK3568, etc.
+- * The vendor storage sits in the reserved area between the loader
+- * and the first GPT/Rockchip partition. Exact offset varies by
+- * SoC and firmware version — we try all known locations.
+- *
+- * Each offset has RKVS_NUM_COPIES consecutive copies of RKVS_PART_SIZE
+- * bytes (typically 2 × 64 KB). We check both copies and use the one
+- * with the higher version number.
+- */
+-static const loff_t rkvs_known_offsets[] = {
+-	0x300000,	/* 3 MB — PX30/RK3326 BSP default */
+-	0x3E0000,	/* 3.875 MB — some newer layouts */
+-	0x400000,	/* 4 MB — seen on some RK3568 */
+-	0x200000,	/* 2 MB — older RK3288/RK3228 layouts */
+-	0x100000,	/* 1 MB — fallback for compact layouts */
+-	0x600000,	/* 6 MB — some RK3399 layouts */
+-};
+-
+-/* eMMC block devices to probe. We try both mmcblk0 and mmcblk1
+- * since the numbering depends on probe order (SD vs eMMC). */
+-static const char * const emmc_devices[] = {
+-	"/dev/mmcblk0",
+-	"/dev/mmcblk1",
+-	"/dev/mmcblk2",
+-};
+-
+-/*
+- * Try to read and validate an RKVS header from a block device at a
+- * given byte offset. If valid, search for the WiFi MAC item (ID 2)
+- * and copy it to @mac.
+- *
+- * Returns:
+- *   > 0: RKVS version number (success, MAC copied to @mac)
+- *     0: valid header but WiFi MAC item not found
+- *   < 0: not a valid RKVS header at this offset, or I/O error
+- */
+-static int rkvs_try_offset(struct file *f, loff_t offset, u8 *mac)
+-{
+-	struct rkvs_header *hdr;
+-	u8 *buf;
+-	ssize_t n;
+-	loff_t pos;
+-	u32 version;
+-	u16 item_num;
+-	int i, ret = -EINVAL;
+-
+-	/* Read header + enough data area for MAC (header is 1024 bytes,
+-	 * MAC is 6 bytes somewhere in the data area — 4 KB covers it) */
+-	buf = kvmalloc(RKVS_PART_SIZE, GFP_KERNEL);
+-	if (!buf)
+-		return -ENOMEM;
+-
+-	pos = offset;
+-	n = kernel_read(f, buf, RKVS_PART_SIZE, &pos);
+-	if (n < RKVS_HEADER_SIZE) {
+-		ret = -EIO;
+-		goto out;
+-	}
+-
+-	hdr = (struct rkvs_header *)buf;
+-
+-	/* Validate magic */
+-	if (le32_to_cpu(hdr->tag) != RKVS_TAG) {
+-		ret = -EINVAL;
+-		goto out;
+-	}
+-
+-	version = le32_to_cpu(hdr->version);
+-	item_num = le16_to_cpu(hdr->item_num);
+-
+-	RPU_INFO_SDIO("RKVS: found valid header at offset 0x%llx "
+-		       "(version=%u, items=%u)\n",
+-		       offset, version, item_num);
+-
+-	if (item_num > RKVS_MAX_ITEMS)
+-		item_num = RKVS_MAX_ITEMS;
+-
+-	/* Search item table for WiFi MAC */
+-	for (i = 0; i < item_num; i++) {
+-		u16 id = le16_to_cpu(hdr->item[i].id);
+-		u16 item_offset = le16_to_cpu(hdr->item[i].offset);
+-		u16 item_size = le16_to_cpu(hdr->item[i].size);
+-
+-		if (id != RKVS_ID_WIFI_MAC)
+-			continue;
+-
+-		if (item_size < 6) {
+-			RPU_ERROR_SDIO("RKVS: WiFi MAC item too small (%u bytes)\n",
+-				       item_size);
+-			ret = 0;
+-			goto out;
+-		}
+-
+-		/* Data area starts at offset RKVS_HEADER_SIZE from the
+-		 * start of the vendor storage copy. Item's offset field
+-		 * is relative to the data area start. */
+-		if (RKVS_HEADER_SIZE + item_offset + 6 > n) {
+-			RPU_ERROR_SDIO("RKVS: WiFi MAC data beyond read range\n");
+-			ret = -EIO;
+-			goto out;
+-		}
+-
+-		memcpy(mac, buf + RKVS_HEADER_SIZE + item_offset, 6);
+-
+-		if (!is_valid_ether_addr(mac)) {
+-			RPU_ERROR_SDIO("RKVS: WiFi MAC %pM is not valid\n", mac);
+-			ret = 0;
+-			goto out;
+-		}
+-
+-		RPU_INFO_SDIO("RKVS: WiFi MAC from vendor storage: %pM\n", mac);
+-		ret = (int)version;
+-		if (ret == 0)
+-			ret = 1;	/* version 0 → return 1 to signal success */
+-		goto out;
+-	}
+-
+-	/* Header valid but no WiFi MAC item */
+-	RPU_INFO_SDIO("RKVS: valid header but no WiFi MAC item (id=%d) found\n",
+-		       RKVS_ID_WIFI_MAC);
+-	ret = 0;
+-
+-out:
+-	kvfree(buf);
+-	return ret;
+-}
+-
+-/*
+- * Scan one block device for RKVS at all known offsets.
+- * Checks both redundant copies at each offset and uses the one
+- * with the highest version.
+- *
+- * Returns 0 on success (MAC written to @mac), negative on failure.
+- */
+-static int rkvs_scan_device(const char *devpath, u8 *mac)
+-{
+-	struct file *f;
+-	int i, j, ret;
+-	int best_version = -1;
+-	u8 candidate[6];
+-
+-	f = filp_open(devpath, O_RDONLY, 0);
+-	if (IS_ERR(f))
+-		return -ENODEV;
+-
+-	for (i = 0; i < ARRAY_SIZE(rkvs_known_offsets); i++) {
+-		/* Try each redundant copy at this base offset */
+-		for (j = 0; j < RKVS_NUM_COPIES; j++) {
+-			loff_t off = rkvs_known_offsets[i] +
+-				     (j * RKVS_PART_SIZE);
+-
+-			ret = rkvs_try_offset(f, off, candidate);
+-			if (ret > 0 && ret > best_version) {
+-				best_version = ret;
+-				memcpy(mac, candidate, 6);
+-			}
+-		}
+-	}
+-
+-	filp_close(f, NULL);
+-
+-	if (best_version > 0) {
+-		RPU_INFO_SDIO("RKVS: using WiFi MAC %pM (version %d) from %s\n",
+-			       mac, best_version, devpath);
+-		return 0;
+-	}
+-
+-	return -ENODEV;
+-}
+-
+-/*
+- * Read WiFi MAC address from Rockchip vendor storage on eMMC.
+- *
+- * Probes all likely eMMC block devices at known Rockchip vendor
+- * storage byte offsets. If found, copies the 6-byte MAC to @mac.
+- *
+- * Returns 0 on success, -ENODEV if no vendor storage found.
+- */
+-int rkvs_read_wifi_mac(u8 *mac)
+-{
+-	int i, ret;
+-
+-	for (i = 0; i < ARRAY_SIZE(emmc_devices); i++) {
+-		ret = rkvs_scan_device(emmc_devices[i], mac);
+-		if (ret == 0)
+-			return 0;
+-	}
+-
+-	RPU_INFO_SDIO("RKVS: no vendor storage found on any eMMC device\n");
+-	return -ENODEV;
+-}

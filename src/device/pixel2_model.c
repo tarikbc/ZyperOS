@@ -93,6 +93,6 @@ const td_model td_model_pixel2 = {
 	/* Every vertex of every pose and turn, a halo's faint edge too, as
 	 * --handheld-box measures it (src/tourdevice.c, td_box_holds) */
 	.keep_tour = { 0, 66, 304, 382 },
-	.keep_tab = { 128, 176, 256, 332 },
+	.keep_tab = { 128, 176, 261, 336 },
 	.flat = &pixel2_flat,
 };

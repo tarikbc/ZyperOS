@@ -1041,6 +1041,48 @@ static bool g_songpop_up;
 
 void desk_note_songpop(bool up) { g_songpop_up = up; }
 
+static void json_copy(char *out, size_t cap, const char *in);
+
+/* The library's pop-up as drawn, and the home's row's arrivals */
+static bool     g_libpop_up;
+static unsigned g_libpop_ms, g_arrivals;
+static char     g_libpop_head[160], g_libpop_body[200], g_came[200];
+
+void desk_note_libpop(bool up, unsigned ms, const char *head, const char *body)
+{
+	g_libpop_up = up;
+	g_libpop_ms = ms;
+	json_copy(g_libpop_head, sizeof g_libpop_head, up ? head : "");
+	json_copy(g_libpop_body, sizeof g_libpop_body, up ? body : "");
+}
+
+void desk_note_arrival(unsigned arrivals, const char *came)
+{
+	g_arrivals = arrivals;
+	json_copy(g_came, sizeof g_came, came);
+}
+
+/* The stick gains last given, as a driver would hold them */
+static int  g_stick_gains[8];
+static bool g_stick_gains_set;
+
+void desk_note_stick_gains(const int g[8])
+{
+	memcpy(g_stick_gains, g, sizeof g_stick_gains);
+	g_stick_gains_set = true;
+}
+
+/* `state`'s stick gains: null until the launcher has given any */
+static void gains_json(char *out, size_t cap)
+{
+	if (!g_stick_gains_set) {
+		snprintf(out, cap, "null");
+		return;
+	}
+	snprintf(out, cap, "[%d,%d,%d,%d,%d,%d,%d,%d]", g_stick_gains[0], g_stick_gains[1], g_stick_gains[2],
+	         g_stick_gains[3], g_stick_gains[4], g_stick_gains[5], g_stick_gains[6], g_stick_gains[7]);
+}
+
 /* `state`'s colors: null until the launcher has put any on the panel */
 static void colors_json(char *out, size_t cap)
 {
@@ -1143,10 +1185,11 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 	sscanf(line, "%31s %511s %63s", verb, a1, a2);
 
 	if (!strcmp(verb, "state")) {
-		char held[256], colors[160], trail[TRAIL_MAX * 7 + 1];
+		char held[256], colors[160], trail[TRAIL_MAX * 7 + 1], gains[128];
 		bool lost = g_trail_lost;
 		held_json(held, sizeof held);
 		colors_json(colors, sizeof colors);
+		gains_json(gains, sizeof gains);
 		trail_json(trail, sizeof trail);
 		g_trail_lost = false;
 		/* art: the art workers have nothing queued, decoding or waiting to
@@ -1158,12 +1201,16 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		reply(fd, "{\"ok\":true,\"device\":\"%s\",\"panel\":[%d,%d],\"zoom\":%.2f,\"frame\":%s,"
 		          "\"hz\":%.0f,\"fps\":%.0f,\"held\":[%s],\"screen\":\"%s\",\"cursor\":%d,\"focus\":\"%s\","
 		          "\"colors\":%s,\"game\":%s,\"lit\":%s,\"dim\":%s,\"trail\":[%s],\"trail_lost\":%s,"
-		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s}",
+		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s,"
+		          "\"libpop\":{\"up\":%s,\"ms\":%u,\"head\":\"%s\",\"body\":\"%s\"},"
+		          "\"arrivals\":%u,\"came\":\"%s\",\"stick_gains\":%s}",
 		      plat_profile()->id, g_pw, g_ph, g_zoom * g_ratio, face_on() ? "true" : "false", g_hz,
 		      fps_last_second(), held, g_focus_screen, g_focus_cursor, g_focus_name, colors,
 		      g_game ? "true" : "false", g_lit ? "true" : "false", g_dim ? "true" : "false", trail,
 		      lost ? "true" : "false", texload_idle() ? "true" : "false", g_songpop_up ? "true" : "false",
-		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false");
+		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false",
+		      g_libpop_up ? "true" : "false", g_libpop_ms, g_libpop_head, g_libpop_body, g_arrivals, g_came,
+		      gains);
 	} else if (!strcmp(verb, "press") || !strcmp(verb, "release") || !strcmp(verb, "tap") ||
 	           !strcmp(verb, "latency")) {
 		Uint32 m = chord(a1);

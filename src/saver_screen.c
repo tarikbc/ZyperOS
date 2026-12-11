@@ -2,6 +2,8 @@
 #include "saver_screen.h"
 
 #include "app.h"
+#include "card2_shelf.h"
+#include "card2io.h"
 #include "cartlabel.h"
 #include "ctl_channel.h"
 #include "esmedia.h"
@@ -97,7 +99,7 @@ static bool saver_pool_add(int shelf, int game)
 
 /* A console's covers by stem, sorted, as snap_names_for lists its snaps: one
  * listing of its .media. NULL, and 0, when there are none. The caller frees. */
-static char **saver_cover_stems(const char *folder, int *count)
+static char **saver_cover_stems(const char *roms, const char *folder, int *count)
 {
 	char dir[CFG_STR * 4], **v = NULL;
 	struct dirent *e;
@@ -105,8 +107,9 @@ static char **saver_cover_stems(const char *folder, int *count)
 	DIR *d;
 
 	*count = 0;
-	snprintf(dir, sizeof dir, "%s/%s/.media", P_ROMS, folder);
-	if (!(d = opendir(dir))) return NULL;
+	snprintf(dir, sizeof dir, "%s/%s/.media", roms, folder);
+	/* the second card's through src/card2io.h */
+	if (!(d = card2io_opendir(dir))) return NULL;
 	while ((e = readdir(d))) {
 		size_t len = strlen(e->d_name);
 		char *stem;
@@ -146,34 +149,49 @@ static void saver_pool_build(app *a, bool video)
 		/* Every game of the system, in every folder (sys_games): the index
 		 * is pick_launch's, which opens the game's folder */
 		const game_list *gl = sys_games(&a->view[i]);
-		char **stems = NULL;
-		int n = 0;
 
 		if (is_mp4(s) || a->view[i].owner || pm_only_offer(a, i) || !s->folder[0]) continue;
-		/* EmulationStation's index of the folder, as the shelf's cover
-		 * worker builds it (nothing to read where there is none) */
-		es_build(P_ROMS, s->folder);
-		if (video) {
-			const snap_names *sn = snap_names_for(s->folder);
+		/* Each card's games of the system from that card's folder: the
+		 * system card's, then a second card's (src/card2_shelf.h), whose
+		 * games are not shown while it is out */
+		for (int card = 0; card < 2; card++) {
+			const game_entry *first = NULL;
+			const char *roms, *folder;
+			char **stems = NULL;
+			int n = 0;
 
-			if (!sn->on) continue;
-			stems = sn->stems;
-			n = sn->n;
-		} else {
-			stems = saver_cover_stems(s->folder, &n);
-		}
-		for (j = 0; j < gl->count; j++) {
-			const game_entry *g = &gl->items[j];
+			for (j = 0; j < gl->count && !first; j++)
+				if (!gl->items[j].folder && gl->items[j].card == card && !card2_shelf_grey(&gl->items[j]))
+					first = &gl->items[j];
+			if (!first) continue;
+			roms = game_roms_root(s, first);
+			folder = game_folder(s, first);
+			/* EmulationStation's index of the folder, as the shelf's cover
+			 * worker builds it (nothing to read where there is none) */
+			es_build(roms, folder);
+			if (video) {
+				const snap_names *sn = snap_names_for(roms, folder, s->folder);
 
-			if (g->folder) continue;
-			if (game_media_listed(s->folder, g->file, g->name, video ? ES_VIDEO : ES_COVER, stems, n) &&
-			    !saver_pool_add(i, j))
-				break;
-		}
-		/* snap_names_for's lists are its own, kept; the covers' are ours */
-		if (!video) {
-			while (n > 0) free(stems[--n]);
-			free(stems);
+				if (!sn->on) continue;
+				stems = sn->stems;
+				n = sn->n;
+			} else {
+				stems = saver_cover_stems(roms, folder, &n);
+			}
+			for (j = 0; j < gl->count; j++) {
+				const game_entry *g = &gl->items[j];
+
+				if (g->folder || g->card != card || card2_shelf_grey(g)) continue;
+				if (game_media_listed(roms, folder, g->file, g->name, video ? ES_VIDEO : ES_COVER,
+				                      stems, n) &&
+				    !saver_pool_add(i, j))
+					break;
+			}
+			/* snap_names_for's lists are its own, kept; the covers' are ours */
+			if (!video) {
+				while (n > 0) free(stems[--n]);
+				free(stems);
+			}
 		}
 	}
 }
@@ -216,8 +234,9 @@ static bool saver_next(app *a, unsigned now)
 		s = &a->sys.systems[g_sv.shelf[i]];
 		g = &sys_games(&a->view[g_sv.shelf[i]])->items[g_sv.game[i]];
 		/* The file as the shelf takes it: its own, else EmulationStation's */
-		if (!game_media(P_ROMS, s->folder, g->file, g->name, g_sv.video ? ES_VIDEO : ES_COVER, true,
-		                path, sizeof path))
+		if (card2_shelf_grey(g) ||
+		    !game_media(game_roms_root(s, g), game_folder(s, g), g->file, g->name,
+		                g_sv.video ? ES_VIDEO : ES_COVER, true, path, sizeof path))
 			continue;
 		if (!g_sv.video && !(g_sv.cover = saver_cover_load(a->r, path, &g_sv.cw, &g_sv.ch))) continue;
 		g_sv.at = i;

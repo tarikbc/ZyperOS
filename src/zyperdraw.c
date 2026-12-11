@@ -338,13 +338,56 @@ void zyper_shadow_draw(SDL_Renderer *r, float cx, float cy, float h,
  * the Pixel 2's) and on its grid, his feet on `ground`, facing left when
  * `face` is negative, and a shadow under him `shadow` of its width (a jump
  * makes it smaller). */
+/* His z's from the cell whose top left is (ax, ay) panel pixels, cells of
+ * `cpx` pixels, toward `face`: each z's place from zy_zee_at, never
+ * turned (a z read backwards is no z), `alpha` of each */
+static void zees(SDL_Renderer *r, int ax, int ay, int cpx, int face, uint32_t t, float alpha)
+{
+	const float sc = render_scale(r), cell = (float)cpx / sc;
+	int i;
+
+	if (alpha <= 0.0f) return;
+	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+	for (i = 0; i < ZY_ZEES; i++) {
+		uint8_t c[ZY_ZEE_MAX][ZY_ZEE_MAX];
+		int dx, dy, w, h, x, y, x0, y0;
+		const float a = zy_zee_at(i, t, &dx, &dy) * (alpha > 1.0f ? 1.0f : alpha);
+
+		if (a <= 0.01f) continue;
+		zy_zee(i, c, &w, &h);
+		x0 = face < 0 ? ax - (dx + w - 1) * cpx : ax + dx * cpx;
+		y0 = ay - (dy + h - 1) * cpx;
+		for (y = 0; y < h; y++)
+			for (x = 0; x < w; x++) {
+				const uint32_t rgb = zy_rgb[c[y][x]];
+
+				if (!c[y][x]) continue;
+				SDL_SetRenderDrawColor(r, (Uint8)(rgb >> 16), (Uint8)(rgb >> 8), (Uint8)rgb, (Uint8)(255.0f * a + 0.5f));
+				SDL_RenderFillRectF(r, &(SDL_FRect){ (float)(x0 + x * cpx) / sc, (float)(y0 + y * cpx) / sc, cell, cell });
+			}
+	}
+}
+
+void draw_zyper_zees(SDL_Renderer *r, float cx, float cy, float h, float ax, float ay, uint32_t t,
+                     float alpha)
+{
+	const float sc = render_scale(r);
+	int n, cpx, gx, gy;
+
+	zy_grid(h, sc, &n, &cpx);
+	zy_origin(n, cpx, sc, cx, cy, &gx, &gy);
+	/* on the head's own cells: the anchor at the nearest of them */
+	zees(r, gx + (int)lroundf((ax * sc - (float)gx) / (float)cpx) * cpx,
+	     gy + (int)lroundf((ay * sc - (float)gy) / (float)cpx) * cpx, cpx, 1, t, alpha);
+}
+
 void draw_zyper_body(SDL_Renderer *r, const zy_body_pose *p, int face, float cx, float ground,
-                     float shadow, uint32_t now)
+                     float shadow, uint32_t now, const zy_body_extra *ex)
 {
 	uint8_t cells[ZY_BODY_ROWS][ZY_BODY_COLS];
 	uint32_t px[ZY_BODY_ROWS * ZY_BODY_COLS];
 	const float sc = render_scale(r);
-	float cell, sw;
+	float cell, sw, sx = 0.0f, lift = 0.0f, gy;
 	SDL_FRect d;
 	int x, y;
 
@@ -358,23 +401,42 @@ void draw_zyper_body(SDL_Renderer *r, const zy_body_pose *p, int face, float cx,
 	zy_body(p, now, cells);
 	zy_outline(&cells[0][0], ZY_BODY_COLS, ZY_BODY_ROWS, ZY_BODY_COLS);
 	for (y = 0; y < ZY_BODY_ROWS; y++)
-		for (x = 0; x < ZY_BODY_COLS; x++)
-			px[y * ZY_BODY_COLS + x] = cells[y][x] ? 0xFF000000u | zy_rgb[cells[y][x]] : 0;
+		for (x = 0; x < ZY_BODY_COLS; x++) {
+			const uint8_t k = cells[y][x];
+			const uint32_t rgb = k == ZY_CAPE ? (ex ? ex->cape : 0) : k == ZY_CAPE_IN ? (ex ? ex->cape_in : 0) : zy_rgb[k];
+
+			px[y * ZY_BODY_COLS + x] = k ? 0xFF000000u | rgb : 0;
+		}
 	SDL_UpdateTexture(g_body_tex, NULL, px, ZY_BODY_COLS * (int)sizeof px[0]);
 
 	cell = roundf(ZY_BODY_CELL * sc);
 	if (cell < 1.0f) cell = 1.0f;
 	cell /= sc;
+	/* off his place as he flies, by whole cells */
+	if (ex) {
+		sx = roundf(ex->sx / cell) * cell;
+		lift = roundf(ex->lift / cell) * cell;
+	}
 	d.w = ZY_BODY_COLS * cell;
 	d.h = ZY_BODY_ROWS * cell;
-	d.x = roundf((cx - d.w / 2) * sc) / sc;
+	d.x = roundf((cx + sx - d.w / 2) * sc) / sc;
 	/* the ground is under the grid's last row but one */
-	d.y = roundf((ground - (ZY_BODY_ROWS - 1) * cell) * sc) / sc;
+	gy = roundf((ground - (ZY_BODY_ROWS - 1) * cell) * sc) / sc;
+	d.y = gy - lift;
 	sw = roundf(shadow * 9.0f) * cell;
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
 	SDL_SetRenderDrawColor(r, 0, 0, 0, 61);
-	SDL_RenderFillRectF(r, &(SDL_FRect){ d.x + d.w / 2 - sw, d.y + (ZY_BODY_ROWS - 1) * cell, 2 * sw, cell });
+	if (sw > 0.0f) SDL_RenderFillRectF(r, &(SDL_FRect){ d.x + d.w / 2 - sw, gy + (ZY_BODY_ROWS - 1) * cell, 2 * sw, cell });
 	SDL_RenderCopyExF(r, g_body_tex, NULL, &d, 0.0, NULL, face < 0 ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+	if (ex && ex->zees > 0.0f) {
+		const int cpx = (int)lroundf(cell * sc);
+		int col, row;
+
+		zy_body_zee_cell(&col, &row);
+		if (face < 0) col = ZY_BODY_COLS - 1 - col;
+		zees(r, (int)lroundf(d.x * sc) + col * cpx, (int)lroundf(d.y * sc) + row * cpx, cpx, face, ex->zees_t,
+		     ex->zees);
+	}
 }
 
 void zyper_textures_free(void)

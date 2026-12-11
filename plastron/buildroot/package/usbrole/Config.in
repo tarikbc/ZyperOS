@@ -3,4 +3,7 @@ config BR2_PACKAGE_USBROLE
 	help
 	  Makes the USB port a host while something that wants power is
 	  plugged into it (a USB-C DAC), and a device otherwise, by the
-	  ID pin. Started by init, with respawn.
+	  ID pin. Where the board's /etc/default/usbrole names the gadget
+	  (LINK_GADGET), it is also the gadget's link's one owner: the
+	  only writer of its UDC and of the controller's soft_connect.
+	  Started by init, with respawn.

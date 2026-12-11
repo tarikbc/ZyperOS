@@ -103,7 +103,12 @@ const td_model td_model_g350 = {
 	.top = { 10.0f, 2.25f, 0.0f },
 	.back = { 160.0f, 2.1f, 20.0f },
 	.tab = { 10.0f, 1.96f, 0.0f },
-	.keep_tour = { 10, 90, 260, 344 },
+	/* Every vertex of every pose and turn, a halo's faint edge too, as
+	 * --handheld-box measures it under --device g350 (src/tourdevice.c,
+	 * td_box_holds), in the perspective every 3D handheld is drawn in, with
+	 * two units or more to spare: the tutorial's reaches x 19.1 to 260.1 and
+	 * y 88.5 to 435.5 on the screen */
+	.keep_tour = { 10, 86, 260, 352 },
 	.keep_tab = { 114, 152, 228, 304 },
 	.flat = &g350_flat,
 };

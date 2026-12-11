@@ -24,10 +24,15 @@
 #define BRICK_GPIO_COMMON \
 	{ 232, "PH8",  "usb_id_gpio",   DEV_GPIO_POWER, false, false, DEV_PULL_NONE, "sunxi usbc", IN_NONE }, \
 	{ 227, "PH3",  "motor",         DEV_GPIO_POWER, true, false, DEV_PULL_NONE, "none: no node names it", IN_NONE }, \
-	{ 107, "PD11", "led_power_gpio (5 V)", DEV_GPIO_LIGHTS, true, false, DEV_PULL_NONE, "sunxi-leds", IN_NONE }, \
 	{ 230, "PH6",  "gpio-spk",      DEV_GPIO_OTHER, true, false, DEV_PULL_UP, "sunxi codec", IN_NONE }, \
 	{ 166, "PF6",  "sdc0 cd",       DEV_GPIO_OTHER, false, true, DEV_PULL_UP, "sunxi-mmc", IN_NONE }, \
 	{ 118, "PD22", "lcd_gpio_0",    DEV_GPIO_OTHER, true, false, DEV_PULL_NONE, "sunxi lcd", IN_NONE }
+
+/* The LEDs' 5 V where the LED controller holds it (led_power_gpio): the
+ * Brick's and the Smart Pro's; the Brick Pro's tree gives the pin to its
+ * sticks instead (brickpro_gpio.h) */
+#define BRICK_GPIO_LED5V \
+	{ 107, "PD11", "led_power_gpio (5 V)", DEV_GPIO_LIGHTS, true, false, DEV_PULL_NONE, "sunxi-leds", IN_NONE }
 
 #define BRICK_KEY(n, pin, name, b) { n, pin, name, DEV_GPIO_KEYS, false, true, DEV_PULL_UP, "brick-pad", b }
 
@@ -52,6 +57,7 @@ static const dev_gpio BRICK_GPIO[] = {
 	BRICK_KEY(116, "PD20", "Volume down", IN_VOLDN),
 	BRICK_KEY(117, "PD21", "Volume up",   IN_VOLUP),
 	BRICK_GPIO_COMMON,
+	BRICK_GPIO_LED5V,
 	{ 243, "PH19", "mute switch",   DEV_GPIO_OTHER, false, false, DEV_PULL_NONE, "sysfs, exported", IN_NONE },
 };
 
@@ -60,6 +66,7 @@ static const dev_gpio SMARTPRO_GPIO[] = {
 	{ 238, "PH14", "pmu_acin_det",  DEV_GPIO_POWER, false, false, DEV_PULL_NONE, "axp2202", IN_NONE },
 	{ 236, "PH12", "pmu_acin_usbid_drv", DEV_GPIO_POWER, false, false, DEV_PULL_NONE, "axp2202", IN_NONE },
 	BRICK_GPIO_COMMON,
+	BRICK_GPIO_LED5V,
 };
 
 #endif

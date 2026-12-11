@@ -26,4 +26,19 @@ CHECKS += check-usbdrive
 #| and the gadget's "suspended" read under the controller's device whatever its number; and what the
 #| drive tells a computer it is (src/inquiry.h), split as the kernel answers INQUIRY with it: vendor
 #| ZyperOS, which ZyperOS Installer knows a Flash Drive by and never writes a card image onto, and
-#| the product, the games partition, whole, nothing cut into the revision
+#| the product, the games partition, whole, nothing cut into the revision; the second card's drive
+#| (lun.1) the same vendor with its own product, "Second card"; a partition's /sys stat read, two
+#| drives' added up; and the second card as a second drive: the function's LUNs on a stand-in
+#| folder with configfs's rules faked (src/luns.c): lun.1 made before the function goes in c.1
+#| and removed after it left, then the function, its attributes (removable, read-write, FUA, the
+#| inquiry) then its file, a second card the kernel will not open leaving the system card alone,
+#| a games partition refused leaving nothing; the export's end only once both drives are ejected,
+#| either first; B taking both drives' media; and the card borrowed from cardslot
+#| (src/second.c): its state file as cardslot writes it, lent when mounted, ejected, unreadable or
+#| failed (never while read or checked, held, or with no card), "hold" and "release" written to a
+#| stand-in FIFO (never with nobody reading, never into a plain file), the hold followed on a
+#| stand-in state file to a stand-in cardslot's answer: held, refused busy, the card pulled out;
+#| its partition, or the whole card when none was chosen, never a path outside /dev, and never a
+#| card still mounted; and the states usbdrive lends the card in the same as those the launcher
+#| draws its page for two drives in (src/second.c's and src/usbdrive_screen.c's LEND lists, each
+#| state one cardslot writes and the launcher reads)

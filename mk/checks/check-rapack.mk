@@ -8,7 +8,7 @@ CHECKS += check-rapack
 check-rapack: build-native/rapack-check
 	@./build-native/rapack-check
 
-build-native/rapack-check: tools/rapack-check.c src/rapack.c src/rapack.h FORCE
+build-native/rapack-check: tools/rapack-check.c src/rapack.c src/rapack.h src/card2io.c src/card2io.h src/pathat.c FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/rapack-check.c src/rapack.c -lpthread
+	      -o $@ tools/rapack-check.c src/rapack.c $(CARD2IO_SRC) -lpthread

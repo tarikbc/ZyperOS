@@ -91,9 +91,10 @@ impl Release {
 
     /// The devices this release has a card image for, from its files' names,
     /// in the page's order. A device this installer doesn't know is left out:
-    /// it can't tell its card or write it
+    /// it can't tell its card or write it; and so is a handheld another's
+    /// image carries (the Brick Pro), which has no image of its own
     pub fn devices(&self) -> Vec<Device> {
-        Device::all().filter(|&d| self.asset(d).is_ok()).collect()
+        Device::all().filter(|&d| !d.carried() && self.asset(d).is_ok()).collect()
     }
 
     /// The file `name` of this release, if it has one
@@ -444,6 +445,15 @@ mod tests {
     use super::*;
     use crate::cards::dev;
 
+    /// The Android app reads the same repository's releases and the same
+    /// sums file (installer-data.json)
+    #[test]
+    fn the_android_app_reads_the_same_releases() {
+        let data = crate::cards::installer_data();
+        assert_eq!(data["release"]["repo"], REPO);
+        assert_eq!(data["release"]["sums"], SUMS);
+    }
+
     fn release(tag: &str, names: &[&str]) -> Release {
         Release {
             tag_name: tag.into(),
@@ -511,7 +521,9 @@ mod tests {
               "ZyperOS-brick-update.txt", "ZyperOS-v1.0.9-brick.img.xz", "ZyperOS-v1.1.0-brick.img", "ZyperOS-v1.1.0-Brick.img.xz"],
         );
         assert_eq!(not.devices(), vec![dev("pixel2")]);
-        // A device this installer doesn't know, and a release with no image
+        // A device this installer doesn't know, one another's image carries
+        // (no image of its own), and a release with no image
+        assert_eq!(release("v1.2.0", &["ZyperOS-v1.2.0-tg4070.img.xz"]).devices(), vec![]);
         assert_eq!(release("v1.2.0", &["ZyperOS-v1.2.0-brickpro.img.xz"]).devices(), vec![]);
         assert_eq!(release("v1.2.0", &["SHA256SUMS", "ZyperOS-Installer-1.2.0-macOS.zip"]).devices(), vec![]);
     }

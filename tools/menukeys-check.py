@@ -558,7 +558,7 @@ def main():
             return said[-1][len("hotkeys: the footer says '"):-1] if said else None
 
         rows = []
-        for _ in range(14):
+        for _ in range(18):
             st = ask(sock, 'state')
             if rows and st.get('cursor') == rows[0][0]:
                 break
@@ -568,8 +568,13 @@ def main():
         names = [r[1] for r in rows]
         check(names[:2] == ['Quick Save', 'Quick Load'] and names[-3:] == ['Screenshot', 'Lock Screen', 'Hold to Unlock'],
               f'the Hotkeys list from Quick Save to Hold to Unlock ({names})')
-        # Fast Forward Speed (#474) is Fast Forward's speed, no hotkey: no line
-        keys = [r for r in rows[:-3] if r[1] != 'Fast Forward Speed']
+        # Fast Forward Speed (#474) is Fast Forward's speed, no hotkey: no line;
+        # MENU Button (src/menubutton.h), first of MENU's rows, says its own
+        keys = [r for r in rows[:-3] if r[1] not in ('Fast Forward Speed', 'MENU Button')]
+        mb = [r for r in rows if r[1] == 'MENU Button']
+        check(len(mb) == 1 and mb[0][2] == 'Opens MENU. Games never see it.' and
+              names[-4:-3] == ['MENU Button'],
+              f'MENU Button, before MENU\'s chords, says its line ({mb})')
         check(all(r[2] == game for r in keys),
               f'each of the game\'s hotkeys: "{game}" ({[(r[1], r[2]) for r in keys]})')
         check([r[2] for r in rows[-3:]] == ['On every screen, in a game too.'] * 2 + ['How long to hold SELECT+START.'],

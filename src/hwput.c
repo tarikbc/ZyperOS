@@ -144,7 +144,26 @@ static int child_run(const hwput_job *job)
 
 			while (nanosleep(&d, &d) < 0 && errno == EINTR) { }
 		}
-		if ((fd = open(s->path, O_WRONLY | O_CLOEXEC)) < 0) {
+		if (s->whole) {
+			/* "<path>.new", then renamed: its reader never meets half */
+			char tmp[340];
+			size_t p = strlen(s->path);
+
+			if (p + 5 > sizeof tmp) {
+				err = ENAMETOOLONG;
+			} else {
+				memcpy(tmp, s->path, p);
+				memcpy(tmp + p, ".new", 5);
+				if ((fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600)) < 0) {
+					err = errno;
+				} else {
+					if (write(fd, s->text, len) < 0) err = errno;
+					close(fd);
+					if (!err && rename(tmp, s->path) < 0) err = errno;
+					if (err) unlink(tmp);
+				}
+			}
+		} else if ((fd = open(s->path, O_WRONLY | O_CLOEXEC)) < 0) {
 			err = errno;
 		} else {
 			if (write(fd, s->text, len) < 0) err = errno;

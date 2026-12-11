@@ -277,7 +277,7 @@ static int fake_step(unsigned now_ms)
 	g_fake.at = plat_now_ms();
 	folder = g_fake.g[g_fake.i % g_fake.ngames].folder;
 	name = g_fake.g[g_fake.i % g_fake.ngames].name;
-	if (has_box_art(folder, name)) box_art_path(folder, name, path, sizeof path);
+	if (has_box_art(P_ROMS, folder, name)) box_art_path(P_ROMS, folder, name, path, sizeof path);
 	snprintf(g_fake.ap.found_path, sizeof g_fake.ap.found_path, "%s", path);
 	snprintf(g_fake.ap.found_game, sizeof g_fake.ap.found_game, "%s", name);
 	snprintf(g_fake.ap.found_folder, sizeof g_fake.ap.found_folder, "%s", folder);
@@ -1264,8 +1264,13 @@ static void sysgames_load(dl_view *v, const char *folder)
 	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, folder);
 	for (i = 0; i < gl->count; i++) {
 		const game_entry *g = &gl->items[i];
-		dl_game *d = &v->games[v->ngames++];
+		dl_game *d;
 		const char *stem = g->name, *t;
+
+		/* Downloads are the system card's: a second card's game
+		 * (src/card2lib.h) keeps its own on its card */
+		if (g->card) continue;
+		d = &v->games[v->ngames++];
 
 		snprintf(d->name, sizeof d->name, "%s", g->name);
 		snprintf(d->title, sizeof d->title, "%s", g->title[0] ? g->title : g->name);
@@ -1504,7 +1509,7 @@ void downloads_stepped(dlq_lane l)
 		cheats_status(&p);
 		if (p.seq == g_rec.seq[l]) return;
 		g_rec.seq[l] = p.seq;
-		if (has_box_art(p.got_folder, p.got_game)) box_art_path(p.got_folder, p.got_game, path, sizeof path);
+		if (has_box_art(P_ROMS, p.got_folder, p.got_game)) box_art_path(P_ROMS, p.got_folder, p.got_game, path, sizeof path);
 		rec_add(DLK_CHEATS, path, p.got_game, p.got_folder, p.got_count);
 	} else {
 		radl_progress p;
@@ -1519,7 +1524,7 @@ void downloads_stepped(dlq_lane l)
 		snprintf(name, sizeof name, "%s", b ? b + 1 : p.set_path);
 		ln = strlen(name);
 		if (ln > 4 && !strcmp(name + ln - 4, ".set")) name[ln - 4] = '\0';
-		if (has_box_art(p.folder_now, name)) box_art_path(p.folder_now, name, path, sizeof path);
+		if (has_box_art(P_ROMS, p.folder_now, name)) box_art_path(P_ROMS, p.folder_now, name, path, sizeof path);
 		rec_add(DLK_ACH, path, p.set_title[0] ? p.set_title : name, p.folder_now, p.set_count);
 	}
 }
@@ -2517,7 +2522,7 @@ static void one_look(game_ctx *x)
 	char dir[LIB_PATH * 2], p[LIB_PATH * 3], t[GAME_TITLE_MAX], np[RADL_SET_PATH + 16];
 
 	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, x->sc->folder);
-	if (has_box_art(x->sc->folder, g->name) || es_art_cover(dir, g->file, g->name)) g->st[DLK_COVERS] = GS_HAVE;
+	if (has_box_art(P_ROMS, x->sc->folder, g->name) || es_art_cover(dir, g->file, g->name)) g->st[DLK_COVERS] = GS_HAVE;
 	g->st[DLK_VIDEOS] = video_there(x->sc, g) ? GS_HAVE : dl_sys_on(DLK_VIDEOS, x->sc->folder) ? GS_MISS : GS_OFF;
 	if (db_game_title(db_lib(), x->sc->folder, g->file, t, sizeof t) && t[0]) g->st[DLK_NAMES] = GS_HAVE;
 	chv_path(P_ROMS, x->sc->folder, g->name, p, sizeof p);

@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_DEVTOOLS_SCREEN_H
 #define ZYPEROS_DEVTOOLS_SCREEN_H
 
-/* MENU > About > Developer Tools (src/devtools.h, DESIGN.md 11.77): its
+/* MENU > About > Developer Tools (src/devtools.h, DESIGN.md 11.80): its
  * groups, as tabs over a list of their pages with a live line each, and
  * each page, a readout and then rows. The code is src/devtools_screen.c. */
 #include "app.h"

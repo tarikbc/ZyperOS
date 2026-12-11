@@ -312,6 +312,22 @@ static char     g_pad_path[32];     /* its node, opened again to rumble */
 static int      g_keys_fd = -1;     /* the volume keys: "gpio-keys" */
 static int      g_jack_fd = -1;     /* the codec's jack switch */
 static uint32_t g_buttons;
+/* MENU as the host says it besides MENU's own key (diatom_port_input_menu):
+ * the buttons that are MENU too, and MENU held by its rule */
+static uint32_t g_menu_also;
+static bool     g_menu_held;
+
+void diatom_port_input_menu(uint32_t also, bool held)
+{
+	g_menu_also = also;
+	g_menu_held = held;
+}
+
+/* MENU held, its own key or the player's MENU Button */
+static bool menu_down(void)
+{
+	return (g_buttons & (DIATOM_BIT(DIATOM_BTN_MENU) | g_menu_also)) || g_menu_held;
+}
 static uint32_t g_pressed;          /* went down during the last poll */
 static bool     g_input_debug;
 
@@ -1488,7 +1504,7 @@ void diatom_port_input_poll(void)
 				port_logf(DIATOM_LOG_DEBUG, "level key %d", ev[i].code);
 			g_level_key[key].down    = true;
 			g_level_key[key].pressed = true;
-			g_level_key[key].bright  = (g_buttons & DIATOM_BIT(DIATOM_BTN_MENU)) != 0;
+			g_level_key[key].bright  = menu_down();
 		}
 	}
 }

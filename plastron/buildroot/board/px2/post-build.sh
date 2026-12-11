@@ -55,6 +55,30 @@ find "$TARGET_DIR" -name .DS_Store -delete
 # would fail, leaving the card unmounted and ZyperOS with nowhere to start from
 mkdir -p "$TARGET_DIR/mnt/SDCARD"
 
+# The second card slot's owner (package/cardslot), where the image has one:
+# started by init with respawn, after the battery's gauge, as the other
+# daemons are. The line is added here, from what the image installed,
+# because the inittab is the overlay's (board/zyperos), which every
+# Pixel 2 and R36S image shares, and a respawn line for a program the image
+# lacks would start it again and again
+if [ -x "$TARGET_DIR/usr/sbin/cardslot" ]; then
+	INITTAB=$TARGET_DIR/etc/inittab
+	GAUGE='::respawn:/usr/sbin/gauge'
+	if ! grep -qxF "$GAUGE" "$INITTAB"; then
+		echo "post-build: $INITTAB has no \"$GAUGE\" line to start cardslot after" >&2
+		exit 1
+	fi
+	if ! grep -qxF '::respawn:/usr/sbin/cardslot' "$INITTAB"; then
+		awk -v g="$GAUGE" '{ print } $0 == g { print "# The second card slot: its card found, checked, mounted (package/cardslot)"; print "::respawn:/usr/sbin/cardslot" }' \
+			"$INITTAB" > "$INITTAB.new"
+		mv "$INITTAB.new" "$INITTAB"
+	fi
+	[ -f "$TARGET_DIR/etc/default/cardslot" ] || {
+		echo "post-build: cardslot is installed but the board has no etc/default/cardslot" >&2
+		exit 1
+	}
+fi
+
 # The ports' part of the system, as on the Brick (board/zyperos/ports-post-build.sh)
 sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/ports-post-build.sh" "$TARGET_DIR"
 

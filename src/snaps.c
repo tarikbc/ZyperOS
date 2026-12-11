@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "snaps.h"
+#include "card2io.h"
 
 #include "db.h"
 #include "sys_menu.h"
@@ -94,7 +95,8 @@ static unsigned long long each(const char *roms, const char *folder, const char 
 	if (count) *count = 0;
 	if (snprintf(dir, sizeof dir, "%s/%s/.media", roms, folder) >= (int)sizeof dir)
 		return 0;
-	if (!(d = opendir(dir))) return 0;
+	/* the second card's through src/card2io.h */
+	if (!(d = card2io_opendir(dir))) return 0;
 	while ((e = readdir(d))) {
 		size_t len = strlen(e->d_name);
 		struct stat st;
@@ -103,8 +105,8 @@ static unsigned long long each(const char *roms, const char *folder, const char 
 		if (e->d_name[0] == '.' || len < 5 || strcasecmp(e->d_name + len - 4, ext))
 			continue;
 		if (snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
-		if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) continue;
-		if (del && unlink(path) != 0) continue;
+		if (card2io_stat(path, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+		if (del && card2io_unlink(path) != 0) continue;
 		sum += (unsigned long long)st.st_size;
 		if (count) (*count)++;
 	}
@@ -203,7 +205,7 @@ static char **stems(const char *roms, const char *folder, const char *ext, int *
 
 	*n = 0;
 	if (!roms || !folder || snprintf(dir, sizeof dir, "%s/%s/.media", roms, folder) >= (int)sizeof dir ||
-	    !(d = opendir(dir))) return NULL;
+	    !(d = card2io_opendir(dir))) return NULL;
 	while ((e = readdir(d))) {
 		size_t len = strlen(e->d_name);
 		char *stem;

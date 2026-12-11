@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Delete Game. See gamedel.h for the rules; this is the paths. */
 #include "gamedel.h"
+#include "card2io.h"
 #include "portinfo.h"
 
 #include <dirent.h>
@@ -238,6 +239,19 @@ static void add_rom(gd_plan *p, const char *roms, const gd_game *g, const char *
  * path whose parent is not there is nothing to delete, and says so. */
 typedef enum { IN_YES, IN_NOTHING, IN_NO } in_root;
 
+/* The same on the second card (src/card2io.h), where a link is never gone
+ * through at all: a link anywhere on the way, or at the end, is outside,
+ * and what is not there is nothing. Its delete goes the same way. */
+static in_root inside_card2(const char *path, bool tree)
+{
+	struct stat st;
+
+	if (card2io_lstat(path, &st) != 0) return errno == ENOENT ? IN_NOTHING : IN_NO;
+	if (S_ISLNK(st.st_mode)) return IN_NO;
+	if (tree) return S_ISDIR(st.st_mode) ? IN_YES : IN_NO;
+	return S_ISREG(st.st_mode) || S_ISDIR(st.st_mode) ? IN_YES : IN_NO;
+}
+
 static in_root inside(const char *root, const char *path, bool tree)
 {
 	char rr[PATH_MAX], pr[PATH_MAX], parent[GD_PATH];
@@ -254,6 +268,7 @@ static in_root inside(const char *root, const char *path, bool tree)
 			return IN_NO;
 		if (!slash) break;
 	}
+	if (card2io_rel(path)) return inside_card2(path, tree);
 	if (!realpath(root, rr)) return IN_NOTHING;     /* no root, nothing under it */
 	rn = strlen(rr);
 	if (tree) {
@@ -482,7 +497,7 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 
 			if (snprintf(dir, sizeof dir, "%s/%.*s%s%s", romdir, (int)g->dir, g->file,
 			             g->dir ? "/" : "", stem) < (int)sizeof dir &&
-			    lstat(dir, &st) == 0 && S_ISDIR(st.st_mode) &&
+			    card2io_lstat(dir, &st) == 0 && S_ISDIR(st.st_mode) &&
 			    !shares_name(others, nothers, g->folder, stem))
 				plan_add(p, GD_TREE, "%s", dir);
 		}
@@ -617,7 +632,9 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 /* ---- running it ------------------------------------------------------------
  *
  * lstat, so a link is removed and never followed (the card has none; a host
- * can). Deep enough for any disc set or ScummVM game. */
+ * can). On the second card each name is reached through folders opened
+ * with no link followed (src/card2io.h). Deep enough for any disc set or
+ * ScummVM game. */
 #define TREE_DEPTH 12
 
 static bool tree_delete(const char *dir, int depth, gd_done *d)
@@ -626,17 +643,17 @@ static bool tree_delete(const char *dir, int depth, gd_done *d)
 	struct dirent *e;
 	bool ok = true;
 
-	if (depth > TREE_DEPTH || !(dh = opendir(dir))) return false;
+	if (depth > TREE_DEPTH || !(dh = card2io_opendir(dir))) return false;
 	while ((e = readdir(dh))) {
 		char p[GD_PATH];
 		struct stat st;
 
 		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
 		if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) { ok = false; continue; }
-		if (lstat(p, &st) != 0) continue;
+		if (card2io_lstat(p, &st) != 0) continue;
 		if (S_ISDIR(st.st_mode)) {
 			ok = tree_delete(p, depth + 1, d) && ok;
-		} else if (unlink(p) == 0) {
+		} else if (card2io_unlink(p) == 0) {
 			d->files++;
 			d->bytes += (unsigned long long)st.st_size;
 		} else {
@@ -644,7 +661,7 @@ static bool tree_delete(const char *dir, int depth, gd_done *d)
 		}
 	}
 	closedir(dh);
-	if (rmdir(dir) != 0) return false;
+	if (card2io_rmdir(dir) != 0) return false;
 	d->folders++;
 	return ok;
 }
@@ -654,16 +671,16 @@ static int run_one(const char *path, gd_kind kind, gd_done *d)
 {
 	struct stat st;
 
-	if (lstat(path, &st) != 0) return errno == ENOENT ? GD_NOT_THERE : GD_STAYED;
+	if (card2io_lstat(path, &st) != 0) return errno == ENOENT ? GD_NOT_THERE : GD_STAYED;
 	switch (kind) {
 	case GD_TREE:
 		return S_ISDIR(st.st_mode) && tree_delete(path, 0, d) ? GD_WENT : GD_STAYED;
 	case GD_EMPTY_DIR:
 		/* One with something left in it stays, as it should */
-		if (S_ISDIR(st.st_mode) && rmdir(path) == 0) { d->folders++; return GD_WENT; }
+		if (S_ISDIR(st.st_mode) && card2io_rmdir(path) == 0) { d->folders++; return GD_WENT; }
 		return GD_NOT_THERE;
 	default:
-		if (S_ISDIR(st.st_mode) || unlink(path) != 0) return GD_STAYED;
+		if (S_ISDIR(st.st_mode) || card2io_unlink(path) != 0) return GD_STAYED;
 		d->files++;
 		d->bytes += (unsigned long long)st.st_size;
 		return GD_WENT;

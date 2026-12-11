@@ -49,6 +49,9 @@ typedef struct {
 	/* The focused entry's facts, as the cover row has them */
 	const char *played, *origin;
 	bool has_achievements, resumable, install, inside;
+	/* The focused game is a second card's while its card is out (DESIGN.md
+	 * "A second card"): A says "Play (card out)" */
+	bool grey;
 	const char *cheats;   /* "2 cheats on" (src/cheats_screen.h), NULL or "" for none */
 	/* Splore's entries (src/games.h): the offer to add PICO-8, and one that
 	 * opens rather than plays; A says so and there is no Y, as on the others */

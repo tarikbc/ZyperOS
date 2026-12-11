@@ -57,8 +57,10 @@
       <span class="appname pagename"></span>
     </div>
     <nav id="places" class="places" data-t-aria="side.folders"></nav>
-    <!-- The card's room for files, less what it keeps for saves. -->
-    <div id="room" class="room" hidden><span id="roomline"></span><div class="meter"><span id="roombar"></span></div></div>
+    <!-- The card's room for files, less what it keeps for saves; beside a
+         second card, each card's by its name, the second's while it is in. -->
+    <div id="room" class="room" hidden><span id="roomline"></span><div class="meter"><span id="roombar"></span></div>
+      <div id="room2" class="room2" hidden><span id="roomline2"></span><div class="meter"><span id="roombar2"></span></div></div></div>
     <!-- Uploads, under the folders, while there are any: what is left and
          the time for all of them, one bar, then each file. -->
     <section id="queue" class="xfer" hidden aria-live="polite">
@@ -118,6 +120,10 @@
     </section>
     <ul id="list" class="list"></ul>
     <p id="empty" class="empty" hidden data-t="list.empty"></p>
+    <!-- The second card's place: under its list, that its folders are the
+         card's own; and while the card is out, the handheld's words. -->
+    <p id="card2note" class="placenote" hidden data-t="card2.note"></p>
+    <div id="cardout" class="cardout" hidden><span class="i i-card-out" aria-hidden="true"></span><p id="cardoutmsg" role="status"></p></div>
 
     <!-- Settings (DESIGN.md 11.15): a section for each thing, each shown
          only where it works here. -->

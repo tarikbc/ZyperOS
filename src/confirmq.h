@@ -68,6 +68,9 @@ typedef enum {
 	CQ_UPDATE_TEST,          /* MENU > Update Channel going to Test */
 	CQ_STICKS_RESET,         /* X on Calibrate Sticks, a calibration kept */
 	CQ_PHONE_NET,            /* a phone's tethering on a port that is a host by default */
+	CQ_CARD2_ASK,            /* a second card not seen yet, in its slot (src/card2_shelf.h) */
+	CQ_STORE_BOTH,           /* Storage's Games on Both Cards: the second card's copies */
+	CQ_STORE_REPAIR,         /* Storage's Repair of the second card (cardslot's fsck) */
 	CQ_COUNT
 } cq_id;
 
@@ -85,6 +88,14 @@ enum {
 	/* The question's first conversion is a count (%d), its plural form
 	 * picked by it (TN) */
 	CQ_COUNTED = 1u << 2,
+	/* The cursor starts on the right answer: a question whose right answer
+	 * is the one nearly everybody gives and loses nothing, where the left
+	 * is only a "not now" that something else can undo later (a second
+	 * card's Add Its Games, which Storage's Use for Games turns off again) */
+	CQ_START_RIGHT = 1u << 3,
+	/* Its heading is a format with one %s, the second card slot's name as
+	 * the handheld prints it ("TF2", plat_slot2_name): cq_heading */
+	CQ_HEAD_SLOT2 = 1u << 4,
 };
 
 typedef struct {
@@ -136,8 +147,12 @@ typedef struct {
 	bool done;      /* the panel goes (an answer, or left with nothing) */
 } cq_step;
 
-/* The cursor starts on the left answer, always: the safe one */
-cq_state cq_start(bool side);
+/* The cursor starts on the left answer, the safe one; on the right one
+ * where the question says so (CQ_START_RIGHT) */
+cq_state cq_start(const cq_def *d, bool side);
+/* The heading as the panel writes it: its words, or with the second slot's
+ * name `slot` in them (CQ_HEAD_SLOT2) */
+const char *cq_heading(cq_id q, const char *slot, char *out, size_t n);
 /* One key. `fresh`: pressed this pass, not a held repeat. A press on the
  * last answer goes round to the first; a held one stops at the end (the
  * caller's step sound plays edge once for it, step_sound). B gives the left

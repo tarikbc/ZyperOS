@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "library.h"
+#include "card2io.h"
 #include "sheet.h"
 #include "titletext.h"
 
 #include <dirent.h>
+#include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -130,6 +132,7 @@ typedef struct {
 	int   *at;         /* each entry's name in the pool */
 	unsigned char *type;   /* DT_REG, DT_DIR, or 0 for anything else */
 	int    n, ncap;
+	int    err;        /* why it could not be read whole: an errno, or 0 */
 } dir_list;
 
 static void dir_free(dir_list *l)
@@ -145,32 +148,71 @@ static const char *dir_name(const dir_list *l, int i)
 
 /* What an entry is: DT_REG, DT_DIR or anything else (a link is not followed,
  * as before). readdir says so on ext4 and on the Pixel 2's exFAT card; a
- * filesystem that answers DT_UNKNOWN costs one stat per entry instead. */
+ * filesystem that answers DT_UNKNOWN costs one stat per entry instead, which
+ * on the second card describes a link and never follows it (src/card2io.h):
+ * a FIFO, a device node or a link there is no game. */
 static int entry_type(const char *full, const struct dirent *e)
 {
 	if (e->d_type != DT_UNKNOWN) return e->d_type;
 	{
 		struct stat st;
 
-		if (stat(full, &st) != 0) return -1;
+		if (card2io_stat(full, &st) != 0) return -1;
 		return S_ISDIR(st.st_mode) ? DT_DIR : S_ISREG(st.st_mode) ? DT_REG : -1;
 	}
 }
 
-/* Every entry of `path` but the dot ones, which nobody put there as a game:
- * false when it cannot be opened, or memory runs out partway */
-static bool dir_read(const char *path, dir_list *l)
+/* What a walk says as it goes (lib_scan_listing_seen): the games found in
+ * the folder so far, said each time the number grows. `read` is the top's,
+ * counted while its directory is read: on a card that reads slowly a folder
+ * of thousands is most of the time the walk takes, and its games would
+ * otherwise all land at once at its end. */
+typedef struct {
+	lib_seen_fn seen;
+	void       *ctx;
+	const char *exts;   /* the shelf's: a file at the top it takes is a game */
+	int         read;   /* the top's games, as its directory is read */
+	int         said;   /* the last number said */
+} scan_count;
+
+static void count_say(scan_count *c, int n)
 {
-	DIR *d = opendir(path);
+	if (!c || n <= c->said) return;
+	c->said = n;
+	c->seen(n, c->ctx);
+}
+
+/* Every entry of `path` but the dot ones, which nobody put there as a game:
+ * false when it cannot be opened, or memory runs out partway. `top`: the
+ * shelf's own folder of a walk that says how far it has got, its games
+ * counted as they are read, or NULL. */
+static bool dir_read(const char *path, dir_list *l, scan_count *top)
+{
+	/* the second card's folders opened with no link on the way */
+	DIR *d = card2io_opendir(path);
 	struct dirent *e;
 	bool ok = true;
 
 	memset(l, 0, sizeof *l);
-	if (!d) return false;
-	while ((e = readdir(d))) {
+	if (!d) {
+		l->err = errno;
+		return false;
+	}
+	for (;;) {
 		char full[LIB_PATH * 3];
-		size_t len = strlen(e->d_name) + 1;
+		size_t len;
 		int type;
+
+		/* the end, or a folder the card cannot read on (a damaged
+		 * exFAT's EIO): readdir says which by errno alone. What was
+		 * read before it stays the listing, as it always was; the
+		 * error is kept for the second card's listing to say. */
+		errno = 0;
+		if (!(e = readdir(d))) {
+			l->err = errno;
+			break;
+		}
+		len = strlen(e->d_name) + 1;
 
 		if (e->d_name[0] == '.') continue;
 		snprintf(full, sizeof full, "%s/%s", path, e->d_name);
@@ -180,9 +222,9 @@ static bool dir_read(const char *path, dir_list *l)
 			int *at = realloc(l->at, (size_t)more * sizeof *at);
 			unsigned char *ty;
 
-			if (!at) { ok = false; break; }
+			if (!at) { l->err = ENOMEM; ok = false; break; }
 			l->at = at;
-			if (!(ty = realloc(l->type, (size_t)more))) { ok = false; break; }
+			if (!(ty = realloc(l->type, (size_t)more))) { l->err = ENOMEM; ok = false; break; }
 			l->type = ty;
 			l->ncap = more;
 		}
@@ -191,7 +233,7 @@ static bool dir_read(const char *path, dir_list *l)
 			char *p;
 
 			while (more < l->used + len) more *= 2;
-			if (!(p = realloc(l->pool, more))) { ok = false; break; }
+			if (!(p = realloc(l->pool, more))) { l->err = ENOMEM; ok = false; break; }
 			l->pool = p;
 			l->cap = more;
 		}
@@ -200,6 +242,9 @@ static bool dir_read(const char *path, dir_list *l)
 		l->type[l->n] = type == DT_REG || type == DT_DIR ? (unsigned char)type : 0;
 		l->used += len;
 		l->n++;
+		/* A file the shelf takes, at its top, is a game (walk_folder) */
+		if (top && type == DT_REG && lib_ext_allowed(ext_of(e->d_name), top->exts))
+			count_say(top, ++top->read);
 	}
 	closedir(d);
 	return ok;
@@ -444,7 +489,7 @@ int lib_discs(const char *roms_root, const char *folder, const char *file,
 		set_info si;
 
 		snprintf(path + at, sizeof path - at, "/%.*s", (int)(slash - file), file);
-		if (dir_read(path, &l)) {
+		if (dir_read(path, &l, NULL)) {
 			set_read(&l, &si);
 			n = si.images;
 		}
@@ -718,7 +763,7 @@ long lib_added(const char *roms_root, const char *folder, const char *file,
 
 	snprintf(path, sizeof path, "%s/%s/%.*s", roms_root, folder,
 	         (int)(slash ? (size_t)(slash - file) : strlen(file)), file);
-	return stat(path, &st) == 0 ? (long)st.st_mtime : 0;
+	return card2io_stat(path, &st) == 0 ? (long)st.st_mtime : 0;
 }
 
 void lib_free(game_list *l)
@@ -727,6 +772,12 @@ void lib_free(game_list *l)
 	l->items = NULL;
 	l->count = 0;
 	l->scanned = false;
+	l->err = 0;
+}
+
+bool lib_read_fault(int err)
+{
+	return err && err != ENOENT && err != ENOTDIR && err != ELOOP && err != ENOMEM;
 }
 
 /* lib_refresh_title's answer for a fresh entry, from the folder's names
@@ -908,6 +959,29 @@ void lib_scan_finish(const char *folder, game_list *l)
 	qsort(l->items, (size_t)l->count, sizeof *l->items, game_cmp);
 }
 
+bool lib_list_join(game_list *l, game_list *more)
+{
+	game_entry *bigger;
+
+	if (!more->items || more->count <= 0) {
+		lib_free(more);
+		return true;
+	}
+	bigger = realloc(l->items, (size_t)(l->count + more->count) * sizeof *bigger);
+	if (!bigger) {
+		lib_free(more);
+		return false;
+	}
+	memcpy(bigger + l->count, more->items, (size_t)more->count * sizeof *bigger);
+	l->items = bigger;
+	l->count += more->count;
+	l->scanned = true;
+	lib_free(more);
+	lib_titles_apart(l);
+	qsort(l->items, (size_t)l->count, sizeof *l->items, game_cmp);
+	return true;
+}
+
 /* Folders that hold a shelf's pictures by another frontend's habit, never its
  * games: EmulationStation's (lib_es_media_dir) and MinUI's Imgs. Never a
  * folder of games, and never left out either: nobody put games there. Most
@@ -927,6 +1001,7 @@ typedef struct {
 	game_list  *out;
 	int         cap;
 	bool        full;      /* no memory for more */
+	scan_count *count;     /* says how far it has got, or NULL */
 } scan_walk;
 
 /* The next entry, cleared, or NULL. Grows the list only once the memory is
@@ -964,6 +1039,8 @@ static bool walk_game(scan_walk *w, const char *rel, const char *path, const cha
 	snprintf(g->name, sizeof g->name, "%s", name);
 	g->dir = (unsigned short)rl;
 	w->out->count++;
+	/* the top's were said as its directory was read */
+	count_say(w->count, w->out->count);
 	return true;
 }
 
@@ -1016,7 +1093,7 @@ static int walk_folder(scan_walk *w, const char *abs, const char *rel,
 		snprintf(full, sizeof full, "%s/%s", abs, nm);
 		snprintf(sub, sizeof sub, "%s%s%s", rel, *rel ? "/" : "", nm);
 		snprintf(shown, sizeof shown, "%s/", sub);
-		if (!dir_read(full, &in)) { dir_free(&in); note_skip(w->out, shown); continue; }
+		if (!dir_read(full, &in, NULL)) { dir_free(&in); note_skip(w->out, shown); continue; }
 		for (int k = first; k < files_n; k++)
 			if (!strcasecmp(w->out->items[k].name, nm)) { shadowed = true; break; }
 
@@ -1154,15 +1231,23 @@ out:
 bool lib_scan_listing(const char *roms_root, const char *folder, const char *exts,
                       game_list *out)
 {
+	return lib_scan_listing_seen(roms_root, folder, exts, out, NULL, NULL);
+}
+
+bool lib_scan_listing_seen(const char *roms_root, const char *folder, const char *exts,
+                           game_list *out, lib_seen_fn seen, void *ctx)
+{
 	char dirpath[LIB_PATH * 2];
 	dir_list top;
 	scan_walk w;
+	scan_count count = { seen, ctx, exts, 0, 0 };
 
 	lib_free(out);
 	out->scanned = true;
 	out->skipped = 0;
 	snprintf(dirpath, sizeof dirpath, "%s/%s", roms_root, folder);
-	if (!dir_read(dirpath, &top)) {
+	if (!dir_read(dirpath, &top, seen ? &count : NULL)) {
+		out->err = top.err;
 		dir_free(&top);
 		/* What was read before memory ran out is no listing: none */
 		return false;
@@ -1173,7 +1258,9 @@ bool lib_scan_listing(const char *roms_root, const char *folder, const char *ext
 	w.scripts = lib_shelf_scripts(exts);
 	w.discs = shelf_discs(exts);
 	w.out = out;
+	w.count = seen ? &count : NULL;
 	walk_folder(&w, dirpath, "", &top, 0);
+	out->err = top.err;
 	dir_free(&top);
 	hide_m3u_discs(dirpath, exts, out);
 	if (out->count == 0) { free(out->items); out->items = NULL; return false; }
@@ -1192,13 +1279,19 @@ uint64_t lib_listing_digest(const game_list *l)
 	uint64_t sum = 0;
 	int i;
 
+	int n = 0;
+
 	/* A sum of the entries' hashes, so the order they came in does not count;
 	 * then the counts beside it. The folder a game is in counts: a disc set
 	 * at the top and a disc loose in a folder of the same name are two
-	 * listings. */
-	for (i = 0; i < l->count; i++)
+	 * listings. A second card's games are not the card's listing: they
+	 * joined the shelf from another (src/card2lib.h). */
+	for (i = 0; i < l->count; i++) {
+		if (l->items[i].card) continue;
 		sum += fnv(fnv(14695981039346656037ULL ^ l->items[i].dir, l->items[i].file),
 		           l->items[i].name);
+		n++;
+	}
 	return sum * 1099511628211ULL ^
-	       ((uint64_t)(unsigned)l->count << 32 | (uint64_t)(unsigned)l->skipped);
+	       ((uint64_t)(unsigned)n << 32 | (uint64_t)(unsigned)l->skipped);
 }

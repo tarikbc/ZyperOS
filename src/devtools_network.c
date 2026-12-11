@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Network page (DESIGN.md 11.77): the cable and Wi-Fi side
+/* Developer Tools' Network page (DESIGN.md 11.80): the cable and Wi-Fi side
  * by side, then the USB gadget's state, the cable's addresses, the name
  * zyperos.local answers on, SSH, and on A a check of the internet, one
  * fetch of zyperos.com on a thread of its own, its time or its failure.

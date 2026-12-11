@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' GPIO page (DESIGN.md 11.77): every line the handheld's
+/* Developer Tools' GPIO page (DESIGN.md 11.80): every line the handheld's
  * device tree names (src/device/<id>_gpio.h, its profile's `gpio`), with
  * its direction and level as the kernel says them now (src/devtools.h,
  * devtools_gpio_read), read twice a second while the page is open. It only

@@ -21,12 +21,29 @@ five rows the window shows. Held to:
     launcher's "fit:" and "i18n:" lines); a game's name too long for its row
     ends in "..." (DESIGN.md 11.32), which the launcher says as "cut data".
 
+On a handheld with a second card slot (the R36S, DESIGN.md 11.32), the
+second card's tab: Use for Games, Eject and Games on Both Cards first in
+every order, then its systems and Other by the order (no Last Played: its
+games' play time is no shelf's); its tab with no card in the slot has no
+rows and says so. And MENU > System's Storage row: with a second card
+mounted (cardslot's state file and the mount, src/card2.h's stand-ins) both
+cards' room left, "342.6 + 76.8 GB free"; with the slot empty, or on a
+handheld with one slot, the system card's alone. And an R36S whose system
+has no cardslot (an older system under a newer ZyperOS folder: no "cardslot"
+in /etc/zyperos/system's has line, ZYPEROS_SYSTEM_FILE here): no second
+card's tab and MENU's row the system card's alone. A damaged second card,
+whose folders cannot be read: Cannot Be Read then Repair, last in either
+order; one whose check found errors: Repair alone, last; a sound card:
+neither.
+
 src/storage.c's own orders and the media rows' bytes are held by
 tools/storage-check.c; this is that they reach the page. Needs the host
 build (SDL2), and skips cleanly without it.
 """
+import argparse
 import importlib.util
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -45,6 +62,11 @@ MUSIC_BY_SIZE = ["Neon Harbor", "Paper Satellites", "Slow Static", "Coastline Ra
                  "Quiet Machines", "Small Hours", "Singles", "Live at the Pier", "Menu Music", "Other Files"]
 VIDEOS_BY_SIZE = ["Sintel", "Nature Walks", "Tears of Steel", "Big Buck Bunny", "Elephants Dream"]
 BOOKS_BY_SIZE = ["Pride and Prejudice", "The Time Machine"]
+# The second card's stand-in (src/storage_screen.c, store_fixture_second):
+# its own rows first, then by size
+CARD2_TOP = ["Use for Games", "Eject", "Games on Both Cards"]
+CARD2_BY_SIZE = ["PlayStation", "PSP", "Dreamcast", "Nintendo DS", "Nintendo 64", "SNES", "Other",
+                 "Game Boy Advance"]
 
 
 def az(names):
@@ -52,11 +74,15 @@ def az(names):
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--binary", type=Path, default=ROOT / "build-native" / "zyperos",
+                    help="the launcher to hold to it (another tree's build, to show a check fails there)")
+    args = ap.parse_args()
     if subprocess.call(["pkg-config", "--exists", "sdl2", "SDL2_image", "SDL2_ttf"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
         print("skipped: no SDL2 here to build the launcher with")
         return 0
-    binary = ROOT / "build-native" / "zyperos"
+    binary = args.binary
     if not binary.is_file():
         print("FAIL no build-native/zyperos: make native first", file=sys.stderr)
         return 1
@@ -73,12 +99,20 @@ def main():
         R.demo_card(card, None, {"artwork": {}})
         (card / "ZyperOS/.last").write_text("PS1\n" + R.FOCUS + ".chd\n")
 
-        def rows(theme, page, order):
-            out = Path(t) / ("%s-%s-%s.png" % (page, order, theme))
+        # The system on the card has cardslot, or not ("has" in
+        # /etc/zyperos/system, ZYPEROS_SYSTEM_FILE): the second card is
+        # offered only with it (card2_offered)
+        with_cardslot = Path(t) / "system-cardslot"
+        with_cardslot.write_text("has cardslot\n")
+        without = Path(t) / "system-without"
+        without.write_text("has usbdrive hostapd\n")
+
+        def rows(theme, page, order, *more, system=with_cardslot):
+            out = Path(t) / ("%s-%s-%s%s-%s.png" % (page, order, theme, "".join(more), system.name))
             r = subprocess.run([str(binary), "--shot", str(out), "--theme", theme, "--lang", "en",
                                 "--screen", "systems", "--status", "10:08 24h wifi=off batt=82",
-                                "--storage", page, "--storage-sort", order],
-                               cwd=ROOT, env=R.env_for(card), text=True,
+                                "--storage", page, "--storage-sort", order, *more],
+                               cwd=ROOT, env=dict(R.env_for(card), ZYPEROS_SYSTEM_FILE=str(system)), text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             where = "%s/%s/%s" % (theme, page, order)
             if r.returncode or not out.is_file():
@@ -138,11 +172,87 @@ def main():
                     kept = [n for n in names if n != "Other Files"]
                     if said != "A to Z" or not az(kept) or sorted(names) != sorted(want):
                         fail("%s/%s/az: %s %s" % (theme, page, said, names))
+
+            # The second card's tab, on a handheld with two slots
+            for order, label in (("size", "Size"), ("az", "A to Z"), ("last", "Size")):
+                said, names = rows(theme, "card2", order, "--device", "r36s")
+                if names is None:
+                    continue
+                if said != label:
+                    fail("%s/card2/%s: the hint says %r, not %r" % (theme, order, said, label))
+                if names[:3] != CARD2_TOP:
+                    fail("%s/card2/%s: its own rows are not first: %s" % (theme, order, names[:4]))
+                rest = names[3:]
+                if order in ("size", "last") and rest != CARD2_BY_SIZE:
+                    fail("%s/card2/%s: %s" % (theme, order, rest))
+                if order == "az" and (not az(rest) or sorted(rest) != sorted(CARD2_BY_SIZE)):
+                    fail("%s/card2/az: not A to Z: %s" % (theme, rest))
+            said, names = rows(theme, "card2-out", "size", "--device", "r36s")
+            if names is not None and names:
+                fail("%s/card2-out: a tab with no card has rows: %s" % (theme, names))
+            # An R36S whose system has no cardslot (an older system under a
+            # newer ZyperOS folder): no tab, the page as it was
+            said, names = rows(theme, "card2", "size", "--device", "r36s", system=without)
+            if names is not None and names[:1] == CARD2_TOP[:1]:
+                fail("%s/card2, no cardslot in the system: the second card's tab is offered: %s" % (theme, names[:3]))
+            said, plain = rows(theme, "main", "size")
+            if names is not None and plain is not None and names != plain:
+                fail("%s/card2, no cardslot in the system: not the page as it was: %s" % (theme, names[:4]))
+            # A damaged card (DESIGN.md 11.32): Cannot Be Read then Repair
+            # last in either order, after what the card holds; a card whose
+            # check found errors, Repair alone last; a sound card, neither
+            for order in ("size", "az"):
+                said, names = rows(theme, "card2-unread", order, "--device", "r36s")
+                if names is not None and (names[-2:] != ["Cannot Be Read", "Repair"] or
+                                          names.count("Cannot Be Read") != 1 or names.count("Repair") != 1):
+                    fail("%s/card2-unread %s: not Cannot Be Read then Repair, last, once: %s" % (theme, order, names))
+            said, names = rows(theme, "card2-checked", "size", "--device", "r36s")
+            if names is not None and (names[-1:] != ["Repair"] or "Cannot Be Read" in names):
+                fail("%s/card2-checked: not Repair alone, last: %s" % (theme, names))
+            said, names = rows(theme, "card2", "size", "--device", "r36s")
+            if names is not None and ("Cannot Be Read" in names or "Repair" in names):
+                fail("%s/card2: Cannot Be Read or Repair on a sound card: %s" % (theme, names))
+
+        print("MENU > System's Storage row: both cards' room left with a second card in")
+
+        def menu_value(device, state, system=with_cardslot):
+            out = Path(t) / ("menu-%s-%s-%s.png" % (device, "in" if state else "none", system.name))
+            env = dict(R.env_for(card), ZYPEROS_SYSTEM_FILE=str(system))
+            c2 = Path(t) / ("card2-" + device)
+            (c2 / "mount").mkdir(parents=True, exist_ok=True)
+            (c2 / "state").write_text(state)
+            env["ZYPEROS_CARDSLOT_STATE"] = str(c2 / "state")
+            env["ZYPEROS_CARD2"] = str(c2 / "mount")
+            r = subprocess.run([str(binary), "--shot", str(out), "--lang", "en", "--screen", "systems",
+                                "--status", "10:08 24h wifi=off batt=82", "--device", device,
+                                "--menu-tab", "4", "--menu", "Storage"],
+                               cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if r.returncode or not out.is_file():
+                fail("menu/%s: the shot failed: %s" % (device, r.stdout.strip()[-300:]))
+                return None
+            free = [l[len("fit: drawn: "):] for l in r.stdout.splitlines()
+                    if l.startswith("fit: drawn: ") and l.endswith(" free")]
+            return free[-1] if free else ""
+
+        mounted = "seq 3\nstate mounted\nslot TF2\nfs exfat\nkind exFAT\nserial 1A2B-3C4D\nsize 255869321216\n"
+        two = menu_value("r36s", mounted)
+        if two is not None and not re.fullmatch(r"[0-9.]+ \+ [0-9.]+ GB free", two):
+            fail("menu/r36s, a second card in: the Storage row says %r, not both cards' room" % two)
+        alone = menu_value("r36s", "seq 4\nstate absent\nslot TF2\n")
+        if alone is not None and not re.fullmatch(r"[0-9.]+ GB free", alone):
+            fail("menu/r36s, the slot empty: the Storage row says %r, not the system card's alone" % alone)
+        one = menu_value("pixel2", mounted)
+        if one is not None and not re.fullmatch(r"[0-9.]+ GB free", one):
+            fail("menu/pixel2, one slot: the Storage row says %r" % one)
+        older = menu_value("r36s", mounted, system=without)
+        if older is not None and not re.fullmatch(r"[0-9.]+ GB free", older):
+            fail("menu/r36s, no cardslot in the system: the Storage row says %r" % older)
     if fails:
         print("storage-pages: %d FAILED" % fails)
         return 1
     print("ok: every Storage list is in X's order, the media pages list their albums, films and books,\n"
-          "and nothing is cut, in both themes")
+          "the second card's tab its own rows first, MENU's row both cards' room, and nothing is cut,\n"
+          "in both themes")
     return 0
 
 

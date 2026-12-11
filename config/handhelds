@@ -18,13 +18,16 @@
 # handhelds a release carries, which joins at a first release.
 #
 # A line of two ids, "id image", is a handheld that another's image carries:
-# the same board with another panel. It has its own profile
-# (src/device/<id>_profile.c: its screen, its name) and no build, card
-# folder or config/device files of its own; the image's handheld, listed
-# above it, carries it, and the shots and the checks wear it as any other.
+# the same board with another panel or in another case. It has its own
+# profile (src/device/<id>_profile.c: its screen, its keys, its name) and
+# no build, card folder or config/device files of its own; the image's
+# handheld, listed above it, carries it, and the shots and the checks wear
+# it as any other.
 pixel2
 brick
 smartpro
 r36s
 g350
 r36splus r36s
+r36h r36s
+brickpro brick

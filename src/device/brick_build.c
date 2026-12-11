@@ -28,4 +28,8 @@ const dev_build device_build_brick = {
 	.part_games = 5,
 	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA |
 	           DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX,
+	/* The Brick Pro's sticks, which its image carries: brick-pad's gain for
+	 * each direction in sysfs, as the R36S's joypad has them (kernel patch
+	 * 0057); a Brick's brick-pad has no sticks and no gain files, so none */
+	.sticks = "rocknix",
 };

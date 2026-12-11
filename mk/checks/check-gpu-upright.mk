@@ -1,11 +1,13 @@
 CHECKS += check-gpu-upright
-#| every picture Diatom's GPU ports draw, the right way up on the panel: the shared presenting code
-#| (`diatom/port/gles_*.h`) built as each port builds it (`diatom/test/upright_test.c`, each port's
-#| `PRESENT_TOP_DOWN` read from its own file) and run on Mesa's llvmpipe with no display, each
-#| frame read back as that device's display reads it: the TrimUI Brick's page of fb0 (a texture
-#| under a framebuffer object, as `pages_start` makes it) from its first byte, the same at the TrimUI
-#| Smart Pro's 1280x720 (the Brick's port, on a panel wider than 4:3), the GKD Pixel 2's window
-#| surface (a pbuffer) from its top row, its portrait panel turned. A frame at Nearest the
+#| every picture Diatom's GPU ports draw, the right way up on the panel, on every handheld in
+#| config/handhelds whose profile has Diatom draw on the GPU (`.gpu_shaders`; one with no half in
+#| the check fails): the shared presenting code (`diatom/port/gles_*.h`) built as each port builds
+#| it (`diatom/test/upright_test.c`, each port's `PRESENT_TOP_DOWN` read from its own file) and run
+#| on Mesa's llvmpipe with no display, each frame read back as that device's display reads it: the
+#| TrimUI Brick's page of fb0 (a texture under a framebuffer object, as `pages_start` makes it) from
+#| its first byte, the same at the TrimUI Smart Pro's 1280x720 (the Brick's port, on a panel wider
+#| than 4:3), the GKD Pixel 2's window surface (a pbuffer) from its top row, its portrait panel
+#| turned, and the R36S's and the BatleXP G350's (the Pixel 2's port) at their 640x480, not turned. A frame at Nearest the
 #| picture to the pixel; at Sharp, Sharp-Shimmerless, CRT, CRT Curved, Scanlines, LCD Grid and LCD
 #| No Backlight, and under 100%, its bright quarter top left; a DS frame's top screen at the top; a
 #| GPU core's frame, drawn GL's way up and top down, to the pixel; the Border's quarters, a notice,

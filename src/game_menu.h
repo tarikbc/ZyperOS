@@ -96,7 +96,7 @@ const char *gm_pak_other(const char *value);           /* the one it steps to */
 const char *gm_pak_name(const char *value);            /* "Rumble Pak" ... */
 void gm_pak_key(const char *tag, const char *file, char *out, size_t n);
 
-#define GI_MAX 13         /* seven facts at most, Favorite, Add to Collection, Buttons and three actions */
+#define GI_MAX 14         /* eight facts at most, Favorite, Add to Collection, Buttons and three actions */
 
 /* The genre line, from the scrape. Sized from the card rather than guessed:
  * measured 2026-09-17 over 1,704 rows, the whole comma-separated value has a
@@ -173,6 +173,12 @@ typedef struct {
 	/* The game has a key of its own on the card (rms_game): its buttons
 	 * differ from the system's, so the Buttons row shows them */
 	bool  own_buttons;
+	/* The card it is on, on a handheld with two card slots once a second
+	 * card's games were in the library since the start (DESIGN.md 11.69,
+	 * "A second card"): the card's mark and "System Card" or "Second Card",
+	 * "(out)" after it while that card is out (MENU_GLYPH_MARK); "" for no
+	 * Card row, as on every other handheld */
+	char  card[96];
 } game_info;
 
 /* `net` is whether there is a network, asked by the caller and passed in: the

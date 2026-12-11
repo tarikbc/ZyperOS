@@ -85,15 +85,23 @@ const char *httpd_body(const httpd_req *r, size_t *len);  /* HTTPD_BODY_MEM */
 /* Deciding what to do with the body. Call at most once, on the first call. */
 void httpd_want_body(httpd_req *r, httpd_body_mode mode, const char *sink_path);
 
-/* An upload that goes on from where a broken one stopped (src/hare.c,
- * GET /api/upload): the body into `sink_path` from byte `at` on. The file is
- * cut to its first `at` bytes and opened here, before a byte of the body
- * arrives; false, with nothing changed but the file's end, when it cannot
- * be. And it stays when the request breaks - a hang-up, a dropped network,
- * the idle time, httpd_drop, httpd_stop - where HTTPD_BODY_FILE's goes: what
- * arrived is on the card for the next request to go on from. In place of
- * httpd_want_body. */
-bool httpd_want_body_at(httpd_req *r, const char *sink_path, long long at);
+/* The body into `fd`, the file `name` in the folder `dir_fd`, both opened by
+ * the caller from its root with no link followed (src/pathat.h's at_parent
+ * and at_open: a plain file, never a FIFO or a device). This takes `fd`, and
+ * a copy of `dir_fd`, which stays the caller's; the file is only ever named
+ * in that folder after (unlinkat). In place of httpd_want_body.
+ *
+ *   at < 0   a new file (the caller made it with O_CREAT | O_EXCL), deleted
+ *            from its folder when the request breaks, as HTTPD_BODY_FILE's is
+ *   at >= 0  an upload that goes on from where a broken one stopped
+ *            (src/hare.c, GET /api/upload): the file cut to its first `at`
+ *            bytes and written from there, and kept when the request breaks
+ *            - a hang-up, a dropped network, the idle time, httpd_drop,
+ *            httpd_stop - for the next request to go on from
+ *
+ * False, `fd` closed, a new file deleted and nothing else changed but the
+ * end past `at`, when it cannot be used. */
+bool httpd_want_body_in(httpd_req *r, int dir_fd, const char *name, int fd, long long at);
 
 /* Bytes of the body that arrived so far: those handed to the sink */
 long httpd_body_got(const httpd_req *r);
@@ -104,12 +112,18 @@ long httpd_body_got(const httpd_req *r);
 void httpd_set_idle(httpd_req *r, unsigned ms);
 
 /* Another request, ended now: its connection closed and its sink kept as
- * httpd_want_body_at's (or removed as HTTPD_BODY_FILE's), with no httpd_end
+ * a kept one's (or removed as a new one's, httpd_want_body_in), with no httpd_end
  * for it - the caller is the one ending it. For an upload that goes on from
  * where a broken one stopped while the broken one's connection is still
  * open, as it is until its idle time when the network took the client's
  * hang-up with it. Not for the request being handled. */
 void httpd_drop(httpd_req *r);
+
+/* Every request the handler has been called for and that is not over, one
+ * call of `fn` each, which may httpd_drop it: for a caller that ends the
+ * ones holding a file somewhere that is about to go (the second card, before
+ * Eject, src/hare.c). Not from inside the handler. */
+void httpd_each(void (*fn)(httpd_req *r, void *ctx), void *ctx);
 
 /* Setting the response. Exactly one of these, on the last call.
  *
@@ -123,6 +137,11 @@ void httpd_reply(httpd_req *r, int status, const char *content_type,
                  const void *body, size_t len, const char *extra_headers);
 bool httpd_reply_file(httpd_req *r, const char *path, const char *content_type,
                       const char *extra_headers);
+/* The same from a file the caller opened (with no link followed on a card:
+ * src/pathat.h), which this takes and closes: 404 when it is not a regular
+ * file, false then as httpd_reply_file is. A negative `fd` is a file the
+ * caller could not open and has answered for: false, and nothing more. */
+bool httpd_reply_fd(httpd_req *r, int fd, const char *content_type, const char *extra_headers);
 
 /* One of the page's own files: answered 304 with no body when the browser
  * already has it (its ETag, the file's size, time and path), and gzipped
@@ -191,7 +210,7 @@ int  httpd_peers(const char **out, int max);
 
 /* The bodies arriving into files now (HTTPD_BODY_FILE: uploads), summed:
  * bytes in so far and bytes they will be, an upload that goes on from byte
- * `at` (httpd_want_body_at) counted from its file's start. False when none
+ * `at` (httpd_want_body_in) counted from its file's start. False when none
  * is arriving. For the ring round File Transfer's mark in the corner. */
 bool httpd_body_progress(long long *got, long long *total);
 

@@ -105,10 +105,27 @@ void tourdev_draw(SDL_Renderer *r, const tour *t, uint32_t now, float op);
 /* Lets the kept texture go, with the tutorial's (tour_draw_free) */
 void tourdev_free(void);
 
+/* The key that opens MENU on every drawing of the handheld (the tutorial's,
+ * the Controls tab's): TD_MENU, or the player's MENU Button's (TD_R3, TD_L3,
+ * TD_SELECT; src/menubutton.h). And `keys` (1u << TD_*) with MENU's bit
+ * moved onto it. */
+void tourdev_menu_key(td_key k);
+unsigned tourdev_menu_bits(unsigned keys);
+
 /* Measures model `m`'s handheld in every lesson of the tutorial and every
  * frame of the turn into it, with either brightness chord, against its kept
  * texture's box (td_box_holds): the count out of it, and in *measured how
  * many were measured (none for no model). For --handheld-box. */
 int tourdev_box_check(const td_model *m, int *measured);
+
+/* Where each key shows, as the drawing puts it, for the shot checks
+ * (--tour-ids): with `on`, every key's own shapes are drawn in a color of
+ * its own (td_id_color of its td_key), MENU's three dots in one each
+ * (TD_ID_DOT up the key), and the rest of the handheld, the rings over it
+ * all, in one more, opaque and with no halo. So in such a frame a key's
+ * color is where its own face shows, whatever turned, hid or ringed it. */
+enum { TD_ID_DOT = TD_KEYS, TD_ID_REST = TD_KEYS + 3, TD_IDS };
+void td_ids(bool on);
+unsigned td_id_color(int id);   /* 0xRRGGBB */
 
 #endif

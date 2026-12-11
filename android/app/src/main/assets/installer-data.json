@@ -1,0 +1,436 @@
+{
+  "generated": "tools/installer-data.py writes this file (make installer-data): edit the sources it names, never here",
+  "release": {
+    "repo": "tarikbc/ZyperOS",
+    "sums": "SHA256SUMS"
+  },
+  "handhelds": [
+    {
+      "id": "pixel2",
+      "name": "GKD Pixel 2",
+      "boot_label": "PX2BOOT",
+      "released": true,
+      "brick_system": false,
+      "update_skip": 32768,
+      "boards": false,
+      "carried_by": ""
+    },
+    {
+      "id": "brick",
+      "name": "TrimUI Brick",
+      "boot_label": "BRICKBOOT",
+      "released": true,
+      "brick_system": true,
+      "update_skip": 131072,
+      "boards": false,
+      "carried_by": ""
+    },
+    {
+      "id": "smartpro",
+      "name": "TrimUI Smart Pro",
+      "boot_label": "SMARTBOOT",
+      "released": true,
+      "brick_system": true,
+      "update_skip": 131072,
+      "boards": false,
+      "carried_by": ""
+    },
+    {
+      "id": "r36s",
+      "name": "R36S",
+      "boot_label": "R36SBOOT",
+      "released": true,
+      "brick_system": false,
+      "update_skip": 32768,
+      "boards": true,
+      "carried_by": ""
+    },
+    {
+      "id": "brickpro",
+      "name": "TrimUI Brick Pro",
+      "boot_label": "BRICKBOOT",
+      "released": true,
+      "brick_system": true,
+      "update_skip": 131072,
+      "boards": false,
+      "carried_by": "brick"
+    },
+    {
+      "id": "g350",
+      "name": "BatleXP G350",
+      "boot_label": "G350BOOT",
+      "released": false,
+      "brick_system": false,
+      "update_skip": 32768,
+      "boards": false,
+      "carried_by": ""
+    }
+  ],
+  "update_through": 2,
+  "carried": {
+    "boot_txt": "brick-boot.txt",
+    "key": "zy_handheld",
+    "tree": "a/{id}.dtb"
+  },
+  "r36s": {
+    "boot_txt": "r36s-boot.txt",
+    "default_panel": "4",
+    "panels": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "4v22",
+      "plus"
+    ],
+    "clones": [
+      "v1p3a",
+      "v1p8a",
+      "v2p1",
+      "v2p1a",
+      "v3p3",
+      "v3pa",
+      "g80p8",
+      "g80p9"
+    ],
+    "handhelds": [
+      "r36h"
+    ],
+    "boards": [
+      {
+        "id": "not-sure",
+        "name": "Not sure",
+        "group": "common",
+        "panel": null,
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "v12-panel4",
+        "name": "R36S-V12 · panel 4",
+        "group": "common",
+        "panel": "4",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "v12-panel0",
+        "name": "R36S-V12 · panel 0",
+        "group": "common",
+        "panel": "0",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "v21",
+        "name": "R36S-V21",
+        "group": "common",
+        "panel": "4v22",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "v21-2537",
+        "name": "R36S-V21 2537 or 2547",
+        "group": "common",
+        "panel": "4",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "v22",
+        "name": "R36S-V22",
+        "group": "common",
+        "panel": "4v22",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "v30",
+        "name": "R36S-V30",
+        "group": "common",
+        "panel": "4v22",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "plus-v20",
+        "name": "R36S Plus-V20",
+        "group": "common",
+        "panel": "plus",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "hl-r36h-v20",
+        "name": "HL-R36H-V20",
+        "group": "common",
+        "panel": "4",
+        "clone": null,
+        "tested": false,
+        "handheld": "r36h"
+      },
+      {
+        "id": "hl-r36h-v21",
+        "name": "HL-R36H-V21",
+        "group": "common",
+        "panel": "4v22",
+        "clone": null,
+        "tested": false,
+        "handheld": "r36h"
+      },
+      {
+        "id": "y02",
+        "name": "R36S-Y02",
+        "group": "other",
+        "panel": "0",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "r36xx-v21",
+        "name": "R36XX-V21",
+        "group": "other",
+        "panel": "4v22",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "rk3326-d3",
+        "name": "RK3326-D3",
+        "group": "other",
+        "panel": "4",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "v1p3a",
+        "name": "R36S-V12 Variant 1 · Panel 3 A",
+        "group": "clone",
+        "panel": null,
+        "clone": "v1p3a",
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "v1p8a",
+        "name": "R36S-V12 Variant 1 · Panel 8 A",
+        "group": "clone",
+        "panel": null,
+        "clone": "v1p8a",
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "v2p1",
+        "name": "R36S-V12 Variant 2 · Panel 1",
+        "group": "clone",
+        "panel": null,
+        "clone": "v2p1",
+        "tested": true,
+        "handheld": null
+      },
+      {
+        "id": "v2p1a",
+        "name": "R36S-V12 Variant 2 · Panel 1 A",
+        "group": "clone",
+        "panel": null,
+        "clone": "v2p1a",
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "v3p3",
+        "name": "R36S-V12 Variant 3 · Panel 3",
+        "group": "clone",
+        "panel": null,
+        "clone": "v3p3",
+        "tested": true,
+        "handheld": null
+      },
+      {
+        "id": "v3pa",
+        "name": "R36S-V12 Variant 3 · Panel A",
+        "group": "clone",
+        "panel": null,
+        "clone": "v3pa",
+        "tested": true,
+        "handheld": null
+      },
+      {
+        "id": "g80p8",
+        "name": "G80C-MB or G80CA-MB · Panel 8",
+        "group": "clone",
+        "panel": null,
+        "clone": "g80p8",
+        "tested": true,
+        "handheld": null
+      },
+      {
+        "id": "g80p9",
+        "name": "G80C-MB or G80CA-MB · Panel 9",
+        "group": "clone",
+        "panel": null,
+        "clone": "g80p9",
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "panel-0",
+        "name": "Panel 0",
+        "group": "panel",
+        "panel": "0",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "panel-1",
+        "name": "Panel 1",
+        "group": "panel",
+        "panel": "1",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "panel-2",
+        "name": "Panel 2",
+        "group": "panel",
+        "panel": "2",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "panel-3",
+        "name": "Panel 3",
+        "group": "panel",
+        "panel": "3",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "panel-4",
+        "name": "Panel 4",
+        "group": "panel",
+        "panel": "4",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "panel-4v22",
+        "name": "Panel 4v22",
+        "group": "panel",
+        "panel": "4v22",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "panel-plus",
+        "name": "Panel Plus (720x720)",
+        "group": "panel",
+        "panel": "plus",
+        "clone": null,
+        "tested": false,
+        "handheld": null
+      }
+    ]
+  },
+  "closed": {
+    "lists": [
+      "usr",
+      "share",
+      "zyperos",
+      "closed"
+    ],
+    "suffix": ".list",
+    "folder": "closed",
+    "root_partition": 2,
+    "max_bytes": 16777216,
+    "sdk": "https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/",
+    "before_sums": [
+      {
+        "name": "libEGL.so",
+        "path": "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libEGL.so",
+        "sha256": "09aad21b26c0fefe35cc010739a46822e1722fc31091cd87a51cd7ef3c688ca3"
+      },
+      {
+        "name": "libGLESv2.so",
+        "path": "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libGLESv2.so",
+        "sha256": "3208de84cd811c38fa39c25d5dd7ccaded377608a5e3fb08df2bae2972d72084"
+      },
+      {
+        "name": "libGLES_CM.so",
+        "path": "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libGLES_CM.so",
+        "sha256": "f22bf493799f7302912dbb66b48a10b65d01641bd064ad4c870d4a786780b4ec"
+      },
+      {
+        "name": "libIMGegl.so",
+        "path": "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libIMGegl.so",
+        "sha256": "cae9835bc514ef15b83a7c30ca0f989134110b6ccb45ba761e7d8962cd4b1251"
+      },
+      {
+        "name": "libsrv_um.so",
+        "path": "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libsrv_um.so",
+        "sha256": "7b21d0437d8ca00251595103bb5c1812b1a47ec8f7fd0b67776bc20889b755dc"
+      },
+      {
+        "name": "libglslcompiler.so",
+        "path": "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libglslcompiler.so",
+        "sha256": "4aeac50dcbbd8d8ce88e31f7f4159a497c1e322157a1ea982a51f8fb69316470"
+      },
+      {
+        "name": "libusc.so",
+        "path": "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libusc.so",
+        "sha256": "1f3fc37aac597ec89132dda290418192c10a2f545e72fa7a8c8fb20ac9f4676b"
+      },
+      {
+        "name": "libpvrNULL_WSEGL.so",
+        "path": "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libpvrNULL_WSEGL.so",
+        "sha256": "33cbe242f3f4b05e9e990444fc2f2dd037cf92ccbf8f63f47d8355c0218a9e1b"
+      },
+      {
+        "name": "rgx.fw.22.102.54.38",
+        "path": "package/libs/libgpu/ge8300/fbdev/glibc/lib64/firmware/rgx.fw.22.102.54.38",
+        "sha256": "6f91fdeca61e40976ed37f078870b6b8ad57b329cd0d94e0ff56945611cb6f59"
+      },
+      {
+        "name": "boot_xr829.bin",
+        "path": "package/firmware/linux-firmware/xr829/boot_xr829.bin",
+        "sha256": "4912ad59f8fcdadba8c10f2ace82f5dce3a4ac37d5e03e5cb814656ce53efff5"
+      },
+      {
+        "name": "fw_xr829.bin",
+        "path": "package/firmware/linux-firmware/xr829/fw_xr829.bin",
+        "sha256": "223d69bc853e38dfd99b5094debd73f70b5d431a6d26c7be08e7003ad86f6e2d"
+      },
+      {
+        "name": "fw_xr829_bt.bin",
+        "path": "package/firmware/linux-firmware/xr829/fw_xr829_bt.bin",
+        "sha256": "6220399dda4204f5039de286ec92bc8792d10f278660634ce6abd815bb0ead99"
+      },
+      {
+        "name": "sdd_xr829.bin",
+        "path": "package/firmware/linux-firmware/xr829/sdd_xr829.bin",
+        "sha256": "a504e3517d45b70404495c6a810fd04231a5d70143d9efac9ffd3de4caf14cdd"
+      }
+    ]
+  },
+  "flash_drive_vendor": "ZyperOS"
+}

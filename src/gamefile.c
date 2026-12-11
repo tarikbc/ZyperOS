@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "gamefile.h"
+#include "card2io.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -35,7 +36,7 @@ gamefile_state gamefile_check(const char *path, unsigned long long *have)
 	struct stat st;
 
 	*have = 0;
-	if (!path || stat(path, &st) != 0 || !S_ISREG(st.st_mode)) return GAMEFILE_OK;
+	if (!path || card2io_stat(path, &st) != 0 || !S_ISREG(st.st_mode)) return GAMEFILE_OK;
 	*have = (unsigned long long)st.st_size;
 	if (*have == 0) return GAMEFILE_EMPTY;
 	if (*have < gamefile_least(path)) return GAMEFILE_SHORT;
@@ -70,7 +71,7 @@ int gamefile_zip_method(const char *path)
 	long size;
 	FILE *f;
 
-	if (!path || !(f = fopen(path, "rb"))) return -1;
+	if (!path || !(f = card2io_fopen(path, "rb"))) return -1;
 	fseek(f, 0, SEEK_END);
 	size = ftell(f);
 	if (size < 22) { fclose(f); return -1; }

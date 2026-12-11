@@ -13,8 +13,10 @@
  *            unmounted. Still mounted after that: FAILED, nothing exported,
  *            and the card stays as it was (fail closed).
  *   exported The partition is the computer's (configfs f_mass_storage,
- *            in NCM's place in the gadget). It ends when the computer ejects
- *            it (the LUN's file goes empty once it had one), the cable comes
+ *            in NCM's place in the gadget), and with a second card lent its
+ *            partition too, a second LUN (luns.h). It ends when the computer
+ *            has ejected every drive (a LUN's file goes empty at its eject,
+ *            and none has one any more), the cable comes
  *            out (no power in for DRV_UNPLUG_MS; on a port that reads no
  *            power coming in, the gadget's bus suspended after the computer
  *            had it awake: drv_wait_bus), or POWER is pressed.
@@ -56,8 +58,8 @@ typedef struct {
 	unsigned unpowered;   /* since when no power comes in, 0 for power */
 } drv_wait;
 
-/* One look while exported: power in (VBUS), the LUN's file set, the gadget
- * configured by a computer, POWER pressed */
+/* One look while exported: power in (VBUS), a LUN's file still set (any
+ * LUN's: luns_any_file), the gadget configured by a computer, POWER pressed */
 drv_end drv_wait_step(drv_wait *w, bool vbus, bool lun_file, bool configured, bool power,
                       unsigned now);
 

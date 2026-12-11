@@ -576,3 +576,483 @@ fr = Fichiers de ses dossiers hors des lignes ci-dessus\u00a0: pochettes, listes
 de = Dateien in seinen Ordnern, die zu keiner Zeile gehören: Cover, Playlists
 ja = 上のどの行にも入らない、フォルダー内のファイル：カバー、プレイリスト
 it = File delle sue cartelle che non sono di nessuna riga: copertine, playlist
+
+# A second card (MENU > System > Storage on a handheld with two card slots,
+# DESIGN.md 11.32): a tab for each card, the second card's own rows, Eject,
+# and what its tab says when it has no card to show. The cards' names are
+# card2.txt's; the slot's name ("TF2") comes from the handheld.
+
+[storage.free_two]
+note = The MENU row's value with a second card in: the system card's room left, then the second card's ("36.2 + 76.8 GB free"). The first %s leaves out its unit when both have the same one. Lowercase, as storage.free. Where the row's name is long (Almacenamiento, Armazenamento, Archiviazione) the two sizes alone, which is all its row has room for. tight
+en = %s + %s free
+zh-Hans = 可用 %s + %s
+es = %s + %s
+pt-BR = %s + %s
+fr = %s + %s libres
+de = %s + %s frei
+ja = 空き %s + %s
+it = %s + %s
+
+[storage.card2_use]
+note = The second card's first row: whether its games are in the library (value On or Off). A row, the action.
+en = Use for Games
+zh-Hans = 用于游戏
+es = Usar para juegos
+pt-BR = Usar para jogos
+fr = Utiliser pour les jeux
+de = Für Spiele nutzen
+ja = ゲームに使う
+it = Usa per i giochi
+
+[storage.card2_use_on]
+note = The line under the list for Use for Games while it is on. A sentence, at most two lines.
+en = Its games are in the library, beside the system card's.
+zh-Hans = 它的游戏在游戏库中，和系统存储卡的游戏在一起。
+es = Sus juegos están en la biblioteca, junto a los de la tarjeta del sistema.
+pt-BR = Os jogos dele estão na biblioteca, junto com os do cartão do sistema.
+fr = Ses jeux sont dans la bibliothèque, à côté de ceux de la carte système.
+de = Ihre Spiele sind in der Bibliothek, neben denen der Systemkarte.
+ja = このカードのゲームは、システムカードのゲームと一緒にライブラリにあります。
+it = I suoi giochi sono nella libreria, accanto a quelli della scheda di sistema.
+
+[storage.card2_use_off]
+note = The line under the list for Use for Games while it is off. A sentence, at most two lines.
+en = Its games stay on it; the library does not show them.
+zh-Hans = 它的游戏留在卡上，游戏库不显示它们。
+es = Sus juegos se quedan en ella; la biblioteca no los muestra.
+pt-BR = Os jogos ficam nele; a biblioteca não os mostra.
+fr = Ses jeux restent dessus ; la bibliothèque ne les montre pas.
+de = Ihre Spiele bleiben darauf; die Bibliothek zeigt sie nicht.
+ja = ゲームはカードに残り、ライブラリには表示されません。
+it = I suoi giochi restano lì; la libreria non li mostra.
+
+[storage.card2_joined]
+note = The pop-up at the top when Use for Games is turned on: the second card's games come into the library. Sentence case, no full stop (a pop-up).
+en = Its games join the library
+zh-Hans = 它的游戏已加入游戏库
+es = Sus juegos entran en la biblioteca
+pt-BR = Os jogos dele entram na biblioteca
+fr = Ses jeux rejoignent la bibliothèque
+de = Ihre Spiele kommen in die Bibliothek
+ja = ゲームがライブラリに加わります
+it = I suoi giochi entrano nella libreria
+
+[storage.card2_left]
+note = The pop-up at the top when Use for Games is turned off: the second card's games leave the library (they stay on the card). Sentence case, no full stop.
+en = Its games leave the library
+zh-Hans = 它的游戏已离开游戏库
+es = Sus juegos salen de la biblioteca
+pt-BR = Os jogos dele saem da biblioteca
+fr = Ses jeux quittent la bibliothèque
+de = Ihre Spiele verlassen die Bibliothek
+ja = ゲームがライブラリから外れます
+it = I suoi giochi escono dalla libreria
+
+[storage.card2_eject]
+note = The second card's row that unmounts it so it can be pulled out safely (as a computer's Eject). A row, the action.
+en = Eject
+zh-Hans = 弹出
+es = Expulsar
+pt-BR = Ejetar
+fr = Éjecter
+de = Auswerfen
+ja = 取り出す
+it = Espelli
+
+[storage.card2_eject_caption]
+note = The line under the list for Eject; %s is the slot's name as printed on the handheld ("TF2"). A sentence, at most two lines.
+en = Stops reading it, so it can leave %s safely.
+zh-Hans = 停止读取它，就能安全地从 %s 取出。
+es = Deja de leerla, para que pueda salir de %s sin riesgo.
+pt-BR = Para de ler o cartão, para ele sair do %s com segurança.
+fr = Arrête de la lire, pour qu'elle puisse sortir de %s sans risque.
+de = Hört auf, sie zu lesen, damit sie sicher aus %s kann.
+ja = 読み取りを止めて、%s から安全に取り出せるようにします。
+it = Smette di leggerla, così può uscire da %s in sicurezza.
+
+[storage.card2_ejecting]
+note = The message while the second card is being ejected, until it is safe to pull out. Ends in an ellipsis, as every "-ing" message.
+en = Ejecting...
+zh-Hans = 正在弹出...
+es = Expulsando...
+pt-BR = Ejetando...
+fr = Éjection...
+de = Wird ausgeworfen...
+ja = 取り出しています...
+it = Espulsione...
+
+[storage.card2_ejected]
+note = The pop-up after Eject, and the second card's tab after it: the card is unmounted and can be pulled out. Sentence case, no full stop.
+en = You can take the second card out
+zh-Hans = 现在可以取出第二存储卡了
+es = Ya puedes sacar la segunda tarjeta
+pt-BR = Já pode tirar o segundo cartão
+fr = Vous pouvez retirer la deuxième carte
+de = Du kannst die zweite Karte herausnehmen
+ja = 2枚目のカードを取り出せます
+it = Puoi togliere la seconda scheda
+
+[storage.card2_ejected_sub]
+note = Under storage.card2_ejected on the second card's tab: an ejected card is read again only when it is pulled out and put back. A sentence.
+en = To read it again, pull it out and put it back.
+zh-Hans = 要再次读取，请取出后再插回去。
+es = Para volver a leerla, sácala y vuelve a ponerla.
+pt-BR = Para ler de novo, tire e coloque de volta.
+fr = Pour la relire, retirez-la puis remettez-la.
+de = Um sie wieder zu lesen, nimm sie heraus und stecke sie wieder ein.
+ja = もう一度読み取るには、抜いてから差し直してください。
+it = Per leggerla di nuovo, toglila e rimettila.
+
+[storage.card2_busy]
+note = A message after Eject could not be done: a program still has a file open on the card, so it stays mounted. Short; a sentence.
+en = It is still in use, so it stays in.
+zh-Hans = 它仍在使用中，所以没有弹出。
+es = Todavía está en uso, así que se queda.
+pt-BR = Ainda está em uso, então fica onde está.
+fr = Elle est encore utilisée, elle reste donc en place.
+de = Sie wird noch benutzt und bleibt deshalb drin.
+ja = まだ使用中のため、取り出せませんでした。
+it = È ancora in uso, quindi resta dentro.
+
+[storage.card2_both]
+note = A recommendation's row on the second card: the games that are on both cards, whose second-card copy can be deleted (the library plays the system card's). A row, Title Case in English.
+en = Games on Both Cards
+zh-Hans = 两张卡上都有的游戏
+es = Juegos en las dos tarjetas
+pt-BR = Jogos nos dois cartões
+fr = Jeux sur les deux cartes
+de = Spiele auf beiden Karten
+ja = 両方のカードにあるゲーム
+it = Giochi doppi
+
+[storage.card2_both_caption]
+note = The line under the list for Games on Both Cards; %d is how many games. It deletes only the second card's copy; saves (on the system card) stay. A sentence, at most two lines.
+en.one = %d game is on both cards: this deletes this card's copy. Saves stay.
+en.other = %d games are on both cards: this deletes this card's copies. Saves stay.
+zh-Hans = 有 %d 款游戏在两张卡上都有：这会删除这张卡上的副本。游戏存档会保留。
+es.one = %d juego está en las dos tarjetas: esto borra la copia de esta tarjeta. Las partidas se quedan.
+es.other = %d juegos están en las dos tarjetas: esto borra las copias de esta tarjeta. Las partidas se quedan.
+pt-BR.one = %d jogo está nos dois cartões: isto apaga a cópia deste cartão. Os saves ficam.
+pt-BR.other = %d jogos estão nos dois cartões: isto apaga as cópias deste cartão. Os saves ficam.
+fr.one = %d jeu est sur les deux cartes : ceci supprime la copie de cette carte. Les sauvegardes restent.
+fr.other = %d jeux sont sur les deux cartes : ceci supprime les copies de cette carte. Les sauvegardes restent.
+de.one = %d Spiel ist auf beiden Karten: Das löscht die Kopie auf dieser Karte. Spielstände bleiben.
+de.other = %d Spiele sind auf beiden Karten: Das löscht die Kopien auf dieser Karte. Spielstände bleiben.
+ja = %d 本のゲームが両方のカードにあります。このカードのコピーを削除します。セーブデータは残ります。
+it.one = %d gioco è su entrambe le schede: questo elimina la copia di questa scheda. I salvataggi restano.
+it.other = %d giochi sono su entrambe: questo elimina le copie di questa scheda. I salvataggi restano.
+
+[storage.card2_both_heading]
+note = The heading of the question for Games on Both Cards. A heading, the action.
+en = Delete Copies on the Second Card
+zh-Hans = 删除第二存储卡上的副本
+es = Borrar copias de la segunda tarjeta
+pt-BR = Apagar cópias do segundo cartão
+fr = Supprimer les copies de la deuxième carte
+de = Kopien auf der zweiten Karte löschen
+ja = 2枚目のカードのコピーを削除
+it = Elimina le copie sulla seconda scheda
+
+[storage.card2_both_ask]
+note = The yes/no question for Games on Both Cards; %d is how many games, %s the room it gives back ("32 MB"). Only the second card's copies go; the system card's copy, saves and states stay.
+en.one = Delete the second card's copy of %d game the system card also has? %s. The system card's copy and its saves stay.
+en.other = Delete the second card's copies of %d games the system card also has? %s. The system card's copies and their saves stay.
+zh-Hans = 要删除第二存储卡上 %d 款系统存储卡也有的游戏的副本吗？共 %s。系统存储卡上的游戏和存档会保留。
+es.one = ¿Borrar la copia de la segunda tarjeta de %d juego que también tiene la tarjeta del sistema? %s. La copia de la tarjeta del sistema y sus partidas se quedan.
+es.other = ¿Borrar las copias de la segunda tarjeta de %d juegos que también tiene la tarjeta del sistema? %s. Las copias de la tarjeta del sistema y sus partidas se quedan.
+pt-BR.one = Apagar a cópia do segundo cartão de %d jogo que o cartão do sistema também tem? %s. A cópia do cartão do sistema e os saves ficam.
+pt-BR.other = Apagar as cópias do segundo cartão de %d jogos que o cartão do sistema também tem? %s. As cópias do cartão do sistema e os saves ficam.
+fr.one = Supprimer la copie de la deuxième carte de %d jeu que la carte système a aussi ? %s. La copie de la carte système et ses sauvegardes restent.
+fr.other = Supprimer les copies de la deuxième carte de %d jeux que la carte système a aussi ? %s. Les copies de la carte système et leurs sauvegardes restent.
+de.one = Die Kopie auf der zweiten Karte von %d Spiel löschen, das auch die Systemkarte hat? %s. Die Kopie der Systemkarte und ihre Spielstände bleiben.
+de.other = Die Kopien auf der zweiten Karte von %d Spielen löschen, die auch die Systemkarte hat? %s. Die Kopien der Systemkarte und ihre Spielstände bleiben.
+ja = システムカードにもある %d 本のゲームについて、2枚目のカードのコピーを削除しますか？%s。システムカードのゲームとセーブデータは残ります。
+it.one = Eliminare la copia sulla seconda scheda di %d gioco che ha anche la scheda di sistema? %s. La copia della scheda di sistema e i suoi salvataggi restano.
+it.other = Eliminare le copie sulla seconda scheda di %d giochi che ha anche la scheda di sistema? %s. Le copie della scheda di sistema e i loro salvataggi restano.
+
+[storage.card2_other_caption]
+note = The line under the list for the second card's Other row: files on it that no system's folder holds (another firmware's own, BIOS, the filesystem's tables). A phrase.
+en = Files no system reads
+zh-Hans = 没有系统读取的文件
+es = Archivos que ningún sistema lee
+pt-BR = Arquivos que nenhum sistema lê
+fr = Fichiers qu'aucun système ne lit
+de = Dateien, die kein System liest
+ja = どのシステムも読まないファイル
+it = File che nessun sistema legge
+
+[storage.card2_unread]
+note = A row on the second card's tab, under its systems: its folders that the system cannot read (a damaged filesystem: the kernel answers EIO). Its value is how many (storage.card2_unread_count), its caption their names. A row, Title Case in English.
+en = Cannot Be Read
+zh-Hans = 无法读取
+es = No se pueden leer
+pt-BR = Não podem ser lidas
+fr = Illisibles
+de = Nicht lesbar
+ja = 読み取れません
+it = Illeggibili
+
+[storage.card2_unread_count]
+note = The value of storage.card2_unread: how many of the second card's folders cannot be read. Short.
+en.one = %d folder
+en.other = %d folders
+zh-Hans = %d 个文件夹
+es.one = %d carpeta
+es.other = %d carpetas
+pt-BR.one = %d pasta
+pt-BR.other = %d pastas
+fr.one = %d dossier
+fr.other = %d dossiers
+de.one = %d Ordner
+de.other = %d Ordner
+ja = %d フォルダ
+it.one = %d cartella
+it.other = %d cartelle
+
+[storage.card2_unread_more]
+note = The caption of storage.card2_unread when its folders' names do not all fit on two lines: %s is the names that fit ("gba, genesis, gx4000"), %d how many more.
+en = %s and %d more
+zh-Hans = %s 等另外 %d 个
+es = %s y %d más
+pt-BR = %s e mais %d
+fr = %s et %d autres
+de = %s und %d weitere
+ja = %s ほか %d 個
+it = %s e altre %d
+
+[storage.card2_unread_why]
+note = Said in a pop-up when A is pressed on storage.card2_unread: the card's filesystem has errors, and a computer can check it. Two short sentences.
+en = The card has errors. Check it on a computer.
+zh-Hans = 这张卡有错误。请在电脑上检查。
+es = La tarjeta tiene errores. Revísala en una computadora.
+pt-BR = O cartão tem erros. Verifique-o em um computador.
+fr = La carte a des erreurs. Vérifiez-la sur un ordinateur.
+de = Die Karte hat Fehler. Prüfe sie an einem Computer.
+ja = カードにエラーがあります。パソコンで確認してください。
+it = La scheda ha degli errori. Controllala su un computer.
+
+[storage.card2_repair]
+note = A row on the second card's tab, after Cannot Be Read: repairs the card's filesystem (cardslot runs fsck), asked first. Shown only when the card's check found errors or folders cannot be read. A row, the action.
+en = Repair
+zh-Hans = 修复
+es = Reparar
+pt-BR = Reparar
+fr = Réparer
+de = Reparieren
+ja = 修復
+it = Ripara
+
+[storage.card2_repair_caption]
+note = The line under the list for Repair: what it does. A phrase.
+en = Fixes errors in the card's own records
+zh-Hans = 修复卡自身记录中的错误
+es = Corrige errores en los registros de la propia tarjeta
+pt-BR = Corrige erros nos registros do próprio cartão
+fr = Corrige les erreurs dans les registres de la carte
+de = Behebt Fehler in den eigenen Einträgen der Karte
+ja = カード自体の記録のエラーを直します
+it = Corregge gli errori nei registri della scheda
+
+[storage.card2_repair_heading]
+note = The heading of the question that Repair asks. A heading, the action.
+en = Repair the Second Card
+zh-Hans = 修复第二存储卡
+es = Reparar la segunda tarjeta
+pt-BR = Reparar o segundo cartão
+fr = Réparer la deuxième carte
+de = Zweite Karte reparieren
+ja = 2枚目のカードを修復
+it = Ripara la seconda scheda
+
+[storage.card2_repair_ask]
+note = The question Repair asks: the repair fixes the filesystem's own records (its tables), so its folders can be read again; a damaged file may lose its damaged part. Two sentences.
+en = It fixes the card's own records, so the folders can be read. A few damaged files may be cut.
+zh-Hans = 它会修复卡自身的记录，让文件夹可以读取。少数损坏的文件可能会被截断。
+es = Corrige los registros de la propia tarjeta para que las carpetas se puedan leer. Algunos archivos dañados pueden quedar cortados.
+pt-BR = Corrige os registros do próprio cartão para que as pastas possam ser lidas. Alguns arquivos danificados podem ser cortados.
+fr = Elle corrige les registres de la carte pour que les dossiers puissent être lus. Quelques fichiers endommagés peuvent être tronqués.
+de = Sie behebt die eigenen Einträge der Karte, damit die Ordner lesbar werden. Einige beschädigte Dateien können gekürzt werden.
+ja = カード自体の記録を直して、フォルダを読み取れるようにします。壊れたファイルの一部が切り詰められることがあります。
+it = Corregge i registri della scheda, così le cartelle si possono leggere. Alcuni file danneggiati potrebbero essere troncati.
+
+[storage.card2_repairing]
+note = The message while cardslot repairs the second card and the page reads it again. Ends in an ellipsis, as every "-ing" message.
+en = Repairing...
+zh-Hans = 正在修复...
+es = Reparando...
+pt-BR = Reparando...
+fr = Réparation...
+de = Wird repariert...
+ja = 修復中...
+it = Riparazione...
+
+[storage.card2_repaired]
+note = Said after the repair when its check finds nothing wrong and every folder reads. Two short sentences.
+en = Repaired. Every folder can be read.
+zh-Hans = 已修复。所有文件夹都可以读取。
+es = Reparada. Todas las carpetas se pueden leer.
+pt-BR = Reparado. Todas as pastas podem ser lidas.
+fr = Réparée. Tous les dossiers peuvent être lus.
+de = Repariert. Alle Ordner sind lesbar.
+ja = 修復しました。すべてのフォルダを読み取れます。
+it = Riparata. Tutte le cartelle si possono leggere.
+
+[storage.card2_repaired_some]
+note = Said after the repair when its check still finds something wrong. A sentence.
+en = Repaired, but some of it is still damaged.
+zh-Hans = 已修复，但仍有部分损坏。
+es = Reparada, pero una parte sigue dañada.
+pt-BR = Reparado, mas uma parte ainda está danificada.
+fr = Réparée, mais une partie reste endommagée.
+de = Repariert, aber ein Teil ist noch beschädigt.
+ja = 修復しましたが、まだ一部が壊れています。
+it = Riparata, ma una parte è ancora danneggiata.
+
+[storage.card2_repaired_unread]
+note = Said after the repair when folders still cannot be read: %d is how many. Two sentences.
+en.one = Repaired, but some of it is still damaged. %d folder still cannot be read.
+en.other = Repaired, but some of it is still damaged. %d folders still cannot be read.
+zh-Hans = 已修复，但仍有部分损坏。仍有 %d 个文件夹无法读取。
+es.one = Reparada, pero una parte sigue dañada. %d carpeta aún no se puede leer.
+es.other = Reparada, pero una parte sigue dañada. %d carpetas aún no se pueden leer.
+pt-BR.one = Reparado, mas uma parte ainda está danificada. %d pasta ainda não pode ser lida.
+pt-BR.other = Reparado, mas uma parte ainda está danificada. %d pastas ainda não podem ser lidas.
+fr.one = Réparée, mais une partie reste endommagée. %d dossier ne peut toujours pas être lu.
+fr.other = Réparée, mais une partie reste endommagée. %d dossiers ne peuvent toujours pas être lus.
+de.one = Repariert, aber ein Teil ist noch beschädigt. %d Ordner ist noch nicht lesbar.
+de.other = Repariert, aber ein Teil ist noch beschädigt. %d Ordner sind noch nicht lesbar.
+ja = 修復しましたが、まだ一部が壊れています。%d 個のフォルダをまだ読み取れません。
+it.one = Riparata, ma una parte è ancora danneggiata. %d cartella non si può ancora leggere.
+it.other = Riparata, ma una parte è ancora danneggiata. %d cartelle non si possono ancora leggere.
+
+[storage.card2_repair_busy]
+note = Said when cardslot refused the repair because a program still has a file open on the card. A sentence.
+en = It is still in use, so it was not repaired.
+zh-Hans = 它仍在使用中，所以没有修复。
+es = Todavía está en uso, así que no se reparó.
+pt-BR = Ele ainda está em uso, então não foi reparado.
+fr = Elle est encore utilisée, donc elle n'a pas été réparée.
+de = Sie wird noch benutzt, daher wurde sie nicht repariert.
+ja = まだ使用中のため、修復しませんでした。
+it = È ancora in uso, quindi non è stata riparata.
+
+[storage.card2_repair_refused]
+note = Said when cardslot refused the repair for another reason (no filesystem to repair). A sentence.
+en = It could not be repaired.
+zh-Hans = 无法修复。
+es = No se pudo reparar.
+pt-BR = Não foi possível reparar.
+fr = Elle n'a pas pu être réparée.
+de = Sie konnte nicht repariert werden.
+ja = 修復できませんでした。
+it = Non è stato possibile ripararla.
+
+[storage.card2_none]
+note = The second card's tab when its slot is empty; %s is the slot's name as printed ("TF2"). Sentence case, no full stop (it stands alone over its line).
+en = No card in %s
+zh-Hans = %s 中没有存储卡
+es = No hay tarjeta en %s
+pt-BR = Nenhum cartão no %s
+fr = Aucune carte dans %s
+de = Keine Karte in %s
+ja = %s にカードがありません
+it = Nessuna scheda in %s
+
+[storage.card2_none_sub]
+note = Under storage.card2_none: what putting a card in the second slot shows. A sentence.
+en = Put one in to see its room and its games.
+zh-Hans = 插入一张卡，即可查看它的空间和游戏。
+es = Pon una para ver su espacio y sus juegos.
+pt-BR = Coloque um para ver o espaço e os jogos dele.
+fr = Insérez-en une pour voir sa place et ses jeux.
+de = Stecke eine ein, um ihren Platz und ihre Spiele zu sehen.
+ja = カードを入れると、空き容量とゲームが表示されます。
+it = Inseriscine una per vederne spazio e giochi.
+
+[storage.card2_reading]
+note = The second card's tab while the card that was just put in is being read (mounted). Sentence case, no full stop.
+en = Reading the second card
+zh-Hans = 正在读取第二存储卡
+es = Leyendo la segunda tarjeta
+pt-BR = Lendo o segundo cartão
+fr = Lecture de la deuxième carte
+de = Die zweite Karte wird gelesen
+ja = 2枚目のカードを読み取っています
+it = Lettura della seconda scheda
+
+[storage.card2_reading_sub]
+note = Under storage.card2_reading: its page comes by itself when the card is read. A sentence.
+en = Its page comes as soon as it is read.
+zh-Hans = 读取完成后会显示它的页面。
+es = Su página aparece en cuanto se lea.
+pt-BR = A página dele aparece assim que for lido.
+fr = Sa page s'affiche dès qu'elle est lue.
+de = Ihre Seite kommt, sobald sie gelesen ist.
+ja = 読み取りが終わると、ページが表示されます。
+it = La sua pagina arriva appena è letta.
+
+[storage.card2_checking]
+note = The second card's tab while the card is checked after a power cut (a filesystem check, before it is read). Sentence case, no full stop.
+en = Checking the second card
+zh-Hans = 正在检查第二存储卡
+es = Revisando la segunda tarjeta
+pt-BR = Verificando o segundo cartão
+fr = Vérification de la deuxième carte
+de = Die zweite Karte wird geprüft
+ja = 2枚目のカードを確認しています
+it = Controllo della seconda scheda
+
+[storage.card2_checking_sub]
+note = Under storage.card2_checking: why it is checked, and that it can take a while. A sentence, at most two lines.
+en = It was not ejected before the power went. A big card can take a few minutes.
+zh-Hans = 断电前它没有弹出。大容量的卡可能需要几分钟。
+es = No se expulsó antes de cortarse la energía. Una tarjeta grande puede tardar unos minutos.
+pt-BR = Ele não foi ejetado antes de a energia acabar. Um cartão grande pode levar alguns minutos.
+fr = Elle n'a pas été éjectée avant la coupure. Une grande carte peut prendre quelques minutes.
+de = Vor dem Stromausfall nicht ausgeworfen. Große Karten brauchen einige Minuten.
+ja = 電源が切れる前に取り出されていませんでした。大きなカードは数分かかることがあります。
+it = Non è stata espulsa prima dello spegnimento. Le schede grandi richiedono minuti.
+
+[storage.card2_unreadable]
+note = The second card's tab when the card in the slot has no filesystem ZyperOS reads, or it could not be mounted. Sentence case, no full stop.
+en = This card cannot be read
+zh-Hans = 无法读取这张卡
+es = Esta tarjeta no se puede leer
+pt-BR = Este cartão não pode ser lido
+fr = Cette carte ne peut pas être lue
+de = Diese Karte kann nicht gelesen werden
+ja = このカードは読み取れません
+it = Questa scheda non si può leggere
+
+[storage.card2_unreadable_sub]
+note = Under storage.card2_unreadable: which formats a second card can have. exFAT, FAT32 and ext4 are names, never translated. A sentence.
+en = ZyperOS reads cards formatted as exFAT, FAT32 or ext4.
+zh-Hans = ZyperOS 可以读取 exFAT、FAT32 或 ext4 格式的卡。
+es = ZyperOS lee tarjetas con formato exFAT, FAT32 o ext4.
+pt-BR = O ZyperOS lê cartões formatados em exFAT, FAT32 ou ext4.
+fr = ZyperOS lit les cartes formatées en exFAT, FAT32 ou ext4.
+de = ZyperOS liest Karten im Format exFAT, FAT32 oder ext4.
+ja = ZyperOS が読み取れるのは exFAT、FAT32、ext4 形式のカードです。
+it = ZyperOS legge schede formattate in exFAT, FAT32 o ext4.
+
+[storage.card2_held]
+note = The second card's tab while Flash Drive lends it to a computer. Flash Drive is a feature's name (glossary). Sentence case, no full stop.
+en = Flash Drive has the second card
+zh-Hans = 第二存储卡正用作 U 盘
+es = Memoria USB tiene la segunda tarjeta
+pt-BR = O Pen drive está com o segundo cartão
+fr = Clé USB utilise la deuxième carte
+de = USB-Stick hat die zweite Karte
+ja = 2枚目のカードはUSBメモリとして使用中です
+it = In uso da Chiavetta USB
+
+[storage.card2_held_sub]
+note = Under storage.card2_held: it comes back by itself. A sentence.
+en = It comes back here when Flash Drive ends.
+zh-Hans = U 盘结束后它会回到这里。
+es = Vuelve aquí cuando termine Memoria USB.
+pt-BR = Ele volta para cá quando o Pen drive terminar.
+fr = Elle revient ici quand Clé USB se termine.
+de = Sie kommt zurück, wenn USB-Stick endet.
+ja = USBメモリが終わると、ここに戻ります。
+it = Torna qui quando Chiavetta USB finisce.

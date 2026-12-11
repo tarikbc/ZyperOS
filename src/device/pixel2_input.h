@@ -26,6 +26,8 @@ static const dev_code PIXEL2_KEYS[] = {
 };
 
 #define PIXEL2_INPUT { DEV_KEYS(PIXEL2_KEYS), { DEV_NO_STICK, DEV_NO_STICK } }
+/* What Home reads on its image (tools/zyhome.c): its own pad's */
+#define PIXEL2_IMAGE_INPUT PIXEL2_INPUT
 
 /* The joypad as SDL knows it (devinput.h's dev_sdl_pad): BUS_HOST, vendor
  * 1, product 0x2102, version 0x100, "gkd_pixel2_joypad"; its d-pad after A

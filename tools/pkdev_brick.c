@@ -7,6 +7,7 @@
  * which the launcher and Diatom's Brick port read too. The Smart Pro runs
  * this board's code (its backend is the Brick's). */
 #include "pkdev.h"
+#include "pklayer.h"
 
 #include <fcntl.h>
 #include <string.h>
@@ -30,6 +31,12 @@ const char *const pkdev_backlight_file = NULL;
  * PowerVR display context pans (dc_sunxi; tools/pkfb.h). /dev/dri/card0 is
  * the GPU alone, with no display to set (diatom/port/brick.c) */
 const char *const pkdev_menu_fb = "/dev/fb0";
+
+/* And no cursor window to borrow: the display engine's own layer above fb0's
+ * takes the overlay, as TrimUI's system puts its notices there
+ * (tools/pklayer_sunxi.c). The panel and its turn are read as portkeys
+ * starts, so the Brick, the Brick Pro and the Smart Pro are one code. */
+const struct pklayer_ops *const pkdev_layer = &pklayer_sunxi;
 
 /* The mute switch, DOWN (1) muted, as the launcher reads it (brick.c's
  * mute_switch_down): read at every step, so a level set under it stays cut.

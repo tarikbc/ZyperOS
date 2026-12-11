@@ -1,13 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The R36S's sticks for the stick calibration (src/stickcal.h): its joypad
- * driver, rocknix-singleadc-joypad, scales each direction by a gain of its
- * own (plastron's kernel patch 8-px2-joypad-stick-tuning, the files
- * abs_{x,y,rx,ry}_{neg,pos}_tuning, percent, 1 to 1000), before its clamp at
- * full scale and its invert, so every program reading the pad gets what the
- * driver gives. A device with this file in its build (src/device/build.h,
- * `sticks`) has these sticks; the folder is found as the driver makes it,
- * so a handheld on the same kernel without sticks (the Pixel 2) has none.
- * The declarations: src/device/rocknix_sticks.h. */
+/* The R36S's and the Brick Pro's sticks for the stick calibration
+ * (src/stickcal.h): the R36S's joypad driver, rocknix-singleadc-joypad,
+ * scales each direction by a gain of its own (plastron's kernel patch
+ * 8-px2-joypad-stick-tuning, the files abs_{x,y,rx,ry}_{neg,pos}_tuning,
+ * percent, 1 to 1000), before its clamp at full scale and its invert, so
+ * every program reading the pad gets what the driver gives; the Brick Pro's
+ * brick-pad (plastron's Brick kernel patch 0057) has the same files, the
+ * same device tree properties and the same rule. A device with this file in
+ * its build (src/device/build.h, `sticks`) has these sticks; the folder is
+ * found as the driver makes it, whichever driver it is, so a handheld on the
+ * same kernel without sticks (the Pixel 2, the Brick) has none. The
+ * declarations: src/device/rocknix_sticks.h. */
 #include "rocknix_sticks.h"
 
 #include <errno.h>
@@ -28,7 +31,7 @@ static const char *found(void)
 
 	if (looked) return dir;
 	looked = true;
-	if (glob("/sys/bus/platform/drivers/rocknix-singleadc-joypad/*/abs_x_neg_tuning", 0, NULL, &g) == 0) {
+	if (glob("/sys/bus/platform/drivers/*/*/abs_x_neg_tuning", 0, NULL, &g) == 0) {
 		char *slash;
 
 		snprintf(dir, sizeof dir, "%s", g.gl_pathv[0]);

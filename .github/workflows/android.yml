@@ -1,0 +1,77 @@
+# ZyperOS Installer for Android (android/): its unit tests, a debug APK to
+# try, and the release build (R8 and all), unsigned. For every pull request
+# that changes it, every push to main that does, and by hand.
+#
+# This workflow publishes nothing. The APK a player installs is built by
+# release.yml, in each ZyperOS release, at ZyperOS's version, next to the
+# desktop apps, signed with the project's key and named in the release's
+# SHA256SUMS. A release of its own would become the repository's latest
+# release, and System Update on every handheld and both installers read
+# releases/latest.
+#
+# Gradle runs third-party build code (its plugins and the app's libraries),
+# so the job has a read-only token, the wrapper jar is checked against
+# Gradle's own checksums before anything runs, and gradle-wrapper.properties
+# names the distribution's SHA-256. gradle/actions is a third-party action
+# and runs with the job's token, so it is pinned to a commit, not to a tag:
+# a moved tag cannot change what runs here. Move the SHA on purpose. Its
+# cache is the plain GitHub Actions cache (cache-provider: basic), not its
+# commercial caching service.
+#
+# The unit tests read files from the rest of the repository: the desktop
+# installer's squashfs fixtures and the R36S's r36s-boot.txt.
+name: Android installer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - android/**
+      - installer/src-tauri/testdata/**
+      - plastron/buildroot/board/r36s/r36s-boot.txt
+      - .github/workflows/android.yml
+  pull_request:
+    paths:
+      - android/**
+      - installer/src-tauri/testdata/**
+      - plastron/buildroot/board/r36s/r36s-boot.txt
+      - .github/workflows/android.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Debug APK, and the release build unsigned
+        run: ./gradlew --no-daemon assembleDebug assembleRelease
+      - name: Name the debug APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ZyperOS-Installer-Android-debug.apk
+          (cd dist && sha256sum ZyperOS-Installer-Android-debug.apk | tee SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-android-debug
+          path: android/dist/*
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: android-test-reports
+          path: android/app/build/reports/tests/

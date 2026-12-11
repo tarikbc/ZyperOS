@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include "atomic.h"
+#include "card2io.h"
 #include "cheevos.h"
 #include "db.h"
 
@@ -80,9 +81,10 @@ void chv_none_mark(const char *set_path, bool none)
 
 	if (!set_path || !*set_path) return;
 	chv_none_path(set_path, p, sizeof p);
-	if (!none) { unlink(p); return; }
-	if (access(p, F_OK) == 0) return;          /* one write, the first time */
-	f = fopen(p, "w");
+	/* the second card's through src/card2io.h */
+	if (!none) { card2io_unlink(p); return; }
+	if (card2io_access(p, F_OK) == 0) return;  /* one write, the first time */
+	f = card2io_fopen(p, "w");
 	/* The shelf's first: nothing has made its .cheevos folder yet, which only
 	 * a fetched set did (src/rafetch.c). Until 2026-11-14 the marker was
 	 * dropped there, quietly, so a game RetroAchievements had answered for
@@ -93,9 +95,9 @@ void chv_none_mark(const char *set_path, bool none)
 
 		if (slash && slash != p) {
 			*slash = '\0';
-			mkdir(p, 0755);
+			card2io_mkdir(p, 0755);
 			*slash = '/';
-			f = fopen(p, "w");
+			f = card2io_fopen(p, "w");
 		}
 	}
 	if (f) fclose(f);
@@ -106,12 +108,12 @@ chv_state chv_state_of(const char *set_path, bool signed_in)
 	char p[1100];
 
 	if (!set_path || !*set_path) return CHV_NONE;
-	if (access(set_path, R_OK) == 0) return CHV_SET;
+	if (card2io_access(set_path, R_OK) == 0) return CHV_SET;
 	/* Nobody signed in: there is no fetch to wait for, and "not checked yet"
 	 * would promise one. Such a card has sets only from tools/ra-sets.py. */
 	if (!signed_in) return CHV_NONE;
 	chv_none_path(set_path, p, sizeof p);
-	return access(p, F_OK) == 0 ? CHV_NONE : CHV_UNCHECKED;
+	return card2io_access(p, F_OK) == 0 ? CHV_NONE : CHV_UNCHECKED;
 }
 
 static bool is_earned(int game, int id)
@@ -258,7 +260,7 @@ bool chv_load(const char *set_path)
 	chv_clear();
 	if (!set_path || !*set_path) return false;
 
-	f = fopen(set_path, "r");
+	f = card2io_fopen(set_path, "r");
 	if (!f) return false;
 	snprintf(g_src, sizeof g_src, "%s", set_path);
 
@@ -394,7 +396,7 @@ bool chv_write_active(const char *path)
 	int    kept = 0;
 
 	if (!g_src[0] || !path || !*path) return false;
-	in = fopen(g_src, "r");
+	in = card2io_fopen(g_src, "r");
 	if (!in) return false;
 	/* Atomically too, though this one is scratch: Diatom is handed the path
 	 * moments after and a torn file would be a half a set it takes at face

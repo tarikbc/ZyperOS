@@ -12,6 +12,8 @@ sunxi.fex) has otherwise, written out here by hand, apart from the tree:
     box and product page; its tree still has the Brick's 3000);
   - the sticks' 5 V on PD11 as a fixed regulator that stays on, and so no
     led_power_gpio on the LED controller, as TrimUI's tree has none;
+  - its keys and sticks (the brick-pad node), which check-brick-pad holds to
+    TrimUI's input daemon;
   - nothing else: every other property of the two compiled trees is the same.
 
 The panel: kernel patch 0053 adds the gh7003, the Brick Pro's panel, as
@@ -206,7 +208,8 @@ def main():
     for k, v in pro.items():
         m = re.fullmatch(r'<(0x[0-9a-f]+)>', v)
         named[k] = pnodes.get(m.group(1), v) if m and k.split(':')[1] in ('clocks', 'pinctrl-0', 'pinctrl-1', 'twi-supply') else v
-    differ = {k for k in set(pro) | set(brick) if pro.get(k) != brick.get(k)}
+    # The keys' and sticks' node is check-brick-pad's (plastron/scripts/brick-pad-check.py)
+    differ = {k for k in set(pro) | set(brick) if pro.get(k) != brick.get(k) and not k.startswith('//brick-pad:')}
     check(differ == set(WANT), 'the Brick Pro\'s tree differs from the Brick\'s in its listed properties alone'
           + ('' if differ == set(WANT) else ' (also: %s; not: %s)' % (sorted(differ - set(WANT))[:4], sorted(set(WANT) - differ)[:4])))
     bad = [k for k, v in WANT.items() if (named.get(k) if v is not None else pro.get(k)) != v]

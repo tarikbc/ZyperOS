@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Memory and Card page (DESIGN.md 11.77): the RAM used,
+/* Developer Tools' Memory and Card page (DESIGN.md 11.80): the RAM used,
  * cached and free as a bar, every process by the memory it holds (each
  * /proc/<pid>/status's VmRSS, about 3 ms for sixty processes, read twice a
  * second while the page is open), and the card: what it is, its size, and

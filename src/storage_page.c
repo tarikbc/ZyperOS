@@ -12,6 +12,7 @@
 #include "ui.h"
 #include "ds/layout.h"
 #include "ds/mark.h"
+#include "ds/page.h"
 #include "zypermark.h"
 
 #include <math.h>
@@ -43,6 +44,23 @@
 #define SP_CAP_Y     (ZYPEROS_SCREEN_H - DS_CAPTION_INSET - DS_LINE_META / 2)  /* 708: a caption's last line */
 #define SP_CAP_LINE  DS_LINE_META           /* 40 between its two lines */
 #define SP_FOOT_ROW  28                     /* the more mark's and the sort key's line under the list */
+/* A page with a tab for each card (the second card's lab, 2026-12-10): the
+ * L1 and R1 glyphs at the list's edges, the bar under the name on at y 108
+ * where the lab draws it, and everything under the tab row 46 lower */
+#define SP_TAB_RULE_Y 108
+#define SP_TAB_OFF    46
+/* A tab with nothing to measure: its mark, its line and the line under it,
+ * where the lab's blank stands */
+#define SP_BLANK_MARK_Y 348
+#define SP_BLANK_Y      450
+#define SP_BLANK_SUB_Y  520
+#define SP_BLANK_LINE   44
+
+/* How much lower the page is under a tab row */
+static int off_of(const sp_page *p)
+{
+	return p->tabs ? SP_TAB_OFF : 0;
+}
 
 static float row_h(void)
 {
@@ -135,7 +153,7 @@ static int legend_lines(const sp_page *p, int x0, int x1)
 
 static int list_y(const sp_page *p)
 {
-	return SP_LIST_Y + (legend_lines(p, 24, 1000) - 1) * SP_LEG_LINE;
+	return SP_LIST_Y + off_of(p) + (legend_lines(p, 24, 1000) - 1) * SP_LEG_LINE;
 }
 
 static unsigned now_since(unsigned now, unsigned t)
@@ -230,11 +248,11 @@ static void stripes(SDL_Renderer *r, const SDL_Rect *q, SDL_Color c)
 }
 
 /* One part, square where it meets another and round at the bar's ends */
-static void part_draw(SDL_Renderer *r, int a, int b, int x0, int x1, const sp_part *pt)
+static void part_draw(SDL_Renderer *r, int a, int b, int x0, int x1, int by, const sp_part *pt)
 {
 	const ds_theme *th = theme();
 	int rad = SP_BAR_H / 2;
-	SDL_Rect q = { a, SP_BAR_Y, b - a, SP_BAR_H };
+	SDL_Rect q = { a, by, b - a, SP_BAR_H };
 
 	if (q.w <= 0) return;
 	if (pt->stripes) {
@@ -247,12 +265,12 @@ static void part_draw(SDL_Renderer *r, int a, int b, int x0, int x1, const sp_pa
 		ui_round_rect(r, &q, rad, pt->col);
 		/* Squared off where it meets the next part */
 		if (a <= x0 && b < x1 && q.w > rad) {
-			SDL_Rect sq = { b - rad, SP_BAR_Y, rad, SP_BAR_H };
+			SDL_Rect sq = { b - rad, by, rad, SP_BAR_H };
 			SDL_SetRenderDrawColor(r, pt->col.r, pt->col.g, pt->col.b, 255);
 			SDL_RenderFillRect(r, &sq);
 		}
 		if (b >= x1 && a > x0 && q.w > rad) {
-			SDL_Rect sq = { a, SP_BAR_Y, rad, SP_BAR_H };
+			SDL_Rect sq = { a, by, rad, SP_BAR_H };
 			SDL_SetRenderDrawColor(r, pt->col.r, pt->col.g, pt->col.b, 255);
 			SDL_RenderFillRect(r, &sq);
 		}
@@ -265,7 +283,8 @@ static void part_draw(SDL_Renderer *r, int a, int b, int x0, int x1, const sp_pa
 static void bar_draw(SDL_Renderer *r, const sp_page *p, int x0, int x1)
 {
 	const ds_theme *th = theme();
-	SDL_Rect whole = { x0, SP_BAR_Y, x1 - x0, SP_BAR_H };
+	int by = SP_BAR_Y + off_of(p);
+	SDL_Rect whole = { x0, by, x1 - x0, SP_BAR_H };
 	int w[SP_PARTS], i, at, sum = 0, big = -1, span = x1 - x0;
 	unsigned long long total = p->whole;
 
@@ -288,11 +307,11 @@ static void bar_draw(SDL_Renderer *r, const sp_page *p, int x0, int x1)
 		if (!w[i]) continue;
 		b = at + w[i];
 		if (b > x1) b = x1;
-		part_draw(r, at, b, x0, x1, &p->part[i]);
+		part_draw(r, at, b, x0, x1, by, &p->part[i]);
 		at = b;
 		/* The ground between it and what follows, the free track too */
 		if (at < x1) {
-			SDL_Rect g = { at, SP_BAR_Y, SP_GAP, SP_BAR_H };
+			SDL_Rect g = { at, by, SP_GAP, SP_BAR_H };
 
 			SDL_SetRenderDrawColor(r, th->ground.r, th->ground.g, th->ground.b, 255);
 			SDL_RenderFillRect(r, &g);
@@ -309,7 +328,7 @@ static void legend_draw(SDL_Renderer *r, const sp_page *p, int x0, int x1)
 
 	/* Line by line, each centered on the page */
 	while (start < p->nparts) {
-		int w = 0, end = start, x, cy = SP_LEG_Y + line * SP_LEG_LINE;
+		int w = 0, end = start, x, cy = SP_LEG_Y + off_of(p) + line * SP_LEG_LINE;
 
 		for (i = start; i < p->nparts; i++) {
 			int iw;
@@ -372,31 +391,42 @@ static void spark(SDL_Renderer *r, float cx, float cy, SDL_Color c)
 	}
 }
 
-static void row_draw(SDL_Renderer *r, const sp_page *p, int i, float y, bool sel, unsigned phase)
+/* `dx` and `al` draw it moved and faded: the list coming in on a tab's
+ * turn, as MENU's rows do */
+static void row_draw(SDL_Renderer *r, const sp_page *p, int i, float y, bool sel, unsigned phase,
+                     int dx, Uint8 al)
 {
 	const ds_theme *th = theme();
 	const sp_row *row = &p->rows[i];
 	TTF_Font *fm = ui_font(UI_F_MENU);
 	float h = row_h(), mid = y + h / 2;
 	SDL_Color name = sel ? col(th->on_accent) : UI_TEXT_SOFT;
-	SDL_Color value = sel ? ui_col(th->on_accent, 184) : UI_TEXT_DIM;
-	int x = SP_LIST_X + (row->icon == SP_ICON_NONE ? SP_PAD : SP_NAME_X);
-	int vr = SP_LIST_X + SP_LIST_W - SP_PAD, vw = 0;
-	float iy = mid - SP_ICON / 2.0f;
+	SDL_Color value = sel ? ui_col(th->on_accent, 184) : row->ink ? col(th->accent_ink) : UI_TEXT_DIM;
+	int x = SP_LIST_X + dx + (row->icon == SP_ICON_NONE ? SP_PAD : SP_NAME_X);
+	int vr = SP_LIST_X + dx + SP_LIST_W - SP_PAD, vw = 0;
+	float iy = mid - SP_ICON / 2.0f, ix = (float)(SP_LIST_X + dx + 24);
 
+	name.a = (Uint8)(name.a * al / 255);
+	value.a = (Uint8)(value.a * al / 255);
 	switch (row->icon) {
 	case SP_ICON_TEX:
 		if (row->tex) {
-			SDL_FRect dst = { (float)(SP_LIST_X + 24), iy, SP_ICON, SP_ICON };
+			SDL_FRect dst = { ix, iy, SP_ICON, SP_ICON };
 
+			SDL_SetTextureAlphaMod(row->tex, al);
 			SDL_RenderCopyF(r, row->tex, NULL, &dst);
+			SDL_SetTextureAlphaMod(row->tex, 255);
 		}
 		break;
 	case SP_ICON_ZYPER:
-		if (p->zyper) p->zyper(r, SP_LIST_X + 24 + SP_ICON / 2.0f, mid, 56.0f, 0.0f, false);
+		if (p->zyper) p->zyper(r, ix + SP_ICON / 2.0f, mid, 56.0f, 0.0f, false);
 		break;
 	case SP_ICON_SPARK:
-		spark(r, SP_LIST_X + 24 + SP_ICON / 2.0f, mid, sel ? col(th->on_accent) : col(th->accent_ink));
+		spark(r, ix + SP_ICON / 2.0f, mid, ui_col(sel ? th->on_accent : th->accent_ink, al));
+		break;
+	case SP_ICON_GLYPH:
+		ui_glyph_draw(r, (ui_glyph)row->glyph, (int)(ix + SP_ICON / 2.0f), (int)(mid + 0.5f), 48,
+		              ui_col(sel ? th->on_accent : th->text_soft, al));
 		break;
 	default:
 		break;
@@ -448,6 +478,13 @@ static int caption_lines_most(const sp_page *p)
 	return most;
 }
 
+int sp_caption_lines(const char *text)
+{
+	char lines[3][LB_LINE];
+
+	return text && text[0] ? ui_balance_lines(ui_font(UI_F_META), text, SP_X1 - SP_X0, 3, lines) : 0;
+}
+
 /* A caption's last line where a one-line caption stands (y), any line
  * before it a line above */
 static void caption_draw(SDL_Renderer *r, const char *text, int y)
@@ -471,13 +508,52 @@ void sp_draw(SDL_Renderer *r, const sp_page *p, sp_motion *m, unsigned now)
 	const ds_theme *th = theme();
 	TTF_Font *ft = ui_font(UI_F_TITLE), *fl = ui_font(UI_F_LABEL),
 	         *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
-	int x0 = p->head_tex ? SP_HEAD_X0 : SP_X0, x;
+	int x0 = p->head_tex ? SP_HEAD_X0 : SP_X0, x, sum_y;
 
-	/* The heading, and the card's size where a panel of pages keeps its
-	 * count (DESIGN.md 11.3) */
-	ui_text(r, fl, p->heading, ZYPEROS_SCREEN_W / 2, ui_cap_y(fl, SP_HEAD_Y), 0, UI_TEXT_SOFT);
-	if (p->heading_right[0])
-		ui_text_tabular(r, fs, p->heading_right, SP_X1, ui_cap_y(fs, SP_HEAD_Y), 1, UI_TEXT_DIM);
+	if (p->tabs) {
+		/* A tab for each card in the heading's place, MENU's row
+		 * (src/ds/tabs.h): L1 and R1 at the list's edges, the card's size
+		 * before R1 where a panel of pages keeps its count, and the names
+		 * clear of it */
+		int zl = SP_LIST_X, zr = SP_LIST_X + SP_LIST_W, rw = ui_button_width("R1", 40);
+		int sr = zr - rw - 12, names_r = 0, bar_cx, bw;
+
+		if (p->heading_right[0]) {
+			ui_text_tabular(r, fs, p->heading_right, sr, ui_cap_y(fs, SP_HEAD_Y), 1, UI_TEXT_DIM);
+			names_r = sr - ui_text_tabular_width(fs, p->heading_right) - 32;
+		}
+		bw = ds_tabs_draw(r, p->tabs, p->tabs_p, ZYPEROS_SCREEN_W / 2, SP_HEAD_Y, zl, zr, names_r, &bar_cx);
+		ds_tabs_bar(r, bar_cx, SP_TAB_RULE_Y, bw);
+	} else {
+		/* The heading, and the card's size where a panel of pages keeps
+		 * its count (DESIGN.md 11.3) */
+		ui_text(r, fl, p->heading, ZYPEROS_SCREEN_W / 2, ui_cap_y(fl, SP_HEAD_Y), 0, UI_TEXT_SOFT);
+		if (p->heading_right[0])
+			ui_text_tabular(r, fs, p->heading_right, SP_X1, ui_cap_y(fs, SP_HEAD_Y), 1, UI_TEXT_DIM);
+	}
+	if (p->blank) {
+		/* Nothing to measure: the card's mark, what is so and what to do,
+		 * and the keys at the foot */
+		const ds_theme *tb = theme();
+		ds_page_frame f = ds_page_frame_of(false);
+		char lines[2][LB_LINE];
+		int n, k;
+
+		ui_glyph_draw(r, (ui_glyph)p->blank_mark, ZYPEROS_SCREEN_W / 2, SP_BLANK_MARK_Y, 96,
+		              col(tb->text_dim));
+		ui_text(r, fm, p->blank, ZYPEROS_SCREEN_W / 2, ui_cap_y(fm, SP_BLANK_Y), 0, UI_TEXT_SOFT);
+		if (p->blank_sub && p->blank_sub[0]) {
+			n = ui_balance_lines(fs, p->blank_sub, SP_X1 - SP_X0, 2, lines);
+			for (k = 0; k < n; k++)
+				ui_text(r, fs, lines[k], ZYPEROS_SCREEN_W / 2, ui_cap_y(fs, SP_BLANK_SUB_Y + k * SP_BLANK_LINE),
+				        0, UI_TEXT_DIM);
+			if (n > 1) ui_fit_drawn(p->blank_sub);
+		}
+		if (p->nfoot > 0)
+			ds_page_foot(r, &f, p->foot_keys, p->foot_words, p->nfoot, DS_PAGE_FOOT_GAP,
+			             DS_PAGE_FOOT_GAP_TIGHT);
+		return;
+	}
 
 	/* A system's sprite where System Update has Zyper */
 	if (p->head_tex) {
@@ -488,6 +564,7 @@ void sp_draw(SDL_Renderer *r, const sp_page *p, sp_motion *m, unsigned now)
 
 	/* Used, its number as a title and its words in the format's places */
 	x = x0;
+	sum_y = SP_SUM_Y + off_of(p);
 	if (p->used_fmt && p->used[0]) {
 		const char *at = strstr(p->used_fmt, "%s");
 		char before[96] = "", after[96] = "";
@@ -496,9 +573,9 @@ void sp_draw(SDL_Renderer *r, const sp_page *p, sp_motion *m, unsigned now)
 			snprintf(before, sizeof before, "%.*s", (int)(at - p->used_fmt), p->used_fmt);
 			snprintf(after, sizeof after, "%s", at + 2);
 		}
-		if (before[0]) x += ui_text(r, fm, before, x, ui_cap_y(fm, SP_SUM_Y), -1, UI_TEXT_SOFT);
-		x += ui_text_tabular(r, ft, p->used, x, ui_cap_y(ft, SP_SUM_Y), -1, UI_TEXT);
-		if (after[0]) x += ui_text(r, fm, after, x, ui_cap_y(fm, SP_SUM_Y), -1, UI_TEXT_SOFT);
+		if (before[0]) x += ui_text(r, fm, before, x, ui_cap_y(fm, sum_y), -1, UI_TEXT_SOFT);
+		x += ui_text_tabular(r, ft, p->used, x, ui_cap_y(ft, sum_y), -1, UI_TEXT);
+		if (after[0]) x += ui_text(r, fm, after, x, ui_cap_y(fm, sum_y), -1, UI_TEXT_SOFT);
 	}
 	if (p->right[0]) {
 		TTF_Font *f = fm;
@@ -507,9 +584,9 @@ void sp_draw(SDL_Renderer *r, const sp_page *p, sp_motion *m, unsigned now)
 		 * under the used number if even that is too wide */
 		if (x + 32 > SP_X1 - ui_text_tabular_width(fm, p->right)) f = fs;
 		if (x + 32 > SP_X1 - ui_text_tabular_width(fs, p->right))
-			ui_text_tabular(r, fs, p->right, SP_X1, ui_cap_y(fs, SP_SUM_Y + 26), 1, UI_TEXT_SOFT);
+			ui_text_tabular(r, fs, p->right, SP_X1, ui_cap_y(fs, sum_y + 26), 1, UI_TEXT_SOFT);
 		else
-			ui_text_tabular(r, f, p->right, SP_X1, ui_cap_y(f, SP_SUM_Y), 1, UI_TEXT_SOFT);
+			ui_text_tabular(r, f, p->right, SP_X1, ui_cap_y(f, sum_y), 1, UI_TEXT_SOFT);
 	}
 
 	if (!p->whole && !p->measuring && p->nrows <= 0) return;   /* nothing known yet */
@@ -540,6 +617,11 @@ void sp_draw(SDL_Renderer *r, const sp_page *p, sp_motion *m, unsigned now)
 		int ly = list_y(p), i;
 		float t, fill, top, y, wh = window_h(p), last = 0;
 		bool moving = sp_moving(m, now);
+		/* A tab's turn: the list comes in the way the press went and fades
+		 * up, as MENU's rows do */
+		bool turning = p->tabs && p->tabs_p < 1.0f;
+		int dx = turning ? (int)(p->tabs->dir * DS_TAB_MOVE_IN * (1.0f - p->tabs_p)) : 0;
+		Uint8 al = turning ? (Uint8)(255.0f * p->tabs_p + 0.5f) : 255;
 		SDL_Rect clip = { SP_LIST_X, ly, SP_LIST_W, (int)(wh + 0.5f) };
 		SDL_Rect was;
 		bool had = SDL_RenderIsClipEnabled(r);
@@ -551,9 +633,9 @@ void sp_draw(SDL_Renderer *r, const sp_page *p, sp_motion *m, unsigned now)
 		if (had) SDL_RenderGetClipRect(r, &was);
 		SDL_RenderSetClipRect(r, &clip);
 		{
-			SDL_Rect f = { SP_LIST_X, (int)(ly + fill - top + 0.5f), SP_LIST_W, (int)(row_h() + 0.5f) };
+			SDL_Rect f = { SP_LIST_X + dx, (int)(ly + fill - top + 0.5f), SP_LIST_W, (int)(row_h() + 0.5f) };
 
-			ui_round_rect(r, &f, DS_RADIUS_ROW, col(th->accent));
+			ui_round_rect(r, &f, DS_RADIUS_ROW, ui_col(th->accent, al));
 		}
 		for (i = 0, y = 0; i < p->nrows; i++) {
 			float ry = ly + y - top;
@@ -562,16 +644,26 @@ void sp_draw(SDL_Renderer *r, const sp_page *p, sp_motion *m, unsigned now)
 			 * next one shows under the last; moving, all it crosses */
 			if (moving ? (ry + row_h() >= ly && ry <= ly + wh)
 			           : (ry >= ly - 0.5f && ry + row_h() <= ly + wh + 0.5f)) {
-				row_draw(r, p, i, ry, i == p->sel, now_since(now, m->sel_at));
+				row_draw(r, p, i, ry, i == p->sel, now_since(now, m->sel_at), dx, al);
 				if (ry + row_h() - ly > last) last = ry + row_h() - ly;
 			}
 			y += row_h();
 			if (p->rows[i].rule_after) {
-				SDL_Rect rule = { SP_LIST_X + SP_PAD, (int)(ly + y - top + (SP_RULE_H - DS_RULE) / 2.0f),
+				SDL_Rect rule = { SP_LIST_X + dx + SP_PAD, (int)(ly + y - top + (SP_RULE_H - DS_RULE) / 2.0f),
 				                  SP_LIST_W - 2 * SP_PAD, DS_RULE };
 
-				SDL_SetRenderDrawColor(r, th->edge.r, th->edge.g, th->edge.b, 255);
-				SDL_RenderFillRect(r, &rule);
+				if (al < 255) {
+					SDL_BlendMode was_mode;
+
+					SDL_GetRenderDrawBlendMode(r, &was_mode);
+					SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+					SDL_SetRenderDrawColor(r, th->edge.r, th->edge.g, th->edge.b, al);
+					SDL_RenderFillRect(r, &rule);
+					SDL_SetRenderDrawBlendMode(r, was_mode);
+				} else {
+					SDL_SetRenderDrawColor(r, th->edge.r, th->edge.g, th->edge.b, 255);
+					SDL_RenderFillRect(r, &rule);
+				}
 				y += SP_RULE_H;
 			}
 		}

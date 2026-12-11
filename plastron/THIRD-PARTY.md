@@ -81,10 +81,31 @@ Diatom's.
   https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git:
   the ten `rtw88/rtw*.bin` that Buildroot's
   `BR2_PACKAGE_LINUX_FIRMWARE_RTL_RTW88` installs (837,776 bytes), for the
-  kernel's rtw88 driver; the RTL8822BU AC1200 USB adapters load
-  `rtw8822b_fw.bin`, the RTL8821CU AC600 ones `rtw8821c_fw.bin`. Closed,
-  and redistributable: linux-firmware's `WHENCE` says so of every one of
-  them, under `LICENCE.rtlwifi_firmware.txt`.
+  kernel's rtw88 driver. Each USB chip it drives here loads its own:
+  `rtw8822b_fw.bin` (RTL8822BU), `rtw8821c_fw.bin` (RTL8821CU),
+  `rtw8821a_fw.bin` (RTL8821AU, RTL8811AU), `rtw8812a_fw.bin` (RTL8812AU),
+  `rtw8814a_fw.bin` (RTL8814AU), `rtw8822c_fw.bin` and `rtw8822c_wow_fw.bin`
+  (RTL8822CU) and `rtw8723d_fw.bin` (RTL8723DU). Closed, and
+  redistributable: linux-firmware's `WHENCE` says so of every one of them,
+  under `LICENCE.rtlwifi_firmware.txt`.
+- **MediaTek's and Ralink's Wi-Fi firmware**, from the same linux-firmware,
+  for the kernel's USB drivers of their chips: `mediatek/mt7601u.bin`
+  (`BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7601U`, with the link `mt7601u.bin`
+  `WHENCE` names) for mt7601u; `mediatek/mt7610e.bin`
+  (`BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7610E`) for mt76x0u, which asks
+  for it first and for `mt7610u.bin` only without it; `mediatek/mt7662.bin`
+  and `mediatek/mt7662_rom_patch.bin`
+  (`BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT76X2E`, with the links
+  `mt7662.bin` and `mt7662_rom_patch.bin`, the names mt76x2u asks for) for
+  mt76x2u; and `rt2870.bin` for rt2800usb, which
+  `BR2_PACKAGE_LINUX_FIRMWARE_RALINK_RT2XX` installs with `rt2860.bin` and
+  `rt3071.bin` (for drivers not built here) and the links `rt3070.bin` and
+  `rt3090.bin`. 254,830 bytes in all. Closed, and redistributable, as
+  `WHENCE` says of each: `mt7601u.bin` and the two `mt7662` files under
+  `LICENCE.ralink_a_mediatek_company_firmware`, `mt7610e.bin` under
+  `LICENCE.mediatek` (Buildroot's legal-info names the first for it; the
+  second is in the linux-firmware source a release's sources carry), and
+  the Ralink files under `LICENCE.ralink-firmware.txt`.
 - **Realtek's rtlwifi firmware**, from the same linux-firmware: the
   `rtlwifi/*.bin` that Buildroot's `BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX` (15
   files, 357,344 bytes) and `BR2_PACKAGE_LINUX_FIRMWARE_RTL_87XX` (11 files,
@@ -189,6 +210,22 @@ Diatom's.
   runs at a clone's first start (https://github.com/stolen/overlay_server,
   MIT, (c) 2025 Danil Zagoskin, commit
   04e5e55b82d30c5c03d060f44cb6d7cd8840f531); nothing of it is copied. `board/r36s/overlays/README` lists which tree each comes from.
+- **rk915** (GPL-2.0-only), https://github.com/ImanolBarba/rk915 at
+  bf237144d8fde7dffaef1777350b23d5d40d0920: Rockchip's driver for its RK915
+  SDIO Wi-Fi chip ((c) 2021 Fuzhou Rockchip Electronics), which some
+  R36S-family clones carry, as Imanol-Mikel Barba ported it to mainline
+  Linux, the commit Batocera builds for the R36 Ultra
+  (`package/rk915/`, with plastron's patches there). And the chip's
+  firmware from the same commit, `rk915_fw.bin` (48,056 bytes) and
+  `rk915_patch.bin` (16,716 bytes), in `/lib/firmware`: Rockchip's, closed,
+  with no license of their own stated anywhere, shipped as that repository
+  and Batocera ship them; `package/rk915/rk915.mk` holds each to its
+  SHA-256. The chip's wiring in `board/r36s/dts/rk3326-rk915.dtsi` is read
+  from the boards' device trees in https://github.com/lcdyk0517/arkos.bsp.5.10
+  (GPL-2.0, commit 54f84f58f38f697768b385a3cf7c7f15d167156c), and the two
+  kernel patches `board/px2/patches/linux/9-r36s-rk915-*` carry the driver's
+  own MMC changes (from https://github.com/gamely-code/rk915 and the ports
+  above), rewritten for 7.1.
 
 ## BatleXP G350
 

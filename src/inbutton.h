@@ -30,6 +30,11 @@ typedef enum {
 	 * inmodel.h). No screen moves with them; the tutorial answers them. Last,
 	 * so the numbers of the others stand. */
 	IN_RS_LEFT, IN_RS_RIGHT, IN_RS_UP, IN_RS_DOWN,
+	/* HOME, a key of its own that goes Home from anything, as MENU+START
+	 * held does (tools/zyhome.c), on a handheld that has one (the Brick
+	 * Pro): a button the launcher names and draws, which zyhome acts on and
+	 * no screen does. Last, so the numbers of the others stand. */
+	IN_HOME,
 	IN_COUNT,
 	IN_NONE = -1,
 } in_button;

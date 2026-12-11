@@ -2089,7 +2089,7 @@ static void link_setup(void)
 	if (done) return;
 	done = true;
 	gadget_init(&(gadget_cfg){ NULL, "/sys/class/udc", GADGET_UDC, NULL, "usb0", CABLE_PEER, true,
-	                           after_bind, plat_now_ms });
+	                           after_bind, plat_now_ms, NULL });
 }
 
 /* A gadget usbrole bound at the computer's power (plastron's

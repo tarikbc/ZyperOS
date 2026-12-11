@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Logs page (DESIGN.md 11.77): four sources, Left/Right
+/* Developer Tools' Logs page (DESIGN.md 11.80): four sources, Left/Right
  * going round them: zyperos.log as it grows (the logs folder's, which
  * launch.sh writes), the kernel's log (dmesg), the crash reports in the
  * logs folder (A opens one), and the last restart ZyperOS made

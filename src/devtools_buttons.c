@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Buttons and Input page (DESIGN.md 11.77): every control
+/* Developer Tools' Buttons and Input page (DESIGN.md 11.80): every control
  * the handheld has, lit while held, and its test, which shows what the
  * kernel sends and lets nothing navigate or fire (src/devtools.h). */
 #include "devtools_page.h"

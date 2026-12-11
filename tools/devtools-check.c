@@ -27,6 +27,7 @@
 #include "../src/devtools.h"
 #include "../src/inengine.h"
 #include "../src/inmodel.h"
+#include "../src/menubutton.h"
 
 static int failures;
 
@@ -221,6 +222,31 @@ static void chords(const device_profile *p, bool capture, in_button *due)
 	ie_key(&e, &s, r2, 0);
 }
 
+/* MENU's stand-in (src/menubutton.h) under the test: SELECT held past its
+ * hold, R3 or L3 pressed, each lights itself and not MENU; without the
+ * test each is MENU (the check's own premise). `as` IN_SELECT, IN_R3 or
+ * IN_L3 */
+static void stand_in(const device_profile *p, in_button as, bool capture, bool *menu, bool *self)
+{
+	const ie_sink s = { NULL, s_set, s_hold, s_press, s_hand };
+	const int code = dev_code_of(&p->input, as);
+	inengine e;
+
+	memset(&e, 0, sizeof e);
+	memset(&g_sink, 0, sizeof g_sink);
+	e.take = take_all;
+	e.battery = battery;
+	ie_init(&e, p);
+	ie_menu_as(&e, &s, as);
+	ie_capture(&e, capture);
+	ie_tick(&e, &s, 1000);
+	ie_key(&e, &s, code, 1);
+	ie_tick(&e, &s, 1000 + MB_HOLD_MS + 50);
+	*menu = g_sink.held[IN_MENU];
+	*self = g_sink.held[as];
+	ie_key(&e, &s, code, 0);
+}
+
 static void check_engine(void)
 {
 	int i;
@@ -231,6 +257,9 @@ static void check_engine(void)
 		in_button due;
 
 		if (!strcmp(p->id, "desktop")) continue;
+		/* A handheld with no MENU key (the R36H) has MENU's stand-in alone,
+		 * below */
+		if (dev_code_of(&p->input, IN_MENU) < 0) goto stand_ins;
 		chords(p, false, &due);
 		CHECK(due == IN_X, "%s: without the test MENU+X is MENU's chord (the check's own premise)", p->id);
 		CHECK(g_sink.battery == (p->chords.battery_chord ? 1 : 0), "%s: without the test L2+R2 is the battery's",
@@ -238,6 +267,26 @@ static void check_engine(void)
 		chords(p, true, &due);
 		CHECK(due == IN_NONE, "%s: under the test MENU+X fired a chord", p->id);
 		CHECK(g_sink.battery == 0, "%s: under the test L2+R2 showed the battery", p->id);
+stand_ins:
+		{
+			static const in_button AS[] = { IN_SELECT, IN_R3, IN_L3 };
+			size_t k;
+
+			for (k = 0; k < sizeof AS / sizeof AS[0]; k++) {
+				bool menu, self;
+
+				if (dev_code_of(&p->input, AS[k]) < 0) continue;
+				stand_in(p, AS[k], false, &menu, &self);
+				/* SELECT's hand stays on SELECT as its hold turns MENU;
+				 * a stick's press is MENU's alone */
+				CHECK(menu && (AS[k] == IN_SELECT || !self),
+				      "%s: without the test %s as MENU's stand-in is MENU (the premise)", p->id,
+				      AS[k] == IN_SELECT ? "SELECT held" : AS[k] == IN_R3 ? "R3" : "L3");
+				stand_in(p, AS[k], true, &menu, &self);
+				CHECK(!menu && self, "%s: under the test %s lit MENU, not itself", p->id,
+				      AS[k] == IN_SELECT ? "SELECT held" : AS[k] == IN_R3 ? "R3" : "L3");
+			}
+		}
 	}
 }
 

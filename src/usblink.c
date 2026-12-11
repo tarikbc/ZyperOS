@@ -78,6 +78,9 @@ void usblink_sync(db *dev, const char *userdata)
 	/* A release image's S40usbgadget never binds at boot and never reads the
 	 * file, which a development image may have left on the card: left alone */
 	if (usblink_dev_image()) write_flag(userdata, usblink_developer(dev));
+	/* and the link's owner told, where the board has one: a launcher before
+	 * this one may have left it another word */
+	plat_usb_developer(usblink_developer(dev));
 }
 
 void usblink_set_developer(db *dev, const char *userdata, bool on)
@@ -89,6 +92,7 @@ void usblink_set_developer(db *dev, const char *userdata, bool on)
 	if (dev) db_set_int(dev, KEY, on ? 1 : 0);
 	g_dev_value = on ? 1 : 0;
 	write_flag(userdata, on);
+	plat_usb_developer(on);
 	if (plat_usb_peer() == USB_PEER_UNKNOWN) return;
 	if (on) {
 		plat_usb_link(1);
@@ -104,6 +108,7 @@ void usblink_release_dev(bool on)
 {
 	if (usblink_dev_image() || g_release_dev == on) return;
 	g_release_dev = on;
+	plat_usb_developer(on);
 	if (plat_usb_peer() == USB_PEER_UNKNOWN) return;
 	if (on) {
 		plat_usb_link(1);

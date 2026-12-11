@@ -52,10 +52,13 @@ bool savedlib_write(const char *path, const char *version, const savedlib_row *r
 	fputc('\n', f);
 	for (i = 0; i < n; i++) {
 		const game_list *l = rows[i].list;
-		int count = l->items ? l->count : 0;
+		int count = l->items ? l->count : 0, ours = 0;
 		int kept = l->skipped < LIB_SKIPS_SHOWN ? l->skipped : LIB_SKIPS_SHOWN;
 
-		fprintf(f, "shelf\t%d\t%d\t", count, l->skipped);
+		/* The system card's games alone: a second card's joined the shelf
+		 * from its own listing, read again whenever it is in */
+		for (k = 0; k < count; k++) ours += !l->items[k].card;
+		fprintf(f, "shelf\t%d\t%d\t", ours, l->skipped);
 		put_text(f, rows[i].exts);
 		fputc('\t', f);
 		put_text(f, rows[i].folder);
@@ -66,6 +69,7 @@ bool savedlib_write(const char *path, const char *version, const savedlib_row *r
 			fputc('\n', f);
 		}
 		for (k = 0; k < count; k++) {
+			if (l->items[k].card) continue;
 			fputs("game\t", f);
 			put_text(f, l->items[k].file);
 			fputc('\t', f);

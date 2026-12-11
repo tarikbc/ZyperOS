@@ -76,6 +76,7 @@ const device_profile device_profile_desktop = {
 	.rumble = true,   /* none, but the host shows the rows the Pixel 2 has */
 	.player2 = false,
 	.usb_shared_port = false,
+	.card_slots = 1,          /* one card slot */
 	.screen_colors = false,
 	.wifi = DEV_WIFI_BUILTIN,
 	/* None: the computer's chip is not the launcher's to warn of, and the

@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* A set's badges in one file. See src/rapack.h. */
 #include "rapack.h"
+#include "card2io.h"
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -99,7 +101,8 @@ static void *find(const char *pack, const char *name, size_t *len, bool want, bo
 
 	*there = false;
 	if (len) *len = 0;
-	if (!pack || !name || !*name || !(f = fopen(pack, "rb"))) return NULL;
+	/* a second card's set's pack through src/card2io.h, as its writes */
+	if (!pack || !name || !*name || !(f = card2io_fopen(pack, "rb"))) return NULL;
 	if (!(e = malloc(RP_MAX * sizeof *e))) { fclose(f); return NULL; }
 	if (read_index(f, e, &n))
 		for (i = 0; i < n; i++)
@@ -131,7 +134,7 @@ bool rp_has(const char *pack, const char *name)
 /* A whole file, if it is a PNG of a badge's size */
 static void *read_png(const char *path, size_t *len)
 {
-	FILE *f = fopen(path, "rb");
+	FILE *f = card2io_fopen(path, "rb");
 	long n;
 	void *b = NULL;
 
@@ -173,11 +176,11 @@ static void *item_bytes(const rp_item *it, FILE *old, const char *dir)
 
 static bool sync_dir(const char *dir)
 {
-	int fd = open(dir, O_RDONLY);
+	DIR *d = card2io_opendir(dir);
 
-	if (fd < 0) return false;
-	fsync(fd);
-	close(fd);
+	if (!d) return false;
+	fsync(dirfd(d));
+	closedir(d);
 	return true;
 }
 
@@ -211,7 +214,7 @@ static int pack_locked(const char *set_path, const char (*names)[RP_NAME], int n
 	if (!rp_pack_path(set_path, pack, sizeof pack)) return -1;
 	snprintf(dir, sizeof dir, "%s", pack);
 	*strrchr(dir, '/') = '\0';
-	of = fopen(pack, "rb");
+	of = card2io_fopen(pack, "rb");
 	if (of && !read_index(of, old, &nold)) nold = 0;
 
 	/* The loose ones first, each once: they are the newer */
@@ -254,7 +257,7 @@ static int pack_locked(const char *set_path, const char (*names)[RP_NAME], int n
 		items[i].off = at;
 		at += items[i].size;
 	}
-	if ((nf = fopen(tmp, "wb"))) {
+	if ((nf = card2io_fopen(tmp, "wb"))) {
 		unsigned char head[RP_HEAD], raw[RP_ENTRY];
 
 		memcpy(head, RP_MAGIC, 4);
@@ -281,7 +284,7 @@ static int pack_locked(const char *set_path, const char (*names)[RP_NAME], int n
 	/* Read back whole, each badge against where it came from */
 	if (ok) {
 		static rp_entry got[RP_MAX];
-		FILE *rf = fopen(tmp, "rb");
+		FILE *rf = card2io_fopen(tmp, "rb");
 		int ng = 0;
 
 		ok = rf && read_index(rf, got, &ng) && ng == nitems;
@@ -296,8 +299,8 @@ static int pack_locked(const char *set_path, const char (*names)[RP_NAME], int n
 		if (rf) fclose(rf);
 	}
 	if (of) fclose(of);
-	if (!ok || rename(tmp, pack) != 0) {
-		remove(tmp);
+	if (!ok || card2io_rename(tmp, pack) != 0) {
+		card2io_unlink(tmp);
 		fprintf(stderr, "badges: %s not written; the loose badges stay\n", pack);
 		return -1;
 	}
@@ -306,7 +309,7 @@ static int pack_locked(const char *set_path, const char (*names)[RP_NAME], int n
 	/* Only now, the pack safe: the loose files it took */
 	for (i = 0; i < nloose; i++) {
 		snprintf(p, sizeof p, "%s/%s.png", dir, items[i].name);
-		unlink(p);
+		card2io_unlink(p);
 	}
 	return nitems;
 }

@@ -95,6 +95,7 @@
 	--t-hold-bar: 1500ms;
 	--t-hold-short: 1600ms;
 	--t-hold-long: 2200ms;
+	--t-hold-line: 600ms;
 	--t-zyper-hop: 280ms;
 	--t-zyper-tilt: 160ms;
 	--t-zyper-tongue: 160ms;
@@ -107,6 +108,15 @@
 	--t-zyper-pop: 360ms;
 	--t-zyper-ears: 420ms;
 	--t-zyper-follow: 60ms;
+	--t-hold-egg: 5000ms;
+	--t-zyper-doze: 600ms;
+	--t-zyper-sleep: 4000ms;
+	--t-zyper-z: 3000ms;
+	--t-zyper-stretch: 1000ms;
+	--t-hold-cape: 320ms;
+	--t-zyper-fly: 900ms;
+	--t-hold-away: 600ms;
+	--t-zyper-return: 1000ms;
 	--t-tour-reward: 1100ms;
 	--t-tour-pulse: 440ms;
 	--t-hold-unlock: 2000ms;
@@ -133,10 +143,12 @@
 	--t-sharpen: 200ms;
 	--t-hold-load: 500ms;
 	--t-load-in: 200ms;
+	--t-hold-scan: 1000ms;
 	--t-rest-read: 600ms;
 	--t-hold-steady: 1000ms;
 	--t-hold-low-battery: 6000ms;
 	--t-hold-heat: 4000ms;
+	--t-hold-save-now: 6000ms;
 	--t-hold-charge-lit: 10000ms;
 	--t-hold-test-end: 5000ms;
 	--t-hold-test-idle: 10000ms;
@@ -501,10 +513,10 @@ picture { display: contents; }
 	text-wrap: balance;
 }
 .pick-name b { font-weight: 600; font-size: var(--menu); }
-.pick .test { font-size: var(--meta); color: var(--text-dim); }
+.pick .test, .pick .pick-note { font-size: var(--meta); color: var(--text-dim); }
 .pick.on { border-color: var(--accent); }
 .pick.on .pick-name { background: var(--accent); color: var(--on-accent); }
-.pick.on .test { color: var(--on-accent); opacity: 0.8; }
+.pick.on .test, .pick.on .pick-note { color: var(--on-accent); opacity: 0.8; }
 
 /* A row's line in warning's color: as specific as the line's own rule
  * above, which it follows */

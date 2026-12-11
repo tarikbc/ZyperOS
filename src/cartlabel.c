@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* A PICO-8 cart's label as its cover. See src/cartlabel.h. */
 #include "cartlabel.h"
+#include "card2img.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -14,7 +15,8 @@ SDL_Surface *cart_label_load(const char *path)
 	SDL_Surface *raw, *conv, *label;
 	SDL_Rect in = { CART_LABEL_COL, CART_LABEL_LINE, CART_LABEL, CART_LABEL };
 
-	if (!path || !*path || !(raw = IMG_Load(path))) return NULL;
+	/* on the second card never a link or a FIFO (src/card2img.h) */
+	if (!path || !*path || !(raw = card2_img_load(path))) return NULL;
 	conv = SDL_ConvertSurfaceFormat(raw, SDL_PIXELFORMAT_ARGB8888, 0);
 	SDL_FreeSurface(raw);
 	/* Only a picture of a cart's size is a cart: a .p8.png of any other is

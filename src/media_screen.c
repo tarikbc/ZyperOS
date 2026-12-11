@@ -3,6 +3,8 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "card2_shelf.h"
+#include "card2io.h"
 #include "artscrape.h"
 #include "artshrink.h"
 #include "artsrc.h"
@@ -57,6 +59,9 @@ enum { MR_WATCH, MR_GET, MR_DELETE };                  /* a video row's job */
 typedef struct {
 	app        *a;
 	char        folder[CFG_STR], file[LIB_PATH], stem[LIB_NAME], title[LIB_NAME], exts[CFG_STR];
+	/* The games root of the game's own card (src/card2_shelf.h): a second
+	 * card's game has its cover and video in .media beside it there */
+	char        roms[LIB_PATH];
 	unsigned    sys_rgb;
 	bool        net;
 	mpg_page    pg;
@@ -155,23 +160,23 @@ static void media_read_card(media_view *v)
 	media_tex_free(&v->now_tex);
 	media_tex_free(&v->before_tex);
 	v->now_gen = false;
-	v->have_now = mf_media_path(P_ROMS, v->folder, v->stem, ".png", p, sizeof p) && art_is_cover(p);
+	v->have_now = mf_media_path(v->roms, v->folder, v->stem, ".png", p, sizeof p) && art_is_cover(p);
 	v->now_es = !v->have_now && !v->shot &&
-	            es_media(P_ROMS, v->folder, v->file, v->stem, ES_COVER, true, p, sizeof p);
+	            es_media(v->roms, v->folder, v->file, v->stem, ES_COVER, true, p, sizeof p);
 	if (v->have_now || v->now_es) {
 		mt_ask(MK_NOW, p, MF_FULL_PX);
 	} else {
 		v->now_tex = ui_make_card(v->a->r, v->title, v->sys_rgb, &v->now_w, &v->now_h);
 		v->now_gen = true;
 	}
-	v->have_before = mf_before_path(P_ROMS, v->folder, v->stem, p, sizeof p) && art_is_cover(p);
+	v->have_before = mf_before_path(v->roms, v->folder, v->stem, p, sizeof p) && art_is_cover(p);
 	if (v->have_before) mt_ask(MK_BEFORE, p, MF_FULL_PX);
 	if (!v->shot) {
 		artsrc_get(v->folder, v->stem, &v->now_as);
 		artsrc_get_before(v->folder, v->stem, &v->before_as);
 	}
-	v->has_snap = snaps_path(P_ROMS, v->folder, v->stem, v->snap, sizeof v->snap) &&
-	              stat(v->snap, &st) == 0 && st.st_size > 0;
+	v->has_snap = snaps_path(v->roms, v->folder, v->stem, v->snap, sizeof v->snap) &&
+	              card2io_stat(v->snap, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0;
 	v->snap_bytes = v->has_snap ? (long)st.st_size : 0;
 	v->snap_secs = v->has_snap ? mf_mp4_seconds(v->snap) : -1;
 	if (!v->has_snap) v->snap[0] = '\0';
@@ -469,7 +474,8 @@ static void media_open(media_view *v, app *a, int owner, const game_entry *g)
 
 	memset(v, 0, sizeof *v);
 	v->a = a;
-	snprintf(v->folder, sizeof v->folder, "%s", s->folder);
+	snprintf(v->folder, sizeof v->folder, "%s", game_folder(s, g));
+	snprintf(v->roms, sizeof v->roms, "%s", game_roms_root(s, g));
 	snprintf(v->exts, sizeof v->exts, "%s", s->exts);
 	snprintf(v->file, sizeof v->file, "%s", g->file);
 	snprintf(v->stem, sizeof v->stem, "%s", g->name);
@@ -634,7 +640,7 @@ static void media_row_act(media_view *v)
 		uisound_play(DS_SOUND_ACCEPT);
 		if (!confirm_ask(a, CQ_MEDIA_VIDEO_DELETE, T(S_MEDIA_DELETE_ASK))) break;
 		snap_off();
-		unlink(v->snap);
+		card2io_unlink(v->snap);
 		v->changed = true;
 		media_read_card(v);
 		v->row = 0;
@@ -657,7 +663,7 @@ void media_screen(app *a, int owner, const game_entry *g)
 	v->net = net_online() && net_internet(NULL);
 	/* The one async slot, which an account answer may still hold */
 	if (v->net) sync_abandon();
-	mf_begin(v->folder, v->file, v->stem, v->exts, P_ROMS, v->net);
+	mf_begin(v->folder, v->file, v->stem, v->exts, v->roms, v->net);
 	media_read_card(v);
 	/* Nothing to pick with no network and no Before: the video's rows */
 	if (!v->net && !v->have_before) v->row = 0;
@@ -810,7 +816,7 @@ void media_shot(app *a)
 		made = true;
 		if (sv->list.count == 0) return;
 		media_open(&v, a, shelf_owner(a, a->sys_cursor, sv->cursor), &sv->list.items[sv->cursor]);
-		mf_begin(v.folder, v.file, v.stem, v.exts, P_ROMS, net_online());
+		mf_begin(v.folder, v.file, v.stem, v.exts, v.roms, net_online());
 		media_read_card(&v);
 		mt_stop();               /* decoded here, so the frame has them all */
 		while (plat_now_ms() - t0 < 60000) {

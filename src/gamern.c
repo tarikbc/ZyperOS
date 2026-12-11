@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "gamern.h"
+#include "card2io.h"
 
 #include "db.h"
 #include "dscache.h"
@@ -155,11 +156,13 @@ gr_why gr_shown_set(const char *folder, const char *file, const char *name, cons
 
 /* ---- the plan --------------------------------------------------------------- */
 
+/* On the second card every look, open, rename and delete goes through
+ * folders opened with no link followed (src/card2io.h) */
 static bool exists(const char *p)
 {
 	struct stat st;
 
-	return lstat(p, &st) == 0;
+	return card2io_lstat(p, &st) == 0;
 }
 
 /* The same file under two names: a change of case on a card that ignores
@@ -168,7 +171,8 @@ static bool same_file(const char *a, const char *b)
 {
 	struct stat x, y;
 
-	return stat(a, &x) == 0 && stat(b, &y) == 0 && x.st_dev == y.st_dev && x.st_ino == y.st_ino;
+	return card2io_stat(a, &x) == 0 && card2io_stat(b, &y) == 0 && x.st_dev == y.st_dev &&
+	       x.st_ino == y.st_ino;
 }
 
 /* A path, made from a format */
@@ -477,16 +481,16 @@ static bool copy_file(const char *from, const char *to)
 	bool ok = true;
 
 	if (snprintf(tmp, sizeof tmp, "%s.part", to) >= (int)sizeof tmp) return false;
-	if ((in = open(from, O_RDONLY)) < 0) return false;
-	if ((out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) { close(in); return false; }
+	if ((in = card2io_open(from, O_RDONLY, 0)) < 0) return false;
+	if ((out = card2io_open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) { close(in); return false; }
 	while (ok && (r = read(in, buf, sizeof buf)) > 0)
 		ok = write(out, buf, (size_t)r) == r;
 	ok = ok && r == 0 && fsync(out) == 0;
 	close(in);
 	ok = close(out) == 0 && ok;
-	if (ok && !exists(to)) ok = rename(tmp, to) == 0;
+	if (ok && !exists(to)) ok = card2io_rename(tmp, to) == 0;
 	else ok = false;
-	if (!ok) unlink(tmp);
+	if (!ok) card2io_unlink(tmp);
 	return ok;
 }
 
@@ -501,13 +505,13 @@ static bool move(const char *from, const char *to)
 		if (!strcmp(from, to)) return true;
 		if (snprintf(tmp, sizeof tmp, "%s.zyperos-rn", from) >= (int)sizeof tmp || exists(tmp))
 			return false;
-		if (rename(from, tmp) != 0) return false;
-		if (rename(tmp, to) == 0) return true;
-		rename(tmp, from);
+		if (card2io_rename(from, tmp) != 0) return false;
+		if (card2io_rename(tmp, to) == 0) return true;
+		card2io_rename(tmp, from);
 		return false;
 	}
 	if (exists(to)) return false;
-	return rename(from, to) == 0;
+	return card2io_rename(from, to) == 0;
 }
 
 static void mkdir_for(const char *path)
@@ -515,7 +519,7 @@ static void mkdir_for(const char *path)
 	char d[GD_PATH], *s;
 
 	snprintf(d, sizeof d, "%s", path);
-	if ((s = strrchr(d, '/'))) { *s = '\0'; mkdir(d, 0755); }
+	if ((s = strrchr(d, '/'))) { *s = '\0'; card2io_mkdir(d, 0755); }
 }
 
 /* The "archive " line of the tag at `tag` naming `zip` (by its realpath, as
@@ -529,7 +533,7 @@ static void retag(const char *tag, const char *zip)
 	FILE *f;
 	int w;
 
-	if (!(f = fopen(tag, "rb"))) return;
+	if (!(f = card2io_fopen(tag, "rb"))) return;
 	n = fread(buf, 1, sizeof buf - 1, f);
 	fclose(f);
 	buf[n] = '\0';
@@ -540,13 +544,13 @@ static void retag(const char *tag, const char *zip)
 	w = snprintf(out, sizeof out, "%.*s%s%s", (int)(at - buf), buf, real, end);
 	if (w < 0 || (size_t)w >= sizeof out ||
 	    snprintf(tmp, sizeof tmp, "%s.zyperos-rn", tag) >= (int)sizeof tmp ||
-	    !(f = fopen(tmp, "wb")))
+	    !(f = card2io_fopen(tmp, "wb")))
 		return;
 	{
 		bool ok = fwrite(out, 1, (size_t)w, f) == (size_t)w;
 
 		ok = fclose(f) == 0 && ok;
-		if (!ok || rename(tmp, tag) != 0) unlink(tmp);
+		if (!ok || card2io_rename(tmp, tag) != 0) card2io_unlink(tmp);
 	}
 }
 

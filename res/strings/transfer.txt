@@ -15,6 +15,17 @@ de = ROMs
 ja = ROMs
 it = ROMs
 
+[transfer.root_card2]
+note = The second card in the page's sidebar, on a handheld with a second card slot: its whole tree as the card has it. The glossary's Second Card
+en = Second Card
+zh-Hans = 第二存储卡
+es = Segunda tarjeta
+pt-BR = Segundo cartão
+fr = Deuxième carte
+de = Zweite Karte
+ja = 2枚目のカード
+it = Seconda scheda
+
 [transfer.root_music]
 note = MP4's music folder in the page's sidebar
 en = Music
@@ -124,6 +135,17 @@ fr = le dossier d'une console reste en place pour que ZyperOS trouve ses jeux
 de = ein Konsolenordner bleibt, wo er ist, damit ZyperOS seine Spiele findet
 ja = システムのフォルダは、ZyperOS がゲームを見つけられるようにそのまま残ります
 it = la cartella di una console resta dov'è, così ZyperOS trova i suoi giochi
+
+[transfer.why_games]
+note = The second card's games folder (its roms/, or Roms/): never moved, renamed or deleted from the page, since ZyperOS reads the card's games by it. A clause, as transfer.why_console
+en = the card's games folder stays where it is, so ZyperOS can find its games
+zh-Hans = 存储卡的游戏文件夹会保留在原处，ZyperOS 才能找到其中的游戏
+es = la carpeta de juegos de la tarjeta se queda donde está para que ZyperOS encuentre sus juegos
+pt-BR = a pasta de jogos do cartão fica onde está para o ZyperOS achar os jogos
+fr = le dossier des jeux de la carte reste en place pour que ZyperOS trouve ses jeux
+de = der Spieleordner der Karte bleibt, wo er ist, damit ZyperOS seine Spiele findet
+ja = カードのゲームフォルダは、ZyperOS がゲームを見つけられるようにそのまま残ります
+it = la cartella dei giochi della scheda resta dov'è, così ZyperOS trova i suoi giochi
 
 [transfer.why_empty]
 note = A folder in BIOS, Saves or Save States, or one at the top of ROMs that is no console's

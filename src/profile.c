@@ -131,6 +131,8 @@ bool plat_player2(void)              { return active->player2; }
 bool plat_link_wifi(void)            { return active->link_wifi; }
 bool plat_link_cable(void)           { return active->link_cable; }
 bool plat_screen_colors_here(void)   { return active->screen_colors; }
+int plat_card_slots(void)            { return active->card_slots; }
+const char *plat_slot2_name(void)    { return active->slot2_name ? active->slot2_name : ""; }
 bool plat_night_here(void)           { return active->screen_colors; }
 
 /* The image's "has" line (/etc/zyperos/system, written by plastron at the

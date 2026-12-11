@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "stats_screen.h"
+#include "card2_shelf.h"
 #include "keyhints.h"
 
 #include "aout_route.h"
@@ -99,8 +100,13 @@ static const stats_line *line_at(app *a, int i, bool by_sys)
 
 		snprintf(bare, sizeof bare, "%.*s", len, file);
 		for (int k = 0; k < sys_kept(a); k++)  /* off the home too */
-			if (!strcmp(a->sys.systems[k].tag, tag)) {
-				folder = a->sys.systems[k].folder;
+			if (!strcmp(a->sys.systems[k].tag, tag) && !a->view[k].owner) {
+				const game_list *gl = sys_games(&a->view[k]);
+				int at = lib_find_entry(gl, NULL, 0, file);
+
+				/* by the folder it is in on its own card */
+				folder = at >= 0 ? game_folder(&a->sys.systems[k], &gl->items[at])
+				                 : a->sys.systems[k].folder;
 				break;
 			}
 		lib_display_title(db_lib(), folder, file, bare, l->label, sizeof l->label);

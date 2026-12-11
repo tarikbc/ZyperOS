@@ -28,6 +28,31 @@ int status_batt_fill(int pct)
 	return w < 4 ? 4 : w;
 }
 
+int status_cell_fill(int pct, int body)
+{
+	int w;
+
+	if (pct <= 0) return 0;
+	if (pct > 100) pct = 100;
+	w = ((body - 8) * pct + 50) / 100;
+	return w < 4 ? 4 : w;
+}
+
+/* The cell's body with the charge in it: the digits' advance and the air,
+ * never under the 40 of the mark without them */
+static int cell_body(const status_marks *m)
+{
+	int b = m->num.adv + STATUS_NUM_AIR;
+
+	return b < STATUS_BATT_W - 4 ? STATUS_BATT_W - 4 : b;
+}
+
+int status_batt_width(const status_marks *m)
+{
+	if (!m->num.a) return STATUS_BATT_W;
+	return cell_body(m) + 4 + (m->charging ? STATUS_BESIDE : 0);
+}
+
 int status_wifi_steps(int dbm)
 {
 	return dbm >= -60 ? 3 : dbm >= -70 ? 2 : 1;
@@ -74,7 +99,7 @@ typedef struct {
 	                          left), toward the left for d < 0 */
 	float w;               /* half the width of a ring, a line or an arc */
 	int   n;               /* SH_LINES, SH_POLY: points in p */
-	float p[12];
+	float p[18];
 } shape;
 
 /* The distances themselves are src/ds/sdf.h's, which the cover badges
@@ -180,7 +205,7 @@ typedef struct {
 	float mw;            /* and its width */
 } canvas;
 
-static void apply(canvas *cv, const shape *s, const ds_rgb *col, float grow)
+static void apply(canvas *cv, const shape *s, const ds_rgb *col, float grow, float k)
 {
 	float soft = 1.0f / cv->scale;   /* a pixel, in units */
 	int x0 = (int)floorf((cv->ox - 1 + STATUS_PAD) * cv->scale);
@@ -193,7 +218,7 @@ static void apply(canvas *cv, const shape *s, const ds_rgb *col, float grow)
 		for (x = x0; x < x1; x++) {
 			float ux = (x + 0.5f) / cv->scale - STATUS_PAD - cv->ox;
 			float uy = (y + 0.5f) / cv->scale - STATUS_PAD;
-			float cov = clampf(0.5f - (sd(s, ux, uy) - grow) / soft, 0, 1);
+			float cov = clampf(0.5f - (sd(s, ux, uy) - grow) / soft, 0, 1) * k;
 			float *o = cv->f + ((size_t)y * cv->w + x) * 4;
 			int k;
 
@@ -209,8 +234,40 @@ static void apply(canvas *cv, const shape *s, const ds_rgb *col, float grow)
 		}
 }
 
-static void paint(canvas *cv, const shape *s, ds_rgb col) { apply(cv, s, &col, 0); }
-static void cut(canvas *cv, const shape *s, float grow) { apply(cv, s, NULL, grow); }
+static void paint(canvas *cv, const shape *s, ds_rgb col) { apply(cv, s, &col, 0, 1.0f); }
+static void cut(canvas *cv, const shape *s, float grow) { apply(cv, s, NULL, grow, 1.0f); }
+
+/* `col` over the pixel at `o` with coverage `cov` */
+static void over(float *o, ds_rgb col, float cov)
+{
+	if (cov <= 0) return;
+	o[0] = col.r / 255.0f * cov + o[0] * (1 - cov);
+	o[1] = col.g / 255.0f * cov + o[1] * (1 - cov);
+	o[2] = col.b / 255.0f * cov + o[2] * (1 - cov);
+	o[3] = cov + o[3] * (1 - cov);
+}
+
+/* `s` drawn `k` times its size from its own (0, 0), then moved by (dx, dy):
+ * a box, a ring, lines or a polygon */
+static shape scaled(shape s, float k, float dx, float dy)
+{
+	int i;
+
+	if (s.kind == SH_LINES || s.kind == SH_POLY) {
+		for (i = 0; i < s.n; i++) {
+			s.p[i * 2] = s.p[i * 2] * k + dx;
+			s.p[i * 2 + 1] = s.p[i * 2 + 1] * k + dy;
+		}
+	} else {
+		s.a = s.a * k + dx;
+		s.b = s.b * k + dy;
+		s.c = s.c * k + dx;
+		s.d = s.d * k + dy;
+		s.r *= k;
+	}
+	s.w *= k;
+	return s;
+}
 
 /* The fan: a wedge and two arcs about (18, 24), the bottom middle of its 36. */
 static void wifi_mark(canvas *cv, int steps, const ds_theme *th)
@@ -244,10 +301,113 @@ static void bt_mark(canvas *cv, const ds_theme *th)
 	paint(cv, &rune, th->text_soft);
 }
 
+/* The bolt and the plug at the battery's own size, in the 44's units: the
+ * bolt a polygon, the plug two prongs, its body and its cord */
+static const shape BOLT = { .kind = SH_POLY, .n = 6,
+                            .p = { 23, 0.5f, 12, 14, 19, 14, 16, 23.5f, 28.5f, 9.5f, 21.5f, 9.5f } };
+#define PLUG_PARTS 4
+static const shape PLUG[PLUG_PARTS] = {
+	{ .kind = SH_LINES, .n = 2, .p = { 16.5f, 2.5f, 16.5f, 9 }, .w = 1.25f },
+	{ .kind = SH_LINES, .n = 2, .p = { 22.5f, 2.5f, 22.5f, 9 }, .w = 1.25f },
+	{ .kind = SH_BOX, .a = 13, .b = 8, .c = 26, .d = 15.5f, .r = 2.5f },
+	{ .kind = SH_LINES, .n = 2, .p = { 19.5f, 15, 19.5f, 21.5f }, .w = 1.25f },
+};
+
+/* The digits' coverage at (x, y) units in the cell, their mask's left at
+ * `left`: the mask read between its texels, none outside it */
+static float digits_at(const status_digits *d, int left, float x, float y)
+{
+	float u = x - (float)left - 0.5f, v = y - (float)d->y - 0.5f, fu, fv, c = 0;
+	int i, j, di, dj;
+
+	if (u <= -1 || v <= -1 || u >= d->w || v >= d->h) return 0;
+	i = (int)floorf(u);
+	j = (int)floorf(v);
+	fu = u - (float)i;
+	fv = v - (float)j;
+	for (dj = 0; dj < 2; dj++)
+		for (di = 0; di < 2; di++) {
+			int x0 = i + di, y0 = j + dj;
+			float k = (di ? fu : 1 - fu) * (dj ? fv : 1 - fv);
+
+			if (k > 0 && x0 >= 0 && y0 >= 0 && x0 < d->w && y0 < d->h)
+				c += k * (float)d->a[(size_t)y0 * d->w + x0] / 255.0f;
+		}
+	return c;
+}
+
+/* The bolt beside the cell, its room STATUS_BESIDE wide from `x0`: 0.8 of
+ * the mark's bolt, 13.2 by 18.4, on the row's middle, at the right end of
+ * its room, in **accent-ink**; held at the charge limit, the plug as tall,
+ * from the same left, in **text** */
+static void beside_mark(canvas *cv, float x0, bool held, const ds_theme *th)
+{
+	const float bx = x0 + (float)STATUS_BESIDE - 16.5f * 0.8f;
+	int i;
+
+	if (held) {
+		const float k = 18.4f / 19;
+
+		for (i = 0; i < PLUG_PARTS; i++) {
+			shape s = scaled(PLUG[i], k, bx - 13 * k, 12 - 9.2f - 2.5f * k);
+
+			paint(cv, &s, th->text);
+		}
+	} else {
+		shape s = scaled(BOLT, 0.8f, bx - 12 * 0.8f, 12 - 9.2f - 0.5f * 0.8f);
+
+		paint(cv, &s, th->accent_ink);
+	}
+}
+
+/* The battery with its charge in it (MENU > Battery Icon > Percentage or
+ * Both, 2026-12-11): the outline and the tip round a body as wide as the
+ * digits and STATUS_NUM_AIR, at least 40; the fill 1 unit inside the outline,
+ * up to the body less 8 by 16, with the digits cut out of it, and past its
+ * end the digits in the outline's ink. On the cable the fill is in
+ * **accent-ink** and the bolt stands beside the body, 0.8 of the mark's own,
+ * in its room right of the tip; held at the charge limit, the plug there in
+ * **text**. Low, the outline, the fill and the digits in **warning**; at
+ * critical the fill blinks and the digits stay. */
+static void batt_cell(canvas *cv, const status_marks *m, const ds_theme *th)
+{
+	ds_rgb col = status_batt_level(m->batt, m->charging) ? th->warning : th->text_soft;
+	ds_rgb fcol = m->charging ? th->accent_ink : col;
+	const int body = cell_body(m), left = (body - m->num.adv) / 2;
+	shape ring = { .kind = SH_RING, .a = 1.5f, .b = 1.5f, .c = (float)body - 1.5f, .d = 22.5f,
+	               .r = 6.5f, .w = 1.5f };
+	shape tip = box((float)body + 1, 8, (float)body + 4, 16, 1.5f);
+	int fw = m->blink_off ? 0 : status_cell_fill(m->batt, body);
+	shape fill = box(4, 4, 4 + (float)fw, 20, 4);
+	float soft = 1.0f / cv->scale;
+	int x0 = (int)floorf((cv->ox - 1 + STATUS_PAD) * cv->scale);
+	int x1 = (int)ceilf((cv->ox + body + 1 + STATUS_PAD) * cv->scale);
+	int x, y;
+
+	paint(cv, &ring, col);
+	paint(cv, &tip, col);
+	if (x0 < 0) x0 = 0;
+	if (x1 > cv->w) x1 = cv->w;
+	/* The fill less the digits, and the digits less the fill: each pixel's
+	 * share of the one is what the other leaves it */
+	for (y = 0; y < cv->h; y++)
+		for (x = x0; x < x1; x++) {
+			float ux = (x + 0.5f) / cv->scale - STATUS_PAD - cv->ox;
+			float uy = (y + 0.5f) / cv->scale - STATUS_PAD;
+			float f = fw ? clampf(0.5f - sd(&fill, ux, uy) / soft, 0, 1) : 0;
+			float a = clampf(digits_at(&m->num, left, ux, uy), 0, 1);
+			float *o = cv->f + ((size_t)y * cv->w + x) * 4;
+
+			over(o, fcol, f * (1 - a));
+			over(o, col, a * (1 - f));
+		}
+	if (m->charging && !m->beside_apart) beside_mark(cv, (float)(body + 4), m->held, th);
+}
+
 /* The battery in its 44: the body's outline on a 40 x 24, the tip, the fill,
  * and the bolt while it charges, or a plug while the charge limit holds it
  * (My pick in the charge limit lab, 2026-11-06): on the cable, not
- * charging. */
+ * charging. With its charge in it, batt_cell. */
 static void batt_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 {
 	ds_rgb col = status_batt_level(m->batt, m->charging) ? th->warning : th->text_soft;
@@ -256,6 +416,10 @@ static void batt_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 	shape tip = box(41, 8, 44, 16, 1.5f);
 	int fw = status_batt_fill(m->batt);
 
+	if (m->num.a) {
+		batt_cell(cv, m, th);
+		return;
+	}
 	paint(cv, &body, col);
 	paint(cv, &tip, col);
 	if (fw && !m->blink_off) {
@@ -266,22 +430,13 @@ static void batt_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 	}
 	if (m->charging && m->held) {
 		/* Two prongs, the body, the cord, in the outline's ink */
-		shape part[4] = {
-			{ .kind = SH_LINES, .n = 2, .p = { 16.5f, 2.5f, 16.5f, 9 }, .w = 1.25f },
-			{ .kind = SH_LINES, .n = 2, .p = { 22.5f, 2.5f, 22.5f, 9 }, .w = 1.25f },
-			box(13, 8, 26, 15.5f, 2.5f),
-			{ .kind = SH_LINES, .n = 2, .p = { 19.5f, 15, 19.5f, 21.5f }, .w = 1.25f },
-		};
 		int i;
 
-		for (i = 0; i < 4; i++) cut(cv, &part[i], 1.5f);
-		for (i = 0; i < 4; i++) paint(cv, &part[i], th->text);
+		for (i = 0; i < PLUG_PARTS; i++) cut(cv, &PLUG[i], 1.5f);
+		for (i = 0; i < PLUG_PARTS; i++) paint(cv, &PLUG[i], th->text);
 	} else if (m->charging) {
-		shape bolt = { .kind = SH_POLY, .n = 6,
-		               .p = { 23, 0.5f, 12, 14, 19, 14, 16, 23.5f, 28.5f, 9.5f, 21.5f, 9.5f } };
-
-		cut(cv, &bolt, 1.5f);
-		paint(cv, &bolt, th->accent_ink);
+		cut(cv, &BOLT, 1.5f);
+		paint(cv, &BOLT, th->accent_ink);
 	}
 }
 
@@ -373,6 +528,25 @@ static void muted_mark(canvas *cv, const ds_theme *th)
 	paint(cv, &b, th->text_soft);
 }
 
+/* The second card being read, in its 20: a microSD card, filled, its top
+ * right corner cut and a notch in its right side (src/ds/glyph.c's CARD,
+ * the lab's shape), in **text-soft** at its pulse's strength */
+float status_card2_alpha(int step)
+{
+	static const float K[STATUS_CARD2_STEPS] = { 1.0f, 0.68f, 0.35f, 0.68f };
+
+	return K[((step % STATUS_CARD2_STEPS) + STATUS_CARD2_STEPS) % STATUS_CARD2_STEPS];
+}
+
+static void card2_mark(canvas *cv, int step, const ds_theme *th)
+{
+	shape card = { .kind = SH_POLY, .n = 9, .p = {
+		3, 1.5f, 13.5f, 1.5f, 17.5f, 5.5f, 17.5f, 9.5f, 16, 11,
+		16, 13, 17.5f, 14.5f, 17.5f, 22.5f, 3, 22.5f } };
+
+	apply(cv, &card, &th->text_soft, 0, status_card2_alpha(step));
+}
+
 /* Online through a phone's USB tethering, in its 30 (My pick in the phone
  * tethering lab, 2026-11-30): two links of a chain, each half a circle of
  * radius 4.5 with arms 4 long toward the other, and a bar 10 long through
@@ -386,24 +560,6 @@ static void tether_mark(canvas *cv, const ds_theme *th)
 	paint(cv, &left, th->text_soft);
 	paint(cv, &right, th->text_soft);
 	paint(cv, &bar, th->text_soft);
-}
-
-/* The calculating mark, three dots in the number's place (Time Left, before
- * it has a time): each 6 across, 10.5 apart, on the row's middle, filling in
- * turn, `step` of them in **text-soft** and the rest in **track**, as the
- * fan's lit and unlit parts. They end at the room's right edge, where the
- * number's digits would. */
-static void calc_mark(canvas *cv, int step, const ds_theme *th)
-{
-	float right = cv->mw, y = STATUS_ROW / 2.0f;
-	int i;
-
-	for (i = 0; i < 3; i++) {
-		float x = right - 3.0f - 10.5f * (float)(2 - i);
-		shape dot = { .kind = SH_LINES, .n = 2, .p = { x, y, x, y }, .w = 3.0f };
-
-		paint(cv, &dot, i < step ? th->text_soft : th->track);
-	}
 }
 
 /* A plug waiting in its 24: a USB plug pointing up, its metal end two
@@ -433,7 +589,7 @@ static void usb_mark(canvas *cv, const ds_theme *th)
 #define W_MUTED  26
 #define W_WIFI 36
 #define W_TETHER 30
-#define W_BATT STATUS_BATT_W
+#define W_CARD2 20
 
 static int wifi_of(const status_marks *m)
 {
@@ -453,7 +609,8 @@ int status_marks_width(const status_marks *m)
 	if (wifi_of(m) != STATUS_WIFI_NONE) { w += W_WIFI; n++; }
 	if (m->tether) { w += W_TETHER; n++; }
 	if (m->muted) { w += W_MUTED; n++; }
-	if (m->batt >= 0) { w += W_BATT; n++; }
+	if (m->card2) { w += W_CARD2; n++; }
+	if (m->batt >= 0) { w += status_batt_width(m); n++; }
 	if (m->batt >= 0 && m->pct_w > 0) w += m->pct_w + STATUS_PCT_GAP;
 	return n ? w + (n - 1) * STATUS_GAP : 0;
 }
@@ -478,8 +635,8 @@ void status_marks_render(uint32_t *px, int w, int h, int stride, float scale,
 	th = theme_at(theme);
 
 	/* Left to right: a plug waiting, File Transfer, the rune, headphones,
-	 * the fan, the phone's link, the mute switch down, the battery, at the
-	 * row's right end */
+	 * the fan, the phone's link, the mute switch down, the second card being
+	 * read, the battery, at the row's right end */
 	if (m->usb) {
 		cv.mw = W_USB;
 		usb_mark(&cv, th);
@@ -520,16 +677,52 @@ void status_marks_render(uint32_t *px, int w, int h, int stride, float scale,
 		muted_mark(&cv, th);
 		cv.ox += W_MUTED + STATUS_GAP;
 	}
+	if (m->card2) {
+		cv.mw = W_CARD2;
+		card2_mark(&cv, m->card2_step, th);
+		cv.ox += W_CARD2 + STATUS_GAP;
+	}
 	if (m->batt >= 0) {
-		if (m->calc && m->pct_w > 0) {
-			cv.mw = m->pct_w;
-			calc_mark(&cv, m->calc_step, th);
-		}
-		if (m->pct_w > 0) cv.ox += m->pct_w + STATUS_PCT_GAP;   /* the number's room */
-		cv.mw = W_BATT;
+		if (m->pct_w > 0) cv.ox += m->pct_w + STATUS_PCT_GAP;   /* the time's room */
+		cv.mw = status_batt_width(m);
 		batt_mark(&cv, m, th);
 	}
 
+	for (y = 0; y < h; y++)
+		for (x = 0; x < w; x++) {
+			const float *o = cv.f + ((size_t)y * w + x) * 4;
+			float k = o[3] > 0 ? 1 / o[3] : 0;
+			uint32_t r = (uint32_t)(clampf(o[0] * k, 0, 1) * 255 + 0.5f);
+			uint32_t g = (uint32_t)(clampf(o[1] * k, 0, 1) * 255 + 0.5f);
+			uint32_t b = (uint32_t)(clampf(o[2] * k, 0, 1) * 255 + 0.5f);
+			uint32_t a = (uint32_t)(clampf(o[3], 0, 1) * 255 + 0.5f);
+
+			px[(size_t)y * stride + x] = a << 24 | r << 16 | g << 8 | b;
+		}
+	free(cv.f);
+}
+
+/* ---- the bolt beside the cell, apart ------------------------------------------- */
+
+void status_beside_size(float scale, int *w, int *h)
+{
+	*w = (int)ceilf((STATUS_BESIDE + STATUS_PAD * 2) * scale);
+	*h = (int)ceilf((STATUS_ROW + STATUS_PAD * 2) * scale);
+}
+
+void status_beside_render(uint32_t *px, int w, int h, int stride, float scale,
+                          int theme, bool held)
+{
+	canvas cv = { NULL, w, h, scale, 0, STATUS_BESIDE };
+	const ds_theme *th;
+	int x, y;
+
+	if (w <= 0 || h <= 0) return;
+	for (y = 0; y < h; y++) memset(px + (size_t)y * stride, 0, (size_t)w * sizeof *px);
+	if (!(cv.f = calloc((size_t)w * h * 4, sizeof *cv.f))) return;
+	if (theme < 0 || theme >= DS_THEMES) theme = DS_LIGHT;
+	th = theme_at(theme);
+	beside_mark(&cv, 0, held, th);
 	for (y = 0; y < h; y++)
 		for (x = 0; x < w; x++) {
 			const float *o = cv.f + ((size_t)y * w + x) * 4;

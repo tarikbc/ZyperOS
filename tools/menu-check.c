@@ -882,7 +882,7 @@ static void zyperos_menu_online(void)
 	ck(PM_TOUR == PM_DEVTOOLS - 1 && sys_menu_tab_of(PM_TOUR) == PT_ABOUT,
 	   "and sits in About, the last tab, over Developer Tools");
 
-	/* Developer Tools (src/devtools.h, DESIGN.md 11.77): About's last row,
+	/* Developer Tools (src/devtools.h, DESIGN.md 11.80): About's last row,
 	 * there only while Developer Mode is on, its name in English as its
 	 * pages are; A opens it. Built with Developer Mode on, as every row
 	 * here is (no_devtools false) */
@@ -2140,8 +2140,8 @@ static void what_scrolls(void)
  * of the card's has none, and the rows below are such an entry's until
  * info_file_rows. */
 /* Every row of a scraped game but Rename, Buttons, Add to Collection, Core,
- * File and Discs: GI_MAX less those six */
-#define INFO_FULL (GI_MAX - 6)
+ * File, Discs and Card: GI_MAX less those seven */
+#define INFO_FULL (GI_MAX - 7)
 
 static void info_rows(void)
 {
@@ -2290,12 +2290,25 @@ static void info_rows(void)
 		snprintf(rg.genre, sizeof rg.genre, "Platform");
 		snprintf(rg.file, sizeof rg.file, "Final Fantasy VII (USA)/Final Fantasy VII (USA) (Disc 1)");
 		snprintf(rg.discs, sizeof rg.discs, "3");
+		menu_glyph_value(30, "Second Card (out)", rg.card, sizeof rg.card);
 		rn = gi_rows(rr, &rg, true);
 		printf("game info, a game that can be renamed:\n");
 		ck(rn == GI_MAX, "every row at once fits GI_MAX");
 		for (j = 0; j < rn && strcmp(rr[j].label, "Rename"); j++) {}
 		ck(j == rn - 2 && rr[j].live && !rr[j].value, "Rename, live, just above Delete Game");
 		ck(!strcmp(rr[rn - 1].label, "Delete Game"), "and Delete Game still last");
+		/* Which card it is on (a handheld with two slots, DESIGN.md "A
+		 * second card"): a fact after the file and its discs, the card's
+		 * mark before its name, never a stop */
+		for (j = 0; j < rn && strcmp(rr[j].label, "Card"); j++) {}
+		ck(j < rn && j > 1 && !strcmp(rr[j - 1].label, "Discs") && !strcmp(rr[j - 2].label, "File") &&
+		   !rr[j].live && menu_glyph_is(rr[j].value) && menu_glyph_of(rr[j].value) == 30 &&
+		   !strcmp(menu_glyph_words(rr[j].value), "Second Card (out)"),
+		   "the Card row after File and Discs, a fact, its mark and its name");
+		rg.card[0] = '\0';
+		rn = gi_rows(rr, &rg, true);
+		for (j = 0; j < rn && strcmp(rr[j].label, "Card"); j++) {}
+		ck(rn == GI_MAX - 1 && j == rn, "no Card row where it has no card to say");
 		for (j = 0; j < rn && strcmp(rr[j].label, "Favorite"); j++) {}
 		ck(j + 1 < rn && !strcmp(rr[j + 1].label, "Add to Collection") && rr[j + 1].live &&
 		   !strcmp(val(&rr[j + 1]), "In 2"), "Add to Collection right after Favorite, live, its count");
@@ -3179,7 +3192,7 @@ static void ctl_tab(void)
 	ct_pick(&m, RM_A, (rm_choice){ RT_L2, 0 });
 	ck(m.cur.b[RM_L2].to == RT_L2 && m.cur.b[RM_R2].to == RT_R2,
 	   "a swap never lands on them: A given L2 leaves L2 giving its own");
-	nch = ctl_remap_choices("NDS", "nds", "", ch, 32);
+	nch = ctl_remap_choices("NDS", "nds", NULL, "", ch, 32);
 	for (i = 0; i < nch && ch[i].to != RT_L2 && ch[i].to != RT_R2; i++) ;
 	ck(i == nch, "and neither is a choice");
 
@@ -3279,7 +3292,7 @@ static void ctl_tab(void)
 
 	/* The steps, round the choices, and Nothing */
 	ct_ps1(&m);
-	nch = ctl_remap_choices("PS1", "chd", "", ch, 32);
+	nch = ctl_remap_choices("PS1", "chd", NULL, "", ch, 32);
 	ck(nch == 15, "the PlayStation's choices: four faces, six more, four turbos, Nothing");
 	ck(ct_next(&m, ch, nch, RM_A, +1).to == RT_B && ct_next(&m, ch, nch, RM_A, -1).to == RM_NONE,
 	   "Right on A is cross, Left goes round to Nothing");
@@ -3306,7 +3319,7 @@ static void ctl_tab(void)
 		nes.tag = "NES"; nes.ext = "nes"; nes.map = "";
 		ct_table(&nes.def, "x:a~3,y:b~3");
 		nes.cur = nes.base = nes.def;
-		nn = ctl_remap_choices("NES", "nes", "", nc, 32);
+		nn = ctl_remap_choices("NES", "nes", NULL, "", nc, 32);
 		ck(ct_says_nothing(&nes, nes.cur.b[RM_L1]) && ct_choice_at(&nes, nc, nn, nes.cur.b[RM_L1]) == nn - 1,
 		   "an NES game's L1 gives nothing: it reads Nothing");
 		ck(ct_taken(&nes, RM_L1, (rm_choice){ RM_NONE, 0 }).to == RT_L1,
@@ -3327,7 +3340,7 @@ static void ctl_tab(void)
 
 		ct_ps1(&m);
 		rm_set(&m.cur, &m.base, RM_Y, (rm_choice){ RT_B, 0 });
-		nch = ctl_remap_choices("PS1", "chd", "", ch, 32);
+		nch = ctl_remap_choices("PS1", "chd", NULL, "", ch, 32);
 		n = ct_pick_rows(&m, RM_Y, ch, nch, rows, &pb, &sel);
 		ck(n == nch && !strcmp(pb.head, "Y: PlayStation"), "the choices of Y, under \"Y: PlayStation\"");
 		ck(sel == 1 && rows[1].value == MENU_TICK && !strcmp(lbl(&rows[1]), PAD_CROSS),

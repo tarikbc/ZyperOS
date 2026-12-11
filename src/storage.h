@@ -33,11 +33,14 @@
  * game's. gd_plan_make is not reentrant: nothing may call it while the walk
  * runs (st_stop first). */
 
+#include "config.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 
 #define ST_MAX_SYS     64
 #define ST_FOLDER      96
+#define ST2_UNREAD     24             /* the second card's unread folders' names kept */
 #define ST_RACY_S      2
 #define ST_UNEXPLAINED (64ull * 1000 * 1000)
 /* A recommendation is shown when it gives back at least this */
@@ -67,6 +70,11 @@ typedef struct {
 	 * its top and in each folder of games (src/dscache.h): within games */
 	unsigned long long ds_copies;
 	int games_sized;                 /* its games with a size */
+	/* On the second card (st2_*): `folder` is where it is under the card
+	 * ("roms/psx"), `system` the system card's folder of its system (its
+	 * name and its sprite), and `count` its games, by the library's rule */
+	char system[ST_FOLDER];
+	int count;
 } st_sys;
 
 typedef struct {
@@ -81,6 +89,16 @@ typedef struct {
 	unsigned long long cat[STC_COUNT];
 	unsigned long long unused_art, old_states, ds_copies;
 	int unused_covers, unused_snaps, old_state_games;
+	/* The second card's Games on Both Cards: its copies of the games the
+	 * system card has too, their bytes and how many */
+	unsigned long long both;
+	int both_games;
+	/* The second card's folders that cannot be read (its filesystem
+	 * damaged: the kernel answers EIO), as card2lib's listing found them
+	 * (src/card2lib.h): the games root's own name, or a system's folder's
+	 * under it ("gba"). How many in all, and the first ST2_UNREAD names. */
+	int unread_n;
+	char unread[ST2_UNREAD][ST_FOLDER];
 	bool measured;                   /* from a finished walk, now or cached */
 	bool walking;                    /* a walk is under way */
 	unsigned gen;                    /* moves with every change */
@@ -242,6 +260,63 @@ unsigned long long st_nominal(unsigned long long total);
 /* How many folders the last refresh listed: the check's proof that a
  * folder whose time did not move is not read again */
 int st_listed(void);
+
+/* ---- the second card ---------------------------------------------------------
+ *
+ * On a handheld with a second card slot (src/card2.h), MENU > Storage has a
+ * tab for each card (DESIGN.md 11.32). The second card is measured as the
+ * system card is - the same walk with the same rules, on a thread of its own
+ * at the lowest priority, only while its tab is open - with a memory and a
+ * cache of its own: ZYPEROS_SHARED/storage-<serial>.cache, by its
+ * filesystem's serial, so a card put back finds its own numbers and never
+ * another card's. Its systems are where the library reads them
+ * (src/card2lib.h's listing: roms/, Roms/ or the card's top, a system's
+ * own folder or its EmulationStation names), whether or not its games are
+ * in the library. Its parts: its games, their art (.media beside them), its
+ * Music, Videos and Audiobooks when it has them, and Other, everything else
+ * used on it (its other partitions too). Saves and states are the system
+ * card's, always. */
+
+typedef struct {
+	const char *card;     /* where it is mounted: card2_mount_path() */
+	const char *serial;   /* its filesystem's serial, which names its cache */
+	const char *shared;   /* the system card's .userdata/shared: the cache */
+	const char *sys_card; /* the system card: its Saves/, held out of a delete */
+	const char *sys_roms; /* the system card's Roms/: which games it has too */
+	bool own_fs;
+} st2_paths;
+
+/* The cache's file name for a serial, "storage-1A2B-3C4D.cache": its
+ * letters, digits and dashes alone; false for a serial with none */
+bool st2_cache_name(const char *serial, char *out, size_t n);
+
+/* As st_refresh, st_stop, st_snapshot, st_reset and st_measure_now, for
+ * the second card: `cfg` is the systems the library knows (copied), each
+ * with the folder its shelf reads on the system card (shelf_folders_apply).
+ * One card is walked at a time: a refresh of one stops the other's walk,
+ * which keeps what it finished, as the plans a walk makes are not
+ * reentrant (gd_plan_make). */
+void st2_refresh(const st2_paths *p, const systems_cfg *cfg);
+void st2_stop(void);
+void st2_snapshot(st_card *out);
+void st2_reset(void);
+void st2_measure_now(const st2_paths *p, const systems_cfg *cfg, bool use_cache);
+/* How many folders the second card's last refresh listed (st_listed's) */
+int st2_listed(void);
+/* How many of the second card's walks have ended, counted from the
+ * launcher's start (a walk asked to stop is not counted): what the second
+ * card's tab waits for after a repair, to say what is left unread. Its
+ * snapshot (st2_snapshot) is that walk's when this moves. */
+unsigned st2_walks(void);
+
+/* Games on Both Cards: the second card's copy of each game the system card
+ * has too, read again from both cards at this moment, deleted as Delete
+ * Game deletes a game (src/gamedel.h's plan, so a disc set's tracks and its
+ * art beside it go with it, and a file another game on the second card
+ * shares stays) but ONLY what is on the second card: never the system
+ * card's copy, never a save or a state. With the walks stopped. The bytes
+ * given back, and how many games' copies went. */
+unsigned long long st2_delete_both(const st2_paths *p, const systems_cfg *cfg, int *games);
 
 /* A media suffix of a cover or a video snap, or of what a fetch stopped
  * halfway left (src/gamedel.c's list): its length in `name`, 0 for none.

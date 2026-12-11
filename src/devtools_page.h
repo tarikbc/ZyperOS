@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_DEVTOOLS_PAGE_H
 #define ZYPEROS_DEVTOOLS_PAGE_H
 
-/* A Developer Tools page (src/devtools.h, DESIGN.md 11.77), as the shell
+/* A Developer Tools page (src/devtools.h, DESIGN.md 11.80), as the shell
  * (src/devtools_screen.c) runs it: what each page's own file gives it, and
  * the parts every page draws with. A page is a file of its own,
  * src/devtools_<id>.c, its ops in the shell's table by its dt_page; the

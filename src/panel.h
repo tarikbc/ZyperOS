@@ -129,7 +129,7 @@ typedef struct {
 	 * screen allows on every tab, so it does not change size as they go.
 	 * Its own count and names, so the in-game menu has a row of its own.
 	 * NULL for every other menu. */
-	const struct menu_tabs *tabs;
+	const struct ds_tabs *tabs;
 	/* Where the cursor is, written on every pass, for a screen that keeps
 	 * it when the menu closes (MENU, by tab); NULL for none */
 	int     *sel_out;
@@ -579,6 +579,7 @@ int shelf_move(app *a, sysview *v);
 /* ---- what src/saver_screen.c calls of the launcher's; each is described where it
  * is defined ---- */
 typedef struct {
+	char roms[LIB_PATH];             /* the games root the folder is in */
 	char folder[CFG_STR];
 	time_t mtime;
 	unsigned looked;
@@ -641,12 +642,15 @@ extern int g_shot_saver;
 extern float g_shot_saver_alpha;
 extern const char *g_shot_saver_pic;
 int snap_name_cmp(const void *x, const void *y);
-const snap_names *snap_names_for(const char *folder);
+const snap_names *snap_names_for(const char *roms, const char *folder, const char *sys_folder);
 
 /* ---- what src/launch_screen.c calls of the launcher's; each is described where it
  * is defined ---- */
 #define HEAT_HEAD T(S_HEAT_HEAD)
 #define HEAT_BODY T(S_HEAT_SLOWING)
+/* "Battery almost empty" over a port (DESIGN.md 11.78) */
+#define BATTSAVE_HEAD T(S_BATTSAVE_HEAD)
+#define BATTSAVE_BODY T(S_BATTSAVE_BODY)
 extern unsigned t_back0;
 extern long g_sync_game;
 extern bool g_sync_flush;
@@ -670,8 +674,8 @@ bool two_screens(const system_cfg *s);
 void prime_home(app *a);
 void pause_preview_path(char *out, size_t n);
 void quick_bind(app *a, int s, const game_entry *g);
-void persist_dir_ensure(app *a, int s);
-bool has_box_art(const char *folder, const char *name);
+void persist_dir_ensure(app *a, int s, const game_entry *g);
+bool has_box_art(const char *roms, const char *folder, const char *name);
 void prime_window(app *a, int s);
 void chv_active_path(char *out, size_t n);
 void sync_begin(long game, const char *set_path);
@@ -686,19 +690,18 @@ bool xs_before_game(app *a);
  * is defined ---- */
 #define AUTO_OFF_COUNT ((int)(sizeof AUTO_OFF / sizeof AUTO_OFF[0]))
 #define CHARGE_LIMITS_COUNT ((int)(sizeof CHARGE_LIMITS / sizeof CHARGE_LIMITS[0]))
-/* MENU > Battery Icon: the corner's battery as the mark alone ("bars", the
- * default), with its charge written beside it ("percentage"), since
- * 2026-11-05, or with the time left written there ("time"), since
- * 2026-11-07. Read with the clock's setting; draw_topbar writes the text.
- * The time left is the estimate in src/battery_eta.h off the cable and the
- * time to full (or to the charge limit) on it, from the gauge's charge and
- * current at the first read. Where there is none yet but one is coming it
- * writes three dots filling in turn (2026-11-08, from a first try on the Pixel
- * 2 that kept the percentage for minutes); held at the charge limit, "On
- * hold"; full on the cable, "Charged"; and where none can come - a gauge
- * that cannot say its current on the cable - the percentage, so the corner
- * is never empty. */
-enum { BATT_BARS, BATT_PCT, BATT_TIME, BATT_MODES };
+/* MENU > Battery Icon: the corner's battery as the mark alone ("bars"),
+ * with its charge inside the mark ("percentage", the default on a new card
+ * since 2026-12-11; beside it from 2026-11-05 until then), with the time
+ * left written left of the mark ("time", since 2026-11-07), or the charge in
+ * the mark and the time left beside it ("both", 2026-12-11). Read with the
+ * clock's setting; draw_topbar and src/topbar.c draw them. The time left is
+ * the estimate in src/battery_eta.h off the cable and the time to full (or
+ * to the charge limit) on it, from the gauge's charge and current at the
+ * first read: "2h 15m"; held at the charge limit, "On hold"; full on the
+ * cable, "Charged"; and nothing while there is none yet or none can come, as
+ * the battery says the rest. */
+enum { BATT_BARS, BATT_PCT, BATT_TIME, BATT_BOTH, BATT_MODES };
 /* The system menu's context. It holds the app rather than a copy of what was
  * on screen when it opened, so `a->screen` and `a->sys_cursor` are read live
  * exactly as the hand-written loop read them. Neither can change while the

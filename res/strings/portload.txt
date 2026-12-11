@@ -53,6 +53,17 @@ de = Die erste Installation kann Stunden dauern. %s und START halten, um zurück
 ja = 初回はインストールに数時間かかる場合があります。%s と START を長押しで戻ります。
 it = La prima installazione può durare ore. Tieni %s e START per tornare.
 
+[portload.still_go_back_hold]
+note = As portload.still_go_back, where MENU is opened by holding a button (MENU Button: Hold SELECT): that button is held first, then START held with it. %s is the button as printed (SELECT); START never translated.
+en = A first start can install for hours. Hold %s, then START, to go back.
+zh-Hans = 首次安装可能需要数小时。先按住 %s，再按住 START 可返回。
+es = La primera instalación puede tardar horas. Mantén %s y luego START para volver.
+pt-BR = A primeira instalação pode levar horas. Segure %s e depois START para voltar.
+fr = La première installation peut durer des heures. Maintenez %s, puis START, pour revenir.
+de = Die erste Installation kann Stunden dauern. %s halten, dann START, um zurückzugehen.
+ja = 初回はインストールに数時間かかる場合があります。%s を長押しし、続けて START で戻ります。
+it = La prima installazione può durare ore. Tieni %s, poi START, per tornare.
+
 [portload.still]
 note = The first sentence of the line after a minute, in up to two lines of its own when the two do not fit one: the port may still be starting, and its first start can install or patch it for hours (PortMaster's installer, under this screen), so the wait is not a hang. Short: about 46 Latin letters at most.
 en = A first start can install for hours.
@@ -74,6 +85,17 @@ fr = Maintenez %s et START pour revenir.
 de = %s und START halten, um zurückzugehen.
 ja = %s と START を長押しで戻ります。
 it = Tieni %s e START per tornare.
+
+[portload.go_back_hold]
+note = As portload.go_back, where MENU is opened by holding a button (MENU Button: Hold SELECT): that button held first, then START held with it. %s is the button as printed (SELECT); START never translated.
+en = Hold %s, then START, to go back.
+zh-Hans = 先按住 %s，再按住 START 可返回。
+es = Mantén %s y luego START para volver.
+pt-BR = Segure %s e depois START para voltar.
+fr = Maintenez %s, puis START, pour revenir.
+de = %s halten, dann START: zurück.
+ja = %s を長押しし、続けて START で戻ります。
+it = Tieni %s, poi START, per tornare.
 
 [portload.keep_waiting]
 note = The first row of the in-game menu MENU opens over a port that is still starting (its loading screen behind): it closes the menu and lets the port go on starting. Where Continue is over a running game.

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Screen page (DESIGN.md 11.77): the panel's facts, the
+/* Developer Tools' Screen page (DESIGN.md 11.80): the panel's facts, the
  * backlight's steps, and test patterns on the whole screen. A shows the
  * pattern chosen; there Up/Down change it, Left/Right step the backlight
  * through its rungs, a line names both for a moment, and B leaves, the

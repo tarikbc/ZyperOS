@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' 3D Model page (DESIGN.md 11.77): the handheld the
+/* Developer Tools' 3D Model page (DESIGN.md 11.80): the handheld the
  * Controls tab and the tutorial draw (src/tourdevice.h, from this
  * handheld's model, src/device/td_model.h), turned by Left/Right, tilted by
  * Up/Down, larger and smaller by L2/R2 where the handheld has them and by

@@ -112,12 +112,13 @@ const td_model td_model_r36splus = {
 	.top = { 10.0f, 2.1f, 0.0f },
 	.back = { 160.0f, 1.95f, 20.0f },
 	.tab = { 10.0f, 1.85f, 0.0f },
-	/* The R36S's boxes: every vertex of every pose and turn, a halo's faint
-	 * edge too, as --handheld-box measures it under --device r36splus
-	 * (src/tourdevice.c, td_box_holds), with a unit or more to spare: the
-	 * tutorial's reaches x 9.7 to 236.7 and y 7.0 to 326.8 of its box, the
-	 * Controls tab's x 10.5 to 212.5 and y 5.1 to 289.8 */
-	.keep_tour = { 10, 95, 256, 334 },
-	.keep_tab = { 111, 148, 224, 294 },
+	/* Every vertex of every pose and turn, a halo's faint edge too, as
+	 * --handheld-box measures it under --device r36splus (src/tourdevice.c,
+	 * td_box_holds), in the perspective every 3D handheld is drawn in, with
+	 * two units or more to spare: the tutorial's reaches x 9.4 to 238.2 and
+	 * y 2.5 to 345.3 of its box, the Controls tab's x 8.7 to 213.8 and y 9.8
+	 * to 296.6 */
+	.keep_tour = { 10, 88, 256, 348 },
+	.keep_tab = { 111, 148, 224, 299 },
 	.flat = &r36splus_flat,
 };

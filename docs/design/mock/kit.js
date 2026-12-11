@@ -218,7 +218,9 @@
    * end, and a glide over its first third. Web Audio's oscillators and ramps
    * are near that and not sample for sample; the sound lab plays the WAVs.
    * A "noise" tone is gensounds.py's own: the same xorshift32 noise from the
-   * same seed, through the same band-pass, made here as a buffer.
+   * same seed, through the same band-pass, made here as a buffer. A tone
+   * with a swell (its ms to the peak) rises to it and falls to silence at
+   * its end, as a breath does, here in two straight ramps.
    * Call from a press. */
   let ac = null;
   function noiseBuffer(t, i) {
@@ -245,8 +247,9 @@
       if (t.wave === "noise") o.buffer = noiseBuffer(t, i);
       else { o.type = t.wave; o.frequency.setValueAtTime(f0, at); }
       if (t.wave !== "noise" && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, at + len / 3);
-      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(t.peak, at + Math.min(.004, len / 4));
-      g.gain.exponentialRampToValueAtTime(.0001, at + len);
+      g.gain.setValueAtTime(0, at);
+      if (t.swell) { g.gain.linearRampToValueAtTime(t.peak, at + t.swell / 1000); g.gain.linearRampToValueAtTime(0, at + len); }
+      else { g.gain.linearRampToValueAtTime(t.peak, at + Math.min(.004, len / 4)); g.gain.exponentialRampToValueAtTime(.0001, at + len); }
       o.connect(g).connect(ac.destination); o.start(at); o.stop(at + len + .02);
     });
   }

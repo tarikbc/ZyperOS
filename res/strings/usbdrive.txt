@@ -23,6 +23,28 @@ de = Wirf ihn am Computer aus, um fertig zu werden.
 ja = 終わるときはパソコンで取り出してください。
 it = Espellilo sul computer per finire.
 
+[usbdrive.two_drives]
+note = Under the two tiles on a handheld with a second card slot, when the second card goes to the computer too, as a second drive. The first %s is the system card's drive as the computer names it (ZYPEROS), the second the second card's own name (its label, for example GAMES), or "the second card" (usbdrive.second_card) when it has none. Both stay names, in this order. Up to two balanced lines.
+en = The computer sees two drives: %s and %s.
+zh-Hans = 电脑上会显示两个磁盘：%s 和 %s。
+es = La computadora ve dos unidades: %s y %s.
+pt-BR = O computador vê duas unidades: %s e %s.
+fr = L'ordinateur voit deux disques : %s et %s.
+de = Der Computer sieht zwei Laufwerke: %s und %s.
+ja = パソコンに 2 つのドライブ：%s と %s。
+it = Il computer vede due unità: %s e %s.
+
+[usbdrive.second_card]
+note = The second card's drive named in running text when its card has no label of its own: the second %s of usbdrive.two_drives ("The computer sees two drives: ZYPEROS and the second card."). Lower case, as in a sentence; the glossary's Second Card.
+en = the second card
+zh-Hans = 第二存储卡
+es = la segunda tarjeta
+pt-BR = o segundo cartão
+fr = la deuxième carte
+de = die zweite Karte
+ja = 2枚目のカード
+it = la seconda scheda
+
 [usbdrive.finishing]
 note = The heading while the card is being freed for the computer, and again while it comes back after. Sentence case.
 en = One moment

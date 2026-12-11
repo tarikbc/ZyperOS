@@ -1950,6 +1950,10 @@ int ui_text_tabular(SDL_Renderer *r, TTF_Font *f, const char *s, int x, int y,
 	int w, cell, at, k;
 
 	if (!f || !s || !*s) return 0;
+	/* Whole, for a shot's log: its digits are textures of their own and its
+	 * words go to ui_text a run at a time, so "2h 15m" would be told only as
+	 * "h" and "m" (tools/i18n-shots.py could not see the corner's time) */
+	ui_fit_drawn(s);
 	w = ui_text_tabular_width(f, s);
 	cell = digit_cell(f);
 	k = digits_for(f);

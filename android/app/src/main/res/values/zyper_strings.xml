@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ZyperOS Installer's own words, in the desktop installer's terms ("write", never "flash") and the
+     firmware's (res/strings/GLOSSARY.md). Every language the firmware has: values-de, -es, -fr, -it,
+     -ja, -pt-rBR and -zh-rCN. -->
+<resources>
+    <!-- Home -->
+    <string name="zy_product">Installer</string>
+    <string name="zy_intro">Put ZyperOS on a microSD card from your phone. You need a USB card reader: the phone\'s own card slot can\'t be written.</string>
+    <string name="zy_credit">ZyperOS Installer for Android, by Jason3x. Built on EtchDroid.</string>
+
+    <!-- The steps -->
+    <string name="zy_step_handheld">Handheld</string>
+    <string name="zy_step_action">What to do</string>
+    <string name="zy_mode_erase">Erase and install</string>
+    <string name="zy_mode_erase_desc">The latest ZyperOS on a fresh card. Everything on the card is erased.</string>
+    <string name="zy_mode_update">Update card</string>
+    <string name="zy_mode_update_desc">The latest ZyperOS on this handheld\'s ZyperOS card. Your games, saves and settings stay.</string>
+    <string name="zy_mode_image">Image file</string>
+    <string name="zy_mode_image_desc">A ZyperOS image on this phone (.img or .img.xz). Everything on the card is erased.</string>
+
+    <!-- The R36S's board -->
+    <string name="zy_step_board">Board</string>
+    <string name="zy_board_hint">Which board is in your %1$s? Its name is printed on the board, under the back cover. It tells the card which screen to drive.</string>
+    <string name="zy_board_group_common">Most common</string>
+    <string name="zy_board_group_other">Other boards</string>
+    <string name="zy_board_group_clone">Clone boards</string>
+    <string name="zy_board_group_panel">By panel</string>
+    <string name="zy_board_clone_hint">A board with one RAM chip at the top left, beside the Rockchip chip, is a clone, even one printed R36S-V12 (a genuine V12 has two). The names are dArkOS\'s. None has run ZyperOS yet.</string>
+    <string name="zy_board_not_sure">Not sure</string>
+    <string name="zy_board_not_sure_desc">Writes nothing: the card drives panel %1$s, its own default.</string>
+    <string name="zy_board_panel">Panel %1$s</string>
+    <string name="zy_board_clone_tested">dArkOS runs on it. Not tried with ZyperOS yet.</string>
+    <string name="zy_board_clone_untested">Not tried with ZyperOS or dArkOS yet.</string>
+
+    <!-- The write -->
+    <string name="zy_closed_note">The %1$s needs GPU and Wi-Fi files that ZyperOS can\'t include. The installer gets them from where they are published, checks each one, and puts them on the card with ZyperOS.</string>
+    <string name="zy_btn_erase_write">Download, erase and write</string>
+    <string name="zy_btn_update">Download and update</string>
+    <string name="zy_btn_pick_image">Choose an image file</string>
+    <string name="zy_btn_write_again">Write it again</string>
+    <string name="zy_stage_download">Downloading ZyperOS</string>
+    <string name="zy_stage_check">Checking the download</string>
+    <string name="zy_stage_read">Reading the image</string>
+    <string name="zy_stage_closed">Getting the GPU and Wi-Fi files</string>
+    <string name="zy_stage_unpack">Getting the card\'s boot partition ready</string>
+    <string name="zy_prepared">Ready: %1$s, %2$d MB.</string>
+
+    <!-- What stops a write before it starts: each one writes nothing -->
+    <string name="zy_err_image">This image can\'t be read (%1$s). Nothing was written.</string>
+    <string name="zy_err_wrong_image">This image isn\'t ZyperOS for the %1$s. Nothing was written.</string>
+    <string name="zy_err_closed_list">The image\'s list of GPU and Wi-Fi files can\'t be used: %1$s. Nothing was written.</string>
+    <string name="zy_err_closed_get">A GPU or Wi-Fi file couldn\'t be downloaded: %1$s. Check the connection and try again. Nothing was written.</string>
+    <string name="zy_err_closed_wrong">A GPU or Wi-Fi file isn\'t the one the image needs: %1$s. Nothing was written.</string>
+    <string name="zy_err_no_room">The GPU and Wi-Fi files don\'t fit in the image\'s boot partition (%1$s). Nothing was written.</string>
+    <string name="zy_err_no_overlay">This image has nothing for that board (%1$s). Pick another board, or use a newer ZyperOS. Nothing was written.</string>
+    <string name="zy_err_older">This image is older than this handheld: it has no %1$s. Choose a newer ZyperOS. Nothing was written.</string>
+    <string name="zy_err_read_back">The image\'s boot partition didn\'t read back as written (%1$s). Nothing was written.</string>
+    <string name="zy_err_checksum">The download can\'t be checked: %1$s. Try again. Nothing was written.</string>
+    <string name="zy_err_no_image">The latest ZyperOS release has no image for the %1$s.</string>
+    <string name="zy_err_not_an_image">%1$s isn\'t a card image. Choose a .img or .img.xz file.</string>
+    <string name="zy_err_other">Something went wrong: %1$s. Nothing was written.</string>
+    <string name="zy_err_update_refused">Nothing was written. %1$s</string>
+    <string name="zy_err_flash_drive">This is a handheld\'s Flash Drive: only the ZYPEROS part of its card. To install or update, put the card in a card reader. Nothing was written.</string>
+    <string name="zy_err_busy">A card is being written. Wait for it to end, then try again.</string>
+
+    <!-- The check and the write -->
+    <string name="zy_update_title">Update card</string>
+    <string name="zy_update_warning">Only ZyperOS\'s own part of the card is written: its start, its boot partition and its system. Your games, saves and settings stay. The card is checked first, and nothing is written when it isn\'t this handheld\'s ZyperOS card.</string>
+    <string name="zy_progress_written">%1$s of %2$s written, %3$s/s</string>
+    <string name="zy_progress_checked">%1$s of %2$s checked, %3$s/s</string>
+    <string name="zy_safe_remove_title">The card is ready</string>
+    <string name="zy_safe_remove_held">It was written and read back. The app keeps the card reader, so the phone leaves the card alone: unplug it, and put the card in your handheld.</string>
+    <string name="zy_safe_remove_ok">OK</string>
+    <string name="zy_back_to_installer">Back to the installer</string>
+
+    <!-- About: the app's legal notices -->
+    <string name="zy_about_app">ZyperOS Installer for Android, by Jason3x.</string>
+    <string name="zy_about_copyright">ZyperOS: copyright © 2026 Tarik Caramanico. This app is built on EtchDroid: copyright © Davide Depau and the EtchDroid contributors.</string>
+    <string name="zy_about_license">This app is free software: you can share it and change it under the GNU General Public License, version 3. ZyperOS\'s additional terms in NOTICE apply to it, except to EtchDroid\'s code, which stays under the GNU GPL version 3 alone. It comes with no warranty, to the extent the law allows.</string>
+    <string name="zy_about_marks">ZyperOS, ZyperOS Installer, Zyper and the ZyperOS logo are trademarks (NOTICE, TRADEMARK.md).</string>
+    <string name="zy_about_libraries">It also uses libaums, XZ for Java, Android Jetpack and Compose, Material Components, Lottie and Kotlin, each under its own license, and the Lexend font, under the SIL Open Font License.</string>
+    <string name="zy_about_privacy">The app downloads ZyperOS and the handhelds\' GPU and Wi-Fi files, and sends nothing about you or your phone.</string>
+    <string name="zy_about_license_button">License</string>
+    <string name="zy_about_notices_button">Third-party notices</string>
+    <string name="zy_about_source_button">Source code</string>
+</resources>

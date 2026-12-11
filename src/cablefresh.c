@@ -4,6 +4,7 @@
 
 #include "hwput.h"
 #include "klog.h"
+#include "linkowner.h"
 #include "linksteps.h"
 
 #include <fcntl.h>
@@ -160,6 +161,7 @@ void cable_fresh(const cable_fresh_cfg *c)
 	char path[300], state[64] = "", carrier[8] = "";
 	bool configured, up;
 	static probe_arg probe;              /* the child's copy is its own */
+	static char req_path[320], req_text[64];
 	hwput_step steps[3];
 	hwput_job job;
 
@@ -174,11 +176,20 @@ void cable_fresh(const cable_fresh_cfg *c)
 	read_word(path, carrier, sizeof carrier);
 	configured = link_udc_configured(state);
 	up = carrier[0] == '1';
-	snprintf(path, sizeof path, "%s/soft_connect", c->udc);
-	steps[0] = (hwput_step){ "usb: soft_connect disconnect", path, "disconnect", 300 };
-	steps[1] = (hwput_step){ "usb: soft_connect connect", path, "connect", 0 };
-	steps[2] = (hwput_step){ "wire: the cable connection made fresh", NULL, NULL, 0 };
-	job = (hwput_job){ "soft_connect", NULL, NULL, steps, 3 };
+	if (c->owner) {
+		/* The owner makes the writes (linkowner.h): this asks it to, and
+		 * the gadget's pump says the end when the owner has (gadget.h) */
+		snprintf(req_path, sizeof req_path, "%s/" LINKOWNER_REQ, c->owner);
+		linkowner_request_text(req_text, sizeof req_text, "reconnect", c->plug, c->id);
+		steps[0] = (hwput_step){ "usb: a fresh link asked of the link's owner", req_path, req_text, 0, true };
+		job = (hwput_job){ "the fresh link's request", NULL, NULL, steps, 1 };
+	} else {
+		snprintf(path, sizeof path, "%s/soft_connect", c->udc);
+		steps[0] = (hwput_step){ "usb: soft_connect disconnect", path, "disconnect", 300, false };
+		steps[1] = (hwput_step){ "usb: soft_connect connect", path, "connect", 0, false };
+		steps[2] = (hwput_step){ "wire: the cable connection made fresh", NULL, NULL, 0, false };
+		job = (hwput_job){ "soft_connect", NULL, NULL, steps, 3 };
+	}
 	if (!link_fresh_ask(c->just_bound, c->state_tells, configured, up)) {
 		if (!link_wants_fresh(c->just_bound, c->state_tells, configured, up, false)) {
 			fprintf(stderr, "usb: the link was bound a moment ago: no fresh link\n");

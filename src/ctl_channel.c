@@ -2,6 +2,7 @@
 #include "ctl_channel.h"
 
 #include "app.h"
+#include "card2_shelf.h"
 #include "biosfile.h"
 #include "gamefile.h"
 #include "ctl.h"
@@ -151,7 +152,9 @@ static bool ctl_resolve(app *a, const ctl_cmd *c, bool rescan, ctl_target *t,
 		char rom[LIB_PATH * 2];
 		unsigned long long have;
 
-		snprintf(rom, sizeof rom, "%s/%s/%s", P_ROMS, s->folder, sys_games(&a->view[si])->items[gi].file);
+		const game_entry *ge = &sys_games(&a->view[si])->items[gi];
+
+		snprintf(rom, sizeof rom, "%s/%s/%s", game_roms_root(s, ge), game_folder(s, ge), ge->file);
 		switch (gamefile_check(rom, &have)) {
 		case GAMEFILE_EMPTY:
 			*code = "empty-game";

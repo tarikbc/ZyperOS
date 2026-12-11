@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Clocks page (DESIGN.md 11.77): the CPU's clock large,
+/* Developer Tools' Clocks page (DESIGN.md 11.80): the CPU's clock large,
  * the step it is on of every step it has and its governor, its last 15
  * seconds, then each other clock the kernel scales (every devfreq device:
  * the GPU's, the memory's), the same way, live twice a second. Read from

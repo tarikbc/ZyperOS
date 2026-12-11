@@ -179,6 +179,7 @@ hare.which_album
 hare.could_not_pick
 hare.not_key
 hare.logs_failed
+hare.card2_out  # the second card's place while it is out, on the File Transfer page, which draws it (check-portal, in every language); the launcher never does
 hare.cannot_write
 hare.bad_name
 hare.long_name
@@ -286,6 +287,7 @@ playtime.lost.other
 # portload: no shot draws it yet
 portload.starting_a_minute  # the start's line on one line, drawn only where it fits the column, which it does in no language; portload draws its two sentences
 portload.still_go_back  # the line after a minute on one line, which never fits the column; portload-later draws its two sentences
+portload.still_go_back_hold  # as portload.still_go_back, which never fits the column; portload-later-hold draws its two sentences
 
 # portmaster: no shot draws it yet
 portmaster.err_internal
@@ -449,6 +451,8 @@ transfer.why_outside
 transfer.why_root
 transfer.why_console
 transfer.why_empty
+transfer.root_card2  # the second card's place in the File Transfer page's sidebar, which draws it (check-portal, in every language); the launcher never does
+transfer.why_games  # a refusal the File Transfer page draws, as the other transfer.why_ are; the launcher never does
 
 # update: no shot draws it yet
 update.value_downloading
@@ -517,7 +521,6 @@ xfer.play_after_says
 xfer.finishing_the_file
 xfer.closed_for_game
 xfer.hotspot_stopped
-xfer.scanning
 xfer.key_removed
 xfer.err_memory
 xfer.err_could_not_say
@@ -569,3 +572,12 @@ downloads.n_games.one
 
 # lights: drawn only with every part on
 lights.all_on  # MENU > LED Lights reads All on only when every part is on (#443); a new card reads "5 on", and the host shots cannot set the device's /mnt/SDCARD side-lights file
+
+# A count with its unit, drawn inside a longer text or beside a number the shots
+# never reach. Until the shots' matcher stood a number for digits alone, any text
+# ending in the unit's last letter stood for these, so they read as drawn
+radl.n_achievements.one  # drawn under the set that arrived last during a download (src/radl_screen.c); the radl shots draw the count inside the line's own text
+radl.n_achievements.other  # as radl.n_achievements.one
+shelf.videos.one  # a video count of one, drawn in a shelf caption and in a media row's caption ("Nature Walks · 2 videos"), where the line is the caption's, never this string alone
+stats.mins_secs  # a play time under an hour with seconds left (src/stats.c): the shots' play times are whole minutes or hours
+storage.files.other  # a book folder's count in a media row's caption ("H. G. Wells · 12 files", storage-page-books), where the line is the caption's, never this string alone

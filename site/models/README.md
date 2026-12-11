@@ -40,7 +40,12 @@ The GLB combines the housing and controls into material primitives to reduce
 render calls. The Blender scene keeps each part separate. Its named `Screen`
 mesh has 4:3 UVs; `site/pixel2.js` supplies the screenshot texture at runtime.
 
-The preview uses an orthographic camera and a slow turntable rotation.
+The preview uses a perspective camera and a slow turntable rotation. The
+camera is 3.7 times the handheld's longest side from its middle, the same
+camera as the launcher's tutorial handheld, the poster, thumbnail and music
+renders, and the videos' handhelds (DESIGN.md 11.10, "One camera"). A turned
+handheld's near side is larger than its far side. The six review renders stay
+orthographic, to compare with the drawings.
 A full turn takes about 42 seconds after a gentle speed ramp. The first turn
 adds a small tilt over 1.4 seconds. Fixed studio lights and narrow reflection
 strips create a moving glint on the metal. The model does not orbit or bob.

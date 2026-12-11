@@ -5,6 +5,7 @@
  * can hold them to a card of small files with no network, no SDL. The
  * declarations are in src/mediafetch.h. */
 #include "mediafetch.h"
+#include "card2io.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -32,19 +33,19 @@ bool mf_before_path(const char *roms, const char *folder, const char *stem, char
 
 static bool copy_file(const char *from, const char *to)
 {
-	FILE *in = fopen(from, "rb"), *out;
+	FILE *in = card2io_fopen(from, "rb"), *out;
 	char buf[16384];
 	size_t n;
 	bool ok = true;
 
 	if (!in) return false;
-	if (!(out = fopen(to, "wb"))) { fclose(in); return false; }
+	if (!(out = card2io_fopen(to, "wb"))) { fclose(in); return false; }
 	while ((n = fread(buf, 1, sizeof buf, in)) > 0)
 		if (fwrite(buf, 1, n, out) != n) { ok = false; break; }
 	if (ferror(in)) ok = false;
 	fclose(in);
 	if (fclose(out) != 0) ok = false;
-	if (!ok) unlink(to);
+	if (!ok) card2io_unlink(to);
 	return ok;
 }
 
@@ -53,8 +54,8 @@ static void media_dirs(const char *roms, const char *folder)
 {
 	char p[MF_FILE_PATH];
 
-	if (snprintf(p, sizeof p, "%s/%s/.media", roms, folder) < (int)sizeof p) mkdir(p, 0777);
-	if (snprintf(p, sizeof p, "%s/%s/.media/.before", roms, folder) < (int)sizeof p) mkdir(p, 0777);
+	if (snprintf(p, sizeof p, "%s/%s/.media", roms, folder) < (int)sizeof p) card2io_mkdir(p, 0777);
+	if (snprintf(p, sizeof p, "%s/%s/.media/.before", roms, folder) < (int)sizeof p) card2io_mkdir(p, 0777);
 }
 
 /* THE PICTURE IS COPIED IN BESIDE THE COVER, THEN RENAMED OVER IT, as a
@@ -75,11 +76,11 @@ bool mf_file_use(const char *roms, const char *folder, const char *stem, const c
 		return false;
 	media_dirs(roms, folder);
 	if (!copy_file(from, pick)) return false;
-	had = stat(dest, &st) == 0 && S_ISREG(st.st_mode);
-	if (had && rename(dest, before) != 0) { unlink(pick); return false; }
-	if (rename(pick, dest) != 0) {
-		if (had) rename(before, dest);
-		unlink(pick);
+	had = card2io_stat(dest, &st) == 0 && S_ISREG(st.st_mode);
+	if (had && card2io_rename(dest, before) != 0) { card2io_unlink(pick); return false; }
+	if (card2io_rename(pick, dest) != 0) {
+		if (had) card2io_rename(before, dest);
+		card2io_unlink(pick);
 		return false;
 	}
 	/* The records go as the files went: the shelf's to Before's */
@@ -97,12 +98,12 @@ bool mf_file_put_back(const char *roms, const char *folder, const char *stem)
 	    !mf_before_path(roms, folder, stem, before, sizeof before) ||
 	    !mf_media_path(roms, folder, stem, ".png.swap", swap, sizeof swap))
 		return false;
-	if (stat(before, &st) != 0) return false;
-	if (stat(dest, &st) == 0) {
-		if (rename(dest, swap) != 0) return false;
-		if (rename(before, dest) != 0) { rename(swap, dest); return false; }
-		rename(swap, before);
-	} else if (rename(before, dest) != 0) {
+	if (card2io_stat(before, &st) != 0) return false;
+	if (card2io_stat(dest, &st) == 0) {
+		if (card2io_rename(dest, swap) != 0) return false;
+		if (card2io_rename(before, dest) != 0) { card2io_rename(swap, dest); return false; }
+		card2io_rename(swap, before);
+	} else if (card2io_rename(before, dest) != 0) {
 		return false;
 	}
 	artsrc_swap(folder, stem);
@@ -179,7 +180,7 @@ static bool find_box(FILE *f, long at, long end, const char *type, long *body, l
 
 int mf_mp4_seconds(const char *path)
 {
-	FILE *f = path ? fopen(path, "rb") : NULL;
+	FILE *f = path ? card2io_fopen(path, "rb") : NULL;
 	unsigned char m[32];
 	long end, moov, moov_len, mvhd, mvhd_len;
 	uint64_t scale, dur, secs;

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Power and USB page (DESIGN.md 11.77): the battery large,
+/* Developer Tools' Power and USB page (DESIGN.md 11.80): the battery large,
  * its draw over the last 20 seconds, then every power supply the kernel
  * has (the gauge, the USB charger, the R36S's DC port's line: each
  * /sys/class/power_supply entry, as its driver names it), the USB port's

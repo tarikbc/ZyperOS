@@ -394,12 +394,22 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
      * hard to see), in **favorite** as every heart is, centered on the
      * first line's capitals; the name moves over for it. Not on Favorites,
      * where every game is one (info->favorite is false there). */
-    int tx=sf.title.x,tw=SHELF_HINT_X-SHELF_TITLE_END-sf.title.x;
+    /* A's hint, at SHELF_HINT_X; on a second card's game while its card is
+     * out (DESIGN.md "A second card"), as far left as "Play (card out)"
+     * needs to end at the page's margin, the name and the line under it
+     * clear of it */
+    const char *a_word=info->a_word?info->a_word:
+                       T(info->folder>0||info->opens?S_GAMES_OPEN:info->howto?S_PICO8_HOW_TO_ADD:info->install?S_PORTMASTER_INSTALL:
+                         info->resumable?S_GAMES_RESUME:S_GAMES_PLAY);
+    int hint_x=SHELF_HINT_X, hint_w=page_hint_width("A",a_word,true), hint_end=sf.keys.x+sf.keys.w;
+    if(info->count && info->grey && hint_x+hint_w>hint_end) hint_x=hint_end-hint_w;
+    const int origin_right=GAMES_ORIGIN_RIGHT-(SHELF_HINT_X-hint_x);
+    int tx=sf.title.x,tw=hint_x-SHELF_TITLE_END-sf.title.x;
     if(info->favorite&&info->count) {
         int cap=ui_cap_height(title);
         float hr=cap*.55f;
         draw_heart(r,sf.title.x+hr,GAMES_TITLE_Y,hr,ui_col(theme()->favorite,255));
-        tx=sf.title.x+(int)lroundf(hr*2)+16; tw=SHELF_HINT_X-SHELF_TITLE_END-tx;
+        tx=sf.title.x+(int)lroundf(hr*2)+16; tw=hint_x-SHELF_TITLE_END-tx;
     }
     char lines[2][LB_LINE];
     int nlines=ui_balance_lines(title,name,tw,2,lines);
@@ -416,7 +426,7 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
      * of two lines there is no room above the line below, so it leads that
      * line instead. */
     bool origin=info->origin && *info->origin;
-    if(origin && (!whole || nlines<2) && sf.title.x+ui_text_width(chrome,info->origin)<=GAMES_ORIGIN_RIGHT) {
+    if(origin && (!whole || nlines<2) && sf.title.x+ui_text_width(chrome,info->origin)<=origin_right) {
         ui_text(r,chrome,info->origin,sf.title.x,ui_cap_y(chrome,GAMES_SUBLINE_Y),-1,UI_TEXT_DIM);
         origin=false;
     }
@@ -440,7 +450,7 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
         if(info->has_achievements) { char at[64]; snprintf(at,sizeof at,T(S_GAMES_ACHIEVEMENTS),info->earned,info->total); w+=ui_text_width(chrome,at); parts++; }
         if(info->cheats && *info->cheats) { w+=ui_text_width(chrome,info->cheats); parts++; }
         if(parts) w+=(parts-1)*32;
-        if(sf.title.x+w<=GAMES_ORIGIN_RIGHT) my=GAMES_SUBLINE_Y;
+        if(sf.title.x+w<=origin_right) my=GAMES_SUBLINE_Y;
     }
     if(origin) x=meta_part(r,chrome,info->origin,x,my);
     if(games_line[0]) x=meta_part(r,chrome,games_line,x,my);
@@ -457,9 +467,7 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
     }
     /* and how many of its cheats are on (DESIGN.md 11.66), last */
     if(info->cheats && *info->cheats) meta_part(r,chrome,info->cheats,x,my);
-    if(info->count) page_hint(r,"A",info->a_word?info->a_word:
-                              T(info->folder>0||info->opens?S_GAMES_OPEN:info->howto?S_PICO8_HOW_TO_ADD:info->install?S_PORTMASTER_INSTALL:
-                                info->resumable?S_GAMES_RESUME:S_GAMES_PLAY),SHELF_HINT_X,GAMES_TITLE_Y+SHELF_HINT_DY,true,false);
+    if(info->count) page_hint(r,"A",a_word,hint_x,GAMES_TITLE_Y+SHELF_HINT_DY,true,false);
     /* The foot, spread from B at the left to X at the right (DESIGN.md
      * 11.4): START turns the shelf into the grid, the next View (11.47) */
     key_hint foot[4]; int nf=0;

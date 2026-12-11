@@ -16,6 +16,11 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 // their versioned addresses from the list.
 const PIXEL2 = { glb: "./models/pixel2.glb", shots: ["img/systems.png", "img/shelf-n64.png", "img/theme.png", "img/mp4.png", "img/menu.png"] };
 const REST = { pitch: 0, yaw: -0.28, roll: 0 };
+// The camera is this many times the handheld's longest side away from its
+// middle, as the launcher's own drawing of it (src/tourdevice.c, EYE_LONG;
+// DESIGN.md 11.10): a mild perspective, so a turned handheld's near side is
+// larger than its far side, as the eye sees it
+const EYE_LONG = 3.7;
 
 // glb and shots: the handheld's model and the screens it cycles through, as
 // addresses from the page. frameMm: its poster's frame height in
@@ -70,8 +75,8 @@ export async function mount(canvas, { motionAllowed = () => true, screenSource =
 	fill.position.set(4, 1, 2); scene.add(fill);
 	const rim = new THREE.DirectionalLight(0xf5ffe9, 0.85);
 	rim.position.set(3, 2, -4); scene.add(rim);
-	const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 20);
-	camera.position.set(0, 0, 4);
+	// fit() places it and sets how wide it sees, for the canvas's shape
+	const camera = new THREE.PerspectiveCamera(20, 1, 1, 10);
 
 	async function loadImage(path) {
 		const image = new Image();
@@ -88,8 +93,10 @@ export async function mount(canvas, { motionAllowed = () => true, screenSource =
 		const centre = bounds.getCenter(new THREE.Vector3());
 		const height = bounds.getSize(new THREE.Vector3()).y;
 		// How wide it is for its height: a wide handheld (the Smart Pro) is framed
-		// by its width when no frame is given
+		// by its width when no frame is given. Its longest side sets how far
+		// the camera stands
 		const wide = bounds.getSize(new THREE.Vector3()).x / height;
+		const long = Math.max(1, wide);
 		model.scale.multiplyScalar(1 / height);
 		model.position.copy(centre).multiplyScalar(-1 / height);
 		model.traverse(obj => {
@@ -133,7 +140,7 @@ export async function mount(canvas, { motionAllowed = () => true, screenSource =
 		}
 		const first = screenSource ? null : await loadImage(shots[0]);
 		if ((!screenSource && !first) || (screenSource && !display)) throw new Error("Device screen could not load");
-		return { model, heightMm: height * 1000, wide, frameMm, look, environment: environmentFor(look), screen, context, texture,
+		return { model, heightMm: height * 1000, wide, long, frameMm, look, environment: environmentFor(look), screen, context, texture,
 			shots, available: first ? [first] : [], warmed: false };
 	}
 	const made = new Map();
@@ -171,8 +178,14 @@ export async function mount(canvas, { motionAllowed = () => true, screenSource =
 		// Fixed framing keeps the upright product centred during rotation.
 		const halfHeight = current.frameMm ? current.frameMm / current.heightMm / 2
 			: screenSource ? Math.max(0.56, 0.45 / aspect, 0.55 * wide / aspect) : Math.max(0.64, 0.55 / aspect, 0.6 * wide / aspect);
-		camera.left = -halfHeight * aspect; camera.right = halfHeight * aspect;
-		camera.top = halfHeight; camera.bottom = -halfHeight;
+		// The camera EYE_LONG of its longest sides away, seeing halfHeight up
+		// and down at its middle: the frame there is the poster's, its near
+		// side larger and its far side smaller
+		const eye = EYE_LONG * current.long;
+		camera.position.set(0, 0, eye);
+		camera.fov = 2 * Math.atan(halfHeight / eye) * 180 / Math.PI;
+		camera.aspect = aspect;
+		camera.near = eye - current.long; camera.far = eye + current.long;
 		camera.updateProjectionMatrix(); renderDirty = true; draw();
 	}
 

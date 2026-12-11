@@ -12,10 +12,13 @@ the boot loader and the closed parts.
 | busybox | 1.37.0 | GPL-2.0, bzip2-1.0.4 | https://www.busybox.net/downloads |
 | bzip2 | 1.0.8 | bzip2 license | https://sourceware.org/pub/bzip2 |
 | ca-certificates | 20260223 | GPL-2.0+ (script), MPL-2.0 (data) | https://snapshot.debian.org/archive/debian/20260223T202245Z/pool/main/c/ca-certificates |
+| cardslot | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | dav1d | 1.5.3 | BSD-2-Clause | https://download.videolan.org/pub/videolan/dav1d/1.5.3 |
 | dbus | 1.14.10 | AFL-2.1 or GPL-2.0+ (library, tools), GPL-2.0+ (tools) | https://dbus.freedesktop.org/releases/dbus |
 | diatom | from its repository | MPL-2.0 | Diatom, https://github.com/tarikbc/ZyperOS (diatom/) |
+| dosfstools | 4.2 | GPL-3.0+ | https://github.com/dosfstools/dosfstools/releases/download/v4.2 |
 | dropbear | 2026.91 | MIT, BSD-2-Clause, Public domain, Unlicense, WTFPL | https://matt.ucc.asn.au/dropbear/releases |
+| e2fsprogs | 1.47.3 | GPL-2.0, MIT-like with advertising clause (libss and libet) | https://cdn.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.3 |
 | exfatprogs | 1.2.9 | GPL-2.0+ | https://github.com/exfatprogs/exfatprogs/releases/download/1.2.9 |
 | expat | 2.8.1 | MIT | https://github.com/libexpat/libexpat/releases/download/R_2_8_1 |
 | ffmpeg | 6.1.5 | LGPL-2.1+, libjpeg license | https://ffmpeg.org/releases |
@@ -58,6 +61,7 @@ the boot loader and the closed parts.
 | powerkey | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | python3 | 3.14.5 | Python-2.0, others | https://python.org/ftp/python/3.14.5 |
 | readline | 8.3 | GPL-3.0+ | https://ftpmirror.gnu.org/readline |
+| rk915 | bf237144d8fde7dffaef1777350b23d5d40d0920 | GPL-2.0-only (driver), PROPRIETARY (rk915_fw.bin, rk915_patch.bin) | https://github.com/ImanolBarba/rk915/archive/bf237144d8fde7dffaef1777350b23d5d40d0920 |
 | rtl8188eu | 2ef2819d2d3ef7701a739c66525bca4731c6abbf | GPL-2.0, proprietary (rtl8188eufw.bin firmware blob) | https://github.com/benetti-engineering/rtl8188eu/archive/2ef2819d2d3ef7701a739c66525bca4731c6abbf |
 | sdl2 | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2_image | 2.8.12 | Zlib | http://www.libsdl.org/projects/SDL_image/release |

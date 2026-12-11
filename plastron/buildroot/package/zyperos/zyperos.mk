@@ -130,14 +130,15 @@ endef
 # USBDRIVE_FACTS), the R36S's, which hold a port that is a host by default
 # after the launcher and read its cable's end from the bus (hostport.h); an
 # image from before it has a usbdrive with another handheld's facts, which
-# File Transfer's Flash Drive key is never offered with.
+# File Transfer's Flash Drive key is never offered with. cardslot: the second
+# card slot's owner (package/cardslot), which ZyperOS's second card reads.
 define ZYPEROS_INSTALL_SYSTEM
 	mkdir -p $(TARGET_DIR)/etc/zyperos
 	printf 'version %s\nupdate %s\ndevice %s\n' "$(ZYPEROS_VERSION_NUMBER)" \
 		"$(if $(filter update,$(ZYDEV_HELPERS)),1,0)" "$(ZYPEROS_DEVICE)" \
 		> $(TARGET_DIR)/etc/zyperos/system
 	cat $(@D)/config/device/$(ZYPEROS_DEVICE).system >> $(TARGET_DIR)/etc/zyperos/system
-	printf 'has%s\n' "$(if $(BR2_PACKAGE_USBDRIVE), usbdrive$(if $(USBDRIVE_FACTS), usbdrive-hold))$(if $(BR2_PACKAGE_HOSTAPD), hostapd)" \
+	printf 'has%s\n' "$(if $(BR2_PACKAGE_USBDRIVE), usbdrive$(if $(USBDRIVE_FACTS), usbdrive-hold))$(if $(BR2_PACKAGE_HOSTAPD), hostapd)$(if $(BR2_PACKAGE_CARDSLOT), cardslot)" \
 		>> $(TARGET_DIR)/etc/zyperos/system
 endef
 

@@ -9,6 +9,7 @@
 
 #include "chd.h"
 #include "discimg.h"
+#include "card2io.h"
 
 #define CD_FRAME 2448
 
@@ -57,7 +58,7 @@ static disc *disc_new(int kind)
 
 static bool open_file(disc *d, const char *path)
 {
-	d->f = fopen(path, "rb");
+	d->f = card2io_fopen(path, "rb");
 	if (!d->f || fseeko(d->f, 0, SEEK_END) != 0) return false;
 	d->fsize = (uint64_t)ftello(d->f);
 	return true;

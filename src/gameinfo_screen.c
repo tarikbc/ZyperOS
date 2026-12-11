@@ -2,6 +2,9 @@
 #include "gameinfo_screen.h"
 
 #include "app.h"
+#include "card2_shelf.h"
+#include "card2io.h"
+#include "card2lib.h"
 #include "cheevos.h"
 #include "ctltab_screen.h"
 #include "esmedia.h"
@@ -48,6 +51,9 @@
 static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 {
 	const system_cfg *s = &a->sys.systems[owner];
+	/* Where its files are: its own card's games root and its folder there
+	 * (src/card2_shelf.h) */
+	const char *root = game_roms_root(s, g), *folder = game_folder(s, g);
 	char p[LIB_PATH * 3];
 
 	memset(gi, 0, sizeof *gi);
@@ -70,16 +76,27 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 	 * Only a file that is on the card: Install PortMaster's entry and
 	 * Splore's are ZyperOS's own, with no file behind them to name. One
 	 * stat, and for a set its folder or its .m3u read, as the page opens. */
-	snprintf(p, sizeof p, "%s/%s/%s", P_ROMS, s->folder, g->file);
-	if (s->folder[0] && access(p, F_OK) == 0) {
+	snprintf(p, sizeof p, "%s/%s/%s", root, folder, g->file);
+	if (s->folder[0] && card2io_access(p, F_OK) == 0) {
 		bool hooked = lib_shelf_hooked(s->exts);
-		int discs = lib_discs(P_ROMS, s->folder, g->file, g->dir, hooked);
+		int discs = lib_discs(root, folder, g->file, g->dir, hooked);
 
 		lib_file_shown(g->file, g->dir, hooked, gi->file, sizeof gi->file);
 		if (discs > 1) snprintf(gi->discs, sizeof gi->discs, "%d", discs);
 		/* A game whose file keeps its name has Rename for the name shown
 		 * (src/gamern.h), when there is a file on the card */
 		if (!is_mp4(s) && gr_shown_only(s->core, g->file, g->dir)) gi->can_rename = true;
+	}
+	/* Which card it is on, on a handheld with two slots once a second
+	 * card's games were in the library (DESIGN.md "A second card"); its
+	 * card's mark crossed and "(out)" while that card is out of its slot */
+	if (card2_shelf_seen()) {
+		char name[64];
+
+		if (card2_shelf_grey(g)) snprintf(name, sizeof name, T(S_CARD2_OUT), card2_card_name(1));
+		else snprintf(name, sizeof name, "%s", card2_card_name(g->card));
+		menu_glyph_value(card2_shelf_grey(g) ? UI_GLYPH_CARD_OUT : UI_GLYPH_CARD, name, gi->card,
+		                 sizeof gi->card);
 	}
 	/* Collections take every game a favorite can be (src/collect.h) */
 	gi->can_collect = gi->can_favorite && s->folder[0];
@@ -96,8 +113,8 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 	 * on 2026-09-17 - the carousel shows them when you load, with the frames
 	 * rather than a count - and with it went a stat of every slot plus the
 	 * autosave each time this screen opened. */
-	gi->has_art = game_media(P_ROMS, s->folder, g->file, g->name, ES_COVER, true, p, sizeof p);
-	gi->has_snap = game_media(P_ROMS, s->folder, g->file, g->name, ES_VIDEO, true, p, sizeof p);
+	gi->has_art = game_media(root, folder, g->file, g->name, ES_COVER, true, p, sizeof p);
+	gi->has_snap = game_media(root, folder, g->file, g->name, ES_VIDEO, true, p, sizeof p);
 	gi->own_art = own_cover_path(a, owner, g, theme_index(), p, sizeof p);
 	/* PortMaster's entry with PortMaster on the card: Reinstall PortMaster */
 	gi->can_reinstall = pm_is_entry(a, owner, g) && pm_on_card(s->folder);
@@ -106,7 +123,7 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 	 * during shelf browsing - no game is running. It stays loaded after this
 	 * returns, which is what lets the Cheevos row open the list: the same set
 	 * this count was taken from is the one that screen reads. */
-	chv_path(P_ROMS, s->folder, g->name, p, sizeof p);
+	chv_path(root, folder, g->name, p, sizeof p);
 	gi->has_cheevos = chv_load(p) && chv_count() > 0;
 	/* A file or a system the launcher has no hash for never gets a set, so
 	 * the row says which rather than "not checked yet": a play with Wi-Fi
@@ -146,8 +163,8 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 		/* A game the card's library has nothing on yet may have
 		 * EmulationStation's details, which the next start writes there
 		 * (es_import): read from its gamelist.xml until then */
-		if (db_game_get(db_lib(), s->folder, g->file, &m) ||
-		    es_details(P_ROMS, s->folder, g->file, g->name, &m, NULL)) {
+		if (db_game_get(db_lib(), folder, g->file, &m) ||
+		    es_details(root, folder, g->file, g->name, &m, NULL)) {
 			gi->scraped = true;
 			gi->has_synopsis = m.synopsis[0] != '\0';
 			snprintf(gi->year, sizeof gi->year, "%.4s", m.year);
@@ -253,10 +270,11 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		/* Read again here rather than carried in game_info: it is up to 4 KB
 		 * of prose for a row that is usually not opened, and the gatherer runs
 		 * on every action this screen takes. */
-		const char *folder = a->sys.systems[c->owner].folder;
+		const char *folder = game_folder(&a->sys.systems[c->owner], c->g);
 
 		if ((db_game_get(db_lib(), folder, c->g->file, &m) ||
-		     es_details(P_ROMS, folder, c->g->file, c->g->name, &m, NULL)) && m.synopsis[0])
+		     es_details(game_roms_root(&a->sys.systems[c->owner], c->g), folder, c->g->file, c->g->name,
+		                &m, NULL)) && m.synopsis[0])
 			synopsis_screen(a, c->g->title, m.synopsis, c->st.accent);
 		return MENU_STAY;
 	}

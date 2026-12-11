@@ -111,6 +111,8 @@ written to match. Change a term here first, then everywhere it is used.
 |---|---|---|---|---|---|---|---|
 | game / games | 游戏 | juego / juegos | jogo / jogos | jeu / jeux | Spiel / Spiele | ゲーム | gioco / giochi |
 | card (the SD card) | 存储卡 | tarjeta | cartão | carte | Karte | カード | scheda |
+| System Card (the card ZyperOS starts from, beside a second one) | 系统存储卡 | Tarjeta del sistema | Cartão do sistema | Carte système | Systemkarte | システムカード | Scheda di sistema |
+| Second Card (the card in a second slot: TF2) | 第二存储卡 | Segunda tarjeta | Segundo cartão | Deuxième carte | Zweite Karte | 2枚目のカード | Seconda scheda |
 | system (a console) | 系统 | sistema | sistema | système | System | システム | sistema |
 | home (screen) | 主屏幕 | inicio | início | accueil | Start | ホーム | Home |
 | shelf (a system's games) | 游戏列表 | lista de juegos | lista de jogos | liste des jeux | Spieleliste | ゲーム一覧 | elenco giochi |

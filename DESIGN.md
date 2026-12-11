@@ -380,6 +380,7 @@ the pause's word, the print) stays Lexend.
 | **game-title** | 37 (23 px on the Pixel 2) | SemiBold | the full game name below its cover row: meta's size, title's weight; its lines 40 apart (38 and 44 until 1.0.6) |
 | **card** | 71 (44 px on the Pixel 2) | Regular | the title drawn into a generated card (512 px wide) |
 | **clock** | 120 (75 px on the Pixel 2) | SemiBold | MP4's Classic look: the time played, large; digits only, so Lexend in every language |
+| **cell** | 18 (11 px on the Pixel 2) | SemiBold | the battery's charge inside its mark in the top bar (11.12): digits 13 units tall, the most the mark's 24 holds; digits only, so Lexend in every language |
 <!-- /generated:type -->
 
 - Text is placed by its capitals, not its em box: centered on them in a row,
@@ -736,6 +737,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **hold-bar** | 1500 | - | the bar after the last press |
 | **hold-short** | 1600 | - | a one-line message |
 | **hold-long** | 2200 | - | a two-line message |
+| **hold-line** | 600 | - | each further line of a message after its second, on top of hold-long |
 | **zyper-hop** | 280 | out | Zyper's hop |
 | **zyper-tilt** | 160 | out | Zyper's head cocking |
 | **zyper-tongue** | 160 | out | Zyper's tongue |
@@ -748,6 +750,15 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **zyper-pop** | 360 | - | Zyper popping in by scale for the tutorial's hello, with his overshoot |
 | **zyper-ears** | 420 | - | Zyper's ears swinging out and back as he says hello |
 | **zyper-follow** | 60 | follow | Zyper's head and his lying down as they follow a stick each frame, in the stick calibration's Try It (DESIGN.md 11.74): follow's tau |
+| **hold-egg** | 5000 | - | a stick held past the run line of the stick calibration's Try It, down or up, this long without a break, before Zyper falls asleep or puts on his cape |
+| **zyper-doze** | 600 | out | Zyper falling asleep: his head going down onto his paws, his eyes shut at 60% of it; then he curls up |
+| **zyper-sleep** | 4000 | - | a sleeping Zyper's breath, one loop (Try It, and the charging screen) |
+| **zyper-z** | 3000 | - | each of a sleeping Zyper's three pixel z's on its way up, a third of it apart |
+| **zyper-stretch** | 1000 | turn | Zyper waking: a play bow with a yawn, then his hind legs stretched back, then up, each part on the turn curve |
+| **hold-cape** | 320 | - | Zyper standing in his cape once it has unfurled (move), before he crouches (press) and flies off |
+| **zyper-fly** | 900 | in | Zyper flying up and away in his cape |
+| **hold-away** | 600 | - | Zyper away after he flew off, before he may come back |
+| **zyper-return** | 1000 | out | Zyper flying back in from the other side; his cape then folds away in exit |
 | **tour-reward** | 1100 | - | a tutorial step's reward, before the next |
 | **tour-pulse** | 440 | - | the right glyph's two pulses after a press of the wrong button |
 | **hold-unlock** | 2000 | - | MP4's lock: SELECT and START held together this long unlock it |
@@ -774,10 +785,12 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **sharpen** | 200 | fade | a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it |
 | **hold-load** | 500 | - | a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it |
 | **load-in** | 200 | fade | ...and the loading picture coming in over what the panel showed |
+| **hold-scan** | 1000 | - | the card read again after a start still going this long after it began, before Zyper's pop-up says the library is updating (DESIGN.md 11.79): a read that is done by then never shows it; a read the player asked for (Rescan Folder) shows at once |
 | **rest-read** | 600 | - | both sticks let go and still this long before the stick calibration reads their middle (DESIGN.md 11.74), a ring filling round its circle |
 | **hold-steady** | 1000 | - | ...and a stick's outline steady this long, every way reached, before that stick is done by itself |
 | **hold-low-battery** | 6000 | - | the low-battery start screen before the handheld powers off |
 | **hold-heat** | 4000 | - | "Getting hot", on the home and over a game |
+| **hold-save-now** | 6000 | - | "Battery almost empty" over a port or your PICO-8, which keep no save state: half again a notice's four seconds, so it is read in the middle of play |
 | **hold-charge-lit** | 10000 | - | the charging screen lit after the last button, before it goes dark |
 | **hold-test-end** | 5000 | - | Developer Tools' button test: B held this long ends it, a ring filling round B's glyph; a shorter press of B is tested as any key |
 | **hold-test-idle** | 10000 | - | ...and nothing pressed or pushed this long ends it by itself |
@@ -900,6 +913,8 @@ audio rows.)*
 | **shutter** | the Screenshot hotkey's shot, over a game or your PICO-8 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 |
 | **tape-key** | MP4's tape, A pressed: its mechanism's click (the Cassette look) | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 |
 | **tape-wind** | MP4's tape, a new song: the click as it winds (the Cassette look) | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 |
+| **snore** | Zyper asleep in the stick calibration's Try It, once a breath | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms |
+| **whoosh** | Zyper flying off in his cape in Try It (and softer as he comes back) | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms |
 <!-- /generated:sound -->
 
 - A step that moves plays **move**. A step that cannot, at the end of a list,
@@ -934,6 +949,14 @@ audio rows.)*
 - The Screenshot hotkey plays **shutter** as the shot is taken, in a game and
   over your PICO-8 (11.61), and nothing under UI Sounds Off. It is the one
   sound that plays while a game runs.
+- **snore** and **whoosh** are Zyper's in Try It (11.74), the same in every
+  voice, as the shutter is, and nothing under UI Sounds Off: a snore once a
+  breath as he sleeps, under **move**'s level, and a whoosh as he flies off
+  in his cape, at 60% as he comes back. What is breathed or blown swells
+  rather than strikes: each of their tones has a sixth number, the ms over
+  which it rises on half a cosine to its peak, and over the rest it falls to
+  silence on the other half (`tools/gensounds.py`), so neither starts or
+  ends with a click.
 
 ---
 
@@ -977,7 +1000,7 @@ menus:
   cocked with his tongue in; the power-off from where he stands, or a hop
   and a pant when a charger goes in.
 - **Charging while off** (11.25): asleep, his eyes and mouth shut, breathing
-  slowly, his z's going up.
+  slowly, his pixel z's going up.
 
 - **An achievement won** (11.7): over a game, at the right end of the unlock's
   notice, a still picture of him as he rests in the menus. *(2026-11-07.)*
@@ -1013,7 +1036,28 @@ draws the cells. *(My picks in the pixel Zyper lab, 2026-12-05.)*
   cell lower, a blink is one shut frame, a landing one frame squashed 6%,
   and a hop or a breath moves him by whole cells.
 - **Try It's hero**: the side view on cells of 3.2 units with the cell round
-  him; lying down, his back legs go back, behind his tail.
+  him; lying down, his back legs go back, behind his tail. Crawling, each
+  leg reaches on past where lying puts it and back, so he stays on his
+  belly. His secret's poses (11.74) are new shapes on the same cells, never
+  a picture turned or stretched: asleep, his head on his paws with his eyes
+  a dash (three cells of ink stamped on the row through the eye, as the
+  head's shut eye is), then curled up in a round loaf with his tail tucked
+  and his haunch drawn in the cap's grey; the play bow, his fore legs bent
+  at the elbow (a leg's lower part turns about its knee), standing on his
+  lowest paw, with a yawn (his jaw dropped open over the beard, the tongue
+  in it); his hind legs stretched back; his cape, a cloth from his
+  shoulders over his back, its near face and a cell of lining along the
+  hem, tied at his neck, swaying as he stands and streaming back with a
+  ripple six times a second as he flies; and flying, fore legs ahead and
+  hind legs back.
+- **His z's**, asleep: z, z and Z, 4, 5 and 6 cells high, the beard's white
+  with the cell round them, on his own cells (`zy_zee`): Try It's sleeper's
+  and the charging screen's (11.25), the same art at any size. Each is in a
+  lane of its own, 7 cells along and 5 up from the last's, so none covers
+  another; each drifts up 3 cells and fades in and out over **zyper-z**, a
+  third of it after the last, and they come in over their first 900 ms.
+  A z is never turned: facing left, he sends them up to the left, the
+  letters as they are.
 - **The loading loop and the boot**: the same story as before with the
   pixel head, each handheld's head on whole pixels a cell.
 - **The lockup**: the pixel head beside the word, which stays the stroked
@@ -1125,7 +1169,9 @@ menu is over the home the glide waits at its start, drawing no more frames
 than the home would; it runs from the frame the menu starts to leave, so it
 is seen; a press during it moves the focus with its system. It runs only from a grid drawn last: never on the first frame, nor
 from Spotlight or Gallery. A frame of the glide is the same stills drawn at
-places between: nothing is decoded for it.
+places between: nothing is decoded for it. On Spotlight and Gallery the row
+makes room in the same way when a start's read of the card brings systems
+(11.79).
 
 MENU remains at the left footer with START after it, the position in the
 middle, and A at the right. SELECT still opens the player without another footer caption.
@@ -1567,8 +1613,8 @@ answer (11.36). A system's menu is one list.
 
 **The in-game menu has tabs too**, four of them, **Game**, **Display**,
 **Controls** and **Achievements** (11.46), in the same tab row from the same code: the tab set (names,
-count, the tab on, the move) is passed to `menu_tabs_draw`, `menu_tab_row` and
-`menu_tabs_bar` in `menu_style.tabs`, so MENU's six and the in-game menu's
+count, the tab on, the move) is passed in `menu_style.tabs` to the tab row's
+part, `src/ds/tabs.c` (`ds_tabs_draw`, `ds_tabs_bar`, `ds_tabs_turn`), so MENU's six and the in-game menu's
 three are one component, and the neighbours shown either side are at most
 (count - 1) / 2, one each way for three tabs (11.28). *(2026-11-13: I wanted
 the in-game menu to look like MENU, and the Controls tab needed the room.)*
@@ -1703,7 +1749,15 @@ largest; it follows the level in **quick** (out), up and down. It is in
 **accent-ink** for volume and **light** for brightness, and one segment per
 step in the same color over **track**. In **quick** (out) sliding down 14,
 held **hold.bar** after the last press, out in **fade.out**. The same pixels
-on the shelf, over a Diatom game and over a port. Diatom reads the theme
+on the shelf, over a Diatom game and over a port. Over a port portkeys puts
+it, with whatever else is up over the port ("Getting hot", over your PICO-8
+the disc and On-Screen Stats), in one frame on the panel's cursor window on
+the Pixel 2, the R36S and the G350, and on the Brick, the Brick Pro and the
+Smart Pro on a layer of the display engine's own above the port's picture
+(channel 2, as TrimUI's own system puts its notices there): the same pixels
+from the same code, turned on the Smart Pro as its kernel turns the port's
+picture, the layer off as the last thing up goes, nothing of the port's
+taken or waited for (tools/pklayer.h). Diatom reads the theme
 from `/tmp/zyperos-theme`, which the launcher writes; portkeys, over a port
 the launcher has exited for, reads Appearance from the launcher's database
 and resolves Auto by the launcher's rule in the zone Date & Time saved, and
@@ -2230,12 +2284,15 @@ of the player's own goes on from wherever the loop was.
   nothing); a key on the top edge tilts it back, keys on both
   sides face it front with their tabs out of the edges, one side's turn it
   to that side, and the rest face front. It draws into a texture of its
-  model's size (the Pixel 2's 304 x 382, the Brick's 256 x 334)
+  model's size (the Pixel 2's 304 x 382, the Brick's 256 x 355)
   kept while it does not change (it changes only as it
   turns, a key lights or presses, and in the first lesson's fade-in): drawn
   every frame it cost the Pixel 2 a third of the lesson's frame rate, kept
   it costs nothing measurable. `check-tour-shots` holds each lesson's lit key on its side of the
-  handheld, the shoulders lit in Move Around and Music and no others, the
+  handheld, the shoulders lit in Move Around and Music and no others and
+  MENU's three dots, each read where the drawing puts that key in that
+  frame (`--tour-ids` draws each key's face in a color of its own, so no
+  place is measured by hand off one camera), the
   figure inside its texture in every frame of every turn
   (`--handheld-box tour`), its words clear of the inset, and the block
   moved and otherwise the Brick's, in both themes.
@@ -2274,8 +2331,11 @@ of the player's own goes on from wherever the loop was.
     brightness step's keys had no + and -; the model's chevrons are not
     drawn)*. The
     handheld's own green is not drawn: lime is the lit key's alone (3.3).
-  - **Turned to the key**: orthographic, turned about its upright axis, its
-    middle at (138, 262). The D-pad, A, B, Y, X and SELECT: 10 degrees to
+  - **Turned to the key**: turned about its upright axis, its middle at
+    (138, 262), and seen in perspective by the one camera below, so a
+    turned handheld's near side is larger than its far side; the units a
+    millimetre are at its middle. A side shows only once the eye is past
+    its plane. The D-pad, A, B, Y, X and SELECT: 10 degrees to
     show its right side, 3.55 units a millimetre. MENU and POWER: 52 degrees
     to the right, VOL 52 degrees to the left, both at 3.95, a little nearer.
     Brightness needs MENU and VOL, on opposite sides, so it faces front at
@@ -2294,6 +2354,21 @@ of the player's own goes on from wherever the loop was.
     tutorial page)*. A step turns it, and tilts it, from the last lesson's
     pose in **turn**, as the step comes on; the first lesson fades it in
     with the stage.
+  - **One camera** for every 3D handheld *(my pick, 2026-12-10, B of
+    three: the orthographic view of before, a mild perspective and a strong
+    one; the orthographic view drew a turning handheld's far side as large
+    as its near side, which reads as the far side growing as it turns
+    away)*: the tutorial's and the Controls tab's (src/tourdevice.c,
+    EYE_LONG), zyperos.com's and ZyperOS Installer's copy of it
+    (site/pixel2.js), the site's posters, thumbnails and music pictures
+    (tools/build-<id>-model.py) and the videos' handhelds
+    (video/device/render-device.py) are seen by an eye 3.7 times the
+    handheld's longest side from its middle: about 20 degrees across a frame
+    a third larger than the handheld, a mild perspective. Each frames the
+    handheld at its middle as it did before. Which faces show follows from
+    where the eye is, not from the turn alone, and the kept textures' boxes
+    hold what the nearer side reaches in every frame of every turn
+    (`--handheld-box`).
   - **The lit key**: **accent**, ringed in **accent-ink** (Beard) or
     **accent**, a soft **accent** halo under it (0.35, 0.75 while pressed),
     and a 3-unit ring 9 units out in the same ink so a 5 mm key is found
@@ -2407,7 +2482,8 @@ of the player's own goes on from wherever the loop was.
   the bubble stays. `check-i18n-shots` draws every step's wrong press in
   every language on every handheld. In the brightness step a
   volume key alone says "That's volume. Hold MENU too." ("Try F1 or F2." on
-  the Brick), and MENU alone "Hold MENU, then press VOL+." START, POWER and
+  the Brick), and MENU alone "Hold MENU, then press VOL+." START, POWER, HOME
+  (the Brick Pro's, which goes Home through zyhome, outside the launcher) and
   the volume and brightness keys are not wrong presses, and a press in the
   first 250 ms of a step, of any key, is the last step's thumb and is not
   heard. L1/R1 are wrong presses in every lesson but Move Around, whose note
@@ -2591,6 +2667,14 @@ it has priority for direct volume or brightness feedback.
   Achievements run goes on behind it (11.19): an arrow down into a tray in
   **text-soft**, in File Transfer's ring, swept as far as the download, or
   as far as the runs have got together. Not on the page that shows it.
+- **The second card**, 20 wide, between the mute switch and the battery,
+  on a handheld with a second card slot while cardslot reads or checks the
+  card in it or its games are listed (11.77): a microSD card, filled, its top
+  right corner cut and a notch in its right side, in **text-soft**. It
+  pulses as the calculating dots fill, a step every 400 ms (full, two
+  thirds, a third, two thirds), and asks for those frames for its first
+  minute only, then stands at full: a check of a big card can take minutes.
+  Host shot: `card2-corner` (`--card2 busy`; `--status card2=STEP` for a step of its pulse).
 - **USB plug**, 24 wide, leftmost, on the Pixel 2 while something on the
   USB port waits for an answer to What did you plug in? (11.36): a plug
   pointing up, its metal end with two slots over a body of radius 2.5 and a
@@ -2605,15 +2689,66 @@ it has priority for direct volume or brightness feedback.
   half-stroke; on the cable and held at the charge limit (11.26), a plug in
   **text** in the bolt's place, cut out the same way: two prongs, its body
   and its cord. It replaces the low-battery dot.
-- **Battery Icon** (MENU, under Home Screen): **Bars**, the default, is the
-  mark alone; **Percentage** writes the charge, "82%", 8 units left of the
-  mark in the clock's font and tabular digits, in the mark's own color
-  (**text-soft**, or **warning** when it is low), so the clock and the marks
-  before it move left by its width *(2026-11-05: the percentage or
-  just the bars)*; **Time Left** writes the time in the same place the same
-  way, "3 h 25 min" *(2026-11-07)*. Left and Right go round the three, A
-  forward. Saved as `battery_icon` ("bars", "percentage" or "time") in the
-  device's database.
+- **The charge in the battery** (Battery Icon's **Percentage** and **Both**,
+  below; what I chose on 2026-12-11, from each way drawn on the five
+  handhelds at their real size): the number alone, "82" with no percent
+  sign, inside the body, in Lexend SemiBold at **cell** (18), the largest
+  the body's height allows: a 0 is 13 units tall, its ink on the row's
+  middle (8 panel pixels on the Pixel 2, 0.62 mm on its 48.8 mm of glass,
+  small there; 0.83 mm on the Brick, 0.89 on the R36S and the G350, 0.91 on
+  the R36S Plus, 1.04 on the Smart Pro), the digits centered on their advance
+  (proportional: centered in the body, they move nothing beside it). The
+  fill is the level, 1 unit inside the outline, up to 32 x 16 with 4-unit
+  corners, at least 4 wide while there is any charge, and the digits are cut
+  out of it, so the ground shows through them where they cross it; past the
+  fill's end they are in the outline's ink. The number and the level are
+  read at once, over the filled part and the empty part alike. The body
+  grows for "100": it is as wide as the digits and 10 more
+  (`STATUS_NUM_AIR`: the outline, the fill's unit, air), never under 40, so
+  only 100% makes it wider, by 4, and the marks before it glide left by
+  that (below). Charging: the fill in **accent-ink**, the digits cut out of it as
+  always, nothing over the body, and the bolt beside it: 0.8 of the mark's
+  bolt (13.2 x 18.4) in **accent-ink**, on the row's middle, at the right end
+  of 17 units of room right of the tip (`STATUS_BESIDE`), so the marks glide
+  left by 17 on the cable; held at the Charge Limit, the plug there, as
+  tall, in **text**. Low, 10% and under off the cable, all of it in
+  **warning**: the outline, the tip, the fill and the digits; at 5% the fill
+  blinks as the mark's does, and the digits stay. The digits are drawn into
+  the marks' texture with the rest (`src/topbar.c`'s cell_digits renders
+  them once a value, `src/status.c` cuts them out of the fill), so the
+  corner paints again only when the percent changes. The other marks keep
+  their 12 to whatever is beside them. It replaces the percentage written
+  left of the mark, "82%" in the clock's font, from 2026-11-05: no
+  percentage is written beside the battery any more. The low-battery start
+  screen (11.24) and the charging screen (11.25) keep the mark without it.
+- **Battery Icon** (MENU, under Home Screen): **Bars** is the mark alone;
+  **Percentage**, the default on a new card since 2026-12-11, is the charge
+  in the battery (above); **Time Left** writes the time 8 units left of the
+  mark in the clock's font and tabular digits, in **text-soft** (**text**
+  over a paused game, where a white frame under **scrim.game** leaves
+  text-soft short of its contrast) or **warning** when the battery is low
+  *(2026-11-07)*; **Both** is the charge in the battery and
+  the time left beside it, at once *(2026-12-11; asked for on the Discord on
+  2026-12-06, "Battery percentage + Time left?")*. Nothing takes turns. The
+  marks before the time stand 12 units left of it. When what stands left of
+  the battery's right end changes width - the time comes, goes or changes
+  width, the battery grows for 100, the bolt's room comes or goes with the
+  cable - it glides to its new place in **move** (160 ms) on the **out**
+  curve, from wherever it is, a new change taking over from there (the
+  menus' `src/tween.h`): the marks, the time and the battery itself, by
+  whole units, and the song's room between them and the clock with them.
+  The bolt slides in with its room from the right end, fading in as far as
+  the room has opened, and out the same way. The time's words show only as
+  far as their room has opened, so they never pass under the marks still on
+  their way *(2026-12-11: a glide, not a jump)*. The marks' texture is
+  painted where they rest and blitted in two parts, the marks and the
+  battery, so a glide paints nothing; the frames come only while it moves.
+  Left and Right go round the four, A forward. Saved as
+  `battery_icon` ("bars", "percentage", "time" or "both") in the device's
+  database; a card that has one keeps it (the default was Bars until
+  2026-12-11, and seeding writes only what is absent).
+  The time is short: "2h 15m", "45m" under an hour, "3h" on the hour
+  *(2026-12-11)*, each language's own short form (`corner.left_*`).
   Off the cable the time is `src/battery_eta.h`'s: the gauge reads whole
   percent, so it is read from how long a percent takes to fall, as an
   exponential average over 10 minutes weighted by each fall's length, with
@@ -2635,16 +2770,14 @@ it has priority for direct volume or brightness feedback.
   cable the gauge's straight line (the charge to the Charge Limit, or to
   full, over the current going in; 50 mA or more) is blended over 30 s into
   the charging screen's time to full (`src/charging.h`, CC then CV, after its
-  30 s settle). `batt_corner_kind` says what the corner writes: the time;
-  three dots filling in turn (STATUS_CALC_W wide, a step every 400 ms,
-  asking for a frame only for the first minute of them) while there is no
-  time yet and one is coming, in **text-soft** and **track** as the fan's lit
-  and unlit parts; "On hold" held at the Charge Limit, and "Charged" when
-  full, in the time's place beside the plug or the bolt *(2026-11-08)*; and
-  the percentage only where none can come (a charger whose gauge cannot say
-  its current), so the corner is never without a number or a word. Up to
-  `STATUS_PCT_MAX` (160) units are kept for the text; the corner asks for a
-  frame each minute while it shows a time, as the clock does.
+  30 s settle). `batt_corner_kind` says what the corner writes: the time, the
+  time to full on the cable; "On hold" held at the Charge Limit, and
+  "Charged" when full, in the time's place beside the plug or the bolt
+  *(2026-11-08)*; and nothing while there is no time yet, or where none can
+  come (a charger whose gauge cannot say its current): the battery says the
+  rest *(2026-12-11; three dots and the percentage stood there before)*. Up
+  to `STATUS_PCT_MAX` (160) units are kept for the text; the corner asks for
+  a frame each minute while it shows a time, as the clock does.
 
 The games title lives below the cover row (11.1), separate from the header.
 Status marks are cached in a small texture when their values change; the
@@ -2961,6 +3094,44 @@ block. *(My picks in the File Transfer lab, 2026-11-05.)*
   that does not come leaves the line mark on the tile.
 - **Hidden folders**: a name that starts with a dot (`.media`, where covers
   go) is not listed, unless Settings' **Show hidden folders** is on.
+- **The second card** *(My pick, second card lab, 2026-12-10: "Both":
+  `portal=both`)*: on a handheld with a slot for one (the profile's
+  `card_slots`, src/card2.h), the card is a place of its own after ROMs,
+  **Second Card** (the glossary's), once cardslot has a state to read; a
+  one-slot handheld, and a two-slot one whose cardslot has said nothing, keep
+  the eight places. It wears the card's mark (the second card lab's microSD
+  card, filled, as the handheld draws it) at the pixel art's 30, in the place's own color, where the others wear their
+  pixel art. It is the card's whole tree from its top as the card has it,
+  another system's names and all (`roms/psx`): an upload lands in the card's
+  own folders, and under its list one **meta** **text-dim** line says so:
+  "The card as it is: its own folder names, as the handheld reads them."
+  (web.card2.note). In its games folder (`roms/` or `Roms/`, any case, else
+  the card's top: card2_games_root) a system's folder by its own name or one
+  of EmulationStation's wears the system's art on its tile and the system's
+  name under it in **meta** **text-dim** ("psx" over "PlayStation"), and
+  stays where it is as a console's folder in ROMs does (xfer_console); the
+  games folder itself stays too. ROMs's heading says whose it is beside a
+  second card: "ROMs · system card", the part after the name in **text-dim**
+  at the crumb's regular weight (web.crumb.system_card). The card may be
+  ext4: a path through a link anywhere on it is refused, and a link is not
+  listed. A folder the card will not open or describe (a damaged exFAT
+  folder gives EIO) is listed in its folder with the rest, and opening it
+  says "could not look" in the toast; the listing is never refused for it.
+  - **Out** (pulled out, ejected, lent to Flash Drive): the place stays,
+    dimmed to **text-dim** with the card-out mark (the outline, crossed).
+    Opening it shows its heading and, in the list's place, the card-out
+    mark at 64 over the handheld's words in **text-soft**, "The second card
+    is not in TF2." (hare.card2_out, the slot named as the profile prints
+    it), with no Upload or New folder; anything asked of it is answered 410
+    with the same words, so an upload sent to it fails saying so. Its room
+    line goes. The page hears it at its next question to the handheld
+    (the room after a batch, a folder opened); the handheld follows
+    cardslot's state file by its changes (card2_changed), never by asking.
+  - **Let go**: before Eject or Flash Drive takes the card
+    (card2_on_let_go), the handheld counts it out at once and ends what the
+    page has open on it: an upload that says which file it is pauses with
+    its part kept on the card, to go on from once the card is back; any
+    other upload's part goes; a download is cut.
 - **The uploads** *(pick: "One line and one bar")*: the heading, "Sending 3
   of 12", over one **meta** **text-dim** line, what is left in size and time,
   "4.2 GB left · about 6 min", and an 8-high bar for the whole queue in
@@ -2973,12 +3144,18 @@ block. *(My picks in the File Transfer lab, 2026-11-05.)*
   the panel stays until the next batch.
 - **The room** *(pick: "Send what fits")*: under the folders, "88.4 GB free
   of 119 GB", the size in **text-soft** SemiBold, and a 6-high meter of how
-  full the card is in **text-dim** on **track**. The free is what files may
+  full the card is in **text-dim** on **track**. Beside a second card, a
+  line and a meter for each card by its name, the second's 8 below the
+  first's: "System Card: 26.1 GB free of 64.0 GB", "Second Card: 76.7 GB free
+  of 256.0 GB" (web.room.card), each its own card's room; the second's only
+  while it is in. A line too long for the sidebar wraps in two even halves,
+  a size never apart from its unit. The free is what files may
   have: the handheld keeps 100 MB for saves, states and the databases
   (`HARE_RESERVE`). A batch that does not fit is asked about before a byte
   goes: "Not enough room on the card" and what it needs against what is free,
   with "Send the 9 that fit" (the files that fit, in their order) or Cancel;
-  with none that fits, a note and OK.
+  with none that fits, a note and OK. A batch is added up against the room
+  of the card it goes to, less what waits to go to that card.
 - **Settings** *(pick: "A page")*: a page in the main area, opened from the
   sidebar's foot (a phone's **⋯**) as a folder is, at `#settings`. A
   **surface** panel per thing, 18 x 20 inside, **label** SemiBold headings:
@@ -3331,6 +3508,32 @@ both ways idle. Host shots: `--usb-ask N [plain] drive`, `--usb-drive N
 [in|out|both|wide]` (a copy each way, both, the widest numbers), and
 `--usb-drive 3` for the question, `--usb-drive 0 bright` with the bar,
 and `--usb-drive 4` for the atlas, which prints where everything is.
+
+**Two drives** (a handheld with a second card slot; the second card lab,
+2026-12-10, my pick "Both, as two drives"). With a second card in that
+cardslot can lend (ready, ejected, or one the handheld cannot read, which
+the computer may still read or format), Flash Drive gives the computer both
+cards at once as two drives, two LUNs of the drive's one function: the
+system card's games partition, ZYPEROS, and the second card's partition (the
+whole card when the handheld found none on it), each with its own inquiry,
+"ZyperOS Games partition" and "ZyperOS Second card", so ZyperOS Installer
+refuses both. The page is the same, its tiles counting both drives' bytes,
+with one line more: under the tiles "The computer sees two drives: ZYPEROS
+and GAMES." in **meta** **text-soft**, the second name the card's own label,
+"the second card" with none; on two balanced lines centered on the news line
+where one is too wide. The eject line goes over the keys in **meta**
+**text-dim**, or a step under the news where the news takes two lines. It
+ends once the computer has ejected both drives (a Mac ejects them one at a
+time, and the page waits for the second), on B (both drives' media taken
+away at once), at the cable's end or on POWER; then the card goes back to
+cardslot, which reads it again, checks it if the computer left it dirty,
+and mounts it. ZyperOS saves this page beside the page for one drive
+(connected2.raw), and usbdrive shows it only once cardslot lent it the
+card: a card it will not lend (a program still had a file open on it, it is
+being checked, it was pulled out) leaves the page and the drive for one.
+With no second card, everything is as before. Host shots: `--usb-drive 0
+two` as the R36S (`--device r36s`), with a stand-in state file
+(ZYPEROS_CARDSLOT_STATE): a card with a label, and one with none.
 
 **On a port that is a host from the start** (src/usbport.h: the R36S's,
 2026-12-04) no plug asks Computer Connected, and MENU's row cannot ask
@@ -3836,7 +4039,9 @@ that scrolls has reached its end and rested there, whichever is longer; out
 over **fade-out**. A new song while it is up changes the words where it is,
 back to full at once if it was fading, with no second slide: songs do not
 queue behind one another. No sound of its own; an **L2**/**R2** press plays
-**move**, or **deny** with no music to move. It never takes a press.
+**move**, or **deny** with no music to move. It never takes a press. The
+library's pop-up (11.79) shares its place, one slab at a time: while a
+song's is up it has the place, and the library's comes in again after.
 
 **MP4's track.** While MP4 is heard behind the shelf, **L2**/**R2** move MP4
 (11.14), and the same pop-up says MP4's track as the press lands: music and
@@ -3879,7 +4084,8 @@ takes the display. Due over a menu, MP4 or the tutorial, it waits for the
 home, and goes unsaid if the chip cools under 85 C first. Over a game it is the notice (11.7) with a thermometer in
 **warning** where an achievement's badge goes, the lines left-aligned
 beside it, held **hold-heat**, ahead of every pop-up waiting (an alert,
-src/noticeq.h). Host shots: `--heatpop MS` (MS ms after he starts up) and
+src/noticeq.h). Over a port it is the same notice, put up by portkeys where
+11.6 says the bar goes, on every handheld with ports. Host shots: `--heatpop MS` (MS ms after he starts up) and
 `--notice "Slowing down to cool off." "Getting hot" --notice-heat`.
 
 At 115 C the kernel powers the handheld off in order (/sbin/poweroff): the
@@ -3952,9 +4158,12 @@ on a charger: the game saved and the send-off played as ever, then this in
 place of black, ZyperOS off (the music too).
 
 On the ground: Zyper asleep, 211 tall, his middle at (512, 198), his eyes and
-mouth shut, tongue in, rising and falling with a slow breath (4 s), and three
-z's in **text-dim** going up from his head and fading, in **meta**,
-**menu** and **title**; the clock in its corner (11.12); under him the
+mouth shut, tongue in, rising and falling with a slow breath
+(**zyper-sleep**), and his pixel z's (10.1) on his head's own cells, from
+the cell nearest his head's right edge at his middle, up and to the right,
+fading in and out (2026-12-11: the same pixel z's as Try It's
+sleeper; they were the letters z, z and Z in **text-dim** at **meta**,
+**menu** and **title**); the clock in its corner (11.12); under him the
 status corner's battery mark, half again as large and charging, before the
 percentage in **title** **text**, centered as one row at y 390; at y 506 the
 speed in **label** **text-soft**, "Charging · 7.4 W · wall charger" ("Plugged
@@ -4678,12 +4887,187 @@ striped where the walk has not been, and Zyper, his head cocked, stands over
 "Measuring the card", the system it is in, "PlayStation · 41 of 116", and
 "Only the first time. After this it opens at once."
 
+**A tab for each card** *(2026-12-10, the second card's lab, my picks:
+storage=tabs, switch=page, both=system, names=second; and the second tab
+ALWAYS on a handheld with two slots)*. On a handheld whose profile has a
+second card slot (`plat_card_slots() > 1`, the R36S's TF2) and whose system
+reads it (`card2_offered`: "cardslot" in /etc/zyperos/system's has line) the
+page has two tabs, **System Card** and **Second Card**
+(res/strings/card2.txt), the second whatever is in its slot. A handheld with
+one slot has the page as it was, with no tab and nothing new, and so has an
+R36S whose system is older than its ZyperOS folder (no cardslot: no "No card
+in TF2" for a slot nothing reads). MENU's Storage value follows the same
+rule, asked once while the launcher runs.
+
+- **The tab row** stands where the heading was: MENU's tab row (11.3, the
+  same part, `src/ds/tabs.c`), the L1 and R1 glyphs at the list's edges
+  (x 48 and 976), the tab on in **label** **text** with the **accent-ink**
+  bar under its name at y 108, the other card's name beside it in **meta**
+  **text-dim**. Two tabs do not go round: the row ends at its first and
+  last, so its names stand as one group in their order, centered on the
+  page (centered between the glyphs and the size where that would meet
+  either; where it is wider than that room, the tab on stays whole and the
+  other fades into the room's end). The card's size as it is sold, "256 GB",
+  in **meta** **text-dim** before R1, 12 clear of it, and the names 32 clear
+  of the size. Everything under the row
+  (used and free, the bar, the legend, the list) is 46 lower than on the
+  page without tabs, as the lab draws it; the caption stays on its line, so
+  the list shows a row fewer.
+- **L1 and R1** turn between the cards on a card's page, with **move**'s
+  sound; the tab row moves as MENU's does and the list comes in the way the
+  press went, 64 units and faded up, in **move** on **out**. L1 on the
+  System Card and R1 on the Second Card are **edge**: nothing turns. On a
+  system's or a media folder's page, which keeps its own heading and no
+  tabs, L1 and R1 are **deny**. Only the card whose tab is on is walked:
+  turning stops the other card's walk, which keeps what it finished.
+- **The System Card's tab** is the page as it is above.
+- **MENU's Storage row** with a second card mounted gives both cards' room
+  left, the system card's first: "36.2 + 76.8 GB free", the first number
+  without its unit when both have the same one (`storage.free_two`); where
+  the row's name leaves no room for the word (Spanish *Almacenamiento*,
+  Portuguese *Armazenamento*, Italian *Archiviazione*), the two sizes alone,
+  "36,2 + 76,8 GB". With the slot empty, ejected or the card not read, the
+  system card's alone, as before. The value is made again when the
+  language changes, as well as every 2 s.
+
+**The Second Card's tab**, its card mounted: its numbers as the system
+card's (its size sold, used and free, the bar, the legend), then its rows:
+
+- **Use for Games**, its value **On** or **Off**, Off in **accent-ink** (a
+  switch that is off, as 11.3's); under the list "Its games are in the
+  library, beside the system card's." or "Its games stay on it; the library
+  does not show them." A turns it, heard as a move, and says so in the
+  pop-up at the top ("Its games join the library" / "Its games leave the
+  library", the card's mark): the answer is the card's, by its
+  filesystem's serial (`card2_use_set`), and the library joins or drops its
+  games when it sees it move. Until a card's first answer it reads Off.
+- **Eject**, with Eject's mark (a triangle over a bar, `UI_GLYPH_EJECT`, the
+  lab's), its line "Stops reading it, so it can leave TF2 safely." (the slot
+  as the handheld prints it, `plat_slot2_name()`). A lets go of the card
+  everywhere the launcher has it open - the library's read, this page's
+  walk, the Web Portal (`card2_let_go`) - then asks cardslot (`card2_request
+  ("eject")`), heard as back. The page stands under "Ejecting..." (a
+  message as "Deleting..." is, over the scrim) until cardslot's state file
+  answers, followed as it changes (`card2_follow`), never on a timer:
+  "ejected" brings the pop-up "You can take the second card out" with the
+  card-out mark and the tab's page for it below; "refused eject busy" (a
+  program still has a file open on it) a message, "It is still in use, so it
+  stays in.", and the card's page again.
+- **Games on Both Cards**, a recommendation (the sparkle, shown from 10
+  MB, as Unused Art is): the second card's copies of the games the system
+  card has too (the same system, the same launch path; the library plays
+  the system card's, 11.77), their bytes, and under the list "1
+  game is on both cards: this deletes this card's copy. Saves stay." A asks
+  as Unused Art does ("Delete Copies on the Second Card", "Delete the second
+  card's copy of 1 game the system card also has? 32 MB. The system card's
+  copy and its saves stay."), then "Deleting...", then "Deleted. 32 MB given
+  back.". Each copy is Delete Game's plan for it on the second card
+  (11.31: a disc set's tracks, its art in `.media` beside it, a file another
+  game on that card shares kept) held to its folder on that card: never the
+  system card's copy, never a save or a state. Read again from both cards
+  at that moment. The second card can be ext4, so it can hold links, and a
+  link can point at the system card: its games root, a system's folder or a
+  game that is a link is never followed, counted or deleted. Each file goes
+  only when it is reached from the card's root with no link on the way
+  (src/pathat.h), is a plain file or folder on the card's own filesystem,
+  and is not the same file as its twin on the system card (device and
+  inode); the game's own files go all of them or none, and each is deleted
+  by its name in its opened folder.
+- A rule, then what is on the card by the list's order (X: Size and A to Z;
+  no Last Played, as its games' play time is no shelf's when it is not used
+  for games): each system with its home sprite, its size, and under the
+  list its games and where they are on the card, "212 games · roms/psx";
+  Videos, Music and Audiobooks only when it has them, with their counts;
+  and **Other**, "Files no system reads": everything else used on it, another
+  firmware's own folders, its BIOS folder, its other partitions and the
+  filesystem's tables. A on any of them is **deny**: the second card's
+  folders are only read here (a game's delete is its details' Delete Game).
+- **Cannot Be Read** *(2026-12-10, my stock R36S card: a damaged exFAT
+  whose kernel answers EIO for seven of its system folders)*: when folders
+  of the card cannot be read, a rule under what it holds, whatever the
+  order, then this row, its value how many ("7 folders") and under the list
+  their names, as many as fit on two lines and "and 21 more" after them
+  ("gb, gbc, genesis, gx4000, mastersystem, nes, pcengine"). The names are
+  the library's own list (src/card2lib.h: the games root and the systems'
+  folders it reads that gave an error other than not there, not a folder,
+  a link or no memory), so this page and the library say the same. Such a
+  folder is never a system's row with nothing in it, and its bytes are
+  Other's; the walk never takes a folder it could not list as empty (it is
+  listed again at the next walk and never kept in the cache). A on it is
+  **deny**, with a pop-up that says why: "The card has errors. Check it on
+  a computer."
+- **Repair** *(2026-12-10, after the device test: in rc1)*,
+  right after Cannot Be Read, only where the card is damaged: folders cannot
+  be read, or its check found errors (cardslot's check after its last
+  repair, else the one at its read). Never on the System Card's tab, never
+  on a sound card. Its caption "Fixes errors in the card's own records". A
+  asks as Delete Game does, Cancel first (it loses what no press brings
+  back): "Repair the Second Card", "It fixes the card's own records, so the
+  folders can be read. A few damaged files may be cut.", Cancel and
+  **Repair**. Repair: everything of the launcher's that has the card open
+  lets go of it (`card2_let_go`, as for Eject), cardslot is asked "repair"
+  on its FIFO, and the page stands under "Repairing..." (Eject's message)
+  while cardslot unmounts the card, runs the filesystem's own repair
+  (fsck.exfat -p, fsck.fat -a, e2fsck -p), checks what is left and mounts it
+  again, and until the page has read the card again (its walk ended,
+  `st2_walks`): the state followed, never a time. Then "Repaired. Every
+  folder can be read."; or, something still wrong, "Repaired, but some of
+  it is still damaged.", with "3 folders still cannot be read." when some
+  still cannot be read. Refused, a file still open on the card: "It is
+  still in use, so it was not repaired."; refused otherwise: "It could not
+  be repaired.". **Why it is asked and never done by itself**: a repair
+  can cut a damaged file, so the second card is never repaired at a start
+  or when it is put in (its check there only reads), only here, asked.
+
+Its bar has the parts it has: **Games**, **Art** (the systems' `.media`),
+**Media** when it has Music, Videos or Audiobooks, and **Other**; its saves
+and states are the system card's, always (no Saves or ZyperOS part).
+
+**The Second Card's tab with nothing to measure**: the card's mark at 96 in
+**text-dim** (y 348), a line in **menu** **text-soft** (cap y 450) and one
+under it in **meta** **text-dim** (cap y 520, two balanced lines 44 apart),
+and at the foot B **Back** and L1 **System Card** (`ds_page_foot`). As
+cardslot's state says:
+
+| State | Mark | Line | Under it |
+|---|---|---|---|
+| no card in the slot (or no cardslot) | card out | "No card in TF2" | "Put one in to see its room and its games." |
+| ejected | card out | "You can take the second card out" | "To read it again, pull it out and put it back." |
+| reading | card | "Reading the second card" | "Its page comes as soon as it is read." |
+| checking after a power cut | card | "Checking the second card" | "It was not ejected before the power went. A big card can take a few minutes." |
+| unreadable, or its mount failed | card | "This card cannot be read" | "ZyperOS reads cards formatted as exFAT, FAT32 or ext4." |
+| lent to Flash Drive | card | "Flash Drive has the second card" | "It comes back here when Flash Drive ends." |
+
+The card pulled out or put in while the page is open: the tab follows the
+state (its rows from the top for another card); the pop-ups that say so are
+the library's (11.77), when the home comes back.
+
+**Measuring the second card** (`st2_*`, src/storage.h): the same walk with
+the same rules - allocated bytes, a thread at the lowest priority, only
+while its tab is open, never under a game - with a memory and a cache of
+its own, `ZYPEROS_SHARED/storage-<serial>.cache` by its filesystem's serial,
+so a card put back opens at once with its own numbers and never another
+card's. Its systems are where the library reads them (src/card2lib.h's
+listing: its `roms/` or `Roms/` folder in any case, else its top; a
+system's own folder while it has games, else its EmulationStation folder
+with the most), whether or not its games are in the library. Its first walk
+is the system card's first walk: Zyper over "Measuring the card".
+
 Host shots: `--storage main|system|art|states|delete|done|first|music|videos|books|media-delete|videos-delete [ROW]`
 and `--storage-sort size|az|last`, on a stand-in card of 128 GB nearly full;
-`tools/storage-shots.py` takes them all in both themes and every language.
-The numbers, the cache, the media pages' rows and their deletes, and X's
-orders are held by `make check-storage`; what fits, in every language, by
-`make check-i18n-shots`.
+on a handheld with two slots (`--device r36s`) `--storage card2 [eject|both|system|other]`,
+`card2-off`, `card2-both`, `card2-ejecting`, `card2-busy`, `card2-out`,
+`card2-ejected`, `card2-reading`, `card2-checking`, `card2-unreadable`,
+`card2-held`, `card2-first` and `card2-pop-joined|left|ejected`, on a
+stand-in second card of 256 GB from ROCKNIX, and `--press l1|r1` with
+`--shot-at` for a turn; on a handheld with one slot each is the page as it
+was. `tools/storage-shots.py` takes them all in both themes and every
+language. The numbers, the cache, the media pages' rows and their deletes,
+X's orders, the second card's numbers, cache and Games on Both Cards, the
+tabs' turns and ends, and MENU's row with both cards are held by `make
+check-storage`; the tabs, Use for Games and Eject against a stand-in
+cardslot (its state file and FIFO) in the real launcher by `make
+check-storage-walk`; what fits, in every language, by `make check-i18n-shots`.
 
 ---
 
@@ -6687,6 +7071,11 @@ ahead are asked for again when the grid is back. The row keeps eight.
 - Pairs of buttons with a slash and no spaces ("L1/R1", "Left/Right"), chords
   with a plus ("MENU+VOL").
 - Counts as "3 / 12"; lists of facts separated by " · ".
+- The two cards of a handheld with two slots are the **System Card** and
+  the **Second Card** (11.77), names in every language (GLOSSARY.md); in
+  running text "the second card" in lower case ("Second card out"), and a
+  notice names the slot as the handheld prints it ("TF2", from the
+  profile), never a word of its own.
 - No exclamation marks, except in Zyper's bubble.
 - Errors say what happened and what to do, without apology.
 - In every language (11.30, `res/strings/GLOSSARY.md`): the same term for
@@ -6895,7 +7284,8 @@ the tiles' style is read off a name.
 | Layout tokens | `tools/designdef.py` → `src/ds/layout.h` | where the launcher's own parts sit (section 5, Layout): `DS_PAGE_*`, `DS_TILE_*`, `DS_LIST_*`, `DS_BADGE*`, `DS_MARK_*`, `DS_HINT*` |
 | Primitives | `src/ui.c`, `src/ui.h` | text and its faces, the rounded rect, the panel's slab (`ui_panel`), lift, scrim, the rail, button glyphs (`ui_button`, 11.9), the generated cards |
 | Layout engine | `src/ds/flex.c`, `flex.h` | boxes laid out by rules (section 5, The system): `ds_flex_begin`, `ds_flex_add`, `ds_flex_solve`, `ds_flex_rect`; `check-flex` holds its rules |
-| Stroke marks | `src/ds/glyph.c`, `glyph.h` | the `ui_glyph` marks (30) and their cache; `check-glyphs` holds each to 32 strokes and 4 arrowheads |
+| Stroke marks | `src/ds/glyph.c`, `glyph.h` | the `ui_glyph` marks (33) and their cache; `check-glyphs` holds each to 32 strokes and 4 arrowheads |
+| A row of tabs | `src/ds/tabs.c`, `tabs.h` | 11.3's tab row: `ds_tabs_draw` (the L1 and R1 glyphs, the tab on in **label**, the others in **meta** **text-dim**, the move between two), `ds_tabs_bar` (the **accent-ink** bar under the name on), `ds_tabs_turn`, `ds_tabs_p`. A row that goes round (MENU's, the in-game menu's) or one that ends at its first and last tab (Storage's cards, 11.32) |
 | Page frame | `src/ds/page.c`, `page.h` | `ds_page_frame_of`, one column of boxes on the layout engine (the heading's band **page-body-y** tall, the body with two tiles and a line of words **page-news-drop** under them, the line of marks **page-line-over** over the keys, the keys on the foot inset); the heading (`ds_page_head`: `DS_HEAD_BALANCED`, `DS_HEAD_TWO`, `DS_HEAD_SUB`); the line of marks over the keys (`ds_page_line`, its tones `DS_TONE_*`); a line of words under the tiles (`ds_page_meta`); the foot (`ds_page_foot`). `page_top` (`src/usbdrive_screen.c`) draws the ground and Zyper and hands back the frame. |
 | A question with two answers | `src/ds/confirm.c`, `confirm.h`; the questions `src/confirmq.c`, `confirmq.h` | 11.3: `ds_confirm_layout`, `ds_confirm_draw` (the heading, the question wrapped, the two slabs, the fill, B's glyph, the press). In `src/main.c`, `confirm_ask` runs one (`PANEL_CONFIRM`, its press kept in the panel's copy) and `confirm_preview` draws one for a shot. `check-confirm` |
 | Tiles and the list | `src/ds/tiles.c`, `tiles.h` | `ds_tiles_draw`: `DS_TILES_ROW`, `DS_TILES_GRID`, `DS_TILES_LIST`. In `src/main.c`, `tiles_show` takes the style as the panel's kind (`PANEL_TILES`, `PANEL_TILES_GRID`, `PANEL_LIST`) and each tile's mark. |
@@ -6910,7 +7300,7 @@ the tiles' style is read off a name.
 | A choice's picture | `src/ds/preview.c`, `preview.h` | 11.3: the column at an option list's left (`menu_pick_hover`): `ds_preview_layout` on the layout engine (the small screen a 4:3 leaf, **preview-note-gap**, the note's room in meta lines, the set's tallest), `ds_preview_screen_begin` / `ds_preview_screen_end` (the screen's ink, its **edge** frame of `DS_FRAME` and its corners `DS_RADIUS_ROW`, the focus fill's beside it), `ds_preview_note`; the column **preview-col-w**, to **preview-col-min** where the choices run long (`ds_preview_col_w`), **preview-gap** from the rows. The Display list's picture is `src/dmodepreview.c`, each mode placed as Diatom places it (`src/dmodefit.c`, `check-dmodefit`). |
 | A row's scale | `src/ds/scale.c`, `scale.h` | 11.3: the graded bar a row carries as its value (`ds_scale_value`, `ds_scale_parse`), drawn by `menu_draw` in the page's scales' column (`ds_scale_draw`, `DS_SCALE_MIN_W`, `ds_scale_num_w`); `check-scale` holds the value's round trip and range and the knob's place in both themes. |
 | A color chart | `src/ds/colorref.c`, `colorref.h` | 11.3: `ds_color_ref_draw`, the 24-patch chart, a grey ramp and the hues, tall in a column or wide in a list's picture. |
-| Status corner | `src/status.c` | 11.12. Its marks keep drawings of their own, by decision (2026-11-14, round 2 of the design system): at 24 units, 15 pixels on the panel, each shows a state - a signal's lit arcs, a charge, a sweep - and is drawn for that size as a distance field, where `ui_glyph`'s are 56 to 72-unit marks for a choice. They share their distances (`src/ds/sdf.h`), not their shapes. |
+| Status corner | `src/status.c`; the charge's digits `src/topbar.c` (cell_digits) | 11.12. Its marks keep drawings of their own, by decision (2026-11-14, round 2 of the design system): at 24 units, 15 pixels on the panel, each shows a state - a signal's lit arcs, a charge, a sweep - and is drawn for that size as a distance field, where `ui_glyph`'s are 56 to 72-unit marks for a choice. They share their distances (`src/ds/sdf.h`), not their shapes. |
 | Zyper | `tools/zyperdef.py` → `src/zypermark.h`; `src/zyper.h` (`src/zyperhead.c`, `src/zyperbody.c`); `src/zyperdraw.c` | section 10 |
 | Art | `res/` | the table below |
 
@@ -7854,7 +8244,9 @@ panel, counted at each vertical blank as `px2-shot --fps` counts them, and
 Speed left out, as PICO-8 says nothing of it. portkeys draws both on the
 panel's cursor window with the volume bar and "Getting hot", in one frame
 (tools/pkover.h), and keeps PICO-8's display borrowed while they show (only
-over your PICO-8, whose script opens its display once). On-Screen Stats is
+over your PICO-8, whose script opens its display once). On the display
+engine's layer (11.6) nothing is borrowed, and the line leaves FPS out for
+now: that display gives a program no vertical blank to count frames at. On-Screen Stats is
 turned on in the menu over it (its row: On or Off on Left and Right, A its
 page, the same one as over a game) or over a Diatom game; portkeys reads it as
 the menu closes.
@@ -8542,7 +8934,10 @@ the launcher's (`menukeys` in its database). **The screenshot**: over your
 PICO-8 its own 128 x 128 picture as before, over any other port the whole
 frame on the panel, turned back to landscape, to `Screenshots/<System>/<the
 game> <time>.png` (the launcher hands the folder over to every port), with
-the shutter, the buzz and the pop-up with the shot in it. **The lock** is
+the shutter, the buzz and the pop-up with the shot in it. On the Brick, the
+Brick Pro and the Smart Pro the frame is the page of fb0 its pan shows, as
+the in-game menu keeps it, read and nothing written: the port's own frame,
+landscape before the Smart Pro's kernel turns it. **The lock** is
 the launcher's own, as on every screen and in a game *(on my R36S,
 2026-12-03: it behaves like the other locks, the screen dark and the
 pop-up for holding START+SELECT; until then portkeys
@@ -8723,8 +9118,9 @@ yet: their keys are portkeys'.
   on, not MP4's own lock, and on the home over the theme's plain color. One
   lock code for the whole OS: the picture under it, live, where the screen
   can draw it, else the screen as it was, blurred.)*
-- **MENU > System > Hotkeys** ends with them, under a rule, the footer saying
-  "On every screen, in a game too." while the cursor is on them: Screenshot
+- **MENU > System > Hotkeys** ends with them, under a rule, first **MENU
+  Button** (below), the footer saying
+  "On every screen, in a game too." while the cursor is on the chords: Screenshot
   and Lock Screen with their chords (A captures: MENU held, then a button,
   MENU let go keeps it; a button the other has asks the swap question), and
   **Hold to Unlock**, 0.5, 1, 2, 3 or 5 s ("0,5 s" where the language writes
@@ -8738,6 +9134,55 @@ yet: their keys are portkeys'.
   stand-in on the stage, never the handheld. Settings lights MENU alone: with the
   shoulders lit too it turned to show them and MENU's dots went out of
   sight; the lock's lesson faces front, MENU a tab and L2 standing up.
+
+**MENU Button** *(2026-12-10: the R36H is the R36S's board in a case with
+no key on FN's pin, so it never reached MENU; my pick: a row on every
+handheld, the choices each one has: "have it for all systems, but for those
+that don't have a stick, show the MENU and hold SELECT options". The hold
+builds on a contributor's change for the R36H, #689)*. Which button opens
+MENU, the first row under MENU's rule, round on Left and Right (A too), its
+value that button drawn as its glyph (its own key's for its own), or
+**Hold SELECT** in words, in the
+**accent-ink** where it is not the handheld's first; its footer "Opens MENU
+everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
+
+- **The choices**, from the profile, never a list of handhelds: the
+  handheld's own key (MENU, FN) where it prints one; **R3** and **L3** where
+  it prints that stick; **Hold SELECT** always. The first is its own key,
+  else R3, and is kept as no setting at all (`menubutton` in the device's
+  database, the choice's word otherwise). The Pixel 2, the Brick and the
+  Smart Pro show MENU and Hold SELECT; the R36S FN, R3, L3 and Hold SELECT;
+  a handheld with no MENU key and two sticks, R3 (first), L3 and Hold SELECT.
+- **The handheld's own key stays MENU** whatever the choice: it has no other
+  use, and no choice leaves a player with no MENU.
+- **R3 or L3** is MENU's alone, on every screen, in a game and over a
+  program: MENU held while it is, its press as it is let go, MENU's chords
+  under it (R3+L1 the screenshot, R3+L2 the lock, R3+VOL the backlight where
+  that is MENU's, R3+START held Home). A game never sees it: Diatom turns it
+  into MENU before the core reads the pad (RUN `menu=r3`), so a PlayStation
+  game loses R3 and Gearcoleco its keypad's 8, which Button remapping can
+  give another button. A program sees it, as it sees MENU's chords'
+  buttons: portkeys holds no pad (above), and opens the in-game menu as it
+  is let go.
+- **Hold SELECT**: SELECT alone held a second is MENU, held from then, its
+  chords MENU's, and opens MENU as it is let go unless one of them took it;
+  a SELECT let go sooner is SELECT's press, given as it is let go, on the
+  launcher's screens and in a game alike. A button pressed under SELECT
+  first makes it SELECT's chord and no MENU: the hotkeys (SELECT+R1 saves)
+  and Hold to Unlock (SELECT and START together) work as ever, and SELECT
+  held a second, then START held, is Home. A game button already held as
+  SELECT comes makes SELECT the game's at once (the soft reset), the d-pad
+  aside, which a hand holds to play. The capture screen of the hotkeys reads
+  SELECT as their holder, however long.
+- **MENU is drawn as the handheld's own key** wherever the launcher names
+  MENU, as that key opens it whatever the choice; on a handheld with none,
+  as the MENU Button: hints, the tutorial's lessons and its drawing (the key
+  lit), the chords' rows ("R3+L1"), the words ("Press R3 for settings",
+  "Hold SELECT for settings, anywhere."). The row's value is always the
+  button chosen.
+- The launcher, Diatom (RUN `menu=`), portkeys (the same setting) and Home
+  (tools/zyhome.c, from a word the launcher leaves beside its socket) judge
+  it by one rule and one hold.
 
 Host shots: `hotkeys-menu-keys`, `hotkeys-menu-capture`,
 `hotkeys-menu-capture-keys`, `menu-locked` (`--menu-lock K`) and
@@ -8790,6 +9235,33 @@ image by the same script, not patched. A resume point is one core's own
 here too: the header says "Snes9x 2010" or "Snes9x" (src/corestate.c). The
 current Snes9x has no frameskip option of its own, so fast forward draws
 every frame it runs on it (src/coreopts.c).
+
+The Game Boy Advance shelf has two cores the same way (my call, after
+1.1.1): **mgba**, the default it always was, or **gpsp**, libretro's gpSP
+(libretro/gpsp at 5819380, the commit ROCKNIX and Batocera pin), for its
+ARMv8 dynarec: a game too slow on mGBA on a weaker handheld, or a player's
+choice. Built in the same image by the same script, not patched, with
+platform=arm64 as Batocera builds it for aarch64: its plain unix build has
+the dynarec on x86 alone. mk/gpsp-check.sh, run on every build, holds the
+core to it (the JIT cache mapped and holding code), and to its name, its
+memory map, its save RAM and its states. The rest as the Game Boys':
+
+- **A resume point is one core's own:** "mGBA" or "gpSP" (src/corestate.c).
+- **The battery save is one file**, `<rom>.srm`. gpSP writes its whole save
+  memory, 128 KB, mGBA the save's own size, and the layouts are the same
+  (SRAM and flash byte for byte, EEPROM in 8-byte blocks); Diatom loads the
+  part that fits (diatom/src/save.c).
+- **The same clock:** gpSP's cartridge clock is the time of day, as mGBA's
+  is, where its own default counts emulated frames (src/coreopts.c), and its
+  fast forward skips drawing as mGBA's does.
+- **The BIOS:** gpSP reads Bios/gba_bios.bin when it is there and has an
+  open one of its own when not, and boots the game, not the BIOS's intro.
+- **The buttons:** X and Y are ZyperOS's turbo on both; L2 and R2 are mGBA's
+  own Turbo L and R, and nothing on gpSP, and the Controls tab says the
+  running core's (src/controls.c).
+- **Achievements:** RetroAchievements lists gpSP as unusable for them, and
+  its memory map leaves out the cartridge's save RAM, so the guide says to
+  play on mGBA for them.
 
 ### 11.63 Zipped games
 *(NextUI's top ten.)*
@@ -9382,6 +9854,11 @@ Names' Short, as it ships; its File Name gives every one of them the brackets
   (`menu_row_moves`), from its start.
 - **No file, no row**: Install PortMaster's entry and Splore's are ZyperOS's
   own, with no file of the card's behind them.
+- **Card**, after File and Discs, on a handheld with two card slots once a
+  second card's games were in the library since the start (11.77): the
+  card's mark and "System Card" or "Second Card"; "Second Card (out)" with
+  the mark crossed while that card is out of its slot (its File still
+  shown). Elsewhere, no row.
 
 Read as the page opens, with the rest (src/gameinfo_screen.c's `gi_gather`):
 one stat, and a set's folder or its `.m3u` read for Discs; nothing more for
@@ -10296,7 +10773,13 @@ his legs go only for a left or right share. Up and down use the same line:
 under 90% his head follows the stick (**zyper-follow**) and no leg moves;
 past it up he jumps 42 units (**zyper-hop**, **quick** on the ground before
 the next, a 6% squash for **press** as he lands, his ear back, a shadow under
-him that the jump makes smaller); past it down he lies down, his tail going.
+him that the jump makes smaller); past it down he lies down, his tail going,
+and past it down with a left or right share of 12% or more he crawls the
+share's way on his belly, 50 to 160 units a second by the share, each leg
+reaching on past where lying puts it and back, a front leg with the hind
+leg of the other side. One pose at a time: a thumb's full push down drifts
+10 to 30% to a side, and until 2026-12-11 he lay down and ran at once on it
+(his gait came from the push's length, his lying from its down share).
 Under the strip, the stick's dot in a circle with the run line at 90% and a
 mark at each of the four ways: a way's mark turns **accent-ink**, with the
 measure's **move** for a way, the first time its own share passes 90% (a
@@ -10306,14 +10789,52 @@ stick and a set of gains: the hop of 8.3, a pant (**zyper-pant**) and
 stick's click glyph (L3 or R3) and the push in the **title** size ("Left
 100%"), and what Zyper does at that push, one word for each thing: Still,
 Walk and Run for a push left or right, Look Up and Look Down for one up or
-down under 90%, Jump and Lie Down past it (Run, Jump and Lie Down, the ones
-past the line, in **accent-ink**). A jump or lying down is said before his
-gait, his gait before his head; the word is the hero's own
+down under 90%, Jump, Lie Down and Crawl past it (Run, Jump, Lie Down and
+Crawl, the ones past the line, in **accent-ink**). A jump, lying down or a
+crawl is said before his gait, his gait before his head; the word is the
+hero's own
 (`sh_hero.doing`), so it cannot say another thing than he does. The stick
 pushed further is the one shown. Y puts the gains of before on the driver
 (**Before**, "Before: run past 90%.") and Y again the calibration's, and the
 ways are counted again each time, so a short side stays unlit on the gains
 of before; A or B leaves, and the calibration is what stays.
+
+**Zyper's secret.** *(2026-12-11.)* Nothing on the screen, in the guide or
+in any string says it is there. A stick held past the run line down for
+**hold-egg** (5 s) without a break, and Zyper falls asleep where he is: his
+head goes down onto his paws over **zyper-doze** (out), his eyes shut at 60%
+of it, and at its end he curls up in a ball, his tail tucked round him,
+breathing slowly (**zyper-sleep**), his pixel z's going up (10.1) and a soft
+**snore** as he breathes in, once a breath. A dip under the line starts the
+count again; it counts the push, not the pose, so a crawl counts too. Let
+go, he sleeps on, so the handheld can be put down to watch him: the push
+that put him to sleep never wakes him, even drifting to a side, but any
+other push does, a new one any way or that one turning another way. His
+z's go in **exit**, and he stretches over **zyper-stretch**, each part on the
+turn curve: into a play bow, his rump up on straight hind legs and his
+chest down on his fore legs, bent at the elbow, forearms flat on the ground
+before him, yawning (his eyes shut, his jaw dropped open);
+then forward onto straight fore legs with his hind legs stretched out
+behind him; then up. Then he does what the push says.
+
+A stick held past the line up for **hold-egg**, jumping all the while, and
+once he lands a cape unfurls from his shoulders (**move**, out) in the
+accent you chose (3.5), its lining that a shade darker, toward his
+outline; he stands in it for **hold-cape**, crouches for **press**, and flies
+up and away toward the way he faces over **zyper-fly** (in) with a
+**whoosh**, his fore legs ahead, his hind legs back and his cape streaming,
+by whole cells, his shadow going as he rises. Held up, he stays away; once
+the stick is let go, and away at least **hold-away**, he flies back in from
+the other side, as if round the world, over **zyper-return** (out), with a
+softer whoosh (60%), lands where he took off with the **press** squash, his
+cape folds away in **exit**, and he pants once, proud.
+
+Only Zyper changes. The word beside the circle stays the push's all the
+while (Lie Down while he sleeps on a held Down, Still once it is let go,
+Jump while Up is held), the four ways go on counting, A, B and Y do what
+they always do, and the calibration is what it was: the hero
+(`src/stickhero.h`) has no part in the gains, and the same pushes through
+the real screen save the same gains with his secret as without it.
 
 **The tutorial.** The sticks step (11.10) after Power, before the choices:
 the same measure on the stage, the step's glyph the stick measured. Every
@@ -10338,14 +10859,26 @@ rest only, each way's gain, the measure's readings, the commands),
 `plat_stick_gains`),
 `check-stickhero` (Try It's hills keep their greens as they go by; Zyper's
 head by a push under the line and no leg for it, a whole jump past it up in
-**zyper-hop** and **quick** before the next, lying past it down, his walk
+**zyper-hop** and **quick** before the next, lying past it down and
+crawling past it down with a share to a side, never lying and walking or
+running at once, his walk
 and run, each way counted once by its own share, glad once a stick and again
 after the other gains, his word and what he does the same at every push of
 a grid of them, and his drawing whole on its grid in every pose; the
-rules before run beside these and are caught), `check-tour` (the step only
+rules before run beside these and are caught; his secret on the step's own
+clock: asleep at **hold-egg** and not a step before, the count started again
+by a dip, his eyes shut, curled up and snoring on time, asleep on when let
+go or drifting, woken by any other push, the stretch's bow, yawn and hind
+legs in their order in **zyper-stretch**, the cape after the landing, the
+crouch, the take-off and the whoosh, away after **zyper-fly** and back only
+once let go after **hold-away**, landing after **zyper-return**, his word the
+push's throughout, and the same ways and glads with it as without; his z's,
+their shapes, their lanes and their times; and every pose of it whole on
+its grid), `check-tour` (the step only
 where the sticks can be calibrated), and the i18n shots: the row in both
 places, each stage of the measure, Try It in every push word and each of
-Zyper's seven, Reset's question, and the tutorial step.
+Zyper's eight, his secret's six (asleep, the bow, the hind stretch, the
+cape, flying off, coming back), Reset's question, and the tutorial step.
 
 ### 11.75 The cores Diatom maps ahead
 
@@ -10546,7 +11079,319 @@ none with the setting Off or on the Pixel 2), `check-gamern` and
 of an NES game's Controls tab on the R36S and the Smart Pro, On and Off, in
 every language.
 
-### 11.77 Developer Tools
+### 11.77 A second card
+*(XIN on the Discord, 2026-12-09: no option for a second card; my promise,
+"I'll implement it on version 1.1.2". My picks in the second card lab,
+2026-12-10: one library, folders as they are, the card in the details only,
+grey when out, asked first, the home first, the system card's copy, saves
+split, "Second Card".)*
+
+On a handheld whose profile has two card slots (`plat_card_slots() > 1`: the
+R36S's TF1 and TF2), the card ZyperOS starts from is the **System Card** and
+the other the **Second Card** (12). plastron's cardslot alone finds, checks,
+mounts and ejects the second (src/card2.h); the launcher reads its state file
+and keeps nothing of the card but whether its games are used, by its
+filesystem's serial (`card2.<serial>` in the device's database). On a handheld
+with one slot nothing here is drawn, asked or read, and the same on one whose
+system has no cardslot (its "has" line, as an R36S on a system older than its
+ZyperOS folder): `card2_offered` says which, once. With two slots and no
+second card since the start nothing changes either: no Card row, no mark.
+
+**One library.** The second card's games join the shelves as one list with
+the system card's, in each shelf's Sort By, with nothing to set
+(src/card2lib.h, src/card2_shelf.h). Its tree is read as it is: its `roms`
+or `Roms` folder in any case, else its top (ArkOS's second card); each
+system's folder there by the shelves' own rule (src/folderpick.h), ZyperOS's
+while it has games, else the EmulationStation folder with the most
+(ROCKNIX's `gba`). Nothing is moved or renamed. A system with games on the
+second card alone has its shelf on the home. Ports, MP4 and Downloads stay
+the system card's.
+
+**The same game on both cards** (the same system, the same launch path under
+each card's folder, in any case) shows once: the system card's copy, which is
+never grey and whose saves, states, title and play time are the game's. The
+second card's copy is kept apart for Storage's Games on Both Cards
+(`card2_listing_both_each`).
+
+**Where its files are.** Every place that acts on one game takes its card's
+games root and its folder there (`game_roms_root`, `game_folder`): its start,
+its details, Delete Game, Rename, its cover and video (in `.media` beside it,
+on its card), its achievements, the screensaver. Saves stay flat in the
+system card's `Saves/`; states keep today's key,
+`.userdata/shared/.zyperos/<the folder the game is in>/`, so a game moved
+between cards keeps them where the folder names match. Favorites and play
+time are (tag, file), as ever, and a collection's `/Roms/<folder>/<file>`
+finds the game on either card. The library's rows are the game's own
+folder's and file's; the saved library is the system card's alone;
+EmulationStation's index is a folder's under its own games root.
+
+**No link, FIFO or node on it is followed.** The second card can be ext4
+from another system, so it can hold a link that points at the system card or
+at the system's own files, and a FIFO or a device node under a game's, a
+cover's or a list's name. Every open (a read too), write, rename and delete
+the launcher makes of a path on it goes through src/pathat.h from the card's
+mount (src/card2io.h): each folder on the way opened from the one before
+with no link followed, and only a plain file opened, without waiting on a
+FIFO. Its listing lists no link, FIFO or node; Delete Game, Rename and a
+cover or a video written through one are refused, with the system card as it
+was; a game whose file, or a file its sheet names, is no plain file there is
+not started ("couldn't start it"), checked before any way it starts (a core,
+a script's or a port's request, Splore). A cover or a video fetched for a
+second card's game comes to RAM and is copied onto it beside its place and
+renamed over it (`card2io_place`), since curl writes by a path. The core
+(Diatom) and the snap player (mp4d) open a game's files by their paths: the
+launcher looks at each through src/pathat.h just before, and nothing on the
+handheld writes the card in between. A handheld with one slot opens
+everything as before.
+
+**Details.** X gains a **Card** row after File and Discs (11.69): the card's
+mark and "System Card" or "Second Card" in the value's colour
+(`MENU_GLYPH_MARK`); while that card is out, its mark crossed and "Second
+Card (out)". A fact the cursor never stops on; too long for its room (a long
+language), the words slide after the mark and the label stays whole.
+
+**Out of its slot.** cardslot's state leaving `mounted` (pulled, ejected,
+lent to Flash Drive): the pop-up "Second card out" with the card-out mark,
+and its games stay where they are, grey. In the List view a grey row is in
+**text-dim**, its name at 62% of that (`GL_GREY_NAME`; on the fill, over
+**on-accent**); its picture, in every view (covers, List, Grid, Video, the
+groups), is greyscale at 75% of its light (`card2_grey_surface`,
+`CARD2_GREY_LIGHT`), the same rule in both themes. A on one: **deny** and
+"Put the second card back in TF2", the slot as the profile prints it
+(`plat_slot2_name`), with the card-out mark; A's word on it is "Play (card
+out)", and on the cover row A's hint, on a grey game alone, moves left as far
+as the word needs to end at the page's margin. Its card back and mounted: "Second card back: its
+games are in", the same games, read again (and joined again only if they
+moved). The next start without it lists none of them.
+
+**The repair Storage asks for** (cardslot's `repairing`): the card stays in
+its slot, so its games go grey as when it is out but nothing is said; A on
+one is refused with the deny sound alone, and the status corner has the
+card's mark while it runs. Mounted again, the card is read again with
+nothing said: its folders that could not be read (below) may be read now,
+and the list of those left is the new read's.
+
+**A damaged card** (an exFAT with "cluster marked as free" folders, which
+the kernel refuses with EIO; cardslot's check is read only and mounts it as
+it is): a folder the listing reads that the card cannot (`lib_read_fault`:
+any error but the folder not there, not a folder, a link or memory) has no
+games, is never taken for an empty folder, and does not stop the read of the
+rest. The listing names those folders (`card2_listing.unread`, each one
+under the games root, "" for the root itself), only the root and the
+systems' folders it reads, never another folder of the card; Storage shows
+them. When the card's games join, the pop-up says them on a line of its own
+under its first: "2 folders on it cannot be read: gba, megadrive", three
+names at most ("5 folders on it cannot be read, gba, megadrive, gbc among
+them").
+
+**A card put in while the handheld runs.** TF1 and TF2 share one supply
+(vcc_sd), and the system card resets when a card touches the second slot
+while the handheld runs (measured on an R36S V21: 5 times of 5 under load, 2
+of 5 at rest; the kernel recovered each time). So the first pop-up after a
+card went in while the handheld ran (the slot seen empty, cardslot's
+`absent`, since the start) ends with a line of its own: "Next time, put it
+in with the handheld off.", after the folders that cannot be read: under "9
+games joined from the second card", "Not now: Storage can add it later" or
+"Second card back: its games are in", and alone for a card whose games are
+not used. Once each time a card goes in; never for a card in at the start
+("Second card ready" never has it), nor after a repair.
+
+**A card not seen before.** cardslot's `serial` with no answer yet: its games
+are listed first, then a question over the home or a shelf, never over a
+game: heading "A second card is in TF2" (`CQ_HEAD_SLOT2`), "256 GB · exFAT ·
+1019 games in roms/. Add its games to the library?" (its size as Storage
+heads a card, its format, its games, and their folder, or no folder when they
+are at its top), **Not Now** at the left and **Add Its Games** at the right,
+the cursor on Add Its Games (`CQ_START_RIGHT`: nothing is lost either way,
+and Storage's Use for Games turns it over after). Add: "9 games joined from
+the second card". Not Now, or B: "Not now: Storage can add it later". Asked
+once for each card; MENU or POWER leave it unanswered, to be asked again.
+
+**The start.** The home comes at its usual time with the system card's games:
+nothing waits for cardslot. While cardslot reads or checks the card, or its
+games are listed, the card's mark is in the status corner (11.12). When they
+join: "Second card ready: 9 games joined"; a card used before and put in
+later says "Second card back: its games are in". The listing runs on a thread
+of its own; the join is one step on the shelf's pass, every shelf built again
+from the games it already shows with nothing of the system card read again,
+the cursor on its game. zyperos.log says "card2: N games read in M ms". Use
+for Games turned off in Storage: its games leave; on, they join (Storage says
+so itself). What stops the listing's use of the card is registered with
+`card2_on_let_go` for Eject and Flash Drive.
+
+**The pop-up pill** (src/ds/pop.h): a mark and one line in **meta**
+**text**, in a pill of **surface** at 93% in its **edge**, lifted as
+**elevation.focus-small**, eight grid steps high at the inset under the top
+edge, centered, the mark 40 across in **text-soft**. A further fact (the
+folders a damaged card cannot read, to put the card in with the handheld off
+next time) is a line of its own under the first, three facts at most, the
+pill a line taller for each. As wide as its longest line and at most the
+standard panel (800), clear of the clock and the status corner; a fact
+longer than that is two lines, balanced: never cut nor sliding. In over
+**quick** on **out** sliding down 24, held **hold-short** for one line,
+**hold-long** for two and **hold-line** more for each line after, out over
+**fade-out**; a new line while it is up changes the words where it is. It
+takes no press; the volume bar comes first where the two meet. Storage's
+notices use it too.
+
+Host shots: `ask-card2-ask` (and `-one`, `-top`, `-top-one`), `card2-pop-*`
+(each pop-up; a long line wraps to two in the standard panel's width;
+`-joined-unread`, `-back-unread-1` and `-ready-unread-some` with a damaged
+card's folders; `-joined-put-in`, `-not-now-put-in`, `-back-unread-put-in`
+and `-put-in` for a card put in while the handheld runs), `card2-grey` (the
+cover row), `card2-grey-list`, `card2-grey-grid`, `card2-grey-video`,
+`card2-info-second`, `card2-info-system`, `card2-info-out` and
+`card2-corner`; the walk is `check-card2-walk`, the rules
+`check-card2-library`.
+
+### 11.78 Battery almost empty, over a port
+
+*(My ask, 2026-12-11: a port keeps no save state, so what a player had not
+saved in it was lost when the battery ran out and the port ended, with
+nothing said before. Over a Diatom game nothing is lost that way: the
+launcher saves the game and its state as it powers off.)*
+
+**What.** Over any port (PortMaster's, OpenBOR, a standalone emulator) and
+your PICO-8, the notice over a game (11.7), as "Getting hot" is over a port
+(11.23): a slab of **surface** at 85%, **radius.panel**, at the bottom
+center, "Battery almost empty" in **meta** **text-dim** over "Save your game
+now." in **label** **text**, left-aligned beside a mark as tall as the two
+lines, where an achievement's badge goes. The mark is the status corner's
+battery (11.12), as wide as a badge, at the critical level off the charger:
+its outline and the sliver of its fill in **warning**, as the start with a
+battery too low draws it (11.24). Held **hold-save-now**, half again a
+notice's four seconds, since it comes in the middle of play and asks for
+something to be done. It takes no press, as no notice over a game does: in
+play there is a key down at almost every moment, and a press that took it
+down would take it down unread. No sound (9).
+
+**When.** portkeys reads the battery every 5 s, with the readings the empty
+battery is judged by (src/battempty.h), and says it at the first reading at
+the critical level off the charger, `status_batt_level`'s 5% or under: the
+level at which the corner's battery and your PICO-8's low-battery disc
+blink. Once a crossing: a gauge that reads 5, 6, then 5 again says it once.
+A reading on the charger lets it be said again at the next crossing, and
+lets go of one not up yet. A program still starting has no display to show
+it on, so it goes up as soon as the program's display has settled, and is
+held its time from then. A heat notice or a screenshot's pop-up that comes
+after it takes its place, as one notice over a port takes another's.
+
+**The end is as before.** At 2% on two readings in a row, or under the
+handheld's empty voltage on three, the port ends and the handheld turns off
+as POWER does (11.24, src/battempty.h). A worn battery whose level reads high
+and runs out by its voltage reaches that end with no notice first: the
+voltage has no "almost empty" line yet.
+
+**Where it shows.** On the handhelds whose display portkeys draws over: the
+Pixel 2, the R36S and the BatleXP G350, on the cursor window the volume bar
+uses (11.6). The TrimUI Brick and Smart Pro draw nothing over a port yet (their
+framebuffer has no master to borrow), as they draw neither the bar nor
+"Getting hot" there.
+
+**Made where.** The launcher renders it in both themes as it hands over to
+the port, beside the heat notice (`launch_port`; `src/portmenu.h`'s
+`PORT_BATT_LIGHT` and `PORT_BATT_DARK`; `NOTICE_MARK_BATTERY`), and portkeys
+scales it to the panel and shows it in the theme the bar would be in at
+that minute (`batt_save_note`, `batt_save_up`). Host shot: `--popup
+battsave`.
+
+**Checks.** `check-portkeys-flow` (the real loop: said once at the first
+critical reading over a port as over your PICO-8, the next pass at once to
+put it up, before the empty battery's end; never on the charger, at 10% or
+from no reading; once however the gauge wobbles over the line; again only
+after the charger came and went),
+`check-i18n-shots` (`popup-battsave` in every language on every handheld),
+`check-strings` and `check-design`.
+
+### 11.79 Updating the library
+
+*(2026-12-06: a player copied thousands of games onto his card and the
+start's read of it took 15 to 20 s with nothing on screen to say so; he
+went into the menus thinking something had gone wrong, and back on the home
+everything was there. Its place, its words and its timing are my choices
+of 2026-12-11.)*
+
+**What.** A start shows the saved library at once (`src/savedlib.h`) and
+reads the card again on a thread of its own once the first frame's art is
+in (`lib_read_step`, `lib_check`). While that read goes on, Zyper says
+so in a pop-up on the home and the games shelf: the song pop-up's slab
+(11.22) in its place, the top at y 96, with **"Updating the library"** in
+**label** **text** under the games found so far in **meta** **text-dim**
+("1240 games found", its digits tabular). Nothing waits for it: every press
+works as before, a game starts, a menu opens; the pop-up is never drawn over
+a menu, a game or MP4's screens, and comes in again when the shelf is back.
+
+**One read for every reading of the card again.** MENU > a system > Rescan
+Folder, closing File Transfer, and the files File Transfer brings in behind
+the shelf read the card the same way, on the same thread, with the same
+pop-up (`lib_read_again`): no "Scanning..." panel, no shelf frozen while it
+reads. Rescan Folder closes its menu at once and the shelf works on. A read
+asked for later forgets EmulationStation's lists first, so a `gamelist.xml`
+copied on is read again, and builds every shelf again at its end whatever it
+found, as Rescan Folder always did: MP4's albums and new covers are not in
+what the read compares. One read at a time: one asked for while another
+runs comes right after it, the pop-up staying up between them, its end
+saying what they changed together.
+
+**When.** A start's read only when it is still going **hold-scan** (1000 ms)
+after it began. On my card, 8,844 games with nothing changed, the read is 0.6
+to 0.7 s, so a usual start never shows it. A read the player asked for
+(Rescan Folder, closing File Transfer) comes up at once, the answer to the
+press. In over **quick** on **out**, sliding down 14 as it fades up, as the
+song's; Zyper hops as it comes and breathes and blinks while it stays.
+
+**The count.** The games the read has found so far, growing as it reads:
+each folder's games are said one by one while its directory is read
+(`lib_scan_listing_seen`), not only once the folder is done, so a folder of
+thousands counts up on a card that reads slowly. It never goes back.
+
+**At the end.** The shelves are built again, the place kept, and the
+pop-up says what changed, a fact a line, where it was: the new games
+("4307 new games"), or the games gone when none came, under the systems
+that came ("4 new systems"), else the games gone beside new ones, else "On
+the shelves now". A read that was up and found nothing new says "No new
+games" under "The card is as the shelves show it". A new and a gone game
+are counted by their files against what the shelf showed, so a renamed one
+is both. Held **hold-short** from the end, then out over **fade-out**; Zyper
+hops again as it changes, with no second slide. A start's read over before
+**hold-scan**, or one the files File Transfer brought began, says nothing
+unless games came or went, and then only what changed; a read asked for
+always says its end. A read whose answer is nobody's (the shelves read again
+meanwhile another way: System Order turned, a game deleted or renamed) goes
+over **fade-out** with nothing said. A read begun while the last one's words
+are up takes the slab where it is.
+
+**The row makes room.** On Spotlight and Gallery, when the end lands on
+the home, the row drawn last makes room: each system slides from where it
+was drawn to its new place in **move** on **out**, and a system that came
+rises 24 into its place from six tenths of its size as it fades up over the
+same time; the focused system's name and count fade up in **quick**. The
+Grid's own glide (11.1) moves its tiles. On a games shelf the shelf changes
+in place, as before.
+
+**One Zyper at a time.** The song's pop-up has the place while it is up;
+Zyper's bubbles with news (11.70, System Update's, Downloads') wait while
+the library's is up, as they wait for the song's. The thread that reads the
+card hands the count to the frame through one atomic number; the shelves
+are built on the frame's own thread, as before.
+
+**What keeps its panel.** MP4's own Rescan Folder, which reads its music,
+books and videos and not the games, and Home Systems, which builds the
+shelves again from the saved library, keep their "Scanning..." panel.
+
+**Checks.** `check-libpop`: the pop-up's life on the design's clocks and its
+words, an asked read's, the count said while a directory is read, and five
+starts of the launcher in desk mode, two on a card that reads slowly
+(`tools/slowcard.c`, each directory entry 1 ms): up a hold-scan in and not
+before, its count rising also inside a folder, a press moving the cursor
+meanwhile, the end's words and SNES coming into the row; an unchanged card
+that shows nothing; a game more that says only that; and MENU > Rescan
+Folder with games copied on while it runs, the menu closing at once, no
+"Scanning..." panel, the pop-up up at once and counting, the shelf working
+meanwhile and the end's words. The i18n shots of each state in every
+language.
+
+### 11.80 Developer Tools
 
 *(My design, 2026-12-11.)* Pages for debugging and growing
 ZyperOS on the handheld itself, behind **MENU > About**'s last row,

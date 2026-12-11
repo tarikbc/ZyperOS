@@ -1,0 +1,15 @@
+# plastron's cardslot on the BatleXP G350 (package/cardslot): its second card
+# slot, TF2/EXT, as games storage beside the system card in TF1/INT.
+#
+# DISK: TF2 is the sdio controller, mmc1 in the board's device tree
+# (rk3326-batlexp-g350-zyperos.dts's aliases), so the kernel names its card
+# mmcblk1. Its card-detect pin is gpio3 PB6, active low (the R36S's
+# rk3326-gameconsole-r3xs.dtsi's &sdio, which the G350's tree includes and
+# does not change; docs/devices/g350.md).
+DISK=mmcblk1
+# SLOT: as ZyperOS's profile names it (src/device/g350_profile.c slot2_name);
+# the case prints TF2/EXT
+SLOT=TF2
+# A check's report goes beside the system card's own (etc/default/datapart's
+# CHECK_LOG), on the system card
+CHECK_LOG=/mnt/SDCARD/.userdata/g350/logs/second-card-check.txt

@@ -13,4 +13,8 @@ CHECKS += check-portal
 #| from one File Transfer to the next at the same address (its PIN screen, past its PIN, and back
 #| from the browser's back/forward cache), and a drop in the middle of an upload: the file waits
 #| for the handheld and goes on to the byte, after a stall too, Stop sending, the give-up and Try
-#| again, and a reload with the file picked again (needs Chrome)
+#| again, and a reload with the file picked again; the second card as a place of its own after ROMs
+#| (its mark, its own folder names, a note, ROMs "· system card", a room line and meter for each card),
+#| dim and refusing uploads with the handheld's words while it is out, today's page with no cardslot
+#| state, and in all eight languages with its pictures, light and dark, in `build-native/portal-shots/`
+#| (needs Chrome)

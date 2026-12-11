@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* MENU > About > Developer Tools: src/devtools_screen.h, its rules
- * src/devtools.h, DESIGN.md 11.77.
+ * src/devtools.h, DESIGN.md 11.80.
  *
  * Its first screen is a menu with tabs, one a group, as MENU's are: the
  * group's pages as rows, each with a line that says what it holds. A page is

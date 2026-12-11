@@ -93,6 +93,14 @@ const device_profile device_profile_r36s = {
 	/* Its OTG port is for the computer and accessories alike; its DC port
 	 * charges */
 	.usb_shared_port = true,
+	/* Two card slots: TF1-OS (sdmmc, mmc0, the system card) and TF2-GAME
+	 * (sdio, mmc1), each with its own card-detect pin (TF2's gpio3 PB6,
+	 * rk3326-gameconsole-r3xs.dtsi; plastron's r36s tree pins the mmc
+	 * aliases so TF2 is mmcblk1). The R36S Plus and the clone boards print
+	 * the same names. plastron's cardslot mounts TF2 (board/r36s's
+	 * /etc/default/cardslot) */
+	.card_slots = 2,
+	.slot2_name = "TF2",
 	/* ...and it is a USB host by default, as ArkOS, dArkOSRE-R36 and
 	 * ArkOS4Clone have it: a USB Wi-Fi adapter (the R36S has no Wi-Fi of its
 	 * own) works on a plain USB-C to USB-A adapter with no question and no

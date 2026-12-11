@@ -19,8 +19,14 @@
  * launch.sh then starts Diatom and the launcher again, as after any exit.
  *
  * MENU and START are the codes the device's input table maps to them
- * (src/device/<id>_input.h, which mk/cross.mk names for the build), so a
- * handheld that runs it needs no line here. */
+ * (src/device/<id>_input.h, which mk/cross.mk names for the build: the
+ * image's, <ID>_IMAGE_INPUT, every code the pads of the handhelds its image
+ * carries send), so a handheld that runs it needs no line here; and MENU is
+ * also the player's MENU Button (R3, L3, SELECT held: src/menubutton.h),
+ * which the launcher leaves beside its socket (src/ctl.h's CTL_MENU_NAME),
+ * read again at each press, as the player may change it while this runs.
+ * HOME, where a handheld has a key of its own for it (the Brick Pro's),
+ * does the same at its press (tools/zychord.h). */
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -127,7 +133,7 @@ static void go_home(void)
 	FILE *f = fopen(CTL_HOME_FLAG, "w");
 
 	if (f) fclose(f);
-	fprintf(stderr, "zyhome: MENU+START, back to the home\n");
+	fprintf(stderr, "zyhome: back to the home\n");
 
 	if (ctl_port_read(ctl_dir(), &pid, &since, path, sizeof path) && kill(pid, 0) == 0) {
 		script = pid_with_arg(path);
@@ -160,6 +166,19 @@ static void go_home(void)
 	signal_named("diatom", SIGKILL);
 }
 
+/* The MENU Button the launcher left (ctl_menu_read): its stand-in, IN_NONE
+ * for MENU's own key alone or for none left */
+static in_button menu_as(void)
+{
+	char w[16];
+
+	if (!ctl_menu_read(ctl_dir(), w, sizeof w)) return IN_NONE;
+	if (!strcmp(w, "r3")) return IN_R3;
+	if (!strcmp(w, "l3")) return IN_L3;
+	if (!strcmp(w, "select")) return IN_SELECT;
+	return IN_NONE;
+}
+
 int main(void)
 {
 	struct pollfd fds[MAX_PADS];
@@ -180,7 +199,7 @@ int main(void)
 		snprintf(path, sizeof path, "/dev/input/%s", e->d_name);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
 		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
-		/* A node that sends the table's MENU or START */
+		/* A node that sends the table's MENU, START or HOME */
 		for (i = 0; i < g_input.n_keys && !ours; i++)
 			ours = zychord_btn_of(&g_input, g_input.keys[i].code) != ZC_NONE &&
 			       g_input.keys[i].code <= KEY_MAX && HAS(keys, g_input.keys[i].code);
@@ -193,11 +212,13 @@ int main(void)
 	}
 	if (d) closedir(d);
 	if (!n) {
-		fprintf(stderr, "zyhome: no pad with MENU or START\n");
+		fprintf(stderr, "zyhome: no pad with MENU, START or HOME\n");
 		return 1;
 	}
 
 	zychord_init(&c);
+	in_button as = menu_as();
+
 	for (;;) {
 		struct input_event ev[32];
 		int wait = zychord_wait(&c, now_ms());
@@ -212,8 +233,25 @@ int main(void)
 					zychord_btn b;
 
 					if (ev[k].type != EV_KEY || ev[k].value == 2) continue;
-					if ((b = zychord_btn_of(&g_input, ev[k].code)) == ZC_NONE) continue;
-					zychord_key(&c, b == ZC_MENU, ev[k].value != 0, now_ms());
+					/* A press: the MENU Button as it is now; a change
+					 * drops a SELECT hold under way */
+					if (ev[k].value == 1) {
+						const in_button now_as = menu_as();
+
+						if (now_as != as) {
+							as = now_as;
+							c.sel_wait = c.sel_chorded = false;
+							if (c.sel_menu) zychord_select(&c, false, now_ms());
+						}
+					}
+					switch ((b = zychord_btn_of_as(&g_input, ev[k].code, as))) {
+					case ZC_MENU:   zychord_key(&c, true, ev[k].value != 0, now_ms()); break;
+					case ZC_START:  zychord_key(&c, false, ev[k].value != 0, now_ms()); break;
+					case ZC_SELECT: zychord_select(&c, ev[k].value != 0, now_ms()); break;
+					case ZC_OTHER:  if (ev[k].value) zychord_other(&c); break;
+					case ZC_HOME:   zychord_home(&c, ev[k].value != 0); break;
+					case ZC_NONE:   break;
+					}
 				}
 		}
 		if (zychord_due(&c, now_ms())) go_home();

@@ -76,6 +76,14 @@ bool dst_lights_line(dst_state *s, char *out, size_t cap);
  * missing. */
 bool dst_parse_io(const char *text, unsigned long long *rchar, unsigned long long *wchar);
 
+/* A partition's /sys/class/block/<name>/stat read (the kernel's
+ * Documentation/block/stat.rst): the bytes read and written, from its
+ * sectors read (the 3rd field) and written (the 7th), 512 bytes each. False
+ * with fewer than 7 fields. With two drives (luns.h), each partition's are
+ * added: the stat is the fallback for the gadget's thread, which serves
+ * both and counts both itself. */
+bool dst_parse_stat(const char *text, unsigned long long *rd_bytes, unsigned long long *wr_bytes);
+
 /* The tokens of a number on the page */
 enum {
 	DST_T_0 = 0,           /* DST_T_0 + d for the digit d */

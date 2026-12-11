@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Text page (DESIGN.md 11.77): every string the launcher
+/* Developer Tools' Text page (DESIGN.md 11.80): every string the launcher
  * shows (res/strings, src/i18n_ids.h), in each language Left/Right go
  * through, each marked where it is wider than a menu row's room in the
  * row's own type: the words a screen may cut. A shows the marked ones

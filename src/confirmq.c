@@ -108,6 +108,18 @@ static const cq_def CQ[CQ_COUNT] = {
 	 * nothing is lost */
 	[CQ_PHONE_NET] = { "phone-net", S_XFER_PHONE_NET_HEADING, S_XFER_PHONE_NET_ASK, NONE,
 	                   CANCEL, S_XFER_PHONE_NET_YES, 0 },
+	/* A second card not seen yet, in its slot (DESIGN.md "A second card",
+	 * my pick in the second card lab, 2026-12-10): its size, its format and
+	 * its games, and whether they join the shelves. Nothing is lost by
+	 * either answer (Storage's Use for Games changes it after), so the
+	 * cursor starts on Add Its Games, and B is Not Now */
+	[CQ_CARD2_ASK] = { "card2-ask", S_CARD2_ASK_HEADING, S_CARD2_ASK_FACTS, S_CARD2_ASK_ADD,
+	                   S_CARD2_NOT_NOW, S_CARD2_ADD, CQ_START_RIGHT | CQ_HEAD_SLOT2 },
+	[CQ_STORE_BOTH] = { "storage-both-cards", S_STORAGE_CARD2_BOTH_HEADING, S_STORAGE_CARD2_BOTH_ASK, NONE,
+	                    CANCEL, DEL, CQ_LOSES | CQ_COUNTED },
+	/* A few damaged files may be cut: it loses what no press brings back */
+	[CQ_STORE_REPAIR] = { "storage-repair", S_STORAGE_CARD2_REPAIR_HEADING, S_STORAGE_CARD2_REPAIR_ASK, NONE,
+	                      CANCEL, S_STORAGE_CARD2_REPAIR, CQ_LOSES },
 };
 
 const cq_def *cq_of(cq_id q)
@@ -203,9 +215,18 @@ void cq_text(cq_id q, char *out, size_t n, ...)
 	va_end(ap);
 }
 
-cq_state cq_start(bool side)
+cq_state cq_start(const cq_def *d, bool side)
 {
-	return (cq_state){ 0, side };
+	return (cq_state){ d && (d->flags & CQ_START_RIGHT) ? 1 : 0, side };
+}
+
+const char *cq_heading(cq_id q, const char *slot, char *out, size_t n)
+{
+	const cq_def *d = cq_of(q);
+
+	if (!(d->flags & CQ_HEAD_SLOT2)) return T(d->heading);
+	snprintf(out, n, T(d->heading), slot ? slot : "");
+	return out;
 }
 
 cq_step cq_press(const cq_def *d, cq_state s, cq_key k, bool fresh)

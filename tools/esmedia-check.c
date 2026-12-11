@@ -175,11 +175,11 @@ int main(void)
 	put("userdata/.keep", "");
 
 	printf("the frame's ask:\n");
-	CHECK(!es_ready("nds"));
+	CHECK(!es_ready(roms, "nds"));
 	CHECK(!es_media(roms, "nds", "Mario Kart DS (USA).nds", "Mario Kart DS (USA)", ES_COVER, false,
 	                out, sizeof out));
 	es_build(roms, "nds");
-	CHECK(es_ready("nds"));
+	CHECK(es_ready(roms, "nds"));
 	CHECK(es_media(roms, "nds", "Mario Kart DS (USA).nds", "Mario Kart DS (USA)", ES_COVER, false,
 	               out, sizeof out));
 
@@ -220,29 +220,29 @@ int main(void)
 	      ends(out, "/psx/media/videos/Crash (USA).mp4"));
 	CHECK(!es_media(roms, "nds", "Tetris DS (Europe).nds", "Tetris DS (Europe)", ES_VIDEO, true,
 	                out, sizeof out));
-	CHECK(es_has_video("nds", "Mario Kart DS (USA).nds", "Mario Kart DS (USA)"));
-	CHECK(es_has_video("psx", "Crash (USA).chd", "crash (usa)"));
-	CHECK(!es_has_video("nds", "Tetris DS (Europe).nds", "Tetris DS (Europe)"));
-	CHECK(!es_has_video("GB", "Tetris (World).gb", "Tetris (World)"));
+	CHECK(es_has_video(roms, "nds", "Mario Kart DS (USA).nds", "Mario Kart DS (USA)"));
+	CHECK(es_has_video(roms, "psx", "Crash (USA).chd", "crash (usa)"));
+	CHECK(!es_has_video(roms, "nds", "Tetris DS (Europe).nds", "Tetris DS (Europe)"));
+	CHECK(!es_has_video(roms, "GB", "Tetris (World).gb", "Tetris (World)"));
 
 	/* The same from the index alone, a game es_media finds a cover for and
 	 * no other (the screensaver's games, 2026-11-23): by gamelist.xml, by
 	 * images/'s names, by media/images/, and none for a game with none */
 	printf("covers from the index alone (es_has_cover, game_media_listed):\n");
-	CHECK(es_has_cover("nds", "Mario Kart DS (USA).nds", "Mario Kart DS (USA)"));
-	CHECK(es_has_cover("nds", "Picross DS (Europe).nds", "Picross DS (Europe)"));
-	CHECK(es_has_cover("nds", "Disc Set/Disc Set.cue", "Disc Set"));
-	CHECK(es_has_cover("psx", "Crash (USA).chd", "Crash (USA)"));
-	CHECK(es_has_cover("sfc", "Zelda (USA).sfc", "Zelda (USA)"));
-	CHECK(!es_has_cover("GB", "Tetris (World).gb", "Tetris (World)"));
+	CHECK(es_has_cover(roms, "nds", "Mario Kart DS (USA).nds", "Mario Kart DS (USA)"));
+	CHECK(es_has_cover(roms, "nds", "Picross DS (Europe).nds", "Picross DS (Europe)"));
+	CHECK(es_has_cover(roms, "nds", "Disc Set/Disc Set.cue", "Disc Set"));
+	CHECK(es_has_cover(roms, "psx", "Crash (USA).chd", "Crash (USA)"));
+	CHECK(es_has_cover(roms, "sfc", "Zelda (USA).sfc", "Zelda (USA)"));
+	CHECK(!es_has_cover(roms, "GB", "Tetris (World).gb", "Tetris (World)"));
 	{
 		char *own[] = { "Tetris (World)" };
 
-		CHECK(game_media_listed("GB", "Tetris (World).gb", "Tetris (World)", ES_COVER, own, 1));
-		CHECK(!game_media_listed("GB", "Tetris (World).gb", "Tetris (World)", ES_COVER, NULL, 0));
-		CHECK(game_media_listed("sfc", "Zelda (USA).sfc", "Zelda (USA)", ES_COVER, NULL, 0));
-		CHECK(game_media_listed("psx", "Crash (USA).chd", "Crash (USA)", ES_VIDEO, NULL, 0));
-		CHECK(!game_media_listed("sfc", "Zelda (USA).sfc", "Zelda (USA)", ES_VIDEO, NULL, 0));
+		CHECK(game_media_listed(roms, "GB", "Tetris (World).gb", "Tetris (World)", ES_COVER, own, 1));
+		CHECK(!game_media_listed(roms, "GB", "Tetris (World).gb", "Tetris (World)", ES_COVER, NULL, 0));
+		CHECK(game_media_listed(roms, "sfc", "Zelda (USA).sfc", "Zelda (USA)", ES_COVER, NULL, 0));
+		CHECK(game_media_listed(roms, "psx", "Crash (USA).chd", "Crash (USA)", ES_VIDEO, NULL, 0));
+		CHECK(!game_media_listed(roms, "sfc", "Zelda (USA).sfc", "Zelda (USA)", ES_VIDEO, NULL, 0));
 	}
 
 	printf("the game's own first, then ES's (game_media):\n");
@@ -305,15 +305,15 @@ int main(void)
 	printf("one folder read again:\n");
 	/* GB's index has no media folder; pictures copied in later are found
 	 * once it is forgotten (the File Transfer page's writes, src/hare.c) */
-	CHECK(es_ready("GB"));
+	CHECK(es_ready(roms, "GB"));
 	put("Roms/GB/images/Tetris (World).png", "png");
 	CHECK(!es_media(roms, "GB", "Tetris (World).gb", "Tetris (World)", ES_COVER, true, out, sizeof out));
-	es_forget_folder("GB");
-	CHECK(!es_ready("GB") && es_ready("nds"));
+	es_forget_folder(roms, "GB");
+	CHECK(!es_ready(roms, "GB") && es_ready(roms, "nds"));
 	CHECK(es_media(roms, "GB", "Tetris (World).gb", "Tetris (World)", ES_COVER, true, out, sizeof out) &&
 	      ends(out, "/GB/images/Tetris (World).png"));
-	es_forget_folder("no such folder");
-	es_forget_folder(NULL);
+	es_forget_folder(roms, "no such folder");
+	es_forget_folder(roms, NULL);
 
 	printf("details:\n");
 	CHECK(es_details(roms, "nds", "Mario Kart DS (USA).nds", "Mario Kart DS (USA)", &m, &fav));
@@ -394,17 +394,17 @@ int main(void)
 		CHECK(db_game_set(db_lib(), "chg", "Scraped.nds", &have));            /* a scrape */
 		CHECK(db_game_move(db_lib(), "chg", "Moved.nds", "Moved2.nds"));      /* a Rename, */
 		CHECK(db_game_move(db_lib(), "chg", "Moved2.nds", "Moved.nds"));      /* and back */
-		es_forget_folder("chg");
+		es_forget_folder(roms, "chg");
 		CHECK(es_import(roms, "chg", &l, NULL, NULL, NULL) == 0);             /* unchanged */
 		put("Roms/chg/gamelist.xml", after);
-		es_forget_folder("chg");                                            /* a new start */
+		es_forget_folder(roms, "chg");                                            /* a new start */
 		CHECK(es_import(roms, "chg", &l, NULL, NULL, NULL) == 1);
 		CHECK(db_game_title(db_lib(), "chg", "Dragoon.nds", t, sizeof t) &&
 		      !strcmp(t, "The Legend of the Dragoon"));
 		CHECK(db_game_get(db_lib(), "chg", "Dragoon.nds", &have) && !strcmp(have.synopsis, "New words"));
 		CHECK(db_game_title(db_lib(), "chg", "Scraped.nds", t, sizeof t) && !strcmp(t, "Scraped Title"));
 		CHECK(!db_game_title(db_lib(), "chg", "Moved.nds", t, sizeof t));    /* renamed: stays empty */
-		es_forget_folder("chg");
+		es_forget_folder(roms, "chg");
 		CHECK(es_import(roms, "chg", &l, NULL, NULL, NULL) == 0);             /* once */
 		lib_free(&l);
 	}
@@ -626,7 +626,7 @@ int main(void)
 	}
 
 	es_forget();
-	CHECK(!es_ready("nds"));
+	CHECK(!es_ready(roms, "nds"));
 	{
 		char cmd[400];
 

@@ -14,6 +14,7 @@
 #include <time.h>
 
 #include "artscrape.h"
+#include "card2io.h"
 #include "artshrink.h"
 #include "artsrc.h"
 #include "config.h"
@@ -1502,7 +1503,8 @@ bool art_rom_crc(const char *dir, const char *stem, const char *exts,
 
 	if (snprintf(path, sizeof path, "%s/%s.zip", dir, stem) >= (int)sizeof path)
 		return false;
-	if (!(f = fopen(path, "rb"))) return false;
+	/* on the second card never a link or a FIFO (src/card2io.h) */
+	if (!(f = card2io_fopen(path, "rb"))) return false;
 	if (fseek(f, 0, SEEK_END) != 0 || (size = ftell(f)) < 22) goto out;
 
 	/* The end-of-central-directory record: the last thing in the file, save

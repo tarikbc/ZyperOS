@@ -3,6 +3,7 @@
 #include "battery_eta.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 void batt_eta_note(batt_eta *e, uint32_t now, int pct, bool charging)
@@ -155,7 +156,12 @@ corner_kind batt_corner_kind(const corner_in *in)
 	return in->expect ? CORNER_CALC : CORNER_PCT;
 }
 
-int batt_corner_dots(uint32_t now)
+void batt_eta_text(int minutes, const char *fm, const char *fh, const char *fhm,
+                   char *out, size_t n)
 {
-	return (int)(now / CORNER_DOT_MS % 4u);
+	int r = batt_eta_round(minutes);
+
+	if (r < 60)           snprintf(out, n, fm, r);
+	else if (r % 60 == 0) snprintf(out, n, fh, r / 60);
+	else                  snprintf(out, n, fhm, r / 60, r % 60);
 }

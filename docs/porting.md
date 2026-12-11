@@ -38,6 +38,7 @@ the release's file names (`ZyperOS-v<version>-<id>.img.xz`) and the site's
 | Its GPIO lines, for Developer Tools | `src/device/<id>_gpio.h`, the profile's `gpio` | 2 |
 | What it does at run time | `src/device/<backend>.c`, `<backend>_hw.c`, `<backend>_levels.h` | 1, 4 |
 | Diatom, over a game | `diatom/port/<port>.c`, `diatom/port/<port>.mk` | 3 |
+| portkeys, over a port | `tools/pkdev_<backend>.c` (`tools/pkdev.h`): the codec, the backlight and the battery as portkeys drives them, and where its overlay goes, the DRM display's cursor window or a layer of the display's own (`pkdev_layer`, `tools/pklayer.h`) | 4 |
 | The drawing for the tutorial and Controls | `src/device/<id>_model.c`, its art in `src/tourdevice.c` | 5 |
 | The site's 3D model | `tools/build-<id>-model.py` → `site/models/<id>.glb` and its pictures | 5 |
 | The site and the README | `site/devices.json`, `README.md` | 9 |
@@ -155,7 +156,11 @@ one table of the key codes and sticks the handheld sends, each mapped to a
 logical button (`src/inmodel.h`). The launcher, Diatom
 (`diatom/port/padmap.h`) and Home all read it. The codes come from
 `evtest` on a real unit, or from its stock device tree until then; say which
-in a comment.
+in a comment. A handheld another's image carries sends its image's codes,
+and new ones only for keys that image's handhelds lack (the Brick Pro's L3,
+R3 and HOME), so Diatom and Home read one table for the image
+(`<ID>_IMAGE_INPUT`). On the Brick's kernel, brick-pad takes each key's pin
+and code from the handheld's own device tree (`make check-brick-pad`).
 
 **The platform layer.** `src/device/<backend>.c` (and its `_hw.c`) is what
 the launcher asks the handheld. Every hook in `src/platform.h`,
@@ -211,12 +216,18 @@ never guesses, each with where it came from.
   panel, and make the same canvas from it (`src/canvasfit.h`, which the
   launcher's copy onto the panel, Diatom's level bar, On-Screen Stats and
   notices, and portkeys all take their place and scale from;
-  `check-canvasfit` holds each profile to it).
+  `check-canvasfit` holds each profile to it). Its lit width over its
+  canvas's width is how big a unit is on the glass: `check-devices` prints
+  it for every handheld and fails one under the GKD Pixel 2's, 48.8 mm over
+  1024 units (0.0477 mm), the smallest screen ZyperOS ships; see Known gaps.
 - **Buttons as printed** (`dev_button`): every control once, its label as
   the case prints it ("FN" where the R36S's MENU says FN), its cap (round,
   pill, rocker, d-pad, shoulder, stick) and its mark (DESIGN.md 11.9). A
   vendor's logo is never a mark: the key is then its word, as the Brick's
-  MENU.
+  MENU. A handheld with no MENU key prints none: the player's MENU Button
+  is MENU there (src/menubutton.h: R3 first where it prints the stick, else
+  SELECT held), which the launcher, Diatom, portkeys and Home read, and the
+  buttons it prints decide what MENU Button offers (`make check-menubutton`).
 - **Chords** (`dev_chords`): how brightness is changed (keys of its own,
   or MENU with a volume key), MENU seen when let go, Home on MENU+START, the
   battery's lights on L2+R2, a left stick that moves as the d-pad.
@@ -226,6 +237,16 @@ never guesses, each with where it came from.
   Player 2 and the Link Cable. A feature is on when it was tried on one, not
   before.
 - **Power:** `thermal_zones` by the device tree's names, `batt_empty_mv`.
+- **Card slots:** `card_slots`, 1, or 2 where a second microSD slot holds
+  games beside the system card, and then `slot2_name`, the second slot's
+  name as the case prints it ("TF2"). A second slot also needs its image's
+  side: plastron's `cardslot` in its defconfig (it selects fsck.fat and
+  e2fsck) and `etc/default/cardslot` in its board's overlay, naming the
+  slot's disk as the device tree's mmc alias fixes it (`DISK=mmcblk1`), the
+  same `SLOT=` and `CHECK_LOG=` on the system card
+  (`plastron/buildroot/package/cardslot/src/cardslot.h`). A handheld that
+  another's image carries states its own slots in its profile.
+  `make check-cardslot-image` holds the two sides to each other.
 - **The USB port's 5 V out:** `usb_5v`, the regulator its tree gives the
   USB controller as `vbus-supply`, by its `regulator-name` ("otg_switch",
   "vcc_host", "axp2202-drivevbus"); `NULL` where the tree has none.
@@ -239,7 +260,7 @@ never guesses, each with where it came from.
   it is read from.
 - **Model:** `.model = &td_model_<id>`, or `NULL` until step 5.
 
-**Developer Tools** (MENU > About, with Developer Mode on; DESIGN.md 11.77)
+**Developer Tools** (MENU > About, with Developer Mode on; DESIGN.md 11.80)
 reads all of it, and adds nothing of its own: Buttons and Input's test
 takes the buttons as printed, their codes from `.input` and the sticks'
 calibration; GPIO takes the table above and the kernel's own list
@@ -251,8 +272,13 @@ kernel's drivers; no page has a device's name in it.
 
 With its id in `config/handhelds` (step 1), the host build links it,
 `--device <id>` wears it and every check that poses each handheld takes
-it. Give it its facts in `tools/devices-check.c`, as each handheld there
-has. Look at it on the computer:
+it. A check that holds each handheld to its own answers fails a handheld
+with none, never passes it unlooked at: give it its row in
+`tools/devices-check.c`'s `FACTS` (its function, as each handheld there
+has), in `tools/zyhome-check.c`'s `FACTS` (its MENU and START codes, where
+its payload carries zyhome), and in `tools/shotvideo-check.c`'s cases (its
+canvas and panel, under the present code its platform layer runs). Look at
+it on the computer:
 
     build-native/zyperos --shot /tmp/tour.png --device <id> --tour menu 2000
 
@@ -271,7 +297,7 @@ computer:
 
     python3 tools/i18n-shots.py --lang en --device <id> --keep /tmp/shots gamemenu-shader-list-crt
 
-Checks: `make check-devices`, `make check-inmodel`, `make check-shaderdemo`
+Checks: `make check-devices`, `make check-cardslot-image`, `make check-inmodel`, `make check-shaderdemo`
 (it fails on a listed handheld whose panel has no set, or whose build
 carries another panel's).
 
@@ -343,9 +369,11 @@ like one of them takes that art with its own measures; another shape needs
 an art of its own there. Then `make handhelds` writes the Simulator's copy.
 
 Checks: `make check-model` (every key once, the views, the kept boxes; add
-the handheld's facts in `tools/model-check.c`), `make check-handhelds`,
-`make check-tour-shots`, and `make check-keymap` for a button no handheld
-had before.
+the handheld's row in `tools/model-check.c`'s `FACTS`: one whose profile
+has a model of its own and no row fails), `make check-handhelds`,
+`make check-tour-shots` (its row in `tools/tour-shot-check.py`'s
+`HANDHELD`, the sides its lessons' keys are lit on), and `make
+check-keymap` for a button no handheld had before.
 
 **The site's model:** `tools/build-<id>-model.py`, a Blender script, writes
 `site/models/<id>.glb` and its poster, thumb and music pictures
@@ -409,6 +437,12 @@ the installer names a device. Add the row, and the same words in
 `installer/ui/app.js`'s `DEVICES`, which draws the page's device buttons.
 The tests hold the row to the profile's `name` and `boot_label` and to
 `ZYDEV_BACKEND` in `config/device/<id>.mk`, and the page's copy to the row.
+
+A handheld another's image carries with a board of its own (the TrimUI
+Brick Pro on the Brick's) has a row too, its `carried_by` that handheld's id:
+its card is that image, written with `zy_handheld=<id>` in `brick-boot.txt`
+(`installer/src-tauri/src/carried.rs`), and the installer offers it for an
+image with its device tree (`a/<id>.dtb`) and refuses an older one.
 
 A handheld whose boards differ in a way the card must know (the R36S's
 panels) has a module of its own for the choice, as
@@ -476,7 +510,7 @@ in [docs/building.md](building.md)). For a new handheld:
 
 | Check | What it holds |
 |---|---|
-| `check-devices` | the profile whole, and no device by name in shared code |
+| `check-devices` | the profile whole, its own answers, no interface smaller than the Pixel 2's, and no device by name in shared code |
 | `check-devicegen` | `config/device/<id>.*` is what its `_build.c` says, and `config/handhelds` agrees with every other list |
 | `check-platform-hooks` | the platform layer defines every required hook |
 | `check-plastron-flavors` | the flavor files agree with the configs |
@@ -520,12 +554,28 @@ yet. Each is said here so a port does not take it for a rule.
   and `plastron/Makefile` has a target a handheld. A new board reads what
   it needs from its own files; one of these that does not fit is moved
   into the board's files in the port, not given one more case.
-- **Lists that stay by hand:** `check-device-compile`'s Diatom lines (one a
-  port, each with its own libraries), `tools/desk`'s devices and panels,
-  and the checks that test one feature on the handhelds that have it
-  (`ingame-colors`, `loadstate`, `mp4views`, `coreopts-x`). Facts a
-  handheld (`devices-check.c`, `model-check.c`, the boot screen's rows) are
-  facts, not lists, and are given in the port.
+- **No handheld drawn smaller than the Pixel 2.** Every size in DESIGN.md
+  is in canvas units, so a unit's millimetres on the glass are how big text
+  and keys are. `check-devices` fails a handheld whose lit width over its
+  canvas's width is under the GKD Pixel 2's (48.8 mm over 1024 units): its
+  interface would be smaller than on any handheld ZyperOS ships. That is a
+  design decision to make first (a canvas of fewer units for it, or
+  layouts of its own), in the "New device" issue, not a value to lower.
+- **What stays by hand is facts, held per handheld.** Every check that
+  poses each handheld takes its list from `config/handhelds`, the profiles
+  or the builds (`tools/handhelds.py`, `src/device/handhelds.h`,
+  `config/device/<id>.mk`, the flavor's kernel config through
+  `tools/kernelcfg.sh`). What a check holds a handheld to, its own answers,
+  is written by hand in a row keyed by its id (`devices-check.c`,
+  `model-check.c`, `zyhome-check.c`, `tour-shot-check.py`,
+  `gpu-upright-check.py`'s `PORTS` with its half in
+  `diatom/test/upright_test.c`, `shotvideo-check.c`'s cases, the boot
+  screen's rows in `bootslow-check.c` and `bootword-check.py`), and each of
+  those checks fails a handheld that has the thing it holds and no row.
+  Scenes a check sets on one handheld because the thing is there alone
+  (the Link Cable page as the Pixel 2, the USB-C cable's joiner in desk
+  mode; Left Stick as D-pad over your PICO-8 as the R36S) are scenes, not
+  lists of handhelds.
 
 ## What makes a port mergeable
 

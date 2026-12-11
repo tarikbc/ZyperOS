@@ -125,7 +125,7 @@ const td_model td_model_r36s = {
 	 * td_box_holds), with a unit or more to spare: the tutorial's reaches
 	 * x 11.2 to 255.3 and y 100.0 to 422.9 on the screen, the Controls
 	 * tab's x -107.2 to 110.7 and y -144.2 to 143.0 about its middle */
-	.keep_tour = { 10, 95, 256, 334 },
-	.keep_tab = { 111, 148, 224, 294 },
+	.keep_tour = { 10, 85, 256, 354 },
+	.keep_tab = { 111, 148, 226, 300 },
 	.flat = &r36s_flat,
 };

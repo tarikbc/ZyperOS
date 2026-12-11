@@ -8,8 +8,8 @@
 The real launcher in desk mode's dummy window on tools/desk's sample card,
 with Diatom's desktop build as the resident and Diatom's stub core standing
 in for the NES's (FCEUmm), its load and its reset going on until the check
-ends them (STUBCORE_LOAD_UNTIL, STUBCORE_RESET_UNTIL). As the Pixel 2 and as
-the Brick:
+ends them (STUBCORE_LOAD_UNTIL, STUBCORE_RESET_UNTIL). As every handheld in
+config/handhelds:
 
   - a start past hold-load: Diatom asks as the load starts, the launcher
     draws the picture at the panel's size over its last frame and writes it,
@@ -46,6 +46,8 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from handhelds import ids  # noqa: E402
 BINARY = ROOT / 'build-native/zyperos'
 DIATOM = ROOT / 'diatom/build/desktop/diatom'
 STUB = ROOT / 'diatom/build/desktop/stubcore.so'
@@ -474,7 +476,7 @@ def main():
     desk = desk_module()
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-loadstate-'))
     try:
-        for device in ('pixel2', 'brick'):
+        for device in ids():   # every handheld in config/handhelds
             (tmp / device).mkdir()
             run(desk, tmp, device)
     finally:

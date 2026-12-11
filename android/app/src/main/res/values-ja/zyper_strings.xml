@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ZyperOS Installer's own words, in the desktop installer's terms ("write", never "flash") and the
+     firmware's (res/strings/GLOSSARY.md). Every language the firmware has: values-de, -es, -fr, -it,
+     -ja, -pt-rBR and -zh-rCN. -->
+<resources>
+    <!-- Home -->
+    <string name="zy_product">インストーラー</string>
+    <string name="zy_intro">スマホから microSD カードに ZyperOS を入れます。USB カードリーダーが必要です。スマホ本体のカードスロットには書き込めません。</string>
+    <string name="zy_credit">ZyperOS Installer for Android、作者は Jason3x。EtchDroid をもとに作られています。</string>
+
+    <!-- The steps -->
+    <string name="zy_step_handheld">ゲーム機</string>
+    <string name="zy_step_action">やること</string>
+    <string name="zy_mode_erase">消去してインストール</string>
+    <string name="zy_mode_erase_desc">新しいカードに最新の ZyperOS を入れます。カード上のものはすべて消去されます。</string>
+    <string name="zy_mode_update">カードを更新</string>
+    <string name="zy_mode_update_desc">このゲーム機の ZyperOS カードに最新の ZyperOS を入れます。ゲーム、セーブデータ、設定はそのまま残ります。</string>
+    <string name="zy_mode_image">イメージファイル</string>
+    <string name="zy_mode_image_desc">このスマホにある ZyperOS のイメージ（.img または .img.xz）です。カード上のものはすべて消去されます。</string>
+
+    <!-- The R36S's board -->
+    <string name="zy_step_board">基板</string>
+    <string name="zy_board_hint">お使いの %1$s にはどの基板が入っていますか？基板の名前は、背面カバーの下にある基板に印刷されています。カードがどの画面を動かすかを決める手がかりになります。</string>
+    <string name="zy_board_group_common">よくある基板</string>
+    <string name="zy_board_group_other">その他の基板</string>
+    <string name="zy_board_group_clone">クローン基板</string>
+    <string name="zy_board_group_panel">パネル別</string>
+    <string name="zy_board_clone_hint">左上の Rockchip チップの隣に RAM チップが 1 つだけある基板はクローンです。R36S-V12 と印刷されていても同じです（本物の V12 には 2 つあります）。名前は dArkOS のものです。ZyperOS で動かした例はまだありません。</string>
+    <string name="zy_board_not_sure">わからない</string>
+    <string name="zy_board_not_sure_desc">何も書き込みません。カードは標準のパネル %1$s を動かします。</string>
+    <string name="zy_board_panel">パネル %1$s</string>
+    <string name="zy_board_clone_tested">dArkOS は動作します。ZyperOS ではまだ試していません。</string>
+    <string name="zy_board_clone_untested">ZyperOS でも dArkOS でもまだ試していません。</string>
+
+    <!-- The write -->
+    <string name="zy_closed_note">%1$s には、ZyperOS に含められない GPU と Wi-Fi のファイルが必要です。インストーラーは公開されている場所からそれらを取得し、1 つずつ確認して、ZyperOS と一緒にカードに入れます。</string>
+    <string name="zy_btn_erase_write">ダウンロードして消去、書き込み</string>
+    <string name="zy_btn_update">ダウンロードして更新</string>
+    <string name="zy_btn_pick_image">イメージファイルを選ぶ</string>
+    <string name="zy_btn_write_again">もう一度書き込む</string>
+    <string name="zy_stage_download">ZyperOS をダウンロード中</string>
+    <string name="zy_stage_check">ダウンロードを確認中</string>
+    <string name="zy_stage_read">イメージを読み込み中</string>
+    <string name="zy_stage_closed">GPU と Wi-Fi のファイルを取得中</string>
+    <string name="zy_stage_unpack">カードのブートパーティションを準備中</string>
+    <string name="zy_prepared">準備完了：%1$s、%2$d MB。</string>
+
+    <!-- What stops a write before it starts: each one writes nothing -->
+    <string name="zy_err_image">このイメージを読み込めません（%1$s）。何も書き込まれていません。</string>
+    <string name="zy_err_wrong_image">このイメージは %1$s 用の ZyperOS ではありません。何も書き込まれていません。</string>
+    <string name="zy_err_closed_list">イメージの GPU と Wi-Fi のファイル一覧を使えません：%1$s。何も書き込まれていません。</string>
+    <string name="zy_err_closed_get">GPU または Wi-Fi のファイルをダウンロードできませんでした：%1$s。接続を確認して、もう一度お試しください。何も書き込まれていません。</string>
+    <string name="zy_err_closed_wrong">GPU または Wi-Fi のファイルが、イメージに必要なものではありません：%1$s。何も書き込まれていません。</string>
+    <string name="zy_err_no_room">GPU と Wi-Fi のファイルがイメージのブートパーティションに収まりません（%1$s）。何も書き込まれていません。</string>
+    <string name="zy_err_no_overlay">このイメージにはその基板用のデータがありません（%1$s）。別の基板を選ぶか、新しい ZyperOS を使ってください。何も書き込まれていません。</string>
+    <string name="zy_err_older">このイメージはこのゲーム機より古く、%1$s がありません。新しい ZyperOS を選んでください。何も書き込まれていません。</string>
+    <string name="zy_err_read_back">イメージのブートパーティションを読み戻すと、書き込んだ内容と一致しませんでした（%1$s）。何も書き込まれていません。</string>
+    <string name="zy_err_checksum">ダウンロードを確認できません：%1$s。もう一度お試しください。何も書き込まれていません。</string>
+    <string name="zy_err_no_image">最新の ZyperOS リリースには %1$s 用のイメージがありません。</string>
+    <string name="zy_err_not_an_image">%1$s はカードのイメージではありません。.img または .img.xz のファイルを選んでください。</string>
+    <string name="zy_err_other">問題が発生しました：%1$s。何も書き込まれていません。</string>
+    <string name="zy_err_update_refused">何も書き込まれていません。%1$s</string>
+    <string name="zy_err_flash_drive">これはゲーム機の Flash Drive、つまりカードの ZYPEROS 部分だけです。インストールや更新をするには、カードをカードリーダーに入れてください。何も書き込まれていません。</string>
+    <string name="zy_err_busy">カードを書き込み中です。終わるまで待ってから、もう一度お試しください。</string>
+
+    <!-- The check and the write -->
+    <string name="zy_update_title">カードを更新</string>
+    <string name="zy_update_warning">カードのうち ZyperOS 専用の部分だけを書き込みます。先頭部分、ブートパーティション、システムです。ゲーム、セーブデータ、設定はそのまま残ります。最初にカードを確認し、このゲーム機の ZyperOS カードでなければ何も書き込みません。</string>
+    <string name="zy_progress_written">%2$s 中 %1$s を書き込み済み、%3$s/s</string>
+    <string name="zy_progress_checked">%2$s 中 %1$s を確認済み、%3$s/s</string>
+    <string name="zy_safe_remove_title">カードの準備ができました</string>
+    <string name="zy_safe_remove_held">書き込みと読み戻しが完了しました。アプリがカードリーダーを保持しているので、スマホはカードに触れません。カードリーダーを外して、カードをゲーム機に入れてください。</string>
+    <string name="zy_safe_remove_ok">OK</string>
+    <string name="zy_back_to_installer">インストーラーに戻る</string>
+
+    <!-- About: the app's legal notices -->
+    <string name="zy_about_app">ZyperOS Installer for Android、作者は Jason3x。</string>
+    <string name="zy_about_copyright">ZyperOS：Copyright © 2026 Tarik Caramanico。このアプリは EtchDroid をもとにしています：Copyright © Davide Depau と EtchDroid の貢献者。</string>
+    <string name="zy_about_license">このアプリはフリーソフトウェアです。GNU General Public License バージョン 3 のもとで共有・変更できます。NOTICE にある ZyperOS の追加条件が適用されますが、EtchDroid のコードには適用されず、GNU GPL バージョン 3 のみのままです。法律で認められる範囲で、保証はありません。</string>
+    <string name="zy_about_marks">ZyperOS、ZyperOS Installer、Zyper、ZyperOS のロゴは商標です（NOTICE、TRADEMARK.md）。</string>
+    <string name="zy_about_libraries">このほか、libaums、XZ for Java、Android Jetpack と Compose、Material Components、Lottie、Kotlin を使っています。それぞれのライセンスに従います。フォントの Lexend は SIL Open Font License です。</string>
+    <string name="zy_about_privacy">このアプリは ZyperOS と各ゲーム機の GPU と Wi-Fi のファイルをダウンロードしますが、あなたやスマホに関する情報は何も送信しません。</string>
+    <string name="zy_about_license_button">ライセンス</string>
+    <string name="zy_about_notices_button">サードパーティの通知</string>
+    <string name="zy_about_source_button">ソースコード</string>
+</resources>

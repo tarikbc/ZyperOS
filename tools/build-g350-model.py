@@ -776,6 +776,35 @@ bpy.ops.export_scene.gltf(
 )
 root.scale = (1, 1, 1)
 
+# The site's camera (site/pixel2.js), for the poster and the music picture:
+# in perspective, EYE_LONG times the handheld's longest side from the middle
+# of what the GLB holds (the page turns it about that middle), seeing `frame`
+# mm across the picture's longer side there, so the poster is the page's
+# first frame of the model (DESIGN.md 11.10)
+EYE_LONG = 3.7
+
+
+def perspective(frame):
+    turn = root.rotation_euler.copy()
+    root.rotation_euler = (0, 0, 0)
+    bpy.context.view_layer.update()
+    corners = [ob.matrix_world @ Vector(c) for ob in (body, screen) for c in ob.bound_box]
+    lo = Vector([min(c[i] for c in corners) for i in range(3)])
+    hi = Vector([max(c[i] for c in corners) for i in range(3)])
+    middle = root.matrix_world.inverted() @ ((lo + hi) / 2)
+    eye = EYE_LONG * max(hi.x - lo.x, hi.z - lo.z)
+    root.rotation_euler = turn
+    bpy.context.view_layer.update()
+    middle = root.matrix_world @ middle
+    camdata.type = 'PERSP'
+    camdata.sensor_fit = 'AUTO'
+    camdata.angle = 2 * math.atan(frame / 2 / eye)
+    camdata.clip_start = eye / 10
+    camdata.clip_end = eye * 3
+    camera.location = middle + Vector((0, -eye, 0))
+    camera.rotation_euler = (middle - camera.location).to_track_quat('-Z', 'Y').to_euler()
+
+
 if '--render' in sys.argv:
     inspection = area('Inspection fill', (0, -100, 0), 65000, 90)
     for name, loc in [
@@ -810,9 +839,7 @@ if '--render' in sys.argv:
     # The Pixel 2 poster's pose and scale: 8.807 px a millimetre, so 1280 px is
     # 145.33 mm, leaving comfortable margin around the 128 mm tall G350.
     root.rotation_euler = (Matrix.Rotation(-.28, 4, 'Z')).to_euler()
-    camera.location = (0, -220, 0)
-    camera.rotation_euler = (Vector((0, 0, 0)) - camera.location).to_track_quat('-Z', 'Y').to_euler()
-    camdata.ortho_scale = 1280 * 109 / 960
+    perspective(1280 * 109 / 960)
     scene.render.resolution_x = 880
     scene.render.resolution_y = 1280
     scene.render.film_transparent = True

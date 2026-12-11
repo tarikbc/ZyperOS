@@ -79,4 +79,7 @@ public struct Rumble: Equatable {
 public enum PadButton: String, CaseIterable, Codable {
     case up, down, left, right, a, b, x, y, l1, r1, l2, r2, select, start, menu
     case volup, voldown, power, brightdown, brightup
+    /// The sticks pressed, where a handheld's drawing has them as keys (the
+    /// R36H's: its MENU may be one); no keyboard key
+    case l3, r3
 }

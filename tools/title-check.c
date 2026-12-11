@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Offline title integration: real parser, runner, SQLite and library scan.
  * Only transport, credentials, ROM CRC and image shrinking are stubbed. */
+#include "../src/card2io.h"
 #include "../src/db.h"
 #include "../src/library.h"
 #include "../src/ssrun.h"
@@ -238,6 +239,68 @@ static void text(const char *name, const char *body)
 	char path[1200]; FILE *f;
 	snprintf(path, sizeof path, "%s/%s", root, name);
 	f = fopen(path, "wb"); CHECK(f != NULL); if (f) { fputs(body, f); fclose(f); }
+}
+
+/* What a file at `path` holds, as a string ("" for none) */
+static const char *held(const char *path)
+{
+	static char buf[64];
+	FILE *f = fopen(path, "rb");
+	size_t n = 0;
+
+	buf[0] = '\0';
+	if (f) {
+		n = fread(buf, 1, sizeof buf - 1, f);
+		fclose(f);
+	}
+	buf[n] = '\0';
+	return buf;
+}
+
+/* A cover fetched for a second card's game (src/card2io.h), on an ext4
+ * card whose .media is a link to a made-up system card's, and on one whose
+ * cover is a link to the system card's cover. curl's stand-in above writes
+ * by the path it is given, as curl does: nothing is written through either,
+ * and the system card's cover keeps what it held. */
+static void second_card(void)
+{
+	char sys[1200], media[1200], real[1200], a[1200], b[1200], at[1200];
+	int r = 1, steps = 0;
+
+	snprintf(sys, sizeof sys, "%s/sys", root);
+	snprintf(media, sizeof media, "%s/sys/media", root);
+	snprintf(real, sizeof real, "%s/sys/media/Real.png", root);
+	snprintf(a, sizeof a, "%s/c2/roms/a", root);
+	snprintf(b, sizeof b, "%s/c2/roms/b", root);
+	directory("sys"); directory("sys/media"); text("sys/media/Real.png", "system");
+	directory("c2"); directory("c2/roms"); directory("c2/roms/a"); directory("c2/roms/b");
+	directory("c2/roms/b/.media");
+	snprintf(at, sizeof at, "%s/.media", a);
+	CHECK(symlink(media, at) == 0);
+	snprintf(at, sizeof at, "%s/.media/Hold 2.png", b);
+	CHECK(symlink(real, at) == 0);
+	snprintf(at, sizeof at, "%s/c2", root);
+	card2io_mount(at);
+
+	ss_run_cancel(); reply = ART; retry = NULL; crc = 0; requests = 0;
+	CHECK(ss_run_begin("NES", "Link 2.zip", "Link 2", a, "zip"));
+	cover_ok = true;
+	while (r == 1 && steps++ < 8) r = ss_run_step();
+	snprintf(at, sizeof at, "%s/Link 2.png", media);
+	CHECK(access(at, F_OK) != 0);            /* nothing through the linked .media */
+	snprintf(at, sizeof at, "%s/Link 2.png.part", media);
+	CHECK(access(at, F_OK) != 0);
+
+	ss_run_cancel(); reply = ART; retry = NULL; crc = 0; requests = 0; r = 1; steps = 0;
+	CHECK(ss_run_begin("NES", "Hold 2.zip", "Hold 2", b, "zip"));
+	cover_ok = true;
+	while (r == 1 && steps++ < 8) r = ss_run_step();
+	CHECK(!strcmp(held(real), "system"));    /* the system card's cover as it was */
+	snprintf(at, sizeof at, "%s/.media/Hold 2.png", b);
+	CHECK(!strcmp(held(at), "cover"));       /* the second card's its own file now */
+	ss_run_cancel();
+	card2io_mount(NULL);
+	(void)sys;
 }
 
 static void library(void)
@@ -759,7 +822,7 @@ int main(void)
 	CHECK(mkdtemp(root) != NULL);
 	snprintf(libpath, sizeof libpath, "%s/library.db", root);
 	snprintf(devpath, sizeof devpath, "%s/device.db", root);
-	parse_titles(); upgrade(); runner(); library(); disc_folders(); m3u_discs(); file_shown(); titles_apart(); db_shutdown();
+	parse_titles(); upgrade(); runner(); second_card(); library(); disc_folders(); m3u_discs(); file_shown(); titles_apart(); db_shutdown();
 	/* A unique fixture tree (mkdtemp's), removed whole */
 	nftw(root, rm_one, 16, FTW_DEPTH | FTW_PHYS);
 	if (failures) return 1;

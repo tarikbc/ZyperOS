@@ -75,6 +75,9 @@ BR2_PACKAGE_SPLASH_SLOW="smartpro"
 # The battery and ZyperOS's Side Lights on the LEDs (package/gauge, its
 # board's /etc/default/gauge, and kernel patch 0046's frame)
 BR2_PACKAGE_GAUGE=y
+# The gadget's link: its one owner, which follows the cable's power
+# (board/brick/rootfs-overlay/etc/default/usbrole)
+BR2_PACKAGE_USBROLE=y
 # The kernel modules (the GPU's, the gamepad's) and the two startup tools, in
 # /usr/lib/brick, where /etc/init.d/brick loads and runs them
 BR2_PACKAGE_BRICK_KMODS=y

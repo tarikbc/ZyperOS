@@ -2,6 +2,8 @@
  * renderer: where the cursor goes next, and how a row sounds. See src/menu.h. */
 #include "menu.h"
 
+#include <stdio.h>
+
 const char MENU_TICK[] = "";
 const char MENU_KEY_X[] = "";
 const char MENU_KEY_Y_ON[] = "";
@@ -15,6 +17,26 @@ bool menu_keys_is(const char *label)
 const char *menu_keys_names(const char *label)
 {
 	return menu_keys_is(label) ? label + sizeof MENU_KEYS_MARK - 1 : label;
+}
+
+bool menu_glyph_is(const char *value)
+{
+	return value && value[0] == MENU_GLYPH_MARK[0] && value[1] == MENU_GLYPH_MARK[1] && value[2] >= 'A';
+}
+
+int menu_glyph_of(const char *value)
+{
+	return menu_glyph_is(value) ? value[2] - 'A' : -1;
+}
+
+const char *menu_glyph_words(const char *value)
+{
+	return menu_glyph_is(value) ? value + 3 : value;
+}
+
+void menu_glyph_value(int glyph, const char *words, char *out, size_t n)
+{
+	snprintf(out, n, "%s%c%s", MENU_GLYPH_MARK, 'A' + glyph, words ? words : "");
 }
 
 int menu_step_sel(const menu_row *rows, int n, int sel, int dir)

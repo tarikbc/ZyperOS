@@ -122,6 +122,8 @@ PLAT_DEFAULT void plat_cable_reconnect(void) { }
 PLAT_DEFAULT usb_peer plat_usb_peer(void) { return USB_PEER_UNKNOWN; }
 /* A link that is always on */
 PLAT_DEFAULT bool plat_usb_link(int op) { (void)op; return true; }
+/* No owner of the link to tell */
+PLAT_DEFAULT void plat_usb_developer(bool on) { (void)on; }
 PLAT_DEFAULT int plat_usb_configured(void) { return -1; }
 /* File Transfer shows no steps */
 PLAT_DEFAULT bool plat_cable_sense(link_sense *out) { (void)out; return false; }

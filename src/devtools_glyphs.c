@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Glyphs page (DESIGN.md 11.77): every control of a
+/* Developer Tools' Glyphs page (DESIGN.md 11.80): every control of a
  * handheld as the launcher draws its glyph (11.9), with the word printed on
  * it, its cap and the evdev code it sends; Left/Right go through the
  * handhelds this build links (plat_profile_at: every one on a computer, the

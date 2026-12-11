@@ -1,6 +1,7 @@
 ################################################################################
 #
-# usbrole: the USB port's role follows the ID pin
+# usbrole: the USB port's role follows the ID pin, and the gadget's link is
+# its alone where the board names the gadget
 #
 ################################################################################
 
@@ -12,7 +13,7 @@ USBROLE_LICENSE_FILES = LICENSE
 
 define USBROLE_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) -Wall -Wextra \
-		-o $(@D)/usbrole $(@D)/usbrole.c $(@D)/rule.c
+		-o $(@D)/usbrole $(@D)/usbrole.c $(@D)/rule.c $(@D)/link.c $(@D)/linkio.c
 endef
 
 define USBROLE_INSTALL_TARGET_CMDS

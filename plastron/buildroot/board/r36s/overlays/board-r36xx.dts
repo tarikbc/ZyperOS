@@ -1,0 +1,49 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * The R36XX: the R36S's board with Wi-Fi of its own, an RTL8188ETV soldered
+ * on the OTG controller's USB lines, on ZyperOS's R36S tree
+ * (rk3326-gameconsole-r36s-zyperos.dts). r36s-boot.txt's zy_board=r36xx
+ * lays it on the tree after the panel's overlay (boot-slots.cmd).
+ *
+ * The chip's power: the RK817's LDO9 at 3.3 V, on from the PMIC's probe and
+ * never turned off. The R36XX's own tree names it so, vcc_wifi at 3.3 V,
+ * regulator-always-on and regulator-boot-on (lcdyk0517/arkos4clone at
+ * 984506ce201e1433aafacba87409a9969fab1943, boot/dArkOS/consoles/r36xx/
+ * rk3326-r36xx-linux.dtb, MIT, read as data), as the maker's tree for board
+ * R36S-V30 2603 does (djparentx/dArkOSen-R36S at
+ * 28f5427f7ae953ee6e813618705baf569fef0f27, boot/dtb/r36s/), and as ROCKNIX
+ * powers the USB Wi-Fi of the Anbernic RG351V and RG351M, the boards the
+ * R36S family copies (rk3326-anbernic-rg351v.dts, vcc_wifi on LDO_REG9).
+ *
+ * ZyperOS's R36S tree has LDO9 as ROCKNIX's has it, an empty node
+ * ("unused", rk3326-gameconsole-r3xs.dtsi), and the Pixel 2's U-Boot never
+ * turns it on. A node without regulator-always-on lets the kernel switch
+ * it, and it turns it off 30 s after the start, as a regulator nobody uses.
+ * The other stock trees this board starts (ArkOS's rk3326-rg351mp-linux.dtb,
+ * dArkOSen's R36XX-V21) have no LDO9 node at all, so their kernel never
+ * touches it. On this board ZyperOS 1.1.1's OTG controller saw nothing on
+ * its lines for the whole start, its port powered, the RK817's boost on and
+ * its otg_switch on for the first 30 s: no hub and no chip.
+ *
+ * Nothing else of the OTG port changes: its 5 V switch on GPIO0_B7
+ * (vcc_host) and the controller as the genuine boards have them.
+ */
+&{/i2c@ff180000/pmic@20/regulators/LDO_REG9} {
+	regulator-name = "vcc_wifi";
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+	regulator-always-on;
+	regulator-boot-on;
+
+	regulator-state-mem {
+		regulator-off-in-suspend;
+		regulator-suspend-microvolt = <3300000>;
+	};
+};
+
+/* Its name in each start's log (sd/r36s/device.sh), as the R36XX's tree has it */
+&{/} {
+	model = "GameConsole R36XX";
+};

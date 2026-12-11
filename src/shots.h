@@ -87,6 +87,8 @@ extern int shot_controls;
  * the capture screen waiting, 2 with SELECT and --hk-key K down; --hk-ask
  * 1 the swap question for K, 2 Reset Hotkeys', 3 Reset Game's */
 extern int shot_hotkeys, shot_hk_scope, shot_hk_capture, shot_hk_key;
+/* --menu-button WORD: the MENU Button for the shot (src/menubutton.h) */
+extern const char *shot_menu_button;
 /* --stickcal STAGE: the sticks' calibration (src/stickcal_screen.h, SCS_*),
  * over MENU, or over a game with --gamemenu and --gm-tab 2; --sticks-kept
  * 0|1 a calibration kept or not, for the Sticks row and X Reset */
@@ -146,13 +148,25 @@ extern int shot_tour_pick_ms;
 extern int shot_tour_pick;
 extern int shot_tour_held;   /* --tour-held MS: Leave a Game's MENU, the unlock's hold */
 extern bool shot_tour_music;
+extern bool shot_tour_ids;   /* --tour-ids: each key in its own color (td_ids) */
 extern int shot_fn_volume;
 extern int shot_theme;
 extern int shot_home;
 extern const char *shot_lang;
 extern int shot_cheer;
 extern const char *shot_songpop;
+/* --card2 NAME: the second card as a shot shows it (DESIGN.md "A second
+ * card"), on a handheld with two slots (one with one shows the screen as
+ * it is): grey (the game under the cursor a second card's, its card out),
+ * second (the same, its card in), system (a system card's game, the Card
+ * row on), busy (the status corner's card), or a pop-up: pop-joined,
+ * pop-joined-1, pop-not-now, pop-out, pop-put-back, pop-back, pop-ready,
+ * pop-ready-1 */
+extern const char *shot_card2;
+void shot_card2_set(app *a);
 extern int shot_songpop_ms;
+extern const char *shot_libpop;
+extern int shot_libpop_ms;
 extern const char *shot_song;
 extern bool shot_song_paused;
 extern int shot_flip;

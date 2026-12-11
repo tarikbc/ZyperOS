@@ -171,10 +171,34 @@ void hare_set_folder_icon(const char *(*icon)(const char *folder));
  * NULL or unset serves none. */
 void hare_set_icons(const char *dir);
 
-/* The card's free and whole size in bytes, in place of statvfs's: for
+/* A card's free and whole size in bytes, in place of statvfs's: for
  * tools/portal-serve.c's pictures, which run on a computer's disk rather
- * than a card. NULL, as on the device, asks the card. */
-void hare_set_space(bool (*fn)(long long *free, long long *total));
+ * than a card. `root` names the card by its root: "roms" for the system
+ * card, "card2" for the second. NULL, as on the device, asks the card. */
+void hare_set_space(bool (*fn)(const char *root, long long *free, long long *total));
+
+/* THE SECOND CARD (src/card2.h, xfer.h's xfer_set_card2), on a handheld
+ * with a second card slot: `slot` is its printed name ("TF2", the
+ * profile's), for "The second card is not in TF2."; NULL, as until set, for
+ * a handheld with one, and the page is the one-slot page. `system` says
+ * whether a folder directly in the card's games folder is a system's, by its
+ * own folder name or one of its EmulationStation names in any case ("psx"),
+ * and when the pointers are not NULL, the system's name, its picture's key
+ * (hare_set_icons) and its color (above 0xFFFFFF none); NULL takes every
+ * folder there for a console's, as xfer_set_systems's NULL does.
+ *
+ * Set, hare_start makes the place: listed while cardslot has a state to
+ * read, holding files only while the card is mounted, following the state
+ * by its changes (src/card2lib.h's card2_follow and card2_gen, in hare_poll), and let go of before Eject
+ * or Flash Drive takes the card (card2_on_let_go): nothing new goes to it,
+ * and the uploads and downloads on it end, an upload that says which file
+ * it is paused with its part kept on the card. While it is not in, every
+ * request into it is answered 410 with why. GET /api/state gives its room
+ * beside the system card's ("card2": in, free, total) and the roots'
+ * listing marks it ("card2", and "out" with "why"). hare_stop forgets it. */
+void hare_set_card2(const char *slot,
+                    bool (*system)(const char *folder, const char **name, const char **icon,
+                                   unsigned *color));
 
 /* Called with a file's absolute path once an upload of it is in place, so the
  * launcher can shrink a cover. Unset, nothing is told. */

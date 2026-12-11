@@ -1361,7 +1361,13 @@ ctl_game game_controls_of(app *a)
 	rm_format(&mt, map, sizeof map);
 	g = (ctl_game){ s->tag, s->name, home_label(s->tag, s->name), map,
 	                NULL, dot ? dot + 1 : "", ctl_head_fits, a, is_port(s), NULL, NULL, false,
-	                CTL_STICK_TABLE };
+	                CTL_STICK_TABLE, s->core };
+	/* The game's own core over its shelf's (core_game_get) */
+	{
+		static char own[CFG_STR];
+
+		if (sv->list.count > 0 && core_game_get(s, file, own, sizeof own)) g.core = own;
+	}
 
 	/* What the N64's C buttons page says is in the controller */
 	if (pak_system(s) && sv->list.count > 0) g.accessory = gm_pak_name(pak_get(s, file));

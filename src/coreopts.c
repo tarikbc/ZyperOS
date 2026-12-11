@@ -46,6 +46,18 @@ static const dev_default SHARED[] = {
 	{ "coreopt..mgba_frameskip",            "auto" },
 	{ "coreopt..snes9x_2010_frameskip",     "auto" },
 	{ "coreopt..genesis_plus_gx_frameskip", "auto" },
+	/* gpSP, the GBA shelf's second core, the same way: its "auto" skips a
+	 * frame its audio buffer status callback says is about to underrun
+	 * (libretro/libretro.c at the commit mk/build-small-cores.sh builds),
+	 * and its own default is "disabled". */
+	{ "coreopt..gpsp_frameskip",            "auto" },
+	/* And the cartridge's clock as mGBA keeps it: the time of day, so
+	 * Pokémon's day and its berries go on while the handheld is off, and a
+	 * game moved from one core to the other keeps its clock. gpSP's own
+	 * default, "deterministic", counts the emulated frames from a start
+	 * time, and its states keep both (gba_memory.c): a game resumed from
+	 * its resume point finds the clock where it was left. */
+	{ "coreopt..gpsp_rtc_time_source",      "system" },
 	/* The SNES shelf's second core, libretro's current Snes9x, has no such
 	 * option (libretro/libretro_core_options.h at the commit
 	 * mk/build-small-cores.sh builds): it skips drawing only when the
