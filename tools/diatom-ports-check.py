@@ -18,8 +18,9 @@ adjacent string literals, and checks what ends up in each binary:
                 its ceiling 0 / 456 MHz / 420 MHz, its floor 648 MHz, no DDR
                 ceiling file (the H700 has no DMC), and cpu-thermal; the H616
                 codec's "DAC Playback Volume", its DAC switch and
-                line-out/speaker route, and the sunxi gamma table
-                (panelgamma_sunxi_apply)
+                line-out/speaker route, and no sunxi gamma table (this board's
+                /dev/disp is not a kernel node, so panelgamma_sunxi_apply has
+                nothing to apply)
 
 The Pixel 2's and the R36S's strings are pinned to what they wrote before the
 device hooks existed (RK_GPU_*, HUD_ZONE_*), so a hook that moved them fails
@@ -79,7 +80,7 @@ PORTS = {
         "route": ("DAC Playback Switch", "Line Out Playback Volume",
                   "Line Out Playback Switch", "Speaker Switch"),
         "headroom": "0.7943",
-        "sunxi": True,
+        "sunxi": False,
     },
 }
 

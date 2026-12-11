@@ -27,4 +27,7 @@ const dev_build device_build_rg35xxsp = {
 	.part_root_b = 4,
 	.part_games = 3,
 	.helpers = DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE,
+	/* Its 640x480 panel as it scans: the Shader list's pictures for it, not
+	 * the Pixel 2's */
+	.shaderdemo = "640x480",
 };

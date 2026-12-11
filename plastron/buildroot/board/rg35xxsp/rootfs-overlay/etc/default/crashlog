@@ -1,0 +1,6 @@
+# plastron's /usr/sbin/crashlog on ZyperOS for the RG35XX SP: board/zyperos's
+# (its rootfs-overlay/etc/default/crashlog) with the SP's own folder, which
+# its launcher's Download logs packs. That one names the Pixel 2's, so the
+# SP's reports would have gone into .userdata/pixel2/logs.
+# Onto RG35XXSP as well (/etc/default/datapart's BOOT_LABEL).
+CRASH_DIR=/mnt/SDCARD/.userdata/rg35xxsp/logs

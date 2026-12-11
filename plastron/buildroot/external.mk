@@ -53,10 +53,10 @@ endif
 # licence texts. The kernel's configure step waits for those packages (an
 # order-only prerequisite, as the kernel package's own dependencies are, so the
 # step is not re-run every build), and the pre-build hook copies the files from
-# their build trees. Buildroot builds the one tree the defconfig names, the
-# unit's; the v2-panel tree gets its rule too, so a unit with that panel can be
-# built by hand and checked (board/rg35xxsp/dts/README says which unit each is
-# for), and only the unit's is written to the card.
+# their build trees. Buildroot builds both trees the defconfig names, the
+# unit's and the v2-panel one, and copies both to images/; the card's
+# rg35xxsp-boot.txt picks one at boot (board/rg35xxsp/dts/README says which
+# unit each is for).
 define RG35XXSP_LINUX_ADD_FILES
 	cp $(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/dts/*.dts $(@D)/arch/arm64/boot/dts/allwinner/
 	rm -rf $(@D)/external-firmware

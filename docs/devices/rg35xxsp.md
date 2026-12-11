@@ -38,7 +38,7 @@ Wi-Fi, brightness and volume levels, and the battery and charger readings.
 
 ### The boot budget
 
-The three segments, in the design's own split:
+The three segments, divided by the two inner edges below:
 
 | Segment | ROCKNIX's chain, measured on the unit | This port | Read from |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ The three segments, in the design's own split:
 | `/init` to first frame | 0.10 s | **pending the unit run** | dmesg's `Run /init` and the launcher's own `boot: first frame` |
 | **Press to first frame** | about 2.9 s | target at or under **2.2 s**, 2.0 s the aim | three cold starts, a stopwatch, the median |
 
-"ROCKNIX's chain" is what the design recorded from the unit while it ran
+"ROCKNIX's chain" is what the unit showed while it ran
 ROCKNIX's kernel and U-Boot; it is what the port started from, not this build.
 The three "pending" cells belong to the unit; nothing on a build host can stand
 in for them.
@@ -77,7 +77,7 @@ the measurement is the unit run.
 | `BTRFS_FS`, `F2FS_FS`, `ISO9660_FS`/`ZISOFS`, `UDF_FS`, `NTFS3_FS`, `MSDOS_FS`, `EXT2_FS`, `NFS_FS`/`NFSD`, `9P_FS` | the card carries FAT (boot), squashfs (root A and B) and exFAT (the games partition datapart makes); nothing else is ever mounted | **509 ms**: `fs/btrfs/Kconfig` selects `RAID6_PQ`, whose boot benchmark picks a parity function by timing eight of them (`raid6: int64x1 816 MB/s` to `neonx8 1874 MB/s`, 0.049 s to 0.558 s in the unit's log). It is the only selector in this config - `MD_RAID456`, the other, is off - so the benchmark goes with btrfs. The filesystems' own init calls are another 25 ms |
 | `MD` (RAID and device-mapper) | two card slots, but no RAID, LVM or dm-crypt; the image has no mdadm, lvm2 or cryptsetup | 1 ms or so, and the drivers' code |
 | `SND_SEQUENCER`, `SND_SPI`, `SND_SUN4I_SPDIF` | no MIDI, no SPI codec, and the SP does not bring SPDIF out; the H700's codec over sun4i-i2s is what ZyperOS's `asound.conf` opens and it stays | 2 ms or so |
-| `SERIO` (AT keyboard and PS/2 mice with it), `INPUT_MOUSE`, `KEYBOARD_ADC`, `INPUT_MATRIXKMAP`, `INPUT_PWM_VIBRA` | the H700 has no i8042 or PS/2 port; the buttons are GPIOs the joypad driver will poll (its 7.2 port is PR C, so nothing is built for it yet), and its rumble is on PWM 2; the lid's gpio-keys and axp20x-pek stay | 1 ms or less |
+| `SERIO` (AT keyboard and PS/2 mice with it), `INPUT_MOUSE`, `KEYBOARD_ADC`, `INPUT_MATRIXKMAP`, `INPUT_PWM_VIBRA` | the H700 has no i8042 or PS/2 port; the buttons are GPIOs the joypad driver will poll (its 7.2 port is not in this kernel, so nothing is built for it yet), and its rumble is on PWM 2; the lid's gpio-keys and axp20x-pek stay | 1 ms or less |
 | `PCI` | the H616's tree has no PCIe controller and no node for one; the bus, its port driver, AER, ASPM, endpoint mode, and the PCI front ends of EHCI/OHCI and ALSA are for a bus that cannot be there | 2 ms or so |
 | `DRM_SUN6I_DSI`, `DRM_ITE_IT6263` | the panel is DPI (RGB from tcon-lcd0, mode and init from the SPI panel driver); no DSI node exists in this tree, and the IT6263 is an LVDS-to-HDMI bridge for other boards | no measurable time; 60 KB or so of code |
 
@@ -111,9 +111,8 @@ The kernel keeps, and why:
 
 ### What the bootloader has left
 
-Step 3 of the boot job asked for `bootdelay=0`, no USB or network
-initialisation, `Image.lz4`, and an environment small enough to load in one
-read. The SP's U-Boot (U-Boot v2026.04's `anbernic_rg35xx_h700_defconfig` plus
+The card sets `bootdelay=0` and no USB or network initialisation, boots
+`Image.lz4`, and keeps an environment small enough to load in one read. The SP's U-Boot (U-Boot v2026.04's `anbernic_rg35xx_h700_defconfig` plus
 `board/rg35xxsp/u-boot/u-boot-rg35xxsp.fragment`) already had most of it:
 
 | Item | State | Evidence |
@@ -140,18 +139,18 @@ written from; "chosen" means a value ZyperOS's tree or code sets, not a reading.
 | Panel bus | not `spi0`: `spi_lcd` is a bit-banged SPI-GPIO bus on PI8 (CS), PI9 (SCK), PI10 (MOSI); panel reset PI14 active-low, 3.125 MHz | the unit's decompiled tree; `dts/README` | yes, node by node against the unit's tree |
 | Display engine | DE33: display-engine, mixer0, mixer1, tcon_top, tcon_lcd0 | `sun50i-h616.dtsi` plus the board's patch 0002 | the nodes match the unit's tree; no frame timed |
 | GPU | Mali-G31 over Panfrost, the Pixel 2's path (KMS/DRM, GBM, EGL) | `src/device/rg35xxsp.c` header | no: GPU steps and their cost are unmeasured |
-| Buttons | 17 GPIO keys in a polled joypad node, `amux-count 0`, poll 10 ms, rumble on PWM 2; no stick | `dts/README`; the unit's tree | codes read from the dtb, not with evtest; the driver is not in this kernel yet (PR C) |
+| Buttons | 17 GPIO keys in a polled joypad node, `amux-count 0`, poll 10 ms, rumble on PWM 2; no stick | `dts/README`; the unit's tree | codes read from the dtb, not with evtest; the driver is not in this kernel yet (#624 is on main) |
 | Volume | two keys of their own, PE1 (down) and PE2 (up), not a rocker axis | 2024.dts; `src/device/rg35xxsp_input.h` | unmeasured |
 | Power key | the AXP717's `axp20x-pek`, which sends `KEY_POWER` | `dts/README`; `src/device/rg35xxsp.c` | no power-key event read under ZyperOS |
 | Wi-Fi | the RTL8821CS is on the board, so a missing `wlan0` is Wi-Fi off, not a missing adapter | `src/device/rg35xxsp.c` header | not tried |
-| Lid | `gpio-keys-lid`, PE7, `SW_LID`, `wakeup-source` | the unit's tree; inherited from `sun50i-h700-anbernic-rg35xx-sp.dts` | not tried; suspend is PR B |
+| Lid | `gpio-keys-lid`, PE7, `SW_LID`, `wakeup-source` | the unit's tree; inherited from `sun50i-h700-anbernic-rg35xx-sp.dts` | not tried; suspend comes later |
 | RTC | the SoC's RTC, inherited from `sun50i-h616.dtsi`; no board node of its own | `dts/README` (the file adds only what the chain does not) | unmeasured |
 | PMIC / battery | the AXP717's charger and gauge (`axp20x-usb`, `axp20x-battery`), not the RK817's | `src/device/rg35xxsp.c` header | voltage, charge and `usb_type` unmeasured on the unit |
 | Backlight | `pwm-backlight` on pwm0, PD28, 40,000 ns period; eight anchor levels expanded to 0..2499, default level 0; the launcher's twelve rungs | `dts/README`; `src/device/rg35xxsp_levels.h` | chosen, not measured: the levels, the default and the top are unverified |
 | USB-C | follows its ID pin; no fixed role. A computer's cable makes it a device, as File Transfer and the charging screen expect | `src/device/rg35xxsp.c` header; `rg35xxsp_usb.h` | the cable probe waits 3 s; unmeasured on a computer |
 | Headphone jack | none: the codec node has no `hp-det-gpios` (the dts deletes it), and the speaker's window is the only sound | `src/device/rg35xxsp.c` header | not tried |
 | Sound | the SoC's H616 codec: "DAC Playback Volume", "Line Out Playback Volume", "Speaker Switch" | `src/device/rg35xxsp_levels.h` | volume levels unmeasured |
-| Suspend | none claimed; the lid is a wakeup key only until PR B | the unit's tree | unmeasured |
+| Suspend | none claimed; the lid is a wakeup key only until the lid and suspend land | the unit's tree | unmeasured |
 
 ### The face buttons' codes
 
@@ -204,12 +203,14 @@ few minutes.
 
 ### What it does differently from a release
 
-- The kernel writes its messages on the screen as it starts (DRM's log
-  client) and on the serial port (`ttyS0`), so a start that stops shows where.
+- The kernel writes its messages on the serial port (`ttyS0`), not the screen
+  (`loglevel=1` on its line, and `CONFIG_DRM_CLIENT_LOG` off), so a start that
+  stops shows where with a serial adapter attached.
 - `rg35xxsp-boot.txt` on the boot partition changes the start without building
   anything. Each line in it says what it does; a line starting with `#` is off.
-- Its log says what a report needs: the device tree that booted and the
-  kernel's lines about the panel and the cards.
+- Its log does not yet name the device tree that booted or the panel the
+  kernel found; a report needs those taken from `dmesg` and
+  `/proc/device-tree` by hand.
 - It is not a release: there is no installer image and no update path, and
   the second card slot is not wired into the launcher yet.
 
@@ -242,11 +243,11 @@ compatible loads a different panel firmware blob and gives a garbled screen
 
 ## What is left, in order
 
-1. **The buttons under ZyperOS (PR C).** The joypad driver is not in this
+1. **The buttons under ZyperOS.** The joypad driver is not in this
    kernel: 17 GPIO keys are described in the tree, but nothing polls them, so
    no button reaches the launcher. The table and codes above are what the
-   driver will deliver; they are not measured until PR C is on a card.
-2. **The lid and suspend (PR B).** `gpio-keys-lid` (PE7, `SW_LID`,
+   driver will deliver; they are not measured until the driver reaches a card.
+2. **The lid and suspend.** `gpio-keys-lid` (PE7, `SW_LID`,
    `wakeup-source`) is in the tree, but closing the lid does nothing that has
    been measured: no suspend entry, no wake, no lid event under ZyperOS.
 3. **The unmeasured hardware.** The GPU steps (whether Panfrost renders and
@@ -281,7 +282,7 @@ empty. Start the unit; if the screen stays black, try `zy_panel=v2` first
 
 ### 3. The buttons
 
-With the card's buttons working (PR C), run `evtest` and press every key once,
+With the card's buttons working, run `evtest` and press every key once,
 in this order: UP, DOWN, LEFT, RIGHT, A, B, X, Y, L1, L2, R1, R2, SELECT,
 START, MENU, then VOL- and VOL+ on the volume keys, then POWER.
 
@@ -312,7 +313,7 @@ START, MENU, then VOL- and VOL+ on the volume keys, then POWER.
   percentage and voltage it reported at the end, and whether the AXP717's
   `usb_type` said what was plugged in.
 - Close the lid and say what happens: nothing, a suspend, or a wakeup on
-  opening. (Lid support is PR B; until then "nothing" is the expected answer.)
+  opening. (Lid support is a later PR; until then "nothing" is the expected answer.)
 - Time three cold starts with a stopwatch, press to first ZyperOS frame, and
   give the median, plus `dmesg | grep 'Run /init'` and the launcher's
   `boot: first frame` line from each.
@@ -333,7 +334,7 @@ START, MENU, then VOL- and VOL+ on the volume keys, then POWER.
   it distorts).
 - The AXP717's readings: `usb_type`, charge state, the gauge's percentages and
   the real cutoff.
-- Whether the lid suspends and wakes the unit (PR B), and whether a computer on
+- Whether the lid suspends and wakes the unit, and whether a computer on
   the USB-C cable is recognised as a device (the 3 s probe).
 - That TF2 works as the second card: that the launcher and the games partition
   use it as the later PR intends.
