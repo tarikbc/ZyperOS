@@ -1832,6 +1832,33 @@ folder. Nothing on a page changes the handheld unless **A** asks first.
   the headphone jack's, the charger's, the motor's and the lights'), each
   with its direction and its level now, read twice a second; Left/Right
   filter them, A shows a line's facts. It only reads.
+- **Hardware Check** buzzes the motor once at the level chosen, and walks
+  the lights: each one white alone for a second, in order.
+- **Screen** shows test patterns on the whole screen (color bars, greys, a
+  checker, each color, a tearing bar), Up/Down changing them and
+  Left/Right stepping the backlight for the test; B puts it back.
+- **Sound** plays a tone (440 Hz, 1 kHz, a sweep or noise) on the left, the
+  right or both sides, with where the sound goes and the volume.
+- **Power and USB** shows the battery, its draw over the last 20 seconds,
+  every charger and power line the kernel has, the USB port's role and 5 V,
+  what is plugged in and the temperatures.
+- **Clocks** shows the CPU's, the GPU's and the memory's clocks live, each
+  step they have and the one they are on.
+- **Memory and Card** shows the memory used and each program's share; A
+  measures the card's read speed (it only reads).
+- **Network** shows the cable and Wi-Fi, the USB gadget, zyperos.local and
+  SSH; A checks the internet.
+- **Logs** shows zyperos.log as it grows, the kernel's log, the crash
+  reports and the last restart; Up holds a log still, and **START** saves
+  the log pack into the `Developer` folder.
+- **Design System**, **Glyphs**, **3D Model** and **Text** show ZyperOS's
+  colors with their contrast, its type, its motion and Zyper; every
+  handheld's button glyphs; the handheld's 3D drawing, turned by hand with
+  each key lit; and every string in each language, the ones too wide for a
+  row marked.
+
+On a wide screen such as the Smart Pro's, a page's readout stands beside
+its rows.
 
 ## System Update
 

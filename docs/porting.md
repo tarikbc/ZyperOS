@@ -35,6 +35,7 @@ the release's file names (`ZyperOS-v<version>-<id>.img.xz`) and the site's
 | The card's script | `sd/<id>/device.sh` | 1 |
 | The keys | `src/device/<id>_input.h` | 1 |
 | What the handheld is | `src/device/<id>_profile.c` | 2 |
+| Its GPIO lines, for Developer Tools | `src/device/<id>_gpio.h`, the profile's `gpio` | 2 |
 | What it does at run time | `src/device/<backend>.c`, `<backend>_hw.c`, `<backend>_levels.h` | 1, 4 |
 | Diatom, over a game | `diatom/port/<port>.c`, `diatom/port/<port>.mk` | 3 |
 | The drawing for the tutorial and Controls | `src/device/<id>_model.c`, its art in `src/tourdevice.c` | 5 |
@@ -225,7 +226,28 @@ never guesses, each with where it came from.
   Player 2 and the Link Cable. A feature is on when it was tried on one, not
   before.
 - **Power:** `thermal_zones` by the device tree's names, `batt_empty_mv`.
+- **The USB port's 5 V out:** `usb_5v`, the regulator its tree gives the
+  USB controller as `vbus-supply`, by its `regulator-name` ("otg_switch",
+  "vcc_host", "axp2202-drivevbus"); `NULL` where the tree has none.
+- **GPIO lines:** `.gpio` and `.n_gpio`, from a table in
+  `src/device/<id>_gpio.h` (`src/device/devgpio.h`): every line the device
+  tree names, a line each with its global number, its pin as the SoC's
+  manual names it, its name in the tree, its group (keys, power, lights,
+  other), in or out, active low, its pull, the node that owns it, and for a
+  key the control it sends. A handheld on another's tree takes that one's
+  table, as the R36S Plus takes the R36S's. Each line says which tree file
+  it is read from.
 - **Model:** `.model = &td_model_<id>`, or `NULL` until step 5.
+
+**Developer Tools** (MENU > About, with Developer Mode on; DESIGN.md 11.77)
+reads all of it, and adds nothing of its own: Buttons and Input's test
+takes the buttons as printed, their codes from `.input` and the sticks'
+calibration; GPIO takes the table above and the kernel's own list
+(debugfs, mounted read only for the page); Power and USB takes
+`thermal_zones`, `usb_5v` and `/sys/class/power_supply`; Clocks reads
+cpufreq and every devfreq device the kernel has; Glyphs and 3D Model take
+the buttons and `.model`. A port gives the facts in the profile and the
+kernel's drivers; no page has a device's name in it.
 
 With its id in `config/handhelds` (step 1), the host build links it,
 `--device <id>` wears it and every check that poses each handheld takes
@@ -288,6 +310,12 @@ say how each was found):
   `gauge` and `lastoff` packages, with the board's defaults in
   `rootfs-overlay/etc/default/`.
 - **The log pack's report:** `src/device/<backend>_hw.c`, `plat_hw_facts`.
+- **Hardware Check** (Developer Tools): the motor's buzz is Rumble's own
+  (`plat_rumble_buzz`), and the lights' walk goes through the LED class
+  (`/sys/class/leds`); a handheld whose LEDs have a power line of their own
+  that its kernel leaves off defines `plat_lights_power`, as the Brick's
+  `src/device/brick_hw.c` does for PD11. The other handhelds need nothing:
+  its default says the lights are powered.
 
 Every number comes from the handheld's stock firmware (its device tree, its
 scripts, its kernel's driver) or from a measurement on a unit, said where it
@@ -458,6 +486,8 @@ in [docs/building.md](building.md)). For a new handheld:
 | `check-tour-shots`, `check-tour-chords` | the tutorial on it |
 | `check-shaderdemo` | the Shader list's pictures for its panel, and its payload carrying them |
 | `check-controls`, `check-controls-shots`, `check-capture-glyphs` | Controls and Hotkeys in its glyphs |
+| `check-devtools` | every key in Buttons and Input's test, and its GPIO table (it fails on a handheld with none, a line twice, or a key line no button sends) |
+| `check-devtools-shots` | every Developer Tools page drawn on it, light and dark, nothing cut |
 | `check-i18n-shots`, `check-about-shots`, `check-confirm` | every string fits |
 | `check-site-devices` | the site with its entry |
 | `check-installer` | the installer |
@@ -503,6 +533,10 @@ yet. Each is said here so a port does not take it for a rule.
   race, no retry loop, no restart watch, no value lowered by guess.
 - **Modular device code.** Its own files behind the shared hooks; no
   device name in a shared condition. `make check-devices` passes.
+- **Developer Tools knows it.** Its GPIO table in
+  `src/device/<id>_gpio.h`, read from its device tree line by line, and its
+  profile's `usb_5v`; `make check-devtools` fails on a handheld with no
+  table, and `make check-devtools-shots` draws every page on it.
 - **Evidence for every hardware fact.** A key code, a voltage, a panel, a
   clock or a GPIO says where it comes from: the stock firmware's device
   tree or scripts (with its version), upstream Linux, another firmware for
