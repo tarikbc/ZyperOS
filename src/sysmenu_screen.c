@@ -29,6 +29,7 @@
 #include "clock_screen.h"
 #include "collect_screen.h"
 #include "devmode.h"
+#include "devtools_screen.h"
 #include "esmedia.h"
 #include "folderart.h"
 #include "homesys_screen.h"
@@ -91,6 +92,13 @@ static bool dev_offered(void)
 static bool dev_row_on(void)
 {
 	return usblink_dev_image() ? usblink_developer(db_dev()) : devmode_unlocked(db_dev());
+}
+
+/* Developer Tools' row (src/devtools.h): while the Developer Mode row is
+ * there and says On */
+static bool devtools_offered(void)
+{
+	return dev_offered() && dev_row_on();
 }
 
 /* MENU's USB rows: on a device where usbrole decides (or a shot that
@@ -1150,6 +1158,7 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.online = net_internet(NULL);
 	u.no_developer = !dev_offered();
 	u.developer  = dev_row_on();
+	u.no_devtools = !devtools_offered();
 	u.hotspot = hotspot_available();     /* two stats, no fork */
 	/* File Transfer behind the shelf: its row says so, under its name */
 	u.xfer = xs_row_value();
@@ -2767,6 +2776,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		sys_ui dev = { .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(),
 		               .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
 		               .no_developer = !dev_offered(),
+		               .no_devtools = !devtools_offered(),
 		               .no_lights = !plat_side_light_parts(),
 		               .no_screen_colors = !plat_screen_colors_here(),
 		               .no_charge_limit = !charge_limit_offered(),
@@ -3080,6 +3090,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	case PM_SCREEN:       screen_colors_page(a, NULL, NULL, NULL); return MENU_CHANGED;
 	case PM_UPDATE:       update_screen(a); break;
 	case PM_ABOUT:        about_screen(a); break;
+	case PM_DEVTOOLS:     devtools_screen(a); break;
 	/* A game by its name: the menu closes once one is picked, and it starts */
 	case PM_SEARCH:
 		if (!search_screen(a, &g_pick.shelf, &g_pick.game)) break;
@@ -3108,6 +3119,7 @@ void zyperos_menu_for(app *a, int screen)
 		sys_ui dev = { .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(),
 		               .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
 		               .no_developer = !dev_offered(),
+		               .no_devtools = !devtools_offered(),
 		               .no_lights = !plat_side_light_parts(),
 		               .no_screen_colors = !plat_screen_colors_here(),
 		               .no_charge_limit = !charge_limit_offered(),

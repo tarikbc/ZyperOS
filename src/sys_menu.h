@@ -91,6 +91,12 @@
 /* Developer Mode above System Update, on a development image only: the USB link and
  * its SSH always on with the cable in, rather than the question a computer
  * gets (src/usblink.h). My pick in the USB lab, 2026-11-05. */
+/* PM_DEVTOOLS is Developer Tools, About's last row, under Show Tutorial:
+ * the pages for debugging ZyperOS on the handheld (src/devtools.h, DESIGN.md
+ * 11.77), there only while Developer Mode is on (`no_devtools`), so a player
+ * who never unlocks it sees no new row. About's last row, beside the
+ * handheld's facts (2026-12-11); its name in English in every language, as
+ * its pages are. */
 /* PM_LANGUAGE is Language, under Date & Time and Clock: the regional
  * settings together, as a phone keeps Language and Region (My pick in
  * the languages lab, 2026-11-07; DESIGN.md 11.30). Its value is the
@@ -163,6 +169,7 @@ typedef enum {
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
 	/* About */
 	PM_ABOUT, PM_CONTROLS, PM_TOUR,
+	PM_DEVTOOLS,
 	PM_ROWS
 } pm_row;
 
@@ -397,6 +404,11 @@ typedef struct {
 	 * whether Developer Mode is on there. */
 	bool        no_developer;
 	bool        developer;
+	/* Developer Mode off, as the Developer Mode row says it: no Developer
+	 * Tools row (PM_DEVTOOLS). False means present, as for the radios, so
+	 * a check that says nothing gets every row: a handheld with Developer
+	 * Mode on. */
+	bool        no_devtools;
 	/* On no network, the adapter can make one of its own for the transfer
 	 * (hotspot_available): the Wi-Fi row stays live, saying so. */
 	bool        hotspot;

@@ -1,0 +1,151 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#ifndef ZYPEROS_DEVTOOLS_H
+#define ZYPEROS_DEVTOOLS_H
+
+/* Developer Tools (DESIGN.md 11.77, 2026-12-11):
+ * pages for debugging and growing ZyperOS on the handheld itself, behind
+ * MENU > About's last row, which is there only while Developer Mode is on
+ * (src/devmode.h). A player who never unlocks Developer Mode sees nothing
+ * of it.
+ *
+ * Its rules, one for every page:
+ *  - Five groups of pages, L1/R1 going round the groups on its first
+ *    screen, each page a row with a live line; A opens a page, and in a
+ *    page L1/R1 go to the group's next one, the heading counting them.
+ *  - A page is a readout, then rows: its main values large, the rest in
+ *    rows, on the R36S's 640 x 480 as on the Smart Pro's wide screen.
+ *  - Cheap values are read live while the page is open (DS_MS_DEV_READ,
+ *    twice a second); a heavy read waits for A. Nothing is read in the
+ *    background, and nothing once the page closes.
+ *  - Nothing that changes the handheld's state happens without A asking
+ *    first; a page that reads only says so ("Read Only"). The table of
+ *    what each page's A does (devtools_acts) holds it, and
+ *    tools/devtools-check.c holds the table.
+ *  - Y saves a snapshot of the page: its values as text and its picture,
+ *    side by side in the card's Developer folder (src/devmode.h's
+ *    DEVMODE_KEYS_DIR, where Developer Mode's keys go).
+ *  - English only: a tool for people who use SSH, kept out of res/strings
+ *    so translators never get it, and its raw names (BTN_SOUTH, gpio3 PB6)
+ *    raw.
+ *
+ * The groups and pages are added here as they are built: a group with no
+ * page yet has no tab.
+ *
+ * Buttons and Input's test (the capture): every key, both sticks, MENU,
+ * START, the shoulders, the volume keys and the hotkey chords only light
+ * their picture and show what the kernel sent (the evdev code, down, up or
+ * a repeat, and how long since the last of that key); nothing navigates and
+ * nothing fires. B held DS_MS_HOLD_TEST_END (five seconds) ends it, a ring
+ * filling round B's glyph, and a short B is tested as any key; nothing
+ * pressed or pushed for DS_MS_HOLD_TEST_IDLE (ten seconds) ends it too.
+ * POWER pressed shows and does not lock; held, it turns the handheld off as
+ * POWER held always does (src/powerhold.h). MENU+START held still goes Home
+ * (tools/zyhome.c): it runs outside the launcher, the way out of a screen
+ * that stops answering, and a test is no reason to take that away.
+ *
+ * Everything here is plain C with no SDL and no device, so
+ * tools/devtools-check.c drives it; the screens are src/devtools_screen.c. */
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdio.h>
+
+#include "device/profile.h"
+
+/* ---- the groups and their pages ------------------------------------------ */
+
+typedef enum { DT_INPUT, DT_OUTPUT, DT_HARDWARE, DT_SYSTEM, DT_DESIGN, DT_GROUPS } dt_group;
+
+typedef enum {
+	DT_BUTTONS,   /* Buttons and Input: the controls, their test */
+	DT_PAGES
+} dt_page;
+
+const char *devtools_group_name(dt_group g);
+const char *devtools_page_name(dt_page p);
+/* A page's short id, for its snapshot's file name: "buttons" */
+const char *devtools_page_id(dt_page p);
+dt_group devtools_page_group(dt_page p);
+/* The groups that have pages, in their order, into out; how many */
+int devtools_groups(dt_group out[DT_GROUPS]);
+/* A group's pages, in their order, into out; how many */
+int devtools_group_pages(dt_group g, dt_page out[DT_PAGES]);
+
+/* ---- what A does on each page ---------------------------------------------
+ *
+ * One row each: the page, what its A does in words, and its kind. A READ
+ * reads (a detail, a heavy value); a TEST changes nothing that stays (the
+ * button test, a buzz, a tone, a pattern); a WRITE changes the handheld
+ * until a restart (a clock step, a GPIO level), and asks first, its
+ * question's words here. */
+typedef enum { DT_ACT_READ, DT_ACT_TEST, DT_ACT_WRITE } dt_act_kind;
+
+typedef struct {
+	dt_page     page;
+	const char *what;      /* "Start Test", "Details" */
+	dt_act_kind kind;
+	const char *ask;       /* a WRITE's question, NULL for the others */
+} dt_act;
+
+/* Every page's A, `n` of them */
+const dt_act *devtools_acts(int *n);
+
+/* ---- the button test ------------------------------------------------------ */
+
+#define DT_LOG 64   /* the events kept, newest first */
+
+typedef enum { DT_EV_UP, DT_EV_DOWN, DT_EV_REPEAT } dt_ev_kind;
+
+typedef struct {
+	int        code;      /* the evdev EV_KEY code */
+	in_button  b;         /* the button it is on this handheld, IN_NONE for none */
+	dt_ev_kind kind;
+	unsigned   at;        /* when, ms */
+	/* Up: how long it was held; Repeat: since its last down or repeat;
+	 * Down: 0 */
+	unsigned   ms;
+} dt_event;
+
+/* How a test ended */
+typedef enum { DT_CAP_ON, DT_CAP_END_HOLD, DT_CAP_END_IDLE } dt_cap_end;
+
+typedef struct {
+	bool     on;
+	unsigned start, last;     /* when it started, and the last input */
+	unsigned b_since;         /* B down since (b_down) */
+	bool     b_down;
+	dt_event log[DT_LOG];     /* newest first */
+	int      nlog;
+	int      events;          /* keys' downs, ups and repeats seen */
+	/* each key down now, and since when: by code, a few at once */
+	struct { int code; unsigned since, last; } held[16];
+	int      nheld;
+	dt_cap_end ended;         /* how the last one ended */
+	int      ended_events;    /* ...and the events it saw */
+} dt_capture;
+
+/* A test from `now`, its log empty */
+void devtools_cap_start(dt_capture *c, unsigned now);
+/* An EV_KEY at `now`: `value` 1 down, 0 up, 2 a repeat; `b` the button the
+ * handheld's table says it is (ie_code), IN_BACK being the one whose hold
+ * ends the test */
+void devtools_cap_key(dt_capture *c, int code, in_button b, int value, unsigned now);
+/* A stick pushed out of its dead middle at `now`: input, for the idle's
+ * clock; no event in the log */
+void devtools_cap_push(dt_capture *c, unsigned now);
+/* Each pass: whether it goes on, or ended now (B held its time, or nothing
+ * for the idle's), and off when it ended */
+dt_cap_end devtools_cap_step(dt_capture *c, unsigned now);
+/* B's ring, 0 to 1: how far B's hold has come */
+float devtools_cap_ring(const dt_capture *c, unsigned now);
+
+/* ---- names -----------------------------------------------------------------*/
+
+/* An evdev key code's name, "BTN_SOUTH"; NULL for a code this does not know */
+const char *devtools_code_name(int code);
+/* "BTN_SOUTH 0x130", or "0x2c1" alone, into out */
+void devtools_code_text(int code, char *out, size_t n);
+/* An event's value column: "Down", "Up · 212 ms", "Repeat · 33 ms" */
+void devtools_event_text(const dt_event *e, char *out, size_t n);
+
+#endif

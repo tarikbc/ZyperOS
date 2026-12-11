@@ -653,6 +653,7 @@ than any one console:
 | **Show Tutorial** | the tutorial a new handheld starts with, again - see [The first start](#the-first-start) |
 | **Developer Mode** | there once you unlock it (hold **L2** and **R2** together for five seconds on About's first page): SSH over the USB cable or Wi-Fi, and its switch turns it off again; on a development image, `On` keeps the USB link to a computer always up, `Off` asks when one is plugged in - see **Plugging into a computer** |
 | **About ZyperOS** | two pages: version, address, charge and uptime; then storage and estimated battery health |
+| **Developer Tools** | About's last row, there only while Developer Mode is on: pages for looking inside the handheld, in English - see **Developer Tools** below |
 
 The Pixel 2 has no radio, so the rows that need Wi-Fi show only while a
 USB Wi-Fi adapter is plugged in: Wi-Fi and Wi-Fi File Transfer here (USB
@@ -1796,6 +1797,23 @@ computer's cables). It is on by
 default, and kept on the card as `.userdata/pixel2/developer` (`brick` on the Brick), which the
 system reads at boot. A release image never turns the link on at boot,
 whatever that file says.
+
+**Developer Tools**, the last row of **MENU > About** while Developer Mode
+is on, holds pages for looking inside the handheld, in English on every
+handheld. L1/R1 go round its groups, A opens a page, and in a page L1/R1 go
+to the group's next one; B goes back. **Y** on any page saves a snapshot:
+the page's values as text and its picture, in the card's `Developer`
+folder. Nothing on a page changes the handheld unless **A** asks first.
+
+- **Buttons and Input** shows every control the handheld has, each lit
+  while you hold it. **A** starts a test: from then on every key, both
+  sticks, the volume keys and the hotkey chords only light their picture
+  and show what the kernel sent (its evdev code, 1 down, 0 up, 2 a repeat,
+  and the time held); nothing opens, nothing changes and no chord fires.
+  Hold **B** for five seconds to stop, a ring filling round it (a short B
+  is tested like any key); ten seconds with nothing pressed stops it too.
+  **POWER** pressed is shown and does nothing; held, it turns the handheld
+  off as always. MENU+START held a second still goes Home.
 
 ## System Update
 

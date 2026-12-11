@@ -816,8 +816,45 @@ static void zyperos_menu_online(void)
 	ck(!strcmp(rows[PM_TOUR].label, "Show Tutorial"), "it is there");
 	ck(rows[PM_TOUR].live, "and live with the radio down and nobody signed in");
 	ck(!rows[PM_TOUR].value, "and says nothing in the value column");
-	ck(PM_TOUR == PM_ROWS - 1 && sys_menu_tab_of(PM_TOUR) == PT_ABOUT,
+	ck(PM_TOUR == PM_DEVTOOLS - 1 && sys_menu_tab_of(PM_TOUR) == PT_ABOUT,
+	   "and sits in About, the last tab, over Developer Tools");
+
+	/* Developer Tools (src/devtools.h, DESIGN.md 11.77): About's last row,
+	 * there only while Developer Mode is on, its name in English as its
+	 * pages are; A opens it. Built with Developer Mode on, as every row
+	 * here is (no_devtools false) */
+	printf("the Developer Tools row:\n");
+	ck(!strcmp(rows[PM_DEVTOOLS].label, "Developer Tools"), "it is there with Developer Mode on");
+	ck(rows[PM_DEVTOOLS].live && !rows[PM_DEVTOOLS].value, "live, and nothing in its value column");
+	ck(PM_DEVTOOLS == PM_ROWS - 1 && sys_menu_tab_of(PM_DEVTOOLS) == PT_ABOUT,
 	   "and closes About, the last tab");
+	ck(b.sound[PM_DEVTOOLS] == 0, "a row that opens a screen is plain");
+	{
+		menu_row dr[MENU_MAX_ROWS];
+		menu_bufs db2;
+		const char *dh;
+		pm_row tab[PM_ROWS];
+		int dn, tn;
+
+		u.no_devtools = true;
+		dn = sys_menu_build(&u, dr, &db2, &dh);
+		tn = sys_menu_tab_rows(&u, PT_ABOUT, tab);
+		ck(dn == n - 1 && !has_label(dr, dn, "Developer Tools") && !strcmp(dr[dn - 1].label, "Show Tutorial"),
+		   "Developer Mode off: no row, and Show Tutorial closes About again");
+		ck(tn == 3 && tab[tn - 1] == PM_TOUR, "About's tab is its three rows");
+		u.no_devtools = false;
+		tn = sys_menu_tab_rows(&u, PT_ABOUT, tab);
+		ck(tn == 4 && tab[tn - 1] == PM_DEVTOOLS, "with it on, four, Developer Tools last");
+		/* The Developer Mode row and this one go together on a release
+		 * image (sysmenu_screen.c's devtools_offered): neither without it */
+		u.no_developer = true;
+		u.no_devtools = true;
+		dn = sys_menu_build(&u, dr, &db2, &dh);
+		ck(!has_label(dr, dn, "Developer Tools") && !has_label(dr, dn, "Developer Mode"),
+		   "Developer Mode locked: neither row");
+		u.no_developer = false;
+		u.no_devtools = false;
+	}
 
 	/* Storage (DESIGN.md 11.32): just above System Update, live on every
 	 * device, its value the room left on the card */
@@ -852,8 +889,8 @@ static void zyperos_menu_online(void)
 	u.update = NULL;
 	n = sys_menu_build(&u, rows, &b, &heading);
 	ck(n == PM_ROWS - 2 && !has_label(rows, n, "System Update") && !has_label(rows, n, "Update Channel") &&
-	   !strcmp(rows[n - 1].label, "Show Tutorial"),
-	   "a card without the program has neither row, and Show Tutorial stays last");
+	   !strcmp(rows[n - 1].label, "Developer Tools"),
+	   "a card without the program has neither row, and Developer Tools stays last");
 
 	/* Developer Mode (src/usblink.h): a development image's, on or off,
 	 * between Show Tutorial and System Update; a release image has none.
@@ -1615,7 +1652,7 @@ static void radio_less(void)
 	   "the rest is all there, Date & Time with it");
 	ck(!has_label(rows, n, "Card Style") && has_label(rows, n, "Appearance"),
 	   "Appearance stays; Card Style is absent");
-	ck(pm[n - 1] == PM_TOUR && !strcmp(rows[n - 1].label, "Show Tutorial") &&
+	ck(pm[n - 1] == PM_DEVTOOLS && !strcmp(rows[n - 1].label, "Developer Tools") &&
 	   pm[0] == PM_SEARCH && !strcmp(rows[0].label, "Search Games") &&
 	   pm[1] == PM_STATS && !strcmp(rows[1].label, "Play Time"),
 	   "and the list names the rows the build drew, first to last");

@@ -74,6 +74,8 @@ typedef struct {
 	stickpad  stick[DEV_STICKS];
 	/* The sticks read as they are (ie_sticks_raw): no push is a button */
 	bool      raw;
+	/* Developer Tools' button test (ie_capture): no chord fires */
+	bool      capture;
 } inengine;
 
 /* For `p`'s handheld, nothing held */
@@ -117,6 +119,11 @@ void ie_forget(inengine *e);
  * directions they held are let go at the next report's end. Off, the next
  * report says what they hold again. */
 void ie_sticks_raw(inengine *e, bool on);
+/* Developer Tools' button test (src/devtools.h): while on, MENU's chords
+ * take nothing and L2 with R2 shows no battery on the lights, so a chord is
+ * its keys held and nothing more; what the hand holds and every press are
+ * said as ever. Off, the chords are back from the next press. */
+void ie_capture(inengine *e, bool on);
 /* Where stick `stick` (DEV_STICK_*) is, as the kernel last said its two
  * axes; false before both are known */
 bool ie_stick_at(const inengine *e, int stick, int *x, int *y);

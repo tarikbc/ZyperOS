@@ -758,6 +758,9 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **hold-low-battery** | 6000 | - | the low-battery start screen before the handheld powers off |
 | **hold-heat** | 4000 | - | "Getting hot", on the home and over a game |
 | **hold-charge-lit** | 10000 | - | the charging screen lit after the last button, before it goes dark |
+| **hold-test-end** | 5000 | - | Developer Tools' button test: B held this long ends it, a ring filling round B's glyph; a shorter press of B is tested as any key |
+| **hold-test-idle** | 10000 | - | ...and nothing pressed or pushed this long ends it by itself |
+| **dev-read** | 500 | - | Developer Tools: a page's cheap values read again while it is open, twice a second |
 <!-- /generated:motion -->
 
 - **Every motion is interruptible.** A new press retargets from wherever
@@ -10432,3 +10435,70 @@ none with the setting Off or on the Pixel 2), `check-gamern` and
 `check-gamedel` (a game's key moved and removed with it), and the i18n shots
 of an NES game's Controls tab on the R36S and the Smart Pro, On and Off, in
 every language.
+
+### 11.77 Developer Tools
+
+*(My design, 2026-12-11.)* Pages for debugging and growing
+ZyperOS on the handheld itself, behind **MENU > About**'s last row,
+**Developer Tools**, which is there only while Developer Mode is on (the
+Developer Mode row says On; `src/sys_menu.h`, PM_DEVTOOLS). A player who
+never unlocks Developer Mode sees no new row. Its words are English only,
+the MENU row's too, as the kits' Hardware Check's are: a tool for people
+who use SSH, kept out of `res/strings` so translators never get it, its
+raw names (BTN_SOUTH, gpio3 PB6) raw (`src/devtools.h`).
+
+**Its first screen** is a menu with tabs, as MENU is: five groups (Input,
+Output, Hardware, System, Design), L1/R1 going round them, each group's
+pages its rows with a line of what each holds as its value. A group with no
+page yet has no tab. A opens a page.
+
+**A page** is one panel as wide as a panel gets (`menu_most_w`), its
+heading the page's name and the group's count beside it ("1 / 2", as
+About's), L1/R1 going to the group's next page and round; B goes back to the
+list, MENU closes everything. Under the heading: **a readout, then rows**,
+the same on the R36S's 640 x 480 and the Smart Pro's wide screen. The rows
+are 37-unit words six grid steps tall (**meta**, `DT_ROW_H`), the label
+**text-soft** at the left, the value **text** at the right, the focus fill
+under the row the cursor is on; the keys at the body's foot as every
+screen's hints are (11.4). Cheap values are read while the page is open,
+twice a second (**dev-read**); a heavy read waits for A; nothing is read in
+the background or once the page closes. Anything that changes the
+handheld's state asks first with A (11.3's question); a page that only reads
+says **Read Only**. **Y** saves a snapshot: the page's values as text and
+its picture, side by side in the card's `Developer` folder
+(`<page>-<date time>.txt` and `.png`), the line "Saved Developer/..." on a
+**raised** pill over the keys for **hold-long**, and the Screenshot's
+shutter.
+
+**Buttons and Input** (Input): the readout is every control the handheld
+has, drawn as it prints them (11.9): the shoulders over the d-pad, SELECT,
+START and MENU, the face buttons; under them the volume rocker, POWER, and
+the F keys or the sticks' gauges (11.74's, at radius 30), each lit while the
+hand holds it (the engine's `held`, on every handheld alike). Beside it the
+rows: **Start Test**, the key codes the handheld sends, its sticks, what
+MENU does, and how the last test ended. **A starts the test** (capture):
+every key, both sticks, MENU, START, the shoulders, the volume keys and the
+hotkey chords only light their picture, and the rows become what the
+kernel sent, newest first: the button's glyph, its evdev code, and the value
+1 down, 0 up and 2 a repeat with the time since its down or last repeat;
+the line under the picture names the last ("BTN_EAST 0x131 · 1"). Nothing
+navigates and nothing fires: MENU's chords and the battery's take nothing,
+the volume keys move no level, and the sticks move no cursor. **Leaving:**
+B held for **hold-test-end** (five seconds), a ring filling round B's glyph
+from the top in **accent-ink** (the stick gauge's wait ring,
+`ds_ring_fill`), and the foot's hint "Hold to Stop" beside B; a short B is
+tested as any key. Nothing pressed or pushed for **hold-test-idle** (ten
+seconds) ends it too, and "Stops in N s" counts its last five down at the
+rows' top right. POWER pressed shows and turns nothing off and locks
+nothing; held for **hold-power** it turns the handheld off, the pill filling
+as in Hold mode. MENU+START held still goes Home: tools/zyhome.c runs outside
+the launcher as the way out of a screen that stops answering.
+
+**Checks.** `check-devtools` (the test on a clock moved by hand: every key
+of every handheld, chords and repeats, B's five seconds and a short B, the
+ten seconds' idle; no chord under it; the groups and pages; a write only
+with its question; and nothing in the code writes but the snapshot),
+`check-devtools-shots`
+(the list and each page on every handheld in both themes, nothing cut, and
+About's row there only with Developer Mode on), `check-menus` (the row last
+in About, only with Developer Mode on).

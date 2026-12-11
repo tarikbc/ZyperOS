@@ -2624,6 +2624,35 @@ build-native/devmode-check: tools/devmode-check.c src/devmode.c src/devmode.h sr
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/devmode-check.c src/devmode.c src/db.c src/atomic.c -lsqlite3
 
+# Developer Tools (src/devtools.h): its button test on a clock moved by hand
+# (every key of every handheld taken, B held five seconds the way out and a
+# short B a key, ten seconds of nothing the end) and the input engine under
+# it (no MENU chord, no battery chord), its groups and pages, what
+# each page's A does (a write asks first); and nothing in its code writes
+# but the snapshot (tools/devtools-ro-check.py).
+check-devtools: build-native/devtools-check
+	@./build-native/devtools-check
+	@python3 tools/devtools-ro-check.py
+
+build-native/devtools-check: tools/devtools-check.c src/devtools.c src/devtools.h \
+                             src/inengine.c src/inengine.h src/stickpad.c src/profile.c src/canvas.c \
+                             $(DEVICE_PROFILES) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
+	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
+	      -o $@ tools/devtools-check.c src/devtools.c src/inengine.c src/stickpad.c src/profile.c src/canvas.c \
+	      $(DEVICE_PROFILES)
+
+# Developer Tools' list and pages drawn as each handheld draws them, in both
+# themes (tools/devtools-shot-check.py): nothing cut, the test's frame its
+# own, and MENU > About's row there with Developer Mode on and gone with it
+# off. --keep DIR keeps the frames.
+check-devtools-shots:
+	@if pkg-config --exists sdl2 SDL2_ttf SDL2_image; then \
+		$(MAKE) --no-print-directory native || exit 1; \
+	fi
+	@python3 tools/devtools-shot-check.py
+
 # The launcher's command channel (src/ctl.h), the one px2-open talks to: the
 # command lines, a game's path to its system and its shelf, everything not a
 # game under Roms turned away, and the socket in a folder in /tmp, never

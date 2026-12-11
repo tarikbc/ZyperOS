@@ -212,6 +212,15 @@ void plat_grab_next(void (*done)(SDL_Surface *frame));   /* shared: platform.c *
  * their pushes are no buttons; for the sticks' calibration and its Try It
  * (src/stickcal_screen.h) */
 void plat_sticks_raw(bool on);   /* shared: platform.c */
+/* Developer Tools' button test (src/devtools.h), on or off: every key the
+ * handheld sends is told to `watch` as it comes (`type` 1 a key, its value
+ * 1 down, 0 up, 2 a repeat; 3 an axis, its value where it is), before the
+ * engine has it; MENU's chords and the battery's take nothing
+ * (ie_capture); and POWER pressed is a hold whatever MENU > Power Button
+ * says, so a press shows and turns nothing off, a click locks nothing, and
+ * POWER held turns the handheld off as ever (src/powerhold.h). A keyboard
+ * or desk mode's button is told as the code its table gives it. */
+void plat_in_capture(bool on, void (*watch)(int type, int code, int value));   /* shared: platform.c */
 /* Where stick `stick` (DEV_STICK_L, DEV_STICK_R) is now, as the kernel last
  * reported its axes (-1800..1800, STICKCAL_FULL, where the sticks can be
  * calibrated); false where the handheld has no such stick, or before it

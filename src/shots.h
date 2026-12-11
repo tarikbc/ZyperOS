@@ -100,6 +100,9 @@ extern int shot_sgdb;
 extern int shot_scraper;
 extern int shot_about;
 extern float shot_about_scroll;
+/* --devtools WHAT: Developer Tools' list or one of its pages
+ * (src/devtools_screen.h, devtools_shot); NULL for none */
+extern const char *shot_devtools;
 extern int shot_language;
 extern int shot_music_page;
 extern int shot_music_steps;
