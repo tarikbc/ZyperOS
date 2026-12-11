@@ -5,8 +5,9 @@
     python3 tools/devtools-shot-check.py --keep DIR    and keeps the frames
 
 Each handheld (config/handhelds), each theme: the groups' list, Buttons and
-Input and its test under way (a few keys in its log, A and R1 lit, B's ring
-part full) (src/devtools_screen.h, devtools_shot). Every frame is drawn (the launcher says nothing is cut:
+Input, its test under way (a few keys in its log, A and R1 lit, B's ring
+part full), GPIO and one line's facts (src/devtools_screen.h,
+devtools_shot). Every frame is drawn (the launcher says nothing is cut:
 "devtools: cut: ..." where a word did not fit its place, src/
 devtools_screen.c's fits), the test is a frame of its own, the two themes
 differ, and the R36S's stick gauges stand where a Pixel 2 has its F keys'
@@ -32,7 +33,7 @@ BIN = ROOT / "build-native" / "zyperos"
 sys.path.insert(0, str(ROOT / "tools"))
 from handhelds import ids  # noqa: E402
 
-SHOTS = ["list", "buttons", "buttons-test"]
+SHOTS = ["list", "buttons", "buttons-test", "gpio", "gpio-line"]
 fails = 0
 
 
@@ -114,6 +115,8 @@ def main():
                    "%s %s: About's tab is the same with Developer Mode on and off" % (dev, theme))
                 ck(frames[("buttons", theme)] != frames[("buttons-test", theme)],
                    "%s %s: the test draws as the page at rest" % (dev, theme))
+                ck(frames[("gpio", theme)] != frames[("gpio-line", theme)],
+                   "%s %s: a line's facts draw as the list" % (dev, theme))
             for s in SHOTS:
                 ck(frames[(s, "light")] != frames[(s, "dark")], "%s %s: the same in both themes" % (dev, s))
             print("  %d frames%s" % (len(frames) + 4, (" in " + str(out)) if args.keep else ""))

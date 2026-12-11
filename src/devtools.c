@@ -16,6 +16,7 @@ static const char *const GROUP_NAME[DT_GROUPS] = {
 
 static const struct { const char *name, *id; dt_group group; } PAGE[DT_PAGES] = {
 	[DT_BUTTONS] = { "Buttons and Input", "buttons", DT_INPUT },
+	[DT_GPIO]    = { "GPIO",              "gpio",    DT_INPUT },
 };
 
 const char *devtools_group_name(dt_group g)
@@ -62,6 +63,8 @@ int devtools_groups(dt_group out[DT_GROUPS])
 static const dt_act ACTS[] = {
 	/* The test reads the keys and changes nothing: no question */
 	{ DT_BUTTONS, "Start Test", DT_ACT_TEST, NULL },
+	/* A line's facts; nothing is ever written to a line from here */
+	{ DT_GPIO,    "Details",    DT_ACT_READ, NULL },
 };
 
 const dt_act *devtools_acts(int *n)
@@ -221,4 +224,135 @@ void devtools_event_text(const dt_event *e, char *out, size_t n)
 	case DT_EV_UP:     snprintf(out, n, "Up \xc2\xb7 %u ms", e->ms); break;
 	case DT_EV_REPEAT: snprintf(out, n, "Repeat \xc2\xb7 %u ms", e->ms); break;
 	}
+}
+
+/* ---- GPIO ------------------------------------------------------------------ */
+
+bool devtools_gpio_chip(const char *line, dt_gpio_chip *c)
+{
+	const char *colon, *p, *end, *label;
+	char name[48];
+	size_t len;
+
+	memset(c, 0, sizeof *c);
+	c->bank = -1;
+	if (!line[0] || line[0] == ' ' || !(colon = strchr(line, ':')) || !strstr(line, "GPIOs")) return false;
+	/* "gpiochip3: 32 GPIOs" (from zero) or "gpiochip0: GPIOs 0-287" */
+	p = colon + 1;
+	while (*p == ' ') p++;
+	c->from_zero = *p >= '0' && *p <= '9';
+	/* The label: the last ", X" before the closing colon, past ", can sleep" */
+	end = line + strlen(line);
+	while (end > line && (end[-1] == '\n' || end[-1] == ' ')) end--;
+	if (end > line && end[-1] == ':') end--;
+	len = (size_t)(end - line);
+	if (len >= 11 && !strncmp(end - 11, ", can sleep", 11)) end -= 11;
+	for (label = end; label > line && !(label[-1] == ' ' && label - 1 > line && label[-2] == ','); label--) ;
+	len = (size_t)(end - label);
+	if (label == line || len >= sizeof name) return true;
+	memcpy(name, label, len);
+	name[len] = '\0';
+	if (!strncmp(name, "gpio", 4) && name[4] >= '0' && name[4] <= '9' && !name[5]) c->bank = name[4] - '0';
+	return true;
+}
+
+int devtools_gpio_soc(const dt_gpio_chip *c, int number)
+{
+	if (number < 0) return -1;
+	if (!c->from_zero) return number;
+	return c->bank >= 0 && number < 32 ? c->bank * 32 + number : -1;
+}
+
+bool devtools_gpio_parse(const char *line, dt_gpio_now *g)
+{
+	const char *p = line, *open, *bar, *close;
+	char *end;
+	long num;
+	size_t len;
+
+	memset(g, 0, sizeof *g);
+	g->number = -1;
+	while (*p == ' ' || *p == '\t') p++;
+	if (strncmp(p, "gpio-", 5)) return false;
+	num = strtol(p + 5, &end, 10);
+	if (end == p + 5 || num < 0) return false;
+	/* "(name|label)": the label after the bar; a line with no bar is one
+	 * no driver holds, named by the tree alone */
+	if (!(open = strchr(end, '(')) || !(close = strchr(open, ')'))) return false;
+	if (!(bar = memchr(open, '|', (size_t)(close - open)))) return false;
+	p = bar + 1;
+	while (p < close && *p == ' ') p++;
+	len = (size_t)(close - p);
+	while (len > 0 && p[len - 1] == ' ') len--;
+	if (len >= sizeof g->consumer) len = sizeof g->consumer - 1;
+	memcpy(g->consumer, p, len);
+	g->consumer[len] = '\0';
+	p = close + 1;
+	while (*p == ' ') p++;
+	if (!strncmp(p, "out", 3)) g->out = true;
+	else if (strncmp(p, "in", 2)) return false;
+	p += g->out ? 3 : 2;
+	while (*p == ' ') p++;
+	if (!strncmp(p, "hi", 2)) g->level = 1;
+	else if (!strncmp(p, "lo", 2)) g->level = 0;
+	else if (*p == '?') g->level = -1;
+	else return false;
+	g->active_low = strstr(p, "ACTIVE LOW") != NULL;
+	g->number = (int)num;
+	g->known = true;
+	return true;
+}
+
+int devtools_gpio_read(FILE *f, const dev_gpio *rows, int n, dt_gpio_now *now)
+{
+	dt_gpio_chip chip = { false, -1 };
+	char line[256];
+	int i, found = 0;
+
+	for (i = 0; i < n; i++) {
+		memset(&now[i], 0, sizeof now[i]);
+		now[i].number = rows[i].number;
+		now[i].level = -1;
+	}
+	while (f && fgets(line, sizeof line, f)) {
+		dt_gpio_now g;
+		dt_gpio_chip head;
+		int soc;
+
+		if (devtools_gpio_chip(line, &head)) {
+			chip = head;
+			continue;
+		}
+		if (!devtools_gpio_parse(line, &g)) continue;
+		soc = devtools_gpio_soc(&chip, g.number);
+		for (i = 0; soc >= 0 && i < n; i++)
+			if (rows[i].number == soc && !now[i].known) {
+				now[i] = g;
+				now[i].number = soc;
+				found++;
+			}
+	}
+	return found;
+}
+
+const char *devtools_gpio_group_name(dev_gpio_group g)
+{
+	switch (g) {
+	case DEV_GPIO_KEYS:   return "Keys";
+	case DEV_GPIO_POWER:  return "Power";
+	case DEV_GPIO_LIGHTS: return "Lights";
+	case DEV_GPIO_OTHER:  return "Other";
+	case DEV_GPIO_GROUPS: break;
+	}
+	return "";
+}
+
+const char *devtools_pull_name(dev_pull p)
+{
+	switch (p) {
+	case DEV_PULL_UP:   return "Up";
+	case DEV_PULL_DOWN: return "Down";
+	case DEV_PULL_NONE: break;
+	}
+	return "None";
 }

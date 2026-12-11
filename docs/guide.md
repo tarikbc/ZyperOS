@@ -1814,6 +1814,10 @@ folder. Nothing on a page changes the handheld unless **A** asks first.
   is tested like any key); ten seconds with nothing pressed stops it too.
   **POWER** pressed is shown and does nothing; held, it turns the handheld
   off as always. MENU+START held a second still goes Home.
+- **GPIO** lists every line the handheld's device tree names (its keys,
+  the headphone jack's, the charger's, the motor's and the lights'), each
+  with its direction and its level now, read twice a second; Left/Right
+  filter them, A shows a line's facts. It only reads.
 
 ## System Update
 

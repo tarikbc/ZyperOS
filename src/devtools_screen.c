@@ -37,6 +37,7 @@
 /* Each page's file, by its dt_page (src/devtools.h) */
 static const dt_page_ops *const OPS[DT_PAGES] = {
 	[DT_BUTTONS] = &devtools_buttons_ops,
+	[DT_GPIO]    = &devtools_gpio_ops,
 };
 
 static struct {

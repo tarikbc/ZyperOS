@@ -12,6 +12,11 @@
  * nothing. The groups and their pages: every page in one group, a group with
  * no page no tab. What A does on each page: a write always asks first, and
  * no page in the table writes without its question.
+ *
+ * The GPIO tables, every handheld's: each line once, in its group, its pin
+ * and its number agreeing, a key's button one the handheld sends; and the
+ * kernel's list of GPIOs read as it writes it, on the RK3326's 7.1 kernel
+ * and the Brick's 4.9.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -264,6 +269,149 @@ static void check_pages(void)
 			CHECK(!acts[i].ask, "%s's %s asks, and changes nothing", devtools_page_name(acts[i].page),
 			      acts[i].what);
 	}
+	/* GPIO reads only, as its page says (Read Only) */
+	for (i = 0; i < nacts; i++)
+		if (acts[i].page == DT_GPIO) CHECK(acts[i].kind == DT_ACT_READ, "GPIO's A does more than read");
+}
+
+/* ---- the GPIO tables, and the kernel's list ------------------------------------------ */
+
+static void check_gpio_table(const device_profile *p)
+{
+	int i, j;
+
+	for (i = 0; i < p->n_gpio; i++) {
+		const dev_gpio *g = &p->gpio[i];
+
+		CHECK(g->number >= 0 && g->number < 512, "%s: %s's number %d", p->id, g->name, g->number);
+		CHECK(g->pin && g->pin[0] && g->name && g->name[0] && g->owner && g->owner[0],
+		      "%s: line %d is not named", p->id, g->number);
+		CHECK(g->group >= 0 && g->group < DEV_GPIO_GROUPS, "%s: %s has no group", p->id, g->name);
+		for (j = 0; j < i; j++)
+			CHECK(p->gpio[j].number != g->number, "%s: line %d twice", p->id, g->number);
+		/* A key is a button the handheld has, read by its input table */
+		if (g->group == DEV_GPIO_KEYS) {
+			CHECK(g->key != IN_NONE && dev_code_of(&p->input, g->key) >= 0,
+			      "%s: key line %s is no button the handheld sends", p->id, g->name);
+			CHECK(!g->out, "%s: key line %s is an output", p->id, g->name);
+		} else {
+			CHECK(g->key == IN_NONE, "%s: %s is a button outside Keys", p->id, g->name);
+		}
+		/* The pin's name and its number agree: Rockchip "gpioB PXn" is
+		 * B x 32 + X x 8 + n, Allwinner "PXn" is X x 32 + n */
+		if (!strncmp(g->pin, "gpio", 4)) {
+			int bank = g->pin[4] - '0', port = g->pin[7] - 'A', pin = atoi(g->pin + 8);
+
+			CHECK(g->pin[5] == ' ' && g->pin[6] == 'P' && bank * 32 + port * 8 + pin == g->number,
+			      "%s: %s is %s, not %d", p->id, g->name, g->pin, g->number);
+		} else {
+			int port = g->pin[1] - 'A', pin = atoi(g->pin + 2);
+
+			CHECK(g->pin[0] == 'P' && port * 32 + pin == g->number, "%s: %s is %s, not %d", p->id, g->name,
+			      g->pin, g->number);
+		}
+	}
+	/* Every button the handheld's GPIOs carry is there, once */
+	{
+		int b;
+
+		for (b = 0; b < IN_COUNT; b++) {
+			int n = 0;
+
+			for (i = 0; i < p->n_gpio; i++)
+				if (p->gpio[i].group == DEV_GPIO_KEYS && p->gpio[i].key == (in_button)b) n++;
+			CHECK(n <= 1, "%s: %s on %d lines", p->id, in_info_of((in_button)b)->name, n);
+		}
+	}
+}
+
+static void check_gpio_parse(void)
+{
+	/* The RK3326's 7.1 kernel (gpiolib_seq_show and gpiolib_dbg_show, read
+	 * in the R36S's linux-7.1.2): each chip's lines from 0, its label the
+	 * bank */
+	static const char *const RK =
+		"gpiochip0: 32 GPIOs, parent: platform/ff040000.gpio, gpio0:\n"
+		" gpio-3   (                    |cd                  ) in  hi IRQ ACTIVE LOW\n"
+		" gpio-15  (                    |rumble-off          ) out lo \n"
+		"\n"
+		"gpiochip1: 32 GPIOs, parent: platform/ff250000.gpio, gpio1:\n"
+		" gpio-10  (                    |battery0            ) out hi ACTIVE LOW\n"
+		" gpio-12  (                    |battery1            ) out ?   ACTIVE LOW\n"
+		"\n"
+		"gpiochip3: 32 GPIOs, parent: platform/ff260000.gpio, gpio3, can sleep:\n"
+		" gpio-13  (                    |DPAD-UP             ) in  lo IRQ ACTIVE LOW\n"
+		" gpio-14  (named-only          )\n"
+		"\n"
+		"gpiochip5: 8 GPIOs, parent: platform/rk817-gpio, rk817-gpio:\n"
+		" gpio-1   (                    |pmic thing          ) out hi \n";
+	/* The Brick's 4.9 kernel: the whole system's numbers */
+	static const char *const BRICK =
+		"gpiochip0: GPIOs 0-287, parent: platform/300b000.pinctrl, 300b000.pinctrl:\n"
+		" gpio-237 (                    |pmu vbus det        ) in  hi    \n"
+		" gpio-243 (                    |sysfs               ) in  lo    \n";
+	dt_gpio_now g;
+	dt_gpio_chip c;
+	dev_gpio rows[5] = {
+		{ 109, "gpio3 PB5", "DPAD-UP", DEV_GPIO_KEYS, false, true, DEV_PULL_UP, "joypad", IN_UP },
+		{ 42, "gpio1 PB2", "battery0", DEV_GPIO_LIGHTS, true, true, DEV_PULL_NONE, "gpio-leds", IN_NONE },
+		{ 44, "gpio1 PB4", "battery1", DEV_GPIO_LIGHTS, true, true, DEV_PULL_NONE, "gpio-leds", IN_NONE },
+		{ 45, "gpio1 PB5", "battery2", DEV_GPIO_LIGHTS, true, true, DEV_PULL_NONE, "gpio-leds", IN_NONE },
+		{ 110, "gpio3 PB6", "named-only", DEV_GPIO_OTHER, false, false, DEV_PULL_NONE, "x", IN_NONE },
+	};
+	dt_gpio_now now[5];
+	dev_gpio brick[2] = {
+		{ 237, "PH13", "pmu_vbus_det", DEV_GPIO_POWER, false, false, DEV_PULL_NONE, "axp2202", IN_NONE },
+		{ 243, "PH19", "mute switch", DEV_GPIO_OTHER, false, false, DEV_PULL_NONE, "sysfs", IN_NONE },
+	};
+	FILE *f;
+
+	printf("  the kernel's list of GPIOs:\n");
+	CHECK(devtools_gpio_chip("gpiochip3: 32 GPIOs, parent: platform/ff260000.gpio, gpio3:\n", &c) &&
+	      c.from_zero && c.bank == 3 && devtools_gpio_soc(&c, 13) == 109,
+	      "a 7.1 chip's line 13 of gpio3 is 109");
+	CHECK(devtools_gpio_chip("gpiochip2: 32 GPIOs, parent: platform/ff258000.gpio, gpio2, can sleep:", &c) &&
+	      c.bank == 2, "a chip that can sleep, its bank still read");
+	CHECK(devtools_gpio_chip("gpiochip5: 8 GPIOs, parent: platform/rk817-gpio, rk817-gpio:", &c) &&
+	      c.bank == -1 && devtools_gpio_soc(&c, 1) == -1, "a chip that is no bank's: no row");
+	CHECK(devtools_gpio_chip("gpiochip0: GPIOs 0-287, parent: platform/300b000.pinctrl, 300b000.pinctrl:", &c) &&
+	      !c.from_zero && devtools_gpio_soc(&c, 237) == 237, "a 4.9 chip's numbers are the system's");
+	CHECK(!devtools_gpio_chip(" gpio-13  (                    |DPAD-UP             ) in  lo", &c) &&
+	      !devtools_gpio_chip("", &c), "a line is no heading");
+	CHECK(devtools_gpio_parse(" gpio-13  (                    |DPAD-UP             ) in  lo IRQ ACTIVE LOW", &g) &&
+	      g.number == 13 && !g.out && g.level == 0 && g.active_low && !strcmp(g.consumer, "DPAD-UP"),
+	      "a key held, active low, read");
+	CHECK(devtools_gpio_parse(" gpio-15  (                    |rumble-off          ) out lo ", &g) &&
+	      g.number == 15 && g.out && g.level == 0 && !g.active_low && !strcmp(g.consumer, "rumble-off"),
+	      "an output read");
+	CHECK(devtools_gpio_parse(" gpio-12  (                    |battery1            ) out ?   ACTIVE LOW", &g) &&
+	      g.out && g.level == -1, "a level the chip could not read is unknown, not low");
+	CHECK(devtools_gpio_parse(" gpio-237 (                    |pmu vbus det        ) in  hi    ", &g) &&
+	      g.number == 237 && !g.out && g.level == 1 && !strcmp(g.consumer, "pmu vbus det"),
+	      "the 4.9 kernel's line read");
+	CHECK(!devtools_gpio_parse(" gpio-14  (named-only          )", &g) && !devtools_gpio_parse("", &g) &&
+	      !devtools_gpio_parse(" gpio-12 (x|y) sideways", &g),
+	      "a line no driver holds, an empty line or a broken one is no held GPIO");
+	f = tmpfile();
+	if (f) {
+		fputs(RK, f);
+		rewind(f);
+		CHECK(devtools_gpio_read(f, rows, 5, now) == 3, "three of the five rows found");
+		CHECK(now[0].known && now[0].number == 109 && now[0].level == 0 && now[1].known && now[1].out &&
+		      now[1].level == 1 && now[2].known && now[2].level == -1 && !now[3].known && !now[4].known,
+		      "each row its own line, by bank and line; a line no driver holds unknown");
+		fclose(f);
+	}
+	f = tmpfile();
+	if (f) {
+		fputs(BRICK, f);
+		rewind(f);
+		CHECK(devtools_gpio_read(f, brick, 2, now) == 2 && now[0].level == 1 && now[1].level == 0,
+		      "the Brick's two lines by their numbers");
+		fclose(f);
+	}
+	CHECK(devtools_gpio_read(NULL, rows, 3, now) == 0 && !now[0].known && now[0].number == 109,
+	      "no list: nothing known, the numbers kept");
 }
 
 int main(void)
@@ -277,11 +425,14 @@ int main(void)
 
 		if (!strcmp(p->id, "desktop")) continue;
 		check_every_key(p);
+		CHECK(p->n_gpio > 0 && p->gpio, "%s states no GPIO lines", p->id);
+		check_gpio_table(p);
 	}
 	check_b();
 	check_idle();
 	check_engine();
 	check_pages();
+	check_gpio_parse();
 	{
 		char s[48];
 		dt_event e = { 0x131, IN_BACK, DT_EV_UP, 0, 212 };

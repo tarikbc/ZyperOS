@@ -2628,13 +2628,14 @@ build-native/devmode-check: tools/devmode-check.c src/devmode.c src/devmode.h sr
 # (every key of every handheld taken, B held five seconds the way out and a
 # short B a key, ten seconds of nothing the end) and the input engine under
 # it (no MENU chord, no battery chord), its groups and pages, what
-# each page's A does (a write asks first); and nothing in its code writes
-# but the snapshot (tools/devtools-ro-check.py).
+# each page's A does (a write asks first), every handheld's GPIO table and
+# the kernel's list of GPIOs as 7.1 and 4.9 write it; and nothing in its
+# code writes but the snapshot (tools/devtools-ro-check.py).
 check-devtools: build-native/devtools-check
 	@./build-native/devtools-check
 	@python3 tools/devtools-ro-check.py
 
-build-native/devtools-check: tools/devtools-check.c src/devtools.c src/devtools.h \
+build-native/devtools-check: tools/devtools-check.c src/devtools.c src/devtools.h src/device/devgpio.h \
                              src/inengine.c src/inengine.h src/stickpad.c src/profile.c src/canvas.c \
                              $(DEVICE_PROFILES) FORCE
 	@mkdir -p build-native

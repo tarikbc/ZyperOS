@@ -10494,10 +10494,23 @@ nothing; held for **hold-power** it turns the handheld off, the pill filling
 as in Hold mode. MENU+START held still goes Home: tools/zyhome.c runs outside
 the launcher as the way out of a screen that stops answering.
 
+**GPIO** (Input): every line the handheld's device tree names
+(`src/device/<id>_gpio.h`): its keys, its jack line, its charger line, its
+motor and its lights. The readout is the filters, Left/Right going round
+All, Keys, Power, Lights and Other, the one on underlined in
+**accent-ink**, and the count and **Read Only** at the right; the rows are
+each line's pin, number and name, and its direction and level now as the
+kernel says it (debugfs's gpio list, mounted read-only for the page where
+it is not, as the kits' Hardware Check mounts it). A line no driver holds
+says "Not Held". A shows a line's facts: the tree's direction, active level,
+pull and owner, the kernel's label for it now, and **Writes: Read Only**.
+Nothing on the page writes a line.
+
 **Checks.** `check-devtools` (the test on a clock moved by hand: every key
 of every handheld, chords and repeats, B's five seconds and a short B, the
 ten seconds' idle; no chord under it; the groups and pages; a write only
-with its question; and nothing in the code writes but the snapshot),
+with its question; every GPIO table against its pins; debugfs's list as 7.1
+and 4.9 write it; and nothing in the code writes but the snapshot),
 `check-devtools-shots`
 (the list and each page on every handheld in both themes, nothing cut, and
 About's row there only with Developer Mode on), `check-menus` (the row last

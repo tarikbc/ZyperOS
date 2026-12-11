@@ -55,6 +55,7 @@ typedef struct dt_page_ops {
 } dt_page_ops;
 
 extern const dt_page_ops devtools_buttons_ops;
+extern const dt_page_ops devtools_gpio_ops;
 
 /* ---- what the shell gives its pages ------------------------------------------ */
 

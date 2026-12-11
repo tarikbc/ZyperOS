@@ -12,8 +12,9 @@ void devtools_screen(app *a);
 
 /* A shot of it, over what the caller drew (src/shots.c, --devtools):
  * `what` is "list", or a page's shot (devtools_page.h): its id, or a state
- * of its own ("buttons-test", the test under way). False for a name no
- * page knows. */
+ * of its own ("buttons-test", the test under way; "gpio-line", a line's
+ * facts, the levels a handheld left alone reads). False for a name no page
+ * knows. */
 bool devtools_shot(app *a, const char *what);
 
 #endif

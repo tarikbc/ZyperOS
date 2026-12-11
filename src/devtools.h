@@ -58,12 +58,13 @@ typedef enum { DT_INPUT, DT_OUTPUT, DT_HARDWARE, DT_SYSTEM, DT_DESIGN, DT_GROUPS
 
 typedef enum {
 	DT_BUTTONS,   /* Buttons and Input: the controls, their test */
+	DT_GPIO,      /* GPIO: every line the device tree names, read only */
 	DT_PAGES
 } dt_page;
 
 const char *devtools_group_name(dt_group g);
 const char *devtools_page_name(dt_page p);
-/* A page's short id, for its snapshot's file name: "buttons" */
+/* A page's short id, for its snapshot's file name: "buttons", "gpio" */
 const char *devtools_page_id(dt_page p);
 dt_group devtools_page_group(dt_page p);
 /* The groups that have pages, in their order, into out; how many */
@@ -147,5 +148,48 @@ const char *devtools_code_name(int code);
 void devtools_code_text(int code, char *out, size_t n);
 /* An event's value column: "Down", "Up · 212 ms", "Repeat · 33 ms" */
 void devtools_event_text(const dt_event *e, char *out, size_t n);
+
+/* ---- GPIO ---------------------------------------------------------------------
+ *
+ * What the kernel says of a line now, from debugfs's gpio file: a heading a
+ * chip, then a line a GPIO a driver holds. Since 6.x it numbers the lines
+ * from 0 in each chip, under "gpiochip3: 32 GPIOs, parent: platform/
+ * ff260000.gpio, gpio3:" (drivers/gpio/gpiolib.c, gpiolib_seq_show, read in
+ * the R36S's 7.1.2 tree, whose Rockchip chips take their numbers as they
+ * come: gpio-rockchip.c's base -1); before, the whole system's numbers,
+ * under "gpiochip0: GPIOs 0-287, ..., 300b000.pinctrl:" (the Brick's 4.9).
+ * A line: " gpio-13  (                    |DPAD-UP             ) in  hi IRQ
+ * ACTIVE LOW". A table row is matched by its SoC number (devgpio.h): a
+ * Rockchip chip's lines by its bank ("gpio3": 3 x 32 + the line), a chip
+ * numbered the old way by the number itself. Only the lines a driver holds
+ * are there: a line none holds says nothing, and the page says so. */
+typedef struct {
+	int  number;         /* the SoC's number (devgpio.h), -1 for a line no row can be */
+	bool known;          /* the file had it */
+	bool out;
+	int  level;          /* 0 or 1 as the pin is, -1 where the chip could not say */
+	bool active_low;
+	char consumer[32];   /* the label the driver gave it */
+} dt_gpio_now;
+
+/* How a chip's lines are numbered, from its heading */
+typedef struct {
+	bool from_zero;      /* each chip's lines from 0 (6.x and later) */
+	int  bank;           /* its Rockchip bank ("gpio3": 3), -1 for none */
+} dt_gpio_chip;
+
+/* A chip's heading into `c`; false for a line that is none */
+bool devtools_gpio_chip(const char *line, dt_gpio_chip *c);
+/* One line of a chip's into `g`, its number as the file writes it; false
+ * for a line that is no held GPIO's */
+bool devtools_gpio_parse(const char *line, dt_gpio_now *g);
+/* A line's SoC number under chip `c`, -1 where it has none */
+int devtools_gpio_soc(const dt_gpio_chip *c, int number);
+/* The whole file `f` into `now`, one a table row (`rows`, `n` of them),
+ * matched by SoC number; how many were found */
+int devtools_gpio_read(FILE *f, const dev_gpio *rows, int n, dt_gpio_now *now);
+/* A group's name for the filters: "Keys", "Power", "Lights", "Other" */
+const char *devtools_gpio_group_name(dev_gpio_group g);
+const char *devtools_pull_name(dev_pull p);
 
 #endif

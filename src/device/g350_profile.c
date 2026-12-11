@@ -16,6 +16,7 @@
  * core both sticks, both clicks, and the rumble motor. */
 #include "profile.h"
 #include "g350_input.h"
+#include "g350_gpio.h"
 
 /* Its core options (src/device/g350_coreopts.c), linked in its build alone */
 extern const dev_default dev_coreopts_g350[];
@@ -113,4 +114,6 @@ const device_profile device_profile_g350 = {
 	.thermal_zones = g350_zones,
 	/* None until a real G350's battery cutoff is measured under load */
 	.batt_empty_mv = 0,
+	.gpio = G350_GPIO,
+	.n_gpio = (int)(sizeof G350_GPIO / sizeof G350_GPIO[0]),
 };
