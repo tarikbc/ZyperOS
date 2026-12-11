@@ -2061,6 +2061,7 @@ function demo() {
 		{"id": "v21-2537", "name": "R36S-V21 2537 or 2547", "group": "common", "panel": "4"},
 		{"id": "v22", "name": "R36S-V22", "group": "common", "panel": "4v22"},
 		{"id": "v30", "name": "R36S-V30", "group": "common", "panel": "4v22"},
+		{"id": "plus-v20", "name": "R36S Plus-V20", "group": "common", "panel": "plus"},
 		{"id": "hl-r36h-v20", "name": "HL-R36H-V20", "group": "other", "panel": "4"},
 		{"id": "hl-r36h-v21", "name": "HL-R36H-V21", "group": "other", "panel": "4v22"},
 		{"id": "y02", "name": "R36S-Y02", "group": "other", "panel": "0"},
@@ -2079,7 +2080,8 @@ function demo() {
 		{"id": "panel-2", "name": "Panel 2", "group": "panel", "panel": "2"},
 		{"id": "panel-3", "name": "Panel 3", "group": "panel", "panel": "3"},
 		{"id": "panel-4", "name": "Panel 4", "group": "panel", "panel": "4"},
-		{"id": "panel-4v22", "name": "Panel 4v22", "group": "panel", "panel": "4v22"}
+		{"id": "panel-4v22", "name": "Panel 4v22", "group": "panel", "panel": "4v22"},
+		{"id": "panel-plus", "name": "Panel Plus (720x720)", "group": "panel", "panel": "plus"}
 	]/* /r36s-boards */;
 	$("ver").textContent = q.get("ver") || "1.0.6";
 	demo.api = {

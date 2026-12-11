@@ -46,10 +46,13 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 	int n = 0, r;
 
 	for (r = 0; r < PM_ROWS; r++) {
-		/* Everything that needs the network, including both sign-ins: an
-		 * account nobody can reach is a row that can only fail. Audio Output
-		 * stays, since a cable and the speaker are still two places. */
+		/* Everything that needs the network: an account nobody can reach
+		 * is a row that can only fail. The two accounts stay while a phone's
+		 * USB tethering is the way out (u->online), as what fetches from the
+		 * internet does. Audio Output stays, since a cable and the speaker
+		 * are still two places. */
 		if (u->no_wifi && r == PM_WIFI) continue;
+		if (u->no_wifi && !u->online && (r == PM_SS || r == PM_RA)) continue;
 		/* Unless the files go over a cable, which needs no radio. */
 		if (u->no_wifi && !u->cable_xfer && r == PM_XFER) continue;
 		if (u->no_bt && r == PM_BT) continue;
@@ -89,7 +92,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
 	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_USB:
-	case PM_DEVELOPER:
+	case PM_DEVELOPER: case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
 	case PM_POWER: case PM_SLEEP:
@@ -777,6 +780,24 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_DEVTOOLS]     = (menu_row){ "Developer Tools", NULL, true  };
 	full[PM_DEVELOPER]    = (menu_row){ T(S_SYSMENU_DEVELOPER),
 	                                   u->developer ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
+	/* The two accounts (DESIGN.md 11.53): the row is the account's page. Its
+	 * value says where the account is - Link (Sign in, RetroAchievements'
+	 * own word), Linked as and the name, Sign in again after a refusal - and
+	 * A does what that says (src/signin_screen.c). A build with no
+	 * ScreenScraper key says so, as Album Art's source does, and its A says
+	 * why no account can be linked: a kind that needs the account still has
+	 * a row to send the player to. */
+	snprintf(b->ss, sizeof b->ss, "%s",
+	         u->ss_no_key ? T(S_SYSMENU_NOT_IN_BUILD) :
+	         u->ss_again  ? T(S_SYSMENU_SIGN_IN_AGAIN) : T(S_SYSMENU_SC_LINK));
+	if (!u->ss_no_key && !u->ss_again && u->ss_in && u->ss_name)
+		snprintf(b->ss, sizeof b->ss, T(S_SYSMENU_SC_LINKED_AS), u->ss_name);
+	snprintf(b->ra, sizeof b->ra, "%s",
+	         u->ra_again ? T(S_SYSMENU_SIGN_IN_AGAIN) : T(S_SYSMENU_SIGN_IN));
+	if (!u->ra_again && u->ra_in && u->ra_name)
+		snprintf(b->ra, sizeof b->ra, T(S_SYSMENU_SC_LINKED_AS), u->ra_name);
+	full[PM_SS] = (menu_row){ "ScreenScraper", b->ss, true };
+	full[PM_RA] = (menu_row){ "RetroAchievements", b->ra, true };
 	/* Ask or Automatic, stepped round; Automatic says its one risk once,
 	 * as it is chosen (main.c) */
 	full[PM_USB]          = (menu_row){ T(S_SYSMENU_USB_ACCESSORIES),

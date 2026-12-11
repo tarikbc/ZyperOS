@@ -286,6 +286,9 @@ bool timed_message(app *a, const char *heading, const menu_row *rows,
 bool result_message(app *a, const char *heading, const char *text);
 void result_preview(app *a, const char *heading, const char *text);
 kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap);
+/* Its fields one after another on one keyboard: an account's user name,
+ * then its password (kb_prompt_fields) */
+kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n);
 /* MENU pressed in a screen over the one asking: every screen closing */
 extern bool g_menu_closing;
 /* The menus' measures: a row's height, the air inside a panel, the margin

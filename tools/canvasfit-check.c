@@ -8,9 +8,11 @@
  * - each handheld's profile: the canvas the launcher makes from its shape
  *   is the one a program over a game makes from its panel, and a unit is
  *   the pixels it always was (0.625 on the Pixel 2 and the R36S, 1 on the
- *   Brick, 0.9375 on the Smart Pro);
- * - panels no profile has yet: a 720x720 one (the R36S Plus) gets the 1:1
- *   canvas whole, at 0.9375; a canvas that is not the panel's shape (a
+ *   Brick, 0.9375 on the Smart Pro), and the R36S Plus's 720x720 shows
+ *   its 1024x1024 canvas at 0.703;
+ * - the rule: at least 1024 x 768, the panel's shape on the 8-unit grid,
+ *   wider for a wide panel and taller for a narrow one, the 4:3 block's
+ *   own canvas on a 4:3 panel; a canvas that is not the panel's shape (a
  *   profile on the wrong panel) goes on it at its own shape, in the middle;
  * - those programs take their place and scale from it and write no panel's
  *   size or scale of their own (the 640x480 box, 0.625, a width over 1024),
@@ -35,7 +37,7 @@ static bool near(float a, float b) { return fabsf(a - b) < 1e-6f; }
 /* The pixels a unit has always been on each handheld */
 static const struct { const char *id; float unit; } WAS[] = {
 	{ "pixel2", 0.625f }, { "brick", 1.0f }, { "smartpro", 0.9375f }, { "r36s", 0.625f },
-	{ "desktop", 1.0f },
+	{ "r36splus", 0.703125f }, { "desktop", 1.0f },
 };
 
 static void panel(int pw, int ph, int cw, int ch, canvasfit_box want, float unit)
@@ -96,31 +98,54 @@ int main(void)
 		const device_profile *p = plat_profile_at(i);
 		const int sw = p->screen.turn % 180 ? p->screen.panel_h : p->screen.panel_w;
 		const int sh = p->screen.turn % 180 ? p->screen.panel_w : p->screen.panel_h;
-		const int lw = canvas_w_for(p->screen.aspect_w, p->screen.aspect_h);
 		const canvasfit_size seen = canvasfit_for(sw, sh);
-		const float k = canvasfit_scale((canvasfit_size){ lw, CANVAS_H }, sw, sh);
+		float k;
 		size_t j;
 
+		canvas_init(p);
+		k = canvasfit_scale((canvasfit_size){ canvas_w, canvas_h }, sw, sh);
+
 		printf("  %s: %dx%d seen, the launcher's %dx%d, the panel's %dx%d, %.6f px a unit\n", p->id, sw, sh,
-		       lw, CANVAS_H, seen.w, seen.h, k);
-		CHECK(seen.w == lw && seen.h == CANVAS_H,
-		      "%s: its profile's %d:%d makes a %d-unit canvas, its %dx%d panel a %d-unit one: the programs "
+		       canvas_w, canvas_h, seen.w, seen.h, k);
+		CHECK(seen.w == canvas_w && seen.h == canvas_h,
+		      "%s: its profile's %d:%d makes a %dx%d canvas, its %dx%d panel a %dx%d one: the programs "
 		      "over a game would draw in other units than the launcher",
-		      p->id, p->screen.aspect_w, p->screen.aspect_h, lw, sw, sh, seen.w);
+		      p->id, p->screen.aspect_w, p->screen.aspect_h, canvas_w, canvas_h, sw, sh, seen.w, seen.h);
+		CHECK(canvas_w >= CANVAS_W && canvas_h >= CANVAS_H && canvas_col_x() >= 0 && canvas_row_y() >= 0,
+		      "%s: a %dx%d canvas: the 4:3 block does not fit in it", p->id, canvas_w, canvas_h);
 		for (j = 0; j < sizeof WAS / sizeof WAS[0]; j++)
 			if (!strcmp(WAS[j].id, p->id))
 				CHECK(near(k, WAS[j].unit), "%s: %.6f px a unit, not the %.6f it always was", p->id, k,
 				      WAS[j].unit);
 	}
 
+	printf("shapes:\n");
+	{
+		static const struct { int sw, sh, w, h; } shapes[] = {
+			{ 4, 3, 1024, 768 }, { 16, 9, 1368, 768 }, { 3, 2, 1152, 768 }, { 2, 1, 1536, 768 },
+			{ 21, 9, 1536, 768 }, { 5, 4, 1024, 816 }, { 1, 1, 1024, 1024 }, { 3, 4, 1024, 1024 },
+			{ 0, 0, 1024, 768 }, { 4, 0, 1024, 768 },
+		};
+		size_t j;
+
+		for (j = 0; j < sizeof shapes / sizeof shapes[0]; j++) {
+			const canvasfit_size c = canvasfit_for(shapes[j].sw, shapes[j].sh);
+
+			printf("  %d:%d: %dx%d\n", shapes[j].sw, shapes[j].sh, c.w, c.h);
+			CHECK(c.w == shapes[j].w && c.h == shapes[j].h && c.w % 8 == 0 && c.h % 8 == 0,
+			      "%d:%d: a %dx%d canvas, not %dx%d", shapes[j].sw, shapes[j].sh, c.w, c.h, shapes[j].w,
+			      shapes[j].h);
+		}
+	}
+
 	printf("panels:\n");
 	panel(640, 480, 1024, 768, (canvasfit_box){ 0, 0, 640, 480 }, 0.625f);
 	panel(1024, 768, 1024, 768, (canvasfit_box){ 0, 0, 1024, 768 }, 1.0f);
 	panel(1280, 720, 1368, 768, (canvasfit_box){ 0, 0, 1280, 720 }, 0.9375f);
-	panel(720, 720, 768, 768, (canvasfit_box){ 0, 0, 720, 720 }, 0.9375f);
+	panel(720, 720, 1024, 1024, (canvasfit_box){ 0, 0, 720, 720 }, 0.703125f);
 	/* A 4:3 profile on the 720x720 panel, and a 1:1 one on a 640x480 */
 	panel(720, 720, 1024, 768, (canvasfit_box){ 0, 90, 720, 540 }, 0.703125f);
-	panel(640, 480, 768, 768, (canvasfit_box){ 80, 0, 480, 480 }, 0.625f);
+	panel(640, 480, 1024, 1024, (canvasfit_box){ 80, 0, 480, 480 }, 0.46875f);
 	{
 		const canvasfit_box b = canvasfit_place((canvasfit_size){ 1024, 768 }, 0, 480);
 

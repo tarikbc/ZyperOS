@@ -152,6 +152,8 @@ void gg_reset(gg_motion *m, int cursor, int count);
 bool gg_moving(const gg_motion *m, uint32_t now);
 /* The columns of the shelf's grid now, for the keys */
 int gg_cols(const gg_motion *m);
+/* The rows its window shows on this canvas (src/gridrule.h, GG_ROWS on 4:3) */
+int gg_rows(const gg_motion *m);
 
 /* One frame. `texture` gives (and asks for) cover i's picture. Returns when
  * to draw again, as games_draw does. */

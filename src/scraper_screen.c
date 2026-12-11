@@ -79,7 +79,9 @@
 #define SCP_RING  14      /* arrivals kept: the run's grid shows 7 (11 on 16:9), Done's wall 14 */
 #define SCP_LAND  520     /* a cover's landing, ms */
 #define SCP_COLS  3
-#define SCP_ROWS  3       /* the Systems grid's rows on the screen */
+/* The Systems grid's rows on the screen: 3 on the 4:3 canvas, a row more
+ * for each tile and gap a taller canvas has */
+#define SCP_ROWS  (3 + canvas_more_h() / (SCP_GRID_H + SCP_GRID_ROWG))
 #define SCP_MB_PER_VIDEO 2.5   /* a ScreenScraper snap, until the card's own say */
 #define SCP_MB_PER_COVER 0.25  /* a cover, until the card's own say */
 /* The page's frame, as Flash Drive's pages (DESIGN.md 11.18, src/ds/page.h):

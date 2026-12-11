@@ -83,15 +83,15 @@ it.one = %d mancante
 it.other = %d mancanti
 
 [downloads.needs_ss]
-note = The Videos and Names and Details rows' value when no ScreenScraper account is linked: both come only from ScreenScraper. A value, begun with a capital.
-en = Needs ScreenScraper
-zh-Hans = 需要 ScreenScraper
-es = Falta ScreenScraper
-pt-BR = Requer ScreenScraper
-fr = ScreenScraper requis
-de = ScreenScraper fehlt
-ja = ScreenScraper が必要
-it = Richiede ScreenScraper
+note = The Videos and Names and Details rows' value when no ScreenScraper account is linked: both come only from ScreenScraper. A on the row opens the Connections sign-in. A value, begun with a capital.
+en = Link your account
+zh-Hans = 绑定你的账户
+es = Vincula tu cuenta
+pt-BR = Vincule sua conta
+fr = Liez votre compte
+de = Verknüpfe dein Konto
+ja = アカウントを連携
+it = Collega il tuo account
 
 [downloads.counting]
 note = The page's second line and its rows' values while the page counts what the card has, a system at a time, before it can say what is missing (the page draws at once and fills in). A value, begun with a capital.
@@ -150,15 +150,15 @@ it.one = %d da scaricare
 it.other = %d da scaricare
 
 [downloads.sign_in_first]
-note = The Achievements row's value when nobody is signed in to RetroAchievements: A on the row opens the Achievements page, whose A signs in. A value, begun with a capital.
-en = Sign in first
-zh-Hans = 请先登录
-es = Inicia sesión primero
-pt-BR = Entre primeiro
-fr = Connectez-vous d'abord
-de = Erst anmelden
-ja = 先にサインイン
-it = Prima accedi
+note = The Achievements row's value when nobody is signed in to RetroAchievements: A on the row opens the Connections sign-in. A value, begun with a capital.
+en = Link your account
+zh-Hans = 绑定你的账户
+es = Vincula tu cuenta
+pt-BR = Vincule sua conta
+fr = Liez votre compte
+de = Verknüpfe dein Konto
+ja = アカウントを連携
+it = Collega il tuo account
 
 [downloads.add_games]
 note = The line over the keys when the card has no games yet (the page's second line says No games yet): what to do before anything can be downloaded. A message, a full sentence.
@@ -607,30 +607,8 @@ de = Auf der Karte
 ja = カードにあり
 it = Sulla scheda
 
-[downloads.signed_in_as]
-note = RetroAchievements' panel, its first line, not a button: who is signed in. %s is the account's name.
-en = Signed in as %s
-zh-Hans = 已登录：%s
-es = Sesión iniciada como %s
-pt-BR = Conectado como %s
-fr = Connecté en tant que %s
-de = Angemeldet als %s
-ja = %s でサインイン中
-it = Accesso come %s
-
-[downloads.sign_in_again]
-note = RetroAchievements' panel's row: sign in again, the same or another account.
-en = Sign In Again
-zh-Hans = 重新登录
-es = Volver a iniciar sesión
-pt-BR = Entrar de novo
-fr = Se reconnecter
-de = Neu anmelden
-ja = もう一度サインイン
-it = Accedi di nuovo
-
 [downloads.sign_out]
-note = RetroAchievements' panel's row, the yes of its question and the question's heading: the account and its token go from the handheld.
+note = The yes of the question A asks on MENU > Connections' RetroAchievements row when an account is signed in, and the question's heading: the account and its token go from the handheld.
 en = Sign Out
 zh-Hans = 退出登录
 es = Cerrar sesión

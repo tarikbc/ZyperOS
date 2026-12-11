@@ -200,7 +200,8 @@ typedef struct device_profile {
 } device_profile;
 
 /* Each handheld's, device_profile_<id> in src/device/<id>_profile.c, for
- * every id in config/handhelds (src/device/handhelds.h), and the host's */
+ * every id in config/handhelds (src/device/handhelds.h), one another's image
+ * carries among them, and the host's */
 #define ZY_PROFILE_EXTERN(id) extern const device_profile device_profile_##id;
 ZY_HANDHELDS(ZY_PROFILE_EXTERN)
 #undef ZY_PROFILE_EXTERN
@@ -215,10 +216,17 @@ extern const dev_default dev_coreopts_pixel2[];
  * build was told to wear */
 const device_profile *plat_profile(void);
 /* Wear the linked profile named `id`; false, and nothing changed, when the
- * build has none by that name (a device build has its own alone) */
+ * build has none by that name (a device build has its own and the ones its
+ * image carries alone) */
 bool plat_profile_select(const char *id);
+/* Wear the profile the kernel's line names (zyperos.handheld=ID), so an
+ * image that carries another handheld runs as that one: from `line`, or from
+ * /proc/cmdline (ZYPEROS_CMDLINE_FILE in the checks). False, and the build's
+ * own kept, with no such word or no linked profile by that id */
+bool plat_profile_from_cmdline(const char *line);
+bool plat_profile_boot(void);
 /* The `i`th linked profile, from 0, or NULL past the last: every handheld on
- * the host, the device's own alone on a device */
+ * the host, the device's own and the ones its image carries on a device */
 const device_profile *plat_profile_at(int i);
 /* The linked profiles' ids, ", " between them, into `out` (for --device's
  * error: "pixel2, brick, r36s, desktop" on the host, the device's own on a device) */

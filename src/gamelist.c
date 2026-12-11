@@ -37,6 +37,7 @@ static const gl_boxes *gl_layout(void)
 	}
 	return &b;
 }
+#define GL_IN       (gl_layout()->rows)                          /* rows in sight (8 on the 4:3 canvas) */
 #define GL_X        (gl_layout()->list.x - GL_PLATE_OUT)         /* the focus plate's left (40); the text's is 64 */
 #define GL_W        (gl_layout()->list.w + GL_PLATE_OUT)         /* to 464 */
 #define GL_TOP      (gl_layout()->list.y)                        /* the first row's top (200) */
@@ -69,17 +70,22 @@ void gl_reset(gl_motion *m, int cursor, int count)
 	                  .plate_from = (float)cursor, .plate_to = (float)cursor };
 }
 
+int gl_in_sight(void)
+{
+	return GL_IN;
+}
+
 int gl_window(int cursor, int count, int top)
 {
-	int most = count - GL_ROWS;
+	int most = count - GL_IN;
 
-	if (count <= GL_ROWS) return 0;
+	if (count <= GL_IN) return 0;
 	/* Placed again: the cursor in the middle, as far as the ends allow */
-	if (top < 0) top = cursor - GL_ROWS / 2;
+	if (top < 0) top = cursor - GL_IN / 2;
 	/* Else moved only as far as the cursor needs, a row of the list kept
 	 * beyond it so what comes next is in sight */
 	if (cursor < top + 1) top = cursor - 1;
-	if (cursor > top + GL_ROWS - 2) top = cursor - GL_ROWS + 2;
+	if (cursor > top + GL_IN - 2) top = cursor - GL_IN + 2;
 	if (top > most) top = most;
 	if (top < 0) top = 0;
 	return top;
@@ -469,7 +475,7 @@ uint32_t gl_draw(gl_motion *m, SDL_Renderer *r, const gl_info *in,
 	ui_text_tabular(r, chrome, count, sf.sys.x + sf.sys.w, ui_cap_y(chrome, sys_cy), 1, UI_TEXT_DIM);
 
 	/* The rows, in a window the list scrolls through */
-	SDL_RenderSetClipRect(r, &(SDL_Rect){ 0, GL_TOP, GL_PANEL_X - 16, GL_ROWS * GL_ROW_H });
+	SDL_RenderSetClipRect(r, &(SDL_Rect){ 0, GL_TOP, GL_PANEL_X - 16, GL_IN * GL_ROW_H });
 	/* The focus, gliding (Highlight, src/ds/focus.h): Bar's is the fill as
 	 * it always was; Border's a ring of the row's corners inside its plate;
 	 * Lift's a plate of **surface** on a soft lift; None's nothing, the name
@@ -486,7 +492,7 @@ uint32_t gl_draw(gl_motion *m, SDL_Renderer *r, const gl_info *in,
 			ui_round_rect(r, &pl, 14, ui_col(theme()->accent, 255));
 	}
 	first = (int)floorf(top);
-	for (i = first; i <= first + GL_ROWS && i < in->count; i++) {
+	for (i = first; i <= first + GL_IN && i < in->count; i++) {
 		int y = GL_TOP + (int)lroundf((i - top) * GL_ROW_H);
 
 		if (i < 0) continue;
@@ -496,8 +502,8 @@ uint32_t gl_draw(gl_motion *m, SDL_Renderer *r, const gl_info *in,
 	/* More above, more below: the menus' small triangles */
 	if (top > 0.01f)
 		ds_more(r, GL_X + GL_W / 2.0f, GL_TOP - 10 - DS_MORE_H / 2.0f, true, UI_TEXT_DIM);
-	if (top + GL_ROWS < in->count - 0.01f)
-		ds_more(r, GL_X + GL_W / 2.0f, GL_TOP + GL_ROWS * GL_ROW_H + 10 - DS_MORE_H / 2.0f, false, UI_TEXT_DIM);
+	if (top + GL_IN < in->count - 0.01f)
+		ds_more(r, GL_X + GL_W / 2.0f, GL_TOP + GL_IN * GL_ROW_H + 10 - DS_MORE_H / 2.0f, false, UI_TEXT_DIM);
 
 	/* The focused entry: its card, whole in the box at its own shape, its
 	 * foot on the box's; its snap the same; its details over that foot */

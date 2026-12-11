@@ -2,6 +2,7 @@
 /* See mp4look.h. */
 #include "mp4look.h"
 
+#include "canvasfit.h"   /* the panel's pixels a unit */
 #include "design.h"
 
 #include <math.h>
@@ -365,7 +366,7 @@ int mp4t_cell(float px_per_unit)
 
 float mp4t_px_per_unit(int panel_w, int panel_h, int turn)
 {
-	int h = turn == 90 || turn == 270 ? panel_w : panel_h;
+	const bool quarter = turn == 90 || turn == 270;
 
-	return (float)h / 768.0f;
+	return canvasfit_surface_scale(quarter ? panel_h : panel_w, quarter ? panel_w : panel_h);
 }

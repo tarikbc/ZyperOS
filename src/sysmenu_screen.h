@@ -64,6 +64,14 @@ void eq_curve_preview(void *app, int k, int x, int y, int w, int h);
 extern bool g_shot_eq_phones;
 menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel);
 void zyperos_menu(app *a);
+/* A kind that needs an account (Downloads, the Achievements page) sends the
+ * player to MENU > Connections, the cursor on the account's row (DESIGN.md
+ * 11.53). sys_menu_to_account asks for it, false when the device has no such
+ * row (no radio and no phone's way out); the pages close while it is
+ * pending, and the menu lands on the row. */
+bool sys_menu_to_account(bool ra);
+bool sys_menu_account_pending(void);
+void sys_menu_account_clear(void);
 
 /* Theme's rows' choices by place, as look_build last made them (the shots) */
 const menu_choice *theme_choices(void);

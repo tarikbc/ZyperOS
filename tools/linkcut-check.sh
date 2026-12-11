@@ -61,14 +61,21 @@ for b in brick smartpro; do
 done
 
 # Every handheld whose profile has the Link Cable (link_wifi or link_cable,
-# the Smart Pro's over Wi-Fi since #619) has its kernel row above: a new one
-# fails here until its kernel is checked too
+# the Smart Pro's over Wi-Fi since #619) has its kernel row above: its
+# image's kernel (config/handhelds: the R36S Plus runs the R36S's). A new
+# image fails here until its kernel is checked too
 for p in src/device/*_profile.c; do
 	d=$(basename "$p" _profile.c)
 	grep -Eq '^[[:space:]]*\.link_(wifi|cable)[[:space:]]*=[[:space:]]*true' "$p" || continue
-	case $d in
-	pixel2|r36s|brick|smartpro) ok "the $d's Link Cable (its profile) has its kernel checked above" ;;
-	*) bad "$p has the Link Cable, and this check reads no kernel for $d" ;;
+	img=$(python3 tools/handhelds.py image "$d") || { bad "$p is not a handheld in config/handhelds"; continue; }
+	case $img in
+	pixel2|r36s|brick|smartpro)
+		if [ "$img" = "$d" ]; then
+			ok "the $d's Link Cable (its profile) has its kernel checked above"
+		else
+			ok "the $d's Link Cable (its profile) runs on the $img's kernel, checked above"
+		fi ;;
+	*) bad "$p has the Link Cable, and this check reads no kernel for $d's image, $img" ;;
 	esac
 done
 

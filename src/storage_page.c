@@ -49,9 +49,11 @@ static float row_h(void)
 	return (float)ui_font_line(UI_F_MENU) * 1.5f;
 }
 
+/* The most rows the window shows: SP_ROWS on the 4:3 canvas, a row more for
+ * each row's height a taller canvas has (more rows, not more room) */
 int sp_rows_fit(void)
 {
-	return SP_ROWS;
+	return SP_ROWS + (int)(canvas_more_h() / row_h());
 }
 
 static SDL_Color col(ds_rgb c)
@@ -76,8 +78,8 @@ static float list_h(const sp_page *p)
 
 static int legend_lines(const sp_page *p, int x0, int x1);
 
-/* The list's window: SP_ROWS rows and a rule's room, a row less for each
- * line more the legend takes in a longer language */
+/* The list's window: sp_rows_fit's rows and a rule's room, a row less for
+ * each line more the legend takes in a longer language */
 static int caption_lines_most(const sp_page *p);
 static int list_y(const sp_page *p);
 
@@ -106,7 +108,7 @@ static int list_room(const sp_page *p)
  * longer language */
 static float window_h(const sp_page *p)
 {
-	int rows = SP_ROWS - (legend_lines(p, 24, 1000) - 1);
+	int rows = sp_rows_fit() - (legend_lines(p, 24, 1000) - 1);
 	int fit = (int)((list_room(p) - SP_RULE_H) / row_h());
 
 	if (fit < rows) rows = fit;

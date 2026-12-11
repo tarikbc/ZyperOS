@@ -136,6 +136,17 @@ de = USB-Transfer
 ja = USB ファイル転送
 it = Trasferisci USB
 
+[sysmenu.sign_in_again]
+note = The value of MENU > Connections' ScreenScraper and RetroAchievements rows after the last sign-in there failed, or RetroAchievements refused the account during a download: what A does. Sentence case, as the other values.
+en = Sign in again
+zh-Hans = 重新登录
+es = Iniciar sesión de nuevo
+pt-BR = Entrar de novo
+fr = Se reconnecter
+de = Erneut anmelden
+ja = もう一度サインイン
+it = Accedi di nuovo
+
 [sysmenu.hotspot]
 note = review: Wi-Fi File Transfer's value with no network: the handheld makes a network of its own. pt-BR and es keep the English word; roteador/punto de acceso are the other choices.
 en = Hotspot
@@ -522,7 +533,7 @@ ja = 実績
 it = Obiettivi
 
 [sysmenu.sign_in]
-note = The Achievements row's value when no account is signed in. Begun with a capital.
+note = MENU > Connections' RetroAchievements row's value when no account is signed in: A signs in. Begun with a capital.
 en = Sign in
 zh-Hans = 登录
 es = Iniciar sesión
@@ -1483,7 +1494,7 @@ ja = 利用不可
 it = Non disponibile
 
 [sysmenu.sc_linked_as]
-note = ScreenScraper's value: the account it is linked to; %s is the user name. tight: beside ScreenScraper, with room left for the name
+note = The value of the ScreenScraper and RetroAchievements rows in MENU > Connections: the account it is linked to; %s is the user name. tight: beside RetroAchievements, with room left for the name
 en = Linked as %s
 zh-Hans = 已关联 %s
 es = Vinculado: %s
@@ -1494,7 +1505,7 @@ ja = 連携：%s
 it = Collegato: %s
 
 [sysmenu.sc_link]
-note = A source's value with no account linked: A links one. Begun with a capital.
+note = A source's value with no account linked, and MENU > Connections' ScreenScraper row's: A links one. Begun with a capital.
 en = Link
 zh-Hans = 关联
 es = Vincular

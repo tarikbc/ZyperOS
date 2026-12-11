@@ -128,6 +128,23 @@ generator, `check-device-compile` and the shot checks all read it.
 its build and its profile (step 2) both, so the first pull request carries
 the two.
 
+A handheld that is another's board with another panel (the R36S Plus: the
+R36S with a 720x720 screen) has no image of its own. Its line names the
+image that carries it, `r36splus r36s`: it has its profile, and no build,
+card folder or `config/device` files. The image's build links its profile,
+the shots and the checks wear it as any other, and `make device-files`
+writes it into `ZY_HANDHELDS` but not `ZY_IMAGES`.
+
+The card tells the boot which handheld it is, and the boot puts
+`zyperos.handheld=<id>` on the kernel's line, which the launcher wears
+(`src/profile.c`). On the R36S's card it is a line in `r36s-boot.txt`
+(`zy_handheld=<id>`, or the Plus's panel, `zy_panel=plus`). On the Brick's
+card it is `zy_handheld=<id>` in `brick-boot.txt`, the only line its boot
+takes from that file; a handheld there whose board needs its own device
+tree has it in each slot beside `brick.dtb`, as `<id>.dtb`, which System
+Update's system pack carries with the rest, and a slot without it boots as
+the Brick (`make check-brick-carried`). ZyperOS Installer writes the line.
+
 **The card's script.** `sd/<id>/device.sh` is sourced by
 `sd/zyperos/launch.sh`: the card folder and the `HAS_*` switches for what
 is on. Copy the closest one and turn off what is not tried.
@@ -184,9 +201,11 @@ never guesses, each with where it came from.
   `kernel` who made that kernel.
 - **Folders:** `userdata` (the id) and `boot_label`.
 - **Screen:** the panel's pixels as it scans, its `turn`, the lit area in
-  millimetres, the aspect. The canvas follows from it (`src/canvas.h`):
-  768 units high and as wide as the shape, 1024 on 4:3, 1368 on 16:9, any
-  shape from 1:1 to 2:1 (`check-devices` takes what the canvas takes). The
+  millimetres, the aspect. The canvas follows from it (`src/canvasfit.h`):
+  at least 1024 x 768, wider on a wider shape and taller on a narrower one,
+  1368 x 768 on 16:9, 1024 x 1024 on 1:1, any shape from 1:1 to 2:1
+  (`check-devices` takes what the canvas takes; DESIGN.md 2 says where a
+  screen puts the added room). The
   aspect must be the panel's own shape: Diatom and portkeys know only the
   panel, and make the same canvas from it (`src/canvasfit.h`, which the
   launcher's copy onto the panel, Diatom's level bar, On-Screen Stats and

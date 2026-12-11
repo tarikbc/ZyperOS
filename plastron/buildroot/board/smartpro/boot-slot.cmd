@@ -8,10 +8,22 @@
 # The initramfs is rootswitch (/rdinit), which mounts ${zy_part} as the root.
 # If anything here fails, U-Boot's own boot command boots slot a's
 # uncompressed Image (u-boot patch 0011).
+# The device tree: the image's own (smartpro.dtb), or the one of the handheld
+# the card names (boot-prelude.cmd's zy_handheld), <ID>.dtb beside it in the
+# slot, when the slot's system carries that handheld. The kernel's line then
+# names it (zyperos.handheld=ID), and ZyperOS's launcher wears its profile
+# (src/profile.c). A slot whose system does not carry it boots as the Smart Pro
+# and names none.
+setenv zy_dtb smartpro.dtb
+setenv zy_handheld_arg
+if test -n "${zy_handheld}" && size ${devtype} ${devnum}:${distro_bootpart} /${slot}/${zy_handheld}.dtb; then
+	setenv zy_dtb ${zy_handheld}.dtb
+	setenv zy_handheld_arg " zyperos.handheld=${zy_handheld}"
+fi
 if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /${slot}/Image.lz4 &&
    unlz4 ${kernel_comp_addr_r} ${kernel_addr_r} 0x2000000 &&
    load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initramfs.cpio.gz && setenv rdsize ${filesize} &&
-   load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/smartpro.dtb; then
+   load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/${zy_dtb}; then
 	fdt addr ${fdt_addr_r}
 	fdt resize 4096
 	fdt rsvmem add 0x40000000 0x40000
@@ -32,6 +44,6 @@ if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /${slot}/I
 	# charge_boot), as board/zyperos/boot-slots.cmd gives the Pixel 2's
 	setenv zy_charge_arg
 	if test "${zy_charge}" = "1"; then setenv zy_charge_arg " zycharge=1"; fi
-	setenv bootargs "console=ttyS0,115200 loglevel=1 rdinit=/rdinit cma=64M bootscr=1${rootupdate} zyperos.root=/dev/mmcblk0p${zy_part} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme}${zy_charge_arg}"
+	setenv bootargs "console=ttyS0,115200 loglevel=1 rdinit=/rdinit cma=64M bootscr=1${rootupdate} zyperos.root=/dev/mmcblk0p${zy_part} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme}${zy_charge_arg}${zy_handheld_arg}"
 	booti ${kernel_addr_r} ${ramdisk_addr_r}:${rdsize} ${fdt_addr_r}
 fi

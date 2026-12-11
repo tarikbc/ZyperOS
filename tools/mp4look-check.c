@@ -397,11 +397,14 @@ int main(void)
 		}
 	}
 
-	/* The cell is whole pixels on every handheld: 8 units on the Pixel 2
-	 * (5) and the Brick (8), 16 on the Smart Pro (15) */
+	/* The cell is whole pixels on every handheld where 8 or 16 units are:
+	 * 8 units on the Pixel 2 (5) and the Brick (8), 16 on the Smart Pro
+	 * (15); none on the R36S Plus's square (0.703125 a unit), which draws
+	 * its tape on 8 */
 	{
 		static const struct { const device_profile *p; int cell, px; } DEV[] = {
 			{ &device_profile_pixel2, 8, 5 }, { &device_profile_brick, 8, 8 }, { &device_profile_smartpro, 16, 15 },
+			{ &device_profile_r36splus, 0, 0 },
 		};
 		unsigned k;
 

@@ -4,7 +4,8 @@
 # and the modules the Brick loads: brick-pad, and Imagination's GPU driver
 # (pvrsrvkm, dc_sunxi) from the DDK 1.11 kernel source in the tree. Runs in
 # plastron-brick-kernel (docker/brick-kernel), for its GCC 10. Output in
-# /work/brick-kernel/images: Image, the device tree (brick.dtb, from
+# /work/brick-kernel/images: Image, the device trees (brick.dtb, and
+# brickpro.dtb for the TrimUI Brick Pro the image carries, from
 # board/brick/dts) and the modules stripped of debug info.
 #
 # Or another board on the A133's kernel (its argument, brick when none): one
@@ -35,10 +36,14 @@ LINUX_SHA256=93710f3a1f1a54678641fe15b7898fd64bc151b63377ac698c5eced8806fa743
 LINUX_URL=https://github.com/ericreinsmidt/plastron/releases/download/brick-linux-4.9.191-base/$LINUX_BASE.tar.xz
 
 # Where it builds, and what it says about itself, fixed so the same sources
-# always build the same bytes. All can be set, to compare with an older build.
-SRC=${KERNEL_SRC:-/work/$DEV-kernel/linux}
-OUT=${KERNEL_OUT:-/work/$DEV-kernel/out}
-GPU=${KERNEL_GPU:-/work/$DEV-kernel/gpu}
+# always build the same bytes. All can be set, to compare with an older build;
+# KERNEL_DIR moves all four (the tree, the build, the GPU driver's and the
+# images) to a folder of their own, for a branch's kernel beside the one the
+# images take.
+KDIR=${KERNEL_DIR:-/work/$DEV-kernel}
+SRC=${KERNEL_SRC:-$KDIR/linux}
+OUT=${KERNEL_OUT:-$KDIR/out}
+GPU=${KERNEL_GPU:-$KDIR/gpu}
 export KBUILD_BUILD_VERSION=${KBUILD_BUILD_VERSION:-1}
 export KBUILD_BUILD_TIMESTAMP=${KBUILD_BUILD_TIMESTAMP:-Wed Oct 14 00:00:00 UTC 2026}
 export KBUILD_BUILD_USER=${KBUILD_BUILD_USER:-plastron}
@@ -50,10 +55,10 @@ export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1791936000}
 LOCALVERSION=+
 
 BOARD=/src/buildroot/board/brick/linux
-IMAGES=/work/$DEV-kernel/images
-# One kernel build of a board at a time (scripts/lock.sh)
+IMAGES=$KDIR/images
+# One kernel build in a folder at a time (scripts/lock.sh)
 . /src/scripts/lock.sh
-plastron_lock /work/$DEV-kernel
+plastron_lock "$KDIR"
 mkdir -p /work/dl "$IMAGES"
 
 f=/work/dl/$LINUX_BASE.tar.xz
@@ -105,5 +110,12 @@ for m in "$OUT/drivers/input/joystick/brick-pad.ko" "$G/pvrsrvkm.ko" "$G/dc_sunx
 	"$OUT/drivers/bluetooth/xradio_btfdi.ko"; do
 	${CROSS_COMPILE}strip --strip-debug -o "$IMAGES/$(basename "$m")" "$m"
 done
-dtc -q -I dts -O dtb -o "$IMAGES/$DEV.dtb" /src/buildroot/board/$DEV/dts/sun50iw10p1-trimui-$DEV.dts
+# Its device tree, and the tree of each handheld its image carries beside it
+# (config/handhelds: "ID brick"), whose board differs: sun50iw10p1-trimui-ID.dts
+# in the same folder, ID.dtb beside it (the Brick Pro's includes the Brick's)
+for dts in /src/buildroot/board/$DEV/dts/sun50iw10p1-trimui-*.dts; do
+	id=${dts##*/sun50iw10p1-trimui-}
+	dtc -q -I dts -O dtb -o "$IMAGES/${id%.dts}.dtb" "$dts"
+done
+[ -f "$IMAGES/$DEV.dtb" ] || { echo "build-brick-kernel: no $DEV.dtb (board/$DEV/dts/sun50iw10p1-trimui-$DEV.dts)" >&2; exit 1; }
 strings "$IMAGES/Image" | grep -m1 "^Linux version"

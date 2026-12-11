@@ -162,7 +162,7 @@ typedef enum {
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
-	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_USB, PM_DEVELOPER,
+	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_USB, PM_DEVELOPER, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS,
@@ -311,10 +311,11 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * and the two USB rows (USB Device, USB Accessories) 29 in all; 1.0.5's
  * Auto Hours, Theme, Screensaver and Shader made 34, every tab's rows
  * together (a tab shows its own, but the build for every tab, PT_TABS, holds
- * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 is
- * room again. The menu runner holds MENU_RUN_ROWS (main.c), which must stay
- * at least this. */
-#define MENU_MAX_ROWS 44
+ * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 was
+ * room again. The two accounts in Connections made 47, and 48 is room again.
+ * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
+ * least this. */
+#define MENU_MAX_ROWS 48
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -351,6 +352,8 @@ _Static_assert(MENU_MAX_ROWS >= SM_ROWS, "MENU_MAX_ROWS < SM_ROWS");
  * have every { label, value, live } initializer warn under -Wextra. */
 typedef struct {
 	char a[24], b[CFG_STR], c[16], d[40], e[8], ch[40], sv[16];
+	/* the two accounts' values: Linked as and the name */
+	char ss[96], ra[96];
 	unsigned char sound[MENU_MAX_ROWS];
 	/* And each row's choices by place (menu.h's menu_choice), copied from
 	 * the ones the caller gave by row (sys_ui's pm_choice and the rest), so
@@ -397,7 +400,8 @@ typedef struct {
 	bool        cable_xfer;
 	/* A way out to the internet (Wi-Fi, or a phone's USB tethering: the
 	 * launcher's net_internet), so what fetches from it stays without a
-	 * radio: Achievements, Box Art, Album Art. The Wi-Fi rows do not. */
+	 * radio: Achievements, Box Art, Album Art, the two accounts. The Wi-Fi
+	 * rows do not. */
 	bool        online;
 	/* A release image, which has no Developer Mode (src/usblink.h); false,
 	 * as for the radios, is the row present: a development image. And
@@ -452,7 +456,14 @@ typedef struct {
 	 * row. Its value otherwise, the look's name; NULL reads Standard. */
 	bool        no_screen_colors;
 	const char *screen_colors;
-	bool        ra_in;
+	/* Connections' two accounts (DESIGN.md 11.53): linked, and as whom; a
+	 * build made with no ScreenScraper key (its row says so; false, as for
+	 * the radios, is the key present); and the row's Sign in again: the
+	 * last sign-in from it failed, or RetroAchievements refused the account
+	 * in a download (src/signin_screen.h) */
+	bool        ss_in, ss_no_key, ss_again;
+	const char *ss_name;     /* only read when ss_in */
+	bool        ra_in, ra_again;
 	const char *ra_name;     /* only read when ra_in */
 	/* The Scraper row's value: "142 missing", "complete", or NULL until a
 	 * count has been taken (art_count_missing, when its screen opens). */

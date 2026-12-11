@@ -3,15 +3,27 @@
 """The handhelds in the tree (config/handhelds), for the tools that name
 every one, and the check that every list of them agrees.
 
-    from handhelds import ids          the ids, in config/handhelds' order
-    python3 tools/handhelds.py list    one a line
+    from handhelds import ids          every handheld's id, in config/handhelds' order
+    from handhelds import images       the ones with an image of their own
+    python3 tools/handhelds.py list    every handheld's id, one a line
+    python3 tools/handhelds.py images  the ones with an image of their own
+    python3 tools/handhelds.py carried IMAGE  the ones IMAGE's image carries
+    python3 tools/handhelds.py image ID  the image that runs handheld ID: its
+                                       own, or the one that carries it (its
+                                       kernel, its device tree, its charger)
     python3 tools/handhelds.py header  src/device/handhelds.h as it should be
     python3 tools/handhelds.py check   make check-devicegen runs it
 
+A line "id image" is a handheld that another's image carries (the R36S
+Plus, the R36S's board with a 1:1 panel): it is in ids(), with its own
+profile, and not in images(), as it has no build of its own.
+
 check fails, saying what to do, when:
-  - config/handhelds has a line that is not one id, or an id twice;
-  - a handheld has no src/device/<id>_profile.c, <id>_build.c, sd/<id>/ or
-    config/device/<id>.mk and .system;
+  - config/handhelds has a line that is not one id or "id image", an id
+    twice, or an image that is not a handheld with an image of its own
+    listed above it;
+  - a handheld has no src/device/<id>_profile.c, or one with an image of
+    its own no <id>_build.c, sd/<id>/ or config/device/<id>.mk and .system;
   - a src/device/*_profile.c or *_build.c, or a config/device file, is a
     handheld's that config/handhelds does not list (desktop_profile.c is
     the host's, not a handheld's);
@@ -29,33 +41,61 @@ ID = re.compile(r"^[a-z][a-z0-9]*$")
 HOST = "desktop"
 
 
-def read(path=LIST):
-    """(ids, errors): the ids in order, and what is wrong with the file"""
-    out, errors = [], []
+def read_carried(path=LIST):
+    """(rows, errors): (id, image) in order, the image the id's own where it
+    has one, and what is wrong with the file"""
+    out, errors, seen = [], [], set()
     for n, line in enumerate(path.read_text().splitlines(), 1):
-        word = line.split("#", 1)[0].strip()
-        if not word:
+        words = line.split("#", 1)[0].split()
+        if not words:
             continue
-        if not ID.match(word):
-            errors.append(f"{path.relative_to(ROOT)}:{n}: '{word}' is not one id (lower case letters and digits)")
-        elif word in out:
-            errors.append(f"{path.relative_to(ROOT)}:{n}: {word} twice")
+        where = f"{path.relative_to(ROOT)}:{n}"
+        if len(words) > 2 or not all(ID.match(w) for w in words):
+            errors.append(f"{where}: '{' '.join(words)}' is not one id, or an id and the handheld whose image "
+                          "carries it (lower case letters and digits)")
+            continue
+        word, image = words[0], words[-1]
+        if word in seen:
+            errors.append(f"{where}: {word} twice")
+        elif image != word and (image, image) not in out:
+            errors.append(f"{where}: {word}'s image is {image}'s, which is not a handheld with an image of its "
+                          "own listed above it")
         else:
-            out.append(word)
+            seen.add(word)
+            out.append((word, image))
     if not out:
         errors.append(f"{path.relative_to(ROOT)}: no handheld")
     return out, errors
 
 
-def ids():
-    """The handhelds in the tree, in config/handhelds' order"""
-    out, errors = read()
+def read(path=LIST):
+    """(ids, errors): every id in order, and what is wrong with the file"""
+    rows, errors = read_carried(path)
+    return [d for d, _ in rows], errors
+
+
+def rows():
+    """(id, image) for every handheld, in config/handhelds' order"""
+    out, errors = read_carried()
     if errors:
         raise SystemExit("\n".join(errors))
     return out
 
 
-def header(names):
+def ids():
+    """Every handheld in the tree, in config/handhelds' order: what the
+    shots and the checks wear"""
+    return [d for d, _ in rows()]
+
+
+def images():
+    """The handhelds with an image of their own: a build, a card folder and
+    config/device files"""
+    return [d for d, image in rows() if d == image]
+
+
+def header(names, own, carried=()):
+    by = {d: [c for c, image in carried if image == d and c != d] for d in own}
     return (
         "/* SPDX-License-Identifier: GPL-3.0-only */\n"
         "/* The handhelds in the tree, in config/handhelds' order: written from it\n"
@@ -64,48 +104,63 @@ def header(names):
         " *\n"
         " * ZY_HANDHELDS(X) calls X(id) once a handheld, so a list of every one is\n"
         " * made from the one list: src/profile.c's linked profiles, profile.h's\n"
-        " * and build.h's externs, tools/devicegen.c's builds. A device build\n"
-        " * still links its own profile alone (src/profile.c). */\n"
+        " * externs. ZY_IMAGES(X) calls it once a handheld with an image of its\n"
+        " * own: build.h's externs, tools/devicegen.c's builds.\n"
+        " *\n"
+        " * ZY_CARRIED_BY_<image>(X) calls it once a handheld that image carries\n"
+        " * (a line \"id image\"), and is empty for an image that carries none: a\n"
+        " * device build links its own profile and these (mk/cross.mk names the\n"
+        " * macro), and wears the one the boot names (src/profile.c). */\n"
         "#ifndef ZYPEROS_DEVICE_HANDHELDS_H\n"
         "#define ZYPEROS_DEVICE_HANDHELDS_H\n"
         "\n"
         "#define ZY_HANDHELDS(X) " + " ".join(f"X({d})" for d in names) + "\n"
-        "\n"
+        "#define ZY_IMAGES(X) " + " ".join(f"X({d})" for d in own) + "\n"
+        + "".join(f"#define ZY_CARRIED_BY_{d}(X)" + "".join(f" X({c})" for c in by[d]) + "\n" for d in own)
+        + "\n"
         "#endif\n"
     )
 
 
 def check():
     bad = []
-    names, errors = read()
+    carried, errors = read_carried()
     bad += errors
+    names = [d for d, _ in carried]
+    own = [d for d, image in carried if d == image]
     dev = ROOT / "src" / "device"
-    for d in names:
-        for need in (dev / f"{d}_profile.c", dev / f"{d}_build.c", ROOT / "sd" / d,
-                     ROOT / "config" / "device" / f"{d}.mk", ROOT / "config" / "device" / f"{d}.system"):
-            if not need.exists():
-                bad.append(f"{d}: no {need.relative_to(ROOT)} (docs/porting.md says what each one is)")
-    for pattern, suffix in (("*_profile.c", "_profile.c"), ("*_build.c", "_build.c")):
+    for d, image in carried:
+        need = [dev / f"{d}_profile.c"]
+        if d == image:
+            need += [dev / f"{d}_build.c", ROOT / "sd" / d,
+                     ROOT / "config" / "device" / f"{d}.mk", ROOT / "config" / "device" / f"{d}.system"]
+        for p in need:
+            if not p.exists():
+                bad.append(f"{d}: no {p.relative_to(ROOT)} (docs/porting.md says what each one is)")
+    for pattern, suffix, listed in (("*_profile.c", "_profile.c", names), ("*_build.c", "_build.c", own)):
         for p in sorted(dev.glob(pattern)):
             d = p.name[: -len(suffix)]
-            if d != HOST and d not in names:
-                bad.append(f"{p.relative_to(ROOT)}: {d} is not in config/handhelds")
+            if d != HOST and d not in listed:
+                bad.append(f"{p.relative_to(ROOT)}: {d} is not in config/handhelds"
+                           + (" with an image of its own" if d in names else ""))
     for p in sorted((ROOT / "config" / "device").glob("*")):
-        if p.stem not in names:
-            bad.append(f"{p.relative_to(ROOT)}: {p.stem} is not in config/handhelds")
+        if p.stem not in own:
+            bad.append(f"{p.relative_to(ROOT)}: {p.stem} is not in config/handhelds with an image of its own")
     released, errors = read(ROOT / "config" / "devices")
     bad += errors
     for d in released:
-        if d not in names:
-            bad.append(f"config/devices: {d} is released but not in config/handhelds")
-    if not HEADER.exists() or HEADER.read_text() != header(names):
+        if d not in own:
+            bad.append(f"config/devices: {d} is released but not in config/handhelds with an image of its own")
+    if not HEADER.exists() or HEADER.read_text() != header(names, own, carried):
         bad.append(f"{HEADER.relative_to(ROOT)} is not what config/handhelds says (make device-files)")
     for line in bad:
         print(f"  FAIL {line}")
     if bad:
         return 1
+    others = [f"{d} on {image}'s" for d, image in carried if d != image]
     print(f"ok: config/handhelds lists {len(names)} handhelds ({', '.join(names)}), each with its profile, "
-          "build, card folder and config/device files, and src/device/handhelds.h is what it says")
+          f"and {len(own)} images, each with its build, card folder and config/device files"
+          + (f" ({', '.join(others)})" if others else "") + ", and src/device/handhelds.h is what it says")
     return 0
 
 
@@ -114,8 +169,21 @@ def main(argv):
     if what == "list":
         print("\n".join(ids()))
         return 0
+    if what == "images":
+        print("\n".join(images()))
+        return 0
+    if what == "carried" and len(argv) > 2:
+        print("\n".join(d for d, image in rows() if image == argv[2] and d != image))
+        return 0
+    if what == "image" and len(argv) == 3:
+        for d, image in rows():
+            if d == argv[2]:
+                print(image)
+                return 0
+        print(f"handhelds.py: {argv[2]} is not in config/handhelds", file=sys.stderr)
+        return 1
     if what == "header":
-        sys.stdout.write(header(ids()))
+        sys.stdout.write(header(ids(), images(), rows()))
         return 0
     if what == "check":
         return check()

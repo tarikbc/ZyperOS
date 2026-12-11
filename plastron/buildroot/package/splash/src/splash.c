@@ -28,8 +28,13 @@
  *
  * In the theme the player chose (ZyperOS's DESIGN.md 11.21): Beard's frames
  * and line (frames-light.bin, first-start-light.bin) or Salt & Pepper's.
- * The choice is on the kernel's line, put there by boot.scr from theme.txt
- * on the boot partition, and comes here in the environment init was given:
+ * For the panel it finds: an image that runs more than one panel carries
+ * each other one's pictures in a folder named for its mode (the R36S's card
+ * on an R36S Plus, /usr/share/splash/720x720), taken when the panel comes up
+ * at that mode (paneldir.h).
+ *
+ * The theme's choice is on the kernel's line, put there by boot.scr from
+ * theme.txt on the boot partition, and comes here in the environment init was given:
  * the kernel hands init every word without a dot. See theme_light.
  *
  * splash --still FILE shows one picture instead and holds it the same way:
@@ -86,14 +91,11 @@
 #include <zlib.h>
 
 #include "bright.h"
+#include "paneldir.h"
 #include "portout.h"
 #include "slowio.h"
 #include "zytheme.h"
 
-#define FRAMES     "/usr/share/splash/frames.bin"
-#define FIRST      "/usr/share/splash/first-start.bin"
-#define FRAMES_LIGHT "/usr/share/splash/frames-light.bin"
-#define FIRST_LIGHT  "/usr/share/splash/first-start-light.bin"
 #define COPY_ASK   "/tmp/splash-copy"
 #define BACKGROUND 0xff111310   /* the Brick's boot screen, if there are no frames */
 #define GROUND_LIGHT 0xffe6e4da /* Beard's ground, ZyperOS's DESIGN.md 3.1 */
@@ -101,6 +103,9 @@
 static volatile sig_atomic_t stop;
 
 static void on_stop(int sig) { (void)sig; stop = 1; }
+
+/* Whether a file is there to read (src/paneldir.h) */
+static int readable(const char *path) { return access(path, R_OK) == 0; }
 
 /* Seconds since the kernel started, as the kernel log counts them */
 static double since_boot(void)
@@ -125,8 +130,11 @@ static void log_to_kernel(const char *text)
 /* The frames file, mapped: "TSPY", the size, the frame count and rate, the
  * loop's first frame (frame_count for none), then the offset of each band:
  * every frame's, and after them the one from the last back to the loop */
-/* The theme's files (theme_light, in main) */
-static const char *frames_path = FRAMES, *first_path = FIRST;
+/* The theme's files for this panel (theme_light and splash_panel_dir, in
+ * main: src/paneldir.h) */
+static char frames_path[256] = SPLASH_DIR "/frames.bin", first_path[256] = SPLASH_DIR "/first-start.bin";
+/* And its slow start's lines (slowio_load): the folder's slow/ */
+static char slow_dir[192] = SLOW_DIR;
 
 #define HEADER 16
 static const uint8_t *frames;
@@ -569,7 +577,7 @@ static void slow_tick(uint32_t *pixels, double now, int light, int copying)
 			slow.fill = 0xff476b00;
 		}
 		snprintf(line, sizeof line, "splash: slow, %s\n",
-		         slowio_load(&slow, getenv("zylang")) == 0 ? "its lines ready" : "no lines to say it with");
+		         slowio_load(&slow, slow_dir, getenv("zylang")) == 0 ? "its lines ready" : "no lines to say it with");
 		log_to_kernel(line);
 	}
 	slowio_stage(sl.stage, now, &sl.stage_at);
@@ -626,12 +634,6 @@ int main(int argc, char **argv)
 	log_to_kernel("splash: started\n");
 
 	light = light_ground = theme_light(why, sizeof why);
-	if (light && access(FRAMES_LIGHT, R_OK) == 0) {
-		frames_path = FRAMES_LIGHT;
-		first_path = FIRST_LIGHT;
-	} else {
-		light = 0;
-	}
 	snprintf(line0, sizeof(line0), "splash: %s (%s)%s\n", light_ground ? "Beard" : "Salt & Pepper",
 		 why, charging ? ", a charger's start: the ground only" : "");
 	log_to_kernel(line0);
@@ -657,6 +659,21 @@ int main(int argc, char **argv)
 	}
 	drmModeModeInfo mode = conn->modes[0];
 	uint32_t crtc = res->crtcs[0];
+
+	/* This panel's pictures: the folder named for its mode where the image
+	 * runs more than one panel (the R36S's card on an R36S Plus,
+	 * /usr/share/splash/720x720), the top's otherwise; the theme's frames
+	 * there, Salt & Pepper's where it has no Beard's (src/paneldir.h) */
+	{
+		char dir[128], at[320];
+
+		splash_panel_dir(dir, sizeof dir, SPLASH_DIR, mode.hdisplay, mode.vdisplay, readable);
+		light = splash_panel_files(dir, light, frames_path, sizeof frames_path, first_path, sizeof first_path,
+		                           readable);
+		snprintf(slow_dir, sizeof slow_dir, "%s/slow", dir);
+		snprintf(at, sizeof at, "splash: %ux%u, %s\n", mode.hdisplay, mode.vdisplay, frames_path);
+		log_to_kernel(at);
+	}
 
 	struct buffer buf[2];
 	uint32_t pitch;

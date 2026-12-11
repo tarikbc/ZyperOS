@@ -30,12 +30,12 @@ static void ck(int cond, const char *what)
 
 static bool near(float a, float b) { return a - b < 0.01f && b - a < 0.01f; }
 
-/* Whether the canvas is made for a panel of this shape as it is: CANVAS_H
- * times the aspect inside CANVAS_W_MIN..CANVAS_W_MAX (src/canvas.h), from a
- * 1:1 panel to a 2:1 one, 4:3, 16:9 and 3:2 among them */
+/* Whether the canvas is made for a panel of this shape as it is: at least
+ * the 4:3 block and at most CANVAS_W_MAX x CANVAS_H_MAX (src/canvasfit.h),
+ * from a 1:1 panel to a 2:1 one, 4:3, 16:9 and 3:2 among them */
 static bool canvas_takes(int aw, int ah)
 {
-	return aw > 0 && ah > 0 && (long)CANVAS_H * aw >= (long)CANVAS_W_MIN * ah &&
+	return aw > 0 && ah > 0 && (long)CANVAS_H_MAX * aw >= (long)CANVAS_W * ah &&
 	       (long)CANVAS_H * aw <= (long)CANVAS_W_MAX * ah;
 }
 
@@ -246,6 +246,54 @@ static void r36s(void)
 	ck(!strcmp(dev_menu_word(p), "FN") && !strcmp(dev_menu_word(&device_profile_pixel2), "MENU") &&
 	   !strcmp(dev_menu_word(&device_profile_brick), "MENU") && !strcmp(dev_menu_word(NULL), "MENU"),
 	   "the MENU key's word: FN on the R36S, MENU on the others and with no profile");
+}
+
+/* The R36S Plus: the R36S's board with a 1:1 panel, which the R36S's image
+ * carries (config/handhelds). Its profile is the R36S's but its names, its
+ * screen and its 3D drawing (none yet: never the R36S's), so a change to the
+ * R36S's board is the Plus's too, or this says where they part. */
+static void r36splus(void)
+{
+	const device_profile *p = &device_profile_r36splus, *r = &device_profile_r36s;
+	bool keys = p->n_buttons == r->n_buttons && p->input.n_keys == r->input.n_keys;
+	int i;
+
+	ck(!strcmp(p->id, "r36splus") && !strcmp(p->name, "R36S Plus") && !strcmp(p->short_name, "R36S Plus"),
+	   "r36splus: its id and names");
+	ck(p->screen.panel_w == 720 && p->screen.panel_h == 720 && p->screen.turn == 0 && p->screen.aspect_w == 1 &&
+	   p->screen.aspect_h == 1 && near(p->screen.active_w_mm, 71.8f) && near(p->screen.active_h_mm, 71.8f) &&
+	   p->screen.still,
+	   "r36splus: a 720x720 panel, not turned, 4.0 in of glass at 1:1");
+	ck(p->model == &td_model_r36splus && !p->model_borrowed && p->model->art == TD_ART_R36SPLUS,
+	   "r36splus: its own 3D drawing (r36splus_model.c), not the R36S's");
+	ck(!strcmp(p->kernel, r->kernel) &&
+	   !strcmp(p->userdata, r->userdata) && !strcmp(p->boot_label, r->boot_label),
+	   "r36splus: the R36S's kernel, card folder and boot label: the R36S's image");
+	for (i = 0; keys && i < p->n_buttons; i++)
+		keys = p->buttons[i].id == r->buttons[i].id && !strcmp(p->buttons[i].label, r->buttons[i].label) &&
+		       p->buttons[i].cap == r->buttons[i].cap && p->buttons[i].icon == r->buttons[i].icon;
+	for (i = 0; keys && i < p->input.n_keys; i++)
+		keys = !memcmp(&p->input.keys[i], &r->input.keys[i], sizeof p->input.keys[i]);
+	ck(keys && !memcmp(p->input.stick, r->input.stick, sizeof p->input.stick) &&
+	   !memcmp(&p->chords, &r->chords, sizeof p->chords) && !strcmp(p->sdl_pad.guid, r->sdl_pad.guid) &&
+	   !strcmp(p->sdl_pad.name, r->sdl_pad.name) && p->sdl_pad.dpad == r->sdl_pad.dpad &&
+	   p->sdl_pad.a == r->sdl_pad.a,
+	   "r36splus: the R36S's keys, sticks, chords and pad: the same pins");
+	for (i = 0; p->thermal_zones[i] && r->thermal_zones[i]; i++)
+		if (strcmp(p->thermal_zones[i], r->thermal_zones[i])) break;
+	ck(!p->thermal_zones[i] && !r->thermal_zones[i] && p->coreopts == r->coreopts &&
+	   p->bluetooth == r->bluetooth && p->gpu_shaders == r->gpu_shaders && p->gpu_frames == r->gpu_frames &&
+	   p->speaker_mono == r->speaker_mono && p->boost_vol_cells == r->boost_vol_cells &&
+	   p->mute_switch == r->mute_switch && p->rumble == r->rumble && p->stick_gains == r->stick_gains &&
+	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
+	   p->usb_shared_port == r->usb_shared_port && p->no_charge_limit == r->no_charge_limit &&
+	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights &&
+	   p->batt_empty_mv == r->batt_empty_mv,
+	   "r36splus: the R36S's chip, sound, power, light, USB and sensors: the same board");
+	/* Its own: Wi-Fi inside (a Realtek chip on its board), where the R36S
+	 * has none and takes an adapter */
+	ck(p->wifi == DEV_WIFI_BUILTIN && r->wifi == DEV_WIFI_ADAPTER,
+	   "r36splus: Wi-Fi inside (DEV_WIFI_BUILTIN), the R36S's from an adapter");
 }
 
 /* The BatleXP G350 (docs/devices/g350.md): RK3326, 640x480 landscape panel,
@@ -609,6 +657,16 @@ static void sdl_pads(void)
 	   "its A cap b1 and its d-pad from b13");
 }
 
+/* A panel's landscape size, "WxH", after what `want` holds, a space between */
+static void demo_panel(char *want, size_t n, const device_profile *p)
+{
+	const bool side = p->screen.turn == 90 || p->screen.turn == 270;
+	const size_t at = strlen(want);
+
+	snprintf(want + at, n - at, "%s%dx%d", at ? " " : "", side ? p->screen.panel_h : p->screen.panel_w,
+	         side ? p->screen.panel_w : p->screen.panel_h);
+}
+
 static void builds(void)
 {
 	const dev_build *px = &device_build_pixel2, *br = &device_build_brick;
@@ -695,26 +753,22 @@ static void builds(void)
 	}
 	/* The Shader list's pictures each payload carries: the panel's
 	 * landscape size, which the launcher reads them by (the Pixel 2 and
-	 * the Smart Pro turned, the R36S and G350 as they scan); the 1024x768
-	 * ones where none is said */
-	{
-		const struct { const device_profile *p; const dev_build *b; } dev[] = {
-			{ &device_profile_pixel2, &device_build_pixel2 }, { &device_profile_r36s, &device_build_r36s },
-			{ &device_profile_g350, &device_build_g350 }, { &device_profile_smartpro, &device_build_smartpro },
-		};
-		int i;
-
-		for (i = 0; i < (int)(sizeof dev / sizeof dev[0]); i++) {
-			const bool side = dev[i].p->screen.turn == 90 || dev[i].p->screen.turn == 270;
-			char want[24], what[128];
-
-			snprintf(want, sizeof want, "%dx%d", side ? dev[i].p->screen.panel_h : dev[i].p->screen.panel_w,
-			         side ? dev[i].p->screen.panel_w : dev[i].p->screen.panel_h);
-			snprintf(what, sizeof what, "%s: the Shader list's pictures for its panel, %s", dev[i].b->id, want);
-			ck(dev[i].b->shaderdemo && !strcmp(dev[i].b->shaderdemo, want), what);
-		}
-		ck(!br->shaderdemo, "brick: the 1024x768 pictures (none said)");
+	 * the Smart Pro turned, the R36S and the G350 as they scan), then each panel of the
+	 * handhelds its image carries (src/device/handhelds.h's ZY_CARRIED_BY:
+	 * the R36S Plus's 720x720 on the R36S's); the 1024x768 ones where none
+	 * is said, the Brick's */
+	(void)br;
+#define DEMO_PANEL(id) demo_panel(want, sizeof want, &device_profile_##id);
+#define DEMO_ROW(id) { \
+		char want[64] = "", what[160]; \
+		DEMO_PANEL(id) ZY_CARRIED_BY_##id(DEMO_PANEL) \
+		snprintf(what, sizeof what, "%s: the Shader list's pictures for its image's panels, %s", #id, want); \
+		ck(device_build_##id.shaderdemo ? !strcmp(device_build_##id.shaderdemo, want) : \
+		   !strcmp(want, "1024x768"), what); \
 	}
+	ZY_IMAGES(DEMO_ROW)
+#undef DEMO_ROW
+#undef DEMO_PANEL
 }
 
 /* A button as `p` prints it (src/ds/button.h): its glyph's shape, mark and
@@ -841,29 +895,35 @@ static void choosing(void)
 	}
 }
 
-/* The canvas (src/canvas.h): 768 high, as wide as the panel's shape, on the
- * 8-unit grid; a 4:3 handheld's is the 1024 every screen was made in */
+/* The canvas (src/canvas.h): at least 1024 x 768, the panel's shape on the
+ * 8-unit grid; a 4:3 handheld's is the 1024 x 768 every screen was made in */
 static void canvas(void)
 {
-	static const struct { int aw, ah, w; } shapes[] = {
-		{ 4, 3, 1024 }, { 16, 9, 1368 }, { 3, 2, 1152 }, { 1, 1, 768 }, { 5, 3, 1280 },
-		{ 16, 10, 1232 }, { 0, 0, 1024 }, { 4, 0, 1024 }, { 1, 4, CANVAS_W_MIN }, { 4, 1, CANVAS_W_MAX },
+	static const struct { int aw, ah, w, h; } shapes[] = {
+		{ 4, 3, 1024, 768 }, { 16, 9, 1368, 768 }, { 3, 2, 1152, 768 }, { 1, 1, 1024, 1024 },
+		{ 5, 3, 1280, 768 }, { 16, 10, 1232, 768 }, { 5, 4, 1024, 816 }, { 0, 0, 1024, 768 },
+		{ 4, 0, 1024, 768 }, { 1, 4, 1024, CANVAS_H_MAX }, { 4, 1, CANVAS_W_MAX, 768 },
 	};
 	size_t i;
 	char what[96];
 
 	for (i = 0; i < sizeof shapes / sizeof shapes[0]; i++) {
-		int w = canvas_w_for(shapes[i].aw, shapes[i].ah);
+		device_profile p = { 0 };
 
-		snprintf(what, sizeof what, "canvas: %d:%d is %d units wide (got %d)", shapes[i].aw, shapes[i].ah,
-		         shapes[i].w, w);
-		ck(w == shapes[i].w && w % 8 == 0, what);
+		p.screen.aspect_w = shapes[i].aw;
+		p.screen.aspect_h = shapes[i].ah;
+		canvas_init(&p);
+		snprintf(what, sizeof what, "canvas: %d:%d is %dx%d units (got %dx%d)", shapes[i].aw, shapes[i].ah,
+		         shapes[i].w, shapes[i].h, canvas_w, canvas_h);
+		ck(canvas_w == shapes[i].w && canvas_h == shapes[i].h && canvas_w % 8 == 0 && canvas_h % 8 == 0 &&
+		   canvas_w_for(shapes[i].aw, shapes[i].ah) == canvas_w, what);
 	}
 	/* The shapes a profile may have: what the canvas is made for, no more */
 	{
 		static const struct { int aw, ah; bool ok; } takes[] = {
 			{ 4, 3, true }, { 16, 9, true }, { 3, 2, true }, { 1, 1, true }, { 2, 1, true },
-			{ 16, 10, true }, { 5, 3, true }, { 21, 9, false }, { 3, 4, false }, { 0, 0, false }, { 4, 0, false },
+			{ 16, 10, true }, { 5, 3, true }, { 5, 4, true }, { 21, 9, false }, { 3, 4, false }, { 0, 0, false },
+			{ 4, 0, false },
 		};
 
 		for (i = 0; i < sizeof takes / sizeof takes[0]; i++) {
@@ -873,15 +933,22 @@ static void canvas(void)
 		}
 	}
 	canvas_init(&device_profile_pixel2);
-	ck(canvas_w == 1024 && !canvas_wide() && canvas_col_x() == 0, "canvas: the Pixel 2's is 1024, as it was");
+	ck(canvas_w == 1024 && canvas_h == 768 && !canvas_wide() && canvas_col_x() == 0 && canvas_row_y() == 0,
+	   "canvas: the Pixel 2's is 1024 x 768, as it was");
 	canvas_init(&device_profile_brick);
-	ck(canvas_w == 1024 && !canvas_wide(), "canvas: the Brick's is 1024, as it was");
+	ck(canvas_w == 1024 && canvas_h == 768 && !canvas_wide(), "canvas: the Brick's is 1024 x 768, as it was");
+	canvas_init(&device_profile_r36s);
+	ck(canvas_w == 1024 && canvas_h == 768, "canvas: the R36S's is 1024 x 768, as it was");
 	canvas_init(&device_profile_desktop);
-	ck(canvas_w == 1024, "canvas: the host's desktop is 1024");
+	ck(canvas_w == 1024 && canvas_h == 768, "canvas: the host's desktop is 1024 x 768");
 	canvas_init(&device_profile_smartpro);
-	ck(canvas_w == 1368 && canvas_wide() && canvas_col_x() == 172, "canvas: the Smart Pro's is 1368, its 4:3 column at 172");
+	ck(canvas_w == 1368 && canvas_h == 768 && canvas_wide() && canvas_col_x() == 172 && canvas_row_y() == 0,
+	   "canvas: the Smart Pro's is 1368 x 768, its 4:3 block at 172, 0");
+	canvas_init(&device_profile_r36splus);
+	ck(canvas_w == 1024 && canvas_h == 1024 && !canvas_wide() && canvas_col_x() == 0 && canvas_row_y() == 128,
+	   "canvas: the R36S Plus's is 1024 x 1024, its 4:3 block at 0, 128");
 	canvas_init(NULL);
-	ck(canvas_w == 1024, "canvas: no profile is 4:3");
+	ck(canvas_w == 1024 && canvas_h == 768, "canvas: no profile is 4:3");
 }
 
 int main(void)
@@ -901,6 +968,7 @@ int main(void)
 	brick();
 	smartpro();
 	r36s();
+	r36splus();
 	g350();
 	desktop();
 	answers();

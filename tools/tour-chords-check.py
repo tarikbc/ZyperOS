@@ -90,7 +90,9 @@ def run(device, tmp, menu_alone):
     base = tmp / f'{device}-{"menu" if menu_alone else "chord"}'
     env = card(base)
     subprocess.run([str(BINARY), '--set', 'tour.done=0'], env=env, check=True, stdout=subprocess.DEVNULL)
-    sock = Path(tempfile.gettempdir()) / f'zyperos-tchk-{os.getpid()}-{device[:3]}{int(menu_alone)}.sock'
+    # The whole id: two handhelds share a start (r36s, r36splus), and their
+    # runs go at once
+    sock = Path(tempfile.gettempdir()) / f'zyperos-tchk-{os.getpid()}-{device}{int(menu_alone)}.sock'
     if sock.exists():
         sock.unlink()
     (tmp / f'{base.name}-flags').mkdir()

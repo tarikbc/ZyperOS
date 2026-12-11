@@ -117,6 +117,12 @@ static const handheld HANDHELDS[] = {
 	 * SPLASH_SLOW = px2), in both themes */
 	{ "r36s-dark", "r36s", PKG "r36s/frames.bin", "px2", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	{ "r36s-light", "r36s", PKG "r36s/frames-light.bin", "px2", 0, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },
+	/* The R36S Plus's, on the R36S's card in its 720x720 folder with its
+	 * own lines (splash.mk's SPLASH_PANELS, src/paneldir.h), in the 4:3
+	 * block in the middle of its square panel (slowline.h's slow_y) */
+	{ "r36splus-dark", "r36splus", PKG "r36s/720x720/frames.bin", "720x720", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
+	{ "r36splus-light", "r36splus", PKG "r36s/720x720/frames-light.bin", "720x720", 0, 1, 0xffe6e4da, 0xff3d403e,
+	  0xff5a5d5a },
 	/* The BatleXP G350's: same 640x480 landscape panel and splash frames as R36S */
 	{ "g350-dark", "g350", PKG "r36s/frames.bin", "px2", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	{ "g350-light", "g350", PKG "r36s/frames-light.bin", "px2", 0, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },
@@ -169,7 +175,7 @@ static int clear_of(const slow_run *r, const uint32_t *px, const char *what)
 		for (int k = 0; k < 3; k++) {
 			if ((id == SLOW_TOP) != (k == 0)) continue;
 			if (id != SLOW_STUCK && k == 2) continue;
-			int x = (int)r->W / 2 - (int)l->w / 2, y = slow_px(&r->set, Y[k]) - (int)l->ascent;
+			int x = (int)r->W / 2 - (int)l->w / 2, y = slow_y(&r->set, r->H, Y[k]) - (int)l->ascent;
 
 			for (unsigned s = 0; s < l->nseg; s++) {
 				for (unsigned row = 0; row < l->h; row++)
@@ -206,7 +212,7 @@ static int check_clear_of(const slow_run *r, const uint32_t *px, const char *wha
 
 	for (unsigned k = 0; k < sizeof WIDE / sizeof WIDE[0]; k++) {
 		int v[2] = { WIDE[k][1], WIDE[k][2] };
-		int by = slow_px(&r->set, WIDE[k][0] <= SLOW_CHK_H_MIN ? SLOW_TOP_Y : SLOW_HELP_Y), x;
+		int by = slow_y(&r->set, r->H, WIDE[k][0] <= SLOW_CHK_H_MIN ? SLOW_TOP_Y : SLOW_HELP_Y), x;
 		slow_comp c;
 
 		if (slow_compose(&r->set, WIDE[k][0], v, &c)) { bad++; continue; }
@@ -647,7 +653,7 @@ int main(int argc, char **argv)
 					memcpy(buf, base, bytes);
 					lo = hi = 0;
 					slow_copy_stuck(&r, buf, &lo, &hi);
-					int y0 = slow_px(&r.set, 723), same = 1;
+					int y0 = slow_y(&r.set, r.H, 723), same = 1;
 					for (unsigned y = (unsigned)y0; y < r.H; y++)
 						for (unsigned x = 0; x < r.W; x++)
 							if (buf[(size_t)(r.W - 1 - x) * r.stride + y] != base[(size_t)(r.W - 1 - x) * r.stride + y])

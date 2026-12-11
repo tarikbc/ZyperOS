@@ -173,24 +173,19 @@ if grep -q '^HANDHELD-BOX:' "$D/one.log"; then
 fi
 measured=$(sed -n 's/^handheld-box: \([0-9]*\) poses of the Controls tab.*/\1/p' "$D/one.log")
 [ "${measured:-0}" -gt 10000 ] || fail "the box check measured ${measured:-no} poses of the Controls tab"
-# ...and the Brick's, in its own box, its shoulders turning it round to its back
-run --shot "$D/box.png" --theme light --device brick --handheld-box tab >"$D/one.log" 2>&1
-cat "$D/one.log" >>"$D/log"
-if grep -q '^HANDHELD-BOX:' "$D/one.log"; then
-	grep '^HANDHELD-BOX:' "$D/one.log" | head -5 | sed 's/^/  FAIL (brick) /'
-	fails=$((fails + 1))
-fi
-measured=$(sed -n 's/^handheld-box: \([0-9]*\) poses of the Controls tab.*/\1/p' "$D/one.log")
-[ "${measured:-0}" -gt 10000 ] || fail "the box check measured ${measured:-no} poses of the Brick's Controls tab"
-# ...and the Smart Pro's, wide and low in the same column
-run --shot "$D/box.png" --theme light --device smartpro --handheld-box tab >"$D/one.log" 2>&1
-cat "$D/one.log" >>"$D/log"
-if grep -q '^HANDHELD-BOX:' "$D/one.log"; then
-	grep '^HANDHELD-BOX:' "$D/one.log" | head -5 | sed 's/^/  FAIL (smartpro) /'
-	fails=$((fails + 1))
-fi
-measured=$(sed -n 's/^handheld-box: \([0-9]*\) poses of the Controls tab.*/\1/p' "$D/one.log")
-[ "${measured:-0}" -gt 10000 ] || fail "the box check measured ${measured:-no} poses of the Smart Pro's Controls tab"
+# ...and every handheld's own (config/handhelds), each in its own box: the
+# Brick's and the R36S's shoulders turning them round to their backs, the
+# Smart Pro's wide and low in the same column, the R36S Plus's long one
+for dev in $(python3 tools/handhelds.py list); do
+	run --shot "$D/box.png" --theme light --device "$dev" --handheld-box tab >"$D/one.log" 2>&1
+	cat "$D/one.log" >>"$D/log"
+	if grep -q '^HANDHELD-BOX:' "$D/one.log"; then
+		grep '^HANDHELD-BOX:' "$D/one.log" | head -5 | sed "s/^/  FAIL ($dev) /"
+		fails=$((fails + 1))
+	fi
+	measured=$(sed -n 's/^handheld-box: \([0-9]*\) poses of the Controls tab.*/\1/p' "$D/one.log")
+	[ "${measured:-0}" -gt 10000 ] || fail "the box check measured ${measured:-no} poses of the $dev's Controls tab"
+done
 
 echo "the home's Controls pages, each its own"
 for th in light dark; do

@@ -17,7 +17,13 @@ MCPU := -mcpu=$(ZYDEV_MCPU)
 # and its profile (src/device/profile.h), the one the build is for
 # The profile with what it names: its 3D drawing and the core options
 # measured on it. Plain data, no SDL: portkeys links the same (below)
+# The handhelds this image carries too (config/handhelds: a line "id image",
+# the R36S Plus on the R36S's), each with a profile and a drawing of its own
+# on the image's build: linked beside its own, and the launcher wears the one
+# the boot names (src/profile.c, ZYPEROS_IMAGE_CARRIES below)
+ZYDEV_CARRIED := $(shell awk '{ sub(/\#.*/, "") } NF == 2 && $$2 == "$(DEVICE)" { print $$1 }' config/handhelds)
 PROFILE_SRC := src/device/$(DEVICE)_profile.c src/device/td_model.c $(wildcard src/device/$(DEVICE)_model.c) \
+               $(foreach d,$(ZYDEV_CARRIED),src/device/$(d)_profile.c $(wildcard src/device/$(d)_model.c)) \
                src/device/pixel2_coreopts.c \
                $(filter-out src/device/pixel2_coreopts.c,$(wildcard src/device/$(ZYDEV_BACKEND)_coreopts.c))
 # and what reads its sticks for the stick calibration, where its build names
@@ -60,6 +66,9 @@ CFLAGS += -Isrc
 # names its card folder (.userdata/<id>), for a platform layer two devices
 # share (tools/devices-check.c holds each profile's folder to its id)
 CFLAGS += -DZYPEROS_PROFILE=device_profile_$(DEVICE) -DZYPEROS_DEVICE_ID='"$(DEVICE)"'
+# and the profiles of the handhelds its image carries, linked beside it
+# (src/device/handhelds.h's ZY_CARRIED_BY_<id>, empty for most)
+CFLAGS += -DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$(DEVICE)
 # A test kit's build (src/kit.h; docs/building.md, "Test kits"): a VERSION
 # with "-kit" in it (tools/release.sh --kit, such as 1.0.7-kit.1) defines
 # ZYPEROS_KIT_BUILD and links the device's kit file, src/device/<id>_kit.c,

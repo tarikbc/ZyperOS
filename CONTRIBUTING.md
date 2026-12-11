@@ -42,6 +42,15 @@ Run the checks that cover what you change (`make check-<name>`; the Makefile
 lists them), and say in the pull request what you checked on a real handheld
 and what you did not.
 
+## The license of what you contribute
+
+ZyperOS is under the GPL, version 3, with the additional terms in
+[NOTICE](NOTICE): the ZyperOS name, Zyper and the logos stay the project's,
+and the credits in the About screen are kept. By opening a pull request you
+agree that what you contribute is under the same license and the same terms.
+Code you bring in from another project keeps its own license: say which in
+the pull request, and add it to [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+
 ## Adding a device
 
 A new handheld follows [docs/porting.md](docs/porting.md): the steps in the

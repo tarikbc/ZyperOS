@@ -1225,6 +1225,23 @@
 			opp-microvolt = <1100000 1100000 1150000>;
 			clock-latency-ns = <40000>;
 		};
+		/*
+		 * The table's two steps over 1296, at its plain (L0) 1.15 V.
+		 * They are plain steps, as in GKD's tree and Rockchip's
+		 * px30.dtsi (develop-5.10, px30s_cpu0_opp_table), and BL31's
+		 * scmi_clk_cpu lists both. A plain RK3326 keeps the table
+		 * above as it is.
+		 */
+		opp-1416000000 {
+			opp-hz = /bits/ 64 <1416000000>;
+			opp-microvolt = <1150000 1150000 1150000>;
+			clock-latency-ns = <40000>;
+		};
+		opp-1512000000 {
+			opp-hz = /bits/ 64 <1512000000>;
+			opp-microvolt = <1150000 1150000 1150000>;
+			clock-latency-ns = <40000>;
+		};
 	};
 
 	px30s_gpu_opp_table: px30s-gpu-opp-table {

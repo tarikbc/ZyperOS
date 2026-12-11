@@ -70,7 +70,7 @@ _spec.loader.exec_module(R)
 # the README's first, whose every row a shot finds (a missing one is a renamed
 # row), then the rest, which may lack one (the Brick's Strength row, with no
 # GPU shaders); the Smart Pro for its wide canvas
-from handhelds import ids  # noqa: E402
+from handhelds import ids, rows as handheld_rows  # noqa: E402
 DEVICES = ids()
 
 # The string IDs of a text the launcher drew: src/ui.c says the text, not the
@@ -597,11 +597,9 @@ EXTRA = {
     "downloads-all-done": ("demo", "PS1", ["--downloads", "17"]),
     "downloads-stopped": ("demo", "PS1", ["--downloads", "18"]),
     "downloads-on-the-card": ("demo", "PS1", ["--downloads", "19"]),
-    "downloads-ra-account": ("demo", "PS1", ["--downloads", "20"]),
     "downloads-console": ("demo", "PS1", ["--downloads", "21"]),
     "downloads-videos-for": ("demo", "PS1", ["--downloads", "22"]),
     "downloads-cheats": ("demo", "PS1", ["--downloads", "23"]),
-    "downloads-ra-signed-out": ("demo", "PS1", ["--downloads", "24"]),
     "downloads-on-names": ("demo", "PS1", ["--downloads", "25"]),
     "downloads-covers-complete": ("demo", "PS1", ["--downloads", "26"]),
     "downloads-no-accounts": ("demo", "PS1", ["--downloads", "27"]),
@@ -2186,6 +2184,15 @@ def all_systems_card(card):
 # fails.
 KNOWN_KEYS = set()
 
+# Strings that slide where a layout made before the taller canvas shows them,
+# each its own change to come (DESIGN.md section 14), said and not failed:
+# Date & Time's note "Wi-Fi sets the clock when connected" is wider than
+# MENU's panel on every handheld; on a 768-unit canvas it is under the rows
+# and seen only when the list goes round (no shot shows it there), and on the
+# R36S Plus's 1024 the panel has room for it, so it is in view and slides, as
+# it does on 4:3 when it is seen.
+KNOWN_SLIDES = {"datetime.wifi_sets"}
+
 
 # The scratch cards every run shoots from, by name
 CARDS = ["demo", "empty", "scummvm", "openbor", "ports", "all", "portdocs", "media", "pmcard", "psp",
@@ -2267,6 +2274,82 @@ def reset_state(template, card):
 STOP = threading.Event()
 # Every scratch folder this run made, deleted at its end whatever happens
 SCRATCH = []
+
+
+# THE ROOM ON A TALLER CANVAS (DESIGN.md 2). A handheld whose image is
+# another's (config/handhelds' second word: the R36S Plus, carried by the
+# R36S's image) and whose canvas is taller than that one's (1024 x 1024
+# against 1024 x 768) is held to it on every English shot: what sits by an
+# edge of the screen on the 4:3 canvas keeps to that edge (the top bar, the
+# key hints at the foot), and a piece in the middle stays there, so each edge's
+# plain band (rows with nothing drawn in them) grows by at most half the
+# height the taller canvas adds, and a little more. A part made for the 4:3
+# block's foot and left at y 720 leaves the whole added height plain under it,
+# and fails. An edge with nothing near it on the 4:3 canvas (a band a quarter
+# of its height or more: a page that ends high) has nothing to keep there.
+ROOM_ROW = 8         # units a row of the measure
+ROOM_SLACK = 16      # units an edge may move past half the added height
+ROOM_NEAR = 192      # a band this tall on the 4:3 canvas: nothing near that edge
+ROOM_STEP = 6        # levels of gray a plain band's next row may differ by
+ROOM_SEEN = {}       # (handheld, shot): (top band, bottom band, the canvas's height)
+ROOM_LOCK = threading.Lock()
+
+
+def room_pairs():
+    """(taller, its image's handheld) for each carried handheld"""
+    return [(d, image) for d, image in handheld_rows() if d != image]
+
+
+def room_edges(png):
+    """(top band, bottom band, height) of a shot, in canvas units: the plain
+    rows (each 8 units, 32 samples across within 3 levels of gray) from each
+    edge, each within ROOM_STEP of the row before it. A ground the screen
+    did not draw changes slowly if at all (a blur, a gradient); a step is the
+    edge of something drawn, such as a picture's flat ground in the
+    screenshot viewer, which is not room left plain. None without Pillow."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return None
+    im = Image.open(png).convert("L")
+    w, h = im.size
+    n = h // ROOM_ROW
+    raw = im.resize((32, n), Image.BOX).tobytes()
+    rows = [raw[r * 32:(r + 1) * 32] for r in range(n)]
+    plain = [max(row) - min(row) <= 3 for row in rows]
+    mean = [sum(row) / 32 for row in rows]
+
+    def band(order):
+        k = 0
+        for i, r in enumerate(order):
+            if not plain[r] or (i and abs(mean[r] - mean[order[i - 1]]) > ROOM_STEP):
+                break
+            k += 1
+        return k
+    return band(range(n)) * ROOM_ROW, band(range(n - 1, -1, -1)) * ROOM_ROW, h
+
+
+def room_check(runs):
+    """What does not keep to its edge on a taller canvas, as failures of the
+    taller handheld's English run"""
+    bad = {}
+    for tall, short in room_pairs():
+        if (tall, "en") not in runs or (short, "en") not in runs:
+            continue
+        for (d, name), (t, b, h) in sorted(ROOM_SEEN.items()):
+            if d != tall or (short, name) not in ROOM_SEEN:
+                continue
+            t0, b0, h0 = ROOM_SEEN[(short, name)]
+            most = (h - h0) // 2 + ROOM_SLACK
+            if h <= h0:
+                continue
+            for edge, here, there in (("top", t, t0), ("foot", b, b0)):
+                if there < ROOM_NEAR and here - there > most:
+                    bad.setdefault(tall, []).append(
+                        "en/%s: off its %s edge on the %d-unit canvas: %d units plain there, %d on %s's %d "
+                        "(at most %d more): keep it to the edge, or the piece in the middle (src/canvas.h)"
+                        % (name, edge, h, here, there, short, h0, most))
+    return bad
 
 
 def run_language(code, shots, binary, keep, theme="light", device="pixel2", first=True, template=None):
@@ -2415,6 +2498,11 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
             if failed(r):
                 failures.append("%s/%s: the shot failed twice (exit %d): %s" % (
                     code, name, r.returncode, last_words(r)))
+            elif code == "en" and any(device in pair for pair in room_pairs()):
+                edges = room_edges(target)
+                if edges:
+                    with ROOM_LOCK:
+                        ROOM_SEEN[(device, name)] = edges
     return device, code, notes, failures, data, drawn
 
 
@@ -2695,6 +2783,11 @@ def check():
         for n in sorted(listed - set(gone)):
             print("note %s is in tools/i18n-unshot.txt but is drawn (or gone): "
                   "python3 tools/i18n-shots.py --write-unshot" % n)
+    if any((t, "en") in runs and (o, "en") in runs for t, o in room_pairs()):
+        if importlib.util.find_spec("PIL") is None:
+            print("note the room on a taller canvas is not measured: no Pillow (python3 -m pip install Pillow)")
+        for device, said_bad in room_check(runs).items():
+            results[(device, "en")][1].extend(said_bad)
     bad = 0
     for device, code in runs:
         notes, failures = results[(device, code)][:2]
@@ -2705,6 +2798,8 @@ def check():
         # said, not failed, until its own fix (DESIGN.md section 14)
         known = [n for n in notes if " into a key or a more mark " in n and
                  n.split(": ")[0].split(":")[-1].split("/")[-1] in KNOWN_KEYS]
+        known += [n for n in notes if ": slides: " in n and n not in known and
+                  KNOWN_SLIDES & set(strings_of(code).label(n.split(": slides: ", 1)[1]).split("/"))]
         for n in known:
             print("known " + n)
         notes = [n for n in notes if n not in known]

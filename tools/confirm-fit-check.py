@@ -22,6 +22,7 @@ handheld, the most lines a question takes and the questions in **meta**.
 """
 import importlib.util
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -61,6 +62,13 @@ def lay(device, tmp, item=None):
         rows[(code, name)] = dict(zip(("side", "small", "meta", "lines", "scroll", "whole", "heading",
                                        "rule", "w", "h"), map(int, v)))
     return r, rows
+
+
+def canvas_h(png):
+    """A shot's height: its canvas's, in units"""
+    with open(png, "rb") as f:
+        head = f.read(24)
+    return struct.unpack(">I", head[20:24])[0]
 
 
 def main():
@@ -107,15 +115,28 @@ def main():
             if gd:
                 print("    Delete Game, Castlevania - Symphony of the Night, de: %d lines in %s" % (
                     gd["lines"], "meta" if gd["meta"] else "menu"))
-            # The fallbacks, on a name made long on purpose
+            # The fallbacks, on a name made long on purpose. A canvas taller
+            # than 768 units (the R36S Plus's 1024, src/canvasfit.h) gives
+            # the question the added height, and there both names fit
+            # whole in **menu**: the longest a question's sentence holds
+            # (src/confirmq.c, 511 bytes) on 8 lines
             long_name = "Castlevania - Symphony of the Night " * 3
+            tall = canvas_h(Path(tmp) / "s.png") > 768
             r, rows = lay(device, tmp, long_name.strip())
             v = rows.get(("en", "game-delete"))
-            if not v or not v["meta"] or v["scroll"] or not v["side"] or not v["whole"]:
+            if tall:
+                if not v or v["meta"] or v["scroll"] or not v["side"] or not v["whole"]:
+                    fails.append("%s: a long name does not fit Delete Game's question whole in the taller "
+                                 "canvas's room: %s" % (device, v))
+            elif not v or not v["meta"] or v["scroll"] or not v["side"] or not v["whole"]:
                 fails.append("%s: a long name does not take Delete Game's question to meta, whole: %s" % (device, v))
             r, rows = lay(device, tmp, (long_name * 4).strip())
             v = rows.get(("en", "game-delete"))
-            if not v or not v["meta"] or not v["scroll"] or not v["side"]:
+            if tall:
+                if not v or v["meta"] or v["scroll"] or not v["side"] or not v["whole"]:
+                    fails.append("%s: the longest name does not fit Delete Game's question whole in the "
+                                 "taller canvas's room: %s" % (device, v))
+            elif not v or not v["meta"] or not v["scroll"] or not v["side"]:
                 fails.append("%s: a name too long even for meta does not scroll: %s" % (device, v))
     for f in fails:
         print("FAIL " + f)

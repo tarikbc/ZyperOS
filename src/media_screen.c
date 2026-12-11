@@ -546,7 +546,7 @@ static void media_watch(media_view *v)
 
 			SDL_RenderCopyF(a->r, t, src.w > 0 ? &src : NULL, &d);
 		}
-		page_hint(a->r, "B", T(S_MEDIA_BACK), 64, DS_FOOT_Y, false, false);   /* as Cover and Video's */
+		page_hint(a->r, "B", T(S_MEDIA_BACK), 64, canvas_foot_y(), false, false);   /* as Cover and Video's */
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);

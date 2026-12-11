@@ -31,7 +31,7 @@
 #define CAP2_Y      (CAP1_Y + CAP_STEP)               /* 462: ...and its source */
 #define SMALL       0.75f              /* a tile without the cursor */
 #define RING        7                  /* the focus fill round the focused tile */
-#define RULE_Y      488
+#define RULE_Y      (488 + canvas_row_y())
 #define VIDEO_GAP   16                                /* the video's rows and heading under the rule */
 #define ROWS_Y      (RULE_Y + VIDEO_GAP)              /* 504 */
 #define VHEAD_Y     (ROWS_Y + DS_LINE_META / 2)       /* 524: the video's heading, a meta line */
@@ -41,15 +41,15 @@
 #define VTILE_H     (VTILE_W * 3 / 4)                 /* 192: a video's 4:3 */
 #define ROWS_X      (VTILE_X + VTILE_W + DS_TILE_GAP) /* 344: the rows a tile's gap right of it */
 #define ROW_PAD     (DS_MENU_PAD / 2)                 /* 28: a row's words in from its fill, as a menu's */
-#define MSG_Y       210                /* where the strip would be: a message */
+#define MSG_Y       (210 + canvas_row_y())   /* where the strip would be: a message */
 #define BIG_GAP     40                                /* Look Closer's picture right of Now's box: room for the arrow */
 #define BIG_X       (X0 + MPG_BOX_W + BIG_GAP)        /* 368 */
 #define BIG_Y       (MPG_TOP + DS_RELATED)            /* 104 */
 #define BIG_W       (X1 - BIG_X)                      /* 592: to the page's right */
 #define BIG_H       488
-#define BIG_CAP1    640
+#define BIG_CAP1    (640 + canvas_row_y())
 #define BIG_CAP2    (BIG_CAP1 + CAP_STEP)             /* 682 */
-#define FOOT_Y      DS_FOOT_Y   /* every screen's keys (720): the big view's two caption lines (640, 682) sit over it, clear */
+#define FOOT_Y      canvas_foot_y()   /* every screen's keys (720): the big view's two caption lines (640, 682) sit over it, clear */
 
 static SDL_Color col(ds_rgb c) { return ui_col(c, 255); }
 

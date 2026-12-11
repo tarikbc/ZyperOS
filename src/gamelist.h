@@ -99,4 +99,7 @@ bool gl_moving(const gl_motion *m, uint32_t now);
  * kept a row from the window's edge where the list allows it */
 int gl_window(int cursor, int count, int top);
 
+/* The rows in sight on this canvas (GL_ROWS on the 4:3 one): L1/R1's page */
+int gl_in_sight(void);
+
 #endif

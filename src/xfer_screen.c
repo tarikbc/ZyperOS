@@ -100,7 +100,10 @@
  * do not fit one line of a heading `room` wide (**label**; the steps' panel
  * in Chinese, with the cable's own name), the PIN moves up beside the
  * address and the name has the second line, so neither slides, as
- * hot_head does; `room` 0 for a heading that has the room. */
+ * hot_head does; `room` 0 for a heading that has the room. The page's
+ * heading beside Zyper (xs_page_head_room) is such a line too: a 1024-unit
+ * canvas with the R36S Plus's longer name ("r36splus-4f2a.local") slid
+ * there in Chinese, whose dot and spaces set wider. */
 void hare_head(char *out, size_t n, int room, const char *name, const char *addr,
                const char *pin)
 {
@@ -115,6 +118,16 @@ void hare_head(char *out, size_t n, int room, const char *name, const char *addr
 		snprintf(out, n, "%s\nPIN %s · %s", addr, pin, name);
 	else
 		snprintf(out, n, "%s · PIN %s\n%s", addr, pin, name);
+}
+
+/* The room of the page's heading, ds_page_head's DS_HEAD_TWO line: from
+ * where it starts, beside Zyper or with him off where the tiles start, to
+ * the page's right edge (page_top's frame) */
+static int xs_page_head_room(void)
+{
+	const ds_page_frame f = ds_page_frame_of(!look_zyper_off());
+
+	return f.x1 - f.head_x;
 }
 
 /* THE WAY IN (DESIGN.md 11.35, 2026-11-12: until someone gives the PIN,
@@ -996,7 +1009,7 @@ void hare_preview(app *a, const char *name, const char *addr, const char *pin,
 	char head[192];
 	int n = xs_page_rows(rows, who, ssh, now, word);
 
-	hare_head(head, sizeof head, 0, name, addr, pin);
+	hare_head(head, sizeof head, xs_page_head_room(), name, addr, pin);
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
 	xs_page_show(a, head, rows, n);
@@ -2341,7 +2354,7 @@ void xfer_screen_way(app *a, int way)
 			if (hare_port() == 80) snprintf(name, sizeof name, "%s", mdns_name());
 			else snprintf(name, sizeof name, "%s:%d", mdns_name(), hare_port());
 		}
-		hare_head(head, sizeof head, 0, name, g_xs.addr, g_xs.pin);
+		hare_head(head, sizeof head, xs_page_head_room(), name, g_xs.addr, g_xs.pin);
 		/* Until someone comes in, the way in, or the steps while one before
 		 * the browser stalls; after, the news, whoever leaves (DESIGN.md
 		 * 11.35). The hotspot's way in is its own screen (hot_show). */

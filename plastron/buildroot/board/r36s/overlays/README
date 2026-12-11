@@ -19,6 +19,21 @@ boot/dArkOS/consoles/:
   panel-4     origin panel4 type1/rk3326-r36s-panel4-type1-linux.dtb  NV3051D
   panel-4v22  origin panel4 type2/rk3326-r36s-panel4-type2-linux.dtb  NV3051D, board V22
 
+and the R36S Plus's (board R36S Plus-V20 2025-03-18), from the same repository
+at commit 24618f78f0dec8ef797e31345da727865a5418ee:
+
+  panel-plus  r36splus/rk3326-r36splus-linux.dtb    ST7703, 720x720
+
+Its init sequence and mode are the same in dArkOSen-R36S's and dArkOSRE-R36's
+trees for the board, and in Zenith's R36S Plus tree
+(https://github.com/zenmode-adri/Zenith, commit
+c8f9cd83d426ecceffcd4033e863d882e74f09a8,
+projects/ROCKNIX/devices/RK3326/linux/dts/rockchip/rk3326-gameconsole-r36splus.dts,
+(GPL-2.0+ OR MIT)). Its size is not the trees' (they all say 153 x 85 mm, a
+16:9 panel's): r36s-panel.py's PANEL_SIZE gives 72 x 72, a 4.0 in square.
+zy_panel=plus also names the handheld on the kernel's line, so ZyperOS lays
+itself out for the Plus's square screen (board/r36s/boot-prelude.cmd).
+
 Two have the same init sequence in a tree under the GPL too: panel 0 in
 ArkOS's kernel, christianhaitian/linux branch rg351,
 arch/arm64/boot/dts/rockchip/rk3326-r35s-linux.dts ((GPL-2.0+ OR MIT)), and

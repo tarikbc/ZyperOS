@@ -120,7 +120,13 @@ Diatom's.
   SDK's AXP2202 charger driver, among the Brick's own changes.
 - **The device tree**, `buildroot/board/brick/dts`: **Allwinner's** A133
   device tree as it came on the Brick, decompiled and cut down to what
-  plastron uses, with Allwinner's names for its parts.
+  plastron uses, with Allwinner's names for its parts. The TrimUI Brick
+  Pro's (`sun50iw10p1-trimui-brickpro.dts`) is the Brick's with the values
+  where **TrimUI's** own Brick Pro tree (its firmware 1.1.1) has others:
+  facts (the panel's timings, pins, the sticks' bus).
+- **The panels' init tables** in `brick_panel.c` (kernel patches 0012 and
+  0053): facts (each panel's commands and waits, and how it is told apart)
+  read from **TrimUI's** U-Boot for the Brick and for the Brick Pro.
 - **U-Boot** at 5e3b01c (GPL-2.0-or-later), https://u-boot.org, with
   plastron's patches for the A133 and the Brick
   (`buildroot/board/brick/u-boot/patches`).
@@ -160,6 +166,13 @@ Diatom's.
   ArkOS's kernel (https://github.com/christianhaitian/linux, branch rg351,
   `rk3326-r35s-linux.dts`, GPL-2.0+ OR MIT) and panel 4v22's in
   https://github.com/sudowaffles/dtb-r36s-v30-20251811 (GPL-2.0).
+  The R36S Plus's, `panel-plus`, from the same repository at commit
+  24618f78f0dec8ef797e31345da727865a5418ee,
+  `boot/dArkOS/consoles/r36splus/rk3326-r36splus-linux.dtb`; its init
+  sequence and mode are also in Zenith's R36S Plus tree
+  (https://github.com/zenmode-adri/Zenith, commit
+  c8f9cd83d426ecceffcd4033e863d882e74f09a8,
+  `rk3326-gameconsole-r36splus.dts`, GPL-2.0+ OR MIT).
   `board/r36s/overlays/README` lists which file each comes from.
 - **The clone boards' device tree**, `rk3326-gameconsole-eeclone.dts`
   (GPL-2.0-or-later or MIT), (c) 2024-present ROCKNIX and (c) 2025 Danil

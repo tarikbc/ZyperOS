@@ -33,11 +33,13 @@
  * two parts. A charger meanwhile: the mark charging, "Charging.", Zyper's
  * hop and pant, the bar out over **fade-out**, and after **hold-short** the
  * start goes on. */
+/* Each power screen is one piece made for the 4:3 block: on a canvas taller
+ * than 768 it goes to the room's middle (canvas_row_y) */
 #define LOWBATT_ZYPER_H   230.0f
-#define LOWBATT_ZYPER_CY  226.0f
-#define LOWBATT_TITLE_TOP 418
-#define LOWBATT_LINE_TOP  508
-#define LOWBATT_BAR_TOP   640
+#define LOWBATT_ZYPER_CY  (226.0f + (float)canvas_row_y())
+#define LOWBATT_TITLE_TOP (418 + canvas_row_y())
+#define LOWBATT_LINE_TOP  (508 + canvas_row_y())
+#define LOWBATT_BAR_TOP   (640 + canvas_row_y())
 #define LOWBATT_BAR_W     420
 #define LOWBATT_MARK_K    1.5f
 #define LOWBATT_MARK_GAP  22
@@ -242,12 +244,12 @@ bool lowbatt_gate(app *a)
  * lock screen's bar (11.14) filling while POWER is held. Lit for
  * **hold-charge-lit** from the last button, then dark. */
 #define CHG_ZYPER_H    211.0f
-#define CHG_ZYPER_CY   198.0f
-#define CHG_TITLE_TOP  390
-#define CHG_LINE1_TOP  506
-#define CHG_LINE2_TOP  580
-#define CHG_HINT_MID   680
-#define CHG_BAR_TOP    720
+#define CHG_ZYPER_CY   (198.0f + (float)canvas_row_y())
+#define CHG_TITLE_TOP  (390 + canvas_row_y())
+#define CHG_LINE1_TOP  (506 + canvas_row_y())
+#define CHG_LINE2_TOP  (580 + canvas_row_y())
+#define CHG_HINT_MID   (680 + canvas_row_y())
+#define CHG_BAR_TOP    (720 + canvas_row_y())
 #define CHG_BAR_W      400
 #define CHG_GLYPH      52
 #define CHG_BREATH_MS  4000u   /* a sleeper's breath, slower than awake */

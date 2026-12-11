@@ -1460,10 +1460,20 @@ static bool fit_meet(const SDL_Rect *a, const SDL_Rect *b, int m, int *px)
 	return true;
 }
 
-static void fit_box(const SDL_Rect *q)
+/* Kept as it shows: a tile drawn under a clip (a grid's row past its
+ * window, src/gamegrid.c) is a box only where it is seen, and holds no
+ * string drawn where it is hidden (the name under the R36S Plus's taller
+ * grid, which a row below the window reached) */
+static void fit_box(SDL_Renderer *r, const SDL_Rect *q)
 {
+	SDL_Rect clip, seen = *q;
+
 	if (fit_away) return;
-	if (fit_n < FIT_RECTS) fit_rect[fit_n++] = *q;
+	if (SDL_RenderIsClipEnabled(r)) {
+		SDL_RenderGetClipRect(r, &clip);
+		if (!SDL_IntersectRect(q, &clip, &seen)) return;
+	}
+	if (fit_n < FIT_RECTS) fit_rect[fit_n++] = seen;
 }
 
 /* The text with its line ends as \n, on one line of the log */
@@ -2904,7 +2914,7 @@ void ui_round_rect(SDL_Renderer *r, const SDL_Rect *q, int radius, SDL_Color col
 
 	if (q->w <= 0 || q->h <= 0) return;
 #ifdef I18N_PSEUDO
-	fit_box(q);
+	fit_box(r, q);
 #endif
 	radius = round_rect_radius(q->w, q->h, radius);
 	/* Corners: Square (DESIGN.md 3.5): every corner under a pill's goes

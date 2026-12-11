@@ -838,9 +838,33 @@ void kb_capital_next(void)
 }
 
 
+/* A field's text into the prompt, the cursor at its end and the keys back on
+ * the letters' lower layer: what the keyboard opens on */
+static void field_load(kb_state *k, const char *text)
+{
+	volatile char *p = k->buf;
+	size_t i;
+
+	for (i = 0; i < sizeof k->buf; i++) p[i] = '\0';
+	snprintf(k->buf, sizeof k->buf, "%s", text ? text : "");
+	k->len = (int)strlen(k->buf);
+	k->cur = k->len;
+	k->layer = 0;
+	k->row = 1;             /* open on the letters, not the digits */
+	k->col = 0;
+}
+
 kb_result kb_prompt(SDL_Renderer *r, in_state *in, const char *title,
                     char *buf, int cap, kb_panel panel, kb_idle idle,
                     void *ctx)
+{
+	kb_field f = { title, buf, cap };
+
+	return kb_prompt_fields(r, in, &f, 1, panel, idle, ctx);
+}
+
+kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields,
+                           int n, kb_panel panel, kb_idle idle, void *ctx)
 {
 	bool first;         /* the name's one-letter Shift, still waiting */
 	kb_state k;
@@ -848,12 +872,13 @@ kb_result kb_prompt(SDL_Renderer *r, in_state *in, const char *title,
 	bool done = false;
 	bool closing = false;
 	bool a_armed = false;   /* A was pressed on delete and is still held there */
+	int at = 0;             /* the field being typed */
+	const char *title = n > 0 ? fields[0].title : "";
+	char *buf = n > 0 ? fields[0].buf : NULL;
+	int cap = n > 0 ? fields[0].cap : 1;
 
 	memset(&k, 0, sizeof k);
-	snprintf(k.buf, sizeof k.buf, "%s", buf ? buf : "");
-	k.len = (int)strlen(k.buf);
-	k.cur = k.len;
-	k.row = 1;              /* open on the letters, not the digits */
+	field_load(&k, buf);
 	/* A name's first letter a capital (kb_capital_next) */
 	first = g_capital_next && k.len == 0;
 	g_capital_next = false;
@@ -967,6 +992,19 @@ kb_result kb_prompt(SDL_Renderer *r, in_state *in, const char *title,
 			done |= act(&k, KB_ACT_DONE, cap, now);
 		}
 
+		/* Done on a field with another after it: its text kept, and the
+		 * next on the same keyboard, under its own title */
+		if (done && at + 1 < n) {
+			snprintf(buf, (size_t)cap, "%s", k.buf);
+			at++;
+			title = fields[at].title;
+			buf = fields[at].buf;
+			cap = fields[at].cap;
+			field_load(&k, buf);
+			k.note[0] = k.hint[0] = '\0';   /* the first field's words */
+			first = false;
+			done = false;
+		}
 		if (done) {
 			result = KB_ACCEPT;
 			closing = true;

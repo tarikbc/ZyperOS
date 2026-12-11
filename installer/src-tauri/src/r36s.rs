@@ -23,8 +23,9 @@ pub const BOOT_TXT: &str = "r36s-boot.txt";
 
 /// The panels the card has an overlay for (plastron's
 /// board/r36s/overlays/README says where each comes from): the only values
-/// zy_panel= is ever given here
-pub const PANELS: [&str; 6] = ["0", "1", "2", "3", "4", "4v22"];
+/// zy_panel= is ever given here. "plus" is the R36S Plus's 720x720 panel,
+/// which also tells the system it runs on a Plus (boot-prelude.cmd)
+pub const PANELS: [&str; 7] = ["0", "1", "2", "3", "4", "4v22", "plus"];
 
 /// The clone boards the card has an overlay for (plastron's
 /// board/r36s/overlays/README, and its scripts/r36s-clone-check.py's
@@ -87,9 +88,12 @@ pub const NOT_SURE: &str = "not-sure";
 /// 28f5427f7ae953ee6e813618705baf569fef0f27, boot/dtb/r36s/<board>/
 /// rk3326-r36s-linux.dtb, rk3326-r36h-linux.dtb for the HL-R36H), its
 /// "r36s" variant in boot/dtb/r36_devices.ini: the genuine boards. Read as
-/// data, nothing copied from them. Left out: R36S-Plus-V20 (a 720x720 panel
-/// no overlay drives) and its other handhelds (HL-R40PRO-MAX, HL-R45H,
-/// HL-R46H, HL-R50H, HL-R50S).
+/// data, nothing copied from them. R36S-Plus-V20 is the R36S Plus, the
+/// R36S's board with a 720x720 panel, whose own overlay (panel-plus, made
+/// from arkos4clone's stock tree for it) also names the handheld on the
+/// kernel's line, so the system lays out its square screen (boot-prelude.cmd).
+/// Left out: its other handhelds (HL-R40PRO-MAX, HL-R45H, HL-R46H, HL-R50H,
+/// HL-R50S).
 ///
 /// The clone boards are its variant "clone" in the same file: the six
 /// printed R36S-V12 2023-08-18, as the genuine V12 is (dArkOS calls them
@@ -101,7 +105,7 @@ pub const NOT_SURE: &str = "not-sure";
 /// "completed" with a tester), with dArkOS; none has run ZyperOS yet. Left
 /// out for now: its G80D-MB, GR36S-MB, R36 MAX and R36S-V20 2025-05-18
 /// clones, and its variant "soysauce".
-pub const BOARDS: [Board; 26] = [
+pub const BOARDS: [Board; 28] = [
     Board { id: NOT_SURE, name: "Not sure", group: "common", panel: None, clone: None, tested: false },
     // R36S-V12 2023-08-18 Panel 4: panel 4, as on Sylver's unit, the board
     // ZyperOS's R36S card was first started on (docs/devices/r36s.md)
@@ -117,6 +121,10 @@ pub const BOARDS: [Board; 26] = [
     board("v22", "R36S-V22", "common", "4v22"),
     // R36S-V30 2025-18-11 2603: panel 4v22
     board("v30", "R36S-V30", "common", "4v22"),
+    // R36S Plus-V20 2025-03-18 (2551): the R36S Plus, its 720x720 ST7703
+    // panel the same in dArkOSen-R36S's, dArkOSRE-R36's and arkos4clone's
+    // trees for it
+    board("plus-v20", "R36S Plus-V20", "common", "plus"),
     // HL-R36H-V20 2024-05-18: panel 4
     board("hl-r36h-v20", "HL-R36H-V20", "other", "4"),
     // HL-R36H-V21 2024-11-18: panel 4v22
@@ -153,6 +161,7 @@ pub const BOARDS: [Board; 26] = [
     board("panel-3", "Panel 3", "panel", "3"),
     board("panel-4", "Panel 4", "panel", "4"),
     board("panel-4v22", "Panel 4v22", "panel", "4v22"),
+    board("panel-plus", "Panel Plus (720x720)", "panel", "plus"),
 ];
 
 /// A board by the page's value for it
@@ -360,6 +369,18 @@ mod tests {
         let at = lines.iter().position(|l| *l == "if test -n \"${zy_clone}\"; then").expect("zy_clone");
         assert_eq!(lines[at + 1], "\tsetenv zy_dtb rk3326-gameconsole-r36s-clone-zyperos.dtb");
         assert_eq!(lines[at + 2], "\tsetenv zy_overlay overlays/clone-${zy_clone}.dtbo");
+        // A card's zy_handheld= is kept; with none, the Plus's panel names
+        // the handheld; a clone board, last, never keeps one; and the tail
+        // makes the kernel's word from it, whichever handheld it is
+        let at = lines.iter().position(|l| *l == "\tif test \"${zy_panel}\" = \"plus\"; then").expect("zy_panel=plus");
+        assert_eq!(lines[at - 1], "if test -z \"${zy_handheld}\"; then");
+        assert_eq!(lines[at + 1], "\t\tsetenv zy_handheld r36splus");
+        let clone = lines.iter().position(|l| *l == "if test -n \"${zy_clone}\"; then").unwrap();
+        assert!(clone > at && lines[clone..].iter().take_while(|l| **l != "fi").any(|l| *l == "\tsetenv zy_handheld"));
+        let tail = include_str!("../../../plastron/buildroot/board/r36s/boot-slots.cmd");
+        let word = "if test -n \"${zy_handheld}\"; then setenv zy_handheld_arg zyperos.handheld=${zy_handheld}; fi";
+        assert!(tail.lines().any(|l| l.trim_end() == word));
+        assert!(tail.lines().any(|l| l.starts_with("setenv bootargs ") && l.contains(" ${zy_handheld_arg}")));
     }
 
     #[test]
@@ -372,6 +393,7 @@ mod tests {
         assert_eq!(panel("v21-2537"), Some("4"));
         assert_eq!(panel("v22"), Some("4v22"));
         assert_eq!(panel("v30"), Some("4v22"));
+        assert_eq!(panel("plus-v20"), Some("plus"));
         assert_eq!(panel("hl-r36h-v20"), Some("4"));
         assert_eq!(panel("hl-r36h-v21"), Some("4v22"));
         assert_eq!(panel("y02"), Some("0"));

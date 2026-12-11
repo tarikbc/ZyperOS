@@ -756,9 +756,16 @@ static bool keyboard_idle(void *ctx)
 
 kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap)
 {
+	kb_field f = { title, buf, cap };
+
+	return keyboard_prompt_fields(a, &f, 1);
+}
+
+kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n)
+{
 	keyboard_transition tr = { .a = a };
-	kb_result result = kb_prompt(a->r, &a->in, title, buf, cap,
-	                              keyboard_panel, keyboard_idle, &tr);
+	kb_result result = kb_prompt_fields(a->r, &a->in, fields, n,
+	                                    keyboard_panel, keyboard_idle, &tr);
 	if (a->in.quit_requested) a->running = false;
 	memset(&a->in, 0, sizeof a->in);
 	return result;

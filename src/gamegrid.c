@@ -34,7 +34,7 @@
  * round 3's spacing (2026-11-15), its rule engine's to take over. */
 #define GG_MARGIN     64
 #define GG_ROOM_TOP   96
-#define GG_FOOT(sh)   ((sh) - (ZYPEROS_SCREEN_H - DS_FOOT_Y))   /* 720 */
+#define GG_FOOT(sh)   ((sh) - (CANVAS_H - DS_FOOT_Y))   /* 720 on a 768-unit canvas */
 #define GG_NAME_BOX   40
 #define GG_RELATED    8
 #define GG_FACTS_BOX  36
@@ -42,10 +42,22 @@
 #define GG_ROOM_FOOT(sh) (GG_BAND_TOP(sh) - DS_GRID_BAND_GAP)                                         /* 568 */
 #define GG_LEAST      6       /* covers a shelf shows at the least */
 
+/* The rows: GG_ROWS in the 768-unit canvas's room, and one more for each of
+ * that room's rows a taller canvas adds under it (the R36S Plus's 256 units:
+ * one), so its cells stay the size they are on 4:3 and the added height is
+ * more covers, not bigger ones */
+static int rows_for(int sh)
+{
+	const int pitch = (GG_ROOM_FOOT(CANVAS_H) - GG_ROOM_TOP + DS_GRID_GAP) / GG_ROWS;
+	int rows = GG_ROWS + (sh > CANVAS_H ? (sh - CANVAS_H) / pitch : 0);
+
+	return rows > GG_ROWS_MAX ? GG_ROWS_MAX : rows;
+}
+
 gg_geom gg_geom_for(int sw, int sh, float shape)
 {
 	return gg_layout(GG_MARGIN, GG_ROOM_TOP, sw - 2 * GG_MARGIN,
-	                 GG_ROOM_FOOT(sh) - GG_ROOM_TOP, shape, DS_GRID_GAP, GG_LEAST);
+	                 GG_ROOM_FOOT(sh) - GG_ROOM_TOP, rows_for(sh), shape, DS_GRID_GAP, GG_LEAST);
 }
 
 /* ---- what is known of a cover ------------------------------------------- */
@@ -204,14 +216,19 @@ int gg_cols(const gg_motion *m)
 	return geom_of(m).cols;
 }
 
-static int window_top(int cursor, int count, int cols, int top)
+int gg_rows(const gg_motion *m)
 {
-	int row = cursor / cols, last = (count + cols - 1) / cols - GG_ROWS;
+	return geom_of(m).rows;
+}
+
+static int window_top(int cursor, int count, int cols, int rows, int top)
+{
+	int row = cursor / cols, last = (count + cols - 1) / cols - rows;
 
 	if (last < 0) last = 0;
-	if (top < 0) top = row - GG_ROWS / 2;
+	if (top < 0) top = row - rows / 2;
 	if (row < top) top = row;
-	if (row > top + GG_ROWS - 1) top = row - GG_ROWS + 1;
+	if (row > top + rows - 1) top = row - rows + 1;
 	if (top > last) top = last;
 	if (top < 0) top = 0;
 	return top;
@@ -220,7 +237,7 @@ static int window_top(int cursor, int count, int cols, int top)
 /* Placed again on the cursor with no motion, the shape left as it is */
 static void place(gg_motion *m, int cursor, int count)
 {
-	int cols = gg_cols(m), top = window_top(cursor, count, cols, -1);
+	int cols = gg_cols(m), top = window_top(cursor, count, cols, gg_rows(m), -1);
 
 	m->set = true;
 	m->cursor = cursor;
@@ -265,7 +282,7 @@ static void follow(gg_motion *m, int cursor, int count, uint32_t now)
 	m->top_from = eased(m->top_from, m->top_to, now - m->moved, DS_MS_MOVE);
 	m->fx_from = eased(m->fx_from, (float)(m->cursor % cols), now - m->ring_moved, DS_MS_QUICK);
 	m->fy_from = eased(m->fy_from, (float)(m->cursor / cols), now - m->ring_moved, DS_MS_QUICK);
-	m->top_to = (float)window_top(cursor, count, cols, (int)lroundf(m->top_to));
+	m->top_to = (float)window_top(cursor, count, cols, gg_rows(m), (int)lroundf(m->top_to));
 	ds_focus_weights_move(&m->fw, m->cursor, now - m->ring_moved);
 	if (abs(cursor / cols - m->cursor / cols) > 1) {
 		int dir = cursor > m->cursor ? 1 : -1;
@@ -284,7 +301,7 @@ static void measure(gg_motion *m, const gg_info *in, void *ctx, uint32_t now)
 	float art[256];
 	int n = 0, cutouts = 0, missing = 0;
 	gg_geom g = geom_of(m);
-	int first = (int)m->top_to * g.cols, last = first + GG_ROWS * g.cols;
+	int first = (int)m->top_to * g.cols, last = first + g.rows * g.cols;
 
 	if (m->settled) return;
 	for (int k = 0; k < in->count && n < 256; k++) {
@@ -862,13 +879,13 @@ static void marks_round(SDL_Renderer *r, const ds_focus_marks *mk, SDL_FRect f, 
 static void rail(SDL_Renderer *r, const gg_geom *g, float top, int count)
 {
 	int rows = (count + g->cols - 1) / g->cols;
-	int h = GG_ROWS * g->ch + (GG_ROWS - 1) * g->gap, x = ZYPEROS_SCREEN_W - DS_RAIL_INSET - DS_BAR;
+	int h = g->rows * g->ch + (g->rows - 1) * g->gap, x = ZYPEROS_SCREEN_W - DS_RAIL_INSET - DS_BAR;
 	int mh, my;
 
-	if (rows <= GG_ROWS) return;
-	mh = h * GG_ROWS / rows;
+	if (rows <= g->rows) return;
+	mh = h * g->rows / rows;
 	if (mh < DS_RAIL_MIN) mh = DS_RAIL_MIN;
-	my = g->y + (int)lroundf((h - mh) * top / (rows - GG_ROWS));
+	my = g->y + (int)lroundf((h - mh) * top / (rows - g->rows));
 	ui_round_rect(r, &(SDL_Rect){ x, g->y, DS_BAR, h }, DS_BAR / 2, ui_col(theme()->track, 255));
 	ui_round_rect(r, &(SDL_Rect){ x, my, DS_BAR, mh }, DS_BAR / 2, ui_col(theme()->accent_ink, 255));
 }
@@ -978,7 +995,7 @@ static void snap(SDL_Renderer *r, const gg_info *in, const gg_geom *g, SDL_FRect
 	const ds_focus_marks mk = ds_focus_marks_of(DS_FOCUS_COVER);
 	const SDL_FRect c = ds_focus_tile(cell, &mk, 1);
 	float gw = (float)(g->cols * g->cw + (g->cols - 1) * g->gap);
-	float gh = (float)(GG_ROWS * g->ch + (GG_ROWS - 1) * g->gap);
+	float gh = (float)(g->rows * g->ch + (g->rows - 1) * g->gap);
 	int sw = in->snap_src.w > 0 ? in->snap_src.w : in->snap_w;
 	int sh = in->snap_src.h > 0 ? in->snap_src.h : in->snap_h;
 	float vw = fminf(2.0f * g->cw + g->gap, gw), vh, k = fminf(in->snap_k, 1);
@@ -1016,7 +1033,7 @@ static void snap(SDL_Renderer *r, const gg_info *in, const gg_geom *g, SDL_FRect
  * first frame of the glide */
 static void named_ahead(SDL_Renderer *r, const gg_geom *g, const gg_info *in, void *ctx, int top)
 {
-	const int rows[2] = { top - 1, top + GG_ROWS };
+	const int rows[2] = { top - 1, top + g->rows };
 
 	for (int k = 0; k < 2; k++) {
 		if (rows[k] < 0) continue;
@@ -1070,7 +1087,7 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 
 	/* The grid, in a window it scrolls through, room round it for
 	 * Highlight's marks and the lift (src/ds/focus.h) */
-	clip = (SDL_Rect){ 0, g.y - 24, ZYPEROS_SCREEN_W, GG_ROWS * g.ch + (GG_ROWS - 1) * g.gap + 48 };
+	clip = (SDL_Rect){ 0, g.y - 24, ZYPEROS_SCREEN_W, g.rows * g.ch + (g.rows - 1) * g.gap + 48 };
 	SDL_RenderSetClipRect(r, &clip);
 	if (in->count > 0) {
 		SDL_FRect f = cell_rect(&g, fx, fy, top);
@@ -1090,7 +1107,7 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 	 * in the focus's glide, each grown with it on its lift; every cover
 	 * with its hairline, and stepped back by what it is out of focus */
 	for (int pass = 0; pass < 2; pass++)
-	for (int i = first < 0 ? 0 : first; i < first + (GG_ROWS + 1) * g.cols && i < in->count; i++) {
+	for (int i = first < 0 ? 0 : first; i < first + (g.rows + 1) * g.cols && i < in->count; i++) {
 		SDL_FRect c = cell_rect(&g, (float)(i % g.cols), (float)(i / g.cols), top), gc;
 		const float wt = ds_focus_weight(&m->fw, i, in->cursor, now - m->ring_moved);
 		int w = 0, h = 0;

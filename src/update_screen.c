@@ -203,7 +203,7 @@ void update_page_draw(app *a, const char *heading, const su_page *p,
 	{
 		const int root = ds_flex_begin(&F, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H,
 		                               &(ds_box){ .dir = DS_COL,
-		                                          .pad = { UP_X, 0, UP_X, ZYPEROS_SCREEN_H - DS_FOOT_Y - UP_KEY_H / 2 } });
+		                                          .pad = { UP_X, 0, UP_X, CANVAS_H - DS_FOOT_Y - UP_KEY_H / 2 } });
 		const int head = ds_flex_add(&F, root, &(ds_box){ .h = UP_HEAD_H });
 		const int top = ds_flex_add(&F, root, &(ds_box){ .h = UP_TOP_H });
 		const int news = ds_flex_add(&F, root, &(ds_box){ .grow = 1 });

@@ -191,10 +191,12 @@ int   mp4t_pack_half(float r_cells);
 
 /* A cell in units: 8 where 8 units are whole pixels on the panel (the
  * Pixel 2's 5, the Brick's 8), else 16 (the Smart Pro's 15): `px_per_unit`
- * the panel's pixels a canvas unit. 0 when neither is whole. */
+ * the panel's pixels a canvas unit. 0 when neither is whole (the R36S
+ * Plus's 0.703125: 64 units are its first whole pixels). */
 int   mp4t_cell(float px_per_unit);
-/* The panel's pixels a canvas unit: its height as the picture is seen
- * (a panel turned a quarter shows its width) over the canvas's 768 */
+/* The panel's pixels a canvas unit, as the panel is seen (a panel turned a
+ * quarter shows its width as its height): the canvas's scale on it
+ * (src/canvasfit.h) */
 float mp4t_px_per_unit(int panel_w, int panel_h, int turn);
 
 #endif

@@ -960,7 +960,7 @@ static uint32_t *dtov_read(const char *path, int *pw, int *ph, int slot[4])
 	if (fread(hdr, 1, 8, f) != 8 || memcmp(hdr, "DTOV", 4)) goto done;
 	sw = hdr[4] | hdr[5] << 8;
 	sh = hdr[6] | hdr[7] << 8;
-	if (sw <= 0 || sh <= 0 || sw > CANVAS_W_MAX || sh > CANVAS_W_MAX) goto done;
+	if (sw <= 0 || sh <= 0 || sw > CANVAS_W_MAX || sh > CANVAS_H_MAX) goto done;
 	if (!(src = malloc((size_t)sw * sh * 4)) || fread(src, 4, (size_t)sw * sh, f) != (size_t)sw * sh) {
 		free(src);
 		src = NULL;

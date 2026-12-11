@@ -137,13 +137,15 @@ cp "$ROOT/res/bgm/"*.mp3 "$P/res/bgm/"
 mkdir -p "$P/res/tour"
 cp "$ROOT/res/tour/"*.png "$P/res/tour/"
 # The Shader and Strength lists' pictures (src/shaderdemo.h), made by
-# tools/shaderdemo.c for each panel: the device's own panel's alone, as its
-# build says it (ZYDEV_SHADERDEMO: the Pixel 2's and the R36S's 640x480,
-# the Smart Pro's 1280x720), the Brick's 1024x768 where it says none.
-DEMO=$(sed -n 's/^ZYDEV_SHADERDEMO = *//p' "$DEVFILE")
-DEMO=${DEMO:-1024x768}
-mkdir -p "$P/res/shaderdemo/$DEMO"
-cp "$ROOT/res/shaderdemo/$DEMO/"*.png "$P/res/shaderdemo/$DEMO/"
+# tools/shaderdemo.c for each panel: the panels of the handhelds the image
+# runs alone, as its build says them (ZYDEV_SHADERDEMO: the Pixel 2's
+# 640x480, the R36S's 640x480 and its R36S Plus's 720x720, the Smart Pro's
+# 1280x720), the Brick's 1024x768 where it says none.
+DEMOS=$(sed -n 's/^ZYDEV_SHADERDEMO = *//p' "$DEVFILE")
+for DEMO in ${DEMOS:-1024x768}; do
+	mkdir -p "$P/res/shaderdemo/$DEMO"
+	cp "$ROOT/res/shaderdemo/$DEMO/"*.png "$P/res/shaderdemo/$DEMO/"
+done
 # Wi-Fi File Transfer's page. The launcher serves these off the card at P_WEB, so a
 # payload without them is a card whose transfer screen starts a server and then
 # answers its own page with a 404, which only shows on a built card - the

@@ -337,15 +337,17 @@ static bool music_plays(void)
 #define STILL_PAD   (3 * STILL_RAD)
 #define STILL_W_MAX (CANVAS_W_MAX / STILL_TEXEL)
 #define STILL_H     (ZYPEROS_SCREEN_H / STILL_TEXEL)
+#define STILL_H_MAX (CANVAS_H_MAX / STILL_TEXEL)
 #define STILL_GW_MAX (STILL_W_MAX + 2 * STILL_PAD)
 #define STILL_GH    (STILL_H + 2 * STILL_PAD)
+#define STILL_GH_MAX (STILL_H_MAX + 2 * STILL_PAD)
 
 static SDL_Texture *still_blur(app *a, SDL_Texture *pic)
 {
 	const int gw = ZYPEROS_SCREEN_W / STILL_TEXEL, gh = STILL_H;
 	const int pw = gw + 2 * STILL_PAD, sw = gw * STILL_SS, sh = gh * STILL_SS;
-	static float g[3][STILL_GW_MAX * STILL_GH];
-	float line[STILL_GW_MAX > STILL_GH ? STILL_GW_MAX : STILL_GH];
+	static float g[3][STILL_GW_MAX * STILL_GH_MAX];
+	float line[STILL_GW_MAX > STILL_GH_MAX ? STILL_GW_MAX : STILL_GH_MAX];
 	Uint8 *px = malloc((size_t)sw * sh * 4);
 	Uint32 *out = malloc((size_t)gw * gh * 4);
 	SDL_Texture *t = NULL, *tex = NULL;

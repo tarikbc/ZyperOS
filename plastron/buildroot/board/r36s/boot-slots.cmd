@@ -53,5 +53,10 @@ if test -n "${zy_audio}"; then setenv zy_audio_arg zyaudio=${zy_audio}; fi
 # the tail had left off.
 setenv zy_reset_arg
 if test -n "${zy_reset}"; then setenv zy_reset_arg zyreset=${zy_reset}; fi
-setenv bootargs "root=${zy_root}${zy_part} ${zy_args} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme} ${zy_charge_arg} ${zy_audio_arg} ${zy_test} ${zy_reset_arg}"
+# zy_handheld (boot-prelude.cmd): zyperos.handheld=ID for a handheld the
+# card names or its panel does (r36splus for zy_panel=plus), so the
+# launcher wears its profile; nothing on an R36S
+setenv zy_handheld_arg
+if test -n "${zy_handheld}"; then setenv zy_handheld_arg zyperos.handheld=${zy_handheld}; fi
+setenv bootargs "root=${zy_root}${zy_part} ${zy_args} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme} ${zy_charge_arg} ${zy_audio_arg} ${zy_test} ${zy_reset_arg} ${zy_handheld_arg}"
 booti ${kernel_addr_r} - ${zy_fdt}

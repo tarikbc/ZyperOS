@@ -723,18 +723,81 @@ static void zyperos_menu_online(void)
 	ck(!strcmp(val(&rows[PM_SLEEP]), "Never"), "0s reads as never");
 
 	/* ONE ROW, DOWNLOADS, where Scraper was (and Box Art before it): the
-	 * runs, Video Snaps and the three accounts behind it (my pick in the
-	 * downloads lab, 2026-11-19: one door; DESIGN.md 11.53). The account
-	 * rows and the Achievements row it replaces are gone. */
+	 * runs, Video Snaps and SteamGridDB's key behind it (my pick in the
+	 * downloads lab, 2026-11-19: one door; DESIGN.md 11.53). The two
+	 * accounts are Connections' rows, each row the account's page (the
+	 * accounts lab, 2026-12-09), and the Achievements row is gone. */
 	printf("the Downloads row and its screen:\n");
 	ck(PM_SCRAPER == PM_RANDOM + 1 && sys_menu_tab_of(PM_SCRAPER) == PT_GAMES,
 	   "Downloads is in Games, under Random Game");
 	{
-		int j;
+		int j, ss = 0, ra = 0;
 
-		for (j = 0; j < n; j++)
-			ck(strcmp(lbl(&rows[j]), "ScreenScraper") && strcmp(lbl(&rows[j]), "SteamGridDB") &&
-			   strcmp(lbl(&rows[j]), "Box Art"), "no ScreenScraper, SteamGridDB or Box Art row in MENU");
+		for (j = 0; j < n; j++) {
+			ck(strcmp(lbl(&rows[j]), "SteamGridDB") && strcmp(lbl(&rows[j]), "Box Art"),
+			   "no SteamGridDB or Box Art row in MENU");
+			ss += !strcmp(lbl(&rows[j]), "ScreenScraper");
+			ra += !strcmp(lbl(&rows[j]), "RetroAchievements");
+		}
+		ck(ss == 1 && ra == 1, "one ScreenScraper row and one RetroAchievements row in MENU");
+	}
+	printf("the two accounts in Connections:\n");
+	ck(sys_menu_tab_of(PM_SS) == PT_CONNECTIONS && sys_menu_tab_of(PM_RA) == PT_CONNECTIONS,
+	   "ScreenScraper and RetroAchievements are in Connections");
+	ck(PM_SS == PM_DEVELOPER + 1 && PM_RA == PM_SS + 1,
+	   "at its bottom, under Developer Mode, ScreenScraper first");
+	ck(!strcmp(lbl(&rows[PM_SS]), "ScreenScraper") && !strcmp(val(&rows[PM_SS]), "Link") && rows[PM_SS].live,
+	   "no account: ScreenScraper reads Link, live");
+	ck(!strcmp(lbl(&rows[PM_RA]), "RetroAchievements") && !strcmp(val(&rows[PM_RA]), "Linked as eric") &&
+	   rows[PM_RA].live, "an account: Linked as and its name");
+	{
+		sys_ui w = u;
+		menu_bufs wb;
+		menu_row wr[MENU_MAX_ROWS];
+		const char *wh;
+
+		/* Each build's values in its own menu_bufs: a second build, for
+		 * another account, leaves the first one's rows as they were */
+		w.ra_name = "tarik";
+		w.ss_in = true;
+		w.ss_name = "tarik";
+		sys_menu_build(&w, wr, &wb, &wh);
+		ck(!strcmp(val(&wr[PM_SS]), "Linked as tarik") && !strcmp(val(&wr[PM_RA]), "Linked as tarik"),
+		   "another build: its own accounts");
+		ck(!strcmp(val(&rows[PM_RA]), "Linked as eric") && !strcmp(val(&rows[PM_SS]), "Link"),
+		   "and the first build's values are still its own (the caller's menu_bufs)");
+		w.ss_again = true;
+		w.ra_in = false;
+		w.ra_name = NULL;
+		w.ra_again = true;
+		sys_menu_build(&w, wr, &wb, &wh);
+		ck(!strcmp(val(&wr[PM_SS]), "Sign in again") && !strcmp(val(&wr[PM_RA]), "Sign in again"),
+		   "a sign-in refused: Sign in again, on both");
+		w.ss_again = w.ra_again = false;
+		w.ss_in = false;
+		w.ss_name = NULL;
+		sys_menu_build(&w, wr, &wb, &wh);
+		ck(!strcmp(val(&wr[PM_RA]), "Sign in"), "RetroAchievements with no account reads Sign in");
+		w.ss_no_key = true;
+		sys_menu_build(&w, wr, &wb, &wh);
+		ck(wr[PM_SS].live && !strcmp(val(&wr[PM_SS]), "Not in this build"),
+		   "a build with no ScreenScraper key says so, live: A says why");
+	}
+	{
+		sys_ui w = u;
+		pm_row ids[PM_ROWS];
+		int m, j, ss = 0, ra = 0;
+
+		/* No radio: the accounts go with the other network rows, unless a
+		 * phone's tethering is the way out, as for what fetches */
+		w.no_wifi = true;
+		m = sys_menu_zyperos_rows(&w, ids);
+		for (j = 0; j < m; j++) ss += ids[j] == PM_SS, ra += ids[j] == PM_RA;
+		ck(!ss && !ra, "no radio and no way out: no account rows");
+		w.online = true;
+		m = sys_menu_zyperos_rows(&w, ids);
+		for (j = 0; j < m; j++) ss += ids[j] == PM_SS, ra += ids[j] == PM_RA;
+		ck(ss == 1 && ra == 1, "no radio, a phone's way out: both account rows");
 	}
 	u.scraper = "142 missing";
 	n = sys_menu_build(&u, rows, &b, &heading);
@@ -1640,11 +1703,13 @@ static void radio_less(void)
 	n = sys_menu_build(&u, rows, &b, &heading);
 	k = sys_menu_zyperos_rows(&u, pm);
 	printf("ZyperOS menu, no radio at all:\n");
-	ck(n == k && n == PM_ROWS - 3, "three rows fewer, and the build agrees with the list");
+	ck(n == k && n == PM_ROWS - 5, "five rows fewer, and the build agrees with the list");
 	ck(!has_label(rows, n, "Wi-Fi") && !has_label(rows, n, "Bluetooth"),
 	   "no Wi-Fi, no Bluetooth");
 	ck(!has_label(rows, n, "Wi-Fi File Transfer") && has_label(rows, n, "Downloads"),
-	   "no Wi-Fi File Transfer; Downloads stays, for its counts, Video Snaps and the accounts");
+	   "no Wi-Fi File Transfer; Downloads stays, for its counts and Video Snaps");
+	ck(!has_label(rows, n, "ScreenScraper") && !has_label(rows, n, "RetroAchievements"),
+	   "no account rows: an account nobody can reach can only fail");
 	ck(!has_label(rows, n, "Achievements"), "and no Achievements row");
 	ck(has_label(rows, n, "Audio Output") && has_label(rows, n, "Play Time") &&
 	   has_label(rows, n, "Controls") && has_label(rows, n, "About ZyperOS") &&
@@ -1686,7 +1751,7 @@ static void radio_less(void)
 	n = sys_menu_build(&u, rows, &b, &heading);
 	k = sys_menu_zyperos_rows(&u, pm);
 	printf("ZyperOS menu, no radio, files over the cable:\n");
-	ck(n == k && n == PM_ROWS - 2, "two rows fewer: the transfer row stays");
+	ck(n == k && n == PM_ROWS - 4, "four rows fewer: the transfer row stays");
 	for (i = 0; i < k && pm[i] != PM_XFER; i++) { }
 	ck(i < k && !strcmp(rows[i].label, "USB File Transfer"),
 	   "as USB File Transfer, where the list says it is");
@@ -1702,6 +1767,8 @@ static void radio_less(void)
 	ck(n == k && n == PM_ROWS - 2, "two rows fewer: Wi-Fi and Bluetooth");
 	ck(has_label(rows, n, "Downloads") && has_label(rows, n, "USB File Transfer"),
 	   "Downloads is there, beside USB File Transfer");
+	ck(has_label(rows, n, "ScreenScraper") && has_label(rows, n, "RetroAchievements"),
+	   "and the two accounts, which the phone's way out can reach");
 	ck(!has_label(rows, n, "Achievements"), "and no Achievements row: its page is behind Downloads");
 	ck(!has_label(rows, n, "Wi-Fi") && !has_label(rows, n, "Wi-Fi File Transfer"),
 	   "and the Wi-Fi rows stay away");

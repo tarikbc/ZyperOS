@@ -28,6 +28,7 @@
 #include "tourdevice.h"
 #include "inmodel.h"   /* the key a button lights */
 #include "ui.h"
+#include "device/r36splus_measures.h"   /* SLAB_R36SPLUS */
 
 /* ---- the model ----------------------------------------------------------- */
 
@@ -1048,8 +1049,8 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 	memset(out, 0, sizeof *out);
 	out->model = m;
 	/* in the column, which a wider canvas widens by its difference */
-	out->cx = TOURDEV_X + (ZYPEROS_SCREEN_W - 1024) / 2;
-	out->cy = TOURDEV_Y;
+	out->cx = TOURDEV_X + canvas_col_x();
+	out->cy = TOURDEV_Y + canvas_row_y();
 	out->scale = p0.s + (p1.s - p0.s) * k;
 	out->deg = deg;
 	/* ...and tilts back to show its top, or level again, in the same turn
@@ -1071,7 +1072,7 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 
 /* ---- the TrimUI Brick and the R36S ----------------------------------------------- */
 
-/* The slab handhelds' art (TD_ART_BRICK, TD_ART_R36S): a body of two
+/* The slab handhelds' art (TD_ART_BRICK, TD_ART_R36S, TD_ART_R36SPLUS, TD_ART_G350): a body of two
  * blocks, the thin part, the whole outline from the front, and behind it a
  * thicker part below a ledge across the back, which carries the shoulders.
  * Each one's measures and marks are its own `slab`, below; its keys are
@@ -1091,7 +1092,10 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
  * ledge (z 9.5), the shoulders tall paddles on it with nothing between them;
  * the glass from the top edge; the speaker's slots between the d-pad and
  * A B X Y; the two sticks, which are no keys of the launcher's and never
- * lit; POWER a pill and the reset hole under it. */
+ * lit; POWER a pill and the reset hole under it.
+ *
+ * The R36S Plus: the R36S's, longer and thinner, the thin part 13.9 deep,
+ * the grip to 20.2, the ledge lower (z -1.5) and the shoulders taller. */
 typedef struct {
 	float w, top, rt, rb, rb_r;        /* the body, its half height, its corners (rb_r 0: same as rb) */
 	float front, thin, back, ledge;    /* depths from the middle; the ledge's z */
@@ -1186,6 +1190,43 @@ static const slab SLAB_R36S = {
 	.key_low = 5.4f, .key_press = 1.2f, .key_out = 3.0f,
 	.panel_w = 60.0f, .panel_h = 28.0f, .panel_z = 41.0f,
 	.rib_z = -6.0f, .rib_gap = 3.0f, .rib_w = 64.0f, .rib_n = 15,
+};
+
+/* The R36S Plus's grille, the R36S's pattern at its own rows and columns
+ * (src/device/r36splus_measures.h) */
+#define R36SP_ROW(i)  (R36SP_GRILLE_Z + (1 - (i)) * R36SP_GRILLE_DZ)
+static const float R36SPLUS_SLOTS[9][3] = {
+	{ -R36SP_GRILLE_DX, R36SP_ROW(0), R36SP_SLOT_LONG },
+	{ 0.0f, R36SP_ROW(0), R36SP_SLOT_SHORT },
+	{ R36SP_GRILLE_DX, R36SP_ROW(0), R36SP_SLOT_LONG },
+	{ -R36SP_GRILLE_DX, R36SP_ROW(1), R36SP_SLOT_SHORT },
+	{ 0.0f, R36SP_ROW(1), R36SP_SLOT_LONG },
+	{ R36SP_GRILLE_DX, R36SP_ROW(1), R36SP_SLOT_SHORT },
+	{ -R36SP_GRILLE_DX, R36SP_ROW(2), R36SP_SLOT_LONG },
+	{ 0.0f, R36SP_ROW(2), R36SP_SLOT_SHORT },
+	{ R36SP_GRILLE_DX, R36SP_ROW(2), R36SP_SLOT_LONG },
+};
+
+/* Its measures, each with where it comes from, and the few guessed, in
+ * src/device/r36splus_measures.h: the grip as deep as the tape's 0.80 in,
+ * the front half of it before the middle */
+static const slab SLAB_R36SPLUS = {
+	.w = R36SP_BODY_W, .top = R36SP_BODY_H / 2.0f, .rt = R36SP_CORNER_TOP, .rb = R36SP_CORNER_BOT,
+	.front = -R36SP_DEPTH / 2.0f, .thin = -R36SP_DEPTH / 2.0f + R36SP_THIN, .back = R36SP_DEPTH / 2.0f,
+	.ledge = R36SP_LEDGE_Z,
+	.glass_w = R36SP_GLASS_W, .glass_h = R36SP_GLASS_H, .glass_x = 0.0f, .glass_z = R36SP_GLASS_Z,
+	.glass_r = 2.0f, .screen_w = R36SP_SCREEN, .screen_h = R36SP_SCREEN,
+	.arm = 3.75f,
+	.slots = R36SPLUS_SLOTS, .n_slots = 9, .slot_h = R36SP_SLOT_H,
+	.mic_z = R36SP_MIC_Z, .mic_r = .45f,
+	.seam_z = R36SP_SEAM_Z,
+	.stick_x = R36SP_STICK_X, .stick_z = R36SP_STICK_Z, .stick_well = R36SP_STICK_WELL,
+	.stick_cap = R36SP_STICK_CAP, .stick_ring = R36SP_STICK_RING,
+	.vol_w = R36SP_SIDE_W, .power_pill = true,
+	.reset_z = R36SP_RESET_Z, .reset_r = R36SP_RESET_R,
+	.key_low = R36SP_KEY_LOW, .key_press = 1.2f, .key_out = R36SP_KEY_OUT,
+	.panel_w = R36SP_PANEL_W, .panel_h = R36SP_PANEL_H, .panel_z = R36SP_PANEL_Z,
+	.rib_z = R36SP_RIB_Z, .rib_gap = R36SP_RIB_GAP, .rib_w = R36SP_RIB_W, .rib_n = R36SP_RIB_N,
 };
 
 /* The G350's six diagonal DMG speaker slots in the curved bottom-right corner */
@@ -2299,9 +2340,10 @@ static void draw_view(SDL_Renderer *r, view *vp)
 
 	if (!v.m) return;
 	v.r = r;
-	if (v.m->art == TD_ART_BRICK || v.m->art == TD_ART_R36S || v.m->art == TD_ART_G350) {
+	if (v.m->art == TD_ART_BRICK || v.m->art == TD_ART_R36S || v.m->art == TD_ART_R36SPLUS || v.m->art == TD_ART_G350) {
 		slab_draw(&v, v.m->art == TD_ART_G350 ? &SLAB_G350 :
-		              v.m->art == TD_ART_R36S ? &SLAB_R36S : &SLAB_BRICK);
+		              v.m->art == TD_ART_R36S ? &SLAB_R36S :
+		              v.m->art == TD_ART_R36SPLUS ? &SLAB_R36SPLUS : &SLAB_BRICK);
 		flush(r);
 		return;
 	}
@@ -2664,10 +2706,12 @@ void td_keep_free(td_keep *k)
 
 static td_keep g_tour_keep;
 
-/* The tutorial's kept texture, in `m`'s box for it */
+/* The tutorial's kept texture, in `m`'s box for it, moved with the column
+ * as the figure is (tourdev_pose: right by canvas_col_x on a wider canvas,
+ * down by canvas_row_y on a taller one) */
 static td_keep *tour_keep(const td_model *m)
 {
-	g_tour_keep.box = (SDL_Rect){ m->keep_tour.l + (ZYPEROS_SCREEN_W - 1024) / 2, m->keep_tour.t,
+	g_tour_keep.box = (SDL_Rect){ m->keep_tour.l + canvas_col_x(), m->keep_tour.t + canvas_row_y(),
 	                              m->keep_tour.w, m->keep_tour.h };
 	return &g_tour_keep;
 }

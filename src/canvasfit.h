@@ -9,37 +9,45 @@
  * same over a port). Plain C and nothing else, so Diatom carries a copy
  * (diatom/port/canvasfit.h) and the checks compile it alone.
  *
- * The canvas is CANVAS_H units high and as wide as the panel's shape makes it
- * (DESIGN.md 2): 1024 on 4:3, 1368 on 16:9, 768 on 1:1. It fills the panel,
- * which shows a unit at the panel's height over the canvas's: 0.625 pixels
- * on the 640x480 panels (the GKD Pixel 2, the R36S), 1 on the Brick's
- * 1024x768, 0.9375 on the Smart Pro's 1280x720 and on a 720x720 one. A
- * program that knows only its surface (Diatom, portkeys) gets the canvas the
- * launcher has from the surface's shape, as the launcher gets it from its
- * profile's: the panels have square pixels. */
+ * The canvas is at least 1024 units wide and at least 768 high, and has
+ * the panel's shape on the 8-unit grid (DESIGN.md 2): 1024 x 768 on 4:3,
+ * 1368 x 768 on 16:9, 1024 x 1024 on 1:1. A panel wider than 4:3 gives the
+ * canvas more width, a narrower one more height; the 4:3 block, 1024 x 768,
+ * fits in every canvas. It fills the panel, which shows a unit at the
+ * panel's height over the canvas's: 0.625 pixels on the 640x480 panels (the
+ * GKD Pixel 2, the R36S), 1 on the Brick's 1024x768, 0.9375 on the Smart
+ * Pro's 1280x720, 0.703 on the R36S Plus's 720x720. A program that knows
+ * only its surface (Diatom, portkeys) gets the canvas the launcher has from
+ * the surface's shape, as the launcher gets it from its profile's: the
+ * panels have square pixels. */
 
+/* The 4:3 block: the least a canvas is each way */
+#define CANVAS_W     1024
 #define CANVAS_H     768
-/* The narrowest and widest a canvas is made: from a 1:1 panel to a 2:1 one */
-#define CANVAS_W_MIN 768
+/* The most it is each way: from a 1:1 panel to a 2:1 one */
 #define CANVAS_W_MAX 1536
+#define CANVAS_H_MAX 1024
 
 typedef struct { int w, h; } canvasfit_size;
 typedef struct { int x, y, w, h; } canvasfit_box;
 
-/* The canvas for a panel of this shape: CANVAS_H high, and CANVAS_H times
- * the shape wide, to the nearest 8 units, inside CANVAS_W_MIN..CANVAS_W_MAX.
- * A shape it cannot read (a zero) is 4:3's. */
+/* The canvas for a panel of this shape: CANVAS_H times the shape wide and
+ * CANVAS_W over the shape high, each to the nearest 8 units, at least the
+ * 4:3 block and at most CANVAS_W_MAX x CANVAS_H_MAX. One of the two is the
+ * block's own: a shape wider than 4:3 is CANVAS_H high, a narrower one
+ * CANVAS_W wide. A shape it cannot read (a zero) is 4:3's. */
 static inline canvasfit_size canvasfit_for(int shape_w, int shape_h)
 {
-	canvasfit_size c = { 1024, CANVAS_H };
-	long w;
+	canvasfit_size c = { CANVAS_W, CANVAS_H };
+	long w, h;
 
 	if (shape_w <= 0 || shape_h <= 0) return c;
-	/* (CANVAS_H * sw / sh) / 8, rounded, times 8 */
+	/* (CANVAS_H * sw / sh) / 8 and (CANVAS_W * sh / sw) / 8, rounded,
+	 * times 8 */
 	w = ((long)CANVAS_H * shape_w * 2 + (long)shape_h * 8) / ((long)shape_h * 16) * 8;
-	if (w < CANVAS_W_MIN) w = CANVAS_W_MIN;
-	if (w > CANVAS_W_MAX) w = CANVAS_W_MAX;
-	c.w = (int)w;
+	h = ((long)CANVAS_W * shape_h * 2 + (long)shape_w * 8) / ((long)shape_w * 16) * 8;
+	c.w = (int)(w < CANVAS_W ? CANVAS_W : w > CANVAS_W_MAX ? CANVAS_W_MAX : w);
+	c.h = (int)(h < CANVAS_H ? CANVAS_H : h > CANVAS_H_MAX ? CANVAS_H_MAX : h);
 	return c;
 }
 

@@ -193,7 +193,7 @@ void slot_draw(app *a, const slot_view *sv, int sel)
 	 * drawn to it. The border is the picture's own edge - a 240x160 GBA frame
 	 * and a 256x224 NES frame are different shapes, and neither should be
 	 * padded out into the same rectangle. */
-	const SDL_Rect area = { (ZYPEROS_SCREEN_W - 700) / 2, 129, 700, 451 };
+	const SDL_Rect area = { (ZYPEROS_SCREEN_W - 700) / 2, 129 + canvas_row_y(), 700, 451 };
 	const int bw = UI_PANEL_BORDER;
 	SDL_Rect img = area, frame;
 	char slotname[64];
@@ -209,12 +209,14 @@ void slot_draw(app *a, const slot_view *sv, int sel)
 	 * the screen as the marker rail's bottom sits from the bottom of it, and
 	 * the heading is centered in the gap above the frame. That fixes every
 	 * number here to one another rather than to taste, so changing the image
-	 * size moves the rest to match instead of drifting into something.
+	 * size moves the rest to match instead of drifting into something. On a
+	 * canvas taller than 768 the whole of it is one piece in the middle
+	 * (canvas_row_y), the mirror kept.
 	 *
 	 * **text-soft**, as every heading is (DESIGN.md 11.3); it was the one
 	 * heading in **text-dim**. */
 	ui_text(a->r, ui_font(UI_F_LABEL), sv->saving ? T(S_SLOTS_SAVE_TO) : T(S_SLOTS_LOAD_FROM),
-	        ZYPEROS_SCREEN_W / 2, ui_line_y(UI_F_LABEL, 39), 0,
+	        ZYPEROS_SCREEN_W / 2, ui_line_y(UI_F_LABEL, 39 + canvas_row_y()), 0,
 	        ui_col(dk->text_soft, 255));
 
 	if ((float)area.w / sv->aspect <= (float)area.h) {

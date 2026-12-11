@@ -32,7 +32,7 @@ diff -Nru a/drivers/video/fbdev/sunxi/disp2/disp/lcd/Kconfig b/drivers/video/fbd
 diff -Nru a/drivers/video/fbdev/sunxi/disp2/disp/lcd/brick_panel.c b/drivers/video/fbdev/sunxi/disp2/disp/lcd/brick_panel.c
 --- a/drivers/video/fbdev/sunxi/disp2/disp/lcd/brick_panel.c
 +++ b/drivers/video/fbdev/sunxi/disp2/disp/lcd/brick_panel.c
-@@ -240,6 +240,19 @@
+@@ -244,6 +244,19 @@
  	END
  };
  
@@ -52,7 +52,7 @@ diff -Nru a/drivers/video/fbdev/sunxi/disp2/disp/lcd/brick_panel.c b/drivers/vid
  static const u8 nv3052_init[] = {
  	1, 0xff, 0x30,
  	1, 0xff, 0x52,
-@@ -381,9 +394,9 @@
+@@ -385,9 +398,9 @@
  	1, 0x36, 0x02,
  	1, 0x53, 0x2c,
  	0, 0x11,
@@ -64,7 +64,7 @@ diff -Nru a/drivers/video/fbdev/sunxi/disp2/disp/lcd/brick_panel.c b/drivers/vid
  	END
  };
  
-@@ -518,7 +531,309 @@
+@@ -522,7 +535,309 @@
  	END
  };
  
@@ -374,7 +374,7 @@ diff -Nru a/drivers/video/fbdev/sunxi/disp2/disp/lcd/brick_panel.c b/drivers/vid
   * The gc9702c's table above came to TrimUI with two waits written another
   * driver's way, a command of 0xfe with the milliseconds as its count (120).
   * Their U-Boot sends those as writes of 0xfe; here they are the waits they
-@@ -539,8 +854,22 @@
+@@ -729,7 +1044,21 @@
  	{ "nv3052", nv3052_init },
  	{ "er68576", er68576_init },
  	{ "gc9702c", gc9702c_init },
@@ -383,7 +383,7 @@ diff -Nru a/drivers/video/fbdev/sunxi/disp2/disp/lcd/brick_panel.c b/drivers/vid
 +	{ "ft8756", ft8756_init },
 +#endif
  };
- 
++
 +/*
 + * A panel that answers with none of the IDs: the Brick's U-Boot sends it the
 + * jd9168's commands, the Smart Pro's the otm1289a's (its "default")
@@ -393,11 +393,10 @@ diff -Nru a/drivers/video/fbdev/sunxi/disp2/disp/lcd/brick_panel.c b/drivers/vid
 +#else
 +#define UNKNOWN_PANEL	0
 +#endif
-+
+ 
  /* What answered the ID read, kept so a second open skips the read. */
  static const struct brick_panel *found;
- /* TrimUI's waits from now on: the panel didn't answer the shorter ones */
-@@ -676,11 +1005,21 @@
+@@ -866,16 +1195,26 @@
  		if (da[0] == 0x30 && db[0] == 0x52 && dc[0] == 0x03)
  			return &brick_panels[3];
  		break;
@@ -409,6 +408,11 @@ diff -Nru a/drivers/video/fbdev/sunxi/disp2/disp/lcd/brick_panel.c b/drivers/vid
  		break;
 +#endif
  	}
+ #ifndef CONFIG_LCD_BRICK_PANEL_SMARTPRO
+ 	/* Then the Brick Pro's gh7003, as its U-Boot checks it last */
+ 	if (da[0] == 0x70 && db[0] == 0x03 && dc[0] == 0x0a)
+ 		return &gh7003_panel;
+ #endif
 +#ifdef CONFIG_LCD_BRICK_PANEL_SMARTPRO
 +	/* Then the Smart Pro's two, in its U-Boot's order */
 +	if (da[0] == 0x18 && db[0] == 0x32 && dc[0] == 0x41)
@@ -419,7 +423,7 @@ diff -Nru a/drivers/video/fbdev/sunxi/disp2/disp/lcd/brick_panel.c b/drivers/vid
  	return NULL;
  }
  
-@@ -703,8 +1042,8 @@
+@@ -898,8 +1237,8 @@
  			pr_info("brick panel: %s%s\n", found->name,
  				slow ? ", with TrimUI's waits" : "");
  		else {

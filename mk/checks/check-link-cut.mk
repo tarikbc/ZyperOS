@@ -3,8 +3,8 @@ CHECKS += check-link-cut
 #| cable out, a bye, no beat; `src/linknet.c`'s `linknet_cut`, SOCK_DESTROY): every Link Cable
 #| handheld's kernel has `INET_DIAG`, `INET_TCP_DIAG` and `INET_DIAG_DESTROY` (the Pixel 2's
 #| `linux.config` and its fragment, the R36S's, `brick_defconfig` and `smartpro_defconfig` as
-#| their patches leave them, and each profile with `link_wifi` or `link_cable` has its row, the Smart
-#| Pro's too); and on Linux a stand-in core blocked in `recv` on a loopback
+#| their patches leave them, and each profile with `link_wifi` or `link_cable` has its image's row, the
+#| Smart Pro's too, the R36S Plus's the R36S's); and on Linux a stand-in core blocked in `recv` on a loopback
 #| connection with no timeout, the host's and then the joiner's, let go by the cut with
 #| ECONNABORTED within half a second (the last link's connection still in TIME_WAIT beside it,
 #| which the Brick's 4.9 would refuse to destroy), that connection alone: one from another address to the

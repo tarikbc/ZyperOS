@@ -24,19 +24,22 @@
 
 #include "design.h"     /* ds_rgb */
 
-/* Rows in sight, and a row: meta's 37 and room either side */
+/* Rows in sight on the 4:3 canvas, and a row: meta's 37 and room either
+ * side. A taller canvas shows a row more for each GL_ROW_H it has past 768
+ * (gl_boxes.rows): more rows, not more room between them. */
 #define GL_ROWS  8
 #define GL_ROW_H 56
 
 typedef struct {
+	int rows;            /* rows in sight: GL_ROWS, more on a taller canvas */
 	SDL_Rect list;       /* the list's column: its text from x, rows from y */
 	SDL_Rect media;      /* the media's box, its foot the rows' */
 	int a_y;             /* A's hint's middle line */
 	int a_gap;           /* the last fact's line to A's */
 } gl_boxes;
 
-/* The boxes for a canvas `screen_w` wide whose shelf heading's line is
- * `sys` (games_frame().sys) */
+/* The boxes for a canvas `screen_w` x `screen_h` whose shelf heading's line
+ * is `sys` (games_frame().sys) */
 gl_boxes gl_boxes_for(SDL_Rect sys, int screen_w, int screen_h);
 
 /* A picture `w` x `h` whole in the media's box at its own shape, its middle

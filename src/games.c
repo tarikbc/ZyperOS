@@ -59,7 +59,11 @@ int games_slots(const games_row *r,uint32_t now,games_slot out[GAMES_WINDOW])
 }
 /* THE SHELF, LAID OUT BY RULES (src/ds/flex.h): one column between the
  * page's margins (64), from the system's line to the keys on every screen's
- * foot. Each part's box: */
+ * foot. On a canvas taller than 768 (a square panel's) the covers and the
+ * name are one piece that moves down by canvas_row_y, to the room's middle;
+ * the system's line keeps under the top bar, where the list and the grid
+ * have it too, so it does not jump when START changes the view, and the keys
+ * keep to the foot. Each part's box: */
 #define SHELF_MARGIN    DS_MARGIN      /* the page's sides (64) */
 #define SHELF_SYS_TOP   132   /* the system's line, its box's top (its middle at 152) */
 #define SHELF_SYS_H     DS_LINE_META   /* that line: meta's (40) */
@@ -74,13 +78,14 @@ shelf_frame games_frame(void)
     int root=ds_flex_begin(&F,ZYPEROS_SCREEN_W,ZYPEROS_SCREEN_H,
                            &(ds_box){.dir=DS_COL,.pad={SHELF_MARGIN,SHELF_SYS_TOP,SHELF_MARGIN,DS_FOOT_INSET}});
     int sys=ds_flex_add(&F,root,&(ds_box){.h=SHELF_SYS_H});
-    int covers=ds_flex_add(&F,root,&(ds_box){.pad={0,SHELF_COVER_GAP,0,0},.h=SHELF_COVER_GAP+GAMES_COVER_H});
+    const int over=SHELF_COVER_GAP+canvas_row_y();   /* the covers' band under the system's line */
+    int covers=ds_flex_add(&F,root,&(ds_box){.pad={0,over,0,0},.h=over+GAMES_COVER_H});
     int title=ds_flex_add(&F,root,&(ds_box){.pad={0,SHELF_TITLE_GAP,0,0},.grow=1});
     int keys=ds_flex_add(&F,root,&(ds_box){.h=DS_HINT_GLYPH});
     ds_flex_solve(&F);
     f.sys=ds_flex_rect(&F,sys);
     f.covers=ds_flex_rect(&F,covers);
-    f.covers.y+=SHELF_COVER_GAP; f.covers.h-=SHELF_COVER_GAP;
+    f.covers.y+=over; f.covers.h-=over;
     f.title=ds_flex_rect(&F,title);
     f.title.y+=SHELF_TITLE_GAP; f.title.h-=SHELF_TITLE_GAP;
     f.keys=ds_flex_rect(&F,keys);

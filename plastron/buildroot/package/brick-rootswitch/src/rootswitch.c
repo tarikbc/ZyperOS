@@ -14,7 +14,8 @@
  * partition for the boot script to see, which then adds rootupdate=1 to the
  * kernel's command line, when slot a boots. This writes it over the root
  * partition first, checks it, and removes both. A write cut short leaves
- * both, to start over at the next boot.
+ * both, to start over at the next boot. The SoC's watchdog runs all the
+ * while, so the write pets it (rootwrite.h).
  */
 #include <dirent.h>
 #include <fcntl.h>
@@ -22,20 +23,23 @@
 #include <string.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <linux/fs.h>
-#include <sys/ioctl.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include "cmdline.h"
+#include "rootwrite.h"
 
 #define ROOT_LABEL "plastron-root"
 #define GAMES_LABEL "zyperos"
 #define BOOT_LABEL "boot"
 #define UPDATE "/games/.dev/root-update.squashfs"
 #define MARKER "/boot/root-update"
-#define CHUNK (1024 * 1024)
+#define WATCHDOG "/dev/watchdog"
+
+/* The watchdog while a root update has it, open until the exec of the
+ * root's init closes it (rootwrite.h); -1 otherwise */
+static int g_watchdog = -1;
 
 static void say(const char *message)
 {
@@ -45,6 +49,17 @@ static void say(const char *message)
 		dprintf(fd, "rootswitch: %s\n", message);
 		close(fd);
 	}
+}
+
+/* The watchdog, opened for a root update to pet: the open keeps it running,
+ * with the 16 s its probe gave it. Without one the update goes on unpetted,
+ * as it did before, and says so */
+static int watchdog_take(void)
+{
+	g_watchdog = open(WATCHDOG, O_WRONLY | O_CLOEXEC);
+	if (g_watchdog < 0)
+		say("root update: no " WATCHDOG " to pet while it writes");
+	return g_watchdog;
 }
 
 /* The partition's device name, from its uevent's PARTNAME (GPT names) */
@@ -77,42 +92,6 @@ static int find_partition(const char *label, char *device, size_t size)
 	}
 	closedir(dir);
 	return found;
-}
-
-static unsigned char file_chunk[CHUNK], card_chunk[CHUNK];
-
-/* Writes the update over the root partition and reads it back from the card.
- * 0 when the root partition now holds it */
-static int write_root(int update, off_t length, const char *device)
-{
-	off_t done;
-	int root = open(device, O_RDWR);
-
-	if (root < 0)
-		return -1;
-	for (done = 0; done < length; done += CHUNK) {
-		size_t n = length - done < CHUNK ? length - done : CHUNK;
-
-		if (pread(update, file_chunk, n, done) != (ssize_t)n ||
-		    pwrite(root, file_chunk, n, done) != (ssize_t)n)
-			goto fail;
-	}
-	/* What's read back has to come from the card, not the page cache */
-	if (fsync(root) != 0 || ioctl(root, BLKFLSBUF, 0) != 0)
-		goto fail;
-	for (done = 0; done < length; done += CHUNK) {
-		size_t n = length - done < CHUNK ? length - done : CHUNK;
-
-		if (pread(update, file_chunk, n, done) != (ssize_t)n ||
-		    pread(root, card_chunk, n, done) != (ssize_t)n ||
-		    memcmp(file_chunk, card_chunk, n) != 0)
-			goto fail;
-	}
-	close(root);
-	return 0;
-fail:
-	close(root);
-	return -1;
 }
 
 /* The new root, if one is waiting: checked as a squashfs that fits the root
@@ -160,7 +139,7 @@ static void root_update(const char *device)
 		if (used > (unsigned long long)info.st_size ||
 		    (unsigned long long)info.st_size > sectors * 512) {
 			say("root update: doesn't fit the root partition, left as it is");
-		} else if (write_root(update, info.st_size, device) != 0) {
+		} else if (write_root(update, info.st_size, device, watchdog_take()) != 0) {
 			say("root update: write failed, trying again next boot");
 			close(update);
 			umount("/games");

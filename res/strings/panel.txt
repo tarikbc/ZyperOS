@@ -133,17 +133,6 @@ de = Wird angemeldet ...
 ja = サインイン中…
 it = Accesso in corso...
 
-[panel.signed_in_as]
-note = The message after a sign-in worked; %s is the account's user name.
-en = Signed in as %s
-zh-Hans = 已登录为 %s
-es = Sesión iniciada como %s
-pt-BR = Você entrou como %s
-fr = Connecté en tant que %s
-de = Angemeldet als %s
-ja = %s としてサインインしました
-it = Accesso eseguito come %s
-
 [panel.sign_in_failed]
 note = The message when a sign-in did not work and the service said nothing more.
 en = Sign-in failed

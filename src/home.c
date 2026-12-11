@@ -598,8 +598,8 @@ static int home_foot_keys(SDL_Renderer *r, home_layout layout, int x)
     const char *next=home_name((home_layout)(((int)layout+1)%HOME_LAYOUTS));
     int sx=x+page_hint_width("MENU",settings,false)+DS_HINTS_GAP;
 
-    page_hint(r,"MENU",settings,x,DS_FOOT_Y,false,false);
-    page_hint(r,"START",next,sx,DS_FOOT_Y,false,false);
+    page_hint(r,"MENU",settings,x,canvas_foot_y(),false,false);
+    page_hint(r,"START",next,sx,canvas_foot_y(),false,false);
     return sx+page_hint_width("START",next,false);
 }
 /* The place ("7 / 9", w wide) in the middle of the foot, or keyhints' gap
@@ -635,6 +635,10 @@ static void restore_state(SDL_Renderer *r,draw_state s)
  * name HOME_GALLERY_NAME under the underline's top. */
 #define HOME_MARGIN        DS_MARGIN                  /* 64 */
 #define HOME_TOP           (DS_HEADER + DS_SECTION)   /* the content under the top bar (96) */
+/* The still, its name and the row (or the gallery) are one piece: on a
+ * canvas taller than 768 it goes to the room's middle (canvas_row_y), the top
+ * bar and the foot keeping to their edges */
+#define HOME_PIECE_TOP     (HOME_TOP + canvas_row_y())
 #define HOME_STILL         448
 #define HOME_STILL_IN      40
 #define HOME_STILL_DOWN    16
@@ -652,14 +656,14 @@ static void restore_state(SDL_Renderer *r,draw_state s)
 /* The cover's still, by the canvas's right edge (src/canvas.h) */
 static inline SDL_FRect home_focus(void)
 {
-	return (SDL_FRect){ ZYPEROS_SCREEN_W - HOME_STILL_IN - HOME_STILL, HOME_TOP + HOME_STILL_DOWN,
+	return (SDL_FRect){ ZYPEROS_SCREEN_W - HOME_STILL_IN - HOME_STILL, HOME_PIECE_TOP + HOME_STILL_DOWN,
 	                    HOME_STILL, HOME_STILL };
 }
 #define FOCUS (home_focus())
 #define HOME_MID_X       (ZYPEROS_SCREEN_W/2)
 #define HOME_STILL_MID_Y ((int)(FOCUS.y+FOCUS.h/2))                       /* 336 */
 #define HOME_ROW_Y       ((int)(FOCUS.y+FOCUS.h)+HOME_ROW_UNDER)          /* 600 */
-#define HOME_GALLERY_Y   (HOME_TOP+HOME_GALLERY_DOWN+HOME_GALLERY_STILL/2) /* 312 */
+#define HOME_GALLERY_Y   (HOME_PIECE_TOP+HOME_GALLERY_DOWN+HOME_GALLERY_STILL/2) /* 312 */
 
 /* The row's sprites as home_draw draws them, in its order: the others, then
  * the cursor's over them */
@@ -884,8 +888,8 @@ uint32_t home_draw_focus(home *h,SDL_Renderer *r,const home_item *items,int coun
  * ones. The band, the shelf grid's: the system's whole name, its count, A. */
 #define HG_MARGIN   HOME_MARGIN
 #define HG_TOP      HOME_TOP
-#define HG_FOOT     568      /* the room's foot: the band's top less DS_GRID_BAND_GAP */
-#define HG_BAND_TOP 592
+#define HG_FOOT     (568 + canvas_more_h())   /* the room's foot: the band's top less DS_GRID_BAND_GAP */
+#define HG_BAND_TOP (592 + canvas_more_h())   /* the band keeps to the foot; the grid takes the room */
 #define HG_TILE_PAD 8        /* the focus's tile round its cell and its underline */
 
 gh_geom home_grid_geom(int count)
@@ -1229,10 +1233,10 @@ static uint32_t home_grid_draw(home *h, SDL_Renderer *r, const home_item *items,
 
         snprintf(index, sizeof index, "%d / %d", cursor + 1, count);
         ui_text_tabular(r, chrome, index, home_foot_mid(end, ui_text_tabular_width(chrome, index)),
-                        ui_cap_y(chrome, DS_FOOT_Y), 0, UI_TEXT_DIM);
+                        ui_cap_y(chrome, canvas_foot_y()), 0, UI_TEXT_DIM);
         if (h->mp4)
             page_hint(r, "SELECT", "MP4", ZYPEROS_SCREEN_W - HG_MARGIN - page_hint_width("SELECT", "MP4", false),
-                      DS_FOOT_Y, false, false);
+                      canvas_foot_y(), false, false);
     }
     return *wait;
 }
@@ -1306,9 +1310,9 @@ uint32_t home_draw(home *h,SDL_Renderer *r,home_layout layout,
     char index[32]; snprintf(index,sizeof index,"%d / %d",cursor+1,count);
     int keys_end=home_foot_keys(r,layout,HOME_MARGIN);
     ui_text(r,page_font(PAGE_CHROME),index,home_foot_mid(keys_end,ui_text_width(page_font(PAGE_CHROME),index)),
-            ui_cap_y(page_font(PAGE_CHROME),DS_FOOT_Y),0,UI_TEXT_DIM);   /* on the hints' line */
+            ui_cap_y(page_font(PAGE_CHROME),canvas_foot_y()),0,UI_TEXT_DIM);   /* on the hints' line */
     /* SELECT only when MP4 has something to play (home.mp4) */
-    if(!gallery && h->mp4) page_hint(r,"SELECT","MP4",HOME_SELECT_X,DS_FOOT_Y,false,false);
+    if(!gallery && h->mp4) page_hint(r,"SELECT","MP4",HOME_SELECT_X,canvas_foot_y(),false,false);
     /* The gallery's A hint starts at 768 and keeps there while it ends by 1000;
      * a longer label (the pseudo-locale's) slides left to end there instead of
      * running off the screen */
@@ -1318,7 +1322,7 @@ uint32_t home_draw(home *h,SDL_Renderer *r,home_layout layout,
         int total=ui_button_width("A",40)+12+ui_text_width(page_font(PAGE_ACTION),open);
         if(open_x+total>ZYPEROS_SCREEN_W-DS_INSET) open_x=ZYPEROS_SCREEN_W-DS_INSET-total;
     }
-    page_hint(r,"A",open,open_x,gallery?DS_FOOT_Y:HOME_STILL_MID_Y+HOME_A_DOWN,true,false);
+    page_hint(r,"A",open,open_x,gallery?canvas_foot_y():HOME_STILL_MID_Y+HOME_A_DOWN,true,false);
     if(animate && row_moving(&h->motion,now)) wait=0;
     if(!animate) wait=UINT32_MAX;
     restore_state(r,saved);

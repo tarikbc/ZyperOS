@@ -68,11 +68,11 @@ static int g_load_out_mid;
 
 #define LOAD_COVER_AREA (368 * 512)  /* the cover's area, any shape (equal area) */
 #define LOAD_COVER_CX   (272 + canvas_col_x())   /* ...centered here (the 4:3 column's) */
-#define LOAD_COVER_CY   376
+#define LOAD_COVER_CY   (376 + canvas_row_y())   /* the 4:3 block's, in the room's middle */
 #define LOAD_MARGIN     40           /* the cover from the screen's edges and the column */
 #define LOAD_COL_X      (536 + canvas_col_x())   /* the column of words, left aligned */
 #define LOAD_COL_W      456
-#define LOAD_MID        312          /* the block of words is centered on this */
+#define LOAD_MID        (312 + canvas_row_y())   /* the block of words is centered on this */
 #define LOAD_BAND_W     48           /* the system's band, DS_BAR high */
 #define LOAD_GAP_BAND   20           /* the band to the system's capitals */
 #define LOAD_GAP_SYS    28           /* the system's capitals to the name's */
@@ -100,7 +100,7 @@ static int g_load_out_mid;
  * each one, and not fill it with the ground, which would show as a box on the
  * backdrop: that is plastron's, and comes with loading.txt's new corner. */
 #define LOAD_ZYPER_X    (504 + canvas_col_x())
-#define LOAD_ZYPER_Y    528
+#define LOAD_ZYPER_Y    (528 + canvas_row_y())
 #define LOAD_ZYPER_W    192
 #define LOAD_ZYPER_H    186
 
@@ -130,16 +130,18 @@ static int g_load_out_mid;
 #define BACK_W     (ZYPEROS_SCREEN_W / BACK_TEXEL)   /* 64 x 48 over a 4:3 screen */
 #define BACK_W_MAX (CANVAS_W_MAX / BACK_TEXEL)       /* the widest canvas's */
 #define BACK_H     (ZYPEROS_SCREEN_H / BACK_TEXEL)
+#define BACK_H_MAX (CANVAS_H_MAX / BACK_TEXEL)       /* the tallest canvas's */
 #define BACK_RAD   2
 #define BACK_PAD   (3 * BACK_RAD)
 #define BACK_GW    (BACK_W + 2 * BACK_PAD)
 #define BACK_GW_MAX (BACK_W_MAX + 2 * BACK_PAD)
 #define BACK_GH    (BACK_H + 2 * BACK_PAD)
+#define BACK_GH_MAX (BACK_H_MAX + 2 * BACK_PAD)
 #define BACK_SS    4
 #define BACK_FILL  1.25f                             /* the lab's scale over a cover's fill */
 
 typedef struct {
-	float c[3][BACK_GW_MAX * BACK_GH];   /* red, green, blue, 0-255, BACK_GW apart */
+	float c[3][BACK_GW_MAX * BACK_GH_MAX];   /* red, green, blue, 0-255, BACK_GW apart */
 } back_grid;
 
 /* The cover, `tw` x `th`, as the backdrop's blurred grid; NULL when it cannot
@@ -149,7 +151,7 @@ static back_grid *back_read(app *a, SDL_Texture *cover, int tw, int th)
 	const int sw = BACK_GW * BACK_SS, sh = BACK_GH * BACK_SS;
 	const ds_rgb g0 = theme()->ground;
 	const float ar = (float)tw / (float)th, k = (float)BACK_SS / BACK_TEXEL;
-	float fw = (float)ZYPEROS_SCREEN_W, fh, line[BACK_GW_MAX > BACK_GH ? BACK_GW_MAX : BACK_GH];
+	float fw = (float)ZYPEROS_SCREEN_W, fh, line[BACK_GW_MAX > BACK_GH_MAX ? BACK_GW_MAX : BACK_GH_MAX];
 	back_grid *g = malloc(sizeof *g);
 	Uint8 *px = malloc((size_t)sw * sh * 4);
 	SDL_Texture *t = NULL;
@@ -216,7 +218,7 @@ static void back_draw(app *a, const back_grid *g, SDL_Texture *tex, float floor)
 {
 	const ds_rgb g0 = theme()->ground;
 	const float gc[3] = { g0.r, g0.g, g0.b };
-	Uint32 px[BACK_W_MAX * BACK_H];
+	Uint32 px[BACK_W_MAX * BACK_H_MAX];
 	int x, y, c;
 
 	if (!g || !tex) {
@@ -423,7 +425,7 @@ static void load_layout_make(load_layout *L, const system_cfg *s, const char *ti
 		TTF_Font *f = load_out_font();
 		const int cap = ui_cap_height(f), clear = LOAD_ZYPER_Y + LOAD_ZYPER_H;
 
-		L->out_mid = DS_FOOT_Y;
+		L->out_mid = canvas_foot_y();
 		if (L->out_mid - cap / 2 < clear) L->out_mid = clear + (cap + 1) / 2;
 		L->out = (SDL_Rect){ L->cover.x, ui_cap_y(f, L->out_mid),
 		                     LOAD_COL_X + LOAD_COL_W - L->cover.x, TTF_FontHeight(f) };

@@ -9,7 +9,11 @@
 #include <SDL.h>
 #include <stdbool.h>
 
-#define GG_ROWS 2
+/* The rows a grid's window shows: two on a 768-unit canvas, the least, and
+ * one more for each 4:3 row's height a taller canvas adds (the R36S Plus's
+ * 1024 holds three, src/gamegrid.c's gg_geom_for); at most GG_ROWS_MAX */
+#define GG_ROWS     2
+#define GG_ROWS_MAX 4
 
 /* ---- the rule, pure (tools/gamegrid-check.c) ---------------------------- */
 
@@ -33,12 +37,12 @@
 float gg_shape(const float *art, int n, int cutouts);
 
 /* Where the cells go, in the room (`left`, `top`, `w`, `h`), for a shelf of
- * `shape`: two rows, the cells as wide as the room less the gaps allows and
- * no taller than two rows allow; the fewest columns that show at least
- * `least` covers with cells within GG_NEAR of the shape. The grid in the
- * middle of its room. */
+ * `shape`: `rows` rows (GG_ROWS to GG_ROWS_MAX), the cells as wide as the
+ * room less the gaps allows and no taller than the rows allow; the fewest
+ * columns that show at least `least` covers with cells within GG_NEAR of the
+ * shape. The grid in the middle of its room. */
 typedef struct { int x, y, cols, rows, cw, ch, gap; } gg_geom;
-gg_geom gg_layout(int left, int top, int w, int h, float shape, int gap, int least);
+gg_geom gg_layout(int left, int top, int w, int h, int rows, float shape, int gap, int least);
 
 /* L1 (dir < 0) and R1 (dir > 0) on a list or a grid of `n`, every list
  * page's one rule (DESIGN.md 11.3): a screenful (`page`) on, the same
@@ -50,20 +54,20 @@ gg_geom gg_layout(int left, int top, int w, int h, float shape, int gap, int lea
  * grid, the home's Grid and a menu list that pages. Pure. */
 int gg_page(int cursor, int n, int page, int dir, bool fresh);
 
-/* The rows whose covers the grid keeps decoded: its window (GG_ROWS rows
- * from `top`) and GG_AHEAD rows either side, counted round the ends, since
- * Left from the first cover, Right from the last and L1/R1 at the ends come
- * round; at an end, one row more round it, which the glide into the other
- * end's page shows a sliver of. So whatever one press brings into sight - a
- * row, a page, the other end - is in hand before it slides in. Pure. */
-#define GG_AHEAD GG_ROWS
-bool gg_row_kept(int row, int top, int nrows);
+/* The rows whose covers the grid keeps decoded: its window (`win` rows
+ * from `top`) and as many rows either side, a page, counted round the ends,
+ * since Left from the first cover, Right from the last and L1/R1 at the ends
+ * come round; at an end, one row more round it, which the glide into the
+ * other end's page shows a sliver of. So whatever one press brings into
+ * sight - a row, a page, the other end - is in hand before it slides in.
+ * Pure. */
+bool gg_row_kept(int row, int top, int win, int nrows);
 
-/* The rows outside the window to ask for ahead, at most `max`, the nearest
- * kept when there are more: farthest first, since the loader decodes the
- * newest ask first, and the row under the window asked last of its
- * distance. How many. Pure. */
-int gg_rows_ahead(int top, int nrows, int *rows, int max);
+/* The rows outside the window to ask for ahead, at most `max` (they are
+ * never more than 2 * (GG_ROWS_MAX + 1)), the nearest kept when there are
+ * more: farthest first, since the loader decodes the newest ask first, and
+ * the row under the window asked last of its distance. How many. Pure. */
+int gg_rows_ahead(int top, int win, int nrows, int *rows, int max);
 
 /* The key gg_note and gg_art_of take: a file name's hash */
 unsigned gg_key(const char *file);
@@ -86,7 +90,7 @@ bool gg_cutout(const SDL_Surface *s);
 #define GH_CELL_MIN   128   /* the full grid's cell at the least: as many across as fit */
 #define GH_CELL_SIDE  25    /* a step's cell: its still and 12 either side (129 for 104) */
 #define GH_NAME_GAP   8     /* the still to its name (related) */
-#define GH_WIN_FULL   3     /* the full grid's rows in sight; it scrolls past them */
+#define GH_WIN_FULL   3     /* the full grid's rows in sight at the least (the 4:3 canvas's); it scrolls past them */
 
 /* The name's type under a still: chrome (24, in a 28 box, today's), support
  * (28, DS_LINE_SUPPORT 36) from a 176 still, meta (37, DS_LINE_META 40) from
@@ -110,7 +114,8 @@ typedef struct {
  * of 256 in one row, 176 in two, 128 in two, 104 in two; as many across as
  * cells of the still and GH_CELL_SIDE fit, the columns as few as the rows
  * allow (5 is 3 + 2, 7 is 4 + 3). More than that: today's grid, cells of at
- * least GH_CELL_MIN filling the width, GH_WIN_FULL rows in sight. On the
+ * least GH_CELL_MIN filling the width, as many rows in sight as the room
+ * holds and GH_WIN_FULL at the least (four on a 1024 x 1024 canvas). On the
  * 1024-wide canvas: 1 to 3 at 256, 4 to 8 at 176, 9 and 10 at 128, 11 and 12
  * at 104 in two rows, 13 and more today's. The grid in the middle of its room
  * (the full grid's window of three rows). Pure. */

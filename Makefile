@@ -47,11 +47,14 @@ src/i18n_tables.c: $(wildcard res/strings/*.txt) tools/i18n.py
 # table, which each such PR added a line to the end of, conflicted every
 # time (2026-11-20: #421 twice, #422 and #428 once).
 CHECKS :=
-# The handhelds in the tree, in their order (config/handhelds): every list
-# here that names each handheld is made from it (DEVICE_PROFILES,
-# DEVICE_BUILDS, check-device-compile's loops), and check-devicegen holds the
-# rest to it (tools/handhelds.py check)
-DEVICE_IDS := $(shell sed -e 's/\#.*//' config/handhelds)
+# The handhelds in the tree with an image of their own, in their order
+# (config/handhelds): every list here that names each handheld is made from
+# it (DEVICE_PROFILES, DEVICE_BUILDS, check-device-compile's loops), and
+# check-devicegen holds the rest to it (tools/handhelds.py check)
+DEVICE_IDS := $(shell awk '{ sub(/\#.*/, "") } NF == 1 { print $$1 }' config/handhelds)
+# The handhelds another's image carries (a line "id image" there): a profile
+# of their own, the image's build
+DEVICE_CARRIED := $(shell awk '{ sub(/\#.*/, "") } NF == 2 { print $$1 }' config/handhelds)
 include $(sort $(wildcard mk/checks/*.mk))
 
 # All of them at once, as many at a time as there are cores (CHECK_JOBS=1 for
@@ -1742,6 +1745,14 @@ check-lstick:
 check-lstick-tab: native
 	@python3 tools/lstick-tab-check.py
 
+# A kind of download that needs an account (Videos, Names and Details,
+# Achievements) sends the player to MENU > Connections, the cursor on the
+# account's row (DESIGN.md 11.53): from MENU's Downloads, a console's and the
+# Achievements page, in desk mode's dummy window; B closes onto the shelf;
+# the row's sign-in is one keyboard, the user name then the password
+check-accounts-redirect: native
+	@python3 tools/accounts-redirect-check.py
+
 # The GKD Pixel 2's battery level at a start (plastron's kernel patch
 # 9-px2-rk817-start-soc.patch): the voltage at rest, with the current's drop
 # taken out, and where a start's level comes from, as plastron's own `make
@@ -2022,10 +2033,11 @@ strings:
 
 # The device profiles' data (src/device/profile.h), for checks that pose a
 # device; src/profile.c is linked only where one is chosen (check-devices).
-# Each handheld's in config/handhelds (DEVICE_IDS), the host's, then the
-# models and core options the handhelds have
-DEVICE_PROFILES := $(foreach d,$(DEVICE_IDS),src/device/$(d)_profile.c) src/device/desktop_profile.c \
-                   src/device/td_model.c $(wildcard $(foreach d,$(DEVICE_IDS),src/device/$(d)_model.c)) \
+# Each handheld's in config/handhelds (DEVICE_IDS and DEVICE_CARRIED), the
+# host's, then the models (a carried handheld's too) and core options the
+# handhelds have
+DEVICE_PROFILES := $(foreach d,$(DEVICE_IDS) $(DEVICE_CARRIED),src/device/$(d)_profile.c) src/device/desktop_profile.c \
+                   src/device/td_model.c $(wildcard $(foreach d,$(DEVICE_IDS) $(DEVICE_CARRIED),src/device/$(d)_model.c)) \
                    $(wildcard $(foreach d,$(DEVICE_IDS),src/device/$(d)_coreopts.c))
 # Each device's build and card (src/device/build.h): the generator and the
 # checks link them; the launcher never does
@@ -2068,7 +2080,8 @@ check-border-lists:
 	else echo "check-border-lists: skipped, no SDL2"; fi
 
 # How the Brick's initramfs (plastron's brick-rootswitch) reads the kernel's
-# line: the slot's root the boot script names, and a developer's root update
+# line: the slot's root the boot script names, and a developer's root update;
+# and that update's write, the watchdog petted all the way (src/rootwrite.h)
 check-rootswitch:
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -O1 -g -Iplastron/buildroot/package/brick-rootswitch/src \
@@ -2558,9 +2571,12 @@ check-device-compile:
 		echo "  launcher: src/device/$$b.c, its hardware report and its sticks' reader, for $$d"; \
 		$(CC) $$F -Isrc $$S -DZYPEROS_DEVICE_ID=\"$$d\" src/device/$$b.c $$(ls src/device/$${b}_hw.c 2>/dev/null) \
 			$${k:+src/device/$${k}_sticks.c}; \
-		echo "  launcher: src/profile.c with src/device/$${d}_profile.c and its model"; \
-		$(CC) $$F -Isrc -DZYPEROS_PROFILE=device_profile_$$d src/profile.c src/device/$${d}_profile.c \
-			src/device/td_model.c $$(ls src/device/$${d}_model.c 2>/dev/null); \
+		c=$$(python3 tools/handhelds.py carried $$d); \
+		echo "  launcher: src/profile.c with src/device/$${d}_profile.c and its model$${c:+, and the profiles it carries ($$c)}"; \
+		$(CC) $$F -Isrc -DZYPEROS_PROFILE=device_profile_$$d -DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$$d \
+			src/profile.c src/device/$${d}_profile.c \
+			src/device/td_model.c $$(ls src/device/$${d}_model.c 2>/dev/null) \
+			$$(for x in $$c; do echo src/device/$${x}_profile.c; ls src/device/$${x}_model.c 2>/dev/null; done); \
 	done; \
 	D="-Idiatom/include -Idiatom/src -Idiatom/vendor/rcheevos/include -Idiatom/vendor/lz4"; \
 	echo "  diatom: port/brick.c"; \
@@ -2596,17 +2612,19 @@ check-device-compile:
 		echo "    for $$d"; \
 		$(CC) -std=gnu11 -D_GNU_SOURCE -fsyntax-only -Werror=implicit-function-declaration -Werror=implicit-int \
 			-DZYPEROS_VERSION='"0.0"' -DZYPEROS_PROFILE=device_profile_$$d -DZYPEROS_DEVICE_ID=\"$$d\" \
+			-DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$$d \
 			-Ibuild-native/device-compile -Isrc $$S $$(ls src/*.c src/ds/*.c | grep -v '^src/i18n_tables.c$$'); \
 	done; \
 	echo "ok: every device file compiles"
 
 # The handhelds' models (src/device/td_model.h): every key once, the GKD
 # Pixel 2's places, views and kept boxes as the drawing had them, and the
-# TrimUI Brick's and the R36S's as measured, their shoulders on the back ledge. No SDL.
+# TrimUI Brick's, the R36S's and the R36S Plus's as measured, their shoulders on
+# the back ledge. No SDL.
 check-model: build-native/model-check
 	@./build-native/model-check
 
-DEVICE_MODELS := $(wildcard $(foreach d,$(DEVICE_IDS),src/device/$(d)_model.c))
+DEVICE_MODELS := $(wildcard $(foreach d,$(DEVICE_IDS) $(DEVICE_CARRIED),src/device/$(d)_model.c))
 build-native/model-check: tools/model-check.c src/device/td_model.h src/device/td_model.c \
                           $(DEVICE_MODELS) src/tdkey.h FORCE
 	@mkdir -p build-native

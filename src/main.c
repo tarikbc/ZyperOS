@@ -2763,7 +2763,7 @@ void evict_far(sysview *v, int keep)
  * of the rows ahead; they are asked for again once the grid is drawn. */
 void evict_grid(sysview *v, int cols, bool in_sight)
 {
-	int nrows, top, drawn;
+	int nrows, top, drawn, win = gg_rows(&v->gm);
 
 	if (cols <= 0 || !v->tex) return;
 	nrows = (v->list.count + cols - 1) / cols;
@@ -2771,8 +2771,8 @@ void evict_grid(sysview *v, int cols, bool in_sight)
 	drawn = (int)floorf(v->gm.top_drawn);
 	for (int i = 0; i < v->list.count; i++) {
 		int row = i / cols;
-		bool keep = in_sight ? row >= top && row < top + GG_ROWS
-		                     : gg_row_kept(row, top, nrows) || (row >= drawn && row <= drawn + GG_ROWS);
+		bool keep = in_sight ? row >= top && row < top + win
+		                     : gg_row_kept(row, top, win, nrows) || (row >= drawn && row <= drawn + win);
 
 		if (!v->tex[i] || keep)
 			continue;
@@ -7051,6 +7051,10 @@ int main(int argc, char *argv[])
 	 * makes a report of (src/crashrec.h), in every one of this binary's
 	 * modes */
 	crashrec_install(CRASHREC_PATH, ZYPEROS_VERSION);
+	/* The handheld the boot names, where the image carries more than one
+	 * (the R36S's carries the R36S Plus: src/profile.c), first: the canvas
+	 * is its screen's, and every mode below lays out on it */
+	plat_profile_boot();
 	/* The canvas of the handheld built for (src/canvas.h); --device below
 	 * makes it another's on the host */
 	canvas_init(plat_profile());

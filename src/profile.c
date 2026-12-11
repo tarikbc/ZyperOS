@@ -3,7 +3,10 @@
  * its own: mk/cross.mk the device it builds for (ZYPEROS_PROFILE is
  * device_profile_pixel2 or device_profile_brick), mk/native.mk the host's
  * desktop, with every profile linked (ZYPEROS_PROFILES_ALL) so --device can
- * wear any of them. Plain C, no SDL: the checks link it as it is. */
+ * wear any of them. A device build also links the profiles of the handhelds
+ * its image carries (ZYPEROS_IMAGE_CARRIES: the R36S's the R36S Plus's), and
+ * the boot's line names which one this is (plat_profile_boot). Plain C, no
+ * SDL: the checks link it as it is. */
 #include "device/profile.h"
 #include "inmodel.h"
 
@@ -25,6 +28,9 @@ static const device_profile *const linked[] = {
 	ZY_HANDHELDS(ZY_LINKED) &device_profile_desktop,
 #else
 	&ZYPEROS_PROFILE,
+#ifdef ZYPEROS_IMAGE_CARRIES
+	ZYPEROS_IMAGE_CARRIES(ZY_LINKED)
+#endif
 #endif
 };
 
@@ -42,6 +48,54 @@ bool plat_profile_select(const char *id)
 			return true;
 		}
 	return false;
+}
+
+/* The handheld the boot named: "zyperos.handheld=ID", a word of the kernel's
+ * line. One image runs more than one handheld where the boards differ by the
+ * panel alone (the R36S and the R36S Plus), and the board's boot settings
+ * know which (board/r36s/boot-prelude.cmd: zy_panel=plus names r36splus), so
+ * the launcher wears that profile before anything is laid out (src/main.c,
+ * before canvas_init). Not a guess from the screen's size: a panel the boot
+ * drives at another mode, or a new board with the same panel, would pass for
+ * another handheld. No word, or a word for no linked profile: the build's own
+ * stays (and the line says which, in the log). */
+bool plat_profile_from_cmdline(const char *line)
+{
+	static const char key[] = "zyperos.handheld=";
+	const char *at;
+	char id[32];
+	size_t n;
+
+	if (!line) return false;
+	/* A word of its own: at the start or after a space, so a word that ends
+	 * in it (xzyperos.handheld=) is not it */
+	for (at = strstr(line, key); at; at = strstr(at + 1, key))
+		if (at == line || at[-1] == ' ' || at[-1] == '\t') break;
+	if (!at) return false;
+	at += sizeof key - 1;
+	n = strcspn(at, " \t\r\n");
+	if (!n || n >= sizeof id) return false;
+	memcpy(id, at, n);
+	id[n] = 0;
+	if (plat_profile_select(id)) {
+		fprintf(stderr, "profile: %s, as the boot names it\n", id);
+		return true;
+	}
+	fprintf(stderr, "profile: the boot names \"%s\", which this build has no profile for; %s\n", id, active->id);
+	return false;
+}
+
+bool plat_profile_boot(void)
+{
+	const char *path = getenv("ZYPEROS_CMDLINE_FILE");
+	char line[4096];
+	FILE *f = fopen(path ? path : "/proc/cmdline", "r");
+	bool worn = false;
+
+	if (!f) return false;
+	if (fgets(line, sizeof line, f)) worn = plat_profile_from_cmdline(line);
+	fclose(f);
+	return worn;
 }
 
 const device_profile *plat_profile_at(int i)

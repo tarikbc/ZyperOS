@@ -1065,11 +1065,11 @@ static gg_art *grid_art(void *ctx, int i)
 #define GRID_ASKS_AHEAD 16
 static void grid_ask_ahead(app *a, sysview *v)
 {
-	int cols = gg_cols(&v->gm), rows[2 * (GG_AHEAD + 1)], nrows, n, idx[GRID_ASKS_AHEAD], k = 0;
+	int cols = gg_cols(&v->gm), rows[2 * (GG_ROWS_MAX + 1)], nrows, n, idx[GRID_ASKS_AHEAD], k = 0;
 
 	if (cols <= 0 || !v->tex || v->gm.holes || !texload_running()) return;
 	nrows = (v->list.count + cols - 1) / cols;
-	n = gg_rows_ahead((int)lroundf(v->gm.top_to), nrows, rows, 2 * (GG_AHEAD + 1));
+	n = gg_rows_ahead((int)lroundf(v->gm.top_to), gg_rows(&v->gm), nrows, rows, 2 * (GG_ROWS_MAX + 1));
 	/* nearest row first into idx, then asked from its end */
 	for (int r = n - 1; r >= 0 && k < GRID_ASKS_AHEAD; r--)
 		for (int i = rows[r] * cols; i < (rows[r] + 1) * cols && i < v->list.count && k < GRID_ASKS_AHEAD; i++)
@@ -1175,7 +1175,7 @@ static void draw_album_views(app *a, sysview *v, const system_cfg *s)
 		wait = games_draw(&v->row, a->r, &info, game_get_tex, a, now, title_phase(a));
 		if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
 		evict_far(v, TEX_KEEP_NEAR);
-		g_title_caps = (SDL_Rect){ 64, 564, 656, 88 };
+		g_title_caps = (SDL_Rect){ 64, games_frame().title.y, 656, 88 };
 	}
 }
 
@@ -1439,7 +1439,7 @@ static void draw_games(app *a)
 	unsigned wait = games_draw(&v->row, a->r, &info, game_get_tex, a, now, title_phase(a));
 	if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
 	evict_far(v, TEX_KEEP_NEAR);
-	g_title_caps = (SDL_Rect){64,564,656,88};
+	g_title_caps = (SDL_Rect){ 64, games_frame().title.y, 656, 88 };
 }
 
 /* The shelf, without presenting it: the options menu draws over a live one, so
