@@ -242,8 +242,8 @@ static void snap(FILE *f)
 static void line(char *out, size_t n)
 {
 	if (!g_hc.nnames) leds_read();
-	snprintf(out, n, "%s, %d Light%s", plat_has_rumble() ? "Motor" : "No Motor", g_hc.nleds,
-	         g_hc.nleds == 1 ? "" : "s");
+	/* the motor named where there is one; the lights' count always */
+	snprintf(out, n, "%s%d Light%s", plat_has_rumble() ? "Motor, " : "", g_hc.nleds, g_hc.nleds == 1 ? "" : "s");
 }
 
 /* The walk's steps that are due, and a wake for the next */

@@ -114,7 +114,7 @@ static int rows_of(dt_row *rows, char (*v)[64])
 	snprintf(v[n], 64, "%d x %d%s", p->screen.panel_w, p->screen.panel_h, p->screen.turn ? ", Turned" : "");
 	rows[n] = (dt_row){ "Panel", v[n], false };
 	n++;
-	snprintf(v[n], 64, "%d x %d Units", canvas_w, canvas_h);
+	snprintf(v[n], 64, "%d x %d", canvas_w, canvas_h);
 	rows[n] = (dt_row){ "Canvas", v[n], false };
 	n++;
 	if (steps) snprintf(v[n], 64, "Step %d of %d", plat_brightness_get() + 1, steps);

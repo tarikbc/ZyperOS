@@ -44,6 +44,10 @@ static struct {
 	char     saved[160];           /* the pack's line */
 } g_lg;
 
+/* Whether the text shown reads from its top: the last restart's summary
+ * and an open crash report, which do not grow */
+static bool top_down(void) { return g_lg.src == 3 || g_lg.open; }
+
 static void logs_dir(char *out, size_t n) { snprintf(out, n, "%s/logs", P_USERDATA); }
 
 /* The text's last LG_LINES lines, cut where it ends */
@@ -163,17 +167,30 @@ static void body(app *a, const SDL_Rect *r)
 		/* the lines that fit, the last at the bottom; each cut to the
 		 * width as a log's line is (the snapshot has it whole) */
 		const int lh = ui_font_line(UI_F_META) + DS_GRID / 2, vis = box.h / lh;
-		int end = g_lg.nline - g_lg.back, start = end - vis;
+		int end, start;
 
+		/* a growing log from its end, held back `back` lines; a report
+		 * (the restart, a crash) from its top, `back` lines down */
+		if (top_down()) {
+			start = g_lg.back;
+			end = start + vis < g_lg.nline ? start + vis : g_lg.nline;
+		} else {
+			end = g_lg.nline - g_lg.back;
+			start = end - vis;
+		}
 		if (start < 0) start = 0;
-		for (i = start, y = box.y + (vis - (end - start)) * lh; i < end; i++, y += lh) {
+		/* a log's lines are cut to the row on purpose (the snapshot has
+		 * them whole), so they are no screen's words cut (ui_fit_away) */
+		ui_fit_away(true);
+		for (i = start, y = box.y + (top_down() ? 0 : (vis - (end - start)) * lh); i < end; i++, y += lh) {
 			char fit[200];
 
 			ui_fit_text(f, g_lg.line[i], fit, sizeof fit, box.w - 2 * DT_ROW_IN);
 			ui_text(a->r, f, fit, box.x + DT_ROW_IN, ui_line_y(UI_F_META, y), -1,
 			        dt_col(strstr(g_lg.line[i], "rror") || strstr(g_lg.line[i], "FAIL") ? t->warning : t->text_soft));
 		}
-		if (g_lg.back) {
+		ui_fit_away(false);
+		if (g_lg.back && !top_down()) {
 			char held[48];
 
 			snprintf(held, sizeof held, "Held \xc2\xb7 %d below", g_lg.back);
@@ -183,10 +200,10 @@ static void body(app *a, const SDL_Rect *r)
 	if (g_lg.saved[0]) dt_line_draw(a, r->x + DT_ROW_IN, bottom, g_lg.saved, t->accent_ink, -1);
 	if (g_lg.src == 2 && !g_lg.open)
 		dt_foot(a, r, (key_hint[]){ { "A", "Open" }, { "START", "Log Pack" }, { "Y", "Snapshot" },
-		                            { "L1/R1", "Page" }, { "B", "Back" } }, 5);
+		                            { "B", "Back" } }, 4);
 	else
-		dt_foot(a, r, (key_hint[]){ { "^ v", "Scroll" }, { "START", "Log Pack" }, { "Y", "Snapshot" },
-		                            { "L1/R1", "Page" }, { "B", g_lg.open ? "Close" : "Back" } }, 5);
+		dt_foot(a, r, (key_hint[]){ { "START", "Log Pack" }, { "Y", "Snapshot" }, { "L1/R1", "Page" },
+		                            { "B", g_lg.open ? "Close" : "Back" } }, 4);
 }
 
 static void enter(void)
@@ -258,15 +275,20 @@ static void keys(app *a)
 		}
 		return;
 	}
-	/* Up holds the log back a line, Down brings it on; at the end it
-	 * follows again */
-	if (in_repeat(&a->in, IN_UP)) {
-		if (g_lg.back + 1 < g_lg.nline) { g_lg.back++; uisound_play(DS_SOUND_MOVE); }
-		else uisound_play(DS_SOUND_EDGE);
-	}
-	if (in_repeat(&a->in, IN_DOWN)) {
-		if (g_lg.back > 0) { g_lg.back--; uisound_play(DS_SOUND_MOVE); }
-		else uisound_play(DS_SOUND_EDGE);
+	/* A growing log: Up holds it back a line, Down brings it on, and at
+	 * the end it follows again. A report: Down reads on, Up goes back */
+	{
+		const int up = in_repeat(&a->in, IN_UP), down = in_repeat(&a->in, IN_DOWN);
+		const int more = top_down() ? down : up, less = top_down() ? up : down;
+
+		if (more) {
+			if (g_lg.back + 1 < g_lg.nline) { g_lg.back++; uisound_play(DS_SOUND_MOVE); }
+			else uisound_play(DS_SOUND_EDGE);
+		}
+		if (less) {
+			if (g_lg.back > 0) { g_lg.back--; uisound_play(DS_SOUND_MOVE); }
+			else uisound_play(DS_SOUND_EDGE);
+		}
 	}
 	if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
 }

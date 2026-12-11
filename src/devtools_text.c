@@ -103,7 +103,7 @@ static void body(app *a, const SDL_Rect *r)
 	if (g_tx.top + vis < g_tx.n)
 		ds_more(a->r, (float)(box.x + box.w / 2), (float)(box.y + vis * DT_ROW_H + 2), false, dt_col(t->text_dim));
 	dt_foot(a, r, (key_hint[]){ { "A", g_tx.wide_only ? "Show All" : "Wide Only" }, { KEYHINT_LEFT_RIGHT, "Language" },
-	                            { "Y", "Snapshot" }, { "L1/R1", "Page" }, { "B", "Back" } }, 5);
+	                            { "Y", "Snapshot" }, { "B", "Back" } }, 4);
 }
 
 static void enter(void)

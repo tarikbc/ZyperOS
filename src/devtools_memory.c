@@ -141,11 +141,11 @@ static bool reading(void) { return g_mm.th && !SDL_AtomicGet(&g_mm.done); }
 
 static void card_value(char *out, size_t n)
 {
-	if (reading()) snprintf(out, n, "Reading %d MB \xc2\xb7 %d%%", MM_READ_MB, SDL_AtomicGet(&g_mm.permille) / 10);
+	if (reading()) snprintf(out, n, "Reading %d%%", SDL_AtomicGet(&g_mm.permille) / 10);
 	else if (g_mm.ran && SDL_AtomicGet(&g_mm.failed)) snprintf(out, n, "Could Not Read");
 	else if (g_mm.ran) snprintf(out, n, "Read %d.%d MB/s", SDL_AtomicGet(&g_mm.speed10) / 10,
 	                            SDL_AtomicGet(&g_mm.speed10) % 10);
-	else snprintf(out, n, g_mm.dev[0] ? "A Measures" : "No Partition Found");
+	else snprintf(out, n, g_mm.dev[0] ? "A Measures" : "No Partition");
 }
 
 static void body(app *a, const SDL_Rect *r)
@@ -162,8 +162,9 @@ static void body(app *a, const SDL_Rect *r)
 		const long used = g_mm.total - g_mm.avail, w = ro.w - 2 * DT_ROW_IN;
 		const int uw = (int)(w * used / g_mm.total), cw = (int)(w * g_mm.cached / g_mm.total);
 
-		snprintf(line, sizeof line, "%ld MB used \xc2\xb7 %ld cached \xc2\xb7 %ld free", used / 1024,
-		         g_mm.cached / 1024, g_mm.avail / 1024);
+		/* used of all; the bar shows the cached part in **text-dim**
+		 * after the used, and the snapshot says each */
+		snprintf(line, sizeof line, "%ld of %ld MB used", used / 1024, g_mm.total / 1024);
 		dt_fits(ui_font(UI_F_META), line, ro.w - 2 * DT_ROW_IN);
 		dt_line_draw(a, ro.x + DT_ROW_IN, ro.y, line, t->text, -1);
 		ui_round_rect(a->r, &(SDL_Rect){ ro.x + DT_ROW_IN, ro.y + DT_ROW_H, (int)w, 3 * DS_GRID }, DS_RADIUS_BAR,
@@ -177,7 +178,7 @@ static void body(app *a, const SDL_Rect *r)
 	{
 		char val[64];
 		dt_row card = { "Card", g_mm.card, false };
-		dt_row speed = { "Card Speed", val, false };
+		dt_row speed = { "Speed", val, false };
 
 		card_value(val, sizeof val);
 		dt_row_draw(a, ro.x, ro.y + 2 * DT_ROW_H, ro.w, &card, false);
@@ -190,8 +191,8 @@ static void body(app *a, const SDL_Rect *r)
 	rw.y += DS_GRID;
 	rw.h -= DS_GRID;
 	g_mm.top = dt_list(a, &rw, rows, g_mm.nproc, g_mm.sel, g_mm.top);
-	dt_foot(a, r, (key_hint[]){ { "A", "Measure Card" }, { "^ v", "Processes" }, { "Y", "Snapshot" },
-	                            { "L1/R1", "Page" }, { "B", "Back" } }, 5);
+	dt_foot(a, r, (key_hint[]){ { "A", "Measure Card" }, { "Y", "Snapshot" }, { "L1/R1", "Page" },
+	                            { "B", "Back" } }, 4);
 }
 
 static void enter(void)

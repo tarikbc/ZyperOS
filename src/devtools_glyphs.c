@@ -13,6 +13,9 @@
 
 #include <string.h>
 
+/* The readout's glyphs: the tutorial's size (11.9) */
+#define GL_BIG (12 * DS_GRID)
+
 static struct {
 	int at, sel, top;
 } g_gl;
@@ -48,20 +51,31 @@ static void body(app *a, const SDL_Rect *r)
 	char v[48][48];
 	int i, n = p->n_buttons < 48 ? p->n_buttons : 48;
 
-	dt_split(r, DT_READOUT_W, 14 * DS_GRID, &ro, &rw);
+	/* the readout: the handheld's name over its glyph large, at rest and
+	 * pressed */
+	dt_split(r, DT_READOUT_W, ui_font_line(UI_F_META) + 4 * DS_GRID + GL_BIG, &ro, &rw);
 	{
-		char head[96];
+		/* the handheld's name, and which of the linked ones at the right */
+		char of[16];
 
-		snprintf(head, sizeof head, "%s \xc2\xb7 %d of %d", p->name, g_gl.at + 1, profiles());
-		dt_line_draw(a, ro.x + DT_ROW_IN, ro.y, head, t->text_soft, -1);
+		TTF_Font *f = ui_font(UI_F_META);
+		const int room = ro.w - 2 * DT_ROW_IN;
+		const bool beside = ui_text_width(f, p->name) + 2 * DS_GRID + ui_text_width(f, "99 / 99") <= room;
+
+		snprintf(of, sizeof of, "%d / %d", g_gl.at + 1, profiles());
+		dt_fits(f, p->name, room);
+		dt_line_draw(a, ro.x + DT_ROW_IN, ro.y, p->name, t->text_soft, -1);
+		/* beside the name, or under the glyphs in a wide screen's column */
+		if (beside) dt_line_draw(a, ro.x + ro.w - DT_ROW_IN, ro.y, of, t->text_dim, 1);
+		else dt_line_draw(a, ro.x + DT_ROW_IN, ro.y + ui_font_line(UI_F_META) + 4 * DS_GRID + GL_BIG, of, t->text_dim, -1);
 	}
 	if (n > 0 && g_gl.sel < n) {
 		const dev_button *b = &p->buttons[g_gl.sel];
-		const int y = ro.y + ui_font_line(UI_F_META) + 2 * DS_GRID + 48;
+		const int y = ro.y + ui_font_line(UI_F_META) + 2 * DS_GRID + GL_BIG / 2, w = ui_button_width(b->label, GL_BIG);
 
-		ui_button(a->r, b->label, ro.x + DT_ROW_IN + ui_button_width(b->label, 96) / 2, y, 96, UI_BUTTON_PLAIN);
-		ui_button_pressed(a->r, b->label, ro.x + DT_ROW_IN + ui_button_width(b->label, 96) + 4 * DS_GRID +
-		                  ui_button_width(b->label, 96) / 2, y, 96, UI_BUTTON_PLAIN, 1.0f, 1.0f, 1.0f);
+		ui_button(a->r, b->label, ro.x + DT_ROW_IN + w / 2, y, GL_BIG, UI_BUTTON_PLAIN);
+		ui_button_pressed(a->r, b->label, ro.x + DT_ROW_IN + w + 4 * DS_GRID + w / 2, y, GL_BIG, UI_BUTTON_PLAIN,
+		                  1.0f, 1.0f, 1.0f);
 	}
 	for (i = 0; i < n; i++) {
 		const dev_button *b = &p->buttons[i];

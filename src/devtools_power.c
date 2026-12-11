@@ -254,10 +254,13 @@ static void body(app *a, const SDL_Rect *r)
 {
 	SDL_Rect ro, rw;
 	const int fig = ui_font_line(UI_F_TITLE) + DS_GRID + ui_font_line(UI_F_META);
+	/* the line and its words under it, beside the figure or under it */
+	const int spark = 8 * DS_GRID, spark_h = spark + DS_GRID + ui_font_line(UI_F_META);
 
-	dt_split(r, DT_READOUT_W, fig + 2 * DS_GRID, &ro, &rw);
+	dt_split(r, DT_READOUT_W, (fig > spark_h ? fig : spark_h) + 2 * DS_GRID, &ro, &rw);
 	if (g_pw.battery >= 0) {
-		const int sw = dt_wide(r) ? ro.w : 300, sx = dt_wide(r) ? ro.x : ro.x + ro.w - sw - DT_ROW_IN;
+		const int sw = dt_wide(r) ? ro.w - 2 * DT_ROW_IN : 38 * DS_GRID;
+		const int sx = dt_wide(r) ? ro.x + DT_ROW_IN : ro.x + ro.w - sw - DT_ROW_IN;
 		const int sy = dt_wide(r) ? ro.y + fig + 4 * DS_GRID : ro.y + DS_GRID;
 		float lo = 0, hi = 1;
 		int i;
@@ -268,8 +271,8 @@ static void body(app *a, const SDL_Rect *r)
 			if (i == 0 || g_pw.hist[i] > hi) hi = g_pw.hist[i];
 		}
 		if (hi - lo < 100) hi = lo + 100;
-		dt_spark(a, sx, sy, sw, 10 * DS_GRID, g_pw.hist, g_pw.nhist, lo, hi);
-		dt_line_draw(a, sx + sw, sy + 10 * DS_GRID + DS_GRID, "mA, 20 s", theme()->text_dim, 1);
+		dt_spark(a, sx, sy, sw, spark, g_pw.hist, g_pw.nhist, lo, hi);
+		dt_line_draw(a, sx + sw, sy + spark + DS_GRID, "mA, 20 s", theme()->text_dim, 1);
 	} else {
 		dt_line_draw(a, ro.x + DT_ROW_IN, ro.y, "No battery in /sys/class/power_supply", theme()->text_soft, -1);
 	}

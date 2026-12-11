@@ -10665,11 +10665,11 @@ then each clock the kernel scales (every devfreq device: the GPU's, the
 memory's) the same way, smaller, and how often the CPU changed step. Read
 twice a second; nothing is set.
 
-**Memory and Card** (Hardware): RAM used, cached and free as words and a
-bar; the card, its size, and its speed: A reads 64 MB from the start of its
-partition past the page cache on a thread of its own, "Reading 64 MB · N%"
-as it goes, then "Read N MB/s" (reading only: nothing is written to the
-card). The rows are the processes by the memory each holds, largest first,
+**Memory and Card** (Hardware): RAM used of all as words, and a bar of it
+with the cached part in **text-dim** after the used; the card, its size,
+and its speed: A reads 64 MB from the start of its partition past the page
+cache on a thread of its own, "Reading N%" as it goes, then "Read N MB/s"
+(reading only: nothing is written to the card). The rows are the processes by the memory each holds, largest first,
 Up/Down through them.
 
 **Network** (System): two tiles side by side (stacked on a wide screen's
@@ -10687,7 +10687,9 @@ opens one, B closes it) and **Restart** (the last restart ZyperOS made,
 `src/lastboot.h`). A log's lines fill the body, the newest at the bottom, a
 line with "error" or "FAIL" in **warning**; Up holds it back a line at a
 time ("Held · N below" at the top right, new lines counted under it), Down
-brings it on, and at the end it follows again. **START saves the log
+brings it on, and at the end it follows again. A report that does not grow
+(the restart's summary, its code first, and an open crash report) reads
+from its top instead, Down reading on. **START saves the log
 pack**, the one File Transfer's Download logs makes, in the card's
 `Developer` folder beside the snapshots, and a line in **accent-ink** over
 the keys says "Saved Developer/<name>".
