@@ -11,12 +11,13 @@
  * screen shows a page at a glance, and its keys at the foot. This file is
  * the shell: the list, the heading and its count, L1/R1 through the group,
  * Y's snapshot, B, MENU, POWER and the redraw clock. English only, as the
- * kits' Hardware Check is (src/device/brick_kit.c): no string here is in
- * res/strings. */
+ * test kits' pages were: no string here is in res/strings. */
 #include "devtools_screen.h"
 
 #include "devmode.h"        /* DEVMODE_KEYS_DIR: the card's Developer folder */
 #include "devtools_page.h"
+#include "canvas.h"
+#include "ds/mark.h"         /* ds_more */
 #include "keyhints_draw.h"
 #include "levels.h"
 #include "menu_panel.h"
@@ -29,6 +30,7 @@
 #include <SDL_image.h>
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -119,6 +121,152 @@ int dt_content_bottom(const SDL_Rect *r)
 	return r->y + r->h - KEYHINTS_ROW - 2 * DS_GRID;
 }
 
+const char *dt_path(const char *abs, char *out, size_t n)
+{
+	const char *root = getenv("ZYPEROS_DEVTOOLS_ROOT");
+
+	if (root && *root) snprintf(out, n, "%s%s", root, abs);
+	else snprintf(out, n, "%s", abs);
+	return out;
+}
+
+long dt_read_all(const char *abs, char *out, size_t n)
+{
+	char path[512];
+	FILE *f = fopen(dt_path(abs, path, sizeof path), "r");
+	size_t got;
+
+	if (n) out[0] = '\0';
+	if (!f) return -1;
+	got = n ? fread(out, 1, n - 1, f) : 0;
+	fclose(f);
+	if (n) out[got] = '\0';
+	return (long)got;
+}
+
+bool dt_read(const char *abs, char *out, size_t n)
+{
+	char buf[512];
+	size_t len;
+	char *p;
+
+	if (dt_read_all(abs, buf, sizeof buf) < 0) {
+		if (n) out[0] = '\0';
+		return false;
+	}
+	p = buf;
+	while (*p == ' ' || *p == '\t') p++;
+	len = strcspn(p, "\n");
+	while (len > 0 && (p[len - 1] == ' ' || p[len - 1] == '\r')) len--;
+	if (len >= n) len = n - 1;
+	memcpy(out, p, len);
+	out[len] = '\0';
+	return true;
+}
+
+bool dt_wide(const SDL_Rect *r) { return r->w > menu_most_w(); }
+
+void dt_split(const SDL_Rect *r, int readout_w, int readout_h, SDL_Rect *readout, SDL_Rect *rows)
+{
+	const int bottom = dt_content_bottom(r);
+
+	if (dt_wide(r)) {
+		*readout = (SDL_Rect){ r->x, r->y, readout_w, bottom - r->y };
+		*rows = (SDL_Rect){ r->x + readout_w + 4 * DS_GRID, r->y, r->w - readout_w - 4 * DS_GRID, bottom - r->y };
+	} else {
+		*readout = (SDL_Rect){ r->x, r->y, r->w, readout_h };
+		*rows = (SDL_Rect){ r->x, r->y + readout_h, r->w, bottom - r->y - readout_h };
+	}
+}
+
+int dt_list(app *a, const SDL_Rect *box, const dt_row *rows, int n, int sel, int top)
+{
+	const int vis = box->h / DT_ROW_H > 0 ? box->h / DT_ROW_H : 1;
+	const SDL_Color dim = dt_col(theme()->text_dim);
+	int i;
+
+	if (sel >= 0 && sel < top) top = sel;
+	if (sel >= top + vis) top = sel - vis + 1;
+	if (top > n - vis) top = n - vis;
+	if (top < 0) top = 0;
+	for (i = top; i < n && i < top + vis; i++)
+		dt_row_draw(a, box->x, box->y + (i - top) * DT_ROW_H, box->w, &rows[i], i == sel);
+	if (top > 0) ds_more(a->r, (float)(box->x + box->w / 2), (float)(box->y - DS_MORE_H - 2), true, dim);
+	if (top + vis < n)
+		ds_more(a->r, (float)(box->x + box->w / 2), (float)(box->y + vis * DT_ROW_H + 2), false, dim);
+	return top;
+}
+
+int dt_figure(app *a, int x, int y, const char *big, const char *small)
+{
+	const int line = ui_font_line(UI_F_TITLE);
+
+	ui_text_tabular(a->r, ui_font(UI_F_TITLE), big, x, ui_line_y(UI_F_TITLE, y), -1, dt_col(theme()->text));
+	if (small && *small) dt_line_draw(a, x, y + line + DS_GRID, small, theme()->text_soft, -1);
+	return line + (small && *small ? DS_GRID + ui_font_line(UI_F_META) : 0);
+}
+
+void dt_spark(app *a, int x, int y, int w, int h, const float *v, int n, float lo, float hi)
+{
+	const SDL_Color c = dt_col(theme()->accent_ink);
+	int i, k;
+
+	if (n < 2 || hi <= lo) return;
+	SDL_SetRenderDrawColor(a->r, c.r, c.g, c.b, 255);
+	for (i = 1; i < n; i++) {
+		float y0 = (v[i - 1] - lo) / (hi - lo), y1 = (v[i] - lo) / (hi - lo);
+
+		y0 = y0 < 0 ? 0 : y0 > 1 ? 1 : y0;
+		y1 = y1 < 0 ? 0 : y1 > 1 ? 1 : y1;
+		/* four units thick, as the accent's other lines */
+		for (k = -2; k <= 2; k++)
+			SDL_RenderDrawLineF(a->r, x + (float)(i - 1) * w / (n - 1), y + h - y0 * h + k,
+			                    x + (float)i * w / (n - 1), y + h - y1 * h + k);
+	}
+}
+
+void dt_steps(app *a, int x, int y, int w, int n, int cur)
+{
+	const ds_theme *t = theme();
+	const int gap = DS_GRID - 2;
+	int i;
+
+	if (n <= 0) return;
+	for (i = 0; i < n; i++) {
+		const int x0 = x + i * (w + gap) / n, x1 = x + (i + 1) * (w + gap) / n - gap;
+		SDL_Color c = i == cur ? dt_col(t->accent_ink) : dt_col(t->track);
+
+		if (i < cur) {
+			/* the steps under it, the lit one's color most of the way to the track */
+			const unsigned m = ui_mix((unsigned)t->accent_ink.r << 16 | t->accent_ink.g << 8 | t->accent_ink.b,
+			                          (unsigned)t->track.r << 16 | t->track.g << 8 | t->track.b, 0.7f);
+
+			c = (SDL_Color){ (Uint8)(m >> 16), (Uint8)(m >> 8), (Uint8)m, 255 };
+		}
+		ui_round_rect(a->r, &(SDL_Rect){ x0, y, x1 - x0, 2 * DS_GRID + 2 }, DS_RADIUS_BAR, c);
+	}
+}
+
+void dt_tabs(app *a, int x, int y, const char *const *names, int n, int on)
+{
+	TTF_Font *f = ui_font(UI_F_META);
+	const ds_theme *t = theme();
+	const int mid = y + DT_ROW_H / 2, gw = ui_button_width(KEYHINT_LEFT_RIGHT, 32);
+	int i;
+
+	ui_button(a->r, KEYHINT_LEFT_RIGHT, x + gw / 2, mid, 32, UI_BUTTON_PLAIN);
+	x += gw + 2 * DS_GRID;
+	for (i = 0; i < n; i++) {
+		const int w = ui_text_width(f, names[i]);
+
+		ui_text(a->r, f, names[i], x, ui_cap_y(f, mid), -1, dt_col(i == on ? t->text : t->text_dim));
+		if (i == on)
+			ui_round_rect(a->r, &(SDL_Rect){ x, mid + ui_cap_height(f) / 2 + DS_GRID, w, 5 }, DS_RADIUS_BAR,
+			              dt_col(t->accent_ink));
+		x += w + 2 * DS_GRID;
+	}
+}
+
 /* ---- a page ---------------------------------------------------------------------- */
 
 /* The height of a page's body: what a panel with no rows has under its
@@ -152,8 +300,11 @@ void dt_page_draw(app *a)
 	snprintf(count, sizeof count, "%d / %d", g_dt.at + 1, g_dt.npages);
 	g_menu_header = body;
 	g_menu_header_h = body_h();
-	menu_draw_caption(a, devtools_page_name(page_on()), NULL, 0, -1, menu_most_w(), MENU_ZYPEROS, NULL,
-	                  false, 0, count);
+	/* On a wide screen the whole width: the readout beside the rows */
+	g_menu_wide = canvas_wide();
+	menu_draw_caption(a, devtools_page_name(page_on()), NULL, 0, -1,
+	                  g_menu_wide ? menu_wide_w() : menu_most_w(), MENU_ZYPEROS, NULL, false, 0, count);
+	g_menu_wide = false;
 	g_menu_header = NULL;
 	g_menu_header_h = 0;
 }
@@ -419,7 +570,16 @@ bool devtools_shot(app *a, const char *what)
 
 	tools_init();
 	g_dt.shot = true;
-	if (!strcmp(what, "list")) {
+	/* "list" is the first group's tab, "list-output" and the rest each
+	 * group's */
+	for (i = 0; i < g_dt.ngroups && !strncmp(what, "list-", 5); i++) {
+		char id[16];
+
+		snprintf(id, sizeof id, "%s", devtools_group_name(g_dt.groups[i]));
+		for (char *c = id; *c; c++) if (*c >= 'A' && *c <= 'Z') *c = (char)(*c - 'A' + 'a');
+		if (!strcmp(what + 5, id)) g_dt.tabs.at = i;
+	}
+	if (!strcmp(what, "list") || (!strncmp(what, "list-", 5) && g_dt.tabs.at > 0)) {
 		menu_style st = list_style();
 		menu_row rows[DT_PAGES];
 		const char *heading;
@@ -436,5 +596,7 @@ bool devtools_shot(app *a, const char *what)
 		drawn = OPS[p]->shot(a, what);
 	}
 	g_dt.shot = false;
+	/* the shots' check holds the wide screen's side by side to this */
+	if (drawn && strncmp(what, "list", 4)) fprintf(stderr, "devtools: layout %s\n", canvas_wide() ? "wide" : "stacked");
 	return drawn;
 }

@@ -68,6 +68,45 @@ bool dt_shooting(void);
  * that runs a loop of its own, and a shot) */
 void dt_page_draw(app *a);
 
+/* ---- what the pages read ------------------------------------------------------------
+ *
+ * Every file a page reads by its path on the handheld ("/sys/class/...",
+ * "/proc/meminfo"), under ZYPEROS_DEVTOOLS_ROOT where that is set: a tree
+ * of stand-ins, for a computer's shots (tools/fixtures/devtools-root) */
+const char *dt_path(const char *abs, char *out, size_t n);
+/* The file's first line, trimmed, into out; false where it is not there */
+bool dt_read(const char *abs, char *out, size_t n);
+/* The whole file (up to n - 1 bytes) into out; its length, -1 for none */
+long dt_read_all(const char *abs, char *out, size_t n);
+
+/* ---- the parts ------------------------------------------------------------------ */
+
+/* The readout's width on a wide screen, the rows taking the rest */
+#define DT_READOUT_W (52 * DS_GRID)
+
+/* Whether the body is the wide screen's: the readout beside the rows */
+bool dt_wide(const SDL_Rect *r);
+/* The body cut into its readout and its rows: on a 4:3 screen the readout
+ * `readout_h` tall over the rows, on a wide one `readout_w` wide beside
+ * them; the keys' foot is the body's last line on both */
+void dt_split(const SDL_Rect *r, int readout_w, int readout_h, SDL_Rect *readout, SDL_Rect *rows);
+/* A list of rows in `box`, `sel` the cursor (-1 none) and `top` the first
+ * shown (kept in view of the cursor), with the more marks where rows are
+ * above or below; the first shown */
+int dt_list(app *a, const SDL_Rect *box, const dt_row *rows, int n, int sel, int top);
+/* A large figure (**title**) at its top-left (x, y), its line under it in
+ * 37-unit **text-soft**; the figure's height */
+int dt_figure(app *a, int x, int y, const char *big, const char *small);
+/* A line through `n` values from `lo` to `hi`, `w` by `h` at (x, y), in
+ * **accent-ink**: the last seconds of a value */
+void dt_spark(app *a, int x, int y, int w, int h, const float *v, int n, float lo, float hi);
+/* `n` steps in a row, `w` by DS_GRID * 2 at (x, y), step `cur` lit and the
+ * ones under it a little */
+void dt_steps(app *a, int x, int y, int w, int n, int cur);
+/* A tab row's words (a page's own sections): `names`, the one `on`
+ * underlined, the d-pad's < > before them, from (x, y) */
+void dt_tabs(app *a, int x, int y, const char *const *names, int n, int on);
+
 /* ---- the parts ------------------------------------------------------------------ */
 
 SDL_Color dt_col(ds_rgb c);

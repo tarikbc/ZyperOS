@@ -14,6 +14,7 @@ static const char *const GROUP_NAME[DT_GROUPS] = {
 	"Input", "Output", "Hardware", "System", "Design",
 };
 
+/* Each group's pages in their order, the group by its first */
 static const struct { const char *name, *id; dt_group group; } PAGE[DT_PAGES] = {
 	[DT_BUTTONS] = { "Buttons and Input", "buttons", DT_INPUT },
 	[DT_GPIO]    = { "GPIO",              "gpio",    DT_INPUT },
