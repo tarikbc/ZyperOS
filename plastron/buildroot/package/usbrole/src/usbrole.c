@@ -72,6 +72,12 @@
  * back as the Wi-Fi device, whose driver the alias above then loads. The
  * same program the rule runs (/lib/udev/usb_modeswitch), for a device whose
  * id the dispatcher has a config for, in the dispatcher's own folders.
+ *
+ * Or a port whose role is Allwinner's otg manager's (otg_role, the TrimUI
+ * Brick's and the Smart Pro's 4.9 kernel: no role switch, no extcon), whose
+ * other end the PMIC's Type-C logic tells (PIN=cc: the board's USB supply's
+ * scope, SUPPLY= in DEFAULTS): the same rule, a sink on CC its pin and a
+ * source on CC power coming in (rule.h, ur_otg_*).
  */
 #include <dirent.h>
 #include <errno.h>
@@ -105,12 +111,19 @@ static char role_file[320];    /* the role switch */
 static int run_ok;             /* RUN_DIR is root's own directory */
 static const char *fixed_role; /* "host" or "device" for good, or NULL */
 #define DEFAULTS   "/etc/default/usbrole"
-/* Power coming in from the other end: a computer or a charger */
-#define SUPPLY  "/sys/class/power_supply/rk817-charger"
-#define VBUS_IN SUPPLY "/online"
+/* Power coming in from the other end: a computer or a charger. The supply is
+ * the board's (SUPPLY= in DEFAULTS, the AXP2202's "axp2202-usb" on the TrimUI
+ * Brick and Smart Pro), the RK817's charger where it names none. */
+#define SUPPLY_DEFAULT "rk817-charger"
+static char vbus_in[320];      /* its "online" */
 /* Its input current limit, which a write caps for the cable in (the
  * kernel's 9-px2-usbfed-2-rk817-input-cap.patch) */
-#define INPUT_LIMIT SUPPLY "/input_current_limit"
+static char input_limit[320];
+/* The role is Allwinner's otg manager's (its otg_role), and the pin the
+ * PMIC's Type-C state (the supply's scope, PIN=cc in DEFAULTS): rule.h's
+ * ur_otg_* */
+static int otg;
+static char scope_file[320];
 
 static void log_to_kernel(const char *text)
 {
@@ -137,6 +150,10 @@ static int read_line(const char *path, char *out, size_t n)
 	out[strcspn(out, "\n")] = '\0';
 	return 0;
 }
+
+/* Allwinner's otg manager (drivers/usb/sunxi_usb/manager), its platform
+ * driver's folder: its device has otg_role */
+#define OTG_DRIVER "/sys/bus/platform/drivers/otg manager"
 
 /* The USB-HOST cable, among every extcon's cables, and the role switch */
 static int find_files(void)
@@ -173,7 +190,23 @@ static int find_files(void)
 		}
 		closedir(d);
 	}
-	return (host_state[0] || fixed_role) && role_file[0] ? 0 : -1;
+	/* No role switch: Allwinner's otg manager, by its driver's name, and
+	 * its otg_role */
+	if (!role_file[0] && (d = opendir(OTG_DRIVER))) {
+		while ((e = readdir(d)) && !role_file[0]) {
+			char path[320];
+
+			if (e->d_name[0] == '.')
+				continue;
+			snprintf(path, sizeof path, OTG_DRIVER "/%s/otg_role", e->d_name);
+			if (access(path, W_OK) == 0) {
+				snprintf(role_file, sizeof role_file, "%s", path);
+				otg = 1;
+			}
+		}
+		closedir(d);
+	}
+	return (host_state[0] || scope_file[0] || fixed_role) && role_file[0] ? 0 : -1;
 }
 
 /* DEFAULTS' text, kept for the board's diagnostics (log_facts) */
@@ -841,10 +874,10 @@ static void fed_look(void)
 	fed_word = ur_fed_word(told, fed.data_was, conf);
 	if (!fed_input[0])
 		return;
-	v = read_line(VBUS_IN, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
+	v = read_line(vbus_in, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
 	if (!ur_fed_cap(&fed, v, conf))
 		return;
-	fd = open(INPUT_LIMIT, O_WRONLY | O_CLOEXEC);
+	fd = open(input_limit, O_WRONLY | O_CLOEXEC);
 	ok = fd >= 0 && write(fd, fed_input, strlen(fed_input)) == (ssize_t)strlen(fed_input);
 	snprintf(line, sizeof line, ok ? "usbrole: fed by a ZyperOS handheld (configuration %d): the input held to "
 	         "%s uA until the cable comes out\n" : "usbrole: fed by a ZyperOS handheld (configuration %d), "
@@ -902,9 +935,9 @@ static int device_asked(void)
  * long until it wants to look again with no event, 0 for not. */
 static unsigned follow_pin(void)
 {
-	char state[8], role[16], vbus[8], ext[256] = "";
+	char state[16], role[16], vbus[8], ext[256] = "";
 	ur_sense in;
-	const char *want;
+	const char *want, *w;
 	unsigned again;
 	int fd;
 	static unsigned said;   /* the plug last said to wait for an answer */
@@ -938,18 +971,25 @@ static unsigned follow_pin(void)
 		log_facts();
 		return FACTS_MS;
 	}
-	in.pin = read_line(host_state, state, sizeof state) < 0 ? -1 : !strcmp(state, "1");
-	in.vbus = read_line(VBUS_IN, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
-	/* Every cable of the PHY's extcon, one a line: its charger detection */
+	in.vbus = read_line(vbus_in, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
 	in.charger = 0;
-	if ((fd = open(ext_state, O_RDONLY | O_CLOEXEC)) >= 0) {
-		ssize_t got = read(fd, ext, sizeof ext - 1);
+	if (otg) {
+		/* The PMIC's Type-C state: a sink on CC the pin, a source on CC
+		 * power coming in (rule.h, ur_otg_sense); no charger detection */
+		ur_otg_sense(scope_file[0] && read_line(scope_file, state, sizeof state) == 0 ? state : NULL,
+		             in.vbus, &in);
+	} else {
+		in.pin = read_line(host_state, state, sizeof state) < 0 ? -1 : !strcmp(state, "1");
+		/* Every cable of the PHY's extcon, one a line: its charger detection */
+		if ((fd = open(ext_state, O_RDONLY | O_CLOEXEC)) >= 0) {
+			ssize_t got = read(fd, ext, sizeof ext - 1);
 
-		close(fd);
-		ext[got > 0 ? got : 0] = '\0';
-		in.charger = strstr(ext, "SDP=1") || strstr(ext, "CDP=1") || strstr(ext, "DCP=1");
+			close(fd);
+			ext[got > 0 ? got : 0] = '\0';
+			in.charger = strstr(ext, "SDP=1") || strstr(ext, "CDP=1") || strstr(ext, "DCP=1");
+		}
 	}
-	in.computer = !strcmp(role, "host") && computer_on_bus();
+	in.computer = !strcmp(otg ? ur_otg_role(role) : role, "host") && computer_on_bus();
 	want = ur_decide(&rule, &in, now_ms(), &again) == UR_HOST ? "host" : "device";
 	write_state(&in, want);
 	if (rule.can_ask && said != rule.plug) {
@@ -960,17 +1000,28 @@ static unsigned follow_pin(void)
 	}
 	if (in.computer)
 		log_to_kernel("usbrole: a computer on the bus: device until it is unplugged\n");
-	if (strcmp(role, want) && (fd = open(role_file, O_WRONLY | O_CLOEXEC)) >= 0) {
-		if (write(fd, want, strlen(want)) > 0)
+	/* The otg manager's role by its own words (ur_otg_write), the switch's
+	 * as they are */
+	w = otg ? ur_otg_write(role, want) : strcmp(role, want) ? want : NULL;
+	if (w && (fd = open(role_file, O_WRONLY | O_CLOEXEC)) >= 0) {
+		if (write(fd, w, strlen(w)) > 0)
 			log_to_kernel(strcmp(want, "host") ?
 			              "usbrole: device, nothing plugged in wants power\n" :
 			              "usbrole: host, something plugged in wants power\n");
+		else if (otg)
+			log_to_kernel(strcmp(want, "host") ? "usbrole: device, and the manager said no\n"
+			              : "usbrole: host, and the manager said no\n");
 		close(fd);
 	}
 	/* power in from a data port only on a device port: a host's power
 	 * reading is its own 5 V; and the state line again, its fed= now */
 	fed_follow(strcmp(want, "device") ? 0 : in.vbus, ext);
 	write_state(&in, want);
+	/* The otg manager's port: its facts at each event, as a port for good
+	 * says them, for what a test on the handheld reads (its regulators,
+	 * the USB supply's scope, the devices on the bus) */
+	if (otg)
+		log_facts();
 	return again;
 }
 
@@ -1088,10 +1139,17 @@ static void load_present(void)
 int main(void)
 {
 	struct sockaddr_nl addr = { .nl_family = AF_NETLINK, .nl_groups = 1 };
-	char msg[4096];
+	char msg[4096], supply[64], pin[16];
 	int sock;
 
 	fixed_role = read_fixed();
+	if (!ur_default(defaults, "SUPPLY", supply, sizeof supply) || strchr(supply, '/'))
+		snprintf(supply, sizeof supply, "%s", SUPPLY_DEFAULT);
+	snprintf(vbus_in, sizeof vbus_in, "/sys/class/power_supply/%s/online", supply);
+	snprintf(input_limit, sizeof input_limit, "/sys/class/power_supply/%s/input_current_limit", supply);
+	/* The pin is the supply's Type-C state where the board says so */
+	if (ur_default(defaults, "PIN", pin, sizeof pin) && !strcmp(pin, "cc"))
+		snprintf(scope_file, sizeof scope_file, "/sys/class/power_supply/%s/scope", supply);
 	if (find_files() < 0) {
 		log_to_kernel("usbrole: no USB-HOST cable or no role switch\n");
 		/* init respawns us; don't spin */
@@ -1167,7 +1225,7 @@ int main(void)
 		/* The pin's cable, and the charger's input, which can settle
 		 * after it */
 		if (strstr(msg, "/extcon/") || strstr(msg, "/power_supply/") ||
-		    strstr(msg, "/usb1/1-") || (fixed_role && (strstr(msg, "/udc/") || strstr(msg, "/usb")))) {
+		    strstr(msg, "/usb1/1-") || ((fixed_role || otg) && (strstr(msg, "/udc/") || strstr(msg, "/usb")))) {
 			again = follow_pin();
 		}
 		else if (!strncmp(msg, "add@", 4) && last && !strncmp(last, "/controlC", 9) &&

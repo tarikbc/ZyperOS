@@ -382,6 +382,36 @@ const char *ur_fed_word(int told, int data, int configuration)
 	return configuration == UR_FED_CONFIG ? "handheld" : "computer";
 }
 
+void ur_otg_sense(const char *scope, int online, ur_sense *in)
+{
+	int sink = scope && !strcmp(scope, "System");      /* a sink on CC: wants power */
+	int source = scope && !strcmp(scope, "Device");    /* a source on CC: power coming */
+
+	in->pin = scope ? sink : -1;
+	in->vbus = source || online == 1 ? 1 : online == 0 ? 0 : -1;
+}
+
+const char *ur_otg_role(const char *otg_role)
+{
+	if (otg_role && !strcmp(otg_role, "usb_host"))
+		return "host";
+	if (otg_role && !strcmp(otg_role, "usb_device"))
+		return "device";
+	return "none";
+}
+
+const char *ur_otg_write(const char *otg_role, const char *want)
+{
+	const char *now = ur_otg_role(otg_role);
+
+	if (!want)
+		return NULL;
+	if (!strcmp(want, "host"))
+		return strcmp(now, "host") ? "usb_host" : NULL;
+	/* a device: only out of host; "none" is the manager's own start's */
+	return !strcmp(now, "host") ? "usb_device" : NULL;
+}
+
 int ur_switch_event(const char *msg, unsigned long len, char *name, unsigned long name_n,
                     char *id, unsigned long id_n)
 {

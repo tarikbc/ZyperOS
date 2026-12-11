@@ -60,6 +60,10 @@ BR2_PACKAGE_SPLASH_SLOW="brick"
 # The battery and ZyperOS's Side Lights on the LEDs (package/gauge, its
 # board's /etc/default/gauge, and kernel patch 0046's frame)
 BR2_PACKAGE_GAUGE=y
+# The USB-C port's role: a host for what is plugged in and wants power (an
+# OTG adapter, the Link Cable's other handheld), a device otherwise, from the
+# AXP2202's Type-C state (board/brick/rootfs-overlay/etc/default/usbrole)
+BR2_PACKAGE_USBROLE=y
 # The kernel modules (the GPU's, the gamepad's) and the two startup tools, in
 # /usr/lib/brick, where /etc/init.d/brick loads and runs them
 BR2_PACKAGE_BRICK_KMODS=y

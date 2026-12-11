@@ -1,0 +1,16 @@
+# The TrimUI Brick's USB-C port, and the Smart Pro's, which runs this root
+# (package/usbrole).
+#
+# Its role is Allwinner's otg manager's (otg_role: usb_host, usb_device),
+# which the device tree leaves a device until usbrole writes it (usbc0's
+# usb_port_type 0). What is on the other end is the AXP2202's Type-C logic's
+# (PIN=cc: the USB supply's scope, kernel patch 0060): a sink there wants
+# power and is asked about, as the Pixel 2's ID pin is; a source there, or
+# power coming in on the supply (SUPPLY), keeps the port a device, and the
+# rule never gives power then (rule.h). The Smart Pro's Type-C logic is off
+# (its tree's pmu_usb_typec_used 0), so its scope reads Unknown and its port
+# is never a host.
+SUPPLY=axp2202-usb
+PIN=cc
+# The host's 5 V (kernel patch 0059), in the port's facts
+FACTS_REGULATORS=axp2202-drivevbus axp2202-vmid
