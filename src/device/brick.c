@@ -1578,9 +1578,19 @@ static bool host_seen(void)
 
 usb_peer plat_usb_peer(void)
 {
+	usb_power p;
+
 	/* The link's work, at every look at the port (gadget.h) */
 	link_setup();
 	gadget_pump();
+	/* A host cable, as usbrole says (a sink on the Type-C logic, or the
+	 * port a host): nothing to probe, and the power then on the cable is
+	 * the port's own, as the Pixel 2's USB-HOST pin says it */
+	if (plat_usb_power(&p) && p.known && (p.host || p.pin == 1)) {
+		if (plug_state != PLUG_OUT && !link_on) gadget_bind(false);
+		plug_state = PLUG_OUT;
+		return USB_PEER_NONE;
+	}
 	if (!file_starts(CABLE_ONLINE, "1")) {
 		/* Out: the probe's binding goes with it (the link's is usblink's
 		 * to let go, which it does when it sees this) */
@@ -1669,16 +1679,34 @@ bool plat_cable_sense(link_sense *o)
 	}
 	return true;
 }
-bool plat_usb_power(usb_power *out) { (void)out; return false; }
-bool plat_usb_power_grant(unsigned plug) { (void)plug; return false; }
-bool plat_usb_power_mode(bool automatic) { (void)automatic; return false; }
-bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n)
+/* plastron's usbrole, which makes the port a host for what wants power on
+ * the AXP2202's Type-C logic's word, and what the port then powers: a
+ * phone's tethering, an iPhone, the Link Cable's other handheld (usbhost.c,
+ * shared with the Pixel 2's) */
+#include "usbhost.c"
+
+/* The Link Cable's joiner (usbpeer.h): usb0's address taken off while it
+ * joins, where it is up (Developer Mode's boot bind, a File Transfer before):
+ * down, as the link let go takes it (brick_cablenet.c's cn_net_down), the
+ * kernel keeps no local route to it, so should the other one's cable
+ * network be the same block (cableid.h), the hello and the game's
+ * connection still leave the handheld. Back up after only where the join
+ * took it down. */
+static bool cable_join_took;
+
+void plat_cable_join(bool on)
 {
-	(void)act; (void)ifname; (void)in; (void)ip; (void)n;
-	return false;
+	link_setup();
+	if (on && !cable_join_took && cn_there() && cn_up()) {
+		cable_join_took = true;
+		fprintf(stderr, "usb: usb0 down while the Link Cable joins over the cable\n");
+		cablenet_ask(CN_DOWN);
+	} else if (!on && cable_join_took) {
+		cable_join_took = false;
+		fprintf(stderr, "usb: the Link Cable joins no more: usb0 up again\n");
+		cablenet_ask(CN_UP);
+	}
 }
-bool plat_usb_iphone(void) { return false; }
-void plat_cable_join(bool on) { (void)on; }
 
 /* The controller lets go of the cable and takes it again, so the computer
  * sees the Brick plugged in afresh, when the link needs it (cablefresh.h):

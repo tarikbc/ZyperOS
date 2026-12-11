@@ -9550,8 +9550,10 @@ Link Cable's question sets it from a game. Its value is Off, Waiting (this one h
 and the other has not joined), Linked, or Lost (the other one went). With no
 adapter in, the row is quiet and says Needs Wi-Fi (12's one name for no
 network). The Pixel 2 and the Brick (`plat_link_wifi`, the hotspot it is
-built on); the USB cable below the Pixel 2 alone (`plat_link_cable`: the
-Brick's kernel has no USB host, so its port is never read for a link).
+built on); the USB cable below where the port can give the power or be fed
+by one that does (`plat_link_cable`: the Pixel 2, the R36S, the Brick, whose
+kernel has the USB host and whose AXP2202's Type-C logic says which end gives
+the power, and the Smart Pro, whose Type-C logic is off, as the fed end).
 
 **The page**, over the paused game:
 
