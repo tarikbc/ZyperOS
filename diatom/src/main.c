@@ -108,6 +108,10 @@ typedef struct diatom_session {
 	/* RUN menu=: the player's MENU Button where it is not the handheld's
 	 * own key: "r3", "l3", "select"; "" for the key's own */
 	const char   *menu;
+	/* RUN saves=: the folder of this game's battery save where it is not
+	 * --save's (the launcher's Sync keeps a system's saves in a folder of
+	 * their own); NULL for --save's */
+	const char   *saves;
 } diatom_session;
 
 static bool game_msg(const diatom_msg *m);
@@ -3219,7 +3223,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * the launcher asked for one, is layered on top - and a state that fails
 	 * to load is not an error, it just means the game starts normally. That
 	 * fallback is what makes resume-by-default safe across a core update. */
-	diatom_save_init(g_core, sn->saves[0] ? sn->saves : g_policy.save_dir, sn->rom);
+	diatom_save_init(g_core, sn->saves ? sn->saves : g_policy.save_dir, sn->rom);
 	/* Not yet for a core that draws with the GPU: flycast2021 runs its
 	 * machine on a thread that starts with the first frame, and refuses a
 	 * state before then, so a game never resumed. Its state goes in after the
@@ -4758,6 +4762,7 @@ int main(int argc, char **argv)
 			sn.state_exit = m.exit_state[0] ? m.exit_state : NULL;
 			sn.preview    = m.preview[0]    ? m.preview    : NULL;
 			sn.card       = m.card[0]       ? m.card       : NULL;
+			sn.saves      = m.saves[0]      ? m.saves      : NULL;
 			sn.cheevos    = m.cheevos[0]    ? m.cheevos    : NULL;
 			sn.cheats     = m.cheats[0]     ? m.cheats     : NULL;
 			sn.console    = m.console;
