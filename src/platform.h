@@ -222,6 +222,9 @@ void plat_sticks_raw(bool on);   /* shared: platform.c */
  * calibrated); false where the handheld has no such stick, or before it
  * reported */
 bool plat_stick_at(int stick, int *x, int *y);   /* shared: platform.c */
+/* Whether a hand is on a stick now (src/inengine.h, ie_sticks_pushed): one
+ * off its dead middle, a button or not; for Auto Off (idle_due) */
+bool plat_sticks_pushed(void);   /* shared: platform.c */
 /* Whether the sticks can be calibrated here: the handheld's stick reader
  * (src/stickcal.h, plat_stick_gains, its own file) takes a gain for each
  * direction now, so the Sticks row shows (MENU > System, a game's Controls

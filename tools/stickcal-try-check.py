@@ -12,8 +12,7 @@ card, the two walks alike up to Try It:
     let go for the rest; then each stick visits its eight ways one after
     another, each at a reach of its own as a real stick's sides are, three
     times round, and is let go: the hold, and the next. The calibration
-    keeps the reaches and gives the gains, and Try It opens. (The card has
-    Auto Off off: it counts buttons, and the walk moves only the sticks.)
+    keeps the reaches and gives the gains, and Try It opens.
   - In Try It, the first walk holds the left stick down past the run line
     until Zyper is asleep (desk's `state` says his mode as Try It's
     cursor), lets go, pushes it right until he has stretched and stands,
@@ -230,11 +229,8 @@ def main():
         base = tmp / 'base'
         rs.demo_card(base, None, {'artwork': {}})
         desk.card_sounds(base)
-        # Auto Off counts buttons, not the sticks, and the walk drives the
-        # sticks alone for long stretches: off on this card
-        for kv in ('tour.done=1', 'autooff=0'):
-            subprocess.run([str(binary), '--set', kv], env=desk.card_env(base, None), check=True,
-                           stdout=subprocess.DEVNULL)
+        subprocess.run([str(binary), '--set', 'tour.done=1'], env=desk.card_env(base, None), check=True,
+                       stdout=subprocess.DEVNULL)
         print('as the r36s, the calibration and Try It with Zyper\'s secret:')
         g1, k1 = walk(binary, desk, tmp, base, True)
         print('as the r36s, the same calibration and Try It without it:')
