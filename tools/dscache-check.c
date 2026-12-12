@@ -212,7 +212,7 @@ static void the_cap(void)
 static void delete_one(const char *tag, const char *folder, const char *file, const char *name,
                        const gd_other *others, int n, gd_done *done)
 {
-	gd_card card = { roms, saves, states, NULL };
+	gd_card card = { roms, saves, states, NULL, false };
 	gd_game g = { folder, tag, "dsperate", "nds|zip", file, name, 0 };
 	gd_plan *p = calloc(1, sizeof *p);
 
@@ -275,7 +275,7 @@ static void the_delete(void)
 
 	/* The other shelf's zip takes nothing from its .dsperate */
 	{
-		gd_card card = { roms, saves, states, NULL };
+		gd_card card = { roms, saves, states, NULL, false };
 		gd_game g = { "Game Boy Advance", "GBA", "mgba", "gba|zip", "Pokemon HeartGold (USA).zip",
 		              "Pokemon HeartGold (USA)", 0 };
 		gd_plan *p = calloc(1, sizeof *p);
@@ -303,7 +303,7 @@ static char *slurp(const char *path)
 
 static void the_rename(void)
 {
-	gd_card card = { roms, saves, states, NULL };
+	gd_card card = { roms, saves, states, NULL, false };
 	/* realpath writes up to PATH_MAX, whatever the path: glibc's
 	 * fortified realpath aborts on a smaller buffer */
 	char d[1200], f[1200], real[PATH_MAX], tag[PATH_MAX + 256], *t;

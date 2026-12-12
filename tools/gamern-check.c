@@ -108,7 +108,7 @@ static bool rename_game(const shelf *s, const char *file, const char *to, gr_why
 	static game_list lists[NSHELVES];
 	static gd_other others[512];
 	int no = 0, i, k;
-	gd_card card = { roms, saves, states, cheats };
+	gd_card card = { roms, saves, states, cheats, false };
 	const game_entry *me = NULL;
 
 	for (i = 0; i < NSHELVES; i++) {
