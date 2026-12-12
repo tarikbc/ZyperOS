@@ -267,8 +267,38 @@ def svg_icon(n):
     f = frame(n)
     box = union([f])
     side = max(box[2], box[3]) + 2
-    return svg_doc((0, 0, side, side), svg_cells(f, box, (side - box[2]) // 2, (side - box[3]) // 2),
+    # He is turned a little, so his nose sits left of the middle of his
+    # bounding box. The icons center on the nose instead, the one thing a
+    # face is read by, moving him in whole cells (a half cell would blur).
+    dx = min(int(round(side / 2 - nose_center(f))), side - box[2])
+    return svg_doc((0, 0, side, side), svg_cells(f, box, dx, (side - box[3]) // 2),
                    "Zyper")
+
+
+def nose_center(f):
+    """The column of the middle of his nose, in cells from the frame's left
+    edge. The nose is the third of the head's dark ink shapes from the top
+    (the eyes come first, the mouth last)."""
+    rows = f[2]
+    seen, shapes = set(), []
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c != "ink" or (x, y) in seen:
+                continue
+            todo, cells = [(x, y)], []
+            seen.add((x, y))
+            while todo:
+                a, b = todo.pop()
+                cells.append((a, b))
+                for p in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                    if (0 <= p[1] < len(rows) and 0 <= p[0] < len(rows[p[1]])
+                            and p not in seen and rows[p[1]][p[0]] == "ink"):
+                        seen.add(p)
+                        todo.append(p)
+            shapes.append(cells)
+    assert len(shapes) == 4, "expected two eyes, a nose and a mouth"
+    xs = [a for a, _ in shapes[2]]
+    return (min(xs) + max(xs) + 1) / 2
 
 
 # The PIN gate's poses, DESIGN.md 10: at rest, the eyes shut while the PIN is
