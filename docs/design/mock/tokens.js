@@ -528,6 +528,18 @@ window.ZYPER_TOKENS = {
     "hold-charge-lit": {
       "ms": 10000,
       "curve": "-"
+    },
+    "hold-test-end": {
+      "ms": 5000,
+      "curve": "-"
+    },
+    "hold-test-idle": {
+      "ms": 10000,
+      "curve": "-"
+    },
+    "dev-read": {
+      "ms": 500,
+      "curve": "-"
     }
   },
   "curves": {

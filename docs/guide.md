@@ -679,6 +679,7 @@ than any one console:
 | **ScreenScraper** | in Connections, under Developer Mode: the account Downloads' Videos and Names and Details need, and the covers' first source. `Link`, `Linked as <your name>`, `Sign in again` after a sign-in that did not work, or `Not in this build`. **A** with no account signs in: the user name, **START**, the password, on one keyboard. **A** on a linked one asks once, then unlinks it |
 | **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in |
 | **About ZyperOS** | two pages: version, address, charge and uptime; then storage and estimated battery health |
+| **Developer Tools** | About's last row, there only while Developer Mode is on: pages for looking inside the handheld, in English - see **Developer Tools** below |
 
 The Pixel 2 has no radio, so the rows that need Wi-Fi show only while a
 USB Wi-Fi adapter is plugged in: Wi-Fi and Wi-Fi File Transfer here (USB
@@ -1859,6 +1860,54 @@ computer's cables). It is on by
 default, and kept on the card as `.userdata/pixel2/developer` (`brick` on the Brick), which the
 system reads at boot. A release image never turns the link on at boot,
 whatever that file says.
+
+**Developer Tools**, the last row of **MENU > About** while Developer Mode
+is on, holds pages for looking inside the handheld, in English on every
+handheld. L1/R1 go round its groups, A opens a page, and in a page L1/R1 go
+to the group's next one; B goes back. **Y** on any page saves a snapshot:
+the page's values as text and its picture, in the card's `Developer`
+folder. Nothing on a page changes the handheld unless **A** asks first.
+
+- **Buttons and Input** shows every control the handheld has, each lit
+  while you hold it. **A** starts a test: from then on every key, both
+  sticks, the volume keys and the hotkey chords only light their picture
+  and show what the kernel sent (its evdev code, 1 down, 0 up, 2 a repeat,
+  and the time held); nothing opens, nothing changes and no chord fires.
+  Hold **B** for five seconds to stop, a ring filling round it (a short B
+  is tested like any key); ten seconds with nothing pressed stops it too.
+  **POWER** pressed is shown and does nothing; held, it turns the handheld
+  off as always. MENU+START held a second still goes Home.
+- **GPIO** lists every line the handheld's device tree names (its keys,
+  the headphone jack's, the charger's, the motor's and the lights'), each
+  with its direction and its level now, read twice a second; Left/Right
+  filter them, A shows a line's facts. It only reads.
+- **Hardware Check** buzzes the motor once at the level chosen, and walks
+  the lights: each one white alone for a second, in order.
+- **Screen** shows test patterns on the whole screen (color bars, greys, a
+  checker, each color, a tearing bar), Up/Down changing them and
+  Left/Right stepping the backlight for the test; B puts it back.
+- **Sound** plays a tone (440 Hz, 1 kHz, a sweep or noise) on the left, the
+  right or both sides, with where the sound goes and the volume.
+- **Power and USB** shows the battery, its draw over the last 20 seconds,
+  every charger and power line the kernel has, the USB port's role and 5 V,
+  what is plugged in and the temperatures.
+- **Clocks** shows the CPU's, the GPU's and the memory's clocks live, each
+  step they have and the one they are on.
+- **Memory and Card** shows the memory used and each program's share; A
+  measures the card's read speed (it only reads).
+- **Network** shows the cable and Wi-Fi, the USB gadget, zyperos.local and
+  SSH; A checks the internet.
+- **Logs** shows zyperos.log as it grows, the kernel's log, the crash
+  reports and the last restart; Up holds a log still, and **START** saves
+  the log pack into the `Developer` folder.
+- **Design System**, **Glyphs**, **3D Model** and **Text** show ZyperOS's
+  colors with their contrast, its type, its motion and Zyper; every
+  handheld's button glyphs; the handheld's 3D drawing, turned by hand with
+  each key lit; and every string in each language, the ones too wide for a
+  row marked.
+
+On a wide screen such as the Smart Pro's, a page's readout stands beside
+its rows.
 
 ## System Update
 

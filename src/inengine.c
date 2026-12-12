@@ -75,7 +75,7 @@ static bool chord_edge(inengine *e, in_button b, bool down)
 		e->taken[b] = false;
 		return true;
 	}
-	if (!e->menu || !e->take || !e->take(b)) return false;
+	if (!e->menu || !e->take || e->capture || !e->take(b)) return false;
 	e->taken[b] = true;
 	e->menu_chorded = true;
 	e->due = b;
@@ -96,7 +96,7 @@ static void tap_edge(inengine *e, const ie_sink *s, in_button b, bool down)
 		return;
 	}
 	if (!both && e->lr2[0] && e->lr2[1]) {
-		if (e->p->chords.battery_chord && e->battery) e->battery();
+		if (e->p->chords.battery_chord && e->battery && !e->capture) e->battery();
 		e->lr2_chorded = true;
 	}
 	if (!down && !e->lr2_chorded) {
@@ -178,7 +178,8 @@ static void edge(inengine *e, const ie_sink *s, in_button b, bool down)
 	 * and no MENU (the level keys and POWER are no game's buttons) */
 	if (down && e->sel_wait && b != IN_SELECT && in->kind != IK_LEVEL && in->kind != IK_POWER)
 		e->sel_chorded = true;
-	if (b == IN_SELECT && e->menu_as == IN_SELECT) {
+	/* Under Developer Tools' test SELECT is SELECT alone (ie_capture) */
+	if (b == IN_SELECT && e->menu_as == IN_SELECT && !e->capture) {
 		select_edge(e, s, down);
 		return;
 	}
@@ -221,8 +222,9 @@ static void source(inengine *e, const ie_sink *s, in_button b, int src, bool dow
 	bool was, now;
 
 	if (!in_info_of(b) || !e->p) return;
-	/* A stick's press that is MENU's stand-in is MENU, never itself */
-	if (b == e->menu_as && (b == IN_R3 || b == IN_L3)) {
+	/* A stick's press that is MENU's stand-in is MENU, never itself, but
+	 * under Developer Tools' test, where every key is its own */
+	if (b == e->menu_as && (b == IN_R3 || b == IN_L3) && !e->capture) {
 		b = IN_MENU;
 		src = IE_SRC_AS;
 	}
@@ -375,7 +377,7 @@ void ie_menu_as(inengine *e, const ie_sink *s, in_button as)
 void ie_tick(inengine *e, const ie_sink *s, uint32_t now_ms)
 {
 	e->now = now_ms;
-	if (!e->sel_wait || e->sel_chorded || now_ms - e->sel_down < MB_HOLD_MS) return;
+	if (e->capture || !e->sel_wait || e->sel_chorded || now_ms - e->sel_down < MB_HOLD_MS) return;
 	/* SELECT alone held long enough: MENU, held, SELECT no more */
 	e->sel_wait = false;
 	e->sel_menu = true;
@@ -440,6 +442,14 @@ void ie_forget(inengine *e)
 		for (k = 0; k < STICK_DIRS; k++) e->stick[i].held[k] = false;
 	}
 	e->moved = true;
+}
+
+void ie_capture(inengine *e, bool on)
+{
+	/* SELECT waiting as MENU's stand-in waits no more: under the test it
+	 * is SELECT, and after it a new press starts its wait again */
+	e->sel_wait = e->sel_chorded = e->sel_menu = false;
+	e->capture = on;
 }
 
 void ie_sticks_raw(inengine *e, bool on)
