@@ -1413,7 +1413,8 @@ build-native/startfail-check: tools/startfail-check.c src/startfail.c src/startf
 
 # The on-screen keyboard's d-pad: down from the grid onto the action row under
 # a column, up from an action key onto the column under its center, the wraps
-# at every edge, and the action keys' labels on each layer. No SDL.
+# at every edge, and the action keys' labels on each layer; and the number
+# pad's keys, moves and field. No SDL.
 check-kbnav: build-native/kbnav-check
 	@./build-native/kbnav-check
 

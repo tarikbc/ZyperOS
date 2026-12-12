@@ -176,6 +176,10 @@ extern int shot_kb_ss_user;      /* --kb-ss-user: the ScreenScraper sign-in's ti
 extern int shot_kb_link;         /* --kb-link: the Link Cable's code, asked */
 extern int shot_kb_rename_shown; /* --kb-rename-shown: Rename's for a name shown only */
 extern int shot_kb_rename_empty; /* ... `empty`: its field emptied */
+extern int shot_kp;              /* --keypad PLACES: the number pad, or -1 */
+extern const char *shot_kp_text;  /* ... on these digits */
+extern int shot_kp_row, shot_kp_col;           /* --kpsel ROW COL: its focus */
+extern int shot_kp_from_row, shot_kp_from_col; /* --kpfrom ROW COL: its glide's start */
 extern int shot_slot_sel;
 extern int shot_slots;
 extern int shot_jump;

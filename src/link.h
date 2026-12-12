@@ -117,6 +117,9 @@
 #define LINK_SSID_MAX    33
 #define LINK_NAME_MAX    24
 #define LINK_PASS_MAX    16
+/* The host's code: four digits (link_code_typed), the joiner's number pad
+ * as many places */
+#define LINK_CODE_LEN    4
 #define LINK_GAME_MAX    96
 #define LINK_LINE_MAX    96
 #define LINK_HOSTS_MAX   6

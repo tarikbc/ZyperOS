@@ -618,6 +618,16 @@ int shot_kb_link;
  * `empty`, the field emptied, the name it would have back in it dimmed */
 int shot_kb_rename_shown;
 int shot_kb_rename_empty;
+/* --keypad [PLACES [DIGITS]]: the number pad (DESIGN.md 11.5) over the
+ * shelf, a field of PLACES digits (4 by default, the Link Cable's code; 0
+ * for any number) holding DIGITS, the focus on 1 or on --kpsel ROW COL's
+ * key (src/kbnav.h's KP_ rows); with --shot-at MS that key pressed MS
+ * ago, or with --kpfrom ROW COL the focus gliding from that key since MS
+ * ago. Titled as --keyboard's (--kb-link the Link Cable's). */
+int shot_kp = -1;
+const char *shot_kp_text = "";
+int shot_kp_row, shot_kp_col;
+int shot_kp_from_row = -1, shot_kp_from_col;
 
 static const char *kb_title_shown(void)
 {
@@ -2065,7 +2075,7 @@ static void shot_compose_once(app *a)
 
 		paused_backdrop(a, bg, 1.0f);
 		if (bg) SDL_DestroyTexture(bg);
-	} else if (shot_kb || shot_wait || shot_cheevos || shot_cheevo_card >= 0) {
+	} else if (shot_kb || shot_kp >= 0 || shot_wait || shot_cheevos || shot_cheevo_card >= 0) {
 		ui_scrim(a->r, 0);
 	}
 	if (shot_cheer >= 0) {
@@ -2094,6 +2104,17 @@ static void shot_compose_once(app *a)
 			                 shot_kb_layer, shot_kb_row, shot_kb_col, (unsigned)shot_at);
 		else kb_preview(a->r, kb_title_shown(), shot_kb_text,
 		                shot_kb_layer, shot_kb_row, shot_kb_col);
+	}
+	if (shot_kp >= 0) {
+		if (shot_kp_from_row >= 0)
+			kb_preview_digits_glide(a->r, kb_title_shown(), shot_kp_text, shot_kp,
+			                        shot_kp_from_row, shot_kp_from_col, shot_kp_row,
+			                        shot_kp_col, shot_at >= 0 ? (unsigned)shot_at : 0u);
+		else if (shot_at >= 0)
+			kb_preview_digits_press(a->r, kb_title_shown(), shot_kp_text, shot_kp,
+			                        shot_kp_row, shot_kp_col, (unsigned)shot_at);
+		else kb_preview_digits(a->r, kb_title_shown(), shot_kp_text, shot_kp,
+		                       shot_kp_row, shot_kp_col);
 	}
 	/* The in-game notice is not drawn by this process - Diatom composites it
 	 * over the game - so it cannot be screenshotted like the rest. Rendered

@@ -2060,7 +2060,8 @@ built in. The game runs on
    shows a code of four digits, `4821`. The code is new each time it hosts.
 3. On the other: MENU, **Link Cable**, **Join**. It looks for a handheld that
    hosts and lists it; choose it with **A**, type the four digits the first
-   one shows (the keyboard's top row), and press **START**.
+   one shows on the number pad (**A** types the digit under the cursor, **B**
+   deletes), and press **START**.
 4. Both close their menus by themselves and the games go on, linked. A
    notice says **Linked with Pixel 2 ...** (or **Brick ...**) on each. Use the link in the game
    as with a real cable (in Pokémon, the Cable Club).

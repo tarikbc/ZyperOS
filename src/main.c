@@ -8115,6 +8115,22 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && argv[i + 1][0] != '-') shot_kb_text = argv[++i];
 			if (i + 1 < argc && argv[i + 1][0] != '-') shot_kb_title = argv[++i];
 		}
+		else if (!strcmp(argv[i], "--keypad")) {
+			shot_kp = 4;
+			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
+				shot_kp = atoi(argv[++i]);
+			if (i + 1 < argc && argv[i + 1][0] != '-') shot_kp_text = argv[++i];
+		}
+		else if (!strcmp(argv[i], "--kpsel") && i + 2 < argc) {
+			shot_kp_row = atoi(argv[i + 1]);
+			shot_kp_col = atoi(argv[i + 2]);
+			i += 2;
+		}
+		else if (!strcmp(argv[i], "--kpfrom") && i + 2 < argc) {
+			shot_kp_from_row = atoi(argv[i + 1]);
+			shot_kp_from_col = atoi(argv[i + 2]);
+			i += 2;
+		}
 		else if (!strcmp(argv[i], "--kb-ss-user")) shot_kb_ss_user = 1;
 		else if (!strcmp(argv[i], "--kb-link")) shot_kb_link = 1;
 		else if (!strcmp(argv[i], "--kb-rename-shown")) {
@@ -9069,7 +9085,7 @@ int main(int argc, char *argv[])
 		if (shot_card2) shot_card2_set(&a);
 		if (a.screen == SCREEN_GAMES) prime_window(&a, a.sys_cursor);
 		if (shot_at >= 0 && !shot_launch && !shot_portload && !shot_loadstate && !shot_poweroff &&
-		    (!shot_kb || shot_press != SHOT_STEP))
+		    (!shot_kb || shot_press != SHOT_STEP) && shot_kp < 0)
 			shot_motion(&a);
 		if (shot_portload) shot_portload_take(&a);
 		else if (shot_loadstate) shot_loadstate_take(&a);

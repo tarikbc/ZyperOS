@@ -164,7 +164,7 @@ bool link_name_of_ssid(const char *ssid, char *out, unsigned n)
 
 bool link_code_typed(const char *typed, char *out, unsigned n)
 {
-	char c[5];
+	char c[LINK_CODE_LEN + 1];
 	int k = 0;
 
 	if (n) out[0] = '\0';
@@ -172,11 +172,11 @@ bool link_code_typed(const char *typed, char *out, unsigned n)
 		unsigned char ch = (unsigned char)*typed;
 
 		if (ch == ' ' || ch == '-') continue;
-		if (!isdigit(ch) || k == 4) return false;
+		if (!isdigit(ch) || k == LINK_CODE_LEN) return false;
 		c[k++] = (char)ch;
 	}
-	if (k != 4 || n < 5) return false;
-	c[4] = '\0';
+	if (k != LINK_CODE_LEN || n < LINK_CODE_LEN + 1) return false;
+	c[LINK_CODE_LEN] = '\0';
 	snprintf(out, n, "%s", c);
 	return true;
 }

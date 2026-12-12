@@ -113,6 +113,19 @@ static bool desk_cable(void)
 	return e && *e == '1';
 }
 
+/* Desk mode as the Wi-Fi's joiner, for a check of the Join page and the
+ * code typed on its number pad (tools/link-code-check.py): with
+ * ZYPEROS_DESK_LINK_WIFI naming hosts ("Pixel 2 0C11,Brick B3E4") a scan
+ * finds their networks at once, and a join says in the log the network and
+ * the password it would join with, and waits, never joined. This
+ * computer's own Wi-Fi is never touched. */
+static const char *desk_wifi(void)
+{
+	const char *e = getenv("ZYPEROS_DESK_LINK_WIFI");
+
+	return e && *e ? e : NULL;
+}
+
 /* The host it meets: ZYPEROS_DESK_LINK_HOST (a stand-in, or one handheld
  * of two), or NULL for the other end of this computer's cable network */
 static const char *desk_cable_host(void)
@@ -196,6 +209,7 @@ static int desk_cable_addr(char *addr, unsigned n, char *host, unsigned hn)
 #define lop_udp_send linknet_send
 static bool lop_resident(const char *line) { return plat_resident_line("%s", line); }
 static bool desk_cable(void) { return false; }
+static const char *desk_wifi(void) { return NULL; }
 static int desk_cable_addr(char *addr, unsigned n, char *host, unsigned hn)
 {
 	(void)addr; (void)n; (void)host; (void)hn;
@@ -254,7 +268,8 @@ static link_medium medium_now(void)
 	/* The cable only where two of this device can link on one
 	 * (plat_link_cable): a Brick's port is never read for it */
 	return m != LINK_NONE ? m
-	     : link_medium_of(hotspot_available(), plat_link_cable() && cable_side() != LINK_SIDE_NONE);
+	     : link_medium_of(hotspot_available() || desk_wifi(),
+	                      plat_link_cable() && cable_side() != LINK_SIDE_NONE);
 }
 
 static void view_now(link_view *v, bool stopping)
@@ -707,9 +722,12 @@ link_page_end link_page(app *a, SDL_Texture *bg)
 
 					uisound_play(DS_SOUND_ACCEPT);
 					/* The code the host's page shows, typed here: the
-					 * network's password, new each time it hosts */
+					 * network's password, new each time it hosts. Four
+					 * digits and nothing else, so the number pad, its four
+					 * places shown (DESIGN.md 11.5, 11.72) */
 					snprintf(title, sizeof title, T(S_LINK_CODE_ASK), v.hosts[host_sel]);
-					if (keyboard_prompt(a, title, typed, (int)sizeof typed) == KB_ACCEPT && a->running &&
+					if (keyboard_prompt_digits(a, title, typed, (int)sizeof typed,
+					                           LINK_CODE_LEN) == KB_ACCEPT && a->running &&
 					    !link_join_pick(host_sel, typed))
 						uisound_play(DS_SOUND_DENY);
 					memset(typed, 0, sizeof typed);
@@ -1015,24 +1033,47 @@ static bool g_radio_known, g_radio_was_off;
 
 static bool lop_scan_start(void)
 {
+	if (desk_wifi()) return true;
 	if (!g_radio_known) {
 		g_radio_was_off = wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
 		g_radio_known = true;
 	}
 	return wifi_up() && wifi_scan_start();
 }
-static int  lop_scan_poll(void) { return wifi_scan_poll(); }
+static int  lop_scan_poll(void) { return desk_wifi() ? 1 : wifi_scan_poll(); }
 
 static int lop_scan_take(char ssids[][LINK_SSID_MAX], int max)
 {
 	wifi_net nets[WIFI_MAX_NETS];
-	int n = wifi_scan_take(nets, WIFI_MAX_NETS), i;
+	const char *p = desk_wifi();
+	int n, i;
 
+	/* Desk mode's hosts, each by its name's network */
+	if (p) {
+		for (i = 0; *p && i < max; i++) {
+			char name[LINK_NAME_MAX];
+			size_t len = strcspn(p, ",");
+
+			snprintf(name, sizeof name, "%.*s", (int)len, p);
+			link_ssid(name, ssids[i], LINK_SSID_MAX);
+			p += len;
+			if (*p == ',') p++;
+		}
+		return i;
+	}
+	n = wifi_scan_take(nets, WIFI_MAX_NETS);
 	for (i = 0; i < n && i < max; i++) snprintf(ssids[i], LINK_SSID_MAX, "%s", nets[i].ssid);
 	return i;
 }
 
-static bool lop_join_start(const char *ssid, const char *pass) { return wifi_join_temp(ssid, pass); }
+static bool lop_join_start(const char *ssid, const char *pass)
+{
+	if (desk_wifi()) {
+		fprintf(stderr, "link: desk mode joins %s with the password %s, and waits\n", ssid, pass);
+		return true;
+	}
+	return wifi_join_temp(ssid, pass);
+}
 
 /* The supplicant asked at most twice a second: each ask is a fork of
  * wpa_cli out of the launcher */
@@ -1041,6 +1082,7 @@ static int lop_join_poll(char *addr, unsigned n)
 	static unsigned at;
 	unsigned now = plat_now_ms();
 
+	if (desk_wifi()) return 0;
 	if (at && now - at < 500u) return 0;
 	at = now ? now : 1;
 	return wifi_join_temp_poll(addr, (int)n);
@@ -1048,7 +1090,7 @@ static int lop_join_poll(char *addr, unsigned n)
 
 static void lop_join_end(void)
 {
-	wifi_join_temp_end();
+	if (!desk_wifi()) wifi_join_temp_end();
 	if (g_radio_known && g_radio_was_off) wifi_down();
 	g_radio_known = g_radio_was_off = false;
 }

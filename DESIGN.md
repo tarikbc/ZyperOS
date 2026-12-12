@@ -1736,6 +1736,53 @@ button and label and then the end of the label, never the key's edge. Keys are
 ink, since the fill's lime is 1.3:1 on Beard's ground). A press pops the key
 in **press** and plays **accept**; a delete plays **back**.
 
+**The number pad.** *(2026-12-11: the Link Cable's Join opened the whole
+keyboard for a code of four digits, and a code is typed on a phone's keys,
+not on a QWERTY. My call: a number pad of its own, the keyboard's sibling,
+for every field that takes digits alone.)* A field of digits alone gets a
+phone's keys instead of the keyboard (`kb_prompt_digits`, called as
+`kb_prompt` is; its layout and moves in src/kbnav.c): **1 2 3**, **4 5 6**,
+**7 8 9**, and under them **delete**, **0** and **done**, the two keys of the
+action row a number has, each with its button's glyph beside its word as
+there (B delete, START done). It is the keyboard's panel to the unit: its
+title, rule, field and quiet line where they are over the letters, the
+three keys of a row across the keys' width (274 each, the keyboard's gaps
+between them) and the four rows in the room of the keyboard's five (76
+high), so it opens where the keyboard would and the title has the same
+room. The same keys (**raised**, **radius.key**, digits in **menu**
+**text-soft**), the same **accent** focus with **on-accent** ink, the same
+press pop and sounds: A types and plays **accept**, B deletes and plays
+**back** (held, it repeats, and so does A held on delete when the press
+began there), START is done, MENU cancels, and the quiet line says only
+**MENU Cancel**. A key with no room plays **edge**, as the keyboard's full
+field does.
+
+- **It opens on 1**, the first key of every code. Up, Down, Left and Right
+  go round at every edge, as a list does: Right from 3 is 1, Up from 2 is
+  0, Down from done is 3. A step plays **move**.
+- **The focus glides** from key to key in **quick** on the **out** curve,
+  from wherever it is when the next press comes, round an edge too, as a
+  menu's fill goes back up its list (8.2, 11.3): the lime moves, and each
+  key's ink is **on-accent** where the lime is over it. No new token. (The
+  keyboard's focus still steps from key to key, section 14.)
+- **A field of so many digits** (`places`; the Link Cable's code, four)
+  shows each place: a digit typed stands centered in its own, so none moves
+  once typed (4's tabular digits), and each place still empty is a short
+  bar in **text-dim** on the line the digits stand on. A place is the
+  widest digit's width and a grid step at each side, the places three steps
+  apart, centered in the field; the keyboard's caret stands in the gap
+  before the next place. A digit past the last place is not taken (**edge**),
+  and START or done with a place still empty is refused with **deny**, the
+  empty places saying why; with all filled it is taken. A field of any
+  number of digits is the keyboard's field, its text from the left.
+- **No layers and no cursor.** X, Y, L1 and R1 have nothing to do here
+  and play **deny**: a code of a few digits is typed again faster than a
+  cursor walks it. X is not the page's Quit while the pad is up, as it is
+  not while the keyboard is.
+- Fields that take digits alone, and so the pad: the Link Cable's code
+  (11.72). Every other field takes letters (a Wi-Fi password, a name, a
+  search, an account, an API key) and keeps the keyboard.
+
 ### 11.6 Volume and brightness bar
 A pill (src/osdbar.c) 452 x 64 at the top center, 22 below the top edge:
 **surface** at 93%, **edge**, **elevation.bar**. The mark - a speaker whose
@@ -7130,6 +7177,9 @@ ahead are asked for again when the grid is back. The row keeps eight.
 What this document describes and the code does not do yet. Each line goes
 when its change lands.
 
+- The keyboard's focus steps from key to key; the number pad's glides in
+  **quick**, as a menu's fill does (11.5, 2026-12-11).
+
 - A page's two-line heading is laid out three ways (`DS_HEAD_BALANCED`,
   `DS_HEAD_TWO`, `DS_HEAD_SUB`).
 - The keys on every screen stand on one foot since 1.0.6, `DS_FOOT_Y`
@@ -10131,15 +10181,16 @@ Brick's kernel has no USB host, so its port is never read for a link).
 - **Joining**: "Looking for a handheld that hosts" with the dots and "On the
   other one: Link Cable, then Host.", scanned again every 3 s; once some are
   found, "Choose the handheld to join" over them as rows, the one under the
-  cursor the **accent** fill. A opens the keyboard (11.5), "Code shown on
-  Pixel 2 0C11", whose top row is the digits (no number pad of its own: the
-  keyboard every other entry uses); START with the code joins, "Joining
-  Pixel 2 0C11" while it does, and the keyboard's cancel goes back to the
-  list.
-  Spaces are dropped; anything that is not four digits says so under the
-  tiles, and a wrong code fails as a join that did not work ("Check the
-  code and try again"): the host's network turns it down, and nothing is
-  sent.
+  cursor the **accent** fill. A opens the number pad (11.5), "Code shown on
+  Pixel 2 0C11", its four places empty and the focus on 1; START with the
+  four digits joins, "Joining Pixel 2 0C11" while it does, START with fewer
+  is refused, and MENU goes back to the list. *(2026-12-11: it was the
+  whole keyboard, whose top row is the digits; a code is typed on a
+  phone's keys.)* What is typed is read as four digits all the same
+  (`link_code_typed`, spaces and dashes dropped, anything else said under
+  the tiles), and a wrong code fails as a join that did not work ("Check
+  the code and try again"): the host's network turns it down, and nothing
+  is sent.
 - **Linked**, the page closes on both and the game goes on at once, with a
   notice (11.7): **Link Cable** over "Linked with Pixel 2 0C11". The row
   opens "Linked with ..." and "While a menu is open on one, the other one
