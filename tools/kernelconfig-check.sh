@@ -55,7 +55,27 @@ for symbol in $(sed -n -E 's/^(# )?(CONFIG_[A-Za-z0-9_]+)( is not set|=).*/\2/p'
 done
 [ "$held" -gt 0 ] && ok "$held options of linux-px2.config hold in linux.config"
 
-# 3. The AIC8800D80 USB adapters (a69c:8d80, a69c:8d81), which no driver in
+# 3. The USB Wi-Fi adapters that rtl8xxxu drives only with an option or a
+#    firmware file the stock setup leaves out: the RTL8188CUS's ids (0bda:8176
+#    and the rest) are in rtl8xxxu's table only under RTL8XXXU_UNTESTED, and
+#    the RTL8188GU (0bda:b711) loads rtlwifi/rtl8710bufw_*.bin, which
+#    Buildroot's RTL_81XX option does not install: external.mk adds them, and
+#    both defconfigs must turn that option on
+[ "$(sed -n 's/^CONFIG_RTL8XXXU_UNTESTED=//p' "$C")" = y ] &&
+	ok "linux.config builds rtl8xxxu's RTL8188CUS ids (RTL8XXXU_UNTESTED)" ||
+	bad "$C lacks CONFIG_RTL8XXXU_UNTESTED=y: no driver claims 0bda:8176 (RTL8188CUS)"
+for f in rtl8710bufw_SMIC rtl8710bufw_UMC; do
+	grep -q "^LINUX_FIRMWARE_FILES += .*rtlwifi/$f\.bin" plastron/buildroot/external.mk &&
+		ok "external.mk installs rtlwifi/$f.bin (RTL8188GU)" ||
+		bad "external.mk does not add rtlwifi/$f.bin: an RTL8188GU (0bda:b711) finds no firmware"
+done
+for d in px2 r36s; do
+	grep -qx 'BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX=y' plastron/buildroot/configs/${d}_defconfig &&
+		ok "${d}_defconfig turns on LINUX_FIRMWARE_RTL_81XX, which external.mk's two files hang on" ||
+		bad "${d}_defconfig lacks BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX=y: no RTL8188GU / RTL8188CUS firmware"
+done
+
+# 4. The AIC8800D80 USB adapters (a69c:8d80, a69c:8d81), which no driver in
 #    the kernel takes: AIC's out-of-tree driver, built against this config by
 #    plastron's package/aic8800 with the kernel's firmware loader, its USB
 #    firmware held to its sums there, and a usb_modeswitch config for the USB

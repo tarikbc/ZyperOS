@@ -7,6 +7,16 @@ PLASTRON_DEVICE = $(call qstrip,$(BR2_PLASTRON_DEVICE))
 
 include $(sort $(wildcard $(BR2_EXTERNAL_PX2_PATH)/package/*/*.mk))
 
+# The RTL8188GU / RTL8710BU's firmware (rtl8xxxu, 0bda:b711): linux-firmware
+# has rtlwifi/rtl8710bufw_SMIC.bin and rtl8710bufw_UMC.bin (the chip's two
+# foundry versions, the driver loads the one it reads from the chip), but
+# Buildroot's RTL_81XX option names neither. Added to its file list here, under
+# that option, with the same licence (LICENCE.rtlwifi_firmware.txt, already in
+# the list). The list is read when the package builds, so after its own .mk.
+ifeq ($(BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX),y)
+LINUX_FIRMWARE_FILES += rtlwifi/rtl8710bufw_SMIC.bin rtlwifi/rtl8710bufw_UMC.bin
+endif
+
 # The Pixel 2 device tree comes from ROCKNIX (board/px2/dts), including its
 # own rk3326.dtsi, which replaces mainline's the same way ROCKNIX's build does.
 # Copied in before every kernel build, not once after the source is patched:
