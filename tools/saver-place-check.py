@@ -33,7 +33,7 @@ NAME = 'The Legend of Zelda - A Link to the Past'
 sys.path.insert(0, str(ROOT / 'tools'))
 from handhelds import ids  # noqa: E402
 DEVICES = tuple(ids())
-LANGS = ('en', 'zh-Hans', 'es', 'pt-BR', 'fr', 'de', 'ja', 'it')
+LANGS = ('en', 'zh-Hans', 'es', 'pt-BR', 'fr', 'de', 'ja', 'it', 'vi')
 COVERS = {'tall': (300, 420), 'wide': (420, 236), 'square': (320, 320)}
 SNAPS = {'snap43': (640, 480), 'snap169': (640, 360), 'snapds': (256, 384)}
 fails = []

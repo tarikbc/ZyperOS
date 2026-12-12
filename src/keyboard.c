@@ -763,7 +763,8 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 				k->field_color = ink;
 			}
 			if (k->field) {
-				SDL_Rect dst = {f.x + FIELD_PAD - shift, ty, k->field_w, k->field_h};
+				SDL_Rect dst = {f.x + FIELD_PAD - shift, ty - ui_text_overhang(fk, shown),
+				                k->field_w, k->field_h};
 				SDL_RenderCopy(r, k->field, NULL, &dst);
 			}
 		}

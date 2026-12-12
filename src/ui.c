@@ -154,7 +154,8 @@ struct text_entry {
 	int w, h;
 	/* Down this far where the line was drawn in another face than `font`
 	 * (face_for: Chinese in a Lexend role), so its capitals' middle is where
-	 * the caller put `font`'s */
+	 * the caller put `font`'s; and up by the rows its marks stand over the
+	 * face's ascent (ui_text_overhang) */
 	int dy;
 	unsigned used;
 	/* A marquee's window, ended between letters (ui_text_marquee): how far
@@ -987,6 +988,32 @@ static unsigned utf8_at(const char *s, int *len)
 	return 0xFFFD;
 }
 
+/* The rows a line's ink stands over its face's ascent. Lexend's ascent is
+ * one em, and no letter of the first eight languages goes past 0.94 of it;
+ * Vietnamese capitals with two marks over them (Ấ, Ể, Ỗ, a circumflex with
+ * a tone over it) stand 1.05 to 1.08 em high. SDL_ttf draws such a line
+ * that many rows lower in its surface, and the surface that much taller
+ * (TTF_Size_Internal's ystart: every glyph's top against the face's
+ * ascent), while every caller puts a line's top where its ascent ends at
+ * the baseline. So a caller lifts the surface by these rows: the line
+ * keeps its baseline, and its marks stand over the top of its line rather
+ * than pushing the line down (DESIGN.md 4). */
+static int text_overhang(TTF_Font *f, const char *s)
+{
+	int asc, over = 0, len;
+
+	if (!f || !s) return 0;
+	asc = TTF_FontAscent(f);
+	for (; *s; s += len) {
+		unsigned c = utf8_at(s, &len);
+		int mnx, mxx, mny, mxy, adv;
+
+		if (TTF_GlyphMetrics32(f, c, &mnx, &mxx, &mny, &mxy, &adv) == 0 && mxy - asc > over)
+			over = mxy - asc;
+	}
+	return over;
+}
+
 static bool cjk_cp(unsigned c)
 {
 	return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFFEF);
@@ -1112,7 +1139,7 @@ static int hand_width(int h, const char *s)
 	return hw.w;
 }
 
-typedef struct { SDL_Surface *out; int x, asc, h; SDL_Color col; } hand_put;
+typedef struct { SDL_Surface *out; int x, asc, h, top; SDL_Color col; } hand_put;
 
 static void hand_put_run(void *ctx, TTF_Font *f, const char *run)
 {
@@ -1124,6 +1151,7 @@ static void hand_put_run(void *ctx, TTF_Font *f, const char *run)
 	if (!f) {
 		shape_mark m = shape_mark_of(hands[hp->h].f);
 
+		m.cy += (float)hp->top;
 		shape_put(hp->out, hp->x, m, pad_glyph_at(run), hp->col);
 		hp->x += m.adv;
 		return;
@@ -1132,20 +1160,48 @@ static void hand_put_run(void *ctx, TTF_Font *f, const char *run)
 	TTF_SizeUTF8(f, run, &w, NULL);
 	if (t) {
 		SDL_SetSurfaceBlendMode(t, SDL_BLENDMODE_BLEND);
-		SDL_BlitSurface(t, NULL, hp->out, &(SDL_Rect){ hp->x, hp->asc - TTF_FontAscent(f), 0, 0 });
+		SDL_BlitSurface(t, NULL, hp->out,
+		                &(SDL_Rect){ hp->x, hp->asc - TTF_FontAscent(f) - text_overhang(f, run), 0, 0 });
 		SDL_FreeSurface(t);
 	}
 	hp->x += w;
 }
 
-/* The line, its runs on the hand's baseline, as tall as the hand's line */
+/* The rows a line's runs stand over the hand's ascent, text_overhang's for
+ * a line in the hand's faces: a run of Lexend in it (a Vietnamese capital
+ * with two marks, which Caveat has not) */
+typedef struct { int h, top; } hand_top_t;
+
+static void hand_top_run(void *ctx, TTF_Font *f, const char *run)
+{
+	hand_top_t *ht = ctx;
+	int up;
+
+	if (!f) return;
+	up = text_overhang(f, run) - (TTF_FontAscent(hands[ht->h].f) - TTF_FontAscent(f));
+	if (up > ht->top) ht->top = up;
+}
+
+static int hand_top(int h, const char *s)
+{
+	hand_top_t ht = { h, 0 };
+
+	hand_runs(h, s, hand_top_run, &ht);
+	return ht.top;
+}
+
+/* The line, its runs on the hand's baseline, as tall as the hand's line and
+ * the rows its marks stand over it (hand_top) */
 static SDL_Surface *hand_render(int h, const char *s, SDL_Color col)
 {
-	hand_put hp = { NULL, 0, TTF_FontAscent(hands[h].f), h, col };
+	hand_put hp = { NULL, 0, TTF_FontAscent(hands[h].f), h, 0, col };
 	int w = hand_width(h, s);
 
 	if (w <= 0) return NULL;
-	hp.out = SDL_CreateRGBSurfaceWithFormat(0, w, TTF_FontHeight(hands[h].f), 32, SDL_PIXELFORMAT_ARGB8888);
+	hp.top = hand_top(h, s);
+	hp.asc += hp.top;
+	hp.out = SDL_CreateRGBSurfaceWithFormat(0, w, TTF_FontHeight(hands[h].f) + hp.top, 32,
+	                                        SDL_PIXELFORMAT_ARGB8888);
 	if (!hp.out) return NULL;
 	/* The ground the line's own color at none, so a soft edge blended onto
 	 * it keeps the color */
@@ -1296,11 +1352,14 @@ static SDL_Surface *render_in(TTF_Font *f, const char *s, SDL_Color col)
 	const char *p = s, *m;
 	SDL_Surface *out;
 	char part[512];
-	int x = 0, len, kind;
+	int x = 0, len, kind, over;
 
 	if (!f || !s || !*s) return NULL;
 	if (!has_marks(s)) return TTF_RenderUTF8_Blended(f, s, col);
-	out = SDL_CreateRGBSurfaceWithFormat(0, width_in(f, s), TTF_FontHeight(f),
+	/* As SDL_ttf lays a line out: its baseline the line's overhang lower
+	 * than the ascent, each part's at the same place whatever its own */
+	over = text_overhang(f, s);
+	out = SDL_CreateRGBSurfaceWithFormat(0, width_in(f, s), TTF_FontHeight(f) + over,
 	                                     32, SDL_PIXELFORMAT_ARGB8888);
 	if (!out) return NULL;
 	SDL_FillRect(out, NULL, SDL_MapRGBA(out->format, col.r, col.g, col.b, 0));
@@ -1315,15 +1374,24 @@ static SDL_Surface *render_in(TTF_Font *f, const char *s, SDL_Color col)
 			snprintf(part, sizeof part, "%.*s", (int)n, p);
 			if ((t = TTF_RenderUTF8_Blended(f, part, col))) {
 				SDL_SetSurfaceBlendMode(t, SDL_BLENDMODE_NONE);
-				SDL_BlitSurface(t, NULL, out, &(SDL_Rect){ x, 0, 0, 0 });
+				SDL_BlitSurface(t, NULL, out, &(SDL_Rect){ x, over - text_overhang(f, part), 0, 0 });
 				x += t->w;
 				SDL_FreeSurface(t);
 			}
 		}
 		if (!m) break;
 		if (SDL_LockSurface(out) == 0) {
-			if (kind < 0) menu_mark_put(out, x, menu_mark_of(f), kind, col);
-			else          shape_put(out, x, shape_mark_of(f), kind, col);
+			if (kind < 0) {
+				menu_mark mm = menu_mark_of(f);
+
+				mm.cy += (float)over;
+				menu_mark_put(out, x, mm, kind, col);
+			} else {
+				shape_mark sm = shape_mark_of(f);
+
+				sm.cy += (float)over;
+				shape_put(out, x, sm, kind, col);
+			}
 			SDL_UnlockSurface(out);
 		}
 		x += kind < 0 ? menu_mark_of(f).adv : shape_mark_of(f).adv;
@@ -1339,6 +1407,15 @@ SDL_Surface *ui_text_surface(TTF_Font *f, const char *s, SDL_Color col)
 	if (!f || !s || !*s) return NULL;
 	if ((h = hand_of(f)) >= 0) return hand_render(h, s, col);
 	return render_in(face_for(f, s), s, col);
+}
+
+int ui_text_overhang(TTF_Font *f, const char *s)
+{
+	int h;
+
+	if (!f || !s || !*s) return 0;
+	if ((h = hand_of(f)) >= 0) return hand_top(h, s);
+	return text_overhang(face_for(f, s), s);
 }
 
 /* ---- what does not fit, said on a host ------------------------------------
@@ -1703,6 +1780,7 @@ fill:
 		if (g != f)
 			cache[oldest].dy = (TTF_FontAscent(f) - TTF_FontAscent(g)) +
 			                   (ui_cap_height(g) - ui_cap_height(f)) / 2;
+		cache[oldest].dy -= ui_text_overhang(f, s);
 		cache[oldest].tex = SDL_CreateTextureFromSurface(r, surf);
 		cache[oldest].w = surf->w;
 		cache[oldest].h = surf->h;
@@ -2138,7 +2216,7 @@ void ui_text_marquee(SDL_Renderer *r, TTF_Font *f, const char *s,
                      int x, int y, int w, unsigned phase, SDL_Color col)
 {
 	int tw = ui_text_width(f, s);
-	int over, off, i;
+	int over, off, i, up;
 	SDL_Rect clip, was;
 	SDL_bool had;
 
@@ -2158,8 +2236,11 @@ void ui_text_marquee(SDL_Renderer *r, TTF_Font *f, const char *s,
 	 * let this draw outside whatever panel it sits in. */
 	had = SDL_RenderIsClipEnabled(r);
 	if (had) SDL_RenderGetClipRect(r, &was);
-	clip.x = x; clip.y = y;
-	clip.w = w; clip.h = TTF_FontHeight(f);
+	/* Lifted by the marks over the ascent (ui_text_overhang), as ui_text
+	 * lifts the line, so they are not clipped off */
+	up = ui_text_overhang(f, s);
+	clip.x = x; clip.y = y - up;
+	clip.w = w; clip.h = TTF_FontHeight(f) + up;
 	/* All of it outside the caller's clip: nothing to draw */
 	if (!clip_in(r, &clip, had ? &was : NULL)) {
 		SDL_RenderSetClipRect(r, had ? &was : NULL);
@@ -2186,7 +2267,7 @@ void ui_text_marquee(SDL_Renderer *r, TTF_Font *f, const char *s,
 		SDL_Rect dst;
 
 		if (!e) { SDL_RenderSetClipRect(r, had ? &was : NULL); return; }
-		dst.x = x - off; dst.y = y; dst.w = e->w; dst.h = e->h;
+		dst.x = x - off; dst.y = y - up; dst.w = e->w; dst.h = e->h;
 
 		/* THE WINDOW ENDS BETWEEN LETTERS WHERE THE TEXT RESTS. Its ends at
 		 * x and x + w fall wherever the letters do, and at the start the

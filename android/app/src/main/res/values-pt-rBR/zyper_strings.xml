@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ZyperOS Installer's own words, in the desktop installer's terms ("write", never "flash") and the
      firmware's (res/strings/GLOSSARY.md). Every language the firmware has: values-de, -es, -fr, -it,
-     -ja, -pt-rBR and -zh-rCN. -->
+     -ja, -pt-rBR, -vi and -zh-rCN. -->
 <resources>
     <!-- Home -->
     <string name="zy_product">Instalador</string>

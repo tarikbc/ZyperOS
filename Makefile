@@ -1403,7 +1403,7 @@ build-native/gamefile-check: tools/gamefile-check.c src/gamefile.c src/gamefile.
 
 # What the shelf says when a core would not load (src/startfail.h): another
 # machine's build, a library it needs, a library too old, a function nothing
-# has, or nothing more known, in each of the eight languages, with the core's
+# has, or nothing more known, in each of the languages, with the core's
 # file name and the name dlerror gave, cut where it is long. No SDL.
 check-startfail: build-native/startfail-check
 	@./build-native/startfail-check
@@ -1947,7 +1947,7 @@ build-native/clients-check: tools/clients-check.c src/clients.c src/clients.h FO
 
 # Button hints (src/keyhints.h), the one component that says what each
 # button does: rows in order and in their room, a list packed into a panel's
-# row and read back in all eight languages.
+# row and read back in every language.
 # When a panel screen draws (src/pace.h): its heartbeat while still, every
 # pass while anything moves, the memory idle after 2 s
 check-pace: build-native/pace-check
@@ -4069,6 +4069,20 @@ check-textarrows:
 		ZYPEROS_HEADLESS=1 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
 		  ./build-native/textarrows-check; \
 	else echo "skipped: no SDL2 for the text arrows check"; fi
+
+# Vietnamese capitals with two marks, over Lexend's ascent: their line on
+# its baseline, the marks drawn (ui_text_overhang)
+check-textmarks:
+	@if pkg-config --exists sdl2 SDL2_ttf SDL2_image; then \
+		mkdir -p build-native; \
+		$(CC) -std=gnu11 -D_GNU_SOURCE -O1 -g -Wall -Wextra \
+		  $$(pkg-config --cflags sdl2 SDL2_ttf SDL2_image) -Isrc \
+		  -o build-native/textmarks-check tools/textmarks-check.c src/ui.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
+		  src/themefile.c src/linebreak.c src/blur.c src/cardgen.c src/cardart.c src/cardart_draw.c src/sysmark.c $(I18N_SRC) \
+		  $$(pkg-config --libs sdl2 SDL2_ttf SDL2_image) -lm && \
+		ZYPEROS_HEADLESS=1 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
+		  ./build-native/textmarks-check; \
+	else echo "skipped: no SDL2 for the text marks check"; fi
 
 # MP4's tape labels' handwriting: what Caveat has not, in Lexend or Noto,
 # run by run (ui_hand_face), never boxes
