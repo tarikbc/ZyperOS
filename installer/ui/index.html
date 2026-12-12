@@ -32,8 +32,6 @@
      extras (the player's PICO-8, PortMaster for use without Wi-Fi), for an
      erase the systems on the home, and the review that names the card and
      its size before anything is written -->
-<!-- The step or the write on the left, and the handheld the card is for on
-     the right (the side) -->
 <div class="body">
 <main class="screen" id="main">
 	<div class="head">
@@ -215,20 +213,6 @@
 	<button class="go" id="finished-back">Done</button>
 </section>
 
-<!-- The handheld the card is for, as zyperos.com shows it (app.js,
-     renderSide()), once one is chosen: on the Handheld step, large; on every
-     step after it and through the write, small; turning slowly either way.
-     Its poster until its model draws, and in place of the model when the web
-     view can't draw it -->
-<aside class="side" id="side" aria-label="Handheld">
-	<div class="stage" id="stage">
-		<span class="device" id="model" hidden>
-			<img class="device-poster" id="model-poster" alt="" draggable="false">
-			<canvas id="model-canvas" role="img"></canvas>
-		</span>
-	</div>
-	<p class="side-name"><span id="side-name"></span><span class="side-test" id="side-test" hidden>In testing</span></p>
-</aside>
 </div>
 
 <footer class="bottom" id="bottom">

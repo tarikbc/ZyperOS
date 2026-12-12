@@ -73,7 +73,9 @@ Add, the extras when nothing can go on that card).
    keys go from card to card, and Enter or Space chooses. The chosen card's
    picture becomes its 3D model, with ZyperOS's home on its screen, turning
    slowly: a drag turns it, the pointer over it stops it, and nothing moves
-   when the computer asks for reduced motion.
+   when the computer asks for reduced motion. Its poster shows until its
+   model is ready, and stays when the computer's web view can't draw 3D
+   (WebKitGTK on some Linux systems has no WebGL). No other step shows it.
 2. **Card:** put the card in. It shows up by itself, with what is on it.
    The only card is chosen by itself; with several, click one. A card with
    its lock switch down is shown, but can't be chosen. Past this step, a
@@ -170,15 +172,6 @@ Add, the extras when nothing can go on that card).
    card. **Erase and install** has the card's name and size in a box to
    tick, and its button is in warning's color, off until the box is
    ticked. The button starts the write.
-
-**The handheld in the side.** On every step after Handheld, and while the
-card is written, the handheld chosen stays at the right, small, with its
-name, so it is always clear which handheld the card is for. It turns slowly
-there too, at 30 frames a second, as smooth at its size for a quarter of the
-work; the pointer over it, a drag, reduced motion or a hidden window stop
-it. Its picture shows until its model is ready, and stays in its place when
-the computer's web view can't draw 3D (WebKitGTK on some Linux systems has
-no WebGL) or a model can't be read: the window never waits for it.
 
 **The Brick's graphics and Wi-Fi files.** The Brick (and the Smart Pro,
 which runs its system) needs closed files for its graphics and its Wi-Fi
@@ -349,7 +342,7 @@ card whose games partition isn't mounted and a locked card; `?image=bad`
 makes the image file one it refuses, `?image=smartpro` the TrimUI Smart
 Pro's, with no `SHA256SUMS` beside it; `?fail=get` stops the write with a
 failed download, `?fail=write` partway through the write; `?no3d` is a web
-view with no WebGL, which shows each handheld's picture in place of its
+view with no WebGL, which shows each handheld's poster in place of its
 model).
 
 ### The installer's own updates

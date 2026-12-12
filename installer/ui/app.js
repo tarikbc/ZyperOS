@@ -139,7 +139,7 @@ const TRACK = { device: "Handheld", card: "Card", action: "What to do", board: "
 // (released()). All of them from the first frame (offered()), In testing on
 // those this installer's release does not carry until the newest release
 // says it has them too. The chosen one's picture turns into its model
-// (renderSide())
+// (renderModel())
 for (const d of DEVICES) {
 	const b = document.createElement("button");
 	b.className = "pick";
@@ -720,7 +720,7 @@ function render() {
 	// Set only when it changes: it is read out when it does
 	const text = stop ? stop.text : "";
 	if (note.textContent !== text) note.textContent = text;
-	renderSide();
+	renderModel();
 }
 
 // The track: each step that applies, the one on screen, and those seen and
@@ -1394,7 +1394,7 @@ function show(name) {
 	state.screen = name;
 	renderUpdate();
 	renderTrack(selected());
-	renderSide();
+	renderModel();
 }
 
 // ---- the write -----------------------------------------------------------
@@ -1802,9 +1802,8 @@ async function findUpdate() {
 // ZyperOS screen the site puts on it, and the list that frames and lights
 // each one (3d/devices.json), all copied from site/ by tools/site-3d.py. On
 // the Handheld step each card has its poster, all to scale, and the chosen
-// card's picture is its model; on every step after it and through the write,
-// the model stands small in the side, so the card's handheld stays in sight.
-// In a card or in the side it turns slowly, as on the site: a drag turns it,
+// card's picture is its model; no other step has one. In its card it turns
+// slowly, as on the site: a drag turns it,
 // a hover pauses it, and reduced motion, a hidden window or a model out of
 // sight stop it. One canvas and one WebGL context, moved to where the model
 // is: three.js and each model are loaded the first time they are needed,
@@ -1812,9 +1811,9 @@ async function findUpdate() {
 // and stays when the web view has no WebGL or a model can't load: the window
 // never waits for it.
 
-const side = {
+const site = {
 	// The site's list by id, once it is read; null until then, and when it
-	// can't be: the cards have only their names then, and the side too
+	// can't be: the cards have only their names then
 	info: null,
 	// The view (pixel2.js's mount()) once it is up, and its promise meanwhile
 	view: null,
@@ -1850,15 +1849,15 @@ function homeShot(d) {
 
 const pickOf = (id) => document.querySelector(`[data-group=device] [data-value="${id}"]`);
 
-// The site's list: each card's poster, then the side
+// The site's list: each card's poster
 async function readSite() {
 	try {
 		const r = await fetch("3d/devices.json");
 		if (!r.ok) return;
-		side.info = Object.fromEntries((await r.json()).devices.map((d) => [d.id, d]));
+		site.info = Object.fromEntries((await r.json()).devices.map((d) => [d.id, d]));
 	} catch (_) { return; }
 	for (const b of document.querySelectorAll("[data-group=device] [data-value]")) {
-		const d = side.info[b.dataset.value];
+		const d = site.info[b.dataset.value];
 		if (!d) continue;
 		const shot = b.querySelector(".shot");
 		const img = document.createElement("img");
@@ -1878,89 +1877,70 @@ async function readSite() {
 // handheld wider than tall (the Smart Pro) on a card two columns wide. Again
 // when the window's size changes
 function renderScale() {
-	if (!side.info) return;
+	if (!site.info) return;
 	const box = document.querySelector("[data-group=device]");
 	const shown = [...box.querySelectorAll(".pictured")].filter((b) => !b.hidden);
 	for (const b of shown) {
-		const [w, h] = side.info[b.dataset.value].size_mm;
+		const [w, h] = site.info[b.dataset.value].size_mm;
 		b.classList.toggle("wide", w > h);
 	}
-	const tall = Math.max(...shown.map((b) => side.info[b.dataset.value].size_mm[1]));
+	const tall = Math.max(...shown.map((b) => site.info[b.dataset.value].size_mm[1]));
 	let k = Infinity;
 	for (const b of shown) {
 		const pic = b.querySelector(".pic");
 		if (!pic.clientWidth) return;
-		k = Math.min(k, (pic.clientWidth - 28) / side.info[b.dataset.value].size_mm[0], (pic.clientHeight - 10) / tall);
+		k = Math.min(k, (pic.clientWidth - 28) / site.info[b.dataset.value].size_mm[0], (pic.clientHeight - 10) / tall);
 	}
 	if (k < Infinity) box.style.setProperty("--px-mm", Math.max(0.2, k).toFixed(3) + "px");
 }
 new ResizeObserver(() => renderScale()).observe(document.querySelector("[data-group=device]"));
 
-// Where the model is for the screen and step on show: in the chosen card on
-// the Handheld step, in the side after it, with its name; nowhere until a
-// handheld is chosen
-function renderSide() {
-	const choosing = state.screen === "main" && state.step === "device";
+// The model is in the chosen card's picture on the Handheld step; nowhere
+// else. It shows once that handheld's model has drawn, over its poster
+const modelCanvas = document.createElement("canvas");
+modelCanvas.id = "model-canvas";
+modelCanvas.setAttribute("role", "img");
+function renderModel() {
 	const id = state.device;
-	const d = id && side.info ? side.info[id] || null : null;
-	const inSide = !!id && !choosing;
-	$("side").classList.toggle("vacant", !inSide);
-	$("side").setAttribute("aria-hidden", inSide ? "false" : "true");
-	$("model").hidden = !d;
-	$("side-name").textContent = id ? DEVICE[id] : "";
-	$("side-test").hidden = !id || released(id);
+	const d = id && site.info ? site.info[id] || null : null;
 	if (!d) {
 		for (const b of document.querySelectorAll("[data-group=device] .ready")) b.classList.remove("ready");
 		return;
 	}
-	if (side.shown !== id) {
-		side.shown = id;
-		const f = frameOf(d);
-		const box = $("model");
-		box.style.setProperty("--ratio", f.ratio);
-		box.style.setProperty("--floor", ((f.fh - f.bh) / 2 / f.fh * 100).toFixed(2) + "%");
-		box.style.setProperty("--body", (f.bw / f.fw * 100).toFixed(1) + "%");
-		$("model-poster").src = "3d/" + d.model.poster;
-		$("model-poster").alt = d.model.label + " running ZyperOS.";
-		$("model-canvas").setAttribute("aria-label", d.model.label + " running ZyperOS. Drag it to turn it.");
+	if (state.screen !== "main" || state.step !== "device") return;
+	if (site.shown !== id) {
+		site.shown = id;
+		modelCanvas.setAttribute("aria-label", d.model.label + " running ZyperOS. Drag it to turn it.");
 		drawModel(id, d);
 	}
-	// The canvas goes where the model is shown: the chosen card's picture,
-	// or the side's box. It shows once that handheld's model has drawn
-	const canvas = $("model-canvas");
-	const host = choosing ? pickOf(id).querySelector(".shot") : $("model");
-	if (canvas.parentNode !== host) host.append(canvas);
-	const ready = side.drawn === id;
-	for (const b of document.querySelectorAll("[data-group=device] [data-value]")) b.classList.toggle("ready", choosing && ready && b.dataset.value === id);
-	$("model").classList.toggle("ready", !choosing && ready);
-	// In a card, the card's name says it all; in the side, the model is a
-	// picture with its own name once it shows
-	canvas.setAttribute("aria-hidden", choosing || !ready ? "true" : "false");
-	$("model-poster").setAttribute("aria-hidden", !choosing && !ready ? "false" : "true");
-	// Small, beside a step or the write, it turns at 30 frames a second: as
-	// smooth at its size and speed, for a quarter of the work at 120 Hz
-	if (side.view) side.view.setFrameRate(choosing ? 0 : 30);
+	const host = pickOf(id).querySelector(".shot");
+	if (modelCanvas.parentNode !== host) host.append(modelCanvas);
+	const ready = site.drawn === id;
+	for (const b of document.querySelectorAll("[data-group=device] [data-value]")) b.classList.toggle("ready", ready && b.dataset.value === id);
+	// The card's name says it all
+	modelCanvas.setAttribute("aria-hidden", "true");
+	if (site.view) site.view.setFrameRate(0);
 }
 
 async function drawModel(id, d) {
-	if (side.broken.has(id)) return;
+	if (site.broken.has(id)) return;
 	const options = { glb: d.model.glb, frameMm: d.model.frame_mm, studio: d.model.studio, shots: [homeShot(d)] };
 	try {
-		if (!side.view) {
-			side.mounting = side.mounting || import("./3d/pixel2.js")
-				.then((m) => m.mount($("model-canvas"), options));
-			side.view = await side.mounting;
+		if (!site.view) {
+			site.mounting = site.mounting || import("./3d/pixel2.js")
+				.then((m) => m.mount(modelCanvas, options));
+			site.view = await site.mounting;
 		}
-		if (!(await side.view.show(options))) return;
+		if (!(await site.view.show(options))) return;
 	} catch (_) {
 		// No WebGL, no import maps, or a model that can't load: its poster
-		side.mounting = null;
-		side.broken.add(id);
+		site.mounting = null;
+		site.broken.add(id);
 		return;
 	}
-	if (side.shown !== id) return;
-	side.drawn = id;
-	renderSide();
+	if (site.shown !== id) return;
+	site.drawn = id;
+	renderModel();
 }
 
 // Arrow keys go from card to card; Enter or Space chooses the one in focus
@@ -2032,8 +2012,8 @@ function demo() {
 	const handlers = {};
 	const emit = (name, payload) => (handlers[name] || []).forEach((h) => h({ payload }));
 	const q = new URLSearchParams(location.search);
-	// ?no3d: a web view with no WebGL (as WebKitGTK can be), so the side
-	// shows each handheld's poster
+	// ?no3d: a web view with no WebGL (as WebKitGTK can be), so the cards
+	// show each handheld's poster
 	if (q.has("no3d")) {
 		const get = HTMLCanvasElement.prototype.getContext;
 		HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
