@@ -581,7 +581,7 @@ es = Trayendo tu partida nueva de %s
 pt-BR = Trazendo seu save novo de %s
 fr = Votre sauvegarde arrive de %s
 de = Hole den neueren Spielstand von %s
-ja = %s から新しいセーブデータを取得しています
+ja = %s から新しいセーブを取得中
 it = Prendo il salvataggio nuovo da %s
 
 [sync.loading_wifi]
