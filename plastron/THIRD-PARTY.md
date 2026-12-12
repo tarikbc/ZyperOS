@@ -113,6 +113,24 @@ Diatom's.
   kernel's rtl8xxxu driver; the RTL8723BU adapters load
   `rtl8723bu_nic.bin`. Closed, and redistributable under the
   same licence, as `WHENCE` says of every one of them.
+- **aic8800** (GPL-2.0-only), https://github.com/shenmintao/aic8800d80 at
+  139780f220e8d9b3fe59d453996f208fc77ab9da: AIC's ((c) AIC semiconductor)
+  USB Wi-Fi driver for the AIC8800D80 adapters, as that repository keeps it
+  building on current kernels, from AIC's driver for the Tenda U11; AIC
+  agreed to its source being under GPLv2, which
+  https://github.com/radxa-pkg/aic8800 (commit 969601fd) records and whose
+  `src/LICENSE` that repository's `LICENSE` copies
+  (`package/aic8800/`, on the Pixel 2's and the R36S's images). And the
+  AIC8800D80's USB firmware from the same commit, eight files (775,052
+  bytes) in `/lib/firmware/aic8800D80`: AIC's, closed, with no license file
+  of their own there; linux-firmware carries AIC's SDIO build of the same
+  chip's firmware under `LICENSE.aic` (redistribution of the unchanged
+  files allowed), but not this USB build, whose `fmacfw` differs from it.
+  Of the eight, `fw_adid_8800d80_u02.bin` is the same bytes as
+  linux-firmware's `aic/aic8800d80/fw_adid_8800d80_u02.bin`.
+  `package/aic8800/aic8800.mk` holds each to its SHA-256. The ids of the USB
+  drive these adapters show first, which a usb_modeswitch config of the
+  package ejects, are the driver's own `aic.rules`'.
 - **Python** 3.14 (PSF-2.0 and others), https://python.org, with
   **libffi** (MIT), **xz**'s liblzma (0BSD and public domain) and
   **SDL2_mixer** (Zlib), https://libsdl.org: what **PortMaster**

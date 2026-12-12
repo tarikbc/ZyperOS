@@ -124,6 +124,11 @@ BR2_PACKAGE_WIRELESS_REGDB=y
 # ejects it and it comes back as the Wi-Fi device. There is no udev to run
 # the data's rule; usbrole runs the rule's program (package/usbrole)
 BR2_PACKAGE_USB_MODESWITCH_DATA=y
+# AIC8800D80 USB adapters (a69c:8d80, Wi-Fi 6, such as the Tenda U11): AIC's
+# out-of-tree driver and the chip's USB firmware (package/aic8800), loaded by
+# the adapter's alias (usbrole), and a usb_modeswitch config for the USB drive
+# they show first (a69c:5723 and the rest). Nothing loads without one in
+BR2_PACKAGE_AIC8800=y
 # curl, which ZyperOS's online features run (src/net.c: scraping,
 # RetroAchievements), over OpenSSL, as on the Brick; ZyperOS brings its own CA
 # bundle

@@ -1,0 +1,27 @@
+config BR2_PACKAGE_AIC8800
+	bool "aic8800"
+	depends on BR2_LINUX_KERNEL
+	help
+	  USB Wi-Fi adapters on AIC's AIC8800D80 chip (802.11ax, 2.4
+	  and 5 GHz), such as the Tenda U11 and many unbranded AX900
+	  dongles: AIC's out-of-tree USB driver, aic_load_fw.ko (it
+	  uploads the chip's firmware, as a69c:8d80) and aic8800_fdrv.ko
+	  (the Wi-Fi itself, once the chip comes back as a69c:8d81), and
+	  the AIC8800D80's firmware in /lib/firmware/aic8800D80.
+
+	  AIC's driver as https://github.com/shenmintao/aic8800d80 keeps
+	  it building on current kernels (GPL-2.0-only), at one commit,
+	  built with the kernel's firmware loader (CONFIG_USE_FW_REQUEST)
+	  and without its Bluetooth zero-length-packet helper.
+
+	  The firmware is AIC's, closed: the USB build of it, from the
+	  same commit, as the driver loads it. linux-firmware carries
+	  AIC's SDIO build of the chip's firmware under LICENSE.aic, not
+	  the USB one. The build refuses any file whose SHA-256 is not
+	  the one in aic8800.mk.
+
+	  Many of these adapters first show a USB drive with their
+	  Windows driver on it (a69c:5721 to a69c:5732). The driver's
+	  own udev rules eject that drive; here usbrole runs
+	  usb_modeswitch for it, with the configs this package puts in
+	  /etc/usb_modeswitch.d (StandardEject, the same SCSI eject).
