@@ -947,6 +947,23 @@ static void builds(void)
 				snprintf(what, sizeof what, "%s: no build of its own; its .userdata folder, %s, names the image "
 				         "that carries it in config/handhelds", d->id, d->userdata ? d->userdata : "(none)");
 				ck(carried && d->userdata && !strcmp(d->userdata, b->id), what);
+				/* Its USB port's policy is its image's: the board's usbrole
+				 * defaults (ROLE=) come with the image, so the launcher
+				 * must know the port as the image's own handheld does
+				 * (a host by default or a device first, src/usbport.h).
+				 * The R36S Plus and the R36H once said nothing: a device
+				 * first, on a port usbrole holds a host, so File Transfer
+				 * never reached a computer over the cable */
+				for (j = 0; j < N_HANDHELDS; j++) {
+					const device_profile *o = HANDHELDS[j].p;
+
+					if (strcmp(o->id, b->id)) continue;
+					snprintf(what, sizeof what, "%s: the USB port's policy (usb_port) of %s, whose image "
+					         "carries it", d->id, o->id);
+					ck(d->usb_port.host_default == o->usb_port.host_default &&
+					   d->usb_port.udc_peer == o->usb_port.udc_peer &&
+					   d->usb_port.cable_hint == o->usb_port.cable_hint, what);
+				}
 				continue;
 			}
 			snprintf(what, sizeof what, "%s: its build is its profile's device, its .userdata folder its id",
