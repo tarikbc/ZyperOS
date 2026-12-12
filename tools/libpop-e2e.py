@@ -14,12 +14,10 @@ from. Four starts on a scratch card:
    read before the first frame, and the saved library written;
 2. a slow card (tools/slowcard.c: each directory entry under its Roms waits
    1 ms, as a card that reads slowly), with 2996 NES games and 600 SNES games
-   copied on since: the pop-up comes up a hold-scan (1 s) into the read and
-   not before, and says "Updating the library"; while it is up its count of
-   the games found rises, also inside a folder (a count no folder's read ends
-   on: the count is said as a directory is read); a press on the home moves
-   the cursor meanwhile; at the end it says "3596 new games" under "1 new
-   system", and the home's row makes room, SNES coming into it; then it goes;
+   copied on since: nothing comes up while the start's read goes on, however
+   long it is, and a press on the home moves the cursor meanwhile; at the end
+   it says "3596 new games" under "1 new system", and the home's row makes
+   room, SNES coming into it; then it goes;
 3. the same card at its own pace, nothing changed: nothing comes up;
 4. one NES game more, at its own pace: nothing while it reads, and at its
    end "1 new game" under "On the shelves now";
@@ -157,50 +155,31 @@ def slow_start(binary, card, tmp, slow):
     print(f'{NES_NEW} NES and {SNES_NEW} SNES games copied on, a card that reads slowly')
     games(card / 'Roms/NES', NES_NEW, 'nes', first=100)
     games(card / 'Roms/SNES', SNES_NEW, 'sfc')
-    total = 4 + 3 + NES_NEW + SNES_NEW
     s = Start(binary, card, tmp, '2-slow', slow)
-    seen, moved, early = [], None, []
+    moved, early = None, []
     try:
         if not s.w.up('systems'):
             check(False, 'the launcher up on the home')
             return
         # Every frame's state until the read is over and the pop-up has said
-        # what changed and gone: its count while up, and a press meanwhile
+        # what changed and gone: nothing up while it reads, and a press meanwhile
         def watch():
             nonlocal moved
             st = s.w.state()
             lp = st.get('libpop') or {}
-            if lp.get('up'):
-                seen.append((lp.get('ms', 0), lp.get('head', ''), lp.get('body', '')))
-                if lp.get('ms', 0) < HOLD_SCAN:
-                    early.append(lp.get('ms'))
-                if moved is None and lp.get('body') == 'Updating the library':
-                    was = st.get('cursor')
-                    s.w.press('right')
-                    moved = dw.until(lambda: s.w.state().get('cursor') not in (None, was))
-            done = s.checked() and any(b != 'Updating the library' for _, _, b in s.said())
+            if lp.get('up') and lp.get('body') == 'Updating the library':
+                early.append(lp.get('ms'))
+            if moved is None and not s.checked():
+                was = st.get('cursor')
+                s.w.press('right')
+                moved = dw.until(lambda: s.w.state().get('cursor') not in (None, was))
+            done = s.checked() and any(b != 'Updating the library' for _, b, _ in s.said())
             return done and not lp.get('up')
         dw.until(watch, ceiling=dw.CEILING * 2)
         said = s.said()
-        up = [ms for h, b, ms in said if b == 'Updating the library']
-        check(bool(up), f'the pop-up came up while the card was read ({said or "nothing said"})')
-        if up:
-            check(up[0] >= HOLD_SCAN, f'...a hold-scan into the read, not before ({up[0]} ms)')
-        check(not early, f'never drawn before hold-scan ({early[:3]})')
-        counts = []
-        for _, head, body in seen:
-            m = re.fullmatch(r'(\d+) games? found', head)
-            if body == 'Updating the library' and m:
-                counts.append(int(m.group(1)))
-        distinct = sorted(set(counts))
-        check(len(distinct) >= 3, f'its count rose while it was up ({len(distinct)} counts: {distinct[:4]}...)')
-        check(counts == sorted(counts), 'never going back')
-        # where a folder's read ends, in either order of NES and SNES after
-        # the Game Boy's 3 (systems.cfg's order or A to Z)
-        ends = {0, 3, 3 + 4 + NES_NEW, 3 + SNES_NEW, 4 + NES_NEW, SNES_NEW, 4 + NES_NEW + SNES_NEW, total}
-        inside = [c for c in distinct if c not in ends]
-        check(bool(inside), f'...also inside a folder, as its directory was read ({inside[:3]})')
-        check(moved is True, 'a press on the home moved the cursor while it was up')
+        check(not early, f'"Updating the library" never came up while the start\'s read went on ({early[:3]})')
+        check(not any(b == 'Updating the library' for _, _, b in said), f'nor in the log ({said[:2]})')
+        check(moved is True, 'a press on the home moved the cursor while it read')
         added = NES_NEW + SNES_NEW
         check(any(h == '1 new system' and b == f'{added} new games' for h, b, _ in said),
               f'at the end: "{added} new games" under "1 new system" ({said[-1:]})')
@@ -329,8 +308,8 @@ def main():
     if fails:
         print(f'\n{len(fails)} FAILED (the launcher\'s logs: {tmp})')
         return 1
-    print('\nok: a long read of the card says so, counts, says what changed and makes room; a short one says '
-          'only what changed')
+    print('\nok: a start\'s read shows nothing while it reads and says what changed; a read asked for says so, '
+          'counts and always says its end')
     return 0
 
 

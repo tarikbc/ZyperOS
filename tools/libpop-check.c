@@ -1,6 +1,6 @@
 /* Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
  * 11.79), held on a build machine: its life on the design's clocks (nothing
- * until **hold-scan**, in over **quick**, the end's words in place, held
+ * for a start's read, whatever its length; in over **quick**, the end's words in place, held
  * **hold-short**, out over **fade-out**), what a read that is over sooner
  * says, its words in English; and the count it says, lib_scan_listing_seen
  * (src/library.h): a folder's games said one by one while its directory is
@@ -51,40 +51,33 @@ static int near(float a, float b)
 	return a > b - 0.02f && a < b + 0.02f;
 }
 
-/* A read that goes on past the hold, then says what changed */
+/* A start's read that goes on and on, then says what changed: nothing while
+ * it reads, at whatever length */
 static void long_read(void)
 {
-	const unsigned T = 10000, UP = T + DS_MS_HOLD_SCAN, E = UP + 5000;
+	const unsigned T = 10000, E = T + 20000;
 	libpop p;
 	float a = -1, r = -1;
 	unsigned s;
 
-	printf("a read that goes on:\n");
+	printf("a start's read that goes on:\n");
 	fresh(&p, T, false);
 	ck(libpop_at(&p, T, &a, &r) == LIBPOP_NONE, "nothing as it begins");
-	ck(libpop_due(&p) == UP, "due hold-scan on, for the redraw clock");
-	ck(libpop_at(&p, UP - 1, &a, &r) == LIBPOP_NONE, "nothing until hold-scan");
+	ck(libpop_due(&p) == UINT_MAX, "no frame due for it");
+	ck(libpop_at(&p, T + DS_MS_HOLD_SCAN + 1, &a, &r) == LIBPOP_NONE, "nothing past hold-scan either");
 	libpop_found(&p, 120);
+	ck(libpop_at(&p, T + 10000, &a, &r) == LIBPOP_NONE && !p.seen, "nor with games found: nothing while it reads");
+	ck(libpop_due(&p) == UINT_MAX, "still no frame due");
 	s = p.serial;
-	ck(libpop_at(&p, UP, &a, &r) == LIBPOP_READING && a == 0.0f && r == LIBPOP_RISE,
-	   "comes in at hold-scan, from nothing, above its place");
-	ck(p.serial != s, "...a new serial: Zyper hops as it comes");
-	ck(libpop_due(&p) == UINT_MAX, "nothing due once it is up");
-	ck(libpop_at(&p, UP + DS_MS_QUICK / 2, &a, &r) == LIBPOP_READING && a > 0.5f && r < LIBPOP_RISE / 2.0f,
-	   "on the out curve");
-	ck(libpop_at(&p, UP + DS_MS_QUICK, &a, &r) == LIBPOP_READING && a == 1.0f && r == 0.0f,
-	   "and in, in quick");
-	says(&p, LIBPOP_READING, "120 games found", "Updating the library", "the games found so far under the words");
-	libpop_found(&p, 100);
-	ck(p.found == 120, "the count never goes back");
 	libpop_found(&p, 4454);
-	says(&p, LIBPOP_READING, "4454 games found", "Updating the library", "and grows as the read says");
-	ck(libpop_at(&p, UP + 3000, &a, &r) == LIBPOP_READING && a == 1.0f, "up for as long as the read goes");
-	s = p.serial;
 	libpop_end(&p, true, 4307, 0, 4, E);
-	ck(p.serial != s, "its end a new serial: he hops again");
-	ck(libpop_at(&p, E, &a, &r) == LIBPOP_RESULT && a == 1.0f && r == 0.0f,
-	   "its end said in place, no second slide");
+	ck(libpop_at(&p, E, &a, &r) == LIBPOP_RESULT && a == 0.0f && r == LIBPOP_RISE,
+	   "its end, games came: comes in from nothing, above its place");
+	ck(p.serial != s, "...a new serial: Zyper hops as it comes");
+	ck(libpop_at(&p, E + DS_MS_QUICK / 2, &a, &r) == LIBPOP_RESULT && a > 0.5f && r < LIBPOP_RISE / 2.0f,
+	   "on the out curve");
+	ck(libpop_at(&p, E + DS_MS_QUICK, &a, &r) == LIBPOP_RESULT && a == 1.0f && r == 0.0f,
+	   "and in, in quick");
 	says(&p, LIBPOP_RESULT, "4 new systems", "4307 new games", "the new games under the systems that came");
 	ck(libpop_at(&p, E + DS_MS_HOLD_SHORT, &a, &r) == LIBPOP_RESULT && a == 1.0f, "held hold-short");
 	ck(libpop_at(&p, E + DS_MS_HOLD_SHORT + DS_MS_FADE_OUT / 2, &a, &r) == LIBPOP_RESULT && near(a, 0.5f),
@@ -93,6 +86,15 @@ static void long_read(void)
 	   "gone after its hold and fade-out");
 	libpop_found(&p, 9999);
 	ck(p.found == 4454, "no count after its end");
+	fresh(&p, T, false);
+	libpop_found(&p, 5000);
+	libpop_end(&p, true, 0, 0, 0, E);
+	ck(libpop_at(&p, E, &a, &r) == LIBPOP_NONE && !p.on,
+	   "a long read, nothing changed: nothing at all, never \"No new games\"");
+	fresh(&p, T, false);
+	libpop_end(&p, true, 0, 12, 0, E);
+	ck(libpop_at(&p, E, &a, &r) == LIBPOP_RESULT, "a long read, games gone: said");
+	says(&p, LIBPOP_RESULT, "On the shelves now", "12 games gone", "games gone alone");
 }
 
 /* Reads that end before the hold */
@@ -119,38 +121,38 @@ static void short_reads(void)
 	ck(!p.on, "a read whose answer is nobody's: nothing");
 }
 
-/* The ends of a read that was up */
+/* The ends of a read the player asked for, which was up */
 static void ends(void)
 {
-	const unsigned T = 30000, UP = T + DS_MS_HOLD_SCAN, E = UP + 400;
+	const unsigned T = 30000, UP = T + 10, E = UP + 400;
 	libpop p;
 	float a, r;
 
 	printf("what its end says:\n");
-	fresh(&p, T, false);
+	fresh(&p, T, true);
 	libpop_at(&p, UP, &a, &r);
 	libpop_end(&p, true, 0, 0, 0, E);
 	ck(libpop_at(&p, E, &a, &r) == LIBPOP_RESULT, "up, nothing changed: it says so");
 	says(&p, LIBPOP_RESULT, "The card is as the shelves show it", "No new games", "...in these words");
-	fresh(&p, T, false);
+	fresh(&p, T, true);
 	libpop_at(&p, UP, &a, &r);
 	libpop_end(&p, false, 9, 0, 0, E);
 	ck(libpop_at(&p, E, &a, &r) == LIBPOP_READING && a == 1.0f, "up, its answer nobody's: its words stay...");
 	ck(libpop_at(&p, E + DS_MS_FADE_OUT / 2, &a, &r) == LIBPOP_READING && near(a, 0.5f), "...fading out");
 	ck(libpop_at(&p, E + DS_MS_FADE_OUT, &a, &r) == LIBPOP_NONE && !p.on, "...gone after fade-out");
-	fresh(&p, T, false);
+	fresh(&p, T, true);
 	libpop_at(&p, UP, &a, &r);
 	libpop_end(&p, true, 0, 12, 0, E);
 	says(&p, LIBPOP_RESULT, "On the shelves now", "12 games gone", "games gone alone");
-	fresh(&p, T, false);
+	fresh(&p, T, true);
 	libpop_at(&p, UP, &a, &r);
 	libpop_end(&p, true, 5, 2, 0, E);
 	says(&p, LIBPOP_RESULT, "2 games gone", "5 new games", "games gone beside new ones");
-	fresh(&p, T, false);
+	fresh(&p, T, true);
 	libpop_at(&p, UP, &a, &r);
 	libpop_end(&p, true, 1, 2, 1, E);
 	says(&p, LIBPOP_RESULT, "1 new system", "1 new game", "one of each: the singular forms");
-	fresh(&p, T, false);
+	fresh(&p, T, true);
 	libpop_found(&p, 1);
 	says(&p, LIBPOP_READING, "1 game found", "Updating the library", "one found");
 }
@@ -159,7 +161,8 @@ static void ends(void)
  * one begun while the last one's words are up */
 static void asked(void)
 {
-	const unsigned T = 50000, UP = T + DS_MS_HOLD_SCAN, E = UP + 400;
+	const unsigned T = 50000, UP = T + 10, E = UP + 400;
+	unsigned B;
 	libpop p;
 	float a, r;
 
@@ -175,29 +178,41 @@ static void asked(void)
 	libpop_end(&p, true, 0, 0, 0, T + 50);
 	ck(libpop_at(&p, T + 50, &a, &r) == LIBPOP_RESULT && a == 0.0f,
 	   "over before a frame drew it: its end still comes in");
+	fresh(&p, T, true);
+	libpop_found(&p, 2500);
+	libpop_at(&p, T, &a, &r);
+	ck(libpop_at(&p, T + 10000, &a, &r) == LIBPOP_READING && a == 1.0f, "up for as long as the read goes");
+	says(&p, LIBPOP_READING, "2500 games found", "Updating the library", "the games found so far");
+	libpop_end(&p, true, 0, 0, 0, T + 10020);
+	ck(libpop_at(&p, T + 10020, &a, &r) == LIBPOP_RESULT, "...its end said in place, \"No new games\" too");
 	fresh(&p, T, false);
 	libpop_ask(&p);
 	ck(libpop_at(&p, T + 10, &a, &r) == LIBPOP_READING, "a start's read asked for too: up at once");
 	libpop_end(&p, true, 0, 0, 0, T + 20);
 	ck(libpop_at(&p, T + 20, &a, &r) == LIBPOP_RESULT, "...and its end said");
 	fresh(&p, T, false);
-	libpop_at(&p, UP, &a, &r);
 	libpop_end(&p, true, 3, 0, 0, E);
-	libpop_begin(&p, E + 100, false);
-	ck(libpop_at(&p, E + 100, &a, &r) == LIBPOP_READING && a == 1.0f && r == 0.0f,
+	libpop_at(&p, E, &a, &r);
+	B = E + DS_MS_QUICK + 100;
+	libpop_begin(&p, B, false);
+	ck(libpop_at(&p, B, &a, &r) == LIBPOP_READING && a == 1.0f && r == 0.0f,
 	   "a read begun while the last one's words are up takes the slab where it is");
 	says(&p, LIBPOP_READING, "0 games found", "Updating the library", "...counting again");
+	libpop_end(&p, true, 0, 0, 0, B + 300);
+	ck(libpop_at(&p, B + 300, &a, &r) == LIBPOP_READING && a == 1.0f,
+	   "...nothing changed, nobody asked: no \"No new games\"...");
+	ck(libpop_at(&p, B + 300 + DS_MS_FADE_OUT, &a, &r) == LIBPOP_NONE && !p.on, "...it fades out");
 }
 
 /* Back after being away: in again */
 static void again(void)
 {
-	const unsigned T = 40000, UP = T + DS_MS_HOLD_SCAN;
+	const unsigned T = 40000, UP = T + 10;
 	libpop p;
 	float a, r;
 
 	printf("away and back:\n");
-	fresh(&p, T, false);
+	fresh(&p, T, true);
 	libpop_again(&p, T + 500);
 	ck(libpop_at(&p, UP, &a, &r) == LIBPOP_READING && a == 0.0f, "nothing to come in again before it was up");
 	libpop_again(&p, UP + 2000);

@@ -20,7 +20,6 @@ void libpop_begin(libpop *p, unsigned now, bool asked)
 	p->reading = true;
 	p->began = now;
 	p->asked = asked;
-	p->hold = asked || up ? 0 : DS_MS_HOLD_SCAN;
 	p->on = true;
 	p->serial = serial;
 	if (up) {
@@ -33,7 +32,6 @@ void libpop_ask(libpop *p)
 {
 	if (!p->reading) return;
 	p->asked = true;
-	p->hold = 0;
 }
 
 void libpop_found(libpop *p, int games)
@@ -48,9 +46,9 @@ void libpop_end(libpop *p, bool known, int added, int gone, int systems, unsigne
 	if (!p->reading) return;
 	p->reading = false;
 	p->ended = now;
-	/* Said when it was up or asked for, or when the card changed: a start
-	 * that showed nothing and changed nothing says nothing */
-	if (known && (up || p->asked || added > 0 || gone > 0)) {
+	/* Said when it was asked for or when the card changed: a read nobody
+	 * asked for that changed nothing says nothing, up or not */
+	if (known && (p->asked || added > 0 || gone > 0)) {
 		p->result = true;
 		p->added = added;
 		p->gone = gone;
@@ -82,7 +80,9 @@ libpop_show libpop_at(libpop *p, unsigned now, float *alpha, float *rise)
 
 	if (!p->on) return LIBPOP_NONE;
 	if (p->reading) {
-		if (now - p->began < p->hold) return LIBPOP_NONE;
+		/* A read nobody asked for shows nothing while it reads, unless
+		 * it took the last one's slab while its words were up */
+		if (!p->asked && !p->seen) return LIBPOP_NONE;
 		if (!p->seen) {
 			p->seen = true;
 			p->shown_at = now;
@@ -112,7 +112,7 @@ void libpop_again(libpop *p, unsigned now)
 
 unsigned libpop_due(const libpop *p)
 {
-	return p->on && p->reading && !p->seen ? p->began + p->hold : UINT_MAX;
+	return p->on && p->reading && p->asked && !p->seen ? p->began : UINT_MAX;
 }
 
 void libpop_words(const libpop *p, libpop_show what, char *head, size_t hn, char *body, size_t bn)
