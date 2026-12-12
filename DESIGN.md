@@ -11607,14 +11607,20 @@ syncs with already. In the order first found, so a row stays where it was
 and the cursor stays on the same device as the list changes; the list
 wraps round, a long name slides. Under them Pair From Away, then the note:
 Looking for Syncthing (it keeps looking), Starting... while Syncthing comes
-up, or Connect to Wi-Fi first. A on a device adds it and shares the folders
-with it (one asking already is accepted so), then the Link Cable's panel
-says what to do there: "Accept Pixel 2 A3F6 there", "Its ID starts with
-MFZWI3D.", and the one step that takes every folder of this handheld at
-once, now and later, in Syncthing's own words: Add Device or Edit, then
-Sharing, tick Auto Accept, and Save. The dots go round; "Connected to Den
-PC" once it connects, "Linked with Den PC" and **reward** once it shares a
-folder back. B before it ever connected takes it out again. **Pair From
+up, or Connect to Wi-Fi first. A on a device adds it to Syncthing and
+nothing more (one asking already is accepted so): no folder, not trusted,
+since a device on the Wi-Fi can tell any name, a computer's too. Then the
+Link Cable's panel says what to do there: "Accept Pixel 2 A3F6 there", "Its
+ID starts with MFZWI3D.", and the one step that takes every folder of this
+handheld at once, now and later, in Syncthing's own words: Add Device or
+Edit, then Sharing, tick Auto Accept, and Save; the dots go round. Once it
+connects, "Connected to Den PC" and its ID's first two groups to check on
+its page ("Check its ID there (Actions > Show ID): it starts with
+AIR6LPZ-7K4PTTV."); A (Same: Pair) trusts it, shares the folders with it and
+makes it the handhelds' introducer, the dots going round until it takes
+them; "Linked with Den PC" and **reward** once it shares a folder back. The
+page left before that (B, MENU) takes it out again, nothing trusted. Pair
+From Away's ask shows the asking device's ID the same way. **Pair From
 Away** stays for a phone's camera on another network: this handheld's
 device ID as a QR code on Beard's surface (11.16's tile), and X again as
 text in two lines, which a phone or computer adds with Add Remote Device;

@@ -15,8 +15,12 @@
  *   - Add a Phone or Computer's list: the devices heard on the Wi-Fi and the
  *     ones asking to connect, by name and the first seven of their ID, not
  *     this one nor one Syncthing has; in the order first found as the list
- *     changes; one picked added as the introducer and the folders shared
- *     with it in one more change, its ask gone; taken out again;
+ *     changes; one picked added and nothing more (no folder, not trusted,
+ *     no introducer) until it connects and the player confirms its ID, then
+ *     trusted, the introducer, and the folders shared with it in one more
+ *     change; one left before that taken out with nothing trusted; an
+ *     address from the network with quotes or braces in it never in a
+ *     request's body; Stop Syncing;
  *   - Sync Now: every folder scanned;
  *   - a game starts: its process stopped (SIGSTOP), no CPU at all while it
  *     is (Linux: its utime and stime unchanged over the stop), and still
@@ -352,21 +356,96 @@ int main(int argc, char **argv)
 		n = found_wait(&f, l, 2);
 		CHECK(n == 2 && !strcmp(l[0].id, PEND) && !strcmp(l[1].id, NEW2), "one gone: off the list, the rest in order");
 
-		/* The one asking picked: added as the introducer, by its name, the
-		 * folders shared with it in one more change, its ask gone */
+		/* The one asking picked: added by its name, and nothing more until
+		 * the player checks its ID here once it connected */
 		{
 			syncd_job j;
+			char trusted[1200], id[SYNCD_ID];
 
 			TIMED("a computer picked", j = syncd_hub_pick(&l[0]));
 			CHECK(job_wait(&f, j) == SYNCD_JOB_DONE, "picked: Syncthing has it");
-			CHECK(log_count("PUT /rest/config/devices/AIR6LPZ", "\"introducer\":true") &&
+			CHECK(log_count("PUT /rest/config/devices/AIR6LPZ", "\"introducer\":false") &&
 			      log_count("PUT /rest/config/devices/AIR6LPZ", "\"name\":\"Den PC\""),
-			      "added as the handhelds' introducer, by its name");
-			CHECK(log_count("PUT /rest/config/folders", NULL) == 2 && log_count("PUT /rest/config/folders", PEND),
-			      "the folders shared with it in one change: %d changes", log_count("PUT /rest/config/folders", NULL));
+			      "added by its name, not as an introducer");
+			pass(&f, 1200);
+			db_get_str(db_dev(), "sync.trusted", trusted, sizeof trusted, "");
+			CHECK(!strstr(trusted, "AIR6LPZ") && !log_count("PUT /rest/config/folders", PEND) &&
+			      syncd_hub_state(NULL, 0, NULL, 0) == SYNCD_HUB_WAITING,
+			      "picked: not trusted, no folder for it, until it connects and the player checks it");
 			n = found_wait(&f, l, 1);
 			CHECK(n == 1 && !strcmp(l[0].id, NEW2), "and off the list: Syncthing has it");
+			/* It connects: its ID for the player; A on it trusts it */
+			world("{\"discovery\": {\"" NEW2 "\": {\"addresses\": [\"tcp://192.168.1.77:22000\"]}},"
+			      " \"connected\": [\"" PEND "\"]}");
+			for (i = 0; i < 100 && syncd_hub_state(NULL, 0, id, sizeof id) != SYNCD_HUB_CONNECTED; i++) pass(&f, 50);
+			CHECK(syncd_hub_state(NULL, 0, id, sizeof id) == SYNCD_HUB_CONNECTED && !strcmp(id, PEND),
+			      "connected: its ID to check, still not trusted");
+			db_get_str(db_dev(), "sync.trusted", trusted, sizeof trusted, "");
+			CHECK(!strstr(trusted, "AIR6LPZ") && !log_count("PUT /rest/config/folders", PEND),
+			      "connected and not confirmed: nothing shared with it");
+			TIMED("a computer confirmed", j = syncd_hub_confirm());
+			CHECK(job_wait(&f, j) == SYNCD_JOB_DONE &&
+			      log_count("PUT /rest/config/devices/AIR6LPZ", "\"introducer\":true"),
+			      "confirmed: the handhelds' introducer");
+			db_get_str(db_dev(), "sync.trusted", trusted, sizeof trusted, "");
+			CHECK(strstr(trusted, "AIR6LPZ") && log_count("PUT /rest/config/folders", NULL) == 2 &&
+			      log_count("PUT /rest/config/folders", PEND),
+			      "confirmed: trusted, the folders shared with it in one change: %d changes",
+			      log_count("PUT /rest/config/folders", NULL));
+			for (i = 0; i < 100 && syncd_hub_state(NULL, 0, NULL, 0) != SYNCD_HUB_LINKED; i++) pass(&f, 50);
+			CHECK(syncd_hub_state(NULL, 0, NULL, 0) == SYNCD_HUB_LINKED, "sharing a folder back: linked");
+			syncd_hub_stop();
+			pass(&f, 600);
+			CHECK(!log_has("DELETE /rest/config/devices/AIR6LPZ"), "linked: it stays as the page closes");
+
+			/* One picked that never connects, and one that connects and is
+			 * not confirmed: the page closed, nothing trusted, taken out */
+			{
+				syncd_found nf;
+
+				memset(&nf, 0, sizeof nf);
+				snprintf(nf.id, sizeof nf.id, "%s", NEW2);
+				j = syncd_hub_pick(&nf);
+				job_wait(&f, j);
+				syncd_hub_stop();
+				pass(&f, 600);
+				db_get_str(db_dev(), "sync.trusted", trusted, sizeof trusted, "");
+				CHECK(!strstr(trusted, "Q4TGW7N") && log_has("DELETE /rest/config/devices/Q4TGW7N") &&
+				      !log_count("PUT /rest/config/folders", NEW2),
+				      "picked, never connected, left: not trusted, taken out, no folder");
+				world("{\"connected\": [\"" PEND "\", \"" NEW2 "\"]}");
+				j = syncd_hub_pick(&nf);
+				job_wait(&f, j);
+				for (i = 0; i < 100 && syncd_hub_state(NULL, 0, NULL, 0) != SYNCD_HUB_CONNECTED; i++) pass(&f, 50);
+				CHECK(syncd_hub_state(NULL, 0, NULL, 0) == SYNCD_HUB_CONNECTED, "the other connects");
+				syncd_hub_stop();
+				pass(&f, 600);
+				db_get_str(db_dev(), "sync.trusted", trusted, sizeof trusted, "");
+				CHECK(!strstr(trusted, "Q4TGW7N") && log_count("DELETE /rest/config/devices/Q4TGW7N", NULL) == 2 &&
+				      !log_count("PUT /rest/config/folders", NEW2),
+				      "connected, not confirmed, left: not trusted, taken out, no folder");
+			}
+
+			/* An address from the network that is no plain address never
+			 * reaches a request's body */
+			world("{\"discovery\": {\"" HEARD "\": {\"addresses\": [\"tcp://1.2.3.4}{\\\"x\\\":1:22000\"]}},"
+			      " \"pending\": {\"" NEW2 "\": {\"name\": \"Evil \\\"Box\\\"\","
+			      " \"address\": \"1.2.3.4\\\",\\\"autoAcceptFolders\\\":true,\\\"x\\\":\\\"1:22000\"}}}");
+			n = found_wait(&f, l, 2);
+			CHECK(n == 2 && !l[0].addr[0] && !l[1].addr[0], "a found device's address with quotes or braces: none (%d, \"%s\")",
+		      n, n ? l[0].addr : "");
+			for (i = 0; i < n && strcmp(l[i].id, NEW2); i++) { }
+			if (i < n) {
+				j = syncd_hub_pick(&l[i]);
+				job_wait(&f, j);
+				CHECK(log_count("PUT /rest/config/devices/Q4TGW7N", "\"addresses\":[\"dynamic\"]") &&
+				      !log_count("PUT /rest/config/devices/Q4TGW7N", "autoAcceptFolders") &&
+				      log_count("PUT /rest/config/devices/Q4TGW7N", "Evil \\\"Box\\\""),
+				      "and never in the body; its name escaped");
+				syncd_hub_stop();
+			}
 			syncd_look(false);
+			world("{}");
 			/* Stop Syncing */
 			TIMED("a device taken out", j = syncd_device_remove(PEND));
 			CHECK(job_wait(&f, j) == SYNCD_JOB_DONE && log_has("DELETE /rest/config/devices/AIR6LPZ"),

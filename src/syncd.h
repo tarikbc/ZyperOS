@@ -190,16 +190,24 @@ typedef struct {
 void syncd_look(bool on);
 /* The ones found, in the order first found, so a row stays where it was */
 int  syncd_found_list(syncd_found *out, int max);
-/* The player picked one: added as the handhelds' introducer and the
- * folders shared with it, as after Pair From Away; one that asks already
- * is accepted so */
+/* The player picked one: added to Syncthing, and nothing more (no folder,
+ * no introducer): a device on the Wi-Fi can tell any name, a computer's
+ * too. One that asks already is accepted so. */
 syncd_job syncd_hub_pick(const syncd_found *d);
-/* The one picked since: 0 waiting for it to connect (the player adds this
- * handheld there), 1 connected and no folder shared back yet, 2 sharing a
- * folder back; its name, once Syncthing has it */
-int  syncd_hub_state(char *name, size_t n);
-/* The page left: one that never connected is taken out again (B while
- * waiting); one that did stays, no longer watched */
+/* The one picked since */
+typedef enum {
+	SYNCD_HUB_WAITING,     /* not connected yet: the player adds this handheld there */
+	SYNCD_HUB_CONNECTED,   /* connected: its ID for the player to check here (A) */
+	SYNCD_HUB_SHARING,     /* confirmed: trusted, the folders offered to it */
+	SYNCD_HUB_LINKED       /* it shares a folder back */
+} syncd_hub_kind;
+/* Its state, its name once Syncthing has it, and its ID */
+syncd_hub_kind syncd_hub_state(char *name, size_t n, char *id, size_t in);
+/* A on its ID, connected: trusted, the folders shared with it, and it the
+ * handhelds' introducer, as after Pair From Away */
+syncd_job syncd_hub_confirm(void);
+/* The page left: one not linked is no longer trusted and taken out again;
+ * a linked one stays, no longer watched */
 void syncd_hub_stop(void);
 
 /* ---- pairing from away (a computer or a phone on another network) ------- *

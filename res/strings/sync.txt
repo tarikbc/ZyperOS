@@ -881,3 +881,14 @@ fr = Ajout de %s
 de = %s wird hinzugefügt
 ja = %s を追加しています
 it = Aggiungo %s
+
+[sync.server_check]
+note = A line on Add a Phone or Computer, once the computer or phone picked connected, before any folder is shared with it, and on Pair From Away's ask: compare its ID with the one its Syncthing page shows (Actions > Show ID, in Syncthing's own words). %s is its ID's first two groups ("AIR6LPZ-7K4PTTV"). A on it says Same.
+en = Check its ID there (Actions > Show ID): it starts with %s.
+zh-Hans = 在那里核对它的 ID（操作 > 显示 ID）：开头是 %s。
+es = Comprueba su ID allí (Acciones > Mostrar ID): empieza por %s.
+pt-BR = Confira o ID dele lá (Ações > Mostrar ID): começa com %s.
+fr = Vérifiez son ID là-bas (Actions > Afficher l'ID) : il commence par %s.
+de = Prüfe dort seine ID (Aktionen > ID anzeigen): Sie beginnt mit %s.
+ja = そちらで ID を確認してください（操作 > ID を表示）。%s で始まります。
+it = Controlla lì il suo ID (Azioni > Mostra ID): inizia con %s.

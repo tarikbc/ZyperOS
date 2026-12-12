@@ -12,8 +12,9 @@ is saved: ZYPEROS_SYNC_FAKE_SAVE_MS long (Syncthing writes config.xml to
 the card and syncs it at every change; tens to hundreds of ms on a
 handheld's card). What it hears on the Wi-Fi and the devices asking to
 connect come from the JSON file $ZYPEROS_SYNC_FAKE_WORLD, read at each
-request ({"discovery": {...}, "pending": {...}}, as Syncthing's
-/rest/system/discovery and /rest/cluster/pending/devices answer). With
+request ({"discovery": {...}, "pending": {...}, "connected": [...]}, as
+Syncthing's /rest/system/discovery and /rest/cluster/pending/devices answer,
+and the devices it says are connected). With
 ZYPEROS_SYNC_FAKE_FAIL=1 it ends at once, as a Syncthing that cannot start.
 
 Standard library only.
@@ -88,7 +89,9 @@ class Handler(BaseHTTPRequestHandler):
                 devices.setdefault(did, {"deviceID": did}).update(json.loads(body or "{}"))
                 gone_pending.add(did)
             elif method == "DELETE":
+                # taken out: it may ask again
                 devices.pop(did, None)
+                gone_pending.discard(did)
             saved()
             return self.answer(200)
         if p == "/rest/config/options":
@@ -111,7 +114,10 @@ class Handler(BaseHTTPRequestHandler):
             saved()
             return self.answer(200)
         if p == "/rest/system/connections":
-            return self.answer(200, {"connections": {OTHER: {"connected": True}}})
+            conns = {OTHER: {"connected": True}}
+            for d in world("connected") or []:
+                conns[d] = {"connected": True}
+            return self.answer(200, {"connections": conns})
         if p == "/rest/stats/device":
             return self.answer(200, {})
         if p == "/rest/events":

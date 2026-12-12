@@ -120,7 +120,8 @@ static struct {
 	syncd_found found[SYNCD_FOUND];
 	int nfound;
 	char hub_id[SYNCD_ID];
-	int hub_state;
+	syncd_hub_kind hub_state;
+	bool hub_confirmed;
 	/* the devices the player confirmed (src/syncpeers.h), sync.trusted */
 	char trusted[SYNCPEERS_TRUST_MAX];
 	/* a game's start: is a newer save on its way, and two saves met */
@@ -538,6 +539,16 @@ static bool rpath(char *out, size_t n, const char *head, const char *a, const ch
 	if (!stapi_enc(a, ea, sizeof ea) || (b && !stapi_enc(b, eb, sizeof eb))) return false;
 	w = snprintf(out, n, "%s%s%s%s", head, ea, mid ? mid : "", b ? eb : "");
 	return w > 0 && (size_t)w < n;
+}
+
+/* A plain IPv4 address, "192.168.1.23", and nothing else: what came from
+ * the network (discovery, a pending device's address) goes into a REST
+ * body only so */
+static bool plain_ipv4(const char *a)
+{
+	struct in_addr in;
+
+	return a && *a && strlen(a) < 16 && inet_pton(AF_INET, a, &in) == 1;
 }
 
 /* The launcher's thread: the list into the database */
@@ -1174,10 +1185,8 @@ static void found_read(void)
 			if (js_member(v, "address", &av) && js_str(av, a, sizeof a)) {
 				char *colon = strrchr(a, ':');
 
-				if (colon && !strchr(a, '/') && !strchr(a, '[')) {
-					*colon = '\0';
-					if (strlen(a) < sizeof f->addr) snprintf(f->addr, sizeof f->addr, "%s", a);
-				}
+				if (colon) *colon = '\0';
+				if (plain_ipv4(a)) snprintf(f->addr, sizeof f->addr, "%s", a);
 			}
 			f->asks = true;
 			n++;
@@ -1210,8 +1219,8 @@ static void found_read(void)
 				snprintf(now[n].id, sizeof now[n].id, "%s", id);
 				n++;
 			}
-			/* An IPv4 address is 15 characters: anything longer is none */
-			if (!now[k].addr[0] && strlen(a) < sizeof now[k].addr) snprintf(now[k].addr, sizeof now[k].addr, "%s", a);
+			/* A plain IPv4 address, or none */
+			if (!now[k].addr[0] && plain_ipv4(a)) snprintf(now[k].addr, sizeof now[k].addr, "%s", a);
 		}
 	}
 	free(disc);
@@ -1358,14 +1367,17 @@ static void fetch_read(void)
 /* Add `id` as a device of Syncthing's, at `addr` too where known */
 static bool device_add(const char *id, const char *name, const char *addr, bool introducer)
 {
-	char path[256], body[640], esc[128], where[96] = "";
+	char path[256], body[640], esc[SYNCD_NAME * 6 + 8], where[96] = "", aj[64];
 	char idj[SYNCD_ID * 2];
 
 	if (!syncpair_id_norm(id, (char[SYNCPAIR_ID_LEN + 1]){ 0 }, SYNCPAIR_ID_LEN + 1) ||
 	    !syncfolders_json_str(id, idj, sizeof idj) || !rpath(path, sizeof path, "/rest/config/devices/", id, NULL, NULL))
 		return false;
-	syncfolders_json_str(name ? name : "", esc, sizeof esc);
-	if (addr && *addr) snprintf(where, sizeof where, ",\"tcp://%s:22000\"", addr);
+	if (!syncfolders_json_str(name ? name : "", esc, sizeof esc)) esc[0] = '\0';
+	/* Where it was heard: a plain IPv4 address only (it came from the
+	 * network), escaped as every word of the body is */
+	if (plain_ipv4(addr) && syncfolders_json_str(addr, aj, sizeof aj))
+		snprintf(where, sizeof where, ",\"tcp://%s:22000\"", aj);
 	/* A computer or a server is the handhelds' introducer (Syncthing's):
 	 * every other handheld it syncs ZyperOS's folders with is added here
 	 * too, and taken out here when it is taken out there */
@@ -1500,17 +1512,19 @@ static void pass(void)
 		}
 	}
 	/* The computer picked: connected once its player added this one
-	 * there, linked once it shares a folder back */
-	if (g.hub_id[0] && g.hub_state < 2) {
+	 * there (its ID then for the player to check here); once the player
+	 * confirmed it, the folders offered; linked once it shares one back */
+	if (g.hub_id[0] && g.hub_state != SYNCD_HUB_LINKED) {
 		char id[SYNCD_ID];
 		int d;
 
 		snprintf(id, sizeof id, "%s", g.hub_id);
 		for (d = 0; d < g.ndev; d++)
 			if (syncpair_same(g.dev[d].id, id) && g.dev[d].connected) {
-				bool back = peer_shares(id);
+				bool back = g.hub_confirmed && peer_shares(id);
 
-				if (syncpair_same(g.hub_id, id)) g.hub_state = back ? 2 : 1;
+				if (syncpair_same(g.hub_id, id))
+					g.hub_state = !g.hub_confirmed ? SYNCD_HUB_CONNECTED : back ? SYNCD_HUB_LINKED : SYNCD_HUB_SHARING;
 				break;
 			}
 	}
@@ -2082,20 +2096,37 @@ syncd_job syncd_hub_pick(const syncd_found *d)
 
 	LOCK();
 	snprintf(g.hub_id, sizeof g.hub_id, "%s", d->id);
-	g.hub_state = 0;
-	/* Accepted here as it is picked, with its name where it told it:
-	 * the folders, and the handhelds it syncs them with (it is the
-	 * introducer). Without one, Syncthing takes the name its hello
-	 * carries as it connects. */
-	if (syncpeers_trust_add(g.trusted, sizeof g.trusted, d->id)) trust_save();
-	j = job_put(JOB_ADD, d->id, d->asks ? d->name : "", d->addr, true);
+	g.hub_state = SYNCD_HUB_WAITING;
+	g.hub_confirmed = false;
+	/* Added, and nothing more: a device on the Wi-Fi can tell any name, a
+	 * computer's too. No folder, and no introducer, until the player
+	 * checks its ID here once it connected (syncd_hub_confirm) */
+	j = job_put(JOB_ADD, d->id, d->asks ? d->name : "", d->addr, false);
 	UNLOCK();
 	return j;
 }
 
-int syncd_hub_state(char *name, size_t n)
+syncd_job syncd_hub_confirm(void)
 {
-	int s, i;
+	syncd_job j = 0;
+
+	LOCK();
+	if (g.hub_id[0] && g.hub_state == SYNCD_HUB_CONNECTED) {
+		/* Its ID is the one its page shows: trusted, the folders shared
+		 * with it, and it the handhelds' introducer */
+		if (syncpeers_trust_add(g.trusted, sizeof g.trusted, g.hub_id)) trust_save();
+		g.hub_confirmed = true;
+		g.hub_state = SYNCD_HUB_SHARING;
+		j = job_put(JOB_ADD, g.hub_id, "", "", true);
+	}
+	UNLOCK();
+	return j;
+}
+
+syncd_hub_kind syncd_hub_state(char *name, size_t n, char *id, size_t in)
+{
+	syncd_hub_kind s;
+	int i;
 
 	LOCK();
 	s = g.hub_state;
@@ -2104,6 +2135,7 @@ int syncd_hub_state(char *name, size_t n)
 		for (i = 0; i < g.ndev; i++)
 			if (syncpair_same(g.dev[i].id, g.hub_id)) snprintf(name, n, "%s", g.dev[i].name);
 	}
+	if (id && in) snprintf(id, in, "%s", g.hub_id);
 	UNLOCK();
 	return s;
 }
@@ -2111,14 +2143,15 @@ int syncd_hub_state(char *name, size_t n)
 void syncd_hub_stop(void)
 {
 	LOCK();
-	/* Never connected: taken out again, and no longer trusted; else only
-	 * no longer watched */
-	if (g.hub_id[0] && g.hub_state == 0) {
+	/* Not linked: no longer trusted, and taken out again; linked, only no
+	 * longer watched */
+	if (g.hub_id[0] && g.hub_state != SYNCD_HUB_LINKED) {
 		if (syncpeers_trust_del(g.trusted, sizeof g.trusted, g.hub_id)) trust_save();
 		job_put(JOB_REMOVE, g.hub_id, NULL, NULL, false);
 	}
 	g.hub_id[0] = '\0';
-	g.hub_state = 0;
+	g.hub_state = SYNCD_HUB_WAITING;
+	g.hub_confirmed = false;
 	UNLOCK();
 }
 
@@ -2517,8 +2550,9 @@ void syncd_shot(const char *kind)
 		shot_found(2, SHOT_PHONE, "Living Room Media Server and Backups", "192.168.1.61", true);
 		g.nfound = 3;
 	}
-	snprintf(g.hub_id, sizeof g.hub_id, "%s", !strcmp(kind, "computer-on-asked") ? SHOT_PC : SHOT_NAS);
-	g.hub_state = !strcmp(kind, "computer-connected") ? 1 : 0;
+	snprintf(g.hub_id, sizeof g.hub_id, "%s", SHOT_PC);
+	g.hub_state = !strcmp(kind, "computer-connected") ? SYNCD_HUB_CONNECTED
+	            : !strcmp(kind, "computer-sharing") ? SYNCD_HUB_SHARING : SYNCD_HUB_WAITING;
 	memset(&g.pair, 0, sizeof g.pair);
 	memset(&g.in, 0, sizeof g.in);
 	if (!strncmp(kind, "handheld-", 9) && strcmp(kind, "handheld-looking") && strcmp(kind, "handheld-list")) {

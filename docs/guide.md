@@ -2164,7 +2164,10 @@ Android). Then on the handheld: **Sync > Devices > Add a Phone or Computer**.
    your handheld (or **Edit** if it is there already), open **Sharing**,
    tick **Auto Accept** and **Save**: every ZyperOS folder comes at once,
    and any new one later.
-3. The handheld says **Linked with ...** once the computer takes the
+3. Once the computer connects, the handheld shows the first letters of
+   its ID. Check them on the computer (**Actions > Show ID**) and press
+   **A** if they match: only then does the handheld share its folders.
+4. The handheld says **Linked with ...** once the computer takes the
    folders.
 
 Not on the same Wi-Fi: choose **Pair From Away** under the list. The
