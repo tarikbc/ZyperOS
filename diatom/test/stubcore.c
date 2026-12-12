@@ -101,6 +101,14 @@
  * resume's load as long as its check wants, its picture up meanwhile
  * (tools/loadstate-check.py).
  *
+ * And a game's memory: STUBCORE_HEAP_MB=N has retro_load_game take N MB
+ * from the process heap in small pieces (below malloc's mmap threshold, as a
+ * core's many small buffers are), touch them, and put one small block after
+ * them that the process keeps, as the frontend's own allocations made later
+ * are kept. retro_unload_game frees the pieces. The heap cannot shrink past
+ * that block, so what is free in it stays resident unless the frontend gives
+ * it back (test/heaptrim.py).
+ *
  * Test fixture. Not part of Diatom's runtime.
  */
 #define _GNU_SOURCE           /* RTLD_DEFAULT, on glibc */
@@ -140,6 +148,7 @@ static long     late_at = -1;          /* STUBCORE_LATE_SRAM, or -1 */
 static int      box_x = 96, box_y = 80;
 static double   phase;
 static double   audio_accum;
+static void     heap_take(void);          /* STUBCORE_HEAP_MB, below */
 static void     rumble_configure(void);   /* STUBCORE_RUMBLE, below */
 static uint16_t image[BASE_W * BASE_H];  /* STUBCORE_IMAGE's frame */
 static bool     image_on;
@@ -553,6 +562,7 @@ bool retro_load_game(const struct retro_game_info *game)
 	enum retro_pixel_format fmt = RETRO_PIXEL_FORMAT_RGB565;
 	report_load(game);                           /* content is optional here */
 	crash_configure();
+	heap_take();
 	{
 		const char *e = getenv("STUBCORE_LOAD_MS");
 		long ms = e && *e ? strtol(e, NULL, 10) : 0;
@@ -658,8 +668,40 @@ bool retro_load_game(const struct retro_game_info *game)
 }
 bool retro_load_game_special(unsigned t, const struct retro_game_info *i, size_t n)
 { (void)t; (void)i; (void)n; return false; }
+#define HEAP_PIECE (48 * 1024)
+static void  **heap_piece;
+static size_t  heap_pieces;
+
+static void heap_take(void)
+{
+	const char *e = getenv("STUBCORE_HEAP_MB");
+	size_t i, n = e && *e ? (size_t)strtol(e, NULL, 10) * 1024 * 1024 / HEAP_PIECE : 0;
+
+	if (!n) return;
+	heap_piece = calloc(n, sizeof *heap_piece);
+	if (!heap_piece) return;
+	for (i = 0; i < n; i++) {
+		heap_piece[i] = malloc(HEAP_PIECE);
+		if (!heap_piece[i]) break;
+		memset(heap_piece[i], 0xA5, HEAP_PIECE);
+	}
+	heap_pieces = i;
+	(void)!malloc(64);       /* kept: the heap's top, so it cannot shrink */
+}
+
+static void heap_give(void)
+{
+	size_t i;
+
+	for (i = 0; i < heap_pieces; i++) free(heap_piece[i]);
+	free(heap_piece);
+	heap_piece = NULL;
+	heap_pieces = 0;
+}
+
 void retro_unload_game(void)
 {
+	heap_give();
 	if (shown_log) fclose(shown_log);
 	shown_log = NULL;
 	frame_unshown = false;
