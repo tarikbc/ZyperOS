@@ -21,6 +21,11 @@ CFLAGS  += -Iinclude -Isrc -Ivendor/rcheevos/include -Ivendor/lz4
 # serialize_size() into a call to a different function entirely and made state
 # saving report "no state" while every freshly built file was correct.
 CFLAGS  += -MMD -MP
+# The first thread's name is kept (src/thname.c): its prctl and
+# pthread_setname_np must be what a core's calls reach, so they are exported
+ifneq ($(shell uname -s),Darwin)
+LDFLAGS += -Wl,--dynamic-list=src/thname.dynlist
+endif
 # zlib for zipped ROMs (src/zip.c), on every port
 LDFLAGS += -lz
 # liblzma, for a zip's LZMA entries (src/zip.c): the system's own, which
@@ -34,7 +39,7 @@ LDFLAGS += $(LZMA_LIBS)
 # Objects live under build/$(PORT)/ so host and cross builds cannot collide:
 # a leftover x86 main.o in a device link fails late and confusingly.
 BUILD := build/$(PORT)
-SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/border.c src/loadpic.c src/loading.c port/$(PORT).c
+SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/border.c src/loadpic.c src/loading.c src/thname.c port/$(PORT).c
 # Expanded where it is used, not here: a port's block below adds its own files
 # to SRC (the Pixel 2's bar, port/osdbar.c), and := took the list before they
 # were in it, so they were never built and the link failed.
@@ -129,7 +134,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-border-e2e check-pace check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-rtc check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-border-e2e check-pace check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-thname check-rtc check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -609,6 +614,14 @@ check-coreend:
 	$(FRESH_IF_BUILT)
 	@python3 test/coreend.py
 .PHONY: check-coreend
+
+# Diatom's first thread keeps its name when a core renames the thread it runs
+# on (test/thname.py): /proc/<pid>/comm says "diatom" through a game's start,
+# frames and reset. Linux only, skipped unbuilt.
+check-thname:
+	$(FRESH_IF_BUILT)
+	@python3 test/thname.py
+.PHONY: check-thname
 
 # A cartridge's clock kept apart from its battery (RETRO_MEMORY_RTC, Gambatte's
 # MBC3): <rom>.rtc written on the way out and read in at the next start

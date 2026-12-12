@@ -1,0 +1,4 @@
+{
+	prctl;
+	pthread_setname_np;
+};

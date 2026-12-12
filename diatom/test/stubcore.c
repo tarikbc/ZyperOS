@@ -101,10 +101,20 @@
  * resume's load as long as its check wants, its picture up meanwhile
  * (tools/loadstate-check.py).
  *
+ * And a core that names the thread it runs on, as some do for their own
+ * debugging: STUBCORE_RENAME=name sets the calling thread's name, both ways
+ * (prctl and pthread_setname_np), in retro_init, retro_load_game, every
+ * retro_run and retro_reset. On Linux that is what /proc/<pid>/comm says
+ * (test/thname.py).
+ *
  * Test fixture. Not part of Diatom's runtime.
  */
 #define _GNU_SOURCE           /* RTLD_DEFAULT, on glibc */
 #include <dlfcn.h>
+#include <pthread.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -246,8 +256,21 @@ static struct retro_disk_control_ext_callback tray = {
  * against (save.c, test/statereads.py). */
 static int loads;
 
+/* STUBCORE_RENAME: see the top. */
+static void core_renames_thread(void)
+{
+#ifdef __linux__
+	const char *n = getenv("STUBCORE_RENAME");
+
+	if (!n || !*n) return;
+	prctl(PR_SET_NAME, (unsigned long)n, 0, 0, 0);
+	pthread_setname_np(pthread_self(), n);
+#endif
+}
+
 void retro_init(void)
 {
+	core_renames_thread();
 	unsigned v = 0;
 
 	frame = 0;
@@ -551,6 +574,7 @@ static void frame_cost(void)
 bool retro_load_game(const struct retro_game_info *game)
 {
 	enum retro_pixel_format fmt = RETRO_PIXEL_FORMAT_RGB565;
+	core_renames_thread();
 	report_load(game);                           /* content is optional here */
 	crash_configure();
 	{
@@ -844,6 +868,7 @@ size_t retro_get_memory_size(unsigned id)
 }
 void retro_reset(void)
 {
+	core_renames_thread();
 	const char *e = getenv("STUBCORE_RESET_MS");
 	long ms = e && *e ? strtol(e, NULL, 10) : 0;
 	struct timespec ts = { ms / 1000, (ms % 1000) * 1000000L };
@@ -887,6 +912,7 @@ static uint16_t rgb565(int r, int g, int b)
 
 void retro_run(void)
 {
+	core_renames_thread();
 	int x, y, xs;
 	int16_t audio[AUDIO_MAX_FRAMES * 2];
 	size_t n, i;
