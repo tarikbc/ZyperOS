@@ -264,13 +264,19 @@ typedef struct {
 	bool own;
 	sync_net *nets;            /* the networks the others have */
 	int nnets;
+	const char *model;         /* this handheld's model */
 } read_ctx;
+
+bool syncgroups_model_bound(const char *key)
+{
+	return names("coreopt.", key) || names("core.", key);
+}
 
 static void read_file(const char *path, read_ctx *c)
 {
 	size_t n;
 	char *b = syncfile_read(path, 16u << 20, &n), *p, *e;
-	bool ours = false;
+	bool ours = false, same_model = false;
 
 	if (!b) return;
 	for (p = b; *p; p = e) {
@@ -292,6 +298,10 @@ static void read_file(const char *path, read_ctx *c)
 			ours = true;
 			continue;
 		}
+		if (k == 2 && !strcmp(f[0], "model")) {
+			same_model = c->model && c->model[0] && !strcmp(f[1], c->model);
+			continue;
+		}
 		if (k == 7 && !strcmp(f[0], "set")) {
 			sync_group g = group_named(f[1]);
 			bool lib = !strcmp(f[2], "L");
@@ -304,6 +314,9 @@ static void read_file(const char *path, read_ctx *c)
 			/* Only what a group on here names, and only as that group:
 			 * a file that names another key there says nothing of it */
 			if (g >= SG_COUNT || !(c->mask & (1u << g)) || syncgroups_of(lib, f[3]) != g) continue;
+			/* A core's options and a core picked, only from the same
+			 * model (its own file is this model's) */
+			if (!c->own && !same_model && syncgroups_model_bound(f[3])) continue;
 			i = rec_find(c->recs, lib, f[3]);
 			if (i >= 0 && c->recs->v[i].at >= at) continue;
 			if (!(r = rec_put(c->recs, lib, f[3]))) continue;
@@ -387,13 +400,13 @@ static bool is_default(bool library, const char *key, const char *value)
 }
 
 bool syncgroups_merge(db *dev, db *lib, unsigned mask, const char *dir, const char *self,
-                      const char *name, long long now, const sync_net *nets, int nnets,
+                      const char *name, const char *model, long long now, const sync_net *nets, int nnets,
                       sync_net *add, int *nadd, syncgroups_result *out)
 {
 	char path[1024], self_file[64];
 	rec_list recs = { 0 }, cur = { 0 };
 	sync_net theirs[SYNCGROUPS_NETS];
-	read_ctx c = { &recs, mask, true, theirs, 0 };
+	read_ctx c = { &recs, mask, true, theirs, 0, model };
 	syncgroups_result res = { { 0 }, 0, false };
 	text t = { 0 };
 	bool ok = true;
@@ -487,6 +500,7 @@ bool syncgroups_merge(db *dev, db *lib, unsigned mask, const char *dir, const ch
 
 	/* This one's file: its groups that are on, every setting's last word */
 	put(&t, "zyperos-settings\t1\nname\t%s\n", name ? name : "");
+	if (model && *model) put(&t, "model\t%s\n", model);
 	for (i = 0; i < recs.n; i++) {
 		char key[512], val[4096];
 

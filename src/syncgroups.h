@@ -26,7 +26,15 @@
  *
  *   zyperos-settings<TAB>1
  *   name<TAB>Brick 0C11
+ *   model<TAB>brick
  *   set<TAB><group><TAB><D or L><TAB><key><TAB><unix time><TAB><1 or 0><TAB><value>
+ *
+ * The cores' options ("coreopt.") and the core a system or a game plays on
+ * ("core.") are taken only from a handheld of the same model (its device
+ * id, src/device/<id>_profile.c): each model's profile tunes the cores'
+ * defaults for its own screen and chip, and a core chosen on one may not
+ * be on another. A file with no model line gives none of them. The cheats
+ * that are on ("cheats.") and the Super Game Boy's ("sgb.") come from all.
  *   wifi<TAB><ssid><TAB><key_mgmt><TAB><psk as wpa_supplicant writes it>
  *
  * D is the handheld's database (zyperos.db), L the card's library
@@ -87,7 +95,11 @@ int syncgroups_wpa_parse(const char *text, sync_net *out, int max);
  * lacks goes into `add` (at most SYNCGROUPS_NETS, `nadd`) for the caller to
  * save (wifi_remember). */
 bool syncgroups_merge(db *dev, db *lib, unsigned mask, const char *dir, const char *self,
-                      const char *name, long long now, const sync_net *nets, int nnets,
+                      const char *name, const char *model, long long now, const sync_net *nets, int nnets,
                       sync_net *add, int *nadd, syncgroups_result *out);
+
+/* A setting taken only from a handheld of the same model ("coreopt.",
+ * "core.") */
+bool syncgroups_model_bound(const char *key);
 
 #endif

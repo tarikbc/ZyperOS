@@ -11849,6 +11849,12 @@ there.
 **What Syncs.** A switch a group, each handheld its own: Saves, States,
 Favorites and Play Time, Theme and Look, Sounds and Music, Language and
 Clock, Game Options and Cheats, on as Sync starts; Wi-Fi and Accounts off.
+Game Options and Cheats: the cheats (the Cheats folder, and which are on)
+go everywhere; the cores' options and the core a system or a game plays on
+only between handhelds of the same model, since each model's profile tunes
+the cores' defaults and a core picked on one may not be on another (each
+settings file names its model; one that names none gives no core option).
+Its note says so: "Game options: same model only." (2026-12-12, my pick).
 Never: the display and the panel, the sticks' calibration, LED Lights,
 brightness and volume, hotkeys and button maps, shaders, the battery, USB,
 Bluetooth (`src/syncgroups.h` names each setting a group has).

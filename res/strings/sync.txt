@@ -957,3 +957,14 @@ fr = Recherche d'une sauvegarde sur %s
 de = Suche neueren Spielstand auf %s
 ja = %s の新しいセーブを確認中
 it = Cerco un salvataggio nuovo su %s
+
+[sync.what_model_note]
+note = A note under What Syncs, under sync.what_note: the cores' options and the core a game plays on sync only between handhelds of the same model (two Pixel 2s, not a Pixel 2 and a Brick); cheats sync everywhere. One line, short.
+en = Game options: same model only.
+zh-Hans = 游戏选项只在同型号间同步。
+es = Opciones de juego por modelo.
+pt-BR = Opções de jogo por modelo.
+fr = Options de jeu par modèle.
+de = Spieloptionen je Modell.
+ja = ゲーム設定は同じ機種だけ。
+it = Opzioni di gioco per modello.

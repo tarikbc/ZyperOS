@@ -61,6 +61,7 @@ void sync_start(app *a)
 		n++;
 	}
 	syncd_init(link_self_name(), plat_system_has("syncthing"), names, cores, n);
+	syncd_set_model(plat_profile() ? plat_profile()->id : "");
 	if (g_shot_kind) syncd_shot(g_shot_kind);
 }
 
@@ -724,6 +725,7 @@ static int what_build(void *ctx, menu_row *rows, int max, const char **heading)
 	}
 	rows[n++] = MENU_RULE;
 	rows[n++] = MENU_NOTE(T(S_SYNC_WHAT_NOTE));
+	rows[n++] = MENU_NOTE(T(S_SYNC_WHAT_MODEL_NOTE));
 	return n;
 }
 

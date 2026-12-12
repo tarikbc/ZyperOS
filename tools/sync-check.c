@@ -330,7 +330,8 @@ static void check_groups(void)
 	db_set_str(da, "ra.user", "player");
 	db_set_str(da, "ra.token", "secret");
 	db_set_str(la, "coreopt.GB.mgba_gb_model", "Game Boy Color");
-	CHECK(syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", 1000, NULL, 0, NULL, NULL, &r) && r.wrote,
+	db_set_str(la, "cheats.NDS.Moss Knight.nds", "0,2");
+	CHECK(syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 1000, NULL, 0, NULL, NULL, &r) && r.wrote,
 	      "the Pixel 2's settings file");
 	snprintf(p1, sizeof p1, "%s/AAAAAAA.txt", dir);
 	CHECK(file_has(p1, "set\tlook\tD\tlook.accent\t1000\t1\tpink") &&
@@ -339,28 +340,57 @@ static void check_groups(void)
 	CHECK(!file_has(p1, "volume") && !file_has(p1, "ra.token"), "the volume never; the token not with its group off");
 	CHECK(file_has(p1, "set\tlanguage\tD\tlanguage\t0\t1\ten"), "a value as it ships is older than any choice");
 	/* The Brick joins later: its own shipped values never take the Pixel 2's choice back */
-	CHECK(syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", 2000, NULL, 0, NULL, NULL, &r) &&
-	      r.changed[SG_LOOK] >= 1 && r.changed[SG_GAMEOPTS] == 1, "the Brick takes the look and the option");
+	CHECK(file_has(p1, "model\tpixel2"), "the file names its handheld's model");
+	/* The Brick is another model: the look and the cheats that are on, never
+	 * the cores' options (each model's profile tunes its own) */
+	CHECK(syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 2000, NULL, 0, NULL, NULL, &r) &&
+	      r.changed[SG_LOOK] >= 1 && r.changed[SG_GAMEOPTS] == 1 && !db_has(lb, "coreopt.GB.mgba_gb_model") &&
+	      db_has(lb, "cheats.NDS.Moss Knight.nds"),
+	      "the Brick takes the look and the cheats, not a core option of another model");
+	/* Another Pixel 2 takes the option; a file that names no model gives none */
+	{
+		db *dc = db_open(at("c-dev.db", p3, sizeof p3), DB_DEVICE), *lc = db_open(at("c-lib.db", p4, sizeof p4), DB_LIBRARY);
+		char old_file[600];
+		FILE *o;
+
+		snprintf(old_file, sizeof old_file, "%s/DDDDDDD.txt", dir);
+		if ((o = fopen(old_file, "w"))) {
+			fputs("zyperos-settings\t1\nname\tOld Pixel\n"
+			      "set\tgameopts\tL\tcoreopt.GBA.mgba_solar_sensor\t1500\t1\t5\n", o);
+			fclose(o);
+		}
+		CHECK(dc && lc && syncgroups_merge(dc, lc, all, dir, "CCCCCCC", "Pixel 2 3B90", "pixel2", 2050, NULL, 0, NULL,
+		                                   NULL, &r), "another Pixel 2 merges");
+		db_get_str(lc, "coreopt.GB.mgba_gb_model", v, sizeof v, "");
+		CHECK(!strcmp(v, "Game Boy Color"), "the same model takes the core option, got %s", v);
+		CHECK(lc && !db_has(lc, "coreopt.GBA.mgba_solar_sensor"), "a file with no model line gives no core option");
+		unlink(old_file);
+		if (dc) db_close(dc);
+		if (lc) db_close(lc);
+		snprintf(old_file, sizeof old_file, "%s/CCCCCCC.txt", dir);
+		unlink(old_file);
+	}
 	db_get_str(dbb, "look.accent", v, sizeof v, "");
 	CHECK(!strcmp(v, "pink"), "the Brick is pink, got %s", v);
 	db_get_str(dbb, "volume", v, sizeof v, "");
 	CHECK(!db_has(dbb, "ra.token") && strcmp(v, "3"), "no token, and the Brick's own volume: %s", v);
-	CHECK(syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", 2100, NULL, 0, NULL, NULL, &r) &&
+	CHECK(syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 2100, NULL, 0, NULL, NULL, &r) &&
 	      !r.changed[SG_LOOK], "the Pixel 2 keeps its pink");
 	db_get_str(da, "look.accent", v, sizeof v, "");
 	CHECK(!strcmp(v, "pink"), "the Pixel 2 is still pink, got %s", v);
 	/* Theme and Look off on the Brick: a new accent stays on the Pixel 2 */
 	db_set_str(da, "look.accent", "sky");
-	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", 3000, NULL, 0, NULL, NULL, &r);
-	syncgroups_merge(dbb, lb, all & ~(1u << SG_LOOK), dir, "BBBBBBB", "Brick 0C11", 3100, NULL, 0, NULL, NULL, &r);
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 3000, NULL, 0, NULL, NULL, &r);
+	syncgroups_merge(dbb, lb, all & ~(1u << SG_LOOK), dir, "BBBBBBB", "Brick 0C11", "brick", 3100, NULL, 0, NULL, NULL, &r);
 	db_get_str(dbb, "look.accent", v, sizeof v, "");
 	CHECK(!strcmp(v, "pink") && !r.changed[SG_LOOK], "a group off here takes nothing: %s", v);
 	/* Back to its default on the Pixel 2: gone on the Brick too */
 	db_del(la, "coreopt.GB.mgba_gb_model");
-	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", 4000, NULL, 0, NULL, NULL, &r);
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4000, NULL, 0, NULL, NULL, &r);
 	CHECK(file_has(p1, "set\tgameopts\tL\tcoreopt.GB.mgba_gb_model\t4000\t0\t"), "the option back to default, a 0");
-	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", 4100, NULL, 0, NULL, NULL, &r);
-	CHECK(!db_has(lb, "coreopt.GB.mgba_gb_model") && r.changed[SG_GAMEOPTS] == 1, "and on the Brick");
+	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4100, NULL, 0, NULL, NULL, &r);
+	CHECK(!db_has(lb, "coreopt.GB.mgba_gb_model") && r.changed[SG_GAMEOPTS] == 0,
+	      "the Brick, another model, never had it");
 
 	/* Accounts and networks, their own folder, with their group on on both */
 	{
@@ -374,8 +404,8 @@ static void check_groups(void)
 		CHECK(syncgroups_wpa_parse(text, nets, 4) == 2 && !strcmp(nets[0].ssid, "Casa 5G") &&
 		      !strcmp(nets[0].psk, "\"hunter22\"") && !strcmp(nets[1].key_mgmt, "NONE") && !nets[1].psk[0],
 		      "two networks read from wpa_supplicant's file");
-		syncgroups_merge(da, la, 1u << SG_PRIVATE, pdir, "AAAAAAA", "Pixel 2 7F2A", 5000, nets, 2, NULL, NULL, &r);
-		syncgroups_merge(dbb, lb, 1u << SG_PRIVATE, pdir, "BBBBBBB", "Brick 0C11", 5100, nets + 1, 1, add, &nadd, &r);
+		syncgroups_merge(da, la, 1u << SG_PRIVATE, pdir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 5000, nets, 2, NULL, NULL, &r);
+		syncgroups_merge(dbb, lb, 1u << SG_PRIVATE, pdir, "BBBBBBB", "Brick 0C11", "brick", 5100, nets + 1, 1, add, &nadd, &r);
 		db_get_str(dbb, "ra.token", v, sizeof v, "");
 		CHECK(!strcmp(v, "secret") && nadd == 1 && !strcmp(add[0].ssid, "Casa 5G") &&
 		      !strcmp(add[0].psk, "\"hunter22\""), "the token, and only the network the Brick lacks: %d", nadd);

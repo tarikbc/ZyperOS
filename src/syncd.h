@@ -90,6 +90,11 @@ void syncd_init(const char *name, bool engine, const char *const *systems, const
  * (a redraw). */
 bool syncd_tick(const syncd_facts *f, unsigned now_ms);
 
+/* This handheld's model, its device id ("pixel2"): the cores' options and
+ * the cores picked sync only between handhelds of one model
+ * (src/syncgroups.h) */
+void syncd_set_model(const char *model);
+
 /* MENU's switch: on starts it (at the next pass), off stops the process
  * (its config and the card's files stay); either returns at once */
 bool syncd_on(void);

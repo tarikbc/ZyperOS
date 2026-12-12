@@ -79,6 +79,7 @@ static struct {
 	bool engine, on, started_once;
 	unsigned mask;
 	char name[SYNCD_NAME];
+	char model[24];               /* this handheld's model, its device id */
 	char *systems[SYNCD_SYSTEMS], *cores[SYNCD_SYSTEMS];
 	int nsys;
 	stapi api;
@@ -1040,7 +1041,7 @@ static void settings_merge(const char *my_short, const char *name, unsigned mask
 	if (m) {
 		settings_dir(dir, sizeof dir);
 		syncfile_mkdirs(dir);
-		if (syncgroups_merge(db_dev(), db_lib(), m, dir, my_short, name, now_s(), NULL, 0, NULL, NULL, &r))
+		if (syncgroups_merge(db_dev(), db_lib(), m, dir, my_short, name, g.model, now_s(), NULL, 0, NULL, NULL, &r))
 			for (k = 0; k < SG_COUNT; k++)
 				if (r.changed[k]) g.changed |= 1u << k;
 	}
@@ -1056,7 +1057,7 @@ static void settings_merge(const char *my_short, const char *name, unsigned mask
 		}
 		private_dir(dir, sizeof dir);
 		syncfile_mkdirs(dir);
-		if (syncgroups_merge(db_dev(), db_lib(), 1u << SG_PRIVATE, dir, my_short, name, now_s(), nets, nnets,
+		if (syncgroups_merge(db_dev(), db_lib(), 1u << SG_PRIVATE, dir, my_short, name, g.model, now_s(), nets, nnets,
 		                     add, &nadd, &r)) {
 			if (r.changed[SG_PRIVATE]) g.changed |= 1u << SG_PRIVATE;
 			for (i = 0; i < nadd; i++)
@@ -1956,6 +1957,11 @@ bool syncd_tick(const syncd_facts *f, unsigned now_ms)
 	if (lists) lists_merge(my_short, name, mask);
 	if (settings) settings_merge(my_short, name, mask);
 	return redraw;
+}
+
+void syncd_set_model(const char *model)
+{
+	snprintf(g.model, sizeof g.model, "%s", model ? model : "");
 }
 
 bool syncd_on(void) { return g.on; }
