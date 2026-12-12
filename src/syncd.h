@@ -101,6 +101,7 @@ typedef struct {
 	char name[SYNCD_NAME];
 	char via[SYNCD_NAME];   /* the computer that introduced it, by name; "" for one paired here */
 	bool connected;
+	long long seen;         /* unix time this one last saw it connected, 0 never */
 } syncd_device;
 
 int  syncd_devices(syncd_device *out, int max);

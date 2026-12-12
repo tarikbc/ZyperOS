@@ -368,11 +368,32 @@ static void trust_save(void)
 	db_set_str(db_dev(), "sync.trusted", g.trusted);
 }
 
+/* "2026-12-12T00:37:01.123Z" as unix time; 0 for none (Syncthing's zero,
+ * year 1) */
+static long long iso_time(const char *s)
+{
+	struct tm tm;
+	int y, mo, d, h, mi, se;
+
+	if (!s || sscanf(s, "%d-%d-%dT%d:%d:%d", &y, &mo, &d, &h, &mi, &se) != 6 || y < 2000) return 0;
+	memset(&tm, 0, sizeof tm);
+	tm.tm_year = y - 1900;
+	tm.tm_mon = mo - 1;
+	tm.tm_mday = d;
+	tm.tm_hour = h;
+	tm.tm_min = mi;
+	tm.tm_sec = se;
+	return (long long)timegm(&tm);
+}
+
 static void devices_read(void)
 {
 	char *cfg = get("/rest/config/devices"), *con = get("/rest/system/connections");
-	jsv it = { 0 }, e, v, conns = { 0 };
+	char *stats = get("/rest/stats/device");
+	jsv it = { 0 }, e, v, conns = { 0 }, st = { 0 };
 	int n = 0;
+
+	if (stats) st = js_root(stats, strlen(stats));
 
 	if (con) {
 		jsv root = js_root(con, strlen(con));
@@ -393,6 +414,11 @@ static void devices_read(void)
 			if (js_member(e, "introducedBy", &v)) js_str(v, d.via, sizeof d.via);
 			if (conns.b && js_member(conns, d.id, &c) && js_member(c, "connected", &cv))
 				d.connected = js_is_true(cv);
+			if (st.b && js_member(st, d.id, &c) && js_member(c, "lastSeen", &cv)) {
+				char t[40];
+
+				if (js_str(cv, t, sizeof t)) d.seen = iso_time(t);
+			}
 			/* A device being added that never answered yet is not one of
 			 * the player's devices */
 			if (!d.name[0] && !d.connected) continue;
@@ -415,6 +441,7 @@ static void devices_read(void)
 	}
 	free(cfg);
 	free(con);
+	free(stats);
 }
 
 /* The devices the folders are shared with: the trusted ones
@@ -1529,6 +1556,7 @@ void syncd_shot(const char *kind)
 	snprintf(g.dev[2].id, sizeof g.dev[2].id, "%s", SHOT_OTHER);
 	snprintf(g.dev[2].name, sizeof g.dev[2].name, "Pixel 2 3B90");
 	snprintf(g.dev[2].via, sizeof g.dev[2].via, "Den PC");
+	g.dev[1].seen = now - 9 * 60;
 	g.nnear = 2;
 	snprintf(g.near[0].id, sizeof g.near[0].id, "%s", SHOT_BRICK);
 	snprintf(g.near[0].name, sizeof g.near[0].name, "Brick 0C11");

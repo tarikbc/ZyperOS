@@ -2121,6 +2121,78 @@ page says to check it; choose Join again. Choose Host or Join again to link
 once more. The game's end stops the link, however it ends, and each
 handheld's Wi-Fi comes back as it was. Nothing is saved to the Wi-Fi list.
 
+## Sync
+
+Sync keeps your saves, your save states and the settings you choose the same
+on your handhelds, your phone and your computer. It runs on
+[Syncthing](https://syncthing.net): your devices talk to each other
+directly, encrypted from end to end, with no server and no account. It is
+off until you turn it on, in **MENU > Connections > Sync**. It needs a
+network: a Pixel 2 or an R36S needs its Wi-Fi adapter in (or a phone's USB
+tethering); a Brick's and a Smart Pro's Wi-Fi is built in.
+
+**Two handhelds.** Put both on the same Wi-Fi and turn Sync on on both.
+
+1. On one: **Sync > Devices > Add a Handheld**. It lists the handhelds near
+   it with Sync on; choose the other one with **A**.
+2. Both show the same six digits. If they match, press **A** on each.
+3. Both say **Paired with ...**. From now on they find each other on any
+   network, at home or away.
+
+**A computer or a phone.** Install Syncthing there (on a phone, Syncthing for
+Android). Then on the handheld: **Sync > Devices > Add a Phone or Computer**.
+
+1. On the same Wi-Fi, choose the computer from the list. In Syncthing on the
+   computer, choose **Add Device** when it asks about your handheld, then
+   **Add** for each ZyperOS folder it offers (or tick **Auto Accept** in the
+   device's settings there).
+2. Not on the same Wi-Fi: press **X** (From Away). The handheld shows its
+   code as a QR code; in Syncthing there choose **Add Remote Device** and
+   scan it (press **X** again to see it as text, to type it). Once the
+   computer reaches the handheld, over the internet, the handheld asks.
+3. On the handheld, press **A** (Accept). It says **Linked with ...**.
+
+A computer that is always on keeps the newest saves for handhelds that are
+off. Every handheld paired with that computer is added to the others by
+itself, and shows on **Devices** as **Through** the computer until they
+meet.
+
+**What syncs.** **Sync > What Syncs** has a switch for each: Saves, States,
+Favorites and Play Time, Theme and Look, Sounds and Music, Language and
+Clock, and Game Options and Cheats are on; Wi-Fi and Accounts (your saved
+networks and their passwords, your RetroAchievements and ScreenScraper
+sign-ins) is off. What belongs to one handheld's hardware never syncs: the
+display, the sticks' calibration, the lights, brightness and volume,
+hotkeys and button maps, shaders, the battery, USB.
+
+**When.** A game's save is sent as the game ends, and a newer one is
+fetched before a game starts: the loading picture says **Getting your newer
+save from ...** (press **B** to play the one you have). Sync never runs
+while a game runs, and waits off the charger under 20% and while the
+handheld is hot. The top bar shows two arrows while files move, and keeps
+them in orange when a sync was cut short (the Wi-Fi lost), until it
+finishes: wait for it before you pick up the other handheld.
+
+**Two saves of one game.** If you played the same game on two handhelds
+while they could not reach each other, the next start asks which save to
+play: both, newer first, with where and how long each was played. The other
+one is kept for 30 days.
+
+**Older copies.** A save that is replaced or deleted on one device is kept
+on the others for 30 days, in the folder's `.stversions`.
+
+**Where the files are**, as your computer sees them: a folder for each
+system's saves (**Game Boy Advance**, on the card `Saves/Game Boy
+Advance`), the cores' own save folders as they are (a PSP's
+`Saves/PSP/SAVEDATA`), and **ZyperOS States** (the card's
+`.userdata/shared/.zyperos`) with **ZyperOS Cores.txt** beside them: a
+state loads only in the core that made it. The first time Sync has a save
+of a system, it copies that save from `Saves/` into the system's folder;
+the one in `Saves/` stays as it was.
+
+**Delete Game** with Sync on deletes only the game, its cover and its video:
+its saves and states stay, here and on your other devices.
+
 ## Audio
 
 Sound can come out of four places, and ZyperOS picks in a fixed order:

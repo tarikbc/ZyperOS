@@ -302,6 +302,14 @@ CC0 1.0 legal code is in `res/bgm/LICENSE-CC0-1.0.txt`, on the card as
 - **Bossa Nova** by **Joth**, CC0 1.0,
   <https://opengameart.org/content/bossa-nova>.
 
+## Sync's engine
+
+- **Syncthing** 2.2.0 (MPL-2.0), https://syncthing.net: MENU > Connections >
+  Sync runs it on the handheld, built from its source release by plastron
+  (`plastron/buildroot/package/syncthing`), with the Go modules that release
+  vendors, each under its own license (listed in its `vendor/modules.txt`).
+  A release's sources tar carries its source and license text.
+
 ---
 
 ## Services ZyperOS talks to

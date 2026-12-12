@@ -340,10 +340,10 @@ bool loadstate_draw_waiting(app *a, const char *line, float fill, const char *le
 
 		ui_text(a->r, meta, words, cx(), q.y, 0, UI_TEXT_SOFT);
 	}
-	/* What B does meanwhile, on the screen's foot (DESIGN.md 11.4) */
+	/* What B does meanwhile, under the line (DESIGN.md 11.4): the lab's foot */
 	if (legend && *legend)
 		ds_panel_legend(a->r, legend, DS_CAPTION_INSET, ZYPEROS_SCREEN_W - DS_CAPTION_INSET,
-		                canvas_foot_y() - KEYHINTS_ROW / 2);
+		                LS_WORDS_MID + ui_font_line(UI_F_META) / 2 + DS_GRID + KEYHINTS_ROW / 2);
 	game_close(&g);
 	return held;
 }

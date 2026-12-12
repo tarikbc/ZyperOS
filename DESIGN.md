@@ -11387,3 +11387,116 @@ Folder with games copied on while it runs, the menu closing at once, no
 "Scanning..." panel, the pop-up up at once and counting, the shelf working
 meanwhile and the end's words. The i18n shots of each state in every
 language.
+
+### 11.80 Sync
+
+*(My picks in the Sync lab, 2026-12-12.)* Saves, states and the settings a
+player chooses, the same on their handhelds, their phone and their
+computer, on **Syncthing** (peer to peer, TLS from end to end, no server and
+no account), behind ZyperOS's own screens: a player never sees a device ID
+but on Pair From Away, and never a folder's path. Off until the player turns
+it on; a card that never opens it changes nothing and starts nothing. Only
+where the image has Syncthing (plastron's `syncthing` package: the four
+release handhelds and the ones their images carry). The engine is
+`src/syncd.c`, the screens `src/sync_screen.c`.
+
+**Where.** MENU > Connections > Sync, under Wi-Fi File Transfer: both move
+the card's files to other devices. Its value is the state, never "On": Off,
+Synced 2 min ago, Syncing 40%, Not finished, Not synced yet, Battery low,
+Cooling down, Needs Wi-Fi. With no radio and no other network (an R36S with
+no adapter) the row stays, dead, saying Needs Wi-Fi, and A says what it
+needs: a Wi-Fi adapter, or a phone's USB tethering (any network will do).
+
+**The page.** Sync (On, Off: Left, Right and A turn it over), Status (the
+row's words), Devices (one name, or how many), What Syncs (how many of
+eight are on), then its notes: saves go as a game ends, the newest come
+before one starts, never while a game runs.
+
+**Devices.** Each device by its name; its value Connected, or when this one
+last saw it (Synced 9 min ago), or for a handheld a computer introduced
+(below) that this one has not met yet, Through and the computer's name. A on one asks first (Stop Syncing: its saves stay on both). Then
+Add a Handheld and Add a Phone or Computer.
+
+**Add a Handheld** (my pick: Compare a Code). The handhelds with Sync on
+answer on this Wi-Fi (the launchers' own datagram, Looking for handhelds
+and the dots meanwhile); A on one asks it. Both show the same six digits,
+made from the two device IDs alone (`src/syncpair.h`), in **title**
+**accent-ink**, tabular, on the Link Cable's panel (11.72): this one "Both
+handhelds show this code. Is it the same on Brick 0C11?", the other one
+over its home "Pixel 2 7F2A wants to sync with this one." A on each (Same:
+Pair) pairs them: "Waiting for Brick 0C11" with the dots until the other
+one's Syncthing shares the folders back, then "Paired with Brick 0C11" and
+**reward**. B on either says no, "Not paired." on both. The other one asks
+only once its own Syncthing has seen this one ask under its ID, proved by
+TLS; until both say yes, no folder is shared.
+
+**Add a Phone or Computer** (my pick: Find It on the Wi-Fi). The devices
+Syncthing hears on this Wi-Fi that are no handheld, by their address; A
+picks one, and the page says what to do there: Syncthing asks to add this
+handheld (Add Device), then Add for each ZyperOS folder. Once it reaches
+this one, the page asks here by its name (Accept), and only then are the
+folders shared. X is **Pair From Away**: this handheld's device ID as a QR
+code on Beard's surface (11.16's tile), and X again as text in two lines,
+for a computer or a phone on another network, which adds it with Add Remote
+Device; it asks here once it reaches this one over global discovery or a
+relay, as above. A computer or phone is the handhelds' introducer: every
+other handheld it syncs the folders with is added here too, by name, and
+taken out here when it is taken out there.
+
+**What Syncs.** A switch a group, each handheld its own: Saves, States,
+Favorites and Play Time, Theme and Look, Sounds and Music, Language and
+Clock, Game Options and Cheats, on as Sync starts; Wi-Fi and Accounts off.
+Never: the display and the panel, the sticks' calibration, LED Lights,
+brightness and volume, hotkeys and button maps, shaders, the battery, USB,
+Bluetooth (`src/syncgroups.h` names each setting a group has).
+
+**When** (my pick: Game End and Start). Never in a game: as a game starts
+Syncthing is stopped (SIGSTOP), so it costs no frame; as it ends it goes
+on and that game's folders are scanned at once. Before a start, a newer
+save or state of the game on a device this one reaches comes first: the
+loading picture (11.73) says "Getting your newer save from Brick 0C11", its
+bar filling, or "Waiting for Wi-Fi" while the Wi-Fi joins after a wake, and
+B Play Without It under the line. On the home it waits, stopped, off the
+charger under 20% and while Getting hot shows.
+
+**Two saves of one game** (my pick: Ask at the Start). Two Saves: both,
+newer first, each as where it was made ("Pixel 2 7F2A") and how long that
+device played the game ("1 h 5 min"); A plays the one picked, B leaves the
+game unstarted.
+The other is kept with the older copies, 30 days.
+
+**History** (my pick: Thinning Out, 30 Days). Every folder keeps older
+copies in Syncthing's Staggered versioning, 30 days (`.stversions`), since a
+delete or a change on one device is one on every one.
+
+**The top bar** (my pick: And After a Cut, 11.12). Two arrows round a
+circle, 24 wide, right of File Transfer's: while files move in
+**text-soft** in File Transfer's ring swept in **accent-ink**; after a sync
+cut short (the Wi-Fi lost, the other one gone) in **warning** with no ring,
+until it finishes. Never in a game.
+
+**The folders other devices see** (my pick: A Folder per System). A
+system's saves in `Saves/<its Roms folder>` ("Game Boy Advance"), made the
+first time Sync has one of its saves: the save the card had in `Saves/` is
+copied in and stays where it was, nothing of the player's is moved; Diatom
+writes that game's save there from then on (RUN's `saves=`). The folders a
+core keeps of its own in `Saves/` as they are (PSP's SAVEDATA is in
+`Saves/PSP`). One folder of states, "ZyperOS States" (the card's
+`.zyperos`, a folder a system, without the library or the undo slot), with
+"ZyperOS Cores.txt": a state loads only in its core.
+
+**Delete Game** (my pick: Only the Game). With Sync on its question says
+the saves and states stay, for the other devices, and they do.
+
+**Motion and sound.** The pages are the Link Cable's panel and MENU's
+pages, opening and closing as every panel (8.2); the dots step every 300
+ms. Wood's sounds: **accept** on A, **back** on B, **deny** on what cannot
+be done, **reward** as two devices pair or link.
+
+**Checks.** `check-sync`: the code, when Syncthing runs and what is said,
+Favorites and Play Time and the settings between two handhelds, the
+folders, two saves of one game, who the folders are shared with, the
+datagrams, and the REST paths. `check-gamedel`: a save in its system's
+folder goes with the game, and with Sync on only the game goes.
+`check-confirm`: Stop Syncing and Delete Game's Sync question. The i18n
+shots `sync-*`, `sync-row-*` and the two questions in every language.

@@ -443,7 +443,7 @@ static void computer_page(app *a)
 			n = syncd_hubs(hubs, LINKPANEL_HOSTS);
 			if (sel >= n) sel = n ? n - 1 : 0;
 			for (i = 0; i < n; i++) {
-				snprintf(rowtext[i], sizeof rowtext[i], T(S_SYNC_ST_DEVICE), hubs[i].addr);
+				snprintf(rowtext[i], sizeof rowtext[i], "%s", hubs[i].addr);
 				pv.rows[i] = rowtext[i];
 			}
 			if (n && (pk == PK_UP || pk == PK_DOWN)) {
@@ -613,8 +613,19 @@ static int devices_build(void *ctx, menu_row *rows, int max, const char **headin
 	pg->ndev = syncd_devices(pg->dev, SYNCD_DEVICES);
 	for (i = 0; i < pg->ndev; i++) {
 		const char *v = pg->dev[i].connected ? T(S_SYNC_CONNECTED) : T(S_MENU_NOT_CONNECTED);
+		long long ago = (long long)time(NULL) - pg->dev[i].seen;
 
-		if (pg->dev[i].via[0]) {
+		/* Connected; else when this one last saw it, in the row's words;
+		 * a handheld a computer introduced that it never met yet, through
+		 * that computer */
+		if (pg->dev[i].connected) {
+		} else if (pg->dev[i].seen > 0) {
+			if (ago < 60)         snprintf(pg->via[i], sizeof pg->via[i], "%s", T(S_SYNC_VALUE_NOW));
+			else if (ago < 3600)  snprintf(pg->via[i], sizeof pg->via[i], T(S_SYNC_VALUE_MIN), (int)(ago / 60));
+			else if (ago < 86400) snprintf(pg->via[i], sizeof pg->via[i], T(S_SYNC_VALUE_HOURS), (int)(ago / 3600));
+			else                  snprintf(pg->via[i], sizeof pg->via[i], T(S_SYNC_VALUE_DAYS), (int)(ago / 86400));
+			v = pg->via[i];
+		} else if (pg->dev[i].via[0]) {
 			snprintf(pg->via[i], sizeof pg->via[i], T(S_SYNC_THROUGH), pg->dev[i].via);
 			v = pg->via[i];
 		}
@@ -690,6 +701,7 @@ static int page_build(void *ctx, menu_row *rows, int max, const char **heading)
 	rows[n++] = (menu_row){ T(S_SYNC_WHAT), pg->what, true };
 	rows[n++] = MENU_RULE;
 	rows[n++] = MENU_NOTE(T(S_SYNC_NOTE_EDGES));
+	rows[n++] = MENU_NOTE(T(S_SYNC_NOTE_START));
 	rows[n++] = MENU_NOTE(T(S_SYNC_NOTE_GAME));
 	return n;
 }
@@ -765,28 +777,6 @@ void sync_save_dir(app *a, int sys, int cursor, char *out, size_t n)
 	syncd_save_dir(game_folder(s, ge), stem, out, n);
 }
 
-/* When a save was made, as the shelf says a day: Today, Yesterday or the
- * date, and the time as the clock writes it */
-static void when(time_t t, char *out, size_t n)
-{
-	struct tm tm, now;
-	time_t today = time(NULL);
-	char hm[16];
-
-	localtime_r(&t, &tm);
-	localtime_r(&today, &now);
-	strftime(hm, sizeof hm, g_clock24 ? "%H:%M" : "%l:%M", &tm);
-	if (hm[0] == ' ') memmove(hm, hm + 1, strlen(hm));
-	if (tm.tm_year == now.tm_year && tm.tm_yday == now.tm_yday) snprintf(out, n, T(S_SYNC_TODAY_AT), hm);
-	else if (tm.tm_year == now.tm_year && tm.tm_yday == now.tm_yday - 1) snprintf(out, n, T(S_SYNC_YESTERDAY_AT), hm);
-	else {
-		char d[32];
-
-		strftime(d, sizeof d, "%Y-%m-%d", &tm);
-		snprintf(out, n, "%s %s", d, hm);
-	}
-}
-
 typedef struct {
 	syncd_conflict c[2];
 	char label[2][160], played[2][48], heading[256];
@@ -801,11 +791,10 @@ static int conflict_build(void *ctx, menu_row *rows, int max, const char **headi
 
 	(void)max;
 	*heading = pg->heading;
+	/* Newer first: where each was made, and how long that device played
+	 * the game */
 	for (i = 0; i < 2; i++) {
-		char w[48];
-
-		when(pg->c[i].f.mtime, w, sizeof w);
-		snprintf(pg->label[i], sizeof pg->label[i], "%s · %s", pg->c[i].where[0] ? pg->c[i].where : "Syncthing", w);
+		snprintf(pg->label[i], sizeof pg->label[i], "%s", pg->c[i].where[0] ? pg->c[i].where : "Syncthing");
 		stats_format(pg->c[i].played_s, pg->played[i], sizeof pg->played[i]);
 		pg->sound[n] = 0;
 		rows[n++] = (menu_row){ pg->label[i], pg->played[i], true };
@@ -870,7 +859,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 		memset(&pg, 0, sizeof pg);
 		pg.pick = -1;
 		if (!syncd_conflict_find(folder, stem, tag, ge->file, pg.c)) return true;
-		snprintf(pg.heading, sizeof pg.heading, T(S_SYNC_CONFLICT_HEADING), ge->title);
+		snprintf(pg.heading, sizeof pg.heading, "%s", T(S_SYNC_CONFLICT_HEADING));
 		uisound_play(DS_SOUND_ACCEPT);
 		menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .sound = pg.sound },
 		         conflict_build, conflict_key, &pg);
@@ -928,7 +917,7 @@ bool sync_shot(app *a, const char *k)
 		static conflict_page pg;
 
 		memset(&pg, 0, sizeof pg);
-		snprintf(pg.heading, sizeof pg.heading, T(S_SYNC_CONFLICT_HEADING), "Moss Knight");
+		snprintf(pg.heading, sizeof pg.heading, "%s", T(S_SYNC_CONFLICT_HEADING));
 		pg.c[0].f.mtime = time(NULL) - 300;
 		snprintf(pg.c[0].where, sizeof pg.c[0].where, "Pixel 2 7F2A");
 		pg.c[0].played_s = 3900;
@@ -1008,7 +997,7 @@ bool sync_shot(app *a, const char *k)
 	if (!strcmp(k, "computer-looking") || !strcmp(k, "computer-list")) {
 		n = syncd_hubs(hubs, LINKPANEL_HOSTS);
 		for (i = 0; i < n; i++) {
-			snprintf(rowtext[i], sizeof rowtext[i], T(S_SYNC_ST_DEVICE), hubs[i].addr);
+			snprintf(rowtext[i], sizeof rowtext[i], "%s", hubs[i].addr);
 			pv.rows[i] = rowtext[i];
 		}
 		if (n) {

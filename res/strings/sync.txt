@@ -18,13 +18,13 @@ ja = 同期
 it = Sincronizzazione
 
 [sync.value_syncing]
-note = Sync's row value while files move to or from another device: how far, in percent. Starts with a capital.
+note = Sync's row value while files move to or from another device: how far, in percent. Starts with a capital. Short.
 en = Syncing %d%%
 zh-Hans = 正在同步 %d%%
 es = Sincronizando %d%%
 pt-BR = Sincronizando %d%%
 fr = Synchro %d%%
-de = Synchronisiert %d%%
+de = Abgleich %d%%
 ja = 同期中 %d%%
 it = Sincronizzo %d%%
 
@@ -40,59 +40,59 @@ ja = 未完了
 it = Non finita
 
 [sync.value_never]
-note = Sync's row value when it is on and nothing has been synced yet (no device paired, or none met).
+note = Sync's row value when it is on and nothing has been synced yet (no device paired, or none met). Short.
 en = Not synced yet
 zh-Hans = 尚未同步
-es = Aún sin sincronizar
-pt-BR = Ainda não sincronizado
-fr = Pas encore synchronisé
-de = Noch nicht synchron
-ja = まだ同期していません
-it = Non ancora sincronizzato
+es = Aún no
+pt-BR = Ainda não
+fr = Pas encore
+de = Noch nie
+ja = 未同期
+it = Non ancora
 
 [sync.value_now]
-note = Sync's row value: the last sync finished under a minute ago.
+note = Sync's row value: the last sync finished under a minute ago. Short: it shares the row with the row's name.
 en = Synced just now
-zh-Hans = 刚刚已同步
-es = Sincronizado hace un momento
-pt-BR = Sincronizado agora
-fr = Synchronisé à l'instant
-de = Gerade synchronisiert
-ja = たった今同期しました
-it = Sincronizzato ora
+zh-Hans = 刚刚
+es = Hace un momento
+pt-BR = Agora mesmo
+fr = À l'instant
+de = Gerade eben
+ja = たった今
+it = Proprio ora
 
 [sync.value_min]
-note = Sync's row value: the last sync finished %d minutes ago (1 to 59). A short unit, no plural.
+note = Sync's row value: the last sync finished %d minutes ago (1 to 59). A short unit, no plural. Short: the row's name says what it is.
 en = Synced %d min ago
-zh-Hans = %d 分钟前已同步
-es = Sincronizado hace %d min
-pt-BR = Sincronizado há %d min
-fr = Synchronisé il y a %d min
-de = Vor %d Min. synchronisiert
-ja = %d 分前に同期
-it = Sincronizzato %d min fa
+zh-Hans = %d 分钟前
+es = Hace %d min
+pt-BR = Há %d min
+fr = Il y a %d min
+de = Vor %d Min.
+ja = %d 分前
+it = %d min fa
 
 [sync.value_hours]
 note = Sync's row value: the last sync finished %d hours ago (1 to 23). A short unit, no plural.
 en = Synced %d h ago
-zh-Hans = %d 小时前已同步
-es = Sincronizado hace %d h
-pt-BR = Sincronizado há %d h
-fr = Synchronisé il y a %d h
-de = Vor %d Std. synchronisiert
-ja = %d 時間前に同期
-it = Sincronizzato %d h fa
+zh-Hans = %d 小时前
+es = Hace %d h
+pt-BR = Há %d h
+fr = Il y a %d h
+de = Vor %d Std.
+ja = %d 時間前
+it = %d h fa
 
 [sync.value_days]
 note = Sync's row value: the last sync finished %d days ago. A short unit, no plural.
 en = Synced %d d ago
-zh-Hans = %d 天前已同步
-es = Sincronizado hace %d d
-pt-BR = Sincronizado há %d d
-fr = Synchronisé il y a %d j
-de = Vor %d T. synchronisiert
-ja = %d 日前に同期
-it = Sincronizzato %d g fa
+zh-Hans = %d 天前
+es = Hace %d d
+pt-BR = Há %d d
+fr = Il y a %d j
+de = Vor %d T.
+ja = %d 日前
+it = %d g fa
 
 [sync.value_battery]
 note = Sync's row value while it waits: off the charger with the battery under 20%. Starts with a capital.
@@ -189,15 +189,26 @@ ja = %d / %d
 it = %d su %d
 
 [sync.note_edges]
-note = A note under Sync's page: when it syncs. A sentence.
-en = Saves go as a game ends and come before one starts.
-zh-Hans = 游戏结束时发送存档，开始前取回存档。
-es = Las partidas se envían al terminar un juego y llegan antes de empezar otro.
-pt-BR = Os saves vão quando um jogo acaba e chegam antes de outro começar.
-fr = Les sauvegardes partent à la fin d'un jeu et arrivent avant le début du suivant.
-de = Spielstände gehen am Ende eines Spiels und kommen vor dem nächsten Start.
-ja = セーブデータはゲーム終了時に送られ、開始前に届きます。
-it = I salvataggi partono a fine partita e arrivano prima che ne inizi un'altra.
+note = A note under Sync's page: when a save leaves. A sentence, short: a note is one line of about 28 characters.
+en = Saves go as a game ends.
+zh-Hans = 游戏结束时发送存档。
+es = Se envían al acabar el juego.
+pt-BR = Saem quando o jogo acaba.
+fr = Envoyées en fin de partie.
+de = Gesendet am Spielende.
+ja = ゲーム終了時に送ります。
+it = Partono a fine partita.
+
+[sync.note_start]
+note = The note under it: a newer save arrives before a game starts. A sentence, short: a note is one line of about 28 characters.
+en = Fetched before one starts.
+zh-Hans = 开始前取回最新存档。
+es = Llegan antes de empezar.
+pt-BR = Chegam antes de começar.
+fr = Reçues avant de jouer.
+de = Geholt vor dem Start.
+ja = 開始前に受け取ります。
+it = Arrivano prima di giocare.
 
 [sync.note_game]
 note = A note under Sync's page: it never runs while a game runs. A sentence.
@@ -233,10 +244,10 @@ ja = ステートセーブ
 it = Stati salvati
 
 [sync.group_lists]
-note = A switch on What Syncs: the Favorites and the Play Time (Recently Played comes from it).
+note = A switch on What Syncs: the Favorites and the Play Time (Recently Played comes from it). tight: a row's label beside On.
 en = Favorites and Play Time
 zh-Hans = 收藏和游戏时间
-es = Favoritos y tiempo de juego
+es = Favoritos e historial
 pt-BR = Favoritos e tempo de jogo
 fr = Favoris et temps de jeu
 de = Favoriten und Spielzeit
@@ -277,37 +288,37 @@ ja = 言語と時計
 it = Lingua e orologio
 
 [sync.group_gameopts]
-note = A switch on What Syncs: the cores' options, the core each system plays on, and the cheats.
+note = A switch on What Syncs: the cores' options, the core each system plays on, and the cheats. tight: a row's label beside On.
 en = Game Options and Cheats
 zh-Hans = 游戏选项和金手指
-es = Opciones de juego y trucos
-pt-BR = Opções de jogo e trapaças
-fr = Options de jeu et codes de triche
+es = Opciones y trucos
+pt-BR = Opções e trapaças
+fr = Options et triches
 de = Spieloptionen und Cheats
 ja = ゲーム設定とチート
-it = Opzioni di gioco e trucchi
+it = Opzioni e trucchi
 
 [sync.group_private]
-note = A switch on What Syncs, off as it ships: the saved Wi-Fi networks and their passwords, and the RetroAchievements and ScreenScraper sign-ins.
-en = Wi-Fi Networks and Accounts
-zh-Hans = Wi-Fi 网络和账户
-es = Redes Wi-Fi y cuentas
-pt-BR = Redes Wi-Fi e contas
-fr = Réseaux Wi-Fi et comptes
-de = WLAN-Netze und Konten
-ja = Wi-Fi ネットワークとアカウント
-it = Reti Wi-Fi e account
+note = A switch on What Syncs, off as it ships: the saved Wi-Fi networks and their passwords, and the RetroAchievements and ScreenScraper sign-ins. tight: a row's label beside On.
+en = Wi-Fi and Accounts
+zh-Hans = Wi-Fi 和账户
+es = Wi-Fi y cuentas
+pt-BR = Wi-Fi e contas
+fr = Wi-Fi et comptes
+de = WLAN und Konten
+ja = Wi-Fi とアカウント
+it = Wi-Fi e account
 
 [sync.what_note]
-note = A note under What Syncs: what never syncs, since it belongs to one handheld's hardware. A sentence.
-en = Display, controls and lights stay on each handheld.
-zh-Hans = 显示、按键和灯光设置留在各自的掌机上。
-es = Pantalla, controles y luces se quedan en cada consola.
-pt-BR = Tela, controles e luzes ficam em cada portátil.
-fr = L'affichage, les commandes et les lumières restent propres à chaque console.
-de = Anzeige, Steuerung und Lichter bleiben auf jedem Handheld.
-ja = 画面、操作、ライトの設定は各本体に残ります。
-it = Schermo, comandi e luci restano su ogni console.
+note = A note under What Syncs: what never syncs, since it belongs to one handheld's hardware. A sentence, short: a note is one line.
+en = Display and controls never sync.
+zh-Hans = 显示和按键设置从不同步。
+es = Pantalla y controles no se sincronizan.
+pt-BR = Tela e controles nunca sincronizam.
+fr = Affichage et commandes : jamais.
+de = Anzeige und Steuerung nie.
+ja = 画面と操作は同期しません。
+it = Schermo e comandi non si sincronizzano.
 
 [sync.connected]
 note = The value of a device's row on the Devices page while this handheld reaches it now. Starts with a capital.
@@ -332,12 +343,12 @@ ja = 本体を追加
 it = Aggiungi una console
 
 [sync.add_computer]
-note = A row on the Devices page and the heading of what it opens: add a phone or a computer that runs Syncthing.
+note = A row on the Devices page and the heading of what it opens: add a phone or a computer that runs Syncthing. tight: a row and a heading.
 en = Add a Phone or Computer
 zh-Hans = 添加手机或电脑
-es = Añadir un celular o una computadora
+es = Añadir celular o computadora
 pt-BR = Adicionar celular ou computador
-fr = Ajouter un téléphone ou un ordinateur
+fr = Ajouter téléphone ou PC
 de = Handy oder Computer hinzufügen
 ja = スマホやパソコンを追加
 it = Aggiungi telefono o computer
@@ -551,17 +562,6 @@ de = Nicht dabei? Installiere zuerst Syncthing darauf.
 ja = 見つからない場合は、先に Syncthing をインストールしてください。
 it = Non c'è? Installa prima Syncthing.
 
-[sync.st_device]
-note = A row's name for a device running Syncthing whose own name is not known before it is added: %s is its address on the Wi-Fi (192.168.1.23).
-en = Syncthing at %s
-zh-Hans = %s 上的 Syncthing
-es = Syncthing en %s
-pt-BR = Syncthing em %s
-fr = Syncthing sur %s
-de = Syncthing auf %s
-ja = %s の Syncthing
-it = Syncthing su %s
-
 [sync.on_device_ask]
 note = The large line once a device was chosen: its Syncthing asks to add this handheld (%s, this handheld's name).
 en = Syncthing there asks to add %s.
@@ -607,56 +607,34 @@ ja = 電源オフの本体のために最新のセーブデータを保管しま
 it = Conserva i salvataggi più recenti per le console spente.
 
 [sync.conflict_heading]
-note = The heading of the question at a game's start when two saves of it met: %s is the game's name.
-en = Two Saves of %s
-zh-Hans = %s 有两份存档
-es = Dos partidas de %s
-pt-BR = Dois saves de %s
-fr = Deux sauvegardes de %s
-de = Zwei Spielstände von %s
-ja = %s のセーブデータが 2 つあります
-it = Due salvataggi di %s
+note = The heading of the question at a game's start when two saves of it met (the game just chosen). Short: a heading.
+en = Two Saves
+zh-Hans = 两份存档
+es = Dos partidas
+pt-BR = Dois saves
+fr = Deux sauvegardes
+de = Zwei Spielstände
+ja = セーブが 2 つ
+it = Due salvataggi
 
 [sync.conflict_note]
-note = The note under the two saves: the one not picked is kept, as every older copy Sync keeps, for 30 days.
+note = The note under the two saves: the one not picked is kept, as every older copy Sync keeps, for 30 days. Short: one line.
 en = The other one is kept for 30 days.
 zh-Hans = 另一份会保留 30 天。
 es = La otra se guarda 30 días.
-pt-BR = O outro fica guardado por 30 dias.
-fr = L'autre est conservée 30 jours.
-de = Der andere wird 30 Tage aufbewahrt.
-ja = もう一方は 30 日間保管されます。
-it = L'altro resta conservato per 30 giorni.
-
-[sync.today_at]
-note = When a save was made, today: %s is the time (2:40 or 14:40).
-en = Today %s
-zh-Hans = 今天 %s
-es = Hoy %s
-pt-BR = Hoje %s
-fr = Aujourd'hui %s
-de = Heute %s
-ja = 今日 %s
-it = Oggi %s
-
-[sync.yesterday_at]
-note = When a save was made, yesterday: %s is the time.
-en = Yesterday %s
-zh-Hans = 昨天 %s
-es = Ayer %s
-pt-BR = Ontem %s
-fr = Hier %s
-de = Gestern %s
-ja = 昨日 %s
-it = Ieri %s
+pt-BR = O outro fica 30 dias.
+fr = L'autre est gardée 30 jours.
+de = Der andere bleibt 30 Tage.
+ja = もう一方は 30 日間保管。
+it = L'altro resta 30 giorni.
 
 [sync.loading_getting]
-note = The loading picture's line while a newer save of the game comes from another device first: %s is that device's name.
+note = The loading picture's line while a newer save of the game comes from another device first: %s is that device's name. tight: one line under the bar, about 40 characters with a name of 12.
 en = Getting your newer save from %s
 zh-Hans = 正在从 %s 取回较新的存档
 es = Trayendo tu partida más nueva de %s
 pt-BR = Trazendo seu save mais novo de %s
-fr = Récupération de votre sauvegarde récente depuis %s
+fr = Votre sauvegarde arrive de %s
 de = Hole deinen neueren Spielstand von %s
 ja = %s から新しいセーブデータを取得しています
 it = Prendo il salvataggio più recente da %s

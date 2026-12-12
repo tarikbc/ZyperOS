@@ -31,6 +31,11 @@ Diatom's.
   (`scripts/third-party.py`). Among them: glibc, BusyBox, SDL2 with
   SDL2_image and SDL2_ttf, FFmpeg, ALSA, curl, OpenSSL, SQLite, zlib, libpng,
   exfatprogs, wpa_supplicant, and on the Brick BlueZ and bluez-alsa.
+- **Syncthing** 2.2.0 (MPL-2.0), https://syncthing.net: ZyperOS's Sync,
+  built from its source release (`buildroot/package/syncthing`), its Go
+  modules vendored in it, on the four release handhelds. Buildroot's Go
+  (go-bin, Go 1.26.3, BSD-3-Clause) builds it; a release's sources tar
+  carries Go's source too.
 - **Josefin Sans** (SIL Open Font License 1.1), by Santiago Orozco: the boot
   splash's lettering is drawn from it (`scripts/make-logo.py`).
 - **ladspa.h**, the LADSPA 1.1 API header (LGPL-2.1-or-later), by Richard
