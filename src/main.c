@@ -9490,6 +9490,10 @@ int main(int argc, char *argv[])
 			for (b = 0; b < IN_COUNT && !touched; b++)
 				touched = a.in.pressed[b] || a.in.down[b];
 			last_pass = now;
+			/* The home's sprite rests after DS_MS_HOME_REST with no press
+			 * (src/homerest.h); a press, a held button or a pushed stick
+			 * wakes it, and the first pass starts its count */
+			if (touched || plat_sticks_pushed() || !a.home.tracked) home_touch(&a.home, now);
 
 			/* texload_ready because finished art is installed while drawing:
 			 * a loop that never drew would never find it. */

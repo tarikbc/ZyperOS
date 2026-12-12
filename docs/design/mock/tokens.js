@@ -361,6 +361,10 @@ window.ZYPER_TOKENS = {
       "ms": 5000,
       "curve": "-"
     },
+    "home-rest": {
+      "ms": 5000,
+      "curve": "-"
+    },
     "zyper-doze": {
       "ms": 600,
       "curve": "out"
