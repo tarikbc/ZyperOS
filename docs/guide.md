@@ -2155,15 +2155,23 @@ tethering); a Brick's and a Smart Pro's Wi-Fi is built in.
 **A computer or a phone.** Install Syncthing there (on a phone, Syncthing for
 Android). Then on the handheld: **Sync > Devices > Add a Phone or Computer**.
 
-1. On the same Wi-Fi, choose the computer from the list. In Syncthing on the
-   computer, choose **Add Device** when it asks about your handheld, then
-   **Add** for each ZyperOS folder it offers (or tick **Auto Accept** in the
-   device's settings there).
-2. Not on the same Wi-Fi: press **X** (From Away). The handheld shows its
-   code as a QR code; in Syncthing there choose **Add Remote Device** and
-   scan it (press **X** again to see it as text, to type it). Once the
-   computer reaches the handheld, over the internet, the handheld asks.
-3. On the handheld, press **A** (Accept). It says **Linked with ...**.
+1. It lists the devices running Syncthing it finds: on the same Wi-Fi, and
+   any that asks to connect already. Each shows its name (or its address)
+   and the first seven letters of its ID; on the computer, **Actions > Show
+   ID** shows its own. Choose it with **A**.
+2. The handheld shows its own name and the first seven letters of its ID.
+   In Syncthing on the computer, choose **Add Device** when it asks about
+   your handheld (or **Edit** if it is there already), open **Sharing**,
+   tick **Auto Accept** and **Save**: every ZyperOS folder comes at once,
+   and any new one later.
+3. The handheld says **Linked with ...** once the computer takes the
+   folders.
+
+Not on the same Wi-Fi: choose **Pair From Away** under the list. The
+handheld shows its ID as a QR code; in Syncthing there choose **Add Remote
+Device** and scan it (press **X** to see it as text, to type it). Once the
+computer reaches the handheld, over the internet, the handheld asks: press
+**A** (Accept).
 
 A computer that is always on keeps the newest saves for handhelds that are
 off. Every handheld paired with that computer is added to the others by
@@ -2177,6 +2185,10 @@ networks and their passwords, your RetroAchievements and ScreenScraper
 sign-ins) is off. What belongs to one handheld's hardware never syncs: the
 display, the sticks' calibration, the lights, brightness and volume,
 hotkeys and button maps, shaders, the battery, USB.
+
+**Sync Now** looks at every folder at once and sends what changed. On
+**Devices**, each connected device says **Up to date**, or how many files
+are still to send or to get.
 
 **When.** A game's save is sent as the game ends, and a newer one is
 fetched before a game starts: the loading picture says **Getting your newer
