@@ -229,6 +229,9 @@ launch.bios_size  # wrapped onto balanced lines (result_message), so no drawn li
 launch.bios_hides  # wrapped onto balanced lines, as launch.bios_size
 launch.bios_bytes.one  # a piece of launch.bios_size's line
 launch.bios_bytes.other  # a piece of launch.bios_size's line
+launch.bios_fixed  # wrapped onto balanced lines, as launch.bios_size
+launch.bios_fixed_many.one  # wrapped onto balanced lines, as launch.bios_size
+launch.bios_fixed_many.other  # wrapped onto balanced lines, as launch.bios_size
 launch.couldnt_start
 launch.game_empty  # wrapped onto balanced lines, as launch.bios_size
 launch.game_short  # wrapped onto balanced lines, as launch.bios_size

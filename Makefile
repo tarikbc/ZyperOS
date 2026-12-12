@@ -1378,15 +1378,16 @@ build-native/config-check: tools/config-check.c src/config.c src/config.h FORCE
 # A shelf's firmware as its core judges it (src/biosfile.h): every disc bios
 # name in config/systems.cfg has its size, and a 0-byte, short or long file in
 # Bios/ is refused with its name, in the core's order (a bad saturn_bios.bin
-# beside a good mpr-17933.bin), while a right-size one starts. No SDL; files
-# under a directory of its own.
+# beside a good mpr-17933.bin), while a right-size one starts; and a file with
+# a copier's header or an overdump is fixed only when a cut matches a known
+# MD5, its original kept. No SDL; files under a directory of its own.
 check-bios: build-native/bios-check
 	@./build-native/bios-check
 
-build-native/bios-check: tools/bios-check.c src/biosfile.c src/biosfile.h src/config.c src/config.h $(I18N_SRC) FORCE
+build-native/bios-check: tools/bios-check.c src/biosfile.c src/biosfile.h src/config.c src/config.h src/md5.c src/md5.h src/atomic.c src/atomic.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/bios-check.c src/biosfile.c src/config.c $(I18N_SRC)
+	      -o $@ tools/bios-check.c src/biosfile.c src/config.c src/md5.c src/atomic.c $(I18N_SRC)
 
 # A game's own file as the shelf judges it before its core (src/gamefile.h):
 # a 0-byte file of any kind refused as empty (a 0-byte PSP .iso crashed
@@ -1396,10 +1397,10 @@ build-native/bios-check: tools/bios-check.c src/biosfile.c src/biosfile.h src/co
 check-gamefile: build-native/gamefile-check
 	@./build-native/gamefile-check
 
-build-native/gamefile-check: tools/gamefile-check.c src/gamefile.c src/gamefile.h src/biosfile.c src/biosfile.h src/config.c src/config.h $(I18N_SRC) FORCE
+build-native/gamefile-check: tools/gamefile-check.c src/gamefile.c src/gamefile.h src/biosfile.c src/biosfile.h src/config.c src/config.h src/md5.c src/atomic.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/gamefile-check.c src/gamefile.c $(CARD2IO_SRC) src/biosfile.c src/config.c $(I18N_SRC)
+	      -o $@ tools/gamefile-check.c src/gamefile.c $(CARD2IO_SRC) src/biosfile.c src/config.c src/md5.c src/atomic.c $(I18N_SRC)
 
 # What the shelf says when a core would not load (src/startfail.h): another
 # machine's build, a library it needs, a library too old, a function nothing

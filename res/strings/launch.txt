@@ -51,6 +51,34 @@ ja = %llu バイト
 it.one = %llu byte
 it.other = %llu byte
 
+[launch.bios_fixed]
+note = The one notice shown when the launcher fixed a firmware file in Bios/ by itself (a good dump with a copier's header or extra bytes after it, cut to the known-good file): the file's name, then that the original is kept beside it (as NAME.orig). Bios/ is the folder on the card (never translated). Keep it short
+en = Bios/%s fixed, the original is kept
+zh-Hans = Bios/%s 已修复，原文件已保留
+es = Bios/%s arreglado, se conserva el original
+pt-BR = Bios/%s corrigido, o original foi mantido
+fr = Bios/%s corrigé, l'original est conservé
+de = Bios/%s repariert, das Original bleibt erhalten
+ja = Bios/%s を修正しました（元のファイルは残してあります）
+it = Bios/%s corretto, l'originale è conservato
+
+[launch.bios_fixed_many]
+note = launch.bios_fixed when more than one firmware file was fixed at once: how many, then that the originals are kept. Keep it short
+en.one = %d firmware file fixed, the original is kept
+en.other = %d firmware files fixed, the originals are kept
+zh-Hans = 已修复 %d 个固件文件，原文件已保留
+es.one = %d archivo de firmware arreglado, se conserva el original
+es.other = %d archivos de firmware arreglados, se conservan los originales
+pt-BR.one = %d arquivo de firmware corrigido, o original foi mantido
+pt-BR.other = %d arquivos de firmware corrigidos, os originais foram mantidos
+fr.one = %d fichier de firmware corrigé, l'original est conservé
+fr.other = %d fichiers de firmware corrigés, les originaux sont conservés
+de.one = %d Firmware-Datei repariert, das Original bleibt erhalten
+de.other = %d Firmware-Dateien repariert, die Originale bleiben erhalten
+ja = %d 個のファームウェアファイルを修正しました（元のファイルは残してあります）
+it.one = %d file firmware corretto, l'originale è conservato
+it.other = %d file firmware corretti, gli originali sono conservati
+
 [launch.game_empty]
 note = A message under the game's name when the game's own file on the card is 0 bytes (a copy that failed, a placeholder): the shelf says so instead of starting a core that would crash on it
 en = This game file is empty

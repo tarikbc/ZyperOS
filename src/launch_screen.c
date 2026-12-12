@@ -1262,7 +1262,18 @@ static void launch_on(app *a)
 	{
 		const char *gf = v->list.items[v->cursor].file;
 		bios_result br;
+		bios_fixed fx;
 
+		/* An overdumped or headered copy of a dump it can prove (its MD5)
+		 * is fixed here, the original kept, so the player never sees the
+		 * wrong-size message for a file that can be put right
+		 * (src/biosfile.h). Said once, as the game goes on. */
+		if (bios_fix_file(s, gf, lib_is_disc(gf), bios, &fx) == BIOS_FIX_DONE) {
+			char said[CFG_STR + 160];
+
+			bios_fixed_message(&fx, said, sizeof said);
+			result_message(a, "Bios", said);
+		}
 		if (bios_check_file(s, gf, lib_is_disc(gf), bios, &br) != BIOS_OK) {
 			char msg[CFG_STR + 160];
 
