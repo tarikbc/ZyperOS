@@ -111,6 +111,7 @@ fr = Microphone
 de = Mikrofon
 ja = マイク
 it = Microfono
+vi = Micro
 
 [hotkeys.none]
 note = A hotkey row's value when it has no keys: nothing does it. Short, a value, begun with a capital.
@@ -146,6 +147,7 @@ fr = Maintenu : la DS entend un souffle.
 de = Gehalten: Der DS hört ein Pusten.
 ja = 押す間、DS ゲームに息が届く。
 it = Tenuto: il DS sente un soffio.
+vi = Giữ: trò chơi DS nghe thấy tiếng thổi.
 
 [hotkeys.reset_all]
 note = The last row of the Hotkeys list: puts back the hotkeys of the scope shown, after a question. As gamemenu.reset_buttons.
