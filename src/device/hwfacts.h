@@ -43,6 +43,7 @@ static inline void hwf_text(const char *path, char *out, size_t n)
 static inline void hwf_common(hw_facts *f)
 {
 	snprintf(f->gpu_user, sizeof f->gpu_user, "%s", hw_gl());
+	hw_memory_text(f->memory, sizeof f->memory);
 #ifdef __linux__
 	{
 		static char devices[16384];

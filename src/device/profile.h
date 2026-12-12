@@ -26,6 +26,7 @@
 
 #include "../inbutton.h"
 #include "devinput.h"   /* dev_input: the codes and sticks it reports */
+#include "devgpio.h"    /* dev_gpio: the GPIO lines its device tree names */
 #include "td_model.h"   /* td_model: a handheld's 3D drawing */
 #include "handhelds.h"  /* ZY_HANDHELDS: every handheld in the tree (config/handhelds) */
 
@@ -204,6 +205,15 @@ typedef struct device_profile {
 	 * given at run time under the player's own (src/coreopts.h); ends in
 	 * { NULL, NULL }, or NULL for none */
 	const dev_default *coreopts;
+	/* The GPIO lines its device tree names (src/device/devgpio.h, one table
+	 * a device in src/device/<id>_gpio.h), for Developer Tools' GPIO page;
+	 * NULL and 0 where none is stated (the host's desktop) */
+	const dev_gpio    *gpio;
+	int                n_gpio;
+	/* The regulator that powers the USB port's 5 V out, by the name its
+	 * tree gives it (the controller's vbus-supply): Developer Tools' Power
+	 * and USB page reads whether it is on. NULL where none is known */
+	const char        *usb_5v;
 } device_profile;
 
 /* Each handheld's, device_profile_<id> in src/device/<id>_profile.c, for

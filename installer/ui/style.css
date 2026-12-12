@@ -151,6 +151,9 @@
 	--t-hold-heat: 4000ms;
 	--t-hold-save-now: 6000ms;
 	--t-hold-charge-lit: 10000ms;
+	--t-hold-test-end: 5000ms;
+	--t-hold-test-idle: 10000ms;
+	--t-dev-read: 500ms;
 }
 @media (prefers-color-scheme: dark) {
 	:root {

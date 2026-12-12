@@ -600,7 +600,13 @@ def main():
               f'the Hotkeys list from Quick Save to Hold to Unlock ({names})')
         # Fast Forward Speed (#474) is Fast Forward's speed, no hotkey: no line;
         # MENU Button (src/menubutton.h), first of MENU's rows, says its own
-        keys = [r for r in rows[:-3] if r[1] not in ('Fast Forward Speed', 'MENU Button')]
+        keys = [r for r in rows[:-3] if r[1] not in ('Fast Forward Speed', 'MENU Button', 'Microphone')]
+        # The Microphone, last of the game's hotkeys, says its own: held, and
+        # only a DS game hears it
+        mic = [r for r in rows if r[1] == 'Microphone']
+        check(len(mic) == 1 and mic[0][2] == 'Held: a DS game hears a blow.' and
+              names[names.index('Microphone') - 1:names.index('Microphone')] == ['Quit'],
+              f'the Microphone, after Quit, says its line ({mic})')
         mb = [r for r in rows if r[1] == 'MENU Button']
         check(len(mb) == 1 and mb[0][2] == 'Opens MENU. Games never see it.' and
               names[-4:-3] == ['MENU Button'],
