@@ -31,6 +31,13 @@
 #include "zyperdraw.h"
 
 static char g_value[96];
+/* --sync KIND: a shot's made-up state, and the page it draws */
+static const char *g_shot_kind;
+
+void sync_shot_set(const char *kind)
+{
+	g_shot_kind = kind;
+}
 
 /* ---- the start and every pass ------------------------------------------- */
 
@@ -50,6 +57,7 @@ void sync_start(app *a)
 		n++;
 	}
 	syncd_init(link_self_name(), plat_system_has("syncthing"), names, cores, n);
+	if (g_shot_kind) syncd_shot(g_shot_kind);
 }
 
 /* What another handheld's files brought, shown now: the lists at once, the
@@ -157,7 +165,7 @@ typedef struct {
 	int nrows, sel;
 } page_view;
 
-static void page_draw(app *a, const char *heading, const page_view *pv, float k)
+static void page_draw_at(app *a, const char *heading, const page_view *pv, float k, bool present)
 {
 	menu_row rows[6 + LINKPANEL_HOSTS + 1];
 	int n = 0, i;
@@ -172,8 +180,14 @@ static void page_draw(app *a, const char *heading, const page_view *pv, float k)
 	draw_shelf(a);
 	ui_scrim_k(a->r, 0, k);
 	panel_show(a, PANEL_LINK, heading, rows, n, pv->sel, 0, a->tint, NULL, false, 0, NULL);
+	if (!present) return;
 	plat_draw_osd(a->r);
 	plat_present();
+}
+
+static void page_draw(app *a, const char *heading, const page_view *pv, float k)
+{
+	page_draw_at(a, heading, pv, k, true);
 }
 
 static const char *legend2(const char *k1, str_id w1, const char *k2, str_id w2)
@@ -405,13 +419,20 @@ static void computer_page(app *a)
 
 		if (pk == PK_GONE) break;
 		memset(&pv, 0, sizeof pv);
-		if (picked && syncd_hub_linked(name, sizeof name)) {
-			uisound_play(DS_SOUND_REWARD);
-			snprintf(big, sizeof big, T(S_SYNC_LINKED), name);
-			page_end(a, lv, heading, big, T(S_SYNC_LINKED_LINE));
-			break;
-		}
-		if (picked) {
+		if (picked && syncd_hub_connected(name, sizeof name)) {
+			/* It added this handheld there and reached it: accepted here
+			 * by its name before any folder is shared with it */
+			snprintf(big, sizeof big, T(S_SYNC_ASKS), name);
+			pv.big = big;
+			pv.legend = legend2("A", S_SYNC_HINT_ACCEPT, "B", S_KEYHINT_STOP);
+			if (pk == PK_A && syncd_hub_accept()) {
+				uisound_play(DS_SOUND_REWARD);
+				snprintf(big, sizeof big, T(S_SYNC_LINKED), name);
+				page_end(a, lv, heading, big, T(S_SYNC_LINKED_LINE));
+				break;
+			}
+			if (pk == PK_B) { uisound_play(DS_SOUND_BACK); syncd_hub_stop(); picked = false; }
+		} else if (picked) {
 			snprintf(big, sizeof big, T(S_SYNC_ON_DEVICE_ASK), syncd_self_name());
 			pv.big = big;
 			pv.lines[0] = T(S_SYNC_ON_DEVICE_LINE);
@@ -862,9 +883,195 @@ bool sync_before_game(app *a, int sys, int cursor)
 
 /* ---- shots --------------------------------------------------------------- */
 
-bool sync_shot(app *a, const char *name)
+static void shot_menu(app *a, int (*build)(void *, menu_row *, int, const char **), void *ctx, int sel)
 {
-	(void)a;
-	(void)name;
+	menu_row rows[48];
+	const char *heading = "";
+	int n = build(ctx, rows, 48, &heading);
+
+	draw_shelf(a);
+	ui_scrim(a->r, 0);
+	menu_draw(a, heading, rows, n, sel, menu_std_width(a), MENU_ZYPEROS);
+}
+
+bool sync_shot(app *a, const char *k)
+{
+	char big[160], line[160], name[SYNCD_NAME], code[SYNCPAIR_CODE_MAX], qr[80], g0[40], g1[40];
+	syncd_device near[LINKPANEL_HOSTS];
+	syncd_hub hubs[LINKPANEL_HOSTS];
+	char rowtext[LINKPANEL_HOSTS][96];
+	page_view pv;
+	int i, n;
+
+	if (!k) return false;
+	memset(&pv, 0, sizeof pv);
+	syncd_pair_now(name, sizeof name, code, sizeof code);
+	if (!strcmp(k, "page") || !strcmp(k, "off")) {
+		static sync_page pg;
+
+		shot_menu(a, page_build, &pg, 0);
+		return true;
+	}
+	if (!strcmp(k, "devices")) {
+		static devices_page pg;
+
+		shot_menu(a, devices_build, &pg, 0);
+		return true;
+	}
+	if (!strcmp(k, "what")) {
+		static what_page pg;
+
+		shot_menu(a, what_build, &pg, 0);
+		return true;
+	}
+	if (!strcmp(k, "conflict")) {
+		static conflict_page pg;
+
+		memset(&pg, 0, sizeof pg);
+		snprintf(pg.heading, sizeof pg.heading, T(S_SYNC_CONFLICT_HEADING), "Moss Knight");
+		pg.c[0].f.mtime = time(NULL) - 300;
+		snprintf(pg.c[0].where, sizeof pg.c[0].where, "Pixel 2 7F2A");
+		pg.c[0].played_s = 3900;
+		pg.c[1].f.mtime = time(NULL) - 900;
+		snprintf(pg.c[1].where, sizeof pg.c[1].where, "Brick 0C11");
+		pg.c[1].played_s = 720;
+		shot_menu(a, conflict_build, &pg, 0);
+		return true;
+	}
+	if (!strcmp(k, "loading-getting") || !strcmp(k, "loading-wifi")) {
+		if (!strcmp(k, "loading-wifi")) snprintf(line, sizeof line, "%s", T(S_SYNC_LOADING_WIFI));
+		else snprintf(line, sizeof line, T(S_SYNC_LOADING_GETTING), "Brick 0C11");
+		loadstate_draw_waiting(a, line, !strcmp(k, "loading-wifi") ? -1.0f : 0.4f,
+		                       legend2("B", S_SYNC_HINT_PLAY_WITHOUT, NULL, S_COUNT), 0);
+		return true;
+	}
+	if (!strcmp(k, "needs-net") || !strcmp(k, "turn-on")) {
+		draw_shelf(a);
+		ui_scrim(a->r, 0);
+		result_preview(a, T(S_SYNC_ROW), !strcmp(k, "needs-net") ? T(S_SYNC_NEEDS_NET_WHY) : T(S_SYNC_TURN_ON_FIRST));
+		return true;
+	}
+	if (!strcmp(k, "handheld-looking") || !strcmp(k, "handheld-list")) {
+		n = syncd_near(near, LINKPANEL_HOSTS);
+		if (n) {
+			pv.big = T(S_SYNC_CHOOSE_HANDHELD);
+			for (i = 0; i < n; i++) pv.rows[i] = near[i].name;
+			pv.nrows = n;
+			pv.legend = legend2("A", S_KEYHINT_PAIR, "B", S_KEYHINT_STOP);
+		} else {
+			pv.big = T(S_SYNC_LOOKING_HANDHELDS);
+			pv.lines[0] = T(S_SYNC_LOOKING_HANDHELDS_LINE);
+			pv.dots = true;
+			pv.legend = legend2("B", S_KEYHINT_STOP, NULL, S_COUNT);
+		}
+		page_draw_at(a, T(S_SYNC_ADD_HANDHELD), &pv, 1.0f, false);
+		return true;
+	}
+	if (!strcmp(k, "handheld-code") || !strcmp(k, "incoming")) {
+		pv.code = code;
+		if (!strcmp(k, "incoming")) {
+			syncd_incoming(name, sizeof name, code, sizeof code);
+			snprintf(big, sizeof big, T(S_SYNC_WANTS), name);
+			pv.big = big;
+			pv.lines[0] = T(S_SYNC_COMPARE_BOTH);
+			snprintf(line, sizeof line, T(S_SYNC_COMPARE_ASK), name);
+			pv.lines[1] = line;
+		} else {
+			pv.big = T(S_SYNC_COMPARE_BOTH);
+			snprintf(line, sizeof line, T(S_SYNC_COMPARE_ASK), name);
+			pv.lines[0] = line;
+		}
+		pv.legend = legend2("A", S_SYNC_HINT_SAME, "B", S_KEYHINT_STOP);
+		page_draw_at(a, T(S_SYNC_ADD_HANDHELD), &pv, 1.0f, false);
+		return true;
+	}
+	if (!strcmp(k, "handheld-waiting") || !strcmp(k, "incoming-waiting")) {
+		snprintf(big, sizeof big, T(S_SYNC_WAITING_OTHER), name);
+		pv.big = big;
+		pv.code = !strcmp(k, "handheld-waiting") ? code : NULL;
+		pv.lines[0] = T(S_SYNC_WAITING_OTHER_LINE);
+		pv.dots = true;
+		pv.legend = legend2("B", S_KEYHINT_STOP, NULL, S_COUNT);
+		page_draw_at(a, T(S_SYNC_ADD_HANDHELD), &pv, 1.0f, false);
+		return true;
+	}
+	if (!strcmp(k, "handheld-paired") || !strcmp(k, "handheld-no")) {
+		if (!strcmp(k, "handheld-paired")) {
+			snprintf(big, sizeof big, T(S_SYNC_PAIRED), name);
+			pv.big = big;
+			pv.lines[0] = T(S_SYNC_PAIRED_LINE);
+		} else pv.big = T(S_SYNC_NOT_PAIRED);
+		pv.legend = legend2("A", S_KEYHINT_CLOSE, NULL, S_COUNT);
+		page_draw_at(a, T(S_SYNC_ADD_HANDHELD), &pv, 1.0f, false);
+		return true;
+	}
+	if (!strcmp(k, "computer-looking") || !strcmp(k, "computer-list")) {
+		n = syncd_hubs(hubs, LINKPANEL_HOSTS);
+		for (i = 0; i < n; i++) {
+			snprintf(rowtext[i], sizeof rowtext[i], T(S_SYNC_ST_DEVICE), hubs[i].addr);
+			pv.rows[i] = rowtext[i];
+		}
+		if (n) {
+			key_hint h[3] = { { "A", T(S_KEYHINT_CHOOSE) }, { "X", T(S_SYNC_AWAY) }, { "B", T(S_KEYHINT_STOP) } };
+
+			pv.big = T(S_SYNC_CHOOSE_DEVICE);
+			pv.lines[0] = T(S_SYNC_CHOOSE_DEVICE_LINE);
+			pv.nrows = n;
+			pv.legend = keyhints_legend(h, 3);
+		} else {
+			pv.big = T(S_SYNC_LOOKING_ST);
+			pv.lines[0] = T(S_SYNC_LOOKING_ST_LINE);
+			pv.dots = true;
+			pv.legend = legend2("X", S_SYNC_AWAY, "B", S_KEYHINT_STOP);
+		}
+		page_draw_at(a, T(S_SYNC_ADD_COMPUTER), &pv, 1.0f, false);
+		return true;
+	}
+	if (!strcmp(k, "computer-on")) {
+		snprintf(big, sizeof big, T(S_SYNC_ON_DEVICE_ASK), syncd_self_name());
+		pv.big = big;
+		pv.lines[0] = T(S_SYNC_ON_DEVICE_LINE);
+		pv.dots = true;
+		pv.legend = legend2("B", S_KEYHINT_STOP, NULL, S_COUNT);
+		page_draw_at(a, T(S_SYNC_ADD_COMPUTER), &pv, 1.0f, false);
+		return true;
+	}
+	if (!strcmp(k, "computer-linked")) {
+		snprintf(big, sizeof big, T(S_SYNC_LINKED), "Den PC");
+		pv.big = big;
+		pv.lines[0] = T(S_SYNC_LINKED_LINE);
+		pv.legend = legend2("A", S_KEYHINT_CLOSE, NULL, S_COUNT);
+		page_draw_at(a, T(S_SYNC_ADD_COMPUTER), &pv, 1.0f, false);
+		return true;
+	}
+	if (!strcmp(k, "away-qr") || !strcmp(k, "away-text")) {
+		snprintf(qr, sizeof qr, "%s%s", LINKPANEL_QR_MARK, syncd_self_id());
+		snprintf(g0, sizeof g0, "%.31s", syncd_self_id());
+		snprintf(g1, sizeof g1, "%s", syncd_self_id() + 32);
+		if (!strcmp(k, "away-text")) {
+			pv.lines[0] = g0;
+			pv.lines[1] = g1;
+			pv.lines[2] = T(S_SYNC_AWAY_WAIT);
+		} else {
+			pv.code = qr;
+			pv.lines[0] = T(S_SYNC_AWAY_LINE);
+			pv.lines[1] = T(S_SYNC_AWAY_WAIT);
+		}
+		pv.legend = legend2("X", !strcmp(k, "away-text") ? S_SYNC_HINT_HIDE_CODE : S_SYNC_HINT_SHOW_CODE,
+		                    "B", S_KEYHINT_CLOSE);
+		page_draw_at(a, T(S_SYNC_AWAY), &pv, 1.0f, false);
+		return true;
+	}
+	if (!strcmp(k, "away-asks")) {
+		char id[SYNCD_ID];
+
+		syncd_away_pending(id, sizeof id, name, sizeof name);
+		snprintf(big, sizeof big, T(S_SYNC_ASKS), name);
+		pv.big = big;
+		pv.legend = legend2("A", S_SYNC_HINT_ACCEPT, "B", S_KEYHINT_STOP);
+		page_draw_at(a, T(S_SYNC_AWAY), &pv, 1.0f, false);
+		return true;
+	}
+	/* value-*: MENU's row draws them (--menu Sync) */
 	return false;
 }

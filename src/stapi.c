@@ -61,6 +61,40 @@ static bool send_all(int s, const char *b, size_t n)
 	return true;
 }
 
+bool stapi_path_ok(const char *path)
+{
+	const unsigned char *p = (const unsigned char *)path;
+
+	if (!path || strncmp(path, "/rest/", 6)) return false;
+	for (; *p; p++)
+		if (*p <= 0x20 || *p >= 0x7f || *p == '#') return false;
+	return true;
+}
+
+bool stapi_enc(const char *in, char *out, size_t n)
+{
+	static const char hex[] = "0123456789ABCDEF";
+	size_t k = 0;
+
+	for (; in && *in; in++) {
+		unsigned char c = (unsigned char)*in;
+
+		if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' ||
+		    c == '_' || c == '.' || c == '~') {
+			if (k + 1 >= n) return false;
+			out[k++] = (char)c;
+		} else {
+			if (k + 3 >= n) return false;
+			out[k++] = '%';
+			out[k++] = hex[c >> 4];
+			out[k++] = hex[c & 15];
+		}
+	}
+	if (k >= n) return false;
+	out[k] = '\0';
+	return true;
+}
+
 char *stapi_req(const stapi *s, const char *method, const char *path, const char *body, int *status)
 {
 	char head[1024], *buf = NULL, *p;
@@ -68,7 +102,10 @@ char *stapi_req(const stapi *s, const char *method, const char *path, const char
 	int fd, hl;
 
 	if (status) *status = -1;
-	if (!s || !s->port || !method || !path) return NULL;
+	if (!s || !s->port || !method || !stapi_path_ok(path)) return NULL;
+	if (strcmp(method, "GET") && strcmp(method, "POST") && strcmp(method, "PUT") && strcmp(method, "PATCH") &&
+	    strcmp(method, "DELETE"))
+		return NULL;
 	hl = snprintf(head, sizeof head,
 	              "%s %s HTTP/1.0\r\nHost: 127.0.0.1\r\nX-API-Key: %s\r\n"
 	              "Content-Type: application/json\r\nContent-Length: %zu\r\n\r\n",

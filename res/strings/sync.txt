@@ -521,7 +521,7 @@ it = Cerco Syncthing
 [sync.looking_st_line]
 note = The line under it: what can run Syncthing.
 en = On this Wi-Fi: a computer, a phone, a Raspberry Pi or a NAS.
-zh-Hans = 在此 Wi-Fi 上：电脑、手机、树莓派或 NAS。
+zh-Hans = 在此 Wi-Fi 上：电脑、手机、Raspberry Pi 或 NAS。
 es = En este Wi-Fi: una computadora, un celular, una Raspberry Pi o un NAS.
 pt-BR = Neste Wi-Fi: um computador, um celular, um Raspberry Pi ou um NAS.
 fr = Sur ce Wi-Fi : un ordinateur, un téléphone, un Raspberry Pi ou un NAS.
@@ -627,17 +627,6 @@ fr = L'autre est conservée 30 jours.
 de = Der andere wird 30 Tage aufbewahrt.
 ja = もう一方は 30 日間保管されます。
 it = L'altro resta conservato per 30 giorni.
-
-[sync.hint_play_this]
-note = A button hint's word beside A on that question: play the save under the cursor. Short.
-en = Play This One
-zh-Hans = 玩这个
-es = Jugar esta
-pt-BR = Jogar este
-fr = Jouer celle-ci
-de = Diesen spielen
-ja = これで遊ぶ
-it = Gioca questo
 
 [sync.today_at]
 note = When a save was made, today: %s is the time (2:40 or 14:40).

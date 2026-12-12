@@ -7181,6 +7181,13 @@ int main(int argc, char *argv[])
 			shot_homesys = atoi(argv[++i]);
 		/* --lights-page ROW: MENU > Side Lights' page, the cursor on ROW
 		 * (src/lights_screen.c) */
+		/* --sync KIND: Sync made up as KIND says (src/sync_screen.h), and
+		 * its page of that name over the shelf; value-* only the state,
+		 * for MENU's row */
+		else if (!strcmp(argv[i], "--sync") && i + 1 < argc) {
+			sync_shot_set(argv[++i]);
+			if (strncmp(argv[i], "value-", 6)) shot_sync = argv[i];
+		}
 		else if (!strcmp(argv[i], "--lights-page") && i + 1 < argc)
 			shot_lights = atoi(argv[++i]);
 		/* --coreopts-page ROW: Core Settings drawn for a host shot

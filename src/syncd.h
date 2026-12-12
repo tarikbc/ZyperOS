@@ -141,7 +141,12 @@ typedef struct {
 
 int  syncd_hubs(syncd_hub *out, int max);
 bool syncd_hub_add(const char *id);
-/* Connected now: its name (Syncthing takes it from the device's hello) */
+/* It reached this one (its Syncthing added this handheld): its name, which
+ * Syncthing takes from its hello; the player accepts it by that name, and
+ * only then are the folders shared with it (src/syncpeers.h) */
+bool syncd_hub_connected(char *name, size_t n);
+bool syncd_hub_accept(void);
+/* Accepted, and connected */
 bool syncd_hub_linked(char *name, size_t n);
 void syncd_hub_stop(void);
 
@@ -197,5 +202,10 @@ void syncd_quit(void);
 /* What the last merge brought from the others, a group a bit, taken once:
  * the launcher reloads what it shows (src/sync_screen.c) */
 unsigned syncd_changed_take(void);
+
+/* A shot's made-up state (--sync KIND, src/sync_screen.h's sync_shot):
+ * nothing started and nothing asked, three devices, two handhelds near, two
+ * computers heard, and the pairing, the row's words as KIND says */
+void syncd_shot(const char *kind);
 
 #endif

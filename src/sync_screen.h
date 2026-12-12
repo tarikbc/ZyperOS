@@ -37,8 +37,14 @@ bool sync_before_game(app *a, int sys, int cursor);
 /* The folder its battery save is in (syncd_save_dir) for RUN's saves= */
 void sync_save_dir(app *a, int sys, int cursor, char *out, size_t n);
 
-/* Shots (--sync-page NAME): each page of Sync over the shelf, for
- * tools/i18n-shots.py */
-bool sync_shot(app *a, const char *name);
+/* Shots (--sync KIND): a made-up engine (syncd_shot), set before the start,
+ * and the page KIND names drawn over the shelf, for tools/i18n-shots.py:
+ * page, off, devices, what, handheld-looking, -list, -code, -waiting,
+ * -paired, -no, incoming, incoming-waiting, computer-looking, -list, -on,
+ * -linked, away-qr, away-text, away-asks, conflict, loading-getting,
+ * loading-wifi, needs-net, turn-on; value-* only the state, for MENU's row
+ * (--menu Sync) */
+void sync_shot_set(const char *kind);
+bool sync_shot(app *a, const char *kind);
 
 #endif

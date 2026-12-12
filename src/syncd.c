@@ -26,6 +26,7 @@
 #include "syncfolders.h"
 #include "synclists.h"
 #include "syncpair.h"
+#include "syncpeers.h"
 #include "wifi.h"
 
 #define SYNCD_SYSTEMS 96
@@ -67,7 +68,7 @@ static struct {
 	struct {
 		syncd_pair_state state;
 		char id[SYNCD_ID], name[SYNCD_NAME], addr[48];
-		bool their_yes, initiator;
+		bool initiator;
 		unsigned said_at;
 	} pair;
 	struct {
@@ -76,6 +77,12 @@ static struct {
 	} in;
 	/* a phone or a computer being added */
 	char hub_id[SYNCD_ID];
+	/* the devices the player confirmed (src/syncpeers.h), sync.trusted */
+	char trusted[SYNCPEERS_TRUST_MAX];
+	/* a shot's made-up state (syncd_shot): nothing runs, nothing is asked */
+	bool shot;
+	syncd_hub shot_hubs[2];
+	char shot_ask[SYNCD_NAME];
 } g = { .beacon = -1 };
 
 static long long now_s(void)
@@ -206,6 +213,9 @@ void syncd_quit(void)
 	fprintf(stderr, "sync: Syncthing stopped\n");
 }
 
+static bool rpath(char *out, size_t n, const char *head, const char *a, const char *mid, const char *b);
+static void trust_save(void);
+
 /* ---- the launchers' datagrams ------------------------------------------- */
 
 static void beacon_open(void)
@@ -273,62 +283,51 @@ static void near_put(const char *id, const char *name, const char *addr, unsigne
 
 static void beacon_read(unsigned now)
 {
-	char buf[512], from[48];
+	char buf[512], from[48], id[SYNCD_ID], name[SYNCD_NAME];
 	struct sockaddr_in a;
 	socklen_t al;
 	ssize_t n;
 
 	if (g.beacon < 0) return;
 	for (;;) {
-		char *f[4], *p = buf;
-		int k = 0;
+		syncbeacon_kind k;
+		char path[256];
 
 		al = sizeof a;
 		n = recvfrom(g.beacon, buf, sizeof buf - 1, 0, (struct sockaddr *)&a, &al);
 		if (n <= 0) break;
 		buf[n] = '\0';
-		buf[strcspn(buf, "\r\n")] = '\0';
 		if (!inet_ntop(AF_INET, &a.sin_addr, from, sizeof from)) continue;
-		while (k < 4) {
-			char *t = strchr(p, '\t');
-
-			f[k++] = p;
-			if (!t) break;
-			*t = '\0';
-			p = t + 1;
-		}
-		if (k < 4 || strcmp(f[0], "ZSYNC1") || !syncpair_id_norm(f[2], (char[SYNCPAIR_ID_LEN + 1]){ 0 },
-		                                                        SYNCPAIR_ID_LEN + 1))
-			continue;
-		if (syncpair_same(f[2], g.my_id)) continue;   /* our own broadcast */
-		if (!strcmp(f[1], "ASK")) {
-			near_put(f[2], f[3], from, now);
+		if ((k = syncbeacon_parse(buf, id, sizeof id, name, sizeof name)) == SB_BAD) continue;
+		if (syncpair_same(id, g.my_id)) continue;   /* our own broadcast */
+		if (k == SB_ASK) {
+			near_put(id, name, from, now);
 			beacon_say("HERE", from);
-		} else if (!strcmp(f[1], "HERE")) {
-			near_put(f[2], f[3], from, now);
-		} else if (!strcmp(f[1], "PAIR")) {
-			/* Another handheld picked this one: asked here once its
-			 * Syncthing has seen it too (syncd_incoming) */
-			if (!g.in.on || !syncpair_same(g.in.id, f[2])) {
+		} else if (k == SB_HERE) {
+			near_put(id, name, from, now);
+		} else if (k == SB_PAIR) {
+			/* Another handheld picked this one: asked here only once its
+			 * own Syncthing asked too, under that ID (syncd_incoming) */
+			if (g.pair.state == SYNCD_PAIR_NONE && (!g.in.on || !syncpair_same(g.in.id, id))) {
 				memset(&g.in, 0, sizeof g.in);
 				g.in.on = true;
-				snprintf(g.in.id, sizeof g.in.id, "%s", f[2]);
-				snprintf(g.in.name, sizeof g.in.name, "%s", f[3]);
+				snprintf(g.in.id, sizeof g.in.id, "%s", id);
+				snprintf(g.in.name, sizeof g.in.name, "%s", name);
 				snprintf(g.in.addr, sizeof g.in.addr, "%s", from);
 				g.pending_dirty = true;
 			}
-		} else if (!strcmp(f[1], "YES")) {
-			if (g.pair.state != SYNCD_PAIR_NONE && syncpair_same(g.pair.id, f[2])) g.pair.their_yes = true;
-		} else if (!strcmp(f[1], "NO")) {
+		} else if (k == SB_NO) {
+			/* Only from the address the pairing is with */
 			if (g.pair.state != SYNCD_PAIR_NONE && g.pair.state != SYNCD_PAIR_DONE &&
-			    syncpair_same(g.pair.id, f[2])) {
+			    syncpair_same(g.pair.id, id) && syncbeacon_from_peer(from, g.pair.addr)) {
 				g.pair.state = SYNCD_PAIR_REFUSED;
-				char path[256];
-
-				snprintf(path, sizeof path, "/rest/config/devices/%s", g.pair.id);
-				stapi_do(&g.api, "DELETE", path, NULL);
+				if (syncpeers_trust_del(g.trusted, sizeof g.trusted, g.pair.id)) trust_save();
+				if (rpath(path, sizeof path, "/rest/config/devices/", g.pair.id, NULL, NULL))
+					stapi_do(&g.api, "DELETE", path, NULL);
+				g.folders_dirty = true;
 			}
-			if (g.in.on && syncpair_same(g.in.id, f[2])) memset(&g.in, 0, sizeof g.in);
+			if (g.in.on && syncpair_same(g.in.id, id) && syncbeacon_from_peer(from, g.in.addr))
+				memset(&g.in, 0, sizeof g.in);
 		}
 	}
 	/* The ones not heard lately are gone */
@@ -350,6 +349,23 @@ static char *get(const char *path)
 
 	if (st != 200) { free(b); return NULL; }
 	return b;
+}
+
+/* A REST path with a device's or a folder's ID, or a file's name, in it:
+ * each part percent-encoded (src/stapi.h), never taken as it is */
+static bool rpath(char *out, size_t n, const char *head, const char *a, const char *mid, const char *b)
+{
+	char ea[600], eb[1800];
+	int w;
+
+	if (!stapi_enc(a, ea, sizeof ea) || (b && !stapi_enc(b, eb, sizeof eb))) return false;
+	w = snprintf(out, n, "%s%s%s%s", head, ea, mid ? mid : "", b ? eb : "");
+	return w > 0 && (size_t)w < n;
+}
+
+static void trust_save(void)
+{
+	db_set_str(db_dev(), "sync.trusted", g.trusted);
 }
 
 static void devices_read(void)
@@ -401,8 +417,8 @@ static void devices_read(void)
 	free(con);
 }
 
-/* Every device Syncthing knows but this one, named or not: the folders are
- * shared with all of them */
+/* The devices the folders are shared with: the trusted ones
+ * (src/syncpeers.h) that Syncthing knows */
 static int peers_all(char ids[][SYNCD_ID], int max)
 {
 	char *cfg = get("/rest/config/devices");
@@ -414,9 +430,15 @@ static int peers_all(char ids[][SYNCD_ID], int max)
 		jsv root = js_root(cfg, strlen(cfg));
 
 		while (js_next(root, &it, &e) && n < max) {
+			char by[SYNCD_ID] = "";
+
 			if (!js_member(e, "deviceID", &v) || !js_str(v, ids[n], SYNCD_ID)) continue;
 			if (syncpair_same(ids[n], g.my_id)) continue;
-			/* A phone or computer still being looked at is not shared with */
+			if (js_member(e, "introducedBy", &v)) js_str(v, by, sizeof by);
+			/* Only the ones the player confirmed here, and the handhelds a
+			 * confirmed computer introduced: a handheld still being paired
+			 * or a computer not yet accepted gets no folder */
+			if (!syncpeers_trusted(g.trusted, ids[n], by)) continue;
 			n++;
 		}
 	}
@@ -511,11 +533,10 @@ static void folders_apply(void)
 		if (same) continue;
 		syncfile_mkdirs(plan[i].path);
 		if (!syncfolders_json(&plan[i], g.my_id, pp, np, json, sizeof json)) continue;
-		snprintf(path, sizeof path, "/rest/config/folders/%s", plan[i].id);
-		if (stapi_do(&g.api, "PUT", path, json) && syncfolders_ignores_json(&plan[i], json, sizeof json)) {
-			snprintf(path, sizeof path, "/rest/db/ignores?folder=%s", plan[i].id);
+		if (!rpath(path, sizeof path, "/rest/config/folders/", plan[i].id, NULL, NULL)) continue;
+		if (stapi_do(&g.api, "PUT", path, json) && syncfolders_ignores_json(&plan[i], json, sizeof json) &&
+		    rpath(path, sizeof path, "/rest/db/ignores?folder=", plan[i].id, NULL, NULL))
 			stapi_do(&g.api, "POST", path, json);
-		}
 	}
 	/* Sync's folders a group off no longer names: out of the config (their
 	 * files stay where they are) */
@@ -526,8 +547,7 @@ static void folders_apply(void)
 		if (!js_member(e, "id", &v) || !js_str(v, id, sizeof id) || syncfolders_group_of(id) == SG_COUNT) continue;
 		for (i = 0; i < n && !planned; i++) planned = !strcmp(plan[i].id, id);
 		if (planned) continue;
-		snprintf(path, sizeof path, "/rest/config/folders/%s", id);
-		stapi_do(&g.api, "DELETE", path, NULL);
+		if (rpath(path, sizeof path, "/rest/config/folders/", id, NULL, NULL)) stapi_do(&g.api, "DELETE", path, NULL);
 		syncstat_drop_folder(&g.st, id);
 	}
 	free(have);
@@ -584,9 +604,8 @@ static void configure(void)
 	 * Global discovery, relays and NAT traversal stay as Syncthing ships
 	 * them, so paired devices meet from any network */
 	syncfolders_json_str(g.name, esc, sizeof esc);
-	snprintf(path, sizeof path, "/rest/config/devices/%s", g.my_id);
 	snprintf(body, sizeof body, "{\"name\":\"%s\"}", esc);
-	stapi_do(&g.api, "PATCH", path, body);
+	if (rpath(path, sizeof path, "/rest/config/devices/", g.my_id, NULL, NULL)) stapi_do(&g.api, "PATCH", path, body);
 	stapi_do(&g.api, "PATCH", "/rest/config/options",
 	         "{\"urAccepted\":-1,\"crashReportingEnabled\":false,\"startBrowser\":false}");
 	g.configured = true;
@@ -740,6 +759,36 @@ static void pending_devices(void)
 	free(b);
 }
 
+/* `id` connected now, and sharing at least one of Sync's folders back:
+ * Syncthing's own word, over TLS, that the other side's player said yes */
+static bool peer_shares(const char *id)
+{
+	char *cfg, path[600];
+	jsv root, it = { 0 }, e, v;
+	bool yes = false;
+	int d;
+
+	devices_read();
+	for (d = 0; d < g.ndev; d++)
+		if (syncpair_same(g.dev[d].id, id)) break;
+	if (d == g.ndev || !g.dev[d].connected || !(cfg = get("/rest/config/folders"))) return false;
+	root = js_root(cfg, strlen(cfg));
+	while (!yes && js_next(root, &it, &e)) {
+		char fid[SYNCFOLDERS_ID], st[32] = "", *b;
+		jsv r;
+
+		if (!js_member(e, "id", &v) || !js_str(v, fid, sizeof fid) || syncfolders_group_of(fid) == SG_COUNT) continue;
+		if (!rpath(path, sizeof path, "/rest/db/completion?folder=", fid, "&device=", id) || !(b = get(path)))
+			continue;
+		r = js_root(b, strlen(b));
+		if (js_member(r, "remoteState", &v)) js_str(v, st, sizeof st);
+		yes = !strcmp(st, "valid");
+		free(b);
+	}
+	free(cfg);
+	return yes;
+}
+
 /* ---- the pass ------------------------------------------------------------ */
 
 void syncd_init(const char *name, bool engine, const char *const *systems, const char *const *cores, int nsys)
@@ -762,6 +811,7 @@ void syncd_init(const char *name, bool engine, const char *const *systems, const
 			g.systems[g.nsys++] = strdup(systems[i]);
 		}
 	g.on = db_get_int(db_dev(), "sync.on", 0) == 1;
+	db_get_str(db_dev(), "sync.trusted", g.trusted, sizeof g.trusted, "");
 	g.mask = syncgroups_mask(db_dev());
 	db_get_str(db_dev(), "sync.last", last, sizeof last, "0");
 	syncstat_init(&g.st, strtoll(last, NULL, 10));
@@ -770,6 +820,7 @@ void syncd_init(const char *name, bool engine, const char *const *systems, const
 
 bool syncd_tick(const syncd_facts *f, unsigned now_ms)
 {
+	if (g.shot) return false;
 	sync_facts sf = { g.on, g.engine, f->radio, f->network, g.in_game, f->battery, f->charging, f->hot };
 	sync_run was = g.run;
 	char before[96], after[96];
@@ -803,17 +854,22 @@ bool syncd_tick(const syncd_facts *f, unsigned now_ms)
 	}
 	if (g.run == SR_RUN && g.ready) {
 		beacon_read(now_ms);
-		/* What this one said and was not answered yet, said again */
-		if ((g.pair.state == SYNCD_PAIR_ASKED || g.pair.state == SYNCD_PAIR_WAITING) &&
-		    now_ms - g.pair.said_at >= ASK_MS) {
+		/* The ask said again while the other one has not answered: a
+		 * datagram can be lost on the Wi-Fi, as the Link Cable's hello */
+		if (g.pair.state == SYNCD_PAIR_ASKED && g.pair.initiator && now_ms - g.pair.said_at >= ASK_MS) {
 			g.pair.said_at = now_ms;
-			if (g.pair.state == SYNCD_PAIR_ASKED && g.pair.initiator) beacon_say("PAIR", g.pair.addr);
-			if (g.pair.state == SYNCD_PAIR_WAITING) beacon_say("YES", g.pair.addr);
+			beacon_say("PAIR", g.pair.addr);
 		}
-		if (g.pair.state == SYNCD_PAIR_WAITING && g.pair.their_yes) {
-			g.pair.state = SYNCD_PAIR_DONE;
-			g.folders_dirty = g.devices_dirty = true;
-			g.next_poll = now_ms;
+		/* Done when Syncthing says so: the other one connected under its
+		 * own ID and sharing the folders back, which it does only once its
+		 * player confirmed the code there */
+		if (g.pair.state == SYNCD_PAIR_WAITING && now_ms - g.pair.said_at >= ASK_MS) {
+			g.pair.said_at = now_ms;
+			if (peer_shares(g.pair.id)) {
+				g.pair.state = SYNCD_PAIR_DONE;
+				g.folders_dirty = g.devices_dirty = true;
+				g.next_poll = now_ms;
+			}
 		}
 	}
 	(void)was;
@@ -867,7 +923,7 @@ int syncd_devices(syncd_device *out, int max)
 {
 	int i;
 
-	if (g.run == SR_RUN && g.ready) devices_read();
+	if (g.run == SR_RUN && g.ready && !g.shot) devices_read();
 	for (i = 0; i < g.ndev && i < max; i++) out[i] = g.dev[i];
 	return i;
 }
@@ -877,8 +933,9 @@ bool syncd_device_remove(const char *id)
 	char path[256];
 	bool ok;
 
-	snprintf(path, sizeof path, "/rest/config/devices/%s", id);
-	ok = stapi_do(&g.api, "DELETE", path, NULL);
+	if (syncpeers_trust_del(g.trusted, sizeof g.trusted, id)) trust_save();
+	ok = rpath(path, sizeof path, "/rest/config/devices/", id, NULL, NULL) && stapi_do(&g.api, "DELETE", path, NULL);
+	g.folders_dirty = true;
 	g.devices_dirty = true;
 	g.next_poll = 0;
 	return ok;
@@ -891,6 +948,15 @@ int syncd_near(syncd_device *out, int max)
 	unsigned now = plat_now_ms();
 	int i, n = 0, k;
 
+	if (g.shot) {
+		for (i = 0; i < g.nnear && i < max; i++) {
+			snprintf(out[i].id, sizeof out[i].id, "%s", g.near[i].id);
+			snprintf(out[i].name, sizeof out[i].name, "%s", g.near[i].name);
+			out[i].via[0] = '\0';
+			out[i].connected = false;
+		}
+		return i;
+	}
 	if (g.beacon >= 0 && now - g.asked_at >= ASK_MS) {
 		g.asked_at = now;
 		beacon_say("ASK", NULL);
@@ -914,14 +980,18 @@ static bool device_add(const char *id, const char *name, const char *addr, bool 
 {
 	char path[256], body[640], esc[128], where[96] = "";
 
+	char idj[SYNCD_ID * 2];
+
+	if (!syncpair_id_norm(id, (char[SYNCPAIR_ID_LEN + 1]){ 0 }, SYNCPAIR_ID_LEN + 1) ||
+	    !syncfolders_json_str(id, idj, sizeof idj) || !rpath(path, sizeof path, "/rest/config/devices/", id, NULL, NULL))
+		return false;
 	syncfolders_json_str(name ? name : "", esc, sizeof esc);
-	snprintf(path, sizeof path, "/rest/config/devices/%s", id);
 	if (addr && *addr) snprintf(where, sizeof where, ",\"tcp://%s:22000\"", addr);
 	/* A computer or a server is the handhelds' introducer (Syncthing's):
 	 * every other handheld it syncs ZyperOS's folders with is added here
 	 * too, and taken out here when it is taken out there */
 	snprintf(body, sizeof body, "{\"deviceID\":\"%s\",\"name\":\"%s\",\"addresses\":[\"dynamic\"%s],"
-	         "\"introducer\":%s}", id, esc, where, introducer ? "true" : "false");
+	         "\"introducer\":%s}", idj, esc, where, introducer ? "true" : "false");
 	return stapi_do(&g.api, "PUT", path, body);
 }
 
@@ -960,8 +1030,9 @@ void syncd_pair_yes(void)
 	device_add(g.pair.id, g.pair.name, g.pair.addr, false);
 	g.pair.state = SYNCD_PAIR_WAITING;
 	g.pair.said_at = plat_now_ms();
-	beacon_say("YES", g.pair.addr);
-	/* The folders shared with it now; they sync once both said yes */
+	/* The player confirmed the code here: the folders are shared with it
+	 * from now (they move once the other one shares them back) */
+	if (syncpeers_trust_add(g.trusted, sizeof g.trusted, g.pair.id)) trust_save();
 	g.folders_dirty = g.devices_dirty = true;
 	g.next_poll = 0;
 }
@@ -972,14 +1043,15 @@ void syncd_pair_no(void)
 
 	if (g.in.on) {
 		beacon_say("NO", g.in.addr);
-		snprintf(path, sizeof path, "/rest/cluster/pending/devices?device=%s", g.in.id);
-		stapi_do(&g.api, "DELETE", path, NULL);
+		if (rpath(path, sizeof path, "/rest/cluster/pending/devices?device=", g.in.id, NULL, NULL))
+			stapi_do(&g.api, "DELETE", path, NULL);
 		memset(&g.in, 0, sizeof g.in);
 	}
 	if (g.pair.state == SYNCD_PAIR_ASKED || g.pair.state == SYNCD_PAIR_WAITING) {
 		beacon_say("NO", g.pair.addr);
-		snprintf(path, sizeof path, "/rest/config/devices/%s", g.pair.id);
-		stapi_do(&g.api, "DELETE", path, NULL);
+		if (syncpeers_trust_del(g.trusted, sizeof g.trusted, g.pair.id)) trust_save();
+		if (rpath(path, sizeof path, "/rest/config/devices/", g.pair.id, NULL, NULL))
+			stapi_do(&g.api, "DELETE", path, NULL);
 		g.folders_dirty = g.devices_dirty = true;
 	}
 	memset(&g.pair, 0, sizeof g.pair);
@@ -994,6 +1066,11 @@ syncd_pair_state syncd_pair_now(char *name, size_t nn, char *code, size_t cn)
 
 bool syncd_incoming(char *name, size_t nn, char *code, size_t cn)
 {
+	if (g.shot && g.in.on && g.pair.state == SYNCD_PAIR_NONE) {
+		if (name && nn) snprintf(name, nn, "%s", g.in.name);
+		if (code && cn && !syncpair_code(g.my_id, g.in.id, code, cn)) return false;
+		return true;
+	}
 	if (!g.in.on || !g.in.seen || g.pair.state != SYNCD_PAIR_NONE) return false;
 	if (name && nn) snprintf(name, nn, "%s", g.in.name);
 	if (code && cn && !syncpair_code(g.my_id, g.in.id, code, cn)) return false;
@@ -1009,6 +1086,10 @@ int syncd_hubs(syncd_hub *out, int max)
 	int n = 0, i;
 	unsigned now = plat_now_ms();
 
+	if (g.shot) {
+		for (i = 0; i < 2 && i < max && g.shot_hubs[i].id[0]; i++) out[i] = g.shot_hubs[i];
+		return i;
+	}
 	/* The handhelds answer this, so they are told apart */
 	if (g.beacon >= 0 && now - g.asked_at >= ASK_MS) {
 		g.asked_at = now;
@@ -1056,12 +1137,12 @@ bool syncd_hub_add(const char *id)
 	return true;
 }
 
-bool syncd_hub_linked(char *name, size_t n)
+bool syncd_hub_connected(char *name, size_t n)
 {
 	int i;
 
 	if (!g.hub_id[0]) return false;
-	if (g.ready) devices_read();
+	if (g.ready && !g.shot) devices_read();
 	for (i = 0; i < g.ndev; i++)
 		if (syncpair_same(g.dev[i].id, g.hub_id) && g.dev[i].connected) {
 			snprintf(name, n, "%s", g.dev[i].name[0] ? g.dev[i].name : "Syncthing");
@@ -1070,12 +1151,29 @@ bool syncd_hub_linked(char *name, size_t n)
 	return false;
 }
 
+bool syncd_hub_accept(void)
+{
+	if (!g.hub_id[0]) return false;
+	/* Accepted here by name, once it reached this one: the folders, and
+	 * the handhelds it syncs them with (it is the introducer) */
+	if (syncpeers_trust_add(g.trusted, sizeof g.trusted, g.hub_id)) trust_save();
+	g.folders_dirty = g.devices_dirty = true;
+	g.next_poll = 0;
+	return true;
+}
+
+bool syncd_hub_linked(char *name, size_t n)
+{
+	return syncd_hub_connected(name, n) && syncpeers_trusted(g.trusted, g.hub_id, NULL);
+}
+
 void syncd_hub_stop(void)
 {
 	char name[SYNCD_NAME];
 
-	/* Not linked yet: taken out again */
-	if (g.hub_id[0] && !syncd_hub_linked(name, sizeof name)) syncd_device_remove(g.hub_id);
+	/* Not accepted: taken out again */
+	(void)name;
+	if (g.hub_id[0] && !syncpeers_trusted(g.trusted, g.hub_id, NULL)) syncd_device_remove(g.hub_id);
 	g.hub_id[0] = '\0';
 }
 
@@ -1136,8 +1234,8 @@ static bool file_needed(const char *folder_id, const char *rel, char *from, size
 		else k += (size_t)snprintf(enc + k, sizeof enc - k, "%%%02X", c);
 	}
 	enc[k] = '\0';
-	snprintf(path, sizeof path, "/rest/db/file?folder=%s&file=%s", folder_id, enc);
-	if (!(b = get(path))) return false;
+	(void)enc;
+	if (!rpath(path, sizeof path, "/rest/db/file?folder=", folder_id, "&file=", rel) || !(b = get(path))) return false;
 	root = js_root(b, strlen(b));
 	if (js_member(root, "global", &gl) && js_member(root, "local", &lo) && js_member(gl, "sequence", &v1) &&
 	    js_member(lo, "sequence", &v2)) {
@@ -1189,9 +1287,21 @@ bool syncd_fetching(const char *folder, const char *stem, const char *state_base
 	return need;
 }
 
+/* Seven base32 characters, as a device's short ID is: anything else (a
+ * copy's name made up by another device) names no file */
+static bool short_ok(const char *who)
+{
+	int i;
+
+	for (i = 0; i < 7; i++)
+		if (!who || !((who[i] >= 'A' && who[i] <= 'Z') || (who[i] >= '2' && who[i] <= '7'))) return false;
+	return who[7] == '\0';
+}
+
 /* How long a device played a game: its sessions of it, in its lists file */
 static long played_by(const char *who_short, const char *tag, const char *file)
 {
+	if (!short_ok(who_short)) return 0;
 	char path[800], line[2048], want[700];
 	FILE *f;
 	long s = 0;
@@ -1219,7 +1329,7 @@ static void name_of(const char *who, char *out, size_t n)
 	int d;
 
 	out[0] = '\0';
-	if (!who || !who[0]) return;
+	if (!short_ok(who)) return;
 	if (!strncmp(g.my_short, who, 7)) { snprintf(out, n, "%s", g.name); return; }
 	for (d = 0; d < g.ndev; d++)
 		if (!strncmp(g.dev[d].id, who, 7)) { snprintf(out, n, "%s", g.dev[d].name); return; }
@@ -1242,9 +1352,9 @@ static void modified_by(const char *folder_id, const char *rel, char *out, size_
 	char path[1200], *b;
 	jsv root, gl, v;
 
-	snprintf(path, sizeof path, "/rest/db/file?folder=%s&file=%s", folder_id, rel);
-	for (b = path; *b; b++) if (*b == ' ') *b = '+';
-	if (!g.ready || !(b = get(path))) return;
+	if (!g.ready || !rpath(path, sizeof path, "/rest/db/file?folder=", folder_id, "&file=", rel) ||
+	    !(b = get(path)))
+		return;
 	root = js_root(b, strlen(b));
 	if (js_member(root, "global", &gl) && js_member(gl, "modifiedBy", &v)) js_str(v, out, n);
 	free(b);
@@ -1316,8 +1426,10 @@ void syncd_game_end(const char *folder)
 	settings_merge();
 	g.lists_dirty = g.settings_dirty = false;
 	if (folder && syncfolders_slug(folder, slug, sizeof slug) && (g.mask & (1u << SG_SAVES))) {
-		snprintf(path, sizeof path, "/rest/db/scan?folder=zyperos-saves-%s", slug);
-		stapi_do(&g.api, "POST", path, NULL);
+		char id[SYNCFOLDERS_ID];
+
+		snprintf(id, sizeof id, "zyperos-saves-%s", slug);
+		if (rpath(path, sizeof path, "/rest/db/scan?folder=", id, NULL, NULL)) stapi_do(&g.api, "POST", path, NULL);
 	}
 	if (g.mask & (1u << SG_STATES)) stapi_do(&g.api, "POST", "/rest/db/scan?folder=zyperos-states", NULL);
 	if (g.mask & (1u << SG_LISTS)) stapi_do(&g.api, "POST", "/rest/db/scan?folder=zyperos-lists", NULL);
@@ -1333,6 +1445,12 @@ bool syncd_away_pending(char *id, size_t in, char *name, size_t nn)
 	jsv root, it = { 0 }, k, v;
 	bool found = false;
 
+	if (g.shot) {
+		if (!g.shot_ask[0]) return false;
+		snprintf(id, in, "%s", g.my_id);
+		snprintf(name, nn, "%s", g.shot_ask);
+		return true;
+	}
 	if (!g.ready || !(b = get("/rest/cluster/pending/devices"))) return false;
 	root = js_root(b, strlen(b));
 	while (!found && js_next_member(root, &it, &k, &v)) {
@@ -1359,6 +1477,8 @@ bool syncd_away_accept(const char *id, const char *name)
 {
 	snprintf(g.hub_id, sizeof g.hub_id, "%s", id);
 	if (!device_add(id, name, NULL, true)) return false;
+	/* The player accepted it by name, after it reached this one */
+	if (syncpeers_trust_add(g.trusted, sizeof g.trusted, id)) trust_save();
 	g.folders_dirty = g.devices_dirty = true;
 	g.next_poll = 0;
 	return true;
@@ -1368,11 +1488,97 @@ void syncd_away_dismiss(const char *id)
 {
 	char path[256];
 
-	snprintf(path, sizeof path, "/rest/cluster/pending/devices?device=%s", id);
-	stapi_do(&g.api, "DELETE", path, NULL);
+	if (rpath(path, sizeof path, "/rest/cluster/pending/devices?device=", id, NULL, NULL))
+		stapi_do(&g.api, "DELETE", path, NULL);
 }
 
 bool syncd_ready(void)
 {
 	return g.run == SR_RUN && g.ready;
+}
+
+/* ---- shots --------------------------------------------------------------- */
+
+/* Two IDs that are no device's, for the made-up handhelds */
+#define SHOT_SELF  "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD"
+#define SHOT_BRICK "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2"
+#define SHOT_OTHER "I6KAH76-66SLLLB-5PFXSOA-UFJCDZC-YAOMLEK-CP2GB32-BV5RQST-3PSROAU"
+#define SHOT_PC    "AIR6LPZ-7K4PTTV-UXQSMUU-CPQ5YWH-OEDFIIQ-JUG777G-2YQXXR5-YD6AWQR"
+
+void syncd_shot(const char *kind)
+{
+	long long now = now_s();
+
+	g.shot = true;
+	g.engine = true;
+	g.on = strcmp(kind, "off") != 0;
+	g.ready = true;
+	g.run = !g.on ? SR_OFF : !strcmp(kind, "value-needs-wifi") ? SR_NEEDS_WIFI
+	      : !strcmp(kind, "value-battery") ? SR_WAIT_BATTERY : !strcmp(kind, "value-hot") ? SR_WAIT_HEAT
+	      : SR_RUN;
+	g.mask = syncgroups_mask(db_dev());
+	snprintf(g.my_id, sizeof g.my_id, "%s", SHOT_SELF);
+	syncpair_short(g.my_id, g.my_short, sizeof g.my_short);
+	g.ndev = 3;
+	memset(g.dev, 0, sizeof g.dev);
+	snprintf(g.dev[0].id, sizeof g.dev[0].id, "%s", SHOT_BRICK);
+	snprintf(g.dev[0].name, sizeof g.dev[0].name, "Brick 0C11");
+	g.dev[0].connected = true;
+	snprintf(g.dev[1].id, sizeof g.dev[1].id, "%s", SHOT_PC);
+	snprintf(g.dev[1].name, sizeof g.dev[1].name, "Den PC");
+	snprintf(g.dev[2].id, sizeof g.dev[2].id, "%s", SHOT_OTHER);
+	snprintf(g.dev[2].name, sizeof g.dev[2].name, "Pixel 2 3B90");
+	snprintf(g.dev[2].via, sizeof g.dev[2].via, "Den PC");
+	g.nnear = 2;
+	snprintf(g.near[0].id, sizeof g.near[0].id, "%s", SHOT_BRICK);
+	snprintf(g.near[0].name, sizeof g.near[0].name, "Brick 0C11");
+	snprintf(g.near[1].id, sizeof g.near[1].id, "%s", SHOT_OTHER);
+	snprintf(g.near[1].name, sizeof g.near[1].name, "Pixel 2 3B90");
+	if (!strcmp(kind, "handheld-looking") || !strcmp(kind, "computer-looking")) {
+		g.nnear = 0;
+	}
+	snprintf(g.shot_hubs[0].id, sizeof g.shot_hubs[0].id, "%s", SHOT_PC);
+	snprintf(g.shot_hubs[0].addr, sizeof g.shot_hubs[0].addr, "192.168.1.23");
+	snprintf(g.shot_hubs[1].id, sizeof g.shot_hubs[1].id, "%s", SHOT_OTHER);
+	snprintf(g.shot_hubs[1].addr, sizeof g.shot_hubs[1].addr, "192.168.1.104");
+	if (!strcmp(kind, "computer-looking")) g.shot_hubs[0].id[0] = g.shot_hubs[1].id[0] = '\0';
+	memset(&g.pair, 0, sizeof g.pair);
+	memset(&g.in, 0, sizeof g.in);
+	if (!strncmp(kind, "handheld-", 9) && strcmp(kind, "handheld-looking") && strcmp(kind, "handheld-list")) {
+		snprintf(g.pair.id, sizeof g.pair.id, "%s", SHOT_BRICK);
+		snprintf(g.pair.name, sizeof g.pair.name, "Brick 0C11");
+		g.pair.state = !strcmp(kind, "handheld-code") ? SYNCD_PAIR_ASKED
+		             : !strcmp(kind, "handheld-waiting") ? SYNCD_PAIR_WAITING
+		             : !strcmp(kind, "handheld-paired") ? SYNCD_PAIR_DONE : SYNCD_PAIR_REFUSED;
+	}
+	if (!strcmp(kind, "incoming") || !strcmp(kind, "incoming-waiting")) {
+		g.in.on = g.in.seen = true;
+		snprintf(g.in.id, sizeof g.in.id, "%s", SHOT_BRICK);
+		snprintf(g.in.name, sizeof g.in.name, "Brick 0C11");
+		if (!strcmp(kind, "incoming-waiting")) {
+			snprintf(g.pair.id, sizeof g.pair.id, "%s", SHOT_BRICK);
+			snprintf(g.pair.name, sizeof g.pair.name, "Brick 0C11");
+			g.pair.state = SYNCD_PAIR_WAITING;
+		}
+	}
+	g.shot_ask[0] = '\0';
+	if (!strcmp(kind, "away-asks")) snprintf(g.shot_ask, sizeof g.shot_ask, "Den PC");
+	/* The row's words in each state */
+	syncstat_init(&g.st, now - 125);
+	if (!strcmp(kind, "value-syncing")) {
+		syncstat_peer_set(&g.st, SHOT_BRICK, true, now);
+		syncstat_remote(&g.st, "zyperos-states", SHOT_BRICK, 6 * 1000000, 10 * 1000000, now);
+	} else if (!strcmp(kind, "value-cut")) {
+		syncstat_peer_set(&g.st, SHOT_BRICK, true, now);
+		syncstat_remote(&g.st, "zyperos-states", SHOT_BRICK, 6 * 1000000, 10 * 1000000, now);
+		syncstat_peer_set(&g.st, SHOT_BRICK, false, now);
+	} else if (!strcmp(kind, "value-never")) {
+		g.st.last_done = 0;
+	} else if (!strcmp(kind, "value-now")) {
+		g.st.last_done = now - 10;
+	} else if (!strcmp(kind, "value-hours")) {
+		g.st.last_done = now - 3 * 3600;
+	} else if (!strcmp(kind, "value-days")) {
+		g.st.last_done = now - 2 * 86400;
+	}
 }

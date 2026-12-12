@@ -30,7 +30,17 @@
  *     off giving none, Staggered versioning for 30 days in every one;
  *   - two saves of one game: newer first, the copy's maker read from its
  *     name, the pick kept under the save's name and the other in the older
- *     copies (never deleted), and an older copy put back.
+ *     copies (never deleted), and an older copy put back;
+ *   - who the folders are shared with: only the devices the player
+ *     confirmed and the handhelds a confirmed computer introduced, never a
+ *     handheld still being paired or a computer not accepted;
+ *   - the datagrams: a device ID that is none, a word that is not taken (a
+ *     "yes" is never taken: a pairing is done when Syncthing says so), and
+ *     a "no" from any address but the pairing's, all said nothing; a name
+ *     with control characters shown without them;
+ *   - a REST request's path: a game's or a device's name with & # ? % a
+ *     space or a control byte encoded, and a path with a space, a control
+ *     byte or a # refused.
  *
  *   build-native/sync-check */
 #include "../src/syncconfl.h"
@@ -38,6 +48,8 @@
 #include "../src/syncgroups.h"
 #include "../src/synclists.h"
 #include "../src/syncpair.h"
+#include "../src/syncpeers.h"
+#include "../src/stapi.h"
 #include "../src/syncrule.h"
 #include "../src/i18n.h"
 
@@ -475,6 +487,56 @@ static void check_conflict(void)
 	}
 }
 
+/* ---- who is trusted, the datagrams, the REST paths ----------------------- */
+
+static void check_security(void)
+{
+	const char *a = "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD";
+	const char *b = "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2";
+	const char *pc = "AIR6LPZ-7K4PTTV-UXQSMUU-CPQ5YWH-OEDFIIQ-JUG777G-2YQXXR5-YD6AWQR";
+	char trusted[SYNCPEERS_TRUST_MAX] = "", msg[256], id[80], name[64], enc[256];
+
+	/* A handheld being paired (added to Syncthing, not confirmed) and a
+	 * computer not yet accepted: no folder */
+	CHECK(!syncpeers_trusted(trusted, b, NULL) && !syncpeers_trusted(trusted, pc, NULL),
+	      "nothing trusted before the player confirms");
+	CHECK(syncpeers_trust_add(trusted, sizeof trusted, b) && syncpeers_trusted(trusted, b, NULL),
+	      "the code confirmed: trusted");
+	CHECK(!syncpeers_trusted(trusted, a, pc), "a handheld introduced by a computer not accepted: no folder");
+	CHECK(syncpeers_trust_add(trusted, sizeof trusted, pc) && syncpeers_trusted(trusted, a, pc),
+	      "a handheld introduced by an accepted computer: trusted");
+	CHECK(!syncpeers_trust_add(trusted, sizeof trusted, pc), "once");
+	CHECK(syncpeers_trust_del(trusted, sizeof trusted, pc) && !syncpeers_trusted(trusted, a, pc) &&
+	      syncpeers_trusted(trusted, b, NULL), "the computer taken out, its introduced ones too");
+	CHECK(!syncpeers_trust_add(trusted, sizeof trusted, "not an id"), "no ID, no trust");
+
+	snprintf(msg, sizeof msg, "ZSYNC1\tHERE\t%s\tBrick\x1b[2J 0C11\n", b);
+	CHECK(syncbeacon_parse(msg, id, sizeof id, name, sizeof name) == SB_HERE && !strcmp(name, "Brick[2J 0C11"),
+	      "a name without its control characters: %s", name);
+	snprintf(msg, sizeof msg, "ZSYNC1\tYES\t%s\tBrick 0C11", b);
+	CHECK(syncbeacon_parse(msg, id, sizeof id, name, sizeof name) == SB_BAD, "a yes is taken from no datagram");
+	snprintf(msg, sizeof msg, "ZSYNC1\tPAIR\tMFZWI3D-BONSGYC\tX");
+	CHECK(syncbeacon_parse(msg, id, sizeof id, name, sizeof name) == SB_BAD, "a short ID is none");
+	snprintf(msg, sizeof msg, "ZSYNC1\tNO\t%s\tBrick 0C11", b);
+	CHECK(syncbeacon_parse(msg, id, sizeof id, name, sizeof name) == SB_NO, "a no is read");
+	CHECK(syncbeacon_from_peer("192.168.1.20", "192.168.1.20") && !syncbeacon_from_peer("192.168.1.66", "192.168.1.20") &&
+	      !syncbeacon_from_peer("192.168.1.20", ""), "and counts only from the pairing's address");
+
+	CHECK(stapi_enc("Zelda & Link #2 (v1.1?) 100%\x01.srm", enc, sizeof enc) &&
+	      !strcmp(enc, "Zelda%20%26%20Link%20%232%20%28v1.1%3F%29%20100%25%01.srm"), "encoded: %s", enc);
+	CHECK(stapi_enc("Pokémon.srm", enc, sizeof enc) && !strcmp(enc, "Pok%C3%A9mon.srm"), "UTF-8 encoded: %s", enc);
+	CHECK(stapi_path_ok("/rest/db/file?folder=zyperos-saves-gba&file=Zelda%20%26.srm"), "an encoded path goes");
+	CHECK(!stapi_path_ok("/rest/db/file?folder=x&file=a b.srm") && !stapi_path_ok("/rest/db/file?file=a\r\nX: y") &&
+	      !stapi_path_ok("/rest/db/file?file=a#b") && !stapi_path_ok("/other") && !stapi_path_ok(NULL),
+	      "a space, a line break, a #, or no /rest/: refused");
+	{
+		stapi s = { 1, "k" };
+		int st;
+
+		CHECK(!stapi_req(&s, "GET", "/rest/x y", NULL, &st) && st == -1, "stapi_req refuses it before any connection");
+	}
+}
+
 int main(void)
 {
 	snprintf(scratch, sizeof scratch, "/tmp/zyperos-sync-check-XXXXXX");
@@ -485,6 +547,7 @@ int main(void)
 	check_groups();
 	check_folders();
 	check_conflict();
+	check_security();
 	{
 		char cmd[300];
 

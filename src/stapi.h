@@ -27,6 +27,15 @@ typedef struct {
  * the caller frees (NULL with none) */
 char *stapi_req(const stapi *s, const char *method, const char *path, const char *body, int *status);
 
+/* A path a request may carry: printable, no space, no control byte, no
+ * fragment (#), starting with "/rest/". stapi_req refuses any other. */
+bool stapi_path_ok(const char *path);
+
+/* `in` as a query's or a path's part: every byte but letters, digits and
+ * - _ . ~ percent-encoded (%26 for &), so a game's or a device's name never
+ * changes the request; false when it does not fit */
+bool stapi_enc(const char *in, char *out, size_t n);
+
 /* The same, for an answer that is only its status: 200 OK and the like true */
 bool stapi_do(const stapi *s, const char *method, const char *path, const char *body);
 
