@@ -18,6 +18,7 @@
 #include "profile.h"
 #include "brick_input.h"
 #include "brickpro_buttons.h"
+#include "brickpro_gpio.h"
 #include "../sidelights.h"   /* LIGHTS_ALL */
 
 /* The Brick's core options (src/device/brick_coreopts.c), in its image */
@@ -106,4 +107,11 @@ const device_profile device_profile_brickpro = {
 	/* The Brick's 3.40 V: the same AXP2202 and a 4.2 V cell; nothing
 	 * measured on a Brick Pro */
 	.batt_empty_mv = 3400,
+	/* Its GPIO lines: its own tree's keys, the sticks' 5 V and backlight
+	 * pin, and the Brick's on the same pins (brickpro_gpio.h) */
+	.gpio = BRICKPRO_GPIO,
+	.n_gpio = (int)(sizeof BRICKPRO_GPIO / sizeof BRICKPRO_GPIO[0]),
+	/* The port's 5 V: the Brick's AXP2202 DRIVEVBUS, from the Brick's tree
+	 * its own includes */
+	.usb_5v = "axp2202-drivevbus",
 };

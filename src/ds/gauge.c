@@ -104,6 +104,17 @@ static float capped(float v)
 	return v < DS_GAUGE_PAST ? v : DS_GAUGE_PAST;
 }
 
+void ds_ring_fill(SDL_Renderer *r, float cx, float cy, float rad, float stroke, float fill,
+                  SDL_Color c)
+{
+	const float a0 = -PI_F / 2, a1 = a0 + 2.0f * PI_F * (fill < 1 ? fill : 1);
+
+	if (fill <= 0.0f) return;
+	band(r, cx, cy, rad, a0, a1, stroke, c);
+	disc(r, cx + cosf(a0) * rad, cy + sinf(a0) * rad, stroke / 2, c);
+	disc(r, cx + cosf(a1) * rad, cy + sinf(a1) * rad, stroke / 2, c);
+}
+
 void ds_gauge_draw(SDL_Renderer *r, const ds_gauge *g)
 {
 	const ds_theme *t = theme();
@@ -154,14 +165,9 @@ void ds_gauge_draw(SDL_Renderer *r, const ds_gauge *g)
 			disc(r, cx + cosf(a) * R, cy + sinf(a) * R, DS_GAUGE_MARK, role(on ? t->accent_ink : t->edge, op));
 		}
 	/* The wait, filling from the top, clockwise */
-	if (g->wait > 0.0f) {
-		const float rad = R + DS_GAUGE_WAIT_OUT, a0 = -PI_F / 2, a1 = a0 + 2.0f * PI_F * (g->wait < 1 ? g->wait : 1);
-		const SDL_Color c = role(g->wait_hold ? t->accent_ink : t->text_dim, op);
-
-		band(r, cx, cy, rad, a0, a1, DS_GAUGE_WAIT, c);
-		disc(r, cx + cosf(a0) * rad, cy + sinf(a0) * rad, DS_GAUGE_WAIT / 2, c);
-		disc(r, cx + cosf(a1) * rad, cy + sinf(a1) * rad, DS_GAUGE_WAIT / 2, c);
-	}
+	if (g->wait > 0.0f)
+		ds_ring_fill(r, cx, cy, R + DS_GAUGE_WAIT_OUT, DS_GAUGE_WAIT, g->wait,
+		             role(g->wait_hold ? t->accent_ink : t->text_dim, op));
 	if (g->dot) {
 		const float dot = g->run > 0.0f ? DS_GAUGE_DOT_TRY : DS_GAUGE_DOT;
 		float dx = g->px, dy = g->py, m = sqrtf(dx * dx + dy * dy);
