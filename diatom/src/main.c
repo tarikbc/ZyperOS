@@ -36,6 +36,7 @@
 #include "sgb.h"
 #include "border.h"
 #include "loading.h"
+#include "mic.h"
 #include "heap.h"
 
 /* --- the frame the core last handed us ----------------------------------- */
@@ -2814,6 +2815,12 @@ static bool     g_sel_mc, g_sel_held_was;
 /* The level keys' presses as the hold became MENU: one under it (MENU+VOL,
  * the backlight) made it a chord too */
 static unsigned g_sel_presses;
+/* Whether the core had a microphone open at the last poll (src/mic.h): the
+ * Microphone's key is a hotkey only while it does */
+static bool     g_sel_mic;
+
+static void sel_live_update(void);
+
 /* The hold on the settings pill (diatom_port_menu_hold), as the launcher
  * shows it on its screens: up from SELECT's press while it waits alone,
  * filling over g_sel_menu_ms, and full while the hold is MENU with no chord
@@ -2847,10 +2854,23 @@ static void sel_pill(const chord_out *o)
 
 static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 {
-	const uint32_t view = chord_view(&g_sel, pad, g_sel_pad, pressed, g_sel_live);
-	chord_out o = chord_turn(&g_sel, view, g_sel_was,
-	                         diatom_port_now_us() / 1000, g_sel_live);
-	const unsigned mc_before = g_mc_acts;
+	uint32_t view;
+	chord_out o;
+	unsigned mc_before;
+
+	/* dsperate-lr opens it inside a retro_run, after that frame's polls,
+	 * the first time the game reads the DS's microphone: the key is the
+	 * Microphone's from the next poll on */
+	if (diatom_mic_listening() != g_sel_mic) {
+		g_sel_mic = !g_sel_mic;
+		sel_live_update();
+	}
+	view = chord_view(&g_sel, pad, g_sel_pad, pressed, g_sel_live);
+	o = chord_turn(&g_sel, view, g_sel_was, diatom_port_now_us() / 1000, g_sel_live);
+	mc_before = g_mc_acts;
+	/* Held from its chord until its key is let go: the microphone hears a
+	 * blow for that long, and the core reads it later in this frame */
+	diatom_mic_hold(chord_holding(&g_sel, CHORD_MIC));
 	/* The hold is MENU: its chords see the key as where the handheld has
 	 * one, and so does the port's brightness (MENU+VOL) */
 	const uint32_t menu_pad = pad | (o.menu_held ? DIATOM_BIT(DIATOM_BTN_MENU) : 0);
@@ -2878,10 +2898,13 @@ static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 	return o.hide | mine;
 }
 
-/* SELECT's keys for each hotkey (chord.h): the shoulders' four unless the
- * launcher said others (RUN hotkeys=, SETHOTKEYS), kept through every
- * sel_reset; and whether this game's core keeps states, without which save
- * and load are no hotkeys and their keys the game's under SELECT */
+/* SELECT's keys for each hotkey (chord.h): the shoulders' four and the
+ * Microphone's Y unless the launcher said others (RUN hotkeys=,
+ * SETHOTKEYS), kept through every sel_reset; and whether this game's core
+ * keeps states, without which save and load are no hotkeys and their keys
+ * the game's under SELECT. The Microphone's key is one only while the core
+ * has a microphone open (src/mic.h): a game that never listens, every
+ * system but the DS's among them, keeps it under SELECT as before. */
 static int  g_hk_key[CHORD_ACTS];
 static bool g_hk_keyed, g_sel_states = true;
 
@@ -2890,6 +2913,8 @@ static void sel_live_update(void)
 	g_sel_live = chord_keys(&g_sel);
 	if (!g_sel_states)
 		g_sel_live &= ~(chord_key_of(&g_sel, CHORD_SAVE) | chord_key_of(&g_sel, CHORD_LOAD));
+	g_sel_mic = diatom_mic_listening();
+	if (!g_sel_mic) g_sel_live &= ~chord_key_of(&g_sel, CHORD_MIC);
 }
 
 /* A fresh start for SELECT: at a game's start and as the menu resumes it,
@@ -2906,6 +2931,7 @@ static void sel_reset(uint32_t pad)
 	g_sel_was = g_sel_pad = pad;
 	g_sel_acts = 0;
 	g_sel_took = 0;
+	diatom_mic_hold(false);
 	mchord_restart(&g_mc, pad);
 	g_mc_acts = 0;
 	diatom_env_poll_hook(sel_poll);
@@ -2963,7 +2989,7 @@ static void hotkeys_set(const char *spec, bool say)
 		g_hk_keyed = true;
 		chord_set_keys(&g_sel, g_hk_key);
 		sel_live_update();
-		printf("diatom: hotkeys %s\n", spec && spec[0] ? spec : "save:r1,load:l1,faster:r2,slower:l2");
+		printf("diatom: hotkeys %s\n", spec && spec[0] ? spec : "save:r1,load:l1,faster:r2,slower:l2,mic:y");
 		fflush(stdout);
 	} else {
 		diatom_port_log(DIATOM_LOG_WARN, "hotkeys: refused, kept as they were");

@@ -3,7 +3,8 @@
  *
  * The hotkeys are SELECT held and one more button pressed: SELECT+R1 saves
  * a state to the quick slot, SELECT+L1 loads it, SELECT+R2 runs the game
- * faster and SELECT+L2 slower, until the player gives them other buttons;
+ * faster and SELECT+L2 slower, and SELECT+Y, held, is the microphone in a
+ * game that listens (CHORD_MIC), until the player gives them other buttons;
  * a screenshot, the next shader and display mode, Reset Game, Quit and Fast
  * Forward have none until given one (the launcher's Hotkeys, RUN hotkeys= and
  * SETHOTKEYS). Below, "a shoulder" is any button an act is on. Most systems have a SELECT of their own (NES,
@@ -69,9 +70,9 @@
  * equal) */
 #define DIATOM_MENU_HOLD_MS 1000
 
-/* What a chord asks for. The first four have keys from the start; the rest
- * are none until the player gives them one (the launcher's Hotkeys,
- * RUN hotkeys= and SETHOTKEYS: chord_keys_parse). */
+/* What a chord asks for. The first four and the microphone have keys from
+ * the start; the rest are none until the player gives them one (the
+ * launcher's Hotkeys, RUN hotkeys= and SETHOTKEYS: chord_keys_parse). */
 typedef enum {
 	CHORD_SAVE,       /* SELECT+R1 */
 	CHORD_LOAD,       /* SELECT+L1 */
@@ -83,6 +84,13 @@ typedef enum {
 	CHORD_RESET,      /* reset the game, asked first */
 	CHORD_QUIT,       /* quit, as MENU then X */
 	CHORD_FFWD,       /* fast forward on or off: 1x and the speed it is given */
+	/* SELECT+Y, held: the microphone hears a blow from the chord until its
+	 * key is let go (chord_holding, src/mic.h), for a DS game that asks the
+	 * player to blow or shout on a handheld with no microphone. A hotkey
+	 * only while a core has a microphone open (main.c's live keys), so in
+	 * every other game, and in a DS game until it listens, SELECT+Y is the
+	 * game's as it always was. */
+	CHORD_MIC,
 	CHORD_ACTS
 } chord_act;
 
@@ -134,7 +142,8 @@ void chord_set_keys(chord *c, const int key[CHORD_ACTS]);
  * Kept by chord_set_keys; chord_reset clears it */
 void chord_menu_hold(chord *c, unsigned ms);
 
-/* The keys from the start: R1, L1, R2, L2 for the four, none for the rest */
+/* The keys from the start: R1, L1, R2, L2 for the four, Y for the
+ * microphone, none for the rest */
 void chord_default_keys(int key[CHORD_ACTS]);
 
 /* A launcher's keys, "save:r1,load:l1,shot:y" (an act's name and a button's,
@@ -145,6 +154,12 @@ bool chord_keys_parse(const char *spec, int key[CHORD_ACTS]);
 
 /* The buttons the acts are on, for chord_turn's `live` */
 uint32_t chord_keys(const chord *c);
+
+/* An act held, after the turn: its key went down as its chord (o.took) and
+ * is still down, SELECT let go or not, as the core never sees it until it
+ * is let go. The microphone hears for as long as this is true. A tap between
+ * two polls (chord_view) is held for that one turn. */
+bool chord_holding(const chord *c, chord_act a);
 
 /* An act's key as a mask, 0 for none */
 uint32_t chord_key_of(const chord *c, chord_act a);

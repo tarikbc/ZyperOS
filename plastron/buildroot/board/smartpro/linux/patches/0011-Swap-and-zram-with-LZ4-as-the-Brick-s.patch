@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] Swap and zram with LZ4, as the Brick's has them.
+ board/brick/linux/patches/0063 puts both in brick_defconfig, for the
+ compressed swap in memory ZyperOS's start turns on at every start (its
+ /etc/init.d/zram), half the RAM. smartpro_defconfig (0001 here) is a copy
+ made after the Brick's trim took swap out. The same change, here. About
+ 36 KB more of the LZ4 Image the boot reads
+
+---
+ arch/arm64/configs/smartpro_defconfig | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/configs/smartpro_defconfig b/arch/arm64/configs/smartpro_defconfig
+index 46e8c31..69a27d7 100644
+--- a/arch/arm64/configs/smartpro_defconfig
++++ b/arch/arm64/configs/smartpro_defconfig
+@@ -1,5 +1,5 @@
+ # CONFIG_LOCALVERSION_AUTO is not set
+-# CONFIG_SWAP is not set
++CONFIG_SWAP=y
+ CONFIG_SYSVIPC=y
+ # CONFIG_FHANDLE is not set
+ CONFIG_USELIB=y
+@@ -34,6 +34,7 @@ CONFIG_SCHED_MC=y
+ CONFIG_NR_CPUS=4
+ CONFIG_PREEMPT=y
+ CONFIG_CMA=y
++CONFIG_ZSMALLOC=y
+ CONFIG_CMDLINE="earlyprintk=sunxi-uart,0x05000000 loglevel=8 initcall_debug=1 console=ttyS0 init=/init"
+ # CONFIG_EFI is not set
+ # CONFIG_CORE_DUMP_DEFAULT_ELF_HEADERS is not set
+@@ -96,6 +97,7 @@ CONFIG_DEVTMPFS=y
+ CONFIG_DEVTMPFS_MOUNT=y
+ CONFIG_DMA_CMA=y
+ CONFIG_SUNXI_NSI=y
++CONFIG_ZRAM=y
+ CONFIG_BLK_DEV_LOOP=y
+ CONFIG_SUNXI_RFKILL=y
+ CONFIG_NETDEVICES=y
+@@ -299,5 +301,6 @@ CONFIG_CRYPTO_MD5=y
+ CONFIG_CRYPTO_SHA1=y
+ CONFIG_CRYPTO_ARC4=y
+ CONFIG_CRYPTO_DES=y
++CONFIG_CRYPTO_LZ4=y
+ CONFIG_CRC_CCITT=y
+ CONFIG_XZ_DEC=y
