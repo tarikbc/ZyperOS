@@ -11,6 +11,11 @@
 
 void remember_place(app *a);
 void restore_place(app *a);
+/* The start's place again once the second card's games are on the shelves
+ * (src/card2_shelf.c), when its shelf was not on the home at the start (a
+ * system the second card alone has games for) and the player is still on
+ * the home where the start put them. True when the cursor moved there. */
+bool place_restore_pending(app *a);
 /* The game being played, written as it starts and cleared as it ends */
 void playing_set(app *a);
 void playing_clear(void);
