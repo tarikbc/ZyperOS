@@ -13,12 +13,12 @@ AUTO_S seconds, twice from a fresh card:
   - Try It: MENU, R1 to the System tab, down to Sticks, A; both sticks
     spun round for the measure, X (no use there) pressed after each round so
     the measure is not what reaches Auto Off's time, and Try It opens.
-    There, only the sticks for PLAY_TIMES times Auto Off's time: runs both ways, jumps, a walk with a
-    push past the dead middle but short of the d-pad's line, the right
-    stick's too. The launcher is still up on Try It, and asked for no
-    power-off. Then both let go, the left one resting a little off its
-    middle inside its dead middle, as a worn stick rests, and nothing
-    pressed: Auto Off powers it off, at its time and not before.
+    There, only the sticks for PLAY_TIMES times Auto Off's time: whole
+    pushes each way, a push past the dead middle but short of the d-pad's
+    line, the right stick's too. The launcher is still up on Try It, and
+    asked for no power-off. Then both let go, the left one resting a little
+    off its middle inside its dead middle, as a worn stick rests, and
+    nothing pressed: Auto Off powers it off, at its time and not before.
   - The measure: the same with no X, each way held at least WAY_S, so the
     measure itself, sticks alone, lasts longer than Auto Off's time however
     fast the launcher answers; it ends with Try It up and no power-off
