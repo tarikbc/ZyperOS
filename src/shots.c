@@ -557,6 +557,13 @@ bool shot_status_parse(const char *spec)
 		/* File Transfer behind the shelf: xfer=on, nothing moving; xfer=62,
 		 * files moving and the ring that far round */
 		else if (!strcmp(w, "xfer=on")) shot_st.m.xfer = true;
+		/* Sync: sync=40 files moving and the ring that far, sync=cut the
+		 * arrows in warning after a cut */
+		else if (!strcmp(w, "sync=cut")) shot_st.m.sync = STATUS_SYNC_WARN;
+		else if (!strncmp(w, "sync=", 5) && w[5] >= '0' && w[5] <= '9') {
+			shot_st.m.sync = STATUS_SYNC_RING;
+			shot_st.m.sync_pct = atoi(w + 5);
+		}
 		else if (!strcmp(w, "usb=on")) shot_st.m.usb = true;
 		/* System Update downloading behind: update=42, the ring that far */
 		else if (!strncmp(w, "update=", 7) && w[7] >= '0' && w[7] <= '9') {
@@ -1229,7 +1236,8 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_STORE_MEDIA_FOLDER: cq_text(q, out, n, item ? item : "Lo-fi Beats", gb); break;
 	case CQ_STORE_MEDIA_FILE: cq_text(q, out, n, item ? item : "Rainy Night.mp3", kb); break;
 	case CQ_STORE_ORPHAN_PORT: cq_text(q, out, n, item ? item : "Stardew Valley", gb); break;
-	case CQ_GAME_DELETE: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
+	case CQ_GAME_DELETE: case CQ_GAME_DELETE_SYNC: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
+	case CQ_SYNC_STOP: cq_text(q, out, n, "Brick 0C11"); break;
 	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
 	case CQ_COLLECT_DELETE: cq_text(q, out, n, item ? item : "Couch Co-op"); break;

@@ -617,17 +617,6 @@ de = Zwei Spielstände von %s
 ja = %s のセーブデータが 2 つあります
 it = Due salvataggi di %s
 
-[sync.conflict_line]
-note = The second line of each save on that question: when it was saved (%1$s, "Today 2:40") and how long it was played on that device (%2$s, "1 h 5 min").
-en = %1$s · played %2$s
-zh-Hans = %1$s · 玩了 %2$s
-es = %1$s · jugada %2$s
-pt-BR = %1$s · jogado %2$s
-fr = %1$s · jouée %2$s
-de = %1$s · gespielt %2$s
-ja = %1$s · プレイ %2$s
-it = %1$s · giocato %2$s
-
 [sync.conflict_note]
 note = The note under the two saves: the one not picked is kept, as every older copy Sync keeps, for 30 days.
 en = The other one is kept for 30 days.
@@ -715,3 +704,102 @@ fr = Supprimer %s ? Sa jaquette et sa vidéo partent avec lui. Ses sauvegardes 
 de = %s löschen? Cover und Video werden mitgelöscht. Spielstände und Speicherstände bleiben, für deine anderen Geräte.
 ja = %s を削除しますか？パッケージ画像と動画プレビューも削除されます。セーブデータとステートセーブは、ほかのデバイスのために残ります。
 it = Eliminare %s? Copertina e video se ne vanno con lui. Salvataggi e stati salvati restano, per gli altri dispositivi.
+
+[sync.turn_on_first]
+note = A message when a row of Sync's page needs Sync on and it is off.
+en = Turn Sync on first.
+zh-Hans = 请先开启同步。
+es = Activa la sincronización primero.
+pt-BR = Ative a sincronização primeiro.
+fr = Activez d'abord la synchronisation.
+de = Schalte zuerst die Synchronisierung ein.
+ja = 先に同期をオンにしてください。
+it = Attiva prima la sincronizzazione.
+
+[sync.through]
+note = A device's row value on the Devices page when it came through a computer or server this handheld syncs with (Syncthing's introducer): %s is that computer's name.
+en = Through %s
+zh-Hans = 经由 %s
+es = A través de %s
+pt-BR = Via %s
+fr = Via %s
+de = Über %s
+ja = %s 経由
+it = Tramite %s
+
+[sync.away]
+note = A row on Sync's page and the heading of what it opens: pair with a computer or a phone that is not on this Wi-Fi, by this handheld's code shown as a QR code.
+en = Pair From Away
+zh-Hans = 远程配对
+es = Emparejar a distancia
+pt-BR = Parear a distância
+fr = Associer à distance
+de = Aus der Ferne koppeln
+ja = 離れた場所からペアリング
+it = Associa da remoto
+
+[sync.away_line]
+note = The line under the QR code: what to do on the computer or phone, in Syncthing's own words (Add Remote Device).
+en = In Syncthing there: Add Remote Device, then scan this.
+zh-Hans = 在那里的 Syncthing 中：添加远程设备，然后扫描此码。
+es = En Syncthing allí: Añadir dispositivo remoto y escanea esto.
+pt-BR = No Syncthing de lá: Adicionar dispositivo remoto e escaneie isto.
+fr = Dans Syncthing : Ajouter un appareil distant, puis scannez ceci.
+de = Dort in Syncthing: „Gerät hinzufügen“, dann dies scannen.
+ja = そちらの Syncthing で「リモートデバイスを追加」を選び、これをスキャンしてください。
+it = In Syncthing lì: Aggiungi dispositivo remoto, poi scansiona questo.
+
+[sync.away_wait]
+note = The line under it: the handheld asks here once that device reaches it, over any network.
+en = It asks here once that device reaches this one.
+zh-Hans = 那台设备连上后，这里会询问你。
+es = Te preguntará aquí cuando ese dispositivo llegue a esta.
+pt-BR = Ele pergunta aqui quando aquele dispositivo chegar a este.
+fr = La console vous demandera ici dès que l'appareil la joint.
+de = Sobald das Gerät diesen erreicht, fragt er hier.
+ja = その端末がつながると、ここで確認します。
+it = Te lo chiederà qui quando quel dispositivo la raggiunge.
+
+[sync.hint_show_code]
+note = A button hint's word beside X on Pair From Away: show this handheld's code as text, to type it on a computer. Short.
+en = Show the Code
+zh-Hans = 显示代码
+es = Ver el código
+pt-BR = Ver o código
+fr = Voir le code
+de = Code zeigen
+ja = コードを表示
+it = Mostra il codice
+
+[sync.hint_hide_code]
+note = A button hint's word beside X while the code shows as text: back to the QR code. Short.
+en = Hide the Code
+zh-Hans = 隐藏代码
+es = Ocultar el código
+pt-BR = Ocultar o código
+fr = Masquer le code
+de = Code verbergen
+ja = コードを隠す
+it = Nascondi il codice
+
+[sync.asks]
+note = The large line on Pair From Away once a computer or phone that added this handheld reaches it: %s is its name.
+en = %s asks to sync with this one.
+zh-Hans = %s 请求与这台同步。
+es = %s pide sincronizarse con esta.
+pt-BR = %s pede para sincronizar com este.
+fr = %s demande à se synchroniser avec celle-ci.
+de = %s möchte sich mit diesem synchronisieren.
+ja = %s がこの本体との同期を求めています。
+it = %s chiede di sincronizzarsi con questa.
+
+[sync.hint_accept]
+note = A button hint's word beside A on that ask: sync with it. Short.
+en = Accept
+zh-Hans = 接受
+es = Aceptar
+pt-BR = Aceitar
+fr = Accepter
+de = Annehmen
+ja = 承認
+it = Accetta

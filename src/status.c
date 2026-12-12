@@ -470,6 +470,53 @@ static void xfer_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 	paint(cv, &dnh, ink);
 }
 
+/* Sync in its 24: two arrows round a circle, each an arc of radius 6.5 a
+ * little short of a half, a 2.5-unit stroke as File Transfer's arrows, its
+ * head at its clockwise end. While files move, in **text-soft** in File
+ * Transfer's ring (radius 11, **track**, swept in **accent-ink** clockwise
+ * from the top as far as they have); after a sync cut short, in
+ * **warning** with no ring. */
+static void sync_mark(canvas *cv, const status_marks *m, const ds_theme *th)
+{
+	const float r = 6.5f, cx = 12, cy = 12;
+	ds_rgb ink = m->sync == STATUS_SYNC_WARN ? th->warning : th->text_soft;
+	int k, i;
+
+	if (m->sync == STATUS_SYNC_RING) {
+		shape track = { .kind = SH_ARC, .a = 12, .b = 12, .c = 11, .d = (float)M_PI, .w = 1 };
+		int pct = m->sync_pct < 0 ? 0 : m->sync_pct > 100 ? 100 : m->sync_pct;
+
+		paint(cv, &track, th->track);
+		if (pct > 0) {
+			shape sweep = { .kind = SH_SWEEP, .a = 12, .b = 12, .c = 11,
+			                .d = 2 * (float)M_PI * (float)pct / 100.0f, .w = 1 };
+
+			paint(cv, &sweep, th->accent_ink);
+		}
+	}
+	for (k = 0; k < 2; k++) {
+		/* The top arc from the left, the bottom one from the right (angles
+		 * clockwise from three o'clock, the screen's y down) */
+		const float a0 = (float)M_PI * (k ? 0.12f : 1.12f), a1 = a0 + (float)M_PI * 0.70f;
+		shape arc = { .kind = SH_LINES, .n = 9, .w = 1.25f };
+		float ex = cx + r * cosf(a1), ey = cy + r * sinf(a1), tx = -sinf(a1), ty = cosf(a1);
+		float nx = cosf(a1), ny = sinf(a1);
+		shape head = { .kind = SH_POLY, .n = 3, .p = {
+			ex + tx * 3.5f, ey + ty * 3.5f,
+			ex - nx * 3.0f - tx * 0.5f, ey - ny * 3.0f - ty * 0.5f,
+			ex + nx * 3.0f - tx * 0.5f, ey + ny * 3.0f - ty * 0.5f } };
+
+		for (i = 0; i < 9; i++) {
+			float t = a0 + (a1 - a0) * (float)i / 8.0f;
+
+			arc.p[2 * i] = cx + r * cosf(t);
+			arc.p[2 * i + 1] = cy + r * sinf(t);
+		}
+		paint(cv, &arc, ink);
+		paint(cv, &head, ink);
+	}
+}
+
 /* System Update and the downloads at work, in the row's whole 24: an arrow
  * down into a tray, in **text-soft**, in a ring of **text-dim** swept
  * clockwise from the top in **accent-ink** as far as the download. The ring
@@ -582,6 +629,7 @@ static void usb_mark(canvas *cv, const ds_theme *th)
 /* ---- the row ------------------------------------------------------------------- */
 
 #define W_XFER   24
+#define W_SYNC   24
 #define W_UPDATE 24
 #define W_USB    24
 #define W_BT     16
@@ -604,6 +652,7 @@ int status_marks_width(const status_marks *m)
 	if (m->usb) { w += W_USB; n++; }
 	if (m->update) { w += W_UPDATE; n++; }
 	if (m->xfer) { w += W_XFER; n++; }
+	if (m->sync) { w += W_SYNC; n++; }
 	if (m->bt) { w += W_BT; n++; }
 	if (m->phones) { w += W_PHONES; n++; }
 	if (wifi_of(m) != STATUS_WIFI_NONE) { w += W_WIFI; n++; }
@@ -651,6 +700,11 @@ void status_marks_render(uint32_t *px, int w, int h, int stride, float scale,
 		cv.mw = W_XFER;
 		xfer_mark(&cv, m, th);
 		cv.ox += W_XFER + STATUS_GAP;
+	}
+	if (m->sync) {
+		cv.mw = W_SYNC;
+		sync_mark(&cv, m, th);
+		cv.ox += W_SYNC + STATUS_GAP;
 	}
 	if (m->bt) {
 		cv.mw = W_BT;

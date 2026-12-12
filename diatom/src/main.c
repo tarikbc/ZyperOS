@@ -3219,7 +3219,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * the launcher asked for one, is layered on top - and a state that fails
 	 * to load is not an error, it just means the game starts normally. That
 	 * fallback is what makes resume-by-default safe across a core update. */
-	diatom_save_init(g_core, g_policy.save_dir, sn->rom);
+	diatom_save_init(g_core, sn->saves[0] ? sn->saves : g_policy.save_dir, sn->rom);
 	/* Not yet for a core that draws with the GPU: flycast2021 runs its
 	 * machine on a thread that starts with the first frame, and refuses a
 	 * state before then, so a game never resumed. Its state goes in after the

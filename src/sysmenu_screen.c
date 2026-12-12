@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "sysmenu_screen.h"
+#include "sync_screen.h"
 #include "signin_screen.h"
 #include "ss.h"
 #include "usb_mode_screen.h"
@@ -1158,6 +1159,9 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.hotspot = hotspot_available();     /* two stats, no fork */
 	/* File Transfer behind the shelf: its row says so, under its name */
 	u.xfer = xs_row_value();
+	u.no_sync = !sync_row_here();
+	u.sync = sync_row_value();
+	u.sync_dead = !sync_row_live();
 	u.xfer_cable = xs_row_cable();
 	u.no_lights = !plat_side_light_parts();
 	u.no_rumble = !plat_has_rumble();
@@ -2419,7 +2423,7 @@ static menu_choice g_lk_choice[LK_ROWS];
  * a row's place is the same in all three */
 static sys_ui menu_dev(void)
 {
-	return (sys_ui){ .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(),
+	return (sys_ui){ .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(), .no_sync = !sync_row_here(),
 	                 .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
 	                 .no_developer = !dev_offered(),
 	                 .no_lights = !plat_side_light_parts(),
@@ -3140,6 +3144,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		}
 		xfer_screen(a);
 		break;
+	case PM_SYNC:         sync_row_open(a); return MENU_CHANGED;
 	case PM_SS:           return ss_account_row(a);
 	case PM_RA:           return ra_account_row(a);
 	case PM_LIGHTS:       lights_screen(a); break;

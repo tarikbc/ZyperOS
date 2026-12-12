@@ -55,6 +55,9 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (u->no_wifi && !u->online && (r == PM_SS || r == PM_RA)) continue;
 		/* Unless the files go over a cable, which needs no radio. */
 		if (u->no_wifi && !u->cable_xfer && r == PM_XFER) continue;
+		/* Sync where the image has its engine; with no network it stays
+		 * and says so (sync_dead) */
+		if (u->no_sync && r == PM_SYNC) continue;
 		if (u->no_bt && r == PM_BT) continue;
 		if (u->no_developer && r == PM_DEVELOPER) continue;
 		if (!u->update && (r == PM_UPDATE || r == PM_CHANNEL)) continue;
@@ -90,7 +93,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 		return PT_DISPLAY;
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
-	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_USB:
+	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_USB:
 	case PM_DEVELOPER: case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
@@ -699,6 +702,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* On behind the shelf: the row opens it again, and says what it does */
 	if (u->xfer)
 		full[PM_XFER] = (menu_row){ u->xfer_cable ? XFER_NAME_CABLE : XFER_NAME_WIFI, u->xfer, true };
+	/* Saves, states and the chosen settings on the player's other devices
+	 * (src/sync_screen.h): the state as its value, Off until it is on */
+	full[PM_SYNC]         = (menu_row){ T(S_SYNC_ROW), u->sync ? u->sync : T(S_MENU_OFF_TITLE), !u->sync_dead };
 	full[PM_STATS]        = (menu_row){ T(S_SYSMENU_PLAY_TIME),   NULL, true  };
 	/* A game from any system, picked and started (src/randgame.h) */
 	full[PM_RANDOM]       = (menu_row){ T(S_SYSMENU_RANDOM_GAME), NULL, true  };

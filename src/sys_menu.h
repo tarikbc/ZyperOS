@@ -107,6 +107,11 @@
  * Calibrate Sticks (src/stickcal_screen.h, DESIGN.md 11.74), the same as a
  * game's Controls tab's row; only where the sticks can be calibrated
  * (no_sticks). My picks in the stick calibration lab, 2026-12-01. */
+/* PM_SYNC is Sync, under Wi-Fi File Transfer: both move the card's files
+ * to other devices (DESIGN.md 11.80; my pick in the Sync lab, 2026-12-12).
+ * Its value is the state, never "On"; A opens its page. Only where the
+ * image has Syncthing (no_sync); with no radio and no other network it stays
+ * and says Needs Wi-Fi, and A says what it needs. */
 /* MENU IS IN TABS (DESIGN.md 11.3, my picks 2026-11-12): Games, Display,
  * Sound, Connections, System and About, L1 and R1 going round them. The rows
  * are in the enum by tab, and in a tab in the enum's order; which tab a row
@@ -156,7 +161,7 @@ typedef enum {
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
-	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_USB, PM_DEVELOPER, PM_SS, PM_RA,
+	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_USB, PM_DEVELOPER, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS,
@@ -527,6 +532,13 @@ typedef struct {
 	 * driver can scale here (plat_stick_tuning_here): no row */
 	const char *sticks;
 	bool        no_sticks;
+	/* Sync (src/sync_screen.h): no row where the image has no Syncthing
+	 * (no_sync); its value the state (Off, Synced 2 min ago, Syncing 40%,
+	 * Not finished, Needs Wi-Fi), and dead, saying why on A, only with no
+	 * radio and no other network (sync_dead) */
+	bool        no_sync;
+	const char *sync;
+	bool        sync_dead;
 	/* Equalizer, in MENU and MP4's menu: the preset's name for the output
 	 * in use, eq_preset_name's. NULL reads Off. */
 	const char *eq;

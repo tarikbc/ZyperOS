@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "loadstate.h"
+#include "ds/panel.h"
+#include "keyhints.h"
 
 #include "canvas.h"
 #include "design.h"
@@ -303,6 +305,45 @@ bool loadstate_draw_start(app *a, const char *stage, float fill, unsigned at_ms)
 		}
 	}
 	draw_start_words(a, s);
+	game_close(&g);
+	return held;
+}
+
+bool loadstate_draw_waiting(app *a, const char *line, float fill, const char *legend, unsigned at_ms)
+{
+	sysview *v = &a->view[a->sys_cursor];
+	SDL_Rect bar = bar_rect();
+	TTF_Font *meta = ui_font(UI_F_META);
+	char words[256];
+	ls_game g;
+	bool held;
+
+	if (!game_open(a, a->sys_cursor, v->cursor, &g)) return false;
+	plat_draw_to_screen();
+	held = draw_start_base(a, &g);
+	{
+		/* The bar as a start's: filled as far as it has come, or sweeping */
+		float x0, x1, p = DS_MS_SWEEP ? fmodf((float)at_ms / DS_MS_SWEEP, 2.0f) : 0.0f;
+		float e = p < 1.0f ? p : 2.0f - p;
+
+		e = e * e * (3.0f - 2.0f * e);
+		if (fill >= 0.0f) { x0 = 0.0f; x1 = (fill > 1.0f ? 1.0f : fill) * DS_LOAD_BAR_W; }
+		else { x0 = e * 0.75f * DS_LOAD_BAR_W; x1 = x0 + 0.25f * DS_LOAD_BAR_W; }
+		if (x1 > x0) {
+			SDL_Rect lit = { bar.x + (int)lroundf(x0), bar.y, (int)lroundf(x1 - x0), bar.h };
+
+			ui_round_rect(a->r, &lit, DS_LOAD_BAR_H / 2, ui_col(theme()->accent_ink, 255));
+		}
+	}
+	if (line && *line) {
+		SDL_Rect q = line_rect(meta, line, LS_WORDS_MID, DS_LOAD_LINE_W, words, sizeof words);
+
+		ui_text(a->r, meta, words, cx(), q.y, 0, UI_TEXT_SOFT);
+	}
+	/* What B does meanwhile, on the screen's foot (DESIGN.md 11.4) */
+	if (legend && *legend)
+		ds_panel_legend(a->r, legend, DS_CAPTION_INSET, ZYPEROS_SCREEN_W - DS_CAPTION_INSET,
+		                canvas_foot_y() - KEYHINTS_ROW / 2);
 	game_close(&g);
 	return held;
 }

@@ -877,7 +877,7 @@ static void size_game(st_store *w, const st_paths *p, const st_game_in *g, const
 	if (snprintf(media, sizeof media, "%s/.media", romdir) >= (int)sizeof media) return;
 	/* No Cheats/ root: a game's cheat files are a few KB, not a size the
 	 * page has a part of its bar for (src/cheats.h) */
-	card = (gd_card){ p->roms, saves, states, NULL };
+	card = (gd_card){ p->roms, saves, states, NULL, false };
 	gg = (gd_game){ g->folder, g->tag, g->core, g->exts, g->file, g->name, g->dir };
 	if (!gd_plan_make(&card, &gg, others, no, plan) &&
 	    plan->why != GD_RUNTIME && plan->why != GD_PORT_UNKNOWN) {
@@ -2005,7 +2005,7 @@ static bool copy_plan(const char *root, const card2_shelf *sh, const systems_cfg
 {
 	const game_entry *e = &sh->both.items[bi];
 	const system_cfg *sc = cfg_of(cfg, sh->tag);
-	gd_card card = { root, saves, states, NULL };
+	gd_card card = { root, saves, states, NULL, false };
 	gd_game g = { sh->folder, sh->tag, sc ? sc->core : "", sh->exts, e->file, e->name, e->dir };
 	char mine[PATH_MAX_ST];
 	size_t ml;

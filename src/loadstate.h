@@ -57,5 +57,10 @@ void loadstate_answer(const char *path, int w, int h, unsigned seq, const char *
  * `kind` over `paused`. False when a line did not hold its contrast. */
 bool loadstate_draw_start(app *a, const char *stage, float fill, unsigned at_ms);
 bool loadstate_draw_resume(app *a, loadstate_resume_kind kind, SDL_Texture *paused, unsigned at_ms);
+/* The launcher's own wait before a start, drawn as a start's picture for the
+ * game under the cursor: Sync getting a newer save first (src/sync_screen.h),
+ * its `line`, the bar at `fill` (0 to 1) or sweeping (below 0), and the key
+ * that goes on without it in `legend` at the foot */
+bool loadstate_draw_waiting(app *a, const char *line, float fill, const char *legend, unsigned at_ms);
 
 #endif

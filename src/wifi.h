@@ -85,6 +85,11 @@ bool wifi_signal_poll(char *out, int cap);
 
 /* Drop a saved network and forget its credential. */
 bool wifi_forget(const char *ssid);
+/* A network another handheld has, saved here as its wpa_supplicant.conf
+ * wrote it (Sync's Wi-Fi Networks and Accounts, src/syncgroups.h): `psk`
+ * in its quotes or as hex, "" for an open one. Enabled for later, never
+ * joined now. False for one saved already, or when the supplicant says no. */
+bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk);
 
 /* A network joined for a while and never saved: the Game Boy's Link Cable
  * joins the other handheld's own network for a game's time (src/link.h).

@@ -2,6 +2,7 @@
 #include "ds/hover.h"
 #include "link_screen.h"
 #include "shelf_draw.h"
+#include "sync_screen.h"
 #include "card2_shelf.h"
 #include "card2io.h"
 #include "ds/pop.h"
@@ -321,6 +322,10 @@ bool tick_theme(app *a)
 	/* The Link Cable's, the same way: its beat goes on while the game is
 	 * paused, so a menu open is never a lost link */
 	link_tick(plat_now_ms());
+	/* Sync's engine (src/syncd.h), on every screen out of a game: started,
+	 * stopped as the battery, the heat and the network say, its events for
+	 * the top bar; another handheld's ask opens on the shelf's own pass */
+	sync_tick(a, g_ctl_shelf_pass);
 	if (!g_ctl_shelf_pass) ctl_poll(a, CTL_AT_SCREEN);
 	tick_update_trial();
 	/* A list's cursor showing a language, a zone, an accent or a theme that
