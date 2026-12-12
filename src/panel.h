@@ -289,6 +289,10 @@ kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap);
 /* Its fields one after another on one keyboard: an account's user name,
  * then its password (kb_prompt_fields) */
 kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n);
+/* The number pad for a field of digits alone, `places` of them (0: any
+ * number), over the same backdrop and with the same motion
+ * (kb_prompt_digits) */
+kb_result keyboard_prompt_digits(app *a, const char *title, char *buf, int cap, int places);
 /* MENU pressed in a screen over the one asking: every screen closing */
 extern bool g_menu_closing;
 /* The menus' measures: a row's height, the air inside a panel, the margin

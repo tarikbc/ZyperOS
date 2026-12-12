@@ -188,3 +188,68 @@ const char *kb_action_button(kb_action a)
 	default:             return NULL;
 	}
 }
+
+/* ---- the number pad ------------------------------------------------------ */
+
+/* A phone's keys: the digits from 1 in reading order, then delete, 0 and
+ * done. '\0' is an action key, which kp_key names. */
+static const char PAD[KP_ROWS][KP_COLS] = {
+	{ '1', '2', '3' }, { '4', '5', '6' }, { '7', '8', '9' }, { '\0', '0', '\0' },
+};
+
+void kp_clamp(int *row, int *col)
+{
+	if (*row < 0) *row = 0;
+	if (*row >= KP_ROWS) *row = KP_ROWS - 1;
+	if (*col < 0) *col = 0;
+	if (*col >= KP_COLS) *col = KP_COLS - 1;
+}
+
+char kp_key(int row, int col, kb_action *act)
+{
+	kp_clamp(&row, &col);
+	if (act) *act = KB_ACTIONS;
+	if (row == KP_ROWS - 1 && col != 1) {
+		if (act) *act = col == 0 ? KB_ACT_DELETE : KB_ACT_DONE;
+		return '\0';
+	}
+	return PAD[row][col];
+}
+
+void kp_move(int *row, int *col, kb_dir d)
+{
+	kp_clamp(row, col);
+	if (d == KB_LEFT)  *col = (*col + KP_COLS - 1) % KP_COLS;
+	if (d == KB_RIGHT) *col = (*col + 1) % KP_COLS;
+	if (d == KB_UP)    *row = (*row + KP_ROWS - 1) % KP_ROWS;
+	if (d == KB_DOWN)  *row = (*row + 1) % KP_ROWS;
+}
+
+void kp_key_at(int row, int col, int *x, int *y)
+{
+	kp_clamp(&row, &col);
+	*x = col * (KP_KEY_W + KB_KEY_GAP);
+	*y = row * (KP_KEY_H + KB_KEY_GAP);
+}
+
+bool kp_room(int len, int cap, int places)
+{
+	if (len + 1 >= cap) return false;
+	return places <= 0 || len < places;
+}
+
+bool kp_done_ok(int len, int places)
+{
+	return places <= 0 || len == places;
+}
+
+int kp_digits(const char *seed, char *out, int n, int places)
+{
+	int len = 0;
+
+	if (n <= 0) return 0;
+	for (; seed && *seed; seed++)
+		if (*seed >= '0' && *seed <= '9' && kp_room(len, n, places)) out[len++] = *seed;
+	out[len] = '\0';
+	return len;
+}

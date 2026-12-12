@@ -16,6 +16,9 @@
  * And the labels: X's key says "unshift" on the capitals and Y's says "abc"
  * on the symbols, because a key's label is what pressing it does next.
  *
+ * And the number pad, the keyboard's for a field of digits alone: a phone's
+ * keys, where it opens, its moves round every edge, and what it types.
+ *
  * Links src/kbnav.c alone, and NOT SDL.
  */
 #include "../src/kbnav.h"
@@ -134,6 +137,93 @@ static void check_pop(void)
 	   "a repeated press samples correctly across counter wrap");
 	ck(kb_pop_scale(&p, start + DS_MS_PRESS + DS_MS_PRESS / 2) == 1.0f,
 	   "a repeated pop completes after counter wrap");
+}
+
+/* One move on the number pad from (row, col), and whether it landed on
+ * (er, ec). */
+static int pad_moves_to(int row, int col, kb_dir d, int er, int ec)
+{
+	kp_move(&row, &col, d);
+	return row == er && col == ec;
+}
+
+/* The number pad (DESIGN.md 11.5): a phone's keys, 1 2 3 / 4 5 6 / 7 8 9 /
+ * delete 0 done, opening on 1, round at every edge as a list goes; the
+ * keys across the keyboard's width; digits alone typed, no more than the
+ * field's places, and done only on a field whose places are all filled. */
+static void check_pad(void)
+{
+	/* Each key as a phone has it, row by row: a digit, or D delete and
+	 * K done */
+	static const char want[KP_ROWS][KP_COLS + 1] = { "123", "456", "789", "D0K" };
+	char what[128], out[16];
+	int r, c, x, y, row, col;
+
+	printf("the number pad:\n");
+	ck(KP_COLS * KP_KEY_W + (KP_COLS - 1) * KB_KEY_GAP == KB_GRID_W,
+	   "three keys and two gaps are the keyboard's width, to the unit");
+	ck(KP_KEY_W == 274, "each key is 274 wide");
+	ck(KP_GRID_H == KB_ROWS * (KB_KEY_H + KB_KEY_GAP) + KB_KEY_H,
+	   "the pad's rows take the room of the keyboard's five, so the panel is the keyboard's");
+	ck(KP_KEY_H == 76 && KP_ROWS * KP_KEY_H + (KP_ROWS - 1) * KB_KEY_GAP <= KP_GRID_H &&
+	   KP_GRID_H - (KP_ROWS * KP_KEY_H + (KP_ROWS - 1) * KB_KEY_GAP) < KP_ROWS,
+	   "four rows of 76 and three gaps fill it, short by less than a unit a row");
+	for (r = 0; r < KP_ROWS; r++)
+		for (c = 0; c < KP_COLS; c++) {
+			kb_action act;
+			char k = kp_key(r, c, &act);
+			int ok = want[r][c] == 'D' ? k == '\0' && act == KB_ACT_DELETE
+			       : want[r][c] == 'K' ? k == '\0' && act == KB_ACT_DONE
+			       : k == want[r][c] && act == KB_ACTIONS;
+
+			snprintf(what, sizeof what, "key (%d, %d) is %c", r, c, want[r][c]);
+			ck(ok, what);
+			kp_key_at(r, c, &x, &y);
+			snprintf(what, sizeof what, "key (%d, %d) is a key and a gap on from the last", r, c);
+			ck(x == c * (KP_KEY_W + KB_KEY_GAP) && y == r * (KP_KEY_H + KB_KEY_GAP), what);
+		}
+	ck(kp_key(KP_OPEN_ROW, KP_OPEN_COL, NULL) == '1', "the pad opens on 1");
+	ck(kp_key(-3, 9, NULL) == '3' && kp_key(9, -3, NULL) == '\0',
+	   "a key out of range is the nearest on the pad");
+
+	for (r = 0; r < KP_ROWS; r++) {
+		snprintf(what, sizeof what, "row %d goes round left from its first key", r);
+		ck(pad_moves_to(r, 0, KB_LEFT, r, KP_COLS - 1), what);
+		snprintf(what, sizeof what, "row %d goes round right from its last key", r);
+		ck(pad_moves_to(r, KP_COLS - 1, KB_RIGHT, r, 0), what);
+		snprintf(what, sizeof what, "row %d steps right and left", r);
+		ck(pad_moves_to(r, 1, KB_RIGHT, r, 2) && pad_moves_to(r, 1, KB_LEFT, r, 0), what);
+	}
+	for (c = 0; c < KP_COLS; c++) {
+		snprintf(what, sizeof what, "column %d goes round up from the top", c);
+		ck(pad_moves_to(0, c, KB_UP, KP_ROWS - 1, c), what);
+		snprintf(what, sizeof what, "column %d goes round down from the bottom", c);
+		ck(pad_moves_to(KP_ROWS - 1, c, KB_DOWN, 0, c), what);
+		snprintf(what, sizeof what, "column %d steps down and up", c);
+		ck(pad_moves_to(1, c, KB_DOWN, 2, c) && pad_moves_to(2, c, KB_UP, 1, c), what);
+	}
+	ck(pad_moves_to(0, 1, KB_UP, 3, 1), "up from 2 is 0");
+	ck(pad_moves_to(3, 0, KB_DOWN, 0, 0), "down from delete is 1");
+	ck(pad_moves_to(3, 2, KB_RIGHT, 3, 0), "right from done is delete");
+	row = 7; col = -4;
+	kp_move(&row, &col, KB_RIGHT);
+	ck(row == KP_ROWS - 1 && col == 1, "a move clamps first: right from (7, -4) is from delete");
+
+	ck(kp_room(0, 24, 4) && kp_room(3, 24, 4), "a code of four takes a digit while it has fewer");
+	ck(!kp_room(4, 24, 4), "and none once it has four");
+	ck(!kp_room(3, 4, 4), "nor past the buffer's room");
+	ck(kp_room(9, 24, 0) && !kp_room(23, 24, 0), "a field of any length takes them to its buffer's end");
+	ck(!kp_done_ok(0, 4) && !kp_done_ok(3, 4) && kp_done_ok(4, 4),
+	   "done takes a code of four only with all four");
+	ck(kp_done_ok(0, 0) && kp_done_ok(5, 0), "and a field of any length as it is");
+	ck(kp_digits("48 21", out, sizeof out, 4) == 4 && streq(out, "4821"),
+	   "a seed is read as its digits");
+	ck(kp_digits("12345", out, sizeof out, 4) == 4 && streq(out, "1234"),
+	   "no more of them than the places");
+	ck(kp_digits("a-1.b2", out, sizeof out, 0) == 2 && streq(out, "12"),
+	   "nothing that is not a digit");
+	ck(kp_digits(NULL, out, sizeof out, 4) == 0 && out[0] == '\0', "no seed is an empty field");
+	ck(kp_digits("98765", out, 3, 0) == 2 && streq(out, "98"), "and the buffer's room is kept");
 }
 
 int main(void)
@@ -370,6 +460,7 @@ int main(void)
 	}
 
 	check_pop();
+	check_pad();
 	if (fails) { printf("kbnav: %d FAILED\n", fails); return 1; }
 	printf("kbnav: ok\n");
 	return 0;
