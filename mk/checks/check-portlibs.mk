@@ -25,4 +25,6 @@ CHECKS += check-portlibs
 #| without pgrep and pkill fail on those two, 1.1.1's without Python's _bz2 on it alone, naming the
 #| katanazero port, and 1.1.1-rc.11's without libwebp and libmodplug on those five, libwebpdemux.so.2
 #| and libmodplug.so.1 among them, and 1.1.1's without what Yatka's libraries load on those eight
-#| (the Brick's, with GLib and D-Bus, on the other four) (no image built)
+#| (the Brick's, with GLib and D-Bus, on the other four), and 1.1.2-rc.1's without ICU (libicuuc, libicui18n and
+#| libicudata, for the .NET ports) on those three and with BusyBox's grep, which has neither --line-buffered nor -P,
+#| on grep alone, where GNU grep's is asked for (no image built)
