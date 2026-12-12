@@ -279,7 +279,7 @@ fr = B sans rien d'autre : retour.
 de = B ohne gehaltene Taste: zurück.
 ja = 何も押さずに B で戻る。
 it = B senza altri tasti: indietro.
-ko = 아무것도 누르지 않고 B를 누르면 돌아가요.
+ko = B만 누르면 돌아가요.
 
 [hotkeys.swap_q]
 note = The question when the keys pressed are already another hotkey's: give them to this one? Then who has them and where that one goes. The first %s the keys (SELECT+R2), the second this hotkey's name (Quick Save), the third the hotkey that has them (Faster), the fourth where it goes on Swap (the keys this row had, or hotkeys.none). Cancel and Swap under it, the cursor on Cancel. Wrapped to the panel.
