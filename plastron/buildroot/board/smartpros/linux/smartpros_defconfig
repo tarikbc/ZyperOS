@@ -1,6 +1,6 @@
 # The TrimUI Smart Pro S's kernel config (scripts/build-smartpros-kernel.sh),
-# as savedefconfig writes it, with CONFIG_WATCHDOG=y said outright, which
-# make check-hwdog-devices reads here. It started as TrimUI's own config,
+# as savedefconfig writes it, with CONFIG_WATCHDOG=y and CONFIG_SWAP=y said
+# outright, which make check-hwdog-devices and make check-zram read here. It started as TrimUI's own config,
 # read from their 1.0.1 kernel (the IKCONFIG copy in boot.fex), made again
 # with olddefconfig in this tree, then changed for ZyperOS:
 # - built in, for the first frame and the controls: the display (sunxi-drm,
@@ -146,6 +146,7 @@ CONFIG_MODULE_UNLOAD=y
 # CONFIG_CORE_DUMP_DEFAULT_ELF_HEADERS is not set
 CONFIG_CMA=y
 CONFIG_CMA_AREAS=32
+CONFIG_SWAP=y
 CONFIG_ZSMALLOC=y
 CONFIG_NET=y
 CONFIG_PACKET=y
