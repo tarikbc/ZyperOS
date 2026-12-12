@@ -395,6 +395,7 @@ void plat_in_axis(int code, int value, int min, int max, int flat) { ie_axis(eng
 void plat_in_abs(int code, int value) { ie_abs(engine(), code, value); }
 void plat_sticks_raw(bool on) { ie_sticks_raw(engine(), on); }
 bool plat_stick_at(int stick, int *x, int *y) { return ie_stick_at(engine(), stick, x, y); }
+bool plat_sticks_pushed(void) { return ie_sticks_pushed(engine()); }
 bool plat_stick_tuning_here(void) { return stickcal_here(); }
 
 void plat_in_sync(in_state *st)
