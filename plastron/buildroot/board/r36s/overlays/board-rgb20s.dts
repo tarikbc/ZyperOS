@@ -1,0 +1,57 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * The Powkiddy RGB20S: the R36S's board design (the same keys, sticks,
+ * charger line, headphone jack and light) with another panel
+ * (overlays/panel-rgb20s.dtbo) and a rumble motor, on ZyperOS's R36S tree
+ * (rk3326-gameconsole-r36s-zyperos.dts). r36s-boot.txt's zy_board=rgb20s
+ * lays it on the tree after the panel's overlay (boot-slots.cmd).
+ *
+ * GPIO0_B7 is the motor's line, driven by PWM0, not the OTG port's 5 V
+ * switch it is on the genuine R36S (vcc_host). ROCKNIX's RGB20S tree deletes
+ * vcc_host ("conflicts with pwm vibration motor"), turns PWM0 on and gives it
+ * to the joypad, pwms <&pwm0 0 200000000 0>, pwm-names "enable",
+ * rumble-boost-weak and -strong 0 (ROCKNIX/distribution, tag 20260901,
+ * projects/ROCKNIX/devices/RK3326/linux/dts/rockchip/
+ * rk3326-powkiddy-rgb20s.dts, (GPL-2.0+ OR MIT)). The RGB20S's dArkOS card
+ * tree (rk3326-rg351mp-linux.dtb, read as data) has no vcc_host either and
+ * gives the OTG controller no 5 V supply: the board powers the port itself.
+ * On the genuine tree an RGB20S's motor runs from the start, as long as
+ * vcc_host holds the line high (1.1.1 and 1.1.2-r36xx.1, 2026-12-11).
+ *
+ * So: vcc_host off, which frees the pin for PWM0 (px30.dtsi's pwm0_pin); the
+ * OTG controller's vbus-supply, vcc_host on the genuine tree, a fixed 5 V
+ * with no switch, as the board has it; PWM0 on and the joypad's rumble as
+ * ROCKNIX's tree has it (rocknix-singleadc-joypad's has_rumble needs
+ * pwm-names); and the model, as ROCKNIX's tree names it.
+ */
+&{/} {
+	model = "Powkiddy RGB20S";
+
+	vbus_otg: regulator-vbus-otg {
+		compatible = "regulator-fixed";
+		regulator-name = "vbus_otg";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+	};
+};
+
+&vcc_host {
+	status = "disabled";
+};
+
+&usb20_otg {
+	vbus-supply = <&vbus_otg>;
+};
+
+&pwm0 {
+	status = "okay";
+};
+
+&joypad {
+	pwms = <&pwm0 0 200000000 0>;
+	pwm-names = "enable";
+	rumble-boost-weak = <0>;
+	rumble-boost-strong = <0>;
+};

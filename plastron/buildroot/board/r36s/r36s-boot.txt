@@ -51,8 +51,17 @@
 # with a zy_clone line.
 #zy_board=r36xx
 #
+# A POWKIDDY RGB20S? Its board is the R36S's with another screen and a
+# rumble motor. Take the # off both lines below: the first drives its
+# screen, the second keeps the motor still until a game rumbles (without
+# it the motor runs from the start). ZyperOS's docs/devices/r36s.md,
+# "The Powkiddy RGB20S".
+#zy_panel=rgb20s
+#zy_board=rgb20s
+#
 # The panels' overlays are in overlays/ on this partition (panel-0.dtbo ...
-# panel-4.dtbo, panel-4v22.dtbo, and the R36S Plus's panel-plus.dtbo). For
+# panel-4.dtbo, panel-4v22.dtbo, the R36S Plus's panel-plus.dtbo and the
+# RGB20S's panel-rgb20s.dtbo). For
 # a panel none of them lights, make the unit's own from the device tree on
 # the card it came with
 # (plastron/scripts/r36s-panel.py, ZyperOS's docs/devices/r36s.md,

@@ -172,12 +172,19 @@ def panel_description(text, src):
     """The panel's generic-dsi lines out of a stock tree's text: its G line,
     one M line and its I lines; and the mode, the format and the number of
     init commands, for the report"""
-    m = re.search(r'panel-init-sequence\s*=\s*\[([0-9a-fA-F\s]*)\]', text)
+    # dtc writes a property back as bytes, [..], or, when its length is a
+    # multiple of 4 and no string fits it, as 32-bit cells, <0x.. ..>: the
+    # RGB20S's sequence (928 bytes) comes back as cells. The same bytes
+    # either way, each cell big-endian.
+    m = re.search(r'panel-init-sequence\s*=\s*(?:\[([0-9a-fA-F\s]*)\]|<((?:\s*0x[0-9a-fA-F]+)+\s*)>)', text)
     if not m:
         sys.exit('r36s-panel: no panel-init-sequence in %s: not an R36S firmware\'s device tree?' % src)
     body = node_around(text, m.start())
     props = own_lines(body)
-    seq = [int(b, 16) for b in m.group(1).split()]
+    if m.group(1) is not None:
+        seq = [int(b, 16) for b in m.group(1).split()]
+    else:
+        seq = [b for c in m.group(2).split() for b in int(c, 16).to_bytes(4, 'big')]
     modes, native = timings(body)
     width, height = one(props, 'width-mm', 52), one(props, 'height-mm', 70)
     # The panel's power-up waits and DSI flags as the overlay that lit

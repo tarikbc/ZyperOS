@@ -24,6 +24,21 @@ at commit 24618f78f0dec8ef797e31345da727865a5418ee:
 
   panel-plus  r36splus/rk3326-r36splus-linux.dtb    ST7703, 720x720
 
+and the Powkiddy RGB20S's, from the device tree its dArkOS card boots,
+rk3326-rg351mp-linux.dtb, which is ArkOS's kernel's
+arch/arm64/boot/dts/rockchip/rk3326-rg351mp-linux.dts ((GPL-2.0+ OR MIT);
+christianhaitian/linux, branch rg351, commit
+ec4c2d51f3e6c1235ce0389fc195b8add390a49e; dArkOS's build_kernel.sh builds
+it for its rg351mp image), the same init sequence byte for byte:
+
+  panel-rgb20s  rk3326-rg351mp-linux.dtb               NV3051D
+
+ROCKNIX's RGB20S tree has the same 186 init commands and the same first
+mode (ROCKNIX/distribution, tag 20260901,
+projects/ROCKNIX/devices/RK3326/linux/dts/rockchip/
+rk3326-powkiddy-rgb20s.dts, (GPL-2.0+ OR MIT)). None of the R36S panels'
+overlays has it.
+
 Its init sequence and mode are the same in dArkOSen-R36S's and dArkOSRE-R36's
 trees for the board, and in Zenith's R36S Plus tree
 (https://github.com/zenmode-adri/Zenith, commit
@@ -128,5 +143,13 @@ of it (dtc -@ -I dts -O dtb):
                always on, from lcdyk0517/arkos4clone (MIT), commit
                984506ce201e1433aafacba87409a9969fab1943,
                boot/dArkOS/consoles/r36xx/rk3326-r36xx-linux.dtb
+  board-rgb20s the Powkiddy RGB20S's rumble motor on GPIO0_B7: vcc_host
+               off, the OTG controller on a fixed 5 V with no switch
+               (vbus_otg), PWM0 on and the joypad's rumble on it, from
+               christianhaitian/linux at
+               ec4c2d51f3e6c1235ce0389fc195b8add390a49e (branch rg351),
+               rk3326-rg351mp-linux.dts ("Rumble PWM"), and ROCKNIX's
+               rk3326-powkiddy-rgb20s.dts at its 20260901 tag ("conflicts
+               with pwm vibration motor"), both (GPL-2.0+ OR MIT)
 
 plastron/scripts/r36s-board-check.py (make check-r36s-boards) holds them.
