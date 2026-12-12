@@ -188,7 +188,7 @@ SHOULDERS = ("l1", "r1", "l2", "r2")
 LIT_SHOULDERS = {"move": ("l1", "r1"), "select": ("l2", "r2"), "lock": ("l2",)}
 
 
-def places(name, *args):
+def places(name, *args, right=COLUMN_R[2]):
     """Where the drawing puts each key of the handheld in a pose: the same
     shot with --tour-ids, which draws each key's own face in a color of its
     own (said on stderr, "TOUR-ID: l2 047df8"), MENU's dots in one each and
@@ -196,7 +196,8 @@ def places(name, *args):
     key's pixels are where its face shows in that frame, turned, hidden
     behind the body or under a neighbour's ring as the frame has it, from
     the drawing's own camera: no box measured off an old one. Name: its
-    pixels in the handheld's column."""
+    pixels in the handheld's column (to x `right`, wider where a 16:9 canvas
+    widens it)."""
     path = os.path.join(D, name + ".png")
     p = subprocess.run([BIN, "--shot", path, "--tour-ids"] + list(args), env=env(), cwd=ROOT,
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -214,7 +215,7 @@ def places(name, *args):
         return None
     img, out = zc.load(path, 768), {}
     for y in range(COLUMN_L[1], COLUMN_L[3]):
-        for x in range(COLUMN_L[0], COLUMN_R[2]):
+        for x in range(COLUMN_L[0], right):
             key = color.get(zc.px(img, x, y))
             if key:
                 out.setdefault(key, []).append((x, y))
@@ -682,12 +683,14 @@ R36H_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "y": (
 ACCENT_INK = {"light": (71, 107, 0), "dark": (190, 242, 60)}    # **accent-ink**
 
 
-def lit_keys(dev, lit, ms="2000", front=True):
+def lit_keys(dev, lit, ms="2000", front=True, right=COLUMN_R[2]):
     """Each lesson's keys on `dev`, by name, lit where the drawing puts them
     `ms` into it (--tour-ids) and no other: **accent** or the ring's
     **accent-ink** on the key's own face. Facing front, the glass shows;
-    turned round to the back (front False), none does."""
-    where = {step: places("%s-%s-%s-ids" % (dev, step, ms), "--device", dev, "--tour", step, ms) for step in lit}
+    turned round to the back (front False), none does. The column to x
+    `right`, wider on a 16:9 canvas."""
+    where = {step: places("%s-%s-%s-ids" % (dev, step, ms), "--device", dev, "--tour", step, ms, right=right)
+             for step in lit}
     for th in ("light", "dark"):
         for step, want in lit.items():
             img = shot("%s-own-%s-%s-%s" % (dev, step, ms, th), "--theme", th, "--device", dev, "--tour", step, ms)
@@ -699,7 +702,7 @@ def lit_keys(dev, lit, ms="2000", front=True):
                "%s %s %s at %s ms: lit %s and no other key (lit pixels %s)"
                % (dev, th, step, ms, "/".join(want).upper(), on))
             if th == "light":
-                glass = count(img, GLASS, (0, 82, 276, 442))
+                glass = count(img, GLASS, (0, 82, right, 442))
                 ck((glass >= 400) == front, "%s %s at %s ms: %s (%d glass pixels)"
                    % (dev, step, ms, "facing front, the glass showing" if front else
                       "turned round to its back, no glass", glass))
@@ -734,8 +737,26 @@ def brickpro():
     lit_keys("brickpro", BRICKPRO_BACK, BRICK_BACK_MS, front=False)
 
 
+# The TrimUI Smart Pro S (--device smartpros, src/device/smartpros_model.c),
+# the Smart Pro's body in the column a 16:9 canvas widens (to the lesson
+# block's 620): its sticks are keys, L3 and R3, the left one lit with the
+# d-pad it moves as, and HOME stands on its top edge beside POWER. Each
+# lesson's keys, by name, lit where the drawing puts them and no other.
+SMARTPROS_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "y": ("y",), "x": ("x",),
+                 "menu": ("menu",), "quit": ("x", "menu"), "lock": ("l2", "menu"), "unlock": ("select", "start"),
+                 "select": ("select", "l2", "r2"), "vol": ("voldn", "volup"),
+                 "bright": ("voldn", "volup", "menu"), "power": ("power",), "sticks": ("l3",)}
+
+
+def smartpros():
+    print("on the Smart Pro S: its own handheld in the column a 16:9 canvas widens, every pose in its "
+          "kept box, each lesson's keys lit where the drawing puts them, and no other")
+    handheld_box("--device", "smartpros")
+    lit_keys("smartpros", SMARTPROS_LIT, right=620)
+
+
 HANDHELD = {"pixel2": lambda: (pixel2(), devices()), "brick": brick, "smartpro": smartpro, "r36s": r36s,
-            "g350": g350, "r36splus": r36splus, "r36h": r36h, "brickpro": brickpro}
+            "g350": g350, "r36splus": r36splus, "r36h": r36h, "brickpro": brickpro, "smartpros": smartpros}
 
 
 def has_model(dev):

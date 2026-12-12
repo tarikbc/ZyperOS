@@ -60,7 +60,7 @@ const device_profile device_profile_smartpros = {
 	.sdl_pad = SMARTPROS_SDL_PAD,
 	.buttons = smartpros_buttons,
 	.n_buttons = (int)(sizeof smartpros_buttons / sizeof smartpros_buttons[0]),
-	.model = NULL,
+	.model = &td_model_smartpros,
 	/* Its AIC8800's Bluetooth: off until ZyperOS attaches it on a unit */
 	.bluetooth = false,
 	/* The GPU path, Diatom's GLES on the Mali-G57 (ARM's own driver, which

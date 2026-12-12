@@ -28,6 +28,7 @@
 #include "clamp.h"
 #include "design.h"
 #include "device/r36h_measures.h"   /* LAND_R36H */
+#include "device/smartpro_measures.h"   /* LAND_SMARTPRO */
 #include "platform.h"   /* PLAT_TARGET_FORMAT */
 #include "theme.h"
 #include "tourdevice.h"
@@ -2137,6 +2138,9 @@ static void slab_draw(view *v, const slab *sl)
  * USB-C port and the volume keys. Its sticks are no keys of the launcher's:
  * drawn, never lit. From the published outline (188 x 80 x 17) and the
  * places in TrimUI's manual drawing (MENU and the d-pad's middle plain).
+ * The Smart Pro S is the same body with its own model (smartpros_model.c):
+ * its sticks are keys, L3 and R3, and HOME stands on the top edge between
+ * POWER and the USB-C port.
  *
  * The R36H: 151 x 73.7 and 16.6 deep (src/device/r36h_measures.h): on its
  * front the glass, SELECT and START near-square in the top corners, the
@@ -2194,7 +2198,8 @@ static const land LAND_SMARTPRO = {
 	.screen_w = 113.3f, .screen_h = 63.7f, .screen_r = 0.4f,
 	/* The d-pad's arms, 7.0 wide */
 	.arm = 3.5f, .icon = 1.7f,
-	.stick_x = { -73.0f, 72.9f }, .stick_z = -12.2f, .ring_out = 9.6f, .ring_in = 8.0f, .cap = 4.8f,
+	.stick_x = { SMARTPRO_STICK_LX, SMARTPRO_STICK_RX }, .stick_z = SMARTPRO_STICK_Z, .ring_out = 9.6f,
+	.ring_in = 8.0f, .cap = SMARTPRO_STICK_CAP,
 	.grille_x = { -56.2f, 56.4f }, .grille_z = -35.8f, .dot_r = 0.35f, .grille_n = 6,
 	/* L2 and R2 are triggers: they reach 2.8 past the back, as TrimUI's
 	 * six-view product image shows them */
@@ -2564,8 +2569,9 @@ static int sp_top_key(const view *v, float x0, float x1, float y0, float y1, flo
 	return np;
 }
 
-/* The top edge's keys, the rear row first, then the middle and the front row */
-static const int SP_TOP_ORDER[9] = { TD_L2, TD_R2, TD_POWER, TD_VOLDN, TD_VOLUP, TD_KEYS, TD_L1, TD_R1, -1 };
+/* The top edge's keys, the rear row first, then the middle (HOME where the
+ * model has it) and the front row */
+static const int SP_TOP_ORDER[10] = { TD_L2, TD_R2, TD_POWER, TD_HOME, TD_VOLDN, TD_VOLUP, TD_KEYS, TD_L1, TD_R1, -1 };
 
 /* Where the top edge's lit keys' halos and rings go, about each key at rest
  * so its ring holds still as it presses */
