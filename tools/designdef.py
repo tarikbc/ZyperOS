@@ -485,7 +485,7 @@ MOTION = [
     ("sharpen",     200,  "fade",  "a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it"),
     ("hold-load",   500,  "-",     "a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it"),
     ("load-in",     200,  "fade",  "...and the loading picture coming in over what the panel showed"),
-    ("hold-scan",   1000, "-",     "the card read again after a start still going this long after it began, before Zyper's pop-up says the library is updating (DESIGN.md 11.79): a read that is done by then never shows it; a read the player asked for (Rescan Folder) shows at once"),
+    ("hold-scan",   1000, "-",     "how long a card read again after a start was to go on before Zyper's pop-up said the library is updating; unused since DESIGN.md 11.79 shows nothing while a start's read goes on (a read the player asked for shows at once)"),
     ("rest-read",   600,  "-",     "both sticks let go and still this long before the stick calibration reads their middle (DESIGN.md 11.74), a ring filling round its circle"),
     ("hold-steady", 1000, "-",     "...and a stick's outline steady this long, every way reached, before that stick is done by itself"),
     ("hold-low-battery", 6000, "-", "the low-battery start screen before the handheld powers off"),

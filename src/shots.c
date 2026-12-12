@@ -2804,14 +2804,14 @@ static void shot_compose_once(app *a)
 		zr_works(&g_songpop_zyper, T0);
 		song_popup_draw(a, T0 + (unsigned)shot_songpop_ms);
 	}
-	/* The library's, on a clock of its own as the song's is: the read began
-	 * at T0 and came up a hold-scan later */
+	/* The library's, on a clock of its own as the song's is: a read the
+	 * player asked for, begun at T0 */
 	if (shot_libpop) {
 		const unsigned T0 = 100000, up = T0 + DS_MS_HOLD_SCAN, end = up + 2000;
 		int n[3] = { 0, 0, 0 }, found = 0;
 		float k, rise;
 
-		libpop_begin(&g_libpop, T0, false);
+		libpop_begin(&g_libpop, T0, true);
 		if (sscanf(shot_libpop, "found:%d", &found) == 1) {
 			libpop_found(&g_libpop, found);
 			libpop_at(&g_libpop, up, &k, &rise);

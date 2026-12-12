@@ -786,7 +786,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **sharpen** | 200 | fade | a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it |
 | **hold-load** | 500 | - | a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it |
 | **load-in** | 200 | fade | ...and the loading picture coming in over what the panel showed |
-| **hold-scan** | 1000 | - | the card read again after a start still going this long after it began, before Zyper's pop-up says the library is updating (DESIGN.md 11.79): a read that is done by then never shows it; a read the player asked for (Rescan Folder) shows at once |
+| **hold-scan** | 1000 | - | how long a card read again after a start was to go on before Zyper's pop-up said the library is updating; unused since DESIGN.md 11.79 shows nothing while a start's read goes on (a read the player asked for shows at once) |
 | **rest-read** | 600 | - | both sticks let go and still this long before the stick calibration reads their middle (DESIGN.md 11.74), a ring filling round its circle |
 | **hold-steady** | 1000 | - | ...and a stick's outline steady this long, every way reached, before that stick is done by itself |
 | **hold-low-battery** | 6000 | - | the low-battery start screen before the handheld powers off |
@@ -11478,14 +11478,15 @@ what the read compares. One read at a time: one asked for while another
 runs comes right after it, the pop-up staying up between them, its end
 saying what they changed together.
 
-**When.** A start's read only when it is still going **hold-scan** (1000 ms)
-after it began. On my card, 8,844 games with nothing changed, the read is 0.6
-to 0.7 s, so a usual start never shows it. A read the player asked for
-(Rescan Folder, closing File Transfer) comes up at once, the answer to the
-press. In over **quick** on **out**, sliding down 14 as it fades up, as the
-song's; Zyper hops as it comes and breathes and blinks while it stays.
+**When.** A read the player asked for (Rescan Folder, closing File
+Transfer) comes up at once, the answer to the press. A start's read, which
+nobody asked for, shows nothing while it reads, however long it takes: on a
+big card the read is long and, with nothing added, it is the same on every
+start, so a pop-up for it said "Updating the library" and then "No new games"
+each time. In over **quick** on **out**, sliding down 14 as it fades up, as
+the song's; Zyper hops as it comes and breathes and blinks while it stays.
 
-**The count.** The games the read has found so far, growing as it reads:
+**The count.** On a read the player asked for, the games it has found so far, growing as it reads:
 each folder's games are said one by one while its directory is read
 (`lib_scan_listing_seen`), not only once the folder is done, so a folder of
 thousands counts up on a card that reads slowly. It never goes back.
@@ -11494,14 +11495,16 @@ thousands counts up on a card that reads slowly. It never goes back.
 pop-up says what changed, a fact a line, where it was: the new games
 ("4307 new games"), or the games gone when none came, under the systems
 that came ("4 new systems"), else the games gone beside new ones, else "On
-the shelves now". A read that was up and found nothing new says "No new
-games" under "The card is as the shelves show it". A new and a gone game
+the shelves now". A read the player asked for that found nothing new says "No new
+games" under "The card is as the shelves show it"; a read nobody asked for
+never does. A new and a gone game
 are counted by their files against what the shelf showed, so a renamed one
 is both. Held **hold-short** from the end, then out over **fade-out**; Zyper
-hops again as it changes, with no second slide. A start's read over before
-**hold-scan**, or one the files File Transfer brought began, says nothing
-unless games came or went, and then only what changed; a read asked for
-always says its end. A read whose answer is nobody's (the shelves read again
+hops again as it changes, with no second slide. A start's read, or one the
+files File Transfer brought began, says nothing unless games came or went,
+and then it comes in from nothing with only what changed; a read asked for
+always says its end. A read that learns partway that something changed does
+not come up then: only the end speaks. A read whose answer is nobody's (the shelves read again
 meanwhile another way: System Order turned, a game deleted or renamed) goes
 over **fade-out** with nothing said. A read begun while the last one's words
 are up takes the slab where it is.
@@ -11527,8 +11530,7 @@ shelves again from the saved library, keep their "Scanning..." panel.
 **Checks.** `check-libpop`: the pop-up's life on the design's clocks and its
 words, an asked read's, the count said while a directory is read, and five
 starts of the launcher in desk mode, two on a card that reads slowly
-(`tools/slowcard.c`, each directory entry 1 ms): up a hold-scan in and not
-before, its count rising also inside a folder, a press moving the cursor
+(`tools/slowcard.c`, each directory entry 1 ms): nothing while the start's read goes on, a press moving the cursor
 meanwhile, the end's words and SNES coming into the row; an unchanged card
 that shows nothing; a game more that says only that; and MENU > Rescan
 Folder with games copied on while it runs, the menu closing at once, no
