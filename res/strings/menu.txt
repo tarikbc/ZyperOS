@@ -12,6 +12,7 @@ fr = Désactivé
 de = Aus
 ja = オフ
 it = Disattivo
+ko = 꺼짐
 
 [menu.on_title]
 note = On, where English writes it as a named choice with a capital: a switch's value (Developer Mode, Wi-Fi and MENU's Wi-Fi row, Bluetooth, Swap Screens, Stylus, the Scraper's snaps), Menu Music, LED Lights' parts
@@ -23,6 +24,7 @@ fr = Activé
 de = An
 ja = オン
 it = Attivo
+ko = 켜짐
 
 [menu.off_title]
 note = Off, where English writes it as a named choice with a capital: a switch's value (Developer Mode, Wi-Fi and MENU's Wi-Fi row, Bluetooth, Swap Screens, Stylus, the Scraper's snaps), Menu Music, UI Sounds, Charge Limit, LED Lights
@@ -34,6 +36,7 @@ fr = Désactivé
 de = Aus
 ja = オフ
 it = Disattivo
+ko = 꺼짐
 
 [menu.needs_wifi]
 note = A row's value when it cannot work without a network (glossary: needs Wi-Fi)
@@ -45,6 +48,7 @@ fr = Wi-Fi requis
 de = Braucht WLAN
 ja = Wi-Fi が必要
 it = Richiede Wi-Fi
+ko = Wi-Fi 필요
 
 [menu.not_connected]
 note = The value of the Wi-Fi and Bluetooth rows with nothing connected
@@ -56,6 +60,7 @@ fr = Non connecté
 de = Nicht verbunden
 ja = 未接続
 it = Non connesso
+ko = 연결 안 됨
 
 [menu.decimal_point]
 note = The decimal mark of a size such as 1.4 GB: one character, . or , as the language writes it
@@ -67,6 +72,7 @@ fr = ,
 de = ,
 ja = .
 it = ,
+ko = .
 
 [menu.wifi]
 note = The Wi-Fi row in MENU, and the heading of the Wi-Fi screen and its messages: the product's name, which German writes WLAN (GLOSSARY.md)
@@ -78,3 +84,4 @@ fr = Wi-Fi
 de = WLAN
 ja = Wi-Fi
 it = Wi-Fi
+ko = Wi-Fi

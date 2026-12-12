@@ -117,7 +117,7 @@ TTF_Font *ui_face_at(int pt, bool semibold);
  * i18n_set. The Chinese set opens the first time and is kept. */
 void ui_fonts_for(lang l);
 /* Whether ui_font answers with a Chinese or Japanese set, and which set:
- * 0 Lexend's, 1 Chinese's, 2 Japanese's */
+ * 0 Lexend's, 1 Chinese's, 2 Japanese's, 3 Korean's */
 bool ui_fonts_cjk(void);
 int ui_font_set(void);
 /* The face's file of the set that is on (Chinese's while Lexend's is),
