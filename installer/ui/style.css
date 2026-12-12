@@ -466,7 +466,7 @@ picture { display: contents; }
  * body taken back, so the bodies stand on one line), and its name under it.
  * A wide handheld's card is two columns wide. The chosen card's name is on,
  * in the accent, as a row is; its picture is its model, turning (app.js,
- * renderSide()) */
+ * renderModel()) */
 .picks {
 	--px-mm: 1px;
 	display: grid;
@@ -661,38 +661,14 @@ picture { display: contents; }
 .empty > span { display: flex; flex-direction: column; font-size: var(--meta); }
 .empty b { color: var(--text-soft); font-size: var(--menu); font-weight: 600; }
 
-/* ---- the handheld in the side ------------------------------------------ */
+/* ---- the screen ---------------------------------------------------------- */
 
-/* The step (or the write) on the left, the handheld the card is for on the
- * right, small, with its name under it (app.js, renderSide()): on every step
- * after the Handheld step, where the chosen card shows it. None on the
- * Handheld step and until a handheld is chosen: the step has the whole
- * width */
 .body { flex: 1; min-height: 0; display: flex; }
 .body > .screen { flex: 1; min-width: 0; }
-.side {
-	flex: none;
-	width: 168px;
-	display: flex;
-	flex-direction: column;
-	padding: 8px var(--pad) 12px 0;
-	transition: width var(--t-turn) var(--out);
-}
-@media (max-width: 700px) { .side { width: 136px; } }
-.side.vacant { width: 0; padding: 0; overflow: hidden; visibility: hidden; }
-.stage { position: relative; flex: none; display: flex; justify-content: center; }
-/* The model's box has its poster's shape, so the model stands in it as on
- * its poster (frame_mm): as wide as the side, and at most 220 px tall */
-.device {
-	position: relative;
-	display: block;
-	width: min(100%, calc(220px * var(--ratio)));
-	aspect-ratio: var(--ratio);
-}
-.device-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-/* The one canvas, in the side's box or in the chosen card's picture,
- * shown once its handheld's model has drawn */
-.device canvas, .shot canvas {
+
+/* The one canvas, in the chosen card's picture, shown once its handheld's
+ * model has drawn */
+.shot canvas {
 	position: absolute;
 	inset: 0;
 	display: block;
@@ -703,35 +679,9 @@ picture { display: contents; }
 	opacity: 0;
 	transition: opacity var(--t-turn) var(--out);
 }
-.device canvas:active, .shot canvas:active { cursor: grabbing; }
-.device.ready canvas, .pick.ready .shot canvas { opacity: 1; }
-.device.ready .device-poster, .pick.ready .pick-poster { visibility: hidden; }
-/* Its shadow on the floor, in Beard, where everything is lifted (DESIGN.md
- * 7); none in Salt & Pepper, as its lifts */
-.device::after {
-	content: "";
-	position: absolute;
-	z-index: -1;
-	left: calc(50% - var(--body) * 0.42);
-	width: calc(var(--body) * 0.84);
-	bottom: calc(var(--floor) - 2.5%);
-	height: 14px;
-	border-radius: 50%;
-	background: var(--ink);
-	opacity: 0.13;
-	filter: blur(12px);
-}
-@media (prefers-color-scheme: dark) { .device::after { display: none; } }
-.side-name {
-	margin: 10px 0 0;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	text-align: center;
-	font-size: var(--meta);
-	color: var(--text-soft);
-}
-.side-test { color: var(--text-dim); }
+.shot canvas:active { cursor: grabbing; }
+.pick.ready .shot canvas { opacity: 1; }
+.pick.ready .pick-poster { visibility: hidden; }
 
 /* ---- the bar under the choices ----------------------------------------- */
 
