@@ -16,6 +16,18 @@
 #endif
 
 /* A small file's text into out, "" without it */
+/* `src` into `dst` of `n` bytes, cut to fit: a report's line is as long as
+ * its field (no format, so nothing for a compiler to warn of) */
+static inline void hwf_copy(char *dst, size_t n, const char *src)
+{
+	size_t k = strlen(src);
+
+	if (!n) return;
+	if (k >= n) k = n - 1;
+	memcpy(dst, src, k);
+	dst[k] = 0;
+}
+
 static inline void hwf_text(const char *path, char *out, size_t n)
 {
 	FILE *f = fopen(path, "r");
@@ -42,7 +54,7 @@ static inline void hwf_common(hw_facts *f)
 		n = readlink("/sys/class/net/wlan0/device/driver", link, sizeof link - 1);
 		if (n > 0) {
 			link[n] = 0;
-			snprintf(f->wifi, sizeof f->wifi, "%s", strrchr(link, '/') ? strrchr(link, '/') + 1 : link);
+			hwf_copy(f->wifi, sizeof f->wifi, strrchr(link, '/') ? strrchr(link, '/') + 1 : link);
 		}
 		hwf_text("/tmp/boot-times", f->boot_times, sizeof f->boot_times);
 	}

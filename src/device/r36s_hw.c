@@ -20,5 +20,5 @@ void plat_hw_facts(hw_facts *f)
 	if (hw_klog_line(klog, "panel", line, sizeof line) || hw_klog_line(klog, "dsi", line, sizeof line))
 		hwf_builtin_panel(f, line);
 	if (hw_klog_line(klog, "panfrost", line, sizeof line))
-		snprintf(f->gpu_kernel, sizeof f->gpu_kernel, "%s", line);
+		hwf_copy(f->gpu_kernel, sizeof f->gpu_kernel, line);
 }

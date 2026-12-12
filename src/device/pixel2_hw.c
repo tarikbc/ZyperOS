@@ -16,5 +16,5 @@ void plat_hw_facts(hw_facts *f)
 	hwf_common(f);
 	hwf_klog(klog, sizeof klog);
 	if (hw_klog_line(klog, "panfrost", line, sizeof line))
-		snprintf(f->gpu_kernel, sizeof f->gpu_kernel, "%s", line);
+		hwf_copy(f->gpu_kernel, sizeof f->gpu_kernel, line);
 }
