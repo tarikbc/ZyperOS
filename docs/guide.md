@@ -265,7 +265,7 @@ A PC Engine CD will not start without `syscard3.pce`, and ZyperOS says so by nam
 
 ### Nintendo DS
 
-Nintendo DS runs on DSperate, which ZyperOS ships, with ZyperOS's own in-game menu. A game starts with the top screen alone. While it runs, DSperate gives its threads a core each, as its own frontend does, and the CPU stays at its top clock. On my Pixel 2, light scenes hold 60 frames a second, and a busy Mario Kart DS race drops to about 40: the game keeps its speed and sound, and the frames it cannot draw in time are left out. **L1** and **R1** are the DS's L and R. **L2** shows the other screen. **R2** shows the bottom screen and turns the stylus on: the d-pad moves a cursor and **A** touches. **R2** again turns the stylus off and goes back. The in-game menu's Display tab also has **Screens** (Single, Stacked or Top Focus), **Swap Screens** and **Stylus**. A DraStic save (`Saves/<game>.dsv`, from ROGUE OS or another system) is taken over the first time a game runs on DSperate. Encrypted ROM dumps need `bios7.bin`, `bios9.bin` and `firmware.bin` in `Bios/`. A DS game reads its language from the firmware, and a `firmware.bin` carries the language of the console it was dumped from, so ZyperOS tells DSperate which language to use with each game and leaves the file alone. **Game Language** in the console's menu, under **Core**, is **Auto** to start with (the language of **MENU > Language** where the DS has it, English where it doesn't, as Português (Brasil) and 简体中文 are not on a DS) or one of English, Español, Français, Deutsch, Italiano, 日本語 and 简体中文 outright; 简体中文 is for the iQue DS's games, which are the only ones that have it. A game resumes where you left it only in the language it was left in: after a change of **Game Language** it starts fresh, in the new one, with a note that says why, and its battery save keeps your progress. A save state you load yourself keeps the language it was saved in, and **Reset** in the in-game menu starts the game again in the row's language. A zipped DS game is unpacked the first time it runs, into a hidden `.dsperate` folder beside the zip, so it starts at once the next time. ZyperOS keeps the most recently played of those copies, up to 2 GB a folder, and removes the oldest ones. **Delete Game** takes a game's copy with it, **Rename** renames it, and **MENU > Storage** shows them all as **Unpacked DS Games**, which deletes them in one go. Saves and save states do not need the copy: a game whose copy was removed is unpacked again the next time it starts, which takes a few seconds.
+Nintendo DS runs on DSperate, which ZyperOS ships, with ZyperOS's own in-game menu. A game starts with the top screen alone. While it runs, DSperate gives its threads a core each, as its own frontend does, and the CPU stays at its top clock. On my Pixel 2, light scenes hold 60 frames a second, and a busy Mario Kart DS race drops to about 40: the game keeps its speed and sound, and the frames it cannot draw in time are left out. **L1** and **R1** are the DS's L and R. **L2** shows the other screen. **R2** shows the bottom screen and turns the stylus on: the d-pad moves a cursor and **A** touches. **R2** again turns the stylus off and goes back. The in-game menu's Display tab also has **Screens** (Single, Stacked or Top Focus), **Swap Screens** and **Stylus**. When a game asks you to blow into the microphone or to shout, hold **SELECT+Y**: the game hears a blow until you let go of Y (the **Microphone** hotkey, which you can move in **Hotkeys**). A DraStic save (`Saves/<game>.dsv`, from ROGUE OS or another system) is taken over the first time a game runs on DSperate. Encrypted ROM dumps need `bios7.bin`, `bios9.bin` and `firmware.bin` in `Bios/`. A DS game reads its language from the firmware, and a `firmware.bin` carries the language of the console it was dumped from, so ZyperOS tells DSperate which language to use with each game and leaves the file alone. **Game Language** in the console's menu, under **Core**, is **Auto** to start with (the language of **MENU > Language** where the DS has it, English where it doesn't, as Português (Brasil) and 简体中文 are not on a DS) or one of English, Español, Français, Deutsch, Italiano, 日本語 and 简体中文 outright; 简体中文 is for the iQue DS's games, which are the only ones that have it. A game resumes where you left it only in the language it was left in: after a change of **Game Language** it starts fresh, in the new one, with a note that says why, and its battery save keeps your progress. A save state you load yourself keeps the language it was saved in, and **Reset** in the in-game menu starts the game again in the row's language. A zipped DS game is unpacked the first time it runs, into a hidden `.dsperate` folder beside the zip, so it starts at once the next time. ZyperOS keeps the most recently played of those copies, up to 2 GB a folder, and removes the oldest ones. **Delete Game** takes a game's copy with it, **Rename** renames it, and **MENU > Storage** shows them all as **Unpacked DS Games**, which deletes them in one go. Saves and save states do not need the copy: a game whose copy was removed is unpacked again the next time it starts, which takes a few seconds.
 
 ### Arcade and Neo Geo
 
@@ -319,7 +319,7 @@ Once your PICO-8 is on the card:
 - **Its buttons:** the d-pad is PICO-8's arrows, **B** its O button, **A** its X button, and **START** its own pause menu (its **shutdown** ends it). **MENU** opens ZyperOS's menu over it, and **X** there quits at once, from any tab. **MENU+START** held for a second goes back home, even when PICO-8 stops answering. The volume keys and **MENU+VOL** work as in any game, and **POWER** ends PICO-8 before the handheld turns off.
 - **Your own buttons:** the **Controls** tab over it gives each button what you choose, for this cart or every PICO-8 cart, as in any game. PICO-8 takes new buttons only as it starts, so when you go back to the cart with new buttons, ZyperOS asks to start it again: **Start Again** does it now (play since the cart last saved is lost), **Cancel** keeps them for the next start.
 - **Reset:** **MENU**, **Game** tab, **Reset** starts the cart again, after a question.
-- **Hotkeys:** the ones you set (SELECT and a button, in **MENU** > **System** > **Hotkeys** or **Controls** > **Hotkeys**) work over it too: **Reset Game**, **Quit**, **Next Shader** and **Next Display** do what they do in a game. Quick Save, Quick Load, Faster, Slower and Fast Forward do nothing, as PICO-8 has no save states. MENU+L1 takes no screenshot over it yet. As in a game, the cart never sees a hotkey's buttons; SELECT alone still reaches it.
+- **Hotkeys:** the ones you set (SELECT and a button, in **MENU** > **System** > **Hotkeys** or **Controls** > **Hotkeys**) work over it too: **Reset Game**, **Quit**, **Next Shader** and **Next Display** do what they do in a game. Quick Save, Quick Load, Faster, Slower, Fast Forward and Microphone do nothing, as PICO-8 has no save states and no microphone. MENU+L1 takes no screenshot over it yet. As in a game, the cart never sees a hotkey's buttons; SELECT alone still reaches it.
 - **Auto Off** turns the handheld off after its time with no button pressed, as in a game (not on the charger). Play since the cart last saved is lost.
 
 Before your PICO-8 is on the card, Splore shows **Not installed**, and **A** opens a page that says how to add it. The TrimUI Brick and the TrimUI Smart Pro have your own PICO-8 from 1.1.1, together with their ports ([the Brick](#the-trimui-brick), [the Smart Pro](#the-trimui-smart-pro)).
@@ -376,6 +376,7 @@ Dreamcast games run on flycast2021, the 2021 libretro [Flycast](https://github.c
 | **SELECT+L1** (in game) | quick load: the state in the Quick Slot |
 | **SELECT+R2** (in game) | faster: 1.5x, 2x, 3x, Max |
 | **SELECT+L2** (in game) | slower, a step a press, back to normal speed |
+| **SELECT+Y**, held (in a Nintendo DS game) | the microphone: while you hold it, the game hears you blow into it. In other games SELECT+Y is the game's |
 | **SELECT + a button you choose** (in game) | your own hotkeys: Fast Forward, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
 | **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
 | **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows on the home's Screenshots group, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
@@ -517,14 +518,23 @@ which: **MENU > System > Hotkeys** for every game, or the Controls tab's
 **Hotkeys** row in a game, where **Applies To** says This Game, the system or
 Every Game, as Changing a button does. Each row is an action and its buttons:
 **Quick Save** (SELECT+R1 to start with), **Quick Load** (SELECT+L1),
-**Faster** (SELECT+R2), **Slower** (SELECT+L2), and five that do nothing
+**Faster** (SELECT+R2), **Slower** (SELECT+L2), five that do nothing
 until you give them buttons: **Fast Forward**, **Next Shader**, **Next
-Display**, **Reset Game** and **Quit**. Press A on a row, hold SELECT, press
+Display**, **Reset Game** and **Quit**, and last **Microphone** (SELECT+Y),
+for Nintendo DS games (below). Press A on a row, hold SELECT, press
 the button you want, and let go. If those buttons already do something else,
 ZyperOS asks whether to swap the two. Reset Game pauses and asks first, since
 a reset loses what you played since your last save. Quit leaves at once, and
 the game resumes where you left it next time. **Reset Hotkeys** puts them
 back. MENU+START, the way home, and POWER never change.
+
+**Microphone** is the one hotkey you hold. Your handheld has no
+microphone, so a Nintendo DS game that asks you to blow or shout
+(Nintendogs, the candles in Phantom Hourglass and many others) hears a blow
+for as long as you hold SELECT+Y: hold SELECT, press Y, and keep Y down
+(SELECT can go). Let go, and the game hears silence again. It works only
+in a DS game that listens: in any other game, and in a DS game before it
+first listens, SELECT+Y goes to the game as before.
 
 **Fast Forward** turns the game from normal speed to a fast one in one press,
 and back to normal speed in the next, from any fast step (one SELECT+R2
@@ -669,6 +679,7 @@ than any one console:
 | **ScreenScraper** | in Connections, under Developer Mode: the account Downloads' Videos and Names and Details need, and the covers' first source. `Link`, `Linked as <your name>`, `Sign in again` after a sign-in that did not work, or `Not in this build`. **A** with no account signs in: the user name, **START**, the password, on one keyboard. **A** on a linked one asks once, then unlinks it |
 | **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in |
 | **About ZyperOS** | two pages: version, address, charge and uptime; then storage and estimated battery health |
+| **Developer Tools** | About's last row, there only while Developer Mode is on: pages for looking inside the handheld, in English - see **Developer Tools** below |
 
 The Pixel 2 has no radio, so the rows that need Wi-Fi show only while a
 USB Wi-Fi adapter is plugged in: Wi-Fi and Wi-Fi File Transfer here (USB
@@ -1320,7 +1331,8 @@ mGBA for achievements.
 **SELECT stays a game button.** Most systems have a SELECT of their own, so a
 press of SELECT is either the game's or the hotkeys', decided by what comes
 next. SELECT and then a shoulder (R1, L1, R2, L2) is a hotkey, and the game
-never sees that SELECT. Pressed together, either may come first: a shoulder
+never sees that SELECT; so is SELECT and then Y in a Nintendo DS game that
+listens to its microphone. Pressed together, either may come first: a shoulder
 up to a tenth of a second before SELECT is a hotkey too. SELECT and then any
 other button goes to the game at once, with that button, so A+B+START+SELECT
 still resets a game. SELECT pressed alone reaches the game as you let go of
@@ -1849,6 +1861,54 @@ default, and kept on the card as `.userdata/pixel2/developer` (`brick` on the Br
 system reads at boot. A release image never turns the link on at boot,
 whatever that file says.
 
+**Developer Tools**, the last row of **MENU > About** while Developer Mode
+is on, holds pages for looking inside the handheld, in English on every
+handheld. L1/R1 go round its groups, A opens a page, and in a page L1/R1 go
+to the group's next one; B goes back. **Y** on any page saves a snapshot:
+the page's values as text and its picture, in the card's `Developer`
+folder. Nothing on a page changes the handheld unless **A** asks first.
+
+- **Buttons and Input** shows every control the handheld has, each lit
+  while you hold it. **A** starts a test: from then on every key, both
+  sticks, the volume keys and the hotkey chords only light their picture
+  and show what the kernel sent (its evdev code, 1 down, 0 up, 2 a repeat,
+  and the time held); nothing opens, nothing changes and no chord fires.
+  Hold **B** for five seconds to stop, a ring filling round it (a short B
+  is tested like any key); ten seconds with nothing pressed stops it too.
+  **POWER** pressed is shown and does nothing; held, it turns the handheld
+  off as always. MENU+START held a second still goes Home.
+- **GPIO** lists every line the handheld's device tree names (its keys,
+  the headphone jack's, the charger's, the motor's and the lights'), each
+  with its direction and its level now, read twice a second; Left/Right
+  filter them, A shows a line's facts. It only reads.
+- **Hardware Check** buzzes the motor once at the level chosen, and walks
+  the lights: each one white alone for a second, in order.
+- **Screen** shows test patterns on the whole screen (color bars, greys, a
+  checker, each color, a tearing bar), Up/Down changing them and
+  Left/Right stepping the backlight for the test; B puts it back.
+- **Sound** plays a tone (440 Hz, 1 kHz, a sweep or noise) on the left, the
+  right or both sides, with where the sound goes and the volume.
+- **Power and USB** shows the battery, its draw over the last 20 seconds,
+  every charger and power line the kernel has, the USB port's role and 5 V,
+  what is plugged in and the temperatures.
+- **Clocks** shows the CPU's, the GPU's and the memory's clocks live, each
+  step they have and the one they are on.
+- **Memory and Card** shows the memory used and each program's share; A
+  measures the card's read speed (it only reads).
+- **Network** shows the cable and Wi-Fi, the USB gadget, zyperos.local and
+  SSH; A checks the internet.
+- **Logs** shows zyperos.log as it grows, the kernel's log, the crash
+  reports and the last restart; Up holds a log still, and **START** saves
+  the log pack into the `Developer` folder.
+- **Design System**, **Glyphs**, **3D Model** and **Text** show ZyperOS's
+  colors with their contrast, its type, its motion and Zyper; every
+  handheld's button glyphs; the handheld's 3D drawing, turned by hand with
+  each key lit; and every string in each language, the ones too wide for a
+  row marked.
+
+On a wide screen such as the Smart Pro's, a page's readout stands beside
+its rows.
+
 ## System Update
 
 <img align="right" width="360" src="../res/readme/update.png" alt="MENU > System Update: 0.1.0 to 0.1.1, System and ZyperOS, A Download, B Back">
@@ -1874,6 +1934,8 @@ On the Ports shelf, PortMaster's entry has a cover of its own, drawn for ZyperOS
 Its first start unpacks its own files and downloads its catalog of ports, which takes a few minutes. Pick the ports you want in PortMaster; they are on the Ports shelf when you leave it. Many ports of commercial games need the game's own files from a copy you own, and PortMaster says which and where they go: [the File Transfer page](#the-file-transfer-page) sends them from a computer to the port's folder, under **ROMs > Ports**, over Wi-Fi or the USB cable. Ports copied from another system's ports folder run too.
 
 When a port runs, ZyperOS steps aside to give it the memory, puts its own PortMaster settings for the handheld in place, and keeps the volume keys and **POWER** working. PortMaster is not part of ZyperOS: it comes from the PortMaster team, under the MIT license.
+
+**Memory for big ports.** Every handheld keeps a swap in its own memory, compressed (zram), half the memory's size: about 490 MB on a 1 GB handheld. When a big port fills the memory, the pages used least are compressed and kept, where the port would otherwise be closed for lack of memory. While the memory is not full it costs nothing, and a game runs as it would without it; when it is full, compressing takes some of the CPU. A port that sets up a zram swap of its own does so over it, and the swap is back at the next start. [Download logs](#sending-the-logs) says the memory and the swap on the **Memory** line of its `about.txt`.
 
 If PortMaster closes with an error, ZyperOS says so when it comes back, with the line of PortMaster's log that tells what went wrong, and offers **Reinstall**. **Reinstall PortMaster** is also on PortMaster's details (**X** on its entry). It puts a fresh copy of PortMaster's latest stable release on the card: your ports, their saves, the runtimes and the themes you downloaded stay, and PortMaster's own settings start over. Before each start, ZyperOS also removes a PortMaster list or settings file that a cut-off write left half-written, so PortMaster makes it again instead of closing as it starts.
 

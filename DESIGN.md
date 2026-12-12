@@ -793,6 +793,9 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **hold-heat** | 4000 | - | "Getting hot", on the home and over a game |
 | **hold-save-now** | 6000 | - | "Battery almost empty" over a port or your PICO-8, which keep no save state: half again a notice's four seconds, so it is read in the middle of play |
 | **hold-charge-lit** | 10000 | - | the charging screen lit after the last button, before it goes dark |
+| **hold-test-end** | 5000 | - | Developer Tools' button test: B held this long ends it, a ring filling round B's glyph; a shorter press of B is tested as any key |
+| **hold-test-idle** | 10000 | - | ...and nothing pressed or pushed this long ends it by itself |
+| **dev-read** | 500 | - | Developer Tools: a page's cheap values read again while it is open, twice a second |
 <!-- /generated:motion -->
 
 - **Every motion is interruptible.** A new press retargets from wherever
@@ -4660,8 +4663,10 @@ own buttons are the tab's rows, so they are not a page here.
 - **Hotkeys**, SELECT held with one more button (11.61): the game's own, as
   the player set them (SELECT+R1 quick save and SELECT+L1 quick load where
   the core keeps states, SELECT+R2 faster and SELECT+L2 slower until set
-  otherwise), a row each set one, and under them "SELECT alone stays the
-  game's" where SELECT is one of the system's buttons and the page has room.
+  otherwise, and in a DS game SELECT+Y the Microphone), a row each set one,
+  and under them "SELECT alone stays the game's" where SELECT is one of the
+  system's buttons and the page has room. The home's page, every game's,
+  leaves the Microphone out: it is a DS game's alone.
 - **In a game** last: MENU (the menu), MENU then X (Quit), the volume
   rocker, brightness (MENU+VOL on the Pixel 2, F1/F2 on the Brick), POWER.
   The same rows as the home's pages, from one place in src/controls.c.
@@ -8949,6 +8954,7 @@ before. An action has one chord and a chord does one action.
 | Next Shader, Next Display | None | the system's next shader or display mode, kept as the menu's rows keep them; a pop-up names it ("Shader / CRT Curved") |
 | Reset Game | None | asks first (below) |
 | Quit | None | leaves at once, as MENU then X; the resume point is kept |
+| Microphone | SELECT+Y | held, not pressed: a DS game hears a blow into its microphone while the keys are held, silence after (below) |
 
 A player who sets none sends what was always sent: RUN carries `hotkeys=`
 only when the hotkeys in force differ from ZyperOS's own. Home (MENU+START
@@ -8976,6 +8982,29 @@ changes with the speed: achievements count every frame at any speed
 (softcore only), there is no rewind, MP4 over a game plays on in its own
 player, and a core that asks (GET_FASTFORWARDING) is told it is fast.
 
+**Microphone** *(1.1.2: a DS game that asks the player to blow or shout,
+Nintendogs or Phantom Hourglass's candles, could not be finished on a
+handheld with no microphone; asked for as a hotkey)*. The one hotkey that
+is held: from its chord until its key is let go, SELECT let go first or
+not, the DS game hears a blow, and silence again from the frame it is let
+go. The blow is white noise at 80% of full scale, the fake microphone
+DSperate's own frontend gives a device with none: loud for a game that
+checks the level, never the same twice for one that checks that the sound
+moves. It reaches the game the way a real microphone would: DSperate's
+libretro wrapper takes samples through libretro's microphone
+(RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE), opened the first time the
+game reads its own, and Diatom answers with this one (diatom/src/mic.h).
+**SELECT+Y from the start** *(no other hotkey and no MENU chord has Y from
+the start, and every handheld has a Y)*, last in the list. SELECT+Y is a
+hotkey only while a game listens: in every other system's games, and in a
+DS game until it first reads its microphone, it is the game's as it always
+was, and a player who never presses it plays as before; while it is let go
+the game reads the same silence as with no microphone at all, and no frame
+costs more. A player's table from before that gave Y to another action
+keeps it there, and the Microphone is None for that player until set. Its
+footer says "Held: a DS game hears a blow.", and of the read-only pages
+(All Controls) a DS game's Hotkeys page lists it, no other system's.
+
 **A quick press counts in a slow game** *(the 1.1.0-rc.8 device test,
 2026-11-20: an 80 ms MENU in a Saturn game at 10 fps never opened the menu)*.
 Diatom reads the pad once a frame, and a press that goes down and up between
@@ -9002,7 +9031,8 @@ between the rows were bad UX)*: a footer, a rule and one line in **menu**
 (`pin_foot`), says it for the row the cursor is on, or nothing where the row
 says it itself *(the test of 1.1.1-test.3: "Home Screen is fixed" showed on
 every row; Home is a quiet row the cursor never lands on, so its line went)*.
-On the game's hotkeys "In a game, with SELECT held."; on MENU's chords
+On the game's hotkeys "In a game, with SELECT held.", on the Microphone
+"Held: a DS game hears a blow."; on MENU's chords
 (below) "On every screen, in a game too."; on Hold to Unlock "How long to
 hold SELECT+START."; on Applies To, Reset Hotkeys and All Controls nothing.
 It follows the cursor in the frame it lands (`menu_style.at`), and is
@@ -9054,8 +9084,9 @@ stops the game as the menu's Quit does.
 
 **Over your PICO-8** the same hotkeys, judged in portkeys by the same chord
 rule (11.55): Reset Game (asked first), Quit, Next Shader and Next Display,
-the first four and Fast Forward doing nothing, as PICO-8 has no states and
-no speed. The Screenshot is MENU's chord (below), as everywhere.
+the first four, Fast Forward and the Microphone doing nothing, as PICO-8 has
+no states, no speed and no microphone (their keys are the cart's under
+SELECT). The Screenshot is MENU's chord (below), as everywhere.
 
 **MENU's chords over a port** *(2026-11-28: one Screenshot that works
 anywhere)*. Over every port portkeys judges MENU's two chords as the
@@ -11535,3 +11566,271 @@ Folder with games copied on while it runs, the menu closing at once, no
 "Scanning..." panel, the pop-up up at once and counting, the shelf working
 meanwhile and the end's words. The i18n shots of each state in every
 language.
+
+### 11.80 Developer Tools
+
+*(My design, 2026-12-11.)* Pages for debugging and growing
+ZyperOS on the handheld itself, behind **MENU > About**'s last row,
+**Developer Tools**, which is there only while Developer Mode is on (the
+Developer Mode row says On; `src/sys_menu.h`, PM_DEVTOOLS). A player who
+never unlocks Developer Mode sees no new row. Its words are English only,
+the MENU row's too, as the test kits' pages were: a tool for people
+who use SSH, kept out of `res/strings` so translators never get it, its
+raw names (BTN_SOUTH, gpio3 PB6) raw (`src/devtools.h`).
+
+**Its first screen** is a menu with tabs, as MENU is: five groups (Input,
+Output, Hardware, System, Design), L1/R1 going round them, each group's
+pages its rows with a line of what each holds as its value. A group with no
+page yet has no tab. A opens a page.
+
+**A page** is one panel as wide as a panel gets (`menu_most_w`), its
+heading the page's name and the group's count beside it ("1 / 2", as
+About's), L1/R1 going to the group's next page and round; B goes back to the
+list, MENU closes everything. Under the heading: **a readout, then rows**,
+on the R36S's 640 x 480 as on every 4:3 and square screen. On a wide
+screen (the Smart Pro's 1368 x 768) the panel takes the canvas's width less
+its margins (`menu_wide_w`, `g_menu_wide`) and the readout stands at the
+left, the rows beside it (`dt_split`): the same parts, side by side. The rows
+are 37-unit words six grid steps tall (**meta**, `DT_ROW_H`), the label
+**text-soft** at the left, the value **text** at the right, the focus fill
+under the row the cursor is on; the keys at the body's foot as every
+screen's hints are (11.4). Cheap values are read while the page is open,
+twice a second (**dev-read**); a heavy read waits for A; nothing is read in
+the background or once the page closes. Anything that changes the
+handheld's state asks first with A (11.3's question); a page that only reads
+says **Read Only**. **Y** saves a snapshot: the page's values as text and
+its picture, side by side in the card's `Developer` folder
+(`<page>-<yyyymmdd>-<hhmmss>.txt` and `.png`), the line "Saved Developer/..." on a
+**raised** pill over the keys for **hold-long**, and the Screenshot's
+shutter.
+
+**Buttons and Input** (Input): the readout is every control the handheld
+has, drawn as it prints them (11.9): the shoulders over the d-pad, SELECT,
+START and MENU, the face buttons; under them the volume rocker, POWER, and
+the F keys or the sticks (each a well in **edge**, its push a dot in
+**accent-ink**, its click the well lit), each lit while the hand holds it
+(the engine's `held`, on every handheld alike). During the test a second
+line under the first says where the sticks are, raw. Beside it the
+rows: **Start Test**, the key codes the handheld sends, its sticks, what
+MENU does, and how the last test ended. **A starts the test** (capture):
+every key, both sticks, MENU, START, the shoulders, the volume keys and the
+hotkey chords only light their picture, and the rows become what the
+kernel sent, newest first: the button's glyph, its evdev code in decimal
+as evtest writes it, and the value, 1 down, 0 up and 2 a repeat, with the
+time since its down or last repeat; the line under the picture and the rows
+names the last ("BTN_EAST 305 · 1"). Nothing navigates and nothing fires: MENU's chords and the battery's take nothing,
+the volume keys move no level, and the sticks move no cursor. **Leaving:**
+B held for **hold-test-end** (five seconds), a ring filling round B's glyph
+from the top in **accent-ink** (the stick gauge's wait ring,
+`ds_ring_fill`), and the foot's hint "Hold to Stop" beside B; a short B is
+tested as any key. Nothing pressed or pushed for **hold-test-idle** (ten
+seconds) ends it too, and "Stops in N s" counts its last five down at the
+rows' top right. POWER pressed shows and turns nothing off and locks
+nothing; held for **hold-power** it turns the handheld off, the pill filling
+as in Hold mode. MENU+START held still goes Home: tools/zyhome.c runs outside
+the launcher as the way out of a screen that stops answering.
+
+**GPIO** (Input): every line the handheld's device tree names
+(`src/device/<id>_gpio.h`): its keys, its jack line, its charger line, its
+motor and its lights. The readout is the filters, Left/Right going round
+All, Keys, Power, Lights and Other, the one on underlined in
+**accent-ink**, and **Read Only** at the right; the rows are
+each line's pin, number and name, and its direction and level now as the
+kernel says it (debugfs's gpio list, mounted read-only for the page where
+it is not, as the kits' Hardware Check mounts it). A line no driver holds
+says "Unused". A shows a line's facts: the tree's direction, active level,
+pull and owner, the kernel's label for it now, and **Writes: Read Only**.
+Nothing on the page writes a line.
+
+**Hardware Check** (Output): the test kits' page (Y on About on the Brick
+and the Smart Pro kits until now) for every handheld. Its rows: **Rumble**,
+Left/Right choosing Low, Medium or Full (Rumble's own levels) and A buzzing
+the motor once at it for 300 ms through Rumble's buzz (`plat_rumble_buzz`);
+**Lights**, A walking them: each LED white alone for a second in the
+kernel's order by number (`src/ledwalk.h`), a second A or leaving stopping
+it and turning off what is lit, the lights' own power on first and back as
+it was found after (`plat_lights_power`: the Brick's PD11). The readout is a
+dot a light, the lit one in **accent-ink**. A handheld with no motor says
+"No Motor"; one with no lights "None Found".
+
+**Screen** (Output): the panel's pixels and turn, the canvas, the
+backlight's step of its rungs, and the frame time the last pattern drew at.
+Left/Right choose a pattern (color bars, a grey ramp, a checker of grid
+cells, red, green, blue, white, black, a gradient, a tearing bar), drawn
+small at the rows' right; A shows it on the whole screen, every frame:
+Up/Down (and A) change it, Left/Right step the backlight through its rungs,
+and a **raised** pill names the pattern, the step and the frame time for
+**hold-short** after each. B leaves, the backlight back at its step: a test,
+nothing kept.
+
+**Sound** (Output): **Tone** (440 Hz, 1 kHz, a sweep from 40 Hz to 16 kHz,
+noise) and **Side** (Left, Right, Both), Left/Right on each; where the sound
+goes now, the volume, the boost's cells and how many speakers. A plays the
+tone for 1.2 s at a quarter of full scale, through an output of its own on
+the system's mixed device, at the volume set; two bars at the right, L and
+R, rise with each side's level as it plays.
+
+**Power and USB** (Hardware): the readout is the battery large (**title**)
+with its volts and its current in or out under it, and its current over
+the last 20 seconds as a line in **accent-ink**. The rows: the battery's
+state, its full charge and heat; every other supply the kernel has (each
+`/sys/class/power_supply` entry: the USB charger, the R36S's DC line) with
+its kind, its USB type and online or not; the port's role; its 5 V out
+(the profile's `usb_5v` regulator, on or off); what is plugged in; and each
+thermal zone the profile names. Up/Down scroll.
+
+**Clocks** (Hardware): the CPU's clock large, its governor and its step of
+its steps beside its name, the steps as a row of bars (the one on in
+**accent-ink**, those under it a little), its last 15 seconds as a line;
+then each clock the kernel scales (every devfreq device: the GPU's, the
+memory's) the same way, smaller, and how often the CPU changed step. Read
+twice a second; nothing is set.
+
+**Memory and Card** (Hardware): RAM used of all as words, and a bar of it
+with the cached part in **text-dim** after the used; the card, its size,
+and its speed: A reads 64 MB from the start of its partition past the page
+cache on a thread of its own, "Reading N%" as it goes, then "Read N MB/s"
+(reading only: nothing is written to the card). The rows are the processes by the memory each holds, largest first,
+Up/Down through them.
+
+**Network** (System): two tiles side by side (stacked on a wide screen's
+readout): **Cable · usb0** with its address and the computer's, and
+**Wi-Fi** with its network, signal and address, or off. The rows: the USB
+gadget's state, the cable's address, the computer, the name
+zyperos.local answers on, SSH and its sessions, whether there is a way out,
+and **Internet**: A fetches zyperos.com once on a thread of its own and
+says its time in ms or "No Answer".
+
+**Logs** (System): four sources in a tab row, Left/Right round them:
+**zyperos.log** (the logs folder's, as it grows), **dmesg** (the kernel's
+log now), **Crashes** (the logs folder's crash reports, newest first; A
+opens one, B closes it) and **Restart** (the last restart ZyperOS made,
+`src/lastboot.h`). A log's lines fill the body, the newest at the bottom, a
+line with "error" or "FAIL" in **warning**; Up holds it back a line at a
+time ("Held · N below" at the top right, new lines counted under it), Down
+brings it on, and at the end it follows again. A report that does not grow
+(the restart's summary, its code first, and an open crash report) reads
+from its top instead, Down reading on. **START saves the log
+pack**, the one File Transfer's Download logs makes, in the card's
+`Developer` folder beside the snapshots, and a line in **accent-ink** over
+the keys says "Saved Developer/<name>".
+
+**Design System** (Design): the tokens as this handheld draws them, in four
+sections in a tab row: **Colors** (each role of the theme on, a swatch, its
+hex and its contrast on **ground**), **Type** (each size in its own role's
+font), **Motion** (each time; A runs a dot across a track in it, eased out)
+and **Zyper** (at rest, his tongue out, blinking and asleep; A makes him
+hop).
+
+**Glyphs** (Design): every control of a handheld as its glyph draws (11.9),
+large and pressed in the readout, and its word, cap and evdev code in the
+rows; Left/Right go through the handhelds this build links, its own first.
+
+**3D Model** (Design): the Controls tab's handheld (`src/tourdevice.h`),
+Left/Right turning it up to 60° each way, Up/Down tilting it back up to
+30°, SELECT/START (or L2/R2) sizing it from half to one and a half; A lights
+each key it has in turn, a second each, its name under it.
+
+**Text** (Design): every string in `res/strings` in the language chosen
+(Left/Right through every language), each cut to the row on purpose with
+its number at the right, and **Wide** in **warning** where it is wider than
+a menu row's room in the menu's type: the words a screen may cut. A shows
+the wide ones alone, or all again; Y's snapshot has each wide one whole.
+
+**Checks.** `check-devtools` (the test on a clock moved by hand: every key
+of every handheld, chords and repeats, B's five seconds and a short B, the
+ten seconds' idle; no chord under it; the groups and pages; a write only
+with its question, a test only in Output; every GPIO table against its
+pins; debugfs's list as 7.1 and 4.9 write it; cpufreq's, devfreq's,
+meminfo's and a process's text; WCAG's contrast; and nothing in the code
+writes but the snapshot, the log pack and the lights' walk),
+`check-devtools-shots`
+(the list and each page in its states on every handheld in both themes,
+nothing cut, the readout beside the rows on a wide screen alone, and
+About's row there only with Developer Mode on), `check-menus` (the row last
+in About, only with Developer Mode on), `check-kitwalk` (the lights' walk).
+
+### 11.81 Swap in memory
+
+*(2026-12-12: big ports ran out of memory on the 1 GB handhelds, and ports
+that set up a zram swap of their own found no zram in the kernel. My pick
+the same day: a compressed swap in memory, on by default, on every
+handheld.)*
+
+**What.** At every start, zram's `/dev/zram0` is the swap: compressed in
+memory with LZ4, half the RAM, priority 100. Plastron's `/etc/init.d/zram`
+(its `package/zyperos/zyperos-zram`) sets it up, from the inittab, right
+after ZyperOS's start. The kernels have it built in: zram with zsmalloc and
+LZ4 on the RK3326 handhelds' Linux 7.1 (`board/px2/linux-px2.config`, which
+the R36S's and the G350's build on) and in QEMU's, and swap with zram and
+the crypto API's LZ4 on the A133's 4.9 (the Brick's kernel patch 0063, the
+Smart Pro's 0011; the Brick Pro runs the Brick's).
+
+**The numbers.**
+
+- **Half of MemTotal**: 487 MB on the A133 handhelds (MemTotal 998272 kB),
+  about 492 MB on the RK3326 ones with 1 GB, 241 MB on an R36S with 512 MB.
+  The kernel's `zram.rst` expects 2:1, so a full zram takes about a quarter
+  of the RAM and the rest stays pages in use; half is systemd's
+  zram-generator's default too, and the size ports ask for themselves (300
+  to 512 MB).
+- **vm.swappiness 180** (the kernel's `sysctl/vm.rst`): the relative cost of
+  swapping against reading files again, 0 to 200, and for an in-memory swap
+  "values beyond 100 can be considered": swap X times faster than the files
+  gives 200 * X / (X + 1). A page back from zram is one LZ4 decompression in
+  RAM; a file page back is a read from the card, from the root a 256 KB
+  squashfs block read and decompressed. At nine times faster, a low bound,
+  180. The A133's 4.9 takes 0 to 100 (the range went to 200 in 5.8), so 100
+  there, swap and files of equal cost (`board/brick`'s `/etc/default/zram`).
+- **vm.page-cluster 0**: a swap-in reads the page it needs alone. The same
+  document: lower values "mean lower latencies for initial faults";
+  readahead pays off on a disk's seek, and zram has none, only one
+  decompression a page.
+- **Priority 100**, as zram-generator gives its zram: above any swap a port
+  may add on the card (one with no priority of its own gets a negative one
+  from the kernel), so zram is used first.
+
+**No frames lost.** While memory is not full, zram costs nothing: it holds
+no page until the kernel has to reclaim one, and takes its 0.1% of its size
+when empty (about 0.5 MB). A game that fits in memory runs exactly as
+without it. Under pressure, compressing costs CPU: the kernel compresses its
+least used pages (the launcher's while a game runs, a port's idle data)
+where it would otherwise drop pages it must read from the card again, or
+kill the port. In QEMU's 1 GB, one program filling 1050 MB (half of each
+page random, about 2:1 for LZ4) was killed without it, and finished with it
+in 1.3 s.
+
+**The start.** Never on the first frame's way: init runs it after ZyperOS's
+start has put the launcher in the background, with a few writes to `/sys`
+and BusyBox's own `mkswap` and `swapon` (BusyBox has `swapon -p` for it),
+which read nothing from the card the start had not read: util-linux's, in
+`/sbin` for the ports, would read libblkid and libmount. Measured in QEMU
+(2026-12-12, 30 starts each way, alternated, the same card and root): the
+first frame at a median 317 ms without it and 311.5 ms with it, no
+difference past the noise (permutation p = 0.43); the script itself takes
+1.4 ms (median) from ZyperOS's start to its line in the kernel's log. Not
+measured on a handheld yet.
+
+**Ports that set up their own.** Most of PortMaster's port scripts that set
+up zram do it only on the systems they name, never ZyperOS. One that checks
+first (no swap in `/proc/swaps` and zram0's disksize 0, as Deponia's) finds
+it taken and runs on it. One that makes its own size (`swapoff`, `reset`, a
+size, `mkswap`, `swapon`) does so: nothing in ZyperOS holds zram0 or
+watches it, and when the port ends it puts its own settings back or turns
+the swap off until the next start. In QEMU, a port's own 512 MB set up over
+it and ours put back as such a script does both worked, the size and LZ4
+back, the priority then the kernel's own (-1). A port's own `modprobe zram` finds it
+built in on the RK3326 handhelds (`modules.builtin`, which BusyBox's
+modprobe takes as loaded), and `/dev/zram0` is there on every handheld,
+which is what ports look for first.
+
+**In the logs.** The kernel's log says the swap at every start (`zram:
+/dev/zram0 is the swap: 487 MB (half of MemTotal), lz4, priority 100;
+swappiness 100, page-cluster 0`, or why there is none), so it is in
+zyperos.log and in Download logs' `kernel.log`; `about.txt`'s Hardware
+lines have **Memory**: the RAM, what is available, and each swap, zram's
+with the RAM its pages take (`src/hwreport.c`, `hw_memory_from`).
+
+**Checks.** `check-zram` (each handheld's kernel config, each image's start,
+and the script on stand-in files), `check-hwreport` (the Memory line),
+`check-kernel-config` (the Pixel 2's config made from its fragment).

@@ -7719,6 +7719,8 @@ int main(int argc, char *argv[])
 			if (shot_about_scroll < 0) shot_about_scroll = 0;
 			if (shot_about_scroll > 1) shot_about_scroll = 1;
 		}
+		/* Developer Tools' list or a page (src/devtools_screen.h) */
+		else if (!strcmp(argv[i], "--devtools") && i + 1 < argc) shot_devtools = argv[++i];
 		else if (!strcmp(argv[i], "--about")) {
 			shot_about = 0;
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] < '0' + ABOUT_PAGES &&

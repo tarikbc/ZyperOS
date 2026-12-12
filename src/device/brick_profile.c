@@ -4,6 +4,7 @@
  * tutorial's lessons and on the Controls tab (src/device/brick_model.c). */
 #include "profile.h"
 #include "brick_input.h"
+#include "brick_gpio.h"
 #include "brick_buttons.h"
 #include "../sidelights.h"   /* LIGHTS_ALL */
 
@@ -90,4 +91,8 @@ const device_profile device_profile_brick = {
 	 * voltage and its device tree gives none; Allwinner's other AXP drivers
 	 * default to 3.3 V), a 4.2 V cell whose own gauge reads its level */
 	.batt_empty_mv = 3400,
+	.gpio = BRICK_GPIO,
+	.n_gpio = (int)(sizeof BRICK_GPIO / sizeof BRICK_GPIO[0]),
+	/* The port's 5 V: the AXP2202's DRIVEVBUS (sun50iw10p1-trimui-brick.dts) */
+	.usb_5v = "axp2202-drivevbus",
 };

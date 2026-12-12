@@ -1,0 +1,137 @@
+#!/bin/sh
+# A compressed swap in memory at every start, on every handheld: zram's
+# /dev/zram0, half the RAM, LZ4, as the swap with a high priority. With no
+# swap, a big port on a 1 GB handheld that runs out of memory is killed
+# (PortMaster's Deponia sets up a zram swap of its own for that, where
+# there is none, and other ports ask for one with `modprobe zram`, which
+# found nothing in this system's kernels before). With it, the pages used
+# least are compressed into RAM instead, about two to one, and a page comes
+# back with one decompression.
+#
+# What it costs: nothing while memory is not full. zram holds no page until
+# the kernel has to reclaim one, and its 0.1% of the size when empty (the
+# kernel's Documentation/admin-guide/blockdev/zram.rst) is about 0.5 MB
+# here. Under pressure the kernel compresses its least used pages on the
+# CPU (the launcher's while a game runs, a port's idle data), where it would
+# otherwise drop files it must read from the card again, or kill the port.
+#
+# Started by init right after ZyperOS's own start (the inittab's sysinit
+# line), beside the launcher's start, which runs in the background: init
+# waits for this, the launcher does not. A few writes to /sys, then
+# BusyBox's own mkswap and swapon, from the BusyBox the boot already runs:
+# util-linux's in /sbin, kept for the ports, would read libblkid and
+# libmount from the card while the launcher starts.
+#
+# A port may set zram up itself (some of PortMaster's do, on 1 GB
+# handhelds, with their own size): it sees /dev/zram0 in /proc/swaps and
+# uses it, or turns it off, resets it and makes its own, and puts it back
+# or not when it ends. Nothing here watches it: the next start sets it up
+# again. And a /dev/zram0 already a swap, or set up for anything else (its
+# disksize is not 0), is left as it is.
+#
+# The settings, which a board's /etc/default/zram may change:
+#
+#   SWAPPINESS    vm.swappiness. The kernel's guidance
+#                 (Documentation/admin-guide/sysctl/vm.rst): the rough
+#                 relative cost of swapping and of reading files again,
+#                 0 to 200, 100 when both cost the same, and for an
+#                 in-memory swap like zram "values beyond 100 can be
+#                 considered": swap X times faster than the files gives
+#                 200 * X / (X + 1). A page back from zram is one LZ4
+#                 decompression in RAM; a file page back is a read from the
+#                 card, and from the root a 256 KB squashfs block read and
+#                 decompressed. At nine times faster, a low bound, 180.
+#   PAGE_CLUSTER  vm.page-cluster: how many pages a swap-in reads with the
+#                 one asked for, as a power of two. 0 reads it alone. The
+#                 same document: "lower values mean lower latencies for
+#                 initial faults"; readahead pays off on a disk's seek,
+#                 and zram has none, only one decompression per page.
+#   PRIORITY      swapon's priority: above a swap file a port may add on
+#                 the card (one with no priority of its own gets a negative
+#                 one from the kernel), so zram is used first. 100, as
+#                 systemd's zram-generator gives its zram.
+#
+# ZyperOS's tools/zram-check.sh runs it on stand-in files, in the places
+# ZRAM_SYS, ZRAM_DEV, ZRAM_PROC, ZRAM_DEFAULTS, ZRAM_BUSYBOX and KMSG give.
+SYS=${ZRAM_SYS:-/sys/block/zram0}
+DEV=${ZRAM_DEV:-/dev/zram0}
+PROC=${ZRAM_PROC:-/proc}
+BUSYBOX=${ZRAM_BUSYBOX:-/bin/busybox}
+SWAPPINESS=180
+PAGE_CLUSTER=0
+PRIORITY=100
+DEFAULTS=${ZRAM_DEFAULTS:-/etc/default/zram}
+[ -r "$DEFAULTS" ] && . "$DEFAULTS"
+
+say() {
+	echo "zram: $*" 2> /dev/null > "${KMSG:-/dev/kmsg}"
+}
+
+# Whether $DEV is a swap now: a line of /proc/swaps that starts with it.
+# Builtins only, as the rest: this runs at every start.
+is_swap() {
+	local name rest
+	while read -r name rest; do
+		[ "$name" = "$DEV" ] && return 0
+	done < "$PROC/swaps"
+	return 1
+}
+
+# Half of the RAM the kernel has, MemTotal, in bytes, into $size
+half_ram() {
+	local key kb rest
+	size=
+	while read -r key kb rest; do
+		[ "$key" = MemTotal: ] || continue
+		case $kb in '' | *[!0-9]*) return 1 ;; esac
+		size=$((kb * 512))
+		return 0
+	done < "$PROC/meminfo"
+	return 1
+}
+
+start() {
+	local now
+	if [ ! -e "$SYS/disksize" ]; then
+		say "no zram in this kernel, so no swap"
+		return 0
+	fi
+	if is_swap; then
+		say "$DEV is a swap already, left as it is"
+		return 0
+	fi
+	read -r now < "$SYS/disksize"
+	if [ "$now" != 0 ]; then
+		say "$DEV is set up already ($now bytes) but not as a swap, left as it is"
+		return 0
+	fi
+	if ! half_ram; then
+		say "no MemTotal in $PROC/meminfo, so no swap"
+		return 1
+	fi
+	# The compressor before the size: zram takes it only while it has none
+	if ! echo lz4 2> /dev/null > "$SYS/comp_algorithm"; then
+		say "this kernel's zram has no lz4, so no swap"
+		return 1
+	fi
+	if ! echo "$size" 2> /dev/null > "$SYS/disksize"; then
+		say "$DEV refused $size bytes, so no swap"
+		return 1
+	fi
+	if ! "$BUSYBOX" mkswap "$DEV" > /dev/null 2>&1 ||
+	   ! "$BUSYBOX" swapon -p "$PRIORITY" "$DEV" 2> /dev/null; then
+		# Given back as it was, for whatever sets it up next
+		echo 1 2> /dev/null > "$SYS/reset"
+		say "mkswap or swapon failed on $DEV, so no swap"
+		return 1
+	fi
+	echo "$SWAPPINESS" 2> /dev/null > "$PROC/sys/vm/swappiness" ||
+		say "vm.swappiness refused $SWAPPINESS"
+	echo "$PAGE_CLUSTER" 2> /dev/null > "$PROC/sys/vm/page-cluster" ||
+		say "vm.page-cluster refused $PAGE_CLUSTER"
+	say "$DEV is the swap: $((size >> 20)) MB (half of MemTotal), lz4, priority $PRIORITY; swappiness $SWAPPINESS, page-cluster $PAGE_CLUSTER"
+}
+
+case "$1" in
+start) start ;;
+esac
