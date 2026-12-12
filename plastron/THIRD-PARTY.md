@@ -227,7 +227,7 @@ Diatom's.
   own MMC changes (from https://github.com/gamely-code/rk915 and the ports
   above), rewritten for 7.1.
 
-## TrimUI Smart Pro S (a start, no image yet)
+## TrimUI Smart Pro S (in testing)
 
 - **Linux** 5.15.147 (GPL-2.0) as **Radxa** publishes Allwinner's AIoT
   kernel for the A523 (https://github.com/radxa/kernel at e414998, branch
@@ -257,6 +257,22 @@ Diatom's.
   A523's BL31 and DRAM setup on a real unit): facts from
   https://github.com/MidG971/trimui_smart_pro_s at c6f267d
   (GPL-2.0-only or MIT), read as notes; nothing of it is copied.
+- **AIC's firmware** for the AIC8800D80 Wi-Fi and Bluetooth chip, as
+  linux-firmware has it (https://git.kernel.org/pub/scm/linux/kernel/git/
+  firmware/linux-firmware.git at c46910a, `aic/aic8800d80`, v6.9.1.1),
+  under AIC's own license (`LICENSES/LICENSE.aic` there), which lets the
+  image carry it unchanged: `package/aic8800-firmware`.
+- **One closed part**, not covered by plastron's license, never in the
+  image or a release, and fetched onto the player's card by ZyperOS
+  Installer into the boot partition's `closed/`, as the Brick's are:
+  **Arm's** Mali-G57 user-space driver (EGL, OpenGL ES, GBM and a Vulkan
+  ICD in `libmali.so.0.32.0`, r32p0-01eac1), with no license of its own,
+  byte for byte the one TrimUI's firmware 1.0.1 for the Smart Pro S
+  carries, as Knulli publishes it
+  (https://github.com/knulli-cfw/mali-g57-sunxi-drivers at fe75f26):
+  `package/mali-g57`, `buildroot/board/smartpros/closed-files.txt`. The
+  build links against Khronos' EGL and OpenGL ES headers and Mesa's
+  `gbm.h` (MIT), fetched with it by `scripts/fetch-smartpros-inputs.sh`.
 
 ## BatleXP G350
 

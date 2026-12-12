@@ -37,17 +37,16 @@ device_boot_mount() { [ -d /boot ] && BOOT_DIR=/boot; }
 
 WIFI_DOWN="the radio did not come up"
 
-# Wi-Fi once ZyperOS has drawn its first frame, as on the Smart Pro: the
-# chip's driver and firmware stay out of ZyperOS's way to its first frame.
-# There is no splash yet whose end says so here: ZyperOS's own mark among
-# the start's ("first frame" in /tmp/boot-times, src/device/pixel2.c) does.
-# Bounded: a ZyperOS that never draws holds it 20 s at most.
-radios_after_first_frame() {
+# Wi-Fi once ZyperOS has drawn its first frame, which is when plastron's
+# splash ends, as on the Smart Pro: the chip's driver and firmware stay out
+# of ZyperOS's way to its first frame. Bounded: a splash that never ends (no
+# ZyperOS drawing) holds it 20 s at most.
+radios_after_splash() {
 	i=0
-	while [ $i -lt 200 ] && ! grep -q ' first frame$' /tmp/boot-times 2> /dev/null; do
+	while [ $i -lt 200 ] && pidof splash > /dev/null; do
 		sleep 0.1
 		i=$((i + 1))
 	done
 	[ "$WIFI" = 1 ] && wifi_on &
 }
-device_radios() { [ "$WIFI" = 1 ] && radios_after_first_frame; }
+device_radios() { [ "$WIFI" = 1 ] && radios_after_splash; }

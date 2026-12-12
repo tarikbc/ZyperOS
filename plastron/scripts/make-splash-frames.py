@@ -102,6 +102,19 @@ animation as a 1368-unit canvas would draw it. ZyperOS's genboot.py
 --smartpro draws its frames at that 960x720 already (build/boot-frames-
 smartpro), so Zyper's pixel cells stay whole: the scale does nothing to them.
 
+The Smart Pro S's (--smartpros, with --light for Beard's) is the Pixel's
+format, for splash.c through its DRM display: the Smart Pro's picture
+(960x720 in the middle of 1280x720, on the animation's own ground) turned 90
+degrees counter-clockwise onto its 720x1280 panel as it scans, the way
+ZyperOS draws there, into package/splash/smartpros/. --first-start-smartpros
+turns genfirststart.py --panel 960x720's pictures (build/first-start-
+smartpros) the same way, the bar filling down the panel as it fills left
+to right on the turned picture.
+
+    scripts/make-splash-frames.py --smartpros [path/to/zyperos-fly.mp4]
+    scripts/make-splash-frames.py --smartpros --light [build/boot-frames-light]
+    scripts/make-splash-frames.py --first-start-smartpros [build/first-start-smartpros]
+
 The R36S Plus's (--r36splus, with --light for Beard's) is the Pixel's format,
 for splash.c, at its 720x720 panel as it scans: the animation at the
 launcher's own scale there (0.703 px a unit), 720x540 in the middle, on the
@@ -144,6 +157,10 @@ TREE = os.path.normpath(os.path.join(HERE, "..", ".."))
 # The R36S Plus's panel, and the 4:3 block's place on it
 PLUS_W, PLUS_H, PLUS_Y = 720, 720, 90
 PLUS_DIR = os.path.join(PACKAGE, "r36s", "%dx%d" % (PLUS_W, PLUS_H))
+# The Smart Pro S's: its 720x1280 panel as it scans, turned from the Smart
+# Pro's 1280x720 picture, whose 960x720 animation sits SPS_PAD from its left
+SPS_W, SPS_H, SPS_PAD = 720, 1280, 160
+SPS_DIR = os.path.join(PACKAGE, "smartpros")
 
 
 def main():
@@ -160,11 +177,15 @@ def main():
     if args and args[0] == "--first-start-r36splus":
         first_start_square(args[1] if len(args) > 1 else os.path.join(TREE, "build", "first-start-r36splus"))
         return
+    if args and args[0] == "--first-start-smartpros":
+        first_start_smartpros(args[1] if len(args) > 1 else os.path.join(TREE, "build", "first-start-smartpros"))
+        return
     brick = "--brick" in args
     smartpro = "--smartpro" in args
+    smartpros = "--smartpros" in args
     plus = "--r36splus" in args
     light = "--light" in args
-    args = [a for a in args if a not in ("--brick", "--smartpro", "--r36splus", "--light")]
+    args = [a for a in args if a not in ("--brick", "--smartpro", "--smartpros", "--r36splus", "--light")]
     video = args[0] if args else (
         os.path.join(TREE, "build", "boot-frames-light-r36splus" if light else "boot-frames-r36splus") if plus
         else DEFAULT_VIDEO)
@@ -176,6 +197,10 @@ def main():
     if brick:
         W, H, OUT = 1024, 768, os.path.join(PACKAGE, "frames-brick-light.bin" if light else "frames-brick.bin")
         vf = "fps=%d" % fps
+    elif smartpros:
+        W, H, OUT = SPS_W, SPS_H, os.path.join(SPS_DIR, "frames-light.bin" if light else "frames.bin")
+        vf = "fps=%d,scale=960:720:flags=lanczos,pad=1280:720:%d:0:color=0x%s,transpose=2" % (
+            fps, SPS_PAD, ground_of(video))
     elif smartpro:
         W, H, OUT = 1280, 720, os.path.join(PACKAGE, "smartpro", "frames.bin")
         vf = "fps=%d,scale=960:720:flags=lanczos,pad=1280:720:160:0:color=0x%s" % (fps, ground_of(video))
@@ -222,9 +247,11 @@ def main():
 
 
 def ground_of(video):
-    """The animation's ground: its first frame's top left pixel, RRGGBB"""
+    """The animation's ground: its first frame's top left pixel, RRGGBB. A
+    2x2 crop, of which the first pixel: FFmpeg refuses a 1x1 one of a 4:2:0
+    video, whose chroma comes in 2x2 blocks"""
     source = ["-i", os.path.join(video, "f0000.png")] if os.path.isdir(video) else ["-i", video]
-    px = subprocess.run(["ffmpeg", "-v", "error"] + source + ["-frames:v", "1", "-vf", "crop=1:1:0:0",
+    px = subprocess.run(["ffmpeg", "-v", "error"] + source + ["-frames:v", "1", "-vf", "crop=2:2:0:0",
                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                         check=True, stdout=subprocess.PIPE).stdout
     return "%02x%02x%02x" % (px[0], px[1], px[2])
@@ -391,6 +418,74 @@ def first_start_landscape(folder, pics_dir, theme, out_path, bar_png=None):
         f.write(out)
     print("%s: rect %d,%d %dx%d, bar %d-%d x %d-%d, %d bytes" % (
         os.path.normpath(out_path), x0, y0 + PLUS_Y, x1 - x0, y1 - y0, *bar, len(out)))
+
+
+def first_start_smartpros(folder):
+    """package/splash/smartpros/first-start*.bin: genfirststart.py --panel
+    960x720's pictures, in the middle of the Smart Pro's 1280x720 picture,
+    turned counter-clockwise onto the Smart Pro S's 720x1280 panel, every
+    language and both themes, as first_start() makes the Pixel's"""
+    pairs = [("", "dark", "first-start.bin", None), ("light", "light", "first-start-light.bin", None)]
+    for code in sorted(os.listdir(folder)):
+        if code != "light" and os.path.isfile(os.path.join(folder, code, "setup.png")):
+            pairs.append((code, "dark", "first-start-%s.bin" % code, os.path.join(folder, "bar.png")))
+            pairs.append((os.path.join("light", code), "light", "first-start-light-%s.bin" % code,
+                          os.path.join(folder, "light", "bar.png")))
+    os.makedirs(SPS_DIR, exist_ok=True)
+    for sub, theme, name, bar_png in pairs:
+        first_start_turned(folder, os.path.join(folder, sub), theme, os.path.join(SPS_DIR, name), bar_png)
+
+
+def first_start_turned(folder, pics_dir, theme, out_path, bar_png=None):
+    """One TSPC file for the Smart Pro S's turned panel: each 960x720
+    picture padded to 1280x720 at SPS_PAD and turned 90 degrees
+    counter-clockwise (landscape x is the panel's row 1279 - x, landscape y
+    its column), as first_start_one() turns the Pixel's"""
+    W, H, LW = SPS_W, SPS_H, SPS_H
+    geo = {}
+    with open(os.path.join(folder, "first-start.txt")) as f:
+        for line in f:
+            w = line.split()
+            if w and not w[0].startswith("#"):
+                geo[w[0]] = [int(v) for v in w[1:]]
+    ground = geo["ground." + theme]
+    pics = []
+    for pic in ("setup", "update", "bar"):
+        path = bar_png if pic == "bar" and bar_png else os.path.join(pics_dir, pic + ".png")
+        raw = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", path,
+             "-vf", "format=rgba,pad=%d:%d:%d:0:color=black@0,transpose=2" % (LW, W, SPS_PAD),
+             "-f", "rawvideo", "-pix_fmt", "bgra", "-"],
+            check=True, stdout=subprocess.PIPE).stdout
+        if len(raw) != W * H * 4:
+            sys.exit("%s.png: not 960x720" % pic)
+        pics.append(raw)
+    xs, ys = [], []
+    for raw in pics:
+        for y in range(H):
+            row = raw[y * W * 4:(y + 1) * W * 4]
+            hit = [x for x in range(W) if row[x * 4 + 3]]
+            if hit:
+                ys.append(y); xs += [hit[0], hit[-1]]
+    x0, x1, y0, y1 = min(xs), max(xs) + 1, min(ys), max(ys) + 1
+    bx, by, bw, bh = geo["bar"]
+    bx += SPS_PAD
+    bar = (by - x0, by + bh - x0, LW - (bx + bw) - y0, LW - bx - y0)
+    out = bytearray(b"TSPC" + struct.pack("<HHHH", x0, y0, x1 - x0, y1 - y0))
+    out += struct.pack("<HHHHHH", *bar, len(pics), 0)
+    for raw in pics:
+        px = bytearray()
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                b, g, r, a = raw[(y * W + x) * 4:(y * W + x) * 4 + 4]
+                mix = lambda c, gr: (c * a + gr * (255 - a) + 127) // 255
+                px += bytes((mix(b, ground[2]), mix(g, ground[1]), mix(r, ground[0]), 0))
+        data = zlib.compress(bytes(px), 9)
+        out += struct.pack("<I", len(data)) + data
+    with open(out_path, "wb") as f:
+        f.write(out)
+    print("%s: rect %d,%d %dx%d, bar cols %d-%d rows %d-%d, %d bytes" % (
+        os.path.normpath(out_path), x0, y0, x1 - x0, y1 - y0, *bar, len(out)))
 
 
 def read_frames(path):

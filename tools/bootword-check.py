@@ -49,6 +49,8 @@ FILES = (
     ("frames-brick.bin", "dark", "brick"),
     ("frames-brick-light.bin", "light", "brick"),
     ("smartpro/frames.bin", "dark", "smartpro"),
+    ("smartpros/frames.bin", "dark", "smartpros"),
+    ("smartpros/frames-light.bin", "light", "smartpros"),
 )
 
 NEED = 4.5          # designdef.TEXT_ON: accent-ink (and text) on ground
@@ -94,6 +96,9 @@ def to_pixel(device, x, y):
         return x * 0.625, y * 0.625
     if device == "smartpro":     # 960x720 in the middle of 1280x720
         return 160 + x * 0.9375, y * 0.9375
+    if device == "smartpros":    # the Smart Pro's, turned counter-clockwise onto 720x1280
+        lx, ly = 160 + x * 0.9375, y * 0.9375
+        return ly, 1279 - lx
     return x, y                  # the Brick: the launcher's own 1024x768
 
 

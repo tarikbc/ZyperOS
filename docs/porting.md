@@ -74,6 +74,7 @@ may come from different ones.
 |---|---|---|
 | Rockchip RK3326 on a mainline kernel (ROCKNIX's) | `r36s` (the Pixel 2's system, its own kernel fragment, device trees and boot partition) | `src/device/r36s.c` and `diatom/port/r36s.c`: each sets the `RK_*` switches and includes the Pixel 2's file |
 | Allwinner A133 or A133P on Allwinner's 4.9 kernel, PowerVR GPU | `smartpro` (the Brick's files with its own device tree, boot loader and panel) | `brick` (the Smart Pro runs the Brick's files: `ZYDEV_BACKEND = brick`) |
+| Allwinner A523 on Allwinner's 5.15 BSP, its display on DRM/KMS, ARM's Mali driver | `smartpros` (its own board: the BSP kernel and device tree, mainline U-Boot with the A523's BL31, the Brick's card layout and post scripts) | `src/device/smartpros.c` and `diatom/port/smartpros.c`: each sets the Pixel 2's file's switches by feature (`RK_BATTERY`, `RK_MUTE_SW`, `RK_WIFI_CHIP`, ...) and includes it |
 | Another chip on a mainline kernel with DRM/KMS and Panfrost, for example the Allwinner H700 as ROCKNIX runs it | a new board, laid out as `r36s` is (a defconfig, a kernel fragment, the device tree, `boot-slots.cmd`, `genimage.cfg`, `post-image.sh`), with the chip's own U-Boot | the Pixel 2's display, GPU and input path (KMS, GBM, EGL, evdev) fits; its sound, backlight and battery are the RK817's, so a new `src/device/<id>.c` that copies what fits is cleaner than `#include "pixel2.c"` with new switches |
 
 A switch inside a platform file names a feature (`RK_JACK`, `RK_STICKS`,
@@ -605,7 +606,7 @@ yet. Each is said here so a port does not take it for a rule.
   rather than reading the lid's switch in the platform file.
 - **Some of plastron's packages still name a device:** `package/usbdrive`
   takes the Brick's facts with `-DUSBDRIVE_BRICK` (`devices-lint` counts
-  those five conditions as known, so they only go down), `package/diatom/diatom.mk` picks the GPU libraries on `brick`,
+  those five conditions as known, so they only go down),
   `package/zyperos/zyperos.mk` installs the SSH tools on `pixel2` alone,
   and `plastron/Makefile` has a target a handheld. A new board reads what
   it needs from its own files; one of these that does not fit is moved

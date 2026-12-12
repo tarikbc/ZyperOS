@@ -1,9 +1,9 @@
 # The TrimUI Smart Pro S's inittab, after the Brick's (board/brick's), line
-# for line: the mounts, the watchdog, the board's hardware
+# for line: the splash first, the mounts, the watchdog, the board's hardware
 # (init.d/smartpros), the card's games partition, and ZyperOS, then the USB
-# cable's bring-up network. No splash yet: the panel stays dark from U-Boot
-# to ZyperOS's first frame. No remount of / (rootswitch mounts it), no swap,
+# cable's bring-up network. No remount of / (rootswitch mounts it), no swap,
 # no getty, no rcS.
+::sysinit:/etc/init.d/splash start
 ::sysinit:/bin/mount -t proc proc /proc
 ::sysinit:/bin/mkdir -p /dev/pts /dev/shm
 ::sysinit:/bin/mount -a

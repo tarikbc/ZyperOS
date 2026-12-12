@@ -339,8 +339,7 @@ static void take_from_splash(void)
 	 * from power to shelf reads off one log; and with the start's marks in
 	 * /tmp/boot-times, the system's start script's (the Smart Pro S's: U-Boot's
 	 * own times, the root mounted), which the log pack carries
-	 * (src/device/hwfacts.h) and the card script waits on for the radios
-	 * where there is no splash to end (sd/smartpros/device.sh) */
+	 * (src/device/hwfacts.h) */
 	{
 		struct timespec now;
 		char line[64];
