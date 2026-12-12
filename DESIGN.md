@@ -11550,20 +11550,38 @@ release handhelds and the ones their images carry). The engine is
 
 **Where.** MENU > Connections > Sync, under Wi-Fi File Transfer: both move
 the card's files to other devices. Its value is the state, never "On": Off,
-Synced 2 min ago, Syncing 40%, Not finished, Not synced yet, Battery low,
-Cooling down, Needs Wi-Fi. With no radio and no other network (an R36S with
+Starting... while Syncthing comes up, Could not start when it ended or
+refused before it answered, Synced 2 min ago, Syncing 40%, Not finished,
+Not synced yet, Battery low, Cooling down, Needs Wi-Fi. With no radio and no other network (an R36S with
 no adapter) the row stays, dead, saying Needs Wi-Fi, and A says what it
 needs: a Wi-Fi adapter, or a phone's USB tethering (any network will do).
 
 **The page.** Sync (On, Off: Left, Right and A turn it over), Status (the
-row's words), Devices (one name, or how many), What Syncs (how many of
-eight are on), then its notes: saves go as a game ends, the newest come
-before one starts, never while a game runs.
+row's words), Sync Now (A: every folder looked at for changes at once and
+what is new sent; Scanning... while Syncthing looks), Devices (one name, or
+how many), What Syncs (how many of eight are on), then its notes: saves go
+as a game ends, the newest come before one starts, never while a game runs.
 
-**Devices.** Each device by its name; its value Connected, or when this one
-last saw it (Synced 9 min ago), or for a handheld a computer introduced
-(below) that this one has not met yet, Through and the computer's name. A on one asks first (Stop Syncing: its saves stay on both). Then
-Add a Handheld and Add a Phone or Computer.
+**Nothing waits on Syncthing.** Every request to Syncthing, its stop and
+the card's work that comes with them run on Sync's own thread; a screen
+leaves it the job and goes on, its keys live, B leaving as ever, and says
+what it waits for in the words above or with the dots going round (11.72's
+panel). Turning Sync on is Starting... on the row until Syncthing answers;
+a device taken out is Removing... on its row. Sync's folders go to
+Syncthing as one change of its config, however many: Syncthing saves its
+whole config to the card at every change, and a change a folder made the
+handheld wait a save per folder, twenty and more on a card with saves of
+many systems (2026-12-12: about 7 s on a Pixel 2, the launcher frozen).
+
+**Devices.** Each device by its name; connected, what Syncthing says is
+left between the two (Scanning..., 3 files to send, 2 files to get, or Up
+to date), or when this one last saw it (Synced 9 min ago), or for a
+handheld a computer introduced (below) that this one has not met yet,
+Through and the computer's name. Once every connected device is up to date
+and nothing is left here, the row and Status say Synced just now, never
+Not synced yet. A on one asks first (Stop Syncing: its saves stay on both;
+Removing... until Syncthing has it). Then Add a Handheld and Add a Phone or
+Computer.
 
 **Add a Handheld** (my pick: Compare a Code). The handhelds with Sync on
 answer on this Wi-Fi (the launchers' own datagram, Looking for handhelds
@@ -11578,18 +11596,33 @@ one's Syncthing shares the folders back, then "Paired with Brick 0C11" and
 only once its own Syncthing has seen this one ask under its ID, proved by
 TLS; until both say yes, no folder is shared.
 
-**Add a Phone or Computer** (my pick: Find It on the Wi-Fi). The devices
-Syncthing hears on this Wi-Fi that are no handheld, by their address; A
-picks one, and the page says what to do there: Syncthing asks to add this
-handheld (Add Device), then Add for each ZyperOS folder. Once it reaches
-this one, the page asks here by its name (Accept), and only then are the
-folders shared. X is **Pair From Away**: this handheld's device ID as a QR
-code on Beard's surface (11.16's tile), and X again as text in two lines,
-for a computer or a phone on another network, which adds it with Add Remote
-Device; it asks here once it reaches this one over global discovery or a
-relay, as above. A computer or phone is the handhelds' introducer: every
-other handheld it syncs the folders with is added here too, by name, and
-taken out here when it is taken out there.
+**Add a Phone or Computer** (2026-12-12: a list to pick from, not a QR
+code; Syncthing's own page cannot read one). A MENU page: the devices
+running Syncthing this one finds, each by its name (one asking to connect
+already says it) or else the address it was heard at, its value the first
+seven of its ID, as Syncthing's page starts it; the ones heard on this
+Wi-Fi (Syncthing's local discovery) and the ones asking to connect, never
+a handheld with Sync on (Add a Handheld finds those), this one, or one it
+syncs with already. In the order first found, so a row stays where it was
+and the cursor stays on the same device as the list changes; the list
+wraps round, a long name slides. Under them Pair From Away, then the note:
+Looking for Syncthing (it keeps looking), Starting... while Syncthing comes
+up, or Connect to Wi-Fi first. A on a device adds it and shares the folders
+with it (one asking already is accepted so), then the Link Cable's panel
+says what to do there: "Accept Pixel 2 A3F6 there", "Its ID starts with
+MFZWI3D.", and the one step that takes every folder of this handheld at
+once, now and later, in Syncthing's own words: Add Device or Edit, then
+Sharing, tick Auto Accept, and Save. The dots go round; "Connected to Den
+PC" once it connects, "Linked with Den PC" and **reward** once it shares a
+folder back. B before it ever connected takes it out again. **Pair From
+Away** stays for a phone's camera on another network: this handheld's
+device ID as a QR code on Beard's surface (11.16's tile), and X again as
+text in two lines, which a phone or computer adds with Add Remote Device;
+it asks here once it reaches this one over global discovery or a relay
+(Accept, "Adding Den PC" with the dots, then Linked). A computer or phone
+is the handhelds' introducer: every other handheld it syncs the folders
+with is added here too, by name, and taken out here when it is taken out
+there.
 
 **What Syncs.** A switch a group, each handheld its own: Saves, States,
 Favorites and Play Time, Theme and Look, Sounds and Music, Language and
@@ -11626,8 +11659,8 @@ until it finishes. Never in a game.
 **The folders other devices see** (my pick: A Folder per System). A
 system's saves in `Saves/<its Roms folder>` ("Game Boy Advance"): as Sync
 starts syncing saves, each game's save the card has in `Saves/` is copied
-into its system's folder and stays where it was, nothing of the player's is
-moved; Diatom writes that game's save there from then on (RUN's `saves=`). The folders a
+into its system's folder (a game kept in a folder of its Roms folder too)
+and stays where it was, nothing of the player's is moved; Diatom writes that game's save there from then on (RUN's `saves=`). The folders a
 core keeps of its own in `Saves/` as they are (PSP's SAVEDATA is in
 `Saves/PSP`). One folder of states, "ZyperOS States" (the card's
 `.zyperos`, a folder a system, without the library or the undo slot), with
@@ -11644,7 +11677,11 @@ be done, **reward** as two devices pair or link.
 **Checks.** `check-sync`: the code, when Syncthing runs and what is said,
 Favorites and Play Time and the settings between two handhelds, the
 folders, two saves of one game, who the folders are shared with, the
-datagrams, and the REST paths. `check-gamedel`: a save in its system's
+datagrams, and the REST paths; with a stand-in Syncthing that takes half a
+second a config change, no call and no pass holding the launcher's thread
+a quarter of that, the folders in one change, Starting and Could not start,
+Add a Phone or Computer's list as it changes, a pick, Stop Syncing and Sync
+Now. `check-gamedel`: a save in its system's
 folder goes with the game, and with Sync on only the game goes.
 `check-confirm`: Stop Syncing and Delete Game's Sync question. The i18n
 shots `sync-*`, `sync-row-*` and the two questions in every language.

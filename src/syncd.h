@@ -41,14 +41,26 @@
  * device; the other's Syncthing sees it ask (its pending devices, the ID
  * proved by TLS) and its launcher asks the player, both showing the six
  * digits of src/syncpair.h; A on each shares the folders both ways. A phone
- * or a computer (my pick: Find It on the Wi-Fi): the devices Syncthing's
- * local discovery heard, less the handhelds; the one chosen is added and
- * its Syncthing asks there, Add for the device and Add for each folder. */
+ * or a computer: the devices running Syncthing this one finds, by name and
+ * the first seven of their ID (Syncthing's local discovery heard them, or
+ * they ask to connect already), less the handhelds; the one picked is added
+ * and the folders are shared with it, and the player accepts this handheld
+ * on its Syncthing page, by this one's name and ID.
+ *
+ * Nothing here waits on Syncthing on the launcher's thread. Every REST
+ * request, Syncthing's stop and the card's work that comes with them run on
+ * a thread of Sync's own; the calls below only read what it last found, or
+ * leave it a job and return at once. A job the player waits on (a device
+ * added or taken out) has a number: the screens show their loading state
+ * until syncd_job_now says it is done. Its folders go to Syncthing as one
+ * change of its config, however many there are: Syncthing saves its whole
+ * config to the card at every change asked. */
 
 #include <stdbool.h>
 #include <stddef.h>
 
 #include "syncconfl.h"
+#include "syncpair.h"
 #include "syncgroups.h"
 #include "syncrule.h"
 
@@ -79,9 +91,13 @@ void syncd_init(const char *name, bool engine, const char *const *systems, const
 bool syncd_tick(const syncd_facts *f, unsigned now_ms);
 
 /* MENU's switch: on starts it (at the next pass), off stops the process
- * (its config and the card's files stay) */
+ * (its config and the card's files stay); either returns at once */
 bool syncd_on(void);
 void syncd_set_on(bool on);
+/* On, and Syncthing started but not answering yet: the screens say
+ * Starting; failed, it ended or refused before it answered */
+bool syncd_starting(void);
+bool syncd_failed(void);
 /* Whether the image has the engine: the row is there only then */
 bool syncd_engine(void);
 sync_run syncd_run(void);
@@ -102,11 +118,32 @@ typedef struct {
 	char via[SYNCD_NAME];   /* the computer that introduced it, by name; "" for one paired here */
 	bool connected;
 	long long seen;         /* unix time this one last saw it connected, 0 never */
+	/* Connected, as Syncthing last said: whether it said, the files that
+	 * still go to it and the ones that still come here */
+	bool known;
+	int to_send, to_get;
 } syncd_device;
 
 int  syncd_devices(syncd_device *out, int max);
+/* A page that shows the devices is open: read every pass, not only as
+ * they change */
+void syncd_watch(bool on);
+
+/* A job the player waits on, 0 for none. Done means Syncthing has it and
+ * the folders follow: a device added and the folders shared with it, or
+ * taken out and the folders no longer shared. */
+typedef unsigned syncd_job;
+typedef enum { SYNCD_JOB_RUNNING, SYNCD_JOB_DONE, SYNCD_JOB_FAILED } syncd_job_state;
+syncd_job_state syncd_job_now(syncd_job j);
+
 /* Stop syncing with one: out of Syncthing's devices; the files stay */
-bool syncd_device_remove(const char *id);
+syncd_job syncd_device_remove(const char *id);
+
+/* Sync Now: every folder looked at for changes at once (POST /rest/db/scan),
+ * and what is new sent; done once Syncthing has looked at them all */
+syncd_job syncd_sync_now(void);
+/* Syncthing looking at a folder for changes now */
+bool syncd_scanning(void);
 const char *syncd_self_name(void);
 const char *syncd_self_id(void);
 
@@ -135,20 +172,34 @@ bool syncd_incoming(char *name, size_t nn, char *code, size_t cn);
 
 /* ---- a phone or a computer ----------------------------------------------- */
 
+#define SYNCD_FOUND 12
+
+/* A device running Syncthing this one found: heard on the Wi-Fi (Syncthing's
+ * local discovery), or asking to connect already (Syncthing's pending
+ * devices, which carry its name). Never a handheld with Sync on (Add a
+ * Handheld finds those), this one, or one Syncthing has already. */
 typedef struct {
 	char id[SYNCD_ID];
-	char addr[48];          /* its address on the Wi-Fi, for its row */
-} syncd_hub;
+	char name[SYNCD_NAME];             /* its own, once it asked; "" when only heard */
+	char addr[48];                     /* where it was heard; "" for none */
+	char short_id[SYNCPAIR_SHORT_MAX]; /* its ID's first seven, as Syncthing's page starts it */
+	bool asks;                         /* asking to connect already */
+} syncd_found;
 
-int  syncd_hubs(syncd_hub *out, int max);
-bool syncd_hub_add(const char *id);
-/* It reached this one (its Syncthing added this handheld): its name, which
- * Syncthing takes from its hello; the player accepts it by that name, and
- * only then are the folders shared with it (src/syncpeers.h) */
-bool syncd_hub_connected(char *name, size_t n);
-bool syncd_hub_accept(void);
-/* Accepted, and connected */
-bool syncd_hub_linked(char *name, size_t n);
+/* Add a Phone or Computer is open: what is found is read every pass */
+void syncd_look(bool on);
+/* The ones found, in the order first found, so a row stays where it was */
+int  syncd_found_list(syncd_found *out, int max);
+/* The player picked one: added as the handhelds' introducer and the
+ * folders shared with it, as after Pair From Away; one that asks already
+ * is accepted so */
+syncd_job syncd_hub_pick(const syncd_found *d);
+/* The one picked since: 0 waiting for it to connect (the player adds this
+ * handheld there), 1 connected and no folder shared back yet, 2 sharing a
+ * folder back; its name, once Syncthing has it */
+int  syncd_hub_state(char *name, size_t n);
+/* The page left: one that never connected is taken out again (B while
+ * waiting); one that did stays, no longer watched */
 void syncd_hub_stop(void);
 
 /* ---- pairing from away (a computer or a phone on another network) ------- *
@@ -158,7 +209,7 @@ void syncd_hub_stop(void);
  * is a pending device here and the page asks. Accepted, it is added as the
  * handhelds' introducer, as a computer found on the Wi-Fi is. */
 bool syncd_away_pending(char *id, size_t in, char *name, size_t nn);
-bool syncd_away_accept(const char *id, const char *name);
+syncd_job syncd_away_accept(const char *id, const char *name);
 void syncd_away_dismiss(const char *id);
 /* Syncthing up and answering: the pages that add a device need it */
 bool syncd_ready(void);
@@ -174,10 +225,13 @@ long syncd_engine_pid(void);
 void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n);
 
 /* Before the start: is a newer copy of the game's save or state on its way
- * from a device this one reaches? Its name and how far, 0 to 100 (-1 not
- * known). False when there is nothing to wait for. */
-bool syncd_fetching(const char *folder, const char *stem, const char *state_base, char *from, size_t fn,
+ * from a device this one reaches? 1 yes (its name, and how far, 0 to 100,
+ * -1 not known), 0 nothing to wait for, -1 asked and not answered yet (Sync's
+ * thread asks Syncthing, again a quarter of a second apart while the start
+ * waits). The start says it is done with syncd_fetch_done. */
+int  syncd_fetching(const char *folder, const char *stem, const char *state_base, char *from, size_t fn,
                     int *pct);
+void syncd_fetch_done(void);
 /* Two saves of the game met: both, newer first, each with where it was
  * made (the device's name) and how long that device played the game */
 typedef struct {
@@ -198,8 +252,9 @@ void syncd_game_end(const char *folder);
  * (it never started) ended */
 void syncd_game_over(void);
 
-/* Power off: Syncthing told to stop, and waited for, so its database is
- * whole */
+/* Power off: Sync's thread ended, then Syncthing told to stop and waited
+ * for, so its database is whole (the one wait on the launcher's thread,
+ * as the handheld goes off) */
 void syncd_quit(void);
 
 /* What the last merge brought from the others, a group a bit, taken once:

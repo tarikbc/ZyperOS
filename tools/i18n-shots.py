@@ -779,17 +779,20 @@ for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Sync (DESIGN.md 11.80, src/sync_screen.h): its page, Devices (one paired
 # here, a computer, a handheld through it), What Syncs, pairing a handheld
-# (looking, the list, the code, waiting, paired, not), the ask another one
-# brings up, a phone or computer (looking, the list, what to do there, its
-# ask, linked), from away (the QR code, the code as text, its ask), two
+# (Syncthing starting, looking, the list, the code, waiting, paired, not),
+# the ask another one brings up, a phone or computer (starting, looking, no
+# Wi-Fi, the list, the cursor on a long name, what to do there, connected,
+# linked), from away (the QR code, the code as text, its ask, adding), two
 # saves of one game, the loading picture while a newer save comes or the
 # Wi-Fi joins, the two messages; and MENU's row in each of its states
-for _k in ("page", "off", "devices", "what", "handheld-looking", "handheld-list", "handheld-code",
+for _k in ("page", "off", "page-starting", "page-failed", "page-scanning", "devices", "devices-up-to-date",
+           "what", "handheld-starting", "handheld-looking", "handheld-list", "handheld-code",
            "handheld-waiting", "handheld-paired", "handheld-no", "incoming", "incoming-waiting",
-           "computer-looking", "computer-list", "computer-on", "computer-linked", "away-qr", "away-text",
-           "away-asks", "conflict", "loading-getting", "loading-wifi", "needs-net", "turn-on"):
+           "computer-starting", "computer-looking", "computer-wifi-off", "computer-list", "computer-long",
+           "computer-on", "computer-connected", "computer-linked", "away-qr", "away-text", "away-asks",
+           "away-adding", "conflict", "loading-getting", "loading-wifi", "needs-net", "turn-on"):
     EXTRA.setdefault("sync-" + _k, ("demo", "PS1", ["--sync", _k]))
-for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", "needs-wifi"):
+for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", "needs-wifi", "starting", "failed"):
     EXTRA.setdefault("sync-row-" + _v, ("demo", "PS1", ["--sync", "value-" + _v, "--menu", "Sync"]))
 EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu", "Sync"]))
 # A second card (DESIGN.md "A second card", 2026-12-10): its question with

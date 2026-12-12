@@ -1,10 +1,23 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Sync's engine around a game (src/syncd.h), on this computer, with
- * tools/sync-fake.py standing in for Syncthing and scratch databases:
+/* Sync's engine (src/syncd.h), on this computer, with tools/sync-fake.py
+ * standing in for Syncthing and scratch databases. The stand-in answers a
+ * change of its config only once it is saved, half a second later, as a
+ * handheld's card is slow to take Syncthing's config.xml:
  *
- *   - Sync on: the card's saves in Saves/ copied into their system's folder,
- *     the ones in Saves/ left as they were;
- *   - Sync on and a network: the engine started, answering, running;
+ *   - no call the launcher makes, no pass of it, holds the launcher's
+ *     thread anywhere near that long: Sync turned on and off, a device
+ *     picked, accepted or taken out, a group turned off, every pass while
+ *     Syncthing starts and works;
+ *   - Sync on: Starting until Syncthing answers; the card's saves in Saves/
+ *     copied into their system's folder (a game in a folder of its Roms
+ *     folder's too), the ones in Saves/ left as they were; then the engine started, answering, running, and its folders
+ *     sent as one change of its config, however many there are;
+ *   - Add a Phone or Computer's list: the devices heard on the Wi-Fi and the
+ *     ones asking to connect, by name and the first seven of their ID, not
+ *     this one nor one Syncthing has; in the order first found as the list
+ *     changes; one picked added as the introducer and the folders shared
+ *     with it in one more change, its ask gone; taken out again;
+ *   - Sync Now: every folder scanned;
  *   - a game starts: its process stopped (SIGSTOP), no CPU at all while it
  *     is (Linux: its utime and stime unchanged over the stop), and still
  *     stopped at every pass of the game;
@@ -14,10 +27,16 @@
  *     charger; while Getting hot shows it waits; with no network it waits;
  *   - the folders are shared with no device the player did not confirm
  *     (the stand-in's other device is connected, and never in a folder);
- *   - Sync off: Syncthing told to stop, and gone.
+ *   - Sync off: Syncthing told to stop, and gone;
+ *   - a Syncthing that ends as it starts: Could Not Start, and not started
+ *     again pass after pass.
  *
- *   build-native/syncd-check */
+ *   build-native/syncd-check
+ *
+ * Built with -DSYNCD_CHECK_OLD against an older src/syncd.c, only what that
+ * one has is checked: the waits, and the folders sent. */
 #include "../src/db.h"
+#include "../src/i18n.h"
 #include "../src/spawn.h"
 #include "../src/syncd.h"
 #include "../src/wifi.h"
@@ -74,7 +93,22 @@ static int failures, checks;
 	} \
 } while (0)
 
-static char scratch[256], logpath[512];
+/* The stand-in's config change, and the most a launcher call may hold its
+ * thread: a few frames, far under one change */
+#define SAVE_MS   500
+#define BUDGET_MS 250
+
+static char scratch[256], logpath[512], worldpath[512];
+static unsigned worst_ms;
+static char worst_what[64];
+
+/* A launcher call, timed: the longest of them kept */
+#define TIMED(what, call) do { \
+	unsigned t0_ = plat_now_ms(), dt_; \
+	call; \
+	dt_ = plat_now_ms() - t0_; \
+	if (dt_ > worst_ms) { worst_ms = dt_; snprintf(worst_what, sizeof worst_what, "%s", what); } \
+} while (0)
 
 /* The process's state letter, R/S running, T stopped, ? gone */
 static char state_of(long pid)
@@ -108,16 +142,22 @@ static long ticks_of(long pid)
 	return ut + st;
 }
 
-static bool log_has(const char *needle)
+/* Lines of the stand-in's log that hold `needle` (and `also`, when given) */
+static int log_count(const char *needle, const char *also)
 {
 	FILE *f = fopen(logpath, "r");
-	char line[8192];
-	bool found = false;
+	static char line[1 << 16];
+	int n = 0;
 
-	if (!f) return false;
-	while (!found && fgets(line, sizeof line, f)) found = strstr(line, needle) != NULL;
+	if (!f) return 0;
+	while (fgets(line, sizeof line, f)) n += strstr(line, needle) && (!also || strstr(line, also));
 	fclose(f);
-	return found;
+	return n;
+}
+
+static bool log_has(const char *needle)
+{
+	return log_count(needle, NULL) > 0;
 }
 
 static int free_port(void)
@@ -140,14 +180,50 @@ static void pass(const syncd_facts *f, int ms)
 	unsigned t0 = plat_now_ms();
 
 	do {
-		syncd_tick(f, plat_now_ms());
+		TIMED("a pass", syncd_tick(f, plat_now_ms()));
 		usleep(20000);
 	} while ((int)(plat_now_ms() - t0) < ms);
 }
 
+static void world(const char *json)
+{
+	FILE *o = fopen(worldpath, "w");
+
+	if (o) {
+		fputs(json, o);
+		fclose(o);
+	}
+}
+
+#ifndef SYNCD_CHECK_OLD
+/* Passes until the job is done, 10 s at the most */
+static syncd_job_state job_wait(const syncd_facts *f, syncd_job j)
+{
+	int i;
+
+	for (i = 0; i < 200 && syncd_job_now(j) == SYNCD_JOB_RUNNING; i++) pass(f, 50);
+	return syncd_job_now(j);
+}
+
+/* Passes until the list has `n` rows, 6 s at the most */
+static int found_wait(const syncd_facts *f, syncd_found *out, int n)
+{
+	int i, got = 0;
+
+	for (i = 0; i < 120 && (got = syncd_found_list(out, SYNCD_FOUND)) != n; i++) pass(f, 50);
+	return got;
+}
+
+#define HEARD "VK3ZQ2M-TD5RWXA-H7QJ4LC-BN2PYEO-6MFUGKS-ZW3QD7R-XC4AHVN-TPL2WQY"
+#define PEND  "AIR6LPZ-7K4PTTV-UXQSMUU-CPQ5YWH-OEDFIIQ-JUG777G-2YQXXR5-YD6AWQR"
+#define NEW2  "Q4TGW7N-RJ2MPXE-5KZHCYA-DL3WQVS-N6BEUFR-7XTAJ2M-HQG5ZPC-WK3RENA"
+#define SELF  "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD"
+#define OTHER "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2"
+#endif
+
 int main(int argc, char **argv)
 {
-	char card[300], shared[300], user[300], dev[400], lib[400], port[16], fake[4096];
+	char card[300], shared[300], user[300], dev[400], lib[400], port[16], fake[4096], saveenv[16];
 	const char *systems[] = { "Game Boy Advance" }, *cores[] = { "mgba, gpsp" };
 	syncd_facts f = { .radio = true, .network = true, .battery = 80 };
 	long pid, t;
@@ -170,11 +246,16 @@ int main(int argc, char **argv)
 	snprintf(lib, sizeof lib, "%s/library.db", scratch);
 	if (!db_init(dev, lib, NULL)) { fprintf(stderr, "syncd-check: no databases\n"); return 2; }
 	snprintf(logpath, sizeof logpath, "%s/fake.log", scratch);
+	snprintf(worldpath, sizeof worldpath, "%s/world.json", scratch);
 	snprintf(port, sizeof port, "%d", free_port());
+	snprintf(saveenv, sizeof saveenv, "%d", SAVE_MS);
 	if (!realpath(argc > 1 ? argv[1] : "tools/sync-fake.py", fake)) return 2;
 	setenv("ZYPEROS_SYNCTHING", fake, 1);
 	setenv("ZYPEROS_SYNC_PORT", port, 1);
 	setenv("ZYPEROS_SYNC_FAKE_LOG", logpath, 1);
+	setenv("ZYPEROS_SYNC_FAKE_WORLD", worldpath, 1);
+	setenv("ZYPEROS_SYNC_FAKE_SAVE_MS", saveenv, 1);
+	world("{}");
 
 	syncd_init("Pixel 2 7F2A", false, systems, cores, 1);
 	CHECK(!syncd_on() && syncd_run() == SR_OFF, "off as a card ships: nothing runs");
@@ -196,24 +277,121 @@ int main(int argc, char **argv)
 		mkdir(p, 0755);
 		snprintf(p, sizeof p, "%s/Saves/Moss Knight.srm", card);
 		if ((o = fopen(p, "w"))) { fputs("the save", o); fclose(o); }
+		/* and a game kept in a folder of the Roms folder */
+		snprintf(p, sizeof p, "%s/Roms/Game Boy Advance/Hacks", card);
+		mkdir(p, 0755);
+		snprintf(p, sizeof p, "%s/Roms/Game Boy Advance/Hacks/Moss Knight DX.gba", card);
+		if ((o = fopen(p, "w"))) fclose(o);
+		snprintf(p, sizeof p, "%s/Saves/Moss Knight DX.srm", card);
+		if ((o = fopen(p, "w"))) { fputs("the hack's", o); fclose(o); }
 	}
-	syncd_set_on(true);
+	TIMED("Sync turned on", syncd_set_on(true));
+	pass(&f, 40);
+#ifndef SYNCD_CHECK_OLD
+	{
+		char v[96];
+
+		syncd_value(v, sizeof v);
+		CHECK(syncd_starting() && !strcmp(v, T(S_SYNC_STARTING)),
+		      "Sync on, Syncthing not answering yet: Starting, got \"%s\"", v);
+	}
+#endif
 	{
 		char p[700];
 		struct stat st;
 
 		snprintf(p, sizeof p, "%s/Saves/Game Boy Advance/Moss Knight.srm", card);
+		for (i = 0; i < 100 && stat(p, &st); i++) pass(&f, 50);
 		CHECK(!stat(p, &st) && st.st_size == 8, "Sync on: the save copied into its system's folder");
 		snprintf(p, sizeof p, "%s/Saves/Moss Knight.srm", card);
 		CHECK(!stat(p, &st) && st.st_size == 8, "and the one in Saves/ left as it was");
+#ifndef SYNCD_CHECK_OLD
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Advance/Moss Knight DX.srm", card);
+		CHECK(!stat(p, &st) && st.st_size == 10, "a game in a folder of its Roms folder: its save copied too");
+#endif
 	}
-	for (i = 0; i < 100 && !syncd_ready(); i++) pass(&f, 50);
+	for (i = 0; i < 200 && !syncd_ready(); i++) pass(&f, 50);
 	pid = syncd_engine_pid();
 	CHECK(syncd_ready() && pid > 0 && state_of(pid) != 'T', "on with a network: started and answering (pid %ld)", pid);
+	for (i = 0; i < 100 && !log_count("PUT /rest/config/folders", "zyperos-states"); i++) pass(&f, 50);
 	pass(&f, 1200);
-	CHECK(log_has("PATCH /rest/config/options") && log_has("PUT /rest/config/folders/zyperos-states"),
+	CHECK(log_has("PATCH /rest/config/options") && log_count("PUT /rest/config/folders", "zyperos-states"),
 	      "configured, and its folders sent");
+	CHECK(log_count("PUT /rest/config/folders", NULL) == 1,
+	      "every folder in one change of its config, not one change a folder: %d changes",
+	      log_count("PUT /rest/config/folders", NULL));
 	CHECK(!log_has("P56IOI7-MZJNU2Y"), "no folder shared with the device nobody confirmed");
+
+#ifndef SYNCD_CHECK_OLD
+	/* Add a Phone or Computer: one heard on the Wi-Fi, one asking by
+	 * name; not this one, nor the one Syncthing has */
+	{
+		syncd_found l[SYNCD_FOUND];
+		int n;
+
+		world("{\"discovery\": {\"" SELF "\": {\"addresses\": [\"tcp://192.168.1.9:22000\"]},"
+		      " \"" OTHER "\": {\"addresses\": [\"tcp://192.168.1.12:22000\"]},"
+		      " \"" HEARD "\": {\"addresses\": [\"tcp://[fe80::1]:22000\", \"tcp://192.168.1.40:22000\"]}},"
+		      " \"pending\": {\"" PEND "\": {\"name\": \"Den PC\", \"address\": \"192.168.1.23:22000\"}}}");
+		syncd_look(true);
+		n = found_wait(&f, l, 2);
+		CHECK(n == 2, "the list: the one heard and the one asking, got %d", n);
+		CHECK(n >= 1 && !strcmp(l[0].id, PEND) && !strcmp(l[0].name, "Den PC") && !strcmp(l[0].short_id, "AIR6LPZ") &&
+		      l[0].asks, "the one asking, by its name and the first seven of its ID");
+		CHECK(n >= 2 && !strcmp(l[1].id, HEARD) && !l[1].name[0] && !strcmp(l[1].addr, "192.168.1.40") &&
+		      !strcmp(l[1].short_id, "VK3ZQ2M") && !l[1].asks, "the one heard, by its IPv4 address and its ID");
+		/* A new one heard first in Syncthing's answer comes after them */
+		world("{\"discovery\": {\"" NEW2 "\": {\"addresses\": [\"tcp://192.168.1.77:22000\"]},"
+		      " \"" HEARD "\": {\"addresses\": [\"tcp://192.168.1.40:22000\"]}},"
+		      " \"pending\": {\"" PEND "\": {\"name\": \"Den PC\", \"address\": \"192.168.1.23:22000\"}}}");
+		n = found_wait(&f, l, 3);
+		CHECK(n == 3 && !strcmp(l[0].id, PEND) && !strcmp(l[1].id, HEARD) && !strcmp(l[2].id, NEW2),
+		      "the list changing: each one where it was, the new one after them");
+		world("{\"discovery\": {\"" NEW2 "\": {\"addresses\": [\"tcp://192.168.1.77:22000\"]}},"
+		      " \"pending\": {\"" PEND "\": {\"name\": \"Den PC\", \"address\": \"192.168.1.23:22000\"}}}");
+		n = found_wait(&f, l, 2);
+		CHECK(n == 2 && !strcmp(l[0].id, PEND) && !strcmp(l[1].id, NEW2), "one gone: off the list, the rest in order");
+
+		/* The one asking picked: added as the introducer, by its name, the
+		 * folders shared with it in one more change, its ask gone */
+		{
+			syncd_job j;
+
+			TIMED("a computer picked", j = syncd_hub_pick(&l[0]));
+			CHECK(job_wait(&f, j) == SYNCD_JOB_DONE, "picked: Syncthing has it");
+			CHECK(log_count("PUT /rest/config/devices/AIR6LPZ", "\"introducer\":true") &&
+			      log_count("PUT /rest/config/devices/AIR6LPZ", "\"name\":\"Den PC\""),
+			      "added as the handhelds' introducer, by its name");
+			CHECK(log_count("PUT /rest/config/folders", NULL) == 2 && log_count("PUT /rest/config/folders", PEND),
+			      "the folders shared with it in one change: %d changes", log_count("PUT /rest/config/folders", NULL));
+			n = found_wait(&f, l, 1);
+			CHECK(n == 1 && !strcmp(l[0].id, NEW2), "and off the list: Syncthing has it");
+			syncd_look(false);
+			/* Stop Syncing */
+			TIMED("a device taken out", j = syncd_device_remove(PEND));
+			CHECK(job_wait(&f, j) == SYNCD_JOB_DONE && log_has("DELETE /rest/config/devices/AIR6LPZ"),
+			      "Stop Syncing: out of Syncthing's devices");
+			CHECK(log_count("PUT /rest/config/folders", NULL) == 3, "and the folders no longer shared with it");
+		}
+	}
+	/* Sync Now */
+	{
+		syncd_job j;
+
+		TIMED("Sync Now", j = syncd_sync_now());
+		CHECK(job_wait(&f, j) == SYNCD_JOB_DONE && log_has("POST /rest/db/scan "), "Sync Now: every folder scanned");
+	}
+#else
+	TIMED("a computer accepted", syncd_away_accept("AIR6LPZ-7K4PTTV-UXQSMUU-CPQ5YWH-OEDFIIQ-JUG777G-2YQXXR5-YD6AWQR",
+	                                               "Den PC"));
+	pass(&f, 3000);
+	TIMED("a device taken out", syncd_device_remove("AIR6LPZ-7K4PTTV-UXQSMUU-CPQ5YWH-OEDFIIQ-JUG777G-2YQXXR5-YD6AWQR"));
+	pass(&f, 3000);
+#endif
+	TIMED("a group turned off", syncd_set_group(SG_STATES, false));
+	pass(&f, 1500);
+	TIMED("a group turned on", syncd_set_group(SG_STATES, true));
+	pass(&f, 1500);
 
 	/* A game */
 	syncd_game_begin();
@@ -222,8 +400,9 @@ int main(int argc, char **argv)
 	pass(&f, 1500);
 	CHECK(state_of(pid) == 'T', "and stopped at every pass of the game");
 	if (t >= 0) CHECK(ticks_of(pid) == t, "no CPU at all while stopped: %ld ticks, then %ld", t, ticks_of(pid));
-	syncd_game_end("Game Boy Advance");
+	TIMED("a game's end", syncd_game_end("Game Boy Advance"));
 	CHECK(state_of(pid) != 'T', "the game ends: it goes on");
+	for (i = 0; i < 60 && !log_has("POST /rest/db/scan?folder=zyperos-states"); i++) pass(&f, 50);
 	CHECK(log_has("POST /rest/db/scan?folder=zyperos-saves-game-boy-advance") &&
 	      log_has("POST /rest/db/scan?folder=zyperos-states"), "the game's folders scanned at once");
 
@@ -253,15 +432,42 @@ int main(int argc, char **argv)
 	CHECK(!syncd_engine_pid(), "ended by itself: not started again pass after pass");
 	syncd_game_begin();
 	syncd_game_end("Game Boy Advance");
-	for (i = 0; i < 100 && !syncd_ready(); i++) pass(&f, 50);
+	for (i = 0; i < 200 && !syncd_ready(); i++) pass(&f, 50);
 	pid = syncd_engine_pid();
 	CHECK(pid > 0 && state_of(pid) != 'T', "started again as the next game ended");
 
-	/* Off */
-	syncd_set_on(false);
+	/* Off: told to stop, waited for by Sync's thread */
+	TIMED("Sync turned off", syncd_set_on(false));
+	for (i = 0; i < 100 && syncd_engine_pid(); i++) pass(&f, 50);
 	CHECK(!syncd_engine_pid() && state_of(pid) == '?' && log_has("POST /rest/system/shutdown"),
 	      "Sync off: told to stop, and gone");
 	if (state_of(pid) != '?') kill((pid_t)pid, SIGKILL);
+
+#ifndef SYNCD_CHECK_OLD
+	/* A Syncthing that ends as it starts */
+	{
+		char v[96];
+		int started;
+
+		setenv("ZYPEROS_SYNC_FAKE_FAIL", "1", 1);
+		started = log_count("STARTED", NULL);
+		syncd_set_on(true);
+		for (i = 0; i < 100 && !syncd_failed(); i++) pass(&f, 50);
+		pass(&f, 1000);
+		syncd_value(v, sizeof v);
+		CHECK(syncd_failed() && !syncd_starting() && !strcmp(v, T(S_SYNC_START_FAILED)),
+		      "ended as it started: Could Not Start, got \"%s\"", v);
+		CHECK(log_count("STARTED", NULL) == started + 1, "and not started again pass after pass: %d starts",
+		      log_count("STARTED", NULL) - started);
+		syncd_set_on(false);
+		unsetenv("ZYPEROS_SYNC_FAKE_FAIL");
+	}
+#endif
+
+	CHECK(worst_ms < BUDGET_MS,
+	      "no call and no pass held the launcher's thread %d ms (Syncthing takes %d ms a change): %s held it %u ms",
+	      BUDGET_MS, SAVE_MS, worst_what, worst_ms);
+	printf("syncd-check: the longest call of the launcher's: %s, %u ms\n", worst_what, worst_ms);
 
 	{
 		char cmd[300];

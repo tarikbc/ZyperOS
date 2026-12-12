@@ -519,7 +519,7 @@ ja = ペアリングしませんでした。
 it = Non associata.
 
 [sync.looking_st]
-note = Add a Phone or Computer's large line while it listens for Syncthing on the Wi-Fi.
+note = The note under Add a Phone or Computer's list: it keeps looking for devices running Syncthing on the Wi-Fi, and lists them as it finds them. One line, short.
 en = Looking for Syncthing
 zh-Hans = 正在寻找 Syncthing
 es = Buscando Syncthing
@@ -528,61 +528,6 @@ fr = Recherche de Syncthing
 de = Suche nach Syncthing
 ja = Syncthing を探しています
 it = Cerco Syncthing
-
-[sync.looking_st_line]
-note = The line under it: what can run Syncthing.
-en = On this Wi-Fi: a computer, a phone, a Raspberry Pi or a NAS.
-zh-Hans = 在此 Wi-Fi 上：电脑、手机、Raspberry Pi 或 NAS。
-es = En este Wi-Fi: una computadora, un celular, una Raspberry Pi o un NAS.
-pt-BR = Neste Wi-Fi: um computador, um celular, um Raspberry Pi ou um NAS.
-fr = Sur ce Wi-Fi : un ordinateur, un téléphone, un Raspberry Pi ou un NAS.
-de = In diesem WLAN: ein Computer, ein Handy, ein Raspberry Pi oder ein NAS.
-ja = この Wi-Fi 上のパソコン、スマホ、Raspberry Pi、NAS。
-it = Su questo Wi-Fi: un computer, un telefono, un Raspberry Pi o un NAS.
-
-[sync.choose_device]
-note = Add a Phone or Computer's large line over the devices running Syncthing that it heard, as rows.
-en = Choose the device
-zh-Hans = 选择设备
-es = Elige el dispositivo
-pt-BR = Escolha o dispositivo
-fr = Choisissez l'appareil
-de = Wähle das Gerät
-ja = デバイスを選んでください
-it = Scegli il dispositivo
-
-[sync.choose_device_line]
-note = The line under the list: what to do when the device is not in it.
-en = Not there? Install Syncthing on it first.
-zh-Hans = 没有？先在上面安装 Syncthing。
-es = ¿No aparece? Instala Syncthing en él primero.
-pt-BR = Não aparece? Instale o Syncthing nele primeiro.
-fr = Absent ? Installez d'abord Syncthing dessus.
-de = Nicht dabei? Installiere zuerst Syncthing darauf.
-ja = 見つからない場合は、先に Syncthing をインストールしてください。
-it = Non c'è? Installa prima Syncthing.
-
-[sync.on_device_ask]
-note = The large line once a device was chosen: its Syncthing asks to add this handheld (%s, this handheld's name).
-en = Syncthing there asks to add %s.
-zh-Hans = 那里的 Syncthing 会询问是否添加 %s。
-es = Syncthing allí pide añadir %s.
-pt-BR = O Syncthing de lá pede para adicionar %s.
-fr = Syncthing y demande d'ajouter %s.
-de = Syncthing dort fragt nach %s.
-ja = Syncthing が %s の追加を確認します。
-it = Syncthing lì chiede di aggiungere %s.
-
-[sync.on_device_line]
-note = The line under it: what to click there, in Syncthing's own words (Add Device, Add).
-en = Choose Add Device, then Add for each ZyperOS folder.
-zh-Hans = 选择“添加设备”，然后对每个 ZyperOS 文件夹选择“添加”。
-es = Elige Añadir dispositivo y luego Añadir en cada carpeta de ZyperOS.
-pt-BR = Escolha Adicionar dispositivo e depois Adicionar em cada pasta do ZyperOS.
-fr = Choisissez Ajouter l'appareil, puis Ajouter pour chaque dossier ZyperOS.
-de = Wähle „Gerät hinzufügen“, dann „Hinzufügen“ für jeden ZyperOS-Ordner.
-ja = 「デバイスを追加」を選び、各 ZyperOS フォルダで「追加」を選んでください。
-it = Scegli Aggiungi dispositivo, poi Aggiungi per ogni cartella ZyperOS.
 
 [sync.linked]
 note = The large line once the phone or computer added this handheld: %s is its name.
@@ -770,3 +715,169 @@ fr = Accepter
 de = Annehmen
 ja = 承認
 it = Accetta
+
+[sync.starting]
+note = Sync's row value, and its Status, while Syncthing starts after Sync was turned on, before it answers (it can take some seconds). Ends in an ellipsis, as every "-ing" value.
+en = Starting...
+zh-Hans = 正在启动…
+es = Iniciando...
+pt-BR = Iniciando...
+fr = Démarrage…
+de = Wird gestartet …
+ja = 起動中…
+it = Avvio...
+
+[sync.start_failed]
+note = Sync's row value, and its Status, when Syncthing stopped or refused before it answered. Plain, short.
+en = Could not start
+zh-Hans = 无法启动
+es = No pudo iniciar
+pt-BR = Não iniciou
+fr = Démarrage impossible
+de = Start fehlgeschlagen
+ja = 起動できません
+it = Avvio non riuscito
+
+[sync.did_not_answer]
+note = A one-line message when Syncthing did not take a change the player asked for (a device added or taken out).
+en = Syncthing did not answer. Try again.
+zh-Hans = Syncthing 没有响应。请再试一次。
+es = Syncthing no respondió. Inténtalo de nuevo.
+pt-BR = O Syncthing não respondeu. Tente de novo.
+fr = Syncthing n'a pas répondu. Réessayez.
+de = Syncthing hat nicht geantwortet. Versuch es noch einmal.
+ja = Syncthing が応答しません。もう一度お試しください。
+it = Syncthing non ha risposto. Riprova.
+
+[sync.removing]
+note = A device's row value on the Devices page while it is taken out, after Stop Syncing. Ends in an ellipsis.
+en = Removing...
+zh-Hans = 正在移除…
+es = Quitando...
+pt-BR = Removendo...
+fr = Retrait…
+de = Wird entfernt …
+ja = 削除中…
+it = Rimozione...
+
+[sync.sync_now]
+note = A row on Sync's page: look at every synced folder now and send or get what changed, at once. A button's name, short.
+en = Sync Now
+zh-Hans = 立即同步
+es = Sincronizar ahora
+pt-BR = Sincronizar agora
+fr = Synchroniser
+de = Jetzt abgleichen
+ja = 今すぐ同期
+it = Sincronizza ora
+
+[sync.scanning]
+note = The value of Sync Now and of a device's row while Syncthing looks at the folders for changes. Ends in an ellipsis. Short.
+en = Scanning...
+zh-Hans = 正在扫描…
+es = Revisando...
+pt-BR = Verificando...
+fr = Analyse…
+de = Wird geprüft …
+ja = スキャン中…
+it = Scansione...
+
+[sync.up_to_date]
+note = A device's row value on the Devices page: connected, and it has everything this handheld has and the other way round. Short.
+en = Up to date
+zh-Hans = 已是最新
+es = Al día
+pt-BR = Em dia
+fr = À jour
+de = Aktuell
+ja = 最新
+it = Aggiornato
+
+[sync.to_send]
+note = A device's row value on the Devices page: connected, and %d files still go from this handheld to it. Short.
+en.one = %d file to send
+en.other = %d files to send
+zh-Hans = 还有 %d 个文件要发送
+es.one = %d archivo por enviar
+es.other = %d archivos por enviar
+pt-BR.one = %d arquivo a enviar
+pt-BR.other = %d arquivos a enviar
+fr.one = %d fichier à envoyer
+fr.other = %d fichiers à envoyer
+de.one = %d Datei zu senden
+de.other = %d Dateien zu senden
+ja = 送信待ち %d 件
+it.one = %d file da inviare
+it.other = %d file da inviare
+
+[sync.to_get]
+note = A device's row value on the Devices page: connected, and %d files still come to this handheld. Short.
+en.one = %d file to get
+en.other = %d files to get
+zh-Hans = 还有 %d 个文件要接收
+es.one = %d archivo por recibir
+es.other = %d archivos por recibir
+pt-BR.one = %d arquivo a receber
+pt-BR.other = %d arquivos a receber
+fr.one = %d fichier à recevoir
+fr.other = %d fichiers à recevoir
+de.one = %d Datei zu empfangen
+de.other = %d Dateien zu empfangen
+ja = 受信待ち %d 件
+it.one = %d file da ricevere
+it.other = %d file da ricevere
+
+[sync.server_add]
+note = The large line after the player picked a computer or a phone on Add a Phone or Computer: accept this handheld on that device's Syncthing page. %s is this handheld's name ("Pixel 2 A3F6"), which that page shows.
+en = Accept %s there
+zh-Hans = 在那里接受 %s
+es = Acepta %s allí
+pt-BR = Aceite %s lá
+fr = Acceptez %s là-bas
+de = Nimm %s dort an
+ja = そちらで %s を承認してください
+it = Accetta %s lì
+
+[sync.server_id]
+note = The line under it: the first seven letters of this handheld's Syncthing ID, which that page shows beside its name. %s is them ("MFZWI3D").
+en = Its ID starts with %s.
+zh-Hans = 它的 ID 以 %s 开头。
+es = Su ID empieza por %s.
+pt-BR = O ID dele começa com %s.
+fr = Son ID commence par %s.
+de = Seine ID beginnt mit %s.
+ja = ID は %s で始まります。
+it = Il suo ID inizia con %s.
+
+[sync.server_auto]
+note = The line under it: in Syncthing's own words (its English names Add Device, Edit, Sharing, Auto Accept, Save; use the names Syncthing shows in your language where it has them), the one step that takes every folder of this handheld at once, now and later.
+en = Add Device or Edit, then Sharing: tick Auto Accept, and Save.
+zh-Hans = 点“添加设备”或“编辑”，然后在“共享”中勾选“自动接受”，再点“保存”。
+es = Añadir dispositivo o Editar, luego Compartir: marca Aceptar automáticamente y Guardar.
+pt-BR = Adicionar dispositivo ou Editar, depois Compartilhamento: marque Aceitar automaticamente e Salvar.
+fr = Ajouter un appareil ou Modifier, puis Partage : cochez Accepter automatiquement, et Enregistrer.
+de = Gerät hinzufügen oder Bearbeiten, dann Teilen: Automatisch annehmen ankreuzen und Speichern.
+ja = 「デバイスを追加」か「編集」、次に「共有」で「自動承認」をオンにして「保存」。
+it = Aggiungi dispositivo o Modifica, poi Condivisione: spunta Accetta automaticamente e Salva.
+
+[sync.server_connected]
+note = The large line once that computer or phone connected to this handheld, until it takes the folders: %s is its name.
+en = Connected to %s
+zh-Hans = 已连接到 %s
+es = Conectada a %s
+pt-BR = Conectado a %s
+fr = Connectée à %s
+de = Verbunden mit %s
+ja = %s に接続しました
+it = Connessa a %s
+
+[sync.linking]
+note = The large line while a computer or a phone accepted on Pair From Away is added and the folders are shared with it: %s is its name. Dots go round under it.
+en = Adding %s
+zh-Hans = 正在添加 %s
+es = Añadiendo %s
+pt-BR = Adicionando %s
+fr = Ajout de %s
+de = %s wird hinzugefügt
+ja = %s を追加しています
+it = Aggiungo %s

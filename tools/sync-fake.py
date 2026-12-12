@@ -7,28 +7,55 @@ each, to $ZYPEROS_SYNC_FAKE_LOG, so the check can say what the launcher
 asked. It knows one other device, which it says is connected and which
 nobody confirmed (the check holds the folders away from it).
 
+As Syncthing does, a change of its config is answered only once the config
+is saved: ZYPEROS_SYNC_FAKE_SAVE_MS long (Syncthing writes config.xml to
+the card and syncs it at every change; tens to hundreds of ms on a
+handheld's card). What it hears on the Wi-Fi and the devices asking to
+connect come from the JSON file $ZYPEROS_SYNC_FAKE_WORLD, read at each
+request ({"discovery": {...}, "pending": {...}}, as Syncthing's
+/rest/system/discovery and /rest/cluster/pending/devices answer). With
+ZYPEROS_SYNC_FAKE_FAIL=1 it ends at once, as a Syncthing that cannot start.
+
 Standard library only.
 """
 import json
 import os
 import sys
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 KEY = os.environ.get("STGUIAPIKEY", "")
 ADDR = urllib.parse.urlparse(os.environ.get("STGUIADDRESS", "http://127.0.0.1:8384"))
 LOG = os.environ.get("ZYPEROS_SYNC_FAKE_LOG", "/dev/null")
+WORLD = os.environ.get("ZYPEROS_SYNC_FAKE_WORLD", "")
+SAVE_S = int(os.environ.get("ZYPEROS_SYNC_FAKE_SAVE_MS", "0") or 0) / 1000.0
 SELF = "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD"
 OTHER = "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2"
 
 devices = {SELF: {"deviceID": SELF, "name": ""},
            OTHER: {"deviceID": OTHER, "name": "Not Confirmed"}}
 folders = {}
+gone_pending = set()
 
 
 def note(line):
     with open(LOG, "a") as f:
         f.write(line + "\n")
+
+
+def world(part):
+    try:
+        with open(WORLD) as f:
+            return json.load(f).get(part, {})
+    except (OSError, ValueError):
+        return {}
+
+
+def saved():
+    """A config change: answered once it is on the card"""
+    if SAVE_S:
+        time.sleep(SAVE_S)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -59,17 +86,29 @@ class Handler(BaseHTTPRequestHandler):
             did = urllib.parse.unquote(p.rsplit("/", 1)[1])
             if method in ("PUT", "PATCH"):
                 devices.setdefault(did, {"deviceID": did}).update(json.loads(body or "{}"))
+                gone_pending.add(did)
             elif method == "DELETE":
                 devices.pop(did, None)
+            saved()
+            return self.answer(200)
+        if p == "/rest/config/options":
+            saved()
             return self.answer(200)
         if p == "/rest/config/folders" and method == "GET":
             return self.answer(200, list(folders.values()))
+        if p == "/rest/config/folders" and method == "PUT":
+            folders.clear()
+            for f in json.loads(body):
+                folders[f["id"]] = f
+            saved()
+            return self.answer(200)
         if p.startswith("/rest/config/folders/"):
             fid = urllib.parse.unquote(p.rsplit("/", 1)[1])
             if method == "PUT":
                 folders[fid] = json.loads(body)
             elif method == "DELETE":
                 folders.pop(fid, None)
+            saved()
             return self.answer(200)
         if p == "/rest/system/connections":
             return self.answer(200, {"connections": {OTHER: {"connected": True}}})
@@ -77,8 +116,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, {})
         if p == "/rest/events":
             return self.answer(200, [])
+        if p == "/rest/system/discovery":
+            return self.answer(200, world("discovery"))
+        if p == "/rest/cluster/pending/devices":
+            if method == "DELETE":
+                gone_pending.update(q.get("device", []))
+                return self.answer(200)
+            return self.answer(200, {k: v for k, v in world("pending").items()
+                                     if k not in gone_pending and k not in devices})
         if p.startswith("/rest/cluster/pending/"):
             return self.answer(200, {})
+        if p == "/rest/db/completion":
+            return self.answer(200, {"completion": 100, "needItems": 0, "needDeletes": 0,
+                                     "needBytes": 0, "globalBytes": 0, "remoteState": "valid"})
         if p == "/rest/system/shutdown":
             self.answer(200)
             os._exit(0)
@@ -92,4 +142,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 note("STARTED " + " ".join(sys.argv[1:2]))
+if os.environ.get("ZYPEROS_SYNC_FAKE_FAIL") == "1":
+    sys.exit(1)
 HTTPServer((ADDR.hostname, ADDR.port), Handler).serve_forever()
