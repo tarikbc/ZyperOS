@@ -45,6 +45,13 @@ def panel_of(dev):
     return "%dx%d" % ((h, w) if turn % 180 else (w, h))
 
 
+# Handhelds an image carries that config/handhelds does not list yet, with
+# their panels: the R46H (board HL-R46H-V20 2025-09-09), the R36S's board with a
+# 1024x768 panel, until its profile (src/device/r46h_profile.c) joins the list
+# and panel_of() reads it from there; the entry goes then
+PLANNED = {"r36s": {"r46h": "1024x768"}}
+
+
 def board_config(image):
     """BR2_PACKAGE_SPLASH_* of the image's board fragment, or None"""
     path = os.path.join(PLASTRON, "board", image, "%s.config" % image)
@@ -108,6 +115,9 @@ def main():
                 p = panel_of(dev)
                 if p and p != own and p not in need:
                     need.append(p)
+        for dev, p in PLANNED.get(image, {}).items():
+            if p != own and p not in need and dev not in dict(rows()):
+                need.append(p)
         cfg = board_config(image)
         if cfg is None:
             if need:

@@ -5,6 +5,7 @@ Run from the repo root:  python3 tools/genboot.py   (or make boot)
                          python3 tools/genboot.py --light   Beard's frames only
                          python3 tools/genboot.py --smartpro   the Smart Pro's
                          python3 tools/genboot.py --r36splus   the R36S Plus's, both themes
+                         python3 tools/genboot.py --r46h   the R46H's, both themes
 
 Output: its PNG frames in build/boot-frames (1024x768, 60 fps) with
 build/boot-frames/loop.txt, and res/boot/zyperos-fly.mp4, the intro and the
@@ -46,7 +47,9 @@ and the R36S take as 5 (make-splash-frames.py scales them by area, 5 of 8);
 the Smart Pro's are drawn at its own 960x720, on cells of 7 (--smartpro); the
 R36S Plus's at 720x540, the 4:3 block of its 720x720 panel at the launcher's
 0.703 px a unit, on cells of 5 (--r36splus, both themes: its splash draws
-through DRM as the R36S's does, Beard's frames too).
+through DRM as the R36S's does, Beard's frames too); the R46H's at 1024x768
+on cells of 8, as the Brick's (--r46h, both themes: its 4:3 panel is the
+launcher's canvas 1:1, as its splash draws through DRM).
 """
 
 import math
@@ -82,7 +85,9 @@ THEMES = {
 # has it; the R36S Plus's at 720x540 (its splash pads it to 720x720, the 4:3
 # block in the middle of its 1:1 canvas, as the launcher lays a one-piece
 # screen out), on whole cells of 5 as the Smart Pro's take 7 of 7.5.
-SIZES = {"": (1.0, 8), "smartpro": (960 / 1024.0, 7), "r36splus": (720 / 1024.0, 5)}
+# And the R46H's at 1024x768, the 4:3 panel the launcher draws 1:1: the
+# drawing's own, on its cells of 8.
+SIZES = {"": (1.0, 8), "smartpro": (960 / 1024.0, 7), "r36splus": (720 / 1024.0, 5), "r46h": (1.0, 8)}
 # focus-small in Beard, in the launcher's units (1 px here): 8 down, 20 blur
 # (src/blur.h's box, as a Gaussian of the same spread), ink at 18%
 SHADOW_Y, SHADOW_A = 8.0, 0.18
@@ -314,6 +319,10 @@ def main():
     if "--r36splus" in sys.argv[1:]:
         frames_only("dark", "r36splus")
         frames_only("light", "r36splus")
+        return
+    if "--r46h" in sys.argv[1:]:
+        frames_only("dark", "r46h")
+        frames_only("light", "r46h")
         return
     if len(sys.argv) == 3 and sys.argv[1] == "--frame-light":
         render(loop(0), "light").save(sys.argv[2])

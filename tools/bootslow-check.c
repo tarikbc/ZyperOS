@@ -123,6 +123,11 @@ static const handheld HANDHELDS[] = {
 	{ "r36splus-dark", "r36splus", PKG "r36s/720x720/frames.bin", "720x720", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	{ "r36splus-light", "r36splus", PKG "r36s/720x720/frames-light.bin", "720x720", 0, 1, 0xffe6e4da, 0xff3d403e,
 	  0xff5a5d5a },
+	/* The R46H's, on the same card in its 1024x768 folder with its own
+	 * lines: the canvas 1:1 and the 4:3 block the whole panel (slow_y 0) */
+	{ "r46h-dark", "r46h", PKG "r36s/1024x768/frames.bin", "1024x768", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
+	{ "r46h-light", "r46h", PKG "r36s/1024x768/frames-light.bin", "1024x768", 0, 1, 0xffe6e4da, 0xff3d403e,
+	  0xff5a5d5a },
 	/* The TrimUI Brick Pro's, on the Brick's card: its panel is the Brick's
 	 * 1024x768, so the Brick's frames and lines, in both themes */
 	{ "brickpro", "brickpro", PKG "frames-brick.bin", "brick", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },

@@ -57,8 +57,9 @@ config BR2_PACKAGE_SPLASH_PANELS
 	  Through DRM, the sizes of the other panels the image runs, a
 	  space between, each a folder in the panel's pictures' folder
 	  with its frames and first-start pictures: "720x720" on the
-	  R36S, whose card runs the R36S Plus. splash.c takes the folder
-	  of the mode the panel came up in (src/paneldir.h).
+	  R36S, whose card runs the R36S Plus, and "1024x768" for the R46H.
+	  splash.c takes the folder of the mode the panel came up in
+	  (src/paneldir.h).
 
 config BR2_PACKAGE_SPLASH_SLOW
 	string "a slow start's lines"

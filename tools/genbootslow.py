@@ -36,6 +36,8 @@ scale, in plastron/buildroot/package/splash/slow/:
     720x720/CODE.bin   the R36S Plus, whose 720x720 panel the R36S's card runs:
                        its 1024-unit canvas on 720 pixels (0.703 a unit), the
                        splash's folder for that mode (package/splash/src/paneldir.h)
+    1024x768/CODE.bin  the R46H, whose 1024x768 panel the R36S's card runs: the
+                       1024-unit canvas 1:1, as the Brick's, in that folder too
 
 Format, little-endian ("TSPN"), read by the splash's slowline.h:
     "TSPN", u16 version (1), u16 scale in thousandths, u16 lines, u16 0
@@ -77,7 +79,7 @@ OUT = os.path.join(ROOT, "plastron", "buildroot", "package", "splash", "slow")
 LABEL, META = 55, 37             # DESIGN.md 4's label and meta, in units
 LINE_MAX = 1024 - 2 * 64         # 64 in from each edge, as the first start's line
 # The handhelds' scales: panel pixels a unit
-SCALES = {"px2": 0.625, "brick": 1.0, "smartpro": 720 / 768, "720x720": 720 / 1024}
+SCALES = {"px2": 0.625, "brick": 1.0, "smartpro": 720 / 768, "720x720": 720 / 1024, "1024x768": 1.0}
 # The steps, in the order a start goes through them, with their codes
 STAGES = (("C1", "boot.stage_mount"), ("C2", "boot.stage_format"), ("C3", "boot.stage_check"),
           ("U1", "boot.stage_switch"), ("L1", "boot.stage_launch"))
@@ -291,7 +293,7 @@ def check():
     if max(w.values()) > LINE_MAX:
         print("check-genbootslow: %s's widest line is %d units, past %d" % (max(w, key=w.get), max(w.values()), LINE_MAX))
         return 1
-    print("check-genbootslow: the slow start's lines in %d languages for the Pixel 2, the Brick, the Smart Pro and the R36S Plus, and the"
+    print("check-genbootslow: the slow start's lines in %d languages for the Pixel 2, the Brick, the Smart Pro, the R36S Plus and the R46H, and the"
           " tester's letters, there and as wide as this draws them; the widest %d of %d units (%s)"
           % (len(w), max(w.values()), LINE_MAX, max(w, key=w.get)))
     return 0
@@ -310,7 +312,7 @@ def main():
             print("check-genbootslow-drift: not what tools/genbootslow.py draws: %s (run it)" % ", ".join(bad))
             return 1
         w = widest()
-        print("check-genbootslow-drift: the slow start's lines in %d languages for the Pixel 2, the Brick, the Smart Pro and the R36S Plus, and the"
+        print("check-genbootslow-drift: the slow start's lines in %d languages for the Pixel 2, the Brick, the Smart Pro, the R36S Plus and the R46H, and the"
               " tester's letters, as drawn; the widest %d of %d units (%s)" % (len(w), max(w.values()), LINE_MAX, max(w, key=w.get)))
         return 0
     write(OUT)
