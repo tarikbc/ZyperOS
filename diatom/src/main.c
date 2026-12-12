@@ -1359,7 +1359,10 @@ static bool g_pause_requested;
  * launcher is blocked on a socket. The launcher drives.
  *
  * A held button counts. Reading a map with a direction pressed is somebody
- * being there.
+ * being there. So does a stick off its dead middle (the launcher's own,
+ * diatom_port_input_sticks_pushed), whatever the core does with it: a game
+ * of two analog sticks is played with no button down at all, and the d-pad
+ * only sees the left one where it is the d-pad.
  *
  * IDLE and nothing else. There is no ACTIVE, because nothing would consume
  * one: the launcher acts on IDLE at once rather than warning first, since
@@ -3849,7 +3852,8 @@ static int run_session_inner(const diatom_session *sn)
 		}
 		/* Player 2's presses keep the game awake too: in a game played in
 		 * turns, player 1 touches nothing for all of player 2's */
-		idle_note_input(buttons != 0 || diatom_env_p2_pad() != 0);
+		idle_note_input(buttons != 0 || diatom_env_p2_pad() != 0 ||
+		                diatom_port_input_sticks_pushed());
 
 		/* Latched at whichever entry point began these frames - game start or
 		 * menu resume - and narrowed here: a button the player has genuinely

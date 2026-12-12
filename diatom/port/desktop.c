@@ -777,15 +777,18 @@ static const struct { SDL_Scancode key; int btn; } keymap[] = {
  * range, + right and down (`600:lx=30000` pushes it right; a step without
  * them lets it back to the middle): a script with them is a handheld with a
  * left stick (diatom_port_input_axes, diatom_port_input_lstick), one without
- * none, as the keyboard is.
+ * none, as the keyboard is. `rx=` and `ry=` are the right stick's the same
+ * way (diatom_port_input_axes, and with the left one's the sticks pushed,
+ * diatom_port_input_sticks_pushed); a script's sticks have no dead middle
+ * of their own, so a 0 is a stick at rest and anything else a push.
  *
  * A poll is a frame: the core polls once in each. OR'd with the keyboard,
  * so a script and a person can share a window. Read once, at the first poll. */
-static struct { long at; uint32_t held, tap; int16_t lx, ly; } g_script[64];
+static struct { long at; uint32_t held, tap; int16_t lx, ly, rx, ry; } g_script[64];
 static int  g_script_n = -1;
 static long g_polls;
 static bool g_script_stick;          /* the script moves a left stick */
-static int16_t g_lx, g_ly;           /* where it has it at this poll */
+static int16_t g_lx, g_ly, g_rx, g_ry; /* where it has them at this poll */
 
 static void script_load(void)
 {
@@ -803,7 +806,7 @@ static void script_load(void)
 	     step = strtok_r(NULL, ";", &save)) {
 		char *colon = strchr(step, ':'), *b, *bs = NULL;
 		uint32_t held = 0, tap = 0;
-		long lx = 0, ly = 0;
+		long lx = 0, ly = 0, rx = 0, ry = 0;
 		int k;
 
 		if (!colon) continue;
@@ -811,8 +814,10 @@ static void script_load(void)
 		for (b = strtok_r(colon + 1, "+", &bs); b; b = strtok_r(NULL, "+", &bs)) {
 			const bool t = *b == '~';
 
-			if (!strncmp(b, "lx=", 3) || !strncmp(b, "ly=", 3)) {
-				*(b[1] == 'x' ? &lx : &ly) = strtol(b + 3, NULL, 10);
+			if (!strncmp(b, "lx=", 3) || !strncmp(b, "ly=", 3) ||
+			    !strncmp(b, "rx=", 3) || !strncmp(b, "ry=", 3)) {
+				*(b[0] == 'l' ? (b[1] == 'x' ? &lx : &ly) : (b[1] == 'x' ? &rx : &ry)) =
+				    strtol(b + 3, NULL, 10);
 				g_script_stick = true;
 				continue;
 			}
@@ -824,6 +829,8 @@ static void script_load(void)
 		g_script[g_script_n].tap = tap;
 		g_script[g_script_n].lx = (int16_t)(lx > 0x7fff ? 0x7fff : lx < -0x7fff ? -0x7fff : lx);
 		g_script[g_script_n].ly = (int16_t)(ly > 0x7fff ? 0x7fff : ly < -0x7fff ? -0x7fff : ly);
+		g_script[g_script_n].rx = (int16_t)(rx > 0x7fff ? 0x7fff : rx < -0x7fff ? -0x7fff : rx);
+		g_script[g_script_n].ry = (int16_t)(ry > 0x7fff ? 0x7fff : ry < -0x7fff ? -0x7fff : ry);
 		g_script_n++;
 	}
 	fprintf(stderr, "desktop: input script of %d step(s)\n", g_script_n);
@@ -838,12 +845,14 @@ static uint32_t script_held(uint32_t *tap)
 	if (g_script_n < 0) script_load();
 	g_polls++;
 	*tap = 0;
-	g_lx = g_ly = 0;
+	g_lx = g_ly = g_rx = g_ry = 0;
 	for (i = 0; i < g_script_n && g_script[i].at <= g_polls; i++) {
 		held = g_script[i].held;
 		*tap = g_script[i].at == g_polls ? g_script[i].tap : 0;
 		g_lx = g_script[i].lx;
 		g_ly = g_script[i].ly;
+		g_rx = g_script[i].rx;
+		g_ry = g_script[i].ry;
 	}
 	return held;
 }
@@ -885,14 +894,15 @@ void diatom_port_input_menu(uint32_t also, bool held)
 	(void)held;
 }
 
-/* No sticks: the keyboard is a d-pad. A script's left stick where it moves
- * one (DIATOM_INPUT_SCRIPT's lx= and ly=), the right one in the middle. */
+/* No sticks: the keyboard is a d-pad. A script's sticks where it moves one
+ * (DIATOM_INPUT_SCRIPT's lx=, ly=, rx= and ry=), at the middle until it does. */
 bool diatom_port_input_axes(int16_t axes[4])
 {
 	if (!g_script_stick) return false;
 	axes[0] = g_lx;
 	axes[1] = g_ly;
-	axes[2] = axes[3] = 0;
+	axes[2] = g_rx;
+	axes[3] = g_ry;
 	return true;
 }
 
@@ -903,6 +913,12 @@ bool diatom_port_input_lstick(int16_t *x, int16_t *y)
 	*x = g_lx;
 	*y = g_ly;
 	return true;
+}
+
+/* A script's stick off the middle, either one */
+bool diatom_port_input_sticks_pushed(void)
+{
+	return g_script_stick && (g_lx || g_ly || g_rx || g_ry);
 }
 
 /* The pretend motor writes down what a motor of the Pixel 2's kind would

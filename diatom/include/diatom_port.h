@@ -415,6 +415,18 @@ bool diatom_port_input_axes(int16_t axes[4]);
  * written, on a handheld with no left stick. */
 bool diatom_port_input_lstick(int16_t *x, int16_t *y);
 
+/* Whether a hand is on a stick: either of the handheld's two, either axis,
+ * off its dead middle, whatever the core or the d-pad does with it (the
+ * analog games read both sticks, the d-pad takes the left one, a core may
+ * read neither). The dead middle is the launcher's own for this handheld
+ * (its src/inengine.c, ie_sticks_pushed: its table's or the kernel's flat,
+ * whichever is wider, from the middle of the axis's range), so a stick at
+ * rest inside it is nobody; where the handheld's reader already took the
+ * middle out (the Smart Pro, the Brick Pro) any push the reader reports is
+ * one. For Auto Off, with the buttons (SETIDLE). Read at the last poll.
+ * False on a handheld with no sticks. */
+bool diatom_port_input_sticks_pushed(void);
+
 /* The buttons that went down during the last poll, whether they are held now
  * or were let go again before it ended: a tap that went down and up between
  * two polls is here and not in diatom_port_input_state. A slow game polls

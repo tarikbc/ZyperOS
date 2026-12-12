@@ -167,6 +167,7 @@ static int                 g_gamma_lift;
 #define PORT_NAME RK_PORT
 
 #include "gles_state.h"
+#include "stickaxis.h"
 
 /* ---------- the overlay and the level bar ----------------------------------- */
 
@@ -1350,18 +1351,18 @@ static void sticks_read(void)
 }
 
 /* One axis in libretro's range: its middle 0, `dead` of it each side 0 too,
- * the rest stretched to the ends */
+ * the rest stretched to the ends (port/stickaxis.h) */
 static int16_t stick_axis_dead(int i, int dead)
 {
-	const long mid = ((long)g_stick[i].min + g_stick[i].max) / 2;
-	const long half = ((long)g_stick[i].max - g_stick[i].min) / 2;
-	long v = (long)g_stick[i].value - mid, room = half - dead;
+	return stick_axis_of(g_stick[i].value, g_stick[i].min, g_stick[i].max, dead);
+}
 
-	if (v > -dead && v < dead) return 0;
-	if (room <= 0) return 0;
-	v = v > 0 ? v - dead : v + dead;
-	v = v * 0x7fff / room;
-	return (int16_t)(v > 0x7fff ? 0x7fff : v < -0x7fff ? -0x7fff : v);
+/* The dead middle of axis i as the launcher takes it (its src/inengine.c,
+ * dead_of): its table's (RK_STICK_DEAD, where the handheld's port gives it)
+ * or the kernel's flat, whichever is wider */
+static int stick_dead_of(int i)
+{
+	return g_stick[i].flat > RK_STICK_DEAD ? g_stick[i].flat : RK_STICK_DEAD;
 }
 
 /* The core's: the axis's own flat out */
@@ -1380,20 +1381,27 @@ bool diatom_port_input_axes(int16_t axes[4])
 	return true;
 }
 
-/* The stick as the d-pad's: the launcher's dead middle out (RK_STICK_DEAD,
- * its table's, where the handheld's port gives it), or the flat where that
- * is wider, as the launcher takes it (its src/inengine.c) */
+/* The stick as the d-pad's: the launcher's dead middle out (stick_dead_of) */
 bool diatom_port_input_lstick(int16_t *x, int16_t *y)
 {
-	int dx, dy;
+	if (g_sticks < 0) sticks_read();
+	if (g_sticks <= 0) return false;
+	*x = stick_axis_dead(0, stick_dead_of(0));
+	*y = stick_axis_dead(1, stick_dead_of(1));
+	return true;
+}
+
+/* Whether a hand is on a stick: either one, either axis, off the launcher's
+ * dead middle (stick_dead_of), whatever the core or the d-pad does with it */
+bool diatom_port_input_sticks_pushed(void)
+{
+	int i;
 
 	if (g_sticks < 0) sticks_read();
 	if (g_sticks <= 0) return false;
-	dx = g_stick[0].flat > RK_STICK_DEAD ? g_stick[0].flat : RK_STICK_DEAD;
-	dy = g_stick[1].flat > RK_STICK_DEAD ? g_stick[1].flat : RK_STICK_DEAD;
-	*x = stick_axis_dead(0, dx);
-	*y = stick_axis_dead(1, dy);
-	return true;
+	for (i = 0; i < 4; i++)
+		if (stick_axis_dead(i, stick_dead_of(i))) return true;
+	return false;
 }
 
 /* The pad's keys as they are right now, for a start or after the kernel
