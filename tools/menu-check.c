@@ -291,7 +291,7 @@ static void zyperos_menu_offline(void)
 
 /* The row names the choice, not what a speaker makes of it: mono left stays
  * mono left with the cable out, where the speaker plays it as mono. */
-/* Sync (DESIGN.md 11.81): in Connections under Wi-Fi File Transfer, its
+/* Sync (DESIGN.md 11.82): in Connections under Wi-Fi File Transfer, its
  * value the state (Off on a card that never turned it on); with no radio
  * and no other network it stays and says Needs Wi-Fi, dead (A says what it
  * needs); and no row where the image has no Syncthing */

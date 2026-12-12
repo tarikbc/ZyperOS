@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_SYNCPAIR_H
 #define ZYPEROS_SYNCPAIR_H
 
-/* Sync's pairing of two handhelds (DESIGN.md 11.81, my pick: Compare a
+/* Sync's pairing of two handhelds (DESIGN.md 11.82, my pick: Compare a
  * Code). Each handheld is a Syncthing device, known to the
  * other by its device ID: 56 letters and digits of base32, the SHA-256 of
  * its certificate with four check characters, written in eight groups of

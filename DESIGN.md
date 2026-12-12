@@ -11750,7 +11750,92 @@ nothing cut, the readout beside the rows on a wide screen alone, and
 About's row there only with Developer Mode on), `check-menus` (the row last
 in About, only with Developer Mode on), `check-kitwalk` (the lights' walk).
 
-### 11.81 Sync
+### 11.81 Swap in memory
+
+*(2026-12-12: big ports ran out of memory on the 1 GB handhelds, and ports
+that set up a zram swap of their own found no zram in the kernel. My pick
+the same day: a compressed swap in memory, on by default, on every
+handheld.)*
+
+**What.** At every start, zram's `/dev/zram0` is the swap: compressed in
+memory with LZ4, half the RAM, priority 100. Plastron's `/etc/init.d/zram`
+(its `package/zyperos/zyperos-zram`) sets it up, from the inittab, right
+after ZyperOS's start. The kernels have it built in: zram with zsmalloc and
+LZ4 on the RK3326 handhelds' Linux 7.1 (`board/px2/linux-px2.config`, which
+the R36S's and the G350's build on) and in QEMU's, and swap with zram and
+the crypto API's LZ4 on the A133's 4.9 (the Brick's kernel patch 0063, the
+Smart Pro's 0011; the Brick Pro runs the Brick's).
+
+**The numbers.**
+
+- **Half of MemTotal**: 487 MB on the A133 handhelds (MemTotal 998272 kB),
+  about 492 MB on the RK3326 ones with 1 GB, 241 MB on an R36S with 512 MB.
+  The kernel's `zram.rst` expects 2:1, so a full zram takes about a quarter
+  of the RAM and the rest stays pages in use; half is systemd's
+  zram-generator's default too, and the size ports ask for themselves (300
+  to 512 MB).
+- **vm.swappiness 180** (the kernel's `sysctl/vm.rst`): the relative cost of
+  swapping against reading files again, 0 to 200, and for an in-memory swap
+  "values beyond 100 can be considered": swap X times faster than the files
+  gives 200 * X / (X + 1). A page back from zram is one LZ4 decompression in
+  RAM; a file page back is a read from the card, from the root a 256 KB
+  squashfs block read and decompressed. At nine times faster, a low bound,
+  180. The A133's 4.9 takes 0 to 100 (the range went to 200 in 5.8), so 100
+  there, swap and files of equal cost (`board/brick`'s `/etc/default/zram`).
+- **vm.page-cluster 0**: a swap-in reads the page it needs alone. The same
+  document: lower values "mean lower latencies for initial faults";
+  readahead pays off on a disk's seek, and zram has none, only one
+  decompression a page.
+- **Priority 100**, as zram-generator gives its zram: above any swap a port
+  may add on the card (one with no priority of its own gets a negative one
+  from the kernel), so zram is used first.
+
+**No frames lost.** While memory is not full, zram costs nothing: it holds
+no page until the kernel has to reclaim one, and takes its 0.1% of its size
+when empty (about 0.5 MB). A game that fits in memory runs exactly as
+without it. Under pressure, compressing costs CPU: the kernel compresses its
+least used pages (the launcher's while a game runs, a port's idle data)
+where it would otherwise drop pages it must read from the card again, or
+kill the port. In QEMU's 1 GB, one program filling 1050 MB (half of each
+page random, about 2:1 for LZ4) was killed without it, and finished with it
+in 1.3 s.
+
+**The start.** Never on the first frame's way: init runs it after ZyperOS's
+start has put the launcher in the background, with a few writes to `/sys`
+and BusyBox's own `mkswap` and `swapon` (BusyBox has `swapon -p` for it),
+which read nothing from the card the start had not read: util-linux's, in
+`/sbin` for the ports, would read libblkid and libmount. Measured in QEMU
+(2026-12-12, 30 starts each way, alternated, the same card and root): the
+first frame at a median 317 ms without it and 311.5 ms with it, no
+difference past the noise (permutation p = 0.43); the script itself takes
+1.4 ms (median) from ZyperOS's start to its line in the kernel's log. Not
+measured on a handheld yet.
+
+**Ports that set up their own.** Most of PortMaster's port scripts that set
+up zram do it only on the systems they name, never ZyperOS. One that checks
+first (no swap in `/proc/swaps` and zram0's disksize 0, as Deponia's) finds
+it taken and runs on it. One that makes its own size (`swapoff`, `reset`, a
+size, `mkswap`, `swapon`) does so: nothing in ZyperOS holds zram0 or
+watches it, and when the port ends it puts its own settings back or turns
+the swap off until the next start. In QEMU, a port's own 512 MB set up over
+it and ours put back as such a script does both worked, the size and LZ4
+back, the priority then the kernel's own (-1). A port's own `modprobe zram` finds it
+built in on the RK3326 handhelds (`modules.builtin`, which BusyBox's
+modprobe takes as loaded), and `/dev/zram0` is there on every handheld,
+which is what ports look for first.
+
+**In the logs.** The kernel's log says the swap at every start (`zram:
+/dev/zram0 is the swap: 487 MB (half of MemTotal), lz4, priority 100;
+swappiness 100, page-cluster 0`, or why there is none), so it is in
+zyperos.log and in Download logs' `kernel.log`; `about.txt`'s Hardware
+lines have **Memory**: the RAM, what is available, and each swap, zram's
+with the RAM its pages take (`src/hwreport.c`, `hw_memory_from`).
+
+**Checks.** `check-zram` (each handheld's kernel config, each image's start,
+and the script on stand-in files), `check-hwreport` (the Memory line),
+`check-kernel-config` (the Pixel 2's config made from its fragment).
+
+### 11.82 Sync
 
 *(My picks, 2026-12-12.)* Saves, states and the settings a
 player chooses, the same on their handhelds, their phone and their

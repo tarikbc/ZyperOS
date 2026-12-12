@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_SYNCFOLDERS_H
 #define ZYPEROS_SYNCFOLDERS_H
 
-/* The folders Sync shares, as other devices see them (DESIGN.md 11.81; my
+/* The folders Sync shares, as other devices see them (DESIGN.md 11.82; my
  * pick: A Folder per System). Each is a plain Syncthing
  * folder, so any Syncthing peer can take it: a phone, a computer, another
  * handheld's system that ships Syncthing, each putting a system's saves

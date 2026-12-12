@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_SYNCD_H
 #define ZYPEROS_SYNCD_H
 
-/* Sync (DESIGN.md 11.81): saves, states and the chosen settings kept the
+/* Sync (DESIGN.md 11.82): saves, states and the chosen settings kept the
  * same on a player's handhelds, phone and computer, on Syncthing
  * (package/syncthing in plastron), behind ZyperOS's own screens
  * (src/sync_screen.h). Off until the player turns it on: a card that never

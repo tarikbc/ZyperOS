@@ -99,7 +99,7 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 
 	snprintf(card_cheats, sizeof card_cheats, "%s/Cheats", P_CARD);
 	/* Sync on: only the game goes; its saves and states stay, here and on
-	 * the other devices (DESIGN.md 11.81) */
+	 * the other devices (DESIGN.md 11.82) */
 	card = (gd_card){ roms, card_saves, card_states, card_cheats, syncd_on() };
 	gg = (gd_game){ folder, tag, core, exts, file, name, g->dir };
 	if (!(plan = malloc(sizeof *plan)) || (cap > 0 && !others)) {

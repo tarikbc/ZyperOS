@@ -118,3 +118,12 @@ CONFIG_DEVTMPFS_MOUNT=y
 CONFIG_PROC_FS=y
 CONFIG_SYSFS=y
 CONFIG_INOTIFY_USER=y
+
+# The swap the Pixel 2 has: zram, compressed in memory with LZ4, built in,
+# which ZyperOS's start turns on at every start (its /etc/init.d/zram; the
+# Pixel 2's in board/px2/linux-px2.config), so a port in the VM, 1 GB as
+# the Pixel 2, has it too
+CONFIG_SWAP=y
+CONFIG_ZRAM=y
+CONFIG_ZRAM_BACKEND_LZ4=y
+CONFIG_ZRAM_DEF_COMP_LZ4=y

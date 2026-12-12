@@ -5,8 +5,9 @@
 # The picture comes first: the splash needs only /dev, which the kernel mounts
 # itself, and everything below it would otherwise run before it. There's
 # no remount of / (the kernel mounts it read-write already, and doing it
-# again cost 90 ms), no swapon (there is no swap), and no getty on tty1
-# (with the kernel console off, nothing on screen would show it).
+# again cost 90 ms), no swapon of fstab's (the one swap is zram, set up
+# below), and no getty on tty1 (with the kernel console off, nothing on
+# screen would show it).
 
 # On the Pixel 2, a line right after the splash's reads the boot's files
 # ahead: board/px2/boot-read.sh adds it as the image is made, and finds the
@@ -30,6 +31,9 @@
 # card and PX2BOOT (see the script), as soon as the card is there
 ::sysinit:/usr/sbin/crashlog
 ::sysinit:/etc/init.d/zyperos start
+# The swap: zram, compressed in memory (see the script), beside ZyperOS's
+# start, which is not waiting for it
+::sysinit:/etc/init.d/zram start
 ::sysinit:/bin/mkdir -p /run/lock/subsys
 null::sysinit:/bin/ln -sf /proc/self/fd /dev/fd
 null::sysinit:/bin/ln -sf /proc/self/fd/0 /dev/stdin

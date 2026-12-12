@@ -54,7 +54,7 @@ static const cq_def CQ[CQ_COUNT] = {
 	                           CANCEL, DEL, CQ_LOSES },
 	[CQ_GAME_DELETE] = { "game-delete", S_GAMEMENU_DELETE, S_GAMEMENU_DELETE_ASK, NONE, CANCEL, DEL, CQ_LOSES },
 	/* Sync on: the game, its cover and its video go; its saves and states
-	 * stay, here and on the other devices (DESIGN.md 11.81) */
+	 * stay, here and on the other devices (DESIGN.md 11.82) */
 	[CQ_GAME_DELETE_SYNC] = { "game-delete-sync", S_GAMEMENU_DELETE, S_SYNC_DELETE_ASK, NONE, CANCEL, DEL, CQ_LOSES },
 	[CQ_SYNC_STOP] = { "sync-stop", S_SYNC_STOP_HEADING, S_SYNC_STOP_ASK, NONE, CANCEL, S_SYNC_STOP_YES, 0 },
 	[CQ_PORT_DELETE] = { "port-delete", S_GAMEMENU_DELETE, S_GAMEMENU_DELETE_ASK_PORT, NONE, CANCEL, DEL, CQ_LOSES },

@@ -199,10 +199,12 @@ endif
 # image when the card has no ZyperOS or an older one, launch.sh run, and at
 # shutdown ZyperOS stopped ahead of everything else (zyperos.init). And the
 # end of a power-off it asked for (zyperos-lastoff, the inittab's last
-# shutdown line)
+# shutdown line), and the swap, zram's, at every start (zyperos-zram, the
+# inittab's sysinit line after ZyperOS's)
 define ZYPEROS_INSTALL_INIT_SYSV
 	$(INSTALL) -D -m 0755 $(ZYPEROS_PKGDIR)/zyperos.init $(TARGET_DIR)/etc/init.d/zyperos
 	$(INSTALL) -D -m 0755 $(ZYPEROS_PKGDIR)/zyperos-lastoff $(TARGET_DIR)/usr/lib/zyperos/lastoff
+	$(INSTALL) -D -m 0755 $(ZYPEROS_PKGDIR)/zyperos-zram $(TARGET_DIR)/etc/init.d/zram
 endef
 
 $(eval $(generic-package))

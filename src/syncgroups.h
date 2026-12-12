@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_SYNCGROUPS_H
 #define ZYPEROS_SYNCGROUPS_H
 
-/* What Syncs (DESIGN.md 11.81): one switch a group, each handheld its own
+/* What Syncs (DESIGN.md 11.82): one switch a group, each handheld its own
  * (two handhelds may well want two themes). On as Sync starts: Saves,
  * States, Favorites and Play Time, Theme and Look, Sounds and Music,
  * Language and Clock, Game Options and Cheats. Off: Wi-Fi Networks and

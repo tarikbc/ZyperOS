@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_SYNCLISTS_H
 #define ZYPEROS_SYNCLISTS_H
 
-/* Favorites and Play Time across a player's handhelds (DESIGN.md 11.81; my
+/* Favorites and Play Time across a player's handhelds (DESIGN.md 11.82; my
  * pick: Everything). Both are rows of library.db (fav.,
  * sess.; src/favorites.h, src/stats.h), a live SQLite file: synced whole, two
  * handhelds' changes would meet as one file against another and one would

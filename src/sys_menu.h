@@ -114,7 +114,7 @@
  * game's Controls tab's row; only where the sticks can be calibrated
  * (no_sticks). My picks in the stick calibration lab, 2026-12-01. */
 /* PM_SYNC is Sync, under Wi-Fi File Transfer: both move the card's files
- * to other devices (DESIGN.md 11.81; my pick, 2026-12-12).
+ * to other devices (DESIGN.md 11.82; my pick, 2026-12-12).
  * Its value is the state, never "On"; A opens its page. Only where the
  * image has Syncthing (no_sync); with no radio and no other network it stays
  * and says Needs Wi-Fi, and A says what it needs. */
