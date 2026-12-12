@@ -336,17 +336,26 @@ static void take_from_splash(void)
 	display_held = true;
 	display_gamma("taking the display from the splash");
 	/* On the kernel's clock, beside the splash's "panel lit", so the boot
-	 * from power to shelf reads off one log. */
+	 * from power to shelf reads off one log; and with the start's marks in
+	 * /tmp/boot-times, the system's start script's (the Smart Pro S's: U-Boot's
+	 * own times, the root mounted), which the log pack carries
+	 * (src/device/hwfacts.h) and the card script waits on for the radios
+	 * where there is no splash to end (sd/smartpros/device.sh) */
 	{
 		struct timespec now;
 		char line[64];
-		int fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
+		int fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC), n;
 
 		clock_gettime(CLOCK_BOOTTIME, &now);
 		snprintf(line, sizeof line, "zyperos: first frame at %.3f s\n",
 		         now.tv_sec + now.tv_nsec / 1e9);
 		if (fd >= 0) {
 			if (write(fd, line, strlen(line)) < 0) { /* not fatal */ }
+			close(fd);
+		}
+		n = snprintf(line, sizeof line, "%.2f first frame\n", now.tv_sec + now.tv_nsec / 1e9);
+		if ((fd = open("/tmp/boot-times", O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0644)) >= 0) {
+			if (write(fd, line, (size_t)n) < 0) { /* not fatal */ }
 			close(fd);
 		}
 	}

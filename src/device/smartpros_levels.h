@@ -29,6 +29,8 @@
  * says how it is made and why its window): alsa-lib's, not the codec's */
 #define USB_CTL        "USB Playback Volume"
 #define USB_RAW_MAX    255
+#define USB_DB_MIN     (-9562)   /* hundredths of a dB, as alsa-lib rounds -95.625 */
+#define USB_DB_STEP    37        /* and 0.375 */
 #define USB_ATT_TOP    11
 #define USB_ATT_BOTTOM 188
 
