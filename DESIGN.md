@@ -4737,10 +4737,10 @@ asks it.
   none of warm, pink or red-orange, whose meanings are taken (3.3). A
   system's own color would have been its own, but the two largest on my
   card, the PlayStation's and the Nintendo DS's, are both grey.
-- **The legend** at cap y 240, **meta** **text-dim**, a 20-unit dot and the
+- **The legend** at cap y 230, **meta** **text-dim**, a 20-unit dot and the
   part's name, 26 between, centered; a longer language takes two lines, and
   the list a row less.
-- **The list** from y 266: rows as a menu's (1.5 **menu** lines, the focus an
+- **The list** from y 254: rows as a menu's (1.5 **menu** lines, the focus an
   **accent** fill that glides in **quick**, the window moving a whole row at
   a time, never round), five at a time with a rule's room. First at most three
   **recommendations**, a sparkle in **accent-ink** for their mark, the larger
@@ -4751,9 +4751,9 @@ asks it.
   Videos' tape, Audiobooks' book with headphones, BIOS' chip), ZyperOS with Zyper's
   face, and Other with the small folder. The more-rows triangles of 11.3.
 - **Under the list**, the focused row's facts in **meta** **text-dim**, at
-  most two balanced lines 40 apart, the last at cap y 708 (the caption
-  inset): "116 games · saves and states 1.3 GB · art 900 MB", "318 songs",
-  what a recommendation is. Their room is the page's tallest caption, and
+  most two balanced lines 40 apart, the last at cap y 720 (its box 28 from the screen's foot): "116 games · saves and states 1.3 GB · art 900 MB", "318 songs",
+  what a recommendation is. Their room is the page's tallest caption, with
+  the more mark's and the sort key's line (22) right over it, and
   the list keeps the whole rows that fit over it, laid out by rules (src/ds/flex.h):
   a page whose captions take two lines in a longer language shows a row
   fewer, the same while the cursor moves, and the sort key never meets them.
@@ -4907,7 +4907,7 @@ rule, asked once while the launcher runs.
   other fades into the room's end). The card's size as it is sold, "256 GB",
   in **meta** **text-dim** before R1, 12 clear of it, and the names 32 clear
   of the size. Everything under the row
-  (used and free, the bar, the legend, the list) is 46 lower than on the
+  (used and free, the bar, the legend, the list) is 40 lower than on the
   page without tabs, as the lab draws it; the caption stays on its line, so
   the list shows a row fewer.
 - **L1 and R1** turn between the cards on a card's page, with **move**'s
@@ -7136,8 +7136,8 @@ when its change lands.
   (720: the last row's middle, 32 from the screen's foot to the glyph's),
   where a page had 704, Cover and Video and the MP4 player 724 and the
   shelves 720. Left apart: the charging screen's larger hints at 680, and
-  Storage, which has no keys and its caption's last line at 708 (the
-  caption inset, on the grid; 702 before).
+  Storage, which has no keys and its caption's last line at 720 (28 from
+  the foot, for the list's room; 708 until 1.1.2-rc.1, 702 before).
 - The tutorial draws its bars and more marks in its own layer, at `ds_bar`'s
   and `ds_more`'s sizes. Every other bar goes through `ds_bar` or
   `ds_bar_in` (File Transfer's load and Developer Mode's hold since 1.0.6,
