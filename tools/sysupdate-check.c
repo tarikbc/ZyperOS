@@ -103,7 +103,8 @@ int main(void)
 	su_page_build(&v, &pg);
 	CHECK(pg.bar && !strcmp(pg.bar_left, "Downloading") && !strcmp(pg.bar_right, "6.1 of 14 MB"), "Downloading 6.1 of 14 MB");
 	CHECK(pg.frac > 0.42f && pg.frac < 0.44f, "the bar is 43% full");
-	CHECK(pg.nkeys == 1 && is(&pg, "B", "Continue in background", SUA_BACK), "only B, and it goes on");
+	CHECK(pg.nkeys == 2 && is(&pg, "B", "Continue in background", SUA_BACK) &&
+	      is(&pg, "Y", "Cancel", SUA_CANCEL), "B goes on, Y Cancel");
 	CHECK(!strcmp(su_menu_value(&v, buf, sizeof buf), "Downloading"), "MENU's row: downloading");
 
 	/* The same status with nothing running: it was cut short */
@@ -120,6 +121,22 @@ int main(void)
 	v.running = true;
 	su_page_build(&v, &pg);
 	CHECK(!strcmp(pg.bar_left, "Checking files") && !strcmp(pg.bar_right, "214 of 301"), "Checking files 214 of 301");
+	CHECK(is(&pg, "Y", "Cancel", SUA_CANCEL), "checking the files: Y Cancel");
+	v = base("state copying\nversion 0.2.0\nfiles 120 301\n");
+	v.running = true;
+	su_page_build(&v, &pg);
+	CHECK(is(&pg, "Y", "Cancel", SUA_CANCEL), "preparing: Y Cancel");
+
+	/* Being written into its slot (a system update): it goes on to the end */
+	v = base("state installing\nversion 0.2.0\nkind system\ndone 1\ntotal 4\n");
+	v.running = true;
+	su_page_build(&v, &pg);
+	CHECK(pg.nkeys == 1 && is(&pg, "B", "Continue in background", SUA_BACK) && !btn(&pg, "Y"),
+	      "installing: no Cancel");
+
+	/* The status names the program, for Cancel */
+	su_status_parse("state downloading\npid 4242\ntime 1\n", &v.st);
+	CHECK(v.st.pid == 4242, "the status's pid is read");
 
 	/* Ready */
 	v = base("state ready\nversion 0.2.0\n");

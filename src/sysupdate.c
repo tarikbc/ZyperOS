@@ -71,6 +71,8 @@ void su_status_parse(const char *text, su_status *out)
 			snprintf(out->message, sizeof out->message, "%s", val);
 		} else if (!strcmp(line, "time")) {
 			out->time = strtoll(val, NULL, 10);
+		} else if (!strcmp(line, "pid")) {
+			out->pid = strtol(val, NULL, 10);
 		} else if (!strcmp(line, "source")) {
 			out->drive = !strcmp(val, "drive");
 		}
@@ -347,6 +349,9 @@ void su_page_build(const su_view *v, su_page *p)
 			p->frac = frac(v->st.done, v->st.total);
 		}
 		key(p, "B", T(S_UPDATE_BACK_GOES_ON), SUA_BACK);
+		/* Cancel while it downloads or checks its files; once the root is
+		 * being written into its slot it goes on to the end */
+		if (s != SU_INSTALLING) key(p, "Y", T(S_PANEL_CANCEL), SUA_CANCEL);
 		return;
 	case SU_STOPPED:
 		size_line(v, p->sub, sizeof p->sub);

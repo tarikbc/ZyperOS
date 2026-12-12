@@ -446,6 +446,10 @@ static void update_screen_body(app *a)
 			uisound_play(DS_SOUND_ACCEPT);
 			up_spawn("download");
 			break;
+		case SUA_CANCEL:
+			uisound_play(DS_SOUND_BACK);
+			up_cancel();
+			break;
 		case SUA_ROLLBACK: {
 			char msg[192], prog[512], dev[64];
 			const char *slash = strrchr(P_USERDATA, '/');

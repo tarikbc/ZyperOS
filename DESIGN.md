@@ -3467,7 +3467,11 @@ Check Again)*. The buttons at the foot, centered on y 714: 11.9's glyph at 48
 and its word in **meta** **text-soft**, 40 between pairs. A is the page's
 action (Download, Continue, Restart Now, Look Again, Try Again), B is Back
 ("Continue in background" while it works; "Later" when it is ready), Y is "Roll
-Back to 0.0.9" when the image allows one. Opened with a network and no look
+Back to 0.0.9" when the image allows one, and **Cancel** while it downloads
+or checks its files *(2026-12-12)*: the download stops, what it fetched is
+removed, nothing is staged, and the page is the one before it, with Download.
+Cancel is not on the page once the update is ready or a system is being
+installed. It is the Scraper's Stop on this page (11.19). Opened with a network and no look
 in the last ten minutes, it looks at once. It also looks each time Wi-Fi
 connects and once a day, and a release it finds is said once, by Zyper's
 bubble on the shelf (11.23's, "ZyperOS 1.0.4 is ready to download" over

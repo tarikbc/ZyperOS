@@ -47,6 +47,7 @@ skips cleanly without SDL2.
 """
 import argparse
 import concurrent.futures
+import fcntl
 import importlib.util
 import os
 from pathlib import Path
@@ -1952,6 +1953,15 @@ UPDATE_STATES = {
     # A download cut short, Wi-Fi gone: it says it goes on by itself
     "update-stopped-offline": ("state stopped\ninstalled 0.1.0\nversion 0.1.1\nkind system\n"
                                "done 31000000\ntotal 83000000\ndownload 83000000\ntime {now}\n", False),
+    # At work: the program runs (UPDATE_RUNNING), so B goes on in the background
+    # and Y is Cancel, while it downloads or checks its files; written into its
+    # slot, only B
+    "update-downloading": ("state downloading\ninstalled 0.1.0\nversion 0.1.1\nkind system\n"
+                           "done 31000000\ntotal 83000000\ndownload 83000000\ntime {now}\n", True),
+    "update-verifying": ("state verifying\ninstalled 0.1.0\nversion 0.1.1\nkind system\n"
+                         "done 52000000\ntotal 83000000\nfiles 214 301\ntime {now}\n", True),
+    "update-installing": ("state installing\ninstalled 0.1.0\nversion 0.1.1\nkind system\n"
+                          "done 24000000\ntotal 83000000\ntime {now}\n", True),
     "update-error": ("state error\ntime {now}\n", True),
     "update-error-download": ("state error\nversion 0.1.1\ndownload 83000000\nkind system\ntime {now}\n", True),
     "update-needs-system": ("state needs-system\nversion 0.3.0\ntime {now}\n", True),
@@ -1989,6 +1999,9 @@ EXTRA.update({name: ("demo", "PS1", ["--update"]) for name in UPDATE_STATES})
 # for those (src/main.c, up_view): the installer's folder with this device's
 # list (named by the card's userdata folder, as on a handheld its device's),
 # and the program's mark of a folder it refused
+# The states where the update program is at work: the shot holds the lock the
+# launcher asks (src/main.c, up_running) while it is taken
+UPDATE_RUNNING = {"update-downloading", "update-verifying", "update-installing"}
 UPDATE_FILES = {"update-drive": {"drive/ZyperOS-{device}-update.txt": ""},
                 "update-drive-refused": {"drive-refused": "error\n"}}
 # The installed version a state's shot stands on (the card's ZyperOS/VERSION),
@@ -2628,8 +2641,16 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 set_lib(card, SHOT_LIB.get(name), True)
                 set_files(card, SHOT_FILES.get(name), True)
                 set_text(card, SHOT_TEXT.get(name), True)
-                r = subprocess.run(command, cwd=ROOT, env=env, text=True, errors="replace",
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                busy = None
+                if name in UPDATE_RUNNING:
+                    busy = open(up / "lock", "w")
+                    fcntl.flock(busy, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                try:
+                    r = subprocess.run(command, cwd=ROOT, env=env, text=True, errors="replace",
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                finally:
+                    if busy:
+                        busy.close()
                 R.set_settings(card, SHOT_SETTINGS.get(name), False)
                 set_lib(card, SHOT_LIB.get(name), False)
                 set_files(card, SHOT_FILES.get(name), False)
