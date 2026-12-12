@@ -450,6 +450,7 @@ MOTION = [
     ("zyper-ears",  420,  "-",     "Zyper's ears swinging out and back as he says hello"),
     ("zyper-follow", 60,  "follow", "Zyper's head and his lying down as they follow a stick each frame, in the stick calibration's Try It (DESIGN.md 11.74): follow's tau"),
     ("hold-egg",    5000, "-",     "a stick held past the run line of the stick calibration's Try It, down or up, this long without a break, before Zyper falls asleep or puts on his cape"),
+    ("home-rest",   5000, "-",     "the home's sprite with no press: after this long it plays to its rest pose and holds there, and draws nothing more until a press wakes it"),
     ("zyper-doze",  600,  "out",   "Zyper falling asleep: his head going down onto his paws, his eyes shut at 60% of it; then he curls up"),
     ("zyper-sleep", 4000, "-",     "a sleeping Zyper's breath, one loop (Try It, and the charging screen)"),
     ("zyper-z",     3000, "-",     "each of a sleeping Zyper's three pixel z's on its way up, a third of it apart"),
