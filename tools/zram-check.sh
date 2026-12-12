@@ -37,7 +37,8 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 
 # What zram needs of a kernel: Linux 7.1's (zram's own LZ4), and the A133's
-# 4.9 (the crypto API's)
+# 4.9 and the A523's 5.15 (the crypto API's: zram's own back ends came in
+# 6.12)
 NEEDS_71="SWAP ZSMALLOC ZRAM ZRAM_BACKEND_LZ4 ZRAM_DEF_COMP_LZ4"
 NEEDS_49="SWAP ZSMALLOC ZRAM CRYPTO_LZ4"
 
@@ -50,7 +51,7 @@ for name in $(kernel_handhelds); do
 		continue
 	fi
 	needs=$NEEDS_71
-	[ "$(flavor_get "$fl" SOC)" = a133 ] && needs=$NEEDS_49
+	case $(flavor_get "$fl" SOC) in a133 | a523) needs=$NEEDS_49 ;; esac
 	# shellcheck disable=SC2086 # options and paths, one a word
 	miss=$(kernel_unset $needs -- $KCFG)
 	if [ -z "$miss" ]; then

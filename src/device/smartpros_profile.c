@@ -14,6 +14,7 @@
 #include "profile.h"
 #include "smartpros_input.h"
 #include "smartpros_buttons.h"
+#include "smartpros_gpio.h"
 
 /* The A523's sensors as its device tree names their zones (plastron's
  * board/smartpros dts, TrimUI's names): the big cores, the little ones, the
@@ -90,6 +91,11 @@ const device_profile device_profile_smartpros = {
 	 * gauge drives this kernel's LED driver */
 	.side_lights = 0,
 	.wifi = DEV_WIFI_BUILTIN,
+	/* The GPIO lines its device tree names, for Developer Tools' GPIO page:
+	 * the FN switch, the pads' and LEDs' power, the motor's line, the
+	 * amplifier, the card, the panel and the AIC8800's (smartpros_gpio.h) */
+	.gpio = SMARTPROS_GPIO,
+	.n_gpio = (int)(sizeof SMARTPROS_GPIO / sizeof SMARTPROS_GPIO[0]),
 	.thermal_zones = smartpros_zones,
 	/* 3.40 V, the Smart Pro's: the same AXP2202 and a 4.2 V cell
 	 * (TrimUI's tree: pmu_init_chgvol 4200), and TrimUI's U-Boot names a

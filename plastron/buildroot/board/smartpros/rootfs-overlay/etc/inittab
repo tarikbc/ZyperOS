@@ -1,8 +1,8 @@
 # The TrimUI Smart Pro S's inittab, after the Brick's (board/brick's), line
 # for line: the splash first, the mounts, the watchdog, the board's hardware
 # (init.d/smartpros), the card's games partition, and ZyperOS, then the USB
-# cable's bring-up network. No remount of / (rootswitch mounts it), no swap,
-# no getty, no rcS.
+# cable's bring-up network. No remount of / (rootswitch mounts it), no swap
+# but zram's, no getty, no rcS.
 ::sysinit:/etc/init.d/splash start
 ::sysinit:/bin/mount -t proc proc /proc
 ::sysinit:/bin/mkdir -p /dev/pts /dev/shm
@@ -18,6 +18,10 @@
 # crashlog, its settings in /etc/default/crashlog)
 ::sysinit:/usr/sbin/crashlog
 ::sysinit:/etc/init.d/zyperos start
+# The swap: zram, compressed in memory (see the script; the Brick's
+# /etc/default/zram, which this board's overlay goes down over), beside
+# ZyperOS's start, which is not waiting for it
+::sysinit:/etc/init.d/zram start
 ::sysinit:/bin/mkdir -p /run/lock/subsys
 null::sysinit:/bin/ln -sf /proc/self/fd /dev/fd
 null::sysinit:/bin/ln -sf /proc/self/fd/0 /dev/stdin
