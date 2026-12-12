@@ -80,7 +80,9 @@ BOTH = LEFT + ['invert-absrx', 'invert-absry']
 # give the same overlay but for the lines that name the trees (also). A
 # board on its vendor's stock tree (vendor) has it under that folder, and
 # its sticks' tree (sticks) in arkos4clone's consoles; one with no second
-# card slot (slot False) has its sdio turned off.
+# card slot (slot False) has its sdio turned off, or set up for the Wi-Fi
+# chip soldered there: an RK915 (wifi, its host-wake line), as
+# board/r36s/dts/rk3326-rk915.dtsi sets the slot up.
 BOARDS = {
     'v1p3a': dict(stock='R36S-V12 2023-08-18 Variant 1 Panel 3 A', reset=P('gpio3 PD3'),
                   switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
@@ -125,19 +127,26 @@ BOARDS = {
                   amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2353, init=151,
                   mode='30000 640,46,2,44 480,16,2,14'),
     # The R36 Ultra: its two stock trees, the same 720x720 panel at 50 and
-    # 45 MHz; its sdio is its RK915 Wi-Fi's, no second slot
+    # 45 MHz; its sdio is its RK915 Wi-Fi's, no second slot: both trees'
+    # wireless-wlan, wifi_chip_type "rk915", its enable on gpio0 PA2
+    # (WIFI,poweren_gpio) and its host-wake on gpio0 PA1 (WIFI,host_wake_irq)
     'ultrav1': dict(stock='R36 Ultra (emmc)/Stock', name='R36 Ultra V1', vendor=True,
-                    sticks_tree='r36ultra/rk3326-r36ultra-linux.dtb', slot=False,
+                    sticks_tree='r36ultra/rk3326-r36ultra-linux.dtb', slot=False, wifi=P('gpio0 PA1'),
                     reset=P('gpio3 PD3'), switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'),
                     amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2832, init=24,
                     mode='50000 720,140,80,140 720,20,4,20'),
     'ultrav2': dict(stock='R36 Ultra (emmc)/Stock V2', name='R36 Ultra V2', vendor=True,
-                    sticks_tree='r36ultra/rk3326-r36ultra-linux.dtb', slot=False,
+                    sticks_tree='r36ultra/rk3326-r36ultra-linux.dtb', slot=False, wifi=P('gpio0 PA1'),
                     reset=P('gpio3 PD3'), switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'),
                     amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2832, init=24,
                     mode='45000 720,140,80,140 720,20,4,20'),
 }
 VENDOR_FILE = 'rk3326-evb-lp3-v12-linux.dtb'
+
+# An RK915's slot, as board/r36s/dts/rk3326-rk915.dtsi sets it up: its enable
+# line, GPIO0_A2, the slot's power sequence; the slot's switches
+RK915_ENABLE = P('gpio0 PA2')
+RK915_SLOT = ('non-removable', 'no-sd', 'no-mmc', 'supports-rk915', 'keep-power-in-suspend', 'mmc-pwrseq')
 
 # What the clone tree holds for every board (rk3326-gameconsole-r36s-clone-zyperos.dts)
 SHARED = dict(dc=P('gpio3 PA5'), host=P('gpio3 PA4'), led=P('gpio0 PC1'), jack=P('gpio2 PC6'))
@@ -282,6 +291,14 @@ class Overlay:
             return None
         return int(refs[0][4:]), v[1], v[2]
 
+    def gpio_at(self, node, prop):
+        """A GPIO property of any node of the overlay, as (bank, pin, flags)"""
+        v = node.u32s(prop)
+        refs = self.refs.get((node.path, prop), {})
+        if not v or len(v) != 3 or not refs.get(0, '').startswith('gpio'):
+            return None
+        return int(refs[0][4:]), v[1], v[2]
+
     def pins(self, key):
         node = self.by.get(key)
         v = node.u32s('rockchip,pins') if node else None
@@ -344,6 +361,22 @@ def check_overlay(oid, b):
     sdio = o.by.get('sdio')
     if b.get('slot', True):
         check(sdio is None, 'the second slot left as the clone tree has it')
+    elif b.get('wifi'):
+        check(sdio is not None and sdio.text('status') == 'okay'
+              and all(k in sdio.props for k in RK915_SLOT)
+              and sdio.u32s('max-frequency') == [50000000],
+              'no second slot: sdio is the RK915\'s, %s, at 50 MHz' % ', '.join(RK915_SLOT))
+        seq = o.by.get('/') and o.by['/'].at('rk915-pwrseq')
+        check(seq is not None and seq.text('compatible') == 'mmc-pwrseq-simple'
+              and o.gpio_at(seq, 'reset-gpios') == RK915_ENABLE + (1,)
+              and seq.u32s('post-power-on-delay-ms') == [200]
+              and sdio.u32s('mmc-pwrseq') == seq.u32s('phandle'),
+              'its power sequence: the RK915\'s enable on %s, active low, 200 ms' % name(RK915_ENABLE))
+        chip = sdio.at('wifi@1') if sdio is not None else None
+        check(chip is not None and chip.text('compatible') == 'rockchip,rk915' and chip.u32s('reg') == [1]
+              and o.gpio_at(chip, 'interrupts-extended') == b['wifi'] + (1,)
+              and o.refs.get((chip.path, 'nvmem-cells'), {}).get(0) == 'cpu_id',
+              'wifi@1 is the RK915, its interrupt %s on its rising edge, its MAC from cpu_id' % name(b['wifi']))
     else:
         check(sdio is not None and sdio.text('status') == 'disabled', 'no second slot: sdio off')
     bat = o.by.get('battery')
@@ -389,6 +422,12 @@ def pins_held(root, by_phandle):
                     pins = (st.u32s('rockchip,pins') if st else None) or []
                     for j in range(0, len(pins) - 3, 4):
                         held.setdefault((pins[j], pins[j + 1]), set()).add(owner(n))
+            elif k == 'cd-gpios' and 'non-removable' in n.props:
+                # The mmc core asks for a slot's card detect only when it is
+                # removable (mmc_of_parse, drivers/mmc/core/host.c), so a
+                # non-removable slot's, left from the tree it was laid on,
+                # holds no pin
+                continue
             elif (k.endswith('-gpios') or k.endswith('-gpio') or k == 'gpios' or k == 'gpio') \
                     and len(n.props[k]) == 12:
                 g = gpio_of(root, by_phandle, n, k)
@@ -465,7 +504,22 @@ def check_applied(oid, b, base, tool):
     aliases = root.at('/aliases')
     check(aliases.text('mmc0') == label('sdmmc').path and aliases.text('mmc1') == label('sdio').path
           and 'mmc2' not in aliases.props, 'the boot card mmc0, the other slot mmc1')
-    check(label('sdio').on() == b.get('slot', True), 'the second slot %s' % ('on' if b.get('slot', True) else 'off'))
+    sdio = label('sdio')
+    if b.get('wifi'):
+        seq = ph.get((sdio.u32s('mmc-pwrseq') or [0])[0])
+        chip = sdio.at('wifi@1')
+        cell = ph.get((chip.u32s('nvmem-cells') or [0])[0]) if chip is not None else None
+        check(sdio.on() and all(k in sdio.props for k in RK915_SLOT) and sdio.u32s('max-frequency') == [50000000],
+              'no second slot: sdio on for the RK915, %s, at 50 MHz' % ', '.join(RK915_SLOT))
+        check(seq is not None and seq.on() and seq.text('compatible') == 'mmc-pwrseq-simple'
+              and gp(seq, 'reset-gpios') == RK915_ENABLE + (1,) and seq.u32s('post-power-on-delay-ms') == [200],
+              'the RK915\'s enable on %s, the slot\'s mmc-pwrseq-simple, active low, 200 ms' % name(RK915_ENABLE))
+        check(chip is not None and chip.text('compatible') == 'rockchip,rk915'
+              and gp(chip, 'interrupts-extended') == b['wifi'] + (1,)
+              and cell is not None and label('cpu_id') is cell,
+              'wifi@1 is the RK915, its interrupt on %s, rising, its MAC from the OTP\'s cpu_id' % name(b['wifi']))
+    else:
+        check(sdio.on() == b.get('slot', True), 'the second slot %s' % ('on' if b.get('slot', True) else 'off'))
     # The SoC's reset out to the RK817's sleep pin, GPIO0_A4 in function 2,
     # which U-Boot's zypmicrst sets (u-boot/patches/0006): the state the
     # stock trees name pmic-reset, as the genuine R36S's

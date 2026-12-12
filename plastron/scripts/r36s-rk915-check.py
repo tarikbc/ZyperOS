@@ -212,7 +212,10 @@ def check_dtb(dtb, dtc):
     if not text:
         return
     name = os.path.basename(dtb)
-    seq = re.search(r"(\w[\w-]*) \{\s*compatible = \"mmc-pwrseq-simple\";(.*?)\};", text, re.S)
+    # The power sequence's node, its properties in any order (an overlay laid
+    # by fdtoverlay or U-Boot writes them in another than dtc's)
+    seq = next((m for m in re.finditer(r"(\w[\w-]*) \{([^{}]*)\};", text)
+                if 'compatible = "mmc-pwrseq-simple";' in m.group(2)), None)
     body = seq.group(2) if seq else ""
     ph = re.search(r"phandle = <(0x[0-9a-f]+)>;", body)
     check(seq is not None and re.search(r"reset-gpios = <0x[0-9a-f]+ 0x02 0x01>;", body) is not None
@@ -223,7 +226,11 @@ def check_dtb(dtb, dtc):
           "%s: the sdio slot's mmc-pwrseq is it" % name)
     for line in ("non-removable;", "no-sd;", "no-mmc;", "supports-rk915;", 'status = "okay";'):
         check(line in sdio, "%s: the sdio slot has %s" % (name, line))
-    check("cd-gpios" not in sdio, "%s: the sdio slot has no card detect" % name)
+    # A card detect is read only on a removable slot (mmc_of_parse,
+    # drivers/mmc/core/host.c): a clone board's overlay cannot delete the
+    # clone tree's, and non-removable leaves it unread
+    check("cd-gpios" not in sdio or "non-removable;" in sdio,
+          "%s: the sdio slot reads no card detect (none, or the slot non-removable)" % name)
     wifi = block(sdio, "wifi@1 {")
     check('compatible = "rockchip,rk915";' in wifi and "reg = <0x01>;" in wifi,
           "%s: the slot's wifi@1 is the RK915" % name)

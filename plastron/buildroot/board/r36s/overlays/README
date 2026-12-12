@@ -104,6 +104,13 @@ Variant 2 Panel 1 A), the class D behind the amplifier line where it names
 the line alone (Variant 3, the K36, the R36 Ultra), the class D alone where
 it names no line (Variant 2 Panel 1, the G80 boards).
 
+A board with no second card slot has its sdio off, unless its stock tree
+names an RK915 Wi-Fi chip there (wireless-wlan, wifi_chip_type "rk915"):
+then the overlay sets the slot up for the chip as
+board/r36s/dts/rk3326-rk915.dtsi does (the R36 Ultra's two), its enable
+line as the slot's power sequence and its interrupt the stock tree's
+host-wake line (docs/devices/r36s.md, "Built-in Wi-Fi: the RK915 clones").
+
 To make one again (NAME only for an overlay that serves several boards, or
 names a board its tree does not; --sticks for a vendor's tree):
 
