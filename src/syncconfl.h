@@ -3,7 +3,7 @@
 #define ZYPEROS_SYNCCONFL_H
 
 /* Two saves of one game, and a game's older saves (DESIGN.md 11.80; my
- * picks in the Sync lab: Ask at the Start, Thinning Out, 30 Days).
+ * picks: Ask at the Start, Thinning Out, 30 Days).
  *
  * Two handhelds that played one game while they could not reach each other
  * both changed its save. Syncthing keeps both: the newer by the file's time

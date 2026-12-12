@@ -144,7 +144,7 @@ typedef struct {
 	bool xfer;
 	bool xfer_moving;
 	int  xfer_pct;
-	/* Sync (DESIGN.md 11.80, my pick in the Sync lab: And After a Cut):
+	/* Sync (DESIGN.md 11.80, my pick: And After a Cut):
 	 * two arrows round a circle, 24 wide, right of File Transfer's. While
 	 * files move (STATUS_SYNC_RING) in **text-soft** in File Transfer's
 	 * ring, swept as far as they have (`sync_pct`); after a sync cut short

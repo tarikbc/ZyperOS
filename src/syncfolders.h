@@ -3,7 +3,7 @@
 #define ZYPEROS_SYNCFOLDERS_H
 
 /* The folders Sync shares, as other devices see them (DESIGN.md 11.80; my
- * pick in the Sync lab: A Folder per System). Each is a plain Syncthing
+ * pick: A Folder per System). Each is a plain Syncthing
  * folder, so any Syncthing peer can take it: a phone, a computer, another
  * handheld's system that ships Syncthing, each putting a system's saves
  * where its own emulator looks.

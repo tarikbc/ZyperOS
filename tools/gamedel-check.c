@@ -847,7 +847,7 @@ int main(void)
 		        GB, "Wario Land (USA).gb", "Wario Land (USA)", gone, 3);
 	}
 	{
-		/* Sync on (my pick in the Sync lab: Only the Game): the game goes,
+		/* Sync on (my pick: Only the Game): the game goes,
 		 * its saves and its state stay, here and on the other devices */
 		static const char *const gone[] = { "Roms/Game Boy/Kirby (USA).gb", NULL };
 

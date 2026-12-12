@@ -3,7 +3,7 @@
 #define ZYPEROS_SYNCRULE_H
 
 /* When Sync's engine may run, and what MENU > Connections > Sync and the top
- * bar say about it (DESIGN.md 11.80; my picks in the Sync lab: Game End and
+ * bar say about it (DESIGN.md 11.80; my picks: Game End and
  * Start, And After a Cut, Needs Wi-Fi).
  *
  * Syncthing runs only on the home: never during a game. As a game starts

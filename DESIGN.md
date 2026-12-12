@@ -11390,7 +11390,7 @@ language.
 
 ### 11.80 Sync
 
-*(My picks in the Sync lab, 2026-12-12.)* Saves, states and the settings a
+*(My picks, 2026-12-12.)* Saves, states and the settings a
 player chooses, the same on their handhelds, their phone and their
 computer, on **Syncthing** (peer to peer, TLS from end to end, no server and
 no account), behind ZyperOS's own screens: a player never sees a device ID

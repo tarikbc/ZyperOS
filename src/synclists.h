@@ -3,7 +3,7 @@
 #define ZYPEROS_SYNCLISTS_H
 
 /* Favorites and Play Time across a player's handhelds (DESIGN.md 11.80; my
- * pick in the Sync lab: Everything). Both are rows of library.db (fav.,
+ * pick: Everything). Both are rows of library.db (fav.,
  * sess.; src/favorites.h, src/stats.h), a live SQLite file: synced whole, two
  * handhelds' changes would meet as one file against another and one would
  * be lost. So each handheld writes what it has as a small text file of its

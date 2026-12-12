@@ -728,7 +728,7 @@ void sync_row_open(app *a)
 	static sync_page pg;
 
 	/* No radio and no other network: what it needs, and that any network
-	 * will do (my pick in the Sync lab: Needs Wi-Fi) */
+	 * will do (my pick: Needs Wi-Fi) */
 	if (!sync_row_live()) {
 		uisound_play(DS_SOUND_DENY);
 		result_message(a, T(S_SYNC_ROW), T(S_SYNC_NEEDS_NET_WHY));
