@@ -574,6 +574,8 @@ static void in_a_game(void)
 			{ "SCUMMVM", "", "scummvm", "SELECT+R2", "Faster" },
 			{ "NDS",  "", "nds", "L2", "Other screen" },
 			{ "NDS",  "", "nds", "R2", "Stylus on/off" },
+			/* the Microphone, held: a DS game's hotkey alone */
+			{ "NDS",  "", "nds", "SELECT+Y", "Microphone" },
 			{ "ARCADE", "", "zip", "START/SELECT", "Start/Coin" },
 			{ "J2ME", "a:y,y:a", "jar", "A", "Fire" },
 			/* too wide as one row, so two */
@@ -611,6 +613,21 @@ static void in_a_game(void)
 			snprintf(msg, sizeof msg, "%s: %s should say %s", MUST[k].tag, MUST[k].key,
 			         MUST[k].val);
 			ck(says(all, n, MUST[k].key, MUST[k].val), msg);
+		}
+	}
+	/* The Microphone is a DS game's alone: no other system's hotkeys page
+	 * says it, as Diatom leaves SELECT+Y the game's there */
+	{
+		static const char *const TAGS[] = { "SFC", "GBA", "PS1", "MD" };
+		size_t t;
+
+		for (t = 0; t < sizeof TAGS / sizeof TAGS[0]; t++) {
+			ctl_game g = { TAGS[t], TAGS[t], TAGS[t], "", turbo_of(TAGS[t]), "bin" };
+			seen_row all[64];
+			int n = game_rows(&g, all, 64, NULL);
+
+			snprintf(msg, sizeof msg, "%s: no Microphone row", TAGS[t]);
+			ck(!says(all, n, "SELECT+Y", NULL) && !says(all, n, NULL, "Microphone"), msg);
 		}
 	}
 	/* The GBA's two cores: L2 and R2 are mGBA's own Turbo L and R, and

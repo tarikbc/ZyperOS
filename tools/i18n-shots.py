@@ -1826,7 +1826,8 @@ EXTRA.setdefault("popup-speed-whole", ("demo", "PS1", ["--popup", "speed", "4"])
 EXTRA.setdefault("popup-speed-max", ("demo", "PS1", ["--popup", "speed", "0"]))
 EXTRA.setdefault("popup-speed-one", ("demo", "PS1", ["--popup", "speed", "2"]))
 # The Hotkeys list (src/hotkeys_screen.h): MENU > System's, at its top and its
-# end (Home, Reset Hotkeys, the footer for MENU's chords); a game's, Applies To on each
+# end (Home, Reset Hotkeys, the footer for MENU's chords), on the Microphone
+# with its own footer; a game's, Applies To on each
 # of its three and All Controls at the end; the capture screen waiting and
 # with SELECT and Y down; the swap question; Reset Hotkeys' question for each
 # scope; and Reset Game's question over the game
@@ -1850,7 +1851,9 @@ for _name, _flags in (
         ("menu-capture-keys", ["--hotkeys", "107", "--hk-capture", "2", "--hk-key", "4"]),
         ("menu-swap", ["--hotkeys", "107", "--hk-ask", "1"]),
         # MENU Button (src/menubutton.h), first of MENU's rows, its footer
-        ("menu-button", ["--hotkeys", "110"])):
+        ("menu-button", ["--hotkeys", "110"]),
+        # the Microphone (HK_MIC), last of the game's hotkeys, its footer
+        ("mic", ["--hotkeys", "9"])):
     EXTRA.setdefault("hotkeys-" + _name, ("demo", "PS1", _flags))
 # MENU Button set to SELECT held (its words), to R3 and to L3 (the stick's
 # glyph where the handheld has it, its own key's where it has none to offer)
