@@ -71,6 +71,23 @@
 #ifndef RK_BOOST_VOL_CELLS
 #define RK_BOOST_VOL_CELLS 0   /* every handheld's own */
 #endif
+/* The codec's level control, its top and the backlight's file, where the
+ * handheld's are not the RK817's and the Pixel 2's (RK_GAIN_CTL,
+ * RK_GAIN_RAW_MAX, RK_BACKLIGHT: the Smart Pro S's in port/smartpros.c, the
+ * launcher's src/device/smartpros_levels.h), and its backlight's rungs
+ * (RK_BRIGHT_LADDER, an initializer) */
+#ifndef RK_GAIN_CTL
+#define RK_GAIN_CTL "Master Playback Volume"
+#endif
+#ifndef RK_GAIN_RAW_MAX
+#define RK_GAIN_RAW_MAX 255
+#endif
+#ifndef RK_BACKLIGHT
+#define RK_BACKLIGHT "/sys/class/backlight/backlight/brightness"
+#endif
+#ifndef RK_BRIGHT_LADDER
+#define RK_BRIGHT_LADDER { 9, 13, 17, 23, 31, 42, 57, 77, 103, 140, 189, 255 }
+#endif
 
 #include <SDL.h>
 
@@ -251,7 +268,7 @@ struct dm_ctl_elem_value {
 #define DM_CTL_ELEM_READ   _IOWR('U', 0x12, struct dm_ctl_elem_value)
 #define DM_CTL_ELEM_WRITE  _IOWR('U', 0x13, struct dm_ctl_elem_value)
 
-#define GAIN_CTL     "Master Playback Volume"
+#define GAIN_CTL     RK_GAIN_CTL
 #define GAIN_LEVELS  20         /* what the USER moves in: 20 steps of 5% */
 
 /* The windows the twenty levels spread over, as ATTENUATION from the
@@ -273,7 +290,7 @@ struct dm_ctl_elem_value {
  * same numbers and the same rounding on both sides, for the reason brick.c
  * gives: a level that crosses the socket has to mean the same thing on both.
  * Change one, change the other. */
-#define GAIN_RAW_MAX    255
+#define GAIN_RAW_MAX    RK_GAIN_RAW_MAX
 #if !RK_LEVELS
 #define SPK_ATT_TOP     0
 #define SPK_ATT_BOTTOM  97   /* 87 until 1.0.6: two old steps under the old floor */
@@ -306,10 +323,8 @@ static int  g_level = -1;           /* the position last read or written; -1 non
  * display's gamma table takes the light to 9/17 and 13/17 of it
  * (port/panelgamma.h; display_gamma sets it). The rungs are equal ratios from
  * 9 to 255, since brightness is perceived in ratios (spike 2026-08-26). */
-#define BACKLIGHT "/sys/class/backlight/backlight/brightness"
-static const unsigned char bright_ladder[] = {
-	9, 13, 17, 23, 31, 42, 57, 77, 103, 140, 189, 255
-};
+#define BACKLIGHT RK_BACKLIGHT
+static const unsigned char bright_ladder[] = RK_BRIGHT_LADDER;
 #define BRIGHT_LEVELS ((int)(sizeof bright_ladder / sizeof bright_ladder[0]) - 1)
 
 /* ---------- input ----------------------------------------------------------- */

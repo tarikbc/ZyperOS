@@ -1,14 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* sppad: the TrimUI Smart Pro's buttons and sticks as one gamepad.
+/* sppad: the buttons and sticks of TrimUI's two-half handhelds (the Smart
+ * Pro, the Smart Pro S) as one gamepad.
  *
- * Every control of the Smart Pro is on one of two small controllers, one in
- * each half of the body, which send what they read on serial ports
- * (tools/sppad.h). Nothing in the kernel reads them, so this does: it powers
- * both halves (GPIO 110 and 114, driven high), reads both ports, and sends
- * one gamepad through uinput, "Smart Pro Gamepad", with the GKD Pixel 2's key
- * codes as the Brick's brick-pad sends them, so the launcher and Diatom find
- * and read it as they do the Brick's (by its BTN_SOUTH), and the two sticks
- * as ABS_X/ABS_Y and ABS_RX/ABS_RY.
+ * Every control is on one of two small controllers, one in each half of the
+ * body, which send what they read on serial ports (tools/sppad.h). Nothing
+ * in the kernel reads them, so this does: it powers both halves where the
+ * board says so (the Smart Pro's GPIO 110 and 114, driven high; the Smart Pro
+ * S's device tree powers its own), reads both ports, and sends one gamepad
+ * through uinput, named as the board says ("Smart Pro Gamepad"), with the GKD
+ * Pixel 2's key codes as the Brick's brick-pad sends them, so the launcher
+ * and Diatom find and read it as they do the Brick's (by its BTN_SOUTH), and
+ * the two sticks as ABS_X/ABS_Y and ABS_RX/ABS_RY. The board is the build's:
+ * SP_BOARD names it (mk/cross.mk), its facts in tools/sppad_<id>.c.
  *
  * A half that sends nothing (a ribbon out, a half not powered) leaves the
  * other working; the log says which half went silent, and when it speaks
@@ -54,15 +57,13 @@ int main(void)
 
 #define QUIET_MS 2000   /* a half with no frame this long is said to be silent */
 #define STICK_LOG_MS 5000   /* the most often a half's stick readings are logged */
+#define SP_MAX_KEYS 32      /* a half's keys that change in one frame, at most: a bit each */
 
-static const struct {
-	const char *port;
-	int         power_gpio;
-	const char *name;
-} halves[SP_HALVES] = {
-	[SP_LEFT]  = { "/dev/ttyS4", 110, "left" },
-	[SP_RIGHT] = { "/dev/ttyS3", 114, "right" },
-};
+#ifndef SP_BOARD
+#error "SP_BOARD names the handheld's board (mk/cross.mk): sp_board_<id>"
+#endif
+static const sp_board *const board = &SP_BOARD;
+#define halves (board->halves)
 
 static volatile sig_atomic_t stop;
 
@@ -146,13 +147,13 @@ static int open_pad(void)
 	if (fd < 0) return -1;
 	ioctl(fd, UI_SET_EVBIT, EV_KEY);
 	ioctl(fd, UI_SET_EVBIT, EV_ABS);
-	for (i = 0; i < sp_n_buttons; i++) ioctl(fd, UI_SET_KEYBIT, sp_buttons[i].code);
+	for (i = 0; i < board->n_buttons; i++) ioctl(fd, UI_SET_KEYBIT, board->buttons[i].code);
 	ioctl(fd, UI_SET_ABSBIT, ABS_X);
 	ioctl(fd, UI_SET_ABSBIT, ABS_Y);
 	ioctl(fd, UI_SET_ABSBIT, ABS_RX);
 	ioctl(fd, UI_SET_ABSBIT, ABS_RY);
 	memset(&d, 0, sizeof d);
-	snprintf(d.name, sizeof d.name, "Smart Pro Gamepad");
+	snprintf(d.name, sizeof d.name, "%s", board->pad_name);
 	d.id.bustype = BUS_VIRTUAL;
 	abs_axis(&d, ABS_X);
 	abs_axis(&d, ABS_Y);
@@ -181,7 +182,7 @@ int main(int argc, char **argv)
 	static const int stick_x[SP_HALVES] = { ABS_X, ABS_RX }, stick_y[SP_HALVES] = { ABS_Y, ABS_RY };
 	sp_reader     reader[SP_HALVES];
 	sp_axis       ax[SP_HALVES], ay[SP_HALVES];
-	uint8_t       was[SP_HALVES] = { 0, 0 };
+	sp_mask       was[SP_HALVES] = { 0, 0 };
 	int           port[SP_HALVES], last_x[SP_HALVES] = { 0, 0 }, last_y[SP_HALVES] = { 0, 0 };
 	unsigned long last_frame[SP_HALVES];
 	bool          silent[SP_HALVES] = { false, false };
@@ -192,6 +193,7 @@ int main(int argc, char **argv)
 	/* The calibration's order (tools/sppad.h): x, y, rx, ry */
 	sp_axis *const axes[SP_AXES] = { &ax[SP_LEFT], &ay[SP_LEFT], &ax[SP_RIGHT], &ay[SP_RIGHT] };
 	struct sigaction sa;
+	bool powered = false;
 	int pad, ctl, h;
 
 	memset(&sa, 0, sizeof sa);
@@ -200,16 +202,20 @@ int main(int argc, char **argv)
 	sigaction(SIGINT, &sa, NULL);
 
 	for (h = 0; h < SP_HALVES; h++) {
-		power_on(halves[h].power_gpio);
+		if (halves[h].power_gpio >= 0) {
+			power_on(halves[h].power_gpio);
+			powered = true;
+		}
 		sp_reader_init(&reader[h]);
 		sp_axis_init(&ax[h]);
 		sp_axis_init(&ay[h]);
+		ax[h].ahead = board->x_ahead;
 		logged_x[h] = ax[h];
 		logged_y[h] = ay[h];
 		last_frame[h] = now_ms();
 	}
 	/* The halves start as they are powered; a moment for them */
-	usleep(100 * 1000);
+	if (powered) usleep(100 * 1000);
 	for (h = 0; h < SP_HALVES; h++) {
 		port[h] = open_port(halves[h].port);
 		if (port[h] < 0)
@@ -222,7 +228,7 @@ int main(int argc, char **argv)
 		fprintf(stderr, "sppad: no uinput gamepad: %s\n", strerror(errno));
 		return 1;
 	}
-	fprintf(stderr, "sppad: Smart Pro Gamepad up, the left half on %s, the right on %s\n",
+	fprintf(stderr, "sppad: %s up, the left half on %s, the right on %s\n", board->pad_name,
 	        halves[SP_LEFT].port, halves[SP_RIGHT].port);
 	if ((ctl = sp_listen(SP_SOCK)) < 0)
 		fprintf(stderr, "sppad: no calibration socket %s; the sticks learn their reach as they go\n", SP_SOCK);
@@ -255,10 +261,10 @@ int main(int argc, char **argv)
 			if (!(pf[i].revents & POLLIN)) continue;
 			got = read(port[h], buf, sizeof buf);
 			if (got <= 0) continue;
-			n = sp_feed(&reader[h], buf, (size_t)got, fr, 16);
+			n = sp_feed(&reader[h], board, (sp_half)h, buf, (size_t)got, fr, 16);
 			for (k = 0; k < n; k++) {
-				int codes[8], values[8], m = sp_key_changes((sp_half)h, was[h], fr[k].buttons,
-				                                            codes, values, 8), j, x, y;
+				int codes[SP_MAX_KEYS], values[SP_MAX_KEYS], j, x, y,
+				    m = sp_key_changes(board, (sp_half)h, was[h], fr[k].buttons, codes, values, SP_MAX_KEYS);
 
 				for (j = 0; j < m; j++) emit(pad, EV_KEY, codes[j], values[j]);
 				was[h] = fr[k].buttons;
@@ -268,8 +274,8 @@ int main(int argc, char **argv)
 				if (y != last_y[h]) emit(pad, EV_ABS, stick_y[h], last_y[h] = y);
 				emit(pad, EV_SYN, SYN_REPORT, 0);
 				if (verbose)
-					fprintf(stderr, "sppad: %s 0x%02x x %u y %u\n", halves[h].name,
-					        fr[k].buttons, fr[k].x, fr[k].y);
+					fprintf(stderr, "sppad: %s 0x%08x x %u y %u\n", halves[h].name,
+					        (unsigned)fr[k].buttons, fr[k].x, fr[k].y);
 			}
 			if (n > 0) {
 				last_frame[h] = now_ms();
@@ -312,7 +318,8 @@ int main(int argc, char **argv)
 	}
 	/* Every key up before the gamepad goes, so nothing stays held */
 	for (h = 0; h < SP_HALVES; h++) {
-		int codes[8], values[8], m = sp_key_changes((sp_half)h, was[h], 0, codes, values, 8), j;
+		int codes[SP_MAX_KEYS], values[SP_MAX_KEYS], j,
+		    m = sp_key_changes(board, (sp_half)h, was[h], 0, codes, values, SP_MAX_KEYS);
 
 		for (j = 0; j < m; j++) emit(pad, EV_KEY, codes[j], values[j]);
 	}

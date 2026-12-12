@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The Smart Pro's controls on a computer (tools/sppad.h): frames found in a
- * stream however the reads cut it and whatever junk comes before them, every
- * press reported, even one that lasts a frame, the buttons as the keys the
- * launcher and Diatom read, a stick's axis with its centre learned at rest
- * only, and the stick calibration's commands: each way's own gain, the
- * readings as they are while it measures, the reach learned as it goes
- * again.
+/* The two-half pads' controls on a computer (tools/sppad.h), the Smart
+ * Pro's board first: frames found in a stream however the reads cut it and
+ * whatever junk comes before them, every press reported, even one that lasts
+ * a frame, the buttons as the keys the launcher and Diatom read, a stick's
+ * axis with its centre learned at rest only, and the stick calibration's
+ * commands: each way's own gain, the readings as they are while it measures,
+ * the reach learned as it goes again. Then the Smart Pro S's board: its
+ * 19-byte frames, its 32-bit buttons and its keys, and its X as read.
  *
  *   make check-sppad
  */
@@ -13,6 +14,10 @@
 
 #include <stdio.h>
 #include <string.h>
+
+/* The Smart Pro's board, whose frames most of the checks make */
+#define SP (&sp_board_smartpro)
+#define SP_FRAME_LEN 8
 
 static int fails, checks;
 
@@ -49,7 +54,7 @@ static void frames(void)
 	printf("sppad-check: frames\n");
 	sp_reader_init(&r);
 	frame_bytes(b, 0x21, 2000, 2048);
-	n = sp_feed(&r, b, 8, out, 16);
+	n = sp_feed(&r, SP, SP_LEFT, b, 8, out, 16);
 	CHECK(n == 1 && is(&out[0], 0x21, 2000, 2048), "a whole frame: its buttons, X and Y (high byte first)");
 	CHECK(r.frames == 1 && r.skipped == 0, "one frame, nothing passed over");
 
@@ -57,8 +62,8 @@ static void frames(void)
 		int got;
 
 		sp_reader_init(&r);
-		got = sp_feed(&r, b, (size_t)cut, out, 16);
-		got += sp_feed(&r, b + cut, (size_t)(SP_FRAME_LEN - cut), out + got, 16 - got);
+		got = sp_feed(&r, SP, SP_LEFT, b, (size_t)cut, out, 16);
+		got += sp_feed(&r, SP, SP_LEFT, b + cut, (size_t)(SP_FRAME_LEN - cut), out + got, 16 - got);
 		CHECK(got == 1 && is(&out[0], 0x21, 2000, 2048), "a frame cut after byte %d: found once, whole", cut);
 	}
 
@@ -66,7 +71,7 @@ static void frames(void)
 	sp_reader_init(&r);
 	b[0] = 0x12; b[1] = SP_HEAD; b[2] = 0x40; b[3] = 0x00;
 	frame_bytes(b + 4, 0x80, 1, 2);
-	n = sp_feed(&r, b, 12, out, 16);
+	n = sp_feed(&r, SP, SP_LEFT, b, 12, out, 16);
 	CHECK(n == 1 && is(&out[0], 0x80, 1, 2), "junk with a stray head before a frame: the frame (%d)", n);
 	CHECK(r.skipped == 4, "the 4 bytes of junk passed over (%lu)", r.skipped);
 
@@ -74,20 +79,20 @@ static void frames(void)
 	sp_reader_init(&r);
 	frame_bytes(b, 0xFF, 0x00FF, 0xFFFF);
 	b[7] = SP_TAIL;
-	n = sp_feed(&r, b, 8, out, 16);
+	n = sp_feed(&r, SP, SP_LEFT, b, 8, out, 16);
 	CHECK(n == 1 && is(&out[0], 0xFF, 0x00FF, 0xFFFF), "0xFF inside a frame is data");
 
 	/* A frame cut short (its tail lost), then a whole one */
 	sp_reader_init(&r);
 	frame_bytes(b, 0x01, 10, 20);
 	frame_bytes(b + 5, 0x02, 30, 40);
-	n = sp_feed(&r, b, 13, out, 16);
+	n = sp_feed(&r, SP, SP_LEFT, b, 13, out, 16);
 	CHECK(n == 1 && is(&out[0], 0x02, 30, 40), "a frame cut short, then a whole one: the whole one (%d)", n);
 
 	/* More frames than room: the room's worth, the rest counted */
 	sp_reader_init(&r);
 	for (n = 0; n < 4; n++) frame_bytes(b + n * 8, (uint8_t)n, 0, 0);
-	n = sp_feed(&r, b, 32, out, 3);
+	n = sp_feed(&r, SP, SP_LEFT, b, 32, out, 3);
 	CHECK(n == 3 && out[2].buttons == 2 && r.lost == 1, "4 frames, room for 3: 3, and 1 lost (%lu)", r.lost);
 }
 
@@ -116,7 +121,7 @@ static void stream(void)
 	sp_reader_init(&r);
 	while (at < len) {
 		size_t take = (size_t)step < len - at ? (size_t)step : len - at;
-		int n = sp_feed(&r, s + at, take, out, 16), k;
+		int n = sp_feed(&r, SP, SP_LEFT, s + at, take, out, 16), k;
 
 		for (k = 0; k < n; k++, found++)
 			if (out[k].buttons != (uint8_t)found || out[k].x != (uint16_t)(found * 7)) in_order = 0;
@@ -131,8 +136,8 @@ static int code_of(const char *name)
 {
 	int i;
 
-	for (i = 0; i < sp_n_buttons; i++)
-		if (!strcmp(sp_buttons[i].name, name)) return sp_buttons[i].code;
+	for (i = 0; i < SP->n_buttons; i++)
+		if (!strcmp(SP->buttons[i].name, name)) return SP->buttons[i].code;
 	return -1;
 }
 
@@ -141,13 +146,13 @@ static void buttons(void)
 	int codes[16], values[16], n, i, j;
 
 	printf("sppad-check: the buttons\n");
-	CHECK(sp_n_buttons == 15, "15 buttons: 7 on the left, 8 on the right (%d)", sp_n_buttons);
-	for (i = 0; i < sp_n_buttons; i++)
-		for (j = i + 1; j < sp_n_buttons; j++) {
-			CHECK(sp_buttons[i].code != sp_buttons[j].code, "%s and %s send different keys",
-			      sp_buttons[i].name, sp_buttons[j].name);
-			CHECK(sp_buttons[i].half != sp_buttons[j].half || sp_buttons[i].bit != sp_buttons[j].bit,
-			      "%s and %s are different bits", sp_buttons[i].name, sp_buttons[j].name);
+	CHECK(SP->n_buttons == 15, "15 buttons: 7 on the left, 8 on the right (%d)", SP->n_buttons);
+	for (i = 0; i < SP->n_buttons; i++)
+		for (j = i + 1; j < SP->n_buttons; j++) {
+			CHECK(SP->buttons[i].code != SP->buttons[j].code, "%s and %s send different keys",
+			      SP->buttons[i].name, SP->buttons[j].name);
+			CHECK(SP->buttons[i].half != SP->buttons[j].half || SP->buttons[i].bit != SP->buttons[j].bit,
+			      "%s and %s are different bits", SP->buttons[i].name, SP->buttons[j].name);
 		}
 	/* The Pixel 2's codes, as brick-pad sends them: A, B, X, Y by their
 	 * labels, the d-pad as keys, L2 and R2 as keys, MENU as BTN_MODE */
@@ -160,36 +165,36 @@ static void buttons(void)
 	CHECK(code_of("Select") == BTN_SELECT && code_of("Start") == BTN_START && code_of("Menu") == BTN_MODE,
 	      "SELECT, START and MENU");
 
-	n = sp_key_changes(SP_LEFT, 0x00, 0x04, codes, values, 16);
+	n = sp_key_changes(SP, SP_LEFT, 0x00, 0x04, codes, values, 16);
 	CHECK(n == 1 && codes[0] == BTN_DPAD_UP && values[0] == 1, "left 0x04 down: up");
 	/* The right half's face bits as a real Smart Pro sends them
 	 * (moroboshi69's, 2026-11-30: A and B, X and Y had been swapped) */
-	n = sp_key_changes(SP_RIGHT, 0x00, 0x10, codes, values, 16);
+	n = sp_key_changes(SP, SP_RIGHT, 0x00, 0x10, codes, values, 16);
 	CHECK(n == 1 && codes[0] == BTN_SOUTH && values[0] == 1, "right 0x10 down: A");
-	n = sp_key_changes(SP_RIGHT, 0x10, 0x00, codes, values, 16);
+	n = sp_key_changes(SP, SP_RIGHT, 0x10, 0x00, codes, values, 16);
 	CHECK(n == 1 && codes[0] == BTN_SOUTH && values[0] == 0, "and up again");
-	n = sp_key_changes(SP_RIGHT, 0x00, 0x20, codes, values, 16);
+	n = sp_key_changes(SP, SP_RIGHT, 0x00, 0x20, codes, values, 16);
 	CHECK(n == 1 && codes[0] == BTN_EAST && values[0] == 1, "right 0x20 down: B");
-	n = sp_key_changes(SP_RIGHT, 0x00, 0x04, codes, values, 16);
+	n = sp_key_changes(SP, SP_RIGHT, 0x00, 0x04, codes, values, 16);
 	CHECK(n == 1 && codes[0] == BTN_NORTH && values[0] == 1, "right 0x04 down: X");
-	n = sp_key_changes(SP_RIGHT, 0x00, 0x08, codes, values, 16);
+	n = sp_key_changes(SP, SP_RIGHT, 0x00, 0x08, codes, values, 16);
 	CHECK(n == 1 && codes[0] == BTN_WEST && values[0] == 1, "right 0x08 down: Y");
-	n = sp_key_changes(SP_LEFT, 0x81, 0x22, codes, values, 16);
+	n = sp_key_changes(SP, SP_LEFT, 0x81, 0x22, codes, values, 16);
 	CHECK(n == 4, "MENU and L1 up, L2 and down down: four changes (%d)", n);
 	/* MENU and L2 in one frame (the lock's chord, pressed together): MENU
 	 * down first and up last, so the launcher sees MENU held under L2 */
-	n = sp_key_changes(SP_LEFT, 0x00, 0x82, codes, values, 16);
+	n = sp_key_changes(SP, SP_LEFT, 0x00, 0x82, codes, values, 16);
 	CHECK(n == 2 && codes[0] == BTN_MODE && values[0] == 1 && codes[1] == BTN_TL2 && values[1] == 1,
 	      "MENU and L2 down in one frame: MENU first");
-	n = sp_key_changes(SP_LEFT, 0x82, 0x00, codes, values, 16);
+	n = sp_key_changes(SP, SP_LEFT, 0x82, 0x00, codes, values, 16);
 	CHECK(n == 2 && codes[0] == BTN_TL2 && values[0] == 0 && codes[1] == BTN_MODE && values[1] == 0,
 	      "MENU and L2 up in one frame: MENU last");
-	n = sp_key_changes(SP_LEFT, 0x02, 0x80, codes, values, 16);
+	n = sp_key_changes(SP, SP_LEFT, 0x02, 0x80, codes, values, 16);
 	CHECK(n == 2 && codes[0] == BTN_TL2 && values[0] == 0 && codes[1] == BTN_MODE && values[1] == 1,
 	      "L2 up and MENU down in one frame: L2 up, then MENU");
-	n = sp_key_changes(SP_LEFT, 0x00, 0x40, codes, values, 16);
+	n = sp_key_changes(SP, SP_LEFT, 0x00, 0x40, codes, values, 16);
 	CHECK(n == 0, "a bit no button is (left 0x40): nothing");
-	n = sp_key_changes(SP_LEFT, 0x13, 0x13, codes, values, 16);
+	n = sp_key_changes(SP, SP_LEFT, 0x13, 0x13, codes, values, 16);
 	CHECK(n == 0, "nothing changed: nothing");
 
 	/* A press one frame long: down, then up, both said */
@@ -204,9 +209,9 @@ static void buttons(void)
 		frame_bytes(b + 8, 0x20, 0, 0);
 		frame_bytes(b + 16, 0x00, 0, 0);
 		sp_reader_init(&r);
-		n = sp_feed(&r, b, 24, out, 4);
+		n = sp_feed(&r, SP, SP_LEFT, b, 24, out, 4);
 		for (k = 0; k < n; k++) {
-			int m = sp_key_changes(SP_RIGHT, was, out[k].buttons, codes, values, 16);
+			int m = sp_key_changes(SP, SP_RIGHT, was, out[k].buttons, codes, values, 16);
 
 			for (i = 0; i < m; i++)
 				if (codes[i] == BTN_EAST) { if (values[i]) down++; else up++; }
@@ -392,6 +397,106 @@ static void gains(void)
 	CHECK(sp_command(four, "state\n", reply, sizeof reply), "a command's line end not taken");
 }
 
+/* The Smart Pro S's board (tools/sppad_smartpros.c): a frame as a half sends
+ * it, 19 bytes, the buttons a 32-bit word and every word low byte first; X at
+ * `at`, Y after it, the other half's words left at 0 */
+static void s_frame_bytes(uint8_t *b, sp_half half, uint32_t buttons, uint16_t x, uint16_t y)
+{
+	const int at = sp_board_smartpros.stick_at[half];
+	int i;
+
+	memset(b, 0, 19);
+	b[0] = SP_HEAD;
+	for (i = 0; i < 4; i++) b[2 + i] = (uint8_t)(buttons >> (8 * i));
+	b[at] = (uint8_t)x;
+	b[at + 1] = (uint8_t)(x >> 8);
+	b[at + 2] = (uint8_t)y;
+	b[at + 3] = (uint8_t)(y >> 8);
+	b[18] = SP_TAIL;
+}
+
+static int s_code_of(const char *name)
+{
+	const sp_board *b = &sp_board_smartpros;
+	int i;
+
+	for (i = 0; i < b->n_buttons; i++)
+		if (!strcmp(b->buttons[i].name, name)) return b->buttons[i].code;
+	return -1;
+}
+
+static void smartpros(void)
+{
+	const sp_board *B = &sp_board_smartpros;
+	sp_reader r;
+	sp_frame out[16];
+	uint8_t b[64];
+	int codes[32], values[32], n, i, j, cut, v;
+	sp_axis a;
+
+	printf("sppad-check: the Smart Pro S's board\n");
+	CHECK(B->frame_len == 19 && B->mask_len == 4 && B->sticks_le, "19-byte frames, 4 bytes of buttons, low first");
+	sp_reader_init(&r);
+	s_frame_bytes(b, SP_LEFT, 1u << 16 | 1u << 4, 0x0123, 0x0abc);
+	n = sp_feed(&r, B, SP_LEFT, b, 19, out, 16);
+	CHECK(n == 1 && out[0].buttons == (1u << 16 | 1u << 4) && out[0].x == 0x0123 && out[0].y == 0x0abc,
+	      "a left frame: MENU and up, the left stick's X and Y from bytes 6 and 8");
+	sp_reader_init(&r);
+	s_frame_bytes(b, SP_RIGHT, 1u << 8, 0x0fff, 0x0001);
+	n = sp_feed(&r, B, SP_RIGHT, b, 19, out, 16);
+	CHECK(n == 1 && out[0].buttons == 1u << 8 && out[0].x == 0x0fff && out[0].y == 0x0001,
+	      "a right frame: A, the right stick's X and Y from bytes 10 and 12");
+	for (cut = 1; cut < 19; cut++) {
+		int got;
+
+		sp_reader_init(&r);
+		got = sp_feed(&r, B, SP_RIGHT, b, (size_t)cut, out, 16);
+		got += sp_feed(&r, B, SP_RIGHT, b + cut, (size_t)(19 - cut), out + got, 16 - got);
+		CHECK(got == 1 && out[0].buttons == 1u << 8, "a frame cut after byte %d: found once, whole", cut);
+	}
+	/* An 8-byte frame of the Smart Pro's is no frame here */
+	sp_reader_init(&r);
+	frame_bytes(b, 0x21, 2000, 2048);
+	s_frame_bytes(b + 8, SP_LEFT, 1u << 10, 1, 2);
+	n = sp_feed(&r, B, SP_LEFT, b, 27, out, 16);
+	CHECK(n == 1 && out[0].buttons == 1u << 10, "a short frame before a whole one: the whole one (%d)", n);
+
+	CHECK(B->n_buttons == 17, "17 buttons: 8 on the left, 9 on the right (%d)", B->n_buttons);
+	for (i = 0; i < B->n_buttons; i++)
+		for (j = i + 1; j < B->n_buttons; j++) {
+			CHECK(B->buttons[i].code != B->buttons[j].code, "%s and %s send different keys",
+			      B->buttons[i].name, B->buttons[j].name);
+			CHECK(B->buttons[i].half != B->buttons[j].half || B->buttons[i].bit != B->buttons[j].bit,
+			      "%s and %s are different bits", B->buttons[i].name, B->buttons[j].name);
+		}
+	CHECK(s_code_of("A") == BTN_SOUTH && s_code_of("B") == BTN_EAST && s_code_of("X") == BTN_NORTH &&
+	      s_code_of("Y") == BTN_WEST, "A, B, X and Y as SOUTH, EAST, NORTH and WEST, as every Brick-family pad");
+	CHECK(s_code_of("L3") == BTN_TRIGGER_HAPPY2 && s_code_of("R3") == BTN_TRIGGER_HAPPY3,
+	      "L3 and R3 as the Brick Pro's");
+	CHECK(s_code_of("Menu") == BTN_MODE && s_code_of("Select") == BTN_SELECT && s_code_of("Start") == BTN_START,
+	      "MENU, SELECT and START");
+	n = sp_key_changes(B, SP_RIGHT, 0, 1u << 0, codes, values, 32);
+	CHECK(n == 1 && codes[0] == BTN_EAST && values[0] == 1, "right bit 0 down: B");
+	n = sp_key_changes(B, SP_LEFT, 0, 1u << 16 | 1u << 12, codes, values, 32);
+	CHECK(n == 2 && codes[0] == BTN_MODE && codes[1] == BTN_TL2, "MENU and L2 in one frame: MENU first");
+	n = sp_key_changes(B, SP_LEFT, 0, 1u << 31, codes, values, 32);
+	CHECK(n == 0, "a bit no button is (left bit 31): nothing");
+
+	/* X as read: a larger reading is further right, so reported positive */
+	sp_axis_init(&a);
+	a.ahead = B->x_ahead;
+	for (i = 0; i < SP_CENTRE_READS; i++) sp_axis_value(&a, 2048);
+	v = sp_axis_value(&a, 2048 + SP_FIRST_REACH(2048));
+	CHECK(v == SP_AXIS_MAX, "X as read: a third over the centre is the end, + (%d)", v);
+	v = sp_axis_value(&a, 2048 - SP_FIRST_REACH(2048));
+	CHECK(v == -SP_AXIS_MAX, "and under it the other end (%d)", v);
+	v = sp_axis_value(&a, 4000);
+	CHECK(v == SP_AXIS_MAX && a.hi == 4000 && sp_axis_gain(&a, 1) < 0,
+	      "further: the end moves out, and the + way's learned gain follows it (%d)", sp_axis_gain(&a, 1));
+	CHECK(sp_axis_gain(&a, 1) == -(int)(((long)SP_AXIS_MAX * 100 + (4000 - 2048) / 2) / (4000 - 2048)),
+	      "the + way's reach is the high side's for X as read");
+}
+
 static void silent(void)
 {
 	printf("sppad-check: a silent half\n");
@@ -409,6 +514,7 @@ int main(void)
 	rest();
 	gains();
 	silent();
+	smartpros();
 	printf("sppad-check: %d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;
 }

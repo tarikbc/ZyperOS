@@ -263,12 +263,14 @@ $(BUILD)/zyhome: tools/zyhome.c tools/zychord.h src/ctl.c src/ctl.h \
 	      -DZYHOME_INPUT_H='"device/$(DEVICE)_input.h"' -DZYHOME_INPUT=$(ZYHOME_INPUT) \
 	      $(LDFLAGS) -o $@ tools/zyhome.c src/ctl.c
 
-# The Smart Pro's two serial halves as one gamepad (tools/sppad.c), which
-# the system's start script runs before ZyperOS (plastron's package/zyperos)
-SPPAD_SRC := tools/sppad.c tools/sppad_frame.c tools/sppad_ctl.c
+# The two serial halves as one gamepad (tools/sppad.c), which the system's
+# start script runs before ZyperOS (plastron's package/zyperos): the
+# handheld's own board, tools/sppad_<id>.c, named to it as SP_BOARD
+SPPAD_SRC := tools/sppad.c tools/sppad_frame.c tools/sppad_ctl.c tools/sppad_$(DEVICE).c
 $(BUILD)/sppad: $(SPPAD_SRC) tools/sppad.h
 	mkdir -p $(BUILD)
-	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -D_GNU_SOURCE $(LDFLAGS) -o $@ $(SPPAD_SRC)
+	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -D_GNU_SOURCE -DSP_BOARD=sp_board_$(DEVICE) \
+	      $(LDFLAGS) -o $@ $(SPPAD_SRC)
 
 # This handheld's own place on its USB cable's network (src/cableid.h), for
 # plastron's gadget scripts at boot: every device's, part of the system as

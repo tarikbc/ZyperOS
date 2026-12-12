@@ -72,6 +72,32 @@
 #ifndef RK_LEVELS_H
 #define RK_LEVELS_H      "pixel2_levels.h"
 #endif
+/* The battery's and the charger's power supplies, their folders under
+ * /sys/class/power_supply: the RK817's on the Pixel 2 and the R36S, the
+ * AXP2202's on the Smart Pro S (src/device/smartpros.c) */
+#ifndef RK_BATTERY
+#define RK_BATTERY       "/sys/class/power_supply/battery"
+#endif
+#ifndef RK_CHARGER
+#define RK_CHARGER       "/sys/class/power_supply/rk817-charger"
+#endif
+/* The backlight's folder under /sys/class/backlight, as the device tree
+ * names it */
+#ifndef RK_BACKLIGHT_DIR
+#define RK_BACKLIGHT_DIR "/sys/class/backlight/backlight"
+#endif
+/* A mute switch, its EV_SW code on the input node that has it, read as the
+ * Brick's side switch is (src/device/brick.c): 1 is muted. -1 for none, the
+ * Pixel 2's and the R36S's */
+#ifndef RK_MUTE_SW
+#define RK_MUTE_SW       -1
+#endif
+/* Wi-Fi on a chip of the board's own, whose driver Wi-Fi Off takes out, as
+ * the Brick's is (plastron's init.d/wpa_supplicant: radio, stop): 1. 0 for
+ * a USB adapter, the Pixel 2's */
+#ifndef RK_WIFI_CHIP
+#define RK_WIFI_CHIP     0
+#endif
 
 #include <dirent.h>
 #include <errno.h>
@@ -807,6 +833,7 @@ static int pad_node = -1;   /* its N in /dev/input/eventN, for the motor (plat_r
 static int fd_keys = -1;    /* "gpio-keys": volume */
 static int fd_power = -1;   /* "rk805 pwrkey" */
 static int jack_fd = -1;    /* "rk817_int Headphones": the jack switch, for the settings */
+static int mute_fd = -1;    /* the mute switch's node, where RK_MUTE_SW names one */
 static int dbg_input;
 /* The pad's sticks, where its profile has them (the R36S's): each axis
  * its profile reads, with its range and flat as the kernel gives them, told
@@ -870,6 +897,7 @@ static void input_scan(void)
 		else if (fd_keys < 0  && BIT_IS_SET(keys, KEY_VOLUMEUP))        fd_keys = fd;
 		else if (fd_power < 0 && BIT_IS_SET(keys, KEY_POWER))           fd_power = fd;
 		else if (RK_JACK && jack_fd < 0 && BIT_IS_SET(sw, SW_HEADPHONE_INSERT)) jack_fd = fd;
+		else if (RK_MUTE_SW >= 0 && mute_fd < 0 && BIT_IS_SET(sw, RK_MUTE_SW >= 0 ? RK_MUTE_SW : 0)) mute_fd = fd;
 		else kept = false;
 		if (!kept) close(fd);
 	}
@@ -1063,6 +1091,10 @@ void plat_input_poll(in_state *st)
 	plat_in_begin(st);
 	/* Whoever pumps input owns the volume; see the Brick's file. */
 	plat_audio_jack_poll();
+#if RK_MUTE_SW >= 0
+	/* And the mute switch, for the same reason and on the same frame */
+	plat_mute_poll(true);
+#endif
 	while (SDL_PollEvent(&e))
 		if (e.type == SDL_QUIT) st->quit_requested = true;
 	poll_fd(fd_pad, st);
@@ -1153,7 +1185,7 @@ _Static_assert(BRIGHT_MAX == PLAT_BRIGHT_MAX, "bright_ladder vs PLAT_BRIGHT_MAX"
 
 /* The backlight's files, its level kept while off, and the lock the
  * watchdog's thread shares (plat_backlight, below) */
-static px2bl           backlight = PX2BL_INIT("/sys/class/backlight/backlight");
+static px2bl           backlight = PX2BL_INIT(RK_BACKLIGHT_DIR);
 static pthread_mutex_t backlight_mx = PTHREAD_MUTEX_INITIALIZER;
 
 static unsigned backlight_ms(void)
@@ -1243,10 +1275,20 @@ static void ctl_write(const char *name, long raw)
 		fprintf(stderr, "settings: mixer rejected '%s' = %ld\n", name, raw);
 }
 
+#if RK_MUTE_SW >= 0
+static int muted = -1;      /* the mute switch: 1 muted, 0 not, -1 not read yet */
+#endif
+
 static void apply_volume(int v)
 {
 	int hp = jack_present();
+#if RK_MUTE_SW >= 0
+	/* The switch cuts as level 0 does, on every route that applies a
+	 * level, as the Brick's does (src/device/brick.c, apply_volume) */
+	long raw = px2_gain_raw(muted == 1 ? 0 : v, hp);
+#else
 	long raw = px2_gain_raw(v, hp);
+#endif
 
 	jack_was = hp;
 	cur_vol = v;
@@ -1764,7 +1806,7 @@ usb_peer plat_usb_peer(void)
 	 * the PHY's detection runs on a timer and could keep a quick replug's
 	 * old answer, so a cable out and in again within a second looked like
 	 * one plug (2026-11-05) */
-	if ((fd = open("/sys/class/power_supply/rk817-charger/online", O_RDONLY | O_CLOEXEC)) >= 0) {
+	if ((fd = open(RK_CHARGER "/online", O_RDONLY | O_CLOEXEC)) >= 0) {
 		if (read(fd, in, sizeof in - 1) < 0) in[0] = '\0';
 		close(fd);
 		if (in[0] == '0') return USB_PEER_NONE;
@@ -2297,11 +2339,54 @@ void plat_cable_reconnect(void)
 	gadget_fresh();
 }
 
+#if RK_MUTE_SW >= 0
+/* The mute switch (RK_MUTE_SW), read as the Brick's side switch is
+ * (src/device/brick.c says why the switch's place, not its events): its
+ * state on its node (EVIOCGSW), which says where it points at any time, at
+ * the start too. Out of a game this side is the only writer, and applies its
+ * level with the cut; during one Diatom owns the level, so this side cuts at
+ * once and tells Diatom, whose SETMUTE makes the cut stick (the Brick's
+ * reasons, the same two steps). */
+static bool mute_switch_on(void)
+{
+	unsigned long bits[NLONGS(SW_MAX)];
+
+	if (mute_fd < 0) return false;
+	memset(bits, 0, sizeof bits);
+	if (ioctl(mute_fd, EVIOCGSW(sizeof bits), bits) < 0) return false;
+	return BIT_IS_SET(bits, RK_MUTE_SW);
+}
+
+bool plat_mute_poll(bool own_volume)
+{
+	int now;
+
+	if (mute_fd < 0) return false;
+	now = mute_switch_on() ? 1 : 0;
+	if (now == muted) return false;
+	muted = now;
+	fprintf(stderr, "settings: mute switch %s\n", now ? "on" : "off");
+	if (own_volume) {
+		if (cur_vol >= 0) apply_volume(cur_vol);
+		return true;
+	}
+	plat_resident_tell("SETMUTE\ton=%d", muted == 1 ? 1 : 0);
+	if (muted == 1) ctl_write(GAIN_CTL, 0);
+	return true;
+}
+
+bool plat_muted(void) { return muted == 1; }
+
+/* What this side knew of the switch was formed while it drove; a game just
+ * did, so it is read again, as the jack is */
+void device_levels_forget(void) { jack_was = -1; muted = -1; }
+#else
 /* No mute switch on this device. */
 bool plat_mute_poll(bool own_volume) { (void)own_volume; return false; }
 bool plat_muted(void) { return false; }
 
 void device_levels_forget(void) { jack_was = -1; }
+#endif
 
 int plat_volume_get(void)     { return cur_vol; }
 int plat_brightness_get(void) { return cur_bright; }
@@ -2351,6 +2436,68 @@ void plat_brightness_set(int level)
 	levels_save();
 }
 
+#if RK_WIFI_CHIP
+/* A radio on the board (RK_WIFI_CHIP), as the Brick's: Wi-Fi Off takes the
+ * chip's driver out (plastron's init.d/wpa_supplicant stop), and wlan0 goes
+ * with it, so no wlan0 is only the radio off. The hotspot's radio, with no
+ * supplicant: on is the same script's radio, the chip's modules and wlan0 up,
+ * a child followed each frame and never waited on, bound by RADIO_S; off its
+ * stop. The Brick's file says each step's reason (src/device/brick.c,
+ * plat_wifi_radio_on). */
+#define WIFI_SCRIPT "/etc/init.d/wpa_supplicant"
+#define RADIO_S     20
+static long     g_radio_pid;   /* the script bringing the chip on, while it runs */
+static unsigned g_radio_t0;
+static int      g_radio_on;    /* its answer once it ended: 1 on, -1 not; 0 before */
+
+bool plat_has_wifi(void) { return true; }
+
+static int radio_ended(int rc)
+{
+	g_radio_pid = 0;
+	if (rc != 0 || access("/sys/class/net/wlan0", F_OK) != 0) {
+		fprintf(stderr, "wifi: the radio did not come on for the hotspot (%d)\n", rc);
+		return g_radio_on = -1;
+	}
+	fprintf(stderr, "wifi: the radio on for the hotspot, no supplicant, in %u ms\n",
+	        plat_now_ms() - g_radio_t0);
+	return g_radio_on = 1;
+}
+
+int plat_wifi_radio_on(void)
+{
+	char *argv[] = { (char *)WIFI_SCRIPT, (char *)"radio", NULL };
+	int rc = -1;
+
+	if (g_radio_on) return g_radio_on;
+	if (!g_radio_pid) {
+		g_radio_t0 = plat_now_ms();
+		g_radio_pid = spawn_child(argv);
+		if (g_radio_pid <= 0) return radio_ended(-1);
+		return 0;
+	}
+	if (spawn_ended(g_radio_pid, &rc)) return radio_ended(rc);
+	if (plat_now_ms() - g_radio_t0 < RADIO_S * 1000u) return 0;
+	kill((pid_t)g_radio_pid, SIGKILL);
+	waitpid((pid_t)g_radio_pid, NULL, 0);
+	return radio_ended(-2);
+}
+
+void plat_wifi_radio_off(void)
+{
+	char *argv[] = { (char *)WIFI_SCRIPT, (char *)"stop", NULL };
+
+	/* An on still going ends first, within its bound */
+	while (g_radio_pid > 0 && g_radio_on == 0) {
+		struct timespec nap = { 0, 20 * 1000000L };
+
+		if (plat_wifi_radio_on() != 0) break;
+		nanosleep(&nap, NULL);
+	}
+	g_radio_on = 0;
+	spawn_capture(argv, NULL, 0, RADIO_S);
+}
+#else
 /* No radio on the board. Wi-Fi is a USB adapter, there while one is plugged
  * in: plastron loads its driver then (usbrole), and wlan0 is the sign. Asked
  * as menus are built, and one access() is all it costs. No Bluetooth. */
@@ -2359,6 +2506,7 @@ bool plat_has_wifi(void)      { return access("/sys/class/net/wlan0", F_OK) == 0
  * nothing to wait for */
 int  plat_wifi_radio_on(void)  { return plat_has_wifi() ? 1 : -1; }
 void plat_wifi_radio_off(void) { }
+#endif
 /* Bluetooth, the GPU's shaders, one speaker, brightness on FUNCTION with a
  * volume key (key_event), the side lights and Player 2: its profile's
  * (src/device/pixel2_profile.c). */
@@ -2608,7 +2756,7 @@ bool plat_chip_temp(int *mc)
 
 /* ---- charging ---- */
 
-#define RK817_ONLINE "/sys/class/power_supply/rk817-charger/online"
+#define RK817_ONLINE RK_CHARGER "/online"
 
 /* The cable: 1 in, 0 out, -1 unreadable. The RK817's input, or the board's
  * own charger input where it has one (RK_DC_ONLINE): in when either says so. */
@@ -2659,20 +2807,20 @@ bool plat_charge_read(ch_reading *r)
 		if (ch_fake_parse(line, r)) return true;
 	}
 	memset(r, 0, sizeof *r);
-	if ((v = read_int("/sys/class/power_supply/battery/capacity")) < 0) return false;
+	if ((v = read_int(RK_BATTERY "/capacity")) < 0) return false;
 	r->pct = v;
 	/* Into the battery positive: rk817_charger says Discharging below 0 */
-	v = read_int("/sys/class/power_supply/battery/current_avg");
+	v = read_int(RK_BATTERY "/current_avg");
 	/* -1 is read_int's no answer, and a current of -1 uA is none either */
 	r->ma_known = v != -1;
 	r->ma = r->ma_known ? v / 1000 : 0;
-	r->mv = read_int("/sys/class/power_supply/battery/voltage_avg") / 1000;
-	v = read_int("/sys/class/power_supply/battery/charge_now");
+	r->mv = read_int(RK_BATTERY "/voltage_avg") / 1000;
+	v = read_int(RK_BATTERY "/charge_now");
 	r->now_mah = v >= 0 ? v / 1000 : -1;
-	v = read_int("/sys/class/power_supply/battery/charge_full");
+	v = read_int(RK_BATTERY "/charge_full");
 	r->full_mah = v > 0 ? v / 1000 : -1;
 	r->online = charger_online() == 1;
-	if ((fd = open("/sys/class/power_supply/battery/status", O_RDONLY | O_CLOEXEC)) >= 0) {
+	if ((fd = open(RK_BATTERY "/status", O_RDONLY | O_CLOEXEC)) >= 0) {
 		n = read(fd, st, sizeof st - 1);
 		close(fd);
 		st[n > 0 ? n : 0] = '\0';
@@ -2694,8 +2842,8 @@ bool plat_charge_read(ch_reading *r)
  * battery), but a system from before that puts it 5 under, 75 to 80%, so
  * the launcher writes the start too. plastron's `make charge-limit-check`
  * holds the two numbers equal. */
-#define CHARGE_LIMIT      "/sys/class/power_supply/battery/charge_control_end_threshold"
-#define CHARGE_START      "/sys/class/power_supply/battery/charge_control_start_threshold"
+#define CHARGE_LIMIT      RK_BATTERY "/charge_control_end_threshold"
+#define CHARGE_START      RK_BATTERY "/charge_control_start_threshold"
 #define CHARGE_LIMIT_GAP  2
 #define CHARGE_LIMIT_FAKE "/tmp/zyperos_fake_charge_limit"
 
@@ -2741,7 +2889,7 @@ const char *plat_battery_info_path(void)
 	 * About with a battery in it (tools/i18n-shots.py's BATTERY_DIRS) */
 	const char *dir = getenv("ZYPEROS_BATTERY_DIR");
 
-	return dir && *dir ? dir : "/sys/class/power_supply/battery";
+	return dir && *dir ? dir : RK_BATTERY;
 }
 
 bool plat_battery(int *pct, bool *charging)
@@ -2757,7 +2905,7 @@ bool plat_battery(int *pct, bool *charging)
 		return true;
 	}
 	if (pct) {
-		if ((v = read_int("/sys/class/power_supply/battery/capacity")) < 0) return false;
+		if ((v = read_int(RK_BATTERY "/capacity")) < 0) return false;
 		*pct = v;
 	}
 	if (charging) {
@@ -2772,7 +2920,7 @@ bool plat_battery(int *pct, bool *charging)
 		}
 		/* The status is read only where online gives no answer: an
 		 * explicit zero wins over one that still says Charging or Full. */
-		if ((s = fopen("/sys/class/power_supply/battery/status", "r"))) {
+		if ((s = fopen(RK_BATTERY "/status", "r"))) {
 			bool read = fgets(st, sizeof st, s) != NULL;
 			if (read) *charging = charging_from(v, st);
 			fclose(s);

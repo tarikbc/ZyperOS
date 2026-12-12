@@ -1773,7 +1773,8 @@ check-gauge:
 # compiler only, no device.
 check-sppad:
 	@mkdir -p build-native && $(CC) -std=c11 -Wall -Wextra -Werror -O1 $(MEDIA_SAN) \
-		-o build-native/sppad-check tools/sppad-check.c tools/sppad_frame.c && build-native/sppad-check
+		-o build-native/sppad-check tools/sppad-check.c tools/sppad_frame.c tools/sppad_smartpro.c \
+		tools/sppad_smartpros.c && build-native/sppad-check
 
 # A stick as the d-pad on the launcher's screens (src/stickpad.h): half way
 # holds, under a third lets go, one direction at a time, all the way round.
@@ -2752,8 +2753,8 @@ check-device-compile:
 	done; \
 	for d in $(DEVICE_IDS); do \
 		case " $$(sed -n 's/^ZYDEV_HELPERS = //p' config/device/$$d.mk) " in *" sppad "*) ;; *) continue ;; esac; \
-		echo "  sppad: the pads reader $$d carries (tools/sppad.c)"; \
-		$(CC) $$F tools/sppad.c tools/sppad_frame.c tools/sppad_ctl.c; \
+		echo "  sppad: the pads reader $$d carries (tools/sppad.c, its board tools/sppad_$$d.c)"; \
+		$(CC) $$F -DSP_BOARD=sp_board_$$d tools/sppad.c tools/sppad_frame.c tools/sppad_ctl.c tools/sppad_$$d.c; \
 	done; \
 	echo "  portkeys: tools/portkeys.c, whole, for each handheld that carries it (ZYDEV_HELPERS),"; \
 	echo "    with its platform layer's hardware (tools/pkdev_<backend>.c)"; \
