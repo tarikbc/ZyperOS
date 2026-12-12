@@ -1367,7 +1367,7 @@ static void fetch_read(void)
 /* Add `id` as a device of Syncthing's, at `addr` too where known */
 static bool device_add(const char *id, const char *name, const char *addr, bool introducer)
 {
-	char path[256], body[640], esc[SYNCD_NAME * 6 + 8], where[96] = "", aj[64];
+	char path[256], body[1200], esc[SYNCD_NAME * 6 + 8], where[96] = "", aj[64];
 	char idj[SYNCD_ID * 2];
 
 	if (!syncpair_id_norm(id, (char[SYNCPAIR_ID_LEN + 1]){ 0 }, SYNCPAIR_ID_LEN + 1) ||
