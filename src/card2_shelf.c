@@ -243,8 +243,15 @@ static void job_take(app *a)
 	case J_READY:
 		hold(a, &g_job.got, g_job.serial);
 		/* The game a power-off left, when it was on this card: back into
-		 * it now, as the start would have (main.c launches it) */
-		if (playing_restore_joined(a)) a->resume_menu = true;
+		 * it now, as the start would have (main.c launches it). Before the
+		 * place: the game's shelf is where a resume leaves the home */
+		if (playing_restore_joined(a)) {
+			a->resume_menu = true;
+		} else if (place_restore_pending(a)) {
+			/* The start's place, when its shelf is the second card's own */
+			home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
+			a->tint = a->sys.systems[a->sys_cursor].accent;
+		}
 		snprintf(line, sizeof line, TN(S_CARD2_POP_READY, n), n);
 		say_joined(line, &g_lib);
 		break;

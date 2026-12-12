@@ -4,6 +4,7 @@
  * tutorial's lessons and on the Controls tab (src/device/brick_model.c). */
 #include "profile.h"
 #include "brick_input.h"
+#include "brick_gpio.h"
 #include "brick_buttons.h"
 #include "../sidelights.h"   /* LIGHTS_ALL */
 
@@ -64,14 +65,18 @@ const device_profile device_profile_brick = {
 	 * (1.1.1's test images). */
 	.player2 = true,
 	/* The Link Cable over its own Wi-Fi, with a Brick or a Pixel 2, the
-	 * same hotspot as Player 2's. Not on the USB cable: plastron's kernel
-	 * has no USB host (patch 0019 took TrimUI's out, the device tree has no
-	 * ehci0/ohci0, and its AXP2202 regulator driver has no drivevbus, the
-	 * boost that powers the port), though the board can be one: TrimUI's
-	 * own firmware powers USB-C sound dongles there (NextUI's issues 485,
-	 * 715, 865). Bringing it back needs a Brick to try it on */
+	 * same hotspot as Player 2's; and over one USB-C cable (link_cable).
+	 * plastron's kernel has its USB host back as TrimUI's firmware has it
+	 * (which powers USB-C sound dongles there: NextUI's issues 485, 715,
+	 * 865): ehci0 and ohci0, the AXP2202's drivevbus, Allwinner's USB
+	 * manager (kernel patches 0059 to 0061). The AXP2202's Type-C logic
+	 * takes one side at each plug: where it took the source (a sink on the
+	 * other end), usbrole lets the port be the host for that plug, so this
+	 * one gives the power and joins; where it took the sink, the port is
+	 * fed and this one hosts at its own cable address (link.h). Not tried
+	 * on a Brick yet */
 	.link_wifi = true,
-	.link_cable = false,
+	.link_cable = true,
 	.usb_shared_port = false,
 	.card_slots = 1,          /* one card slot */
 	/* The A133's TCON has a gamma table, set through /dev/disp
@@ -86,4 +91,8 @@ const device_profile device_profile_brick = {
 	 * voltage and its device tree gives none; Allwinner's other AXP drivers
 	 * default to 3.3 V), a 4.2 V cell whose own gauge reads its level */
 	.batt_empty_mv = 3400,
+	.gpio = BRICK_GPIO,
+	.n_gpio = (int)(sizeof BRICK_GPIO / sizeof BRICK_GPIO[0]),
+	/* The port's 5 V: the AXP2202's DRIVEVBUS (sun50iw10p1-trimui-brick.dts) */
+	.usb_5v = "axp2202-drivevbus",
 };

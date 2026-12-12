@@ -217,11 +217,23 @@ void plat_grab_next(void (*done)(SDL_Surface *frame));   /* shared: platform.c *
  * their pushes are no buttons; for the sticks' calibration and its Try It
  * (src/stickcal_screen.h) */
 void plat_sticks_raw(bool on);   /* shared: platform.c */
+/* Developer Tools' button test (src/devtools.h), on or off: every key the
+ * handheld sends is told to `watch` as it comes (`type` 1 a key, its value
+ * 1 down, 0 up, 2 a repeat; 3 an axis, its value where it is), before the
+ * engine has it; MENU's chords and the battery's take nothing
+ * (ie_capture); and POWER pressed is a hold whatever MENU > Power Button
+ * says, so a press shows and turns nothing off, a click locks nothing, and
+ * POWER held turns the handheld off as ever (src/powerhold.h). A keyboard
+ * or desk mode's button is told as the code its table gives it. */
+void plat_in_capture(bool on, void (*watch)(int type, int code, int value));   /* shared: platform.c */
 /* Where stick `stick` (DEV_STICK_L, DEV_STICK_R) is now, as the kernel last
  * reported its axes (-1800..1800, STICKCAL_FULL, where the sticks can be
  * calibrated); false where the handheld has no such stick, or before it
  * reported */
 bool plat_stick_at(int stick, int *x, int *y);   /* shared: platform.c */
+/* Whether a hand is on a stick now (src/inengine.h, ie_sticks_pushed): one
+ * off its dead middle, a button or not; for Auto Off (idle_due) */
+bool plat_sticks_pushed(void);   /* shared: platform.c */
 /* Whether the sticks can be calibrated here: the handheld's stick reader
  * (src/stickcal.h, plat_stick_gains, its own file) takes a gain for each
  * direction now, so the Sticks row shows (MENU > System, a game's Controls
@@ -243,6 +255,12 @@ void plat_input_alone(void);   /* optional: nothing, the queues emptied after */
  * chosen (src/rumble.h). True when it buzzed, or `scale` is 0 (Off); false
  * where the handheld has no motor it can run (plat_has_rumble). */
 bool plat_rumble_buzz(float scale, int ms);   /* optional: false, no motor */
+/* The lights' own power for Hardware Check's walk (Developer Tools,
+ * src/devtools_hwcheck.c), on before its first write and back as it was
+ * after its last: the Brick's and the Smart Pro's LEDs have a 5 V of their
+ * own that their kernel leaves off (src/device/brick_hw.c). True where it
+ * is on now, or where the lights need nothing. */
+bool plat_lights_power(bool on);   /* optional: true, nothing to power */
 void plat_input_quit(void);   /* required */
 void plat_input_poll(in_state *st);   /* required */
 void plat_input_flush(void);   /* required */

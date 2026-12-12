@@ -30,6 +30,20 @@ for d in $(python3 tools/handhelds.py images); do
 	fi
 	# shellcheck disable=SC2046
 	"$T/carried-$d" "$d" $(python3 tools/handhelds.py carried "$d") 2>/dev/null || fails=$((fails + 1))
+	# Its log pack's panel line, where its hardware report names a panel of
+	# its own (hwf_builtin_panel), for itself and each handheld it carries
+	b=$(sed -n 's/^ZYDEV_BACKEND = //p' "config/device/$d.mk")
+	if [ -n "$b" ] && grep -q 'hwf_builtin_panel' "src/device/${b}_hw.c" 2>/dev/null; then
+		# shellcheck disable=SC2086 # the lists are words
+		if ! $CC -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -Isrc $flags -o "$T/hwreport-$d" \
+			tools/hwreport-carried-check.c "src/device/${b}_hw.c" src/hwreport.c src/profile.c src/canvas.c $src -lm; then
+			echo "  FAIL $d: src/device/${b}_hw.c and the profiles do not build together"
+			fails=$((fails + 1))
+		else
+			# shellcheck disable=SC2046
+			"$T/hwreport-$d" "$d" $(python3 tools/handhelds.py carried "$d") || fails=$((fails + 1))
+		fi
+	fi
 done
 # The launcher wears it first thing in main(), before the canvas is laid out
 # (src/main.c): its first plat_profile_boot() comes before its first

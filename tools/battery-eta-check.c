@@ -7,8 +7,15 @@
  *   - no estimate before two falls, and none on the cable;
  *   - a constant load gives the true time to power-off, within a few percent,
  *     whatever the clock's value, including across its wrap;
- *   - a change of load is followed, but no single fall moves the estimate by
- *     more than a fifth, and it counts down smoothly between falls;
+ *   - a change of load moves it as the average since the cable came out
+ *     moves, no single fall by more than a fifth, and it counts down
+ *     smoothly between falls;
+ *   - a power-off keeps that average for the next start, the time off not
+ *     counted; a charge in between, or a start on the cable, clears it; and
+ *     a start in the middle of a discharge shows the average at once, not
+ *     one current sample (an R36S Plus at 85% said 23h after a start);
+ *   - the gauge's current averaged by time, so one idle sample is not the
+ *     draw;
  *   - a stall (no fall for much longer than the rate says) slows it;
  *   - a reading that rises with no cable, a missing gauge, a fall read late
  *     and two falls read at once do not make a wrong number;
@@ -106,13 +113,17 @@ static void load_change(void)
 	sim s;
 	int i, before = 0, after, prev = -1, biggest = 0;
 	double rate = 0.30;   /* 3 h 20 min a 1% in 200 s: a menu */
+	double from, t0;
 
 	start(&s, 1000, 90.2);
+	from = s.charge;
+	t0 = s.now;
 	run(&s, 15 * 60, rate, 5000);
 	before = mins(&s);
 	CHECK(near(before, truth(&s, rate), 0.06), "settled on the first load");
-	/* a game starts: 0.9 percent a minute. The estimate follows, and no
-	 * second of it moves by more than a fifth in one step. */
+	/* a game starts: 0.9 percent a minute. The estimate follows the average
+	 * since the cable came out, and no second of it moves by more than a
+	 * fifth in one step. */
 	for (i = 0; i < 40 * 60; i++) {
 		int m;
 
@@ -128,8 +139,160 @@ static void load_change(void)
 	}
 	CHECK(biggest == 0, "no second moves the estimate by a fifth");
 	after = mins(&s);
-	CHECK(near(after, truth(&s, 0.9), 0.15), "after the change it is near the new load's time");
+	{
+		/* the use since the charge: all of it fallen over all the time */
+		double avg = (from - s.charge) / ((double)(s.now - t0) / 60000.0);
+
+		CHECK(near(after, truth(&s, avg), 0.10), "after the change it is the average since the charge's time");
+		CHECK(after > truth(&s, 0.9), "which is more than the new load alone would give");
+	}
 	CHECK(after < before / 2, "the heavier load shows much less time");
+}
+
+/* A power-off in the middle of a discharge: what is kept, and what clears it */
+static void kept_over_power_off(void)
+{
+	sim s;
+	batt_eta e2;
+	char line[BATT_ETA_SAVED];
+	int m_before, m_after, w_before, w_after;
+	double per_min = 0.4;
+
+	start(&s, 1000, 80.3);
+	run(&s, 30 * 60, per_min, 5000);
+	m_before = mins(&s);
+	w_before = batt_eta_weight(&s.e, s.now);
+	batt_eta_save(&s.e, s.now, line, sizeof line);
+	CHECK(line[0], "a discharge with an average keeps a line at the power-off");
+	CHECK(strlen(line) < BATT_ETA_SAVED, "the line fits its size");
+
+	/* Off for 20 minutes (a little lost, as a gauge's start may), then on
+	 * with another clock: the average goes on at once */
+	s.charge -= 0.3;
+	s.now += 123456789u;
+	batt_eta_load(&s.e, line);
+	CHECK(mins(&s) < 0, "nothing before the start's first reading");
+	batt_eta_note(&s.e, s.now, reading(&s), false);
+	m_after = mins(&s);
+	w_after = batt_eta_weight(&s.e, s.now);
+	CHECK(m_after > 0 && near(m_after, truth(&s, per_min), 0.08), "at once after the start: the average kept");
+	CHECK(near(m_after, m_before, 0.05), "about where it was before the power-off");
+	CHECK(w_after == w_before, "its trust where it was");
+	run(&s, 30 * 60, per_min, 5000);
+	CHECK(near(mins(&s), truth(&s, per_min), 0.06), "and on through the next falls");
+
+	/* The time off is not use: a drop while off is no fall */
+	start(&s, 1000, 80.3);
+	run(&s, 30 * 60, per_min, 5000);
+	batt_eta_save(&s.e, s.now, line, sizeof line);
+	s.charge -= 3.0;
+	s.now += 1000;
+	batt_eta_load(&s.e, line);
+	batt_eta_note(&s.e, s.now, reading(&s), false);
+	CHECK(near(mins(&s), truth(&s, per_min), 0.08), "three percent gone while off do not count as use");
+
+	/* A charge while off: the reading over the one kept clears it */
+	start(&s, 1000, 60.3);
+	run(&s, 30 * 60, per_min, 5000);
+	batt_eta_save(&s.e, s.now, line, sizeof line);
+	s.charge += 20.0;
+	batt_eta_load(&s.e, line);
+	batt_eta_note(&s.e, s.now, reading(&s), false);
+	CHECK(mins(&s) < 0 && batt_eta_weight(&s.e, s.now) == 0, "charged while off: a new discharge, nothing kept");
+
+	/* A start on the cable clears it, and so does the cable after */
+	start(&s, 1000, 60.3);
+	run(&s, 30 * 60, per_min, 5000);
+	batt_eta_save(&s.e, s.now, line, sizeof line);
+	batt_eta_load(&s.e, line);
+	batt_eta_note(&s.e, s.now, reading(&s), true);
+	batt_eta_note(&s.e, s.now + 5000, reading(&s), false);
+	CHECK(mins(&s) < 0, "a start on the cable: nothing kept");
+
+	/* Nothing to keep, and lines that are none */
+	memset(&e2, 0, sizeof e2);
+	batt_eta_save(&e2, 1000, line, sizeof line);
+	CHECK(!line[0], "no average, no line");
+	start(&s, 1000, 60.3);
+	run(&s, 30 * 60, per_min, 5000);
+	batt_eta_note(&s.e, s.now, reading(&s), true);
+	batt_eta_save(&s.e, s.now, line, sizeof line);
+	CHECK(!line[0], "on the cable, no line");
+	batt_eta_load(&e2, "nonsense");
+	CHECK(!e2.kept, "a line it cannot read is nothing");
+	batt_eta_load(&e2, NULL);
+	CHECK(!e2.kept, "no line is nothing");
+	batt_eta_load(&e2, "80 5 0 0");
+	CHECK(!e2.kept, "no time is nothing");
+}
+
+/* The report (2026-12-12, an R36S Plus, 3000 mAh): a discharge from 99% over
+ * eight starts at about 650 mA (its own counter: 99% to 85% in about 35
+ * minutes on), and at the start at 85% the gauge's one current sample read
+ * about 108 mA, an idle instant: 23h. The average kept over the starts says
+ * the true time at once. */
+static void plus_report(void)
+{
+	const double full = 3000.0, ma = 650.0;
+	const double per_min = ma / full * 100.0 / 60.0;
+	sim s;
+	char line[BATT_ETA_SAVED] = "";
+	int k, gauge, shown, fresh, want;
+	batt_eta was;
+
+	start(&s, 5000, 99.4);
+	for (k = 0; k < 7; k++) {
+		run(&s, 5 * 60, per_min, 5000);
+		batt_eta_save(&s.e, s.now, line, sizeof line);
+		s.now += 30000;                   /* off, and the next start */
+		batt_eta_load(&s.e, line);
+		batt_eta_note(&s.e, s.now, reading(&s), false);
+	}
+	CHECK(reading(&s) <= 89, "the discharge came down over the starts");
+	run(&s, (reading(&s) - 85.4) / per_min * 60.0, per_min, 5000);
+	batt_eta_save(&s.e, s.now, line, sizeof line);
+	s.now += 30000;
+	was = s.e;
+	batt_eta_load(&s.e, line);
+	batt_eta_note(&s.e, s.now, reading(&s), false);
+	gauge = batt_gauge_left((int)(full * s.charge / 100.0), (int)full, -108, FLOOR_PCT);
+	shown = batt_eta_blend(gauge, mins(&s), batt_eta_weight(&s.e, s.now));
+	want = (int)truth(&s, per_min);
+	/* what each start did before: the history gone, the gauge's sample alone */
+	memset(&was, 0, sizeof was);
+	batt_eta_note(&was, s.now, reading(&s), false);
+	fresh = batt_eta_blend(gauge, batt_eta_minutes(&was, s.now, FLOOR_PCT), batt_eta_weight(&was, s.now));
+	printf("  the R36S Plus at %d%%: true %d min; one 108 mA sample %d min; a start with nothing kept %d; "
+	       "with the average kept %d\n", reading(&s), want, gauge, fresh, shown);
+	CHECK(gauge > 20 * 60, "the report's number: a 108 mA sample at 85% is over 20 hours");
+	CHECK(fresh == gauge, "a start with nothing kept shows that sample");
+	CHECK(shown > 0 && near(shown, want, 0.10), "with the average kept, the start shows the true time");
+}
+
+/* The gauge's current averaged by time: an idle sample among busy ones */
+static void current_mean(void)
+{
+	batt_cur c;
+	uint32_t t = 0xFFFFFFFFu - 20000u;   /* across the clock's wrap too */
+	int i;
+
+	memset(&c, 0, sizeof c);
+	CHECK(batt_cur_mean(&c, t) == 0, "no read, no current");
+	batt_cur_note(&c, t, -600, true, false);
+	CHECK(batt_cur_mean(&c, t) == -600, "the first read alone at first");
+	/* 8 s samples, read every 2 s: busy, busy, busy, idle */
+	for (i = 0; i < 4 * 60; i++) {
+		int ma = (i / 4) % 4 == 3 ? -108 : -650;
+
+		t += 2000;
+		batt_cur_note(&c, t, ma, true, false);
+	}
+	CHECK(batt_cur_mean(&c, t) < -500 && batt_cur_mean(&c, t) > -560,
+	      "one idle sample in four: the mean is near the true draw, not the idle one");
+	batt_cur_note(&c, t + 2000, 0, false, false);
+	CHECK(batt_cur_mean(&c, t + 2000) < -500, "a read with no current is skipped");
+	batt_cur_note(&c, t + 4000, 900, true, true);
+	CHECK(batt_cur_mean(&c, t + 4000) == 0, "the cable clears it");
 }
 
 /* No single fall moves the number much: the estimate just before a fall and
@@ -548,6 +711,9 @@ int main(void)
 	constant(0xFFFFFFFFu - 90u * 60u * 1000u, 0.4, 5000);
 	constant(0xFFFFFFFFu - 5000u, 0.4, 5000);
 	load_change();
+	kept_over_power_off();
+	plus_report();
+	current_mean();
 	smooth();
 	stall();
 	low_end(0.4);

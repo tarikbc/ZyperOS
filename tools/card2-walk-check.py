@@ -29,7 +29,9 @@ Then:
   - a start with the card out: no Game Boy Color on the home, the GBA shelf
     without the second card's games, no question;
   - a start with the card in: "Second card ready: 3 games joined", asked no
-    more;
+    more; with the place left on the Game Boy Color (the second card's own
+    shelf, not on the home until its games join), the home goes there as
+    they join, unless the player moved first;
   - a power-off in a game the second card alone has: the next start, its
     card read after the home, goes back into it once its games join; with
     no card in, nothing starts and the record stays for the next start; a
@@ -253,6 +255,38 @@ def main():
         w = s.walk
         check(w.up() and drawn(w, 'Second card ready: 3 games joined'), '"Second card ready: 3 games joined"')
         check(ASK not in w.drawn(), 'asked once: no question')
+        s.stop()
+
+        print('a start with the card in, the place left on its own shelf:')
+        # The power-off left the home on the Game Boy Color, a shelf the
+        # second card's games alone make, so it is not on the home until
+        # they join, which on a handheld comes seconds after the home, once
+        # cardslot has checked and mounted the card (here: "checking" at the
+        # start, then mounted). The home goes there when they join, the
+        # player not having moved; and stays where the player went if they did
+        checking = mounted(SERIAL).replace('state mounted', 'state checking')
+        again = mounted(SERIAL).replace('seq 1', 'seq 2')
+        (card / 'ZyperOS/.last').write_text('GBC\nTidepool (USA).gbc\n\n')
+        state.write_text(checking)
+        s = start('r36s', 'place')
+        w = s.walk
+        check(w.up('systems') and not w.at('systems', 'GBC'), 'the home up before the card is read: not on its shelf yet')
+        state.write_text(again)
+        check(drawn(w, 'Second card ready: 3 games joined') and dw.until(lambda: w.at('systems', 'GBC'), 10),
+              'once its games joined, the home on the Game Boy Color, where the power-off left it')
+        s.stop()
+        (card / 'ZyperOS/.last').write_text('GBC\nTidepool (USA).gbc\n\n')
+        state.write_text(checking)
+        s = start('r36s', 'place-moved')
+        w = s.walk
+        check(w.up('systems'), 'the home up')
+        was = w.state().get('focus')
+        w.press('right')
+        check(dw.until(lambda: w.state().get('focus') != was, 10), 'Right before the card is read: the next shelf')
+        moved = w.state().get('focus')
+        state.write_text(again)
+        check(drawn(w, 'Second card ready: 3 games joined') and w.at('systems', moved),
+              f'its games joined: the home stays where the player went ({moved})')
         s.stop()
 
         print('a power-off in a game on the second card, then a start:')

@@ -18,6 +18,7 @@
 #include "profile.h"
 #include "brick_input.h"
 #include "brickpro_buttons.h"
+#include "brickpro_gpio.h"
 #include "../sidelights.h"   /* LIGHTS_ALL */
 
 /* The Brick's core options (src/device/brick_coreopts.c), in its image */
@@ -81,8 +82,15 @@ const device_profile device_profile_brickpro = {
 	 * joypad has them (src/device/rocknix_sticks.c reads both) */
 	.stick_gains = true,
 	.player2 = true,
+	/* The Link Cable over Wi-Fi and over one USB-C cable, as the Brick's:
+	 * the Brick's image (its kernel's USB host, usbrole), and a tree that
+	 * includes the Brick's and leaves its USB as it is, which TrimUI's own
+	 * Brick Pro tree (firmware 1.1.1) has too: ehci0 and ohci0 on with the
+	 * AXP2202's drivevbus as their 5 V, the PMIC's Type-C logic on
+	 * (pmu_usb_typec_used 1) and the same OTG port (usbc0, its ID line on
+	 * PH8). Not tried on a Brick Pro yet */
 	.link_wifi = true,
-	.link_cable = false,
+	.link_cable = true,
 	.usb_shared_port = false,
 	/* One card slot, the Brick's: a microSD on its bottom edge (TrimUI's
 	 * views). TrimUI's TG4040 tree (its 1.1.1 firmware) turns on sdc0 alone
@@ -99,4 +107,11 @@ const device_profile device_profile_brickpro = {
 	/* The Brick's 3.40 V: the same AXP2202 and a 4.2 V cell; nothing
 	 * measured on a Brick Pro */
 	.batt_empty_mv = 3400,
+	/* Its GPIO lines: its own tree's keys, the sticks' 5 V and backlight
+	 * pin, and the Brick's on the same pins (brickpro_gpio.h) */
+	.gpio = BRICKPRO_GPIO,
+	.n_gpio = (int)(sizeof BRICKPRO_GPIO / sizeof BRICKPRO_GPIO[0]),
+	/* The port's 5 V: the Brick's AXP2202 DRIVEVBUS, from the Brick's tree
+	 * its own includes */
+	.usb_5v = "axp2202-drivevbus",
 };

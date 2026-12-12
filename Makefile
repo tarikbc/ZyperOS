@@ -584,10 +584,12 @@ build-native/battery-check: tools/battery-check.c src/battery_poll.c src/battery
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g \
 	      -o $@ tools/battery-check.c src/battery_poll.c src/charging_rule.c
 
-# The time left on the battery (src/battery_eta.h): the estimate from how long
-# a percent takes to fall, against a simulated gauge at several loads, across
-# the clock's wrap, through a change of load, a stall, the cable and a gauge
-# that corrects itself. Plain C, no device.
+# The time left on the battery (src/battery_eta.h): the average use since the
+# last charge, read from how long the percents take to fall, against a
+# simulated gauge at several loads, across the clock's wrap, through a change
+# of load, a power-off kept and one with a charge in between, a stall, the
+# cable and a gauge that corrects itself; the gauge's current averaged by
+# time. Plain C, no device.
 check-battery-eta: build-native/battery-eta-check
 	@./build-native/battery-eta-check
 
@@ -1413,7 +1415,8 @@ build-native/startfail-check: tools/startfail-check.c src/startfail.c src/startf
 
 # The on-screen keyboard's d-pad: down from the grid onto the action row under
 # a column, up from an action key onto the column under its center, the wraps
-# at every edge, and the action keys' labels on each layer. No SDL.
+# at every edge, and the action keys' labels on each layer; and the number
+# pad's keys, moves and field. No SDL.
 check-kbnav: build-native/kbnav-check
 	@./build-native/kbnav-check
 
@@ -2302,7 +2305,7 @@ check-hwreport:
 check-kitbuild:
 	@CC='$(CC)' DEVICE_PROFILES='$(DEVICE_PROFILES)' DEVICE_BUILDS='$(DEVICE_BUILDS)' sh tools/kitbuild-check.sh
 
-# The Brick kit's lights walk (src/device/brick_kit_walk.h), on a hand clock:
+# Hardware Check's lights walk (src/ledwalk.h), on a hand clock:
 # the LEDs in the kernel's order by number, the 5 V on first and off last,
 # each LED alone for its second, writes 40 ms apart and one a pass, a stop
 # turning off what is lit, and the row's words as it goes
@@ -2802,6 +2805,40 @@ build-native/devmode-check: tools/devmode-check.c src/devmode.c src/devmode.h sr
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/devmode-check.c src/devmode.c src/db.c src/atomic.c -lsqlite3
+
+# Developer Tools (src/devtools.h): its button test on a clock moved by hand
+# (every key of every handheld taken, B held five seconds the way out and a
+# short B a key, ten seconds of nothing the end) and the input engine under
+# it (no MENU chord, no battery chord), its groups and pages, what
+# each page's A does (a write asks first), every handheld's GPIO table and
+# the kernel's list of GPIOs as 7.1 and 4.9 write it, what the pages read
+# from the kernel's text, and Logs' reads bounded by their buffers (under
+# the address sanitizer where the compiler has it: a log longer than the
+# buffer, and one at its edge); and nothing in its code writes but the
+# snapshot, the log pack and a test (tools/devtools-ro-check.py).
+DEVTOOLS_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address,undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+check-devtools: build-native/devtools-check
+	@./build-native/devtools-check
+	@python3 tools/devtools-ro-check.py
+
+build-native/devtools-check: tools/devtools-check.c src/devtools.c src/devtools.h src/device/devgpio.h \
+                             src/inengine.c src/inengine.h src/stickpad.c src/profile.c src/canvas.c \
+                             $(DEVICE_PROFILES) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(DEVTOOLS_SAN) -Isrc \
+	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
+	      -o $@ tools/devtools-check.c src/devtools.c src/inengine.c src/stickpad.c src/profile.c src/canvas.c \
+	      $(DEVICE_PROFILES) -lm
+
+# Developer Tools' list and pages drawn as each handheld draws them, in both
+# themes (tools/devtools-shot-check.py): nothing cut, the test's frame its
+# own, and MENU > About's row there with Developer Mode on and gone with it
+# off. --keep DIR keeps the frames.
+check-devtools-shots:
+	@if pkg-config --exists sdl2 SDL2_ttf SDL2_image; then \
+		$(MAKE) --no-print-directory native || exit 1; \
+	fi
+	@python3 tools/devtools-shot-check.py
 
 # The launcher's command channel (src/ctl.h), the one px2-open talks to: the
 # command lines, a game's path to its system and its shelf, everything not a

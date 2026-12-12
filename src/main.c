@@ -4050,7 +4050,8 @@ typedef struct {
  * estimates blended: the straight line from the gauge's first read, and the
  * charging screen's (src/charging.h: CC then CV, after its 30 s settle) as it
  * settles. Off the cable, the gauge's charge over its current from the first
- * read, blended into the falls' as that earns trust (battery_minutes_left).
+ * read (averaged since the cable came out, batt_cur), blended into the
+ * average since the charge as that earns trust (battery_minutes_left).
  * A gauge with no current file (a simulator's, or a driver's with none)
  * gives the gauge's half nothing, and the falls carry on alone; on the cable
  * it gives no time, since none can ever come. */
@@ -4060,6 +4061,7 @@ static corner_view corner_view_now(const status_marks *m)
 	static bool primed, was, ok;
 	static ch_reading r;
 	static ch_eta eta;
+	static batt_cur cur;
 	unsigned now = plat_now_ms();
 	corner_in in = { .charging = m->charging, .minutes = -1 };
 	corner_view v;
@@ -4090,6 +4092,9 @@ static corner_view corner_view_now(const status_marks *m)
 			r.limit = charge_limit_now();
 			if (m->charging) ch_eta_note(&eta, now, &r);
 		}
+		/* The current off the cable averaged since it came out: the
+		 * gauge's is one sample at a time (battery_eta.h) */
+		batt_cur_note(&cur, now, r.ma, ok && r.ma_known && !r.online, m->charging);
 	}
 	if (m->charging) {
 		if (ok && r.online) {
@@ -4107,7 +4112,7 @@ static corner_view corner_view_now(const status_marks *m)
 		}
 	} else {
 		int quick = ok && !r.online
-		          ? batt_gauge_left(r.now_mah, r.full_mah, r.ma, BATT_EMPTY_PCT) : -1;
+		          ? batt_gauge_left(r.now_mah, r.full_mah, batt_cur_mean(&cur, now), BATT_EMPTY_PCT) : -1;
 
 		in.minutes = battery_minutes_left_with(quick);
 		in.expect = m->batt > BATT_EMPTY_PCT;
@@ -7714,6 +7719,8 @@ int main(int argc, char *argv[])
 			if (shot_about_scroll < 0) shot_about_scroll = 0;
 			if (shot_about_scroll > 1) shot_about_scroll = 1;
 		}
+		/* Developer Tools' list or a page (src/devtools_screen.h) */
+		else if (!strcmp(argv[i], "--devtools") && i + 1 < argc) shot_devtools = argv[++i];
 		else if (!strcmp(argv[i], "--about")) {
 			shot_about = 0;
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] < '0' + ABOUT_PAGES &&
@@ -8117,6 +8124,22 @@ int main(int argc, char *argv[])
 				shot_kb_layer = atoi(argv[++i]);
 			if (i + 1 < argc && argv[i + 1][0] != '-') shot_kb_text = argv[++i];
 			if (i + 1 < argc && argv[i + 1][0] != '-') shot_kb_title = argv[++i];
+		}
+		else if (!strcmp(argv[i], "--keypad")) {
+			shot_kp = 4;
+			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
+				shot_kp = atoi(argv[++i]);
+			if (i + 1 < argc && argv[i + 1][0] != '-') shot_kp_text = argv[++i];
+		}
+		else if (!strcmp(argv[i], "--kpsel") && i + 2 < argc) {
+			shot_kp_row = atoi(argv[i + 1]);
+			shot_kp_col = atoi(argv[i + 2]);
+			i += 2;
+		}
+		else if (!strcmp(argv[i], "--kpfrom") && i + 2 < argc) {
+			shot_kp_from_row = atoi(argv[i + 1]);
+			shot_kp_from_col = atoi(argv[i + 2]);
+			i += 2;
 		}
 		else if (!strcmp(argv[i], "--kb-ss-user")) shot_kb_ss_user = 1;
 		else if (!strcmp(argv[i], "--kb-link")) shot_kb_link = 1;
@@ -8931,6 +8954,8 @@ int main(int argc, char *argv[])
 	clock24_load();
 	batt_icon_load();
 	if (!shot_path) usb_auto_load();
+	/* The battery's use since its last charge, from before the power-off */
+	if (!shot_path) battery_eta_restore();
 	up_channel_load(shot_path != NULL);
 	if (shot_path && shot_st.h24 >= 0) g_clock24 = shot_st.h24;
 	if (shot_path && shot_st.icon >= 0) g_batt_mode = shot_st.icon;
@@ -9072,7 +9097,7 @@ int main(int argc, char *argv[])
 		if (shot_card2) shot_card2_set(&a);
 		if (a.screen == SCREEN_GAMES) prime_window(&a, a.sys_cursor);
 		if (shot_at >= 0 && !shot_launch && !shot_portload && !shot_loadstate && !shot_poweroff &&
-		    (!shot_kb || shot_press != SHOT_STEP))
+		    (!shot_kb || shot_press != SHOT_STEP) && shot_kp < 0)
 			shot_motion(&a);
 		if (shot_portload) shot_portload_take(&a);
 		else if (shot_loadstate) shot_loadstate_take(&a);

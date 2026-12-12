@@ -364,6 +364,18 @@ void ul_io_look(ul_io *io)
 	write_line(io);
 }
 
+void ul_io_host(ul_io *io, int host)
+{
+	if (io->s.host == (host != 0))
+		return;
+	/* a plug it ends is said here, not as a cable that came out */
+	ul_host(&io->s, host, io->c.now());
+	say(io->c.kmsg, host ? "usbrole: the port is a host: the power on it is its own, no plug, and the "
+	                       "gadget's link waits until it is a device again\n"
+	                     : "usbrole: the port is a device again: the gadget's link follows the cable's power\n");
+	ul_io_look(io);
+}
+
 int ul_io_fds(const ul_io *io, struct pollfd *p)
 {
 	int n = 0;

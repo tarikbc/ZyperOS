@@ -28,6 +28,8 @@ int ul_power(ul_state *s, int online, unsigned now)
 {
 	if (online < 0)
 		return UL_EV_NONE;
+	if (s->host)
+		online = 0;             /* the port's own 5 V: no plug */
 	if (online && s->power != 1) {
 		s->power = 1;
 		s->plug++;
@@ -49,6 +51,12 @@ int ul_power(ul_state *s, int online, unsigned now)
 	}
 	s->power = online ? 1 : 0;
 	return UL_EV_NONE;
+}
+
+int ul_host(ul_state *s, int host, unsigned now)
+{
+	s->host = host != 0;
+	return s->host ? ul_power(s, 0, now) : UL_EV_NONE;
 }
 
 int ul_udc_host(const char *state)

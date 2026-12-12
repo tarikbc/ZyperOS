@@ -228,6 +228,45 @@ const char *ur_fed_word(int told, int data, int configuration);
  * driver). Negative for a register not read. Into out, cut at n - 1. */
 void ur_usb2phy_line(long status, long control, char *out, unsigned long n);
 
+/*
+ * A port whose role is Allwinner's otg manager's (the TrimUI Brick's and the
+ * Smart Pro's A133, its 4.9 kernel: no role switch and no extcon). Its
+ * otg_role reads "usb_host", "usb_device" or "null" and takes the first two;
+ * the board's device tree leaves the manager's own scan off (usb_port_type
+ * 0), so the role changes only when usbrole writes it. What is on the other
+ * end is the PMIC's Type-C logic's: the USB supply's scope (the kernel's
+ * AXP2202 patch 0060), "System" when this end took the source, a sink there
+ * (an OTG adapter, a USB-C accessory, another handheld waiting for power),
+ * "Device" when this end took the sink, a source there (a charger, a
+ * computer), "Unknown" for nothing or no Type-C logic (the Smart Pro's is
+ * off). The same rule as the Pixel 2's pin decides (ur_decide), and:
+ *
+ *  - the pin is a sink on CC ("System");
+ *  - power comes in when the supply says so (online), and also as soon as
+ *    a source is on CC ("Device"), before its 5 V is up: the port's own 5 V
+ *    must never meet a charger's or a computer's, and the CC says it first;
+ *  - an unreadable scope is an unreadable pin, an unreadable online with no
+ *    source on CC an unreadable power: never host on either;
+ *  - the role is written only to change it, and never "usb_device" over
+ *    "null": the manager makes the port a device by itself at its start, and
+ *    a write then would take the device down and up again under a
+ *    computer's cable.
+ */
+
+/* The supply's scope text (its line end left out; NULL for unreadable) and
+ * its online (1, 0, -1 unreadable) as the pin and the power the rule takes;
+ * the charger and computer fields are left as they are */
+void ur_otg_sense(const char *scope, int online, ur_sense *in);
+
+/* otg_role's text as the rule's role: "host" for usb_host, "device" for
+ * usb_device, "none" for null or anything else (no role yet) */
+const char *ur_otg_role(const char *otg_role);
+
+/* What to write to otg_role to have the role `want` ("host" or "device")
+ * when it reads `otg_role`: "usb_host", "usb_device", or NULL for nothing
+ * (the role is so already, or it is the manager's own start's to make) */
+const char *ur_otg_write(const char *otg_role, const char *want);
+
 /* usb_modeswitch for a device that starts in a mode of no use here (a Wi-Fi
  * adapter that shows a CD drive with its Windows driver first, 0bda:1a2b),
  * as usb_modeswitch_data's udev rule has it run: for a whole USB device whose

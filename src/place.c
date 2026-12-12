@@ -227,6 +227,18 @@ bool playing_restore_joined(app *a)
 	return true;
 }
 
+/* A place whose shelf was not on the home at the start: one the second
+ * card's games alone make (src/card2_shelf.h), read a few seconds after the
+ * home is up. Kept for place_restore_pending, with the shelf the start stood
+ * on instead, so a player who has moved since is left where they are. */
+static struct {
+	bool on;
+	char tag[64], file[LIB_PATH], dir[LIB_PATH];
+	char stood[64];
+} g_pending;
+
+static bool place_apply(app *a, const char *tag, const char *file, const char *dir);
+
 void restore_place(app *a)
 {
 	char p[CFG_STR * 2], tag[64] = { 0 }, file[LIB_PATH] = { 0 }, dir[LIB_PATH] = { 0 };
@@ -238,6 +250,36 @@ void restore_place(app *a)
 	if (fgets(file, sizeof file, f)) file[strcspn(file, "\r\n")] = 0;
 	if (fgets(dir, sizeof dir, f)) dir[strcspn(dir, "\r\n")] = 0;
 	fclose(f);
+	g_pending.on = false;
+	if (place_apply(a, tag, file, dir) || !tag[0]) return;
+	/* Its shelf is not on the home yet: kept for the second card's games */
+	g_pending.on = true;
+	snprintf(g_pending.tag, sizeof g_pending.tag, "%s", tag);
+	snprintf(g_pending.file, sizeof g_pending.file, "%s", file);
+	snprintf(g_pending.dir, sizeof g_pending.dir, "%s", dir);
+	snprintf(g_pending.stood, sizeof g_pending.stood, "%s",
+	         a->sys.count > 0 ? a->sys.systems[a->sys_cursor].tag : "");
+}
+
+bool place_restore_pending(app *a)
+{
+	bool moved;
+
+	if (!g_pending.on) return false;
+	g_pending.on = false;
+	/* Only on the home, on the shelf the start stood on: the player has not
+	 * moved since */
+	moved = a->screen != SCREEN_SYSTEMS || a->sys.count <= 0 ||
+	        strcmp(a->sys.systems[a->sys_cursor].tag, g_pending.stood) != 0;
+	if (moved || !place_apply(a, g_pending.tag, g_pending.file, g_pending.dir)) return false;
+	fprintf(stderr, "place: back on %s, its shelf in from the second card\n", g_pending.tag);
+	return true;
+}
+
+/* The cursor on shelf `tag`, in folder `dir`, on `file`: false when the
+ * home has no such shelf */
+static bool place_apply(app *a, const char *tag, const char *file, const char *dir)
+{
 	for (int i = 0; i < a->sys.count; i++) {
 		if (strcmp(a->sys.systems[i].tag, tag) != 0) continue;
 		a->sys_cursor = i;
@@ -246,18 +288,19 @@ void restore_place(app *a)
 		if (a->view[i].all) {
 			if (dir[0]) shelf_open_dir(a, i, dir, file);
 			else shelf_reveal(a, i, file);
-			return;
+			return true;
 		}
 		/* Collections' folders are its collections (src/collect.h) */
 		if (dir[0] && i == shelf_coll_at(a)) {
 			shelf_open_dir(a, i, dir, file);
-			return;
+			return true;
 		}
 		for (int k = 0; k < a->view[i].list.count; k++)
 			if (strcmp(a->view[i].list.items[k].file, file) == 0) {
 				a->view[i].cursor = k;
 				break;
 			}
-		return;
+		return true;
 	}
+	return false;
 }

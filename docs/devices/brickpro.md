@@ -37,6 +37,9 @@ unit yet.
 - Its keys and sticks: brick-pad reads the pins its device tree names, and
   the sticks on I2C, on both handhelds (patch 0057, `make check-brick-pad`).
 - HOME goes Home, as MENU+START held does (`tools/zyhome.c`).
+- Its bottom USB-C port a USB host, as the Brick's: its tree leaves the
+  Brick's USB nodes as they are, and TrimUI's own Brick Pro tree has the same
+  (`make check-a133host`); so the Link Cable goes over one USB-C cable too.
 - Its profile (`src/device/brickpro_profile.c`), its 3D drawing
   (`src/device/brickpro_model.c`, `src/device/brickpro_measures.h`) and its
   facts in `make check-devices`, `make check-model` and `make check-inmodel`.
@@ -60,7 +63,7 @@ its device tree, U-Boot, start scripts and input daemon), read as data.
 | LEDs | 23 on the Brick's controller | its tree, `init_leds.sh` |
 | Battery | 5000 mAh on its box; its tree keeps the Brick's 3000 | box, tree |
 | Wi-Fi, Bluetooth | XR829, its firmware byte for byte the Brick's | its root file system |
-| USB | The bottom USB-C for charging and the computer; the top one (host) and video out are not used yet | its tree, `usb_host.sh` |
+| USB | The bottom USB-C for charging and the computer, and a USB host as the Brick's (the same OTG port, ehci0 and ohci0 on the AXP2202's drivevbus, its Type-C logic on); the back one, a host only (ehci1 and ohci1, its 5 V switched by PL08), and video out are not used yet | its tree, `usb_host.sh` |
 
 ### The keys and the sticks
 

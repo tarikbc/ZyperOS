@@ -1828,7 +1828,8 @@ EXTRA.setdefault("popup-speed-whole", ("demo", "PS1", ["--popup", "speed", "4"])
 EXTRA.setdefault("popup-speed-max", ("demo", "PS1", ["--popup", "speed", "0"]))
 EXTRA.setdefault("popup-speed-one", ("demo", "PS1", ["--popup", "speed", "2"]))
 # The Hotkeys list (src/hotkeys_screen.h): MENU > System's, at its top and its
-# end (Home, Reset Hotkeys, the footer for MENU's chords); a game's, Applies To on each
+# end (Home, Reset Hotkeys, the footer for MENU's chords), on the Microphone
+# with its own footer; a game's, Applies To on each
 # of its three and All Controls at the end; the capture screen waiting and
 # with SELECT and Y down; the swap question; Reset Hotkeys' question for each
 # scope; and Reset Game's question over the game
@@ -1852,7 +1853,9 @@ for _name, _flags in (
         ("menu-capture-keys", ["--hotkeys", "107", "--hk-capture", "2", "--hk-key", "4"]),
         ("menu-swap", ["--hotkeys", "107", "--hk-ask", "1"]),
         # MENU Button (src/menubutton.h), first of MENU's rows, its footer
-        ("menu-button", ["--hotkeys", "110"])):
+        ("menu-button", ["--hotkeys", "110"]),
+        # the Microphone (HK_MIC), last of the game's hotkeys, its footer
+        ("mic", ["--hotkeys", "9"])):
     EXTRA.setdefault("hotkeys-" + _name, ("demo", "PS1", _flags))
 # MENU Button set to SELECT held (its words), to R3 and to L3 (the stick's
 # glyph where the handheld has it, its own key's where it has none to offer)
@@ -1913,8 +1916,17 @@ for _kind in ("tiles", "starting", "waiting", "looking", "found", "joining", "li
               "failed-code", "cable-tiles", "cable-waiting", "cable-joining", "failed-cable",
               "cable-tiles-host", "failed-cable-join", "held", "lost-ask"):
     EXTRA.setdefault("link-" + _kind, ("demo", "GB", ["--screen", "games", "--link", _kind]))
-# ...and the joiner's keyboard asking for the code the host shows
-EXTRA.setdefault("keyboard-link", ("demo", "PS1", ["--keyboard", "0", "48", "--kb-link"]))
+# ...and the joiner's number pad asking for the code the host shows (DESIGN.md
+# 11.5): its four places empty and the focus on 1, as it opens; two digits
+# typed and the focus on the 8 just typed; all four, on done; and three,
+# on delete
+EXTRA.setdefault("keypad-link", ("demo", "PS1", ["--keypad", "4", "--kb-link"]))
+EXTRA.setdefault("keypad-link-typed", ("demo", "PS1", ["--keypad", "4", "48", "--kpsel", "2", "1",
+                                                       "--kb-link"]))
+EXTRA.setdefault("keypad-link-full", ("demo", "PS1", ["--keypad", "4", "4821", "--kpsel", "3", "2",
+                                                      "--kb-link"]))
+EXTRA.setdefault("keypad-link-delete", ("demo", "PS1", ["--keypad", "4", "482", "--kpsel", "3", "0",
+                                                        "--kb-link"]))
 for _name, _kind in (("gamemenu-link", "linked"), ("gamemenu-link-waiting", "waiting"),
                      ("gamemenu-link-lost", "lost"), ("gamemenu-link-no-adapter", "no-adapter")):
     EXTRA.setdefault(_name, ("demo", "GB", ["--screen", "games", "--gamemenu", "4", "--link", _kind]))

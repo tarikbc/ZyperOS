@@ -27,6 +27,12 @@
  * who has not learned the verbs can reach them with the d-pad and learns the
  * button from the key. None of them costs anyone who knows the buttons a
  * press. Where the d-pad goes among them is src/kbnav.c's.
+ *
+ * A field of digits alone gets the number pad instead (kb_prompt_digits): a
+ * phone's twelve keys in the same panel, with the same keys, buttons, sounds
+ * and field, and no layers or cursor to walk, since a code of a few digits is
+ * typed again faster than it is walked. Its focus glides between keys in
+ * **quick**, as a menu's does between rows.
  */
 #include <stdio.h>
 #include <string.h>
@@ -36,9 +42,13 @@
 #include "kbnav.h"
 #include "keyboard.h"
 #include "platform.h"   /* PLAT_TARGET_FORMAT */
+#include "tween.h"
 #include "ui.h"
 #include "uisound.h"
 #include "levels.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
+#endif
 
 /* Four rows of ten, three layers. Digits are row 0 of every layer so they
  * never cost a switch. The letters are QWERTY, the layout a hand already
@@ -88,6 +98,13 @@ typedef struct {
 	int field_w, field_h;
 	char note[128];     /* kb_note_next's words in the quiet line, or empty */
 	char hint[256];     /* kb_placeholder_next's, in the empty field */
+	/* The number pad's (kb_prompt_digits): its places (0, any number of
+	 * digits), and its focus fill gliding from key to key in **quick**,
+	 * from the pad's top-left corner, once placed */
+	bool pad;
+	int places;
+	tween plate_x, plate_y;
+	bool plate_set;
 } kb_state;
 
 /* Neither a retained panel nor the shared UI text cache owns typed text.
@@ -183,17 +200,22 @@ typedef struct {
 	SDL_Rect panel;
 	int pad, head;          /* from the panel's top: the rule's y */
 	int field_y, grid_y, actions_y, line_cy;   /* on the screen */
+	int keys_h;             /* the keys, top to bottom */
 } kb_geo;
 
-static kb_geo kb_geometry(void)
+/* The keyboard's, or with `pad` the number pad's: the same panel, its
+ * heading, field and quiet line where they are over the letters, and the
+ * pad's four rows of keys in the room of the keyboard's five (kbnav.h's
+ * KP_GRID_H). On its last row, the pad's delete and done. */
+static kb_geo kb_geometry_of(bool pad)
 {
 	kb_geo g;
 	int line_top, h;
 
 	g.pad = DS_MENU_PAD;   /* the menu panel's padding (menu_pad), on the grid */
 	g.head = ui_font_line(UI_F_LABEL) + g.pad;
-	h = g.head + g.pad / 2 + FIELD_H + KB_KEY_GAP
-	  + KB_ROWS * (KB_KEY_H + KB_KEY_GAP) + KB_KEY_H
+	g.keys_h = pad ? KP_GRID_H : KB_ROWS * (KB_KEY_H + KB_KEY_GAP) + KB_KEY_H;
+	h = g.head + g.pad / 2 + FIELD_H + KB_KEY_GAP + g.keys_h
 	  + g.pad / 2 + LINE_GLYPH + g.pad / 2;
 	g.panel.w = KB_GRID_W + 2 * g.pad;
 	g.panel.h = h;
@@ -202,8 +224,9 @@ static kb_geo kb_geometry(void)
 	if (g.panel.y < KB_TOP) g.panel.y = KB_TOP;
 	g.field_y = g.panel.y + g.head + g.pad / 2;
 	g.grid_y = g.field_y + FIELD_H + KB_KEY_GAP;
-	g.actions_y = g.grid_y + KB_ROWS * (KB_KEY_H + KB_KEY_GAP);
-	line_top = g.actions_y + KB_KEY_H + g.pad / 2;
+	g.actions_y = pad ? g.grid_y + (KP_ROWS - 1) * (KP_KEY_H + KB_KEY_GAP)
+	                  : g.grid_y + KB_ROWS * (KB_KEY_H + KB_KEY_GAP);
+	line_top = g.grid_y + g.keys_h + g.pad / 2;
 	g.line_cy = line_top + LINE_GLYPH / 2;
 	return g;
 }
@@ -321,7 +344,9 @@ static key_pass key_begin(SDL_Renderer *r, key_cache *cache, SDL_Rect *q,
 
 	if (scale >= 1.0f) return saved;
 	if (!cache->tried) {
-		int a, x, w, widest = KB_KEY_W;
+		/* The widest key either has: an action key, or the number pad's */
+		int a, x, w, widest = KB_KEY_W > KP_KEY_W ? KB_KEY_W : KP_KEY_W;
+		int tallest = KB_KEY_H > KP_KEY_H ? KB_KEY_H : KP_KEY_H;
 
 		cache->tried = true;
 		for (a = 0; a < KB_ACTIONS; a++) {
@@ -331,7 +356,7 @@ static key_pass key_begin(SDL_Renderer *r, key_cache *cache, SDL_Rect *q,
 		cache->texture = SDL_CreateTexture(r, PLAT_TARGET_FORMAT,
 		                                    SDL_TEXTUREACCESS_TARGET,
 		                                    widest + 2 * KEY_PASS_PAD,
-		                                    KB_KEY_H + 2 * KEY_PASS_PAD);
+		                                    tallest + 2 * KEY_PASS_PAD);
 		if (cache->texture &&
 		    (SDL_SetTextureBlendMode(cache->texture, SDL_BLENDMODE_BLEND) != 0 ||
 		     SDL_SetTextureScaleMode(cache->texture, SDL_ScaleModeLinear) != 0)) {
@@ -422,10 +447,49 @@ static void action_key(SDL_Renderer *r, kb_state *k, const ds_theme *t,
 	key_end(r, &k->keys, saved);
 }
 
+/* How a key of the number pad is drawn: at rest, **raised**; under the
+ * focus, the **accent** fill with its ink in **on-accent**; or its ink alone
+ * in **on-accent**, where the focus fill gliding over it covers it */
+typedef enum { PAD_REST, PAD_FOCUS, PAD_INK } pad_look;
+
+/* A key of the number pad at `scale` (a press's pop): a digit drawn as a
+ * grid key is, delete and done as the action row's are, their button's
+ * glyph beside their word (DESIGN.md 11.5) */
+static void pad_key(SDL_Renderer *r, kb_state *k, const ds_theme *t, TTF_Font *fk,
+                    int gx, int gy, int row, int col, pad_look look, float scale)
+{
+	kb_action act;
+	char c = kp_key(row, col, &act);
+	bool on = look != PAD_REST;
+	SDL_Color fill = ui_col(look == PAD_FOCUS ? t->accent : t->raised, 255);
+	key_pass saved = {0};
+	SDL_Rect q;
+	int x, y;
+
+	kp_key_at(row, col, &x, &y);
+	q = (SDL_Rect){ gx + x, gy + y, KP_KEY_W, KP_KEY_H };
+	if (look != PAD_INK) {
+		saved = key_begin(r, &k->keys, &q, scale, fill);
+		ui_round_rect(r, &q, DS_RADIUS_KEY, fill);
+	}
+	if (c) {
+		char lbl[2] = { c, '\0' };
+
+		ui_text(r, fk, lbl, q.x + q.w / 2, ui_cap_y(fk, q.y + q.h / 2), 0,
+		        ui_col(on ? t->on_accent : t->text_soft, 255));
+	} else {
+		glyph_label(r, kb_action_button(act), ACT_GLYPH,
+		            on ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN,
+		            kb_action_label(act, 0), ui_col(on ? t->on_accent : t->text, 255),
+		            q.x + q.w / 2, q.y + q.h / 2, q.w - ACT_EDGE * 2);
+	}
+	if (look != PAD_INK) key_end(r, &k->keys, saved);
+}
+
 /* The grid and the action row's rect on the screen */
 static SDL_Rect keys_rect(int gx, int gy, const kb_geo *g)
 {
-	return (SDL_Rect){ gx, gy, KB_GRID_W, g->actions_y + KB_KEY_H - gy };
+	return (SDL_Rect){ gx, gy, KB_GRID_W, g->keys_h };
 }
 
 /* Every key at rest and unselected, drawn once into a screen-sized texture
@@ -468,11 +532,17 @@ static bool keys_kept(SDL_Renderer *r, kb_state *k, const ds_theme *t, TTF_Font 
 	    SDL_RenderSetScale(r, 1.0f, 1.0f) == 0 &&
 	    SDL_RenderSetViewport(r, NULL) == 0 && SDL_RenderSetClipRect(r, NULL) == 0 &&
 	    SDL_SetRenderDrawColor(r, 0, 0, 0, 0) == 0 && SDL_RenderClear(r) == 0) {
-		for (i = 0; i < KB_ROWS; i++)
-			for (c = 0; c < KB_COLS; c++)
-				grid_key(r, k, t, fk, gx, gy, i, c, false, 1.0f);
-		for (i = 0; i < KB_ACTIONS; i++)
-			action_key(r, k, t, gx, g->actions_y, i, false, 1.0f);
+		if (k->pad) {
+			for (i = 0; i < KP_ROWS; i++)
+				for (c = 0; c < KP_COLS; c++)
+					pad_key(r, k, t, fk, gx, gy, i, c, PAD_REST, 1.0f);
+		} else {
+			for (i = 0; i < KB_ROWS; i++)
+				for (c = 0; c < KB_COLS; c++)
+					grid_key(r, k, t, fk, gx, gy, i, c, false, 1.0f);
+			for (i = 0; i < KB_ACTIONS; i++)
+				action_key(r, k, t, gx, g->actions_y, i, false, 1.0f);
+		}
 		drawn = true;
 	}
 	k->grid_ok = false;
@@ -484,6 +554,123 @@ static bool keys_kept(SDL_Renderer *r, kb_state *k, const ds_theme *t, TTF_Font 
 	return true;
 }
 
+/* The number pad's field of `places` digits (the Link Cable's four), the
+ * keyboard's field around them: each digit centered in a place of its own,
+ * the places centered in the field, so a digit never moves once it is typed
+ * (DESIGN.md 4: digits that change are tabular), and each place still empty
+ * a short bar in **text-dim** on the line the digits stand on. The caret, the
+ * keyboard's, stands in the gap before the next place, or after the last
+ * once all are filled. A place is as wide as the widest digit in the
+ * field's face with a grid step at each side, and three steps apart from the
+ * next. A digit alone says nothing of the code, so the shared text cache may
+ * have it. */
+#define PLACE_GAP (3 * DS_GRID)
+#define PLACE_BAR  4
+static void places_draw(SDL_Renderer *r, const kb_state *k, const ds_theme *t,
+                        TTF_Font *fk, SDL_Rect f)
+{
+	SDL_Rect in = { f.x + DS_RULE, f.y + DS_RULE, f.w - DS_RULE * 2, f.h - DS_RULE * 2 };
+	int place_w = 0, n = k->places, step;
+	int ty = ui_cap_y(fk, f.y + f.h / 2);
+	int base = ty + (fk ? TTF_FontAscent(fk) : 0);
+	int cap = ui_cap_height(fk);
+	int below = fk ? -TTF_FontDescent(fk) * 2 / 3 : 0;
+	int i, caret, x0;
+
+	for (i = 0; i < 10; i++) {
+		char d[2] = { (char)('0' + i), '\0' };
+		int w = ui_text_width(fk, d);
+
+		if (w > place_w) place_w = w;
+	}
+	place_w += 2 * DS_GRID;
+	step = place_w + PLACE_GAP;
+	x0 = f.x + (f.w - (n * step - PLACE_GAP)) / 2;
+	ui_round_rect(r, &f, DS_RADIUS_KEY, ui_col(t->edge, 255));
+	ui_round_rect(r, &in, DS_RADIUS_KEY - DS_RULE, ui_col(t->ground, 255));
+	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+	for (i = 0; i < n; i++) {
+		int px = x0 + i * step;
+
+		if (i < k->len) {
+			char d[2] = { k->buf[i], '\0' };
+
+			ui_text(r, fk, d, px + place_w / 2, ty, 0, ui_col(t->text, 255));
+		} else {
+			SDL_SetRenderDrawColor(r, t->text_dim.r, t->text_dim.g, t->text_dim.b, 255);
+			SDL_RenderFillRect(r, &(SDL_Rect){ px, base - PLACE_BAR, place_w, PLACE_BAR });
+		}
+	}
+	caret = (k->len < n ? x0 + k->len * step : x0 + n * step) - (PLACE_GAP + DS_CARET) / 2;
+	SDL_SetRenderDrawColor(r, t->accent_ink.r, t->accent_ink.g, t->accent_ink.b, 255);
+	SDL_RenderFillRect(r, &(SDL_Rect){ caret, base - cap - 1, DS_CARET, cap + 1 + below });
+}
+
+/* The number pad's keys: the kept ones at rest, any other key popping from a
+ * press over them, as the keyboard's, and the focus. The focus is the
+ * **accent** fill, gliding from key to key in **quick** on the **out** curve,
+ * from wherever it is when the next press comes (src/tween.h), round an
+ * edge too, as a menu's goes back up its list (DESIGN.md 8.2, 11.3). On the
+ * way, each key's ink is **on-accent** where the fill is over it; at rest
+ * the key under it is drawn whole, popping as a keyboard key does. */
+static void pad_keys_draw(SDL_Renderer *r, kb_state *k, const ds_theme *t, TTF_Font *fk,
+                          int gx, int gy, const kb_geo *g, unsigned now)
+{
+	SDL_Rect kr = keys_rect(gx, gy, g), plate;
+	bool kept = keys_kept(r, k, t, fk, gx, gy, g);
+	int row, col, x, y;
+
+	if (kept) SDL_RenderCopy(r, k->grid.texture, &kr, &kr);
+	for (row = 0; row < KP_ROWS; row++)
+		for (col = 0; col < KP_COLS; col++) {
+			bool sel = row == k->row && col == k->col;
+			float scale = kb_pop_scale(&k->pop[row][col], now);
+
+			if (kept && (sel || scale >= 1.0f)) continue;
+			if (kept) {
+				kp_key_at(row, col, &x, &y);
+				SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+				SDL_SetRenderDrawColor(r, t->surface.r, t->surface.g, t->surface.b, 255);
+				SDL_RenderFillRect(r, &(SDL_Rect){ gx + x, gy + y, KP_KEY_W, KP_KEY_H });
+			}
+			if (!sel) pad_key(r, k, t, fk, gx, gy, row, col, PAD_REST, scale);
+		}
+
+	kp_key_at(k->row, k->col, &x, &y);
+	if (!k->plate_set) {
+		tween_snap(&k->plate_x, (float)x);
+		tween_snap(&k->plate_y, (float)y);
+		k->plate_set = true;
+	}
+	tween_to(&k->plate_x, (float)x, DS_MS_QUICK, now);
+	tween_to(&k->plate_y, (float)y, DS_MS_QUICK, now);
+	if (!tween_moving(&k->plate_x, now) && !tween_moving(&k->plate_y, now)) {
+		float scale = kb_pop_scale(&k->pop[k->row][k->col], now);
+
+		if (kept && scale < 1.0f) {
+			SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+			SDL_SetRenderDrawColor(r, t->surface.r, t->surface.g, t->surface.b, 255);
+			SDL_RenderFillRect(r, &(SDL_Rect){ gx + x, gy + y, KP_KEY_W, KP_KEY_H });
+		}
+		pad_key(r, k, t, fk, gx, gy, k->row, k->col, PAD_FOCUS, scale);
+		return;
+	}
+	plate = (SDL_Rect){ gx + (int)(tween_at(&k->plate_x, now) + 0.5f),
+	                    gy + (int)(tween_at(&k->plate_y, now) + 0.5f), KP_KEY_W, KP_KEY_H };
+	ui_round_rect(r, &plate, DS_RADIUS_KEY, ui_col(t->accent, 255));
+	for (row = 0; row < KP_ROWS; row++)
+		for (col = 0; col < KP_COLS; col++) {
+			SDL_Rect key, under;
+
+			kp_key_at(row, col, &x, &y);
+			key = (SDL_Rect){ gx + x, gy + y, KP_KEY_W, KP_KEY_H };
+			if (!SDL_IntersectRect(&plate, &key, &under)) continue;
+			SDL_RenderSetClipRect(r, &under);
+			pad_key(r, k, t, fk, gx, gy, row, col, PAD_INK, 1.0f);
+		}
+	SDL_RenderSetClipRect(r, NULL);
+}
+
 /* Every color is a role of the theme that is on, asked for here, on every
  * frame: the loop that draws this ticks the theme (the caller's backdrop),
  * and Auto can turn Beard into Salt & Pepper under an open keyboard. */
@@ -491,7 +678,7 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
                      bool lift)
 {
 	const ds_theme *t = theme();
-	const kb_geo g = kb_geometry();
+	const kb_geo g = kb_geometry_of(k->pad);
 	SDL_Rect panel = g.panel;
 	int gx = panel.x + g.pad;
 	int gy = g.grid_y;
@@ -516,9 +703,12 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 	SDL_RenderFillRect(r, &(SDL_Rect){ panel.x + g.pad, panel.y + g.head,
 	                                   KB_GRID_W, DS_RULE });
 
+	/* The number pad's field of so many digits, a place for each */
+	if (k->pad && k->places > 0)
+		places_draw(r, k, t, fk, (SDL_Rect){ gx, g.field_y, KB_GRID_W, FIELD_H });
 	/* The field: **ground** inside an **edge** line. Always in clear - see
 	 * the note in keyboard.h. */
-	{
+	else {
 		SDL_Rect f = { gx, g.field_y, KB_GRID_W, FIELD_H };
 		SDL_Rect in = { f.x + DS_RULE, f.y + DS_RULE,
 		                f.w - DS_RULE * 2, f.h - DS_RULE * 2 };
@@ -600,8 +790,11 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 	/* The keys: the kept ones at rest, then over them the selected key and
 	 * any key popping from a press. A popping key is drawn smaller than the
 	 * kept one, so its rect is given back to the panel's **surface** first,
-	 * which is what is under every key. Without a texture, every key. */
-	{
+	 * which is what is under every key. Without a texture, every key. The
+	 * number pad's are its own (pad_keys_draw). */
+	if (k->pad) {
+		pad_keys_draw(r, k, t, fk, gx, gy, &g, now);
+	} else {
 		SDL_Rect kr = keys_rect(gx, gy, &g);
 		bool kept = keys_kept(r, k, t, fk, gx, gy, &g);
 
@@ -642,16 +835,20 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 	 * what the name typed changes, where the title cannot say it all
 	 * (Rename on a game whose file keeps its name). The line is never
 	 * wider than the keys; a note too long for its room is cut, which the
-	 * language shots report. */
+	 * language shots report. The number pad has no cursor to walk, and its
+	 * line is MENU's alone. */
 	{
-		static const char *btn[2] = { "L1/R1", "MENU" };
-		const char *lbl[2] = { T(S_KEYBOARD_CURSOR), T(S_KEYBOARD_CANCEL) };
-		int wd[2], total = LINE_SEP, x;
+		static const char *const kb_btn[2] = { "L1/R1", "MENU" };
+		const char *kb_lbl[2] = { T(S_KEYBOARD_CURSOR), T(S_KEYBOARD_CANCEL) };
+		const char *const *btn = k->pad ? kb_btn + 1 : kb_btn;
+		const char **lbl = k->pad ? kb_lbl + 1 : kb_lbl;
+		int n = k->pad ? 1 : 2;
+		int wd[2], total = (n - 1) * LINE_SEP, x;
 		int cy = g.line_cy;
 		char note[sizeof k->note];
 		int nw = 0;
 
-		for (i = 0; i < 2; i++) {
+		for (i = 0; i < n; i++) {
 			wd[i] = ui_button_width(btn[i], LINE_GLYPH) + ACT_GAP
 			        + ui_text_width(fm, lbl[i]);
 			total += wd[i];
@@ -666,7 +863,7 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 			ui_text(r, fm, note, x, ui_cap_y(fm, cy), -1, ui_col(t->text_dim, 255));
 			x += nw + LINE_SEP;
 		}
-		for (i = 0; i < 2; i++) {
+		for (i = 0; i < n; i++) {
 			glyph_label(r, btn[i], LINE_GLYPH, UI_BUTTON_PLAIN, lbl[i],
 			            ui_col(t->text_dim, 255), x + wd[i] / 2, cy, 0);
 			x += wd[i] + LINE_SEP;
@@ -680,7 +877,7 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 static void kb_draw_pose(SDL_Renderer *r, kb_state *k, const char *title,
                           unsigned now, kb_pose pose)
 {
-	SDL_Rect q = kb_geometry().panel;
+	SDL_Rect q = kb_geometry_of(k->pad).panel;
 	SDL_FRect dst = {q.x + q.w * (1 - pose.scale) / 2,
 	                 q.y + q.h * (1 - pose.scale) / 2,
 	                 q.w * pose.scale, q.h * pose.scale};
@@ -784,6 +981,66 @@ void kb_preview_panel(SDL_Renderer *r, const char *title, const char *text,
                       int layer, int row, int col, kb_pose pose)
 {
 	preview(r, title, text, layer, row, col, false, 0, &pose);
+}
+
+/* The number pad's frame, as kb_prompt_digits draws it at `now`: on
+ * `text`'s digits, the focus on (row, col), and with `from_row` at 0 or
+ * more, the focus set out from (from_row, from_col) at time zero */
+static void pad_preview(SDL_Renderer *r, const char *title, const char *text,
+                        int places, int row, int col, int from_row, int from_col,
+                        bool pressed, unsigned now, const kb_pose *pose)
+{
+	kb_state k;
+
+	memset(&k, 0, sizeof k);
+	k.pad = true;
+	k.places = places > 0 ? places : 0;
+	k.len = k.cur = kp_digits(text, k.buf, (int)sizeof k.buf, k.places);
+	k.row = row;
+	k.col = col;
+	kp_clamp(&k.row, &k.col);
+	if (from_row >= 0) {
+		int x, y;
+
+		kp_key_at(from_row, from_col, &x, &y);
+		tween_snap(&k.plate_x, (float)x);
+		tween_snap(&k.plate_y, (float)y);
+		kp_key_at(k.row, k.col, &x, &y);
+		tween_to(&k.plate_x, (float)x, DS_MS_QUICK, 0);
+		tween_to(&k.plate_y, (float)y, DS_MS_QUICK, 0);
+		k.plate_set = true;
+	}
+	note_take(&k);
+	if (pressed) kb_pop_press(&k.pop[k.row][k.col], 0);
+	if (pose) kb_draw_pose(r, &k, title, now, *pose);
+	else kb_draw(r, &k, title, now, true);
+	kb_clear(&k);
+}
+
+void kb_preview_digits(SDL_Renderer *r, const char *title, const char *text,
+                       int places, int row, int col)
+{
+	pad_preview(r, title, text, places, row, col, -1, 0, false, 0, NULL);
+}
+
+void kb_preview_digits_press(SDL_Renderer *r, const char *title, const char *text,
+                             int places, int row, int col, unsigned elapsed_ms)
+{
+	pad_preview(r, title, text, places, row, col, -1, 0, true, elapsed_ms, NULL);
+}
+
+void kb_preview_digits_glide(SDL_Renderer *r, const char *title, const char *text,
+                             int places, int from_row, int from_col, int row, int col,
+                             unsigned elapsed_ms)
+{
+	pad_preview(r, title, text, places, row, col, from_row < 0 ? 0 : from_row, from_col,
+	            false, elapsed_ms, NULL);
+}
+
+void kb_preview_digits_panel(SDL_Renderer *r, const char *title, const char *text,
+                             int places, int row, int col, kb_pose pose)
+{
+	pad_preview(r, title, text, places, row, col, -1, 0, false, 0, &pose);
 }
 
 /* ---------- the loop ------------------------------------------------------ */
@@ -1018,6 +1275,161 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			pressed = false; /* This press starts the leave; the next cuts it. */
 		}
 draw:
+		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
+		if (closing && !pose.moving) goto out;
+		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
+		plat_draw_osd(r);
+		plat_present();
+		ui_frame_rest(8);
+	}
+out:
+	if (result == KB_ACCEPT) snprintf(buf, (size_t)cap, "%s", k.buf);
+	kb_clear(&k);
+	if (panel) panel(ctx, KB_PANEL_FINISH, false);
+	return result;
+}
+
+/* ---------- the number pad's loop -------------------------------------- */
+
+/* A step on the pad: every move lands on another key, round an edge too,
+ * and plays **move**, softer on a repeat */
+static void pad_step(in_state *in, in_button b, kb_state *k, kb_dir d)
+{
+	kb_heard(in, b, true);
+	kp_move(&k->row, &k->col, d);
+}
+
+/* Delete, by B or by A on delete: the last digit, as the keyboard's B */
+static void pad_delete(kb_state *k, unsigned now)
+{
+	if (k->len <= 0) return;
+	kb_pop_press(&k->pop[KP_ROWS - 1][0], now);
+	k->buf[--k->len] = '\0';
+	k->cur = k->len;
+}
+
+/* Done, by START or by A on done: taken with every place filled (and
+ * **accept**), refused with **deny** while one is empty, the empty places
+ * saying why. True when taken. */
+static bool pad_done(kb_state *k, unsigned now)
+{
+	if (!kp_done_ok(k->len, k->places)) {
+		uisound_play(DS_SOUND_DENY);
+		return false;
+	}
+	uisound_play(DS_SOUND_ACCEPT);
+	kb_pop_press(&k->pop[KP_ROWS - 1][KP_COLS - 1], now);
+	return true;
+}
+
+kb_result kb_prompt_digits(SDL_Renderer *r, in_state *in, const char *title,
+                           char *buf, int cap, int places, kb_panel panel,
+                           kb_idle idle, void *ctx)
+{
+	kb_state k;
+	kb_result result = KB_CANCEL;
+	bool done = false;
+	bool closing = false;
+	bool a_armed = false;   /* A was pressed on delete and is still held there */
+
+	memset(&k, 0, sizeof k);
+	k.pad = true;
+	k.places = places > 0 ? places : 0;
+	if (cap > (int)sizeof k.buf) cap = (int)sizeof k.buf;
+	k.len = k.cur = kp_digits(buf, k.buf, cap, k.places);
+	k.row = KP_OPEN_ROW;   /* on 1 */
+	k.col = KP_OPEN_COL;
+	note_take(&k);
+	if (panel) panel(ctx, KB_PANEL_OPEN, false);
+
+	for (;;) {
+		unsigned now;
+		bool pressed = false;
+		int b;
+		kb_pose pose = {1, 1, false};
+		kb_action act;
+		char c;
+
+		plat_input_poll(in);
+		now = plat_now_ms();
+		if (in->quit_requested) {
+			result = KB_CANCEL;
+			if (panel) panel(ctx, KB_PANEL_CUT, false);
+			goto out;
+		}
+		if (in->pressed[IN_POWER] || (idle && idle(ctx))) {
+			result = KB_POWER;
+			if (panel) panel(ctx, KB_PANEL_CUT, false);
+			goto out;
+		}
+		for (b = 0; b < IN_COUNT; b++)
+			if (in->pressed[b]) { pressed = true; break; }
+		levels_keys(in, BOOST_HIDE);
+		if (closing) goto draw;
+
+		/* Round at every edge, as a list goes (src/kbnav.c) */
+		if (in_repeat(in, IN_LEFT))  pad_step(in, IN_LEFT, &k, KB_LEFT);
+		if (in_repeat(in, IN_RIGHT)) pad_step(in, IN_RIGHT, &k, KB_RIGHT);
+		if (in_repeat(in, IN_UP))    pad_step(in, IN_UP, &k, KB_UP);
+		if (in_repeat(in, IN_DOWN))  pad_step(in, IN_DOWN, &k, KB_DOWN);
+
+		/* A types the digit it is on, and on delete and done does what B
+		 * and START do; held on delete it repeats as B does, but only a
+		 * hold that began with a press there (kb_hold_armed) */
+		c = kp_key(k.row, k.col, &act);
+		a_armed = kb_hold_armed(a_armed, act == KB_ACT_DELETE,
+		                        in->pressed[IN_ACCEPT], in->down[IN_ACCEPT]);
+		if (act == KB_ACT_DELETE) {
+			if (a_armed && in_repeat(in, IN_ACCEPT)) {
+				kb_delete_sound(in, IN_ACCEPT, &k);
+				pad_delete(&k, now);
+			}
+		} else if (act == KB_ACT_DONE) {
+			if (in->pressed[IN_ACCEPT]) done |= pad_done(&k, now);
+		} else if (in->pressed[IN_ACCEPT]) {
+			if (kp_room(k.len, cap, k.places)) {
+				uisound_play(DS_SOUND_ACCEPT);
+				kb_pop_press(&k.pop[k.row][k.col], now);
+				k.buf[k.len++] = c;
+				k.buf[k.len] = '\0';
+				k.cur = k.len;
+			} else {
+				kb_heard(in, IN_ACCEPT, false);   /* full: the edge */
+			}
+		}
+		/* B deletes, repeating, so holding it clears the field */
+		if (in_repeat(in, IN_BACK)) {
+			kb_delete_sound(in, IN_BACK, &k);
+			pad_delete(&k, now);
+		}
+		/* No layers and no cursor here: X, Y, L1 and R1 do nothing, heard */
+		if (in->pressed[IN_X] || in->pressed[IN_Y] || in->pressed[IN_L1] || in->pressed[IN_R1])
+			uisound_play(DS_SOUND_DENY);
+		if (in->pressed[IN_START]) done |= pad_done(&k, now);
+
+		if (done) {
+			result = KB_ACCEPT;
+			closing = true;
+		} else if (in->pressed[IN_MENU]) {
+			uisound_play(DS_SOUND_BACK);
+			closing = true;
+		}
+		if (closing) {
+			if (!panel) goto out;
+			panel(ctx, KB_PANEL_LEAVE, false);
+			pressed = false; /* This press starts the leave; the next cuts it. */
+		}
+draw:
+#ifdef ZYPEROS_DESK
+		/* tools/desk's `state`: the pad's title, and the key under the
+		 * focus as its row, a digit or delete's and done's word */
+		{
+			char key[2] = { kp_key(k.row, k.col, &act), '\0' };
+
+			desk_note_focus(title, k.row * KP_COLS + k.col,
+			                key[0] ? key : kb_action_label(act, 0));
+		}
+#endif
 		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
 		if (closing && !pose.moving) goto out;
 		kb_draw_pose(r, &k, title, plat_now_ms(), pose);

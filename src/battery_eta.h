@@ -1,42 +1,54 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Time left on the battery, for MENU > Battery Icon > Time Left.
  *
- * The gauge answers in whole percent, so the estimate is read from how long
- * the percent takes to fall, not from the percent itself. Each time the
- * reading falls, the time since the last fall gives one rate (percent a
- * millisecond); the rate is kept as an exponential average over BETA_TAU_MS,
- * by the time each fall took, so a game starting or ending moves the estimate
- * over several falls and a single odd one cannot throw it. Between two falls
- * the part of a percent already gone is counted (the time left counts down
- * as the clock does, and a new reading barely moves it; the gauge reads the
- * nearest percent, so a reading that has just fallen is half a percent above
- * its number), and a fall that is
- * taking longer than the rate says slows the rate as it waits: the reading
- * has not fallen for X ms, so the rate is under 1 percent in X ms.
+ * The time is the battery's use since it was last charged, averaged: from
+ * the moment the cable came out (the highest charge of this discharge), the
+ * percent fallen over the time it took. Over a whole discharge that is the
+ * player's own mix of menus, games and music, not the last few minutes of
+ * it, so the number moves little when a game starts or ends, and a quiet
+ * minute on a menu does not promise a day (2026-12-12: an R36S Plus at 85%
+ * showed 23h after a start, where its own gauge's counter had fallen about
+ * 650 mA's worth an hour since the charge).
+ *
+ * The gauge answers in whole percent, so the average is read from the falls:
+ * from the first fall after the cable came out (the reading before it is
+ * somewhere inside a percent, so it is no edge) to the latest, the percents
+ * fallen over the time between. Between two falls the part of a percent
+ * already gone is counted (the time left counts down as the clock does; the
+ * gauge reads the nearest percent, so a reading that has just fallen is half
+ * a percent above its number), and a fall that is late lowers the average as
+ * it waits: no fall for X ms means under one more percent in that time.
+ *
+ * A power-off in between keeps it (batt_eta_save at the power-off,
+ * batt_eta_load at the next start): the falls and the time they took go on
+ * from there, the time off not counted and the reading at the start again no
+ * edge. A start on the cable, or with a reading over the one kept (a charge
+ * while off, which the R36S's DC charger and the others' chargers give), is
+ * a new charge, and starts again.
  *
  * The time is to power-off, not to 0%: at BATT_EMPTY_PCT the launcher saves
  * the game and turns the handheld off (src/status.h), so that is where the
  * charge a player can use ends. The caller says which percent.
  *
- * That estimate needs two falls, because the first only marks where a percent
- * began (the reading at start is somewhere inside one): a few minutes after
- * the handheld starts, longer at a light load. So the first number comes from
- * the gauge instead (batt_gauge_left, batt_gauge_to_full): the charge it
- * holds in mAh over the current it is drawing or taking, which is there from
- * the first read, and which the fall-based number takes over from as it earns
- * trust (batt_eta_blend, batt_eta_weight): a rate read from falls is the
- * better long-run number, the gauge's current being a few seconds' average.
- * The cable clears the fall-based part, and so does a reading that rises with
- * no cable (a gauge correcting itself), since what was learned was about
- * another charge.
+ * Right after a charge there is no fall yet: a few minutes, longer at a light
+ * load. So the first number comes from the gauge instead (batt_gauge_left,
+ * batt_gauge_to_full): the charge it holds in mAh over the current it is
+ * drawing or taking, which is there from the first read, and which the
+ * since-charge average takes over from as it earns trust (batt_eta_blend,
+ * batt_eta_weight). The gauge's current is no average: rk817_charger reads
+ * one sample of the battery's current (its BAT_CUR registers) every 8 s, so
+ * the caller averages its reads since the cable came out (batt_cur_note) and
+ * hands batt_gauge_left that. The cable clears all of it, and so does a
+ * reading that rises with no cable (a gauge correcting itself), since what
+ * was learned was about another charge.
  *
  * What the corner writes left of the battery is batt_corner_kind's: the
  * time ("2h 15m", batt_eta_text), "On hold" at the charge limit, "Charged"
  * when full, and nothing while there is no time yet or none can come.
  *
  * Plain C, no SDL, no files; the caller gives the millisecond clock (a
- * uint32_t that wraps, as plat_now_ms is) and the readings, so
- * tools/battery-eta-check.c holds every rule. */
+ * uint32_t that wraps, as plat_now_ms is) and the readings, and keeps the
+ * saved text, so tools/battery-eta-check.c holds every rule. */
 #ifndef ZYPEROS_BATTERY_ETA_H
 #define ZYPEROS_BATTERY_ETA_H
 
@@ -44,10 +56,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* The average's time constant, 10 minutes: a fall takes 1.5 to 5 minutes at
- * the loads the handheld sees, so a change of load is mostly taken in after
- * three to five falls and each fall moves the estimate by about a quarter of
- * its own difference. */
+/* How long the since-charge average takes to be trusted over the gauge's
+ * number, from its first rate: the shown time moves into it over 2 x this
+ * (batt_eta_weight), 10 minutes, a few falls at the loads the handheld sees */
 #define BETA_TAU_MS      (10u * 60u * 1000u)
 /* Two falls closer than this are one: the gauge was read late, and a rate of
  * more than 6 percent a minute is no battery's. The fall is kept and counted
@@ -59,12 +70,24 @@
 typedef struct {
 	bool     have;       /* a reading to compare the next with */
 	int      pct;        /* the last reading */
-	bool     edge;       /* a fall has been seen: edge_* mark where it began */
-	uint32_t edge_at;    /* when the reading fell to edge_pct */
-	int      edge_pct;
-	bool     rated;      /* a rate has been read from two falls */
-	uint32_t rated_at;   /* when the first rate was read */
-	double   rate;       /* percent a millisecond, smoothed */
+	uint32_t seg_at;     /* when this start's (or this cable-out's) first reading came */
+	bool     edge;       /* a fall has been seen since then: first_* and edge_* */
+	int      first_pct;  /* the first fall's reading, and when it came */
+	uint32_t first_at;
+	int      edge_pct;   /* the latest fall counted, and when it came */
+	uint32_t edge_at;
+	/* Before this start, since the cable came out: whole percents fallen and
+	 * the time they took, kept over a power-off (batt_eta_save) */
+	int      bank_falls;
+	uint32_t bank_ms;
+	bool     rated;      /* a fall's worth of time is known: an average */
+	uint32_t rated_at;   /* when it was first known (back-dated at a start by
+	                      * the trust kept: batt_eta_weight) */
+	/* Taken back at a start (batt_eta_load) and waiting for its first
+	 * reading, which says whether a charge came in between */
+	bool     kept;
+	int      kept_pct;
+	uint32_t kept_trust;
 } batt_eta;
 
 /* One reading, at `now` ms, whenever one is made (the corner's poll): `pct`
@@ -73,9 +96,23 @@ typedef struct {
 void batt_eta_note(batt_eta *e, uint32_t now, int pct, bool charging);
 
 /* The minutes of use left at `now` before the reading reaches `floor_pct`,
- * or -1 when there is no estimate: fewer than two falls seen, the reading
- * already at the floor, or more than BETA_MAX_MIN. At least 1. */
+ * at the average since the cable came out, or -1 when there is no estimate:
+ * no fall's worth of time yet since then, the reading already at the floor,
+ * or more than BETA_MAX_MIN. At least 1. */
 int batt_eta_minutes(const batt_eta *e, uint32_t now, int floor_pct);
+
+/* What is kept over a power-off, as a short line of text into `out` (at
+ * least BATT_ETA_SAVED bytes), at `now`: the last reading, the percents
+ * fallen since the cable came out and the time they took, and how far the
+ * trust in them had come. "" when there is nothing to keep (no average yet,
+ * or on the cable) */
+#define BATT_ETA_SAVED 48
+void batt_eta_save(const batt_eta *e, uint32_t now, char *out, size_t n);
+/* At a start, before the first reading: `e` from the line batt_eta_save
+ * wrote (NULL or a line it cannot read: nothing, as a new charge). The first
+ * reading then says whether it holds: on the cable, or over the reading
+ * kept, it is dropped; otherwise the average goes on from it at once. */
+void batt_eta_load(batt_eta *e, const char *saved);
 
 /* The minutes as the corner shows them, so a number changes when it means
  * something: to the minute under 10, to 5 minutes under 10 hours, and to the
@@ -99,6 +136,23 @@ void batt_eta_text(int minutes, const char *fm, const char *fh, const char *fhm,
  * (CH_MA_CHARGING in charging.h) */
 #define BATT_GAUGE_CHARGE_MIN_MA 50
 
+/* The gauge's current averaged by time since the cable came out (or the
+ * start), each read weighing as long as it stood: rk817_charger's
+ * current_avg is one sample, refreshed every 8 s, so a single read can be an
+ * idle instant's or a busy one's. `ma` as batt_gauge_left takes it; a read
+ * with no current (`ok` false) is skipped. Cleared by the cable. */
+typedef struct {
+	bool     have;
+	int      ma;         /* the last read */
+	uint32_t at;         /* when it came */
+	double   sum;        /* mA x ms, from the first read to the last */
+	uint32_t ms;
+} batt_cur;
+
+void batt_cur_note(batt_cur *c, uint32_t now, int ma, bool ok, bool charging);
+/* The average so far, in mA: the first read alone at first; 0 with none */
+int batt_cur_mean(const batt_cur *c, uint32_t now);
+
 /* Minutes of use left off the cable, from the charge in the battery and the
  * current it draws: `now_mah` and `full_mah` in mAh (-1 for unknown), `ma`
  * into the battery, so negative while it empties (the rk817's current_avg).
@@ -115,9 +169,10 @@ int batt_gauge_left(int now_mah, int full_mah, int ma, int floor_pct);
  * (src/charging.h) knows the CV tail, which the gauge's first read does not. */
 int batt_gauge_to_full(int now_mah, int full_mah, int limit, int ma);
 
-/* How much of the slower, steadier estimate to trust, 0 to 100: none until
- * it has a rate, then rising in a straight line over 2 x BETA_TAU_MS from the
- * first rate, so the shown time moves into it a little at a time */
+/* How much of the since-charge average to trust, 0 to 100: none until it
+ * has a rate, then rising in a straight line over 2 x BETA_TAU_MS from the
+ * first rate, so the shown time moves into it a little at a time; after a
+ * start it goes on from where it was at the power-off */
 int batt_eta_weight(const batt_eta *e, uint32_t now);
 
 /* Percent along a ramp: 0 until `elapsed` passes `start` ms, then a straight

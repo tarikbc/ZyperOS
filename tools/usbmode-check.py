@@ -23,8 +23,9 @@ to Connections and its USB File Transfer row, and presses A:
   - a charger on the cable (no computer), usbdrive in the image: the row is
     Wi-Fi File Transfer's; A asks nothing.
 
-And as the R36S (--device r36s), whose port is a host until File Transfer
-holds it, so no plug and no row can see a computer first: the stand-in cable
+And as the R36S (--device r36s), and as the R36S Plus and the R36H, which
+its image carries with its board and port, whose port is a host until File
+Transfer holds it, so no plug and no row can see a computer first: the stand-in cable
 with usbport's folders in it (src/device/deskcable.h) and a stand-in usbrole
 and computer beside the launcher (Beside). No question at the plug or on the
 row: A opens File Transfer, which holds the port (usbrole's request, the role
@@ -281,11 +282,13 @@ def plain_walk(binary, tmp, base, key, name, peer, has, plug):
 XFER_VIEWS = ('the loading bar', 'the way in', 'the steps')
 
 
-def r36s_walk(binary, tmp, base):
-    """As the R36S: File Transfer asks once the computer has the link"""
-    name = 'the R36S, a computer on the cable, usbdrive in the image'
+def r36s_walk(binary, tmp, base, device='r36s', label='the R36S'):
+    """As the R36S, or a handheld its image carries (the R36S Plus, the
+    R36H: its board and its port, src/device/handhelds.h): File Transfer
+    asks once the computer has the link"""
+    name = f'{label}, a computer on the cable, usbdrive in the image'
     print(f'{name}:')
-    s = Start(binary, tmp, base, 'r36s', 'none', 'usbdrive usbdrive-hold', device='r36s', prep=r36s_cable)
+    s = Start(binary, tmp, base, device, 'none', 'usbdrive usbdrive-hold', device=device, prep=r36s_cable)
     by = Beside(s.root)
     by.start()
     request = s.root / 'usbrole/device'
@@ -404,9 +407,13 @@ def main():
                    'charger', 'usbdrive usbdrive-hold', False)
         plain_walk(binary, tmp, base, 'nothing', 'nothing on the port, usbdrive in the image',
                    'none', 'usbdrive usbdrive-hold', False)
-        r36s = tmp / 'base-r36s'
-        desk.make_card(r36s, 'r36s', False)
-        r36s_walk(binary, tmp, r36s)
+        # The R36S, and the handhelds its image carries: the same board and
+        # port, so the same walk (their profiles once said nothing of the
+        # port, and File Transfer never held it for a computer)
+        for device, label in (('r36s', 'the R36S'), ('r36splus', 'the R36S Plus'), ('r36h', 'the R36H')):
+            base_dev = tmp / f'base-{device}'
+            desk.make_card(base_dev, device, False)
+            r36s_walk(binary, tmp, base_dev, device, label)
     finally:
         if not fails:
             shutil.rmtree(tmp, ignore_errors=True)

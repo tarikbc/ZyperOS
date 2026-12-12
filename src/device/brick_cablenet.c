@@ -19,8 +19,8 @@
  * up sets): the cable could not carry a file, whatever the screen said. The
  * Pixel 2 had the same on its release image and brings usb0 up the same way
  * (pixel2.c's cable_netdev_up); this is that, with the Brick's own tools
- * (busybox's ifconfig, as usbgadget uses) and none of the Link Cable's
- * address handling, which the Brick has no USB host for. */
+ * (busybox's ifconfig, as usbgadget uses). The Link Cable's joiner takes
+ * usb0 down while it joins (brick.c's plat_cable_join). */
 #include <dirent.h>
 #include <fcntl.h>
 #include <pthread.h>

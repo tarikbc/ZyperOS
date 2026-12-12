@@ -24,6 +24,7 @@
  * SDL knows it are src/device/smartpro_input.h's. */
 #include "profile.h"
 #include "smartpro_input.h"
+#include "brick_gpio.h"   /* the same SoC and tree lines as the Brick's */
 #include "../sidelights.h"   /* LIGHTS_ALL */
 
 /* The Brick's core options (src/device/brick_coreopts.c), which its build
@@ -111,8 +112,11 @@ const device_profile device_profile_smartpro = {
 	 * (usb0, its own address, src/cableid.h), the Brick's system's. Not yet tried on a Smart Pro */
 	.player2 = true,
 	/* The Link Cable over its own Wi-Fi, the same hotspot as Player 2's. Not
-	 * on the USB cable: its kernel is the Brick's, which has no USB host
-	 * (src/device/brick_profile.c) */
+	 * on the USB cable: its kernel is the Brick's, with the USB host
+	 * (src/device/brick_profile.c), but its AXP2202's Type-C logic is off
+	 * (TrimUI's own tree: pmu_usb_typec_used 0), so usbrole never sees a
+	 * sink on its port and never makes it the host; and whether another
+	 * handheld's port takes it for a sink to feed is not known */
 	.link_wifi = true,
 	.link_cable = false,
 	.usb_shared_port = false,
@@ -132,4 +136,8 @@ const device_profile device_profile_smartpro = {
 	 * TrimUI's tree names a safe voltage of 3.5 V (charger0's pmu_safe_vol,
 	 * firmware 1.1.1). Nothing measured on a Smart Pro */
 	.batt_empty_mv = 3400,
+	.gpio = SMARTPRO_GPIO,
+	.n_gpio = (int)(sizeof SMARTPRO_GPIO / sizeof SMARTPRO_GPIO[0]),
+	/* The port's 5 V: the AXP2202's DRIVEVBUS (sun50iw10p1-trimui-smartpro.dts) */
+	.usb_5v = "axp2202-drivevbus",
 };
