@@ -82,6 +82,14 @@ mb_choice mb_shown(const device_profile *p, mb_choice c);
  * key's (dev_menu_word: MENU, FN), "R3", "L3", or "SELECT" for the hold, which
  * the words that say "hold" (mb_held) name */
 const char *mb_menu_word(const device_profile *p, mb_choice c);
+/* MENU's key as running text writes it on `p` for `c` (DESIGN.md 11.9), the
+ * key mb_shown names: "" where that key carries a mark and no word (the
+ * Pixel 2's three dots, which the text draws as the key), else the word it
+ * is printed with (MENU, FN, M; SELECT where a handheld with no MENU key has
+ * the hold). The mark of the settings pill's MENU hold (src/osdbar.h's
+ * OSDBAR_MENU), on the launcher's screens, in a game (RUN menumark=) and
+ * over a port. */
+void mb_menu_mark(const device_profile *p, mb_choice c, char *out, size_t n);
 /* Whether MENU is opened by holding its button rather than pressing it */
 static inline bool mb_held(mb_choice c) { return c == MB_SELECT; }
 

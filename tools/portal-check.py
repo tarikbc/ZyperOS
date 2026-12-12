@@ -248,10 +248,27 @@ class Relay:
         self.origin = f'http://127.0.0.1:{self.listen.getsockname()[1]}'
         self.port = None
         self.closed = False
+        # Each connection's two ends, to the server of the moment
+        self.lock = threading.Lock()
+        self.pairs = []
         threading.Thread(target=self.accept, daemon=True).start()
 
     def to(self, server):
-        self.port = int(server.origin.rsplit(':', 1)[1])
+        """The next connections go to `server`, and every one still open to
+        the last server is closed first, as a handheld's server closes the
+        browser's connections as it stops. Left to pipe, a close went on
+        only when its thread next ran: on a loaded runner the page's next
+        questions went into a connection whose server was gone, and waited
+        there for the relay"""
+        with self.lock:
+            for pair in self.pairs:
+                for s in pair:
+                    try:
+                        s.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+            self.pairs = []
+            self.port = int(server.origin.rsplit(':', 1)[1])
         return server
 
     def at(self, server):
@@ -267,11 +284,13 @@ class Relay:
             except OSError:
                 return
             near.settimeout(None)
-            try:
-                far = socket.create_connection(('127.0.0.1', self.port))
-            except OSError:
-                near.close()
-                continue
+            with self.lock:
+                try:
+                    far = socket.create_connection(('127.0.0.1', self.port))
+                except OSError:
+                    near.close()
+                    continue
+                self.pairs.append((near, far))
             for a, b in ((near, far), (far, near)):
                 threading.Thread(target=self.pipe, args=(a, b), daemon=True).start()
 
@@ -296,6 +315,29 @@ class Relay:
     def close(self):
         self.closed = True
         self.listen.close()
+
+
+# The page's questions for its link (askLink: a /link.js script of its own
+# beside the one index.html loads, removed once it is answered or failed,
+# the page named after the answer in the same step), counted from here on:
+# WATCH_ASKS, then ASKED once each one made is done. A wait for the page's
+# own answer, so the name it shows then is its last word on the link; the
+# name was waited for a fixed 5 s, a guess at how long the page takes to
+# ask a handheld one line.
+WATCH_ASKS = """(() => {
+    const mine = (n) => n.nodeName === 'SCRIPT' && n.getAttribute('src') === '/link.js';
+    const asks = window.__asks = { made: 0, done: 0 };
+    if (window.__asksSeen) __asksSeen.disconnect();
+    window.__asksSeen = new MutationObserver((ms) => {
+        for (const m of ms) {
+            asks.made += [...m.addedNodes].filter(mine).length;
+            asks.done += [...m.removedNodes].filter(mine).length;
+        }
+    });
+    __asksSeen.observe(document.head, { childList: true });
+    return true;
+})()"""
+ASKED = "!!window.__asks && __asks.made > 0 && __asks.done === __asks.made"
 
 
 def fresh(page, url):
@@ -1376,27 +1418,32 @@ def main():
                 for link, name in (('usb', 'USB File Transfer'), ('wifi', 'Wi-Fi File Transfer')):
                     server.stop()
                     server = relay.to(Server(card, web, *(['usb'] if link == 'usb' else []), 'update=off'))
+                    page.js(WATCH_ASKS)
                     page.js("go('roms').catch(() => {}), true")
                     gate = "!document.getElementById('gate').hidden"
-                    check(page.until(gate) and
-                          page.until(f"document.querySelector('#gate .pagename').textContent === {json.dumps(name)}", 5),
+                    check(page.until(gate) and page.until(ASKED) and
+                          page.js(f"document.querySelector('#gate .pagename').textContent === {json.dumps(name)}"),
                           f'the next File Transfer over {link}: the PIN screen is {name}: {page.js(names)}')
                     page.js(f"sendPin({json.dumps(server.pin)})")
                     check(page.until("!document.getElementById('app').hidden && "
                                      "document.querySelectorAll('#list li').length > 0") and
-                          page.until(f"{names}.every((n) => n === {json.dumps(name)})", 5),
+                          page.js(f"{names}.every((n) => n === {json.dumps(name)})"),
                           f'past its PIN, the tab is {name}: {page.js(names)}')
                 # The page left for another one, the handheld's File Transfer
                 # changed meanwhile, then Back: the browser brings the page
-                # back as it was (its back/forward cache), not loaded again
+                # back as it was (its back/forward cache), not loaded again.
+                # Kept, it asks its link again (pageshow); loaded again, it
+                # has it from its load.
                 page.js("window.__kept = true")
+                page.js(WATCH_ASKS)
                 page.dt.call('Page.navigate', url='about:blank')
                 page.until("location.href === 'about:blank'")
                 server.stop()
                 server = relay.to(Server(card, web, 'usb', 'update=off'))
                 page.js('history.back(), true')
                 back = page.until("location.href.startsWith('http') && document.readyState === 'complete'")
-                check(back and page.until(f"{names}.every((n) => n === 'USB File Transfer')", 5),
+                check(back and (page.js("window.__kept !== true") or page.until(ASKED)) and
+                      page.js(f"{names}.every((n) => n === 'USB File Transfer')"),
                       f"back to the page ({'kept' if back and page.js('window.__kept === true') else 'loaded again'}), "
                       f'the tab is USB File Transfer: {page.js(names)}')
                 server.stop()

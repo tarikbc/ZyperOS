@@ -352,6 +352,8 @@ static void parse_line(char *line, diatom_msg *out)
 			snprintf(out->menukeys, sizeof out->menukeys, "%s", v);
 		else if (!strcmp(field, "menu"))
 			snprintf(out->menu, sizeof out->menu, "%s", v);
+		else if (!strcmp(field, "menumark"))
+			snprintf(out->menumark, sizeof out->menumark, "%s", v);
 		else if (!strcmp(field, "layout"))
 			snprintf(out->layout, sizeof out->layout, "%s", v);
 		else if (!strcmp(field, "swap")) snprintf(out->swap, sizeof out->swap, "%s", v);
@@ -560,6 +562,11 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * held a second is MENU (chord.h). Additive: an old Diatom ignores
 		 * it and the handheld's own MENU is MENU, as ever; an old launcher
 		 * sends none, and nothing changes. */
+		/* RUN menumark= (later, with menu=select): MENU's key as the
+		 * launcher writes it, on the settings pill that fills over SELECT's
+		 * hold; "" or absent, its three dots, else its word. Additive: an
+		 * old Diatom ignores it and shows no pill; an old launcher sends
+		 * none, and the pill has the dots. */
 		/* Later still, Fast Forward: a tenth hotkey, ffwd, turns 1x into
 		 * the speed RUN ffspeed= or SETHOTKEYS ffspeed= gives it (1.5, 2,
 		 * 3 or max; 2 without one) and any fast step back into 1x; and a
@@ -568,6 +575,15 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * ffwd key. Not for Max: SELECT+R2 past 3x reaches it under any
 		 * launcher, and one that reads x as a number says 0x; the two
 		 * ship together. */
+		/* Later still, the Microphone: an eleventh hotkey, mic, Y from
+		 * the start, held and not pressed: from its chord until its key
+		 * is let go, a core with a microphone open
+		 * (RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE, src/mic.h) reads a
+		 * blow, and silence otherwise; nothing is said for it. A launcher
+		 * that leaves the keys at ZyperOS's own sends no hotkeys=, and
+		 * Diatom's own have mic:y; one that sends mic: to an old Diatom
+		 * has the whole string refused and the shoulders' four kept. The
+		 * two ship together. */
 		/* proto=13 moves the speed and adds the quick slot: SELECT+R2 and
 		 * SELECT+L2 step it in halves, so SPEED's x may be "1.5", and MENU+R1
 		 * does nothing; SELECT+R1 and SELECT+L1 send HOTKEY key=save|load,

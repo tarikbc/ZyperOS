@@ -144,6 +144,7 @@
 	--t-tour-pulse: 440ms;
 	--t-hold-unlock: 2000ms;
 	--t-hold-power: 1000ms;
+	--t-arm-tap: 40ms;
 	--t-hold-boost: 1000ms;
 	--t-tap-gap: 1000ms;
 	--t-boost-open: 240ms;
@@ -173,6 +174,9 @@
 	--t-hold-heat: 4000ms;
 	--t-hold-save-now: 6000ms;
 	--t-hold-charge-lit: 10000ms;
+	--t-hold-test-end: 5000ms;
+	--t-hold-test-idle: 10000ms;
+	--t-dev-read: 500ms;
 }
 @media (prefers-color-scheme: dark) {
 	:root {

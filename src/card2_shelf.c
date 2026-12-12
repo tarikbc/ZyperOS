@@ -11,6 +11,7 @@
 #include "esmedia.h"
 #include "i18n.h"
 #include "panel.h"
+#include "place.h"
 #include "shelfbuild.h"
 #include "storage.h"
 #include "ui.h"
@@ -241,6 +242,11 @@ static void job_take(app *a)
 		break;
 	case J_READY:
 		hold(a, &g_job.got, g_job.serial);
+		/* The start's place, when its shelf is the second card's own */
+		if (place_restore_pending(a)) {
+			home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
+			a->tint = a->sys.systems[a->sys_cursor].accent;
+		}
 		snprintf(line, sizeof line, TN(S_CARD2_POP_READY, n), n);
 		say_joined(line, &g_lib);
 		break;

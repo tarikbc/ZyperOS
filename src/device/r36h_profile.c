@@ -18,6 +18,8 @@
 #include "profile.h"
 #include "r36h_buttons.h"
 #include "r36h_input.h"
+#include "r36s_gpio.h"
+#include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
 #include "r36s_levels.h"     /* R36S_BOOST_VOL_CELLS */
 #include "../sidelights.h"   /* LP_BAR ... */
 
@@ -68,6 +70,11 @@ const device_profile device_profile_r36h = {
 	/* OTG and DC, each a USB-C port of its own, printed so on its bottom
 	 * edge, as the R36S's two */
 	.usb_shared_port = true,
+	/* The R36S's OTG port and its policy (r36s_profile.c says why): the
+	 * R36S's image holds it a host (its usbrole's ROLE=host), so the
+	 * launcher must know it as one, and make it a computer's USB device
+	 * only while File Transfer over the cable or the Link Cable holds it */
+	.usb_port = { .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C },
 	/* Two card slots, the R36S's: TF1-OS (sdmmc, the system card) and
 	 * TF2-GAME (sdio), the words printed beside each on its bottom edge.
 	 * Both stock trees for its boards (dArkOSen-R36S at 28f5427f,
@@ -88,4 +95,11 @@ const device_profile device_profile_r36h = {
 	.wifi = DEV_WIFI_ADAPTER,
 	.thermal_zones = r36h_zones,
 	.batt_empty_mv = 0,
+	/* Its GPIO lines: the R36S's tree's, which it boots, the BTN_FN pin
+	 * with no key on this case (r36s_gpio.h) */
+	.gpio = R36H_GPIO,
+	.n_gpio = (int)(sizeof R36H_GPIO / sizeof R36H_GPIO[0]),
+	/* The port's 5 V: the R36S tree's vcc_host, its controller's
+	 * vbus-supply */
+	.usb_5v = "vcc_host",
 };

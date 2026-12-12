@@ -1,0 +1,103 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * The R36S clone board R36 Ultra V1, on ZyperOS's clone tree
+ * (rk3326-gameconsole-r36s-clone-zyperos.dts), from the stock tree of
+ * R36 Ultra V1 (R36 Ultra (emmc)/Stock/rk3326-evb-lp3-v12-linux.dtb)
+ * and its sticks' channels and orientation from UDT R36Ultra (r36ultra/rk3326-r36ultra-linux.dtb)
+ * by plastron/scripts/r36s-panel.py --clone
+ * Its eMMC, on in its stock tree, stays off: the clone tree runs from the card
+ */
+
+&{/} {
+	model = "R36S clone: R36 Ultra V1";
+};
+
+/* Its panel, on its own reset and power */
+&internal_display {
+	compatible = "rocknix,generic-dsi";
+	panel_description =
+		"G size=153,85 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
+		"M clock=50000 horizontal=720,140,80,140 vertical=720,20,4,20 default=1",
+		"I seq=b9f11283",
+		"I seq=b1000000da80",
+		"I seq=b23c1230",
+		"I seq=b31010282803ff00000000",
+		"I seq=b480",
+		"I seq=b50a0a",
+		"I seq=b69797",
+		"I seq=b82622f013",
+		"I seq=ba338105f90e0e2000000000000000442500900a0000014f01000037",
+		"I seq=bc47",
+		"I seq=bf021100",
+		"I seq=c0737350500000127000",
+		"I seq=c12500323277e4ffffcccc7777",
+		"I seq=c68200bfff00ff",
+		"I seq=c7b8000a000000",
+		"I seq=c810401e02",
+		"I seq=cc0b",
+		"I seq=e0000b102c3d3f423a070d0f131513140f16000b102c3d3f423a070d0f131513140f16",
+		"I seq=e307070b0b0b0b00000000ff00c010",
+		"I seq=e9c8100a000080811231234f86a000470800000c00000000000c00000098028baf4602888888888898138baf5713888888888800000000000000000000000000",
+		"I seq=ea970c090909780000000000009f318ba8317588888888889f208ba820648888888888230000027100000000000000000000000000000040808100000000",
+		"I seq=efffff01",
+		"I seq=11 wait=fa",
+		"I seq=29 wait=32";
+	reset-gpios = <&gpio3 27 1>;	/* gpio3 PD3, active low */
+	vdd-supply = <&vcc18_lcd0>;
+	iovcc-supply = <&vcc18_lcd0>;
+};
+
+&lcd_rst {
+	rockchip,pins = <3 27 0 &pcfg_pull_none>;	/* gpio3 PD3, a GPIO */
+};
+
+/* Its power switch */
+&vcc18_lcd0 {
+	gpio = <&gpio3 3 0>;	/* gpio3 PA3, active high */
+};
+
+&vcc18_lcd_n {
+	rockchip,pins = <3 3 0 &pcfg_pull_none>;	/* gpio3 PA3, a GPIO */
+};
+
+/* Its sticks' multiplexer */
+/* Key lines in its stock tree that the clone tree reads no button on: gpio3 PB7 */
+&joypad {
+	amux-en-gpios = <&gpio2 11 1>;	/* gpio2 PB3, active low */
+	amux-a-gpios = <&gpio2 16 1>;	/* gpio2 PC0, active low */
+	amux-b-gpios = <&gpio2 15 1>;	/* gpio2 PB7, active low */
+	amux-channel-mapping = <2 3 1 0>;
+	invert-absx;
+	invert-absy;
+};
+
+/* Its speaker on the RK817's class D (SPKO), its amplifier line up with it */
+&spk_amp {
+	status = "okay";
+	enable-gpios = <&gpio3 7 0>;	/* gpio3 PA7, active high */
+};
+
+&spk_amp_enable_h {
+	rockchip,pins = <3 7 0 &pcfg_pull_none>;	/* gpio3 PA7, a GPIO */
+};
+
+&{/rk817-sound-classd-amp} {
+	status = "okay";
+};
+
+/* No second card slot: its sdio is a chip soldered on, with no card detect */
+&sdio {
+	status = "disabled";
+};
+
+/* Its battery and charging */
+&battery {
+	charge-full-design-microamp-hours = <2832000>;
+	factory-internal-resistance-micro-ohms = <150000>;
+	constant-charge-current-max-microamp = <500000>;
+	constant-charge-voltage-max-microvolt = <4200000>;
+	charge-term-current-microamp = <300000>;
+	ocv-capacity-table-0 = <4180000 100>, <4069000 95>, <4001000 90>, <3946000 85>, <3897000 80>, <3853000 75>, <3812000 70>, <3776000 65>, <3743000 60>, <3714000 55>, <3689000 50>, <3657000 45>, <3630000 40>, <3615000 35>, <3602000 30>, <3592000 25>, <3580000 20>, <3565000 15>, <3546000 10>, <3521000 5>, <3500000 0>;
+};

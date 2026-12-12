@@ -217,6 +217,7 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_MS_TOUR_PULSE 440
 #define DS_MS_HOLD_UNLOCK 2000
 #define DS_MS_HOLD_POWER 1000
+#define DS_MS_ARM_TAP 40
 #define DS_MS_HOLD_BOOST 1000
 #define DS_MS_TAP_GAP 1000
 #define DS_MS_BOOST_OPEN 240
@@ -246,6 +247,9 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_MS_HOLD_HEAT 4000
 #define DS_MS_HOLD_SAVE_NOW 6000
 #define DS_MS_HOLD_CHARGE_LIT 10000
+#define DS_MS_HOLD_TEST_END 5000
+#define DS_MS_HOLD_TEST_IDLE 10000
+#define DS_MS_DEV_READ 500
 
 /* out: arriving and moving. Quintic ease-out. */
 static inline float ds_out(float t)

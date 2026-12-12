@@ -14,6 +14,11 @@
  *   SELECT's chord; a game button already held makes it a plain SELECT at
  *   once, the d-pad aside; let go past the hold with no tick between, MENU;
  *   and the wait to the hold;
+ * - the hold on the settings pill (ie_select_hold): filling from SELECT's
+ *   press while it waits alone, full once it is MENU, none the moment it is
+ *   let go, a button makes it a chord or a chord of MENU's takes it, and
+ *   never under another MENU Button; with MENU's key as running text writes
+ *   it on the pill's left (mb_menu_mark), each handheld's as printed;
  * - MENU is drawn as the button that opens it (src/ds/button.h);
  * - one hold everywhere: the launcher's, Diatom's (RUN menu=select) and Home's
  *   (tools/zychord.h).
@@ -260,38 +265,51 @@ static void select_as_menu(const device_profile *p)
 	}
 	/* A short press: SELECT's, as it is let go, never at once */
 	rig_init(&r, p, IN_SELECT);
+	ck(ie_select_hold(&r.e, r.now) < 0, "%s: SELECT up: no hold on the pill", p->id);
 	key(&r, sel, 1);
 	ck(!r.presses[IN_SELECT] && r.st.down[IN_SELECT] && r.st.held[IN_SELECT],
 	   "%s, SELECT held as MENU: down is held, no press yet", p->id);
 	ck(ie_wait(&r.e, r.now) > 0 && ie_wait(&r.e, r.now) <= MB_HOLD_MS, "%s: the poll is woken for the hold", p->id);
+	ck(ie_select_hold(&r.e, r.now) == 40 && ie_select_hold(&r.e, r.now + 200) == 240,
+	   "%s: the pill fills from SELECT's press (%d ms 40 after it)", p->id, ie_select_hold(&r.e, r.now));
 	key(&r, sel, 0);
 	ck(r.presses[IN_SELECT] == 1 && !r.presses[IN_MENU], "%s: a short SELECT is SELECT's press, as it is let go",
 	   p->id);
+	ck(ie_select_hold(&r.e, r.now) < 0, "%s: let go early: the pill's hold gone at once", p->id);
 
 	/* Held alone: MENU, held, SELECT no more; let go, MENU's press */
 	key(&r, sel, 1);
 	idle(&r, MB_HOLD_MS - 80);
 	ck(!r.st.down[IN_MENU], "%s: not MENU before the hold", p->id);
+	ck(ie_select_hold(&r.e, r.now) == MB_HOLD_MS - 40, "%s: the pill %d ms in, 40 before the hold", p->id,
+	   ie_select_hold(&r.e, r.now));
 	idle(&r, 120);
 	ck(r.st.down[IN_MENU] && !r.st.down[IN_SELECT] && !r.presses[IN_MENU],
 	   "%s: SELECT held %d ms is MENU, held, not SELECT", p->id, MB_HOLD_MS);
 	ck(ie_wait(&r.e, r.now) < 0, "%s: and no wait after", p->id);
+	ck(ie_select_hold(&r.e, r.now) == MB_HOLD_MS && ie_select_hold(&r.e, r.now + 5000) == MB_HOLD_MS,
+	   "%s: MENU, the pill full for as long as it is held", p->id);
 	key(&r, l1, 1);
+	ck(ie_select_hold(&r.e, r.now) < 0, "%s: L1 under it, MENU's chord: the pill gone at once", p->id);
 	key(&r, l1, 0);
 	key(&r, sel, 0);
 	ck(g_shots == 1 && !r.presses[IN_MENU], "%s: SELECT held, then L1: the screenshot, MENU opens nothing", p->id);
 	key(&r, sel, 1);
 	idle(&r, MB_HOLD_MS + 40);
+	ck(ie_select_hold(&r.e, r.now) == MB_HOLD_MS, "%s: held again, full again", p->id);
 	key(&r, sel, 0);
 	ck(r.presses[IN_MENU] == 1 && r.presses[IN_SELECT] == 1, "%s: SELECT held and let go: MENU's press, no SELECT",
 	   p->id);
+	ck(ie_select_hold(&r.e, r.now) < 0, "%s: let go as MENU: the pill's hold gone", p->id);
 
 	/* START under it first: their chord (Hold to Unlock), no MENU, no press */
 	key(&r, sel, 1);
 	key(&r, start, 1);
+	ck(ie_select_hold(&r.e, r.now) < 0, "%s: START under SELECT, their chord: no pill", p->id);
 	idle(&r, MB_HOLD_MS * 2);
 	ck(!r.st.down[IN_MENU] && r.st.down[IN_SELECT] && r.st.down[IN_START],
 	   "%s: SELECT then START held: both down, no MENU", p->id);
+	ck(ie_select_hold(&r.e, r.now) < 0, "%s: and none past the hold either", p->id);
 	key(&r, start, 0);
 	key(&r, sel, 0);
 	ck(r.presses[IN_MENU] == 1 && r.presses[IN_SELECT] == 1, "%s: and no MENU, no SELECT as they are let go", p->id);
@@ -300,6 +318,7 @@ static void select_as_menu(const device_profile *p)
 	key(&r, a, 1);
 	key(&r, sel, 1);
 	ck(r.presses[IN_SELECT] == 2, "%s: A held, then SELECT: SELECT's press at once", p->id);
+	ck(ie_select_hold(&r.e, r.now) < 0, "%s: a game's SELECT: no pill", p->id);
 	idle(&r, MB_HOLD_MS * 2);
 	ck(!r.st.down[IN_MENU], "%s: and never MENU", p->id);
 	key(&r, sel, 0);
@@ -334,6 +353,7 @@ static void select_as_menu(const device_profile *p)
 	ck(r.presses[IN_SELECT] == 1, "%s: MENU Button back to its own key: SELECT's press at once again", p->id);
 	idle(&r, MB_HOLD_MS * 2);
 	ck(!r.st.down[IN_MENU], "%s: and SELECT held is never MENU", p->id);
+	ck(ie_select_hold(&r.e, r.now) < 0, "%s: nor on the pill", p->id);
 	key(&r, sel, 0);
 }
 
@@ -431,6 +451,29 @@ int main(void)
 			snprintf(got + strlen(got), sizeof got - strlen(got), "%s%s", k ? " " : "", mb_word(o[k]));
 		ck(want != NULL, "%s: no row of its choices in this check's FACTS: add one", p->id);
 		ck(!want || !strcmp(got, want), "%s: MENU Button offers '%s' (its facts '%s')", p->id, got, want ? want : "?");
+	}
+	/* MENU's key on the pill over SELECT's hold, as running text writes MENU
+	 * on each (DESIGN.md 11.9): the Pixel 2's three dots, "" here; else the
+	 * word printed on its key; with no MENU key, the hold's own SELECT */
+	for (i = 0; (p = plat_profile_at(i)); i++) {
+		static const struct { const char *id, *mark; } MARKS[] = {
+			{ "pixel2", "" }, { "brick", "MENU" }, { "smartpro", "MENU" }, { "brickpro", "MENU" },
+			{ "r36s", "FN" }, { "r36splus", "FN" }, { "r36h", "SELECT" }, { "g350", "M" },
+			{ "desktop", "" },
+		};
+		char got[16], own[16];
+		const char *want = NULL;
+		int k;
+
+		for (k = 0; k < (int)(sizeof MARKS / sizeof MARKS[0]); k++)
+			if (!strcmp(MARKS[k].id, p->id)) want = MARKS[k].mark;
+		mb_menu_mark(p, MB_SELECT, got, sizeof got);
+		ck(want != NULL, "%s: no row of its MENU mark in this check's MARKS: add one", p->id);
+		ck(!want || !strcmp(got, want), "%s: SELECT's pill writes MENU as '%s' (its facts '%s')", p->id, got,
+		   want ? want : "?");
+		/* Whichever MENU Button: the key that opens MENU as it is shown */
+		mb_menu_mark(p, mb_default(p), own, sizeof own);
+		ck(!mb_offered(p, MB_OWN) || !strcmp(own, got), "%s: its own key's mark whatever the choice", p->id);
 	}
 	ck(r36s != NULL, "the R36S's profile is linked");
 	if (r36s) {

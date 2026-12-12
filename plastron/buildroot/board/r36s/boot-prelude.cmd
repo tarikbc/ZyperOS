@@ -101,17 +101,29 @@ setenv zy_panel_default 4
 # tree is ZyperOS's clone tree (rk3326-gameconsole-r36s-clone-zyperos.dts,
 # on ROCKNIX's EE clone), with the board's own overlay, overlays/clone-ID.dtbo
 # (its panel, the panel's reset and power, the sticks' enable line, the
-# speaker's amplifier, its battery), made from the stock tree of the board
-# dArkOSen-R36S names it after (board/r36s/overlays/README). The installer
+# speaker's amplifier, its battery), made from its board's stock tree
+# (board/r36s/overlays/README). The installer
 # writes it from its Clone boards list. Last, so a clone never gets the
 # genuine R36S's panel default: on the clone tree a genuine panel's overlay
 # drives the wrong reset line, and no genuine board's overlay, made for the
 # genuine tree. Nor a carried handheld (zy_handheld): each is a genuine R36S
 # board's, and the clone tree is none of theirs.
+#
+# And its sound follows its headphone jack (zyaudio=JACK, package/
+# jackswitch), where the genuine R36S's is held at HP (etc/default/
+# jackswitch): a clone's jack line moves, and the sound card its overlay
+# turns on says where its speaker is, on an amplifier fed from the
+# headphone output (HP) or on the RK817's own class D (SPK), which HP
+# leaves silent: held at HP, a G80CA-MB Panel 8 played its headphones and
+# never its speaker (a tester's logs, 2026-12-11). A zy_audio= line in
+# r36s-boot.txt still wins.
 if test -n "${zy_clone}"; then
 	setenv zy_dtb rk3326-gameconsole-r36s-clone-zyperos.dtb
 	setenv zy_overlay overlays/clone-${zy_clone}.dtbo
 	setenv zy_panel_default
 	setenv zy_board
 	setenv zy_handheld
+	if test -z "${zy_audio}"; then
+		setenv zy_audio JACK
+	fi
 fi

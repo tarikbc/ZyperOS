@@ -1,0 +1,185 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] AXP2202: the USB port's 5 V out as two regulators, vmid and
+ drivevbus, as Allwinner's BSP for the A133 has them (sun50iw10's
+ axp2101-regulator.c): vmid is the PMIC's boost and drivevbus its reverse FET
+ onto VBUS, vmid its supply; on the chip's C version (VBUS_TYPE reads 0)
+ drivevbus turns both on and off itself. Registered where the PMIC's node
+ says x-powers,drive-vbus-en, as TrimUI's tree does. That tree's
+ axp2202-vmid and axp2202-drivevbus nodes were in the Brick's device tree
+ with no driver behind them, so nothing could put 5 V out on the port. The
+ USB host's drvvbus-supply (ehci0, ohci0) is drivevbus.
+
+---
+diff --git a/drivers/regulator/axp2101-regulator.c b/drivers/regulator/axp2101-regulator.c
+index 18efaec..73b9033 100644
+--- a/drivers/regulator/axp2101-regulator.c
++++ b/drivers/regulator/axp2101-regulator.c
+@@ -202,6 +202,64 @@ static struct regulator_ops axp20x_ops_sw = {
+ 	.is_enabled		= regulator_is_enabled_regmap,
+ };
+ 
++/*
++ * The AXP2202's 5 V out on the USB port (its boost, MODULE_EN bit 4, through
++ * the reverse FET, RBFET_CTRL bit 0), as Allwinner's BSP for the A133 has it
++ * (sun50iw10's axp2101-regulator.c): on the chip's C version, whose
++ * VBUS_TYPE register reads 0, one regulator turns both on and off; on the
++ * others vmid is the boost and drivevbus the FET, vmid its supply. The
++ * USB host's drvvbus-supply (the device tree's ehci0 and ohci0) is drivevbus.
++ */
++static int regulator_is_enabled_regmap_axp2202_c_drivevbus(struct regulator_dev *rdev)
++{
++	unsigned int val[2];
++	int ret;
++
++	ret = regmap_read(rdev->regmap, AXP2202_RBFET_CTRL, &val[0]);
++	if (ret)
++		return ret;
++
++	ret = regmap_read(rdev->regmap, AXP2202_MODULE_EN, &val[1]);
++	if (ret)
++		return ret;
++
++	return ((val[0] &= BIT(0)) && (val[1] &= BIT(4)));
++}
++
++static int regulator_enable_regmap_axp2202_c_drivevbus(struct regulator_dev *rdev)
++{
++	int ret;
++
++	ret = regmap_update_bits(rdev->regmap, AXP2202_RBFET_CTRL, BIT(0), BIT(0));
++	if (ret)
++		return ret;
++
++	ret = regmap_update_bits(rdev->regmap, AXP2202_MODULE_EN, BIT(4), BIT(4));
++
++	return ret;
++}
++
++static int regulator_disable_regmap_axp2202_c_drivevbus(struct regulator_dev *rdev)
++{
++	int ret;
++
++	ret = regmap_update_bits(rdev->regmap, AXP2202_RBFET_CTRL, BIT(0), 0);
++	if (ret)
++		return ret;
++
++	ret = regmap_update_bits(rdev->regmap, AXP2202_MODULE_EN, BIT(4), 0);
++
++	return ret;
++}
++
++static struct regulator_ops axp2202_c_ops_drivevbus = {
++	.enable			= regulator_enable_regmap_axp2202_c_drivevbus,
++	.disable		= regulator_disable_regmap_axp2202_c_drivevbus,
++	.is_enabled		= regulator_is_enabled_regmap_axp2202_c_drivevbus,
++};
++
++static struct regulator_ops axp2202_c_ops_vmid;
++
+ static const struct regulator_linear_range axp152_dcdc1_ranges[] = {
+ 	REGULATOR_LINEAR_RANGE(1700000, 0x0, 0x4, 100000),
+ 	REGULATOR_LINEAR_RANGE(2400000, 0x5, 0x9, 100000),
+@@ -850,6 +908,50 @@ static const struct regulator_desc axp2585_drivevbus_regulator = {
+ 	.ops		= &axp20x_ops_sw,
+ };
+ 
++static const struct regulator_desc axp2202_vmid_regulator = {
++	.name		= "vmid",
++	.supply_name	= "vin-ps",
++	.of_match	= of_match_ptr("vmid"),
++	.regulators_node = of_match_ptr("regulators"),
++	.type		= REGULATOR_VOLTAGE,
++	.owner		= THIS_MODULE,
++	.enable_reg	= AXP2202_MODULE_EN,
++	.enable_mask	= BIT(4),
++	.ops		= &axp20x_ops_sw,
++};
++
++static const struct regulator_desc axp2202_drivevbus_regulator = {
++	.name           = "drivevbus",
++	.supply_name    = "drivevbusin",
++	.of_match       = of_match_ptr("drivevbus"),
++	.regulators_node = of_match_ptr("regulators"),
++	.type           = REGULATOR_VOLTAGE,
++	.owner          = THIS_MODULE,
++	.enable_reg	= AXP2202_RBFET_CTRL,
++	.enable_mask	= BIT(0),
++	.ops		= &axp20x_ops_sw,
++};
++
++static const struct regulator_desc axp2202_c_vmid_regulator = {
++	.name		= "vmid",
++	.supply_name	= "vin-ps",
++	.of_match	= of_match_ptr("vmid"),
++	.regulators_node = of_match_ptr("regulators"),
++	.type		= REGULATOR_VOLTAGE,
++	.owner		= THIS_MODULE,
++	.ops		= &axp2202_c_ops_vmid,
++};
++
++static const struct regulator_desc axp2202_c_drivevbus_regulator = {
++	.name		= "drivevbus",
++	.supply_name	= "drivevbusin",
++	.of_match	= of_match_ptr("drivevbus"),
++	.regulators_node = of_match_ptr("regulators"),
++	.type		= REGULATOR_VOLTAGE,
++	.owner		= THIS_MODULE,
++	.ops		= &axp2202_c_ops_drivevbus,
++};
++
+ static int axp20x_set_dcdc_freq(struct platform_device *pdev, u32 dcdcfreq)
+ {
+ 	struct axp20x_dev *axp20x = dev_get_drvdata(pdev->dev.parent);
+@@ -1083,6 +1185,8 @@ static int axp2101_regulator_probe(struct platform_device *pdev)
+ 	case AXP2202_ID:
+ 		regulators = axp2202_regulators;
+ 		nregulators = AXP2202_REG_ID_MAX;
++		drivevbus = of_property_read_bool(pdev->dev.parent->of_node,
++						  "x-powers,drive-vbus-en");
+ 		break;
+ 	default:
+ 		dev_err(&pdev->dev, "Unsupported AXP variant: %ld\n",
+@@ -1203,6 +1307,30 @@ static int axp2101_regulator_probe(struct platform_device *pdev)
+ 						       &axp2585_drivevbus_regulator,
+ 						       &config);
+ 			break;
++		case AXP2202_ID: {
++			u32 reg = 0;
++
++			regmap_read(axp20x->regmap, AXP2202_VBUS_TYPE, &reg);
++			if (!reg) {
++				rdev = devm_regulator_register(&pdev->dev,
++						       &axp2202_c_vmid_regulator,
++						       &config);
++
++				rdev = devm_regulator_register(&pdev->dev,
++						       &axp2202_c_drivevbus_regulator,
++						       &config);
++			} else {
++				/* except version c, use real vmid regulator */
++				rdev = devm_regulator_register(&pdev->dev,
++						       &axp2202_vmid_regulator,
++						       &config);
++
++				rdev = devm_regulator_register(&pdev->dev,
++						       &axp2202_drivevbus_regulator,
++						       &config);
++			}
++			break;
++		}
+ 		default:
+ 			dev_err(&pdev->dev, "AXP variant: %ld unsupported drivevbus\n",
+ 				axp20x->variant);
+diff --git a/include/linux/mfd/axp2101.h b/include/linux/mfd/axp2101.h
+index 26449f4..df9498b 100644
+--- a/include/linux/mfd/axp2101.h
++++ b/include/linux/mfd/axp2101.h
+@@ -739,6 +739,7 @@ extern int axp_debug_mask;
+ #define AXP2202_COMM_FAULT          (0x08)
+ #define AXP2202_ICO_CFG             (0x0a)
+ #define AXP2202_CLK_EN              (0x0b)
++#define AXP2202_VBUS_TYPE           (0x0f)
+ 
+ #define AXP2202_COMM_CFG            (0x10)
+ #define AXP2202_BATFET_CTRL         (0x12)

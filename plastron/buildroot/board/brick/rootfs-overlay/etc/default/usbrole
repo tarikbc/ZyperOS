@@ -1,14 +1,26 @@
-# The TrimUI Brick's port, and the Smart Pro's, which runs this root
+# The TrimUI Brick's USB-C port, and the Smart Pro's, which runs this root
 # (package/usbrole).
 #
-# A device for good: the A133's 4.9 kernel has no role switch, and ZyperOS
-# offers no host on this port. So usbrole sets no role here; it is the
-# gadget's link's one owner (LINK_GADGET): the only writer of the gadget's UDC
-# and of the controller's soft_connect. It follows the cable's power (the
-# AXP2202's USB input, SUPPLY) all the time, a game's too, checks each plug
-# for a computer, and binds and lets go; the launcher and usbdrive ask it
-# (/run/usbrole/linkreq). The gadget is usbgadget's (/etc/init.d/usbgadget),
-# made at boot and never bound there.
-ROLE=device
+# Its role is Allwinner's otg manager's (otg_role: usb_host, usb_device),
+# which the device tree leaves a device until usbrole writes it (usbc0's
+# usb_port_type 0). What is on the other end is the AXP2202's Type-C logic's
+# (PIN=cc: the USB supply's scope, kernel patch 0060): a sink there wants
+# power and is asked about, as the Pixel 2's ID pin is; a source there, or
+# power coming in on the supply (SUPPLY), keeps the port a device, and the
+# rule never gives power then (rule.h). The Smart Pro's Type-C logic is off
+# (its tree's pmu_usb_typec_used 0), so its scope reads Unknown and its port
+# is never a host.
+#
+# usbrole is also the gadget's link's one owner (LINK_GADGET): the only writer
+# of the gadget's UDC and of the controller's soft_connect. While the port is
+# a device it follows the cable's power (SUPPLY) all the time, a game's too,
+# checks each plug for a computer, and binds and lets go; while the port is a
+# host, the power on the cable is its own, no plug, and the gadget is let go
+# (link.h). The launcher and usbdrive ask it (/run/usbrole/linkreq). The
+# gadget is usbgadget's (/etc/init.d/usbgadget), made at boot and never bound
+# there.
 SUPPLY=axp2202-usb
+PIN=cc
 LINK_GADGET=/sys/kernel/config/usb_gadget/brick
+# The host's 5 V (kernel patch 0059), in the port's facts
+FACTS_REGULATORS=axp2202-drivevbus axp2202-vmid

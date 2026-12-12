@@ -25,8 +25,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#define ASK_MS 300   /* the longest sppad's answer is waited for */
-
 #ifdef MSG_NOSIGNAL
 #define SEND_FLAGS MSG_NOSIGNAL   /* an sppad gone is no SIGPIPE here */
 #else
@@ -54,7 +52,7 @@ static long since(const struct timespec *t0)
 
 /* One command to sppad and the gains it answers with, into g; true when it
  * answered with all eight. `measuring` (NULL: not wanted) says whether it
- * measures. One connection a command, ASK_MS for all of it: a line out, a
+ * measures. One connection a command, SP_ASK_MS for all of it: a line out, a
  * line back (tools/sppad.h). */
 static bool ask(const char *cmd, int g[STICKCAL_DIRS], bool *measuring)
 {
@@ -77,7 +75,7 @@ static bool ask(const char *cmd, int g[STICKCAL_DIRS], bool *measuring)
 	if ((fd = socket(AF_UNIX, SOCK_STREAM, 0)) < 0) return false;
 	fcntl(fd, F_SETFD, FD_CLOEXEC);
 	/* Not blocking: an sppad that takes no one (its queue full) is no
-	 * wait past ASK_MS */
+	 * wait past SP_ASK_MS */
 	fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
 #ifdef SO_NOSIGPIPE
 	{
@@ -93,7 +91,7 @@ static bool ask(const char *cmd, int g[STICKCAL_DIRS], bool *measuring)
 			struct pollfd p = { .fd = fd, .events = POLLOUT };
 			socklen_t l = sizeof e;
 
-			if (poll(&p, 1, ASK_MS) <= 0) e = ETIMEDOUT;
+			if (poll(&p, 1, SP_ASK_MS) <= 0) e = ETIMEDOUT;
 			else if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &e, &l) != 0) e = errno;
 		}
 		if (e) {
@@ -108,7 +106,7 @@ static bool ask(const char *cmd, int g[STICKCAL_DIRS], bool *measuring)
 	/* Its line back, then it closes */
 	while (got < sizeof reply - 1) {
 		struct pollfd p = { .fd = fd, .events = POLLIN };
-		const long left = ASK_MS - since(&t0);
+		const long left = SP_ASK_MS - since(&t0);
 		ssize_t r;
 
 		if (left <= 0 || poll(&p, 1, (int)left) <= 0) break;

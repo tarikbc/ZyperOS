@@ -462,6 +462,7 @@ MOTION = [
     ("tour-pulse",  440,  "-",     "the right glyph's two pulses after a press of the wrong button"),
     ("hold-unlock", 2000, "-",     "MP4's lock: SELECT and START held together this long unlock it"),
     ("hold-power",  1000, "-",     "POWER held this long turns the handheld off with Power Button on Hold, and starts the charging screen's handheld"),
+    ("arm-tap",     40,   "-",     "the motor's one short pulse as a hold on the settings pill is done (SELECT's becoming MENU, Hold to Unlock opening), at MENU > Sound > Rumble's level; none with no motor"),
     ("hold-boost",  1000, "-",     "a level key held this long on the top opens the boost past it; the charging cell fills over it, linearly, and drains back the same way when let go early"),
     ("tap-gap",     1000, "-",     "the most time between two presses on the top that count toward the three that open the boost; the charge drains after it"),
     ("boost-open",  240,  "out",   "the bar opening to its boost cells while the charging cell settles to a cell's size"),
@@ -491,6 +492,9 @@ MOTION = [
     ("hold-heat",   4000, "-",     "\"Getting hot\", on the home and over a game"),
     ("hold-save-now", 6000, "-",   "\"Battery almost empty\" over a port or your PICO-8, which keep no save state: half again a notice's four seconds, so it is read in the middle of play"),
     ("hold-charge-lit", 10000, "-", "the charging screen lit after the last button, before it goes dark"),
+    ("hold-test-end", 5000, "-",   "Developer Tools' button test: B held this long ends it, a ring filling round B's glyph; a shorter press of B is tested as any key"),
+    ("hold-test-idle", 10000, "-", "...and nothing pressed or pushed this long ends it by itself"),
+    ("dev-read",    500,  "-",     "Developer Tools: a page's cheap values read again while it is open, twice a second"),
 ]
 
 # ---- sound -----------------------------------------------------------------------

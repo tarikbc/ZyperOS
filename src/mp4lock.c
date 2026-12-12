@@ -63,6 +63,20 @@ float mp4lock_progress(const mp4lock *l)
 	return k < 0 ? 0 : k > 1 ? 1 : k;
 }
 
+unsigned mp4lock_hold(const mp4lock *l)
+{
+	return l->hold_ms ? l->hold_ms : MP4_UNLOCK_MS;
+}
+
+int mp4lock_held_ms(const mp4lock *l)
+{
+	unsigned t;
+
+	if (!l->locked || !l->held_from) return -1;
+	t = l->now - l->held_from;
+	return t >= mp4lock_hold(l) ? (int)mp4lock_hold(l) : (int)t;
+}
+
 bool mp4lock_lit(const mp4lock *l)
 {
 	return l->locked && (l->held_from || (int)(l->lit_until - l->now) > 0);
@@ -78,7 +92,7 @@ unsigned mp4lock_next(const mp4lock *l)
 	unsigned next = (unsigned)-1;
 
 	if (!l->locked) return next;
-	if (l->held_from) return 0;                  /* the bar moves */
+	if (l->held_from) return 0;                  /* the pill fills */
 	if ((int)(l->lit_until - l->now) > 0) next = l->lit_until - l->now;
 	if ((int)(l->vol_until - l->now) > 0 && l->vol_until - l->now < next)
 		next = l->vol_until - l->now;

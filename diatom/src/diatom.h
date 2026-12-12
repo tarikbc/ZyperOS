@@ -471,6 +471,10 @@ typedef struct {
 	 * MENU; "select", SELECT alone held a second is MENU (chord.h's
 	 * chord_menu_hold). Absent, the handheld's own MENU, as ever */
 	char menu[8];
+	/* RUN menumark=, beside menu=select: MENU's key as the launcher writes
+	 * it, for the settings pill over SELECT's hold (diatom_port_menu_hold):
+	 * "" its three dots, else its word (MENU, FN). Absent, the dots */
+	char menumark[8];
 	/* RUN ffspeed= and SETHOTKEYS ffspeed=: the speed the Fast Forward
 	 * hotkey (ffwd) turns on from 1x, "1.5", "2", "3" or "max"; absent or
 	 * anything else, 2x */

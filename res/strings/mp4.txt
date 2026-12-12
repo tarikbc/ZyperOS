@@ -24,7 +24,7 @@ ja = %s 長押しでロック解除
 it = Tieni premuto %s per sbloccare
 
 [mp4.hold_off]
-note = The lock screen's panel, under mp4.hold_unlock and its bar, only while music plays: POWER held turns the handheld off then, even when MENU > Power Button is Press. %s is the POWER key, drawn as its button glyph. Same words as mp4.hold_unlock and controls.turn_off.
+note = The lock screen's panel, under mp4.hold_unlock and its bar, only while music or a video plays: POWER held turns the handheld off then, even when MENU > Power Button is Press. %s is the POWER key, drawn as its button glyph. Same words as mp4.hold_unlock and controls.turn_off.
 en = Hold %s to turn off
 zh-Hans = 按住 %s 关机
 es = Mantén %s para apagar

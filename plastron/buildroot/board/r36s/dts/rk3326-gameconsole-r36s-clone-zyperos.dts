@@ -19,6 +19,11 @@
  * zy_clone= picks (board/r36s/boot-prelude.cmd). This tree alone drives
  * no clone's panel: ROCKNIX's EE clone panel is a 720x720 one.
  *
+ * The K36 and the R36 Ultra run on it too: their stock trees (their vendors'
+ * own, rk3326-evb-lp3-v12-linux.dtb) have these buttons, sticks' lines, DC
+ * port, OTG port's 5 V and jack, and their overlays say how they differ
+ * (board/r36s/overlays/README).
+ *
  * A genuine R36S never boots this tree: its buttons are on other pins
  * (docs/devices/r36s.md, "Clones").
  */
@@ -42,7 +47,10 @@
 
 /*
  * No eMMC: disabled in all six stock trees. The V12 clones boot from the SD
- * card, as the genuine R36S does.
+ * card, as the genuine R36S does. The K36's and the R36 Ultra's stock trees
+ * turn theirs on, and both start ZyperOS from the card with it off (a K36
+ * and an R36 Ultra on 1.1.2-rc.1): an R36 Ultra's eMMC holds its stock
+ * system, which ZyperOS leaves alone.
  */
 &emmc {
 	status = "disabled";
@@ -111,34 +119,109 @@
  * The volume keys: on the ADC, channel 2, in all six stock trees ("rockchip,
  * key", vol-up at 9 and vol-down at 166 of 1023, 16 and 292 mV of the ADC's
  * 1.8 V), which ROCKNIX's EE clone has as adc-keys at 15 and 300 mV, off
- * for its overlay to turn on.
+ * for its overlay to turn on. The K36's and the R36 Ultra's stock trees
+ * have them as adc-keys on channel 2 too, at 15 and 295 mV, released at
+ * 1.8 V.
  */
 &adc_keys {
 	status = "okay";
 };
 
 /*
- * The speaker's amplifier, off until a board's overlay names it: the
+ * The speaker's amplifier line, off until a board's overlay names it: the
  * stock trees of Variants 1 and 3 and Variant 2 Panel 1 A put it on
- * gpio3 PA7 (the codec's spk-ctl-gpios), Variant 2 Panel 1's has none, and
- * a pin no board says it has is left alone. Each overlay turns on one of the
- * EE clone's two sound cards, with the amplifier or without, as ROCKNIX's
- * rocknix_dtbo.py does.
+ * gpio3 PA7 (the codec's spk-ctl-gpios), the K36's and the R36 Ultra's too
+ * (the K36's on its sound card, spk-con-gpio), Variant 2 Panel 1's and the
+ * G80 boards' have none, and a pin no board says it has is left alone.
+ *
+ * Where the speaker is, the stock kernel's codec says (the Rockchip BSP's
+ * rk817_codec.c, rockchip-linux/kernel develop-4.4, rk817_playback_path_put
+ * and rk817_digital_mute): with use-ext-amplifier in the codec's node its
+ * speaker path powers the headphone output, the speaker on an amplifier fed
+ * from it; without, its speaker path powers the RK817's own class D (SPKO)
+ * and leaves the headphone output off. Either way it raises the amplifier
+ * line with the speaker path (rk817_codec_ctl_gpio, CODEC_SET_SPK). Variant
+ * 1 and Variant 2 Panel 1 A name use-ext-amplifier; Variant 3, the K36 and
+ * the R36 Ultra name the line without it. Each overlay turns on one of three
+ * cards, the board's: the EE clone's with the amplifier, the speaker on it
+ * fed from the headphone output (HP); the one below, the speaker on the class
+ * D with the amplifier behind it (SPK); or the EE clone's without one, the
+ * speaker on the class D alone (SPK). lcdyk0517/arkos4clone's own K36 and R36
+ * Ultra trees (MIT, at de38c910be11d9de9e287db0e80eecab5523ca24,
+ * boot/dArkOS/consoles/k36/rk3326-k36-linux.dtb and r36ultra/
+ * rk3326-r36ultra-linux.dtb) play their speaker on the class D too: no
+ * use-ext-amplifier there.
  */
 &spk_amp {
 	status = "disabled";
 };
 
 /*
- * The headphone jack's line, gpio2 PC6, active low with its pull-up, as all
- * six stock trees have it (the EE clone's is active high).
+ * The card for a speaker on the class D behind an amplifier line: the EE
+ * clone's card with the amplifier, its amplifier fed from SPKO instead of
+ * HPOL and HPOR, so the line is up whenever the codec plays, as the stock
+ * codec raises it with the speaker path. No "Internal Speakers Switch", so
+ * jackswitch plays the speaker at SPK (package/jackswitch). Its name is the
+ * other cards' (rk817_ext), so nothing else tells them apart.
+ */
+/ {
+	rk817-sound-classd-amp {
+		compatible = "simple-audio-card";
+		pinctrl-names = "default";
+		pinctrl-0 = <&hp_det>;
+		simple-audio-card,name = "rk817_ext";
+		simple-audio-card,aux-devs = <&spk_amp>;
+		simple-audio-card,format = "i2s";
+		simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
+		simple-audio-card,mclk-fs = <256>;
+		simple-audio-card,widgets =
+			"Headphone", "Headphones",
+			"Speaker", "Internal Speakers";
+		/* Both of the amplifier's channels, as the EE clone's card routes
+		 * them, or the second keeps it on */
+		simple-audio-card,routing =
+			"Headphones", "HPOL",
+			"Headphones", "HPOR",
+			"Internal Speakers", "Speaker Amp OUTL",
+			"Internal Speakers", "Speaker Amp OUTR",
+			"Speaker Amp INL", "SPKO",
+			"Speaker Amp INR", "SPKO";
+
+		status = "disabled";
+
+		simple-audio-card,codec {
+			sound-dai = <&rk817>;
+		};
+
+		simple-audio-card,cpu {
+			sound-dai = <&i2s1_2ch>;
+		};
+	};
+};
+
+/*
+ * The headphone jack's line, gpio2 PC6 with its pull-up (the EE clone's
+ * hp_det, as the stock trees pull it): active high, as the EE clone has it,
+ * low with nothing in the jack. A G80CA-MB Panel 8 read it low at two
+ * starts that played nothing at all, "gpio-22 ... in lo" with the pin's
+ * pull up, and its headphones play at HP, where it was held, so none were
+ * in; in a later test the line moved with each plug (a tester's logs,
+ * 2026-12-11). Read active low, as the clones' stock trees write it, the
+ * kernel said headphones were in with none there. Nothing in the
+ * stock firmware reads that flag: it holds "Playback Path" at SPK_HP, both
+ * outputs, whatever the jack says (alsa_path = SPK_HP for every board in
+ * dArkOSRE's boot/dtb/r36_devices.ini, southoz/dArkOSRE-R36 at
+ * 3f372c85aa53a26b265c3dc0c2661ec0fae5faf0). The BatleXP G350, the same
+ * codec on the same line, reads low with nothing in its jack too
+ * (rk3326-batlexp-g350-zyperos.dts). jackswitch moves the sound by this
+ * switch on a clone (board/r36s/boot-prelude.cmd, zy_audio).
  */
 &{/rk817-sound-amplified} {
-	simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_LOW>;
+	simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
 };
 
 &{/rk817-sound-simple} {
-	simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_LOW>;
+	simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
 };
 
 /*

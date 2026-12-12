@@ -5,14 +5,25 @@
  * The kernel sees headphones go in and out (the RK817's "Headphones" input
  * device reports SW_HEADPHONE_INSERT), but nothing in it moves the sound:
  * the codec's "Playback Mux" stays on whatever it was set to. This sets it
- * to HP while headphones are in and SPK otherwise, once at startup and then
- * on every change. It sleeps in read() in between.
+ * to HP while headphones are in and to the speaker's output otherwise, once
+ * at startup and then on every change. It sleeps in read() in between.
+ *
+ * The mux powers one of the codec's two outputs (upstream rk817_codec.c):
+ * HP, the headphone output, or SPK, the RK817's own class D. The speaker's
+ * output is the sound card's: HP where the card has an "Internal Speakers
+ * Switch", the pin switch of a speaker on an amplifier fed from the
+ * headphone output (ROCKNIX's EE clone's rk817-sound-amplified, which the
+ * R36S's clone boards with an amplifier line use), SPK everywhere else, as
+ * alsa-ucm-conf picks it for these cards (ucm2/Rockchip/rk817-sound/
+ * HiFi.conf, its "Internal Speakers Switch" condition, at v1.2.13).
  *
  * Or one output for good, where the jack cannot be trusted: OUTPUT=HP or
  * OUTPUT=SPK in /etc/default/jackswitch (the R36S's, board/r36s/
  * rootfs-overlay), or zyaudio=HP or zyaudio=SPK on the kernel's line, which
  * wins (on the R36S, zy_audio= in r36s-boot.txt), so a tester can try the
- * other one without building anything.
+ * other one without building anything. zyaudio=JACK on the kernel's line
+ * follows the jack over the file's output: the R36S's clone boards, whose
+ * jack works, boot with it (board/r36s/boot-prelude.cmd).
  */
 #include <alsa/asoundlib.h>
 #include <ctype.h>
@@ -61,10 +72,11 @@ static void log_to_kernel(const char *text)
 	}
 }
 
-/* "HP" or "SPK" after `key` in the file at `path` (a word starting at a
- * line's or a space's edge), else NULL. */
-static const char *fixed_in(const char *path, const char *key)
+/* "HP", "SPK" or "JACK" after `key` in the file at `path` (a word starting
+ * at a line's or a space's edge), else NULL. */
+static const char *mode_in(const char *path, const char *key)
 {
+	static const char *const modes[] = { "HP", "SPK", "JACK" };
 	static char buf[4096];
 	size_t klen = strlen(key);
 	ssize_t n;
@@ -82,12 +94,31 @@ static const char *fixed_in(const char *path, const char *key)
 
 		if (p != buf && !isspace((unsigned char)p[-1]))
 			continue;
-		if (!strncmp(v, "HP", 2) && (!v[2] || isspace((unsigned char)v[2])))
-			return "HP";
-		if (!strncmp(v, "SPK", 3) && (!v[3] || isspace((unsigned char)v[3])))
-			return "SPK";
+		for (size_t m = 0; m < sizeof(modes) / sizeof(modes[0]); m++) {
+			size_t len = strlen(modes[m]);
+
+			if (!strncmp(v, modes[m], len) && (!v[len] || isspace((unsigned char)v[len])))
+				return modes[m];
+		}
 	}
 	return NULL;
+}
+
+/* The speaker's output: HP where the card has an "Internal Speakers Switch"
+ * (a speaker on an amplifier fed from the headphone output), else SPK, the
+ * codec's class D, as alsa-ucm-conf's rk817-sound HiFi.conf picks it */
+static const char *speaker_output(snd_ctl_t *ctl)
+{
+	snd_ctl_elem_id_t *id;
+	snd_ctl_elem_info_t *info;
+
+	snd_ctl_elem_id_alloca(&id);
+	snd_ctl_elem_info_alloca(&info);
+
+	snd_ctl_elem_id_set_interface(id, SND_CTL_ELEM_IFACE_MIXER);
+	snd_ctl_elem_id_set_name(id, "Internal Speakers Switch");
+	snd_ctl_elem_info_set_id(info, id);
+	return snd_ctl_elem_info(ctl, info) < 0 ? "SPK" : "HP";
 }
 
 /* Picks the mux item by name, so it doesn't depend on the order */
@@ -121,14 +152,34 @@ static int set_output(snd_ctl_t *ctl, const char *output)
 	return -1;
 }
 
+/* The mux's output for a state of the jack, logged so a card's log says
+ * which output played */
+static int follow(snd_ctl_t *ctl, const char *speaker, int headphones)
+{
+	const char *output = headphones ? "HP" : speaker;
+	int ret = set_output(ctl, output);
+	char line[96];
+
+	if (ret < 0)
+		snprintf(line, sizeof(line), "jackswitch: can't set Playback Mux %s\n", output);
+	else
+		snprintf(line, sizeof(line), "jackswitch: headphones %s, Playback Mux %s (the speaker on %s)\n",
+			 headphones ? "in" : "out", output, speaker);
+	log_to_kernel(line);
+	return ret;
+}
+
 int main(void)
 {
-	const char *fixed = fixed_in("/proc/cmdline", "zyaudio=");
+	const char *fixed = mode_in("/proc/cmdline", "zyaudio=");
+	const char *speaker;
 	snd_ctl_t *ctl = NULL;
 	int fd;
 
 	if (!fixed)
-		fixed = fixed_in("/etc/default/jackswitch", "OUTPUT=");
+		fixed = mode_in("/etc/default/jackswitch", "OUTPUT=");
+	if (fixed && !strcmp(fixed, "JACK"))
+		fixed = NULL;
 	if (fixed) {
 		char line[64];
 
@@ -153,8 +204,8 @@ int main(void)
 		return 1;
 	}
 
-	if (set_output(ctl, headphones_in(fd) ? "HP" : "SPK") < 0) {
-		log_to_kernel("jackswitch: can't set Playback Mux\n");
+	speaker = speaker_output(ctl);
+	if (follow(ctl, speaker, headphones_in(fd)) < 0) {
 		sleep(10);
 		return 1;
 	}
@@ -162,7 +213,7 @@ int main(void)
 	struct input_event event;
 	while (read(fd, &event, sizeof(event)) == sizeof(event)) {
 		if (event.type == EV_SW && event.code == SW_HEADPHONE_INSERT)
-			set_output(ctl, event.value ? "HP" : "SPK");
+			follow(ctl, speaker, event.value);
 	}
 	return 1;
 }

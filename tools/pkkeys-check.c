@@ -1336,6 +1336,9 @@ static void the_boost_buzz(void)
 	ck(launcher_buzz_ms() == PK_BUZZ_MS && define_in("diatom/src/levels.c", "BUZZ_MS") == PK_BUZZ_MS,
 	   "buzz: %d ms, as the launcher's (src/levels.c, %ld) and Diatom's (BUZZ_MS, %ld)", PK_BUZZ_MS,
 	   launcher_buzz_ms(), define_in("diatom/src/levels.c", "BUZZ_MS"));
+	/* The tap as a hold on the pill is done (MENU armed, the lock open):
+	 * the design's arm-tap, the same short pulse everywhere */
+	ck(DS_MS_ARM_TAP == PK_BUZZ_MS, "the hold's tap (arm-tap, %d ms) is the buzz's %d ms", DS_MS_ARM_TAP, PK_BUZZ_MS);
 	for (pct = 0; pct <= 100; pct++) {
 		const float scale = (float)pct / 100.0f;
 		const uint16_t v = pct <= 0 ? 0 : scale >= 1.0f ? 0xFFFF : (uint16_t)((float)0xFFFF * scale + 0.5f);
@@ -1953,22 +1956,42 @@ static void the_menu_button(void)
 	r.now = 10000;
 	tap(&r, sel, 200);
 	ck(!pkkeys_menu_tapped(&r.k), "a short SELECT: nothing of MENU's");
+	ck(pkkeys_select_hold(&r.k, r.now) == -1, "a short SELECT let go: no pill");
 	r.now = 20000;
 	e[0] = ev(20000000, sel, 1);
 	pass(&r, e, 1, 20000001);
 	ck(pkkeys_wait(&r.k, r.now) == MB_HOLD_MS, "SELECT down: the poll is woken at the hold (%d)",
 	   pkkeys_wait(&r.k, r.now));
+	ck(pkkeys_select_hold(&r.k, 20000) == 0 && pkkeys_select_hold(&r.k, 20450) == 450,
+	   "SELECT down: its pill fills from the press (%d)", pkkeys_select_hold(&r.k, 20450));
 	run_to(&r, 20000 + MB_HOLD_MS + 10);
 	ck(r.k.menu_held, "SELECT held a second: MENU held");
+	ck(pkkeys_select_hold(&r.k, r.now) == MB_HOLD_MS && pkkeys_select_hold(&r.k, r.now + 9000) == MB_HOLD_MS,
+	   "and its pill full while it is MENU");
 	r.now = 21500;
 	e[0] = ev(21500000, sel, 0);
 	pass(&r, e, 1, 21500001);
 	ck(pkkeys_menu_tapped(&r.k), "and let go: the menu");
+	ck(pkkeys_select_hold(&r.k, r.now) == -1, "and the pill gone");
+	/* MENU's chord under the hold's MENU: the pill gone at once */
+	r.now = 25000;
+	e[0] = ev(25000000, sel, 1);
+	pass(&r, e, 1, 25000001);
+	run_to(&r, 25000 + MB_HOLD_MS + 10);
+	e[0] = ev((25000 + MB_HOLD_MS + 20) * 1000LL, l1, 1);
+	pass(&r, e, 1, (25000 + MB_HOLD_MS + 21) * 1000LL);
+	ck(pkkeys_select_hold(&r.k, r.now) == -1 && (pkkeys_menu_acts(&r.k) & (1u << MK_SHOT)),
+	   "SELECT held as MENU, then L1: the screenshot, and the pill gone at once");
+	e[0] = ev((25000 + MB_HOLD_MS + 30) * 1000LL, l1, 0);
+	e[1] = ev((25000 + MB_HOLD_MS + 40) * 1000LL, sel, 0);
+	pass(&r, e, 2, (25000 + MB_HOLD_MS + 41) * 1000LL);
+	ck(!pkkeys_menu_tapped(&r.k), "and no menu as SELECT is let go");
 	/* SELECT+START together: no MENU */
 	r.now = 30000;
 	e[0] = ev(30000000, sel, 1);
 	e[1] = ev(30000040, start, 1);
 	pass(&r, e, 2, 30000100);
+	ck(pkkeys_select_hold(&r.k, r.now) == -1, "SELECT+START together: their chord, no pill");
 	run_to(&r, 33000);
 	ck(!r.k.menu_held, "SELECT+START together, held: no MENU");
 	e[0] = ev(33000000, start, 0);
@@ -1980,6 +2003,7 @@ static void the_menu_button(void)
 	e[0] = ev(40000000, a, 1);
 	e[1] = ev(40100000, sel, 1);
 	pass(&r, e, 2, 40100001);
+	ck(pkkeys_select_hold(&r.k, r.now) == -1, "A held, then SELECT: a plain SELECT, no pill");
 	run_to(&r, 43000);
 	ck(!r.k.menu_held, "A held, then SELECT held: no MENU");
 	e[0] = ev(43000000, sel, 0);

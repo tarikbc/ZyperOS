@@ -23,4 +23,6 @@ CHECKS += check-portkeys-flow
 #| one USR1 to launch.sh after it, a killed launcher Continue; and the real menu_waiting, MENU and
 #| MENU's lock over a port still starting: the launcher waited for to its end even when TERM lands
 #| in that wait (launch.sh ending portkeys after the port ended under the menu), then the loading
-#| screen back and the group going on.
+#| screen back and the group going on. SELECT held as the MENU Button over a port: its pill up and
+#| filling, the loop woken for its next segment, full at the hold, gone at once as MENU opens, let
+#| go early or made a chord; none under another MENU Button.

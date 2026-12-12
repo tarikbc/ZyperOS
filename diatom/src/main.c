@@ -36,6 +36,7 @@
 #include "sgb.h"
 #include "border.h"
 #include "loading.h"
+#include "mic.h"
 
 /* --- the frame the core last handed us ----------------------------------- */
 static void       *g_frame;
@@ -105,6 +106,8 @@ typedef struct diatom_session {
 	const char   *shots;
 	/* RUN menukeys=: MENU's chords (chord.h, mchord), "" for none */
 	const char   *menukeys;
+	/* RUN menumark=: MENU's key on the settings pill over SELECT's hold */
+	const char   *menumark;
 	/* RUN menu=: the player's MENU Button where it is not the handheld's
 	 * own key: "r3", "l3", "select"; "" for the key's own */
 	const char   *menu;
@@ -1359,7 +1362,10 @@ static bool g_pause_requested;
  * launcher is blocked on a socket. The launcher drives.
  *
  * A held button counts. Reading a map with a direction pressed is somebody
- * being there.
+ * being there. So does a stick off its dead middle (the launcher's own,
+ * diatom_port_input_sticks_pushed), whatever the core does with it: a game
+ * of two analog sticks is played with no button down at all, and the d-pad
+ * only sees the left one where it is the d-pad.
  *
  * IDLE and nothing else. There is no ACTIVE, because nothing would consume
  * one: the launcher acts on IDLE at once rather than warning first, since
@@ -2808,13 +2814,62 @@ static bool     g_sel_mc, g_sel_held_was;
 /* The level keys' presses as the hold became MENU: one under it (MENU+VOL,
  * the backlight) made it a chord too */
 static unsigned g_sel_presses;
+/* Whether the core had a microphone open at the last poll (src/mic.h): the
+ * Microphone's key is a hotkey only while it does */
+static bool     g_sel_mic;
+
+static void sel_live_update(void);
+
+/* The hold on the settings pill (diatom_port_menu_hold), as the launcher
+ * shows it on its screens: up from SELECT's press while it waits alone,
+ * filling over g_sel_menu_ms, and full while the hold is MENU with no chord
+ * under it, its check coming and the motor's tap (diatom_levels_buzz, the
+ * arm-tap's 40 ms) as it is; down at once when SELECT is let go, a button
+ * makes it a chord, a chord takes the hold's MENU, or the menu opens.
+ * g_menu_mark is MENU's key as the launcher writes it (RUN menumark=). */
+static bool     g_sel_pill, g_sel_armed;
+static char     g_menu_mark[8];
+
+static void sel_pill(const chord_out *o)
+{
+	const bool chorded = g_sel_mc || diatom_levels_presses() != g_sel_presses;
+	const bool show = o->menu_wait || (o->menu_held && !chorded);
+
+	/* The hold done, SELECT now MENU: the motor's tap, once (the port
+	 * draws the check from its own clock) */
+	if (show && o->menu_held && !g_sel_armed) diatom_levels_buzz();
+	g_sel_armed = o->menu_held;
+
+	if (show && !g_sel_pill) {
+		const uint64_t now = diatom_port_now_us() / 1000;
+		const unsigned at = o->menu_held ? g_sel_menu_ms : (unsigned)(now - g_sel.down_ms);
+
+		diatom_port_menu_hold(true, g_sel_menu_ms, at, g_menu_mark);
+	} else if (!show && g_sel_pill) {
+		diatom_port_menu_hold(false, 0, 0, NULL);
+	}
+	g_sel_pill = show;
+}
 
 static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 {
-	const uint32_t view = chord_view(&g_sel, pad, g_sel_pad, pressed, g_sel_live);
-	chord_out o = chord_turn(&g_sel, view, g_sel_was,
-	                         diatom_port_now_us() / 1000, g_sel_live);
-	const unsigned mc_before = g_mc_acts;
+	uint32_t view;
+	chord_out o;
+	unsigned mc_before;
+
+	/* dsperate-lr opens it inside a retro_run, after that frame's polls,
+	 * the first time the game reads the DS's microphone: the key is the
+	 * Microphone's from the next poll on */
+	if (diatom_mic_listening() != g_sel_mic) {
+		g_sel_mic = !g_sel_mic;
+		sel_live_update();
+	}
+	view = chord_view(&g_sel, pad, g_sel_pad, pressed, g_sel_live);
+	o = chord_turn(&g_sel, view, g_sel_was, diatom_port_now_us() / 1000, g_sel_live);
+	mc_before = g_mc_acts;
+	/* Held from its chord until its key is let go: the microphone hears a
+	 * blow for that long, and the core reads it later in this frame */
+	diatom_mic_hold(chord_holding(&g_sel, CHORD_MIC));
 	/* The hold is MENU: its chords see the key as where the handheld has
 	 * one, and so does the port's brightness (MENU+VOL) */
 	const uint32_t menu_pad = pad | (o.menu_held ? DIATOM_BIT(DIATOM_BTN_MENU) : 0);
@@ -2831,6 +2886,7 @@ static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 	if (o.menu_held && g_mc_acts != mc_before) g_sel_mc = true;
 	if (o.menu && diatom_levels_presses() != g_sel_presses) g_sel_mc = true;
 	if (o.menu_held != g_sel_held_was) diatom_port_input_menu(diatom_env_menu_as(), o.menu_held);
+	sel_pill(&o);
 	/* Let go inside the hold: the menu opens unless a chord under it took
 	 * it, read at the next turn's MENU check as a pause the game did not
 	 * ask for (a brightness step under it took it too). Standalone
@@ -2841,10 +2897,13 @@ static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 	return o.hide | mine;
 }
 
-/* SELECT's keys for each hotkey (chord.h): the shoulders' four unless the
- * launcher said others (RUN hotkeys=, SETHOTKEYS), kept through every
- * sel_reset; and whether this game's core keeps states, without which save
- * and load are no hotkeys and their keys the game's under SELECT */
+/* SELECT's keys for each hotkey (chord.h): the shoulders' four and the
+ * Microphone's Y unless the launcher said others (RUN hotkeys=,
+ * SETHOTKEYS), kept through every sel_reset; and whether this game's core
+ * keeps states, without which save and load are no hotkeys and their keys
+ * the game's under SELECT. The Microphone's key is one only while the core
+ * has a microphone open (src/mic.h): a game that never listens, every
+ * system but the DS's among them, keeps it under SELECT as before. */
 static int  g_hk_key[CHORD_ACTS];
 static bool g_hk_keyed, g_sel_states = true;
 
@@ -2853,6 +2912,8 @@ static void sel_live_update(void)
 	g_sel_live = chord_keys(&g_sel);
 	if (!g_sel_states)
 		g_sel_live &= ~(chord_key_of(&g_sel, CHORD_SAVE) | chord_key_of(&g_sel, CHORD_LOAD));
+	g_sel_mic = diatom_mic_listening();
+	if (!g_sel_mic) g_sel_live &= ~chord_key_of(&g_sel, CHORD_MIC);
 }
 
 /* A fresh start for SELECT: at a game's start and as the menu resumes it,
@@ -2863,11 +2924,13 @@ static void sel_reset(uint32_t pad)
 	if (g_hk_keyed) chord_set_keys(&g_sel, g_hk_key);
 	chord_menu_hold(&g_sel, g_sel_menu_ms);
 	if (g_sel_held_was) diatom_port_input_menu(diatom_env_menu_as(), false);
-	g_sel_mc = g_sel_held_was = false;
+	if (g_sel_pill) diatom_port_menu_hold(false, 0, 0, NULL);
+	g_sel_mc = g_sel_held_was = g_sel_pill = g_sel_armed = false;
 	sel_live_update();
 	g_sel_was = g_sel_pad = pad;
 	g_sel_acts = 0;
 	g_sel_took = 0;
+	diatom_mic_hold(false);
 	mchord_restart(&g_mc, pad);
 	g_mc_acts = 0;
 	diatom_env_poll_hook(sel_poll);
@@ -2876,13 +2939,14 @@ static void sel_reset(uint32_t pad)
 /* The player's MENU Button (RUN menu=): R3's or L3's press is MENU in the
  * pad, SELECT held a second is MENU by chord.h's rule; none, the handheld's
  * own MENU alone. Said at a game's start, before its first sel_reset */
-static void menu_button_set(const char *word)
+static void menu_button_set(const char *word, const char *mark)
 {
 	const bool r3 = word && !strcmp(word, "r3"), l3 = word && !strcmp(word, "l3");
 
 	diatom_input_set_menu_as(r3 ? DIATOM_BIT(DIATOM_BTN_R3) : l3 ? DIATOM_BIT(DIATOM_BTN_L3) : 0);
 	g_sel_menu_ms = word && !strcmp(word, "select") ? DIATOM_MENU_HOLD_MS : 0;
 	chord_menu_hold(&g_sel, g_sel_menu_ms);
+	snprintf(g_menu_mark, sizeof g_menu_mark, "%s", mark ? mark : "");
 	if (word && word[0]) {
 		printf("diatom: MENU is %s too\n", word);
 		fflush(stdout);
@@ -2924,7 +2988,7 @@ static void hotkeys_set(const char *spec, bool say)
 		g_hk_keyed = true;
 		chord_set_keys(&g_sel, g_hk_key);
 		sel_live_update();
-		printf("diatom: hotkeys %s\n", spec && spec[0] ? spec : "save:r1,load:l1,faster:r2,slower:l2");
+		printf("diatom: hotkeys %s\n", spec && spec[0] ? spec : "save:r1,load:l1,faster:r2,slower:l2,mic:y");
 		fflush(stdout);
 	} else {
 		diatom_port_log(DIATOM_LOG_WARN, "hotkeys: refused, kept as they were");
@@ -3086,7 +3150,7 @@ static int run_session_inner(const diatom_session *sn)
 	g_sel_states = true;
 	hotkeys_set(sn->hotkeys, false);
 	menukeys_set(sn->menukeys);
-	menu_button_set(sn->menu);
+	menu_button_set(sn->menu, sn->menumark);
 	ffspeed_set(sn->ffspeed);
 	snprintf(g_shots, sizeof g_shots, "%s", sn->shots ? sn->shots : "");
 	diatom_env_core_quit_reset();
@@ -3849,7 +3913,8 @@ static int run_session_inner(const diatom_session *sn)
 		}
 		/* Player 2's presses keep the game awake too: in a game played in
 		 * turns, player 1 touches nothing for all of player 2's */
-		idle_note_input(buttons != 0 || diatom_env_p2_pad() != 0);
+		idle_note_input(buttons != 0 || diatom_env_p2_pad() != 0 ||
+		                diatom_port_input_sticks_pushed());
 
 		/* Latched at whichever entry point began these frames - game start or
 		 * menu resume - and narrowed here: a button the player has genuinely
@@ -4787,6 +4852,7 @@ int main(int argc, char **argv)
 			sn.shots   = m.shots;
 			sn.menukeys = m.menukeys;
 			sn.menu = m.menu;
+			sn.menumark = m.menumark;
 			sn.mode   = start_mode;
 			sn.filter = start_filter;
 			sn.strength = start_strength;
