@@ -26,7 +26,8 @@
 #define LKP_TOP      (DS_HEADER + DS_SECTION)
 #define LKP_H        (canvas_foot_y() - DS_PAGE_LINE_GAP - LKP_TOP)   /* taller on a taller canvas */
 #define LKP_BIG_LINES 2
-#define LKP_LINE_LINES 2                 /* each line under it, balanced */
+#define LKP_LINE_LINES 3                 /* each line under it, balanced: a long language's grows,
+                                          * never cut (the dots give way first) */
 #define LKP_DOT      22                  /* the mock's three dots */
 #define LKP_DOT_GAP  (2 * DS_GRID)
 #define LKP_DOTS_MS  300                 /* the brightest moves on this often */

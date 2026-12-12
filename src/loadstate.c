@@ -338,7 +338,13 @@ bool loadstate_draw_waiting(app *a, const char *line, float fill, const char *le
 	if (line && *line) {
 		SDL_Rect q = line_rect(meta, line, LS_WORDS_MID, DS_LOAD_LINE_W, words, sizeof words);
 
-		ui_text(a->r, meta, words, cx(), q.y, 0, UI_TEXT_SOFT);
+		/* A line with a device's name in it ("Getting your newer save from
+		 * Living Room Media Server") slides when it is wider than its
+		 * place, as a long name does everywhere: nothing of it is cut */
+		if (ui_text_width(meta, line) > DS_LOAD_LINE_W)
+			ui_text_marquee(a->r, meta, line, cx() - DS_LOAD_LINE_W / 2, q.y, DS_LOAD_LINE_W, at_ms, UI_TEXT_SOFT);
+		else
+			ui_text(a->r, meta, words, cx(), q.y, 0, UI_TEXT_SOFT);
 	}
 	/* What B does meanwhile, under the line (DESIGN.md 11.4): as a start's foot would be */
 	if (legend && *legend)

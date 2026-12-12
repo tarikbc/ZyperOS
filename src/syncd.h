@@ -237,7 +237,9 @@ void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n);
 
 /* Before the start: is a newer copy of the game's save or state on its way
  * from a device this one reaches? 1 yes (its name, and how far, 0 to 100,
- * -1 not known), 0 nothing to wait for, -1 asked and not answered yet (Sync's
+ * -1 not known), 2 a device just connected has not given its word on the
+ * game's folders yet (its name: a newer save may be there), 0 nothing to
+ * wait for, -1 asked and not answered yet (Sync's
  * thread asks Syncthing, again a quarter of a second apart while the start
  * waits). The start says it is done with syncd_fetch_done. */
 int  syncd_fetching(const char *folder, const char *stem, const char *state_base, char *from, size_t fn,

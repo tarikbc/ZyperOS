@@ -82,6 +82,7 @@ def health():
     else:
         bad = free < need["value"]
         why = "current %.1f MB < required %s MB" % (free, need["value"])
+    stuck = world("scan_stuck") or ""
     for fid in folders:
         to = "error" if bad else "idle"
         if state.get(fid) != to:
@@ -90,6 +91,20 @@ def health():
             if bad:
                 data["error"] = "insufficient space on disk for database (/card/sync/index-v2): " + why
             events.append({"id": len(events) + 1, "type": "StateChanged", "data": data})
+            # its whole state after, as Syncthing's summary service sends it
+            events.append({"id": len(events) + 1, "type": "FolderSummary",
+                           "data": {"folder": fid, "summary": {"state": to, "needFiles": 0, "needBytes": 0,
+                                                               "globalBytes": 0, "globalFiles": 0,
+                                                               "error": data.get("error", "")}}})
+        # A scan whose end the events lost (the world's "scan_stuck"): the
+        # folder said scanning, then only its summary says idle
+        if fid == stuck and state.get(fid + "#stuck") is None:
+            state[fid + "#stuck"] = 1
+            events.append({"id": len(events) + 1, "type": "StateChanged",
+                           "data": {"folder": fid, "from": "idle", "to": "scanning"}})
+            events.append({"id": len(events) + 1, "type": "FolderSummary",
+                           "data": {"folder": fid, "summary": {"state": "idle", "needFiles": 0, "needBytes": 0,
+                                                               "globalBytes": 0, "globalFiles": 0}}})
 
 
 class Handler(BaseHTTPRequestHandler):

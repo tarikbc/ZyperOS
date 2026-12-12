@@ -11771,10 +11771,12 @@ no adapter) the row stays, dead, saying Needs Wi-Fi, and A says what it
 needs: a Wi-Fi adapter, or a phone's USB tethering (any network will do).
 
 **The page.** Sync (On, Off: Left, Right and A turn it over), Status (the
-row's words), Sync Now (A: every folder looked at for changes at once and
-what is new sent; Scanning... while Syncthing looks), Devices (one name, or
-how many), What Syncs (how many of eight are on), then its notes: saves go
-as a game ends, the newest come before one starts, never while a game runs.
+row's words), Devices (one name, or how many), What Syncs (how many of
+eight are on), then its notes: saves go as a game ends, the newest come
+before one starts, never while a game runs. No Sync Now: Syncthing watches
+the folders and looks at them again by itself, and a game's end asks for
+its folders at once (2026-12-12: a Sync Now row said Scanning whenever any
+folder was, which read as stuck).
 
 **Nothing waits on Syncthing.** Every request to Syncthing, its stop and
 the card's work that comes with them run on Sync's own thread; a screen

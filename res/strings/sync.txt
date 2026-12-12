@@ -574,15 +574,15 @@ ja = もう一方は 30 日間保管。
 it = L'altro resta 30 giorni.
 
 [sync.loading_getting]
-note = The loading picture's line while a newer save of the game comes from another device first: %s is that device's name. tight: one line under the bar, about 40 characters with a name of 12.
+note = The loading picture's line while a newer save of the game comes from another device first: %s is that device's name, which can be long (it slides when the line is wider than its place). One line under the bar: keep the words around the name short, about 30 characters.
 en = Getting your newer save from %s
 zh-Hans = 正在从 %s 取回较新的存档
-es = Trayendo tu partida más nueva de %s
-pt-BR = Trazendo seu save mais novo de %s
+es = Trayendo tu partida nueva de %s
+pt-BR = Trazendo seu save novo de %s
 fr = Votre sauvegarde arrive de %s
-de = Hole deinen neueren Spielstand von %s
+de = Hole den neueren Spielstand von %s
 ja = %s から新しいセーブデータを取得しています
-it = Prendo il salvataggio più recente da %s
+it = Prendo il salvataggio nuovo da %s
 
 [sync.loading_wifi]
 note = The loading picture's line while the Wi-Fi joins after a wake, before the newer save can come.
@@ -760,19 +760,8 @@ de = Wird entfernt …
 ja = 削除中…
 it = Rimozione...
 
-[sync.sync_now]
-note = A row on Sync's page: look at every synced folder now and send or get what changed, at once. A button's name, short.
-en = Sync Now
-zh-Hans = 立即同步
-es = Sincronizar ahora
-pt-BR = Sincronizar agora
-fr = Synchroniser
-de = Jetzt abgleichen
-ja = 今すぐ同期
-it = Sincronizza ora
-
 [sync.scanning]
-note = The value of Sync Now and of a device's row while Syncthing looks at the folders for changes. Ends in an ellipsis. Short.
+note = A device's row value on the Devices page while Syncthing looks at this handheld's folders for changes. Ends in an ellipsis. Short.
 en = Scanning...
 zh-Hans = 正在扫描…
 es = Revisando...
@@ -957,3 +946,14 @@ fr = Raison dans logs/syncthing.log.
 de = Grund: logs/syncthing.log.
 ja = 理由は logs/syncthing.log に。
 it = Il motivo è in logs/syncthing.log.
+
+[sync.loading_checking]
+note = The loading picture's line before a game starts, while a device that just connected has not yet told this handheld which saves it has: %s is its name; a newer save of the game may be there. B under it plays without waiting. Keep the words around the name short, about 30 characters.
+en = Checking %s for a newer save
+zh-Hans = 正在查看 %s 有无较新存档
+es = Buscando una partida nueva en %s
+pt-BR = Procurando save novo em %s
+fr = Recherche d'une sauvegarde sur %s
+de = Suche neueren Spielstand auf %s
+ja = %s の新しいセーブを確認中
+it = Cerco un salvataggio nuovo su %s

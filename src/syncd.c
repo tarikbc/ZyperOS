@@ -130,7 +130,7 @@ static struct {
 	char trusted[SYNCPEERS_TRUST_MAX];
 	/* a game's start: is a newer save on its way, and two saves met */
 	struct {
-		bool on, known, need, conf_known, conf;
+		bool on, known, need, asking, conf_known, conf;
 		char folder[256], stem[512], base[512], from[SYNCD_NAME];
 		unsigned next;
 		syncd_conflict two[2];
@@ -1378,24 +1378,31 @@ static void confl_dirs(const char *folder, const char *stem, const char *state_b
                        char *sfile, size_t sfn, char *tdir, size_t tdn, char *tfile, size_t tfn)
 {
 	snprintf(sdir, sdn, "%s/Saves/%s", P_CARD, folder);
-	snprintf(sfile, sfn, "%s.srm", stem);
+	snprintf(sfile, sfn, "%.500s.srm", stem);
 	snprintf(tdir, tdn, "%s/.zyperos/%s", P_SHARED, folder);
-	snprintf(tfile, tfn, "%s.auto.state", state_base ? state_base : "");
+	snprintf(tfile, tfn, "%.500s.auto.state", state_base ? state_base : "");
 }
 
 static bool conflict_sides(const char *folder, const char *stem, const char *state_base, syncd_conflict out[2])
 {
-	static syncconfl_file sv[SYNCCONFL_MAX], tv[SYNCCONFL_MAX];
-	char sdir[800], sfile[700], tdir[800], tfile[700], other[8], p[1600];
+	/* Its own lists on the heap: Sync's thread and the launcher's both
+	 * call this, never sharing a scratch */
+	syncconfl_file *sv, *tv;
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], other[8], p[1600];
 	syncd_conflict here, there;
 	struct stat st;
 	int ns, nt, i;
 
 	if (!folder || !*folder) return false;
+	if (!(sv = calloc(2 * SYNCCONFL_MAX, sizeof *sv))) return false;
+	tv = sv + SYNCCONFL_MAX;
 	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
 	ns = syncconfl_find(sdir, sfile, sv, SYNCCONFL_MAX);
 	nt = state_base && *state_base ? syncconfl_find(tdir, tfile, tv, SYNCCONFL_MAX) : 0;
-	if (!ns && !nt) return false;
+	if (!ns && !nt) {
+		free(sv);
+		return false;
+	}
 	/* The other device: the one that made the newest conflict copy */
 	snprintf(other, sizeof other, "%s", ns && (!nt || sv[0].mtime >= tv[0].mtime) ? sv[0].by : tv[0].by);
 	memset(&here, 0, sizeof here);
@@ -1432,6 +1439,7 @@ static bool conflict_sides(const char *folder, const char *stem, const char *sta
 	/* Newer first */
 	out[0] = there.f.mtime >= here.f.mtime ? there : here;
 	out[1] = there.f.mtime >= here.f.mtime ? here : there;
+	free(sv);
 	return true;
 }
 
@@ -1441,7 +1449,7 @@ static void fetch_read(void)
 {
 	char folder[256], stem[512], base[512], slug[64], id[SYNCFOLDERS_ID], rel[1100], from[SYNCD_NAME] = "";
 	unsigned mask = g.mask;
-	bool need = false, conf;
+	bool need = false, conf, asking;
 	int i;
 
 	snprintf(folder, sizeof folder, "%s", g.fetch.folder);
@@ -1457,8 +1465,38 @@ static void fetch_read(void)
 		snprintf(rel, sizeof rel, "%s/%s.auto.state", folder, base);
 		need |= file_needed("zyperos-states", rel, from, sizeof from);
 	}
+	/* A device connected whose index of the game's folders has not come yet
+	 * (it just connected; Syncthing has not had its word on the folders):
+	 * its newer save could be there, so the start waits for that word */
+	asking = false;
+	for (i = 0; !need && i < g.ndev && !asking; i++) {
+		char did[SYNCD_ID], name[SYNCD_NAME], path[600], *b;
+		int k;
+
+		if (!g.dev[i].connected) continue;
+		snprintf(did, sizeof did, "%s", g.dev[i].id);
+		snprintf(name, sizeof name, "%s", g.dev[i].name);
+		for (k = 0; k < 2 && !asking; k++) {
+			char st[32] = "";
+			jsv r, v;
+
+			if (k == 0 && (!(mask & (1u << SG_STATES)) || !base[0])) continue;
+			if (k == 1 && (!(mask & (1u << SG_SAVES)) || !syncfolders_slug(folder, slug, sizeof slug))) continue;
+			if (k == 1) snprintf(id, sizeof id, "zyperos-saves-%s", slug);
+			if (!rpath(path, sizeof path, "/rest/db/completion?folder=", k ? id : "zyperos-states", "&device=", did) ||
+			    !(b = get(path)))
+				continue;
+			r = js_root(b, strlen(b));
+			if (js_member(r, "remoteState", &v)) js_str(v, st, sizeof st);
+			free(b);
+			if (!strcmp(st, "unknown")) {
+				asking = true;
+				snprintf(from, sizeof from, "%s", name);
+			}
+		}
+	}
 	conf = false;
-	if (!need) {
+	if (!need && !asking) {
 		syncd_conflict two[2];
 
 		UNLOCK();
@@ -1483,10 +1521,11 @@ static void fetch_read(void)
 	}
 	/* Still the same start's question */
 	if (!g.fetch.on || strcmp(folder, g.fetch.folder) || strcmp(stem, g.fetch.stem)) return;
-	g.fetch.need = need;
+	g.fetch.need = need || asking;
+	g.fetch.asking = asking && !need;
 	snprintf(g.fetch.from, sizeof g.fetch.from, "%s", from);
 	g.fetch.conf = conf;
-	g.fetch.conf_known = !need;
+	g.fetch.conf_known = !need && !asking;
 	g.fetch.known = true;
 	g.fetch.next = plat_now_ms() + FETCH_MS;
 }
@@ -2358,8 +2397,8 @@ int syncd_fetching(const char *folder, const char *stem, const char *state_base,
 		g.fetch.next = plat_now_ms();
 		poke();
 	}
-	r = !g.fetch.known ? -1 : g.fetch.need ? 1 : 0;
-	if (r == 1 && from && fn) snprintf(from, fn, "%s", g.fetch.from);
+	r = !g.fetch.known ? -1 : g.fetch.asking ? 2 : g.fetch.need ? 1 : 0;
+	if (r >= 1 && from && fn) snprintf(from, fn, "%s", g.fetch.from);
 	UNLOCK();
 	return r;
 }
@@ -2470,44 +2509,69 @@ bool syncd_conflict_find(const char *folder, const char *stem, const char *state
  * it, or the one here */
 static void state_picture(const char *tdir, const char *state_base, const char *state, char *keep, size_t n)
 {
-	static syncconfl_file bv[SYNCCONFL_MAX];
-	char bmp[700], by[8] = "";
+	syncconfl_file *bv;
+	char bmp[SYNCCONFL_NAME], by[8] = "";
 	const char *mark = strstr(state, ".sync-conflict-");
 	int nb, i;
 
-	snprintf(bmp, sizeof bmp, "%s.auto.bmp", state_base);
+	snprintf(bmp, sizeof bmp, "%.500s.auto.bmp", state_base);
 	snprintf(keep, n, "%s", bmp);
-	if (!mark || strlen(mark) < 15 + 17 + 7) return;
+	if (!mark || strlen(mark) < 15 + 17 + 7 || !(bv = calloc(SYNCCONFL_MAX, sizeof *bv))) return;
 	/* ".sync-conflict-20261212-063143-3TAAKFN.state": its maker */
 	snprintf(by, sizeof by, "%.7s", mark + 15 + 16);
 	nb = syncconfl_find(tdir, bmp, bv, SYNCCONFL_MAX);
 	for (i = 0; i < nb; i++)
 		if (!strcmp(bv[i].by, by)) {
 			snprintf(keep, n, "%s", bv[i].name);
-			return;
+			break;
 		}
+	free(bv);
+}
+
+/* `file` in `dir` has conflict copies, and `keep` (it, or one of them) is
+ * still there under that name: the question was asked a moment ago, and a
+ * file renamed or gone since is never acted on by its old name. `*todo`:
+ * there is something to put in place. */
+static bool keep_ok(const char *dir, const char *file, const char *keep, bool *todo)
+{
+	syncconfl_file *tmp = calloc(SYNCCONFL_MAX, sizeof *tmp);
+	char p[1600];
+	struct stat st;
+	bool ok;
+
+	*todo = false;
+	if (!tmp) return false;
+	*todo = syncconfl_find(dir, file, tmp, SYNCCONFL_MAX) > 0;
+	free(tmp);
+	snprintf(p, sizeof p, "%s/%s", dir, keep);
+	/* The file's own name with nothing to resolve: fine as it is */
+	ok = (!*todo && !strcmp(keep, file)) || (!stat(p, &st) && S_ISREG(st.st_mode));
+	if (!ok) fprintf(stderr, "sync: %s is not there any more: %s left as it is\n", keep, file);
+	return ok;
 }
 
 bool syncd_conflict_pick(const char *folder, const char *stem, const char *state_base, const syncd_conflict *pick)
 {
-	static syncconfl_file tmp[SYNCCONFL_MAX];
-	char sdir[800], sfile[700], tdir[800], tfile[700], bmp[700], keep[700];
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bmp[SYNCCONFL_NAME], keep[SYNCCONFL_NAME];
 	bool ok = true;
 
 	if (!folder || !pick) return false;
 	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
 	/* The save, the auto state and its picture of the device picked, each
-	 * under its own name; every other copy into the older copies */
-	if (syncconfl_find(sdir, sfile, tmp, SYNCCONFL_MAX))
-		ok &= syncconfl_resolve(sdir, sfile, pick->save[0] ? pick->save : sfile);
-	if (state_base && *state_base) {
-		if (syncconfl_find(tdir, tfile, tmp, SYNCCONFL_MAX))
-			ok &= syncconfl_resolve(tdir, tfile, pick->state[0] ? pick->state : tfile);
-		snprintf(bmp, sizeof bmp, "%s.auto.bmp", state_base);
-		if (syncconfl_find(tdir, bmp, tmp, SYNCCONFL_MAX)) {
-			state_picture(tdir, state_base, pick->state[0] ? pick->state : tfile, keep, sizeof keep);
-			ok &= syncconfl_resolve(tdir, bmp, keep);
-		}
+	 * under its own name; every other copy into the older copies. Each
+	 * looked at first: one gone since the question moves nothing at all */
+	{
+		const char *ks = pick->save[0] ? pick->save : sfile, *kt = pick->state[0] ? pick->state : tfile;
+		bool ds = false, dt = false, db = false, has_state = state_base && *state_base;
+
+		snprintf(bmp, sizeof bmp, "%.500s.auto.bmp", state_base ? state_base : "");
+		if (has_state) state_picture(tdir, state_base, kt, keep, sizeof keep);
+		if (!keep_ok(sdir, sfile, ks, &ds) || (has_state && (!keep_ok(tdir, tfile, kt, &dt) ||
+		                                                     !keep_ok(tdir, bmp, keep, &db))))
+			return false;
+		if (ds) ok &= syncconfl_resolve(sdir, sfile, ks);
+		if (dt) ok &= syncconfl_resolve(tdir, tfile, kt);
+		if (db) ok &= syncconfl_resolve(tdir, bmp, keep);
 	}
 	if (ok) {
 		LOCK();

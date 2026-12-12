@@ -51,6 +51,7 @@
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -234,6 +235,25 @@ static int conflicts_in(const char *dir)
 	return atoi(out);
 }
 
+/* Two lookups at once, as Sync's thread and the launcher's may make them:
+ * each must find the same two versions every time */
+static int racing_bad;
+
+static void *race_lookup(void *arg)
+{
+	int i;
+
+	(void)arg;
+	for (i = 0; i < 300; i++) {
+		syncd_conflict two[2];
+
+		if (!syncd_conflict_find("Nintendo DS", "Race", "Race.zip", "NDS", "Race.zip", two) ||
+		    strcmp(two[0].f.by, "3TAAKFN") || !strstr(two[0].state, "3TAAKFN") || strcmp(two[1].save, "Race.srm"))
+			__atomic_add_fetch(&racing_bad, 1, __ATOMIC_RELAXED);
+	}
+	return NULL;
+}
+
 static void world(const char *json)
 {
 	FILE *o = fopen(worldpath, "w");
@@ -408,6 +428,26 @@ int main(int argc, char **argv)
 		world("{\"free_mb\": 720, \"total_mb\": 118000}");
 		for (i = 0; i < 60 && syncd_trouble(NULL, NULL) != SYNCD_TROUBLE_NONE; i++) pass(&f, 50);
 		CHECK(syncd_trouble(NULL, NULL) == SYNCD_TROUBLE_NONE, "room again: no longer said");
+		/* Every folder idle, the Lists folder empty, the connected device
+		 * needing nothing: Up to Date, and synced; one folder that said
+		 * Scanning and whose end only its summary said is idle too */
+		world("{\"free_mb\": 720, \"total_mb\": 118000, \"scan_stuck\": \"zyperos-states\"}");
+		{
+			syncd_device d[SYNCD_DEVICES];
+			int nd, k, other = -1;
+
+			syncd_watch(true);
+			pass(&f, 2500);
+			nd = syncd_devices(d, SYNCD_DEVICES);
+			for (k = 0; k < nd; k++)
+				if (!strncmp(d[k].id, "P56IOI7", 7)) other = k;
+			syncd_value(v, sizeof v);
+			CHECK(!syncd_scanning(), "a scan's end said only by its summary: not Scanning");
+			CHECK(other >= 0 && d[other].connected && d[other].known && !d[other].to_send && !d[other].to_get,
+			      "the connected device, every folder idle, one empty: Up to Date");
+			CHECK(!strcmp(v, T(S_SYNC_VALUE_NOW)), "and the row Synced Just Now, got \"%s\"", v);
+			syncd_watch(false);
+		}
 	}
 #endif
 
@@ -627,7 +667,7 @@ int main(int argc, char **argv)
 	 * auto state (and its picture): the file Continue hands Diatom is the
 	 * Pixel's, and no conflict copy stays in a shared folder */
 	{
-		char sd[700], td[700], p[1400];
+		char sd[700], td[700], p[1600];
 		const char *base = "Mario Kart DS (USA) (En,Fr,De,Es,It).zip", *stem = "Mario Kart DS (USA) (En,Fr,De,Es,It)";
 		syncd_conflict two[2];
 		int pix = -1;
@@ -685,6 +725,34 @@ int main(int argc, char **argv)
 		CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[1]), "this one's kept");
 		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
 		CHECK(holds(p, "Pixel state") && !conflicts_in(td), "this one's state stays, the copy out of the folder");
+
+		/* Two lookups at once, each on its own lists */
+		{
+			pthread_t t1, t2;
+
+			snprintf(p, sizeof p, "%s/Race.srm", sd);
+			put(p, "here", 900);
+			snprintf(p, sizeof p, "%s/Race.sync-conflict-20261212-080000-3TAAKFN.srm", sd);
+			put(p, "there", 100);
+			snprintf(p, sizeof p, "%s/Race.zip.auto.state", td);
+			put(p, "here", 900);
+			snprintf(p, sizeof p, "%s/Race.zip.auto.sync-conflict-20261212-080001-3TAAKFN.state", td);
+			put(p, "there", 90);
+			pthread_create(&t1, NULL, race_lookup, NULL);
+			pthread_create(&t2, NULL, race_lookup, NULL);
+			pthread_join(t1, NULL);
+			pthread_join(t2, NULL);
+			CHECK(!racing_bad, "two lookups at once: the same two versions each time (%d wrong)", racing_bad);
+		}
+		/* The pick's copy gone between the question and the pick: nothing
+		 * moved by its old name, the save here as it was */
+		CHECK(syncd_conflict_find("Nintendo DS", "Race", "Race.zip", "NDS", "Race.zip", two) &&
+		      !strcmp(two[0].f.by, "3TAAKFN"), "asked again");
+		snprintf(p, sizeof p, "%s/%s", sd, two[0].save);
+		unlink(p);
+		CHECK(!syncd_conflict_pick("Nintendo DS", "Race", "Race.zip", &two[0]), "its copy gone: the pick says so");
+		snprintf(p, sizeof p, "%s/Race.srm", sd);
+		CHECK(holds(p, "here"), "and the save here is where it was, not moved to the older copies");
 	}
 #endif
 

@@ -2249,9 +2249,8 @@ sign-ins) is off. What belongs to one handheld's hardware never syncs: the
 display, the sticks' calibration, the lights, brightness and volume,
 hotkeys and button maps, shaders, the battery, USB.
 
-**Sync Now** looks at every folder at once and sends what changed. On
-**Devices**, each connected device says **Up to date**, or how many files
-are still to send or to get.
+On **Devices**, each connected device says **Up to date**, or how many
+files are still to send or to get.
 
 **When.** A game's save is sent as the game ends, and a newer one is
 fetched before a game starts: the loading picture says **Getting your newer

@@ -1043,6 +1043,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 			continue;
 		}
 		if (joining) snprintf(line, sizeof line, "%s", T(S_SYNC_LOADING_WIFI));
+		else if (coming == 2) snprintf(line, sizeof line, T(S_SYNC_LOADING_CHECKING), from);
 		else snprintf(line, sizeof line, T(S_SYNC_LOADING_GETTING), from);
 		loadstate_draw_waiting(a, line, pct >= 0 ? (float)pct / 100.0f : -1.0f,
 		                       legend2("B", S_SYNC_HINT_PLAY_WITHOUT, NULL, S_COUNT), plat_now_ms() - t0);
@@ -1138,9 +1139,13 @@ bool sync_shot(app *a, const char *k)
 		shot_menu(a, conflict_build, &pg, 0);
 		return true;
 	}
-	if (!strcmp(k, "loading-getting") || !strcmp(k, "loading-wifi")) {
+	if (!strcmp(k, "loading-getting") || !strcmp(k, "loading-wifi") || !strcmp(k, "loading-getting-zima") ||
+	    !strcmp(k, "loading-getting-long") || !strcmp(k, "loading-checking")) {
+		/* A handheld's name, a server's, and one of 30 characters */
 		if (!strcmp(k, "loading-wifi")) snprintf(line, sizeof line, "%s", T(S_SYNC_LOADING_WIFI));
-		else snprintf(line, sizeof line, T(S_SYNC_LOADING_GETTING), "Brick 0C11");
+		else if (!strcmp(k, "loading-checking")) snprintf(line, sizeof line, T(S_SYNC_LOADING_CHECKING), "Pixel 2 3B90");
+		else snprintf(line, sizeof line, T(S_SYNC_LOADING_GETTING), !strcmp(k, "loading-getting-zima") ? "zimaboard-sync"
+		              : !strcmp(k, "loading-getting-long") ? "Living Room Media Server Lab 2" : "Brick 0C11");
 		loadstate_draw_waiting(a, line, !strcmp(k, "loading-wifi") ? -1.0f : 0.4f,
 		                       legend2("B", S_SYNC_HINT_PLAY_WITHOUT, NULL, S_COUNT), 0);
 		return true;
