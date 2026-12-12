@@ -313,12 +313,12 @@ it = Wi-Fi e account
 note = A note under What Syncs: what never syncs, since it belongs to one handheld's hardware. A sentence, short: a note is one line.
 en = Display and controls never sync.
 zh-Hans = 显示和按键设置从不同步。
-es = Pantalla y controles no se sincronizan.
+es = Pantalla y controles: nunca.
 pt-BR = Tela e controles nunca sincronizam.
 fr = Affichage et commandes : jamais.
 de = Anzeige und Steuerung nie.
 ja = 画面と操作は同期しません。
-it = Schermo e comandi non si sincronizzano.
+it = Schermo e comandi: mai.
 
 [sync.connected]
 note = The value of a device's row on the Devices page while this handheld reaches it now. Starts with a capital.
@@ -569,8 +569,8 @@ zh-Hans = 那里的 Syncthing 会询问是否添加 %s。
 es = Syncthing allí pide añadir %s.
 pt-BR = O Syncthing de lá pede para adicionar %s.
 fr = Syncthing y demande d'ajouter %s.
-de = Syncthing dort fragt, ob %s hinzugefügt werden soll.
-ja = そちらの Syncthing が %s の追加を確認します。
+de = Syncthing dort fragt nach %s.
+ja = Syncthing が %s の追加を確認します。
 it = Syncthing lì chiede di aggiungere %s.
 
 [sync.on_device_line]

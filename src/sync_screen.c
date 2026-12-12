@@ -534,9 +534,10 @@ static void away_page(app *a)
 				pv.lines[1] = groups[1];
 				pv.lines[2] = T(S_SYNC_AWAY_WAIT);
 			} else {
+				/* The code and what to do with it: the wait is said with
+				 * the code as text, where there is room */
 				pv.code = qr;
 				pv.lines[0] = T(S_SYNC_AWAY_LINE);
-				pv.lines[1] = T(S_SYNC_AWAY_WAIT);
 			}
 			pv.legend = legend2("X", text ? S_SYNC_HINT_HIDE_CODE : S_SYNC_HINT_SHOW_CODE, "B", S_KEYHINT_CLOSE);
 			if (pk == PK_X) { uisound_play(text ? DS_SOUND_BACK : DS_SOUND_ACCEPT); text = !text; }
@@ -1044,7 +1045,6 @@ bool sync_shot(app *a, const char *k)
 		} else {
 			pv.code = qr;
 			pv.lines[0] = T(S_SYNC_AWAY_LINE);
-			pv.lines[1] = T(S_SYNC_AWAY_WAIT);
 		}
 		pv.legend = legend2("X", !strcmp(k, "away-text") ? S_SYNC_HINT_HIDE_CODE : S_SYNC_HINT_SHOW_CODE,
 		                    "B", S_KEYHINT_CLOSE);

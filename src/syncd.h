@@ -162,6 +162,8 @@ bool syncd_away_accept(const char *id, const char *name);
 void syncd_away_dismiss(const char *id);
 /* Syncthing up and answering: the pages that add a device need it */
 bool syncd_ready(void);
+/* Its process, 0 for none (tools/syncd-check.c reads its state) */
+long syncd_engine_pid(void);
 
 /* ---- a game's edges ------------------------------------------------------- */
 

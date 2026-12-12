@@ -857,8 +857,19 @@ bool syncd_tick(const syncd_facts *f, unsigned now_ms)
 	syncd_value(before, sizeof before);
 	g.run = syncrule_run(&sf);
 	if (g.run == SR_RUN) {
-		if (!alive()) start();
-		else cont_process();
+		/* Started as it comes to run (Sync turned on, a game's end, the
+		 * network, the battery or the heat as they allow it), never again
+		 * and again: a Syncthing that ended by itself while it ran (its log
+		 * says why) is started at the next of those, not at every pass */
+		if (!alive()) {
+			if (was != SR_RUN || !g.started_once) start();
+			else if (g.pid) {
+				fprintf(stderr, "sync: Syncthing ended by itself; see %s\n", g.log);
+				g.pid = 0;
+				g.ready = false;
+			}
+		} else cont_process();
+		g.started_once = true;
 		beacon_open();
 	} else {
 		if (g.run == SR_OFF || g.run == SR_NO_ENGINE) {
@@ -899,7 +910,6 @@ bool syncd_tick(const syncd_facts *f, unsigned now_ms)
 			}
 		}
 	}
-	(void)was;
 	syncd_value(after, sizeof after);
 	{
 		sync_mark m1 = syncstat_mark(&g.st, g.run, &pct1);
@@ -920,6 +930,7 @@ void syncd_set_on(bool on)
 	g.on = on;
 	db_set_int(db_dev(), "sync.on", on ? 1 : 0);
 	if (!on && alive()) syncd_quit();
+	g.started_once = false;
 	if (on) g.folders_dirty = g.devices_dirty = g.lists_dirty = g.settings_dirty = true;
 	g.next_poll = 0;
 }
@@ -1517,6 +1528,11 @@ void syncd_away_dismiss(const char *id)
 
 	if (rpath(path, sizeof path, "/rest/cluster/pending/devices?device=", id, NULL, NULL))
 		stapi_do(&g.api, "DELETE", path, NULL);
+}
+
+long syncd_engine_pid(void)
+{
+	return alive() ? g.pid : 0;
 }
 
 bool syncd_ready(void)
