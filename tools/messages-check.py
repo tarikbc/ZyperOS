@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard the 21 result sites against the old blocking holds."""
+"""Guard the 23 result sites against the old blocking holds."""
 from pathlib import Path
 import os
 import re
@@ -54,7 +54,7 @@ def function(name):
                 return raw[match.start():token.end()]
     raise AssertionError(f"unclosed function: {name}")
 
-# The planned source guard holds coverage of all 22 sites. The C harness below
+# The planned source guard holds coverage of all 23 sites. The C harness below
 # then executes the actual loop, with the real timer, motion and snapshots.
 sites = {
     "wifi_key": (0, 3), "ra_signin_screen": (2, 0), "ss_signin_screen": (2, 0),
@@ -68,10 +68,11 @@ sites = {
     # port that could not start; Splore with no network joined; a second
     # card's game that is no plain file there (src/card2lib.h), a game whose
     # own file is empty or cut short (src/gamefile.h), a zip packed with a
-    # method Diatom cannot read, a disc whose firmware is missing or the wrong
-    # size, and a core that would not load (src/startfail.h); launch_on is
-    # launch's body, launch the game's own core around it
-    "launch_port_core": (0, 2), "splore_open": (0, 1), "launch_on": (0, 5),
+    # method Diatom cannot read, a game's firmware fixed by itself, the
+    # original kept (src/biosfile.h), a disc whose firmware is missing or the
+    # wrong size, and a core that would not load (src/startfail.h); launch_on
+    # is launch's body, launch the game's own core around it
+    "launch_port_core": (0, 2), "splore_open": (0, 1), "launch_on": (0, 6),
 }
 for name, counts in sites.items():
     body = function(name)
