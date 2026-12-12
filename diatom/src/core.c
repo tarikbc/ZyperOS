@@ -24,6 +24,7 @@
 #include "corefail.h"
 #include "diatom.h"
 #include "loading.h"
+#include "mic.h"
 #include "sgb.h"
 
 static bool bind_sym(void *h, void *slot, const char *name)
@@ -814,6 +815,9 @@ void diatom_core_stop(diatom_core *c)
 		/* Nothing a game asked of the motor outlives it, and a stop that
 		 * ends a pause ends the pause's hold with it. */
 		diatom_rumble_reset();
+		/* Nor of the microphone: one its core left open is closed, so
+		 * the next game's SELECT+Y is the hotkey only if it listens */
+		diatom_mic_reset();
 		/* Except a core that drew with the GPU, which is put down whole and
 		 * initialized again for its next game, as RetroArch does between
 		 * games: flycast2021 starts its emulation thread on the first

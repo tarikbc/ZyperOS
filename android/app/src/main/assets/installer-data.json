@@ -92,7 +92,11 @@
       "v3p3",
       "v3pa",
       "g80p8",
-      "g80p9"
+      "g80p9",
+      "k36p1",
+      "k36p4",
+      "ultrav1",
+      "ultrav2"
     ],
     "handhelds": [
       "r36h"
@@ -284,6 +288,42 @@
         "group": "clone",
         "panel": null,
         "clone": "g80p9",
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "k36p1",
+        "name": "K36 · Panel 1",
+        "group": "clone",
+        "panel": null,
+        "clone": "k36p1",
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "k36p4",
+        "name": "K36 · Panel 4",
+        "group": "clone",
+        "panel": null,
+        "clone": "k36p4",
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "ultrav1",
+        "name": "R36 Ultra · V1",
+        "group": "clone",
+        "panel": null,
+        "clone": "ultrav1",
+        "tested": false,
+        "handheld": null
+      },
+      {
+        "id": "ultrav2",
+        "name": "R36 Ultra · V2",
+        "group": "clone",
+        "panel": null,
+        "clone": "ultrav2",
         "tested": false,
         "handheld": null
       },

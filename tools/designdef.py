@@ -492,6 +492,9 @@ MOTION = [
     ("hold-heat",   4000, "-",     "\"Getting hot\", on the home and over a game"),
     ("hold-save-now", 6000, "-",   "\"Battery almost empty\" over a port or your PICO-8, which keep no save state: half again a notice's four seconds, so it is read in the middle of play"),
     ("hold-charge-lit", 10000, "-", "the charging screen lit after the last button, before it goes dark"),
+    ("hold-test-end", 5000, "-",   "Developer Tools' button test: B held this long ends it, a ring filling round B's glyph; a shorter press of B is tested as any key"),
+    ("hold-test-idle", 10000, "-", "...and nothing pressed or pushed this long ends it by itself"),
+    ("dev-read",    500,  "-",     "Developer Tools: a page's cheap values read again while it is open, twice a second"),
 ]
 
 # ---- sound -----------------------------------------------------------------------

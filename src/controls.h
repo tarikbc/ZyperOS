@@ -203,6 +203,12 @@ bool ctl_game_known(const char *tag);
  * under SELECT gives a core with none its R1 and L1 (diatom/src/chord.h). */
 bool ctl_has_states(const char *tag);
 
+/* Whether a system's games can hear the Microphone hotkey (src/hotkeys.h):
+ * the DS's, whose core opens libretro's microphone as a game reads its own.
+ * Its pages list the hotkey; every other system's leave it out, as Diatom
+ * leaves SELECT+Y the game's there. */
+bool ctl_has_mic(const char *tag);
+
 /* Two values said as one, the way the pages pair buttons: "Turbo A" and
  * "Turbo B" are "Turbo A/B", "L trigger" and "R trigger" "L/R trigger", the
  * same twice is itself, and anything else "C/B". Into out (cap bytes);

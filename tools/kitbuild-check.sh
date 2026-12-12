@@ -42,10 +42,11 @@ T=$(mktemp -d "${TMPDIR:-/tmp}/kitbuild.XXXXXX") || exit 1
 trap 'rm -rf "$T"' EXIT
 trap 'exit 1' INT TERM
 
-# Strings and symbols only a kit has: its page, its log lines, its report's
-# PMIC and lights lines, its file for Diatom, and its two hooks
-KIT_STRINGS='Hardware Check|hwcheck:|PMIC registers|LED facts|diatom-present'
-KIT_SYMBOLS='kit_page|kit_hw_facts|kit_present_seed'
+# Strings and symbols only a kit has: its report's PMIC and lights lines,
+# its file for Diatom, and its hooks (its Hardware Check is Developer
+# Tools' page now, src/devtools_hwcheck.c, in every build)
+KIT_STRINGS='PMIC registers|LED facts|diatom-present'
+KIT_SYMBOLS='kit_hw_facts|kit_present_seed'
 
 # ---- 1. the device build's line and sources ---------------------------------
 vars() { # DEVICE VERSION: "CFLAGS=..." then "SRC=...", a space between words
@@ -95,8 +96,6 @@ if SDL=$(pkg-config --cflags sdl2 SDL2_image SDL2_ttf 2> /dev/null); then
 		! { nm "$o" 2> /dev/null | grep -Eq "$KIT_SYMBOLS" || strings -a "$o" | grep -Eq "$KIT_STRINGS"; }
 		ck $? "a release's $(basename "$o"): no kit symbol or string"
 	done
-	nm "$T/kit/about_screen.o" | grep -q 'kit_page'
-	ck $? "a kit's about_screen.o calls its page"
 	nm "$T/kit/brick_hw.o" | grep -q 'kit_hw_facts'
 	ck $? "a kit's brick_hw.o reads its facts"
 	strings -a "$T/kit/hwreport.o" | grep -q 'PMIC registers'
@@ -105,9 +104,8 @@ if SDL=$(pkg-config --cflags sdl2 SDL2_image SDL2_ttf 2> /dev/null); then
 	ck $? "a kit's hwreport.o prints the lights' facts"
 	# Defined: T, or W where src/kit.h's weak declaration makes the definition
 	# weak too (GNU nm; the Mac's says T)
-	nm "$T/kit/brick_kit.o" | grep -Eq '[TW] _?kit_page$' && nm "$T/kit/brick_kit.o" | grep -Eq '[TW] _?kit_hw_facts$' &&
-		strings -a "$T/kit/brick_kit.o" | grep -q 'Hardware Check'
-	ck $? "a kit's brick_kit.o has its page and its facts"
+	nm "$T/kit/brick_kit.o" | grep -Eq '[TW] _?kit_hw_facts$'
+	ck $? "a kit's brick_kit.o has its facts"
 	# The Brick's profile, as devices-check builds every profile
 	cat > "$T/prof.c" << 'EOF'
 #include "device/profile.h"

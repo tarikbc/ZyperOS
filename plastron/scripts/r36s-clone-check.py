@@ -9,7 +9,10 @@ zy_clone= picks one, and U-Boot lays it on the clone tree with "fdt apply".
 
 Each board's lines are below as its stock tree has them (dArkOSen-R36S,
 djparentx/dArkOSen-R36S at 28f5427f7ae953ee6e813618705baf569fef0f27, MIT,
-boot/dtb/clone/*/rk3326-r36s-linux.dtb), written out here by hand, apart
+boot/dtb/clone/*/rk3326-r36s-linux.dtb; the K36's and the R36 Ultra's own,
+rk3326-evb-lp3-v12-linux.dtb, with their sticks' channels and orientation
+from lcdyk0517/arkos4clone at de38c910be11d9de9e287db0e80eecab5523ca24, MIT,
+boot/dArkOS/consoles/k36/ and r36ultra/), written out here by hand, apart
 from the script that makes the overlays, so a change to either shows.
 
   r36s-clone-check.py
@@ -26,6 +29,10 @@ from the script that makes the overlays, so a change to either shows.
   r36s-clone-check.py --stock DIR
       And each overlay made again from DIR's stock trees (their file names as
       dArkOSen-R36S's folders, below), the same bytes as the one here.
+  r36s-clone-check.py --vendor DIR --sticks DIR
+      The same for the boards whose stock trees are their vendors' own (the
+      K36's and the R36 Ultra's, in DIR as their folders below), with
+      arkos4clone's boot/dArkOS/consoles/ for their sticks.
 """
 import argparse
 import os
@@ -54,41 +61,83 @@ def P(name):
 MODE_A = '30000 640,168,8,161 480,16,2,14'
 MODE_B = '30000 640,150,40,135 480,20,6,12'
 
+# The sound cards an overlay turns on, by where the board's stock kernel
+# plays its speaker (the clone tree's dts says why): an amplifier fed from
+# the headphone output (its codec names use-ext-amplifier), the class D
+# behind an amplifier line (a line, no use-ext-amplifier), the class D alone
+# (no line)
+AMPLIFIED, CLASSD_AMP, SIMPLE = 'rk817-sound-amplified', 'rk817-sound-classd-amp', 'rk817-sound-simple'
+CARDS = (AMPLIFIED, CLASSD_AMP, SIMPLE)
+LEFT = ['invert-absx', 'invert-absy']
+BOTH = LEFT + ['invert-absrx', 'invert-absry']
+
 # Each board, as its stock tree has it: the stock folder's name; the panel's
 # reset; its power (a switch on a GPIO, or the RK817 rail it is on); the
-# sticks' enable line; the speaker amplifier's line, or None; the battery's
-# capacity (mAh); the panel's init commands and mode. An overlay that serves
-# several boards has a name of its own, and the other boards' folders, whose
-# trees give the same overlay but for the line that names the tree (also)
+# sticks' enable line and which axes the tree turns round; the speaker
+# amplifier's line, or None, and its sound card; the battery's capacity
+# (mAh); the panel's init commands and mode. An overlay that serves several
+# boards has a name of its own, and the other boards' folders, whose trees
+# give the same overlay but for the lines that name the trees (also). A
+# board on its vendor's stock tree (vendor) has it under that folder, and
+# its sticks' tree (sticks) in arkos4clone's consoles; one with no second
+# card slot (slot False) has its sdio turned off.
 BOARDS = {
     'v1p3a': dict(stock='R36S-V12 2023-08-18 Variant 1 Panel 3 A', reset=P('gpio3 PD3'),
                   switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
-                  mah=3124, init=151, mode=MODE_A),
+                  card=AMPLIFIED, mah=3124, init=151, mode=MODE_A),
     'v1p8a': dict(stock='R36S-V12 2023-08-18 Variant 1 Panel 8 A', reset=P('gpio3 PD3'),
                   switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
-                  mah=3124, init=24, mode=MODE_B),
+                  card=AMPLIFIED, mah=3124, init=24, mode=MODE_B),
     'v2p1': dict(stock='R36S-V12 2023-08-18 Variant 2 Panel 1', reset=P('gpio3 PD3'),
                  switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=None,
-                 mah=2808, init=24, mode=MODE_B),
+                 card=SIMPLE, mah=2808, init=24, mode=MODE_B),
     'v2p1a': dict(stock='R36S-V12 2023-08-18 Variant 2 Panel 1 A', reset=P('gpio3 PD3'),
                   switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=P('gpio3 PA7'),
-                  mah=2808, init=24, mode=MODE_B),
+                  card=AMPLIFIED, mah=2808, init=24, mode=MODE_B),
     'v3p3': dict(stock='R36S-V12 2023-08-18 Variant 3 Panel 3', reset=P('gpio3 PB7'),
                  switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
-                 mah=3124, init=151, mode='26400 640,119,2,119 480,13,2,5'),
+                 card=CLASSD_AMP, mah=3124, init=151, mode='26400 640,119,2,119 480,13,2,5'),
     'v3pa': dict(stock='R36S-V12 2023-08-18 Variant 3 Panel A', reset=P('gpio3 PB7'),
                  switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
-                 mah=3124, init=23, mode='30000 640,120,10,120 480,65,4,13'),
+                 card=CLASSD_AMP, mah=3124, init=23, mode='30000 640,120,10,120 480,65,4,13'),
     'g80p8': dict(stock='G80CA-MB V1.2-20250422 Panel 8', name='G80C-MB and G80CA-MB Panel 8',
                   also=['G80C-MB V1.1-20250319 Panel 8', 'G80CA-MB V1.2-20250423 Panel 8',
                         'G80CA-MB V1.3-20251212 Panel 8'],
                   reset=P('gpio3 PD3'), switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'),
-                  amp=None, mah=3124, init=24, mode=MODE_B),
+                  amp=None, card=SIMPLE, mah=3124, init=24, mode=MODE_B),
     'g80p9': dict(stock='G80CA-MB V1.2-20250422 Panel 9', name='G80C-MB and G80CA-MB Panel 9',
                   also=['G80C-MB V1.1-20250319 Panel 9', 'G80CA-MB V1.2-20250423 Panel 9'],
                   reset=P('gpio3 PD3'), switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'),
-                  amp=None, mah=3124, init=151, mode=MODE_A),
+                  amp=None, card=SIMPLE, mah=3124, init=151, mode=MODE_A),
+    # The K36: its stock trees' Panel 1 (and the same with "V2" and "2TF")
+    # and Panel 4; its right stick turned round as well as its left
+    # (arkos4clone's k36 tree, and a K36 on 1.1.2-rc.1, whose right stick
+    # ran the wrong way with the left alone turned)
+    'k36p1': dict(stock='K36/Stock (Panel1)', name='K36 Panel 1',
+                  also=['K36/Stock (Panel1 V2)', 'K36/Stock (Panel1 2TF)'], vendor=True,
+                  sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH,
+                  reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
+                  amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2353, init=24,
+                  mode='30000 640,150,50,150 480,20,6,12'),
+    'k36p4': dict(stock='K36/Stock (Panel4)', name='K36 Panel 4', vendor=True,
+                  sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH,
+                  reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
+                  amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2353, init=151,
+                  mode='30000 640,46,2,44 480,16,2,14'),
+    # The R36 Ultra: its two stock trees, the same 720x720 panel at 50 and
+    # 45 MHz; its sdio is its RK915 Wi-Fi's, no second slot
+    'ultrav1': dict(stock='R36 Ultra (emmc)/Stock', name='R36 Ultra V1', vendor=True,
+                    sticks_tree='r36ultra/rk3326-r36ultra-linux.dtb', slot=False,
+                    reset=P('gpio3 PD3'), switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'),
+                    amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2832, init=24,
+                    mode='50000 720,140,80,140 720,20,4,20'),
+    'ultrav2': dict(stock='R36 Ultra (emmc)/Stock V2', name='R36 Ultra V2', vendor=True,
+                    sticks_tree='r36ultra/rk3326-r36ultra-linux.dtb', slot=False,
+                    reset=P('gpio3 PD3'), switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'),
+                    amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2832, init=24,
+                    mode='45000 720,140,80,140 720,20,4,20'),
 }
+VENDOR_FILE = 'rk3326-evb-lp3-v12-linux.dtb'
 
 # What the clone tree holds for every board (rk3326-gameconsole-r36s-clone-zyperos.dts)
 SHARED = dict(dc=P('gpio3 PA5'), host=P('gpio3 PA4'), led=P('gpio0 PC1'), jack=P('gpio2 PC6'))
@@ -283,13 +332,20 @@ def check_overlay(oid, b):
         check(o.by.get('vcc18_lcd0') is not None and o.by['vcc18_lcd0'].text('status') == 'disabled',
               'no power switch: vcc18_lcd0 off')
     check(o.gpio('joypad', 'amux-en-gpios') == b['sticks'] + (1,), 'the sticks\' enable on %s' % name(b['sticks']))
+    pad = o.by.get('joypad')
+    turned = sorted(k for k in BOTH if pad is not None and k in pad.props)
+    check(turned == sorted(b.get('inverts', LEFT)), 'the sticks\' axes turned round: %s' % ' '.join(b.get('inverts', LEFT)))
     if b['amp']:
-        check(o.gpio('spk_amp', 'enable-gpios') == b['amp'] + (0,), 'the amplifier on %s' % name(b['amp']))
-        check(o.by.get('/rk817-sound-amplified') is not None and '/rk817-sound-simple' not in o.by,
-              'the sound card with the amplifier')
+        check(o.gpio('spk_amp', 'enable-gpios') == b['amp'] + (0,), 'the amplifier line on %s' % name(b['amp']))
     else:
-        check('spk_amp' not in o.by and o.by.get('/rk817-sound-simple') is not None
-              and '/rk817-sound-amplified' not in o.by, 'the sound card without an amplifier')
+        check('spk_amp' not in o.by, 'no amplifier line')
+    check(o.by.get('/' + b['card']) is not None and not any('/' + c in o.by for c in CARDS if c != b['card']),
+          'the sound card %s' % b['card'])
+    sdio = o.by.get('sdio')
+    if b.get('slot', True):
+        check(sdio is None, 'the second slot left as the clone tree has it')
+    else:
+        check(sdio is not None and sdio.text('status') == 'disabled', 'no second slot: sdio off')
     bat = o.by.get('battery')
     check(bat is not None and bat.u32s('charge-full-design-microamp-hours') == [b['mah'] * 1000],
           'a %d mAh battery' % b['mah'])
@@ -377,14 +433,21 @@ def check_applied(oid, b, base, tool):
     check([pad.u32s(k) for k in ('joypad-vendor', 'joypad-product', 'joypad-revision')] ==
           [[0x0001], [0x1188], [0x0188]] and pad.text('joypad-name') == 'r36s_Gamepad',
           'the pad as the genuine R36S\'s, r36s_Gamepad 0001:1188:0188 (R36S_SDL_PAD)')
-    amped, simple, amp = root.at('/rk817-sound-amplified'), root.at('/rk817-sound-simple'), label('spk_amp')
+    turned = sorted(k for k in BOTH if k in pad.props)
+    check(turned == sorted(b.get('inverts', LEFT)) and pad.u32s('amux-channel-mapping') == [2, 3, 1, 0],
+          'the sticks\' channels 2 3 1 0, their axes turned round: %s' % ' '.join(b.get('inverts', LEFT)))
+    amp = label('spk_amp')
+    cards = {c: root.at('/' + c) for c in CARDS}
+    card = cards[b['card']]
+    check(None not in cards.values(), 'the tree has the three sound cards (%s)' % ', '.join(CARDS))
+    check(card is not None and card.on() and not any(n is not None and n.on() for c, n in cards.items() if c != b['card']),
+          'the sound card %s, the only one on' % b['card'])
     if b['amp']:
-        check(amped.on() and not simple.on() and amp.on() and gp(amp, 'enable-gpios') == b['amp'] + (0,),
-              'the sound card with the amplifier on %s' % name(b['amp']))
+        check(amp.on() and gp(amp, 'enable-gpios') == b['amp'] + (0,), 'the amplifier line on %s' % name(b['amp']))
     else:
-        check(simple.on() and not amped.on() and not amp.on(), 'the sound card without an amplifier')
-    card = amped if b['amp'] else simple
-    check(gp(card, 'simple-audio-card,hp-det-gpios') == SHARED['jack'] + (0,), 'the jack on gpio2 PC6, active high')
+        check(not amp.on(), 'no amplifier line')
+    check(card is not None and gp(card, 'simple-audio-card,hp-det-gpios') == SHARED['jack'] + (0,),
+          'the jack on gpio2 PC6, active high')
     bat = label('battery')
     check(bat.u32s('charge-full-design-microamp-hours') == [b['mah'] * 1000], 'a %d mAh battery' % b['mah'])
     # The parts every clone shares
@@ -402,6 +465,7 @@ def check_applied(oid, b, base, tool):
     aliases = root.at('/aliases')
     check(aliases.text('mmc0') == label('sdmmc').path and aliases.text('mmc1') == label('sdio').path
           and 'mmc2' not in aliases.props, 'the boot card mmc0, the other slot mmc1')
+    check(label('sdio').on() == b.get('slot', True), 'the second slot %s' % ('on' if b.get('slot', True) else 'off'))
     # The SoC's reset out to the RK817's sleep pin, GPIO0_A4 in function 2,
     # which U-Boot's zypmicrst sets (u-boot/patches/0006): the state the
     # stock trees name pmic-reset, as the genuine R36S's
@@ -492,17 +556,23 @@ def strings(body, prop):
 def jack_active_low(card, clone, ee):
     """The card's jack in the built clone tree: the clone tree's line over
     the EE clone's, True if active low"""
-    for body in (block(clone, '&{/%s} {' % card), block(ee, '\t%s {' % card)):
+    for body in (block(clone, '&{/%s} {' % card), block(clone, '\t%s {' % card), block(ee, '\t%s {' % card)):
         m = re.search(r'simple-audio-card,hp-det-gpios\s*=\s*<&gpio2 RK_PC6 GPIO_ACTIVE_(LOW|HIGH)>', body or '')
         if m:
             return m.group(1) == 'LOW'
     return None
 
 
-def speaker_on(card, ee):
+def card_body(card, clone, ee):
+    """A card's node: the EE clone's, or the clone tree's own"""
+    return block(ee, '\t%s {' % card) or block(clone, '\t%s {' % card)
+
+
+def speaker_on(card, clone, ee):
     """Where the card's speaker plays from, by its routing: SPK (the class
-    D's SPKO) or HP (an amplifier whose inputs are HPOL and HPOR)"""
-    route = strings(block(ee, '\t%s {' % card), 'simple-audio-card,routing')
+    D's SPKO, straight or through an amplifier) or HP (an amplifier whose
+    inputs are HPOL and HPOR)"""
+    route = strings(card_body(card, clone, ee), 'simple-audio-card,routing')
     feeds = {}
     for sink, source in zip(route[0::2], route[1::2]):
         feeds.setdefault(sink, set()).add(source)
@@ -510,7 +580,9 @@ def speaker_on(card, ee):
     if spk == {'SPKO'}:
         return 'SPK'
     amp_in = set().union(*(feeds.get(s.replace('OUT', 'IN'), set()) for s in spk)) if spk else set()
-    return 'HP' if spk and all(s.startswith('Speaker Amp OUT') for s in spk) and amp_in == {'HPOL', 'HPOR'} else None
+    if not spk or not all(s.startswith('Speaker Amp OUT') for s in spk):
+        return None
+    return {frozenset({'HPOL', 'HPOR'}): 'HP', frozenset({'SPKO'}): 'SPK'}.get(frozenset(amp_in))
 
 
 def jackswitch_mux(mode, switch, headphones):
@@ -547,10 +619,10 @@ def check_sound():
     print('  a clone boots with %s' % ('zyaudio=%s' % m.group(1) if m and passed else
                                       'no zyaudio=, so jackswitch reads OUTPUT=%s' % (out and out.group(1))))
     for oid, b in sorted(BOARDS.items()):
-        card = 'rk817-sound-amplified' if b['amp'] else 'rk817-sound-simple'
-        need = speaker_on(card, ee)
+        card = b['card']
+        need = speaker_on(card, clone, ee)
         low = jack_active_low(card, clone, ee)
-        switch = 'Internal Speakers' in strings(block(ee, '\t%s {' % card), 'simple-audio-card,pin-switches')
+        switch = 'Internal Speakers' in strings(card_body(card, clone, ee), 'simple-audio-card,pin-switches')
         if not check(need is not None and low is not None,
                      'clone-%s: %s, its speaker on %s, its jack active %s' % (
                          oid, card, need, 'low' if low else 'high')):
@@ -565,26 +637,31 @@ def check_sound():
             oid, plug, 'the headphones play' if plug == 'HP' else 'the headphones stay silent'))
 
 
-def check_stock(stock):
+def check_stock(stock, vendor=False, sticks=None):
     print('the overlays made again from the stock trees in %s' % stock)
+    file = VENDOR_FILE if vendor else 'rk3326-r36s-linux.dtb'
     with tempfile.TemporaryDirectory() as t:
         for oid, b in sorted(BOARDS.items()):
-            src = os.path.join(stock, b['stock'], 'rk3326-r36s-linux.dtb')
+            if b.get('vendor', False) != vendor:
+                continue
+            extra = ['--sticks', os.path.join(sticks, b['sticks_tree'])] if vendor else []
+            src = os.path.join(stock, b['stock'], file)
             if not check(os.path.isfile(src), '%s is there' % os.path.relpath(src, stock)):
                 continue
             out = os.path.join(t, 'clone-%s.dtbo' % oid)
-            r = subprocess.run([sys.executable, '-I', PANEL_PY, '--clone', src, out, b.get('name', '')],
+            r = subprocess.run([sys.executable, '-I', PANEL_PY, '--clone', src, out, b.get('name', '')] + extra,
                                capture_output=True, text=True)
             mine = os.path.join(OVERLAYS, 'clone-%s.dts' % oid)
             made = out[:-5] + '.dts'
             same = r.returncode == 0 and open(made).read() == open(mine).read()
             check(same, 'clone-%s.dts: the same as r36s-panel.py --clone makes%s' % (
                 oid, (': ' + r.stderr.strip()) if r.returncode else ''))
-            body = lambda t: [l for l in t.splitlines() if not l.endswith('rk3326-r36s-linux.dtb)')]
+            # All but the line that names the stock tree
+            body = lambda t: [l for l in t.splitlines() if not l.endswith(file + ')')]
             for other in b.get('also', []):
-                src = os.path.join(stock, other, 'rk3326-r36s-linux.dtb')
+                src = os.path.join(stock, other, file)
                 out = os.path.join(t, 'also.dtbo')
-                r = subprocess.run([sys.executable, '-I', PANEL_PY, '--clone', src, out, b['name']],
+                r = subprocess.run([sys.executable, '-I', PANEL_PY, '--clone', src, out, b['name']] + extra,
                                    capture_output=True, text=True)
                 check(r.returncode == 0 and body(open(out[:-5] + '.dts').read()) == body(open(mine).read()),
                       'clone-%s serves %s too' % (oid, other))
@@ -596,7 +673,11 @@ def main():
     ap.add_argument('--fdtoverlay', default='fdtoverlay')
     ap.add_argument('--dtc', default='dtc')
     ap.add_argument('--stock')
+    ap.add_argument('--vendor')
+    ap.add_argument('--sticks')
     a = ap.parse_args()
+    if bool(a.vendor) != bool(a.sticks):
+        ap.error('--vendor and --sticks go together')
     global DTC
     DTC = a.dtc
     for oid, b in sorted(BOARDS.items()):
@@ -609,6 +690,8 @@ def main():
         check_sound()
     if a.stock:
         check_stock(a.stock)
+    if a.vendor:
+        check_stock(a.vendor, True, a.sticks)
     if failed:
         print('r36s-clone-check: %d failed' % len(failed))
         sys.exit(1)

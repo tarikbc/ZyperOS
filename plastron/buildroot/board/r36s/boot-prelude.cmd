@@ -101,8 +101,8 @@ setenv zy_panel_default 4
 # tree is ZyperOS's clone tree (rk3326-gameconsole-r36s-clone-zyperos.dts,
 # on ROCKNIX's EE clone), with the board's own overlay, overlays/clone-ID.dtbo
 # (its panel, the panel's reset and power, the sticks' enable line, the
-# speaker's amplifier, its battery), made from the stock tree of the board
-# dArkOSen-R36S names it after (board/r36s/overlays/README). The installer
+# speaker's amplifier, its battery), made from its board's stock tree
+# (board/r36s/overlays/README). The installer
 # writes it from its Clone boards list. Last, so a clone never gets the
 # genuine R36S's panel default: on the clone tree a genuine panel's overlay
 # drives the wrong reset line, and no genuine board's overlay, made for the
