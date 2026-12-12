@@ -1913,8 +1913,17 @@ for _kind in ("tiles", "starting", "waiting", "looking", "found", "joining", "li
               "failed-code", "cable-tiles", "cable-waiting", "cable-joining", "failed-cable",
               "cable-tiles-host", "failed-cable-join", "held", "lost-ask"):
     EXTRA.setdefault("link-" + _kind, ("demo", "GB", ["--screen", "games", "--link", _kind]))
-# ...and the joiner's keyboard asking for the code the host shows
-EXTRA.setdefault("keyboard-link", ("demo", "PS1", ["--keyboard", "0", "48", "--kb-link"]))
+# ...and the joiner's number pad asking for the code the host shows (DESIGN.md
+# 11.5): its four places empty and the focus on 1, as it opens; two digits
+# typed and the focus on the 8 just typed; all four, on done; and three,
+# on delete
+EXTRA.setdefault("keypad-link", ("demo", "PS1", ["--keypad", "4", "--kb-link"]))
+EXTRA.setdefault("keypad-link-typed", ("demo", "PS1", ["--keypad", "4", "48", "--kpsel", "2", "1",
+                                                       "--kb-link"]))
+EXTRA.setdefault("keypad-link-full", ("demo", "PS1", ["--keypad", "4", "4821", "--kpsel", "3", "2",
+                                                      "--kb-link"]))
+EXTRA.setdefault("keypad-link-delete", ("demo", "PS1", ["--keypad", "4", "482", "--kpsel", "3", "0",
+                                                        "--kb-link"]))
 for _name, _kind in (("gamemenu-link", "linked"), ("gamemenu-link-waiting", "waiting"),
                      ("gamemenu-link-lost", "lost"), ("gamemenu-link-no-adapter", "no-adapter")):
     EXTRA.setdefault(_name, ("demo", "GB", ["--screen", "games", "--gamemenu", "4", "--link", _kind]))

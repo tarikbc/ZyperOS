@@ -5,7 +5,8 @@ CHECKS += check-usbfed
 #| `UR_FED_CONFIG` and the Pixel 2's `FED_INPUT_UA` matching it; the kernel's gadget
 #| "configuration" set before the state that wakes usbrole, and the other end's kernel setting it
 #| at the first SET_CONFIGURATION (zyperos-fed's `choose_configuration`, built into the Pixel 2's
-#| and the R36S's kernels, its pick out of the patch run), with no switch from userspace after; the RK817's `input_current_limit` written as a cap for the
+#| and the R36S's kernels, and the same pick first in the Brick's 4.9 `usb_choose_configuration`,
+#| each pick out of its patch run), with no switch from userspace after; the RK817's `input_current_limit` written as a cap for the
 #| cable in, let go at plug-in and plug-out, refused with none, and `rk817_ilim_pick` out of its
 #| patch run for every port and cap; and bound is not answered: usbrole only binds (no usb0, no
 #| address, no DHCP), S40usbgadget configures usb0 only with its Developer Mode bind, `src/gadget.c`'s

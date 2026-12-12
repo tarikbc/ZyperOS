@@ -21,6 +21,7 @@
 #include "../src/device/pixel2_input.h"
 #include "../src/device/r36s_input.h"
 #include "stick.h"           /* Diatom's: -Idiatom/src -Idiatom/include */
+#include "../diatom/port/stickaxis.h"   /* its ports' reading of an axis */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -293,6 +294,42 @@ static void pico8(void)
 	CHECK(!p8_line_stick(line, sizeof line) && !line[0], "no line: none");
 }
 
+/* Whether a hand is on a stick in a game (diatom_port_input_sticks_pushed,
+ * Auto Off's) is the launcher's own measure (src/inengine.h, ie_sticks_pushed:
+ * stickpad_centred past the dead middle): an axis Diatom's ports read as
+ * anything but 0 is exactly an axis the launcher calls pushed, over the
+ * ranges and dead middles the handhelds have (the R36S's kernel range
+ * -1800..1800 and its 384, a flat of 32, a Pixel 2's 0..255) and each value
+ * in them, so the two never disagree on where "nobody there" ends */
+static void pushed(void)
+{
+	static const struct { int min, max, dead; } axes[] = {
+		{ -1800, 1800, 384 }, { -1800, 1800, 32 }, { -1800, 1800, 0 }, { 0, 255, 16 },
+		{ -32767, 32767, 384 }, { -1800, 1800, 2000 }, { -1800, 1800, 1800 },
+	};
+	size_t a;
+	int v, bad = 0, resting = 0, pushed = 0;
+
+	for (a = 0; a < sizeof axes / sizeof axes[0]; a++)
+		for (v = axes[a].min - 5; v <= axes[a].max + 5; v++) {
+			int range, launcher = stickpad_centred(v, axes[a].min, axes[a].max, axes[a].dead, &range) != 0;
+			int diatom = stick_axis_of(v, axes[a].min, axes[a].max, axes[a].dead) != 0;
+
+			if (launcher != diatom) {
+				if (bad++ < 3)
+					printf("    axis %d..%d dead %d at %d: launcher %d, Diatom %d\n", axes[a].min,
+					       axes[a].max, axes[a].dead, v, launcher, diatom);
+			}
+			if (launcher) pushed++;
+			else resting++;
+		}
+	CHECK(!bad, "Diatom's ports read an axis as a push where the launcher's stickpad_centred does, on every value (%d differ)", bad);
+	CHECK(pushed && resting, "and the sweep has both: %d pushed, %d resting", pushed, resting);
+	CHECK(stick_axis_of(384, -1800, 1800, 384) == 0 && stick_axis_of(385, -1800, 1800, 384) != 0 &&
+	      stick_axis_of(-384, -1800, 1800, 384) == 0 && stick_axis_of(-385, -1800, 1800, 384) != 0,
+	      "the R36S's 384 is the line: at it nobody, one past it a hand");
+}
+
 int main(void)
 {
 	static systems_cfg c;
@@ -314,6 +351,7 @@ int main(void)
 	unlink(lib);
 	same_feel();
 	pico8();
+	pushed();
 	printf("lstick-check: %d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;
 }

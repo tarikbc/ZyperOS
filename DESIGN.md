@@ -1737,6 +1737,53 @@ button and label and then the end of the label, never the key's edge. Keys are
 ink, since the fill's lime is 1.3:1 on Beard's ground). A press pops the key
 in **press** and plays **accept**; a delete plays **back**.
 
+**The number pad.** *(2026-12-11: the Link Cable's Join opened the whole
+keyboard for a code of four digits, and a code is typed on a phone's keys,
+not on a QWERTY. My call: a number pad of its own, the keyboard's sibling,
+for every field that takes digits alone.)* A field of digits alone gets a
+phone's keys instead of the keyboard (`kb_prompt_digits`, called as
+`kb_prompt` is; its layout and moves in src/kbnav.c): **1 2 3**, **4 5 6**,
+**7 8 9**, and under them **delete**, **0** and **done**, the two keys of the
+action row a number has, each with its button's glyph beside its word as
+there (B delete, START done). It is the keyboard's panel to the unit: its
+title, rule, field and quiet line where they are over the letters, the
+three keys of a row across the keys' width (274 each, the keyboard's gaps
+between them) and the four rows in the room of the keyboard's five (76
+high), so it opens where the keyboard would and the title has the same
+room. The same keys (**raised**, **radius.key**, digits in **menu**
+**text-soft**), the same **accent** focus with **on-accent** ink, the same
+press pop and sounds: A types and plays **accept**, B deletes and plays
+**back** (held, it repeats, and so does A held on delete when the press
+began there), START is done, MENU cancels, and the quiet line says only
+**MENU Cancel**. A key with no room plays **edge**, as the keyboard's full
+field does.
+
+- **It opens on 1**, the first key of every code. Up, Down, Left and Right
+  go round at every edge, as a list does: Right from 3 is 1, Up from 2 is
+  0, Down from done is 3. A step plays **move**.
+- **The focus glides** from key to key in **quick** on the **out** curve,
+  from wherever it is when the next press comes, round an edge too, as a
+  menu's fill goes back up its list (8.2, 11.3): the lime moves, and each
+  key's ink is **on-accent** where the lime is over it. No new token. (The
+  keyboard's focus still steps from key to key, section 14.)
+- **A field of so many digits** (`places`; the Link Cable's code, four)
+  shows each place: a digit typed stands centered in its own, so none moves
+  once typed (4's tabular digits), and each place still empty is a short
+  bar in **text-dim** on the line the digits stand on. A place is the
+  widest digit's width and a grid step at each side, the places three steps
+  apart, centered in the field; the keyboard's caret stands in the gap
+  before the next place. A digit past the last place is not taken (**edge**),
+  and START or done with a place still empty is refused with **deny**, the
+  empty places saying why; with all filled it is taken. A field of any
+  number of digits is the keyboard's field, its text from the left.
+- **No layers and no cursor.** X, Y, L1 and R1 have nothing to do here
+  and play **deny**: a code of a few digits is typed again faster than a
+  cursor walks it. X is not the page's Quit while the pad is up, as it is
+  not while the keyboard is.
+- Fields that take digits alone, and so the pad: the Link Cable's code
+  (11.72). Every other field takes letters (a Wi-Fi password, a name, a
+  search, an account, an API key) and keeps the keyboard.
+
 ### 11.6 Volume and brightness bar
 A pill (src/osdbar.c) 452 x 64 at the top center, 22 below the top edge:
 **surface** at 93%, **edge**, **elevation.bar**. The mark - a speaker whose
@@ -2807,11 +2854,17 @@ it has priority for direct volume or brightness feedback.
   2026-12-11, and seeding writes only what is absent).
   The time is short: "2h 15m", "45m" under an hour, "3h" on the hour
   *(2026-12-11)*, each language's own short form (`corner.left_*`).
-  Off the cable the time is `src/battery_eta.h`'s: the gauge reads whole
-  percent, so it is read from how long a percent takes to fall, as an
-  exponential average over 10 minutes weighted by each fall's length, with
-  the part of a percent already used since the last fall counted (it counts
-  down with the clock) and a fall that is late slowing the rate as it waits.
+  Off the cable the time is `src/battery_eta.h`'s: the battery's average use
+  since it was last charged *(2026-12-12, my pick: an R36S Plus at 85% said
+  23h after a start, from one idle current sample, where a 10-minute average
+  of the falls before it was lost at every start)*. The gauge reads whole
+  percent, so the average is the percents fallen from the first fall after
+  the cable came out to the latest over the time between, with the part of a
+  percent already used since the last fall counted (it counts down with the
+  clock) and a fall that is late lowering the average as it waits. A
+  power-off keeps it in the device's database (`battery_since_charge`) and
+  the next start goes on from it, the time off not counted, unless that start
+  is on the cable or reads more than was kept (a charge while off).
   It is the time to BATT_EMPTY_PCT, where the launcher saves and powers off,
   not to 0%, and it is shown to the minute under 10, to 5 minutes under 10
   hours and to the hour after, a number changing when it means something. It
@@ -2820,11 +2873,14 @@ it has priority for direct volume or brightness feedback.
   gauge's own *(2026-11-08, from a first try on the Pixel 2: the time left
   showed only after a while)*: `charge_now` over `current_avg`, less the
   charge under BATT_EMPTY_PCT, read through `plat_charge_read` every 2 s
-  from the first read. The falls' number is blended in by a weight that
-  rises in a line over 20 minutes from the first rate, so the shown time
-  does not jump and the better long-run number takes over; a gauge with no
-  current file (the Brick, a simulator) gives the falls alone. The cable, a
-  gauge that rises with no cable and more than a day clear the falls. On the
+  from the first read, the current averaged by time since the cable came out
+  (`batt_cur`: the RK817's `current_avg` is one sample every 8 s). The
+  average since the charge is blended in by a weight that rises in a line
+  over 20 minutes from its first rate (and goes on from where it was after a
+  power-off), so the shown time does not jump and the better long-run number
+  takes over; a gauge with no current file (the Brick, a simulator) gives
+  the average alone. The cable, a gauge that rises with no cable and more
+  than a day clear it. On the
   cable the gauge's straight line (the charge to the Charge Limit, or to
   full, over the current going in; 50 mA or more) is blended over 30 s into
   the charging screen's time to full (`src/charging.h`, CC then CV, after its
@@ -3017,7 +3073,7 @@ keyed by the file, not the tag, and keep their names.
   drawn live. It is the system's one lock (11.61), MP4's picture under it.
   SELECT alone still closes MP4, as it is
   let go rather than pressed, since it may be the first of the pair. With
-  music or a book playing, a click of POWER locks too, on any screen, over a
+  music, a book or a video playing, a click of POWER locks too, on any screen, over a
   game and over your PICO-8 (11.47).
   Every button is blocked, POWER too, but the volume keys; **SELECT** and
   **START** held together for **hold-unlock** unlock. While music plays POWER
@@ -3028,7 +3084,7 @@ keyed by the file, not the tag, and keep their names.
   and the line), it stays lit while POWER is held and for the
   pill's life after, as for a volume key, and the hold done turns the
   handheld off through the lock, as Auto Off does. The line shows only while
-  music plays, when a hold is what turns off: it answers the player on
+  music or a video plays, when a hold is what turns off: it answers the player on
   Press whose click, out of habit, locked rather than turned off (principle
   2: a press nobody can act on says why, and how). Host shot:
   `mp4-locked-music`. The lock screen - Now Playing
@@ -4799,10 +4855,10 @@ asks it.
   none of warm, pink or red-orange, whose meanings are taken (3.3). A
   system's own color would have been its own, but the two largest on my
   card, the PlayStation's and the Nintendo DS's, are both grey.
-- **The legend** at cap y 240, **meta** **text-dim**, a 20-unit dot and the
+- **The legend** at cap y 230, **meta** **text-dim**, a 20-unit dot and the
   part's name, 26 between, centered; a longer language takes two lines, and
   the list a row less.
-- **The list** from y 266: rows as a menu's (1.5 **menu** lines, the focus an
+- **The list** from y 254: rows as a menu's (1.5 **menu** lines, the focus an
   **accent** fill that glides in **quick**, the window moving a whole row at
   a time, never round), five at a time with a rule's room. First at most three
   **recommendations**, a sparkle in **accent-ink** for their mark, the larger
@@ -4813,9 +4869,9 @@ asks it.
   Videos' tape, Audiobooks' book with headphones, BIOS' chip), ZyperOS with Zyper's
   face, and Other with the small folder. The more-rows triangles of 11.3.
 - **Under the list**, the focused row's facts in **meta** **text-dim**, at
-  most two balanced lines 40 apart, the last at cap y 708 (the caption
-  inset): "116 games · saves and states 1.3 GB · art 900 MB", "318 songs",
-  what a recommendation is. Their room is the page's tallest caption, and
+  most two balanced lines 40 apart, the last at cap y 720 (its box 28 from the screen's foot): "116 games · saves and states 1.3 GB · art 900 MB", "318 songs",
+  what a recommendation is. Their room is the page's tallest caption, with
+  the more mark's and the sort key's line (22) right over it, and
   the list keeps the whole rows that fit over it, laid out by rules (src/ds/flex.h):
   a page whose captions take two lines in a longer language shows a row
   fewer, the same while the cursor moves, and the sort key never meets them.
@@ -4969,7 +5025,7 @@ rule, asked once while the launcher runs.
   other fades into the room's end). The card's size as it is sold, "256 GB",
   in **meta** **text-dim** before R1, 12 clear of it, and the names 32 clear
   of the size. Everything under the row
-  (used and free, the bar, the legend, the list) is 46 lower than on the
+  (used and free, the bar, the legend, the list) is 40 lower than on the
   page without tabs, as the lab draws it; the caption stays on its line, so
   the list shows a row fewer.
 - **L1 and R1** turn between the cards on a card's page, with **move**'s
@@ -5830,6 +5886,16 @@ note lasts 2 s, so a loop that ends by any road out stops holding by itself.
 The battery running flat still ends everything, and the power button always
 does. The log says it once when it changes: "idle: Auto Off waits, Scraper is
 running", "idle: Auto Off is back, nothing long is running".
+**Somebody there.** A button down counts, one the screen ignores too, and
+so does a stick off its dead middle, on either stick, read as buttons or as
+they are, in a game as on the launcher's screens (`ie_sticks_pushed`; in a
+game Diatom's `diatom_port_input_sticks_pushed`, which takes the same dead
+middle from the handheld's table and the kernel's flat). A game of analog
+sticks is played with no button down. A stick that rests inside its dead
+middle is nobody, so Auto Off still fires. A stick that rests outside it
+(a worn one) holds Auto Off as a button held down does, and moves the game
+by itself as well; the calibration (11.74) measures reach, not the middle, so
+it does not change this.
 *(2026-11-12: while the scraper runs, Auto Off does not put the device
 to sleep. It had been the other way on purpose - "a library left
 scraping unattended on battery is exactly what Auto Off is for" - and was
@@ -7192,14 +7258,17 @@ ahead are asked for again when the grid is back. The row keeps eight.
 What this document describes and the code does not do yet. Each line goes
 when its change lands.
 
+- The keyboard's focus steps from key to key; the number pad's glides in
+  **quick**, as a menu's fill does (11.5, 2026-12-11).
+
 - A page's two-line heading is laid out three ways (`DS_HEAD_BALANCED`,
   `DS_HEAD_TWO`, `DS_HEAD_SUB`).
 - The keys on every screen stand on one foot since 1.0.6, `DS_FOOT_Y`
   (720: the last row's middle, 32 from the screen's foot to the glyph's),
   where a page had 704, Cover and Video and the MP4 player 724 and the
   shelves 720. Left apart: the charging screen's larger hints at 680, and
-  Storage, which has no keys and its caption's last line at 708 (the
-  caption inset, on the grid; 702 before).
+  Storage, which has no keys and its caption's last line at 720 (28 from
+  the foot, for the list's room; 708 until 1.1.2-rc.1, 702 before).
 - The tutorial draws its bars and more marks in its own layer, at `ds_bar`'s
   and `ds_more`'s sizes. Every other bar goes through `ds_bar` or
   `ds_bar_in` (File Transfer's load and Developer Mode's hold since 1.0.6,
@@ -7438,9 +7507,14 @@ one rule for every player, on Press or on Hold: a click of POWER locks the
 handheld (11.61's one lock, as MENU+L2 on that screen) and the music goes
 on; POWER held for **hold-power** fills the pill as on Hold and turns the
 handheld off. So a player on Press sees the hold too, and learns it where a
-click no longer turns off. Music is MP4 playing a song or a book: not paused,
-not a video (it keeps the screen lit, and is watched), not the menu's own
-music (11.44). With none playing, the row is as above. Whether music plays is
+click no longer turns off. Music is MP4 playing a song, a book or a **video**:
+not paused, not the menu's own music (11.44). A video was left out at first
+(it keeps the screen lit, and is watched); *my pick, 2026-12-11:* a click of
+POWER during a video locks as it does over a song, and the video does not
+pause. The lock (11.61) keeps a video in sight, so the picture stays lit and
+the sound and the position go on; the panel shows as it locks and while the
+pair is held, as over any video. A video paused is as a song paused: a click
+turns off on Press. With none playing, the row is as above. Whether music plays is
 read as POWER goes down, and that press keeps its meaning if the music ends
 or starts while it is held (src/powerhold.h). On every screen of the
 launcher and over a Diatom game, where the launcher reads the key: over a
@@ -10178,8 +10252,11 @@ Link Cable's question sets it from a game. Its value is Off, Waiting (this one h
 and the other has not joined), Linked, or Lost (the other one went). With no
 adapter in, the row is quiet and says Needs Wi-Fi (12's one name for no
 network). The Pixel 2 and the Brick (`plat_link_wifi`, the hotspot it is
-built on); the USB cable below the Pixel 2 alone (`plat_link_cable`: the
-Brick's kernel has no USB host, so its port is never read for a link).
+built on); the USB cable below where the port can give the power
+(`plat_link_cable`: the Pixel 2, the R36S, and the Brick and the Brick Pro,
+whose kernel has the USB host and whose AXP2202's Type-C logic says which end
+gives the power; not the Smart Pro, whose Type-C logic is off, so its port is
+never read for a link).
 
 **The page**, over the paused game:
 
@@ -10201,15 +10278,16 @@ Brick's kernel has no USB host, so its port is never read for a link).
 - **Joining**: "Looking for a handheld that hosts" with the dots and "On the
   other one: Link Cable, then Host.", scanned again every 3 s; once some are
   found, "Choose the handheld to join" over them as rows, the one under the
-  cursor the **accent** fill. A opens the keyboard (11.5), "Code shown on
-  Pixel 2 0C11", whose top row is the digits (no number pad of its own: the
-  keyboard every other entry uses); START with the code joins, "Joining
-  Pixel 2 0C11" while it does, and the keyboard's cancel goes back to the
-  list.
-  Spaces are dropped; anything that is not four digits says so under the
-  tiles, and a wrong code fails as a join that did not work ("Check the
-  code and try again"): the host's network turns it down, and nothing is
-  sent.
+  cursor the **accent** fill. A opens the number pad (11.5), "Code shown on
+  Pixel 2 0C11", its four places empty and the focus on 1; START with the
+  four digits joins, "Joining Pixel 2 0C11" while it does, START with fewer
+  is refused, and MENU goes back to the list. *(2026-12-11: it was the
+  whole keyboard, whose top row is the digits; a code is typed on a
+  phone's keys.)* What is typed is read as four digits all the same
+  (`link_code_typed`, spaces and dashes dropped, anything else said under
+  the tiles), and a wrong code fails as a join that did not work ("Check
+  the code and try again"): the host's network turns it down, and nothing
+  is sent.
 - **Linked**, the page closes on both and the game goes on at once, with a
   notice (11.7): **Link Cable** over "Linked with Pixel 2 0C11". The row
   opens "Linked with ..." and "While a menu is open on one, the other one

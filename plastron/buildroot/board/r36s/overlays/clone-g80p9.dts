@@ -197,7 +197,7 @@
 	invert-absy;
 };
 
-/* No amplifier line in its stock tree, as on the genuine R36S */
+/* No amplifier line in its stock tree: its speaker on the RK817's class D (SPKO) */
 &{/rk817-sound-simple} {
 	status = "okay";
 };

@@ -44,9 +44,10 @@ null::sysinit:/bin/ln -sf /proc/self/fd/2 /dev/stderr
 # its board's /etc/default/gauge)
 ::respawn:/usr/sbin/gauge
 
-# The gadget's link: its one owner, which follows the cable's power whatever
-# else runs (package/usbrole, its board's /etc/default/usbrole). After
-# usbgadget's sysinit line, which makes the gadget and says Developer Mode.
+# The USB-C port's role and the gadget's link: their one owner, which follows
+# the cable's power and the port's Type-C state whatever else runs
+# (package/usbrole, its board's /etc/default/usbrole). After usbgadget's
+# sysinit line, which makes the gadget and says Developer Mode.
 ::respawn:/usr/sbin/usbrole
 
 # ZyperOS and Diatom first (Diatom saves the running game on SIGTERM), then

@@ -6,7 +6,8 @@
  * with nobody asking, usbdrive's off and on, a request for a plug that has
  * ended, a request that comes while a write runs (the last word wins), a
  * write that fails (never tried again on the rules' own) and one that hangs
- * (said late, never a second one beside it). Then the same on a tree of its
+ * (said late, never a second one beside it), the port a host (its own power
+ * no plug, the gadget let go). Then the same on a tree of its
  * own, the files and the child as usbrole runs them: what is written to the
  * gadget's UDC and to soft_connect, in what order, the state line, the
  * request file read once and deleted, one from before the start answered and
@@ -273,6 +274,51 @@ static void failed_and_late(void)
 	ul_job_end(&s, 0, -1, 30000);
 	CHECK(s.done == 20 && s.result == UL_RES_FAILED && !s.late, "the hung one's end, failed");
 	CHECK(next(&s, 30000).kind == UL_JOB_NONE && s.done == 21, "then the off, bound not read: answered done");
+}
+
+/* The port a host (usbrole's role, the Brick's when a sink is on its CC):
+ * the power on the cable is the port's own 5 V, no plug, and the gadget is
+ * let go until the port is a device again */
+static void host_port(void)
+{
+	ul_state s;
+	ul_step st;
+
+	ul_init(&s, 0);
+	CHECK(ul_host(&s, 1, 0) == UL_EV_NONE, "a host with no plug in hand ends nothing");
+	CHECK(ul_power(&s, 1, 10) == UL_EV_NONE && s.plug == 0, "the port's own power is no plug");
+	CHECK(next(&s, 10).kind == UL_JOB_NONE, "nothing is bound for it");
+	CHECK(ul_tick(&s, 10 + UL_PROBE_MS) == UL_EV_NONE && s.peer == UL_PEER_NONE, "and nothing is probed");
+	ul_request(&s, &(ul_req){ UL_REQ_ON, 0, 30 });
+	st = next(&s, 20);
+	CHECK(st.kind == UL_JOB_NONE && st.answered == 30 && st.answer == UL_RES_FAILED && st.dropped,
+	      "on while a host: failed, never run");
+	ul_request(&s, &(ul_req){ UL_REQ_OFF, 0, 31 });
+	st = next(&s, 30);
+	CHECK(st.answered == 31 && st.answer == UL_RES_DONE, "off while a host: done, nothing bound");
+	ul_dev(&s, 1);
+	ul_power(&s, 1, 40);
+	CHECK(next(&s, 40).kind == UL_JOB_NONE, "Developer Mode binds nothing on the port's own power");
+	ul_dev(&s, 0);
+	/* a device again with power on the cable: a plug (a charger after the adapter) */
+	CHECK(ul_host(&s, 0, 100) == UL_EV_NONE, "to device ends nothing");
+	CHECK(ul_power(&s, 1, 110) == UL_EV_PLUG && s.plug == 1, "power in on a device port is a plug again");
+	CHECK(next(&s, 110).kind == UL_JOB_BIND, "and probed");
+	ul_job_end(&s, 1, 1, 120);
+	ul_udc(&s, "configured", 300);
+	ul_request(&s, &(ul_req){ UL_REQ_ON, 1, 32 });
+	next(&s, 310);
+	CHECK(s.hold == 1 && s.bound, "a computer's plug held");
+	/* to host with a plug in hand (usbrole's rule never hosts with power
+	 * coming in; the link lets go all the same) */
+	CHECK(ul_host(&s, 1, 400) == UL_EV_OUT && s.peer == UL_PEER_NONE && s.hold == 0, "to host ends the plug in hand");
+	CHECK(next(&s, 400).kind == UL_JOB_UNBIND, "and lets the gadget go");
+	ul_job_end(&s, 1, 0, 410);
+	CHECK(ul_udc(&s, "configured", 420) == UL_EV_NONE, "no computer while a host");
+	ul_request(&s, &(ul_req){ UL_REQ_FRESH, 1, 33 });
+	st = next(&s, 430);
+	CHECK(st.kind == UL_JOB_NONE && st.answered == 33 && st.answer == UL_RES_FAILED, "fresh for that plug: failed");
+	CHECK(has(&s, "plug=1 peer=none want=off bound=0 job=none"), "the line while a host");
 }
 
 static void parse(void)
@@ -547,6 +593,33 @@ static void files(void)
 	CHECK(kmsg_has("answered after all (reconnect)"), "its end said");
 	CHECK(line_has("want=off bound=0 job=none late=0 done=11 result=done"), "then the off ran");
 
+	/* the port a host (usbrole's role): the plug in hand ends, the gadget
+	 * is let go, and the power on the cable, the port's own, is no plug */
+	put("udc/fake.udc/soft_connect", "");
+	set_state("not attached\n");
+	put("run/linkreq", "on 4 12\n");
+	ul_io_look(&io);
+	settle(&io);
+	CHECK(line_has("plug=4 peer=computer want=on bound=1"), "bound again before the port is a host");
+	ul_io_host(&io, 1);
+	settle(&io);
+	get("gadget/UDC", v, sizeof v);
+	CHECK(v[0] == '\n', "to host unbound the gadget");
+	CHECK(line_has("plug=4 peer=none want=off bound=0 job=none"), "the plug in hand ended");
+	CHECK(kmsg_has("usbrole: the port is a host: the power on it is its own"), "said");
+	fake_now += UL_PROBE_MS;
+	set_state("configured\n");
+	ul_io_look(&io);
+	CHECK(line_has("plug=4 peer=none want=off bound=0 job=none"), "the port's own power: no plug, nothing bound");
+	put("run/linkreq", "on 4 13\n");
+	ul_io_look(&io);
+	CHECK(line_has("bound=0 job=none late=0 done=13 result=failed"), "on while a host: failed, not run");
+	set_state("not attached\n");
+	ul_io_host(&io, 0);
+	CHECK(kmsg_has("usbrole: the port is a device again"), "said");
+	settle(&io);
+	CHECK(line_has("plug=5 peer=probe want=off bound=1"), "a device again, power in: a plug, probed");
+
 	/* junk in the request file */
 	put("run/linkreq", "hello\n");
 	ul_io_look(&io);
@@ -639,6 +712,7 @@ int main(void)
 	requests();
 	developer_replug();
 	failed_and_late();
+	host_port();
 	parse();
 	files();
 	takes_every_request();
@@ -647,6 +721,6 @@ int main(void)
 		return 1;
 	}
 	printf("usbrole link: the rules and the files hold (plugs, a charger, the player's answers, "
-	       "Developer Mode's replug, usbdrive's off and on, failed and hung writes)\n");
+	       "Developer Mode's replug, usbdrive's off and on, failed and hung writes, the port a host)\n");
 	return 0;
 }

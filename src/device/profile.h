@@ -343,10 +343,10 @@ bool plat_player2(void);
  * before the link does. The Pixel 2's, the Brick's and the Smart Pro's. */
 bool plat_link_wifi(void);
 /* Whether the Link Cable can also go over one USB-C cable between two of
- * these (the profile's link_cable): the Pixel 2's port can be the host for
- * the other one; the Brick's has no USB host (nor the Smart Pro's, on its
- * kernel), so its link is the Wi-Fi's alone and its port is never read for
- * one. */
+ * these (the profile's link_cable): a port that can be the host for the
+ * other one (the Pixel 2's, the R36S's, the Brick's and the Brick Pro's).
+ * The G350's port is never read for one, nor the Smart Pro's, whose
+ * Type-C logic is off. */
 bool plat_link_cable(void);
 /* The handheld's card slots (the profile's card_slots): 2 where a second
  * card holds games (src/card2.h), else 1 */

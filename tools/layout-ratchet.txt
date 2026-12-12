@@ -44,7 +44,7 @@
 2 shots.c
 3 status.h
 2 stickcal_screen.c
-22 storage_page.c
+21 storage_page.c
 1 strength.h
 1 sys_menu.h
 1 theme.h
