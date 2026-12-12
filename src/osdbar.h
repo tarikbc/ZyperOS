@@ -55,14 +55,14 @@ enum { OSDBAR_BRIGHT = 1, OSDBAR_VOLUME = 2, OSDBAR_POWER = 3,   /* plat_osd_sho
  *   > Power Button on Hold): the power mark, in accent-ink too;
  * - OSDBAR_MENU, SELECT alone held where it is the MENU Button
  *   (src/menubutton.h): MENU's key as the launcher writes it in running text
- *   (DESIGN.md 11.9), in the text while held, the look's `word`: the Pixel 2's three dots in their
+ *   (DESIGN.md 11.9), in accent-ink, the look's `word`: the Pixel 2's three dots in their
  *   ring for none, else the word its key is printed with (MENU, FN), drawn
  *   from src/hudglyphs.h's capitals, the pill as much wider as the word
  *   needs; full while SELECT is still held as MENU, a check in accent-ink
  *   at its right end from the moment it is (`done`);
  * - OSDBAR_UNLOCK, SELECT and START held to open the lock (src/mp4lock.h's
- *   Hold to Unlock): the lock screen's padlock, shut and in the text while
- *   it fills, opening in accent-ink as it is done. */
+ *   Hold to Unlock): the lock screen's padlock in accent-ink, shut while
+ *   it fills, opening as it is done. */
 #define OSDBAR_HOLD_STEPS  20
 #define OSDBAR_POWER_STEPS OSDBAR_HOLD_STEPS
 
@@ -158,8 +158,7 @@ typedef struct {
 	/* A hold done, 0..1, the host's ease of DS_MS_QUICK from that moment
 	 * (the pill's own way in): OSDBAR_MENU's check in accent-ink coming
 	 * at its right end, the pill growing both ways to hold it;
-	 * OSDBAR_UNLOCK's padlock opening, its shackle up and out, and turning
-	 * from the text it is in while held to accent-ink */
+	 * OSDBAR_UNLOCK's padlock opening, its shackle up and out */
 	float done;
 } osdbar_look;
 
