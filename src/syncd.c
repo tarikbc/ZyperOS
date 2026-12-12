@@ -935,13 +935,58 @@ unsigned syncd_groups(void) { return g.mask; }
 const char *syncd_self_name(void) { return g.name; }
 const char *syncd_self_id(void) { return g.my_id; }
 
+/* The card's saves for the games of each system copied into the system's
+ * folder of Saves/ where there is none there yet, as Sync starts syncing
+ * saves: Syncthing shares them from the first sync. The ones in Saves/ stay
+ * as they were; nothing of the player's is moved. A game's save is copied
+ * again at its start only if this missed it (syncd_save_dir). */
+static void copy_flat_saves(void)
+{
+	static const char *const EXT[] = { ".srm", ".rtc" };
+	char roms[700], dir[1400], from[1400], to[1400];
+	int i, k;
+
+	if (!(g.mask & (1u << SG_SAVES))) return;
+	for (i = 0; i < g.nsys; i++) {
+		DIR *d;
+		struct dirent *e;
+		int made = 0;
+
+		snprintf(roms, sizeof roms, "%s/Roms/%s", P_CARD, g.systems[i]);
+		if (!(d = opendir(roms))) continue;
+		snprintf(dir, sizeof dir, "%s/Saves/%s", P_CARD, g.systems[i]);
+		while ((e = readdir(d))) {
+			char stem[512];
+			const char *dot = strrchr(e->d_name, '.');
+			struct stat st;
+
+			if (e->d_name[0] == '.') continue;
+			snprintf(stem, sizeof stem, "%.*s", (int)(dot && dot != e->d_name ? dot - e->d_name
+			                                                                 : (long)strlen(e->d_name)), e->d_name);
+			for (k = 0; k < 2; k++) {
+				snprintf(from, sizeof from, "%s/Saves/%s%s", P_CARD, stem, EXT[k]);
+				snprintf(to, sizeof to, "%s/%s%s", dir, stem, EXT[k]);
+				if (stat(from, &st) || !S_ISREG(st.st_mode) || !stat(to, &st)) continue;
+				if (!made++) syncfile_mkdirs(dir);
+				if (!syncfile_copy(from, to)) fprintf(stderr, "sync: could not copy %s into %s\n", from, dir);
+			}
+		}
+		closedir(d);
+		if (made) fprintf(stderr, "sync: %s's saves copied into its folder\n", g.systems[i]);
+	}
+	g.folders_dirty = true;
+}
+
 void syncd_set_on(bool on)
 {
 	g.on = on;
 	db_set_int(db_dev(), "sync.on", on ? 1 : 0);
 	if (!on && alive()) syncd_quit();
 	g.started_once = false;
-	if (on) g.folders_dirty = g.devices_dirty = g.lists_dirty = g.settings_dirty = true;
+	if (on) {
+		g.folders_dirty = g.devices_dirty = g.lists_dirty = g.settings_dirty = true;
+		copy_flat_saves();
+	}
 	g.next_poll = 0;
 }
 
@@ -950,6 +995,7 @@ void syncd_set_group(sync_group grp, bool on)
 	syncgroups_set(db_dev(), grp, on);
 	g.mask = syncgroups_mask(db_dev());
 	g.folders_dirty = true;
+	if (grp == SG_SAVES && on && g.on) copy_flat_saves();
 	if (grp == SG_LISTS) g.lists_dirty = true;
 	else if (grp != SG_SAVES && grp != SG_STATES) g.settings_dirty = true;
 	g.next_poll = 0;

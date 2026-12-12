@@ -2,6 +2,8 @@
 /* Sync's engine around a game (src/syncd.h), on this computer, with
  * tools/sync-fake.py standing in for Syncthing and scratch databases:
  *
+ *   - Sync on: the card's saves in Saves/ copied into their system's folder,
+ *     the ones in Saves/ left as they were;
  *   - Sync on and a network: the engine started, answering, running;
  *   - a game starts: its process stopped (SIGSTOP), no CPU at all while it
  *     is (Linux: its utime and stime unchanged over the stop), and still
@@ -179,7 +181,32 @@ int main(int argc, char **argv)
 	pass(&f, 200);
 	CHECK(!syncd_engine_pid(), "Sync off: no process");
 
+	/* A save the card had, flat in Saves/, for a game of the system */
+	{
+		char p[700];
+		FILE *o;
+
+		snprintf(p, sizeof p, "%s/Roms", card);
+		mkdir(p, 0755);
+		snprintf(p, sizeof p, "%s/Roms/Game Boy Advance", card);
+		mkdir(p, 0755);
+		snprintf(p, sizeof p, "%s/Roms/Game Boy Advance/Moss Knight.gba", card);
+		if ((o = fopen(p, "w"))) fclose(o);
+		snprintf(p, sizeof p, "%s/Saves", card);
+		mkdir(p, 0755);
+		snprintf(p, sizeof p, "%s/Saves/Moss Knight.srm", card);
+		if ((o = fopen(p, "w"))) { fputs("the save", o); fclose(o); }
+	}
 	syncd_set_on(true);
+	{
+		char p[700];
+		struct stat st;
+
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Advance/Moss Knight.srm", card);
+		CHECK(!stat(p, &st) && st.st_size == 8, "Sync on: the save copied into its system's folder");
+		snprintf(p, sizeof p, "%s/Saves/Moss Knight.srm", card);
+		CHECK(!stat(p, &st) && st.st_size == 8, "and the one in Saves/ left as it was");
+	}
 	for (i = 0; i < 100 && !syncd_ready(); i++) pass(&f, 50);
 	pid = syncd_engine_pid();
 	CHECK(syncd_ready() && pid > 0 && state_of(pid) != 'T', "on with a network: started and answering (pid %ld)", pid);

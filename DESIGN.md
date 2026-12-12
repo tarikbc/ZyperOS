@@ -11476,10 +11476,10 @@ cut short (the Wi-Fi lost, the other one gone) in **warning** with no ring,
 until it finishes. Never in a game.
 
 **The folders other devices see** (my pick: A Folder per System). A
-system's saves in `Saves/<its Roms folder>` ("Game Boy Advance"), made the
-first time Sync has one of its saves: the save the card had in `Saves/` is
-copied in and stays where it was, nothing of the player's is moved; Diatom
-writes that game's save there from then on (RUN's `saves=`). The folders a
+system's saves in `Saves/<its Roms folder>` ("Game Boy Advance"): as Sync
+starts syncing saves, each game's save the card has in `Saves/` is copied
+into its system's folder and stays where it was, nothing of the player's is
+moved; Diatom writes that game's save there from then on (RUN's `saves=`). The folders a
 core keeps of its own in `Saves/` as they are (PSP's SAVEDATA is in
 `Saves/PSP`). One folder of states, "ZyperOS States" (the card's
 `.zyperos`, a folder a system, without the library or the undo slot), with

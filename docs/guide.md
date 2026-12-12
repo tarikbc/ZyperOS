@@ -2186,9 +2186,9 @@ system's saves (**Game Boy Advance**, on the card `Saves/Game Boy
 Advance`), the cores' own save folders as they are (a PSP's
 `Saves/PSP/SAVEDATA`), and **ZyperOS States** (the card's
 `.userdata/shared/.zyperos`) with **ZyperOS Cores.txt** beside them: a
-state loads only in the core that made it. The first time Sync has a save
-of a system, it copies that save from `Saves/` into the system's folder;
-the one in `Saves/` stays as it was.
+state loads only in the core that made it. When you turn Sync on, it copies
+each game's save from `Saves/` into its system's folder, and the game uses
+that one from then on; the one in `Saves/` stays as it was.
 
 **Delete Game** with Sync on deletes only the game, its cover and its video:
 its saves and states stay, here and on your other devices.
