@@ -11495,8 +11495,8 @@ Smart Pro's 0011; the Brick Pro runs the Brick's).
   readahead pays off on a disk's seek, and zram has none, only one
   decompression a page.
 - **Priority 100**, as zram-generator gives its zram: above any swap a port
-  may add on the card (the kernel gives one without a priority -2 and
-  down), so zram is used first.
+  may add on the card (one with no priority of its own gets a negative one
+  from the kernel), so zram is used first.
 
 **No frames lost.** While memory is not full, zram costs nothing: it holds
 no page until the kernel has to reclaim one, and takes its 0.1% of its size

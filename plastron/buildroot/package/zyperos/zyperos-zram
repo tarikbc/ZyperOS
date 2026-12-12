@@ -47,9 +47,9 @@
 #                 initial faults"; readahead pays off on a disk's seek,
 #                 and zram has none, only one decompression per page.
 #   PRIORITY      swapon's priority: above a swap file a port may add on
-#                 the card (none of the kernel's own, -2 and down), so zram
-#                 is used first. 100, as systemd's zram-generator gives
-#                 its zram.
+#                 the card (one with no priority of its own gets a negative
+#                 one from the kernel), so zram is used first. 100, as
+#                 systemd's zram-generator gives its zram.
 #
 # ZyperOS's tools/zram-check.sh runs it on stand-in files, in the places
 # ZRAM_SYS, ZRAM_DEV, ZRAM_PROC, ZRAM_DEFAULTS, ZRAM_BUSYBOX and KMSG give.
