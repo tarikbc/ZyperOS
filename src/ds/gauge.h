@@ -57,4 +57,11 @@ typedef struct {
 
 void ds_gauge_draw(SDL_Renderer *r, const ds_gauge *g);
 
+/* A ring that fills, from the top and clockwise, `stroke` wide about
+ * radius `rad` round (cx, cy), `fill` of a turn (0 to 1), its ends round:
+ * the gauge's wait (above), and a hold under way round its button's glyph
+ * (Developer Tools' B, which ends its button test) */
+void ds_ring_fill(SDL_Renderer *r, float cx, float cy, float rad, float stroke, float fill,
+                  SDL_Color c);
+
 #endif

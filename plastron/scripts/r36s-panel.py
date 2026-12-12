@@ -3,7 +3,7 @@
 """An R36S panel's overlay, from the device tree its own firmware boots.
 
     python3 plastron/scripts/r36s-panel.py STOCK.dtb [OUT.dtbo]
-    python3 plastron/scripts/r36s-panel.py --clone STOCK.dtb OUT.dtbo [NAME]
+    python3 plastron/scripts/r36s-panel.py --clone STOCK.dtb OUT.dtbo [NAME] [--sticks TREE]
 
 R36S units ship with several panels (ZyperOS's docs/devices/r36s.md,
 "Panels"), and the one ZyperOS's device tree drives is only the first. The
@@ -21,8 +21,11 @@ With --clone, a clone board's whole overlay for ZyperOS's clone tree
 above, with its reset and power, the sticks' enable line, the speaker's
 amplifier and the battery, from the board's stock tree (a .dtb), as
 board/r36s/overlays/clone-*.dtbo are made (their README). NAME names a board
-the overlay serves with others. A tree that differs from the clone tree's
-lines is refused, with what differs.
+the overlay serves with others, or one whose tree names another (a vendor's
+reference board). A vendor's own stock tree names no channels or
+orientation for the sticks: TREE, another tree for the same board, gives
+them. A tree that differs from the clone tree's lines is refused, with what
+differs.
 
 Needs dtc (Device Tree Compiler: `brew install dtc`, `apt install
 device-tree-compiler`). Written from the formats alone: the Rockchip BSP's
@@ -239,21 +242,36 @@ def dtc_overlay(dts, dst):
 # (rk3326-gameconsole-eeclone.dts). What the clone tree takes as given is
 # checked against the stock tree here, and a board that differs is refused
 # rather than written wrong.
+#
+# Two kinds of stock tree. dArkOSen-R36S's, for ArkOS's kernel, name the
+# joypad as odroidgo3-joypad: its buttons one by one, its sticks' lines,
+# channels and orientation. The vendors' own (the K36's play_joystick, the
+# R36 Ultra's micro,gamepad) name the sticks' lines (rocker0 the enable,
+# rocker1 A, rocker B, as ROCKNIX's EE clone reads them) and the buttons'
+# lines as one list, but not the sticks' channels or which way each turns:
+# their driver holds those. So a vendor tree needs a second tree for the
+# same board that names them (--sticks TREE), whose sticks' lines must be the
+# stock tree's.
 
 # The clone tree's: each GPIO line it holds for every board, as (bank, pin,
-# active low) as the board's stock tree names it, and the buttons' pins
+# active low) as the board's stock tree names it, and the buttons' pins.
+# The jack by its pin alone: dArkOSen's trees write it active low, the
+# vendors' active high, and the clone tree reads it active high (its dts
+# says why).
 CLONE_TREE = {
     'dc_det': (3, 5, 0),       # the DC port (dc-charger)
     'vcc_host': (3, 4, 0),     # the OTG port's 5 V
     'sdio_cd': (0, 2, 1),      # the second slot's card detect
-    'hp_det': (2, 22, 1),      # the headphone jack (the clone tree reads it
-                               # active high: its dts says why)
+    'hp_det': (2, 22),         # the headphone jack
 }
 CLONE_BUTTONS = {(2, 13), (2, 14), (3, 10), (3, 11), (3, 12), (3, 13), (3, 14), (3, 16),
                  (3, 17), (3, 18), (3, 19), (3, 20), (3, 21), (3, 22), (3, 23), (3, 24), (3, 25)}
 # The RK817's rails a panel's power can be on, by the clone tree's labels
 PMIC_RAILS = {'LDO_REG8': 'vcc3v0_dvp'}
 GPIO_BANKS = {'ff040000': 0, 'ff250000': 1, 'ff260000': 2, 'ff270000': 3}
+# The joypads, as above
+NAMED_PADS = ('odroidgo3-joypad', 'rocknix-singleadc-joypad')
+VENDOR_PADS = ('play_joystick', 'micro,gamepad')
 
 
 class Node:
@@ -327,18 +345,36 @@ class Stock:
     def find(self, test):
         return [n for n in self.root.walk() if test(n)]
 
-    def gpio(self, node, prop):
-        """A GPIO property's line as (bank, pin, active low), or None. A
-        phandle that names no GPIO bank (some stock trees carry numbers
-        copied from another tree) is no line."""
-        v = node.u32s(prop)
-        if not v or len(v) != 3:
-            return None
-        bank = self.by_phandle.get(v[0])
+    def line(self, cells):
+        """Three cells as (bank, pin, active low), or None. A phandle that
+        names no GPIO bank (some stock trees carry numbers copied from
+        another tree) is no line."""
+        bank = self.by_phandle.get(cells[0])
         if bank is None or 'gpio-controller' not in bank.props or '@' not in bank.name:
             return None
         b = GPIO_BANKS.get(bank.name.split('@')[1])
-        return None if b is None else (b, v[1], v[2] & 1)
+        return None if b is None else (b, cells[1], cells[2] & 1)
+
+    def gpio(self, node, prop):
+        """A GPIO property's line, or None"""
+        v = node.u32s(prop)
+        return self.line(v) if v and len(v) == 3 else None
+
+    def gpios(self, node, prop):
+        """A property of several GPIO lines, three cells each"""
+        v = node.u32s(prop) or []
+        return [self.line(v[i:i + 3]) for i in range(0, len(v) - 2, 3)]
+
+    def held(self, but=None):
+        """Every line an enabled node's GPIO property names, but `but`'s"""
+        out = set()
+        for n in self.root.walk():
+            if n is but or not n.on():
+                continue
+            for k in n.props:
+                if (k.endswith(('-gpio', '-gpios')) or k in ('gpio', 'gpios')) and len(n.props[k]) % 12 == 0:
+                    out |= {g[:2] for g in self.gpios(n, k) if g}
+        return out
 
 
 def pin_name(line):
@@ -354,9 +390,22 @@ def pins_cells(line, pull='pcfg_pull_none'):
     return '<%d %d 0 &%s>;\t/* %s, a GPIO */' % (line[0], line[1], pull, pin_name(line))
 
 
+def where(path, levels):
+    """A file by its last folders and its name, as its comment names it"""
+    parts = os.path.abspath(path).split(os.sep)
+    return os.path.join(*parts[-levels - 1:])
+
+
 def clone_main(args):
+    sticks_src = None
+    if '--sticks' in args:
+        i = args.index('--sticks')
+        if i + 1 >= len(args):
+            sys.exit('usage: r36s-panel.py --clone STOCK.dtb OUT.dtbo [NAME] [--sticks TREE]')
+        sticks_src = args[i + 1]
+        args = args[:i] + args[i + 2:]
     if len(args) not in (2, 3):
-        sys.exit('usage: r36s-panel.py --clone STOCK.dtb OUT.dtbo [NAME]')
+        sys.exit('usage: r36s-panel.py --clone STOCK.dtb OUT.dtbo [NAME] [--sticks TREE]')
     src, dst = args[:2]
     st = Stock(src)
     # The board's name: its stock tree's model, or NAME for an overlay that
@@ -392,47 +441,100 @@ def clone_main(args):
     elif enable is None:
         refuse('the panel has neither a power supply nor an enable line')
 
-    # The joypad: its sticks' lines and channels, and its buttons on the
-    # clone tree's pins
-    pad = next(iter(st.find(lambda n: n.text('compatible') in ('odroidgo3-joypad', 'rocknix-singleadc-joypad'))), None)
+    # The joypad: its sticks' lines, channels and orientation, and its
+    # buttons on the clone tree's pins
+    pad = next(iter(st.find(lambda n: n.text('compatible') in NAMED_PADS + VENDOR_PADS)), None)
     if pad is None:
-        refuse('no odroidgo3-joypad')
-    amux = {k: st.gpio(pad, k) for k in ('amux-en-gpios', 'amux-a-gpios', 'amux-b-gpios')}
-    if None in amux.values():
-        refuse('the sticks\' lines are not all GPIOs')
-    mapping = pad.u32s('amux-channel-mapping') or [0, 1, 2, 3]
-    inverts = [k for k in ('invert-absx', 'invert-absy', 'invert-absrx', 'invert-absry') if k in pad.props]
-    buttons = {st.gpio(k, 'gpios')[:2] for k in pad.kids if st.gpio(k, 'gpios')}
-    if buttons != CLONE_BUTTONS:
-        refuse('its buttons are on other pins than the clone tree\'s (%s)' %
-               ', '.join(pin_name(b + (0,)) for b in sorted(buttons ^ CLONE_BUTTONS)))
+        refuse('no joypad the clone tree knows (%s)' % ', '.join(NAMED_PADS + VENDOR_PADS))
+    vendor = pad.text('compatible') in VENDOR_PADS
+    extra = set()
+    named = pad
+    if vendor:
+        amux = {'amux-en-gpios': st.gpio(pad, 'rocker0-gpios'), 'amux-a-gpios': st.gpio(pad, 'rocker1-gpios'),
+                'amux-b-gpios': st.gpio(pad, 'rocker-gpios')}
+        if None in amux.values():
+            refuse('the sticks\' lines are not all GPIOs')
+        keys = st.gpios(pad, 'key-gpios')
+        if not keys or None in keys:
+            refuse('its key lines are not all GPIOs')
+        keys = {k[:2] for k in keys}
+        # A button the clone tree reads where this board has no key is only
+        # a line nothing drives; one this board uses for something else is
+        # refused
+        taken = (CLONE_BUTTONS - keys) & st.held(but=pad)
+        if taken:
+            refuse('the clone tree reads a button on %s, which its stock tree uses for something else' %
+                   ', '.join(pin_name(b + (0,)) for b in sorted(taken)))
+        extra = keys - CLONE_BUTTONS
+        if sticks_src is None:
+            refuse('its stock tree names no channels or orientation for the sticks (its %s driver holds '
+                   'them): give --sticks TREE, a tree for the same board that names them' % pad.text('compatible'))
+        sk = Stock(sticks_src)
+        named = next(iter(sk.find(lambda n: n.text('compatible') in NAMED_PADS)), None)
+        if named is None:
+            refuse('%s names no odroidgo3-joypad' % sticks_src)
+        theirs = {k: sk.gpio(named, k) for k in amux}
+        if theirs != amux:
+            refuse('%s has the sticks on other lines (%s)' % (sticks_src, ', '.join(
+                '%s %s' % (k, pin_name(v) if v else 'none') for k, v in sorted(theirs.items()))))
+    else:
+        if sticks_src is not None:
+            refuse('its stock tree names the sticks itself: no --sticks')
+        amux = {k: st.gpio(pad, k) for k in ('amux-en-gpios', 'amux-a-gpios', 'amux-b-gpios')}
+        if None in amux.values():
+            refuse('the sticks\' lines are not all GPIOs')
+        buttons = {st.gpio(k, 'gpios')[:2] for k in pad.kids if st.gpio(k, 'gpios')}
+        if buttons != CLONE_BUTTONS:
+            refuse('its buttons are on other pins than the clone tree\'s (%s)' %
+                   ', '.join(pin_name(b + (0,)) for b in sorted(buttons ^ CLONE_BUTTONS)))
+    mapping = named.u32s('amux-channel-mapping') or [0, 1, 2, 3]
+    inverts = [k for k in ('invert-absx', 'invert-absy', 'invert-absrx', 'invert-absry') if k in named.props]
 
     # The volume keys on the ADC, as the clone tree has them
     if not st.find(lambda n: n.on() and n.text('compatible') in ('rockchip,key', 'adc-keys')):
         refuse('its volume keys are not on the ADC')
 
-    # The lines the clone tree holds for every board, as this tree has them
+    # The lines the clone tree holds for every board, as this tree has them.
+    # The OTG port's 5 V: a vcc_host switch (dArkOSen's trees), the vendors'
+    # vbus-host-regulator, or their joypad's otg-gpio (the K36's driver
+    # switches it)
     charger = next(iter(st.find(lambda n: n.text('compatible') == 'rk817,charger')), None)
-    host = next(iter(st.find(lambda n: n.name == 'vcc_host' or n.text('regulator-name') == 'vcc_host')), None)
+    host = next(iter(st.find(lambda n: n.name in ('vcc_host', 'vbus-host-regulator')
+                             or n.text('regulator-name') == 'vcc_host')), None)
     sdio = next(iter(st.find(lambda n: n.name.endswith('@ff380000') and n.on())), None)
     sound = next(iter(st.find(lambda n: n.name == 'rk817-sound')), None)
+    jack = sound and (st.gpio(sound, 'simple-audio-card,hp-det-gpio') or st.gpio(sound, 'hp-det-gpio'))
     have = {
         'dc_det': charger and st.gpio(charger, 'dc_det_gpio'),
-        'vcc_host': host and st.gpio(host, 'gpio'),
+        'vcc_host': (host and st.gpio(host, 'gpio')) or (vendor and st.gpio(pad, 'otg-gpio')),
         'sdio_cd': sdio and st.gpio(sdio, 'cd-gpios'),
-        'hp_det': sound and st.gpio(sound, 'simple-audio-card,hp-det-gpio'),
+        'hp_det': jack and jack[:2],
     }
+    # A board with no second slot: its sdio on and no card detect, a chip
+    # soldered on there (the R36 Ultra's RK915 Wi-Fi), whose lines the clone
+    # tree's slot must not read
+    no_slot = sdio is not None and have['sdio_cd'] is None
     for k, want in CLONE_TREE.items():
+        if k == 'sdio_cd' and no_slot:
+            continue
         if have[k] != want:
             refuse('its %s is %s, the clone tree\'s %s' % (
-                k, pin_name(have[k]) if have[k] else 'none', pin_name(want)))
-    if any(n.on() and n.name.endswith('@ff390000') for n in st.root.walk()):
-        refuse('its eMMC is on: the clone tree boots from the SD card')
+                k, pin_name(have[k] + (0,) * (3 - len(have[k]))) if have[k] else 'none',
+                pin_name(want + (0,) * (3 - len(want)))))
+    emmc = any(n.on() and n.name.endswith('@ff390000') for n in st.root.walk())
 
-    # The speaker's amplifier: the codec's spk-ctl-gpios (the BSP codec's
-    # external amplifier), or none
+    # The speaker, as the stock kernel's codec plays it (the Rockchip BSP's
+    # rk817_codec.c): with use-ext-amplifier its speaker path is the
+    # headphone output, the speaker on an amplifier fed from it; without, the
+    # speaker path is the RK817's own class D (SPKO). Either way the codec
+    # raises its amplifier line (spk-ctl-gpios) with the speaker path; the
+    # vendors' multicodecs card names it spk-con-gpio, rocknix_dtbo.py reads
+    # that one first
     codec = next(iter(st.find(lambda n: n.text('compatible') == 'rockchip,rk817-codec')), None)
-    amp = codec and st.gpio(codec, 'spk-ctl-gpios')
+    amp = (sound and st.gpio(sound, 'spk-con-gpio')) or (codec and st.gpio(codec, 'spk-ctl-gpios'))
+    from_hp = codec is not None and 'use-ext-amplifier' in codec.props
+    if from_hp and not amp:
+        refuse('its codec names an external amplifier but no line for it')
 
     # The battery: the BSP battery's capacity and curve (21 voltages from
     # empty to full, in mV), resistance (mOhm), and its charger's current,
@@ -452,11 +554,19 @@ def clone_main(args):
     dts = ['/dts-v1/;', '/plugin/;', '',
            '/*',
            ' * The R36S clone board %s, on ZyperOS\'s clone tree' % model,
-           ' * (rk3326-gameconsole-r36s-clone-zyperos.dts), from the stock tree of',
-           ' * %s (%s)' % (st.root.text('model'), os.path.join(
-               os.path.basename(os.path.dirname(os.path.abspath(src))), os.path.basename(src))),
-           ' * by plastron/scripts/r36s-panel.py --clone',
-           ' */']
+           ' * (rk3326-gameconsole-r36s-clone-zyperos.dts), from the stock tree of']
+    if vendor:
+        # Its model names the vendor's reference board, not this one: the
+        # board by its folders
+        dts += [' * %s (%s)' % (model, where(src, 2))]
+        dts += [' * and its sticks\' channels and orientation from %s (%s)' % (
+            Stock(sticks_src).root.text('model'), where(sticks_src, 1))]
+    else:
+        dts += [' * %s (%s)' % (st.root.text('model'), where(src, 1))]
+    dts += [' * by plastron/scripts/r36s-panel.py --clone']
+    if emmc:
+        dts += [' * Its eMMC, on in its stock tree, stays off: the clone tree runs from the card']
+    dts += [' */']
     if no_enable:
         dts.append('/* %s: no enable wait (NO_ENABLE_WAIT in r36s-panel.py says why) */' % no_enable)
     dts += ['', '&{/} {', '\tmodel = "R36S clone: %s";' % model, '};', '']
@@ -476,27 +586,37 @@ def clone_main(args):
     else:
         dts += ['/* No power switch: %s */' % ('the RK817\'s %s' % rail if rail else 'the panel\'s enable line'),
                 '&vcc18_lcd0 {', '\tstatus = "disabled";', '};', '']
-    dts += ['/* Its sticks\' multiplexer */',
-            '&joypad {',
+    dts += ['/* Its sticks\' multiplexer */']
+    if extra:
+        dts += ['/* Key lines in its stock tree that the clone tree reads no button on: %s */' %
+                ', '.join(pin_name(b + (0,)) for b in sorted(extra))]
+    dts += ['&joypad {',
             '\tamux-en-gpios = ' + gpio_cells(amux['amux-en-gpios']),
             '\tamux-a-gpios = ' + gpio_cells(amux['amux-a-gpios']),
             '\tamux-b-gpios = ' + gpio_cells(amux['amux-b-gpios']),
             '\tamux-channel-mapping = <%s>;' % ' '.join(map(str, mapping))]
     dts += ['\t%s;' % k for k in inverts]
     dts += ['};', '']
-    # The sound card with the amplifier when the stock tree's codec has
-    # one's line (spk-ctl-gpios), as rocknix_dtbo.py chooses; without one,
-    # the card whose speaker is the RK817's own class D (SPKO), which the
-    # stock kernel's codec plays the speaker on when its tree names no
-    # external amplifier (the Rockchip BSP's rk817_codec.c, use-ext-amplifier)
-    if amp:
+    # The sound card for where the stock kernel plays the speaker (above):
+    # the EE clone's card with the amplifier, fed from the headphone output;
+    # the clone tree's with the class D behind the amplifier line; or the
+    # EE clone's without one, the class D alone
+    if amp and from_hp:
         dts += ['/* Its speaker on an amplifier of its own, from the headphone output */',
                 '&spk_amp {', '\tstatus = "okay";', '\tenable-gpios = ' + gpio_cells(amp), '};', '',
                 '&spk_amp_enable_h {', '\trockchip,pins = ' + pins_cells(amp), '};', '',
                 '&{/rk817-sound-amplified} {', '\tstatus = "okay";', '};', '']
+    elif amp:
+        dts += ['/* Its speaker on the RK817\'s class D (SPKO), its amplifier line up with it */',
+                '&spk_amp {', '\tstatus = "okay";', '\tenable-gpios = ' + gpio_cells(amp), '};', '',
+                '&spk_amp_enable_h {', '\trockchip,pins = ' + pins_cells(amp), '};', '',
+                '&{/rk817-sound-classd-amp} {', '\tstatus = "okay";', '};', '']
     else:
         dts += ['/* No amplifier line in its stock tree: its speaker on the RK817\'s class D (SPKO) */',
                 '&{/rk817-sound-simple} {', '\tstatus = "okay";', '};', '']
+    if no_slot:
+        dts += ['/* No second card slot: its sdio is a chip soldered on, with no card detect */',
+                '&sdio {', '\tstatus = "disabled";', '};', '']
     pairs = ', '.join('<%d %d>' % (mv * 1000, 100 - 5 * k) for k, mv in enumerate(reversed(ocv)))
     dts += ['/* Its battery and charging */',
             '&battery {',
@@ -511,7 +631,8 @@ def clone_main(args):
     print('r36s-panel: %s: %s: reset %s, power %s, sticks %s, %s, %d init commands, %dx%d' % (
         dst, model, pin_name(reset),
         pin_name(switch) if switch else rail or 'enable ' + pin_name(enable),
-        pin_name(amux['amux-en-gpios']), 'amplifier ' + pin_name(amp) if amp else 'no amplifier',
+        pin_name(amux['amux-en-gpios']),
+        ('amplifier ' if from_hp else 'class D, amplifier line ') + pin_name(amp) if amp else 'class D',
         n_init, t['h'][0], t['v'][0]))
 
 

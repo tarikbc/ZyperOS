@@ -25,6 +25,7 @@
 #include "menukeys_screen.h"
 #include "db.h"
 #include "devmode_screen.h"
+#include "devtools_screen.h"
 #include "diskpopup.h"
 #include "dl_screen.h"
 #include "ds/page.h"
@@ -329,6 +330,7 @@ int shot_sgdb = -1;
  * Scraper itself is --scraper-page (scraper_page_shot). */
 int shot_scraper = -1;
 int shot_about = -1;
+const char *shot_devtools;
 /* --about-scroll F: the story page scrolled F (0 to 1) of the way down, as
  * Up and Down would leave it. Left alone it is the top, where it opens. */
 float shot_about_scroll = -1;
@@ -1981,6 +1983,11 @@ static void shot_compose_once(app *a)
 			                 &p, np, nn, icon);
 		}
 		if (icon) SDL_DestroyTexture(icon);
+		return;
+	}
+	if (shot_devtools) {
+		ui_scrim(a->r, 0);
+		if (!devtools_shot(a, shot_devtools)) fprintf(stderr, "--devtools: no such page: %s\n", shot_devtools);
 		return;
 	}
 	if (shot_about >= 0) {

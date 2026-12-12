@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_SYNC_SCREEN_H
 #define ZYPEROS_SYNC_SCREEN_H
 
-/* Sync's screens (DESIGN.md 11.80; src/syncd.h is the engine): MENU >
+/* Sync's screens (DESIGN.md 11.81; src/syncd.h is the engine): MENU >
  * Connections > Sync, its page (Sync On or Off, Status, Devices, What Syncs,
  * Pair From Away), the Devices page (each device, Add a Handheld, Add a
  * Phone or Computer), What Syncs' switches, the pairing pages (the Link

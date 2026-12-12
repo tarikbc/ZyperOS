@@ -302,6 +302,9 @@ int menu_pad(void);
 /* The widest content a panel can have (11.3): the screen less the margin
  * and the padding on both sides */
 int menu_most_w(void);
+/* ...and on a wide screen for a page that asks for it (g_menu_wide,
+ * src/menu_panel.h): the canvas less the margin and the padding */
+int menu_wide_w(void);
 /* The air between the panel and the screen edge, on every side. */
 #define MENU_MARGIN 24
 /* ...but the top, where the status corner stands (DESIGN.md 11.12) on every

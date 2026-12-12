@@ -346,7 +346,7 @@ static void rows_there(const char *what, const shelf *s, const char *file, bool 
 
 static gd_plan g_plan;
 static gd_other g_others[256];
-/* Sync on (DESIGN.md 11.80): the saves and states stay */
+/* Sync on (DESIGN.md 11.81): the saves and states stay */
 static bool g_keep_saves;
 
 /* The game deleted as the details page deletes it: the plan, the run, the

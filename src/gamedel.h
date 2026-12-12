@@ -47,7 +47,7 @@ typedef struct {
 	/* Cheats/, a folder per console (src/cheats.h); NULL leaves a game's
 	 * cheat files where they are */
 	const char *cheats;
-	/* Sync on (DESIGN.md 11.80, my pick: Only the Game): its saves and
+	/* Sync on (DESIGN.md 11.81, my pick: Only the Game): its saves and
 	 * states stay, here and on the other devices, for when it comes back */
 	bool keep_saves;
 } gd_card;

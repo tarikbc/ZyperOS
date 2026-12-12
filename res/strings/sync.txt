@@ -1,4 +1,4 @@
-# Sync (src/syncd.c, src/sync_screen.c; DESIGN.md 11.80): saves, states and the chosen
+# Sync (src/syncd.c, src/sync_screen.c; DESIGN.md 11.81): saves, states and the chosen
 # settings kept the same on a player's handhelds, phone and computer, on Syncthing. MENU >
 # Connections > Sync, its page (Status, Devices, What Syncs), pairing two handhelds by a code
 # both show, adding a phone or a computer that runs Syncthing, the question when two saves of
