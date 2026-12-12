@@ -123,7 +123,9 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_TYPE_GAME_TITLE 37
 #define DS_TYPE_CARD 71
 #define DS_TYPE_CLOCK 120
-#define DS_TYPE_CELL 18
+#define DS_TYPE_CELL 22
+#define DS_TYPE_TOPBAR 30
+#define DS_TYPE_TOPBAR_CLOCK 35
 #define DS_FONT_REGULAR "menu.ttf"
 #define DS_FONT_SEMIBOLD "title.ttf"
 #define DS_FONT_CJK "zh-menu.otf"

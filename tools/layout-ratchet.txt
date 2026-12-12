@@ -43,7 +43,7 @@
 7 scraper_screen.c
 13 shelf_draw.c
 2 shots.c
-3 status.h
+4 status.h
 2 stickcal_screen.c
 21 storage_page.c
 1 strength.h
