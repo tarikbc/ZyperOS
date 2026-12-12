@@ -70,7 +70,7 @@
       "name": "TrimUI Smart Pro S",
       "boot_label": "SMARTSBOOT",
       "released": false,
-      "closed": false,
+      "closed": true,
       "update_skip": 131072,
       "boards": false,
       "carried_by": ""

@@ -1,0 +1,9 @@
+prefix=/usr
+libdir=${prefix}/lib
+includedir=${prefix}/include
+
+Name: glesv2
+Description: ARM's OpenGL ES 2 and 3 for the Mali-G57 (libmali)
+Version: 3.2
+Libs: -L${libdir} -lGLESv2
+Cflags: -I${includedir}

@@ -1,0 +1,9 @@
+prefix=/usr
+libdir=${prefix}/lib
+includedir=${prefix}/include
+
+Name: egl
+Description: ARM's EGL for the Mali-G57 (libmali)
+Version: 1.5
+Libs: -L${libdir} -lEGL
+Cflags: -I${includedir}

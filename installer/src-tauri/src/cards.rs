@@ -166,7 +166,8 @@ pub static DEVICES: [Spec; 7] = [
     },
     // The TrimUI Smart Pro S (TrimUI's TG5050, Allwinner A523): an image of
     // its own (plastron's board/smartpros) on the Brick's card layout, so the
-    // Brick's update
+    // Brick's update, and closed files of its own: ARM's Mali-G57 library
+    // (plastron's package/mali-g57, its list in the image)
     Spec {
         id: "smartpros",
         name: "TrimUI Smart Pro S",
@@ -174,7 +175,7 @@ pub static DEVICES: [Spec; 7] = [
         boot_label: "SMARTSBOOT",
         image_var: "ZYPEROS_SMARTPROS_IMAGE",
         boot_loader_at: 128 * 1024,
-        closed: false,
+        closed: true,
         boards: &[],
         ports: false,
         carried_by: "",
@@ -1535,7 +1536,7 @@ mod tests {
                 ("r36s", "R36S", "the R36S", "R36SBOOT", "ZYPEROS_R36S_IMAGE", 32, false, true),
                 ("brickpro", "TrimUI Brick Pro", "the TrimUI Brick Pro", "BRICKBOOT", "ZYPEROS_BRICK_IMAGE", 128, true, false),
                 ("g350", "BatleXP G350", "the BatleXP G350", "G350BOOT", "ZYPEROS_G350_IMAGE", 32, false, false),
-                ("smartpros", "TrimUI Smart Pro S", "the TrimUI Smart Pro S", "SMARTSBOOT", "ZYPEROS_SMARTPROS_IMAGE", 128, false, false),
+                ("smartpros", "TrimUI Smart Pro S", "the TrimUI Smart Pro S", "SMARTSBOOT", "ZYPEROS_SMARTPROS_IMAGE", 128, true, false),
             ]
         );
         assert_eq!(dev("r36s").spec().boards, &crate::r36s::BOARDS[..]);

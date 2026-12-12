@@ -1,0 +1,83 @@
+#!/bin/sh
+# The TrimUI Smart Pro S's hardware, from inittab's sysinit after the mounts,
+# before the card and ZyperOS (datapart, zyperos), as the Brick's
+# init.d/brick is for the Brick: the start's times, the boot partition and
+# the closed files on it, the codec's analog gains, and the pads' reader.
+# Everything the first frame needs is in the kernel (its display, its GPU's
+# kbase, its keys), so nothing here loads a module: Wi-Fi's driver comes when
+# Wi-Fi is on, after ZyperOS's first frame (ZyperOS's sd/smartpros/device.sh).
+# Each step's time since the kernel started goes to /tmp/boot-times, which
+# the log pack carries (ZyperOS's src/device/hwfacts.h).
+
+# The Brick's closed files check and report (closed_check, closed_report)
+# and its marks (mark), from its script without running it; with this
+# board's lists, package/mali-g57's
+BRICK_INIT_TEST=1 . /etc/init.d/brick
+
+# U-Boot's own times, which it leaves in the kernel's device tree
+# (CONFIG_BOOTSTAGE_FDT, board/smartpros/u-boot): each record's name and
+# its time from reset, in microseconds on the timer that counts from
+# power-on, as "uboot <name> <seconds>" lines; nothing when it left none
+bootstage() {
+	d=${1:-/proc/device-tree/bootstage}
+	[ -d "$d" ] || return 0
+	for r in "$d"/*; do
+		[ -r "$r/name" ] && [ -r "$r/mark" ] || continue
+		# One big-endian cell: its four bytes, in order, as one number
+		hex=$(od -An -tx1 "$r/mark" 2> /dev/null | tr -d ' \n')
+		[ -n "$hex" ] || continue
+		us=$((0x$hex))
+		printf 'uboot %s %d.%06d\n' "$(tr -d '\0' < "$r/name")" $((us / 1000000)) $((us % 1000000))
+	done
+}
+
+start() {
+	# The card read ahead 2 MB at a time, as on the Brick (its script says
+	# what it measured)
+	echo 2048 > /sys/block/mmcblk0/queue/read_ahead_kb
+	echo 1 > /sys/kernel/rcu_expedited
+	bootstage >> /tmp/boot-times
+	# The root is mounted (rootswitch) and init has run its mounts: the
+	# kernel's clock since it started, beside U-Boot's since power-on
+	mark root
+
+	# Which of its nine panel modules the kernel found (kernel patch 0002
+	# says it in its log), kept with the start's marks
+	panel=$(dmesg | sed -n 's/.*panel module \([a-z0-9]*\).*/\1/p' | tail -1)
+	[ -n "$panel" ] && mark "panel: $panel"
+
+	# The boot partition, read-only at /boot, before anything draws: ARM's
+	# Mali library, the player's own copy, is in its closed/, where the
+	# system's links go. A card without it can't start ZyperOS: nothing
+	# draws. Why goes to the card's zyperos-no-start.txt (closed_report),
+	# and the kernel's log
+	boot_said=$(mount -t vfat -o ro,noatime,nosuid,nodev /dev/mmcblk0p1 /boot 2>&1)
+	boot_status=$?
+	if ! missing=$(closed_check); then
+		echo "smartpros: the closed files are not all on the card ($missing missing, the boot partition's mount status $boot_status): ZyperOS can't start" > /dev/kmsg
+		closed_report "$missing" "$boot_status" "$boot_said" > /tmp/zyperos-no-start.txt 2>&1
+		echo "$missing" > /tmp/zyperos-no-start
+		return
+	fi
+	mark closed
+
+	# The codec's analog side as TrimUI's start script sets it (runtrimui.sh,
+	# firmware 1.0.1): the line out, the speaker's amplifier's input, at
+	# 23 of 31, and the paths to the speaker and the headphones on. The level
+	# is ZyperOS's, on DAC Volume (its src/device/smartpros_levels.h)
+	amixer -q -c 0 cset name='LINEOUT Gain' 23
+	for s in LINEOUTL LINEOUTR HPOUT SPK; do amixer -q -c 0 cset name="$s Switch" on; done
+	mark codec
+
+	# The pads: every button and both sticks are two small controllers on
+	# serial ports, powered by the device tree (PK12, PK16), which ZyperOS's
+	# sppad turns into one gamepad, before ZyperOS, as Diatom opens it the
+	# moment it starts
+	/usr/lib/zyperos/sppad > /tmp/sppad.log 2>&1 &
+	mark pad
+}
+
+case "$1" in
+start) start ;;
+*) echo "usage: $0 start" >&2; exit 1 ;;
+esac

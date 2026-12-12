@@ -1,7 +1,109 @@
-# TrimUI Smart Pro S (TrimUI's TG5050, Allwinner A523): its first config,
-# the device and the CPU alone. Its kernel comes from make smartpros-kernel
-# and its boot loader from board/smartpros; the system's packages come in
-# a change of their own.
+# TrimUI Smart Pro S (TrimUI's TG5050, Allwinner A523): its own system, on
+# the Brick's way of laying out a card (board/brick's post scripts, its
+# rootswitch, datapart and usbgadget, through BR2_ROOTFS_POST_SCRIPT_ARGS and
+# the Brick's overlay under its own). Its kernel comes from make
+# smartpros-kernel and its boot loader from board/smartpros. Its display is
+# DRM, so SDL2 draws through KMS with ARM's Mali driver (package/mali-g57),
+# whose libraries the card carries, not the image (ZyperOS's spec, section
+# 7: the player's own copy, which ZyperOS Installer fetches).
+
+# CPU and toolchain: glibc, as on the Pixel 2 and the Brick, so prebuilt
+# libretro cores and the GPU's library run. The shared aarch64 baseline,
+# Cortex-A53, as every aarch64 handheld's (ZyperOS's src/device/build.h); the
+# A523's cores are Cortex-A55s, which run it
 BR2_aarch64=y
-BR2_cortex_a55=y
+BR2_cortex_a53=y
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_GCC_VERSION_15_X=y
+# The headers of the kernel it runs on, Allwinner's 5.15 for the A523
+# (5.15.147): glibc refuses to start on a kernel older than its headers
+BR2_KERNEL_HEADERS_VERSION=y
+BR2_DEFAULT_KERNEL_VERSION="5.15.147"
+BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_5_15=y
+
+BR2_TARGET_GENERIC_HOSTNAME="smartpros"
+BR2_TARGET_GENERIC_ISSUE="smartpros"
+BR2_INIT_BUSYBOX=y
+BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
+BR2_TARGET_TZ_INFO=y
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_PX2_PATH)/board/zyperos/patches $(BR2_EXTERNAL_PX2_PATH)/board/brick/patches"
+# The Brick's overlay (datapart, usbgadget, the sound's dmix, its defaults),
+# then this board's own over it: its inittab, its start script, its Wi-Fi
+# script, its crash log's and power-off's settings
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/brick/rootfs-overlay $(BR2_EXTERNAL_PX2_PATH)/board/smartpros/rootfs-overlay"
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_PX2_PATH)/board/brick/busybox.fragment $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/ports-busybox.fragment"
+# SSH for USB File Transfer and Developer Mode, as on the Brick
+BR2_PACKAGE_DROPBEAR=y
+# The hardware watchdog, petted by hwdog (docs/porting.md, step 4)
+BR2_PACKAGE_HWDOG=y
+
+# This system's handheld: ZyperOS's smartpros build and profile
 BR2_PLASTRON_DEVICE="smartpros"
+
+# The GPU: ARM's Mali-G57 driver, EGL, GLES and GBM in one library, which
+# the card carries (package/mali-g57); the kernel's kbase is built in
+BR2_PACKAGE_MALI_G57=y
+BR2_PACKAGE_LIBDRM=y
+BR2_PACKAGE_SDL2=y
+BR2_PACKAGE_SDL2_KMSDRM=y
+BR2_PACKAGE_SDL2_OPENGLES=y
+BR2_PACKAGE_ALSA_LIB=y
+# amixer: the codec's analog gains and pin switches at each start, as
+# TrimUI's start script sets them (board/smartpros's init.d/smartpros)
+BR2_PACKAGE_ALSA_UTILS=y
+BR2_PACKAGE_ALSA_UTILS_AMIXER=y
+
+# Its kernel's modules, from make smartpros-kernel (package/smartpros-kmods):
+# the AIC8800's Wi-Fi, loaded when Wi-Fi is on, after ZyperOS's first frame
+BR2_PACKAGE_SMARTPROS_KMODS=y
+# Wi-Fi: the AIC8800D80's firmware, linux-firmware's (package/aic8800-firmware),
+# and wpa_supplicant, as on the Brick
+BR2_PACKAGE_AIC8800_FIRMWARE=y
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
+BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
+BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
+# The hotspot for File Transfer over Wi-Fi (ZyperOS's src/hotspot.c)
+BR2_PACKAGE_HOSTAPD=y
+BR2_PACKAGE_HOSTAPD_DRIVER_NL80211=y
+# System Update's downloads
+BR2_PACKAGE_LIBCURL=y
+BR2_PACKAGE_LIBCURL_CURL=y
+BR2_PACKAGE_LIBCURL_OPENSSL=y
+
+# Libraries ZyperOS and Diatom load, as on the Brick
+BR2_PACKAGE_ZYPEROS_EQ=y
+BR2_PACKAGE_SDL2_IMAGE=y
+BR2_PACKAGE_LIBPNG=y
+BR2_PACKAGE_JPEG=y
+BR2_PACKAGE_SDL2_TTF=y
+BR2_PACKAGE_SQLITE=y
+BR2_PACKAGE_ZLIB=y
+BR2_PACKAGE_FFMPEG=y
+BR2_PACKAGE_FFMPEG_SWSCALE=y
+BR2_PACKAGE_DAV1D=y
+BR2_PACKAGE_ZYPEROS=y
+BR2_PACKAGE_DIATOM=y
+# The games partition at the first boot (the Brick's datapart): partx and
+# mkfs.exfat
+BR2_PACKAGE_UTIL_LINUX=y
+BR2_PACKAGE_UTIL_LINUX_BINARIES=y
+BR2_PACKAGE_UTIL_LINUX_PARTX=y
+BR2_PACKAGE_EXFATPROGS=y
+# The initramfs, rootswitch, which mounts the slot's root (the Brick's)
+BR2_PACKAGE_BRICK_ROOTSWITCH=y
+
+# The card: the Brick's post scripts with this board (its kernel, device
+# tree, boot loader, genimage.cfg and boot scripts from board/smartpros)
+BR2_PACKAGE_HOST_UBOOT_TOOLS=y
+BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/brick/post-image.sh"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/brick/post-build.sh"
+BR2_ROOTFS_POST_SCRIPT_ARGS="smartpros"
+BR2_PACKAGE_HOST_DOSFSTOOLS=y
+BR2_PACKAGE_HOST_E2FSPROGS=y
+BR2_PACKAGE_HOST_GENIMAGE=y
+BR2_PACKAGE_HOST_MTOOLS=y
+BR2_PACKAGE_HOST_LZ4=y
+BR2_TARGET_ROOTFS_SQUASHFS=y
+BR2_TARGET_ROOTFS_SQUASHFS4_LZ4=y

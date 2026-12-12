@@ -1,0 +1,16 @@
+# The TrimUI Smart Pro S's closed files: what its image links to and never
+# carries (ZyperOS's spec, section 7: the player's own copy), in the Brick's
+# format (board/brick/closed-files.txt says each field, and
+# board/brick/closed-files.sh reads this list with CLOSED_FILES naming it).
+# The one list, which everything reads: package/mali-g57 (the sum it checks,
+# the links, and the image's list in /usr/share/zyperos/closed, which
+# init.d/smartpros checks the card against at every start), make
+# smartpros-fetch (scripts/fetch-smartpros-inputs.sh), and, from the image's
+# list, ZyperOS Installer and System Update.
+#
+# ARM's Mali-G57 driver for Allwinner's A523, r32p0-01eac1 (EGL, GLES, GBM
+# and a Vulkan ICD in one library, for the DRM display), byte for byte the
+# one in TrimUI's own firmware 1.0.1 for the Smart Pro S (its /usr/lib), as
+# Knulli publishes it, at fe75f26. Its kernel half, kbase r42p0, is GPL-2.0
+# and built into plastron's kernel.
+mali-g57 lib64/libmali.so.0.32.0 c281fdb19a4384e463cdb6e3afefa7759774d0cf4cf44462fe61d5f14c3c3e91 c281fdb19a4384e4-libmali.so.0.32.0 https://raw.githubusercontent.com/knulli-cfw/mali-g57-sunxi-drivers/fe75f26365e6027bafdfe8c20359db04177f8f83/fbdev/arm64/libmali.so.0.32.0

@@ -1,0 +1,14 @@
+config BR2_PACKAGE_SMARTPROS_KMODS
+	bool "smartpros-kmods"
+	depends on BR2_aarch64
+	help
+	  The TrimUI Smart Pro S's kernel modules, into /usr/lib/smartpros,
+	  where /etc/init.d/wpa_supplicant loads them when Wi-Fi is switched
+	  on: cfg80211 and the AIC8800's SDIO driver (aic8800_bsp.ko,
+	  aic8800_fdrv.ko), from Allwinner's 5.15 BSP. Everything the first
+	  frame needs is built into the kernel.
+
+	  Built outside Buildroot with the kernel they belong to, by make
+	  smartpros-kernel (scripts/build-smartpros-kernel.sh), and taken
+	  from its output in the build volume: the A523's BSP kernel
+	  builds with GCC 10, not this toolchain's.

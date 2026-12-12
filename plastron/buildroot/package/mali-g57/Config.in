@@ -1,0 +1,39 @@
+config BR2_PACKAGE_MALI_G57
+	bool "mali-g57"
+	depends on BR2_aarch64
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	select BR2_PACKAGE_HAS_LIBEGL
+	select BR2_PACKAGE_HAS_LIBGLES
+	select BR2_PACKAGE_HAS_LIBGBM
+	select BR2_PACKAGE_LIBDRM
+	help
+	  ARM's Mali-G57 driver for the TrimUI Smart Pro S's Allwinner A523:
+	  EGL, OpenGL ES, GBM for the DRM display, and a Vulkan ICD, all in
+	  one library, libmali.so.0.32.0 (r32p0-01eac1), the one TrimUI's own
+	  firmware 1.0.1 carries. Its kernel half (kbase r42p0, GPL-2.0) is
+	  built into plastron's kernel for the board.
+
+	  ARM's closed binary: not part of plastron, never committed, and
+	  never in the image or the release. The build links against it; the
+	  system has a link where it goes, into the boot partition's closed/,
+	  which ZyperOS Installer fills (board/smartpros/closed-files.txt
+	  says where from). It comes from a folder mounted at
+	  /smartpros-gpu (SMARTPROS_GPU in the Makefile; make
+	  smartpros-fetch fetches it and checks it), laid out as:
+
+	    lib64/    libmali.so.0.32.0
+	    include/  the Khronos headers (EGL, KHR, GLES, GLES2, GLES3)
+	              and Mesa's gbm.h
+
+if BR2_PACKAGE_MALI_G57
+
+config BR2_PACKAGE_PROVIDES_LIBEGL
+	default "mali-g57"
+
+config BR2_PACKAGE_PROVIDES_LIBGLES
+	default "mali-g57"
+
+config BR2_PACKAGE_PROVIDES_LIBGBM
+	default "mali-g57"
+
+endif

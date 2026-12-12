@@ -76,7 +76,11 @@ mkdir -p "${TARGET_DIR:?}/var/lib/state/bluetooth" "${TARGET_DIR:?}/var/lib/stat
 rm -rf "${TARGET_DIR:?}/var/lib/bluetooth" "${TARGET_DIR:?}/var/lib/bluealsa"
 ln -s state/bluetooth "$TARGET_DIR/var/lib/bluetooth"
 ln -s state/bluealsa "$TARGET_DIR/var/lib/bluealsa"
-ln -sfn ../../var/lib/state/xr_bt.conf "$TARGET_DIR/etc/bluetooth/xr_bt.conf"
+# The XR829's own attach file, where Bluetooth is in the image (the Smart Pro
+# S's has none yet)
+if [ -d "$TARGET_DIR/etc/bluetooth" ]; then
+	ln -sfn ../../var/lib/state/xr_bt.conf "$TARGET_DIR/etc/bluetooth/xr_bt.conf"
+fi
 
 # The ports' part of the system, as on the Pixel 2 (board/zyperos/ports.config,
 # which scripts/build.sh merges into the Brick's and the Smart Pro's; a step
