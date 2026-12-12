@@ -62,6 +62,11 @@ void ul_io_start(ul_io *io, const ul_cfg *c);
  * state line written when it changed. At every event, and at ul_io_wait. */
 void ul_io_look(ul_io *io);
 
+/* The port's role as usbrole sets it (1 a host, 0 a device), said in the
+ * log when it changes, and looked at again at once: to host lets the gadget
+ * go (link.h) */
+void ul_io_host(ul_io *io, int host);
+
 /* The files to poll (into p, at most 2): the controller's state (POLLPRI)
  * and a job's end (POLLIN). How many. */
 int ul_io_fds(const ul_io *io, struct pollfd *p);

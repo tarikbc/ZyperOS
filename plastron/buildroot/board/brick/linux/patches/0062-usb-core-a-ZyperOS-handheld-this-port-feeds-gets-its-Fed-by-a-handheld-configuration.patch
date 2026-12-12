@@ -1,0 +1,95 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] usb: core: a ZyperOS handheld this port feeds gets its "Fed by
+ a handheld" configuration, as the Pixel 2's and the R36S's kernels choose
+ it (board/px2's 9-px2-usbfed-3, zyperos-fed). With the USB host back, the
+ Brick can feed a Pixel 2 on the Link Cable, and the Pixel 2 then takes
+ 1.5 A on its first configuration, a computer's, which restarted the
+ handheld feeding it; on the second it holds its input to 450 mA. That
+ kernel's driver chooses it through the device drivers' choose_configuration,
+ which 4.9 does not have, so the same pick sits first in
+ usb_choose_configuration: a device whose manufacturer is "ZyperOS",
+ directly on a root port, with a configuration 2. Every other device gets
+ the core's own choice.
+
+Not from upstream.
+---
+diff --git a/drivers/usb/core/generic.c b/drivers/usb/core/generic.c
+index a5240b4..1203965 100644
+--- a/drivers/usb/core/generic.c
++++ b/drivers/usb/core/generic.c
+@@ -40,6 +40,58 @@ static int is_activesync(struct usb_interface_descriptor *desc)
+ 		&& desc->bInterfaceProtocol == 1;
+ }
+ 
++/*
++ * plastron: a ZyperOS handheld this port feeds (the Link Cable) gets its
++ * "Fed by a handheld" configuration at its first SET_CONFIGURATION.
++ *
++ * ZyperOS's GKD Pixel 2 offers two configurations, the same NCM network in
++ * both: the first for a computer, the second ("Fed by a handheld", 450 mA)
++ * for another ZyperOS handheld whose port feeds it. On the second it holds
++ * its charger's input to the stock 450 mA (1.5 A drawn from the feeding
++ * handheld's battery restarted it) and asks its player nothing, as no
++ * computer is there. The Pixel 2's and the R36S's kernels choose it with a
++ * small USB device driver (their 9-px2-usbfed-3, zyperos-fed), through the
++ * device drivers' choose_configuration, which this 4.9 core does not have;
++ * so the same choice here, first in the core's own: for a device whose
++ * manufacturer is "ZyperOS", directly on a root port (behind a hub, the
++ * hub's own supply would feed it) and with a configuration 2. Every other
++ * device gets the core's choice as before.
++ */
++#define ZYPEROS_FED_CONFIG	2
++#define ZYPEROS_FED_MAX		8	/* the USB core keeps 8 configurations at most */
++
++/* zyperos_fed_pick: the device's manufacturer string, whether it is on a
++ * root port, and its configurations' bConfigurationValues; the one to set,
++ * or -ENODEV to leave the choice to the USB core. (plastron's
++ * tools/usbfed-check.sh runs this function on its own, from
++ * "zyperos_fed_pick:" to its end.) */
++static int zyperos_fed_pick(const char *manufacturer, bool root_port,
++			    const u8 *values, int n)
++{
++	int i;
++
++	if (!manufacturer || strcmp(manufacturer, "ZyperOS") || !root_port)
++		return -ENODEV;
++	for (i = 0; i < n; i++)
++		if (values[i] == ZYPEROS_FED_CONFIG)
++			return ZYPEROS_FED_CONFIG;
++	return -ENODEV;
++}
++/* zyperos_fed_pick: end */
++
++static int zyperos_fed_config(struct usb_device *udev)
++{
++	u8 values[ZYPEROS_FED_MAX];
++	int i, n = min_t(int, udev->descriptor.bNumConfigurations, ZYPEROS_FED_MAX);
++
++	if (!udev->config)
++		return -ENODEV;
++	for (i = 0; i < n; i++)
++		values[i] = udev->config[i].desc.bConfigurationValue;
++	return zyperos_fed_pick(udev->manufacturer,
++				udev->parent && !udev->parent->parent, values, n);
++}
++
+ int usb_choose_configuration(struct usb_device *udev)
+ {
+ 	int i;
+@@ -50,6 +102,15 @@ int usb_choose_configuration(struct usb_device *udev)
+ 	if (usb_device_is_owned(udev))
+ 		return 0;
+ 
++	/* plastron: a ZyperOS handheld this port feeds (above) */
++	i = zyperos_fed_config(udev);
++	if (i > 0) {
++		dev_info(&udev->dev,
++			 "a ZyperOS handheld this port feeds: configuration %d, fed by a handheld\n",
++			 i);
++		return i;
++	}
++
+ 	best = NULL;
+ 	c = udev->config;
+ 	num_configs = udev->descriptor.bNumConfigurations;

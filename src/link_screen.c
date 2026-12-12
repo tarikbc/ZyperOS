@@ -251,8 +251,8 @@ static link_medium medium_now(void)
 {
 	link_medium m = link_medium_now();
 
-	/* The cable only where two of this device can link on one
-	 * (plat_link_cable): a Brick's port is never read for it */
+	/* The cable only where this device can link on one (plat_link_cable):
+	 * the G350's port is never read for it */
 	return m != LINK_NONE ? m
 	     : link_medium_of(hotspot_available(), plat_link_cable() && cable_side() != LINK_SIDE_NONE);
 }
