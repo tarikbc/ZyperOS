@@ -276,6 +276,75 @@
           "link": "See the page for the G350"
         }
       ]
+    },
+    {
+      "id": "smartpros",
+      "name": "TrimUI Smart Pro S",
+      "short": "Smart Pro S",
+      "test": true,
+      "size_mm": [188, 80],
+      "color": { "hex": "#f5b34a", "of": "yellow", "source": "the yellow Smart Pro S of TrimUI's six-view product image, its flat face (tools/build-smartpro-model.py)" },
+      "model": {
+        "glb": "models/smartpros.glb",
+        "poster": "models/smartpros-poster.webp",
+        "thumb": "models/smartpros-thumb.png",
+        "music": "models/smartpros-music.png",
+        "poster_px": [1720, 880],
+        "frame_mm": 99.92,
+        "label": "Yellow TrimUI Smart Pro S",
+        "studio": { "env": 0.5, "tone": 0.8, "softbox": 0.2, "coat": 0.05 }
+      },
+      "captures": "smartpros",
+      "alts": {
+        "controls-tab": "The in-game Controls tab with button remapping and a TrimUI Smart Pro S drawing that highlights the selected buttons."
+      },
+      "facts": [
+        { "value": "45", "label": "Systems on its shelves", "note": true },
+        { "value": "16:9", "label": "The launcher across its wide screen" },
+        { "value": "2", "label": "Sticks in your games, L3 and R3 too" }
+      ],
+      "fact_note": "*In testing: nobody has played them on a Smart Pro S yet.",
+      "hidden_systems": [],
+      "missing": {
+        "ports": null,
+        "player2": null,
+        "link-cable": null,
+        "rumble": null,
+        "side-lights": null,
+        "usb-tethering": null,
+        "usb-ask": null,
+        "charge-limit": "not tried on one yet",
+        "charging-off": "not tried on one yet",
+        "hotspot": "not tried on one yet"
+      },
+      "lines": {
+        "systems-ports": "PortMaster ports are not on the {short} yet.",
+        "summary-gameplay": "Save slots, hotkeys and shaders.",
+        "summary-systems": "45 systems and Nintendo DS.",
+        "summary-care": "Battery care and sensible power use.",
+        "summary-connections": "File Transfer and system updates, over its own Wi-Fi.",
+        "p2-adapter": "NES Player 2 is not on the Smart Pro S yet.",
+        "p2-ways": "NES Player 2 is not on the Smart Pro S yet.",
+        "hotspot": "The Smart Pro S makes its own hotspot. Scan its QR code from your phone.",
+        "link-cable": "not on the Smart Pro S yet.",
+        "charging": "Turn the Smart Pro S off with a charger in. Zyper rests beside the charge, charging power and time remaining.",
+        "headphones": "The Smart Pro S has a headphone jack and two speakers. Nobody has tried them with ZyperOS yet.",
+        "bluetooth": "Bluetooth is not on the Smart Pro S yet.",
+        "lights": "The Smart Pro S's LEDs",
+        "wifi-faq": "No: the TrimUI Smart Pro S has Wi-Fi built in.",
+        "guide": "The guide shows the GKD Pixel 2; the Smart Pro S installs the same way."
+      },
+      "install": "No release carries the TrimUI Smart Pro S yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose. Its graphics need ARM's closed driver, which the installer puts only on your card.",
+      "faq": [
+        {
+          "id": "smartpros-faq",
+          "q": "Does it run on the TrimUI Smart Pro S?",
+          "a": [
+            "In testing: the TrimUI Smart Pro S (TG5050, Allwinner A523), from its own microSD card. It is the Smart Pro's body with a faster chip, HOME beside POWER and a fan, and ZyperOS has a system of its own for it: the launcher fills its 1280x720 screen in 16:9, both sticks reach your games, and HOME or MENU + START goes home. Nobody has tried it on one yet: testers on the ZyperOS Discord are the first."
+          ],
+          "link": "See the page for the Smart Pro S"
+        }
+      ]
     }
   ]
 }
