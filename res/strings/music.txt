@@ -156,4 +156,4 @@ fr = MP3 ou OGG dans %s
 de = MP3 oder OGG nach %s
 ja = MP3 か OGG を %s へ
 it = Metti MP3 o OGG in %s
-ko = %s에 MP3나 OGG를 넣으세요
+ko = %s에 MP3나 OGG 추가
