@@ -43,7 +43,7 @@
 #include "syncgroups.h"
 
 #define SYNCFOLDERS_MAX   96
-#define SYNCFOLDERS_ID    80
+#define SYNCFOLDERS_ID    96
 #define SYNCFOLDERS_PATH  512
 /* Thirty days of older copies, kept staggered */
 #define SYNCFOLDERS_KEEP_S (30L * 24 * 3600)

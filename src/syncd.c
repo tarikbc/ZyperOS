@@ -966,8 +966,9 @@ static void copy_flat_saves(void)
 			snprintf(stem, sizeof stem, "%.*s", (int)(dot && dot != e->d_name ? dot - e->d_name
 			                                                                 : (long)strlen(e->d_name)), e->d_name);
 			for (k = 0; k < 2; k++) {
-				snprintf(from, sizeof from, "%s/Saves/%s%s", P_CARD, stem, EXT[k]);
-				snprintf(to, sizeof to, "%s/%s%s", dir, stem, EXT[k]);
+				if (snprintf(from, sizeof from, "%s/Saves/%s%s", P_CARD, stem, EXT[k]) >= (int)sizeof from ||
+				    snprintf(to, sizeof to, "%s/%s%s", dir, stem, EXT[k]) >= (int)sizeof to)
+					continue;
 				if (stat(from, &st) || !S_ISREG(st.st_mode) || !stat(to, &st)) continue;
 				if (!made++) syncfile_mkdirs(dir);
 				if (!syncfile_copy(from, to)) fprintf(stderr, "sync: could not copy %s into %s\n", from, dir);
@@ -1215,7 +1216,8 @@ int syncd_hubs(syncd_hub *out, int max)
 				break;
 			}
 		snprintf(out[n].id, sizeof out[n].id, "%s", id);
-		snprintf(out[n].addr, sizeof out[n].addr, "%s", a);
+		/* An IPv4 address is 15 characters: anything longer is no row */
+		if (snprintf(out[n].addr, sizeof out[n].addr, "%s", a) >= (int)sizeof out[n].addr) continue;
 		n++;
 	}
 	free(b);
@@ -1434,8 +1436,14 @@ static void name_of(const char *who, char *out, size_t n)
 	if ((f = fopen(path, "r"))) {
 		while (fgets(line, sizeof line, f))
 			if (!strncmp(line, "name\t", 5)) {
+				size_t l;
+
 				line[strcspn(line, "\r\n")] = '\0';
-				snprintf(out, n, "%s", line + 5);
+				/* A name longer than the room is shown as far as it goes */
+				l = strlen(line + 5);
+				if (l >= n) l = n - 1;
+				memcpy(out, line + 5, l);
+				out[l] = '\0';
 				break;
 			}
 		fclose(f);

@@ -824,7 +824,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 {
 	const system_cfg *s;
 	const game_entry *ge;
-	char stem[512], rel[1024], base[512], from[SYNCD_NAME], line[256], tag[16];
+	char stem[512], rel[1024], base[1024], from[SYNCD_NAME], line[256], tag[16];
 	const char *folder, *slash;
 	unsigned t0 = plat_now_ms();
 	int pct;

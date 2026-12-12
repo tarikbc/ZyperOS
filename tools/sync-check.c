@@ -241,7 +241,7 @@ static int count(db *d, const char *prefix)
 
 static void check_lists(void)
 {
-	char pa[512], pb[512], dir[512], fa[600], fb[600];
+	char pa[1100], pb[1100], dir[512], fa[1100], fb[1100];
 	db *a, *b;
 	synclists_result r;
 
@@ -293,7 +293,7 @@ static void check_lists(void)
 
 static void check_groups(void)
 {
-	char p1[512], p2[512], p3[512], p4[512], dir[512], v[256];
+	char p1[1100], p2[512], p3[512], p4[512], dir[512], v[256];
 	db *da, *la, *dbb, *lb;
 	syncgroups_result r;
 	unsigned all = 0;
