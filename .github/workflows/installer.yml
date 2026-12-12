@@ -15,6 +15,12 @@ on:
       - installer/**
       # The installers' shared data, which the tests hold to the tables
       - android/app/src/main/assets/installer-data.json
+      # What the tests hold each handheld's row to: its image's card layout
+      # (boot_loader_at) and build (closed), by plastron's flavor for it
+      - plastron/buildroot/board/*/genimage.cfg
+      - plastron/buildroot/board/*/*.flavor
+      - plastron/buildroot/configs/*_defconfig
+      - plastron/buildroot/package/*/*.mk
       - .github/workflows/installer.yml
   workflow_dispatch:
 

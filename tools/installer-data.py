@@ -9,16 +9,16 @@ Writes android/app/src/main/assets/installer-data.json, which the Android app
 reads from its assets, from what is already the truth in this repository:
 
   installer/src-tauri/src/cards.rs     the handhelds the installer offers, in
-                                       their order, and which has boards to
-                                       pick
+                                       their order, which has boards to pick,
+                                       whose images list closed files, and
+                                       where an update starts (its boot
+                                       loader)
   config/handhelds, config/devices     which image carries a handheld ("id
                                        image"), and the images a release has
   src/device/<id>_profile.c            each one's name and boot label
-  config/device/<image>.mk             on the Brick's system or not
   installer/src-tauri/src/carried.rs   how a card names a handheld another's
                                        image carries (the Brick Pro)
-  installer/src-tauri/src/install.rs   where an update starts, and the
-                                       partition it ends with
+  installer/src-tauri/src/install.rs   the partition an update ends with
   installer/src-tauri/src/r36s.rs      the R36S's boards, clone boards and
                                        panels, the handhelds a board names (the
                                        R36H), and its boot file
@@ -95,11 +95,12 @@ def handhelds():
     released = set(ids("config/devices"))
     image_of = carriers()
     cards = read(SRC + "/cards.rs")
-    install = read(SRC + "/install.rs")
-    skips = {False: number(rust_const(install, "PIXEL_SKIP")), True: number(rust_const(install, "BRICK_SKIP"))}
     # cards.rs's DEVICES: the handhelds the installer offers, in the page's
-    # order, and which have boards to pick. A handheld config/handhelds has and
-    # DEVICES hasn't (the R36S Plus, the R36H) is one of the R36S's boards
+    # order, which have boards to pick, whose images list closed files, and
+    # where an update starts. A handheld config/handhelds has and DEVICES
+    # hasn't (the R36S Plus, the R36H) is one of the R36S's boards. The cargo
+    # tests hold each row's closed and boot_loader_at to its image's build
+    # and card layout (plastron's defconfig and genimage.cfg)
     specs = re.findall(r'Spec \{\s*id: "([a-z0-9]+)",(.*?)\n    \}', one(r"pub static DEVICES: [^=]+= \[(.*?)\n\];", cards, "DEVICES"), re.S)
     out = []
     for d, body in specs:
@@ -108,16 +109,20 @@ def handhelds():
         image = image_of[d]
         profile = read("src/device/%s_profile.c" % d)
         field = lambda n: one(r'^\s*\.%s = "([^"]*)"' % n, profile, "%s's .%s" % (d, n))
-        mk = read("config/device/%s.mk" % image)
-        brick = one(r"^ZYDEV_BACKEND = (\S+)", mk, image + "'s ZYDEV_BACKEND") == "brick"
+        row = lambda n: one(r"^\s*%s: ([^,]+),$" % n, body, "%s's %s in cards.rs" % (d, n))
+        closed = {"true": True, "false": False}.get(row("closed"))
+        if closed is None:
+            raise SystemExit("installer-data: %s's closed in cards.rs is not true or false" % d)
         out.append({
             "id": d,
             "name": field("name"),
             "boot_label": field("boot_label"),
             # A release carries its image: its own, or the one that carries it
             "released": image in released,
-            "brick_system": brick,
-            "update_skip": skips[brick],
+            # Its images list closed files its card needs (closed.rs)
+            "closed": closed,
+            # Where an update of its card starts, in bytes: its boot loader
+            "update_skip": number(row("boot_loader_at")),
             "boards": "boards: &[]" not in body,
             "carried_by": "" if image == d else image,
         })

@@ -31,7 +31,7 @@ const listen = TAURI ? TAURI.event.listen : demo().listen;
 // Every device the page knows, in its order: cards.rs's DEVICES, whose test
 // the_page_has_the_same_devices holds this copy to it. Its name, its name in
 // a sentence, whether its board is picked (boards), whether its system runs
-// ports (ports: PortMaster's row), whether its images need closed files on
+// ports (ports: PortMaster's row), whether its images list closed files for
 // the card (closed: the Brick's system's graphics and Wi-Fi files), the
 // handheld whose card image it is written with (image: its own, or the one
 // whose image carries it, the Brick's for the TrimUI Brick Pro), and the line
@@ -42,7 +42,8 @@ const DEVICES = /* devices */[
 	{"id": "smartpro", "name": "TrimUI Smart Pro", "the": "the TrimUI Smart Pro", "boards": false, "ports": true, "closed": true, "image": "smartpro", "note": ""},
 	{"id": "r36s", "name": "R36S", "the": "the R36S", "boards": true, "ports": true, "closed": false, "image": "r36s", "note": ""},
 	{"id": "brickpro", "name": "TrimUI Brick Pro", "the": "the TrimUI Brick Pro", "boards": false, "ports": true, "closed": true, "image": "brick", "note": "TG4040 only"},
-	{"id": "g350", "name": "BatleXP G350", "the": "the BatleXP G350", "boards": false, "ports": true, "closed": false, "image": "g350", "note": ""}
+	{"id": "g350", "name": "BatleXP G350", "the": "the BatleXP G350", "boards": false, "ports": true, "closed": false, "image": "g350", "note": ""},
+	{"id": "smartpros", "name": "TrimUI Smart Pro S", "the": "the TrimUI Smart Pro S", "boards": false, "ports": false, "closed": false, "image": "smartpros", "note": ""}
 ]/* /devices */;
 const DEVICE = Object.fromEntries(DEVICES.map((d) => [d.id, d.name]));
 const PORTS = Object.fromEntries(DEVICES.map((d) => [d.id, d.ports]));

@@ -468,12 +468,17 @@ each handheld from one row of `DEVICES` in
 `installer/src-tauri/src/cards.rs`: its id, its name as the profile says
 it, its name in a sentence ("the R36S"), the line under its button, its
 boot label, the variable that names a test image (`ZYPEROS_<ID>_IMAGE`),
-whether it runs the Brick's system (the Brick's card layout, closed files
-and update), and its boards where a card differs by board. Nothing else in
-the installer names a device. Add the row, and the same words in
-`installer/ui/app.js`'s `DEVICES`, which draws the page's device buttons.
-The tests hold the row to the profile's `name` and `boot_label` and to
-`ZYDEV_BACKEND` in `config/device/<id>.mk`, and the page's copy to the row.
+where its card's boot loader starts (`boot_loader_at`: an update writes
+from there through the root), whether its images list closed files
+(`closed`), whether it runs ports, and its boards where a card differs by
+board. Nothing else in the installer names a device. Add the row, and the
+same words in `installer/ui/app.js`'s `DEVICES`, which draws the page's
+device buttons. The tests hold the row to the profile's `name` and
+`boot_label`, `boot_loader_at` to the u-boot offset in its board's
+`genimage.cfg` (the plastron flavor whose `DEVICE` is its image's),
+`closed` to its image's Buildroot config (one of plastron's packages it
+builds writes a list in `/usr/share/zyperos/closed`), `ports` to
+`ZYDEV_HELPERS` in `config/device/<id>.mk`, and the page's copy to the row.
 
 A handheld another's image carries with a board of its own (the TrimUI
 Brick Pro on the Brick's) has a row too, its `carried_by` that handheld's id:
@@ -493,8 +498,7 @@ ZyperOS Installer for Android ([android/README.md](../android/README.md))
 has no table of handhelds of its own. It reads
 `android/app/src/main/assets/installer-data.json`, which
 `tools/installer-data.py` writes from `config/handhelds`, `config/devices`,
-the profiles (`name`, `boot_label`), `config/device/<image>.mk` (whether the
-image is the Brick's system), and the desktop installer's tables in
+the profiles (`name`, `boot_label`), and the desktop installer's tables in
 `installer/src-tauri/src/` (`cards.rs`, `carried.rs`, `r36s.rs`, `install.rs`,
 `closed.rs`). The desktop installer's tests hold the same file to those
 tables. So after the row above, a new `config/handhelds` line or a change to
@@ -645,7 +649,12 @@ yet. Each is said here so a port does not take it for a rule.
   rkbin, linux-firmware) is listed in `plastron/THIRD-PARTY.md`. Closed
   libraries that ZyperOS may not pass on are never in the image or the
   release: the installer fetches them onto the player's card, as for the
-  Brick. A port that needs a new one says so first.
+  Brick. A port that needs a new one says so first. Its image lists it as
+  the Brick's does (a package writes
+  `/usr/share/zyperos/closed/<package>.list`), its installer row says
+  `closed`, and its boot partition holds both slots and its closed files
+  three times over (plastron's `board/zyperos/boot-room.py` checks it at
+  every build).
 - **Licenses.** Every source file has its SPDX line; code taken from another
   project keeps its license and its credit in `plastron/THIRD-PARTY.md` or
   `THIRD-PARTY-LICENSES.md`; art that is not ours never goes in.

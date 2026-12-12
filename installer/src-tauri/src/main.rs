@@ -541,7 +541,7 @@ fn portmaster_file(
 /// system. The player's PICO-8 zip is checked first, so a zip that changed
 /// writes nothing. PortMaster's file (`portmaster`: an update of a started
 /// card, of a device that runs ports) is downloaded next, then the image,
-/// then for the Brick's system the closed files that image's own lists name
+/// then for a device whose images list closed files those its own lists name
 /// (closed.rs), into `cache`, so a failed download writes nothing; then the
 /// image is written, with PICO-8 and PortMaster's file copied to a
 /// started card's games partition just before it (the system write unmounts
@@ -594,10 +594,6 @@ fn write(
         // Found again after the download, which can take minutes: still
         // there, still the same card
         let card = find(card_id, card_size)?;
-        let action = match action {
-            install::Action::Update if device.on_brick_system() => install::Action::BrickUpdate,
-            a => a,
-        };
         let cancelled = || cancel.load(Ordering::Relaxed);
         let rides = match &p8 {
             Some(p) if into_volume => {
@@ -620,10 +616,10 @@ fn write(
     result
 }
 
-/// The closed files the image at `path` needs, for a device on the Brick's
-/// system: its own lists, read from the image, and each file they name
-/// fetched into the installer's cache and checked (closed.rs). Nothing for
-/// every other device, whose images need none.
+/// The closed files the image at `path` needs, for a device whose images
+/// list them (Spec::closed): its own lists, read from the image, and each
+/// file they name fetched into the installer's cache and checked (closed.rs).
+/// Nothing for every other device, whose images need none.
 fn closed_files(
     device: cards::Device,
     path: &Path,
@@ -631,7 +627,7 @@ fn closed_files(
     progress: &mut dyn FnMut(writer::Progress),
     cancel: &AtomicBool,
 ) -> Result<closed::Fetched, String> {
-    if !device.on_brick_system() {
+    if !device.spec().closed {
         return Ok(closed::Fetched::default());
     }
     // A Cell, as both progress closures below tell the one `progress`
@@ -825,7 +821,7 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, devic
         };
         #[cfg(windows)]
         autoplay::HOLD.store(true, Ordering::Relaxed);
-        // The Brick's closed files and PortMaster's file are kept between
+        // The closed files and PortMaster's file are kept between
         // installs in the app's own cache folder, so a second card needs no
         // download; never a shared one
         let cache = app.path().app_cache_dir().ok();

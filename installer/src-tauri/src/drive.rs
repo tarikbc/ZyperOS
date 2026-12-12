@@ -14,10 +14,10 @@
 // here against the release's SHA256SUMS, the pack also against its list's
 // pack line; the handheld's update program checks the list's signature and
 // every file again, as for any source, so nothing is trusted for having
-// come this way. A system's closed files (the Brick's and the Smart Pro's)
-// come from where its list says they are published, checked against the
-// list (closed.rs), into the folder's closed/, where the update program
-// takes them first.
+// come this way. A system's closed files (the ones its list names, as the
+// Brick's does) come from where its list says they are published, checked
+// against the list (closed.rs), into the folder's closed/, where the update
+// program takes them first.
 //
 // They go in .userdata/<device>/update/drive.new/, which is renamed whole to
 // drive/ once every file is there: the handheld reads drive/ only, so a copy

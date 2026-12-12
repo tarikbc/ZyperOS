@@ -39,6 +39,33 @@ public class InstallerDataTest {
         return out;
     }
 
+    /**
+     * Where handheld {@code id}'s card has its boot loader, in bytes: the u-boot partition's offset
+     * in the genimage.cfg of the plastron board whose flavor builds it (DEVICE={@code id})
+     */
+    private static long bootLoaderAt(String id) throws Exception {
+        java.io.File boards = new java.io.File(Repo.root(), "plastron/buildroot/board");
+        Long found = null;
+        for (java.io.File board : boards.listFiles()) {
+            java.io.File[] flavors = board.listFiles((dir, name) -> name.endsWith(".flavor"));
+            if (flavors == null) continue;
+            for (java.io.File f : flavors) {
+                String dir = "plastron/buildroot/board/" + board.getName() + "/";
+                String flavor = Repo.text(dir + f.getName());
+                if (!java.util.Arrays.asList(flavor.split("\n")).contains("DEVICE=" + id)) continue;
+                String cfg = Repo.text(dir + "genimage.cfg");
+                String block = cfg.substring(cfg.indexOf("partition u-boot {"));
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("offset = (\\d+)K")
+                        .matcher(block.substring(0, block.indexOf('}')));
+                assertTrue(id, m.find());
+                assertNull(id + ": two flavors build it", found);
+                found = Long.parseLong(m.group(1)) * 1024;
+            }
+        }
+        assertNotNull(id + ": no flavor builds it", found);
+        return found;
+    }
+
     @Test
     public void theHandheldsAreTheRepositorys() throws Exception {
         InstallerData d = Repo.data();
@@ -54,7 +81,10 @@ public class InstallerDataTest {
             // Released when a release carries its image; written as that image's handheld
             assertEquals(h.id, released.contains(image), h.released);
             assertEquals(h.id, d.imageOf(h).bootLabel, h.bootLabel);
-            assertEquals(h.id, h.brickSystem ? 128 * 1024 : 32 * 1024, h.updateSkip);
+            // Its update starts at its image's boot loader, where that image's card layout has it;
+            // its closed files are its image's
+            assertEquals(h.id, bootLoaderAt(image), h.updateSkip);
+            assertEquals(h.id, d.imageOf(h).closed, h.closed);
             assertEquals(d.imageOf(h), d.byBootLabel(h.bootLabel));
             if (!h.carried()) assertTrue(h.id, labels.add(h.bootLabel));
         }
