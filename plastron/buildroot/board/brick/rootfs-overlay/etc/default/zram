@@ -1,0 +1,9 @@
+# ZyperOS's zram swap (/etc/init.d/zram, package/zyperos's zyperos-zram) on
+# the TrimUI Brick and the Smart Pro, which run the Brick's system. Sourced
+# by the script.
+#
+# vm.swappiness at 100, not the script's 180: Allwinner's Linux 4.9 takes 0
+# to 100 (its kernel/sysctl.c holds the value to one_hundred; the range went
+# to 200 in Linux 5.8), and 100, swap and files of equal cost, is as far
+# toward the swap as it goes
+SWAPPINESS=100

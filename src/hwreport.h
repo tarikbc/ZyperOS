@@ -29,6 +29,9 @@ typedef struct {
 	 * and rumble, which its next work needs facts about */
 	char leds[256];
 	char motor_rail[96];
+	/* The memory and the swap, hw_memory_from's line, "" where unread (the
+	 * host): whether a port that ran out of memory had zram to go to */
+	char memory[256];
 #ifdef ZYPEROS_KIT_BUILD
 	/* A test kit's (src/kit.h): the PMIC's registers as its kernel's
 	 * regmap shows them, "addr: value" a line, "" where unread; and the
@@ -51,6 +54,23 @@ typedef struct {
  * "  name: value" a fact, "-" for what is not known, and the start's marks
  * under "Boot times:". The length written. */
 size_t hwreport_build(const hw_facts *f, char *out, size_t n);
+
+/* The memory as one line of the report, into out (n bytes): the RAM the
+ * kernel has and what is available, from /proc/meminfo's text (MemTotal,
+ * MemAvailable), then each swap in /proc/swaps' text with its size, what is
+ * in use and its priority, and for /dev/zram0, plastron's swap at every
+ * start (its /etc/init.d/zram), the compressor (zcomp, its comp_algorithm's
+ * text: the one in brackets) and the RAM its pages take (zmm, its mm_stat's
+ * text: the third number, mem_used_total, in bytes); "no swap" for none.
+ * "" where meminfo has no MemTotal. Any text may be "". In MB, rounded:
+ *
+ *   975 MB, 612 MB available; swap /dev/zram0 487 MB, 31 MB used
+ *   (9 MB in RAM, lz4), priority 100 */
+void hw_memory_from(const char *meminfo, const char *swaps, const char *zcomp,
+                    const char *zmm, char *out, size_t n);
+
+/* The same, from the files where it runs; "" on the host */
+void hw_memory_text(char *out, size_t n);
 
 /* The input devices' names from /proc/bus/input/devices' text, into out
  * (max of them): the number found */

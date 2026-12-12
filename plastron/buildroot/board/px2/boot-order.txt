@@ -30,6 +30,8 @@ usr/sbin/crashlog
 etc/default/crashlog
 etc/zyperos/system
 etc/init.d/zyperos
+# The swap, zram's, beside ZyperOS's start: busybox's own mkswap and swapon
+etc/init.d/zram
 
 # launch.sh: the kernel's log into ZyperOS's, then Diatom and the launcher,
 # from the card

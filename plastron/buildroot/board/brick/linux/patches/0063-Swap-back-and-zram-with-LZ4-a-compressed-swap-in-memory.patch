@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] Swap back in brick_defconfig, and zram with LZ4: a
+ compressed swap in memory, which ZyperOS's start turns on at every start
+ (its /etc/init.d/zram), half the RAM, so a big port that runs out of
+ memory on the Brick's 1 GB has its least used pages compressed instead of
+ being killed. 0019 took swap out with the rest of the trim, while nothing
+ used it. zram is built in, as on the Pixel 2 (board/px2/linux-px2.config):
+ /dev/zram0 is there from the kernel's start, with no module to load. This
+ kernel's zram compresses through the crypto API and depends on zsmalloc
+ (its drivers/block/zram/Kconfig), so both are set here, with the crypto
+ API's LZ4; zram selects LZO, its own default, by itself. About 36 KB
+ more of the LZ4 Image the boot reads (swap, zsmalloc, zram, LZ4 and LZO)
+
+---
+ arch/arm64/configs/brick_defconfig | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/configs/brick_defconfig b/arch/arm64/configs/brick_defconfig
+index a3a6e0f..06bc6e4 100644
+--- a/arch/arm64/configs/brick_defconfig
++++ b/arch/arm64/configs/brick_defconfig
+@@ -1,5 +1,5 @@
+ # CONFIG_LOCALVERSION_AUTO is not set
+-# CONFIG_SWAP is not set
++CONFIG_SWAP=y
+ CONFIG_SYSVIPC=y
+ # CONFIG_FHANDLE is not set
+ CONFIG_USELIB=y
+@@ -34,6 +34,7 @@ CONFIG_SCHED_MC=y
+ CONFIG_NR_CPUS=4
+ CONFIG_PREEMPT=y
+ CONFIG_CMA=y
++CONFIG_ZSMALLOC=y
+ CONFIG_CMDLINE="earlyprintk=sunxi-uart,0x05000000 loglevel=8 initcall_debug=1 console=ttyS0 init=/init"
+ # CONFIG_EFI is not set
+ # CONFIG_CORE_DUMP_DEFAULT_ELF_HEADERS is not set
+@@ -96,6 +97,7 @@ CONFIG_DEVTMPFS=y
+ CONFIG_DEVTMPFS_MOUNT=y
+ CONFIG_DMA_CMA=y
+ CONFIG_SUNXI_NSI=y
++CONFIG_ZRAM=y
+ CONFIG_BLK_DEV_LOOP=y
+ CONFIG_SUNXI_RFKILL=y
+ CONFIG_NETDEVICES=y
+@@ -294,5 +296,6 @@ CONFIG_CRYPTO_MD5=y
+ CONFIG_CRYPTO_SHA1=y
+ CONFIG_CRYPTO_ARC4=y
+ CONFIG_CRYPTO_DES=y
++CONFIG_CRYPTO_LZ4=y
+ CONFIG_CRC_CCITT=y
+ CONFIG_XZ_DEC=y
