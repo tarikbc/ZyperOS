@@ -37,6 +37,7 @@
 #include "border.h"
 #include "loading.h"
 #include "mic.h"
+#include "heap.h"
 
 /* --- the frame the core last handed us ----------------------------------- */
 static void       *g_frame;
@@ -4547,6 +4548,9 @@ static int run_session(const diatom_session *sn)
 	diatom_input_set_same(false);
 	rc = run_session_inner(sn);
 	diatom_now_end();
+	/* The game is unloaded and the launcher has its EXIT: what the game
+	 * freed goes back to the system (heap.h) */
+	diatom_heap_release();
 	g_phase = PHASE_IDLE;
 	return rc;
 }
