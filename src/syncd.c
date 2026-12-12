@@ -637,9 +637,11 @@ static void configure(void)
 	 * its router for a port (UPnP, NAT-PMP, which such routers refuse):
 	 * Syncthing turns STUN off with it (OptionsConfiguration.
 	 * IsStunDisabled), and with STUN off a handheld behind a NAT meets the
-	 * others through a relay alone. Measured: an 18.6 MB state over a
-	 * public relay took 101 s, a save 1.5 s; with STUN the same stand-in
-	 * moved to a direct QUIC connection by itself. */
+	 * others through a relay alone, and relays differ: measured, an
+	 * 18.6 MB state took 3.7 s over one public relay and 101 s over
+	 * another (a save about a second over both), and one relay's session
+	 * port did not answer at all; with STUN on, a handheld behind a NAT
+	 * moved from its relay to a direct QUIC connection by itself. */
 	syncfolders_json_str(g.name, esc, sizeof esc);
 	snprintf(body, sizeof body, "{\"name\":\"%s\"}", esc);
 	if (rpath(path, sizeof path, "/rest/config/devices/", g.my_id, NULL, NULL)) stapi_do(&g.api, "PATCH", path, body);
