@@ -6,8 +6,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.net.Uri
@@ -17,106 +15,61 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import com.zyperos.installer.FlashDriveRefusedException
-import com.zyperos.installer.UpdateRefusedException
-import com.zyperos.installer.ZyperHomeActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.TwoWayConverter
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateValue
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.FlowRowScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.Memory
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.core.net.toUri
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.withStarted
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
-import com.airbnb.lottie.LottieProperty
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.animateLottieCompositionAsState
-import com.airbnb.lottie.compose.rememberLottieComposition
-import com.airbnb.lottie.compose.rememberLottieDynamicProperties
-import com.airbnb.lottie.compose.rememberLottieDynamicProperty
+import com.zyperos.installer.Action
+import com.zyperos.installer.Finished
+import com.zyperos.installer.Raw
+import com.zyperos.installer.Res
+import com.zyperos.installer.Writes
+import com.zyperos.installer.ZyperHomeActivity
+import com.zyperos.installer.megabytes
+import com.zyperos.installer.ui.Actions
+import com.zyperos.installer.ui.FinishedPage
+import com.zyperos.installer.ui.FinishedView
+import com.zyperos.installer.ui.Header
+import com.zyperos.installer.ui.Link
+import com.zyperos.installer.ui.Working
+import com.zyperos.installer.ui.WorkingView
+import com.zyperos.installer.ui.WriteStep
+import com.zyperos.installer.ui.WriteTrack
+import com.zyperos.installer.ui.ZyColors
+import com.zyperos.installer.ui.bytesPhase
+import com.zyperos.installer.ui.finishedOf
+import com.zyperos.installer.ui.stepsOf
+import com.zyperos.installer.ui.subOf
+import com.zyperos.installer.ui.titleOf
+import com.zyperos.installer.ui.zyColorScheme
+import com.zyperos.installer.ui.zyTypography
+import androidx.compose.material3.MaterialTheme
 import eu.depau.etchdroid.AppSettings
+import eu.depau.etchdroid.BuildConfig
 import eu.depau.etchdroid.Intents
 import eu.depau.etchdroid.R
 import eu.depau.etchdroid.getStartJobIntent
@@ -124,38 +77,21 @@ import eu.depau.etchdroid.massstorage.EtchDroidUsbMassStorageDevice.Companion.is
 import eu.depau.etchdroid.massstorage.UsbMassStorageDeviceDescriptor
 import eu.depau.etchdroid.massstorage.doesNotMatch
 import eu.depau.etchdroid.plugins.telemetry.Telemetry
-import eu.depau.etchdroid.plugins.telemetry.Telemetry.telemetryTag
-import eu.depau.etchdroid.plugins.telemetry.TelemetryLevel
-import eu.depau.etchdroid.plugins.telemetry.TelemetryTraced
 import eu.depau.etchdroid.service.WorkerService
 import eu.depau.etchdroid.ui.composables.KeepScreenOn
-import eu.depau.etchdroid.ui.composables.MainView
 import eu.depau.etchdroid.ui.composables.ReconnectUsbDriveDialog
-import eu.depau.etchdroid.ui.composables.RecoverableExceptionExplanationCard
-import eu.depau.etchdroid.ui.composables.ScreenSizeLayoutSelector
-import eu.depau.etchdroid.ui.composables.appiumTag
-import eu.depau.etchdroid.ui.utils.rtlMirror
 import eu.depau.etchdroid.utils.broadcastReceiver
-import eu.depau.etchdroid.utils.exception.InitException
-import eu.depau.etchdroid.utils.exception.MissingPermissionException
-import eu.depau.etchdroid.utils.exception.NotEnoughSpaceException
-import eu.depau.etchdroid.utils.exception.UsbCommunicationException
-import eu.depau.etchdroid.utils.exception.VerificationFailedException
 import eu.depau.etchdroid.utils.exception.base.FatalException
 import eu.depau.etchdroid.utils.exception.base.RecoverableException
 import eu.depau.etchdroid.utils.ktexts.activity
-import eu.depau.etchdroid.utils.ktexts.broadcastLocally
-import eu.depau.etchdroid.utils.ktexts.getDisplayName
 import eu.depau.etchdroid.utils.ktexts.registerExportedReceiver
 import eu.depau.etchdroid.utils.ktexts.requestUsbPermission
 import eu.depau.etchdroid.utils.ktexts.startForegroundServiceCompat
-import eu.depau.etchdroid.utils.ktexts.toHRSize
 import eu.depau.etchdroid.utils.ktexts.toast
 import eu.depau.etchdroid.utils.ktexts.usbDevice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import me.jahnen.libaums.libusbcommunication.LibusbError
-import me.jahnen.libaums.libusbcommunication.LibusbException
+import java.util.Locale
 
 private const val TAG = "ProgressActivity"
 private const val LAST_NOTIFICATION_TIMEOUT = 11 * 1000L
@@ -164,6 +100,12 @@ private const val LAST_NOTIFICATION_TIMEOUT = 11 * 1000L
 // re-attached QEMU drive (it reports Unit Attention if poked too early).
 private const val RESTART_SETTLE_DELAY_MS = 3 * 1000L
 
+/**
+ * The writer's screen: the write and its read-back as the installer's working screen shows
+ * them, then how it ended on the finished screen, in the words of the write the home handed
+ * over (Writes.handed). The job's state comes from the writer's broadcasts; a card reader that
+ * stops answering is waited for and the job goes on from where it stopped (AutoJobRestarter).
+ */
 class ProgressActivity : ActivityBase() {
     private lateinit var mSettings: AppSettings
     private val mViewModel: ProgressActivityViewModel by viewModels()
@@ -232,6 +174,14 @@ class ProgressActivity : ActivityBase() {
         })
     }
 
+    /** Back to the installer: Done is the next card, Back the review again */
+    private fun home(ok: Boolean) {
+        startActivity(ZyperHomeActivity.intent(this, ok))
+        finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -245,10 +195,6 @@ class ProgressActivity : ActivityBase() {
                 addAction(Intents.ERROR)
                 addAction(Intents.FINISHED)
             })
-
-        println(
-            "ProgressActivity running in thread ${Thread.currentThread().name} (${Thread.currentThread().id})"
-        )
 
         mSettings = AppSettings(this).apply {
             mViewModel.refreshSettings(this)
@@ -265,10 +211,15 @@ class ProgressActivity : ActivityBase() {
         }
 
         setContent {
-            MainView(mViewModel) {
+            val dark = isSystemInDarkTheme()
+            val z = if (dark) ZyColors.Dark else ZyColors.Light
+            MaterialTheme(colorScheme = zyColorScheme(dark), typography = zyTypography()) {
                 val appState by mViewModel.state.collectAsState()
+                // Stop: the writer is told to end, and nothing more comes from it
+                var stopped by rememberSaveable { mutableStateOf(false) }
+                val handed = Writes.handed
 
-                if (appState.jobState == JobState.IN_PROGRESS && appState.isForeground) {
+                if (appState.jobState == JobState.IN_PROGRESS && appState.isForeground && !stopped) {
                     LaunchedEffect(key1 = appState.lastNotificationTime) {
                         delay(LAST_NOTIFICATION_TIMEOUT)
                         if (System.currentTimeMillis() - appState.lastNotificationTime >= LAST_NOTIFICATION_TIMEOUT) {
@@ -277,825 +228,92 @@ class ProgressActivity : ActivityBase() {
                     }
                 }
 
-                when (appState.jobState) {
-                    JobState.IN_PROGRESS, JobState.RECOVERABLE_ERROR -> {
-                        BackHandler { println("Ignoring back button") }
-                        TelemetryTraced("job_in_progress_screen") {
-                            JobInProgressView(mViewModel, requestNotificationsPermission = {
-                                requestNotificationsPermission()
-                            }, dismissNotificationsBanner = {
-                                mSettings.showNotificationsBanner = false
-                            })
-                        }
+                val wrote = appState.processedBytes > 0 || appState.isVerifying
+                val ended: Finished? = when {
+                    stopped -> Finished(false, cancelled = true, wrote = wrote, plan = handed?.plan)
+                    appState.jobState == JobState.SUCCESS -> Finished(true, plan = handed?.plan)
+                    appState.jobState == JobState.FATAL_ERROR -> Finished(
+                        false, wrote = wrote, plan = handed?.plan,
+                        message = Raw((appState.exception as FatalException).getUiMessage(this@ProgressActivity)),
+                    )
+                    else -> null
+                }
+                val actions = object : Actions {
+                    override fun stop() {
+                        stopped = true
+                        stopService(Intent(this@ProgressActivity, WorkerService::class.java))
                     }
 
-                    JobState.SUCCESS -> {
-                        BackHandler {
-                            startActivity(ZyperHomeActivity.intent(this@ProgressActivity))
-                            finish()
+                    override fun finished(ok: Boolean) = home(ok)
+                    override fun about() = startActivity(Intent(this@ProgressActivity, AboutActivity::class.java))
+                }
+                Column(Modifier.fillMaxSize().background(z.ground).safeDrawingPadding()) {
+                    Header(z, BuildConfig.VERSION_NAME, actions)
+                    WriteTrack(z, handed?.flow ?: emptyList())
+                    if (ended == null) {
+                        BackHandler { Log.d(TAG, "Ignoring back button") }
+                        KeepScreenOn()
+                        Working(z, workingView(appState, handed?.plan), actions) {
+                            if (appState.showNotificationsBanner && !appState.notificationsPermission) {
+                                Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Link(z, stringResource(R.string.zy_notify)) { requestNotificationsPermission() }
+                                    Link(z, stringResource(R.string.no_thanks)) { mSettings.showNotificationsBanner = false }
+                                }
+                            }
                         }
-                        TelemetryTraced("success_screen") {
-                            SuccessView()
-                        }
-                        // The writer kept the card reader claimed (com.zyperos.installer.CardHold), so
-                        // Android leaves the card alone: it can be unplugged as it is
-                        var showSafe by rememberSaveable { mutableStateOf(true) }
-                        if (showSafe) {
-                            AlertDialog(
-                                onDismissRequest = { showSafe = false },
-                                title = { Text(stringResource(R.string.zy_safe_remove_title)) },
-                                text = { Text(stringResource(R.string.zy_safe_remove_held)) },
-                                confirmButton = {
-                                    TextButton(onClick = { showSafe = false }) {
-                                        Text(stringResource(R.string.zy_safe_remove_ok))
-                                    }
-                                },
+                        if (appState.jobState == JobState.RECOVERABLE_ERROR && appState.exception is RecoverableException) {
+                            AutoJobRestarter(
+                                appState.sourceUri!!,
+                                appState.jobId,
+                                appState.isVerifying,
+                                appState.destDevice!!,
+                                appState.processedBytes
                             )
+                            ReconnectUsbDriveDialog(exception = appState.exception as RecoverableException)
                         }
-                    }
-
-                    JobState.FATAL_ERROR -> {
-                        TelemetryTraced("fatal_error_screen") {
-                            FatalErrorView(
-                                exception = appState.exception!! as FatalException,
-                                imageUri = appState.sourceUri!!,
-                                jobId = appState.jobId,
-                                device = appState.destDevice!!
-                            )
-                        }
+                    } else {
+                        BackHandler { home(ended.ok) }
+                        FinishedPage(z, finishedView(ended), actions)
                     }
                 }
-
             }
         }
     }
 }
 
-@Composable
-fun JobInProgressViewLayout(
-    modifier: Modifier = Modifier,
-    title: @Composable () -> Unit,
-    subTitle: @Composable () -> Unit,
-    graphic: @Composable (Modifier) -> Unit,
-    showNotificationsBanner: Boolean,
-    notificationsBanner: @Composable () -> Unit,
-    progress: @Composable ColumnScope.() -> Unit,
-) {
-
-    ScreenSizeLayoutSelector(
-        modifier = modifier,
-        normal = {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.SpaceBetween,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-
-                Column(
-                    modifier = Modifier
-                        .padding(16.dp, 48.dp, 16.dp, 16.dp)
-                        .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    title()
-                    subTitle()
-                }
-
-                ConstraintLayout(modifier = Modifier.fillMaxWidth()) {
-                    val (graphicRef, notificationsBannerRef) = createRefs()
-
-                    graphic(
-                        Modifier
-                            .fillMaxWidth()
-                            .constrainAs(graphicRef) {
-                                centerTo(parent)
-                            })
-
-                    if (showNotificationsBanner) {
-                        Box(modifier = Modifier.constrainAs(notificationsBannerRef) {
-                            bottom.linkTo(graphicRef.bottom)
-                            centerHorizontallyTo(parent)
-                        }) {
-                            notificationsBanner()
-                        }
-                    }
-                }
-
-                Box {
-                    Column(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .wrapContentSize(Alignment.TopStart)
-                            .widthIn(max = CONTENT_WIDTH)
-                            .align(Alignment.Center)
-                            .fillMaxWidth()
-                    ) {
-                        progress()
-                    }
-                }
-            }
-        },
-        compact = {
-            Row(
-                modifier = modifier
-                    .safeDrawingPadding()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                ConstraintLayout(
-                    modifier = Modifier
-                        .wrapContentSize(Alignment.TopStart)
-                        .fillMaxWidth(0.4f)
-                        .fillMaxHeight()
-                ) {
-                    val (graphicRef, notificationsBannerRef) = createRefs()
-
-                    graphic(
-                        Modifier
-                            .constrainAs(graphicRef) {
-                                centerTo(parent)
-                            }
-                    )
-
-                    if (showNotificationsBanner) {
-                        Box(modifier = Modifier.constrainAs(notificationsBannerRef) {
-                            bottom.linkTo(graphicRef.bottom)
-                            centerHorizontallyTo(parent)
-                        }) {
-                            notificationsBanner()
-                        }
-                    }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .padding(16.dp, 48.dp, 16.dp, 16.dp)
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        title()
-                        subTitle()
-                    }
-                    Column(
-                        verticalArrangement = Arrangement.Bottom,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        progress()
-                    }
-                }
-            }
+/** The write as the working screen shows it: written, then read back, with its speed and time left */
+private fun workingView(s: ProgressActivityState, plan: com.zyperos.installer.Plan?): WorkingView {
+    val steps = if (plan != null) stepsOf(plan) else listOf(WriteStep.GET, WriteStep.WRITE, WriteStep.READ_BACK)
+    val now = if (s.isVerifying) WriteStep.READ_BACK else WriteStep.WRITE
+    val verb = Res(if (s.isVerifying) R.string.zy_phase_reading_back else R.string.zy_phase_writing)
+    val phase = if (s.percent < 0 || s.totalBytes <= 0) Res(R.string.zy_phase_starting) else {
+        val parts = mutableListOf<com.zyperos.installer.Words>(bytesPhase(verb, s.processedBytes, s.totalBytes))
+        if (s.speed > 0) {
+            parts += Res(R.string.zy_phase_speed, String.format(Locale.getDefault(), "%.1f", s.speed / 1e6))
+            val left = (s.totalBytes - s.processedBytes) / s.speed
+            if (left >= 60) parts += Res(R.string.zy_eta_min, Math.round(left / 60).toInt())
+            else if (left > 0) parts += Res(R.string.zy_eta_s, maxOf(5, Math.round(left / 5).toInt() * 5))
         }
-    )
-}
-
-@Composable
-fun JobInProgressView(
-    viewModel: ProgressActivityViewModel,
-    requestNotificationsPermission: () -> Unit = {},
-    dismissNotificationsBanner: () -> Unit = {},
-) {
-    val uiState by viewModel.state.collectAsState()
-
-    KeepScreenOn()
-    JobInProgressViewLayout(
-        modifier = Modifier.fillMaxSize(),
-        title = {
-            Text(
-                modifier = Modifier.appiumTag(
-                    if (uiState.isVerifying)
-                        "verify_progress_title"
-                    else
-                        "write_progress_title"
-                ),
-                text = stringResource(
-                    if (uiState.isVerifying) R.string.verifying_image else R.string.writing_image
-                ),
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp),
-                textAlign = TextAlign.Center
-            )
-        },
-        subTitle = {
-            Text(
-                text = stringResource(R.string.please_avoid_using_your_device),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center
-            )
-        },
-        graphic = { modifier ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clipToBounds()
-                    .then(modifier)
-            ) {
-                Box(Modifier.rtlMirror()) {
-                    ConstraintLayout(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(256.dp)
-                    ) {
-                        val (usbDrive, imagesRow, magnifyingGlass) = createRefs()
-
-                        val numberOfImages = 3
-                        val imageWidth = 64
-                        val density = LocalDensity.current
-                        var rowSize by remember { mutableStateOf(IntSize.Zero) }
-                        val repeatWidth by remember(rowSize) {
-                            derivedStateOf {
-                                val dpWidth = with(density) { rowSize.width.toDp() }.value
-                                (dpWidth - (imageWidth * numberOfImages)) / (numberOfImages - 1) + imageWidth
-                            }
-                        }
-
-                        val anchorTransition =
-                            rememberInfiniteTransition(label = "anchorTransition")
-                        val anchor by anchorTransition.animateValue(
-                            initialValue = if (uiState.isVerifying) 100.dp else (100 + repeatWidth).dp,
-                            targetValue = if (uiState.isVerifying) (100 + repeatWidth).dp else 100.dp,
-                            typeConverter = TwoWayConverter(
-                                convertToVector = {
-                                    AnimationVector1D(
-                                        it.value
-                                    )
-                                },
-                                convertFromVector = { it.value.dp }),
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(2000, easing = LinearEasing),
-                                repeatMode = RepeatMode.Restart
-                            ),
-                            label = "anchor"
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .constrainAs(imagesRow) {
-                                    centerVerticallyTo(usbDrive)
-                                    if (uiState.isVerifying) {
-                                        absoluteLeft.linkTo(usbDrive.absoluteLeft, anchor)
-                                    } else {
-                                        absoluteRight.linkTo(usbDrive.absoluteRight, anchor)
-                                    }
-                                }
-                                .padding(bottom = 32.dp)
-                                .fillMaxWidth()
-                                .onSizeChanged {
-                                    rowSize = it
-                                }, horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            for (i in 0 until numberOfImages) Icon(
-                                imageVector = ImageVector.vectorResource(
-                                    id = R.drawable.ic_disk_image_large
-                                ),
-                                modifier = Modifier.size(imageWidth.dp),
-                                contentDescription = "",
-                            )
-                        }
-
-                        val bgColor = MaterialTheme.colorScheme.background
-                        Icon(
-                            imageVector = ImageVector.vectorResource(
-                                id = R.drawable.ic_usb_stick_large
-                            ),
-                            modifier = Modifier
-                                .constrainAs(usbDrive) {
-                                    centerTo(parent)
-                                }
-                                .padding(
-                                    // If we are verifying, the USB drive should be on the left
-                                    // Invert if we're in RTL mode
-                                    if (!(uiState.isVerifying xor (LocalLayoutDirection.current == LayoutDirection.Ltr)))
-                                        PaddingValues(end = 128.dp)
-                                    else
-                                        PaddingValues(start = 128.dp)
-                                )
-                                .drawBehind {
-                                    drawRect(
-                                        bgColor,
-                                        topLeft = with(density) {
-                                            Offset(
-                                                88.dp.toPx(),
-                                                22.dp.toPx()
-                                            )
-                                        },
-                                        size = with(density) {
-                                            DpSize(
-                                                80.dp,
-                                                180.dp
-                                            ).toSize()
-                                        })
-                                }
-                                .size(256.dp),
-                            contentDescription = "",
-                        )
-
-                        if (uiState.isVerifying) {
-                            Icon(
-                                imageVector = ImageVector.vectorResource(
-                                    id = R.drawable.ic_magnifying_glass
-                                ),
-                                modifier = Modifier
-                                    .constrainAs(magnifyingGlass) {
-                                        top.linkTo(imagesRow.top, 24.dp)
-                                        absoluteLeft.linkTo(usbDrive.absoluteLeft, 224.dp)
-                                    }
-                                    .size(96.dp),
-                                contentDescription = "",
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        showNotificationsBanner = uiState.showNotificationsBanner && !uiState.notificationsPermission,
-        notificationsBanner = {
-            Card(
-                modifier = Modifier.padding(16.dp),
-                elevation = CardDefaults.elevatedCardElevation(6.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.would_you_like_to_be_notified),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
-                    ) {
-                        OutlinedButton(
-                            modifier = Modifier
-                                .appiumTag("notifications_dismiss_button")
-                                .telemetryTag("notifications_dismiss_button"),
-                            onClick = dismissNotificationsBanner
-                        ) {
-                            Telemetry.addBreadcrumb(
-                                "User dismissed notifications banner",
-                                "notifications"
-                            )
-                            Text(text = stringResource(R.string.no_thanks))
-                        }
-                        Button(
-                            modifier = Modifier
-                                .appiumTag("notifications_enable_button")
-                                .telemetryTag("notifications_enable_button"),
-                            onClick = requestNotificationsPermission
-                        ) {
-                            Telemetry.addBreadcrumb(
-                                "User requested notifications",
-                                "notifications"
-                            )
-                            Text(text = stringResource(R.string.sure))
-                        }
-                    }
-                }
-            }
-        },
-        progress = {
-            Column(
-                modifier = Modifier.padding(horizontal = 32.dp)
-            ) {
-                val context = LocalContext.current
-                // Queried once per URI: recomposing on every progress update would spam the provider
-                val sourceName = remember(uiState.sourceUri) {
-                    uiState.sourceUri?.getDisplayName(context)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = if (uiState.isVerifying) stringResource(R.string.verifying) else stringResource(
-                            R.string.copying
-                        )
-                    )
-                    Text(
-                        text = " " + if (uiState.isVerifying) uiState.destDevice?.name
-                        else sourceName,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = if (uiState.isVerifying) stringResource(
-                            R.string.against
-                        ) else stringResource(R.string.to)
-                    )
-                    Text(
-                        text = " " + if (uiState.isVerifying) sourceName
-                        else uiState.destDevice?.name,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    text = when {
-                        uiState.percent >= 0 -> stringResource(
-                            if (uiState.isVerifying) R.string.zy_progress_checked else R.string.zy_progress_written,
-                            uiState.processedBytes.toHRSize(), uiState.totalBytes.toHRSize(), uiState.speed.toHRSize()
-                        )
-                        else -> stringResource(R.string.getting_ready)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            if (uiState.percent >= 0) {
-                LinearProgressIndicator(
-                    progress = { uiState.percent / 100f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    color = MaterialTheme.colorScheme.primary
-                )
-            } else {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        },
-    )
-
-    if (uiState.jobState == JobState.RECOVERABLE_ERROR && uiState.exception != null && uiState.exception is RecoverableException) {
-        AutoJobRestarter(
-            uiState.sourceUri!!,
-            uiState.jobId,
-            uiState.isVerifying,
-            uiState.destDevice!!,
-            uiState.processedBytes
-        )
-        ReconnectUsbDriveDialog(exception = uiState.exception as RecoverableException)
+        com.zyperos.installer.Joined(parts)
     }
-}
-
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun SuccessViewLayout(
-    modifier: Modifier = Modifier,
-    title: @Composable () -> Unit,
-    animation: @Composable () -> Unit,
-    buttons: @Composable FlowRowScope.() -> Unit,
-    bottomCard: @Composable () -> Unit,
-) {
-    ScreenSizeLayoutSelector(
-        modifier = modifier,
-        normal = {
-            Column(
-                modifier = Modifier
-                    .wrapContentSize(Alignment.TopStart)
-                    .widthIn(max = CONTENT_WIDTH)
-                    .align(Alignment.Center)
-                    .fillMaxSize()
-                    .safeDrawingPadding()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-
-                Box(
-                    Modifier
-                        .padding(48.dp, 48.dp, 48.dp, 16.dp)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    title()
-                }
-
-                Box(
-                    Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    animation()
-                }
-
-                Column(
-                    Modifier
-                        .padding(16.dp)
-                        .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            8.dp,
-                            Alignment.CenterHorizontally
-                        )
-                    ) {
-                        buttons()
-                    }
-                    bottomCard()
-                }
-            }
-        },
-        compact = {
-            Row(
-                modifier = modifier
-                    .safeDrawingPadding()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.4f)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    animation()
-                }
-
-                Column(
-                    modifier = Modifier
-                        .padding(32.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    title()
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            8.dp,
-                            Alignment.CenterHorizontally
-                        )
-                    ) {
-                        buttons()
-                    }
-                    bottomCard()
-                }
-            }
-        }
+    val detail = when {
+        s.isVerifying -> Res(R.string.zy_detail_read_back)
+        plan?.action == Action.UPDATE -> Res(R.string.zy_detail_write_update)
+        else -> Res(R.string.zy_detail_write_fresh)
+    }
+    return WorkingView(
+        title = plan?.let { titleOf(it) } ?: Res(R.string.zy_working_card_only),
+        sub = plan?.let { subOf(it) } ?: Raw(s.destDevice?.name ?: ""),
+        steps = steps, now = now,
+        part = if (s.percent >= 0) s.percent / 100f else null,
+        phase = phase, detail = detail,
     )
 }
 
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun SuccessView() {
-    SuccessViewLayout(
-        modifier = Modifier.fillMaxSize(),
-        title = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    modifier = Modifier.appiumTag("success_write_title"),
-                    text = stringResource(R.string.image_written_successfully),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp),
-                )
-            }
-        },
-        animation = {
-            val composition by rememberLottieComposition(
-                LottieCompositionSpec.RawRes(R.raw.animated_check)
-            )
-
-            Column(
-                modifier = Modifier
-                    .padding(32.dp)
-                    .rtlMirror(),
-                verticalArrangement = Arrangement.spacedBy(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-
-
-                val progress by animateLottieCompositionAsState(composition)
-                val lottieDynamicProperties = rememberLottieDynamicProperties(
-                    rememberLottieDynamicProperty(
-                        property = LottieProperty.COLOR_FILTER,
-                        value = PorterDuffColorFilter(
-                            MaterialTheme.colorScheme.primary.toArgb(),
-                            PorterDuff.Mode.SRC_ATOP
-                        ),
-                        keyPath = arrayOf("**")
-                    )
-                )
-                LottieAnimation(
-                    composition, progress = { progress }, modifier = Modifier.size(256.dp),
-                    dynamicProperties = lottieDynamicProperties
-                )
-
-            }
-        },
-        buttons = {
-            val context = LocalContext.current
-            val activity = context.activity
-            Button(onClick = {
-                context.startActivity(ZyperHomeActivity.intent(context))
-                activity?.finish()
-            }) {
-                Text(stringResource(R.string.zy_back_to_installer))
-            }
-        },
-        bottomCard = {},
-    )
-}
-
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun FatalErrorViewLayout(
-    modifier: Modifier = Modifier,
-    title: @Composable () -> Unit,
-    message: @Composable () -> Unit,
-    suggestion: @Composable () -> Unit,
-    icon: @Composable () -> Unit,
-    buttons: @Composable FlowRowScope.() -> Unit,
-) {
-    ScreenSizeLayoutSelector(
-        modifier = modifier,
-        normal = {
-            Box(
-                modifier = Modifier
-                    .wrapContentSize(Alignment.TopStart)
-                    .widthIn(max = CONTENT_WIDTH)
-                    .align(Alignment.Center)
-                    .fillMaxSize()
-                    .safeDrawingPadding()
-                    .verticalScroll(rememberScrollState()),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    modifier = Modifier.padding(32.dp),
-                    verticalArrangement = Arrangement.spacedBy(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    title()
-                    message()
-                    suggestion()
-                    icon()
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            8.dp,
-                            Alignment.CenterHorizontally
-                        )
-                    ) {
-                        buttons()
-                    }
-                }
-            }
-        },
-        compact = {
-            Row(
-                modifier = modifier
-                    .safeDrawingPadding()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.4f)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    icon()
-                }
-
-                Column(
-                    modifier = Modifier
-                        .padding(32.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    title()
-                    message()
-                    suggestion()
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            8.dp,
-                            Alignment.CenterHorizontally
-                        )
-                    ) {
-                        buttons()
-                    }
-                }
-            }
-        }
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun FatalErrorView(
-    exception: FatalException,
-    imageUri: Uri,
-    jobId: Int,
-    device: UsbMassStorageDeviceDescriptor,
-) {
-    FatalErrorViewLayout(
-        modifier = Modifier.fillMaxSize(),
-        title = {
-            Text(
-                modifier = Modifier.appiumTag("fatal_error_title"),
-                text = stringResource(R.string.there_was_an_error),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp),
-            )
-        },
-        message = {
-            val context = LocalContext.current
-            Text(
-                text = exception.getUiMessage(context),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        suggestion = {
-            // The player's to fix, not a bug to report: a card too small, a Flash Drive, a card
-            // that isn't this handheld's
-            if (exception !is NotEnoughSpaceException && exception !is FlashDriveRefusedException &&
-                exception !is UpdateRefusedException
-            ) {
-                Text(
-                    text = stringResource(R.string.please_report_fatal_issue),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        icon = {
-            Icon(
-                modifier = Modifier.size(256.dp),
-                imageVector = ImageVector.vectorResource(
-                    id = R.drawable.ic_write_to_usb_failed_large
-                ),
-                contentDescription = stringResource(R.string.error),
-            )
-        },
-        buttons = {
-            val context = LocalContext.current
-            val activity = context.activity
-            OutlinedButton(onClick = {
-                activity?.startActivity(Intent(Intent.ACTION_VIEW, com.zyperos.installer.ZyperLinks.ISSUES.toUri()))
-            }) {
-                Text(text = stringResource(R.string.view_github_issues))
-            }
-
-            if (exception is VerificationFailedException && activity != null) {
-                Button(onClick = {
-                    val serviceIntent = getStartJobIntent(
-                        imageUri,
-                        device,
-                        jobId,
-                        0,
-                        false,
-                        activity,
-                        WorkerService::class.java
-                    )
-                    Log.d(TAG, "Starting service with intent: $serviceIntent")
-                    activity.startForegroundServiceCompat(serviceIntent)
-                }) {
-                    Text(stringResource(R.string.try_again))
-                }
-            }
-
-            Button({
-                context.startActivity(ZyperHomeActivity.intent(context))
-                activity?.finish()
-            }) {
-                Text(text = stringResource(R.string.zy_back_to_installer))
-            }
-        }
-    )
-}
-
+/** How the write ended; with no plan (the app started again meanwhile), in fewer words */
+private fun finishedView(f: Finished): FinishedView =
+    if (f.ok && f.plan == null) FinishedView(true, Res(R.string.zy_finished_written), Res(R.string.zy_finished_held), false, Res(R.string.zy_finished_put_in))
+    else finishedOf(f)
 
 @Composable
 fun AutoJobRestarter(
@@ -1214,129 +432,5 @@ fun AutoJobRestarter(
     LaunchedEffect(Unit) {
         delay(RESTART_SETTLE_DELAY_MS)
         for (usbDevice in usbManager.deviceList.values) onUsbAttached(usbDevice)
-    }
-}
-
-@PreviewScreenSizes
-@Composable
-fun SuccessViewPreview() {
-    val viewModel = remember { ProgressActivityViewModel() }
-    MainView(viewModel) {
-        SuccessView()
-    }
-}
-
-@PreviewScreenSizes
-@Composable
-fun WriteErrorViewPreview() {
-    val viewModel = remember { ProgressActivityViewModel() }
-    MainView(viewModel) {
-        FatalErrorView(
-            exception = NotEnoughSpaceException(1234, 5678),
-            Uri.EMPTY,
-            1337,
-            UsbMassStorageDeviceDescriptor()
-        )
-    }
-}
-
-@PreviewScreenSizes
-@Composable
-fun VerificationErrorViewPreview() {
-    val viewModel = remember { ProgressActivityViewModel() }
-    MainView(viewModel) {
-        FatalErrorView(
-            exception = VerificationFailedException(),
-            Uri.EMPTY,
-            1337,
-            UsbMassStorageDeviceDescriptor()
-        )
-    }
-}
-
-@PreviewScreenSizes
-@Composable
-fun ExceptionCardsPreview() {
-    val viewModel = remember { ProgressActivityViewModel() }
-    MainView(viewModel) {
-        LazyColumn(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                RecoverableExceptionExplanationCard(
-                    exception = UsbCommunicationException(
-                        LibusbException("yolo", LibusbError.NO_DEVICE)
-                    )
-                )
-            }
-            item {
-                RecoverableExceptionExplanationCard(
-                    exception = UsbCommunicationException()
-                )
-            }
-            item {
-                RecoverableExceptionExplanationCard(
-                    exception = InitException("yolo")
-                )
-            }
-            item {
-                RecoverableExceptionExplanationCard(
-                    exception = MissingPermissionException()
-                )
-            }
-        }
-    }
-}
-
-@PreviewScreenSizes
-@Composable
-fun ReconnectUsbDriveDialogPreview() {
-    val viewModel = remember { ProgressActivityViewModel() }
-    MainView(viewModel) {
-        ReconnectUsbDriveDialog(
-            UsbCommunicationException(LibusbException("yolo", LibusbError.NO_DEVICE))
-        )
-    }
-}
-
-@PreviewScreenSizes
-@Composable
-fun ProgressViewPreview() {
-    val viewModel = remember {
-        ProgressActivityViewModel().apply {
-            setState(state.value.copy(showNotificationsBanner = false))
-        }
-    }
-
-    val progressTransition = rememberInfiniteTransition(label = "progressTransition")
-    val progress by progressTransition.animateFloat(
-        initialValue = 0f, targetValue = 2f, animationSpec = infiniteRepeatable(
-            animation = tween(10000, easing = LinearEasing), repeatMode = RepeatMode.Restart
-        ),
-        label = "progress"
-    )
-    LaunchedEffect(progress) {
-        viewModel.setState(
-            viewModel.state.value.copy(
-                percent = ((progress * 100) % 100).toInt(),
-                processedBytes = ((progress * 1000000000) % 1000000000).toLong(),
-                totalBytes = 1000000000,
-                speed = 10000000f,
-                isVerifying = progress > 1
-            )
-        )
-    }
-
-    MainView(viewModel) {
-        JobInProgressView(
-            viewModel,
-            dismissNotificationsBanner = {
-                viewModel.setState(
-                    viewModel.state.value.copy(showNotificationsBanner = false)
-                )
-            },
-        )
     }
 }

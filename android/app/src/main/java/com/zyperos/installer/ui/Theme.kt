@@ -20,7 +20,7 @@ val Lexend = FontFamily(
 
 /** One theme's colors (Design.kt's, from tools/designdef.py) as Compose colors */
 @Immutable
-class ZyColors(p: DesignPalette) {
+class ZyColors(p: DesignPalette, dark: Boolean) {
     val ground = Color(p.ground)
     val surface = Color(p.surface)
     val raised = Color(p.raised)
@@ -35,9 +35,12 @@ class ZyColors(p: DesignPalette) {
     val warning = Color(p.warning)
     val ink = Color(p.ink)
 
+    /** Text on warning as a fill (the erase's choice and button): Beard's surface, Salt & Pepper's ground */
+    val onWarning = if (dark) ground else surface
+
     companion object {
-        val Light = ZyColors(Design.light)
-        val Dark = ZyColors(Design.dark)
+        val Light = ZyColors(Design.light, false)
+        val Dark = ZyColors(Design.dark, true)
     }
 }
 

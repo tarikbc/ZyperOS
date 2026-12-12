@@ -48,12 +48,9 @@ Apache License 2.0, with its notice in the file.
 | AndroidX Core KTX | 1.18.0 | Apache License 2.0 | same |
 | AndroidX Lifecycle (runtime-ktx, service) | 2.10.0 | Apache License 2.0 | same |
 | AndroidX LocalBroadcastManager | 1.1.0 | Apache License 2.0 | same |
-| ConstraintLayout for Compose | 1.1.2 | Apache License 2.0 | same |
 | Jetpack Compose (ui, ui-graphics, tooling preview, material icons extended) | BOM 2026.06.00 | Apache License 2.0 | same |
 | Compose Material 3 | 1.4.0 | Apache License 2.0 | same |
-| Compose Material 3 Adaptive | 1.2.0 | Apache License 2.0 | same |
 | Material Components for Android | 1.14.0 | Apache License 2.0 | <https://github.com/material-components/material-components-android> |
-| Lottie for Compose | 6.7.1 | Apache License 2.0 | <https://github.com/airbnb/lottie-android> |
 | Kotlin standard library, and kotlinx.coroutines through AndroidX | Kotlin 2.4.21 | Apache License 2.0 | <https://github.com/JetBrains/kotlin> |
 
 ## The font

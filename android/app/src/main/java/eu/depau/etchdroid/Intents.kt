@@ -42,19 +42,6 @@ private fun mkIntent(
 ) = if (packageContext != null && cls != null) Intent(packageContext, cls)
 else Intent()
 
-fun getConfirmOperationActivityIntent(
-    sourceUri: Uri,
-    destDevice: UsbMassStorageDeviceDescriptor,
-    packageContext: Context? = null,
-    cls: Class<*>? = null,
-): Intent {
-    return mkIntent(packageContext, cls).apply {
-        data = sourceUri
-        putExtra("sourceUri", sourceUri)
-        putExtra("destDevice", destDevice)
-    }
-}
-
 fun getStartJobIntent(
     sourceUri: Uri,
     destDevice: UsbMassStorageDeviceDescriptor,

@@ -7,5 +7,4 @@ object ZyperLinks {
     const val LICENSE = "$REPO/blob/main/LICENSE"
     const val NOTICE = "$REPO/blob/main/NOTICE"
     const val THIRD_PARTY = "$REPO/blob/main/android/THIRD-PARTY.md"
-    const val ISSUES = "$REPO/issues"
 }

@@ -9,8 +9,15 @@ Writes android/app/src/main/assets/installer-data.json, which the Android app
 reads from its assets, from what is already the truth in this repository:
 
   installer/src-tauri/src/cards.rs     the handhelds the installer offers, in
-                                       their order, and which has boards to
-                                       pick
+                                       their order, which has boards to pick,
+                                       and which runs ports
+  installer/ui/app.js                  the line under a handheld's name on the
+                                       page (DEVICES' note), and the home's
+                                       systems the Systems step lists (its
+                                       SYSTEMS, which home.rs's test holds to
+                                       config/systems.cfg)
+  installer/src-tauri/src/home.rs      the file an erase's systems left off go
+                                       in, and its line
   config/handhelds, config/devices     which image carries a handheld ("id
                                        image"), and the images a release has
   src/device/<id>_profile.c            each one's name and boot label
@@ -91,8 +98,14 @@ def carriers():
     return out
 
 
+def page(name):
+    """A list app.js keeps between /* name */ and /* /name */, as JSON"""
+    return json.loads(one(r"/\* %s \*/(.*?)/\* /%s \*/" % (name, name), read("installer/ui/app.js"), "app.js's " + name))
+
+
 def handhelds():
     released = set(ids("config/devices"))
+    notes = {d["id"]: d["note"] for d in page("devices")}
     image_of = carriers()
     cards = read(SRC + "/cards.rs")
     install = read(SRC + "/install.rs")
@@ -119,7 +132,10 @@ def handhelds():
             "brick_system": brick,
             "update_skip": skips[brick],
             "boards": "boards: &[]" not in body,
+            "ports": one(r"^\s*ports: (true|false),", body, d + "'s ports") == "true",
             "carried_by": "" if image == d else image,
+            # What a player checks before choosing it (the Brick Pro's TG4040)
+            "note": notes.get(d, ""),
         })
     return out
 
@@ -193,6 +209,18 @@ def closed():
     }
 
 
+def systems():
+    """The home's systems, in its order: each one's tag and name, and whether
+    it is an engine or an app (no console of its own), the Systems step's
+    second group"""
+    return [{"tag": s["tag"], "name": s["name"], "app": bool(s.get("app"))} for s in page("systems")]
+
+
+def home():
+    t = read(SRC + "/home.rs")
+    return {"file": strings(rust_const(t, "FILE"))[0], "key": strings(rust_const(t, "KEY"))[0]}
+
+
 def data():
     install = read(SRC + "/install.rs")
     release = read(SRC + "/release.rs")
@@ -210,6 +238,8 @@ def data():
         "carried": carried(),
         "r36s": r36s(),
         "closed": closed(),
+        "systems": systems(),
+        "home": home(),
         "flash_drive_vendor": one(r'^#define INQUIRY_VENDOR\s+"([^"]+)"', inquiry, "INQUIRY_VENDOR"),
     }
 
@@ -229,7 +259,7 @@ def main():
         if have != want:
             print("  FAIL %s is not what tools/installer-data.py writes: run `make installer-data`" % OUT)
             sys.exit(1)
-        print("installer-data: the Android app's data is the handhelds', the boards', the updates' and the closed files' as the repository has them")
+        print("installer-data: the Android app's data is the handhelds', the boards', the updates', the closed files' and the home's systems' as the repository has them")
         return
     if have != want:
         os.makedirs(os.path.dirname(path), exist_ok=True)

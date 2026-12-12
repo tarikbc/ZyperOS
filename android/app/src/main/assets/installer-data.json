@@ -13,7 +13,9 @@
       "brick_system": false,
       "update_skip": 32768,
       "boards": false,
-      "carried_by": ""
+      "ports": true,
+      "carried_by": "",
+      "note": ""
     },
     {
       "id": "brick",
@@ -23,7 +25,9 @@
       "brick_system": true,
       "update_skip": 131072,
       "boards": false,
-      "carried_by": ""
+      "ports": true,
+      "carried_by": "",
+      "note": ""
     },
     {
       "id": "smartpro",
@@ -33,7 +37,9 @@
       "brick_system": true,
       "update_skip": 131072,
       "boards": false,
-      "carried_by": ""
+      "ports": true,
+      "carried_by": "",
+      "note": ""
     },
     {
       "id": "r36s",
@@ -43,7 +49,9 @@
       "brick_system": false,
       "update_skip": 32768,
       "boards": true,
-      "carried_by": ""
+      "ports": true,
+      "carried_by": "",
+      "note": ""
     },
     {
       "id": "brickpro",
@@ -53,7 +61,9 @@
       "brick_system": true,
       "update_skip": 131072,
       "boards": false,
-      "carried_by": "brick"
+      "ports": true,
+      "carried_by": "brick",
+      "note": "TG4040 only"
     },
     {
       "id": "g350",
@@ -63,7 +73,9 @@
       "brick_system": false,
       "update_skip": 32768,
       "boards": false,
-      "carried_by": ""
+      "ports": true,
+      "carried_by": "",
+      "note": ""
     }
   ],
   "update_through": 2,
@@ -431,6 +443,242 @@
         "sha256": "a504e3517d45b70404495c6a810fd04231a5d70143d9efac9ffd3de4caf14cdd"
       }
     ]
+  },
+  "systems": [
+    {
+      "tag": "A2600",
+      "name": "Atari 2600",
+      "app": false
+    },
+    {
+      "tag": "GW",
+      "name": "Game & Watch",
+      "app": false
+    },
+    {
+      "tag": "COLECO",
+      "name": "ColecoVision",
+      "app": false
+    },
+    {
+      "tag": "A5200",
+      "name": "Atari 5200",
+      "app": false
+    },
+    {
+      "tag": "VECTREX",
+      "name": "Vectrex",
+      "app": false
+    },
+    {
+      "tag": "SG1000",
+      "name": "SG-1000",
+      "app": false
+    },
+    {
+      "tag": "NES",
+      "name": "NES",
+      "app": false
+    },
+    {
+      "tag": "MSX2",
+      "name": "MSX2",
+      "app": false
+    },
+    {
+      "tag": "A7800",
+      "name": "Atari 7800",
+      "app": false
+    },
+    {
+      "tag": "SMS",
+      "name": "Master System",
+      "app": false
+    },
+    {
+      "tag": "GB",
+      "name": "Game Boy",
+      "app": false
+    },
+    {
+      "tag": "MD",
+      "name": "Genesis",
+      "app": false
+    },
+    {
+      "tag": "PCE",
+      "name": "TurboGrafx-16",
+      "app": false
+    },
+    {
+      "tag": "LYNX",
+      "name": "Atari Lynx",
+      "app": false
+    },
+    {
+      "tag": "GG",
+      "name": "Game Gear",
+      "app": false
+    },
+    {
+      "tag": "NEOGEO",
+      "name": "Neo Geo",
+      "app": false
+    },
+    {
+      "tag": "SFC",
+      "name": "SNES",
+      "app": false
+    },
+    {
+      "tag": "SEGACD",
+      "name": "Sega CD",
+      "app": false
+    },
+    {
+      "tag": "3DO",
+      "name": "3DO",
+      "app": false
+    },
+    {
+      "tag": "DOOM",
+      "name": "Doom",
+      "app": true
+    },
+    {
+      "tag": "32X",
+      "name": "32X",
+      "app": false
+    },
+    {
+      "tag": "SATURN",
+      "name": "Saturn",
+      "app": false
+    },
+    {
+      "tag": "VB",
+      "name": "Virtual Boy",
+      "app": false
+    },
+    {
+      "tag": "PS1",
+      "name": "PlayStation",
+      "app": false
+    },
+    {
+      "tag": "NEOCD",
+      "name": "Neo Geo CD",
+      "app": false
+    },
+    {
+      "tag": "N64",
+      "name": "Nintendo 64",
+      "app": false
+    },
+    {
+      "tag": "NGP",
+      "name": "Neo Geo Pocket",
+      "app": false
+    },
+    {
+      "tag": "GBC",
+      "name": "Game Boy Color",
+      "app": false
+    },
+    {
+      "tag": "WS",
+      "name": "WonderSwan",
+      "app": false
+    },
+    {
+      "tag": "NGPC",
+      "name": "Neo Geo Pocket Color",
+      "app": false
+    },
+    {
+      "tag": "DC",
+      "name": "Dreamcast",
+      "app": false
+    },
+    {
+      "tag": "WSC",
+      "name": "WonderSwan Color",
+      "app": false
+    },
+    {
+      "tag": "J2ME",
+      "name": "J2ME",
+      "app": true
+    },
+    {
+      "tag": "GBA",
+      "name": "Game Boy Advance",
+      "app": false
+    },
+    {
+      "tag": "SCUMMVM",
+      "name": "ScummVM",
+      "app": true
+    },
+    {
+      "tag": "PKMINI",
+      "name": "Pokémon Mini",
+      "app": false
+    },
+    {
+      "tag": "OPENBOR",
+      "name": "OpenBOR",
+      "app": true
+    },
+    {
+      "tag": "NDS",
+      "name": "Nintendo DS",
+      "app": false
+    },
+    {
+      "tag": "PSP",
+      "name": "PSP",
+      "app": false
+    },
+    {
+      "tag": "PICO8",
+      "name": "PICO-8",
+      "app": true
+    },
+    {
+      "tag": "TIC80",
+      "name": "TIC-80",
+      "app": true
+    },
+    {
+      "tag": "ARCADE",
+      "name": "Arcade",
+      "app": false
+    },
+    {
+      "tag": "MAME",
+      "name": "MAME",
+      "app": false
+    },
+    {
+      "tag": "NAOMI",
+      "name": "NAOMI",
+      "app": false
+    },
+    {
+      "tag": "AW",
+      "name": "Atomiswave",
+      "app": false
+    },
+    {
+      "tag": "PRT",
+      "name": "Ports",
+      "app": true
+    }
+  ],
+  "home": {
+    "file": "zyperos-home.txt",
+    "key": "hidden="
   },
   "flash_drive_vendor": "ZyperOS"
 }
