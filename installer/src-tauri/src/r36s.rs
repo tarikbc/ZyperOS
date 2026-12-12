@@ -569,7 +569,7 @@ mod tests {
         let start = js.find("/* r36s-boards */").expect("the demo's boards") + "/* r36s-boards */".len();
         let end = js.find("/* /r36s-boards */").expect("their end");
         let demo: serde_json::Value = serde_json::from_str(&js[start..end]).unwrap();
-        assert_eq!(demo, serde_json::to_value(BOARDS).unwrap());
+        assert_eq!(demo, serde_json::to_value(&BOARDS[..]).unwrap());
     }
 
     #[test]
