@@ -50,12 +50,14 @@ static unsigned parse_color(const char *f)
 typedef struct {
 	char name[96];
 	unsigned bytes[CFG_BIOS_SIZES];
+	char md5[CFG_BIOS_MD5][CFG_MD5_HEX];   /* firmware-md5 lines */
 } fw_line;
 
 /* Each of a shelf's disc bios names gets the sizes its firmware line gives,
  * in the field's order; a name no line gives stays 0, which checks nothing
  * but that the file is there */
-static void names_sized(const char *p, unsigned (*bytes)[CFG_BIOS_SIZES], const fw_line *fw, int nfw)
+static void names_sized(const char *p, unsigned (*bytes)[CFG_BIOS_SIZES],
+                        char (*md5)[CFG_BIOS_MD5][CFG_MD5_HEX], const fw_line *fw, int nfw)
 {
 	int k, j;
 
@@ -64,7 +66,10 @@ static void names_sized(const char *p, unsigned (*bytes)[CFG_BIOS_SIZES], const 
 
 		for (j = 0; j < nfw; j++)
 			if (strlen(fw[j].name) == n && !strncmp(fw[j].name, p, n))
+			{
 				memcpy(bytes[k], fw[j].bytes, sizeof bytes[k]);
+				memcpy(md5[k], fw[j].md5, sizeof md5[k]);
+			}
 		p += n;
 		if (*p) p++;
 	}
@@ -74,8 +79,8 @@ static void names_sized(const char *p, unsigned (*bytes)[CFG_BIOS_SIZES], const 
  * the same way */
 static void bios_sizes_apply(system_cfg *s, const fw_line *fw, int nfw)
 {
-	names_sized(s->disc_bios, s->bios_bytes, fw, nfw);
-	names_sized(s->type_bios, s->type_bios_bytes, fw, nfw);
+	names_sized(s->disc_bios, s->bios_bytes, s->bios_md5, fw, nfw);
+	names_sized(s->type_bios, s->type_bios_bytes, s->type_bios_md5, fw, nfw);
 }
 
 /* sys|display name|rom folder|core|tag|card|RRGGBB|extensions */
@@ -137,19 +142,49 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 			}
 			continue;
 		}
-		if (n == 3 && !strcmp(fld[0], "firmware")) {
-			if (nfw < (int)(sizeof fw / sizeof fw[0])) {
+		if (n == 3 && (!strcmp(fld[0], "firmware") || !strcmp(fld[0], "firmware-md5"))) {
+			fw_line *w = NULL;
+			int j;
+
+			/* One entry per name, whichever of its two lines comes first */
+			for (j = 0; j < nfw; j++)
+				if (!strcmp(fw[j].name, fld[1])) w = &fw[j];
+			if (!w && nfw < (int)(sizeof fw / sizeof fw[0])) {
+				w = &fw[nfw++];
+				memset(w, 0, sizeof *w);
+				snprintf(w->name, sizeof w->name, "%s", fld[1]);
+			}
+			if (w && !strcmp(fld[0], "firmware")) {
 				char *p = fld[2], *e;
 				int k;
 
-				memset(&fw[nfw], 0, sizeof fw[nfw]);
-				snprintf(fw[nfw].name, sizeof fw[nfw].name, "%s", fld[1]);
 				for (k = 0; k < CFG_BIOS_SIZES && *p; k++) {
-					fw[nfw].bytes[k] = (unsigned)strtoul(p, &e, 10);
+					w->bytes[k] = (unsigned)strtoul(p, &e, 10);
 					if (e == p) break;
 					p = e + (*e == ',');
 				}
-				nfw++;
+			} else if (w) {
+				/* firmware-md5|name|hex[,hex]: 32 hex digits each, kept
+				 * lowercase; anything else is skipped, so a mistyped sum
+				 * proves nothing */
+				const char *p = fld[2];
+				int k;
+
+				for (k = 0; k < CFG_BIOS_MD5 && *p;) {
+					size_t len = strcspn(p, ",");
+					size_t i;
+					bool ok = len == CFG_MD5_HEX - 1;
+
+					for (i = 0; ok && i < len; i++)
+						if (!isxdigit((unsigned char)p[i])) ok = false;
+					if (ok) {
+						for (i = 0; i < len; i++) w->md5[k][i] = (char)tolower((unsigned char)p[i]);
+						w->md5[k][len] = '\0';
+						k++;
+					}
+					p += len;
+					if (*p) p++;
+				}
 			}
 			continue;
 		}

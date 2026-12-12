@@ -1,13 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "biosfile.h"
 
+#include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "atomic.h"
 #include "i18n.h"
+#include "md5.h"
 
 /* A name is there when it is a file that can be read: what the launcher
  * asked before it knew sizes (access R_OK), less a folder of the name */
@@ -86,15 +90,19 @@ static bool type_of(const char *file, const char *exts)
 }
 
 /* The names `file` needs, and their sizes: see bios_needs */
+typedef const char (*bios_md5s)[CFG_BIOS_MD5][CFG_MD5_HEX];
+
 static const char *names_for(const system_cfg *s, const char *file, bool disc,
-                             const unsigned (**bytes)[CFG_BIOS_SIZES])
+                             const unsigned (**bytes)[CFG_BIOS_SIZES], bios_md5s *md5)
 {
 	if (s->type_bios[0] && type_of(file, s->type_exts)) {
 		*bytes = (const unsigned (*)[CFG_BIOS_SIZES])s->type_bios_bytes;
+		if (md5) *md5 = (bios_md5s)s->type_bios_md5;
 		return s->type_bios;
 	}
 	if (s->disc_bios[0] && (s->bios_every || disc)) {
 		*bytes = (const unsigned (*)[CFG_BIOS_SIZES])s->bios_bytes;
+		if (md5) *md5 = (bios_md5s)s->bios_md5;
 		return s->disc_bios;
 	}
 	return NULL;
@@ -104,14 +112,14 @@ bool bios_needs(const system_cfg *s, const char *file, bool disc)
 {
 	const unsigned (*bytes)[CFG_BIOS_SIZES];
 
-	return names_for(s, file, disc, &bytes) != NULL;
+	return names_for(s, file, disc, &bytes, NULL) != NULL;
 }
 
 bios_state bios_check_file(const system_cfg *s, const char *file, bool disc, const char *dir,
                            bios_result *r)
 {
 	const unsigned (*bytes)[CFG_BIOS_SIZES] = NULL;
-	const char *names = names_for(s, file, disc, &bytes);
+	const char *names = names_for(s, file, disc, &bytes, NULL);
 
 	if (!names) {
 		memset(r, 0, sizeof *r);
@@ -156,4 +164,195 @@ void bios_message(const bios_result *r, char *out, size_t n)
 		snprintf(out, n, T(S_LAUNCH_BIOS_HIDES), r->name, have, r->good);
 	else
 		snprintf(out, n, T(S_LAUNCH_BIOS_SIZE), r->name, have, want);
+}
+
+/* ---- fixing an overdumped file by itself ---------------------------------- */
+
+/* No firmware is bigger than a Dreamcast's 2 MB; a file far past that is not
+ * a dump with a tail, and is not read whole */
+#define FIX_MAX (16u * 1024 * 1024)
+#define COPIER_HEADER 512u
+
+static bool md5_known(const char (*known)[CFG_MD5_HEX], const char *hex)
+{
+	int i;
+
+	for (i = 0; i < CFG_BIOS_MD5 && known[i][0]; i++)
+		if (!strcmp(known[i], hex)) return true;
+	return false;
+}
+
+static bool write_all(FILE *f, const unsigned char *p, size_t n)
+{
+	return fwrite(p, 1, n, f) == n;
+}
+
+/* `path`'s bytes put in place of it by an atomic rename, or nothing changed */
+static bool put_file(const char *path, const unsigned char *p, size_t n)
+{
+	FILE *f = atomic_open(path, 0644);
+
+	if (!f) return false;
+	if (!write_all(f, p, n)) {
+		atomic_abort(f, path);
+		return false;
+	}
+	return atomic_commit(f, path);
+}
+
+/* The file at `path` (`size` bytes, not a size it is declared to be) when one
+ * cut of it, a copier's header dropped, an overdump's tail dropped to a
+ * declared size, or both, is a dump `known` names by MD5; nothing else is ever
+ * written. The original goes to path.orig first, never over one already
+ * there; the fixed file replaces the name by an atomic rename. Either step
+ * failing leaves the card as it was found. */
+static bios_fix_state fix_one(const char *path, off_t size, const unsigned *want,
+                              const char (*known)[CFG_MD5_HEX])
+{
+	static const unsigned heads[] = { 0, COPIER_HEADER };
+	char orig[CFG_STR * 3 + 8], hex[CFG_MD5_HEX];
+	unsigned char *buf;
+	struct stat st;
+	size_t cut_at = 0, cut_len = 0;
+	bool found = false;
+	FILE *f;
+	size_t i, w;
+
+	if (!known[0][0] || size <= 0 || (unsigned long long)size > FIX_MAX) return BIOS_FIX_NO;
+	snprintf(orig, sizeof orig, "%s.orig", path);
+	if (lstat(orig, &st) == 0) {
+		fprintf(stderr, "bios: %s not fixed, %s is already there\n", path, orig);
+		return BIOS_FIX_NO;
+	}
+	if (!(buf = malloc((size_t)size))) return BIOS_FIX_NO;
+	f = fopen(path, "rb");
+	if (!f || fread(buf, 1, (size_t)size, f) != (size_t)size) {
+		if (f) fclose(f);
+		free(buf);
+		return BIOS_FIX_NO;
+	}
+	fclose(f);
+
+	for (i = 0; i < sizeof heads / sizeof heads[0] && !found; i++) {
+		for (w = 0; w < CFG_BIOS_SIZES && want[w] && !found; w++) {
+			unsigned long long end = (unsigned long long)heads[i] + want[w];
+
+			/* A cut that is the whole file is no cut (the file is not a
+			 * declared size, so it cannot be one) */
+			if (end > (unsigned long long)size || (!heads[i] && want[w] == (unsigned long long)size))
+				continue;
+			md5_hex_of(buf + heads[i], want[w], hex);
+			if (md5_known(known, hex)) {
+				cut_at = heads[i];
+				cut_len = want[w];
+				found = true;
+			}
+		}
+	}
+	if (!found) {
+		free(buf);
+		return BIOS_FIX_NO;
+	}
+	if (!put_file(orig, buf, (size_t)size)) {
+		fprintf(stderr, "bios: %s not fixed, %s cannot be written (%s)\n", path, orig, strerror(errno));
+		free(buf);
+		return BIOS_FIX_FAILED;
+	}
+	if (!put_file(path, buf + cut_at, cut_len)) {
+		fprintf(stderr, "bios: %s not fixed, it cannot be written (%s)\n", path, strerror(errno));
+		unlink(orig);
+		free(buf);
+		return BIOS_FIX_FAILED;
+	}
+	free(buf);
+	fprintf(stderr, "bios: %s fixed, %u bytes of header and %llu of tail cut, the original is kept as %s\n",
+	        path, (unsigned)cut_at, (unsigned long long)size - cut_at - cut_len, orig);
+	return BIOS_FIX_DONE;
+}
+
+/* check_names' walk, for the first name there, which is the one the core
+ * would take: fixed when it is a bad size and a cut proves out */
+static bios_fix_state fix_names(const char *names, const unsigned (*bytes)[CFG_BIOS_SIZES],
+                                const char (*md5)[CFG_BIOS_MD5][CFG_MD5_HEX], const char *dir,
+                                bios_fixed *fx)
+{
+	const char *p = names;
+	int k;
+
+	memset(fx, 0, sizeof *fx);
+	for (k = 0; *p; k++) {
+		size_t n = strcspn(p, ",");
+		char path[CFG_STR * 3];
+		struct stat st;
+
+		snprintf(path, sizeof path, "%s/%.*s", dir, (int)n, p);
+		if (n && bios_there(path, &st)) {
+			const unsigned *want = k < CFG_BIOS_NAMES ? bytes[k] : NULL;
+			bios_fix_state r;
+
+			if (!want || !want[0] || size_good(want, st.st_size)) return BIOS_FIX_NO;
+			r = fix_one(path, st.st_size, want, md5[k]);
+			if (r == BIOS_FIX_DONE) snprintf(fx->name, sizeof fx->name, "%.*s", (int)n, p);
+			return r;
+		}
+		p += n;
+		if (*p) p++;
+	}
+	return BIOS_FIX_NO;
+}
+
+bios_fix_state bios_fix(const system_cfg *s, const char *dir, bios_fixed *fx)
+{
+	return fix_names(s->disc_bios, (const unsigned (*)[CFG_BIOS_SIZES])s->bios_bytes,
+	                 (const char (*)[CFG_BIOS_MD5][CFG_MD5_HEX])s->bios_md5, dir, fx);
+}
+
+bios_fix_state bios_fix_file(const system_cfg *s, const char *file, bool disc, const char *dir,
+                             bios_fixed *fx)
+{
+	const unsigned (*bytes)[CFG_BIOS_SIZES] = NULL;
+	bios_md5s md5 = NULL;
+	const char *names = names_for(s, file, disc, &bytes, &md5);
+
+	if (!names) {
+		memset(fx, 0, sizeof *fx);
+		return BIOS_FIX_NO;
+	}
+	return fix_names(names, bytes, md5, dir, fx);
+}
+
+void bios_fixed_message(const bios_fixed *fx, char *out, size_t n)
+{
+	snprintf(out, n, T(S_LAUNCH_BIOS_FIXED), fx->name);
+}
+
+int bios_fix_all(const systems_cfg *c, const char *dir, char *said, size_t n)
+{
+	int i, fixed = 0;
+	bios_fixed first = { "" };
+
+	for (i = 0; i < c->count; i++) {
+		const system_cfg *s = &c->systems[i];
+		bios_fixed fx;
+		int t;
+
+		for (t = 0; t < 2; t++) {
+			if (t ? !s->type_bios[0] : !s->disc_bios[0]) continue;
+			if (fix_names(t ? s->type_bios : s->disc_bios,
+			              (const unsigned (*)[CFG_BIOS_SIZES])(t ? s->type_bios_bytes : s->bios_bytes),
+			              (const char (*)[CFG_BIOS_MD5][CFG_MD5_HEX])(t ? s->type_bios_md5 : s->bios_md5),
+			              dir, &fx) == BIOS_FIX_DONE) {
+				if (!fixed) first = fx;
+				fixed++;
+			}
+		}
+	}
+	if (said && n) {
+		said[0] = '\0';
+		if (fixed == 1)
+			bios_fixed_message(&first, said, n);
+		else if (fixed > 1)
+			snprintf(said, n, TN(S_LAUNCH_BIOS_FIXED_MANY, fixed), fixed);
+	}
+	return fixed;
 }

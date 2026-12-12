@@ -15,11 +15,20 @@
  * what the shelf says, in English and in each language's own words for a
  * size.
  *
+ *
+ * And the fix (src/biosfile.h): a System Card with a copier's header and 128 KB
+ * of overdump, as the owner had it, cut back to the good dump and the original
+ * kept beside it as NAME.orig; a header alone, an overdump alone; and nothing
+ * written when no cut matches a known MD5 (a size that fits is not proof), when
+ * the name has no MD5 at all, when a .orig is already there (never overwritten),
+ * or when the card cannot be written (an error, and no file half-written).
+ *
  * Links src/biosfile.c, src/config.c and the strings, and NOT SDL. Writes
  * under a scratch directory of its own.
  */
 #include "../src/biosfile.h"
 #include "../src/i18n.h"
+#include "../src/md5.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -109,6 +118,268 @@ static void every_name_sized(const systems_cfg *c)
 		}
 	}
 	ck(named >= 12, "the shipped shelves name their firmware");
+}
+
+
+/* ---- fixing an overdumped file ------------------------------------------- */
+
+/* `n` bytes that differ at every offset, so no two cuts of them are alike */
+static unsigned char *noise(size_t n, unsigned seed)
+{
+	unsigned char *p = malloc(n);
+	unsigned x = seed * 2654435761u + 1;
+	size_t i;
+
+	if (!p) exit(1);
+	for (i = 0; i < n; i++) {
+		x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+		p[i] = (unsigned char)(x >> 11);
+	}
+	return p;
+}
+
+static void put_bytes(const char *name, const unsigned char *p, size_t n)
+{
+	char path[512];
+	FILE *f;
+
+	snprintf(path, sizeof path, "%s/%s", dir, name);
+	unlink(path);
+	if (!(f = fopen(path, "wb")) || fwrite(p, 1, n, f) != n) { perror(path); exit(1); }
+	fclose(f);
+}
+
+/* The file's bytes, or NULL; its size in *n */
+static unsigned char *slurp(const char *name, size_t *n)
+{
+	char path[512];
+	FILE *f;
+	unsigned char *p;
+	long len;
+
+	snprintf(path, sizeof path, "%s/%s", dir, name);
+	if (!(f = fopen(path, "rb"))) return NULL;
+	fseek(f, 0, SEEK_END);
+	len = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	p = malloc((size_t)len + 1);
+	if (!p || fread(p, 1, (size_t)len, f) != (size_t)len) { fclose(f); free(p); return NULL; }
+	fclose(f);
+	*n = (size_t)len;
+	return p;
+}
+
+static bool same(const char *name, const unsigned char *want, size_t n)
+{
+	size_t got = 0;
+	unsigned char *p = slurp(name, &got);
+	bool ok = p && got == n && !memcmp(p, want, n);
+
+	free(p);
+	return ok;
+}
+
+static bool there(const char *name)
+{
+	char path[512];
+
+	snprintf(path, sizeof path, "%s/%s", dir, name);
+	return access(path, F_OK) == 0;
+}
+
+/* Bios/ holding nothing of what the fix makes */
+static void clear(const char *name)
+{
+	char n[200];
+
+	put(name, -1);
+	snprintf(n, sizeof n, "%s.orig", name);
+	put(n, -1);
+	snprintf(n, sizeof n, "%s.new", name);
+	put(n, -1);
+}
+
+/* Tell the shelf that `good` is a known dump of its first name: the proof the
+ * fix asks for, from a dump of the test's own, since the real System Card is
+ * not ours to keep in the repo */
+static void know(system_cfg *s, const unsigned char *good, size_t n)
+{
+	md5_hex_of(good, n, s->bios_md5[0][0]);
+	s->bios_md5[0][1][0] = '\0';
+}
+
+static void autofix(systems_cfg *c)
+{
+	static const size_t GOOD = 262144, HEAD = 512, TAIL = 131072;
+	system_cfg *pce = (system_cfg *)find(c, "TurboGrafx-16");
+	system_cfg *sat = (system_cfg *)find(c, "Saturn");
+	char said_buf[256];
+	unsigned char *good, *tail, *img, *keep;
+	bios_fixed fx;
+	bios_result r;
+	int i;
+	char shipped[CFG_MD5_HEX];
+
+	if (!pce || !sat) { printf("  FAIL a shelf is gone from systems.cfg\n"); fails++; return; }
+	i18n_set(LANG_EN);
+
+	/* MD5 itself, and the sums systems.cfg ships */
+	md5_hex_of("abc", 3, shipped);
+	ck(!strcmp(shipped, "900150983cd24fb0d6963f7d28e17f72"), "md5 of \"abc\"");
+	ck(!strcmp(pce->bios_md5[0][0], "38179df8f4ac870017db21ebcbf53114"),
+	   "the System Card's shipped sum is the one libretro lists");
+	ck(!strcmp(sat->bios_md5[0][0], "af5828fdff51384f99b3c4926be27762") && !sat->bios_md5[1][0][0] &&
+	   !sat->bios_md5[2][0][0], "the Saturn's first name has a sum, its other two names none");
+	for (i = 0; i < c->count; i++) {
+		const system_cfg *s = &c->systems[i];
+		int k, j;
+
+		for (k = 0; k < CFG_BIOS_NAMES; k++)
+			for (j = 0; j < CFG_BIOS_MD5 && s->bios_md5[k][j][0]; j++)
+				ck(strlen(s->bios_md5[k][j]) == 32 && strspn(s->bios_md5[k][j], "0123456789abcdef") == 32,
+				   "a shipped sum is 32 lowercase hex digits");
+	}
+
+	good = noise(GOOD, 1);
+	tail = noise(TAIL, 2);
+	img = malloc(HEAD + GOOD + TAIL);
+	if (!img) exit(1);
+	know(pce, good, GOOD);
+
+	/* the owner's file: a 512-byte header, the good dump, 128 KB of overdump */
+	memset(img, 0xff, HEAD);
+	memcpy(img + HEAD, good, GOOD);
+	memcpy(img + HEAD + GOOD, tail, TAIL);
+	put_bytes("syscard3.pce", img, HEAD + GOOD + TAIL);
+	ck(bios_check(pce, dir, &r) == BIOS_WRONG_SIZE && r.have == 393728, "the 393,728-byte file is refused as it was");
+	ck(bios_fix(pce, dir, &fx) == BIOS_FIX_DONE && !strcmp(fx.name, "syscard3.pce"),
+	   "header + good dump + overdump: fixed");
+	ck(same("syscard3.pce", good, GOOD), "and the file is the good dump, byte for byte");
+	ck(same("syscard3.pce.orig", img, HEAD + GOOD + TAIL), "and the original is kept beside it as syscard3.pce.orig");
+	ck(!there("syscard3.pce.new"), "and no temporary is left");
+	ck(bios_check(pce, dir, &r) == BIOS_OK, "and the shelf starts");
+	bios_fixed_message(&fx, said_buf, sizeof said_buf);
+	ck(!strcmp(said_buf, "Bios/syscard3.pce fixed, the original is kept"), "the notice says it");
+	ck(bios_fix(pce, dir, &fx) == BIOS_FIX_NO, "a fixed file is left alone");
+	/* the second time with a bad file again: the .orig is not overwritten */
+	put_bytes("syscard3.pce", img, HEAD + GOOD + TAIL - 1);
+	ck(bios_fix(pce, dir, &fx) == BIOS_FIX_NO, "an existing .orig stops a second fix");
+	ck(same("syscard3.pce.orig", img, HEAD + GOOD + TAIL), "and it is not overwritten");
+	ck(same("syscard3.pce", img, HEAD + GOOD + TAIL - 1), "and the file is as it was");
+	clear("syscard3.pce");
+
+	/* the same, as a game asks for it (the launch's call) */
+	put_bytes("syscard3.pce", img, HEAD + GOOD + TAIL);
+	ck(bios_fix_file(pce, "Ys.cue", true, dir, &fx) == BIOS_FIX_DONE, "fixed as a disc needs it");
+	ck(bios_fix_file(pce, "Bonk.pce", false, dir, &fx) == BIOS_FIX_NO, "a game that needs none fixes nothing");
+	clear("syscard3.pce");
+
+	/* an overdump alone, a header alone */
+	put_bytes("syscard3.pce", img + HEAD, GOOD + TAIL);
+	ck(bios_fix(pce, dir, &fx) == BIOS_FIX_DONE && same("syscard3.pce", good, GOOD), "an overdump alone: fixed");
+	clear("syscard3.pce");
+	put_bytes("syscard3.pce", img, HEAD + GOOD);
+	ck(bios_check(pce, dir, &r) == BIOS_OK && bios_fix(pce, dir, &fx) == BIOS_FIX_NO &&
+	   !there("syscard3.pce.orig"), "a header alone is a declared size: a file that starts is not touched");
+	clear("syscard3.pce");
+	{
+		unsigned char *sg = noise(524288, 3), *sh = malloc(512 + 524288);
+
+		know(sat, sg, 524288);
+		memset(sh, 0, 512);
+		memcpy(sh + 512, sg, 524288);
+		put_bytes("saturn_bios.bin", sh, 512 + 524288);
+		ck(bios_fix(sat, dir, &fx) == BIOS_FIX_DONE && same("saturn_bios.bin", sg, 524288) &&
+		   same("saturn_bios.bin.orig", sh, 512 + 524288), "a header alone on a file that needs it dropped: fixed");
+		clear("saturn_bios.bin");
+		free(sg);
+		free(sh);
+		strcpy(sat->bios_md5[0][0], "af5828fdff51384f99b3c4926be27762");
+	}
+
+	/* an overdump whose cut is not a known dump: not touched, said as before */
+	keep = noise(HEAD + GOOD + TAIL, 9);
+	put_bytes("syscard3.pce", keep, HEAD + GOOD + TAIL);
+	ck(bios_fix(pce, dir, &fx) == BIOS_FIX_NO, "an overdump whose cut matches no known sum: not fixed");
+	ck(same("syscard3.pce", keep, HEAD + GOOD + TAIL) && !there("syscard3.pce.orig") && !there("syscard3.pce.new"),
+	   "and not touched, no .orig");
+	bios_check(pce, dir, &r);
+	bios_message(&r, said_buf, sizeof said_buf);
+	ck(!strcmp(said_buf, "Bios/syscard3.pce is 384 KB; it should be 256 KB"),
+	   "and the message gives the size and the one it should be");
+	/* a size that fits is not proof: a file of a declared size with other bytes */
+	put_bytes("syscard3.pce", keep, GOOD + HEAD);
+	ck(bios_fix(pce, dir, &fx) == BIOS_FIX_NO && same("syscard3.pce", keep, GOOD + HEAD), "a size that fits is never touched");
+	clear("syscard3.pce");
+
+	/* a name with no sum is never fixed, whatever it holds */
+	{
+		unsigned char *sg = noise(524288 + 4096, 4);
+
+		put_bytes("saturn_bios.bin", sg, 524288 + 4096);
+		sat->bios_md5[0][0][0] = '\0';
+		ck(bios_fix(sat, dir, &fx) == BIOS_FIX_NO && same("saturn_bios.bin", sg, 524288 + 4096),
+		   "a name with no sum is not fixed");
+		strcpy(sat->bios_md5[0][0], "af5828fdff51384f99b3c4926be27762");
+		clear("saturn_bios.bin");
+		free(sg);
+	}
+
+	/* the card cannot be written: an error, and nothing half-written */
+	put_bytes("syscard3.pce", img, HEAD + GOOD + TAIL);
+	if (chmod(dir, 0555) == 0 && access(dir, W_OK) != 0) {
+		ck(bios_fix(pce, dir, &fx) == BIOS_FIX_FAILED, "a read-only card is an error");
+		ck(same("syscard3.pce", img, HEAD + GOOD + TAIL), "the file is as it was");
+		ck(!there("syscard3.pce.orig") && !there("syscard3.pce.new"), "and nothing is left beside it");
+		chmod(dir, 0755);
+	} else {
+		printf("  (running with rights that ignore a read-only folder: that case skipped)\n");
+		chmod(dir, 0755);
+	}
+	/* the .orig can be written but the name cannot: no .orig is left behind */
+	{
+		char path[512];
+
+		snprintf(path, sizeof path, "%s/syscard3.pce.new", dir);
+		ck(mkdir(path, 0755) == 0, "a folder where the new file would go");
+		ck(bios_fix(pce, dir, &fx) == BIOS_FIX_FAILED && !there("syscard3.pce.orig") &&
+		   same("syscard3.pce", img, HEAD + GOOD + TAIL), "an .orig written and then no fix: the .orig is taken back");
+		rmdir(path);
+	}
+	clear("syscard3.pce");
+
+	/* the library read's call: every shelf, one notice */
+	put_bytes("syscard3.pce", img, HEAD + GOOD + TAIL);
+	ck(bios_fix_all(c, dir, said_buf, sizeof said_buf) == 1 && !strcmp(said_buf, "Bios/syscard3.pce fixed, the original is kept"),
+	   "the read fixes it and says it once");
+	ck(bios_fix_all(c, dir, said_buf, sizeof said_buf) == 0 && !said_buf[0], "and the next read says nothing");
+	clear("syscard3.pce");
+	{
+		unsigned char *sg = noise(524288 + 100, 5);
+
+		know(sat, sg, 524288);
+		put_bytes("saturn_bios.bin", sg, 524288 + 100);
+		put_bytes("syscard3.pce", img, HEAD + GOOD + TAIL);
+		ck(bios_fix_all(c, dir, said_buf, sizeof said_buf) == 2 &&
+		   !strcmp(said_buf, "2 firmware files fixed, the originals are kept"), "two at once: one notice, counted");
+		clear("syscard3.pce");
+		clear("saturn_bios.bin");
+		free(sg);
+		strcpy(sat->bios_md5[0][0], "af5828fdff51384f99b3c4926be27762");
+	}
+
+	/* the notice in each language, with the file's name in it */
+	for (i = 0; i < LANG_COUNT; i++) {
+		i18n_set((lang)i);
+		snprintf(fx.name, sizeof fx.name, "syscard3.pce");
+		bios_fixed_message(&fx, said_buf, sizeof said_buf);
+		ck(strstr(said_buf, "Bios/syscard3.pce") && !strstr(said_buf, "%"), "the notice is said in each language");
+	}
+	i18n_set(LANG_EN);
+	free(good);
+	free(tail);
+	free(img);
+	free(keep);
 }
 
 int main(void)
@@ -263,6 +534,8 @@ int main(void)
 	put("coleco.rom", -1);
 	put("os7.u2", -1);
 	put("saturn_bios.bin", -1);
+
+	autofix(&c);
 
 	rmdir(dir);
 	if (fails) {

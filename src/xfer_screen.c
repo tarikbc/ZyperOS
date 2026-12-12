@@ -7,6 +7,7 @@
 #include "aout_route.h"
 #include "app.h"
 #include "bgm.h"
+#include "biosfile.h"
 #include "bt.h"
 #include "captive.h"
 #include "ds/layout.h"
@@ -1717,6 +1718,15 @@ void lib_read_step(app *a, bool drawn)
 		/* ...and the second card's, when it is in and used, after a read
 		 * asked for, as after any rescan of the system card */
 		if (g_read.force) card2_shelf_reread();
+		/* The firmware a read finds is looked at too: a System Card with a
+		 * copier's header and an overdump is fixed before a game asks for
+		 * it, and said once (src/biosfile.h) */
+		{
+			char bios[CFG_STR * 2], said[CFG_STR + 160];
+
+			snprintf(bios, sizeof bios, "%s/Bios", P_CARD);
+			if (bios_fix_all(&a->sys, bios, said, sizeof said) > 0) result_message(a, "Bios", said);
+		}
 		g_read.sum.known = ch.known;
 		g_read.sum.added += ch.added;
 		g_read.sum.gone += ch.gone;

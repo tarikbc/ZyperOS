@@ -12,8 +12,9 @@
  *
  * A file is there when it is a file and can be read; a folder of the name is
  * not (the launcher's check before sizes, kept). A name with no firmware line
- * is judged by being there alone. No checksum: other good dumps of one chip
- * have other sums (systems.cfg says why). */
+ * is judged by being there alone. A file is judged by its size, never by a
+ * checksum: other good dumps of one chip have other sums (systems.cfg says
+ * why). A checksum is used for one thing only, to fix a file (bios_fix). */
 #ifndef ZYPEROS_BIOSFILE_H
 #define ZYPEROS_BIOSFILE_H
 
@@ -67,5 +68,45 @@ void bios_size_text(unsigned long long bytes, char *out, size_t n);
  * "Bios/saturn_bios.bin is 0 bytes; delete it to use mpr-17933.bin". A size that would read as a good copy's is said in bytes.
  * Empty for BIOS_OK. */
 void bios_message(const bios_result *r, char *out, size_t n);
+
+/* Fixing an overdumped file by itself.
+ *
+ * A common bad dump is a good one with a 512-byte copier header, with bytes
+ * after it, or both (a System Card 3.0 with a header and 128 KB of overdump).
+ * When the file the core would take (the first name there, as bios_check)
+ * is not a declared size, bios_fix tries those three cuts, to each declared
+ * size, and writes the file only if one cut is a dump the shelf's
+ * `firmware-md5` line for that name lists. A size that fits is never proof.
+ *
+ * It then keeps the original as NAME.orig (never over one already there; a
+ * file with an .orig is left as it is), writes the fixed file to a new file,
+ * syncs it and renames it into place, and logs it. A card that cannot be
+ * written gives BIOS_FIX_FAILED with the card as it was. Nothing is touched
+ * when no cut proves out: BIOS_FIX_NO, and bios_check says what it said. */
+typedef enum {
+	BIOS_FIX_NO,      /* nothing to fix, or no cut proved out: nothing was written */
+	BIOS_FIX_DONE,    /* fixed, the original kept */
+	BIOS_FIX_FAILED,  /* a cut proved out but the card could not be written */
+} bios_fix_state;
+
+typedef struct {
+	char name[CFG_STR];  /* BIOS_FIX_DONE: the file fixed, as systems.cfg spells it */
+} bios_fixed;
+
+/* The shelf's disc bios in `dir`, as bios_check looks at it */
+bios_fix_state bios_fix(const system_cfg *s, const char *dir, bios_fixed *fx);
+
+/* The firmware `file` needs, as bios_check_file looks at it: for the moment
+ * a game needs it */
+bios_fix_state bios_fix_file(const system_cfg *s, const char *file, bool disc, const char *dir,
+                             bios_fixed *fx);
+
+/* "Bios/syscard3.pce fixed, the original is kept", in the language that is on */
+void bios_fixed_message(const bios_fixed *fx, char *out, size_t n);
+
+/* Every shelf's firmware in `dir`, for when the library is read: how many
+ * files were fixed, and in `said` (when not NULL) the one notice for the
+ * player, empty when none was */
+int bios_fix_all(const systems_cfg *c, const char *dir, char *said, size_t n);
 
 #endif
