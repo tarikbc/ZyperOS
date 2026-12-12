@@ -584,10 +584,12 @@ build-native/battery-check: tools/battery-check.c src/battery_poll.c src/battery
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g \
 	      -o $@ tools/battery-check.c src/battery_poll.c src/charging_rule.c
 
-# The time left on the battery (src/battery_eta.h): the estimate from how long
-# a percent takes to fall, against a simulated gauge at several loads, across
-# the clock's wrap, through a change of load, a stall, the cable and a gauge
-# that corrects itself. Plain C, no device.
+# The time left on the battery (src/battery_eta.h): the average use since the
+# last charge, read from how long the percents take to fall, against a
+# simulated gauge at several loads, across the clock's wrap, through a change
+# of load, a power-off kept and one with a charge in between, a stall, the
+# cable and a gauge that corrects itself; the gauge's current averaged by
+# time. Plain C, no device.
 check-battery-eta: build-native/battery-eta-check
 	@./build-native/battery-eta-check
 

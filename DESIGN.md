@@ -2746,11 +2746,17 @@ it has priority for direct volume or brightness feedback.
   2026-12-11, and seeding writes only what is absent).
   The time is short: "2h 15m", "45m" under an hour, "3h" on the hour
   *(2026-12-11)*, each language's own short form (`corner.left_*`).
-  Off the cable the time is `src/battery_eta.h`'s: the gauge reads whole
-  percent, so it is read from how long a percent takes to fall, as an
-  exponential average over 10 minutes weighted by each fall's length, with
-  the part of a percent already used since the last fall counted (it counts
-  down with the clock) and a fall that is late slowing the rate as it waits.
+  Off the cable the time is `src/battery_eta.h`'s: the battery's average use
+  since it was last charged *(2026-12-12, my pick: an R36S Plus at 85% said
+  23h after a start, from one idle current sample, where a 10-minute average
+  of the falls before it was lost at every start)*. The gauge reads whole
+  percent, so the average is the percents fallen from the first fall after
+  the cable came out to the latest over the time between, with the part of a
+  percent already used since the last fall counted (it counts down with the
+  clock) and a fall that is late lowering the average as it waits. A
+  power-off keeps it in the device's database (`battery_since_charge`) and
+  the next start goes on from it, the time off not counted, unless that start
+  is on the cable or reads more than was kept (a charge while off).
   It is the time to BATT_EMPTY_PCT, where the launcher saves and powers off,
   not to 0%, and it is shown to the minute under 10, to 5 minutes under 10
   hours and to the hour after, a number changing when it means something. It
@@ -2759,11 +2765,14 @@ it has priority for direct volume or brightness feedback.
   gauge's own *(2026-11-08, from a first try on the Pixel 2: the time left
   showed only after a while)*: `charge_now` over `current_avg`, less the
   charge under BATT_EMPTY_PCT, read through `plat_charge_read` every 2 s
-  from the first read. The falls' number is blended in by a weight that
-  rises in a line over 20 minutes from the first rate, so the shown time
-  does not jump and the better long-run number takes over; a gauge with no
-  current file (the Brick, a simulator) gives the falls alone. The cable, a
-  gauge that rises with no cable and more than a day clear the falls. On the
+  from the first read, the current averaged by time since the cable came out
+  (`batt_cur`: the RK817's `current_avg` is one sample every 8 s). The
+  average since the charge is blended in by a weight that rises in a line
+  over 20 minutes from its first rate (and goes on from where it was after a
+  power-off), so the shown time does not jump and the better long-run number
+  takes over; a gauge with no current file (the Brick, a simulator) gives
+  the average alone. The cable, a gauge that rises with no cable and more
+  than a day clear it. On the
   cable the gauge's straight line (the charge to the Charge Limit, or to
   full, over the current going in; 50 mA or more) is blended over 30 s into
   the charging screen's time to full (`src/charging.h`, CC then CV, after its

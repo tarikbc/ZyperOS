@@ -10,6 +10,7 @@
 #include "radl.h"
 #include "cheatsdl.h"
 #include "battery_poll.h"
+#include "db.h"
 #include "blur.h"
 #include "design.h"
 #include "mp4c.h"
@@ -490,6 +491,32 @@ int battery_minutes_left_with(int gauge_min)
 	battery_now(NULL, NULL);
 	return batt_eta_blend(gauge_min, batt_eta_minutes(&g_eta, now, BATT_EMPTY_PCT),
 	                      batt_eta_weight(&g_eta, now));
+}
+
+/* The device's database key of what battery_eta_keep keeps */
+#define BATT_ETA_KEY "battery_since_charge"
+
+void battery_eta_keep(void)
+{
+	char line[BATT_ETA_SAVED];
+
+	battery_now(NULL, NULL);
+	batt_eta_save(&g_eta, plat_now_ms(), line, sizeof line);
+	if (line[0]) db_set_str(db_dev(), BATT_ETA_KEY, line);
+	else db_del(db_dev(), BATT_ETA_KEY);
+}
+
+void battery_eta_restore(void)
+{
+	char line[BATT_ETA_SAVED];
+
+	if (!db_get_str(db_dev(), BATT_ETA_KEY, line, sizeof line, "") || !line[0]) return;
+	batt_eta_load(&g_eta, line);
+	/* Taken back once: a start that ends without a power-off (a crash, a
+	 * power cut) leaves nothing for the next one to trust */
+	db_del(db_dev(), BATT_ETA_KEY);
+	fprintf(stderr, "battery: the use since the last charge kept from before the power-off (%s)%s\n", line,
+	        g_eta.kept ? "" : ": not read");
 }
 
 /* Too low to go on, cached as battery_level is. Asked by every screen through
