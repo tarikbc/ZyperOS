@@ -2956,7 +2956,7 @@ keyed by the file, not the tag, and keep their names.
   drawn live. It is the system's one lock (11.61), MP4's picture under it.
   SELECT alone still closes MP4, as it is
   let go rather than pressed, since it may be the first of the pair. With
-  music or a book playing, a click of POWER locks too, on any screen, over a
+  music, a book or a video playing, a click of POWER locks too, on any screen, over a
   game and over your PICO-8 (11.47).
   Every button is blocked, POWER too, but the volume keys; **SELECT** and
   **START** held together for **hold-unlock** unlock. While music plays POWER
@@ -2967,7 +2967,7 @@ keyed by the file, not the tag, and keep their names.
   bar's 28 and the line), it stays lit while POWER is held and for the
   pill's life after, as for a volume key, and the hold done turns the
   handheld off through the lock, as Auto Off does. The line shows only while
-  music plays, when a hold is what turns off: it answers the player on
+  music or a video plays, when a hold is what turns off: it answers the player on
   Press whose click, out of habit, locked rather than turned off (principle
   2: a press nobody can act on says why, and how). Host shot:
   `mp4-locked-music`. The lock screen - Now Playing
@@ -7376,9 +7376,14 @@ one rule for every player, on Press or on Hold: a click of POWER locks the
 handheld (11.61's one lock, as MENU+L2 on that screen) and the music goes
 on; POWER held for **hold-power** fills the pill as on Hold and turns the
 handheld off. So a player on Press sees the hold too, and learns it where a
-click no longer turns off. Music is MP4 playing a song or a book: not paused,
-not a video (it keeps the screen lit, and is watched), not the menu's own
-music (11.44). With none playing, the row is as above. Whether music plays is
+click no longer turns off. Music is MP4 playing a song, a book or a **video**:
+not paused, not the menu's own music (11.44). A video was left out at first
+(it keeps the screen lit, and is watched); *my pick, 2026-12-11:* a click of
+POWER during a video locks as it does over a song, and the video does not
+pause. The lock (11.61) keeps a video in sight, so the picture stays lit and
+the sound and the position go on; the panel shows as it locks and while the
+pair is held, as over any video. A video paused is as a song paused: a click
+turns off on Press. With none playing, the row is as above. Whether music plays is
 read as POWER goes down, and that press keeps its meaning if the music ends
 or starts while it is held (src/powerhold.h). On every screen of the
 launcher and over a Diatom game, where the launcher reads the key: over a

@@ -369,11 +369,12 @@ static bool g_by_power;
 
 void mk_lock_by_power(void) { g_by_power = true; }
 
-/* Music playing, as POWER's rule has it (src/powerhold.h): MP4 playing a song
- * or a book, not paused, not a video */
+/* Music playing, as POWER's rule has it (src/powerhold.h): MP4 playing a song,
+ * a book or a video, not paused. A video is no exception: the lock keeps its
+ * picture in sight and its sound going */
 static bool music_plays(void)
 {
-	return mp4c_playing() && !mp4c_video();
+	return mp4c_playing();
 }
 
 /* The still under the lock, blurred as the port's loading backdrop blurs its
