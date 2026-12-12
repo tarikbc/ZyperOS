@@ -26,5 +26,10 @@ CONFIG_TIMEOUT=y
 # (board/px2/boot-read.sh)
 CONFIG_IONICE=y
 
+# swapon's -p, for the zram swap's priority (ZyperOS's /etc/init.d/zram,
+# which runs BusyBox's own swapon: util-linux's, in /sbin for the ports,
+# would read its libraries from the card during the start)
+CONFIG_FEATURE_SWAPON_PRI=y
+
 # pgrep and pkill, and the other applets the ports run, are the ports' part:
 # board/zyperos/ports-busybox.fragment, listed after this one
