@@ -324,7 +324,11 @@ jobs:
           test -s "$apk" || { echo "no signed $apk" >&2; exit 1; }
           want=$(keytool -exportcert -keystore "$ANDROID_KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" \
             -alias "$ANDROID_KEY_ALIAS" | sha256sum | cut -d' ' -f1)
-          got=$("$BT/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          echo "build-tools: $(ls "$ANDROID_HOME/build-tools" | tr '\n' ' ') chosen: $BT"
+          "$BT/apksigner" --version || true
+          "$BT/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apksigner.out" 2> "$RUNNER_TEMP/apksigner.err"; echo "apksigner exit $?"
+          echo "--- stdout"; cat "$RUNNER_TEMP/apksigner.out"; echo "--- stderr"; cat "$RUNNER_TEMP/apksigner.err"; echo "---"
+          got=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/apksigner.out")
           echo "signed by $got"
           test -n "$want" && test "$got" = "$want" || { echo "the APK isn't signed with the keystore's key ($want)" >&2; exit 1; }
           "$BT/aapt2" dump badging "$apk" | grep -q "versionName='$V'" || { echo "the APK's version isn't $V" >&2; exit 1; }
