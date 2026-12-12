@@ -214,13 +214,17 @@ def run(desk, tmp, device, shots):
     try:
         if not check(wk.up(), f'{device}: the launcher up'):
             return
-        loads = dlog_path.read_text(errors='replace').count('retro_load_game')
         open_game(ctl, gb, 'gambatte')
-        check(dw.until(lambda: dlog_path.read_text(errors='replace').count('retro_load_game') > loads and
+        # The game's first frames (diatom/src/main.c's warmup line) and the
+        # keys the game's, as check-loadstate and gblink-desk wait: a MENU
+        # pressed before the launcher watches the game is no one's (on CI's
+        # runner it was, and the menu never opened)
+        check(dw.until(lambda: 'diatom: warmup ' in dlog_path.read_text(errors='replace') and
                        wk.state().get('game') is True),
               f'{device}: the Game Boy game runs on the stub core')
-        wk.press('menu')
-        dw.until(lambda: wk.state().get('focus'))
+        dw.ask(sock, 'tap menu')
+        check(dw.until(lambda: wk.state().get('focus') == 'Continue'),
+              f'{device}: MENU opens the in-game menu (on {wk.state().get("focus")!r})')
         if not wk.to('down', ROW, most=16):
             if device == 'g350':
                 print(f'  {device}: no Link Cable row (no Wi-Fi link on it), not walked')
