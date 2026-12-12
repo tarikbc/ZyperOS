@@ -15,6 +15,7 @@
 #include "r36s_buttons.h"
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
 #include "r36s_input.h"
+#include "r36s_gpio.h"      /* its tree is the R36S's, its panel an overlay */
 #include "r36s_levels.h"     /* R36S_BOOST_VOL_CELLS */
 #include "../sidelights.h"   /* LP_BAR ... */
 
@@ -90,4 +91,10 @@ const device_profile device_profile_r36splus = {
 	.wifi = DEV_WIFI_BUILTIN,
 	.thermal_zones = r36s_zones,
 	.batt_empty_mv = 0,
+	/* The R36S's lines: it boots the R36S's tree with its panel as an
+	 * overlay (plastron's board/r36s/overlays/panel-plus.dts) */
+	.gpio = R36S_GPIO,
+	.n_gpio = (int)(sizeof R36S_GPIO / sizeof R36S_GPIO[0]),
+	/* The port's 5 V: the R36S's tree's */
+	.usb_5v = "vcc_host",
 };
