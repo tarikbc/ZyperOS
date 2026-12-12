@@ -98,6 +98,7 @@ LANGS = [
     ("de", "Deutsch", "LANG_DE", "n1"),
     ("ja", "日本語", "LANG_JA", "none"),
     ("it", "Italiano", "LANG_IT", "n1"),
+    ("ko", "한국어", "LANG_KO", "none"),
 ]
 CODES = [l[0] for l in LANGS]
 RULE = {l[0]: l[3] for l in LANGS}
@@ -530,7 +531,8 @@ def font_chars(path):
 # Which fonts draw which language: Lexend everything but Chinese and
 # Japanese, which are drawn in tools/cjkfont.py's cuts of Noto Sans SC and
 # Noto Sans JP (the two write some of the same characters differently)
-FONTS = {"zh-Hans": ("zh-menu.otf", "zh-title.otf"), "ja": ("ja-menu.otf", "ja-title.otf")}
+FONTS = {"zh-Hans": ("zh-menu.otf", "zh-title.otf"), "ja": ("ja-menu.otf", "ja-title.otf"),
+         "ko": ("ko-menu.ttf", "ko-title.ttf")}
 LATIN_FONTS = ("menu.ttf", "title.ttf")
 
 

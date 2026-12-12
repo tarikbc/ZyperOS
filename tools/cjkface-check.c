@@ -32,14 +32,15 @@ static const struct { int pt; bool title; const char *name; } PAGE[] = {
 
 /* A song with kana and one with simplified characters, with Latin letters
  * around them, as tags are */
-static const char *const LINES[] = { "ゲーム～勇敢な恋の歌", "Ayaka - 爱情故事 (Live)" };
+static const char *const LINES[] = { "ゲーム～勇敢な恋の歌", "Ayaka - 爱情故事 (Live)", "한글 테스트.sfc" };
 
 /* The cuts: [set][title], set 0 Lexend's, 1 Chinese's, 2 Japanese's, as
  * ui_font_set numbers them */
-static const char *const CUTS[3][2] = {
+static const char *const CUTS[4][2] = {
 	{ DS_FONT_REGULAR, DS_FONT_SEMIBOLD },
 	{ DS_FONT_CJK, DS_FONT_CJK_TITLE },
 	{ DS_FONT_JA, DS_FONT_JA_TITLE },
+	{ DS_FONT_KO, DS_FONT_KO_TITLE },
 };
 
 static TTF_Font *open_cut(int set, bool title, int pt)
@@ -84,9 +85,9 @@ static int width_in(int set, bool title, int pt, const char *s, bool need)
  * face_for) */
 static int width_want(int first, bool title, int pt, const char *s)
 {
-	int kana = strstr(s, "ゲ") != NULL, order[3] = { first, kana ? 2 : 1, kana ? 1 : 2 };
+	int kana = strstr(s, "ゲ") != NULL, order[4] = { first, kana ? 2 : 1, kana ? 1 : 2, 3 };
 
-	for (int k = 0; k < 3; k++) {
+	for (int k = 0; k < 4; k++) {
 		int w;
 
 		if (!order[k]) continue;
@@ -109,7 +110,7 @@ static void measured(const char *pass, const char *face, TTF_Font *f, int set, b
 		int got = ui_text_width(f, s);
 
 		if (want < 0) {
-			fprintf(stderr, "FAIL %s: no Chinese or Japanese cut has all of \"%s\"\n", pass, s);
+			fprintf(stderr, "FAIL %s: no CJK cut has all of \"%s\"\n", pass, s);
 			fails++;
 		} else if (!set && want == asked) {
 			/* The measure tells the faces apart only where they differ */
@@ -160,6 +161,9 @@ int main(void)
 	i18n_set(LANG_JA);
 	ui_fonts_for(LANG_JA);
 	page_faces("日本語", 2);
+	i18n_set(LANG_KO);
+	ui_fonts_for(LANG_KO);
+	page_faces("한국어", 3);
 	i18n_set(LANG_EN);
 	ui_fonts_for(LANG_EN);
 	ui_quit();
@@ -170,6 +174,6 @@ int main(void)
 		fprintf(stderr, "check-cjkface: %d failed\n", fails);
 		return 1;
 	}
-	printf("check-cjkface: Chinese and Japanese names are drawn in faces that have them, whatever face was asked for\n");
+	printf("check-cjkface: Chinese, Japanese and Korean names are drawn in faces that have them, whatever face was asked for\n");
 	return 0;
 }

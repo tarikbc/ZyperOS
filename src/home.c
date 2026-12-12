@@ -24,11 +24,11 @@
  * Grid home shows eighteen (main.c) */
 int home_asks = 8;
 static TTF_Font *page_fonts[PAGE_FONTS];
-/* The same four in the cuts of Noto Sans SC and JP, for 简体中文 and 日本語
- * (src/ui.h, ui_fonts_for, ui_font_set 1 and 2): each opened the first time
+/* The same four in the cuts of Noto Sans SC, JP and KR for 简体中文, 日本語 and 한국어
+ * (src/ui.h, ui_fonts_for, ui_font_set 1 through 3): each opened the first time
  * its language is on, and kept */
-static TTF_Font *page_fonts_cjk[3][PAGE_FONTS];
-static bool page_cjk_tried[3];
+static TTF_Font *page_fonts_cjk[4][PAGE_FONTS];
+static bool page_cjk_tried[4];
 static void page_fonts_cjk_open(int set)
 {
     static const int sizes[] = {DS_TYPE_CHROME,DS_TYPE_SUPPORT,DS_TYPE_SUPPORT,DS_TYPE_GAME_TITLE};
@@ -62,9 +62,9 @@ void page_fonts_quit(void)
     ui_text_memo_clear();
     for(int i=0;i<PAGE_FONTS;i++) {
         if(page_fonts[i]) { ui_face_close(page_fonts[i]); page_fonts[i]=NULL; }
-        for(int k=1;k<3;k++) if(page_fonts_cjk[k][i]) { ui_face_close(page_fonts_cjk[k][i]); page_fonts_cjk[k][i]=NULL; }
+        for(int k=1;k<4;k++) if(page_fonts_cjk[k][i]) { ui_face_close(page_fonts_cjk[k][i]); page_fonts_cjk[k][i]=NULL; }
     }
-    page_cjk_tried[1]=page_cjk_tried[2]=false;
+    memset(page_cjk_tried, 0, sizeof page_cjk_tried);
 }
 TTF_Font *page_font(page_font_role role)
 {

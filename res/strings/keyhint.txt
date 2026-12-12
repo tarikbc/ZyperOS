@@ -14,6 +14,7 @@ fr = Aller
 de = Wechseln
 ja = 移動
 it = Sposta
+ko = 이동
 
 [keyhint.choose]
 note = Beside A: it chooses the tile in focus, or the choice under the cursor at the top of the Player 2 page (Off, Same Buttons).
@@ -25,6 +26,7 @@ fr = Choisir
 de = Wählen
 ja = 選択
 it = Scegli
+ko = 선택
 
 [keyhint.close_tiles]
 note = Beside B under a question in tiles (the Link Cable page's Host and Join), with keyhint.move and keyhint.choose: it closes the page. A hint's capitals, as Move and Choose (Title Case in English, DESIGN.md 11.4), as keyhint.close's in a panel's foot.
@@ -36,6 +38,7 @@ fr = Fermer
 de = Schließen
 ja = 閉じる
 it = Chiudi
+ko = 닫기
 
 [keyhint.charge_only]
 note = Beside B under Computer Connected: B leaves the cable charging only.
@@ -47,6 +50,7 @@ fr = Recharger
 de = Nur laden
 ja = 充電のみ
 it = Solo ricarica
+ko = 충전만
 
 [keyhint.keep_going]
 note = Beside B under the question while files move: B keeps them moving, the screen goes.
@@ -58,6 +62,7 @@ fr = Continuer
 de = Weiter
 ja = そのまま続ける
 it = Continua
+ko = 계속
 
 [keyhint.not_now]
 note = Beside B under the question a game asks while files move: not now, back to the shelf.
@@ -69,6 +74,7 @@ fr = Plus tard
 de = Nicht jetzt
 ja = 今はやめる
 it = Non ora
+ko = 나중에
 
 
 [keyhint.close]
@@ -81,6 +87,7 @@ fr = Fermer
 de = Schließen
 ja = 閉じる
 it = Chiudi
+ko = 닫기
 
 [keyhint.turn_on]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Bluetooth: A turns the radio on. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -92,6 +99,7 @@ fr = Activer
 de = Einschalten
 ja = オンにする
 it = Attiva
+ko = 켜기
 
 [keyhint.turn_on_boot]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Bluetooth: A turns it on at the next start. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -103,6 +111,7 @@ fr = Activer au prochain démarrage
 de = Beim nächsten Start einschalten
 ja = 次回起動時にオン
 it = Attiva al prossimo avvio
+ko = 다음 부팅 때 켜기
 
 [keyhint.search]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Bluetooth: Y searches for headsets. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -114,6 +123,7 @@ fr = Chercher
 de = Suchen
 ja = 検索
 it = Cerca
+ko = 검색
 
 [keyhint.turn_off]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Bluetooth: A turns the radio off. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -125,6 +135,7 @@ fr = Désactiver
 de = Ausschalten
 ja = オフにする
 it = Disattiva
+ko = 끄기
 
 [keyhint.disconnect]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Bluetooth: A disconnects the headset. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -136,6 +147,7 @@ fr = Déconnecter
 de = Trennen
 ja = 切断
 it = Disconnetti
+ko = 연결 해제
 
 [keyhint.unpair]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Bluetooth: X forgets (unpairs) the headset. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -147,6 +159,7 @@ fr = Oublier
 de = Entfernen
 ja = 登録解除
 it = Dissocia
+ko = 등록 해제
 
 [keyhint.connect]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Bluetooth: A connects the headset. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -158,6 +171,7 @@ fr = Connecter
 de = Verbinden
 ja = 接続
 it = Connetti
+ko = 연결
 
 [keyhint.pair]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Bluetooth: A pairs the headset. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -169,6 +183,7 @@ fr = Associer
 de = Koppeln
 ja = ペアリング
 it = Associa
+ko = 페어링
 
 [keyhint.rescan]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Wi-Fi: Y looks for networks again. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -180,6 +195,7 @@ fr = Relancer
 de = Neu suchen
 ja = 再スキャン
 it = Cerca di nuovo
+ko = 다시 검색
 
 [keyhint.forget]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Wi-Fi: X forgets the saved network. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -191,6 +207,7 @@ fr = Oublier
 de = Entfernen
 ja = 削除
 it = Dimentica
+ko = 등록 해제
 
 [keyhint.go]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Play Time: A goes to the game or the system. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -202,6 +219,7 @@ fr = Aller
 de = Öffnen
 ja = 移動
 it = Vai
+ko = 이동
 
 [keyhint.by_game]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Play Time: Y lists by game. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -213,6 +231,7 @@ fr = Par jeu
 de = Nach Spiel
 ja = ゲーム別
 it = Per gioco
+ko = 게임별
 
 [keyhint.window]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Play Time: L1/R1 change the window of time. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -224,6 +243,7 @@ fr = Période
 de = Zeitraum
 ja = 期間
 it = Periodo
+ko = 창
 
 [keyhint.by_system]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Play Time: Y lists by system. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -235,6 +255,7 @@ fr = Par système
 de = Nach System
 ja = システム別
 it = Per sistema
+ko = 시스템별
 
 [keyhint.change]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Left and right change the row's value (Date & Time). Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -246,6 +267,7 @@ fr = Modifier
 de = Ändern
 ja = 変更
 it = Cambia
+ko = 변경
 
 [keyhint.stop]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): B stops what is running (a download, a look). Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -257,6 +279,7 @@ fr = Arrêter
 de = Stoppen
 ja = 停止
 it = Interrompi
+ko = 중단
 
 [keyhint.keep_going_or_stop]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): File Transfer while files move: B asks whether to keep going behind the shelf or stop. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -268,6 +291,7 @@ fr = Continuer ou arrêter
 de = Weitermachen oder stoppen
 ja = 続行または停止
 it = Continua o interrompi
+ko = 계속·중단
 
 [keyhint.hide]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): File Transfer closing after the file on its way: B hides it. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -279,6 +303,7 @@ fr = Masquer
 de = Ausblenden
 ja = 隠す
 it = Nascondi
+ko = 숨기기
 
 [keyhint.back_to_shelf]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): File Transfer: B goes back to the shelf, the transfer going on behind it. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -290,6 +315,7 @@ fr = Retour à la liste des jeux
 de = Zurück zur Spieleliste
 ja = ゲーム一覧に戻る
 it = Torna all'elenco giochi
+ko = 게임 목록으로
 
 [keyhint.skip]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): The tutorial: START skips the rest. Short, a hint's capitals as the tiles' hints have them (Move, Choose, Close; Title Case in English).
@@ -301,6 +327,7 @@ fr = Passer
 de = Beenden
 ja = スキップ
 it = Salta
+ko = 건너뛰기
 
 [keyhint.switch_wifi]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): the Player 2 page under Phone, on a Wi-Fi network the handheld has joined or on its own: Y takes the other of the two Wi-Fi ways (the handheld's own for a network that keeps phones apart, and back). The same word both ways; the page says which one is on. Short, a hint's capitals as the tiles' hints have them (Title Case in English).
@@ -312,6 +339,7 @@ fr = Changer de Wi-Fi
 de = WLAN wechseln
 ja = Wi-Fi 切替
 it = Cambia Wi-Fi
+ko = Wi-Fi 전환
 
 [keyhint.start]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): the Player 2 page with Phone (or Computer) under the cursor: A starts it at once. Short, a hint's capitals (Title Case in English).
@@ -323,3 +351,4 @@ fr = Démarrer
 de = Starten
 ja = 開始
 it = Avvia
+ko = 시작
