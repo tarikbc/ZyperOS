@@ -28,6 +28,10 @@ python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/r36s-clone-check.py" \
 # root has its driver for the card's SDIO alias and both firmware files,
 # each with its sum, or the image is not made
 python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/r36s-rk915-check.py" --target "$TARGET_DIR"
+# USB Wi-Fi on AIC8800D80 adapters (package/aic8800): the root has the
+# driver for the chip's aliases, its firmware with each file's sum and the
+# eject configs for the USB drive they show first, or the image is not made
+python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/aic8800-check.py" --target "$TARGET_DIR"
 # Each genuine board's overlay laid on the R36S's tree this build made,
 # after each panel's, as the boot script lays them (scripts/r36s-board-check.py)
 python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/r36s-board-check.py" \

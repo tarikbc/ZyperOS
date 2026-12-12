@@ -14,5 +14,9 @@ cp "$BOARD_DIR/bootloader/u-boot-px2.bin" "$BINARIES_DIR/"
 # whose frames U-Boot's booti unpacks. host-lz4 is built for the root's LZ4
 # squashfs (px2_defconfig)
 "$HOST_DIR/bin/lz4" -9 -f -q --no-frame-crc "$BINARIES_DIR/Image" "$BINARIES_DIR/Image.lz4"
+# USB Wi-Fi on AIC8800D80 adapters (package/aic8800): the root has the
+# driver for the chip's aliases, its firmware with each file's sum and the
+# eject configs for the USB drive they show first, or the image is not made
+python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/aic8800-check.py" --target "$TARGET_DIR"
 # boot.scr, bootstate.txt, genimage, and root B as partition 4
 sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/post-image-slots.sh" "$BOARD_DIR"
