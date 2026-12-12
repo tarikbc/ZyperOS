@@ -39,9 +39,10 @@ import java.io.File
 
 /**
  * Pictures of every page, from made-up states as the desktop page's demo() has them (its cards,
- * its release), for a look at the pages beside the desktop's: each one a PNG in the app's
- * external files, pictures/<name>.png (adb pull them). Nothing is checked here; the pages'
- * rules are PagesTest's.
+ * its release), for a look at the pages beside the desktop's: each one a PNG in the test's
+ * additional output, which Gradle copies to
+ * app/build/outputs/connected_android_test_additional_output/ when the test ends. Nothing is
+ * checked here; the pages' rules are PagesTest's.
  */
 class PagesPictures {
     @get:Rule
@@ -61,11 +62,14 @@ class PagesPictures {
         return pages.cardChanged(pages.readersChanged(s.copy(step = Step.CARD), listOf(r, other)).copy(cardKey = r.key))
     }
 
-    private fun on(s: UiState, step: Step) = s.copy(step = step, reached = Step.REVIEW.ordinal)
+    /** On [step], having come to it through the steps before it, as the desktop page's walk-through does */
+    private fun on(s: UiState, step: Step) = s.copy(step = step, reached = step.ordinal)
 
     private fun save(name: String) {
         val bitmap: Bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        val dir = File(context.getExternalFilesDir(null), "pictures").apply { mkdirs() }
+        val out = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+            ?: context.externalMediaDirs.first().path
+        val dir = File(out, "pictures").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 

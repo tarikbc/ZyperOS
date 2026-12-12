@@ -46,7 +46,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zyperos.installer.Action
@@ -170,10 +169,14 @@ private fun Track(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
     val style = TextStyle(fontFamily = Lexend, fontSize = Design.TYPE_META.sp, fontWeight = FontWeight.SemiBold)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = PAD, end = PAD, top = 2.dp, bottom = 12.dp)) {
         val density = LocalDensity.current
-        val full = with(density) {
-            names.sumOf { measurer.measure(it, style).size.width } .toDp() + (24 + 6 + 8 + 16).dp * names.size
-        }
-        val tight = full > maxWidth
+        val widths = with(density) { names.map { measurer.measure(it, style).size.width.toDp() } }
+        // Every name when they fit on one line; else only the one on screen; else, on a narrow
+        // phone with the R36S's nine, none: the step's own question says where you are
+        val n = names.size
+        val full = widths.fold(0.dp) { a, w -> a + 26.dp + 6.dp + w + 6.dp } + 16.dp * (n - 1)
+        val tight = 26.dp * n + 6.dp * (n - 1) + 12.dp + (widths.getOrNull(at) ?: 0.dp)
+        val tightNow = full > maxWidth
+        val bare = tight > maxWidth
         Row(verticalAlignment = Alignment.CenterVertically) {
             names.forEachIndexed { i, name ->
                 val now = i == at
@@ -184,8 +187,8 @@ private fun Track(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
                 if (i > 0) {
                     Box(
                         Modifier
-                            .padding(horizontal = 3.dp)
-                            .width(if (tight) 6.dp else 10.dp)
+                            .padding(horizontal = if (tightNow) 1.dp else 3.dp)
+                            .width(if (tightNow) 4.dp else 10.dp)
                             .height(Design.FRAME.dp)
                             .background(if (i - 1 < ok.size && ok[i - 1] && i - 1 != at) z.accentInk else z.edge)
                     )
@@ -194,12 +197,12 @@ private fun Track(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
                     Modifier
                         .clip(RoundedCornerShape(50))
                         .clickable(enabled = open) { act.go(steps[i]) }
-                        .padding(start = 2.dp, end = if (tight && !now) 2.dp else 8.dp, top = 2.dp, bottom = 2.dp),
+                        .padding(start = 2.dp, end = if ((tightNow && !now) || bare) 2.dp else 8.dp, top = 2.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Ring(z, now, done, bad, (i + 1).toString())
-                    if (!tight || now) {
+                    Ring(z, now, done, bad, (i + 1).toString(), size = 22.dp)
+                    if (!bare && (!tightNow || now)) {
                         Text(
                             name, maxLines = 1, fontFamily = Lexend, fontSize = Design.TYPE_META.sp,
                             fontWeight = if (now) FontWeight.SemiBold else FontWeight.Normal,
@@ -226,7 +229,7 @@ fun WriteTrack(z: ZyColors, steps: List<Step>) {
     ) {
         steps.forEachIndexed { i, _ ->
             if (i > 0) Box(Modifier.padding(horizontal = 3.dp).width(6.dp).height(Design.FRAME.dp).background(z.accentInk))
-            Box(Modifier.padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 2.dp)) { Ring(z, false, true, false, null) }
+            Box(Modifier.padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 2.dp)) { Ring(z, false, true, false, null, size = 22.dp) }
         }
         if (steps.isNotEmpty()) Box(Modifier.padding(horizontal = 3.dp).width(6.dp).height(Design.FRAME.dp).background(z.accentInk))
         Row(
@@ -234,7 +237,7 @@ fun WriteTrack(z: ZyColors, steps: List<Step>) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Ring(z, true, false, false, (steps.size + 1).toString())
+            Ring(z, true, false, false, (steps.size + 1).toString(), size = 22.dp)
             Text(
                 stringResource(R.string.zy_track_write), color = z.text, fontFamily = Lexend, fontWeight = FontWeight.SemiBold,
                 fontSize = Design.TYPE_META.sp, maxLines = 1,
@@ -622,9 +625,10 @@ private fun ReviewStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(key), color = z.textDim, fontFamily = Lexend, fontSize = Design.TYPE_META.sp, modifier = Modifier.width(92.dp))
+                // Whole, on as many lines as it takes: nothing on the review is cut off
                 Text(
                     value, color = z.text, fontFamily = Lexend, fontWeight = FontWeight.SemiBold, fontSize = Design.TYPE_MENU.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f),
                 )
                 Link(z, stringResource(R.string.zy_change)) { act.go(step) }
             }

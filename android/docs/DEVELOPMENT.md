@@ -64,8 +64,8 @@ when it is stale, and the desktop's cargo tests hold it to their tables
 
 `app/src/androidTest/.../PagesPictures.kt` draws every page from made-up
 states, as the desktop page's `demo()` does, and saves each one as a PNG:
-`./gradlew connectedDebugAndroidTest` on an emulator or a phone, then
-`adb pull /sdcard/Android/data/com.zyperos.installer/files/pictures`.
+`./gradlew connectedDebugAndroidTest` on an emulator or a phone puts them in
+`app/build/outputs/connected_android_test_additional_output/`.
 
 ## Translations
 
