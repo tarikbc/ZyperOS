@@ -54,6 +54,7 @@ static void draw_text(uint8_t *out, int ow, int oh, TTF_Font *f,
 	if (!f || !s || !*s) return;
 	t = ui_text_surface(f, s, col);
 	if (!t) return;
+	y -= ui_text_overhang(f, s);
 
 	/* Blended gives ARGB8888 with per-pixel alpha - the antialiasing is IN
 	 * the alpha, so ignoring it would give the text hard jagged edges over

@@ -87,8 +87,8 @@ OUT_WEB = os.path.join(ROOT, "res", "web", "i18n")
 # My five (2026-11-07, the languages lab): the most
 # spoken languages ZyperOS can draw, in the order of how many speak them; and
 # the three I added the same day, German, Japanese and Italian, after them
-# in the same order. Chinese and Japanese have no plural: their counts are
-# one form.
+# in the same order; then Vietnamese (2026-12-12), after them all. Chinese,
+# Japanese and Vietnamese have no plural: their counts are one form.
 LANGS = [
     ("en", "English", "LANG_EN", "n1"),
     ("zh-Hans", "简体中文", "LANG_ZH_HANS", "none"),
@@ -98,6 +98,7 @@ LANGS = [
     ("de", "Deutsch", "LANG_DE", "n1"),
     ("ja", "日本語", "LANG_JA", "none"),
     ("it", "Italiano", "LANG_IT", "n1"),
+    ("vi", "Tiếng Việt", "LANG_VI", "none"),
 ]
 CODES = [l[0] for l in LANGS]
 RULE = {l[0]: l[3] for l in LANGS}

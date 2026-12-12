@@ -14,6 +14,7 @@ fr = ROMs
 de = ROMs
 ja = ROMs
 it = ROMs
+vi = ROMs
 
 [transfer.root_card2]
 note = The second card in the page's sidebar, on a handheld with a second card slot: its whole tree as the card has it. The glossary's Second Card
@@ -25,6 +26,7 @@ fr = Deuxième carte
 de = Zweite Karte
 ja = 2枚目のカード
 it = Seconda scheda
+vi = Thẻ thứ hai
 
 [transfer.root_music]
 note = MP4's music folder in the page's sidebar
@@ -36,6 +38,7 @@ fr = Musique
 de = Musik
 ja = 音楽
 it = Musica
+vi = Nhạc
 
 [transfer.root_books]
 note = MP4's audiobooks folder in the page's sidebar
@@ -47,6 +50,7 @@ fr = Livres audio
 de = Hörbücher
 ja = オーディオブック
 it = Audiolibri
+vi = Sách nói
 
 [transfer.root_videos]
 note = MP4's films and series folder in the page's sidebar
@@ -58,6 +62,7 @@ fr = Vidéos
 de = Videos
 ja = 動画
 it = Video
+vi = Video
 
 [transfer.root_bgm]
 note = The menu music's own folder (Menu Music on the card) in the page's sidebar: the music behind the menus. As MENU > Menu Music says it
@@ -69,6 +74,7 @@ fr = Musique du menu
 de = Menümusik
 ja = メニュー音楽
 it = Musica del menu
+vi = Nhạc menu
 
 [transfer.root_bios]
 note = The BIOS files' folder in the page's sidebar. The same in every language
@@ -80,6 +86,7 @@ fr = BIOS
 de = BIOS
 ja = BIOS
 it = BIOS
+vi = BIOS
 
 [transfer.root_saves]
 note = The games' own save files (a cartridge's battery saves) in the page's sidebar
@@ -91,6 +98,7 @@ fr = Sauvegardes
 de = Spielstände
 ja = セーブデータ
 it = Salvataggi
+vi = Bản lưu
 
 [transfer.root_states]
 note = ZyperOS's save states in the page's sidebar
@@ -102,6 +110,7 @@ fr = Sauvegardes d'état
 de = Speicherstände
 ja = ステートセーブ
 it = Stati salvati
+vi = Điểm lưu
 
 [transfer.why_outside]
 note = A path outside these folders
@@ -113,6 +122,7 @@ fr = vous ne pouvez pas écrire ici
 de = hier kannst du nicht schreiben
 ja = 書き込めない場所です
 it = qui non puoi scrivere
+vi = không ghi được ở đó
 
 [transfer.why_root]
 note = One of these folders itself: none of them is ever deleted
@@ -124,6 +134,7 @@ fr = les dossiers de ZyperOS restent
 de = die eigenen Ordner von ZyperOS bleiben
 ja = ZyperOS のフォルダは削除できません
 it = le cartelle di ZyperOS restano
+vi = thư mục riêng của ZyperOS được giữ nguyên
 
 [transfer.why_console]
 note = A console's own folder at the top of ROMs or Save States (GBA, NES...): never moved, renamed or deleted from the page, since ZyperOS finds a system's games by that folder's name. A clause, after a folder's name and a colon, or alone when a move or a rename is refused
@@ -135,6 +146,7 @@ fr = le dossier d'une console reste en place pour que ZyperOS trouve ses jeux
 de = ein Konsolenordner bleibt, wo er ist, damit ZyperOS seine Spiele findet
 ja = システムのフォルダは、ZyperOS がゲームを見つけられるようにそのまま残ります
 it = la cartella di una console resta dov'è, così ZyperOS trova i suoi giochi
+vi = thư mục của hệ máy phải ở nguyên chỗ, để ZyperOS tìm thấy trò chơi
 
 [transfer.why_games]
 note = The second card's games folder (its roms/, or Roms/): never moved, renamed or deleted from the page, since ZyperOS reads the card's games by it. A clause, as transfer.why_console
@@ -146,6 +158,7 @@ fr = le dossier des jeux de la carte reste en place pour que ZyperOS trouve ses 
 de = der Spieleordner der Karte bleibt, wo er ist, damit ZyperOS seine Spiele findet
 ja = カードのゲームフォルダは、ZyperOS がゲームを見つけられるようにそのまま残ります
 it = la cartella dei giochi della scheda resta dov'è, così ZyperOS trova i suoi giochi
+vi = thư mục trò chơi của thẻ phải ở nguyên chỗ, để ZyperOS tìm thấy trò chơi
 
 [transfer.why_empty]
 note = A folder in BIOS, Saves or Save States, or one at the top of ROMs that is no console's
@@ -157,3 +170,4 @@ fr = ce dossier ne se supprime qu'une fois vide
 de = dieser Ordner lässt sich nur leer löschen
 ja = このフォルダは空になるまで削除できません
 it = questa cartella si elimina solo quando è vuota
+vi = chỉ xóa được thư mục này khi nó trống

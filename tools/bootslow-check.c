@@ -31,7 +31,7 @@
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-static const char *const LANGS[] = { "en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it" };
+static const char *const LANGS[] = { "en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi" };
 #define NLANG 8
 
 static uint8_t *slurp(const char *path, size_t *n)

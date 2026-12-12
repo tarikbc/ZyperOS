@@ -534,7 +534,7 @@ RELEASE_LIST = [_rel('test/v0.9.0-memtest.1'), _rel('v0.9.0-rc.1', draft=True), 
 
 # ---- the second card ----------------------------------------------------------
 
-LANGS = ('en', 'zh-Hans', 'es', 'pt-BR', 'fr', 'de', 'ja', 'it')
+LANGS = ('en', 'zh-Hans', 'es', 'pt-BR', 'fr', 'de', 'ja', 'it', 'vi')
 SHOTS = ROOT / 'build-native/portal-shots'
 
 

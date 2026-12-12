@@ -5,7 +5,7 @@ CHECKS += check-p2page
 #| line, picture, sentence and small line; under the phone the code with Network and Password, or
 #| the network's name and the Game PIN at title size; a line per player only while the phone is on;
 #| the legend (A Choose, Start or Stop, Y Switch Wi-Fi both ways, B Close); the stop's and the
-#| hotspot's moments and a failure; and in all eight languages no state, nor the friend's page,
+#| hotspot's moments and a failure; and in every language no state, nor the friend's page,
 #| says Multiplayer
 
 check-p2page: build-native/p2page-check
