@@ -111,7 +111,10 @@ Diatom's.
   files, 357,344 bytes) and `BR2_PACKAGE_LINUX_FIRMWARE_RTL_87XX` (11 files,
   341,734 bytes) install, with the links `WHENCE` names for them, for the
   kernel's rtl8xxxu driver; the RTL8723BU adapters load
-  `rtl8723bu_nic.bin`. Closed, and redistributable under the
+  `rtl8723bu_nic.bin`. Two files more that the options leave out,
+  `rtlwifi/rtl8710bufw_SMIC.bin` and `rtlwifi/rtl8710bufw_UMC.bin` (46,404
+  bytes) for the RTL8188GU, are added to the list by
+  `buildroot/external.mk`. Closed, and redistributable under the
   same licence, as `WHENCE` says of every one of them.
 - **Python** 3.14 (PSF-2.0 and others), https://python.org, with
   **libffi** (MIT), **xz**'s liblzma (0BSD and public domain) and
