@@ -343,13 +343,13 @@ ja = 本体を追加
 it = Aggiungi una console
 
 [sync.add_computer]
-note = A row on the Devices page and the heading of what it opens: add a phone or a computer that runs Syncthing. tight: a row and a heading.
+note = A row on the Devices page and the heading of what it opens: add a phone or a computer that runs Syncthing. tight: a row and a heading over a list; PC is fine for computer.
 en = Add a Phone or Computer
 zh-Hans = 添加手机或电脑
 es = Añadir celular o computadora
-pt-BR = Adicionar celular ou computador
+pt-BR = Adicionar celular ou PC
 fr = Ajouter téléphone ou PC
-de = Handy oder Computer hinzufügen
+de = Handy oder PC hinzufügen
 ja = スマホやパソコンを追加
 it = Aggiungi telefono o computer
 
