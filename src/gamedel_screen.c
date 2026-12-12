@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "gamedel_screen.h"
+#include "syncd.h"
 
 #include "app.h"
 #include "card2_shelf.h"
@@ -97,7 +98,9 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	}
 
 	snprintf(card_cheats, sizeof card_cheats, "%s/Cheats", P_CARD);
-	card = (gd_card){ roms, card_saves, card_states, card_cheats };
+	/* Sync on: only the game goes; its saves and states stay, here and on
+	 * the other devices (DESIGN.md 11.82) */
+	card = (gd_card){ roms, card_saves, card_states, card_cheats, syncd_on() };
 	gg = (gd_game){ folder, tag, core, exts, file, name, g->dir };
 	if (!(plan = malloc(sizeof *plan)) || (cap > 0 && !others)) {
 		free(others);
@@ -137,7 +140,8 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 		snprintf(said, n, "%s", T(S_GAMEMENU_DELETE_FAILED));
 		return false;
 	}
-	fprintf(stderr, "delete: %d library rows\n", gd_forget(folder, tag, file));
+	fprintf(stderr, "delete: %d library rows\n",
+	        gd_forget_with(folder, tag, file, syncd_on() && (syncd_groups() & (1u << SG_LISTS))));
 	/* and its lines in the collections (src/collect.h): a list naming a
 	 * game that is gone would be a line nothing can play */
 	fprintf(stderr, "delete: %d collection%s\n", coll_forget(folder, file), "s followed");
@@ -198,8 +202,13 @@ bool game_delete(app *a, int owner, const game_entry *g, char *said, size_t n)
 	/* A port's question says its folders go, its saves in them (DESIGN.md
 	 * 11.31): a port keeps nothing in Saves/. The name stays in the
 	 * question, however long: it wraps (my pick, 2026-11-22) */
-	cq_text(port ? CQ_PORT_DELETE : CQ_GAME_DELETE, q, sizeof q, g->title);
-	yes = confirm_ask(a, port ? CQ_PORT_DELETE : CQ_GAME_DELETE, q);
+	{
+		/* Sync on: the question says the saves and states stay */
+		cq_id cq = port ? CQ_PORT_DELETE : syncd_on() ? CQ_GAME_DELETE_SYNC : CQ_GAME_DELETE;
+
+		cq_text(cq, q, sizeof q, g->title);
+		yes = confirm_ask(a, cq, q);
+	}
 	if (!yes || !a->running) return false;
 	return game_delete_now(a, owner, g, true, said, n);
 }

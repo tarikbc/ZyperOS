@@ -23,6 +23,7 @@ static bool marks_same(const status_marks *a, const status_marks *b)
 	       a->beside_apart == b->beside_apart &&
 	       a->xfer == b->xfer && a->xfer_moving == b->xfer_moving &&
 	       a->xfer_pct == b->xfer_pct && a->phones == b->phones &&
+	       a->sync == b->sync && a->sync_pct == b->sync_pct &&
 	       a->usb == b->usb && a->update == b->update &&
 	       a->update_pct == b->update_pct && a->muted == b->muted &&
 	       a->tether == b->tether && a->card2 == b->card2 &&

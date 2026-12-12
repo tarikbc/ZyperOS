@@ -2,6 +2,7 @@
 #include "lastboot.h"
 #include "ds/hover.h"
 #include "shots.h"
+#include "sync_screen.h"
 #include "usb_mode_screen.h"
 #include "cheats_screen.h"
 #include "aout_route.h"
@@ -124,7 +125,8 @@ int shot_tab_from = -1, shot_tab_ms;
  * Screen Colors' or its Look's list (DESIGN.md 11.42), the cursor on `row` */
 const char *shot_look, *shot_look_page;
 int shot_homesys = -1;     /* --homesys-page ROW: MENU > Home Systems' page */
-int shot_lights = -1;      /* --lights-page ROW: MENU > LED Lights' page */
+int shot_lights = -1;
+const char *shot_sync;      /* --lights-page ROW: MENU > LED Lights' page */
 int shot_coreopts = -1;    /* --coreopts-page ROW: Core Settings host shot */
 int shot_look_row;
 int shot_kb, shot_kb_layer;
@@ -565,6 +567,13 @@ bool shot_status_parse(const char *spec)
 		/* File Transfer behind the shelf: xfer=on, nothing moving; xfer=62,
 		 * files moving and the ring that far round */
 		else if (!strcmp(w, "xfer=on")) shot_st.m.xfer = true;
+		/* Sync: sync=40 files moving and the ring that far, sync=cut the
+		 * arrows in warning after a cut */
+		else if (!strcmp(w, "sync=cut")) shot_st.m.sync = STATUS_SYNC_WARN;
+		else if (!strncmp(w, "sync=", 5) && w[5] >= '0' && w[5] <= '9') {
+			shot_st.m.sync = STATUS_SYNC_RING;
+			shot_st.m.sync_pct = atoi(w + 5);
+		}
 		else if (!strcmp(w, "usb=on")) shot_st.m.usb = true;
 		/* System Update downloading behind: update=42, the ring that far */
 		else if (!strncmp(w, "update=", 7) && w[7] >= '0' && w[7] <= '9') {
@@ -1247,7 +1256,8 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_STORE_MEDIA_FOLDER: cq_text(q, out, n, item ? item : "Lo-fi Beats", gb); break;
 	case CQ_STORE_MEDIA_FILE: cq_text(q, out, n, item ? item : "Rainy Night.mp3", kb); break;
 	case CQ_STORE_ORPHAN_PORT: cq_text(q, out, n, item ? item : "Stardew Valley", gb); break;
-	case CQ_GAME_DELETE: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
+	case CQ_GAME_DELETE: case CQ_GAME_DELETE_SYNC: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
+	case CQ_SYNC_STOP: cq_text(q, out, n, "Brick 0C11"); break;
 	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
 	case CQ_COLLECT_DELETE: cq_text(q, out, n, item ? item : "Couch Co-op"); break;
@@ -2050,6 +2060,7 @@ static void shot_compose_once(app *a)
 	if (shot_look_page) shot_draw_look(a);
 	if (shot_homesys >= 0) homesys_shot_draw(a, shot_homesys);
 	if (shot_lights >= 0) lights_shot_draw(a, shot_lights);
+	if (shot_sync) sync_shot(a, shot_sync);
 	if (shot_coreopts >= 0) coreopts_shot_draw(a, shot_coreopts);
 	if (shot_slots) shot_draw_slots(a);
 	if (shot_cheats_crash) cheats_crash_shot(a);

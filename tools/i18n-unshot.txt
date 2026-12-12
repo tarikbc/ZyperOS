@@ -388,6 +388,9 @@ storage.orphan_caption
 storage.orphan_ask
 storage.files.one
 
+# sync
+sync.devices_count.one  # the Sync page names its one device instead, so its singular is never drawn; sync-page draws .other
+
 # sysmenu: no shot draws it yet
 sysmenu.wifi_connecting
 sysmenu.hotspot

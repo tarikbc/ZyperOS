@@ -10,6 +10,7 @@
 #include "ds/layout.h"
 #include "ds/panel.h"
 #include "linebreak.h"
+#include "hotpanel.h"
 #include "linkpanel.h"
 #include "platform.h"
 #include "ui.h"
@@ -25,7 +26,8 @@
 #define LKP_TOP      (DS_HEADER + DS_SECTION)
 #define LKP_H        (canvas_foot_y() - DS_PAGE_LINE_GAP - LKP_TOP)   /* taller on a taller canvas */
 #define LKP_BIG_LINES 2
-#define LKP_LINE_LINES 2                 /* each line under it, balanced */
+#define LKP_LINE_LINES 3                 /* each line under it, balanced: a long language's grows,
+                                          * never cut (the dots give way first) */
 #define LKP_DOT      22                  /* the mock's three dots */
 #define LKP_DOT_GAP  (2 * DS_GRID)
 #define LKP_DOTS_MS  300                 /* the brightest moves on this often */
@@ -72,6 +74,7 @@ static void geom(const linkpanel *p, lkp_geom *g)
 	g->row_h = ui_font_line(UI_F_MENU) + 2 * DS_GRID;
 	h = g->nbig * big + (g->nbig && nl ? 3 * DS_GRID : 0) + nl * meta;
 	if (p->code && *p->code) h += 2 * DS_GRID + big;
+	else if (p->qr && *p->qr) h += 2 * DS_GRID + hotpanel_code_side(p->qr, LINKPANEL_QR_MODULE);
 	/* The dots only where they fit: a code under a large line of two (a
 	 * long language's) takes their room, and the code is what matters */
 	g->dots = p->dots && h + 5 * DS_GRID + LKP_DOT <= body_bot - body_top;
@@ -87,6 +90,9 @@ static void geom(const linkpanel *p, lkp_geom *g)
 	if (p->code && *p->code) {
 		g->code_y = y + 2 * DS_GRID;
 		y = g->code_y + big;
+	} else if (p->qr && *p->qr) {
+		g->code_y = y + (g->nbig ? 2 * DS_GRID : 0);
+		y = g->code_y + hotpanel_code_side(p->qr, LINKPANEL_QR_MODULE);
 	}
 	if (g->nbig && nl) y += 3 * DS_GRID;
 	g->lines_y = y;
@@ -128,6 +134,10 @@ void linkpanel_draw(SDL_Renderer *r, const linkpanel *p, bool lift, unsigned now
 	if (p->code && *p->code)
 		ui_text_tabular(r, ui_font(UI_F_TITLE), p->code, cx, ui_line_y(UI_F_TITLE, g.code_y), 0,
 		                ui_col(th->accent_ink, 255));
+	/* Or the QR code on its tile, centered, for a phone's camera */
+	if ((!p->code || !*p->code) && p->qr && *p->qr)
+		hotpanel_code(r, cx - hotpanel_code_side(p->qr, LINKPANEL_QR_MODULE) / 2, g.code_y,
+		              LINKPANEL_QR_MODULE, p->qr);
 	/* What to do, in **meta** **text-soft**, centered under it */
 	y = g.lines_y;
 	for (i = 0; i < LINKPANEL_LINES; i++) {

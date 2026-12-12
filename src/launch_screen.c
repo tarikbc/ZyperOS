@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "launch_screen.h"
+#include "sync_screen.h"
+#include "syncd.h"
 #include "loadstate.h"
 #include "lstick.h"
 #include "link_screen.h"
@@ -1016,6 +1018,10 @@ static void launch_on(app *a)
 	/* Not beside File Transfer: the game takes the loop that moves the files
 	 * (2026-11-06). Closed for it, or the player says when. */
 	if (!xs_before_game(a)) return;
+	/* Sync (src/sync_screen.h): a newer save of the game from another device
+	 * first, while the loading picture says so, and two saves of it met
+	 * asked about; B on that question leaves the game unstarted */
+	if (!sync_before_game(a, a->sys_cursor, v->cursor)) return;
 	/* The grid's rows ahead let go: the game gets their memory
 	 * (DESIGN.md 11.47) */
 	if (v->grid && v->gm.set) evict_grid(v, gg_cols(&v->gm), true);
@@ -1228,6 +1234,17 @@ static void launch_on(app *a)
 		/* Its loading picture's file and times (src/loadstate.h): drawn
 		 * only if Diatom is still loading after hold-load and asks */
 		loadstate_start(a, keys, sizeof keys);
+		/* Its battery save's folder (saves=): its system's in Saves/ where
+		 * it has one there or Sync syncs saves (src/syncd.h), else Saves/
+		 * as always, which an older Diatom keeps */
+		{
+			char sd[CFG_STR * 2 + 256];
+
+			sync_save_dir(a, a->sys_cursor, v->cursor, sd, sizeof sd);
+			if (strcmp(sd, save) && strlen(keys) + strlen(sd) + 8 <= sizeof keys)
+				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%ssaves=%s",
+				         keys[0] ? "\t" : "", sd);
+		}
 		if (keys[0]) plat_resident_run_keys(keys);
 		rm_format(&sent, map, sizeof map);
 		plat_resident_map(strcmp(map, "identity") ? map : "");
@@ -1430,6 +1447,8 @@ static void launch_on(app *a)
 		 * the in-game menu, which is drawn HERE now, over the frame the
 		 * emulator hands us on the way into its pause. */
 		aout_before_launch();
+		/* Sync's engine stopped for the game: no CPU at all while it runs */
+		syncd_game_begin();
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
 		        .resume = ds_fresh || core_fresh || g_ctl_fresh ? "" : st,
@@ -1831,6 +1850,9 @@ static void launch_on(app *a)
 
 	t_back0 = plat_now_ms();
 	present_ground(a);
+	/* Sync's engine goes on, and the game's folders are scanned at once: its
+	 * save leaves as it ends (src/syncd.h) */
+	syncd_game_end(game_folder(s, &v->list.items[v->cursor]));
 	/* The language its auto state was just written in, if it was */
 	ds_resume_record(st, ds_lang, &ds_before, ds_had);
 	/* The zipped DS games DSperate unpacked beside this one, kept under its

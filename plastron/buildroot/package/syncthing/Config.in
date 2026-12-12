@@ -1,0 +1,20 @@
+config BR2_PACKAGE_SYNCTHING
+	bool "syncthing"
+	depends on BR2_PACKAGE_HOST_GO_TARGET_ARCH_SUPPORTS
+	depends on BR2_PACKAGE_HOST_GO_TARGET_CGO_LINKING_SUPPORTS
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	select BR2_PACKAGE_HOST_GO
+	help
+	  Syncthing, continuous file synchronization between devices,
+	  peer to peer over TLS: ZyperOS's Sync (MENU > Connections >
+	  Sync) keeps saves, states and the chosen settings the same on
+	  a player's handhelds, phone and computer with it. The launcher
+	  starts it only while Sync is on, on the home, and stops it
+	  before every game; it drives it through its REST API on
+	  127.0.0.1 and its web page is never offered on the network.
+
+	  Built from Syncthing's own source release (dependencies
+	  vendored in it), with the tags of upstream's Linux builds and
+	  without its own upgrader: System Update brings a new one.
+
+	  https://syncthing.net

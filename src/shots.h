@@ -25,6 +25,7 @@ extern const char *shot_look;
 extern const char *shot_look_page;
 extern int shot_homesys;        /* --homesys-page ROW: MENU > Home Systems' page, or -1 */
 extern int shot_lights;         /* --lights-page ROW: MENU > LED Lights' page, or -1 */
+extern const char *shot_sync;   /* --sync KIND: a page of Sync's (src/sync_screen.h), or NULL */
 extern int shot_coreopts;       /* --coreopts-page ROW: in-game Core Settings host shot, or -1 */
 extern int shot_look_row;
 extern int shot_kb_layer;

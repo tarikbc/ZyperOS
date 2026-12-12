@@ -417,7 +417,7 @@ static bool delete_game(const char *folder, const char *tag, const char *core, c
 	snprintf(roms, sizeof roms, "%s", at("ext4/roms"));
 	snprintf(saves, sizeof saves, "%s", at("hold/Saves"));
 	snprintf(states, sizeof states, "%s", at("hold/shared/.zyperos"));
-	card = (gd_card){ roms, saves, states, NULL };
+	card = (gd_card){ roms, saves, states, NULL, false };
 	g = (gd_game){ folder, tag, core, exts, file, name, 0 };
 	if (!plan) return false;
 	ok = gd_plan_make(&card, &g, NULL, 0, plan);

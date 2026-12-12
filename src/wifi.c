@@ -501,6 +501,35 @@ bool wifi_forget(const char *ssid)
 	return hit;
 }
 
+bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk)
+{
+	char out[256], id[16], quoted[WIFI_SSID_MAX + 4];
+	char *nl, *v;
+
+	if (!ssid || !*ssid || saved_id(ssid, id, sizeof id) == 0) return false;
+	if (wpa(out, sizeof out, "add_network", NULL, NULL, NULL) != 0) return false;
+	/* the id is the last line, as wifi_connect reads it */
+	v = out;
+	nl = strrchr(out, '\n');
+	while (nl && (nl == out || nl[1] == '\0')) { *nl = '\0'; nl = strrchr(out, '\n'); }
+	if (nl) v = nl + 1;
+	snprintf(id, sizeof id, "%.15s", v);
+	if (!id[0] || id[0] < '0' || id[0] > '9') return false;
+	snprintf(quoted, sizeof quoted, "\"%s\"", ssid);
+	/* As the other handheld's file has it: a passphrase in its quotes or
+	 * 64 hex digits, and its key management; enabled, never selected, so
+	 * the network joined now stays joined */
+	if (!wpa_ok("set_network", id, "ssid", quoted) ||
+	    (psk && *psk && !wpa_ok("set_network", id, "psk", psk)) ||
+	    (key_mgmt && *key_mgmt && !wpa_ok("set_network", id, "key_mgmt", key_mgmt)) ||
+	    !wpa_ok("enable_network", id, NULL, NULL)) {
+		wpa_ok("remove_network", id, NULL, NULL);
+		return false;
+	}
+	wpa(out, sizeof out, "save_config", NULL, NULL, NULL);
+	return true;
+}
+
 /* ---- a network for a while (the Link Cable) -------------------------------- */
 
 static char g_temp_id[16];
@@ -594,6 +623,10 @@ wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap)
 	return WIFI_OFF;
 }
 bool wifi_forget(const char *ssid) { (void)ssid; return false; }
+bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk)
+{
+	(void)ssid; (void)key_mgmt; (void)psk; return false;
+}
 bool wifi_join_temp(const char *ssid, const char *psk) { (void)ssid; (void)psk; return false; }
 int  wifi_join_temp_poll(char *ip, int n) { (void)ip; (void)n; return -1; }
 void wifi_join_temp_end(void) { }

@@ -144,6 +144,14 @@ typedef struct {
 	bool xfer;
 	bool xfer_moving;
 	int  xfer_pct;
+	/* Sync (DESIGN.md 11.82, my pick: And After a Cut):
+	 * two arrows round a circle, 24 wide, right of File Transfer's. While
+	 * files move (STATUS_SYNC_RING) in **text-soft** in File Transfer's
+	 * ring, swept as far as they have (`sync_pct`); after a sync cut short
+	 * (STATUS_SYNC_WARN) in **warning**, with no ring, until it finishes.
+	 * Never in a game; nothing at rest. */
+	int  sync;
+	int  sync_pct;
 	/* Headphones in the jack (plat_headphones_present, the codec's
 	 * SW_HEADPHONE_INSERT), mine, 2026-11-09: a headband and two cups,
 	 * 24 wide, a 3-unit stroke as the rune's, in **text-soft**, between the
@@ -180,6 +188,10 @@ typedef struct {
 	bool card2;
 	int  card2_step;
 } status_marks;
+
+#define STATUS_SYNC_NONE 0
+#define STATUS_SYNC_RING 1
+#define STATUS_SYNC_WARN 2
 
 /* The card's pulse: a step every 400 ms, as the calculating dots' were */
 #define STATUS_CARD2_STEP_MS 400

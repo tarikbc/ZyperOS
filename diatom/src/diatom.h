@@ -396,6 +396,10 @@ typedef struct {
 	char exit_state[1024]; /* RUN: state written on every way out */
 	char preview[1024];    /* RUN: BMP of the frame, on pause and on exit */
 	char card[1024];       /* RUN: BMP of a frame for the game's card, once */
+	/* RUN: the folder this game's battery save (.srm, .rtc) is in, where it
+	 * is not the --save folder: its system's, Sync's (ZyperOS's
+	 * src/syncd.h). The core's own save folder stays --save's. */
+	char saves[1024];
 	/* Achievements. `console` is a RetroAchievements console id and is not
 	 * optional for them: an RA address is an offset into a per-console space,
 	 * so 0x06f3 means nothing until the launcher says which console. */

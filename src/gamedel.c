@@ -531,13 +531,20 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 	/* 2. Its saves, flat in Saves/ by the ROM's stem (diatom/src/save.c):
 	 * the .srm Diatom keeps, a .sav, and DraStic's .dsv; and the ones the
 	 * cores keep in folders of their own, by the set's name */
-	if (shares_stem(others, nothers, stem)) {
+	if (card->keep_saves) {
+		/* Sync on: they stay (and so do its states, below) */
+	} else if (shares_stem(others, nothers, stem)) {
 		p->kept++;
 	} else {
 		static const char *const FLAT[] = { "srm", "sav", "dsv" };
+		static const char *const SYS[] = { "srm", "rtc" };
 
 		for (i = 0; i < sizeof FLAT / sizeof FLAT[0]; i++)
 			plan_add(p, GD_FILE, "%s/%s.%s", card->saves, stem, FLAT[i]);
+		/* and in its system's folder of Saves/, where Sync keeps it
+		 * (src/syncd.h's syncd_save_dir) */
+		for (i = 0; i < sizeof SYS / sizeof SYS[0]; i++)
+			plan_add(p, GD_FILE, "%s/%s/%s.%s", card->saves, g->folder, stem, SYS[i]);
 		if (!strcmp(core, "fbneo")) {
 			static const char *const FB[] = { "nv", "hi", "fs", "memcard" };
 
@@ -571,7 +578,9 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 
 	/* 3. Its states and their pictures, the six slots, Auto and Undo Load's (slot_state_path
 	 * in main.c), and the console's states folder if that leaves it empty */
-	if (shares_state(others, nothers, g->folder, sbase)) {
+	if (card->keep_saves) {
+		/* Sync on: they stay */
+	} else if (shares_state(others, nothers, g->folder, sbase)) {
 		p->kept++;
 	} else {
 		for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
@@ -705,6 +714,11 @@ void gd_plan_run(const gd_plan *p, gd_done *out)
 
 int gd_forget(const char *folder, const char *tag, const char *file)
 {
+	return gd_forget_with(folder, tag, file, false);
+}
+
+int gd_forget_with(const char *folder, const char *tag, const char *file, bool keep_play)
+{
 	char key[LIB_PATH * 2 + 64];
 	int n = 0;
 
@@ -731,6 +745,7 @@ int gd_forget(const char *folder, const char *tag, const char *file)
 	if (db_del(db_lib(), key)) n++;
 	snprintf(key, sizeof key, "cheats-crash.%s.%s", tag, file);
 	if (db_del(db_lib(), key)) n++;
+	if (keep_play) return n;
 	if (fav_forget(tag, file)) n++;
 	n += stats_forget(tag, file);
 	return n;

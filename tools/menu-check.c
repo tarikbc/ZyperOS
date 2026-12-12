@@ -291,6 +291,48 @@ static void zyperos_menu_offline(void)
 
 /* The row names the choice, not what a speaker makes of it: mono left stays
  * mono left with the cable out, where the speaker plays it as mono. */
+/* Sync (DESIGN.md 11.82): in Connections under Wi-Fi File Transfer, its
+ * value the state (Off on a card that never turned it on); with no radio
+ * and no other network it stays and says Needs Wi-Fi, dead (A says what it
+ * needs); and no row where the image has no Syncthing */
+static void sync_row(void)
+{
+	sys_ui u = { 0 };
+	menu_row rows[MENU_MAX_ROWS];
+	menu_bufs b;
+	const char *heading;
+	pm_row ids[PM_ROWS];
+	int n, i, xfer = -1, sync = -1;
+
+	printf("the Sync row:\n");
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(rows[PM_SYNC].label, "Sync") && !strcmp(val(&rows[PM_SYNC]), "Off") && rows[PM_SYNC].live,
+	   "Sync reads Off, live, on a card that never turned it on");
+	u.sync = "Needs Wi-Fi";
+	u.sync_dead = true;
+	u.no_wifi = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0, sync = -1; i < n; i++) sync = rows[i].label && !strcmp(rows[i].label, "Sync") ? i : sync;
+	ck(sync >= 0 && !strcmp(val(&rows[sync]), "Needs Wi-Fi") && !rows[sync].live,
+	   "with no radio and no network it stays, dead, and says Needs Wi-Fi");
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0, sync = -1; i < n; i++) sync = ids[i] == PM_SYNC ? i : sync;
+	ck(sync >= 0, "the row stays with no radio");
+	u = (sys_ui){ 0 };
+	u.sync = "Synced 2 min ago";
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) {
+		if (ids[i] == PM_XFER) xfer = i;
+		if (ids[i] == PM_SYNC) sync = i;
+	}
+	ck(xfer >= 0 && sync == xfer + 1 && sys_menu_tab_of(PM_SYNC) == PT_CONNECTIONS,
+	   "under Wi-Fi File Transfer, in Connections");
+	u.no_sync = true;
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0, sync = -1; i < n; i++) sync = ids[i] == PM_SYNC ? i : sync;
+	ck(sync < 0, "no row where the image has no Syncthing");
+}
+
 static void channels_row(void)
 {
 	sys_ui u;
@@ -4230,6 +4272,7 @@ int main(void)
 	strength_words();
 	respects_max();
 	zyperos_menu_offline();
+	sync_row();
 	look_rows();
 	clock_row();
 	zyperos_menu_online();

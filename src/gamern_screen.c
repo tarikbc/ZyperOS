@@ -121,7 +121,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n)
 		return false;
 	}
 	snprintf(card_cheats, sizeof card_cheats, "%s/Cheats", P_CARD);
-	card = (gd_card){ roms, card_saves, card_states, card_cheats };
+	card = (gd_card){ roms, card_saves, card_states, card_cheats, false };
 	gg = (gd_game){ folder, tag, core, exts, file, name, g->dir };
 	for (;;) {
 		if (keyboard_prompt(a, T(S_GAMEMENU_RENAME), typed, (int)sizeof typed) != KB_ACCEPT ||

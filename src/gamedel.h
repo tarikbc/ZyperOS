@@ -47,6 +47,9 @@ typedef struct {
 	/* Cheats/, a folder per console (src/cheats.h); NULL leaves a game's
 	 * cheat files where they are */
 	const char *cheats;
+	/* Sync on (DESIGN.md 11.82, my pick: Only the Game): its saves and
+	 * states stay, here and on the other devices, for when it comes back */
+	bool keep_saves;
 } gd_card;
 
 /* The game, as its OWN system has it: on Favorites, its owner's */
@@ -146,6 +149,9 @@ void gd_plan_run(const gd_plan *p, gd_done *out);
  * achievements stay: they are the player's, kept by the RetroAchievements
  * game rather than by the file. */
 int gd_forget(const char *folder, const char *tag, const char *file);
+/* The same, its favorite and its play time kept with `keep_play` (Sync on:
+ * the other devices keep them, and they would come back from them) */
+int gd_forget_with(const char *folder, const char *tag, const char *file, bool keep_play);
 
 /* Where a shelf's cursor goes when entry `at` of `count` is taken off it:
  * the next game, which is now at `at`, or the one before at the end. -1

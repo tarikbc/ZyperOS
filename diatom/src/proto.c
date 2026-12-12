@@ -302,6 +302,10 @@ static void parse_line(char *line, diatom_msg *out)
 			snprintf(out->preview, sizeof out->preview, "%s", v);
 		else if (!strcmp(field, "card"))
 			snprintf(out->card, sizeof out->card, "%s", v);
+		/* Its battery save's folder, where not --save's: an older Diatom
+		 * drops it and keeps the save in --save's, as before */
+		else if (!strcmp(field, "saves"))
+			snprintf(out->saves, sizeof out->saves, "%s", v);
 		else if (!strcmp(field, "path")) snprintf(out->path,  sizeof out->path,  "%s", v);
 		/* `cheevos=` is a path on RUN rather than the set itself: a condition
 		 * string runs to kilobytes and would not survive a line protocol, and

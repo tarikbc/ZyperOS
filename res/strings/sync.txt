@@ -1,0 +1,970 @@
+# Sync (src/syncd.c, src/sync_screen.c; DESIGN.md 11.82): saves, states and the chosen
+# settings kept the same on a player's handhelds, phone and computer, on Syncthing. MENU >
+# Connections > Sync, its page (Status, Devices, What Syncs), pairing two handhelds by a code
+# both show, adding a phone or a computer that runs Syncthing, the question when two saves of
+# one game met, and what the loading picture says while a newer save comes. Syncthing is a
+# name and never translated. "Handheld" in each language's word, never a model; a handheld's
+# own name ("Brick 0C11", "Pixel 2 7F2A") is a name. Wi-Fi is WLAN in German.
+
+[sync.row]
+note = MENU's row in Connections and the heading of its page: the feature that keeps saves the same on several devices. A name, short.
+en = Sync
+zh-Hans = 同步
+es = Sincronización
+pt-BR = Sincronização
+fr = Synchronisation
+de = Synchronisierung
+ja = 同期
+it = Sincronizzazione
+
+[sync.value_syncing]
+note = Sync's row value while files move to or from another device: how far, in percent. Starts with a capital. Short.
+en = Syncing %d%%
+zh-Hans = 正在同步 %d%%
+es = Sincronizando %d%%
+pt-BR = Sincronizando %d%%
+fr = Synchro %d%%
+de = Abgleich %d%%
+ja = 同期中 %d%%
+it = Sincronizzo %d%%
+
+[sync.value_not_finished]
+note = Sync's row value after a sync was cut short (Wi-Fi lost, the other device gone) and has not finished since: the other device may not have the newest save yet.
+en = Not finished
+zh-Hans = 未完成
+es = Sin terminar
+pt-BR = Não concluída
+fr = Non terminée
+de = Nicht fertig
+ja = 未完了
+it = Non finita
+
+[sync.value_never]
+note = Sync's row value when it is on and nothing has been synced yet (no device paired, or none met). Short.
+en = Not synced yet
+zh-Hans = 尚未同步
+es = Aún no
+pt-BR = Ainda não
+fr = Pas encore
+de = Noch nie
+ja = 未同期
+it = Non ancora
+
+[sync.value_now]
+note = Sync's row value: the last sync finished under a minute ago. Short: it shares the row with the row's name.
+en = Synced just now
+zh-Hans = 刚刚
+es = Hace un momento
+pt-BR = Agora mesmo
+fr = À l'instant
+de = Gerade eben
+ja = たった今
+it = Proprio ora
+
+[sync.value_min]
+note = Sync's row value: the last sync finished %d minutes ago (1 to 59). A short unit, no plural. Short: the row's name says what it is.
+en = Synced %d min ago
+zh-Hans = %d 分钟前
+es = Hace %d min
+pt-BR = Há %d min
+fr = Il y a %d min
+de = Vor %d Min.
+ja = %d 分前
+it = %d min fa
+
+[sync.value_hours]
+note = Sync's row value: the last sync finished %d hours ago (1 to 23). A short unit, no plural.
+en = Synced %d h ago
+zh-Hans = %d 小时前
+es = Hace %d h
+pt-BR = Há %d h
+fr = Il y a %d h
+de = Vor %d Std.
+ja = %d 時間前
+it = %d h fa
+
+[sync.value_days]
+note = Sync's row value: the last sync finished %d days ago. A short unit, no plural.
+en = Synced %d d ago
+zh-Hans = %d 天前
+es = Hace %d d
+pt-BR = Há %d d
+fr = Il y a %d j
+de = Vor %d T.
+ja = %d 日前
+it = %d g fa
+
+[sync.value_battery]
+note = Sync's row value while it waits: off the charger with the battery under 20%. Starts with a capital.
+en = Battery low
+zh-Hans = 电量低
+es = Batería baja
+pt-BR = Bateria fraca
+fr = Batterie faible
+de = Akku schwach
+ja = バッテリー残量低下
+it = Batteria scarica
+
+[sync.value_hot]
+note = Sync's row value while it waits: the handheld is getting hot (glossary: Getting hot), so it does nothing until it cools.
+en = Cooling down
+zh-Hans = 正在降温
+es = Enfriándose
+pt-BR = Esfriando
+fr = Refroidissement
+de = Kühlt ab
+ja = 冷却中
+it = Raffreddamento
+
+[sync.needs_net_why]
+note = The message when A is pressed on Sync's row on a handheld with no network at all (an R36S with no Wi-Fi adapter): what it needs, and that any network will do. tight: a message of two lines.
+en = Sync needs a network: a Wi-Fi adapter, or a phone's USB tethering.
+zh-Hans = 同步需要网络：Wi-Fi 适配器，或手机的 USB 网络共享。
+es = La sincronización necesita una red: un adaptador Wi-Fi o el anclaje USB de un celular.
+pt-BR = A sincronização precisa de uma rede: um adaptador Wi-Fi ou o roteamento USB de um celular.
+fr = La synchronisation a besoin d'un réseau : un adaptateur Wi-Fi ou le partage de connexion USB d'un téléphone.
+de = Die Synchronisierung braucht ein Netz: einen WLAN-Adapter oder die USB-Freigabe eines Handys.
+ja = 同期にはネットワークが必要です：Wi-Fi アダプター、またはスマホの USB テザリング。
+it = La sincronizzazione ha bisogno di una rete: un adattatore Wi-Fi o il tethering USB di un telefono.
+
+[sync.devices]
+note = A row on Sync's page and the heading of the page it opens: the other handhelds, phones and computers this one syncs with.
+en = Devices
+zh-Hans = 设备
+es = Dispositivos
+pt-BR = Dispositivos
+fr = Appareils
+de = Geräte
+ja = デバイス
+it = Dispositivi
+
+[sync.devices_none]
+note = The Devices row's value when this handheld syncs with nothing yet. Starts with a capital.
+en = None
+zh-Hans = 无
+es = Ninguno
+pt-BR = Nenhum
+fr = Aucun
+de = Keine
+ja = なし
+it = Nessuno
+
+[sync.devices_count]
+note = The Devices row's value: how many devices this handheld syncs with.
+en.one = %d device
+en.other = %d devices
+zh-Hans = %d 台设备
+es.one = %d dispositivo
+es.other = %d dispositivos
+pt-BR.one = %d dispositivo
+pt-BR.other = %d dispositivos
+fr.one = %d appareil
+fr.other = %d appareils
+de.one = %d Gerät
+de.other = %d Geräte
+ja = %d 台
+it.one = %d dispositivo
+it.other = %d dispositivi
+
+[sync.what]
+note = A row on Sync's page and the heading of the page it opens: a switch for each kind of thing that syncs.
+en = What Syncs
+zh-Hans = 同步内容
+es = Qué se sincroniza
+pt-BR = O que sincroniza
+fr = Éléments synchronisés
+de = Was synchronisiert wird
+ja = 同期する項目
+it = Cosa sincronizzare
+
+[sync.what_count]
+note = The What Syncs row's value: how many of the switches are on, of how many (7 of 8).
+en = %d of %d
+zh-Hans = %d / %d
+es = %d de %d
+pt-BR = %d de %d
+fr = %d sur %d
+de = %d von %d
+ja = %d / %d
+it = %d su %d
+
+[sync.note_edges]
+note = A note under Sync's page: when a save leaves. A sentence, short: a note is one line of about 28 characters.
+en = Saves go as a game ends.
+zh-Hans = 游戏结束时发送存档。
+es = Se envían al acabar el juego.
+pt-BR = Saem quando o jogo acaba.
+fr = Envoyées en fin de partie.
+de = Gesendet am Spielende.
+ja = ゲーム終了時に送ります。
+it = Partono a fine partita.
+
+[sync.note_start]
+note = The note under it: a newer save arrives before a game starts. A sentence, short: a note is one line of about 28 characters.
+en = Fetched before one starts.
+zh-Hans = 开始前取回最新存档。
+es = Llegan antes de empezar.
+pt-BR = Chegam antes de começar.
+fr = Reçues avant de jouer.
+de = Geholt vor dem Start.
+ja = 開始前に受け取ります。
+it = Arrivano prima di giocare.
+
+[sync.note_game]
+note = A note under Sync's page: it never runs while a game runs. A sentence.
+en = Never while a game runs.
+zh-Hans = 游戏运行时从不同步。
+es = Nunca mientras corre un juego.
+pt-BR = Nunca enquanto um jogo roda.
+fr = Jamais pendant une partie.
+de = Nie während ein Spiel läuft.
+ja = ゲーム中は同期しません。
+it = Mai durante una partita.
+
+[sync.group_saves]
+note = A switch on What Syncs: the games' battery saves (glossary: saves).
+en = Saves
+zh-Hans = 游戏存档
+es = Partidas guardadas
+pt-BR = Saves
+fr = Sauvegardes
+de = Spielstände
+ja = セーブデータ
+it = Salvataggi
+
+[sync.group_states]
+note = A switch on What Syncs: the save states and their pictures (glossary: save states).
+en = States
+zh-Hans = 即时存档
+es = Estados guardados
+pt-BR = Save states
+fr = Sauvegardes d'état
+de = Speicherstände
+ja = ステートセーブ
+it = Stati salvati
+
+[sync.group_lists]
+note = A switch on What Syncs: the Favorites and the Play Time (Recently Played comes from it). tight: a row's label beside On.
+en = Favorites and Play Time
+zh-Hans = 收藏和游戏时间
+es = Favoritos e historial
+pt-BR = Favoritos e tempo de jogo
+fr = Favoris et temps de jeu
+de = Favoriten und Spielzeit
+ja = お気に入りとプレイ時間
+it = Preferiti e tempo di gioco
+
+[sync.group_look]
+note = A switch on What Syncs: Appearance, Theme, Home Screen, System Order and the shelves' views.
+en = Theme and Look
+zh-Hans = 主题和外观
+es = Tema y apariencia
+pt-BR = Tema e aparência
+fr = Thème et apparence
+de = Design und Aussehen
+ja = テーマと外観
+it = Tema e aspetto
+
+[sync.group_sound]
+note = A switch on What Syncs: UI Sounds and Menu Music.
+en = Sounds and Music
+zh-Hans = 音效和音乐
+es = Sonidos y música
+pt-BR = Sons e música
+fr = Sons et musique
+de = Töne und Musik
+ja = 操作音と音楽
+it = Suoni e musica
+
+[sync.group_lang]
+note = A switch on What Syncs: Language, Clock and the time zone.
+en = Language and Clock
+zh-Hans = 语言和时钟
+es = Idioma y reloj
+pt-BR = Idioma e relógio
+fr = Langue et horloge
+de = Sprache und Uhr
+ja = 言語と時計
+it = Lingua e orologio
+
+[sync.group_gameopts]
+note = A switch on What Syncs: the cores' options, the core each system plays on, and the cheats. tight: a row's label beside On.
+en = Game Options and Cheats
+zh-Hans = 游戏选项和金手指
+es = Opciones y trucos
+pt-BR = Opções e trapaças
+fr = Options et triches
+de = Spieloptionen und Cheats
+ja = ゲーム設定とチート
+it = Opzioni e trucchi
+
+[sync.group_private]
+note = A switch on What Syncs, off as it ships: the saved Wi-Fi networks and their passwords, and the RetroAchievements and ScreenScraper sign-ins. tight: a row's label beside On.
+en = Wi-Fi and Accounts
+zh-Hans = Wi-Fi 和账户
+es = Wi-Fi y cuentas
+pt-BR = Wi-Fi e contas
+fr = Wi-Fi et comptes
+de = WLAN und Konten
+ja = Wi-Fi とアカウント
+it = Wi-Fi e account
+
+[sync.what_note]
+note = A note under What Syncs: what never syncs, since it belongs to one handheld's hardware. A sentence, short: a note is one line.
+en = Display and controls never sync.
+zh-Hans = 显示和按键设置从不同步。
+es = Pantalla y controles: nunca.
+pt-BR = Tela e controles nunca sincronizam.
+fr = Affichage et commandes : jamais.
+de = Anzeige und Steuerung nie.
+ja = 画面と操作は同期しません。
+it = Schermo e comandi: mai.
+
+[sync.connected]
+note = The value of a device's row on the Devices page while this handheld reaches it now. Starts with a capital.
+en = Connected
+zh-Hans = 已连接
+es = Conectado
+pt-BR = Conectado
+fr = Connecté
+de = Verbunden
+ja = 接続中
+it = Connesso
+
+[sync.add_handheld]
+note = A row on the Devices page and the heading of what it opens: pair another ZyperOS handheld.
+en = Add a Handheld
+zh-Hans = 添加掌机
+es = Añadir una consola
+pt-BR = Adicionar um portátil
+fr = Ajouter une console
+de = Handheld hinzufügen
+ja = 本体を追加
+it = Aggiungi una console
+
+[sync.add_computer]
+note = A row on the Devices page and the heading of what it opens: add a phone or a computer that runs Syncthing. tight: a row and a heading over a list; PC is fine for computer.
+en = Add a Phone or Computer
+zh-Hans = 添加手机或电脑
+es = Añadir celular o computadora
+pt-BR = Adicionar celular ou PC
+fr = Ajouter téléphone ou PC
+de = Handy oder PC hinzufügen
+ja = スマホやパソコンを追加
+it = Aggiungi telefono o computer
+
+[sync.stop_heading]
+note = The heading of the question A on a device on the Devices page asks.
+en = Stop Syncing
+zh-Hans = 停止同步
+es = Dejar de sincronizar
+pt-BR = Parar de sincronizar
+fr = Arrêter la synchro
+de = Synchronisierung beenden
+ja = 同期をやめる
+it = Interrompi sincronizzazione
+
+[sync.stop_ask]
+note = The question: %s is the device's name. Its files stay where they are on both.
+en = Stop syncing with %s? Your saves stay on both.
+zh-Hans = 要停止与 %s 同步吗？存档会保留在两边。
+es = ¿Dejar de sincronizar con %s? Tus partidas se quedan en ambos.
+pt-BR = Parar de sincronizar com %s? Seus saves ficam nos dois.
+fr = Arrêter la synchro avec %s ? Vos sauvegardes restent sur les deux.
+de = Synchronisierung mit %s beenden? Deine Spielstände bleiben auf beiden.
+ja = %s との同期をやめますか？セーブデータは両方に残ります。
+it = Interrompere la sincronizzazione con %s? I salvataggi restano su entrambi.
+
+[sync.stop_yes]
+note = The question's right answer: stop syncing with that device.
+en = Stop
+zh-Hans = 停止
+es = Dejar
+pt-BR = Parar
+fr = Arrêter
+de = Beenden
+ja = やめる
+it = Interrompi
+
+[sync.looking_handhelds]
+note = Add a Handheld's large line while it looks for other ZyperOS handhelds on the Wi-Fi.
+en = Looking for handhelds
+zh-Hans = 正在寻找掌机
+es = Buscando consolas
+pt-BR = Procurando portáteis
+fr = Recherche de consoles
+de = Suche nach Handhelds
+ja = 本体を探しています
+it = Cerco console
+
+[sync.looking_handhelds_line]
+note = The line under it: what the other handheld needs to be found.
+en = The other needs Sync on, on this Wi-Fi.
+zh-Hans = 另一台需要开启同步，并连接同一个 Wi-Fi。
+es = La otra necesita la sincronización activada, en este Wi-Fi.
+pt-BR = O outro precisa da sincronização ativada, neste Wi-Fi.
+fr = L'autre doit avoir la synchro activée, sur ce Wi-Fi.
+de = Der andere braucht Synchronisierung an, in diesem WLAN.
+ja = もう一台は同期をオンにして、同じ Wi-Fi に接続してください。
+it = L'altra deve avere la sincronizzazione attiva, su questo Wi-Fi.
+
+[sync.choose_handheld]
+note = Add a Handheld's large line over the handhelds found, as rows to choose from.
+en = Choose the handheld
+zh-Hans = 选择掌机
+es = Elige la consola
+pt-BR = Escolha o portátil
+fr = Choisissez la console
+de = Wähle den Handheld
+ja = 本体を選んでください
+it = Scegli la console
+
+[sync.compare_both]
+note = The large line while both handhelds show the same six digits: a sentence.
+en = Both handhelds show this code.
+zh-Hans = 两台掌机都显示这个代码。
+es = Las dos consolas muestran este código.
+pt-BR = Os dois portáteis mostram este código.
+fr = Les deux consoles affichent ce code.
+de = Beide Handhelds zeigen diesen Code.
+ja = 両方の本体にこのコードが表示されます。
+it = Entrambe le console mostrano questo codice.
+
+[sync.compare_ask]
+note = The line under the code: %s is the other handheld's name. A on each if it matches.
+en = Is it the same on %s?
+zh-Hans = %s 上的代码一样吗？
+es = ¿Es el mismo en %s?
+pt-BR = É o mesmo no %s?
+fr = Est-il identique sur %s ?
+de = Ist er auf %s gleich?
+ja = %s の表示と同じですか？
+it = È lo stesso su %s?
+
+[sync.wants]
+note = The large line on the handheld another one asks to pair with: %s is the one that asks.
+en = %s wants to sync with this one.
+zh-Hans = %s 想与这台同步。
+es = %s quiere sincronizarse con esta.
+pt-BR = %s quer sincronizar com este.
+fr = %s veut se synchroniser avec celle-ci.
+de = %s möchte sich mit diesem synchronisieren.
+ja = %s がこの本体との同期を求めています。
+it = %s vuole sincronizzarsi con questa.
+
+[sync.hint_same]
+note = A button hint's word beside A on the code's page: the two codes are the same, so pair. Short.
+en = Same: Pair
+zh-Hans = 一样：配对
+es = Igual: emparejar
+pt-BR = Igual: parear
+fr = Identique : associer
+de = Gleich: koppeln
+ja = 同じ：ペアリング
+it = Uguale: associa
+
+[sync.waiting_other]
+note = The large line after A on this one, until the other one says yes: %s is its name.
+en = Waiting for %s
+zh-Hans = 正在等待 %s
+es = Esperando a %s
+pt-BR = Esperando %s
+fr = En attente de %s
+de = Warte auf %s
+ja = %s を待っています
+it = In attesa di %s
+
+[sync.waiting_other_line]
+note = The line under it.
+en = Press A there too.
+zh-Hans = 也在那台上按 A。
+es = Pulsa A allí también.
+pt-BR = Aperte A lá também.
+fr = Appuyez aussi sur A sur l'autre.
+de = Drücke dort auch A.
+ja = そちらでも A を押してください。
+it = Premi A anche lì.
+
+[sync.paired]
+note = The large line once two handhelds paired: %s is the other one.
+en = Paired with %s
+zh-Hans = 已与 %s 配对
+es = Emparejada con %s
+pt-BR = Pareado com %s
+fr = Associée à %s
+de = Gekoppelt mit %s
+ja = %s とペアリングしました
+it = Associata a %s
+
+[sync.paired_line]
+note = The line under it: when saves go now, on any Wi-Fi.
+en = Saves go both ways now, on any Wi-Fi.
+zh-Hans = 现在存档双向同步，任何 Wi-Fi 都可以。
+es = Ahora las partidas van y vienen, en cualquier Wi-Fi.
+pt-BR = Agora os saves vão e voltam, em qualquer Wi-Fi.
+fr = Les sauvegardes circulent dans les deux sens, sur tout Wi-Fi.
+de = Spielstände gehen jetzt in beide Richtungen, in jedem WLAN.
+ja = これでセーブデータが双方向に同期されます。どの Wi-Fi でも OK です。
+it = Ora i salvataggi vanno e vengono, su qualsiasi Wi-Fi.
+
+[sync.not_paired]
+note = A one-line message: the pairing did not happen (the other said no, or went away).
+en = Not paired.
+zh-Hans = 未配对。
+es = No se emparejó.
+pt-BR = Não pareado.
+fr = Non associée.
+de = Nicht gekoppelt.
+ja = ペアリングしませんでした。
+it = Non associata.
+
+[sync.looking_st]
+note = The note under Add a Phone or Computer's list: it keeps looking for devices running Syncthing on the Wi-Fi, and lists them as it finds them. One line, short.
+en = Looking for Syncthing
+zh-Hans = 正在寻找 Syncthing
+es = Buscando Syncthing
+pt-BR = Procurando o Syncthing
+fr = Recherche de Syncthing
+de = Suche nach Syncthing
+ja = Syncthing を探しています
+it = Cerco Syncthing
+
+[sync.linked]
+note = The large line once the phone or computer added this handheld: %s is its name.
+en = Linked with %s
+zh-Hans = 已与 %s 连接
+es = Conectada con %s
+pt-BR = Conectado com %s
+fr = Liée à %s
+de = Verbunden mit %s
+ja = %s とつながりました
+it = Collegata a %s
+
+[sync.linked_line]
+note = The line under it: what an always-on computer does for the handhelds.
+en = It keeps the newest saves for handhelds that are off.
+zh-Hans = 它为关机的掌机保留最新存档。
+es = Guarda las partidas más nuevas para las consolas apagadas.
+pt-BR = Ele guarda os saves mais novos para os portáteis desligados.
+fr = Il garde les sauvegardes les plus récentes pour les consoles éteintes.
+de = Es hält die neuesten Spielstände für ausgeschaltete Handhelds bereit.
+ja = 電源オフの本体のために最新のセーブデータを保管します。
+it = Conserva i salvataggi più recenti per le console spente.
+
+[sync.conflict_heading]
+note = The heading of the question at a game's start when two saves of it met (the game just chosen). Short: a heading.
+en = Two Saves
+zh-Hans = 两份存档
+es = Dos partidas
+pt-BR = Dois saves
+fr = Deux sauvegardes
+de = Zwei Spielstände
+ja = セーブが 2 つ
+it = Due salvataggi
+
+[sync.conflict_note]
+note = The note under the two saves: the one not picked is kept, as every older copy Sync keeps, for 30 days. Short: one line.
+en = The other one is kept for 30 days.
+zh-Hans = 另一份会保留 30 天。
+es = La otra se guarda 30 días.
+pt-BR = O outro fica 30 dias.
+fr = L'autre est gardée 30 jours.
+de = Der andere bleibt 30 Tage.
+ja = もう一方は 30 日間保管。
+it = L'altro resta 30 giorni.
+
+[sync.loading_getting]
+note = The loading picture's line while a newer save of the game comes from another device first: %s is that device's name, which can be long (it slides when the line is wider than its place). One line under the bar: keep the words around the name short, about 30 characters.
+en = Getting your newer save from %s
+zh-Hans = 正在从 %s 取回较新的存档
+es = Trayendo tu partida nueva de %s
+pt-BR = Trazendo seu save novo de %s
+fr = Votre sauvegarde arrive de %s
+de = Hole den neueren Spielstand von %s
+ja = %s から新しいセーブを取得中
+it = Prendo il salvataggio nuovo da %s
+
+[sync.loading_wifi]
+note = The loading picture's line while the Wi-Fi joins after a wake, before the newer save can come.
+en = Waiting for Wi-Fi
+zh-Hans = 正在等待 Wi-Fi
+es = Esperando el Wi-Fi
+pt-BR = Esperando o Wi-Fi
+fr = En attente du Wi-Fi
+de = Warte auf WLAN
+ja = Wi-Fi を待っています
+it = In attesa del Wi-Fi
+
+[sync.hint_play_without]
+note = A button hint's word beside B on the loading picture while a newer save comes: start the game with the save this handheld has. Short.
+en = Play Without It
+zh-Hans = 不等了，直接玩
+es = Jugar sin ella
+pt-BR = Jogar sem ele
+fr = Jouer sans elle
+de = Ohne ihn spielen
+ja = 待たずに遊ぶ
+it = Gioca senza
+
+[sync.delete_ask]
+note = Delete Game's question while Sync is on: %s is the game's name. The game, its cover and video go; its saves and states stay (here and on the other devices). tight: four lines of about 34 characters with a name of 20
+en = Delete %s? Its cover and video go too. Its saves and states stay, for your other devices.
+zh-Hans = 要删除 %s 吗？封面和视频预览也会删除。游戏存档和即时存档会保留，供其他设备使用。
+es = ¿Borrar %s? Su carátula y su video se borran con él. Sus partidas y estados guardados se quedan, para tus otros dispositivos.
+pt-BR = Apagar %s? A capa e o vídeo vão junto. Os saves e save states ficam, para seus outros dispositivos.
+fr = Supprimer %s ? Sa jaquette et sa vidéo partent avec lui. Ses sauvegardes et sauvegardes d'état restent, pour vos autres appareils.
+de = %s löschen? Cover und Video werden mitgelöscht. Spielstände und Speicherstände bleiben, für deine anderen Geräte.
+ja = %s を削除しますか？パッケージ画像と動画プレビューも削除されます。セーブデータとステートセーブは、ほかのデバイスのために残ります。
+it = Eliminare %s? Copertina e video se ne vanno con lui. Salvataggi e stati salvati restano, per gli altri dispositivi.
+
+[sync.turn_on_first]
+note = A message when a row of Sync's page needs Sync on and it is off.
+en = Turn Sync on first.
+zh-Hans = 请先开启同步。
+es = Activa la sincronización primero.
+pt-BR = Ative a sincronização primeiro.
+fr = Activez d'abord la synchronisation.
+de = Schalte zuerst die Synchronisierung ein.
+ja = 先に同期をオンにしてください。
+it = Attiva prima la sincronizzazione.
+
+[sync.through]
+note = A device's row value on the Devices page when it came through a computer or server this handheld syncs with (Syncthing's introducer): %s is that computer's name.
+en = Through %s
+zh-Hans = 经由 %s
+es = A través de %s
+pt-BR = Via %s
+fr = Via %s
+de = Über %s
+ja = %s 経由
+it = Tramite %s
+
+[sync.away]
+note = A row on Sync's page and the heading of what it opens: pair with a computer or a phone that is not on this Wi-Fi, by this handheld's code shown as a QR code.
+en = Pair From Away
+zh-Hans = 远程配对
+es = Emparejar a distancia
+pt-BR = Parear a distância
+fr = Associer à distance
+de = Aus der Ferne koppeln
+ja = 離れた場所からペアリング
+it = Associa da remoto
+
+[sync.away_line]
+note = The line under the QR code: what to do on the computer or phone, in Syncthing's own words (Add Remote Device).
+en = In Syncthing there: Add Remote Device, then scan this.
+zh-Hans = 在那里的 Syncthing 中：添加远程设备，然后扫描此码。
+es = En Syncthing allí: Añadir dispositivo remoto y escanea esto.
+pt-BR = No Syncthing de lá: Adicionar dispositivo remoto e escaneie isto.
+fr = Dans Syncthing : Ajouter un appareil distant, puis scannez ceci.
+de = Dort in Syncthing: „Gerät hinzufügen“, dann dies scannen.
+ja = そちらの Syncthing で「リモートデバイスを追加」を選び、これをスキャンしてください。
+it = In Syncthing lì: Aggiungi dispositivo remoto, poi scansiona questo.
+
+[sync.away_wait]
+note = The line under it: the handheld asks here once that device reaches it, over any network.
+en = It asks here once that device reaches this one.
+zh-Hans = 那台设备连上后，这里会询问你。
+es = Te preguntará aquí cuando ese dispositivo llegue a esta.
+pt-BR = Ele pergunta aqui quando aquele dispositivo chegar a este.
+fr = La console vous demandera ici dès que l'appareil la joint.
+de = Sobald das Gerät diesen erreicht, fragt er hier.
+ja = その端末がつながると、ここで確認します。
+it = Te lo chiederà qui quando quel dispositivo la raggiunge.
+
+[sync.hint_show_code]
+note = A button hint's word beside X on Pair From Away: show this handheld's code as text, to type it on a computer. Short.
+en = Show the Code
+zh-Hans = 显示代码
+es = Ver el código
+pt-BR = Ver o código
+fr = Voir le code
+de = Code zeigen
+ja = コードを表示
+it = Mostra il codice
+
+[sync.hint_hide_code]
+note = A button hint's word beside X while the code shows as text: back to the QR code. Short.
+en = Hide the Code
+zh-Hans = 隐藏代码
+es = Ocultar el código
+pt-BR = Ocultar o código
+fr = Masquer le code
+de = Code verbergen
+ja = コードを隠す
+it = Nascondi il codice
+
+[sync.asks]
+note = The large line on Pair From Away once a computer or phone that added this handheld reaches it: %s is its name.
+en = %s asks to sync with this one.
+zh-Hans = %s 请求与这台同步。
+es = %s pide sincronizarse con esta.
+pt-BR = %s pede para sincronizar com este.
+fr = %s demande à se synchroniser avec celle-ci.
+de = %s möchte sich mit diesem synchronisieren.
+ja = %s がこの本体との同期を求めています。
+it = %s chiede di sincronizzarsi con questa.
+
+[sync.hint_accept]
+note = A button hint's word beside A on that ask: sync with it. Short.
+en = Accept
+zh-Hans = 接受
+es = Aceptar
+pt-BR = Aceitar
+fr = Accepter
+de = Annehmen
+ja = 承認
+it = Accetta
+
+[sync.starting]
+note = Sync's row value, and its Status, while Syncthing starts after Sync was turned on, before it answers (it can take some seconds). Ends in an ellipsis, as every "-ing" value.
+en = Starting...
+zh-Hans = 正在启动…
+es = Iniciando...
+pt-BR = Iniciando...
+fr = Démarrage…
+de = Wird gestartet …
+ja = 起動中…
+it = Avvio...
+
+[sync.start_failed]
+note = Sync's row value, and its Status, when Syncthing stopped or refused before it answered. Plain, short.
+en = Could not start
+zh-Hans = 无法启动
+es = No pudo iniciar
+pt-BR = Não iniciou
+fr = Ne démarre pas
+de = Startet nicht
+ja = 起動できません
+it = Non si avvia
+
+[sync.did_not_answer]
+note = A one-line message when Syncthing did not take a change the player asked for (a device added or taken out).
+en = Syncthing did not answer. Try again.
+zh-Hans = Syncthing 没有响应。请再试一次。
+es = Syncthing no respondió. Inténtalo de nuevo.
+pt-BR = O Syncthing não respondeu. Tente de novo.
+fr = Syncthing n'a pas répondu. Réessayez.
+de = Syncthing hat nicht geantwortet. Versuch es noch einmal.
+ja = Syncthing が応答しません。もう一度お試しください。
+it = Syncthing non ha risposto. Riprova.
+
+[sync.removing]
+note = A device's row value on the Devices page while it is taken out, after Stop Syncing. Ends in an ellipsis.
+en = Removing...
+zh-Hans = 正在移除…
+es = Quitando...
+pt-BR = Removendo...
+fr = Retrait…
+de = Wird entfernt …
+ja = 削除中…
+it = Rimozione...
+
+[sync.scanning]
+note = A device's row value on the Devices page while Syncthing looks at this handheld's folders for changes. Ends in an ellipsis. Short.
+en = Scanning...
+zh-Hans = 正在扫描…
+es = Revisando...
+pt-BR = Verificando...
+fr = Analyse…
+de = Wird geprüft …
+ja = スキャン中…
+it = Scansione...
+
+[sync.up_to_date]
+note = A device's row value on the Devices page: connected, and it has everything this handheld has and the other way round. Short.
+en = Up to date
+zh-Hans = 已是最新
+es = Al día
+pt-BR = Em dia
+fr = À jour
+de = Aktuell
+ja = 最新
+it = Aggiornato
+
+[sync.to_send]
+note = A device's row value on the Devices page: connected, and %d files still go from this handheld to it. Short.
+en.one = %d file to send
+en.other = %d files to send
+zh-Hans = 还有 %d 个文件要发送
+es.one = %d archivo por enviar
+es.other = %d archivos por enviar
+pt-BR.one = %d arquivo a enviar
+pt-BR.other = %d arquivos a enviar
+fr.one = %d fichier à envoyer
+fr.other = %d fichiers à envoyer
+de.one = %d Datei zu senden
+de.other = %d Dateien zu senden
+ja = 送信待ち %d 件
+it.one = %d file da inviare
+it.other = %d file da inviare
+
+[sync.to_get]
+note = A device's row value on the Devices page: connected, and %d files still come to this handheld. Short.
+en.one = %d file to get
+en.other = %d files to get
+zh-Hans = 还有 %d 个文件要接收
+es.one = %d archivo por recibir
+es.other = %d archivos por recibir
+pt-BR.one = %d arquivo a receber
+pt-BR.other = %d arquivos a receber
+fr.one = %d fichier à recevoir
+fr.other = %d fichiers à recevoir
+de.one = %d Datei zu empfangen
+de.other = %d Dateien zu empfangen
+ja = 受信待ち %d 件
+it.one = %d file da ricevere
+it.other = %d file da ricevere
+
+[sync.server_add]
+note = The large line after the player picked a computer or a phone on Add a Phone or Computer: accept this handheld on that device's Syncthing page. %s is this handheld's name ("Pixel 2 A3F6"), which that page shows.
+en = Accept %s there
+zh-Hans = 在那里接受 %s
+es = Acepta %s allí
+pt-BR = Aceite %s lá
+fr = Acceptez %s là-bas
+de = Nimm %s dort an
+ja = そちらで %s を承認してください
+it = Accetta %s lì
+
+[sync.server_id]
+note = The line under it: the first seven letters of this handheld's Syncthing ID, which that page shows beside its name. %s is them ("MFZWI3D").
+en = Its ID starts with %s.
+zh-Hans = 它的 ID 以 %s 开头。
+es = Su ID empieza por %s.
+pt-BR = O ID dele começa com %s.
+fr = Son ID commence par %s.
+de = Seine ID beginnt mit %s.
+ja = ID は %s で始まります。
+it = Il suo ID inizia con %s.
+
+[sync.server_auto]
+note = The first half of the step that takes every folder of this handheld at once, now and later, in Syncthing's own words (its English names Add Device, Edit, Sharing; use the names Syncthing shows in your language where it has them). The second half, sync.server_auto2, is the line under it.
+en = Add Device or Edit, then Sharing:
+zh-Hans = 点“添加设备”或“编辑”，再打开“共享”：
+es = Añadir dispositivo o Editar, luego Compartir:
+pt-BR = Adicionar dispositivo ou Editar, depois Compartilhamento:
+fr = Ajouter un appareil ou Modifier, puis Partage :
+de = Gerät hinzufügen oder Bearbeiten, dann Teilen:
+ja = 「デバイスを追加」か「編集」、次に「共有」で：
+it = Aggiungi dispositivo o Modifica, poi Condivisione:
+
+[sync.server_auto2]
+note = The second half of that step, the line under sync.server_auto, in Syncthing's own words (Auto Accept, Save).
+en = tick Auto Accept, and Save.
+zh-Hans = 勾选“自动接受”，再点“保存”。
+es = marca Aceptar automáticamente y Guardar.
+pt-BR = marque Aceitar automaticamente e Salvar.
+fr = cochez Accepter automatiquement, et Enregistrer.
+de = Automatisch annehmen ankreuzen und Speichern.
+ja = 「自動承認」をオンにして「保存」。
+it = spunta Accetta automaticamente e Salva.
+[sync.server_connected]
+note = The large line once that computer or phone connected to this handheld, until it takes the folders: %s is its name.
+en = Connected to %s
+zh-Hans = 已连接到 %s
+es = Conectada a %s
+pt-BR = Conectado a %s
+fr = Connectée à %s
+de = Verbunden mit %s
+ja = %s に接続しました
+it = Connessa a %s
+
+[sync.linking]
+note = The large line while a computer or a phone accepted on Pair From Away is added and the folders are shared with it: %s is its name. Dots go round under it.
+en = Adding %s
+zh-Hans = 正在添加 %s
+es = Añadiendo %s
+pt-BR = Adicionando %s
+fr = Ajout de %s
+de = %s wird hinzugefügt
+ja = %s を追加しています
+it = Aggiungo %s
+
+[sync.server_check]
+note = A line on Add a Phone or Computer, once the computer or phone picked connected, before any folder is shared with it, and on Pair From Away's ask: compare its ID with the one its Syncthing page shows (Actions > Show ID, in Syncthing's own words). %s is its ID's first two groups ("AIR6LPZ-7K4PTTV"). A on it says Same. A no-break space inside Syncthing's "Show ID", so it is never broken.
+en = Check its ID there (Actions > Show ID): it starts with %s.
+zh-Hans = 在那里核对它的 ID（操作 > 显示 ID）：开头是 %s。
+es = Comprueba su ID allí (Acciones > Mostrar ID): empieza por %s.
+pt-BR = Confira o ID dele lá (Ações > Mostrar ID): começa com %s.
+fr = Vérifiez son ID là-bas (Actions > Afficher l'ID) : il commence par %s.
+de = Prüfe dort seine ID (Aktionen > ID anzeigen): Sie beginnt mit %s.
+ja = そちらで ID を確認してください（操作 > ID を表示）。%s で始まります。
+it = Controlla lì il suo ID (Azioni > Mostra ID): inizia con %s.
+
+[sync.value_card_full]
+note = Sync's row value, and its Status, when Syncthing will not sync because the card is too full for it. Short.
+en = Card almost full
+zh-Hans = 存储卡快满了
+es = Tarjeta casi llena
+pt-BR = Cartão quase cheio
+fr = Carte pleine
+de = Karte fast voll
+ja = カードの空きが不足
+it = Scheda piena
+
+[sync.value_folder_error]
+note = Sync's row value, and its Status, when Syncthing will not sync one of the folders for another reason (its log says which). Short.
+en = Folder error
+zh-Hans = 文件夹出错
+es = Error de carpeta
+pt-BR = Erro de pasta
+fr = Erreur de dossier
+de = Ordnerfehler
+ja = フォルダのエラー
+it = Errore cartella
+
+[sync.card_full_note]
+note = A note under Sync's page when the card is too full for Syncthing: the free space it found, and what Sync keeps free (both in MB). One line; it slides where it is longer.
+en = Only %ld MB free. Sync needs %ld MB.
+zh-Hans = 仅剩 %ld MB，同步需要 %ld MB。
+es = Solo %ld MB libres. Sync necesita %ld MB.
+pt-BR = Só %ld MB livres. A sincronização precisa de %ld MB.
+fr = %ld Mo libres. Il en faut %ld Mo.
+de = Nur %ld MB frei. Nötig sind %ld MB.
+ja = 空き %ld MB。%ld MB 必要です。
+it = Solo %ld MB liberi. Ne servono %ld MB.
+
+[sync.card_full_free_note]
+note = The same note when the free space is not known: the card is too full for Syncthing, which keeps %ld MB free. One line.
+en = Free up %ld MB on the card.
+zh-Hans = 请在卡上腾出 %ld MB。
+es = Libera %ld MB en la tarjeta.
+pt-BR = Libere %ld MB no cartão.
+fr = Libérez %ld Mo sur la carte.
+de = Gib %ld MB auf der Karte frei.
+ja = カードに %ld MB の空きを作ってください。
+it = Libera %ld MB sulla scheda.
+
+[sync.folder_error_note]
+note = A note under Sync's page when Syncthing will not sync a folder for a reason other than space: where the reason is written, a path on the card. One line.
+en = logs/syncthing.log says why.
+zh-Hans = 原因见 logs/syncthing.log。
+es = logs/syncthing.log dice por qué.
+pt-BR = Motivo: logs/syncthing.log.
+fr = Raison dans logs/syncthing.log.
+de = Grund: logs/syncthing.log.
+ja = 理由は logs/syncthing.log に。
+it = Il motivo è in logs/syncthing.log.
+
+[sync.loading_checking]
+note = The loading picture's line before a game starts, while a device that just connected has not yet told this handheld which saves it has: %s is its name; a newer save of the game may be there. B under it plays without waiting. Keep the words around the name short, about 30 characters.
+en = Checking %s for a newer save
+zh-Hans = 正在查看 %s 有无较新存档
+es = Buscando una partida nueva en %s
+pt-BR = Procurando save novo em %s
+fr = Recherche d'une sauvegarde sur %s
+de = Suche neueren Spielstand auf %s
+ja = %s の新しいセーブを確認中
+it = Cerco un salvataggio nuovo su %s
+
+[sync.what_model_note]
+note = A note under What Syncs, under sync.what_note: the cores' options and the core a game plays on sync only between handhelds of the same model (two Pixel 2s, not a Pixel 2 and a Brick); cheats sync everywhere. One line, short.
+en = Game options: same model only.
+zh-Hans = 游戏选项只在同型号间同步。
+es = Opciones de juego por modelo.
+pt-BR = Opções de jogo por modelo.
+fr = Options de jeu par modèle.
+de = Spieloptionen je Modell.
+ja = ゲーム設定は同じ機種だけ。
+it = Opzioni di gioco per modello.

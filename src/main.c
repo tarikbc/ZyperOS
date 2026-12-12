@@ -51,6 +51,8 @@
 #include "db.h"
 #include "stats.h"
 #include "sort.h"
+#include "sync_screen.h"
+#include "syncd.h"
 #include "coverflow.h"
 #include "library.h"
 #include "nightkeep.h"
@@ -4163,6 +4165,14 @@ static void status_gather(status_marks *m, bool moving)
 	m->charging = chg;
 	m->held = chg && charge_held();
 	xs_mark(m);
+	/* Sync's arrows (src/syncd.h): while files move, and after a cut */
+	{
+		int pct = 0;
+		sync_mark sm = syncd_mark(&pct);
+
+		m->sync = sm == SYNCMARK_RING ? STATUS_SYNC_RING : sm == SYNCMARK_WARN ? STATUS_SYNC_WARN : STATUS_SYNC_NONE;
+		m->sync_pct = pct < 0 ? 0 : pct;
+	}
 	m->usb = g_usb_wait != 0;
 	m->tether = net_via_phone();
 	/* System Update at work behind the screen, and how far its download is:
@@ -7176,6 +7186,13 @@ int main(int argc, char *argv[])
 			shot_homesys = atoi(argv[++i]);
 		/* --lights-page ROW: MENU > Side Lights' page, the cursor on ROW
 		 * (src/lights_screen.c) */
+		/* --sync KIND: Sync made up as KIND says (src/sync_screen.h), and
+		 * its page of that name over the shelf; value-* only the state,
+		 * for MENU's row */
+		else if (!strcmp(argv[i], "--sync") && i + 1 < argc) {
+			sync_shot_set(argv[++i]);
+			if (strncmp(argv[i], "value-", 6)) shot_sync = argv[i];
+		}
 		else if (!strcmp(argv[i], "--lights-page") && i + 1 < argc)
 			shot_lights = atoi(argv[++i]);
 		/* --coreopts-page ROW: Core Settings drawn for a host shot
@@ -8991,6 +9008,9 @@ int main(int argc, char *argv[])
 		a.screen = SCREEN_SYSTEMS;
 		fprintf(stderr, "zyhome: started on the home\n");
 	}
+	/* Sync's engine told this handheld's name and the card's systems; it
+	 * starts on the home only if Sync is on (src/syncd.h) */
+	sync_start(&a);
 	home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 	a.tint = a.sys.systems[a.sys_cursor].accent;
 	t_mark("restore place");
@@ -9567,6 +9587,9 @@ int main(int argc, char *argv[])
 done:
 	wdog_stop();                         /* the way out is long, and nothing draws */
 	ctl_stop();
+	/* Sync's Syncthing stops with the launcher, its database whole: a port
+	 * runs next, or the handheld goes off, and it never runs in a game */
+	syncd_quit();
 	/* The downloads' requests with the launcher: the next run starts from
 	 * what is missing */
 	dlq_stop_all();

@@ -346,13 +346,15 @@ static void rows_there(const char *what, const shelf *s, const char *file, bool 
 
 static gd_plan g_plan;
 static gd_other g_others[256];
+/* Sync on (DESIGN.md 11.82): the saves and states stay */
+static bool g_keep_saves;
 
 /* The game deleted as the details page deletes it: the plan, the run, the
  * rows. True when it was not refused. */
 static bool delete_game(const shelf *s, const char *file, const char *name, gd_why *why,
                         gd_done *done)
 {
-	gd_card card = { roms, saves, states, cheats };
+	gd_card card = { roms, saves, states, cheats, g_keep_saves };
 	gd_game g = { s->folder, s->tag, s->core, s->exts, file, name, 0 };
 	int n = others_of(s->folder, file, g_others, 256);
 
@@ -369,7 +371,7 @@ static bool delete_game(const shelf *s, const char *file, const char *name, gd_w
 	}
 	*why = GD_OK;
 	gd_plan_run(&g_plan, done);
-	if (done->game_gone) gd_forget(s->folder, s->tag, file);
+	if (done->game_gone) gd_forget_with(s->folder, s->tag, file, g_keep_saves);
 	return true;
 }
 
@@ -828,6 +830,41 @@ int main(void)
 	}
 
 	{
+		/* A save in its system's folder of Saves/, where Sync keeps it: it
+		 * goes with the game, as the one in Saves/ does; the folder stays,
+		 * Syncthing's folder for the system */
+		static const char *const gone[] = {
+			"Roms/Game Boy/Wario Land (USA).gb",
+			"Saves/Game Boy/Wario Land (USA).srm",
+			"Saves/Game Boy/Wario Land (USA).rtc",
+			NULL
+		};
+
+		put("Roms/Game Boy/Wario Land (USA).gb", "gb");
+		put("Saves/Game Boy/Wario Land (USA).srm", "srm");
+		put("Saves/Game Boy/Wario Land (USA).rtc", "rtc");
+		deleted("a save in its system's folder (Sync's): it goes too:",
+		        GB, "Wario Land (USA).gb", "Wario Land (USA)", gone, 3);
+	}
+	{
+		/* Sync on (my pick: Only the Game): the game goes,
+		 * its saves and its state stay, here and on the other devices */
+		static const char *const gone[] = { "Roms/Game Boy/Kirby (USA).gb", NULL };
+
+		put("Roms/Game Boy/Kirby (USA).gb", "gb");
+		put("Saves/Kirby (USA).srm", "srm");
+		put("Saves/Game Boy/Kirby (USA).srm", "srm");
+		put("shared/.zyperos/Game Boy/Kirby (USA).gb.auto.state", "state");
+		g_keep_saves = true;
+		deleted("Sync on: the game alone, its saves and its state kept:",
+		        GB, "Kirby (USA).gb", "Kirby (USA)", gone, 1);
+		g_keep_saves = false;
+		CHECK(there("Saves/Kirby (USA).srm"));
+		CHECK(there("Saves/Game Boy/Kirby (USA).srm"));
+		CHECK(there("shared/.zyperos/Game Boy/Kirby (USA).gb.auto.state"));
+	}
+
+	{
 		/* A game already taken off the card by File Transfer: its saves and
 		 * cover go all the same */
 		static const char *const gone[] = {
@@ -896,7 +933,7 @@ int main(void)
 	        GD_PORT_UNKNOWN);
 	{
 		/* ...but PortMaster's plan is made, folder and all, for its size */
-		gd_card card = { roms, saves, states, cheats };
+		gd_card card = { roms, saves, states, cheats, false };
 		gd_game g = { PRT->folder, PRT->tag, PRT->core, PRT->exts, "PortMaster.sh", "PortMaster" };
 		int n = others_of(PRT->folder, "PortMaster.sh", g_others, 256);
 		char want[600];
