@@ -29,6 +29,10 @@ public final class InstallerData {
         public final long updateSkip;
         /** It has boards to pick (the R36S) */
         public final boolean boards;
+        /** It runs ports: PortMaster's, and the home's Ports */
+        public final boolean ports;
+        /** The line under its name on the Handheld step (the Brick Pro's TG4040), or "" */
+        public final String note;
         /**
          * The handheld whose card image carries it, with a line naming it on the card (the Brick
          * Pro, on the Brick's image), or "" for one with an image of its own
@@ -43,6 +47,8 @@ public final class InstallerData {
             brickSystem = Json.bool(o, "brick_system");
             updateSkip = Json.num(o, "update_skip");
             boards = Json.bool(o, "boards");
+            ports = Json.bool(o, "ports");
+            note = Json.str(o, "note");
             carriedBy = Json.str(o, "carried_by");
         }
 
@@ -181,6 +187,32 @@ public final class InstallerData {
         }
     }
 
+    /** One of the home's systems, on the Systems step */
+    public static final class HomeSystem {
+        /** Its tag, as home.hidden and zyperos-home.txt name it */
+        public final String tag;
+        public final String name;
+        /** An engine or an app, with no console of its own: the step's second group */
+        public final boolean app;
+
+        HomeSystem(Map<String, Object> o) {
+            tag = Json.str(o, "tag");
+            name = Json.str(o, "name");
+            app = Json.bool(o, "app");
+        }
+    }
+
+    /** The file an erase's systems left off go in, at the image's boot partition's top, and its line's key */
+    public static final class Home {
+        public final String file;
+        public final String key;
+
+        Home(Map<String, Object> o) {
+            file = Json.str(o, "file");
+            key = Json.str(o, "key");
+        }
+    }
+
     /** owner/name of the repository the releases are in */
     public final String repo;
     /** The release's checksums file */
@@ -191,6 +223,9 @@ public final class InstallerData {
     public final Carried carried;
     public final R36s r36s;
     public final Closed closed;
+    /** The home's systems, in its order (config/systems.cfg's) */
+    public final List<HomeSystem> systems;
+    public final Home home;
     /** The SCSI inquiry vendor a handheld's Flash Drive gives */
     public final String flashDriveVendor;
 
@@ -205,6 +240,10 @@ public final class InstallerData {
         carried = new Carried(Json.obj(o.get("carried"), "carried"));
         r36s = new R36s(Json.obj(o.get("r36s"), "r36s"));
         closed = new Closed(Json.obj(o.get("closed"), "closed"));
+        List<HomeSystem> sys = new ArrayList<>();
+        for (Object v : Json.list(o.get("systems"), "systems")) sys.add(new HomeSystem(Json.obj(v, "a system")));
+        systems = Collections.unmodifiableList(sys);
+        home = new Home(Json.obj(o.get("home"), "home"));
         flashDriveVendor = Json.str(o, "flash_drive_vendor");
     }
 

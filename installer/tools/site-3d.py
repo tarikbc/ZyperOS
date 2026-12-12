@@ -7,7 +7,9 @@ site/models (the cards show the posters; the site's thumbnails are for its
 own row), and the ZyperOS screen the site puts on each
 model first (res/readme/<captures>/systems.png, as mk/site.sh copies it to
 the site's img/), into ui/3d/ with the site's own layout. Only the handhelds
-the installer knows (app.js's DEVICES) are copied.
+the installer knows (app.js's DEVICES) are copied. The Android app's
+Handheld step shows the same posters to scale: the list and the posters go
+into its assets too (android/app/src/main/assets/3d/), in the same layout.
 
     python3 tools/site-3d.py            copies them, and removes what the list no longer has
     python3 tools/site-3d.py --check    says what differs, and fails, when the copy is not the site's
@@ -36,6 +38,7 @@ REPO = INSTALLER.parent
 SITE = REPO / 'site'
 READMES = REPO / 'res' / 'readme'
 OUT = INSTALLER / 'ui' / '3d'
+ANDROID = REPO / 'android' / 'app' / 'src' / 'main' / 'assets' / '3d'
 THREE = INSTALLER / 'ui' / 'vendor' / 'three'
 # The files site/pixel2.js needs from three.js, by their place in its package
 # (r186 on ships no .min.js: the module and its core as they are)
@@ -75,36 +78,41 @@ def files():
     for src in want.values():
         if not src.is_file():
             fail(f'{src.relative_to(REPO)} is missing')
-    return want
+    # The Android app's: the list and the posters, no models or screens
+    posters = {k: v for k, v in want.items() if k == 'devices.json' or k.endswith('-poster.webp')}
+    return [(OUT, want), (ANDROID, posters)]
 
 
-def have():
-    return {p.relative_to(OUT).as_posix() for p in OUT.rglob('*') if p.is_file()} if OUT.is_dir() else set()
+def have(out):
+    return {p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()} if out.is_dir() else set()
 
 
 def check():
-    want = files()
-    bad = [f'ui/3d/{k} differs from {v.relative_to(REPO)}' for k, v in sorted(want.items())
-           if not (OUT / k).is_file() or not filecmp.cmp(OUT / k, v, shallow=False)]
-    bad += [f'ui/3d/{k} is not the site\'s any more' for k in sorted(have() - set(want))]
+    bad, n = [], 0
+    for out, want in files():
+        where = out.relative_to(REPO).as_posix()
+        bad += [f'{where}/{k} differs from {v.relative_to(REPO)}' for k, v in sorted(want.items())
+                if not (out / k).is_file() or not filecmp.cmp(out / k, v, shallow=False)]
+        bad += [f'{where}/{k} is not the site\'s any more' for k in sorted(have(out) - set(want))]
+        n += len(want)
     for line in bad:
         print(f'site-3d: {line}', file=sys.stderr)
     if bad:
         fail("copy them over with 'python3 tools/site-3d.py' in installer/")
-    print(f'site-3d: ui/3d is the site\'s ({len(want)} files)')
+    print(f'site-3d: ui/3d and the Android app\'s 3d are the site\'s ({n} files)')
 
 
 def copy():
-    want = files()
-    for k, v in want.items():
-        (OUT / k).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(v, OUT / k)
-    for k in have() - set(want):
-        (OUT / k).unlink()
-    for d in sorted((p for p in OUT.rglob('*') if p.is_dir()), reverse=True):
-        if not any(d.iterdir()):
-            d.rmdir()
-    print(f'site-3d: copied {len(want)} files to ui/3d')
+    for out, want in files():
+        for k, v in want.items():
+            (out / k).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(v, out / k)
+        for k in have(out) - set(want):
+            (out / k).unlink()
+        for d in sorted((p for p in out.rglob('*') if p.is_dir()), reverse=True):
+            if not any(d.iterdir()):
+                d.rmdir()
+        print(f'site-3d: copied {len(want)} files to {out.relative_to(REPO).as_posix()}')
 
 
 def three(src):

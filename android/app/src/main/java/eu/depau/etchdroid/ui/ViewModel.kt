@@ -1,7 +1,6 @@
 package eu.depau.etchdroid.ui
 
 import android.content.Intent
-import android.hardware.usb.UsbDevice
 import android.net.Uri
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -16,7 +15,6 @@ import eu.depau.etchdroid.Intents
 import eu.depau.etchdroid.JobStatusInfo
 import eu.depau.etchdroid.SettingChangeListener
 import eu.depau.etchdroid.ThemeMode
-import eu.depau.etchdroid.massstorage.EtchDroidUsbMassStorageDevice.Companion.massStorageDevices
 import eu.depau.etchdroid.massstorage.UsbMassStorageDeviceDescriptor
 import eu.depau.etchdroid.plugins.telemetry.Telemetry
 import eu.depau.etchdroid.plugins.telemetry.TelemetryLevel
@@ -75,118 +73,6 @@ class ThemeViewModel : ViewModel(), SettingChangeListener, IThemeViewModel<Theme
             it.copy(
                 dynamicColors = settings.dynamicColors, themeMode = settings.themeMode
             )
-        }
-    }
-}
-
-data class MainActivityState(
-    override val dynamicColors: Boolean = false,
-    override val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val openedImage: Uri? = null,
-    val massStorageDevices: Set<UsbMassStorageDeviceDescriptor> = emptySet(),
-) : IThemeState {
-    companion object {
-        val Empty: MainActivityState
-            get() = MainActivityState()
-    }
-}
-
-class MainActivityViewModel : ViewModel(), SettingChangeListener, IThemeViewModel<MainActivityState> {
-    private val _state = MutableStateFlow(MainActivityState.Empty)
-    override val state: StateFlow<MainActivityState> = _state.asStateFlow()
-
-    override fun refreshSettings(settings: AppSettings) {
-        _state.update {
-            it.copy(
-                    dynamicColors = settings.dynamicColors,
-                    themeMode = settings.themeMode,
-            )
-        }
-    }
-
-    fun setState(state: MainActivityState) {
-        _state.update { state }
-    }
-
-    fun setOpenedImage(uri: Uri?) {
-        _state.update {
-            it.copy(openedImage = uri)
-        }
-    }
-
-
-    fun usbDeviceAttached(device: UsbDevice) {
-        _state.update {
-            val new = it.copy(
-                massStorageDevices = it.massStorageDevices + device.massStorageDevices
-            )
-            // println("usbDeviceAttached: $new")
-            new
-        }
-    }
-
-    fun usbDeviceDetached(device: UsbDevice) {
-        _state.update { state ->
-            state.copy(massStorageDevices = state.massStorageDevices.filter { it.usbDevice != device }.toSet())
-        }
-    }
-
-
-    fun replaceUsbDevices(devices: Collection<UsbDevice>) {
-        _state.update { state ->
-            state.copy(
-                massStorageDevices = devices.flatMap { it.massStorageDevices }.toSet()
-            )
-        }
-    }
-
-    override fun toString(): String {
-        return "MainActivityViewModel(state=${_state.value})"
-    }
-}
-
-data class ConfirmOperationActivityState(
-    override val dynamicColors: Boolean = false,
-    override val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val openedImage: Uri? = null,
-    val selectedDevice: UsbMassStorageDeviceDescriptor? = null,
-    val hasUsbPermission: Boolean = false,
-) : IThemeState {
-    companion object {
-        val Empty: ConfirmOperationActivityState
-            get() = ConfirmOperationActivityState()
-    }
-}
-
-
-class ConfirmOperationActivityViewModel : ViewModel(), SettingChangeListener,
-    IThemeViewModel<ConfirmOperationActivityState> {
-    private val _state = MutableStateFlow(ConfirmOperationActivityState.Empty)
-    override val state: StateFlow<ConfirmOperationActivityState> = _state.asStateFlow()
-
-    override fun refreshSettings(settings: AppSettings) {
-        _state.update {
-            it.copy(
-                dynamicColors = settings.dynamicColors, themeMode = settings.themeMode
-            )
-        }
-    }
-
-    fun setState(state: ConfirmOperationActivityState) {
-        _state.update { state }
-    }
-
-    fun init(openedImage: Uri?, selectedDevice: UsbMassStorageDeviceDescriptor?) = _state.update {
-        it.copy(
-            openedImage = openedImage,
-            selectedDevice = selectedDevice,
-            hasUsbPermission = false,
-        )
-    }
-
-    fun setPermission(permission: Boolean) {
-        _state.update {
-            it.copy(hasUsbPermission = permission)
         }
     }
 }

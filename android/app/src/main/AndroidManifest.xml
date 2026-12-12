@@ -25,7 +25,7 @@
         android:theme="@style/AppTheme"
         tools:ignore="UnusedAttribute">
 
-        <!-- The installer's home: the handheld, what to do, the board, the write -->
+        <!-- The installer's home: the desktop installer's steps, the card readers, the write's start -->
         <activity
             android:name="com.zyperos.installer.ZyperHomeActivity"
             android:exported="true"
@@ -50,20 +50,9 @@
             android:label="@string/about"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".ui.ConfirmOperationActivity"
-            android:exported="false"
-            android:label="@string/title_activity_confirm_operation"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
             android:name=".ui.ProgressActivity"
             android:exported="false"
             android:label="@string/writing_image"
-            android:windowSoftInputMode="adjustResize" />
-        <!-- The card reader to write to, for the image the home hands it: not reachable from
-             other apps, which can't hand it images of their own -->
-        <activity
-            android:name=".ui.MainActivity"
-            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <service

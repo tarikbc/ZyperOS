@@ -24,6 +24,9 @@ object CardHold {
 
     val active: Boolean get() = synchronized(held) { held.isNotEmpty() }
 
+    /** Whether the app keeps the reader of this USB device name */
+    fun holds(deviceName: String): Boolean = synchronized(held) { held.any { it.usbDevice.deviceName == deviceName } }
+
     /** Keeps [device], which the write just used and still holds, claimed */
     fun keep(context: Context, device: EtchDroidUsbMassStorageDevice) {
         val ctx = context.applicationContext

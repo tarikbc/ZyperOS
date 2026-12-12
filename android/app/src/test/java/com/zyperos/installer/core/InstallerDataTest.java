@@ -91,4 +91,30 @@ public class InstallerDataTest {
         assertEquals("v2p1", r.board("v2p1").value());
         assertEquals("4v22", r.board("v22").value());
     }
+
+    @Test
+    public void theHomesSystemsAreConfigSystemsCfgs() throws Exception {
+        InstallerData d = Repo.data();
+        List<String> cfg = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (String l : Repo.text("config/systems.cfg").split("\n")) {
+            if (!l.startsWith("sys|")) continue;
+            String[] f = l.split("\\|");
+            names.add(f[1].trim());
+            cfg.add(f[4].trim());
+        }
+        List<String> tags = new ArrayList<>();
+        List<String> have = new ArrayList<>();
+        for (InstallerData.HomeSystem s : d.systems) {
+            tags.add(s.tag);
+            have.add(s.name);
+        }
+        assertEquals(cfg, tags);
+        assertEquals(names, have);
+        assertTrue(d.systems.get(d.systems.size() - 1).app);
+        assertEquals("zyperos-home.txt", d.home.file);
+        assertEquals("hidden=", d.home.key);
+        assertTrue(d.handheld("pixel2").ports);
+        assertEquals("TG4040 only", d.handheld("brickpro").note);
+    }
 }

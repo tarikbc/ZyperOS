@@ -6,6 +6,7 @@ import com.zyperos.installer.core.BootLines
 import com.zyperos.installer.core.Cache
 import com.zyperos.installer.core.ClosedLists
 import com.zyperos.installer.core.CoreException
+import com.zyperos.installer.core.HomeFile
 import com.zyperos.installer.core.ImageHead
 import com.zyperos.installer.core.ImageSource
 import com.zyperos.installer.core.InstallerData
@@ -44,9 +45,9 @@ data class PreparedImage(
  * Makes a card image ready for a handheld's card, as the desktop installer's install.rs does
  * before it opens the card: the image checked to be ZyperOS for that handheld; for a handheld
  * on the Brick's system, the closed files its own lists name, fetched and checked (ClosedLists);
- * its boot partition unpacked from the image's first bytes, those files, the R36S's board lines
- * and the line naming a handheld another's image carries put in it (BootFat, BootLines), and all
- * of it read back from what was written. Only the
+ * its boot partition unpacked from the image's first bytes, those files, the R36S's board lines,
+ * the line naming a handheld another's image carries and an erase's systems left off the home put
+ * in it (BootFat, BootLines, HomeFile), and all of it read back from what was written. Only the
  * boot partition is unpacked on the phone: the rest of the image is read from the .xz as it is
  * written. When anything can't be had or isn't right, nothing is written, and the error says
  * which.
@@ -84,6 +85,8 @@ object Preparer {
         ref: SourceRef,
         name: String,
         board: InstallerData.Board?,
+        /** zyperos-home.txt's text (HomeFile.text), or null: every system on */
+        home: String?,
         progress: StageProgress,
     ): PreparedImage {
         val image = ref.open(context)
@@ -123,6 +126,7 @@ object Preparer {
                 }
                 if (picked != null) BootLines.board(fat, data.r36s, picked)
                 if (handheld.carried()) BootLines.carried(fat, data.carried, handheld.id)
+                if (home != null) HomeFile.put(fat, data.home, home)
                 fat.flush()
                 f.fd.sync()
             }
@@ -136,6 +140,7 @@ object Preparer {
                 }
                 if (picked != null) BootLines.checkBoard(fat, data.r36s, picked)
                 if (handheld.carried()) BootLines.checkCarried(fat, data.carried, handheld.id)
+                if (home != null) HomeFile.check(fat, data.home, home)
             }
         } catch (e: Exception) {
             head.delete()
