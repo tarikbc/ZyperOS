@@ -11859,13 +11859,21 @@ on and that game's folders are scanned at once. Before a start, a newer
 save or state of the game on a device this one reaches comes first: the
 loading picture (11.73) says "Getting your newer save from Brick 0C11", its
 bar filling, or "Waiting for Wi-Fi" while the Wi-Fi joins after a wake, and
-B Play Without It under the line. On the home it waits, stopped, off the
-charger under 20% and while Getting hot shows.
+B Play Without It under the line; "Checking Pixel 2 3B90 for a newer
+save" while a device that just connected has not said yet what it has of
+the game's folders. A long device name slides on the line. On the home it
+waits, stopped, off the charger under 20% and while Getting hot shows.
 
 **Two saves of one game** (my pick: Ask at the Start). Two Saves: both,
 newer first, each as where it was made ("Pixel 2 7F2A") and how long that
 device played the game ("1 h 5 min"); A plays the one picked, B leaves the
-game unstarted.
+game unstarted. A version is the game's battery save and its auto state
+(and its picture) together: two auto states alone are asked too, and the
+pick puts that device's state where Continue reads it, so the game goes on
+from where it was played there (2026-12-12: a pick took the save only, and
+Continue started a race from the title). Every other copy goes to the
+older copies; no conflict copy stays in a shared folder. A name gone since
+the question moves nothing.
 The other is kept with the older copies, 30 days.
 
 **Free space.** Syncthing keeps 1% of the card free by default, for its
