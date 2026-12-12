@@ -12,11 +12,11 @@ launcher (--shot, --status) as each handheld in tools/handhelds.py, in both
 themes, and holds what the top bar draws:
 
   - the charge is inside the mark and nowhere else: against Bars, only the
-    mark's own 44 units change, so no percentage is written beside it, on
+    mark's own 55 units change, so no percentage is written beside it, on
     the home, over MENU and over a paused game;
   - its digits are cut out of the fill: the ground shows through them over
     the filled part, and past the fill's end they are in the mark's ink;
-  - the mark grows for 100 (4 units, the marks before it with it), not for 99;
+  - the mark grows for 100 (GROW units, the marks before it with it), not for 99;
   - on the cable the bolt stands beside the mark, in accent-ink, and nothing
     is cut out of the mark's outline;
   - at 10% and under off the cable all of it is in warning: no text-soft;
@@ -30,7 +30,7 @@ themes, and holds what the top bar draws:
   - what stands left of the battery glides to its new place in move on the
     out curve when the time comes or changes width, the battery grows for
     100 or the cable comes: frame by frame (--status-from, --glide-at) the
-    fan is where the curve puts it, never turning back, 12 clear of the
+    fan is where the curve puts it, never turning back, 15 clear of the
     next ink on every frame (the words show only as far as their room has
     opened), the bolt fading in with its room, and from move on the corner
     at rest, pixel for pixel.
@@ -58,6 +58,8 @@ from handhelds import ids  # noqa: E402
 import designdef  # noqa: E402
 
 OUT = ROOT / 'build-native/battcell-check'
+# What the cell grows by for 100: the digits' advance and 12 more, over its 50
+GROW = 2
 BIN = ROOT / 'build-native/zyperos'
 # Everything a shot shows that the host would give is fixed: the time and
 # the day (--status's 10:08 and date=), the radio, the battery
@@ -189,73 +191,74 @@ def handheld(env, device, theme):
         b = box_of(bars, pct)
         check(b is not None, f'{tag} {screen}: Percentage draws nothing Bars does not')
         if b:
-            check(b[0] >= R - 44 and b[2] <= R and b[1] >= 52 and b[3] <= 76,
-                  f'{tag} {screen}: Percentage changes {b}, not only the mark at x {R - 44}..{R}, '
-                  f'y 52..76: a percentage beside it, or the marks moved')
+            check(b[0] >= R - 55 and b[2] <= R and b[1] >= 49 and b[3] <= 79,
+                  f'{tag} {screen}: Percentage changes {b}, not only the mark at x {R - 55}..{R}, '
+                  f'y 49..79: a percentage beside it, or the marks moved')
 
     bars, _ = sh.take('home', BASE + ' batt=82 icon=bars')
     pct, _ = sh.take('home', BASE + ' batt=82 icon=percentage')
     if bars is None or pct is None:
         return
-    left = R - 44
+    left = R - 55
     # The ground behind the mark: the air between Bars' outline and its fill
-    ground = bars.getpixel((left + 4, 64))
-    # 82%: the fill from 4 to 30 of the 40-unit body, 4 to 20 tall; the
+    ground = bars.getpixel((left + 5, 64))
+    # 82%: the fill from 5 to 38 of the 50-unit body, 5 to 25 tall; the
     # digits cut out of it, the ground through them
-    fill = (left + 5, 57, left + 30, 71)
+    fill = (left + 6, 56, left + 38, 72)
     holes = count(pct, fill, lambda p: near(p, ground, 40))
     inked = count(pct, fill, lambda p: near(p, soft, 40))
-    check(holes >= 25, f'{tag}: 82% cuts its digits out of the fill ({holes} pixels of ground in it)')
-    check(inked >= 100, f'{tag}: and the fill is there round them ({inked} pixels of text-soft)')
-    # 30%: the fill to 14; the digits past it in the mark's ink, where Bars
+    check(holes >= 40, f'{tag}: 82% cuts its digits out of the fill ({holes} pixels of ground in it)')
+    check(inked >= 150, f'{tag}: and the fill is there round them ({inked} pixels of text-soft)')
+    # 30%: the fill to 17; the digits past it in the mark's ink, where Bars
     # at 30% has the ground
     p30, _ = sh.take('home', BASE + ' batt=30 icon=percentage')
     b30, _ = sh.take('home', BASE + ' batt=30 icon=bars')
     if p30 and b30:
-        empty = (left + 22, 57, left + 36, 71)
+        empty = (left + 19, 56, left + 40, 72)
         ink = count(p30, empty, lambda p: near(p, soft, 40))
         was = count(b30, empty, lambda p: near(p, soft, 40))
-        check(ink >= 10 and was == 0, f'{tag}: 30%\'s digits past the fill\'s end in text-soft '
+        check(ink >= 15 and was == 0, f'{tag}: 30%\'s digits past the fill\'s end in text-soft '
               f'({ink} pixels there, {was} under Bars)')
-    # 100% grows the mark by 4; 99% does not
+    # 100% grows the mark by GROW; 99% does not
     p100, _ = sh.take('home', BASE + ' batt=100 icon=percentage')
     p99, _ = sh.take('home', BASE + ' batt=99 icon=percentage')
     b100, _ = sh.take('home', BASE + ' batt=100 icon=bars')
     if p100 and p99 and b100:
         b = box_of(b100, p99)
-        check(b is not None and b[0] >= R - 44, f'{tag}: 99% stays in the 44-unit mark ({b})')
-        check(near(p100.getpixel((R - 47, 64)), soft, 40) and near(p99.getpixel((R - 47, 64)), ground, 12),
-              f'{tag}: 100% grows the mark 4 to the left: its outline at x {R - 47} '
-              f'({p100.getpixel((R - 47, 64))}, at 99%: {p99.getpixel((R - 47, 64))})')
+        check(b is not None and b[0] >= R - 55, f'{tag}: 99% stays in the 55-unit mark ({b})')
+        check(near(p100.getpixel((R - 55 - GROW + 1, 64)), soft, 40)
+              and near(p99.getpixel((R - 55 - GROW + 1, 64)), ground, 12),
+              f'{tag}: 100% grows the mark {GROW} to the left: its outline at x {R - 55 - GROW + 1} '
+              f'({p100.getpixel((R - 55 - GROW + 1, 64))}, at 99%: {p99.getpixel((R - 55 - GROW + 1, 64))})')
         b = box_of(b100, p100)
-        check(b is not None and b[0] < R - 48 - 12, f'{tag}: and the marks before it move left with it ({b})')
+        check(b is not None and b[0] < R - 55 - GROW - 15, f'{tag}: and the marks before it move left with it ({b})')
     # On the cable: the bolt beside the mark in accent-ink, the outline whole
     chg, _ = sh.take('home', BASE + ' batt=62 chg icon=percentage')
     bchg, _ = sh.take('home', BASE + ' batt=62 chg icon=bars')
     if chg and bchg:
-        bolt = count(chg, (R - 13, 55, R, 74), lambda p: near(p, lime, 40))
-        check(bolt >= 25, f'{tag}: on the cable a bolt beside the mark in accent-ink ({bolt} pixels)')
-        cl = R - 17 - 44
-        top = [chg.getpixel((x, 53)) for x in range(cl + 8, cl + 34)]
+        bolt = count(chg, (R - 17, 52, R, 77), lambda p: near(p, lime, 40))
+        check(bolt >= 40, f'{tag}: on the cable a bolt beside the mark in accent-ink ({bolt} pixels)')
+        cl = R - 21 - 55
+        top = [chg.getpixel((x, 50)) for x in range(cl + 10, cl + 42)]
         check(all(near(p, soft, 40) for p in top),
               f'{tag}: the outline\'s top whole on the cable, nothing cut out of it')
-        cut = [bchg.getpixel((x, 53)) for x in range(left + 8, left + 34)]
+        cut = [bchg.getpixel((x, 50)) for x in range(left + 10, left + 42)]
         check(not all(near(p, soft, 40) for p in cut), f'{tag}: (where Bars cuts its bolt out of it)')
-        fillc = count(chg, (cl + 5, 57, cl + 30, 71), lambda p: near(p, lime, 40))
-        check(fillc >= 40, f'{tag}: the fill in accent-ink ({fillc} pixels)')
+        fillc = count(chg, (cl + 6, 56, cl + 38, 72), lambda p: near(p, lime, 40))
+        check(fillc >= 60, f'{tag}: the fill in accent-ink ({fillc} pixels)')
     held, _ = sh.take('home', BASE + ' batt=85 held icon=percentage')
     if held:
-        plug = count(held, (R - 13, 55, R, 74), lambda p: near(p, C['text'], 40))
-        check(plug >= 25, f'{tag}: held at the Charge Limit, the plug beside it in text ({plug} pixels)')
+        plug = count(held, (R - 17, 52, R, 77), lambda p: near(p, C['text'], 40))
+        check(plug >= 40, f'{tag}: held at the Charge Limit, the plug beside it in text ({plug} pixels)')
     # Low: all of it in warning, no text-soft anywhere in the mark
     low, _ = sh.take('home', BASE + ' batt=9 icon=percentage')
     if low:
-        mark = (left, 52, R, 76)
+        mark = (left, 49, R, 79)
         red = count(low, mark, lambda p: near(p, warn, 40))
         grey = count(low, mark, lambda p: near(p, soft, 40))
-        check(red >= 120 and grey == 0, f'{tag}: 9% all in warning ({red} pixels), none in text-soft ({grey})')
-        digits = count(low, (left + 12, 58, left + 32, 70), lambda p: near(p, warn, 40))
-        check(digits >= 20, f'{tag}: the digits in warning too ({digits} pixels)')
+        check(red >= 190 and grey == 0, f'{tag}: 9% all in warning ({red} pixels), none in text-soft ({grey})')
+        digits = count(low, (left + 14, 56, left + 34, 72), lambda p: near(p, warn, 40))
+        check(digits >= 30, f'{tag}: the digits in warning too ({digits} pixels)')
 
     # Time Left: short, beside the mark; Both: the two at once
     for eta, want in ((135, '2h 15m'), (45, '45m'), (180, '3h')):
@@ -313,9 +316,9 @@ def out5(t):
 
 
 def ink_cols(im, x0, x1, ground):
-    """The columns from x0 to x1 with any pixel of the row y 52..76 off the
+    """The columns from x0 to x1 with any pixel of the row y 49..79 off the
     ground"""
-    return [x for x in range(x0, x1) if any(not near(im.getpixel((x, y)), ground, 10) for y in range(50, 79))]
+    return [x for x in range(x0, x1) if any(not near(im.getpixel((x, y)), ground, 10) for y in range(47, 82))]
 
 
 def glides(sh, tag):
@@ -328,7 +331,7 @@ def glides(sh, tag):
         R = W - 64
         ground = end.getpixel((W // 2, 64))
         mid = W // 2
-        # The fan, 36 wide, is the corner's first mark: its left edge
+        # The fan, 45 wide, is the corner's first mark: its left edge
         x0 = ink_cols(start, mid, R, ground)[0]
         x1 = ink_cols(end, mid, R, ground)[0]
         check(x0 != x1, f'{tag} glide, {what}: the marks have somewhere to go ({x0} to {x1})')
@@ -345,14 +348,14 @@ def glides(sh, tag):
             if prev is not None and x is not None:
                 check((x - prev) * (x1 - x0) >= 0, f'{tag} glide, {what}: the marks turned back at {t} ms ({prev} to {x})')
             prev = x
-            # Nothing meets: the fan's right edge, 12 clear of whatever
+            # Nothing meets: the fan's right edge, 15 clear of whatever
             # comes next (the time's words or the battery) on every frame
             if x is not None:
-                rest = [c for c in cols if c >= x + 36]
+                rest = [c for c in cols if c >= x + 45]
                 nxt = rest[0] if rest else None
-                check(nxt is not None and nxt - (x + 36) >= 11,
-                      f'{tag} glide, {what}: at {t} ms the fan ends at {x + 36} and the next ink starts at {nxt}: '
-                      f'less than the 12 between them')
+                check(nxt is not None and nxt - (x + 45) >= 14,
+                      f'{tag} glide, {what}: at {t} ms the fan ends at {x + 45} and the next ink starts at {nxt}: '
+                      f'less than the 15 between them')
             if t >= MOVE:
                 check(box_of(im, end) is None, f'{tag} glide, {what}: at {t} ms it is the corner at rest, pixel for pixel')
         if what == 'the cable':
@@ -361,9 +364,9 @@ def glides(sh, tag):
             lime = COLORS[sh.theme]['accent-ink']
             first, _ = sh.take('home', BASE + b, '--status-from', BASE + a, '--glide-at', '0')
             if first is not None:
-                n0 = count(first, (R - 17, 52, R + 8, 76), lambda p: near(p, lime, 40))
-                n1 = count(end, (R - 17, 52, R + 8, 76), lambda p: near(p, lime, 40))
-                check(n0 == 0 and n1 >= 25, f'{tag} glide, the cable: the bolt fades in ({n0} lime pixels at the start, {n1} at rest)')
+                n0 = count(first, (R - 21, 49, R + 8, 79), lambda p: near(p, lime, 40))
+                n1 = count(end, (R - 21, 49, R + 8, 79), lambda p: near(p, lime, 40))
+                check(n0 == 0 and n1 >= 40, f'{tag} glide, the cable: the bolt fades in ({n0} lime pixels at the start, {n1} at rest)')
 
 
 def menu_row(env, base):

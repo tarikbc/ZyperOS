@@ -24,8 +24,8 @@ int status_batt_fill(int pct)
 
 	if (pct <= 0) return 0;
 	if (pct > 100) pct = 100;
-	w = (28 * pct + 50) / 100;
-	return w < 4 ? 4 : w;
+	w = (35 * pct + 50) / 100;
+	return w < 5 ? 5 : w;
 }
 
 int status_cell_fill(int pct, int body)
@@ -34,23 +34,23 @@ int status_cell_fill(int pct, int body)
 
 	if (pct <= 0) return 0;
 	if (pct > 100) pct = 100;
-	w = ((body - 8) * pct + 50) / 100;
-	return w < 4 ? 4 : w;
+	w = ((body - 10) * pct + 50) / 100;
+	return w < 5 ? 5 : w;
 }
 
 /* The cell's body with the charge in it: the digits' advance and the air,
- * never under the 40 of the mark without them */
+ * never under the 50 of the mark without them */
 static int cell_body(const status_marks *m)
 {
 	int b = m->num.adv + STATUS_NUM_AIR;
 
-	return b < STATUS_BATT_W - 4 ? STATUS_BATT_W - 4 : b;
+	return b < STATUS_BATT_W - 5 ? STATUS_BATT_W - 5 : b;
 }
 
 int status_batt_width(const status_marks *m)
 {
 	if (!m->num.a) return STATUS_BATT_W;
-	return cell_body(m) + 4 + (m->charging ? STATUS_BESIDE : 0);
+	return cell_body(m) + 5 + (m->charging ? STATUS_BESIDE : 0);
 }
 
 int status_wifi_steps(int dbm)
@@ -269,48 +269,50 @@ static shape scaled(shape s, float k, float dx, float dy)
 	return s;
 }
 
-/* The fan: a wedge and two arcs about (18, 24), the bottom middle of its 36. */
+/* The fan: a wedge and two arcs about (22.5, 30), the bottom middle of its 45. */
 static void wifi_mark(canvas *cv, int steps, const ds_theme *th)
 {
 	const float q = (float)M_PI / 4;
 	bool idle = steps == STATUS_WIFI_IDLE;
 	shape part[3] = {
-		{ .kind = SH_SECTOR, .a = 18, .b = 24, .c = 8,  .d = q },
-		{ .kind = SH_ARC,    .a = 18, .b = 24, .c = 14, .d = q, .w = 2 },
-		{ .kind = SH_ARC,    .a = 18, .b = 24, .c = 22, .d = q, .w = 2 },
+		{ .kind = SH_SECTOR, .a = 22.5f, .b = 30, .c = 10,   .d = q },
+		{ .kind = SH_ARC,    .a = 22.5f, .b = 30, .c = 17.5f, .d = q, .w = 2.5f },
+		{ .kind = SH_ARC,    .a = 22.5f, .b = 30, .c = 27.5f, .d = q, .w = 2.5f },
 	};
 	int i;
 
 	for (i = 0; i < 3; i++)
 		paint(cv, &part[i], idle ? th->text_dim : i < steps ? th->text_soft : th->track);
 	if (idle) {
-		/* The slash, 4 wide, cut 3 units out of the fan on either side */
-		shape slash = { .kind = SH_LINES, .n = 2, .p = { 6, 1.5f, 30, 22.5f }, .w = 2 };
+		/* The slash, 5 wide, cut 4 units out of the fan on either side */
+		shape slash = { .kind = SH_LINES, .n = 2, .p = { 7.5f, 2, 37.5f, 28 }, .w = 2.5f };
 
-		cut(cv, &slash, 3);
+		cut(cv, &slash, 4);
 		paint(cv, &slash, th->text_dim);
 	}
 }
 
-/* The rune, one 3-unit stroke, in its 16. */
+/* The rune, one 4-unit stroke, in its 20. */
 static void bt_mark(canvas *cv, const ds_theme *th)
 {
 	shape rune = { .kind = SH_LINES, .n = 6,
-	               .p = { 3, 7, 13, 17, 8, 22, 8, 2, 13, 7, 3, 17 }, .w = 1.5f };
+	               .p = { 3.75f, 8.75f, 16.25f, 21.25f, 10, 27.5f, 10, 2.5f, 16.25f, 8.75f, 3.75f, 21.25f },
+	               .w = 2 };
 
 	paint(cv, &rune, th->text_soft);
 }
 
-/* The bolt and the plug at the battery's own size, in the 44's units: the
+/* The bolt and the plug at the battery's own size, in the 55's units: the
  * bolt a polygon, the plug two prongs, its body and its cord */
 static const shape BOLT = { .kind = SH_POLY, .n = 6,
-                            .p = { 23, 0.5f, 12, 14, 19, 14, 16, 23.5f, 28.5f, 9.5f, 21.5f, 9.5f } };
+                            .p = { 28.75f, 0.625f, 15, 17.5f, 23.75f, 17.5f, 20, 29.375f,
+                                   35.625f, 11.875f, 26.875f, 11.875f } };
 #define PLUG_PARTS 4
 static const shape PLUG[PLUG_PARTS] = {
-	{ .kind = SH_LINES, .n = 2, .p = { 16.5f, 2.5f, 16.5f, 9 }, .w = 1.25f },
-	{ .kind = SH_LINES, .n = 2, .p = { 22.5f, 2.5f, 22.5f, 9 }, .w = 1.25f },
-	{ .kind = SH_BOX, .a = 13, .b = 8, .c = 26, .d = 15.5f, .r = 2.5f },
-	{ .kind = SH_LINES, .n = 2, .p = { 19.5f, 15, 19.5f, 21.5f }, .w = 1.25f },
+	{ .kind = SH_LINES, .n = 2, .p = { 20.625f, 3.125f, 20.625f, 11.25f }, .w = 1.5f },
+	{ .kind = SH_LINES, .n = 2, .p = { 28.125f, 3.125f, 28.125f, 11.25f }, .w = 1.5f },
+	{ .kind = SH_BOX, .a = 16.25f, .b = 10, .c = 32.5f, .d = 19.375f, .r = 3.125f },
+	{ .kind = SH_LINES, .n = 2, .p = { 24.375f, 18.75f, 24.375f, 26.875f }, .w = 1.5f },
 };
 
 /* The digits' coverage at (x, y) units in the cell, their mask's left at
@@ -337,24 +339,27 @@ static float digits_at(const status_digits *d, int left, float x, float y)
 }
 
 /* The bolt beside the cell, its room STATUS_BESIDE wide from `x0`: 0.8 of
- * the mark's bolt, 13.2 by 18.4, on the row's middle, at the right end of
+ * the mark's bolt, 16.5 by 23, on the row's middle, at the right end of
  * its room, in **accent-ink**; held at the charge limit, the plug as tall,
  * from the same left, in **text** */
 static void beside_mark(canvas *cv, float x0, bool held, const ds_theme *th)
 {
-	const float bx = x0 + (float)STATUS_BESIDE - 16.5f * 0.8f;
+	/* A quarter unit short of the room's right end, so no edge stands on a
+	 * pixel's middle at scale 1 and the bolt drawn here and in the mark agree
+	 * to the last bit of their rounding */
+	const float bx = x0 + (float)STATUS_BESIDE - 20.625f * 0.8f - 0.25f;
 	int i;
 
 	if (held) {
-		const float k = 18.4f / 19;
+		const float k = 23.0f / 23.75f;
 
 		for (i = 0; i < PLUG_PARTS; i++) {
-			shape s = scaled(PLUG[i], k, bx - 13 * k, 12 - 9.2f - 2.5f * k);
+			shape s = scaled(PLUG[i], k, bx - 16.25f * k, 15 - 11.5f - 3.125f * k);
 
 			paint(cv, &s, th->text);
 		}
 	} else {
-		shape s = scaled(BOLT, 0.8f, bx - 12 * 0.8f, 12 - 9.2f - 0.5f * 0.8f);
+		shape s = scaled(BOLT, 0.8f, bx - 15 * 0.8f, 15 - 11.5f - 0.625f * 0.8f);
 
 		paint(cv, &s, th->accent_ink);
 	}
@@ -362,8 +367,8 @@ static void beside_mark(canvas *cv, float x0, bool held, const ds_theme *th)
 
 /* The battery with its charge in it (MENU > Battery Icon > Percentage or
  * Both, 2026-12-11): the outline and the tip round a body as wide as the
- * digits and STATUS_NUM_AIR, at least 40; the fill 1 unit inside the outline,
- * up to the body less 8 by 16, with the digits cut out of it, and past its
+ * digits and STATUS_NUM_AIR, at least 50; the fill 1 unit inside the outline,
+ * up to the body less 10 by 20, with the digits cut out of it, and past its
  * end the digits in the outline's ink. On the cable the fill is in
  * **accent-ink** and the bolt stands beside the body, 0.8 of the mark's own,
  * in its room right of the tip; held at the charge limit, the plug there in
@@ -374,11 +379,11 @@ static void batt_cell(canvas *cv, const status_marks *m, const ds_theme *th)
 	ds_rgb col = status_batt_level(m->batt, m->charging) ? th->warning : th->text_soft;
 	ds_rgb fcol = m->charging ? th->accent_ink : col;
 	const int body = cell_body(m), left = (body - m->num.adv) / 2;
-	shape ring = { .kind = SH_RING, .a = 1.5f, .b = 1.5f, .c = (float)body - 1.5f, .d = 22.5f,
-	               .r = 6.5f, .w = 1.5f };
-	shape tip = box((float)body + 1, 8, (float)body + 4, 16, 1.5f);
+	shape ring = { .kind = SH_RING, .a = 2, .b = 2, .c = (float)body - 2, .d = 28,
+	               .r = 8, .w = 2 };
+	shape tip = box((float)body + 1, 10, (float)body + 5, 20, 2);
 	int fw = m->blink_off ? 0 : status_cell_fill(m->batt, body);
-	shape fill = box(4, 4, 4 + (float)fw, 20, 4);
+	shape fill = box(5, 5, 5 + (float)fw, 25, 5);
 	float soft = 1.0f / cv->scale;
 	int x0 = (int)floorf((cv->ox - 1 + STATUS_PAD) * cv->scale);
 	int x1 = (int)ceilf((cv->ox + body + 1 + STATUS_PAD) * cv->scale);
@@ -401,19 +406,19 @@ static void batt_cell(canvas *cv, const status_marks *m, const ds_theme *th)
 			over(o, fcol, f * (1 - a));
 			over(o, col, a * (1 - f));
 		}
-	if (m->charging && !m->beside_apart) beside_mark(cv, (float)(body + 4), m->held, th);
+	if (m->charging && !m->beside_apart) beside_mark(cv, (float)(body + 5), m->held, th);
 }
 
-/* The battery in its 44: the body's outline on a 40 x 24, the tip, the fill,
+/* The battery in its 55: the body's outline on a 50 x 30, the tip, the fill,
  * and the bolt while it charges, or a plug while the charge limit holds it
  * (My pick in the charge limit lab, 2026-11-06): on the cable, not
  * charging. With its charge in it, batt_cell. */
 static void batt_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 {
 	ds_rgb col = status_batt_level(m->batt, m->charging) ? th->warning : th->text_soft;
-	shape body = { .kind = SH_RING, .a = 1.5f, .b = 1.5f, .c = 38.5f, .d = 22.5f,
-	               .r = 6.5f, .w = 1.5f };
-	shape tip = box(41, 8, 44, 16, 1.5f);
+	shape body = { .kind = SH_RING, .a = 2, .b = 2, .c = 48, .d = 28,
+	               .r = 8, .w = 2 };
+	shape tip = box(51, 10, 55, 20, 2);
 	int fw = status_batt_fill(m->batt);
 
 	if (m->num.a) {
@@ -423,7 +428,7 @@ static void batt_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 	paint(cv, &body, col);
 	paint(cv, &tip, col);
 	if (fw && !m->blink_off) {
-		shape fill = box(6, 6, 6 + (float)fw, 18, 3);
+		shape fill = box(7.5f, 7.5f, 7.5f + (float)fw, 22.5f, 3.75f);
 
 		/* lime is success, DESIGN.md 1.3: charging */
 		paint(cv, &fill, m->charging ? th->accent_ink : col);
@@ -432,34 +437,34 @@ static void batt_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 		/* Two prongs, the body, the cord, in the outline's ink */
 		int i;
 
-		for (i = 0; i < PLUG_PARTS; i++) cut(cv, &PLUG[i], 1.5f);
+		for (i = 0; i < PLUG_PARTS; i++) cut(cv, &PLUG[i], 2);
 		for (i = 0; i < PLUG_PARTS; i++) paint(cv, &PLUG[i], th->text);
 	} else if (m->charging) {
-		cut(cv, &BOLT, 1.5f);
+		cut(cv, &BOLT, 2);
 		paint(cv, &BOLT, th->accent_ink);
 	}
 }
 
-/* File Transfer behind the shelf in its 24: an arrow up and one down, a
- * 2.5-unit stroke, in **text-dim** with nothing moving and **text-soft**
- * while files do, and then a 2-unit ring round them of radius 11 in
+/* File Transfer behind the shelf in its 30: an arrow up and one down, a
+ * 3-unit stroke, in **text-dim** with nothing moving and **text-soft**
+ * while files do, and then a 2.5-unit ring round them of radius 13.75 in
  * **track**, filled in **accent-ink** clockwise from the top. */
 static void xfer_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 {
 	ds_rgb ink = m->xfer_moving ? th->text_soft : th->text_dim;
-	shape up  = { .kind = SH_LINES, .n = 2, .p = { 9, 18, 9, 9 }, .w = 1.25f };
-	shape uph = { .kind = SH_POLY,  .n = 3, .p = { 9, 5, 5, 10, 13, 10 } };
-	shape dn  = { .kind = SH_LINES, .n = 2, .p = { 15, 6, 15, 15 }, .w = 1.25f };
-	shape dnh = { .kind = SH_POLY,  .n = 3, .p = { 15, 19, 11, 14, 19, 14 } };
+	shape up  = { .kind = SH_LINES, .n = 2, .p = { 11.25f, 22.5f, 11.25f, 11.25f }, .w = 1.5f };
+	shape uph = { .kind = SH_POLY,  .n = 3, .p = { 11.25f, 6.25f, 6.25f, 12.5f, 16.25f, 12.5f } };
+	shape dn  = { .kind = SH_LINES, .n = 2, .p = { 18.75f, 7.5f, 18.75f, 18.75f }, .w = 1.5f };
+	shape dnh = { .kind = SH_POLY,  .n = 3, .p = { 18.75f, 23.75f, 13.75f, 17.5f, 23.75f, 17.5f } };
 
 	if (m->xfer_moving) {
-		shape track = { .kind = SH_ARC, .a = 12, .b = 12, .c = 11, .d = (float)M_PI, .w = 1 };
+		shape track = { .kind = SH_ARC, .a = 15, .b = 15, .c = 13.75f, .d = (float)M_PI, .w = 1.25f };
 		int pct = m->xfer_pct < 0 ? 0 : m->xfer_pct > 100 ? 100 : m->xfer_pct;
 
 		paint(cv, &track, th->track);
 		if (pct > 0) {
-			shape sweep = { .kind = SH_SWEEP, .a = 12, .b = 12, .c = 11,
-			                .d = 2 * (float)M_PI * (float)pct / 100.0f, .w = 1 };
+			shape sweep = { .kind = SH_SWEEP, .a = 15, .b = 15, .c = 13.75f,
+			                .d = 2 * (float)M_PI * (float)pct / 100.0f, .w = 1.25f };
 
 			paint(cv, &sweep, th->accent_ink);
 		}
@@ -470,27 +475,27 @@ static void xfer_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 	paint(cv, &dnh, ink);
 }
 
-/* System Update and the downloads at work, in the row's whole 24: an arrow
+/* System Update and the downloads at work, in the row's whole 30: an arrow
  * down into a tray, in **text-soft**, in a ring of **text-dim** swept
  * clockwise from the top in **accent-ink** as far as the download. The ring
- * and the arrow take the battery outline's 3-unit stroke and fill the row,
+ * and the arrow take the battery outline's 4-unit stroke and fill the row,
  * so the mark stands as tall and as heavy as the fan and the battery beside
  * it (1.1.0: the download mark in the top bar now matches the other marks'
  * size - its 2-unit ring and small arrow read a size smaller). */
 static void update_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 {
-	shape shaft = { .kind = SH_LINES, .n = 2, .p = { 12, 5, 12, 12.5f }, .w = 1.5f };
-	shape head  = { .kind = SH_POLY,  .n = 3, .p = { 12, 16.5f, 7, 11, 17, 11 } };
-	shape tray  = { .kind = SH_LINES, .n = 4, .p = { 6.5f, 14.5f, 6.5f, 17.5f, 17.5f, 17.5f, 17.5f, 14.5f }, .w = 1.25f };
-	shape track = { .kind = SH_ARC, .a = 12, .b = 12, .c = 10.5f, .d = (float)M_PI, .w = 1.5f };
+	shape shaft = { .kind = SH_LINES, .n = 2, .p = { 15, 6.25f, 15, 15.625f }, .w = 2 };
+	shape head  = { .kind = SH_POLY,  .n = 3, .p = { 15, 20.625f, 8.75f, 13.75f, 21.25f, 13.75f } };
+	shape tray  = { .kind = SH_LINES, .n = 4, .p = { 8.125f, 18.125f, 8.125f, 21.875f, 21.875f, 21.875f, 21.875f, 18.125f }, .w = 1.5f };
+	shape track = { .kind = SH_ARC, .a = 15, .b = 15, .c = 13.125f, .d = (float)M_PI, .w = 2 };
 	int pct = m->update_pct < 0 ? 0 : m->update_pct > 100 ? 100 : m->update_pct;
 
 	/* the ring whole in **text-dim**, so it reads as one round mark the
 	 * row's height, as the battery's outline reads as its body */
 	paint(cv, &track, th->text_dim);
 	if (pct > 0) {
-		shape sweep = { .kind = SH_SWEEP, .a = 12, .b = 12, .c = 10.5f,
-		                .d = 2 * (float)M_PI * (float)pct / 100.0f, .w = 1.5f };
+		shape sweep = { .kind = SH_SWEEP, .a = 15, .b = 15, .c = 13.125f,
+		                .d = 2 * (float)M_PI * (float)pct / 100.0f, .w = 2 };
 
 		paint(cv, &sweep, th->accent_ink);
 	}
@@ -499,28 +504,28 @@ static void update_mark(canvas *cv, const status_marks *m, const ds_theme *th)
 	paint(cv, &tray, th->text_soft);
 }
 
-/* Headphones in their 24: a headband over the top, a 3-unit stroke as the
- * rune's, its ends down inside two cups 6 by 10 with the battery's tip's
+/* Headphones in their 30: a headband over the top, a 4-unit stroke as the
+ * rune's, its ends down inside two cups 7.5 by 12.5 with the battery's tip's
  * corners. */
 static void phones_mark(canvas *cv, const ds_theme *th)
 {
-	shape band = { .kind = SH_ARC, .a = 12, .b = 14, .c = 9, .d = 1.75f, .w = 1.5f };
-	shape left = box(1.5f, 13, 7.5f, 23, 2.5f), right = box(16.5f, 13, 22.5f, 23, 2.5f);
+	shape band = { .kind = SH_ARC, .a = 15, .b = 17.5f, .c = 11.25f, .d = 1.75f, .w = 2 };
+	shape left = box(2, 16.25f, 9.5f, 28.75f, 3), right = box(20.5f, 16.25f, 28, 28.75f, 3);
 
 	paint(cv, &band, th->text_soft);
 	paint(cv, &left, th->text_soft);
 	paint(cv, &right, th->text_soft);
 }
 
-/* The mute switch down in its 26: the volume bar's speaker, a body and a
- * cone opening right, and a cross where its waves would be, a 3-unit stroke
+/* The mute switch down in its 33: the volume bar's speaker, a body and a
+ * cone opening right, and a cross where its waves would be, a 4-unit stroke
  * as the headphones', all in **text-soft** */
 static void muted_mark(canvas *cv, const ds_theme *th)
 {
-	shape body = box(1.5f, 8, 7.5f, 16, 1.5f);
-	shape cone = { .kind = SH_POLY, .n = 4, .p = { 6, 8.5f, 13.5f, 2.5f, 13.5f, 21.5f, 6, 15.5f } };
-	shape a = { .kind = SH_LINES, .n = 2, .p = { 17.5f, 8, 24.5f, 16 }, .w = 1.5f };
-	shape b = { .kind = SH_LINES, .n = 2, .p = { 17.5f, 16, 24.5f, 8 }, .w = 1.5f };
+	shape body = box(2, 10, 9.5f, 20, 2);
+	shape cone = { .kind = SH_POLY, .n = 4, .p = { 7.5f, 10.625f, 17, 3.125f, 17, 26.875f, 7.5f, 19.375f } };
+	shape a = { .kind = SH_LINES, .n = 2, .p = { 22, 10, 30.5f, 20 }, .w = 2 };
+	shape b = { .kind = SH_LINES, .n = 2, .p = { 22, 20, 30.5f, 10 }, .w = 2 };
 
 	paint(cv, &body, th->text_soft);
 	paint(cv, &cone, th->text_soft);
@@ -528,7 +533,7 @@ static void muted_mark(canvas *cv, const ds_theme *th)
 	paint(cv, &b, th->text_soft);
 }
 
-/* The second card being read, in its 20: a microSD card, filled, its top
+/* The second card being read, in its 25: a microSD card, filled, its top
  * right corner cut and a notch in its right side (src/ds/glyph.c's CARD,
  * the lab's shape), in **text-soft** at its pulse's strength */
 float status_card2_alpha(int step)
@@ -541,36 +546,36 @@ float status_card2_alpha(int step)
 static void card2_mark(canvas *cv, int step, const ds_theme *th)
 {
 	shape card = { .kind = SH_POLY, .n = 9, .p = {
-		3, 1.5f, 13.5f, 1.5f, 17.5f, 5.5f, 17.5f, 9.5f, 16, 11,
-		16, 13, 17.5f, 14.5f, 17.5f, 22.5f, 3, 22.5f } };
+		3.75f, 1.875f, 16.875f, 1.875f, 21.875f, 6.875f, 21.875f, 11.875f, 20, 13.75f,
+		20, 16.25f, 21.875f, 18.125f, 21.875f, 28.125f, 3.75f, 28.125f } };
 
 	apply(cv, &card, &th->text_soft, 0, status_card2_alpha(step));
 }
 
-/* Online through a phone's USB tethering, in its 30 (My pick in the phone
+/* Online through a phone's USB tethering, in its 38 (My pick in the phone
  * tethering lab, 2026-11-30): two links of a chain, each half a circle of
- * radius 4.5 with arms 4 long toward the other, and a bar 10 long through
- * both, a 3-unit stroke as the rune's, in **text-soft** */
+ * radius 5.6 with arms 5 long toward the other, and a bar 12.5 long through
+ * both, a 4-unit stroke as the rune's, in **text-soft** */
 static void tether_mark(canvas *cv, const ds_theme *th)
 {
-	shape left = { .kind = SH_HOOK, .a = 8.5f, .b = 12, .c = 4.5f, .d = 4, .w = 1.5f };
-	shape right = { .kind = SH_HOOK, .a = 21.5f, .b = 12, .c = 4.5f, .d = -4, .w = 1.5f };
-	shape bar = { .kind = SH_LINES, .n = 2, .p = { 10, 12, 20, 12 }, .w = 1.5f };
+	shape left = { .kind = SH_HOOK, .a = 10.875f, .b = 15, .c = 5.625f, .d = 5, .w = 2 };
+	shape right = { .kind = SH_HOOK, .a = 27.125f, .b = 15, .c = 5.625f, .d = -5, .w = 2 };
+	shape bar = { .kind = SH_LINES, .n = 2, .p = { 12.75f, 15, 25.25f, 15 }, .w = 2 };
 
 	paint(cv, &left, th->text_soft);
 	paint(cv, &right, th->text_soft);
 	paint(cv, &bar, th->text_soft);
 }
 
-/* A plug waiting in its 24: a USB plug pointing up, its metal end two
- * prongs over a body, and the cable under it, a 2.5-unit stroke, in
+/* A plug waiting in its 30: a USB plug pointing up, its metal end two
+ * prongs over a body, and the cable under it, a 3-unit stroke, in
  * **accent-ink**: something waits for an answer */
 static void usb_mark(canvas *cv, const ds_theme *th)
 {
-	shape shell = box(7, 2, 17, 9, 1.0f);
-	shape body = box(5, 9, 19, 18, 2.5f);
-	shape cable = { .kind = SH_LINES, .n = 2, .p = { 12, 18, 12, 23 }, .w = 1.25f };
-	shape slot1 = box(9, 4, 11, 7, 0.5f), slot2 = box(13, 4, 15, 7, 0.5f);
+	shape shell = box(8.75f, 2.5f, 21.25f, 11.25f, 1.25f);
+	shape body = box(6.25f, 11.25f, 23.75f, 22.5f, 3.125f);
+	shape cable = { .kind = SH_LINES, .n = 2, .p = { 15, 22.5f, 15, 28.75f }, .w = 1.5f };
+	shape slot1 = box(11.25f, 5, 13.75f, 8.75f, 0.625f), slot2 = box(16.25f, 5, 18.75f, 8.75f, 0.625f);
 
 	paint(cv, &shell, th->accent_ink);
 	cut(cv, &slot1, 0.0f);
@@ -581,15 +586,15 @@ static void usb_mark(canvas *cv, const ds_theme *th)
 
 /* ---- the row ------------------------------------------------------------------- */
 
-#define W_XFER   24
-#define W_UPDATE 24
-#define W_USB    24
-#define W_BT     16
-#define W_PHONES 24
-#define W_MUTED  26
-#define W_WIFI 36
-#define W_TETHER 30
-#define W_CARD2 20
+#define W_XFER   30
+#define W_UPDATE 30
+#define W_USB    30
+#define W_BT     20
+#define W_PHONES 30
+#define W_MUTED  33
+#define W_WIFI 45
+#define W_TETHER 38
+#define W_CARD2 25
 
 static int wifi_of(const status_marks *m)
 {
@@ -758,19 +763,19 @@ void status_note_render(uint32_t *px, int w, int h, int stride, float scale,
 	if (theme < 0 || theme >= DS_THEMES) theme = DS_LIGHT;
 	th = theme_at(theme);
 	if (paused) {
-		shape a = box(6, 3, 10.5f, 21, 1.5f), b = box(13.5f, 3, 18, 21, 1.5f);
+		shape a = box(7.5f, 3.75f, 13, 26.25f, 1.75f), b = box(17, 3.75f, 22.5f, 26.25f, 1.75f);
 
 		paint(&cv, &a, th->accent_ink);
 		paint(&cv, &b, th->accent_ink);
 	} else {
 		/* Two heads low left and higher right, their stems up from their
 		 * right sides, and one beam across the tops, falling to the left */
-		shape h1 = { .kind = SH_LINES, .n = 2, .p = { 6.5f, 19.5f, 6.5f, 19.5f }, .w = 3.5f };
-		shape h2 = { .kind = SH_LINES, .n = 2, .p = { 17.5f, 17, 17.5f, 17 }, .w = 3.5f };
-		shape s1 = { .kind = SH_LINES, .n = 2, .p = { 8.75f, 19, 8.75f, 6 }, .w = 1.25f };
-		shape s2 = { .kind = SH_LINES, .n = 2, .p = { 19.75f, 16.5f, 19.75f, 3 }, .w = 1.25f };
+		shape h1 = { .kind = SH_LINES, .n = 2, .p = { 8.125f, 24.375f, 8.125f, 24.375f }, .w = 4.5f };
+		shape h2 = { .kind = SH_LINES, .n = 2, .p = { 21.875f, 21.25f, 21.875f, 21.25f }, .w = 4.5f };
+		shape s1 = { .kind = SH_LINES, .n = 2, .p = { 10.9375f, 23.75f, 10.9375f, 7.5f }, .w = 1.5f };
+		shape s2 = { .kind = SH_LINES, .n = 2, .p = { 24.6875f, 20.625f, 24.6875f, 3.75f }, .w = 1.5f };
 		shape beam = { .kind = SH_POLY, .n = 4,
-		               .p = { 7.5f, 4.5f, 21, 1, 21, 5, 7.5f, 8.5f } };
+		               .p = { 9.375f, 5.625f, 26.25f, 1.25f, 26.25f, 6.25f, 9.375f, 10.625f } };
 
 		paint(&cv, &s1, th->accent_ink);
 		paint(&cv, &s2, th->accent_ink);

@@ -7,7 +7,7 @@
 #
 # The top bar (DESIGN.md 11.12, src/topbar.h) is the one header of every
 # screen that has one - the shelf, every MP4 screen, over a paused game: the
-# clock from x 64, the marks back from x 960, on y 52 to 76. What stands near
+# clock from x 64, the marks back from x 960, on y 49 to 79. What stands near
 # it is laid out elsewhere: the systems card by the horizontal layout
 # (src/coverflow.c), MP4's shelf as a games shelf's (src/games.c), a panel
 # by menu_draw_ex's MENU_TOP. A shot checks its own frame for all of them

@@ -69,7 +69,8 @@ for layout in ('spotlight','gallery'):
         assert not same(playing,plain)
         assert not same(playing,paused)
         for image in (playing,paused,long):
-            assert same(image.crop((0,80,1024,768)),plain.crop((0,80,1024,768)))
+            # the song's letters hang below the row (it ends at y 79), a grid step at most
+            assert same(image.crop((0,88,1024,768)),plain.crop((0,88,1024,768)))
             assert same(image.crop((752,0,1024,80)),plain.crop((752,0,1024,80)))
         flipped=shot(env,f'{layout}-{theme}-flip','--home',layout,'--theme',
                      'dark' if theme=='light' else 'light','--flip')
@@ -248,7 +249,7 @@ assert re.search(r'^\s+appearance\s+light$',run(env,'--dump'),re.M|re.I)
 # MENU > Battery Icon (DESIGN.md 11.12): a new card is on Percentage, the
 # charge inside the mark, so every shot above has it. The real row handler
 # saves Bars (Left) and the mark alone comes back with nothing else moved, the
-# 44-unit mark being as wide either way; Right brings Percentage back, saved.
+# 55-unit mark being as wide either way; Right brings Percentage back, saved.
 assert re.search(r'^\s+battery_icon\s+percentage$',run(env,'--dump'),re.M), 'a new card is on Percentage'
 shot(env,'setting-battery','--menu','Battery Icon','--press','left','--theme','light')
 assert re.search(r'^\s+battery_icon\s+bars$',run(env,'--dump'),re.M), 'Left from Percentage saves Bars'
@@ -256,9 +257,9 @@ for layout in ('spotlight','gallery'):
     for theme in ('light','dark'):
         bars=shot(env,f'battery-{layout}-{theme}','--home',layout,'--theme',theme)
         pct=Image.open(OUT/f'{layout}-{theme}.png').convert('RGBA')
-        assert not same(bars.crop((916,52,960,76)),pct.crop((916,52,960,76))), f'{layout} {theme}: no number in the mark'
+        assert not same(bars.crop((905,49,960,79)),pct.crop((905,49,960,79))), f'{layout} {theme}: no number in the mark'
         assert same(bars.crop((0,80,1024,768)),pct.crop((0,80,1024,768)))
-        assert same(bars.crop((0,0,916,80)),pct.crop((0,0,916,80))), f'{layout} {theme}: the number moved something'
+        assert same(bars.crop((0,0,905,80)),pct.crop((0,0,905,80))), f'{layout} {theme}: the number moved something'
 shot(env,'setting-battery-back','--menu','Battery Icon','--press','right','--theme','light')
 assert re.search(r'^\s+battery_icon\s+percentage$',run(env,'--dump'),re.M), 'Right from Bars saves Percentage'
 assert same(shot(env,'battery-pct','--home','spotlight','--theme','light'),Image.open(OUT/'spotlight-light.png').convert('RGBA'))
@@ -278,13 +279,13 @@ left=corner('time-left',STATUS+' icon=time eta=205')
 assert not same(left,bars), 'Time Left with an estimate must write the time'
 assert same(left.crop((0,80,1024,768)),bars.crop((0,80,1024,768))), 'Time Left moved something below the corner'
 assert same(left.crop((0,0,560,80)),bars.crop((0,0,560,80))), 'Time Left moved something left of the corner'
-assert same(left.crop((916,0,1024,80)),bars.crop((916,0,1024,80))), 'Time Left changed the mark'
+assert same(left.crop((905,0,1024,80)),bars.crop((905,0,1024,80))), 'Time Left changed the mark'
 assert same(corner('time-bars',STATUS+' icon=bars eta=205'),bars), 'Bars must never write a time'
 assert same(corner('time-pct-eta',STATUS+' icon=percentage eta=205'),pct), 'Percentage must never write a time'
 assert same(corner('time-calc',STATUS+' icon=time calc'),bars), 'no time yet: nothing beside the mark'
 both=corner('time-both',STATUS+' icon=both eta=205')
-assert same(both.crop((916,0,1024,80)),pct.crop((916,0,1024,80))), 'Both: the charge in the mark'
-assert same(both.crop((0,0,916,80)),left.crop((0,0,916,80))), 'Both: the time left of it, as Time Left writes it'
+assert same(both.crop((905,0,1024,80)),pct.crop((905,0,1024,80))), 'Both: the charge in the mark'
+assert same(both.crop((0,0,905,80)),left.crop((0,0,905,80))), 'Both: the time left of it, as Time Left writes it'
 assert same(corner('time-both-calc',STATUS+' icon=both calc'),pct), 'Both with no time yet is Percentage'
 # On the cable held at the limit or full, the words; the time to full
 held=corner('time-held',STATUS+' icon=time held')

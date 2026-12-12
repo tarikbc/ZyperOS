@@ -50,7 +50,7 @@ def main():
     assert diff, 'a long name did not move between two moments'
     assert diff[0] + BAR[0] >= SONG[0] and diff[2] + BAR[0] <= SONG[2], f'more than the name moved: {diff}'
     cols = ink_cols(a, SONG)
-    assert cols and max(cols) - min(cols) <= 256 + 24 + 12 + 4, 'the long name was not held to its room'
+    assert cols and max(cols) - min(cols) <= 320 + 30 + 15 + 4, 'the long name was not held to its room'
 
     for theme in ('light', 'dark'):
         for name, rows in (('nowplaying', (702, 740)), ('video-controls', (704, 740))):

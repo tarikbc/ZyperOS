@@ -122,8 +122,8 @@ for theme in ('light', 'dark'):
          f'{theme}: the play time rows {min(pr)}..{max(pr)}, the system {min(fr)}..{max(fr)}')
 
 LANGS = ('en', 'zh-Hans', 'es', 'pt-BR', 'fr', 'de', 'ja', 'it')
-CLOCK = (0, 16, 200, 56)     # top left: the clock only
-RIGHT = (200, 16, 1024, 56)  # top right: marks and battery text
+CLOCK = (0, 44, 200, 84)     # top left: the clock only
+RIGHT = (200, 44, 1024, 84)  # top right: marks and battery text
 for lang in LANGS:
     for kind, extra in (('diatom', ['dual']), ('port', ['port'])):
         for theme in (('light', 'dark') if lang == 'en' else ('light',)):

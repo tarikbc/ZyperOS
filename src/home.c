@@ -25,14 +25,14 @@
  * Grid home shows eighteen (main.c) */
 int home_asks = 8;
 static TTF_Font *page_fonts[PAGE_FONTS];
-/* The same four in the cuts of Noto Sans SC and JP, for 简体中文 and 日本語
+/* The same six in the cuts of Noto Sans SC and JP, for 简体中文 and 日本語
  * (src/ui.h, ui_fonts_for, ui_font_set 1 and 2): each opened the first time
  * its language is on, and kept */
 static TTF_Font *page_fonts_cjk[3][PAGE_FONTS];
 static bool page_cjk_tried[3];
 static void page_fonts_cjk_open(int set)
 {
-    static const int sizes[] = {DS_TYPE_CHROME,DS_TYPE_SUPPORT,DS_TYPE_SUPPORT,DS_TYPE_GAME_TITLE};
+    static const int sizes[] = {DS_TYPE_CHROME,DS_TYPE_SUPPORT,DS_TYPE_SUPPORT,DS_TYPE_GAME_TITLE,DS_TYPE_TOPBAR,DS_TYPE_TOPBAR_CLOCK};
     char menu[1024], title[1024];
     if(page_cjk_tried[set]) return;
     page_cjk_tried[set]=true;
@@ -45,7 +45,7 @@ static void page_fonts_cjk_open(int set)
 }
 bool page_fonts_init(const char *path)
 {
-    static const int sizes[] = {DS_TYPE_CHROME,DS_TYPE_SUPPORT,DS_TYPE_SUPPORT,DS_TYPE_GAME_TITLE};
+    static const int sizes[] = {DS_TYPE_CHROME,DS_TYPE_SUPPORT,DS_TYPE_SUPPORT,DS_TYPE_GAME_TITLE,DS_TYPE_TOPBAR,DS_TYPE_TOPBAR_CLOCK};
     char bold[2048];
     snprintf(bold,sizeof bold,"%s",path);
     char *slash=strrchr(bold,'/');
@@ -1470,10 +1470,10 @@ uint32_t home_header(SDL_Renderer *r,const home_song *song,int status_left,unsig
     /* The clock stands at the left end now (src/topbar.h), not the
      * wordmark; the song keeps the middle, clear of both. */
     if(song && song->active) {
-        const int left=272, right=status_left-24, mark=24, gap=12;
-        if(right-left>=mark+gap+32) {
-            TTF_Font *font=page_font(PAGE_CHROME);
-            int maxw=right-left-mark-gap; if(maxw>256) maxw=256;
+        const int left=272, right=status_left-24, mark=STATUS_NOTE, gap=15;
+        if(right-left>=mark+gap+40) {
+            TTF_Font *font=page_font(PAGE_TOPBAR);
+            int maxw=right-left-mark-gap; if(maxw>320) maxw=320;
             /* A name wider than its room slides, as every other long name
              * does (ui_text_marquee: the same hold, pace and faded ends);
              * one that fits stands still, centered. The room is then the

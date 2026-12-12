@@ -6,7 +6,7 @@
  *
  * The rules first, at their edges: the battery's low and critical warnings
  * (the same 10% and 5% as Diatom's disc over a game) and that the charger
- * silences both; the fill's width, never under 4 while there is any charge;
+ * silences both; the fill's width, never under 5 while there is any charge;
  * the signal's steps, -60 and -70 dBm; and wpa_cli's signal_poll read for
  * them, a driver that cannot say read as nothing. Then the marks as the
  * status lab draws them, in BOTH themes and from the design tokens, probed
@@ -18,7 +18,8 @@
  * around the bolt; the mute switch's crossed speaker, the two links of
  * being online through a phone, and the second card being read, filled, its
  * corner cut and its notch, at its pulse's steps. And where the marks
- * stand: 12 apart, the battery last.
+ * stand: 15 apart, the battery last. Every measure is the 24-unit row's of
+ * 1.1.2-rc.1 and before, a quarter larger: the row 30 tall, the battery 55 by 30.
  *
  *   status-check                checks
  *   status-check --pam DIR      also writes the marks it drew as PAM images
@@ -74,12 +75,12 @@ static void rules(void)
 	printf("the battery's fill:\n");
 	ck(status_batt_fill(0) == 0, "none at 0%");
 	ck(status_batt_fill(-1) == 0, "or under");
-	ck(status_batt_fill(1) == 4, "4 wide at 1%, so it shows");
-	ck(status_batt_fill(9) == 4, "and at 9%");
-	ck(status_batt_fill(50) == 14, "half of 28 at 50%");
-	ck(status_batt_fill(82) == 23, "23 at 82%");
-	ck(status_batt_fill(100) == 28, "28 at 100%");
-	ck(status_batt_fill(140) == 28, "and never past it");
+	ck(status_batt_fill(1) == 5, "5 wide at 1%, so it shows");
+	ck(status_batt_fill(9) == 5, "and at 9%");
+	ck(status_batt_fill(50) == 18, "half of 35 at 50%");
+	ck(status_batt_fill(82) == 29, "29 at 82%");
+	ck(status_batt_fill(100) == 35, "35 at 100%");
+	ck(status_batt_fill(140) == 35, "and never past it");
 
 	printf("the signal's steps:\n");
 	ck(status_wifi_steps(-40) == 3, "-40 dBm is three");
@@ -112,7 +113,7 @@ static void rules(void)
 /* ---- the marks, drawn ------------------------------------------------------ */
 
 /* room for the widest row drawn here: the fan, the link and the battery */
-static uint32_t px[(STATUS_PAD * 2 + 160) * (STATUS_PAD * 2 + STATUS_ROW)];
+static uint32_t px[(STATUS_PAD * 2 + 200) * (STATUS_PAD * 2 + STATUS_ROW)];
 static int pw, ph;
 
 static void draw(const status_marks *m, int theme, const char *name)
@@ -142,18 +143,18 @@ static int is(uint32_t p, ds_rgb c)
 static int clear(uint32_t p) { return p >> 24 == 0; }
 
 /* Two strokes of a digit, as the cell's digits come (status_digits): a mask
- * 20 wide and 13 tall, its top at y 6, its ink in columns 2 to 5 and 13 to
- * 16, so in a 40-unit body (left at 10) at x 12 to 15 and 23 to 26 */
-static uint8_t two[20 * 13];
+ * 25 wide and 16 tall, its top at y 7, its ink in columns 3 to 7 and 16 to
+ * 20, so in a 50-unit body (left at 12) at x 15 to 19 and 28 to 32 */
+static uint8_t two[25 * 16];
 
 static status_digits digits(int adv)
 {
 	int x, y;
 
-	for (y = 0; y < 13; y++)
-		for (x = 0; x < 20; x++)
-			two[y * 20 + x] = (x >= 2 && x <= 5) || (x >= 13 && x <= 16) ? 255 : 0;
-	return (status_digits){ two, 20, 13, adv, 6 };
+	for (y = 0; y < 16; y++)
+		for (x = 0; x < 25; x++)
+			two[y * 25 + x] = (x >= 3 && x <= 7) || (x >= 16 && x <= 20) ? 255 : 0;
+	return (status_digits){ two, 25, 16, adv, 7 };
 }
 
 /* MENU > Battery Icon > Percentage and Both (2026-12-11): the charge in the
@@ -167,67 +168,70 @@ static void cell(int theme)
 	status_marks m;
 	const char *t = theme ? "dark" : "light";
 
-	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 82, .num = digits(20) };
+	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 82, .num = digits(25) };
 	snprintf(name, sizeof name, "%s-cell82", t);
 	draw(&m, theme, name);
-	CK(status_batt_width(&m) == 44 && pw == STATUS_PAD * 2 + 44,
-	   "82%% in the cell: the mark is 44 wide, as without it (%d)", pw);
-	CK(is(at(0, 1.5, 12.5), th->text_soft) && is(at(0, 42.5, 12.5), th->text_soft),
+	CK(status_batt_width(&m) == 55 && pw == STATUS_PAD * 2 + 55,
+	   "82%% in the cell: the mark is 55 wide, as without it (%d)", pw);
+	CK(ph == STATUS_PAD * 2 + 30, "and the row is 30 tall (%d)", ph);
+	CK(is(at(0, 1.5, 15.5), th->text_soft) && is(at(0, 52.5, 15.5), th->text_soft),
 	   "the outline and the tip in text-soft");
-	CK(clear(at(0, 3.5, 12.5)), "the fill 1 in from the outline");
-	CK(is(at(0, 5.5, 12.5), th->text_soft) && is(at(0, 9.5, 4.5), th->text_soft) &&
-	   is(at(0, 9.5, 19.5), th->text_soft), "the fill 16 tall, 4 to 20");
-	CK(clear(at(0, 9.5, 3.5)) && clear(at(0, 9.5, 20.5)), "and no taller");
-	CK(clear(at(0, 13.5, 12.5)) && clear(at(0, 24.5, 12.5)),
+	CK(clear(at(0, 4.5, 15.5)), "the fill 1 in from the outline");
+	CK(is(at(0, 6.5, 15.5), th->text_soft) && is(at(0, 10.5, 5.5), th->text_soft) &&
+	   is(at(0, 10.5, 24.5), th->text_soft), "the fill 20 tall, 5 to 25");
+	CK(clear(at(0, 10.5, 4.5)) && clear(at(0, 10.5, 25.5)), "and no taller");
+	CK(clear(at(0, 17.5, 15.5)) && clear(at(0, 30.5, 15.5)),
 	   "the digits cut out of the fill, the ground through them");
-	CK(is(at(0, 18.5, 12.5), th->text_soft), "the fill between them");
-	CK(is(at(0, 28.5, 12.5), th->text_soft) && clear(at(0, 30.5, 12.5)),
-	   "the fill to 30, 26 of 32 at 82%%");
-	CK(status_cell_fill(82, 40) == 26 && status_cell_fill(1, 40) == 4 && status_cell_fill(0, 40) == 0 &&
-	   status_cell_fill(100, 44) == 36 && status_cell_fill(150, 40) == 32,
-	   "the fill: the body less 8, at least 4 while there is any charge");
+	CK(is(at(0, 24.5, 15.5), th->text_soft), "the fill between them");
+	CK(is(at(0, 37.5, 15.5), th->text_soft) && clear(at(0, 39.5, 15.5)),
+	   "the fill to 38, 33 of 40 at 82%%");
+	CK(status_cell_fill(82, 50) == 33 && status_cell_fill(1, 50) == 5 && status_cell_fill(0, 50) == 0 &&
+	   status_cell_fill(100, 55) == 45 && status_cell_fill(150, 50) == 40,
+	   "the fill: the body less 10, at least 5 while there is any charge");
 
 	m.batt = 30;
 	snprintf(name, sizeof name, "%s-cell30", t);
 	draw(&m, theme, name);
-	CK(clear(at(0, 12.5, 12.5)), "30%%: a digit cut out of the fill where it is over it");
-	CK(is(at(0, 14.5, 12.5), th->text_soft), "and in the outline's ink past the fill's end");
-	CK(is(at(0, 24.5, 12.5), th->text_soft), "the other digit, past it, in the outline's ink");
-	CK(clear(at(0, 20.5, 12.5)) && clear(at(0, 30.5, 12.5)), "air where neither is");
+	CK(clear(at(0, 15.5, 15.5)) && clear(at(0, 16.5, 15.5)),
+	   "30%%: a digit cut out of the fill where it is over it");
+	CK(is(at(0, 18.5, 15.5), th->text_soft), "and in the outline's ink past the fill's end");
+	CK(is(at(0, 30.5, 15.5), th->text_soft), "the other digit, past it, in the outline's ink");
+	CK(clear(at(0, 24.5, 15.5)) && clear(at(0, 38.5, 15.5)), "air where neither is");
 
 	m.batt = 100;
-	m.num = digits(34);
+	m.num = digits(40);
 	snprintf(name, sizeof name, "%s-cell100", t);
 	draw(&m, theme, name);
-	CK(status_batt_width(&m) == 48 && pw == STATUS_PAD * 2 + 48,
-	   "100%%: the cell grows to its digits and 10 more, 48 with the tip (%d)", pw);
-	CK(is(at(0, 42.5, 12.5), th->text_soft), "its outline at 41 to 44");
-	CK(is(at(0, 46.5, 12.5), th->text_soft), "and the tip at 45 to 48");
-	CK(is(at(0, 38.5, 12.5), th->text_soft), "the fill to 40, the body less 8 (36 wide)");
-	CK(clear(at(0, 7.5, 12.5)), "the digits centred: their mask's left at 5");
-	m.num = digits(29);
-	CK(status_batt_width(&m) == 44, "under 30 of digits the cell stays 40 (44 with the tip)");
-	m.num = digits(31);
-	CK(status_batt_width(&m) == 45, "31 of digits: the cell 41 (45 with the tip)");
+	CK(status_batt_width(&m) == 57 && pw == STATUS_PAD * 2 + 57,
+	   "100%%: the cell grows to its digits and 12 more, 57 with the tip (%d)", pw);
+	CK(is(at(0, 49.5, 15.5), th->text_soft), "its outline at 48 to 52");
+	CK(is(at(0, 55.5, 15.5), th->text_soft), "and the tip at 53 to 57");
+	CK(is(at(0, 45.5, 15.5), th->text_soft), "the fill to 47, the body less 10 (42 wide)");
+	CK(is(at(0, 8.5, 15.5), th->text_soft) && clear(at(0, 9.5, 15.5)),
+	   "the digits centred: their mask's left at 6");
+	m.num = digits(38);
+	CK(status_batt_width(&m) == 55, "under 39 of digits the cell stays 50 (55 with the tip)");
+	m.num = digits(39);
+	CK(status_batt_width(&m) == 56, "39 of digits: the cell 51 (56 with the tip)");
 
-	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 46, .charging = true, .num = digits(20) };
+	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 46, .charging = true, .num = digits(25) };
 	snprintf(name, sizeof name, "%s-cell-charging", t);
 	draw(&m, theme, name);
-	CK(status_batt_width(&m) == 44 + STATUS_BESIDE && pw == STATUS_PAD * 2 + 44 + STATUS_BESIDE,
+	CK(status_batt_width(&m) == 55 + STATUS_BESIDE && pw == STATUS_PAD * 2 + 55 + STATUS_BESIDE,
 	   "charging: the bolt's room beside the cell, %d more (%d)", STATUS_BESIDE, pw);
-	CK(is(at(0, 6.5, 12.5), th->accent_ink), "the fill in accent-ink");
-	CK(clear(at(0, 13.5, 12.5)), "the digits cut out of it");
-	CK(is(at(0, 24.5, 12.5), th->text_soft), "past it, the digits in text-soft, not warning");
-	CK(is(at(0, 15.5, 22.5), th->text_soft) && is(at(0, 24.5, 1.5), th->text_soft),
+	CK(is(at(0, 6.5, 15.5), th->accent_ink), "the fill in accent-ink");
+	CK(clear(at(0, 17.5, 15.5)), "the digits cut out of it");
+	CK(is(at(0, 30.5, 15.5), th->text_soft), "past it, the digits in text-soft, not warning");
+	CK(is(at(0, 19.5, 27.5), th->text_soft) && is(at(0, 30.5, 1.5), th->text_soft),
 	   "the outline whole: no bolt over the cell");
-	CK(is(at(0, 54.5, 12.5), th->accent_ink), "the bolt beside it, in accent-ink");
-	CK(clear(at(0, 45.5, 12.5)), "air between the tip and the bolt");
-	CK(clear(at(0, 54.5, 1.5)) && clear(at(0, 54.5, 22.5)), "the bolt 18.4 tall, on the row's middle");
+	CK(is(at(0, 67.5, 15.5), th->accent_ink), "the bolt beside it, in accent-ink");
+	CK(clear(at(0, 57.5, 15.5)), "air between the tip and the bolt");
+	CK(clear(at(0, 67.5, 2.5)) && clear(at(0, 67.5, 27.5)), "the bolt 23 tall, on the row's middle");
 	m.held = true;
 	snprintf(name, sizeof name, "%s-cell-held", t);
 	draw(&m, theme, name);
-	CK(is(at(0, 54.5, 11.5), th->text), "held at the charge limit: the plug beside it, in text");
-	CK(is(at(0, 6.5, 12.5), th->accent_ink), "the fill still in accent-ink");
+	CK(is(at(0, 67.5, 14.5), th->text), "held at the charge limit: the plug beside it, in text");
+	CK(is(at(0, 6.5, 15.5), th->accent_ink), "the fill still in accent-ink");
 	/* The same bolt and plug drawn apart (status_beside_render), for the top
 	 * bar's glide: pixel for pixel what the mark draws in its room, and the
 	 * room empty in the mark when it is apart */
@@ -249,7 +253,7 @@ static void cell(int theme)
 			for (y = 0; y < bh; y++)
 				for (x = STATUS_PAD + 1; x < bw; x++)
 					if (!clear(px[y * pw + (pw - bw) + x])) empty = 0;
-			CK(pw == STATUS_PAD * 2 + 44 + STATUS_BESIDE, "apart, the room is still kept (%d)", pw);
+			CK(pw == STATUS_PAD * 2 + 55 + STATUS_BESIDE, "apart, the room is still kept (%d)", pw);
 			m.beside_apart = false;
 		}
 		CK(same, "the bolt and the plug drawn apart are the mark's own, pixel for pixel");
@@ -258,41 +262,41 @@ static void cell(int theme)
 	m.held = false;
 	m.batt = 4;
 	draw(&m, theme, "scratch");
-	CK(is(at(0, 1.5, 12.5), th->text_soft) && is(at(0, 24.5, 12.5), th->text_soft),
-	   "4%% on the cable does not warn: outline and digits text-soft");
+	CK(is(at(0, 1.5, 15.5), th->text_soft) && is(at(0, 30.5, 15.5), th->text_soft),
+	   "4%% on the cable does not warn: outline and digits text_soft");
 
-	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 9, .num = digits(20) };
+	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 9, .num = digits(25) };
 	snprintf(name, sizeof name, "%s-cell9", t);
 	draw(&m, theme, name);
-	CK(is(at(0, 1.5, 12.5), th->warning) && is(at(0, 42.5, 12.5), th->warning),
+	CK(is(at(0, 1.5, 15.5), th->warning) && is(at(0, 52.5, 15.5), th->warning),
 	   "9%%: the outline and the tip in warning");
-	CK(is(at(0, 5.5, 12.5), th->warning), "the fill, 4 wide, in warning");
-	CK(is(at(0, 13.5, 12.5), th->warning) && is(at(0, 24.5, 12.5), th->warning),
+	CK(is(at(0, 6.5, 15.5), th->warning), "the fill, 5 wide, in warning");
+	CK(is(at(0, 17.5, 15.5), th->warning) && is(at(0, 30.5, 15.5), th->warning),
 	   "and the digits in warning: all of it red");
-	CK(clear(at(0, 18.5, 12.5)), "air between them");
+	CK(clear(at(0, 24.5, 15.5)), "air between them");
 	m.batt = 4;
 	m.blink_off = true;
 	snprintf(name, sizeof name, "%s-cell4-off", t);
 	draw(&m, theme, name);
-	CK(clear(at(0, 5.5, 12.5)), "critical, blink off: the fill is gone");
-	CK(is(at(0, 13.5, 12.5), th->warning) && is(at(0, 1.5, 12.5), th->warning),
+	CK(clear(at(0, 6.5, 15.5)), "critical, blink off: the fill is gone");
+	CK(is(at(0, 17.5, 15.5), th->warning) && is(at(0, 1.5, 15.5), th->warning),
 	   "the digits and the outline stay, in warning");
 	m.blink_off = false;
 	draw(&m, theme, "scratch");
-	CK(is(at(0, 5.5, 12.5), th->warning), "blink on: the fill is back");
+	CK(is(at(0, 6.5, 15.5), th->warning), "blink on: the fill is back");
 
-	/* The time left before it, 8 from the cell, and the marks 12 before that */
-	m = (status_marks){ .wifi = 3, .batt = 82, .num = digits(20), .pct_w = 50 };
-	CK(status_marks_width(&m) == 36 + 12 + 50 + 8 + 44, "the fan, the time's room and the cell");
+	/* The time left before it, 10 from the cell, and the marks 15 before that */
+	m = (status_marks){ .wifi = 3, .batt = 82, .num = digits(25), .pct_w = 62 };
+	CK(status_marks_width(&m) == 45 + 15 + 62 + 10 + 55, "the fan, the time's room and the cell");
 	draw(&m, theme, "scratch");
-	CK(is(at(36 + 12 + 50 + 8, 1.5, 12.5), th->text_soft), "the cell 8 after the time's room");
-	CK(clear(at(36 + 12, 25.5, 12.5)), "the room is the caller's, empty here");
+	CK(is(at(45 + 15 + 62 + 10, 1.5, 15.5), th->text_soft), "the cell 10 after the time's room");
+	CK(clear(at(45 + 15, 31.5, 15.5)), "the room is the caller's, empty here");
 	m.charging = true;
-	CK(status_marks_width(&m) == 36 + 12 + 50 + 8 + 44 + STATUS_BESIDE, "and the bolt's room after the cell");
+	CK(status_marks_width(&m) == 45 + 15 + 62 + 10 + 55 + STATUS_BESIDE, "and the bolt's room after the cell");
 
-	/* With no number the mark is the 44 it was, on the cable too */
+	/* With no number the mark is the 55 it was, on the cable too */
 	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 100, .charging = true };
-	CK(status_batt_width(&m) == 44, "without the number: 44, the bolt over the cell");
+	CK(status_batt_width(&m) == 55, "without the number: 55, the bolt over the cell");
 }
 
 static void marks(int theme)
@@ -310,149 +314,150 @@ static void marks(int theme)
 		m = (status_marks){ .wifi = k, .batt = -1 };
 		snprintf(name, sizeof name, "%s-wifi%d", theme ? "dark" : "light", k);
 		draw(&m, theme, name);
-		CK(pw == STATUS_PAD * 2 + 36, "Wi-Fi alone is 36 wide (%d)", pw);
-		CK(is(at(0, 17.5, 20.5), th->text_soft), "%d step(s): the wedge is lit, text-soft", k);
-		CK(is(at(0, 17.5, 10.5), k >= 2 ? th->text_soft : th->track),
+		CK(pw == STATUS_PAD * 2 + 45, "Wi-Fi alone is 45 wide (%d)", pw);
+		CK(is(at(0, 22.5, 25.5), th->text_soft), "%d step(s): the wedge is lit, text-soft", k);
+		CK(is(at(0, 22.5, 12.5), k >= 2 ? th->text_soft : th->track),
 		   "%d step(s): the inner arc is %s", k, k >= 2 ? "lit" : "track");
-		CK(is(at(0, 17.5, 2.5), k >= 3 ? th->text_soft : th->track),
+		CK(is(at(0, 22.5, 2.5), k >= 3 ? th->text_soft : th->track),
 		   "%d step(s): the outer arc is %s", k, k >= 3 ? "lit" : "track");
-		CK(clear(at(0, 17.5, 13.5)), "%d step(s): air between the wedge and the arc", k);
-		CK(is(at(0, 5.5, 5.5), k >= 3 ? th->text_soft : th->track),
+		CK(clear(at(0, 22.5, 17.5)), "%d step(s): air between the wedge and the arc", k);
+		CK(is(at(0, 6.5, 7.5), k >= 3 ? th->text_soft : th->track),
 		   "%d step(s): the outer arc near its left end", k);
 	}
 	m = (status_marks){ .wifi = STATUS_WIFI_IDLE, .batt = -1 };
 	draw(&m, theme, theme ? "dark-wifi-idle" : "light-wifi-idle");
-	CK(is(at(0, 17.5, 20.5), th->text_dim), "not connected: the wedge in text-dim");
-	CK(is(at(0, 17.5, 2.5), th->text_dim), "and the outer arc");
-	CK(is(at(0, 6.5, 2.5), th->text_dim), "crossed by the slash");
-	CK(clear(at(0, 5.5, 5.5)), "which is cut out of the fan around it");
+	CK(is(at(0, 22.5, 25.5), th->text_dim), "not connected: the wedge in text-dim");
+	CK(is(at(0, 22.5, 2.5), th->text_dim), "and the outer arc");
+	CK(is(at(0, 8.5, 3.5), th->text_dim), "crossed by the slash");
+	CK(clear(at(0, 6.5, 7.5)), "which is cut out of the fan around it");
 	m.wifi = STATUS_WIFI_NONE;
 	CK(status_marks_width(&m) == 0, "off: no mark at all");
 
 	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .bt = true, .batt = -1 };
 	draw(&m, theme, theme ? "dark-bt" : "light-bt");
-	CK(pw == STATUS_PAD * 2 + 16, "Bluetooth alone is 16 wide (%d)", pw);
-	CK(is(at(0, 7.5, 12.5), th->text_soft), "the rune's stem, text-soft");
-	CK(is(at(0, 12.5, 7.5), th->text_soft), "and its upper corner");
-	CK(clear(at(0, 1.5, 12.5)), "and nothing beside it");
+	CK(pw == STATUS_PAD * 2 + 20, "Bluetooth alone is 20 wide (%d)", pw);
+	CK(is(at(0, 9.5, 15.5), th->text_soft), "the rune's stem, text-soft");
+	CK(is(at(0, 16.5, 8.5), th->text_soft), "and its upper corner");
+	CK(clear(at(0, 1.5, 15.5)), "and nothing beside it");
 
 	/* the battery alone: it starts at 0 */
 	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 82 };
 	draw(&m, theme, theme ? "dark-batt82" : "light-batt82");
-	CK(pw == STATUS_PAD * 2 + 44, "the battery alone is 44 wide (%d)", pw);
-	CK(is(at(0, 1.5, 12.5), th->text_soft), "82%%: the outline, text-soft");
-	CK(is(at(0, 42.5, 12.5), th->text_soft), "the tip");
-	CK(clear(at(0, 4.5, 12.5)), "air between the outline and the fill");
-	CK(is(at(0, 17.5, 12.5), th->text_soft), "the fill");
-	CK(clear(at(0, 31.5, 12.5)), "and air past it, 23 of 28");
+	CK(pw == STATUS_PAD * 2 + 55, "the battery alone is 55 wide (%d)", pw);
+	CK(ph == STATUS_PAD * 2 + 30, "and 30 tall (%d)", ph);
+	CK(is(at(0, 1.5, 15.5), th->text_soft), "82%%: the outline, text-soft");
+	CK(is(at(0, 53.5, 15.5), th->text_soft), "the tip");
+	CK(clear(at(0, 5.5, 15.5)), "air between the outline and the fill");
+	CK(is(at(0, 21.5, 15.5), th->text_soft), "the fill");
+	CK(clear(at(0, 40.5, 15.5)), "and air past it, 29 of 35");
 
 	m.batt = 9;
 	draw(&m, theme, theme ? "dark-batt9" : "light-batt9");
-	CK(is(at(0, 1.5, 12.5), th->warning), "9%%: the outline in warning");
-	CK(is(at(0, 42.5, 12.5), th->warning), "and the tip");
-	CK(is(at(0, 7.5, 12.5), th->warning), "and the fill, 4 wide");
-	CK(clear(at(0, 11.5, 12.5)), "and no wider");
+	CK(is(at(0, 1.5, 15.5), th->warning), "9%%: the outline in warning");
+	CK(is(at(0, 53.5, 15.5), th->warning), "and the tip");
+	CK(is(at(0, 9.5, 15.5), th->warning), "and the fill, 5 wide");
+	CK(clear(at(0, 13.5, 15.5)), "and no wider");
 
 	m.batt = 4;
 	m.blink_off = true;
 	draw(&m, theme, theme ? "dark-batt4-off" : "light-batt4-off");
-	CK(is(at(0, 1.5, 12.5), th->warning), "critical, blink off: the outline stays");
-	CK(clear(at(0, 7.5, 12.5)), "and the fill is gone");
+	CK(is(at(0, 1.5, 15.5), th->warning), "critical, blink off: the outline stays");
+	CK(clear(at(0, 9.5, 15.5)), "and the fill is gone");
 	m.blink_off = false;
 	draw(&m, theme, theme ? "dark-batt4-on" : "light-batt4-on");
-	CK(is(at(0, 7.5, 12.5), th->warning), "blink on: the fill is back");
+	CK(is(at(0, 9.5, 15.5), th->warning), "blink on: the fill is back");
 
 	m.batt = 46;
 	m.charging = true;
 	draw(&m, theme, theme ? "dark-charging" : "light-charging");
-	CK(is(at(0, 1.5, 12.5), th->text_soft), "charging: the outline text-soft, not warning");
-	CK(is(at(0, 8.5, 12.5), th->accent_ink), "the fill in accent-ink");
-	CK(is(at(0, 24.5, 11.5), th->accent_ink), "and the bolt over the empty part");
-	CK(clear(at(0, 15.5, 22.5)), "with the outline cut away around it");
+	CK(is(at(0, 1.5, 15.5), th->text_soft), "charging: the outline text-soft, not warning");
+	CK(is(at(0, 10.5, 15.5), th->accent_ink), "the fill in accent-ink");
+	CK(is(at(0, 30.5, 14.5), th->accent_ink), "and the bolt over the empty part");
+	CK(clear(at(0, 19.5, 27.5)), "with the outline cut away around it");
 	m.charging = false;
 	draw(&m, theme, "scratch");
-	CK(is(at(0, 15.5, 22.5), th->text_soft), "where off the charger the outline is whole");
-	CK(clear(at(0, 24.5, 11.5)), "and there is no bolt");
+	CK(is(at(0, 19.5, 27.5), th->text_soft), "where off the charger the outline is whole");
+	CK(clear(at(0, 30.5, 14.5)), "and there is no bolt");
 	m.batt = 4;
 	m.charging = true;
 	CK(status_batt_level(m.batt, m.charging) == 0, "4%% on the charger does not warn");
 	draw(&m, theme, "scratch");
-	CK(is(at(0, 1.5, 12.5), th->text_soft), "so its outline is text-soft");
+	CK(is(at(0, 1.5, 15.5), th->text_soft), "so its outline is text-soft");
 
 	cell(theme);
 
-	/* all of them: Bluetooth, Wi-Fi, the battery, 12 apart */
+	/* all of them: Bluetooth, Wi-Fi, the battery, 15 apart */
 	m = (status_marks){ .wifi = 3, .bt = true, .batt = 82 };
 	draw(&m, theme, theme ? "dark-all" : "light-all");
-	CK(status_marks_width(&m) == 16 + 12 + 36 + 12 + 44, "all three are 120 wide");
-	x0 = 16 + 12;
-	CK(is(at(x0, 17.5, 20.5), th->text_soft), "Wi-Fi 12 after the rune");
-	x0 += 36 + 12;
-	CK(is(at(x0, 1.5, 12.5), th->text_soft), "and the battery 12 after Wi-Fi");
-	CK(is(at(x0, 42.5, 12.5), th->text_soft), "its tip at the row's right end");
-	CK(clear(at(0, 22.5, 12.5)), "nothing in a gap");
+	CK(status_marks_width(&m) == 20 + 15 + 45 + 15 + 55, "all three are 150 wide");
+	x0 = 20 + 15;
+	CK(is(at(x0, 22.5, 25.5), th->text_soft), "Wi-Fi 15 after the rune");
+	x0 += 45 + 15;
+	CK(is(at(x0, 1.5, 15.5), th->text_soft), "and the battery 15 after Wi-Fi");
+	CK(is(at(x0, 53.5, 15.5), th->text_soft), "its tip at the row's right end");
+	CK(clear(at(0, 27.5, 15.5)), "nothing in a gap");
 
 	/* the mute switch down: the crossed speaker between the fan and the
-	 * battery, 26 wide, in text-soft, and the battery 12 after it */
+	 * battery, 33 wide, in text-soft, and the battery 15 after it */
 	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 82, .muted = true };
 	draw(&m, theme, theme ? "dark-muted" : "light-muted");
-	CK(status_marks_width(&m) == 26 + 12 + 44, "muted and the battery are 82 wide");
-	CK(is(at(0, 4.5, 12.5), th->text_soft), "the speaker's body in text-soft");
-	CK(is(at(0, 12.5, 12.5), th->text_soft), "and its cone");
-	CK(is(at(0, 20.5, 11.5), th->text_soft), "the cross where the waves would be");
-	CK(clear(at(0, 20.5, 4.5)), "nothing over the cross");
-	CK(clear(at(0, 32.5, 12.5)), "nothing in the gap");
-	CK(is(at(26 + 12, 1.5, 12.5), th->text_soft), "the battery 12 after it");
+	CK(status_marks_width(&m) == 33 + 15 + 55, "muted and the battery are 103 wide");
+	CK(is(at(0, 5.5, 15.5), th->text_soft), "the speaker's body in text-soft");
+	CK(is(at(0, 14.5, 15.5), th->text_soft), "and its cone");
+	CK(is(at(0, 26.5, 14.5), th->text_soft), "the cross where the waves would be");
+	CK(clear(at(0, 26.5, 5.5)), "nothing over the cross");
+	CK(clear(at(0, 40.5, 15.5)), "nothing in the gap");
+	CK(is(at(33 + 15, 1.5, 15.5), th->text_soft), "the battery 15 after it");
 	m.muted = false;
-	CK(status_marks_width(&m) == 44, "not muted: no mark and no room");
+	CK(status_marks_width(&m) == 55, "not muted: no mark and no room");
 
 	/* online through a phone (#481): two links of a chain and the bar
-	 * through them, 30 wide, in text-soft, the battery 12 after; right of
+	 * through them, 38 wide, in text-soft, the battery 15 after; right of
 	 * the fan when both are there */
 	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 82, .tether = true };
 	draw(&m, theme, theme ? "dark-tether" : "light-tether");
-	CK(status_marks_width(&m) == 30 + 12 + 44, "the link and the battery are 86 wide");
-	CK(is(at(0, 4, 12), th->text_soft), "the left link's curve in text-soft");
-	CK(is(at(0, 11, 7.5f), th->text_soft) && is(at(0, 11, 16.5f), th->text_soft), "and its two arms");
-	CK(is(at(0, 26, 12), th->text_soft), "the right link's curve");
-	CK(is(at(0, 19, 7.5f), th->text_soft) && is(at(0, 19, 16.5f), th->text_soft), "and its arms");
-	CK(is(at(0, 15, 12), th->text_soft), "the bar through the middle");
-	CK(clear(at(0, 6.5f, 12)) && clear(at(0, 23.5f, 12)), "air inside each link");
-	CK(clear(at(0, 15, 7.5f)) && clear(at(0, 15, 16.5f)), "air between the arms");
-	CK(clear(at(0, 15, 2.5f)) && clear(at(0, 15, 21.5f)), "nothing over or under it");
-	CK(clear(at(0, 36, 12.5f)), "nothing in the gap");
-	CK(is(at(30 + 12, 1.5, 12.5), th->text_soft), "the battery 12 after it");
+	CK(status_marks_width(&m) == 38 + 15 + 55, "the link and the battery are 108 wide");
+	CK(is(at(0, 5, 15), th->text_soft), "the left link's curve in text-soft");
+	CK(is(at(0, 13, 9), th->text_soft) && is(at(0, 13, 20), th->text_soft), "and its two arms");
+	CK(is(at(0, 32, 15), th->text_soft), "the right link's curve");
+	CK(is(at(0, 24, 9), th->text_soft) && is(at(0, 24, 20), th->text_soft), "and its arms");
+	CK(is(at(0, 19, 15), th->text_soft), "the bar through the middle");
+	CK(clear(at(0, 9, 15)) && clear(at(0, 28, 15)), "air inside each link");
+	CK(clear(at(0, 19, 9)) && clear(at(0, 19, 20)), "air between the arms");
+	CK(clear(at(0, 19, 3)) && clear(at(0, 19, 27)), "nothing over or under it");
+	CK(clear(at(0, 45, 15.5f)), "nothing in the gap");
+	CK(is(at(38 + 15, 1.5, 15.5), th->text_soft), "the battery 15 after it");
 	m.wifi = 3;
-	CK(status_marks_width(&m) == 36 + 12 + 30 + 12 + 44, "the fan, the link and the battery");
+	CK(status_marks_width(&m) == 45 + 15 + 38 + 15 + 55, "the fan, the link and the battery");
 	draw(&m, theme, "scratch");
-	CK(is(at(36 + 12, 4, 12), th->text_soft), "the link 12 after the fan");
+	CK(is(at(45 + 15, 5, 15), th->text_soft), "the link 15 after the fan");
 	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 82 };
-	CK(status_marks_width(&m) == 44, "not online through a phone: no mark and no room");
+	CK(status_marks_width(&m) == 55, "not online through a phone: no mark and no room");
 
-	/* the second card being read: a card, filled, 20 wide, in text-soft
+	/* the second card being read: a card, filled, 25 wide, in text-soft
 	 * at its pulse's step, between the mute switch and the battery */
 	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 82, .card2 = true };
 	draw(&m, theme, theme ? "dark-card2" : "light-card2");
-	CK(status_marks_width(&m) == 20 + 12 + 44, "the card and the battery are 76 wide");
-	CK(is(at(0, 8, 12), th->text_soft), "the card filled, in text-soft");
-	CK(is(at(0, 5, 3), th->text_soft) && is(at(0, 5, 21), th->text_soft), "from its top to its foot");
-	CK(clear(at(0, 17.5f, 2.5f)), "its top right corner cut");
-	CK(clear(at(0, 17.5f, 12)), "the notch in its right side");
-	CK(is(at(0, 16, 18), th->text_soft) && is(at(0, 16, 7), th->text_soft), "and its side above and under the notch");
-	CK(clear(at(0, 26, 12.5)), "nothing in the gap");
-	CK(is(at(20 + 12, 1.5, 12.5), th->text_soft), "the battery 12 after it");
+	CK(status_marks_width(&m) == 25 + 15 + 55, "the card and the battery are 95 wide");
+	CK(is(at(0, 10, 15), th->text_soft), "the card filled, in text-soft");
+	CK(is(at(0, 6, 4), th->text_soft) && is(at(0, 6, 26), th->text_soft), "from its top to its foot");
+	CK(clear(at(0, 21.5f, 3.5f)), "its top right corner cut");
+	CK(clear(at(0, 21.5f, 15)), "the notch in its right side");
+	CK(is(at(0, 20, 22), th->text_soft) && is(at(0, 20, 9), th->text_soft), "and its side above and under the notch");
+	CK(clear(at(0, 32, 15.5f)), "nothing in the gap");
+	CK(is(at(25 + 15, 1.5, 15.5), th->text_soft), "the battery 15 after it");
 	m.card2_step = 2;
 	draw(&m, theme, "scratch");
-	CK((at(0, 8, 12) >> 24) < 120 && (at(0, 8, 12) >> 24) > 60, "its pulse at a third at step 2");
+	CK((at(0, 10, 15) >> 24) < 120 && (at(0, 10, 15) >> 24) > 60, "its pulse at a third at step 2");
 	m.card2_step = 4;
 	draw(&m, theme, "scratch");
-	CK(is(at(0, 8, 12), th->text_soft), "and full again after four steps");
+	CK(is(at(0, 10, 15), th->text_soft), "and full again after four steps");
 	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 82, .muted = true, .card2 = true };
 	draw(&m, theme, "scratch");
-	CK(is(at(26 + 12, 8, 12), th->text_soft),
-	   "the card 12 after the mute switch");
+	CK(is(at(33 + 15, 10, 15), th->text_soft),
+	   "the card 15 after the mute switch");
 	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 82 };
-	CK(status_marks_width(&m) == 44, "no second card read: no mark and no room");
+	CK(status_marks_width(&m) == 55, "no second card read: no mark and no room");
 }
 
 static void layout(void)
@@ -464,20 +469,28 @@ static void layout(void)
 	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = -1 };
 	ck(status_marks_width(&m) == 0, "no marks, no width");
 	m.batt = 50;
-	ck(status_marks_width(&m) == 44, "the battery alone, 44");
+	ck(status_marks_width(&m) == 55, "the battery alone, 55");
 	m.wifi = 2;
-	ck(status_marks_width(&m) == 36 + 12 + 44, "Wi-Fi and the battery, 92");
+	ck(status_marks_width(&m) == 45 + 15 + 55, "Wi-Fi and the battery, 115");
 	m.wifi = STATUS_WIFI_NONE;
 	m.bt = true;
-	ck(status_marks_width(&m) == 16 + 12 + 44, "Bluetooth and the battery, 72");
+	ck(status_marks_width(&m) == 20 + 15 + 55, "Bluetooth and the battery, 90");
 	m.batt = -1;
-	ck(status_marks_width(&m) == 16, "Bluetooth alone, 16");
+	ck(status_marks_width(&m) == 20, "Bluetooth alone, 20");
 	m = (status_marks){ .wifi = 3, .bt = true, .batt = 100 };
 	status_marks_size(&m, 0.625f, &w, &h);
-	ck(w == 77 && h == 17, "at the Pixel 2's 0.625 the buffer is 77 by 17");
-	ck(STATUS_RIGHT == 1000 && STATUS_TOP == 24 && STATUS_MID == 36,
-	   "the row ends at x 1000, from y 24, its middle on 36");
-	ck(STATUS_GAP == 12, "marks 12 apart, as the lab drew them");
+	ck(w == 95 && h == 20, "at the Pixel 2's 0.625 the buffer is 95 by 20");
+	ck(STATUS_RIGHT == 1000 && STATUS_TOP == 24 && STATUS_MID == 39,
+	   "the row ends at x 1000, from y 24, its middle on 39");
+	ck(STATUS_ROW == 30, "the row is 30 tall, a quarter over the 24 it was");
+	ck(STATUS_GAP == 15, "marks 15 apart, a quarter over the 12 the lab drew");
+	ck(STATUS_BATT_W == 55 && STATUS_PCT_GAP == 10 && STATUS_PCT_MAX == 200,
+	   "the battery 55 wide, 10 from its words, which have 200");
+	/* the same marks at the old measures' scale, a quarter smaller, are the
+	 * old row: one a unit here is 0.8 of one there */
+	m = (status_marks){ .wifi = 3, .bt = true, .batt = 82 };
+	status_marks_size(&m, 0.8f, &w, &h);
+	ck(w == 122 && h == 26, "at 0.8 a unit the corner is the size it was: 120 wide, 24 tall, and the margin");
 
 	/* a theme from a file another process wrote may be anything */
 	{

@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The top bar, DESIGN.md 11.12: the one header every screen that has one
- * draws, in one layout. The clock at the left end, from x 64, in **action**
+ * draws, in one layout. The clock at the left end, from x 64, in **topbar-clock**
  * **text** with tabular digits (2026-11-05: the time in the top left, where
  * the ZyperOS wordmark was); at the right end, ending at x 960, the
  * marks (src/status.h), the battery with its charge in its cell (Lexend
- * SemiBold at **cell**), and the time left left of the battery in **chrome**
- * with tabular digits. One row 24 units tall, centered on y 64.
+ * SemiBold at **cell**), and the time left left of the battery in **topbar**
+ * with tabular digits. One row 30 units tall, centered on y 64. The bar, its
+ * marks and its text are a quarter larger than until 1.1.2-rc.1 (the row 24,
+ * **action** and **chrome**, **cell** 18); the roles are the bar's own, so the
+ * screens that share action and chrome stay as they were.
  *
  * Who draws it: the home and the games shelves, and the menus over them; every
  * screen over a paused game (#40); and every MP4 screen - its shelf, an
@@ -33,8 +36,8 @@
 
 #define TOPBAR_CLOCK_X 64                       /* the clock's left edge */
 #define TOPBAR_RIGHT   (canvas_w - TOPBAR_CLOCK_X) /* the battery's right edge, as far in as the clock */
-#define TOPBAR_DY      28                       /* the row under status.h's */
-#define TOPBAR_TOP     (STATUS_TOP + TOPBAR_DY) /* 52 */
+#define TOPBAR_DY      25                       /* the row under status.h's */
+#define TOPBAR_TOP     (STATUS_TOP + TOPBAR_DY) /* 49 */
 #define TOPBAR_MID     (STATUS_MID + TOPBAR_DY) /* 64: the capitals' middle */
 
 typedef struct {
@@ -72,7 +75,7 @@ typedef struct {
 void topbar_draw(SDL_Renderer *r, topbar *t, topbar_drawn *out);
 
 /* The clock alone, where and as the bar draws it (at the left end, from
- * x 64, in **action** **text**), faded to `k`: for a screen with no marks in
+ * x 64, in **topbar-clock** **text**), faded to `k`: for a screen with no marks in
  * its row, the charging screen's (11.25), whose clock is in the same corner
  * as every other screen's. Its width, 0 for none. */
 int topbar_clock(SDL_Renderer *r, const char *clock, int theme, float k);

@@ -41,7 +41,9 @@
 #define LOWBATT_LINE_TOP  (508 + canvas_row_y())
 #define LOWBATT_BAR_TOP   (640 + canvas_row_y())
 #define LOWBATT_BAR_W     420
-#define LOWBATT_MARK_K    1.5f
+/* The mark is 55 by 30 units since the top bar grew a quarter (it was 44 by
+ * 24): 1.2 a unit keeps it the 66 by 36 pixels it was at 1.5 */
+#define LOWBATT_MARK_K    1.2f
 #define LOWBATT_MARK_GAP  22
 #define LOWBATT_TITLE     T(S_LOWBATT_TITLE)
 #define LOWBATT_LINE      T(S_LOWBATT_LINE)

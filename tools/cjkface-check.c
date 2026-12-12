@@ -24,8 +24,10 @@ static int fails;
 
 /* home.c's page faces, as page_fonts_init opens them (src/home.c) */
 static const struct { int pt; bool title; const char *name; } PAGE[] = {
-	{ DS_TYPE_CHROME, false, "the chrome's face (the bar's song)" },
+	{ DS_TYPE_CHROME, false, "the chrome's face" },
 	{ DS_TYPE_SUPPORT, false, "the action's and meta's face" },
+	{ DS_TYPE_TOPBAR, false, "the top bar's face (its song and the time left)" },
+	{ DS_TYPE_TOPBAR_CLOCK, false, "the top bar's clock's face" },
 	{ DS_TYPE_GAME_TITLE, true, "the game title's face (the cassette's title)" },
 };
 #define NPAGE (sizeof PAGE / sizeof PAGE[0])
