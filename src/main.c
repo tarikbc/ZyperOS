@@ -9284,6 +9284,14 @@ int main(int argc, char *argv[])
 		 * not seen (src/card2_shelf.h); after the first frame, which never
 		 * waits for it */
 		if (last_render) card2_shelf_step(&a);
+		/* Its games joined at the start, and the game a power-off left was
+		 * among them (playing_restore_joined): back into it, as the start
+		 * goes back into one on the system card */
+		if (a.resume_menu && a.running) {
+			a.screen = SCREEN_GAMES;
+			launch(&a);
+			continue;
+		}
 		/* What became of a PICO-8 zip copied by hand, once the home is up */
 		if (g_p8_said[0] && last_render) {
 			char said[sizeof g_p8_said];

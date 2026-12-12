@@ -121,11 +121,22 @@ static bool resume_on_group(app *a, int owner, const char *file)
 	return false;
 }
 
+/* A record whose game no shelf has at the start, on a handheld with a
+ * second card slot: the second card's games join seconds after the home
+ * (src/card2_shelf.h), so the record is kept for playing_restore_joined,
+ * with the shelf the start stood on; and kept for the next start when that
+ * card's games never join this time (no card in, its games not used). */
+static struct {
+	bool on;
+	char stood[64];
+} g_wait;
+
 /* Point the cursor at whatever was being played, if anything was, and say so.
  * Only when there is a state to come back to: without one, "resume" would
  * mean starting the game from its title screen, which is not what anyone
- * powering off mid-game is asking for. */
-bool playing_restore(app *a)
+ * powering off mid-game is asking for. `may_wait`: a game on no shelf keeps
+ * its record (g_wait) instead of clearing it. */
+static bool restore_record(app *a, bool may_wait)
 {
 	char p[CFG_STR * 2], tag[64] = { 0 }, file[LIB_PATH] = { 0 }, st[LIB_PATH * 2];
 	char off[8] = { 0 };
@@ -171,8 +182,49 @@ bool playing_restore(app *a)
 			return true;
 		}
 	}
+	if (may_wait) {
+		/* On no shelf yet: its card's games may join after the home */
+		g_wait.on = true;
+		snprintf(g_wait.stood, sizeof g_wait.stood, "%s",
+		         a->sys.count > 0 ? a->sys.systems[a->sys_cursor].tag : "");
+		fprintf(stderr, "playing: %s %s is on no shelf at the start: kept for the second card's games\n",
+		        tag, file);
+		return false;
+	}
 	playing_clear();                  /* the ROM or its system is no longer here */
 	return false;
+}
+
+bool playing_restore(app *a)
+{
+	g_wait.on = false;
+	return restore_record(a, plat_card_slots() > 1);
+}
+
+bool playing_restore_joined(app *a)
+{
+	char p[CFG_STR * 2];
+	bool moved;
+
+	if (!g_wait.on) return false;
+	g_wait.on = false;
+	playing_path(p, sizeof p);
+	if (access(p, F_OK) != 0) return false;      /* cleared since (MENU+START's home) */
+	/* Only on the home, on the shelf the start stood on: the player has not
+	 * moved since. Otherwise it is kept for the next start */
+	moved = a->screen != SCREEN_SYSTEMS || a->sys.count <= 0 ||
+	        strcmp(a->sys.systems[a->sys_cursor].tag, g_wait.stood) != 0;
+	if (moved) {
+		fprintf(stderr, "playing: the second card's games are in, the player moved since: kept for the next start\n");
+		return false;
+	}
+	/* Its card read: the game there now, or the record cleared */
+	if (!restore_record(a, false)) {
+		fprintf(stderr, "playing: the second card's games are in, the game not among them\n");
+		return false;
+	}
+	fprintf(stderr, "playing: back into the game, its card's games in\n");
+	return true;
 }
 
 /* A place whose shelf was not on the home at the start: one the second
