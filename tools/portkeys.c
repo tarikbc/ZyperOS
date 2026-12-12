@@ -854,10 +854,17 @@ static struct {
 	long at, until;
 } PEND;
 
+/* When the hold the bar shows was done (bar_hold_done), 0 for not yet:
+ * MENU's check comes in from then */
+static long bar_done_at;
+
 static void bar_show(int kind, int level, int max)
 {
 	long now = now_ms();
 	float a, rise;
+
+	/* Another bar, or a hold under way: not done */
+	if (kind != B.kind || level < max) bar_done_at = 0;
 
 	/* On a layer of its own, the one opened as portkeys started; else the
 	 * port's display, borrowed now if it is not yet */
@@ -913,6 +920,13 @@ static void bar_fade(void)
 	long now = now_ms();
 
 	if (B.live && now - B.changed < OSDBAR_HOLD_MS) B.changed = now - OSDBAR_HOLD_MS;
+}
+
+/* The same, only while the bar is `kind`'s: not a level's bar that came
+ * over SELECT's hold meanwhile (sel_bar) */
+static void bar_fade_kind(int kind)
+{
+	if (B.kind == kind) bar_fade();
 }
 
 /* ---- "Getting hot" over a port ----------------------------------------------
@@ -1169,12 +1183,22 @@ static void batt_save_up(void)
 	notice_show(BN.px[t], BN.w[t], BN.h[t], DS_MS_HOLD_SAVE_NOW);
 }
 
+static char sel_mark[8];             /* MENU's key on SELECT's pill (mk_keys_load) */
+
 /* What the bar shows now: the level's as its boost has it (pkkeys.h), which
- * moves while it charges, opens, fills or folds, and POWER's hold as it was */
+ * moves while it charges, opens, fills or folds, POWER's hold as it was, and
+ * SELECT's as MENU with MENU's key */
 static void bar_look(osdbar_look *l, long now)
 {
 	if (B.kind == OSDBAR_VOLUME || B.kind == OSDBAR_BRIGHT)
 		pk_boost_look(&BO, B.kind == OSDBAR_BRIGHT ? PK_BRIGHT : PK_VOLUME, (uint32_t)now, l);
+	else if (B.kind == OSDBAR_MENU) {
+		osdbar_look_menu(l, B.level, B.max, sel_mark);
+		/* Done: its check in, in quick */
+		if (bar_done_at)
+			l->done = now - bar_done_at >= DS_MS_QUICK ? 1.0f
+			        : ds_out((float)(now - bar_done_at) / DS_MS_QUICK);
+	}
 	else
 		osdbar_look_plain(l, B.kind, B.level, B.max);
 }
@@ -1718,6 +1742,8 @@ static int bar_tick_now(void)
 		 * the top while its hold charges: every frame until it stops, as
 		 * the launcher draws it (plat_osd_until) */
 		if (B.kind != OSDBAR_POWER && pk_boost_moving(&BO, (uint32_t)now)) return 16;
+		/* MENU's check coming in: every frame of it */
+		if (B.kind == OSDBAR_MENU && bar_done_at && now - bar_done_at < DS_MS_QUICK) return 16;
 		{
 			uint32_t bw_ = osdbar_next_change((uint32_t)(now - B.shown), (uint32_t)(now - B.changed));
 
@@ -1922,6 +1948,18 @@ static void buzz(int pct, const char *what)
 static void boost_buzz(int did)
 {
 	buzz(pk_buzz_pct(db, did), "boost");
+}
+
+/* The hold the bar shows is done (SELECT's as MENU, sel_bar): its check
+ * from now, and the motor's tap (the arm-tap, PK_BUZZ_MS) at MENU > Sound >
+ * Rumble's share, once until another bar or a hold under way */
+static void bar_hold_done(void)
+{
+	const long now = now_ms();
+
+	if (bar_done_at) return;
+	bar_done_at = now ? now : 1;
+	buzz(pk_rumble_pct(db), "MENU hold");
 }
 
 /* One step from tools/pkkeys.c, through the boost past the top (pk_press):
@@ -3221,6 +3259,10 @@ static void mk_keys_load(void)
 		if (!left) c = pk_menu_button_load(db, &DEV);
 		pkkeys_menu_as(&K, mb_stand_in(c));
 		fprintf(stderr, "portkeys: MENU Button %s (%s)\n", mb_word(c), left ? "the launcher's" : "the database's");
+		/* MENU's key on the pill over SELECT's hold, as the launcher wrote
+		 * it for the handheld the boot named; this build's own with none */
+		if (!left || !ctl_menu_mark_read(ctl_dir(), sel_mark, sizeof sel_mark))
+			mb_menu_mark(&DEV, c, sel_mark, sizeof sel_mark);
 	}
 }
 
@@ -3760,6 +3802,41 @@ static void power_read(void)
 	pw_bar(now_ms());
 }
 
+/* SELECT held as the MENU Button (src/menubutton.h), on the bar as the
+ * launcher's screens and Diatom show it (src/platform.c's menu_pill): the
+ * MENU kind filling over MB_HOLD_MS while SELECT waits alone, full while it
+ * is MENU with nothing made under it, its check and the motor's tap as it
+ * is (bar_hold_done), MENU's key on its left (sel_mark);
+ * gone at once when let go early, made a chord, taken by MENU's chord or a
+ * step, or let go as MENU (the in-game menu, menu_show). The port still sees
+ * SELECT: portkeys holds no pad. */
+static bool sel_shown;
+
+static void sel_bar(long now)
+{
+	const int held = pkkeys_select_hold(&K, now);
+
+	if (held >= 0) {
+		if (!sel_shown) fprintf(stderr, "portkeys: SELECT held as MENU, its pill up\n");
+		bar_show(OSDBAR_MENU, osdbar_hold_lit((uint32_t)held, MB_HOLD_MS), OSDBAR_HOLD_STEPS);
+		/* Full: MENU, the check and the tap */
+		if (held >= MB_HOLD_MS) bar_hold_done();
+		sel_shown = true;
+	} else if (sel_shown) {
+		sel_shown = false;
+		fprintf(stderr, "portkeys: SELECT's pill down\n");
+		bar_fade_kind(OSDBAR_MENU);
+	}
+}
+
+/* The ms to SELECT's pill's next segment, -1 for none */
+static int sel_bar_next(long now)
+{
+	const int held = pkkeys_select_hold(&K, now);
+
+	return held < 0 ? -1 : osdbar_hold_next_ms((uint32_t)held, MB_HOLD_MS);
+}
+
 /* Every pass: a hold of POWER done ends the port as a press does */
 static void power_due(void)
 {
@@ -4199,6 +4276,12 @@ int main(int argc, char **argv)
 
 			if (hw >= 0 && (wait < 0 || hw < wait)) wait = hw;
 		}
+		/* SELECT held as MENU: its pill's next segment, which no event marks */
+		{
+			int sw = sel_bar_next(now_ms());
+
+			if (sw >= 0 && (wait < 0 || sw < wait)) wait = sw;
+		}
 		/* While the port's file is borrowed, look at it at least five times a
 		 * second. held() (kcmp, and whether this is still the master) is asked
 		 * in bar_tick, which runs when this returns, and the wait above is up
@@ -4345,6 +4428,8 @@ int main(int argc, char **argv)
 		/* A held key's repeats, on the launcher's clock */
 		m = pkkeys_tick(&K, now_ms(), s, 2);
 		for (i = 0; i < m; i++) press(&s[i]);
+		/* SELECT's hold as MENU on the bar, as this pass left it */
+		sel_bar(now_ms());
 		/* And the boost's, after this pass's steps (boost_clock) */
 		boost_clock(&K);
 	}

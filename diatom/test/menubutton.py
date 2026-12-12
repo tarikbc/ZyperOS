@@ -11,7 +11,11 @@ that went down and up between two polls) and what the core read by the stub
   - menu=select: SELECT held a second alone opens the menu as it is let go,
     the core never reading that SELECT; a short SELECT is the game's, given as
     it is let go, and no menu; SELECT held with R1 under it inside the second
-    is the save hotkey, no menu.
+    is the save hotkey, no menu. And the settings pill over that hold
+    (diatom_port_menu_hold, said on stdout by the desktop port with
+    DIATOM_HOLD_LOG): up as SELECT goes down alone, MENU's key as RUN
+    menumark= says it, and down again once for each hold: let go as MENU
+    (the menu), let go early, or R1 under it (the save).
 
 Needs a desktop build (diatom and stubcore.so) and SKIPS without it, as
 check-menu-tap does. SDL's dummy drivers: no window, no sound.
@@ -42,18 +46,19 @@ def frames_logged(path):
         with open(path) as f: return sum(1 for _ in f)
     except OSError: return 0
 
-def session(name, script, polls, run_extra="", lines_out="", stub_env=None):
+def session(name, script, polls, run_extra="", lines_out="", stub_env=None, out=None):
     """One Diatom and one game, the pad by `script`, until the core has read
     it `polls` times; the launcher's side as it is: each PAUSED (MENU let go)
     answered RESUME at once. The lines Diatom said, and port 0 of each frame
-    the core read."""
+    the core read; its stdout into the file `out`, if given."""
     sock, log = f"{TMP}/{name}.sock", f"{TMP}/{name}.log"
+    stdout = open(out, "w") if out else subprocess.DEVNULL
     p = subprocess.Popen([BIN, "--socket", sock, "--save", TMP, "--system", TMP],
                          env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software",
                                   SDL_AUDIODRIVER="dummy", DIATOM_TEST_CLOCK="0",
                                   DIATOM_INPUT_SCRIPT=script,
                                   STUBCORE_INPUT_LOG=log, **(stub_env or {})),
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                         stdout=stdout, stderr=subprocess.DEVNULL)
     for _ in range(600):
         if os.path.exists(sock): break
         time.sleep(0.05)
@@ -93,6 +98,7 @@ def session(name, script, polls, run_extra="", lines_out="", stub_env=None):
     s.sendall(b"QUIT\n")
     try: p.wait(30)
     except subprocess.TimeoutExpired: p.kill()
+    if out: stdout.close()
     pads = []
     try:
         for line in open(log):
@@ -137,7 +143,9 @@ SELRUN = ";".join([
     "34:select", "36:",                     # 0.2 s: the game's SELECT, no menu
     "46:select", "47:select+~r1", "48:select", "49:",   # SELECT, R1 tapped: save
 ])
-got, pads = session("select", SELRUN, 70, "\tmenu=select", "", SLOW)
+HOLDS, MOTOR = f"{TMP}/select.out", f"{TMP}/select.rumble"
+got, pads = session("select", SELRUN, 70, "\tmenu=select\tmenumark=FN", "",
+                    dict(SLOW, DIATOM_HOLD_LOG="1", DIATOM_RUMBLE_LOG=MOTOR, DIATOM_RUMBLE_LOG_US="1"), HOLDS)
 check("menu=select: SELECT held a second opens the menu once", paused(got) == 1,
       [l for l in got if l.startswith("PAUSED")])
 check("menu=select: SELECT+R1 inside the second still saves", got.count("HOTKEY\tkey=save") == 1,
@@ -150,6 +158,25 @@ check("menu=select: the core reads the short SELECT, and only after it was let g
       bool(held_sel) and all(i - lag >= 36 for i in held_sel), (lag, held_sel[:8]))
 check("menu=select: the core never reads the held one",
       not any(10 <= i - lag <= 26 for i in held_sel), (lag, held_sel[:8]))
+holds = [l.split("diatom: menu hold ", 1)[1].strip() for l in open(HOLDS) if "diatom: menu hold " in l]
+check("menu=select: the pill up and down once for each of the three holds",
+      [h.split()[0] for h in holds] == ["on", "off"] * 3, holds)
+motor = [list(map(int, l.split())) for l in open(MOTOR)] if os.path.exists(MOTOR) else []
+runs = sum(1 for i, m in enumerate(motor) if m[0] and (i == 0 or not motor[i - 1][0]))
+check("menu=select: the motor's tap once, as the one hold that reached the second became MENU",
+      runs == 1, motor[:8])
+check("menu=select: each up from SELECT's press, over the second, MENU written as menumark= says",
+      all(h.startswith("on ms=1000 at=") and h.endswith(" mark=FN") and int(h.split("at=")[1].split()[0]) < 200
+          for h in holds if h.startswith("on")), holds)
+got, pads = session("select-dots", ";".join(["10:select", "24:"]), 40, "\tmenu=select", "",
+                    dict(SLOW, DIATOM_HOLD_LOG="1"), f"{TMP}/dots.out")
+holds = [l.split("diatom: menu hold ", 1)[1].strip() for l in open(f"{TMP}/dots.out") if "diatom: menu hold " in l]
+check("menu=select, no menumark=: the pill's MENU is the three dots",
+      bool(holds) and holds[0].startswith("on ms=1000 at=") and holds[0].endswith(" mark="), holds)
+got, pads = session("r3-pill", ";".join(["10:select", "24:"]), 40, "\tmenu=r3", "",
+                    dict(SLOW, DIATOM_HOLD_LOG="1"), f"{TMP}/r3.out")
+check("menu=r3: SELECT held shows no pill",
+      not any("diatom: menu hold " in l for l in open(f"{TMP}/r3.out")), None)
 
 if fails:
     print(f"menubutton: {len(fails)} FAILED")

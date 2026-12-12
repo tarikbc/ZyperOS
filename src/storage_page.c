@@ -28,27 +28,28 @@
 #define SP_BAR_H     32
 #define SP_GAP       DS_FRAME               /* between the bar's parts, on the ground */
 #define SP_PART_MIN  4                      /* a part with anything in it is seen */
-#define SP_LEG_Y     240                    /* the legend's capitals */
+#define SP_LEG_Y     230                    /* the legend's capitals */
 #define SP_LEG_LINE  44
 #define SP_LEG_DOT   20
 #define SP_LEG_GAP   26                     /* between the legend's items */
 #define SP_LIST_X    48
 #define SP_LIST_W    (ZYPEROS_SCREEN_W - 96)   /* 928 on a 4:3 canvas */
-#define SP_LIST_Y    266
+#define SP_LIST_Y    254
 #define SP_ROWS      5
-#define SP_RULE_H    16                     /* a rule and its room */
+#define SP_RULE_H    8                      /* a rule and its room */
 #define SP_PAD       16                     /* a row's text from its fill's edge: on the 64 margin, the numbers' (28 until 1.0.6) */
 #define SP_ICON      64
 #define SP_NAME_X    112                    /* a row's name after its icon */
 #define SP_NAME_GAP  24                     /* a name's room ends this far before its size: three grid units, so a cut name never reads as the size's word */
-#define SP_CAP_Y     (ZYPEROS_SCREEN_H - DS_CAPTION_INSET - DS_LINE_META / 2)  /* 708: a caption's last line */
+#define SP_BOTTOM    28                     /* a caption's box from the screen's foot (40 as the other pages', 32 as a foot's keys) */
+#define SP_CAP_Y     (ZYPEROS_SCREEN_H - SP_BOTTOM - DS_LINE_META / 2)  /* 720: a caption's last line */
 #define SP_CAP_LINE  DS_LINE_META           /* 40 between its two lines */
-#define SP_FOOT_ROW  28                     /* the more mark's and the sort key's line under the list */
+#define SP_FOOT_ROW  22                     /* the more mark's and the sort key's line under the list */
 /* A page with a tab for each card (the second card's lab, 2026-12-10): the
  * L1 and R1 glyphs at the list's edges, the bar under the name on at y 108
  * where the lab draws it, and everything under the tab row 46 lower */
 #define SP_TAB_RULE_Y 108
-#define SP_TAB_OFF    46
+#define SP_TAB_OFF    40
 /* A tab with nothing to measure: its mark, its line and the line under it,
  * where the lab's blank stands */
 #define SP_BLANK_MARK_Y 348
@@ -111,7 +112,7 @@ static int list_room(const sp_page *p)
 	int root, upper, list, lines = caption_lines_most(p);
 
 	root = ds_flex_begin(&L, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H,
-	                     &(ds_box){ .dir = DS_COL, .gap = 16, .pad = { 0, 0, 0, DS_CAPTION_INSET } });
+	                     &(ds_box){ .dir = DS_COL, .gap = 0, .pad = { 0, 0, 0, SP_BOTTOM } });
 	upper = ds_flex_add(&L, root, &(ds_box){ .dir = DS_COL, .grow = 1, .shrink = 1 });
 	ds_flex_add(&L, upper, &(ds_box){ .h = list_y(p) });
 	list = ds_flex_add(&L, upper, &(ds_box){ .grow = 1, .shrink = 1 });
@@ -681,7 +682,7 @@ void sp_draw(SDL_Renderer *r, const sp_page *p, sp_motion *m, unsigned now)
 		 * mark's line at the right, clear of the line under it: X's glyph,
 		 * then the order it is now (DESIGN.md 11.32) */
 		if (p->sort_label) {
-			int cy = ly + (int)(wh + 0.5f) + 14, gs = 28, tw = ui_text_width(fs, p->sort_label);
+			int cy = ly + (int)(wh + 0.5f) + SP_FOOT_ROW / 2, gs = SP_FOOT_ROW, tw = ui_text_width(fs, p->sort_label);
 			int gw = ui_button_width("X", gs);
 
 			ui_text(r, fs, p->sort_label, SP_X1, ui_cap_y(fs, cy), 1, UI_TEXT_DIM);

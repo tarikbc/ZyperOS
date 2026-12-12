@@ -1211,6 +1211,17 @@ static void launch_on(app *a)
 		if (mb_stand_in(mk_menu_button()) != IN_NONE && strlen(keys) + 16 <= sizeof keys)
 			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%smenu=%s",
 			         keys[0] ? "\t" : "", mb_word(mk_menu_button()));
+		/* With SELECT held as MENU, MENU's key as this handheld writes it,
+		 * on the pill Diatom fills over the hold: none for the three dots,
+		 * which is what a Diatom told nothing draws */
+		if (mb_held(mk_menu_button())) {
+			char mark[8];
+
+			mb_menu_mark(plat_profile(), mk_menu_button(), mark, sizeof mark);
+			if (mark[0] && strlen(keys) + strlen(mark) + 12 <= sizeof keys)
+				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%smenumark=%s",
+				         keys[0] ? "\t" : "", mark);
+		}
 		/* The cheats that are on for this game, handed over as it loads
 		 * (src/cheats_screen.h): cheats= on RUN, none for most games */
 		cheats_game_begin(s, romfile, cheats_without, keys, sizeof keys);

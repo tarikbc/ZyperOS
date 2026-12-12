@@ -763,6 +763,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **tour-pulse** | 440 | - | the right glyph's two pulses after a press of the wrong button |
 | **hold-unlock** | 2000 | - | MP4's lock: SELECT and START held together this long unlock it |
 | **hold-power** | 1000 | - | POWER held this long turns the handheld off with Power Button on Hold, and starts the charging screen's handheld |
+| **arm-tap** | 40 | - | the motor's one short pulse as a hold on the settings pill is done (SELECT's becoming MENU, Hold to Unlock opening), at MENU > Sound > Rumble's level; none with no motor |
 | **hold-boost** | 1000 | - | a level key held this long on the top opens the boost past it; the charging cell fills over it, linearly, and drains back the same way when let go early |
 | **tap-gap** | 1000 | - | the most time between two presses on the top that count toward the three that open the boost; the charge drains after it |
 | **boost-open** | 240 | out | the bar opening to its boost cells while the charging cell settles to a cell's size |
@@ -1736,6 +1737,53 @@ button and label and then the end of the label, never the key's edge. Keys are
 ink, since the fill's lime is 1.3:1 on Beard's ground). A press pops the key
 in **press** and plays **accept**; a delete plays **back**.
 
+**The number pad.** *(2026-12-11: the Link Cable's Join opened the whole
+keyboard for a code of four digits, and a code is typed on a phone's keys,
+not on a QWERTY. My call: a number pad of its own, the keyboard's sibling,
+for every field that takes digits alone.)* A field of digits alone gets a
+phone's keys instead of the keyboard (`kb_prompt_digits`, called as
+`kb_prompt` is; its layout and moves in src/kbnav.c): **1 2 3**, **4 5 6**,
+**7 8 9**, and under them **delete**, **0** and **done**, the two keys of the
+action row a number has, each with its button's glyph beside its word as
+there (B delete, START done). It is the keyboard's panel to the unit: its
+title, rule, field and quiet line where they are over the letters, the
+three keys of a row across the keys' width (274 each, the keyboard's gaps
+between them) and the four rows in the room of the keyboard's five (76
+high), so it opens where the keyboard would and the title has the same
+room. The same keys (**raised**, **radius.key**, digits in **menu**
+**text-soft**), the same **accent** focus with **on-accent** ink, the same
+press pop and sounds: A types and plays **accept**, B deletes and plays
+**back** (held, it repeats, and so does A held on delete when the press
+began there), START is done, MENU cancels, and the quiet line says only
+**MENU Cancel**. A key with no room plays **edge**, as the keyboard's full
+field does.
+
+- **It opens on 1**, the first key of every code. Up, Down, Left and Right
+  go round at every edge, as a list does: Right from 3 is 1, Up from 2 is
+  0, Down from done is 3. A step plays **move**.
+- **The focus glides** from key to key in **quick** on the **out** curve,
+  from wherever it is when the next press comes, round an edge too, as a
+  menu's fill goes back up its list (8.2, 11.3): the lime moves, and each
+  key's ink is **on-accent** where the lime is over it. No new token. (The
+  keyboard's focus still steps from key to key, section 14.)
+- **A field of so many digits** (`places`; the Link Cable's code, four)
+  shows each place: a digit typed stands centered in its own, so none moves
+  once typed (4's tabular digits), and each place still empty is a short
+  bar in **text-dim** on the line the digits stand on. A place is the
+  widest digit's width and a grid step at each side, the places three steps
+  apart, centered in the field; the keyboard's caret stands in the gap
+  before the next place. A digit past the last place is not taken (**edge**),
+  and START or done with a place still empty is refused with **deny**, the
+  empty places saying why; with all filled it is taken. A field of any
+  number of digits is the keyboard's field, its text from the left.
+- **No layers and no cursor.** X, Y, L1 and R1 have nothing to do here
+  and play **deny**: a code of a few digits is typed again faster than a
+  cursor walks it. X is not the page's Quit while the pad is up, as it is
+  not while the keyboard is.
+- Fields that take digits alone, and so the pad: the Link Cable's code
+  (11.72). Every other field takes letters (a Wi-Fi password, a name, a
+  search, an account, an API key) and keeps the keyboard.
+
 ### 11.6 Volume and brightness bar
 A pill (src/osdbar.c) 452 x 64 at the top center, 22 below the top edge:
 **surface** at 93%, **edge**, **elevation.bar**. The mark - a speaker whose
@@ -1902,6 +1950,15 @@ Brightness has no mute. Host shots: `ZYPEROS_MUTE_SWITCH=on` with
 `--device brick` and `--osd volume N`; `--status muted` for the corner's
 mark (11.12). *(#482, 2026-11-26.)*
 
+**A hold fills the pill in the player's accent** *(2026-12-12, my pick after
+trying the holds on my Pixel 2)*: every hold below fills its segments in
+**accent-ink** over **track**, the accent as a mark, the one the player
+chose in Your look (3.5), lime until then, as the volume's segments are;
+never the brightness's **light**. SELECT's hold and the unlock's draw their
+mark in **text** while they are held, and in **accent-ink** once they are
+done (MENU's check, the open padlock); POWER's mark is the accent, as it
+always was.
+
 **POWER held** (MENU > Power Button on **Hold**, 11.47) is the same pill with
 the power mark - a ring open at the top and the line down into it, as every
 power button has it - and 20 segments in **accent-ink** over **track**, one
@@ -1911,6 +1968,57 @@ level step; let go early, it goes in **fade.out** at once and nothing else
 happens. On the shelf and every screen, over a Diatom game (the launcher
 tells Diatom, SETPOWERHOLD, and Diatom fills it on its own clock) and over a
 port (portkeys reads POWER there). A host shot: `--osd power LEVEL`.
+
+**SELECT held as MENU** (MENU Button on **Hold SELECT**, 11.61) is the same
+pill too *(2026-12-12, my pick: holding SELECT gave no sign until it was let
+go)*: from the moment SELECT goes down alone, 20 segments in **accent-ink**
+over **track**, one lit for each twentieth of the hold's second
+(src/menubutton.h's MB_HOLD_MS), and on the left, in place of the speaker,
+MENU as running text writes it on this handheld (11.9): the Pixel 2's key,
+its ring and the three dots down it, in the marks' line, in **text**; where the
+key is printed with a word, the word (MENU on the Brick, the Brick Pro and
+the Smart Pro, FN on the R36S and the R36S Plus, M on the G350, SELECT on
+the R36H, which has no MENU key), in **support** capitals from On-Screen
+Stats' table (src/hudglyphs.h), **inset** (24) in from the end and as much
+clear of the first segment, the pill as much wider as the word needs, both ways
+(src/menubutton.h's mb_menu_mark, `check-menubutton`). Full, SELECT is MENU
+as it always was: held, its chords are MENU's, and it opens MENU as it is
+let go unless one took it; the pill stays full as long as SELECT is held.
+As it becomes MENU the motor taps once, **arm-tap** (40 ms, the boost's
+buzz) at MENU > Sound > Rumble's level, nothing on a handheld with no motor,
+and a check in **accent-ink** comes at the pill's right end, the boost's gap
+past the last segment in a box an **inset** across, the pill growing both
+ways to hold it, in **quick** (out), the pill's own way in; it goes as the
+pill goes *(2026-12-12, my pick: say when MENU is armed)*.
+Let go early, a button pressed under SELECT first (its chord: a hotkey,
+SELECT and START to unlock), a chord of MENU's under the full hold (the
+screenshot, the lock, the backlight), or SELECT let go as MENU: it goes in
+**fade.out** at once, as POWER's does let go early; MENU opening is what
+follows. A game's SELECT (a button already held as it comes) shows none.
+The same pill on every screen of the launcher, over a Diatom game (Diatom
+judges the hold at the core's polls and fills it on its own clock, MENU's
+key from RUN `menumark=`) and over a port (portkeys, MENU's key from the
+second line of the file the launcher leaves beside its socket); Home's
+chord (tools/zyhome.c) judges the same hold but draws nothing, as it never
+has a screen, so whichever of the three owns it draws the pill. Not under
+the lock, where MENU opens nothing and the unlock has its own (below). A
+SELECT tap shows the pill for as long as it is down, as a POWER press does.
+Host shot: `--osd menu LEVEL`.
+
+**Hold to Unlock** (11.61's one lock, SELECT and START held) is the same
+pill *(2026-12-12, my pick: the lock's pop-up had a bar of its own)*: the
+lock screen's padlock on the left (a body 0.72 of the mark across under a
+shackle 0.46 across) in the marks' line, shut, both legs in the body, in
+**text**, and 20 segments in **accent-ink** lit over Hold to Unlock's time,
+while the pair is held. Let go early, it goes in **fade.out** at once. Done,
+the lock opens: the padlock opens in **quick** (out), its shackle lifting 4
+and its right leg coming up out of the body, and turns **accent-ink**, with
+the motor's **arm-tap** as MENU's hold has it *(2026-12-12, my pick: shut
+while it fills, open as it opens)*; the pill is full and holds and fades over the screen that comes
+back, as after a level step. The pop-up
+under it has no bar now. Host shots: `--menu-lock K` and `--locked` put it
+over the lock, K of the hold (`--osd unlock LEVEL` alone; at 20 it is done,
+open, as `--osd menu 20` has its check).
 
 ### 11.7 Notice (over a game)
 A slab of **surface** at 85%, **radius.panel**, at the bottom center; heading
@@ -2149,8 +2257,8 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Keep a Favorite | Y | in those details Favorite turns from Off to On, the row's own Y pressing with the glyph; the line says Y does it in the details | Y |
 | Settings | MENU | a menu panel opens over the shelf; "MENU+L1 takes a screenshot." under the line | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen |
 | Leave a Game | MENU, a comma and X (11.9's "one after the other"), MENU and X lit on the handheld | the stand-in game plays, MENU opens the in-game menu over it (its last row Quit, X's glyph at its right), X closes it as the game goes back into its card; "It picks up there next time." under the line | MENU, then X: MENU opens the menu on the stage (accept), puts the reward's check in small on the MENU glyph's top-left corner, and holds the menu for X, which lands the lesson and puts the same check on the X glyph's top-left corner, both glyphs checked through the reward; MENU or B closes it again (back), and so does 3 s with no X, the lesson starting over at MENU; X first is "That's X. Press MENU first." |
-| Lock the Screen | MENU, a plus and L2 (the lock's button as Hotkeys has it), both lit on the handheld | the shelf goes dark at the chord and the lock's panel shows in small (the padlock, its bar), then the shelf comes back; "On every screen, in a game too." under the line | the chord, which the tutorial takes in place of the lock: the stage goes dark with the lock's panel and stays so for the next lesson; the handheld is never locked. MENU alone is "Hold MENU, then press L2.", L2 alone "That's L2. Hold MENU too." |
-| Unlock the Screen | SELECT, a plus and START, both lit on the handheld | on the stage the lock left, SELECT and START held fill the panel's bar and the shelf comes back; the line is "Hold SELECT and START 2 s to unlock." (Hold to Unlock's seconds, "0.5" or "0,5" as the language writes) | SELECT and START held together for Hold to Unlock's time, the bar filling as they are held and emptying when one is let go; START skips nothing in this step, and "START: Skip" is not drawn |
+| Lock the Screen | MENU, a plus and L2 (the lock's button as Hotkeys has it), both lit on the handheld | the shelf goes dark at the chord and the lock's panel shows in small (the padlock and its lines), then the shelf comes back; "On every screen, in a game too." under the line | the chord, which the tutorial takes in place of the lock: the stage goes dark with the lock's panel and stays so for the next lesson; the handheld is never locked. MENU alone is "Hold MENU, then press L2.", L2 alone "That's L2. Hold MENU too." |
+| Unlock the Screen | SELECT, a plus and START, both lit on the handheld | on the stage the lock left, SELECT and START held fill a stand-in of the unlock's pill at the stage's top (11.6, at 0.8, as Volume's stand-in bar), its padlock opening as it is full, and the shelf comes back; the line is "Hold SELECT and START 2 s to unlock." (Hold to Unlock's seconds, "0.5" or "0,5" as the language writes) | SELECT and START held together for Hold to Unlock's time, the pill filling as they are held and gone when one is let go; START skips nothing in this step, and "START: Skip" is not drawn |
 | Music | SELECT, and L2/R2 lit on the handheld | MP4's Now Playing fades in; "L2/R2 play the previous or next song." under the line | SELECT, which opens nothing here |
 | Volume | the VOL rocker | a stand-in bar slides onto the stage and steps up | VOL+ or VOL-, which change the real volume and show the real bar |
 | Brightness | MENU+VOL: the MENU pill, a plus and the rocker (F1 and F2 on the Brick) | the stand-in bar's sun steps up | the chord, which changes the real brightness |
@@ -2746,11 +2854,17 @@ it has priority for direct volume or brightness feedback.
   2026-12-11, and seeding writes only what is absent).
   The time is short: "2h 15m", "45m" under an hour, "3h" on the hour
   *(2026-12-11)*, each language's own short form (`corner.left_*`).
-  Off the cable the time is `src/battery_eta.h`'s: the gauge reads whole
-  percent, so it is read from how long a percent takes to fall, as an
-  exponential average over 10 minutes weighted by each fall's length, with
-  the part of a percent already used since the last fall counted (it counts
-  down with the clock) and a fall that is late slowing the rate as it waits.
+  Off the cable the time is `src/battery_eta.h`'s: the battery's average use
+  since it was last charged *(2026-12-12, my pick: an R36S Plus at 85% said
+  23h after a start, from one idle current sample, where a 10-minute average
+  of the falls before it was lost at every start)*. The gauge reads whole
+  percent, so the average is the percents fallen from the first fall after
+  the cable came out to the latest over the time between, with the part of a
+  percent already used since the last fall counted (it counts down with the
+  clock) and a fall that is late lowering the average as it waits. A
+  power-off keeps it in the device's database (`battery_since_charge`) and
+  the next start goes on from it, the time off not counted, unless that start
+  is on the cable or reads more than was kept (a charge while off).
   It is the time to BATT_EMPTY_PCT, where the launcher saves and powers off,
   not to 0%, and it is shown to the minute under 10, to 5 minutes under 10
   hours and to the hour after, a number changing when it means something. It
@@ -2759,11 +2873,14 @@ it has priority for direct volume or brightness feedback.
   gauge's own *(2026-11-08, from a first try on the Pixel 2: the time left
   showed only after a while)*: `charge_now` over `current_avg`, less the
   charge under BATT_EMPTY_PCT, read through `plat_charge_read` every 2 s
-  from the first read. The falls' number is blended in by a weight that
-  rises in a line over 20 minutes from the first rate, so the shown time
-  does not jump and the better long-run number takes over; a gauge with no
-  current file (the Brick, a simulator) gives the falls alone. The cable, a
-  gauge that rises with no cable and more than a day clear the falls. On the
+  from the first read, the current averaged by time since the cable came out
+  (`batt_cur`: the RK817's `current_avg` is one sample every 8 s). The
+  average since the charge is blended in by a weight that rises in a line
+  over 20 minutes from its first rate (and goes on from where it was after a
+  power-off), so the shown time does not jump and the better long-run number
+  takes over; a gauge with no current file (the Brick, a simulator) gives
+  the average alone. The cable, a gauge that rises with no cable and more
+  than a day clear it. On the
   cable the gauge's straight line (the charge to the Charge Limit, or to
   full, over the current going in; 50 mA or more) is blended over 30 s into
   the charging screen's time to full (`src/charging.h`, CC then CV, after its
@@ -2956,18 +3073,18 @@ keyed by the file, not the tag, and keep their names.
   drawn live. It is the system's one lock (11.61), MP4's picture under it.
   SELECT alone still closes MP4, as it is
   let go rather than pressed, since it may be the first of the pair. With
-  music or a book playing, a click of POWER locks too, on any screen, over a
+  music, a book or a video playing, a click of POWER locks too, on any screen, over a
   game and over your PICO-8 (11.47).
   Every button is blocked, POWER too, but the volume keys; **SELECT** and
   **START** held together for **hold-unlock** unlock. While music plays POWER
   is not blocked (11.47): as it goes down the lock screen lights, under the
-  bar a second line in the unlock line's words and style, "Hold (POWER) to
+  unlock line a second line in its words and style, "Hold (POWER) to
   turn off" (**meta** **text-dim**, the POWER glyph of 11.9, broken over two
-  rows as the unlock line is where it does not fit; the panel grows by the
-  bar's 28 and the line), it stays lit while POWER is held and for the
+  rows as the unlock line is where it does not fit; the panel grows by 28
+  and the line), it stays lit while POWER is held and for the
   pill's life after, as for a volume key, and the hold done turns the
   handheld off through the lock, as Auto Off does. The line shows only while
-  music plays, when a hold is what turns off: it answers the player on
+  music or a video plays, when a hold is what turns off: it answers the player on
   Press whose click, out of habit, locked rather than turned off (principle
   2: a press nobody can act on says why, and how). Host shot:
   `mp4-locked-music`. The lock screen - Now Playing
@@ -2976,9 +3093,10 @@ keyed by the file, not the tag, and keep their names.
   + (START) to unlock" in **meta** **text-dim** with the glyphs of 11.9, on
   one line where it fits the panel less 48 each side and else on two, broken
   where they come out most even ("Segure (SELECT) + (START)" over "para
-  desbloquear"), and the bar that fills while the pair is held - shows for
-  **hold-lock-lit** as it locks, again for as long at every press of a
-  blocked button (2026-11-09), and while the pair is held. Music turns the
+  desbloquear") - shows for **hold-lock-lit** as it locks, again for as long
+  at every press of a blocked button (2026-11-09), and while the pair is
+  held, the settings pill filling over the hold at the top (11.6's Hold to
+  Unlock; until 2026-12-12 a bar under the line in the panel). Music turns the
   backlight off between. The volume keys step
   the volume and show the bar of 11.6 as anywhere; with music they light the
   lock screen with the bar over it for the bar's life (**hold-bar** after
@@ -4739,10 +4857,10 @@ asks it.
   none of warm, pink or red-orange, whose meanings are taken (3.3). A
   system's own color would have been its own, but the two largest on my
   card, the PlayStation's and the Nintendo DS's, are both grey.
-- **The legend** at cap y 240, **meta** **text-dim**, a 20-unit dot and the
+- **The legend** at cap y 230, **meta** **text-dim**, a 20-unit dot and the
   part's name, 26 between, centered; a longer language takes two lines, and
   the list a row less.
-- **The list** from y 266: rows as a menu's (1.5 **menu** lines, the focus an
+- **The list** from y 254: rows as a menu's (1.5 **menu** lines, the focus an
   **accent** fill that glides in **quick**, the window moving a whole row at
   a time, never round), five at a time with a rule's room. First at most three
   **recommendations**, a sparkle in **accent-ink** for their mark, the larger
@@ -4753,9 +4871,9 @@ asks it.
   Videos' tape, Audiobooks' book with headphones, BIOS' chip), ZyperOS with Zyper's
   face, and Other with the small folder. The more-rows triangles of 11.3.
 - **Under the list**, the focused row's facts in **meta** **text-dim**, at
-  most two balanced lines 40 apart, the last at cap y 708 (the caption
-  inset): "116 games · saves and states 1.3 GB · art 900 MB", "318 songs",
-  what a recommendation is. Their room is the page's tallest caption, and
+  most two balanced lines 40 apart, the last at cap y 720 (its box 28 from the screen's foot): "116 games · saves and states 1.3 GB · art 900 MB", "318 songs",
+  what a recommendation is. Their room is the page's tallest caption, with
+  the more mark's and the sort key's line (22) right over it, and
   the list keeps the whole rows that fit over it, laid out by rules (src/ds/flex.h):
   a page whose captions take two lines in a longer language shows a row
   fewer, the same while the cursor moves, and the sort key never meets them.
@@ -4909,7 +5027,7 @@ rule, asked once while the launcher runs.
   other fades into the room's end). The card's size as it is sold, "256 GB",
   in **meta** **text-dim** before R1, 12 clear of it, and the names 32 clear
   of the size. Everything under the row
-  (used and free, the bar, the legend, the list) is 46 lower than on the
+  (used and free, the bar, the legend, the list) is 40 lower than on the
   page without tabs, as the lab draws it; the caption stays on its line, so
   the list shows a row fewer.
 - **L1 and R1** turn between the cards on a card's page, with **move**'s
@@ -5770,6 +5888,16 @@ note lasts 2 s, so a loop that ends by any road out stops holding by itself.
 The battery running flat still ends everything, and the power button always
 does. The log says it once when it changes: "idle: Auto Off waits, Scraper is
 running", "idle: Auto Off is back, nothing long is running".
+**Somebody there.** A button down counts, one the screen ignores too, and
+so does a stick off its dead middle, on either stick, read as buttons or as
+they are, in a game as on the launcher's screens (`ie_sticks_pushed`; in a
+game Diatom's `diatom_port_input_sticks_pushed`, which takes the same dead
+middle from the handheld's table and the kernel's flat). A game of analog
+sticks is played with no button down. A stick that rests inside its dead
+middle is nobody, so Auto Off still fires. A stick that rests outside it
+(a worn one) holds Auto Off as a button held down does, and moves the game
+by itself as well; the calibration (11.74) measures reach, not the middle, so
+it does not change this.
 *(2026-11-12: while the scraper runs, Auto Off does not put the device
 to sleep. It had been the other way on purpose - "a library left
 scraping unattended on battery is exactly what Auto Off is for" - and was
@@ -7132,14 +7260,17 @@ ahead are asked for again when the grid is back. The row keeps eight.
 What this document describes and the code does not do yet. Each line goes
 when its change lands.
 
+- The keyboard's focus steps from key to key; the number pad's glides in
+  **quick**, as a menu's fill does (11.5, 2026-12-11).
+
 - A page's two-line heading is laid out three ways (`DS_HEAD_BALANCED`,
   `DS_HEAD_TWO`, `DS_HEAD_SUB`).
 - The keys on every screen stand on one foot since 1.0.6, `DS_FOOT_Y`
   (720: the last row's middle, 32 from the screen's foot to the glyph's),
   where a page had 704, Cover and Video and the MP4 player 724 and the
   shelves 720. Left apart: the charging screen's larger hints at 680, and
-  Storage, which has no keys and its caption's last line at 708 (the
-  caption inset, on the grid; 702 before).
+  Storage, which has no keys and its caption's last line at 720 (28 from
+  the foot, for the list's room; 708 until 1.1.2-rc.1, 702 before).
 - The tutorial draws its bars and more marks in its own layer, at `ds_bar`'s
   and `ds_more`'s sizes. Every other bar goes through `ds_bar` or
   `ds_bar_in` (File Transfer's load and Developer Mode's hold since 1.0.6,
@@ -7378,9 +7509,14 @@ one rule for every player, on Press or on Hold: a click of POWER locks the
 handheld (11.61's one lock, as MENU+L2 on that screen) and the music goes
 on; POWER held for **hold-power** fills the pill as on Hold and turns the
 handheld off. So a player on Press sees the hold too, and learns it where a
-click no longer turns off. Music is MP4 playing a song or a book: not paused,
-not a video (it keeps the screen lit, and is watched), not the menu's own
-music (11.44). With none playing, the row is as above. Whether music plays is
+click no longer turns off. Music is MP4 playing a song, a book or a **video**:
+not paused, not the menu's own music (11.44). A video was left out at first
+(it keeps the screen lit, and is watched); *my pick, 2026-12-11:* a click of
+POWER during a video locks as it does over a song, and the video does not
+pause. The lock (11.61) keeps a video in sight, so the picture stays lit and
+the sound and the position go on; the panel shows as it locks and while the
+pair is held, as over any video. A video paused is as a song paused: a click
+turns off on Press. With none playing, the row is as above. Whether music plays is
 read as POWER goes down, and that press keeps its meaning if the music ends
 or starts while it is held (src/powerhold.h). On every screen of the
 launcher and over a Diatom game, where the launcher reads the key: over a
@@ -8971,8 +9107,8 @@ program stops where it is as for the in-game menu, its sound with it, and
 portkeys starts the launcher for the lock alone (`--port-menu TAG GAME
 --lock`). The panel and how to open it as it locks, for **hold-lock-lit**,
 and again at each press, the screen dark between, the volume keys through,
-POWER blocked, and SELECT and START held for Hold to Unlock with the bar
-filling (11.61's one lock, the same code), over the frame the program
+POWER blocked, and SELECT and START held for Hold to Unlock with the pill
+filling (11.6; 11.61's one lock, the same code), over the frame the program
 stopped on, blurred as every still under the lock is (11.61): under
 **scrim.game**, the corner's clock and marks over it, as the
 in-game menu over it has it (`paused_backdrop`) and as the lock over a game
@@ -9118,7 +9254,8 @@ yet: their keys are portkeys'.
   (src/mp4lock.h): the screen dark, every button blocked but the volume keys
   (and POWER while music plays, its hold turning the handheld off, 11.14), a
   press showing the panel and how to open it for **hold-lock-lit**, SELECT
-  and START held to unlock with the bar filling. Only what is under the panel changes, picked
+  and START held to unlock with the settings pill filling at the top (11.6's
+  Hold to Unlock; the panel's own bar until 2026-12-12). Only what is under the panel changes, picked
   as it locks:
   - **Live**, where the screen goes on drawing itself: on any MP4 screen
     with something playing or paused, Now Playing or the video, drawn as it
@@ -9192,7 +9329,11 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
 - **Hold SELECT**: SELECT alone held a second is MENU, held from then, its
   chords MENU's, and opens MENU as it is let go unless one of them took it;
   a SELECT let go sooner is SELECT's press, given as it is let go, on the
-  launcher's screens and in a game alike. A button pressed under SELECT
+  launcher's screens and in a game alike. While it is held alone the
+  settings pill fills over the second with MENU's key on its left, full
+  once it is MENU, its check and the motor's tap as it is, gone at once
+  when SELECT is let go early or a chord takes it (11.6, SELECT held as MENU) *(2026-12-12: holding SELECT gave no sign
+  until it was let go)*. A button pressed under SELECT
   first makes it SELECT's chord and no MENU: the hotkeys (SELECT+R1 saves)
   and Hold to Unlock (SELECT and START together) work as ever, and SELECT
   held a second, then START held, is Home. A game button already held as
@@ -9207,11 +9348,14 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   button chosen.
 - The launcher, Diatom (RUN `menu=`), portkeys (the same setting) and Home
   (tools/zyhome.c, from a word the launcher leaves beside its socket) judge
-  it by one rule and one hold.
+  it by one rule and one hold; the first three draw its pill (11.6), Home
+  none.
 
 Host shots: `hotkeys-menu-keys`, `hotkeys-menu-capture`,
-`hotkeys-menu-capture-keys`, `menu-locked` (`--menu-lock K`) and
-`menu-shot-notice`; `make check-menukeys` presses them in desk mode, and
+`hotkeys-menu-capture-keys`, `menu-locked` (`--menu-lock K`, the unlock's
+pill over it), `menu-locked-press` (`--menu-lock 0`) and
+`menu-shot-notice`; `make check-menukeys` presses them in desk mode (the
+pills read from desk's `state`, `osd`: kind and level), and
 `make check-lockground` looks at what is under the lock on the home, on Now
 Playing and over a video.
 
@@ -10136,8 +10280,11 @@ Link Cable's question sets it from a game. Its value is Off, Waiting (this one h
 and the other has not joined), Linked, or Lost (the other one went). With no
 adapter in, the row is quiet and says Needs Wi-Fi (12's one name for no
 network). The Pixel 2 and the Brick (`plat_link_wifi`, the hotspot it is
-built on); the USB cable below the Pixel 2 alone (`plat_link_cable`: the
-Brick's kernel has no USB host, so its port is never read for a link).
+built on); the USB cable below where the port can give the power
+(`plat_link_cable`: the Pixel 2, the R36S, and the Brick and the Brick Pro,
+whose kernel has the USB host and whose AXP2202's Type-C logic says which end
+gives the power; not the Smart Pro, whose Type-C logic is off, so its port is
+never read for a link).
 
 **The page**, over the paused game:
 
@@ -10159,15 +10306,16 @@ Brick's kernel has no USB host, so its port is never read for a link).
 - **Joining**: "Looking for a handheld that hosts" with the dots and "On the
   other one: Link Cable, then Host.", scanned again every 3 s; once some are
   found, "Choose the handheld to join" over them as rows, the one under the
-  cursor the **accent** fill. A opens the keyboard (11.5), "Code shown on
-  Pixel 2 0C11", whose top row is the digits (no number pad of its own: the
-  keyboard every other entry uses); START with the code joins, "Joining
-  Pixel 2 0C11" while it does, and the keyboard's cancel goes back to the
-  list.
-  Spaces are dropped; anything that is not four digits says so under the
-  tiles, and a wrong code fails as a join that did not work ("Check the
-  code and try again"): the host's network turns it down, and nothing is
-  sent.
+  cursor the **accent** fill. A opens the number pad (11.5), "Code shown on
+  Pixel 2 0C11", its four places empty and the focus on 1; START with the
+  four digits joins, "Joining Pixel 2 0C11" while it does, START with fewer
+  is refused, and MENU goes back to the list. *(2026-12-11: it was the
+  whole keyboard, whose top row is the digits; a code is typed on a
+  phone's keys.)* What is typed is read as four digits all the same
+  (`link_code_typed`, spaces and dashes dropped, anything else said under
+  the tiles), and a wrong code fails as a join that did not work ("Check
+  the code and try again"): the host's network turns it down, and nothing
+  is sent.
 - **Linked**, the page closes on both and the game goes on at once, with a
   notice (11.7): **Link Cable** over "Linked with Pixel 2 0C11". The row
   opens "Linked with ..." and "While a menu is open on one, the other one

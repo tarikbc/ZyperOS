@@ -6,5 +6,6 @@ CHECKS += check-lstick
 #| Pixel 2 and the Brick or for the N64; a game's own value over its system's over the old MENU > System
 #| row's (`lstick.dpad`), On on a new card, an Off there kept by every game with no choice of its own, a
 #| key removed when it equals what it falls back to; Diatom's stick as the d-pad held and let go at the
-#| launcher's own places (`src/stickpad.h`); and your PICO-8's lines with the left stick as SDL's `leftx`
+#| launcher's own places (`src/stickpad.h`); an axis Diatom's ports read as a push (`diatom/port/stickaxis.h`,
+#| Auto Off's) the very axis the launcher calls pushed, on every value; and your PICO-8's lines with the left stick as SDL's `leftx`
 #| and `lefty` where the stick is ABS_X and ABS_Y

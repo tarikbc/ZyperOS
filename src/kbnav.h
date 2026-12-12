@@ -105,4 +105,51 @@ const char *kb_action_label(kb_action a, int layer);
  * NULL for space, which has none. */
 const char *kb_action_button(kb_action a);
 
+/* ---- the number pad (DESIGN.md 11.5) --------------------------------------
+ *
+ * A field that takes digits alone (the Link Cable's code) gets a phone's
+ * keys instead of the whole keyboard: 1 2 3, 4 5 6, 7 8 9, and under them
+ * delete, 0 and done, the two keys of the action row a number has. The same
+ * panel, keys and buttons as the keyboard's, drawn by src/keyboard.c, in the
+ * keyboard's own room: three keys a row across its width, so the title and
+ * the field above them keep the room they have over the letters, and four
+ * rows down the height of its five, so the panel is the keyboard's to the
+ * unit (what a whole row's division leaves, 2 units, under the last row).
+ * Every edge wraps, as a list goes round. */
+#define KP_COLS 3
+#define KP_ROWS 4
+#define KP_GRID_H (KB_ROWS * (KB_KEY_H + KB_KEY_GAP) + KB_KEY_H)
+#define KP_KEY_W ((KB_GRID_W - (KP_COLS - 1) * KB_KEY_GAP) / KP_COLS)
+#define KP_KEY_H ((KP_GRID_H - (KP_ROWS - 1) * KB_KEY_GAP) / KP_ROWS)
+/* Where the pad opens: on 1, the first digit of every code */
+#define KP_OPEN_ROW 0
+#define KP_OPEN_COL 0
+
+/* (row, col) brought onto the pad's four rows and three columns. */
+void kp_clamp(int *row, int *col);
+
+/* The key at (row, col), brought onto the pad: its digit, or '\0' for the
+ * two action keys, with `*act` (when not NULL) KB_ACT_DELETE or
+ * KB_ACT_DONE; KB_ACTIONS on a digit. */
+char kp_key(int row, int col, kb_action *act);
+
+/* One press of the d-pad: along a row and down a column, round at every
+ * edge. */
+void kp_move(int *row, int *col, kb_dir d);
+
+/* Where key (row, col) is, from the pad's top-left corner. */
+void kp_key_at(int row, int col, int *x, int *y);
+
+/* Whether one more digit goes into a field of `places` digits (0: any
+ * number) that holds `len`, in a buffer of `cap` bytes with its end. */
+bool kp_room(int len, int cap, int places);
+
+/* Whether done takes the field: every one of its places filled, or, with
+ * none, whatever it holds. */
+bool kp_done_ok(int len, int places);
+
+/* The digits of `seed` alone, into `out` of `n` bytes, at most `places` of
+ * them (0: as many as fit): what the pad opens on. Its length. */
+int kp_digits(const char *seed, char *out, int n, int places);
+
 #endif

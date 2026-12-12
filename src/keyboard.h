@@ -90,6 +90,18 @@ typedef struct {
 kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields,
                            int n, kb_panel panel, kb_idle idle, void *ctx);
 
+/* The number pad (DESIGN.md 11.5): the keyboard for a field of digits
+ * alone, called as kb_prompt is, its keys a phone's (src/kbnav.h). `places`
+ * is the field's length, its empty places shown and START taking it only
+ * once all are filled (the Link Cable's code: four); 0 takes any number of
+ * digits. `buf` is the seed and the result, its digits alone kept. The same
+ * panel, keys, buttons and sounds as kb_prompt's: A types the digit under
+ * the focus, B deletes, START is done, MENU cancels; X, Y, L1 and R1 have
+ * nothing to do here and say so with a sound. It opens on 1. */
+kb_result kb_prompt_digits(SDL_Renderer *r, in_state *in, const char *title,
+                           char *buf, int cap, int places, kb_panel panel,
+                           kb_idle idle, void *ctx);
+
 /* One frame, no loop, for the --keyboard shot harness. The panel is dense
  * enough that laying it out against a screenshot beats laying it out against
  * a device, and the same argument already justifies --menu and --slots.
@@ -108,5 +120,20 @@ void kb_preview_press(SDL_Renderer *r, const char *title, const char *text,
 /* Explicit panel-motion shot. No typed text or texture survives the call. */
 void kb_preview_panel(SDL_Renderer *r, const char *title, const char *text,
                       int layer, int row, int col, kb_pose pose);
+
+/* The number pad's frames, for --keypad: at rest, on `text`'s digits in a
+ * field of `places`, the focus on (row, col) (src/kbnav.h's KP_ rows and
+ * columns); that key pressed at time zero, at `elapsed_ms`; the focus
+ * gliding from (from_row, from_col) at time zero, at `elapsed_ms`; and the
+ * panel at a pose. */
+void kb_preview_digits(SDL_Renderer *r, const char *title, const char *text,
+                       int places, int row, int col);
+void kb_preview_digits_press(SDL_Renderer *r, const char *title, const char *text,
+                             int places, int row, int col, unsigned elapsed_ms);
+void kb_preview_digits_glide(SDL_Renderer *r, const char *title, const char *text,
+                             int places, int from_row, int from_col, int row, int col,
+                             unsigned elapsed_ms);
+void kb_preview_digits_panel(SDL_Renderer *r, const char *title, const char *text,
+                             int places, int row, int col, kb_pose pose);
 
 #endif

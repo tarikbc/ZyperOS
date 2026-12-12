@@ -8,4 +8,6 @@
 # read (the device tree's line, active low as the stock tree has it), but
 # for the launcher's volume window, headphones and Audio Output only.
 # zy_audio=SPK in r36s-boot.txt tries the class D speaker path instead.
+# A clone board boots with zyaudio=JACK on the kernel's line, which follows
+# its jack over this (board/r36s/boot-prelude.cmd says why).
 OUTPUT=HP

@@ -25,8 +25,9 @@
  *   - a launcher stopped in the middle of a measure: the next start ends
  *     it, nothing kept or not;
  *   - sppad gone (its socket there, nothing reading it): nothing given,
- *     nothing read, and no wait past sppad_sticks.c's own; what was asked
- *     then not done when sppad reads again;
+ *     nothing read, and no question asks to wait past SP_ASK_MS in all
+ *     (what it hands poll, below); what was asked then not done when sppad
+ *     reads again;
  *   - sppad's scale and the calibration's are one (SP_AXIS_MAX,
  *     STICKCAL_FULL; the eight ways; the 1000 a gain goes to).
  *
@@ -36,6 +37,7 @@
 #include "sppad.h"
 
 #include <dirent.h>
+#include <dlfcn.h>
 #include <poll.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -153,12 +155,53 @@ static const int CENTRE[SP_AXES] = { 1946, 2040, 2036, 1934 };
 static const int LOW[SP_AXES]    = { 1200, 1500, 1100, 1300 };   /* raw under the centre: reported + */
 static const int HIGH[SP_AXES]   = { 2500, 2900, 2700, 2600 };   /* raw over it: reported - */
 
-static unsigned long ms(void)
-{
-	struct timespec t;
+/* A question's time, the check's own. sppad_sticks.c times a question by
+ * CLOCK_MONOTONIC and gives up SP_ASK_MS after it began. On the check's own
+ * thread (asker, the questions'; the stand-in's thread is its own) that
+ * clock moves only by the waits that ran out (poll returning 0 after its
+ * timeout), so a machine that leaves the thread waiting for the CPU uses
+ * none of a question's time; a real clock there counted the load too.
+ *
+ * What a question waits for is what it hands poll: each of the asker's
+ * polls adds its timeout to `asked`, -1 once one waits for ever. Timed with
+ * the clock, three questions of 300 ms each took 1576 ms beside a build,
+ * past the 1500 ms the check gave them; what a question asks of poll is its
+ * own and no load changes it.
+ *
+ * And an answering sppad has answered before a question waits: the
+ * question's line is sent by then, and the stand-in serves it here, on the
+ * question's own thread (its thread serves too, whichever comes first).
+ * Left to its thread alone, an answer came once the machine ran it, and a
+ * starved check failed questions sppad was there to answer. */
+static int (*real_poll)(struct pollfd *, nfds_t, int);
+static int (*real_clock_gettime)(clockid_t, struct timespec *);
+static pthread_t asker;
+static long asked;
+static long long ask_ns;  /* the asker's CLOCK_MONOTONIC */
+static int served = -1;   /* the stand-in's socket, once it is up */
 
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return (unsigned long)t.tv_sec * 1000 + (unsigned long)t.tv_nsec / 1000000;
+int poll(struct pollfd *fds, nfds_t n, int timeout)
+{
+	int r;
+
+	if (!pthread_equal(pthread_self(), asker)) return real_poll(fds, n, timeout);
+	asked = timeout < 0 || asked < 0 ? -1 : asked + timeout;
+	if (served >= 0) {
+		pthread_mutex_lock(&lock);
+		if (answering) sp_serve(served, axes, allowed);
+		pthread_mutex_unlock(&lock);
+	}
+	r = real_poll(fds, n, timeout);
+	if (r == 0 && timeout > 0) ask_ns += timeout * 1000000LL;
+	return r;
+}
+
+int clock_gettime(clockid_t id, struct timespec *t)
+{
+	if (id != CLOCK_MONOTONIC || !pthread_equal(pthread_self(), asker)) return real_clock_gettime(id, t);
+	t->tv_sec = (time_t)(ask_ns / 1000000000LL);
+	t->tv_nsec = (long)(ask_ns % 1000000000LL);
+	return 0;
 }
 
 int main(void)
@@ -167,6 +210,14 @@ int main(void)
 	char dir[64], folder[96], dbpath[96], other[128], path[192];
 	int fd, i, k, g[STICKCAL_DIRS], before[STICKCAL_DIRS], reach[2][4];
 	db *d;
+
+	real_poll = (int (*)(struct pollfd *, nfds_t, int))dlsym(RTLD_NEXT, "poll");
+	real_clock_gettime = (int (*)(clockid_t, struct timespec *))dlsym(RTLD_NEXT, "clock_gettime");
+	if (!real_poll || !real_clock_gettime) {
+		fprintf(stderr, "FAIL no poll or clock_gettime of the system's\n");
+		return 1;
+	}
+	asker = pthread_self();
 
 	/* Every file of the check in a folder of its own, closed to others */
 	snprintf(dir, sizeof dir, "/tmp/stickcal-sppad-XXXXXX");
@@ -225,6 +276,7 @@ int main(void)
 		CHECK(lstat(sock, &st) == 0 && S_ISSOCK(st.st_mode) && (st.st_mode & 07777) == 0600,
 		      "the socket not 0600: %o", mode_of(sock));
 	}
+	served = fd;
 	pthread_create(&server, NULL, serve, &fd);
 	CHECK(stickcal_here(), "sppad there, and the sticks not said calibrated here");
 
@@ -309,17 +361,29 @@ int main(void)
 	for (k = 0; k < SP_AXES; k++)
 		CHECK(!ax[k].measure && !ax[k].gain[0] && !ax[k].gain[1], "axis %d left measuring or not learning", k);
 
-	/* sppad gone: its socket there, no answer; nothing taken, and the wait
-	 * no longer than sppad_sticks.c's own (300 ms each) */
+	/* sppad gone: its socket there, no answer; nothing taken, and no
+	 * question asks poll to wait past SP_ASK_MS in all */
 	stop_answering();
 	{
-		const unsigned long t0 = ms();
+		static const char *const Q[3] = { "read", "write", "measure" };
+		long waits[3];
+		bool took[3];
 
 		CHECK(stickcal_here(), "the socket there, and not here");
 		/* The measure last: done late, it would still be on below */
-		CHECK(!stickcal_read(g) && stickcal_write(before) == 0 && stickcal_measure() == 0,
-		      "sppad not answering, and something taken");
-		CHECK(ms() - t0 < 1500, "three questions with no answer took %lu ms", ms() - t0);
+		asked = 0;
+		took[0] = stickcal_read(g);
+		waits[0] = asked;
+		asked = 0;
+		took[1] = stickcal_write(before) != 0;
+		waits[1] = asked;
+		asked = 0;
+		took[2] = stickcal_measure() != 0;
+		waits[2] = asked;
+		CHECK(!took[0] && !took[1] && !took[2], "sppad not answering, and something taken");
+		for (i = 0; i < 3; i++)
+			CHECK(waits[i] >= 0 && waits[i] <= SP_ASK_MS, "%s with no answer asked to wait %ld ms (-1: for "
+			      "ever), past SP_ASK_MS (%d)", Q[i], waits[i], SP_ASK_MS);
 	}
 
 	/* sppad reading again: the three asked while it did not, their askers
@@ -332,6 +396,7 @@ int main(void)
 
 	serving = 0;
 	pthread_join(server, NULL);
+	served = -1;
 	close(fd);
 	unlink(sock);   /* as sppad does as it ends, in its own folder */
 	rmdir(folder);

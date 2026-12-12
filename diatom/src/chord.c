@@ -280,6 +280,7 @@ chord_out chord_turn(chord *c, uint32_t held, uint32_t was, uint64_t now_ms,
 		c->hidden |= t;
 	}
 	o.menu_held = c->state == CS_MENU;
+	o.menu_wait = c->state == CS_WAIT && c->menu_ms;
 	if (c->state == CS_WAIT) c->held++;
 	if (c->state == CS_WAIT || c->state == CS_CHORD || c->state == CS_MENU) o.hide |= SEL;
 	o.hide |= c->hidden;

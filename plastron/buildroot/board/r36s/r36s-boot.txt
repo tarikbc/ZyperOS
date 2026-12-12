@@ -59,7 +59,8 @@
 #
 # The sound output: HP (the default, the speaker and the headphones both
 # play) or SPK (the RK817's class D speaker output alone, the GKD Pixel 2's
-# speaker path; headphones may sound wrong on it).
+# speaker path; headphones may sound wrong on it), or JACK (the sound
+# follows the headphone jack, a clone board's default).
 #zy_audio=SPK
 #
 # The device tree: ZyperOS's (the boot card first among the SD cards), or

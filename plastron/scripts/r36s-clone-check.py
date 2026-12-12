@@ -15,7 +15,8 @@ from the script that makes the overlays, so a change to either shows.
   r36s-clone-check.py
       Every overlay: its .dtbo is dtc's build of its .dts; its lines are the
       board's below; the card, the boot script and the installer know every
-      board, and only those.
+      board, and only those; and each board's sound, from the files: the
+      speaker with nothing in the jack, the headphones with a plug.
   r36s-clone-check.py --base CLONE.dtb [--fdtoverlay PATH] [--dtc PATH]
       And each overlay laid on the built clone tree with fdtoverlay (libfdt's
       fdt_overlay_apply, as U-Boot's fdt apply): the tree that comes out
@@ -91,6 +92,14 @@ BOARDS = {
 
 # What the clone tree holds for every board (rk3326-gameconsole-r36s-clone-zyperos.dts)
 SHARED = dict(dc=P('gpio3 PA5'), host=P('gpio3 PA4'), led=P('gpio0 PC1'), jack=P('gpio2 PC6'))
+
+# The headphone jack's line, gpio2 PC6 with its pull-up, as a clone reads it:
+# low with nothing in the jack, high with a plug. A G80CA-MB Panel 8 read it
+# low at two starts that played nothing at all ("gpio-22 ... in lo", the
+# pin's pull up), held at HP, where its headphones play, so none were in; in
+# a later test the line moved with each plug, and its speaker stayed silent
+# with headphones in or out (a tester's logs, 2026-12-11)
+JACK_LINE = dict(empty=0, plug=1)
 
 failed = []
 
@@ -375,7 +384,7 @@ def check_applied(oid, b, base, tool):
     else:
         check(simple.on() and not amped.on() and not amp.on(), 'the sound card without an amplifier')
     card = amped if b['amp'] else simple
-    check(gp(card, 'simple-audio-card,hp-det-gpios') == SHARED['jack'] + (1,), 'the jack on gpio2 PC6, active low')
+    check(gp(card, 'simple-audio-card,hp-det-gpios') == SHARED['jack'] + (0,), 'the jack on gpio2 PC6, active high')
     bat = label('battery')
     check(bat.u32s('charge-full-design-microamp-hours') == [b['mah'] * 1000], 'a %d mAh battery' % b['mah'])
     # The parts every clone shares
@@ -436,6 +445,126 @@ def check_wiring():
           'the kernel has simple-audio-amplifier, the clones\' speaker amplifier')
 
 
+# ---- the sound: what plays with nothing in the jack, and with headphones ----
+#
+# The codec's "Playback Mux" (upstream rk817_codec.c) powers one of its two
+# outputs: HP, the headphone output, or SPK, the RK817's own class D (SPKO).
+# A speaker on the class D (the EE clone's card without an amplifier, its
+# "Internal Speakers" on SPKO) is silent at HP; a speaker on an amplifier fed
+# from the headphone output (the card with one) is silent at SPK. jackswitch
+# sets the mux (package/jackswitch): one output for good (zyaudio=HP or SPK
+# on the kernel's line, else OUTPUT= in the image's etc/default/jackswitch),
+# or it follows the jack (zyaudio=JACK): HP while the kernel's switch says
+# headphones, else the speaker's output, HP where the card has an "Internal
+# Speakers Switch" (its pin-switches), SPK otherwise. Each board's boot is
+# read from the files: the kernel's line boot-prelude.cmd and boot-slots.cmd
+# give a clone, the image's etc/default/jackswitch, the clone tree's jack,
+# the card its overlay turns on.
+
+def code_of(text, script=False):
+    """A dts without its /* */ and // comments, or a script without its #
+    ones"""
+    if script:
+        return re.sub(r'^\s*#.*\n', '', text, flags=re.M)
+    text = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
+    return re.sub(r'//.*$', '', text, flags=re.M)
+
+
+def block(text, head):
+    """The body of the first node or block that starts with `head` (which
+    ends with its opening brace), to its closing brace"""
+    i = text.find(head)
+    if i < 0:
+        return None
+    i += len(head)
+    depth, j = 1, i
+    while depth:
+        depth += {'{': 1, '}': -1}.get(text[j], 0)
+        j += 1
+    return text[i:j - 1]
+
+
+def strings(body, prop):
+    m = re.search(re.escape(prop) + r'\s*=\s*(.*?);', body or '', re.S)
+    return re.findall(r'"([^"]*)"', m.group(1)) if m else []
+
+
+def jack_active_low(card, clone, ee):
+    """The card's jack in the built clone tree: the clone tree's line over
+    the EE clone's, True if active low"""
+    for body in (block(clone, '&{/%s} {' % card), block(ee, '\t%s {' % card)):
+        m = re.search(r'simple-audio-card,hp-det-gpios\s*=\s*<&gpio2 RK_PC6 GPIO_ACTIVE_(LOW|HIGH)>', body or '')
+        if m:
+            return m.group(1) == 'LOW'
+    return None
+
+
+def speaker_on(card, ee):
+    """Where the card's speaker plays from, by its routing: SPK (the class
+    D's SPKO) or HP (an amplifier whose inputs are HPOL and HPOR)"""
+    route = strings(block(ee, '\t%s {' % card), 'simple-audio-card,routing')
+    feeds = {}
+    for sink, source in zip(route[0::2], route[1::2]):
+        feeds.setdefault(sink, set()).add(source)
+    spk = feeds.get('Internal Speakers', set())
+    if spk == {'SPKO'}:
+        return 'SPK'
+    amp_in = set().union(*(feeds.get(s.replace('OUT', 'IN'), set()) for s in spk)) if spk else set()
+    return 'HP' if spk and all(s.startswith('Speaker Amp OUT') for s in spk) and amp_in == {'HPOL', 'HPOR'} else None
+
+
+def jackswitch_mux(mode, switch, headphones):
+    """jackswitch's "Playback Mux": its one output for good, or the jack's"""
+    if mode in ('HP', 'SPK'):
+        return mode
+    return 'HP' if headphones else ('HP' if switch else 'SPK')
+
+
+def check_sound():
+    print('the sound on each board, with nothing in the jack and with headphones')
+    B = 'plastron/buildroot/board/r36s/'
+    clone, ee = code_of(read(B + 'dts/rk3326-gameconsole-r36s-clone-zyperos.dts')), \
+        code_of(read(B + 'dts/rk3326-gameconsole-eeclone.dts'))
+    pre, slots = code_of(read(B + 'boot-prelude.cmd'), True), code_of(read(B + 'boot-slots.cmd'), True)
+    js = read('plastron/buildroot/package/jackswitch/src/jackswitch.c')
+    # jackswitch as the model above has it
+    check('"JACK"' in js and re.search(r'if \(fixed && !strcmp\(fixed, "JACK"\)\)\s*fixed = NULL;', js)
+          and 'snd_ctl_elem_id_set_name(id, "Internal Speakers Switch");' in js
+          and '? "SPK" : "HP";' in js and 'headphones ? "HP" : speaker' in js,
+          'jackswitch: zyaudio=JACK follows the jack, the speaker on HP with an "Internal Speakers Switch", else SPK')
+    # The kernel's line on a clone's boot: zy_audio as boot-prelude.cmd
+    # leaves it with no zy_audio= in r36s-boot.txt, which boot-slots.cmd
+    # passes as zyaudio=
+    body = re.search(r'^if test -n "\$\{zy_clone\}"; then\n(.*?)^fi$', pre, re.S | re.M)
+    body = body.group(1) if body else ''
+    m = re.search(r'if test -z "\$\{zy_audio\}"; then\s*setenv zy_audio (\S+)\s*fi', body)
+    passed = 'zyaudio=${zy_audio}' in slots
+    mode = m.group(1) if m and passed else None
+    check(pre.count('setenv zy_audio') == (1 if m else 0),
+          'boot-prelude.cmd sets zy_audio only for a clone, the genuine R36S keeps its file\'s output')
+    out = re.search(r'^OUTPUT=(\S+)$', read(B + 'rootfs-overlay/etc/default/jackswitch'), re.M)
+    mode = mode or (out.group(1) if out else None)
+    print('  a clone boots with %s' % ('zyaudio=%s' % m.group(1) if m and passed else
+                                      'no zyaudio=, so jackswitch reads OUTPUT=%s' % (out and out.group(1))))
+    for oid, b in sorted(BOARDS.items()):
+        card = 'rk817-sound-amplified' if b['amp'] else 'rk817-sound-simple'
+        need = speaker_on(card, ee)
+        low = jack_active_low(card, clone, ee)
+        switch = 'Internal Speakers' in strings(block(ee, '\t%s {' % card), 'simple-audio-card,pin-switches')
+        if not check(need is not None and low is not None,
+                     'clone-%s: %s, its speaker on %s, its jack active %s' % (
+                         oid, card, need, 'low' if low else 'high')):
+            continue
+        said = lambda level: (level == 0) if low else (level == 1)
+        empty = jackswitch_mux(mode, switch, said(JACK_LINE['empty']))
+        check(empty == need, 'clone-%s, nothing in the jack: the switch says %s, Playback Mux %s, %s' % (
+            oid, 'headphones' if said(JACK_LINE['empty']) else 'none', empty,
+            'the speaker plays' if empty == need else 'the speaker on %s stays silent' % need))
+        plug = jackswitch_mux(mode, switch, said(JACK_LINE['plug']))
+        check(plug == 'HP', 'clone-%s, headphones in: Playback Mux %s, %s' % (
+            oid, plug, 'the headphones play' if plug == 'HP' else 'the headphones stay silent'))
+
+
 def check_stock(stock):
     print('the overlays made again from the stock trees in %s' % stock)
     with tempfile.TemporaryDirectory() as t:
@@ -477,6 +606,7 @@ def main():
             check_applied(oid, b, a.base, a.fdtoverlay)
     else:
         check_wiring()
+        check_sound()
     if a.stock:
         check_stock(a.stock)
     if failed:
