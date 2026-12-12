@@ -243,13 +243,12 @@ static void pill(int theme, float scale)
  * MENU Button and Hold to Unlock fill the same pill, twenty segments in
  * accent-ink (the player's accent as a mark, as the volume's) over track,
  * the levels' boost no part of them. Their marks where the speaker is:
- * POWER's in the accent, as it always was; SELECT's and the unlock's in the
- * text while held: MENU's key as running text draws it (its ring and the
- * three dots down its middle; or its word, the pill as much wider as the
- * word needs and the steps after it), and the lock screen's padlock shut.
- * Done, accent-ink: MENU's check past the last segment, the pill grown both
- * ways to hold it, and the padlock open, its shackle up with its right leg
- * out of the body. */
+ * all in accent-ink: POWER's; SELECT's, MENU's key as running text draws it
+ * (its ring and the three dots down its middle; or its word, the pill as
+ * much wider as the word needs and the steps after it); and the unlock's,
+ * the lock screen's padlock shut. Done: MENU's check past the last segment,
+ * the pill grown both ways to hold it, and the padlock open, its shackle up
+ * with its right leg out of the body. */
 static void holds(int theme, float scale)
 {
 	static uint32_t px[OSDBAR_W * OSDBAR_H], other[OSDBAR_W * OSDBAR_H];
@@ -270,22 +269,13 @@ static void holds(int theme, float scale)
 		ck(is_rgb(at(px, w, scale, SEG_X0 + i * (sw + 4) + sw / 2, MID_Y), i < 9 ? th->accent_ink : th->track),
 		   what);
 	}
-	snprintf(what, sizeof what, "%s: the middle dot, the ring round it, the surface between", name);
-	ck(is_rgb(at(px, w, scale, cx, MID_Y), th->text) &&
-	   is_rgb(at(px, w, scale, cx - 17, MID_Y), th->text) &&
-	   is_rgb(at(px, w, scale, cx + 17, MID_Y), th->text) &&
+	snprintf(what, sizeof what, "%s: the middle dot, the ring round it, in accent-ink, the surface between", name);
+	ck(is_rgb(at(px, w, scale, cx, MID_Y), th->accent_ink) &&
+	   is_rgb(at(px, w, scale, cx - 17, MID_Y), th->accent_ink) &&
+	   is_rgb(at(px, w, scale, cx + 17, MID_Y), th->accent_ink) &&
 	   near_rgb(at(px, w, scale, cx - 10, MID_Y), th->surface) &&
-	   is_rgb(at(px, w, scale, cx, MID_Y - 8.93f), th->text) &&
-	   is_rgb(at(px, w, scale, cx, MID_Y + 8.93f), th->text), what);
-	{
-		int lime = 0, k;
-
-		for (k = 0; k < w * h; k++)
-			lime += (k % w) < (int)((PILL_L + 80) * scale) && is_rgb(px[k], th->accent_ink) &&
-			        memcmp(&th->accent_ink, &th->text, sizeof th->text);
-		snprintf(what, sizeof what, "%s: no accent in its mark while it fills", name);
-		ck(!lime, what);
-	}
+	   is_rgb(at(px, w, scale, cx, MID_Y - 8.93f), th->accent_ink) &&
+	   is_rgb(at(px, w, scale, cx, MID_Y + 8.93f), th->accent_ink), what);
 	/* Full and done: the check in accent-ink past the last segment, the
 	 * pill grown both ways by the boost's gap and an inset; half done,
 	 * half of it */
@@ -338,8 +328,8 @@ static void holds(int theme, float scale)
 			ck(is_rgb(at(px, w, scale, x0 + room + i * (sw + 4) + sw / 2, MID_Y), th->accent_ink), what);
 		}
 		for (k = (int)((x0 + 24) * scale); k < (int)((x0 + room - 20) * scale); k++)
-			ink += is_rgb(px[(int)(MID_Y * scale) * w + k], th->text);
-		snprintf(what, sizeof what, "%s: the word drawn in the text", name);
+			ink += is_rgb(px[(int)(MID_Y * scale) * w + k], th->accent_ink);
+		snprintf(what, sizeof what, "%s: the word drawn in accent-ink", name);
 		ck(ink >= 4, what);
 	}
 	/* Every word a handheld's MENU is printed with fits the buffer, its
@@ -367,7 +357,7 @@ static void holds(int theme, float scale)
 	osdbar_look_menu(&l, 3, OSDBAR_HOLD_STEPS, "SELECTED!");
 	ck(!strcmp(l.word, "SELECTE"), "a word is cut to the room the look keeps");
 
-	/* Hold to Unlock: the padlock shut while it fills, in the text, both
+	/* Hold to Unlock: the padlock shut while it fills, in accent-ink, both
 	 * legs in the body; its segments the accent */
 	osdbar_look_plain(&l, OSDBAR_UNLOCK, 12, OSDBAR_HOLD_STEPS);
 	osdbar_render_look(px, w, h, w, scale, theme, &l, 1.0f, false);
@@ -378,11 +368,11 @@ static void holds(int theme, float scale)
 		ck(is_rgb(at(px, w, scale, SEG_X0 + i * (sw + 4) + sw / 2, MID_Y), i < 12 ? th->accent_ink : th->track),
 		   what);
 	}
-	snprintf(what, sizeof what, "%s: shut, in the text: the body and both legs down into it", name);
-	ck(is_rgb(at(px, w, scale, cx, MID_Y + 10), th->text) &&
-	   is_rgb(at(px, w, scale, cx - 7.2f, MID_Y - 4), th->text) &&
-	   is_rgb(at(px, w, scale, cx + 7.2f, MID_Y - 4), th->text) &&
-	   is_rgb(at(px, w, scale, cx, MID_Y - 14.2f), th->text) &&
+	snprintf(what, sizeof what, "%s: shut, in accent-ink: the body and both legs down into it", name);
+	ck(is_rgb(at(px, w, scale, cx, MID_Y + 10), th->accent_ink) &&
+	   is_rgb(at(px, w, scale, cx - 7.2f, MID_Y - 4), th->accent_ink) &&
+	   is_rgb(at(px, w, scale, cx + 7.2f, MID_Y - 4), th->accent_ink) &&
+	   is_rgb(at(px, w, scale, cx, MID_Y - 14.2f), th->accent_ink) &&
 	   near_rgb(at(px, w, scale, cx, MID_Y - 5), th->surface), what);
 	/* Done: open, in accent-ink, the shackle up 4, its right leg out */
 	l.done = 1;

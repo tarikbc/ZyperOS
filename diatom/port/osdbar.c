@@ -605,7 +605,7 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 	    painted.scale != scale || painted.gen != colors_gen || memcmp(&painted.look, &L, sizeof L)) {
 		canvas cv = { f, w, h, scale };
 		const ds_theme *th = colors_on[theme] ? &colors[theme] : &DS_THEME[theme];
-		float col[3], track[3], surface[3], edge[3], ink[3], warn[3], dim[3], btrack[3], soft[3], accent[3], held[3];
+		float col[3], track[3], surface[3], edge[3], ink[3], warn[3], dim[3], btrack[3], soft[3], accent[3];
 		const float pix = 1.0f / scale;            /* a pixel, in units */
 		const float cy = PILL_Y0 + PILL_H / 2;
 		const float sw = (SEG_X1 - SEG_X0 - SEG_GAP * (L.max - 1)) / L.max;
@@ -621,13 +621,11 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 
 		/* The segments: the light for brightness, the player's accent as
 		 * a mark (accent-ink) for the rest, the volume and every hold. The
-		 * mark: the segments' color, but SELECT's and the unlock's, in the
-		 * text while held and the accent once done (their check, the
-		 * padlock open) */
+		 * mark: the segments' color too, SELECT's MENU and the unlock's
+		 * padlock in the accent from the start, shut and open */
 		rgb3(col, L.kind == OSDBAR_BRIGHT ? th->light : th->accent_ink);
 		rgb3(accent, th->accent_ink);
-		rgb3(held, L.kind == OSDBAR_MENU || L.kind == OSDBAR_UNLOCK ? th->text : (L.kind == OSDBAR_BRIGHT ? th->light : th->accent_ink));
-		rgb3(track, th->track);
+				rgb3(track, th->track);
 		rgb3(surface, th->surface);
 		rgb3(edge, th->edge);
 		rgb3(ink, th->ink);
@@ -654,15 +652,11 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 			else if (L.kind == OSDBAR_POWER)
 				power_mark(&cv, x0 + 40, cy, col, pix);
 			else if (L.kind == OSDBAR_MENU && L.word[0])
-				menu_word(&cv, x0 + WORD_IN, cy, L.word, held);
+				menu_word(&cv, x0 + WORD_IN, cy, L.word, accent);
 			else if (L.kind == OSDBAR_MENU)
-				menu_dots(&cv, x0 + 40, cy, held, pix);
-			else if (L.kind == OSDBAR_UNLOCK) {
-				float open[3];
-
-				mixc(open, held, accent, L.done);
-				unlock_mark(&cv, x0 + 40, cy, L.done, open, pix);
-			}
+				menu_dots(&cv, x0 + 40, cy, accent, pix);
+			else if (L.kind == OSDBAR_UNLOCK)
+				unlock_mark(&cv, x0 + 40, cy, L.done, accent, pix);
 			else
 				speaker(&cv, x0 + MARK_CX, cy, clampf(L.mark, 0, 1), L.cut, bf,
 				        L.muted ? soft : col, warn, pix);
