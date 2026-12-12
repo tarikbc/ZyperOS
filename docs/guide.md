@@ -2501,11 +2501,14 @@ its charge written inside it (Percentage, the default), with the time left
 beside it (Time Left, "2h 15m"), or with both (Both). The charge is cut out
 of the battery's fill, so it reads over the full part and the empty part
 alike; on the cable a bolt stands beside the battery, and at 10% and under
-the whole battery turns red. Time Left reads how long each percent has taken
-to fall, averaged over about ten minutes, and counts to where ZyperOS saves
-and powers off (2%), not to 0%. The first time comes a few minutes after a
-start or after the cable comes out (two falls), and from the gauge at once
-where it can say its current; it never shows more than a day. On the cable it
+the whole battery turns red. Time Left is your own use since the last
+charge: how fast the battery has gone down, on average, since the cable came
+out, games, menus and music alike, so it changes little when a game starts or
+ends. It counts to where ZyperOS saves and powers off (2%), not to 0%. Right
+after a charge it starts from the gauge's own number, where the gauge can say
+its current, and moves to that average over the first minutes; turning the
+handheld off and on keeps the average, unless it was charged in between. It
+never shows more than a day. On the cable it
 shows the time to full, or to the Charge Limit, from the gauge's current as
 the charging screen does, then On hold at the limit and Charged when full.
 Until there is a time, and where the charger's gauge cannot say, nothing is
