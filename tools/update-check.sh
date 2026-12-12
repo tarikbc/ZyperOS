@@ -188,6 +188,76 @@ cmp -s "$CARD/ZyperOS/zyperos.elf" "$T/r1/ZyperOS/zyperos.elf" && ok "  ...and t
 run check --source "file://$T/rel2/"
 expect "check after: ready" "$?:$(state)" "0:ready"
 
+# --- Cancel: SIGUSR1 while it downloads (src/update_screen.c's Y) --------------
+# A server that sends half of the pack and then says nothing, so the download
+# is under way when Cancel comes. What came is removed, nothing is staged, and
+# the status says what it said before: the release is there to download.
+cat > "$T/stall-serve.py" <<'PY'
+import http.server, os, sys, time
+root, portfile = sys.argv[1:3]
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = os.path.join(root, os.path.basename(self.path))
+        if not os.path.isfile(path):
+            self.send_error(404); return
+        data = open(path, 'rb').read()
+        rng = self.headers.get('Range', '')
+        a, b = 0, len(data) - 1
+        if rng.startswith('bytes='):
+            x, y = rng[6:].split('-')
+            a, b = int(x), int(y) if y else len(data) - 1
+            self.send_response(206)
+            self.send_header('Content-Range', 'bytes %d-%d/%d' % (a, b, len(data)))
+        else:
+            self.send_response(200)
+        data = data[a:b + 1]
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        if path.endswith('.zpk'):
+            self.wfile.write(data[:len(data) // 2])
+            self.wfile.flush()
+            time.sleep(60)
+            return
+        self.wfile.write(data)
+    def log_message(self, *a): pass
+s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+open(portfile + '.tmp', 'w').write(str(s.server_address[1]))
+os.rename(portfile + '.tmp', portfile)
+s.serve_forever()
+PY
+newcard
+rm -f "$T/port"
+python3 "$T/stall-serve.py" "$T/rel2" "$T/port" &
+srv=$!
+i=0
+while [ ! -s "$T/port" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+SRC="http://127.0.0.1:$(cat "$T/port" 2>/dev/null)/"
+run check --source "$SRC"
+expect "cancel: the look finds 0.2.0" "$?:$(state)" "0:available"
+dl_before=$(field download)
+"$BIN" download --source "$SRC" --card "$CARD" --device pixel2 > "$T/out" 2>&1 &
+dl=$!
+i=0
+while [ "$(state)" != downloading ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+j=0
+while [ -z "$(find "$CARD/ZyperOS.next" -name '*.zpart' -size +0 2> /dev/null | head -1)" ] && [ $j -lt 100 ]; do sleep 0.1; j=$((j + 1)); done
+expect "cancel: it is downloading, with part of a file on the card" "$(state):$([ -d "$CARD/ZyperOS.next" ] && echo staged)" "downloading:staged"
+expect "  ...and the status names the program" "$(field pid)" "$dl"
+kill -USR1 "$dl"
+wait "$dl"
+expect "  ...Cancel ends it" "$?:$(state)" "0:available"
+[ -d "$CARD/ZyperOS.next" ] && bad "  ...ZyperOS.next is left" || ok "  ...nothing is staged"
+expect "  ...the release is there to download as before" "$(field version):$(field download)" "0.2.0:$dl_before"
+[ -z "$(field done)" ] && ok "  ...with no progress said" || bad "  ...progress still said"
+kill $srv 2> /dev/null
+wait $srv 2> /dev/null
+run download --source "file://$T/rel2/"
+expect "  ...and a download after it is a whole one" "$?:$(state)" "0:ready"
+same_tree "$CARD/ZyperOS.next" "$T/r2/ZyperOS" && ok "  ...release 2, whole" || bad "  ...staged folder differs from release 2"
+# Too late: staged. Cancel (SIGUSR1) leaves it as it is.
+run check --source "file://$T/rel2/"
+expect "cancel: a staged update is not offered it" "$?:$(state)" "0:ready"
+
 # --- over the USB cable: the files the page brought (docs/updates.md) ----------
 # The launcher keeps them in the state folder's cable/ under their release
 # names, and runs the program on them as on any release (src/xfer_screen.c, xfer_update)

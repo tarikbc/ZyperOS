@@ -10,6 +10,9 @@
  *                              ZyperOS.prev/
  *   zyperos-update status      print the status file
  *
+ * SIGUSR1 to a running copy is Cancel: it stops, removes what it staged and
+ * says the release is there to download again (do_cancel).
+ *
  * Options: --card DIR (/mnt/SDCARD), --device NAME (pixel2), --source URL,
  * --cacert FILE, --keys DIR (/etc/zyperos/update-keys), --system FILE
  * (/etc/zyperos/system), --min-battery PCT (25), --channel stable|test
@@ -73,9 +76,13 @@ static up_status S;
 static bool G_SYS;
 static char g_live_folder[PATH_MAX], g_next_folder[PATH_MAX], g_sysnext[PATH_MAX];
 static volatile sig_atomic_t g_stop;
+/* SIGUSR1: the player's Cancel (do_cancel). It stops the work as SIGTERM
+ * does, then takes the staging away and says what was on offer before. */
+static volatile sig_atomic_t g_cancel;
 static FILE *g_log;
 
 static void on_signal(int sig) { (void)sig; g_stop = 1; }
+static void on_cancel(int sig) { (void)sig; g_cancel = 1; g_stop = 1; }
 
 static void logf_(const char *fmt, ...)
 {
@@ -1367,11 +1374,22 @@ static int refuse_test_build(const char *version)
  * Returns 0 when there is something to install (or it is staged), 1 when
  * up to date, 2 otherwise. On 0 the checked list is kept as latest.txt, for
  * download. */
+/* What a look says when there is a release to download: what it takes from
+ * the network, by what is staged already */
+static void say_available(const up_manifest *m)
+{
+	int nfiles;
+
+	S.download = download_size(m, &nfiles);
+	if (G_SYS) S.download += closed_missing(m, &nfiles);
+	if (!S.download) S.download = 1;   /* nothing to fetch still has a step */
+	say("available", "%s: %d files, %llu bytes to download", m->version, nfiles, (unsigned long long)S.download);
+}
+
 static int do_check(up_manifest *m, bool keep)
 {
 	char url[1200], err[300], p[PATH_MAX];
 	struct membuf b;
-	int nfiles = 0;
 
 	installed_version(S.installed, sizeof S.installed);
 	if (!read_system()) {
@@ -1437,10 +1455,7 @@ static int do_check(up_manifest *m, bool keep)
 		say("ready", "%s is downloaded and checked: restart to install it", m->version);
 		return 0;
 	}
-	S.download = download_size(m, &nfiles);
-	if (G_SYS) S.download += closed_missing(m, &nfiles);
-	if (!S.download) S.download = 1;   /* nothing to fetch still has a step */
-	say("available", "%s: %d files, %llu bytes to download", m->version, nfiles, (unsigned long long)S.download);
+	say_available(m);
 	return 0;
 }
 
@@ -2047,6 +2062,38 @@ fail_nojournal:
 	return 2;
 }
 
+/* The player's Cancel (SIGUSR1) came while the work ran, and the work has
+ * stopped as a stop does. A stop keeps what came, to go on from; a Cancel
+ * does not: the partial staging goes (ZyperOS.next, or the system's folder
+ * with the closed files in it), nothing is left staged, and the status says
+ * what it said before the download: the release is there to download. Too
+ * late when the update is staged (ready) or being written into its slot
+ * (installing): that is not undone here, and the status stays as it is. */
+static int do_cancel(void)
+{
+	up_manifest m;
+	char p[PATH_MAX], err[400];
+
+	if (strcmp(S.state, "stopped") && strcmp(S.state, "downloading") && strcmp(S.state, "copying") &&
+	    strcmp(S.state, "verifying")) {
+		logf_("cancel: too late, the state is %s", S.state);
+		return 0;
+	}
+	rm_rf(C.next);
+	sync();
+	S.done = S.total = 0;
+	S.files_done = S.files_total = 0;
+	snprintf(p, sizeof p, "%s/%s", C.state, latest_name());
+	if (!manifest_from_file(p, &m, err, sizeof err)) {
+		say("idle", "cancelled: %s", err);
+		return 0;
+	}
+	logf_("cancel: the staging is removed");
+	say_available(&m);
+	up_manifest_free(&m);
+	return 0;
+}
+
 /* rollback: the swap happens at the next start (update/apply.sh). Refused
  * when the previous version is older than the system image's own ZyperOS,
  * which /etc/init.d/zyperos would copy straight back over it. */
@@ -2302,6 +2349,7 @@ int main(int argc, char **argv)
 	signal(SIGTERM, on_signal);
 	signal(SIGINT, on_signal);
 	signal(SIGHUP, on_signal);
+	signal(SIGUSR1, on_cancel);
 	signal(SIGPIPE, SIG_IGN);
 	curl_global_init(CURL_GLOBAL_DEFAULT);
 	g_curl = curl_easy_init();
@@ -2341,6 +2389,7 @@ int main(int argc, char **argv)
 	} else {
 		usage();
 	}
+	if (g_cancel) rc = do_cancel();
 	if (g_drive) drive_done();
 	curl_easy_cleanup(g_curl);
 	curl_global_cleanup();

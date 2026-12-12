@@ -132,6 +132,15 @@ keys and the device, and compares:
    whether the download stopped or the handheld went off in the middle of
    it, and again after 2, 4, 8 ... up to 32 minutes while it keeps stopping
    on the same network. The page says so while there is no network.
+   **Cancel** is different from a cut. The page's Y sends `SIGUSR1` to the
+   running program (its pid is in the status file); it stops as a cut does,
+   then removes `ZyperOS.next/` (or the system's `.zyperos-system/`, closed
+   files and all) and writes `available` again for the same release, with
+   what it takes from the network counted from nothing. Nothing is staged and
+   the next Download starts whole. It is offered while the program downloads
+   or checks its files, not once the update is `ready`, nor while a system is
+   being written into its slot (`installing`); a Cancel that arrives then
+   leaves the status as it is (`update/main.c`, `do_cancel`).
 6. Every file again, read back off the card (the page cache dropped), against
    the signed list. A file that does not match is fetched again once, then
    the update is refused (`error`).

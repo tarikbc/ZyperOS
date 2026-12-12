@@ -38,6 +38,7 @@ typedef struct {
 	char other[32];           /* the version in the other system slot */
 	su_rb_folder rb_folder;   /* and Roll Back there, the folder's part */
 	long long time;           /* when it was written, unix seconds */
+	long pid;                 /* the program that wrote it, for Cancel (SUA_CANCEL) */
 	bool drive;               /* source drive: the release is the one ZyperOS
 	                           * Installer put on the card over Flash Drive */
 } su_status;
@@ -75,7 +76,11 @@ typedef struct {
  * (src/pminstall.h), which is this page with its own words: open what was
  * installed. */
 typedef enum { SUA_NONE, SUA_BACK, SUA_CHECK, SUA_DOWNLOAD, SUA_RESTART, SUA_ROLLBACK,
-               SUA_OPEN } su_action;
+               SUA_OPEN,
+               SUA_CANCEL   /* stop the download or the check of its files, and
+                             * remove what it staged: Y, only while it is at
+                             * that and not yet staged or being installed */
+} su_action;
 
 #define SU_MIN_BATTERY 25
 #define SU_MAX_KEYS 3

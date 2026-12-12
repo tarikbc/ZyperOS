@@ -5138,6 +5138,34 @@ void up_spawn(const char *cmd)
 	g_up_read_at = 0;
 }
 
+/* Cancel on System Update's page (SUA_CANCEL, DESIGN.md 11.17): the program
+ * that is at work is told with SIGUSR1, stops, removes what it staged and
+ * says the release is there to download (update/main.c, do_cancel). The pid
+ * is the one it wrote in the status file; it is told only when that is
+ * the update program now (/proc/<pid>/comm), as a status left by one that was
+ * killed names a pid that may be another process's by now. */
+void up_cancel(void)
+{
+	const su_view *v = up_view(true);
+	char p[64], comm[32] = "";
+	FILE *f;
+
+	if (!v->running || v->st.pid <= 1) return;
+	snprintf(p, sizeof p, "/proc/%ld/comm", v->st.pid);
+	if ((f = fopen(p, "r"))) {
+		if (!fgets(comm, sizeof comm, f)) comm[0] = 0;
+		fclose(f);
+	}
+	comm[strcspn(comm, "\r\n")] = 0;
+	if (strcmp(comm, "zyperos-update")) {
+		fprintf(stderr, "update: cancel: pid %ld is not the update program\n", v->st.pid);
+		return;
+	}
+	fprintf(stderr, "update: cancel\n");
+	kill((pid_t)v->st.pid, SIGUSR1);
+	g_up_read_at = 0;
+}
+
 /* System Update's news, said once per release (DESIGN.md 11.17): a new
  * release a look found, and a download done in the background. Zyper's
  * bubble on the shelf (the heat pop-up's, with these words), or a notice
