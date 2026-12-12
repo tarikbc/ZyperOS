@@ -156,8 +156,9 @@ BR2_PACKAGE_AIC8800=y
 # Wi-Fi built in on the clone boards with Rockchip's RK915 on their sdio
 # slot (R36 Ultra, K36S, R36T, XF35H, XF40H and others): its driver and its
 # firmware (package/rk915), loaded by the card's SDIO alias (usbrole), on a
-# board tree that includes board/r36s/dts/rk3326-rk915.dtsi. No board's tree
-# here does yet, so on the boards ZyperOS starts nothing loads it.
+# board tree that includes board/r36s/dts/rk3326-rk915.dtsi or a clone
+# board's overlay that sets the slot up the same way (the R36 Ultra's). On
+# the other boards no SDIO card shows, so nothing loads it.
 BR2_PACKAGE_RK915=y
 # curl, which ZyperOS's online features run (src/net.c: scraping,
 # RetroAchievements), over OpenSSL, as on the Brick; ZyperOS brings its own CA

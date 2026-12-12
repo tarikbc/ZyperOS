@@ -264,6 +264,11 @@ CLONE_TREE = {
     'sdio_cd': (0, 2, 1),      # the second slot's card detect
     'hp_det': (2, 22),         # the headphone jack
 }
+# An RK915's enable line (WIFI_REG_ON), high to run, on every board that
+# carries one (board/r36s/dts/rk3326-rk915.dtsi says where that comes from):
+# the slot's mmc-pwrseq-simple there. On a clone with a second slot the same
+# pin is that slot's card detect (sdio_cd above)
+RK915_ENABLE = (0, 2, 0)
 CLONE_BUTTONS = {(2, 13), (2, 14), (3, 10), (3, 11), (3, 12), (3, 13), (3, 14), (3, 16),
                  (3, 17), (3, 18), (3, 19), (3, 20), (3, 21), (3, 22), (3, 23), (3, 24), (3, 25)}
 # The RK817's rails a panel's power can be on, by the clone tree's labels
@@ -514,6 +519,22 @@ def clone_main(args):
     # soldered on there (the R36 Ultra's RK915 Wi-Fi), whose lines the clone
     # tree's slot must not read
     no_slot = sdio is not None and have['sdio_cd'] is None
+    # Which chip is soldered there: Rockchip's 4.4 kernel reads it from the
+    # wlan-platdata node's wifi_chip_type, its enable line (WIFI,poweren_gpio)
+    # and its interrupt (WIFI,host_wake_irq) from the same node. An RK915 on
+    # board/r36s/dts/rk3326-rk915.dtsi's lines (its enable on GPIO0_A2, high
+    # to run) is turned on below, as that dtsi sets the slot up; any other
+    # chip leaves the slot off
+    wlan = next(iter(st.find(lambda n: n.on() and n.text('compatible') == 'wlan-platdata')), None)
+    rk915 = None
+    if no_slot and wlan is not None and wlan.text('wifi_chip_type') == 'rk915':
+        enable_line, wake = st.gpio(wlan, 'WIFI,poweren_gpio'), st.gpio(wlan, 'WIFI,host_wake_irq')
+        if enable_line != RK915_ENABLE:
+            refuse('its RK915\'s enable line is %s, not %s as rk3326-rk915.dtsi has it' % (
+                pin_name(enable_line) if enable_line else 'none', pin_name(RK915_ENABLE)))
+        if wake is None or wake[0] != 0 or wake[2]:
+            refuse('its RK915\'s host-wake line is not a GPIO0 line, high when it wakes')
+        rk915 = wake
     for k, want in CLONE_TREE.items():
         if k == 'sdio_cd' and no_slot:
             continue
@@ -569,7 +590,15 @@ def clone_main(args):
     dts += [' */']
     if no_enable:
         dts.append('/* %s: no enable wait (NO_ENABLE_WAIT in r36s-panel.py says why) */' % no_enable)
-    dts += ['', '&{/} {', '\tmodel = "R36S clone: %s";' % model, '};', '']
+    dts += ['', '&{/} {', '\tmodel = "R36S clone: %s";' % model]
+    if rk915:
+        # Its RK915's enable line, as the slot's power sequence (its sdio, below)
+        dts += ['', '\trk915_pwrseq: rk915-pwrseq {',
+                '\t\tcompatible = "mmc-pwrseq-simple";',
+                '\t\treset-gpios = ' + gpio_cells(RK915_ENABLE[:2] + (1,)),
+                '\t\tpost-power-on-delay-ms = <200>;',
+                '\t};']
+    dts += ['};', '']
     dts += ['/* Its panel, on its own reset and power */',
             '&internal_display {', '\tcompatible = "rocknix,generic-dsi";']
     dts += described(lines)
@@ -614,7 +643,44 @@ def clone_main(args):
     else:
         dts += ['/* No amplifier line in its stock tree: its speaker on the RK817\'s class D (SPKO) */',
                 '&{/rk817-sound-simple} {', '\tstatus = "okay";', '};', '']
-    if no_slot:
+    if rk915:
+        # The slot as board/r36s/dts/rk3326-rk915.dtsi sets it up. An overlay
+        # cannot delete what the clone tree's slot has for a second card,
+        # which the dtsi deletes: non-removable leaves its card detect
+        # unread (the mmc core asks for one only on a removable slot), no-sd
+        # and no-mmc its SD and eMMC modes
+        dts += ['/*',
+                ' * No second card slot: its sdio is its Wi-Fi, Rockchip\'s RK915 soldered on',
+                ' * (wifi_chip_type "rk915" in its stock tree), set up as',
+                ' * board/r36s/dts/rk3326-rk915.dtsi sets the slot up: the chip\'s enable line,',
+                ' * %s, as the slot\'s mmc-pwrseq-simple (rk915-pwrseq, above), held 200 ms;' % pin_name(RK915_ENABLE),
+                ' * SDIO only at 50 MHz, the card soldered on; its host-wake line its',
+                ' * interrupt. The clone tree\'s card detect stays unread: the slot is',
+                ' * non-removable',
+                ' */',
+                '&sdio {',
+                '\t#address-cells = <1>;',
+                '\t#size-cells = <0>;',
+                '\tbus-width = <4>;',
+                '\tcap-sd-highspeed;',
+                '\tkeep-power-in-suspend;',
+                '\tmax-frequency = <50000000>;',
+                '\tmmc-pwrseq = <&rk915_pwrseq>;',
+                '\tno-mmc;',
+                '\tno-sd;',
+                '\tnon-removable;',
+                '\tsupports-rk915;',
+                '\tstatus = "okay";', '',
+                '\twifi@1 {',
+                '\t\tcompatible = "rockchip,rk915";',
+                '\t\treg = <1>;',
+                '\t\tinterrupts-extended = <&gpio%d %d 1>;\t/* %s, its rising edge */' % (
+                    rk915[0], rk915[1], pin_name(rk915)),
+                '\t\tnvmem-cells = <&cpu_id>;',
+                '\t\tnvmem-cell-names = "soc-id";',
+                '\t};',
+                '};', '']
+    elif no_slot:
         dts += ['/* No second card slot: its sdio is a chip soldered on, with no card detect */',
                 '&sdio {', '\tstatus = "disabled";', '};', '']
     pairs = ', '.join('<%d %d>' % (mv * 1000, 100 - 5 * k) for k, mv in enumerate(reversed(ocv)))
@@ -633,7 +699,7 @@ def clone_main(args):
         pin_name(switch) if switch else rail or 'enable ' + pin_name(enable),
         pin_name(amux['amux-en-gpios']),
         ('amplifier ' if from_hp else 'class D, amplifier line ') + pin_name(amp) if amp else 'class D',
-        n_init, t['h'][0], t['v'][0]))
+        n_init, t['h'][0], t['v'][0]) + (', RK915 Wi-Fi, host-wake %s' % pin_name(rk915) if rk915 else ''))
 
 
 def main():

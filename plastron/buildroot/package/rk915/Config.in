@@ -21,5 +21,6 @@ config BR2_PACKAGE_RK915
 	  build refuses either file unless its SHA-256 is the one below.
 
 	  The kernel's side: the board's device tree includes
-	  board/r36s/dts/rk3326-rk915.dtsi, and the kernel carries
-	  board/px2/patches/linux/9-r36s-rk915-*.
+	  board/r36s/dts/rk3326-rk915.dtsi, or a clone board's overlay
+	  sets the slot up the same way (the R36 Ultra's), and the kernel
+	  carries board/px2/patches/linux/9-r36s-rk915-*.

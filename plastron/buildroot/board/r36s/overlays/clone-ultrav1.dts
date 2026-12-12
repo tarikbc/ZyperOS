@@ -12,6 +12,12 @@
 
 &{/} {
 	model = "R36S clone: R36 Ultra V1";
+
+	rk915_pwrseq: rk915-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		reset-gpios = <&gpio0 2 1>;	/* gpio0 PA2, active low */
+		post-power-on-delay-ms = <200>;
+	};
 };
 
 /* Its panel, on its own reset and power */
@@ -87,9 +93,36 @@
 	status = "okay";
 };
 
-/* No second card slot: its sdio is a chip soldered on, with no card detect */
+/*
+ * No second card slot: its sdio is its Wi-Fi, Rockchip's RK915 soldered on
+ * (wifi_chip_type "rk915" in its stock tree), set up as
+ * board/r36s/dts/rk3326-rk915.dtsi sets the slot up: the chip's enable line,
+ * gpio0 PA2, as the slot's mmc-pwrseq-simple (rk915-pwrseq, above), held 200 ms;
+ * SDIO only at 50 MHz, the card soldered on; its host-wake line its
+ * interrupt. The clone tree's card detect stays unread: the slot is
+ * non-removable
+ */
 &sdio {
-	status = "disabled";
+	#address-cells = <1>;
+	#size-cells = <0>;
+	bus-width = <4>;
+	cap-sd-highspeed;
+	keep-power-in-suspend;
+	max-frequency = <50000000>;
+	mmc-pwrseq = <&rk915_pwrseq>;
+	no-mmc;
+	no-sd;
+	non-removable;
+	supports-rk915;
+	status = "okay";
+
+	wifi@1 {
+		compatible = "rockchip,rk915";
+		reg = <1>;
+		interrupts-extended = <&gpio0 1 1>;	/* gpio0 PA1, its rising edge */
+		nvmem-cells = <&cpu_id>;
+		nvmem-cell-names = "soc-id";
+	};
 };
 
 /* Its battery and charging */
