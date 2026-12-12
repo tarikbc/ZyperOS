@@ -733,10 +733,10 @@ en = Could not start
 zh-Hans = 无法启动
 es = No pudo iniciar
 pt-BR = Não iniciou
-fr = Démarrage impossible
-de = Start fehlgeschlagen
+fr = Ne démarre pas
+de = Startet nicht
 ja = 起動できません
-it = Avvio non riuscito
+it = Non si avvia
 
 [sync.did_not_answer]
 note = A one-line message when Syncthing did not take a change the player asked for (a device added or taken out).
@@ -850,16 +850,26 @@ ja = ID は %s で始まります。
 it = Il suo ID inizia con %s.
 
 [sync.server_auto]
-note = The line under it: in Syncthing's own words (its English names Add Device, Edit, Sharing, Auto Accept, Save; use the names Syncthing shows in your language where it has them), the one step that takes every folder of this handheld at once, now and later.
-en = Add Device or Edit, then Sharing: tick Auto Accept, and Save.
-zh-Hans = 点“添加设备”或“编辑”，然后在“共享”中勾选“自动接受”，再点“保存”。
-es = Añadir dispositivo o Editar, luego Compartir: marca Aceptar automáticamente y Guardar.
-pt-BR = Adicionar dispositivo ou Editar, depois Compartilhamento: marque Aceitar automaticamente e Salvar.
-fr = Ajouter un appareil ou Modifier, puis Partage : cochez Accepter automatiquement, et Enregistrer.
-de = Gerät hinzufügen oder Bearbeiten, dann Teilen: Automatisch annehmen ankreuzen und Speichern.
-ja = 「デバイスを追加」か「編集」、次に「共有」で「自動承認」をオンにして「保存」。
-it = Aggiungi dispositivo o Modifica, poi Condivisione: spunta Accetta automaticamente e Salva.
+note = The first half of the step that takes every folder of this handheld at once, now and later, in Syncthing's own words (its English names Add Device, Edit, Sharing; use the names Syncthing shows in your language where it has them). The second half, sync.server_auto2, is the line under it.
+en = Add Device or Edit, then Sharing:
+zh-Hans = 点“添加设备”或“编辑”，再打开“共享”：
+es = Añadir dispositivo o Editar, luego Compartir:
+pt-BR = Adicionar dispositivo ou Editar, depois Compartilhamento:
+fr = Ajouter un appareil ou Modifier, puis Partage :
+de = Gerät hinzufügen oder Bearbeiten, dann Teilen:
+ja = 「デバイスを追加」か「編集」、次に「共有」で：
+it = Aggiungi dispositivo o Modifica, poi Condivisione:
 
+[sync.server_auto2]
+note = The second half of that step, the line under sync.server_auto, in Syncthing's own words (Auto Accept, Save).
+en = tick Auto Accept, and Save.
+zh-Hans = 勾选“自动接受”，再点“保存”。
+es = marca Aceptar automáticamente y Guardar.
+pt-BR = marque Aceitar automaticamente e Salvar.
+fr = cochez Accepter automatiquement, et Enregistrer.
+de = Automatisch annehmen ankreuzen und Speichern.
+ja = 「自動承認」をオンにして「保存」。
+it = spunta Accetta automaticamente e Salva.
 [sync.server_connected]
 note = The large line once that computer or phone connected to this handheld, until it takes the folders: %s is its name.
 en = Connected to %s
@@ -899,21 +909,21 @@ en = Card almost full
 zh-Hans = 存储卡快满了
 es = Tarjeta casi llena
 pt-BR = Cartão quase cheio
-fr = Carte presque pleine
+fr = Carte pleine
 de = Karte fast voll
 ja = カードの空きが不足
-it = Scheda quasi piena
+it = Scheda piena
 
 [sync.value_folder_error]
 note = Sync's row value, and its Status, when Syncthing will not sync one of the folders for another reason (its log says which). Short.
-en = A folder cannot sync
-zh-Hans = 有文件夹无法同步
-es = Una carpeta no se sincroniza
-pt-BR = Uma pasta não sincroniza
-fr = Un dossier ne se synchronise pas
-de = Ein Ordner wird nicht abgeglichen
-ja = 同期できないフォルダがあります
-it = Una cartella non si sincronizza
+en = Folder error
+zh-Hans = 文件夹出错
+es = Error de carpeta
+pt-BR = Erro de pasta
+fr = Erreur de dossier
+de = Ordnerfehler
+ja = フォルダのエラー
+it = Errore cartella
 
 [sync.card_full_note]
 note = A note under Sync's page when the card is too full for Syncthing: the free space it found, and what Sync keeps free (both in MB). One line; it slides where it is longer.
@@ -942,8 +952,8 @@ note = A note under Sync's page when Syncthing will not sync a folder for a reas
 en = logs/syncthing.log says why.
 zh-Hans = 原因见 logs/syncthing.log。
 es = logs/syncthing.log dice por qué.
-pt-BR = O motivo está em logs/syncthing.log.
+pt-BR = Motivo: logs/syncthing.log.
 fr = Raison dans logs/syncthing.log.
-de = Der Grund steht in logs/syncthing.log.
+de = Grund: logs/syncthing.log.
 ja = 理由は logs/syncthing.log に。
 it = Il motivo è in logs/syncthing.log.

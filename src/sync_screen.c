@@ -481,6 +481,7 @@ static bool hub_wait_page(app *a, const syncd_found *f, syncd_job j)
 			snprintf(big, sizeof big, T(S_SYNC_SERVER_CONNECTED), who);
 			pv.big = big;
 			pv.lines[0] = T(S_SYNC_SERVER_AUTO);
+			pv.lines[1] = T(S_SYNC_SERVER_AUTO2);
 			pv.dots = true;
 			if (pk == PK_A) uisound_play(DS_SOUND_DENY);
 		} else {
@@ -489,6 +490,7 @@ static bool hub_wait_page(app *a, const syncd_found *f, syncd_job j)
 			pv.big = big;
 			pv.lines[0] = idline;
 			pv.lines[1] = T(S_SYNC_SERVER_AUTO);
+			pv.lines[2] = T(S_SYNC_SERVER_AUTO2);
 			pv.dots = true;
 			if (pk == PK_A) uisound_play(DS_SOUND_DENY);
 		}
@@ -551,7 +553,7 @@ static int found_build(void *ctx, menu_row *rows, int max, const char **heading)
 	rows[n++] = MENU_RULE;
 	/* What it is doing: looking (it keeps looking), Syncthing starting,
 	 * or no Wi-Fi */
-	rows[n++] = MENU_NOTE(!net ? T(S_PANEL_NEEDS_WIFI) : syncd_failed() ? T(S_SYNC_START_FAILED)
+	rows[n++] = MENU_NOTE(!net ? T(S_MENU_NEEDS_WIFI) : syncd_failed() ? T(S_SYNC_START_FAILED)
 	                      : syncd_starting() ? T(S_SYNC_STARTING) : T(S_SYNC_LOOKING_ST));
 	/* The list changed under the cursor: it stays on the same row */
 	if (at >= 0 && at != pg->cur) menu_cursor_to(at);
@@ -598,7 +600,8 @@ static void computer_page(app *a)
 	memset(&pg, 0, sizeof pg);
 	pg.cur = -1;
 	syncd_look(true);
-	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .sound = pg.sound,
+	/* As wide as a panel gets: a computer's name and its ID side by side */
+	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_most_w(), .sound = pg.sound,
 	                           .at = found_at },
 	         found_build, found_key, &pg);
 	syncd_look(false);
@@ -1090,7 +1093,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 
 /* ---- shots --------------------------------------------------------------- */
 
-static void shot_menu(app *a, int (*build)(void *, menu_row *, int, const char **), void *ctx, int sel)
+static void shot_menu_w(app *a, int (*build)(void *, menu_row *, int, const char **), void *ctx, int sel, int w)
 {
 	menu_row rows[48];
 	const char *heading = "";
@@ -1098,7 +1101,12 @@ static void shot_menu(app *a, int (*build)(void *, menu_row *, int, const char *
 
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
-	menu_draw(a, heading, rows, n, sel, menu_std_width(a), MENU_ZYPEROS);
+	menu_draw(a, heading, rows, n, sel, w, MENU_ZYPEROS);
+}
+
+static void shot_menu(app *a, int (*build)(void *, menu_row *, int, const char **), void *ctx, int sel)
+{
+	shot_menu_w(a, build, ctx, sel, menu_std_width(a));
 }
 
 bool sync_shot(app *a, const char *k)
@@ -1219,7 +1227,7 @@ bool sync_shot(app *a, const char *k)
 
 		memset(&pg, 0, sizeof pg);
 		pg.cur = -1;
-		shot_menu(a, found_build, &pg, !strcmp(k, "computer-long") ? 2 : 0);
+		shot_menu_w(a, found_build, &pg, !strcmp(k, "computer-long") ? 2 : 0, menu_most_w());
 		return true;
 	}
 	if (!strcmp(k, "computer-on") || !strcmp(k, "computer-connected") || !strcmp(k, "computer-sharing")) {
@@ -1241,12 +1249,14 @@ bool sync_shot(app *a, const char *k)
 			snprintf(big, sizeof big, T(S_SYNC_SERVER_CONNECTED), "Den PC");
 			pv.big = big;
 			pv.lines[0] = T(S_SYNC_SERVER_AUTO);
+			pv.lines[1] = T(S_SYNC_SERVER_AUTO2);
 		} else {
 			snprintf(big, sizeof big, T(S_SYNC_SERVER_ADD), syncd_self_name());
 			snprintf(idline, sizeof idline, T(S_SYNC_SERVER_ID), self_short);
 			pv.big = big;
 			pv.lines[0] = idline;
 			pv.lines[1] = T(S_SYNC_SERVER_AUTO);
+			pv.lines[2] = T(S_SYNC_SERVER_AUTO2);
 		}
 		page_draw_at(a, T(S_SYNC_ADD_COMPUTER), &pv, 1.0f, false);
 		return true;
