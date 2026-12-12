@@ -30,6 +30,10 @@ Then:
     without the second card's games, no question;
   - a start with the card in: "Second card ready: 3 games joined", asked no
     more;
+  - a power-off in a game the second card alone has: the next start, its
+    card read after the home, goes back into it once its games join; with
+    no card in, nothing starts and the record stays for the next start; a
+    game on neither card: its record cleared once the card's games join;
   - another card (a new serial), Not Now: "Not now: Storage can add it
     later", none of its games, and no question at the next start;
   - a card with an OpenBOR game (run as a program: a port's request), and
@@ -250,6 +254,67 @@ def main():
         check(w.up() and drawn(w, 'Second card ready: 3 games joined'), '"Second card ready: 3 games joined"')
         check(ASK not in w.drawn(), 'asked once: no question')
         s.stop()
+
+        print('a power-off in a game on the second card, then a start:')
+        # Powered off in the Game Boy Color game, which the second card alone
+        # has (.playing as a power-off leaves it, and its auto state): its
+        # card is read seconds after the home on a handheld (cardslot's
+        # "checking", then mounted), and the start goes back into it then
+        diatom = card / 'ZyperOS/diatom'
+        diatom.write_text('#!/bin/sh\nprintf "%s\\n" "$@" -- >> "$(dirname "$0")/diatom-args.txt"\nexit 0\n')
+        diatom.chmod(0o755)
+        args = card / 'ZyperOS/diatom-args.txt'
+        playing = card / 'ZyperOS/.playing'
+        auto = card / 'shared/.zyperos/gbc/Tidepool (USA).gbc.auto.state'
+        auto.parent.mkdir(parents=True, exist_ok=True)
+        auto.write_bytes(b'state')
+        checking = mounted(SERIAL).replace('state mounted', 'state checking')
+        again = mounted(SERIAL).replace('seq 1', 'seq 2')
+
+        def roms():
+            t = args.read_text().splitlines() if args.exists() else []
+            return [t[i + 1] for i in range(len(t) - 1) if t[i] == '--rom']
+
+        args.unlink(missing_ok=True)
+        playing.write_text('GBC\nTidepool (USA).gbc\noff\n')
+        state.write_text(checking)
+        s = start('r36s', 'resume')
+        w = s.walk
+        check(w.up('systems') and not roms() and playing.exists(),
+              'the home before the card is read: nothing started, the record kept')
+        state.write_text(again)
+        tidepool = str(c2 / 'roms/gbc/Tidepool (USA).gbc')
+        check(dw.until(lambda: roms() == [tidepool], 20),
+              f'its games joined: back into Tidepool from the second card ({roms()})')
+        s.stop()
+
+        # The second card not in at this start: the record is kept, for the
+        # start that has it
+        args.unlink(missing_ok=True)
+        playing.write_text('GBC\nTidepool (USA).gbc\noff\n')
+        state.write_text('seq 1\nstate absent\nslot TF2\ndisk mmcblk1\n')
+        s = start('r36s', 'resume-nocard')
+        w = s.walk
+        check(w.up('systems') and dw.until(lambda: 'kept for the second card' in s.log.read_text(errors='replace'), 10)
+              and not roms(), 'no second card: the home, nothing started')
+        s.stop()
+        check(playing.exists() and playing.read_text().startswith('GBC\nTidepool'),
+              'and the record kept for the next start')
+
+        # Its card read, the game not on it: the record cleared then
+        args.unlink(missing_ok=True)
+        playing.write_text('GBC\nGone Away (USA).gbc\noff\n')
+        state.write_text(checking)
+        s = start('r36s', 'resume-gone')
+        w = s.walk
+        check(w.up('systems') and playing.exists(), 'a game on no card: the record kept while the card is read')
+        state.write_text(again)
+        check(drawn(w, 'Second card ready: 3 games joined') and dw.until(lambda: not playing.exists(), 10)
+              and not roms(), 'its games joined without it: nothing started, the record cleared')
+        s.stop()
+        auto.unlink()
+        diatom.unlink()
+        state.write_text(mounted(SERIAL))
 
         print('another card, Not Now:')
         state.write_text(mounted(OTHER))

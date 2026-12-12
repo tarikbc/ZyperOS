@@ -7,4 +7,6 @@ CHECKS += check-card2-walk
 #| Card row "Second Card"; the state file "absent": "Second card out", the games grey in place, A
 #| refused with "Put the second card back in TF2", A's word "Play (card out)", "Second Card (out)";
 #| mounted again: "Second card back"; a start with it out: none of its games, no question; with it
-#| in: "Second card ready", not asked again; another card's Not Now; as the Pixel 2, nothing of it
+#| in: "Second card ready", not asked again; a power-off in a game the second card alone has: back
+#| into it once its games join, the record kept with no card in and cleared when the card has it not;
+#| another card's Not Now; as the Pixel 2, nothing of it

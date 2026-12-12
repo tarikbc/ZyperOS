@@ -11,6 +11,7 @@
 #include "esmedia.h"
 #include "i18n.h"
 #include "panel.h"
+#include "place.h"
 #include "shelfbuild.h"
 #include "storage.h"
 #include "ui.h"
@@ -241,6 +242,9 @@ static void job_take(app *a)
 		break;
 	case J_READY:
 		hold(a, &g_job.got, g_job.serial);
+		/* The game a power-off left, when it was on this card: back into
+		 * it now, as the start would have (main.c launches it) */
+		if (playing_restore_joined(a)) a->resume_menu = true;
 		snprintf(line, sizeof line, TN(S_CARD2_POP_READY, n), n);
 		say_joined(line, &g_lib);
 		break;

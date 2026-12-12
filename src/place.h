@@ -18,7 +18,16 @@ void playing_clear(void);
  * screen) marks the record, so the next start continues that game; a crash
  * or a power cut leaves it unmarked, and the next start is the home */
 void playing_mark_clean(void);
-/* Back into the game a power-off left, when it has a state to resume */
+/* Back into the game a power-off left, when it has a state to resume. On a
+ * handheld with a second card slot, a game on no shelf at the start keeps
+ * its record: the second card's games join seconds later */
 bool playing_restore(app *a);
+/* Once the second card's games are on the shelves at the start
+ * (src/card2_shelf.c): the game the record named and no shelf had, if the
+ * player is still on the home where the start put them; true with the
+ * cursor on it, to go back into it as the start would. The record is
+ * cleared when the game is not on that card either, and kept for the next
+ * start when the player has moved. */
+bool playing_restore_joined(app *a);
 
 #endif
