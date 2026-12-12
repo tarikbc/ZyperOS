@@ -115,6 +115,9 @@ BR2_PACKAGE_WPA_SUPPLICANT=y
 BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
 BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
 BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
+# Sync's engine (MENU > Connections > Sync, src/syncd.h): Syncthing, which
+# the launcher runs only while Sync is on and never during a game
+BR2_PACKAGE_SYNCTHING=y
 # And the wireless regulatory database, so the adapter follows the country's
 # rules rather than the kernel's conservative world ones (the kernel takes it
 # unsigned: linux-px2.config)

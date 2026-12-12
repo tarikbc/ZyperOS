@@ -95,6 +95,9 @@ BR2_PACKAGE_WPA_SUPPLICANT=y
 BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
 BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
 BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
+# Sync's engine (MENU > Connections > Sync, src/syncd.h): Syncthing, which
+# the launcher runs only while Sync is on and never during a game
+BR2_PACKAGE_SYNCTHING=y
 # The XR829's firmware, closed, from outside the repository (see its package)
 BR2_PACKAGE_XR829_FIRMWARE=y
 # Wi-Fi File Transfer's hotspot, NES Player 2's and the Link Cable's

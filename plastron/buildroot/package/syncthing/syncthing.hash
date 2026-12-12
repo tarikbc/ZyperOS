@@ -1,0 +1,4 @@
+# From the release's sha256sum.txt.asc, signed with Syncthing's release key
+sha256  52c5d17cb293e491485f284f4148cb9d0379c68c087179d350ee7bbb993b5540  syncthing-source-v2.2.0.tar.gz
+# Computed locally from the extracted tarball
+sha256  3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04  LICENSE
