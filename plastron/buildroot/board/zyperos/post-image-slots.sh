@@ -3,8 +3,9 @@
 # post-image.sh: boot.scr from the board's prelude, bootstate.cmd (which slot
 # boots, the same on every board) and the board's own load and boot (TAIL,
 # boot-slots.cmd's by default: the Pixel 2's and QEMU's), the first
-# bootstate.txt (slot a, the image's system version), then genimage, then on
-# an MBR table root B moved to partition 4.
+# bootstate.txt (slot a, the image's system version), then genimage, the
+# boot partition's room for both slots and the image's closed files
+# (boot-room.py), then on an MBR table root B moved to partition 4.
 #
 #   post-image-slots.sh BOARD_DIR [TAIL [ROOT]]
 #
@@ -66,6 +67,10 @@ tail -c +65 "$BINARIES_DIR/boot.scr" | grep -aq 'load .*/${slot}/Image' || fail 
 "$HOST_DIR/bin/mdir" -i "$BINARIES_DIR/boot.vfat" ::a/Image > /dev/null 2>&1 || fail "has no a/Image"
 "$HOST_DIR/bin/mdir" -i "$BINARIES_DIR/boot.vfat" ::bootstate.txt > /dev/null 2>&1 || fail "has no bootstate.txt"
 echo "post-image-slots: boot.vfat holds this build's boot.scr, a/Image and bootstate.txt"
+
+# Its room for what System Update puts there over the card's life: both
+# slots and the image's closed files, before any card is laid out with it
+python3 "$COMMON/boot-room.py" "$BOARD_DIR/genimage.cfg" "$BINARIES_DIR" "$TARGET_DIR/usr/share/zyperos/closed"
 
 if grep -q 'partition-table-type *= *"gpt"' "$BOARD_DIR/genimage.cfg"; then
 	echo "post-image-slots: GPT, root B written as partition 4"
