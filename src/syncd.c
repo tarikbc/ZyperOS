@@ -1186,7 +1186,7 @@ static void found_read(void)
 				char *colon = strrchr(a, ':');
 
 				if (colon) *colon = '\0';
-				if (plain_ipv4(a)) snprintf(f->addr, sizeof f->addr, "%s", a);
+				if (plain_ipv4(a)) snprintf(f->addr, sizeof f->addr, "%.15s", a);
 			}
 			f->asks = true;
 			n++;
@@ -1220,7 +1220,7 @@ static void found_read(void)
 				n++;
 			}
 			/* A plain IPv4 address, or none */
-			if (!now[k].addr[0] && plain_ipv4(a)) snprintf(now[k].addr, sizeof now[k].addr, "%s", a);
+			if (!now[k].addr[0] && plain_ipv4(a)) snprintf(now[k].addr, sizeof now[k].addr, "%.15s", a);
 		}
 	}
 	free(disc);

@@ -420,7 +420,7 @@ static void id_two_groups(const char *id, char *out, size_t n)
 	char norm[SYNCPAIR_ID_LEN + 1];
 
 	if (syncpair_id_norm(id, norm, sizeof norm)) snprintf(out, n, "%.7s-%.7s", norm, norm + 7);
-	else snprintf(out, n, "%s", id);
+	else snprintf(out, n, "%.15s", id);
 }
 
 /* After a pick: the player accepts this handheld on that device's
