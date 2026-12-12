@@ -65,3 +65,6 @@ libglib-2.0.so.0    libglib2     BR2_PACKAGE_LIBGLIB2    the FluidSynth and libi
 libgobject-2.0.so.0 libglib2     BR2_PACKAGE_LIBGLIB2    the FluidSynth and libinstpatch ports carry
 libgmodule-2.0.so.0 libglib2     BR2_PACKAGE_LIBGLIB2    the FluidSynth (libfluidsynth.so.2) ports carry
 libdbus-1.so.3      dbus         BR2_PACKAGE_DBUS        the FluidSynth (libfluidsynth.so.2) ports carry, so Yatka through its libSDL_mixer
+libicuuc.so.78      icu          BR2_PACKAGE_ICU         .NET ports' runtime (PortMaster's .NET 8 one), for culture and text data (Stardew Valley Mainline, 1.1.2-rc.1: "Couldn't find a valid ICU package")
+libicui18n.so.78    icu          BR2_PACKAGE_ICU         the same runtime, for collation and formatting
+libicudata.so.78    icu          BR2_PACKAGE_ICU         libicuuc.so.78 and libicui18n.so.78, which hold the data

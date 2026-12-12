@@ -15,7 +15,8 @@
 # that leads to one there (Buildroot's links are relative, so they resolve
 # inside TARGET_DIR); a link to nothing is missing. Each command must be an
 # executable in its /usr/bin, /bin, /usr/sbin or /sbin, the same way (a
-# busybox applet is a relative link to busybox). Each Python module must be
+# busybox applet is a relative link to busybox, which counts only for a
+# command whose package is busybox: grep's is GNU grep's). Each Python module must be
 # a file in its /usr/lib/python3.<minor>/lib-dynload, <name>.<suffix>.so, as
 # Buildroot's python3 installs them. Says each one missing, what it is for,
 # and exits 1 if any is. A port missing a library stops at its
@@ -59,13 +60,24 @@ while read -r cmd pkg opt who; do
 	case $cmd in '' | '#'*) continue ;; esac
 	c=$((c + 1))
 	found=
+	bb=
 	for d in usr/bin bin usr/sbin sbin; do
 		if [ -f "$TARGET/$d/$cmd" ] && [ -x "$TARGET/$d/$cmd" ]; then
+			# A command another package provides is not BusyBox's applet
+			# (GNU grep's options, which BusyBox's grep lacks)
+			if [ "$pkg" != busybox ] && [ -L "$TARGET/$d/$cmd" ] &&
+				[ "$(basename "$(readlink "$TARGET/$d/$cmd")")" = busybox ]; then
+				bb=1
+				continue
+			fi
 			found=1
 			break
 		fi
 	done
-	if [ -z "$found" ]; then
+	if [ -z "$found" ] && [ -n "$bb" ]; then
+		echo "ports-libs: the command $cmd in the image is BusyBox's, not $pkg's ($opt): $who" >&2
+		missing=$((missing + 1))
+	elif [ -z "$found" ]; then
 		echo "ports-libs: the command $cmd is not in the image ($pkg, $opt): $who" >&2
 		missing=$((missing + 1))
 	fi
