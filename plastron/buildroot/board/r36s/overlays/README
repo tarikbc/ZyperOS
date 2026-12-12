@@ -34,6 +34,21 @@ projects/ROCKNIX/devices/RK3326/linux/dts/rockchip/rk3326-gameconsole-r36splus.d
 zy_panel=plus also names the handheld on the kernel's line, so ZyperOS lays
 itself out for the Plus's square screen (board/r36s/boot-prelude.cmd).
 
+And the R46H's two, from its boards' stock trees (rk3326-r46h-linux.dtb,
+read as data, by board and date):
+
+  panel-r46h     board HL-R46H-V20 2025-09-09   1024x768 at 60 MHz, its
+                 controller unknown (its pages selected by EE 01 to EE 0F)
+  panel-r46hv22  board HL-R46H-V22 2026-03-12   640x480 at 26.4 MHz, an
+                 NV3051D (FF 30 / FF 52 / FF 01) with an init sequence of its
+                 own, none of the panels above
+
+Their trees give the R36S's 52 x 70 mm; r36s-panel.py's PANEL_SIZE gives
+81 x 61, a 4.0 in 4:3 glass. The board HL-R40PRO-MAX-V12 2025-09-18's tree is
+HL-R46H-V20's byte for byte but its name, so panel-r46h is its panel too.
+The V22's tree writes its init sequence as 32-bit cells, which r36s-panel.py
+reads as the same bytes.
+
 Two have the same init sequence in a tree under the GPL too: panel 0 in
 ArkOS's kernel, christianhaitian/linux branch rg351,
 arch/arm64/boot/dts/rockchip/rk3326-r35s-linux.dts ((GPL-2.0+ OR MIT)), and
@@ -128,5 +143,12 @@ of it (dtc -@ -I dts -O dtb):
                always on, from lcdyk0517/arkos4clone (MIT), commit
                984506ce201e1433aafacba87409a9969fab1943,
                boot/dArkOS/consoles/r36xx/rk3326-r36xx-linux.dtb
+  board-r46h   the R46H on board HL-R46H-V20 2025-09-09: its motor on GPIO2_C5
+               as the joypad's force feedback (rumble-gpios, plastron's
+               kernel patch 9-px2-joypad-gpio-rumble.patch), from its stock
+               tree's gpio-motor node
+  board-r46hv22  the R46H on board HL-R46H-V22 2026-03-12: its motor on
+               GPIO0_A0 (its stock joypad's rumble line), and its battery's
+               capacity and curve, 3140 mAh, as its stock tree has them
 
 plastron/scripts/r36s-board-check.py (make check-r36s-boards) holds them.

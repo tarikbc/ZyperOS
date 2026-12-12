@@ -388,6 +388,74 @@ static void r36h(void)
 	   "r36h: the R36S's two card slots, TF1-OS and TF2-GAME, the second named as the R36S's: the same board");
 }
 
+/* The R46H: the R36S's board in another landscape case with no FN key and
+ * a 4.0 in screen, which the R36S's image carries (config/handhelds). Its
+ * keys and codes are the R36H's (the same board, the same case's lack of FN)
+ * but its volume, a rocker; its chip, sound, power, light, USB and sensors
+ * the R36S's but its motor, a line its board's overlay gives the joypad. Two
+ * boards, two panels: the V20's 1024x768 is its profile's, the V22's
+ * 640x480 its panel_twin's, worn when the panel comes up at that mode
+ * (plat_profile_panel), the same profile in all but the panel's pixels and
+ * the motor's line. */
+static void r46h(void)
+{
+	const device_profile *p = &device_profile_r46h, *h = &device_profile_r36h, *r = &device_profile_r36s;
+	const device_profile *t = p->panel_twin;
+	bool keys = p->n_buttons == h->n_buttons && p->input.n_keys == h->input.n_keys;
+	int i, j;
+
+	ck(!strcmp(p->id, "r46h") && !strcmp(p->name, "R46H") && !strcmp(p->short_name, "R46H"),
+	   "r46h: its id and names");
+	ck(p->screen.panel_w == 1024 && p->screen.panel_h == 768 && p->screen.turn == 0 &&
+	   p->screen.aspect_w == 4 && p->screen.aspect_h == 3,
+	   "r46h: board HL-R46H-V20's panel, 1024x768 landscape at 4:3");
+	ck(p->model == &td_model_r46h && !p->model_borrowed, "r46h: its own 3D drawing, a landscape one");
+	ck(!strcmp(p->kernel, r->kernel) &&
+	   !strcmp(p->userdata, r->userdata) && !strcmp(p->boot_label, r->boot_label),
+	   "r46h: the R36S's kernel, card folder and boot label: the R36S's image");
+	ck(!dev_button_of(p, IN_MENU), "r46h: no MENU key: its case has no FN");
+	for (i = 0; keys && i < h->n_buttons; i++) {
+		const dev_button *b = dev_button_of(p, h->buttons[i].id);
+
+		keys = b && !strcmp(b->label, h->buttons[i].label) && b->icon == h->buttons[i].icon;
+	}
+	for (i = 0; keys && i < h->input.n_keys; i++) keys = !memcmp(&p->input.keys[i], &h->input.keys[i], sizeof p->input.keys[i]);
+	ck(keys && !memcmp(p->input.stick, h->input.stick, sizeof p->input.stick) &&
+	   !memcmp(&p->chords, &h->chords, sizeof p->chords) && !strcmp(p->sdl_pad.guid, h->sdl_pad.guid) &&
+	   !strcmp(p->sdl_pad.name, h->sdl_pad.name),
+	   "r46h: the R36H's keys and codes, sticks, chords and pad: the same board, no FN");
+	ck(dev_button_of(p, IN_VOLUP)->cap == DEV_CAP_ROCKER && dev_button_of(p, IN_VOLDN)->cap == DEV_CAP_ROCKER,
+	   "r46h: VOL- and VOL+ a rocker's halves");
+	for (j = 0; p->thermal_zones[j] && r->thermal_zones[j]; j++)
+		if (strcmp(p->thermal_zones[j], r->thermal_zones[j])) break;
+	ck(!p->thermal_zones[j] && !r->thermal_zones[j] && p->coreopts == r->coreopts &&
+	   p->bluetooth == r->bluetooth && p->gpu_shaders == r->gpu_shaders && p->gpu_frames == r->gpu_frames &&
+	   p->speaker_mono == r->speaker_mono && p->boost_vol_cells == r->boost_vol_cells &&
+	   p->mute_switch == r->mute_switch && p->stick_gains == r->stick_gains &&
+	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
+	   p->usb_shared_port == r->usb_shared_port && p->no_charge_limit == r->no_charge_limit &&
+	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->wifi == r->wifi &&
+	   p->batt_empty_mv == r->batt_empty_mv && p->card_slots == r->card_slots &&
+	   !strcmp(p->slot2_name, r->slot2_name) && !strcmp(p->usb_5v, r->usb_5v),
+	   "r46h: the R36S's chip, sound, power, light, USB, sensors and card slots: the same board");
+	ck(p->rumble && !r->rumble, "r46h: a motor the R36S has not (its board's overlay names its line)");
+	ck(t && t != p && !t->panel_twin && !strcmp(t->id, p->id) && !strcmp(t->name, p->name) &&
+	   t->screen.panel_w == 640 && t->screen.panel_h == 480 && t->screen.turn == p->screen.turn &&
+	   t->screen.aspect_w == p->screen.aspect_w && t->screen.aspect_h == p->screen.aspect_h &&
+	   t->screen.active_w_mm == p->screen.active_w_mm && t->screen.active_h_mm == p->screen.active_h_mm,
+	   "r46h: board HL-R46H-V22's screen, its panel_twin: 640x480, the same glass, turn and aspect (the canvas)");
+	ck(t && t->model == p->model && t->buttons == p->buttons && t->n_buttons == p->n_buttons &&
+	   !memcmp(&t->input, &p->input, sizeof t->input) && !memcmp(&t->chords, &p->chords, sizeof t->chords) &&
+	   !memcmp(&t->usb_port, &p->usb_port, sizeof t->usb_port) && t->rumble == p->rumble &&
+	   t->side_lights == p->side_lights && t->wifi == p->wifi && t->card_slots == p->card_slots &&
+	   t->coreopts == p->coreopts && t->thermal_zones == p->thermal_zones && !strcmp(t->userdata, p->userdata) &&
+	   t->gpio != p->gpio && t->n_gpio == p->n_gpio,
+	   "r46h: its panel_twin the same handheld but the panel's pixels and the motor's line");
+	for (i = 0; i < N_HANDHELDS; i++)
+		if (HANDHELDS[i].p != p)
+			ck(!HANDHELDS[i].p->panel_twin, "a panel_twin is the R46H's alone so far: a new one gets a row here");
+}
+
 /* Every handheld's drawing has a MENU key where its buttons have one, and
  * none where they have none (the R36H: no FN on its case), so nothing
  * draws a key the hand cannot find, or leaves one out */
@@ -1001,7 +1069,8 @@ static void builds(void)
 	 * landscape size, which the launcher reads them by (the Pixel 2 and
 	 * the Smart Pro turned, the R36S and the G350 as they scan), then each panel of the
 	 * handhelds its image carries (src/device/handhelds.h's ZY_CARRIED_BY:
-	 * the R36S Plus's 720x720 on the R36S's), each panel once; the 1024x768
+	 * the R36S Plus's 720x720 and the R46H's 1024x768 on the R36S's), each
+	 * panel once; the 1024x768
 	 * ones where none is said, the Brick's */
 	(void)br;
 #define DEMO_PANEL(id) demo_panel(want, sizeof want, &device_profile_##id);
@@ -1242,7 +1311,7 @@ static void size_floor(void)
  * passes unlooked at. */
 static const struct { const char *id; void (*facts)(void); } FACTS[] = {
 	{ "pixel2", pixel2 }, { "brick", brick }, { "smartpro", smartpro }, { "r36s", r36s }, { "g350", g350 },
-	{ "r36splus", r36splus }, { "r36h", r36h }, { "brickpro", brickpro },
+	{ "r36splus", r36splus }, { "r36h", r36h }, { "brickpro", brickpro }, { "r46h", r46h },
 };
 
 /* HANDHELDS' builds: the image's whose id is the handheld's, else the one

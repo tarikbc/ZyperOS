@@ -62,7 +62,7 @@ SPLASH_LIBS = $$($(PKG_CONFIG_HOST_BINARY) --cflags --libs libdrm) -lz -lm
 # Beard's frames and line, for a card whose Appearance asks for them
 # (splash.c, theme_light). And each other panel's the image runs, in a
 # folder named for its size (BR2_PACKAGE_SPLASH_PANELS: the R36S Plus's
-# 720x720 on the R36S's card), which splash.c takes when the panel comes up
+# 720x720 and the R46H's 1024x768 on the R36S's card), which splash.c takes when the panel comes up
 # at that mode (src/paneldir.h), with that panel's slow start's lines in its
 # slow/ (package/splash/slow/<size>, ZyperOS's tools/genbootslow.py)
 SPLASH_PANELS = $(call qstrip,$(BR2_PACKAGE_SPLASH_PANELS))

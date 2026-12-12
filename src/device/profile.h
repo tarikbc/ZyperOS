@@ -214,6 +214,13 @@ typedef struct device_profile {
 	 * tree gives it (the controller's vbus-supply): Developer Tools' Power
 	 * and USB page reads whether it is on. NULL where none is known */
 	const char        *usb_5v;
+	/* The same handheld on a board with another panel: that board's
+	 * profile, the same as this one but its screen's pixels and its GPIO
+	 * lines, worn when the panel comes up at its mode (plat_profile_panel).
+	 * The R46H's board HL-R46H-V22, 640x480, beside its V20's 1024x768:
+	 * one case, one name, one aspect, so the canvas laid out before the
+	 * panel is known stays the same. NULL for one panel. */
+	const struct device_profile *panel_twin;
 } device_profile;
 
 /* Each handheld's, device_profile_<id> in src/device/<id>_profile.c, for
@@ -242,6 +249,13 @@ bool plat_profile_select(const char *id);
  * own kept, with no such word or no linked profile by that id */
 bool plat_profile_from_cmdline(const char *line);
 bool plat_profile_boot(void);
+/* The panel came up at `w` x `h` (as it scans): where the profile in force
+ * has a panel_twin with that mode and is not that mode itself, wear the
+ * twin, so the screen's facts are the board's (its pixels in the log
+ * pack's facts, the display's page, the shots' cells). True when it did.
+ * The handheld is the one the boot named; its panel only picks which of
+ * its boards' screens. */
+bool plat_profile_panel(int w, int h);
 /* The `i`th linked profile, from 0, or NULL past the last: every handheld on
  * the host, the device's own and the ones its image carries on a device */
 const device_profile *plat_profile_at(int i);

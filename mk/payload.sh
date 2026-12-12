@@ -139,7 +139,7 @@ cp "$ROOT/res/tour/"*.png "$P/res/tour/"
 # The Shader and Strength lists' pictures (src/shaderdemo.h), made by
 # tools/shaderdemo.c for each panel: the panels of the handhelds the image
 # runs alone, as its build says them (ZYDEV_SHADERDEMO: the Pixel 2's
-# 640x480, the R36S's 640x480 and its R36S Plus's 720x720, the Smart Pro's
+# 640x480, the R36S's 640x480, its R36S Plus's 720x720 and its R46H's 1024x768, the Smart Pro's
 # 1280x720), the Brick's 1024x768 where it says none.
 DEMOS=$(sed -n 's/^ZYDEV_SHADERDEMO = *//p' "$DEVFILE")
 for DEMO in ${DEMOS:-1024x768}; do

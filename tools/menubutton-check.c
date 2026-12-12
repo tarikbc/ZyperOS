@@ -434,6 +434,8 @@ int main(void)
 			{ "r36s", "menu r3 l3 select" }, { "r36splus", "menu r3 l3 select" },
 			/* The R36H: the R36S's board with no key on FN's pin */
 			{ "r36h", "r3 l3 select" },
+			/* The R46H: the same board in another case, no FN either */
+			{ "r46h", "r3 l3 select" },
 			{ "g350", "menu r3 l3 select" },
 			/* The Brick Pro: the Brick's MENU, and its two sticks' presses */
 			{ "brickpro", "menu r3 l3 select" },
@@ -458,7 +460,7 @@ int main(void)
 	for (i = 0; (p = plat_profile_at(i)); i++) {
 		static const struct { const char *id, *mark; } MARKS[] = {
 			{ "pixel2", "" }, { "brick", "MENU" }, { "smartpro", "MENU" }, { "brickpro", "MENU" },
-			{ "r36s", "FN" }, { "r36splus", "FN" }, { "r36h", "SELECT" }, { "g350", "M" },
+			{ "r36s", "FN" }, { "r36splus", "FN" }, { "r36h", "SELECT" }, { "r46h", "SELECT" }, { "g350", "M" },
 			{ "desktop", "" },
 		};
 		char got[16], own[16];

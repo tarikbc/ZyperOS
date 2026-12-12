@@ -6,8 +6,9 @@
  * (scripts/make-splash-frames.py). Most images run one panel, and theirs are
  * at the top of /usr/share/splash. An image that runs more than one handheld
  * (ZyperOS's config/handhelds: the R36S's card runs the R36S Plus, the same
- * board with a 720x720 panel) also carries each other panel's in a folder
- * named for its size, /usr/share/splash/720x720/, its slow start's lines in
+ * board with a 720x720 panel, and the R46H, with a 1024x768 one) also carries
+ * each other panel's in a folder named for its size,
+ * /usr/share/splash/720x720/ and /usr/share/splash/1024x768/, its slow start's lines in
  * that folder's slow/ (slowio.h). The splash takes the
  * folder of the mode the panel came up in, when it holds frames, and the top
  * otherwise: a panel the image has no folder for gets the top's frames,

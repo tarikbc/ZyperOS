@@ -28,6 +28,7 @@
 #include "clamp.h"
 #include "design.h"
 #include "device/r36h_measures.h"   /* LAND_R36H */
+#include "device/r46h_measures.h"   /* LAND_R46H */
 #include "platform.h"   /* PLAT_TARGET_FORMAT */
 #include "theme.h"
 #include "tourdevice.h"
@@ -2120,13 +2121,14 @@ static void slab_draw(view *v, const slab *sl)
 		if (spots[i].ring) ring(v, spots[i].on, spots[i].cx, spots[i].cy, spots[i].rx, spots[i].ry);
 }
 
-/* ---- the landscape handhelds: the TrimUI Smart Pro and the R36H ------------ */
+/* ---- the landscape handhelds: the TrimUI Smart Pro, the R36H, the R46H ---- */
 
-/* The landscape handhelds' art (TD_ART_SMARTPRO, TD_ART_R36H): one block,
- * its four corners rounded, with its keys on the front and on the top edge
- * and none on its sides or its back. Each one's measures are its own
- * `land`, below; its keys are where its model has them
- * (src/device/smartpro_model.c, r36h_model.c), in its millimetres: x right,
+/* The landscape handhelds' art (TD_ART_SMARTPRO, TD_ART_R36H, TD_ART_R46H):
+ * one block, its four corners rounded, with its keys on the front and on the
+ * top edge and none on its sides or its back. Each one's measures are its
+ * own `land`, below; its keys are where its model has them
+ * (src/device/smartpro_model.c, r36h_model.c, r46h_model.c), in its
+ * millimetres: x right,
  * z up, y deep, from the body's middle. Original art from the published
  * outlines and the measured places; no maker's mark.
  *
@@ -2143,9 +2145,18 @@ static void slab_draw(view *v, const slab *sl)
  * left stick over the d-pad and A B X Y over the right stick, each stick in
  * the case's light ring; on its top edge the four shoulders side by side,
  * POWER, the reset key and the volume pills. Its sticks are keys, L3 and
- * R3, lit and pressed as any. */
+ * R3, lit and pressed as any.
+ *
+ * The R46H: 162 x 78.5 and 21 deep (src/device/r46h_measures.h, estimates
+ * from photos), its bottom corners, under the grips, rounder than its top
+ * ones: on its front the glass close under the top edge, SELECT and START
+ * round beside its top corners, the d-pad over the left stick and A B X Y
+ * over the right one; on its top edge the R36H's keys, the volume a rocker. */
 typedef struct {
 	float w, top, r, front, back;      /* the body, its half height, its corners, its depths */
+	/* The bottom corners where they are rounder than the top ones (the
+	 * R46H's grips), 0 for r */
+	float r_bot;
 	/* The glass and the lit picture in it */
 	float glass_w, glass_h, glass_z, glass_r, screen_w, screen_h, screen_r;
 	/* The d-pad's arms, half as wide as they are; SELECT's and START's
@@ -2235,6 +2246,36 @@ static const land LAND_R36H = {
 	.holes = R36H_HOLES, .n_holes = (int)(sizeof R36H_HOLES / sizeof R36H_HOLES[0]),
 };
 
+/* The R46H's bottom edge, left to right as the front faces you
+ * (src/device/r46h_measures.h): a speaker's slots under each grip, OTG,
+ * TF1-OS, the jack, TF2-GAME, DC */
+static const struct land_hole R46H_HOLES[] = {
+	{ LH_GRILLE, -R46H_GRILLE_X, R46H_GRILLE_W, 0.0f },
+	{ LH_USBC,   R46H_OTG_X,     R46H_USBC_W,   R46H_USBC_H },
+	{ LH_SLOT,   R46H_TF1_X,     R46H_TF_W,     R46H_TF_H },
+	{ LH_JACK,   R46H_JACK_X,    R46H_JACK_D,   R46H_JACK_D },
+	{ LH_SLOT,   R46H_TF2_X,     R46H_TF_W,     R46H_TF_H },
+	{ LH_USBC,   R46H_DC_X,      R46H_USBC_W,   R46H_USBC_H },
+	{ LH_GRILLE, R46H_GRILLE_X,  R46H_GRILLE_W, 0.0f },
+};
+
+/* Its measures (src/device/r46h_measures.h), as the R36H's land has them
+ * but SELECT and START round, no grip pads and no label plate on its back
+ * (its words are printed on the case) */
+static const land LAND_R46H = {
+	.w = R46H_BODY_W, .top = R46H_BODY_H / 2.0f, .r = R46H_CORNER, .r_bot = R46H_GRIP_CORNER,
+	.front = -R46H_DEPTH / 2.0f, .back = R46H_DEPTH / 2.0f,
+	.glass_w = R46H_GLASS_W, .glass_h = R46H_GLASS_H, .glass_z = R46H_GLASS_Z, .glass_r = 2.0f,
+	.screen_w = R46H_SCREEN_W, .screen_h = R46H_SCREEN_H, .screen_r = 0.3f,
+	.arm = R46H_DPAD_ARM,
+	.ring_out = R46H_STICK_WELL, .ring_in = R46H_STICK_WELL - 1.4f,
+	.row_y0 = -R46H_SHOULDER_D / 2.0f, .row_y1 = R46H_SHOULDER_D / 2.0f,
+	.rear_y0 = -R46H_SHOULDER_D / 2.0f, .rear_y1 = R46H_SHOULDER_D / 2.0f,
+	.mid_y0 = -R46H_PILL_D / 2.0f, .mid_y1 = R46H_PILL_D / 2.0f, .key_press = 0.6f,
+	.reset_x = R46H_RESET_X, .reset_r = R46H_RESET_R,
+	.holes = R46H_HOLES, .n_holes = (int)(sizeof R46H_HOLES / sizeof R46H_HOLES[0]),
+};
+
 /* The landscape handheld being drawn (land_draw) */
 static const land *g_land = &LAND_SMARTPRO;
 
@@ -2269,22 +2310,24 @@ static const land *g_land = &LAND_SMARTPRO;
 #define SP_PORT_W   (g_land->port_w)
 #define SP_PORT_H   (g_land->port_h)
 
-/* The front's outline in (x, z), counterclockwise from the bottom right, all
- * four corners SP_R. Into `xz`, its count. */
+/* The front's outline in (x, z), counterclockwise from the bottom right, the
+ * top corners SP_R, the bottom ones r_bot where it has one. Into `xz`, its
+ * count. */
 static int sp_outline(float *xz)
 {
 	int n = 0, q, i;
 
 	for (q = 0; q < 4; q++) {
 		const bool top = q == 1 || q == 2;
-		const float cx = q < 2 ? SP_W / 2.0f - SP_R : -SP_W / 2.0f + SP_R;
-		const float cz = top ? SP_TOP - SP_R : -SP_TOP + SP_R;
+		const float r = top || g_land->r_bot <= 0.0f ? SP_R : g_land->r_bot;
+		const float cx = q < 2 ? SP_W / 2.0f - r : -SP_W / 2.0f + r;
+		const float cz = top ? SP_TOP - r : -SP_TOP + r;
 
 		for (i = 0; i <= 8; i++) {
 			const float a = (float)M_PI / 2.0f * ((float)(q - 1) + (float)i / 8.0f);
 
-			xz[n * 2] = cx + cosf(a) * SP_R;
-			xz[n * 2 + 1] = cz + sinf(a) * SP_R;
+			xz[n * 2] = cx + cosf(a) * r;
+			xz[n * 2 + 1] = cz + sinf(a) * r;
 			n++;
 		}
 	}
@@ -2763,8 +2806,9 @@ static void draw_view(SDL_Renderer *r, view *vp)
 		flush(r);
 		return;
 	}
-	if (v.m->art == TD_ART_SMARTPRO || v.m->art == TD_ART_R36H) {
-		land_draw(&v, v.m->art == TD_ART_R36H ? &LAND_R36H : &LAND_SMARTPRO);
+	if (v.m->art == TD_ART_SMARTPRO || v.m->art == TD_ART_R36H || v.m->art == TD_ART_R46H) {
+		land_draw(&v, v.m->art == TD_ART_R36H ? &LAND_R36H :
+			      v.m->art == TD_ART_R46H ? &LAND_R46H : &LAND_SMARTPRO);
 		flush(r);
 		return;
 	}

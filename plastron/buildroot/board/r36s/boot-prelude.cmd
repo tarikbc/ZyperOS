@@ -95,7 +95,9 @@ setenv zy_panel_default 4
 # zy_board=ID: a genuine R36S board with parts of its own the tree leaves
 # out, overlays/board-ID.dtbo, laid on the tree after the panel's overlay
 # (boot-slots.cmd): board-r36xx.dtbo powers the R36XX's own Wi-Fi chip
-# (docs/devices/r36s.md, "The R36XX"). Read from r36s-boot.txt above.
+# (docs/devices/r36s.md, "The R36XX"); board-r46h.dtbo and board-r46hv22.dtbo
+# give the R46H's motor to its joypad, and the V22's battery its numbers
+# (docs/devices/r36s.md, "The R46H"). Read from r36s-boot.txt above.
 # zy_clone=ID: a clone board (docs/devices/r36s.md, "Clones"), its buttons,
 # sticks and power rails on other pins than the genuine R36S's. Its device
 # tree is ZyperOS's clone tree (rk3326-gameconsole-r36s-clone-zyperos.dts,

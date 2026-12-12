@@ -20,6 +20,18 @@
 # its MENU is R3 (MENU > System > Hotkeys sets another).
 #zy_handheld=r36h
 #
+# AN R46H? A landscape case with a 4.0 in screen and no FN key; its board
+# says HL-R46H-V20 (its screen 1024x768) or HL-R46H-V22 (640x480). It takes
+# three lines: on a V20 zy_panel=r46h and zy_board=r46h, on a V22
+# zy_panel=r46hv22 and zy_board=r46hv22, and on both zy_handheld=r46h (the
+# lines below, their # taken off). Its MENU is R3 (MENU > System > Hotkeys
+# sets another).
+#zy_panel=r46h
+#zy_board=r46h
+#zy_panel=r46hv22
+#zy_board=r46hv22
+#zy_handheld=r46h
+#
 # A CLONE BOARD? Black with every panel, too: some R36S units are clones,
 # even ones with R36S-V12 2023-08-18 printed on the board, the genuine V12's
 # own name. Their screen's reset and power and every button are wired to

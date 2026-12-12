@@ -9,7 +9,8 @@
  * their places and sizes, the shoulders on the back ledge, and the back
  * view that shows them; the TrimUI Smart Pro's (src/device/smartpro_model.c);
  * the R36S's (src/device/r36s_model.c), the R36S Plus's
- * (src/device/r36splus_model.c), the R36H's (src/device/r36h_model.c) and
+ * (src/device/r36splus_model.c), the R36H's (src/device/r36h_model.c), the
+ * R46H's (src/device/r46h_model.c) and
  * the TrimUI Brick Pro's (src/device/brickpro_model.c). Built with every handheld's profile (config/handhelds): a handheld whose
  * profile has a model of its own and no row in FACTS fails, never passes
  * unlooked at. No SDL. */
@@ -22,6 +23,7 @@
 #include "../src/device/profile.h"
 #include "../src/device/r36splus_measures.h"   /* the thin part */
 #include "../src/device/r36h_measures.h"
+#include "../src/device/r46h_measures.h"
 #include "../src/device/brickpro_measures.h"   /* the Brick Pro's, from TrimUI's sheet and views */
 #include "../src/design.h"
 
@@ -277,6 +279,66 @@ static void r36h(void)
 	   "r36h: as wide in the tutorial as the column a 4:3 canvas leaves it, halos too");
 	ck(m->flat && m->keep_tour.w > 0 && m->keep_tour.h > 0 && m->keep_tab.w > 0 && m->keep_tab.h > 0,
 	   "r36h: drawn flat, its kept boxes (--handheld-box holds them)");
+}
+
+/* The R46H's as src/device/r46h_model.c has them from its measures
+ * (r46h_measures.h): a landscape body, the d-pad over the left stick and A
+ * B X Y over the right stick, SELECT and START round beside the glass's top
+ * corners, the shoulders, POWER and the volume rocker's halves on the top
+ * edge, nothing on the sides, no FN: no MENU at all (its buttons table has
+ * none, src/device/r46h_buttons.h) */
+static void r46h(void)
+{
+	const td_model *m = &td_model_r46h;
+	const td_part *l1 = td_part_of(m, TD_L1), *l2 = td_part_of(m, TD_L2), *r1 = td_part_of(m, TD_R1);
+	const td_part *r2 = td_part_of(m, TD_R2), *pw = td_part_of(m, TD_POWER);
+	const td_part *vd = td_part_of(m, TD_VOLDN), *vu = td_part_of(m, TD_VOLUP);
+	const float half_w = m->body_w / 2.0f, half_h = m->body_h / 2.0f;
+	int i, top = 0, front = 0, sides = 0;
+
+	keys_once(m);
+	ck(m->art == TD_ART_R46H && m->body_w == R46H_BODY_W && m->body_h == R46H_BODY_H &&
+	   m->body_w > 2.0f * m->body_h, "r46h: its art, its landscape body from its measures");
+	for (i = 0; i < m->n_parts; i++) {
+		const td_part *p = &m->parts[i];
+
+		top += p->face == TD_FACE_TOP;
+		front += p->face == TD_FACE_FRONT;
+		sides += p->face == TD_FACE_LEFT || p->face == TD_FACE_RIGHT || p->face == TD_FACE_LEDGE;
+		/* L1 and R1 wrap round the corners, so no further than the body */
+		ck(fabsf(p->x) + p->r <= half_w + 0.5f, "r46h: every key inside the body's width");
+		if (p->face == TD_FACE_FRONT) ck(fabsf(p->z) + p->r < half_h, "r46h: a front key inside its height");
+		if (p->face == TD_FACE_TOP) ck(p->z > half_h, "r46h: a top key standing out of the top edge");
+		/* Clear of the glass: every front key beside it */
+		if (p->face == TD_FACE_FRONT)
+			ck(fabsf(p->x) - p->r > R46H_GLASS_W / 2.0f, "r46h: every front key beside the glass, none on it");
+	}
+	ck(front == 9 && top == 7 && sides == 0, "r46h: nine keys on the front (the sticks' too), seven on the top edge, none on the sides");
+	ck(!td_part_of(m, TD_MENU), "r46h: no MENU, no FN key on its case");
+	ck(td_part_of(m, TD_L3) && td_part_of(m, TD_L3)->x < 0.0f && td_part_of(m, TD_DPAD)->x < 0.0f &&
+	   td_part_of(m, TD_DPAD)->z > td_part_of(m, TD_L3)->z, "r46h: the d-pad over the left stick, at the left");
+	ck(td_part_of(m, TD_R3) && td_part_of(m, TD_R3)->x > 0.0f && td_part_of(m, TD_B)->z > td_part_of(m, TD_R3)->z &&
+	   near(td_part_of(m, TD_R3)->z, td_part_of(m, TD_L3)->z) && near(td_part_of(m, TD_DPAD)->z, td_part_of(m, TD_Y)->z),
+	   "r46h: A B X Y over the right stick, the sticks level, the d-pad level with A B X Y");
+	ck(td_part_of(m, TD_A)->x > td_part_of(m, TD_Y)->x && td_part_of(m, TD_X)->z > td_part_of(m, TD_B)->z &&
+	   near(td_part_of(m, TD_X)->x, td_part_of(m, TD_B)->x), "r46h: A right, B bottom, X top, Y left");
+	ck(td_part_of(m, TD_SELECT)->x < -half_w / 2.0f && td_part_of(m, TD_START)->x > half_w / 2.0f &&
+	   td_part_of(m, TD_SELECT)->z > td_part_of(m, TD_X)->z && near(td_part_of(m, TD_SELECT)->z, td_part_of(m, TD_START)->z),
+	   "r46h: SELECT and START over the keys, beside the glass's top corners");
+	ck(l1 && l2 && r1 && r2 && pw && vd && vu && l1->x < l2->x && l2->x < pw->x && pw->x < 0.0f &&
+	   0.0f < vd->x && vd->x < vu->x && vu->x < r2->x && r2->x < r1->x && l2->z == l1->z && r2->z == r1->z,
+	   "r46h: L1, L2, POWER left of the middle, VOL-, VOL+, R2, R1 right of it along the top");
+	ck(vu->x - vd->x <= vd->r + vu->r + 0.01f, "r46h: VOL- and VOL+ side by side, a rocker's halves");
+	ck(!td_part_of(m, TD_F1) && !td_part_of(m, TD_F2), "r46h: no brightness keys of its own");
+	ck(m->top.pitch == TD_PITCH_DEG && m->front.pitch == 0.0f && m->tab.pitch == 0.0f &&
+	   view_is(m->back, m->front.deg, m->front.s, m->front.pitch),
+	   "r46h: tilted back for the top edge's keys, level otherwise, its back view the front");
+	ck(m->right.deg > 0.0f && m->left.deg < 0.0f, "r46h: its sides' turns, for how far it may turn");
+	/* A 4:3 canvas's tutorial column: the lesson's stage starts at x 276 */
+	ck(m->front.s * m->body_w < 276.0f - 2.0f * 22.0f && m->keep_tour.l + m->keep_tour.w <= 276,
+	   "r46h: as wide in the tutorial as the column a 4:3 canvas leaves it, halos too");
+	ck(m->flat && m->keep_tour.w > 0 && m->keep_tour.h > 0 && m->keep_tab.w > 0 && m->keep_tab.h > 0,
+	   "r46h: drawn flat, its kept boxes (--handheld-box holds them)");
 }
 
 /* The R36S Plus's as src/device/r36splus_model.c draws it from
@@ -564,6 +626,7 @@ static const struct { const char *id; const td_model *model; void (*facts)(void)
 	{ "g350", &td_model_g350, g350 },
 	{ "r36splus", &td_model_r36splus, r36splus },
 	{ "r36h", &td_model_r36h, r36h },
+	{ "r46h", &td_model_r46h, r46h },
 	{ "brickpro", &td_model_brickpro, brickpro },
 };
 

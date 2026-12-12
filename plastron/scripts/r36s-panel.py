@@ -60,9 +60,14 @@ NO_ENABLE_WAIT = {
 # instead. The R36S Plus's ST7703, 720x720 (board R36S Plus-V20 2025-03-18):
 # all three of its stock trees (dArkOSen-R36S's, dArkOSRE-R36's and
 # arkos4clone's) say 153 x 85, a 16:9 panel's, for a 4.0 in square, 71.8 mm
-# a side by its diagonal (no unit measured yet).
+# a side by its diagonal (no unit measured yet). The R46H's two panels
+# (boards HL-R46H-V20 2025-09-09, 1024x768, and HL-R46H-V22 2026-03-12,
+# 640x480): their stock trees say the R36S's 52 x 70, for a 4.0 in 4:3
+# glass, 81.3 x 61.0 by its diagonal (no unit measured yet).
 PANEL_SIZE = {
     '2819d4e2bab93b8616025875d5ce965db86a65af7154ceea8cc6fae179a7624b': (72, 72, 'the R36S Plus\'s 4.0 in square'),
+    '7d3c3e91cd836c9e457053fcfd65d347723fd205705d569052e1994413d53b2d': (81, 61, 'the R46H\'s 4.0 in at 4:3 (V20)'),
+    '118338bb43f6d5b64fbc2b67417091491ebe9a90764314019ba85462fa673bab': (81, 61, 'the R46H\'s 4.0 in at 4:3 (V22)'),
 }
 
 
@@ -172,12 +177,19 @@ def panel_description(text, src):
     """The panel's generic-dsi lines out of a stock tree's text: its G line,
     one M line and its I lines; and the mode, the format and the number of
     init commands, for the report"""
+    # dtc writes the property as bytes ([...]), or as 32-bit cells (<...>)
+    # when its length is a multiple of 4, as board HL-R46H-V22's is: the same
+    # bytes, four a cell, big-endian
     m = re.search(r'panel-init-sequence\s*=\s*\[([0-9a-fA-F\s]*)\]', text)
-    if not m:
+    cm = None if m else re.search(r'panel-init-sequence\s*=\s*<((?:0x)?[0-9a-fA-F\s]*(?:\s+0x[0-9a-fA-F]+)*)>', text)
+    if not m and not cm:
         sys.exit('r36s-panel: no panel-init-sequence in %s: not an R36S firmware\'s device tree?' % src)
-    body = node_around(text, m.start())
+    body = node_around(text, (m or cm).start())
     props = own_lines(body)
-    seq = [int(b, 16) for b in m.group(1).split()]
+    if m:
+        seq = [int(b, 16) for b in m.group(1).split()]
+    else:
+        seq = [b for c in cm.group(1).split() for b in struct.pack('>I', int(c, 0))]
     modes, native = timings(body)
     width, height = one(props, 'width-mm', 52), one(props, 'height-mm', 70)
     # The panel's power-up waits and DSI flags as the overlay that lit

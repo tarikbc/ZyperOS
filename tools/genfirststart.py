@@ -9,7 +9,9 @@
                                                 4:3 block, into DIR (not kept: the
                                                 R36S Plus's, which plastron's
                                                 make-splash-frames.py --first-start-r36splus
-                                                takes from build/first-start-r36splus)
+                                                takes from build/first-start-r36splus; the
+                                                R46H's 1024x768, --first-start-r46h's
+                                                build/first-start-r46h)
 
 A card with no ZyperOS on it gets the copy the system image carries on its
 first start, and a newer system image puts its own in the same way on its

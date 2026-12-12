@@ -1,0 +1,32 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * The R46H's board HL-R46H-V20 2025-09-09: the R36S's genuine board in a
+ * landscape case of its own, with a 1024x768 panel (overlays/panel-r46h.dtbo)
+ * and a vibration motor, on ZyperOS's R36S tree
+ * (rk3326-gameconsole-r36s-zyperos.dts). r36s-boot.txt's zy_board=r46h lays
+ * it on the tree after the panel's overlay (boot-slots.cmd).
+ *
+ * Its stock tree (rk3326-r46h-linux.dtb, read as data) is board R36S-V21
+ * 2024-12-18 2544's but for its name, its panel, its backlight's supply and
+ * PWM period, and one node more: a motor on GPIO2_C5, active high, as a
+ * gpio-motor of the stock kernel's own, off at the start. Its battery
+ * (3380 mAh and its curve) and charger are the genuine tree's already.
+ *
+ * The motor here is the joypad's force feedback, as the GKD Pixel 2's motor
+ * is (on PWM0 there): rocknix-singleadc-joypad drives the line itself
+ * (plastron's kernel patch 9-px2-joypad-gpio-rumble.patch), on while a game
+ * asks for any rumble and off when it stops, as mainline's gpio-vibrator
+ * drives such a motor. So games, ports and the launcher reach it through the
+ * pad as on the Pixel 2. Not every R46H has the motor fitted; the line is
+ * there either way.
+ */
+&joypad {
+	rumble-gpios = <&gpio2 21 0>;	/* GPIO2_C5, active high */
+};
+
+/* Its name in each start's log (sd/r36s/device.sh) */
+&{/} {
+	model = "HL-R46H-V20 2025-09-09";
+};

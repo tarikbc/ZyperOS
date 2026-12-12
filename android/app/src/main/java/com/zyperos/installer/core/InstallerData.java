@@ -64,8 +64,10 @@ public final class InstallerData {
         public final String clone;
         /** A clone board known to run its stock tree */
         public final boolean tested;
-        /** The handheld its zy_handheld= line names (the R36H's boards), or null */
+        /** The handheld its zy_handheld= line names (the R36H's and the R46H's boards), or null */
         public final String handheld;
+        /** The board's own parts its zy_board= line names (the R46H's boards), or null */
+        public final String parts;
 
         Board(Map<String, Object> o) {
             id = Json.str(o, "id");
@@ -75,6 +77,7 @@ public final class InstallerData {
             clone = Json.strOrNull(o, "clone");
             tested = Json.bool(o, "tested");
             handheld = Json.strOrNull(o, "handheld");
+            parts = Json.strOrNull(o, "parts");
         }
 
         /** The value written in r36s-boot.txt: its panel or its clone board; null for nothing */
@@ -132,6 +135,8 @@ public final class InstallerData {
         public final List<String> clones;
         /** The handhelds a board's zy_handheld= line may name */
         public final List<String> handhelds;
+        /** The board's own parts a board's zy_board= line may name (overlays/board-ID.dtbo) */
+        public final List<String> boardParts;
         public final List<Board> boards;
 
         R36s(Map<String, Object> o) {
@@ -140,6 +145,7 @@ public final class InstallerData {
             panels = Collections.unmodifiableList(Json.strings(o, "panels"));
             clones = Collections.unmodifiableList(Json.strings(o, "clones"));
             handhelds = Collections.unmodifiableList(Json.strings(o, "handhelds"));
+            boardParts = Collections.unmodifiableList(Json.strings(o, "board_parts"));
             List<Board> b = new ArrayList<>();
             for (Object v : Json.list(o.get("boards"), "boards")) b.add(new Board(Json.obj(v, "a board")));
             boards = Collections.unmodifiableList(b);

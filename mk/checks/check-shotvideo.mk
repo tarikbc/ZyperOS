@@ -10,7 +10,7 @@ CHECKS += check-shotvideo
 #| frame's size and opaque, the picture in its place (its own part of the texture), the band, the
 #| soft edge blended over the picture as the panel blends it, and the ground around; on the Pixel
 #| 2's turned panel, the R36S's, the R36H's, the G350's and QEMU's, the R36S Plus's square one under its 1024 x
-#| 1024 canvas, and the Smart Pro's scaled canvas, where 1.1.1-rc.11
+#| 1024 canvas, the R46H's 1024 x 768 one, and the Smart Pro's scaled canvas, where 1.1.1-rc.11
 #| saved a blank player (a hole where the video is), and with CRT Curved on and on the Brick's own
 #| panel, where the picture is in the frame; the shot taken once, on the frame asked for, and the
 #| frame's draw color given back; a frame with no shot asked makes and reads back nothing more.
