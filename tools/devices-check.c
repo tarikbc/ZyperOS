@@ -237,6 +237,40 @@ static void smartpro(void)
 	ck(p->batt_empty_mv == 3400, "smartpro: the Brick's 3.40 V, the same chip and cell, until measured");
 }
 
+/* The Smart Pro S: an A523 of its own image in the Smart Pro's body, its
+ * facts from TrimUI's firmware 1.0.1 (src/device/smartpros_profile.c), and
+ * only what ZyperOS runs on it on until a unit has tried the rest */
+static void smartpros(void)
+{
+	const device_profile *p = &device_profile_smartpros;
+	const dev_button *menu = dev_button_of(p, IN_MENU), *home = dev_button_of(p, IN_HOME);
+
+	ck(!strcmp(p->id, "smartpros") && !strcmp(p->userdata, "smartpros") &&
+	   !strcmp(p->boot_label, "SMARTSBOOT") && strlen(p->boot_label) <= 11,
+	   "smartpros: its id, folder and boot label (a FAT label, 11 at most)");
+	ck(p->screen.panel_w == 720 && p->screen.panel_h == 1280 && p->screen.turn % 180 == 90 &&
+	   p->screen.aspect_w == 16 && p->screen.aspect_h == 9 &&
+	   near(p->screen.active_w_mm, 109.8f) && near(p->screen.active_h_mm, 61.8f),
+	   "smartpros: the Smart Pro's 720x1280 panel, turned a quarter, 16:9, 109.8 x 61.8 mm");
+	ck(p->chords.bright == DEV_BRIGHT_MENU_VOL && p->chords.menu_on_release && !p->chords.lr2_taps &&
+	   !p->chords.battery_chord && p->chords.home_chord && p->chords.home_key && p->chords.stick_dpad,
+	   "smartpros: brightness on MENU+VOL, MENU on release, Home on MENU+START and on HOME, L2 and R2 "
+	   "plain keys (no lights yet)");
+	ck(p->model == &td_model_smartpros && p->gpu_shaders && p->gpu_frames && !p->speaker_mono &&
+	   p->wifi == DEV_WIFI_BUILTIN && p->mute_switch && p->stick_gains,
+	   "smartpros: its own drawing, the GPU path, two speakers, its own Wi-Fi, the FN switch as mute, "
+	   "sppad's stick gains");
+	ck(!p->bluetooth && !p->rumble && !p->player2 && !p->link_wifi && !p->link_cable && !p->screen_colors &&
+	   p->side_lights == 0,
+	   "smartpros: Bluetooth, the motor, Player 2, the Link Cable, Screen Colors and the LEDs off until tried");
+	ck(menu && !strcmp(menu->label, "MENU") && menu->icon == DEV_ICON_NONE && home &&
+	   !strcmp(home->label, "HOME") && dev_button_of(p, IN_L3) && dev_button_of(p, IN_R3),
+	   "smartpros: MENU and HOME as words, and the sticks' clicks");
+	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN),
+	   "smartpros: no brightness keys of its own");
+	ck(p->batt_empty_mv == 3400, "smartpros: the Smart Pro's 3.40 V, the same chip and cell, until measured");
+}
+
 /* The R36S: a start for volunteers (docs/devices/r36s.md), its facts from
  * ROCKNIX's device tree and photos of a real one */
 static void r36s(void)
@@ -1242,7 +1276,7 @@ static void size_floor(void)
  * passes unlooked at. */
 static const struct { const char *id; void (*facts)(void); } FACTS[] = {
 	{ "pixel2", pixel2 }, { "brick", brick }, { "smartpro", smartpro }, { "r36s", r36s }, { "g350", g350 },
-	{ "r36splus", r36splus }, { "r36h", r36h }, { "brickpro", brickpro },
+	{ "smartpros", smartpros }, { "r36splus", r36splus }, { "r36h", r36h }, { "brickpro", brickpro },
 };
 
 /* HANDHELDS' builds: the image's whose id is the handheld's, else the one

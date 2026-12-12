@@ -278,7 +278,7 @@ class ZyperHomeActivity : ComponentActivity() {
     @Composable
     private fun WriteStep(s: UiState, z: ZyColors, h: InstallerData.Handheld) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (h.brickSystem) {
+            if (h.closed) {
                 Text(stringResource(R.string.zy_closed_note, h.name), color = z.textSoft, fontFamily = Lexend, fontSize = Design.TYPE_META.sp)
             }
             val erases = s.mode != InstallMode.UPDATE_CARD

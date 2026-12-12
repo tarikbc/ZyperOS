@@ -1,8 +1,9 @@
-// The TrimUI Brick's closed files, the player's own copy (ZyperOS's spec,
-// section 7): Imagination's PowerVR libraries and GPU firmware, and XRadio's
-// Wi-Fi and Bluetooth firmware, which the Smart Pro's system needs too.
-// ZyperOS's images carry none of them. Each image's system has its own lists
-// of them, /usr/share/zyperos/closed/*.list in its root, which its start
+// A handheld's closed files, the player's own copy (ZyperOS's spec, section
+// 7): for the TrimUI Brick's system (the Brick's and the Smart Pro's),
+// Imagination's PowerVR libraries and GPU firmware, and XRadio's Wi-Fi and
+// Bluetooth firmware. ZyperOS's images carry none of them. Each image whose
+// handheld needs them (cards::Spec's closed) has its own lists of them in its
+// system, /usr/share/zyperos/closed/*.list in its root, which its start
 // checks the card against (plastron's init.d/brick, closed_check): a file's
 // name on the card and its size, and from 1.1.1 on its SHA-256 and where it
 // is published. The installer reads those lists from the image it writes,
@@ -77,8 +78,12 @@ const BEFORE_SUMS: [(&str, &str, &str); 13] = [
     ("sdd_xr829.bin", "package/firmware/linux-firmware/xr829/sdd_xr829.bin", "a504e3517d45b70404495c6a810fd04231a5d70143d9efac9ffd3de4caf14cdd"),
 ];
 
-/// The biggest a closed file can be: the GPU's compiler is under 2 MB
-const MAX_BYTES: u64 = 16 << 20;
+/// The biggest a closed file can be, which a list line and a download are
+/// held to: the largest any image lists, ARM's Mali-G57 driver for the TrimUI
+/// Smart Pro S (libmali.so.0.32.0, 49377264 bytes, 47.1 MiB), with room for a
+/// later build of it. Each file is read whole into memory, here and in the
+/// Android app.
+const MAX_BYTES: u64 = 64 << 20;
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
@@ -92,17 +97,17 @@ fn sum_of(bytes: &[u8]) -> String {
 /// theirs, so no one else can put a file or a link where the closed files
 /// are kept
 fn private_dir(dir: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("Making a folder for the Brick's files: {e}"))?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("Making a folder for the closed files: {e}"))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
-        let meta = std::fs::symlink_metadata(dir).map_err(|e| format!("The Brick's files' folder: {e}"))?;
+        let meta = std::fs::symlink_metadata(dir).map_err(|e| format!("The closed files' folder: {e}"))?;
         // SAFETY: geteuid has no preconditions and cannot fail
         if !meta.is_dir() || meta.uid() != unsafe { libc::geteuid() } {
-            return Err("The folder for the Brick's files isn't this user's own.".into());
+            return Err("The folder for the closed files isn't this user's own.".into());
         }
         std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
-            .map_err(|e| format!("The Brick's files' folder: {e}"))?;
+            .map_err(|e| format!("The closed files' folder: {e}"))?;
     }
     Ok(())
 }
@@ -251,10 +256,10 @@ pub fn fetch(
         if !kept {
             let from = host(&f.url);
             let bytes = get(&f.url)
-                .map_err(|e| format!("Couldn't get the Brick's file {} from {from}: {e}. Nothing was written.", f.name))?;
+                .map_err(|e| format!("Couldn't get the closed file {} from {from}: {e}. Nothing was written.", f.name))?;
             if sum_of(&bytes) != f.sha256 {
                 return Err(format!(
-                    "The Brick's file {} from {from} isn't the one the image needs (its checksum differs). Nothing was written.",
+                    "The closed file {} from {from} isn't the one the image needs (its checksum differs). Nothing was written.",
                     f.name
                 ));
             }
@@ -262,7 +267,7 @@ pub fn fetch(
             // don't agree is a card that can't start
             if bytes.len() as u64 != f.size {
                 return Err(format!(
-                    "The image's list says the Brick's file {} is {} bytes, and the one with its checksum is {}. Nothing was written.",
+                    "The image's list says the closed file {} is {} bytes, and the one with its checksum is {}. Nothing was written.",
                     f.name,
                     f.size,
                     bytes.len()
@@ -271,7 +276,7 @@ pub fn fetch(
             let part = cache.join(format!("{}.part", f.name));
             write_new(&part, &bytes)
                 .and_then(|_| std::fs::rename(&part, &path))
-                .map_err(|e| format!("Keeping the Brick's file {}: {e}", f.name))?;
+                .map_err(|e| format!("Keeping the closed file {}: {e}", f.name))?;
         }
         done += f.size;
         out.push(path);
@@ -316,9 +321,9 @@ pub fn load_checked(list: &[ClosedFile], files: &[PathBuf]) -> Result<Vec<(Strin
                 .iter()
                 .find(|f| f.name == name)
                 .ok_or_else(|| format!("{name} isn't one of the files the image needs."))?;
-            let bytes = read_no_follow(path).map_err(|e| format!("Reading the Brick's file {name}: {e}"))?;
+            let bytes = read_no_follow(path).map_err(|e| format!("Reading the closed file {name}: {e}"))?;
             if bytes.len() as u64 != want.size || sum_of(&bytes) != want.sha256 {
-                return Err(format!("The Brick's file {name} changed after it was checked. Nothing was written."));
+                return Err(format!("The closed file {name} changed after it was checked. Nothing was written."));
             }
             Ok((name.to_string(), bytes))
         })
@@ -326,8 +331,8 @@ pub fn load_checked(list: &[ClosedFile], files: &[PathBuf]) -> Result<Vec<(Strin
     for f in list {
         match checked.iter().filter(|(n, _)| *n == f.name).count() {
             1 => {}
-            0 => return Err(format!("The image needs the Brick's file {}, and it wasn't fetched. Nothing was written.", f.name)),
-            _ => return Err(format!("The Brick's file {} was given twice. Nothing was written.", f.name)),
+            0 => return Err(format!("The image needs the closed file {}, and it wasn't fetched. Nothing was written.", f.name)),
+            _ => return Err(format!("The closed file {} was given twice. Nothing was written.", f.name)),
         }
     }
     Ok(checked)
@@ -377,7 +382,7 @@ fn no_room(folders: &[(&str, &Files)], need: &[u64], free: u64) -> String {
             )
         }
         None => format!(
-            "The Brick's files don't fit in the card image's boot partition: they need {} MB, and {} MB are free. \
+            "The closed files don't fit in the card image's boot partition: they need {} MB, and {} MB are free. \
              Nothing was written.",
             mb(need.iter().sum()),
             mb(free)
@@ -386,7 +391,7 @@ fn no_room(folders: &[(&str, &Files)], need: &[u64], free: u64) -> String {
 }
 
 /// A boot partition's FAT (its whole bytes) with each folder's files (closed/
-/// for the Brick's, pico8/ for the player's PICO-8): a folder made if it isn't
+/// for the closed files, pico8/ for the player's PICO-8): a folder made if it isn't
 /// there, a file there already written over, everything else left as it was.
 /// Refused, with nothing changed, when they don't fit in its free space.
 pub fn into_boot(boot: Vec<u8>, folders: &[(&str, &Files)]) -> Result<Vec<u8>, String> {
@@ -573,6 +578,19 @@ pub(crate) mod tests {
         assert_eq!(wifi.size, 175384);
         assert_eq!(wifi.sha256, "f702cd028538830b8c197c90efd76f6de278a04caec8d626d6625d32ab0669e4");
         assert_eq!(wifi.url, "https://raw.githubusercontent.com/knulli-cfw/knulli-linux/7dabcbbfaa93512530e99a130e40ab1e4166987a/board/allwinner/a133/fsoverlay/lib/firmware/fw_xr829.bin");
+    }
+
+    /// ARM's Mali-G57 driver, the largest closed file an image lists (the
+    /// TrimUI Smart Pro S's mali-g57.list), is a line like any other
+    #[test]
+    fn reads_the_largest_file_a_list_names() {
+        let name = "c281fdb19a4384e4-libmali.so.0.32.0";
+        let url = "https://raw.githubusercontent.com/knulli-cfw/mali-g57-sunxi-drivers/fe75f26365e6027bafdfe8c20359db04177f8f83/fbdev/arm64/libmali.so.0.32.0";
+        // Its name's 16 digits, the rest of the sum standing in
+        let line = format!("49377264 {name} c281fdb19a4384e4{} {url}", "0".repeat(48));
+        let mali = parse_list(&line).unwrap().remove(0);
+        assert_eq!((mali.size, mali.name.as_str(), mali.url.as_str()), (49377264, name, url));
+        assert!(mali.size <= MAX_BYTES);
     }
 
     #[test]

@@ -19,7 +19,8 @@
 # commercial caching service.
 #
 # The unit tests read files from the rest of the repository: the desktop
-# installer's squashfs fixtures and the R36S's r36s-boot.txt.
+# installer's squashfs fixtures, the R36S's r36s-boot.txt, and each plastron
+# board's flavor and genimage.cfg.
 name: Android installer
 
 on:
@@ -29,12 +30,17 @@ on:
       - android/**
       - installer/src-tauri/testdata/**
       - plastron/buildroot/board/r36s/r36s-boot.txt
+      - plastron/buildroot/board/*/genimage.cfg
+      - plastron/buildroot/board/*/*.flavor
       - .github/workflows/android.yml
   pull_request:
     paths:
       - android/**
       - installer/src-tauri/testdata/**
       - plastron/buildroot/board/r36s/r36s-boot.txt
+      # Each handheld's card layout, which the data's update_skip is held to
+      - plastron/buildroot/board/*/genimage.cfg
+      - plastron/buildroot/board/*/*.flavor
       - .github/workflows/android.yml
   workflow_dispatch:
 

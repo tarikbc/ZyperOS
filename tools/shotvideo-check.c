@@ -392,6 +392,8 @@ int main(int argc, char **argv)
 		  768, 640, 480, true, false },
 		{ "r36splus", "the R36S Plus (its 1024 x 1024 canvas on a 720 x 720 panel)", 1024, 1024, 720, 720, true,
 		  false },
+		{ "smartpros", "the Smart Pro S (its 1368 x 768 canvas on a 720 x 1280 panel, turned)", 1368, 768, 720,
+		  1280, true, false },
 	};
 #else
 	static const sv_case cases[] = {

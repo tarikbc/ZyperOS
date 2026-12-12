@@ -1,0 +1,3 @@
+# The USB cable's gadget as a computer sees the TrimUI Smart Pro S
+# (board/brick's init.d/usbgadget, which this board runs)
+PRODUCT="TrimUI Smart Pro S"

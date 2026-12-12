@@ -239,3 +239,51 @@ The poster uses the Pixel 2 poster's pose, studio and scale (8.807 px a
 millimetre), 880 x 1280 for the 128 mm tall G350 (`frame_mm = 145.33`), with
 `res/readme/g350/systems.png` on its screen (or `G350_SCREEN`), and
 `res/readme/g350/nowplaying.png` for `g350-music.png`.
+
+## TrimUI Smart Pro S
+
+`smartpros.glb`, `smartpros-poster.webp`, `smartpros-thumb.png` and
+`smartpros-music.png` are the TrimUI Smart Pro S. TrimUI keeps the Smart
+Pro's body and layout (187.4 x 79.8 x 17.2 mm published, the Smart Pro's
+188 x 80 x 17 within the model's precision), so `tools/build-smartpros-model.py`
+runs `tools/build-smartpro-model.py` with `--smartpros`: the same body and
+parts, with what the S changes on the outside. Those are measured on
+TrimUI's six-view product image of the yellow Smart Pro S (5.54 px a
+millimetre, the Smart Pro's six-view's scale) and on the key test picture in
+its firmware 1.0.1, which is the Smart Pro's own drawing with one key added
+(4.24 px a millimetre), the numbers `src/device/smartpros_model.c` draws the
+launcher's Smart Pro S with:
+
+- HOME, a round key 4.1 across on the top edge, its middle 20.8 mm left of
+  the body's, between POWER and the USB-C port, as proud as POWER;
+- POWER, 9.0 long, its middle 35.7 mm left (the Smart Pro's six-view shows
+  its own 10.6 long);
+- the fan's exhaust on the back under the top edge: two rows of round holes
+  1.6 across and 2.2 apart, 12 over 13, their middle 38.9 mm right of the
+  body's as the front faces you, 7.6 and 9.6 under the top edge;
+- its intake lower on the back, under the exhaust, about (39.2, -1.1) and 24
+  across. On the S its slots are cut in three discs that draw TrimUI's mark,
+  which no model here carries: the model has one disc of slots with the
+  three's area, 19.7 across.
+
+Everything else is the Smart Pro's: TrimUI's key test pictures of the two
+are one drawing but HOME, and the S's six-view shows the triggers reaching
+as far behind the back. It is the yellow Smart Pro S of that image,
+`#f5b34a` on its flat face below the glass, the keys, shoulders and d-pad
+black, the sticks' caps dark grey in light grey rings. The posters' studio
+and its AgX view wash a bright yellow toward white whatever the coat, so the
+shell is `f0a000`, the photo's hue at full colour, and the poster's face
+comes out about `#e8be86`, the nearest it keeps (`SMARTPROS_SHELL` sets
+another). On the page its `model.studio` (less of the studio's reflections
+and its softbox, a lighter tone, almost no clear coat) puts the face at
+about `#e7bc54`, the nearest three.js keeps to the photo's with that shell.
+The images are reference only: nothing is traced from them, and none of
+TrimUI's marks is on the model.
+
+```sh
+blender --background --python-exit-code 1 --python tools/build-smartpros-model.py -- --render
+```
+
+The poster uses the Smart Pro's pose, studio and scale, 1720 x 880, with
+`res/readme/smartpros/systems.png` on its screen (or `SMARTPROS_SCREEN`), and
+`res/readme/smartpros/nowplaying.png` for `smartpros-music.png`.

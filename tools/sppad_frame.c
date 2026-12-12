@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The Smart Pro's controls with no device in them (tools/sppad.h): frames,
- * buttons as keys, sticks as axes. tools/sppad.c reads the ports with them,
- * tools/sppad-check.c holds them on a computer. */
+/* The two serial halves' controls with no device in them (tools/sppad.h):
+ * frames as each board lays them out, buttons as keys, sticks as axes.
+ * tools/sppad.c reads the ports with them, tools/sppad-check.c holds them on
+ * a computer. */
 #include <stdbool.h>
 #include "sppad.h"
 
@@ -26,9 +27,17 @@ static void resync(sp_reader *r)
 	r->n -= i;
 }
 
-int sp_feed(sp_reader *r, const uint8_t *p, size_t n, sp_frame *out, int max)
+/* A word of the frame, as the board orders its bytes */
+static uint16_t word(const sp_board *b, const uint8_t *at)
 {
-	int got = 0;
+	return b->sticks_le ? (uint16_t)(at[0] | at[1] << 8) : (uint16_t)(at[0] << 8 | at[1]);
+}
+
+int sp_feed(sp_reader *r, const sp_board *b, sp_half half, const uint8_t *p, size_t n, sp_frame *out,
+            int max)
+{
+	const int len = b->frame_len;
+	int got = 0, k;
 	size_t i;
 
 	for (i = 0; i < n; i++) {
@@ -37,16 +46,19 @@ int sp_feed(sp_reader *r, const uint8_t *p, size_t n, sp_frame *out, int max)
 			continue;
 		}
 		r->buf[r->n++] = p[i];
-		if (r->n < SP_FRAME_LEN) continue;
-		if (r->buf[SP_FRAME_LEN - 1] != SP_TAIL) {
+		if (r->n < len) continue;
+		if (r->buf[len - 1] != SP_TAIL) {
 			resync(r);
 			continue;
 		}
 		r->frames++;
 		if (got < max) {
-			out[got].buttons = r->buf[2];
-			out[got].x = (uint16_t)(r->buf[3] << 8 | r->buf[4]);
-			out[got].y = (uint16_t)(r->buf[5] << 8 | r->buf[6]);
+			sp_mask m = 0;
+
+			for (k = 0; k < b->mask_len; k++) m |= (sp_mask)r->buf[2 + k] << (8 * k);
+			out[got].buttons = m;
+			out[got].x = word(b, r->buf + b->stick_at[half]);
+			out[got].y = word(b, r->buf + b->stick_at[half] + 2);
 			got++;
 		} else {
 			r->lost++;
@@ -56,43 +68,20 @@ int sp_feed(sp_reader *r, const uint8_t *p, size_t n, sp_frame *out, int max)
 	return got;
 }
 
-/* The bits as Trimui_Inputd reads them, the right half's face buttons as a
- * real Smart Pro sends them (moroboshi69's, 2026-11-30: read the other way
- * round, A and B and X and Y came out swapped); the keys the GKD Pixel 2's
- * pad sends, as the Brick's brick-pad does (plastron's patch 0039) */
-const sp_button sp_buttons[] = {
-	{ SP_LEFT,  0x01, BTN_TL,         "L1" },
-	{ SP_LEFT,  0x02, BTN_TL2,        "L2" },
-	{ SP_LEFT,  0x04, BTN_DPAD_UP,    "Up" },
-	{ SP_LEFT,  0x08, BTN_DPAD_LEFT,  "Left" },
-	{ SP_LEFT,  0x10, BTN_DPAD_RIGHT, "Right" },
-	{ SP_LEFT,  0x20, BTN_DPAD_DOWN,  "Down" },
-	{ SP_LEFT,  0x80, BTN_MODE,       "Menu" },
-	{ SP_RIGHT, 0x01, BTN_TR,         "R1" },
-	{ SP_RIGHT, 0x02, BTN_TR2,        "R2" },
-	{ SP_RIGHT, 0x04, BTN_NORTH,      "X" },
-	{ SP_RIGHT, 0x08, BTN_WEST,       "Y" },
-	{ SP_RIGHT, 0x10, BTN_SOUTH,      "A" },
-	{ SP_RIGHT, 0x20, BTN_EAST,       "B" },
-	{ SP_RIGHT, 0x40, BTN_SELECT,     "Select" },
-	{ SP_RIGHT, 0x80, BTN_START,      "Start" },
-};
-const int sp_n_buttons = (int)(sizeof sp_buttons / sizeof sp_buttons[0]);
-
 /* One frame carries every key of a half at once, so a chord pressed together
  * (MENU+L2, the lock) arrives in one frame. Said in the table's order, L2
  * came before MENU, and the launcher saw a lone L2 and then MENU. So, in one
  * frame: the other keys' releases, MENU going down, the other keys' presses,
  * MENU coming up. MENU is held under whatever goes down with it, and still
  * held under whatever comes up with it. */
-int sp_key_changes(sp_half half, uint8_t was, uint8_t now, int *codes, int *values, int max)
+int sp_key_changes(const sp_board *bd, sp_half half, sp_mask was, sp_mask now, int *codes, int *values, int max)
 {
-	uint8_t changed = was ^ now;
+	sp_mask changed = was ^ now;
 	int pass, i, n = 0;
 
 	for (pass = 0; pass < 4; pass++)
-		for (i = 0; i < sp_n_buttons && n < max; i++) {
-			const sp_button *b = &sp_buttons[i];
+		for (i = 0; i < bd->n_buttons && n < max; i++) {
+			const sp_button *b = &bd->buttons[i];
 			int down = (now & b->bit) ? 1 : 0;
 			bool menu = b->code == BTN_MODE;
 
@@ -149,14 +138,15 @@ int sp_axis_value(sp_axis *a, int raw)
 	if (!a->learned && !learn_centre(a, raw)) return 0;
 	if (raw < a->lo) a->lo = raw;
 	if (raw > a->hi) a->hi = raw;
-	/* As reported: the controller's axes run the other way */
-	r = a->centre - raw;
+	/* As reported: turned, the controller's axis running the other way,
+	 * or as read (sp_board's x_ahead) */
+	r = a->ahead ? raw - a->centre : a->centre - raw;
 	if (a->measure) return r > SP_AXIS_MAX ? SP_AXIS_MAX : r < -SP_AXIS_MAX ? -SP_AXIS_MAX : r;
 	if ((g = a->gain[r < 0 ? 0 : 1]) > 0) {
 		full = (long)(r < 0 ? -r : r) * g / 100;
 	} else {
 		/* Learned as it goes: the furthest seen that way is the end */
-		const int span = r < 0 ? a->hi - a->centre : a->centre - a->lo;
+		const int span = (r < 0) != a->ahead ? a->hi - a->centre : a->centre - a->lo;
 
 		if (span < 1) return 0;
 		full = (long)(r < 0 ? -r : r) * SP_AXIS_MAX / span;
@@ -174,7 +164,7 @@ int sp_axis_gain(const sp_axis *a, int way)
 
 	if (!a->learned) return 0;
 	if (a->gain[way ? 1 : 0] > 0) return a->gain[way ? 1 : 0];
-	span = way ? a->centre - a->lo : a->hi - a->centre;
+	span = (way != 0) != a->ahead ? a->centre - a->lo : a->hi - a->centre;
 	if (span < 1) return 0;
 	return -(int)(((long)SP_AXIS_MAX * 100 + span / 2) / span);
 }

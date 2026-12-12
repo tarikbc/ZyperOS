@@ -46,6 +46,10 @@ start() {
 	smartpro) product="TrimUI Smart Pro" ;;
 	*) product="TrimUI Brick" ;;
 	esac
+	# A board of its own that runs this script names itself in its overlay
+	# (the Smart Pro S's etc/default/usbgadget)
+	[ -f /etc/default/usbgadget ] && . /etc/default/usbgadget
+	product=${PRODUCT:-$product}
 	# This handheld's own address, the computer's, both MAC addresses and
 	# the cable's udhcpd file, as the launcher makes them (its
 	# plat_cable_id): from the device tree's serial, or the value kept in

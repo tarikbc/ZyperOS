@@ -10,7 +10,7 @@
       "name": "GKD Pixel 2",
       "boot_label": "PX2BOOT",
       "released": true,
-      "brick_system": false,
+      "closed": false,
       "update_skip": 32768,
       "boards": false,
       "carried_by": ""
@@ -20,7 +20,7 @@
       "name": "TrimUI Brick",
       "boot_label": "BRICKBOOT",
       "released": true,
-      "brick_system": true,
+      "closed": true,
       "update_skip": 131072,
       "boards": false,
       "carried_by": ""
@@ -30,7 +30,7 @@
       "name": "TrimUI Smart Pro",
       "boot_label": "SMARTBOOT",
       "released": true,
-      "brick_system": true,
+      "closed": true,
       "update_skip": 131072,
       "boards": false,
       "carried_by": ""
@@ -40,7 +40,7 @@
       "name": "R36S",
       "boot_label": "R36SBOOT",
       "released": true,
-      "brick_system": false,
+      "closed": false,
       "update_skip": 32768,
       "boards": true,
       "carried_by": ""
@@ -50,7 +50,7 @@
       "name": "TrimUI Brick Pro",
       "boot_label": "BRICKBOOT",
       "released": true,
-      "brick_system": true,
+      "closed": true,
       "update_skip": 131072,
       "boards": false,
       "carried_by": "brick"
@@ -60,8 +60,18 @@
       "name": "BatleXP G350",
       "boot_label": "G350BOOT",
       "released": true,
-      "brick_system": false,
+      "closed": false,
       "update_skip": 32768,
+      "boards": false,
+      "carried_by": ""
+    },
+    {
+      "id": "smartpros",
+      "name": "TrimUI Smart Pro S",
+      "boot_label": "SMARTSBOOT",
+      "released": false,
+      "closed": true,
+      "update_skip": 131072,
       "boards": false,
       "carried_by": ""
     }
@@ -402,7 +412,7 @@
     "suffix": ".list",
     "folder": "closed",
     "root_partition": 2,
-    "max_bytes": 16777216,
+    "max_bytes": 67108864,
     "sdk": "https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/",
     "before_sums": [
       {

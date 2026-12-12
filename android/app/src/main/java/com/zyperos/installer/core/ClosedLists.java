@@ -147,7 +147,7 @@ public final class ClosedLists {
     /**
      * The closed files the image's own system needs, from its lists: every file of every list,
      * each once. Empty for an image whose system has no lists (before 1.0.6, which carries its
-     * own copies) and for a handheld not on the Brick's system.
+     * own copies). Read only for a handheld whose images list them (InstallerData's closed).
      */
     public static List<ClosedFile> ofImage(ImageSource image, InstallerData data) throws IOException {
         byte[] head;

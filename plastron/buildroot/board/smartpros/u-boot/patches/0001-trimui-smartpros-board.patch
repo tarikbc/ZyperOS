@@ -1,0 +1,123 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Sat, 12 Dec 2026 12:00:00 -0300
+Subject: [PATCH] The TrimUI Smart Pro S (TG5050: A523, LPDDR4, AXP717): a
+ device tree with what U-Boot needs (the SD card, the PMIC, the serial
+ port; the eMMC left out on purpose) and its defconfig: the DRAM values of
+ TrimUI's own boot0 (its dram_para, the same words as sys_config.fex's) at
+ 1200 MHz, DCDC2 at 920 mV and DCDC3 at 1.1 V as TrimUI's boot0 leaves
+ them, and the Brick's boot: boot.scr from the card's first partition
+ (FAT), and when it is not there or returns, slot a's uncompressed kernel,
+ initramfs and device tree. U-Boot records its own timings in the device
+ tree it hands Linux (bootstage); the serial port runs at 1.5 Mbaud,
+ nothing listening, so U-Boot never waits on it; no networking, USB or EFI
+
+---
+diff --git a/configs/trimui-smartpros_defconfig b/configs/trimui-smartpros_defconfig
+new file mode 100644
+index 0000000..aacc40a
+--- /dev/null
++++ b/configs/trimui-smartpros_defconfig
+@@ -0,0 +1,49 @@
++CONFIG_ARM=y
++CONFIG_ARCH_SUNXI=y
++CONFIG_DEFAULT_DEVICE_TREE="allwinner/sun55i-a523-trimui-smart-pro-s"
++CONFIG_SPL=y
++CONFIG_DRAM_SUNXI_DX_ODT=0x07070707
++CONFIG_DRAM_SUNXI_DX_DRI=0x0d0d0d0d
++CONFIG_DRAM_SUNXI_CA_DRI=0x0e0e
++CONFIG_DRAM_SUNXI_ODT_EN=0x84848484
++CONFIG_DRAM_SUNXI_TPR0=0x80808080
++CONFIG_DRAM_SUNXI_TPR1=0x06060606
++CONFIG_DRAM_SUNXI_TPR2=0x1f090503
++CONFIG_DRAM_SUNXI_TPR6=0x3a000000
++CONFIG_DRAM_SUNXI_TPR10=0x862f3333
++CONFIG_DRAM_SUNXI_TPR11=0xc0c0bbbf
++CONFIG_DRAM_SUNXI_TPR12=0x35352f31
++CONFIG_MACH_SUN55I_A523=y
++CONFIG_R_I2C_ENABLE=y
++CONFIG_ENV_VARS_UBOOT_CONFIG=y
++# CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set
++# CONFIG_EFI_LOADER is not set
++# CONFIG_BOOTSTD is not set
++CONFIG_SUPPORT_RAW_INITRD=y
++# CONFIG_DISTRO_DEFAULTS is not set
++CONFIG_BOOTSTAGE=y
++CONFIG_BOOTSTAGE_RECORD_COUNT=60
++CONFIG_BOOTSTAGE_FDT=y
++CONFIG_BOOTDELAY=0
++CONFIG_USE_BOOTCOMMAND=y
++CONFIG_BOOTCOMMAND="if load mmc 0:1 ${scriptaddr} boot.scr; then source ${scriptaddr}; fi; if load mmc 0:1 ${kernel_addr_r} a/Image && load mmc 0:1 ${ramdisk_addr_r} a/initramfs.cpio.gz && setenv rdsize ${filesize} && load mmc 0:1 ${fdt_addr_r} a/smartpros.dtb; then setenv bootargs console=ttyAS0,115200 loglevel=1 rdinit=/rdinit cma=64M; booti ${kernel_addr_r} ${ramdisk_addr_r}:${rdsize} ${fdt_addr_r}; fi"
++CONFIG_LAST_STAGE_INIT=y
++CONFIG_SPL_I2C=y
++CONFIG_HUSH_PARSER=y
++# CONFIG_CMD_UNZIP is not set
++CONFIG_CMD_PART=y
++CONFIG_CMD_FAT=y
++CONFIG_CMD_FS_GENERIC=y
++CONFIG_ENV_IS_NOWHERE=y
++# CONFIG_NET is not set
++CONFIG_SPL_SYS_I2C_LEGACY=y
++CONFIG_SYS_I2C_MVTWSI=y
++CONFIG_SYS_I2C_SLAVE=0x7f
++CONFIG_SYS_I2C_SPEED=400000
++CONFIG_AXP717_POWER=y
++CONFIG_AXP_DCDC2_VOLT=920
++CONFIG_AXP_DCDC3_VOLT=1100
++CONFIG_BAUDRATE=1500000
++# CONFIG_USB is not set
++CONFIG_FAT_RENAME=y
++CONFIG_REGEX=y
+diff --git a/dts/upstream/src/arm64/allwinner/sun55i-a523-trimui-smart-pro-s.dts b/dts/upstream/src/arm64/allwinner/sun55i-a523-trimui-smart-pro-s.dts
+new file mode 100644
+index 0000000..b96e0fe
+--- /dev/null
++++ b/dts/upstream/src/arm64/allwinner/sun55i-a523-trimui-smart-pro-s.dts
+@@ -0,0 +1,47 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * TrimUI Smart Pro S (TrimUI's TG5050, Allwinner A523): what U-Boot needs to
++ * reach the kernel, the SD card, the PMIC and the serial port. No regulator
++ * constraints here: SPL sets DCDC2 and DCDC3 to TrimUI's values
++ * (trimui-smartpros_defconfig). The PMIC's node is also how TF-A's BL31
++ * finds it, to turn the board off. The internal eMMC is left out on purpose.
++ */
++
++/dts-v1/;
++
++#include "sun55i-a523.dtsi"
++
++/ {
++	model = "TrimUI Smart Pro S";
++	compatible = "trimui,smart-pro-s", "allwinner,sun55i-a523";
++
++	aliases {
++		serial0 = &uart0;
++		mmc0 = &mmc0;
++	};
++
++	chosen {
++		stdout-path = "serial0:115200n8";
++	};
++};
++
++&mmc0 {
++	bus-width = <4>;
++	broken-cd;
++	status = "okay";
++};
++
++&r_i2c0 {
++	status = "okay";
++
++	axp717: pmic@34 {
++		compatible = "x-powers,axp717";
++		reg = <0x34>;
++	};
++};
++
++&uart0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart0_pb_pins>;
++	status = "okay";
++};

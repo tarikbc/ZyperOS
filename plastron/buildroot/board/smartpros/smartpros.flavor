@@ -1,0 +1,12 @@
+# FLAVOR=smartpros (make smartpros): the TrimUI Smart Pro S's system (TrimUI's
+# TG5050, Allwinner A523), its own defconfig, and the ports' part
+# (zyperos/ports.config), as the Brick's. scripts/flavor.sh says what each
+# line is.
+DEVICE=smartpros
+NAME=TrimUI Smart Pro S
+# Allwinner's Linux 5.15 for the A523, built outside Buildroot (make
+# smartpros-kernel, scripts/build-smartpros-kernel.sh) before the image
+SOC=a523
+DEFCONFIG=smartpros_defconfig
+FRAGMENTS=zyperos/ports.config
+OUTPUT=/work/output-smartpros

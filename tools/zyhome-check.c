@@ -39,8 +39,11 @@ static const struct { const char *id; int menu, start; in_button as; int home; }
 	{ "r36splus", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, -1 },
 	{ "r36h", EVC_BTN_THUMBR, EVC_BTN_START, IN_R3, -1 },
 	/* The Brick Pro: the Brick's MENU and START, and HOME, KEY_HOMEPAGE,
-	 * as TrimUI's pad sends it; no other handheld has a HOME */
+	 * as TrimUI's pad sends it */
 	{ "brickpro", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, EVC_KEY_HOMEPAGE },
+	/* The Smart Pro S: sppad's MENU and START, as the Smart Pro's, and HOME,
+	 * KEY_HOMEPAGE, as its LRADC sends it (TrimUI's tree) */
+	{ "smartpros", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, EVC_KEY_HOMEPAGE },
 };
 
 /* Every handheld in config/handhelds, and every image's build */

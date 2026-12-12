@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader brick-probe r36s r36s-kernel kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-qemu third-party third-party-r36s third-party-g350
+.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-qemu third-party third-party-r36s third-party-g350
 
 all: image
 
@@ -133,6 +133,32 @@ smartpro: builder volume brick-inputs cores
 		{ echo "no Smart Pro kernel modules yet: make smartpro-kernel first" >&2; exit 1; }
 	$(BRICK_RUN) env FLAVOR=smartpro sh /src/scripts/build.sh $(SMARTPRO_TARGET)
 	$(if $(SMARTPRO_TARGET),,$(MAKE) copy-out OUTPUT=output-smartpro CARD=smartpro-sdcard.img)
+
+# The TrimUI Smart Pro S's system (configs/smartpros_defconfig), in
+# output-smartpros. ARM's Mali-G57 library is closed and never committed: it
+# comes from SMARTPROS_GPU (lib64/ and include/), mounted at /smartpros-gpu;
+# the AIC8800D80's firmware, linux-firmware's, from SMARTPROS_AIC, at
+# /smartpros-aic. make smartpros-fetch fetches and checks both
+# (scripts/fetch-smartpros-inputs.sh). Its kernel and modules come from make
+# smartpros-kernel, in this volume.
+SMARTPROS_GPU ?= $(HOME)/smartpros-runtime/mali-g57
+SMARTPROS_AIC ?= $(HOME)/smartpros-runtime/aic8800d80
+smartpros-fetch:
+	SMARTPROS_GPU=$(SMARTPROS_GPU) SMARTPROS_AIC=$(SMARTPROS_AIC) sh scripts/fetch-smartpros-inputs.sh
+
+smartpros-inputs:
+	@[ -f "$(SMARTPROS_GPU)/lib64/libmali.so.0.32.0" ] || { echo "no Mali library in $(SMARTPROS_GPU):" \
+		"the Smart Pro S needs ARM's Mali-G57 driver, which plastron doesn't include" \
+		"(buildroot/package/mali-g57/Config.in; make smartpros-fetch fetches it)" >&2; exit 1; }
+	@[ -f "$(SMARTPROS_AIC)/fmacfw_8800d80_u02.bin" ] || { echo "no AIC8800 firmware in $(SMARTPROS_AIC):" \
+		"make smartpros-fetch fetches it (buildroot/package/aic8800-firmware/Config.in)" >&2; exit 1; }
+SMARTPROS_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) \
+	-v $(SMARTPROS_GPU):/smartpros-gpu:ro -v $(SMARTPROS_AIC):/smartpros-aic:ro -v $(VOLUME):/work $(IMAGE)
+smartpros: builder volume smartpros-inputs cores
+	@docker run --rm -v $(VOLUME):/work $(IMAGE) test -f /work/smartpros-kernel/images/aic8800_bsp.ko || \
+		{ echo "no Smart Pro S kernel modules yet: make smartpros-kernel first" >&2; exit 1; }
+	$(SMARTPROS_RUN) env FLAVOR=smartpros sh /src/scripts/build.sh $(SMARTPROS_TARGET)
+	$(if $(SMARTPROS_TARGET),,$(MAKE) copy-out OUTPUT=output-smartpros CARD=smartpros-sdcard.img)
 
 # ZyperOS on the R36S, a test card (ZyperOS's docs/devices/r36s.md): the
 # Pixel 2's system with the R36S's kernel, device trees, card and launcher
@@ -230,6 +256,29 @@ smartpro-bootloader: volume
 		--user root $(BRICK_BOOT_IMAGE) sh -c 'cp /work/smartpro-boot/u-boot-sunxi-with-spl.bin /out/ && \
 		chown $(shell id -u):$(shell id -g) /out/u-boot-sunxi-with-spl.bin'
 	@ls -l buildroot/board/smartpro/bootloader/u-boot-sunxi-with-spl.bin
+
+# The TrimUI Smart Pro S's kernel: Allwinner's Linux 5.15 BSP for the A523
+# with board/smartpros/linux (scripts/build-smartpros-kernel.sh), in the
+# Brick's kernel container for its GCC 10, into the volume's
+# smartpros-kernel/images: Image, smartpros.dtb and the modules
+smartpros-kernel: volume
+	docker build -q -t $(BRICK_KERNEL_IMAGE) docker/brick-kernel
+	docker run --rm --init -v $(CURDIR):/src:ro -v $(VOLUME):/work $(BRICK_KERNEL_IMAGE) \
+		sh /src/scripts/build-smartpros-kernel.sh
+
+# Its boot loader: TF-A's BL31 for the A523 and U-Boot, built by
+# scripts/build-smartpros-bootloader.sh in docker/brick-boot into
+# buildroot/board/smartpros/bootloader/u-boot-sunxi-with-spl.bin, which goes
+# 128 KiB into the card. Rarely needed: the result is committed.
+smartpros-bootloader: volume
+	docker build -q -t $(BRICK_BOOT_IMAGE) docker/brick-boot
+	docker run --rm -v $(CURDIR):/src:ro -v $(VOLUME):/work $(BRICK_BOOT_IMAGE) \
+		sh /src/scripts/build-smartpros-bootloader.sh
+	mkdir -p buildroot/board/smartpros/bootloader
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR)/buildroot/board/smartpros/bootloader:/out \
+		--user root $(BRICK_BOOT_IMAGE) sh -c 'cp /work/smartpros-boot/u-boot-sunxi-with-spl.bin /out/ && \
+		chown $(shell id -u):$(shell id -g) /out/u-boot-sunxi-with-spl.bin'
+	@ls -l buildroot/board/smartpros/bootloader/u-boot-sunxi-with-spl.bin
 
 # The Brick panel probe (board/brick/probe): a card that shows and saves which
 # panel a Brick has, to hand to other Brick owners. Kernel and boot loader only,

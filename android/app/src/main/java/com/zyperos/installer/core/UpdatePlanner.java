@@ -7,7 +7,7 @@ import java.util.List;
  * Port of plan_update() from ZyperOS Installer (installer/src-tauri/src/writer.rs).
  *
  * An "Update card" writes the image from {@code skip} (the bootloader: each handheld's update_skip in
- * installer-data.json, 32 KB on the RK3326 handhelds, 128 KB on the Brick's system) to the end of the
+ * installer-data.json, 32 KB on the RK3326 handhelds, 128 KB on the Brick's card layout) to the end of the
  * root partition (update_through, partition 2) and nothing past it. That is only safe while the card's
  * partitions are where the image's are, so the card's own table is checked first and nothing is written
  * when they differ. The partition table itself is never written. Plain Java, no Android: the unit tests

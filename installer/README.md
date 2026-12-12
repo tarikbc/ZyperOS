@@ -185,8 +185,10 @@ which runs its system) needs closed files for its graphics and its Wi-Fi
 and Bluetooth: Imagination's PowerVR driver and GPU firmware, and XRadio's
 firmware, which come with its chip and which ZyperOS does not pass on. The
 image says which: its system's own lists, `/usr/share/zyperos/closed/*.list`,
-which the handheld checks the card against at every start. So for such a
-card, Install and Update first read those lists out of the image itself
+which the handheld checks the card against at every start. So for a card of
+a handheld whose images list them (its row's `closed` in
+`src-tauri/src/cards.rs`, which a test holds to its image's build), Install
+and Update first read those lists out of the image itself
 (the system partition is a squashfs; `squashfs.rs` reads just the lists,
 which takes the image's decompression once, a few seconds), then get each
 file they name from where they say it is published, check it against
@@ -331,7 +333,8 @@ and found through the import map in `ui/index.html` (the CSP lets the page
 load nothing from elsewhere; Tauri adds the map's hash to it).
 
 `ZYPEROS_IMAGE` (Pixel 2), `ZYPEROS_BRICK_IMAGE` (Brick),
-`ZYPEROS_SMARTPRO_IMAGE` (Smart Pro) and `ZYPEROS_R36S_IMAGE` (R36S) name a local
+`ZYPEROS_SMARTPRO_IMAGE` (Smart Pro), `ZYPEROS_R36S_IMAGE` (R36S),
+`ZYPEROS_G350_IMAGE` (G350) and `ZYPEROS_SMARTPROS_IMAGE` (Smart Pro S) name a local
 image the release row uses in place of a download, for trying a build before
 it is published; its device is offered even when the release has no image
 for it. The page also opens in a plain browser, on made-up cards and a

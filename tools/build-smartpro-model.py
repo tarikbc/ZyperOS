@@ -3,6 +3,10 @@
 
 blender --background --python tools/build-smartpro-model.py -- [--render]
 
+With --smartpros (tools/build-smartpros-model.py runs it so) it builds the
+TrimUI Smart Pro S instead: the same body and parts, with what the S changes
+on the outside (S below), into build/smartpros-model and site/models/smartpros.*.
+
 Source dimensions: the published outline (188 wide x 80 tall x 17 deep mm)
 and the key places measured on the line drawing in TrimUI's user manual, the
 same numbers src/device/smartpro_model.c and src/tourdevice.c's Smart Pro art
@@ -34,7 +38,17 @@ import bpy
 from mathutils import Vector, Matrix
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'build/smartpro-model'
+# The Smart Pro S: TrimUI keeps the Smart Pro's body (187.4 x 79.8 x 17.2
+# mm published, the same within the model's precision) and its layout. What
+# it changes outside, from TrimUI's six-view product image of the yellow
+# Smart Pro S (5.54 of its pixels a millimetre, the Smart Pro's six-view's
+# scale) and the key test picture in its firmware 1.0.1 (4.24 a millimetre):
+# HOME, a round key on the top edge right of POWER; POWER, shorter; the fan's
+# exhaust, two rows of holes on the back under the top edge, and its intake
+# lower on the back, both behind the right half
+S = '--smartpros' in sys.argv
+ID = 'smartpros' if S else 'smartpro'
+OUT = ROOT / f'build/{ID}-model'
 OUT.mkdir(parents=True, exist_ok=True)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
@@ -72,7 +86,18 @@ def coated(m, weight=.5, rough=.15):
 # photo's, as the Brick's are, so that under this studio the poster's face
 # comes out at the photo's 333333. Plastic, so no metal: a satin finish
 # under a clear coat, as the Brick's.
-shell = coated(material('Black plastic shell', os.environ.get('SMARTPRO_SHELL','171717'), 0, .38))
+#
+# The Smart Pro S is the yellow one of TrimUI's six-view, f5b34a on its flat
+# face below the glass, its keys, shoulders and d-pad black (171717 to
+# 1b1b1b), the sticks' caps dark grey and their rings light grey: the same
+# keys as the black Smart Pro's, a yellow shell. This studio's light and its
+# AgX view wash a bright yellow toward white whatever the coat (a face of
+# f5b34a comes out e6caa3): f0a000, the photo's hue at full colour, comes
+# out about e8be86, the nearest it keeps (SMARTPROS_SHELL)
+if S:
+    shell = coated(material('Yellow plastic shell', os.environ.get('SMARTPROS_SHELL','f0a000'), 0, .38))
+else:
+    shell = coated(material('Black plastic shell', os.environ.get('SMARTPRO_SHELL','171717'), 0, .38))
 plastic = coated(material('Black keys', '0e0e0e', 0, .32), .45)
 engraved = material('Key markings', '262626', 0, .45)
 black = material('Port and socket interiors', '0b0c10', 0, .75)
@@ -316,7 +341,10 @@ for side in (-1,1):
     top_key(('L1','R1')[side>0],*span(side,66.0,90.0),-5.0,.6,1.0,plastic)
     top_key(('L2','R2')[side>0],*span(side,66.0,88.0),2.2,BACK,1.0,plastic)
     top_key(('L2','R2')[side>0]+' trigger',*span(side,66.0,88.0),BACK-.2,BACK+2.8,1.0,plastic,inner=4.5)
-top_key('POWER',-35.4-5.0,-35.4+5.0,-3.8,1.0,.8,plastic)
+# POWER: on the Smart Pro S 9.0 long, its middle 35.7 left of the body's
+# (the six-view; the Smart Pro's own shows it 10.6 long)
+POWER_X,POWER_R=(-35.7,4.5) if S else (-35.4,5.0)
+top_key('POWER',POWER_X-POWER_R,POWER_X+POWER_R,-3.8,1.0,.8,plastic)
 top_key('VOL-',25.2-5.6,25.2+5.6,-3.8,1.0,.8,plastic)
 top_key('VOL+',36.5-5.6,36.5+5.6,-3.8,1.0,.8,plastic)
 # The USB-C port in the middle of the top edge, 8.8 x 2.6
@@ -328,10 +356,39 @@ cut(body,toppiece('USB-C cutter',8.8,2.6,3,1.3,0,-1.4,None))
 toppiece('USB-C interior',8.75,2.55,.1,1.25,0,-1.4,black,z=TOP-1.2)
 toppiece('USB-C tongue',6.4,.7,.2,.2,0,-1.4,plastic,z=TOP-.5)
 
+if S:
+    # HOME, round, 4.1 across, its middle 20.8 left of the body's (the
+    # six-view and the key test picture), in the band POWER and the volume
+    # keys stand in and as proud as POWER, 0.8
+    HX,HY,HR=-20.8,-1.4,2.05
+    cut(body,cylinder('HOME bore',HR+.4,3,(HX,HY,TOP),None,axis='Z',bevel=0))
+    cylinder('HOME socket',HR+.38,.3,(HX,HY,TOP-1.4),black,axis='Z',bevel=.1)
+    cylinder('HOME',HR,2.2,(HX,HY,TOP+.8-1.1),plastic,axis='Z',bevel=.35)
+    # The fan's exhaust: two rows of round holes 1.6 across, 2.2 apart, the
+    # lower row one more and set half a step over, their middle 38.9 right of
+    # the body's (as the front faces you), 7.6 and 9.6 under the top edge
+    holes=[]
+    for n,z in [(12,32.4),(13,30.4)]:
+        for i in range(n):
+            holes.append(cylinder('Exhaust hole',.8,3,(38.9+(i-(n-1)/2)*2.2,BACK,z),None,bevel=0))
+    cut(body,joined('Exhaust cutter',holes))
+    rounded('Exhaust floor',30.0,4.2,.1,1.0,(38.9,BACK-1.2,31.4),black)
+    # The intake under it, about (39.2, -1.1), 24 across: on the S its
+    # slots are cut in three discs that draw TrimUI's mark, which no model
+    # here carries, so they are one disc of slots of the three's area, 19.7
+    # across, 0.9 wide and 2.0 apart
+    IX,IZ,IR=39.2,-1.1,19.7/2
+    slots=[]
+    for j in range(-4,5):
+        dz=j*2.0; half=math.sqrt(IR*IR-dz*dz)-.6
+        slots.append(rounded('Intake slot',2*half,.9,3,.45,(IX,BACK,IZ+dz),None))
+    cut(body,joined('Intake cutter',slots))
+    cylinder('Intake floor',IR,.1,(IX,BACK-1.2,IZ),black,bevel=0)
+
 for ob in objects:
     if ob.type=='MESH': normals(ob)
 
-root=bpy.data.objects.new('TrimUI Smart Pro',None); scene.collection.objects.link(root)
+root=bpy.data.objects.new('TrimUI Smart Pro S' if S else 'TrimUI Smart Pro',None); scene.collection.objects.link(root)
 for ob in objects: ob.parent=root
 # The Pixel 2's studio, unchanged, so the posters match
 scene.render.engine='CYCLES'; scene.cycles.samples=32
@@ -362,7 +419,7 @@ area('Front softbox',(0,-300,25),float(os.environ.get('FRONT','400000')),700,.45
 camdata=bpy.data.cameras.new('Review camera'); camera=bpy.data.objects.new('Review camera',camdata); scene.collection.objects.link(camera); scene.camera=camera
 camdata.type='ORTHO'; camdata.ortho_scale=200
 camera.location=(0,-260,0); camera.rotation_euler=(Vector((0,0,0))-camera.location).to_track_quat('-Z','Y').to_euler()
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'smartpro.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/f'{ID}.blend'))
 bpy.ops.object.select_all(action='DESELECT')
 for ob in objects:
     if ob != screen: ob.select_set(True)
@@ -373,7 +430,7 @@ bpy.ops.object.select_all(action='DESELECT')
 root.select_set(True); body.select_set(True); screen.select_set(True)
 root.scale=(.001,)*3
 (ROOT/'site/models').mkdir(parents=True,exist_ok=True)
-bpy.ops.export_scene.gltf(filepath=str(ROOT/'site/models/smartpro.glb'),export_format='GLB',use_selection=True,export_apply=True,export_yup=True,export_cameras=False,export_lights=False)
+bpy.ops.export_scene.gltf(filepath=str(ROOT/f'site/models/{ID}.glb'),export_format='GLB',use_selection=True,export_apply=True,export_yup=True,export_cameras=False,export_lights=False)
 root.scale=(1,1,1)
 # The site's camera (site/pixel2.js), for the poster and the music picture:
 # in perspective, EYE_LONG times the handheld's longest side from the middle
@@ -416,7 +473,7 @@ if '--render' in sys.argv:
     scene.render.resolution_x=1720; scene.render.resolution_y=880
     scene.render.film_transparent=True
     nodes=display.node_tree.nodes; nodes.clear()
-    picture=os.environ.get('SMARTPRO_SCREEN', str(ROOT/'res/readme/smartpro/systems.png'))
+    picture=os.environ.get(ID.upper()+'_SCREEN', str(ROOT/f'res/readme/{ID}/systems.png'))
     image=nodes.new('ShaderNodeTexImage'); image.image=bpy.data.images.load(picture)
     emission=nodes.new('ShaderNodeEmission'); output=nodes.new('ShaderNodeOutputMaterial')
     display.node_tree.links.new(image.outputs['Color'],emission.inputs['Color'])
@@ -427,15 +484,15 @@ if '--render' in sys.argv:
     # its colours at quality 90. The thumbnail and the music picture stay PNG
     settings=scene.render.image_settings; was=(settings.file_format,settings.color_mode,settings.quality)
     settings.file_format='WEBP'; settings.color_mode='RGBA'; settings.quality=90
-    bpy.data.images['Render Result'].save_render(str(ROOT/'site/models/smartpro-poster.webp'))
+    bpy.data.images['Render Result'].save_render(str(ROOT/f'site/models/{ID}-poster.webp'))
     settings.file_format,settings.color_mode,settings.quality=was
     thumb=bpy.data.images.load(str(OUT/'hero.png'))
     thumb.scale(thumb.size[0]//4,thumb.size[1]//4)
-    thumb.filepath_raw=str(ROOT/'site/models/smartpro-thumb.png'); thumb.file_format='PNG'; thumb.save()
+    thumb.filepath_raw=str(ROOT/f'site/models/{ID}-thumb.png'); thumb.file_format='PNG'; thumb.save()
     # The music section's picture, as the Pixel 2's: the same pose and
-    # scale, its own Now Playing (res/readme/smartpro/nowplaying.png) on the screen
-    image.image=bpy.data.images.load(str(ROOT/'res/readme/smartpro/nowplaying.png'))
+    # scale, its own Now Playing (res/readme/<id>/nowplaying.png) on the screen
+    image.image=bpy.data.images.load(str(ROOT/f'res/readme/{ID}/nowplaying.png'))
     scene.render.filepath=str(OUT/'music.png')
     bpy.ops.render.render(write_still=True)
-    bpy.data.images['Render Result'].save_render(str(ROOT/'site/models/smartpro-music.png'))
-print('Smart Pro asset:',ROOT/'site/models/smartpro.glb')
+    bpy.data.images['Render Result'].save_render(str(ROOT/f'site/models/{ID}-music.png'))
+print('Smart Pro S asset:' if S else 'Smart Pro asset:',ROOT/f'site/models/{ID}.glb')

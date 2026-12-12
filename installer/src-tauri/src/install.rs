@@ -14,10 +14,10 @@ use crate::writer::Progress;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Action {
-    /// The Pixel 2's update
+    /// The system part: from the card's boot loader through its root, where
+    /// the image's handheld has them (update_skip)
     Update,
-    BrickUpdate,
-    /// Either device's fresh install: the image says which table it has
+    /// A fresh install: the image says which table it has
     Fresh,
 }
 
@@ -25,7 +25,6 @@ impl Action {
     pub fn parse(s: &str) -> Option<Action> {
         match s {
             "update" => Some(Action::Update),
-            "brick-update" => Some(Action::BrickUpdate),
             "fresh" => Some(Action::Fresh),
             _ => None,
         }
@@ -34,18 +33,25 @@ impl Action {
     fn word(self) -> &'static str {
         match self {
             Action::Update => "update",
-            Action::BrickUpdate => "brick-update",
             Action::Fresh => "fresh",
         }
     }
 }
 
-/// Where an update starts, its bootloader (the table before it is the card's
-/// own and stays), and the partition it ends with, the root: 32 KB on the
-/// Pixel 2, 128 KB on the Brick, whose state partition after the root stays.
-const PIXEL_SKIP: u64 = 32 * 1024;
-const BRICK_SKIP: u64 = 128 * 1024;
+/// The partition an update ends with, the root: what follows it stays (the
+/// Brick's layout's state partition, and every card's games partition)
 const ROOT: usize = 2;
+
+/// Where an update of a card for the image at `source` starts: its handheld's
+/// boot loader (cards::Spec's boot_loader_at), the table before it being the
+/// card's own, which stays. From the image itself, which says whose it is by
+/// its boot partition's label, never the caller's word: the helper runs this
+/// as root.
+fn update_skip(source: &Path) -> Result<u64, String> {
+    let device = crate::image::device_of(source).map_err(|e| format!("Reading the image: {e}"))?;
+    let device = device.ok_or("This image isn't ZyperOS for a handheld this installer knows. Nothing was written.")?;
+    Ok(device.spec().boot_loader_at)
+}
 
 /// The write itself, with the card opened here. What the helper runs, and
 /// what macOS and Windows run in the window's process. `source` is the card
@@ -134,11 +140,15 @@ pub fn write_here(
             None => image,
         })
     };
+    // An update's start, from the image, before the card is opened
+    let skip = match action {
+        Action::Update => Some(update_skip(source)?),
+        Action::Fresh => None,
+    };
     let mut card = crate::device::open(card_id)?;
-    let result = match action {
-        Action::Update => crate::writer::update(&mut card, &open, len, PIXEL_SKIP, ROOT, progress, &cancelled).map(|_| ()),
-        Action::BrickUpdate => crate::writer::update(&mut card, &open, len, BRICK_SKIP, ROOT, progress, &cancelled).map(|_| ()),
-        Action::Fresh => crate::writer::fresh(&mut card, &open, len, card_bytes, progress, &cancelled),
+    let result = match skip {
+        Some(skip) => crate::writer::update(&mut card, &open, len, skip, ROOT, progress, &cancelled).map(|_| ()),
+        None => crate::writer::fresh(&mut card, &open, len, card_bytes, progress, &cancelled),
     };
     crate::device::close(card, card_id);
     result
@@ -277,7 +287,7 @@ fn parse_line(line: &str) -> Option<Line> {
     }
 }
 
-/// The helper: `--write update|brick-update|fresh CARD SOURCE CARD_BYTES
+/// The helper: `--write update|fresh CARD SOURCE CARD_BYTES
 /// PICO8 BOARD HANDHELD HOME [CLOSED...]`, run as root on Linux; PICO8 the
 /// player's PICO-8 zip for a card that never started, or `-`, BOARD the
 /// R36S's board whose lines go in its r36s-boot.txt (r36s::writes), or `-`,
@@ -288,7 +298,7 @@ fn parse_line(line: &str) -> Option<Line> {
 /// image's lists of them itself, and checks each against them again.
 /// Prints progress at most every few hundred milliseconds.
 pub fn helper(args: &[String]) -> i32 {
-    let usage = "usage: zyperos-installer --write update|brick-update|fresh CARD SOURCE CARD_BYTES PICO8|- BOARD|- HANDHELD|- HOME|- [CLOSED...]";
+    let usage = "usage: zyperos-installer --write update|fresh CARD SOURCE CARD_BYTES PICO8|- BOARD|- HANDHELD|- HOME|- [CLOSED...]";
     let (Some(action), Some(card), Some(source), Some(card_bytes), Some(pico8), Some(board), Some(handheld), Some(home)) = (
         args.first().and_then(|a| Action::parse(a)),
         args.get(1),
@@ -359,11 +369,11 @@ pub fn helper(args: &[String]) -> i32 {
 }
 
 /// The closed files the image at `source` needs (closed.rs): its own lists,
-/// for an image of a device on the Brick's system, which has them; nothing
-/// for any other
+/// for an image of a device whose images list them (cards::Spec's closed);
+/// nothing for any other
 fn needed_by(source: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<crate::closed::ClosedFile>, String> {
     let device = crate::image::device_of(source).map_err(|e| format!("Reading the image: {e}"))?;
-    if !device.is_some_and(|d| d.on_brick_system()) {
+    if !device.is_some_and(|d| d.spec().closed) {
         return Ok(Vec::new());
     }
     crate::closed::of_image(&|| crate::image::open(source), progress, &|| false)
@@ -385,7 +395,7 @@ mod tests {
         }
         assert!(parse_line("something else").is_none());
         assert_eq!(Action::parse("fresh").map(Action::word), Some("fresh"));
-        assert_eq!(Action::parse("brick-update").map(Action::word), Some("brick-update"));
+        assert_eq!(Action::parse("update").map(Action::word), Some("update"));
     }
 
     /// The Android app's update (installer-data.json) starts where this one
@@ -395,8 +405,7 @@ mod tests {
         let data = crate::cards::installer_data();
         assert_eq!(data["update_through"], ROOT);
         for (row, d) in data["handhelds"].as_array().unwrap().iter().zip(crate::cards::Device::all()) {
-            let skip = if d.on_brick_system() { BRICK_SKIP } else { PIXEL_SKIP };
-            assert_eq!(row["update_skip"], skip, "{}", d.id());
+            assert_eq!(row["update_skip"], d.image().spec().boot_loader_at, "{}", d.id());
         }
     }
 

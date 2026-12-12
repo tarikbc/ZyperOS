@@ -23,9 +23,9 @@ public final class InstallerData {
         public final String bootLabel;
         /** A release carries its image (config/devices) */
         public final boolean released;
-        /** On the Brick's system: its image names closed files its card needs */
-        public final boolean brickSystem;
-        /** Where an update of its card starts, in bytes: its bootloader */
+        /** Its images list closed files its card needs (ClosedLists), which the app fetches */
+        public final boolean closed;
+        /** Where an update of its card starts, in bytes: its boot loader */
         public final long updateSkip;
         /** It has boards to pick (the R36S) */
         public final boolean boards;
@@ -40,7 +40,7 @@ public final class InstallerData {
             name = Json.str(o, "name");
             bootLabel = Json.str(o, "boot_label");
             released = Json.bool(o, "released");
-            brickSystem = Json.bool(o, "brick_system");
+            closed = Json.bool(o, "closed");
             updateSkip = Json.num(o, "update_skip");
             boards = Json.bool(o, "boards");
             carriedBy = Json.str(o, "carried_by");

@@ -2,18 +2,20 @@
 #ifndef ZYPEROS_SPPAD_H
 #define ZYPEROS_SPPAD_H
 
-/* The TrimUI Smart Pro's controls (tools/sppad.c): every button and both
- * sticks come from two small controllers, one in each half of the body, on
- * serial ports (the left on /dev/ttyS4, the right on /dev/ttyS3, 19200 baud,
- * 8N1). Each sends 8-byte frames: 0xFF, a byte not read, the buttons (a bit
- * a button), the stick's X and Y (each high byte first), 0xFE. The format and
- * the bits are from Jpe230's Trimui_Inputd (GPL-3.0, as ZyperOS).
+/* The controls of TrimUI's handhelds whose every button and both sticks
+ * come from two small controllers, one in each half of the body, on serial
+ * ports at 19200 baud, 8N1 (tools/sppad.c): the Smart Pro and the Smart Pro
+ * S. Each half sends frames: 0xFF, a byte not read, the buttons (a bit a
+ * button), the sticks' raw readings, 0xFE. How long a frame is, where its
+ * words are and which bit is which button is the board's (sp_board), each in
+ * its own file: tools/sppad_smartpro.c, tools/sppad_smartpros.c. The build
+ * of a handheld's sppad names its board (mk/cross.mk, SP_BOARD).
  *
  * The part here has no device in it, so tools/sppad-check.c holds it on a
- * computer: frames found in a stream of bytes however the reads cut it, the
- * buttons as the GKD Pixel 2's key codes (as the Brick's brick-pad sends
- * them, so the launcher and Diatom read all three alike), and a stick's raw
- * reading as an axis, its centre learned at rest. */
+ * computer for every board: frames found in a stream of bytes however the
+ * reads cut it, the buttons as the GKD Pixel 2's key codes (as the Brick's
+ * brick-pad sends them, so the launcher and Diatom read them all alike), and
+ * a stick's raw reading as an axis, its centre learned at rest. */
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -39,23 +41,61 @@
 #define BTN_DPAD_DOWN  0x221
 #define BTN_DPAD_LEFT  0x222
 #define BTN_DPAD_RIGHT 0x223
+#define BTN_TRIGGER_HAPPY2 0x2c1
+#define BTN_TRIGGER_HAPPY3 0x2c2
 #endif
 
-#define SP_FRAME_LEN 8
+#define SP_FRAME_MAX 32   /* room for the longest board's frame */
 #define SP_HEAD      0xFF
 #define SP_TAIL      0xFE
 
 typedef enum { SP_LEFT, SP_RIGHT, SP_HALVES } sp_half;
 
+/* A half's buttons, a bit each, as many bytes as its board's frame has */
+typedef uint32_t sp_mask;
+
+/* A button: which half, which bit of its frame's buttons, the key it is sent
+ * as, and its name as printed */
+typedef struct {
+	sp_half     half;
+	sp_mask     bit;
+	int         code;
+	const char *name;
+} sp_button;
+
+/* A handheld's two halves: where they are, and their frames */
+typedef struct {
+	/* The gamepad's name, which SDL makes its GUID of (the handheld's
+	 * src/device/<id>_input.h has that GUID) */
+	const char *pad_name;
+	struct {
+		const char *port;
+		int         power_gpio;  /* the GPIO sppad drives high; -1: the device tree does */
+		const char *name;
+	} halves[SP_HALVES];
+	int  frame_len;              /* bytes, the head and the tail too */
+	int  mask_len;               /* the buttons' bytes from byte 2, the first byte the lowest bits */
+	bool sticks_le;              /* the sticks' words low byte first, else high byte first */
+	int  stick_at[SP_HALVES];    /* the byte a half's X starts at, its Y the word after */
+	/* Each X reported as the controller reads it, larger to the right;
+	 * else turned (the centre less the reading), as every Y is */
+	bool x_ahead;
+	const sp_button *buttons;
+	int  n_buttons;
+} sp_board;
+
+/* Each board's, in its own file */
+extern const sp_board sp_board_smartpro, sp_board_smartpros;
+
 /* One frame of a half: its buttons and its stick's raw reading */
 typedef struct {
-	uint8_t  buttons;
+	sp_mask  buttons;
 	uint16_t x, y;
 } sp_frame;
 
 /* A half's stream, read as it comes */
 typedef struct {
-	uint8_t       buf[SP_FRAME_LEN];
+	uint8_t       buf[SP_FRAME_MAX];
 	int           n;         /* bytes of the frame so far */
 	unsigned long frames;    /* frames found */
 	unsigned long skipped;   /* bytes passed over finding them */
@@ -64,30 +104,19 @@ typedef struct {
 
 void sp_reader_init(sp_reader *r);
 
-/* `n` bytes from a half's port: each whole frame among them, in order, into
- * `out` (at most `max`, the rest counted in r->lost), and their count. A
- * frame cut across two reads is kept until its end comes. Bytes
- * before a frame's head, and a run of 8 that does not end in the tail, are
- * passed over and the next head is looked for in what was held, so the junk
- * before a frame never costs the frame. */
-int sp_feed(sp_reader *r, const uint8_t *p, size_t n, sp_frame *out, int max);
-
-/* A button: which half, which bit of its frame, the key it is sent as, and
- * its name as printed */
-typedef struct {
-	sp_half     half;
-	uint8_t     bit;
-	int         code;
-	const char *name;
-} sp_button;
-
-extern const sp_button sp_buttons[];
-extern const int sp_n_buttons;
+/* `n` bytes from half `half`'s port of board `b`: each whole frame among
+ * them, in order, into `out` (at most `max`, the rest counted in r->lost),
+ * and their count. A frame cut across two reads is kept until its end comes.
+ * Bytes before a frame's head, and a run of a frame's length that does not
+ * end in the tail, are passed over and the next head is looked for in what
+ * was held, so the junk before a frame never costs the frame. */
+int sp_feed(sp_reader *r, const sp_board *b, sp_half half, const uint8_t *p, size_t n, sp_frame *out,
+            int max);
 
 /* The keys that changed between a half's buttons `was` and `now`: each
  * one's code into codes[] and 1 (down) or 0 (up) into values[], at most
  * `max`; their count */
-int sp_key_changes(sp_half half, uint8_t was, uint8_t now, int *codes, int *values, int max);
+int sp_key_changes(const sp_board *b, sp_half half, sp_mask was, sp_mask now, int *codes, int *values, int max);
 
 /* A stick's axis: its raw reading to -SP_AXIS_MAX..SP_AXIS_MAX, the
  * controller's direction turned (its axes run the other way), with a dead
@@ -138,6 +167,9 @@ typedef struct {
 	 * negative, [1] positive; 0: learned as it goes */
 	int  gain[2];
 	bool measure;             /* the calibration measures: readings as they are */
+	/* Reported as read (the reading less the centre), else turned: the
+	 * board's (sp_board's x_ahead), set after sp_axis_init */
+	bool ahead;
 } sp_axis;
 
 void sp_axis_init(sp_axis *a);

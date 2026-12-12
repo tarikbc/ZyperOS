@@ -1,0 +1,14 @@
+config BR2_PACKAGE_AIC8800_FIRMWARE
+	bool "aic8800-firmware"
+	help
+	  AIC's firmware for the AIC8800D80 (U02), the TrimUI Smart Pro S's
+	  Wi-Fi and Bluetooth chip, as linux-firmware has it (aic/aic8800d80,
+	  v6.9.1.1, at its commit c46910a, tag 20261124), into
+	  /lib/firmware/aic8800d80, the folder the A523 BSP's AIC8800 driver
+	  is told to read it from (aic8800_bsp's aic_fw_path). AIC's license
+	  (LICENSE.aic) lets the image carry it unchanged.
+
+	  linux-firmware's own package here predates these files, so they
+	  come from a folder mounted at /smartpros-aic (SMARTPROS_AIC in the
+	  Makefile), which make smartpros-fetch fills and checks file by
+	  file.

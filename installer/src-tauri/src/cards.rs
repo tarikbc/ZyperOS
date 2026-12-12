@@ -28,9 +28,11 @@ use std::path::Path;
 /// What the installer knows of one handheld. A row in DEVICES is all a new
 /// handheld needs here: nothing else in the installer names a device. Its
 /// facts are its own in ZyperOS (a test holds each row to them): `name` and
-/// `boot_label` its profile's (src/device/<id>_profile.c), `brick_system`
-/// its build's (config/device/<id>.mk). The page's own copy of the words is
-/// app.js's DEVICES, held to this table by a test too.
+/// `boot_label` its profile's (src/device/<id>_profile.c), `boot_loader_at`
+/// its card layout's (plastron's board/<board>/genimage.cfg), `closed` and
+/// `ports` its image's build (plastron's configs/<board>_defconfig,
+/// config/device/<id>.mk). The page's own copy of the words is app.js's
+/// DEVICES, held to this table by a test too.
 #[derive(Debug)]
 pub struct Spec {
     /// Its id, as ZyperOS names it (config/devices, the release's
@@ -46,10 +48,18 @@ pub struct Spec {
     /// one, for trying a build before it is published: its device is offered
     /// even when the release has no image for it
     pub image_var: &'static str,
-    /// On the Brick's system (plastron's board/brick, ZYDEV_BACKEND = brick):
-    /// its card is the Brick's layout, its closed files the Brick's
-    /// (closed.rs), and its update the Brick's
-    pub brick_system: bool,
+    /// Where its card's boot loader starts, in bytes (the u-boot partition's
+    /// offset in its image's genimage.cfg): an update writes from there
+    /// through the root, and the table before it is the card's own and
+    /// stays (install.rs): 32 KiB on the Pixel 2's layout (MBR), 128 KiB on
+    /// the Brick's (GPT)
+    pub boot_loader_at: u64,
+    /// Its images list closed files its card needs, in their system
+    /// (closed.rs): a package of its image's build writes a list in
+    /// /usr/share/zyperos/closed. For such a card the installer reads the
+    /// image's own lists and puts exactly the files they name in closed/ on
+    /// the boot partition; for any other, it reads nothing more of the image
+    pub closed: bool,
     /// The boards picked on the page, each with the panel its card drives
     /// (r36s.rs); empty where a card is the same for every board
     pub boards: &'static [crate::r36s::Board],
@@ -69,7 +79,7 @@ pub struct Spec {
 /// A test handheld is here too: the page offers it as In testing, and its
 /// card is written only from an image file that is for it, until a release
 /// carries its image (config/devices).
-pub static DEVICES: [Spec; 6] = [
+pub static DEVICES: [Spec; 7] = [
     Spec {
         id: "pixel2",
         name: "GKD Pixel 2",
@@ -77,7 +87,8 @@ pub static DEVICES: [Spec; 6] = [
         boot_label: "PX2BOOT",
         // The first device, before there were others to tell apart
         image_var: "ZYPEROS_IMAGE",
-        brick_system: false,
+        boot_loader_at: 32 * 1024,
+        closed: false,
         boards: &[],
         ports: true,
         carried_by: "",
@@ -88,7 +99,8 @@ pub static DEVICES: [Spec; 6] = [
         the: "the TrimUI Brick",
         boot_label: "BRICKBOOT",
         image_var: "ZYPEROS_BRICK_IMAGE",
-        brick_system: true,
+        boot_loader_at: 128 * 1024,
+        closed: true,
         boards: &[],
         ports: true,
         carried_by: "",
@@ -101,7 +113,8 @@ pub static DEVICES: [Spec; 6] = [
         the: "the TrimUI Smart Pro",
         boot_label: "SMARTBOOT",
         image_var: "ZYPEROS_SMARTPRO_IMAGE",
-        brick_system: true,
+        boot_loader_at: 128 * 1024,
+        closed: true,
         boards: &[],
         ports: true,
         carried_by: "",
@@ -115,7 +128,8 @@ pub static DEVICES: [Spec; 6] = [
         the: "the R36S",
         boot_label: "R36SBOOT",
         image_var: "ZYPEROS_R36S_IMAGE",
-        brick_system: false,
+        boot_loader_at: 32 * 1024,
+        closed: false,
         boards: &crate::r36s::BOARDS,
         ports: true,
         carried_by: "",
@@ -130,7 +144,8 @@ pub static DEVICES: [Spec; 6] = [
         the: "the TrimUI Brick Pro",
         boot_label: "BRICKBOOT",
         image_var: "ZYPEROS_BRICK_IMAGE",
-        brick_system: true,
+        boot_loader_at: 128 * 1024,
+        closed: true,
         boards: &[],
         ports: true,
         carried_by: "brick",
@@ -143,9 +158,26 @@ pub static DEVICES: [Spec; 6] = [
         the: "the BatleXP G350",
         boot_label: "G350BOOT",
         image_var: "ZYPEROS_G350_IMAGE",
-        brick_system: false,
+        boot_loader_at: 32 * 1024,
+        closed: false,
         boards: &[],
         ports: true,
+        carried_by: "",
+    },
+    // The TrimUI Smart Pro S (TrimUI's TG5050, Allwinner A523): an image of
+    // its own (plastron's board/smartpros) on the Brick's card layout, so the
+    // Brick's update, and closed files of its own: ARM's Mali-G57 library
+    // (plastron's package/mali-g57, its list in the image)
+    Spec {
+        id: "smartpros",
+        name: "TrimUI Smart Pro S",
+        the: "the TrimUI Smart Pro S",
+        boot_label: "SMARTSBOOT",
+        image_var: "ZYPEROS_SMARTPROS_IMAGE",
+        boot_loader_at: 128 * 1024,
+        closed: true,
+        boards: &[],
+        ports: false,
         carried_by: "",
     },
 ];
@@ -188,11 +220,6 @@ impl Device {
     /// Its id, as ZyperOS names it (Spec::id)
     pub fn id(self) -> &'static str {
         self.0.id
-    }
-
-    /// A handheld on the Brick's system (Spec::brick_system)
-    pub fn on_brick_system(self) -> bool {
-        self.0.brick_system
     }
 
     /// The handheld whose card image it is written with: its own, or the
@@ -1429,18 +1456,30 @@ mod tests {
         assert_eq!(system_of("SMARTBOOT"), Some(dev("smartpro")));
         assert_eq!(system_of("R36SBOOT"), Some(dev("r36s")));
         assert_eq!(system_of("G350BOOT"), Some(dev("g350")));
+        assert_eq!(system_of("SMARTSBOOT"), Some(dev("smartpros")));
         assert_eq!(system_of("EMUELEC"), None);
     }
 
+    /// The card layout (where an update starts) and the closed files are
+    /// each a fact of their own: the Smart Pro S has the Brick's layout and
+    /// update on an image of its own, whose closed files are what its own
+    /// build lists
     #[test]
-    fn the_smart_pro_is_on_the_bricks_system() {
-        assert_eq!(Device::from_id("smartpro"), Some(dev("smartpro")));
-        // Its closed files and its update are the Brick's; the Pixel 2's are not
-        assert!(dev("smartpro").on_brick_system() && dev("brick").on_brick_system());
-        assert!(!dev("pixel2").on_brick_system());
-        // The R36S's card is the Pixel 2's layout: the Pixel 2's update
-        assert!(!dev("r36s").on_brick_system());
-        assert_eq!(Device::from_id("r36s"), Some(dev("r36s")));
+    fn the_layout_and_the_closed_files_are_each_its_own() {
+        let at = |id| dev(id).spec().boot_loader_at;
+        // The Brick's layout, and so its update
+        for id in ["brick", "smartpro", "brickpro", "smartpros"] {
+            assert_eq!(at(id), 128 * 1024, "{id}");
+        }
+        // The Pixel 2's
+        for id in ["pixel2", "r36s", "g350"] {
+            assert_eq!(at(id), 32 * 1024, "{id}");
+        }
+        // The Brick's system's closed files, which the Pixel 2's has none of
+        assert!(dev("brick").spec().closed && dev("smartpro").spec().closed && dev("brickpro").spec().closed);
+        assert!(!dev("pixel2").spec().closed && !dev("r36s").spec().closed && !dev("g350").spec().closed);
+        // The Smart Pro S's image is its own, not the Brick's
+        assert!(!dev("smartpros").carried() && dev("smartpros").image() == dev("smartpros"));
     }
 
     /// The page offers the devices this installer's release carries from the
@@ -1478,25 +1517,26 @@ mod tests {
 
     /// Each device's facts as the installer had them when each was its own
     /// match arm: its order on the page, its name, its boot label, its test
-    /// image's variable, whether it is on the Brick's system, and whether its
-    /// board is picked
+    /// image's variable, where its card's boot loader starts (its update),
+    /// whether its images list closed files, and whether its board is picked
     #[test]
     fn each_devices_facts_are_as_they_were() {
         let rows: Vec<_> = Device::all()
             .map(|d| {
                 let s = d.spec();
-                (s.id, s.name, s.the, s.boot_label, s.image_var, s.brick_system, !s.boards.is_empty())
+                (s.id, s.name, s.the, s.boot_label, s.image_var, s.boot_loader_at >> 10, s.closed, !s.boards.is_empty())
             })
             .collect();
         assert_eq!(
             rows,
             [
-                ("pixel2", "GKD Pixel 2", "the GKD Pixel 2", "PX2BOOT", "ZYPEROS_IMAGE", false, false),
-                ("brick", "TrimUI Brick", "the TrimUI Brick", "BRICKBOOT", "ZYPEROS_BRICK_IMAGE", true, false),
-                ("smartpro", "TrimUI Smart Pro", "the TrimUI Smart Pro", "SMARTBOOT", "ZYPEROS_SMARTPRO_IMAGE", true, false),
-                ("r36s", "R36S", "the R36S", "R36SBOOT", "ZYPEROS_R36S_IMAGE", false, true),
-                ("brickpro", "TrimUI Brick Pro", "the TrimUI Brick Pro", "BRICKBOOT", "ZYPEROS_BRICK_IMAGE", true, false),
-                ("g350", "BatleXP G350", "the BatleXP G350", "G350BOOT", "ZYPEROS_G350_IMAGE", false, false),
+                ("pixel2", "GKD Pixel 2", "the GKD Pixel 2", "PX2BOOT", "ZYPEROS_IMAGE", 32, false, false),
+                ("brick", "TrimUI Brick", "the TrimUI Brick", "BRICKBOOT", "ZYPEROS_BRICK_IMAGE", 128, true, false),
+                ("smartpro", "TrimUI Smart Pro", "the TrimUI Smart Pro", "SMARTBOOT", "ZYPEROS_SMARTPRO_IMAGE", 128, true, false),
+                ("r36s", "R36S", "the R36S", "R36SBOOT", "ZYPEROS_R36S_IMAGE", 32, false, true),
+                ("brickpro", "TrimUI Brick Pro", "the TrimUI Brick Pro", "BRICKBOOT", "ZYPEROS_BRICK_IMAGE", 128, true, false),
+                ("g350", "BatleXP G350", "the BatleXP G350", "G350BOOT", "ZYPEROS_G350_IMAGE", 32, false, false),
+                ("smartpros", "TrimUI Smart Pro S", "the TrimUI Smart Pro S", "SMARTSBOOT", "ZYPEROS_SMARTPROS_IMAGE", 128, true, false),
             ]
         );
         assert_eq!(dev("r36s").spec().boards, &crate::r36s::BOARDS[..]);
@@ -1514,11 +1554,73 @@ mod tests {
         assert_eq!(system_of("BRICKBOOT"), Some(dev("brick")), "a BRICKBOOT card is the Brick's system");
     }
 
+    /// The plastron flavor that builds handheld `id`'s image
+    /// (board/<board>/<flavor>.flavor whose DEVICE is `id`, as plastron's
+    /// scripts/flavor.sh finds it): its board's folder, and its Buildroot
+    /// config as the build merges it, the defconfig then each fragment
+    fn flavor_of(repo: &Path, id: &str) -> (std::path::PathBuf, String) {
+        let boards = repo.join("plastron/buildroot/board");
+        let mut found = Vec::new();
+        for board in fs::read_dir(&boards).unwrap().flatten() {
+            for f in fs::read_dir(board.path()).unwrap().flatten() {
+                let name = f.file_name().to_string_lossy().to_string();
+                if !name.ends_with(".flavor") {
+                    continue;
+                }
+                let text = fs::read_to_string(f.path()).unwrap();
+                let get = |key: &str| text.lines().find_map(|l| l.strip_prefix(&format!("{key}="))).unwrap_or("").to_string();
+                if get("DEVICE") == id {
+                    let mut config = fs::read_to_string(repo.join("plastron/buildroot/configs").join(get("DEFCONFIG"))).unwrap();
+                    for fragment in get("FRAGMENTS").split_whitespace() {
+                        config += &fs::read_to_string(boards.join(fragment)).unwrap();
+                    }
+                    found.push((board.path(), config));
+                }
+            }
+        }
+        assert_eq!(found.len(), 1, "{id}: the flavors that build it");
+        found.pop().unwrap()
+    }
+
+    /// Where a board's card has its boot loader: the u-boot partition's
+    /// offset in its genimage.cfg, in bytes
+    fn boot_loader_offset(genimage: &str) -> Option<u64> {
+        let block = &genimage[genimage.find("partition u-boot {")?..];
+        let block = &block[..block.find('}')?];
+        let offset = block.lines().find_map(|l| l.trim().strip_prefix("offset = "))?;
+        offset.strip_suffix('K')?.parse::<u64>().ok().map(|k| k * 1024)
+    }
+
+    /// Whether a Buildroot config builds one of plastron's own packages that
+    /// writes a list of the image's closed files in /usr/share/zyperos/closed
+    /// (as pvr-ge8300 and xr829-firmware do from board/brick's
+    /// closed-files.txt), the lists closed.rs reads out of the image
+    fn lists_closed_files(repo: &Path, config: &str) -> bool {
+        let packages = repo.join("plastron/buildroot/package");
+        fs::read_dir(&packages).unwrap().flatten().any(|p| {
+            let name = p.file_name().to_string_lossy().to_string();
+            let symbol = format!("BR2_PACKAGE_{}", name.to_uppercase().replace('-', "_"));
+            // The last word on it wins, as kconfig merges them
+            let on = config.lines().fold(false, |on, l| {
+                if l.trim() == format!("{symbol}=y") {
+                    true
+                } else if l.trim() == format!("# {symbol} is not set") {
+                    false
+                } else {
+                    on
+                }
+            });
+            on && fs::read_to_string(p.path().join(format!("{name}.mk")))
+                .is_ok_and(|mk| mk.contains("usr/share/zyperos/closed/"))
+        })
+    }
+
     /// Each row says what ZyperOS says of the handheld: its name and boot
-    /// label as its profile has them (src/device/<id>_profile.c), on the
-    /// Brick's system where its build runs the Brick's platform layer
-    /// (config/device/<id>.mk), and no two rows with the same id, label or
-    /// variable
+    /// label as its profile has them (src/device/<id>_profile.c), its boot
+    /// loader where its image's card layout has it (plastron's genimage.cfg),
+    /// closed files where its image's build lists them, ports where its build
+    /// runs them (config/device/<id>.mk), and no two rows with the same id,
+    /// label or variable
     #[test]
     fn each_device_is_as_its_profile_and_build_say() {
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -1546,8 +1648,12 @@ mod tests {
             assert!(!d.carried() || (s.boot_label == i.boot_label && s.image_var == i.image_var), "{}", s.id);
             let build = fs::read_to_string(repo.join(format!("config/device/{}.mk", i.id)))
                 .unwrap_or_else(|e| panic!("{}'s build: {e}", s.id));
-            let backend = build.lines().find_map(|l| l.strip_prefix("ZYDEV_BACKEND = ")).map(str::trim);
-            assert_eq!(s.brick_system, backend == Some("brick"), "{}: ZYDEV_BACKEND {backend:?}", s.id);
+            // Its image's card layout and build: plastron's flavor for that
+            // handheld
+            let (board, config) = flavor_of(&repo, i.id);
+            let genimage = fs::read_to_string(board.join("genimage.cfg")).unwrap();
+            assert_eq!(Some(s.boot_loader_at), boot_loader_offset(&genimage), "{}: {}", s.id, board.display());
+            assert_eq!(s.closed, lists_closed_files(&repo, &config), "{}: its image's build's closed-file lists", s.id);
             // Ports where its build carries PortMaster's part (mk/payload.sh's
             // has_helper ports): PortMaster without Wi-Fi only for those
             let helpers = build.lines().find_map(|l| l.strip_prefix("ZYDEV_HELPERS = ")).unwrap_or("");
@@ -1578,7 +1684,8 @@ mod tests {
             assert_eq!(row["id"], s.id);
             assert_eq!(row["name"], s.name, "{}", s.id);
             assert_eq!(row["boot_label"], s.boot_label, "{}", s.id);
-            assert_eq!(row["brick_system"], s.brick_system, "{}", s.id);
+            assert_eq!(row["closed"], s.closed, "{}", s.id);
+            assert_eq!(row["update_skip"], s.boot_loader_at, "{}", s.id);
             assert_eq!(row["boards"], !s.boards.is_empty(), "{}", s.id);
             assert_eq!(row["carried_by"], s.carried_by, "{}", s.id);
             assert_eq!(row["released"], released.contains(&d.image().id()), "{}", s.id);
@@ -1601,7 +1708,7 @@ mod tests {
                 let s = d.spec();
                 let note = if s.id == "brickpro" { "TG4040 only" } else { "" };
                 serde_json::json!({ "id": s.id, "name": s.name, "the": s.the, "boards": !s.boards.is_empty(),
-                "ports": s.ports, "closed": s.brick_system, "image": d.image().id(), "note": note })
+                "ports": s.ports, "closed": s.closed, "image": d.image().id(), "note": note })
             })
             .collect();
         assert_eq!(page, serde_json::Value::from(want), "app.js's DEVICES is not cards.rs's DEVICES");
