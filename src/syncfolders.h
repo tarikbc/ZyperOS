@@ -47,6 +47,14 @@
 #define SYNCFOLDERS_PATH  512
 /* Thirty days of older copies, kept staggered */
 #define SYNCFOLDERS_KEEP_S (30L * 24 * 3600)
+/* The free space each folder keeps, and Syncthing's database (its
+ * minDiskFree and minHomeDiskFree, in MB, never in percent): room for what
+ * Sync writes, its database (index-v2, a few MB for a card's saves and
+ * states) and the largest state a core makes coming in as a temporary file
+ * (a PSP's or a Dreamcast's, tens of MB), with margin. Syncthing's own 1%
+ * is 1.2 GB of a 118 GB card: on a full game card with 720 MB free it
+ * refused to scan any folder at all. */
+#define SYNCFOLDERS_MIN_FREE_MB 64
 /* What Sync writes beside a file before it renames it in (src/syncfile.h):
  * never sent */
 #define SYNCFOLDERS_IGNORE_TMP "*.zyperos-new"

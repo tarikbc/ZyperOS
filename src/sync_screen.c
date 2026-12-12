@@ -848,7 +848,7 @@ enum { SP_ON, SP_STATUS, SP_NOW, SP_DEVICES, SP_WHAT, SP_ROWS };
 
 typedef struct {
 	unsigned char sound[SP_ROWS + 4];
-	char status[96], devices[64], what[32];
+	char status[96], devices[64], what[32], trouble[160];
 	syncd_job now;   /* Sync Now, until Syncthing has looked at every folder */
 } sync_page;
 
@@ -880,6 +880,18 @@ static int page_build(void *ctx, menu_row *rows, int max, const char **heading)
 	pg->sound[n] = 0;
 	rows[n++] = (menu_row){ T(S_SYNC_WHAT), pg->what, true };
 	rows[n++] = MENU_RULE;
+	/* A folder Syncthing will not sync: why, first */
+	{
+		long free_mb, need_mb;
+		syncd_trouble_kind tk = syncd_trouble(&free_mb, &need_mb);
+
+		if (tk == SYNCD_TROUBLE_SPACE) {
+			if (free_mb >= 0) snprintf(pg->trouble, sizeof pg->trouble, T(S_SYNC_CARD_FULL_NOTE), free_mb, need_mb);
+			else snprintf(pg->trouble, sizeof pg->trouble, T(S_SYNC_CARD_FULL_FREE_NOTE), need_mb);
+			rows[n++] = MENU_NOTE(pg->trouble);
+		} else if (tk == SYNCD_TROUBLE_FOLDER)
+			rows[n++] = MENU_NOTE(T(S_SYNC_FOLDER_ERROR_NOTE));
+	}
 	rows[n++] = MENU_NOTE(T(S_SYNC_NOTE_EDGES));
 	rows[n++] = MENU_NOTE(T(S_SYNC_NOTE_START));
 	rows[n++] = MENU_NOTE(T(S_SYNC_NOTE_GAME));
@@ -1101,7 +1113,7 @@ bool sync_shot(app *a, const char *k)
 	memset(&pv, 0, sizeof pv);
 	syncd_pair_now(name, sizeof name, code, sizeof code);
 	if (!strcmp(k, "page") || !strcmp(k, "off") || !strcmp(k, "page-starting") || !strcmp(k, "page-failed") ||
-	    !strcmp(k, "page-scanning")) {
+	    !strcmp(k, "page-scanning") || !strcmp(k, "page-card-full") || !strcmp(k, "page-folder-error")) {
 		static sync_page pg;
 
 		memset(&pg, 0, sizeof pg);

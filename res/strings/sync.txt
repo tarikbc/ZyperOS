@@ -892,3 +892,58 @@ fr = Vérifiez son ID là-bas (Actions > Afficher l'ID) : il commence par %s.
 de = Prüfe dort seine ID (Aktionen > ID anzeigen): Sie beginnt mit %s.
 ja = そちらで ID を確認してください（操作 > ID を表示）。%s で始まります。
 it = Controlla lì il suo ID (Azioni > Mostra ID): inizia con %s.
+
+[sync.value_card_full]
+note = Sync's row value, and its Status, when Syncthing will not sync because the card is too full for it. Short.
+en = Card almost full
+zh-Hans = 存储卡快满了
+es = Tarjeta casi llena
+pt-BR = Cartão quase cheio
+fr = Carte presque pleine
+de = Karte fast voll
+ja = カードの空きが不足
+it = Scheda quasi piena
+
+[sync.value_folder_error]
+note = Sync's row value, and its Status, when Syncthing will not sync one of the folders for another reason (its log says which). Short.
+en = A folder cannot sync
+zh-Hans = 有文件夹无法同步
+es = Una carpeta no se sincroniza
+pt-BR = Uma pasta não sincroniza
+fr = Un dossier ne se synchronise pas
+de = Ein Ordner wird nicht abgeglichen
+ja = 同期できないフォルダがあります
+it = Una cartella non si sincronizza
+
+[sync.card_full_note]
+note = A note under Sync's page when the card is too full for Syncthing: the free space it found, and what Sync keeps free (both in MB). One line; it slides where it is longer.
+en = Only %ld MB free. Sync needs %ld MB.
+zh-Hans = 仅剩 %ld MB，同步需要 %ld MB。
+es = Solo %ld MB libres. Sync necesita %ld MB.
+pt-BR = Só %ld MB livres. A sincronização precisa de %ld MB.
+fr = %ld Mo libres. Il en faut %ld Mo.
+de = Nur %ld MB frei. Nötig sind %ld MB.
+ja = 空き %ld MB。%ld MB 必要です。
+it = Solo %ld MB liberi. Ne servono %ld MB.
+
+[sync.card_full_free_note]
+note = The same note when the free space is not known: the card is too full for Syncthing, which keeps %ld MB free. One line.
+en = Free up %ld MB on the card.
+zh-Hans = 请在卡上腾出 %ld MB。
+es = Libera %ld MB en la tarjeta.
+pt-BR = Libere %ld MB no cartão.
+fr = Libérez %ld Mo sur la carte.
+de = Gib %ld MB auf der Karte frei.
+ja = カードに %ld MB の空きを作ってください。
+it = Libera %ld MB sulla scheda.
+
+[sync.folder_error_note]
+note = A note under Sync's page when Syncthing will not sync a folder for a reason other than space: where the reason is written, a path on the card. One line.
+en = logs/syncthing.log says why.
+zh-Hans = 原因见 logs/syncthing.log。
+es = logs/syncthing.log dice por qué.
+pt-BR = O motivo está em logs/syncthing.log.
+fr = Raison dans logs/syncthing.log.
+de = Der Grund steht in logs/syncthing.log.
+ja = 理由は logs/syncthing.log に。
+it = Il motivo è in logs/syncthing.log.

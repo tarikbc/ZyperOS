@@ -11866,6 +11866,17 @@ device played the game ("1 h 5 min"); A plays the one picked, B leaves the
 game unstarted.
 The other is kept with the older copies, 30 days.
 
+**Free space.** Syncthing keeps 1% of the card free by default, for its
+database and every folder: 1.2 GB of a 118 GB card. A full game card has
+less (2026-12-12: a Pixel 2's had 720 MB), and then Syncthing scanned no
+folder at all and every one stayed empty on the other devices. Sync keeps
+64 MB free instead (SYNCFOLDERS_MIN_FREE_MB: its database, a few MB, and the
+largest state a core makes coming in, with margin), set at every start, so
+a config made before changes too. Under that, the row and Status say Card
+almost full and the page's note "Only 12 MB free. Sync needs 64 MB."; a
+folder Syncthing will not sync for another reason says A folder cannot sync
+and where its log is. Never Not synced yet while a folder is in error.
+
 **History** (my pick: Thinning Out, 30 Days). Every folder keeps older
 copies in Syncthing's Staggered versioning, 30 days (`.stversions`), since a
 delete or a change on one device is one on every one.
@@ -11897,9 +11908,9 @@ be done, **reward** as two devices pair or link.
 **Checks.** `check-sync`: the code, when Syncthing runs and what is said,
 Favorites and Play Time and the settings between two handhelds, the
 folders, two saves of one game, who the folders are shared with, the
-datagrams, and the REST paths; with a stand-in Syncthing that takes half a
+datagrams, and the REST paths; with a stand-in Syncthing that takes a
 second a config change, no call and no pass holding the launcher's thread
-a quarter of that, the folders in one change, Starting and Could not start,
+half of that, the folders in one change, Starting and Could not start,
 Add a Phone or Computer's list as it changes, a pick, Stop Syncing and Sync
 Now. `check-gamedel`: a save in its system's
 folder goes with the game, and with Sync on only the game goes.

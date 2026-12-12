@@ -17,6 +17,13 @@ Syncthing's /rest/system/discovery and /rest/cluster/pending/devices answer,
 and the devices it says are connected). With
 ZYPEROS_SYNC_FAKE_FAIL=1 it ends at once, as a Syncthing that cannot start.
 
+The card's free space is the world's "free_mb" of "total_mb" (720 of 118000,
+a full game card, by default): as Syncthing does, every folder is in error
+("insufficient space on disk for database") while the free space is under
+minHomeDiskFree, which is 1 % until it is set (in % of the card, or in MB),
+told by a StateChanged event as it goes in and out. The world's
+"seed_folders" are the folders a config made before already has.
+
 Standard library only.
 """
 import json
@@ -38,6 +45,9 @@ devices = {SELF: {"deviceID": SELF, "name": ""},
            OTHER: {"deviceID": OTHER, "name": "Not Confirmed"}}
 folders = {}
 gone_pending = set()
+options = {"minHomeDiskFree": {"value": 1, "unit": "%"}}
+events = []
+state = {}
 
 
 def note(line):
@@ -57,6 +67,29 @@ def saved():
     """A config change: answered once it is on the card"""
     if SAVE_S:
         time.sleep(SAVE_S)
+    health()
+
+
+def health():
+    """Each folder's state, as Syncthing's health check sets it"""
+    free = float(world("free_mb") or 720)
+    total = float(world("total_mb") or 118000)
+    need = options.get("minHomeDiskFree") or {"value": 1, "unit": "%"}
+    if need.get("unit") == "%":
+        pct = free / total * 100
+        bad = pct < need["value"]
+        why = "current %.2f %% < required %s %%" % (pct, need["value"])
+    else:
+        bad = free < need["value"]
+        why = "current %.1f MB < required %s MB" % (free, need["value"])
+    for fid in folders:
+        to = "error" if bad else "idle"
+        if state.get(fid) != to:
+            state[fid] = to
+            data = {"folder": fid, "from": "idle", "to": to}
+            if bad:
+                data["error"] = "insufficient space on disk for database (/card/sync/index-v2): " + why
+            events.append({"id": len(events) + 1, "type": "StateChanged", "data": data})
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -95,8 +128,10 @@ class Handler(BaseHTTPRequestHandler):
             saved()
             return self.answer(200)
         if p == "/rest/config/options":
+            if method in ("PATCH", "PUT"):
+                options.update(json.loads(body or "{}"))
             saved()
-            return self.answer(200)
+            return self.answer(200, options if method == "GET" else None)
         if p == "/rest/config/folders" and method == "GET":
             return self.answer(200, list(folders.values()))
         if p == "/rest/config/folders" and method == "PUT":
@@ -121,7 +156,9 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/rest/stats/device":
             return self.answer(200, {})
         if p == "/rest/events":
-            return self.answer(200, [])
+            since = int((q.get("since") or ["0"])[0])
+            health()
+            return self.answer(200, [e for e in events if e["id"] > since])
         if p == "/rest/system/discovery":
             return self.answer(200, world("discovery"))
         if p == "/rest/cluster/pending/devices":
@@ -148,6 +185,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 note("STARTED " + " ".join(sys.argv[1:2]))
+for f in world("seed_folders") or []:
+    folders[f["id"]] = f
 if os.environ.get("ZYPEROS_SYNC_FAKE_FAIL") == "1":
     sys.exit(1)
 HTTPServer((ADDR.hostname, ADDR.port), Handler).serve_forever()

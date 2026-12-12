@@ -144,6 +144,12 @@ syncd_job syncd_device_remove(const char *id);
 syncd_job syncd_sync_now(void);
 /* Syncthing looking at a folder for changes now */
 bool syncd_scanning(void);
+/* A folder Syncthing will not sync, as it says (its error state): the card
+ * too full for it (how many MB it found free, -1 not known, and how many
+ * Sync keeps free, SYNCFOLDERS_MIN_FREE_MB), or another error (its log says
+ * which). The row says so, never Not Synced Yet. */
+typedef enum { SYNCD_TROUBLE_NONE, SYNCD_TROUBLE_SPACE, SYNCD_TROUBLE_FOLDER } syncd_trouble_kind;
+syncd_trouble_kind syncd_trouble(long *free_mb, long *need_mb);
 const char *syncd_self_name(void);
 const char *syncd_self_id(void);
 

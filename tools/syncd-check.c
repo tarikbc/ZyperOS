@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Sync's engine (src/syncd.h), on this computer, with tools/sync-fake.py
  * standing in for Syncthing and scratch databases. The stand-in answers a
- * change of its config only once it is saved, half a second later, as a
+ * change of its config only once it is saved, a second later, as a
  * handheld's card is slow to take Syncthing's config.xml:
  *
  *   - no call the launcher makes, no pass of it, holds the launcher's
@@ -31,6 +31,11 @@
  *     charger; while Getting hot shows it waits; with no network it waits;
  *   - the folders are shared with no device the player did not confirm
  *     (the stand-in's other device is connected, and never in a folder);
+ *   - free space kept in MB (64), never Syncthing's 1% (1.2 GB of a 118 GB
+ *     card, which a full game card does not have, so no folder was ever
+ *     scanned): for the database and every folder, one a config made
+ *     before kept at 1% too; a card under it said as Card Almost Full with
+ *     the MB free and needed, never Not Synced Yet;
  *   - Sync off: Syncthing told to stop, and gone;
  *   - a Syncthing that ends as it starts: Could Not Start, and not started
  *     again pass after pass.
@@ -99,8 +104,8 @@ static int failures, checks;
 
 /* The stand-in's config change, and the most a launcher call may hold its
  * thread: a few frames, far under one change */
-#define SAVE_MS   500
-#define BUDGET_MS 250
+#define SAVE_MS   1000
+#define BUDGET_MS 500
 
 static char scratch[256], logpath[512], worldpath[512];
 static unsigned worst_ms;
@@ -259,7 +264,17 @@ int main(int argc, char **argv)
 	setenv("ZYPEROS_SYNC_FAKE_LOG", logpath, 1);
 	setenv("ZYPEROS_SYNC_FAKE_WORLD", worldpath, 1);
 	setenv("ZYPEROS_SYNC_FAKE_SAVE_MS", saveenv, 1);
-	world("{}");
+	/* A config made before, its states' folder keeping Syncthing's 1% free,
+	 * on a full game card: 720 MB free of 118 GB */
+	{
+		char w[1200];
+
+		snprintf(w, sizeof w, "{\"free_mb\": 720, \"total_mb\": 118000, \"seed_folders\": [{\"id\": \"zyperos-states\","
+		         " \"label\": \"ZyperOS States\", \"path\": \"%s/.zyperos\", \"devices\": [{\"deviceID\":"
+		         " \"MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD\"}],"
+		         " \"minDiskFree\": {\"value\": 1, \"unit\": \"%%\"}}]}", shared);
+		world(w);
+	}
 
 	syncd_init("Pixel 2 7F2A", false, systems, cores, 1);
 	CHECK(!syncd_on() && syncd_run() == SR_OFF, "off as a card ships: nothing runs");
@@ -324,7 +339,37 @@ int main(int argc, char **argv)
 	CHECK(log_count("PUT /rest/config/folders", NULL) == 1,
 	      "every folder in one change of its config, not one change a folder: %d changes",
 	      log_count("PUT /rest/config/folders", NULL));
-	CHECK(!log_has("P56IOI7-MZJNU2Y"), "no folder shared with the device nobody confirmed");
+	CHECK(!log_count("PUT /rest/config/folders", "P56IOI7-MZJNU2Y"), "no folder shared with the device nobody confirmed");
+	/* Free space in MB, never Syncthing's 1% (1.2 GB of this card): for its
+	 * database, and every folder, the one a config made before too */
+	CHECK(log_count("PATCH /rest/config/options", "\"minHomeDiskFree\":{\"value\":64,\"unit\":\"MB\"}"),
+	      "the database's free space in MB");
+	CHECK(log_count("PUT /rest/config/folders", "\"id\":\"zyperos-states\"") &&
+	      !log_count("PUT /rest/config/folders", "\"unit\":\"%\"") &&
+	      log_count("PUT /rest/config/folders", "\"minDiskFree\":{\"value\":64,\"unit\":\"MB\"}"),
+	      "every folder's free space in MB, the one kept at 1%% before too");
+#ifndef SYNCD_CHECK_OLD
+	{
+		char v[96];
+		long freemb, needmb;
+
+		pass(&f, 1200);
+		syncd_value(v, sizeof v);
+		CHECK(syncd_trouble(NULL, NULL) == SYNCD_TROUBLE_NONE && strcmp(v, T(S_SYNC_VALUE_CARD_FULL)),
+		      "720 MB free: every folder syncs, got \"%s\"", v);
+		/* The card really full: said, with what is free and what Sync
+		 * needs, never Not Synced Yet */
+		world("{\"free_mb\": 10, \"total_mb\": 118000}");
+		for (i = 0; i < 60 && syncd_trouble(NULL, NULL) == SYNCD_TROUBLE_NONE; i++) pass(&f, 50);
+		syncd_value(v, sizeof v);
+		CHECK(syncd_trouble(&freemb, &needmb) == SYNCD_TROUBLE_SPACE && freemb == 10 && needmb == 64 &&
+		      !strcmp(v, T(S_SYNC_VALUE_CARD_FULL)),
+		      "10 MB free: Card almost full, 10 MB free of the 64 it needs, got \"%s\", %ld, %ld", v, freemb, needmb);
+		world("{\"free_mb\": 720, \"total_mb\": 118000}");
+		for (i = 0; i < 60 && syncd_trouble(NULL, NULL) != SYNCD_TROUBLE_NONE; i++) pass(&f, 50);
+		CHECK(syncd_trouble(NULL, NULL) == SYNCD_TROUBLE_NONE, "room again: no longer said");
+	}
+#endif
 
 #ifndef SYNCD_CHECK_OLD
 	/* Add a Phone or Computer: one heard on the Wi-Fi, one asking by

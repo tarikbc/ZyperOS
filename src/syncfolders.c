@@ -145,9 +145,10 @@ bool syncfolders_json(const sync_folder *f, const char *self, const char *const 
 	w = snprintf(out + k, n - k,
 	             "],\"ignorePerms\":true,\"modTimeWindowS\":2,\"fsWatcherEnabled\":true,"
 	             "\"fsWatcherDelayS\":10,\"rescanIntervalS\":3600,\"maxConflicts\":10,\"paused\":false,"
+	             "\"minDiskFree\":{\"value\":%d,\"unit\":\"MB\"},"
 	             "\"versioning\":{\"type\":\"staggered\",\"params\":{\"maxAge\":\"%ld\","
 	             "\"cleanInterval\":\"3600\"},\"cleanupIntervalS\":3600,\"fsPath\":\"\",\"fsType\":\"basic\"}}",
-	             SYNCFOLDERS_KEEP_S);
+	             SYNCFOLDERS_MIN_FREE_MB, SYNCFOLDERS_KEEP_S);
 	return w >= 0 && (size_t)w < n - k;
 }
 

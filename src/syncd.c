@@ -51,6 +51,10 @@ typedef struct {
 	char id[SYNCFOLDERS_ID];
 	bool scanning;
 	long need;
+	/* in Syncthing's error state, and its words ("insufficient space on
+	 * disk for database ...: current 12.3 MB < required 64 MB") */
+	bool error;
+	char why[160];
 } fstate;
 
 typedef struct {
@@ -177,6 +181,16 @@ static fstate *folder_state(const char *id)
 	memset(&g.fs[g.nfs], 0, sizeof g.fs[0]);
 	snprintf(g.fs[g.nfs].id, sizeof g.fs[0].id, "%s", id);
 	return &g.fs[g.nfs++];
+}
+
+/* A folder in Syncthing's error state: the first one's words, NULL for none */
+static const char *any_error(void)
+{
+	int i;
+
+	for (i = 0; i < g.nfs; i++)
+		if (g.fs[i].error) return g.fs[i].why;
+	return NULL;
 }
 
 static bool any_scanning(void)
@@ -697,7 +711,7 @@ static void devices_status(void)
 			}
 		if (!items) up++;
 	}
-	if (nd && asked == nd && up == nd && !here && !scanning) g.st.last_done = now_s();
+	if (nd && asked == nd && up == nd && !here && !scanning && !any_error()) g.st.last_done = now_s();
 }
 
 /* The devices the folders are shared with: the trusted ones
@@ -858,9 +872,15 @@ static bool folders_apply(void)
 				jsv dl, dit = { 0 }, de;
 				int nd2 = 0;
 
+				jsv mf = { 0 }, mv;
+				char unit[8] = "";
+
 				if (js_member(e, "devices", &dl)) while (js_next(dl, &dit, &de)) nd2++;
+				/* its free space in MB as Sync keeps it, not a config's 1% */
+				if (js_member(e, "minDiskFree", &mf) && js_member(mf, "unit", &mv)) js_str(mv, unit, sizeof unit);
 				if (!js_member(e, "path", &v) || !js_str(v, fp, sizeof fp) || strcmp(fp, plan[k].path) ||
-				    nd2 != np + 1)
+				    nd2 != np + 1 || strcmp(unit, "MB") || !js_member(mf, "value", &mv) ||
+				    js_int(mv) != SYNCFOLDERS_MIN_FREE_MB)
 					continue;   /* sent as the plan has it, below */
 			}
 			plan[k].id[0] = '\0';   /* as it is: nothing to send for it */
@@ -976,7 +996,13 @@ static void configure(void)
 	syncfolders_json_str(name, esc, sizeof esc);
 	snprintf(body, sizeof body, "{\"name\":\"%s\"}", esc);
 	if (rpath(path, sizeof path, "/rest/config/devices/", g.my_id, NULL, NULL)) rdo("PATCH", path, body);
-	rdo("PATCH", "/rest/config/options", "{\"urAccepted\":-1,\"crashReportingEnabled\":false,\"startBrowser\":false}");
+	/* The database's free space in MB, not Syncthing's 1%: 1.2 GB of a
+	 * 118 GB card, which a full game card does not have, and then no
+	 * folder is scanned at all (SYNCFOLDERS_MIN_FREE_MB); every start, so a
+	 * config made before says so too */
+	snprintf(body, sizeof body, "{\"urAccepted\":-1,\"crashReportingEnabled\":false,\"startBrowser\":false,"
+	         "\"minHomeDiskFree\":{\"value\":%d,\"unit\":\"MB\"}}", SYNCFOLDERS_MIN_FREE_MB);
+	rdo("PATCH", "/rest/config/options", body);
 	g.configured = true;
 }
 
@@ -1084,7 +1110,17 @@ static bool events_read(void)
 
 			if (js_member(d, "to", &v)) js_str(v, to, sizeof to);
 			syncstat_state(&g.st, folder, !strcmp(to, "syncing") || !strcmp(to, "sync-preparing"), now_s());
-			folder_state(folder)->scanning = !strcmp(to, "scanning") || !strcmp(to, "scan-waiting");
+			{
+				fstate *fs = folder_state(folder);
+
+				fs->scanning = !strcmp(to, "scanning") || !strcmp(to, "scan-waiting");
+				/* Its error, said on the Sync page in plain words; gone as
+				 * the folder leaves the error state */
+				fs->error = !strcmp(to, "error");
+				fs->why[0] = '\0';
+				if (fs->error && js_member(d, "error", &v)) js_str(v, fs->why, sizeof fs->why);
+				if (fs->error) fprintf(stderr, "sync: %s: %s\n", folder, fs->why);
+			}
 		} else if (!strcmp(type, "ItemFinished")) {
 			/* Another device's file arrived: read into this one's */
 			if (!strcmp(folder, "zyperos-lists")) g.lists_dirty = true;
@@ -1701,7 +1737,12 @@ void syncd_init(const char *name, bool engine, const char *const *systems, const
  * Under `mu`. */
 static void value_locked(char *out, size_t n)
 {
+	const char *why = g.on && g.engine && g.ready ? any_error() : NULL;
+
 	if (g.on && g.engine && g.run == SR_RUN && g.failed) snprintf(out, n, "%s", T(S_SYNC_START_FAILED));
+	/* A folder Syncthing will not sync: said, never Not Synced Yet */
+	else if (why) snprintf(out, n, "%s", strstr(why, "insufficient space") ? T(S_SYNC_VALUE_CARD_FULL)
+	                                                                     : T(S_SYNC_VALUE_FOLDER_ERROR));
 	else if (g.on && g.engine && g.run == SR_RUN && !g.ready) snprintf(out, n, "%s", T(S_SYNC_STARTING));
 	else syncstat_value(&g.st, g.run, now_s(), out, n);
 }
@@ -1929,6 +1970,30 @@ syncd_job syncd_sync_now(void)
 	j = job_put(JOB_SCAN, "", NULL, NULL, false);
 	UNLOCK();
 	return j;
+}
+
+syncd_trouble_kind syncd_trouble(long *free_mb, long *need_mb)
+{
+	syncd_trouble_kind k = SYNCD_TROUBLE_NONE;
+	const char *why, *cur;
+
+	if (free_mb) *free_mb = -1;
+	if (need_mb) *need_mb = SYNCFOLDERS_MIN_FREE_MB;
+	LOCK();
+	if (g.ready && (why = any_error())) {
+		k = strstr(why, "insufficient space") ? SYNCD_TROUBLE_SPACE : SYNCD_TROUBLE_FOLDER;
+		/* "current 12.3 MB < required 64 MB": what Syncthing found free */
+		if (k == SYNCD_TROUBLE_SPACE && free_mb && (cur = strstr(why, "current "))) {
+			double v;
+			char unit[4] = "";
+
+			if (sscanf(cur + 8, "%lf %3s", &v, unit) == 2 && unit[0] != '%')
+				*free_mb = (long)(unit[0] == 'G' ? v * 1000 : unit[0] == 'K' || unit[0] == 'k' ? v / 1000
+				                : unit[0] == 'M' ? v : v / 1e6);
+		}
+	}
+	UNLOCK();
+	return k;
 }
 
 bool syncd_scanning(void)
@@ -2508,9 +2573,19 @@ void syncd_shot(const char *kind)
 	g.ready = strcmp(kind, "value-starting") && strcmp(kind, "value-failed") && strcmp(kind, "computer-starting") &&
 	          strcmp(kind, "page-starting") && strcmp(kind, "page-failed");
 	g.failed = !strcmp(kind, "value-failed") || !strcmp(kind, "page-failed");
-	/* Sync Now while Syncthing looks at the folders */
+	/* Sync Now while Syncthing looks at the folders; a card too full for
+	 * it; a folder in error */
 	g.nfs = 0;
 	if (!strcmp(kind, "page-scanning")) folder_state("zyperos-states")->scanning = true;
+	if (!strcmp(kind, "page-card-full") || !strcmp(kind, "value-card-full") || !strcmp(kind, "page-folder-error")) {
+		fstate *fs = folder_state("zyperos-states");
+
+		fs->error = true;
+		snprintf(fs->why, sizeof fs->why, "%s", strcmp(kind, "page-folder-error")
+		         ? "insufficient space on disk for database (/mnt/SDCARD/.userdata/pixel2/sync/index-v2): "
+		           "current 12.3 MB < required 64 MB"
+		         : "folder path missing");
+	}
 	g.run = !g.on ? SR_OFF : !strcmp(kind, "value-needs-wifi") ? SR_NEEDS_WIFI
 	      : !strcmp(kind, "value-battery") ? SR_WAIT_BATTERY : !strcmp(kind, "value-hot") ? SR_WAIT_HEAT
 	      : !strcmp(kind, "computer-wifi-off") ? SR_NO_NETWORK
