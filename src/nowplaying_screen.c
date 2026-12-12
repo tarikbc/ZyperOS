@@ -501,8 +501,11 @@ static void lock_line_draw(SDL_Renderer *r, TTF_Font *f, const lock_line *ln, in
 		lock_row(r, f, ln, ln->rows[i], cx, y + i * (LOCK_GLYPH + 8), dim);
 }
 
-/* The panel over the dimmed screen: the mark, "Locked", how to open it, and
- * the bar the hold fills. In the theme's colors, over a video or not.
+/* The panel over the dimmed screen: the mark, "Locked" and how to open it.
+ * In the theme's colors, over a video or not. The hold that opens it fills
+ * the settings pill at the top (src/osdbar.h's OSDBAR_UNLOCK, the lock's
+ * loop), as every hold in the system does: the panel had a bar of its own
+ * for it until 2026-12-12.
  *
  * How to open it is one row where it fits the panel, and two where it does
  * not - mine, 2026-11-09: in Portuguese "Segure SELECT + START para
@@ -513,7 +516,7 @@ static void lock_line_draw(SDL_Renderer *r, TTF_Font *f, const lock_line *ln, in
  * (none of the eight languages has one). check-i18n-shots holds it to its
  * box in every language (mp4-locked).
  *
- * With music playing, under the bar, how to turn the handheld off, in the
+ * With music playing, under it, how to turn the handheld off, in the
  * same words and keys: "Hold (POWER) to turn off" (src/mp4lock.h), broken
  * the same way where it does not fit (mp4-locked-music). */
 #define LOCK_PANEL_W   720
@@ -528,7 +531,6 @@ void lock_panel(app *a, const mp4lock *l)
 	const int room = LOCK_PANEL_W - 2 * LOCK_PANEL_PAD;
 	lock_line opening, off;
 	int widest, pw, ph, px, py, y, cx = ZYPEROS_SCREEN_W / 2;
-	float k = mp4lock_progress(l);
 
 	lock_line_lay(fm, &opening, T(S_MP4_HOLD_UNLOCK), "SELECT", "START", room);
 	widest = opening.widest;
@@ -538,10 +540,9 @@ void lock_panel(app *a, const mp4lock *l)
 	}
 	pw = widest + 2 * LOCK_PANEL_PAD > LOCK_PANEL_W ? widest + 2 * LOCK_PANEL_PAD : LOCK_PANEL_W;
 	if (pw > ZYPEROS_SCREEN_W - 2 * DS_INSET) pw = ZYPEROS_SCREEN_W - 2 * DS_INSET;
-	/* 40 above the mark, 20 under it and under the title, the rows 8 apart,
-	 * 28 to the bar and 40 under it: 360 with one row, as it always was;
-	 * with music, the bar's 28 again to the line of how to turn off */
-	ph = 40 + LOCK_MARK + 20 + ui_font_line(UI_F_TITLE) + 20 + lock_line_h(&opening) + 28 + UI_BAR_H + 40;
+	/* 40 above the mark, 20 under it and under the title, the rows 8 apart
+	 * and 40 under them; with music, 28 to the line of how to turn off */
+	ph = 40 + LOCK_MARK + 20 + ui_font_line(UI_F_TITLE) + 20 + lock_line_h(&opening) + 40;
 	if (l->music) ph += 28 + lock_line_h(&off);
 	px = (ZYPEROS_SCREEN_W - pw) / 2;
 	py = (ZYPEROS_SCREEN_H - ph) / 2;
@@ -554,12 +555,7 @@ void lock_panel(app *a, const mp4lock *l)
 	y += ui_font_line(UI_F_TITLE) + 20;
 	lock_line_draw(r, fm, &opening, cx, y, dim);
 	y += lock_line_h(&opening) + 28;
-	/* The hold, as the one bar every hold in the system is (UI_BAR_H). */
-	{
-		ds_bar_in(r, &(SDL_Rect){ cx - 200, y, 400, UI_BAR_H }, (int)(400 * k + 0.5f), ui_col(theme()->track, 255),
-		          ink);
-	}
-	if (l->music) lock_line_draw(r, fm, &off, cx, y + UI_BAR_H + 28, dim);
+	if (l->music) lock_line_draw(r, fm, &off, cx, y, dim);
 }
 
 static void np_next_name(char *next, size_t n);

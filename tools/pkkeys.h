@@ -153,6 +153,12 @@ int pkkeys_tick(pkkeys *k, int64_t now_ms, pk_step *out, int max);
  * for nothing held, 0 when one is due or events wait for a pass. */
 int pkkeys_wait(const pkkeys *k, int64_t now_ms);
 
+/* SELECT's hold as the MENU Button, for the settings pill (src/osdbar.h's
+ * OSDBAR_MENU), as the launcher's src/inengine.h's ie_select_hold: ms held,
+ * 0 to MB_HOLD_MS, while SELECT waits alone; MB_HOLD_MS while it is MENU and
+ * no chord or step has been made under it; -1 for none */
+int pkkeys_select_hold(const pkkeys *k, int64_t now_ms);
+
 /* MENU was let go without a step under it since the last call: the in-game
  * menu over a port that has one (portkeys --menu). Taken once: the next call
  * is false until MENU is tapped again. A MENU only found down at a resync was

@@ -170,6 +170,7 @@ int sp_axis_gain(const sp_axis *a, int way);
 #define SP_SOCK     SP_SOCK_DIR "/sppad.sock"
 #define SP_PEER_UID 0    /* the launcher's user, root, as sppad's */
 #define SP_PEER_MS  100  /* the longest a peer's line is waited for */
+#define SP_ASK_MS   300  /* the longest a peer waits for its reply, all of it */
 #define SP_AXES     4    /* x, y (the left stick), rx, ry (the right) */
 #define SP_WAYS     (SP_AXES * 2)
 #define SP_LINE     128  /* room for the longest command, its newline too */

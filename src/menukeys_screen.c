@@ -21,6 +21,7 @@
 #include "mp4lock.h"
 #include "notice.h"
 #include "nowplaying_screen.h"
+#include "osdbar.h"   /* Hold to Unlock on the settings pill */
 #include "panel.h"
 #include "platform.h"
 #include "shotname.h"
@@ -91,8 +92,15 @@ static void menu_button_apply(void)
 	tourdev_menu_key(in ? (td_key)in->key : TD_MENU);
 	tour_menu_word(mk_menu_word());
 	tour_menu_held(mk_menu_held());
-	if (!ctl_menu_write(ctl_dir(), mb_word(g_mb)))
-		fprintf(stderr, "menubutton: cannot leave %s/%s for Home's chord\n", ctl_dir(), CTL_MENU_NAME);
+	{
+		/* and MENU's key as written here, for portkeys' pill over SELECT's
+		 * hold, on the handheld the boot named */
+		char mark[8];
+
+		mb_menu_mark(plat_profile(), g_mb, mark, sizeof mark);
+		if (!ctl_menu_write(ctl_dir(), mb_word(g_mb), mark))
+			fprintf(stderr, "menubutton: cannot leave %s/%s for Home's chord\n", ctl_dir(), CTL_MENU_NAME);
+	}
 	fprintf(stderr, "menubutton: %s\n", mb_word(g_mb));
 }
 
@@ -485,6 +493,31 @@ static void lock_draw(app *a, lock_over over, const mk_live *live, SDL_Texture *
 	lock_panel(a, l);
 }
 
+/* Hold to Unlock on the settings pill (src/osdbar.h's OSDBAR_UNLOCK), where
+ * the lock panel had its bar: the padlock, shut, a segment lit for each
+ * twentieth of the hold while SELECT and START are held; let go early it
+ * goes at once, as POWER's does; done, full as the lock opens, the padlock
+ * opening with the motor's tap (plat_osd_hold_done), held and faded over
+ * the screen that comes back, as after a level step. -1 for none, else the
+ * segments lit, for the loop's redraw. */
+static int unlock_pill(const mp4lock *l, bool *shown)
+{
+	const int held = mp4lock_held_ms(l);
+	int lit, kind;
+
+	if (held < 0) {
+		/* Not a volume bar that came over it meanwhile */
+		plat_osd_now(&kind, &lit);
+		if (*shown && kind == OSDBAR_UNLOCK) plat_osd_fade();
+		*shown = false;
+		return -1;
+	}
+	lit = osdbar_hold_lit((uint32_t)held, mp4lock_hold(l));
+	plat_osd_show(OSDBAR_UNLOCK, lit, OSDBAR_HOLD_STEPS);
+	*shown = true;
+	return lit;
+}
+
 /* Locked until opened: false then, true when Auto Off came instead, or
  * POWER held with music playing (src/powerhold.h), which on a screen of the
  * launcher's turns the handheld off here, over a live picture is its own rule
@@ -494,14 +527,16 @@ static void lock_draw(app *a, lock_over over, const mk_live *live, SDL_Texture *
  * over; neither, the theme's ground. The rules are MP4's lock's
  * (src/mp4lock.h), whatever is under it: the panel as it locks, at every
  * press of a blocked button and while the pair is held, the volume bar over
- * it; dark between, but under a video playing, which stays in sight with the
- * panel over it only as it locks and while the pair is held. */
+ * it and the unlock's pill (unlock_pill); dark between, but under a video
+ * playing, which stays in sight with the panel over it only as it locks and
+ * while the pair is held. SELECT held is no MENU here (plat_menu_pill): MENU
+ * opens nothing under the lock. */
 static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *frame)
 {
 	mp4lock l = { 0 };
 	SDL_Texture *still = NULL;
-	bool idle = false, dark = false, panel_was = false, first = true;
-	int drawn_k = -1;
+	bool idle = false, dark = false, panel_was = false, first = true, pill = false;
+	int drawn_k = -1, seg = -1;
 	Uint32 osd_due = UINT32_MAX;
 
 	g_locked = true;
@@ -522,6 +557,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 	mp4lock_engage(&l, plat_now_ms(), a->in.down[MP4_UNLOCK_A] && a->in.down[MP4_UNLOCK_B]);
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
+	plat_menu_pill(false);
 	while (!want_quit && a->running) {
 		bool lit, awake, panel, moving = false, changed = false, vol = false;
 
@@ -551,7 +587,14 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		 * music as POWER's rule reads it in this process (MP4's state, or
 		 * over your PICO-8 the shared file's cut) */
 		l.music = plat_music_plays();
-		if (mp4lock_step(&l, plat_now_ms(), a->in.down, a->in.pressed)) break;
+		if (mp4lock_step(&l, plat_now_ms(), a->in.down, a->in.pressed)) {
+			/* Opened: the pill full, the padlock opening and the motor's
+			 * tap, held and faded over what comes back */
+			plat_osd_show(OSDBAR_UNLOCK, OSDBAR_HOLD_STEPS, OSDBAR_HOLD_STEPS);
+			plat_osd_hold_done();
+			break;
+		}
+		seg = unlock_pill(&l, &pill);
 		/* The volume keys get through, with their bar (mp4lock_passes) */
 		if (levels_keys(&a->in, BOOST_FILL)) vol = true;
 		lit = mp4lock_lit(&l);
@@ -567,11 +610,10 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			continue;
 		}
 		/* Drawn for a new picture or a new second under it, the light
-		 * coming on, a volume step or the bar moving, the hold's bar - not
-		 * every pass of a lit screen */
+		 * coming on, a volume step or the bar moving, the hold's next
+		 * segment - not every pass of a lit screen */
 		if (first || changed || vol || panel != panel_was ||
-		    (osd_due != UINT32_MAX && (int)(plat_now_ms() - osd_due) >= 0) ||
-		    (int)(mp4lock_progress(&l) * 100) != drawn_k) {
+		    (osd_due != UINT32_MAX && (int)(plat_now_ms() - osd_due) >= 0) || seg != drawn_k) {
 			tick_theme(a);
 			lock_draw(a, over, live, still, &l, panel);
 			/* Asked after the draw, which retires a bar whose time is up */
@@ -579,7 +621,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			osd_due = plat_osd_until();
 			plat_present();
 			first = false;
-			drawn_k = (int)(mp4lock_progress(&l) * 100);
+			drawn_k = seg;
 			/* The light after the frame, so it comes on to the lock
 			 * screen rather than to whatever the panel held last; and at
 			 * the lowest rung, since a press in a pocket or in the dark is
@@ -591,6 +633,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 	}
 	if (live) live->hold(false);
 	if (still) SDL_DestroyTexture(still);
+	plat_menu_pill(true);
 	plat_backlight_dim(false);
 	plat_backlight(true, "unlock");
 	/* with the hold it took, which check-menukeys reads */

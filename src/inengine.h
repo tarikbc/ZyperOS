@@ -129,6 +129,13 @@ void ie_tick(inengine *e, const ie_sink *s, uint32_t now_ms);
 /* Until the stand-in's SELECT hold is MENU, at `now_ms`: ms to wait at
  * most, -1 for no limit */
 int ie_wait(const inengine *e, uint32_t now_ms);
+/* SELECT's hold as the stand-in, for the settings pill (src/osdbar.h's
+ * OSDBAR_MENU): ms held, 0 to MB_HOLD_MS, while SELECT waits alone;
+ * MB_HOLD_MS once it is MENU, while no chord of MENU's has been made under
+ * it (it opens MENU as it is let go); -1 when there is none to show: SELECT
+ * up, a button pressed under it first (its chord), a game's SELECT, or a
+ * chord made under the hold's MENU */
+int ie_select_hold(const inengine *e, uint32_t now_ms);
 /* At its end: the chord taken, to carry out, IN_NONE for none */
 in_button ie_due(inengine *e);
 /* Everything held forgotten, no edge said: a flush, whose let-gos are

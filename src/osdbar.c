@@ -5,6 +5,8 @@
 #include <math.h>
 #include <string.h>
 
+#include "hudglyphs.h"
+
 /* The pill inside the buffer, in units, and what is in it. */
 #define PILL_CX  (OSDBAR_W / 2.0f)   /* the pill's middle, at every width */
 #define PILL_X0  (PILL_CX - PILL_W / 2)
@@ -309,6 +311,138 @@ static void power_mark(canvas *cv, float cx, float cy, const float *col, float p
 	paint(cv, &stem, col, 1, px, NULL, 0);
 }
 
+/* MENU's key where it is a mark, as running text draws it inline (src/ui.c's
+ * menu_mark_of, DESIGN.md 11.9): a ring as heavy as the marks' lines, and the
+ * three dots down its middle, in the proportions the inline key has them */
+static void menu_dots(canvas *cv, float cx, float cy, const float *col, float px)
+{
+	const float d = ICON_S - 2, dot = 0.095f * d, gap = 0.235f * d;
+	shape ring = { .kind = SH_ARC, .a = cx, .b = cy, .c = (d - STROKE) / 2,
+	               .d = (float)M_PI, .r = STROKE / 2 };
+	int i;
+
+	paint(cv, &ring, col, 1, px, NULL, 0);
+	for (i = -1; i <= 1; i++) {
+		shape s = { .kind = SH_CIRCLE, .a = cx, .b = cy + i * gap, .c = dot };
+
+		paint(cv, &s, col, 1, px, NULL, 0);
+	}
+}
+
+/* The lock screen's padlock (src/nowplaying_screen.c's lock_mark: a body
+ * 0.72 of the mark across under a shackle 0.46 across, as heavy as a ninth
+ * of it), in the marks' lines: shut while the hold fills, both legs in the
+ * body; opening as it is done (`open`, 0..1), the shackle lifted 4 and its
+ * right leg drawn up out of the body, clear above it */
+static void unlock_mark(canvas *cv, float cx, float cy, float open, const float *col, float px)
+{
+	const float s = ICON_S, r = (0.46f * s - STROKE) / 2, top = cy - 7 - 4 * open;
+	shape body = rbox(cx - 0.36f * s + 0.4f, cy - 1, cx + 0.36f * s - 0.4f, cy + 20, 5);
+	shape arc = { .kind = SH_ARC, .a = cx, .b = top, .c = r, .d = (float)M_PI / 2,
+	              .r = STROKE / 2, .q = { -(float)M_PI / 2 } };
+	shape in = line(cx - r, top, cx - r, cy + 2);
+	shape out = line(cx + r, top, cx + r, cy + 2 - 9 * open);
+
+	paint(cv, &body, col, 1, px, NULL, 0);
+	paint(cv, &arc, col, 1, px, NULL, 0);
+	paint(cv, &in, col, 1, px, NULL, 0);
+	paint(cv, &out, col, 1, px, NULL, 0);
+}
+
+/* A check, in a box `size` units across centered on (cx, cy), in the
+ * marks' line: what is done (11.6, MENU's hold). Drawn at `a` */
+static void check_mark(canvas *cv, float cx, float cy, float size, const float *col, float a, float px)
+{
+	const float k = size / 20;
+	shape s1 = line(cx - 8 * k, cy + 1 * k, cx - 2 * k, cy + 7 * k);
+	shape s2 = line(cx - 2 * k, cy + 7 * k, cx + 9 * k, cy - 7 * k);
+
+	paint(cv, &s1, col, a, px, NULL, 0);
+	paint(cv, &s2, col, a, px, NULL, 0);
+}
+
+/* MENU's key where it is printed with a word (the Brick's MENU, the R36S's
+ * FN): the word, in On-Screen Stats' capitals at the support type
+ * (src/hudglyphs.h, drawn with the launcher's own font), the table at the
+ * scale nearest this one, as the stats line takes it. The inset from the
+ * pill's left end, about where a mark's left edge is, and as much again
+ * clear of the first segment. */
+#define WORD_IN  ((float)DS_INSET)
+#define WORD_GAP ((float)DS_INSET)
+
+static const hudglyph_size *word_size(float scale)
+{
+	int i, best = -1;
+
+	for (i = 0; i < HUDGLYPH_NSIZES; i++)
+		if (HUDGLYPH_SIZES[i].type == DS_TYPE_SUPPORT &&
+		    (best < 0 || fabsf(HUDGLYPH_SIZES[i].scale - scale) <
+		                 fabsf(HUDGLYPH_SIZES[best].scale - scale)))
+			best = i;
+	return &HUDGLYPH_SIZES[best < 0 ? 0 : best];
+}
+
+static const hudglyph *word_glyph(const hudglyph_size *s, char c)
+{
+	int i;
+
+	for (i = 0; i < s->n; i++)
+		if (s->glyph[i].cp == (uint32_t)(unsigned char)c) return &s->glyph[i];
+	return NULL;
+}
+
+/* The word's width in units, as the 1024-unit table lays it out */
+static float word_units(const char *w)
+{
+	const hudglyph_size *s = word_size(1.0f);
+	int adv = 0;
+
+	for (; *w; w++) {
+		const hudglyph *g = word_glyph(s, *w);
+
+		if (g) adv += g->adv64;
+	}
+	return adv / 64.0f / s->scale;
+}
+
+/* The room before the steps: a mark's, or the word's with its air */
+static float mark_room(const osdbar_look *l)
+{
+	float room = SEG_X0 - PILL_X0;
+
+	if (l->kind == OSDBAR_MENU && l->word[0])
+		room = fmaxf(room, WORD_IN + word_units(l->word) + WORD_GAP);
+	return room;
+}
+
+/* The word over the canvas in `col`, its capitals' middle on cy */
+static void menu_word(canvas *cv, float x, float cy, const char *w, const float *col)
+{
+	const hudglyph_size *s = word_size(cv->scale);
+	const hudglyph *cap = word_glyph(s, 'E');
+	int pen = (int)lroundf(x * cv->scale * 64);
+	const int top = (int)lroundf(cy * cv->scale - (cap ? cap->y + cap->h / 2.0f : s->px / 2.0f));
+
+	for (; *w; w++) {
+		const hudglyph *g = word_glyph(s, *w);
+		int gx, gy, k;
+
+		if (!g) continue;
+		for (gy = 0; gy < g->h; gy++)
+			for (gx = 0; gx < g->w; gx++) {
+				const int X = pen / 64 + g->x + gx, Y = top + g->y + gy;
+				const float a = s->alpha[g->off + gy * g->w + gx] / 255.0f;
+				float *o;
+
+				if (a <= 0 || X < 0 || Y < 0 || X >= cv->w || Y >= cv->h) continue;
+				o = cv->f + ((size_t)Y * cv->w + X) * 4;
+				for (k = 0; k < 3; k++) o[k] = col[k] / 255.0f * a + o[k] * (1 - a);
+				o[3] = a + o[3] * (1 - a);
+			}
+		pen += g->adv64;
+	}
+}
+
 void osdbar_size(float scale, int *w, int *h)
 {
 	*w = (int)ceilf(OSDBAR_W * scale);
@@ -329,6 +463,9 @@ void osdbar_colors(int theme, const ds_theme *t)
 	colors_gen++;
 }
 
+/* The kinds the volume's and brightness's boost is for: the levels */
+static bool is_level(int kind) { return kind == OSDBAR_VOLUME || kind == OSDBAR_BRIGHT; }
+
 void osdbar_look_plain(osdbar_look *l, int kind, int level, int max)
 {
 	memset(l, 0, sizeof *l);
@@ -340,6 +477,18 @@ void osdbar_look_plain(osdbar_look *l, int kind, int level, int max)
 	l->max = max;
 	l->mark = (float)level / max;
 	l->cut = level == 0 ? 1 : 0;
+}
+
+void osdbar_look_menu(osdbar_look *l, int level, int max, const char *word)
+{
+	const hudglyph_size *s = word_size(1.0f);
+	size_t n = 0;
+
+	osdbar_look_plain(l, OSDBAR_MENU, level, max);
+	/* Only what the pill can write: capitals it has, as many as fit */
+	for (; word && *word && n + 1 < sizeof l->word; word++)
+		if (word_glyph(s, *word)) l->word[n++] = *word;
+	l->word[n] = '\0';
 }
 
 /* The boost's geometry (DESIGN.md 11.6), in units: the gap at the top with
@@ -358,15 +507,21 @@ static void mixc(float out[3], const float a[3], const float b[3], float t)
 	for (k = 0; k < 3; k++) out[k] = a[k] + (b[k] - a[k]) * t;
 }
 
+/* MENU's check when its hold is done: as far past the last segment as the
+ * boost's first cell is, in a box an inset across, before the end's own
+ * padding */
+#define CHECK_SIZE ((float)DS_INSET)
+
 /* How much wider than 452 the pill is for this look, the push included */
 static float look_ext(const osdbar_look *l, float sw)
 {
 	float g = 0, ext = 0;
 
-	if (l->ncells > 0 && l->kind != OSDBAR_POWER) {
+	if (l->ncells > 0 && is_level(l->kind)) {
 		g = TOP_GAP + l->ncells * sw + (l->ncells - 1) * SEG_GAP;
 		ext = fmaxf(clampf(l->grow, 0, 1) * g, stretch(l->charge) * (TOP_GAP + CHARGE_W));
 	}
+	if (l->kind == OSDBAR_MENU) ext = clampf(l->done, 0, 1) * (TOP_GAP + CHECK_SIZE);
 	return ext + clampf(l->push, 0, 1) * 6;
 }
 
@@ -380,6 +535,7 @@ float osdbar_pill_w(const osdbar_look *l)
 {
 	float w;
 
+	if (l->kind == OSDBAR_MENU) return PILL_W + mark_room(l) - (SEG_X0 - PILL_X0);
 	if (!l->muted || l->kind != OSDBAR_VOLUME) return PILL_W;
 	w = clampf(l->word_w, 0, OSDBAR_WORD_MAX);
 	return (SEG_X0 - PILL_X0) + (w > 0 ? w + (PILL_X0 + PILL_W - SEG_X1) : 0);
@@ -417,6 +573,16 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 	if (L.level > L.max) L.level = L.max;
 	if (L.ncells < 0) L.ncells = 0;
 	if (L.ncells > OSDBAR_BOOST_MAX) L.ncells = OSDBAR_BOOST_MAX;
+	/* Only the levels have a boost, and only MENU's hold a word: the rest
+	 * of a look is nothing for the others, as it is painted and compared */
+	if (!is_level(L.kind)) {
+		L.ncells = 0;
+		L.charge = L.grow = L.morph = L.tick = L.flash = L.push = 0;
+	}
+	if (L.kind != OSDBAR_MENU) memset(L.word, 0, sizeof L.word);
+	else L.word[sizeof L.word - 1] = '\0';
+	if (L.kind != OSDBAR_MENU && L.kind != OSDBAR_UNLOCK) L.done = 0;
+	L.done = clampf(L.done, 0, 1);
 	/* Muted, the volume's bar shows neither the level nor the boost: what
 	 * they would play, nothing plays */
 	if (L.kind != OSDBAR_VOLUME) L.muted = false;
@@ -435,20 +601,28 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 	    painted.scale != scale || painted.gen != colors_gen || memcmp(&painted.look, &L, sizeof L)) {
 		canvas cv = { f, w, h, scale };
 		const ds_theme *th = colors_on[theme] ? &colors[theme] : &DS_THEME[theme];
-		float col[3], track[3], surface[3], edge[3], ink[3], warn[3], dim[3], btrack[3], soft[3];
+		float col[3], track[3], surface[3], edge[3], ink[3], warn[3], dim[3], btrack[3], soft[3], accent[3], held[3];
 		const float pix = 1.0f / scale;            /* a pixel, in units */
 		const float cy = PILL_Y0 + PILL_H / 2;
 		const float sw = (SEG_X1 - SEG_X0 - SEG_GAP * (L.max - 1)) / L.max;
 		const float ext = look_ext(&L, sw);
 		const float pw = osdbar_pill_w(&L);
-		const float x0 = L.muted ? PILL_CX - pw / 2 : PILL_X0 - ext / 2;
-		const float x1 = L.muted ? PILL_CX + pw / 2 : PILL_X0 + PILL_W + ext / 2;
-		const float seg0 = SEG_X0 - ext / 2;
+		/* Centered, grown both ways by the boost or MENU's word */
+		const float x0 = PILL_CX - (pw + ext) / 2;
+		const float x1 = PILL_CX + (pw + ext) / 2;
+		const float seg0 = x0 + mark_room(&L);
 		shape sh = rbox(x0, PILL_Y0 + SHADOW_DY, x1, PILL_Y0 + PILL_H + SHADOW_DY, PILL_R);
 		shape body = rbox(x0, PILL_Y0, x1, PILL_Y0 + PILL_H, PILL_R);
 		int i;
 
+		/* The segments: the light for brightness, the player's accent as
+		 * a mark (accent-ink) for the rest, the volume and every hold. The
+		 * mark: the segments' color, but SELECT's and the unlock's, in the
+		 * text while held and the accent once done (their check, the
+		 * padlock open) */
 		rgb3(col, L.kind == OSDBAR_BRIGHT ? th->light : th->accent_ink);
+		rgb3(accent, th->accent_ink);
+		rgb3(held, L.kind == OSDBAR_MENU || L.kind == OSDBAR_UNLOCK ? th->text : (L.kind == OSDBAR_BRIGHT ? th->light : th->accent_ink));
 		rgb3(track, th->track);
 		rgb3(surface, th->surface);
 		rgb3(edge, th->edge);
@@ -475,6 +649,16 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 				sun(&cv, x0 + MARK_CX, cy, clampf(L.mark, 0, 1), bf, col, warn, pix);
 			else if (L.kind == OSDBAR_POWER)
 				power_mark(&cv, x0 + 40, cy, col, pix);
+			else if (L.kind == OSDBAR_MENU && L.word[0])
+				menu_word(&cv, x0 + WORD_IN, cy, L.word, held);
+			else if (L.kind == OSDBAR_MENU)
+				menu_dots(&cv, x0 + 40, cy, held, pix);
+			else if (L.kind == OSDBAR_UNLOCK) {
+				float open[3];
+
+				mixc(open, held, accent, L.done);
+				unlock_mark(&cv, x0 + 40, cy, L.done, open, pix);
+			}
 			else
 				speaker(&cv, x0 + MARK_CX, cy, clampf(L.mark, 0, 1), L.cut, bf,
 				        L.muted ? soft : col, warn, pix);
@@ -488,10 +672,16 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 			paint(&cv, &seg, i < L.level ? col : track, 1, pix, NULL, 0);
 		}
 
+		/* MENU's hold done: the check past the last segment, coming in as
+		 * the pill grows to hold it */
+		if (L.kind == OSDBAR_MENU && L.done > 0.004f)
+			check_mark(&cv, seg0 + L.max * (sw + SEG_GAP) - SEG_GAP + TOP_GAP + CHECK_SIZE / 2, cy,
+			           CHECK_SIZE, accent, L.done, pix);
+
 		/* Past the top: its mark, then each boost cell coming out of the
 		 * end as the pill grows (its share of the growth past its place),
 		 * the first the big charging cell until it settles */
-		if (L.ncells > 0 && L.kind != OSDBAR_POWER) {
+		if (L.ncells > 0 && is_level(L.kind)) {
 			const float xb = seg0 + L.max * (sw + SEG_GAP) - SEG_GAP + TOP_GAP;
 			const float tick = fmaxf(clampf(L.tick, 0, 1), stretch(L.charge) * 0.6f) * 0.7f;
 			const float big = 1 - clampf(L.morph, 0, 1);

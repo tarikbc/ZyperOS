@@ -352,6 +352,8 @@ static void parse_line(char *line, diatom_msg *out)
 			snprintf(out->menukeys, sizeof out->menukeys, "%s", v);
 		else if (!strcmp(field, "menu"))
 			snprintf(out->menu, sizeof out->menu, "%s", v);
+		else if (!strcmp(field, "menumark"))
+			snprintf(out->menumark, sizeof out->menumark, "%s", v);
 		else if (!strcmp(field, "layout"))
 			snprintf(out->layout, sizeof out->layout, "%s", v);
 		else if (!strcmp(field, "swap")) snprintf(out->swap, sizeof out->swap, "%s", v);
@@ -560,6 +562,11 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * held a second is MENU (chord.h). Additive: an old Diatom ignores
 		 * it and the handheld's own MENU is MENU, as ever; an old launcher
 		 * sends none, and nothing changes. */
+		/* RUN menumark= (later, with menu=select): MENU's key as the
+		 * launcher writes it, on the settings pill that fills over SELECT's
+		 * hold; "" or absent, its three dots, else its word. Additive: an
+		 * old Diatom ignores it and shows no pill; an old launcher sends
+		 * none, and the pill has the dots. */
 		/* Later still, Fast Forward: a tenth hotkey, ffwd, turns 1x into
 		 * the speed RUN ffspeed= or SETHOTKEYS ffspeed= gives it (1.5, 2,
 		 * 3 or max; 2 without one) and any fast step back into 1x; and a

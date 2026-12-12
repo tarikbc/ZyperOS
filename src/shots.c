@@ -384,7 +384,13 @@ const char *shot_steps_way, *shot_steps_state, *shot_steps_addr;
 bool shot_steps_noname;      /* ... noname: as when mDNS could not start */
 bool shot_steps_cable_note;  /* --hare-cable-note: the line about which cable */
 const char *shot_wait, *shot_wait_msg;   /* NULL: library.scanning's */
-int shot_osd_kind, shot_osd_val; /* --osd volume|brightness|power LEVEL */
+int shot_osd_kind, shot_osd_val; /* --osd volume|brightness|power|menu|unlock LEVEL */
+
+/* The segments of --osd's kind: the level's steps, or a hold's */
+static int shot_osd_max(int kind)
+{
+	return kind == OSDBAR_BRIGHT ? PLAT_BRIGHT_MAX : kind == OSDBAR_VOLUME ? PLAT_VOL_MAX : OSDBAR_HOLD_STEPS;
+}
 int shot_osd_boost;              /* ... +CELLS: the boost open past the top */
 /* --tour STEP [MS [DONE]]: one frame of the tutorial, src/tour.h's step by
  * its name (or "skip", the shelf with the message a skip leaves), MS into
@@ -2835,13 +2841,24 @@ static void shot_compose_once(app *a)
 	if (g_replug.on) replug_draw_at(a->r);
 	/* The volume or brightness bar over whatever else was asked for, held
 	 * until it has slid all the way in. */
-	if (shot_osd_kind) {
-		levels_shot(shot_osd_kind, shot_osd_val, shot_osd_boost);
-		plat_osd_show(shot_osd_kind, shot_osd_val,
-		              shot_osd_kind == OSDBAR_BRIGHT ? PLAT_BRIGHT_MAX
-		              : shot_osd_kind == OSDBAR_POWER ? OSDBAR_POWER_STEPS : PLAT_VOL_MAX);
-		SDL_Delay(OSDBAR_IN_MS + 10);
-		plat_draw_osd(a->r);
+	{
+		int kind = shot_osd_kind, val = shot_osd_val;
+
+		/* A lock with its unlock held part way (--locked, --menu-lock K):
+		 * the hold's pill over it, as the lock shows it (src/menukeys_screen.c's
+		 * unlock_pill), unless another bar was asked for */
+		if (!kind && (shot_menu_lock > 0 || shot_locked)) {
+			kind = OSDBAR_UNLOCK;
+			val = osdbar_hold_lit(shot_menu_lock > 0 ? (uint32_t)(shot_menu_lock * 1000) : 600, 1000);
+		}
+		if (kind) {
+			levels_shot(kind, val, shot_osd_boost);
+			plat_osd_show(kind, val, shot_osd_max(kind));
+			/* A hold full is done: MENU's check, the open padlock */
+			if ((kind == OSDBAR_MENU || kind == OSDBAR_UNLOCK) && val >= OSDBAR_HOLD_STEPS) plat_osd_hold_done();
+			SDL_Delay(OSDBAR_IN_MS + 10);
+			plat_draw_osd(a->r);
+		}
 	}
 }
 
@@ -3350,9 +3367,9 @@ static void shot_tour_draw(app *a)
 	}
 	if (shot_osd_kind) {
 		levels_shot(shot_osd_kind, shot_osd_val, shot_osd_boost);
-		plat_osd_show(shot_osd_kind, shot_osd_val,
-		              shot_osd_kind == OSDBAR_BRIGHT ? PLAT_BRIGHT_MAX
-		              : shot_osd_kind == OSDBAR_POWER ? OSDBAR_POWER_STEPS : PLAT_VOL_MAX);
+		plat_osd_show(shot_osd_kind, shot_osd_val, shot_osd_max(shot_osd_kind));
+		if ((shot_osd_kind == OSDBAR_MENU || shot_osd_kind == OSDBAR_UNLOCK) && shot_osd_val >= OSDBAR_HOLD_STEPS)
+			plat_osd_hold_done();
 		SDL_Delay(OSDBAR_IN_MS + 10);
 		plat_draw_osd(a->r);
 	}

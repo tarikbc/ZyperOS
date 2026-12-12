@@ -384,6 +384,17 @@ int ie_wait(const inengine *e, uint32_t now_ms)
 	return held >= MB_HOLD_MS ? 0 : (int)(MB_HOLD_MS - held);
 }
 
+int ie_select_hold(const inengine *e, uint32_t now_ms)
+{
+	uint32_t held;
+
+	if (e->menu_as != IN_SELECT) return -1;
+	if (e->sel_menu) return e->menu_chorded ? -1 : MB_HOLD_MS;
+	if (!e->sel_wait || e->sel_chorded) return -1;
+	held = now_ms - e->sel_down;
+	return held >= MB_HOLD_MS ? MB_HOLD_MS : (int)held;
+}
+
 void ie_poll_begin(inengine *e, const ie_sink *s)
 {
 	int b;

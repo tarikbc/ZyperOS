@@ -90,20 +90,37 @@ static void put(int id, int64_t us, int type, int code, int value)
 	e->code = (uint16_t)code;
 	e->value = value;
 }
+/* One event that reaches its device only from the pass after poll `call`
+ * (put_at), as a key let go a while after the press is read at a later pass */
+static struct { int call, id, code, value; int64_t us; bool on; } later[4];
+static void put_at(int call, int id, int64_t us, int code, int value)
+{
+	for (int i = 0; i < 4; i++)
+		if (!later[i].on) {
+			later[i] = (typeof(later[i])){ call, id, code, value, us, true };
+			return;
+		}
+	assert(0);
+}
 static long now_ms(void) { return (long)mono_ms; }
 static int bar_tick(void) { return -1; }
 /* Night Mode's hour (night_tick): no clock here, so never due */
 static void night_tick(void) {}
 static int night_wait(void) { return -1; }
 /* The bar's POWER kind while a hold fills it (pw_bar): how often, the last
- * level, and how often it was let go to fade at once */
-static int bar_shows, bar_level, bar_fades;
+ * level, and how often it was let go to fade at once; and its MENU kind
+ * over SELECT's hold as the MENU Button (sel_bar) the same */
+static int bar_shows, bar_level, bar_fades, sel_shows, sel_level, sel_fades, sel_dones;
 static void bar_show(int kind, int level, int max)
 {
 	(void)max;
 	if (kind == OSDBAR_POWER) { bar_shows++; bar_level = level; }
+	if (kind == OSDBAR_MENU) { sel_shows++; sel_level = level; }
 }
 static void bar_fade(void) { bar_fades++; }
+static void bar_fade_kind(int kind) { if (kind == OSDBAR_MENU) sel_fades++; else bar_fade(); }
+/* ...and its hold done, the check and the motor's tap (bar_hold_done) */
+static void bar_hold_done(void) { sel_dones++; }
 static void release(bool unused) { (void)unused; }
 /* The overlay's layer closed as portkeys ends (overlay_end, outside the
  * extracted code): how often, at each way out of the loop */
@@ -254,6 +271,11 @@ static ssize_t mock_read(int fd, void *out, size_t count)
 		put(0, 1000001, EV_KEY, PK_BTN_MENU, 1);
 		inject_menu = 0;
 	}
+	for (int i = 0; i < 4; i++)
+		if (later[i].on && calls >= later[i].call && later[i].id == id) {
+			put(id, later[i].us, EV_KEY, later[i].code, later[i].value);
+			later[i].on = false;
+		}
 	int size = qlen[id] - qpos[id], max = (int)(count / sizeof(struct input_event));
 	if (!size) { errno = EAGAIN; return -1; }
 	if (size > max) size = max;
@@ -478,6 +500,8 @@ static void reset(void)
 	lowbat_calls = lowbat_pct = 0; lowbat_charging = false; vbl_fd = -1; vbl_reads = 0;
 	powerhold_set_mode(false); PW = (powerhold){ 0 }; pw_shown = pw_lock = false;
 	bar_shows = bar_level = bar_fades = 0;
+	sel_shows = sel_level = sel_fades = sel_dones = 0; sel_shown = false;
+	memset(later, 0, sizeof later);
 	plugs = boost_clocks = 0;
 	overlay_ends = 0;
 	for (int i = 0; i < 8; i++) { clocks[i] = 1000100; times[i] = 1000; waits[i] = -99; }
@@ -728,6 +752,40 @@ int main(void)
 	put(2, 1000000, EV_KEY, KEY_POWER, 1); put(2, 1000300, EV_KEY, KEY_POWER, 0);
 	run_loop();
 	ck(kills == 0, "Hold: a press let go early ends nothing");
+	/* SELECT held as the MENU Button (src/menubutton.h): the bar's MENU
+	 * kind up as SELECT goes down alone, the loop woken for its next
+	 * segment, full at the hold and kept full while SELECT is MENU; let go
+	 * as MENU, the in-game menu, and the pill gone at once. Let go early,
+	 * or a button pressed under it first (its chord): gone at once, no
+	 * menu. Another MENU Button: no pill at all. Each later key is read at
+	 * its own pass (put_at). */
+	for (int c = 0; c < 4; c++) {
+		reset(); has_vol[0] = has_menu[1] = true; limit = 4;
+		pkkeys_menu_as(&K, c == 3 ? IN_NONE : IN_SELECT);
+		times[0] = 1000; times[1] = 1000 + MB_HOLD_MS / 2; times[2] = 1000 + MB_HOLD_MS + 50;
+		times[3] = 1000 + MB_HOLD_MS + 400;
+		for (int k = 0; k < 4; k++) clocks[k] = times[k] * 1000 + 100;
+		put(0, 1000000, EV_KEY, PKHOT_BTN_SELECT, 1);
+		if (c == 1) put_at(2, 0, 1200000, PKHOT_BTN_SELECT, 0);
+		if (c == 2) put_at(2, 0, 1200000, PKHOT_BTN_SOUTH, 1);
+		if (c == 0 || c == 3) put_at(4, 0, (1000 + MB_HOLD_MS + 300) * 1000, PKHOT_BTN_SELECT, 0);
+		run_loop();
+		if (c == 0) {
+			ck(sel_shows >= 3 && sel_level == OSDBAR_HOLD_STEPS,
+			   "Hold SELECT over a port: its pill fills, and is full at the hold");
+			ck(waits[1] > 0 && waits[1] <= MB_HOLD_MS / OSDBAR_HOLD_STEPS,
+			   "Hold SELECT: the loop wakes for the pill's next segment");
+			ck(menu_shows == 1 && sel_fades == 1,
+			   "Hold SELECT: let go as MENU, the in-game menu, and the pill gone at once");
+			ck(sel_dones >= 1, "Hold SELECT: full, the hold is done: its check and the motor's tap");
+		} else if (c == 3) {
+			ck(sel_shows == 0 && menu_shows == 0 && sel_dones == 0, "another MENU Button: SELECT held shows no pill");
+		} else {
+			ck(sel_shows >= 1 && sel_level < OSDBAR_HOLD_STEPS && sel_fades == 1 && menu_shows == 0 && sel_dones == 0,
+			   c == 1 ? "Hold SELECT: let go early, the pill gone at once, no menu"
+			          : "Hold SELECT: A under it first (its chord), the pill gone at once, no menu");
+		}
+	}
 	/* While MP4 plays behind the port (your PICO-8's: the shared file's
 	 * cut, src/powerhold.h), on Press too: a click of POWER is the
 	 * launcher's lock and ends nothing; POWER held is the turn-off, the bar

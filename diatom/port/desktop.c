@@ -1042,6 +1042,19 @@ void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
 {
 	(void)on; (void)ms; (void)at; (void)done;
 }
+/* No bar on a desktop. With DIATOM_HOLD_LOG set, the hold's pill is said on
+ * stdout as the port is told it, so test/menubutton.py can read when it
+ * comes up and goes */
+void diatom_port_menu_hold(bool on, unsigned ms, unsigned at, const char *mark)
+{
+	static int log = -1;
+
+	if (log < 0) log = getenv("DIATOM_HOLD_LOG") != NULL;
+	if (!log) return;
+	if (on) printf("diatom: menu hold on ms=%u at=%u mark=%s\n", ms, at, mark ? mark : "");
+	else printf("diatom: menu hold off\n");
+	fflush(stdout);
+}
 
 /* Nothing to drain: this port presents synchronously inside
  * diatom_port_present - SDL_RenderPresent has returned by the time it does,

@@ -2564,30 +2564,39 @@ static int sp_top_key(const view *v, float x0, float x1, float y0, float y1, flo
 	return np;
 }
 
-/* The top edge's keys, the rear row first, then the middle and the front
- * row; the lit ones' halos over the body first. And the USB-C port, where
- * the tilt shows the top. */
-static void sp_top(const view *v, spot *spots, int *ns)
+/* The top edge's keys, the rear row first, then the middle and the front row */
+static const int SP_TOP_ORDER[9] = { TD_L2, TD_R2, TD_POWER, TD_VOLDN, TD_VOLUP, TD_KEYS, TD_L1, TD_R1, -1 };
+
+/* Where the top edge's lit keys' halos and rings go, about each key at rest
+ * so its ring holds still as it presses */
+static void sp_top_spots(const view *v, spot *spots, int *ns)
 {
-	static const int ORDER[9] = { TD_L2, TD_R2, TD_POWER, TD_VOLDN, TD_VOLUP, TD_KEYS, TD_L1, TD_R1, -1 };
 	const float vis = v->sq > 0.0f ? 1.0f : 0.6f;
 	SDL_FPoint pt[4 * SP_PATH + 8];
 	const int room = (int)(sizeof pt / sizeof pt[0]);
-	int i, n, first = *ns;
+	int i, n;
 
-	for (i = 0; ORDER[i] >= 0; i++) {
-		const int k = ORDER[i];
+	for (i = 0; SP_TOP_ORDER[i] >= 0; i++) {
+		const int k = SP_TOP_ORDER[i];
 		const td_part *pa = &v->part[k];
 		float y0, y1;
 
 		if (k == TD_KEYS || v->on[k] <= 0.0f || pa->r <= 0.0f) continue;
 		sp_band(k, &y0, &y1);
-		/* About the key at rest, so the ring holds still as it presses */
 		n = sp_top_key(v, pa->x - pa->r, pa->x + pa->r, y0, y1, pa->z - SP_TOP, key_fill(v, k),
 		               key_edge(v, k), pt, room, false);
 		if (n) spots[(*ns)++] = spot_of(v, k, pt, n, vis);
 	}
-	halos(v, spots, first, *ns);
+}
+
+/* The top edge's keys (SP_TOP_ORDER), and the USB-C port, where the tilt
+ * shows the top */
+static void sp_top(const view *v)
+{
+	SDL_FPoint pt[4 * SP_PATH + 8];
+	const int room = (int)(sizeof pt / sizeof pt[0]);
+	int i;
+
 	if (v->sq > 0.0f && SP_PORT_W > 0.0f) {
 		float ab[MAXP * 2];
 		SDL_FPoint p[MAXP];
@@ -2598,8 +2607,8 @@ static void sp_top(const view *v, spot *spots, int *ns)
 			p[j] = at(v, ab[j * 2], (SP_MID_Y0 + SP_MID_Y1) / 2.0f + ab[j * 2 + 1], SP_TOP);
 		face_shape(v, p, m, col(v, v->glass, 1.0f), col(v, 0, 0.0f), 0.0f);
 	}
-	for (i = 0; ORDER[i] >= 0; i++) {
-		const int k = ORDER[i];
+	for (i = 0; SP_TOP_ORDER[i] >= 0; i++) {
+		const int k = SP_TOP_ORDER[i];
 		const td_part *pa = &v->part[k];
 		float y0, y1;
 
@@ -2689,9 +2698,17 @@ static void sp_bottom(const view *v)
 }
 
 /* A landscape handheld as `v` has it, with `ld`'s measures, into v->r: the
- * body, its front (or its back, turned round), the lit keys' halos, the
+ * body, its front (or its back, turned round), every lit key's halo, the
  * keys, the top edge's keys where the top shows (or the bottom edge's
- * openings where it is tilted down), the rings over everything */
+ * openings where it is tilted down), the rings over everything.
+ *
+ * The halos all go before any key: a halo glows on the body under its key
+ * and never over another key. The top edge's came after the front's keys,
+ * so on the R36H, tilted back for its shoulders, L2's lay over SELECT and
+ * R2's over START, just under them: a key the lesson does not use tinted
+ * as if lit, and a lit one no longer **accent** (on x86-64, SDL's blend of
+ * accent over accent comes out a step or two darker; check-tour-shots
+ * failed there and passed on an arm64 Mac and Linux). */
 static void land_draw(view *v, const land *ld)
 {
 	float out[MAXP];
@@ -2705,15 +2722,16 @@ static void land_draw(view *v, const land *ld)
 		sp_front_face(v);
 		for (i = 0; i < 2; i++) sp_stick(v, i, false);
 		sp_front_spots(v, spots, &ns);
-		halos(v, spots, 0, ns);
-		sp_front_keys(v);
 	} else if (v->cp < 0.0f) {
 		sp_back_face(v);
 	}
 	/* Tilted down, the bottom edge shows and the top edge's keys are behind
 	 * the body (no lesson tilts so; a drawing of the edge does) */
+	if (v->sq >= 0.0f) sp_top_spots(v, spots, &ns);
+	halos(v, spots, 0, ns);
+	if (v->cp > 0.0f) sp_front_keys(v);
 	if (v->sq < 0.0f) sp_bottom(v);
-	else sp_top(v, spots, &ns);
+	else sp_top(v);
 	for (i = 0; i < ns; i++)
 		if (spots[i].ring) ring(v, spots[i].on, spots[i].cx, spots[i].cy, spots[i].rx, spots[i].ry);
 }

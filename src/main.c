@@ -7313,14 +7313,17 @@ int main(int argc, char *argv[])
 		/* The game under the cursor deleted as Delete Game's yes deletes it,
 		 * then the shot: the shelf after, and what went on stderr */
 		else if (!strcmp(argv[i], "--delete-now")) shot_delete_now = 1;
-		/* --osd volume|brightness|power LEVEL [+CELLS]: the settings bar at
-		 * that level, on top of the rest of the shot; power is POWER's hold,
-		 * LEVEL segments of OSDBAR_POWER_STEPS lit (MENU > Power Button on
-		 * Hold); +CELLS, the boost past the top open with that many filled
-		 * (src/boost.h). */
+		/* --osd volume|brightness|power|menu|unlock LEVEL [+CELLS]: the
+		 * settings bar at that level, on top of the rest of the shot; power,
+		 * menu and unlock are the holds, LEVEL segments of OSDBAR_HOLD_STEPS
+		 * lit: POWER's (MENU > Power Button on Hold), SELECT's where it is
+		 * the MENU Button, the lock's Hold to Unlock; +CELLS, the boost past
+		 * the top open with that many filled (src/boost.h). */
 		else if (!strcmp(argv[i], "--osd") && i + 2 < argc) {
 			shot_osd_kind = !strcmp(argv[i + 1], "brightness") ? OSDBAR_BRIGHT
-			              : !strcmp(argv[i + 1], "power") ? OSDBAR_POWER : OSDBAR_VOLUME;
+			              : !strcmp(argv[i + 1], "power") ? OSDBAR_POWER
+			              : !strcmp(argv[i + 1], "menu") ? OSDBAR_MENU
+			              : !strcmp(argv[i + 1], "unlock") ? OSDBAR_UNLOCK : OSDBAR_VOLUME;
 			shot_osd_val = atoi(argv[i + 2]);
 			i += 2;
 			if (i + 1 < argc && argv[i + 1][0] == '+') shot_osd_boost = atoi(argv[++i] + 1);
