@@ -238,15 +238,16 @@ static void language(void)
 
 	printf("the language step:\n");
 	tour_start(&t, T0, DEV(false));
-	tour_lang_from(&t, 5);
+	/* Third from the last, whatever the number of languages */
+	tour_lang_from(&t, TOUR_LANGS - 3);
 	ck(t.step == TOUR_LANG && tour_segment(&t) == -1, "the tutorial starts on it, with no segment");
 	tour_tick(&t, T0 + 999);
-	ck(tour_lang_focus(&t) == 5, "it starts on the language that was on");
+	ck(tour_lang_focus(&t) == TOUR_LANGS - 3, "it starts on the language that was on");
 	tour_tick(&t, T0 + 60000);
-	ck(tour_lang_focus(&t) == 5, "and a minute with no press leaves it there");
-	ck(tour_press(&t, TK_VOL, T0 + 60100) == TOUR_QUIET && tour_lang_focus(&t) == 5,
+	ck(tour_lang_focus(&t) == TOUR_LANGS - 3, "and a minute with no press leaves it there");
+	ck(tour_press(&t, TK_VOL, T0 + 60100) == TOUR_QUIET && tour_lang_focus(&t) == TOUR_LANGS - 3,
 	   "a volume key moves nothing");
-	ck(tour_press(&t, TK_DOWN, T0 + 60200) == DS_SOUND_MOVE && tour_lang_focus(&t) == 6,
+	ck(tour_press(&t, TK_DOWN, T0 + 60200) == DS_SOUND_MOVE && tour_lang_focus(&t) == TOUR_LANGS - 2,
 	   "DOWN moves to the next");
 	ck(tour_press(&t, TK_DOWN, T0 + 60300) == DS_SOUND_MOVE &&
 	   tour_press(&t, TK_DOWN, T0 + 60400) == DS_SOUND_EDGE && tour_lang_focus(&t) == 0,

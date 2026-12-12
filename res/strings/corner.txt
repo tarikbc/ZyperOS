@@ -16,6 +16,7 @@ fr = %d min
 de = %d min
 ja = %d 分
 it = %d min
+ko = %d분
 
 [corner.time_h]
 note = The corner's time left, a whole number of hours: %d is the hours
@@ -27,6 +28,7 @@ fr = %d h
 de = %d h
 ja = %d 時間
 it = %d h
+ko = %d시간
 
 [corner.time_h_min]
 note = The corner's time left in hours and minutes: the hours, then the minutes
@@ -38,6 +40,7 @@ fr = %d h %d min
 de = %d h %d min
 ja = %d 時間 %d 分
 it = %d h %d min
+ko = %d시간 %d분
 
 [corner.left_m]
 note = The top bar's time left beside the battery, under an hour, short: %d is the minutes ("45m")
@@ -49,6 +52,7 @@ fr = %dm
 de = %dm
 ja = %d分
 it = %dm
+ko = %d분
 
 [corner.left_h]
 note = The top bar's time left beside the battery, a whole number of hours, short: %d is the hours ("3h")
@@ -60,6 +64,7 @@ fr = %dh
 de = %dh
 ja = %d時間
 it = %dh
+ko = %d시간
 
 [corner.left_h_m]
 note = The top bar's time left beside the battery in hours and minutes, short: the hours, then the minutes ("2h 15m")
@@ -71,6 +76,7 @@ fr = %dh %dm
 de = %dh %dm
 ja = %d時間%d分
 it = %dh %dm
+ko = %d시간 %d분
 
 [corner.held]
 note = The corner's battery, Time Left or Both, on the cable and held at the Charge Limit: replaces the time, beside the plug mark
@@ -82,6 +88,7 @@ fr = En pause
 de = Gehalten
 ja = 保持中
 it = In pausa
+ko = 유지 중
 
 [corner.full]
 note = The corner's battery, Time Left or Both, on the cable and full: replaces the time
@@ -93,3 +100,4 @@ fr = Chargé
 de = Geladen
 ja = 充電完了
 it = Carica
+ko = 충전 완료

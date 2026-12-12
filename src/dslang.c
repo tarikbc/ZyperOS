@@ -58,9 +58,11 @@ const char *dslang_value(lang l)
 	case LANG_DE: return "german";
 	case LANG_IT: return "italian";
 	case LANG_ES: return "spanish";
-	/* The DS has no Portuguese, and no Chinese a DS game here carries */
+	/* The DS has no Portuguese, and no Chinese or Korean a DS game here
+	 * carries */
 	case LANG_PT_BR:
 	case LANG_ZH_HANS:
+	case LANG_KO:
 	case LANG_EN:
 	default:
 		return "english";

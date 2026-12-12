@@ -1403,7 +1403,7 @@ build-native/gamefile-check: tools/gamefile-check.c src/gamefile.c src/gamefile.
 
 # What the shelf says when a core would not load (src/startfail.h): another
 # machine's build, a library it needs, a library too old, a function nothing
-# has, or nothing more known, in each of the eight languages, with the core's
+# has, or nothing more known, in each of the languages, with the core's
 # file name and the name dlerror gave, cut where it is long. No SDL.
 check-startfail: build-native/startfail-check
 	@./build-native/startfail-check
@@ -1947,7 +1947,7 @@ build-native/clients-check: tools/clients-check.c src/clients.c src/clients.h FO
 
 # Button hints (src/keyhints.h), the one component that says what each
 # button does: rows in order and in their room, a list packed into a panel's
-# row and read back in all eight languages.
+# row and read back in every language.
 # When a panel screen draws (src/pace.h): its heartbeat while still, every
 # pass while anything moves, the memory idle after 2 s
 check-pace: build-native/pace-check
@@ -2335,11 +2335,11 @@ pixel-gate:
 pixel-gate-warm:
 	@'$(PYIMG)' tools/pixel-gate.py --base '$(BASE)' --warm $(GATE)
 
-# The Chinese UI's cut of Noto Sans SC (tools/cjkfont.py), from the two OTFs
-# in CJK_SRC; needs fontTools. Only when check-strings says a character is
-# missing from it.
+# The Chinese, Japanese and Korean UI's cuts of Noto Sans SC, JP and KR
+# (tools/cjkfont.py), from the six OTFs in CJK_SRC; needs fontTools. Only when
+# check-strings says a character is missing from one.
 cjk-font:
-	@[ -n "$(CJK_SRC)" ] || { echo "cjk-font: CJK_SRC=DIR, the folder of NotoSansSC-Regular.otf and -Bold.otf" >&2; exit 1; }
+	@[ -n "$(CJK_SRC)" ] || { echo "cjk-font: CJK_SRC=DIR, the folder of NotoSansSC-, NotoSansJP- and NotoSansKR-Regular.otf and -Bold.otf" >&2; exit 1; }
 	python3 tools/cjkfont.py $(CJK_SRC)
 
 design:

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* A song, a video or a game named in Chinese or Japanese is drawn in a face
+/* A song, a video or a game named in Chinese, Japanese or Korean is drawn in a face
  * that has its characters, whatever face it was asked for: the role faces
  * (ui_font) and every other face the launcher opens through ui_face_open,
  * home.c's page faces above all (page_font), which the top bar's song, the
@@ -12,8 +12,9 @@
  * measured in such a face must measure as the Chinese or Japanese cut of the
  * same size and weight measures it: in English, with the faces opened as
  * home.c opens them; again after they are closed and opened anew (new faces,
- * perhaps at the old ones' addresses); and in 日本語, where the Japanese
- * page face is asked for a line with a character only Chinese's may have. */
+ * perhaps at the old ones' addresses); in 日本語, where the Japanese
+ * page face is asked for a line with a character only Chinese's may have;
+ * and in 한국어, the Korean cut first. */
 #include "../src/ui.h"
 #include "../src/design.h"
 #include "../src/i18n.h"
@@ -30,16 +31,18 @@ static const struct { int pt; bool title; const char *name; } PAGE[] = {
 };
 #define NPAGE (sizeof PAGE / sizeof PAGE[0])
 
-/* A song with kana and one with simplified characters, with Latin letters
- * around them, as tags are */
-static const char *const LINES[] = { "ゲーム～勇敢な恋の歌", "Ayaka - 爱情故事 (Live)" };
+/* A song with kana, one with simplified characters and one in Hangul, with
+ * Latin letters around them, as tags are */
+static const char *const LINES[] = { "ゲーム～勇敢な恋の歌", "Ayaka - 爱情故事 (Live)", "아이유 - 좋은 날 (Live)" };
 
 /* The cuts: [set][title], set 0 Lexend's, 1 Chinese's, 2 Japanese's, as
- * ui_font_set numbers them */
-static const char *const CUTS[3][2] = {
+ * ui_font_set numbers them, and 3 Korean's */
+#define NSETS 4
+static const char *const CUTS[NSETS][2] = {
 	{ DS_FONT_REGULAR, DS_FONT_SEMIBOLD },
 	{ DS_FONT_CJK, DS_FONT_CJK_TITLE },
 	{ DS_FONT_JA, DS_FONT_JA_TITLE },
+	{ DS_FONT_KO, DS_FONT_KO_TITLE },
 };
 
 static TTF_Font *open_cut(int set, bool title, int pt)
@@ -79,14 +82,16 @@ static int width_in(int set, bool title, int pt, const char *s, bool need)
 }
 
 /* The width s has in the first cut of the size that has all its characters:
- * the language's own (`first`, 1 or 2, 0 for Lexend's), then Japanese's
- * where s has kana and Chinese's where it has none, then the other (ui.c,
- * face_for) */
+ * the language's own (`first`, 1 to 3, 0 for Lexend's), then Japanese's
+ * where s has kana, Korean's where it has Hangul and Chinese's where it has
+ * neither, then the others (ui.c, face_for) */
 static int width_want(int first, bool title, int pt, const char *s)
 {
-	int kana = strstr(s, "ゲ") != NULL, order[3] = { first, kana ? 2 : 1, kana ? 1 : 2 };
+	int lead = strstr(s, "ゲ") ? 2 : strstr(s, "아") ? 3 : 1, order[NSETS] = { first, lead }, n = 2;
 
-	for (int k = 0; k < 3; k++) {
+	for (int k = 1; k < NSETS; k++)
+		if (k != lead) order[n++] = k;
+	for (int k = 0; k < NSETS; k++) {
 		int w;
 
 		if (!order[k]) continue;
@@ -109,7 +114,7 @@ static void measured(const char *pass, const char *face, TTF_Font *f, int set, b
 		int got = ui_text_width(f, s);
 
 		if (want < 0) {
-			fprintf(stderr, "FAIL %s: no Chinese or Japanese cut has all of \"%s\"\n", pass, s);
+			fprintf(stderr, "FAIL %s: no Chinese, Japanese or Korean cut has all of \"%s\"\n", pass, s);
 			fails++;
 		} else if (!set && want == asked) {
 			/* The measure tells the faces apart only where they differ */
@@ -160,6 +165,9 @@ int main(void)
 	i18n_set(LANG_JA);
 	ui_fonts_for(LANG_JA);
 	page_faces("日本語", 2);
+	i18n_set(LANG_KO);
+	ui_fonts_for(LANG_KO);
+	page_faces("한국어", 3);
 	i18n_set(LANG_EN);
 	ui_fonts_for(LANG_EN);
 	ui_quit();
@@ -170,6 +178,6 @@ int main(void)
 		fprintf(stderr, "check-cjkface: %d failed\n", fails);
 		return 1;
 	}
-	printf("check-cjkface: Chinese and Japanese names are drawn in faces that have them, whatever face was asked for\n");
+	printf("check-cjkface: Chinese, Japanese and Korean names are drawn in faces that have them, whatever face was asked for\n");
 	return 0;
 }

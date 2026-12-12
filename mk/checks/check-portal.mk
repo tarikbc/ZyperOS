@@ -16,5 +16,5 @@ CHECKS += check-portal
 #| again, and a reload with the file picked again; the second card as a place of its own after ROMs
 #| (its mark, its own folder names, a note, ROMs "· system card", a room line and meter for each card),
 #| dim and refusing uploads with the handheld's words while it is out, today's page with no cardslot
-#| state, and in all eight languages with its pictures, light and dark, in `build-native/portal-shots/`
+#| state, and in every language with its pictures, light and dark, in `build-native/portal-shots/`
 #| (needs Chrome)

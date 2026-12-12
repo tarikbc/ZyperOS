@@ -38,7 +38,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parent.parent
 fails = []
 
-LANGS = ("en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it")
+LANGS = ("en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "ko")
 
 
 def check(ok, what):

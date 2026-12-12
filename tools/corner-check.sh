@@ -125,7 +125,7 @@ done
 # panels. The launcher says CORNER: when the text is wider than its room.
 echo "the widest Time Left clear of the card, the title and every panel, in every language"
 WIDEST_TIME="00:00 24h wifi=3 bt phones=on tether=on batt=100 chg xfer=on eta=595 icon=both"
-for lang in en zh-Hans es pt-BR fr de ja it; do
+for lang in en zh-Hans es pt-BR fr de ja it ko; do
 	for screen in systems games menu-last; do
 		case $screen in
 		systems)   extra="" ;;
@@ -153,7 +153,7 @@ done
 # bolt; and while there is no time yet, nothing. Each in every language, with
 # every mark on, must fit.
 echo "On hold, Charged and no time yet fit the corner, in every language"
-for lang in en zh-Hans es pt-BR fr de ja it; do
+for lang in en zh-Hans es pt-BR fr de ja it ko; do
 	for state in "held" "full" "calc"; do
 		# shellcheck disable=SC2086
 		run --shot "$D/state-$lang-$state.png" --theme light --lang $lang \

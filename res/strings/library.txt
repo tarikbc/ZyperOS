@@ -11,6 +11,7 @@ fr = Favoris
 de = Favoriten
 ja = お気に入り
 it = Preferiti
+ko = 즐겨찾기
 
 [library.recents]
 note = The name of the shelf of the 10 games played last, where a system's name goes on the home and over the shelf (beside Favorites)
@@ -22,6 +23,7 @@ fr = Récents
 de = Zuletzt
 ja = 最近
 it = Recenti
+ko = 최근
 
 [library.collections]
 note = The name of the group of the player's own collections (Collections/<name>.txt on the card), where a system's name goes on the home and over the shelf (after Favorites and Recents); the heading inside one is "Collections / <its name>"
@@ -33,6 +35,7 @@ fr = Collections
 de = Sammlungen
 ja = コレクション
 it = Raccolte
+ko = 컬렉션
 
 [library.screenshots]
 note = The name of the group of the Screenshot hotkey's pictures (Screenshots/<System>/ on the card), where a system's name goes over the shelf and on MENU > Display > Home Systems (after Collections). tight: as short as a system's name
@@ -44,6 +47,7 @@ fr = Captures
 de = Screenshots
 ja = スクショ
 it = Screenshot
+ko = 스크린샷
 
 [library.scanning]
 note = A wait panel under MP4's name while its music, books and videos are read again (its menu's Rescan Folder), and under Home Systems while the shelves are built again
@@ -55,6 +59,7 @@ fr = Analyse…
 de = Wird eingelesen ...
 ja = スキャン中…
 it = Scansione...
+ko = 검색 중...
 
 # Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
 # 11.79): its large line, the games found so far over it, and at its end what
@@ -70,6 +75,7 @@ fr = Mise à jour des jeux
 de = Aktualisiere Bibliothek
 ja = ライブラリを更新中
 it = Aggiornamento giochi
+ko = 라이브러리 업데이트 중
 
 [library.found]
 note = Zyper's pop-up, the small line over library.updating: how many games the read of the card has found so far, counting up as it reads. tight: 700 units
@@ -87,6 +93,7 @@ de.other = %d Spiele gefunden
 ja = %d 本のゲームが見つかりました
 it.one = %d gioco trovato
 it.other = %d giochi trovati
+ko = 게임 %d개 찾음
 
 [library.new_games]
 note = Zyper's pop-up at the read's end, its large line: the games on the card now that the shelves did not have ("4307 new games"), under library.new_systems, library.games_gone or library.on_shelves. tight: 700 units, a count of thousands in it
@@ -104,6 +111,7 @@ de.other = %d neue Spiele
 ja = 新しいゲーム %d 本
 it.one = %d nuovo gioco
 it.other = %d nuovi giochi
+ko = 새 게임 %d개
 
 [library.games_gone]
 note = Zyper's pop-up at the read's end: the games the shelves had that are no longer on the card. Its large line when no game is new; else its small line, over library.new_games, when no system came. tight: 700 units, a count of thousands in it
@@ -121,6 +129,7 @@ de.other = %d Spiele entfernt
 ja = 削除されたゲーム %d 本
 it.one = %d gioco rimosso
 it.other = %d giochi rimossi
+ko = 사라진 게임 %d개
 
 [library.new_systems]
 note = Zyper's pop-up at the read's end, the small line over library.new_games: the systems (consoles) that came onto the home with the new games. tight: 700 units
@@ -138,6 +147,7 @@ de.other = %d neue Systeme
 ja = 新しいシステム %d 個
 it.one = %d nuovo sistema
 it.other = %d nuovi sistemi
+ko = 새 기종 %d개
 
 [library.on_shelves]
 note = Zyper's pop-up at the read's end, the small line over library.new_games or library.games_gone when no system came and no game went beside new ones: the change is on the shelves (the lists of games) now. tight: 700 units
@@ -149,6 +159,7 @@ fr = Désormais dans les listes de jeux
 de = Jetzt in den Spielelisten
 ja = ゲーム一覧に反映しました
 it = Ora negli elenchi giochi
+ko = 이제 게임 목록에 있어요
 
 [library.no_new]
 note = Zyper's pop-up at the read's end, its large line, when it was up and the card had no game the shelves did not show. Under library.as_shown. tight: 700 units
@@ -160,6 +171,7 @@ fr = Aucun nouveau jeu
 de = Keine neuen Spiele
 ja = 新しいゲームはありません
 it = Nessun nuovo gioco
+ko = 새 게임 없음
 
 [library.as_shown]
 note = Zyper's pop-up at the read's end, the small line over library.no_new: the games on the card are the ones the shelves (the lists of games) already show, so they are up to date. tight: 700 units
@@ -171,3 +183,4 @@ fr = Les listes de jeux sont à jour
 de = Die Spielelisten sind aktuell
 ja = カードとゲーム一覧は同じです
 it = Gli elenchi giochi sono aggiornati
+ko = 카드와 게임 목록이 같아요

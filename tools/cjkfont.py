@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""The Chinese and Japanese UI's fonts: Noto Sans SC and JP cut to what
-ZyperOS writes.
+"""The Chinese, Japanese and Korean UI's fonts: Noto Sans SC, JP and KR cut
+to what ZyperOS writes.
 
     python3 tools/cjkfont.py DIR     res/fonts/zh-menu.otf, zh-title.otf,
-                                     ja-menu.otf and ja-title.otf from
+                                     ja-menu.otf, ja-title.otf, ko-menu.otf
+                                     and ko-title.otf from
                                      DIR/NotoSansSC-Regular.otf, -Bold.otf,
-                                     NotoSansJP-Regular.otf and -Bold.otf
+                                     NotoSansJP-Regular.otf, -Bold.otf,
+                                     NotoSansKR-Regular.otf and -Bold.otf
                                      (make cjk-font CJK_SRC=DIR; needs fontTools)
+    python3 tools/cjkfont.py DIR CODE...   those languages' cuts alone
+                                     (ko), from their two files in DIR
 
-Lexend, the UI's face (DESIGN.md 4), has neither, so in 简体中文 and 日本語
-the launcher draws every role in Noto Sans SC or JP: Regular for all but the
-title, Bold for the title (the static cuts have no SemiBold). Two faces, not
-one: Chinese and Japanese write some of the same characters differently. The
+Lexend, the UI's face (DESIGN.md 4), has none of them, so in 简体中文,
+日本語 and 한국어 the launcher draws every role in Noto Sans SC, JP or KR:
+Regular for all but the title, Bold for the title (the static cuts have no
+SemiBold). Three faces, not one: Chinese and Japanese write some of the
+same characters differently, and Korean's Hangul is in neither. The
 button letters and the cards the launcher draws stay Lexend in every
 language: they are marks, not words.
 
@@ -19,22 +24,25 @@ The whole fonts are 4.6 to 8.5 MB a weight; each cut keeps
 
   - its language's most used characters, so a new string seldom needs a new
     cut: GB 2312's first level (3,755) for Chinese, JIS X 0208's first level
-    of kanji (2,965), the kana and its symbols for Japanese,
+    of kanji (2,965), the kana and its symbols for Japanese, KS X 1001's
+    Hangul (2,350 syllables) and its letters (jamo) for Korean,
   - every character of every string in res/strings, in every language, that
     the font has,
   - ASCII, Latin-1, Latin Extended-A, general and CJK punctuation and the
     full-width forms,
 
 and drops the hinting and the layout features the launcher never asks for:
-about 830 KB a weight for Chinese, and as much for Japanese. Measured on an
+about 830 KB a weight for Chinese, as much for Japanese, and 450 KB for
+Korean. Measured on an
 M3 against Lexend (2026-11-07): about 1 ms to open the launcher's eight
 sizes, and 0.5 MB more memory. tools/i18n.py --check fails when a string has
 a character its cut lacks, and says to run this.
 
 The sources are Google's Noto Sans SC 2.002 and Noto Sans JP 2.001
-(github.com/notofonts/noto-cjk, the Google Fonts static cuts), under the SIL
-Open Font License 1.1, res/fonts/OFL-NotoSansSC.txt and
-OFL-NotoSansJP.txt. They are not kept here: DIR is wherever a copy is.
+(github.com/notofonts/noto-cjk, the Google Fonts static cuts) and Noto Sans
+KR 2.004 (noto-cjk's Sans/SubsetOTF/KR), under the SIL Open Font License
+1.1, res/fonts/OFL-NotoSansSC.txt, OFL-NotoSansJP.txt and
+OFL-NotoSansKR.txt. They are not kept here: DIR is wherever a copy is.
 """
 import os
 import subprocess
@@ -52,6 +60,8 @@ CUTS = {
                 "gb2312", [(0xB0, 0xD7)]),
     "ja": ({"ja-menu.otf": "NotoSansJP-Regular.otf", "ja-title.otf": "NotoSansJP-Bold.otf"},
            "euc_jp", [(0xA1, 0xA1), (0xA4, 0xA5), (0xB0, 0xCF)]),
+    "ko": ({"ko-menu.otf": "NotoSansKR-Regular.otf", "ko-title.otf": "NotoSansKR-Bold.otf"},
+           "euc_kr", [(0xA4, 0xA4), (0xB0, 0xC8)]),
 }
 
 
@@ -85,12 +95,13 @@ def wanted(codec, rows):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) < 2 or any(c not in CUTS for c in sys.argv[2:]):
         raise SystemExit(__doc__)
     src = sys.argv[1]
+    codes = sys.argv[2:] or list(CUTS)
     text = os.path.join(ROOT, "build", "cjkfont-chars.txt")
     os.makedirs(os.path.dirname(text), exist_ok=True)
-    for code, (files, codec, rows) in CUTS.items():
+    for code, (files, codec, rows) in ((c, CUTS[c]) for c in codes):
         with open(text, "w", encoding="utf-8") as f:
             f.write(wanted(codec, rows))
         for out, name in files.items():

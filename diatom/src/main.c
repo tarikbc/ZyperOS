@@ -1213,6 +1213,7 @@ static unsigned language_from_code(const char *code)
 	if (!strcmp(code, "de")) return RETRO_LANGUAGE_GERMAN;
 	if (!strcmp(code, "it")) return RETRO_LANGUAGE_ITALIAN;
 	if (!strcmp(code, "ja")) return RETRO_LANGUAGE_JAPANESE;
+	if (!strcmp(code, "ko")) return RETRO_LANGUAGE_KOREAN;
 	if (!strcmp(code, "pt-BR") || !strcmp(code, "pt-br") || !strcmp(code, "pt"))
 		return RETRO_LANGUAGE_PORTUGUESE_BRAZIL;
 	if (!strcmp(code, "zh-Hans") || !strcmp(code, "zh-hans") ||

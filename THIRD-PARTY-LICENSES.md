@@ -236,6 +236,14 @@ logo or any brand's art, under ZyperOS's own license.
   of GB 2312 or of JIS X 0208's kanji. The UI's faces in 简体中文 and
   日本語, Lexend having neither, and the faces of Chinese or Japanese text
   in any language.
+- `res/fonts/ko-menu.otf` and `res/fonts/ko-title.otf` - **Noto Sans KR**
+  2.004 Regular and Bold, by Adobe and Google
+  (https://github.com/notofonts/noto-cjk, its `Sans/SubsetOTF/KR`), SIL Open
+  Font License 1.1, with the Reserved Font Name "Source"; full text in
+  `res/fonts/OFL-NotoSansKR.txt`. Cut by tools/cjkfont.py to the characters
+  ZyperOS writes and KS X 1001's Hangul. The UI's faces in 한국어, Lexend
+  and the Chinese and Japanese cuts having no Hangul, and the faces of
+  Korean text in any language.
 - `res/fonts/hand.ttf` - **Caveat** SemiBold, by Impallari Type and The
   Caveat Project Authors (https://github.com/googlefonts/caveat), from
   Google Fonts (google/fonts at 82823f5, `ofl/caveat/Caveat[wght].ttf`),

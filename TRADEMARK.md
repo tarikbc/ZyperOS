@@ -54,7 +54,7 @@ your own mascot and art. Concretely, please do not:
 1. Pick a new name, and your own mascot and art. Do not use Zyper.
 2. Replace the branding: the files named in [NOTICE](NOTICE), the boot and
    loading animations, and the strings that carry the product name (the
-   `res/strings/` files hold them for all eight languages).
+   `res/strings/` files hold them for every language).
 3. Point the website, the update feed, and the issue links at your own
    infrastructure. Do not ship a build that checks my update feed or my site.
 4. Keep `LICENSE` and `NOTICE` as they are, and add your own copyright line and

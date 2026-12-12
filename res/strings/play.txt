@@ -17,6 +17,7 @@ fr = Joueur 2
 de = Spieler 2
 ja = プレイヤー 2
 it = Giocatore 2
+ko = 플레이어 2
 
 # ---- the status, at the top -----------------------------------------------
 
@@ -30,6 +31,7 @@ fr = Connexion en cours
 de = Verbindung wird hergestellt
 ja = 接続中
 it = Connessione in corso
+ko = 연결 중
 
 [play.state.player]
 note = The status, and the browser's tab, once the handheld has taken this browser as a player: %d is its number, 2 to 4 (the handheld is player 1)
@@ -41,6 +43,7 @@ fr = Joueur %d
 de = Spieler %d
 ja = プレイヤー %d
 it = Giocatore %d
+ko = 플레이어 %d
 
 [play.state.full]
 note = The status when every player's place is taken by other browsers: this one gets no picture, its pad does nothing, and it tries again every 2 seconds (shown while those tries reach the handheld; "Connecting" once they do not)
@@ -52,6 +55,7 @@ fr = La partie est complète
 de = Das Spiel ist voll
 ja = このゲームは満員です
 it = La partita è al completo
+ko = 자리가 다 찼어요
 
 [play.state.stopped]
 note = The status when the handheld's player stopped Player 2 while the game goes on (the same words for every player's browser): the page keeps trying every 2 seconds and plays again if it is started again. Player 2 as player2.row names it, never multiplayer.
@@ -63,6 +67,7 @@ fr = L'hôte a arrêté Joueur 2
 de = Der Host hat Spieler 2 beendet
 ja = ホストがプレイヤー 2 を停止しました
 it = L'host ha fermato Giocatore 2
+ko = 호스트가 플레이어 2를 중지했어요
 
 [play.state.ended]
 note = The status when the game on the handheld ended: quit, turned off, or another game started there
@@ -74,6 +79,7 @@ fr = La partie est terminée
 de = Das Spiel ist beendet
 ja = ゲームが終了しました
 it = La partita è finita
+ko = 게임이 끝났어요
 
 [play.pin_closed]
 note = On the PIN screen, after 10 wrong PINs in all for this game's code, from any browser: the handheld takes no PIN until its player stops Player 2 and starts it again, which makes a new code to scan. "The host" is the handheld's player, as in play.state.stopped; Player 2 as player2.row names it.
@@ -85,6 +91,7 @@ fr = Trop de PIN incorrects. Demandez à l'hôte d'arrêter Joueur 2 puis de le 
 de = Zu viele falsche PINs. Bitte den Host, Spieler 2 zu beenden und neu zu starten, um einen neuen Code zu bekommen.
 ja = PIN の誤りが多すぎます。新しいコードをもらうには、ホストにプレイヤー 2 を停止してから開始してもらってください。
 it = Troppi PIN errati. Chiedi all'host di fermare Giocatore 2 e riavviarlo per avere un nuovo codice.
+ko = 잘못된 PIN을 너무 많이 입력했어요. 새 코드를 받으려면 호스트에게 플레이어 2를 중지했다가 다시 시작해 달라고 하세요.
 
 [play.old_browser]
 note = Instead of the game, on a browser that cannot unpack the game's pictures (Safari before 16.4, Chrome before 103). review: zh-Hans says "this app" (应用): the font cut has no 浏 for 浏览器
@@ -96,6 +103,7 @@ fr = Ce navigateur est trop ancien pour afficher le jeu. Mettez-le à jour ou ou
 de = Dieser Browser ist zu alt, um das Spiel anzuzeigen. Aktualisiere ihn oder öffne diese Seite in einem anderen Browser.
 ja = このブラウザは古いため、ゲームを表示できません。ブラウザを更新するか、別のブラウザでこのページを開いてください。
 it = Questo browser è troppo vecchio per mostrare il gioco. Aggiornalo o apri questa pagina in un altro browser.
+ko = 이 브라우저는 너무 오래되어 게임을 표시할 수 없어요. 업데이트하거나 다른 브라우저에서 이 페이지를 여세요.
 
 # ---- the pad ----------------------------------------------------------------
 
@@ -109,6 +117,7 @@ fr = Sans image
 de = Ohne Bild
 ja = 画面オフ
 it = Senza immagine
+ko = 화면 끄기
 
 [play.dpad]
 note = The pad's d-pad: read aloud by a screen reader, and in the keys line under the pad on a computer (the arrow keys are the d-pad). As controls.key.dpad
@@ -120,6 +129,7 @@ fr = Croix
 de = Steuerkreuz
 ja = 十字キー
 it = Croce
+ko = 십자키
 
 [play.key.arrows]
 note = The keys line under the pad on a computer: the keyboard's four arrow keys, on a key cap, then the button they are. As controls.key_arrows
@@ -131,6 +141,7 @@ fr = Flèches
 de = Pfeiltasten
 ja = 矢印キー
 it = Frecce
+ko = 방향키
 
 [play.key.shift]
 note = The keys line: the keyboard's Shift key, on a key cap, as the keyboards of the language print it; it is SELECT
@@ -142,6 +153,7 @@ fr = Maj
 de = Umschalt
 ja = Shift
 it = Maiusc
+ko = Shift
 
 [play.key.enter]
 note = The keys line: the keyboard's Enter key, on a key cap; it is START. As controls.return
@@ -153,3 +165,4 @@ fr = Entrée
 de = Eingabe
 ja = Enter
 it = Invio
+ko = Enter

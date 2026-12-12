@@ -12,6 +12,7 @@ fr = Mode développeur activé
 de = Entwicklermodus ist an
 ja = 開発者モードがオンになりました
 it = Modalità sviluppatore attiva
+ko = 개발자 모드가 켜졌어요
 
 [devmode.where]
 note = The second line of that message: what to do next. One line, which must fit the message panel: it does not wrap
@@ -23,6 +24,7 @@ fr = Branchez un ordinateur.
 de = Computer anschließen.
 ja = パソコンをつないでください。
 it = Collega un computer.
+ko = 컴퓨터를 연결하세요.
 
 [devmode.wifi]
 note = The MENU row under Developer Mode that lets SSH run while Wi-Fi is up, with keys only. On or Off, A switches it
@@ -34,6 +36,7 @@ fr = SSH en Wi-Fi
 de = SSH über WLAN
 ja = Wi-Fi で SSH
 it = SSH via Wi-Fi
+ko = Wi-Fi로 SSH
 
 [devmode.wifi_said]
 note = A message when SSH over Wi-Fi is turned on: only a key signs in over Wi-Fi, and how to get the first key on. Up to four balanced lines
@@ -45,6 +48,7 @@ fr = En Wi-Fi, seule une clé permet d'entrer, jamais le mot de passe. Ajoutez v
 de = Über WLAN meldet nur ein Schlüssel an, nie das Passwort. Füge deinen Schlüssel per Kabel oder im Ordner Developer hinzu.
 ja = Wi-Fi では鍵でのみサインインでき、パスワードは使えません。ケーブル経由か、カードの Developer フォルダに鍵を追加してください。
 it = Via Wi-Fi entra solo una chiave, mai la password. Aggiungi la tua chiave tramite il cavo o nella cartella Developer della scheda.
+ko = Wi-Fi로는 비밀번호 없이 키로만 로그인할 수 있어요. 케이블로 키를 추가하거나, 카드의 Developer 폴더에 넣으세요.
 
 [devmode.password_is]
 note = A line of the Developer page, over the cable: the password made for this plug, which signs in as root. %s is the password, eight letters and digits
@@ -56,6 +60,7 @@ fr = Mot de passe : %s
 de = Passwort: %s
 ja = パスワード：%s
 it = Password: %s
+ko = 비밀번호: %s
 
 [devmode.keys_on_card]
 note = A line of the Developer page: how many public keys SSH takes from the card (from the Developer folder or ssh-copy-id). A line of its own, the full width of the panel
@@ -73,6 +78,7 @@ de.other = %d Schlüssel auf der Karte
 ja = カード上に鍵 %d 個
 it.one = %d chiave sulla scheda
 it.other = %d chiavi sulla scheda
+ko = 카드에 키 %d개
 
 [devmode.keys_in_folder_none]
 note = A line of the Developer page when SSH takes no key at all: where one goes (the folder's name, Developer, is not translated). A line of its own, the full width of the panel
@@ -84,3 +90,4 @@ fr = 0 clé dans le dossier Developer
 de = Kein Schlüssel im Ordner Developer
 ja = Developer フォルダに鍵 0 個
 it = 0 chiavi nella cartella Developer
+ko = Developer 폴더에 키 없음

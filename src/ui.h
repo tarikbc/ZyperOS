@@ -96,12 +96,12 @@ typedef enum {
 /* MP4's tape labels' handwriting (Caveat SemiBold, res/fonts/hand.ttf) at
  * `pt`, NULL without its file. A line in it draws the characters Caveat
  * lacks run by run in Lexend (Regular, or SemiBold with `bold`), at the size
- * whose x-height meets Caveat's, or in Noto where Chinese or Japanese, on
- * Caveat's baseline: never boxes. Opened once a size, kept until ui_quit. */
+ * whose x-height meets Caveat's, or in Noto where Chinese, Japanese or
+ * Korean, on Caveat's baseline: never boxes. Opened once a size, kept until ui_quit. */
 TTF_Font *ui_hand_face(int pt, bool bold);
 /* A line's runs in a hand face, for a check: 0 Caveat, 1 Lexend, 2 Noto
  * Sans SC, 3 Noto Sans JP, 4 a shape no face has (padglyph.h: an arrow or a
- * PlayStation face), up to `max`; how many runs */
+ * PlayStation face), 5 Noto Sans KR, up to `max`; how many runs */
 int ui_hand_runs(TTF_Font *f, const char *s, int *faces, int max);
 
 /* The font for a role. One size: the Text Size setting is gone, and src/ui.c
@@ -116,8 +116,8 @@ TTF_Font *ui_face_at(int pt, bool semibold);
 /* The faces ui_font answers with from now: `l`'s (src/i18n.h). Called with
  * i18n_set. The Chinese set opens the first time and is kept. */
 void ui_fonts_for(lang l);
-/* Whether ui_font answers with a Chinese or Japanese set, and which set:
- * 0 Lexend's, 1 Chinese's, 2 Japanese's */
+/* Whether ui_font answers with a Chinese, Japanese or Korean set, and which
+ * set: 0 Lexend's, 1 Chinese's, 2 Japanese's, 3 Korean's */
 bool ui_fonts_cjk(void);
 int ui_font_set(void);
 /* The face's file of the set that is on (Chinese's while Lexend's is),

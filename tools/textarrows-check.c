@@ -3,7 +3,7 @@
  * write: drawn as shapes (src/padglyph.h, ui.c's shape marks), never boxes.
  *
  * No face ZyperOS ships has them: Lexend's two weights, the Chinese and
- * Japanese cuts and Caveat. mGBA names its Game Boy Color palettes for the
+ * Japanese cuts, the Korean cut and Caveat. mGBA names its Game Boy Color palettes for the
  * d-pad and the button held at the boot ("GBC Gray ←B"), and the Core
  * Settings page drew each arrow as the face's empty box (2026-11-30). So:
  *
@@ -32,7 +32,8 @@ static void ck(int ok, const char *what)
 }
 
 static const char *const FACES[] = {
-	DS_FONT_REGULAR, DS_FONT_SEMIBOLD, DS_FONT_CJK, DS_FONT_CJK_TITLE, DS_FONT_JA, DS_FONT_JA_TITLE, "hand.ttf",
+	DS_FONT_REGULAR, DS_FONT_SEMIBOLD, DS_FONT_CJK, DS_FONT_CJK_TITLE, DS_FONT_JA, DS_FONT_JA_TITLE,
+	DS_FONT_KO, DS_FONT_KO_TITLE, "hand.ttf",
 };
 
 /* Where the ink of `s` lies, from its box's middle: x and y, each -1 to 1 */

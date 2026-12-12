@@ -105,10 +105,12 @@ cp "$ROOT/config/coreopts-show.cfg" "$P/coreopts-show.cfg"
 cp "$ROOT/res/system-icons/"*.png "$P/system-icons/" # pixel home atlases and stills
 cp "$ROOT/res/fonts/menu.ttf" "$P/"       # the UI face, and the in-game menu's
 cp "$ROOT/res/fonts/title.ttf" "$P/"      # its SemiBold, the title role's, found beside it
-cp "$ROOT/res/fonts/zh-menu.otf" "$P/"    # 简体中文's faces and 日本語's, beside
-cp "$ROOT/res/fonts/zh-title.otf" "$P/"   # them (tools/cjkfont.py), opened only
-cp "$ROOT/res/fonts/ja-menu.otf" "$P/"    # when Chinese or Japanese is drawn
-cp "$ROOT/res/fonts/ja-title.otf" "$P/"
+cp "$ROOT/res/fonts/zh-menu.otf" "$P/"    # 简体中文's faces, 日本語's and
+cp "$ROOT/res/fonts/zh-title.otf" "$P/"   # 한국어's, beside them
+cp "$ROOT/res/fonts/ja-menu.otf" "$P/"    # (tools/cjkfont.py), opened only
+cp "$ROOT/res/fonts/ja-title.otf" "$P/"   # when Chinese, Japanese or Korean
+cp "$ROOT/res/fonts/ko-menu.otf" "$P/"    # is drawn
+cp "$ROOT/res/fonts/ko-title.otf" "$P/"
 cp "$ROOT/res/fonts/hand.ttf" "$P/"       # MP4's tape labels' handwriting, Caveat
 cp "$ROOT/res/singles.png" "$P/"          # MP4's cover for Singles, the loose songs
 cp "$ROOT/res/zyper.png" "$P/"            # Zyper's photo, on About's The name page
