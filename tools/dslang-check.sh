@@ -73,6 +73,7 @@ want fr french
 want de german
 want ja japanese
 want it italian
+want ko english
 
 echo "a language chosen outright is that language, whatever the handheld speaks"
 for hand in en pt-BR zh-Hans ja; do
@@ -132,7 +133,7 @@ fi
 
 echo "Game Language on the DS shelf's MENU, in every language, and Left, Right and A round it"
 run --set ds_language=auto >/dev/null 2>&1
-for lang in en zh-Hans es pt-BR fr de ja it; do
+for lang in en zh-Hans es pt-BR fr de ja it ko; do
 	run --set "language=$lang" >/dev/null 2>&1
 	run --shot "$D/menu-$lang.png" --theme light --screen games --menu "Game Language" >"$D/one.log" 2>&1
 	st=$?

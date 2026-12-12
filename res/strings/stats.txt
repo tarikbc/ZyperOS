@@ -12,6 +12,7 @@ fr = Depuis toujours
 de = Gesamt
 ja = 全期間
 it = Da sempre
+ko = 전체 기간
 
 [stats.this_year]
 note = The play time screen's window
@@ -23,6 +24,7 @@ fr = Cette année
 de = Dieses Jahr
 ja = 今年
 it = Quest'anno
+ko = 올해
 
 [stats.this_month]
 note = The play time screen's window
@@ -34,6 +36,7 @@ fr = Ce mois-ci
 de = Dieser Monat
 ja = 今月
 it = Questo mese
+ko = 이번 달
 
 [stats.this_week]
 note = The play time screen's window
@@ -45,6 +48,7 @@ fr = Cette semaine
 de = Diese Woche
 ja = 今週
 it = Questa settimana
+ko = 이번 주
 
 [stats.today_window]
 note = The play time screen's window
@@ -56,6 +60,7 @@ fr = Aujourd'hui
 de = Heute
 ja = 今日
 it = Oggi
+ko = 오늘
 
 [stats.never]
 note = A time played, or the last time a game was played, when it never was. Lowercase. tight
@@ -67,6 +72,7 @@ fr = jamais
 de = nie
 ja = なし
 it = mai
+ko = 없음
 
 [stats.secs]
 note = A time played under a minute (45s). tight
@@ -78,6 +84,7 @@ fr = %ld s
 de = %ld s
 ja = %ld 秒
 it = %lds
+ko = %ld초
 
 [stats.mins_secs]
 note = A time played under an hour (7m 12s). tight
@@ -89,6 +96,7 @@ fr = %ld min %ld s
 de = %ld min %ld s
 ja = %ld 分 %ld 秒
 it = %ldm %lds
+ko = %ld분 %ld초
 
 [stats.hours_mins]
 note = A time played of an hour or more (12h 34m). tight
@@ -100,6 +108,7 @@ fr = %ld h %ld min
 de = %ld h %ld min
 ja = %ld 時間 %ld 分
 it = %ldh %ldm
+ko = %ld시간 %ld분
 
 [stats.today]
 note = When a game was last played: today. Lowercase. tight
@@ -111,6 +120,7 @@ fr = aujourd'hui
 de = heute
 ja = 今日
 it = oggi
+ko = 오늘
 
 [stats.yesterday]
 note = When a game was last played. Lowercase. tight
@@ -122,6 +132,7 @@ fr = hier
 de = gestern
 ja = 昨日
 it = ieri
+ko = 어제
 
 [stats.days_ago]
 note = When a game was last played: 2 to 6 days ago (3d ago). tight
@@ -133,6 +144,7 @@ fr = il y a %ld j
 de = vor %ld Tagen
 ja = %ld 日前
 it = %ld g fa
+ko = %ld일 전
 
 [stats.weeks_ago]
 note = When a game was last played: 1 to 8 weeks ago (2w ago), so a short unit with no plural. tight
@@ -144,6 +156,7 @@ fr = il y a %ld sem.
 de = vor %ld Wo.
 ja = %ld 週前
 it = %ld sett. fa
+ko = %ld주 전
 
 [stats.months_ago]
 note = When a game was last played: 2 months ago or more (3mo ago). tight
@@ -155,3 +168,4 @@ fr = il y a %ld mois
 de = vor %ld Mon.
 ja = %ld か月前
 it = %ld mesi fa
+ko = %ld개월 전

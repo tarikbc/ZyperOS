@@ -4,9 +4,10 @@ Every string in `res/strings/*.txt` follows this page, in every language, so
 one thing has one name everywhere (DESIGN.md 12). I approved the terms in
 the languages lab (2026-11-07) for the
 first five; German, Japanese and Italian came the same day, their terms
-written to match. Change a term here first, then everywhere it is used.
+written to match, and Korean on 2026-12-12. Change a term here first,
+then everywhere it is used.
 
-## The eight
+## The nine
 
 | Code | Name in its own words | Says | Notes |
 |---|---|---|---|
@@ -18,6 +19,7 @@ written to match. Change a term here first, then everywhere it is used.
 | `de` | Deutsch | du | As Nintendo's German. Nouns capitalized, as German always has them. |
 | `ja` | 日本語 | です・ます | Drawn in Noto Sans JP (tools/cjkfont.py). Friendly and polite, never stiff. |
 | `it` | Italiano | tu | As Nintendo's Italian. |
+| `ko` | 한국어 | 해요체 | Drawn in Noto Sans KR (tools/cjkfont.py). Friendly and polite (-세요, -요), never stiff; words spaced as Korean spaces them, as a line breaks there. |
 
 ## Rules for every language
 
@@ -55,6 +57,9 @@ written to match. Change a term here first, then everywhere it is used.
     (`按 A 确定`, `2 分钟`). Japanese the same (、。！？（）, `A で決定`,
     `2 分`). Dates in both as they are written there, with no spaces
     (`8月23日`).
+  - Korean uses English's punctuation and spaces between its words
+    (띄어쓰기), a particle and a unit written onto what they follow
+    (`Wi-Fi에`, `30초`, `10월 3일`).
   - Spanish opens `¡` and `¿`.
   - Every language keeps English's `/` for pairs (`L1/R1`), `+` for chords
     (`MENU+VOL`) and ` · ` between facts.
@@ -92,7 +97,7 @@ written to match. Change a term here first, then everywhere it is used.
     insets, and their parts must not meet.
 
   `make check-i18n-shots` measures it: every screen of tools/i18n-shots.py
-  is drawn in all eight languages and `xx`, and src/ui.c checks each string
+  is drawn in all nine languages and `xx`, and src/ui.c checks each string
   it draws against the smallest rect it sits on (the panel, tile or plate),
   the neighbouring text on its line, and the screen. It fails with the shot,
   the language, the string ID and the overflow in pixels (units of 1024). A
@@ -101,103 +106,103 @@ written to match. Change a term here first, then everywhere it is used.
   A string no shot draws fails the check too, unless tools/i18n-unshot.txt
   lists it (that list may only shrink): add a shot of the screen it is on.
   `xx` (every string 40% longer) only warns, as a longer word to expect.
-- **Counts** use the plural forms (`en.one`, `en.other`); Chinese and
-  Japanese have one form. French's one form is for 0 and 1.
+- **Counts** use the plural forms (`en.one`, `en.other`); Chinese,
+  Japanese and Korean have one form. French's one form is for 0 and 1.
 - **Unsure?** Add `note = review: ...` to the block saying what to check.
 
 ## Terms
 
-| English | 简体中文 | Español | Português (Brasil) | Français | Deutsch | 日本語 | Italiano |
-|---|---|---|---|---|---|---|---|
-| game / games | 游戏 | juego / juegos | jogo / jogos | jeu / jeux | Spiel / Spiele | ゲーム | gioco / giochi |
-| card (the SD card) | 存储卡 | tarjeta | cartão | carte | Karte | カード | scheda |
-| System Card (the card ZyperOS starts from, beside a second one) | 系统存储卡 | Tarjeta del sistema | Cartão do sistema | Carte système | Systemkarte | システムカード | Scheda di sistema |
-| Second Card (the card in a second slot: TF2) | 第二存储卡 | Segunda tarjeta | Segundo cartão | Deuxième carte | Zweite Karte | 2枚目のカード | Seconda scheda |
-| system (a console) | 系统 | sistema | sistema | système | System | システム | sistema |
-| home (screen) | 主屏幕 | inicio | início | accueil | Start | ホーム | Home |
-| shelf (a system's games) | 游戏列表 | lista de juegos | lista de jogos | liste des jeux | Spieleliste | ゲーム一覧 | elenco giochi |
-| MENU (the ZyperOS menu) | MENU | MENU | MENU | MENU | MENU | MENU | MENU |
-| Language | 语言 | Idioma | Idioma | Langue | Sprache | 言語 | Lingua |
-| Appearance | 外观 | Apariencia | Aparência | Apparence | Erscheinungsbild | 外観 | Aspetto |
-| Light / Dark | 浅色 / 深色 | Claro / Oscuro | Claro / Escuro | Clair / Sombre | Hell / Dunkel | ライト / ダーク | Chiaro / Scuro |
-| MENU's tabs: Games / Display / Sound / Connections / System / About | 游戏 / 显示 / 声音 / 连接 / 系统 / 关于 | Juegos / Pantalla / Sonido / Conexiones / Sistema / Acerca de | Jogos / Tela / Som / Conexões / Sistema / Sobre | Jeux / Affichage / Son / Connexions / Système / À propos | Spiele / Anzeige / Ton / Verbindungen / System / Info | ゲーム / 画面 / サウンド / 接続 / システム / 情報 | Giochi / Schermo / Audio / Connessioni / Sistema / Info |
-| Theme (the look: accent, backgrounds, corners, Zyper) | 主题 | Tema | Tema | Thème | Design | テーマ | Tema |
-| Accent (the focus's color) | 强调色 | Color de acento | Cor de destaque | Couleur d'accent | Akzentfarbe | アクセント | Colore d'accento |
-| Night Mode (warmer colors at night: Off / On / By Hours) | 夜间模式 (关闭 / 开启 / 定时) | Modo nocturno (Desactivado / Activado / Por horario) | Modo noturno (Desativado / Ativado / Por horário) | Mode nuit (Désactivé / Activé / Selon l'horaire) | Nachtmodus (Aus / An / Nach Uhrzeit) | ナイトモード (オフ / オン / 時間指定) | Modalità notte (Disattivo / Attivo / Per orario) |
-| Night Warmth | 暖色强度 | Intensidad nocturna | Intensidade noturna | Intensité de nuit | Nachtwärme | 暖色の強さ | Intensità notturna |
-| Night From / Until | 开始 / 结束 | Noche desde / Hasta | Noite desde / Até | Nuit dès / Jusqu'à | Nacht ab / Bis | 開始 / 終了 | Notte dalle / Fino alle |
-| on / off (a value) | 开启 / 关闭 | activado / desactivado | ativado / desativado | activé / désactivé | an / aus | オン / オフ | attivo / disattivo |
-| not connected | 未连接 | sin conexión | não conectado | non connecté | nicht verbunden | 未接続 | non connesso |
-| connecting | 正在连接 | conectando | conectando | connexion… | verbindet … | 接続中 | connessione… |
-| needs Wi-Fi (a value) | 需要 Wi-Fi | requiere Wi-Fi | requer Wi-Fi | Wi-Fi requis | braucht WLAN | Wi-Fi が必要 | richiede Wi-Fi |
-| Connect to Wi-Fi first. | 请先连接 Wi-Fi。 | Conéctate al Wi-Fi primero. | Conecte-se ao Wi-Fi primeiro. | Connectez-vous d'abord au Wi-Fi. | Verbinde dich zuerst mit dem WLAN. | 先に Wi-Fi に接続してください。 | Connettiti prima al Wi-Fi. |
-| Continue (in-game menu) | 继续 | Continuar | Continuar | Reprendre | Weiter | 続ける | Continua |
-| Save / Load (a state) | 存档 / 读档 | Guardar / Cargar | Salvar / Carregar | Sauvegarder / Charger | Speichern / Laden | セーブ / ロード | Salva / Carica |
-| save state(s) | 即时存档 | estado guardado | save state | sauvegarde d'état | Speicherstand | ステートセーブ | stato salvato |
-| saves (in-game save files) | 游戏存档 | partidas guardadas | saves | sauvegardes | Spielstände | セーブデータ | salvataggi |
-| Reset / Quit | 重置 / 退出 | Reiniciar / Salir | Reiniciar / Sair | Réinitialiser / Quitter | Neustart / Beenden | リセット / 終了 | Riavvia / Esci |
-| Play / Resume | 开始 / 继续 | Jugar / Continuar | Jogar / Continuar | Jouer / Reprendre | Spielen / Fortsetzen | プレイ / 再開 | Gioca / Riprendi |
-| Display (in-game) | 画面 | Pantalla | Tela | Affichage | Anzeige | 画面 | Schermo |
-| Shader (in-game, a system's menu, MENU) | 着色器 | Shader | Shader | Shader | Shader | シェーダー | Shader |
-| CRT / CRT Curved / Scanlines / LCD Grid (Shader's values) | CRT / CRT 曲面 / 扫描线 / LCD 网格 | CRT / CRT curva / Líneas de escaneo / Rejilla LCD | CRT / CRT curva / Linhas de varredura / Grade LCD | CRT / CRT incurvé / Lignes de balayage / Grille LCD | CRT / CRT gewölbt / Scanlines / LCD-Raster | CRT / CRT 曲面 / 走査線 / LCD グリッド | CRT / CRT curvo / Scanline / Griglia LCD |
-| Controls | 按键说明 | Controles | Controles | Commandes | Steuerung | 操作方法 | Comandi |
-| Achievements (the row and its page) | 成就 | Logros | Conquistas | Succès | Erfolge | 実績 | Obiettivi |
-| Favorites | 收藏 | Favoritos | Favoritos | Favoris | Favoriten | お気に入り | Preferiti |
-| Recently Played | 最近玩过 | Jugados recientemente | Jogados recentemente | Joués récemment | Zuletzt gespielt | 最近プレイしたゲーム | Giocati di recente |
-| Box Art | 封面 | Carátulas | Capas | Jaquettes | Cover | パッケージ画像 | Copertine |
-| Video Snaps | 视频预览 | Avances en video | Prévias em vídeo | Aperçus vidéo | Videovorschau | 動画プレビュー | Anteprime video |
-| Scraper | 资料抓取 | Scraper | Capas e vídeos | Scraper | Cover und Videos | 画像と動画 | Copertine e video |
-| Downloads (MENU's row and its page: every download of game data) | 下载 | Descargas | Downloads | Téléchargements | Downloads | ダウンロード | Download |
-| Wi-Fi File Transfer (the page; MENU and the empty home use the short form) | Wi-Fi 文件传输 | Transferir archivos por Wi-Fi; short: Transferir Wi-Fi | Transferir arquivos por Wi-Fi; short: Transferir Wi-Fi | Transfert de fichiers Wi-Fi; short: Transfert Wi-Fi | WLAN-Dateiübertragung; short: WLAN-Transfer | Wi-Fi ファイル転送 | Trasferimento file via Wi-Fi; short: Trasferisci Wi-Fi |
-| USB File Transfer (the same) | USB 文件传输 | Transferir archivos por USB; short: Transferir USB | Transferir arquivos por USB; short: Transferir USB | Transfert de fichiers USB; short: Transfert USB | USB-Dateiübertragung; short: USB-Transfer | USB ファイル転送 | Trasferimento file via USB; short: Trasferisci USB |
-| file / files | 文件 | archivo / archivos | arquivo / arquivos | fichier / fichiers | Datei / Dateien | ファイル | file / file |
-| folder | 文件夹 | carpeta | pasta | dossier | Ordner | フォルダ | cartella |
-| phone / computer | 手机 / 电脑 | celular / computadora | celular / computador | téléphone / ordinateur | Handy / Computer | スマホ / パソコン | telefono / computer |
-| download / upload | 下载 / 上传 | descargar / subir | baixar / enviar | télécharger / envoyer | herunterladen / hochladen | ダウンロード / アップロード | scaricare / caricare |
-| Player 2 (who plays the game's second player: a friend in a browser, or the handheld's own buttons; Player %d for 3 and 4; the one name, never Multiplayer) | 玩家 2 | Jugador 2 | Jogador 2 | Joueur 2 | Spieler 2 | プレイヤー 2 | Giocatore 2 |
-| Same Buttons (Player 2's choice: the handheld's buttons are both players') | 共用按键 | Mismos botones | Mesmos botões | Mêmes boutons | Gleiche Tasten | 同じボタン | Stessi tasti |
-| Play Time | 游戏时间 | Tiempo de juego | Tempo de jogo | Temps de jeu | Spielzeit | プレイ時間 | Tempo di gioco |
-| Search Games | 搜索游戏 | Buscar juegos | Buscar jogos | Rechercher un jeu | Spiele suchen | ゲームを検索 | Cerca giochi |
-| Random Game | 随机游戏 | Juego al azar | Jogo aleatório | Jeu au hasard | Zufallsspiel | ランダムゲーム | Gioco a caso |
-| Date & Time | 日期和时间 | Fecha y hora | Data e hora | Date et heure | Datum und Uhrzeit | 日付と時刻 | Data e ora |
-| Clock (12-hour / 24-hour) | 时钟（12 小时制 / 24 小时制） | Reloj (12 horas / 24 horas) | Relógio (12 horas / 24 horas) | Horloge (12 heures / 24 heures) | Uhr (12 Stunden / 24 Stunden) | 時計（12 時間表示 / 24 時間表示） | Orologio (12 ore / 24 ore) |
-| Auto Off | 自动关机 | Apagado automático | Desligamento automático | Arrêt auto | Automatisch aus | 自動電源オフ | Spegnimento automatico |
-| Charge Limit | 充电上限 | Límite de carga | Limite de carga | Limite de charge | Ladelimit | 充電上限 | Limite di carica |
-| LED Lights | LED 灯 | Luces LED | Luzes LED | Lumières LED | LED-Lichter | LEDライト | Luci LED |
-| Home Screen | 主屏幕样式 | Pantalla de inicio | Tela inicial | Écran d'accueil | Startbildschirm | ホーム画面 | Schermata Home |
-| Spotlight / Gallery (layouts) | 聚焦 / 画廊 | Destacado / Galería | Destaque / Galeria | À la une / Galerie | Spotlight / Galerie | スポットライト / ギャラリー | In evidenza / Galleria |
-| System Order | 系统顺序 | Orden de sistemas | Ordem dos sistemas | Ordre des systèmes | Systemreihenfolge | システムの並び順 | Ordine dei sistemi |
-| A to Z / Release Date | A 到 Z / 发行日期 | A a Z / Fecha de lanzamiento | A a Z / Data de lançamento | A à Z / Date de sortie | A bis Z / Erscheinungsdatum | A〜Z / 発売日 | Dalla A alla Z / Data di uscita |
-| Battery Icon | 电池图标 | Icono de batería | Ícone da bateria | Icône de batterie | Akkusymbol | バッテリーアイコン | Icona della batteria |
-| Audio Output | 音频输出 | Salida de audio | Saída de áudio | Sortie audio | Tonausgabe | 音声出力 | Uscita audio |
-| speaker / wired / Bluetooth / USB | 扬声器 / 有线 / 蓝牙 / USB | altavoz / con cable / Bluetooth / USB | alto-falante / com fio / Bluetooth / USB | haut-parleur / filaire / Bluetooth / USB | Lautsprecher / Kabel / Bluetooth / USB | スピーカー / 有線 / Bluetooth / USB | altoparlante / cuffie con filo / Bluetooth / USB |
-| Audio Channels (stereo / mono) | 声道（立体声 / 单声道） | Canales de audio (estéreo / mono) | Canais de áudio (estéreo / mono) | Canaux audio (stéréo / mono) | Audiokanäle (Stereo / Mono) | 音声チャンネル（ステレオ / モノラル） | Canali audio (stereo / mono) |
-| UI Sounds (Wood / Glass / Bubble) | 界面音效（木 / 玻璃 / 泡泡） | Sonidos (Madera / Cristal / Burbuja) | Sons da interface (Madeira / Vidro / Bolha) | Sons de l'interface (Bois / Verre / Bulle) | Bedientöne (Holz / Glas / Blase) | 操作音（ウッド / グラス / バブル） | Suoni dell'interfaccia (Legno / Vetro / Bolla) |
-| Menu Music | 菜单音乐 | Música del menú | Música do menu | Musique du menu | Menümusik | メニュー音楽 | Musica del menu |
-| volume / brightness | 音量 / 亮度 | volumen / brillo | volume / brilho | volume / luminosité | Lautstärke / Helligkeit | 音量 / 明るさ | volume / luminosità |
-| Show Tutorial / tutorial | 查看教程 / 教程 | Ver tutorial / tutorial | Ver tutorial / tutorial | Voir le tutoriel / tutoriel | Tutorial ansehen / Tutorial | チュートリアルを見る / チュートリアル | Mostra tutorial / tutorial |
-| Developer Mode | 开发者模式 | Modo desarrollador | Modo desenvolvedor | Mode développeur | Entwicklermodus | 開発者モード | Modalità sviluppatore |
-| System Update (the page; MENU's row and where a line names it use the short form) | 系统更新 | Actualización del sistema; short: Actualización | Atualização do sistema; short: Atualização | Mise à jour du système; short: Mise à jour | Systemupdate; short: Update | システムアップデート; short: アップデート | Aggiornamento di sistema; short: Aggiornamento |
-| About ZyperOS | 关于 ZyperOS | Acerca de ZyperOS | Sobre o ZyperOS | À propos de ZyperOS | Über ZyperOS | ZyperOS について | Informazioni su ZyperOS |
-| battery | 电池 | batería | bateria | batterie | Akku | バッテリー | batteria |
-| Battery too low | 电量过低 | Batería muy baja | Bateria muito fraca | Batterie trop faible | Akku zu schwach | バッテリー残量不足 | Batteria troppo scarica |
-| Plug in a charger. | 请连接充电器。 | Conecta un cargador. | Conecte um carregador. | Branchez un chargeur. | Schließe ein Ladegerät an. | 充電器を接続してください。 | Collega un caricabatterie. |
-| Charging / charged | 正在充电 / 已充满 | Cargando / cargada | Carregando / carregada | En charge / chargée | Lädt / geladen | 充電中 / 充電完了 | In carica / carica |
-| Getting hot | 设备发热 | Se está calentando | Esquentando | Ça chauffe | Wird heiß | 本体が熱くなっています | Si sta scaldando |
-| Hold POWER to start | 按住 POWER 开机 | Mantén POWER para encender | Segure POWER para ligar | Maintenez POWER pour démarrer | Halte POWER zum Starten | POWER 長押しで起動 | Tieni premuto POWER per accendere |
-| Turn off / Restart | 关机 / 重启 | Apagar / Reiniciar | Desligar / Reiniciar | Éteindre / Redémarrer | Ausschalten / Neu starten | 電源オフ / 再起動 | Spegni / Riavvia |
-| Back (B) | 返回 | Volver | Voltar | Retour | Zurück | 戻る | Indietro |
-| Cancel / OK / Done | 取消 / 确定 / 完成 | Cancelar / Aceptar / Listo | Cancelar / OK / Pronto | Annuler / OK / Terminé | Abbrechen / OK / Fertig | キャンセル / OK / 完了 | Annulla / OK / Fatto |
-| skip | 跳过 | omitir | pular | passer | überspringen | スキップ | salta |
-| Rescan Folder | 重新扫描文件夹 | Volver a escanear carpeta | Reescanear pasta | Réanalyser le dossier | Ordner neu einlesen | フォルダを再スキャン | Ripeti scansione cartella |
-| Sort By | 排序方式 | Ordenar por | Ordenar por | Trier par | Sortieren nach | 並べ替え | Ordina per |
-| Sign in / sign out | 登录 / 退出登录 | Iniciar sesión / cerrar sesión | Entrar / sair | Se connecter / se déconnecter | Anmelden / abmelden | サインイン / サインアウト | Accedi / esci |
-| Woof! (Zyper) | 汪！ | ¡Guau! | Au au! | Ouaf ! | Wuff! | ワン！ | Bau! |
+| English | 简体中文 | Español | Português (Brasil) | Français | Deutsch | 日本語 | Italiano | 한국어 |
+|---|---|---|---|---|---|---|---|---|
+| game / games | 游戏 | juego / juegos | jogo / jogos | jeu / jeux | Spiel / Spiele | ゲーム | gioco / giochi | 게임 |
+| card (the SD card) | 存储卡 | tarjeta | cartão | carte | Karte | カード | scheda | 카드 |
+| System Card (the card ZyperOS starts from, beside a second one) | 系统存储卡 | Tarjeta del sistema | Cartão do sistema | Carte système | Systemkarte | システムカード | Scheda di sistema | 시스템 카드 |
+| Second Card (the card in a second slot: TF2) | 第二存储卡 | Segunda tarjeta | Segundo cartão | Deuxième carte | Zweite Karte | 2枚目のカード | Seconda scheda | 두 번째 카드 |
+| system (a console) | 系统 | sistema | sistema | système | System | システム | sistema | 기종 |
+| home (screen) | 主屏幕 | inicio | início | accueil | Start | ホーム | Home | 홈 |
+| shelf (a system's games) | 游戏列表 | lista de juegos | lista de jogos | liste des jeux | Spieleliste | ゲーム一覧 | elenco giochi | 게임 목록 |
+| MENU (the ZyperOS menu) | MENU | MENU | MENU | MENU | MENU | MENU | MENU | MENU |
+| Language | 语言 | Idioma | Idioma | Langue | Sprache | 言語 | Lingua | 언어 |
+| Appearance | 外观 | Apariencia | Aparência | Apparence | Erscheinungsbild | 外観 | Aspetto | 화면 모드 |
+| Light / Dark | 浅色 / 深色 | Claro / Oscuro | Claro / Escuro | Clair / Sombre | Hell / Dunkel | ライト / ダーク | Chiaro / Scuro | 라이트 / 다크 |
+| MENU's tabs: Games / Display / Sound / Connections / System / About | 游戏 / 显示 / 声音 / 连接 / 系统 / 关于 | Juegos / Pantalla / Sonido / Conexiones / Sistema / Acerca de | Jogos / Tela / Som / Conexões / Sistema / Sobre | Jeux / Affichage / Son / Connexions / Système / À propos | Spiele / Anzeige / Ton / Verbindungen / System / Info | ゲーム / 画面 / サウンド / 接続 / システム / 情報 | Giochi / Schermo / Audio / Connessioni / Sistema / Info | 게임 / 화면 / 사운드 / 연결 / 시스템 / 정보 |
+| Theme (the look: accent, backgrounds, corners, Zyper) | 主题 | Tema | Tema | Thème | Design | テーマ | Tema | 테마 |
+| Accent (the focus's color) | 强调色 | Color de acento | Cor de destaque | Couleur d'accent | Akzentfarbe | アクセント | Colore d'accento | 강조 색상 |
+| Night Mode (warmer colors at night: Off / On / By Hours) | 夜间模式 (关闭 / 开启 / 定时) | Modo nocturno (Desactivado / Activado / Por horario) | Modo noturno (Desativado / Ativado / Por horário) | Mode nuit (Désactivé / Activé / Selon l'horaire) | Nachtmodus (Aus / An / Nach Uhrzeit) | ナイトモード (オフ / オン / 時間指定) | Modalità notte (Disattivo / Attivo / Per orario) | 야간 모드 (꺼짐 / 켜짐 / 시간 지정) |
+| Night Warmth | 暖色强度 | Intensidad nocturna | Intensidade noturna | Intensité de nuit | Nachtwärme | 暖色の強さ | Intensità notturna | 야간 색온도 |
+| Night From / Until | 开始 / 结束 | Noche desde / Hasta | Noite desde / Até | Nuit dès / Jusqu'à | Nacht ab / Bis | 開始 / 終了 | Notte dalle / Fino alle | 시작 시간 / 종료 시간 |
+| on / off (a value) | 开启 / 关闭 | activado / desactivado | ativado / desativado | activé / désactivé | an / aus | オン / オフ | attivo / disattivo | 켜짐 / 꺼짐 |
+| not connected | 未连接 | sin conexión | não conectado | non connecté | nicht verbunden | 未接続 | non connesso | 연결 안 됨 |
+| connecting | 正在连接 | conectando | conectando | connexion… | verbindet … | 接続中 | connessione… | 연결 중 |
+| needs Wi-Fi (a value) | 需要 Wi-Fi | requiere Wi-Fi | requer Wi-Fi | Wi-Fi requis | braucht WLAN | Wi-Fi が必要 | richiede Wi-Fi | Wi-Fi 필요 |
+| Connect to Wi-Fi first. | 请先连接 Wi-Fi。 | Conéctate al Wi-Fi primero. | Conecte-se ao Wi-Fi primeiro. | Connectez-vous d'abord au Wi-Fi. | Verbinde dich zuerst mit dem WLAN. | 先に Wi-Fi に接続してください。 | Connettiti prima al Wi-Fi. | 먼저 Wi-Fi에 연결하세요. |
+| Continue (in-game menu) | 继续 | Continuar | Continuar | Reprendre | Weiter | 続ける | Continua | 계속하기 |
+| Save / Load (a state) | 存档 / 读档 | Guardar / Cargar | Salvar / Carregar | Sauvegarder / Charger | Speichern / Laden | セーブ / ロード | Salva / Carica | 저장 / 불러오기 |
+| save state(s) | 即时存档 | estado guardado | save state | sauvegarde d'état | Speicherstand | ステートセーブ | stato salvato | 상태 저장 |
+| saves (in-game save files) | 游戏存档 | partidas guardadas | saves | sauvegardes | Spielstände | セーブデータ | salvataggi | 세이브 데이터 |
+| Reset / Quit | 重置 / 退出 | Reiniciar / Salir | Reiniciar / Sair | Réinitialiser / Quitter | Neustart / Beenden | リセット / 終了 | Riavvia / Esci | 리셋 / 종료 |
+| Play / Resume | 开始 / 继续 | Jugar / Continuar | Jogar / Continuar | Jouer / Reprendre | Spielen / Fortsetzen | プレイ / 再開 | Gioca / Riprendi | 플레이 / 이어하기 |
+| Display (in-game) | 画面 | Pantalla | Tela | Affichage | Anzeige | 画面 | Schermo | 화면 |
+| Shader (in-game, a system's menu, MENU) | 着色器 | Shader | Shader | Shader | Shader | シェーダー | Shader | 셰이더 |
+| CRT / CRT Curved / Scanlines / LCD Grid (Shader's values) | CRT / CRT 曲面 / 扫描线 / LCD 网格 | CRT / CRT curva / Líneas de escaneo / Rejilla LCD | CRT / CRT curva / Linhas de varredura / Grade LCD | CRT / CRT incurvé / Lignes de balayage / Grille LCD | CRT / CRT gewölbt / Scanlines / LCD-Raster | CRT / CRT 曲面 / 走査線 / LCD グリッド | CRT / CRT curvo / Scanline / Griglia LCD | CRT / CRT 곡면 / 스캔라인 / LCD 격자 |
+| Controls | 按键说明 | Controles | Controles | Commandes | Steuerung | 操作方法 | Comandi | 조작법 |
+| Achievements (the row and its page) | 成就 | Logros | Conquistas | Succès | Erfolge | 実績 | Obiettivi | 업적 |
+| Favorites | 收藏 | Favoritos | Favoritos | Favoris | Favoriten | お気に入り | Preferiti | 즐겨찾기 |
+| Recently Played | 最近玩过 | Jugados recientemente | Jogados recentemente | Joués récemment | Zuletzt gespielt | 最近プレイしたゲーム | Giocati di recente | 최근 플레이 |
+| Box Art | 封面 | Carátulas | Capas | Jaquettes | Cover | パッケージ画像 | Copertine | 표지 |
+| Video Snaps | 视频预览 | Avances en video | Prévias em vídeo | Aperçus vidéo | Videovorschau | 動画プレビュー | Anteprime video | 미리보기 영상 |
+| Scraper | 资料抓取 | Scraper | Capas e vídeos | Scraper | Cover und Videos | 画像と動画 | Copertine e video | 표지와 영상 |
+| Downloads (MENU's row and its page: every download of game data) | 下载 | Descargas | Downloads | Téléchargements | Downloads | ダウンロード | Download | 다운로드 |
+| Wi-Fi File Transfer (the page; MENU and the empty home use the short form) | Wi-Fi 文件传输 | Transferir archivos por Wi-Fi; short: Transferir Wi-Fi | Transferir arquivos por Wi-Fi; short: Transferir Wi-Fi | Transfert de fichiers Wi-Fi; short: Transfert Wi-Fi | WLAN-Dateiübertragung; short: WLAN-Transfer | Wi-Fi ファイル転送 | Trasferimento file via Wi-Fi; short: Trasferisci Wi-Fi | Wi-Fi 파일 전송; short: Wi-Fi 전송 |
+| USB File Transfer (the same) | USB 文件传输 | Transferir archivos por USB; short: Transferir USB | Transferir arquivos por USB; short: Transferir USB | Transfert de fichiers USB; short: Transfert USB | USB-Dateiübertragung; short: USB-Transfer | USB ファイル転送 | Trasferimento file via USB; short: Trasferisci USB | USB 파일 전송; short: USB 전송 |
+| file / files | 文件 | archivo / archivos | arquivo / arquivos | fichier / fichiers | Datei / Dateien | ファイル | file / file | 파일 |
+| folder | 文件夹 | carpeta | pasta | dossier | Ordner | フォルダ | cartella | 폴더 |
+| phone / computer | 手机 / 电脑 | celular / computadora | celular / computador | téléphone / ordinateur | Handy / Computer | スマホ / パソコン | telefono / computer | 휴대폰 / 컴퓨터 |
+| download / upload | 下载 / 上传 | descargar / subir | baixar / enviar | télécharger / envoyer | herunterladen / hochladen | ダウンロード / アップロード | scaricare / caricare | 다운로드 / 업로드 |
+| Player 2 (who plays the game's second player: a friend in a browser, or the handheld's own buttons; Player %d for 3 and 4; the one name, never Multiplayer) | 玩家 2 | Jugador 2 | Jogador 2 | Joueur 2 | Spieler 2 | プレイヤー 2 | Giocatore 2 | 플레이어 2 |
+| Same Buttons (Player 2's choice: the handheld's buttons are both players') | 共用按键 | Mismos botones | Mesmos botões | Mêmes boutons | Gleiche Tasten | 同じボタン | Stessi tasti | 같은 버튼 |
+| Play Time | 游戏时间 | Tiempo de juego | Tempo de jogo | Temps de jeu | Spielzeit | プレイ時間 | Tempo di gioco | 플레이 시간 |
+| Search Games | 搜索游戏 | Buscar juegos | Buscar jogos | Rechercher un jeu | Spiele suchen | ゲームを検索 | Cerca giochi | 게임 검색 |
+| Random Game | 随机游戏 | Juego al azar | Jogo aleatório | Jeu au hasard | Zufallsspiel | ランダムゲーム | Gioco a caso | 랜덤 게임 |
+| Date & Time | 日期和时间 | Fecha y hora | Data e hora | Date et heure | Datum und Uhrzeit | 日付と時刻 | Data e ora | 날짜 및 시간 |
+| Clock (12-hour / 24-hour) | 时钟（12 小时制 / 24 小时制） | Reloj (12 horas / 24 horas) | Relógio (12 horas / 24 horas) | Horloge (12 heures / 24 heures) | Uhr (12 Stunden / 24 Stunden) | 時計（12 時間表示 / 24 時間表示） | Orologio (12 ore / 24 ore) | 시계 (12시간제 / 24시간제) |
+| Auto Off | 自动关机 | Apagado automático | Desligamento automático | Arrêt auto | Automatisch aus | 自動電源オフ | Spegnimento automatico | 자동 꺼짐 |
+| Charge Limit | 充电上限 | Límite de carga | Limite de carga | Limite de charge | Ladelimit | 充電上限 | Limite di carica | 충전 한도 |
+| LED Lights | LED 灯 | Luces LED | Luzes LED | Lumières LED | LED-Lichter | LEDライト | Luci LED | LED 조명 |
+| Home Screen | 主屏幕样式 | Pantalla de inicio | Tela inicial | Écran d'accueil | Startbildschirm | ホーム画面 | Schermata Home | 홈 화면 |
+| Spotlight / Gallery (layouts) | 聚焦 / 画廊 | Destacado / Galería | Destaque / Galeria | À la une / Galerie | Spotlight / Galerie | スポットライト / ギャラリー | In evidenza / Galleria | 스포트라이트 / 갤러리 |
+| System Order | 系统顺序 | Orden de sistemas | Ordem dos sistemas | Ordre des systèmes | Systemreihenfolge | システムの並び順 | Ordine dei sistemi | 기종 순서 |
+| A to Z / Release Date | A 到 Z / 发行日期 | A a Z / Fecha de lanzamiento | A a Z / Data de lançamento | A à Z / Date de sortie | A bis Z / Erscheinungsdatum | A〜Z / 発売日 | Dalla A alla Z / Data di uscita | A~Z / 출시일 |
+| Battery Icon | 电池图标 | Icono de batería | Ícone da bateria | Icône de batterie | Akkusymbol | バッテリーアイコン | Icona della batteria | 배터리 아이콘 |
+| Audio Output | 音频输出 | Salida de audio | Saída de áudio | Sortie audio | Tonausgabe | 音声出力 | Uscita audio | 오디오 출력 |
+| speaker / wired / Bluetooth / USB | 扬声器 / 有线 / 蓝牙 / USB | altavoz / con cable / Bluetooth / USB | alto-falante / com fio / Bluetooth / USB | haut-parleur / filaire / Bluetooth / USB | Lautsprecher / Kabel / Bluetooth / USB | スピーカー / 有線 / Bluetooth / USB | altoparlante / cuffie con filo / Bluetooth / USB | 스피커 / 유선 / Bluetooth / USB |
+| Audio Channels (stereo / mono) | 声道（立体声 / 单声道） | Canales de audio (estéreo / mono) | Canais de áudio (estéreo / mono) | Canaux audio (stéréo / mono) | Audiokanäle (Stereo / Mono) | 音声チャンネル（ステレオ / モノラル） | Canali audio (stereo / mono) | 오디오 채널 (스테레오 / 모노) |
+| UI Sounds (Wood / Glass / Bubble) | 界面音效（木 / 玻璃 / 泡泡） | Sonidos (Madera / Cristal / Burbuja) | Sons da interface (Madeira / Vidro / Bolha) | Sons de l'interface (Bois / Verre / Bulle) | Bedientöne (Holz / Glas / Blase) | 操作音（ウッド / グラス / バブル） | Suoni dell'interfaccia (Legno / Vetro / Bolla) | 효과음 (나무 / 유리 / 거품) |
+| Menu Music | 菜单音乐 | Música del menú | Música do menu | Musique du menu | Menümusik | メニュー音楽 | Musica del menu | 메뉴 음악 |
+| volume / brightness | 音量 / 亮度 | volumen / brillo | volume / brilho | volume / luminosité | Lautstärke / Helligkeit | 音量 / 明るさ | volume / luminosità | 볼륨 / 밝기 |
+| Show Tutorial / tutorial | 查看教程 / 教程 | Ver tutorial / tutorial | Ver tutorial / tutorial | Voir le tutoriel / tutoriel | Tutorial ansehen / Tutorial | チュートリアルを見る / チュートリアル | Mostra tutorial / tutorial | 튜토리얼 보기 / 튜토리얼 |
+| Developer Mode | 开发者模式 | Modo desarrollador | Modo desenvolvedor | Mode développeur | Entwicklermodus | 開発者モード | Modalità sviluppatore | 개발자 모드 |
+| System Update (the page; MENU's row and where a line names it use the short form) | 系统更新 | Actualización del sistema; short: Actualización | Atualização do sistema; short: Atualização | Mise à jour du système; short: Mise à jour | Systemupdate; short: Update | システムアップデート; short: アップデート | Aggiornamento di sistema; short: Aggiornamento | 시스템 업데이트; short: 업데이트 |
+| About ZyperOS | 关于 ZyperOS | Acerca de ZyperOS | Sobre o ZyperOS | À propos de ZyperOS | Über ZyperOS | ZyperOS について | Informazioni su ZyperOS | ZyperOS 정보 |
+| battery | 电池 | batería | bateria | batterie | Akku | バッテリー | batteria | 배터리 |
+| Battery too low | 电量过低 | Batería muy baja | Bateria muito fraca | Batterie trop faible | Akku zu schwach | バッテリー残量不足 | Batteria troppo scarica | 배터리 부족 |
+| Plug in a charger. | 请连接充电器。 | Conecta un cargador. | Conecte um carregador. | Branchez un chargeur. | Schließe ein Ladegerät an. | 充電器を接続してください。 | Collega un caricabatterie. | 충전기를 연결하세요. |
+| Charging / charged | 正在充电 / 已充满 | Cargando / cargada | Carregando / carregada | En charge / chargée | Lädt / geladen | 充電中 / 充電完了 | In carica / carica | 충전 중 / 충전 완료 |
+| Getting hot | 设备发热 | Se está calentando | Esquentando | Ça chauffe | Wird heiß | 本体が熱くなっています | Si sta scaldando | 기기가 뜨거워요 |
+| Hold POWER to start | 按住 POWER 开机 | Mantén POWER para encender | Segure POWER para ligar | Maintenez POWER pour démarrer | Halte POWER zum Starten | POWER 長押しで起動 | Tieni premuto POWER per accendere | POWER를 길게 눌러 켜기 |
+| Turn off / Restart | 关机 / 重启 | Apagar / Reiniciar | Desligar / Reiniciar | Éteindre / Redémarrer | Ausschalten / Neu starten | 電源オフ / 再起動 | Spegni / Riavvia | 전원 끄기 / 다시 시작 |
+| Back (B) | 返回 | Volver | Voltar | Retour | Zurück | 戻る | Indietro | 뒤로 |
+| Cancel / OK / Done | 取消 / 确定 / 完成 | Cancelar / Aceptar / Listo | Cancelar / OK / Pronto | Annuler / OK / Terminé | Abbrechen / OK / Fertig | キャンセル / OK / 完了 | Annulla / OK / Fatto | 취소 / 확인 / 완료 |
+| skip | 跳过 | omitir | pular | passer | überspringen | スキップ | salta | 건너뛰기 |
+| Rescan Folder | 重新扫描文件夹 | Volver a escanear carpeta | Reescanear pasta | Réanalyser le dossier | Ordner neu einlesen | フォルダを再スキャン | Ripeti scansione cartella | 폴더 다시 검색 |
+| Sort By | 排序方式 | Ordenar por | Ordenar por | Trier par | Sortieren nach | 並べ替え | Ordina per | 정렬 |
+| Sign in / sign out | 登录 / 退出登录 | Iniciar sesión / cerrar sesión | Entrar / sair | Se connecter / se déconnecter | Anmelden / abmelden | サインイン / サインアウト | Accedi / esci | 로그인 / 로그아웃 |
+| Woof! (Zyper) | 汪！ | ¡Guau! | Au au! | Ouaf ! | Wuff! | ワン！ | Bau! | 멍! |
 
 ## How a string is added
 
 1. Put a block in the file of its screen, `res/strings/<area>.txt`, with
-   all eight languages: the ID is the area, then what it is
+   all nine languages: the ID is the area, then what it is
    (`menu.language`, `tour.lang.hello`).
 2. Run `python3 tools/i18n.py` (`make strings`): it writes
    `src/i18n_ids.h`, `src/i18n_tables.c` and `res/web/i18n/`. Commit the
@@ -205,7 +210,8 @@ written to match. Change a term here first, then everywhere it is used.
    every build writes them again when a string is newer.
 3. Use it: `T(S_MENU_LANGUAGE)` in C, `t("name")` on the page for
    `web.name`. `make check-strings` holds every block complete and used.
-4. A Chinese or Japanese string with a character its font cut lacks fails
-   the check; `make cjk-font CJK_SRC=DIR` cuts them again.
+4. A Chinese, Japanese or Korean string with a character its font cut
+   lacks fails the check; `make cjk-font CJK_SRC=DIR` cuts them again
+   (`python3 tools/cjkfont.py DIR ko` for Korean's alone).
 5. A translator who would rather work in a table: `python3 tools/i18n.py
    --export CODE OUT.tsv`, fill the last column, `--import CODE OUT.tsv`.

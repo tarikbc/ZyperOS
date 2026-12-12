@@ -325,11 +325,19 @@ SemiBold), `zh-menu.otf`, `zh-title.otf`, `ja-menu.otf` and `ja-title.otf`
 beside `menu.ttf`: tools/cjkfont.py's cuts to the first level of GB 2312 or
 of JIS X 0208's kanji, the kana, and every character ZyperOS writes, 700 to
 830 KB a weight (`res/fonts/OFL-NotoSansSC.txt`, `OFL-NotoSansJP.txt`). Two
-faces, since the two write some of the same characters differently. A set
+faces, since the two write some of the same characters differently. In
+**한국어** the same with **Noto Sans KR**, `ko-menu.otf` and `ko-title.otf`,
+cut to KS X 1001's Hangul and every character ZyperOS writes, 450 KB a
+weight (`OFL-NotoSansKR.txt`; 2026-12-12), Hangul being in neither of the
+others. Korean is written with spaces between its words, and a line of it
+breaks at them, never inside a word (src/linebreak.c; `make
+check-linebreak`), where Chinese and Japanese break between any two
+characters. A set
 opens the first time its language or text is drawn and stays open; nothing
 else changes. A line with characters its face lacks is drawn in the first of
 its role's faces that has them all (the set that is on, then Japanese's for
-kana, Chinese's otherwise), placed by the capitals of the face it was asked
+kana, Korean's for Hangul, Chinese's otherwise), placed by the capitals of
+the face it was asked
 in (src/ui.c, `face_for`), so 简体中文 and 日本語 read in an English menu and
 a game named in either is not boxes. A face of no role, opened at a size of
 its own (home.c's page faces: the bar's song, the cassette's label, the
@@ -4711,12 +4719,12 @@ systems with Release Date, a letter with A to Z.
 ### 11.30 Languages
 
 ZyperOS speaks **English**, **简体中文**, **Español**, **Português
-(Brasil)**, **Français**, **Deutsch**, **日本語** and **Italiano** *(
-2026-11-07: the five most spoken languages, Portuguese among them, my picks
-in the languages lab; then German,
-Italian and Japanese)*: in that order wherever they are listed, the five
-by how many speak them and the three I added after them, each named in its
-own words. Hindi and Arabic would need a text shaper and right to left.
+(Brasil)**, **Français**, **Deutsch**, **日本語**, **Italiano** and
+**한국어** *(2026-11-07: the five most spoken languages, Portuguese among
+them, my picks in the languages lab; then German, Italian and Japanese;
+Korean on 2026-12-12)*: in that order wherever they are listed, the five by
+how many speak them and the four I added after them, each named in its own
+words. Hindi and Arabic would need a text shaper and right to left.
 Every word a player reads comes from one table,
 `res/strings/`, a block a string and a line a language, in the terms of
 `res/strings/GLOSSARY.md`: the launcher's screens, the in-game menu, the
@@ -4727,7 +4735,7 @@ in French what it cost in English.
 
 - **MENU > Language**, after Date & Time and Clock, the regional settings
   together. Its value is the language's own name, so a player who chose one
-  they cannot read finds their own word there. A opens a panel of the eight,
+  they cannot read finds their own word there. A opens a panel of the nine,
   each in its own words and its own face, a tick (a stroke heavier than the
   finish's) on the one that is on and the cursor starting there; A chooses
   and the menu under it is in the new language at once; B leaves it.
@@ -4751,7 +4759,7 @@ in French what it cost in English.
   kept in the device database as its code (`pt-BR`), written to theme.txt
   for the boot screen (11.21) and to the card's `.userdata`.
 
-`make check-strings` holds every string complete in all eight with English's
+`make check-strings` holds every string complete in all nine with English's
 printf conversions, and every character in its face; `make
 check-i18n-shots` shoots the main screens in each language and fails on a
 string cut, broken past its lines, slid in a marquee or drawn off the

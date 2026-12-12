@@ -13,6 +13,7 @@ fr = Batterie presque vide
 de = Akku fast leer
 ja = バッテリー残量わずか
 it = Batteria quasi scarica
+ko = 배터리가 거의 없어요
 
 [battsave.body]
 note = Under battsave.head: save in the game now (with the game's own save), as the handheld turns off at the empty battery. One line, tight: about 640 units at label size beside the mark.
@@ -24,3 +25,4 @@ fr = Sauvegardez votre partie.
 de = Speichere jetzt dein Spiel.
 ja = 今すぐセーブしてください。
 it = Salva subito la partita.
+ko = 지금 게임을 저장하세요.

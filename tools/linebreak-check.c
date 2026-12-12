@@ -537,6 +537,35 @@ static void chinese(void)
 	}
 }
 
+/* Korean: at its spaces, as English, never between two syllables of a word */
+static void korean(void)
+{
+	static const char *const texts[] = {
+		"충전기를 연결한 뒤 POWER를 길게 눌러 켜세요.",
+		"이 카드에 ZyperOS를 설치하는 중이에요. 카드를 빼지 마세요.",
+		"먼저 Wi-Fi에 연결하세요. 그런 다음 휴대폰에서 주소를 여세요.",
+	};
+	char lines[LB_MAX_LINES][LB_LINE], msg[512];
+	size_t t;
+
+	printf("Korean: at its spaces, never inside a word\n");
+	for (t = 0; t < sizeof texts / sizeof texts[0] * 2; t++) {
+		for (int maxw = 120; maxw <= 400; maxw += 28) {
+			char joined[1024] = "";
+			int n = (t % 2 ? lb_fill : lb_balance)(texts[t / 2], maxw, LB_MAX_LINES, width, NULL, lines);
+
+			for (int i = 0; i < n; i++) {
+				if (i) strcat(joined, " ");
+				strcat(joined, lines[i]);
+			}
+			if (strstr(joined, "...")) continue;      /* a word cut to fit: not the whole */
+			/* Each break took a space: the lines joined by one are the text */
+			snprintf(msg, sizeof msg, "\"%s\" in %d lines of %d: joined \"%s\"", texts[t / 2], n, maxw, joined);
+			ck(!strcmp(joined, texts[t / 2]), msg);
+		}
+	}
+}
+
 /* ---- filled: a sentence set left across a list's width ----------------------
  *
  * The in-game menu's Achievements tab says why a game has no list in a panel
@@ -678,6 +707,7 @@ static void paths(void)
 int main(void)
 {
 	chinese();
+	korean();
 	one_line();
 	balanced();
 	capped();

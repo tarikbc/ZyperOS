@@ -63,14 +63,15 @@ static const float font_mul[UI_F_COUNT] = {
 };
 
 /* The faces of the roles, a set a script: Lexend's (menu.ttf and title.ttf)
- * for every language but Chinese and Japanese, and tools/cjkfont.py's cuts
- * of Noto Sans SC and JP beside menu.ttf (DS_FONT_CJK..., DS_FONT_JA...),
+ * for every language but Chinese, Japanese and Korean, and tools/cjkfont.py's
+ * cuts of Noto Sans SC, JP and KR beside menu.ttf (DS_FONT_CJK...,
+ * DS_FONT_JA..., DS_FONT_KO...),
  * each opened the first time its language or its text is drawn and kept from
  * then on: a language picker steps through them once a second, and a reopen
  * would cost those frames. `fonts` is the set the language that is on draws
  * in (ui_fonts_for); the button letters and the cards the launcher draws are
  * marks and stay Lexend's. */
-enum { SET_LATIN, SET_SC, SET_JP, SETS };
+enum { SET_LATIN, SET_SC, SET_JP, SET_KR, SETS };
 static TTF_Font *font_sets[SETS][UI_F_COUNT];
 static TTF_Font *const *const fonts_latin = font_sets[SET_LATIN];
 static TTF_Font **fonts = font_sets[SET_LATIN];
@@ -367,7 +368,7 @@ static bool title_cut(const char *path)
 	const char *slash = strrchr(path, '/'), *name = slash ? slash + 1 : path;
 
 	return !strcmp(name, DS_FONT_SEMIBOLD) || !strcmp(name, DS_FONT_CJK_TITLE) ||
-	       !strcmp(name, DS_FONT_JA_TITLE);
+	       !strcmp(name, DS_FONT_JA_TITLE) || !strcmp(name, DS_FONT_KO_TITLE);
 }
 
 TTF_Font *ui_face_open(const char *path, int pt)
@@ -477,11 +478,12 @@ static const char *const SET_FILES[SETS][2] = {
 	[SET_LATIN] = { DS_FONT_REGULAR, DS_FONT_SEMIBOLD },
 	[SET_SC]    = { DS_FONT_CJK, DS_FONT_CJK_TITLE },
 	[SET_JP]    = { DS_FONT_JA, DS_FONT_JA_TITLE },
+	[SET_KR]    = { DS_FONT_KO, DS_FONT_KO_TITLE },
 };
 
 static int set_of(lang l)
 {
-	return l == LANG_ZH_HANS ? SET_SC : l == LANG_JA ? SET_JP : SET_LATIN;
+	return l == LANG_ZH_HANS ? SET_SC : l == LANG_JA ? SET_JP : l == LANG_KO ? SET_KR : SET_LATIN;
 }
 
 static void set_path(int set, bool title, char *out, size_t n)
@@ -522,7 +524,8 @@ bool ui_fonts_cjk(void) { return fonts != font_sets[SET_LATIN]; }
 
 int ui_font_set(void)
 {
-	return fonts == font_sets[SET_SC] ? 1 : fonts == font_sets[SET_JP] ? 2 : 0;
+	return fonts == font_sets[SET_SC] ? 1 : fonts == font_sets[SET_JP] ? 2 :
+	       fonts == font_sets[SET_KR] ? 3 : 0;
 }
 
 const char *ui_cjk_font_path(bool title, char *out, size_t n)
@@ -761,8 +764,9 @@ static bool has_marks(const char *s)
 	return mark_next(s, s, &len, &kind) != NULL;
 }
 
-/* Whether s has a character Lexend lacks and the Chinese face has: the
- * ideographs, kana, CJK punctuation and the full-width forms */
+/* Whether s has a character Lexend lacks and a Chinese, Japanese or Korean
+ * face has: the ideographs, kana, CJK punctuation, the full-width forms and
+ * Hangul (its syllables and its letters, the compatibility jamo) */
 static bool has_cjk(const char *s)
 {
 	const unsigned char *u = (const unsigned char *)s;
@@ -772,7 +776,8 @@ static bool has_cjk(const char *s)
 
 		if (*u < 0xE2 || *u > 0xEF || (u[1] & 0xC0) != 0x80 || (u[2] & 0xC0) != 0x80) continue;
 		c = (*u & 0x0Fu) << 12 | (u[1] & 0x3Fu) << 6 | (u[2] & 0x3F);
-		if ((c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFFEF))
+		if ((c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFFEF) ||
+		    (c >= 0xAC00 && c <= 0xD7A3))
 			return true;
 	}
 	return false;
@@ -804,6 +809,37 @@ static bool has_kana(const char *s)
 	for (; u[0] && u[1] && u[2]; u++)
 		if (u[0] == 0xE3 && (u[1] == 0x81 || u[1] == 0x82 || u[1] == 0x83)) return true;
 	return false;
+}
+
+/* Whether s has Hangul: Korean, whatever else is in it. Its syllables
+ * (U+AC00 to U+D7A3) and its letters (U+3131 to U+318E) */
+static bool has_hangul(const char *s)
+{
+	const unsigned char *u = (const unsigned char *)s;
+
+	for (; u[0] && u[1] && u[2]; u++) {
+		unsigned c;
+
+		if (u[0] < 0xE3 || u[0] > 0xED || (u[1] & 0xC0) != 0x80 || (u[2] & 0xC0) != 0x80) continue;
+		c = (u[0] & 0x0Fu) << 12 | (u[1] & 0x3Fu) << 6 | (u[2] & 0x3F);
+		if ((c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x3131 && c <= 0x318E)) return true;
+	}
+	return false;
+}
+
+/* The order the Chinese, Japanese and Korean sets are tried in for s: `on`,
+ * the language's set, first (SET_LATIN, skipped, when it has none), then
+ * Japanese's
+ * where s has kana or is Japanese's own name (kanji alone), Korean's where
+ * it has Hangul, Chinese's where neither, then the other two */
+static void cjk_order(const char *s, int on, int order[SETS])
+{
+	int first = has_kana(s) || !strcmp(s, lang_name(LANG_JA)) ? SET_JP : has_hangul(s) ? SET_KR : SET_SC, n = 0;
+
+	order[n++] = on;
+	order[n++] = first;
+	for (int k = SET_SC; k < SETS; k++)
+		if (k != first) order[n++] = k;
 }
 
 /* The Chinese and Japanese faces face_for found for faces of no role, by
@@ -855,7 +891,7 @@ static void kin_free(void)
  * ui_text has cached was drawn this way already. */
 static TTF_Font *face_for(TTF_Font *f, const char *s)
 {
-	int role = -1, order[3], pt = 0;
+	int role = -1, order[SETS], pt = 0;
 	bool title = false;
 
 	if (!has_cjk(s) || covers(f, s)) return f;
@@ -863,12 +899,8 @@ static TTF_Font *face_for(TTF_Font *f, const char *s)
 		for (int i = 0; i < UI_F_COUNT; i++)
 			if (f == font_sets[k][i]) { role = i; break; }
 	if (role < 0 && !face_rec_of(f, &pt, &title)) return f;
-	order[0] = set_on;
-	/* Japanese where it has kana, or where it is Japanese's own name, which
-	 * is kanji alone */
-	order[1] = has_kana(s) || !strcmp(s, lang_name(LANG_JA)) ? SET_JP : SET_SC;
-	order[2] = order[1] == SET_JP ? SET_SC : SET_JP;
-	for (int k = 0; k < 3; k++) {
+	cjk_order(s, set_on, order);
+	for (int k = 0; k < SETS; k++) {
 		TTF_Font *g;
 
 		if (order[k] == SET_LATIN) continue;
@@ -989,7 +1021,8 @@ static unsigned utf8_at(const char *s, int *len)
 
 static bool cjk_cp(unsigned c)
 {
-	return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFFEF);
+	return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFFEF) ||
+	       (c >= 0xAC00 && c <= 0xD7A3);
 }
 
 /* The Chinese or Japanese face a hand's line takes its ideographs and kana
@@ -999,13 +1032,11 @@ static bool cjk_cp(unsigned c)
  * when none has them all, and then each character's own */
 static TTF_Font *hand_cjk_line(int h, const char *s)
 {
-	int order[3], k;
+	int order[SETS], k;
 
 	if (!has_cjk(s)) return NULL;
-	order[0] = set_on;
-	order[1] = has_kana(s) ? SET_JP : SET_SC;
-	order[2] = order[1] == SET_JP ? SET_SC : SET_JP;
-	for (k = 0; k < 3; k++) {
+	cjk_order(s, set_on, order);
+	for (k = 0; k < SETS; k++) {
 		TTF_Font *g;
 
 		if (order[k] == SET_LATIN) continue;
@@ -1020,15 +1051,13 @@ static TTF_Font *hand_cjk_line(int h, const char *s)
 static TTF_Font *hand_face_for(int h, const char *s, unsigned c, TTF_Font *line)
 {
 	TTF_Font *f = hands[h].f;
-	int order[3], k;
+	int order[SETS], k;
 
 	if (TTF_GlyphIsProvided32(f, c)) return f;
 	if (cjk_cp(c) && line) return line;
 	if (!cjk_cp(c) && hands[h].lex && TTF_GlyphIsProvided32(hands[h].lex, c)) return hands[h].lex;
-	order[0] = set_on;
-	order[1] = has_kana(s) ? SET_JP : SET_SC;
-	order[2] = order[1] == SET_JP ? SET_SC : SET_JP;
-	for (k = 0; k < 3; k++) {
+	cjk_order(s, set_on, order);
+	for (k = 0; k < SETS; k++) {
 		TTF_Font *g;
 
 		if (order[k] == SET_LATIN) continue;
@@ -1166,7 +1195,7 @@ static void hand_count_run(void *ctx, TTF_Font *f, const char *run)
 	(void)run;
 	if (c->n < c->max)
 		c->faces[c->n] = !f ? 4 : f == hands[c->h].f ? 0 : f == hands[c->h].lex ? 1 :
-		                 f == hands[c->h].cjk[SET_SC] ? 2 : 3;
+		                 f == hands[c->h].cjk[SET_SC] ? 2 : f == hands[c->h].cjk[SET_JP] ? 3 : 5;
 	c->n++;
 }
 
@@ -4012,13 +4041,11 @@ static void card_faces_close(card_faces *k)
 static TTF_Font *card_face_for(card_faces *k, int lang_set, TTF_Font *f,
                                const char *s)
 {
-	int order[3];
+	int order[SETS];
 
 	if (!has_cjk(s) || covers(f, s)) return f;
-	order[0] = lang_set;
-	order[1] = has_kana(s) || !strcmp(s, lang_name(LANG_JA)) ? SET_JP : SET_SC;
-	order[2] = order[1] == SET_JP ? SET_SC : SET_JP;
-	for (int n = 0; n < 3; n++) {
+	cjk_order(s, lang_set, order);
+	for (int n = 0; n < SETS; n++) {
 		TTF_Font *g;
 
 		if (order[n] == SET_LATIN) continue;
@@ -4252,13 +4279,11 @@ static TTF_Font *name_face(card_faces *k, int set, int size)
 static TTF_Font *name_face_for(card_faces *k, int lang_set, int size, const char *s)
 {
 	TTF_Font *f = name_face(k, SET_LATIN, size);
-	int order[3];
+	int order[SETS];
 
 	if (!f || !has_cjk(s) || covers(f, s)) return f;
-	order[0] = lang_set;
-	order[1] = has_kana(s) || !strcmp(s, lang_name(LANG_JA)) ? SET_JP : SET_SC;
-	order[2] = order[1] == SET_JP ? SET_SC : SET_JP;
-	for (int n = 0; n < 3; n++) {
+	cjk_order(s, lang_set, order);
+	for (int n = 0; n < SETS; n++) {
 		TTF_Font *g;
 
 		if (order[n] == SET_LATIN) continue;

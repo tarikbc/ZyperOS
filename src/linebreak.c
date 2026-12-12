@@ -58,7 +58,10 @@ static void lb_whole(char *s)
  * (，。、！？：；）」』》…), Japanese's small kana (っゃゅょ) and its long
  * mark (ー), which stay at the end of the line before, nor after those that
  * open (（「『《“), which go to the next with what they open: the rule a
- * Chinese or Japanese reader expects, kinsoku's simplest form. */
+ * Chinese or Japanese reader expects, kinsoku's simplest form. Korean is
+ * written with spaces between its words, and its Hangul (U+AC00 to U+D7A3)
+ * is not here: a Korean line breaks at its spaces, as English does, never
+ * inside a word, the way Korean is set (CSS's word-break: keep-all). */
 static int lb_cjk(unsigned c)
 {
 	return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) ||

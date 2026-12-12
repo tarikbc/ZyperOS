@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ZyperOS Installer's own words, in the desktop installer's terms ("write", never "flash") and the
+     firmware's (res/strings/GLOSSARY.md). Every language the firmware has: values-de, -es, -fr, -it,
+     -ja, -ko, -pt-rBR and -zh-rCN. -->
+<resources>
+    <!-- Home -->
+    <string name="zy_product">설치 프로그램</string>
+    <string name="zy_intro">휴대폰으로 microSD 카드에 ZyperOS를 설치하세요. USB 카드 리더가 필요해요. 휴대폰 자체의 카드 슬롯에는 쓸 수 없어요.</string>
+    <string name="zy_credit">Android용 ZyperOS Installer, 제작: Jason3x. EtchDroid 기반.</string>
+
+    <!-- The steps -->
+    <string name="zy_step_handheld">기기</string>
+    <string name="zy_step_action">할 일</string>
+    <string name="zy_mode_erase">지우고 설치</string>
+    <string name="zy_mode_erase_desc">새 카드에 최신 ZyperOS를 설치해요. 카드의 모든 데이터가 지워져요.</string>
+    <string name="zy_mode_update">카드 업데이트</string>
+    <string name="zy_mode_update_desc">이 기기의 ZyperOS 카드를 최신 ZyperOS로 업데이트해요. 게임, 세이브 데이터, 설정은 그대로 남아요.</string>
+    <string name="zy_mode_image">이미지 파일</string>
+    <string name="zy_mode_image_desc">이 휴대폰에 있는 ZyperOS 이미지(.img 또는 .img.xz)를 써요. 카드의 모든 데이터가 지워져요.</string>
+
+    <!-- The R36S's board -->
+    <string name="zy_step_board">보드</string>
+    <string name="zy_board_hint">%1$s에 어떤 보드가 들어 있나요? 보드 이름은 뒷면 커버 아래 보드에 인쇄되어 있어요. 카드가 어떤 화면을 구동할지 정하는 데 쓰여요.</string>
+    <string name="zy_board_group_common">가장 흔한 보드</string>
+    <string name="zy_board_group_other">다른 보드</string>
+    <string name="zy_board_group_clone">클론 보드</string>
+    <string name="zy_board_group_panel">패널별</string>
+    <string name="zy_board_clone_hint">Rockchip 칩 옆 왼쪽 위에 RAM 칩이 하나만 있는 보드는 R36S-V12라고 인쇄되어 있어도 클론이에요(정품 V12에는 두 개가 있어요). 이름은 dArkOS의 이름을 따랐어요. 아직 ZyperOS를 실행한 보드는 없어요.</string>
+    <string name="zy_board_not_sure">잘 모르겠음</string>
+    <string name="zy_board_not_sure_desc">아무것도 쓰지 않아요. 카드는 기본값인 패널 %1$s 설정을 써요.</string>
+    <string name="zy_board_panel">패널 %1$s</string>
+    <string name="zy_board_clone_tested">dArkOS에서 작동해요. ZyperOS로는 아직 시험하지 않았어요.</string>
+    <string name="zy_board_clone_untested">ZyperOS와 dArkOS 모두 아직 시험하지 않았어요.</string>
+
+    <!-- The write -->
+    <string name="zy_closed_note">%1$s에는 ZyperOS에 포함할 수 없는 GPU 및 Wi-Fi 파일이 필요해요. 설치 프로그램이 공개된 곳에서 파일을 받아 하나하나 확인한 다음, ZyperOS와 함께 카드에 넣어요.</string>
+    <string name="zy_btn_erase_write">다운로드, 지우기, 쓰기</string>
+    <string name="zy_btn_update">다운로드하고 업데이트</string>
+    <string name="zy_btn_pick_image">이미지 파일 선택</string>
+    <string name="zy_btn_write_again">다시 쓰기</string>
+    <string name="zy_stage_download">ZyperOS 다운로드 중</string>
+    <string name="zy_stage_check">다운로드 확인 중</string>
+    <string name="zy_stage_read">이미지 읽는 중</string>
+    <string name="zy_stage_closed">GPU 및 Wi-Fi 파일 받는 중</string>
+    <string name="zy_stage_unpack">카드의 부트 파티션 준비 중</string>
+    <string name="zy_prepared">준비 완료: %1$s, %2$d MB.</string>
+
+    <!-- What stops a write before it starts: each one writes nothing -->
+    <string name="zy_err_image">이 이미지를 읽을 수 없어요(%1$s). 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_wrong_image">이 이미지는 %1$s용 ZyperOS가 아니에요. 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_closed_list">이미지의 GPU 및 Wi-Fi 파일 목록을 사용할 수 없어요: %1$s. 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_closed_get">GPU 또는 Wi-Fi 파일을 다운로드하지 못했어요: %1$s. 연결을 확인하고 다시 시도하세요. 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_closed_wrong">GPU 또는 Wi-Fi 파일이 이미지에 필요한 파일이 아니에요: %1$s. 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_no_room">GPU 및 Wi-Fi 파일이 이미지의 부트 파티션에 들어가지 않아요(%1$s). 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_no_overlay">이 이미지에는 그 보드용 파일이 없어요(%1$s). 다른 보드를 고르거나 더 새로운 ZyperOS를 사용하세요. 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_older">이 이미지는 이 기기보다 오래됐어요. %1$s이(가) 없어요. 더 새로운 ZyperOS를 고르세요. 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_read_back">이미지의 부트 파티션을 다시 읽었더니 쓴 내용과 달랐어요(%1$s). 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_checksum">다운로드를 확인할 수 없어요: %1$s. 다시 시도하세요. 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_no_image">최신 ZyperOS 릴리스에 %1$s용 이미지가 없어요.</string>
+    <string name="zy_err_not_an_image">%1$s은(는) 카드 이미지가 아니에요. .img 또는 .img.xz 파일을 고르세요.</string>
+    <string name="zy_err_other">문제가 생겼어요: %1$s. 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_update_refused">아무것도 쓰지 않았어요. %1$s</string>
+    <string name="zy_err_flash_drive">기기의 USB 드라이브로 연결되어 있어서 카드의 ZYPEROS 부분만 보여요. 설치하거나 업데이트하려면 카드를 카드 리더에 넣으세요. 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_busy">카드에 쓰는 중이에요. 끝날 때까지 기다린 다음 다시 시도하세요.</string>
+
+    <!-- The check and the write -->
+    <string name="zy_update_title">카드 업데이트</string>
+    <string name="zy_update_warning">카드에서 ZyperOS 부분만 써요. 시작 영역, 부트 파티션, 시스템이에요. 게임, 세이브 데이터, 설정은 그대로 남아요. 먼저 카드를 확인하고, 이 기기의 ZyperOS 카드가 아니면 아무것도 쓰지 않아요.</string>
+    <string name="zy_progress_written">%2$s 중 %1$s 기록됨, %3$s/s</string>
+    <string name="zy_progress_checked">%2$s 중 %1$s 확인됨, %3$s/s</string>
+    <string name="zy_safe_remove_title">카드가 준비됐어요</string>
+    <string name="zy_safe_remove_held">기록하고 다시 읽어서 확인했어요. 앱이 카드 리더를 붙잡고 있어서 휴대폰은 카드를 건드리지 않아요. 카드 리더를 뽑고 카드를 기기에 넣으세요.</string>
+    <string name="zy_safe_remove_ok">확인</string>
+    <string name="zy_back_to_installer">설치 프로그램으로 돌아가기</string>
+
+    <!-- About: the app's legal notices -->
+    <string name="zy_about_app">Android용 ZyperOS Installer, 제작: Jason3x.</string>
+    <string name="zy_about_copyright">ZyperOS: copyright © 2026 Tarik Caramanico. 이 앱은 EtchDroid를 기반으로 만들었어요: copyright © Davide Depau 및 EtchDroid 기여자.</string>
+    <string name="zy_about_license">이 앱은 자유 소프트웨어예요. GNU General Public License 버전 3에 따라 공유하고 수정할 수 있어요. NOTICE에 있는 ZyperOS의 추가 조항이 이 앱에 적용되지만, EtchDroid의 코드에는 GNU GPL 버전 3만 적용돼요. 법이 허용하는 범위에서 어떠한 보증도 하지 않아요.</string>
+    <string name="zy_about_marks">ZyperOS, ZyperOS Installer, Zyper 및 ZyperOS 로고는 상표예요(NOTICE, TRADEMARK.md).</string>
+    <string name="zy_about_libraries">또한 libaums, XZ for Java, Android Jetpack 및 Compose, Material Components, Lottie, Kotlin을 각각의 라이선스에 따라 사용하고, Lexend 글꼴을 SIL Open Font License에 따라 사용해요.</string>
+    <string name="zy_about_privacy">이 앱은 ZyperOS와 기기의 GPU 및 Wi-Fi 파일을 다운로드하며, 사용자나 휴대폰에 관한 정보는 아무것도 보내지 않아요.</string>
+    <string name="zy_about_license_button">라이선스</string>
+    <string name="zy_about_notices_button">타사 고지</string>
+    <string name="zy_about_source_button">소스 코드</string>
+</resources>

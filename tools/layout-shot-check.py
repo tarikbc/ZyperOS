@@ -121,7 +121,7 @@ for theme in ('light', 'dark'):
     need(abs(min(fr) - min(pr)) <= 3 and abs(max(fr) - max(pr)) <= 3,
          f'{theme}: the play time rows {min(pr)}..{max(pr)}, the system {min(fr)}..{max(fr)}')
 
-LANGS = ('en', 'zh-Hans', 'es', 'pt-BR', 'fr', 'de', 'ja', 'it')
+LANGS = ('en', 'zh-Hans', 'es', 'pt-BR', 'fr', 'de', 'ja', 'it', 'ko')
 CLOCK = (0, 16, 200, 56)     # top left: the clock only
 RIGHT = (200, 16, 1024, 56)  # top right: marks and battery text
 for lang in LANGS:

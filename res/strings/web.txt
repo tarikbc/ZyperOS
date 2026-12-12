@@ -18,6 +18,7 @@ fr = Transfert de fichiers Wi-Fi
 de = WLAN-Dateiübertragung
 ja = Wi-Fi ファイル転送
 it = Trasferimento file via Wi-Fi
+ko = Wi-Fi 파일 전송
 
 [web.name.usb]
 note = The same, when File Transfer runs over the USB cable: MENU's row of the same name
@@ -29,6 +30,7 @@ fr = Transfert de fichiers USB
 de = USB-Dateiübertragung
 ja = USB ファイル転送
 it = Trasferimento file via USB
+ko = USB 파일 전송
 
 [web.gate.sub]
 note = Under the name on the PIN screen. The handheld shows a four-digit PIN. review: "handheld" as console
@@ -40,6 +42,7 @@ fr = Saisissez le PIN affiché sur l'écran de la console.
 de = Gib die PIN vom Bildschirm der Konsole ein.
 ja = 本体の画面に表示された PIN を入力してください。
 it = Inserisci il PIN mostrato sullo schermo della console.
+ko = 기기 화면에 표시된 PIN을 입력하세요.
 
 [web.gate.digit_first]
 note = Read aloud by a screen reader for the first of the four PIN boxes; %d is 1
@@ -51,6 +54,7 @@ fr = PIN, chiffre %d
 de = PIN, Ziffer %d
 ja = PIN、%d 桁目
 it = PIN, cifra %d
+ko = PIN, %d번째 자리
 
 [web.gate.digit]
 note = Read aloud for the second to the fourth PIN box; %d is 2 to 4
@@ -62,6 +66,7 @@ fr = chiffre %d
 de = Ziffer %d
 ja = %d 桁目
 it = cifra %d
+ko = %d번째 자리
 
 [web.gate.wrong]
 en = Wrong PIN.
@@ -72,6 +77,7 @@ fr = PIN incorrect.
 de = Falsche PIN.
 ja = PIN が違います。
 it = PIN errato.
+ko = 잘못된 PIN이에요.
 
 [web.gate.wrong_left]
 note = After a wrong PIN, how many tries are left before a 30-second wait
@@ -89,6 +95,7 @@ de.other = Falsche PIN. Noch %d Versuche.
 ja = PIN が違います。あと %d 回試せます。
 it.one = PIN errato. Ti resta %d tentativo.
 it.other = PIN errato. Ti restano %d tentativi.
+ko = 잘못된 PIN이에요. %d번 더 시도할 수 있어요.
 
 [web.gate.locked]
 en = Too many wrong PINs. Wait 30 seconds, then try again.
@@ -99,6 +106,7 @@ fr = Trop de PIN incorrects. Attendez 30 secondes, puis réessayez.
 de = Zu viele falsche PINs. Warte 30 Sekunden und versuche es dann erneut.
 ja = PIN の誤りが多すぎます。30 秒待ってから、もう一度お試しください。
 it = Troppi PIN errati. Attendi 30 secondi, poi riprova.
+ko = 잘못된 PIN을 너무 많이 입력했어요. 30초 기다린 다음 다시 시도하세요.
 
 [web.gate.unreachable]
 en = Could not reach the handheld. Check the connection and try again.
@@ -109,6 +117,7 @@ fr = Impossible de joindre la console. Vérifiez la connexion et réessayez.
 de = Die Konsole ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut.
 ja = 本体に接続できませんでした。接続を確認して、もう一度お試しください。
 it = Impossibile raggiungere la console. Controlla la connessione e riprova.
+ko = 기기에 연결하지 못했어요. 연결을 확인하고 다시 시도하세요.
 
 [web.gate.session_ended]
 note = The PIN screen comes back when the handheld forgot this browser
@@ -120,6 +129,7 @@ fr = Session terminée. Saisissez de nouveau le PIN.
 de = Sitzung beendet. Gib die PIN erneut ein.
 ja = セッションが終了しました。もう一度 PIN を入力してください。
 it = Sessione terminata. Inserisci di nuovo il PIN.
+ko = 세션이 끝났어요. PIN을 다시 입력하세요.
 
 [web.gate.session_ended_sending]
 note = The PIN screen comes back while a file waits to go on: after the PIN, it goes on from what the handheld kept
@@ -131,6 +141,7 @@ fr = Session terminée. Saisissez de nouveau le PIN, et l'envoi reprend là où 
 de = Sitzung beendet. Gib die PIN erneut ein, dann geht das Senden dort weiter, wo es stoppte.
 ja = セッションが終了しました。もう一度 PIN を入力すると、止まったところから送信を続けます。
 it = Sessione terminata. Inserisci di nuovo il PIN e l'invio riprende da dove si era fermato.
+ko = 세션이 끝났어요. PIN을 다시 입력하면 멈춘 곳부터 이어서 보내요.
 
 # ---- the sidebar --------------------------------------------------------------
 
@@ -144,6 +155,7 @@ fr = Dossiers de la carte
 de = Ordner auf der Karte
 ja = カードのフォルダ
 it = Cartelle sulla scheda
+ko = 카드의 폴더
 
 [web.room.free]
 note = Under the folders: the card's room. The first %s, in bold, is what is free ("12.3 GB"), the second the card's whole size
@@ -155,6 +167,7 @@ fr = %s libres sur %s
 de = %s von %s frei
 ja = %s 空き（全 %s）
 it = %s liberi su %s
+ko = %s 남음 · 전체 %s
 
 [web.room.card]
 note = Under the folders on a handheld with a second card: each card's room, one line a card. The first %s is the card's name (web.room.system_card, or the second card's place), the second, in bold, what is free ("26.2 GB"), the third the card's whole size
@@ -166,6 +179,7 @@ fr = %s : %s libres sur %s
 de = %s: %s von %s frei
 ja = %s：%s 空き（全 %s）
 it = %s: %s liberi su %s
+ko = %s: %s 남음 · 전체 %s
 
 [web.room.system_card]
 note = The handheld's own card, in the room's line on a handheld with a second card. The glossary's System Card
@@ -177,6 +191,7 @@ fr = Carte système
 de = Systemkarte
 ja = システムカード
 it = Scheda di sistema
+ko = 시스템 카드
 
 [web.crumb.system_card]
 note = The heading of ROMs on a handheld with a second card, to tell it from the second card: %s is ROMs. Lower case, as in running text
@@ -188,6 +203,7 @@ fr = %s · carte système
 de = %s · Systemkarte
 ja = %s · システムカード
 it = %s · scheda di sistema
+ko = %s · 시스템 카드
 
 [web.card2.note]
 note = Under the list of the second card's place: its folders are the card's own, as another system wrote them (roms/psx), and the handheld reads them so
@@ -199,6 +215,7 @@ fr = La carte telle quelle : ses propres noms de dossiers, tels que la console 
 de = Die Karte, wie sie ist: ihre eigenen Ordnernamen, so wie die Konsole sie liest.
 ja = カードはそのままです。フォルダ名もカードのもので、本体はそのまま読み込みます。
 it = La scheda così com'è: i suoi nomi delle cartelle, come li legge la console.
+ko = 카드에 있는 그대로예요. 기기가 읽는 폴더 이름을 그대로 보여 줘요.
 
 [web.ssh.note]
 note = USB File Transfer only: SSH over the same cable. ssh-copy-id is a command
@@ -210,6 +227,7 @@ fr = Le mot de passe est le PIN. Ajoutez votre clé avec ssh-copy-id pour ne plu
 de = Das Passwort ist die PIN. Füge deinen Schlüssel mit ssh-copy-id hinzu, dann entfällt sie beim nächsten Mal.
 ja = パスワードは PIN です。ssh-copy-id で鍵を追加すると、次回から入力不要です。
 it = La password è il PIN. Aggiungi la tua chiave con ssh-copy-id per non doverla inserire la prossima volta.
+ko = 비밀번호는 PIN이에요. 다음부터 입력하지 않으려면 ssh-copy-id로 키를 추가하세요.
 
 [web.ssh.copy]
 note = A button beside the SSH command
@@ -221,6 +239,7 @@ fr = Copier
 de = Kopieren
 ja = コピー
 it = Copia
+ko = 복사
 
 [web.settings]
 note = The place at the foot of the sidebar, and its page: the update, covers, the SteamGridDB key, the card, the logs
@@ -232,6 +251,7 @@ fr = Paramètres
 de = Einstellungen
 ja = 設定
 it = Impostazioni
+ko = 설정
 
 # ---- the folder's head ----------------------------------------------------------
 
@@ -245,6 +265,7 @@ fr = Emplacement
 de = Speicherort
 ja = 場所
 it = Percorso
+ko = 위치
 
 [web.tool.new_folder]
 en = New folder
@@ -255,6 +276,7 @@ fr = Nouveau dossier
 de = Neuer Ordner
 ja = 新しいフォルダ
 it = Nuova cartella
+ko = 새 폴더
 
 [web.tool.tidy]
 note = A button in a music or audiobook folder: renames its files to the clean names the music player shows
@@ -266,6 +288,7 @@ fr = Nettoyer les noms
 de = Namen bereinigen
 ja = 名前を整理
 it = Sistema i nomi
+ko = 이름 정리
 
 [web.tool.upload_folder]
 en = Upload folder
@@ -276,6 +299,7 @@ fr = Envoyer un dossier
 de = Ordner hochladen
 ja = フォルダをアップロード
 it = Carica cartella
+ko = 폴더 업로드
 
 [web.tool.upload]
 en = Upload
@@ -286,6 +310,7 @@ fr = Envoyer
 de = Hochladen
 ja = アップロード
 it = Carica
+ko = 업로드
 
 [web.tool.more]
 note = Read aloud: a phone's ⋯ button, with what the sidebar holds
@@ -297,6 +322,7 @@ fr = Plus
 de = Mehr
 ja = その他
 it = Altro
+ko = 더 보기
 
 [web.cancel]
 note = A button: closes a question or a panel without doing anything
@@ -308,6 +334,7 @@ fr = Annuler
 de = Abbrechen
 ja = キャンセル
 it = Annulla
+ko = 취소
 
 [web.tidy.rename_all]
 note = Tidy names' panel: makes every rename it lists
@@ -319,6 +346,7 @@ fr = Tout renommer
 de = Alle umbenennen
 ja = すべて名前を変更
 it = Rinomina tutto
+ko = 모두 이름 바꾸기
 
 [web.list.empty]
 note = An empty folder. Upload is the button of that name
@@ -330,6 +358,7 @@ fr = Rien ici pour l'instant. Déposez des fichiers ici ou appuyez sur Envoyer.
 de = Hier ist noch nichts. Zieh Dateien hierher oder wähle Hochladen.
 ja = まだ何もありません。ここにファイルをドロップするか、「アップロード」を押してください。
 it = Ancora niente qui. Trascina qui dei file o premi Carica.
+ko = 아직 아무것도 없어요. 여기에 파일을 끌어다 놓거나 업로드를 누르세요.
 
 [web.list.drop_hint]
 note = Under the list: where a drop lands. %s is the folder on screen
@@ -341,6 +370,7 @@ fr = Déposez des fichiers n'importe où ici pour les mettre dans %s, ou sur un 
 de = Zieh Dateien irgendwo hierher, um sie in %s abzulegen, oder auf einen Ordner, um sie dort abzulegen.
 ja = ここにドロップすると %s に、フォルダの上にドロップするとそのフォルダに入ります。
 it = Trascina i file in un punto qualsiasi qui per metterli in %s, o su una cartella per metterli lì.
+ko = 여기에 파일을 놓으면 %s에 들어가고, 폴더 위에 놓으면 그 폴더에 들어가요.
 
 [web.list.more_for]
 note = Read aloud: a row's ⋯ button; %s is the file or folder
@@ -352,6 +382,7 @@ fr = Plus d'options pour %s
 de = Mehr für %s
 ja = %s のその他の操作
 it = Altro per %s
+ko = %s 더 보기
 
 # ---- sizes ------------------------------------------------------------------------
 
@@ -365,6 +396,7 @@ fr = %d o
 de = %d B
 ja = %d B
 it = %d B
+ko = %d B
 
 [web.size.kb]
 note = A size in kilobytes, decimal (1000); %s is the number, written the language's way
@@ -376,6 +408,7 @@ fr = %s Ko
 de = %s KB
 ja = %s KB
 it = %s KB
+ko = %s KB
 
 [web.size.mb]
 note = In megabytes; %s is the number with one decimal ("1.5", "1,5")
@@ -387,6 +420,7 @@ fr = %s Mo
 de = %s MB
 ja = %s MB
 it = %s MB
+ko = %s MB
 
 [web.size.gb]
 note = In gigabytes; %s is the number with one decimal
@@ -398,6 +432,7 @@ fr = %s Go
 de = %s GB
 ja = %s GB
 it = %s GB
+ko = %s GB
 
 # ---- a row's menu, and its questions -------------------------------------------------
 
@@ -411,6 +446,7 @@ fr = Ouvrir
 de = Öffnen
 ja = 開く
 it = Apri
+ko = 열기
 
 [web.act.download]
 note = A file's menu, and the update's: saves it on this phone or computer
@@ -422,6 +458,7 @@ fr = Télécharger
 de = Herunterladen
 ja = ダウンロード
 it = Scarica
+ko = 다운로드
 
 [web.act.rename]
 note = A row's menu, and the button of the rename question
@@ -433,6 +470,7 @@ fr = Renommer
 de = Umbenennen
 ja = 名前を変更
 it = Rinomina
+ko = 이름 바꾸기
 
 [web.act.delete]
 note = A row's menu, and the button of the delete question
@@ -444,6 +482,7 @@ fr = Supprimer
 de = Löschen
 ja = 削除
 it = Elimina
+ko = 삭제
 
 [web.rename.folder]
 note = The rename question's heading, over the name field
@@ -455,6 +494,7 @@ fr = Renommer le dossier
 de = Ordner umbenennen
 ja = フォルダ名を変更
 it = Rinomina cartella
+ko = 폴더 이름 바꾸기
 
 [web.rename.file]
 en = Rename file
@@ -465,6 +505,7 @@ fr = Renommer le fichier
 de = Datei umbenennen
 ja = ファイル名を変更
 it = Rinomina file
+ko = 파일 이름 바꾸기
 
 [web.ops.renamed]
 note = A short note at the foot of the page
@@ -476,6 +517,7 @@ fr = Renommé
 de = Umbenannt
 ja = 名前を変更しました
 it = Rinominato
+ko = 이름 바꿈
 
 [web.del.head]
 note = The delete question's heading; %s is the file or folder
@@ -487,6 +529,7 @@ fr = Supprimer %s ?
 de = %s löschen?
 ja = %s を削除しますか？
 it = Eliminare %s?
+ko = %s을(를) 삭제할까요?
 
 [web.del.undone]
 en = This cannot be undone.
@@ -497,6 +540,7 @@ fr = Cette action est irréversible.
 de = Das lässt sich nicht rückgängig machen.
 ja = この操作は取り消せません。
 it = L'operazione non si può annullare.
+ko = 되돌릴 수 없어요.
 
 [web.del.files]
 note = What a folder holds, in the delete question: the files, before web.del.files_in
@@ -514,6 +558,7 @@ de.other = %d Dateien
 ja = %d 個のファイル
 it.one = %d file
 it.other = %d file
+ko = 파일 %d개
 
 [web.del.files_in]
 note = And in how many folders: %s is web.del.files ("12 files"), %d the folders
@@ -531,6 +576,7 @@ de.other = %s in %d Ordnern
 ja = %2$d 個のフォルダ内の %1$s
 it.one = %s in %d cartella
 it.other = %s in %d cartelle
+ko = 폴더 %2$d개에 %1$s
 
 [web.del.everything]
 note = The delete question for a folder with things in it; %s is web.del.files or web.del.files_in
@@ -542,6 +588,7 @@ fr = Tout son contenu part aussi : %s.
 de = Alles darin wird mitgelöscht: %s.
 ja = 中身もすべて削除されます：%s。
 it = Verrà eliminato anche tutto il contenuto: %s.
+ko = 안에 있는 것도 모두 삭제돼요: %s.
 
 [web.del.why]
 note = A folder that cannot go: its name, then the handheld's reason
@@ -553,6 +600,7 @@ fr = %s : %s
 de = %s: %s
 ja = %s：%s
 it = %s: %s
+ko = %s: %s
 
 [web.del.too_much]
 note = %s is the folder
@@ -564,6 +612,7 @@ fr = %s contient trop d'éléments pour être supprimé d'un coup. Supprimez-le 
 de = %s enthält zu viel, um es auf einmal zu löschen. Lösche es in Teilen.
 ja = %s は中身が多すぎて一度に削除できません。分けて削除してください。
 it = %s contiene troppo per eliminarla in una volta. Eliminala un po' alla volta.
+ko = %s에 항목이 너무 많아 한 번에 삭제할 수 없어요. 나눠서 삭제하세요.
 
 [web.ops.deleted]
 en = Deleted
@@ -574,6 +623,7 @@ fr = Supprimé
 de = Gelöscht
 ja = 削除しました
 it = Eliminato
+ko = 삭제됨
 
 [web.newfolder.head]
 note = The new folder question's heading; %s is the folder it goes in
@@ -585,6 +635,7 @@ fr = Nouveau dossier dans %s
 de = Neuer Ordner in %s
 ja = %s に新しいフォルダ
 it = Nuova cartella in %s
+ko = %s에 새 폴더
 
 [web.newfolder.make]
 note = Its button
@@ -596,6 +647,7 @@ fr = Créer le dossier
 de = Ordner erstellen
 ja = フォルダを作成
 it = Crea cartella
+ko = 폴더 만들기
 
 # ---- Tidy names -------------------------------------------------------------------------
 
@@ -608,6 +660,7 @@ fr = Les noms sont déjà propres ici.
 de = Die Namen hier sind schon bereinigt.
 ja = ここの名前はすでに整っています。
 it = I nomi qui sono già in ordine.
+ko = 여기 이름은 이미 정리돼 있어요.
 
 [web.tidy.head]
 note = Tidy names' panel, every rename it lists can be made
@@ -625,6 +678,7 @@ de.other = Namen bereinigen: %d Umbenennungen
 ja = 名前を整理：%d 件の変更
 it.one = Sistema i nomi: %d modifica
 it.other = Sistema i nomi: %d modifiche
+ko = 이름 정리: %d개 바꾸기
 
 [web.tidy.head_some]
 note = The same when some would take a name a file already has: how many of how many
@@ -636,6 +690,7 @@ fr = Nettoyer les noms : %d sur %d (les autres tomberaient sur un nom déjà pr
 de = Namen bereinigen: %d von %d (die übrigen hätten einen schon vorhandenen Namen)
 ja = 名前を整理：%d / %d 件（残りは既存の名前と重なります）
 it = Sistema i nomi: %d di %d (gli altri finirebbero su un nome già esistente)
+ko = 이름 정리: %2$d개 중 %1$d개 (나머지는 이미 있는 이름과 겹쳐요)
 
 [web.tidy.folder]
 note = The folder's own rename, first in the panel's list; %s is its name now
@@ -647,6 +702,7 @@ fr = Dossier : %s
 de = Ordner: %s
 ja = フォルダ：%s
 it = Cartella: %s
+ko = 폴더: %s
 
 [web.tidy.skipped]
 note = A rename that is not made; %s is the name it would take
@@ -658,6 +714,7 @@ fr = %s (ignoré : existe déjà)
 de = %s (übersprungen: schon vorhanden)
 ja = %s（スキップ：既に存在）
 it = %s (saltato: esiste già)
+ko = %s (건너뜀: 이미 있음)
 
 [web.tidy.done]
 note = A short note when it is done: how many were renamed
@@ -669,6 +726,7 @@ fr = Renommés : %d
 de = %d umbenannt
 ja = %d 件の名前を変更しました
 it = Rinominati: %d
+ko = %d개 이름 바꿈
 
 [web.tidy.done_skipped]
 note = How many were renamed, and how many skipped
@@ -680,6 +738,7 @@ fr = Renommés : %d, ignorés : %d
 de = %d umbenannt, %d übersprungen
 ja = %d 件の名前を変更、%d 件をスキップしました
 it = Rinominati: %d, saltati: %d
+ko = %d개 이름 바꿈, %d개 건너뜀
 
 # ---- SSH in a phone's menu -----------------------------------------------------------------
 
@@ -693,6 +752,7 @@ fr = SSH : le mot de passe est le PIN. Ajoutez votre clé avec ssh-copy-id pour
 de = SSH: Das Passwort ist die PIN. Füge deinen Schlüssel mit ssh-copy-id hinzu, dann entfällt sie beim nächsten Mal.
 ja = SSH：パスワードは PIN です。ssh-copy-id で鍵を追加すると、次回から入力不要です。
 it = SSH: la password è il PIN. Aggiungi la tua chiave con ssh-copy-id per non doverla inserire la prossima volta.
+ko = SSH: 비밀번호는 PIN이에요. 다음부터 입력하지 않으려면 ssh-copy-id로 키를 추가하세요.
 
 [web.ssh.copied]
 en = Copied.
@@ -703,6 +763,7 @@ fr = Copié.
 de = Kopiert.
 ja = コピーしました。
 it = Copiato.
+ko = 복사했어요.
 
 [web.ssh.selected]
 note = Where the page cannot copy: the command is selected instead
@@ -714,6 +775,7 @@ fr = Sélectionné. Copiez-le avec le clavier.
 de = Markiert. Kopiere es mit der Tastatur.
 ja = 選択しました。キーボードでコピーしてください。
 it = Selezionato. Copialo con la tastiera.
+ko = 선택했어요. 키보드로 복사하세요.
 
 # ---- room on the card -----------------------------------------------------------------------
 
@@ -727,6 +789,7 @@ fr = Pas assez d'espace sur la carte
 de = Nicht genug Platz auf der Karte
 ja = カードの空き容量が足りません
 it = Spazio insufficiente sulla scheda
+ko = 카드 공간이 부족해요
 
 [web.fit.one]
 note = One file: its size, and the room the card has
@@ -738,6 +801,7 @@ fr = Ce fichier nécessite %s. La carte a %s de libre.
 de = Diese Datei braucht %s. Auf der Karte sind %s frei.
 ja = このファイルには %s 必要です。カードの空きは %s です。
 it = Questo file richiede %s. La scheda ha %s liberi.
+ko = 이 파일의 크기는 %s예요. 카드의 남은 공간은 %s예요.
 
 [web.fit.many]
 note = Two or more files: how many, their size, and the room the card has
@@ -749,6 +813,7 @@ fr = Ces %d fichiers nécessitent %s. La carte a %s de libre.
 de = Diese %d Dateien brauchen %s. Auf der Karte sind %s frei.
 ja = これら %d 個のファイルには %s 必要です。カードの空きは %s です。
 it = Questi %d file richiedono %s. La scheda ha %s liberi.
+ko = 파일 %d개의 크기는 %s예요. 카드의 남은 공간은 %s예요.
 
 [web.fit.none]
 note = When none of them fits: %s is web.fit.one or web.fit.many, then this
@@ -760,6 +825,7 @@ fr = %s Libérez de l'espace ou envoyez moins de fichiers.
 de = %s Schaffe Platz oder sende weniger Dateien.
 ja = %s空きを作るか、送るファイルを減らしてください。
 it = %s Libera spazio o invia meno file.
+ko = %s 공간을 확보하거나 파일 수를 줄여서 보내세요.
 
 [web.act.ok]
 note = A button that closes a note
@@ -771,6 +837,7 @@ fr = OK
 de = OK
 ja = OK
 it = OK
+ko = 확인
 
 [web.fit.send_one]
 note = The question's button when one of the files fits
@@ -782,6 +849,7 @@ fr = Envoyer celui qui tient
 de = Die passende Datei senden
 ja = 収まる 1 個を送る
 it = Invia quello che ci sta
+ko = 들어가는 파일 하나만 보내기
 
 [web.fit.send_some]
 note = When two or more fit; %d is how many
@@ -793,6 +861,7 @@ fr = Envoyer les %d qui tiennent
 de = Die %d passenden senden
 ja = 収まる %d 個を送る
 it = Invia i %d che ci stanno
+ko = 들어가는 %d개만 보내기
 
 [web.card.room]
 note = Settings, The card: free, the whole card, and what the handheld keeps
@@ -804,6 +873,7 @@ fr = %s libres sur %s. La console garde %s de plus pour les sauvegardes.
 de = %s von %s frei. Die Konsole reserviert zusätzlich %s für Spielstände.
 ja = %s 空き（全 %s）。本体はセーブ用に %s を別に確保します。
 it = %s liberi su %s. La console tiene altri %s per i salvataggi.
+ko = %s 남음 · 전체 %s. 세이브 데이터용으로 %s를 따로 남겨 둬요.
 
 # ---- uploads ---------------------------------------------------------------------------------
 
@@ -816,6 +886,7 @@ fr = Ouvrez d'abord un dossier
 de = Öffne zuerst einen Ordner
 ja = 先にフォルダを開いてください
 it = Prima apri una cartella
+ko = 먼저 폴더를 여세요
 
 [web.ops.folder_made]
 note = A dropped folder with nothing to upload in it: only the folder was made
@@ -827,6 +898,7 @@ fr = Dossier créé
 de = Ordner erstellt
 ja = フォルダを作成しました
 it = Cartella creata
+ko = 폴더 만듦
 
 [web.queue.closing]
 note = The uploads' panel, when the handheld said to stop after the file on its way
@@ -838,6 +910,7 @@ fr = La console fermera Transfert de fichiers après le fichier en cours.
 de = Die Konsole beendet die Dateiübertragung nach der laufenden Datei.
 ja = 本体は送信中のファイルの後にファイル転送を終了します。
 it = La console chiuderà Trasferimento file dopo il file in corso.
+ko = 기기가 지금 보내는 파일 다음에 파일 전송을 닫아요.
 
 [web.queue.closing_now]
 note = The same, when the handheld refused a file because it is closing
@@ -849,6 +922,7 @@ fr = Transfert de fichiers se ferme sur la console.
 de = Die Dateiübertragung wird auf der Konsole beendet.
 ja = 本体のファイル転送を終了しています。
 it = Trasferimento file si sta chiudendo sulla console.
+ko = 기기에서 파일 전송을 닫는 중이에요.
 
 [web.queue.closed]
 en = The handheld closed File Transfer.
@@ -859,6 +933,7 @@ fr = La console a fermé Transfert de fichiers.
 de = Die Konsole hat die Dateiübertragung beendet.
 ja = 本体がファイル転送を終了しました。
 it = La console ha chiuso Trasferimento file.
+ko = 기기가 파일 전송을 닫았어요.
 
 [web.queue.lost]
 note = A file's status in the list when the connection went
@@ -870,6 +945,7 @@ fr = connexion perdue
 de = Verbindung verloren
 ja = 接続が切れました
 it = connessione persa
+ko = 연결 끊김
 
 [web.eta.s]
 note = The time left for every upload, under a minute (in fives)
@@ -881,6 +957,7 @@ fr = environ %d s
 de = etwa %d s
 ja = 約 %d 秒
 it = circa %d s
+ko = 약 %d초
 
 [web.eta.min]
 en = about %d min
@@ -891,6 +968,7 @@ fr = environ %d min
 de = etwa %d min
 ja = 約 %d 分
 it = circa %d min
+ko = 약 %d분
 
 [web.eta.h]
 note = Hours and minutes
@@ -902,6 +980,7 @@ fr = environ %d h %d min
 de = etwa %d h %d min
 ja = 約 %d 時間 %d 分
 it = circa %d h %d min
+ko = 약 %d시간 %d분
 
 [web.queue.stopped]
 note = The uploads' heading when the handheld closed File Transfer
@@ -913,6 +992,7 @@ fr = Arrêté sur la console
 de = Auf der Konsole gestoppt
 ja = 本体で停止しました
 it = Interrotto sulla console
+ko = 기기에서 중지됨
 
 [web.queue.stopping]
 note = When it is closing after the file on its way
@@ -924,6 +1004,7 @@ fr = La console s'arrête
 de = Die Konsole stoppt
 ja = 本体が停止しています
 it = La console si sta fermando
+ko = 기기가 중지하는 중
 
 [web.queue.sent]
 note = The uploads' heading once they are over: how many went
@@ -935,6 +1016,7 @@ fr = Envoyés : %d
 de = %d gesendet
 ja = %d 個送信済み
 it = Inviati: %d
+ko = %d개 보냄
 
 [web.queue.sent_failed]
 note = How many went, and how many failed
@@ -946,6 +1028,7 @@ fr = Envoyés : %d, en échec : %d
 de = %d gesendet, %d fehlgeschlagen
 ja = %d 個送信済み、%d 個失敗
 it = Inviati: %d, non riusciti: %d
+ko = %d개 보냄, %d개 실패
 
 [web.queue.sent_kept]
 note = How many went, and how many stayed on the computer
@@ -957,6 +1040,7 @@ fr = Envoyés : %d, non envoyés : %d
 de = %d gesendet, %d nicht gesendet
 ja = %d 個送信済み、%d 個未送信
 it = Inviati: %d, non inviati: %d
+ko = %d개 보냄, %d개 안 보냄
 
 [web.queue.sent_failed_kept]
 en = %d sent, %d failed, %d not sent
@@ -967,6 +1051,7 @@ fr = Envoyés : %d, en échec : %d, non envoyés : %d
 de = %d gesendet, %d fehlgeschlagen, %d nicht gesendet
 ja = %d 個送信済み、%d 個失敗、%d 個未送信
 it = Inviati: %d, non riusciti: %d, non inviati: %d
+ko = %d개 보냄, %d개 실패, %d개 안 보냄
 
 [web.queue.sending]
 note = The heading while they go: which file of how many
@@ -978,6 +1063,7 @@ fr = Envoi de %d sur %d
 de = Sende %d von %d
 ja = %d / %d 個目を送信中
 it = Invio %d di %d
+ko = 보내는 중 %d / %d
 
 [web.queue.left]
 note = What is still to send ("1.2 GB"); the time left follows after " · "
@@ -989,6 +1075,7 @@ fr = %s restants
 de = %s übrig
 ja = 残り %s
 it = Mancano %s
+ko = %s 남음
 
 [web.job.done]
 note = A file's status in the uploads' list
@@ -1000,6 +1087,7 @@ fr = terminé
 de = fertig
 ja = 完了
 it = fatto
+ko = 완료
 
 [web.job.waiting]
 en = waiting
@@ -1010,6 +1098,7 @@ fr = en attente
 de = wartet
 ja = 待機中
 it = in attesa
+ko = 대기 중
 
 [web.job.not_sent]
 note = A file that stayed on the computer when the handheld stopped
@@ -1021,6 +1110,7 @@ fr = non envoyé
 de = nicht gesendet
 ja = 未送信
 it = non inviato
+ko = 안 보냄
 
 [web.queue.waiting_head]
 note = The uploads' heading while a file waits for the handheld: the connection broke, and the page asks every two seconds to go on
@@ -1032,6 +1122,7 @@ fr = En attente de la console
 de = Warten auf die Konsole
 ja = 本体を待っています
 it = In attesa della console
+ko = 기기를 기다리는 중
 
 [web.queue.waiting_kept]
 note = Under that heading: how much of the file the handheld keeps ("300.2 MB" of "517.0 MB"), and that the rest goes by itself
@@ -1043,6 +1134,7 @@ fr = Connexion perdue. La console garde %s sur %s, et le reste part dès qu'elle
 de = Verbindung verloren. Die Konsole behält %s von %s, der Rest folgt, sobald sie antwortet.
 ja = 接続が切れました。本体に %s / %s が保存されています。本体が応答したら残りを送ります。
 it = Connessione persa. La console conserva %s di %s, e il resto parte quando risponde.
+ko = 연결이 끊겼어요. %2$s 중 %1$s는 기기에 저장돼 있고, 나머지는 기기가 응답하면 보내요.
 
 [web.queue.waiting_check]
 note = After 30 seconds with no answer: the address the page is open at ("192.168.1.42"), which the handheld's screen shows
@@ -1054,6 +1146,7 @@ fr = Toujours pas de réponse. Vérifiez que Transfert de fichiers est ouvert su
 de = Noch keine Antwort. Prüfe, ob die Dateiübertragung auf der Konsole unter %s geöffnet ist.
 ja = まだ応答がありません。本体のファイル転送が %s で開いているか確認してください。
 it = Ancora nessuna risposta. Controlla che Trasferimento file sia aperto sulla console a %s.
+ko = 아직 응답이 없어요. 기기에서 %s 주소로 파일 전송이 열려 있는지 확인하세요.
 
 [web.job.paused]
 note = A file's status in the uploads' list while it waits: how much of it the handheld keeps ("58%")
@@ -1065,6 +1158,7 @@ fr = en pause à %s
 de = pausiert bei %s
 ja = %s で一時停止
 it = in pausa al %s
+ko = %s에서 일시 정지
 
 [web.queue.stop]
 note = A button while a file waits for the handheld: what has not gone stays on this computer
@@ -1076,6 +1170,7 @@ fr = Arrêter l'envoi
 de = Senden stoppen
 ja = 送信を止める
 it = Interrompi l'invio
+ko = 보내기 중지
 
 [web.queue.back]
 note = For a few seconds once the handheld answers again: the file goes on from what it kept ("58%")
@@ -1087,6 +1182,7 @@ fr = Connexion rétablie. Reprise à %s.
 de = Verbindung wieder da. Weiter ab %s.
 ja = 接続が戻りました。%s から続けます。
 it = Connessione tornata. Si riprende dal %s.
+ko = 다시 연결됐어요. %s부터 이어서 보내요.
 
 [web.queue.back_dock]
 note = The same on a phone's one line of uploads, before "2 of 3"
@@ -1098,6 +1194,7 @@ fr = Connexion rétablie
 de = Verbindung wieder da
 ja = 接続が戻りました
 it = Connessione tornata
+ko = 다시 연결됨
 
 [web.queue.gave_up]
 note = After 10 minutes with no answer the page stops asking: Try again goes on from what the handheld kept ("58%")
@@ -1109,6 +1206,7 @@ fr = La console n'a pas répondu pendant 10 minutes. Réessayez pour reprendre �
 de = Die Konsole hat 10 Minuten nicht geantwortet. Versuche es erneut, um ab %s weiterzumachen.
 ja = 本体が 10 分間応答しませんでした。もう一度試すと %s から続けます。
 it = La console non ha risposto per 10 minuti. Riprova per continuare dal %s.
+ko = 기기가 10분 동안 응답하지 않았어요. 다시 시도하면 %s부터 이어서 보내요.
 
 [web.queue.gave_up_none]
 note = The same when the handheld kept nothing of the file
@@ -1120,6 +1218,7 @@ fr = La console n'a pas répondu pendant 10 minutes.
 de = Die Konsole hat 10 Minuten nicht geantwortet.
 ja = 本体が 10 分間応答しませんでした。
 it = La console non ha risposto per 10 minuti.
+ko = 기기가 10분 동안 응답하지 않았어요.
 
 [web.queue.retry]
 note = The button that puts the files that did not go back into the uploads
@@ -1131,6 +1230,7 @@ fr = Réessayer
 de = Erneut versuchen
 ja = もう一度試す
 it = Riprova
+ko = 다시 시도
 
 [web.job.changed]
 note = A file's status: it changed on the phone or computer while it waited, so it cannot go on
@@ -1142,6 +1242,7 @@ fr = modifié sur cet ordinateur
 de = auf diesem Computer geändert
 ja = このコンピュータで変更されました
 it = modificato su questo computer
+ko = 이 컴퓨터에서 변경됨
 
 [web.queue.n_of]
 note = A phone's one line of uploads: which file of how many
@@ -1153,6 +1254,7 @@ fr = %d sur %d
 de = %d von %d
 ja = %d / %d 個目
 it = %d di %d
+ko = %d / %d
 
 [web.queue.dock]
 note = Read aloud: that line, the heading and how far ("45%")
@@ -1164,6 +1266,7 @@ fr = %s, %s
 de = %s, %s
 ja = %s、%s
 it = %s, %s
+ko = %s, %s
 
 # ---- Settings: covers ---------------------------------------------------------------------------
 
@@ -1177,6 +1280,7 @@ fr = Jaquettes et pochettes d'album
 de = Spielcover und Albumcover
 ja = パッケージ画像とアルバムアート
 it = Copertine di giochi e album
+ko = 게임 표지와 앨범 표지
 
 [web.art.go]
 en = Get covers
@@ -1187,6 +1291,7 @@ fr = Récupérer les couvertures
 de = Cover holen
 ja = 画像を取得
 it = Scarica copertine
+ko = 표지 가져오기
 
 [web.art.games_done]
 en = Every game has a cover.
@@ -1197,6 +1302,7 @@ fr = Chaque jeu a sa jaquette.
 de = Jedes Spiel hat ein Cover.
 ja = すべてのゲームにパッケージ画像があります。
 it = Ogni gioco ha una copertina.
+ko = 모든 게임에 표지가 있어요.
 
 [web.art.game_missing]
 note = One game without a cover; %d is 1
@@ -1208,6 +1314,7 @@ fr = %d jeu n'a pas de jaquette.
 de = %d Spiel hat kein Cover.
 ja = パッケージ画像のないゲームが %d 本あります。
 it = %d gioco non ha la copertina.
+ko = 게임 %d개에 표지가 없어요.
 
 [web.art.games_missing]
 note = Two or more games without a cover, on how many systems (a form by the systems)
@@ -1225,6 +1332,7 @@ de.other = %d Spiele auf %d Konsolen haben kein Cover.
 ja = パッケージ画像のないゲームが %d 本あります（%d システム）。
 it.one = %d giochi su %d console non hanno la copertina.
 it.other = %d giochi su %d console non hanno la copertina.
+ko = 기종 %2$d개의 게임 %1$d개에 표지가 없어요.
 
 [web.art.albums_done]
 en = Every album has a cover.
@@ -1235,6 +1343,7 @@ fr = Chaque album a sa pochette.
 de = Jedes Album hat ein Cover.
 ja = すべてのアルバムにアートがあります。
 it = Ogni album ha una copertina.
+ko = 모든 앨범에 표지가 있어요.
 
 [web.art.albums_missing]
 note = Albums with no cover, or one too small to be sharp
@@ -1252,6 +1361,7 @@ de.other = %d Alben haben kein oder nur ein kleines Cover.
 ja = アートがないか小さいアルバムが %d 枚あります。
 it.one = %d album non ha la copertina, o ne ha una piccola.
 it.other = %d album non hanno la copertina, o ne hanno una piccola.
+ko = 앨범 %d개에 표지가 없거나 작아요.
 
 [web.art.last_failed]
 note = After the counts: what failed in the last run, a list of web.art.fail_item joined by web.art.sep
@@ -1269,6 +1379,7 @@ de.other = Letztes Mal sind %d fehlgeschlagen: %s.
 ja = 前回は %d 件失敗：%s。
 it.one = L'ultima volta, %d errore: %s.
 it.other = L'ultima volta, %d errori: %s.
+ko = 지난번에 %d개 실패: %s.
 
 [web.art.sep]
 note = Between the failures in that list
@@ -1280,6 +1391,7 @@ fr = " ; "
 de = "; "
 ja = 、
 it = "; "
+ko = "; "
 
 [web.art.fail_item]
 note = One failure: the game or album, and what went wrong
@@ -1291,6 +1403,7 @@ fr = %s (%s)
 de = %s (%s)
 ja = %s（%s）
 it = %s (%s)
+ko = %s (%s)
 
 [web.art.waits]
 note = The games left when GitHub's list could not be read; %s is why (a sentence)
@@ -1308,6 +1421,7 @@ de.other = %d Spiele warten auf die Liste von libretro: %s
 ja = %d 本のゲームが libretro の一覧を待っています：%s
 it.one = %d gioco attende l'elenco di libretro: %s
 it.other = %d giochi attendono l'elenco di libretro: %s
+ko = 게임 %d개가 libretro 목록을 기다려요: %s
 
 [web.art.last_stopped]
 note = When the last run stopped; %s is why
@@ -1319,6 +1433,7 @@ fr = La dernière fois, arrêt : %s
 de = Letztes Mal gestoppt: %s
 ja = 前回は途中で停止しました：%s
 it = L'ultima volta si è fermato: %s
+ko = 지난번에 멈춘 이유: %s
 
 [web.gap]
 note = Between two sentences on one line: a space, or none in Chinese
@@ -1330,6 +1445,7 @@ fr = " "
 de = " "
 ja = ""
 it = " "
+ko = " "
 
 [web.gh.limit]
 en = GitHub's hourly limit is used up. Try again in an hour.
@@ -1340,6 +1456,7 @@ fr = La limite horaire de GitHub est atteinte. Réessayez dans une heure.
 de = Das Stundenlimit von GitHub ist erreicht. Versuche es in einer Stunde erneut.
 ja = GitHub の 1 時間あたりの上限に達しました。1 時間後にもう一度お試しください。
 it = Il limite orario di GitHub è esaurito. Riprova tra un'ora.
+ko = GitHub의 시간당 한도를 다 썼어요. 1시간 후에 다시 시도하세요.
 
 [web.gh.answered]
 note = Why a cover did not come: GitHub's HTTP status (404, 500)
@@ -1351,6 +1468,7 @@ fr = GitHub a répondu %d
 de = GitHub antwortete %d
 ja = GitHub の応答：%d
 it = GitHub ha risposto %d
+ko = GitHub 응답 %d
 
 [web.art.not_picture]
 note = Why a cover did not come
@@ -1362,6 +1480,7 @@ fr = pas une image
 de = kein Bild
 ja = 画像ではありません
 it = non è un'immagine
+ko = 이미지가 아님
 
 [web.art.links_nowhere]
 note = Why a cover did not come: libretro's file was a link to a link to...
@@ -1373,6 +1492,7 @@ fr = les liens ne mènent nulle part
 de = Links führen ins Leere
 ja = リンク先がありません
 it = i link non portano da nessuna parte
+ko = 링크가 아무 데도 연결되지 않음
 
 [web.art.by_name]
 note = While covers come: the system, then how, which of how many, and the game
@@ -1384,6 +1504,7 @@ fr = %s : par nom, %d sur %d, %s
 de = %s: nach Name, %d von %d, %s
 ja = %s：名前で照合、%d / %d、%s
 it = %s: per nome, %d di %d, %s
+ko = %s: 이름으로, %d / %d, %s
 
 [web.art.looking_checksum]
 en = %s: looking games up by checksum
@@ -1394,6 +1515,7 @@ fr = %s : recherche des jeux par somme de contrôle
 de = %s: suche Spiele per Prüfsumme
 ja = %s：チェックサムでゲームを検索中
 it = %s: ricerca dei giochi per checksum
+ko = %s: 체크섬으로 게임 찾는 중
 
 [web.art.by_checksum]
 en = %s: by checksum, %d of %d, %s
@@ -1404,6 +1526,7 @@ fr = %s : par somme de contrôle, %d sur %d, %s
 de = %s: per Prüfsumme, %d von %d, %s
 ja = %s：チェックサムで照合、%d / %d、%s
 it = %s: per checksum, %d di %d, %s
+ko = %s: 체크섬으로, %d / %d, %s
 
 [web.art.looking_list]
 note = %d is how many games are still without a cover
@@ -1415,6 +1538,7 @@ fr = %s : recherche de %d de plus dans la liste de libretro
 de = %s: suche %d weitere in der Liste von libretro
 ja = %s：libretro の一覧から残り %d 本を検索中
 it = %s: ricerca di altri %d nell'elenco di libretro
+ko = %s: libretro 목록에서 %d개 더 찾는 중
 
 [web.art.from_list]
 en = %s: from the list, %d of %d, %s
@@ -1425,6 +1549,7 @@ fr = %s : depuis la liste, %d sur %d, %s
 de = %s: aus der Liste, %d von %d, %s
 ja = %s：一覧から、%d / %d、%s
 it = %s: dall'elenco, %d di %d, %s
+ko = %s: 목록에서, %d / %d, %s
 
 [web.art.loosely]
 note = Matched by a looser rule, last of all
@@ -1436,6 +1561,7 @@ fr = %s : approximativement, %d sur %d, %s
 de = %s: ungefähr, %d von %d, %s
 ja = %s：あいまい照合、%d / %d、%s
 it = %s: per approssimazione, %d di %d, %s
+ko = %s: 느슨하게, %d / %d, %s
 
 [web.mb.busy]
 en = MusicBrainz is busy. Try again in a minute.
@@ -1446,6 +1572,7 @@ fr = MusicBrainz est occupé. Réessayez dans une minute.
 de = MusicBrainz ist ausgelastet. Versuche es in einer Minute erneut.
 ja = MusicBrainz が混雑しています。1 分後にもう一度お試しください。
 it = MusicBrainz è occupato. Riprova tra un minuto.
+ko = MusicBrainz가 바빠요. 1분 후에 다시 시도하세요.
 
 [web.art.albums_progress]
 note = While album covers come: which of how many, and the album
@@ -1457,6 +1584,7 @@ fr = Albums : %d sur %d, %s
 de = Alben: %d von %d, %s
 ja = アルバム：%d / %d、%s
 it = Album: %d di %d, %s
+ko = 앨범: %d / %d, %s
 
 [web.art.caa_answered]
 note = Why an album cover did not come: the Cover Art Archive's HTTP status
@@ -1468,6 +1596,7 @@ fr = le Cover Art Archive a répondu %d
 de = das Cover Art Archive antwortete %d
 ja = Cover Art Archive の応答：%d
 it = il Cover Art Archive ha risposto %d
+ko = Cover Art Archive 응답 %d
 
 [web.art.n_games]
 note = In the note at the end: how many games got a cover
@@ -1485,6 +1614,7 @@ de.other = %d Spiele
 ja = %d 本のゲーム
 it.one = %d gioco
 it.other = %d giochi
+ko = 게임 %d개
 
 [web.art.n_albums]
 note = And how many albums
@@ -1502,6 +1632,7 @@ de.other = %d Alben
 ja = %d 枚のアルバム
 it.one = %d album
 it.other = %d album
+ko = 앨범 %d개
 
 [web.art.covers]
 note = The note at the end: web.art.n_games and web.art.n_albums
@@ -1513,6 +1644,7 @@ fr = Couvertures pour %s et %s
 de = Cover für %s und %s
 ja = %s と %s の画像を取得しました
 it = Copertine per %s e %s
+ko = 표지: %s, %s
 
 [web.art.covers_failed]
 note = The same, and how many failed
@@ -1524,6 +1656,7 @@ fr = Couvertures pour %s et %s, échecs : %d
 de = Cover für %s und %s, %d fehlgeschlagen
 ja = %s と %s の画像を取得、%d 件失敗
 it = Copertine per %s e %s, %d non riuscite
+ko = 표지: %s, %s, %d개 실패
 
 # ---- Settings: the SteamGridDB key ------------------------------------------------------------
 
@@ -1537,6 +1670,7 @@ fr = Ajouter une clé
 de = Schlüssel hinzufügen
 ja = キーを追加
 it = Aggiungi una chiave
+ko = 키 추가
 
 [web.act.remove]
 note = A button: takes the key off the handheld
@@ -1548,6 +1682,7 @@ fr = Supprimer
 de = Entfernen
 ja = 削除
 it = Rimuovi
+ko = 삭제
 
 [web.sgdb.change]
 en = Change key
@@ -1558,6 +1693,7 @@ fr = Changer de clé
 de = Schlüssel ändern
 ja = キーを変更
 it = Cambia chiave
+ko = 키 변경
 
 [web.sgdb.key]
 note = The key the handheld has, its last four characters after dots ("••••abcd")
@@ -1569,6 +1705,7 @@ fr = Clé %s.
 de = Schlüssel %s.
 ja = キー %s。
 it = Chiave %s.
+ko = 키 %s.
 
 [web.sgdb.checking]
 en = Checking the key...
@@ -1579,6 +1716,7 @@ fr = Vérification de la clé...
 de = Schlüssel wird geprüft ...
 ja = キーを確認中…
 it = Verifica della chiave...
+ko = 키 확인 중...
 
 [web.sgdb.none]
 note = What the key is for. Box Art is the handheld's own feature (GLOSSARY: Box Art)
@@ -1590,6 +1728,7 @@ fr = Pour Jaquettes sur la console : celles qui manquent à libretro et ScreenS
 de = Für die Cover-Suche auf der Konsole: Cover, die bei libretro und ScreenScraper fehlen.
 ja = 本体の「パッケージ画像」用：libretro と ScreenScraper にない画像を補います。
 it = Per Copertine sulla console: le copertine che mancano a libretro e ScreenScraper.
+ko = 기기의 표지 가져오기용이에요: libretro와 ScreenScraper에 없는 표지를 찾아요.
 
 [web.sgdb.works]
 en = It works. Box Art asks SteamGridDB last.
@@ -1600,6 +1739,7 @@ fr = Elle fonctionne. Jaquettes interroge SteamGridDB en dernier.
 de = Er funktioniert. Die Cover-Suche fragt SteamGridDB als Letztes.
 ja = 有効です。「パッケージ画像」は最後に SteamGridDB を探します。
 it = Funziona. Copertine chiede a SteamGridDB per ultimo.
+ko = 작동해요. 표지는 SteamGridDB에 마지막으로 요청해요.
 
 [web.sgdb.refused]
 en = SteamGridDB refused it. Paste a new one.
@@ -1610,6 +1750,7 @@ fr = SteamGridDB l'a refusée. Collez-en une nouvelle.
 de = SteamGridDB hat ihn abgelehnt. Füge einen neuen ein.
 ja = SteamGridDB に拒否されました。新しいキーを貼り付けてください。
 it = SteamGridDB l'ha rifiutata. Incollane una nuova.
+ko = SteamGridDB가 거부했어요. 새 키를 붙여 넣으세요.
 
 [web.sgdb.unchecked]
 en = Not checked yet. The next Box Art run checks it.
@@ -1620,6 +1761,7 @@ fr = Pas encore vérifiée. Le prochain passage de Jaquettes la vérifiera.
 de = Noch nicht geprüft. Die nächste Cover-Suche prüft ihn.
 ja = 未確認です。次回の「パッケージ画像」の実行時に確認します。
 it = Non ancora verificata. La verificherà la prossima ricerca di Copertine.
+ko = 아직 확인하지 않았어요. 다음 표지 가져오기 때 확인해요.
 
 [web.sgdb.key_head]
 note = The question's heading, over a field for the key
@@ -1631,6 +1773,7 @@ fr = Clé SteamGridDB
 de = SteamGridDB-Schlüssel
 ja = SteamGridDB キー
 it = Chiave SteamGridDB
+ko = SteamGridDB 키
 
 [web.sgdb.paste]
 note = review: Preferences and API are the site's own labels, in English on steamgriddb.com
@@ -1642,6 +1785,7 @@ fr = Collez votre clé d'API depuis steamgriddb.com, Preferences, API.
 de = Füge deinen API-Schlüssel ein: steamgriddb.com, Preferences, API.
 ja = steamgriddb.com の Preferences、API から API キーを貼り付けてください。
 it = Incolla la tua chiave API da steamgriddb.com, Preferences, API.
+ko = steamgriddb.com의 Preferences, API에서 받은 API 키를 붙여 넣으세요.
 
 [web.act.save]
 note = The key question's button
@@ -1653,6 +1797,7 @@ fr = Enregistrer
 de = Speichern
 ja = 保存
 it = Salva
+ko = 저장
 
 [web.sgdb.remove_head]
 en = Remove the SteamGridDB key?
@@ -1663,6 +1808,7 @@ fr = Supprimer la clé SteamGridDB ?
 de = SteamGridDB-Schlüssel entfernen?
 ja = SteamGridDB キーを削除しますか？
 it = Rimuovere la chiave SteamGridDB?
+ko = SteamGridDB 키를 삭제할까요?
 
 [web.sgdb.remove_text]
 en = Box Art on the handheld stops asking SteamGridDB.
@@ -1673,6 +1819,7 @@ fr = Jaquettes sur la console n'interrogera plus SteamGridDB.
 de = Die Cover-Suche auf der Konsole fragt SteamGridDB dann nicht mehr.
 ja = 本体の「パッケージ画像」は SteamGridDB を使わなくなります。
 it = Copertine sulla console non chiederà più a SteamGridDB.
+ko = 기기의 표지 가져오기가 더 이상 SteamGridDB에 요청하지 않아요.
 
 [web.sgdb.removed]
 en = Key removed.
@@ -1683,6 +1830,7 @@ fr = Clé supprimée.
 de = Schlüssel entfernt.
 ja = キーを削除しました。
 it = Chiave rimossa.
+ko = 키를 삭제했어요.
 
 # ---- Settings: the card and Help ------------------------------------------------------------------
 
@@ -1695,6 +1843,7 @@ fr = La carte
 de = Die Karte
 ja = カード
 it = La scheda
+ko = 카드
 
 [web.card.show_hidden]
 note = A switch. .media is a folder's name, where covers are kept
@@ -1706,6 +1855,7 @@ fr = Afficher les dossiers masqués, comme .media et ses couvertures
 de = Versteckte Ordner zeigen, etwa .media mit den Covern
 ja = 隠しフォルダを表示（画像が入った .media など）
 it = Mostra le cartelle nascoste, come .media con le copertine
+ko = 숨김 폴더 보기 (예: 표지가 있는 .media)
 
 [web.help.head]
 en = Help
@@ -1716,6 +1866,7 @@ fr = Aide
 de = Hilfe
 ja = ヘルプ
 it = Aiuto
+ko = 도움말
 
 [web.help.text]
 en = The handheld's logs in one file, for a bug report. Network, headset and account names are masked.
@@ -1726,6 +1877,7 @@ fr = Les journaux de la console en un seul fichier, pour signaler un bug. Les no
 de = Die Protokolle der Konsole in einer Datei, für einen Fehlerbericht. Namen von Netzwerken, Kopfhörern und Konten werden unkenntlich gemacht.
 ja = 不具合の報告用に、本体のログを 1 つのファイルにまとめます。ネットワーク、ヘッドセット、アカウントの名前は伏せられます。
 it = I log della console in un unico file, per segnalare un bug. I nomi di reti, auricolari e account sono nascosti.
+ko = 버그 신고용으로 기기 로그를 파일 하나로 묶어요. 네트워크, 헤드셋, 계정 이름은 가려져요.
 
 [web.help.download]
 en = Download logs
@@ -1736,6 +1888,7 @@ fr = Télécharger les journaux
 de = Protokolle herunterladen
 ja = ログをダウンロード
 it = Scarica i log
+ko = 로그 다운로드
 
 # ---- Settings: the update over the cable ------------------------------------------------------------
 
@@ -1749,6 +1902,7 @@ fr = Mettre à jour ZyperOS
 de = ZyperOS aktualisieren
 ja = ZyperOS をアップデート
 it = Aggiorna ZyperOS
+ko = ZyperOS 업데이트
 
 [web.update.have]
 note = %s is a version ("1.0.0")
@@ -1760,6 +1914,7 @@ fr = Vous avez ZyperOS %s.
 de = Du hast ZyperOS %s.
 ja = お使いのバージョンは ZyperOS %s です。
 it = Hai ZyperOS %s.
+ko = 현재 버전: ZyperOS %s.
 
 [web.update.off]
 note = %s is the handheld's reason, a sentence or two
@@ -1771,6 +1926,7 @@ fr = Les mises à jour par l'ordinateur sont désactivées sur cette console. %s
 de = Updates über den Computer sind auf dieser Konsole aus. %s
 ja = この本体では、パソコン経由のアップデートがオフになっています。%s
 it = Gli aggiornamenti tramite computer sono disattivati su questa console. %s
+ko = 이 기기에서는 컴퓨터를 통한 업데이트가 꺼져 있어요. %s
 
 [web.update.installing]
 en = Installing ZyperOS %s on the handheld.
@@ -1781,6 +1937,7 @@ fr = Installation de ZyperOS %s sur la console.
 de = ZyperOS %s wird auf der Konsole installiert.
 ja = 本体に ZyperOS %s をインストール中です。
 it = Installazione di ZyperOS %s sulla console.
+ko = 기기에 ZyperOS %s 버전을 설치하는 중이에요.
 
 [web.update.work_starting]
 note = The update program's steps, beside its bar
@@ -1792,6 +1949,7 @@ fr = Démarrage
 de = Wird gestartet
 ja = 開始中
 it = Avvio
+ko = 시작 중
 
 [web.update.work_checking]
 en = Checking the files
@@ -1802,6 +1960,7 @@ fr = Vérification des fichiers
 de = Dateien werden geprüft
 ja = ファイルを確認中
 it = Verifica dei file
+ko = 파일 확인 중
 
 [web.update.work_copying]
 en = Copying the files that did not change
@@ -1812,6 +1971,7 @@ fr = Copie des fichiers inchangés
 de = Unveränderte Dateien werden kopiert
 ja = 変更のないファイルをコピー中
 it = Copia dei file non modificati
+ko = 바뀌지 않은 파일 복사 중
 
 [web.update.work_unpacking]
 en = Unpacking the update
@@ -1822,6 +1982,7 @@ fr = Décompression de la mise à jour
 de = Update wird entpackt
 ja = アップデートを展開中
 it = Estrazione dell'aggiornamento
+ko = 업데이트 압축 푸는 중
 
 [web.update.work_verifying]
 en = Checking every file
@@ -1832,6 +1993,7 @@ fr = Vérification de chaque fichier
 de = Jede Datei wird geprüft
 ja = すべてのファイルを確認中
 it = Verifica di ogni file
+ko = 모든 파일 확인 중
 
 [web.update.work_installing]
 en = Writing the system
@@ -1842,6 +2004,7 @@ fr = Écriture du système
 de = System wird geschrieben
 ja = システムを書き込み中
 it = Scrittura del sistema
+ko = 시스템 쓰는 중
 
 [web.update.working]
 note = A step, still going
@@ -1853,6 +2016,7 @@ fr = %s...
 de = %s ...
 ja = %s…
 it = %s...
+ko = %s...
 
 [web.update.working_pct]
 note = A step and how far ("45%")
@@ -1864,6 +2028,7 @@ fr = %s, %s...
 de = %s, %s ...
 ja = %s、%s…
 it = %s, %s...
+ko = %s, %s...
 
 [web.update.keep_cable]
 en = Keep the cable in. You can leave this page; the handheld goes on.
@@ -1874,6 +2039,7 @@ fr = Laissez le câble branché. Vous pouvez quitter cette page ; la console co
 de = Lass das Kabel eingesteckt. Du kannst diese Seite verlassen; die Konsole macht weiter.
 ja = ケーブルは挿したままにしてください。このページを離れても、本体は続行します。
 it = Lascia il cavo collegato. Puoi uscire da questa pagina: la console continua da sola.
+ko = 케이블을 연결한 채로 두세요. 이 페이지를 떠나도 기기는 계속 진행해요.
 
 [web.update.ready]
 note = An update is staged; %s is its version
@@ -1885,6 +2051,7 @@ fr = ZyperOS %s est prêt.
 de = ZyperOS %s ist bereit.
 ja = ZyperOS %s の準備ができました。
 it = ZyperOS %s è pronto.
+ko = ZyperOS %s 버전이 준비됐어요.
 
 [web.update.restart_text]
 en = Restart the handheld to install it. It takes about 10 seconds.
@@ -1895,6 +2062,7 @@ fr = Redémarrez la console pour l'installer. Cela prend environ 10 secondes.
 de = Starte die Konsole neu, um es zu installieren. Das dauert etwa 10 Sekunden.
 ja = 本体を再起動するとインストールされます。約 10 秒かかります。
 it = Riavvia la console per installarlo. Ci vogliono circa 10 secondi.
+ko = 설치하려면 기기를 다시 시작하세요. 10초 정도 걸려요.
 
 [web.update.restart]
 note = A button
@@ -1906,6 +2074,7 @@ fr = Redémarrer la console
 de = Konsole neu starten
 ja = 本体を再起動
 it = Riavvia la console
+ko = 기기 다시 시작
 
 [web.update.sending]
 en = Sending ZyperOS %s to the handheld.
@@ -1916,6 +2085,7 @@ fr = Envoi de ZyperOS %s vers la console.
 de = ZyperOS %s wird an die Konsole gesendet.
 ja = ZyperOS %s を本体に送信中です。
 it = Invio di ZyperOS %s alla console.
+ko = 기기로 ZyperOS %s 버전을 보내는 중이에요.
 
 [web.update.next]
 en = Next, the handheld checks the signature and every file, then installs. Keep the cable in.
@@ -1926,6 +2096,7 @@ fr = Ensuite, la console vérifie la signature et chaque fichier, puis installe.
 de = Danach prüft die Konsole die Signatur und jede Datei und installiert dann. Lass das Kabel eingesteckt.
 ja = 次に、本体が署名とすべてのファイルを確認してからインストールします。ケーブルは挿したままにしてください。
 it = Poi la console verifica la firma e ogni file, e infine installa. Lascia il cavo collegato.
+ko = 다음으로 기기가 서명과 모든 파일을 확인한 다음 설치해요. 케이블을 연결한 채로 두세요.
 
 [web.update.uptodate]
 note = Why the last try stopped short
@@ -1937,6 +2108,7 @@ fr = La console a déjà cette version.
 de = Die Konsole hat diese Version schon.
 ja = 本体はすでにこのバージョンです。
 it = La console ha già questa versione.
+ko = 기기에 이미 이 버전이 있어요.
 
 [web.update.needs_system_send]
 note = review: ZyperOS Installer is the computer app's name, kept as it is
@@ -1948,6 +2120,7 @@ fr = Cette mise à jour nécessite une image système plus récente que celle de
 de = Dieses Update braucht ein neueres Systemimage als das der Konsole. Sende auch die Systemdateien.
 ja = このアップデートには、本体より新しいシステムイメージが必要です。システムファイルも送ってください。
 it = Questo aggiornamento richiede un'immagine di sistema più recente di quella della console. Invia anche i file di sistema.
+ko = 이 업데이트에는 기기보다 새로운 시스템 이미지가 필요해요. 시스템 파일도 함께 보내세요.
 
 [web.update.needs_system_installer]
 en = This update needs a newer system image than the handheld has. Use the ZyperOS Installer.
@@ -1958,6 +2131,7 @@ fr = Cette mise à jour nécessite une image système plus récente que celle de
 de = Dieses Update braucht ein neueres Systemimage als das der Konsole. Nutze den ZyperOS Installer.
 ja = このアップデートには、本体より新しいシステムイメージが必要です。ZyperOS Installer をお使いください。
 it = Questo aggiornamento richiede un'immagine di sistema più recente di quella della console. Usa ZyperOS Installer.
+ko = 이 업데이트에는 기기보다 새로운 시스템 이미지가 필요해요. ZyperOS Installer를 사용하세요.
 
 [web.update.too_big]
 en = The new system does not fit this card's system slots. Use the ZyperOS Installer.
@@ -1968,6 +2142,7 @@ fr = Le nouveau système ne tient pas dans les emplacements système de cette ca
 de = Das neue System passt nicht in die Systemslots dieser Karte. Nutze den ZyperOS Installer.
 ja = 新しいシステムがこのカードのシステム領域に収まりません。ZyperOS Installer をお使いください。
 it = Il nuovo sistema non entra negli slot di sistema di questa scheda. Usa ZyperOS Installer.
+ko = 새 시스템이 이 카드의 시스템 슬롯에 맞지 않아요. ZyperOS Installer를 사용하세요.
 
 [web.update.battery]
 en = Charge the handheld to 25%% first.
@@ -1978,6 +2153,7 @@ fr = Chargez d'abord la console à 25 %%.
 de = Lade die Konsole zuerst auf 25\u00a0%% auf.
 ja = 先に本体を 25%% まで充電してください。
 it = Prima carica la console fino al 25%%.
+ko = 먼저 기기를 25%%까지 충전하세요.
 
 [web.update.space]
 en = Not enough room on the card for the update. Free up some room.
@@ -1988,6 +2164,7 @@ fr = Pas assez d'espace sur la carte pour la mise à jour. Libérez de l'espace.
 de = Nicht genug Platz auf der Karte für das Update. Schaffe etwas Platz.
 ja = カードにアップデート用の空き容量が足りません。空きを作ってください。
 it = Spazio insufficiente sulla scheda per l'aggiornamento. Libera un po' di spazio.
+ko = 카드에 업데이트할 공간이 부족해요. 공간을 확보하세요.
 
 [web.update.refused]
 en = The update was refused.
@@ -1998,6 +2175,7 @@ fr = La mise à jour a été refusée.
 de = Das Update wurde abgelehnt.
 ja = アップデートが拒否されました。
 it = L'aggiornamento è stato rifiutato.
+ko = 업데이트가 거부됐어요.
 
 [web.update.stopped]
 en = The last update stopped before the end. Send the files again.
@@ -2008,6 +2186,7 @@ fr = La dernière mise à jour s'est arrêtée avant la fin. Renvoyez les fichie
 de = Das letzte Update wurde vorzeitig beendet. Sende die Dateien erneut.
 ja = 前回のアップデートは途中で止まりました。ファイルをもう一度送ってください。
 it = L'ultimo aggiornamento si è interrotto prima della fine. Invia di nuovo i file.
+ko = 지난 업데이트가 끝나기 전에 멈췄어요. 파일을 다시 보내세요.
 
 [web.update.looking]
 en = Looking for the newest release...
@@ -2018,6 +2197,7 @@ fr = Recherche de la dernière version...
 de = Suche die neueste Version ...
 ja = 最新リリースを確認中…
 it = Ricerca della versione più recente...
+ko = 최신 릴리스를 찾는 중...
 
 [web.update.no_release]
 en = ZyperOS has no release on GitHub yet.
@@ -2028,6 +2208,7 @@ fr = ZyperOS n'a pas encore de version sur GitHub.
 de = ZyperOS hat noch keine Version auf GitHub.
 ja = ZyperOS はまだ GitHub でリリースされていません。
 it = ZyperOS non ha ancora una versione su GitHub.
+ko = 아직 GitHub에 ZyperOS 릴리스가 없어요.
 
 [web.gh.answered_stop]
 note = Why the newest release could not be read: GitHub's HTTP status
@@ -2039,6 +2220,7 @@ fr = GitHub a répondu %d.
 de = GitHub antwortete %d.
 ja = GitHub の応答：%d。
 it = GitHub ha risposto %d.
+ko = GitHub 응답 %d.
 
 [web.update.no_github]
 en = Could not reach GitHub. Check this computer's internet.
@@ -2049,6 +2231,7 @@ fr = Impossible de joindre GitHub. Vérifiez la connexion Internet de cet ordina
 de = GitHub ist nicht erreichbar. Prüfe die Internetverbindung dieses Computers.
 ja = GitHub に接続できませんでした。このパソコンのインターネット接続を確認してください。
 it = Impossibile raggiungere GitHub. Controlla la connessione a Internet di questo computer.
+ko = GitHub에 연결하지 못했어요. 이 컴퓨터의 인터넷을 확인하세요.
 
 [web.update.none_for]
 note = %s is the release's version
@@ -2060,6 +2243,7 @@ fr = La dernière version, %s, n'a pas de mise à jour pour cette console.
 de = Die neueste Version, %s, hat kein Update für diese Konsole.
 ja = 最新リリース %s には、この本体用のアップデートがありません。
 it = La versione più recente, %s, non ha un aggiornamento per questa console.
+ko = 최신 릴리스 %s에는 이 기기용 업데이트가 없어요.
 
 [web.update.newest]
 en = ZyperOS %s is the newest.
@@ -2070,6 +2254,7 @@ fr = ZyperOS %s est la dernière version.
 de = ZyperOS %s ist die neueste Version.
 ja = ZyperOS %s が最新です。
 it = ZyperOS %s è la versione più recente.
+ko = ZyperOS %s 버전이 최신이에요.
 
 [web.update.out]
 note = The newest release's version, then the handheld's
@@ -2081,6 +2266,7 @@ fr = ZyperOS %s est disponible. Vous avez %s.
 de = ZyperOS %s ist da. Du hast %s.
 ja = ZyperOS %s が公開されました。お使いのバージョンは %s です。
 it = È uscito ZyperOS %s. Hai la %s.
+ko = ZyperOS %s 버전이 나왔어요. 현재 버전: %s.
 
 [web.update.out_system]
 note = The same when only the handheld's system image is older than the newest release (its ZyperOS folder has it already, on a card with two system slots): the newest release's version, then the system's
@@ -2092,6 +2278,7 @@ fr = ZyperOS %s est disponible. Le système de la console est en version %s.
 de = ZyperOS %s ist da. Das System der Konsole hat Version %s.
 ja = ZyperOS %s が公開されました。本体のシステムは %s です。
 it = È uscito ZyperOS %s. Il sistema della console è alla %s.
+ko = ZyperOS %s 버전이 나왔어요. 기기의 시스템: %s.
 
 [web.update.download_text]
 note = Step 1, over a link for each file (its name): how many files (always two or four) and their size
@@ -2103,6 +2290,7 @@ fr = Téléchargez la mise à jour : %d fichiers, %s, depuis GitHub.
 de = Lade das Update herunter: %d Dateien, %s, von GitHub.
 ja = GitHub からアップデートをダウンロード：%d 個のファイル、%s。
 it = Scarica l'aggiornamento: %d file, %s, da GitHub.
+ko = 업데이트를 다운로드하세요: GitHub에서 파일 %d개, %s.
 
 [web.update.drop]
 note = Step 2
@@ -2114,6 +2302,7 @@ fr = Déposez-les ici ou choisissez-les. La console les vérifie avant d'install
 de = Zieh sie hierher oder wähle sie aus. Die Konsole prüft sie vor der Installation.
 ja = ここにドロップするか、ファイルを選んでください。本体はインストール前に確認します。
 it = Trascinali qui o sceglili. La console li verifica prima di installare.
+ko = 여기에 끌어다 놓거나 선택하세요. 기기가 설치 전에 확인해요.
 
 [web.update.files]
 note = Before the newest release is known: %s is a file's name
@@ -2125,6 +2314,7 @@ fr = Les fichiers de la mise à jour : %s et son .zpk.
 de = Die Dateien des Updates: %s und die zugehörige .zpk.
 ja = アップデートのファイル：%s とその .zpk。
 it = I file dell'aggiornamento: %s e il suo .zpk.
+ko = 업데이트 파일: %s 및 .zpk 파일.
 
 [web.update.choose]
 note = A button: the computer's file picker
@@ -2136,6 +2326,7 @@ fr = Choisir des fichiers
 de = Dateien auswählen
 ja = ファイルを選択
 it = Scegli file
+ko = 파일 선택
 
 [web.update.odd]
 note = %s is the files' names, joined by web.sep.list
@@ -2147,6 +2338,7 @@ fr = Pas un fichier de mise à jour pour cette console : %s
 de = Keine Updatedatei für diese Konsole: %s
 ja = この本体のアップデートファイルではありません：%s
 it = Non è un file di aggiornamento per questa console: %s
+ko = 이 기기의 업데이트 파일이 아니에요: %s
 
 [web.sep.list]
 note = Between names in a list
@@ -2158,6 +2350,7 @@ fr = ", "
 de = ", "
 ja = 、
 it = ", "
+ko = ", "
 
 [web.update.no_room]
 note = The update's size, and the room the card has
@@ -2169,6 +2362,7 @@ fr = Pas assez d'espace sur la carte : la mise à jour nécessite %s, la carte 
 de = Nicht genug Platz auf der Karte: Das Update braucht %s, auf der Karte sind %s frei.
 ja = カードの空き容量が足りません：アップデートには %s 必要ですが、空きは %s です。
 it = Spazio insufficiente sulla scheda: l'aggiornamento richiede %s, la scheda ha %s liberi.
+ko = 카드 공간이 부족해요. 업데이트에 필요한 공간은 %s, 남은 공간은 %s예요.
 
 [web.update.no_answer]
 en = the handheld stopped answering
@@ -2179,6 +2373,7 @@ fr = la console ne répond plus
 de = die Konsole antwortet nicht mehr
 ja = 本体が応答しなくなりました
 it = la console ha smesso di rispondere
+ko = 기기가 응답하지 않아요
 
 [web.update.not_started]
 en = The update did not start on the handheld. Try again.
@@ -2189,6 +2384,7 @@ fr = La mise à jour n'a pas démarré sur la console. Réessayez.
 de = Das Update ist auf der Konsole nicht gestartet. Versuche es erneut.
 ja = 本体でアップデートが始まりませんでした。もう一度お試しください。
 it = L'aggiornamento non è partito sulla console. Riprova.
+ko = 기기에서 업데이트가 시작되지 않았어요. 다시 시도하세요.
 
 [web.update.restarting]
 en = The handheld is restarting to install the update.
@@ -2199,6 +2395,7 @@ fr = La console redémarre pour installer la mise à jour.
 de = Die Konsole startet neu, um das Update zu installieren.
 ja = アップデートをインストールするため、本体を再起動しています。
 it = La console si sta riavviando per installare l'aggiornamento.
+ko = 업데이트를 설치하려고 기기가 다시 시작하고 있어요.
 
 [web.update.page_stops]
 en = This page stops with it. Open File Transfer again on the handheld to come back.
@@ -2209,6 +2406,7 @@ fr = Cette page s'arrête avec elle. Rouvrez Transfert de fichiers sur la consol
 de = Diese Seite endet damit. Öffne die Dateiübertragung auf der Konsole erneut, um zurückzukehren.
 ja = このページも一緒に停止します。戻るには、本体でもう一度ファイル転送を開いてください。
 it = Questa pagina si ferma con lei. Riapri Trasferimento file sulla console per tornare.
+ko = 이 페이지도 함께 멈춰요. 다시 오려면 기기에서 파일 전송을 다시 여세요.
 
 # ---- a phone's sign-in sheet, on the handheld's own network (res/web/captive.js) ---------------------
 
@@ -2222,6 +2420,7 @@ fr = Les téléchargements nécessitent Safari.
 de = Downloads brauchen Safari.
 ja = ダウンロードには Safari が必要です。
 it = Per scaricare serve Safari.
+ko = 다운로드하려면 Safari가 필요해요.
 
 [web.captive.ios_text]
 note = Cancel and Use Without Internet are the iPhone's own buttons: the words iOS shows in this language. %s is the handheld's address, in bold. review: iOS's labels
@@ -2233,6 +2432,7 @@ fr = Touchez Annuler, puis Utiliser sans Internet. Ouvrez ensuite %s dans Safari
 de = Tippe auf „Abbrechen“ und dann auf „Ohne Internet verwenden“. Öffne dann %s in Safari.
 ja = 「キャンセル」をタップし、「インターネットなしで使用」をタップします。次に Safari で %s を開いてください。
 it = Tocca Annulla, poi Usa senza Internet. Quindi apri %s in Safari.
+ko = 취소를 누른 다음 인터넷 없이 사용을 누르세요. 그다음 Safari에서 %s 주소를 여세요.
 
 [web.captive.android_head]
 note = The same on Android, whose sheet cannot pick a file
@@ -2244,6 +2444,7 @@ fr = Les envois nécessitent Chrome.
 de = Uploads brauchen Chrome.
 ja = アップロードには Chrome が必要です。
 it = Per caricare serve Chrome.
+ko = 업로드하려면 Chrome이 필요해요.
 
 [web.captive.android_text]
 note = %1$s is the sheet's ⋮ menu; Use this network as is is Android's own item, in its words in this language. %2$s is the address. review: Android's label
@@ -2255,6 +2456,7 @@ fr = Touchez %1$s, puis Utiliser ce réseau tel quel. Ouvrez ensuite %2$s dans C
 de = Tippe auf %1$s und dann auf „Netzwerk im Istzustand verwenden“. Öffne dann %2$s in Chrome.
 ja = %1$s をタップし、「このネットワークをそのまま使用」をタップします。次に Chrome で %2$s を開いてください。
 it = Tocca %1$s, poi Usa questa rete così com'è. Quindi apri %2$s in Chrome.
+ko = %1$s 메뉴를 누른 다음 이 네트워크를 그대로 사용을 누르세요. 그다음 Chrome에서 %2$s 주소를 여세요.
 
 [web.act.select]
 note = A row's menu: picks the file or folder; once one is picked a press on a row picks it too, and a bar at the foot moves or deletes all the rows picked (or they are dragged onto a folder together)
@@ -2266,6 +2468,7 @@ fr = Sélectionner
 de = Auswählen
 ja = 選択
 it = Seleziona
+ko = 선택
 
 [web.act.deselect]
 note = A row's menu on a picked row: unpicks it
@@ -2277,6 +2480,7 @@ fr = Désélectionner
 de = Abwählen
 ja = 選択を解除
 it = Deseleziona
+ko = 선택 해제
 
 [web.move.count]
 note = The chip that follows the pointer while several picked files and folders are dragged
@@ -2294,6 +2498,7 @@ de.other = %d Elemente
 ja = %d 項目
 it.one = %d elemento
 it.other = %d elementi
+ko = %d개 항목
 
 [web.move.done_named]
 note = A toast after one file or folder was moved (dragged onto a folder, or Move to folder), with Undo after it; %1$s is its name, %2$s the folder's
@@ -2305,6 +2510,7 @@ fr = %1$s déplacé dans %2$s
 de = %1$s nach %2$s verschoben
 ja = %1$s を %2$s に移動しました
 it = %1$s spostato in %2$s
+ko = %1$s을(를) %2$s 폴더로 옮겼어요
 
 [web.move.done_n]
 note = A toast after several picked files and folders were moved, with Undo after it; %1$d is how many, %2$s the folder's name
@@ -2322,6 +2528,7 @@ de.other = %1$d Elemente nach %2$s verschoben
 ja = %1$d 件を %2$s に移動しました
 it.one = %1$d elemento spostato in %2$s
 it.other = %1$d elementi spostati in %2$s
+ko = 항목 %1$d개를 %2$s 폴더로 옮겼어요
 
 [web.act.undo]
 note = The button in the toast after a move: moves each back to the folder it came from
@@ -2333,6 +2540,7 @@ fr = Annuler
 de = Rückgängig
 ja = 元に戻す
 it = Annulla
+ko = 실행 취소
 
 [web.move.undone]
 note = A toast after Undo moved them back where they were
@@ -2344,6 +2552,7 @@ fr = Déplacement annulé.
 de = Zurückverschoben.
 ja = 元の場所に戻しました。
 it = Spostamento annullato.
+ko = 원래대로 옮겼어요.
 
 [web.console.kept]
 note = A line on a console's own folder (GBA, NES... at the top of ROMs or Save States): in its row's menu, which has no Rename, Move or Delete, and as a toast when someone tries to drag or pick it
@@ -2355,6 +2564,7 @@ fr = Les dossiers des consoles restent en place pour que ZyperOS trouve leurs je
 de = Konsolenordner bleiben, wo sie sind, damit ZyperOS ihre Spiele findet.
 ja = システムのフォルダは、ZyperOS がゲームを見つけられるようにそのまま残ります。
 it = Le cartelle delle console restano dove sono, così ZyperOS trova i loro giochi.
+ko = 기종 폴더는 ZyperOS가 게임을 찾을 수 있도록 제자리에 남아요.
 
 [web.sel.count]
 note = The bar at the foot of the list while rows are picked: how many files and folders are picked (followed by their size when they are all files)
@@ -2372,6 +2582,7 @@ de.other = %d ausgewählt
 ja = %d 件を選択中
 it.one = %d selezionato
 it.other = %d selezionati
+ko = %d개 선택됨
 
 [web.sel.all]
 note = The bar's button that picks every file and folder in the folder shown
@@ -2383,6 +2594,7 @@ fr = Tout sélectionner
 de = Alle auswählen
 ja = すべて選択
 it = Seleziona tutto
+ko = 모두 선택
 
 [web.sel.clear]
 note = The bar's ✕, for a screen reader: puts down every pick
@@ -2394,6 +2606,7 @@ fr = Effacer la sélection
 de = Auswahl aufheben
 ja = 選択を解除
 it = Annulla selezione
+ko = 선택 해제
 
 [web.act.move_to]
 note = A row's menu and the bar's button: opens a panel to pick the folder the file or folder (or every one picked) moves to, on the card
@@ -2405,6 +2618,7 @@ fr = Déplacer vers un dossier
 de = In Ordner verschieben
 ja = フォルダへ移動
 it = Sposta in cartella
+ko = 폴더로 이동
 
 [web.moveto.head]
 note = Move to folder's panel heading for one file or folder; %s is its name. The folder it goes to is picked below
@@ -2416,6 +2630,7 @@ fr = Déplacer %s vers
 de = %s verschieben nach
 ja = %s の移動先
 it = Sposta %s in
+ko = %s 옮길 위치
 
 [web.moveto.head_n]
 note = Move to folder's panel heading for several picked files and folders; %d is how many
@@ -2433,6 +2648,7 @@ de.other = %d Elemente verschieben nach
 ja = %d 件の移動先
 it.one = Sposta %d elemento in
 it.other = Sposta %d elementi in
+ko = 항목 %d개를 옮길 위치
 
 [web.moveto.go]
 note = Move to folder's main button; %s is the name of the folder the panel shows, where they go
@@ -2444,6 +2660,7 @@ fr = Déplacer dans %s
 de = Nach %s verschieben
 ja = %s に移動
 it = Sposta in %s
+ko = %s 폴더로 이동
 
 [web.moveto.this_folder]
 note = Move to folder's panel: beside the folder the files are in now, in its list of folders
@@ -2455,6 +2672,7 @@ fr = dossier actuel
 de = aktueller Ordner
 ja = 現在のフォルダ
 it = cartella attuale
+ko = 현재 폴더
 
 [web.moveto.already]
 note = Move to folder's panel, under the folders, when it shows the folder the files are in now: the button is off
@@ -2466,6 +2684,7 @@ fr = Ils sont déjà dans ce dossier.
 de = Sie sind bereits in diesem Ordner.
 ja = すでにこのフォルダにあります。
 it = Sono già in questa cartella.
+ko = 이미 이 폴더에 있어요.
 
 [web.moveto.inside]
 note = Move to folder's panel, when it shows a folder inside one of the folders being moved: the button is off
@@ -2477,6 +2696,7 @@ fr = Un dossier ne peut pas aller dans lui-même.
 de = Ein Ordner kann nicht in sich selbst verschoben werden.
 ja = フォルダをそれ自体の中には移動できません。
 it = Una cartella non può andare dentro se stessa.
+ko = 폴더를 자기 안으로 옮길 수 없어요.
 
 [web.moveto.pick_console]
 note = Move to folder's panel, when it shows ROMs itself: the button is off, because a game there is on no console's shelf
@@ -2488,6 +2708,7 @@ fr = Les jeux vont dans le dossier d'une console.
 de = Spiele gehören in den Ordner einer Konsole.
 ja = ゲームは各機種のフォルダに入れます。
 it = I giochi vanno nella cartella di una console.
+ko = 게임은 기종 폴더에 넣어야 해요.
 
 [web.moveto.no_folders]
 note = Move to folder's panel, where the folder shown has no folders in it
@@ -2499,6 +2720,7 @@ fr = Aucun dossier ici.
 de = Hier gibt es keine Ordner.
 ja = ここにはフォルダがありません。
 it = Nessuna cartella qui.
+ko = 여기에는 폴더가 없어요.
 
 [web.del.many_head]
 note = The question before several picked files and folders are deleted; %d is how many
@@ -2516,6 +2738,7 @@ de.other = %d Elemente löschen?
 ja = %d 件を削除しますか？
 it.one = Eliminare %d elemento?
 it.other = Eliminare %d elementi?
+ko = 항목 %d개를 삭제할까요?
 
 [web.del.many_in]
 note = The question before several are deleted, when folders among them hold files; %s is web.del.files ("48 files")
@@ -2527,3 +2750,4 @@ fr = Tout le contenu des dossiers est aussi supprimé : %s.
 de = Alles in den Ordnern wird ebenfalls gelöscht: %s.
 ja = フォルダの中身もすべて削除されます：%s。
 it = Viene eliminato anche tutto il contenuto delle cartelle: %s.
+ko = 폴더 안의 것도 모두 삭제돼요: %s.
