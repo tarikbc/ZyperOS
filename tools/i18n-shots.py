@@ -394,7 +394,7 @@ EXTRA = {
                                        "--video-size", "1920x1080", "--video-trouble", "too-big"]),
     "video-no-picture": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--video", "hidden",
                                           "--video-size", "1920x1080", "--video-trouble", "no-picture"]),
-    # MP4's lock screen, its panel with the bar a hold fills: over music, and
+    # MP4's lock screen, its panel, and the pill a hold fills over it: over music, and
     # over a video, where the panel is the same and the picture is under it
     # The home on MP4 with the card's one film: its line counts "1 video"
     # (shelf.videos' one form). Until 2026-12-01 no shot drew it: a question's
@@ -440,11 +440,13 @@ EXTRA = {
     # asks MusicBrainz, which no shot can hold still)
     "mp4-menu-art": ("media", "MP4", ["--screen", "games", "--menu", "Album Art"]),
     "mp4-locked": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--locked"]),
-    # ...with music playing: how to turn off, POWER held, under the bar
+    # ...with music playing: how to turn off, POWER held, under how to unlock
     "mp4-locked-music": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--locked-music"]),
     # MENU+L2's lock on any screen (src/menukeys_screen.h), its unlock held
-    # half way; and MENU+L1's notice over the shelf
+    # half way (the pill over it); as a press shows it, no hold; and MENU+L1's
+    # notice over the shelf
     "menu-locked": ("demo", "PS1", ["--menu-lock", ".5"]),
+    "menu-locked-press": ("demo", "PS1", ["--menu-lock", "0"]),
     "menu-shot-notice": ("demo", "PS1", ["--screen", "games", "--menu-shot-notice"]),
     "mp4-locked-video": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--video", "hidden", "--locked"]),
     "tour-lang": ("demo", "PS1", ["--tour", "lang", "3500"]),
@@ -465,7 +467,7 @@ EXTRA = {
     "tour-lock": ("demo", "PS1", ["--tour", "lock", "2600"]),
     "tour-lock-wrong": ("demo", "PS1", ["--tour", "lock", "3000", "--tour-wrong", "l2", "420"]),
     "tour-lock-wrong-menu": ("demo", "PS1", ["--tour", "lock", "3000", "--tour-wrong", "menu", "420"]),
-    # Unlock the Screen: SELECT and START held, the lock's bar filling, and
+    # Unlock the Screen: SELECT and START held, the unlock's pill filling, and
     # a wrong press's answer
     "tour-unlock": ("demo", "PS1", ["--tour", "unlock", "2000", "--tour-held", "1000"]),
     "tour-unlock-wrong": ("demo", "PS1", ["--tour", "unlock", "3000", "--tour-wrong", "a", "420"]),
@@ -1911,8 +1913,17 @@ for _kind in ("tiles", "starting", "waiting", "looking", "found", "joining", "li
               "failed-code", "cable-tiles", "cable-waiting", "cable-joining", "failed-cable",
               "cable-tiles-host", "failed-cable-join", "held", "lost-ask"):
     EXTRA.setdefault("link-" + _kind, ("demo", "GB", ["--screen", "games", "--link", _kind]))
-# ...and the joiner's keyboard asking for the code the host shows
-EXTRA.setdefault("keyboard-link", ("demo", "PS1", ["--keyboard", "0", "48", "--kb-link"]))
+# ...and the joiner's number pad asking for the code the host shows (DESIGN.md
+# 11.5): its four places empty and the focus on 1, as it opens; two digits
+# typed and the focus on the 8 just typed; all four, on done; and three,
+# on delete
+EXTRA.setdefault("keypad-link", ("demo", "PS1", ["--keypad", "4", "--kb-link"]))
+EXTRA.setdefault("keypad-link-typed", ("demo", "PS1", ["--keypad", "4", "48", "--kpsel", "2", "1",
+                                                       "--kb-link"]))
+EXTRA.setdefault("keypad-link-full", ("demo", "PS1", ["--keypad", "4", "4821", "--kpsel", "3", "2",
+                                                      "--kb-link"]))
+EXTRA.setdefault("keypad-link-delete", ("demo", "PS1", ["--keypad", "4", "482", "--kpsel", "3", "0",
+                                                        "--kb-link"]))
 for _name, _kind in (("gamemenu-link", "linked"), ("gamemenu-link-waiting", "waiting"),
                      ("gamemenu-link-lost", "lost"), ("gamemenu-link-no-adapter", "no-adapter")):
     EXTRA.setdefault(_name, ("demo", "GB", ["--screen", "games", "--gamemenu", "4", "--link", _kind]))
@@ -2393,11 +2404,37 @@ def clone(src, dst):
         shutil.copytree(src, dst, symlinks=True)
 
 
+# A card's folders that nothing writes while it is shot, as make_cards made
+# them: the system icons on every card, the menu music, the tutorial's
+# pictures and the Shader list's from res/, and the stand-in BIOS files. No
+# shot's files go there (SHOT_FILES, SHOT_TEXT), and the launcher writes
+# only STATE.
+READ_ONLY = ("ZyperOS/res", "ZyperOS/system-icons", "Bios")
+
+
+def clone_card(src, dst):
+    """A card of make_cards as dst, a run's own to write but for READ_ONLY,
+    which are src's, linked. Each run copied its cards whole: where the file
+    system clones (APFS) that cost nothing, but where it cannot (ext4 and
+    overlayfs, as in Docker and on GitHub's runners) it was 316 MB a run,
+    49 MB of each card the same res/ folders, and every handheld and
+    language at once (72 runs in tools/merge-train.py's Linux half) ran the disk
+    out: ENOSPC under /tmp/zyperos-i18n-en-.../demo, more with each
+    handheld added. What a run copies now is what its shots may write, about
+    3 MB, whatever the file system."""
+    def read_only(folder, names):
+        return [n for n in names if (Path(folder) / n).relative_to(src).as_posix() in READ_ONLY]
+
+    shutil.copytree(src, dst, symlinks=True, ignore=read_only)
+    for rel in READ_ONLY:
+        if (src / rel).is_dir():
+            (dst / rel).symlink_to(src / rel, target_is_directory=True)
+
+
 def clone_cards(template, tmp):
-    """The cards of make_cards into tmp/, a run's own to write: eighteen
-    runs share one copy's blocks and take a quarter of a second each"""
+    """The cards of make_cards into tmp/, a run's own to write (clone_card)"""
     for name in CARDS:
-        clone(template / name, Path(tmp) / name)
+        clone_card(template / name, Path(tmp) / name)
     return {name: Path(tmp) / name for name in CARDS}
 
 

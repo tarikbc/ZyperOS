@@ -1641,16 +1641,34 @@ bool plat_cable_sense(link_sense *o)
 	}
 	return true;
 }
-bool plat_usb_power(usb_power *out) { (void)out; return false; }
-bool plat_usb_power_grant(unsigned plug) { (void)plug; return false; }
-bool plat_usb_power_mode(bool automatic) { (void)automatic; return false; }
-bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n)
+/* plastron's usbrole, which makes the port a host for what wants power on
+ * the AXP2202's Type-C logic's word, and what the port then powers: a
+ * phone's tethering, an iPhone, the Link Cable's other handheld (usbhost.c,
+ * shared with the Pixel 2's) */
+#include "usbhost.c"
+
+/* The Link Cable's joiner (usbpeer.h): usb0's address taken off while it
+ * joins, where it is up (Developer Mode's boot bind, a File Transfer before):
+ * down, as the link let go takes it (brick_cablenet.c's cn_net_down), the
+ * kernel keeps no local route to it, so should the other one's cable
+ * network be the same block (cableid.h), the hello and the game's
+ * connection still leave the handheld. Back up after only where the join
+ * took it down. */
+static bool cable_join_took;
+
+void plat_cable_join(bool on)
 {
-	(void)act; (void)ifname; (void)in; (void)ip; (void)n;
-	return false;
+	link_setup();
+	if (on && !cable_join_took && cn_there() && cn_up()) {
+		cable_join_took = true;
+		fprintf(stderr, "usb: usb0 down while the Link Cable joins over the cable\n");
+		cablenet_ask(CN_DOWN);
+	} else if (!on && cable_join_took) {
+		cable_join_took = false;
+		fprintf(stderr, "usb: the Link Cable joins no more: usb0 up again\n");
+		cablenet_ask(CN_UP);
+	}
 }
-bool plat_usb_iphone(void) { return false; }
-void plat_cable_join(bool on) { (void)on; }
 
 /* The controller lets go of the cable and takes it again, so the computer
  * sees the Brick plugged in afresh, when the link needs it (cablefresh.h):

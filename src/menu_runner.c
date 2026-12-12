@@ -771,6 +771,16 @@ kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n)
 	return result;
 }
 
+kb_result keyboard_prompt_digits(app *a, const char *title, char *buf, int cap, int places)
+{
+	keyboard_transition tr = { .a = a };
+	kb_result result = kb_prompt_digits(a->r, &a->in, title, buf, cap, places,
+	                                    keyboard_panel, keyboard_idle, &tr);
+	if (a->in.quit_requested) a->running = false;
+	memset(&a->in, 0, sizeof a->in);
+	return result;
+}
+
 static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 {
 	wifi_ui *w = ctx;

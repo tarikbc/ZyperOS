@@ -415,6 +415,18 @@ bool diatom_port_input_axes(int16_t axes[4]);
  * written, on a handheld with no left stick. */
 bool diatom_port_input_lstick(int16_t *x, int16_t *y);
 
+/* Whether a hand is on a stick: either of the handheld's two, either axis,
+ * off its dead middle, whatever the core or the d-pad does with it (the
+ * analog games read both sticks, the d-pad takes the left one, a core may
+ * read neither). The dead middle is the launcher's own for this handheld
+ * (its src/inengine.c, ie_sticks_pushed: its table's or the kernel's flat,
+ * whichever is wider, from the middle of the axis's range), so a stick at
+ * rest inside it is nobody; where the handheld's reader already took the
+ * middle out (the Smart Pro, the Brick Pro) any push the reader reports is
+ * one. For Auto Off, with the buttons (SETIDLE). Read at the last poll.
+ * False on a handheld with no sticks. */
+bool diatom_port_input_sticks_pushed(void);
+
 /* The buttons that went down during the last poll, whether they are held now
  * or were let go again before it ended: a tap that went down and up between
  * two polls is here and not in diatom_port_input_state. A slow game polls
@@ -586,6 +598,19 @@ void diatom_port_hud(bool on, double fps, double speed);
  * after a level step. A port with no screen of its own implements this as a
  * no-op and is correct. */
 void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done);
+
+/* SELECT held as the launcher's MENU Button (RUN menu=select, chord.h): the
+ * level bar's MENU kind (osdbar.h, OSDBAR_MENU) over the game, its segments
+ * filling on the port's own clock over `ms`, `at` of which have gone
+ * already, and then full for as long as it stays on: SELECT is MENU then,
+ * and opens the menu as it is let go. `mark` is MENU's key as the launcher
+ * writes it (RUN menumark=): "" its three dots, else its word. on=false
+ * takes it off at once, as the bar goes after a level step: let go early, a
+ * chord, or the menu opening. A port with no screen of its own implements
+ * this as a no-op and is correct. */
+void diatom_port_menu_hold(bool on, unsigned ms, unsigned at, const char *mark);
+/* (Full, the port draws MENU's check coming in at the pill's right end on
+ * its own clock, in quick: osdbar_look's done.) */
 
 /* Hold the CPU at its top clock (`cpu`), and the GPU at its top with it
  * (`gpu`), or give each clock back to its governor. The host says true while

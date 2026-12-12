@@ -409,6 +409,10 @@ window.ZYPER_TOKENS = {
       "ms": 1000,
       "curve": "-"
     },
+    "arm-tap": {
+      "ms": 40,
+      "curve": "-"
+    },
     "hold-boost": {
       "ms": 1000,
       "curve": "-"

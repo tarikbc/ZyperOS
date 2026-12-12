@@ -17,10 +17,21 @@ void batt_eta_note(batt_eta *e, uint32_t now, int pct, bool charging)
 	 * from, and nothing forgotten either; the next one carries on */
 	if (pct < 0) return;
 	if (!e->have) {
+		/* The first reading of a start. What was kept from before the
+		 * power-off holds if no charge came in between: then the average
+		 * goes on, its trust where it was */
+		if (e->kept && pct <= e->kept_pct) {
+			e->rated = true;
+			e->rated_at = now - e->kept_trust;
+		} else {
+			memset(e, 0, sizeof *e);
+		}
+		e->kept = false;
 		/* The reading at start is somewhere inside a percent, so it is no
 		 * edge; the first fall after it is */
 		e->have = true;
 		e->pct = pct;
+		e->seg_at = now;
 		return;
 	}
 	if (pct > e->pct) {
@@ -28,6 +39,7 @@ void batt_eta_note(batt_eta *e, uint32_t now, int pct, bool charging)
 		memset(e, 0, sizeof *e);
 		e->have = true;
 		e->pct = pct;
+		e->seg_at = now;
 		return;
 	}
 	if (pct == e->pct) return;
@@ -35,48 +47,53 @@ void batt_eta_note(batt_eta *e, uint32_t now, int pct, bool charging)
 	e->pct = pct;
 	if (!e->edge) {
 		e->edge = true;
-		e->edge_at = now;
-		e->edge_pct = pct;
+		e->first_at = e->edge_at = now;
+		e->first_pct = e->edge_pct = pct;
 		return;
 	}
-	{
-		uint32_t dt = now - e->edge_at;   /* wraps with the clock; so does this */
-		double r, k;
+	/* Too soon after the last: the fall is counted in the next one, the
+	 * edge staying where it was */
+	if (now - e->edge_at < BETA_MIN_FALL_MS) return;   /* wraps with the clock; so does this */
+	e->edge_at = now;
+	e->edge_pct = pct;
+	if (!e->rated) {
+		e->rated = true;
+		e->rated_at = now;
+	}
+}
 
-		/* Too soon after the last: the fall is counted in the next one,
-		 * the edge staying where it was */
-		if (dt < BETA_MIN_FALL_MS) return;
-		r = (double)(e->edge_pct - pct) / (double)dt;
-		if (!e->rated) {
-			e->rated = true;
-			e->rated_at = now;
-			e->rate = r;
-		} else {
-			k = 1.0 - exp(-(double)dt / (double)BETA_TAU_MS);
-			e->rate += (r - e->rate) * k;
-		}
-		e->edge_at = now;
-		e->edge_pct = pct;
+/* The percents fallen since the cable came out and the time they took,
+ * this start's whole falls and the ones kept from before */
+static void since_charge(const batt_eta *e, double *falls, double *ms)
+{
+	*falls = e->bank_falls;
+	*ms = e->bank_ms;
+	if (e->edge) {
+		*falls += e->first_pct - e->edge_pct;
+		*ms += (double)(uint32_t)(e->edge_at - e->first_at);
 	}
 }
 
 int batt_eta_minutes(const batt_eta *e, uint32_t now, int floor_pct)
 {
-	double rate, gone, left, minutes;
+	double falls, ms, rate, gone, left, minutes;
 	uint32_t waited;
 
-	if (!e->have || !e->rated || !(e->rate > 0.0)) return -1;
+	if (!e->have || !e->rated) return -1;
 	if (e->pct <= floor_pct) return -1;
-	rate = e->rate;
-	waited = now - e->edge_at;
-	if (waited > 0x80000000u) waited = 0;   /* a clock read from before the fall */
+	since_charge(e, &falls, &ms);
+	if (!(falls > 0.0) || !(ms > 0.0)) return -1;
+	rate = falls / ms;
+	/* Since the last fall, or since the start's first reading with none yet
+	 * (somewhere inside a percent, as a fall leaves it half way) */
+	waited = now - (e->edge ? e->edge_at : e->seg_at);
+	if (waited > 0x80000000u) waited = 0;   /* a clock read from before it */
 	if (waited > 0) {
-		/* No fall for `waited` ms: under a percent in that time. Past the
-		 * point where the rate says one should have come, the rate gives
-		 * way to that, by the weight the fall would have had */
-		double cap = 1.0 / (double)waited;
+		/* No fall for `waited` ms: under one more percent in that time,
+		 * so the average since the charge is under this */
+		double cap = (falls + 1.0) / (ms + (double)waited);
 
-		if (cap < rate) rate += (cap - rate) * (1.0 - exp(-(double)waited / (double)BETA_TAU_MS));
+		if (cap < rate) rate = cap;
 	}
 	/* The gauge reads the nearest percent, so when it has just fallen to
 	 * `pct` the charge is half a percent above it, and the part of a percent
@@ -87,6 +104,73 @@ int batt_eta_minutes(const batt_eta *e, uint32_t now, int floor_pct)
 	minutes = left / rate / 60000.0;
 	if (!(minutes <= (double)BETA_MAX_MIN)) return -1;
 	return minutes < 1.0 ? 1 : (int)(minutes + 0.5);
+}
+
+void batt_eta_save(const batt_eta *e, uint32_t now, char *out, size_t n)
+{
+	double falls, ms;
+	uint32_t trust;
+
+	if (n) out[0] = '\0';
+	if (!e->have || !e->rated) return;
+	since_charge(e, &falls, &ms);
+	if (!(falls > 0.0) || !(ms > 0.0) || ms > 4e9) return;
+	trust = now - e->rated_at;
+	if (trust > 2u * BETA_TAU_MS) trust = 2u * BETA_TAU_MS;   /* all of it, or a clock from before */
+	snprintf(out, n, "%d %d %u %u", e->pct, (int)falls, (unsigned)ms, (unsigned)trust);
+}
+
+void batt_eta_load(batt_eta *e, const char *saved)
+{
+	int pct, falls;
+	unsigned ms, trust;
+
+	memset(e, 0, sizeof *e);
+	if (!saved || sscanf(saved, "%d %d %u %u", &pct, &falls, &ms, &trust) != 4) return;
+	if (pct < 0 || pct > 100 || falls < 1 || falls > 100 || ms == 0 || trust > 2u * BETA_TAU_MS) return;
+	e->kept = true;
+	e->kept_pct = pct;
+	e->bank_falls = falls;
+	e->bank_ms = ms;
+	e->kept_trust = trust;
+}
+
+void batt_cur_note(batt_cur *c, uint32_t now, int ma, bool ok, bool charging)
+{
+	if (charging) {
+		memset(c, 0, sizeof *c);
+		return;
+	}
+	if (!ok) return;
+	if (c->have) {
+		uint32_t dt = now - c->at;
+
+		if (dt < 0x80000000u) {
+			c->sum += (double)c->ma * (double)dt;
+			c->ms += dt;
+		}
+	}
+	c->have = true;
+	c->ma = ma;
+	c->at = now;
+}
+
+int batt_cur_mean(const batt_cur *c, uint32_t now)
+{
+	double sum;
+	uint32_t ms, dt;
+
+	if (!c->have) return 0;
+	sum = c->sum;
+	ms = c->ms;
+	dt = now - c->at;
+	if (dt < 0x80000000u) {
+		/* the last read stands until now */
+		sum += (double)c->ma * (double)dt;
+		ms += dt;
+	}
+	if (!ms) return c->ma;
+	return (int)(sum / (double)ms + (sum < 0 ? -0.5 : 0.5));
 }
 
 int batt_eta_round(int minutes)

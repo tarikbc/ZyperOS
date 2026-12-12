@@ -36,6 +36,9 @@ static const dev_code G350_KEYS[] = {
 #define G350_INPUT { DEV_KEYS(G350_KEYS), { \
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    G350_STICK_DEAD }, \
 	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, G350_STICK_DEAD } } }
+/* What Home reads on its image (tools/zyhome.c): the pad of the G350 and
+ * of the handhelds its image carries, which is the G350's */
+#define G350_IMAGE_INPUT G350_INPUT
 
 /* retrogame_joypad as SDL knows it (devinput.h's dev_sdl_pad): BUS_HOST
  * (0x0019), vendor 0x484b, product 0x1101, revision 0x0100 (plastron's

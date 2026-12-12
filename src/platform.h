@@ -231,6 +231,9 @@ void plat_in_capture(bool on, void (*watch)(int type, int code, int value));   /
  * calibrated); false where the handheld has no such stick, or before it
  * reported */
 bool plat_stick_at(int stick, int *x, int *y);   /* shared: platform.c */
+/* Whether a hand is on a stick now (src/inengine.h, ie_sticks_pushed): one
+ * off its dead middle, a button or not; for Auto Off (idle_due) */
+bool plat_sticks_pushed(void);   /* shared: platform.c */
 /* Whether the sticks can be calibrated here: the handheld's stick reader
  * (src/stickcal.h, plat_stick_gains, its own file) takes a gain for each
  * direction now, so the Sticks row shows (MENU > System, a game's Controls
@@ -752,8 +755,23 @@ const cable_id *plat_cable_id(void);   /* shared: platform.c */
 void plat_cable_reconnect(void);   /* optional: nothing */
 /* USB's charge-only rule: what is on the port, and the link (usbpeer.h) */
 #include "usbpeer.h"
-/* kind: 1 = brightness, 2 = volume, 3 = POWER's hold (OSDBAR_*) */
+/* kind: 1 = brightness, 2 = volume, 3 = POWER's hold, 4 = SELECT's as MENU,
+ * 5 = Hold to Unlock's (OSDBAR_*) */
 void plat_osd_show(int kind, int val, int max);   /* shared: platform.c */
+/* What the settings pill shows now, for desk mode's state: its kind
+ * (src/osdbar.h's OSDBAR_*, 0 for none) and its level */
+void plat_osd_now(int *kind, int *level);   /* shared: platform.c */
+/* The hold the pill shows is done (MENU's armed, the lock open): its check
+ * or open padlock in accent-ink from now, in quick, and the motor's tap
+ * (arm-tap) at MENU > Sound > Rumble's level; once until the pill shows
+ * another bar or a hold under way */
+void plat_osd_hold_done(void);   /* shared: platform.c */
+/* Whether the pill's hold is done, for desk mode's state */
+bool plat_osd_is_done(void);   /* shared: platform.c */
+/* SELECT's hold as MENU on the settings pill (src/osdbar.h's OSDBAR_MENU),
+ * on (the default) or off: off under the lock, where MENU opens nothing and
+ * Hold to Unlock has its own pill */
+void plat_menu_pill(bool on);   /* shared: platform.c */
 /* Out at once rather than after its hold: POWER let go early */
 void plat_osd_fade(void);   /* shared: platform.c */
 void plat_draw_osd(SDL_Renderer *r);   /* shared: platform.c */

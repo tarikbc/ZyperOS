@@ -12,9 +12,12 @@
 #    the gadget and binds nothing; no watch on the cable's power);
 # 2. usbrole is in both images, started by init with respawn after
 #    usbgadget's sysinit line (which makes the gadget and says Developer Mode);
-# 3. the Brick's /etc/default/usbrole makes it the owner: a device for good,
-#    the cable's power the AXP2202's USB input usbdrive reads too, and
-#    LINK_GADGET the gadget usbgadget makes and usbdrive and ZyperOS use;
+# 3. the Brick's /etc/default/usbrole makes it the owner: a port whose role
+#    it follows from the Type-C state (PIN=cc, the otg manager's otg_role)
+#    or a device for good (ROLE=device), never one it stops on for want of a
+#    role switch; the cable's power the AXP2202's USB input usbdrive reads
+#    too, and LINK_GADGET the gadget usbgadget makes and usbdrive and ZyperOS
+#    use;
 # 4. ZyperOS (brick.c) and usbdrive ask it in the folder it owns, and usbrole
 #    builds its link job.
 set -u
@@ -87,9 +90,13 @@ for b in brick smartpro; do
 	vbus=$(brickdef DEV_VBUS_IN)
 	gad=$(brickdef DEV_GADGET)
 	ug=$(code $B/board/brick/rootfs-overlay/etc/init.d/usbgadget | sed -n 's/^[[:space:]]*g=\(.*\)$/\1/p' | head -n 1)
-	[ "$(key ROLE)" = device ] &&
-		ok "usbrole holds the $n's port a device for good (ROLE=device), with no role to set" ||
-		bad "${df#$B/} has no ROLE=device: on this kernel's port, with no role switch, usbrole would stop"
+	if [ "$(key ROLE)" = device ]; then
+		ok "usbrole holds the $n's port a device for good (ROLE=device), with no role to set"
+	elif [ -z "$(key ROLE)" ] && [ "$(key PIN)" = cc ]; then
+		ok "usbrole follows the $n's port's role from its Type-C state (PIN=cc: the otg manager's otg_role)"
+	else
+		bad "${df#$B/} has neither ROLE=device nor PIN=cc: on this kernel's port usbrole would look for a role switch and stop"
+	fi
 	[ -n "$(key SUPPLY)" ] && [ "/sys/class/power_supply/$(key SUPPLY)/online" = "$vbus" ] &&
 		ok "usbrole reads the cable's power where usbdrive does ($vbus)" ||
 		bad "${df#$B/}'s SUPPLY '$(key SUPPLY)' is not the power usbdrive reads ('$vbus')"

@@ -112,8 +112,11 @@ const device_profile device_profile_smartpro = {
 	 * (usb0, its own address, src/cableid.h), the Brick's system's. Not yet tried on a Smart Pro */
 	.player2 = true,
 	/* The Link Cable over its own Wi-Fi, the same hotspot as Player 2's. Not
-	 * on the USB cable: its kernel is the Brick's, which has no USB host
-	 * (src/device/brick_profile.c) */
+	 * on the USB cable: its kernel is the Brick's, with the USB host
+	 * (src/device/brick_profile.c), but its AXP2202's Type-C logic is off
+	 * (TrimUI's own tree: pmu_usb_typec_used 0), so usbrole never sees a
+	 * sink on its port and never makes it the host; and whether another
+	 * handheld's port takes it for a sink to feed is not known */
 	.link_wifi = true,
 	.link_cable = false,
 	.usb_shared_port = false,

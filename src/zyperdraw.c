@@ -10,6 +10,7 @@
 #include "radl.h"
 #include "cheatsdl.h"
 #include "battery_poll.h"
+#include "db.h"
 #include "blur.h"
 #include "design.h"
 #include "mp4c.h"
@@ -492,6 +493,32 @@ int battery_minutes_left_with(int gauge_min)
 	                      batt_eta_weight(&g_eta, now));
 }
 
+/* The device's database key of what battery_eta_keep keeps */
+#define BATT_ETA_KEY "battery_since_charge"
+
+void battery_eta_keep(void)
+{
+	char line[BATT_ETA_SAVED];
+
+	battery_now(NULL, NULL);
+	batt_eta_save(&g_eta, plat_now_ms(), line, sizeof line);
+	if (line[0]) db_set_str(db_dev(), BATT_ETA_KEY, line);
+	else db_del(db_dev(), BATT_ETA_KEY);
+}
+
+void battery_eta_restore(void)
+{
+	char line[BATT_ETA_SAVED];
+
+	if (!db_get_str(db_dev(), BATT_ETA_KEY, line, sizeof line, "") || !line[0]) return;
+	batt_eta_load(&g_eta, line);
+	/* Taken back once: a start that ends without a power-off (a crash, a
+	 * power cut) leaves nothing for the next one to trust */
+	db_del(db_dev(), BATT_ETA_KEY);
+	fprintf(stderr, "battery: the use since the last charge kept from before the power-off (%s)%s\n", line,
+	        g_eta.kept ? "" : ": not read");
+}
+
 /* Too low to go on, cached as battery_level is. Asked by every screen through
  * idle_due, and by the game's wait loop (plat_resident_on_battery_empty), so
  * an empty battery ends things the way the power button does: a game saves
@@ -578,7 +605,8 @@ bool idle_held(void)
  *
  * The gathering half; the policy is idle_check, in src/idle.c, where a check
  * can reach it. This part is the three things only the launcher knows: the
- * setting, whether any button is down, and whether the charger is in.
+ * setting, whether any button is down or a stick pushed, and whether the
+ * charger is in.
  *
  * Every screen the launcher draws polls input in its own loop, and Auto Off
  * lived in exactly one of them: the shelf. The other seven simply held the
@@ -593,6 +621,7 @@ bool idle_held(void)
  * list of screens that honor it, and it should have no gaps. */
 bool idle_due(app *a)
 {
+	bool input = false;
 	int b;
 
 	/* Every screen's loop comes through here, so the heat is read on all of
@@ -600,12 +629,18 @@ bool idle_due(app *a)
 	heat_tick();
 	if (battery_empty()) return true;
 	a->idle.seconds = a->auto_off;
-	for (b = 0; b < IN_COUNT; b++)
-		if (a->in.pressed[b] || a->in.down[b]) break;
+	for (b = 0; b < IN_COUNT && !input; b++)
+		input = a->in.pressed[b] || a->in.down[b];
+	/* A stick off its dead middle is a hand on the device too, a button or
+	 * not. The sticks' calibration, its Try It and the tutorial's sticks
+	 * step read them as they are (plat_sticks_raw), where no push of theirs
+	 * is a button, and a push short of the d-pad's line is none anywhere:
+	 * counting buttons alone, a player using nothing but the sticks there
+	 * was nobody, and Auto Off turned the handheld off under them. */
+	if (!input) input = plat_sticks_pushed();
 
 	/* Music playing HOLDS the clock the way the charger does, rather than
 	 * counting as input: an album is somebody using the device with nobody
 	 * touching it, and when it stops the countdown starts fresh. */
-	return idle_check(&a->idle, plat_now_ms(), b < IN_COUNT,
-	                  idle_held() || mp4c_playing());
+	return idle_check(&a->idle, plat_now_ms(), input, idle_held() || mp4c_playing());
 }

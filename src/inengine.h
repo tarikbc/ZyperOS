@@ -131,6 +131,13 @@ void ie_tick(inengine *e, const ie_sink *s, uint32_t now_ms);
 /* Until the stand-in's SELECT hold is MENU, at `now_ms`: ms to wait at
  * most, -1 for no limit */
 int ie_wait(const inengine *e, uint32_t now_ms);
+/* SELECT's hold as the stand-in, for the settings pill (src/osdbar.h's
+ * OSDBAR_MENU): ms held, 0 to MB_HOLD_MS, while SELECT waits alone;
+ * MB_HOLD_MS once it is MENU, while no chord of MENU's has been made under
+ * it (it opens MENU as it is let go); -1 when there is none to show: SELECT
+ * up, a button pressed under it first (its chord), a game's SELECT, or a
+ * chord made under the hold's MENU */
+int ie_select_hold(const inengine *e, uint32_t now_ms);
 /* At its end: the chord taken, to carry out, IN_NONE for none */
 in_button ie_due(inengine *e);
 /* Everything held forgotten, no edge said: a flush, whose let-gos are
@@ -150,6 +157,14 @@ void ie_sticks_raw(inengine *e, bool on);
  * holds and every press are said as ever. Off, the chords and the stand-in
  * are back from the next press. */
 void ie_capture(inengine *e, bool on);
+
+/* Whether a hand is on a stick now: either stick off its dead middle, the
+ * one a push is measured from (stickpad_centred), raw or not, whether or
+ * not the push is a button. A stick resting inside it is not. For Auto
+ * Off (src/zyperdraw.c, idle_due): a stick read as it is holds no button,
+ * and a push short of the d-pad's line holds none either, yet both are
+ * somebody there. */
+bool ie_sticks_pushed(const inengine *e);
 /* Where stick `stick` (DEV_STICK_*) is, as the kernel last said its two
  * axes; false before both are known */
 bool ie_stick_at(const inengine *e, int stick, int *x, int *y);

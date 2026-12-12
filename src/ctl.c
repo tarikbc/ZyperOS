@@ -376,7 +376,7 @@ static void port_file(const char *dir, char *out, size_t n)
 	snprintf(out, n, "%s/%s", dir, CTL_PORT_NAME);
 }
 
-bool ctl_menu_write(const char *dir, const char *word)
+bool ctl_menu_write(const char *dir, const char *word, const char *mark)
 {
 	char p[CTL_PATH], tmp[CTL_PATH + 8];
 	FILE *f;
@@ -387,10 +387,26 @@ bool ctl_menu_write(const char *dir, const char *word)
 	snprintf(p, sizeof p, "%s/%s", dir, CTL_MENU_NAME);
 	snprintf(tmp, sizeof tmp, "%s.tmp", p);
 	if (!(f = fopen(tmp, "w"))) return false;
-	ok = fprintf(f, "%s\n", word) > 0;
+	ok = fprintf(f, "%s\n%s\n", word, mark ? mark : "") > 0;
 	if (fclose(f) != 0) ok = false;
 	if (!ok || rename(tmp, p) != 0) { unlink(tmp); return false; }
 	return true;
+}
+
+bool ctl_menu_mark_read(const char *dir, char *out, size_t n)
+{
+	char p[CTL_PATH], first[64];
+	FILE *f;
+	bool ok;
+
+	if (!n) return false;
+	out[0] = '\0';
+	snprintf(p, sizeof p, "%s/%s", dir, CTL_MENU_NAME);
+	if (!(f = fopen(p, "r"))) return false;
+	ok = fgets(first, (int)sizeof first, f) != NULL && fgets(out, (int)n, f) != NULL;
+	fclose(f);
+	out[strcspn(out, "\r\n")] = '\0';
+	return ok;
 }
 
 bool ctl_menu_read(const char *dir, char *out, size_t n)

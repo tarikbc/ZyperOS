@@ -342,13 +342,62 @@ say how each was found):
   that its kernel leaves off defines `plat_lights_power`, as the Brick's
   `src/device/brick_hw.c` does for PD11. The other handhelds need nothing:
   its default says the lights are powered.
+- **The hardware watchdog:** a freeze with no panic must end in a restart,
+  not a screen frozen until POWER is held. Every handheld's image pets its
+  chip's watchdog with plastron's `hwdog` (`plastron/buildroot/package/hwdog`),
+  which stops petting when the launcher's heartbeat has not changed for
+  150 s (`src/wdog.h` writes it). The image needs:
+  - `BR2_PACKAGE_HWDOG=y` in its Buildroot config;
+  - in its `etc/inittab`, `hwdog -b` on a sysinit line and `hwdog` on a
+    respawn line, with the same `-n FILE:OFFSET` if it keeps a note. A note
+    under `/sys` needs the line after `mount -a`. Nothing else in the
+    image's `etc/` writes `/dev/watchdog`;
+  - a kernel with `CONFIG_WATCHDOG` and the SoC's driver built in
+    (`SUNXI_WATCHDOG` for the A133, `DW_WATCHDOG` for the RK3326), and no
+    `CONFIG_WATCHDOG_NOWAYOUT`, so a shutdown can stop it;
+  - a device tree that has the watchdog on. The A133's tree carries the
+    node, on. `px30.dtsi` has it off, so an RK3326 board's tree turns
+    `&wdt` on.
+
+  The two chips differ. On the RK3326, U-Boot starts the watchdog and the
+  kernel pets it until `hwdog` opens it (60 s at most,
+  `watchdog.open_timeout` in `boot-prelude.cmd`). On the A133, the BSP's
+  `sunxi_wdt` starts it at its probe with 16 s and the kernel never pets
+  it, so `hwdog` runs right after init's mounts and keeps the device's own
+  timeout. The A133's RAM keeps nothing across the watchdog's reset, so
+  `hwdog -n` keeps a short note of how the session ended in the RTC's
+  general-purpose registers (kernel patch 0058, Linux's NVMEM provider for
+  them), and says it in the kernel's log at the next start. The tests are in
+  [docs/building.md](building.md), "A freeze, and the watchdogs".
+- **The overlay over a port** (the volume bar, the notices, the low-battery
+  disc, On-Screen Stats): portkeys (`tools/pkdev_<backend>.c`) puts it up
+  over a running port without touching the port's display. Where the display
+  is DRM's and the port holds its master (the Pixel 2, the R36S, the G350),
+  it goes on the DRM display's cursor window, and `pkdev_layer` is `NULL`.
+  Where the panel is a framebuffer no program is master of, `pkdev_layer`
+  gives a layer of the display's own. The Brick, the Brick Pro and the Smart
+  Pro have no DRM display (`/dev/dri/card0` is the GPU alone): their panel is
+  Allwinner's disp2 engine, whose fb0 is one layer that each program's
+  display context pans. `tools/pklayer_sunxi.c` puts one picture on the
+  engine's channel 2, layer 0, at zorder 8, in three uncached buffers of the
+  CMA heap, and turns it off as the last thing up goes. It reads the panel's
+  size from the engine and its turn from fb0's `rotate` as portkeys starts,
+  so a handheld on the same engine needs nothing more than its profile; a
+  turn or a panel shape it does not know gets no overlay. A handheld on
+  another display engine adds a backend behind `tools/pklayer.h`'s
+  `pklayer_ops`. `make check-pklayer` runs the backend against a stand-in
+  `/dev/disp` for the Brick, the Brick Pro and the Smart Pro; add a new
+  A133 handheld's profile and model files to `PKLAYER_PROFILES` in
+  `mk/checks/check-pklayer.mk`, and its row to `A133` in
+  `tools/pklayer-check.c`.
 
 Every number comes from the handheld's stock firmware (its device tree, its
 scripts, its kernel's driver) or from a measurement on a unit, said where it
 is used. Copy the mechanism the stock firmware uses, as CONTRIBUTING.md
 says.
 
-Checks: `make check-battempty`, `make check-devices`, and on Linux `make
+Checks: `make check-battempty`, `make check-hwdog-devices`,
+`make check-pklayer`, `make check-devices`, and on Linux `make
 check-device-compile`.
 
 ## 5. The 3D model and the drawing
@@ -367,6 +416,22 @@ Brick and the R36S share one art (a slab with a back ledge) with their own
 measures, the Pixel 2 and the Smart Pro have their own. A handheld shaped
 like one of them takes that art with its own measures; another shape needs
 an art of its own there. Then `make handhelds` writes the Simulator's copy.
+
+The kept boxes are how big each kept texture must be: the tutorial's, from
+the screen's corner, and the Controls tab's, from the pose's middle
+(`keep_tour` and `keep_tab`). The one camera is a mild perspective, so the
+nearer side of a turning handheld grows past its flat drawing. Measure the
+boxes on the built launcher, not by eye (the two checks below run it
+headless, as `tools/tour-shot-check.py` shows):
+
+    build-native/zyperos --shot box.png --theme light --device <id> --handheld-box tour
+    build-native/zyperos --shot box.png --theme light --device <id> --handheld-box tab
+
+`--handheld-box` (no word measures both) draws the handheld in every pose
+and every frame of every turn, prints a `HANDHELD-BOX:` line for each pose
+that leaves its box, and a count at the end. Make each box fit the reach
+with a little to spare, until none is out. A box that is too small cuts the
+figure off, on the handheld and on the host alike.
 
 Checks: `make check-model` (every key once, the views, the kept boxes; add
 the handheld's row in `tools/model-check.c`'s `FACTS`: one whose profile
@@ -452,8 +517,22 @@ name, and writes its card only from an image file the tester picks, until a
 release carries it. At that first release its id joins `config/devices` and
 the `CARRIED` list in `app.js`.
 
-Checks: `make check-installer`, and the Rust tests (`cargo test --locked`
-in `installer/src-tauri`, which CI runs).
+ZyperOS Installer for Android ([android/README.md](../android/README.md))
+has no table of handhelds of its own. It reads
+`android/app/src/main/assets/installer-data.json`, which
+`tools/installer-data.py` writes from `config/handhelds`, `config/devices`,
+the profiles (`name`, `boot_label`), `config/device/<image>.mk` (whether the
+image is the Brick's system), and the desktop installer's tables in
+`installer/src-tauri/src/` (`cards.rs`, `carried.rs`, `r36s.rs`, `install.rs`,
+`closed.rs`). The desktop installer's tests hold the same file to those
+tables. So after the row above, a new `config/handhelds` line or a change to
+one of those tables, run `make installer-data` and commit the file; never edit
+it by hand. A handheld that `config/devices` lists shows in the app with no
+code change.
+
+Checks: `make check-installer`, `make check-installer-data` (it fails when the
+file is stale), and the Rust tests (`cargo test --locked` in
+`installer/src-tauri`, which CI runs).
 
 ## 9. The site and the README
 
@@ -517,14 +596,17 @@ in [docs/building.md](building.md)). For a new handheld:
 | `check-device-compile` | every device file compiles (Linux, CI's `devices` job) |
 | `check-inmodel` | every key, stick, chord and tutorial lesson |
 | `check-model`, `check-handhelds` | the drawing and the Simulator's copy |
-| `check-tour-shots`, `check-tour-chords` | the tutorial on it |
+| `check-hwdog-devices` | its image pets the chip's watchdog with `hwdog`, and the kernel and device tree have the watchdog on |
+| `check-pklayer` | the overlay over a port on a display engine's own layer (the A133 handhelds) |
+| `check-tour-shots`, `check-tour-chords` | the tutorial on it, its handheld inside its kept box (`--handheld-box tour`) |
 | `check-shaderdemo` | the Shader list's pictures for its panel, and its payload carrying them |
-| `check-controls`, `check-controls-shots`, `check-capture-glyphs` | Controls and Hotkeys in its glyphs |
+| `check-controls`, `check-controls-shots`, `check-capture-glyphs` | Controls and Hotkeys in its glyphs, the Controls tab's handheld inside its kept box (`--handheld-box tab`) |
 | `check-devtools` | every key in Buttons and Input's test, and its GPIO table (it fails on a handheld with none, a line twice, or a key line no button sends) |
 | `check-devtools-shots` | every Developer Tools page drawn on it, light and dark, nothing cut |
 | `check-i18n-shots`, `check-about-shots`, `check-confirm` | every string fits |
 | `check-site-devices` | the site with its entry |
 | `check-installer` | the installer |
+| `check-installer-data` | the data both installers read is what `tools/installer-data.py` writes |
 | `check-release-devices` | at its first release |
 | `check-building-doc` | after adding a check |
 

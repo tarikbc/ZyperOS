@@ -60,8 +60,8 @@
  * handheld on an older ZyperOS says nothing, and is sent no HOLD.
  *
  * Or over one USB-C cable between two Pixel 2s, with no code and no Wi-Fi
- * adapter (LINK_CABLE, since 2026-11-22; plat_link_cable: the
- * Brick's port has no USB host, so its link is the Wi-Fi's alone). The Pixel 2's port has
+ * adapter (LINK_CABLE, since 2026-11-22; plat_link_cable: the Pixel 2's,
+ * the R36S's, the Brick's and the Smart Pro's). The Pixel 2's port has
  * no Type-C controller its software can talk to: its CC lines take either
  * side by themselves (a Mac's port met them on either, 2026-11-10), so on
  * a cable between two Pixel 2s each plug makes one of them the side that
@@ -117,6 +117,9 @@
 #define LINK_SSID_MAX    33
 #define LINK_NAME_MAX    24
 #define LINK_PASS_MAX    16
+/* The host's code: four digits (link_code_typed), the joiner's number pad
+ * as many places */
+#define LINK_CODE_LEN    4
 #define LINK_GAME_MAX    96
 #define LINK_LINE_MAX    96
 #define LINK_HOSTS_MAX   6

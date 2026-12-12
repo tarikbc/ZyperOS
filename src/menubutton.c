@@ -115,3 +115,18 @@ const char *mb_menu_word(const device_profile *p, mb_choice c)
 	}
 	return dev_menu_word(p);
 }
+
+void mb_menu_mark(const device_profile *p, mb_choice c, char *out, size_t n)
+{
+	const mb_choice shown = mb_shown(p, c);
+	const in_button b = mb_button(shown);
+	int i;
+
+	if (!n) return;
+	for (i = 0; p && i < p->n_buttons; i++)
+		if (p->buttons[i].id == b && p->buttons[i].icon == DEV_ICON_DOTS) {
+			out[0] = '\0';
+			return;
+		}
+	snprintf(out, n, "%s", mb_menu_word(p, shown));
+}

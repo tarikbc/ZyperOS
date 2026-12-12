@@ -12,9 +12,10 @@
  *
  * A pill at the top center of the screen: the setting's mark on the left (a
  * speaker, with a cross at silence, or a sun whose rays grow with the level)
- * and one segment per step to its right, filled up to the level. And POWER's
- * hold, the same pill with the power mark, its segments filling as the
- * button is held (OSDBAR_POWER). Every color
+ * and one segment per step to its right, filled up to the level. And the
+ * holds, the same pill with their own mark, its segments filling as the
+ * buttons are held: POWER's (OSDBAR_POWER), SELECT's where SELECT held is
+ * MENU (OSDBAR_MENU) and the lock's Hold to Unlock (OSDBAR_UNLOCK). Every color
  * and time is a token of src/design.h (DESIGN.md 11.6), drawn in the theme
  * the caller names, Beard or Salt & Pepper: the surface and edge for the
  * pill, the track for a step not yet reached, and for the steps reached a
@@ -47,13 +48,47 @@
 
 #include "design.h"
 
-enum { OSDBAR_BRIGHT = 1, OSDBAR_VOLUME = 2, OSDBAR_POWER = 3 };   /* plat_osd_show's kinds */
+enum { OSDBAR_BRIGHT = 1, OSDBAR_VOLUME = 2, OSDBAR_POWER = 3,   /* plat_osd_show's kinds */
+       OSDBAR_MENU = 4, OSDBAR_UNLOCK = 5 };
 
-/* POWER held to turn the handheld off (src/powerhold.h, MENU > Power Button
- * on Hold): the power mark, and a segment lit for each twentieth of the hold,
- * in accent-ink as the lock screen's bar and the charging screen's hold
- * fill. Its level is how many are lit, of this many. */
-#define OSDBAR_POWER_STEPS 20
+/* A hold, filling the pill in accent-ink (the player's accent as a mark, as
+ * the volume's segments), a segment lit for each twentieth of it; its level
+ * is how many are lit, of this many:
+ *
+ * - OSDBAR_POWER, POWER held to turn the handheld off (src/powerhold.h, MENU
+ *   > Power Button on Hold): the power mark, in accent-ink too;
+ * - OSDBAR_MENU, SELECT alone held where it is the MENU Button
+ *   (src/menubutton.h): MENU's key as the launcher writes it in running text
+ *   (DESIGN.md 11.9), in the text while held, the look's `word`: the Pixel 2's three dots in their
+ *   ring for none, else the word its key is printed with (MENU, FN), drawn
+ *   from src/hudglyphs.h's capitals, the pill as much wider as the word
+ *   needs; full while SELECT is still held as MENU, a check in accent-ink
+ *   at its right end from the moment it is (`done`);
+ * - OSDBAR_UNLOCK, SELECT and START held to open the lock (src/mp4lock.h's
+ *   Hold to Unlock): the lock screen's padlock, shut and in the text while
+ *   it fills, opening in accent-ink as it is done. */
+#define OSDBAR_HOLD_STEPS  20
+#define OSDBAR_POWER_STEPS OSDBAR_HOLD_STEPS
+
+/* A hold `total` ms long, `held` ms into it: the segments lit, and the ms
+ * until the next one is or the hold is done (-1 once it is), which a host
+ * that waits for events wakes for, as no event marks them */
+static inline int osdbar_hold_lit(uint32_t held, uint32_t total)
+{
+	return !total || held >= total ? OSDBAR_HOLD_STEPS
+	                               : (int)((uint64_t)held * OSDBAR_HOLD_STEPS / total);
+}
+
+static inline int osdbar_hold_next_ms(uint32_t held, uint32_t total)
+{
+	uint64_t at;
+
+	if (!total || held >= total) return -1;
+	/* The first ms at which one more is lit: ceil(k * total / steps) */
+	at = ((uint64_t)held * OSDBAR_HOLD_STEPS / total + 1) * total;
+	at = (at + OSDBAR_HOLD_STEPS - 1) / OSDBAR_HOLD_STEPS;
+	return (int)(at - held);
+}
 
 /* The buffer: the pill (452 x 64), room for it to grow by its boost cells
  * (src/boost.h: up to 117 units wider, the six volume cells and the push at
@@ -103,7 +138,7 @@ void osdbar_size(float scale, int *w, int *h);
  * pill 452 wide, the level's cells, the mark. */
 #define OSDBAR_BOOST_MAX 6
 typedef struct {
-	int kind;                         /* OSDBAR_BRIGHT, OSDBAR_VOLUME, OSDBAR_POWER */
+	int kind;                         /* OSDBAR_BRIGHT ... OSDBAR_UNLOCK */
 	int level, max;                   /* the cells lit, of max */
 	float mark;                       /* 0..1, the mark's level */
 	float cut;                        /* 0..1, the speaker's cross */
@@ -121,6 +156,15 @@ typedef struct {
 	 * The host writes the word from osdbar_word_x. */
 	bool muted;
 	float word_w;
+	/* OSDBAR_MENU's mark: "" MENU's three dots in their ring, else the word
+	 * its key is printed with, capitals (osdbar_menu_word) */
+	char word[8];
+	/* A hold done, 0..1, the host's ease of DS_MS_QUICK from that moment
+	 * (the pill's own way in): OSDBAR_MENU's check in accent-ink coming
+	 * at its right end, the pill growing both ways to hold it;
+	 * OSDBAR_UNLOCK's padlock opening, its shackle up and out, and turning
+	 * from the text it is in while held to accent-ink */
+	float done;
 } osdbar_look;
 
 /* Where the steps stand, in the buffer's units: from OSDBAR_WORD_X0 to
@@ -136,9 +180,15 @@ typedef struct {
 void osdbar_look_plain(osdbar_look *l, int kind, int level, int max);
 
 /* The pill's width for a look, in units: 452 but for a muted volume's bar,
- * which hugs its mark and word; and where in the buffer that word starts */
+ * which hugs its mark and word, and a MENU hold whose key is a word wider
+ * than a mark; and where in the buffer a muted bar's word starts */
 float osdbar_pill_w(const osdbar_look *l);
 float osdbar_word_x(const osdbar_look *l);
+
+/* OSDBAR_MENU's look: the hold's segments, `word` MENU's key as the
+ * launcher writes it (src/menubutton.h's mb_menu_mark: "" for the three
+ * dots), cut to the capitals the pill has (src/hudglyphs.h) */
+void osdbar_look_menu(osdbar_look *l, int level, int max, const char *word);
 
 /* osdbar_render for a look: the same buffer, the same caching (a call with
  * the same look, theme and size at another opacity converts what was

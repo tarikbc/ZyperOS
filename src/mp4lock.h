@@ -43,8 +43,10 @@
  * of any button while the screen is locked, not only once. A press
  * that does nothing says why and how to open it, rather than nothing; a key
  * held lights it once, as it goes down, so a pocket leaning on one does not
- * keep the screen on. Then it shows while the pair is held, with the bar
- * filling, and while the volume bar shows. Pure: no clock and no input of
+ * keep the screen on. Then it shows while the pair is held, the settings
+ * pill filling over it with an open padlock (the panel's own bar until
+ * 2026-12-12: every hold fills the one pill now), and while the volume bar
+ * shows. Pure: no clock and no input of
  * its own, so tools/mp4lock-check.c can walk it.
  *
  * THE SAME PAIR LOCKS, mine, 2026-11-09: SELECT + START pressed together on
@@ -107,6 +109,13 @@ bool mp4lock_step(mp4lock *l, unsigned now, const bool down[IN_COUNT],
 
 /* How far the unlock hold has got, 0 to 1; 0 with no hold. */
 float mp4lock_progress(const mp4lock *l);
+
+/* The unlock hold for the settings pill (src/osdbar.h's OSDBAR_UNLOCK): the
+ * ms the pair has been held, 0 up to the hold's whole time (mp4lock_hold),
+ * while it is held to unlock; -1 while it is not (not locked, not both down,
+ * or not let go once since locking). */
+int mp4lock_held_ms(const mp4lock *l);
+unsigned mp4lock_hold(const mp4lock *l);
 
 /* Whether the lock panel should show now: as it locks, and while the pair is
  * held. */

@@ -2588,6 +2588,9 @@ void power_off_with(app *a, void (*anim)(app *a))
 	snap_off();
 	remember_place(a);
 	book_keep(true);
+	/* The battery's use since its last charge, for the next start's time
+	 * left (battery_eta.h) */
+	battery_eta_keep();
 	/* Asked for: a game left running continues at the next start */
 	playing_mark_clean();
 	/* ...and an accessory powered now is powered again then, unasked */

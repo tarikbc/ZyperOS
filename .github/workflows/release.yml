@@ -324,9 +324,19 @@ jobs:
           test -s "$apk" || { echo "no signed $apk" >&2; exit 1; }
           want=$(keytool -exportcert -keystore "$ANDROID_KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" \
             -alias "$ANDROID_KEY_ALIAS" | sha256sum | cut -d' ' -f1)
-          got=$("$BT/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          echo "signed by $got"
-          test -n "$want" && test "$got" = "$want" || { echo "the APK isn't signed with the keystore's key ($want)" >&2; exit 1; }
+          # apksigner's wording differs by build-tools version (37.0.0 prints
+          # "V2 Signer: certificate SHA-256 digest:", older ones "Signer #1 ..."),
+          # so read every certificate digest it prints, and require each one to be
+          # the keystore's. No digest at all, or a failed apksigner, stops here
+          if ! "$BT/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/apksigner.out" 2> "$RUNNER_TEMP/apksigner.err"; then
+            echo "apksigner ($BT) rejected the APK:" >&2; cat "$RUNNER_TEMP/apksigner.out" "$RUNNER_TEMP/apksigner.err" >&2; exit 1
+          fi
+          got=$(sed -n 's/^.*[Ss]igner.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/apksigner.out" | sort -u)
+          echo "signed by $got (apksigner from $(basename "$BT"))"
+          if [ -z "$want" ] || [ -z "$got" ] || [ "$got" != "$want" ]; then
+            echo "the APK isn't signed only with the keystore's key ($want)" >&2
+            grep -v '^WARNING' "$RUNNER_TEMP/apksigner.out" >&2; cat "$RUNNER_TEMP/apksigner.err" >&2; exit 1
+          fi
           "$BT/aapt2" dump badging "$apk" | grep -q "versionName='$V'" || { echo "the APK's version isn't $V" >&2; exit 1; }
           rm -f "$ANDROID_KEYSTORE"
       - name: Name

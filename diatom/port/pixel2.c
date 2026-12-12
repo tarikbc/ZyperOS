@@ -167,6 +167,7 @@ static int                 g_gamma_lift;
 #define PORT_NAME RK_PORT
 
 #include "gles_state.h"
+#include "stickaxis.h"
 
 /* ---------- the overlay and the level bar ----------------------------------- */
 
@@ -184,13 +185,23 @@ static bool           g_ov_dirty;           /* a new image to upload */
 static uint64_t g_osd_shown, g_osd_changed;
 static bool     g_osd_on;
 static int      g_osd_level, g_osd_max, g_osd_kind;   /* kind 0 volume, 1 brightness,
-                                                       * 2 POWER's hold */
-/* POWER held, with the launcher's Power Button on Hold (SETPOWERHOLD): the
- * bar's power kind filling on this clock from g_hold_t0 over g_hold_ms,
- * under g_mx; hold_tick turns it into the bar's level each frame */
+                                                       * 2 POWER's hold, 3 SELECT's
+                                                       * as MENU */
+/* A hold filling the bar on this clock from g_hold_t0 over g_hold_ms, under
+ * g_mx; hold_tick turns it into the bar's level each frame. g_hold_kind is
+ * whose: 2 POWER held, with the launcher's Power Button on Hold
+ * (SETPOWERHOLD), which then holds and fades; 3 SELECT held as the MENU
+ * Button (diatom_port_menu_hold), full for as long as it is on, MENU's key
+ * g_hold_mark on its left */
 static bool     g_hold_on;
 static uint64_t g_hold_t0;
 static unsigned g_hold_ms;
+static int      g_hold_kind;
+static char     g_hold_mark[8];
+/* When MENU's hold was full on this clock (0 not yet), and its check's
+ * way in from then, 0..1, in quick (osdbar_look's done) */
+static uint64_t g_hold_full;
+static float    g_osd_done;
 static int      g_osd_theme;                          /* DS_LIGHT or DS_DARK */
 /* The bar's colors in that theme, as the player's look has them (the theme
  * file's second line, themefile_read_bar), and a count that moves when they
@@ -535,14 +546,20 @@ static void osd_show(int kind, int level, int max)
  * given a look for yet) */
 static void osd_look_now(osdbar_look *l)
 {
-	const int kind = g_osd_kind == 2 ? OSDBAR_POWER : g_osd_kind ? OSDBAR_BRIGHT : OSDBAR_VOLUME;
+	const int kind = g_osd_kind == 3 ? OSDBAR_MENU : g_osd_kind == 2 ? OSDBAR_POWER
+	               : g_osd_kind ? OSDBAR_BRIGHT : OSDBAR_VOLUME;
 
-	if (g_osd_kind != 2 && g_osd_look.kind == kind) *l = g_osd_look;
+	if (kind == OSDBAR_MENU) {
+		osdbar_look_menu(l, g_osd_level, g_osd_max, g_hold_mark);
+		l->done = g_osd_done;
+	}
+	else if (g_osd_kind != 2 && g_osd_look.kind == kind) *l = g_osd_look;
 	else osdbar_look_plain(l, kind, g_osd_level, g_osd_max);
 }
 
 /* The hold's segments by now, under g_mx: the bar kept up while they fill,
- * then left to hold and fade as after a level step once all are lit */
+ * then POWER's left to hold and fade as after a level step once all are
+ * lit, and MENU's kept up full while it is on */
 static void hold_tick(uint64_t now)
 {
 	uint64_t t;
@@ -550,14 +567,46 @@ static void hold_tick(uint64_t now)
 
 	if (!g_hold_on) return;
 	t = (now - g_hold_t0) / 1000;
-	lit = t >= g_hold_ms ? OSDBAR_POWER_STEPS
-	                     : (int)(t * OSDBAR_POWER_STEPS / g_hold_ms);
+	lit = osdbar_hold_lit(t > UINT32_MAX ? UINT32_MAX : (uint32_t)t, g_hold_ms);
 	g_osd_on = true;
-	g_osd_kind = 2;
-	g_osd_max = OSDBAR_POWER_STEPS;
+	g_osd_kind = g_hold_kind;
+	g_osd_max = OSDBAR_HOLD_STEPS;
 	g_osd_level = lit;
 	g_osd_changed = now;
-	if (lit >= OSDBAR_POWER_STEPS) g_hold_on = false;
+	if (lit >= OSDBAR_HOLD_STEPS && g_hold_kind == 3) {
+		const float k = (float)(now - (g_hold_full ? g_hold_full : (g_hold_full = now))) / 1000.0f / DS_MS_QUICK;
+
+		g_osd_done = k >= 1 ? 1.0f : ds_out(k);
+	} else {
+		g_hold_full = 0;
+		g_osd_done = 0;
+	}
+	if (lit >= OSDBAR_HOLD_STEPS && g_hold_kind == 2) g_hold_on = false;
+}
+
+/* A hold coming up on the bar, under g_mx: `kind` 2 or 3, `ms` long, `at`
+ * of it gone already */
+static void hold_start(int kind, unsigned ms, unsigned at, int theme, const ds_theme *colors)
+{
+	const uint64_t now = diatom_port_now_us();
+	float a, rise;
+
+	if (theme != g_osd_theme || memcmp(&colors->ground, &g_osd_colors.ground,
+	                                   sizeof colors->ground * 18)) {
+		g_osd_colors = *colors;
+		g_osd_colors_gen++;
+	}
+	if (!g_osd_on || !osdbar_envelope((uint32_t)((now - g_osd_shown) / 1000),
+	                                  (uint32_t)((now - g_osd_changed) / 1000), &a, &rise))
+		g_osd_shown = now;
+	g_osd_theme = theme;
+	g_hold_kind = kind;
+	g_hold_full = 0;
+	g_osd_done = 0;
+	g_hold_ms = ms ? ms : 2000;
+	g_hold_t0 = now - (uint64_t)(at < g_hold_ms ? at : g_hold_ms) * 1000;
+	g_hold_on = true;
+	hold_tick(now);
 }
 
 void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
@@ -566,26 +615,13 @@ void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
 	ds_theme colors;
 	int theme = themefile_read_bar(THEME_FILE, &colors);
 	uint64_t now;
-	float a, rise;
 
 	pthread_mutex_lock(&g_mx);
 	now = diatom_port_now_us();
 	if (on) {
-		if (theme != g_osd_theme || memcmp(&colors.ground, &g_osd_colors.ground,
-		                                   sizeof colors.ground * 18)) {
-			g_osd_colors = colors;
-			g_osd_colors_gen++;
-		}
-		if (!g_osd_on || !osdbar_envelope((uint32_t)((now - g_osd_shown) / 1000),
-		                                  (uint32_t)((now - g_osd_changed) / 1000), &a, &rise))
-			g_osd_shown = now;
-		g_osd_theme = theme;
-		g_hold_ms = ms ? ms : 2000;
-		g_hold_t0 = now - (uint64_t)(at < g_hold_ms ? at : g_hold_ms) * 1000;
-		g_hold_on = true;
-		hold_tick(now);
+		hold_start(2, ms, at, theme, &colors);
 	} else {
-		g_hold_on = false;
+		if (g_hold_kind == 2) g_hold_on = false;
 		if (g_osd_on && g_osd_kind == 2) {
 			if (done) {
 				g_osd_level = g_osd_max;
@@ -594,6 +630,27 @@ void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
 				g_osd_changed = now - (uint64_t)OSDBAR_HOLD_MS * 1000;
 			}
 		}
+	}
+	pthread_mutex_unlock(&g_mx);
+}
+
+void diatom_port_menu_hold(bool on, unsigned ms, unsigned at, const char *mark)
+{
+	/* The theme, read before g_mx as osd_show reads it */
+	ds_theme colors;
+	int theme = on ? themefile_read_bar(THEME_FILE, &colors) : 0;
+	uint64_t now;
+
+	pthread_mutex_lock(&g_mx);
+	now = diatom_port_now_us();
+	if (on) {
+		snprintf(g_hold_mark, sizeof g_hold_mark, "%s", mark ? mark : "");
+		hold_start(3, ms, at, theme, &colors);
+	} else {
+		if (g_hold_kind == 3) g_hold_on = false;
+		/* Out at once, as POWER's hold let go early */
+		if (g_osd_on && g_osd_kind == 3 && now - g_osd_changed < (uint64_t)OSDBAR_HOLD_MS * 1000)
+			g_osd_changed = now - (uint64_t)OSDBAR_HOLD_MS * 1000;
 	}
 	pthread_mutex_unlock(&g_mx);
 }
@@ -1350,18 +1407,18 @@ static void sticks_read(void)
 }
 
 /* One axis in libretro's range: its middle 0, `dead` of it each side 0 too,
- * the rest stretched to the ends */
+ * the rest stretched to the ends (port/stickaxis.h) */
 static int16_t stick_axis_dead(int i, int dead)
 {
-	const long mid = ((long)g_stick[i].min + g_stick[i].max) / 2;
-	const long half = ((long)g_stick[i].max - g_stick[i].min) / 2;
-	long v = (long)g_stick[i].value - mid, room = half - dead;
+	return stick_axis_of(g_stick[i].value, g_stick[i].min, g_stick[i].max, dead);
+}
 
-	if (v > -dead && v < dead) return 0;
-	if (room <= 0) return 0;
-	v = v > 0 ? v - dead : v + dead;
-	v = v * 0x7fff / room;
-	return (int16_t)(v > 0x7fff ? 0x7fff : v < -0x7fff ? -0x7fff : v);
+/* The dead middle of axis i as the launcher takes it (its src/inengine.c,
+ * dead_of): its table's (RK_STICK_DEAD, where the handheld's port gives it)
+ * or the kernel's flat, whichever is wider */
+static int stick_dead_of(int i)
+{
+	return g_stick[i].flat > RK_STICK_DEAD ? g_stick[i].flat : RK_STICK_DEAD;
 }
 
 /* The core's: the axis's own flat out */
@@ -1380,20 +1437,27 @@ bool diatom_port_input_axes(int16_t axes[4])
 	return true;
 }
 
-/* The stick as the d-pad's: the launcher's dead middle out (RK_STICK_DEAD,
- * its table's, where the handheld's port gives it), or the flat where that
- * is wider, as the launcher takes it (its src/inengine.c) */
+/* The stick as the d-pad's: the launcher's dead middle out (stick_dead_of) */
 bool diatom_port_input_lstick(int16_t *x, int16_t *y)
 {
-	int dx, dy;
+	if (g_sticks < 0) sticks_read();
+	if (g_sticks <= 0) return false;
+	*x = stick_axis_dead(0, stick_dead_of(0));
+	*y = stick_axis_dead(1, stick_dead_of(1));
+	return true;
+}
+
+/* Whether a hand is on a stick: either one, either axis, off the launcher's
+ * dead middle (stick_dead_of), whatever the core or the d-pad does with it */
+bool diatom_port_input_sticks_pushed(void)
+{
+	int i;
 
 	if (g_sticks < 0) sticks_read();
 	if (g_sticks <= 0) return false;
-	dx = g_stick[0].flat > RK_STICK_DEAD ? g_stick[0].flat : RK_STICK_DEAD;
-	dy = g_stick[1].flat > RK_STICK_DEAD ? g_stick[1].flat : RK_STICK_DEAD;
-	*x = stick_axis_dead(0, dx);
-	*y = stick_axis_dead(1, dy);
-	return true;
+	for (i = 0; i < 4; i++)
+		if (stick_axis_dead(i, stick_dead_of(i))) return true;
+	return false;
 }
 
 /* The pad's keys as they are right now, for a start or after the kernel

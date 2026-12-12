@@ -56,14 +56,16 @@ find "$TARGET_DIR" -name .DS_Store -delete
 mkdir -p "$TARGET_DIR/mnt/SDCARD"
 
 # The second card slot's owner (package/cardslot), where the image has one:
-# started by init with respawn, after the battery's gauge, as the other
-# daemons are. The line is added here, from what the image installed,
+# started by init with respawn, after the battery's gauge (or, in an image with
+# no gauge, the BatleXP G350's, after usbrole), as the other daemons are.
+# The line is added here, from what the image installed,
 # because the inittab is the overlay's (board/zyperos), which every
 # Pixel 2 and R36S image shares, and a respawn line for a program the image
 # lacks would start it again and again
 if [ -x "$TARGET_DIR/usr/sbin/cardslot" ]; then
 	INITTAB=$TARGET_DIR/etc/inittab
 	GAUGE='::respawn:/usr/sbin/gauge'
+	grep -qxF "$GAUGE" "$INITTAB" || GAUGE='::respawn:/usr/sbin/usbrole'
 	if ! grep -qxF "$GAUGE" "$INITTAB"; then
 		echo "post-build: $INITTAB has no \"$GAUGE\" line to start cardslot after" >&2
 		exit 1
