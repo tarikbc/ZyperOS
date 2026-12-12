@@ -43,14 +43,15 @@ const device_profile device_profile_smartpros = {
 		.still = false,
 	},
 	/* The Smart Pro's chords: no brightness keys, so MENU with a volume
-	 * key, MENU seen when let go; L2 and R2 keys of their own. Home on
-	 * MENU+START held and on HOME, a key of its own, as on the Brick Pro
-	 * (zyhome reads both); the left stick moves as the d-pad, which the
-	 * pages say by L3 */
+	 * key, MENU seen when let go. L2 and R2 plain keys: together they are
+	 * the battery on the lights, which stay off here until the gauge drives
+	 * them (side_lights). Home on MENU+START held and on HOME, a key of its
+	 * own, as on the Brick Pro (zyhome reads both); the left stick moves as
+	 * the d-pad, which the pages say by L3 */
 	.chords = {
 		.bright = DEV_BRIGHT_MENU_VOL,
 		.menu_on_release = true,
-		.lr2_taps = true,
+		.lr2_taps = false,
 		.battery_chord = false,
 		.home_chord = true,
 		.home_key = true,

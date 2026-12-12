@@ -437,6 +437,8 @@ int main(void)
 			{ "g350", "menu r3 l3 select" },
 			/* The Brick Pro: the Brick's MENU, and its two sticks' presses */
 			{ "brickpro", "menu r3 l3 select" },
+			/* The Smart Pro S: its MENU, and its two sticks' presses */
+			{ "smartpros", "menu r3 l3 select" },
 		};
 		mb_choice o[MB_COUNT];
 		char got[48] = "";
@@ -458,6 +460,7 @@ int main(void)
 	for (i = 0; (p = plat_profile_at(i)); i++) {
 		static const struct { const char *id, *mark; } MARKS[] = {
 			{ "pixel2", "" }, { "brick", "MENU" }, { "smartpro", "MENU" }, { "brickpro", "MENU" },
+			{ "smartpros", "MENU" },
 			{ "r36s", "FN" }, { "r36splus", "FN" }, { "r36h", "SELECT" }, { "g350", "M" },
 			{ "desktop", "" },
 		};
