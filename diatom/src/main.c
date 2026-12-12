@@ -38,6 +38,7 @@
 #include "loading.h"
 #include "mic.h"
 #include "heap.h"
+#include "thname.h"
 
 /* --- the frame the core last handed us ----------------------------------- */
 static void       *g_frame;
@@ -4560,6 +4561,7 @@ int main(int argc, char **argv)
 	const char *core_path = NULL, *rom_path = NULL, *shot_path = NULL;
 
 	g_host_thread = pthread_self();
+	diatom_thname_keep();
 	/* Stretch by default, judged on the panel. A handheld's screen
 	 * is its whole interface, and full use of it beat both the letterbox and
 	 * the crop. nearest because sharp earned nothing visible at these factors
