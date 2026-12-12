@@ -12,7 +12,7 @@ void plat_hw_facts(hw_facts *f)
 
 	memset(f, 0, sizeof *f);
 	f->closed_total = -1;
-	snprintf(f->panel, sizeof f->panel, "built-in, 480x640 turned");
+	hwf_builtin_panel(f, NULL);
 	hwf_common(f);
 	hwf_klog(klog, sizeof klog);
 	if (hw_klog_line(klog, "panfrost", line, sizeof line))
