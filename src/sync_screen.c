@@ -31,12 +31,16 @@
 #include "zyperdraw.h"
 
 static char g_value[96];
+/* The radio and the network at the last pass (sync_tick), for the row */
+static bool g_radio = true, g_network;
 /* --sync KIND: a shot's made-up state, and the page it draws */
 static const char *g_shot_kind;
 
 void sync_shot_set(const char *kind)
 {
 	g_shot_kind = kind;
+	/* A made-up network, but for the row with none */
+	g_radio = g_network = strcmp(kind, "value-needs-wifi") != 0;
 }
 
 /* ---- the start and every pass ------------------------------------------- */
@@ -103,12 +107,12 @@ void sync_tick(app *a, bool home)
 	bool charging = false;
 	unsigned changed;
 
-	if (!syncd_engine()) return;
+	if (!syncd_engine() || g_shot_kind) return;
 	/* On the shelf's own pass no game runs, however the last one ended */
 	if (home) syncd_game_over();
 	battery_now(&pct, &charging);
-	f.radio = plat_has_wifi();
-	f.network = net_internet(NULL) || menu_wifi(NULL, 0) == WIFI_CONNECTED;
+	f.radio = g_radio = plat_has_wifi();
+	f.network = g_network = net_internet(NULL) || menu_wifi(NULL, 0) == WIFI_CONNECTED;
 	f.charging = charging;
 	f.battery = pct;
 	f.hot = g_heat.hot;
@@ -124,17 +128,18 @@ bool sync_row_here(void)
 	return syncd_engine();
 }
 
-const char *sync_row_value(void)
-{
-	syncd_value(g_value, sizeof g_value);
-	return g_value;
-}
-
 /* No radio and no other network: the row stays and says it needs Wi-Fi,
- * and A says how (sync_row_open) */
+ * on or off, and A says how (sync_row_open; my pick: Needs Wi-Fi) */
 bool sync_row_live(void)
 {
-	return syncd_run() != SR_NEEDS_WIFI || syncd_on();
+	return g_radio || g_network;
+}
+
+const char *sync_row_value(void)
+{
+	if (!sync_row_live()) return T(S_MENU_NEEDS_WIFI);
+	syncd_value(g_value, sizeof g_value);
+	return g_value;
 }
 
 /* ---- the pages' helpers ------------------------------------------------- */

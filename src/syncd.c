@@ -629,7 +629,17 @@ static void configure(void)
 	syncpair_short(g.my_id, g.my_short, sizeof g.my_short);
 	/* Its name the handheld's; no usage or crash reports; no browser.
 	 * Global discovery, relays and NAT traversal stay as Syncthing ships
-	 * them, so paired devices meet from any network */
+	 * them, so paired devices meet from any network with no port opened
+	 * by hand: a direct connection where one reaches, QUIC through both
+	 * NATs where STUN finds the way, a relay (which cannot read what it
+	 * carries) where nothing else does. natEnabled stays on although a
+	 * handheld on a hotel's or a school's Wi-Fi gains little from asking
+	 * its router for a port (UPnP, NAT-PMP, which such routers refuse):
+	 * Syncthing turns STUN off with it (OptionsConfiguration.
+	 * IsStunDisabled), and with STUN off a handheld behind a NAT meets the
+	 * others through a relay alone. Measured: an 18.6 MB state over a
+	 * public relay took 101 s, a save 1.5 s; with STUN the same stand-in
+	 * moved to a direct QUIC connection by itself. */
 	syncfolders_json_str(g.name, esc, sizeof esc);
 	snprintf(body, sizeof body, "{\"name\":\"%s\"}", esc);
 	if (rpath(path, sizeof path, "/rest/config/devices/", g.my_id, NULL, NULL)) stapi_do(&g.api, "PATCH", path, body);
