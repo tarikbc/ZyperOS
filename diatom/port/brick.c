@@ -3018,6 +3018,18 @@ bool diatom_port_input_lstick(int16_t *x, int16_t *y)
 	return true;
 }
 
+/* A push of either stick as the reader gave it, its dead middle already out
+ * (see above): any axis that is not 0 */
+bool diatom_port_input_sticks_pushed(void)
+{
+	int i;
+
+	if (g_axis_max <= 0) return false;
+	for (i = 0; i < 4; i++)
+		if (g_axes[i]) return true;
+	return false;
+}
+
 /* ---- the rumble motor ----------------------------------------------------
  *
  * PH3 (GPIO 227), on the AXP2202's BLDO3 rail, which two testers' Bricks

@@ -5830,6 +5830,16 @@ note lasts 2 s, so a loop that ends by any road out stops holding by itself.
 The battery running flat still ends everything, and the power button always
 does. The log says it once when it changes: "idle: Auto Off waits, Scraper is
 running", "idle: Auto Off is back, nothing long is running".
+**Somebody there.** A button down counts, one the screen ignores too, and
+so does a stick off its dead middle, on either stick, read as buttons or as
+they are, in a game as on the launcher's screens (`ie_sticks_pushed`; in a
+game Diatom's `diatom_port_input_sticks_pushed`, which takes the same dead
+middle from the handheld's table and the kernel's flat). A game of analog
+sticks is played with no button down. A stick that rests inside its dead
+middle is nobody, so Auto Off still fires. A stick that rests outside it
+(a worn one) holds Auto Off as a button held down does, and moves the game
+by itself as well; the calibration (11.74) measures reach, not the middle, so
+it does not change this.
 *(2026-11-12: while the scraper runs, Auto Off does not put the device
 to sleep. It had been the other way on purpose - "a library left
 scraping unattended on battery is exactly what Auto Off is for" - and was
