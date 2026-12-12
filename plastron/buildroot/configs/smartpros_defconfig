@@ -1,0 +1,7 @@
+# TrimUI Smart Pro S (TrimUI's TG5050, Allwinner A523): its first config,
+# the device and the CPU alone. Its kernel comes from make smartpros-kernel
+# and its boot loader from board/smartpros; the system's packages come in
+# a change of their own.
+BR2_aarch64=y
+BR2_cortex_a55=y
+BR2_PLASTRON_DEVICE="smartpros"

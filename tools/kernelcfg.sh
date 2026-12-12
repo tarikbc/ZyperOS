@@ -11,6 +11,8 @@
 # - SOC=a133: <board>_defconfig as the A133's kernel patches leave it, the
 #   Brick's and then the board's own (scripts/build-brick-kernel.sh applies
 #   them in this order);
+# - SOC=a523: the board's own linux/<board>_defconfig, the whole config
+#   scripts/build-smartpros-kernel.sh builds the A523's kernel from;
 # - else Buildroot's kernel: the custom config file its defconfig and
 #   fragments name, with the kernel fragments they name merged over it.
 #
@@ -96,6 +98,13 @@ kernel_configs() {
 			return 1
 		fi
 		KWHAT="${_k_board}_defconfig after its patches"
+	elif [ "$(flavor_get "$_k_fl" SOC)" = a523 ]; then
+		KCFG=$KB/board/$_k_board/linux/${_k_board}_defconfig
+		if [ ! -f "$KCFG" ]; then
+			KWHY="no board/$_k_board/linux/${_k_board}_defconfig"
+			return 1
+		fi
+		KWHAT="board/$_k_board/linux/${_k_board}_defconfig"
 	else
 		# shellcheck disable=SC2046 # the fragments, one a word
 		if ! KCFG=$(kernel_buildroot "$(flavor_get "$_k_fl" DEFCONFIG)" $(flavor_get "$_k_fl" FRAGMENTS)); then

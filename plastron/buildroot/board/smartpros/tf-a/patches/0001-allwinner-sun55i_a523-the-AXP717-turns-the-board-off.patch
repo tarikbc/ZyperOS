@@ -1,0 +1,185 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Sat, 12 Dec 2026 12:00:00 -0300
+Subject: [PATCH] allwinner: sun55i_a523: the AXP717 turns the board off. The
+ A523's port had no PMIC (an empty sunxi_power_down), so PSCI SYSTEM_OFF,
+ which Linux's poweroff calls, stopped the CPUs and left the board on. As
+ the A133's port does it: the PMIC found in U-Boot's device tree
+ ("x-powers,axp717"), R_I2C set up again at power-off (PL0/PL1 to s_twi0,
+ function 2; R_TWI0's gate and reset, bits 0 and 16 of R_PRCM 0x19c, the
+ values U-Boot's SPL uses on the A523) and bit 0 of the AXP717's REG 27,
+ its soft power-off, set. No version check: the AXP717 has no version
+ register to read, as U-Boot's SPL says
+
+---
+diff --git a/plat/allwinner/common/sunxi_common.c b/plat/allwinner/common/sunxi_common.c
+index 62f4fcb..449e203 100644
+--- a/plat/allwinner/common/sunxi_common.c
++++ b/plat/allwinner/common/sunxi_common.c
+@@ -113,6 +113,22 @@ int sunxi_init_platform_r_twi(uint16_t socid, bool use_rsb)
+ 	unsigned int reset_offset = 0xb0;
+ 
+ 	switch (socid) {
++	case SUNXI_SOC_A523:
++		if (use_rsb)
++			return -ENODEV;
++		/*
++		 * PL0 and PL1 to s_twi0 (function 2), and R_TWI0's gate (bit 0)
++		 * and reset (bit 16) in R_PRCM 0x19c, as U-Boot's SPL sets
++		 * them up on the A523. Its pin registers are laid out per bank
++		 * of 0x30 (drive at 0x14 four bits a pin, pull at 0x24), not as
++		 * below: their drive and pull are left as they are, which SPL
++		 * and Linux's pin setup give them.
++		 */
++		mmio_clrsetbits_32(SUNXI_R_PIO_BASE + 0x00, 0xffU, 0x22U);
++		mmio_setbits_32(SUNXI_R_PRCM_BASE + 0x19c, BIT(0));
++		mmio_clrbits_32(SUNXI_R_PRCM_BASE + 0x19c, BIT(16));
++		mmio_setbits_32(SUNXI_R_PRCM_BASE + 0x19c, BIT(16));
++		return 0;
+ 	case SUNXI_SOC_H5:
+ 		if (use_rsb)
+ 			return -ENODEV;
+diff --git a/plat/allwinner/sun55i_a523/platform.mk b/plat/allwinner/sun55i_a523/platform.mk
+index de8cdeb..79d1be1 100644
+--- a/plat/allwinner/sun55i_a523/platform.mk
++++ b/plat/allwinner/sun55i_a523/platform.mk
+@@ -21,5 +21,9 @@ SUNXI_PSCI_USE_NATIVE   :=      1
+ include plat/allwinner/common/allwinner-common.mk
+ include plat/allwinner/common/allwinner-common-a55.mk
+ 
++# The PMIC on R_I2C, to turn the board off (sunxi_power.c)
++BL31_SOURCES		+=	common/fdt_wrappers.c			\
++				drivers/mentor/i2c/mi2cv.c
++
+ # Put NOBITS memory in the first 64K of SRAM A2, overwriting U-Boot's SPL.
+ SEPARATE_NOBITS_REGION	:=	1
+diff --git a/plat/allwinner/sun55i_a523/sunxi_power.c b/plat/allwinner/sun55i_a523/sunxi_power.c
+index 34e4df8..6ab3e7e 100644
+--- a/plat/allwinner/sun55i_a523/sunxi_power.c
++++ b/plat/allwinner/sun55i_a523/sunxi_power.c
+@@ -4,17 +4,123 @@
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+ 
++#include <errno.h>
++#include <stdbool.h>
++
++#include <common/debug.h>
++#include <common/fdt_wrappers.h>
++#include <drivers/allwinner/axp.h>
++#include <drivers/mentor/mi2cv.h>
++#include <lib/mmio.h>
++#include <libfdt.h>
++
+ #include <platform_def.h>
+-#include <sunxi_mmap.h>
+ #include <sunxi_cpucfg.h>
++#include <sunxi_def.h>
++#include <sunxi_mmap.h>
+ #include <sunxi_private.h>
+ 
++/*
++ * An AXP717 on R_I2C, as the A523's boards have it: found in U-Boot's
++ * device tree, and used only to turn the board off, as the A133's port
++ * does (U-Boot's SPL set the regulators up already).
++ */
++static uint16_t pmic_bus_addr;
++static bool have_pmic;
++
++int axp_read(uint8_t reg)
++{
++	uint8_t val = 0;
++	int ret;
++
++	ret = i2c_write(pmic_bus_addr, 0, 0, &reg, 1);
++	if (ret == 0) {
++		ret = i2c_read(pmic_bus_addr, 0, 0, &val, 1);
++	}
++	if (ret) {
++		ERROR("PMIC: Cannot read PMIC register %02x\n", reg);
++		return ret;
++	}
++
++	return val;
++}
++
++int axp_write(uint8_t reg, uint8_t val)
++{
++	int ret;
++
++	ret = i2c_write(pmic_bus_addr, reg, 1, &val, 1);
++	if (ret) {
++		ERROR("PMIC: Cannot write PMIC register %02x\n", reg);
++	}
++
++	return ret;
++}
++
++static int pmic_bus_init(void)
++{
++	int ret;
++
++	ret = sunxi_init_platform_r_twi(SUNXI_SOC_A523, false);
++	if (ret) {
++		return ret;
++	}
++
++	i2c_init((void *)SUNXI_R_I2C_BASE);
++
++	return 0;
++}
++
+ int sunxi_pmic_setup(uint16_t socid, const void *fdt)
+ {
+-	/* PMIC not yet supported */
++	uint32_t reg;
++	int node, ret;
++
++	if (fdt == NULL) {
++		INFO("PMIC: no DTB, no PMIC\n");
++		return -ENOENT;
++	}
++
++	node = fdt_node_offset_by_compatible(fdt, 0, "x-powers,axp717");
++	if (node < 0) {
++		INFO("PMIC: No known PMIC in DT, skipping setup.\n");
++		return -ENODEV;
++	}
++
++	if (fdt_read_uint32(fdt, node, "reg", &reg)) {
++		ERROR("PMIC: PMIC DT node does not contain reg property.\n");
++		return -EINVAL;
++	}
++	pmic_bus_addr = reg;
++
++	ret = pmic_bus_init();
++	if (ret) {
++		return ret;
++	}
++
++	/* The AXP717 has no version register to check, as in U-Boot's SPL */
++	ret = axp_read(0x00);
++	if (ret < 0) {
++		return ret;
++	}
++
++	INFO("PMIC: found AXP717 at 0x%x\n", pmic_bus_addr);
++	have_pmic = true;
++
+ 	return 0;
+ }
+ 
+ void sunxi_power_down(void)
+ {
++	if (!have_pmic) {
++		return;
++	}
++
++	/* Re-initialise after rich OS might have used it. */
++	if (pmic_bus_init()) {
++		return;
++	}
++
++	/* Soft power off: bit 0 of REG 27 */
++	axp_setbits(0x27, BIT(0));
+ }

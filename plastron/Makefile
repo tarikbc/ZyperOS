@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader brick-probe r36s r36s-kernel kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-qemu third-party third-party-r36s third-party-g350
+.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-qemu third-party third-party-r36s third-party-g350
 
 all: image
 
@@ -230,6 +230,29 @@ smartpro-bootloader: volume
 		--user root $(BRICK_BOOT_IMAGE) sh -c 'cp /work/smartpro-boot/u-boot-sunxi-with-spl.bin /out/ && \
 		chown $(shell id -u):$(shell id -g) /out/u-boot-sunxi-with-spl.bin'
 	@ls -l buildroot/board/smartpro/bootloader/u-boot-sunxi-with-spl.bin
+
+# The TrimUI Smart Pro S's kernel: Allwinner's Linux 5.15 BSP for the A523
+# with board/smartpros/linux (scripts/build-smartpros-kernel.sh), in the
+# Brick's kernel container for its GCC 10, into the volume's
+# smartpros-kernel/images: Image, smartpros.dtb and the modules
+smartpros-kernel: volume
+	docker build -q -t $(BRICK_KERNEL_IMAGE) docker/brick-kernel
+	docker run --rm --init -v $(CURDIR):/src:ro -v $(VOLUME):/work $(BRICK_KERNEL_IMAGE) \
+		sh /src/scripts/build-smartpros-kernel.sh
+
+# Its boot loader: TF-A's BL31 for the A523 and U-Boot, built by
+# scripts/build-smartpros-bootloader.sh in docker/brick-boot into
+# buildroot/board/smartpros/bootloader/u-boot-sunxi-with-spl.bin, which goes
+# 128 KiB into the card. Rarely needed: the result is committed.
+smartpros-bootloader: volume
+	docker build -q -t $(BRICK_BOOT_IMAGE) docker/brick-boot
+	docker run --rm -v $(CURDIR):/src:ro -v $(VOLUME):/work $(BRICK_BOOT_IMAGE) \
+		sh /src/scripts/build-smartpros-bootloader.sh
+	mkdir -p buildroot/board/smartpros/bootloader
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR)/buildroot/board/smartpros/bootloader:/out \
+		--user root $(BRICK_BOOT_IMAGE) sh -c 'cp /work/smartpros-boot/u-boot-sunxi-with-spl.bin /out/ && \
+		chown $(shell id -u):$(shell id -g) /out/u-boot-sunxi-with-spl.bin'
+	@ls -l buildroot/board/smartpros/bootloader/u-boot-sunxi-with-spl.bin
 
 # The Brick panel probe (board/brick/probe): a card that shows and saves which
 # panel a Brick has, to hand to other Brick owners. Kernel and boot loader only,

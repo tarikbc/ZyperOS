@@ -24,15 +24,18 @@
 #   writes /dev/watchdog (BusyBox's watchdog would pet on for a stuck
 #   launcher);
 # - its kernel config (SOC=a133: <board>_defconfig as the A133's kernel
-#   patches leave it; else the custom config and fragments its Buildroot
-#   config names) has CONFIG_WATCHDOG and the SoC's driver built in, and no
+#   patches leave it; SOC=a523: the board's linux/<board>_defconfig; else the
+#   custom config and fragments its Buildroot config names) has
+#   CONFIG_WATCHDOG and the SoC's driver built in, and no
 #   CONFIG_WATCHDOG_NOWAYOUT=y (a shutdown's magic close must stop it); a
 #   note in an nvmem file needs CONFIG_NVMEM and a kernel patch that
 #   registers that name;
 # - the device tree it boots (the board's boot-prelude.cmd's zy_dtb, else
 #   each .dts of the board) has the SoC's watchdog on: the A133's BSP tree
 #   carries the node itself, on unless its status says otherwise; px30.dtsi
-#   has it off, so an RK3326 board's tree turns &wdt on.
+#   has it off, so an RK3326 board's tree turns &wdt on; the A523's board
+#   tree is built on the BSP's sun55iw3p1.dtsi, which is not here to read, so
+#   it turns &wdt on itself.
 # A handheld with no flavor, or a SoC this check has no rule for, fails.
 set -u
 cd "$(dirname "$0")/.."
@@ -49,6 +52,7 @@ trap 'rm -rf "$T"' EXIT
 soc_driver() {
 	case $1 in
 	a133) echo SUNXI_WATCHDOG ;;    # drivers/watchdog/sunxi_wdt.c, "allwinner,sun50i-wdt"
+	a523) echo AW_WATCHDOG ;;       # the BSP's bsp/drivers/watchdog/sunxi_wdt.c, "allwinner,wdt-v103"
 	rk3326) echo DW_WATCHDOG ;;     # drivers/watchdog/dw_wdt.c, px30.dtsi's wdt
 	esac
 }
@@ -191,6 +195,13 @@ for id in $(sed -e 's/#.*//' config/handhelds |
 			continue
 		fi
 		what="${board}_defconfig after its patches"
+	elif [ "$soc" = a523 ]; then
+		kc=$B/board/$board/linux/${board}_defconfig
+		if [ ! -f "$kc" ]; then
+			bad "$name: no board/$board/linux/${board}_defconfig"
+			continue
+		fi
+		what="board/$board/linux/${board}_defconfig"
 	else
 		if ! kc=$(kconfigs); then
 			bad "$name: no kernel config file in its Buildroot config that this check reads"
@@ -251,12 +262,12 @@ for id in $(sed -e 's/#.*//' config/handhelds |
 				bad "$name: ${dts#"$B"/}: no watchdog@ node for sunxi_wdt that is on (status \"${st:-}\")"
 			fi
 			;;
-		rk3326)
+		rk3326 | a523)
 			st=$(wdt_ref "$dts" | sed -n 's/^[[:space:]]*status = "\([a-z]*\)";.*/\1/p' | tail -n 1)
 			if [ "$st" = okay ]; then
 				ok "$name: ${dts#"$B"/}: &wdt is on"
 			else
-				bad "$name: ${dts#"$B"/}: &wdt is not turned on (px30.dtsi has it off)"
+				bad "$name: ${dts#"$B"/}: &wdt is not turned on (px30.dtsi has it off; the A523's dtsi is not here to read)"
 			fi
 			;;
 		esac

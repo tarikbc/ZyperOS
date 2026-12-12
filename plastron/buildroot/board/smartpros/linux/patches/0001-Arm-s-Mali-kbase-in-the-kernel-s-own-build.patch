@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Sat, 12 Dec 2026 12:00:00 -0300
+Subject: [PATCH] Arm's Mali kbase (r42p0) in the kernel's own build, so it
+ can be built in: its Kconfig sourced from the BSP's GPU menu, with its two
+ source lines pointed at where the BSP keeps it, and a Kbuild for the
+ folder. Allwinner builds it out of tree (modules/gpu/Makefile), which
+ Kbuild never reads once this Kbuild is there. The driver's own Kbuild
+ builds in-tree as Arm ships it; MALI_PLATFORM_NAME is sunxi in the
+ defconfig
+
+---
+diff --git a/bsp/modules/gpu/Kbuild b/bsp/modules/gpu/Kbuild
+new file mode 100644
+index 0000000..ce581ff
+--- /dev/null
++++ b/bsp/modules/gpu/Kbuild
+@@ -0,0 +1,5 @@
++# SPDX-License-Identifier: GPL-2.0
++# The kernel's own build of this folder: Arm's kbase for the Mali-G57
++# (Kconfig, MALI_MIDGARD). The Makefile beside it is Allwinner's build of
++# the GPU drivers out of tree, which this file takes the place of in Kbuild.
++obj-$(CONFIG_MALI_MIDGARD) += mali-valhall/driver/drivers/gpu/arm/midgard/
+diff --git a/bsp/modules/gpu/Kconfig b/bsp/modules/gpu/Kconfig
+index 37a3781..2524be8 100644
+--- a/bsp/modules/gpu/Kconfig
++++ b/bsp/modules/gpu/Kconfig
+@@ -7,4 +7,9 @@ config AW_GPU_TYPE
+ 	help
+ 	  The GPU type used on the platform.
+ 
++# Arm's kbase for the Mali-G57 (r42p0) in the kernel's own build, built in
++# or as a module: its Kbuild builds in-tree as well as out of tree, as Arm
++# ships it for Android's kernels, where it lives in drivers/gpu/arm
++source "$(BSP_TOP)modules/gpu/mali-valhall/driver/drivers/gpu/arm/midgard/Kconfig"
++
+ endmenu
+diff --git a/bsp/modules/gpu/mali-valhall/driver/drivers/gpu/arm/midgard/Kconfig b/bsp/modules/gpu/mali-valhall/driver/drivers/gpu/arm/midgard/Kconfig
+index 1c5e1f8..12bb924 100644
+--- a/bsp/modules/gpu/mali-valhall/driver/drivers/gpu/arm/midgard/Kconfig
++++ b/bsp/modules/gpu/mali-valhall/driver/drivers/gpu/arm/midgard/Kconfig
+@@ -69,7 +69,7 @@ config MALI_NO_MALI
+ endchoice
+ 
+ menu "Platform specific options"
+-source "drivers/gpu/arm/midgard/platform/Kconfig"
++source "$(BSP_TOP)modules/gpu/mali-valhall/driver/drivers/gpu/arm/midgard/platform/Kconfig"
+ endmenu
+ 
+ config MALI_CSF_SUPPORT
+@@ -394,6 +394,6 @@ config MALI_ARBITRATION
+ 	  If unsure, say N.
+ 
+ 
+-source "drivers/gpu/arm/midgard/tests/Kconfig"
++source "$(BSP_TOP)modules/gpu/mali-valhall/driver/drivers/gpu/arm/midgard/tests/Kconfig"
+ 
+ endif
