@@ -11582,14 +11582,20 @@ when empty (about 0.5 MB). A game that fits in memory runs exactly as
 without it. Under pressure, compressing costs CPU: the kernel compresses its
 least used pages (the launcher's while a game runs, a port's idle data)
 where it would otherwise drop pages it must read from the card again, or
-kill the port.
+kill the port. In QEMU's 1 GB, one program filling 1050 MB (half of each
+page random, about 2:1 for LZ4) was killed without it, and finished with it
+in 1.3 s.
 
 **The start.** Never on the first frame's way: init runs it after ZyperOS's
 start has put the launcher in the background, with a few writes to `/sys`
 and BusyBox's own `mkswap` and `swapon` (BusyBox has `swapon -p` for it),
 which read nothing from the card the start had not read: util-linux's, in
-`/sbin` for the ports, would read libblkid and libmount. Measured in QEMU:
-BOOT_NOTE.
+`/sbin` for the ports, would read libblkid and libmount. Measured in QEMU
+(2026-12-12, 30 starts each way, alternated, the same card and root): the
+first frame at a median 317 ms without it and 311.5 ms with it, no
+difference past the noise (permutation p = 0.43); the script itself takes
+1.4 ms (median) from ZyperOS's start to its line in the kernel's log. Not
+measured on a handheld yet.
 
 **Ports that set up their own.** Most of PortMaster's port scripts that set
 up zram do it only on the systems they name, never ZyperOS. One that checks
@@ -11597,7 +11603,9 @@ first (no swap in `/proc/swaps` and zram0's disksize 0, as Deponia's) finds
 it taken and runs on it. One that makes its own size (`swapoff`, `reset`, a
 size, `mkswap`, `swapon`) does so: nothing in ZyperOS holds zram0 or
 watches it, and when the port ends it puts its own settings back or turns
-the swap off until the next start. A port's own `modprobe zram` finds it
+the swap off until the next start. In QEMU, a port's own 512 MB set up over
+it and ours put back as such a script does both worked, the size and LZ4
+back, the priority then the kernel's own (-1). A port's own `modprobe zram` finds it
 built in on the RK3326 handhelds (`modules.builtin`, which BusyBox's
 modprobe takes as loaded), and `/dev/zram0` is there on every handheld,
 which is what ports look for first.
