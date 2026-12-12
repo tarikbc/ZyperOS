@@ -506,7 +506,7 @@ fr = Un système reste à l'accueil.
 de = Ein System bleibt immer an.
 ja = システムは 1 つ残ります。
 it = Un sistema resta sulla Home.
-vi = Phải giữ một hệ máy trên màn hình chính.
+vi = Cần giữ lại một hệ máy.
 
 [sysmenu.battery_icon]
 note = A MENU row: how the status corner shows the battery
@@ -638,7 +638,7 @@ fr = Mise à jour
 de = Update
 ja = アップデート
 it = Aggiornamento
-vi = Cập nhật hệ thống
+vi = Cập nhật
 
 [sysmenu.about]
 note = A MENU row
@@ -834,7 +834,7 @@ fr = Langue du jeu
 de = Spielsprache
 ja = ゲームの言語
 it = Lingua del gioco
-vi = Ngôn ngữ trò chơi
+vi = Ngôn ngữ DS
 
 [sysmenu.dslang_auto]
 note = Game Language's value when it follows MENU > Language: %s is the language the DS game comes to, in its own name ("English", "Español"), English where the DS has none of the handheld's

@@ -48,7 +48,7 @@ fr = Démarrage
 de = Startet
 ja = 起動中
 it = Avvio
-vi = Đang khởi động
+vi = Đang bật
 
 [hotpanel.joined]
 note = The Phones row's value: how many phones joined the handheld's network.

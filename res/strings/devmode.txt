@@ -48,7 +48,7 @@ fr = En Wi-Fi, seule une clé permet d'entrer, jamais le mot de passe. Ajoutez v
 de = Über WLAN meldet nur ein Schlüssel an, nie das Passwort. Füge deinen Schlüssel per Kabel oder im Ordner Developer hinzu.
 ja = Wi-Fi では鍵でのみサインインでき、パスワードは使えません。ケーブル経由か、カードの Developer フォルダに鍵を追加してください。
 it = Via Wi-Fi entra solo una chiave, mai la password. Aggiungi la tua chiave tramite il cavo o nella cartella Developer della scheda.
-vi = Qua Wi-Fi chỉ đăng nhập được bằng khóa, không bao giờ bằng mật khẩu. Hãy thêm khóa qua cáp, hoặc vào thư mục Developer trên thẻ nhớ.
+vi = Qua Wi-Fi chỉ đăng nhập bằng khóa, không dùng mật khẩu. Thêm khóa qua cáp hoặc thư mục Developer.
 
 [devmode.password_is]
 note = A line of the Developer page, over the cable: the password made for this plug, which signs in as root. %s is the password, eight letters and digits

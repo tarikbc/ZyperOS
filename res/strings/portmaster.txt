@@ -326,7 +326,7 @@ fr = PortMaster a besoin d'un système ZyperOS plus récent. Mettez-le à jour d
 de = PortMaster braucht ein neueres ZyperOS-System. Aktualisiere es unter MENU > Update und komm dann zurück.
 ja = PortMaster には新しい ZyperOS システムが必要です。MENU > アップデート で更新してから、もう一度開いてください。
 it = PortMaster richiede un sistema ZyperOS più recente. Aggiornalo in MENU > Aggiornamento, poi torna qui.
-vi = PortMaster cần hệ thống ZyperOS mới hơn. Hãy cập nhật trong MENU > Cập nhật hệ thống, rồi quay lại.
+vi = PortMaster cần hệ thống ZyperOS mới hơn. Hãy cập nhật trong MENU > Cập nhật, rồi quay lại.
 
 # Reinstall PortMaster (pm-install.py --reinstall): the same page, opened from
 # the row on PortMaster's details page (X on its entry), or by itself when

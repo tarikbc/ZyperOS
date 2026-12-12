@@ -133,7 +133,7 @@ fr = Langue du jeu modifiée
 de = Spielsprache geändert
 ja = ゲームの言語が変わりました
 it = Lingua del gioco cambiata
-vi = Đã đổi ngôn ngữ trò chơi
+vi = Đã đổi ngôn ngữ DS
 
 [popup.dslang_body]
 note = Under popup.dslang_head: the game started from the beginning, not where it was left; its in-game saves are kept.

@@ -41,7 +41,7 @@ fr = Calibrés
 de = Kalibriert
 ja = 調整済み
 it = Calibrati
-vi = Đã hiệu chỉnh
+vi = Đã chỉnh
 
 [sticks.heading]
 note = The calibration panel's heading: what it does. Title Case in English, sentence case where the language writes headings so.

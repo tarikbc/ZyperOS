@@ -68,7 +68,7 @@ fr = Prêts hors ligne
 de = Offline bereit
 ja = オフライン可
 it = Pronti offline
-vi = Sẵn sàng khi không có mạng
+vi = Dùng offline
 
 [downloads.missing_n]
 note = The Covers row's value: how many games have no cover yet. %d is the count. A value, begun with a capital (the Scraper's own, scraper.missing_n, is a fact inside a line).

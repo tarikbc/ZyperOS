@@ -780,7 +780,7 @@ fr = Ouvrez MENU > Mise à jour.
 de = Öffne MENU > Update.
 ja = MENU > アップデートを開いてください。
 it = Apri MENU > Aggiornamento.
-vi = Hãy mở MENU > Cập nhật hệ thống.
+vi = Hãy mở MENU > Cập nhật.
 
 [update.channel]
 note = A MENU row under System Update (DESIGN.md 11.17): which releases System Update offers, Stable or Test. Also About ZyperOS's row while it is Test.
@@ -828,7 +828,7 @@ fr = Passer en Test
 de = Zu Test wechseln
 ja = テスト版に切り替え
 it = Passa a Test
-vi = Chuyển sang Thử nghiệm
+vi = Bật Thử nghiệm
 
 [update.test_ask]
 note = The question under update.test_heading: what the Test channel means. Release candidates come before a release; the player's logs (Settings' log files) help find their bugs; Stable is the other value of update.channel.

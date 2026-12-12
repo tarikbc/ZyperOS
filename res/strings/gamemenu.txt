@@ -488,7 +488,7 @@ fr = Pour
 de = Gilt für
 ja = 適用先
 it = Vale per
-vi = Áp dụng cho
+vi = Phạm vi
 
 [gamemenu.this_game]
 note = Applies To's value: the game being played alone. Its value column, beside the label in the 580-unit column; also the shelf's Buttons row on a game's details.

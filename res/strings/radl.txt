@@ -13,7 +13,7 @@ fr = Hors ligne
 de = Offline bereit
 ja = オフライン可
 it = Pronti offline
-vi = Sẵn sàng khi không có mạng
+vi = Dùng offline
 
 [radl.to_download]
 note = The second tile's name, over how many games were never asked about: a download would ask RetroAchievements for them
@@ -235,7 +235,7 @@ de.other = %d Spiele offline bereit
 ja = オフライン可 %d 本
 it.one = %d gioco pronto offline
 it.other = %d giochi pronti offline
-vi = %d trò chơi sẵn sàng khi không có mạng
+vi = %d trò chơi dùng offline
 
 [radl.unlocks_n]
 note = The same line's second fact: how many achievements already earned on the RetroAchievements account came to the card, so they show as earned offline too
@@ -253,7 +253,7 @@ de.other = %d auf deinem Konto erhalten
 ja = アカウントで解除済み %d 個
 it.one = %d ottenuto sul tuo account
 it.other = %d ottenuti sul tuo account
-vi = %d đã đạt trong tài khoản
+vi = %d đã đạt trên tài khoản
 
 [radl.just_added]
 note = During a download, the line over the badges: the set that arrived last, while the heading already names the next game being asked about. %s is the game's name and its count ("Mega Man 2 · 82 achievements").

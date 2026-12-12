@@ -112,7 +112,7 @@ fr = Ouvrir hors ligne
 de = Offline öffnen
 ja = オフラインで開く
 it = Apri offline
-vi = Mở khi không có mạng
+vi = Mở offline
 
 [pico8.wifi_heading]
 note = The heading of the question before Splore opens with no network (pico8.wifi_body under it). A heading, the action.

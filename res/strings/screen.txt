@@ -146,7 +146,7 @@ fr = Contraste
 de = Kontrast
 ja = コントラスト
 it = Contrasto
-vi = Độ tương phản
+vi = Tương phản
 
 [screen.saturation]
 note = A row of the Screen Colors page, -10 to +10: how strong the colors are, half as strong at -10 and half again at +10. Shown only where the system has the display's saturation control
