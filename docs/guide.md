@@ -265,7 +265,7 @@ A PC Engine CD will not start without `syscard3.pce`, and ZyperOS says so by nam
 
 ### Nintendo DS
 
-Nintendo DS runs on DSperate, which ZyperOS ships, with ZyperOS's own in-game menu. A game starts with the top screen alone. While it runs, DSperate gives its threads a core each, as its own frontend does, and the CPU stays at its top clock. On my Pixel 2, light scenes hold 60 frames a second, and a busy Mario Kart DS race drops to about 40: the game keeps its speed and sound, and the frames it cannot draw in time are left out. **L1** and **R1** are the DS's L and R. **L2** shows the other screen. **R2** shows the bottom screen and turns the stylus on: the d-pad moves a cursor and **A** touches. **R2** again turns the stylus off and goes back. The in-game menu's Display tab also has **Screens** (Single, Stacked or Top Focus), **Swap Screens** and **Stylus**. A DraStic save (`Saves/<game>.dsv`, from ROGUE OS or another system) is taken over the first time a game runs on DSperate. Encrypted ROM dumps need `bios7.bin`, `bios9.bin` and `firmware.bin` in `Bios/`. A DS game reads its language from the firmware, and a `firmware.bin` carries the language of the console it was dumped from, so ZyperOS tells DSperate which language to use with each game and leaves the file alone. **Game Language** in the console's menu, under **Core**, is **Auto** to start with (the language of **MENU > Language** where the DS has it, English where it doesn't, as Português (Brasil) and 简体中文 are not on a DS) or one of English, Español, Français, Deutsch, Italiano, 日本語 and 简体中文 outright; 简体中文 is for the iQue DS's games, which are the only ones that have it. A game resumes where you left it only in the language it was left in: after a change of **Game Language** it starts fresh, in the new one, with a note that says why, and its battery save keeps your progress. A save state you load yourself keeps the language it was saved in, and **Reset** in the in-game menu starts the game again in the row's language. A zipped DS game is unpacked the first time it runs, into a hidden `.dsperate` folder beside the zip, so it starts at once the next time. ZyperOS keeps the most recently played of those copies, up to 2 GB a folder, and removes the oldest ones. **Delete Game** takes a game's copy with it, **Rename** renames it, and **MENU > Storage** shows them all as **Unpacked DS Games**, which deletes them in one go. Saves and save states do not need the copy: a game whose copy was removed is unpacked again the next time it starts, which takes a few seconds.
+Nintendo DS runs on DSperate, which ZyperOS ships, with ZyperOS's own in-game menu. A game starts with the top screen alone. While it runs, DSperate gives its threads a core each, as its own frontend does, and the CPU stays at its top clock. On my Pixel 2, light scenes hold 60 frames a second, and a busy Mario Kart DS race drops to about 40: the game keeps its speed and sound, and the frames it cannot draw in time are left out. **L1** and **R1** are the DS's L and R. **L2** shows the other screen. **R2** shows the bottom screen and turns the stylus on: the d-pad moves a cursor and **A** touches. **R2** again turns the stylus off and goes back. The in-game menu's Display tab also has **Screens** (Single, Stacked or Top Focus), **Swap Screens** and **Stylus**. When a game asks you to blow into the microphone or to shout, hold **SELECT+Y**: the game hears a blow until you let go of Y (the **Microphone** hotkey, which you can move in **Hotkeys**). A DraStic save (`Saves/<game>.dsv`, from ROGUE OS or another system) is taken over the first time a game runs on DSperate. Encrypted ROM dumps need `bios7.bin`, `bios9.bin` and `firmware.bin` in `Bios/`. A DS game reads its language from the firmware, and a `firmware.bin` carries the language of the console it was dumped from, so ZyperOS tells DSperate which language to use with each game and leaves the file alone. **Game Language** in the console's menu, under **Core**, is **Auto** to start with (the language of **MENU > Language** where the DS has it, English where it doesn't, as Português (Brasil) and 简体中文 are not on a DS) or one of English, Español, Français, Deutsch, Italiano, 日本語 and 简体中文 outright; 简体中文 is for the iQue DS's games, which are the only ones that have it. A game resumes where you left it only in the language it was left in: after a change of **Game Language** it starts fresh, in the new one, with a note that says why, and its battery save keeps your progress. A save state you load yourself keeps the language it was saved in, and **Reset** in the in-game menu starts the game again in the row's language. A zipped DS game is unpacked the first time it runs, into a hidden `.dsperate` folder beside the zip, so it starts at once the next time. ZyperOS keeps the most recently played of those copies, up to 2 GB a folder, and removes the oldest ones. **Delete Game** takes a game's copy with it, **Rename** renames it, and **MENU > Storage** shows them all as **Unpacked DS Games**, which deletes them in one go. Saves and save states do not need the copy: a game whose copy was removed is unpacked again the next time it starts, which takes a few seconds.
 
 ### Arcade and Neo Geo
 
@@ -319,7 +319,7 @@ Once your PICO-8 is on the card:
 - **Its buttons:** the d-pad is PICO-8's arrows, **B** its O button, **A** its X button, and **START** its own pause menu (its **shutdown** ends it). **MENU** opens ZyperOS's menu over it, and **X** there quits at once, from any tab. **MENU+START** held for a second goes back home, even when PICO-8 stops answering. The volume keys and **MENU+VOL** work as in any game, and **POWER** ends PICO-8 before the handheld turns off.
 - **Your own buttons:** the **Controls** tab over it gives each button what you choose, for this cart or every PICO-8 cart, as in any game. PICO-8 takes new buttons only as it starts, so when you go back to the cart with new buttons, ZyperOS asks to start it again: **Start Again** does it now (play since the cart last saved is lost), **Cancel** keeps them for the next start.
 - **Reset:** **MENU**, **Game** tab, **Reset** starts the cart again, after a question.
-- **Hotkeys:** the ones you set (SELECT and a button, in **MENU** > **System** > **Hotkeys** or **Controls** > **Hotkeys**) work over it too: **Reset Game**, **Quit**, **Next Shader** and **Next Display** do what they do in a game. Quick Save, Quick Load, Faster, Slower and Fast Forward do nothing, as PICO-8 has no save states. MENU+L1 takes no screenshot over it yet. As in a game, the cart never sees a hotkey's buttons; SELECT alone still reaches it.
+- **Hotkeys:** the ones you set (SELECT and a button, in **MENU** > **System** > **Hotkeys** or **Controls** > **Hotkeys**) work over it too: **Reset Game**, **Quit**, **Next Shader** and **Next Display** do what they do in a game. Quick Save, Quick Load, Faster, Slower, Fast Forward and Microphone do nothing, as PICO-8 has no save states and no microphone. MENU+L1 takes no screenshot over it yet. As in a game, the cart never sees a hotkey's buttons; SELECT alone still reaches it.
 - **Auto Off** turns the handheld off after its time with no button pressed, as in a game (not on the charger). Play since the cart last saved is lost.
 
 Before your PICO-8 is on the card, Splore shows **Not installed**, and **A** opens a page that says how to add it. The TrimUI Brick and the TrimUI Smart Pro have your own PICO-8 from 1.1.1, together with their ports ([the Brick](#the-trimui-brick), [the Smart Pro](#the-trimui-smart-pro)).
@@ -376,6 +376,7 @@ Dreamcast games run on flycast2021, the 2021 libretro [Flycast](https://github.c
 | **SELECT+L1** (in game) | quick load: the state in the Quick Slot |
 | **SELECT+R2** (in game) | faster: 1.5x, 2x, 3x, Max |
 | **SELECT+L2** (in game) | slower, a step a press, back to normal speed |
+| **SELECT+Y**, held (in a Nintendo DS game) | the microphone: while you hold it, the game hears you blow into it. In other games SELECT+Y is the game's |
 | **SELECT + a button you choose** (in game) | your own hotkeys: Fast Forward, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
 | **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
 | **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows on the home's Screenshots group, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
@@ -517,14 +518,23 @@ which: **MENU > System > Hotkeys** for every game, or the Controls tab's
 **Hotkeys** row in a game, where **Applies To** says This Game, the system or
 Every Game, as Changing a button does. Each row is an action and its buttons:
 **Quick Save** (SELECT+R1 to start with), **Quick Load** (SELECT+L1),
-**Faster** (SELECT+R2), **Slower** (SELECT+L2), and five that do nothing
+**Faster** (SELECT+R2), **Slower** (SELECT+L2), five that do nothing
 until you give them buttons: **Fast Forward**, **Next Shader**, **Next
-Display**, **Reset Game** and **Quit**. Press A on a row, hold SELECT, press
+Display**, **Reset Game** and **Quit**, and last **Microphone** (SELECT+Y),
+for Nintendo DS games (below). Press A on a row, hold SELECT, press
 the button you want, and let go. If those buttons already do something else,
 ZyperOS asks whether to swap the two. Reset Game pauses and asks first, since
 a reset loses what you played since your last save. Quit leaves at once, and
 the game resumes where you left it next time. **Reset Hotkeys** puts them
 back. MENU+START, the way home, and POWER never change.
+
+**Microphone** is the one hotkey you hold. Your handheld has no
+microphone, so a Nintendo DS game that asks you to blow or shout
+(Nintendogs, the candles in Phantom Hourglass and many others) hears a blow
+for as long as you hold SELECT+Y: hold SELECT, press Y, and keep Y down
+(SELECT can go). Let go, and the game hears silence again. It works only
+in a DS game that listens: in any other game, and in a DS game before it
+first listens, SELECT+Y goes to the game as before.
 
 **Fast Forward** turns the game from normal speed to a fast one in one press,
 and back to normal speed in the next, from any fast step (one SELECT+R2
@@ -1321,7 +1331,8 @@ mGBA for achievements.
 **SELECT stays a game button.** Most systems have a SELECT of their own, so a
 press of SELECT is either the game's or the hotkeys', decided by what comes
 next. SELECT and then a shoulder (R1, L1, R2, L2) is a hotkey, and the game
-never sees that SELECT. Pressed together, either may come first: a shoulder
+never sees that SELECT; so is SELECT and then Y in a Nintendo DS game that
+listens to its microphone. Pressed together, either may come first: a shoulder
 up to a tenth of a second before SELECT is a hotkey too. SELECT and then any
 other button goes to the game at once, with that button, so A+B+START+SELECT
 still resets a game. SELECT pressed alone reaches the game as you let go of

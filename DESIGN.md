@@ -4663,8 +4663,10 @@ own buttons are the tab's rows, so they are not a page here.
 - **Hotkeys**, SELECT held with one more button (11.61): the game's own, as
   the player set them (SELECT+R1 quick save and SELECT+L1 quick load where
   the core keeps states, SELECT+R2 faster and SELECT+L2 slower until set
-  otherwise), a row each set one, and under them "SELECT alone stays the
-  game's" where SELECT is one of the system's buttons and the page has room.
+  otherwise, and in a DS game SELECT+Y the Microphone), a row each set one,
+  and under them "SELECT alone stays the game's" where SELECT is one of the
+  system's buttons and the page has room. The home's page, every game's,
+  leaves the Microphone out: it is a DS game's alone.
 - **In a game** last: MENU (the menu), MENU then X (Quit), the volume
   rocker, brightness (MENU+VOL on the Pixel 2, F1/F2 on the Brick), POWER.
   The same rows as the home's pages, from one place in src/controls.c.
@@ -8952,6 +8954,7 @@ before. An action has one chord and a chord does one action.
 | Next Shader, Next Display | None | the system's next shader or display mode, kept as the menu's rows keep them; a pop-up names it ("Shader / CRT Curved") |
 | Reset Game | None | asks first (below) |
 | Quit | None | leaves at once, as MENU then X; the resume point is kept |
+| Microphone | SELECT+Y | held, not pressed: a DS game hears a blow into its microphone while the keys are held, silence after (below) |
 
 A player who sets none sends what was always sent: RUN carries `hotkeys=`
 only when the hotkeys in force differ from ZyperOS's own. Home (MENU+START
@@ -8979,6 +8982,29 @@ changes with the speed: achievements count every frame at any speed
 (softcore only), there is no rewind, MP4 over a game plays on in its own
 player, and a core that asks (GET_FASTFORWARDING) is told it is fast.
 
+**Microphone** *(1.1.2: a DS game that asks the player to blow or shout,
+Nintendogs or Phantom Hourglass's candles, could not be finished on a
+handheld with no microphone; asked for as a hotkey)*. The one hotkey that
+is held: from its chord until its key is let go, SELECT let go first or
+not, the DS game hears a blow, and silence again from the frame it is let
+go. The blow is white noise at 80% of full scale, the fake microphone
+DSperate's own frontend gives a device with none: loud for a game that
+checks the level, never the same twice for one that checks that the sound
+moves. It reaches the game the way a real microphone would: DSperate's
+libretro wrapper takes samples through libretro's microphone
+(RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE), opened the first time the
+game reads its own, and Diatom answers with this one (diatom/src/mic.h).
+**SELECT+Y from the start** *(no other hotkey and no MENU chord has Y from
+the start, and every handheld has a Y)*, last in the list. SELECT+Y is a
+hotkey only while a game listens: in every other system's games, and in a
+DS game until it first reads its microphone, it is the game's as it always
+was, and a player who never presses it plays as before; while it is let go
+the game reads the same silence as with no microphone at all, and no frame
+costs more. A player's table from before that gave Y to another action
+keeps it there, and the Microphone is None for that player until set. Its
+footer says "Held: a DS game hears a blow.", and of the read-only pages
+(All Controls) a DS game's Hotkeys page lists it, no other system's.
+
 **A quick press counts in a slow game** *(the 1.1.0-rc.8 device test,
 2026-11-20: an 80 ms MENU in a Saturn game at 10 fps never opened the menu)*.
 Diatom reads the pad once a frame, and a press that goes down and up between
@@ -9005,7 +9031,8 @@ between the rows were bad UX)*: a footer, a rule and one line in **menu**
 (`pin_foot`), says it for the row the cursor is on, or nothing where the row
 says it itself *(the test of 1.1.1-test.3: "Home Screen is fixed" showed on
 every row; Home is a quiet row the cursor never lands on, so its line went)*.
-On the game's hotkeys "In a game, with SELECT held."; on MENU's chords
+On the game's hotkeys "In a game, with SELECT held.", on the Microphone
+"Held: a DS game hears a blow."; on MENU's chords
 (below) "On every screen, in a game too."; on Hold to Unlock "How long to
 hold SELECT+START."; on Applies To, Reset Hotkeys and All Controls nothing.
 It follows the cursor in the frame it lands (`menu_style.at`), and is
@@ -9057,8 +9084,9 @@ stops the game as the menu's Quit does.
 
 **Over your PICO-8** the same hotkeys, judged in portkeys by the same chord
 rule (11.55): Reset Game (asked first), Quit, Next Shader and Next Display,
-the first four and Fast Forward doing nothing, as PICO-8 has no states and
-no speed. The Screenshot is MENU's chord (below), as everywhere.
+the first four, Fast Forward and the Microphone doing nothing, as PICO-8 has
+no states, no speed and no microphone (their keys are the cart's under
+SELECT). The Screenshot is MENU's chord (below), as everywhere.
 
 **MENU's chords over a port** *(2026-11-28: one Screenshot that works
 anywhere)*. Over every port portkeys judges MENU's two chords as the
