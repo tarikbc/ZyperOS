@@ -32,7 +32,7 @@ t.D = os.path.join(ROOT, "build-native", "mute-shot-check")
 # from its left at (1024 - 596) / 2, its middle at 10 + 44
 STEPS = (214 + 156, 54 - 10, 214 + 494, 54 + 10)
 # The corner, from the fan's left to the battery's tip at 960
-CORNER = (800, 52, 962, 77)
+CORNER = (760, 49, 962, 80)
 
 
 def run(name, device, muted, *args):

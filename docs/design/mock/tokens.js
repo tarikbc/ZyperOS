@@ -96,8 +96,16 @@ window.ZYPER_TOKENS = {
       "weight": "SemiBold"
     },
     "cell": {
-      "px": 18,
+      "px": 22,
       "weight": "SemiBold"
+    },
+    "topbar": {
+      "px": 30,
+      "weight": "Regular"
+    },
+    "topbar-clock": {
+      "px": 35,
+      "weight": "Regular"
     }
   },
   "space": {

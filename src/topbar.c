@@ -39,13 +39,13 @@ static bool marks_same(const status_marks *a, const status_marks *b)
  * so a glide paints nothing. */
 static void marks_blit(SDL_Renderer *r, const status_marks *m, int theme, int dx_marks, int dx_cell)
 {
-	/* 302 for every mark at once (a plug waiting, System Update, File
+	/* 378 for every mark at once (a plug waiting, System Update, File
 	 * Transfer, the rune, headphones, the fan, the mute switch down and the
-	 * battery, seven gaps), 42 for the phone's link and 32 for the second
+	 * battery, seven gaps), 53 for the phone's link and 40 for the second
 	 * card with their gaps, the battery's cell grown for its digits (up to
-	 * 24 more, where "100" takes 4) and the bolt's room beside it, and the
+	 * 30 more, where "100" takes 4) and the bolt's room beside it, and the
 	 * room of the time left and the gap between them */
-	static uint32_t      px[(STATUS_PAD * 2 + 302 + 42 + 32 + 24 + STATUS_BESIDE + STATUS_PCT_GAP +
+	static uint32_t      px[(STATUS_PAD * 2 + 378 + 53 + 40 + 30 + STATUS_BESIDE + STATUS_PCT_GAP +
 	                         STATUS_PCT_MAX) * (STATUS_PAD * 2 + STATUS_ROW)];
 	static SDL_Texture  *tex;
 	static SDL_Renderer *tex_for;
@@ -153,7 +153,7 @@ void topbar_song_mark(SDL_Renderer *r, int x, int theme, bool paused)
 }
 
 /* The charge's digits for the cell (status_digits): "82", in Lexend
- * SemiBold at **cell**, the largest the cell's height allows (13 units
+ * SemiBold at **cell**, the largest the cell's height allows (16 units
  * tall), the ink of a 0 on the row's middle. Rendered once a value and kept,
  * as the marks' texture is; false, and no number, when the face will not
  * open or draw. */
@@ -222,7 +222,7 @@ static struct {
 void topbar_draw(SDL_Renderer *r, topbar *t, topbar_drawn *out)
 {
 	const ds_theme *th = theme_at(t->theme);
-	TTF_Font *fb = page_font(PAGE_CHROME);
+	TTF_Font *fb = page_font(PAGE_TOPBAR);
 	int bw_to = 0, cw_to = 0, room_to = 0, dx_cell, dx_marks, mw;
 	float bw, cw, room;
 	bool moving;
@@ -311,7 +311,7 @@ void topbar_draw(SDL_Renderer *r, topbar *t, topbar_drawn *out)
 
 int topbar_clock(SDL_Renderer *r, const char *clock, int theme, float k)
 {
-	TTF_Font *fc = page_font(PAGE_ACTION);
+	TTF_Font *fc = page_font(PAGE_TOPBAR_CLOCK);
 
 	if (!fc || !clock || !clock[0]) return 0;
 	/* Digits in cells, so 9:59 to 10:00 moves nothing but the hour */

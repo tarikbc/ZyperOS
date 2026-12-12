@@ -380,7 +380,9 @@ the pause's word, the print) stays Lexend.
 | **game-title** | 37 (23 px on the Pixel 2) | SemiBold | the full game name below its cover row: meta's size, title's weight; its lines 40 apart (38 and 44 until 1.0.6) |
 | **card** | 71 (44 px on the Pixel 2) | Regular | the title drawn into a generated card (512 px wide) |
 | **clock** | 120 (75 px on the Pixel 2) | SemiBold | MP4's Classic look: the time played, large; digits only, so Lexend in every language |
-| **cell** | 18 (11 px on the Pixel 2) | SemiBold | the battery's charge inside its mark in the top bar (11.12): digits 13 units tall, the most the mark's 24 holds; digits only, so Lexend in every language |
+| **cell** | 22 (14 px on the Pixel 2) | SemiBold | the battery's charge inside its mark in the top bar (11.12): digits 16 units tall, the most the mark's 30 holds; digits only, so Lexend in every language (18 and 13 tall until 1.1.2-rc.1) |
+| **topbar** | 30 (19 px on the Pixel 2) | Regular | the top bar's time left beside the battery (11.12): chrome's 24 and a quarter more (chrome until 1.1.2-rc.1) |
+| **topbar-clock** | 35 (22 px on the Pixel 2) | Regular | the top bar's clock (11.12): the action's 28 and a quarter more (action until 1.1.2-rc.1) |
 <!-- /generated:type -->
 
 - Text is placed by its capitals, not its em box: centered on them in a row,
@@ -2686,11 +2688,19 @@ it: no line starts with one.
 ### 11.12 Header and status corner
 
 A quiet header sits on **ground**, without a container or divider. The clock
-stands at its left end, from x64, in **action** **text** with tabular digits,
-where a ZyperOS wordmark was until the time took its place
-(2026-11-05). The home and games pages carry no wordmark.
+stands at its left end, from x64, in **topbar-clock** **text** with tabular
+digits (35, the action's 28 and a quarter more), where a ZyperOS wordmark was
+until the time took its place (2026-11-05). The home and games pages carry no
+wordmark.
 
-The status row is 24 units high, centered on y64, and right-aligned to x960.
+The top bar is a quarter larger than it was until 1.1.2-rc.1 *(my call,
+2026-12-12, after the first release candidate)*: every mark, every gap, the battery's
+charge and the time left, and the clock. The status row is 30 units high (24
+until 1.1.2-rc.1), centered on y64, so it stands from y49 to y79, and
+right-aligned to x960. Each measure below is the older one times 1.25, with
+the strokes kept to half units. The bar has its own text roles, **topbar**
+(30, chrome's 24 grown) and **topbar-clock** (35), and its own **cell** (22),
+so **chrome** and **action** stay as they are on every other screen.
 Battery, Wi-Fi, a connected Bluetooth headset and headphones in the jack
 retain the marks below. It
 is one component in one layout, the top bar (src/topbar.c), and the same
@@ -2704,13 +2714,13 @@ a video with its controls puts its title there in **action**
 **text**, centered, or sliding when it is longer, as a long name slides
 everywhere (2026-11-18: it was cut). A background track
 occupies only the space between the logo and the measured status corner. Its
-music mark, two eighth notes on one beam (heads of radius 3.5, stems and
-beam 2.5-unit strokes) in a 24-unit cell, uses **accent-ink**; paused
-playback uses a pause's two bars, 4.5 wide. Both are drawn as the status
+music mark, two eighth notes on one beam (heads of radius 4.5, stems and
+beam 3-unit strokes) in a 30-unit cell, uses **accent-ink**; paused
+playback uses a pause's two bars, 5.5 wide. Both are drawn as the status
 marks are, by signed distance (src/status.c), at the row's height and in
 each theme (2026-11-09: the note of rectangles and discs before it looked
 bad). The track uses
-**chrome**, **text-soft**. A name wider than its room (at most 256) slides
+**topbar**, **text-soft**. A name wider than its room (at most 320) slides
 back and forth inside it, the launcher's one marquee (ui_text_marquee: the
 same hold, pace and faded ends as a long game title), starting over with each
 new song and drawn only while it moves, the holds slept through
@@ -2728,54 +2738,54 @@ it has priority for direct volume or brightness feedback.
   corner into the systems card), or "22:08" and "09:05" when MENU > Clock is
   24-hour. None while the clock reads before 2026: a Pixel 2 never set keeps
   2018.
-- **Wi-Fi**, 36 wide: a wedge of radius 8 and arcs at 14 and 22, 45 degrees
-  each side of straight up, 4-unit strokes as the bar's speaker waves. The
+- **Wi-Fi**, 45 wide: a wedge of radius 10 and arcs at 17.5 and 27.5, 45
+  degrees each side of straight up, 5-unit strokes as the bar's speaker waves. The
   lit parts **text-soft** and the rest **track**: all three at -60 dBm or
   better, two to -70, one under, from `wpa_cli signal_poll` every 2 s
   (My call: a second fork beside the state's, never in the same frame,
   since neither kernel fills `/proc/net/wireless`); all three when the
   driver cannot say. On but not connected (no network, or one joined with no
-  address yet), the whole fan in **text-dim**, crossed by a 4-unit slash cut
-  3 units out of it. Off, or no radio (a Pixel 2 with no adapter): no mark.
-- **Online through a phone**, 30 wide, right of the fan, on the Pixel 2
+  address yet), the whole fan in **text-dim**, crossed by a 5-unit slash cut
+  4 units out of it. Off, or no radio (a Pixel 2 with no adapter): no mark.
+- **Online through a phone**, 38 wide, right of the fan, on the Pixel 2
   while the route out to the internet with the lowest metric is a phone's
   USB tethering (11.36; `net_via_phone`, phonelink_way_out's own reading of
   /proc/net/route, no fork): two links of a chain, each half a circle of
-  radius 4.5 with arms 4 long toward the other, and a bar 10 long through
-  both, a 3-unit stroke as the rune's, in **text-soft**. None while the
+  radius 5.6 with arms 5 long toward the other, and a bar 12.5 long through
+  both, a 4-unit stroke as the rune's, in **text-soft**. None while the
   phone has given no address yet: the phone message says what to do until
   then. It comes as the route does: the shelf asks for a frame when it
   changes. Host shot: `--status tether=on`. *(My pick in the phone
   tethering lab, 2026-11-30, for #481: an icon next to the battery.)*
-- **Bluetooth**, 16 wide: the rune, a 3-unit stroke in **text-soft**, on the
+- **Bluetooth**, 20 wide: the rune, a 4-unit stroke in **text-soft**, on the
   Brick while a headset is connected.
-- **Headphones**, 24 wide, between the rune and the fan, while a cable is in
-  the jack (the codec's SW_HEADPHONE_INSERT): a headband of radius 9, a
-  3-unit stroke as the rune's, its ends inside two cups 6 by 10, in
+- **Headphones**, 30 wide, between the rune and the fan, while a cable is in
+  the jack (the codec's SW_HEADPHONE_INSERT): a headband of radius 11.25, a
+  4-unit stroke as the rune's, its ends inside two cups 7.5 by 12.5, in
   **text-soft** (2026-11-09). Audio Channels' Auto plays stereo there.
-- **Muted**, 26 wide, between the fan and the battery, while the Brick's
+- **Muted**, 33 wide, between the fan and the battery, while the Brick's
   side switch is down (gpio243 reads 1) and every output is silent,
   headphones too: the volume bar's speaker, a body and a cone, and a cross
-  where its waves would be, a 3-unit stroke as the headphones', in
+  where its waves would be, a 4-unit stroke as the headphones', in
   **text-soft**. Only on a handheld with the switch (the profile's
   `mute_switch`: the Brick; the Smart Pro has none). The launcher's log
   says "brick: mute switch on" or "off" at the start and at each flip.
   *(#482, 2026-11-26: "no sound" on a Brick whose bar still moved; my
   answer there: "I'll make the mute show on screen so this doesn't confuse
   anyone".)*
-- **File Transfer**, 24 wide, left of the others while it runs behind the
-  shelf (11.23): an arrow up and one down, 2.5-unit strokes, in **text-dim**
-  with nothing moving and **text-soft** while files move; then a 2-unit ring
-  of radius 11 round them in **track**, filled clockwise from the top in
+- **File Transfer**, 30 wide, left of the others while it runs behind the
+  shelf (11.23): an arrow up and one down, 3-unit strokes, in **text-dim**
+  with nothing moving and **text-soft** while files move; then a 2.5-unit ring
+  of radius 13.75 round them in **track**, filled clockwise from the top in
   **accent-ink** as far as the upload on its way. Not while its own screen is
   up. *(My pick in the File Transfer 2 lab, 2026-11-06: "A mark in the
   corner".)*
-- **A download**, 24 wide, right of the USB plug, while System Update
+- **A download**, 30 wide, right of the USB plug, while System Update
   downloads or installs behind the screen (11.17), or a Scraper or
   Achievements run goes on behind it (11.19): an arrow down into a tray in
   **text-soft**, in File Transfer's ring, swept as far as the download, or
   as far as the runs have got together. Not on the page that shows it.
-- **The second card**, 20 wide, between the mute switch and the battery,
+- **The second card**, 25 wide, between the mute switch and the battery,
   on a handheld with a second card slot while cardslot reads or checks the
   card in it or its games are listed (11.77): a microSD card, filled, its top
   right corner cut and a notch in its right side, in **text-soft**. It
@@ -2783,14 +2793,14 @@ it has priority for direct volume or brightness feedback.
   thirds, a third, two thirds), and asks for those frames for its first
   minute only, then stands at full: a check of a big card can take minutes.
   Host shot: `card2-corner` (`--card2 busy`; `--status card2=STEP` for a step of its pulse).
-- **USB plug**, 24 wide, leftmost, on the Pixel 2 while something on the
+- **USB plug**, 30 wide, leftmost, on the Pixel 2 while something on the
   USB port waits for an answer to What did you plug in? (11.36): a plug
-  pointing up, its metal end with two slots over a body of radius 2.5 and a
-  1.25-unit cable under it, in **accent-ink**: something waits for you.
+  pointing up, its metal end with two slots over a body of radius 3.1 and a
+  3-unit cable under it, in **accent-ink**: something waits for you.
   MENU > USB Device asks again. *(2026-11-10.)*
-- **Battery**, 44 wide: a 40 x 24 body in a **frame** outline with
-  **radius-chip** corners, a 3 x 8 tip, and a fill up to 28 x 12, at least 4
-  wide while there is any charge. **text-soft**; **warning**, outline and
+- **Battery**, 55 wide: a 50 x 30 body in a **frame** outline, 4 units thick,
+  with **radius-chip** corners, a 4 x 10 tip, and a fill up to 35 x 20, at
+  least 5 wide while there is any charge. **text-soft**; **warning**, outline and
   fill, at 10% and under off the charger, the fill blinking a second on and a
   second off at 5%, the same as Diatom's disc over a game; charging, the fill
   in **accent-ink** and a bolt over the body, cut out of it by its own
@@ -2800,45 +2810,45 @@ it has priority for direct volume or brightness feedback.
 - **The charge in the battery** (Battery Icon's **Percentage** and **Both**,
   below; what I chose on 2026-12-11, from each way drawn on the five
   handhelds at their real size): the number alone, "82" with no percent
-  sign, inside the body, in Lexend SemiBold at **cell** (18), the largest
-  the body's height allows: a 0 is 13 units tall, its ink on the row's
-  middle (8 panel pixels on the Pixel 2, 0.62 mm on its 48.8 mm of glass,
-  small there; 0.83 mm on the Brick, 0.89 on the R36S and the G350, 0.91 on
-  the R36S Plus, 1.04 on the Smart Pro), the digits centered on their advance
+  sign, inside the body, in Lexend SemiBold at **cell** (22), the largest
+  the body's height allows: a 0 is 16 units tall, its ink on the row's
+  middle (10 panel pixels on the Pixel 2, 0.76 mm on its 48.8 mm of glass;
+  1.02 mm on the Brick, 1.10 on the R36S and the G350, 1.12 on the R36S Plus,
+  1.28 on the Smart Pro; 13 units, 0.62 to 1.04 mm, until 1.1.2-rc.1), the digits centered on their advance
   (proportional: centered in the body, they move nothing beside it). The
-  fill is the level, 1 unit inside the outline, up to 32 x 16 with 4-unit
-  corners, at least 4 wide while there is any charge, and the digits are cut
+  fill is the level, 1 unit inside the outline, up to 40 x 20 with 5-unit
+  corners, at least 5 wide while there is any charge, and the digits are cut
   out of it, so the ground shows through them where they cross it; past the
   fill's end they are in the outline's ink. The number and the level are
   read at once, over the filled part and the empty part alike. The body
-  grows for "100": it is as wide as the digits and 10 more
-  (`STATUS_NUM_AIR`: the outline, the fill's unit, air), never under 40, so
-  only 100% makes it wider, by 4, and the marks before it glide left by
+  grows for "100": it is as wide as the digits and 12 more
+  (`STATUS_NUM_AIR`: the outline, the fill's unit, air), never under 50, so
+  only 100% makes it wider, by 2, and the marks before it glide left by
   that (below). Charging: the fill in **accent-ink**, the digits cut out of it as
   always, nothing over the body, and the bolt beside it: 0.8 of the mark's
-  bolt (13.2 x 18.4) in **accent-ink**, on the row's middle, at the right end
-  of 17 units of room right of the tip (`STATUS_BESIDE`), so the marks glide
-  left by 17 on the cable; held at the Charge Limit, the plug there, as
+  bolt (16.5 x 23) in **accent-ink**, on the row's middle, at the right end
+  of 21 units of room right of the tip (`STATUS_BESIDE`), so the marks glide
+  left by 21 on the cable; held at the Charge Limit, the plug there, as
   tall, in **text**. Low, 10% and under off the cable, all of it in
   **warning**: the outline, the tip, the fill and the digits; at 5% the fill
   blinks as the mark's does, and the digits stay. The digits are drawn into
   the marks' texture with the rest (`src/topbar.c`'s cell_digits renders
   them once a value, `src/status.c` cuts them out of the fill), so the
   corner paints again only when the percent changes. The other marks keep
-  their 12 to whatever is beside them. It replaces the percentage written
+  their 15 to whatever is beside them. It replaces the percentage written
   left of the mark, "82%" in the clock's font, from 2026-11-05: no
   percentage is written beside the battery any more. The low-battery start
   screen (11.24) and the charging screen (11.25) keep the mark without it.
 - **Battery Icon** (MENU, under Home Screen): **Bars** is the mark alone;
   **Percentage**, the default on a new card since 2026-12-11, is the charge
-  in the battery (above); **Time Left** writes the time 8 units left of the
-  mark in the clock's font and tabular digits, in **text-soft** (**text**
+  in the battery (above); **Time Left** writes the time 10 units left of the
+  mark in **topbar** and tabular digits, in **text-soft** (**text**
   over a paused game, where a white frame under **scrim.game** leaves
   text-soft short of its contrast) or **warning** when the battery is low
   *(2026-11-07)*; **Both** is the charge in the battery and
   the time left beside it, at once *(2026-12-11; asked for on the Discord on
   2026-12-06, "Battery percentage + Time left?")*. Nothing takes turns. The
-  marks before the time stand 12 units left of it. When what stands left of
+  marks before the time stand 15 units left of it. When what stands left of
   the battery's right end changes width - the time comes, goes or changes
   width, the battery grows for 100, the bolt's room comes or goes with the
   cable - it glides to its new place in **move** (160 ms) on the **out**
@@ -2893,7 +2903,7 @@ it has priority for direct volume or brightness feedback.
   *(2026-11-08)*; and nothing while there is no time yet, or where none can
   come (a charger whose gauge cannot say its current): the battery says the
   rest *(2026-12-11; three dots and the percentage stood there before)*. Up
-  to `STATUS_PCT_MAX` (160) units are kept for the text; the corner asks for
+  to `STATUS_PCT_MAX` (200) units are kept for the text; the corner asks for
   a frame each minute while it shows a time, as the clock does.
 
 The games title lives below the cover row (11.1), separate from the header.
@@ -7433,7 +7443,7 @@ the tiles' style is read off a name.
 | A choice's picture | `src/ds/preview.c`, `preview.h` | 11.3: the column at an option list's left (`menu_pick_hover`): `ds_preview_layout` on the layout engine (the small screen a 4:3 leaf, **preview-note-gap**, the note's room in meta lines, the set's tallest), `ds_preview_screen_begin` / `ds_preview_screen_end` (the screen's ink, its **edge** frame of `DS_FRAME` and its corners `DS_RADIUS_ROW`, the focus fill's beside it), `ds_preview_note`; the column **preview-col-w**, to **preview-col-min** where the choices run long (`ds_preview_col_w`), **preview-gap** from the rows. The Display list's picture is `src/dmodepreview.c`, each mode placed as Diatom places it (`src/dmodefit.c`, `check-dmodefit`). |
 | A row's scale | `src/ds/scale.c`, `scale.h` | 11.3: the graded bar a row carries as its value (`ds_scale_value`, `ds_scale_parse`), drawn by `menu_draw` in the page's scales' column (`ds_scale_draw`, `DS_SCALE_MIN_W`, `ds_scale_num_w`); `check-scale` holds the value's round trip and range and the knob's place in both themes. |
 | A color chart | `src/ds/colorref.c`, `colorref.h` | 11.3: `ds_color_ref_draw`, the 24-patch chart, a grey ramp and the hues, tall in a column or wide in a list's picture. |
-| Status corner | `src/status.c`; the charge's digits `src/topbar.c` (cell_digits) | 11.12. Its marks keep drawings of their own, by decision (2026-11-14, round 2 of the design system): at 24 units, 15 pixels on the panel, each shows a state - a signal's lit arcs, a charge, a sweep - and is drawn for that size as a distance field, where `ui_glyph`'s are 56 to 72-unit marks for a choice. They share their distances (`src/ds/sdf.h`), not their shapes. |
+| Status corner | `src/status.c`; the charge's digits `src/topbar.c` (cell_digits) | 11.12. Its marks keep drawings of their own, by decision (2026-11-14, round 2 of the design system): at 30 units, 19 pixels on the panel (24 and 15 until 1.1.2-rc.1), each shows a state - a signal's lit arcs, a charge, a sweep - and is drawn for that size as a distance field, where `ui_glyph`'s are 56 to 72-unit marks for a choice. They share their distances (`src/ds/sdf.h`), not their shapes. |
 | Zyper | `tools/zyperdef.py` → `src/zypermark.h`; `src/zyper.h` (`src/zyperhead.c`, `src/zyperbody.c`); `src/zyperdraw.c` | section 10 |
 | Art | `res/` | the table below |
 
@@ -8073,8 +8083,8 @@ once the card is counted), B Close. A run that ends well behind the screens
 says so in Zyper's bubble on the shelf: `Downloads done`, `41 covers · 150
 achievement sets`.
 
-The top bar's download mark (11.12) is the row's whole 24: its ring and its
-arrow take the battery outline's 3-unit stroke and its ring is whole in
+The top bar's download mark (11.12) is the row's whole 30: its ring and its
+arrow take the battery outline's 4-unit stroke and its ring is whole in
 **text-dim**, swept in **accent-ink**, so it stands as tall and as heavy as
 the fan and the battery.
 

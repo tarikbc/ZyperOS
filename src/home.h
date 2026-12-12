@@ -106,7 +106,11 @@ typedef struct {
 } home;
 
 /* The approved 640px previews use these sizes on the 1024px logical canvas. */
-typedef enum { PAGE_CHROME, PAGE_ACTION, PAGE_META, PAGE_GAME_TITLE, PAGE_FONTS } page_font_role;
+/* PAGE_TOPBAR and PAGE_TOPBAR_CLOCK are the top bar's own (DESIGN.md 11.12):
+ * chrome and the action a quarter larger, so the bar can grow without the
+ * screens that share those two */
+typedef enum { PAGE_CHROME, PAGE_ACTION, PAGE_META, PAGE_GAME_TITLE, PAGE_TOPBAR,
+               PAGE_TOPBAR_CLOCK, PAGE_FONTS } page_font_role;
 bool page_fonts_init(const char *path);
 void page_fonts_quit(void);
 TTF_Font *page_font(page_font_role role);

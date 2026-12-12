@@ -3,33 +3,34 @@
  * (src/topbar.h), on the ground and in no shape. My pick in the status
  * lab, 2026-11-04, "the quiet corner".
  *
- * Right to left, all on one row 24 units tall: the battery, the second card
+ * Right to left, all on one row 30 units tall: the battery, the second card
  * being read, the mute switch down, online through a phone, Wi-Fi, a
  * Bluetooth headset on the Brick, File Transfer. The top bar puts the row's
- * right end at x 960 and its top at y 52, and the clock at its left end;
+ * right end at x 960 and its top at y 49, and the clock at its left end;
  * STATUS_RIGHT and STATUS_TOP below are the row as this file measures it, at
- * the screen's edge less the inset. The marks are 12 apart and drawn here, as pixels, into one small buffer the
+ * the screen's edge less the inset. The marks are 15 apart and drawn here, as pixels, into one small buffer the
  * launcher turns into a texture when one of them changes - the clock goes
  * past every minute, a mark at most every couple of seconds - and blits each
  * frame. The clock is text and the launcher's (ui_text_tabular).
  *
- * The marks, in a 24-unit row, flat:
- *   Wi-Fi, 36 wide: a wedge of radius 8 and arcs at 14 and 22, +-45 degrees
- *     about straight up, 4-unit strokes as the volume bar's speaker waves.
- *     Lit parts **text-soft**, unlit **track**. On and not connected, the
- *     whole fan in **text-dim**, crossed by a 4-unit slash cut 3 units out of
- *     it. Off, or no radio: no mark.
- *   Bluetooth, 16 wide: the rune, a 3-unit stroke in **text-soft**.
- *   Online through a phone, 30 wide: two links of a chain and a bar through
- *     them, a 3-unit stroke in **text-soft**.
- *   Battery, 44 wide: a 40x24 body with a 3-unit outline (**frame**) and
- *     **radius-chip** corners, a 3x8 tip, and a fill up to 28x12, at least 4
+ * The marks, in a 30-unit row, flat (every measure here is the 24-unit row's
+ * of 1.1.2-rc.1 and before, grown a quarter in the next release):
+ *   Wi-Fi, 45 wide: a wedge of radius 10 and arcs at 17.5 and 27.5, +-45
+ *     degrees about straight up, 5-unit strokes as the volume bar's speaker
+ *     waves. Lit parts **text-soft**, unlit **track**. On and not connected,
+ *     the whole fan in **text-dim**, crossed by a 5-unit slash cut 4 units
+ *     out of it. Off, or no radio: no mark.
+ *   Bluetooth, 20 wide: the rune, a 4-unit stroke in **text-soft**.
+ *   Online through a phone, 38 wide: two links of a chain and a bar through
+ *     them, a 4-unit stroke in **text-soft**.
+ *   Battery, 55 wide: a 50x30 body with a 4-unit outline (**frame**) and
+ *     **radius-chip** corners, a 4x10 tip, and a fill up to 35x20, at least 5
  *     wide while there is any charge. **text-soft**; **warning**, outline and
  *     fill, at STATUS_BATT_LOW and under off the charger; charging, the fill
  *     in **accent-ink** and a bolt over the body, cut out of what is behind it.
  *     With its charge in it (MENU > Battery Icon > Percentage or Both,
- *     2026-12-11): the fill up to 32x16, the digits cut out of it and in the
- *     outline's ink past its end, the body as wide as the digits and 10 more
+ *     2026-12-11): the fill up to 40x20, the digits cut out of it and in the
+ *     outline's ink past its end, the body as wide as the digits and 12 more
  *     ("100"), and on the cable the bolt beside the body, not over it.
  *
  * Plain C, no SDL and no device: tools/status-check.c links this file alone,
@@ -51,9 +52,9 @@
 /* Where the corner stands, in units. */
 #define STATUS_RIGHT     (canvas_w - DS_INSET)   /* the battery's right edge */
 #define STATUS_TOP       DS_INSET            /* the row's top */
-#define STATUS_ROW       24                  /* the row's height */
+#define STATUS_ROW       30                  /* the row's height (24 until 1.1.2-rc.1) */
 #define STATUS_MID       (STATUS_TOP + STATUS_ROW / 2)  /* the clock's capitals */
-#define STATUS_GAP       12                  /* between two marks */
+#define STATUS_GAP       15                  /* between two marks (12 until 1.1.2-rc.1) */
 
 /* The buffer's margin around the marks, in units, so an edge's antialiasing
  * at the row's top or bottom is not cut off: the buffer's top left goes at
@@ -83,7 +84,7 @@
 int status_batt_level(int pct, bool charging);
 
 /* The fill's width in units for a charge: 0 when there is none, else
- * 28 * pct / 100, rounded, and at least 4, so 1% still shows. */
+ * 35 * pct / 100, rounded, and at least 5, so 1% still shows. */
 int status_batt_fill(int pct);
 
 /* Wi-Fi's mark. NONE draws nothing (off, or no radio), IDLE the crossed fan
@@ -146,12 +147,12 @@ typedef struct {
 	int  xfer_pct;
 	/* Headphones in the jack (plat_headphones_present, the codec's
 	 * SW_HEADPHONE_INSERT), mine, 2026-11-09: a headband and two cups,
-	 * 24 wide, a 3-unit stroke as the rune's, in **text-soft**, between the
+	 * 30 wide, a 4-unit stroke as the rune's, in **text-soft**, between the
 	 * rune and the fan. Where they are, Audio Channels' Auto plays stereo. */
 	bool phones;
 	/* Something on the USB port waits for an answer (What did you plug
 	 * in?, src/usbpower.h), mine, 2026-11-10: a USB plug in **accent-ink**,
-	 * 24 wide, left of the others, so a question answered wrong or put off
+	 * 30 wide, left of the others, so a question answered wrong or put off
 	 * shows it can be answered again (MENU > USB Device). */
 	bool usb;
 	/* System Update downloading or installing behind the screen (MENU >
@@ -162,18 +163,18 @@ typedef struct {
 	int  update_pct;
 	/* Online through a phone's USB tethering (#481, my pick in the phone
 	 * tethering lab, 2026-11-30): the route out to the internet with the
-	 * lowest metric is the phone's link. Two links of a chain, 30 wide, a
-	 * 3-unit stroke in **text-soft**, right of the fan. */
+	 * lowest metric is the phone's link. Two links of a chain, 38 wide, a
+	 * 4-unit stroke in **text-soft**, right of the fan. */
 	bool tether;
 	/* The Brick's side switch down (plat_muted), every output silent:
-	 * a speaker crossed, 26 wide, a 3-unit stroke as the headphones', in
+	 * a speaker crossed, 33 wide, a 4-unit stroke as the headphones', in
 	 * **text-soft**, between the fan and the battery. #482: "no sound" from
 	 * a switch nothing on the screen showed. */
 	bool muted;
 	/* The second card being read: cardslot reading or checking it, or its
 	 * games being listed (DESIGN.md "A second card", 11.12): a microSD
 	 * card, filled, its top right corner cut and a notch in its right side,
-	 * 20 wide, in **text-soft**, between the mute switch and the battery.
+	 * 25 wide, in **text-soft**, between the mute switch and the battery.
 	 * It pulses in steps as the calculating dots fill, a step every
 	 * STATUS_CARD2_STEP_MS: `card2_step` 0 to 3 is it at full, two thirds,
 	 * a third and two thirds again (status_card2_alpha). */
@@ -188,33 +189,33 @@ typedef struct {
 float status_card2_alpha(int step);
 
 /* The battery mark's width and the space between the time left and it */
-#define STATUS_BATT_W   44
-#define STATUS_PCT_GAP  8
+#define STATUS_BATT_W   55
+#define STATUS_PCT_GAP  10
 /* The most room the time left may take, in units: "9h 55m" and
  * "9小时55分" are the widest of it, "On hold" and "Charged" in every
  * language under it */
-#define STATUS_PCT_MAX  160
+#define STATUS_PCT_MAX  200
 /* The charge in the cell: the body is as wide as the digits' advance and
  * this much more (its outline, the fill 1 in from it, and air either side),
- * and never under 40; the cell grows only for "100" */
-#define STATUS_NUM_AIR  10
+ * and never under 50; the cell grows only for "100" */
+#define STATUS_NUM_AIR  12
 /* ...and on the cable the bolt (or, held at the charge limit, the plug)
- * beside it: this much more room right of the tip, the bolt 13.2 wide in
+ * beside it: this much more room right of the tip, the bolt 16.5 wide in
  * it, at its right end */
-#define STATUS_BESIDE   17
+#define STATUS_BESIDE   21
 
 /* The battery mark's width in units: STATUS_BATT_W, or with its charge in it
  * the cell grown to its digits and the bolt's room beside it on the cable */
 int status_batt_width(const status_marks *m);
 
 /* The fill's width in a cell `body` units wide, its charge in it: 0 when
- * there is none, else (body - 8) * pct / 100, rounded, at least 4 */
+ * there is none, else (body - 10) * pct / 100, rounded, at least 5 */
 int status_cell_fill(int pct, int body);
 
-/* The marks' width in units, gaps between them included: 0 for none, 120
- * for all three, 156 with File Transfer's 24, 36 more with headphones', 36
- * more with a USB plug waiting, 38 more muted, 42 more online through a
- * phone, and 32 more with the second card being read. */
+/* The marks' width in units, gaps between them included: 0 for none, 150
+ * for all three, 195 with File Transfer's 30, 45 more with headphones', 45
+ * more with a USB plug waiting, 48 more muted, 53 more online through a
+ * phone, and 40 more with the second card being read. */
 int status_marks_width(const status_marks *m);
 
 /* The buffer for the marks at `scale` pixels a unit, margin and all. */
@@ -239,10 +240,10 @@ void status_beside_render(uint32_t *px, int w, int h, int stride, float scale,
  * the marks are, by signed distance at `scale` pixels a unit, into px,
  * STATUS_NOTE x STATUS_ROW units with STATUS_PAD round it, cleared first.
  * Playing, two eighth notes on one beam: heads of radius 3.5, stems and the
- * beam a 2.5-unit stroke as File Transfer's arrows; paused, the two bars of
- * a pause, 4.5 wide. In **accent-ink** (DESIGN.md 11.12). Mine, 2026-11-09:
+ * beam a 3-unit stroke as File Transfer's arrows; paused, the two bars of
+ * a pause, 5.5 wide. In **accent-ink** (DESIGN.md 11.12). Mine, 2026-11-09:
  * the filled rectangles and discs it was before looked bad. */
-#define STATUS_NOTE 24
+#define STATUS_NOTE 30
 void status_note_size(float scale, int *w, int *h);
 void status_note_render(uint32_t *px, int w, int h, int stride, float scale,
                         int theme, bool paused);
