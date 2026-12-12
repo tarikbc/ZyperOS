@@ -35,9 +35,9 @@
  * pill filling as in Hold mode. Asked for on the Discord (a short press of
  * POWER as a lock screen, to keep the music going), and my pick, 2026-12-10:
  * the click locks and the hold turns off whatever the row says, so a player
- * on Press sees the hold too. Music is MP4 playing a song or a book: not
- * paused, not a video (which keeps the screen lit anyway), not the menu's
- * own music. With none playing the row is as it always was. Whether music
+ * on Press sees the hold too. Music is MP4 playing a song, a book or a video
+ * (2026-12-11, my pick: the lock keeps a video's picture lit and its sound
+ * going): not paused, not the menu's own music. With none playing the row is as it always was. Whether music
  * plays is asked as the key goes down (powerhold_key_music), and that press
  * stays what it was if the music stops or starts while it is held.
  *

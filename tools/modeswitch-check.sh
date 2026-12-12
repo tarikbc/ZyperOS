@@ -11,8 +11,11 @@
 #     holds its port as a device for good (ROLE=device in its
 #     etc/default/usbrole in the last of its defconfig's overlays that has
 #     one, which usbrole's rule keeps as "device" whatever the pin says: the
-#     BatleXP G350's, the TrimUI Brick's and the Smart Pro's) is never a host, so no adapter goes
-#     in and it takes none;
+#     BatleXP G350's) is never a host, so no adapter goes in and it takes
+#     none; nor a board with no Wi-Fi from a USB adapter (none of Realtek's
+#     firmware for the USB chips in its defconfig: the TrimUI Brick's and
+#     Smart Pro's, whose Wi-Fi is the XR829 on the board and whose kernel has
+#     no USB Wi-Fi driver), where an adapter does nothing, switched or not;
 #  2. usbrole's rule (src/rule.h, ur_switch_*), replayed on the kernel's
 #     events of such a plug and on folders laid out as the data lays them
 #     out (package/usbrole/tests/switch-check.c): the whole device's bind
@@ -56,6 +59,8 @@ for c in $BR/configs/*_defconfig; do
 	done
 	if [ -n "$role" ] && grep -qx 'ROLE=device' "$role"; then
 		ok "$b: usbrole holds its port as a device (ROLE=device), never a host: no adapter goes in, no usb_modeswitch"
+	elif ! grep -q '^BR2_PACKAGE_LINUX_FIRMWARE_RTL_' "$c"; then
+		ok "$b: usbrole, and no Wi-Fi from a USB adapter (no Realtek USB firmware): nothing to switch, no usb_modeswitch"
 	elif grep -q '^BR2_PACKAGE_USB_MODESWITCH_DATA=y$' "$c"; then
 		ok "$b: usbrole, and usb_modeswitch_data with it (configs/${b}_defconfig)"
 	else

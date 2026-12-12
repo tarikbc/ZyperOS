@@ -78,6 +78,18 @@ def until(get, ok, secs=5.0):
     return got
 
 
+def until_step(get, ok, p):
+    """until's wait for the launcher `p`'s next step, taken by its own clock
+    or frames: as long as a loaded machine takes to come to it, ended only
+    by the step or the launcher's end. A wall-clock limit there is a guess
+    at the load, and the machine that runs the check decides the time."""
+    got = get()
+    while not ok(got) and p.poll() is None:
+        time.sleep(0.1)
+        got = get()
+    return got
+
+
 def went(sock, key, field):
     """`key` tapped, then a wait for what it does: the state's `field` (the
     panel drawn last, src/menu_runner.c) other than it was. A state read a
@@ -95,10 +107,10 @@ def png_size(path):
     return struct.unpack('>II', head[16:24]) if head[:8] == b'\x89PNG\r\n\x1a\n' else None
 
 
-def frames(sock, tmp, name):
+def frames(sock, tmp, name, timeout=10):
     """The window as it is now, for a before and after"""
     f = tmp / f'{name}.png'
-    ask(sock, f'shot {f}')
+    ask(sock, f'shot {f}', timeout)
     return f
 
 
@@ -296,33 +308,34 @@ def in_game(tmp):
     log = open(logfile, 'w')
     p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=log, stderr=subprocess.STDOUT)
     try:
-        for _ in range(200):
-            if (sock.exists() and 'PAUSE' in diatom.words()) or p.poll() is not None:
-                break
-            time.sleep(0.05)
+        # Each wait for the launcher's next step is until_step's, and each
+        # question to it waits for its answer (timeout None: a launcher that
+        # ends closes the socket): 5 s for a game's RESUME after the lock
+        # opened ran out on a CI runner
+        until_step(lambda: sock.exists() and 'PAUSE' in diatom.words(), bool, p)
         check(sock.exists() and 'PAUSE' in diatom.words(), 'a game: the start goes back into it, the menu up')
         if not sock.exists():
             return
         run = [l for l in diatom.lines if l.startswith('RUN\t')]
         check(run and '\tmenukeys=shot:l1,lock:l2' in run[-1],
               f'RUN carries MENU\'s chords to Diatom: menukeys=shot:l1,lock:l2 ({run[-1][:60] if run else None}...)')
-        ask(sock, 'wait-frames 8', timeout=30)
-        ask(sock, 'tap b 40')
-        resumed = until(lambda: diatom.words().count('RESUME'), lambda n: n >= 1, 5.0)
+        ask(sock, 'wait-frames 8', timeout=None)
+        ask(sock, 'tap b 40', timeout=None)
+        resumed = until_step(lambda: diatom.words().count('RESUME'), lambda n: n >= 1 or 'STOP' in diatom.words(), p)
         check(resumed >= 1, 'B closes the menu, the game goes on')
         time.sleep(0.3)
         diatom.push('PAUSED\tfor=lock')
-        locked = until(lambda: "lock: locked (MENU's chord, over a game)" in logfile.read_text(), lambda x: x, 5.0)
+        locked = until_step(lambda: "lock: locked (MENU's chord, over a game)" in logfile.read_text(), bool, p)
         check(locked, 'PAUSED for=lock: the handheld locks over the paused game')
         # no PREVIEW from this Diatom yet: the theme's ground, as before
-        until(lambda: ask(sock, 'state').get('lit'), lambda x: x is True, 3.0)
-        f = frames(sock, tmp, 'game-lock-ground')
+        until_step(lambda: ask(sock, 'state', timeout=None).get('lit'), lambda x: x is True, p)
+        f = frames(sock, tmp, 'game-lock-ground', None)
         check('lock: over the frame' not in logfile.read_text() and green(f, 0.80, 0.96) == 0,
               'with no preview from Diatom, over the theme\'s ground')
         time.sleep(0.5)
-        ask(sock, 'press select+start')
+        ask(sock, 'press select+start', timeout=None)
         time.sleep(1.0)
-        ask(sock, 'release select+start')
+        ask(sock, 'release select+start', timeout=None)
         time.sleep(0.4)
         check(diatom.words().count('RESUME') == 1 and 'lock: unlocked' not in logfile.read_text(),
               'SELECT+START held 1 s: still locked, the game still paused')
@@ -330,18 +343,21 @@ def in_game(tmp):
         def hold_open(opens):
             """SELECT+START held until the lock opens (its `opens`th "lock:
             unlocked"), then let go, as a player watching the bar does; then
-            the wait for the game to go on. The lock times the hold by its
-            own frames (src/mp4lock.c), and a fixed 2.6 s seen through frames
-            880 ms apart came out at 1.8 s, short of Hold to Unlock's 2 s.
-            Once the game goes on the launcher waits on it, and desk mode's
-            socket with it, so the let-go is read only at the next lock and
-            is not waited for. The same 5 s in all as before."""
-            end = time.time() + 5.0
-            ask(sock, 'press select+start')
-            until(lambda: logfile.read_text().count('lock: unlocked'), lambda n: n >= opens, end - time.time())
+            the wait for the game to go on: RESUME, or STOP if the launcher
+            ends it instead. The lock times the hold by its own frames
+            (src/mp4lock.c), and a fixed 2.6 s seen through frames 880 ms
+            apart came out at 1.8 s, short of Hold to Unlock's 2 s. Once the
+            game goes on the launcher waits on it, and desk mode's socket
+            with it, so the let-go is read only at the next lock and is not
+            waited for. Both waits are until_step's: the 5 s they had in all
+            ran out on a CI runner with the lock open and RESUME not sent
+            yet, the hold's 2 s and the two frames of work after it
+            (game_lock's gm_resume) stretched by the load."""
+            ask(sock, 'press select+start', timeout=None)
+            until_step(lambda: logfile.read_text().count('lock: unlocked'), lambda n: n >= opens, p)
             put(sock, 'release select+start')
-            return until(lambda: diatom.words().count('RESUME'), lambda n: n >= opens + 1,
-                         max(0.0, end - time.time()))
+            return until_step(lambda: diatom.words().count('RESUME'),
+                              lambda n: n >= opens + 1 or 'STOP' in diatom.words(), p)
 
         back = hold_open(1)
         check('lock: unlocked' in logfile.read_text() and back >= 2,
@@ -353,17 +369,17 @@ def in_game(tmp):
         n = logfile.read_text().count("lock: locked (MENU's chord, over a game)")
         diatom.push(f'PREVIEW\tpath={pv}')
         diatom.push('PAUSED\tfor=lock')
-        locked = until(lambda: logfile.read_text().count("lock: locked (MENU's chord, over a game)"),
-                       lambda x: x > n, 5.0)
-        lit = until(lambda: ask(sock, 'state').get('lit'), lambda x: x is True, 3.0)
+        locked = until_step(lambda: logfile.read_text().count("lock: locked (MENU's chord, over a game)"),
+                            lambda x: x > n, p)
+        lit = until_step(lambda: ask(sock, 'state', timeout=None).get('lit'), lambda x: x is True, p)
         check(locked > n and lit is True and 'lock: over the frame the program stopped on' in logfile.read_text()
-              and over_frame(frames(sock, tmp, 'game-lock-lit')),
+              and over_frame(frames(sock, tmp, 'game-lock-lit', None)),
               'with Diatom\'s preview, over the paused frame as the in-game menu: the frame round it, the pop-up over it')
-        dark = until(lambda: ask(sock, 'state').get('lit'), lambda x: x is False, 8.0)
+        dark = until_step(lambda: ask(sock, 'state', timeout=None).get('lit'), lambda x: x is False, p)
         check(dark is False, 'then the screen dark, by itself, still locked')
-        ask(sock, 'tap a 80')
-        woke = until(lambda: ask(sock, 'state'), lambda s: s.get('lit') is True and s.get('dim') is True, 3.0)
-        check(woke.get('lit') is True and over_frame(frames(sock, tmp, 'game-lock-again')),
+        ask(sock, 'tap a 80', timeout=None)
+        woke = until_step(lambda: ask(sock, 'state', timeout=None), lambda s: s.get('lit') is True and s.get('dim') is True, p)
+        check(woke.get('lit') is True and over_frame(frames(sock, tmp, 'game-lock-again', None)),
               'a press while dark: the pop-up again at the lowest rung, over the same frame')
         back = hold_open(2)
         check(back >= 3, 'held past Hold to Unlock: open again, and the game goes on (RESUME)')
@@ -491,7 +507,15 @@ def main():
         time.sleep(0.5)
         ask(sock, 'press select+start')
         time.sleep(1.0)
+        # The hold fills the settings pill at the top (src/osdbar.h's
+        # OSDBAR_UNLOCK, desk's `osd`), where the panel had its own bar
+        st = ask(sock, 'state')
+        osd = st.get('osd')
         ask(sock, 'release select+start')
+        check(osd is not None and osd[0] == 5 and 6 <= osd[1] <= 14 and st.get('osd_done') is False,
+              f'SELECT+START held 1 s of 2: the unlock\'s pill about half full, its padlock shut ({osd}, {st.get("osd_done")})')
+        osd = until(lambda: ask(sock, 'state').get('osd'), lambda o: o == [0, 0], 2.0)
+        check(osd == [0, 0], f'let go early, the pill goes at once ({osd})')
         time.sleep(0.5)
         check('lock: unlocked' not in logfile.read_text(), 'SELECT+START held 1 s keeps it locked (Hold to Unlock 2 s)')
         # Held until it opens, then let go, as a player watching the bar
@@ -501,8 +525,14 @@ def main():
         ask(sock, 'press select+start')
         unlocked = until(lambda: 'lock: unlocked' in logfile.read_text(), lambda x: x, 5.6)
         ask(sock, 'release select+start')
+        st = ask(sock, 'state')
+        osd = st.get('osd')
         check(unlocked and 'lock: unlocked (Hold to Unlock 2000 ms)' in logfile.read_text(),
               'SELECT+START held unlocks, at Hold to Unlock\'s 2 s')
+        check(osd == [5, 20] and st.get('osd_done') is True,
+              f'and the pill full as it opens, its padlock open, over the shelf that comes back ({osd})')
+        check(logfile.read_text().count('osd: the hold done (unlock)') == 1,
+              'the unlock done once, with the motor\'s tap where there is a motor')
         ask(sock, 'tap right 40')
         moved = until(lambda: ask(sock, 'state').get('cursor'), lambda c: c == 1, 4.0)
         check(moved == 1, f'and the shelf takes presses again (cursor {moved})')
@@ -627,6 +657,74 @@ def main():
         ask(sock, 'release select+start')
         check(opened > n0 and logfile.read_text().count('lock: unlocked (Hold to Unlock 500 ms)') == 1,
               'Hold to Unlock at 0.5 s: SELECT+START held opens the lock, at 0.5 s')
+
+        # MENU Button on Hold SELECT (src/menubutton.h): SELECT held alone
+        # fills the settings pill's MENU kind (desk's `osd` 4) over the
+        # second, full once it is MENU, and gone as MENU opens on its
+        # let-go; under the lock it shows none (the unlock's pill is the lock's)
+        until(lambda: ask(sock, 'state').get('osd'), lambda o: o == [0, 0], 3.0)
+        ask(sock, 'tap menu 40')
+        until(lambda: ask(sock, 'state').get('screen'), lambda x: x not in ('systems', 'games'), 4.0)
+        for _ in range(8):
+            if ask(sock, 'state').get('screen') == 'System':
+                break
+            went(sock, 'r1', 'screen')
+        for _ in range(16):
+            if ask(sock, 'state').get('focus') == 'Hotkeys':
+                break
+            went(sock, 'down', 'cursor')
+        went(sock, 'a', 'screen')
+        for _ in range(18):
+            if ask(sock, 'state').get('focus') == 'MENU Button':
+                break
+            went(sock, 'down', 'cursor')
+        ask(sock, 'tap right 40')
+        held = until(lambda: [l for l in logfile.read_text().splitlines() if l.startswith('menubutton: ')],
+                     lambda l: l and l[-1] == 'menubutton: select', 3.0)
+        check(held and held[-1] == 'menubutton: select', f'MENU Button: Hold SELECT ({held[-1:] if held else held})')
+        ask(sock, 'tap menu 40')
+        until(lambda: ask(sock, 'state').get('screen'), lambda x: x in ('systems', 'games'), 4.0)
+        time.sleep(0.8)
+        done0 = logfile.read_text().count('osd: the hold done (MENU)')
+        ask(sock, 'press select')
+        first = until(lambda: ask(sock, 'state'), lambda s: s.get('osd') and s['osd'][0] == 4, 1.0)
+        full = until(lambda: ask(sock, 'state').get('osd'), lambda o: o == [4, 20], 3.0)
+        time.sleep(0.6)
+        kept = ask(sock, 'state')
+        ask(sock, 'release select')
+        check(first.get('osd') is not None and first['osd'][0] == 4 and first['osd'][1] < 20 and
+              first.get('osd_done') is False,
+              f'Hold SELECT: SELECT held alone, the MENU pill up and filling, no check yet ({first.get("osd")})')
+        check(full == [4, 20] and kept.get('osd') == [4, 20] and kept.get('osd_done') is True,
+              f'and full at the second, its check, kept full while held ({full}, {kept.get("osd")})')
+        check(logfile.read_text().count('osd: the hold done (MENU)') == done0 + 1,
+              'MENU armed once, with the motor\'s tap where there is a motor')
+        opened = until(lambda: ask(sock, 'state').get('screen'), lambda x: x not in ('systems', 'games'), 4.0)
+        osd = until(lambda: ask(sock, 'state').get('osd'), lambda o: o == [0, 0], 2.0)
+        check(opened not in ('systems', 'games') and osd == [0, 0],
+              f'let go: MENU opens, the pill gone ({opened}, {osd})')
+        check('menu: SELECT held as MENU, its pill up' in logfile.read_text(), 'the launcher says the pill came up')
+        ask(sock, 'tap menu 40')
+        until(lambda: ask(sock, 'state').get('screen'), lambda x: x in ('systems', 'games'), 4.0)
+        time.sleep(0.8)
+        n0 = logfile.read_text().count('lock: unlocked')
+        ask(sock, 'press menu')
+        time.sleep(0.2)
+        ask(sock, 'tap l2 40')
+        time.sleep(0.2)
+        ask(sock, 'release menu')
+        until(lambda: logfile.read_text().count('lock: locked'), lambda x: x >= 3, 4.0)
+        time.sleep(0.6)
+        ask(sock, 'press select')
+        time.sleep(1.3)
+        osd = ask(sock, 'state').get('osd')
+        ask(sock, 'release select')
+        check(osd == [0, 0], f'Hold SELECT under the lock: no MENU pill, MENU opens nothing there ({osd})')
+        time.sleep(0.4)
+        ask(sock, 'press select+start')
+        opened = until(lambda: logfile.read_text().count('lock: unlocked'), lambda x: x > n0, 2.8)
+        ask(sock, 'release select+start')
+        check(opened > n0, 'and SELECT+START held still opens it')
     finally:
         try:
             ask(sock, 'quit')

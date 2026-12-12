@@ -105,6 +105,8 @@ typedef struct diatom_session {
 	const char   *shots;
 	/* RUN menukeys=: MENU's chords (chord.h, mchord), "" for none */
 	const char   *menukeys;
+	/* RUN menumark=: MENU's key on the settings pill over SELECT's hold */
+	const char   *menumark;
 	/* RUN menu=: the player's MENU Button where it is not the handheld's
 	 * own key: "r3", "l3", "select"; "" for the key's own */
 	const char   *menu;
@@ -1363,7 +1365,10 @@ static bool g_pause_requested;
  * launcher is blocked on a socket. The launcher drives.
  *
  * A held button counts. Reading a map with a direction pressed is somebody
- * being there.
+ * being there. So does a stick off its dead middle (the launcher's own,
+ * diatom_port_input_sticks_pushed), whatever the core does with it: a game
+ * of two analog sticks is played with no button down at all, and the d-pad
+ * only sees the left one where it is the d-pad.
  *
  * IDLE and nothing else. There is no ACTIVE, because nothing would consume
  * one: the launcher acts on IDLE at once rather than warning first, since
@@ -2812,6 +2817,36 @@ static bool     g_sel_mc, g_sel_held_was;
 /* The level keys' presses as the hold became MENU: one under it (MENU+VOL,
  * the backlight) made it a chord too */
 static unsigned g_sel_presses;
+/* The hold on the settings pill (diatom_port_menu_hold), as the launcher
+ * shows it on its screens: up from SELECT's press while it waits alone,
+ * filling over g_sel_menu_ms, and full while the hold is MENU with no chord
+ * under it, its check coming and the motor's tap (diatom_levels_buzz, the
+ * arm-tap's 40 ms) as it is; down at once when SELECT is let go, a button
+ * makes it a chord, a chord takes the hold's MENU, or the menu opens.
+ * g_menu_mark is MENU's key as the launcher writes it (RUN menumark=). */
+static bool     g_sel_pill, g_sel_armed;
+static char     g_menu_mark[8];
+
+static void sel_pill(const chord_out *o)
+{
+	const bool chorded = g_sel_mc || diatom_levels_presses() != g_sel_presses;
+	const bool show = o->menu_wait || (o->menu_held && !chorded);
+
+	/* The hold done, SELECT now MENU: the motor's tap, once (the port
+	 * draws the check from its own clock) */
+	if (show && o->menu_held && !g_sel_armed) diatom_levels_buzz();
+	g_sel_armed = o->menu_held;
+
+	if (show && !g_sel_pill) {
+		const uint64_t now = diatom_port_now_us() / 1000;
+		const unsigned at = o->menu_held ? g_sel_menu_ms : (unsigned)(now - g_sel.down_ms);
+
+		diatom_port_menu_hold(true, g_sel_menu_ms, at, g_menu_mark);
+	} else if (!show && g_sel_pill) {
+		diatom_port_menu_hold(false, 0, 0, NULL);
+	}
+	g_sel_pill = show;
+}
 
 static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 {
@@ -2835,6 +2870,7 @@ static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 	if (o.menu_held && g_mc_acts != mc_before) g_sel_mc = true;
 	if (o.menu && diatom_levels_presses() != g_sel_presses) g_sel_mc = true;
 	if (o.menu_held != g_sel_held_was) diatom_port_input_menu(diatom_env_menu_as(), o.menu_held);
+	sel_pill(&o);
 	/* Let go inside the hold: the menu opens unless a chord under it took
 	 * it, read at the next turn's MENU check as a pause the game did not
 	 * ask for (a brightness step under it took it too). Standalone
@@ -2867,7 +2903,8 @@ static void sel_reset(uint32_t pad)
 	if (g_hk_keyed) chord_set_keys(&g_sel, g_hk_key);
 	chord_menu_hold(&g_sel, g_sel_menu_ms);
 	if (g_sel_held_was) diatom_port_input_menu(diatom_env_menu_as(), false);
-	g_sel_mc = g_sel_held_was = false;
+	if (g_sel_pill) diatom_port_menu_hold(false, 0, 0, NULL);
+	g_sel_mc = g_sel_held_was = g_sel_pill = g_sel_armed = false;
 	sel_live_update();
 	g_sel_was = g_sel_pad = pad;
 	g_sel_acts = 0;
@@ -2880,13 +2917,14 @@ static void sel_reset(uint32_t pad)
 /* The player's MENU Button (RUN menu=): R3's or L3's press is MENU in the
  * pad, SELECT held a second is MENU by chord.h's rule; none, the handheld's
  * own MENU alone. Said at a game's start, before its first sel_reset */
-static void menu_button_set(const char *word)
+static void menu_button_set(const char *word, const char *mark)
 {
 	const bool r3 = word && !strcmp(word, "r3"), l3 = word && !strcmp(word, "l3");
 
 	diatom_input_set_menu_as(r3 ? DIATOM_BIT(DIATOM_BTN_R3) : l3 ? DIATOM_BIT(DIATOM_BTN_L3) : 0);
 	g_sel_menu_ms = word && !strcmp(word, "select") ? DIATOM_MENU_HOLD_MS : 0;
 	chord_menu_hold(&g_sel, g_sel_menu_ms);
+	snprintf(g_menu_mark, sizeof g_menu_mark, "%s", mark ? mark : "");
 	if (word && word[0]) {
 		printf("diatom: MENU is %s too\n", word);
 		fflush(stdout);
@@ -3090,7 +3128,7 @@ static int run_session_inner(const diatom_session *sn)
 	g_sel_states = true;
 	hotkeys_set(sn->hotkeys, false);
 	menukeys_set(sn->menukeys);
-	menu_button_set(sn->menu);
+	menu_button_set(sn->menu, sn->menumark);
 	ffspeed_set(sn->ffspeed);
 	snprintf(g_shots, sizeof g_shots, "%s", sn->shots ? sn->shots : "");
 	diatom_env_core_quit_reset();
@@ -3853,7 +3891,8 @@ static int run_session_inner(const diatom_session *sn)
 		}
 		/* Player 2's presses keep the game awake too: in a game played in
 		 * turns, player 1 touches nothing for all of player 2's */
-		idle_note_input(buttons != 0 || diatom_env_p2_pad() != 0);
+		idle_note_input(buttons != 0 || diatom_env_p2_pad() != 0 ||
+		                diatom_port_input_sticks_pushed());
 
 		/* Latched at whichever entry point began these frames - game start or
 		 * menu resume - and narrowed here: a button the player has genuinely
@@ -4792,6 +4831,7 @@ int main(int argc, char **argv)
 			sn.shots   = m.shots;
 			sn.menukeys = m.menukeys;
 			sn.menu = m.menu;
+			sn.menumark = m.menumark;
 			sn.mode   = start_mode;
 			sn.filter = start_filter;
 			sn.strength = start_strength;

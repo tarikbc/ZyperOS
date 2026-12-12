@@ -276,6 +276,17 @@ int pkkeys_wait(const pkkeys *k, int64_t now_ms)
 	return (int)w;
 }
 
+int pkkeys_select_hold(const pkkeys *k, int64_t now_ms)
+{
+	int64_t held;
+
+	if (k->menu_as != IN_SELECT) return -1;
+	if (k->sel_menu) return k->menu_armed ? MB_HOLD_MS : -1;
+	if (!k->sel_wait || k->sel_chorded) return -1;
+	held = now_ms - k->sel_down_ms;
+	return held < 0 ? 0 : held >= MB_HOLD_MS ? MB_HOLD_MS : (int)held;
+}
+
 unsigned pkkeys_menu_acts(pkkeys *k)
 {
 	const unsigned a = k->mk_acts;

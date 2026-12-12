@@ -33,6 +33,11 @@
  *    behind it. A job that runs UL_LATE_MS is said, never cut short.
  *  - A write that failed is not tried again on the rules' own: a request, or
  *    the next plug, asks again.
+ *  - While the port is a host (usbrole's role, on a port that can be one),
+ *    the power on the cable is the port's own 5 V, no plug's: a plug in
+ *    hand ends, the gadget is let go, and no reading of the power makes a
+ *    plug until the port is a device again. A request for a plug is then
+ *    answered as failed; off is done.
  *
  * Pure: no files, no clock of its own. tests/link-check.c replays plugs.
  */
@@ -73,6 +78,7 @@ typedef struct {
 	int      probe_timing;  /* the probe's time running, since probe_at */
 	unsigned probe_at;
 	int      stuck;         /* a write failed: the rules write no more this plug */
+	int      host;          /* the port is a host: its power its own, no plug */
 	ul_req   waiting;       /* a request for after the job, verb UL_REQ_NONE for none */
 } ul_state;
 
@@ -94,8 +100,14 @@ enum { UL_EV_NONE = 0, UL_EV_PLUG = 1, UL_EV_OUT = 2, UL_EV_COMPUTER = 4, UL_EV_
 void ul_init(ul_state *s, int bound);
 
 /* The cable's power (1 in, 0 out, -1 unreadable: nothing changes).
- * UL_EV_PLUG for a new plug, UL_EV_OUT for its end. */
+ * UL_EV_PLUG for a new plug, UL_EV_OUT for its end. While the port is a
+ * host, every reading is the port's own: no plug. */
 int ul_power(ul_state *s, int online, unsigned now);
+
+/* The port's role as usbrole sets it: 1 a host, 0 a device. To host ends a
+ * plug in hand (UL_EV_OUT); to device, the next power-in reading is a new
+ * plug. */
+int ul_host(ul_state *s, int host, unsigned now);
 
 /* The controller's state ("not attached", "configured", ...): UL_EV_COMPUTER
  * when it shows a computer during the probe */

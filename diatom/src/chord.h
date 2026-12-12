@@ -118,6 +118,9 @@ typedef struct {
 	                       * is MENU, held, and the chords under it MENU's */
 	bool     menu;        /* SELECT was let go inside that hold: MENU opens,
 	                       * unless a chord under it took the press */
+	bool     menu_wait;   /* SELECT alone, down since the chord's down_ms,
+	                       * on its way to the MENU Button's hold: what the
+	                       * settings pill fills over (main.c) */
 } chord_out;
 
 /* A fresh start for SELECT, with the keys from the start (the shoulders'

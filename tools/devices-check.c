@@ -165,10 +165,10 @@ static void brick(void)
 	   p->chords.lr2_taps && p->chords.home_chord && p->chords.battery_chord,
 	   "brick: brightness on its own keys, Home, and L2+R2 the battery on its LEDs (plastron's gauge)");
 	ck(p->model == &td_model_brick && !p->model_borrowed && p->bluetooth && p->gpu_shaders && p->gpu_frames &&
-	   !p->speaker_mono && p->player2 && p->link_wifi && !p->link_cable && !p->usb_shared_port &&
+	   !p->speaker_mono && p->player2 && p->link_wifi && p->link_cable && !p->usb_shared_port &&
 	   p->wifi == DEV_WIFI_BUILTIN,
 	   "brick: its own model, Bluetooth, GPU shaders and frames (from 1.1.0), two speakers, Player 2 and "
-	   "the Link Cable over Wi-Fi (1.1.1), not on the USB cable, built-in Wi-Fi");
+	   "the Link Cable over Wi-Fi (1.1.1) and the USB cable (its USB host), built-in Wi-Fi");
 	ck(!strcmp(p->short_name, "Brick"), "brick: a Brick to the other handheld (\"Brick 0C11\")");
 	ck(p->screen_colors, "brick: Screen Colors, on its display's own gamma table");
 	ck(p->mute_switch, "brick: its side mute switch");
@@ -220,7 +220,7 @@ static void smartpro(void)
 	   !p->speaker_mono && p->player2 && p->link_wifi && !p->link_cable && !p->usb_shared_port &&
 	   p->wifi == DEV_WIFI_BUILTIN,
 	   "smartpro: its own drawing, the Brick's board's answers, the GPU path, Player 2 and the Link Cable "
-	   "over Wi-Fi as the Brick's");
+	   "over Wi-Fi as the Brick's, not on the USB cable (its Type-C logic off: never a host)");
 	ck(!p->mute_switch, "smartpro: no mute switch (the Brick's side switch is not on it)");
 	ck(dev_button_of(p, IN_SELECT)->icon == DEV_ICON_SQUARE && dev_button_of(p, IN_START)->icon == DEV_ICON_PLAY,
 	   "smartpro: SELECT's square and START's triangle, as printed");
@@ -947,6 +947,23 @@ static void builds(void)
 				snprintf(what, sizeof what, "%s: no build of its own; its .userdata folder, %s, names the image "
 				         "that carries it in config/handhelds", d->id, d->userdata ? d->userdata : "(none)");
 				ck(carried && d->userdata && !strcmp(d->userdata, b->id), what);
+				/* Its USB port's policy is its image's: the board's usbrole
+				 * defaults (ROLE=) come with the image, so the launcher
+				 * must know the port as the image's own handheld does
+				 * (a host by default or a device first, src/usbport.h).
+				 * The R36S Plus and the R36H once said nothing: a device
+				 * first, on a port usbrole holds a host, so File Transfer
+				 * never reached a computer over the cable */
+				for (j = 0; j < N_HANDHELDS; j++) {
+					const device_profile *o = HANDHELDS[j].p;
+
+					if (strcmp(o->id, b->id)) continue;
+					snprintf(what, sizeof what, "%s: the USB port's policy (usb_port) of %s, whose image "
+					         "carries it", d->id, o->id);
+					ck(d->usb_port.host_default == o->usb_port.host_default &&
+					   d->usb_port.udc_peer == o->usb_port.udc_peer &&
+					   d->usb_port.cable_hint == o->usb_port.cable_hint, what);
+				}
 				continue;
 			}
 			snprintf(what, sizeof what, "%s: its build is its profile's device, its .userdata folder its id",
