@@ -85,6 +85,54 @@ int main(void)
 	ck(hw_klog_line(klog, "PVR_K:", line, sizeof line) && !strncmp(line, "PVR_K:  301: Read BVNC", 22),
 	   "the GPU driver's line");
 	ck(!hw_klog_line(klog, "panfrost", line, sizeof line), "no line with it: false");
+
+	/* The memory line: plastron's zram swap as Linux 7.1 shows it (mm_stat
+	 * with nine numbers) and as the Brick's 4.9 does (seven), none, and a
+	 * swap file a port added beside it */
+	{
+		static const char meminfo[] =
+			"MemTotal:         998272 kB\nMemFree:          401234 kB\nMemAvailable:     626688 kB\n"
+			"Buffers:               0 kB\n";
+		static const char swaps[] =
+			"Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n"
+			"/dev/zram0                              partition\t499132\t\t31744\t\t100\n";
+		static const char swaps2[] =
+			"Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n"
+			"/dev/zram0                              partition\t499132\t\t0\t\t100\n"
+			"/mnt/SDCARD/swapfile                    file\t\t393212\t\t0\t\t-2\n";
+		static const char none[] = "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n";
+		static const char zcomp[] = "[lz4] \n";
+		static const char mm71[] = "32505856  9437184 10485760        0 10485760      120        0        3        0\n";
+		static const char mm49[] = "32505856  9437184 10485760        0 10485760      120        0\n";
+		char mem[256];
+
+		hw_memory_from(meminfo, swaps, zcomp, mm71, mem, sizeof mem);
+		ck(!strcmp(mem, "975 MB, 612 MB available; swap /dev/zram0 487 MB, 31 MB used (10 MB in RAM, lz4), priority 100"),
+		   "memory: the RAM, what is available, and zram0 with its compressor and the RAM its pages take");
+		hw_memory_from(meminfo, swaps, "lzo [lz4] deflate \n", mm49, mem, sizeof mem);
+		ck(!strcmp(mem, "975 MB, 612 MB available; swap /dev/zram0 487 MB, 31 MB used (10 MB in RAM, lz4), priority 100"),
+		   "memory: the 4.9 kernel's zram, its other compressors and its shorter mm_stat");
+		hw_memory_from(meminfo, none, "", "", mem, sizeof mem);
+		ck(!strcmp(mem, "975 MB, 612 MB available; no swap"), "memory: no swap says so");
+		hw_memory_from(meminfo, swaps2, zcomp, "", mem, sizeof mem);
+		ck(!strcmp(mem, "975 MB, 612 MB available; swap /dev/zram0 487 MB, 0 MB used (lz4), priority 100"
+		                "; swap /mnt/SDCARD/swapfile 384 MB, 0 MB used, priority -2"),
+		   "memory: a swap file beside zram, each with its priority, and no mm_stat read");
+		hw_memory_from("MemFree: 1 kB\n", swaps, zcomp, mm71, mem, sizeof mem);
+		ck(!mem[0], "memory: no MemTotal, no line");
+		hw_memory_from(meminfo, swaps2, zcomp, mm71, line, 40);
+		ck(strlen(line) == 39, "memory: a line longer than its buffer is cut there");
+
+		memset(&f, 0, sizeof f);
+		f.closed_total = -1;
+		hw_memory_from(meminfo, swaps, zcomp, mm71, f.memory, sizeof f.memory);
+		hwreport_build(&f, out, sizeof out);
+		ck(!strcmp(out, "Hardware:\n  Panel: -\n  Inputs: -\n  GPU driver: -\n  Graphics: -\n  Wi-Fi: -\n"
+		                "  Memory: 975 MB, 612 MB available; swap /dev/zram0 487 MB, 31 MB used (10 MB in RAM, "
+		                "lz4), priority 100\n"
+		                "Boot times:\n  -\n"),
+		   "the report: the memory line after Wi-Fi, where it was read");
+	}
 #ifdef ZYPEROS_KIT_BUILD
 	/* A test kit's report (src/kit.h; make check-kitbuild builds this with
 	 * ZYPEROS_KIT_BUILD): the lights' facts a line each and the PMIC's
