@@ -536,7 +536,7 @@ static int found_build(void *ctx, menu_row *rows, int max, const char **heading)
 		const syncd_found *f = &pg->f[i];
 		const char *label = f->name[0] ? f->name : f->addr[0] ? f->addr : f->short_id;
 
-		pg->sound[n] = 0;
+		pg->sound[n] = MENU_SND_OWN;   /* A's sound is the pick's (found_key) */
 		rows[n] = (menu_row){ label, label == f->short_id ? NULL : f->short_id, true };
 		snprintf(pg->key[n], SYNCD_ID, "%s", f->id);
 		if (was[0] && !strcmp(was, f->id)) at = n;
