@@ -56,6 +56,11 @@ public final class R36sBoot {
         return valueIn(text, "zy_handheld");
     }
 
+    /** The board's own parts r36s-boot.txt names: its last zy_board= line, or null */
+    public static String partsIn(String text) {
+        return valueIn(text, "zy_board");
+    }
+
     /**
      * {@code text} with its lines setting any of {@code outKeys} taken out, and, with a value,
      * {@code key}=value put after the commented-out example of its line (#key=), where its help
@@ -110,8 +115,25 @@ public final class R36sBoot {
         return withLine(text, new String[]{"zy_handheld"}, "zy_handheld", handheld);
     }
 
-    /** The whole file for {@code board}: its panel's or clone board's line, and the handheld it names or none */
+    /**
+     * r36s-boot.txt naming the board's own {@code parts}, or none: its own zy_board= lines taken
+     * out, so a card made again for another board names none, and with some, its line put after
+     * the commented-out example (#zy_board=), or at its end
+     */
+    public static String withParts(String text, String parts) {
+        return withLine(text, new String[]{"zy_board"}, "zy_board", parts);
+    }
+
+    /** The overlay of a board's own parts on the boot partition */
+    public static String partsOverlay(String parts) {
+        return "overlays/board-" + parts + ".dtbo";
+    }
+
+    /**
+     * The whole file for {@code board}: its panel's or clone board's line, the handheld it names or
+     * none, and its own parts or none
+     */
     public static String forBoard(InstallerData.R36s r, String text, InstallerData.Board board) {
-        return withHandheld(withBoard(r, text, board.value()), board.handheld);
+        return withParts(withHandheld(withBoard(r, text, board.value()), board.handheld), board.parts);
     }
 }

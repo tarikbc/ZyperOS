@@ -37,6 +37,9 @@
  *                     canvas 1024 x 1024, so the launcher's scale 720 / 1024.
  *   -DUPRIGHT_R36H    the R36H's: the R36S's port (the R36S's image runs it)
  *                     on the R36S's 640x480 panels, landscape as they scan.
+ *   -DUPRIGHT_R46H    the R46H's: the R36S's port (the R36S's image runs it)
+ *                     on its board V20's 1024x768 panel, landscape as it
+ *                     scans, the launcher's scale 1.
  *   -DUPRIGHT_BRICKPRO the TrimUI Brick Pro's: the Brick's port and target
  *                     (the Brick's image runs it) on its 1024x768 panel.
  *
@@ -71,12 +74,13 @@
 #if defined(UPRIGHT_SMARTPRO) || defined(UPRIGHT_BRICKPRO)
 #define UPRIGHT_BRICK
 #endif
-#if defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H)
+#if defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H) || \
+	defined(UPRIGHT_R46H)
 #define UPRIGHT_PIXEL2
 #endif
 
 #if defined(UPRIGHT_BRICK) == defined(UPRIGHT_PIXEL2)
-#error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO, -DUPRIGHT_PIXEL2, -DUPRIGHT_R36S, -DUPRIGHT_G350, -DUPRIGHT_R36SPLUS, -DUPRIGHT_R36H or -DUPRIGHT_BRICKPRO"
+#error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO, -DUPRIGHT_PIXEL2, -DUPRIGHT_R36S, -DUPRIGHT_G350, -DUPRIGHT_R36SPLUS, -DUPRIGHT_R36H, -DUPRIGHT_R46H or -DUPRIGHT_BRICKPRO"
 #endif
 
 /* Each one's panel and surface, and the launcher's scale on it (UNIT_S:
@@ -131,6 +135,13 @@
 #define SURF_W  640
 #define SURF_H  480
 #define UNIT_S  (480.0f / 768.0f)
+#elif defined(UPRIGHT_R46H)
+#define PORT_NAME "r46h"
+#define PANEL_W 1024
+#define PANEL_H 768
+#define SURF_W  1024
+#define SURF_H  768
+#define UNIT_S  1.0f
 #else
 #define PORT_NAME "pixel2"
 #define PANEL_W 480
@@ -818,7 +829,8 @@ int main(int argc, char **argv)
 	printf("ok " PORT_NAME ": %d pictures the right way up on its target (%s), %s\n", g_pass,
 #ifdef UPRIGHT_BRICK
 	       "a page of fb0, read from its start",
-#elif defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H)
+#elif defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H) || \
+	defined(UPRIGHT_R46H)
 	       "the window surface, the panel as it scans",
 #else
 	       "the window surface, the portrait panel turned",

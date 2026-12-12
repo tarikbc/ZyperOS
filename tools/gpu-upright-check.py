@@ -65,6 +65,8 @@ PORTS = {"brick": ("diatom/port/brick.c", "UPRIGHT_BRICK"),
          "r36splus": ("diatom/port/pixel2.c", "UPRIGHT_R36SPLUS"),
          # the R36H on the R36S's image: the R36S's port and panels
          "r36h": ("diatom/port/pixel2.c", "UPRIGHT_R36H"),
+         # the R46H on the R36S's image: the R36S's port, its 1024x768 panel
+         "r46h": ("diatom/port/pixel2.c", "UPRIGHT_R46H"),
          # the Brick Pro on the Brick's image: the Brick's port, its 1024x768
          "brickpro": ("diatom/port/brick.c", "UPRIGHT_BRICKPRO")}
 

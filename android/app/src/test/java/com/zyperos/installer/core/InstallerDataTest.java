@@ -87,6 +87,13 @@ public class InstallerDataTest {
         assertNull(r.board("v21").handheld);
         assertEquals("plus", r.board("plus-v20").value());
         for (InstallerData.Board b : r.boards) assertTrue(b.id, b.handheld == null || r.handhelds.contains(b.handheld));
+        // The R46H's boards name it, their panels and their own parts
+        assertEquals("r46h", r.board("hl-r46h-v20").handheld);
+        assertEquals("r46h", r.board("hl-r46h-v20").parts);
+        assertEquals("r46hv22", r.board("hl-r46h-v22").value());
+        assertEquals("r46hv22", r.board("hl-r46h-v22").parts);
+        assertNull(r.board("hl-r36h-v21").parts);
+        for (InstallerData.Board b : r.boards) assertTrue(b.id, b.parts == null || r.boardParts.contains(b.parts));
         assertTrue(r.panels.contains(r.defaultPanel));
         assertEquals("v2p1", r.board("v2p1").value());
         assertEquals("4v22", r.board("v22").value());

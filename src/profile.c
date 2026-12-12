@@ -98,6 +98,19 @@ bool plat_profile_boot(void)
 	return worn;
 }
 
+bool plat_profile_panel(int w, int h)
+{
+	const device_profile *t = active->panel_twin;
+
+	if (!t || w <= 0 || h <= 0) return false;
+	if (active->screen.panel_w == w && active->screen.panel_h == h) return false;
+	if (t->screen.panel_w != w || t->screen.panel_h != h) return false;
+	fprintf(stderr, "profile: %s's panel is %dx%d, not %dx%d: its board's screen\n", t->id, w, h,
+	        active->screen.panel_w, active->screen.panel_h);
+	active = t;
+	return true;
+}
+
 const device_profile *plat_profile_at(int i)
 {
 	return i >= 0 && (size_t)i < sizeof linked / sizeof linked[0] ? linked[i] : NULL;

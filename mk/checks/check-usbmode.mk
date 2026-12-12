@@ -7,7 +7,7 @@ CHECKS += check-usbmode
 #| round again, B to the shelf with nothing opened, asked again on the next A, and Web Portal opening
 #| File Transfer over the cable; a computer with no usbdrive in the image, a charger and nothing on
 #| the port: A opens File Transfer at once and asks nothing, as before. And as the R36S, and as the
-#| R36S Plus and the R36H its image carries (the same board and port), whose port is a host until
+#| R36S Plus, the R36H and the R46H its image carries (the same board and port), whose port is a host until
 #| File Transfer holds it (src/usbport.h's usbport_xfer_ask), with a stand-in usbrole and
 #| computer beside it: the row opens File Transfer, which holds the port and asks nothing until the
 #| computer configures the link, then the same question in its way in's place; Web Portal brings the

@@ -1,0 +1,92 @@
+From: plastron
+Subject: [PATCH] input: rocknix-singleadc-joypad: a rumble motor on a plain GPIO line
+
+The driver's rumble takes a PWM channel (pwms, pwm-names = "enable"), as
+the GKD Pixel 2's motor on PWM0. The R46H, the R36S's board in a landscape
+case, has its motor on a plain line instead: GPIO2_C5 on board
+HL-R46H-V20 (its stock tree's gpio-motor node), GPIO0_A0 on board
+HL-R46H-V22 (its stock joypad's rumble line), and neither pin has a PWM
+function there. A separate gpio-vibrator device would rumble for nobody:
+games, ports and SDL rumble the pad they read, and so does Diatom
+(diatom/port/rumble_evdev.c opens the pad's own device).
+
+So the pad drives such a line itself: rumble-gpios names it, and then the
+pad has force feedback as with a PWM channel, the same memoryless effect,
+work item, enable switch and suspend. The motor runs at its one speed for
+any level above zero and stops at zero, as mainline's gpio-vibrator
+(drivers/input/misc/gpio-vibra.c) drives one. The line is requested low,
+the motor off. Boards with pwm-names, or with neither, are as before.
+
+---
+ drivers/input/joystick/rocknix-singleadc-joypad.c | 31 ++++++++++++++++++++++++++++++-
+ 1 file changed, 30 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/input/joystick/rocknix-singleadc-joypad.c b/drivers/input/joystick/rocknix-singleadc-joypad.c
+--- a/drivers/input/joystick/rocknix-singleadc-joypad.c
++++ b/drivers/input/joystick/rocknix-singleadc-joypad.c
+@@ -197,6 +197,8 @@
+ 	/* pwm device for rumble*/
+ 	struct input_dev *input;
+ 	struct pwm_device *pwm;
++	/* or a motor on a plain line, on or off (rumble-gpios) */
++	struct gpio_desc *rumble_gpio;
+ 	struct work_struct play_work;
+ 	u16 level;
+ 	u16 boost_weak;
+@@ -243,6 +245,12 @@
+ 	struct pwm_state state;
+ 	int err;
+ 
++	/* A motor on a plain line runs at its one speed for any level */
++	if (joypad->rumble_gpio) {
++		gpiod_set_value_cansleep(joypad->rumble_gpio, 1);
++		return 0;
++	}
++
+ 	pwm_get_state(joypad->pwm, &state);
+ 	pwm_set_relative_duty_cycle(&state, joypad->level, 0xffff);
+ 	state.enabled = true;
+@@ -262,6 +270,10 @@
+ 
+ static void pwm_vibrator_stop(struct joypad *joypad)
+ {
++	if (joypad->rumble_gpio) {
++		gpiod_set_value_cansleep(joypad->rumble_gpio, 0);
++		return;
++	}
+ 	pwm_disable(joypad->pwm);
+ }
+ 
+@@ -917,6 +929,22 @@
+ 	int error;
+ 	struct pwm_state state;
+ 
++	/*
++	 * A motor on a plain GPIO line instead of a PWM channel (the R46H's,
++	 * rumble-gpios): on while a game asks for any rumble, off when it
++	 * stops, as mainline's gpio-vibrator drives one. The line starts low,
++	 * the motor off.
++	 */
++	if (device_property_present(dev, "rumble-gpios")) {
++		joypad->rumble_gpio = devm_gpiod_get(dev, "rumble", GPIOD_OUT_LOW);
++		if (IS_ERR(joypad->rumble_gpio))
++			return dev_err_probe(dev, PTR_ERR(joypad->rumble_gpio),
++					     "rumble line get error\n");
++		INIT_WORK(&joypad->play_work, pwm_vibrator_play_work);
++		dev_info(dev, "rumble setup success (a GPIO line)!\n");
++		return 0;
++	}
++
+ 	joypad->pwm = devm_pwm_get(dev, "enable");
+ 	if (IS_ERR(joypad->pwm)) {
+ 		dev_err(dev, "rumble get error\n");
+@@ -1433,7 +1461,8 @@
+ 			joypad->amux_count, joypad->bt_gpio_count);
+ 
+ 	joypad->has_rumble =
+-		device_property_present(dev, "pwm-names");
++		device_property_present(dev, "pwm-names") ||
++		device_property_present(dev, "rumble-gpios");
+ 	if (joypad->has_rumble)
+ 		dev_info(dev, "has rumble\n");
+ 

@@ -392,6 +392,7 @@ int main(int argc, char **argv)
 		  768, 640, 480, true, false },
 		{ "r36splus", "the R36S Plus (its 1024 x 1024 canvas on a 720 x 720 panel)", 1024, 1024, 720, 720, true,
 		  false },
+		{ "r46h", "the R46H (its board V20's 1024 x 768 panel, not turned)", 1024, 768, 1024, 768, true, false },
 	};
 #else
 	static const sv_case cases[] = {

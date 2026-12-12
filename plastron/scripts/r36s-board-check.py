@@ -16,6 +16,16 @@ The genuine tree itself stays as it is for every other board.
          data). The genuine tree has LDO9 as an empty node, which the kernel
          turns off 30 s after the start.
 
+  r46h   the R46H on board HL-R46H-V20 2025-09-09: its vibration motor, on
+         GPIO2_C5, active high (its stock tree's gpio-motor), as the
+         joypad's force feedback (rumble-gpios, plastron's kernel patch
+         9-px2-joypad-gpio-rumble.patch), and its name.
+
+  r46hv22  the R46H on board HL-R46H-V22 2026-03-12: its motor on GPIO0_A0
+         (its stock joypad's rumble line), its battery's capacity and curve
+         as its stock tree has them (3140 mAh, board R36S-V12 Panel 0's), and
+         its name.
+
   r36s-board-check.py
       Each overlay: its .dtbo is dtc's build of its .dts; it holds the
       board's lines below and nothing else; the card, the boot scripts,
@@ -56,11 +66,39 @@ DTC = 'dtc'
 # rk817: pmic@20, regulators, LDO_REG9 (rk3326-gameconsole-r3xs.dtsi)
 LDO9 = '/i2c@ff180000/pmic@20/regulators/LDO_REG9'
 
-# Each board: its model, and the RK817 rail it needs on for good: the node,
-# its name and its voltage, as the board's own tree has them
+# The joypad and the battery in the genuine tree (rk3326-gameconsole-r36s.dts,
+# rk3326-gameconsole-r3xs.dtsi), by their labels
+JOYPAD, BATTERY = 'joypad', 'battery'
+
+# Each board: its model, and what its own tree has that the genuine tree
+# leaves out: an RK817 rail it needs on for good (the node, its name and its
+# voltage), a motor's line for the joypad (bank, pin, flags), its battery's
+# capacity and curve
 BOARDS = {
     'r36xx': dict(model='GameConsole R36XX', rail=LDO9, name='vcc_wifi', uv=3300000),
+    'r46h': dict(model='HL-R46H-V20 2025-09-09', motor=(2, 21, 0)),
+    'r46hv22': dict(model='HL-R46H-V22 2026-03-12', motor=(0, 0, 0), battery=dict(uah=3140000, ocv=[
+        (4177000, 100), (4105000, 95), (4036000, 90), (3990000, 85), (3955000, 80), (3928000, 75),
+        (3886000, 70), (3842000, 65), (3812000, 60), (3790000, 55), (3760000, 50), (3726000, 45),
+        (3697000, 40), (3666000, 35), (3633000, 30), (3604000, 25), (3574000, 20), (3537000, 15),
+        (3494000, 10), (3442000, 5), (3400000, 0)])),
 }
+
+# The battery's properties a board's overlay gives it
+BATTERY_PROPS = ['charge-full-design-microamp-hours', 'ocv-capacity-table-0']
+
+
+def targets(b):
+    """The nodes a board's overlay changes, as its fragments name them"""
+    return ['/'] + ([b['rail']] if 'rail' in b else []) + ([JOYPAD] if 'motor' in b else []) + \
+        ([BATTERY] if 'battery' in b else [])
+
+
+def battery_ok(node, b):
+    """The battery's capacity and curve, as the board's tree has them"""
+    want = b['battery']
+    return (node is not None and node.u32s('charge-full-design-microamp-hours') == [want['uah']]
+            and node.u32s('ocv-capacity-table-0') == [x for pair in want['ocv'] for x in pair])
 
 
 def rail_on(node, b):
@@ -89,14 +127,23 @@ def check_overlay(bid, b):
     check(os.path.getsize(path) < room, 'its %d bytes fit the %d bytes of room U-Boot makes (fdt resize)' % (
         os.path.getsize(path), room))
     o = Overlay(path)
-    check(sorted(o.by) == sorted(['/', b['rail']]),
-          'it changes the model and %s, nothing else: %s' % (b['rail'], ' '.join(sorted(map(str, o.by)))))
+    check(sorted(o.by) == sorted(targets(b)),
+          'it changes the model and %s, nothing else: %s' % (' '.join(targets(b)[1:]), ' '.join(sorted(map(str, o.by)))))
     model = o.by.get('/') and o.by['/'].text('model')
     check(model == b['model'] and sorted(o.by['/'].props) == ['model'], 'model "%s"' % model)
-    rail = o.by.get(b['rail'])
-    check(rail_on(rail, b), '%s: %s at %.1f V, always on' % (b['rail'], b['name'], b['uv'] / 1e6))
-    mem = rail.at('regulator-state-mem') if rail is not None else None
-    check(mem is not None and 'regulator-off-in-suspend' in mem.props, 'off in suspend, as the board\'s tree has it')
+    if 'rail' in b:
+        rail = o.by.get(b['rail'])
+        check(rail_on(rail, b), '%s: %s at %.1f V, always on' % (b['rail'], b['name'], b['uv'] / 1e6))
+        mem = rail.at('regulator-state-mem') if rail is not None else None
+        check(mem is not None and 'regulator-off-in-suspend' in mem.props, 'off in suspend, as the board\'s tree has it')
+    if 'motor' in b:
+        pad = o.by.get(JOYPAD)
+        check(pad is not None and sorted(pad.props) == ['rumble-gpios'] and o.gpio(JOYPAD, 'rumble-gpios') == b['motor'],
+              'the joypad: its motor on %s, active high (rumble-gpios), nothing else' % cc.name(b['motor']))
+    if 'battery' in b:
+        bat = o.by.get(BATTERY)
+        check(bat is not None and sorted(bat.props) == BATTERY_PROPS and battery_ok(bat, b),
+              'the battery: %d mAh and its curve, nothing else' % (b['battery']['uah'] // 1000))
 
 
 def check_source():
@@ -113,6 +160,17 @@ def check_source():
         if f.startswith('rk3326-gameconsole-r36s') and 'clone' not in f:
             with open(os.path.join(BOARD, 'dts', f)) as h:
                 check('LDO_REG9' not in h.read(), '%s leaves LDO9 to rk3326-gameconsole-r3xs.dtsi' % f)
+    # The joypad has no motor of its own there, so only a board's
+    # rumble-gpios gives it one, and the kernel's joypad drives that line
+    with open(os.path.join(BOARD, 'dts', 'rk3326-gameconsole-r36s-zyperos.dts')) as f:
+        pad = re.search(r'^&joypad \{(.*?)^\};', f.read(), re.M | re.S)
+    check(pad is not None and '/delete-property/ pwms;' in pad.group(1) and '/delete-property/ pwm-names;' in pad.group(1),
+          'rk3326-gameconsole-r36s-zyperos.dts: the joypad has no rumble of its own (no pwms, no pwm-names)')
+    patch = os.path.join(PLASTRON, 'buildroot', 'board', 'px2', 'patches', 'linux', '9-px2-joypad-gpio-rumble.patch')
+    text = open(patch).read() if os.path.isfile(patch) else ''
+    check('+\t\tdevice_property_present(dev, "rumble-gpios");' in text and
+          'devm_gpiod_get(dev, "rumble", GPIOD_OUT_LOW)' in text,
+          'the kernel\'s joypad takes rumble-gpios as its motor (9-px2-joypad-gpio-rumble.patch)')
 
 
 def read(rel):
@@ -152,7 +210,7 @@ def check_wiring():
           'r36s-boot.txt: each board\'s line there, commented out (a card as built picks none)')
     ur = read('plastron/buildroot/board/r36s/rootfs-overlay/etc/default/usbrole')
     names = re.search(r'^FACTS_REGULATORS="([^"]*)"', ur, re.M)
-    check(names is not None and all(b['name'] in names.group(1).split() for b in BOARDS.values()),
+    check(names is not None and all(b['name'] in names.group(1).split() for b in BOARDS.values() if 'rail' in b),
           'usbrole\'s facts name each board\'s rail, so a start\'s log says whether it is on')
 
 
@@ -161,8 +219,15 @@ def check_applied(bid, b, base, tool):
     panels = sorted(f for f in os.listdir(OVERLAYS) if f.startswith('panel-') and f.endswith('.dtbo'))
     print('board-%s on %s, after each panel\'s overlay' % (bid, os.path.basename(base)))
     genuine = load(base)
-    check(not rail_on(genuine.at(b['rail']), b) and 'regulator-always-on' not in genuine.at(b['rail']).props,
-          'the genuine tree alone: %s not always on (the board\'s rail is not there)' % b['rail'])
+    if 'rail' in b:
+        check(not rail_on(genuine.at(b['rail']), b) and 'regulator-always-on' not in genuine.at(b['rail']).props,
+              'the genuine tree alone: %s not always on (the board\'s rail is not there)' % b['rail'])
+    if 'motor' in b:
+        check('rumble-gpios' not in genuine.at(sym(genuine, JOYPAD)).props,
+              'the genuine tree alone: the joypad has no motor (no rumble-gpios)')
+    if 'battery' in b:
+        check(not battery_ok(genuine.at(sym(genuine, BATTERY)), b),
+              'the genuine tree alone: its battery is not the board\'s')
     board = os.path.join(OVERLAYS, 'board-%s.dtbo' % bid)
     with tempfile.TemporaryDirectory() as t:
         for p in panels:
@@ -174,25 +239,57 @@ def check_applied(bid, b, base, tool):
                     p, bid, (': ' + (r1.stderr + r2.stderr).strip()) if r1.returncode or r2.returncode else '')):
                 continue
             a, z = load(alone), load(both)
-            ok = rail_on(z.at(b['rail']), b) and z.text('model') == b['model']
-            # Nothing else moved: the same nodes and properties but the rail's
-            # node (and its state-mem) and the model
-            skip = lambda path: path == b['rail'] or path.startswith(b['rail'] + '/')
-            na = [(p_, [kv for kv in props if not (p_ == '/' and kv[0] == 'model')]) for p_, props in nodes(a) if not skip(p_)]
-            nz = [(p_, [kv for kv in props if not (p_ == '/' and kv[0] == 'model')]) for p_, props in nodes(z) if not skip(p_)]
+            ok, what = has_lines(z, b)
+            # Nothing else moved: the same nodes and properties but the
+            # rail's node (and its state-mem), the joypad's motor line, the
+            # battery's numbers and the model
+            changed = {('/', 'model')}
+            if 'motor' in b:
+                changed.add((sym(z, JOYPAD), 'rumble-gpios'))
+            if 'battery' in b:
+                changed |= {(sym(z, BATTERY), k) for k in BATTERY_PROPS}
+            rail = b.get('rail')
+            skip = lambda path: rail is not None and (path == rail or path.startswith(rail + '/'))
+            rest = lambda root: [(p_, [kv for kv in props if (p_, kv[0]) not in changed])
+                                 for p_, props in nodes(root) if not skip(p_)]
             host = z.at(z.at('/__symbols__').text('vcc_host'))
             otg = z.at(z.at('/__symbols__').text('usb20_otg'))
             ph = (host.u32s('phandle') or [None])[0] if host is not None else None
-            check(ok and na == nz and otg is not None and otg.u32s('vbus-supply') == [ph],
-                  '%s then board-%s: %s %s at %.1f V always on, model "%s", the OTG port\'s 5 V still vcc_host, '
-                  'nothing else changed' % (p, bid, b['rail'].split('/')[-1], b['name'], b['uv'] / 1e6, z.text('model')))
+            check(ok and rest(a) == rest(z) and otg is not None and otg.u32s('vbus-supply') == [ph],
+                  '%s then board-%s: %s, model "%s", the OTG port\'s 5 V still vcc_host, '
+                  'nothing else changed' % (p, bid, what, z.text('model')))
+
+
+def sym(root, label):
+    """A label's node path, from the tree's __symbols__"""
+    return root.at('/__symbols__').text(label)
+
+
+def has_lines(root, b):
+    """Whether a whole tree has the board's lines, and what they are"""
+    ok, what = root.text('model') == b['model'], []
+    if 'rail' in b:
+        ok = ok and rail_on(root.at(b['rail']), b)
+        what.append('%s %s at %.1f V always on' % (b['rail'].split('/')[-1], b['name'], b['uv'] / 1e6))
+    if 'motor' in b:
+        pad = root.at(sym(root, JOYPAD))
+        v = pad.u32s('rumble-gpios') if pad is not None else None
+        bank = root.at(sym(root, 'gpio%d' % b['motor'][0]))
+        ph = (bank.u32s('phandle') or [None])[0] if bank is not None else None
+        ok = ok and v == [ph, b['motor'][1], b['motor'][2]]
+        what.append('the joypad\'s motor on %s' % cc.name(b['motor']))
+    if 'battery' in b:
+        ok = ok and battery_ok(root.at(sym(root, BATTERY)), b)
+        what.append('its battery %d mAh and its curve' % (b['battery']['uah'] // 1000))
+    return ok, ', '.join(what)
 
 
 def check_tree(path, bid):
     b = BOARDS[bid]
     root = load(path)
     print('%s: the lines of board %s' % (os.path.basename(path), bid))
-    check(rail_on(root.at(b['rail']), b), '%s: %s at %.1f V, always on' % (b['rail'], b['name'], b['uv'] / 1e6))
+    ok, what = has_lines(root, b)
+    check(ok, what)
     check(root.text('model') == b['model'], 'model "%s"' % root.text('model'))
 
 

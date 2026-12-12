@@ -1,0 +1,42 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * The R46H's board HL-R46H-V22 2026-03-12: the R36S's genuine board in the
+ * R46H's case, with a 640x480 panel (overlays/panel-r46hv22.dtbo), on
+ * ZyperOS's R36S tree (rk3326-gameconsole-r36s-zyperos.dts).
+ * r36s-boot.txt's zy_board=r46hv22 lays it on the tree after the panel's
+ * overlay (boot-slots.cmd).
+ *
+ * Its stock tree (rk3326-r46h-linux.dtb, read as data) is board R36S-V12
+ * 2023-08-18 Panel 0's but for its panel and four lines: the BSP charger's
+ * light line (GPIO2_B5, the genuine tree's light already), the OTG port's
+ * 5 V on GPIO0_B7 (the genuine tree's vcc_host already), the joypad's
+ * rumble on GPIO0_A0 instead of PWM0 (PWM0's pin is that 5 V switch), and
+ * its light's node turned on. Its battery and charger are V12 Panel 0's:
+ * 3140 mAh and the curve below, where the genuine tree has V21's 3380 mAh
+ * and its curve.
+ *
+ * The motor here is the joypad's force feedback, as on board V20
+ * (board-r46h.dts says how), on its tree's line.
+ */
+&joypad {
+	rumble-gpios = <&gpio0 0 0>;	/* GPIO0_A0, active high */
+};
+
+/* Its battery, as its stock tree's BSP gauge has it (design_capacity, and
+ * ocv_table from 0 % to 100 % in steps of 5) */
+&battery {
+	charge-full-design-microamp-hours = <3140000>;
+	ocv-capacity-table-0 = <4177000 100>, <4105000 95>, <4036000 90>, <3990000 85>,
+			       <3955000 80>, <3928000 75>, <3886000 70>, <3842000 65>,
+			       <3812000 60>, <3790000 55>, <3760000 50>, <3726000 45>,
+			       <3697000 40>, <3666000 35>, <3633000 30>, <3604000 25>,
+			       <3574000 20>, <3537000 15>, <3494000 10>, <3442000 5>,
+			       <3400000 0>;
+};
+
+/* Its name in each start's log (sd/r36s/device.sh) */
+&{/} {
+	model = "HL-R46H-V22 2026-03-12";
+};

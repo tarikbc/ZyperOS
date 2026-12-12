@@ -21,7 +21,8 @@ reads from its assets, from what is already the truth in this repository:
                                        partition it ends with
   installer/src-tauri/src/r36s.rs      the R36S's boards, clone boards and
                                        panels, the handhelds a board names (the
-                                       R36H), and its boot file
+                                       R36H, the R46H), a board's own parts
+                                       (the R46H's), and its boot file
   installer/src-tauri/src/closed.rs    where an image keeps its closed files'
                                        lists, and the files of the images
                                        from before their sums (1.0.6-1.1.0)
@@ -140,27 +141,35 @@ def r36s():
     rows = []
     for line in table.splitlines():
         line = line.strip()
-        m = re.fullmatch(r'Board \{ id: NOT_SURE, name: "([^"]*)", group: "([a-z]+)", panel: None, clone: None, tested: false, handheld: None \},', line)
+        m = re.fullmatch(r'Board \{ id: NOT_SURE, name: "([^"]*)", group: "([a-z]+)", panel: None, clone: None, tested: false, handheld: None, parts: None \},', line)
         if m:
             rows.append({"id": one(r'^pub const NOT_SURE: &str = "([^"]+)";', t, "NOT_SURE"), "name": m.group(1),
-                         "group": m.group(2), "panel": None, "clone": None, "tested": False, "handheld": None})
+                         "group": m.group(2), "panel": None, "clone": None, "tested": False, "handheld": None,
+                         "parts": None})
             continue
         m = re.fullmatch(r'board\("([^"]+)", "([^"]+)", "([a-z]+)", "([^"]+)"\),', line)
         if m:
             rows.append({"id": m.group(1), "name": m.group(2), "group": m.group(3), "panel": m.group(4),
-                         "clone": None, "tested": False, "handheld": None})
+                         "clone": None, "tested": False, "handheld": None, "parts": None})
             continue
         # A board of a handheld the R36S's card runs beside it (the R36H's):
         # its panel, and the handheld its zy_handheld= line names
         m = re.fullmatch(r'carried\("([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)"\),', line)
         if m:
             rows.append({"id": m.group(1), "name": m.group(2), "group": "common", "panel": m.group(3),
-                         "clone": None, "tested": False, "handheld": m.group(4)})
+                         "clone": None, "tested": False, "handheld": m.group(4), "parts": None})
+            continue
+        # And one with parts of its own (the R46H's): the parts its
+        # zy_board= line names too
+        m = re.fullmatch(r'carried_parts\("([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)"\),', line)
+        if m:
+            rows.append({"id": m.group(1), "name": m.group(2), "group": "common", "panel": m.group(3),
+                         "clone": None, "tested": False, "handheld": m.group(4), "parts": m.group(5)})
             continue
         m = re.fullmatch(r'clone\("([^"]+)", "([^"]+)", (true|false)\),', line)
         if m:
             rows.append({"id": m.group(1), "name": m.group(2), "group": "clone", "panel": None,
-                         "clone": m.group(1), "tested": m.group(3) == "true", "handheld": None})
+                         "clone": m.group(1), "tested": m.group(3) == "true", "handheld": None, "parts": None})
             continue
         if line and not line.startswith("//"):
             raise SystemExit("installer-data: a line of r36s.rs's BOARDS this does not read: " + line)
@@ -170,6 +179,7 @@ def r36s():
         "panels": strings(rust_const(t, "PANELS")),
         "clones": strings(rust_const(t, "CLONES")),
         "handhelds": strings(rust_const(t, "HANDHELDS")),
+        "board_parts": strings(rust_const(t, "BOARD_PARTS")),
         "boards": rows,
     }
 

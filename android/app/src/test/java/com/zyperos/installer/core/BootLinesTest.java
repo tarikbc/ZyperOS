@@ -49,6 +49,27 @@ public class BootLinesTest {
     }
 
     @Test
+    public void writesTheR46hsBoardWithItsPartsAndReadsItBack() throws Exception {
+        InstallerData.R36s r = Repo.data().r36s;
+        File img = r36s("panel-r46h.dtbo", "board-r46h.dtbo", "panel-4v22.dtbo");
+        try (RandomAccessFile f = new RandomAccessFile(img, "rw")) {
+            BootFat fat = BootFat.open(f, BootFatTest.PART_AT);
+            BootLines.board(fat, r, r.board("hl-r46h-v20"));
+            fat.flush();
+            BootLines.checkBoard(fat, r, r.board("hl-r46h-v20"));
+            assertEquals("r46h", R36sBoot.partsIn(read(fat, "r36s-boot.txt")));
+            // Another board over it: the parts' line goes
+            BootLines.board(fat, r, r.board("v21"));
+            fat.flush();
+            BootLines.checkBoard(fat, r, r.board("v21"));
+            assertNull(R36sBoot.partsIn(read(fat, "r36s-boot.txt")));
+            // An image with the V22's panel and no overlay for its parts
+            CoreException e = assertThrows(CoreException.class, () -> BootLines.board(fat, r, r.board("hl-r46h-v22")));
+            assertEquals(CoreException.Kind.NO_OVERLAY, e.kind);
+        }
+    }
+
+    @Test
     public void refusesABoardTheImageHasNothingFor() throws Exception {
         InstallerData.R36s r = Repo.data().r36s;
         File img = r36s("panel-4.dtbo");

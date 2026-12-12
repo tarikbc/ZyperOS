@@ -712,6 +712,17 @@ def r36h():
     lit_keys("r36h", R36H_LIT)
 
 
+# The R46H (--device r46h, src/device/r46h_model.c), its own landscape
+# handheld: the d-pad over the left stick, A B X Y over the right one, SELECT
+# and START round beside the glass's top corners, the R36H's keys on its top
+# edge, the volume a rocker. No MENU key, as the R36H: the same lessons' keys.
+def r46h():
+    print("on the R46H: its own handheld beside each lesson, each lesson's keys lit where the "
+          "drawing puts them, and no other")
+    handheld_box("--device", "r46h")
+    lit_keys("r46h", R36H_LIT)
+
+
 # The TrimUI Brick Pro (--device brickpro, src/device/brickpro_model.c), its
 # own handheld on the Brick's slab: the Brick's face (the d-pad, A B X Y, F1
 # and F2, MENU, SELECT and START), the left stick below the d-pad moving as
@@ -735,7 +746,7 @@ def brickpro():
 
 
 HANDHELD = {"pixel2": lambda: (pixel2(), devices()), "brick": brick, "smartpro": smartpro, "r36s": r36s,
-            "g350": g350, "r36splus": r36splus, "r36h": r36h, "brickpro": brickpro}
+            "g350": g350, "r36splus": r36splus, "r36h": r36h, "brickpro": brickpro, "r46h": r46h}
 
 
 def has_model(dev):

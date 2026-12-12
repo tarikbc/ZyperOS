@@ -30,8 +30,11 @@ const dev_build device_build_r36s = {
 	           DEV_HELPER_PORTS | DEV_HELPER_P8FX,
 	/* Its 640x480 panel as it scans: the Shader list's pictures for it, the
 	 * Pixel 2's (the payload gave it the Brick's 1024x768 ones, which the
-	 * launcher never asks for there, so the list showed none) */
-	.shaderdemo = "640x480 720x720",
+	 * launcher never asks for there, so the list showed none); and the
+	 * panels of the handhelds its image carries: the R36S Plus's 720x720,
+	 * the R46H's 1024x768 (board HL-R46H-V20; its V22's 640x480 is the
+	 * R36S's own) */
+	.shaderdemo = "640x480 720x720 1024x768",
 	/* Its joypad driver's gain for each direction (plastron's kernel patch
 	 * 8-px2-joypad-stick-tuning) */
 	.sticks = "rocknix",
