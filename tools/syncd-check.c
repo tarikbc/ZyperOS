@@ -21,7 +21,6 @@
  *     change; one left before that taken out with nothing trusted; an
  *     address from the network with quotes or braces in it never in a
  *     request's body; Stop Syncing;
- *   - Sync Now: every folder scanned;
  *   - a game starts: its process stopped (SIGSTOP), no CPU at all while it
  *     is (Linux: its utime and stime unchanged over the stop), and still
  *     stopped at every pass of the game;
@@ -58,6 +57,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -192,6 +192,46 @@ static void pass(const syncd_facts *f, int ms)
 		TIMED("a pass", syncd_tick(f, plat_now_ms()));
 		usleep(20000);
 	} while ((int)(plat_now_ms() - t0) < ms);
+}
+
+/* A file with these words, made `ago` seconds ago */
+static void put(const char *path, const char *text, long ago)
+{
+	FILE *o = fopen(path, "w");
+	struct timeval tv[2];
+
+	if (!o) return;
+	fputs(text, o);
+	fclose(o);
+	gettimeofday(&tv[0], NULL);
+	tv[0].tv_sec -= ago;
+	tv[1] = tv[0];
+	utimes(path, tv);
+}
+
+static bool holds(const char *path, const char *text)
+{
+	char b[64] = "";
+	FILE *f = fopen(path, "r");
+
+	if (!f) return false;
+	if (!fgets(b, sizeof b, f)) b[0] = '\0';
+	fclose(f);
+	return !strcmp(b, text);
+}
+
+/* Files in `dir` with ".sync-conflict-" in their name */
+static int conflicts_in(const char *dir)
+{
+	char cmd[1200], out[16] = "0";
+	FILE *f;
+
+	snprintf(cmd, sizeof cmd, "ls -a '%s' | grep -c '\\.sync-conflict-'", dir);
+	if ((f = popen(cmd, "r"))) {
+		if (!fgets(out, sizeof out, f)) out[0] = '0';
+		pclose(f);
+	}
+	return atoi(out);
 }
 
 static void world(const char *json)
@@ -498,13 +538,6 @@ int main(int argc, char **argv)
 			CHECK(log_count("PUT /rest/config/folders", NULL) == 3, "and the folders no longer shared with it");
 		}
 	}
-	/* Sync Now */
-	{
-		syncd_job j;
-
-		TIMED("Sync Now", j = syncd_sync_now());
-		CHECK(job_wait(&f, j) == SYNCD_JOB_DONE && log_has("POST /rest/db/scan "), "Sync Now: every folder scanned");
-	}
 #else
 	TIMED("a computer accepted", syncd_away_accept("AIR6LPZ-7K4PTTV-UXQSMUU-CPQ5YWH-OEDFIIQ-JUG777G-2YQXXR5-YD6AWQR",
 	                                               "Den PC"));
@@ -585,6 +618,73 @@ int main(int argc, char **argv)
 		      log_count("STARTED", NULL) - started);
 		syncd_set_on(false);
 		unsetenv("ZYPEROS_SYNC_FAKE_FAIL");
+	}
+#endif
+
+#ifndef SYNCD_CHECK_OLD
+	/* Two versions of a game met: a race left mid-way on a Pixel 2, the
+	 * same game played here. Picking the Pixel's takes its save AND its
+	 * auto state (and its picture): the file Continue hands Diatom is the
+	 * Pixel's, and no conflict copy stays in a shared folder */
+	{
+		char sd[700], td[700], p[1400];
+		const char *base = "Mario Kart DS (USA) (En,Fr,De,Es,It).zip", *stem = "Mario Kart DS (USA) (En,Fr,De,Es,It)";
+		syncd_conflict two[2];
+		int pix = -1;
+
+		snprintf(sd, sizeof sd, "%s/Saves/Nintendo DS", card);
+		snprintf(td, sizeof td, "%s/.zyperos/Nintendo DS", shared);
+		snprintf(p, sizeof p, "mkdir -p '%s' '%s'", sd, td);
+		if (system(p)) { }
+		snprintf(p, sizeof p, "%s/%s.srm", sd, stem);
+		put(p, "R36S save", 900);
+		snprintf(p, sizeof p, "%s/%s.sync-conflict-20261212-063143-3TAAKFN.srm", sd, stem);
+		put(p, "Pixel save", 300);
+		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
+		put(p, "R36S state", 900);
+		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261212-063351-3TAAKFN.state", td, base);
+		put(p, "Pixel state", 290);
+		snprintf(p, sizeof p, "%s/%s.auto.bmp", td, base);
+		put(p, "R36S picture", 900);
+		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261212-063351-3TAAKFN.bmp", td, base);
+		put(p, "Pixel picture", 290);
+		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", "Mario Kart.zip", two),
+		      "two versions of the game: asked");
+		for (i = 0; i < 2; i++)
+			if (!strcmp(two[i].f.by, "3TAAKFN")) pix = i;
+		CHECK(pix == 0 && two[0].save[0] && two[0].state[0] && strstr(two[0].state, "3TAAKFN") &&
+		      !strcmp(two[1].state, "Mario Kart DS (USA) (En,Fr,De,Es,It).zip.auto.state"),
+		      "the Pixel's first (newer), with its save and its auto state; this one's second");
+		if (pix >= 0) CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[pix]), "the Pixel's picked");
+		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
+		CHECK(holds(p, "Pixel state"), "Continue loads the Pixel's auto state (the file Diatom is handed)");
+		snprintf(p, sizeof p, "%s/%s.srm", sd, stem);
+		CHECK(holds(p, "Pixel save"), "with the Pixel's battery save");
+		snprintf(p, sizeof p, "%s/%s.auto.bmp", td, base);
+		CHECK(holds(p, "Pixel picture"), "and its picture");
+		CHECK(!conflicts_in(sd) && !conflicts_in(td), "no conflict copy left in the shared folders");
+		{
+			char cmd[1500], out[16] = "0";
+			FILE *lf;
+
+			snprintf(cmd, sizeof cmd, "ls -A '%s/.stversions' | grep -c 'R36S\\|~' ; true", td);
+			snprintf(cmd, sizeof cmd, "ls -A '%s/.stversions' 2>/dev/null | wc -l", td);
+			if ((lf = popen(cmd, "r"))) {
+				if (!fgets(out, sizeof out, lf)) out[0] = '0';
+				pclose(lf);
+			}
+			CHECK(atoi(out) >= 2, "this one's state and picture kept in the older copies: %d", atoi(out));
+		}
+
+		/* The auto state alone met (the battery saves agree): asked too */
+		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261212-070000-3TAAKFN.state", td, base);
+		put(p, "Pixel state 2", 60);
+		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", "Mario Kart.zip", two) &&
+		      !strcmp(two[0].f.by, "3TAAKFN") && strstr(two[0].state, "070000"),
+		      "two auto states alone: asked as well");
+		CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[1]), "this one's kept");
+		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
+		CHECK(holds(p, "Pixel state") && !conflicts_in(td), "this one's state stays, the copy out of the folder");
 	}
 #endif
 

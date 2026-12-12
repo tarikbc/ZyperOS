@@ -133,7 +133,7 @@ static struct {
 		bool on, known, need, conf_known, conf;
 		char folder[256], stem[512], base[512], from[SYNCD_NAME];
 		unsigned next;
-		syncconfl_file two[2];
+		syncd_conflict two[2];
 	} fetch;
 	/* Sync's thread and its jobs */
 	pthread_t th;
@@ -286,6 +286,8 @@ static void start(void)
 	g.stopped = false;
 	g.ready = g.configured = g.failed = false;
 	g.ev_since = 0;
+	/* What another Syncthing said of its folders is not this one's */
+	g.nfs = 0;
 	g.folders_dirty = g.devices_dirty = g.lists_dirty = g.settings_dirty = true;
 	if (g.pid <= 0) {
 		fprintf(stderr, "sync: could not start %s\n", g.bin);
@@ -912,7 +914,14 @@ static bool folders_apply(void)
 		if (rpath(path, sizeof path, "/rest/db/ignores?folder=", plan[i].id, NULL, NULL)) rdo("POST", path, json);
 	}
 	if (ok)
-		for (i = 0; i < ndrop; i++) syncstat_drop_folder(&g.st, dropped[i]);
+		for (i = 0; i < ndrop; i++) {
+			int k;
+
+			syncstat_drop_folder(&g.st, dropped[i]);
+			/* and what it last said of itself: a folder gone is not scanning */
+			for (k = 0; k < g.nfs; k++)
+				if (!strcmp(g.fs[k].id, dropped[i])) g.fs[k--] = g.fs[--g.nfs];
+		}
 	free(have);
 	free(body.b);
 	UNLOCK();
@@ -1104,7 +1113,23 @@ static bool events_read(void)
 
 			if (js_member(d, "summary", &s) && js_member(s, "needBytes", &nb) && js_member(s, "globalBytes", &gb))
 				syncstat_local(&g.st, folder, js_int(nb), js_int(gb), now_s());
-			if (js_member(d, "summary", &s) && js_member(s, "needFiles", &nb)) folder_state(folder)->need = js_int(nb);
+			if (js_member(d, "summary", &s)) {
+				fstate *fs = folder_state(folder);
+				char st[32] = "";
+				jsv sv;
+
+				if (js_member(s, "needFiles", &nb)) fs->need = js_int(nb);
+				/* The folder's whole state, sent after each of its changes:
+				 * what the row says follows it, so a state change missed in
+				 * the events (an event dropped by Syncthing's buffer, one sent
+				 * before this asked) never leaves it saying Scanning */
+				if (js_member(s, "state", &sv) && js_str(sv, st, sizeof st) && st[0]) {
+					fs->scanning = !strcmp(st, "scanning") || !strcmp(st, "scan-waiting");
+					fs->error = !strcmp(st, "error");
+					fs->why[0] = '\0';
+					if (fs->error && js_member(s, "error", &sv)) js_str(sv, fs->why, sizeof fs->why);
+				}
+			}
 		} else if (!strcmp(type, "StateChanged")) {
 			char to[32] = "";
 
@@ -1345,13 +1370,76 @@ static void modified_by(const char *folder_id, const char *rel, char *out, size_
 	free(b);
 }
 
+/* A game's two versions (src/syncd.h, syncd_conflict): the files as they
+ * are here, and the newest conflict copies of the device that made the
+ * newest copy, of its save and of its auto state. Without `mu`: the card's
+ * files only. */
+static void confl_dirs(const char *folder, const char *stem, const char *state_base, char *sdir, size_t sdn,
+                       char *sfile, size_t sfn, char *tdir, size_t tdn, char *tfile, size_t tfn)
+{
+	snprintf(sdir, sdn, "%s/Saves/%s", P_CARD, folder);
+	snprintf(sfile, sfn, "%s.srm", stem);
+	snprintf(tdir, tdn, "%s/.zyperos/%s", P_SHARED, folder);
+	snprintf(tfile, tfn, "%s.auto.state", state_base ? state_base : "");
+}
+
+static bool conflict_sides(const char *folder, const char *stem, const char *state_base, syncd_conflict out[2])
+{
+	static syncconfl_file sv[SYNCCONFL_MAX], tv[SYNCCONFL_MAX];
+	char sdir[800], sfile[700], tdir[800], tfile[700], other[8], p[1600];
+	syncd_conflict here, there;
+	struct stat st;
+	int ns, nt, i;
+
+	if (!folder || !*folder) return false;
+	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
+	ns = syncconfl_find(sdir, sfile, sv, SYNCCONFL_MAX);
+	nt = state_base && *state_base ? syncconfl_find(tdir, tfile, tv, SYNCCONFL_MAX) : 0;
+	if (!ns && !nt) return false;
+	/* The other device: the one that made the newest conflict copy */
+	snprintf(other, sizeof other, "%s", ns && (!nt || sv[0].mtime >= tv[0].mtime) ? sv[0].by : tv[0].by);
+	memset(&here, 0, sizeof here);
+	memset(&there, 0, sizeof there);
+	snprintf(p, sizeof p, "%s/%s", sdir, sfile);
+	if (!stat(p, &st)) {
+		snprintf(here.save, sizeof here.save, "%s", sfile);
+		here.f.mtime = st.st_mtime;
+		here.f.size = st.st_size;
+		snprintf(here.f.name, sizeof here.f.name, "%s", sfile);
+	}
+	snprintf(p, sizeof p, "%s/%s", tdir, tfile);
+	if (state_base && *state_base && !stat(p, &st)) {
+		snprintf(here.state, sizeof here.state, "%s", tfile);
+		if (st.st_mtime > here.f.mtime) {
+			here.f.mtime = st.st_mtime;
+			here.f.size = st.st_size;
+			snprintf(here.f.name, sizeof here.f.name, "%s", tfile);
+		}
+	}
+	for (i = 0; i < ns; i++)
+		if (!strcmp(sv[i].by, other)) {
+			snprintf(there.save, sizeof there.save, "%s", sv[i].name);
+			there.f = sv[i];
+			break;
+		}
+	for (i = 0; i < nt; i++)
+		if (!strcmp(tv[i].by, other)) {
+			snprintf(there.state, sizeof there.state, "%s", tv[i].name);
+			if (!there.save[0] || tv[i].mtime > there.f.mtime) there.f = tv[i];
+			break;
+		}
+	snprintf(there.f.by, sizeof there.f.by, "%s", other);
+	/* Newer first */
+	out[0] = there.f.mtime >= here.f.mtime ? there : here;
+	out[1] = there.f.mtime >= here.f.mtime ? here : there;
+	return true;
+}
+
 /* A game's start: a newer save or state on its way, and if not, two saves
  * of it met, each with who changed it last */
 static void fetch_read(void)
 {
 	char folder[256], stem[512], base[512], slug[64], id[SYNCFOLDERS_ID], rel[1100], from[SYNCD_NAME] = "";
-	char dir[800], save[700];
-	syncconfl_file two[2];
 	unsigned mask = g.mask;
 	bool need = false, conf;
 	int i;
@@ -1370,31 +1458,34 @@ static void fetch_read(void)
 		need |= file_needed("zyperos-states", rel, from, sizeof from);
 	}
 	conf = false;
-	if (!need && (mask & (1u << SG_SAVES))) {
-		snprintf(dir, sizeof dir, "%s/Saves/%s", P_CARD, folder);
-		snprintf(save, sizeof save, "%s.srm", stem);
-		UNLOCK();
-		conf = syncconfl_pair(dir, save, two);
-		LOCK();
-		if (conf && syncfolders_slug(folder, slug, sizeof slug)) {
-			snprintf(id, sizeof id, "zyperos-saves-%s", slug);
-			for (i = 0; i < 2; i++) {
-				char by[8] = "";
+	if (!need) {
+		syncd_conflict two[2];
 
-				/* Syncthing's record of who changed it; the copy's name says
-				 * who made the copy, which is its own word when there is no
-				 * record */
-				modified_by(id, two[i].name, by, sizeof by);
-				if (by[0]) snprintf(two[i].by, sizeof two[i].by, "%s", by);
+		UNLOCK();
+		conf = conflict_sides(folder, stem, base, two);
+		LOCK();
+		/* Who made the files as they are here: Syncthing's record (a
+		 * copy's name says who made the copy) */
+		for (i = 0; conf && i < 2; i++) {
+			char by[8] = "";
+
+			if (two[i].f.by[0] || !two[i].f.name[0]) continue;
+			if (two[i].save[0] && !strcmp(two[i].f.name, two[i].save) && syncfolders_slug(folder, slug, sizeof slug)) {
+				snprintf(id, sizeof id, "zyperos-saves-%s", slug);
+				modified_by(id, two[i].save, by, sizeof by);
+			} else if (two[i].state[0]) {
+				snprintf(rel, sizeof rel, "%s/%s", folder, two[i].state);
+				modified_by("zyperos-states", rel, by, sizeof by);
 			}
+			snprintf(two[i].f.by, sizeof two[i].f.by, "%s", by);
 		}
+		if (conf) memcpy(g.fetch.two, two, sizeof two);
 	}
 	/* Still the same start's question */
 	if (!g.fetch.on || strcmp(folder, g.fetch.folder) || strcmp(stem, g.fetch.stem)) return;
 	g.fetch.need = need;
 	snprintf(g.fetch.from, sizeof g.fetch.from, "%s", from);
 	g.fetch.conf = conf;
-	if (conf) memcpy(g.fetch.two, two, sizeof two);
 	g.fetch.conf_known = !need;
 	g.fetch.known = true;
 	g.fetch.next = plat_now_ms() + FETCH_MS;
@@ -1451,15 +1542,9 @@ static void jobs_run(void)
 			        rdo("DELETE", path, NULL);
 			break;
 		case JOB_SCAN:
-			/* One folder, or every folder (Sync Now). Syncthing answers
-			 * once it has looked; a long look outlasts the request, and the
-			 * folder's state (its events) says it is still scanning. */
-			if (!q[i].id[0]) {
-				ok[i] = rdo("POST", "/rest/db/scan", NULL) || any_scanning();
-				g.status_dirty = true;
-			} else
-				ok[i] = rpath(path, sizeof path, "/rest/db/scan?folder=", q[i].id, NULL, NULL) &&
-				        rdo("POST", path, NULL);
+			/* Syncthing answers once it has looked; a long look outlasts
+			 * the request, and the folder's state says it still scans */
+			ok[i] = rpath(path, sizeof path, "/rest/db/scan?folder=", q[i].id, NULL, NULL) && rdo("POST", path, NULL);
 			break;
 		}
 	}
@@ -1962,16 +2047,6 @@ syncd_job syncd_device_remove(const char *id)
 	return j;
 }
 
-syncd_job syncd_sync_now(void)
-{
-	syncd_job j;
-
-	LOCK();
-	j = job_put(JOB_SCAN, "", NULL, NULL, false);
-	UNLOCK();
-	return j;
-}
-
 syncd_trouble_kind syncd_trouble(long *free_mb, long *need_mb)
 {
 	syncd_trouble_kind k = SYNCD_TROUBLE_NONE;
@@ -2364,46 +2439,82 @@ static void name_of(const char *who, char *out, size_t n)
 	}
 }
 
-bool syncd_conflict_find(const char *folder, const char *stem, const char *tag, const char *file,
-                    syncd_conflict out[2])
+bool syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
+                         const char *file, syncd_conflict out[2])
 {
-	char dir[800], save[700];
-	syncconfl_file two[2];
 	bool have = false;
 	int i;
 
-	if (!folder || !(g.mask & (1u << SG_SAVES))) return false;
+	if (!folder || !(g.mask & ((1u << SG_SAVES) | (1u << SG_STATES)))) return false;
 	/* What Sync's thread found as the start asked (who changed each, as
-	 * Syncthing's database says); else the card's own two, each with who
-	 * made the copy, as its name says */
+	 * Syncthing's database says); else the card's own, each with who made
+	 * the copy, as its name says */
 	LOCK();
 	if (g.fetch.conf_known && !strcmp(g.fetch.folder, folder) && !strcmp(g.fetch.stem, stem)) {
 		have = g.fetch.conf;
-		if (have) memcpy(two, g.fetch.two, sizeof two);
+		if (have) memcpy(out, g.fetch.two, sizeof g.fetch.two);
 		UNLOCK();
 		if (!have) return false;
 	} else {
 		UNLOCK();
-		snprintf(dir, sizeof dir, "%s/Saves/%s", P_CARD, folder);
-		snprintf(save, sizeof save, "%s.srm", stem);
-		if (!syncconfl_pair(dir, save, two)) return false;
+		if (!conflict_sides(folder, stem, state_base, out)) return false;
 	}
 	for (i = 0; i < 2; i++) {
-		memset(&out[i], 0, sizeof out[i]);
-		out[i].f = two[i];
-		name_of(two[i].by, out[i].where, sizeof out[i].where);
-		out[i].played_s = played_by(two[i].by, tag, file);
+		name_of(out[i].f.by, out[i].where, sizeof out[i].where);
+		out[i].played_s = played_by(out[i].f.by, tag, file);
 	}
 	return true;
 }
 
-bool syncd_conflict_pick(const char *folder, const char *stem, const char *keep)
+/* The picture beside the picked state: the same device's newest copy of
+ * it, or the one here */
+static void state_picture(const char *tdir, const char *state_base, const char *state, char *keep, size_t n)
 {
-	char dir[800], save[700];
+	static syncconfl_file bv[SYNCCONFL_MAX];
+	char bmp[700], by[8] = "";
+	const char *mark = strstr(state, ".sync-conflict-");
+	int nb, i;
 
-	snprintf(dir, sizeof dir, "%s/Saves/%s", P_CARD, folder);
-	snprintf(save, sizeof save, "%s.srm", stem);
-	return syncconfl_resolve(dir, save, keep);
+	snprintf(bmp, sizeof bmp, "%s.auto.bmp", state_base);
+	snprintf(keep, n, "%s", bmp);
+	if (!mark || strlen(mark) < 15 + 17 + 7) return;
+	/* ".sync-conflict-20261212-063143-3TAAKFN.state": its maker */
+	snprintf(by, sizeof by, "%.7s", mark + 15 + 16);
+	nb = syncconfl_find(tdir, bmp, bv, SYNCCONFL_MAX);
+	for (i = 0; i < nb; i++)
+		if (!strcmp(bv[i].by, by)) {
+			snprintf(keep, n, "%s", bv[i].name);
+			return;
+		}
+}
+
+bool syncd_conflict_pick(const char *folder, const char *stem, const char *state_base, const syncd_conflict *pick)
+{
+	static syncconfl_file tmp[SYNCCONFL_MAX];
+	char sdir[800], sfile[700], tdir[800], tfile[700], bmp[700], keep[700];
+	bool ok = true;
+
+	if (!folder || !pick) return false;
+	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
+	/* The save, the auto state and its picture of the device picked, each
+	 * under its own name; every other copy into the older copies */
+	if (syncconfl_find(sdir, sfile, tmp, SYNCCONFL_MAX))
+		ok &= syncconfl_resolve(sdir, sfile, pick->save[0] ? pick->save : sfile);
+	if (state_base && *state_base) {
+		if (syncconfl_find(tdir, tfile, tmp, SYNCCONFL_MAX))
+			ok &= syncconfl_resolve(tdir, tfile, pick->state[0] ? pick->state : tfile);
+		snprintf(bmp, sizeof bmp, "%s.auto.bmp", state_base);
+		if (syncconfl_find(tdir, bmp, tmp, SYNCCONFL_MAX)) {
+			state_picture(tdir, state_base, pick->state[0] ? pick->state : tfile, keep, sizeof keep);
+			ok &= syncconfl_resolve(tdir, bmp, keep);
+		}
+	}
+	if (ok) {
+		LOCK();
+		g.fetch.conf_known = false;
+		UNLOCK();
+	}
+	return ok;
 }
 
 void syncd_game_begin(void)
@@ -2573,10 +2684,8 @@ void syncd_shot(const char *kind)
 	g.ready = strcmp(kind, "value-starting") && strcmp(kind, "value-failed") && strcmp(kind, "computer-starting") &&
 	          strcmp(kind, "page-starting") && strcmp(kind, "page-failed");
 	g.failed = !strcmp(kind, "value-failed") || !strcmp(kind, "page-failed");
-	/* Sync Now while Syncthing looks at the folders; a card too full for
-	 * it; a folder in error */
+	/* A card too full for it; a folder in error */
 	g.nfs = 0;
-	if (!strcmp(kind, "page-scanning")) folder_state("zyperos-states")->scanning = true;
 	if (!strcmp(kind, "page-card-full") || !strcmp(kind, "value-card-full") || !strcmp(kind, "page-folder-error")) {
 		fstate *fs = folder_state("zyperos-states");
 

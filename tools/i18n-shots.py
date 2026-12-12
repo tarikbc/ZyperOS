@@ -785,7 +785,7 @@ for _q in CONFIRM_QUESTIONS:
 # linked), from away (the QR code, the code as text, its ask, adding), two
 # saves of one game, the loading picture while a newer save comes or the
 # Wi-Fi joins, the two messages; and MENU's row in each of its states
-for _k in ("page", "off", "page-starting", "page-failed", "page-scanning", "page-card-full", "page-folder-error",
+for _k in ("page", "off", "page-starting", "page-failed", "page-card-full", "page-folder-error",
            "devices", "devices-up-to-date",
            "what", "handheld-starting", "handheld-looking", "handheld-list", "handheld-code",
            "handheld-waiting", "handheld-paired", "handheld-no", "incoming", "incoming-waiting",

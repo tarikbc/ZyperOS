@@ -139,9 +139,6 @@ syncd_job_state syncd_job_now(syncd_job j);
 /* Stop syncing with one: out of Syncthing's devices; the files stay */
 syncd_job syncd_device_remove(const char *id);
 
-/* Sync Now: every folder looked at for changes at once (POST /rest/db/scan),
- * and what is new sent; done once Syncthing has looked at them all */
-syncd_job syncd_sync_now(void);
 /* Syncthing looking at a folder for changes now */
 bool syncd_scanning(void);
 /* A folder Syncthing will not sync, as it says (its error state): the card
@@ -246,16 +243,25 @@ void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n);
 int  syncd_fetching(const char *folder, const char *stem, const char *state_base, char *from, size_t fn,
                     int *pct);
 void syncd_fetch_done(void);
-/* Two saves of the game met: both, newer first, each with where it was
- * made (the device's name) and how long that device played the game */
+/* Two versions of the game met: its battery save, its auto state, or both,
+ * changed on two devices that could not reach each other, so Syncthing
+ * kept the other one as a conflict copy. Both, newer first: the files as
+ * they are here, and the other device's copies, each with where it was
+ * made (the device's name) and how long that device played the game. The
+ * pick takes the save AND the auto state (and its picture) of that device
+ * together, so Continue goes on from where it was played; the others go to
+ * the older copies (.stversions), and no conflict copy stays in a shared
+ * folder. `state_base` is the auto state's name less ".auto.state". */
 typedef struct {
-	syncconfl_file f;
+	syncconfl_file f;               /* its newest file: when, and who made it */
+	char save[SYNCCONFL_NAME];      /* its battery save in the system's folder ("" none) */
+	char state[SYNCCONFL_NAME];     /* its auto state in the states' folder ("" none) */
 	char where[SYNCD_NAME];
 	long played_s;
 } syncd_conflict;
-bool syncd_conflict_find(const char *folder, const char *stem, const char *tag, const char *file,
-                    syncd_conflict out[2]);
-bool syncd_conflict_pick(const char *folder, const char *stem, const char *keep);
+bool syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
+                         const char *file, syncd_conflict out[2]);
+bool syncd_conflict_pick(const char *folder, const char *stem, const char *state_base, const syncd_conflict *pick);
 
 /* The game runs: the process stopped. Ends: it goes on, and the game's
  * files are scanned at once (`folder` its system's, `state_base` its states'

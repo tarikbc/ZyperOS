@@ -847,12 +847,11 @@ static void devices_screen(app *a)
 
 /* ---- the Sync page ------------------------------------------------------- */
 
-enum { SP_ON, SP_STATUS, SP_NOW, SP_DEVICES, SP_WHAT, SP_ROWS };
+enum { SP_ON, SP_STATUS, SP_DEVICES, SP_WHAT, SP_ROWS };
 
 typedef struct {
 	unsigned char sound[SP_ROWS + 4];
 	char status[96], devices[64], what[32], trouble[160];
-	syncd_job now;   /* Sync Now, until Syncthing has looked at every folder */
 } sync_page;
 
 static int page_build(void *ctx, menu_row *rows, int max, const char **heading)
@@ -874,10 +873,6 @@ static int page_build(void *ctx, menu_row *rows, int max, const char **heading)
 	rows[n++] = (menu_row){ T(S_SYNC_ROW), syncd_on() ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	pg->sound[n] = MENU_SND_NO_A;
 	rows[n++] = (menu_row){ T(S_SYSMENU_STATUS), pg->status, true };
-	/* Sync Now: Scanning while Syncthing looks at the folders */
-	if (pg->now && syncd_job_now(pg->now) != SYNCD_JOB_RUNNING && !syncd_scanning()) pg->now = 0;
-	pg->sound[n] = MENU_SND_OWN;
-	rows[n++] = (menu_row){ T(S_SYNC_SYNC_NOW), pg->now || syncd_scanning() ? T(S_SYNC_SCANNING) : NULL, true };
 	pg->sound[n] = 0;
 	rows[n++] = (menu_row){ T(S_SYNC_DEVICES), pg->devices, true };
 	pg->sound[n] = 0;
@@ -903,27 +898,13 @@ static int page_build(void *ctx, menu_row *rows, int max, const char **heading)
 
 static menu_result page_key_fn(app *a, void *ctx, in_button key, int sel)
 {
-	sync_page *pg = ctx;
-
+	(void)ctx;
 	if (sel == SP_ON && (key == IN_LEFT || key == IN_RIGHT || key == IN_ACCEPT)) {
 		syncd_set_on(!syncd_on());
 		return MENU_CHANGED;
 	}
 	if (key != IN_ACCEPT) return MENU_STAY;
 	switch (sel) {
-	case SP_NOW:
-		/* Asked of Sync's thread; the row says Scanning until Syncthing
-		 * has looked at every folder, then Status and Devices say where
-		 * each device is */
-		if (!syncd_ready()) {
-			if (syncd_starting()) uisound_play(DS_SOUND_DENY);
-			else engine_up(a, T(S_SYNC_SYNC_NOW));
-			break;
-		}
-		if (pg->now) { uisound_play(DS_SOUND_DENY); break; }
-		uisound_play(DS_SOUND_ACCEPT);
-		pg->now = syncd_sync_now();
-		break;
 	case SP_DEVICES: if (!syncd_on()) { engine_up(a, T(S_SYNC_DEVICES)); break; } devices_screen(a); break;
 	case SP_WHAT:    what_screen(a); break;
 	default: break;
@@ -1075,7 +1056,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 
 		memset(&pg, 0, sizeof pg);
 		pg.pick = -1;
-		if (!syncd_conflict_find(folder, stem, tag, ge->file, pg.c)) {
+		if (!syncd_conflict_find(folder, stem, base, tag, ge->file, pg.c)) {
 			syncd_fetch_done();
 			return true;
 		}
@@ -1085,7 +1066,10 @@ bool sync_before_game(app *a, int sys, int cursor)
 		menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .sound = pg.sound },
 		         conflict_build, conflict_key, &pg);
 		if (pg.pick < 0) return false;
-		syncd_conflict_pick(folder, stem, pg.c[pg.pick].f.name);
+		/* Its save and its auto state together: Continue goes on from
+		 * where that device left it */
+		if (!syncd_conflict_pick(folder, stem, base, &pg.c[pg.pick]))
+			fprintf(stderr, "sync: could not put %s's pick in place\n", stem);
 		/* The pick goes on to the others as this game ends */
 	}
 	return true;
@@ -1121,11 +1105,11 @@ bool sync_shot(app *a, const char *k)
 	memset(&pv, 0, sizeof pv);
 	syncd_pair_now(name, sizeof name, code, sizeof code);
 	if (!strcmp(k, "page") || !strcmp(k, "off") || !strcmp(k, "page-starting") || !strcmp(k, "page-failed") ||
-	    !strcmp(k, "page-scanning") || !strcmp(k, "page-card-full") || !strcmp(k, "page-folder-error")) {
+	    !strcmp(k, "page-card-full") || !strcmp(k, "page-folder-error")) {
 		static sync_page pg;
 
 		memset(&pg, 0, sizeof pg);
-		shot_menu(a, page_build, &pg, !strcmp(k, "page-scanning") ? SP_NOW : 0);
+		shot_menu(a, page_build, &pg, 0);
 		return true;
 	}
 	if (!strcmp(k, "devices") || !strcmp(k, "devices-up-to-date")) {
