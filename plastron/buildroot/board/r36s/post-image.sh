@@ -38,6 +38,10 @@ python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/aic8800-check.py" --target "$TARGE
 # after each panel's, as the boot script lays them (scripts/r36s-board-check.py)
 python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/r36s-board-check.py" \
 	--base "$BINARIES_DIR/rk3326-gameconsole-r36s-zyperos.dtb" --fdtoverlay "$1/fdtoverlay" --dtc "$1/dtc"
+# Each tree's CPU table this build made, against its boards' stock trees,
+# and the soc-thermal zone's cooling map over it (scripts/r36s-cpu-steps-check.py)
+python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/r36s-cpu-steps-check.py" \
+	--dtb-dir "$BINARIES_DIR" --dtc "$1/dtc"
 # boot.scr (with the R36S's own tail, board/r36s/boot-slots.cmd),
 # bootstate.txt, genimage, and root B as partition 4
 sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/post-image-slots.sh" "$BOARD_DIR" "$BOARD_DIR/boot-slots.cmd"

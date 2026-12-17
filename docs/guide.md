@@ -1517,7 +1517,7 @@ A battery too low to start says so and charges first; a charger plugged in while
 
 8-bit and handheld systems run the CPU, memory and GPU under lower ceilings, measured to keep every frame, and so does the 16-bit generation a step higher. Lower clocks run at lower voltage, which saves battery. At the first frame that comes late, a game goes back to full clocks for the rest of the session.
 
-Full clocks on a Pixel 2 with a PX30S go up to 1512 MHz at 1.15 V, as GKD's own system runs it. A Pixel 2 with the older RK3326 stays at 1296 MHz.
+Full clocks on a Pixel 2 with a PX30S go up to 1512 MHz at 1.15 V, as GKD's own system runs it. A Pixel 2 with the older RK3326 stays at 1296 MHz. On an R36S they go up to 1512 MHz at 1.35 V, as the R36S's own system runs it; its clone boards and the Y3506 (Soy Sauce) boards stay at 1296 MHz.
 
 ## Rumble
 

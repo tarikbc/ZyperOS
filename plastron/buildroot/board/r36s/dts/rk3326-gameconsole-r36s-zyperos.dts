@@ -251,3 +251,45 @@
 	operating-points-v2 = <&r36s_dmc_opp_table>;
 	status = "okay";
 };
+
+/*
+ * The CPU up to 1512 MHz at 1.35 V, as the R36S's own firmware runs it.
+ * The tree my R36S-V21's stock card boots (rk3326-rg351mp-linux.dtb) has
+ * the steps 1008, 1200, 1248, 1296 and 1512 MHz, 1512 at 1.35 V; and so do
+ * the trees dArkOSRE ships for the genuine boards (southoz/dArkOSRE-R36 at
+ * 3f372c85aa53a26b265c3dc0c2661ec0fae5faf0, files/BOOT/dtb/r36s/, read as
+ * data): R35S-V11, R36S-V12 Panel 0 and Panel 4, R36S-V21 2550, 2551 and
+ * 2552, R36S-V22, R36S-V30, R36S-Y02 (both), RG36S-Y07, R36XX-V21 and
+ * HL-R36H-V20 and V21. Their 1.35 V is the top of their table and of
+ * vdd_arm (rockchip,max-volt), for the chips of the two lowest PVTM bins
+ * (L0 and L1); the BSP kernel gives the better bins 1.30 or 1.25 V. This
+ * kernel reads no bin, so every step has the voltage of the lowest bin, as
+ * rk3326.dtsi's own steps have. vdd_arm goes up to 1.35 V
+ * (rk3326-gameconsole-r3xs.dtsi), the soc-thermal zone's cooling map takes
+ * every step of this table (px30.dtsi, THERMAL_NO_LIMIT), and the kernel's
+ * PX30 clock has the rate (clk-px30.c: APLL 1512 MHz and its ARMCLK
+ * dividers). ROCKNIX's tree beside this one stops at 1296. So the R36S
+ * spent its heaviest games a step under its own firmware's: on 1.1.2-rc.1,
+ * Mario Kart DS took 15.94 ms a frame of its 16.7 and left a third of its
+ * frames undrawn on my V21.
+ *
+ * rk3326.dtsi's 1416 MHz is a turbo step, which needs cpufreq's boost, off
+ * here. None of these stock tables has 1416, and under a plain step a turbo
+ * one stops being out of reach: only cpuinfo's top and bottom leave boost
+ * steps out with boost off, and ondemand's targets are looked up in the
+ * whole table, so it would pick 1416 on the way to 1512. So it goes.
+ *
+ * Diatom holds the CPU at cpuinfo_max_freq (its fast clock, its full
+ * power), which is now 1512 MHz. The Y3506 boards' tree takes it out again:
+ * their stock trees stop at 1296 (rk3326-gameconsole-r36s-y3506-zyperos.dts).
+ * make check-r36s-cpu-steps holds this table to those stock trees.
+ */
+&cpu0_opp_table {
+	/delete-node/ opp-1416000000;
+
+	opp-1512000000 {
+		opp-hz = /bits/ 64 <1512000000>;
+		opp-microvolt = <1350000 1350000 1350000>;
+		clock-latency-ns = <40000>;
+	};
+};

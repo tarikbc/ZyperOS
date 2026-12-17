@@ -433,3 +433,15 @@
 &internal_display {
 	enable-gpios = <&gpio1 RK_PC2 GPIO_ACTIVE_LOW>;
 };
+
+/*
+ * The CPU's steps as the Y3506's own trees have them, up to 1296 MHz: the
+ * 2551's stock card's (rk3326-r35s-linux.dtb) and every Y3506 tree
+ * dArkOSRE ships (southoz/dArkOSRE-R36 at
+ * 3f372c85aa53a26b265c3dc0c2661ec0fae5faf0, files/BOOT/dtb/soysauce/, the
+ * V03, V04 and V05 boards) end at 1296 MHz. The genuine R36S's 1512 MHz
+ * (rk3326-gameconsole-r36s-zyperos.dts) is not theirs.
+ */
+&cpu0_opp_table {
+	/delete-node/ opp-1512000000;
+};

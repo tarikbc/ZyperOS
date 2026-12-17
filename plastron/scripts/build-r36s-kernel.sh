@@ -84,5 +84,7 @@ python3 -I /src/scripts/r36s-clone-check.py --base "$IMAGES/rk3326-gameconsole-r
 # after each panel's (scripts/r36s-board-check.py)
 python3 -I /src/scripts/r36s-board-check.py --base "$IMAGES/rk3326-gameconsole-r36s-zyperos.dtb" \
 	--fdtoverlay "$OUT/scripts/dtc/fdtoverlay" --dtc "$OUT/scripts/dtc/dtc"
+# Each tree's CPU table, against its boards' stock trees (scripts/r36s-cpu-steps-check.py)
+python3 -I /src/scripts/r36s-cpu-steps-check.py --dtb-dir "$IMAGES" --dtc "$OUT/scripts/dtc/dtc"
 cp "$OUT/.config" "$IMAGES/linux.config"
 ls -l "$IMAGES"
