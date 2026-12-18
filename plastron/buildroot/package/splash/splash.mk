@@ -55,6 +55,9 @@ endef
 else
 SPLASH_DEPENDENCIES = libdrm zlib host-pkgconf
 SPLASH_SOURCE_C = splash.c
+# A new card's backlight where the kernel leaves it at 0 (Config.in,
+# splash.c's bright_apply); 0, none, unless the board's config names one
+SPLASH_CFLAGS = -DSPLASH_FIRST_BRIGHT=$(or $(BR2_PACKAGE_SPLASH_FIRST_BRIGHT),0)
 SPLASH_ART = $(if $(SPLASH_PICTURES_DIR),$(SPLASH_PICTURES_DIR)/,)
 SPLASH_LIBS = $$($(PKG_CONFIG_HOST_BINARY) --cflags --libs libdrm) -lz -lm
 # The first start's line and bar over the loop (splash.c, copy_start), in

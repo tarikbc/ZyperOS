@@ -4349,7 +4349,8 @@ card whose boot.scr is older than that, the launcher keeps it on the card as
 well (`.userdata/<device>/boot-brightness`), and plastron's init sets it as
 soon as the card is mounted, before an update's or a copy's line. Until a
 brightness was ever kept (a new card), the panel lights at the kernel's
-level, as before; a value of 0, or above the backlight's maximum, is never
+level, as before, or at the launcher's own for a new card where the kernel
+leaves the backlight at 0 (the RG35XX SP); a value of 0, or above the backlight's maximum, is never
 taken.
 
 ### 11.22 Song pop-up
