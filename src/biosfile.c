@@ -128,6 +128,22 @@ bios_state bios_check_file(const system_cfg *s, const char *file, bool disc, con
 	return check_names(names, bytes, dir, r);
 }
 
+bios_state bios_check_refused(const system_cfg *s, const char *file, const char *dir,
+                              bios_result *r)
+{
+	static const unsigned none[CFG_BIOS_NAMES][CFG_BIOS_SIZES];
+	const char *dot = strrchr(file, '/');
+
+	dot = strrchr(dot ? dot : file, '.');
+	if (s->disc_bios[0] && dot && !strcasecmp(dot, ".hive") &&
+	    bios_check_file(s, file, true, dir, r) != BIOS_OK)
+		return r->state;
+	if (s->after_bios[0])
+		return check_names(s->after_bios, none, dir, r);
+	memset(r, 0, sizeof *r);
+	return r->state = BIOS_OK;
+}
+
 static void size_bytes(unsigned long long bytes, char *out, size_t n)
 {
 	snprintf(out, n, TN(S_LAUNCH_BIOS_BYTES, (long)bytes), bytes);

@@ -50,12 +50,27 @@ static const struct { const char *core, *library; } LIBRARY[] = {
 	 * gpsp_config.h GPSP_NAME, at the commit mk/build-small-cores.sh builds
 	 * (mk/gpsp-check.sh holds the built core to it) */
 	{ "gpsp",             "gpSP" },
-	/* The PC Engine's two: MEDNAFEN_CORE_NAME in each one's libretro
-	 * source, beetle-pce-fast-libretro's libretro.c and
-	 * beetle-supergrafx-libretro's libretro.cpp (the commit
-	 * mk/build-small-cores.sh builds) */
-	{ "mednafen_pce_fast",   "Beetle PCE Fast" },
-	{ "mednafen_supergrafx", "Beetle SuperGrafx" },
+	/* Beehive's (.hive packs), each beside the stock core it is a fork of:
+	 * the library_name its libretro.c writes, at the commit
+	 * mk/build-small-cores.sh or mk/build-yabasanshiro-beehive.sh builds
+	 * (moroboshi69/snes9x-beehive's libretro/libretro.cpp,
+	 * genesis-plus-gx-beehive's libretro/libretro.c,
+	 * beetle-supergrafx-beehive's MEDNAFEN_CORE_NAME, yabasanshiro-beehive's
+	 * yabause/src/libretro/libretro.c), and the stock ones they share a
+	 * shelf with: libretro/Genesis-Plus-GX's libretro/libretro.c,
+	 * libretro/picodrive's platform/libretro/libretro.c,
+	 * libretro/beetle-pce-fast-libretro's libretro.c and libretro/yabause's
+	 * yabause/src/libretro/libretro.c, at the commit mk/build-yabasanshiro.sh
+	 * builds. The PC Engine's two are Beetle SuperGrafx Beehive and Beetle
+	 * PCE Fast */
+	{ "snes9x_beehive",              "Snes9x Beehive" },
+	{ "genesis_plus_gx_beehive",     "Genesis Plus GX Beehive" },
+	{ "genesis_plus_gx",             "Genesis Plus GX" },
+	{ "picodrive",                   "PicoDrive" },
+	{ "mednafen_supergrafx_beehive", "Beetle SuperGrafx Beehive" },
+	{ "mednafen_pce_fast",           "Beetle PCE Fast" },
+	{ "yabasanshiro_beehive",        "YabaSanshiro Beehive" },
+	{ "yabasanshiro",                "YabaSanshiro" },
 };
 
 const char *cst_library(const char *core)

@@ -92,7 +92,8 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 	if (!f) return false;
 	char line[1024];
 	/* power|tag|level, map|tag|spec, controller|tag|n, stick|tag|dpad,
-	 * rumble|tag|percent, bios|tag|names (and bios|tag|names|extensions), es|tag|names and
+	 * rumble|tag|percent, bios|tag|names (and bios|tag|names|extensions), bios-after|tag|names,
+	 * es|tag|names and
 	 * needs|tag|what lines, applied
 	 * once every system is read, so they may sit anywhere in the file; and
 	 * firmware|name|bytes lines, by a disc bios name rather than a tag */
@@ -208,7 +209,8 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 		               !strcmp(fld[0], "lstick") ||
 		               !strcmp(fld[0], "rumble") || !strcmp(fld[0], "needs") ||
 		               !strcmp(fld[0], "frameskip") ||
-	               !strcmp(fld[0], "bios") || !strcmp(fld[0], "es"))) {
+	               !strcmp(fld[0], "bios") || !strcmp(fld[0], "bios-after") ||
+	               !strcmp(fld[0], "es"))) {
 			if (nextra < (int)(sizeof extra / sizeof extra[0])) {
 				snprintf(extra[nextra].kind, sizeof extra[0].kind, "%s", fld[0]);
 				snprintf(extra[nextra].tag, sizeof extra[0].tag, "%s", fld[1]);
@@ -256,6 +258,8 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 				snprintf(s->disc_bios, sizeof s->disc_bios, "%s", extra[i].value);
 				s->bios_every = true;
 			}
+			else if (!strcmp(extra[i].kind, "bios-after"))
+				snprintf(s->after_bios, sizeof s->after_bios, "%s", extra[i].value);
 			else if (!strcmp(extra[i].kind, "biostype"))
 				snprintf(s->type_bios, sizeof s->type_bios, "%s", extra[i].value);
 			else if (!strcmp(extra[i].kind, "biosexts"))

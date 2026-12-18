@@ -101,9 +101,10 @@ Each line has its details in [the guide](docs/guide.md).
 - **Nintendo 64 and Dreamcast:** ParallelN64 with Glide64 holds Super Mario 64 and Mario Kart 64 at 30 frames a second on my Pixel 2, and flycast2021 runs the Dreamcast ([Dreamcast](docs/guide.md#dreamcast)).
 - **Zipped games** read stored, Deflate or LZMA, and a zip it cannot read says so on the shelf.
 - **Two Game Boy cores:** mGBA, or Gambatte from the Game Boy and Game Boy Color shelves' Core row.
-- **Two SNES cores:** Snes9x 2010, or the current Snes9x from the SNES shelf's Core row.
+- **Three SNES cores:** Snes9x 2010, Snes9x Beehive (for Beehive packs, below) or the current Snes9x, from the SNES shelf's Core row.
+- **Beehive packs** (`.hive`): MSU-1, MSU-MD, Sega CD, PC Engine CD and Saturn games with their music compressed into one file, on the Beehive forks of Snes9x, Genesis Plus GX, Beetle SuperGrafx and YabaSanshiro, from each shelf's Core row ([Beehive packs](docs/guide.md#beehive-packs)).
 - **Two Game Boy Advance cores:** mGBA, or gpSP with its recompiler, for a game too slow on mGBA, from the GBA shelf's Core row.
-- **SuperGrafx games** on the TurboGrafx-16 shelf, on Beetle SuperGrafx, its second core.
+- **SuperGrafx games** on the TurboGrafx-16 shelf, on Beetle SuperGrafx Beehive, its default core.
 - **Smooth or exact timing** in the Game Boy, Game Boy Advance, DS and Genesis shelves: one game frame for each screen refresh, or the console's own speed for timers and rhythm games.
 - **Favorites First** (1.1.1): a shelf's favorites ahead of its other games, in its Sort By order, set for each shelf ([the system menu](docs/guide.md#the-system-menu)).
 - **Game Names** (1.1.1): each game by a short name, or by its file's whole name with every bracket, region, revision and disc, everywhere a game is named ([the shelf](docs/guide.md#the-shelf)).

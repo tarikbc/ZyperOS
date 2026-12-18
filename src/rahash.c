@@ -1234,6 +1234,10 @@ void ra_md5_hex(const void *data, size_t len, char *out)
  * cartridge is called. */
 static bool refused_by_name(const char *tag, const char *path)
 {
+	/* A Beehive pack (.hive, config/systems.cfg) holds a game re-encoded,
+	 * its audio and data compressed: no part of it is the dump
+	 * RetroAchievements hashed, so no shelf hashes one */
+	if (has_ext(path, "hive")) return true;
 	if (!strcmp(tag, "PS1"))
 		return !has_ext(path, "m3u") && !has_ext(path, "cue") &&
 		       !has_ext(path, "bin") && !has_ext(path, "iso") &&

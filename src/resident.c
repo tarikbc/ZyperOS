@@ -575,14 +575,16 @@ static void d_field(const char *line, const char *key, char *out, size_t n)
 
 /* An ERROR line that came before RUNNING: a core that would not load says
  * why (code=core_load, diatom/src/corefail.h) and the launcher keeps it for
- * the shelf to say. Any other refusal is left to the log. */
+ * the shelf to say; and a core that refused the game (code=rom_unreadable),
+ * kept for the launcher to look for firmware that may be why
+ * (bios_check_refused). Any other refusal is left to the log. */
 static void d_note_start_error(const char *line)
 {
 	plat_start_error e;
 
 	memset(&e, 0, sizeof e);
 	d_field(line, "code", e.code, sizeof e.code);
-	if (strcmp(e.code, "core_load") != 0) return;
+	if (strcmp(e.code, "core_load") != 0 && strcmp(e.code, "rom_unreadable") != 0) return;
 	d_field(line, "why", e.why, sizeof e.why);
 	d_field(line, "name", e.name, sizeof e.name);
 	d_field(line, "version", e.version, sizeof e.version);

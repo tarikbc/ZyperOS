@@ -1,13 +1,13 @@
-/* A built Beetle SuperGrafx core, loaded and run as Diatom runs it
- * (mk/mednafen_supergrafx-check.sh, which mk/build-small-cores.sh runs on the
- * core it builds, before it is installed).
+/* A built Beetle SuperGrafx Beehive core, loaded and run as Diatom runs it
+ * (mk/mednafen_supergrafx_beehive-check.sh, which mk/build-small-cores.sh
+ * runs on the core it builds, before it is installed).
  *
- * Beetle SuperGrafx is the PC Engine shelf's second core, for the
- * SuperGrafx, which Beetle PCE Fast leaves out. This boots a HuCard it writes
- * itself (no game needed), whose code maps the console's RAM and counts in
- * its first byte for ever, and holds:
+ * Beetle SuperGrafx Beehive is the PC Engine shelf's default core, for the
+ * SuperGrafx, which Beetle PCE Fast leaves out, and the CD's .hive packs.
+ * This boots a HuCard it writes itself (no game needed), whose code maps the
+ * console's RAM and counts in its first byte for ever, and holds:
  *
- *   - the core names itself "Beetle SuperGrafx", the name src/corestate.c
+ *   - the core names itself "Beetle SuperGrafx Beehive", the name src/corestate.c
  *     keeps for it (a resume point is one core's own), and wants the game's
  *     path;
  *   - the card named .sgx runs as a SuperGrafx game: the console's RAM is
@@ -174,7 +174,7 @@ int main(int argc, char **argv)
 	retro_init();
 	retro_get_system_info(&si);
 	printf("%s %s, count.%s\n", si.library_name, si.library_version, argv[3]);
-	check(!strcmp(si.library_name, "Beetle SuperGrafx"),
+	check(!strcmp(si.library_name, "Beetle SuperGrafx Beehive"),
 	      "it names itself \"%s\", as src/corestate.c keeps it", si.library_name);
 	check(si.need_fullpath, "it wants the game's path (Diatom stages a zipped game for it)");
 

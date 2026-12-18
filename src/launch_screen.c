@@ -1007,6 +1007,20 @@ static void keep_refused_resume(const char *st)
 }
 
 
+/* After the core refused `file`: firmware that may be why, in the words the
+ * shelf says a missing or wrong BIOS in, and to the log; false when none
+ * is missing (bios_check_refused) */
+static bool refused_bios(const system_cfg *s, const char *file, const char *bios, char *out, size_t n)
+{
+	bios_result br;
+
+	if (bios_check_refused(s, file, bios, &br) == BIOS_OK) return false;
+	bios_message(&br, out, n);
+	fprintf(stderr, "launch: %s refused by its core; Bios/%s %s\n", s->name, br.name,
+	        br.state == BIOS_MISSING ? "is not there" : "is the wrong size");
+	return true;
+}
+
 static void launch_on(app *a)
 {
 	/* The game has the screen, and the CPU: no snap under it */
@@ -1751,14 +1765,21 @@ static void launch_on(app *a)
 			 * as though it had run. */
 			if (!resident) {
 				plat_start_error se;
+				bool got = plat_resident_start_error(&se);
 
 				/* A core that would not load: the fallback is the same Diatom
 				 * and the same core, and the game would go straight back to
 				 * the shelf with nothing said (Davistoa's bsnes and MAME,
 				 * Discord, 2026-11-18). The reason is on the shelf instead. */
-				if (plat_resident_start_error(&se) && startfail_message(&se, core_msg, sizeof core_msg)) {
+				if (got && startfail_message(&se, core_msg, sizeof core_msg)) {
 					fprintf(stderr, "launch: %s refused: its core would not load: %s (%s%s%s)\n", s->name,
 					        se.core, se.why, se.name[0] ? " " : "", se.name);
+					core_said = true;
+				} else if (got && !strcmp(se.code, "rom_unreadable") && refused_bios(s, romfile, bios, core_msg, sizeof core_msg)) {
+					/* The core refused the game, and firmware it may need is
+					 * missing: said now that it has failed, never before
+					 * (bios_check_refused), and the same refusal not run
+					 * again the slow way */
 					core_said = true;
 				} else {
 					fprintf(stderr, "resident emulator stopped answering, falling back\n");
@@ -1892,7 +1913,15 @@ static void launch_on(app *a)
 		 * handheld's save under it (syncd_game_end below goes on) */
 		syncd_game_begin();
 		plat_run_on_tick(fallback_tick);
-		fprintf(stderr, "diatom exited %d\n", plat_run(argv, NULL, P_ROOT));
+		{
+			int rc = plat_run(argv, NULL, P_ROOT);
+
+			fprintf(stderr, "diatom exited %d\n", rc);
+			/* 4: the game never started (diatom/src/main.c). Firmware that
+			 * may be why, said now that it has failed, as the resident's
+			 * refusal above */
+			if (rc == 4 && refused_bios(s, romfile, bios, core_msg, sizeof core_msg)) core_said = true;
+		}
 		plat_run_on_tick(NULL);
 		stats_end(NULL, (unsigned)stats_mono_ms());
 		g_ctl_game.on = false;

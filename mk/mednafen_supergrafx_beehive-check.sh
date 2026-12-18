@@ -1,12 +1,12 @@
 #!/bin/sh
-# A built Beetle SuperGrafx core, loaded and run as Diatom runs it:
+# A built Beetle SuperGrafx Beehive core, loaded and run as Diatom runs it:
 # tools/sgx-check.c boots a HuCard it writes itself and holds the core's
 # name, the card named .sgx run as a SuperGrafx game (its 32 KB of RAM) and
 # named .pce as a PC Engine one (8 KB), its CPU running, a frame a call, and
 # a state saved and loaded.
 #
-#   sh mk/mednafen_supergrafx-check.sh [core.so]
-#       default vendor/cores/mednafen_supergrafx_libretro.so
+#   sh mk/mednafen_supergrafx_beehive-check.sh [core.so]
+#       default vendor/cores/mednafen_supergrafx_beehive_libretro.so
 #
 # mk/build-small-cores.sh runs it on the core it builds, before installing
 # it. Compiled and run in the image that builds the core
@@ -14,7 +14,7 @@
 set -e
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SO=${1:-${ZYPEROS_VENDOR:-$ROOT/vendor}/cores/mednafen_supergrafx_libretro.so}
+SO=${1:-${ZYPEROS_VENDOR:-$ROOT/vendor}/cores/mednafen_supergrafx_beehive_libretro.so}
 IMAGE=zyperos-flycast2021
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }

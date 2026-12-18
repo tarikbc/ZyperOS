@@ -87,6 +87,13 @@ typedef struct {
 	 * Empty when the shelf has none. The sizes as bios_bytes's. */
 	char type_bios[CFG_STR];
 	char type_exts[CFG_STR];
+	/* Firmware that is named only once the core has refused a game, never
+	 * before it starts: a core that finds it elsewhere too (FinalBurn Neo
+	 * takes neogeo.zip from beside the game as well as from Bios/), where a
+	 * refusal before the start would refuse a game that runs. From a
+	 * `bios-after|tag|names` line: the names as disc_bios's, judged by
+	 * being there alone. Empty when the shelf has none. */
+	char after_bios[CFG_STR];
 	unsigned type_bios_bytes[CFG_BIOS_NAMES][CFG_BIOS_SIZES];
 	char type_bios_md5[CFG_BIOS_NAMES][CFG_BIOS_MD5][CFG_MD5_HEX];
 	/* How much clock its games get: "light" or "medium" caps the CPU, the

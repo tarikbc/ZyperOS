@@ -58,6 +58,20 @@ Diatom and for plastron, the Linux system under ZyperOS, and ZyperOS's own
 
 ---
 
+## beehive (`ZyperOS/beehive`)
+
+The packer for the Beehive cores' `.hive` packs, by Sean B. Moore, under the
+**MIT license** (`LICENSES/MIT-Beehive.txt`, on the card as
+`Licenses/MIT-Beehive.txt`): https://github.com/moroboshi69/beehive at dc27f8d,
+its `packager/` crate, built static by `mk/build-beehive.sh`. It is linked
+with the Rust crates its `Cargo.lock` names, under MIT, Apache-2.0 or both
+(most), BSD-3-Clause (chd, vorbis_rs, zstd), Zlib (zlib-rs), Unlicense or MIT
+(memchr, byteorder) and Unicode-3.0 (unicode-ident's tables); with the C
+libraries libogg and libvorbis (Xiph.Org, BSD-3-Clause, through ogg_next_sys
+and aotuv_lancer_vorbis_sys) and zstd (Meta, BSD-3-Clause and BSD-2-Clause,
+through zstd-sys); and with Rust's standard library (MIT or Apache-2.0) and
+musl (MIT).
+
 ## libretro cores (`vendor/cores/`, shipped as `ZyperOS/cores/`)
 
 Every core is the work of its authors. Unless a row says otherwise, the
@@ -70,13 +84,16 @@ that rebuilds it to the same bytes.
 | Core | Systems | License | Source |
 |------|---------|---------|--------|
 | `fceumm_libretro.so` | NES | GPL-2.0-or-later | https://github.com/libretro/libretro-fceumm at 236ccdf |
-| `mednafen_pce_fast_libretro.so` | TurboGrafx-16 and CD | GPL-2.0 (Mednafen-derived) | https://github.com/libretro/beetle-pce-fast-libretro at bebe2b1 (no commit in the binary; this one rebuilds the buildbot's bytes, and the file shipped is that build without its .comment section, `mk/fetch-vendor.sh`) |
+| `mednafen_pce_fast_libretro.so` | TurboGrafx-16 and CD (the second core) | GPL-2.0 (Mednafen-derived) | https://github.com/libretro/beetle-pce-fast-libretro at bebe2b1 (no commit in the binary; this one rebuilds the buildbot's bytes, and the file shipped is that build without its .comment section, `mk/fetch-vendor.sh`) |
 | `mednafen_ngp_libretro.so` | Neo Geo Pocket and Color | GPL-2.0 (Mednafen-derived) | https://github.com/libretro/beetle-ngp-libretro at a50d5ac |
 | `pcsx_rearmed_libretro.so` | PlayStation | GPL-2.0 | https://github.com/libretro/pcsx_rearmed at 7b0e8f8, with ZyperOS's `mk/patches/pcsx_rearmed-memcard-resume.patch` (a memory card that is the same when a state is loaded is not shown to the game as a new card); built by `mk/build-pcsx-rearmed.sh` with the buildbot's toolchain, not by the buildbot |
 | `mgba_libretro.so` | Game Boy, Color and Advance | MPL-2.0 | https://github.com/libretro/mgba at e31759b plus mGBA's fixes 543a197, 685023e and 8485192 (https://github.com/mgba-emu/mgba); `mk/build-mgba-bridge.sh` builds it |
 | `snes9x2010_libretro.so` | SNES | **Non-commercial** | https://github.com/libretro/snes9x2010 at fe690dd |
 | `snes9x_libretro.so` | SNES (the second core) | **Non-commercial** | https://github.com/libretro/snes9x at 204ea1c (Snes9x 1.63), its libretro core; built by `mk/build-small-cores.sh`, not the buildbot |
-| `mednafen_supergrafx_libretro.so` | TurboGrafx-16 and CD, and the SuperGrafx (the second core) | GPL-2.0 (Mednafen-derived) | https://github.com/libretro/beetle-supergrafx-libretro at 9c11dcd (Beetle SuperGrafx v1.29.0), its libretro core, with libretro-common's CHD reader (MIT); built by `mk/build-small-cores.sh`, not the buildbot |
+| `snes9x_beehive_libretro.so` | SNES (the second core; Beehive packs) | **Non-commercial** (Snes9x's) | https://github.com/moroboshi69/snes9x-beehive at 7b31975, libretro's Snes9x with Beehive (.hive) support by Sean B. Moore; built by `mk/build-small-cores.sh`, not the buildbot. It carries stb_vorbis (public domain or MIT), dr_flac (public domain or MIT-0) and zstd's decompressor (BSD-3-Clause), whose notices are in its source |
+| `genesis_plus_gx_beehive_libretro.so` | Genesis and Sega CD (the second core; Beehive packs) | **Non-commercial** (Genesis Plus GX's) | https://github.com/moroboshi69/genesis-plus-gx-beehive at 8ffea7c, Genesis Plus GX with Beehive (.hive) support by Sean B. Moore; built by `mk/build-small-cores.sh`, not the buildbot |
+| `mednafen_supergrafx_beehive_libretro.so` | TurboGrafx-16 and CD, and the SuperGrafx (the default core; Beehive packs) | GPL-2.0 (Mednafen-derived) | https://github.com/moroboshi69/beetle-supergrafx-beehive at 171ecd7, Beetle SuperGrafx (libretro/beetle-supergrafx-libretro 9c11dcd, v1.29.0) with Beehive (.hive) support by Sean B. Moore, and libretro-common's CHD reader (MIT); built by `mk/build-small-cores.sh`, not the buildbot |
+| `yabasanshiro_beehive_libretro.so` | Saturn (the second core; Beehive packs) | GPL-2.0-or-later | https://github.com/moroboshi69/yabasanshiro-beehive at 1431a80, YabaSanshiro (libretro/yabause 39535a6) with Beehive (.hive) support by Sean B. Moore and libretro/yabause master's disk control, plus the stock core's four ZyperOS patches; built by `mk/build-yabasanshiro-beehive.sh`, not the buildbot. It carries stb_vorbis (public domain or MIT), zstd's decompressor (BSD-3-Clause) and cdrdao's sector encoder (GPL-2.0-or-later) |
 | `gpsp_libretro.so` | Game Boy Advance (the second core) | GPL-2.0 | https://github.com/libretro/gpsp at 5819380 (gpSP v1.1.0), its libretro core with its ARMv8 dynarec and its built-in BIOS (Normmatt's open GBA BIOS, `bios/`, GPL-2.0); built by `mk/build-small-cores.sh`, not the buildbot |
 | `genesis_plus_gx_libretro.so` | Genesis, Master System, Game Gear | **Non-commercial** | https://github.com/libretro/Genesis-Plus-GX at b9c2316 |
 | `stella2014_libretro.so` | Atari 2600 | GPL-2.0 | https://github.com/libretro/stella2014-libretro at 7d1361e |
@@ -133,8 +150,9 @@ system. The two licenses' notices, conditions and disclaimers ship beside it,
 `ZyperOS/openbor/LICENSE` and `LICENSE.libvpx`. The modules it plays are not
 part of it.
 
-**snes9x2010, snes9x, genesis_plus_gx, fbneo, picodrive, opera and
-mame2003_plus carry a non-commercial restriction.** They are not open source
+**snes9x2010, snes9x, snes9x_beehive, genesis_plus_gx,
+genesis_plus_gx_beehive, fbneo, picodrive, opera and mame2003_plus carry a
+non-commercial restriction.** They are not open source
 under either the OSI or FSF definition and they forbid commercial redistribution outright: a card
 carrying them can't be sold, or shipped with a device that is. Hobby
 redistribution is what every firmware shipping them relies on. A card without
