@@ -2356,6 +2356,7 @@ static int xs_ask(app *a, const char *heading, const char *const *labels, const 
 	if (n > 4) n = 4;
 	lv = panel_open();
 	while (choice == -3) {
+		if (plat_display_changed()) { display_handoff(a); choice = -1; break; }
 		xs_tick(a);
 		if (!g_xs.on || !xs_moving()) { choice = -2; break; }
 		plat_input_poll(&a->in);
@@ -2448,6 +2449,7 @@ bool xs_before_game(app *a)
 
 		hare_close_after();
 		while (g_xs.on && xs_moving()) {
+			if (plat_display_changed()) { display_handoff(a); break; }
 			xs_tick(a);
 			plat_input_poll(&a->in);
 			ui_sounds_follow();
@@ -2545,6 +2547,7 @@ void xfer_screen_way(app *a, int way)
 	while (!done && !want_quit && a->running && g_xs.on) {
 		unsigned now = plat_now_ms();
 
+		if (plat_display_changed()) { display_handoff(a); break; }
 		/* The launcher's slice of the transfer. Bounded, like everything else
 		 * in a frame - see httpd.h. */
 		xs_tick(a);

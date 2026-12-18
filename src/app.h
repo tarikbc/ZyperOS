@@ -406,6 +406,10 @@ bool status_clock(time_t t, char *out, size_t n);
 /* The power-off: the send-off, and everything it does around it */
 void anim_poweroff(app *a);
 void power_off_with(app *a, void (*anim)(app *a));
+/* The picture moving to the display there is now (plat_display_changed): the
+ * place kept and a game left running continued, as at a power-off, and the
+ * launcher ended for launch.sh to start again there (src/shelf_draw.c) */
+void display_handoff(app *a);
 void snap_off(void);
 
 /* Each system's display mode, core and sort order, loaded; a shelf sorted */
@@ -608,6 +612,7 @@ void video_cycle_repeat(void);   /* Y on a video: MP4's Repeat, Off, One, All */
 typedef struct { const char *key; int glyph; } mp4_mode_name;
 extern const mp4_mode_name MP4_MODES[MUQ_MODES];
 void mp4_power(app *a);
+bool mp4_display_changed(app *a);
 typedef struct {
 	int          album;
 	bool         done;

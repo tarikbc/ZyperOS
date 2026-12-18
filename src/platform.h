@@ -78,6 +78,10 @@
 /* And restarts it with this one: System Update's Restart Now, which the next
  * start's switch (docs/updates.md) is waiting for. */
 #define ZYPEROS_REBOOT_FLAG "/tmp/zyperos_reboot"
+/* And starts Diatom and the launcher again with this one, after its
+ * device_display has pointed the outputs at the display there is now
+ * (plat_display_changed) */
+#define ZYPEROS_DISPLAY_FLAG "/tmp/zyperos_display"
 /* Where one of those flags is for this launcher: the path as it is on a card;
  * on a computer, in $ZYPEROS_FLAG_DIR when that is set. Every launcher on a
  * computer shares /tmp, a shot of the power-off writes its flag there, and a
@@ -267,6 +271,13 @@ bool plat_rumble_buzz(float scale, int ms);   /* optional: false, no motor */
  * own that their kernel leaves off (src/device/brick_hw.c). True where it
  * is on now, or where the lights need nothing. */
 bool plat_lights_power(bool on);   /* optional: true, nothing to power */
+
+/* The picture should move: a TV came on a display port, or went, since this
+ * launcher started. The screens answer with display_handoff (src/app.h), and
+ * launch.sh starts Diatom and the launcher again on the other display
+ * (ZYPEROS_DISPLAY_FLAG). Read by the screen or game that owns the current
+ * display; never blocks. */
+bool plat_display_changed(void);   /* optional: false, one display */
 void plat_input_quit(void);   /* required */
 void plat_input_poll(in_state *st);   /* required */
 void plat_input_flush(void);   /* required */
@@ -617,6 +628,7 @@ bool plat_resident_options(void (*fn)(const char *line, void *ctx), void *ctx,
 
 void plat_request_poweroff(void);   /* shared: platform.c */
 void plat_request_reboot(void);   /* shared: platform.c */
+void plat_request_display(void);   /* shared: platform.c */
 
 /* The two level scales, stated once. ZyperOS shares them verbatim with
  * launch.sh and with Diatom, so a level crossing the socket needs no

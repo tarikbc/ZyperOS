@@ -9,6 +9,7 @@
 #include "ctltab.h"
 #include "menu_panel.h"
 #include "message.h"
+#include "nowplaying_screen.h"
 #include "pace.h"
 #include "panel.h"
 #include "saver.h"
@@ -278,6 +279,13 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		zr_open(z, t);
 	}
 	while (a->running && !want_quit && !g_message_stopped) {
+		/* A TV came or went. A menu over a game or Now Playing
+		 * (st->backdrop) only closes: what is under it ends first, then
+		 * moves the picture itself */
+		if (plat_display_changed()) {
+			if (!st->backdrop && !mp4_up()) display_handoff(a);
+			return MENU_LEFT_GONE;
+		}
 		if (z) zr_tick(z, plat_now_ms());
 		n = build(ctx, rows, cap, &heading);
 		if (n > cap) n = cap;

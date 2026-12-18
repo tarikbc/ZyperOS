@@ -1118,6 +1118,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 		/* Pictures are decoded only while somebody looks at them. */
 		mp4c_video_show(video);
 		mp4_input(a);
+		if (!a->running || mp4_display_changed(a)) { how = MP4_CLOSE; break; }
 		if (a->in.quit_requested) { a->running = false; how = MP4_CLOSE; break; }
 		/* A plug on the USB port asks here too, as at the shelf: a DAC
 		 * plugged in to listen gets its question (usb_questions) */

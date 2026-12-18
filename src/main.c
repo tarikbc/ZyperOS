@@ -9637,6 +9637,8 @@ int main(int argc, char *argv[])
 		phone_link_follow();
 
 		if (a.in.pressed[IN_POWER] || idle_due(&a)) { power_off(&a); break; }
+		/* A TV came or went: the picture goes where it now is */
+		if (plat_display_changed()) { display_handoff(&a); break; }
 
 		levels_keys(&a.in, BOOST_HIDE);
 

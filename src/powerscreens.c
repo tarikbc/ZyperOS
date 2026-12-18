@@ -258,6 +258,7 @@ bool lowbatt_gate(app *a)
 #define CHG_TEST_BOOT  "/tmp/zyperos_charge_boot"
 #define CHG_RESTART    "/tmp/zyperos_restart"
 #define CHG_TAKEN      "/tmp/zyperos_charge_taken"
+#define CHG_DISPLAY    "/tmp/zyperos_charge_display"
 #define CHG_OFF_PENDING "off-pending"   /* in P_USERDATA: launch.sh's, at a power-off */
 /* After the send-off, dark, the cable still watched for this long before
  * the power-off goes on: back in by then, the screen again at once. 1.5 s
@@ -635,6 +636,14 @@ static int charging_run(app *a)
 
 		plat_input_poll(&a->in);
 		if (a->in.quit_requested || want_quit) return -1;
+		if (plat_display_changed()) {
+			/* Come back to charging, not to the shelf, on the new display. */
+			FILE *f = fopen(plat_flag(CHG_DISPLAY), "w");
+			if (f) fclose(f);
+			else fprintf(stderr, "charging: could not keep the charging screen for display handover\n");
+			plat_request_display();
+			return -1;
+		}
 		now = plat_now_ms();
 		chg_read(now, false);
 		bool was_lit = g_chg.s.step == CS_LIT;
@@ -696,8 +705,9 @@ static bool charge_boot(void)
 	bool pending;
 	FILE *f;
 
-	if (access(CHG_TEST_BOOT, F_OK) == 0) {
-		remove(CHG_TEST_BOOT);
+	if (unlink(plat_flag(CHG_DISPLAY)) == 0) return true;
+	if (access(plat_flag(CHG_TEST_BOOT), F_OK) == 0) {
+		remove(plat_flag(CHG_TEST_BOOT));
 		return true;
 	}
 	if (access(CHG_TAKEN, F_OK) == 0) return false;

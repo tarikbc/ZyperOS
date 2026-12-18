@@ -556,6 +556,14 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		bool lit, awake, panel, moving = false, changed = false, vol = false;
 
 		plat_input_poll(&a->in);
+		if (plat_display_changed()) {
+			/* A game underneath must save and end first (game_lock). */
+			if (over != LOCK_GAME && over != LOCK_PORT) {
+				if (mp4_up()) mp4_display_changed(a);
+				else display_handoff(a);
+			}
+			break;
+		}
 		if (live) {
 			moving = live->poll();
 		} else {

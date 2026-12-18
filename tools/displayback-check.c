@@ -249,6 +249,11 @@ static int fake_ioctl(int fd, unsigned long request, void *arg)
 			if (e && c->count_encoders >= 1) e[0] = ENC_DSI;
 			/* Whole or not at all, as the kernel copies a list */
 			if (m && !many_modes && c->count_modes >= 2) { m[0] = BIGGER; m[1] = PANEL; }
+			if (m && many_modes && c->count_modes >= 20) {
+				for (int i = 0; i < 20; i++) m[i] = BIGGER;
+				m[0].flags = 1u << 4; /* interlaced */
+				m[19] = PANEL;       /* preferred, after the first sixteen */
+			}
 			c->count_encoders = 1;
 			c->count_modes = many_modes ? 20 : 2;
 			c->encoder_id = encoder_lit ? ENC_DSI : 0;
@@ -460,6 +465,20 @@ int main(void)
 	CHECK(r == 0 && p.connector == CONN_DSI && p.crtc == CRTC_BIG,
 	      "the panel: the connected connector (past one connected to nothing) and the CRTC it shows");
 	CHECK(p.fb == 0, "  ...and no picture made for it yet");
+	{
+		outmode m[64];
+		int n = displayback_modes(3, p.connector, m, 64);
+
+		CHECK(n == 2 && outmode_pick(m, n) == 1 && m[1].preferred && m[1].w == 480,
+		      "read the DRM preferred mode, not the larger or current mode");
+		many_modes = 1;
+		n = displayback_modes(3, p.connector, m, 64);
+		CHECK(n == 20 && m[0].interlaced && outmode_pick(m, n) == 19,
+		      "a long TV mode list: interlace and the preferred mode read from DRM");
+		many_modes = 0;
+		CHECK(displayback_modes(3, CONN_OTHER, m, 64) == -1,
+		      "no modes on a disconnected connector");
+	}
 	encoder_lit = 0;
 	r = displayback_find(3, &p);
 	CHECK(r == 0 && p.connector == CONN_DSI && p.crtc == CRTC_BIG,

@@ -337,6 +337,16 @@ const menu_style *g_mp4_over;
 void             *g_mp4_over_ctx;
 bool              g_mp4_gone;    /* that rule ended what was underneath */
 
+/* With a paused game underneath, leave MP4 and let its owner stop the
+ * game before the display handover. On the shelf we own the handover. */
+bool mp4_display_changed(app *a)
+{
+	if (!plat_display_changed()) return false;
+	if (mp4_up() || (g_mp4_over && g_mp4_over->backdrop)) g_mp4_gone = true;
+	else display_handoff(a);
+	return true;
+}
+
 static void mp4_backdrop(app *a, float k)
 {
 	draw_shelf(a);
@@ -437,6 +447,7 @@ static mp4_exit mp4_tracks(app *a, int album, bool now)
 		loaded = mn->state == MU_PLAYING || mn->state == MU_PAUSED;
 		playing = mp4c_path();
 		mp4_input(a);
+		if (!a->running || mp4_display_changed(a)) { how = MP4_CLOSE; break; }
 		/* A plug on the USB port asks here too, as at the shelf: a DAC
 		 * plugged in to listen gets its question (usb_questions) */
 		if (usb_questions(a)) {
@@ -764,6 +775,7 @@ void mp4_shelf_screen(app *a, bool now)
 		mp4_screen_poll();
 		cover_answers();
 		mp4_input(a);
+		if (!a->running || mp4_display_changed(a)) break;
 		if (a->in.quit_requested) { a->running = false; break; }
 		/* A plug on the USB port asks here too, as at the shelf: a DAC
 		 * plugged in to listen gets its question (usb_questions) */
@@ -850,6 +862,8 @@ void mp4_shelf_screen(app *a, bool now)
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	g_mp4_up--;
+	if (a->running && plat_display_changed() && !(g_mp4_over && g_mp4_over->backdrop))
+		display_handoff(a);
 }
 
 /* ---- MP4: Album Art -------------------------------------------------------- */
@@ -1123,6 +1137,7 @@ void album_art_screen(app *a)
 
 		plat_input_poll(&a->in);
 		ui_sounds_follow();
+		if (mp4_display_changed(a)) { mp4art_cancel(); break; }
 		if (a->in.quit_requested) { mp4art_cancel(); a->running = false; return; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) {
 			mp4art_cancel();

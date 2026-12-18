@@ -2,8 +2,8 @@
 
 The Anbernic RG35XX SP is the Anbernic H700 (four Cortex-A53, Mali-G31) in a
 clamshell case: a 640x480 panel on an RGB+SPI interface, **two microSD
-slots**, a USB-C port that follows its ID pin, and no HDMI, camera, PCIe or
-second radio. The two slots divide the work: **TF1** carries the system - the
+slots**, a USB-C port that follows its ID pin, a mini-HDMI port, and no
+camera, PCIe or second radio. The two slots divide the work: **TF1** carries the system - the
 `ZyperOS/` folder, saves, states, BIOS and settings; **TF2** is for extra
 games, in a later PR (below, "What is left, in order"). ZyperOS's port is
 `plastron/buildroot/board/rg35xxsp/`.
@@ -96,13 +96,12 @@ trim as well as its own.
 
 The kernel keeps, and why:
 
-- **The HDMI controller.** The SP has no HDMI port, but the unit's tree
-  enables `6000000.hdmi` and 0204's HDMI sound machine names it, and
-  sun4i-drm's component walk follows tcon-top's HDMI ports to that node: a
-  tree with the node enabled and no driver leaves the display engine waiting
-  for a component that never registers - no card1, no display, no frame. It
-  is a device tree change (disable the node, drop 0204), not a config line,
-  and it is worth 2 to 4 ms when someone does it.
+- **The HDMI controller.** It is the SP's mini-HDMI port (below, "The HDMI
+  port"). The display needs its driver either way: the unit's tree enables
+  `6000000.hdmi`, 0204's HDMI sound machine names it, and sun4i-drm's
+  component walk follows tcon-top's HDMI ports to that node, so a tree with
+  the node enabled and no driver leaves the display engine waiting for a
+  component that never registers - no card1, no display, no frame.
 - **exFAT**, because it is what the games partition is (`mkfs.exfat` in
   `board/px2/rootfs-overlay/etc/init.d/datapart`).
 - **USB audio and USB HID**, because the USB-C port follows its ID pin and can
@@ -148,6 +147,7 @@ time (it runs only where the card has already failed to boot).
 | The charging screen, and a power-off with a charger in | built: lastoff reads the AXP717's `axp20x-usb`; not tried | `board/rg35xxsp/rootfs-overlay/etc/default/lastoff` |
 | File Transfer over the USB cable | built: usbrole owns the cable's link (ROLE=device, LINK_GADGET: the kernel has no role switch, its PHY follows the ID pin), binds the gadget at each power-in and tells a computer from a charger in its 3 s probe; the launcher asks it. Not tried | `board/rg35xxsp/rootfs-overlay/etc/default/usbrole`, `src/device/rg35xxsp_usb.h` |
 | Developer Tools' Power and USB page | the port's 5 V is `usb0-vbus` | the profile's `usb_5v` |
+| HDMI | the picture goes to a TV on the port and back to the panel; no sound over HDMI yet | below, "The HDMI port" |
 | Ports, PortMaster | none: the image carries no bash (`HAS_PORTS=0`) | `sd/rg35xxsp/device.sh` |
 | Screen Colors, Night Mode | none: this kernel has no gamma table | the profile's `screen_colors` |
 | Rumble | the motor is in the tree; off until a unit has felt it | the profile's `rumble` |
@@ -185,6 +185,25 @@ written from; "chosen" means a value ZyperOS's tree or code sets, not a reading.
 | Headphone jack | Anbernic's product sheet shows a 3.5 mm jack on the bottom edge. The tree deletes the codec's `hp-det-gpios` (PI3, the Plus's jack detect), so no switch is read: the image has no jackswitch, and the launcher reads no jack (`RK_JACK 0`) | the product sheet; `dts/sun50i-h700-anbernic-rg35xxsp-zyperos.dts` | not tried: whether headphones play, and whether PI3 is the SP's jack detect |
 | Sound | the SoC's H616 codec: "DAC Playback Volume", "Line Out Playback Volume", "Speaker Switch" | `src/device/rg35xxsp_levels.h` | volume levels unmeasured |
 | Suspend | none claimed; the lid is a wakeup key only until the lid and suspend land | the unit's tree | unmeasured |
+
+### The HDMI port
+
+The launcher and Diatom each draw on the first connected display, so there is
+only ever one. `device_display` (`sd/rg35xxsp/device.sh`) runs before both
+start and before each launcher restart: with a TV on the port it forces the panel's connector off and turns its
+backlight off, and without one it forces the panel on again. The panel has no
+hotplug pin, so `detect` leaves it disconnected once it has been off. The
+launcher also checks for a cable change before SDL finds its connector.
+
+A TV plugged in or taken out is the kernel's hotplug uevent
+(`src/device/rg35xxsp_hdmi.h`). The launcher keeps its place and ends, a game
+saves its state and ends as at a power-off, and `launch.sh` starts both again
+on the other display. Charging comes back to the charging screen. The mode
+is the TV's preferred one up to 1920x1080 at 60 Hz (`src/outmode.h`, the same
+rule on the DRM connector's modes in both programs), and the launcher's
+4:3 canvas goes in its middle.
+
+Sound stays on the speaker: nothing opens the HDMI sound card yet.
 
 ### The face buttons' codes
 

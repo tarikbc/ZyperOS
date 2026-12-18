@@ -247,4 +247,58 @@ EOF
 			fail "Wi-Fi not up at boot: the log's wifi lines '$(grep -i 'wifi\|kernel\|insmod\|Success' "$LOG" 2> /dev/null)'"
 	fi
 done
+
+# The TV leaves while the launcher is down after a fast failure. Its next
+# start must see the panel selected, even with no display flag to act on.
+dev=rg35xxsp
+if prepare; then
+	printf 'off\n' > "$D/route"
+	cat >> "$D/card/ZyperOS/device.sh" <<EOF
+device_display() {
+	read -r DISPLAY_ROUTE < "$D/route"
+	echo "display: \$DISPLAY_ROUTE" >> "\$LOG"
+	printf '%s\n' "\$DISPLAY_ROUTE" > "$D/applied"
+}
+EOF
+	cat > "$D/card/ZyperOS/zyperos.elf" <<EOF
+#!/bin/sh
+[ "\$1" = --kernel-follow ] && exit 0
+if [ ! -f "$D/failed" ]; then
+	: > "$D/failed"
+	[ "\$(cat "$D/applied")" = off ] || exit 1
+	printf 'on\n' > "$D/route"
+	exit 1
+fi
+[ "\$(cat "$D/applied")" = on ] || exit 1
+echo "launcher: panel selected before the next start"
+: > "$D/tmp/zyperos_poweroff"
+EOF
+	chmod +x "$D/card/ZyperOS/zyperos.elf"
+	run
+	grep -qx 'launcher: panel selected before the next start' "$LOG" &&
+		[ -f "$D/card/ZyperOS/launch.sh" ] &&
+		echo "ok $dev: a TV taken out between starts, the panel set before the next one" ||
+		fail "the next launcher was started on the old route"
+fi
+# A kernel which refuses the panel write must not cause repeated handovers
+# or quarantine a launcher that never found a connected display.
+if prepare; then
+	cat >> "$D/card/ZyperOS/device.sh" <<'EOF'
+device_display() { return 1; }
+EOF
+	cat > "$D/card/ZyperOS/zyperos.elf" <<EOF
+#!/bin/sh
+[ "\$1" = --kernel-follow ] && exit 0
+echo "launcher: display unavailable"
+: > "$D/tmp/zyperos_display"
+exit 1
+EOF
+	chmod +x "$D/card/ZyperOS/zyperos.elf"
+	run
+	[ "$(grep -c 'launcher: display unavailable' "$LOG")" = 1 ] &&
+		[ -f "$D/card/ZyperOS/launch.sh" ] &&
+		[ ! -e "$D/card/ZyperOS/launch.sh.failed" ] &&
+		echo "ok $dev: an unsettable connector ends the boot without setting the launcher aside" ||
+		fail "an unsettable connector was counted as a broken launcher"
+fi
 [ "$fails" = 0 ] || exit 1

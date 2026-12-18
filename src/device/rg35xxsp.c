@@ -45,6 +45,9 @@
 /* The board's cable facts and this device's plat_cable_link, in their own
  * file so the cable check links the code it runs rather than a copy */
 #include "rg35xxsp_usb.c"
+/* The HDMI port, the same way (check-outmode) */
+#include "rg35xxsp_hdmi.c"
+#include "outmode.h"
 
 /* What usblink set (plat_usb_link's answer), as on the Brick: the link's
  * owner binds the gadget by itself at each power-in for its probe, and keeps
@@ -219,7 +222,7 @@ int plat_boot_theme(const char *text)
 static SDL_Window   *win;
 static SDL_Renderer *ren;
 static SDL_Texture  *screen_tex;       /* ZYPEROS_SCREEN_W x H, what ZyperOS draws on */
-static int           panel_w, panel_h; /* the panel as it is, portrait */
+static int           panel_w, panel_h; /* the display as it is driven: the panel, or a TV */
 /* The canvas on the panel, in the panel's pixels before the turn: the whole
  * panel for the canvas its shape makes (src/canvasfit.h) - 640x480 on the
  * SP's 1024x768 canvas - in the panel's middle. Set with the panel
@@ -611,6 +614,93 @@ done:
 static pthread_t video_thread;
 static bool      video_thread_known;
 
+/* ---- the HDMI port ---------------------------------------------------------
+ *
+ * Which display this start draws on was settled before it (device.sh's
+ * device_display) and stays so until the launcher ends: a TV that comes or
+ * goes is a handover (plat_display_changed), after which launch.sh starts
+ * Diatom and the launcher again on the other display. */
+static rg35xxsp_hdmi hdmi = { .uevent_fd = -1 };
+static bool out_tv;             /* this start's picture is on the TV: the panel forced off */
+static bool display_pending;    /* an observed change, until this launcher ends */
+static bool tv_plugged;         /* and as of the last hotplug */
+
+static void hdmi_start(void)
+{
+	static bool looked;
+
+	if (looked) return;
+	looked = true;
+	if (!rg35xxsp_hdmi_open(&hdmi)) return;
+	tv_plugged = rg35xxsp_hdmi_tv_plugged(&hdmi);
+	out_tv = rg35xxsp_hdmi_panel_off(&hdmi);
+	/* A TV may change between device_display and SDL's start. Compare
+	 * with the output actually selected, not with the first cable read. */
+	fprintf(stderr, "hdmi: %s, the picture on the %s\n",
+	        tv_plugged ? "a TV on the port" : "nothing on the port", out_tv ? "TV" : "panel");
+}
+
+/* The kernel's uevents read, and the port's status again after a hotplug.
+ * Every screen reads them as it reads its input, as they end its wait too
+ * (plat_input_wait): left queued, no wait would last */
+static void hdmi_poll(void)
+{
+	bool now;
+
+	if (!rg35xxsp_hdmi_hotplug_seen(&hdmi)) return;
+	now = rg35xxsp_hdmi_tv_plugged(&hdmi);
+	if (now != tv_plugged)
+		fprintf(stderr, "hdmi: a TV %s\n", now ? "plugged in" : "taken off the port");
+	tv_plugged = now;
+}
+
+bool plat_display_changed(void)
+{
+	hdmi_poll();
+	if (hdmi.hdmi[0] && hdmi.panel[0] && tv_plugged != out_tv) display_pending = true;
+	return display_pending;
+}
+
+/* Select from the same DRM mode list as Diatom, then find that mode in
+ * SDL's list. SDL's desktop mode can be the current CRTC mode, and SDL
+ * does not expose the preferred or interlaced flags. */
+static void pick_mode(SDL_DisplayMode *mode)
+{
+	outmode m[64];
+	displayback_panel panel;
+	int fd, n = -1, best;
+
+	if (!out_tv) return;
+	fd = open(hdmi.card, O_RDONLY | O_CLOEXEC);
+	if (fd >= 0) {
+		if (displayback_find(fd, &panel) == 0)
+			n = displayback_modes(fd, panel.connector, m, 64);
+		close(fd);
+	}
+	if ((best = outmode_pick(m, n)) >= 0) {
+		for (int i = 0; i < SDL_GetNumDisplayModes(0); i++) {
+			SDL_DisplayMode sm;
+
+			if (SDL_GetDisplayMode(0, i, &sm) == 0 && sm.w == m[best].w &&
+			    sm.h == m[best].h && sm.refresh_rate == m[best].hz) {
+				*mode = sm;
+				return;
+			}
+		}
+	}
+	fprintf(stderr, "hdmi: the DRM mode could not be matched in SDL; using its desktop mode\n");
+}
+
+/* A change while SDL is being brought up can leave it no connected
+ * display. Request the normal handover, before there is an app to save. */
+static bool video_route_changed(void)
+{
+	if (hdmi.hdmi[0] && hdmi.panel[0]) tv_plugged = rg35xxsp_hdmi_tv_plugged(&hdmi);
+	if (!plat_display_changed()) return false;
+	plat_request_display();
+	return true;
+}
+
 bool plat_video_init(void)
 {
 	SDL_DisplayMode mode;
@@ -619,6 +709,8 @@ bool plat_video_init(void)
 
 	video_thread = pthread_self();
 	video_thread_known = true;
+	hdmi_start();
+	if (video_route_changed()) return false;
 
 	/* Linear, so the scale from 1024x768 to 640x480 is smooth rather than
 	 * dropping every third line. */
@@ -636,10 +728,12 @@ bool plat_video_init(void)
 	SDL_SetHint(SDL_HINT_KMSDRM_REQUIRE_DRM_MASTER, "0");
 	if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
 		fprintf(stderr, "video init: %s\n", SDL_GetError());
+		video_route_changed();
 		return false;
 	}
 	if (SDL_GetDesktopDisplayMode(0, &mode) != 0) {
 		fprintf(stderr, "display mode: %s\n", SDL_GetError());
+		video_route_changed();
 		return false;
 	}
 	/* The window's GL is OpenGL ES 2.0's, the renderer's (opengles2, above),
@@ -652,6 +746,7 @@ bool plat_video_init(void)
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+	pick_mode(&mode);
 	panel_w = mode.w;
 	panel_h = mode.h;
 	panel_turn = panel_h > panel_w ? -90 : 0;
@@ -669,13 +764,19 @@ bool plat_video_init(void)
 	                       SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_SHOWN);
 	if (!win) {
 		fprintf(stderr, "window: %s\n", SDL_GetError());
+		video_route_changed();
 		return false;
 	}
+	/* The rate too, which the window's size does not say */
+	if (SDL_SetWindowDisplayMode(win, &mode) != 0)
+		fprintf(stderr, "display mode %dx%d@%d: %s\n", mode.w, mode.h, mode.refresh_rate,
+		        SDL_GetError());
 	/* KMS draws a pointer unless told not to. */
 	SDL_ShowCursor(SDL_DISABLE);
 	ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
 	if (!ren) {
 		fprintf(stderr, "renderer: %s\n", SDL_GetError());
+		video_route_changed();
 		return false;
 	}
 	screen_tex = SDL_CreateTexture(ren, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET,
@@ -707,10 +808,10 @@ bool plat_video_init(void)
 		display_held = true;
 
 	if (SDL_GetRendererInfo(ren, &ri) == 0)
-		fprintf(stderr, "renderer: %s, driver: %s, vsync %s, panel %dx%d\n",
+		fprintf(stderr, "renderer: %s, driver: %s, vsync %s, %s %dx%d@%d\n",
 		        ri.name, SDL_GetCurrentVideoDriver(),
 		        (ri.flags & SDL_RENDERER_PRESENTVSYNC) ? "granted" : "DECLINED (requested)",
-		        panel_w, panel_h);
+		        out_tv ? "TV" : "panel", panel_w, panel_h, mode.refresh_rate);
 	return true;
 }
 
@@ -999,12 +1100,15 @@ static void poll_fd(int fd, in_state *st)
 
 void plat_input_wait(unsigned ms)
 {
-	struct pollfd p[3];
+	struct pollfd p[4];
 	nfds_t n = 0;
 
 	if (fd_pad >= 0)   p[n++] = (struct pollfd){ .fd = fd_pad,   .events = POLLIN };
 	if (fd_keys >= 0)  p[n++] = (struct pollfd){ .fd = fd_keys,  .events = POLLIN };
 	if (fd_power >= 0) p[n++] = (struct pollfd){ .fd = fd_power, .events = POLLIN };
+	/* A TV that comes or goes wakes the screen that waits, which then asks
+	 * plat_display_changed */
+	if (hdmi.uevent_fd >= 0) p[n++] = (struct pollfd){ .fd = hdmi.uevent_fd, .events = POLLIN };
 	/* POWER held in Hold mode: woken for the pill's next segment and the
 	 * hold's end, which no event marks; and the work behind every screen
 	 * (the downloads' lanes, plat_on_input_wait) has its step */
@@ -1022,6 +1126,7 @@ void plat_input_poll(in_state *st)
 	SDL_Event e;
 
 	wdog_feed();
+	hdmi_poll();
 	backlight_watch();
 	memset(st->pressed, 0, sizeof st->pressed);
 	st->presses = 0;
@@ -1588,7 +1693,8 @@ void plat_backlight(bool on, const char *why)
 	    video_thread_known && pthread_equal(pthread_self(), video_thread))
 		show_black();
 	pthread_mutex_lock(&backlight_mx);
-	px2bl_set(&backlight, on, why, backlight_ms(), stderr);
+	/* The picture on a TV: the panel under it stays dark */
+	px2bl_set(&backlight, on && !out_tv, why, backlight_ms(), stderr);
 	pthread_mutex_unlock(&backlight_mx);
 	if (on != lit) clocks_line(!on);
 }

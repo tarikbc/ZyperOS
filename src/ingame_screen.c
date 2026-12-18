@@ -3012,6 +3012,13 @@ void game_menu(app *a)
  * and the level said, RESUMING, what the choice does, RESUME */
 static void gm_resume(app *a, SDL_Texture *bg)
 {
+	/* A paused game must save before the launcher moves to the other
+	 * display. Do not give its old display back just to stop it again. */
+	if (plat_display_changed()) {
+		gm_after_say();
+		plat_resident_line("STOP");
+		return;
+	}
 	{
 		const char *pv = plat_resident_last_preview();
 		SDL_Texture *own = NULL;

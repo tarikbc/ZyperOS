@@ -1995,6 +1995,9 @@ static void launch_on(app *a)
 	/* Power was pressed during the game. The emulator no longer handles that
 	 * key itself, so the press arrived here. */
 	if (plat_run_power_pressed()) { power_off(a); return; }
+	/* A TV came or went during it, which ended the game (diatom_wait): back
+	 * into it on the display there is now, as after a power-off */
+	if (plat_display_changed()) { display_handoff(a); return; }
 
 	/* Past both power checks, so this is a real return to the shelf rather
 	 * than a shutdown. Everything above leaves the marker standing, which is

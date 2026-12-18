@@ -1490,6 +1490,15 @@ static int diatom_wait(void)
 			dsend("STOP");
 		}
 		power = false;
+		/* A TV came or went: the game saves and ends, and starts again on
+		 * the display there is now (launch_screen.c, display_handoff), as a
+		 * game left by a power-off does. Nothing goes off. */
+		if (!sent_stop && plat_display_changed()) {
+			fprintf(stderr, "display: a TV came or went, ending the game to move it\n");
+			sent_stop = 1;
+			stop_at = plat_now_ms();
+			dsend("STOP");
+		}
 		/* A click with music playing: the game pauses as for MENU's lock
 		 * chord, and the launcher locks over it (PAUSED, "power") */
 		if (plat_power_clicked() && !sent_stop && !d_lock_asked && dsend("PAUSE")) {

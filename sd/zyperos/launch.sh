@@ -48,6 +48,8 @@ device_log() { :; }        # once this boot's log is open
 device_boot_mount() { return 1; }  # the boot partition readable at BOOT_DIR
 device_boot_unmount() { :; }       # and let go of again
 device_resident() { :; }   # just before Diatom starts
+device_display() { :; }    # before Diatom and each launcher find their display
+DISPLAY_ROUTE=             # the route device_display last set, where there is one
 device_radios() { :; }     # in the background, once Diatom has started
 BACKLIGHT=
 WIFI_DOWN="it did not come up"
@@ -501,11 +503,11 @@ port_chain() {
 	sh "$ZYPEROS_DIR/eq-port.sh" "$1" > /tmp/zyperos_port_eq.conf &&
 		sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_port_eq.conf > "$2"
 }
-run_port() {
-	local pid i rc
-	# Only a pid that is still a Diatom's: the file names the one that
-	# crashed until something starts another, and its number may be
-	# another process's by then
+# The resident Diatom ended, for a port or another display. Only a pid that
+# is still a Diatom's: the file names the one that crashed until something
+# starts another, and its number may be another process's by then
+stop_resident() {
+	local pid i
 	if diatom_running && read pid < /tmp/diatom.pid; then
 		kill "$pid" 2> /dev/null
 		i=0
@@ -515,6 +517,10 @@ run_port() {
 		done
 		diatom_running && kill -9 "$pid"
 	fi
+}
+run_port() {
+	local pid i rc
+	stop_resident
 	# MP4 too, for every program but one that keeps it playing (the
 	# request's fifth field, "mp4": your PICO-8, src/portmenu.h's
 	# port_keeps_mp4), as a Diatom game keeps it: it plays on, its sound in
@@ -760,10 +766,13 @@ now_s() {
 	NOW=${up%%.*}
 }
 
+display_restart=0
+device_display || display_restart=1
 device_resident
-start_resident
+[ "$display_restart" = 1 ] || start_resident
 [ -e /tmp/zyperos_poweroff ] && rm -f /tmp/zyperos_poweroff
 [ -e /tmp/zyperos_reboot ] && rm -f /tmp/zyperos_reboot
+[ -e /tmp/zyperos_display ] && rm -f /tmp/zyperos_display
 
 # The radios (device.sh's): each handheld's own way of bringing them up
 device_radios &
@@ -879,12 +888,23 @@ start_failed() {
 cd "$ZYPEROS_DIR"
 FAILS=0
 while : ; do
+	# A TV can change while no launcher is running. Settle the connectors
+	# before every start, and replace a resident on the previous output.
+	old_route=$DISPLAY_ROUTE
+	display_ok=1
+	device_display || display_ok=0
+	if [ "$display_ok" = 1 ] && { [ "$old_route" != "$DISPLAY_ROUTE" ] || [ "$display_restart" = 1 ]; }; then
+		stop_resident
+		start_resident
+		display_restart=0
+	fi
 	# The panel lit, where a system tool lights it (BACKLIGHT, device.sh's):
 	# the launcher turns it off on its way out (a power-off, Auto Off), and
 	# the next pass needs it back on
 	[ -n "$BACKLIGHT" ] && [ -x "$BACKLIGHT" ] && "$BACKLIGHT" on
 	now_s; START=$NOW
 	./zyperos.elf >> "$LOG" 2>&1
+	launcher_rc=$?
 	# Its heartbeat for the system's watchdog petter (src/wdog.h, plastron's
 	# hwdog) goes only now that it has ended: a launcher stuck on its way
 	# out keeps it there, unchanged, and is caught. What runs next (a port,
@@ -916,6 +936,30 @@ while : ; do
 		FAILS=0
 		start_resident
 		continue
+	fi
+	# A TV came or went (src/platform.h, ZYPEROS_DISPLAY_FLAG). Diatom keeps
+	# the display it found at its start, so it ends too; device_display
+	# points the outputs at the display there is now, and both start again
+	# on it, the launcher where it was and a game it left continued, as
+	# after a power-off
+	if [ -f /tmp/zyperos_display ]; then
+		rm -f /tmp/zyperos_display
+		# A changed display is an ordinary handover. A connector the
+		# kernel refused to set is outside the launcher's crash loop.
+		if [ "$display_ok" = 1 ]; then
+			stop_resident
+			display_restart=1
+			FAILS=0
+			continue
+		fi
+		echo "display: could not settle the connector; ending this boot" >> "$LOG"
+		FAILS=0
+		break
+	fi
+	if [ "$display_ok" = 0 ] && [ "$launcher_rc" != 0 ]; then
+		echo "display: the launcher could not start on the unsettled connector" >> "$LOG"
+		FAILS=0
+		break
 	fi
 	if [ "$HAS_PORTS" = 1 ] && [ -f "$PORT_REQUEST" ]; then
 		# The script, the game, the menu's tag, the system's Display row and
