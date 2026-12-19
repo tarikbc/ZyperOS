@@ -239,7 +239,7 @@ int look_focus_parse(const char *word)
 
 	for (i = 0; word && i < LOOK_FOCUSES; i++)
 		if (!strcmp(FOCUS_WORD[i], word)) return i;
-	return LOOK_FOCUS_BAR;
+	return LOOK_FOCUS_LIFT;
 }
 
 const char *look_focus_word(int focus)

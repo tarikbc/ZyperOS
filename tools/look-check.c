@@ -128,12 +128,13 @@ int main(void)
 	ck(look_folder_parse("teal") == 3 && !strcmp(look_folder_word(3), "teal") &&
 	   !strcmp(look_folder_word(0), "system") && !strcmp(look_folder_word(LOOK_FOLDERS), "system"),
 	   "Folder Color's words read back as its choice");
-	/* Highlight (the focus lab, 2026-11-19): Bar as it ships, from no word
-	 * and from one of another release; each word back as its choice; and
-	 * no part of the look a card is painted with (look_id keeps) */
-	ck(LOOK_DEFAULT.focus == LOOK_FOCUS_BAR && look_focus_parse(NULL) == LOOK_FOCUS_BAR &&
-	   look_focus_parse("glow") == LOOK_FOCUS_BAR, "Highlight ships as Bar, and reads so from any other word");
-	ck(look_focus_parse("border") == LOOK_FOCUS_BORDER && look_focus_parse("lift") == LOOK_FOCUS_LIFT &&
+	/* Highlight (the focus lab, 2026-11-19): Lift as it ships (Bar until
+	 * 1.1.2), from no word and from one of another release; each word back
+	 * as its choice; and no part of the look a card is painted with
+	 * (look_id keeps) */
+	ck(LOOK_DEFAULT.focus == LOOK_FOCUS_LIFT && look_focus_parse(NULL) == LOOK_FOCUS_LIFT &&
+	   look_focus_parse("glow") == LOOK_FOCUS_LIFT, "Highlight ships as Lift, and reads so from any other word");
+	ck(look_focus_parse("bar") == LOOK_FOCUS_BAR && look_focus_parse("border") == LOOK_FOCUS_BORDER && look_focus_parse("lift") == LOOK_FOCUS_LIFT &&
 	   look_focus_parse("none") == LOOK_FOCUS_NONE && !strcmp(look_focus_word(LOOK_FOCUS_LIFT), "lift") &&
 	   !strcmp(look_focus_word(LOOK_FOCUSES), "bar"), "Highlight's words read back as its choice");
 	l = LOOK_DEFAULT;

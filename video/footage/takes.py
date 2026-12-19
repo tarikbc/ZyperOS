@@ -955,6 +955,30 @@ shots('sp-media', TAKES['r36-media']['segments'][:4] +
        for (v, b, ms), a in zip(SP_BOOST, [sum(x[2] for x in SP_BOOST[:k]) for k in range(len(SP_BOOST))])],
       card=V11, device=SP)
 
+# MP4 for the 1.1.2 tour (src/tour-112): albums of your own on the card
+# (VIDEO_ALBUMS='ARTIST|ALBUM|FOLDER;...', folders outside the repository; only
+# their names and their songs' names go on the card, never the sound or the
+# art: card.py's own_albums; without it, the demo albums),
+# the shelf on the first album, then Now Playing's Cassette on its 16th song,
+# and Up through the tape styles, each saying its name. The scene plays the
+# take at 1.6 times, so each step is one beat of its 130 BPM: the shelf two
+# beats, each style one (B: a beat's end, in frames)
+def albums_card(card):
+    cardlib.v110(cardlib.build(card, more=True))
+    if os.environ.get('VIDEO_ALBUMS'):
+        cardlib.own_albums(card, os.environ['VIDEO_ALBUMS'].split(';'))
+    return card
+
+
+EXTRA_CARDS['albums'] = albums_card
+TAPES = ['pinstripe', 'worn', 'red', 'clear', 'metal', 'ferric']
+_B = [round(k * FPS * 60 / 130 * 1.6) for k in range(len(TAPES) + 3)]
+shots('sp-tourmedia', [(('MP4', ''), ['--screen', 'games'], round(_B[2] * 1000 / FPS))] +
+      [(('MP4', ''), ['--nowplaying', '0', '15', '{t}', '--np-look', 'cassette', '--np-tape', tape] +
+        (['--np-tape-said'] if i else []), [f'{83 + f / FPS:.3f}' for f in range(_B[2 + i], _B[3 + i])])
+       for i, tape in enumerate(TAPES)],
+      card='albums', device=SP)
+
 # Wi-Fi File Transfer on the Brick: the way in on the network it joined (its
 # address, zyperos.local and the PIN at full size), a browser waiting, then
 # the PIN waiting once one has the page, then the page with Super Metroid
@@ -1052,13 +1076,34 @@ live('sp-gpu', ('SHOT', ''),
      ['right'] * 4 + [480, 'right', 600, 'left', 200, 'a', 800], tail=300, gap=150, card='gpu', device=SP)
 
 
+# ---- The 1.1.2 Reddit video (src/r112) ------------------------------------------
+# Part one is the TrimUI launch video's takes (brick-*, sp-*), recorded on 1.1.2.
+# Its 1.1.2 screens come from video/footage/r112-shots.py. Here: System Update on
+# a Brick on 1.1.1 offered 1.1.2 (System and ZyperOS, the size of 1.1.2's
+# brick-system.zpk), installed and checked, then 1.1.2 up to date
+UP_111 = 'installed 1.1.1\nversion 1.1.2\nkind system\n'
+shots('brick-up112', [(PS1, ['--update'], 2000, update_state('1.1.1', 'state available\ndownload 375290691\n' + UP_111)),
+                      (PS1, ['--update'], 1700, update_state('1.1.1', 'state ready\n' + UP_111)),
+                      (PS1, ['--update'], 2200, update_state('1.1.2', 'state uptodate\ninstalled 1.1.2\nother 1.1.1\nkind system\n'))],
+      card=V11, device=BRICK)
+
+# The R36S 1.1.2 video (src/r36-112): Wi-Fi File Transfer on an R36S with a USB
+# Wi-Fi adapter (the Brick's take on the R36S's profile), and System Update on
+# an R36S on 1.1.1 offered 1.1.2 (the size of 1.1.2's r36s-system.zpk)
+TAKES['r36-hare'] = {**TAKES['brick-wifi'], 'device': R36}
+shots('r36-up112', [(PS1, ['--update'], 2000, update_state('1.1.1', 'state available\ndownload 410853720\n' + UP_111)),
+                    (PS1, ['--update'], 1700, update_state('1.1.1', 'state ready\n' + UP_111)),
+                    (PS1, ['--update'], 2200, update_state('1.1.2', 'state uptodate\ninstalled 1.1.2\nother 1.1.1\nkind system\n'))],
+      card=V11, device=R36)
+
 # ---- running them --------------------------------------------------------------
 def write_last(card, tag, game):
     (card / 'ZyperOS/.last').write_text(f'{tag}\n{game}\n')
 
 
 # MENU > Display > Theme as it ships: a live take that changes it leaves it on the card
-LOOK = {'look.accent': 'lime', 'look.light': 'warm', 'look.dark': 'black', 'look.corners': 'rounded', 'look.zyper': 'on'}
+LOOK = {'look.accent': 'lime', 'look.light': 'warm', 'look.dark': 'black', 'look.corners': 'rounded', 'look.zyper': 'on',
+        'look.focus': 'lift'}
 
 
 def run_live(name, spec, card):

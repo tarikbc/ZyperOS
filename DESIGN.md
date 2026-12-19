@@ -263,7 +263,7 @@ system, or one custom color for all.)*
   Gallery, the Grid) and the shelves (the Covers row, the Grid, the List)
   one of four ways. Menus, option lists, the keyboard and the in-game menu
   keep their fill whatever it says.
-  - **Bar**, as it ships: the item grows a little on a soft lift, and a
+  - **Bar**: the item grows a little on a soft lift, and a
     pill of **accent-ink**, focus-bar-w x focus-bar-h, sits focus-bar-under
     under it (a system's under its name); on a row, the fill as always. On
     the Covers row it gives way to the video snap's wait bar while that
@@ -274,7 +274,8 @@ system, or one custom color for all.)*
     gap of focus-gap of ground, its corners the item's own plus the gap and
     the ring, so the curves are parallel; on the home Grid round a
     **surface** card under the system and its name; on a row, inside it.
-  - **Lift**: it grows more and rises on a deeper lift; a cover gets one
+  - **Lift**, as it ships *(2026-12-19; Bar until 1.1.2)*: it grows more
+    and rises on a deeper lift; a cover gets one
     light across it as it lands (the **sheen** token, once).
   - **None**: no mark; it grows, and on a row its name stands in a little.
   In every one the items out of focus step back, drawn a fifth of the way
@@ -6368,8 +6369,8 @@ turning View moves only the middle:
   from y 200 to 648, eight in sight; names in **meta** at x 120, 320 units
   of room, **text-soft**,
   the focused one on an **accent** plate in **on-accent** (radius.row) -
-  with Highlight's Bar, as it ships; with Border a ring of the row's corners
-  inside the plate's place, with Lift a plate of **surface** on a soft lift,
+  with Highlight's Bar; with Border a ring of the row's corners
+  inside the plate's place, with Lift (as it ships) a plate of **surface** on a soft lift,
   with None no plate and the name 12 in, each in **text** (3.5) - sliding
   when too long; the others fitted. The plate and the window glide
   in **ms.move** and **out**; a jump of more than a row lands with a short

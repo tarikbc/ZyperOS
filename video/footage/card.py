@@ -381,6 +381,33 @@ def v110(card, cache=ART_CACHE):
     return card
 
 
+def own_albums(card, specs):
+    """Albums of your own on the card's Music, in place of the demo albums: each
+    spec is 'ARTIST|ALBUM|FOLDER', a folder of its songs outside the repository.
+    Only the names go on the card: its songs as empty files, named by their
+    title tags, as the demo albums are. Never the sound, which no take plays,
+    and never a cover: an album's art is not ours to show, so MP4 draws each
+    album's own cover from its name"""
+    import json
+    demo = card / 'Music/Demo Library'
+    if demo.exists():
+        shutil.rmtree(demo)
+    for spec in specs:
+        artist, album, src = spec.split('|')
+        dst = card / 'Music' / artist / album
+        if dst.exists():
+            shutil.rmtree(dst)
+        dst.mkdir(parents=True)
+        songs = sorted(p for p in Path(src).iterdir() if p.suffix.lower() in ('.flac', '.mp3', '.m4a', '.ogg'))
+        for i, f in enumerate(songs, 1):
+            probe = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format_tags',
+                                               '-of', 'json', str(f)], capture_output=True, text=True, check=True).stdout)
+            tags = {k.lower(): v for k, v in probe.get('format', {}).get('tags', {}).items()}
+            title = (tags.get('title') or f.stem).replace('/', '-')
+            (dst / f'{i:02d} {title}{f.suffix.lower()}').touch()
+    return card
+
+
 def brick_intro(card):
     """The Brick introduction's card (src/brick-intro): 1.1's, with System
     Update offering what a Brick on 1.0.6 was offered, 1.1.0, at the size of

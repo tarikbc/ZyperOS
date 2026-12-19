@@ -1435,7 +1435,7 @@ void look_load(void)
 	db_get_str(db_dev(), "look.corners", co, sizeof co, "rounded");
 	db_get_str(db_dev(), "look.zyper", zy, sizeof zy, "on");
 	db_get_str(db_dev(), "look.folders", fo, sizeof fo, "system");
-	db_get_str(db_dev(), "look.focus", hl, sizeof hl, "bar");
+	db_get_str(db_dev(), "look.focus", hl, sizeof hl, "lift");
 	l = look_parse(ac, li, dk, co, zy);
 	l.folder = look_folder_parse(fo);
 	l.focus = look_focus_parse(hl);
