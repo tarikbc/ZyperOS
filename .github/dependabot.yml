@@ -1,0 +1,14 @@
+# The GitHub Actions the workflows use, pinned to a commit: Dependabot moves
+# the pins to each action's new release, one grouped PR a month.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "Actions"

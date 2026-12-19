@@ -40,7 +40,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # BusyBox for check-wifi-watch: the watcher runs under its sh, the
       # handheld's own shell; dtc for check-r36s-clones (each overlay's
@@ -54,7 +54,7 @@ jobs:
             libsqlite3-dev liblzma-dev zlib1g-dev libasound2-dev libcurl4-openssl-dev libssl-dev \
             busybox device-tree-compiler libegl-dev libgles-dev libgbm-dev libdrm-dev
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
 
@@ -68,7 +68,7 @@ jobs:
 
       - name: Keep the logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: check-logs-${{ matrix.shard }}
           path: build-native/check-logs/
@@ -83,7 +83,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: make check-simulator check-qemu-image check-libco
         run: make check-simulator check-qemu-image check-libco
@@ -117,7 +117,7 @@ jobs:
     # on some runners (2026-11-19), and the job was cancelled before it began
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Headers for SDL2, EGL, GLES, GBM, DRM, ALSA and SQLite
         run: |
