@@ -24,8 +24,23 @@
                     the gate, then the branch pushed and its own pull request
                     opened, which merged with a merge commit lands the PRs
                     together
+    python3 tools/merge-train.py --docs 290
+                    a PR of docs files alone (tools/docs-lane.txt: the
+                    README, the site, the Board...) merged at any time, a
+                    train running or not: its head merged onto main in a
+                    scratch worktree, the checks its files' rows name run
+                    there (no gate), then merged on GitHub under the merge
+                    lock; main moving during the checks runs them again.
+                    A file that is not docs, or one renamed into docs,
+                    stops it. --dry-run: the checks, no merge
     --no-check      the merges and the generated files, no gate
     --no-docker     the gate without its Linux half (make check alone)
+    --halves-together
+                    the Linux half beside make check, not after it: Docker on
+                    TRAIN_LINUX_CPUS (6) of the CPUs, make check's CHECK_JOBS
+                    that many fewer; the first half to fail stops the other,
+                    whose part says it was cut short. Off by default:
+                    tools/train-times.py compares the two ways' times
     --recheck       run the gate even when these heads on this main passed it
     --keep          the worktree stays (its path is printed)
     --name NAME     the train's branch (train-<numbers>, -2 and on if taken)
@@ -46,7 +61,8 @@ the train at that PR, which then needs main merged in by hand.
 The gate is the CI the PRs would have had, here and once for all: a fresh
 worktree, so a fresh build-native/ (no object of another tree's), make
 preflight on this Mac first (every check whose usual time is under a minute,
-on every core: a few minutes), then make check on this Mac, and the Linux
+on every core: a few minutes), then make check on this Mac (a failure
+there ends the gate: the Linux half is not started), and the Linux
 job's own commands (read from
 .github/workflows/check.yml: check-linux's make check with its CHECKS_SKIP,
 and the devices job's make check-device-compile) in ubuntu:24.04 set up by
@@ -90,8 +106,10 @@ its record): the base, each PR's head, the train's tree, each part's verdict
 and time. --merge with the same main and heads as a gate that passed merges
 without running it again, so the gate can run before a test card is built
 and the merge after the card is tested. --merge refuses if main moved
-since, or a PR's head did, and stops at the first PR whose merge does not
-land the tree the gate checked.
+since (unless main got only docs files, tools/docs-lane.txt: then the train
+takes them, their own checks run, and it lands with them), or a PR's head
+did, and stops at the first PR whose merge does not land the tree the gate
+checked.
 
 Small trains: --merge takes SMALL (4) PRs a train at most (--small N), the
 rest in trains of their own after it, one after the other. A failed gate
@@ -108,22 +126,42 @@ Nothing is pushed without --push or --merge, and main is never pushed to:
 --merge merges each PR on GitHub, and pushes only a merge of main into a
 PR's own branch. Merged with a merge commit (gh pr merge N --merge; not a
 squash or a rebase), each PR's commits are in main and GitHub marks each PR
-merged. Needs git 2.38 or later and gh, and Docker for the Linux half.
+merged. Needs git 2.40 or later and gh, and Docker for the Linux half.
 """
 import argparse
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
+import queue
 from pathlib import Path
 import re
+import secrets
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import docs_lane  # noqa: E402  (tools/docs_lane.py, beside this)
+
+# The docs lane's tools: make, a Node 22 or newer (the first of these that
+# is one), Chrome
+MAKE = ["make"]
+NPM = ["npm"]
+NODES = ["node", "/opt/homebrew/bin/node", "/usr/local/bin/node"]
+# Not for the docs lane's checks, which run the PR's own code (the Board's
+# tests, its scripts): GitHub's and SSH's credentials
+SECRETS = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "SSH_AUTH_SOCK")
+# A docs lane step's time limit: it runs under the merge lock, which every
+# train's merges wait for
+LANE_TIMEOUT = 30 * 60
+CHROMES = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "google-chrome", "chromium"]
 
 # The files a generator writes whole, by the generator: a conflict in one of
 # these is settled by running it over the merged sources. Not the files it
@@ -168,6 +206,9 @@ else:
 # Every check that failed a train, a line each (the flake register), and
 # how far back a second failure of the same check counts
 FAILURES = KEPT / "failures.tsv"
+# One merge to main at a time: a train's merges and a docs PR's (--docs)
+# take this lock, a file lock that dies with its process
+MERGE_LOCK = Path(os.environ["MERGE_LOCK_FILE"]) if os.environ.get("MERGE_LOCK_FILE") else KEPT.parent / "merge.lock"
 SEEN_DAYS = 14
 # The Docker half's own record of its checks' times (tools/check-run.py's
 # limits): a check in Ubuntu on this Mac's Docker takes longer than here
@@ -547,20 +588,49 @@ def seccomp_profile(tree, tmp):
     return path
 
 
-def linux_half(tree, tmp, log):
+class LinuxStop:
+    """Stops the Linux half from elsewhere: no job after the one running,
+    and that one's container killed"""
+
+    def __init__(self):
+        self.event = threading.Event()
+        self.name = None
+
+    def stop(self):
+        self.event.set()
+        # a container named a moment before Docker made it: once more after
+        for attempt in range(3):
+            if not self.name or subprocess.run(["docker", "kill", self.name], capture_output=True).returncode == 0:
+                return
+            time.sleep(2)
+
+
+def container_name(k, stop):
+    """Job k's container's name, for a LinuxStop to kill it: none when
+    nothing stops it (the halves one after the other), as before"""
+    if stop is None:
+        return None
+    return "zyperos-train-%d-%d-%s" % (os.getpid(), k, secrets.token_hex(3))
+
+
+def linux_half(tree, tmp, log, cpus=None, stop=None):
     """The Linux jobs' commands in Ubuntu 24.04, on a copy of the tree
     (Docker Desktop's mounts are no place to build: the tree goes in
     read-only as a tar and is a git repository of its own in there, for
-    the checks that ask git about it). Each command's (job, line, rc, s)."""
+    the checks that ask git about it). Each command's (job, line, rc, s).
+    cpus: Docker's share of the CPUs, and its CHECK_JOBS (the halves at
+    once); stop: a LinuxStop"""
     tag = ubuntu_image(tree)
     seccomp = seccomp_profile(tree, tmp)
     (tmp / "in").mkdir(exist_ok=True)
     tar = tmp / "in" / "train.tar"
     with open(tar, "wb") as f:
         subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=tree, stdout=f, check=True)
-    jobs = os.environ.get("CHECK_JOBS") or "4"
+    jobs = str(cpus) if cpus else os.environ.get("CHECK_JOBS") or "4"
     results = []
-    for job, line in ci_commands(tree):
+    for k, (job, line) in enumerate(ci_commands(tree)):
+        if stop and stop.event.is_set():
+            break
         script = ("set -e; mkdir -p /home/ci/work && cd /home/ci/work && tar -xf /in/train.tar && "
                   "git init -q && git add -A && git -c user.name=train -c user.email=train@localhost "
                   "commit -qm train && " + line)
@@ -575,12 +645,18 @@ def linux_half(tree, tmp, log):
         # The checks' time limits there from that half's own record, kept
         # here between trains (tools/check-run.py's CHECK_TIMES_FILE)
         LINUX_TIMES.mkdir(parents=True, exist_ok=True)
-        r = subprocess.run(["docker", "run", "--rm", "--init", "-u", "ci", "-e", "CHECK_JOBS=" + jobs,
+        name = container_name(k, stop)
+        if stop:
+            stop.name = name
+        r = subprocess.run(["docker", "run", "--rm", "--init"] + (["--name", name] if name else []) +
+                           (["--cpus=%s" % cpus] if cpus else []) + ["-u", "ci", "-e", "CHECK_JOBS=" + jobs,
                             "-e", "CHECK_TIMES_FILE=/times/check-times.tsv",
                             "--security-opt", "seccomp=%s" % seccomp,
                             "-v", "%s:/in:ro" % tar.parent, "-v", "%s:/times" % LINUX_TIMES,
                             tag, "bash", "-c", script],
                            stdout=log, stderr=subprocess.STDOUT)
+        if stop:
+            stop.name = None
         results.append((job, line, r.returncode, time.time() - t0))
     tar.unlink()
     return results
@@ -606,22 +682,47 @@ def gblink_core(tree, tmp):
     return ("Gambatte for check-gblink (tools/gblink-core.sh)", r.returncode == 0, time.time() - t0, log)
 
 
-def run_group(cmd, cwd, log):
+def stop_group(p):
+    """TERM to p's process group, KILL after 30 s"""
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+        p.wait(timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+# A step's exit status when it ran past its time limit (run_group's timeout)
+TIMED_OUT = 124
+
+
+def run_group(cmd, cwd, log, env=None, on_start=None, timeout=None):
     """cmd's exit status, its output in log, run in a process group of its
     own: a train stopped (TERM, ^C) stops it with TERM to the group, so
-    make check's runner stops every check it started (tools/check-run.py)"""
+    make check's runner stops every check it started (tools/check-run.py).
+    on_start(the process) once it runs (to stop it from elsewhere); past
+    timeout s, it is stopped and gives TIMED_OUT, the log saying so"""
     with open(log, "w") as f:
-        p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
+        p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, start_new_session=True, env=env)
+        if on_start:
+            on_start(p)
         try:
             # check-run's line for a heavy check waiting on a slot (with who
             # holds it) said here too, every SAY_EVERY s at most: in the log
             # alone, a wait is silence
-            seen, said = 0, 0.0
+            seen, said, began = 0, 0.0, time.time()
             while True:
                 try:
-                    return p.wait(timeout=5)
+                    return p.wait(timeout=5 if timeout is None else max(0.1, min(5, timeout - (time.time() - began))))
                 except subprocess.TimeoutExpired:
                     pass
+                if timeout is not None and time.time() - began >= timeout:
+                    stop_group(p)
+                    f.write("\n%s: past its time limit (%d s): stopped\n" % (cmd[0], timeout))
+                    f.flush()
+                    return TIMED_OUT
                 try:
                     with open(log, errors="replace") as r:
                         r.seek(seen)
@@ -634,14 +735,7 @@ def run_group(cmd, cwd, log):
                     print("merge train: " + waits[-1], flush=True)
                     said = time.time()
         except BaseException:
-            try:
-                os.killpg(p.pid, signal.SIGTERM)
-                p.wait(timeout=30)
-            except (OSError, subprocess.TimeoutExpired):
-                try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except OSError:
-                    pass
+            stop_group(p)
             raise
 
 
@@ -720,11 +814,105 @@ def skips(log):
     return [" ".join(l.split()[1:]) for l in tail(log, 400).splitlines() if l.startswith("skip ")]
 
 
-def gate(tree, tmp, name, docker):
-    """make check here, then the Linux half; each part's (what, ok, s,
-    log)"""
+def docker_running():
+    """Docker is here and answers"""
+    return bool(shutil.which("docker")) and subprocess.run(["docker", "info"], capture_output=True).returncode == 0
+
+
+def mac_jobs(jobs, cpus):
+    """make check's CHECK_JOBS beside a Linux half on cpus CPUs: CHECK_JOBS
+    (all the CPUs when unset) less those, 1 at least"""
+    return str(max(1, (int(jobs) if jobs else os.cpu_count() or 1) - cpus))
+
+
+def mac_half(tree, tmp, env=None, on_start=None, stopped=None):
+    """make check here: its part, in a list. stopped: set when the other
+    half stopped it"""
+    log = tmp / "make-check.log"
+    print("merge train: make check (CHECK_JOBS=%s), log %s" % (
+        (env or os.environ).get("CHECK_JOBS") or "all", log), flush=True)
+    t0 = time.time()
+    rc = run_group(["make", "check"], tree, log, env=env, on_start=on_start)
+    last = [l for l in tail(log, 400).splitlines() if " checks in " in l]
+    skipped = skips(log)
+    part = ("make check (macOS)" + (": " + last[-1] if last else "")
+            + ("; %d said they skipped: %s" % (len(skipped), "; ".join(skipped)) if skipped else ""),
+            rc == 0, time.time() - t0, log)
+    print("merge train: make check %s in %.0f s" % (
+        "cut short" if stopped is not None and stopped.is_set() and rc
+        else "passed" if rc == 0 else "FAILED", time.time() - t0), flush=True)
+    for l in skipped:
+        print("merge train:   skipped  %s" % l, flush=True)
+    return [part]
+
+
+def linux_parts(tree, tmp, cpus=None, stop=None):
+    """The Linux half: each job's part"""
     parts = []
+    log = tmp / "linux.log"
+    with open(log, "w") as f:
+        for job, line, rc, took in linux_half(tree, tmp, f, cpus, stop):
+            parts.append(("%s in Ubuntu 24.04: %s" % (job, line.split(" CHECKS_SKIP")[0]), rc == 0, took, log))
+            print("merge train: %s %s in %.0f s" % (job, "cut short" if stop and stop.event.is_set() and rc
+                                                   else "passed" if rc == 0 else "FAILED", took), flush=True)
+    return parts
+
+
+def both_halves(mac, linux, stop_mac, stop_linux):
+    """mac() and linux() at once, each in a thread of its own, each giving
+    its parts. When one fails while the other runs, the other is stopped
+    (stop_mac, stop_linux) and its parts are one, "cut short: <the one that
+    failed> failed". (mac's parts, linux's parts)"""
+    names = {"mac": "make check", "linux": "the Linux half"}
+    whats = {"mac": "make check (macOS)", "linux": "the Linux half in Ubuntu 24.04"}
+    out, done, began = {}, queue.Queue(), time.time()
+
+    def run(key, half):
+        try:
+            out[key] = half()
+        except Exception as e:  # a half that broke has failed, and says how
+            out[key] = [("%s: %s" % (whats[key], e), False, time.time() - began, None)]
+        done.put(key)
+
+    for key, half in (("mac", mac), ("linux", linux)):
+        threading.Thread(target=run, args=(key, half), daemon=True).start()
+    stops = {"mac": stop_mac, "linux": stop_linux}
+    cut = None
+    try:
+        finished = []
+        while len(finished) < 2:
+            try:
+                key = done.get(timeout=1)
+            except queue.Empty:
+                continue
+            finished.append(key)
+            if len(finished) == 1 and not all(ok for _, ok, _, _ in out[key]):
+                cut = "linux" if key == "mac" else "mac"
+                print("merge train: %s failed: stopping %s" % (names[key], names[cut]), flush=True)
+                stops[cut]()
+    except BaseException:
+        for stop in stops.values():
+            stop()
+        raise
+    # a half that was stopped is cut short, whatever its parts say: the
+    # Linux half stopped between two jobs has only passed ones, the rest not run
+    if cut:
+        other = "mac" if cut == "linux" else "linux"
+        took = max([s for _, _, s, _ in out[cut]] or [0.0])
+        logs = [log for _, _, _, log in out[cut] if log]
+        out[cut] = [("%s: cut short: %s failed" % (whats[cut], names[other]), False, took, logs[0] if logs else None)]
+    return out["mac"], out["linux"]
+
+
+def gate(tree, tmp, name, docker, together=False, stats=None):
+    """make check here, then the Linux half (together: both at once); each
+    part's (what, ok, s, log). stats, a dict: "together", the halves ran at
+    once; "wall", the gate's time once it had its slot"""
+    parts = []
+    stats = {} if stats is None else stats
+    stats["together"] = False
     slot = take_slot(name, "make check" + (", the Linux job and check-device-compile in Docker" if docker else ""))
+    began = time.time()
     try:
         parts.append(gblink_core(tree, tmp))
         # The preflight first: every quick check, on every core, in a few
@@ -747,35 +935,54 @@ def gate(tree, tmp, name, docker):
                                                                 ("%s.log" % check)), flush=True)
             print("merge train: the preflight failed: make check and the Linux half not run", flush=True)
             return parts
-        log = tmp / "make-check.log"
-        print("merge train: make check (CHECK_JOBS=%s), log %s" % (os.environ.get("CHECK_JOBS") or "all", log),
-              flush=True)
-        t0 = time.time()
-        rc = run_group(["make", "check"], tree, log)
-        last = [l for l in tail(log, 400).splitlines() if " checks in " in l]
-        skipped = skips(log)
-        parts.append(("make check (macOS)" + (": " + last[-1] if last else "")
-                      + ("; %d said they skipped: %s" % (len(skipped), "; ".join(skipped)) if skipped else ""),
-                      rc == 0, time.time() - t0, log))
-        print("merge train: make check %s in %.0f s" % ("passed" if rc == 0 else "FAILED",
-                                                       time.time() - t0), flush=True)
-        for l in skipped:
-            print("merge train:   skipped  %s" % l, flush=True)
+        if together and docker and docker_running():
+            # The halves at once: the Linux half on its share of the CPUs in a
+            # thread beside make check, which gets the rest; the first to fail
+            # stops the other
+            cpus = int(os.environ.get("TRAIN_LINUX_CPUS") or 6)
+            jobs = mac_jobs(os.environ.get("CHECK_JOBS"), cpus)
+            print("merge train: the halves at once: the Linux half on %d CPUs, make check with CHECK_JOBS=%s" % (
+                cpus, jobs), flush=True)
+            holder, stop, mac_stopped = {}, LinuxStop(), threading.Event()
+
+            def stop_mac():
+                mac_stopped.set()
+                p = holder.get("p")
+                if p:
+                    try:
+                        os.killpg(p.pid, signal.SIGTERM)
+                    except OSError:
+                        pass
+
+            mac, linux = both_halves(
+                lambda: mac_half(tree, tmp, dict(os.environ, CHECK_JOBS=jobs), lambda p: holder.update(p=p),
+                                 mac_stopped),
+                lambda: linux_parts(tree, tmp, cpus, stop), stop_mac, stop.stop)
+            stats["together"] = True
+            return parts + mac + linux
+        mac = mac_half(tree, tmp)
+        parts += mac
+        # A make check that failed has failed the train: the Linux half
+        # would only add half an hour to a verdict already given
+        if not mac[0][1] and docker:
+            parts.append(("the Linux half: not run, make check failed on the Mac", False, 0.0, None))
+            print("merge train: the Linux half not run: make check failed", flush=True)
+            return parts
         if docker:
-            if not shutil.which("docker") or subprocess.run(["docker", "info"], capture_output=True).returncode:
+            if not docker_running():
                 parts.append(("the Linux job in Docker: Docker is not running (--no-docker leaves it out)",
                               False, 0.0, None))
             else:
-                log = tmp / "linux.log"
-                with open(log, "w") as f:
-                    for job, line, rc, took in linux_half(tree, tmp, f):
-                        parts.append(("%s in Ubuntu 24.04: %s" % (job, line.split(" CHECKS_SKIP")[0]),
-                                      rc == 0, took, log))
-                        print("merge train: %s %s in %.0f s" % (job, "passed" if rc == 0 else "FAILED", took),
-                              flush=True)
+                parts += linux_parts(tree, tmp)
     finally:
+        stats["wall"] = time.time() - began
         give_slot(slot)
     return parts
+
+
+def kept_stats(before):
+    """A kept gate's way (halves at once) and wall time, from its record"""
+    return bool(before.get("halves_together", False)), before.get("wall")
 
 
 # ---- a failed train: which PR -----------------------------------------------------
@@ -891,13 +1098,16 @@ def passed_before(base, prs):
     return None
 
 
-def keep(base, prs, name, tree_sha, notes, parts, verdict, merged=()):
+def keep(base, prs, name, tree_sha, notes, parts, verdict, merged=(), together=False, wall=None):
     """The report (and, for a gate, its record: an integration alone never
-    stands for a gate)"""
+    stands for a gate). together: the halves ran at once; wall: the gate's
+    time from start to end (tools/train-times.py)"""
     KEPT.mkdir(parents=True, exist_ok=True)
     rec = {"base": base, "heads": {str(p["number"]): p["headRefOid"] for p in prs}, "name": name,
            "tree": tree_sha, "verdict": verdict, "when": time.strftime("%Y-%m-%d %H:%M"),
-           "parts": [{"what": w, "ok": ok, "s": round(s)} for w, ok, s, _ in parts]}
+           "parts": [{"what": w, "ok": ok, "s": round(s)} for w, ok, s, _ in parts], "halves_together": together}
+    if wall is not None:
+        rec["wall"] = round(wall)
     path = record_path(base, prs)
     if parts:
         path.with_suffix(".json").write_text(json.dumps(rec, indent=1))
@@ -907,6 +1117,10 @@ def keep(base, prs, name, tree_sha, notes, parts, verdict, merged=()):
     lines += notes
     lines.append("the train's tree %s" % tree_sha[:12])
     for w, ok, s, log in parts:
+        if ": cut short: " in w:
+            # stopped because the other half failed: not a failure of its own
+            lines.append("%s, after %.0f s%s" % (w, s, " (log %s)" % log if log else ""))
+            continue
         lines.append("%s: %s in %.0f s%s" % (w, "passed" if ok else "FAILED", s, "" if ok or not log else
                                              " (log %s)" % log))
     lines.append("verdict: %s" % verdict)
@@ -946,28 +1160,155 @@ def update_commit(main, head, target, branch, differ, cwd=ROOT):
                "them (%s)." % (branch, ", ".join(differ)), cwd=cwd).stdout.strip()
 
 
-def merge_on_github(prs, after, base_tree, repo):
+@contextlib.contextmanager
+def merge_lock(who):
+    """The merge lock, waited for (never refused), its holder written in it;
+    while it waits, who holds it said every SAY_EVERY s"""
+    MERGE_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    f = open(MERGE_LOCK, "a+")
+    try:
+        said = 0.0
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() - said >= SAY_EVERY:
+                    f.seek(0)
+                    print("merge train: waiting for the merge lock (held by %s)"
+                          % (f.read().strip() or "a run that says nothing"), flush=True)
+                    said = time.time()
+                time.sleep(min(POLL, 1.0))
+        f.seek(0)
+        f.truncate()
+        f.write("%s since %s\n" % (who, time.strftime("%Y-%m-%d %H:%M:%S")))
+        f.flush()
+        yield
+    finally:
+        try:
+            f.seek(0)
+            f.truncate()
+        except OSError:
+            pass
+        f.close()
+
+
+def gh_merge(n, head):
+    """gh pr merge N --merge, at that head only: (merged, what gh said). The
+    one place a PR is merged on GitHub"""
+    r = subprocess.run(["gh", "pr", "merge", str(n), "--merge", "--match-head-commit", head],
+                       cwd=ROOT, text=True, capture_output=True)
+    return r.returncode == 0, (r.stderr + r.stdout).strip()
+
+
+def with_main(train, main, base, root):
+    """The train's commit train with what main has beyond base (the gate's
+    base): (tree, files that conflict)"""
+    r = git("merge-tree", "--write-tree", "--name-only", "--no-messages", "--merge-base", base, train, main,
+            cwd=root, check=False)
+    lines = [l for l in r.stdout.splitlines() if l]
+    if r.returncode not in (0, 1) or not lines:
+        raise Stop("git merge-tree %s %s: %s" % (train[:12], main[:12], r.stderr.strip()))
+    return lines[0], lines[1:]
+
+
+def with_docs(prs, after, main, prev, root, n):
+    """Each of prs' trees with main's docs: the first one's train commit
+    merged with main from prev (the train's commit main was before it
+    moved), each next one's with the one before it, from the PR before it,
+    so what the train joined does not meet main's docs twice. PR number ->
+    tree; a conflict stops it (before #n), naming the PR and the files"""
+    out, theirs, since = {}, main, prev
+    for pr, train in zip(prs, after):
+        tree, conflicts = with_main(train, theirs, since, root)
+        if conflicts:
+            raise Stop("main (%s) is not the tree the gate checked before #%d: it moved, and its new docs "
+                       "conflict with #%d in %s; run again" % (main[:12], n, pr["number"], ", ".join(conflicts)))
+        out[pr["number"]] = tree
+        theirs = git("commit-tree", tree, "-p", theirs, "-p", train, "-m", "the train with main's docs",
+                     cwd=root).stdout.strip()
+        since = train
+    return out
+
+
+def docs_on_train(target, main, train, files, root, n):
+    """The docs lane's checks for files (main's new docs) on the tree target
+    (the train with them), in a scratch worktree: (ok, lines)"""
+    commit = git("commit-tree", target, "-p", main, "-p", train, "-m", "the train with main's docs",
+                 cwd=root).stdout.strip()
+    tmp = Path(tempfile.mkdtemp(prefix="zyperos-train-docs-"))
+    tree = tmp / "lane"
+    try:
+        git("worktree", "add", "-q", "--detach", str(tree), commit, cwd=root)
+        KEPT.mkdir(parents=True, exist_ok=True)
+        return lane_checks(tree, files, KEPT / ("train-docs-%d.log" % n))
+    finally:
+        git("worktree", "remove", "--force", str(tree), cwd=root, check=False)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def merge_on_github(prs, after, base_tree, repo, base=None):
+    """_merge_on_github under the merge lock"""
+    with merge_lock("the train of #%s" % ", #".join(str(pr["number"]) for pr in prs)):
+        return _merge_on_github(prs, after, base_tree, repo, base)
+
+
+def _merge_on_github(prs, after, base_tree, repo, base=None):
     """Each PR merged on GitHub in order, each landing its train tree on
     main. A PR whose own merge would land another tree (its lists needed
     joining, or the generated files writing again) gets a merge of main into
     its branch first whose tree is the train's, pushed to the branch. Lines
     for the report."""
+    root = ROOT
     said = []
     want = base_tree
+    # main got docs (a --docs merge) while the gate ran: each PR still to
+    # merge has its tree worked out with them (PR number -> tree)
+    planned = {}
+    # the commit main's tree was the train's at, before the PR now merging
+    prev = base
     for pr, train in zip(prs, after):
         n = pr["number"]
         now = gh_json("pr", "view", str(n), "--json", "state,headRefOid,headRefName,headRepository")
         if now["state"] != "OPEN" or now["headRefOid"] != pr["headRefOid"]:
             raise Stop("#%d is %s at %s, not open at the head the gate took (%s): run again" % (
                 n, now["state"].lower(), now["headRefOid"][:12], pr["headRefOid"][:12]))
-        git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
-        main = git("rev-parse", "origin/main").stdout.strip()
-        if git("rev-parse", "origin/main^{tree}").stdout.strip() != want:
-            raise Stop("main (%s) is not the tree the gate checked before #%d: it moved; run again" % (main[:12], n))
-        target = git("rev-parse", train + "^{tree}").stdout.strip()
+        git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main", cwd=root)
+        main = git("rev-parse", "origin/main", cwd=root).stdout.strip()
+        main_tree = git("rev-parse", "origin/main^{tree}", cwd=root).stdout.strip()
+        if main_tree != want:
+            # main got something while the gate ran: docs alone (a --docs
+            # merge) the train takes; anything else, the gate did not check
+            moved = [f for f in git("diff", "--name-only", "--no-renames", want, main_tree,
+                                    cwd=root).stdout.splitlines() if f]
+            lst = root / "tools" / "docs-lane.txt"
+            if base is None or not moved or not lst.is_file() or \
+                    any(not docs_lane.is_docs(f, lst) for f in moved):
+                raise Stop("main (%s) is not the tree the gate checked before #%d: it moved; run again" % (
+                    main[:12], n))
+            print("merge train: main got docs while the gate ran (%s): the train takes them" % ", ".join(moved),
+                  flush=True)
+            # every PR still to merge, worked out before this one merges: a
+            # conflict stops the train with nothing more merged, and the
+            # docs' checks run on the tree main will end at
+            i = [p["number"] for p in prs].index(n)
+            planned = with_docs(prs[i:], after[i:], main, prev, root, n)
+            last = prs[-1]["number"]
+            ok, lines = docs_on_train(planned[last], main, after[-1], moved, root, n)
+            for line in lines:
+                print("merge train: " + line, flush=True)
+            if not ok:
+                raise Stop("main got docs while the gate ran (%s), and their checks FAILED on the train: "
+                           "not merging #%d" % (", ".join(moved), n))
+            git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main", cwd=root)
+            if git("rev-parse", "origin/main", cwd=root).stdout.strip() != main:
+                raise Stop("main moved again while its docs' checks ran, before #%d: run again" % n)
+            said.append("main got docs while the gate ran (%s); their checks passed on the tree main ends at (%s)"
+                        % (", ".join(moved), "; ".join(lines)))
+        target = planned.get(n) or git("rev-parse", train + "^{tree}", cwd=root).stdout.strip()
         head = pr["headRefOid"]
         try:
-            differ = plan_update(main, head, target)
+            differ = plan_update(main, head, target, cwd=root)
         except Stop as e:
             raise Stop("#%d %s: not merging it" % (n, e))
         if differ is not None:
@@ -975,39 +1316,211 @@ def merge_on_github(prs, after, base_tree, repo):
                     pr.get("headRepositoryOwner", {}).get("login") != repo.split("/")[0]:
                 raise Stop("#%d needs main merged into its branch (%s), which is in another repository: "
                            "merge it by hand" % (n, ", ".join(differ)))
-            head = update_commit(main, head, target, pr["headRefName"], differ)
+            head = update_commit(main, head, target, pr["headRefName"], differ, cwd=root)
             git("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
-                "push", "-q", "origin", "%s:refs/heads/%s" % (head, pr["headRefName"]))
+                "push", "-q", "origin", "%s:refs/heads/%s" % (head, pr["headRefName"]), cwd=root)
             print("merge train: #%d: main merged into %s (%s), pushed at %s" % (
                 n, pr["headRefName"], ", ".join(differ), head[:12]), flush=True)
             said.append("#%d: main merged into its branch first (%s), at %s" % (n, ", ".join(differ), head[:12]))
         for attempt in range(10):
-            r = subprocess.run(["gh", "pr", "merge", str(n), "--merge", "--match-head-commit", head],
-                               cwd=ROOT, text=True, capture_output=True)
-            if r.returncode == 0:
+            merged, said_now = gh_merge(n, head)
+            if merged:
                 break
             # GitHub takes a pushed head, and works out its mergeability, a
             # moment after the push: until then a merge at that head is refused
-            said_now = (r.stderr + r.stdout).lower()
-            if differ is None and "not mergeable" not in said_now and "head branch was modified" not in said_now:
-                raise Stop("gh pr merge %d: %s" % (n, r.stderr.strip()))
+            if differ is None and "not mergeable" not in said_now.lower() and \
+                    "head branch was modified" not in said_now.lower():
+                raise Stop("gh pr merge %d: %s" % (n, said_now))
             time.sleep(6)
         else:
-            raise Stop("gh pr merge %d: %s" % (n, r.stderr.strip()))
+            raise Stop("gh pr merge %d: %s" % (n, said_now))
         for attempt in range(20):
-            git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
-            if git("rev-parse", "origin/main").stdout.strip() != main:
+            git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main", cwd=root)
+            if git("rev-parse", "origin/main", cwd=root).stdout.strip() != main:
                 break
             time.sleep(3)
-        got = git("rev-parse", "origin/main^{tree}").stdout.strip()
+        got = git("rev-parse", "origin/main^{tree}", cwd=root).stdout.strip()
         if got != target:
             raise Stop("#%d merged, but main's tree (%s) is not the train's (%s): look before merging more"
                        % (n, got[:12], target[:12]))
         print("merge train: #%d merged on GitHub; main %s, the tree the gate checked" % (
-            n, git("rev-parse", "origin/main").stdout.strip()[:12]), flush=True)
+            n, git("rev-parse", "origin/main", cwd=root).stdout.strip()[:12]), flush=True)
         said.append("#%d merged on GitHub (main's tree the train's)" % n)
         want = target
+        prev = train
     return said
+
+
+# ---- the docs lane ---------------------------------------------------------------
+
+def node22():
+    """The first of NODES that is Node 22 or newer, or None"""
+    for n in NODES:
+        p = shutil.which(n)
+        if not p:
+            continue
+        r = subprocess.run([p, "-p", "process.versions.node.split('.')[0]"], text=True, capture_output=True)
+        if r.returncode == 0 and r.stdout.strip().isdigit() and int(r.stdout.strip()) >= 22:
+            return p
+    return None
+
+
+def chrome():
+    """The first of CHROMES there is, or None"""
+    for c in CHROMES:
+        p = shutil.which(c)
+        if p:
+            return p
+    return None
+
+
+def lane_checks(tree, files, log):
+    """The checks the docs lane's list (this checkout's) names for files, run in tree: make
+    with its rows' checks (portal's packages installed first for the
+    Board's), node --check and py_compile on the changed files of each
+    kind. A check whose tool is missing stops it first, saying how to get
+    the tool. (ok, lines for the report)"""
+    # the list of the checkout the train runs from, as docs_merge's refusal
+    # reads it: the scratch tree's main may have none, or another
+    checks = docs_lane.checks_for(files, ROOT / "tools" / "docs-lane.txt")
+    env = {k: v for k, v in os.environ.items() if k not in SECRETS}
+    node = None
+    for c in checks:
+        if c in ("check-board", "node-check"):
+            node = node or node22()
+            if not node:
+                raise Stop("%s needs Node 22 or newer: brew install node, or put one first on PATH" % c)
+        if c == "check-site-devices" and not chrome():
+            raise Stop("check-site-devices needs Chrome: install Google Chrome")
+    if node:
+        env["PATH"] = os.path.dirname(node) + os.pathsep + env.get("PATH", "")
+    if not checks:
+        return True, ["no check reads these files"]
+    ok, lines = True, []
+
+    def step(what, cmd, cwd, out):
+        t0 = time.time()
+        rc = run_group(cmd, cwd, out, env=env, timeout=LANE_TIMEOUT)
+        text = Path(out).read_text(errors="replace")
+        # the Board's check skips (and passes) without Node 22 or its packages
+        good = rc == 0 and "check-board: skipped" not in text
+        said = "passed" if good else "FAILED%s, see %s" % (
+            ", past its time limit (%d s)" % LANE_TIMEOUT if rc == TIMED_OUT else "", out)
+        lines.append("%s: %s (%.0f s)" % (what, said, time.time() - t0))
+        return good
+
+    if "check-board" in checks:
+        # the packages' own install scripts are not run: the lock pins them,
+        # and a PR could change both
+        ok = step("npm ci in web/portal/", [*NPM, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], tree / "web/portal",
+                  Path(str(log) + ".npm"))
+    targets = [c for c in checks if c not in docs_lane.PSEUDO]
+    if ok and targets:
+        ok = step("make " + " ".join(targets), [*MAKE, *targets], tree, log)
+    py = [f for f in files if f.endswith(".py") and (tree / f).is_file()]
+    if ok and "py-compile" in checks and py:
+        ok = step("py_compile on %d files" % len(py), [sys.executable, "-m", "py_compile", *py], tree,
+                  Path(str(log) + ".py"))
+    js = [f for f in files if f.endswith((".js", ".mjs", ".cjs")) and (tree / f).is_file()]
+    for f in js if ok and "node-check" in checks else []:
+        ok = step("node --check " + f, [node, "--check", f], tree, Path(str(log) + ".js"))
+        if not ok:
+            break
+    return ok, lines
+
+
+def docs_merge(n, dry_run):
+    """PR n, of docs files alone, merged now: refused, every file named,
+    when one is not docs; else, under the merge lock, its head merged onto
+    main in a scratch worktree, lane_checks there, and main fetched again:
+    moved, all of it again (three times at most); not, the PR merged on
+    GitHub at that head (not with dry_run)"""
+    root = ROOT
+    lst = root / "tools" / "docs-lane.txt"
+    pr = gh_json("pr", "view", str(n), "--json", "number,title,state,isDraft,baseRefName,headRefName,headRefOid")
+    if pr["state"] != "OPEN":
+        raise Stop("#%d is %s" % (n, pr["state"].lower()))
+    if pr["baseRefName"] != "main":
+        raise Stop("#%d is for %s, not main" % (n, pr["baseRefName"]))
+    if pr["isDraft"] and not dry_run:
+        raise Stop("#%d is a draft: mark it ready first" % n)
+    ref = "refs/docs/%d" % n
+    fetch = ("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main", "+refs/pull/%d/head:%s" % (n, ref))
+    tmp = Path(tempfile.mkdtemp(prefix="zyperos-docs-"))
+    tree = tmp / "lane"
+    try:
+        git(*fetch, cwd=root)
+        head = git("rev-parse", ref, cwd=root).stdout.strip()
+        if head != pr["headRefOid"]:
+            raise Stop("#%d moved while it was fetched; run again" % n)
+        # a rename lists both its paths: a file moved out of src/ into docs/
+        # takes a file away from the firmware
+        files = [f for f in git("diff", "--name-only", "--no-renames", "origin/main..." + head,
+                                cwd=root).stdout.splitlines() if f]
+        if not files:
+            raise Stop("#%d changes nothing against main" % n)
+        firm = [f for f in files if not docs_lane.is_docs(f, lst)]
+        if firm:
+            raise Stop("#%d is not docs alone: %s (tools/docs-lane.txt); it goes on a train" % (n, ", ".join(firm)))
+        KEPT.mkdir(parents=True, exist_ok=True)
+        log = KEPT / ("docs-%d.log" % n)
+        with contextlib.nullcontext() if dry_run else merge_lock("a docs merge of #%d" % n):
+            for attempt in range(3):
+                if attempt:
+                    # main only: the PR's head stays the one fetched, checked and
+                    # merged (gh pr merge --match-head-commit takes that one too)
+                    git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main", cwd=root)
+                main = git("rev-parse", "origin/main", cwd=root).stdout.strip()
+                git("worktree", "add", "-q", "--detach", str(tree), main, cwd=root)
+                r = git("merge", "-q", "--no-ff", "--no-edit", head, cwd=tree, check=False)
+                if r.returncode:
+                    raise Stop("#%d does not merge onto main (%s) cleanly: %s" % (n, main[:12], r.stdout + r.stderr))
+                want = git("rev-parse", "HEAD^{tree}", cwd=tree).stdout.strip()
+                print("merge train: #%d (docs) on main %s: %s" % (n, main[:12], ", ".join(files)), flush=True)
+                ok, lines = lane_checks(tree, files, log)
+                for line in lines:
+                    print("merge train: #%d: %s" % (n, line), flush=True)
+                if not ok:
+                    raise Stop("#%d: the docs lane's checks FAILED; not merged" % n)
+                git("worktree", "remove", "--force", str(tree), cwd=root)
+                git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main", cwd=root)
+                if git("rev-parse", "origin/main", cwd=root).stdout.strip() == main:
+                    break
+                print("merge train: #%d: main moved during the checks; again on the new main" % n, flush=True)
+            else:
+                raise Stop("#%d: main kept moving (three runs of the checks); run again" % n)
+            if dry_run:
+                print("merge train: #%d: the checks passed; not merged (--dry-run)" % n, flush=True)
+                return
+            now = gh_json("pr", "view", str(n), "--json", "number,title,state,isDraft,baseRefName,"
+                          "headRefName,headRefOid")
+            if now["state"] != "OPEN" or now["headRefOid"] != head:
+                raise Stop("#%d is %s at %s, not open at the head checked (%s): run again" % (
+                    n, now["state"].lower(), now["headRefOid"][:12], head[:12]))
+            for attempt in range(10):
+                merged, said = gh_merge(n, head)
+                if merged:
+                    break
+                if "not mergeable" not in said.lower():
+                    raise Stop("gh pr merge %d: %s" % (n, said))
+                time.sleep(6)
+            else:
+                raise Stop("gh pr merge %d: %s" % (n, said))
+            for attempt in range(20):
+                git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main", cwd=root)
+                if git("rev-parse", "origin/main", cwd=root).stdout.strip() != main:
+                    break
+                time.sleep(3)
+            got = git("rev-parse", "origin/main^{tree}", cwd=root).stdout.strip()
+            if got != want:
+                raise Stop("#%d merged, but main's tree (%s) is not the one the checks passed (%s): look at main"
+                           % (n, got[:12], want[:12]))
+            print("merge train: #%d merged on GitHub (docs lane); main %s, the tree the checks passed" % (
+                n, git("rev-parse", "origin/main", cwd=root).stdout.strip()[:12]), flush=True)
+    finally:
+        git("worktree", "remove", "--force", str(tree), cwd=root, check=False)
+        git("update-ref", "-d", ref, cwd=root, check=False)
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # ---- the train ------------------------------------------------------------------
@@ -1030,8 +1543,13 @@ def main():
                       help="the merges alone, the worktree kept and its path printed (a test card's tree)")
     mode.add_argument("--merge", action="store_true", help="after the gate, merge each PR on GitHub")
     mode.add_argument("--push", action="store_true", help="after the gate, push the train and open its pull request")
+    mode.add_argument("--docs", action="store_true",
+                      help="one PR of docs files alone (tools/docs-lane.txt): its checks, then merged, at any time")
+    ap.add_argument("--dry-run", action="store_true", help="with --docs, the checks and no merge")
     ap.add_argument("--no-check", action="store_true", help="no gate")
     ap.add_argument("--no-docker", action="store_true", help="the gate without its Linux half")
+    ap.add_argument("--halves-together", action="store_true",
+                    help="the Linux half beside make check, on TRAIN_LINUX_CPUS (6) of the CPUs, not after it")
     ap.add_argument("--recheck", action="store_true", help="the gate even if these heads passed it on this main")
     ap.add_argument("--keep", action="store_true", help="keep the worktree")
     ap.add_argument("--name", help="the branch (train-<numbers>)")
@@ -1043,6 +1561,10 @@ def main():
     ap.add_argument("--slot-wait", type=float, default=15.0, metavar="MIN",
                     help="stop after MIN minutes waiting for a check slot (15)")
     args = ap.parse_args()
+    if args.dry_run and not args.docs:
+        ap.error("--dry-run is for --docs")
+    if args.docs and len(args.prs) != 1:
+        ap.error("--docs takes one pull request")
     SLOT_WAIT = args.slot_wait * 60
     asked_keep = args.keep
     if args.integrate_only:
@@ -1055,6 +1577,7 @@ def main():
     # turn after (train_of_the_rest), so one PR's failure costs the PRs of
     # its own train, and they are found by the bisect in minutes
     OPTS[:] = (["--merge"] if args.merge else []) + (["--no-docker"] if args.no_docker else []) + \
+        (["--halves-together"] if args.halves_together else []) + \
         (["--no-bisect"] if args.no_bisect else []) + ["--small", str(args.small), "--slot-wait",
                                                        "%g" % args.slot_wait, "--base", args.base]
     later = []
@@ -1069,6 +1592,17 @@ def main():
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGHUP, stop)
+
+    if args.docs:
+        try:
+            docs_merge(args.prs[0], args.dry_run)
+            return 0
+        except Stop as e:
+            print("merge train: %s" % e, file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            print("merge train: stopped", file=sys.stderr)
+            return 130
 
     prs, tmp, tree, name, pushed, done, again = [], None, None, None, False, False, []
     try:
@@ -1107,7 +1641,7 @@ def main():
         print("merge train: %d PRs merged in %.0f s; %s at %s" % (len(prs), time.time() - t0, name, head[:12]),
               flush=True)
 
-        parts, verdict = [], "not checked (--no-check)"
+        parts, verdict, together, wall = [], "not checked (--no-check)", False, None
         if not args.no_check:
             before = None if args.recheck else passed_before(base, prs)
             if before and before.get("tree") == tree_sha:
@@ -1115,12 +1649,15 @@ def main():
                       "(--recheck runs it)" % before["when"], flush=True)
                 parts = [(p["what"] + " (kept from %s)" % before["when"], p["ok"], p["s"], None)
                          for p in before["parts"]]
+                together, wall = kept_stats(before)
                 verdict = "pass"
             else:
-                parts = gate(tree, tmp, name, not args.no_docker)
+                stats = {}
+                parts = gate(tree, tmp, name, not args.no_docker, args.halves_together, stats)
+                together, wall = stats["together"], stats.get("wall")
                 verdict = "pass" if all(ok for _, ok, _, _ in parts) else "FAIL"
         seen = register(name, parts) if verdict == "FAIL" else []
-        report = keep(base, prs, name, tree_sha, notes + seen, parts, verdict)
+        report = keep(base, prs, name, tree_sha, notes + seen, parts, verdict, together=together, wall=wall)
         if verdict == "FAIL":
             args.keep = True
             for w, ok, _, log in parts:
@@ -1136,7 +1673,7 @@ def main():
                 said, bad = culprits(base, prs, name, tmp, parts)
                 for line in said:
                     print("merge train:   " + line, flush=True)
-                keep(base, prs, name, tree_sha, notes + seen + said, parts, verdict)
+                keep(base, prs, name, tree_sha, notes + seen + said, parts, verdict, together=together, wall=wall)
                 rest = [p["number"] for p in prs if p["number"] not in bad]
                 if args.merge and bad and rest:
                     print("merge train: left out %s; a train of the rest: %s" % (
@@ -1148,8 +1685,9 @@ def main():
             print("merge train: the gate passed: " + "; ".join("%s %.0f s" % (w, s) for w, _, s, _ in parts))
 
         if args.merge:
-            merged = merge_on_github(prs, after, git("rev-parse", base + "^{tree}").stdout.strip(), repo)
-            report = keep(base, prs, name, tree_sha, notes, parts, verdict, merged)
+            merged = merge_on_github(prs, after, git("rev-parse", base + "^{tree}").stdout.strip(), repo, base)
+            report = keep(base, prs, name, tree_sha, notes, parts, verdict, merged, together=together,
+                          wall=wall)
             print("merge train: all %d merged; report %s" % (len(prs), report))
         elif args.push:
             git("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",

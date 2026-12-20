@@ -34,12 +34,48 @@ GitHub, no network):
   main with each PR alone (a stand-in for the check here: a word in a file);
   the PR whose tree fails it named and left out; one main fails too, or one
   no PR fails alone, leaves out nothing
+- fail fast: a make check that failed on the Mac ends the gate there, the
+  Linux half not started and said not run
+- the merge lock: a second merger waits while the first holds it, saying
+  who holds it, and goes on once it is let go; a run that dies holding it
+  frees it at once
+- --docs: a PR that changes a file that is not docs (or renames one into
+  docs) is refused, the file named, nothing run and nothing merged; a docs
+  PR runs exactly its rows' checks and is merged once; main moving during
+  the checks runs them again on the new main; --dry-run merges nothing; a
+  check whose tool is missing (check-board with no Node 22) stops it,
+  saying what it needs; the checks come from the train's own list, not the
+  scratch tree's (main may not have it, or have another); the PR's head is
+  pinned: one pushed during the checks is not what the next run merges;
+  npm ci runs with --ignore-scripts, and no check sees GH_TOKEN,
+  GITHUB_TOKEN, GH_ENTERPRISE_TOKEN or SSH_AUTH_SOCK
+- a train that main moved under while its gate ran: by docs alone, it
+  lands, main ending with the PR and the docs, the docs' checks run once;
+  by a firmware file, it stops (it moved; run again); by docs that
+  conflict with the train, it stops naming the file
+- the halves at once (--halves-together): make check failing first stops
+  the Linux half, whose part says "cut short: make check failed"; the
+  Linux half failing first kills make check's process group, its part
+  "cut short: the Linux half failed"; both passing take about the longer
+  half, not the sum; make check gets CHECK_JOBS less the Linux half's CPUs
+  (1 at least); tools/train-times.py gives each group's median wall time
+  over its last passing trains, old records counted by their parts' sum
+- after the review: a train main moved under by docs runs the docs'
+  checks on the tree main ends at, and finds a conflict of any of its PRs
+  with them before the first PR merges; rows the train joined do not
+  conflict with main's docs; a lane step that runs too long fails and
+  frees the lock; a record says the halves ran at once only when they
+  did, and its wall time leaves out the wait for a slot; a half that was
+  stopped is said cut short, never FAILED; containers are named only
+  when the halves run at once, never twice the same
 
 make check-mergetrain.
 """
 import importlib.util
+import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -264,6 +300,572 @@ def slot_wait(tmp):
     mt.SLOTS = old[0]
 
 
+def fail_fast(tmp):
+    import contextlib
+    import io
+    import types
+    calls = []
+    saved = {k: getattr(mt, k) for k in ('take_slot', 'give_slot', 'gblink_core', 'run_group', 'linux_half',
+                                         'shutil', 'subprocess')}
+
+    def run_group(cmd, cwd, log, **kw):
+        Path(log).write_text('')
+        return 0 if 'preflight' in cmd else 1
+
+    def linux_half(tree, tmp, log):
+        calls.append('linux')
+        yield from ()
+    mt.take_slot, mt.give_slot = (lambda name, what: None), (lambda slot: None)
+    mt.gblink_core = lambda tree, tmp: ('Gambatte for check-gblink', True, 0.0, None)
+    mt.run_group, mt.linux_half = run_group, linux_half
+    mt.shutil = types.SimpleNamespace(which=lambda name: '/usr/local/bin/docker')
+    mt.subprocess = types.SimpleNamespace(run=lambda *a, **k: types.SimpleNamespace(returncode=0))
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            parts = mt.gate(tmp, tmp, 'train-x', True)
+    finally:
+        for k, v in saved.items():
+            setattr(mt, k, v)
+    check(calls == [], f'fail fast: the Linux half not run after make check failed ({calls})')
+    check(parts[-1][0].startswith('the Linux half: not run') and parts[-1][1] is False,
+          f'fail fast: the report says the Linux half was not run ({parts[-1][0]!r})')
+
+
+def merge_lock(tmp):
+    import contextlib
+    import io
+    import time
+    old = mt.MERGE_LOCK, mt.SAY_EVERY, mt.POLL
+    mt.MERGE_LOCK, mt.SAY_EVERY, mt.POLL = tmp / 'merge.lock', 0.1, 0.05
+    hold = ('import fcntl, sys, time\n'
+            'f = open(sys.argv[1], "a+")\n'
+            'fcntl.flock(f, fcntl.LOCK_EX)\n'
+            'f.seek(0); f.truncate(); f.write("the train of #7 since now\\n"); f.flush()\n'
+            'sys.stdout.write("held\\n"); sys.stdout.flush()\n'
+            'time.sleep(float(sys.argv[2]))\n')
+    try:
+        child = subprocess.Popen([sys.executable, '-c', hold, str(mt.MERGE_LOCK), '1.0'], stdout=subprocess.PIPE, text=True)
+        child.stdout.readline()
+        out = io.StringIO()
+        t0 = time.time()
+        with contextlib.redirect_stdout(out):
+            with mt.merge_lock('a docs merge of #9'):
+                took = time.time() - t0
+                held = mt.MERGE_LOCK.read_text()
+        child.wait()
+        check(took >= 0.5, f'the merge lock: the second merger waited for the first ({took:.2f} s)')
+        check('the train of #7' in out.getvalue(), 'the merge lock: who holds it said while it waits')
+        check(held.startswith('a docs merge of #9'), f'the merge lock: its holder written in it ({held!r})')
+        child = subprocess.Popen([sys.executable, '-c', hold.replace('time.sleep(float(sys.argv[2]))', 'import os; os._exit(0)'),
+                                  str(mt.MERGE_LOCK), '0'], stdout=subprocess.PIPE, text=True)
+        child.stdout.readline()
+        child.wait()
+        t0 = time.time()
+        with contextlib.redirect_stdout(io.StringIO()):
+            with mt.merge_lock('after a crash'):
+                took = time.time() - t0
+        check(took < 1.0, f'the merge lock: a run that died holding it freed it at once ({took:.2f} s)')
+    finally:
+        mt.MERGE_LOCK, mt.SAY_EVERY, mt.POLL = old
+
+
+DOCS_LIST = ('README.md\tcheck-bgm-tracks\n'
+             'web/site/**\tcheck-blog\n'
+             'web/portal/**\tcheck-board node-check\n'
+             'docs/**\t-\n')
+SECRETS = ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'SSH_AUTH_SOCK')
+STUB_MAKE = """import os, subprocess, sys
+here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(here, 'made'), 'a') as f:
+    f.write(' '.join(sys.argv[1:]) + '\\n')
+if any(k in os.environ for k in %r):
+    open(os.path.join(here, 'leaked'), 'a').write('make\\n')
+r = subprocess.run(['git', 'rev-parse', 'HEAD^2'], capture_output=True, text=True)
+if r.returncode == 0:
+    open(os.path.join(here, 'checked-heads'), 'a').write(r.stdout)
+r = subprocess.run(['git', 'rev-parse', 'HEAD^{tree}'], capture_output=True, text=True)
+if r.returncode == 0:
+    open(os.path.join(here, 'made-trees'), 'a').write(r.stdout)
+if os.path.exists(os.path.join(here, 'hang')):
+    import time
+    time.sleep(30)
+pr = os.path.join(here, 'move-pr')
+if os.path.exists(pr):
+    other, n = open(pr).read().split()
+    os.remove(pr)
+    for args in (['fetch', '-q', 'origin', '+refs/pull/%%s/head:refs/prmove' %% n], ['checkout', '-q', '--detach', 'refs/prmove'],
+                 ['commit', '-q', '--allow-empty', '-m', 'pushed during the checks'],
+                 ['push', '-q', 'origin', 'HEAD:refs/pull/%%s/head' %% n], ['checkout', '-q', 'main']):
+        subprocess.run(['git', '-C', other] + args, check=True)
+move = os.path.join(here, 'move-main')
+if os.path.exists(move):
+    other = open(move).read().strip()
+    os.remove(move)
+    for args in (['commit', '-q', '--allow-empty', '-m', 'moved'], ['push', '-q', 'origin', 'HEAD:main']):
+        subprocess.run(['git', '-C', other] + args, check=True)
+""" % (SECRETS,)
+STUB_NPM = """#!/bin/sh
+here=$(dirname "$0")
+echo "$*" >> "$here/npm-args"
+env | grep -E '^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|SSH_AUTH_SOCK)=' > /dev/null && echo npm >> "$here/leaked"
+exit 0
+"""
+STUB_NODE = """#!/bin/sh
+echo 22
+"""
+
+
+def docs_world(tmp, extra=None):
+    """An origin, the clone the train runs from and another clone, PRs as
+    refs/pull/N/head, a stub make that writes the targets it is given"""
+    origin, root, other, bin_ = tmp / 'origin.git', tmp / 'root', tmp / 'other', tmp / 'bin'
+    bin_.mkdir()
+    (bin_ / 'make.py').write_text(STUB_MAKE)
+    for name, text in (('npm', STUB_NPM), ('node', STUB_NODE)):
+        (bin_ / name).write_text(text)
+        (bin_ / name).chmod(0o755)
+    sh(tmp, 'git', 'init', '-q', '--bare', '-b', 'main', str(origin))
+    sh(tmp, 'git', 'clone', '-q', str(origin), str(root))
+    for d in (root,):
+        sh(d, 'git', 'config', 'user.name', 'train')
+        sh(d, 'git', 'config', 'user.email', 'train@localhost')
+    files = {'README.md': 'ZyperOS\n', 'src/a.c': 'int a = 1;\n', 'web/site/index.html': '<p>site</p>\n',
+             'web/portal/x.js': 'export const x = 1;\n', 'docs/guide.md': 'The guide.\n',
+             'tools/docs-lane.txt': DOCS_LIST}
+    files.update(extra or {})
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+    sh(root, 'git', 'add', '-A')
+    sh(root, 'git', 'commit', '-qm', 'base')
+    sh(root, 'git', 'push', '-q', 'origin', 'main')
+    sh(tmp, 'git', 'clone', '-q', str(origin), str(other))
+    sh(other, 'git', 'config', 'user.name', 'other')
+    sh(other, 'git', 'config', 'user.email', 'other@localhost')
+    return origin, root, other, bin_
+
+
+def docs_pr(root, n, edits, moves=()):
+    """PR n: edits (path -> text) and moves (old, new) on main, pushed as
+    refs/pull/n/head; its head"""
+    sh(root, 'git', 'checkout', '-q', '-b', 'pr%d' % n, 'origin/main')
+    for old, new in moves:
+        (root / new).parent.mkdir(parents=True, exist_ok=True)
+        sh(root, 'git', 'mv', old, new)
+    if isinstance(edits, dict):
+        for name, text in edits.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
+    else:
+        for name, (old, new) in edits:
+            text = (root / name).read_text()
+            assert old in text, (name, old)
+            (root / name).write_text(text.replace(old, new, 1))
+    sh(root, 'git', 'add', '-A')
+    sh(root, 'git', 'commit', '-qm', 'pr %d' % n)
+    sh(root, 'git', 'push', '-q', 'origin', 'HEAD:refs/pull/%d/head' % n)
+    head = sh(root, 'git', 'rev-parse', 'HEAD')
+    sh(root, 'git', 'checkout', '-q', '--detach', 'origin/main')
+    return head
+
+
+def docs_lane(tmp):
+    import contextlib
+    import io
+    origin, root, other, bin_ = docs_world(tmp)
+    heads, merged = {}, []
+
+    def gh_json(*args):
+        if args[:2] == ('pr', 'view'):
+            n = int(args[2])
+            return {'number': n, 'title': 'pr %d' % n, 'state': 'OPEN', 'isDraft': False, 'baseRefName': 'main',
+                    'headRefName': 'pr%d' % n, 'headRefOid': heads[n]}
+        raise AssertionError(args)
+
+    def gh_merge(n, head):
+        # as GitHub does: main gets the PR's head merged in
+        merged.append((n, head))
+        sh(other, 'git', 'fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main',
+           '+refs/pull/%d/head:refs/pr' % n)
+        sh(other, 'git', 'checkout', '-q', '-B', 'main', 'origin/main')
+        sh(other, 'git', 'merge', '-q', '--no-ff', '--no-edit', 'refs/pr')
+        sh(other, 'git', 'push', '-q', 'origin', 'main')
+        return True, ''
+
+    def made():
+        f = bin_ / 'made'
+        out = f.read_text().splitlines() if f.exists() else []
+        f.unlink(missing_ok=True)
+        return out
+
+    def run(n, dry_run=False):
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                mt.docs_merge(n, dry_run)
+            return None, out.getvalue()
+        except mt.Stop as e:
+            return str(e), out.getvalue()
+
+    old = mt.ROOT, mt.gh_json, mt.gh_merge, mt.MAKE, mt.NODES, mt.NPM
+    mt.ROOT, mt.gh_json, mt.gh_merge, mt.MAKE = root, gh_json, gh_merge, [sys.executable, str(bin_ / 'make.py')]
+    try:
+        heads[8] = docs_pr(root, 8, {'README.md': 'ZyperOS!\n', 'src/a.c': 'int a = 2;\n'})
+        err, _ = run(8)
+        check(err is not None and 'src/a.c' in err and 'README.md' not in err,
+              f'--docs: a PR with a file that is not docs is refused, the file named ({err})')
+        check(made() == [] and merged == [], '--docs: and nothing run, nothing merged')
+        heads[9] = docs_pr(root, 9, {}, moves=[('src/a.c', 'web/site/a.c')])
+        err, _ = run(9)
+        check(err is not None and 'src/a.c' in err, f'--docs: a file renamed out of src/ into web/site/ is refused ({err})')
+        heads[7] = docs_pr(root, 7, {'README.md': 'ZyperOS, the README\n'})
+        err, said = run(7)
+        check(err is None, f'--docs: a README PR goes through ({err})')
+        check(made() == ['check-bgm-tracks'], '--docs: make ran exactly its row\'s check')
+        check(merged == [(7, heads[7])], f'--docs: and the PR merged once, at its head ({merged})')
+        check('check-bgm-tracks' in said, '--docs: it says which checks ran')
+        merged.clear()
+        heads[11] = docs_pr(root, 11, {'web/site/index.html': '<p>the site</p>\n'})
+        (bin_ / 'move-main').write_text(str(other))
+        err, said = run(11)
+        check(err is None and made() == ['check-blog', 'check-blog'],
+              f'--docs: main moved during the checks: they ran again on the new main ({err})')
+        check(merged == [(11, heads[11])], f'--docs: and the PR merged once ({merged})')
+        merged.clear()
+        heads[12] = docs_pr(root, 12, {'web/site/about.html': '<p>about</p>\n'})
+        err, said = run(12, dry_run=True)
+        check(err is None and made() == ['check-blog'] and merged == [],
+              f'--docs --dry-run: the checks ran, nothing merged ({err}, {merged})')
+        import time
+        t0 = time.time()
+        rc = mt.run_group(['sleep', '30'], tmp, tmp / 'to.log', timeout=1)
+        check(rc != 0 and time.time() - t0 < 10, f'a step past its time limit is stopped and fails ({rc})')
+        tlim = tmp / 'time-limit'
+        tlim.mkdir()
+        (bin_ / 'hang').write_text('')
+        old_limit = mt.LANE_TIMEOUT
+        mt.LANE_TIMEOUT = 1
+        t0 = time.time()
+        try:
+            ok, lines = mt.lane_checks(tlim, ['README.md'], tmp / 'hang.log')
+        finally:
+            mt.LANE_TIMEOUT = old_limit
+            (bin_ / 'hang').unlink()
+        check(not ok and 'time limit' in ' '.join(lines) and time.time() - t0 < 15,
+              f'a lane check past its time limit fails, saying so ({lines})')
+        made()
+        bare = tmp / 'bare-tree'
+        bare.mkdir()
+        try:
+            ok, lines = mt.lane_checks(bare, ['README.md'], tmp / 'bare.log')
+            check(ok and made() == ['check-bgm-tracks'],
+                  f"--docs: the checks come from the train's list, the tree having none ({lines})")
+        except (OSError, mt.Stop) as e:
+            check(False, f"--docs: the checks come from the train's list, the tree having none ({e!r})")
+        heads[14] = docs_pr(root, 14, {'web/site/pinned.html': '<p>pinned</p>\n'})
+        (bin_ / 'checked-heads').unlink(missing_ok=True)
+        (bin_ / 'move-pr').write_text('%s 14' % other)
+        (bin_ / 'move-main').write_text(str(other))
+        err, said = run(14)
+        checked = (bin_ / 'checked-heads').read_text().split()
+        check(err is None and checked == [heads[14], heads[14]],
+              f"--docs: a head pushed during the checks is not merged; the next run checks the pinned head ({err}, {checked})")
+        check(merged == [(14, heads[14])], f'--docs: and the PR merged at the pinned head ({merged})')
+        made()
+        merged.clear()
+        for k in SECRETS:
+            os.environ[k] = 'secret'
+        mt.NPM, mt.NODES = [str(bin_ / 'npm')], [str(bin_ / 'node')]
+        heads[13] = docs_pr(root, 13, {'web/portal/y.js': 'export const y = 1;\n'})
+        err, said = run(13, dry_run=True)
+        npm = (bin_ / 'npm-args').read_text() if (bin_ / 'npm-args').exists() else ''
+        check(err is None and 'ci' in npm.split() and '--ignore-scripts' in npm.split(),
+              f'--docs: npm ci runs with --ignore-scripts ({err}, {npm!r})')
+        check(made() == ['check-board'], '--docs: and make runs the Board\'s check')
+        check(not (bin_ / 'leaked').exists(),
+              'no check sees GH_TOKEN, GITHUB_TOKEN, GH_ENTERPRISE_TOKEN or SSH_AUTH_SOCK')
+        for k in SECRETS:
+            os.environ.pop(k, None)
+        heads[10] = docs_pr(root, 10, {'web/portal/x.js': 'export const x = 2;\n'})
+        mt.NODES = [str(tmp / 'no-node-here')]
+        err, _ = run(10)
+        check(err is not None and 'needs Node' in err and made() == [] and merged == [],
+              f'--docs: check-board with no Node 22 stops it, saying what it needs ({err})')
+    finally:
+        mt.ROOT, mt.gh_json, mt.gh_merge, mt.MAKE, mt.NODES, mt.NPM = old
+        for k in SECRETS:
+            os.environ.pop(k, None)
+
+
+def train_moved(tmp):
+    import contextlib
+    import io
+    origin, root, other, bin_ = docs_world(tmp, {'Makefile': MAKEFILE, 'docs/building.md': DOC,
+                                                 'tools/building-doc.py': BUILDING_DOC})
+    # the table as its generator writes it, so a train writes it again only
+    # when its PRs change it
+    sh(root, 'git', 'checkout', '-q', '--detach', 'origin/main')
+    subprocess.run([sys.executable, 'tools/building-doc.py', '--write'], cwd=root, check=True,
+                   capture_output=True)
+    if sh(root, 'git', 'status', '--porcelain'):
+        sh(root, 'git', 'commit', '-qam', 'the table as written')
+        sh(root, 'git', 'push', '-q', 'origin', 'HEAD:main')
+    heads, merged = {}, []
+
+    def gh_json(*args):
+        if args[:2] == ('pr', 'view'):
+            n = int(args[2])
+            return {'number': n, 'title': 'pr %d' % n, 'state': 'OPEN', 'headRefName': 'pr%d' % n,
+                    'headRefOid': heads[n], 'headRepository': {'name': 'repo'}}
+        raise AssertionError(args)
+
+    def gh_merge(n, head):
+        # as GitHub does: the head asked for (a branch updated with main's
+        # merge included) merged into main
+        merged.append((n, head))
+        sh(other, 'git', 'fetch', '-q', 'origin', '+refs/heads/*:refs/remotes/origin/*',
+           '+refs/pull/%d/head:refs/pr' % n)
+        sh(other, 'git', 'checkout', '-q', '-B', 'main', 'origin/main')
+        sh(other, 'git', 'merge', '-q', '--no-ff', '--no-edit', head)
+        sh(other, 'git', 'push', '-q', 'origin', 'main')
+        return True, ''
+
+    def main_gets(edits):
+        sh(other, 'git', 'fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main')
+        sh(other, 'git', 'checkout', '-q', '-B', 'main', 'origin/main')
+        for name, text in edits.items():
+            (other / name).parent.mkdir(parents=True, exist_ok=True)
+            (other / name).write_text(text)
+        sh(other, 'git', 'add', '-A')
+        sh(other, 'git', 'commit', '-qm', 'main moves')
+        sh(other, 'git', 'push', '-q', 'origin', 'main')
+
+    def ride(n, edits, moves, more=None):
+        """PR n's train (and more's: {n: edits}) gated on main, main moved by
+        moves meanwhile, then merged"""
+        sh(root, 'git', 'fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main')
+        prs = []
+        for k, e in [(n, edits)] + sorted((more or {}).items()):
+            heads[k] = docs_pr(root, k, e)
+            prs.append({'number': k, 'title': 'pr %d' % k, 'headRefName': 'pr%d' % k, 'headRefOid': heads[k],
+                        'headRepositoryOwner': {'login': 'me'}})
+        base = sh(root, 'git', 'rev-parse', 'origin/main')
+        tree = tmp / ('train-%d' % n)
+        sh(root, 'git', 'worktree', 'add', '-q', '--detach', str(tree), base)
+        with contextlib.redirect_stdout(io.StringIO()):
+            after, _ = mt.integrate(tree, prs, [p['headRefOid'] for p in prs])
+        main_gets(moves)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                mt.merge_on_github(prs, after, sh(root, 'git', 'rev-parse', base + '^{tree}'), 'me/repo', base)
+            return None
+        except mt.Stop as e:
+            return str(e)
+
+    def made():
+        f = bin_ / 'made'
+        out = f.read_text().splitlines() if f.exists() else []
+        f.unlink(missing_ok=True)
+        return out
+
+    def on_main(path):
+        sh(other, 'git', 'fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main')
+        return sh(other, 'git', 'show', 'origin/main:' + path)
+
+    old = mt.ROOT, mt.gh_json, mt.gh_merge, mt.MAKE
+    mt.ROOT, mt.gh_json, mt.gh_merge, mt.MAKE = root, gh_json, gh_merge, [sys.executable, str(bin_ / 'make.py')]
+    try:
+        err = ride(21, {'src/a.c': 'int a = 21;\n'}, {'README.md': 'ZyperOS, moved\n'})
+        check(err is None and merged == [(21, heads[21])],
+              f'a train main moved under by docs alone lands ({err}, {merged})')
+        check(on_main('src/a.c') == 'int a = 21;' and on_main('README.md') == 'ZyperOS, moved',
+              'and main ends with the PR and the docs')
+        check(made() == ['check-bgm-tracks'], "and the docs' checks ran once")
+        merged.clear()
+        err = ride(22, {'web/site/index.html': '<p>22</p>\n'}, {'src/a.c': 'int a = 0;\n'})
+        check(err is not None and 'it moved; run again' in err and merged == [],
+              f'a train main moved under by a firmware file stops ({err})')
+        merged.clear()
+        err = ride(24, {'src/a.c': 'int a = 24;\n'}, {'docs/guide.md': 'The guide, moved.\n'},
+                   more={25: {'src/b.c': 'int b = 25;\n'}})
+        check(err is None and merged == [(24, heads[24]), (25, heads[25])],
+              f'a two-PR train main moved under by docs alone lands both ({err}, {merged})')
+        check(on_main('src/a.c') == 'int a = 24;' and on_main('src/b.c') == 'int b = 25;' and
+              on_main('docs/guide.md') == 'The guide, moved.', 'and main ends with both PRs and the docs')
+        merged.clear()
+        (bin_ / 'made-trees').unlink(missing_ok=True)
+        err = ride(41, {'src/a.c': 'int a = 41;\n'}, {'README.md': 'ZyperOS, 41\n'}, more={42: {'src/b.c': 'int b = 42;\n'}})
+        trees = (bin_ / 'made-trees').read_text().split() if (bin_ / 'made-trees').exists() else []
+        final = sh(other, 'git', 'rev-parse', 'origin/main^{tree}') if err is None else None
+        check(err is None and final in trees,
+              f"a two-PR train main moved under by docs: the docs' checks ran on the tree main ends at ({err}, {trees}, {final})")
+        made()
+        merged.clear()
+        err = ride(43, {'src/a.c': 'int a = 43;\n'}, {'README.md': 'ZyperOS, the docs 43\n'},
+                   more={44: {'README.md': 'ZyperOS, the train 44\n'}})
+        check(err is not None and 'README.md' in err and merged == [],
+              f"a conflict of the train's second PR with main's docs stops it before any PR merges ({err}, {merged})")
+        made()
+        merged.clear()
+        err = ride(45, adds('check-alpha', "alpha's row", 'check-one:\n\t@true\n'), {'README.md': 'ZyperOS, 45\n'},
+                   more={46: adds('check-beta', "beta's row", 'check-two:\n\t@echo two\n')})
+        check(err is None and [n for n, _ in merged] == [45, 46],
+              f'two PRs whose rows the train joined land over main\'s docs ({err}, {merged})')
+        check('check-alpha:' in on_main('Makefile') and 'check-beta:' in on_main('Makefile') and
+              on_main('README.md') == 'ZyperOS, 45', 'and main has both rules and the docs')
+        made()
+        merged.clear()
+        err = ride(23, {'README.md': 'ZyperOS, the train\n'}, {'README.md': 'ZyperOS, the docs\n'})
+        check(err is not None and 'README.md' in err and merged == [],
+              f'a train whose docs conflict with main\'s new docs stops, naming the file ({err})')
+        made()
+    finally:
+        mt.ROOT, mt.gh_json, mt.gh_merge, mt.MAKE = old
+
+
+def halves(tmp):
+    import contextlib
+    import io
+    import threading
+    import time
+    ev = threading.Event()
+
+    def mac_fails():
+        time.sleep(0.1)
+        return [('make check (macOS)', False, 0.1, None)]
+
+    def linux_waits():
+        t0 = time.time()
+        ev.wait(3)
+        return [('linux-build in Ubuntu 24.04', False, time.time() - t0, None)]
+
+    t0 = time.time()
+    with contextlib.redirect_stdout(io.StringIO()):
+        mac, linux = mt.both_halves(mac_fails, linux_waits, lambda: None, ev.set)
+    took = time.time() - t0
+    check(not mac[0][1] and len(linux) == 1 and not linux[0][1] and 'cut short: make check failed' in linux[0][0]
+          and took < 1.5, f'halves: make check failing first stops the Linux half, "cut short" ({linux}, {took:.2f} s)')
+    holder = {}
+
+    def mac_runs():
+        rc = mt.run_group(['sleep', '30'], tmp, tmp / 'mac.log', on_start=lambda p: holder.update(p=p))
+        return [('make check (macOS)', rc == 0, 0.0, None)]
+
+    def linux_fails():
+        time.sleep(0.2)
+        return [('linux-build in Ubuntu 24.04', False, 0.2, None)]
+
+    def stop_mac():
+        os.killpg(holder['p'].pid, signal.SIGTERM)
+
+    t0 = time.time()
+    with contextlib.redirect_stdout(io.StringIO()):
+        mac, linux = mt.both_halves(mac_runs, linux_fails, stop_mac, lambda: None)
+    took = time.time() - t0
+    check(len(mac) == 1 and not mac[0][1] and 'cut short: the Linux half failed' in mac[0][0] and took < 8,
+          f"halves: the Linux half failing first kills make check's group, \"cut short\" ({mac}, {took:.2f} s)")
+
+    def ok_after(what, s):
+        def run():
+            time.sleep(s)
+            return [(what, True, s, None)]
+        return run
+
+    t0 = time.time()
+    with contextlib.redirect_stdout(io.StringIO()):
+        mac, linux = mt.both_halves(ok_after('make check (macOS)', 0.4), ok_after('linux-build', 0.5),
+                                    lambda: None, lambda: None)
+    took = time.time() - t0
+    check(mac[0][1] and linux[0][1] and took < 0.8,
+          f'halves: both passing take about the longer half, not the sum ({took:.2f} s)')
+    check(mt.mac_jobs('16', 6) == '10' and mt.mac_jobs('4', 6) == '1' and
+          mt.mac_jobs(None, 6) == str(max(1, (os.cpu_count() or 1) - 6)),
+          'halves: make check gets CHECK_JOBS less the Linux half\'s CPUs, 1 at least')
+    spec = importlib.util.spec_from_file_location('train_times', ROOT / 'tools' / 'train-times.py')
+    tt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tt)
+    kept = tmp / 'train-times'
+    kept.mkdir()
+    import json
+    recs = [('a', 'pass', None, [100, 200], None), ('b', 'pass', None, [100, 300], None),
+            ('c', 'FAIL', None, [50], None), ('d', 'pass', True, [400, 300], 450),
+            ('e', 'pass', True, [400, 300], 350)]
+    for k, (name, verdict, together, ss, wall) in enumerate(recs):
+        rec = {'name': name, 'verdict': verdict, 'when': '2026-12-%02d 10:00' % (k + 1),
+               'parts': [{'what': 'x', 'ok': True, 's': x} for x in ss]}
+        if together is not None:
+            rec['halves_together'] = together
+        if wall is not None:
+            rec['wall'] = wall
+        (kept / ('%s.json' % name)).write_text(json.dumps(rec))
+    got = tt.medians(kept, 10)
+    check(got == {False: (350.0, 2), True: (400.0, 2)},
+          f'train-times: the median wall per group, passing trains only, old ones by their sum ({got})')
+
+
+def honest_records(tmp):
+    import contextlib
+    import io
+    import threading
+    import time
+    import types
+    saved = {k: getattr(mt, k) for k in ('take_slot', 'give_slot', 'gblink_core', 'run_group', 'linux_half',
+                                         'shutil', 'subprocess', 'KEPT')}
+
+    def run_group(cmd, cwd, log, **kw):
+        Path(log).write_text('')
+        return 0
+
+    def take_slot(name, what):
+        time.sleep(0.5)
+
+    mt.take_slot, mt.give_slot = take_slot, (lambda slot: None)
+    mt.gblink_core = lambda tree, tmp: ('Gambatte for check-gblink', True, 0.0, None)
+    mt.run_group, mt.linux_half = run_group, (lambda *a, **k: iter(()))
+    mt.shutil = types.SimpleNamespace(which=lambda name: '/usr/local/bin/docker')
+    mt.subprocess = types.SimpleNamespace(run=lambda *a, **k: types.SimpleNamespace(returncode=0))
+    try:
+        stats = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            mt.gate(tmp, tmp, 'train-y', False, True, stats=stats)
+        check(stats.get('together') is False, f'a record says the halves ran at once only if they did: no Docker ({stats})')
+        check(stats.get('wall') is not None and stats['wall'] < 0.5, f"a gate's wall time leaves out the slot's wait ({stats})")
+        stats = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            mt.gate(tmp, tmp, 'train-y', True, True, stats=stats)
+        check(stats.get('together') is True, f'and says so when they did ({stats})')
+        check(mt.kept_stats({'halves_together': True, 'wall': 300}) == (True, 300) and
+              mt.kept_stats({}) == (False, None), "a gate's kept record keeps its own way and wall time")
+        mt.KEPT = tmp / 'kept-honest'
+        report = mt.keep('b' * 40, [{'number': 1, 'headRefOid': 'c' * 40}], 'train-z', 'd' * 40, [],
+                         [('make check (macOS): cut short: the Linux half failed', False, 12.0, None)], 'FAIL')
+        line = [l for l in Path(report).read_text().splitlines() if 'cut short' in l]
+        check(line and 'FAILED' not in line[0], f"a stopped half's report line says cut short, not FAILED ({line})")
+        mt.run_group = lambda cmd, cwd, log, **kw: (Path(log).write_text(''), 1)[1]
+        ev = threading.Event()
+        ev.set()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            mt.mac_half(tmp, tmp, None, None, stopped=ev)
+        check('cut short' in out.getvalue() and 'FAILED' not in out.getvalue(),
+              f'a stopped make check says cut short, not FAILED ({out.getvalue()!r})')
+        mt.linux_half = lambda *a, **k: iter([('linux-build', 'make x', 137, 5.0)])
+        st = mt.LinuxStop()
+        st.event.set()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            mt.linux_parts(tmp, tmp, None, st)
+        check('cut short' in out.getvalue() and 'FAILED' not in out.getvalue(),
+              f'a stopped Linux half says cut short, not FAILED ({out.getvalue()!r})')
+    finally:
+        for k, v in saved.items():
+            setattr(mt, k, v)
+    st = mt.LinuxStop()
+    a, b = mt.container_name(0, st), mt.container_name(0, st)
+    check(mt.container_name(0, None) is None and a != b and a.startswith('zyperos-train-'),
+          f'containers are named only when the halves run at once, never twice the same ({a}, {b})')
+
+
 def bisect(tmp):
     d = tmp / 'bisect'
     d.mkdir()
@@ -305,10 +907,19 @@ def bisect(tmp):
 
 def main():
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-mergetrain-'))
+    # never the real merge lock: a train that holds it would hold these up
+    mt.MERGE_LOCK = tmp / 'merge.lock'
     try:
         flakes(tmp)
         slot_wait(tmp)
         bisect(tmp)
+        fail_fast(tmp)
+        merge_lock(tmp)
+        docs_lane(tmp)
+        (tmp / 'moved').mkdir()
+        train_moved(tmp / 'moved')
+        halves(tmp)
+        honest_records(tmp)
         d = repo(tmp)
         a = branch(d, 'alpha', adds('check-alpha', 'alpha\'s row', 'check-one:\n\t@true\n'))
         b = branch(d, 'beta', adds('check-beta', 'beta\'s row', 'check-two:\n\t@echo two\n'))
