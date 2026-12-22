@@ -9,6 +9,7 @@
  * usb.log (the USB port's last plugs, src/usblog.h), wifi.log and
  * wifi.log.1 (the Wi-Fi supplicant's joins and drops, on the Pixel 2),
  * syncthing.log (Sync's engine's own, src/syncd.c, its end),
+ * board-tests.log (Board Tests' results, src/boardtest.h, its end),
  * card-check.txt (what the card check after a dirty power-off found, from
  * plastron's datapart), second-card-check.txt (the same for the second
  * card, from plastron's cardslot), crash-*.txt (a panic's or a reset's report, from
@@ -67,7 +68,8 @@ void logpack_mask_syncthing(char *line, size_t cap);
 int logpack_syslog(const char *raw, char *out, size_t cap,
                    const char *const *secrets, int n);
 
-/* The most of each wifi.log a pack takes: its last 256 KB, from a whole line */
+/* The most of each wifi.log a pack takes: its last 256 KB, from a whole line.
+ * The same of syncthing.log and board-tests.log */
 #define LOGPACK_WIFI_TAIL (256L * 1024)
 
 /* The system's own logs outside the logs folder, each packed under its own

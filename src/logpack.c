@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See logpack.h. */
 #include "logpack.h"
+#include "boardtest.h"   /* BT_LOG_NAME */
 #include "pminstall.h"   /* PM_FOLDER, PM_LOG */
 
 #include <ctype.h>
@@ -564,10 +565,18 @@ static bool run(char *const argv[])
 	return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
+/* Those of them that grow, so their ends only: wifi.log, Sync's engine's own
+ * and Board Tests' results */
+static bool grows(const char *name)
+{
+	return !strncmp(name, "wifi.log", 8) || !strcmp(name, "syncthing.log") || !strcmp(name, BT_LOG_NAME);
+}
+
 /* Which files of the logs folder go in: every boot's zyperos.log, the USB
  * port's plugs (usblog.h), the Wi-Fi supplicant's joins and drops (wifi.log
  * and wifi.log.1, /etc/init.d/wpa_supplicant on the Pixel 2), Sync's engine's
- * own (syncthing.log, src/syncd.c: why it stopped is only there), and the card
+ * own (syncthing.log, src/syncd.c: why it stopped is only there), Board Tests'
+ * results (board-tests.log, src/boardtest.h), and the card
  * checks after a power-off that left the card dirty (card-check.txt,
  * plastron's /etc/init.d/datapart: what fsck.exfat found and did), and the
  * second card's (second-card-check.txt, plastron's cardslot: its check at
@@ -580,6 +589,8 @@ static bool packed(const char *name)
 	       !strcmp(name, "kernel.log") ||
 	       !strcmp(name, "wifi.log") || !strcmp(name, "wifi.log.1") ||
 	       !strcmp(name, "syncthing.log") ||
+	       /* Board Tests' results (src/boardtest.h) */
+	       !strcmp(name, BT_LOG_NAME) ||
 	       !strcmp(name, "card-check.txt") || !strcmp(name, "second-card-check.txt") ||
 	       /* and the reports of a panic or a reset before a start
 	        * (crash-*.txt, plastron's /usr/sbin/crashlog) */
@@ -610,11 +621,7 @@ static bool pack_build(const char *logs_dir, const char *update_dir, const char 
 			if (!packed(e->d_name)) continue;
 			snprintf(from, sizeof from, "%s/%s", logs_dir, e->d_name);
 			snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
-			/* wifi.log and Syncthing's own grow for as long as they
-			 * run: their ends */
-			if (copy_masked(from, path, secrets, n,
-			                strncmp(e->d_name, "wifi.log", 8) && strcmp(e->d_name, "syncthing.log")
-			                ? 0 : LOGPACK_WIFI_TAIL,
+			if (copy_masked(from, path, secrets, n, grows(e->d_name) ? LOGPACK_WIFI_TAIL : 0,
 			                strcmp(e->d_name, "syncthing.log") ? NULL : logpack_mask_syncthing)) logs++;
 		}
 		closedir(d);

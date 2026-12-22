@@ -1,0 +1,43 @@
+# Board Tests (src/boardtest.h): signed tests from the card's Tests folder.
+# The player's word for one is "test".
+
+# ---- why a test cannot start now: each one short sentence --------------------
+
+[boardtest.battery]
+note = Why a test cannot start: the battery is under 20% and no charger is on. A sentence.
+en = Plug in a charger to start a test.
+zh-Hans = 请连接充电器后再开始测试。
+es = Conecta un cargador para iniciar una prueba.
+pt-BR = Conecte um carregador para iniciar um teste.
+fr = Branchez un chargeur pour lancer un test.
+de = Schließe ein Ladegerät an, um einen Test zu starten.
+ja = テストを始めるには充電器を接続してください。
+it = Collega un caricabatterie per avviare un test.
+vi = Hãy cắm sạc để bắt đầu bài thử.
+ko = 테스트를 시작하려면 충전기를 연결하세요.
+
+[boardtest.game]
+note = Why a test cannot start: a game is open (left with MENU, still running behind the menu). A sentence.
+en = Quit the game to start a test.
+zh-Hans = 请退出游戏后再开始测试。
+es = Sal del juego para iniciar una prueba.
+pt-BR = Saia do jogo para iniciar um teste.
+fr = Quittez le jeu pour lancer un test.
+de = Beende das Spiel, um einen Test zu starten.
+ja = テストを始めるにはゲームを終了してください。
+it = Esci dal gioco per avviare un test.
+vi = Hãy thoát trò chơi để bắt đầu bài thử.
+ko = 테스트를 시작하려면 게임을 종료하세요.
+
+[boardtest.update]
+note = Why a test cannot start: a ZyperOS update is downloading. A sentence.
+en = Start the test after the update downloads.
+zh-Hans = 请在更新下载完成后开始测试。
+es = Inicia la prueba cuando termine de descargarse la actualización.
+pt-BR = Inicie o teste depois que a atualização for baixada.
+fr = Lancez le test une fois la mise à jour téléchargée.
+de = Starte den Test, sobald das Update heruntergeladen ist.
+ja = アップデートのダウンロード完了後にテストを始めてください。
+it = Avvia il test quando l'aggiornamento è scaricato.
+vi = Hãy bắt đầu bài thử sau khi tải xong bản cập nhật.
+ko = 업데이트를 다 받은 뒤에 테스트를 시작하세요.

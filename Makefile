@@ -991,12 +991,19 @@ CHECK_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address
 # The signed test file (boardtest/): its script runs as root, so the check
 # reads cut and changed files under the sanitizers, where the compiler has
 # them, signs some (tools/board-test.sh) and runs some, playing the launcher
-# (tools/board-test-run-check.py). Skips without OpenSSL 3.
+# (tools/board-test-run-check.py). Skips without OpenSSL 3, all but the
+# launcher's side of it (tools/boardtest-model-check.c), which needs none.
 ZYTEST_SRC = tools/zytest-check.c boardtest/zytest.c update/manifest.c update/sign.c
-check-board-test: build-native/zytest-check build-native/zyperos-tests build-native/zyperos-tests-undo1
+check-board-test: build-native/boardtest-model-check build-native/zytest-check build-native/zyperos-tests build-native/zyperos-tests-undo1
+	@./build-native/boardtest-model-check
 	@./build-native/zytest-check
 	@sh tools/board-test-check.sh
 	@python3 tools/board-test-run-check.py
+
+BT_MODEL_SRC = tools/boardtest-model-check.c src/boardtest.c src/atomic.c
+build-native/boardtest-model-check: $(BT_MODEL_SRC) src/boardtest.h src/atomic.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -D_GNU_SOURCE $(CHECK_SAN) -o $@ $(BT_MODEL_SRC)
 
 build-native/zytest-check: $(ZYTEST_SRC) boardtest/zytest.h update/update.h FORCE
 	@mkdir -p build-native

@@ -91,7 +91,7 @@ static void pack(void)
 	char err[128];
 	FILE *f;
 	bool found_net = false, found_mac = false, found_about = false, found_sys = false, found_card2 = false, found_upd = false,
-	     found_upd1 = false;
+	     found_upd1 = false, found_test = false;
 	int files = 0;
 
 	printf("a whole pack, unpacked again\n");
@@ -114,6 +114,9 @@ static void pack(void)
 	 * errors is what a damaged second card is found by */
 	snprintf(p, sizeof p, "%s/logs/second-card-check.txt", dir);
 	if ((f = fopen(p, "w"))) { fputs("--- /dev/mmcblk1p1 (TF2) was not unmounted cleanly; fsck.exfat -p: status 4\n", f); fclose(f); }
+	/* Board Tests' results (src/boardtest.h), with what a script printed */
+	snprintf(p, sizeof p, "%s/logs/board-tests.log", dir);
+	if ((f = fopen(p, "w"))) { fputs("=== Test 220: Which Light ===\nlog:\nwifi ReinFi\n", f); fclose(f); }
 	snprintf(p, sizeof p, "%s/logs/crash-20261115-093000.txt", dir);
 	if ((f = fopen(p, "w"))) { fputs("Kernel panic - not syncing: softlockup: hung tasks\n", f); fclose(f); }
 	/* The kernel's log, written just before the pack (src/xfer_screen.c),
@@ -172,11 +175,13 @@ static void pack(void)
 			if (strstr(line, "(TF2) was not unmounted cleanly")) found_card2 = true;
 			if (strstr(line, "no-rollback: ZyperOS 0.2.0 needs system 0.2.0")) found_upd = true;
 			if (strstr(line, "apply: went back from 0.2.0 to 0.1.0")) found_upd1 = true;
+			if (strstr(line, "Test 220: Which Light")) found_test = true;
 		}
 		pclose(f);
 	}
-	CHECK(files == 12, "three logs (wifi.log among them), the kernel's log, the system log, both cards' checks, a crash report, sppad.log, "
-	      "System Update's two logs and about.txt, not the other files: %d", files);
+	CHECK(files == 13, "three logs (wifi.log among them), the kernel's log, the system log, both cards' checks, a crash report, sppad.log, "
+	      "System Update's two logs, the tests' results and about.txt, not the other files: %d", files);
+	CHECK(found_test, "the tests' results went in");
 	CHECK(found_sys, "the system's log from outside the folder went in");
 	CHECK(found_card2, "the second card's checks went in");
 	CHECK(found_upd && found_upd1, "System Update's log and the one before it went in: %d %d", found_upd, found_upd1);
@@ -261,9 +266,34 @@ static void tail(void)
 		fclose(f);
 	}
 	logpack_system_logs[0] = NULL;
+	/* Board Tests' results are cut the same way */
+	snprintf(p, sizeof p, "%s/logs/board-tests.log", dir);
+	if ((f = fopen(p, "w"))) {
+		fputs("FIRSTTEST\n", f);
+		for (i = 0; i < 20000; i++) fprintf(f, "answer %d: Red on ReinFi\n", i);
+		fputs("LASTTEST\n", f);
+		fclose(f);
+	}
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
 	CHECK(logpack_build(p, NULL, NULL, "", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err), "built: %s", err);
+	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && wc -c < t/board-tests.log && cat t/board-tests.log", dir);
+	{
+		bool old = false, end = false, name = false;
+		long len = 0;
+
+		if ((f = popen(cmd, "r"))) {
+			if (fgets(line, sizeof line, f)) len = atol(line);
+			while (fgets(line, sizeof line, f)) {
+				if (strstr(line, "FIRSTTEST")) old = true;
+				if (strstr(line, "LASTTEST")) end = true;
+				if (strstr(line, "ReinFi")) name = true;
+			}
+			pclose(f);
+		}
+		CHECK(len > 0 && len <= LOGPACK_WIFI_TAIL && !old && end && !name,
+		      "board-tests.log: its end, masked: %ld bytes, old %d end %d name %d", len, old, end, name);
+	}
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && wc -c < t/wifi.log && cat t/wifi.log", dir);
 	if ((f = popen(cmd, "r"))) {
 		if (fgets(line, sizeof line, f)) size = atol(line);

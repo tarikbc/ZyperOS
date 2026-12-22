@@ -110,6 +110,10 @@ typedef enum {
 	S_BATTSAVE_BODY,
 	/* res/strings/bgm.txt */
 	S_BGM_NOW_PLAYING,
+	/* res/strings/boardtest.txt */
+	S_BOARDTEST_BATTERY,
+	S_BOARDTEST_GAME,
+	S_BOARDTEST_UPDATE,
 	/* res/strings/books.txt */
 	S_BOOKS_FINISHED,
 	/* res/strings/bt.txt */
