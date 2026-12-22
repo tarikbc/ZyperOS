@@ -201,6 +201,10 @@ class Run:
     def light(self, name='red:status'):
         return (self.sys / 'class' / 'leds' / name / 'brightness').read_text().strip()
 
+    def restart(self):
+        """Whether the run's folder says that only a restart puts all back"""
+        return (self.dir / 'restart').exists()
+
     @property
     def scratch(self):
         return self.out.read_text() if self.out.exists() else ''
@@ -867,6 +871,7 @@ def led_trigger_fails():
         yield from expect(f'a trigger that {what}: refused, nothing written', (r.scratch, r.writes(), r.light()),
                           ('on 4\nundo\n', [], '3'))
         yield from expect(f'a trigger that {what}: the log says it', f'{LED}: {words}' in r.read('log'), True)
+        yield from expect(f'a trigger that {what}: nothing was changed, no restart', r.restart(), False)
     # The LED is let go first, the line after it
     r = Run(f'''test) line_on GPIO:2:1; line_on {LED}; f="$top/sys/{TRIGGER_FILE}"; rm "$f"; mkdir "$f" ;;
 ''' + UNDO, tree=triggered(TRIGGERS)).finish()
@@ -874,6 +879,12 @@ def led_trigger_fails():
     yield from expect('the brightness is back and the other line is let go', (r.light(), r.writes()[-3:]),
                       ('3', let_go(65)))
     yield from expect('and the log says it', f'{LED}: its trigger was not put back' in r.read('log'), True)
+    yield from expect('and only a restart puts it back', r.restart(), True)
+    # The script lets it go itself, and goes on to a good end
+    r = Run(f'test) line_on {LED}; lines_release ;;\n' + UNDO,
+            tree=refusing(triggered(TRIGGERS), f'{TRIGGER_FILE} mmc0')).finish()
+    yield from ended('a trigger the script\'s own lines_release cannot put back', r, 'done', 0)
+    yield from expect('asks for a restart too', r.restart(), True)
 
 
 def refusing(how, *writes):
@@ -903,6 +914,12 @@ def first_write_refused():
                           ('on 4\nundo\n', writes, '3'))
         yield from expect(f'{what} that refuses its first write: no line is left',
                           (r.sys / 'class' / 'gpio' / 'gpio65').exists(), False)
+        yield from expect(f'{what} that refuses its first write: no restart', r.restart(), False)
+    for what, name, how, refused in (
+            ('a line that stays exported', 'GPIO:2:1', tree, (HIGH, 'class/gpio/unexport 65')),
+            ('a trigger that stays off', LED, triggered(TRIGGERS), (f'{LED_FILE} 1', f'{TRIGGER_FILE} mmc0'))):
+        r = Run(f'test) line_on {name} || : ;;\n' + UNDO, tree=refusing(how, *refused)).finish()
+        yield from expect(f'{what} after a refused first write: a restart', r.restart(), True)
 
 
 @case
@@ -916,6 +933,7 @@ def not_put_back():
         r = Run(f'test) line_on {name}; sleep 40 ;;\n' + UNDO, tree=refusing(how, *refused)).finish()
         yield from ended(f'after a refused write, {what} fails the run', r, 'failed', 12)
         yield from expect(f'{what}: the error names the line', name in r.end.get('error', ''), True)
+        yield from expect(f'{what}: and a restart is asked for', r.restart(), True)
 
 
 @case
@@ -1063,7 +1081,7 @@ undo) echo undo >> "$out"; cat "$top/state/tests/running" > "$top/j5" ;;""", ans
         yield from ended(f'a journal and {state}', r, state, code)
         yield from expect(f'{state}: it was there, and says so', ((r.top / 'j1').read_text(), r.journal()),
                           (head(r), head(r) + f'ended {state}\n'))
-        yield from expect(f'{state}: with the undo well done, no restart is asked for', 'restart' in r.end, False)
+        yield from expect(f'{state}: with the undo well done, no restart is asked for', r.restart(), False)
 
 
 @case
@@ -1119,16 +1137,44 @@ def journal_fails():
 
 @case
 def undo_not_well():
-    """What the launcher tells the player to restart for: a fact of the run"""
+    """What the launcher tells the player to restart for: a fact of the boot"""
     r = Run('test) : ;;\nundo) exit 3 ;;').finish()
     yield from ended('an undo that fails', r, 'failed', 12)
-    yield from expect('the status says a restart puts the rest back', r.end.get('restart'), 'yes')
+    yield from expect('a restart puts the rest back', r.restart(), True)
     yield from expect('and the journal is there', r.journal(), head(r) + 'ended failed\n')
+    good = Run('test) : ;;\n' + UNDO, folder=r.top).finish()
+    yield from ended('the next test', good, 'done', 0)
+    yield from expect('does not take that back', good.restart(), True)
+    bad = Run('test) : ;;\n' + UNDO, folder=r.top, key='other').finish()
+    yield from expect('nor does a refused one', (bad.end['state'], bad.restart()), ('refused', True))
     r = Run('test) ask color "Which?" Red ;;\nundo) sleep 40 ;;', answers('stop'), program=SHORT_UNDO).finish()
     yield from ended('a stop whose undo does not end', r, 'stopped', 10)
-    yield from expect('says so too', r.end.get('restart'), 'yes')
+    yield from expect('asks for one too', r.restart(), True)
     r = Run('test) exit 1 ;;\n' + UNDO).finish()
-    yield from expect('a script that fails with its undo done does not', 'restart' in r.end, False)
+    yield from expect('a script that fails with its undo done does not', r.restart(), False)
+    yield from expect('and no status has a restart line', 'restart' in r.end, False)
+
+
+@case(KILLED)
+def run_after_a_killed_one():
+    """The launcher removes a status before a run: only the helper can say
+    then that the one before was killed"""
+    r = Run('test) ask color "Which?" Red ;;\n' + UNDO)
+    r.until('ask')
+    r.kill()
+    two = Run('test) : ;;\n' + UNDO, folder=r.top).finish()
+    yield from ended('the run after a killed one', two, 'done', 0)
+    yield from expect('asks for a restart, as the killed one\'s undo never ran', two.restart(), True)
+    three = Run('test) : ;;\n' + UNDO, folder=r.top).finish()
+    yield from expect('and the one after it still does', (three.end['state'], three.restart()), ('done', True))
+    r = Run('test) ask color "Which?" Red ;;\n' + UNDO)
+    r.until('ask')
+    r.kill()
+    bad = Run('test) : ;;\n' + UNDO, folder=r.top, key='other').finish()
+    yield from expect('a refused run finds a killed one too', (bad.end['state'], bad.restart()), ('refused', True))
+    r = Run('test) : ;;\n' + UNDO).finish()
+    two = Run('test) : ;;\n' + UNDO, folder=r.top).finish()
+    yield from expect('a run after a good one asks for nothing', two.restart(), False)
 
 
 def alive(pids):

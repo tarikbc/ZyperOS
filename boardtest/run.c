@@ -106,7 +106,6 @@ static bool write_status(const bt_run *r)
 		fprintf(f, "words %s\n", r->words);
 	}
 	if (r->error[0]) fprintf(f, "error %s\n", r->error);
-	if (r->restart) fprintf(f, "restart yes\n");
 	ok = !ferror(f);
 	if (fclose(f)) ok = false;
 	return ok && !rename(tmp, path);
@@ -180,7 +179,35 @@ void bt_fail(bt_run *r, const char *fmt, ...)
 	/* A test that is done but for its undo is not well done */
 	if (r->end == BT_RUNNING || r->end == BT_DONE) r->end = BT_FAILED;
 	if (!r->error[0]) memcpy(r->error, what, sizeof what);
-	if (r->putting_back) r->restart = true;
+	if (r->putting_back) bt_need_restart(r);
+}
+
+/* A file of the run's folder that says something by being there: made empty,
+ * so it is never there in part. False with errno set */
+static bool mark(const bt_run *r, const char *name)
+{
+	char path[BT_PATH_MAX];
+	int fd;
+
+	bt_path(r, name, path);
+	fd = open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
+	return fd >= 0 && !close(fd);
+}
+
+static bool unmark(const bt_run *r, const char *name)
+{
+	char path[BT_PATH_MAX];
+
+	bt_path(r, name, path);
+	return !unlink(path) || errno == ENOENT;
+}
+
+void bt_need_restart(bt_run *r)
+{
+	if (mark(r, "restart")) return;
+	/* Not through bt_fail, which comes here */
+	fprintf(stderr, "zyperos-tests: the note that a restart is needed: %s\n", strerror(errno));
+	r->restart_lost = true;
 }
 
 /* ---- the signals ---- */
@@ -416,7 +443,7 @@ static bool script_run(bt_run *r, pid_t pid, int seconds)
 	/* And what had left its group, before anything else is done */
 	if (!jail_reap()) {
 		bt_fail(r, "%s left a program that does not end", who);
-		r->restart = true;
+		bt_need_restart(r);
 	}
 	log_read(r);
 	bt_serve_hold(r);
@@ -611,18 +638,28 @@ static bool set_up(bt_run *r, const char *script, size_t size, char *err, size_t
 }
 
 /* The lock is this run's, so the last one has ended. If it was killed, its
- * script's programs and the lines it held may be there still */
+ * undo never ran, and its script's programs and the lines it held may be
+ * there still */
 static bool clear_last_run(bt_run *r, char *err, size_t errn)
 {
-	char mark[sizeof r->dir + 16];
+	char env[sizeof r->dir + 16], unended[BT_PATH_MAX];
 
-	snprintf(mark, sizeof mark, "ZT_SOCK=%s/sock", r->dir);
+	/* First, so that a run refused below says it too */
+	bt_path(r, "unended", unended);
+	if (!access(unended, F_OK)) {
+		bt_need_restart(r);
+		if (r->restart_lost || !unmark(r, "unended")) {
+			snprintf(err, errn, "the note of a killed test: %s", strerror(errno));
+			return false;
+		}
+	}
+	snprintf(env, sizeof env, "ZT_SOCK=%s/sock", r->dir);
 	/* The signals first: the sweep waits for one */
 	if (!catch_signals()) {
 		snprintf(err, errn, "the signals: %s", strerror(errno));
 		return false;
 	}
-	if (!jail_sweep(mark, err, errn) || !lines_recover(err, errn)) return false;
+	if (!jail_sweep(env, err, errn) || !lines_recover(err, errn)) return false;
 	if (empty_folder(r)) return true;
 	snprintf(err, errn, "the last run's files: %s", strerror(errno));
 	return false;
@@ -694,8 +731,16 @@ int bt_run_test(const bt_opts *o)
 	if (!ready) return refused(r, err);
 
 	/* No protection or no journal, no test */
+	if (!mark(r, "unended")) {
+		snprintf(err, sizeof err, "the run's folder: %s", strerror(errno));
+		return refused(r, err);
+	}
 	pid = script_start(r, "test", err, sizeof err);
-	if (pid < 0) return refused(r, err);
+	if (pid < 0) {
+		/* Not a line of it ran */
+		if (!unmark(r, "unended")) fprintf(stderr, "zyperos-tests: the run's folder: %s\n", strerror(errno));
+		return refused(r, err);
+	}
 	if (script_run(r, pid, h.limit)) bt_finish(r, BT_DONE);
 	/* The end of every run that began, however it went */
 	if (!r->undoing) {
@@ -708,6 +753,8 @@ int bt_run_test(const bt_opts *o)
 	else script_run(r, pid, ZT_UNDO_S);
 	lines_release();
 	r->putting_back = false;
+	/* Left when the restart could not be noted: the next run tries again */
+	if (!r->restart_lost && !unmark(r, "unended")) bt_fail(r, "the run's folder: %s", strerror(errno));
 	/* On the card before the player sees it: from here on the answers wait
 	 * there for the player's yes or no, whatever ends the launcher */
 	r->ended = end_word(r);

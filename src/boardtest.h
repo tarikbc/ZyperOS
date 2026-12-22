@@ -52,8 +52,8 @@ char *btest_script_read(const char *file, size_t *len);
 int btest_script_asks(const char *script, char keys[][33], int max);
 
 typedef enum { BTEST_STARTING, BTEST_STEP, BTEST_ASK, BTEST_UNDO, BTEST_DONE, BTEST_STOPPED, BTEST_TIMEOUT, BTEST_FAILED, BTEST_REFUSED } btest_state;
-typedef struct { btest_state state; int seq, step, total, nanswers; char words[201], answer[7][49], error[161]; bool restart; } btest_status;
-/* The helper's status file; restart: its undo did not end well. False, with
+typedef struct { btest_state state; int seq, step, total, nanswers; char words[201], answer[7][49], error[161]; } btest_status;
+/* The helper's status file. False, with
  * out empty, until it says a seq and a state */
 bool btest_status_read(const char *file, btest_status *out);
 /* A line to the helper's FIFO. False at once when nobody reads it */
@@ -84,10 +84,11 @@ typedef struct { btest_test t; btest_status end; bool ended; btest_answer a[BTES
 bool btest_journal_read(btest_journal *out);
 /* Taken away, and that flushed to the card */
 void btest_journal_drop(void);
-/* With no test running: whether what this start's last one changed is back as
- * it was. The status says, which is in RAM: one with no end is a helper that
- * was killed, so its undo never ran; one with an end says itself when its undo
- * did not go well; and after a restart, which puts all back, there is none */
+/* With no test running: whether what this boot's tests changed is back as it
+ * was. Both that say so are in RAM, gone with a restart, which puts all back:
+ * the helper's file restart, there once a run did not put all back; and a
+ * status with no end, a helper killed with no run since, so its undo never
+ * ran */
 bool btest_put_back(void);
 /* One block in board-tests.log: item, id, handheld, board, version, how it ended, the answers, the script's log.
  * restarted: the test was found in the journal, and of end only step and total

@@ -14,8 +14,6 @@
  *               key <key>          state ask: the question's key
  *               answer <text>      state ask: one line each, Not Sure last
  *               error <text>       what went wrong
- *               restart yes        an end whose undo did not end well: not
- *                                  all is as it was until a restart
  *   say       a FIFO, from the launcher, a line each: "answer SEQ N" (N from
  *             0), "again SEQ", "stop". SEQ is the question's: a press meant
  *             for an earlier one is dropped
@@ -24,6 +22,13 @@
  *   lock      held (a POSIX record lock on all of it) while a test runs
  *   held      the LEDs and lines that are held, or could not be let go, a
  *             line each: the next run tries (lines.c)
+ *   restart   empty, there when a run of this boot did not put all back: an
+ *             undo that failed or was ended, a program that would not end, a
+ *             line, brightness or trigger that was not let go, or a helper
+ *             that was killed. Only a restart puts all back, and takes this
+ *             away with the RAM: no run removes it
+ *   unended   empty, there from before a script's first line to its run's end:
+ *             one the next run finds is of a helper that was killed
  *   script    the script, from the bytes that were checked
  *   sock      where the script's commands reach the helper
  *   bin/      the script's commands
@@ -97,7 +102,7 @@ typedef struct {
 	char error[BT_ERROR_MAX + 1];
 	bool undoing;                      /* the test part is over, or being ended */
 	bool putting_back;                 /* the undo runs, or the lines are let go */
-	bool restart;                      /* ...or a part's programs would not end: the status's restart */
+	bool restart_lost;                 /* the file restart could not be made */
 
 	int seq;
 	const char *state;
@@ -126,6 +131,8 @@ void bt_finish(bt_run *r, bt_end end);
  * first. A test that goes on is ended by it; one that is stopped or out of
  * time stays that */
 void bt_fail(bt_run *r, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+/* Something was not put back: the run folder's file restart */
+void bt_need_restart(bt_run *r);
 void bt_log(bt_run *r, const char *text);
 bool bt_write(int fd, const void *data, size_t n);
 /* The path of one of the run folder's names above, none longer than BT_LONGEST */

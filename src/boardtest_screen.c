@@ -862,7 +862,7 @@ static void test_run(app *a)
 		if (!journal_ask(a, true)) result_message(a, g_bt.t.name, T(S_BOARDTEST_NO_START));
 		return;
 	}
-	if (g_bt.st.restart) g_bt.how = T(S_BOARDTEST_RESTART);
+	if (!btest_put_back()) g_bt.how = T(S_BOARDTEST_RESTART);
 	else if (g_bt.st.state == BTEST_TIMEOUT) g_bt.how = T(S_BOARDTEST_TIMEOUT);
 	else if (g_bt.st.state == BTEST_FAILED) g_bt.how = T(S_BOARDTEST_FAILED);
 	if (g_bt.st.error[0]) fprintf(stderr, "board tests: %s: %s\n", g_bt.t.id, g_bt.st.error);

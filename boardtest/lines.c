@@ -521,12 +521,13 @@ static bool is_there(const line *l)
 }
 
 /* The run's error, as the line may be on still. For an earlier run's it is
- * only said */
+ * only said. Either way a restart is what puts it back */
 static void not_let_go(const line *l, const char *what)
 {
 	char why[BT_ERROR_MAX];
 
 	snprintf(why, sizeof why, "%s: %s", what, strerror(errno));
+	bt_need_restart(run);
 	if (recovering) say(l->name, why);
 	else bt_fail(run, "%s %s", l->name, why);
 }
@@ -547,6 +548,7 @@ static bool let_go(const line *l)
 		if (l->trigger[0] && !put_trigger(l)) {
 			snprintf(why, sizeof why, "its trigger was not put back: %s", strerror(errno));
 			say(l->name, why);
+			bt_need_restart(run);
 			ok = false;
 		}
 		return ok;

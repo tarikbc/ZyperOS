@@ -310,8 +310,6 @@ bool btest_status_read(const char *file, btest_status *out)
 				out->nanswers++;
 		} else if ((v = value(line, "error"))) {
 			fits(out->error, sizeof out->error, v);
-		} else if ((v = value(line, "restart"))) {
-			out->restart = !strcmp(v, "yes");
 		}
 	}
 	free(data);
@@ -509,8 +507,8 @@ bool btest_put_back(void)
 	char path[PATH_MAX];
 	btest_status s;
 
-	if (!path_in(btest_at.run, "status", path) || !btest_status_read(path, &s)) return true;
-	return s.state >= BTEST_DONE && !s.restart;
+	if (path_in(btest_at.run, "restart", path) && (!access(path, F_OK) || errno != ENOENT)) return false;
+	return !path_in(btest_at.run, "status", path) || !btest_status_read(path, &s) || s.state >= BTEST_DONE;
 }
 
 /* ---- the result ---- */

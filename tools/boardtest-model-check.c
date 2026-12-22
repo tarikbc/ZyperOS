@@ -209,11 +209,12 @@ static void journals(void)
 	btest_journal_drop();
 }
 
-/* Whether the handheld is as it was: the status of this boot's last run says */
+/* Whether the handheld is as it was: the helper's file restart, and the
+ * status of this boot's last run */
 static void put_back(void)
 {
 	static const char *const ends[] = { "done", "stopped", "timeout", "failed", "refused" };
-	const char *file = at("run/status");
+	const char *file = at("run/status"), *restart = at("run/restart");
 	char text[80];
 	size_t i;
 
@@ -221,20 +222,25 @@ static void put_back(void)
 	unlink(run);
 	mkdir(run, 0700);
 	unlink(file);
+	unlink(restart);
 	CHECK(btest_put_back(), "no status: a restart put it back, or nothing ran");
 	for (i = 0; i < sizeof ends / sizeof *ends; i++) {
 		snprintf(text, sizeof text, "seq 9\nstate %s\nerror it said something\n", ends[i]);
 		put(file, text);
 		CHECK(btest_put_back(), ends[i]);
-		snprintf(text, sizeof text, "seq 9\nstate %s\nrestart yes\n", ends[i]);
-		put(file, text);
-		CHECK(!btest_put_back(), "and with an undo that did not end well");
+		put(restart, "");
+		CHECK(!btest_put_back(), "and not after a run that did not put all back");
+		unlink(restart);
 	}
 	put(file, "seq 3\nstate step\nstep 1 2\nwords One\n");
 	CHECK(!btest_put_back(), "a status with no end, and nothing running: the helper was killed");
 	put(file, "seq 5\nstate undo\n");
 	CHECK(!btest_put_back(), "killed in the undo too");
 	unlink(file);
+	put(restart, "");
+	CHECK(!btest_put_back(), "with no status either, as before a run");
+	CHECK(btest_ready() && !btest_put_back(), "and a run that is made ready does not take it away");
+	unlink(restart);
 	CHECK(BTEST_END_S == 3 + 5 + 20 + 5, "the launcher waits as long as the helper can take");
 }
 
