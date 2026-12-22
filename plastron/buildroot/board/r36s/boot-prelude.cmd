@@ -28,7 +28,7 @@ setenv zy_args "rootfstype=squashfs ro rootwait console=ttyS2,1500000 console=tt
 # emptied first, so only a line on the card names a handheld.
 setenv zy_handheld
 # zy_board_id, the board ZyperOS Installer made the card for, is the card's
-# alone too (boot-slots.cmd passes it on for MENU > About > Report a Bug)
+# alone too (boot-slots.cmd passes it on for MENU > Help > Report a Bug)
 setenv zy_board_id
 if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /r36s-boot.txt; then
 	env import -t ${kernel_addr_r} ${filesize}

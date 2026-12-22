@@ -127,6 +127,6 @@
 #zy_pmicrst=0
 #
 # The board ZyperOS Installer made this card for, by its id there (v21,
-# v12-panel4, a clone's): MENU > About > Report a Bug names it, as a panel
+# v12-panel4, a clone's): MENU > Help > Report a Bug names it, as a panel
 # fits several boards. Nothing reads it at start. The Installer sets it.
 #zy_board_id=v21
