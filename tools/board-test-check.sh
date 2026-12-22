@@ -366,6 +366,17 @@ sh "$ROOT/tools/board-test.sh" show "$T/bad.zytest" > "$T/out" 2>&1
 expect "show an escape sequence ends with 1" $? 1
 silent "and does not send it to the terminal" "$T/out" "$(printf '\033')"
 
+# A first version with no suffix leaves its release candidates out, which the
+# signer is told
+says "a first version with no suffix is pointed out" "$T/good.tty" "release candidates of the first version are left out"
+
+# The test in the tree signs as it is
+tty which 220 sign "$ROOT/board-tests/which-light/head" "$ROOT/board-tests/which-light/test.sh" "$T/which.zytest" "$KEY"
+expect "board-tests/which-light signs" $? 0
+silent "and starts at a release candidate" "$T/which.tty" "are left out"
+sed '1,/^sign /d' "$T/which.zytest" | cmp -s - "$ROOT/board-tests/which-light/test.sh"
+expect "its script is the tree's" $? 0
+
 # ---- the card's tests, listed ----
 
 # variant NAME SED...: the head changed by SED, signed as $T/NAME.zytest

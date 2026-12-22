@@ -9,7 +9,8 @@
  * tools/board-test-run-check.py asks the launcher's question of real helpers
  * with it: `asks DIR` asks without a break until its input ends, then prints
  * how many times it asked and how many of those a test ran; `running DIR`
- * asks once, exit status 0 when one does.
+ * asks once, exit status 0 when one does. `keys FILE` prints the questions the
+ * launcher reads in a test file's script, a line each.
  *
  * No SDL, no device, no helper. */
 #include <fcntl.h>
@@ -489,6 +490,20 @@ static int ask(const char *dir, bool once)
 	return 0;
 }
 
+static int print_keys(const char *file)
+{
+	char keys[16][33], *script;
+	size_t len;
+	int i, n;
+
+	script = btest_script_read(file, &len);
+	if (!script) return 1;
+	n = btest_script_asks(script, keys, 16);
+	for (i = 0; i < n; i++) puts(keys[i]);
+	free(script);
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	char cmd[400];
@@ -496,6 +511,7 @@ int main(int argc, char **argv)
 	alarm(60);
 	if (argc == 3 && !strcmp(argv[1], "asks")) return ask(argv[2], false);
 	if (argc == 3 && !strcmp(argv[1], "running")) return ask(argv[2], true);
+	if (argc == 3 && !strcmp(argv[1], "keys")) return print_keys(argv[2]);
 	if (!mkdtemp(top)) {
 		perror("mkdtemp");
 		return 1;

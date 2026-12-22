@@ -843,6 +843,12 @@ phone's, an Android handheld's or a laptop's. USB tethering from an Android
 phone or handheld is internet too, with no adapter (see **File transfer**):
 while it is on, Album Art is back, and Downloads' download works.
 
+A test in **Tests and Fixes** is a file with the `.zytest` ending that was
+signed for ZyperOS; no other file runs. While one runs, your games, saves and
+settings on the cards are read-only to it, and ZyperOS puts back the lights
+it turned on. If it asks you to restart the handheld, do: something was not
+put back. To write a test, see [Writing a test](board-tests.md).
+
 ### A game that takes a moment to start
 
 Most games start at once: the shelf stays on the screen until the game's

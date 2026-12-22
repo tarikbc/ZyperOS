@@ -18,5 +18,6 @@ CHECKS += check-board-test
 #| journal on the card from before its first line to its end, no program of it left in any end, what a
 #| killed run left ended (also while it starts a program, `tools/board-test-left-check.c`) and let go
 #| by the next one, and, on Linux as root (sudo -n), a write to a
-#| mounted card or a mount under it refused in the test and the undo and taken outside (skips
-#| without OpenSSL 3)
+#| mounted card or a mount under it refused in the test and the undo and taken outside; a restart
+#| asked for after anything that was not put back, and by every run after it; and the test in
+#| `board-tests/which-light` signed as it is and run on that tree (skips without OpenSSL 3)

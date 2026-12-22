@@ -113,6 +113,9 @@ sign() {
 	# To the terminal itself, so that no redirection hides it
 	item=$(field item "$TMP/list")
 	show_test "$TMP/list" "$TMP/script" > /dev/tty
+	# 1.1.3-rc.1 is older than 1.1.3: a first version with no suffix leaves
+	# the release candidates out
+	field version "$TMP/list" | grep -q '^[^ ]*-' || printf '\nNote: release candidates of the first version are left out\n' > /dev/tty
 	# Only what is typed at the question answers it: what the terminal holds
 	# from before, typed while the script scrolled by, is dropped
 	python3 -I -c 'import sys, termios; termios.tcflush(sys.stdin, termios.TCIFLUSH)' < /dev/tty

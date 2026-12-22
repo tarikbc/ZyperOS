@@ -62,15 +62,11 @@ def new_key(name):
     return key, keys
 
 
-def signed(folder, script, key='keys', **header):
-    """A signed test file in folder, its header's lines changed by header"""
-    lines = dict(kind='test', item='220', id='220-lights-1', name='Which Light Is Which',
-                 says='It asks what you see.', handheld='r36s', board='R36S clone',
-                 version='1.1.3 1.2.0', ends='2027-01-20', limit='50')
-    lines.update(header)
-    body = script.encode()
-    text = 'zyperos-script 1\n' + ''.join(f'{k} {v}\n' for k, v in lines.items())
-    text += f'script {hashlib.sha256(body).hexdigest()} {len(body)}\n'
+def sign(folder, head, body, key='keys'):
+    """A signed test file in folder, of a header's lines from kind to limit and
+    a script"""
+    body = body.encode()
+    text = 'zyperos-script 1\n' + head + f'script {hashlib.sha256(body).hexdigest()} {len(body)}\n'
     text += f'end {text.count(chr(10))}\n'
     (folder / 'list').write_text(text)
     subprocess.run(['sh', KEY_TOOL, 'sign', folder / 'list', folder / 'signed', TMP / (key + '.pem')], check=True,
@@ -80,11 +76,20 @@ def signed(folder, script, key='keys', **header):
     return out
 
 
+def signed(folder, script, key='keys', **header):
+    """A signed test file in folder, its header's lines changed by header"""
+    lines = dict(kind='test', item='220', id='220-lights-1', name='Which Light Is Which',
+                 says='It asks what you see.', handheld='r36s', board='R36S clone',
+                 version='1.1.3 1.2.0', ends='2027-01-20', limit='50')
+    lines.update(header)
+    return sign(folder, ''.join(f'{k} {v}\n' for k, v in lines.items()), script, key)
+
+
 class Run:
     """One run of the helper. drive(run, status) is called on each new status
     and may call say()"""
 
-    def __init__(self, script, drive=None, program=PROGRAM, version='1.1.3', change=None, folder=None, pass_fds=(), start=(), tree=None, cards=None, state=None, **header):
+    def __init__(self, script, drive=None, program=PROGRAM, version='1.1.3', change=None, folder=None, pass_fds=(), start=(), tree=None, cards=None, state=None, board='R36S clone: R36 Ultra', **header):
         self.top = Path(folder or tempfile.mkdtemp(dir=TMP))
         self.dir, self.out = self.top / 'run', self.top / 'out'
         self.state = Path(state or self.top / 'state')
@@ -103,7 +108,7 @@ class Run:
         if tree:
             tree(self.sys)
         self.args = [program, 'run', self.file, '--keys', TMP / 'keys', '--run', self.dir, '--handheld', 'r36s',
-                     '--board', 'R36S clone: R36 Ultra', '--version', version, '--today', '20261222',
+                     '--board', board, '--version', version, '--today', '20261222',
                      '--state', self.state, *(a for c in cards for a in ('--card', c))]
         self.drive = drive
         self.seen = []
@@ -1051,6 +1056,76 @@ def line_words():
         r = Run(f'test) {script}; sleep 40 ;;\n' + UNDO, tree=tree).finish()
         yield from ended(f'{what} ends the script as failed', r, 'failed', 12)
         yield from expect(f'{what}: the error says it', words in r.end.get('error', ''), True)
+
+
+# The test in the tree, on the scratch tree: board-tests/which-light
+WHICH = ROOT / 'board-tests' / 'which-light'
+MODEL_PATH = '/proc/device-tree/model'
+
+
+def which_light(board, drive, tree=tree):
+    """A run of it on a board of this name. What is signed differs from the
+    tree's file in one path: where the model is read"""
+    head_, body = (WHICH / 'head').read_text(), (WHICH / 'test.sh').read_text()
+    assert body.count(MODEL_PATH) == 1
+    top = Path(tempfile.mkdtemp(dir=TMP))
+    (top / 'model').write_bytes(board.encode() + b'\0')
+    body = body.replace(MODEL_PATH, str(top / 'model'))
+    return Run(': ;;', drive, folder=top, tree=tree, board=board, change=lambda f: sign(f.parent, head_, body))
+
+
+@case
+def which_light_test():
+    ultra = 'R36S clone: R36 Ultra 2024'
+    lit = []
+
+    def drive(run, s):
+        if s['state'] == 'ask':
+            # What is lit while the question is up
+            lit.append((s['step'], s['key'], run.light(),
+                        [n for n in (0, 64, 65, 66) if (run.sys / 'class' / 'gpio' / f'gpio{n}').exists()
+                         and run.writes()[-1] == f'class/gpio/gpio{n}/direction high']))
+        replies(run, s)
+    replies = answers(0, 'again', 1, 2, 3, 4)
+    r = which_light(ultra, drive).finish()
+    yield from ended('which light: the R36 Ultra', r, 'done', 0)
+    yield from expect('five lights, the second asked again', [(x[0], x[1]) for x in lit],
+                      [('1 5', 'light-1'), ('2 5', 'light-2'), ('2 5', 'light-2'), ('3 5', 'light-3'),
+                       ('4 5', 'light-4'), ('5 5', 'light-5')])
+    yield from expect('each on while it is asked about', [(x[2], x[3]) for x in lit],
+                      [('1', []), ('0', [0]), ('0', [0]), ('0', [66]), ('0', [65]), ('0', [64])])
+    asked = [s for s in r.seen if s['state'] == 'ask']
+    yield from expect('the answers to choose from', asked[0]['answers'],
+                      ['Red', 'Blue', 'Green', 'Another Color', 'Nothing', 'Not Sure'])
+    yield from expect('five answers', r.read('answers').splitlines(),
+                      ['light-1\tRed', 'light-2\tBlue', 'light-3\tGreen', 'light-4\tAnother Color',
+                       'light-5\tNothing'])
+    log = r.read('log')
+    yield from expect('the log says which light each was', [f'light-{i} is {n}\n' in log for i, n in enumerate(
+        ('LED:red:status', 'GPIO:0:0', 'GPIO:2:2', 'GPIO:2:1', 'GPIO:2:0'), 1)], [True] * 5)
+    yield from expect('all let go', (r.light(), r.read('held'), r.restart(),
+                                     sorted(p.name for p in (r.sys / 'class' / 'gpio').glob('gpio[0-9]*'))),
+                      ('3', None, False, []))
+    keys = subprocess.run([MODEL, 'keys', r.file], capture_output=True, text=True, timeout=HANG).stdout.split()
+    yield from expect('the launcher reads all five questions in the script', keys,
+                      [f'light-{i}' for i in range(1, 6)])
+
+    r = which_light('R36S clone: K36 Panel 1', answers(0, 1)).finish()
+    yield from ended('which light: another of its boards', r, 'done', 0)
+    yield from expect('has two lights', (r.read('answers'), [w for w in r.writes() if 'export' in w]),
+                      ('light-1\tRed\nlight-2\tBlue\n', ['class/gpio/export 0', 'class/gpio/unexport 0']))
+
+    def busy(sys):
+        tree(sys)
+        (sys / 'class' / 'gpio' / 'gpio66').mkdir()
+    r = which_light(ultra, answers(0, 1, 3, 4), busy).finish()
+    yield from ended('which light: a line that is not free', r, 'done', 0)
+    yield from expect('is noted and passed over', (r.read('answers').split()[0:6:2], 'light-3, GPIO:2:2: not free' in r.read('log')),
+                      (['light-1', 'light-2', 'light-4'], True))
+
+    r = which_light('R36S', answers()).finish()
+    yield from expect('which light: the genuine R36S is another handheld', (r.end['state'], r.writes()),
+                      ('refused', []))
 
 
 def head(r, item='220', name='Which Light Is Which'):
