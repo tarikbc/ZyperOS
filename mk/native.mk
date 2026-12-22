@@ -27,7 +27,7 @@ SRC += src/device/desk.c src/device/deskface.c src/device/deskcable.c
 # src/main.c and the files split from it, which call into one another: the
 # checks that link the rest of src/ leave them all out.
 MAIN_SRC := src/main.c src/about_screen.c src/aout_route.c src/bgm_screen.c src/card2_shelf.c \
-            src/bt_screen.c src/cheats_screen.c src/clock_screen.c src/ctl_channel.c src/ctltab_screen.c \
+            src/boardtest_screen.c src/bt_screen.c src/cheats_screen.c src/clock_screen.c src/ctl_channel.c src/ctltab_screen.c \
             src/devmode_screen.c src/devtools_buttons.c src/devtools_clocks.c src/devtools_design.c src/devtools_display.c \
             src/devtools_glyphs.c src/devtools_gpio.c src/devtools_hwcheck.c src/devtools_logs.c src/devtools_memory.c \
             src/devtools_model.c src/devtools_network.c src/devtools_power.c src/devtools_screen.c src/devtools_sound.c \

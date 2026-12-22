@@ -952,46 +952,36 @@ static void zyperos_menu_online(void)
 	printf("the Suggest an Idea row:\n");
 	ck(!strcmp(rows[PM_IDEA].label, "Suggest an Idea"), "it is there");
 	ck(rows[PM_IDEA].live && !rows[PM_IDEA].value, "live, and nothing in its value column");
-	ck(PM_IDEA == PM_REPORT + 1 && sys_menu_tab_of(PM_IDEA) == PT_HELP && PM_IDEA == PM_ROWS - 1,
-	   "and sits right after Report a Bug, closing Help, the last tab");
+	ck(PM_IDEA == PM_REPORT + 1 && sys_menu_tab_of(PM_IDEA) == PT_HELP,
+	   "and sits right after Report a Bug, in Help");
 	ck(b.sound[PM_IDEA] == 0, "a row that opens a screen is plain");
 
-	/* Test This Build (src/testbuild_screen.h, DESIGN.md 11.85): Help's
-	 * first row on a test build alone, live, its value the build's name in
-	 * accent-ink, plain */
-	printf("the Test This Build row:\n");
-	ck(!strcmp(rows[PM_TEST].label, "Test This Build"), "it is there on a test build");
-	ck(rows[PM_TEST].live && b.sound[PM_TEST] == 0, "live, and plain");
-	ck(PM_TEST == PM_CONTROLS - 1 && sys_menu_tab_of(PM_TEST) == PT_HELP, "and sits before Controls, in Help");
-	ck(b.vcol[PM_TEST] == SM_VCOL_INK, "its value in accent-ink");
-	{
-		int k, ink = 0;
-
-		for (k = 0; k < n; k++) ink += b.vcol[k] != 0;
-		ck(ink == 1, "and no other row's");
-	}
+	/* Tests and Fixes (src/boardtest_screen.h, DESIGN.md 11.88): Help's
+	 * last row, live, nothing in its value column, a screen, so plain. Test
+	 * This Build is a row of its page, not of MENU */
+	printf("the Tests and Fixes row:\n");
+	ck(!strcmp(rows[PM_BOARDTEST].label, "Tests and Fixes"), "it is there");
+	ck(rows[PM_BOARDTEST].live && !rows[PM_BOARDTEST].value, "live, and nothing in its value column");
+	ck(PM_BOARDTEST == PM_IDEA + 1 && sys_menu_tab_of(PM_BOARDTEST) == PT_HELP && PM_BOARDTEST == PM_ROWS - 1,
+	   "and sits right after Suggest an Idea, closing Help, the last tab");
+	ck(b.sound[PM_BOARDTEST] == 0, "a row that opens a screen is plain");
+	ck(!has_label(rows, n, "Test This Build"), "and Test This Build is no row of MENU");
 	{
 		menu_row tr[MENU_MAX_ROWS];
 		menu_bufs tb;
 		const char *th;
-		pm_row tab[PM_ROWS];
 		int tn;
 
-		u.test_build = "rc.3";
+		u.no_board_tests = true;
 		tn = sys_menu_build(&u, tr, &tb, &th);
-		ck(tn == n && !strcmp(val(&tr[PM_TEST]), "rc.3"), "its value the build's name");
-		u.test_build = NULL;
-		u.no_test_build = true;
-		tn = sys_menu_build(&u, tr, &tb, &th);
-		ck(tn == n - 1 && !has_label(tr, tn, "Test This Build"), "not a test build: no row");
-		tn = sys_menu_tab_rows(&u, PT_HELP, tab);
-		ck(tab[0] == PM_CONTROLS, "and Controls leads Help again");
-		u.no_test_build = false;
+		ck(tn == n - 1 && !has_label(tr, tn, "Tests and Fixes"),
+		   "an image with no key for tests, and no test build: no row");
+		u.no_board_tests = false;
 	}
 
 	/* Controls needs nothing of the device - no network, no account, no
 	 * card - so it is live in every state this menu can be in, and it opens
-	 * the Help tab, under Test This Build on a test build. */
+	 * the Help tab. */
 	printf("the Controls row:\n");
 	ck(!strcmp(rows[PM_CONTROLS].label, "Controls"), "it is there");
 	ck(rows[PM_CONTROLS].live, "and live with the radio down and nobody signed in");
@@ -1016,13 +1006,13 @@ static void zyperos_menu_online(void)
 	printf("the Developer Tools row:\n");
 	ck(!strcmp(rows[PM_DEVTOOLS].label, "Developer Tools"), "it is there with Developer Mode on");
 	ck(rows[PM_DEVTOOLS].live && !rows[PM_DEVTOOLS].value, "live, and nothing in its value column");
-	ck(PM_DEVTOOLS == PM_ABOUT + 1 && PM_DEVTOOLS == PM_TEST - 1 && sys_menu_tab_of(PM_DEVTOOLS) == PT_SYSTEM,
+	ck(PM_DEVTOOLS == PM_ABOUT + 1 && PM_DEVTOOLS == PM_CONTROLS - 1 && sys_menu_tab_of(PM_DEVTOOLS) == PT_SYSTEM,
 	   "and closes System, under About ZyperOS");
 	ck(b.sound[PM_DEVTOOLS] == 0, "a row that opens a screen is plain");
 	{
-		/* Help and System's end, with and without a test build and
+		/* Help and System's end, with and without Tests and Fixes and
 		 * Developer Mode */
-		static const pm_row help[] = { PM_TEST, PM_CONTROLS, PM_TOUR, PM_REPORT, PM_IDEA };
+		static const pm_row help[] = { PM_CONTROLS, PM_TOUR, PM_REPORT, PM_IDEA, PM_BOARDTEST };
 		menu_row dr[MENU_MAX_ROWS];
 		menu_bufs db2;
 		const char *dh;
@@ -1033,20 +1023,20 @@ static void zyperos_menu_online(void)
 			for (dev = 0; dev < 2; dev++) {
 				bool ok;
 
-				u.no_test_build = !test;
+				u.no_board_tests = !test;
 				u.no_devtools = !dev;
 				tn = sys_menu_tab_rows(&u, PT_HELP, tab);
 				ok = tn == 4 + test;
-				for (k = 0; ok && k < tn; k++) ok = tab[k] == help[k + !test];
-				ck(ok, "Help: Test This Build on a test build alone, Controls, Show Tutorial, Report a Bug, "
-				   "Suggest an Idea");
+				for (k = 0; ok && k < tn; k++) ok = tab[k] == help[k];
+				ck(ok, "Help: Controls, Show Tutorial, Report a Bug, Suggest an Idea, and Tests and Fixes "
+				   "where the image can check a test");
 				tn = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
 				ck(tn > 3 && (dev ? tab[tn - 1] == PM_DEVTOOLS && tab[tn - 2] == PM_ABOUT &&
 				                    tab[tn - 3] == PM_CHANNEL
 				                  : tab[tn - 1] == PM_ABOUT && tab[tn - 2] == PM_CHANNEL),
 				   "System ends: Update Channel, About ZyperOS, then Developer Tools with Developer Mode on");
 			}
-		u.no_test_build = false;
+		u.no_board_tests = false;
 		u.no_devtools = true;
 		dn = sys_menu_build(&u, dr, &db2, &dh);
 		ck(dn == n - 1 && !has_label(dr, dn, "Developer Tools"), "Developer Mode off: no row");
@@ -1857,7 +1847,7 @@ static void radio_less(void)
 	   "the rest is all there, Date & Time with it");
 	ck(!has_label(rows, n, "Card Style") && has_label(rows, n, "Appearance"),
 	   "Appearance stays; Card Style is absent");
-	ck(pm[n - 1] == PM_IDEA && !strcmp(rows[n - 1].label, "Suggest an Idea") &&
+	ck(pm[n - 1] == PM_BOARDTEST && !strcmp(rows[n - 1].label, "Tests and Fixes") &&
 	   pm[0] == PM_SEARCH && !strcmp(rows[0].label, "Search Games") &&
 	   pm[1] == PM_STATS && !strcmp(rows[1].label, "Play Time"),
 	   "and the list names the rows the build drew, first to last");

@@ -219,6 +219,13 @@ int side_lights_level_line(char *out, size_t cap, bool volume, int val, int max)
  * which is caught here rather than ending the caller. */
 bool side_lights_say_to(const char *fifo, const char *line);
 
+/* While a Board Test runs (src/boardtest_screen.c) the lights are its own:
+ * a glance (a level, done, cheer) would light over what the player is asked
+ * about, so say_to sends none and answers false. The two lines that are
+ * states, the FN switch's dark and File Transfer's move, are kept instead,
+ * and the last of each is said as the hold ends. */
+void side_lights_hold(bool on);
+
 /* File Transfer's batches, for SIDE_LIGHTS_DONE: true once, when files were
  * arriving and none has for SIDE_LIGHTS_BATCH_MS. The page sends a batch one
  * file after another with a moment between them, so the end of one file is

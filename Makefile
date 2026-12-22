@@ -1967,6 +1967,11 @@ check-card2-walk: native
 check-storage-walk: native
 	@python3 tools/storage-walk-check.py
 
+# MENU > Help > Tests and Fixes in the real launcher, a signed test run by the
+# real helper (tools/board-test-walk-check.py)
+check-board-test-walk: native build-native/zyperos-tests
+	@python3 tools/board-test-walk-check.py
+
 # MENU > System's rows as drawn are the rows its keys act on, with an FN
 # switch and without one (tools/fnswitch-walk-check.py): desk mode's dummy
 # window as the Brick, the Smart Pro, the Pixel 2 and the R36S

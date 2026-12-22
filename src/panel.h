@@ -506,7 +506,8 @@ void language_apply(app *a, lang l, bool keep);
  * question, the left answer and the right, its marks theirs (confirm_show). */
 /* PANEL_REPORT: MENU > Help > Report a Bug's screen (src/reportpanel.h),
  * and Suggest an Idea's */
-/* PANEL_TEST: MENU > Help > Test This Build's (src/testbuild_screen.h) */
+/* PANEL_TEST: Help > Tests and Fixes > Test This Build's
+ * (src/testbuild_screen.h) */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
        PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST };
 typedef struct {

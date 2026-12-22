@@ -35,7 +35,7 @@
 #include "devmode.h"
 #include "devtools_screen.h"
 #include "report_screen.h"
-#include "testbuild_screen.h"
+#include "boardtest_screen.h"
 #include "esmedia.h"
 #include "folderart.h"
 #include "homesys_screen.h"
@@ -87,9 +87,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
-
-/* Test This Build's value in accent-ink, as sys_menu.c marks it */
-_Static_assert(SM_VCOL_INK == VCOL_EARNED, "Test This Build's value in accent-ink");
 
 
 /* Developer (SSH) is offered on a development image (dropbear at boot) and
@@ -1227,7 +1224,6 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.charge_limit = g_charge_limit;
 	u.usb_auto = g_usb_auto;
 	u.tab = g_tabs.at;
-	u.test_build = u.no_test_build ? NULL : testbuild_name();
 
 	if (u.games) {
 		const system_cfg *sc = &a->sys.systems[sys];
@@ -2487,7 +2483,7 @@ static sys_ui menu_dev(void)
 	                 .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
 	                 .no_developer = !dev_offered(),
 	                 .no_devtools = !devtools_offered(),
-	                 .no_test_build = !testbuild_on(),
+	                 .no_board_tests = !boardtest_here(),
 	                 .no_lights = !plat_side_light_parts(),
 	                 .no_screen_colors = !plat_screen_colors_here(),
 	                 .no_charge_limit = !charge_limit_offered(),
@@ -3295,7 +3291,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	case PM_ABOUT:        about_screen(a); break;
 	case PM_REPORT:       report_screen(a); break;
 	case PM_IDEA:         idea_screen(a); break;
-	case PM_TEST:         testbuild_screen(a); break;
+	case PM_BOARDTEST:    boardtest_screen(a); break;
 	case PM_DEVTOOLS:     devtools_screen(a); break;
 	/* A game by its name: the menu closes once one is picked, and it starts */
 	case PM_SEARCH:
@@ -3318,8 +3314,6 @@ void zyperos_menu_for(app *a, int screen)
 	menu_style st = zyperos_menu_style(a, screen);
 	/* Each row's sound class, which the build sets beside the rows */
 	st.sound = c.bufs.sound;
-	/* And each row's value color: Test This Build's name in accent-ink */
-	st.vcolors = c.bufs.vcol;
 	/* And its choices, so an option row's A opens its list (menu_choose) */
 	st.choices = c.bufs.choice;
 

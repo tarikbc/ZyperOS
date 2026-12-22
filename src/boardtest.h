@@ -15,6 +15,7 @@
 #define ZYPEROS_BOARDTEST_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "i18n_ids.h"
 
@@ -36,6 +37,16 @@ typedef struct { char fit[8], id[41], name[65], says[201], path[256]; int item, 
 /* The list zyperos-tests wrote: how many of its tests, max at most, are in
  * out. None when the file is not there */
 int btest_list_read(const char *file, btest_test *out, int max);
+
+/* A test file's script, for The Script: its bytes after the header, ended
+ * with a NUL that *len does not count; the caller's to free. NULL for a file
+ * that is not there or has no header. To be read by a person: what runs is
+ * the copy the helper checks */
+char *btest_script_read(const char *file, size_t *len);
+/* The keys of the questions a script asks, each once, in its order, as far as
+ * its text names them (a key the shell makes is not one); how many, max at
+ * most, are in keys */
+int btest_script_asks(const char *script, char keys[][33], int max);
 
 typedef enum { BTEST_STARTING, BTEST_STEP, BTEST_ASK, BTEST_UNDO, BTEST_DONE, BTEST_STOPPED, BTEST_TIMEOUT, BTEST_FAILED, BTEST_REFUSED } btest_state;
 typedef struct { btest_state state; int seq, step, total, nanswers; char words[201], answer[7][49], error[161]; } btest_status;

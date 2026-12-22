@@ -1728,7 +1728,7 @@ where it was.)*
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, USB Accessories, Developer Mode, ScreenScraper, RetroAchievements (the accounts, 11.53) |
 | **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), About ZyperOS (11.13), Developer Tools (while Developer Mode is on, 11.80) |
-| **Help** | Test This Build (a test build only, 11.85), Controls, Show Tutorial, Report a Bug (11.84), Suggest an Idea (11.86) |
+| **Help** | Controls, Show Tutorial, Report a Bug (11.84), Suggest an Idea (11.86), Tests and Fixes (11.88) |
 
 *(2026-12-22: the last tab was **About**, and mixed facts about the handheld,
 how the buttons work, telling us things and developer pages. It is **Help**
@@ -13129,8 +13129,8 @@ shots: `--report off|sending|sent|failed|limit|what`, the board from
 ### 11.85 Test This Build
 
 On a test build only, a release candidate (`-rc.N`) or a test card's build
-whose last word is test (`-...-test.N`, tools/test-card.sh), MENU > Help's
-first row (*2026-12-22*), its value the build's name (`rc.3`) in **accent-ink**
+whose last word is test (`-...-test.N`, tools/test-card.sh), the first row
+of MENU > Help > Tests and Fixes (11.88, *2026-12-22*), its value the build's name (`rc.3`) in **accent-ink**
 (`report_test_build`, src/reportlink.h; no row on a release, a kit or an
 integration build). *(My picks in the Tests and Pack lab, 2026-12-18: the
 tests on the handheld, one screen, three steps; the logs after the tests,
@@ -13179,7 +13179,7 @@ Last Step again until the next version.
 **The first start** of a test build, once a version (`testbuild.asked`):
 on the shelf, after the tutorial or a game the start went back into, a
 question with two answers, **This Is a Test Build**, "Thank you for testing
-1.1.2-rc.3! Your tests are in MENU › Help › Test This Build.", Later or
+1.1.2-rc.3! Your tests are in MENU › Help › Tests and Fixes.", Later or
 **Start Testing** (the cursor on it), which opens the screen. Kept as asked
 whatever the answer, but POWER. Never in a shot, nor in a check's headless
 run; a host's desk build tries a test build with `--test-build VERSION` or
@@ -13189,9 +13189,9 @@ run; a host's desk build tries a test build with `--test-build VERSION` or
 Board has the logs, **deny** on A where there is nothing to press.
 
 **Checks.** `check-reportlink`: the tests' link and which versions are test
-builds. `check-menus`: the row first in Help on a test build, its value in
-accent-ink, none on a release. `check-confirm`: the three questions. The
-i18n shots `menu-help-test`, `testbuild-start`, `testbuild-sending`,
+builds. `check-menus`: it is no row of MENU. `check-confirm`: the three
+questions. The i18n shots `boardtest-list-build` (the row first, its value in
+accent-ink), `boardtest-empty-build`, `testbuild-start`, `testbuild-sending`,
 `testbuild-failed`, `testbuild-limit`, `testbuild-last`,
 `testbuild-last-off`, `ask-test-start`, `ask-test-done` and
 `ask-test-done-off`. Host shots: `--testbuild
@@ -13262,3 +13262,71 @@ from `tools/designdef.py`; the pictures from `tools/board-art.py`.
 **Checks.** `portal/test/notify.test.js` (the news, the marks, the language, a
 title that is markup, and nothing a mail program refuses) and
 `portal/test/email.test.js` (the sign-in letter).
+
+### 11.88 Tests and Fixes
+
+MENU > Help's last row (*2026-12-22*), on every image with a key to check a
+test with (`/etc/zyperos/update-keys/`): one page for what a tester is asked
+to run. On a test build its first row is Test This Build (11.85). Under it
+the signed tests in the card's `Tests` folder, a row each: its name, and the
+number of its Board item (`#220`). *(My picks in the board tests lab, but for
+its place in MENU, which is Help's now.)*
+
+**The page.** A test that does not run here is a quiet row the cursor passes,
+its value the reason: Other handheld, Update ZyperOS, Older ZyperOS, Ended or
+Damaged. Under the rows "Nothing runs until you start it.", and with no test
+"Copy a test into the card's Tests folder.". The tests are read and their
+signatures checked beside the launcher; until they are, the note is "Reading
+the card's tests.".
+
+**A test's page** has the test's name for its heading, what it does over the
+rows in **text-soft**, and three rows: **Start Test** (the most minutes it can
+take), **Read the Script** (its lines) and **What It Sends**. *The Script* is
+the whole script in the **meta** role, a line at a time with Up and Down, the
+more marks above and below it, and a byte that is no letter drawn as `?`, so
+nothing in it is hidden. *What It Sends* is read-only with no keys said, as
+Report a Bug's: the handheld, the version, your answers, this test's log. Start Test
+says why where it cannot: the battery under 20% with no charger, a game open,
+an update downloading, the last test still ending.
+
+**A running test** is one panel:
+
+| Moment | Panel |
+|---|---|
+| A step | "Step 3 of 5", its words centered in **text**, the progress bar (**accent-ink** on **track**) at the step; **B** Stop |
+| A question | its words as the heading, its answers centered, Not Sure always last; **A** Choose, **X** Again (the step runs again), **B** Stop. Words too long for a heading stand over the answers, under the step's heading, in **meta** past two lines |
+| Stop | a question with two answers (11.3), **Stop the Test**: "Everything goes back as it was.", **Go On** (the cursor on it) or Stop. The test goes on behind it |
+| The undo | **Putting It Back**, "This takes a few seconds.", no keys |
+
+MENU is B here: it asks to stop, and never leaves a running test. POWER, and
+the battery at its end, stop the test with no question; Putting It Back
+stands until all is back, and then the handheld goes off.
+
+**Nothing else starts while a test runs**: no screensaver, no Auto Off, no
+question about a cable or an update, no MP4, no game asked for from a
+computer; Downloads and Sync wait. The lights are the test's: the launcher
+says nothing to them until it ends, and then what they last missed.
+
+**Your Answers** has a row for each question the script asks, `Not run` for
+one it did not reach, and over them in **meta** "Report a Bug sends them with
+your logs.", or that the test took too long or had a problem. More than fit
+have the cursor, and the keys stay under them. **A** Keep writes them to
+`board-tests.log` beside the logs, then says "Kept on the card."; "Not kept.
+The card did not take it." has **A** Try Again. **B** Don't Keep drops them.
+
+**The Test Stopped Early.** A test a restart cut short is asked about once a
+start, on the shelf, after Test This Build's own first question: "The test
+stopped at step 4. All is back as it was. Keep the answers?", Not Now or
+**Keep** (the cursor on it). Not Now asks again at the next start. A launcher
+that crashed asks once the test it left behind has put everything back.
+
+**Motion and sound.** The panels swap as MENU's pages do. **accept** on an
+answer, **deny** on a key with nothing to do or an answer already given,
+**reward** once the answers are kept.
+
+**Checks.** `check-board-test`: the helper, what the launcher reads of it and
+says to it, and the questions a script names. `check-menus`: the row.
+`check-confirm`: the two questions. `check-sidelights`: the lights held.
+`check-taskhold`: Auto Off held. The i18n shots `boardtest-*`,
+`ask-boardtest-stop` and `ask-boardtest-early`. Host shots: `--boardtest
+STATE` (src/main.c lists them).

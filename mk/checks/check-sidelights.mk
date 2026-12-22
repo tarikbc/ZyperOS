@@ -8,4 +8,5 @@ CHECKS += check-sidelights
 #| for Red, read by the gauge as written and changing no part, and its two colours read from a
 #| stand-in of each board's tree under /sys/class/leds (the R36S's red and green, a tree's blue;
 #| none for a clone's one red LED, the Pixel 2's four, one colour, the same twice or a word no
-#| accent has)
+#| accent has); and the lights held while a Board Test has them: nothing said, and the last dark
+#| and move lines said once they are let go

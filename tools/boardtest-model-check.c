@@ -289,6 +289,44 @@ static void locks(void)
 	unlink(run);
 }
 
+/* A test file's script, for The Script, and the questions it asks */
+static void scripts(void)
+{
+	static const char head[] = "zyperos-script 1\nkind test\nsays sign \xc3\xa9 end\nend 3\nsign key AAAA\n";
+	static const char sh[] =
+		"#!/bin/sh\n"
+		"# ask nobody \"in a comment\"\n"
+		"test() {\n"
+		"\tstep 1 2 \"ask you what is lit\"; ask one \"Which?\" Red Blue\n"
+		"\tif a=$(ask 'two' \"Lit?\" Yes No) && ask \"three\" \"And?\" A; then ask one \"Which, again?\" Red; fi\n"
+		"\tfor l in 1 2; do ask \"led$l\" \"Lit?\" Yes; done\n"
+		"\techo ask four; task five; ask_it six; ask Seven x; ask\n"
+		"}\n";
+	const char *file = at("one.test");
+	char whole[sizeof head + sizeof sh], keys[4][33], *got;
+	size_t len = 1;
+	int n;
+
+	printf("the script and its questions\n");
+	snprintf(whole, sizeof whole, "%s%s", head, sh);
+	put(file, whole);
+	got = btest_script_read(file, &len);
+	CHECK(got && len == strlen(sh) && !strcmp(got, sh), "the script, from after the signature");
+	n = got ? btest_script_asks(got, keys, 4) : 0;
+	CHECK(n == 3 && !strcmp(keys[0], "one") && !strcmp(keys[1], "two") && !strcmp(keys[2], "three"),
+	      "its questions, each once, in the script's order");
+	CHECK(got && btest_script_asks(got, keys, 2) == 2, "no more than there is room for");
+	free(got);
+	put(file, head);
+	got = btest_script_read(file, &len);
+	CHECK(got && !len && !btest_script_asks(got, keys, 4), "an empty script");
+	free(got);
+	put(file, sh);
+	CHECK(!btest_script_read(file, &len) && !len, "not a test file: none");
+	unlink(file);
+	CHECK(!btest_script_read(file, &len), "no file: none");
+}
+
 static void saves(void)
 {
 	const char *log = at("logs/" BTEST_LOG_NAME), *part = at("logs/" BTEST_LOG_NAME ".new"), *script = at("run/log");
@@ -425,6 +463,7 @@ int main(int argc, char **argv)
 	journals();
 	says();
 	locks();
+	scripts();
 	saves();
 	blocked();
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", top);

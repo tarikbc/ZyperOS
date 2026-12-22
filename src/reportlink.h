@@ -35,8 +35,8 @@ typedef struct {
 	const char *restart;   /* lastboot's code ("K1W · 0.6 s"), or NULL */
 	const char *ticket;    /* the Board's ticket for the logs sent, or NULL */
 	/* The Board's page: NULL or "r" its report form; "t" a test build's
-	 * tests (MENU > Help > Test This Build), which takes the board as b=
-	 * alone, never an older card's panel or clone */
+	 * tests (Tests and Fixes > Test This Build), which takes the board as
+	 * b= alone, never an older card's panel or clone */
 	const char *page;
 	/* k=: the form's kind, "i" an idea (MENU > Help > Suggest an Idea), or
 	 * NULL for a bug */

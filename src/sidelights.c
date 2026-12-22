@@ -352,14 +352,42 @@ int side_lights_level_line(char *out, size_t cap, bool volume, int val, int max)
 	return snprintf(out, cap, "level %s %d %d", volume ? "volume" : "brightness", val, max);
 }
 
+/* The lines the gauge keeps as a state, by their first word, and the last of
+ * each while the lights are held */
+static struct {
+	const char *word;
+	char fifo[64], line[64];
+} kept[] = { { "dark ", "", "" }, { "move ", "", "" } };
+static bool held;
+
+void side_lights_hold(bool on)
+{
+	size_t i;
+
+	held = on;
+	for (i = 0; !on && i < sizeof kept / sizeof *kept; i++) {
+		if (kept[i].line[0]) side_lights_say_to(kept[i].fifo, kept[i].line);
+		kept[i].line[0] = '\0';
+	}
+}
+
 bool side_lights_say_to(const char *fifo, const char *line)
 {
 	char buf[64];
 	sigset_t pipe_sig, old;
 	ssize_t w;
 	int fd, n = snprintf(buf, sizeof buf, "%s\n", line);
+	size_t i;
 
 	if (n <= 1 || n >= (int)sizeof buf) return false;
+	if (held) {
+		for (i = 0; i < sizeof kept / sizeof *kept; i++) {
+			if (strncmp(line, kept[i].word, strlen(kept[i].word))) continue;
+			snprintf(kept[i].fifo, sizeof kept[i].fifo, "%s", fifo);
+			snprintf(kept[i].line, sizeof kept[i].line, "%s", line);
+		}
+		return false;
+	}
 	/* O_NONBLOCK: open fails at once with no reader, and a full pipe is
 	 * EAGAIN rather than a wait. No O_CREAT: only the gauge makes it. */
 	fd = open(fifo, O_WRONLY | O_NONBLOCK | O_CLOEXEC);

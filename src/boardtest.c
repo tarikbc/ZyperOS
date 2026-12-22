@@ -16,6 +16,7 @@
 #define ANSWERS_CAP (64u << 10)        /* far more presses than 900 seconds hold */
 #define JOURNAL_CAP (ANSWERS_CAP + 1024)
 #define LIST_LINE   1024               /* a path, a name, what it says and the numbers */
+#define FILE_CAP    ((16u + 256u) << 10)   /* a test file's header and script at their most */
 #define SCRIPT_LOG  (64u << 10)        /* the helper keeps no more */
 
 btest_place btest_at = { .run = BTEST_RUN_DIR };
@@ -179,6 +180,98 @@ int btest_list_read(const char *file, btest_test *out, int max)
 	while (n < max && (line = next_line(&at, data + len)))
 		if (list_line(line, out + n)) n++;
 	free(data);
+	return n;
+}
+
+/* ---- the script ---- */
+
+char *btest_script_read(const char *file, size_t *len)
+{
+	size_t n;
+	char *data = read_file(file, FILE_CAP, false, &n, NULL), *end;
+
+	*len = 0;
+	if (!data) return NULL;
+	/* The header ends with its end line and, right after it, the sign one */
+	end = strstr(data, "\nend ");
+	if (end) end = strchr(end + 1, '\n');
+	if (end && !strncmp(end, "\nsign ", 6)) end = strchr(end + 1, '\n');
+	else end = NULL;
+	if (strncmp(data, "zyperos-script ", 15) || !end) {
+		free(data);
+		return NULL;
+	}
+	end++;
+	*len = n - (size_t)(end - data);
+	memmove(data, end, *len + 1);
+	return data;
+}
+
+/* The question's key after an ask at s, into keys when it is a new one */
+static int add_key(const char *s, char keys[][33], int n, int max)
+{
+	char quote = 0;
+	size_t len;
+	int i;
+
+	s += strspn(s, " \t");
+	if (*s == '"' || *s == '\'') quote = *s++;
+	len = strspn(s, "abcdefghijklmnopqrstuvwxyz0123456789_-");
+	if (!len || len >= sizeof keys[0] || (quote ? s[len] != quote : !strchr(" \t", s[len]) || !s[len])) return n;
+	for (i = 0; i < n; i++)
+		if (strlen(keys[i]) == len && !strncmp(keys[i], s, len)) return n;
+	if (n == max) return n;
+	memcpy(keys[n], s, len);
+	keys[n][len] = 0;
+	return n + 1;
+}
+
+int btest_script_asks(const char *script, char keys[][33], int max)
+{
+	/* The shell's words that a command comes after */
+	static const char *const before[] = { "if", "then", "elif", "else", "while", "until", "do", "time", "!", "{" };
+	const char *s = script;
+	/* The next word is a command's name, not an argument */
+	bool command = true;
+	int n = 0;
+
+	while (*s) {
+		const char *word = s;
+		size_t len, i;
+
+		if (*s == '\n' || strchr(";&|()`", *s)) {
+			command = true;
+			s++;
+			continue;
+		}
+		if (*s == ' ' || *s == '\t') {
+			s++;
+			continue;
+		}
+		if (*s == '#') {
+			s += strcspn(s, "\n");
+			continue;
+		}
+		/* To the word's end; what is quoted is not looked into, but for
+		 * the command a "$(" starts */
+		for (; *s && !strchr(" \t\n;&|()`", *s); s++) {
+			if (*s == '\\' && s[1]) {
+				s++;
+			} else if (*s == '\'') {
+				s += strcspn(s + 1, "'") + 1;
+				if (!*s) break;
+			} else if (*s == '"') {
+				for (s++; *s && *s != '"' && strncmp(s, "$(", 2); s++)
+					if (*s == '\\' && s[1]) s++;
+				if (*s != '"') break;
+			}
+		}
+		len = (size_t)(s - word);
+		if (!command) continue;
+		if (len == 3 && !strncmp(word, "ask", 3)) n = add_key(s, keys, n, max);
+		for (i = 0, command = false; i < sizeof before / sizeof *before; i++)
+			if (strlen(before[i]) == len && !strncmp(word, before[i], len)) command = true;
+	}
 	return n;
 }
 

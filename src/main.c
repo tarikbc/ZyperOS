@@ -209,6 +209,8 @@
 #include "player2_screen.h"
 #include "report_screen.h"
 #include "testbuild_screen.h"
+#include "boardtest.h"
+#include "boardtest_screen.h"
 #include "link_screen.h"
 #include "tour_screen.h"
 #include "devmode_screen.h"
@@ -4016,6 +4018,8 @@ void usb_auto_save(bool on)
 bool g_usb_offer_due;
 /* A test build's first start: its question due (src/testbuild_screen.h) */
 static bool g_testbuild_due;
+/* The question about a Board Test that was cut short (boardtest_early) */
+static bool g_boardtest_due;
 
 void usb_offer_count(void)
 {
@@ -7916,13 +7920,19 @@ int main(int argc, char *argv[])
 		/* MENU > Help > Report a Bug: off, sending, sent, failed, limit,
 		 * what; idea, Suggest an Idea */
 		else if (!strcmp(argv[i], "--report") && i + 1 < argc) shot_report = argv[++i];
-		/* MENU > Help > Test This Build: start, sending, failed, limit,
-		 * last, last-off */
+		/* MENU > Help > Tests and Fixes > Test This Build: start,
+		 * sending, failed, limit, last, last-off */
 		else if (!strcmp(argv[i], "--testbuild") && i + 1 < argc) shot_testbuild = argv[++i];
+		/* MENU > Help > Tests and Fixes, a signed test's screens: list,
+		 * empty, reading, unread, page, script, sends, starting, step,
+		 * ask, ask-long, undo, answers, answers-none and -many,
+		 * -timeout and -failed, keeping, kept, not-kept, early-first,
+		 * and why none starts: battery, game, update, busy, no-start */
+		else if (!strcmp(argv[i], "--boardtest") && i + 1 < argc) shot_boardtest = argv[++i];
 #ifdef ZYPEROS_DESK
 		/* --test-build VERSION: a host's desk build as that version for
 		 * Test This Build (src/testbuild_screen.c's tb_version), to see a
-		 * test build's Help tab and screen on a build that is not one */
+		 * test build's rows and screen on a build that is not one */
 		else if (!strcmp(argv[i], "--test-build") && i + 1 < argc) setenv("ZYPEROS_DESK_VERSION", argv[++i], 1);
 #endif
 		else if (!strcmp(argv[i], "--about")) {
@@ -9418,6 +9428,8 @@ int main(int argc, char *argv[])
 	if (!shot_path) unlink(PM_RAN);
 	/* A test build's question, once a version, asked on the shelf below */
 	g_testbuild_due = !shot_path && testbuild_offer_due();
+	/* And a Board Test's that this start found stopped halfway */
+	g_boardtest_due = !shot_path && boardtest_early_due();
 
 	/* Drawing only when something changed. See g_redraw_at.
 	 *
@@ -9628,6 +9640,13 @@ int main(int argc, char *argv[])
 		if (g_testbuild_due && a.running) {
 			g_testbuild_due = false;
 			testbuild_offer(&a);
+		}
+		/* A Board Test cut short, once a start: after a restart at the
+		 * shelf's first turn; after a launcher that crashed, once the
+		 * test left behind has put everything back */
+		if (g_boardtest_due && a.running && !btest_running()) {
+			g_boardtest_due = false;
+			boardtest_early(&a);
 		}
 		/* A phone's USB tethering (phonelink.h): its link set up and its
 		 * lease asked for, the phone message gone once it has its address,

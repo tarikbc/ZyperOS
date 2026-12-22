@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "zyperdraw.h"
+#include "boardtest_screen.h"
 #include "zyper.h"
 #include "link_screen.h"
 
@@ -596,8 +597,8 @@ bool battery_empty(void)
  * Downloads lanes (covers, videos, names and details, achievements, cheats),
  * System Update's download and install, PortMaster's installer, the library
  * read again, the second card read, checked, repaired or listed, Storage's
- * walk, File Transfer's copies, MP4's covers, an SSH session - holds Auto
- * Off the way the charger does. A job that is a state of its own is asked
+ * walk, File Transfer's copies, MP4's covers, a Board Test, an SSH session -
+ * holds Auto Off the way the charger does. A job that is a state of its own is asked
  * here, each from its own state; a job that is a loop says so with
  * task_note. A new job is one of the two, never a clock reset of its own:
  * three of them held the clock each their own way and the rest did not hold
@@ -617,6 +618,7 @@ bool long_task_busy(void)
 		.cheats       = cheats_running(),
 		.portmaster   = pm_installing(),
 		.library      = lib_read_busy(),
+		.board_test   = boardtest_on(),
 		.in_game      = dlq_in_game(),
 	};
 	const char *what = task_holding(&asked, plat_now_ms());

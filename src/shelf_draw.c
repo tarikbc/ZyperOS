@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "boardtest_screen.h"
 #include "ds/hover.h"
 #include "link_screen.h"
 #include "shelf_draw.h"
@@ -334,7 +335,9 @@ bool tick_theme(app *a)
 	 * them writes the shown one down */
 	if (ds_hover_showing()) return false;
 	tick_boot_theme();
-	tick_update_daily(false);
+	/* No look for an update, and no download gone on with, while a Board
+	 * Test runs: its script has the handheld to itself */
+	if (!boardtest_on()) tick_update_daily(false);
 	/* Night Mode's hour: the table, not the theme, so nothing to redraw */
 	plat_night_tick();
 	turned = theme_tick();

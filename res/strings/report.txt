@@ -294,7 +294,8 @@ it = Attiva il Wi-Fi
 vi = Bật Wi-Fi
 ko = Wi-Fi 켜기
 
-# MENU > Help > Test This Build (src/testbuild_screen.c, DESIGN.md 11.85): on
+# MENU > Help > Tests and Fixes > Test This Build (src/testbuild_screen.c,
+# DESIGN.md 11.85): on
 # a test build only (a release candidate, a test card), a screen with a QR code
 # that opens the build's tests on the Board, three numbered steps beside it,
 # and the logs sent on I'm Done; and the one-time question at the build's
@@ -302,7 +303,7 @@ ko = Wi-Fi 켜기
 # its code opening the Board's form on an idea.
 
 [report.test_row]
-note = MENU's Help tab: the first row on a test build, its value the build's name (rc.3), and the screen's name beside its QR code (label size, two lines at most). A named row: Title Case in English, as the language writes a row. The question report.test_ask names it.
+note = MENU > Help > Tests and Fixes: the first row on a test build, its value the build's name (rc.3), and the screen's name beside its QR code (label size, two lines at most). A named row: Title Case in English, as the language writes a row.
 en = Test This Build
 zh-Hans = 测试此版本
 es = Probar esta versión
@@ -419,17 +420,17 @@ vi = Đây là bản thử nghiệm
 ko = 테스트 빌드입니다
 
 [report.test_ask]
-note = The question's words: thanks, with the version (%s, 1.1.2-rc.3), and where the tests are. MENU is the button's name; Help is MENU's tab (sysmenu.tab_help); the last is report.test_row. › stays.
-en = Thank you for testing %s! Your tests are in MENU › Help › Test This Build.
-zh-Hans = 感谢你测试 %s！你的测试在 MENU › 帮助 › 测试此版本。
-es = ¡Gracias por probar %s! Tus pruebas están en MENU › Ayuda › Probar esta versión.
-pt-BR = Obrigado por testar %s! Seus testes estão em MENU › Ajuda › Testar esta versão.
-fr = Merci de tester %s ! Vos tests sont dans MENU › Aide › Tester cette version.
-de = Danke, dass du %s testest! Deine Tests sind unter MENU › Hilfe › Diesen Build testen.
-ja = %s のテストにご協力ありがとうございます！テストは MENU › ヘルプ › このビルドをテスト にあります。
-it = Grazie di provare %s! I tuoi test sono in MENU › Aiuto › Prova questa versione.
-vi = Cảm ơn bạn đã thử %s! Các bài thử ở MENU › Trợ giúp › Thử bản này.
-ko = %s 테스트에 감사드립니다! 테스트는 MENU › 도움말 › 이 빌드 테스트에 있습니다.
+note = The question's words: thanks, with the version (%s, 1.1.2-rc.3), and where the tests are. MENU is the button's name; Help is MENU's tab (sysmenu.tab_help); the last is boardtest.row. › stays.
+en = Thank you for testing %s! Your tests are in MENU › Help › Tests and Fixes.
+zh-Hans = 感谢你测试 %s！你的测试在 MENU › 帮助 › 测试与修复。
+es = ¡Gracias por probar %s! Tus pruebas están en MENU › Ayuda › Pruebas y correcciones.
+pt-BR = Obrigado por testar %s! Seus testes estão em MENU › Ajuda › Testes e correções.
+fr = Merci de tester %s ! Vos tests sont dans MENU › Aide › Tests et correctifs.
+de = Danke, dass du %s testest! Deine Tests sind unter MENU › Hilfe › Tests und Korrekturen.
+ja = %s のテストにご協力ありがとうございます！テストは MENU › ヘルプ › テストと修正 にあります。
+it = Grazie di provare %s! I tuoi test sono in MENU › Aiuto › Test e correzioni.
+vi = Cảm ơn bạn đã thử %s! Các bài thử ở MENU › Trợ giúp › Bài thử và bản sửa.
+ko = %s 테스트에 감사드립니다! 테스트는 MENU › 도움말 › 테스트와 수정에 있습니다.
 
 [report.test_start]
 note = The question's right answer: opens Test This Build now. An action in a button, Title Case in English. tight
