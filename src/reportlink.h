@@ -63,8 +63,8 @@ bool report_ticket(const char *body, char *out, size_t n);
  * of 1.1.2-rc.3, "r36s-test.7" of 1.1.1-r36s-test.7. A test build is a
  * release candidate (-rc.N) or a test card's build whose last word is test
  * (-...-test.N, tools/test-card.sh); a release, a kit and any other
- * pre-release are not: false, and "" in `out`. MENU > Help > Test This
- * Build (src/testbuild_screen.h) is there only on one. */
+ * pre-release are not: false, and "" in `out`. MENU > Help > Tests and
+ * Fixes > Test This Build (src/testbuild_screen.h) is there only on one. */
 bool report_test_build(const char *version, char *out, size_t n);
 
 #endif

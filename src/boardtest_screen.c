@@ -130,6 +130,7 @@ typedef enum { LIST_READING, LIST_READY, LIST_FAILED } list_state;
 static struct {
 	/* the card's tests */
 	long         listing;              /* the helper that reads them, 0 none */
+	bool         anew;                 /* it began before the list was asked for: again after it */
 	list_state   list;
 	btest_test   test[TESTS_MAX];
 	int          ntest;
@@ -220,7 +221,8 @@ static menu_style style(app *a)
 
 /* The helper reads the card's tests: it checks each one's signature, seconds
  * of work for a card with many large files. One still at it from the last
- * time the page was open goes on. */
+ * time the page was open may have passed over what was copied since: it is
+ * not this visit's, and another starts at its end (list_step). */
 static void list_start(void)
 {
 	static char helper[PATH_MAX], dir[PATH_MAX], out[PATH_MAX];
@@ -230,7 +232,8 @@ static void list_start(void)
 
 	g_bt.list = LIST_READING;
 	g_bt.ntest = 0;
-	if (g_bt.listing) return;
+	g_bt.anew = g_bt.listing != 0;
+	if (g_bt.anew) return;
 	snprintf(helper, sizeof helper, "%s/zyperos-tests", P_ROOT);
 	snprintf(dir, sizeof dir, "%s/Tests", P_CARD);
 	in_run("list", out);
@@ -247,6 +250,11 @@ static void list_step(void)
 
 	if (!g_bt.listing || !spawn_ended(g_bt.listing, &status)) return;
 	g_bt.listing = 0;
+	if (g_bt.anew) {
+		list_start();
+		redraw_now();
+		return;
+	}
 	g_bt.list = status ? LIST_FAILED : LIST_READY;
 	g_bt.ntest = status ? 0 : btest_list_read(in_run("list", out), g_bt.test, TESTS_MAX);
 	fprintf(stderr, "board tests: %d on the card%s\n", g_bt.ntest, status ? ", the list not made" : "");

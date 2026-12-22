@@ -159,6 +159,10 @@ the card's other partitions, a USB drive. Nothing it changes there itself is
 put back. A program it starts with an environment of its own can outlive a
 killed test run.
 
+The signature guards against a bad `.zytest` file, not against a card whose
+`ZyperOS` folder someone else wrote: the program that checks it is in that
+folder.
+
 ## Signing
 
 ```sh
@@ -183,6 +187,8 @@ Before typing the number, check:
   own files give for what the test is about. A free pin is not a safe one.
 - Everything it writes itself, `undo` writes back.
 - `says` is what the script does, and nothing it prints or asks is private.
+- It prints no Wi-Fi or Bluetooth names, as `iw` and `bluetoothctl` give
+  them: those are not masked in the log.
 - `handheld` and `board` name no more boards than the lines are right for,
   and `version` and `ends` are no wider than the test needs.
 

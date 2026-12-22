@@ -7930,9 +7930,11 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--testbuild") && i + 1 < argc) shot_testbuild = argv[++i];
 		/* MENU > Help > Tests and Fixes, a signed test's screens: list,
 		 * empty, reading, unread, page, script, sends, starting, step,
-		 * ask, ask-long, undo, answers, answers-none and -many,
-		 * -timeout and -failed, keeping, kept, not-kept, early-first,
-		 * and why none starts: battery, game, update, busy, no-start */
+		 * ask, ask-long, ask-seven, undo, answers, answers-none, -many,
+		 * -timeout, -failed and -restart, keeping, clearing, kept,
+		 * not-kept, early-first, early-restart, early-first-restart,
+		 * done-restart, and why none starts: battery, game, update,
+		 * busy, no-start, changed */
 		else if (!strcmp(argv[i], "--boardtest") && i + 1 < argc) shot_boardtest = argv[++i];
 #ifdef ZYPEROS_DESK
 		/* --test-build VERSION: a host's desk build as that version for

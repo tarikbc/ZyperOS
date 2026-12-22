@@ -336,7 +336,32 @@ case $1 in test) until ask color "Which color?" {' '.join(f'"{c}"' for c in SIX)
         check(dw.until(lambda: refusals() == 2 and w.at(PAGE)), 'Read the Script: no other test\'s script, the page closes')
         check(w.to('down', 'Six Colors', PAGE), 'and the tests are listed anew')
 
-        check(w.step('a', 'Six Colors', 'Start Test'), 'the page of Six Colors')
+        print('a listing left from an earlier visit:')
+        gate, listed = tmp / 'gate', tmp / 'listed'
+        os.mkfifo(gate)
+        program.unlink()
+        program.write_text(f'''#!/bin/sh
+'{HELPER}' "$@"
+s=$?
+if [ -p '{gate}' ]; then
+	: > '{listed}'
+	cat '{gate}' > /dev/null
+fi
+exit $s
+''')
+        program.chmod(0o755)
+        check(w.step('b', 'Help', PAGE) and w.step('a', PAGE) and dw.until(listed.exists), 'the card is read, slowly')
+        check(w.step('b', 'Help', PAGE), 'the page left meanwhile')
+        sign(tmp, tests / 'd.zytest', script, version, id='120-late-1', item='120', name='Late Lights')
+        check(w.step('a', PAGE), 'a test copied to the card, and the page opened again')
+        # Taken once the listing waits there: with no reader the open fails
+        fds = []
+        check(dw.until(lambda: fds.append(os.open(gate, os.O_WRONLY | os.O_NONBLOCK)) or True), 'the first listing ends')
+        gate.unlink()
+        for fd in fds:
+            os.close(fd)
+        check(dw.until(lambda: 'Late Lights' in w.drawn()), 'it is there: the earlier listing is not taken for this one')
+        check(w.to('down', 'Six Colors', PAGE) and w.step('a', 'Six Colors', 'Start Test'), 'the page of Six Colors')
 
         print('a helper that does not start:')
         text = 'file /a.zytest\nid 1-old-1\nitem 1\nname Old\nended stopped\n'

@@ -233,8 +233,9 @@ int main(void)
 		}
 	}
 	if (!fails)
-		printf("check-confirm: 57 questions, 40 marked as losing something, B the safe answer or "
-		       "none, the second card's, Report a Bug's, Test This Build's and an early-ended test's starting on their right answer, the keys, "
+		printf("check-confirm: 58 questions, 40 marked as losing something, B the safe answer or "
+		       "none, the second card's, Report a Bug's, Test This Build's, an early-ended test's and "
+		       "a done test's starting on their right answer, the keys, "
 		       "and the words in %d "
 		       "languages\n", LANG_COUNT);
 	return fails ? 1 : 0;
