@@ -358,5 +358,8 @@ void up_manifest_free(up_manifest *m)
 
 bool up_manifest_verify(const up_manifest *m, const char *keys_dir, char *err, size_t errn)
 {
-	return up_verify(m->text, m->body_len, m->sig, m->keyid, keys_dir, err, errn);
+	char what[160];
+
+	if (up_verify(m->text, m->body_len, m->sig, m->keyid, keys_dir, what, sizeof what)) return true;
+	return fail(err, errn, "%s", what, 0);
 }

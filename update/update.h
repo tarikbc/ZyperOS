@@ -108,7 +108,9 @@ int up_tag_kind(const char *tag);
 /* Signatures and sums (update/sign.c), which needs nothing of the list's.
  *
  * sig over len bytes of text, against <keys_dir>/<keyid>.pem, whose key's
- * own id must be keyid. On failure, err says why, in words for the log. */
+ * own id must be keyid; a keyid that is not 16 lower case hex digits is
+ * refused before any file is opened. On failure, err says why, in words for
+ * the log. */
 bool up_verify(const void *text, size_t len, const unsigned char sig[64], const char *keyid,
                const char *keys_dir, char *err, size_t errn);
 /* A signature as a sign line writes it: 64 bytes in 88 characters of base64 */

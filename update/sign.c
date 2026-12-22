@@ -12,14 +12,14 @@
 
 #include "update.h"
 
-/* The words are the release list's (manifest.c's errors), in the log and in
- * the status the player reads */
+/* The words go to the log and to the status the player reads; the caller says
+ * which file they are about */
 static bool fail(char *err, size_t n, const char *fmt, const char *a)
 {
 	if (err && n) {
 		char what[160];
 		snprintf(what, sizeof what, fmt, a ? a : "");
-		snprintf(err, n, "manifest: %s", what);
+		snprintf(err, n, "%s", what);
 	}
 	return false;
 }
@@ -92,11 +92,15 @@ bool up_verify(const void *text, size_t len, const unsigned char sig[64], const 
 	EVP_MD_CTX *ctx;
 	bool ok;
 
+	/* The key id is the file's own words and names a file here: nothing
+	 * but a key id's 16 hex digits gets into the path */
+	if (strspn(keyid, "0123456789abcdef") != 16 || keyid[16])
+		return fail(err, errn, "the key id is not 16 hex digits", NULL);
 	snprintf(path, sizeof path, "%s/%s.pem", keys_dir, keyid);
 	k = read_key(path);
 	if (!k) return fail(err, errn, "signed with key %s, which this system does not have", keyid);
 	/* The file's name is only where to look: the key inside must be the one
-	 * the manifest names */
+	 * the signature line names */
 	if (!key_id_of(k, id) || strcmp(id, keyid)) {
 		EVP_PKEY_free(k);
 		return fail(err, errn, "key file %s holds another key", keyid);

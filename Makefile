@@ -984,6 +984,21 @@ build-native/theme-check: tools/theme-check.c src/theme.c src/theme.h src/look.c
 check-update: build-native/zyperos-update
 	@sh tools/update-check.sh
 
+# The signed test file's reader (boardtest/): a later program runs its script
+# as root, so the check reads cut and changed files under the sanitizers,
+# where the compiler has them. Skips without OpenSSL 3's libcrypto.
+BOARD_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address,undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+ZYTEST_SRC = tools/zytest-check.c boardtest/zytest.c update/manifest.c update/sign.c
+check-board-test: build-native/zytest-check
+	@./build-native/zytest-check
+
+build-native/zytest-check: $(ZYTEST_SRC) boardtest/zytest.h update/update.h FORCE
+	@mkdir -p build-native
+	@if pkg-config --atleast-version=3.0 libcrypto 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -O1 -g -D_GNU_SOURCE $(BOARD_SAN) \
+		      $$(pkg-config --cflags libcrypto) -o $@ $(ZYTEST_SRC) $$(pkg-config --libs libcrypto); \
+	else printf '#!/bin/sh\necho "check-board-test: skipped (needs OpenSSL 3)"\n' > $@; chmod +x $@; fi
+
 # What MENU > System Update says in each state (src/sysupdate.c), held to
 # the update lab's screens
 check-sysupdate: build-native/sysupdate-check
