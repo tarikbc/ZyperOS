@@ -5,7 +5,9 @@
  * A script from such a file runs as root, so damaged, cut and changed files
  * are read too, each in a buffer of its own size for the sanitizers.
  *
- *     make check-board-test */
+ *     make check-board-test
+ *     build-native/zytest-check parse FILE         (a header alone)
+ *     build-native/zytest-check verify FILE KEYS   (a whole signed file) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -420,10 +422,39 @@ static void check_damaged(const char *keys)
 	ck(changed, "a changed byte of the signed part never passes");
 }
 
-int main(void)
+/* tools/board-test.sh and its check: the file at path as the handheld reads
+ * it, its header only (keys NULL), or also its signature by a key in keys and
+ * its script */
+static int read_file(const char *path, const char *keys)
+{
+	static char data[ZT_HEADER_MAX + ZT_SCRIPT_MAX + 1];
+	zt_header h;
+	char err[200];
+	FILE *f = fopen(path, "rb");
+	size_t n;
+
+	if (!f) { printf("test: %s cannot be read\n", path); return 1; }
+	n = fread(data, 1, sizeof data, f);
+	fclose(f);
+	if (!zt_parse(data, n, &h, err, sizeof err) || (keys && !zt_verify(data, &h, keys, err, sizeof err))) {
+		puts(err);
+		return 1;
+	}
+	if (keys && !zt_script_ok(data, n, &h)) {
+		puts("test: the script is not the one the header names");
+		return 1;
+	}
+	puts("zytest: ok");
+	return 0;
+}
+
+int main(int argc, char **argv)
 {
 	char tmp[] = "/tmp/zytest.XXXXXX", keys[64], path[600];
 
+	if (argc == 3 && !strcmp(argv[1], "parse")) return read_file(argv[2], NULL);
+	if (argc == 4 && !strcmp(argv[1], "verify")) return read_file(argv[2], argv[3]);
+	if (argc != 1) return 2;
 	printf("check-board-test:\n");
 	if (!mkdtemp(tmp)) return 2;
 	snprintf(keys, sizeof keys, "%s/keys", tmp);

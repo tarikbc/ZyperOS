@@ -990,10 +990,12 @@ CHECK_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address
 
 # The signed test file's reader (boardtest/): a later program runs its script
 # as root, so the check reads cut and changed files under the sanitizers,
-# where the compiler has them. Skips without OpenSSL 3's libcrypto.
+# where the compiler has them, and signs some (tools/board-test.sh). Skips
+# without OpenSSL 3.
 ZYTEST_SRC = tools/zytest-check.c boardtest/zytest.c update/manifest.c update/sign.c
 check-board-test: build-native/zytest-check
 	@./build-native/zytest-check
+	@sh tools/board-test-check.sh
 
 build-native/zytest-check: $(ZYTEST_SRC) boardtest/zytest.h update/update.h FORCE
 	@mkdir -p build-native
