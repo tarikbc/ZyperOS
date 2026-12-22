@@ -769,9 +769,10 @@ bool charge_instead(app *a)
 	playing_mark_clean();
 	anim_poweroff(a);
 	st = charging_until(a);
-	if (st == CS_START && !btest_put_back())
+	if (st == CS_START && !btest_put_back()) {
 		plat_request_reboot();
-	else if (st == CS_START) {
+		plat_backlight(false, "restart after a test");
+	} else if (st == CS_START) {
 		FILE *f = fopen(plat_flag(CHG_RESTART), "w");
 
 		if (f) fclose(f);

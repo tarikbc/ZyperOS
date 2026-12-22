@@ -6,6 +6,7 @@ CHECKS += check-board-test-walk
 #| `board-tests.log`; B's Stop with the undo run; Don't Keep with nothing written; seven answers in
 #| sight at once; POWER on Your Answers and in a test: off, and the next start asks; a helper
 #| killed: a restart asked for until there was one; on a charger, POWER held on the charging screen
-#| restarting the handheld when a test did not put all back, and only ZyperOS when none did; Start Test with answers not decided about; a
-#| helper that does not start; the question drawn after a test build's is closed with MENU; and
-#| POWER with a helper that cannot end (skips without OpenSSL 3)
+#| restarting the handheld when a test did not put all back, and only ZyperOS when none did; Start
+#| Test with answers not decided about; a helper that does not start; the question drawn after a
+#| test build's is closed with MENU; and POWER with a helper that cannot end (skips without
+#| OpenSSL 3)

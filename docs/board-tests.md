@@ -89,7 +89,7 @@ is a test that failed.
 | `note "words"` | a line in the log, 200 bytes at most |
 | `line_on NAME` | turns a light or a free line on. Ends with 4 when it is not there or something else uses it, and the log says why |
 | `line_off NAME` | turns it off, ending the same way |
-| `lines_release` | gives every light and line back as it was |
+| `lines_release` | lets go of every light and line: a light as it was, a line as an input |
 
 `step` and `ask` are for `test` alone: in `undo`, and once the test is being
 ended, they do nothing and end with 2. A word used wrongly (too long, a

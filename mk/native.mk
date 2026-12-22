@@ -114,13 +114,14 @@ $(OBJ)/%.o: src/%.c $(HDRS) $(CREDS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(BUILD)/zyperos: $(OBJS)
-	$(CC) $(CFLAGS) -o $@ $(OBJS) $(LDLIBS)
+# With a sync() of its own, not the computer's disks' (tools/hostsync.c)
+$(BUILD)/zyperos: $(OBJS) tools/hostsync.c
+	$(CC) $(CFLAGS) -o $@ $(OBJS) tools/hostsync.c $(LDLIBS)
 
 # check-board-test-walk's launcher: POWER waits 2 s for a test that cannot
 # end, not the helper's whole bound (src/boardtest_screen.c)
-$(BUILD)/zyperos-shortoff: src/boardtest_screen.c $(OBJS) $(HDRS)
-	$(CC) $(CFLAGS) -DOFF_WAIT_S=2 -o $@ src/boardtest_screen.c $(filter-out $(OBJ)/boardtest_screen.o,$(OBJS)) $(LDLIBS)
+$(BUILD)/zyperos-shortoff: src/boardtest_screen.c $(OBJS) $(HDRS) tools/hostsync.c
+	$(CC) $(CFLAGS) -DOFF_WAIT_S=2 -o $@ src/boardtest_screen.c $(filter-out $(OBJ)/boardtest_screen.o,$(OBJS)) tools/hostsync.c $(LDLIBS)
 
 # Focused home behavior and renderer checks use the real production modules:
 # the launcher's own objects, all but main.c's and the files split out of it
