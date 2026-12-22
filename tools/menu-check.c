@@ -1092,12 +1092,11 @@ static void zyperos_menu_online(void)
 	u.update_test = false;
 	u.update = NULL;
 	n = sys_menu_build(&u, rows, &b, &heading);
-	ck(n == PM_ROWS - 2 && !has_label(rows, n, "System Update") && !has_label(rows, n, "Update Channel") &&
-	   !has_label(rows, n, "Update Channel"),
+	ck(n == PM_ROWS - 2 && !has_label(rows, n, "System Update") && !has_label(rows, n, "Update Channel"),
 	   "a card without the program has neither row");
 
 	/* Developer Mode (src/usblink.h): a development image's, on or off,
-	 * between Show Tutorial and System Update; a release image has none.
+	 * on Connections; a release image has none.
 	 * Built without System Update from here, as the card above left it;
 	 * Developer Mode is ahead of that row, so its index stands. */
 	printf("the Developer Mode row:\n");

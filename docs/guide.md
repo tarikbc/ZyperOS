@@ -3256,7 +3256,7 @@ The GKD Pixel 2 has several operating systems to choose from. This is ZyperOS be
   <tr>
     <td align="center"><img src="../res/readme/mp4.png" width="240" alt="MP4's shelf of an album, a film and a book, each marked with what it is"><br><sub>Your albums, books and films, in MP4</sub></td>
     <td align="center"><img src="../res/readme/info.png" width="240" alt="Metal Gear Solid's details: Synopsis, Year, Genre, Achievements, Favorite, Cover and Video"><br><sub>A game's details, one button away</sub></td>
-    <td align="center"><img src="../res/readme/menu.png" width="240" alt="The ZyperOS menu on its Games tab, Help and Display beside it"><br><sub>The device's settings in six tabs</sub></td>
+    <td align="center"><img src="../res/readme/menu.png" width="240" alt="The ZyperOS menu on its Games tab, About and Display beside it"><br><sub>The device's settings in six tabs</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="../res/readme/folders.png" width="240" alt="The Game Boy Advance shelf: the folder Commercial Owned as a pixel folder with 4 on its label, Friends Games beside it, 4 games under its name"><br><sub>Your folders, as you made them</sub></td>
