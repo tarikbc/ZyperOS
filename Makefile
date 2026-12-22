@@ -988,14 +988,15 @@ check-update: build-native/zyperos-update
 # them: a check that reads bytes from outside is built with them
 CHECK_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address,undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
 
-# The signed test file's reader (boardtest/): a later program runs its script
-# as root, so the check reads cut and changed files under the sanitizers,
-# where the compiler has them, and signs some (tools/board-test.sh). Skips
-# without OpenSSL 3.
+# The signed test file (boardtest/): its script runs as root, so the check
+# reads cut and changed files under the sanitizers, where the compiler has
+# them, signs some (tools/board-test.sh) and runs some, playing the launcher
+# (tools/board-test-run-check.py). Skips without OpenSSL 3.
 ZYTEST_SRC = tools/zytest-check.c boardtest/zytest.c update/manifest.c update/sign.c
-check-board-test: build-native/zytest-check
+check-board-test: build-native/zytest-check build-native/zyperos-tests build-native/zyperos-tests-undo1
 	@./build-native/zytest-check
 	@sh tools/board-test-check.sh
+	@python3 tools/board-test-run-check.py
 
 build-native/zytest-check: $(ZYTEST_SRC) boardtest/zytest.h update/update.h FORCE
 	@mkdir -p build-native
@@ -1003,6 +1004,17 @@ build-native/zytest-check: $(ZYTEST_SRC) boardtest/zytest.h update/update.h FORC
 		$(CC) -std=gnu11 -Wall -Wextra -O1 -g -D_GNU_SOURCE $(CHECK_SAN) \
 		      $$(pkg-config --cflags libcrypto) -o $@ $(ZYTEST_SRC) $$(pkg-config --libs libcrypto); \
 	else printf '#!/bin/sh\necho "check-board-test: skipped (needs OpenSSL 3)"\n' > $@; chmod +x $@; fi
+
+# The program that runs one, and the same with 1 second for an undo, for the
+# check's cases where the undo never ends
+TESTS_SRC = boardtest/main.c boardtest/run.c boardtest/ask.c boardtest/zytest.c update/manifest.c update/sign.c
+build-native/zyperos-tests-undo1: TESTS_DEF = -DZT_UNDO_S=1
+build-native/zyperos-tests build-native/zyperos-tests-undo1: $(TESTS_SRC) boardtest/boardtest.h boardtest/zytest.h update/update.h FORCE
+	@mkdir -p build-native
+	@if pkg-config --atleast-version=3.0 libcrypto 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -D_GNU_SOURCE $(TESTS_DEF) $(CHECK_SAN) \
+		      $$(pkg-config --cflags libcrypto) -o $@ $(TESTS_SRC) $$(pkg-config --libs libcrypto); \
+	else printf '#!/bin/sh\nexit 1\n' > $@; chmod +x $@; fi
 
 # What MENU > System Update says in each state (src/sysupdate.c), held to
 # the update lab's screens

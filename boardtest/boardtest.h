@@ -1,0 +1,116 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* zyperos-tests: runs a signed test (zytest.h). The launcher starts it, reads
+ * its status file and writes the player's answers to its FIFO; the script
+ * asks for things with commands that are this same program under other names.
+ *
+ * In the run's folder (--run, in RAM, root's alone):
+ *
+ *   status    for the launcher, replaced whole on each change:
+ *               seq N              one higher each time
+ *               state <word>       starting step ask undo done stopped timeout
+ *                                  failed refused
+ *               step N TOTAL       the last step, when there was one
+ *               words <text>       the step's, or the question's
+ *               key <key>          state ask: the question's key
+ *               answer <text>      state ask: one line each, Not Sure last
+ *               error <text>       what went wrong
+ *   say       a FIFO, from the launcher, a line each: "answer SEQ N" (N from
+ *             0), "again SEQ", "stop". SEQ is the question's: a press meant
+ *             for an earlier one is dropped
+ *   answers   KEY<tab>ANSWER, the last line of a key counts
+ *   log       what the script printed and noted, its first 64 KB
+ *   lock      held (flock) while a test runs
+ *   script    the script, from the bytes that were checked
+ *   sock      where the script's commands reach the helper
+ *   bin/      the script's commands */
+#ifndef BOARDTEST_H
+#define BOARDTEST_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/un.h>
+
+#include "zytest.h"
+
+#define BT_CARDS       4
+#define BT_KEY_MAX     32
+#define BT_ANSWER_MAX  48
+#define BT_WORDS_MAX   200
+#define BT_ERROR_MAX   160
+#define BT_ANSWERS     6             /* a script's; Not Sure is one more */
+#define BT_REQUEST_MAX 4096          /* one command's words, over any that pass */
+
+/* A path in the run's folder: a Unix socket's is the shortest there is */
+#define BT_PATH_MAX    (sizeof ((struct sockaddr_un *)0)->sun_path)
+#define BT_LONGEST     "/status.new"
+
+/* How a run ended, which is the exit status too */
+typedef enum { BT_RUNNING = -1, BT_DONE = 0, BT_STOPPED = 10, BT_TIMEOUT = 11, BT_FAILED = 12, BT_REFUSED = 13 } bt_end;
+
+/* A command's exit status. 1 is the shell's own for many things */
+enum { BT_WORD_OK = 0, BT_WORD_REFUSED = 2, BT_WORD_AGAIN = 3 };
+
+typedef struct {
+	const char *file, *keys, *run, *state;
+	const char *card[BT_CARDS]; int ncard;
+	zt_here here;
+	const char *self;                  /* this program's own path */
+} bt_opts;
+
+/* The command being served, one at a time: another waits in the socket's
+ * queue, so a second question comes after the first one's answer */
+typedef enum {
+	BT_READING,                        /* its words are not all here yet */
+	BT_ASKING,                         /* the player has its question */
+	BT_HELD                            /* no answer comes: the script is being ended */
+} bt_serving;
+
+typedef struct {
+	const bt_opts *o;
+	char dir[BT_PATH_MAX - sizeof BT_LONGEST + 1];
+	int say, sock, log, log_in, log_out;   /* log_in is the script's output */
+	size_t log_len;
+
+	bt_end end;
+	char error[BT_ERROR_MAX + 1];
+	bool undoing;                      /* the test part is over, or being ended */
+
+	int seq;
+	const char *state;
+	int step, total;
+	char words[BT_WORDS_MAX + 1];
+	char key[BT_KEY_MAX + 1], question[BT_WORDS_MAX + 1];
+	char answer[BT_ANSWERS + 1][BT_ANSWER_MAX + 1]; int nanswers;
+
+	int conn;                          /* -1: none */
+	bt_serving serving;
+	size_t got;
+	char request[sizeof(uint32_t) + BT_REQUEST_MAX];
+
+	char line[64]; size_t line_len; bool line_long;   /* what say holds so far */
+} bt_run;
+
+/* run.c */
+int bt_run_test(const bt_opts *o);
+void bt_state(bt_run *r, const char *state);
+/* The test part ends for this reason; the first one counts */
+void bt_finish(bt_run *r, bt_end end);
+/* Something went wrong: a line in the log, and the run's error when it is the
+ * first. A test that goes on is ended by it; one that is stopped or out of
+ * time stays that */
+void bt_fail(bt_run *r, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+void bt_log(bt_run *r, const char *text);
+bool bt_write(int fd, const void *data, size_t n);
+/* The path of one of the names above, none longer than BT_LONGEST */
+void bt_path(const bt_run *r, const char *name, char out[BT_PATH_MAX]);
+
+/* ask.c: the script's commands, in the script's process and in the helper */
+extern const char *const bt_words[];       /* NULL last */
+int bt_word_main(int argc, char **argv);   /* argv[0] is one of them */
+void bt_serve(bt_run *r);                  /* the command being served, or the socket, can be read */
+void bt_serve_drop(bt_run *r);             /* its process has gone, or is let go without an answer */
+void bt_serve_hold(bt_run *r);             /* the test part is being ended: no question waits any more */
+void bt_hear(bt_run *r);                   /* the FIFO can be read */
+
+#endif

@@ -1,0 +1,537 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Running a signed test (boardtest/run.c, make check-board-test), with keys
+made for the run and thrown away. Each case signs a small script, starts
+`zyperos-tests run` on it in a folder of its own and plays the launcher:
+it reads `status` and writes a line to `say` when a question is there. The
+cases run at the same time.
+
+The two programs are the same code; the second gives an undo 1 second, for
+the cases where it never ends.
+
+Needs OpenSSL 3 or newer, as signing does; skips without."""
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parent.parent
+PROGRAM = ROOT / 'build-native' / 'zyperos-tests'
+SHORT_UNDO = ROOT / 'build-native' / 'zyperos-tests-undo1'
+KEY_TOOL = ROOT / 'tools' / 'update-key.sh'
+# Only ends a check that would hang
+HANG = 60
+UNDO = 'undo) echo undo >> "$out" ;;'
+
+
+def have_openssl():
+    try:
+        v = subprocess.run([os.environ.get('OPENSSL', 'openssl'), 'version'], capture_output=True, text=True).stdout
+        lib = subprocess.run(['pkg-config', '--atleast-version=3.0', 'libcrypto']).returncode == 0
+    except FileNotFoundError:
+        return False
+    m = re.match(r'OpenSSL (\d+)', v)
+    return lib and m and int(m.group(1)) >= 3
+
+
+def new_key(name):
+    key, keys = TMP / (name + '.pem'), TMP / name
+    subprocess.run(['sh', KEY_TOOL, 'new', key], check=True, stdout=subprocess.DEVNULL,
+                   env=dict(os.environ, ZYPEROS_UPDATE_KEYS=str(keys)))
+    return key, keys
+
+
+def signed(folder, script, key='keys', **header):
+    """A signed test file in folder, its header's lines changed by header"""
+    lines = dict(kind='test', item='220', id='220-lights-1', name='Which Light Is Which',
+                 says='It asks what you see.', handheld='r36s', board='R36S clone',
+                 version='1.1.3 1.2.0', ends='2027-01-20', limit='50')
+    lines.update(header)
+    body = script.encode()
+    text = 'zyperos-script 1\n' + ''.join(f'{k} {v}\n' for k, v in lines.items())
+    text += f'script {hashlib.sha256(body).hexdigest()} {len(body)}\n'
+    text += f'end {text.count(chr(10))}\n'
+    (folder / 'list').write_text(text)
+    subprocess.run(['sh', KEY_TOOL, 'sign', folder / 'list', folder / 'signed', TMP / (key + '.pem')], check=True,
+                   stdout=subprocess.DEVNULL, env=dict(os.environ, ZYPEROS_UPDATE_KEYS=str(TMP / key)))
+    out = folder / 'a.zytest'
+    out.write_bytes((folder / 'signed').read_bytes() + body)
+    return out
+
+
+class Run:
+    """One run of the helper. drive(run, status) is called on each new status
+    and may call say()"""
+
+    def __init__(self, script, drive=None, program=PROGRAM, version='1.1.3', change=None, folder=None, **header):
+        self.top = Path(folder or tempfile.mkdtemp(dir=TMP))
+        self.dir, self.out = self.top / 'run', self.top / 'out'
+        card = self.top / 'card'
+        card.mkdir(exist_ok=True)
+        script = f'#!/bin/sh\nout={self.out}\ntop={self.top}\ncase $1 in\n{script}\nesac\n'
+        self.file = signed(self.top, script, **header)
+        if change:
+            change(self.file)
+        self.script = script
+        self.args = [program, 'run', self.file, '--keys', TMP / 'keys', '--run', self.dir, '--handheld', 'r36s',
+                     '--board', 'R36S clone: R36 Ultra', '--version', version, '--today', '20261222',
+                     '--state', self.top / 'state', '--card', card]
+        self.drive = drive
+        self.seen = []
+        self.at = time.monotonic()
+        self.p = subprocess.Popen(self.args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.PIPE, env=dict(os.environ, FROM_LAUNCHER='yes'))
+
+    def look(self):
+        try:
+            text = (self.dir / 'status').read_text()
+        except FileNotFoundError:
+            return None
+        s = dict(answers=[])
+        for line in text.splitlines():
+            k, _, v = line.partition(' ')
+            if k == 'answer':
+                s['answers'].append(v)
+            elif k in s:
+                raise AssertionError(f'a second {k} line in {text!r}')
+            else:
+                s[k] = v
+        assert text.endswith('\n') and 'seq' in s and 'state' in s, f'not a whole status: {text!r}'
+        s['seq'] = int(s['seq'])
+        return s
+
+    def say(self, *lines):
+        fd = os.open(self.dir / 'say', os.O_WRONLY | os.O_NONBLOCK)
+        os.write(fd, ''.join(line + '\n' for line in lines).encode())
+        os.close(fd)
+
+    def step(self):
+        """Take a new status, if there is one"""
+        s = self.look()
+        if s and (not self.seen or s['seq'] != self.seen[-1]['seq']):
+            self.seen.append(s)
+            if self.drive:
+                self.drive(self, s)
+            return s
+        return None
+
+    def until(self, state):
+        end = time.monotonic() + HANG
+        while time.monotonic() < end:
+            s = self.step()
+            if s and s['state'] == state:
+                return s
+            assert self.p.poll() is None, f'it ended before {state}: {self.look()} {self.p.stderr.read()}'
+            time.sleep(0.005)
+        raise AssertionError(f'no {state} in time: {self.look()}')
+
+    def finish(self):
+        end = time.monotonic() + HANG
+        while self.p.poll() is None:
+            if time.monotonic() > end:
+                self.p.kill()
+                raise AssertionError(f'it does not end: {self.look()}')
+            self.step()
+            time.sleep(0.005)
+        self.took = time.monotonic() - self.at
+        self.code = self.p.returncode
+        self.stderr = self.p.stderr.read().decode()
+        self.p.stderr.close()
+        self.end = self.look() or dict(state=None)
+        return self
+
+    def read(self, name):
+        f = self.dir / name
+        return f.read_bytes().decode('utf-8', 'replace') if f.exists() else None
+
+    @property
+    def scratch(self):
+        return self.out.read_text() if self.out.exists() else ''
+
+
+def answers(*replies):
+    """Answers each question with the next of replies: a number, or a word"""
+    left = list(replies)
+
+    def drive(run, s):
+        if s['state'] == 'ask':
+            r = left.pop(0)
+            run.say(f'answer {s["seq"]} {r}' if isinstance(r, int) else f'{r} {s["seq"]}' if r == 'again' else r)
+    return drive
+
+
+CASES = []
+
+
+def case(f):
+    CASES.append(f)
+    return f
+
+
+def expect(what, got, wanted):
+    yield (got == wanted, what, '' if got == wanted else f'got {got!r}, wanted {wanted!r}')
+
+
+def ended(what, r, state, code):
+    good = (r.end['state'], r.code) == (state, code)
+    yield good, what, '' if good else f'got {r.end} exit {r.code}, wanted {state} {code}; {r.stderr}; log {r.read("log")!r}'
+
+
+def undone(what, r):
+    yield from expect(f'{what}: the undo ran once', r.scratch.splitlines().count('undo'), 1)
+
+
+@case
+def questions():
+    r = Run('''test)
+	step 1 2 "The first light"
+	a=$(ask color "Which color is lit?" Red Blue); echo "color $a $?" >> "$out"
+	a=$(ask shape "Which shape is it?" Round Square); echo "shape $a $?" >> "$out"
+	step 2 2 "The second light"
+	note "the second light is on"
+	a=$(ask color "And now?" Red "Pale Blue"); echo "color $a $?" >> "$out"
+	a=$(ask last "And the last?" Red); echo "last $a $?" >> "$out"
+	env > "$top/env"
+	;;
+''' + UNDO, answers(0, 'again', 1, 1)).finish()
+    yield from ended('a script runs to its end', r, 'done', 0)
+    yield from expect('ask prints the answer, and nothing with 3 for Again', r.scratch,
+                      'color Red 0\nshape  3\ncolor Pale Blue 0\nlast Not Sure 0\nundo\n')
+    yield from expect('the answers file, the later answer after the first', r.read('answers'),
+                      'color\tRed\ncolor\tPale Blue\nlast\tNot Sure\n')
+    asked = [s for s in r.seen if s['state'] == 'ask']
+    yield from expect('the question in the status, Not Sure added',
+                      [asked[0].get(k) for k in ('step', 'words', 'key', 'answers')],
+                      ['1 2', 'Which color is lit?', 'color', ['Red', 'Blue', 'Not Sure']])
+    yield from expect('each status has a higher seq', all(a['seq'] < b['seq'] for a, b in zip(r.seen, r.seen[1:])), True)
+    yield from expect('a note is a line in the log', 'the second light is on' in r.read('log'), True)
+    env = {line.split('=')[0] for line in (r.top / 'env').read_text().splitlines()}
+    # PWD, SHLVL, OLDPWD and _ are the shell's own
+    yield from expect('a clean environment', env - {'PWD', 'OLDPWD', 'SHLVL', '_', '__CF_USER_TEXT_ENCODING'},
+                      {'PATH', 'HOME', 'ZT_SOCK'})
+    modes = [oct(stat.S_IMODE((r.dir / f).stat().st_mode)) for f in ('.', 'script')]
+    yield from expect('the RAM folder and the script are root\'s alone', modes, ['0o700', '0o700'])
+
+
+@case
+def old_answers():
+    def drive(run, s):
+        if s['state'] == 'ask':
+            n = s['seq']
+            run.say(f'answer {n - 1} 0', f'again {n - 1}', f'answer {n} 3', f'answer {n} -1', f'answer {n}', 'hello',
+                    'x' * 500, f'answer {n} 1', f'answer {n} 0')
+    r = Run('test) ask color "Which?" Red Blue ;;\n' + UNDO, drive).finish()
+    yield from ended('lines with an old seq, or that mean nothing, are dropped', r, 'done', 0)
+    yield from expect('and the right one counts, once', r.read('answers'), 'color\tBlue\n')
+
+
+@case
+def bad_words():
+    cases = [
+        ('7 answers', 'ask color "Which?" 1 2 3 4 5 6 7', '6 is the most'),
+        ('no answers', 'ask color "Which?"', 'no answer'),
+        ('a newline in a question', 'ask color "Which?\nstate done" Red', 'the question has a control character'),
+        ('a newline in an answer', 'ask color "Which?" "Red\nstate done"', 'an answer has a control character'),
+        ('a newline in a step', 'step 1 2 "One\nstate done"', 'the step has a control character'),
+        ('a newline in a note', 'note "One\nstate done"', 'the note has a control character'),
+        ('a question that is not UTF-8', 'ask color "$(printf \'a\\377\')" Red', 'not UTF-8'),
+        ('a key with a space', 'ask "my color" "Which?" Red', 'key'),
+        ('a key with a tab', 'ask "$(printf \'a\\tb\')" "Which?" Red', 'key'),
+        ('an empty key', 'ask "" "Which?" Red', 'key'),
+        ('a key of 33', f'ask {"k" * 33} "Which?" Red', 'key'),
+        ('an empty question', 'ask color "" Red', 'the question is empty'),
+        ('a question of 201 bytes', f'ask color {"q" * 201} Red', 'the question is over 200 bytes'),
+        ('a question of 9000 bytes', f'ask color {"q" * 9000} Red', 'too long'),
+        ('an answer of 49 bytes', f'ask color "Which?" {"a" * 49}', 'an answer is over 48 bytes'),
+        ('an empty answer', 'ask color "Which?" Red ""', 'an answer is empty'),
+        ('a step past the last', 'step 3 2 "Three"', 'step'),
+        ('a step that is no number', 'step 1x 2 "One"', 'step'),
+        ('a step with no words', 'step 1 2', 'step'),
+    ]
+
+    def one(c):
+        # What comes after the bad line must not run on as if it had passed
+        return c, Run(f'test) {c[1]}; sleep 40 ;;\n' + UNDO).finish()
+    with ThreadPoolExecutor(6) as pool:
+        for (what, _, words), r in pool.map(one, cases):
+            yield from ended(f'{what} ends the script as failed', r, 'failed', 12)
+            yield from expect(f'{what}: the error says which', words in r.end.get('error', ''), True)
+            yield from undone(what, r)
+            yield from expect(f'{what}: never shown as a question or done',
+                              [s for s in r.seen if s['state'] in ('ask', 'done')], [])
+
+
+@case
+def longest_words():
+    r = Run(f'test) step 999 999 {"s" * 200}; ask {"k" * 32} {"q" * 200} 1 2 3 4 5 {"é" * 24} ;;\n' + UNDO,
+            answers(5)).finish()
+    yield from ended('the longest words pass', r, 'done', 0)
+    yield from expect('whole', r.read('answers'), 'k' * 32 + '\t' + 'é' * 24 + '\n')
+
+
+@case
+def stop_in_question():
+    r = Run('test) ask color "Which?" Red; echo on >> "$out" ;;\n' + UNDO, answers('stop')).finish()
+    yield from ended('stop in a question', r, 'stopped', 10)
+    yield from expect('the script did not go on, the undo ran once', r.scratch, 'undo\n')
+    yield from expect('no answer is kept', r.read('answers'), '')
+
+
+@case
+def stop_in_step():
+    r = Run('test) step 1 1 "Wait"; sleep 40 ;;\n' + UNDO,
+            lambda run, s: s['state'] == 'step' and run.say('stop')).finish()
+    yield from ended('stop with no question', r, 'stopped', 10)
+    yield from undone('stop with no question', r)
+    yield from expect('the step it was at stays in the status', r.end.get('step'), '1 1')
+
+
+@case
+def helper_told_to_end():
+    r = Run('test) ask color "Which?" Red ;;\n' + UNDO,
+            lambda run, s: s['state'] == 'ask' and run.p.send_signal(signal.SIGTERM)).finish()
+    yield from ended('SIGTERM, the launcher gone, is a stop', r, 'stopped', 10)
+    yield from undone('SIGTERM', r)
+
+
+@case
+def time_limit():
+    r = Run('test) sleep 40 ;;\n' + UNDO, limit='1').finish()
+    yield from ended('past its limit', r, 'timeout', 11)
+    yield from undone('past its limit', r)
+
+
+@case
+def time_limit_in_question():
+    r = Run('test) ask color "Which?" Red ;;\n' + UNDO, limit='1').finish()
+    yield from ended('past its limit in a question', r, 'timeout', 11)
+    yield from undone('past its limit in a question', r)
+
+
+@case
+def ignores_term():
+    told = []
+
+    def drive(run, s):
+        if s['state'] == 'ask':
+            told.append(time.monotonic())
+            run.say('stop')
+    r = Run('''test) trap '' TERM; echo $$ > "$top/pid"; ask color "Which?" Red; while :; do sleep 1; done ;;
+''' + UNDO, drive).finish()
+    took = time.monotonic() - told[0]
+    yield from ended('a script that ignores TERM', r, 'stopped', 10)
+    yield from undone('a script that ignores TERM', r)
+    # 3 seconds of grace, then the undo; the rest is a loaded machine's
+    yield 3 <= took < 8, 'it is ended 3 seconds after', '' if 3 <= took < 8 else f'{took:.1f} s'
+
+
+@case
+def ends_by_term():
+    r = Run('''test) trap 'echo let go >> "$out"; exit 0' TERM; ask color "Which?" Red; while :; do sleep 1; done ;;
+''' + UNDO, answers('stop')).finish()
+    yield from ended('a script with a TERM trap', r, 'stopped', 10)
+    yield from expect('its trap ran, then the undo', r.scratch, 'let go\nundo\n')
+
+
+@case
+def undo_never_ends():
+    r = Run('test) : ;;\nundo) echo undo >> "$out"; trap "" TERM; while :; do sleep 1; done ;;', program=SHORT_UNDO).finish()
+    yield from ended('an undo that never ends is not a good end', r, 'failed', 12)
+    yield from expect('and the error says so', r.end.get('error'), 'the undo did not end in 1 seconds')
+    r = Run('test) ask color "Which?" Red ;;\nundo) while :; do sleep 1; done ;;', answers('stop'), program=SHORT_UNDO).finish()
+    yield from ended('after a stop it is still a stop', r, 'stopped', 10)
+    yield from expect('with the undo\'s error', r.end.get('error'), 'the undo did not end in 1 seconds')
+
+
+@case
+def script_fails():
+    r = Run('test) echo oops >&2; exit 4 ;;\n' + UNDO).finish()
+    yield from ended('a script that ends with 4', r, 'failed', 12)
+    yield from expect('the error says it', r.end.get('error'), 'the script ended with 4')
+    yield from undone('a script that ends with 4', r)
+    yield from expect('what it printed is in the log', 'oops\n' in r.read('log'), True)
+    r = Run('test) : ;;\nundo) exit 5 ;;').finish()
+    yield from ended('an undo that fails', r, 'failed', 12)
+    yield from expect('the error says it is the undo', r.end.get('error'), 'the undo ended with 5')
+
+
+@case
+def words_in_undo():
+    r = Run('''test) : ;;
+undo) step 1 1 "Back"; echo "step $?" >> "$out"
+	ask color "Which?" Red; echo "ask $?" >> "$out"
+	note "back as it was"; echo "note $?" >> "$out" ;;''').finish()
+    yield from ended('step and ask in an undo do not hold it', r, 'done', 0)
+    yield from expect('they are refused, note is not', r.scratch, 'step 2\nask 2\nnote 0\n')
+    yield from expect('and are never shown', [s for s in r.seen if s['state'] in ('step', 'ask')], [])
+    yield from expect('the note is in the log', 'back as it was' in r.read('log'), True)
+
+
+@case
+def file_changed():
+    def drive(run, s):
+        if s['state'] == 'ask':
+            old = run.file.read_bytes()
+            run.file.write_bytes(old.replace(b'echo old', b'echo new'))
+            run.say(f'answer {s["seq"]} 0')
+    r = Run('test) ask color "Which?" Red; echo old >> "$out" ;;\nundo) echo old undo >> "$out" ;;', drive).finish()
+    yield from ended('the file changed on the card while it runs', r, 'done', 0)
+    yield from expect('the script and its undo are the ones checked', r.scratch, 'old\nold undo\n')
+    yield from expect('and the file did change', b'echo new' in r.file.read_bytes(), True)
+
+
+@case
+def refused():
+    def change(old, new):
+        return lambda f: f.write_bytes(f.read_bytes().replace(old, new))
+    cases = [
+        ('another key', dict(key='other'), 'which this system does not have'),
+        ('a changed script', dict(change=change(b'echo ran', b'echo run')), 'the script is not the one'),
+        ('a changed header', dict(change=change(b'item 220', b'item 221')), 'signature'),
+        ('a byte added', dict(change=lambda f: f.write_bytes(f.read_bytes() + b'\n')), 'the script is not the one'),
+        ('a file far too long', dict(change=lambda f: f.write_bytes(f.read_bytes() + bytes(400 << 10))), 'too long'),
+        ('no file', dict(change=lambda f: f.unlink()), 'No such file'),
+        ('a folder', dict(change=lambda f: (f.unlink(), f.mkdir())), 'not a file'),
+        ('another handheld', dict(handheld='brick'), 'another handheld'),
+        ('an older ZyperOS', dict(version='1.1.2'), 'newer ZyperOS'),
+        ('a newer ZyperOS', dict(version='1.3.0'), 'older ZyperOS'),
+        ('a test that ended', dict(ends='2026-12-21'), 'ended'),
+        ('a fix', dict(kind='fix'), 'This needs a newer ZyperOS.'),
+    ]
+    for what, how, words in cases:
+        # version is the handheld's here, not the header's
+        r = Run('test) echo ran >> "$out" ;;\n' + UNDO, **how).finish()
+        yield from ended(f'{what} is refused', r, 'refused', 13)
+        yield from expect(f'{what}: the error says why', words in r.end.get('error', ''), True)
+        yield from expect(f'{what}: nothing ran, not the undo either', (r.scratch, r.read('script')), ('', None))
+
+
+@case
+def one_at_a_time():
+    r = Run('test) echo first; ask color "Which?" Red ;;\n' + UNDO)
+    s = r.until('ask')
+    two = subprocess.run(r.args, capture_output=True, text=True, timeout=HANG)
+    yield from expect('a second run is refused', (two.returncode, 'error busy' in two.stderr.splitlines()), (13, True))
+    yield from expect('the first one\'s status is as it was', r.look(), s)
+    r.say(f'answer {s["seq"]} 0')
+    r.finish()
+    yield from ended('and it goes on', r, 'done', 0)
+    yield from expect('its answers', r.read('answers'), 'color\tRed\n')
+    # The next run in the same folder, with what a script may have left there
+    (r.dir / 'bin' / 'sleep').write_text('#!/bin/sh\n')
+    r = Run('test) echo second ;;\n' + UNDO, folder=r.top)
+    r.finish()
+    yield from ended('the next run in the same folder', r, 'done', 0)
+    yield from expect('starts fresh', (r.read('answers'), 'first' in r.read('log'), (r.dir / 'bin' / 'sleep').exists()),
+                      ('', False, False))
+    r = Run('test) : ;;\n' + UNDO, folder=r.top, key='other').finish()
+    yield from ended('a refused one after it', r, 'refused', 13)
+    yield from expect('keeps nothing of it', (r.read('answers'), r.read('log'), r.read('script')), (None, None, None))
+    # A link a script left in the place of a folder is not followed
+    (r.top / 'bystander').mkdir()
+    (r.top / 'bystander' / 'file').touch()
+    (r.dir / 'bin').symlink_to(r.top / 'bystander')
+    r = Run('test) : ;;\n' + UNDO, folder=r.top).finish()
+    yield from ended('a link in the place of bin/', r, 'refused', 13)
+    yield from expect('what it names is untouched', (r.top / 'bystander' / 'file').exists(), True)
+
+
+@case
+def asker_gone():
+    # The script says when to end its own ask by reading a FIFO of the check's
+    def drive(run, s):
+        if s['state'] == 'ask' and s['key'] == 'first':
+            with open(run.top / 'go', 'w') as f:
+                f.write('go\n')
+        elif s['state'] == 'ask':
+            run.say(f'answer {s["seq"] - 1} 0', f'answer {s["seq"]} 1')
+    top = Path(tempfile.mkdtemp(dir=TMP))
+    os.mkfifo(top / 'go')
+    r = Run('''test) ask first "Which?" Red Blue & p=$!
+	read -r x < "$top/go"; kill $p; wait $p
+	ask second "Which?" Red Blue ;;
+''' + UNDO, drive, folder=top).finish()
+    yield from ended('a question whose ask was ended is taken back', r, 'done', 0)
+    yield from expect('only the next one has an answer', r.read('answers'), 'second\tBlue\n')
+
+
+@case
+def two_questions():
+    r = Run('''test) ask one "One?" Red & ask two "Two?" Red & wait ;;
+''' + UNDO, answers(0, 1)).finish()
+    yield from ended('two questions at once', r, 'done', 0)
+    yield from expect('are asked one after the other', sorted(s['key'] for s in r.seen if s['state'] == 'ask'),
+                      ['one', 'two'])
+    yield from expect('and both answered', len(r.read('answers').splitlines()), 2)
+
+
+@case
+def long_log():
+    r = Run('''test) i=0; while [ $i -lt 3000 ]; do echo "line $i ........................................"; i=$((i + 1)); done ;;
+''' + UNDO).finish()
+    yield from ended('a script that prints 140 KB is not held up', r, 'done', 0)
+    log = r.read('log')
+    yield from expect('the log is its first 64 KB', (len(log), log.startswith('line 0 ')), (64 << 10, True))
+
+
+@case
+def left_behind():
+    r = Run('test) sleep 1000 & echo $! > "$top/pid" ;;\n' + UNDO).finish()
+    yield from ended('a script that leaves a program in its group', r, 'done', 0)
+    pid = int((r.top / 'pid').read_text())
+    # Killed; init reaps it, so it may be a zombie for a moment
+    state = subprocess.run(['ps', '-o', 'stat=', '-p', str(pid)], capture_output=True, text=True).stdout.strip()
+    yield from expect('the program is ended', state == '' or state.startswith('Z'), True)
+
+
+@case
+def not_in_a_test():
+    link = Path(tempfile.mkdtemp(dir=TMP)) / 'ask'
+    link.symlink_to(PROGRAM)
+    env = {k: v for k, v in os.environ.items() if k != 'ZT_SOCK'}
+    p = subprocess.run([link, 'color', 'Which?', 'Red'], capture_output=True, text=True, timeout=HANG, env=env)
+    yield from expect('ask outside a test ends with 2', (p.returncode, p.stdout), (2, ''))
+
+
+def main():
+    fails = 0
+
+    def one(f):
+        got = []
+        try:
+            for x in f():
+                got.append(x)
+        except Exception as e:  # said as a failure of its case, below
+            got.append((False, f.__name__, f'{type(e).__name__}: {e}'))
+        return got
+    with ThreadPoolExecutor(len(CASES)) as pool:
+        for got in pool.map(one, CASES):
+            for good, what, why in got:
+                print(f'  ok   {what}' if good else f'  FAIL {what}: {why}')
+                fails += not good
+    if fails:
+        print(f'check-board-test: {fails} failed')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    if not have_openssl():
+        print('check-board-test: running a test skipped (needs OpenSSL 3)')
+        sys.exit(0)
+    # Short: a Unix socket's path has 104 bytes at most on macOS
+    TMP = Path(tempfile.mkdtemp(prefix='zt', dir='/tmp')).resolve()
+    try:
+        new_key('keys')
+        new_key('other')
+        status = main()
+    finally:
+        shutil.rmtree(TMP)
+    sys.exit(status)

@@ -46,4 +46,10 @@ bool zt_verify(const char *data, const zt_header *h, const char *keys_dir, char 
 bool zt_script_ok(const char *data, size_t len, const zt_header *h);
 zt_fit zt_fits(const zt_header *h, const zt_here *here);
 
+/* n bytes of words from outside: UTF-8, no control character (NUL and
+ * newline with them) */
+bool zt_text_ok(const char *text, size_t n);
+/* 1 to max in plain digits, nothing else */
+bool zt_number(const char *s, size_t max, size_t *out);
+
 #endif

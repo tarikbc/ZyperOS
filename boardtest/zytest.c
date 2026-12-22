@@ -50,11 +50,12 @@ static bool fail(char *err, size_t n, int line, const char *fmt, const char *a)
 	return false;
 }
 
-/* A line's bytes: well-formed UTF-8 with no control character, C0 (NUL, CR
+/* See zytest.h: well-formed UTF-8 with no control character, C0 (NUL, CR
  * and tab with them), DEL or C1, so nothing in the file's words can cut a
  * string short or reach a terminal or the screen as anything but text */
-static bool text_ok(const unsigned char *s, size_t n)
+bool zt_text_ok(const char *text, size_t n)
 {
+	const unsigned char *s = (const unsigned char *)text;
 	size_t i = 0;
 
 	while (i < n) {
@@ -82,7 +83,7 @@ static bool text_ok(const unsigned char *s, size_t n)
 }
 
 /* 1 to max in plain digits: no sign, no space, no leading zero */
-static bool number(const char *s, size_t max, size_t *out)
+bool zt_number(const char *s, size_t max, size_t *out)
 {
 	size_t v = 0;
 
@@ -208,7 +209,7 @@ static bool field(zt_header *h, const char *kw, char *val, unsigned *seen, char 
 			ok = h->kind == ZT_FIX || !strcmp(val, "test");
 			break;
 		case ITEM:
-			ok = number(val, 99999, &v);
+			ok = zt_number(val, 99999, &v);
 			if (ok) h->item = (int)v;
 			break;
 		case ID:
@@ -228,12 +229,12 @@ static bool field(zt_header *h, const char *kw, char *val, unsigned *seen, char 
 			ok = date(val, &h->ends);
 			break;
 		case LIMIT:
-			ok = number(val, 900, &v);
+			ok = zt_number(val, 900, &v);
 			if (ok) h->limit = (int)v;
 			break;
 		case SCRIPT:
 			ok = two(val, &a, &b) && strspn(a, LOWER_HEX) == UP_SHA_HEX && !a[UP_SHA_HEX] &&
-			     number(b, ZT_SCRIPT_MAX, &h->size);
+			     zt_number(b, ZT_SCRIPT_MAX, &h->size);
 			if (ok) memcpy(h->sha, a, sizeof h->sha);
 			break;
 		}
@@ -262,7 +263,7 @@ static bool parse(const char *data, size_t len, zt_header *h, char *err, size_t 
 			                                   : "no end line (cut short?)", NULL);
 		}
 		n = (size_t)(nl - (data + pos));
-		if (!text_ok((const unsigned char *)data + pos, n))
+		if (!zt_text_ok(data + pos, n))
 			return fail(err, errn, line, "a control character, or not UTF-8", NULL);
 		memcpy(buf, data + pos, n);
 		buf[n] = 0;
@@ -288,7 +289,7 @@ static bool parse(const char *data, size_t len, zt_header *h, char *err, size_t 
 			for (k = 0; k < AT_START; k++)
 				if (!(seen & 1u << k)) return fail(err, errn, line, "no %s line before end", once[k]);
 			if (!h->nhandheld) return fail(err, errn, line, "no handheld line before end", NULL);
-			if (!val || !number(val, ZT_HEADER_MAX, &count) || count != (size_t)line - 1)
+			if (!val || !zt_number(val, ZT_HEADER_MAX, &count) || count != (size_t)line - 1)
 				return fail(err, errn, line, "the end line's count is not the lines above it", NULL);
 			ended = true;
 			h->body_len = pos;

@@ -1,0 +1,598 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* One run of a signed test. The file is read once into memory and checked
+ * there; the script is written from those bytes to the run's folder in RAM
+ * and run as root, `script test` and then, however that ended, `script undo`.
+ *
+ * Everything the run waits for comes to one poll(2): the script's end and
+ * the signals (a pipe their handler writes to), its output, its commands
+ * (ask.c), the launcher's lines and the deadline. */
+#include <errno.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/file.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "boardtest.h"
+
+/* The most an undo takes, in seconds; after it, it is killed */
+#ifndef ZT_UNDO_S
+#define ZT_UNDO_S 20
+#endif
+#define TERM_S    3                  /* from TERM to KILL, for the test part */
+#define LOG_MAX   (64u << 10)
+#define PIPE_MAX  (64u << 10)        /* what a pipe holds */
+
+/* ---- small things ---- */
+
+bool bt_write(int fd, const void *data, size_t n)
+{
+	const char *p = data;
+
+	while (n) {
+		ssize_t w = write(fd, p, n);
+
+		if (w < 0 && errno == EINTR) continue;
+		if (w < 0) return false;
+		p += w;
+		n -= (size_t)w;
+	}
+	return true;
+}
+
+void bt_path(const bt_run *r, const char *name, char out[BT_PATH_MAX])
+{
+	snprintf(out, BT_PATH_MAX, "%s/%s", r->dir, name);
+}
+
+static long long now_ms(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
+}
+
+/* A new file of the run's folder, which was emptied of the last run's */
+static bool new_file(const bt_run *r, const char *name, int mode, const void *data, size_t n)
+{
+	char path[BT_PATH_MAX];
+	int fd, err;
+	bool ok;
+
+	bt_path(r, name, path);
+	fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode);
+	if (fd < 0) return false;
+	/* The mode whatever the umask is */
+	ok = bt_write(fd, data, n) && !fchmod(fd, (mode_t)mode);
+	err = errno;
+	if (close(fd)) return false;
+	errno = err;
+	return ok;
+}
+
+/* ---- the status ---- */
+
+static bool write_status(const bt_run *r)
+{
+	char path[BT_PATH_MAX], tmp[BT_PATH_MAX];
+	bool ask = !strcmp(r->state, "ask"), ok;
+	FILE *f;
+	int i;
+
+	bt_path(r, "status", path);
+	bt_path(r, "status.new", tmp);
+	f = fopen(tmp, "we");
+	if (!f) return false;
+	fprintf(f, "seq %d\nstate %s\n", r->seq, r->state);
+	if (r->step) fprintf(f, "step %d %d\n", r->step, r->total);
+	if (ask) {
+		fprintf(f, "words %s\nkey %s\n", r->question, r->key);
+		for (i = 0; i < r->nanswers; i++) fprintf(f, "answer %s\n", r->answer[i]);
+	} else if (!strcmp(r->state, "step")) {
+		fprintf(f, "words %s\n", r->words);
+	}
+	if (r->error[0]) fprintf(f, "error %s\n", r->error);
+	ok = !ferror(f);
+	if (fclose(f)) ok = false;
+	return ok && !rename(tmp, path);
+}
+
+void bt_state(bt_run *r, const char *state)
+{
+	r->state = state;
+	r->seq++;
+	/* With no status the player sees nothing of the test: it cannot go on */
+	if (!write_status(r)) bt_fail(r, "the status file: %s", strerror(errno));
+}
+
+void bt_finish(bt_run *r, bt_end end)
+{
+	if (r->end == BT_RUNNING) r->end = end;
+}
+
+/* ---- the log ---- */
+
+static void log_put(bt_run *r, const char *text, size_t n)
+{
+	if (n > LOG_MAX - r->log_len) n = LOG_MAX - r->log_len;
+	if (!n) return;
+	r->log_len += n;
+	if (bt_write(r->log, text, n)) return;
+	/* Not through bt_fail, which logs */
+	if (!r->error[0]) snprintf(r->error, sizeof r->error, "the log: %s", strerror(errno));
+	bt_finish(r, BT_FAILED);
+}
+
+/* What the script has printed up to now: no more than a pipe holds, so a
+ * program that prints without end does not keep the run here. Past LOG_MAX
+ * it is read and dropped, so the script is not held up */
+static void log_read(bt_run *r)
+{
+	char buf[4096];
+	size_t left = PIPE_MAX;
+	ssize_t n;
+
+	while (left && (n = read(r->log_out, buf, sizeof buf)) > 0) {
+		log_put(r, buf, (size_t)n);
+		left -= (size_t)n < left ? (size_t)n : left;
+	}
+}
+
+void bt_log(bt_run *r, const char *text)
+{
+	log_read(r);
+	log_put(r, text, strlen(text));
+}
+
+void bt_fail(bt_run *r, const char *fmt, ...)
+{
+	char what[BT_ERROR_MAX + 1];
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(what, sizeof what, fmt, ap);
+	va_end(ap);
+	fprintf(stderr, "zyperos-tests: %s\n", what);
+	if (r->log >= 0) {
+		bt_log(r, what);
+		bt_log(r, "\n");
+	}
+	/* A test that is done but for its undo is not well done */
+	if (r->end == BT_RUNNING || r->end == BT_DONE) r->end = BT_FAILED;
+	if (!r->error[0]) memcpy(r->error, what, sizeof what);
+}
+
+/* ---- the signals ---- */
+
+static int wake[2] = { -1, -1 };
+static volatile sig_atomic_t told_to_end;
+
+static void on_signal(int sig)
+{
+	int err = errno;
+
+	if (sig != SIGCHLD) told_to_end = 1;
+	/* Full means a wake is waiting there already */
+	(void)!write(wake[1], "", 1);
+	errno = err;
+}
+
+static bool cloexec(int fd, bool nonblock)
+{
+	return !fcntl(fd, F_SETFD, FD_CLOEXEC) && (!nonblock || !fcntl(fd, F_SETFL, O_NONBLOCK));
+}
+
+static bool catch_signals(void)
+{
+	static const int sigs[] = { SIGCHLD, SIGTERM, SIGINT, SIGHUP };
+	struct sigaction sa;
+	sigset_t none;
+	size_t i;
+
+	if (pipe(wake) || !cloexec(wake[0], true) || !cloexec(wake[1], true)) return false;
+	memset(&sa, 0, sizeof sa);
+	sa.sa_handler = on_signal;
+	sa.sa_flags = SA_RESTART;
+	for (i = 0; i < sizeof sigs / sizeof *sigs; i++)
+		if (sigaction(sigs[i], &sa, NULL)) return false;
+	/* A command that was ended before its reply is no reason to end */
+	sa.sa_handler = SIG_IGN;
+	if (sigaction(SIGPIPE, &sa, NULL)) return false;
+	sigemptyset(&none);
+	return !sigprocmask(SIG_SETMASK, &none, NULL);
+}
+
+/* ---- the script ---- */
+
+/* In the script's own process, from the fork to its first line. Every
+ * signal is blocked here */
+static void script_process(const bt_run *r, const char *part)
+{
+	char script[BT_PATH_MAX], path[sizeof r->dir + 64], sock[sizeof r->dir + 16];
+	char *argv[] = { "/bin/sh", script, (char *)part, NULL };
+	char *env[] = { path, "HOME=/tmp", sock, NULL };
+	struct sigaction dfl;
+	sigset_t none;
+	int null, sig;
+
+	bt_path(r, "script", script);
+	snprintf(path, sizeof path, "PATH=%s/bin:/usr/sbin:/usr/bin:/sbin:/bin", r->dir);
+	snprintf(sock, sizeof sock, "ZT_SOCK=%s/sock", r->dir);
+
+	setpgid(0, 0);
+	null = open("/dev/null", O_RDONLY | O_CLOEXEC);
+	if (null < 0 || dup2(null, 0) < 0 || dup2(r->log_in, 1) < 0 || dup2(r->log_in, 2) < 0 || chdir("/")) _exit(127);
+
+	/* An ignored signal stays ignored across exec. Only then unblocked: a
+	 * TERM that came since the fork ends this process, as it must, and does
+	 * not go to the helper's handler */
+	memset(&dfl, 0, sizeof dfl);
+	dfl.sa_handler = SIG_DFL;
+	for (sig = 1; sig < NSIG; sig++)
+		if (sig != SIGKILL && sig != SIGSTOP) sigaction(sig, &dfl, NULL);
+	sigemptyset(&none);
+	sigprocmask(SIG_SETMASK, &none, NULL);
+	execve(argv[0], argv, env);
+	_exit(127);
+}
+
+static pid_t script_start(const bt_run *r, const char *part)
+{
+	sigset_t all, old;
+	pid_t pid;
+
+	sigfillset(&all);
+	sigprocmask(SIG_SETMASK, &all, &old);
+	pid = fork();
+	if (pid == 0) script_process(r, part);
+	/* Here too, so that the group is there for the first kill. It fails
+	 * when the script has started already, and then it is its own */
+	if (pid > 0) setpgid(pid, pid);
+	sigprocmask(SIG_SETMASK, &old, NULL);
+	return pid;
+}
+
+/* It has ended, and is still there to be waited for: its number, which is
+ * its group's, is nobody else's until then */
+static bool script_ended(pid_t pid)
+{
+	siginfo_t si;
+
+	memset(&si, 0, sizeof si);
+	return waitid(P_PID, (id_t)pid, &si, WEXITED | WNOHANG | WNOWAIT) || si.si_pid == pid;
+}
+
+/* Waits for whatever comes first and sees to all of it but the script's end */
+static void wait_and_serve(bt_run *r, long long due)
+{
+	enum { WAKE, SAY, LOG, SERVE, FDS };
+	struct pollfd p[FDS] = {
+		[WAKE] = { wake[0], POLLIN, 0 },
+		[SAY] = { r->say, POLLIN, 0 },
+		[LOG] = { r->log_out, POLLIN, 0 },
+		[SERVE] = { r->conn >= 0 ? r->conn : r->sock, POLLIN, 0 },
+	};
+	long long left = due < 0 ? -1 : due - now_ms();
+	char drop[64];
+
+	if (due >= 0 && left < 0) left = 0;
+	if (poll(p, FDS, (int)left) < 0) {
+		if (errno != EINTR) bt_fail(r, "waiting: %s", strerror(errno));
+		return;
+	}
+	if (p[WAKE].revents)
+		while (read(wake[0], drop, sizeof drop) > 0)
+			;
+	if (told_to_end) bt_finish(r, BT_STOPPED);
+	if (p[LOG].revents) log_read(r);
+	if (p[SAY].revents) bt_hear(r);
+	/* The launcher's line may have ended the connection that was polled: the
+	 * socket itself is then looked at in the next round */
+	if (p[SERVE].revents && p[SERVE].fd == (r->conn >= 0 ? r->conn : r->sock)) bt_serve(r);
+}
+
+/* Runs one part of the script to its end: true when it ended by itself, with
+ * 0. The test part is told to end once the run has a reason to (r->end) or
+ * its time is over, and killed TERM_S later; the undo is only killed */
+static bool script_run(bt_run *r, const char *part, int seconds)
+{
+	bool undo = r->undoing, term = false, killed = false;
+	const char *who = undo ? "the undo" : "the script";
+	long long due = now_ms() + seconds * 1000LL;
+	int status = 0;
+	pid_t pid = script_start(r, part);
+
+	if (pid < 0) {
+		bt_fail(r, "%s did not start: %s", who, strerror(errno));
+		return false;
+	}
+	while (!script_ended(pid)) {
+		wait_and_serve(r, due);
+		if (!undo && !term) {
+			if (r->end == BT_RUNNING && now_ms() >= due && !script_ended(pid)) bt_finish(r, BT_TIMEOUT);
+			if (r->end == BT_RUNNING) continue;
+			r->undoing = true;
+			bt_serve_hold(r);
+			bt_state(r, "undo");
+			kill(-pid, SIGTERM);
+			term = true;
+			due = now_ms() + TERM_S * 1000LL;
+		} else if (!killed && now_ms() >= due) {
+			kill(-pid, SIGKILL);
+			killed = true;
+			due = -1;
+		}
+	}
+	/* What it left in its group. It fails when there is nothing but the
+	 * script itself, ended */
+	kill(-pid, SIGKILL);
+	while (waitpid(pid, &status, 0) < 0)
+		if (errno != EINTR) {
+			bt_fail(r, "%s: %s", who, strerror(errno));
+			return false;
+		}
+	log_read(r);
+	bt_serve_hold(r);
+	bt_serve_drop(r);
+	if (term) return false;
+	if (killed) bt_fail(r, "%s did not end in %d seconds", who, seconds);
+	else if (WIFSIGNALED(status)) bt_fail(r, "%s was ended by signal %d", who, WTERMSIG(status));
+	else if (WEXITSTATUS(status)) bt_fail(r, "%s ended with %d", who, WEXITSTATUS(status));
+	else return true;
+	return false;
+}
+
+/* ---- the run ---- */
+
+/* The run's folder, made when it is not there: this user's own, and shut to
+ * others, as its files are run as root */
+static bool open_folder(bt_run *r, char *err, size_t errn)
+{
+	struct stat st;
+	char *real;
+
+	if (mkdir(r->o->run, 0700) && errno != EEXIST) goto failed;
+	real = realpath(r->o->run, NULL);
+	if (!real) goto failed;
+	if (strlen(real) >= sizeof r->dir) {
+		free(real);
+		snprintf(err, errn, "the run's folder has too long a path");
+		return false;
+	}
+	strcpy(r->dir, real);
+	free(real);
+	if (stat(r->dir, &st)) goto failed;
+	if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid()) {
+		snprintf(err, errn, "the run's folder is not a folder of this user");
+		return false;
+	}
+	if (chmod(r->dir, 0700)) goto failed;
+	return true;
+failed:
+	snprintf(err, errn, "the run's folder: %s", strerror(errno));
+	return false;
+}
+
+/* The last run's files, by name, never what else a wrong --run would hold */
+static bool empty_folder(const bt_run *r)
+{
+	static const char *const files[] = {
+		"status", "status.new", "answers", "log", "script", "say", "sock"
+	};
+	char path[BT_PATH_MAX];
+	struct dirent *e;
+	size_t i;
+	bool ok = true;
+	DIR *d;
+	int fd;
+
+	for (i = 0; i < sizeof files / sizeof *files; i++) {
+		bt_path(r, files[i], path);
+		if (unlink(path) && errno != ENOENT) return false;
+	}
+	bt_path(r, "bin", path);
+	/* The folder itself, never one that a link put there names */
+	fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (fd < 0) return errno == ENOENT;
+	d = fdopendir(fd);
+	if (!d) {
+		close(fd);
+		return false;
+	}
+	while (ok && (e = readdir(d)))
+		if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) ok = !unlinkat(dirfd(d), e->d_name, 0);
+	closedir(d);
+	return ok && !rmdir(path);
+}
+
+/* The whole file, once: every check, the script and all after come from
+ * these bytes, whatever happens to the card. NULL with err set */
+static char *read_test(const char *file, size_t *len, char *err, size_t errn)
+{
+	const size_t max = ZT_HEADER_MAX + ZT_SCRIPT_MAX;
+	/* Not held up by a FIFO of that name */
+	int fd = open(file, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+	char *data = NULL;
+	struct stat st;
+	ssize_t n = 1;
+
+	*len = 0;
+	if (fd < 0 || fstat(fd, &st)) {
+		snprintf(err, errn, "the test's file: %s", strerror(errno));
+	} else if (!S_ISREG(st.st_mode)) {
+		snprintf(err, errn, "the test is not a file");
+	} else if (!(data = malloc(max + 1))) {
+		snprintf(err, errn, "the test's file: %s", strerror(errno));
+	} else {
+		while (*len <= max && (n = read(fd, data + *len, max + 1 - *len)) != 0) {
+			if (n < 0 && errno == EINTR) continue;
+			if (n < 0) break;
+			*len += (size_t)n;
+		}
+		if (n < 0) snprintf(err, errn, "the test's file: %s", strerror(errno));
+		else if (*len > max) snprintf(err, errn, "the test's file is too long");
+		if (n < 0 || *len > max) {
+			free(data);
+			data = NULL;
+		}
+	}
+	if (fd >= 0) close(fd);
+	return data;
+}
+
+static bool check_test(const bt_run *r, const char *data, size_t len, zt_header *h, char *err, size_t errn)
+{
+	static const char *const why[] = {
+		[ZT_OTHER_HANDHELD] = "This test is for another handheld.",
+		[ZT_OLD_ZYPEROS] = "This needs a newer ZyperOS.",
+		[ZT_NEW_ZYPEROS] = "This test is for an older ZyperOS.",
+		[ZT_ENDED] = "This test has ended.",
+		[ZT_IS_FIX] = "This needs a newer ZyperOS.",
+	};
+	zt_fit fit;
+
+	if (!zt_parse(data, len, h, err, errn) || !zt_verify(data, h, r->o->keys, err, errn)) return false;
+	if (!zt_script_ok(data, len, h)) {
+		snprintf(err, errn, "the script is not the one the header names");
+		return false;
+	}
+	fit = zt_fits(h, &r->o->here);
+	if (fit != ZT_FITS) snprintf(err, errn, "%s", why[fit]);
+	return fit == ZT_FITS;
+}
+
+static bool make_say(bt_run *r)
+{
+	char path[BT_PATH_MAX];
+
+	bt_path(r, "say", path);
+	if (mkfifo(path, 0600)) return false;
+	r->say = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	/* Held open for writing too, for the whole run: with no writer the FIFO
+	 * would be at its end, and poll would return at once, between two of the
+	 * launcher's lines */
+	return r->say >= 0 && open(path, O_WRONLY | O_CLOEXEC) >= 0;
+}
+
+static bool make_sock(bt_run *r)
+{
+	struct sockaddr_un a = { .sun_family = AF_UNIX };
+
+	bt_path(r, "sock", a.sun_path);
+	r->sock = socket(AF_UNIX, SOCK_STREAM, 0);
+	return r->sock >= 0 && cloexec(r->sock, true) && !bind(r->sock, (struct sockaddr *)&a, sizeof a) &&
+	       !listen(r->sock, 16);
+}
+
+static bool make_log(bt_run *r)
+{
+	char path[BT_PATH_MAX];
+	int p[2];
+
+	bt_path(r, "log", path);
+	r->log = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+	if (r->log < 0 || pipe(p)) return false;
+	r->log_out = p[0];
+	r->log_in = p[1];
+	return cloexec(r->log_out, true) && cloexec(r->log_in, false);
+}
+
+static bool make_words(const bt_run *r)
+{
+	char dir[BT_PATH_MAX], path[BT_PATH_MAX + 32];
+	int i;
+
+	bt_path(r, "bin", dir);
+	if (mkdir(dir, 0700)) return false;
+	for (i = 0; bt_words[i]; i++) {
+		snprintf(path, sizeof path, "%s/%s", dir, bt_words[i]);
+		if (symlink(r->o->self, path)) return false;
+	}
+	return true;
+}
+
+static bool set_up(bt_run *r, const char *script, size_t size, char *err, size_t errn)
+{
+	if (catch_signals() && new_file(r, "script", 0700, script, size) && new_file(r, "answers", 0600, "", 0) &&
+	    make_log(r) && make_words(r) && make_sock(r) && make_say(r))
+		return true;
+	snprintf(err, errn, "the run's folder: %s", strerror(errno));
+	return false;
+}
+
+static int refused(bt_run *r, const char *err)
+{
+	r->end = BT_REFUSED;
+	snprintf(r->error, sizeof r->error, "%s", err);
+	fprintf(stderr, "error %s\n", err);
+	r->state = "refused";
+	r->seq++;
+	if (!write_status(r)) fprintf(stderr, "zyperos-tests: the status file: %s\n", strerror(errno));
+	return BT_REFUSED;
+}
+
+int bt_run_test(const bt_opts *o)
+{
+	static bt_run run;
+	bt_run *r = &run;
+	char err[BT_ERROR_MAX + 1] = "", path[BT_PATH_MAX];
+	zt_header h;
+	size_t len;
+	char *data;
+	bool ready;
+	int lock;
+
+	r->o = o;
+	r->conn = r->say = r->sock = r->log = r->log_in = r->log_out = -1;
+	r->end = BT_RUNNING;
+	r->state = "starting";
+	if (!open_folder(r, err, sizeof err)) {
+		fprintf(stderr, "error %s\n", err);
+		return BT_REFUSED;
+	}
+	/* Held until this program ends, whatever ends it. The folder is the
+	 * other run's until then: its status is not written over to say so */
+	bt_path(r, "lock", path);
+	lock = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+	if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) {
+		if (lock >= 0 && errno == EWOULDBLOCK) fprintf(stderr, "error busy\n");
+		else fprintf(stderr, "error the run's lock: %s\n", strerror(errno));
+		return BT_REFUSED;
+	}
+	if (!empty_folder(r)) {
+		snprintf(err, sizeof err, "the last run's files: %s", strerror(errno));
+		return refused(r, err);
+	}
+	data = read_test(o->file, &len, err, sizeof err);
+	if (!data) return refused(r, err);
+	ready = check_test(r, data, len, &h, err, sizeof err) &&
+	        set_up(r, data + h.header_len, h.size, err, sizeof err);
+	free(data);
+	if (ready) {
+		r->seq++;
+		ready = write_status(r);
+		if (!ready) snprintf(err, sizeof err, "the status file: %s", strerror(errno));
+	}
+	if (!ready) return refused(r, err);
+
+	if (script_run(r, "test", h.limit)) bt_finish(r, BT_DONE);
+	/* The end of every run that began, however it went */
+	if (!r->undoing) {
+		r->undoing = true;
+		bt_state(r, "undo");
+	}
+	script_run(r, "undo", ZT_UNDO_S);
+	bt_state(r, r->end == BT_DONE ? "done" : r->end == BT_STOPPED ? "stopped" :
+	            r->end == BT_TIMEOUT ? "timeout" : "failed");
+	return r->end;
+}

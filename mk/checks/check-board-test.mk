@@ -5,4 +5,7 @@ CHECKS += check-board-test
 #| throwaway key, and which handheld, board, ZyperOS version and day a file fits; and signing one
 #| (`tools/board-test.sh`): the words and the whole script on a real terminal (script(1)), the item's
 #| number typed there, what a terminal would show as something else refused, and the file signed
-#| the one that was shown (skips without OpenSSL 3)
+#| the one that was shown; and running one (`boardtest/run.c`): its questions and the player's answers,
+#| the words a script may pass, Stop, the time limit, a script and an undo that do not end, the undo
+#| after each, a file changed on the card meanwhile, a file that is refused, and one run at a time
+#| (skips without OpenSSL 3)
