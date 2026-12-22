@@ -1333,7 +1333,7 @@ check-bootbright:
 check-seed-version:
 	@sh tools/seed-version-check.sh
 
-UPDATE_SRC = update/main.c update/manifest.c update/status.c update/slots.c update/channel.c
+UPDATE_SRC = update/main.c update/manifest.c update/sign.c update/status.c update/slots.c update/channel.c
 build-native/zyperos-update: $(UPDATE_SRC) update/update.h FORCE
 	@mkdir -p build-native
 	@if pkg-config --exists libcrypto libcurl zlib 2>/dev/null; then \
