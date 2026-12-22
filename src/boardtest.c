@@ -310,6 +310,8 @@ bool btest_status_read(const char *file, btest_status *out)
 				out->nanswers++;
 		} else if ((v = value(line, "error"))) {
 			fits(out->error, sizeof out->error, v);
+		} else if ((v = value(line, "restart"))) {
+			out->restart = !strcmp(v, "yes");
 		}
 	}
 	free(data);
@@ -456,14 +458,17 @@ int btest_answers_read(const char *file, btest_answer *out, int max)
 	return n;
 }
 
-bool btest_journal_read(btest_test *t, int *step, int *total, btest_answer *out, int max, int *n)
+bool btest_journal_read(btest_journal *out)
 {
+	static const struct { const char *word; btest_state state; } ends[] = {
+		{ "done", BTEST_DONE }, { "stopped", BTEST_STOPPED }, { "timeout", BTEST_TIMEOUT }, { "failed", BTEST_FAILED },
+	};
+	btest_test *t = &out->t;
 	char path[PATH_MAX], *data, *at, *line, *v;
 	bool item = false;
-	size_t len;
+	size_t len, i;
 
-	memset(t, 0, sizeof *t);
-	*step = *total = *n = 0;
+	memset(out, 0, sizeof *out);
 	if (!path_in(btest_at.state, "tests/running", path) ||
 	    !(data = read_file(path, JOURNAL_CAP, false, &len, NULL)))
 		return false;
@@ -473,8 +478,14 @@ bool btest_journal_read(btest_test *t, int *step, int *total, btest_answer *out,
 		else if ((v = value(line, "id"))) fits(t->id, sizeof t->id, v);
 		else if ((v = value(line, "item"))) item = number(v, &t->item);
 		else if ((v = value(line, "name"))) fits(t->name, sizeof t->name, v);
-		else if ((v = value(line, "step"))) step_of(v, step, total);
-		else if ((v = value(line, "answer"))) keep_answer(v, out, max, n);
+		else if ((v = value(line, "step"))) step_of(v, &out->end.step, &out->end.total);
+		else if ((v = value(line, "answer"))) keep_answer(v, out->a, BTEST_KEYS_MAX, &out->n);
+		else if ((v = value(line, "ended")))
+			for (i = 0; i < sizeof ends / sizeof *ends; i++)
+				if (!strcmp(v, ends[i].word)) {
+					out->end.state = ends[i].state;
+					out->ended = true;
+				}
 	}
 	free(data);
 	return *t->id && *t->name && item;
@@ -491,6 +502,15 @@ void btest_journal_drop(void)
 	}
 	/* The folder too, or a power cut brings the question back */
 	if (!flush_folder(dir)) perror("board tests: the journal's folder");
+}
+
+bool btest_put_back(void)
+{
+	char path[PATH_MAX];
+	btest_status s;
+
+	if (!path_in(btest_at.run, "status", path) || !btest_status_read(path, &s)) return true;
+	return s.state >= BTEST_DONE && !s.restart;
 }
 
 /* ---- the result ---- */

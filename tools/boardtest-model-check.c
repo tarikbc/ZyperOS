@@ -169,32 +169,73 @@ static void answers(void)
 
 static void journals(void)
 {
+	static const struct { const char *word; btest_state end; } ends[] = {
+		{ "done", BTEST_DONE }, { "stopped", BTEST_STOPPED }, { "timeout", BTEST_TIMEOUT }, { "failed", BTEST_FAILED },
+	};
 	const char *file = at("state/tests/running");
-	btest_test t;
-	btest_answer a[4];
-	int step, total, n;
+	static btest_journal j;
+	char text[200];
+	size_t i;
 
 	printf("the journal\n");
-	CHECK(!btest_journal_read(&t, &step, &total, a, 4, &n), "a missing one");
+	CHECK(!btest_journal_read(&j), "a missing one");
 	mkdir(state, 0755);
 	mkdir(at("state/tests"), 0755);
 	put(file, "file /c/Tests/a.zytest\nid 220-lights-1\nitem 220\nname Which Light\nstep 4 5\n"
 	          "answer one\tRed\nanswer one\tBlue\nanswer two\tNothing\n");
-	CHECK(btest_journal_read(&t, &step, &total, a, 4, &n) && !strcmp(t.path, "/c/Tests/a.zytest") &&
-	      !strcmp(t.id, "220-lights-1") && t.item == 220 && !strcmp(t.name, "Which Light") && step == 4 &&
-	      total == 5 && n == 2 && !strcmp(a[0].answer, "Blue") && !strcmp(a[1].key, "two"), "a stopped test");
+	CHECK(btest_journal_read(&j) && !strcmp(j.t.path, "/c/Tests/a.zytest") &&
+	      !strcmp(j.t.id, "220-lights-1") && j.t.item == 220 && !strcmp(j.t.name, "Which Light") && j.end.step == 4 &&
+	      j.end.total == 5 && j.n == 2 && !strcmp(j.a[0].answer, "Blue") && !strcmp(j.a[1].key, "two"), "a stopped test");
+	CHECK(!j.ended, "with no end of its own");
+	for (i = 0; i < sizeof ends / sizeof *ends; i++) {
+		snprintf(text, sizeof text, "file /a\nid a\nitem 1\nname A\nanswer one\tRed\nended %s\n", ends[i].word);
+		put(file, text);
+		CHECK(btest_journal_read(&j) && j.ended && j.end.state == ends[i].end && j.n == 1, ends[i].word);
+	}
+	put(file, "file /a\nid a\nitem 1\nname A\nended step\n");
+	CHECK(btest_journal_read(&j) && !j.ended, "a state that is no end is none");
+	put(file, "file /a\nid a\nitem 1\nname A\nended done");
+	CHECK(btest_journal_read(&j) && !j.ended, "nor one cut before its line's end");
 	put(file, "file /a\nid a\nitem 1\nname A\nlater on\n");
-	CHECK(btest_journal_read(&t, &step, &total, a, 4, &n) && !step && !total && !n,
-	      "no step before the first, and a key it does not know");
+	CHECK(btest_journal_read(&j) && !j.end.step && !j.end.total && !j.n, "no step before the first, and a key it does not know");
 	put(file, "file /a\nid a\nitem 1\nname A\nstep 1 2\nanswer one\tRe");
-	CHECK(btest_journal_read(&t, &step, &total, a, 4, &n) && step == 1 && !n, "a line cut before its end does not count");
+	CHECK(btest_journal_read(&j) && j.end.step == 1 && !j.n, "a line cut before its end does not count");
 	put(file, "file /a\nid a\nitem 1\nname A");
-	CHECK(!btest_journal_read(&t, &step, &total, a, 4, &n), "cut before its header ends: none");
+	CHECK(!btest_journal_read(&j), "cut before its header ends: none");
 	put(file, "");
-	CHECK(!btest_journal_read(&t, &step, &total, a, 4, &n), "an empty one");
+	CHECK(!btest_journal_read(&j), "an empty one");
 	btest_journal_drop();
 	CHECK(access(file, F_OK) != 0, "dropped");
 	btest_journal_drop();
+}
+
+/* Whether the handheld is as it was: the status of this boot's last run says */
+static void put_back(void)
+{
+	static const char *const ends[] = { "done", "stopped", "timeout", "failed", "refused" };
+	const char *file = at("run/status");
+	char text[80];
+	size_t i;
+
+	printf("whether all is back\n");
+	unlink(run);
+	mkdir(run, 0700);
+	unlink(file);
+	CHECK(btest_put_back(), "no status: a restart put it back, or nothing ran");
+	for (i = 0; i < sizeof ends / sizeof *ends; i++) {
+		snprintf(text, sizeof text, "seq 9\nstate %s\nerror it said something\n", ends[i]);
+		put(file, text);
+		CHECK(btest_put_back(), ends[i]);
+		snprintf(text, sizeof text, "seq 9\nstate %s\nrestart yes\n", ends[i]);
+		put(file, text);
+		CHECK(!btest_put_back(), "and with an undo that did not end well");
+	}
+	put(file, "seq 3\nstate step\nstep 1 2\nwords One\n");
+	CHECK(!btest_put_back(), "a status with no end, and nothing running: the helper was killed");
+	put(file, "seq 5\nstate undo\n");
+	CHECK(!btest_put_back(), "killed in the undo too");
+	unlink(file);
+	CHECK(BTEST_END_S == 3 + 5 + 20 + 5, "the launcher waits as long as the helper can take");
 }
 
 static void says(void)
@@ -463,6 +504,7 @@ int main(int argc, char **argv)
 	journals();
 	says();
 	locks();
+	put_back();
 	scripts();
 	saves();
 	blocked();

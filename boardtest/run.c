@@ -33,11 +33,6 @@
 
 #include "boardtest.h"
 
-/* The most an undo takes, in seconds; after it, it is killed */
-#ifndef ZT_UNDO_S
-#define ZT_UNDO_S 20
-#endif
-#define TERM_S    3                  /* from TERM to KILL, for the test part */
 #define LOG_MAX   (64u << 10)
 #define PIPE_MAX  (64u << 10)        /* what a pipe holds */
 
@@ -111,6 +106,7 @@ static bool write_status(const bt_run *r)
 		fprintf(f, "words %s\n", r->words);
 	}
 	if (r->error[0]) fprintf(f, "error %s\n", r->error);
+	if (r->restart) fprintf(f, "restart yes\n");
 	ok = !ferror(f);
 	if (fclose(f)) ok = false;
 	return ok && !rename(tmp, path);
@@ -184,6 +180,7 @@ void bt_fail(bt_run *r, const char *fmt, ...)
 	/* A test that is done but for its undo is not well done */
 	if (r->end == BT_RUNNING || r->end == BT_DONE) r->end = BT_FAILED;
 	if (!r->error[0]) memcpy(r->error, what, sizeof what);
+	if (r->putting_back) r->restart = true;
 }
 
 /* ---- the signals ---- */
@@ -382,7 +379,7 @@ static void wait_and_serve(bt_run *r, long long due)
 
 /* Sees one part of the script, which has started, to its end: true when it
  * ended by itself, with 0. The test part is told to end once the run has a
- * reason to (r->end) or its time is over, and killed TERM_S later; the undo
+ * reason to (r->end) or its time is over, and killed BT_TERM_S later; the undo
  * is only killed */
 static bool script_run(bt_run *r, pid_t pid, int seconds)
 {
@@ -401,7 +398,7 @@ static bool script_run(bt_run *r, pid_t pid, int seconds)
 			bt_state(r, "undo");
 			kill(-pid, SIGTERM);
 			term = true;
-			due = now_ms() + TERM_S * 1000LL;
+			due = now_ms() + BT_TERM_S * 1000LL;
 		} else if (!killed && now_ms() >= due) {
 			kill(-pid, SIGKILL);
 			killed = true;
@@ -417,7 +414,10 @@ static bool script_run(bt_run *r, pid_t pid, int seconds)
 			return false;
 		}
 	/* And what had left its group, before anything else is done */
-	if (!jail_reap()) bt_fail(r, "%s left a program that does not end", who);
+	if (!jail_reap()) {
+		bt_fail(r, "%s left a program that does not end", who);
+		r->restart = true;
+	}
 	log_read(r);
 	bt_serve_hold(r);
 	bt_serve_drop(r);
@@ -639,6 +639,11 @@ static int refused(bt_run *r, const char *err)
 	return BT_REFUSED;
 }
 
+static const char *end_word(const bt_run *r)
+{
+	return r->end == BT_DONE ? "done" : r->end == BT_STOPPED ? "stopped" : r->end == BT_TIMEOUT ? "timeout" : "failed";
+}
+
 int bt_run_test(const bt_opts *o)
 {
 	static bt_run run;
@@ -697,14 +702,16 @@ int bt_run_test(const bt_opts *o)
 		r->undoing = true;
 		bt_state(r, "undo");
 	}
+	r->putting_back = true;
 	pid = script_start(r, "undo", err, sizeof err);
 	if (pid < 0) bt_fail(r, "the undo did not start: %s", err);
 	else script_run(r, pid, ZT_UNDO_S);
 	lines_release();
-	/* The player sees this end. With the launcher gone there is nobody to
-	 * show it to, and the journal stays for the next one to ask */
-	if (!told_to_end && !journal_drop(r)) bt_fail(r, "the journal on the card: %s", strerror(errno));
-	bt_state(r, r->end == BT_DONE ? "done" : r->end == BT_STOPPED ? "stopped" :
-	            r->end == BT_TIMEOUT ? "timeout" : "failed");
+	r->putting_back = false;
+	/* On the card before the player sees it: from here on the answers wait
+	 * there for the player's yes or no, whatever ends the launcher */
+	r->ended = end_word(r);
+	if (!journal_write(r)) bt_fail(r, "the journal on the card: %s", strerror(errno));
+	bt_state(r, end_word(r));
 	return r->end;
 }

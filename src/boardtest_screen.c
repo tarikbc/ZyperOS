@@ -41,7 +41,6 @@
 /* As System Update's (src/xfer_screen.c): the public keys on the image */
 #define KEYS_DIR    "/etc/zyperos/update-keys"
 #define TESTS_MAX   32
-#define KEYS_MAX    32          /* a test's questions */
 #define LINES_MAX   6           /* a note's, a question's or a step's lines */
 #define SCRIPT_VIS  9           /* The Script's lines at once */
 #define SCRIPT_LINE 400         /* the bytes of one, at their most */
@@ -130,9 +129,9 @@ static struct {
 	int          ntest;
 	/* the one whose page is open, or that a journal names */
 	btest_test   t;
-	char         key[KEYS_MAX][33];    /* its questions, as its script has them */
+	char         key[BTEST_KEYS_MAX][33];    /* its questions, as its script has them */
 	int          nasked, nkey;         /* the script's, and with those a run answered besides */
-	btest_answer got[KEYS_MAX];
+	btest_answer got[BTEST_KEYS_MAX];
 	int          ngot;
 	/* its script as The Script draws it, and where each line drawn starts
 	 * and how long it is, made as far down as was looked at */
@@ -752,7 +751,7 @@ static void keys_join(void)
 
 	/* Not a key of the run before */
 	g_bt.nkey = g_bt.nasked;
-	for (i = 0; i < g_bt.ngot && g_bt.nkey < KEYS_MAX; i++) {
+	for (i = 0; i < g_bt.ngot && g_bt.nkey < BTEST_KEYS_MAX; i++) {
 		for (k = 0; k < g_bt.nkey && strcmp(g_bt.key[k], g_bt.got[i].key); k++)
 			;
 		if (k == g_bt.nkey) snprintf(g_bt.key[g_bt.nkey++], sizeof g_bt.key[0], "%s", g_bt.got[i].key);
@@ -786,7 +785,7 @@ static int kept_build(app *a, menu_row *rows, const char **heading)
 }
 
 typedef int (*read_build)(app *a, menu_row *rows, const char **heading);
-#define READ_ROWS (KEYS_MAX + 2 * LINES_MAX + 2)
+#define READ_ROWS (BTEST_KEYS_MAX + 2 * LINES_MAX + 2)
 
 /* More answers than the panel has room for, under a line of up to two, have
  * a cursor, which takes the list with it; fewer are read as they stand */
@@ -855,13 +854,13 @@ static in_button read_page(app *a, read_build build, bool one)
 
 /* The answers onto the card, until it takes them or they are given up. The
  * journal goes only once they are there, or are not wanted */
-static void keep(app *a, const btest_status *end, bool restarted)
+static void keep(app *a, const btest_test *t, const btest_status *end, const btest_answer *got, int ngot, bool restarted)
 {
 	in_button b;
 
 	do {
 		wait_panel(a, T(S_BOARDTEST_ANSWERS), T(S_BOARDTEST_KEEPING));
-		g_bt.kept = btest_save(&g_bt.t, end, g_bt.got, g_bt.ngot, restarted);
+		g_bt.kept = btest_save(t, end, got, ngot, restarted);
 		if (g_bt.kept) btest_journal_drop();
 		uisound_play(g_bt.kept ? DS_SOUND_REWARD : DS_SOUND_DENY);
 		b = read_page(a, kept_build, g_bt.kept);
@@ -880,28 +879,25 @@ static void early_text(int step, char *out, size_t n)
 /* False when no journal says which test it was */
 static bool early_ask(app *a)
 {
-	btest_status end;
+	static btest_journal j;        /* its own: the page behind may show another test */
 	char text[512];
 	int r;
 
-	memset(&end, 0, sizeof end);
-	if (!btest_journal_read(&g_bt.t, &end.step, &end.total, g_bt.got, KEYS_MAX, &g_bt.ngot)) return false;
-	early_text(end.step, text, sizeof text);
+	if (!btest_journal_read(&j)) return false;
+	early_text(j.end.step, text, sizeof text);
 	r = confirm_ask_ex(a, CQ_BT_EARLY, text, NULL, NULL, NULL);
-	fprintf(stderr, "board tests: %s stopped early at step %d: %s\n", g_bt.t.id, end.step,
+	fprintf(stderr, "board tests: %s stopped early at step %d: %s\n", j.t.id, j.end.step,
 	        r == CQ_RIGHT ? "kept" : "not now");
-	if (r == CQ_RIGHT && a->running) keep(a, &end, true);
+	if (r == CQ_RIGHT && a->running) keep(a, &j.t, &j.end, j.a, j.n, !j.ended);
 	return true;
 }
 
 bool boardtest_early_due(void)
 {
-	btest_answer got[1];
-	btest_test t;
-	int step, total, n;
+	btest_journal j;
 
 	place();
-	return btest_journal_read(&t, &step, &total, got, 1, &n);
+	return btest_journal_read(&j);
 }
 
 void boardtest_early(app *a)
@@ -983,10 +979,10 @@ static void test_run(app *a)
 		return;
 	}
 	if (g_bt.st.error[0]) fprintf(stderr, "board tests: %s: %s\n", g_bt.t.id, g_bt.st.error);
-	g_bt.ngot = btest_answers_read(in_run("answers", file), g_bt.got, KEYS_MAX);
+	g_bt.ngot = btest_answers_read(in_run("answers", file), g_bt.got, BTEST_KEYS_MAX);
 	keys_join();
 	switch (read_page(a, answers_build, false)) {
-	case IN_ACCEPT: keep(a, &g_bt.st, false); break;
+	case IN_ACCEPT: keep(a, &g_bt.t, &g_bt.st, g_bt.got, g_bt.ngot, false); break;
 	case IN_BACK:   btest_journal_drop(); break;
 	default:        break;
 	}
@@ -1021,7 +1017,7 @@ static void page_open(app *a)
 	char *raw = btest_script_read(g_bt.t.path, &len);
 
 	script_free();
-	g_bt.nasked = raw ? btest_script_asks(raw, g_bt.key, KEYS_MAX) : 0;
+	g_bt.nasked = raw ? btest_script_asks(raw, g_bt.key, BTEST_KEYS_MAX) : 0;
 	g_bt.script = raw ? script_text(raw, len) : NULL;
 	free(raw);
 	menu_run(a, &st, page_build, page_key, a);

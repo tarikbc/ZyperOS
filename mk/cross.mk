@@ -325,7 +325,7 @@ $(BUILD)/zyperos-update: $(UPDATE_SRC) update/update.h
 # the system's, in /usr/lib: it starts with an empty environment too, as the
 # script's words, which are this program under other names, do
 TESTS_SRC := $(wildcard boardtest/*.c) update/manifest.c update/sign.c
-$(BUILD)/zyperos-tests: $(TESTS_SRC) boardtest/boardtest.h boardtest/zytest.h update/update.h
+$(BUILD)/zyperos-tests: $(TESTS_SRC) boardtest/boardtest.h boardtest/bounds.h boardtest/zytest.h update/update.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -D_GNU_SOURCE -I$(SYSROOT)/usr/include \
 	      $(LDFLAGS) -o $@ $(TESTS_SRC) -lcrypto

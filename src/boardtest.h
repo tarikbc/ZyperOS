@@ -17,11 +17,14 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "../boardtest/bounds.h"
 #include "i18n_ids.h"
 
 #define BTEST_RUN_DIR  "/run/zyperos-tests"
 #define BTEST_LOG_NAME "board-tests.log"
 #define BTEST_LOG_KEEP (256L * 1024)     /* of the blocks before the new one */
+#define BTEST_KEYS_MAX 32                /* a test's questions */
+#define BTEST_END_S    BT_END_S          /* the most a helper told to stop takes to end */
 
 /* Where things are and what this handheld is, set by the caller before the
  * first call that needs them (and by the check, to folders of its own) */
@@ -49,9 +52,9 @@ char *btest_script_read(const char *file, size_t *len);
 int btest_script_asks(const char *script, char keys[][33], int max);
 
 typedef enum { BTEST_STARTING, BTEST_STEP, BTEST_ASK, BTEST_UNDO, BTEST_DONE, BTEST_STOPPED, BTEST_TIMEOUT, BTEST_FAILED, BTEST_REFUSED } btest_state;
-typedef struct { btest_state state; int seq, step, total, nanswers; char words[201], answer[7][49], error[161]; } btest_status;
-/* The helper's status file. False, with out empty, until it says a seq and a
- * state */
+typedef struct { btest_state state; int seq, step, total, nanswers; char words[201], answer[7][49], error[161]; bool restart; } btest_status;
+/* The helper's status file; restart: its undo did not end well. False, with
+ * out empty, until it says a seq and a state */
 bool btest_status_read(const char *file, btest_status *out);
 /* A line to the helper's FIFO. False at once when nobody reads it */
 bool btest_say_answer(int seq, int answer);
@@ -73,10 +76,19 @@ typedef struct { char key[33], answer[49]; } btest_answer;
 /* The answers, one a key, the last of a key counting, in the order the keys
  * came; how many of them, max at most, are in out */
 int btest_answers_read(const char *file, btest_answer *out, int max);
-/* The journal of a test that was stopped: its path, id, item and name into t,
- * its step (0 0 before the first) and answers. False when there is none */
-bool btest_journal_read(btest_test *t, int *step, int *total, btest_answer *out, int max, int *n);
+/* The journal: a test whose answers were neither kept nor given up. Of t its
+ * path, id, item and name; of end its step (0 0 before the first) and, when it
+ * says how it ended (`ended`), its state. One that does not was cut short */
+typedef struct { btest_test t; btest_status end; bool ended; btest_answer a[BTEST_KEYS_MAX]; int n; } btest_journal;
+/* False when there is none */
+bool btest_journal_read(btest_journal *out);
+/* Taken away, and that flushed to the card */
 void btest_journal_drop(void);
+/* With no test running: whether what this start's last one changed is back as
+ * it was. The status says, which is in RAM: one with no end is a helper that
+ * was killed, so its undo never ran; one with an end says itself when its undo
+ * did not go well; and after a restart, which puts all back, there is none */
+bool btest_put_back(void);
 /* One block in board-tests.log: item, id, handheld, board, version, how it ended, the answers, the script's log.
  * restarted: the test was found in the journal, and of end only step and total
  * are read. The script's lines are set in two spaces. True once it is flushed

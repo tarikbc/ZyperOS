@@ -1056,12 +1056,14 @@ undo) echo undo >> "$out"; cat "$top/state/tests/running" > "$top/j5" ;;""", ans
     yield from expect('the last step, a later answer after the first', was[3], head(r) + 'step 2 2\n' + first + 'answer color\tNot Sure\n')
     yield from expect('and it is there in the undo', was[4], was[3])
     yield from expect('nothing else is beside it', (r.top / 'files').read_text(), 'running\n')
-    yield from expect('gone after the end', list((r.state / 'tests').iterdir()), [])
+    yield from expect('after the end it stays, with how it ended', r.journal(), was[3] + 'ended done\n')
     for state, code, test, how in (('stopped', 10, 'ask color "Which?" Red', dict(drive=answers('stop'))),
                                    ('timeout', 11, 'sleep 40', dict(limit='1')), ('failed', 12, 'exit 1', {})):
         r = Run(f'test) cp "$top/state/tests/running" "$top/j1"; {test} ;;\n' + UNDO, **how).finish()
         yield from ended(f'a journal and {state}', r, state, code)
-        yield from expect(f'{state}: it was there, and is gone', ((r.top / 'j1').read_text(), r.journal()), (head(r), None))
+        yield from expect(f'{state}: it was there, and says so', ((r.top / 'j1').read_text(), r.journal()),
+                          (head(r), head(r) + f'ended {state}\n'))
+        yield from expect(f'{state}: with the undo well done, no restart is asked for', 'restart' in r.end, False)
 
 
 @case
@@ -1074,15 +1076,15 @@ def journal_stays():
     r = Run('test) step 3 5 "Three"; ask color "Which?" Red; ask shape "And?" Round ;;\n' + UNDO, term).finish()
     yield from ended('the launcher gone, in a question', r, 'stopped', 10)
     yield from undone('the launcher gone', r)
-    left = head(r) + 'step 3 5\nanswer color\tRed\n'
+    left = head(r) + 'step 3 5\nanswer color\tRed\nended stopped\n'
     yield from expect('the journal stays, with the answers', r.journal(), left)
     bad = Run('test) : ;;\n' + UNDO, folder=r.top, key='other').finish()
     yield from ended('a refused file after it', bad, 'refused', 13)
     yield from expect('does not lose it', bad.journal(), left)
     good = Run('test) cat "$top/state/tests/running" > "$top/j1" ;;\n' + UNDO, folder=r.top, name='Another').finish()
     yield from ended('the next test', good, 'done', 0)
-    yield from expect('has its own in its place, then none', ((r.top / 'j1').read_text(), good.journal()),
-                      (head(r, name='Another'), None))
+    yield from expect('has its own in its place, and then its end', ((r.top / 'j1').read_text(), good.journal()),
+                      (head(r, name='Another'), head(r, name='Another') + 'ended done\n'))
 
     def in_undo(run, s):
         if s['state'] == 'undo':
@@ -1092,7 +1094,7 @@ def journal_stays():
     top = Path(tempfile.mkdtemp(dir=TMP))
     os.mkfifo(top / 'go')
     r = Run('test) : ;;\nundo) read -r x < "$top/go" ;;', in_undo, folder=top).finish()
-    yield from expect('it stays when the launcher went in the undo', r.journal(), head(r))
+    yield from expect('the launcher gone in the undo: the test was done', r.journal(), head(r) + 'ended done\n')
 
 
 @case
@@ -1113,6 +1115,20 @@ def journal_fails():
     yield from ended('one that stops to take it', r, 'failed', 12)
     yield from expect('the error says it', 'the journal on the card' in r.end.get('error', ''), True)
     yield from undone('one that stops to take it', r)
+
+
+@case
+def undo_not_well():
+    """What the launcher tells the player to restart for: a fact of the run"""
+    r = Run('test) : ;;\nundo) exit 3 ;;').finish()
+    yield from ended('an undo that fails', r, 'failed', 12)
+    yield from expect('the status says a restart puts the rest back', r.end.get('restart'), 'yes')
+    yield from expect('and the journal is there', r.journal(), head(r) + 'ended failed\n')
+    r = Run('test) ask color "Which?" Red ;;\nundo) sleep 40 ;;', answers('stop'), program=SHORT_UNDO).finish()
+    yield from ended('a stop whose undo does not end', r, 'stopped', 10)
+    yield from expect('says so too', r.end.get('restart'), 'yes')
+    r = Run('test) exit 1 ;;\n' + UNDO).finish()
+    yield from expect('a script that fails with its undo done does not', 'restart' in r.end, False)
 
 
 def alive(pids):
@@ -1172,7 +1188,7 @@ def launcher_killed():
     yield from expect('the launcher killed in a question: a stop', r.look()['state'], 'stopped')
     yield from undone('the launcher killed', r)
     yield from expect('the lines are let go', (r.light(), r.writes()[-4:]), ('3', [*let_go(65), f'{LED_FILE} 3']))
-    yield from expect('and the journal stays', r.journal(), head(r) + 'step 2 5\n')
+    yield from expect('and the journal stays', r.journal(), head(r) + 'step 2 5\nended stopped\n')
 
 
 @case(TRACE)
@@ -1456,7 +1472,7 @@ def killed_with_cards():
     yield from expect('a helper killed outright leaves the journal', r.journal(), head(r))
     two = Run('test) : ;;\n' + UNDO, folder=top, cards=[card], state=card).finish()
     yield from ended('the run after it, with a card', two, 'done', 0)
-    yield from expect('and nothing of the killed one', (alive([pid]), two.journal()), ([], None))
+    yield from expect('and nothing of the killed one', (alive([pid]), two.journal()), ([], head(two) + 'ended done\n'))
 
 
 def can_trace():

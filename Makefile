@@ -1001,7 +1001,7 @@ check-board-test: build-native/boardtest-model-check build-native/zytest-check b
 	@python3 tools/board-test-run-check.py
 
 BT_MODEL_SRC = tools/boardtest-model-check.c src/boardtest.c src/atomic.c
-build-native/boardtest-model-check: $(BT_MODEL_SRC) src/boardtest.h src/atomic.h $(I18N_SRC) FORCE
+build-native/boardtest-model-check: $(BT_MODEL_SRC) src/boardtest.h boardtest/bounds.h src/atomic.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -D_GNU_SOURCE $(CHECK_SAN) -o $@ $(BT_MODEL_SRC)
 
@@ -1018,7 +1018,7 @@ build-native/zytest-check: $(ZYTEST_SRC) boardtest/zytest.h update/update.h FORC
 # plain folders for cards (boardtest/jail.c), never in a device's
 TESTS_SRC = boardtest/main.c boardtest/run.c boardtest/ask.c boardtest/lines.c boardtest/jail.c boardtest/journal.c boardtest/list.c boardtest/zytest.c update/manifest.c update/sign.c
 build-native/zyperos-tests-undo1: TESTS_DEF = -DZT_UNDO_S=1
-build-native/zyperos-tests build-native/zyperos-tests-undo1: $(TESTS_SRC) boardtest/boardtest.h boardtest/zytest.h update/update.h FORCE
+build-native/zyperos-tests build-native/zyperos-tests-undo1: $(TESTS_SRC) boardtest/boardtest.h boardtest/bounds.h boardtest/zytest.h update/update.h FORCE
 	@mkdir -p build-native
 	@if pkg-config --atleast-version=3.0 libcrypto 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -D_GNU_SOURCE -DZT_HOST $(TESTS_DEF) $(CHECK_SAN) \

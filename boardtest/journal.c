@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The journal, STATE/tests/running on the card (boardtest.h has its lines):
- * there from before the script's first line to the end the player is shown,
- * so that after a restart, or without the launcher, it says which test was
- * stopped and what was answered. */
+ * there from before the script's first line until the launcher takes it away,
+ * so that after a restart, or without the launcher, it says which test ran,
+ * how it ended and what was answered. */
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -77,7 +77,9 @@ bool journal_write(bt_run *r)
 	if (!f) return false;
 	fprintf(f, "file %s\nid %s\nitem %d\nname %s\n", r->o->file, r->h->id, r->h->item, r->h->name);
 	if (r->step) fprintf(f, "step %d %d\n", r->step, r->total);
-	ok = put_answers(r, f) && !ferror(f) && !fflush(f) && !fsync(fileno(f));
+	ok = put_answers(r, f);
+	if (r->ended) fprintf(f, "ended %s\n", r->ended);
+	ok = ok && !ferror(f) && !fflush(f) && !fsync(fileno(f));
 	err = errno;
 	if (fclose(f) && ok) {
 		ok = false;
@@ -102,11 +104,4 @@ bool journal_write(bt_run *r)
 	}
 	errno = err;
 	return false;
-}
-
-bool journal_drop(const bt_run *r)
-{
-	char dir[PATH_MAX], path[PATH_MAX];
-
-	return state_path(r, "/tests", dir) && state_path(r, "/tests/running", path) && !unlink(path) && flush_folder(dir);
 }

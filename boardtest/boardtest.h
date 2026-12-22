@@ -14,6 +14,8 @@
  *               key <key>          state ask: the question's key
  *               answer <text>      state ask: one line each, Not Sure last
  *               error <text>       what went wrong
+ *               restart yes        an end whose undo did not end well: not
+ *                                  all is as it was until a restart
  *   say       a FIFO, from the launcher, a line each: "answer SEQ N" (N from
  *             0), "again SEQ", "stop". SEQ is the question's: a press meant
  *             for an earlier one is dropped
@@ -28,14 +30,18 @@
  *
  * On the card (--state), STATE/tests/running, the journal: there while a test
  * runs, replaced whole and flushed to the disk on each change, from before the
- * script's first line. It is taken away at the end, but not when the launcher
- * has gone (a signal told the helper to end): one that is there with no run
- * (lock) is a test that was stopped, and the launcher asks about it.
+ * script's first line, and there after it: the helper never takes away the
+ * journal of a run that began. The launcher does, once the answers are kept or
+ * not wanted. One that is there with no run (lock) has answers nobody has
+ * decided about yet, and the launcher asks.
  *
  *   file PATH          the test's file
  *   id ID, item N, name TEXT    from its header
  *   step N TOTAL       the last step, when there was one
- *   answer KEY<tab>ANSWER       one line each, the last of a key counts */
+ *   answer KEY<tab>ANSWER       one line each, the last of a key counts
+ *   ended STATE        the end, as the status has it: done stopped timeout
+ *                      failed. None for a run that was cut short: by a
+ *                      restart, or by a kill of this program */
 #ifndef BOARDTEST_H
 #define BOARDTEST_H
 
@@ -44,6 +50,7 @@
 #include <stdint.h>
 #include <sys/un.h>
 
+#include "bounds.h"
 #include "zytest.h"
 
 #define BT_CARDS       4
@@ -89,6 +96,8 @@ typedef struct {
 	bt_end end;
 	char error[BT_ERROR_MAX + 1];
 	bool undoing;                      /* the test part is over, or being ended */
+	bool putting_back;                 /* the undo runs, or the lines are let go */
+	bool restart;                      /* ...or a part's programs would not end: the status's restart */
 
 	int seq;
 	const char *state;
@@ -103,6 +112,7 @@ typedef struct {
 	char request[sizeof(uint32_t) + BT_REQUEST_MAX];
 
 	bool journaled;                    /* the journal on the card is this run's */
+	const char *ended;                 /* its last line, NULL until the end */
 
 	char line[64]; size_t line_len; bool line_long;   /* what say holds so far */
 } bt_run;
@@ -162,7 +172,6 @@ bool jail_sweep(const char *mark, char *err, size_t errn);
 /* journal.c: STATE/tests/running. False with errno set: when it is the run's
  * first, none of this run's is there then */
 bool journal_write(bt_run *r);
-bool journal_drop(const bt_run *r);
 
 /* lines.c: the LEDs and GPIO lines, which the helper holds */
 void lines_start(bt_run *r);               /* whose log and error theirs are */

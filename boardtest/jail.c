@@ -57,7 +57,7 @@ static bool no_jail(void)
 
 #define DEBUGFS       "/sys/kernel/debug"
 #define DEBUGFS_TYPE  0x64626720         /* DEBUGFS_MAGIC, linux/magic.h */
-#define GONE_MS       5000               /* a killed program has this long to end */
+#define GONE_MS       (BT_GONE_S * 1000)
 
 /* ---- the mounts ---- */
 
