@@ -437,7 +437,7 @@ the pause's word, the print) stays Lexend.
 - Positions and sizes are multiples of 8 units where a value is new; the
   values below that are not (the rail's 23) are kept for the reason in the
   code beside them.
-- The menu panel is laid out from two tokens on the grid, **menu-row** 72 and
+- The menu panel (but a close one, 11.3) is laid out from two tokens on the grid, **menu-row** 72 and
   **menu-pad** 56 (45 and 35 whole pixels on the Pixel 2; 1.5 menu lines and
   0.75 of that until 1.0.6), and the rest follows them (label-to-value gap a
   row, heading `line(label) + pad`). The keyboard's padding is the same
@@ -570,6 +570,7 @@ its own says why beside it.
 | **page-tile-h** | 280 | its height |
 | **page-tile-pad** | 32 | its words from its sides |
 | **menu-row** | 72 | a menu's row: on the grid, 45 whole pixels on the Pixel 2 (1.5 menu lines, 73, until 1.0.6) |
+| **menu-row-close** | 64 | ...in a panel that gives its air before it hides a row (11.3), as a question with many answers |
 | **menu-pad** | 56 | a menu panel's padding: 35 whole pixels on the Pixel 2 (3/4 of a row, 54, until 1.0.6) |
 | **tab-move-name** | 96 | a tab's turn (L1, R1): the tab names move this far the press's way |
 | **tab-move-in** | 64 | ...and the new tab's rows come in from this far, the Controls tab's handheld with them |
@@ -1406,6 +1407,17 @@ footer. The footer is the first rule of the rows' tail that holds only rules
 and notes, so a rule between two groups of rows above it stays the list's
 (the Hotkeys list's, 11.61); and the more mark under the window has its own
 room over the footer's rule, never on it. Elsewhere a long list's footer goes round with its rows.
+
+A **close** panel (`menu_style.close`, *2026-12-22*) gives its air before it
+hides a row, for a page whose rows must be in sight together, as a question's
+answers. Where its rows do not all fit it takes the first of these that is
+enough: the footer closes up, its key line **hints-row** (44) high with no
+rule over it, a sentence its own line under a rule 8 from the rows; then its rows are **menu-row-close** (64)
+high, 20 under the heading's rule, with **foot-gap** (24) at its foot. So
+seven rows and the key line fill the panel at its tallest. A longer list
+scrolls at that size, its footer pinned under its rule. Its text is the same
+size at each. Only Tests and Fixes (11.88) sets it.
+
 Opens and closes as 8.2 says.
 
 **Option rows, one rule (1.0.6).** A row whose value is one of several
@@ -13284,8 +13296,8 @@ rows in **text-soft**, and three rows: **Start Test** (the most minutes it can
 take), **Read the Script** (its lines) and **What It Sends**. *The Script* is
 the whole script in the **meta** role, a line at a time with Up and Down, the
 more marks above and below it, and a byte that is no letter drawn as `?`, so
-nothing in it is hidden. *What It Sends* is read-only with no keys said, as
-Report a Bug's: the handheld, the version, your answers, this test's log. Start Test
+nothing in it is hidden. *What It Sends* is read-only, with **B** Back: the
+handheld, the version, your answers, this test's log. Start Test
 says why where it cannot: the battery under 20% with no charger, a game open,
 an update downloading, the last test still ending.
 
@@ -13294,13 +13306,15 @@ an update downloading, the last test still ending.
 | Moment | Panel |
 |---|---|
 | A step | "Step 3 of 5", its words centered in **text**, the progress bar (**accent-ink** on **track**) at the step; **B** Stop |
-| A question | its words as the heading, its answers centered, Not Sure always last; **A** Choose, **X** Again (the step runs again), **B** Stop. Words too long for a heading stand over the answers, under the step's heading, in **meta** past two lines |
+| A question | its words as the heading, its answers centered, Not Sure always last; **A** Choose, **X** Again (the step runs again), **B** Stop. Every answer is in sight: the panel is a close one (11.3), and seven fit. Words too long for a heading stand over the answers, under the step's heading, in **meta** past two lines or where the answers need the room; only then can they scroll |
 | Stop | a question with two answers (11.3), **Stop the Test**: "Everything goes back as it was.", **Go On** (the cursor on it) or Stop. The test goes on behind it |
 | The undo | **Putting It Back**, "This takes a few seconds.", no keys |
 
 MENU is B here: it asks to stop, and never leaves a running test. POWER, and
 the battery at its end, stop the test with no question; Putting It Back
-stands until all is back, and then the handheld goes off.
+stands until all is back, and then the handheld goes off. A test that cannot
+end holds the power-off no longer than its own bounds and 2 seconds
+(`BTEST_END_S`, 35 seconds in all), and the log says so.
 
 **Nothing else starts while a test runs**: no screensaver, no Auto Off, no
 question about a cable or an update, no MP4, no game asked for from a
@@ -13309,16 +13323,30 @@ says nothing to them until it ends, and then what they last missed.
 
 **Your Answers** has a row for each question the script asks, `Not run` for
 one it did not reach, and over them in **meta** "Report a Bug sends them with
-your logs.", or that the test took too long or had a problem. More than fit
+your logs.", or that the test took too long or had a problem, or, where it
+could not put back all it changed, "Restart the handheld to put all back as it
+was.". More than fit
 have the cursor, and the keys stay under them. **A** Keep writes them to
 `board-tests.log` beside the logs, then says "Kept on the card."; "Not kept.
-The card did not take it." has **A** Try Again. **B** Don't Keep drops them.
+The card did not take it." has **A** Try Again. **B** Don't Keep drops them ("Clearing them from the card").
 
-**The Test Stopped Early.** A test a restart cut short is asked about once a
-start, on the shelf, after Test This Build's own first question: "The test
-stopped at step 4. All is back as it was. Keep the answers?", Not Now or
-**Keep** (the cursor on it). Not Now asks again at the next start. A launcher
-that crashed asks once the test it left behind has put everything back.
+**Answers nobody decided about** stay on the card until they are kept or not:
+a test a restart or POWER cut short, one whose program was killed, and one that
+was done as the handheld went off. They are asked about once, as soon as it can be:
+at the next start, on the shelf, after Test This Build's own first question; at
+Start Test, before another test runs; at once where the program was killed;
+and after a launcher that crashed, once the test it left behind has put
+everything back.
+
+- **The Test Stopped Early**: "The test stopped at step 4. All is back as it
+  was. Keep the answers?". Where the test could not put everything back (its
+  program killed, or its undo failed) and the handheld has not restarted since,
+  the middle sentence is "Restart the handheld to put all back as it was.".
+- **Your Answers**, for one that was done: "The test is done. Keep the
+  answers?".
+
+**Don't Keep** is at the left and B's, and gives them up; **Keep** has the
+cursor. MENU and POWER decide nothing, so the next start asks again.
 
 **Motion and sound.** The panels swap as MENU's pages do. **accept** on an
 answer, **deny** on a key with nothing to do or an answer already given,
@@ -13326,7 +13354,8 @@ answer, **deny** on a key with nothing to do or an answer already given,
 
 **Checks.** `check-board-test`: the helper, what the launcher reads of it and
 says to it, and the questions a script names. `check-menus`: the row.
-`check-confirm`: the two questions. `check-sidelights`: the lights held.
+`check-board-test-walk`: all of it in the real launcher.
+`check-confirm`: the three questions. `check-sidelights`: the lights held.
 `check-taskhold`: Auto Off held. The i18n shots `boardtest-*`,
-`ask-boardtest-stop` and `ask-boardtest-early`. Host shots: `--boardtest
+`ask-boardtest-stop`, `ask-boardtest-early` and `ask-boardtest-done`. Host shots: `--boardtest
 STATE` (src/main.c lists them).

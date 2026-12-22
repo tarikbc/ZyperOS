@@ -81,6 +81,7 @@ typedef enum {
 	CQ_TEST_DONE_OFF,        /* ...with no internet: the report without logs */
 	CQ_BT_STOP,              /* B or MENU while a Board Test runs (src/boardtest_screen.h) */
 	CQ_BT_EARLY,             /* a Board Test that was cut short: its answers, kept or not */
+	CQ_BT_DONE,              /* ...or that was done, and nobody said */
 	CQ_COUNT
 } cq_id;
 

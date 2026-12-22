@@ -30,8 +30,10 @@ void boardtest_screen(app *a);
 /* A test runs now */
 bool boardtest_on(void);
 
-/* The question about a test that was cut short is due: its journal is on the
- * card. Asked over the shelf once none runs any more (btest_running) */
+/* The question about answers nobody has decided about is due: a journal is on
+ * the card, of a test that was cut short or of one that was done as the
+ * handheld went off. Asked over the shelf once none runs any more
+ * (btest_running) */
 bool boardtest_early_due(void);
 void boardtest_early(app *a);
 

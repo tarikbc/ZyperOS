@@ -53,6 +53,7 @@
 #define DS_PAGE_TILE_H          280
 #define DS_PAGE_TILE_PAD        32
 #define DS_MENU_ROW             72
+#define DS_MENU_ROW_CLOSE       64
 #define DS_MENU_PAD             56
 #define DS_TAB_MOVE_NAME        96
 #define DS_TAB_MOVE_IN          64

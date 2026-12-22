@@ -1970,6 +1970,7 @@ check-storage-walk: native
 # MENU > Help > Tests and Fixes in the real launcher, a signed test run by the
 # real helper (tools/board-test-walk-check.py)
 check-board-test-walk: native build-native/zyperos-tests
+	@$(MAKE) --no-print-directory -f mk/native.mk VERSION=$(VERSION) build-native/zyperos-shortoff
 	@python3 tools/board-test-walk-check.py
 
 # MENU > System's rows as drawn are the rows its keys act on, with an FN

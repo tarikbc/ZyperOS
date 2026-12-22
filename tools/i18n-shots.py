@@ -348,6 +348,7 @@ EXTRA = {
     "boardtest-starting": ("demo", "PS1", ["--boardtest", "starting"]),
     "boardtest-step": ("demo", "PS1", ["--boardtest", "step"]),
     "boardtest-ask": ("demo", "PS1", ["--boardtest", "ask"]),
+    "boardtest-ask-seven": ("demo", "PS1", ["--boardtest", "ask-seven"]),
     "boardtest-ask-long": ("demo", "PS1", ["--boardtest", "ask-long"]),
     "boardtest-undo": ("demo", "PS1", ["--boardtest", "undo"]),
     # Its answers, none, more than the panel holds, after too long a time and
@@ -361,6 +362,10 @@ EXTRA = {
     "boardtest-kept": ("demo", "PS1", ["--boardtest", "kept"]),
     "boardtest-not-kept": ("demo", "PS1", ["--boardtest", "not-kept"]),
     "boardtest-early-first": ("demo", "PS1", ["--boardtest", "early-first"]),
+    "boardtest-early-restart": ("demo", "PS1", ["--boardtest", "early-restart"]),
+    "boardtest-early-first-restart": ("demo", "PS1", ["--boardtest", "early-first-restart"]),
+    "boardtest-clearing": ("demo", "PS1", ["--boardtest", "clearing"]),
+    "boardtest-answers-restart": ("demo", "PS1", ["--boardtest", "answers-restart"]),
     # Test This Build, as a release candidate: its screen at step 1, sending,
     # not sent, the Board's limit, and the Last Step with logs and without
     "testbuild-start": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "start"]),
@@ -840,7 +845,7 @@ CONFIRM_QUESTIONS = (
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
     "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off",
-    "boardtest-stop", "boardtest-early")
+    "boardtest-stop", "boardtest-early", "boardtest-done")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired

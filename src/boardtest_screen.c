@@ -5,6 +5,7 @@
 
 #include "aout_route.h"
 #include "boardtest.h"
+#include "boardtest_script.h"
 #include "card2.h"
 #include "clock.h"
 #include "confirmq.h"
@@ -42,8 +43,13 @@
 #define KEYS_DIR    "/etc/zyperos/update-keys"
 #define TESTS_MAX   32
 #define LINES_MAX   6           /* a note's, a question's or a step's lines */
-#define SCRIPT_VIS  9           /* The Script's lines at once */
-#define SCRIPT_LINE 400         /* the bytes of one, at their most */
+
+/* POWER waits for the test's end, and no longer than the helper's own bounds
+ * allow with a moment over: a helper that cannot end must not keep the
+ * handheld on, its battery at the end. A build of the walk's has it short. */
+#ifndef OFF_WAIT_S
+#define OFF_WAIT_S (BTEST_END_S + 2)
+#endif
 
 /* ---- this handheld and its card ------------------------------------------ */
 
@@ -127,25 +133,23 @@ static struct {
 	list_state   list;
 	btest_test   test[TESTS_MAX];
 	int          ntest;
-	/* the one whose page is open, or that a journal names */
+	/* the one whose page is open */
 	btest_test   t;
 	char         key[BTEST_KEYS_MAX][33];    /* its questions, as its script has them */
 	int          nasked, nkey;         /* the script's, and with those a run answered besides */
 	btest_answer got[BTEST_KEYS_MAX];
 	int          ngot;
-	/* its script as The Script draws it, and where each line drawn starts
-	 * and how long it is, made as far down as was looked at */
-	char        *script;
-	struct { int at, len; } *row;
-	int          nrow, rowcap, rowat, top;
+	bool         drawn, read;          /* its page was; its script was, for The Script and those questions */
 	/* the run */
 	bool         on;
 	long         pid;
+	int          exit;                 /* the helper's end, as spawn_ended says it */
 	btest_status st;
 	int          sel;
 	int          answered;             /* the question answered already, by its seq; -1 none */
 	bool         stop, stop_said;      /* it is to stop; the helper heard so */
-	bool         off;                  /* ...and then the handheld goes off */
+	bool         off;                  /* ...and then the handheld goes off, */
+	unsigned     off_by;               /* at this time even if the test has not ended */
 	const char  *how;                  /* how it ended, said over Your Answers; NULL as it should */
 	bool         kept;
 	/* rows' words */
@@ -205,6 +209,7 @@ static menu_style style(app *a)
 	memset(&st, 0, sizeof st);
 	st.fixed_w = menu_std_width(a);
 	st.accent = MENU_ZYPEROS;
+	st.close = true;               /* every row in sight, where they fit at all */
 	st.pin_foot = true;            /* the keys stay under a list that scrolls */
 	return st;
 }
@@ -296,12 +301,31 @@ static menu_style page_style(app *a)
 	return st;
 }
 
+/* The test's file, read for The Script and for the questions it names */
+static void script_need(void)
+{
+	size_t len;
+	char *raw;
+
+	if (g_bt.read) return;
+	g_bt.read = true;
+	raw = btest_script_read(g_bt.t.path, &len);
+	g_bt.nasked = raw ? btest_script_asks(raw, g_bt.key, BTEST_KEYS_MAX) : 0;
+	boardtest_script_set(raw, raw ? len : 0);
+	free(raw);
+}
+
 static int page_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	int n = 0;
 
 	(void)ctx;
 	(void)max;
+	/* The page is on screen first, and its file is read after: a card can
+	 * be slow to give it */
+	if (g_bt.drawn) script_need();
+	else redraw_now();
+	g_bt.drawn = true;
 	*heading = g_bt.t.name;
 	/* The longest it can take, so a part of a minute is a whole one */
 	snprintf(g_bt.value[0], sizeof g_bt.value[0], T(S_BOARDTEST_MINUTES), (g_bt.t.limit + 59) / 60);
@@ -322,8 +346,7 @@ static menu_style sends_style(app *a)
 	return st;
 }
 
-/* Read-only and with no keys said, as Report a Bug's What It Sends
- * (src/report_screen.c), so its rows fit in every language */
+/* Read-only, as Report a Bug's What It Sends (src/report_screen.c) */
 static int sends_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	int n = 0;
@@ -335,193 +358,8 @@ static int sends_build(void *ctx, menu_row *rows, int max, const char **heading)
 	rows[n++] = (menu_row){ T(S_ABOUT_VERSION), ZYPEROS_VERSION, false };
 	rows[n++] = (menu_row){ T(S_BOARDTEST_YOUR_ANSWERS), NULL, false };
 	rows[n++] = (menu_row){ T(S_BOARDTEST_LOG), NULL, false };
-	return n;
-}
-
-/* ---- The Script ---------------------------------------------------------- */
-
-/* The bytes of the character at s, or 0 for bytes that are none */
-static int char_len(const unsigned char *s, size_t left)
-{
-	int n = *s < 0x80 ? 1 : *s >= 0xf0 && *s < 0xf5 ? 4 : *s >= 0xe0 && *s < 0xf0 ? 3 : *s >= 0xc2 && *s < 0xe0 ? 2 : 0, i;
-
-	if (!n || (size_t)n > left) return 0;
-	for (i = 1; i < n; i++)
-		if ((s[i] & 0xc0) != 0x80) return 0;
-	return n;
-}
-
-/* The script's text for the screen: a tab as four spaces, and what is no
- * letter as "?", so nothing in it is hidden from who reads it */
-static char *script_text(const char *raw, size_t len)
-{
-	char *out = malloc(len * 4 + 1), *to = out;
-	size_t i = 0;
-	int n;
-
-	while (out && i < len) {
-		const unsigned char c = (unsigned char)raw[i];
-
-		if (c == '\t') {
-			memcpy(to, "    ", 4);
-			to += 4;
-			i++;
-		} else if ((c < 0x20 && c != '\n') || c == 0x7f || !(n = char_len((const unsigned char *)raw + i, len - i))) {
-			*to++ = '?';
-			i++;
-		} else {
-			memcpy(to, raw + i, (size_t)n);
-			to += n;
-			i += (size_t)n;
-		}
-	}
-	if (out) *to = '\0';
-	return out;
-}
-
-static void script_free(void)
-{
-	free(g_bt.script);
-	free(g_bt.row);
-	g_bt.script = NULL;
-	g_bt.row = NULL;
-	g_bt.nrow = g_bt.rowcap = g_bt.rowat = g_bt.top = 0;
-}
-
-static void piece(const char *s, int len, char out[SCRIPT_LINE + 1])
-{
-	memcpy(out, s, (size_t)len);
-	out[len] = '\0';
-}
-
-/* How much of the line at s, len bytes of it, fits in w: up to a space where
- * there is one after the first word */
-static int line_fit(const char *s, int len, int w)
-{
-	char buf[SCRIPT_LINE + 1];
-	TTF_Font *f = ui_font(UI_F_META);
-	int lo = 0, hi = len < SCRIPT_LINE ? len : SCRIPT_LINE, i, first;
-
-	while (hi < len && hi > 0 && ((unsigned char)s[hi] & 0xc0) == 0x80) hi--;
-	piece(s, hi, buf);
-	if (ui_text_width(f, buf) <= w) return hi;
-	/* lo fits and hi does not */
-	while (hi - lo > 1) {
-		int mid = (lo + hi) / 2;
-
-		while (mid > lo && ((unsigned char)s[mid] & 0xc0) == 0x80) mid--;
-		if (mid == lo) {
-			for (mid = lo + 1; mid < hi && ((unsigned char)s[mid] & 0xc0) == 0x80; mid++)
-				;
-			if (mid == hi) break;
-		}
-		piece(s, mid, buf);
-		if (ui_text_width(f, buf) <= w) lo = mid;
-		else hi = mid;
-	}
-	if (!lo) return hi;            /* one letter wider than the panel */
-	for (first = 0; first < lo && s[first] == ' '; first++)
-		;
-	for (i = lo; i > first; i--)
-		if (s[i] == ' ') return i;
-	return lo;
-}
-
-/* The lines down to `want`, or the script's last; how many there are so far */
-static int script_rows(app *a, int want)
-{
-	const int w = menu_std_width(a);
-
-	while (g_bt.script && g_bt.nrow < want && g_bt.script[g_bt.rowat]) {
-		const char *s = g_bt.script + g_bt.rowat;
-		const int len = (int)strcspn(s, "\n"), take = line_fit(s, len, w);
-
-		if (g_bt.nrow == g_bt.rowcap) {
-			const int cap = g_bt.rowcap ? g_bt.rowcap * 2 : 64;
-			void *more = realloc(g_bt.row, (size_t)cap * sizeof *g_bt.row);
-
-			if (!more) break;
-			g_bt.row = more;
-			g_bt.rowcap = cap;
-		}
-		g_bt.row[g_bt.nrow].at = g_bt.rowat;
-		g_bt.row[g_bt.nrow++].len = take;
-		g_bt.rowat += take;
-		/* The space it broke at is not the next line's; its end is no line */
-		if (take < len && s[take] == ' ') g_bt.rowat++;
-		else if (take == len && s[len]) g_bt.rowat++;
-	}
-	return g_bt.nrow;
-}
-
-static void script_header(app *a, const SDL_Rect *r)
-{
-	const int lh = ui_font_line(UI_F_META), n = script_rows(a, g_bt.top + SCRIPT_VIS + 1);
-	const float mid = (float)r->x + (float)r->w / 2;
-	const SDL_Color dim = ui_col(theme()->text_dim, 255);
-	char buf[SCRIPT_LINE + 1];
-	int i;
-
-	for (i = 0; i < SCRIPT_VIS && g_bt.top + i < n; i++) {
-		piece(g_bt.script + g_bt.row[g_bt.top + i].at, g_bt.row[g_bt.top + i].len, buf);
-		if (buf[0]) ui_text(a->r, ui_font(UI_F_META), buf, r->x, ui_line_y(UI_F_META, r->y + i * lh), -1, UI_TEXT_SOFT);
-	}
-	if (g_bt.top > 0) ds_more(a->r, mid, (float)(r->y - DS_GRID - DS_MORE_H), true, dim);
-	if (n > g_bt.top + SCRIPT_VIS) ds_more(a->r, mid, (float)(r->y + SCRIPT_VIS * lh + DS_GRID), false, dim);
-}
-
-static void script_draw(app *a)
-{
-	menu_style st = style(a);
-	menu_row rows[1];
-
-	st.header = script_header;
-	/* The lines, the mark under them, and the half pad a header keeps */
-	st.header_h = SCRIPT_VIS * ui_font_line(UI_F_META) + DS_GRID + DS_MORE_H + menu_pad() / 2;
-	hints(rows, 0, (key_hint[]){ { "B", T(S_REPORT_KEY_BACK) } }, 1);
-	menu_draw_styled(a, &st, T(S_BOARDTEST_SCRIPT), rows, 1, -1);
-}
-
-static void script_screen(app *a)
-{
-	bool done = false;
-	int lv = panel_open();
-	float k;
-
-	while (!done && !want_quit && a->running) {
-		int b, dir;
-
-		plat_input_poll(&a->in);
-		mp4_poll();
-		aout_apply(false);
-		if (a->in.quit_requested) { a->running = false; break; }
-		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); return; }
-		if (menu_leaving(a)) done = true;
-		dir = in_repeat(&a->in, IN_DOWN) ? 1 : in_repeat(&a->in, IN_UP) ? -1 : 0;
-		if (dir) {
-			const int was = g_bt.top;
-
-			b = dir > 0 ? IN_DOWN : IN_UP;
-			if (dir < 0 && g_bt.top > 0) g_bt.top--;
-			if (dir > 0 && script_rows(a, g_bt.top + SCRIPT_VIS + 1) > g_bt.top + SCRIPT_VIS) g_bt.top++;
-			step_sound(a, (in_button)b, was, g_bt.top);
-		}
-		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-		levels_keys(&a->in, BOOST_HIDE);
-		if (!panel_frame(a, lv, &k)) continue;
-		tick_tint(a);
-		tick_theme(a);
-		draw_shelf(a);
-		ui_scrim_k(a->r, 0, k);
-		script_draw(a);
-#ifdef ZYPEROS_DESK
-		desk_note_focus(T(S_BOARDTEST_SCRIPT), g_bt.top, "");
-#endif
-		plat_draw_osd(a->r);
-		plat_present();
-		ui_frame_rest(8);
-	}
-	panel_close(a, lv, !a->running);
+	rows[n++] = MENU_RULE;
+	return hints(rows, n, (key_hint[]){ { "B", T(S_REPORT_KEY_BACK) } }, 1);
 }
 
 /* ---- a test that runs ---------------------------------------------------- */
@@ -573,8 +411,9 @@ static void run_draw(app *a)
 			heading = run_heading();
 			st.header = words_header;
 			st.header_h = lead_set(a, UI_F_MENU, g_bt.st.words, g_bt.line);
-			/* More than two lines would leave its answers no room */
-			if (g_bt.line[2][0]) {
+			/* The quiet size where the menu's is too tall for the answers
+			 * to be in sight with it, or over two lines */
+			if (g_bt.line[2][0] || g_bt.st.nanswers > menu_close_fit(st.header_h)) {
 				st.header = lead_header;
 				st.header_h = lead_set(a, UI_F_META, g_bt.st.words, g_bt.lead);
 			}
@@ -622,7 +461,10 @@ static menu_result run_power(app *a, void *ctx)
 {
 	(void)a;
 	(void)ctx;
-	if (!g_bt.off) fprintf(stderr, "board tests: the handheld is to go off: the test stops first\n");
+	if (!g_bt.off) {
+		fprintf(stderr, "board tests: the handheld is to go off: the test stops first\n");
+		g_bt.off_by = plat_now_ms() + OFF_WAIT_S * 1000u;
+	}
 	g_bt.stop = g_bt.off = true;
 	return MENU_DONE;
 }
@@ -679,11 +521,12 @@ static void run_keys(app *a)
 	}
 }
 
-/* The run's screen, up to the helper's end. False when the launcher ends */
+/* The run's screen, up to the helper's end, or to the last moment POWER waits
+ * for it. False when the launcher ends */
 static bool run_screen(app *a)
 {
 	bool ended = false;
-	int lv = panel_open(), status = 0;
+	int lv = panel_open();
 	float k;
 
 	while (!ended && !want_quit && a->running) {
@@ -692,10 +535,16 @@ static bool run_screen(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		/* Its last status is written before it ends, so read after */
-		ended = spawn_ended(g_bt.pid, &status);
+		ended = spawn_ended(g_bt.pid, &g_bt.exit);
 		run_status();
 		if (ended) {
-			fprintf(stderr, "board tests: the helper ended with %d\n", status);
+			fprintf(stderr, "board tests: the helper ended with %d\n", g_bt.exit);
+			break;
+		}
+		if (g_bt.off && (int)(plat_now_ms() - g_bt.off_by) >= 0) {
+			fprintf(stderr, "board tests: the test has not ended after %d s: the handheld goes off without it\n",
+			        OFF_WAIT_S);
+			ended = true;
 			break;
 		}
 		if (a->in.pressed[IN_POWER] || idle_due(a)) run_power(a, NULL);
@@ -787,9 +636,15 @@ static int kept_build(app *a, menu_row *rows, const char **heading)
 typedef int (*read_build)(app *a, menu_row *rows, const char **heading);
 #define READ_ROWS (BTEST_KEYS_MAX + 2 * LINES_MAX + 2)
 
-/* More answers than the panel has room for, under a line of up to two, have
- * a cursor, which takes the list with it; fewer are read as they stand */
-static bool read_long(void) { return g_bt.nkey > menu_list_fit(1, 2, 2); }
+/* The line over the answers, and the height it takes */
+static int answers_lead(app *a)
+{
+	return lead_set(a, UI_F_META, g_bt.how ? g_bt.how : T(S_BOARDTEST_REPORT), g_bt.lead);
+}
+
+/* More answers than the panel has room for have a cursor, which takes the
+ * list with it; fewer are read as they stand */
+static bool read_long(app *a) { return g_bt.nkey > menu_close_fit(answers_lead(a)); }
 
 static void read_draw(app *a, read_build build, int sel)
 {
@@ -798,10 +653,10 @@ static void read_draw(app *a, read_build build, int sel)
 	const char *heading;
 	int n = build(a, rows, &heading);
 
-	st.visits_all = build == answers_build && read_long();
+	st.visits_all = build == answers_build && read_long(a);
 	if (build == answers_build && (g_bt.how || g_bt.nkey)) {
 		st.header = lead_header;
-		st.header_h = lead_set(a, UI_F_META, g_bt.how ? g_bt.how : T(S_BOARDTEST_REPORT), g_bt.lead);
+		st.header_h = answers_lead(a);
 	}
 	menu_draw_styled(a, &st, heading, rows, n, st.visits_all ? sel : -1);
 #ifdef ZYPEROS_DESK
@@ -834,7 +689,7 @@ static in_button read_page(app *a, read_build build, bool one)
 		} else if (a->in.pressed[IN_MENU] || a->in.pressed[IN_X] || a->in.pressed[IN_Y]) {
 			uisound_play(DS_SOUND_DENY);
 		}
-		if (build == answers_build && read_long())
+		if (build == answers_build && read_long(a))
 			for (b = IN_UP; b <= IN_DOWN; b += IN_DOWN - IN_UP)
 				if (in_repeat(&a->in, (in_button)b)) sel = list_step_heard(a, (in_button)b, g_bt.nkey, sel);
 		levels_keys(&a->in, BOOST_HIDE);
@@ -852,43 +707,66 @@ static in_button read_page(app *a, read_build build, bool one)
 	return got;
 }
 
-/* The answers onto the card, until it takes them or they are given up. The
- * journal goes only once they are there, or are not wanted */
-static void keep(app *a, const btest_test *t, const btest_status *end, const btest_answer *got, int ngot, bool restarted)
+/* The answers of `j` onto the card, or given up (`keep` false), and the
+ * journal gone with that. The panel is up first: both are flushed to the
+ * card, which takes the time it takes. False, and the journal stays, when the
+ * card did not take them */
+static bool settle(app *a, const btest_journal *j, bool keep)
+{
+	wait_panel(a, T(S_BOARDTEST_ANSWERS), T(keep ? S_BOARDTEST_KEEPING : S_BOARDTEST_CLEARING));
+	if (keep && !btest_save(&j->t, &j->end, j->a, j->n, !j->ended)) return false;
+	btest_journal_drop();
+	return true;
+}
+
+/* Kept, or tried again until the card takes them or they are given up */
+static void keep(app *a, const btest_journal *j)
 {
 	in_button b;
 
 	do {
-		wait_panel(a, T(S_BOARDTEST_ANSWERS), T(S_BOARDTEST_KEEPING));
-		g_bt.kept = btest_save(t, end, got, ngot, restarted);
-		if (g_bt.kept) btest_journal_drop();
+		g_bt.kept = settle(a, j, true);
 		uisound_play(g_bt.kept ? DS_SOUND_REWARD : DS_SOUND_DENY);
 		b = read_page(a, kept_build, g_bt.kept);
 	} while (!g_bt.kept && b == IN_ACCEPT);
-	if (!g_bt.kept && b == IN_BACK) btest_journal_drop();
+	if (!g_bt.kept && b == IN_BACK) settle(a, j, false);
 }
 
-/* ---- a test cut short ---------------------------------------------------- */
+/* ---- answers nobody has decided about ------------------------------------ */
 
-static void early_text(int step, char *out, size_t n)
+/* The words about a test that was cut short at `step`: all is back as it was,
+ * or a restart makes it so */
+static void early_text(int step, bool restart, char *out, size_t n)
 {
-	if (step > 0) cq_text(CQ_BT_EARLY, out, n, step);
-	else snprintf(out, n, "%s", T(S_BOARDTEST_EARLY_FIRST));
+	if (step > 0 && restart) snprintf(out, n, T(S_BOARDTEST_EARLY_ASK_RESTART), step);
+	else if (step > 0) cq_text(CQ_BT_EARLY, out, n, step);
+	else snprintf(out, n, "%s", T(restart ? S_BOARDTEST_EARLY_FIRST_RESTART : S_BOARDTEST_EARLY_FIRST));
 }
 
-/* False when no journal says which test it was */
-static bool early_ask(app *a)
+/* The journal's question, once: kept or given up, the journal goes. MENU and
+ * POWER decide nothing, so the next start asks again. `itself`: it comes with
+ * nobody asking, so it takes no key that is on its way down already. False
+ * when there is no journal */
+static bool journal_ask(app *a, bool itself)
 {
-	static btest_journal j;        /* its own: the page behind may show another test */
+	/* Its own: the page behind may show another test */
+	static btest_journal j;
+	usbpower_guard guard;
 	char text[512];
+	cq_id q;
 	int r;
 
 	if (!btest_journal_read(&j)) return false;
-	early_text(j.end.step, text, sizeof text);
-	r = confirm_ask_ex(a, CQ_BT_EARLY, text, NULL, NULL, NULL);
-	fprintf(stderr, "board tests: %s stopped early at step %d: %s\n", j.t.id, j.end.step,
-	        r == CQ_RIGHT ? "kept" : "not now");
-	if (r == CQ_RIGHT && a->running) keep(a, &j.t, &j.end, j.a, j.n, !j.ended);
+	q = j.ended && j.end.state == BTEST_DONE ? CQ_BT_DONE : CQ_BT_EARLY;
+	if (q == CQ_BT_DONE) cq_text(q, text, sizeof text);
+	else early_text(j.end.step, !btest_put_back(), text, sizeof text);
+	if (itself) ask_guard_start(a, &guard);
+	r = confirm_ask_ex(a, q, text, NULL, NULL, itself ? &guard : NULL);
+	fprintf(stderr, "board tests: the answers of %s, %s at step %d: %s\n", j.t.id,
+	        q == CQ_BT_DONE ? "done" : "stopped", j.end.step,
+	        r == CQ_RIGHT ? "kept" : r == CQ_LEFT ? "not kept" : "not decided");
+	if (r == CQ_RIGHT) keep(a, &j);
+	else if (r == CQ_LEFT) settle(a, &j, false);
 	return true;
 }
 
@@ -903,7 +781,7 @@ bool boardtest_early_due(void)
 void boardtest_early(app *a)
 {
 	place();
-	early_ask(a);
+	journal_ask(a, true);
 }
 
 /* ---- Start Test ---------------------------------------------------------- */
@@ -941,10 +819,15 @@ static str_id why_not(void)
 
 static void test_run(app *a)
 {
+	static btest_journal j;
 	str_id why = why_not();
 	char file[PATH_MAX];
 	bool ended;
 
+	/* Answers nobody has decided about come first: a run writes its own
+	 * journal in their place. And before btest_ready, which takes away the
+	 * status that says whether all is back */
+	if (why == S_COUNT && journal_ask(a, false)) return;
 	if (why == S_COUNT && !btest_ready()) why = S_BOARDTEST_NO_START;
 	if (why != S_COUNT) {
 		result_message(a, g_bt.t.name, T(why));
@@ -955,7 +838,8 @@ static void test_run(app *a)
 	g_bt.answered = -1;
 	g_bt.stop = g_bt.stop_said = g_bt.off = false;
 	g_bt.how = NULL;
-	g_bt.sel = g_bt.ngot = 0;
+	g_bt.sel = g_bt.ngot = g_bt.exit = 0;
+	script_need();
 	hold(true);
 	g_bt.pid = run_start();
 	ended = g_bt.pid <= 0 || run_screen(a);
@@ -965,26 +849,31 @@ static void test_run(app *a)
 		power_off(a);
 		return;
 	}
-	switch (g_bt.pid <= 0 ? BTEST_REFUSED : g_bt.st.state) {
-	case BTEST_TIMEOUT: g_bt.how = T(S_BOARDTEST_TIMEOUT); break;
-	case BTEST_FAILED:  g_bt.how = T(S_BOARDTEST_FAILED); break;
-	case BTEST_DONE: case BTEST_STOPPED: break;
-	case BTEST_REFUSED:
-		fprintf(stderr, "board tests: %s refused: %s\n", g_bt.t.id, g_bt.st.error);
+	/* It refused the test, or it never ran: no start, or an end of its own
+	 * (127, a run still there) with nothing said. A journal is not this
+	 * run's then */
+	if (g_bt.pid <= 0 || g_bt.st.state == BTEST_REFUSED || (!g_bt.st.seq && g_bt.exit > 0)) {
+		fprintf(stderr, "board tests: %s did not run: %s\n", g_bt.t.id, g_bt.st.error);
 		result_message(a, g_bt.t.name, T(S_BOARDTEST_NO_START));
 		return;
-	default:
-		/* The helper is gone with no end said: it was killed */
-		if (!early_ask(a)) result_message(a, g_bt.t.name, T(S_BOARDTEST_NO_START));
+	}
+	/* Gone with no end said: it was killed */
+	if (g_bt.st.state < BTEST_DONE) {
+		if (!journal_ask(a, true)) result_message(a, g_bt.t.name, T(S_BOARDTEST_NO_START));
 		return;
 	}
+	if (g_bt.st.restart) g_bt.how = T(S_BOARDTEST_RESTART);
+	else if (g_bt.st.state == BTEST_TIMEOUT) g_bt.how = T(S_BOARDTEST_TIMEOUT);
+	else if (g_bt.st.state == BTEST_FAILED) g_bt.how = T(S_BOARDTEST_FAILED);
 	if (g_bt.st.error[0]) fprintf(stderr, "board tests: %s: %s\n", g_bt.t.id, g_bt.st.error);
 	g_bt.ngot = btest_answers_read(in_run("answers", file), g_bt.got, BTEST_KEYS_MAX);
 	keys_join();
+	j = (btest_journal){ .t = g_bt.t, .end = g_bt.st, .ended = true, .n = g_bt.ngot };
+	memcpy(j.a, g_bt.got, sizeof j.a);
 	switch (read_page(a, answers_build, false)) {
-	case IN_ACCEPT: keep(a, &g_bt.t, &g_bt.st, g_bt.got, g_bt.ngot, false); break;
-	case IN_BACK:   btest_journal_drop(); break;
-	default:        break;
+	case IN_ACCEPT: keep(a, &j); break;
+	case IN_BACK:   settle(a, &j, false); break;
+	default:        break;             /* not decided: the next start asks */
 	}
 }
 
@@ -1001,27 +890,24 @@ static menu_result page_key(app *a, void *ctx, in_button key, int sel)
 	n = page_build(ctx, rows, 8, &heading);
 	if (sel < 0 || sel >= n || !rows[sel].live) return MENU_STAY;
 	if (rows[sel].label == T(S_BOARDTEST_START)) test_run(a);
-	else if (rows[sel].label == T(S_BOARDTEST_READ)) { g_bt.top = 0; script_screen(a); }
-	else {
+	else if (rows[sel].label == T(S_BOARDTEST_READ)) {
+		script_need();
+		boardtest_script_screen(a);
+	} else {
 		st = sends_style(a);
 		menu_run(a, &st, sends_build, NULL, a);
 	}
 	return MENU_STAY;
 }
 
-/* The page of g_bt.t, its script read for The Script and its questions */
+/* The page of g_bt.t */
 static void page_open(app *a)
 {
 	menu_style st = page_style(a);
-	size_t len;
-	char *raw = btest_script_read(g_bt.t.path, &len);
 
-	script_free();
-	g_bt.nasked = raw ? btest_script_asks(raw, g_bt.key, BTEST_KEYS_MAX) : 0;
-	g_bt.script = raw ? script_text(raw, len) : NULL;
-	free(raw);
+	g_bt.drawn = g_bt.read = false;
 	menu_run(a, &st, page_build, page_key, a);
-	script_free();
+	boardtest_script_set(NULL, 0);
 }
 
 static menu_result list_key(app *a, void *ctx, in_button key, int sel)
@@ -1089,8 +975,8 @@ static void pose(void)
 	snprintf(g_bt.t.says, sizeof g_bt.t.says, "It turns 5 lights on, one at a time, and asks what you see.");
 	g_bt.t.limit = 300;
 	g_bt.t.lines = 11;
-	script_free();
-	g_bt.script = script_text(script, sizeof script - 1);
+	boardtest_script_set(script, sizeof script - 1);
+	g_bt.drawn = false;            /* and page_build reads none */
 	g_bt.nkey = 5;
 	for (i = 0; i < 5; i++) snprintf(g_bt.key[i], sizeof g_bt.key[i], "%s", key[i]);
 	g_bt.ngot = 3;
@@ -1148,7 +1034,7 @@ bool boardtest_shot(app *a, const char *state)
 	} else if (!strcmp(state, "sends")) {
 		menu_shot(a, sends_build);
 	} else if (!strcmp(state, "script")) {
-		script_draw(a);
+		boardtest_script_draw(a);
 	} else if (!strcmp(state, "starting")) {
 		g_bt.st = (btest_status){ .state = BTEST_STARTING };
 		run_draw(a);
@@ -1160,11 +1046,19 @@ bool boardtest_shot(app *a, const char *state)
 		         ? "Look at the front of the handheld, under the screen and beside the buttons. Which color is lit now?"
 		         : "Which color is lit?");
 		run_draw(a);
+	} else if (!strcmp(state, "ask-seven")) {
+		/* As many as a question can have, and Not Sure the last */
+		g_bt.st.state = BTEST_ASK;
+		snprintf(g_bt.st.words, sizeof g_bt.st.words, "Which color is lit?");
+		g_bt.st.nanswers = 7;
+		snprintf(g_bt.st.answer[5], sizeof g_bt.st.answer[5], "Blinking");
+		run_draw(a);
 	} else if (!strcmp(state, "undo")) {
 		g_bt.stop = true;
 		run_draw(a);
-	} else if (!strcmp(state, "answers") || !strcmp(state, "answers-timeout") || !strcmp(state, "answers-failed")) {
-		if (state[7]) g_bt.how = T(state[8] == 't' ? S_BOARDTEST_TIMEOUT : S_BOARDTEST_FAILED);
+	} else if (!strcmp(state, "answers") || !strcmp(state, "answers-timeout") || !strcmp(state, "answers-failed") ||
+	           !strcmp(state, "answers-restart")) {
+		if (state[7]) g_bt.how = T(state[8] == 't' ? S_BOARDTEST_TIMEOUT : state[8] == 'f' ? S_BOARDTEST_FAILED : S_BOARDTEST_RESTART);
 		read_draw(a, answers_build, 0);
 	} else if (!strcmp(state, "answers-none")) {
 		g_bt.nkey = g_bt.ngot = 0;
@@ -1173,13 +1067,13 @@ bool boardtest_shot(app *a, const char *state)
 		for (i = 0; i < 14; i++) snprintf(g_bt.key[i], sizeof g_bt.key[i], "light-%d", (int)i + 1);
 		g_bt.nkey = 14;
 		read_draw(a, answers_build, 9);
-	} else if (!strcmp(state, "keeping")) {
-		menu_message(a, T(S_BOARDTEST_ANSWERS), (menu_row){ T(S_BOARDTEST_KEEPING), NULL, false }, MENU_ZYPEROS);
+	} else if (!strcmp(state, "keeping") || !strcmp(state, "clearing")) {
+		menu_message(a, T(S_BOARDTEST_ANSWERS), (menu_row){ T(state[0] == 'k' ? S_BOARDTEST_KEEPING : S_BOARDTEST_CLEARING), NULL, false }, MENU_ZYPEROS);
 	} else if (!strcmp(state, "kept") || !strcmp(state, "not-kept")) {
 		g_bt.kept = state[0] == 'k';
 		read_draw(a, kept_build, 0);
-	} else if (!strcmp(state, "early-first")) {
-		early_text(0, text, sizeof text);
+	} else if (!strcmp(state, "early-first") || !strcmp(state, "early-restart") || !strcmp(state, "early-first-restart")) {
+		early_text(state[6] == 'f' ? 0 : 4, strstr(state, "restart"), text, sizeof text);
 		confirm_preview(a, CQ_BT_EARLY, text);
 	} else {
 		return false;

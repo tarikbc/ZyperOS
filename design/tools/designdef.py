@@ -325,6 +325,7 @@ LAYOUT = [
     ("page-tile-pad",   32,  "its words from its sides"),
     # a menu panel (src/menu_panel.c)
     ("menu-row",        72,  "a menu's row: on the grid, 45 whole pixels on the Pixel 2 (1.5 menu lines, 73, until 1.0.6)"),
+    ("menu-row-close",  64,  "...in a panel that gives its air before it hides a row (11.3), as a question with many answers"),
     ("menu-pad",        56,  "a menu panel's padding: 35 whole pixels on the Pixel 2 (3/4 of a row, 54, until 1.0.6)"),
     # a tab row's turn (src/menu_panel.c) and the in-game menu's Controls tab (src/ctltab_screen.c)
     ("tab-move-name",   96,  "a tab's turn (L1, R1): the tab names move this far the press's way"),

@@ -154,14 +154,16 @@ static const cq_def CQ[CQ_COUNT] = {
 	                       S_REPORT_TEST_NOT_YET, S_REPORT_TEST_SEND_WITHOUT, CQ_START_RIGHT },
 	/* A Board Test's (src/boardtest_screen.h; the board tests lab,
 	 * 2026-12-22). Stopped, it puts everything back, so nothing is lost;
-	 * the cursor starts on Go On, so an A by habit stops nothing. One cut
-	 * short by a restart asks about the answers it had: keeping them is
-	 * what the question is for, so the cursor starts on Keep, and B is Not
-	 * Now, which asks at the next start */
+	 * the cursor starts on Go On, so an A by habit stops nothing. Answers
+	 * nobody has decided about are asked about once, in Your Answers' own
+	 * words: Don't Keep, which is B's and gives them up, and Keep, what is
+	 * wanted, the cursor on it */
 	[CQ_BT_STOP] = { "boardtest-stop", S_BOARDTEST_STOP_HEADING, S_BOARDTEST_STOP_ASK, NONE,
 	                 S_BOARDTEST_GO_ON, S_KEYHINT_STOP, 0 },
 	[CQ_BT_EARLY] = { "boardtest-early", S_BOARDTEST_EARLY_HEADING, S_BOARDTEST_EARLY_ASK, NONE,
-	                  S_REPORT_NOT_NOW, S_BOARDTEST_KEEP, CQ_START_RIGHT },
+	                  S_BOARDTEST_DONT_KEEP, S_BOARDTEST_KEEP, CQ_START_RIGHT },
+	[CQ_BT_DONE] = { "boardtest-done", S_BOARDTEST_ANSWERS, S_BOARDTEST_DONE_ASK, NONE,
+	                 S_BOARDTEST_DONT_KEEP, S_BOARDTEST_KEEP, CQ_START_RIGHT },
 	[CQ_COREOPTS_RESET] = { "coreopts-reset", S_SYSMENU_CORE_SETTINGS_RESET, S_SYSMENU_CORE_SETTINGS_RESET_Q,
 	                        S_SYSMENU_CORE_SETTINGS_RESET_AFTER, CANCEL, S_SYSMENU_CORE_SETTINGS_RESET_YES,
 	                        CQ_LOSES },

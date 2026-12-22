@@ -89,7 +89,7 @@ en = Update ZyperOS
 zh-Hans = 请更新 ZyperOS
 es = Actualiza ZyperOS
 pt-BR = Atualize o ZyperOS
-fr = À mettre à jour
+fr = MàJ de ZyperOS
 de = ZyperOS updaten
 ja = ZyperOS を更新
 it = Aggiorna ZyperOS
@@ -308,11 +308,11 @@ zh-Hans = 停止测试
 es = Detener la prueba
 pt-BR = Parar o teste
 fr = Arrêter le test
-de = Test beenden
-ja = テストを中止
-it = Ferma il test
+de = Test stoppen
+ja = テストを停止
+it = Interrompi il test
 vi = Dừng bài thử
-ko = 테스트 중지
+ko = 테스트 중단
 
 [boardtest.stop_ask]
 note = The question's words: stopping leaves nothing changed. A sentence.
@@ -414,11 +414,11 @@ zh-Hans = 测试时间过长，已停止。
 es = La prueba tardó demasiado y se detuvo.
 pt-BR = O teste demorou demais e foi parado.
 fr = Le test a duré trop longtemps et a été arrêté.
-de = Der Test dauerte zu lange und wurde beendet.
-ja = 時間がかかりすぎたため、テストを中止しました。
-it = Il test durava troppo ed è stato fermato.
+de = Der Test dauerte zu lange und wurde gestoppt.
+ja = 時間がかかりすぎたため、テストを停止しました。
+it = Il test durava troppo ed è stato interrotto.
 vi = Bài thử chạy quá lâu nên đã bị dừng.
-ko = 테스트가 너무 오래 걸려 중지되었어요.
+ko = 테스트가 너무 오래 걸려 중단되었어요.
 
 [boardtest.failed]
 note = Over the note on Your Answers: the test's script had a mistake, or something went wrong in the run. A sentence.
@@ -427,11 +427,24 @@ zh-Hans = 测试出现问题，已停止。
 es = La prueba tuvo un problema y se detuvo.
 pt-BR = O teste teve um problema e foi parado.
 fr = Le test a eu un problème et a été arrêté.
-de = Der Test hatte ein Problem und wurde beendet.
-ja = 問題が起きたため、テストを中止しました。
-it = Il test ha avuto un problema ed è stato fermato.
+de = Der Test hatte ein Problem und wurde gestoppt.
+ja = 問題が起きたため、テストを停止しました。
+it = Il test ha avuto un problema ed è stato interrotto.
 vi = Bài thử gặp lỗi nên đã bị dừng.
-ko = 문제가 생겨 테스트가 중지되었어요.
+ko = 문제가 생겨 테스트가 중단되었어요.
+
+[boardtest.restart]
+note = Over Your Answers, in place of the line about Report a Bug: the test could not put back everything it changed, and a restart does. A sentence.
+en = Restart the handheld to put all back as it was.
+zh-Hans = 重启掌机即可恢复原样。
+es = Reinicia la consola para dejar todo como estaba.
+pt-BR = Reinicie o console para tudo voltar a ser como era.
+fr = Redémarrez la console pour tout remettre comme avant.
+de = Starte die Konsole neu, damit alles wieder wie vorher ist.
+ja = 本体を再起動すると、すべて元に戻ります。
+it = Riavvia la console per far tornare tutto com'era.
+vi = Hãy khởi động lại máy để mọi thứ trở lại như cũ.
+ko = 기기를 다시 시작하면 모두 원래대로 돌아가요.
 
 [boardtest.report]
 note = Under the answers: how they get to us. Report a Bug is the row of that name in MENU's Help tab (report.row). A sentence; "them" is the answers.
@@ -460,7 +473,7 @@ vi = Giữ lại
 ko = 보관
 
 [boardtest.dont_keep]
-note = B's hint on Your Answers: they are thrown away. An action, Title Case in English. tight
+note = B's hint on Your Answers, and the left answer of the question about answers nobody has decided about yet: they are thrown away. An action, Title Case in English. tight
 en = Don't Keep
 zh-Hans = 不保留
 es = No guardar
@@ -484,6 +497,19 @@ ja = カードに保存しています
 it = Salvataggio sulla scheda
 vi = Đang lưu vào thẻ
 ko = 카드에 저장하는 중
+
+[boardtest.clearing]
+note = The panel while answers that are not kept are taken off the card. A sentence with no full stop.
+en = Clearing them from the card
+zh-Hans = 正在从存储卡中清除
+es = Borrándolas de la tarjeta
+pt-BR = Apagando do cartão
+fr = Suppression de la carte
+de = Werden von der Karte gelöscht
+ja = カードから削除しています
+it = Eliminazione dalla scheda
+vi = Đang xóa khỏi thẻ
+ko = 카드에서 지우는 중
 
 [boardtest.kept]
 note = The panel once they are written. A sentence.
@@ -520,7 +546,7 @@ pt-BR = O teste parou antes do fim
 fr = Le test s'est arrêté trop tôt
 de = Der Test endete zu früh
 ja = テストが途中で止まりました
-it = Il test si è fermato prima
+it = Il test si è interrotto prima
 vi = Bài thử dừng sớm
 ko = 테스트가 일찍 멈췄어요
 
@@ -533,7 +559,7 @@ pt-BR = O teste parou no passo %d. Tudo voltou a ser como era. Guardar as respos
 fr = Le test s'est arrêté à l'étape %d. Tout est redevenu comme avant. Garder les réponses ?
 de = Der Test endete bei Schritt %d. Alles ist wieder wie vorher. Antworten behalten?
 ja = テストはステップ %d で止まりました。すべて元に戻っています。回答を保存しますか？
-it = Il test si è fermato al passo %d. Tutto è tornato com'era. Conservare le risposte?
+it = Il test si è interrotto al passo %d. Tutto è tornato com'era. Conservare le risposte?
 vi = Bài thử dừng ở bước %d. Mọi thứ đã trở lại như cũ. Giữ lại câu trả lời?
 ko = 테스트가 %d단계에서 멈췄어요. 모두 원래대로 돌아왔어요. 답변을 보관할까요?
 
@@ -546,9 +572,48 @@ pt-BR = O teste parou antes do primeiro passo. Tudo voltou a ser como era. Guard
 fr = Le test s'est arrêté avant la première étape. Tout est redevenu comme avant. Garder les réponses ?
 de = Der Test endete vor dem ersten Schritt. Alles ist wieder wie vorher. Antworten behalten?
 ja = テストは最初のステップの前に止まりました。すべて元に戻っています。回答を保存しますか？
-it = Il test si è fermato prima del primo passo. Tutto è tornato com'era. Conservare le risposte?
+it = Il test si è interrotto prima del primo passo. Tutto è tornato com'era. Conservare le risposte?
 vi = Bài thử dừng trước bước đầu tiên. Mọi thứ đã trở lại như cũ. Giữ lại câu trả lời?
 ko = 첫 단계 전에 테스트가 멈췄어요. 모두 원래대로 돌아왔어요. 답변을 보관할까요?
+
+[boardtest.early_ask_restart]
+note = The same question where the test could not put back everything it changed, and a restart does: the step it was at (%d), what to do, and whether the answers so far are kept. Three short sentences.
+en = The test stopped at step %d. Restart the handheld to put all back as it was. Keep the answers?
+zh-Hans = 测试停在第 %d 步。重启掌机即可恢复原样。要保留回答吗？
+es = La prueba se detuvo en el paso %d. Reinicia la consola para dejar todo como estaba. ¿Guardar las respuestas?
+pt-BR = O teste parou no passo %d. Reinicie o console para tudo voltar a ser como era. Guardar as respostas?
+fr = Le test s'est arrêté à l'étape %d. Redémarrez la console pour tout remettre comme avant. Garder les réponses ?
+de = Der Test endete bei Schritt %d. Starte die Konsole neu, damit alles wieder wie vorher ist. Antworten behalten?
+ja = テストはステップ %d で止まりました。本体を再起動すると、すべて元に戻ります。回答を保存しますか？
+it = Il test si è interrotto al passo %d. Riavvia la console per far tornare tutto com'era. Conservare le risposte?
+vi = Bài thử dừng ở bước %d. Hãy khởi động lại máy để mọi thứ trở lại như cũ. Giữ lại câu trả lời?
+ko = 테스트가 %d단계에서 멈췄어요. 기기를 다시 시작하면 모두 원래대로 돌아가요. 답변을 보관할까요?
+
+[boardtest.early_first_restart]
+note = The same words for a test that stopped before its first step.
+en = The test stopped before its first step. Restart the handheld to put all back as it was. Keep the answers?
+zh-Hans = 测试在第一步之前就停止了。重启掌机即可恢复原样。要保留回答吗？
+es = La prueba se detuvo antes del primer paso. Reinicia la consola para dejar todo como estaba. ¿Guardar las respuestas?
+pt-BR = O teste parou antes do primeiro passo. Reinicie o console para tudo voltar a ser como era. Guardar as respostas?
+fr = Le test s'est arrêté avant la première étape. Redémarrez la console pour tout remettre comme avant. Garder les réponses ?
+de = Der Test endete vor dem ersten Schritt. Starte die Konsole neu, damit alles wieder wie vorher ist. Antworten behalten?
+ja = テストは最初のステップの前に止まりました。本体を再起動すると、すべて元に戻ります。回答を保存しますか？
+it = Il test si è interrotto prima del primo passo. Riavvia la console per far tornare tutto com'era. Conservare le risposte?
+vi = Bài thử dừng trước bước đầu tiên. Hãy khởi động lại máy để mọi thứ trở lại như cũ. Giữ lại câu trả lời?
+ko = 첫 단계 전에 테스트가 멈췄어요. 기기를 다시 시작하면 모두 원래대로 돌아가요. 답변을 보관할까요?
+
+[boardtest.done_ask]
+note = The question at the next start when the test was done and the handheld went off before its answers were kept or not. Its heading is Your Answers. Two short sentences.
+en = The test is done. Keep the answers?
+zh-Hans = 测试已完成。要保留回答吗？
+es = La prueba terminó. ¿Guardar las respuestas?
+pt-BR = O teste terminou. Guardar as respostas?
+fr = Le test est terminé. Garder les réponses ?
+de = Der Test ist fertig. Antworten behalten?
+ja = テストは終わりました。回答を保存しますか？
+it = Il test è finito. Conservare le risposte?
+vi = Bài thử đã xong. Giữ lại câu trả lời?
+ko = 테스트가 끝났어요. 답변을 보관할까요?
 
 # ---- why a test cannot start now: each one short sentence --------------------
 

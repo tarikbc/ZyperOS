@@ -28,9 +28,13 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
 
 BINARY = ROOT / 'build-native/zyperos'
+# The launcher with a short bound on how long POWER waits for a test's end
+SHORT = ROOT / 'build-native/zyperos-shortoff'
 HELPER = ROOT / 'build-native/zyperos-tests'
 KEY_TOOL = ROOT / 'tools/update-key.sh'
 PAGE, NAME = 'Tests and Fixes', 'Which Light Is Which'
+EARLY, BACK, RESTART = 'The Test Stopped Early', 'All is back as it was.', 'Restart the handheld to put all back as it was.'
+SIX = ['Red', 'Blue', 'Green', 'White', 'Another Color', 'Nothing']
 fails = []
 
 
@@ -81,9 +85,9 @@ def main():
     if not have_openssl():
         print('check-board-test-walk: skipped (needs OpenSSL 3)')
         return 0
-    for f in (BINARY, HELPER):
+    for f in (BINARY, SHORT, HELPER):
         if not f.is_file():
-            print(f'check-board-test-walk: {f} missing (make native build-native/zyperos-tests)')
+            print(f'check-board-test-walk: {f} missing (make native build-native/zyperos-shortoff build-native/zyperos-tests)')
             return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
@@ -92,11 +96,11 @@ def main():
     log = card / 'userdata/logs/board-tests.log'
     starts = []
 
-    def start(name):
+    def start(name, binary=BINARY, **more):
         sock = Path(tempfile.gettempdir()) / f'zybt-{os.getpid()}-{name}.sock'
         sock.unlink(missing_ok=True)
         out = tmp / f'{name}.log'
-        proc = subprocess.Popen([str(BINARY), '--device', 'r36s'], env=dict(env, ZYPEROS_DESK_SOCK=str(sock)),
+        proc = subprocess.Popen([str(binary), '--device', 'r36s'], env=dict(env, ZYPEROS_DESK_SOCK=str(sock), **more),
                                 stdout=open(out, 'w'), stderr=subprocess.STDOUT)
         w = dw.Walk(sock, proc, out)
         starts.append(w)
@@ -108,10 +112,53 @@ def main():
     def journal():
         return list((card / 'userdata/tests').glob('running')) if (card / 'userdata/tests').is_dir() else []
 
-    def begin(w):
+    def begin(w, question='Which color is lit?'):
         """Start Test, from its page, to its first question"""
         did.unlink(missing_ok=True)
-        return w.step('a', 'Which color is lit?', 'Red')
+        return w.step('a', question, 'Red')
+
+    def said(w, *words):
+        """This launcher has said each of them, whole or over its lines (it
+        says a string the first time it draws it)"""
+        return dw.until(lambda: all(x in ' '.join(w.drawn()) for x in words))
+
+    def takes(w):
+        """A question that came by itself takes no key for its first moment
+        (src/usbpower.h): Left until the cursor goes, and back to Keep"""
+        return dw.until(lambda: w.press('left') and dw.until(lambda: w.at(None, "Don't Keep"), 0.3)) and \
+            w.step('right', None, 'Keep')
+
+    def page(w, name=NAME):
+        """From the home to a test's page"""
+        ok = w.step('menu', None) and dw.until(lambda: w.state().get('screen', '') not in ('', 'systems'))
+        for _ in range(8):
+            if not ok or w.at('Help'):
+                break
+            w.step('r1', None)
+        ok = ok and w.at('Help') and w.to('down', PAGE, 'Help') and w.step('a', PAGE, NAME)
+        return ok and w.to('down', name, PAGE) and w.step('a', name, 'Start Test')
+
+    def helper(w):
+        """The one that runs a test, and what it started"""
+        pids = children(w.proc.pid, '-f', 'zyperos-tests run')
+        check(len(pids) == 1, f'one helper, the launcher\'s ({pids})')
+        return pids
+
+    def kill_helper(w):
+        # Its script's shell with it, as on Linux (PR_SET_PDEATHSIG, boardtest/run.c)
+        for p in [q for h in helper(w) for q in (h, *children(h))]:
+            os.kill(int(p), signal.SIGKILL)
+
+    def crash(w):
+        w.proc.kill()
+        w.proc.wait()
+
+    def off(w):
+        w.press('power')
+        return dw.until(lambda: w.proc.poll() is not None)
+
+    def kept():
+        return log.read_text() if log.exists() else ''
 
     try:
         subprocess.run(['sh', KEY_TOOL, 'new', tmp / 'key.pem'], check=True, stdout=subprocess.DEVNULL,
@@ -148,6 +195,9 @@ esac
         sign(tmp, tests / 'a.zytest', script, version)
         sign(tmp, tests / 'b.zytest', script, version, id='221-lights-1', item='221', handheld='brick',
              name='Brick Lights')
+        sign(tmp, tests / 'c.zytest', f'''#!/bin/sh
+case $1 in test) until ask color "Which color?" {' '.join(f'"{c}"' for c in SIX)}; do :; done ;; esac
+''', version, id='219-colors-1', item='219', name='Six Colors')
 
         print('the page, and a test\'s:')
         w = start('first')
@@ -160,8 +210,7 @@ esac
         check(ok and w.at('Help') and w.to('down', PAGE, 'Help'), 'MENU > Help, on Tests and Fixes')
         check(w.step('a', PAGE, NAME), 'A: the page, on the test that fits here')
         check(dw.until(lambda: {'Brick Lights', 'Other handheld'} <= set(w.drawn())), 'the Brick\'s says Other handheld')
-        w.press('down')
-        check(w.at(PAGE, NAME), 'and the cursor passes it')
+        check(w.step('up', PAGE, 'Six Colors') and w.step('down', PAGE, NAME), 'and the cursor passes it')
         check(w.step('a', NAME, 'Start Test'), 'A: its page, on Start Test')
         check(w.to('down', 'Read the Script') and w.step('a', 'The Script'), 'Read the Script')
         check(w.step('b', NAME, 'Read the Script') and w.to('down', 'What It Sends') and
@@ -200,32 +249,92 @@ esac
 
         print('its helper killed:')
         check(begin(w) and w.step('a', 'Which color is lit?', 'Red', lambda: 'step2' in done()), 'one answer given')
-        pids = children(w.proc.pid, '-f', 'zyperos-tests run')
-        check(len(pids) == 1, f'one helper, the launcher\'s ({pids})')
-        # Its script's shell with it, as on Linux (PR_SET_PDEATHSIG, boardtest/run.c)
-        for p in [q for h in pids for q in (h, *children(h))]:
-            os.kill(int(p), signal.SIGKILL)
-        check(dw.until(lambda: w.at('The Test Stopped Early')), 'asked at once')
-        check(w.step('b', NAME, 'Start Test') and bool(journal()), 'Not Now: its page, the journal kept')
-        w.proc.kill()
-        w.proc.wait()
+        kill_helper(w)
+        check(dw.until(lambda: w.at(EARLY, 'Keep')), 'asked at once')
+        check(said(w, 'stopped at step 2', RESTART), 'its undo did not run, and only a restart puts all back')
+        was = kept()
+        crash(w)
         w = start('second')
-        check(w.up('The Test Stopped Early'), 'the next start asks, on the shelf')
-        check(w.step('a', 'Your Answers') and dw.until(lambda: not journal()) and log.read_text() != was,
-              'Keep: kept, the journal gone')
+        check(w.up(EARLY, 'Keep') and said(w, RESTART), 'the launcher gone under it: the next start asks, the same')
+        crash(w)
+        shutil.rmtree(run)                 # a restart empties the RAM
+        w = start('restarted')
+        check(w.up(EARLY, 'Keep') and said(w, BACK), 'after a restart: all is back')
+        check(takes(w) and w.step('left', EARLY, "Don't Keep"), 'the other answer: Don\'t Keep')
+        check(w.step('a', 'systems', None, lambda: not journal()) and kept() == was, 'and it is given up for good')
+        check(off(w), 'off')
+        w = start('not asked again')
+        check(w.up('systems'), 'the next start asks nothing')
+
+        print('every answer in sight:')
+        check(page(w, 'Six Colors') and begin(w, 'Which color?'), 'a question with six answers')
+        seen = dw.until(lambda: {*SIX, 'Not Sure'} <= set(w.drawn()))
+        check(seen, f'all six and Not Sure are drawn, the cursor on the first (not {sorted({*SIX} - set(w.drawn()))})')
+        check(w.to('down', 'Not Sure') and w.step('a', 'Your Answers'), 'Not Sure: Your Answers')
+
+        print('POWER on Your Answers:')
+        was = kept()
+        check(off(w) and kept() == was and bool(journal()), 'off, nothing kept, the journal there')
+        w = start('done')
+        check(w.up('Your Answers', 'Keep') and said(w, 'The test is done. Keep the answers?'), 'the next start asks for them')
+        check(takes(w) and w.step('a', 'Your Answers', None, lambda: not journal()) and '219-colors-1' in kept()[len(was):] and
+              'done' in kept()[len(was):], 'Keep: kept, as a test that was done')
         check(w.step('a', 'systems'), 'A Done: the home')
 
         print('POWER in a test:')
-        ok = w.step('menu', None) and dw.until(lambda: w.state().get('screen', '') not in ('', 'systems'))
-        for _ in range(8):
-            if not ok or w.at('Help'):
-                break
-            w.step('r1', None)
-        check(ok and w.to('down', PAGE, 'Help') and w.step('a', PAGE, NAME) and w.step('a', NAME, 'Start Test') and
-              begin(w), 'a test at its question')
-        w.press('power')
-        check(dw.until(lambda: w.proc.poll() is not None) and done() == ['step1', 'undo'],
-              f'put back, and then off ({done()})')
+        check(page(w) and begin(w), 'a test at its question')
+        check(off(w) and done() == ['step1', 'undo'], f'put back, and then off ({done()})')
+        w = start('stopped')
+        check(w.up(EARLY, 'Keep') and said(w, 'stopped at step 1', BACK), 'the next start asks')
+        check(off(w) and bool(journal()), 'POWER decides nothing')
+
+        print('a question not answered yet, and Start Test:')
+        w = start('left')
+        check(w.up(EARLY, 'Keep') and takes(w) and w.step('menu', 'systems') and bool(journal()), 'MENU decides nothing')
+        was = kept()
+        did.unlink(missing_ok=True)
+        check(page(w, 'Six Colors') and w.step('a', EARLY, 'Keep'), 'Start Test on another test asks first')
+        check(w.step('a', 'Your Answers') and dw.until(lambda: not journal()) and
+              '220-lights-1' in kept()[len(was):], 'Keep: the first test\'s answers')
+        check(w.step('a', 'Six Colors', 'Start Test') and not done(), 'and nothing started: its page')
+        check('0 min' not in w.drawn(), 'the page still says its own test')
+
+        print('a helper that does not start:')
+        program = card / 'ZyperOS/zyperos-tests'
+        text = 'file /a.zytest\nid 1-old-1\nitem 1\nname Old\nended stopped\n'
+        program.unlink()
+        program.write_text(f"#!/bin/sh\nprintf '{text}' > '{card}/userdata/tests/running'\nexit 127\n")
+        program.chmod(0o755)
+        w.press('a')
+        check(said(w, 'The test did not start.') and w.at('Six Colors'), 'says so, and asks about no older test')
+        shutil.copy2(HELPER, program)
+        crash(w)
+
+        print('a test build\'s first start:')
+        w = start('testbuild', ZYPEROS_DESK_VERSION='1.1.2-rc.4')
+        check(w.up('Test This Build') or w.at(), 'its own question first')
+        at = len(w.drawn())
+        w.press('menu')
+        check(dw.until(lambda: w.at(EARLY)) and dw.until(lambda: BACK in ' '.join(w.drawn()[at:])),
+              'closed with MENU: the next question comes, drawn')
+        check(takes(w) and w.step('b', 'systems', None, lambda: not journal()), 'B: given up')
+
+        print('a helper that cannot end:')
+        crash(w)
+        w = start('stuck', SHORT)
+        check(w.up('systems') and page(w) and begin(w), 'a test at its question')
+        stuck = helper(w)
+        stuck += [c for h in stuck for c in children(h)]
+        os.kill(int(stuck[0]), signal.SIGSTOP)
+        try:
+            check(off(w), 'POWER: off, though it never ends')
+            check('goes off without' in w.text(), 'and the log says it')
+        finally:
+            for p in stuck:
+                try:
+                    os.kill(int(p), signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
     finally:
         for w in starts:
             if w.proc.poll() is None:
@@ -237,7 +346,7 @@ esac
     if fails:
         print(f'check-board-test-walk: {len(fails)} failed (logs in {tmp})')
         return 1
-    print('ok: a signed test run in the real launcher: its questions, Stop, POWER, a helper killed, and its answers')
+    print('ok: signed tests run in the real launcher: their questions, Stop, POWER, a helper killed, and the answers')
     return 0
 
 

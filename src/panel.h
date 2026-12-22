@@ -162,6 +162,10 @@ typedef struct {
 	 * list sets it, so what the choice under the cursor does stays in view
 	 * (menu_pick); elsewhere a long list's footer goes round with it. */
 	bool     pin_foot;
+	/* Where the rows do not all fit, the panel gives its air first: its
+	 * footer's, then its rows' (DESIGN.md 11.3); only a list longer than
+	 * that scrolls. A question whose answers must all be in sight sets it. */
+	bool     close;
 	/* Every row reachable by the cursor, dead ones too, where `live` says
 	 * how a row reads rather than whether it can be chosen: the
 	 * Achievements tab's list, whose unearned rows are quieter and still
@@ -277,6 +281,8 @@ void menu_draw(app *a, const char *heading, const menu_row *rows, int n,
  * around a screen's fixed rows, rules and notes */
 int  menu_std_width(app *a);
 int  menu_list_fit(int fixed, int rules, int notes);
+/* ...and in a panel with menu_style's close, under a header that high */
+int  menu_close_fit(int header_h);
 /* One line on a panel over the shelf, before something that blocks */
 void wait_panel(app *a, const char *heading, const char *msg);
 /* What a screen with its own page draws first: the theme's ground */
