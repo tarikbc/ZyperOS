@@ -319,6 +319,17 @@ $(BUILD)/zyperos-update: $(UPDATE_SRC) update/update.h
 	      -DZYPEROS_VERSION='"$(VERSION)"' -I$(SYSROOT)/usr/include \
 	      $(LDFLAGS) -o $@ $(UPDATE_SRC) -lcurl -lcrypto -lz
 
+# Board Tests (boardtest/): the program that lists the card's signed tests and
+# runs one. It shares System Update's signature check and its version order.
+# Never -DZT_HOST, which is the check's build alone. Every library it needs is
+# the system's, in /usr/lib: it starts with an empty environment too, as the
+# script's words, which are this program under other names, do
+TESTS_SRC := $(wildcard boardtest/*.c) update/manifest.c update/sign.c
+$(BUILD)/zyperos-tests: $(TESTS_SRC) boardtest/boardtest.h boardtest/zytest.h update/update.h
+	mkdir -p $(BUILD)
+	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -D_GNU_SOURCE -I$(SYSROOT)/usr/include \
+	      $(LDFLAGS) -o $@ $(TESTS_SRC) -lcrypto
+
 # The device's programs: the launcher, MP4, cableid, and its helpers'
 # (ZYDEV_HELPERS; Bluetooth sound is files, no program; p8fx is a library;
 # ports' program, portroot, goes into the image, the rest of ports are files)
@@ -330,5 +341,6 @@ HELPER_ELF_btplayer := $(BUILD)/btplayer
 HELPER_ELF_p8fx := $(BUILD)/p8fx.so
 HELPER_ELF_sppad := $(BUILD)/sppad
 HELPER_ELF_ports := $(BUILD)/portroot
+HELPER_ELF_tests := $(BUILD)/zyperos-tests
 .PHONY: device-programs
 device-programs: $(BUILD)/zyperos.elf $(BUILD)/mp4d $(BUILD)/cableid $(foreach h,$(ZYDEV_HELPERS),$(HELPER_ELF_$(h)))

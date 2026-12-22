@@ -7,7 +7,7 @@
 #   tools/px2-payload.sh --programs  the programs alone (make px2-programs)
 #
 # --programs: build/px2/programs/ZyperOS with the launcher, MP4, portkeys,
-# zyhome, System Update's program, p2d, p8fx.so and Diatom, and the card's
+# zyhome, System Update's program, Board Tests', p2d, p8fx.so and Diatom, and the card's
 # scripts (launch.sh, device.sh, eq-port.sh, PICO-8's and OpenBOR's,
 # mk/card-scripts.sh), and nothing else, for a change to the code: no cores,
 # so no main checkout's vendor/ (whose patched cores' stamps must be fresh

@@ -366,5 +366,86 @@ sh "$ROOT/tools/board-test.sh" show "$T/bad.zytest" > "$T/out" 2>&1
 expect "show an escape sequence ends with 1" $? 1
 silent "and does not send it to the terminal" "$T/out" "$(printf '\033')"
 
+# ---- the card's tests, listed ----
+
+# variant NAME SED...: the head changed by SED, signed as $T/NAME.zytest
+variant() {
+	v=$1
+	shift
+	sed "$@" "$T/head" > "$T/$v.head"
+	tty "$v" "$(sed -n 's/^item //p' "$T/$v.head")" sign "$T/$v.head" "$T/script" "$T/$v.zytest" "$KEY"
+}
+variant l-other -e 's/^item .*/item 900/' -e 's/^id .*/id 900-other/' -e 's/^name .*/name Another One/' \
+	-e 's/^handheld .*/handheld brick/' &
+variant l-fix -e 's/^kind .*/kind fix/' -e 's/^item .*/item 300/' -e 's/^id .*/id 300-fix/' -e 's/^name .*/name A Fix/' &
+variant l-old -e 's/^id .*/id 220-old/' -e 's/^name .*/name An Old One/' -e 's/^version .*/version 1.1.4 1.2.0/' &
+variant l-new -e 's/^id .*/id 220-new/' -e 's/^name .*/name A Newer One/' -e 's/^version .*/version 1.0.0 1.1.2/' &
+variant l-ended -e 's/^id .*/id 220-ended/' -e 's/^name .*/name An Ended One/' -e 's/^ends .*/ends 2026-01-01/' &
+variant l-linked -e 's/^id .*/id 220-linked/' -e 's/^name .*/name A Linked One/' &
+wait
+
+TESTS=$ROOT/build-native/zyperos-tests
+C=$T/card
+mkdir -p "$C/x.zytest" "$T/empty"
+for f in other fix old new ended; do cp "$T/l-$f.zytest" "$C/$f.zytest"; done
+cp "$T/good.zytest" "$C/good.zytest"
+cp "$T/good.zytest" "$C/same.zytest"        # the same id under another name
+cp "$T/good.zytest" "$C/._good.zytest"      # as a Mac leaves it
+cp "$T/good.zytest" "$C/notes.txt"
+sed 's/line_on blue/line_on glue/' "$T/good.zytest" > "$C/broken.zytest"
+dd if=/dev/zero of="$C/huge.zytest" bs=1 count=0 seek=3000000000 2> /dev/null
+mkfifo "$C/fifo.zytest"
+ln -s "$T/l-linked.zytest" "$C/link.zytest"
+# A name that would be two fields, or two lines, of the list
+cp "$T/l-linked.zytest" "$C/$(printf 'a\tb.zytest')"
+cp "$T/l-linked.zytest" "$C/$(printf 'a\nb.zytest')"
+long=$(printf '%070d' 0 | tr 0 n)
+echo junk > "$C/$long.zytest"
+
+# list DIR OUT TODAY: with the throwaway key, on the board the head names. A
+# list that waits on a file is ended
+list() {
+	python3 -I -c 'import subprocess, sys
+sys.exit(subprocess.run(sys.argv[1:], timeout=30).returncode)' \
+		"$TESTS" list "$1" --out "$2" --keys "$T/keys" --handheld r36s \
+		--board "R36S clone: R36 Ultra V2" --version 1.1.3 --today "$3" > "$T/out" 2>&1
+}
+# line FIT KIND ITEM ID LIMIT LINES NAME SAYS FILE
+line() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$C/$9"; }
+says_it='It turns 5 lights on, one at a time, and asks what you see.'
+{
+	line other test 900 900-other 300 5 'Another One' "$says_it" other.zytest
+	line fix fix 300 300-fix 300 5 'A Fix' "$says_it" fix.zytest
+	line new test 220 220-new 300 5 'A Newer One' "$says_it" new.zytest
+	line ended test 220 220-ended 300 5 'An Ended One' "$says_it" ended.zytest
+	line old test 220 220-old 300 5 'An Old One' "$says_it" old.zytest
+	line fits test 220 220-lights-1 300 5 'Which Light Is Which' "$says_it" good.zytest
+	line damaged '' 0 '' 0 0 broken.zytest '' broken.zytest
+	line damaged '' 0 '' 0 0 huge.zytest '' huge.zytest
+	line damaged '' 0 '' 0 0 "$(printf '%.64s' "$long")" '' "$long.zytest"
+} > "$T/want"
+# The damaged ones have no item: by name, after all
+{ sed -n '/^damaged/!p' "$T/want"; sed -n '/^damaged/p' "$T/want" | LC_ALL=C sort -t"$(printf '\t')" -k7,7; } > "$T/want.sorted"
+
+list "$C" "$T/list" 20261222
+expect "the card's tests are listed" "$? $(cat "$T/out")" "0 "
+if diff "$T/want.sorted" "$T/list" > "$T/diff" 2>&1; then
+	ok "one line a test, by item and name"
+else
+	bad "one line a test, by item and name:"; sed 's/^/       /' "$T/diff"
+fi
+list "$C" "$T/list" 0
+says "a clock not known to be right ends no test" "$T/list" "$(printf 'fits\ttest\t220\t220-ended\t')"
+list "$T/empty" "$T/list" 20261222
+expect "an empty folder is an empty list" "$? $(wc -c < "$T/list" | tr -d ' ')" "0 0"
+echo old > "$T/list"
+list "$T/nowhere" "$T/list" 20261222
+expect "a missing folder is an empty list" "$? $(wc -c < "$T/list" | tr -d ' ')" "0 0"
+[ ! -e "$T/list.new" ]; expect "and nothing is left beside it" $? 0
+list "$C" "$T/nowhere/list" 20261222
+expect "a list that cannot be written ends with 1" $? 1
+"$TESTS" list "$C" --keys "$T/keys" > /dev/null 2>&1
+expect "a list with no --out is used wrongly" $? 2
+
 [ $fails = 0 ] || echo "check-board-test: $fails failed"
 [ $fails = 0 ]

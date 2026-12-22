@@ -121,6 +121,21 @@ bool bt_write(int fd, const void *data, size_t n);
 /* The path of one of the run folder's names above, none longer than BT_LONGEST */
 void bt_path(const bt_run *r, const char *name, char out[BT_PATH_MAX]);
 
+/* run.c: a test's file in memory, the caller's to free: no more than a test
+ * can be, and never waiting on a FIFO. NULL with err set */
+char *bt_read_test(const char *file, size_t *len, char *err, size_t errn);
+
+/* list.c: the tests in dir, held to here, into out, one line each:
+ *
+ *   fit kind item id limit lines name says path          (tabs between)
+ *
+ * fit: fits other old new ended fix damaged. kind: test fix. limit is in
+ * seconds, lines the script's. A damaged one has its file's name as name,
+ * 0 for the numbers and nothing for kind, id and says. The highest item first,
+ * then by name; one line an id. A folder that is not there is an empty list.
+ * False when the folder cannot be read or out written, and stderr says why */
+bool bt_list(const char *dir, const char *out, const char *keys, const zt_here *here);
+
 /* ask.c: the script's commands, in the script's process and in the helper */
 extern const char *const bt_words[];       /* NULL last */
 int bt_word_main(int argc, char **argv);   /* argv[0] is one of them */

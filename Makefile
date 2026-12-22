@@ -1009,7 +1009,7 @@ build-native/zytest-check: $(ZYTEST_SRC) boardtest/zytest.h update/update.h FORC
 # check's cases where the undo never ends. ZT_HOST is the check's build alone:
 # /sys is the tree ZT_SYS names (boardtest/lines.c), and ZT_NO_JAIL=1 takes
 # plain folders for cards (boardtest/jail.c), never in a device's
-TESTS_SRC = boardtest/main.c boardtest/run.c boardtest/ask.c boardtest/lines.c boardtest/jail.c boardtest/journal.c boardtest/zytest.c update/manifest.c update/sign.c
+TESTS_SRC = boardtest/main.c boardtest/run.c boardtest/ask.c boardtest/lines.c boardtest/jail.c boardtest/journal.c boardtest/list.c boardtest/zytest.c update/manifest.c update/sign.c
 build-native/zyperos-tests-undo1: TESTS_DEF = -DZT_UNDO_S=1
 build-native/zyperos-tests build-native/zyperos-tests-undo1: $(TESTS_SRC) boardtest/boardtest.h boardtest/zytest.h update/update.h FORCE
 	@mkdir -p build-native

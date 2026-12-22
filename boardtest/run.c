@@ -496,7 +496,7 @@ static bool empty_folder(const bt_run *r)
 
 /* The whole file, once: every check, the script and all after come from
  * these bytes, whatever happens to the card. NULL with err set */
-static char *read_test(const char *file, size_t *len, char *err, size_t errn)
+char *bt_read_test(const char *file, size_t *len, char *err, size_t errn)
 {
 	const size_t max = ZT_HEADER_MAX + ZT_SCRIPT_MAX;
 	/* Not held up by a FIFO of that name */
@@ -672,7 +672,7 @@ int bt_run_test(const bt_opts *o)
 		return BT_REFUSED;
 	}
 	if (!clear_last_run(r, err, sizeof err)) return refused(r, err);
-	data = read_test(o->file, &len, err, sizeof err);
+	data = bt_read_test(o->file, &len, err, sizeof err);
 	if (!data) return refused(r, err);
 	ready = check_test(r, data, len, &h, err, sizeof err) &&
 	        set_up(r, data + h.header_len, h.size, err, sizeof err);

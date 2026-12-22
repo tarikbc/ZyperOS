@@ -24,8 +24,8 @@ const dev_build device_build_g350 = {
 	.part_root_a = 2,
 	.part_root_b = 4,
 	.part_games = 3,
-	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_P2D |
-	           DEV_HELPER_PORTS | DEV_HELPER_P8FX,
+	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_TESTS |
+	           DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX,
 	/* Its 640x480 panel as it scans: the Shader list's pictures for it */
 	.shaderdemo = "640x480",
 	/* Its joypad driver's gain for each direction (plastron's kernel patch
