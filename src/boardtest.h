@@ -4,9 +4,11 @@
  * answers and the journal, writes the player's lines to the FIFO, keeps a
  * test's result in board-tests.log and says why a test cannot start.
  *
- * The screens call it from their one loop, so nothing here waits: not on a
- * FIFO, not on the run's lock, and no file is read past a size set for it. A
- * reader takes whole lines only and passes over what it does not know.
+ * The screens call it from their one loop, so nothing here waits on another
+ * process: not on a FIFO, not on the run's lock, and no file is read past a
+ * size set for it. btest_save and btest_journal_drop do wait on the card,
+ * which they flush to: a screen draws its frame first. A reader takes whole
+ * lines only and passes over what it does not know.
  *
  * No SDL: tools/boardtest-model-check.c links it with src/atomic.c alone. */
 #ifndef ZYPEROS_BOARDTEST_H
@@ -66,7 +68,9 @@ bool btest_journal_read(btest_test *t, int *step, int *total, btest_answer *out,
 void btest_journal_drop(void);
 /* One block in board-tests.log: item, id, handheld, board, version, how it ended, the answers, the script's log.
  * restarted: the test was found in the journal, and of end only step and total
- * are read. False when the card does not take it, with the log as it was */
+ * are read. The script's lines are set in two spaces. True once it is flushed
+ * to the card; false when the card does not take it, with the log as it was
+ * unless only the flush of its folder failed */
 bool btest_save(const btest_test *t, const btest_status *end, const btest_answer *a, int n, bool restarted);
 /* Why a test cannot start now: S_COUNT for none (battery under 20% off the charger, a game open, an update downloading) */
 str_id btest_blocked(int battery, bool charging, bool game, bool updating);

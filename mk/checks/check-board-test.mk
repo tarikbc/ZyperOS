@@ -1,7 +1,8 @@
 CHECKS += check-board-test
 #| the launcher's side of a test (`src/boardtest.c`): the helper's files read, whole, cut and with
 #| lines it does not know, its lines into the FIFO with nobody waiting, the run's lock, the result
-#| added to `board-tests.log` or the old one left whole, and why a test cannot start; and
+#| added to `board-tests.log` (the script's lines set in, so none reads as another test's) or the old
+#| one left whole, and why a test cannot start; and
 #| the reader of a signed test file (`boardtest/zytest.c`), whose script runs as root: a good file,
 #| each bad line with its own words, cut and changed files under the sanitizers, a test file and an
 #| update list each refused by the other's reader, the signature and the script's sum with a

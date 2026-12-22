@@ -129,6 +129,20 @@ static bool step_of(char *s, int *step, int *total)
 	return true;
 }
 
+/* A folder's names on the card, not only its files' bytes */
+static bool flush_folder(const char *path)
+{
+	int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC), err;
+	bool ok;
+
+	if (fd < 0) return false;
+	ok = !fsync(fd);
+	err = errno;
+	close(fd);
+	errno = err;
+	return ok;
+}
+
 /* ---- the list ---- */
 
 /* fit kind item id limit lines name says path, tabs between; kind, id and
@@ -376,7 +390,6 @@ bool btest_journal_read(btest_test *t, int *step, int *total, btest_answer *out,
 void btest_journal_drop(void)
 {
 	char path[PATH_MAX], dir[PATH_MAX];
-	int fd;
 
 	if (!path_in(btest_at.state, "tests/running", path) || !path_in(btest_at.state, "tests", dir)) return;
 	if (unlink(path)) {
@@ -384,9 +397,7 @@ void btest_journal_drop(void)
 		return;
 	}
 	/* The folder too, or a power cut brings the question back */
-	fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-	if (fd < 0 || fsync(fd)) perror("board tests: the journal's folder");
-	if (fd >= 0) close(fd);
+	if (!flush_folder(dir)) perror("board tests: the journal's folder");
 }
 
 /* ---- the result ---- */
@@ -425,11 +436,15 @@ static void put_script_log(FILE *f)
 
 	if (!path_in(btest_at.run, "log", path) || !(data = read_file(path, SCRIPT_LOG, false, &len, NULL))) return;
 	if (len) {
-		/* A NUL would end the line for whoever reads it */
-		for (i = 0; i < len; i++)
-			if (!data[i]) data[i] = '?';
 		fputs("log:\n", f);
-		fwrite(data, 1, len, f);
+		/* Each line set in: whatever the script printed, only a block's
+		 * first line starts with "=== ", for who reads it and for the
+		 * cut. The log pack masks the lines it finds so (src/logpack.c) */
+		for (i = 0; i < len; i++) {
+			if (!i || data[i - 1] == '\n') fputs("  ", f);
+			/* A NUL would end the line for whoever reads it */
+			fputc(data[i] ? data[i] : '?', f);
+		}
 		if (data[len - 1] != '\n') fputc('\n', f);
 	}
 	free(data);
@@ -475,7 +490,9 @@ bool btest_save(const btest_test *t, const btest_status *end, const btest_answer
 		atomic_abort(f, path);
 		return false;
 	}
-	if (atomic_commit(f, path)) return true;
+	/* The folder too: the caller drops the journal on a true, and a power
+	 * cut between the two must not lose the result */
+	if (atomic_commit(f, path) && flush_folder(btest_at.logs)) return true;
 	perror("board tests: " BTEST_LOG_NAME);
 	return false;
 }

@@ -212,6 +212,37 @@ static void mask_ipv4(char *line, size_t cap)
 	}
 }
 
+/* IPv6 addresses: a run of hex digits, colons and dots with two colons or
+ * more and a pair of them or a hex letter in it (a time, 12:00:00, has
+ * neither), and its zone after a %, each "x:x" */
+static void mask_ipv6(char *line, size_t cap)
+{
+	size_t i;
+
+	for (i = 0; line[i]; i++) {
+		size_t e = i, colons = 0;
+		bool v6 = false;
+
+		if (i > 0 && (isalnum((unsigned char)line[i - 1]) || line[i - 1] == ':' || line[i - 1] == '.')) continue;
+		if (!isxdigit((unsigned char)line[i]) && line[i] != ':') continue;
+		for (; isxdigit((unsigned char)line[e]) || line[e] == ':' || line[e] == '.'; e++) {
+			if (line[e] == ':') {
+				colons++;
+				if (line[e + 1] == ':') v6 = true;
+			} else if (isalpha((unsigned char)line[e])) {
+				v6 = true;
+			}
+		}
+		if (line[e] == '%')
+			for (e++; isalnum((unsigned char)line[e]); e++) {}
+		if (colons >= 2 && v6 && !isalnum((unsigned char)line[e])) {
+			line_splice(line, cap, line + i, e - i, "x:x");
+			i += 2;
+			if (i >= strlen(line)) break;
+		}
+	}
+}
+
 static void mask_syslog_line(char *line, size_t cap)
 {
 	char *p;
@@ -242,6 +273,16 @@ static void mask_syslog_line(char *line, size_t cap)
 				mask_span(line, cap, at, strcspn(line + at, "\r\n"));
 			}
 	}
+}
+
+/* A line of Board Tests' results (src/boardtest.h). What the script printed is
+ * set in two spaces there, and can name what a system log does: it is masked
+ * as that is. The test's own lines, its words and the answers, stay */
+static void mask_board_tests(char *line, size_t cap)
+{
+	if (strncmp(line, "  ", 2)) return;
+	mask_syslog_line(line, cap);
+	mask_ipv6(line, cap);
 }
 
 int logpack_syslog(const char *raw, char *out, size_t cap,
@@ -332,31 +373,7 @@ void logpack_mask_syncthing(char *line, size_t cap)
 		if (i >= strlen(line)) break;
 	}
 	mask_ipv4(line, cap);
-	/* IPv6 addresses: a run of hex digits, colons and dots with two colons
-	 * or more and a pair of them or a hex letter in it (a time, 12:00:00,
-	 * has neither), and its zone after a %, each "x:x" */
-	for (i = 0; line[i]; i++) {
-		size_t e = i, colons = 0;
-		bool v6 = false;
-
-		if (i > 0 && (isalnum((unsigned char)line[i - 1]) || line[i - 1] == ':' || line[i - 1] == '.')) continue;
-		if (!isxdigit((unsigned char)line[i]) && line[i] != ':') continue;
-		for (; isxdigit((unsigned char)line[e]) || line[e] == ':' || line[e] == '.'; e++) {
-			if (line[e] == ':') {
-				colons++;
-				if (line[e + 1] == ':') v6 = true;
-			} else if (isalpha((unsigned char)line[e])) {
-				v6 = true;
-			}
-		}
-		if (line[e] == '%')
-			for (e++; isalnum((unsigned char)line[e]); e++) {}
-		if (colons >= 2 && v6 && !isalnum((unsigned char)line[e])) {
-			line_splice(line, cap, line + i, e - i, "x:x");
-			i += 2;
-			if (i >= strlen(line)) break;
-		}
-	}
+	mask_ipv6(line, cap);
 }
 
 /* ---- the pack ------------------------------------------------------------- */
@@ -572,6 +589,14 @@ static bool grows(const char *name)
 	return !strncmp(name, "wifi.log", 8) || !strcmp(name, "syncthing.log") || !strcmp(name, BTEST_LOG_NAME);
 }
 
+/* What a file's lines are masked with beyond logpack_mask_line, or NULL */
+static void (*more_for(const char *name))(char *, size_t)
+{
+	if (!strcmp(name, "syncthing.log")) return logpack_mask_syncthing;
+	if (!strcmp(name, BTEST_LOG_NAME)) return mask_board_tests;
+	return NULL;
+}
+
 /* Which files of the logs folder go in: every boot's zyperos.log, the USB
  * port's plugs (usblog.h), the Wi-Fi supplicant's joins and drops (wifi.log
  * and wifi.log.1, /etc/init.d/wpa_supplicant on the Pixel 2), Sync's engine's
@@ -622,7 +647,7 @@ static bool pack_build(const char *logs_dir, const char *update_dir, const char 
 			snprintf(from, sizeof from, "%s/%s", logs_dir, e->d_name);
 			snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
 			if (copy_masked(from, path, secrets, n, grows(e->d_name) ? LOGPACK_WIFI_TAIL : 0,
-			                strcmp(e->d_name, "syncthing.log") ? NULL : logpack_mask_syncthing)) logs++;
+			                more_for(e->d_name))) logs++;
 		}
 		closedir(d);
 	}

@@ -25,7 +25,10 @@
  * each is cut to its first and last character, "ReinFi" to "R...i". Bluetooth
  * addresses are found by their shape instead, since a log can name a device
  * nobody paired, and keep only their last byte. The files on the card are
- * copied, not touched: they are what the device's owner reads.
+ * copied, not touched: they are what the device's owner reads. In
+ * board-tests.log, what a test's script printed (the lines set in two spaces)
+ * is masked as the system log's lines are too (logpack_syslog), IPv6
+ * addresses with them.
  *
  * No SDL, so tools/logpack-check.c can hand it a folder and look. */
 

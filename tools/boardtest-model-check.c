@@ -306,7 +306,7 @@ static void saves(void)
 	CHECK(btest_save(&t, &end, a, 2, false), "saved");
 	CHECK(!strcmp(text_of(log), "=== Test 220: Which Light ===\nid 220-lights-1\nhandheld r36s\n"
 	                            "board R36S clone: R36 Ultra\nZyperOS 1.1.3\nended done\n"
-	                            "answer one: Red\nanswer two: Not Sure\nlog:\nlight one on\nlight one off\n\n"),
+	                            "answer one: Red\nanswer two: Not Sure\nlog:\n  light one on\n  light one off\n\n"),
 	      "the block, whole");
 	snprintf(was, sizeof was, "%s", text_of(log));
 	unlink(script);
@@ -325,8 +325,38 @@ static void saves(void)
 	CHECK(btest_save(&t, &end, a, 1, true) && strstr(text_of(log), "ended stopped early at step 4 of 5\nanswer one: Red\n"),
 	      "a test found in the journal");
 	put_n(script, "a\0b\n", 4);
-	CHECK(btest_save(&t, &end, a, 0, true) && strstr(text_of(log), "log:\na?b\n"), "a NUL in the script's log");
+	CHECK(btest_save(&t, &end, a, 0, true) && strstr(text_of(log), "log:\n  a?b\n"), "a NUL in the script's log");
+	{
+		/* A script that prints what looks like a block: more of it, saved
+		 * often enough, than the log keeps */
+		FILE *f = fopen(script, "w");
+		const char *s, *line;
+		int k, blocks = 0, others = 0;
+
+		for (i = 0; f && i < 2000; i++) fputs("=== Test 9: x ===\nid 9-x\nended done\n", f);
+		if (f) fclose(f);
+		for (k = 0, i = 0; k < 8; k++) i += btest_save(&t, &end, a, 0, false);
+		CHECK(i == 8, "saved after such a script");
+		s = text_of(log);
+		for (line = s; line; line = strchr(line, '\n'), line = line ? line + 1 : NULL) {
+			if (strncmp(line, "=== ", 4)) continue;
+			if (!strncmp(line, "=== Test 220: Which Light ===\n", 30)) blocks++;
+			else others++;
+		}
+		CHECK(blocks > 1 && !others, "only a block's first line starts with ===");
+		CHECK(!strncmp(s, "=== Test 220: ", 14), "the cut is at one of them");
+		CHECK(strstr(s, "log:\n  === Test 9: x ===\n  id 9-x\n"), "the script's lines, each set in");
+	}
 	unlink(script);
+	{
+		/* A folder that takes the new file and cannot be opened to be
+		 * flushed */
+		if (geteuid()) {
+			chmod(logs, 0300);
+			CHECK(!btest_save(&t, &end, a, 0, false), "a log whose folder is not flushed is not kept");
+			chmod(logs, 0755);
+		}
+	}
 	{
 		/* Far past what is kept: the oldest blocks go, whole */
 		FILE *f = fopen(log, "w");

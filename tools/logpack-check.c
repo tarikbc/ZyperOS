@@ -310,6 +310,55 @@ static void tail(void)
 	if (system(cmd) != 0) { }
 }
 
+/* Board Tests' results (src/boardtest.h): what the script printed, set in two
+ * spaces, is masked as the system log's lines are; the test's own lines are
+ * not */
+static void board_tests(void)
+{
+	char dir[] = "/tmp/logpack-bt.XXXXXX", p[600], out[600], cmd[1400], got[2048];
+	char err[128];
+	static const char raw[] =
+		"=== Test 220: Which \"Light\" ===\nid 220-lights-1\nZyperOS 1.1.3\nended done\n"
+		"answer light: Red\nanswer name: Name: none\nlog:\n"
+		"  wlan0 inet 192.168.1.5/24\n"
+		"  inet6 fe80::1c2:abff:fe3d:1234%wlan0\n"
+		"  Device C0:86:B3:A7:48:7F\n"
+		"  Name: Marys Pad\n"
+		"  [new] Device 'Johns AirPods' connected to ReinFi\n"
+		"  GPIO:2:1 on at 12:00:00, ZyperOS 1.1.3\n\n";
+	static const char want[] =
+		"=== Test 220: Which \"Light\" ===\nid 220-lights-1\nZyperOS 1.1.3\nended done\n"
+		"answer light: Red\nanswer name: Name: none\nlog:\n"
+		"  wlan0 inet x.x.x.x/24\n"
+		"  inet6 x:x\n"
+		"  Device XX:XX:XX:XX:XX:7F\n"
+		"  Name: M...d\n"
+		"  [new] Device 'J...s' connected to R...i\n"
+		"  GPIO:2:1 on at 12:00:00, ZyperOS 1.1.3\n\n";
+	FILE *f;
+	size_t n = 0;
+
+	printf("Board Tests' results: what the script printed masked, the test's own lines kept\n");
+	if (!mkdtemp(dir)) { perror("mkdtemp"); failures++; return; }
+	snprintf(p, sizeof p, "%s/logs", dir);
+	mkdir(p, 0755);
+	snprintf(p, sizeof p, "%s/logs/board-tests.log", dir);
+	if ((f = fopen(p, "w"))) { fputs(raw, f); fclose(f); }
+	logpack_system_logs[0] = NULL;
+	snprintf(p, sizeof p, "%s/logs", dir);
+	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
+	CHECK(logpack_build(p, NULL, NULL, "", NULL, SECRETS, NSECRETS, "bt", out, err, sizeof err), "built: %s", err);
+	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && cat bt/board-tests.log", dir);
+	if ((f = popen(cmd, "r"))) {
+		n = fread(got, 1, sizeof got - 1, f);
+		pclose(f);
+	}
+	got[n] = 0;
+	CHECK(!strcmp(got, want), "masked:\n%s", got);
+	snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
+	if (system(cmd) != 0) { }
+}
+
 /* Syncthing's log (logpack_mask_syncthing): `in` masked as the pack masks
  * syncthing.log, the caller's names first */
 static void st_masked(const char *in, const char *want)
@@ -662,6 +711,7 @@ int main(void)
 	pack();
 	tail();
 	syncthing();
+	board_tests();
 	ports();
 	if (failures) {
 		printf("\n%d failure%s\n", failures, failures == 1 ? "" : "s");
