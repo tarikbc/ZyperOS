@@ -1214,12 +1214,38 @@ def lines_of_a_killed_helper():
     two = Run('test) : ;;\n' + UNDO, folder=r.top, key='other').finish()
     yield from ended('a refused run after a killed one', two, 'refused', 13)
     yield from expect('lets them go too', (two.light(), two.writes()[-3:], two.read('held')), ('3', let_go(65), None))
+    # One that cannot be let go: tried once by each run, and only a test that
+    # wants it is told no
+    want = f'test) line_on {LED}; echo "led $?" >> "$out"; line_on GPIO:2:1; echo "line $?" >> "$out" ;;\n' + UNDO
+
+    def after(what, r, killed):
+        n = len(r.writes())
+        yield from expect(f'{what}: it is noted still', LED in (r.read('held') or ''), True)
+        r.out.unlink(missing_ok=True)
+        two = Run(want, folder=r.top).finish()
+        yield from ended(f'{what}: the next run goes on', two, 'done', 0)
+        yield from expect(f'{what}: only that line is refused', two.scratch, 'led 4\nline 0\nundo\n')
+        yield from expect(f'{what}: the log says it', f'{LED}: ' in two.read('log'), True)
+        yield from expect(f'{what}: tried once, the others let go', two.writes()[n:],
+                          [*(let_go(65) if killed else []), *taken(65, 'high'), *let_go(65)])
+        yield from expect(f'{what}: and it alone is noted', two.read('held'), f'{LED}\t3\t\n')
+        (r.sys / 'refuse').unlink()
+        n = len(r.writes())
+        three = Run('test) : ;;\n' + UNDO, folder=r.top).finish()
+        yield from ended(f'{what}: the run after that', three, 'done', 0)
+        yield from expect(f'{what}: lets it go', (three.writes()[n:], three.light(), three.read('held')),
+                          ([f'{LED_FILE} 3'], '3', None))
     r = held_by_a_killed_run(tree)
     (r.sys / 'refuse').write_text(f'{LED_FILE} 3\n')
-    two = Run('test) echo ran >> "$out" ;;\n' + UNDO, folder=r.top).finish()
-    yield from ended('a line of a killed run that cannot be let go', two, 'refused', 13)
-    yield from expect('the error says which, and nothing ran', (LED in two.end.get('error', ''), two.scratch), (True, ''))
-
+    yield from after('a killed run\'s light that stays on', r, True)
+    r = Run(f'test) line_on GPIO:2:1; line_on {LED} ;;\n' + UNDO, tree=refusing(tree, f'{LED_FILE} 3')).finish()
+    yield from ended('a light that stays on at a normal end', r, 'failed', 12)
+    yield from after('a light that stays on at a normal end', r, False)
+    r = Run(f'test) line_on {LED} ;;\n' + UNDO, tree=refusing(tree, f'{LED_FILE} 1', f'{TRIGGER_FILE} mmc0')).finish()
+    yield from expect('a light that was not changed is not noted', r.read('held'), None)
+    r = Run(f'test) line_on {LED} ;;\n' + UNDO,
+            tree=refusing(triggered(TRIGGERS), f'{LED_FILE} 1', f'{TRIGGER_FILE} mmc0')).finish()
+    yield from expect('one whose trigger is not back after a refused first write is', r.read('held'), f'{LED}\t3\tmmc0\n')
 
 @case
 def held_file():
@@ -1267,6 +1293,32 @@ def shipped_build():
     yield from expect('a build for a handheld has no way past the protection',
                       [w for w in (b'ZT_NO_JAIL', b'ZT_SYS') if w in built], [])
     yield from expect('(and the check\'s own has it)', b'ZT_NO_JAIL' in PROGRAM.read_bytes(), True)
+
+
+def left_check(*args):
+    """tools/board-test-left-check.c's lines"""
+    folder = Path(tempfile.mkdtemp(dir=TMP))
+    program = folder / 'left'
+    subprocess.run([*os.environ.get('CC', 'cc').split(), '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-O1', '-D_GNU_SOURCE',
+                    '-pthread', '-o', program, ROOT / 'tools' / 'board-test-left-check.c'], check=True)
+    for a in args:
+        p = subprocess.run([program, *a, *([folder] if a == ['journal'] else [])], capture_output=True, text=True, timeout=HANG)
+        lines = p.stdout.splitlines()
+        yield p.returncode in (0, 1) and bool(lines), f'({a[0]}: it ran)', f'{p.returncode} {p.stderr}'
+        for line in lines:
+            verdict, what = line.split(' ', 1)
+            yield verdict == 'ok', what, ''
+
+
+@case
+def journal_not_flushed():
+    yield from left_check(['journal'])
+
+
+@case(TRACE)
+def sweep():
+    # Enough that one look at each process misses some almost surely
+    yield from left_check(['again', '200'], ['loop', '300'], ['thread'], ['born'], ['reused'])
 
 
 def mount(*args):

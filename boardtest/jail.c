@@ -48,6 +48,7 @@ static bool no_jail(void)
 #include <sys/mount.h>
 #include <sys/prctl.h>
 #include <sys/ptrace.h>
+#include <sys/stat.h>
 #include <sys/statfs.h>
 #include <sys/statvfs.h>
 #include <sys/wait.h>
@@ -309,25 +310,33 @@ static long long now_ms(void)
 	return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
 }
 
+/* Waits for a SIGCHLD, which is blocked, so that one from before the wait is
+ * there still; false when due has passed */
+static bool wait_chld(long long due)
+{
+	long long left = due - now_ms();
+	struct timespec t = { (time_t)(left / 1000), (long)(left % 1000) * 1000000L };
+	sigset_t chld;
+
+	if (left <= 0) return false;
+	sigemptyset(&chld);
+	sigaddset(&chld, SIGCHLD);
+	return sigtimedwait(&chld, NULL, &t) >= 0 || errno == EAGAIN || errno == EINTR;
+}
+
 /* Waits for the next child, or traced program, to end: 1 when one has, 0
- * when there is none, -1 when none has by due. SIGCHLD is blocked, so one
- * that ends before the wait is still there for it */
-static int next_end(const sigset_t *chld, long long due)
+ * when there is none, -1 when none has by due */
+static int next_end(long long due)
 {
 	for (;;) {
 		int status;
 		pid_t pid = waitpid(-1, &status, WNOHANG | __WALL);
-		long long left = due - now_ms();
-		struct timespec t = { (time_t)(left / 1000), (long)(left % 1000) * 1000000L };
 
 		if (pid < 0) return errno == ECHILD ? 0 : -1;
-		if (left <= 0) return -1;
-		if (pid > 0) {
-			/* Else a traced one's stop, on its way to its end */
-			if (WIFEXITED(status) || WIFSIGNALED(status)) return 1;
-			continue;
-		}
-		if (sigtimedwait(chld, NULL, &t) < 0 && errno != EAGAIN && errno != EINTR) return -1;
+		if (now_ms() >= due) return -1;
+		/* Else a traced one's stop, on its way to its end */
+		if (pid > 0 && (WIFEXITED(status) || WIFSIGNALED(status))) return 1;
+		if (!pid && !wait_chld(due)) return -1;
 	}
 }
 
@@ -364,38 +373,146 @@ static pid_t parent_of(pid_t pid)
 	return parent;
 }
 
-/* Whether a process was started with mark in its environment. One that has
- * ended has none left, and root can read every other */
-static bool has_mark(pid_t pid, const char *mark)
+/* ---- whose program a process is ----
+ *
+ * A leftover may be starting a program just as it is looked at, and
+ * /proc/PID/environ is then empty for a moment, as it is for a process that
+ * has no environment at all. What tells them apart is in /proc/PID/stat, by
+ * the order an exec has had from 4.9 to 7.0 (exec_mmap in fs/exec.c, then
+ * create_elf_tables and what follows it in fs/binfmt_elf.c):
+ *
+ *   the new memory is there, with one page or more; all else is 0
+ *   env_start is set, and env_end with it (4.9 leaves that 0 until the end)
+ *   env_end is set
+ *   end_code is set
+ *
+ * So the environment is all there once end_code is not 0, and before that
+ * nothing is known. With no memory a process is the kernel's own, or has
+ * ended. */
+
+enum { NOT_OURS, OURS, NOT_KNOWN, ENDED };
+
+/* One look at a process, or at one thread of it, by its folder of /proc */
+static int look(const char *dir, const char *mark, int *threads)
 {
-	char path[64], *text = NULL;
+	unsigned long long vsize = 0, end_code = 0, env_start = 0, env_end = 0, got = 0;
+	char path[96], text[2048], *p, *word, *rest = NULL;
 	bool found = false;
+	struct stat st;
 	size_t cap = 0;
+	ssize_t len;
+	int field;
 	FILE *f;
 
-	snprintf(path, sizeof path, "/proc/%d/environ", (int)pid);
+	snprintf(path, sizeof path, "%s/stat", dir);
 	f = fopen(path, "re");
-	if (!f) return false;
-	while (!found && getdelim(&text, &cap, 0, f) > 0) found = !strcmp(text, mark);
-	free(text);
+	if (!f) return errno == ENOENT || errno == ESRCH ? NOT_OURS : NOT_KNOWN;
+	text[fread(text, 1, sizeof text - 1, f)] = 0;
 	fclose(f);
-	return found;
+	/* It went while it was read */
+	p = strrchr(text, ')');
+	if (!p) return NOT_KNOWN;
+	for (field = 3, word = strtok_r(p + 1, " \n", &rest); word; field++, word = strtok_r(NULL, " \n", &rest)) {
+		if (field == 20) *threads = atoi(word);
+		else if (field == 23) vsize = strtoull(word, NULL, 10);
+		else if (field == 27) end_code = strtoull(word, NULL, 10);
+		else if (field == 50) env_start = strtoull(word, NULL, 10);
+		else if (field == 51) env_end = strtoull(word, NULL, 10);
+	}
+	if (field <= 51) return NOT_KNOWN;
+	if (!vsize) return ENDED;
+
+	snprintf(path, sizeof path, "%s/environ", dir);
+	f = fopen(path, "re");
+	if (!f) {
+		/* Root reads every other. For the check's plain user, another
+		 * user's process is not the script's */
+		if ((errno == EACCES || errno == EPERM) && geteuid() && (stat(dir, &st) || st.st_uid != geteuid())) return NOT_OURS;
+		return NOT_KNOWN;
+	}
+	p = NULL;
+	while (!found && (len = getdelim(&p, &cap, 0, f)) > 0) {
+		got += (unsigned long long)len;
+		found = !strcmp(p, mark);
+	}
+	free(p);
+	fclose(f);
+	if (found) return OURS;
+	if (!end_code) return NOT_KNOWN;
+	/* All of it was read, and none of it is the mark. Less than all is an
+	 * error, or memory that an exec let go in the middle */
+	return got == (env_end > env_start ? env_end - env_start : 0) ? NOT_OURS : NOT_KNOWN;
 }
 
-static void block_chld(sigset_t *chld, sigset_t *old)
+/* The thread of a process that has the mark in its environment: the process
+ * itself, or another when its first thread alone has ended. 0 when it has
+ * none, -1 when that is not known by due */
+static pid_t marked(pid_t pid, const char *mark, long long due)
 {
-	sigemptyset(chld);
-	sigaddset(chld, SIGCHLD);
-	sigprocmask(SIG_BLOCK, chld, old);
+	char dir[64], task[80];
+
+	snprintf(dir, sizeof dir, "/proc/%d", (int)pid);
+	for (;;) {
+		int threads = 0, none = 0, is = look(dir, mark, &threads);
+
+		if (is == OURS) return pid;
+		if (is == NOT_OURS) return 0;
+		if (is == ENDED && threads < 2) return 0;
+		if (is == ENDED) {
+			struct dirent *e;
+			DIR *d;
+
+			snprintf(task, sizeof task, "%s/task", dir);
+			d = opendir(task);
+			while (d && (e = readdir(d))) {
+				pid_t tid = (pid_t)atoi(e->d_name);
+
+				if (!tid) continue;
+				snprintf(task, sizeof task, "%s/task/%d", dir, (int)tid);
+				is = look(task, mark, &none);
+				if (is == OURS || is == NOT_OURS) break;
+			}
+			if (d) closedir(d);
+			/* Its threads have one environment: the first that has
+			 * not ended says it. One that went is asked again */
+			if (d && e && is == OURS) return (pid_t)atoi(strrchr(task, '/') + 1);
+			if (d && e && !access(task, F_OK)) return 0;
+		}
+		/* An exec is on its way, or an end: it is known when that is done,
+		 * and nothing tells of it but another look */
+		if (now_ms() >= due) return -1;
+		sched_yield();
+	}
+}
+
+/* The number the last process or thread was given, -1 when it cannot be read */
+static pid_t last_number(void)
+{
+	FILE *f = fopen("/proc/loadavg", "re");
+	int last = -1;
+
+	if (!f) return -1;
+	if (fscanf(f, "%*s %*s %*s %*s %d", &last) != 1) last = -1;
+	fclose(f);
+	return last;
+}
+
+static void block_chld(sigset_t *old)
+{
+	sigset_t chld;
+
+	sigemptyset(&chld);
+	sigaddset(&chld, SIGCHLD);
+	sigprocmask(SIG_BLOCK, &chld, old);
 }
 
 bool jail_reap(void)
 {
 	long long due = now_ms() + GONE_MS;
-	sigset_t chld, old;
+	sigset_t old;
 	int got;
 
-	block_chld(&chld, &old);
+	block_chld(&old);
 	/* Each one that ends may give this program its own children */
 	do {
 		DIR *proc = opendir("/proc");
@@ -408,54 +525,116 @@ bool jail_reap(void)
 		while ((pid = next_pid(proc)))
 			if (parent_of(pid) == getpid()) kill(pid, SIGKILL);
 		closedir(proc);
-	} while ((got = next_end(&chld, due)) > 0);
+	} while ((got = next_end(due)) > 0);
 	sigprocmask(SIG_SETMASK, &old, NULL);
 	return got == 0;
 }
 
-/* They are nobody's children here, and pidfd_open(2) is not in 4.9: a
- * tracer is told of the end of what it traces as a parent is, so each is
- * traced (PTRACE_SEIZE, which does not stop it), then killed */
+/* Lets a traced program go on as it was: it has to stop for that, for a
+ * moment. False when it does not by due */
+static bool untrace(pid_t tid, long long due)
+{
+	ptrace(PTRACE_INTERRUPT, tid, NULL, NULL);
+	for (;;) {
+		int status;
+		pid_t pid = waitpid(tid, &status, WNOHANG | __WALL);
+
+		if (pid < 0) return errno == ECHILD;
+		if (pid && !WIFSTOPPED(status)) return true;
+		if (pid) {
+			/* A signal that it stopped for instead is its own */
+			long sig = status >> 16 == PTRACE_EVENT_STOP ? 0 : WSTOPSIG(status);
+
+			return !ptrace(PTRACE_DETACH, tid, NULL, (void *)sig);
+		}
+		if (!wait_chld(due)) return false;
+	}
+}
+
+/* Traces and kills a process when it has the mark. 0 when it has not, 1 when
+ * it had, -1 with err. The processes are nobody's children here, and
+ * pidfd_open(2) is not in 4.9: a tracer is told of the end of what it traces
+ * as a parent is (PTRACE_SEIZE does not stop it) */
+static int end_marked(pid_t pid, const char *mark, long long due, char *err, size_t errn)
+{
+	pid_t tid = marked(pid, mark, due), now;
+	int why = 0;
+
+	if (!tid) return 0;
+	if (tid > 0 && ptrace(PTRACE_SEIZE, tid, NULL, NULL)) why = errno;
+	/* Traced, its number stays its own. Before that it may have ended, and
+	 * the number may be another program's by now */
+	now = tid > 0 ? marked(pid, mark, due) : -1;
+	if (now < 0) {
+		snprintf(err, errn, "whether a program (%d) is the last test's is not known", (int)pid);
+		return -1;
+	}
+	if (!now) {
+		if (why || untrace(tid, due)) return 1;
+		snprintf(err, errn, "a program (%d) that is not the last test's is not let go", (int)pid);
+		return -1;
+	}
+	kill(pid, SIGKILL);
+	if (!why) return 1;
+	snprintf(err, errn, "a program of the last test (%d) cannot be waited for: %s", (int)pid, strerror(why));
+	return -1;
+}
+
+/* One pass over /proc that finds none is not enough: a leftover whose turn is
+ * still to come can start another under a number that the pass has gone by,
+ * and end before its own turn. But every process that is born has a number
+ * after the last one given (kernel/pid.c), so the numbers given meanwhile are
+ * looked at too, then those given while that was done, until none was. Every
+ * process that is there at that moment was then looked at while it lived: one
+ * from before the pass in the pass, and any other after its birth. One whose
+ * number is given and that is not in /proc yet has its parent still in fork,
+ * and that has an earlier number of these, or was there in the pass: it was
+ * found itself. When the numbers begin again at the lowest, so does the pass;
+ * they do not go all the way round within one. */
 bool jail_sweep(const char *mark, char *err, size_t errn)
 {
 	long long due = now_ms() + GONE_MS;
-	bool found, ok = true;
-	sigset_t chld, old;
+	int found, got = 0;
+	sigset_t old;
 
-	block_chld(&chld, &old);
+	block_chld(&old);
 	do {
+		pid_t from = last_number(), to = from, pid;
 		DIR *proc = opendir("/proc");
-		int got = 1;
-		pid_t pid;
+		int one = 0;
 
-		found = false;
-		if (!proc) {
+		found = 0;
+		if (!proc || from < 0) {
 			snprintf(err, errn, "/proc: %s", strerror(errno));
-			ok = false;
+			if (proc) closedir(proc);
+			got = -1;
 			break;
 		}
-		while (ok && (pid = next_pid(proc))) {
-			if (!has_mark(pid, mark)) continue;
-			found = true;
-			if (ptrace(PTRACE_SEIZE, pid, NULL, NULL)) {
-				int why = errno;
-
-				/* It has ended meanwhile, or it is traced already */
-				if (!has_mark(pid, mark)) continue;
-				snprintf(err, errn, "a program of the last test (%d) cannot be waited for: %s", (int)pid, strerror(why));
-				ok = false;
-			}
-			kill(pid, SIGKILL);
+		while (one >= 0 && (pid = next_pid(proc))) {
+			one = end_marked(pid, mark, due, err, errn);
+			if (one > 0) found = 1;
 		}
 		closedir(proc);
-		while (ok && got > 0) got = next_end(&chld, due);
-		if (got < 0) {
-			snprintf(err, errn, "a program of the last test does not end");
-			ok = false;
+		while (one >= 0 && !found && (to = last_number()) > from) {
+			for (pid = from + 1; one >= 0 && pid <= to; pid++) {
+				if (pid == getpid()) continue;
+				one = end_marked(pid, mark, due, err, errn);
+				if (one > 0) found = 1;
+			}
+			from = to;
 		}
-	} while (ok && found);
+		if (one < 0) {
+			got = -1;
+			break;
+		}
+		if (to < from) found = 1;
+		while ((got = next_end(due)) > 0)
+			;
+		if (!got && found && now_ms() >= due) got = -1;
+		if (got < 0) snprintf(err, errn, "a program of the last test does not end");
+	} while (!got && found);
 	sigprocmask(SIG_SETMASK, &old, NULL);
-	return ok;
+	return !got;
 }
 
 #else

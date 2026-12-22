@@ -305,7 +305,7 @@ static bool script_ready(int ready, char *err, size_t errn)
 
 /* Starts a part of the script. Its journal is on the card before the test
  * part's first line. -1 with err: not a line of it ran */
-static pid_t script_start(const bt_run *r, const char *part, char *err, size_t errn)
+static pid_t script_start(bt_run *r, const char *part, char *err, size_t errn)
 {
 	pid_t pid, helper = getpid();
 	sigset_t all, old;
@@ -603,8 +603,10 @@ static bool make_words(const bt_run *r)
 static bool set_up(bt_run *r, const char *script, size_t size, char *err, size_t errn)
 {
 	if (new_file(r, "script", 0700, script, size) && new_file(r, "answers", 0600, "", 0) &&
-	    make_log(r) && make_words(r) && make_sock(r) && make_say(r))
+	    make_log(r) && make_words(r) && make_sock(r) && make_say(r)) {
+		lines_say_stuck();
 		return jail_start(r, err, errn);
+	}
 	snprintf(err, errn, "the run's folder: %s", strerror(errno));
 	return false;
 }

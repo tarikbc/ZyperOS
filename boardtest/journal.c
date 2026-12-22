@@ -53,7 +53,7 @@ static bool put_answers(const bt_run *r, FILE *to)
 	return ok;
 }
 
-bool journal_write(const bt_run *r)
+bool journal_write(bt_run *r)
 {
 	char dir[PATH_MAX], path[PATH_MAX], tmp[PATH_MAX];
 	bool ok;
@@ -83,11 +83,23 @@ bool journal_write(const bt_run *r)
 		ok = false;
 		err = errno;
 	}
-	if (ok) {
-		if (!rename(tmp, path)) return flush_folder(dir);
+	/* The run's first takes the place of an earlier test's, which must not be
+	 * lost to a run that is then refused: a folder that does not flush says
+	 * so before that. Should it say so only after, the new one goes, as the
+	 * test it names never ran */
+	if (ok && !r->journaled && !flush_folder(dir)) {
+		ok = false;
 		err = errno;
 	}
-	unlink(tmp);
+	if (ok && !rename(tmp, path)) {
+		if (flush_folder(dir)) return r->journaled = true;
+		if (r->journaled) return false;
+		err = errno;
+		unlink(path);
+	} else {
+		if (ok) err = errno;
+		unlink(tmp);
+	}
 	errno = err;
 	return false;
 }

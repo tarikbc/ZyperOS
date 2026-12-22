@@ -12,6 +12,7 @@ CHECKS += check-board-test
 #| taken, refused (a pin another driver owns, by the pin controller's files), written again, and
 #| let go in every end; and what a script cannot do by mistake (`boardtest/jail.c`, `journal.c`): the
 #| journal on the card from before its first line to its end, no program of it left in any end, what a
-#| killed run left ended and let go by the next one, and, on Linux as root (sudo -n), a write to a
+#| killed run left ended (also while it starts a program, `tools/board-test-left-check.c`) and let go
+#| by the next one, and, on Linux as root (sudo -n), a write to a
 #| mounted card or a mount under it refused in the test and the undo and taken outside (skips
 #| without OpenSSL 3)

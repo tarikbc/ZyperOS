@@ -20,8 +20,8 @@
  *   answers   KEY<tab>ANSWER, the last line of a key counts
  *   log       what the script printed and noted, its first 64 KB
  *   lock      held (flock) while a test runs
- *   held      the LEDs and lines that are held, a line each, for the run after
- *             a helper that was killed (lines.c)
+ *   held      the LEDs and lines that are held, or could not be let go, a
+ *             line each: the next run tries (lines.c)
  *   script    the script, from the bytes that were checked
  *   sock      where the script's commands reach the helper
  *   bin/      the script's commands
@@ -102,6 +102,8 @@ typedef struct {
 	size_t got;
 	char request[sizeof(uint32_t) + BT_REQUEST_MAX];
 
+	bool journaled;                    /* the journal on the card is this run's */
+
 	char line[64]; size_t line_len; bool line_long;   /* what say holds so far */
 } bt_run;
 
@@ -142,14 +144,18 @@ bool jail_reap(void);
  * environment. False with err when one cannot be seen to its end */
 bool jail_sweep(const char *mark, char *err, size_t errn);
 
-/* journal.c: STATE/tests/running. False with errno set */
-bool journal_write(const bt_run *r);
+/* journal.c: STATE/tests/running. False with errno set: when it is the run's
+ * first, none of this run's is there then */
+bool journal_write(bt_run *r);
 bool journal_drop(const bt_run *r);
 
 /* lines.c: the LEDs and GPIO lines, which the helper holds */
 void lines_start(bt_run *r);               /* whose log and error theirs are */
-/* Lets go what a run that was killed held; false with err when it cannot */
+/* Lets go what an earlier run did not, one that was killed or that could not.
+ * What still cannot be is said by lines_say_stuck, once there is a log, and is
+ * refused to the script. False with err when the note of them is not read */
 bool lines_recover(char *err, size_t errn);
+void lines_say_stuck(void);
 /* LED:<name> or GPIO:<bank>:<line> on or off, taken at its first word; false
  * when it is not free or not there, and the log says which */
 bool lines_set(const char *name, bool on);

@@ -13,7 +13,8 @@
  *
  * What is held is in the run folder's file "held" too, from before it is
  * changed until it is let go: a helper that was killed lets nothing go, and
- * the next run does it from there. A line each, with tabs:
+ * one that can be let go no more may be the next time, so each run tries what
+ * is there, once, before it starts. A line each, with tabs:
  *
  *   LED:<name>  its brightness before  its trigger before, or nothing
  *   GPIO:<bank>:<line>  its number
@@ -49,6 +50,9 @@ typedef struct {
 
 static line held[HELD_MAX];
 static int nheld;
+static line stuck[HELD_MAX];           /* could not be let go; HELD_MAX with the held */
+static int nstuck;
+static bool recovering;                /* an earlier run's: no fault of this one */
 static long long again = -1;
 static bt_run *run;
 
@@ -161,7 +165,14 @@ static bool read_sys(const char *path, char out[VALUE_MAX])
 	return true;
 }
 
-/* What the first n of held are, for the run after this one */
+static void note_line(FILE *f, const line *l)
+{
+	if (l->gpio < 0) fprintf(f, "%s\t%s\t%s\n", l->name, l->was, l->trigger);
+	else fprintf(f, "%s\t%d\n", l->name, l->gpio);
+}
+
+/* What the first n of held are, and all that are stuck, for the run after
+ * this one */
 static bool note_held(int n)
 {
 	char path[BT_PATH_MAX], tmp[BT_PATH_MAX];
@@ -171,16 +182,14 @@ static bool note_held(int n)
 
 	bt_path(run, "held", path);
 	bt_path(run, "held.new", tmp);
-	if (!n) {
+	if (!n && !nstuck) {
 		if (!unlink(path) || errno == ENOENT) return true;
 		bt_fail(run, "the note of the lines: %s", strerror(errno));
 		return false;
 	}
 	f = fopen(tmp, "we");
-	for (i = 0; f && i < n; i++) {
-		if (held[i].gpio < 0) fprintf(f, "%s\t%s\t%s\n", held[i].name, held[i].was, held[i].trigger);
-		else fprintf(f, "%s\t%d\n", held[i].name, held[i].gpio);
-	}
+	for (i = 0; f && i < nstuck; i++) note_line(f, &stuck[i]);
+	for (i = 0; f && i < n; i++) note_line(f, &held[i]);
 	ok = f && !ferror(f);
 	if (f && fclose(f)) ok = false;
 	ok = ok && !rename(tmp, path);
@@ -430,7 +439,7 @@ static void say(const char *name, const char *why)
 {
 	char text[NAME_MAX_B + BT_ERROR_MAX + 4];
 
-	snprintf(text, sizeof text, "%s: %s\n", name, why);
+	snprintf(text, sizeof text, "%.*s: %s\n", NAME_MAX_B - 1, name, why);
 	bt_log(run, text);
 }
 
@@ -495,44 +504,95 @@ static bool unexport(const line *l)
 	return write_sys(path, n);
 }
 
-static void not_let_go(const line *l)
+/* Whether a line that was noted is there: one not yet exported, or let go,
+ * has no folder, and an LED may have gone with its device */
+static bool is_there(const line *l)
 {
-	bt_fail(run, "%s was not let go: %s", l->name, strerror(errno));
-}
-
-/* A line let go as it was found. All of it is tried, and what fails is the
- * run's error: it may be on still */
-static void let_go(const line *l)
-{
-	char path[PATH_MAX], n[VALUE_MAX], why[BT_ERROR_MAX];
+	char path[PATH_MAX], n[VALUE_MAX];
+	struct stat st;
 
 	if (l->gpio < 0) {
-		if (!put_was(l)) not_let_go(l);
+		sys_path(path, "leds", l->name + 4, "brightness");
+	} else {
+		snprintf(n, sizeof n, "gpio%d", l->gpio);
+		sys_path(path, "gpio", n, "");
+	}
+	return !stat(path, &st);
+}
+
+/* The run's error, as the line may be on still. For an earlier run's it is
+ * only said */
+static void not_let_go(const line *l, const char *what)
+{
+	char why[BT_ERROR_MAX];
+
+	snprintf(why, sizeof why, "%s: %s", what, strerror(errno));
+	if (recovering) say(l->name, why);
+	else bt_fail(run, "%s %s", l->name, why);
+}
+
+/* A line let go as it was found. All of it is tried; false when it is not
+ * all as it was */
+static bool let_go(const line *l)
+{
+	char path[PATH_MAX], n[VALUE_MAX], why[BT_ERROR_MAX];
+	bool ok = true;
+
+	if (l->gpio < 0) {
+		if (!put_was(l)) {
+			not_let_go(l, "was not let go");
+			ok = false;
+		}
 		/* After the brightness: setting that takes a trigger off again */
 		if (l->trigger[0] && !put_trigger(l)) {
 			snprintf(why, sizeof why, "its trigger was not put back: %s", strerror(errno));
 			say(l->name, why);
+			ok = false;
 		}
-		return;
+		return ok;
 	}
-	if (!put(l, false)) bt_fail(run, "%s was not turned off: %s", l->name, strerror(errno));
+	if (!put(l, false)) not_let_go(l, "was not turned off");
 	snprintf(n, sizeof n, "gpio%d", l->gpio);
 	sys_path(path, "gpio", n, "direction");
-	if (!write_sys(path, "in")) not_let_go(l);
-	if (!unexport(l)) not_let_go(l);
+	if (!write_sys(path, "in")) not_let_go(l, "was not let go");
+	if (!unexport(l)) not_let_go(l, "was not let go");
+	/* Once it is no longer exported there is nothing left to try */
+	return !is_there(l);
+}
+
+/* All that are held, the last first. What cannot be let go is kept for the
+ * next run */
+static void let_go_all(void)
+{
+	while (nheld) {
+		line l = held[--nheld];
+
+		if (!let_go(&l)) stuck[nstuck++] = l;
+	}
+	note_held(0);
 }
 
 /* A line that was taken and refused its first write: what the taking changed
- * is put back. A line's direction is as it was; an LED was changed only when
+ * is put back; false when it is not. A line's direction is as it was; an LED was changed only when
  * it had a trigger */
-static void put_back(const line *l)
+static bool put_back(const line *l)
 {
+	bool ok = true;
+
 	if (l->gpio >= 0) {
-		if (!unexport(l)) not_let_go(l);
+		ok = unexport(l);
+		if (!ok) not_let_go(l, "was not let go");
 	} else if (l->trigger[0]) {
-		if (!put_was(l)) not_let_go(l);
-		if (!put_trigger(l)) not_let_go(l);
+		if (!put_was(l)) {
+			not_let_go(l, "was not let go");
+			ok = false;
+		}
+		if (!put_trigger(l)) {
+			not_let_go(l, "was not let go");
+			ok = false;
+		}
 	}
+	return ok;
 }
 
 /* One folder's name under /sys/class/leds */
@@ -616,11 +676,16 @@ bool lines_set(const char *name, bool on)
 		bt_log(run, "not a line's name\n");
 		return false;
 	}
+	for (i = 0; i < nstuck; i++)
+		if (!strcmp(stuck[i].name, name)) {
+			say(name, "not taken: it could not be let go before");
+			return false;
+		}
 	for (i = 0; i < nheld && strcmp(held[i].name, name); i++)
 		;
 	l = &held[i];
 	if (i == nheld) {
-		if (nheld == HELD_MAX) {
+		if (nheld + nstuck == HELD_MAX) {
 			say(name, "too many lines at once");
 			return false;
 		}
@@ -639,8 +704,9 @@ bool lines_set(const char *name, bool on)
 		say(name, strerror(errno));
 		/* One that does not take its first word is not kept */
 		if (taken) {
-			put_back(l);
-			note_held(--nheld);
+			nheld--;
+			if (!put_back(l)) stuck[nstuck++] = *l;
+			note_held(nheld);
 		}
 		return false;
 	}
@@ -650,9 +716,7 @@ bool lines_set(const char *name, bool on)
 
 void lines_release(void)
 {
-	if (!nheld) return;
-	while (nheld) let_go(&held[--nheld]);
-	note_held(0);
+	if (nheld) let_go_all();
 }
 
 /* A line of the file held, checked as a script's word is */
@@ -683,22 +747,6 @@ static bool read_held(char *text, line *l)
 	return true;
 }
 
-/* Whether there is still something to let go: a line that was noted and not
- * yet exported has no folder, and an LED may have gone with its device */
-static bool is_there(const line *l)
-{
-	char path[PATH_MAX], n[VALUE_MAX];
-	struct stat st;
-
-	if (l->gpio < 0) {
-		sys_path(path, "leds", l->name + 4, "brightness");
-	} else {
-		snprintf(n, sizeof n, "gpio%d", l->gpio);
-		sys_path(path, "gpio", n, "");
-	}
-	return !stat(path, &st);
-}
-
 bool lines_recover(char *err, size_t errn)
 {
 	char path[BT_PATH_MAX], *text = NULL;
@@ -715,11 +763,19 @@ bool lines_recover(char *err, size_t errn)
 	if (!f || ferror(f)) bt_fail(run, "the last test's lines: %s", strerror(errno));
 	if (f) fclose(f);
 	free(text);
-	while (nheld) let_go(&held[--nheld]);
-	/* One that failed is tried again by the run after this one */
-	if (run->end == BT_RUNNING && note_held(0)) return true;
+	recovering = true;
+	if (run->end == BT_RUNNING) let_go_all();
+	recovering = false;
+	if (run->end == BT_RUNNING) return true;
 	snprintf(err, errn, "%s", run->error);
 	return false;
+}
+
+void lines_say_stuck(void)
+{
+	int i;
+
+	for (i = 0; i < nstuck; i++) say(stuck[i].name, "an earlier test's, and it still cannot be let go");
 }
 
 /* The battery's gauge writes the red LED too, so an LED that is held on is
