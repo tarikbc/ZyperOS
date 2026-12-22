@@ -715,6 +715,69 @@ undo) part=undo; {meanwhile}; {again} ;;''', tree=tree, limit='10').finish()
     yield from expect('one that is off is not', r.scratch.split(), ['7', 'undo'])
 
 
+TRIGGER_FILE = 'class/leds/red:status/trigger'
+
+
+def triggered(listed):
+    def make(sys):
+        tree(sys)
+        (sys / TRIGGER_FILE).write_text(listed)
+    return make
+
+
+# Longer than a page, as some kernels' lists are, the active one past it
+TRIGGERS = 'none rc-feedback ' + 'cpu ' * 1500 + '[mmc0] timer\n'
+
+
+@case
+def led_trigger():
+    on = f'line_on {LED}; cat "$top/sys/{TRIGGER_FILE}" >> "$out"; echo >> "$out"'
+    cases = [
+        ('done', 0, f'test) {on} ;;', {}),
+        ('failed', 12, f'test) {on}; exit 1 ;;', {}),
+        ('stopped', 10, f'test) {on}; ask color "Which?" Red ;;', dict(drive=answers('stop'))),
+    ]
+    for state, code, test, how in cases:
+        r = Run(f'{test}\n' + UNDO, tree=triggered(TRIGGERS), **how).finish()
+        yield from ended(f'an LED with a trigger, {state}', r, state, code)
+        yield from expect(f'{state}: no trigger while it is held', r.scratch.split(), ['none', 'undo'])
+        writes = r.writes()
+        yield from expect(f'{state}: taken from its trigger first', writes[:2],
+                          [f'{TRIGGER_FILE} none', f'{LED_FILE} 1'])
+        yield from expect(f'{state}: given back after its brightness', writes[-2:],
+                          [f'{LED_FILE} 3', f'{TRIGGER_FILE} mmc0'])
+        yield from expect(f'{state}: and it is mmc0 again', (r.sys / TRIGGER_FILE).read_text(), 'mmc0')
+
+
+@case
+def led_no_trigger():
+    script = f'test) line_on {LED}; echo "on $?" >> "$out" ;;\n' + UNDO
+    for what, how in (('[none]', triggered('[none] mmc0 timer\n')), ('no trigger file', tree)):
+        r = Run(script, tree=how).finish()
+        yield from ended(f'{what}: it works', r, 'done', 0)
+        yield from expect(f'{what}: only the brightness is written', (r.scratch, r.writes()),
+                          ('on 0\nundo\n', [f'{LED_FILE} 1', f'{LED_FILE} 3']))
+        yield from expect(f'{what}: and nothing is said of a trigger', 'trigger' in r.read('log'), False)
+
+
+@case
+def led_trigger_fails():
+    def unreadable(sys):
+        tree(sys)
+        (sys / TRIGGER_FILE).mkdir()
+    r = Run(f'test) line_on {LED}; echo "on $?" >> "$out" ;;\n' + UNDO, tree=unreadable).finish()
+    yield from ended('a trigger that cannot be read', r, 'done', 0)
+    yield from expect('the LED works and is let go', (r.scratch, r.light()), ('on 0\nundo\n', '3'))
+    yield from expect('and the log says it', f'{LED}: its trigger cannot be read' in r.read('log'), True)
+    # The LED is let go first, the line after it
+    r = Run(f'''test) line_on GPIO:2:1; line_on {LED}; f="$top/sys/{TRIGGER_FILE}"; rm "$f"; mkdir "$f" ;;
+''' + UNDO, tree=triggered(TRIGGERS)).finish()
+    yield from ended('a trigger that cannot be put back', r, 'done', 0)
+    yield from expect('the brightness is back and the other line is let go', (r.light(), r.writes()[-3:]),
+                      ('3', let_go(65)))
+    yield from expect('and the log says it', f'{LED}: its trigger was not put back' in r.read('log'), True)
+
+
 @case
 def not_let_go():
     r = Run(f'''test) line_on {LED}; f="$top/sys/{LED_FILE}"; rm "$f"; mkdir "$f" ;;

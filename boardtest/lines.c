@@ -22,6 +22,7 @@
 #define HELD_MAX   32
 #define NAME_MAX_B 80                  /* over the kernel's longest LED name */
 #define VALUE_MAX  16
+#define TRIG_MAX   64                  /* a trigger's name */
 #define AGAIN_MS   1000                /* a held LED is written again */
 
 typedef struct {
@@ -29,6 +30,7 @@ typedef struct {
 	int gpio;                          /* its number; -1: an LED */
 	bool on;
 	char was[VALUE_MAX];               /* an LED's brightness before */
+	char trigger[TRIG_MAX];            /* and its trigger; "": none */
 } line;
 
 static line held[HELD_MAX];
@@ -118,6 +120,40 @@ static bool read_sys(const char *path, char out[VALUE_MAX])
 	return true;
 }
 
+/* The trigger an LED has is the name in [] of its list, which is longer than
+ * a page on some kernels: read to its end. "" with no list or [none] */
+static bool read_trigger(const char *path, char out[TRIG_MAX])
+{
+	FILE *f = fopen(path, "re");
+	bool in = false, found = false, ok;
+	size_t n = 0;
+	int c, err;
+
+	out[0] = 0;
+	if (!f) return errno == ENOENT;
+	while ((c = getc(f)) != EOF) {
+		if (found) continue;
+		if (c == '[') {
+			in = true;
+			n = 0;
+		} else if (in && c == ']') {
+			in = false;
+			found = true;
+		} else if (in) {
+			if (n == TRIG_MAX - 1) break;
+			out[n++] = (char)c;
+		}
+	}
+	/* Left before its end: a name longer than any trigger's */
+	ok = c == EOF && !ferror(f);
+	err = ferror(f) ? errno : ENAMETOOLONG;
+	fclose(f);
+	out[found && ok ? n : 0] = 0;
+	if (!strcmp(out, "none")) out[0] = 0;
+	errno = err;
+	return ok;
+}
+
 /* A number at *s, written one way only: no sign, no zero before it */
 static bool number(const char **s, unsigned max, unsigned *out)
 {
@@ -181,6 +217,33 @@ static bool put(const line *l, bool on)
 	return write_sys(path, on ? "high" : "low");
 }
 
+/* A trigger writes the LED over what a test sets, and a 0 takes it off for
+ * good: it is taken off here and put back when the LED is let go */
+static void take_trigger(line *l)
+{
+	char path[PATH_MAX], why[BT_ERROR_MAX];
+
+	sys_path(path, "leds", l->name + 4, "trigger");
+	if (!read_trigger(path, l->trigger)) {
+		snprintf(why, sizeof why, "its trigger cannot be read: %s", strerror(errno));
+		say(l->name, why);
+	} else if (l->trigger[0] && !write_sys(path, "none")) {
+		snprintf(why, sizeof why, "its trigger was not taken off: %s", strerror(errno));
+		say(l->name, why);
+	}
+}
+
+/* After the brightness: setting it takes the trigger off again */
+static void put_trigger(const line *l)
+{
+	char path[PATH_MAX], why[BT_ERROR_MAX];
+
+	sys_path(path, "leds", l->name + 4, "trigger");
+	if (write_sys(path, l->trigger)) return;
+	snprintf(why, sizeof why, "its trigger was not put back: %s", strerror(errno));
+	say(l->name, why);
+}
+
 /* A line let go as it was found. All of it is tried, and what fails is the
  * run's error: it may be on still */
 static void let_go(const line *l)
@@ -191,6 +254,7 @@ static void let_go(const line *l)
 	if (l->gpio < 0) {
 		sys_path(path, "leds", l->name + 4, "brightness");
 		if (!write_sys(path, l->was)) bt_fail(run, "%s was not let go: %s", l->name, strerror(errno));
+		if (l->trigger[0]) put_trigger(l);
 		return;
 	}
 	ok = put(l, false);
@@ -204,7 +268,7 @@ static void let_go(const line *l)
 }
 
 /* An LED: its name is one folder's under /sys/class/leds, and what its
- * brightness is now is kept */
+ * brightness and trigger are now is kept */
 static bool take_led(line *l, const char *led)
 {
 	char path[PATH_MAX];
@@ -219,6 +283,7 @@ static bool take_led(line *l, const char *led)
 		say(l->name, "no such LED");
 		return false;
 	}
+	take_trigger(l);
 	return true;
 }
 
