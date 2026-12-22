@@ -9,4 +9,5 @@ CHECKS += check-board-test
 #| the words a script may pass, Stop, the time limit, a script and an undo that do not end, the undo
 #| after each, a file changed on the card meanwhile, a file that is refused, and one run at a time;
 #| and the LEDs and lines a script turns on (`boardtest/lines.c`, on a tree of files for /sys):
-#| taken, refused, written again, and let go in every end (skips without OpenSSL 3)
+#| taken, refused (a pin another driver owns, by the pin controller's files), written again, and
+#| let go in every end (skips without OpenSSL 3)

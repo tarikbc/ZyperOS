@@ -570,6 +570,28 @@ def not_in_a_test():
     yield from expect('ask outside a test ends with 2', (p.returncode, p.stdout), (2, ''))
 
 
+NONSTRICT = 'Format: pin (name): mux_owner gpio_owner hog?'
+STRICT = 'Format: pin (name): mux_owner|gpio_owner (strict) hog?'
+UNOWNED = '(MUX UNCLAIMED) (GPIO UNCLAIMED)'
+
+
+def pinctrl(sys, name='pinctrl', header=NONSTRICT, ranges=None, pins=None):
+    """A controller as debugfs shows it (drivers/pinctrl/core.c and
+    pinmux.c): 4.9 names its folder by the device alone. pins: what follows
+    each pin's name; a free one when not given"""
+    d = sys / 'kernel' / 'debug' / 'pinctrl' / name
+    d.mkdir(parents=True, exist_ok=True)
+    if ranges is None:
+        ranges = ['0: gpio0 GPIOS [0 - 31] PINS [0 - 31]', '2: gpio2 GPIOS [64 - 95] PINS [64 - 95]']
+    (d / 'gpio-ranges').write_text('\n'.join(['GPIO ranges handled:', *ranges]) + '\n')
+    if pins is None:
+        pins = {n: UNOWNED for n in (*range(32), *range(64, 96))}
+    (d / 'pinmux-pins').write_text('\n'.join(['Pinmux settings per pin', header,
+                                              *(f'pin {n} (gpio{n}): {w}' for n, w in pins.items())]) + '\n')
+    (d.parent / 'pinctrl-devices').write_text('name [pinmux] [pinconf]\n')
+    return d
+
+
 # The R36S clone's red LED, lit at 3 before the test, and two banks of lines
 def tree(sys):
     led = sys / 'class' / 'leds' / 'red:status'
@@ -584,6 +606,8 @@ def tree(sys):
         chip.mkdir()
         (chip / 'label').write_text(label + '\n')
         (chip / 'base').write_text(f'{base}\n')
+        (chip / 'ngpio').write_text('32\n')
+    pinctrl(sys)
 
 
 LED = 'LED:red:status'
@@ -740,13 +764,13 @@ def led_trigger():
     for state, code, test, how in cases:
         r = Run(f'{test}\n' + UNDO, tree=triggered(TRIGGERS), **how).finish()
         yield from ended(f'an LED with a trigger, {state}', r, state, code)
-        yield from expect(f'{state}: no trigger while it is held', r.scratch.split(), ['none', 'undo'])
+        yield from expect(f'{state}: no trigger while it is held', r.scratch.split(), ['[none]', 'undo'])
         writes = r.writes()
         yield from expect(f'{state}: taken from its trigger first', writes[:2],
                           [f'{TRIGGER_FILE} none', f'{LED_FILE} 1'])
         yield from expect(f'{state}: given back after its brightness', writes[-2:],
                           [f'{LED_FILE} 3', f'{TRIGGER_FILE} mmc0'])
-        yield from expect(f'{state}: and it is mmc0 again', (r.sys / TRIGGER_FILE).read_text(), 'mmc0')
+        yield from expect(f'{state}: and it is mmc0 again', (r.sys / TRIGGER_FILE).read_text(), '[mmc0]\n')
 
 
 @case
@@ -765,10 +789,16 @@ def led_trigger_fails():
     def unreadable(sys):
         tree(sys)
         (sys / TRIGGER_FILE).mkdir()
-    r = Run(f'test) line_on {LED}; echo "on $?" >> "$out" ;;\n' + UNDO, tree=unreadable).finish()
-    yield from ended('a trigger that cannot be read', r, 'done', 0)
-    yield from expect('the LED works and is let go', (r.scratch, r.light()), ('on 0\nundo\n', '3'))
-    yield from expect('and the log says it', f'{LED}: its trigger cannot be read' in r.read('log'), True)
+    for what, how, words in (('cannot be read', unreadable, 'its trigger cannot be read'),
+                             ('names none', triggered('none mmc0 timer\n'), 'its trigger cannot be read'),
+                             ('is empty', triggered(''), 'its trigger cannot be read'),
+                             ('cannot be taken off', refusing(triggered(TRIGGERS), f'{TRIGGER_FILE} none'),
+                              'its trigger was not taken off')):
+        r = Run(f'test) line_on {LED}; echo "on $?" >> "$out" ;;\n' + UNDO, tree=how).finish()
+        yield from ended(f'a trigger that {what}: the script goes on', r, 'done', 0)
+        yield from expect(f'a trigger that {what}: refused, nothing written', (r.scratch, r.writes(), r.light()),
+                          ('on 4\nundo\n', [], '3'))
+        yield from expect(f'a trigger that {what}: the log says it', f'{LED}: {words}' in r.read('log'), True)
     # The LED is let go first, the line after it
     r = Run(f'''test) line_on GPIO:2:1; line_on {LED}; f="$top/sys/{TRIGGER_FILE}"; rm "$f"; mkdir "$f" ;;
 ''' + UNDO, tree=triggered(TRIGGERS)).finish()
@@ -776,6 +806,147 @@ def led_trigger_fails():
     yield from expect('the brightness is back and the other line is let go', (r.light(), r.writes()[-3:]),
                       ('3', let_go(65)))
     yield from expect('and the log says it', f'{LED}: its trigger was not put back' in r.read('log'), True)
+
+
+def refusing(how, *writes):
+    """The tree of how, where the kernel refuses these writes"""
+    def make(sys):
+        how(sys)
+        (sys / 'refuse').write_text(''.join(w + '\n' for w in writes))
+    return make
+
+
+HIGH = 'class/gpio/gpio65/direction high'
+
+
+@case
+def first_write_refused():
+    cases = [
+        ('a line', 'GPIO:2:1', tree, HIGH, ['class/gpio/export 65', 'class/gpio/unexport 65']),
+        ('an LED', LED, tree, f'{LED_FILE} 1', []),
+        ('an LED with a trigger', LED, triggered(TRIGGERS), f'{LED_FILE} 1',
+         [f'{TRIGGER_FILE} none', f'{LED_FILE} 3', f'{TRIGGER_FILE} mmc0']),
+    ]
+    for what, name, how, refused, writes in cases:
+        r = Run(f'test) line_on {name}; echo "on $?" >> "$out"; lines_release ;;\n' + UNDO,
+                tree=refusing(how, refused)).finish()
+        yield from ended(f'{what} that refuses its first write: the script goes on', r, 'done', 0)
+        yield from expect(f'{what} that refuses its first write: 4, all as before', (r.scratch, r.writes(), r.light()),
+                          ('on 4\nundo\n', writes, '3'))
+        yield from expect(f'{what} that refuses its first write: no line is left',
+                          (r.sys / 'class' / 'gpio' / 'gpio65').exists(), False)
+
+
+@case
+def not_put_back():
+    cases = [
+        ('a line that cannot be unexported', 'GPIO:2:1', tree, (HIGH, 'class/gpio/unexport 65')),
+        ('a brightness that cannot be put back', LED, triggered(TRIGGERS), (f'{LED_FILE} 1', f'{LED_FILE} 3')),
+        ('a trigger that cannot be put back', LED, triggered(TRIGGERS), (f'{LED_FILE} 1', f'{TRIGGER_FILE} mmc0')),
+    ]
+    for what, name, how, refused in cases:
+        r = Run(f'test) line_on {name}; sleep 40 ;;\n' + UNDO, tree=refusing(how, *refused)).finish()
+        yield from ended(f'after a refused write, {what} fails the run', r, 'failed', 12)
+        yield from expect(f'{what}: the error names the line', name in r.end.get('error', ''), True)
+
+
+@case
+def held_write_fails():
+    r = Run(f'''test) line_on {LED}; f="$top/sys/{LED_FILE}"; rm "$f"; mkdir "$f"; sleep 40 ;;
+''' + UNDO, tree=tree).finish()
+    yield from ended('a held LED that cannot be written again', r, 'failed', 12)
+    yield from expect('ends the script at once', r.took < 10, True)
+    yield from undone('a held LED that cannot be written again', r)
+
+
+@case
+def pin_free():
+    def strict(sys):
+        tree(sys)
+        shutil.rmtree(sys / 'kernel' / 'debug' / 'pinctrl' / 'pinctrl')
+        # 6.x names the folder by the device and the controller, and a range
+        # may list its pins
+        pinctrl(sys, 'pinctrl-rockchip-pinctrl', STRICT, ['2: gpio2 GPIOS [64 - 66] PINS {10, 11, 12}'],
+                {10: 'device ff0000.serial function uart group uart-xfer', 11: 'UNCLAIMED', 12: 'GPIO gpio2:66'})
+    script = 'test) line_on GPIO:2:1; echo "on $?" >> "$out" ;;\n' + UNDO
+    for what, how in (('not strict', tree), ('strict', strict)):
+        r = Run(script, tree=how).finish()
+        yield from expect(f'a free pin, {what}, is taken', (r.scratch, r.writes()[:1]),
+                          ('on 0\nundo\n', ['class/gpio/export 65']))
+
+
+@case
+def pin_owned():
+    def pins(header, words):
+        def make(sys):
+            tree(sys)
+            pinctrl(sys, header=header, pins={65: words})
+        return make
+
+    def second(sys):
+        tree(sys)
+        pinctrl(sys, 'other', ranges=['0: x GPIOS [65 - 65] PINS [3 - 3]'], pins={3: 'i2c0 (GPIO UNCLAIMED)'})
+    cases = [
+        ('a mux owner', pins(NONSTRICT, 'ff370000.mmc (GPIO UNCLAIMED) function sdmmc group sdmmc-bus4'),
+         'ff370000.mmc'),
+        ('a hog', pins(NONSTRICT, 'pinctrl (GPIO UNCLAIMED) (HOG) function hog group hog'), 'pinctrl'),
+        ('a GPIO owner', pins(NONSTRICT, '(MUX UNCLAIMED) gpio2:65'), 'gpio2:65'),
+        ('both', pins(NONSTRICT, 'ff160000.i2c gpio2:65 function i2c group i2c-xfer'), 'ff160000.i2c'),
+        ('a device, strict', pins(STRICT, 'device ff0000.serial function uart group uart-xfer'), 'ff0000.serial'),
+        ('a GPIO, strict', pins(STRICT, 'GPIO gpio2:65'), 'gpio2:65'),
+        ('a second controller\'s owner', second, 'i2c0'),
+    ]
+    for what, how, who in cases:
+        r = Run('test) line_on GPIO:2:1; echo "on $?" >> "$out" ;;\n' + UNDO, tree=how).finish()
+        yield from expect(f'a pin with {what}: refused, nothing written', (r.scratch, r.writes()), ('on 4\nundo\n', []))
+        said = [line for line in r.read('log').splitlines() if line.startswith('GPIO:2:1: pin 65 ' if how is not second
+                                                                             else 'GPIO:2:1: pin 3 ')]
+        yield from expect(f'a pin with {what}: the log says who', len(said) == 1 and who in said[0], True)
+
+
+@case
+def no_answer():
+    def without(path):
+        def make(sys):
+            tree(sys)
+            f = sys / 'kernel' / 'debug' / path
+            shutil.rmtree(f) if f.is_dir() else f.unlink()
+        return make
+
+    def with_(**how):
+        def make(sys):
+            tree(sys)
+            pinctrl(sys, **how)
+        return make
+    cases = [
+        ('no debugfs', without('pinctrl'), 'no pin controller'),
+        ('no range with the number', with_(ranges=['0: gpio0 GPIOS [0 - 31] PINS [0 - 31]']), 'no pin controller'),
+        ('no gpio-ranges', without('pinctrl/pinctrl/gpio-ranges'), 'no pin controller'),
+        ('no pinmux-pins', without('pinctrl/pinctrl/pinmux-pins'), 'pinmux-pins'),
+        ('a pin not listed', with_(pins={64: UNOWNED}), 'does not list'),
+        ('an unknown header', with_(header='Format: pin (name): owner'), 'form not known'),
+        ('an unknown pin line', with_(pins={65: 'free'}), 'form not known'),
+        ('more after a free pin', with_(pins={65: UNOWNED + ' claimed'}), 'form not known'),
+        ('an unknown range line', with_(ranges=['2: gpio2 LINES [64 - 95]']), 'form not known'),
+        ('a short pin list', with_(ranges=['2: gpio2 GPIOS [64 - 95] PINS {64}']), 'form not known'),
+    ]
+    for what, how, words in cases:
+        r = Run('test) line_on GPIO:2:1; echo "on $?" >> "$out" ;;\n' + UNDO, tree=how).finish()
+        yield from expect(f'{what}: refused, nothing written', (r.scratch, r.writes()), ('on 4\nundo\n', []))
+        yield from expect(f'{what}: the log says it',
+                          any(line.startswith('GPIO:2:1: ') and words in line for line in r.read('log').splitlines()),
+                          True)
+
+
+@case
+def past_the_bank():
+    def small(sys):
+        tree(sys)
+        (sys / 'class' / 'gpio' / 'gpiochip64' / 'ngpio').write_text('8\n')
+    r = Run('''test) line_on GPIO:2:8; echo "8 $?" >> "$out"; line_on GPIO:2:7; echo "7 $?" >> "$out" ;;
+''' + UNDO, tree=small).finish()
+    yield from expect('a line past the bank\'s ngpio is refused', r.scratch, '8 4\n7 0\nundo\n')
+    yield from expect('and only the other is taken', r.writes()[0], 'class/gpio/export 71')
 
 
 @case
