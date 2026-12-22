@@ -1686,7 +1686,7 @@ any of them (check-i18n-shots' `ask-*`).
 
 
 **MENU's tabs.** MENU is in six tabs, **Games**, **Display**, **Sound**,
-**Connections**, **System** and **About**, and **L1** and **R1** go round
+**Connections**, **System** and **Help**, and **L1** and **R1** go round
 them (src/sys_menu.h, `sys_menu_tab_of`). The heading band is the tab row:
 the tab that is on in **label** **text**, centered where the heading was,
 and the home's underline, an **accent-ink** bar 6 high, on the heading's rule
@@ -1727,8 +1727,13 @@ where it was.)*
 | **Display** | Appearance, Theme, Home Screen, System Order, Home Systems, Game Names (11.71), Battery Icon, Screensaver, Shader and Strength (ZyperOS's own screens', 11.50; not on the Smart Pro), Screen Colors, Night Mode (its page: Night Mode, Night Warmth, Night From, Until) |
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, USB Accessories, Developer Mode, ScreenScraper, RetroAchievements (the accounts, 11.53) |
-| **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17) |
-| **About** | About ZyperOS, Report a Bug (11.84), Controls, Show Tutorial |
+| **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), About ZyperOS (11.13), Developer Tools (while Developer Mode is on, 11.80) |
+| **Help** | Test This Build (a test build only, 11.85), Controls, Show Tutorial, Report a Bug (11.84), Suggest an Idea (11.86) |
+
+*(2026-12-22: the last tab was **About**, and mixed facts about the handheld,
+how the buttons work, telling us things and developer pages. It is **Help**
+now, "I need help, or something is wrong"; About ZyperOS and Developer Tools
+are System's last rows.)*
 
 **Wi-Fi and Bluetooth forget after asking.** X on a saved network (Wi-Fi)
 or a paired headset (Bluetooth) asks first, a question with two answers
@@ -2405,7 +2410,7 @@ driver 64.
 ### 11.10 Tutorial
 It runs once, the first time the launcher starts on a handheld whose device
 database has `tour.done` at 0 (seeded so), before the shelf is first drawn,
-and again from **MENU > Show Tutorial** (between Controls and About), which
+and again from **MENU > Help > Show Tutorial** (under Controls, *2026-12-22*), which
 closes the menu so it ends on the shelf. A handheld that ran a ZyperOS from
 before the tutorial shows it once after the upgrade too *(My call,
 2026-11-04)*; `tour_wanted` is the one rule. Finishing or skipping it sets
@@ -3658,7 +3663,8 @@ note at the top. The Now line is this document's: the screen today says what
 the transfer is doing, and the lab's whole screen had room for it.)*
 
 ### 11.17 System Update
-MENU > System Update, just above About ZyperOS, on a card that has the
+MENU > System Update, on System over Update Channel and About ZyperOS
+(*2026-12-22*), on a card that has the
 update program (docs/updates.md). Its value is the installed version, or the
 news: "0.2.0 available", "downloading", "restart to update". The label and the
 news share the row (12, Copy), so MENU names it by the glossary's short form
@@ -3946,8 +3952,7 @@ the USB mode lab, 2026-12-08: Web Portal and Flash Drive, the portal with
 ZyperOS's globe, starting on Web Portal, B back to the shelf, asked every
 time.)*
 
-MENU > **Developer Mode** (on or off, between Show Tutorial and System
-Update) is a development image's only: on, the link is always up and nothing
+MENU > **Developer Mode** (on or off, on Connections) is a development image's only: on, the link is always up and nothing
 is asked.
 
 On a release image, the row opens **Developer (SSH)**, a menu panel (11.3):
@@ -3961,7 +3966,7 @@ card"; with none, where one goes: "No key in the Developer folder"), and,
 only while nothing listens, why ("SSH not with Wi-Fi", "SSH needs a key",
 "SSH locked"); then "A Change  B Close". The cursor rests on SSH over Wi-Fi
 and Developer Mode is under it, since turning it off is not one press to
-undo (the hold on About); off, the page closes back to MENU. SSH over Wi-Fi
+undo (the hold on About ZyperOS); off, the page closes back to MENU. SSH over Wi-Fi
 turned on says once, as a message with "B Close", that over Wi-Fi only a key
 signs in, never the password, and how the first key gets on. Turning
 Developer Mode off turns it off too. *(My pick, 2026-11-15: the switch on
@@ -10672,7 +10677,7 @@ ways); `check-gamenames-shots` the List view's rows under each, as the Pixel
 *(2026-11-23, with the slow start of 11.20: something that helps debug it
 if players ever see it; my picks in the boot notice lab, 2026-11-24:
 Zyper's bubble on the home, the report and the Discord, the code "K1W ·
-0.6 s", also a freeze while playing, a row in About.)*
+0.6 s", also a freeze while playing, a row in About ZyperOS.)*
 
 A start that stops in the kernel (a GKD Pixel 2 that stays black after a
 cold start, 1.1.0) or a handheld that freezes while playing is restarted by
@@ -12180,11 +12185,11 @@ language.
 ### 11.80 Developer Tools
 
 *(My design, 2026-12-11.)* Pages for debugging and growing
-ZyperOS on the handheld itself, behind **MENU > About**'s last row,
+ZyperOS on the handheld itself, behind **MENU > System**'s last row (*2026-12-22*; About's until then),
 **Developer Tools**, which is there only while Developer Mode is on (the
 Developer Mode row says On; `src/sys_menu.h`, PM_DEVTOOLS). A player who
 never unlocks Developer Mode sees no new row. The row's name is in the
-language on, as About's other rows (`sysmenu.devtools`; *2026-12-12, in
+language on, as MENU's other rows (`sysmenu.devtools`; *2026-12-12, in
 English in every language before*); the pages' words are English only, as
 the test kits' pages were: a tool for people who use SSH, kept out of
 `res/strings` so translators never get it, its raw names (BTN_SOUTH, gpio3
@@ -12293,7 +12298,7 @@ level beside it, the tree's direction, active level,
 pull and owner, the kernel's label for it now, and **Writes: Read Only**.
 Nothing on the page writes a line.
 
-**Hardware Check** (Output): the test kits' page (Y on About on the Brick
+**Hardware Check** (Output): the test kits' page (Y on About ZyperOS on the Brick
 and the Smart Pro kits until now) for every handheld. Its rows: **Rumble**,
 Left/Right choosing Low, Medium or Full (Rumble's own levels) and A buzzing
 the motor once at it for 300 ms through Rumble's buzz (`plat_rumble_buzz`);
@@ -12463,8 +12468,8 @@ writes but the snapshot, the log pack and the lights' walk),
 `check-devtools-shots`
 (the list and each page in its states on every handheld in both themes,
 nothing cut, the readout beside the rows on a wide screen alone, and
-About's row there only with Developer Mode on), `check-menus` (the row last
-in About, only with Developer Mode on), `check-kitwalk` (the lights' walk).
+System's row there only with Developer Mode on), `check-menus` (the row last
+on System, only with Developer Mode on), `check-kitwalk` (the lights' walk).
 
 ### 11.81 Swap in memory
 
@@ -12999,12 +13004,13 @@ pictures, with a save alone, and with a maker not known).
 
 ### 11.84 Report a Bug
 
-MENU > About's second row, right after About ZyperOS: a screen with one
+MENU > Help > Report a Bug, under Show Tutorial (*2026-12-22*; About's second
+row until then): a screen with one
 job, a QR code a phone scans to open the Board's bug form at
 zyperos.com/board filled in with what About already shows. Sized for the
 smallest screen ZyperOS runs on, the GKD Pixel 2's 2.4 inches (49 x 37 mm,
 640 x 480). *(My picks in the Report a Bug lab, 2026-12-18: its own
-screen, not a page of About; the logs always, with Wi-Fi on; the board by
+screen, not a page of About ZyperOS; the logs always, with Wi-Fi on; the board by
 the id ZyperOS Installer writes. The first design was crowded: on the
 Pixel 2 only the code, its name and one line.)*
 
@@ -13123,8 +13129,8 @@ shots: `--report off|sending|sent|failed|limit|what`, the board from
 ### 11.85 Test This Build
 
 On a test build only, a release candidate (`-rc.N`) or a test card's build
-whose last word is test (`-...-test.N`, tools/test-card.sh), MENU > About's
-first row, its value the build's name (`rc.3`) in **accent-ink**
+whose last word is test (`-...-test.N`, tools/test-card.sh), MENU > Help's
+first row (*2026-12-22*), its value the build's name (`rc.3`) in **accent-ink**
 (`report_test_build`, src/reportlink.h; no row on a release, a kit or an
 integration build). *(My picks in the Tests and Pack lab, 2026-12-18: the
 tests on the handheld, one screen, three steps; the logs after the tests,
@@ -13173,7 +13179,7 @@ Last Step again until the next version.
 **The first start** of a test build, once a version (`testbuild.asked`):
 on the shelf, after the tutorial or a game the start went back into, a
 question with two answers, **This Is a Test Build**, "Thank you for testing
-1.1.2-rc.3! Your tests are in MENU › About › Test This Build.", Later or
+1.1.2-rc.3! Your tests are in MENU › Help › Test This Build.", Later or
 **Start Testing** (the cursor on it), which opens the screen. Kept as asked
 whatever the answer, but POWER. Never in a shot, nor in a check's headless
 run; a host's desk build tries a test build with `--test-build VERSION` or
@@ -13183,9 +13189,9 @@ run; a host's desk build tries a test build with `--test-build VERSION` or
 Board has the logs, **deny** on A where there is nothing to press.
 
 **Checks.** `check-reportlink`: the tests' link and which versions are test
-builds. `check-menus`: the row first in About on a test build, its value in
+builds. `check-menus`: the row first in Help on a test build, its value in
 accent-ink, none on a release. `check-confirm`: the three questions. The
-i18n shots `menu-about-test`, `testbuild-start`, `testbuild-sending`,
+i18n shots `menu-help-test`, `testbuild-start`, `testbuild-sending`,
 `testbuild-failed`, `testbuild-limit`, `testbuild-last`,
 `testbuild-last-off`, `ask-test-start`, `ask-test-done` and
 `ask-test-done-off`. Host shots: `--testbuild
@@ -13193,7 +13199,7 @@ start|sending|failed|limit|last|last-off`.
 
 ### 11.86 Suggest an Idea
 
-MENU > About's row right after Report a Bug, on every build: Report a Bug's
+MENU > Help's row right after Report a Bug (*2026-12-22*), on every build: Report a Bug's
 screen (11.84) with **Suggest an Idea** for its name and "Scan it: the Board
 opens on an idea." for its line, the code the Board's form on an idea,
 `zyperos.com/board/r?h=<handheld>&v=<version>&b=<board>&k=i` (the board as

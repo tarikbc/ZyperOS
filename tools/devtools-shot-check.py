@@ -16,7 +16,7 @@ the readout stands beside the rows, on the others over them. Every frame is draw
 "devtools: cut: ..." where a word did not fit its place, src/
 devtools_screen.c's fits), the test is a frame of its own, the two themes
 differ, and Buttons and Input's test is each handheld's own 3D model, its
-keys pressed and turned to R1. And MENU > About, opened on its last row: Developer Tools is
+keys pressed and turned to R1. And MENU > System, opened on its last row: Developer Tools is
 there with Developer Mode on, and the tab is the one without it once it is
 off (src/sys_menu.h, PM_DEVTOOLS).
 
@@ -206,15 +206,15 @@ def main():
                         # the readout beside the rows on a wide canvas alone
                         want = "wide" if dev in WIDE else "stacked"
                         ck(shot.layout == want, "%s %s: the page's layout is %s, not %s" % (dev, theme, shot.layout, want))
-                # MENU > About on its last row: Developer Tools with
-                # Developer Mode on, Show Tutorial the last without it
-                on = shot(d, out, "menu-about-on-%s" % theme, "--device", dev, "--theme", theme,
-                          "--menu-tab", "5", "--menu", "Developer Tools")
+                # MENU > System on its last row: Developer Tools with
+                # Developer Mode on, About ZyperOS the last without it
+                on = shot(d, out, "menu-system-on-%s" % theme, "--device", dev, "--theme", theme,
+                          "--menu-tab", "4", "--menu", "Developer Tools")
                 devmode(d, False)
-                off = shot(d, out, "menu-about-off-%s" % theme, "--device", dev, "--theme", theme,
-                           "--menu-tab", "5", "--menu", "0")
+                off = shot(d, out, "menu-system-off-%s" % theme, "--device", dev, "--theme", theme,
+                           "--menu-tab", "4", "--menu", "About ZyperOS")
                 ck(on is not None and off is not None and on != off,
-                   "%s %s: About's tab is the same with Developer Mode on and off" % (dev, theme))
+                   "%s %s: System's tab is the same with Developer Mode on and off" % (dev, theme))
                 for x, y in PAIRS:
                     ck(frames[(x, theme)] != frames[(y, theme)], "%s %s: %s draws as %s" % (dev, theme, y, x))
             for s in SHOTS:
