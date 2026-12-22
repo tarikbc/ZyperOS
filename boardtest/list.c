@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The tests in a folder of the card, one line each for the launcher
  * (boardtest.h has the line). Anything can be in that folder, so only plain
- * files are opened, none is read past the most a test can be, and no byte of a
- * name or a header that would end a field or a line is written. */
+ * files are opened, none larger than the most a test can be is read, and no
+ * byte of a name or a header that would end a field or a line is written. */
 #include <dirent.h>
 #include <errno.h>
 #include <limits.h>
@@ -36,8 +36,9 @@ static int wanted(const struct dirent *e)
 }
 
 /* The test in e->path into e. It stays damaged, under its file's name, unless
- * all of it passes what a run asks of it */
-static void look(entry *e, const char *file, const char *keys, const zt_here *here)
+ * all of it passes what a run asks of it. One too large to be a test is not
+ * read */
+static void look(entry *e, const char *file, bool large, const char *keys, const zt_here *here)
 {
 	static const char *const fits[] = {
 		[ZT_FITS] = "fits", [ZT_OTHER_HANDHELD] = "other", [ZT_OLD_ZYPEROS] = "old",
@@ -55,7 +56,7 @@ static void look(entry *e, const char *file, const char *keys, const zt_here *he
 			;
 	memcpy(e->name, file, n);
 
-	data = bt_read_test(e->path, &len, err, sizeof err);
+	data = large ? NULL : bt_read_test(e->path, &len, err, sizeof err);
 	if (data && zt_parse(data, len, &h, err, sizeof err) && zt_verify(data, &h, keys, err, sizeof err) &&
 	    zt_script_ok(data, len, &h)) {
 		e->fit = fits[zt_fits(&h, here)];
@@ -100,12 +101,19 @@ static bool gather(const char *dir, const char *keys, const zt_here *here, entry
 	for (i = 0; !err && i < count; i++) {
 		entry *e = *list + *n;
 		struct stat st;
+		bool large;
 
 		if (snprintf(e->path, sizeof e->path, "%s/%s", dir, names[i]->d_name) >= (int)sizeof e->path) continue;
 		/* A link, a FIFO or a folder is no test, and none is opened. What
 		 * cannot be looked at is read all the same, and is damaged */
-		if (!lstat(e->path, &st) ? !S_ISREG(st.st_mode) : errno == ENOENT) continue;
-		look(e, names[i]->d_name, keys, here);
+		large = false;
+		if (!lstat(e->path, &st)) {
+			if (!S_ISREG(st.st_mode)) continue;
+			large = st.st_size > ZT_HEADER_MAX + ZT_SCRIPT_MAX;
+		} else if (errno == ENOENT) {
+			continue;
+		}
+		look(e, names[i]->d_name, large, keys, here);
 		for (k = 0; k < *n && !(*e->id && !strcmp(e->id, (*list)[k].id)); k++)
 			;
 		if (k == *n) (*n)++;

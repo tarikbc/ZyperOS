@@ -20,6 +20,9 @@
 # Shader and Border (src/p8fx.h). Without it those rows would change nothing
 # over your PICO-8, with nothing to say why.
 #
+# TESTS_ELF for every device with Board Tests, and needed there: without
+# zyperos-tests (boardtest/) the launcher's menu would have nothing to run.
+#
 # TrimUI's own firmware is no longer supported, so there is one Brick payload,
 # plastron's. NATIVE=1, which used to choose it, is accepted and ignored. And
 # no release zip: it was the Brick's install for TrimUI's firmware, and both
@@ -50,6 +53,10 @@ DIATOM_ELF=${DIATOM_ELF:-$ROOT/diatom/build/$DIATOM_PORT/diatom}
 [ -f "$VENDOR_DIR/cores/fceumm_libretro.so" ] || { echo "run mk/fetch-vendor.sh first"; exit 1; }
 if has_helper p2d && [ ! -f "${P2D_ELF:-}" ]; then
 	echo "payload: no p2d for $DEVICE's Player 2 (set P2D_ELF)" >&2
+	exit 1
+fi
+if has_helper tests && [ ! -f "${TESTS_ELF:-}" ]; then
+	echo "payload: no zyperos-tests for $DEVICE's Board Tests (set TESTS_ELF)" >&2
 	exit 1
 fi
 if has_helper p8fx && [ ! -f "${P8FX_SO:-}" ]; then

@@ -444,6 +444,34 @@ expect "a missing folder is an empty list" "$? $(wc -c < "$T/list" | tr -d ' ')"
 [ ! -e "$T/list.new" ]; expect "and nothing is left beside it" $? 0
 list "$C" "$T/nowhere/list" 20261222
 expect "a list that cannot be written ends with 1" $? 1
+# What is no test by its name or its path: a folder each, so that nothing else
+# stands in for it
+mkdir "$T/shut"
+chmod 000 "$T/shut"
+if [ "$(id -u)" = 0 ]; then
+	echo "  skip a folder that cannot be read: root reads it"
+else
+	list "$T/shut" "$T/list" 20261222
+	expect "a folder that cannot be read ends with 1" $? 1
+fi
+chmod 700 "$T/shut"
+mkdir "$T/latin1"
+if cp "$T/l-linked.zytest" "$T/latin1/$(printf 'caf\351.zytest')" 2> /dev/null; then
+	list "$T/latin1" "$T/list" 20261222
+	expect "a name that is not UTF-8 is not listed" "$? $(wc -c < "$T/list" | tr -d ' ')" "0 0"
+else
+	echo "  skip a name that is not UTF-8: this file system takes none"
+fi
+# A folder of 245 bytes: a name of 9 more is a path the launcher holds, one of
+# 22 more is not
+start=$T/deep/
+deep=$start$(printf "%0$((245 - ${#start}))d" 0 | tr 0 d)
+mkdir -p "$deep"
+cp "$T/l-linked.zytest" "$deep/a.zytest"
+cp "$T/l-old.zytest" "$deep/bbbbbbbbbbbbbb.zytest"
+list "$deep" "$T/list" 20261222
+expect "a path over 255 bytes is not listed" "$? $(cut -f9 "$T/list")" "0 $deep/a.zytest"
+
 "$TESTS" list "$C" --keys "$T/keys" > /dev/null 2>&1
 expect "a list with no --out is used wrongly" $? 2
 
