@@ -11,6 +11,13 @@
  * controller is asked before an export, and with no clear answer the line is
  * not taken.
  *
+ * What is held is in the run folder's file "held" too, from before it is
+ * changed until it is let go: a helper that was killed lets nothing go, and
+ * the next run does it from there. A line each, with tabs:
+ *
+ *   LED:<name>  its brightness before  its trigger before, or nothing
+ *   GPIO:<bank>:<line>  its number
+ *
  * A name is a script's word: it is read whole before it goes into a path,
  * and leads nowhere outside /sys/class/leds and /sys/class/gpio. */
 #include <dirent.h>
@@ -152,6 +159,33 @@ static bool read_sys(const char *path, char out[VALUE_MAX])
 	out[n] = 0;
 	out[strcspn(out, "\n")] = 0;
 	return true;
+}
+
+/* What the first n of held are, for the run after this one */
+static bool note_held(int n)
+{
+	char path[BT_PATH_MAX], tmp[BT_PATH_MAX];
+	bool ok;
+	FILE *f;
+	int i;
+
+	bt_path(run, "held", path);
+	bt_path(run, "held.new", tmp);
+	if (!n) {
+		if (!unlink(path) || errno == ENOENT) return true;
+		bt_fail(run, "the note of the lines: %s", strerror(errno));
+		return false;
+	}
+	f = fopen(tmp, "we");
+	for (i = 0; f && i < n; i++) {
+		if (held[i].gpio < 0) fprintf(f, "%s\t%s\t%s\n", held[i].name, held[i].was, held[i].trigger);
+		else fprintf(f, "%s\t%d\n", held[i].name, held[i].gpio);
+	}
+	ok = f && !ferror(f);
+	if (f && fclose(f)) ok = false;
+	ok = ok && !rename(tmp, path);
+	if (!ok) bt_fail(run, "the note of the lines: %s", strerror(errno));
+	return ok;
 }
 
 /* The trigger an LED has is the name in [] of its list, which is longer than
@@ -394,7 +428,7 @@ static bool nothing_owns(unsigned gpio, char why[BT_ERROR_MAX])
 
 static void say(const char *name, const char *why)
 {
-	char text[NAME_MAX_B + BT_ERROR_MAX];
+	char text[NAME_MAX_B + BT_ERROR_MAX + 4];
 
 	snprintf(text, sizeof text, "%s: %s\n", name, why);
 	bt_log(run, text);
@@ -415,7 +449,8 @@ static bool put(const line *l, bool on)
 
 /* A trigger writes the LED over what a test sets, and a 0 takes it off for
  * good: it is taken off here and put back when the LED is let go. One that
- * cannot be read could not be put back: the LED is not taken */
+ * cannot be read could not be put back: the LED is not taken. l is the one
+ * after the last held */
 static bool take_trigger(line *l)
 {
 	char path[PATH_MAX], why[BT_ERROR_MAX];
@@ -426,6 +461,7 @@ static bool take_trigger(line *l)
 		say(l->name, why);
 		return false;
 	}
+	if (!note_held(nheld + 1)) return false;
 	if (l->trigger[0] && !write_sys(path, "none")) {
 		snprintf(why, sizeof why, "its trigger was not taken off: %s", strerror(errno));
 		say(l->name, why);
@@ -499,13 +535,19 @@ static void put_back(const line *l)
 	}
 }
 
+/* One folder's name under /sys/class/leds */
+static bool led_name(const char *led)
+{
+	return *led && !strchr(led, '/') && strcmp(led, ".") && strcmp(led, "..");
+}
+
 /* An LED: its name is one folder's under /sys/class/leds, and what its
  * brightness and trigger are now is kept */
 static bool take_led(line *l, const char *led)
 {
 	char path[PATH_MAX];
 
-	if (!*led || strchr(led, '/') || !strcmp(led, ".") || !strcmp(led, "..")) {
+	if (!led_name(led)) {
 		say(l->name, "not an LED's name");
 		return false;
 	}
@@ -518,27 +560,32 @@ static bool take_led(line *l, const char *led)
 	return take_trigger(l);
 }
 
+/* The number of <bank>:<line>; -1 and why when there is none */
+static int gpio_number(const char *s, const char **why)
+{
+	unsigned bank, offset, base, ngpio;
+
+	*why = "not a line's name";
+	if (!number(&s, 999, &bank) || *s++ != ':' || !number(&s, 31, &offset) || *s) return -1;
+	*why = "no such bank";
+	if (!bank_find(bank, &base, &ngpio)) return -1;
+	*why = "no such line in its bank";
+	return offset < ngpio ? (int)(base + offset) : -1;
+}
+
 /* A line, exported by this helper: one that is exported already is another
  * program's, and one a driver holds the kernel refuses */
 static bool take_gpio(line *l, const char *s)
 {
 	char path[PATH_MAX], n[VALUE_MAX], why[BT_ERROR_MAX];
-	unsigned bank, offset, base, ngpio;
+	const char *not_one;
 	struct stat st;
 
-	if (!number(&s, 999, &bank) || *s++ != ':' || !number(&s, 31, &offset) || *s) {
-		say(l->name, "not a line's name");
+	l->gpio = gpio_number(s, &not_one);
+	if (l->gpio < 0) {
+		say(l->name, not_one);
 		return false;
 	}
-	if (!bank_find(bank, &base, &ngpio)) {
-		say(l->name, "no such bank");
-		return false;
-	}
-	if (offset >= ngpio) {
-		say(l->name, "no such line in its bank");
-		return false;
-	}
-	l->gpio = (int)(base + offset);
 	snprintf(n, sizeof n, "gpio%d", l->gpio);
 	sys_path(path, "gpio", n, "");
 	if (!stat(path, &st) || errno != ENOENT) {
@@ -549,6 +596,7 @@ static bool take_gpio(line *l, const char *s)
 		say(l->name, why);
 		return false;
 	}
+	if (!note_held(nheld + 1)) return false;
 	snprintf(n, sizeof n, "%d", l->gpio);
 	sys_path(path, "gpio", "export", "");
 	if (!write_sys(path, n)) {
@@ -581,7 +629,10 @@ bool lines_set(const char *name, bool on)
 		if (!strncmp(name, "LED:", 4)) taken = take_led(l, l->name + 4);
 		else if (!strncmp(name, "GPIO:", 5)) taken = take_gpio(l, name + 5);
 		else say(name, "not a line's name");
-		if (!taken) return false;
+		if (!taken) {
+			note_held(nheld);
+			return false;
+		}
 		nheld++;
 	}
 	if (!put(l, on)) {
@@ -589,7 +640,7 @@ bool lines_set(const char *name, bool on)
 		/* One that does not take its first word is not kept */
 		if (taken) {
 			put_back(l);
-			nheld--;
+			note_held(--nheld);
 		}
 		return false;
 	}
@@ -599,7 +650,76 @@ bool lines_set(const char *name, bool on)
 
 void lines_release(void)
 {
+	if (!nheld) return;
 	while (nheld) let_go(&held[--nheld]);
+	note_held(0);
+}
+
+/* A line of the file held, checked as a script's word is */
+static bool read_held(char *text, line *l)
+{
+	char *was = strchr(text, '\t'), *trigger;
+	const char *p, *why;
+	unsigned v;
+
+	if (!was) return false;
+	*was++ = 0;
+	if (strlen(text) >= NAME_MAX_B || !zt_text_ok(text, strlen(text)) || !zt_text_ok(was, strcspn(was, "\t"))) return false;
+	memset(l, 0, sizeof *l);
+	strcpy(l->name, text);
+	p = was;
+	if (!strncmp(text, "GPIO:", 5)) {
+		l->gpio = gpio_number(text + 5, &why);
+		return l->gpio >= 0 && number(&p, NUMBER_MAX, &v) && !*p && v == (unsigned)l->gpio;
+	}
+	trigger = strchr(was, '\t');
+	if (strncmp(text, "LED:", 4) || !led_name(text + 4) || !trigger) return false;
+	*trigger++ = 0;
+	if (!number(&p, NUMBER_MAX, &v) || *p || strlen(was) >= VALUE_MAX) return false;
+	if (strlen(trigger) >= TRIG_MAX || !zt_text_ok(trigger, strlen(trigger)) || strchr(trigger, ' ')) return false;
+	l->gpio = -1;
+	strcpy(l->was, was);
+	strcpy(l->trigger, trigger);
+	return true;
+}
+
+/* Whether there is still something to let go: a line that was noted and not
+ * yet exported has no folder, and an LED may have gone with its device */
+static bool is_there(const line *l)
+{
+	char path[PATH_MAX], n[VALUE_MAX];
+	struct stat st;
+
+	if (l->gpio < 0) {
+		sys_path(path, "leds", l->name + 4, "brightness");
+	} else {
+		snprintf(n, sizeof n, "gpio%d", l->gpio);
+		sys_path(path, "gpio", n, "");
+	}
+	return !stat(path, &st);
+}
+
+bool lines_recover(char *err, size_t errn)
+{
+	char path[BT_PATH_MAX], *text = NULL;
+	size_t cap = 0;
+	FILE *f;
+
+	bt_path(run, "held", path);
+	f = fopen(path, "re");
+	if (!f && errno == ENOENT) return true;
+	while (f && nheld < HELD_MAX && next_line(f, &text, &cap)) {
+		if (!read_held(text, &held[nheld])) fprintf(stderr, "zyperos-tests: a line of %s is not one\n", path);
+		else if (is_there(&held[nheld])) nheld++;
+	}
+	if (!f || ferror(f)) bt_fail(run, "the last test's lines: %s", strerror(errno));
+	if (f) fclose(f);
+	free(text);
+	while (nheld) let_go(&held[--nheld]);
+	/* One that failed is tried again by the run after this one */
+	if (run->end == BT_RUNNING && note_held(0)) return true;
+	snprintf(err, errn, "%s", run->error);
+	return false;
 }
 
 /* The battery's gauge writes the red LED too, so an LED that is held on is

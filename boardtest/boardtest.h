@@ -20,9 +20,22 @@
  *   answers   KEY<tab>ANSWER, the last line of a key counts
  *   log       what the script printed and noted, its first 64 KB
  *   lock      held (flock) while a test runs
+ *   held      the LEDs and lines that are held, a line each, for the run after
+ *             a helper that was killed (lines.c)
  *   script    the script, from the bytes that were checked
  *   sock      where the script's commands reach the helper
- *   bin/      the script's commands */
+ *   bin/      the script's commands
+ *
+ * On the card (--state), STATE/tests/running, the journal: there while a test
+ * runs, replaced whole and flushed to the disk on each change, from before the
+ * script's first line. It is taken away at the end, but not when the launcher
+ * has gone (a signal told the helper to end): one that is there with no run
+ * (lock) is a test that was stopped, and the launcher asks about it.
+ *
+ *   file PATH          the test's file
+ *   id ID, item N, name TEXT    from its header
+ *   step N TOTAL       the last step, when there was one
+ *   answer KEY<tab>ANSWER       one line each, the last of a key counts */
 #ifndef BOARDTEST_H
 #define BOARDTEST_H
 
@@ -68,6 +81,7 @@ typedef enum {
 
 typedef struct {
 	const bt_opts *o;
+	const zt_header *h;                /* the test's, once it has passed */
 	char dir[BT_PATH_MAX - sizeof BT_LONGEST + 1];
 	int say, sock, log, log_in, log_out;   /* log_in is the script's output */
 	size_t log_len;
@@ -102,7 +116,7 @@ void bt_finish(bt_run *r, bt_end end);
 void bt_fail(bt_run *r, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 void bt_log(bt_run *r, const char *text);
 bool bt_write(int fd, const void *data, size_t n);
-/* The path of one of the names above, none longer than BT_LONGEST */
+/* The path of one of the run folder's names above, none longer than BT_LONGEST */
 void bt_path(const bt_run *r, const char *name, char out[BT_PATH_MAX]);
 
 /* ask.c: the script's commands, in the script's process and in the helper */
@@ -113,8 +127,29 @@ void bt_serve_drop(bt_run *r);             /* its process has gone, or is let go
 void bt_serve_hold(bt_run *r);             /* the test part is being ended: no question waits any more */
 void bt_hear(bt_run *r);                   /* the FIFO can be read */
 
+/* jail.c: what a script cannot do by mistake */
+/* In the script's process, before its first line: mounts of its own, with
+ * the cards read-only and no debugfs. False with err when a card is not a
+ * mounted one, or for any step that fails: the script does not start */
+bool jail_enter(const char *const *cards, int n, char *err, size_t errn);
+/* In the helper: programs that leave the script's group become its children,
+ * and it has debugfs, read-only, in mounts of its own */
+bool jail_start(bt_run *r, char *err, size_t errn);
+/* Ends every child; the script itself was waited for before. False when one
+ * does not end */
+bool jail_reap(void);
+/* Ends what a run that was killed left: every process with mark in its
+ * environment. False with err when one cannot be seen to its end */
+bool jail_sweep(const char *mark, char *err, size_t errn);
+
+/* journal.c: STATE/tests/running. False with errno set */
+bool journal_write(const bt_run *r);
+bool journal_drop(const bt_run *r);
+
 /* lines.c: the LEDs and GPIO lines, which the helper holds */
 void lines_start(bt_run *r);               /* whose log and error theirs are */
+/* Lets go what a run that was killed held; false with err when it cannot */
+bool lines_recover(char *err, size_t errn);
 /* LED:<name> or GPIO:<bank>:<line> on or off, taken at its first word; false
  * when it is not free or not there, and the log says which */
 bool lines_set(const char *name, bool on);

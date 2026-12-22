@@ -6,7 +6,12 @@
  * Everything the run waits for comes to one poll(2): the script's end and
  * the signals (a pipe their handler writes to), its output, its commands
  * (ask.c), the launcher's lines, the deadline and, while an LED is held on,
- * its next write (lines.c). The lines are let go after the undo. */
+ * its next write (lines.c). The lines are let go after the undo.
+ *
+ * Each part starts with the cards read-only, and what it left is ended before
+ * the run goes on (jail.c). A run that is killed outright ends nothing: its
+ * script's shell is killed with it, no undo runs, and its journal says so on
+ * the card (journal.c). The next run ends and lets go what is left of it. */
 #include <errno.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -23,6 +28,9 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 
 #include "boardtest.h"
 
@@ -152,6 +160,11 @@ static void log_read(bt_run *r)
 
 void bt_log(bt_run *r, const char *text)
 {
+	/* Before the run has one: the last run's lines are let go */
+	if (r->log < 0) {
+		fputs(text, stderr);
+		return;
+	}
 	log_read(r);
 	log_put(r, text, strlen(text));
 }
@@ -217,9 +230,11 @@ static bool catch_signals(void)
 /* ---- the script ---- */
 
 /* In the script's own process, from the fork to its first line. Every
- * signal is blocked here */
-static void script_process(const bt_run *r, const char *part)
+ * signal is blocked here. On ready it says a NUL when it has the protection,
+ * or why not, and waits there for the word to go on */
+static void script_process(const bt_run *r, const char *part, pid_t helper, int ready)
 {
+	char err[BT_ERROR_MAX + 1] = "", go;
 	char script[BT_PATH_MAX], path[sizeof r->dir + 64], sock[sizeof r->dir + 16];
 	char *argv[] = { "/bin/sh", script, (char *)part, NULL };
 	char *env[] = { path, "HOME=/tmp", sock, NULL };
@@ -232,7 +247,21 @@ static void script_process(const bt_run *r, const char *part)
 	snprintf(path, sizeof path, "PATH=%s/bin:/usr/sbin:/usr/bin:/sbin:/bin", r->dir);
 	snprintf(sock, sizeof sock, "ZT_SOCK=%s/sock", r->dir);
 
+#ifdef __linux__
+	/* Killed with the helper, whatever ends that: a script that nobody
+	 * stops or undoes does not go on. The rest it started is ended by the
+	 * next run (jail_sweep) */
+	if (prctl(PR_SET_PDEATHSIG, SIGKILL)) _exit(127);
+#endif
+	if (getppid() != helper) _exit(127);
 	setpgid(0, 0);
+	if (!jail_enter(r->o->card, r->o->ncard, err, sizeof err)) {
+		(void)!write(ready, err, strlen(err));
+		_exit(127);
+	}
+	/* Its group is there before the helper's first kill, as that comes after
+	 * this word. Nothing to read is a helper that lets it go without a start */
+	if (!bt_write(ready, "", 1) || read(ready, &go, 1) != 1) _exit(127);
 	null = open("/dev/null", O_RDONLY | O_CLOEXEC);
 	if (null < 0 || dup2(null, 0) < 0 || dup2(r->log_in, 1) < 0 || dup2(r->log_in, 2) < 0 || chdir("/")) _exit(127);
 
@@ -255,20 +284,60 @@ static void script_process(const bt_run *r, const char *part)
 	_exit(127);
 }
 
-static pid_t script_start(const bt_run *r, const char *part)
+/* What the script's process says on ready, to its NUL or its end: true for
+ * the NUL alone */
+static bool script_ready(int ready, char *err, size_t errn)
 {
-	sigset_t all, old;
-	pid_t pid;
+	size_t got = 0;
+	ssize_t n;
 
+	while (got < errn - 1) {
+		n = read(ready, err + got, errn - 1 - got);
+		if (n < 0 && errno == EINTR) continue;
+		if (n <= 0) break;
+		got += (size_t)n;
+		if (!err[got - 1]) return got == 1;
+	}
+	err[got] = 0;
+	if (!got) snprintf(err, errn, "the script's process ended before its start");
+	return false;
+}
+
+/* Starts a part of the script. Its journal is on the card before the test
+ * part's first line. -1 with err: not a line of it ran */
+static pid_t script_start(const bt_run *r, const char *part, char *err, size_t errn)
+{
+	pid_t pid, helper = getpid();
+	sigset_t all, old;
+	int ready[2];
+	bool ok;
+
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, ready)) {
+		snprintf(err, errn, "%s", strerror(errno));
+		return -1;
+	}
 	sigfillset(&all);
 	sigprocmask(SIG_SETMASK, &all, &old);
 	pid = fork();
-	if (pid == 0) script_process(r, part);
-	/* Here too, so that the group is there for the first kill. It fails
-	 * when the script has started already, and then it is its own */
-	if (pid > 0) setpgid(pid, pid);
+	if (pid == 0) {
+		close(ready[0]);
+		script_process(r, part, helper, ready[1]);
+	}
+	if (pid < 0) snprintf(err, errn, "%s", strerror(errno));
 	sigprocmask(SIG_SETMASK, &old, NULL);
-	return pid;
+	close(ready[1]);
+	ok = pid > 0 && script_ready(ready[0], err, errn);
+	if (ok && !r->undoing && !journal_write(r)) {
+		snprintf(err, errn, "the journal on the card: %s", strerror(errno));
+		ok = false;
+	}
+	/* One that has gone meanwhile is seen as an end like any other */
+	if (ok) (void)!write(ready[0], "", 1);
+	close(ready[0]);
+	if (ok || pid < 0) return pid;
+	while (waitpid(pid, NULL, 0) < 0 && errno == EINTR)
+		;
+	return -1;
 }
 
 /* It has ended, and is still there to be waited for: its number, which is
@@ -312,21 +381,17 @@ static void wait_and_serve(bt_run *r, long long due)
 	if (p[SERVE].revents && p[SERVE].fd == (r->conn >= 0 ? r->conn : r->sock)) bt_serve(r);
 }
 
-/* Runs one part of the script to its end: true when it ended by itself, with
- * 0. The test part is told to end once the run has a reason to (r->end) or
- * its time is over, and killed TERM_S later; the undo is only killed */
-static bool script_run(bt_run *r, const char *part, int seconds)
+/* Sees one part of the script, which has started, to its end: true when it
+ * ended by itself, with 0. The test part is told to end once the run has a
+ * reason to (r->end) or its time is over, and killed TERM_S later; the undo
+ * is only killed */
+static bool script_run(bt_run *r, pid_t pid, int seconds)
 {
 	bool undo = r->undoing, term = false, killed = false;
 	const char *who = undo ? "the undo" : "the script";
 	long long due = now_ms() + seconds * 1000LL;
 	int status = 0;
-	pid_t pid = script_start(r, part);
 
-	if (pid < 0) {
-		bt_fail(r, "%s did not start: %s", who, strerror(errno));
-		return false;
-	}
 	while (!script_ended(pid)) {
 		wait_and_serve(r, due);
 		if (!undo && !term) {
@@ -352,6 +417,8 @@ static bool script_run(bt_run *r, const char *part, int seconds)
 			bt_fail(r, "%s: %s", who, strerror(errno));
 			return false;
 		}
+	/* And what had left its group, before anything else is done */
+	if (!jail_reap()) bt_fail(r, "%s left a program that does not end", who);
 	log_read(r);
 	bt_serve_hold(r);
 	bt_serve_drop(r);
@@ -394,7 +461,8 @@ failed:
 	return false;
 }
 
-/* The last run's files, by name, never what else a wrong --run would hold */
+/* The last run's files, by name, never what else a wrong --run would hold.
+ * Not held, which is lines.c's */
 static bool empty_folder(const bt_run *r)
 {
 	static const char *const files[] = {
@@ -534,10 +602,28 @@ static bool make_words(const bt_run *r)
 
 static bool set_up(bt_run *r, const char *script, size_t size, char *err, size_t errn)
 {
-	if (catch_signals() && new_file(r, "script", 0700, script, size) && new_file(r, "answers", 0600, "", 0) &&
+	if (new_file(r, "script", 0700, script, size) && new_file(r, "answers", 0600, "", 0) &&
 	    make_log(r) && make_words(r) && make_sock(r) && make_say(r))
-		return true;
+		return jail_start(r, err, errn);
 	snprintf(err, errn, "the run's folder: %s", strerror(errno));
+	return false;
+}
+
+/* The lock is this run's, so the last one has ended. If it was killed, its
+ * script's programs and the lines it held may be there still */
+static bool clear_last_run(bt_run *r, char *err, size_t errn)
+{
+	char mark[sizeof r->dir + 16];
+
+	snprintf(mark, sizeof mark, "ZT_SOCK=%s/sock", r->dir);
+	/* The signals first: the sweep waits for one */
+	if (!catch_signals()) {
+		snprintf(err, errn, "the signals: %s", strerror(errno));
+		return false;
+	}
+	if (!jail_sweep(mark, err, errn) || !lines_recover(err, errn)) return false;
+	if (empty_folder(r)) return true;
+	snprintf(err, errn, "the last run's files: %s", strerror(errno));
 	return false;
 }
 
@@ -555,15 +641,17 @@ static int refused(bt_run *r, const char *err)
 int bt_run_test(const bt_opts *o)
 {
 	static bt_run run;
+	static zt_header h;
 	bt_run *r = &run;
 	char err[BT_ERROR_MAX + 1] = "", path[BT_PATH_MAX];
-	zt_header h;
 	size_t len;
 	char *data;
 	bool ready;
+	pid_t pid;
 	int lock;
 
 	r->o = o;
+	r->h = &h;
 	r->conn = r->say = r->sock = r->log = r->log_in = r->log_out = -1;
 	r->end = BT_RUNNING;
 	r->state = "starting";
@@ -581,10 +669,7 @@ int bt_run_test(const bt_opts *o)
 		else fprintf(stderr, "error the run's lock: %s\n", strerror(errno));
 		return BT_REFUSED;
 	}
-	if (!empty_folder(r)) {
-		snprintf(err, sizeof err, "the last run's files: %s", strerror(errno));
-		return refused(r, err);
-	}
+	if (!clear_last_run(r, err, sizeof err)) return refused(r, err);
 	data = read_test(o->file, &len, err, sizeof err);
 	if (!data) return refused(r, err);
 	ready = check_test(r, data, len, &h, err, sizeof err) &&
@@ -597,14 +682,22 @@ int bt_run_test(const bt_opts *o)
 	}
 	if (!ready) return refused(r, err);
 
-	if (script_run(r, "test", h.limit)) bt_finish(r, BT_DONE);
+	/* No protection or no journal, no test */
+	pid = script_start(r, "test", err, sizeof err);
+	if (pid < 0) return refused(r, err);
+	if (script_run(r, pid, h.limit)) bt_finish(r, BT_DONE);
 	/* The end of every run that began, however it went */
 	if (!r->undoing) {
 		r->undoing = true;
 		bt_state(r, "undo");
 	}
-	script_run(r, "undo", ZT_UNDO_S);
+	pid = script_start(r, "undo", err, sizeof err);
+	if (pid < 0) bt_fail(r, "the undo did not start: %s", err);
+	else script_run(r, pid, ZT_UNDO_S);
 	lines_release();
+	/* The player sees this end. With the launcher gone there is nobody to
+	 * show it to, and the journal stays for the next one to ask */
+	if (!told_to_end && !journal_drop(r)) bt_fail(r, "the journal on the card: %s", strerror(errno));
 	bt_state(r, r->end == BT_DONE ? "done" : r->end == BT_STOPPED ? "stopped" :
 	            r->end == BT_TIMEOUT ? "timeout" : "failed");
 	return r->end;

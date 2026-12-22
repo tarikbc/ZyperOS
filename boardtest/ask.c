@@ -27,6 +27,17 @@
 
 /* ---- in the script's process ---- */
 
+#ifdef ZT_HOST
+/* The check's build has the leak checker, which traces its own process as it
+ * ends. The sweep of a killed run's programs (jail.c) has to trace a word that
+ * is just then ending, and a process has one tracer: a word goes without */
+int __lsan_is_turned_off(void);
+int __lsan_is_turned_off(void)
+{
+	return getenv("ZT_SOCK") != NULL;
+}
+#endif
+
 int bt_word_main(int argc, char **argv)
 {
 	const char *path = getenv("ZT_SOCK");
@@ -105,16 +116,21 @@ static bool words_ok(bt_run *r, const char *what, const char *s, size_t max)
 static bool do_step(bt_run *r, int argc, char **argv)
 {
 	size_t n, total;
+	bool moved;
 
 	if (argc != 4 || !zt_number(argv[2], 999, &total) || !zt_number(argv[1], total, &n)) {
 		bt_fail(r, "step wants N, TOTAL and its words, with N up to TOTAL");
 		return false;
 	}
 	if (!words_ok(r, "the step", argv[3], BT_WORDS_MAX)) return false;
+	moved = r->step != (int)n || r->total != (int)total;
 	r->step = (int)n;
 	r->total = (int)total;
 	strcpy(r->words, argv[3]);
 	bt_state(r, "step");
+	/* On the card before the script goes on, as this step may be the one
+	 * that stops the handheld */
+	if (moved && !journal_write(r)) bt_fail(r, "the journal on the card: %s", strerror(errno));
 	reply(r, BT_WORD_OK, "");
 	return true;
 }
@@ -306,6 +322,10 @@ static bool keep_answer(bt_run *r, const char *answer)
 	ok = fd >= 0 && bt_write(fd, line, (size_t)n);
 	if (!ok) bt_fail(r, "the answers file: %s", strerror(errno));
 	if (fd >= 0) close(fd);
+	if (ok && !journal_write(r)) {
+		bt_fail(r, "the journal on the card: %s", strerror(errno));
+		ok = false;
+	}
 	return ok;
 }
 

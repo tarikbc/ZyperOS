@@ -10,8 +10,18 @@ The two programs are the same code; the second gives an undo 1 second, for
 the cases where it never ends. Both are built to take /sys from ZT_SYS: the
 lights and lines are a tree of files in the case's folder.
 
+The cards are plain folders, and ZT_NO_JAIL=1 leaves out the mounts, but in
+the cases marked @case(MOUNTS): these mount cards of their own, on Linux as
+root, in a mount namespace made for the check (unshare). This file runs
+itself again for them, through sudo -n where it may, and says it skipped them
+elsewhere. @case(LINUX) is for the ones about processes, which need no root.
+In @case(TRACE), on Linux alone, and @case(KILLED) a run ends what a killed
+one left, which it waits for with ptrace: Yama lets only root do that to a
+process that is not its child, so there these go with the ones for root.
+
 Needs OpenSSL 3 or newer, as signing does; skips without."""
 from concurrent.futures import ThreadPoolExecutor
+import ctypes
 import fcntl
 import hashlib
 import os
@@ -73,11 +83,16 @@ class Run:
     """One run of the helper. drive(run, status) is called on each new status
     and may call say()"""
 
-    def __init__(self, script, drive=None, program=PROGRAM, version='1.1.3', change=None, folder=None, pass_fds=(), start=(), tree=None, **header):
+    def __init__(self, script, drive=None, program=PROGRAM, version='1.1.3', change=None, folder=None, pass_fds=(), start=(), tree=None, cards=None, state=None, **header):
         self.top = Path(folder or tempfile.mkdtemp(dir=TMP))
         self.dir, self.out = self.top / 'run', self.top / 'out'
-        card = self.top / 'card'
-        card.mkdir(exist_ok=True)
+        self.state = Path(state or self.top / 'state')
+        self.state.mkdir(exist_ok=True)
+        # cards: mounts, for a run with all its protection
+        jail = cards is not None
+        if not jail:
+            cards = [self.top / 'card']
+            cards[0].mkdir(exist_ok=True)
         script = f'#!/bin/sh\nout={self.out}\ntop={self.top}\ncase $1 in\n{script}\nesac\n'
         self.file = signed(self.top, script, **header)
         if change:
@@ -88,12 +103,13 @@ class Run:
             tree(self.sys)
         self.args = [program, 'run', self.file, '--keys', TMP / 'keys', '--run', self.dir, '--handheld', 'r36s',
                      '--board', 'R36S clone: R36 Ultra', '--version', version, '--today', '20261222',
-                     '--state', self.top / 'state', '--card', card]
+                     '--state', self.state, *(a for c in cards for a in ('--card', c))]
         self.drive = drive
         self.seen = []
         self.at = time.monotonic()
+        env = dict(os.environ, FROM_LAUNCHER='yes', ZT_SYS=str(self.sys), ZT_NO_JAIL='0' if jail else '1')
         self.p = subprocess.Popen([*start, *self.args], pass_fds=pass_fds, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.PIPE, env=dict(os.environ, FROM_LAUNCHER='yes', ZT_SYS=str(self.sys)))
+                                  stderr=subprocess.PIPE, env=env)
 
     def look(self):
         try:
@@ -157,11 +173,29 @@ class Run:
         f = self.dir / name
         return f.read_bytes().decode('utf-8', 'replace') if f.exists() else None
 
+    def journal(self):
+        f = self.state / 'tests' / 'running'
+        return f.read_text() if f.exists() else None
+
+    def kill(self):
+        """The helper killed outright, and its last status taken away, as the
+        launcher does before a run"""
+        self.p.kill()
+        self.p.wait()
+        self.p.stderr.close()
+        (self.dir / 'status').unlink(missing_ok=True)
+
     def writes(self):
         """What the helper wrote under /sys, in its order, the LED's
         each-second rewrites with it"""
         f = self.sys / 'writes'
         return f.read_text().splitlines() if f.exists() else []
+
+    def changes(self):
+        """The same without a write that is the one before it again: a script
+        that a loaded machine holds for a second has an LED's there"""
+        w = self.writes()
+        return [x for i, x in enumerate(w) if not i or x != w[i - 1]]
 
     def light(self, name='red:status'):
         return (self.sys / 'class' / 'leds' / name / 'brightness').read_text().strip()
@@ -183,11 +217,18 @@ def answers(*replies):
 
 
 CASES = []
+ANYWHERE, LINUX, KILLED, TRACE, MOUNTS = 'anywhere', 'linux', 'killed', 'trace', 'mounts'
 
 
-def case(f):
-    CASES.append(f)
-    return f
+def case(where):
+    """@case, or @case(where) with what it needs"""
+    def add(f):
+        CASES.append((f, where))
+        return f
+    if callable(where):
+        f, where = where, ANYWHERE
+        return add(f)
+    return add
 
 
 def expect(what, got, wanted):
@@ -635,7 +676,7 @@ def led():
     yield from ended('a script with an LED', r, 'done', 0)
     yield from expect('on is 1, off is 0, let go it is what it was', r.scratch.split(),
                       'on 0 1 off 0 0 release 0 3 undo'.split())
-    yield from expect('and nothing more is written to it', r.writes(),
+    yield from expect('and nothing more is written to it', r.changes(),
                       [f'{LED_FILE} {v}' for v in (1, 0, 1, 3)])
 
 
@@ -779,7 +820,7 @@ def led_no_trigger():
     for what, how in (('[none]', triggered('[none] mmc0 timer\n')), ('no trigger file', tree)):
         r = Run(script, tree=how).finish()
         yield from ended(f'{what}: it works', r, 'done', 0)
-        yield from expect(f'{what}: only the brightness is written', (r.scratch, r.writes()),
+        yield from expect(f'{what}: only the brightness is written', (r.scratch, r.changes()),
                           ('on 0\nundo\n', [f'{LED_FILE} 1', f'{LED_FILE} 3']))
         yield from expect(f'{what}: and nothing is said of a trigger', 'trigger' in r.read('log'), False)
 
@@ -967,8 +1008,401 @@ def line_words():
         yield from expect(f'{what}: the error says it', words in r.end.get('error', ''), True)
 
 
-def main():
+def head(r, item='220', name='Which Light Is Which'):
+    """What the journal says of r's test, before its steps and answers"""
+    return f'file {r.file}\nid 220-lights-1\nitem {item}\nname {name}\n'
+
+
+@case
+def journal():
+    r = Run("""test) j="$top/state/tests/running"; cat "$j" > "$top/j1"
+	step 1 2 "One"; cat "$j" > "$top/j2"
+	ask color "Which?" Red Blue; ask shape "And?" Round; cat "$j" > "$top/j3"
+	ask color "Again?" Red Blue; step 2 2 "Two"; cat "$j" > "$top/j4"; ls "$top/state/tests" > "$top/files" ;;
+undo) echo undo >> "$out"; cat "$top/state/tests/running" > "$top/j5" ;;""", answers(0, 1, 2)).finish()
+    yield from ended('a run with a journal', r, 'done', 0)
+    was = [(r.top / f'j{i}').read_text() for i in range(1, 6)]
+    first = 'answer color\tRed\nanswer shape\tNot Sure\n'
+    yield from expect('it is on the card before the script\'s first line', was[0], head(r))
+    yield from expect('with the step', was[1], head(r) + 'step 1 2\n')
+    yield from expect('with each answer once given', was[2], head(r) + 'step 1 2\n' + first)
+    yield from expect('the last step, a later answer after the first', was[3], head(r) + 'step 2 2\n' + first + 'answer color\tNot Sure\n')
+    yield from expect('and it is there in the undo', was[4], was[3])
+    yield from expect('nothing else is beside it', (r.top / 'files').read_text(), 'running\n')
+    yield from expect('gone after the end', list((r.state / 'tests').iterdir()), [])
+    for state, code, test, how in (('stopped', 10, 'ask color "Which?" Red', dict(drive=answers('stop'))),
+                                   ('timeout', 11, 'sleep 40', dict(limit='1')), ('failed', 12, 'exit 1', {})):
+        r = Run(f'test) cp "$top/state/tests/running" "$top/j1"; {test} ;;\n' + UNDO, **how).finish()
+        yield from ended(f'a journal and {state}', r, state, code)
+        yield from expect(f'{state}: it was there, and is gone', ((r.top / 'j1').read_text(), r.journal()), (head(r), None))
+
+
+@case
+def journal_stays():
+    def term(run, s):
+        if s['state'] == 'ask' and s['key'] == 'color':
+            run.say(f'answer {s["seq"]} 0')
+        elif s['state'] == 'ask':
+            run.p.send_signal(signal.SIGTERM)
+    r = Run('test) step 3 5 "Three"; ask color "Which?" Red; ask shape "And?" Round ;;\n' + UNDO, term).finish()
+    yield from ended('the launcher gone, in a question', r, 'stopped', 10)
+    yield from undone('the launcher gone', r)
+    left = head(r) + 'step 3 5\nanswer color\tRed\n'
+    yield from expect('the journal stays, with the answers', r.journal(), left)
+    bad = Run('test) : ;;\n' + UNDO, folder=r.top, key='other').finish()
+    yield from ended('a refused file after it', bad, 'refused', 13)
+    yield from expect('does not lose it', bad.journal(), left)
+    good = Run('test) cat "$top/state/tests/running" > "$top/j1" ;;\n' + UNDO, folder=r.top, name='Another').finish()
+    yield from ended('the next test', good, 'done', 0)
+    yield from expect('has its own in its place, then none', ((r.top / 'j1').read_text(), good.journal()),
+                      (head(r, name='Another'), None))
+
+    def in_undo(run, s):
+        if s['state'] == 'undo':
+            with open(run.top / 'go', 'w') as f:
+                run.p.send_signal(signal.SIGTERM)
+                f.write('go\n')
+    top = Path(tempfile.mkdtemp(dir=TMP))
+    os.mkfifo(top / 'go')
+    r = Run('test) : ;;\nundo) read -r x < "$top/go" ;;', in_undo, folder=top).finish()
+    yield from expect('it stays when the launcher went in the undo', r.journal(), head(r))
+
+
+@case
+def journal_fails():
+    top = Path(tempfile.mkdtemp(dir=TMP))
+    (top / 'state').mkdir()
+    (top / 'state' / 'tests').write_text('a file\n')
+    r = Run('test) echo ran >> "$out" ;;\n' + UNDO, folder=top).finish()
+    yield from ended('a card that does not take the journal', r, 'refused', 13)
+    yield from expect('nothing ran, and the error says it', (r.scratch, 'the journal on the card' in r.end.get('error', '')), ('', True))
+
+    def lose(run, s):
+        if s['state'] == 'ask':
+            shutil.rmtree(run.state / 'tests')
+            (run.state / 'tests').write_text('a file\n')
+            run.say(f'answer {s["seq"]} 0')
+    r = Run('test) ask color "Which?" Red; sleep 40 ;;\n' + UNDO, lose).finish()
+    yield from ended('one that stops to take it', r, 'failed', 12)
+    yield from expect('the error says it', 'the journal on the card' in r.end.get('error', ''), True)
+    yield from undone('one that stops to take it', r)
+
+
+def alive(pids):
+    """Which of pids there are, one that has ended and is not waited for yet left out"""
+    out = []
+    for pid in pids:
+        state = subprocess.run(['ps', '-o', 'stat=', '-p', str(pid)], capture_output=True, text=True).stdout.strip()
+        if state and not state.startswith('Z'):
+            out.append(pid)
+    return out
+
+
+# A program in a session of its own with a child, and one with no environment
+# of the script's either; their numbers are in pids
+AWAY = """setsid sh -c 'trap "" TERM; echo $$ >> "$1"; sleep 1000 & echo $! >> "$1"; wait' x "$top/pids" &
+	env -i setsid sh -c 'echo $$ >> "$1"; exec sleep 1000' x "$top/pids" &
+	until [ "$(wc -l < "$top/pids")" -ge $n ]; do sleep 0.05; done"""
+
+
+@case(LINUX)
+def left_the_group():
+    cases = [('done', 0, ':', {}), ('failed', 12, 'exit 1', {}), ('timeout', 11, 'sleep 40', dict(limit='4')),
+             ('stopped', 10, 'ask color "Which?" Red', dict(drive=answers('stop')))]
+    for state, code, test, how in cases:
+        top = Path(tempfile.mkdtemp(dir=TMP))
+        (top / 'pids').touch()
+        r = Run(f"""test) n=3; {AWAY}
+	{test} ;;
+undo) echo undo >> "$out"; for p in $(cat "$top/pids"); do kill -0 $p 2> "$top/none" && echo "$p lives" >> "$out"; done
+	n=6; {AWAY} ;;""", folder=top, **how).finish()
+        yield from ended(f'programs that left the group, {state}', r, state, code)
+        yield from expect(f'{state}: the test\'s are gone before the undo, which ran once', r.scratch, 'undo\n')
+        pids = [int(p) for p in (top / 'pids').read_text().split()]
+        yield from expect(f'{state}: and none is left after it', (len(pids), alive(pids)), (6, []))
+
+
+# Starts what follows as the launcher does: SIGTERM to it when this ends
+LAUNCHER = """import ctypes, os, sys
+pid = os.fork()
+if not pid:
+    ctypes.CDLL(None).prctl(1, 15, 0, 0, 0)
+    os.execv(sys.argv[1], sys.argv[1:])
+os.waitpid(pid, 0)
+"""
+
+
+@case(LINUX)
+def launcher_killed():
+    r = Run(f'test) line_on {LED}; line_on GPIO:2:1; step 2 5 "Two"; ask color "Which?" Red ;;\n' + UNDO, tree=tree,
+            start=[sys.executable, '-c', LAUNCHER])
+    r.until('ask')
+    r.p.kill()
+    r.p.wait()
+    # The lock is the helper's until it has ended
+    with open(r.dir / 'lock') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+    yield from expect('the launcher killed in a question: a stop', r.look()['state'], 'stopped')
+    yield from undone('the launcher killed', r)
+    yield from expect('the lines are let go', (r.light(), r.writes()[-4:]), ('3', [*let_go(65), f'{LED_FILE} 3']))
+    yield from expect('and the journal stays', r.journal(), head(r) + 'step 2 5\n')
+
+
+@case(TRACE)
+def helper_killed():
+    """What it leaves goes on asking through the same socket's name"""
+    top = Path(tempfile.mkdtemp(dir=TMP))
+    (top / 'pids').touch()
+    r = Run("""test) echo $$ >> "$top/pids"
+	setsid sh -c 'trap "" TERM; echo $$ >> "$1"; while :; do ask old "Old?" Yes; step 1 1 Old; sleep 0.01; done' x "$top/pids" &
+	until [ "$(wc -l < "$top/pids")" -ge 2 ]; do sleep 0.05; done
+	ask first "First?" Red; ask old "Old?" Yes ;;
+""" + UNDO, folder=top)
+    r.until('ask')
+    r.kill()
+    pids = [int(p) for p in (top / 'pids').read_text().split()]
+    two = Run('test) sleep 1; ask new "New?" Red; sleep 1; ask new "New?" Blue ;;\n' + UNDO, answers(0, 0), folder=top).finish()
+    yield from ended('the run after a helper that was killed', two, 'done', 0)
+    yield from expect('both of the old one\'s programs are gone', (len(pids), alive(pids)), (2, []))
+    yield from expect('nothing of it is in the status',
+                      {(s.get('key'), s.get('words')) for s in two.seen if s['state'] in ('step', 'ask')}, {('new', 'New?')})
+    yield from expect('or in the answers', two.read('answers'), 'new\tRed\nnew\tBlue\n')
+
+
+@case(TRACE)
+def leftover_stays():
+    # Another program traces it, so its end is not the helper's to wait for
+    top = Path(tempfile.mkdtemp(dir=TMP))
+    r = Run("""test) setsid sleep 1000 & echo $! > "$top/pid"; ask first "First?" Red ;;\n""" + UNDO, folder=top)
+    r.until('ask')
+    r.kill()
+    pid = int((top / 'pid').read_text())
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
+    yield from expect('(a leftover is traced)', libc.ptrace(0x4206, pid, None, None), 0)
+    two = Run('test) echo ran >> "$out" ;;\n' + UNDO, folder=top).finish()
+    # The run did that; else this would wait without end
+    os.kill(pid, signal.SIGKILL)
+    os.waitpid(pid, 0x40000000)
+    yield from ended('a leftover that cannot be waited for', two, 'refused', 13)
+    yield from expect('nothing ran, and the error says it',
+                      (two.scratch, 'a program of the last test' in two.end.get('error', '')), ('', True))
+
+
+def held_by_a_killed_run(trigger):
+    r = Run(f'test) line_on GPIO:2:1; line_on {LED}; ask color "Which?" Red || exit 3 ;;\n' + UNDO, tree=trigger)
+    r.until('ask')
+    r.kill()
+    return r
+
+
+@case(KILLED)
+def lines_of_a_killed_helper():
+    for what, how, name, last in (('', tree, '', [f'{LED_FILE} 3']),
+                                  (' with a trigger', triggered(TRIGGERS), 'mmc0', [f'{LED_FILE} 3', f'{TRIGGER_FILE} mmc0'])):
+        r = held_by_a_killed_run(how)
+        yield from expect(f'a helper killed with lines held{what}: they are noted', r.read('held'),
+                          f'GPIO:2:1\t65\n{LED}\t3\t{name}\n')
+        n = len(r.writes())
+        two = Run(f'test) {NOW}; [ -e "$top/sys/class/gpio/gpio65" ]; echo $? >> "$out" ;;\n' + UNDO, folder=r.top).finish()
+        yield from ended(f'the run after it{what}', two, 'done', 0)
+        yield from expect(f'has them as they were before{what}', two.scratch.split(), ['3', '1', 'undo'])
+        yield from expect(f'let go the last first{what}', two.writes()[n:], [*last, *let_go(65)])
+        yield from expect(f'and they are noted no more{what}', two.read('held'), None)
+    # Refused after it: they are let go all the same
+    r = held_by_a_killed_run(tree)
+    two = Run('test) : ;;\n' + UNDO, folder=r.top, key='other').finish()
+    yield from ended('a refused run after a killed one', two, 'refused', 13)
+    yield from expect('lets them go too', (two.light(), two.writes()[-3:], two.read('held')), ('3', let_go(65), None))
+    r = held_by_a_killed_run(tree)
+    (r.sys / 'refuse').write_text(f'{LED_FILE} 3\n')
+    two = Run('test) echo ran >> "$out" ;;\n' + UNDO, folder=r.top).finish()
+    yield from ended('a line of a killed run that cannot be let go', two, 'refused', 13)
+    yield from expect('the error says which, and nothing ran', (LED in two.end.get('error', ''), two.scratch), (True, ''))
+
+
+@case
+def held_file():
+    r = Run(f"""test) line_on {LED}; cat "$top/run/held" > "$top/h1"; line_off GPIO:2:1; line_on GPIO:9:9
+	cat "$top/run/held" > "$top/h2"; lines_release; [ -e "$top/run/held" ]; echo $? >> "$out" ;;
+""" + UNDO, tree=tree).finish()
+    yield from ended('the note of what is held', r, 'done', 0)
+    yield from expect('has each line, and goes with them', ((r.top / 'h1').read_text(), (r.top / 'h2').read_text(), r.scratch),
+                      (f'{LED}\t3\t\n', f'{LED}\t3\t\nGPIO:2:1\t65\n', '1\nundo\n'))
+
+    def first(run_dir, text):
+        run_dir.mkdir(mode=0o700)
+        (run_dir / 'held').write_text(text)
+    bad = ['LED:../x\t7\t', 'LED:..\t7\t', f'{LED}\t7 7\t', f'{LED}\t\t', f'{LED}\t7', f'{LED}\t7\ta b', f'{LED}\t7\ta\tb',
+           f'{LED}\t7\t{"t" * 70}', 'GPIO:2:1\t66', 'GPIO:2:1\t065', 'GPIO:2:1', 'GPIO:9:1\t65', '65', '', 'x' * 9000]
+    for what, text, writes in (('lines that are none of the helper\'s', '\n'.join(bad) + '\n', []),
+                               ('a line not taken yet', 'GPIO:2:2\t66\n', []),
+                               ('a good one after them', '\n'.join(bad) + f'\n{LED}\t5\t\n', [f'{LED_FILE} 5'])):
+        top = Path(tempfile.mkdtemp(dir=TMP))
+        first(top / 'run', text)
+
+        def make(sys):
+            tree(sys)
+            (sys / 'class' / 'x').mkdir()
+            (sys / 'class' / 'x' / 'brightness').write_text('1\n')
+            (sys / 'class' / 'leds' / 'brightness').write_text('1\n')
+            (sys / 'class' / 'gpio' / 'gpio65').mkdir()
+            (sys / 'class' / 'gpio' / 'gpio65' / 'direction').write_text('out\n')
+        r = Run('test) : ;;\n' + UNDO, folder=top, tree=make).finish()
+        yield from ended(f'a held file with {what}', r, 'done', 0)
+        yield from expect(f'{what}: only a good one is written', (r.writes(), r.read('held')), (writes, None))
+
+
+@case
+def shipped_build():
+    """What a handheld gets has none of the check's own ways"""
+    folder = Path(tempfile.mkdtemp(dir=TMP))
+    cc = os.environ.get('CC', 'cc').split()
+    flags = subprocess.run(['pkg-config', '--cflags', 'libcrypto'], capture_output=True, text=True).stdout.split()
+    built = b''
+    for f in sorted((ROOT / 'boardtest').glob('*.c')):
+        o = folder / (f.stem + '.o')
+        subprocess.run([*cc, '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-O2', '-D_GNU_SOURCE', *flags, '-c', f, '-o', o], check=True)
+        built += o.read_bytes()
+    yield from expect('a build for a handheld has no way past the protection',
+                      [w for w in (b'ZT_NO_JAIL', b'ZT_SYS') if w in built], [])
+    yield from expect('(and the check\'s own has it)', b'ZT_NO_JAIL' in PROGRAM.read_bytes(), True)
+
+
+def mount(*args):
+    subprocess.run(['mount', *map(str, args)], check=True)
+
+
+def mounts(file='/proc/self/mountinfo'):
+    """Mount point: its type and options, the one on top for each"""
+    out = {}
+    for line in Path(file).read_text().splitlines():
+        left, right = line.split(' - ')
+        f = left.split()
+        out[f[4].replace('\\040', ' ')] = (right.split()[0], set(f[5].split(',')))
+    return out
+
+
+def a_card(folder, options):
+    folder.mkdir()
+    mount('-t', 'tmpfs', '-o', options, 'none', folder)
+    return folder
+
+
+DEBUGFS = '/sys/kernel/debug'
+
+
+@case(MOUNTS)
+def read_only_card():
+    top = Path(tempfile.mkdtemp(dir=TMP))
+    one, two = a_card(top / 'one', 'nodev,nosuid,noatime'), a_card(top / 'two', 'noexec')
+    # What is mounted under a card, one of them under another mount, and a
+    # folder of the card that is mounted elsewhere too
+    (one / 'a game' / 'deep').mkdir(parents=True)
+    a_card(one / 'a game' / 'data', 'nodev')
+    a_card(one / 'a game' / 'deep' / 'under', 'nodev')
+    mount('-t', 'tmpfs', 'none', one / 'a game' / 'deep')
+    (one / 'saves').mkdir()
+    (top / 'home').mkdir()
+    mount('--bind', one / 'saves', top / 'home')
+    (one / 'state').mkdir()
+    places = [one, one / 'a game', one / 'a game' / 'data', one / 'a game' / 'deep', two, top / 'home']
+    (top / 'places').write_text(''.join(f'{p}\n' for p in places))
+    write = """while IFS= read -r p; do
+		(echo script > "$p/w") 2>> "$top/said" && echo "wrote in $p" >> "$out"; done < "$top/places"; cat /proc/self/mountinfo > "$top/$1"
+	echo ram > "$top/ram" """
+    seen = {}
+
+    def outside():
+        """Every mount but the other cases', which come and go meanwhile"""
+        return {p: m for p, m in mounts().items() if p.startswith(f'{top}/') or not p.startswith(f'{TMP}/')}
+
+    def drive(run, s):
+        if s['state'] == 'ask':
+            for p in places:
+                (p / 'w').write_text('outside')
+            seen.update(helper=mounts(f'/proc/{run.p.pid}/mountinfo'), journal=run.journal(), outside=outside())
+            run.say(f'answer {s["seq"]} 0')
+
+    for what in ('', ', with debugfs in the image'):
+        if what:
+            mount('-t', 'debugfs', 'none', DEBUGFS)
+        before = outside()
+        for f in (top / 'said', top / 'out'):
+            f.unlink(missing_ok=True)
+        r = Run(f'test) {write}\n	ask color "Which?" Red ;;\nundo) echo undo >> "$out"; {write} ;;', drive, folder=top,
+                cards=[one, two], state=one / 'state').finish()
+        yield from ended(f'a script and two cards{what}', r, 'done', 0)
+        yield from expect(f'no write to a card, from the test or the undo{what}', r.scratch, 'undo\n')
+        said = (top / 'said').read_text().splitlines()
+        yield from expect(f'each fails as read-only{what}', (len(said), all('Read-only file system' in x for x in said)),
+                          (2 * len(places), True))
+        yield from expect(f'outside, each took one meanwhile{what}', [(p / 'w').read_text() for p in places], ['outside'] * len(places))
+        yield from expect(f'and the helper wrote its journal{what}', seen['journal'], head(r))
+        for part in ('test', 'undo'):
+            now = mounts(top / part)
+            yield from expect(f'{part}: each mount keeps its other options{what}',
+                              [now[str(p)][1] for p in places if str(p) in before],
+                              [before[str(p)][1] - {'rw'} | {'ro'} for p in places if str(p) in before])
+            yield from expect(f'{part}: no debugfs in there{what}', [p for p, m in now.items() if m[0] == 'debugfs'], [])
+        fs, options = seen['helper'].get(DEBUGFS, ('none', set()))
+        yield from expect(f'the helper has it, read-only{what}', (fs, 'ro' in options), ('debugfs', True))
+        yield from expect(f'and nothing has changed outside{what}', (seen['outside'], outside()), (before, before))
+    subprocess.run(['umount', DEBUGFS], check=True)
+
+
+@case(MOUNTS)
+def not_a_card():
+    top = Path(tempfile.mkdtemp(dir=TMP))
+    card = a_card(top / 'one', 'nodev')
+    (card / 'folder').mkdir()
+    (card / 'state' / 'tests').mkdir(parents=True)
+    (card / 'state' / 'tests' / 'running').write_text('file earlier\n')
+    for what, other in (('a folder of a card', card / 'folder'), ('no folder', top / 'none')):
+        r = Run('test) echo ran >> "$out" ;;\n' + UNDO, folder=top, cards=[card, other], state=card / 'state').finish()
+        yield from ended(f'{what} as the card', r, 'refused', 13)
+        yield from expect(f'{what}: the error says it', str(other) in r.end.get('error', ''), True)
+        yield from expect(f'{what}: nothing ran, the earlier journal stays', (r.scratch, r.journal()), ('', 'file earlier\n'))
+
+
+@case(MOUNTS)
+def killed_with_cards():
+    top = Path(tempfile.mkdtemp(dir=TMP))
+    card = a_card(top / 'one', 'nodev')
+    r = Run('test) setsid sleep 1000 & echo $! > "$top/pid"; ask color "Which?" Red ;;\n' + UNDO, folder=top, cards=[card],
+            state=card)
+    r.until('ask')
+    r.kill()
+    pid = int((top / 'pid').read_text())
+    yield from expect('a helper killed outright leaves the journal', r.journal(), head(r))
+    two = Run('test) : ;;\n' + UNDO, folder=top, cards=[card], state=card).finish()
+    yield from ended('the run after it, with a card', two, 'done', 0)
+    yield from expect('and nothing of the killed one', (alive([pid]), two.journal()), ([], None))
+
+
+def can_trace():
+    """Whether this user may trace a process that is not its child"""
+    f = Path('/proc/sys/kernel/yama/ptrace_scope')
+    return os.geteuid() == 0 or not f.exists() or f.read_text().strip() == '0'
+
+
+def as_root():
+    """The command that runs this file's cases for root in mounts of their
+    own; None and why when there is none"""
+    if not sys.platform.startswith('linux'):
+        return None, 'mount namespaces are Linux\'s'
+    sudo = [] if os.geteuid() == 0 else ['sudo', '-n']
+    if sudo and (not shutil.which('sudo') or subprocess.run(['sudo', '-n', 'true'], capture_output=True).returncode):
+        return None, 'not root, and no sudo -n'
+    unshare = [*sudo, 'unshare', '--mount', '--propagation', 'private']
+    if subprocess.run([*unshare, 'mount', '-t', 'tmpfs', 'none', '/mnt'], capture_output=True).returncode:
+        return None, 'no right to mount'
+    return [*unshare, sys.executable, __file__], ''
+
+
+def main(where):
     fails = 0
+    cases = [f for f, w in CASES if w in where]
 
     def one(f):
         got = []
@@ -978,8 +1412,8 @@ def main():
         except Exception as e:  # said as a failure of its case, below
             got.append((False, f.__name__, f'{type(e).__name__}: {e}'))
         return got
-    with ThreadPoolExecutor(len(CASES)) as pool:
-        for got in pool.map(one, CASES):
+    with ThreadPoolExecutor(len(cases)) as pool:
+        for got in pool.map(one, cases):
             for good, what, why in got:
                 print(f'  ok   {what}' if good else f'  FAIL {what}: {why}')
                 fails += not good
@@ -992,12 +1426,29 @@ if __name__ == '__main__':
     if not have_openssl():
         print('check-board-test: running a test skipped (needs OpenSSL 3)')
         sys.exit(0)
+    linux = sys.platform.startswith('linux')
+    here, root = set(sys.argv[1:]), set()
+    if not here:
+        here, root = {ANYWHERE, LINUX, KILLED, TRACE} if linux else {ANYWHERE, KILLED}, {MOUNTS}
+        if linux and not can_trace():
+            root |= {KILLED, TRACE}
+            here -= root
     # Short: a Unix socket's path has 104 bytes at most on macOS
     TMP = Path(tempfile.mkdtemp(prefix='zt', dir='/tmp')).resolve()
     try:
         new_key('keys')
         new_key('other')
-        status = main()
+        status = main(here)
     finally:
+        if MOUNTS in here:
+            # The one on top takes what is under it along
+            while left := sorted(p for p in mounts() if p.startswith(f'{TMP}/')):
+                subprocess.run(['umount', '-l', left[0]], check=True)
         shutil.rmtree(TMP)
+    if root:
+        command, why = as_root()
+        if command:
+            status |= subprocess.run([*command, *sorted(root)]).returncode
+        else:
+            print(f'  skipped: a script and the mounts of a real card: {why}')
     sys.exit(status)

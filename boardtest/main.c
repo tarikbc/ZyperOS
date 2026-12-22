@@ -8,7 +8,8 @@
  * --run: its folder in RAM (boardtest.h says what is in it); --handheld,
  * --board, --version and --today (20270120, 0 when the clock is not known to
  * be right): what the test must fit; --state: the card's folder for what
- * outlives a run; --card: a card's folder, once for each.
+ * outlives a run (it is there already); --card: where a card is mounted, once
+ * for each, read-only for the script (jail.c).
  *
  * Exit status: 0 done, 10 stopped, 11 out of time, 12 the script failed, 13
  * refused (nothing ran), 2 used wrongly.
