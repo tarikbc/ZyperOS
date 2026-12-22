@@ -12,5 +12,5 @@ check-macfiles: build-native/macfiles-check
 
 build-native/macfiles-check: tools/macfiles-check.c src/macfiles.c src/macfiles.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -o $@ tools/macfiles-check.c src/macfiles.c

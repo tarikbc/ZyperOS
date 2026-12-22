@@ -23,8 +23,8 @@ esac
 pkg-config --atleast-version=3.0 libcrypto 2>/dev/null || { echo "check-board-test: signing skipped (needs OpenSSL 3)"; exit 0; }
 [ -x "$READER" ] || { echo "FAIL no $READER: make build-native/zytest-check first" >&2; exit 1; }
 
-ok()  { echo "  ok   $*"; }
-bad() { echo "  FAIL $*"; fails=$((fails + 1)); }
+ok()  { printf '  ok   %s\n' "$*"; }
+bad() { printf '  FAIL %s\n' "$*"; fails=$((fails + 1)); }
 expect() { # expect WHAT ACTUAL WANTED
 	if [ "$2" = "$3" ]; then ok "$1"; else bad "$1: got '$2', wanted '$3'"; fi
 }
@@ -65,31 +65,58 @@ undo)	lines_release ;;
 esac
 EOT
 
-# at_terminal ANSWER RUN OUT: the sh script RUN on a terminal of its own, with
-# ANSWER typed at it; OUT is what the terminal showed. script(1) takes its
-# command one way on Linux (util-linux) and another on macOS. Its input stays
-# open until it has ended: at the end of its input macOS's script sends the
-# terminal an end of file, which drops a line not read yet. The cat holds it
-# open and goes when the fifo is opened and closed after script
-mkfifo "$T/ended"
+# drive RAW COMMAND... -- WAIT SEND...: runs COMMAND, and each time its output
+# shows the next WAIT, writes that SEND to its input. The input stays open
+# until it has ended: at the end of its input macOS's script sends the terminal
+# an end of file, which drops a line not read yet. The alarm only ends a check
+# that would hang on a question nobody answers
+cat > "$T/drive.py" <<'EOT'
+import os, signal, subprocess, sys
+raw, rest = sys.argv[1], sys.argv[2:]
+cut = rest.index('--')
+command, steps = rest[:cut], rest[cut + 1:]
+signal.alarm(60)
+p = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+seen, at = b'', 0
+with open(raw, 'wb') as out:
+    while True:
+        more = os.read(p.stdout.fileno(), 4096)
+        if not more:
+            break
+        out.write(more)
+        seen += more
+        while steps and steps[0].encode() in seen[at:]:
+            at = seen.index(steps[0].encode(), at) + len(steps[0].encode())
+            os.write(p.stdin.fileno(), steps[1].encode())
+            steps = steps[2:]
+sys.exit(p.wait())
+EOT
+
+# at_terminal RUN OUT WAIT SEND...: the sh script RUN on a terminal of its own,
+# each SEND typed once the terminal shows its WAIT; OUT is what the terminal
+# showed. script(1) takes its command one way on Linux (util-linux) and another
+# on macOS
 at_terminal() {
-	{ printf '%s\n' "$1"; cat "$T/ended"; } | {
-		if script --version 2>/dev/null | grep -q util-linux; then
-			script -q -e -c "sh '$2'" /dev/null > "$2.raw" 2>&1
-		else
-			script -q /dev/null sh "$2" > "$2.raw" 2>&1
-		fi
-		status=$?
-		: > "$T/ended"
-		exit $status
-	}
+	run=$1
+	shown=$2
+	shift 2
+	if script --version 2>/dev/null | grep -q util-linux; then
+		python3 -I "$T/drive.py" "$run.raw" script -q -e -c "sh '$run'" /dev/null -- "$@"
+	else
+		python3 -I "$T/drive.py" "$run.raw" script -q /dev/null sh "$run" -- "$@"
+	fi
 	status=$?
-	tr -d '\r' < "$2.raw" > "$3"
+	tr -d '\r' < "$run.raw" > "$shown"
 	return $status
 }
 
-# tty NAME ANSWER ARG...: tools/board-test.sh ARG... at_terminal, what it
-# showed in $T/NAME.tty. The status is the command's
+# Enter after the answer, typed when the question is there
+ASKED='to sign: '
+ENTER='
+'
+
+# tty NAME ANSWER ARG...: tools/board-test.sh ARG... at_terminal, ANSWER typed
+# at its question; what it showed in $T/NAME.tty. The status is the command's
 tty() {
 	name=$1
 	answer=$2
@@ -99,7 +126,7 @@ tty() {
 		for a in "$@"; do printf " '%s'" "$a"; done
 		echo
 	} > "$T/$name.run"
-	at_terminal "$answer" "$T/$name.run" "$T/$name.tty"
+	at_terminal "$T/$name.run" "$T/$name.tty" "$ASKED" "$answer$ENTER"
 }
 
 # refused WHAT WORDS HEAD SCRIPT: sign ends with 1 and those words, asks
@@ -162,6 +189,7 @@ head -c $(($(wc -c < "$T/good.zytest") - 1)) "$T/good.zytest" > "$T/bad.zytest"
 changed "the last byte cut" "the script is not the one the header names" "$T/bad.zytest"
 tty other 220 sign "$T/head" "$T/script" "$T/other.zytest" "$T/other.pem"
 expect "a key whose public half is not the system's does not sign" $? 1
+[ ! -e "$T/other.zytest" ]; expect "and writes no file" $? 0
 (export ZYPEROS_UPDATE_KEYS="$T/other"; tty other 220 sign "$T/head" "$T/script" "$T/other.zytest" "$T/other.pem")
 expect "signed with another key" $? 0
 changed "a file signed with another key" "which this system does not have" "$T/other.zytest"
@@ -186,7 +214,7 @@ done
 cat > "$T/piped.run" <<EOT
 echo 220 | sh '$ROOT/tools/board-test.sh' sign '$T/head' '$T/script' '$T/no.zytest' '$KEY'
 EOT
-at_terminal 999 "$T/piped.run" "$T/out"
+at_terminal "$T/piped.run" "$T/out" "$ASKED" "999$ENTER"
 expect "the number on its input is not read" "$? $([ -e "$T/no.zytest" ] && echo file)" "1 "
 says "the one typed is" "$T/out" "not signed"
 
@@ -194,7 +222,7 @@ says "the one typed is" "$T/out" "not signed"
 cat > "$T/quiet.run" <<EOT
 exec sh '$ROOT/tools/board-test.sh' sign '$T/head' '$T/script' '$T/quiet.zytest' '$KEY' > /dev/null 2>&1
 EOT
-at_terminal 220 "$T/quiet.run" "$T/out"
+at_terminal "$T/quiet.run" "$T/out" "$ASKED" "220$ENTER"
 expect "with its output thrown away it signs" $? 0
 says "and the terminal still shows the script" "$T/out" "    3  test)	line_on blue ;;"
 says "and the question" "$T/out" "to sign:"
@@ -257,6 +285,72 @@ expect "a fix is signed" $? 0
 says "as a fix" "$T/fix.tty" "Fix 220: Which Light Is Which"
 says "with what it changes" "$T/fix.tty" "Changes: light-rest blue"
 says "and that it runs at each start" "$T/fix.tty" "Runs at each start"
+
+# A backslash in the file's words is a backslash on the screen: an echo that
+# read \033[8m, \r or \c as written would hide the script under them
+hname='Lights \033[8m \r \c end'
+hsays='It says \033[8m and \r and \c, then this.'
+{
+	printf 'name %s\nsays %s\n' "$hname" "$hsays"
+	grep -vE '^(name|says) ' "$T/head"
+} > "$T/h"
+tty escapes 220 sign "$T/h" "$T/script" "$T/escapes.zytest" "$KEY"
+expect "words with backslashes are signed" $? 0
+sh "$ROOT/tools/board-test.sh" show "$T/escapes.zytest" > "$T/escapes.out" 2>&1
+expect "and shown" $? 0
+for f in escapes.tty escapes.out; do
+	says "$f: the name as it is written" "$T/$f" "Test 220: $hname"
+	says "$f: what it says, to its end" "$T/$f" "$hsays"
+	silent "$f: no escape byte" "$T/$f" "$(printf '\033')"
+done
+# The same for the reader's words, and for the name of the file written
+cat > "$T/loud" <<'EOT'
+#!/bin/sh
+printf '%s\n' 'test: \033[8m \c the end'
+exit 1
+EOT
+chmod +x "$T/loud"
+(export BOARD_TEST_READER="$T/loud"; tty loud 220 sign "$T/head" "$T/script" "$T/no.zytest" "$KEY")
+says "the reader's words as they are" "$T/loud.tty" 'test: \033[8m \c the end'
+tty odd 220 sign "$T/head" "$T/script" "$T/a\cb.zytest" "$KEY"
+says "the written file's name as it is" "$T/odd.tty" "signed $T/a\cb.zytest"
+
+# A file that is there is not written over, and nothing is shown
+echo old > "$T/there.zytest"
+mkdir "$T/folder.zytest"
+for out in there folder; do
+	tty there 220 sign "$T/head" "$T/script" "$T/$out.zytest" "$KEY"
+	expect "OUT that is a $out already ends with 1" $? 1
+	says "$out: and says so" "$T/there.tty" "is there already"
+	silent "$out: and shows nothing" "$T/there.tty" "The script,"
+done
+expect "the old file is as it was" "$(cat "$T/there.zytest")" old
+expect "nothing went into the folder" "$(ls -A "$T/folder.zytest")" ""
+
+# The finished file is made beside OUT and renamed there: the reader's last
+# look is at it, and when it fails nothing is left
+mkdir "$T/beside"
+cat > "$T/last" <<EOT
+#!/bin/sh
+[ "\$1" != verify ] || { dirname "\$2" > "$T/last.dir"; echo "test: no"; exit 1; }
+exec "$READER" "\$@"
+EOT
+chmod +x "$T/last"
+(export BOARD_TEST_READER="$T/last"; tty last 220 sign "$T/head" "$T/script" "$T/beside/x.zytest" "$KEY")
+expect "a finished file the reader refuses ends with 1" $? 1
+expect "it was made in OUT's folder" "$(cat "$T/last.dir")" "$T/beside"
+expect "and nothing is left there" "$(ls -A "$T/beside")" ""
+
+# What was typed before the question does not answer it: the number is in the
+# terminal before the command starts, and only Enter is typed at the question
+cat > "$T/early.run" <<EOT
+echo ready
+read -r go < /dev/tty
+exec sh '$ROOT/tools/board-test.sh' sign '$T/head' '$T/script' '$T/early.zytest' '$KEY'
+EOT
+at_terminal "$T/early.run" "$T/out" ready "go${ENTER}220$ENTER" "$ASKED" "$ENTER"
+expect "the number typed ahead of the question does not sign" "$? $([ -e "$T/early.zytest" ] && echo file)" "1 "
+says "it was not taken for the answer" "$T/out" "not signed"
 
 sh "$ROOT/tools/board-test.sh" show "$T/good.zytest" > "$T/out" 2>&1
 expect "show a signed file" $? 0
