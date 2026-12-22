@@ -11,6 +11,7 @@ the cases where it never ends.
 
 Needs OpenSSL 3 or newer, as signing does; skips without."""
 from concurrent.futures import ThreadPoolExecutor
+import fcntl
 import hashlib
 import os
 from pathlib import Path
@@ -71,7 +72,7 @@ class Run:
     """One run of the helper. drive(run, status) is called on each new status
     and may call say()"""
 
-    def __init__(self, script, drive=None, program=PROGRAM, version='1.1.3', change=None, folder=None, **header):
+    def __init__(self, script, drive=None, program=PROGRAM, version='1.1.3', change=None, folder=None, pass_fds=(), start=(), **header):
         self.top = Path(folder or tempfile.mkdtemp(dir=TMP))
         self.dir, self.out = self.top / 'run', self.top / 'out'
         card = self.top / 'card'
@@ -87,7 +88,7 @@ class Run:
         self.drive = drive
         self.seen = []
         self.at = time.monotonic()
-        self.p = subprocess.Popen(self.args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        self.p = subprocess.Popen([*start, *self.args], pass_fds=pass_fds, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.PIPE, env=dict(os.environ, FROM_LAUNCHER='yes'))
 
     def look(self):
@@ -252,6 +253,7 @@ def bad_words():
         ('a question of 9000 bytes', f'ask color {"q" * 9000} Red', 'too long'),
         ('an answer of 49 bytes', f'ask color "Which?" {"a" * 49}', 'an answer is over 48 bytes'),
         ('an empty answer', 'ask color "Which?" Red ""', 'an answer is empty'),
+        ('Not Sure of the script\'s own', 'ask color "Which?" Red "Not Sure"', 'Not Sure is added'),
         ('a step past the last', 'step 3 2 "Three"', 'step'),
         ('a step that is no number', 'step 1x 2 "One"', 'step'),
         ('a step with no words', 'step 1 2', 'step'),
@@ -300,6 +302,60 @@ def helper_told_to_end():
             lambda run, s: s['state'] == 'ask' and run.p.send_signal(signal.SIGTERM)).finish()
     yield from ended('SIGTERM, the launcher gone, is a stop', r, 'stopped', 10)
     yield from undone('SIGTERM', r)
+
+
+@case
+def helper_told_to_end_in_undo():
+    def drive(run, s):
+        if s['state'] == 'undo':
+            # Opens when the undo reads, and the signal is sent then
+            with open(run.top / 'go', 'w') as f:
+                run.p.send_signal(signal.SIGTERM)
+                f.write('go\n')
+    top = Path(tempfile.mkdtemp(dir=TMP))
+    os.mkfifo(top / 'go')
+    r = Run('test) : ;;\nundo) echo undo >> "$out"; read -r x < "$top/go"; echo back >> "$out" ;;', drive, folder=top).finish()
+    yield from ended('SIGTERM in the undo', r, 'done', 0)
+    yield from expect('the undo ran once, to its end', r.scratch, 'undo\nback\n')
+
+
+@case
+def helper_told_to_end_before_the_script():
+    # Blocked and sent before the helper is: it is waiting when the helper
+    # unblocks it, which is before the script is started
+    start = [sys.executable, '-c', 'import os, signal, sys\n'
+             'signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})\n'
+             'os.kill(os.getpid(), signal.SIGTERM)\n'
+             'os.execv(sys.argv[1], sys.argv[1:])']
+    r = Run('test) sleep 40; echo on >> "$out" ;;\n' + UNDO, start=start).finish()
+    yield from ended('SIGTERM before the script\'s first line', r, 'stopped', 10)
+    yield from expect('the script did not go on, the undo ran once', r.scratch, 'undo\n')
+
+
+@case
+def words_after_term():
+    r = Run('''test) trap 'step 1 1 "Back"; echo "step $?" >> "$out"; exit 0' TERM
+	ask color "Which?" Red; while :; do sleep 1; done ;;
+''' + UNDO, answers('stop')).finish()
+    yield from ended('a step in the test\'s TERM trap', r, 'stopped', 10)
+    yield from expect('is refused', r.scratch, 'step 2\nundo\n')
+    yield from expect('with words that fit it and an undo', 'step and ask are not for a test that is ending\n' in r.read('log'), True)
+
+
+@case
+def no_open_files():
+    # A pipe the starter left open, high up: the shell takes low numbers
+    ends = os.pipe()
+    fds = [fcntl.fcntl(fd, fcntl.F_DUPFD, 100) for fd in ends]
+    try:
+        r = Run(f'test) for n in 0 1 2 {fds[0]} {fds[1]}; do [ -e /dev/fd/$n ] && echo $n >> "$out"; done; : ;;\n' + UNDO,
+                pass_fds=fds)
+    finally:
+        for fd in (*ends, *fds):
+            os.close(fd)
+    r.finish()
+    yield from ended('a helper started with a pipe left open', r, 'done', 0)
+    yield from expect('the script has its own three and not the pipe', r.scratch, '0\n1\n2\nundo\n')
 
 
 @case

@@ -141,6 +141,11 @@ static bool do_ask(bt_run *r, int argc, char **argv)
 	}
 	for (i = 0; i < n; i++)
 		if (!words_ok(r, "an answer", argv[3 + i], BT_ANSWER_MAX)) return false;
+	for (i = 0; i < n; i++)
+		if (!strcmp(argv[3 + i], NOT_SURE)) {
+			bt_fail(r, NOT_SURE " is added to every question: not one of the script's answers");
+			return false;
+		}
 	strcpy(r->key, argv[1]);
 	strcpy(r->question, argv[2]);
 	for (i = 0; i < n; i++) strcpy(r->answer[i], argv[3 + i]);
@@ -188,7 +193,7 @@ static void request(bt_run *r, char *s, size_t len)
 	if (bt_words[k] && (!r->undoing || commands[k].in_undo)) {
 		if (commands[k].run(r, argc, argv)) return;
 	} else if (bt_words[k]) {
-		bt_log(r, "step and ask are not for an undo\n");
+		bt_log(r, "step and ask are not for a test that is ending\n");
 	} else {
 		bt_fail(r, "a command this ZyperOS does not know");
 	}

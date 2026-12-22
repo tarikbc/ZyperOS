@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -222,8 +223,9 @@ static void script_process(const bt_run *r, const char *part)
 	char *argv[] = { "/bin/sh", script, (char *)part, NULL };
 	char *env[] = { path, "HOME=/tmp", sock, NULL };
 	struct sigaction dfl;
+	struct rlimit lim;
 	sigset_t none;
-	int null, sig;
+	int null, sig, fd, maxfd;
 
 	bt_path(r, "script", script);
 	snprintf(path, sizeof path, "PATH=%s/bin:/usr/sbin:/usr/bin:/sbin:/bin", r->dir);
@@ -232,6 +234,12 @@ static void script_process(const bt_run *r, const char *part)
 	setpgid(0, 0);
 	null = open("/dev/null", O_RDONLY | O_CLOEXEC);
 	if (null < 0 || dup2(null, 0) < 0 || dup2(r->log_in, 1) < 0 || dup2(r->log_in, 2) < 0 || chdir("/")) _exit(127);
+
+	/* The script has these three and nothing else of the helper's or of who
+	 * started it (spawn.c does the same, and says why by number) */
+	maxfd = getrlimit(RLIMIT_NOFILE, &lim) == 0 && lim.rlim_cur != RLIM_INFINITY &&
+	        lim.rlim_cur < 65536 ? (int)lim.rlim_cur : 65536;
+	for (fd = 3; fd < maxfd; fd++) close(fd);
 
 	/* An ignored signal stays ignored across exec. Only then unblocked: a
 	 * TERM that came since the fork ends this process, as it must, and does
