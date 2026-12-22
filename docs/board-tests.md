@@ -187,7 +187,9 @@ Before typing the number, check:
   and `version` and `ends` are no wider than the test needs.
 
 The player copies the `.zytest` file into the card's `Tests` folder, and
-finds it in **MENU > Help > Tests and Fixes**.
+finds it in **MENU > Help > Tests and Fixes**. What runs is the file that was
+listed there, byte for byte: after another one is copied over it, ZyperOS says
+that the test has changed and reads the folder again.
 
 To check the reader, the helper and the signing after a change to them:
 `make check-board-test check-board-test-walk`.

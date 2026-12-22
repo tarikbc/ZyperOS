@@ -13300,7 +13300,10 @@ more marks above and below it, and a byte that is no letter drawn as `?`, so
 nothing in it is hidden. *What It Sends* is read-only, with **B** Back: the
 handheld, the version, your answers, this test's log. Start Test
 says why where it cannot: the battery under 20% with no charger, a game open,
-an update downloading, the last test still ending.
+an update downloading, the last test still ending. Where the file on the card
+is not the one listed any more, signed or not, Start Test and Read the Script
+say "The test has changed on the card. Open it again.", the page closes and
+the tests are read anew.
 
 **A running test** is one panel:
 

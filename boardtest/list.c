@@ -21,7 +21,7 @@
 typedef struct {
 	const char *fit, *kind;
 	int item, limit, lines;
-	char id[41], name[65], says[201], path[256];
+	char id[41], name[65], says[201], path[256], sum[65];   /* sum: "" for a file not read */
 } entry;
 
 /* A test is NAME.zytest. A dot file is not one: a Mac leaves ._NAME.zytest
@@ -57,8 +57,8 @@ static void look(entry *e, const char *file, bool large, const char *keys, const
 	memcpy(e->name, file, n);
 
 	data = large ? NULL : bt_read_test(e->path, &len, err, sizeof err);
-	if (data && zt_parse(data, len, &h, err, sizeof err) && zt_verify(data, &h, keys, err, sizeof err) &&
-	    zt_script_ok(data, len, &h)) {
+	if (data && zt_sum(data, len, e->sum) && zt_parse(data, len, &h, err, sizeof err) &&
+	    zt_verify(data, &h, keys, err, sizeof err) && zt_script_ok(data, len, &h)) {
 		e->fit = fits[zt_fits(&h, here)];
 		e->kind = h.kind == ZT_FIX ? "fix" : "test";
 		e->item = h.item;
@@ -144,8 +144,8 @@ static bool put(const char *out, const entry *list, size_t n)
 	for (i = 0; i < n; i++) {
 		const entry *e = list + i;
 
-		fprintf(f, "%s\t%s\t%d\t%s\t%d\t%d\t%s\t%s\t%s\n", e->fit, e->kind, e->item, e->id, e->limit,
-		        e->lines, e->name, e->says, e->path);
+		fprintf(f, "%s\t%s\t%d\t%s\t%d\t%d\t%s\t%s\t%s\t%s\n", e->fit, e->kind, e->item, e->id, e->limit,
+		        e->lines, e->name, e->says, e->path, e->sum);
 	}
 	ok = !ferror(f) && !fflush(f);
 	err = errno;

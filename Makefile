@@ -1008,8 +1008,8 @@ check-board-test: build-native/boardtest-model-check build-native/zytest-check b
 	@sh tools/board-test-check.sh
 	@python3 tools/board-test-run-check.py
 
-BT_MODEL_SRC = tools/boardtest-model-check.c src/boardtest.c src/atomic.c
-build-native/boardtest-model-check: $(BT_MODEL_SRC) src/boardtest.h boardtest/bounds.h src/atomic.h $(I18N_SRC) FORCE
+BT_MODEL_SRC = tools/boardtest-model-check.c src/boardtest.c src/atomic.c src/cableid.c
+build-native/boardtest-model-check: $(BT_MODEL_SRC) src/boardtest.h boardtest/bounds.h src/atomic.h src/cableid.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -D_GNU_SOURCE $(CHECK_SAN) -o $@ $(BT_MODEL_SRC)
 

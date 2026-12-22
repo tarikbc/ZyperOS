@@ -421,8 +421,14 @@ sys.exit(subprocess.run(sys.argv[1:], timeout=30).returncode)' \
 		"$TESTS" list "$1" --out "$2" --keys "$T/keys" --handheld r36s \
 		--board "R36S clone: R36 Ultra V2" --version 1.1.3 --today "$3" > "$T/out" 2>&1
 }
-# line FIT KIND ITEM ID LIMIT LINES NAME SAYS FILE
-line() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$C/$9"; }
+# line FIT KIND ITEM ID LIMIT LINES NAME SAYS FILE, and the file's SHA-256: none
+# for the one too large to be read
+line() {
+	sum=
+	[ "$9" = huge.zytest ] ||
+		sum=$(python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$C/$9")
+	printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$C/$9" "$sum"
+}
 says_it='It turns 5 lights on, one at a time, and asks what you see.'
 {
 	line other test 900 900-other 300 5 'Another One' "$says_it" other.zytest

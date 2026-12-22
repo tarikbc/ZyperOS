@@ -140,6 +140,8 @@ static struct {
 	btest_answer got[BTEST_KEYS_MAX];
 	int          ngot;
 	bool         drawn, read;          /* its page was; its script was, for The Script and those questions */
+	bool         script;               /* and is there: the file is still the one listed */
+	bool         changed;              /* it is not: the page closes */
 	/* the run */
 	bool         on;
 	long         pid;
@@ -309,10 +311,21 @@ static void script_need(void)
 
 	if (g_bt.read) return;
 	g_bt.read = true;
-	raw = btest_script_read(g_bt.t.path, &len);
+	raw = btest_script_read(g_bt.t.path, g_bt.t.sum, &len);
+	g_bt.script = raw != NULL;
 	g_bt.nasked = raw ? btest_script_asks(raw, g_bt.key, BTEST_KEYS_MAX) : 0;
 	boardtest_script_set(raw, raw ? len : 0);
 	free(raw);
+}
+
+/* The file is not the one whose page this is: said, the page closes (page_key)
+ * and the card's tests are read anew */
+static void changed(app *a)
+{
+	fprintf(stderr, "board tests: %s is not the file that was listed\n", g_bt.t.id);
+	result_message(a, g_bt.t.name, T(S_BOARDTEST_CHANGED));
+	g_bt.changed = true;
+	list_start();
 }
 
 static int page_build(void *ctx, menu_row *rows, int max, const char **heading)
@@ -797,7 +810,8 @@ void boardtest_early(app *a)
 static long run_start(void)
 {
 	static char helper[PATH_MAX], card2[sizeof ((card2_state *)0)->mount];
-	char *argv[] = { helper, "run", g_bt.t.path, "--keys", (char *)keys_dir(), "--run", (char *)btest_at.run,
+	char *argv[] = { helper, "run", g_bt.t.path, "--sum", g_bt.t.sum, "--keys", (char *)keys_dir(),
+	                 "--run", (char *)btest_at.run,
 	                 "--handheld", (char *)btest_at.handheld, "--board", (char *)btest_at.board,
 	                 "--version", (char *)btest_at.version, "--today", (char *)today(),
 	                 "--state", (char *)btest_at.state, "--card", (char *)P_CARD, NULL, NULL, NULL };
@@ -857,6 +871,11 @@ static void test_run(app *a)
 		power_off(a);
 		return;
 	}
+	/* Another file is at the path now, signed or not: not what was read */
+	if (g_bt.pid > 0 && g_bt.exit == BTEST_CHANGED) {
+		changed(a);
+		return;
+	}
 	/* It refused the test, or it never ran: no start, or an end of its own
 	 * (127, a run still there) with nothing said. A journal is not this
 	 * run's then */
@@ -900,12 +919,13 @@ static menu_result page_key(app *a, void *ctx, in_button key, int sel)
 	if (rows[sel].label == T(S_BOARDTEST_START)) test_run(a);
 	else if (rows[sel].label == T(S_BOARDTEST_READ)) {
 		script_need();
-		boardtest_script_screen(a);
+		if (g_bt.script) boardtest_script_screen(a);
+		else changed(a);
 	} else {
 		st = sends_style(a);
 		menu_run(a, &st, sends_build, NULL, a);
 	}
-	return MENU_STAY;
+	return g_bt.changed ? MENU_DONE : MENU_STAY;
 }
 
 /* The page of g_bt.t */
@@ -913,7 +933,7 @@ static void page_open(app *a)
 {
 	menu_style st = page_style(a);
 
-	g_bt.drawn = g_bt.read = false;
+	g_bt.drawn = g_bt.read = g_bt.script = g_bt.changed = false;
 	menu_run(a, &st, page_build, page_key, a);
 	boardtest_script_set(NULL, 0);
 }
@@ -1021,6 +1041,7 @@ bool boardtest_shot(app *a, const char *state)
 	static const struct { const char *name; str_id why; } no[] = {
 		{ "battery", S_BOARDTEST_BATTERY }, { "game", S_BOARDTEST_GAME }, { "update", S_BOARDTEST_UPDATE },
 		{ "busy", S_BOARDTEST_BUSY }, { "no-start", S_BOARDTEST_NO_START },
+		{ "changed", S_BOARDTEST_CHANGED },
 	};
 	char text[512];
 	size_t i;

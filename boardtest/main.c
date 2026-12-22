@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* zyperos-tests: Board Tests' program.
  *
- *   zyperos-tests run FILE --keys DIR --run DIR --handheld H --board B
- *                 --version V --today N --state DIR --card DIR...
+ *   zyperos-tests run FILE --sum HEX --keys DIR --run DIR --handheld H
+ *                 --board B --version V --today N --state DIR --card DIR...
  *   zyperos-tests list DIR --out FILE --keys DIR --handheld H --board B
  *                 --version V --today N
  *
- * run: runs the signed test in FILE (zytest.h) as root. --keys: the public keys;
+ * run: runs the signed test in FILE (zytest.h) as root. --sum: the SHA-256 the
+ * list gave of the whole file, so that what runs is what the player read, and
+ * not another signed test put there since; --keys: the public keys;
  * --run: its folder in RAM (boardtest.h says what is in it); --handheld,
  * --board, --version and --today (20270120, 0 when the clock is not known to
  * be right): what the test must fit; --state: the card's folder for what
@@ -17,7 +19,8 @@
  * the others say what they are held to. Exit status: 0 written, 1 not.
  *
  * Exit status of run: 0 done, 10 stopped, 11 out of time, 12 the script failed, 13
- * refused (nothing ran), 2 used wrongly.
+ * refused (nothing ran), 14 refused as the file is not --sum's any more, or
+ * cannot be read, 2 used wrongly.
  *
  * Under the name of one of the script's words (ask.c) it is that word. */
 #include <limits.h>
@@ -29,8 +32,8 @@
 
 static int usage(void)
 {
-	fprintf(stderr, "usage: zyperos-tests run FILE --keys DIR --run DIR --handheld H --board B "
-	                "--version V --today N --state DIR --card DIR...\n"
+	fprintf(stderr, "usage: zyperos-tests run FILE --sum HEX --keys DIR --run DIR --handheld H "
+	                "--board B --version V --today N --state DIR --card DIR...\n"
 	                "       zyperos-tests list DIR --out FILE --keys DIR --handheld H --board B "
 	                "--version V --today N\n");
 	return 2;
@@ -73,10 +76,12 @@ static int run(int argc, char **argv, const char *self)
 
 		if (common(k, v, &o.keys, &o.here, &today)) continue;
 		if (!strcmp(k, "--run")) o.run = v;
+		else if (!strcmp(k, "--sum")) o.sum = v;
 		else if (!strcmp(k, "--state")) o.state = v;
 		else if (!strcmp(k, "--card") && o.ncard < BT_CARDS) o.card[o.ncard++] = v;
 		else return usage();
 	}
+	if (!o.sum || strspn(o.sum, "0123456789abcdef") != 64 || o.sum[64]) return usage();
 	if (i != argc || !complete(o.keys, &o.here, today) || !o.run || !o.state || !o.ncard) return usage();
 	return bt_run_test(&o);
 }

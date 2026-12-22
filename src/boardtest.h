@@ -10,7 +10,8 @@
  * which they flush to: a screen draws its frame first. A reader takes whole
  * lines only and passes over what it does not know.
  *
- * No SDL: tools/boardtest-model-check.c links it with src/atomic.c alone. */
+ * No SDL: tools/boardtest-model-check.c links it with src/atomic.c and
+ * src/cableid.c (its SHA-256) alone. */
 #ifndef ZYPEROS_BOARDTEST_H
 #define ZYPEROS_BOARDTEST_H
 
@@ -25,6 +26,7 @@
 #define BTEST_LOG_KEEP (256L * 1024)     /* of the blocks before the new one */
 #define BTEST_KEYS_MAX 32                /* a test's questions */
 #define BTEST_END_S    BT_END_S          /* the most a helper told to stop takes to end */
+#define BTEST_CHANGED  BT_CHANGED_EXIT   /* the exit status of a run whose file is not btest_test's sum any more */
 
 /* Where things are and what this handheld is, set by the caller before the
  * first call that needs them (and by the check, to folders of its own) */
@@ -36,16 +38,19 @@ typedef struct {
 } btest_place;
 extern btest_place btest_at;
 
-typedef struct { char fit[8], id[41], name[65], says[201], path[256]; int item, limit, lines; } btest_test;
+/* sum: the SHA-256 of the file as it was listed, lowercase hex; "" for a
+ * damaged one that was not read */
+typedef struct { char fit[8], id[41], name[65], says[201], path[256], sum[65]; int item, limit, lines; } btest_test;
 /* The list zyperos-tests wrote: how many of its tests, max at most, are in
  * out. None when the file is not there */
 int btest_list_read(const char *file, btest_test *out, int max);
 
 /* A test file's script, for The Script: its bytes after the header, ended
  * with a NUL that *len does not count; the caller's to free. NULL for a file
- * that is not there or has no header. To be read by a person: what runs is
- * the copy the helper checks */
-char *btest_script_read(const char *file, size_t *len);
+ * that is not there, that is not the one of this sum (the list's) or that has
+ * no header. To be read by a person: the helper reads the file again, and
+ * holds it to the same sum */
+char *btest_script_read(const char *file, const char *sum, size_t *len);
 /* The keys of the questions a script asks, each once, in its order, as far as
  * its text names them (a key the shell makes is not one); how many, max at
  * most, are in keys */

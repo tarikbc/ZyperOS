@@ -164,6 +164,7 @@ typedef enum {
 	S_BOARDTEST_UPDATE,
 	S_BOARDTEST_BUSY,
 	S_BOARDTEST_NO_START,
+	S_BOARDTEST_CHANGED,
 	/* res/strings/books.txt */
 	S_BOOKS_FINISHED,
 	/* res/strings/bt.txt */

@@ -343,6 +343,7 @@ EXTRA = {
     "boardtest-update": ("demo", "PS1", ["--boardtest", "update"]),
     "boardtest-busy": ("demo", "PS1", ["--boardtest", "busy"]),
     "boardtest-no-start": ("demo", "PS1", ["--boardtest", "no-start"]),
+    "boardtest-changed": ("demo", "PS1", ["--boardtest", "changed"]),
     # The test: before its first step, a step, a question, one longer than a
     # heading, putting it back
     "boardtest-starting": ("demo", "PS1", ["--boardtest", "starting"]),

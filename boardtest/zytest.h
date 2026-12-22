@@ -41,6 +41,9 @@ typedef enum { ZT_FITS, ZT_OTHER_HANDHELD, ZT_OLD_ZYPEROS, ZT_NEW_ZYPEROS, ZT_EN
 bool zt_parse(const char *data, size_t len, zt_header *h, char *err, size_t errn);
 /* The header's signature; data is what h was read from */
 bool zt_verify(const char *data, const zt_header *h, const char *keys_dir, char *err, size_t errn);
+/* The SHA-256 of data in lowercase hex: a whole file's says which bytes the
+ * launcher's list, its page and its run are of */
+bool zt_sum(const char *data, size_t len, char hex[65]);
 /* data is the whole file: the script has the header's size and SHA-256, and
  * nothing follows it */
 bool zt_script_ok(const char *data, size_t len, const zt_header *h);

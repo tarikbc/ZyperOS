@@ -11,6 +11,7 @@
 
 #include "atomic.h"
 #include "boardtest.h"
+#include "cableid.h"
 
 #define STATUS_CAP  4096
 #define ANSWERS_CAP (64u << 10)        /* far more presses than 900 seconds hold */
@@ -146,27 +147,31 @@ static bool flush_folder(const char *path)
 
 /* ---- the list ---- */
 
-/* fit kind item id limit lines name says path, tabs between; kind, id and
- * says are empty for a damaged one */
+/* 64 lowercase hex digits */
+static bool is_sum(const char *s) { return strspn(s, "0123456789abcdef") == 64 && !s[64]; }
+
+/* fit kind item id limit lines name says path sum, tabs between; kind, id and
+ * says are empty for a damaged one, whose sum may be */
 static bool list_line(char *s, btest_test *t)
 {
-	char *f[9];
+	char *f[10];
 	int n = 0;
 
 	for (;;) {
 		char *tab = strchr(s, '\t');
 
-		if (n == 9) return false;
+		if (n == 10) return false;
 		f[n++] = s;
 		if (!tab) break;
 		*tab = 0;
 		s = tab + 1;
 	}
 	memset(t, 0, sizeof *t);
-	return n == 9 && *f[0] && fits(t->fit, sizeof t->fit, f[0]) && number(f[2], &t->item) &&
+	return n == 10 && *f[0] && fits(t->fit, sizeof t->fit, f[0]) && number(f[2], &t->item) &&
 	       fits(t->id, sizeof t->id, f[3]) && number(f[4], &t->limit) && number(f[5], &t->lines) &&
 	       *f[6] && fits(t->name, sizeof t->name, f[6]) && fits(t->says, sizeof t->says, f[7]) &&
-	       *f[8] && fits(t->path, sizeof t->path, f[8]);
+	       *f[8] && fits(t->path, sizeof t->path, f[8]) &&
+	       (is_sum(f[9]) || (!*f[9] && !strcmp(f[0], "damaged"))) && fits(t->sum, sizeof t->sum, f[9]);
 }
 
 int btest_list_read(const char *file, btest_test *out, int max)
@@ -185,13 +190,30 @@ int btest_list_read(const char *file, btest_test *out, int max)
 
 /* ---- the script ---- */
 
-char *btest_script_read(const char *file, size_t *len)
+static bool has_sum(const char *data, size_t n, const char *sum)
+{
+	char hex[65];
+	uint8_t d[32];
+	int i;
+
+	cableid_sha256(data, n, d);
+	for (i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", d[i]);
+	return !strcmp(hex, sum);
+}
+
+char *btest_script_read(const char *file, const char *sum, size_t *len)
 {
 	size_t n;
-	char *data = read_file(file, FILE_CAP, false, &n, NULL), *end;
+	/* A byte more than a test can have, so a longer file is not taken for
+	 * its first part */
+	char *data = read_file(file, FILE_CAP + 1, false, &n, NULL), *end;
 
 	*len = 0;
 	if (!data) return NULL;
+	if (!has_sum(data, n, sum)) {
+		free(data);
+		return NULL;
+	}
 	/* The header ends with its end line and, right after it, the sign one */
 	end = strstr(data, "\nend ");
 	if (end) end = strchr(end + 1, '\n');

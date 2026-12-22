@@ -85,11 +85,15 @@ def signed(folder, script, key='keys', **header):
     return sign(folder, ''.join(f'{k} {v}\n' for k, v in lines.items()), script, key)
 
 
+def file_sum(file):
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
 class Run:
     """One run of the helper. drive(run, status) is called on each new status
     and may call say()"""
 
-    def __init__(self, script, drive=None, program=PROGRAM, version='1.1.3', change=None, folder=None, pass_fds=(), start=(), tree=None, cards=None, state=None, board='R36S clone: R36 Ultra', **header):
+    def __init__(self, script, drive=None, program=PROGRAM, version='1.1.3', change=None, folder=None, pass_fds=(), start=(), tree=None, cards=None, state=None, board='R36S clone: R36 Ultra', stale=False, **header):
         self.top = Path(folder or tempfile.mkdtemp(dir=TMP))
         self.dir, self.out = self.top / 'run', self.top / 'out'
         self.state = Path(state or self.top / 'state')
@@ -101,13 +105,17 @@ class Run:
             cards[0].mkdir(exist_ok=True)
         script = f'#!/bin/sh\nout={self.out}\ntop={self.top}\ncase $1 in\n{script}\nesac\n'
         self.file = signed(self.top, script, **header)
+        # What the launcher read; stale: before the change
+        self.sum = file_sum(self.file)
         if change:
             change(self.file)
+            if not stale:
+                self.sum = file_sum(self.file)
         self.script = script
         self.sys = self.top / 'sys'
         if tree:
             tree(self.sys)
-        self.args = [program, 'run', self.file, '--keys', TMP / 'keys', '--run', self.dir, '--handheld', 'r36s',
+        self.args = [program, 'run', self.file, '--sum', self.sum, '--keys', TMP / 'keys', '--run', self.dir, '--handheld', 'r36s',
                      '--board', board, '--version', version, '--today', '20261222',
                      '--state', self.state, *(a for c in cards for a in ('--card', c))]
         self.drive = drive
@@ -517,9 +525,6 @@ def refused():
         ('a changed script', dict(change=change(b'echo ran', b'echo run')), 'the script is not the one'),
         ('a changed header', dict(change=change(b'item 220', b'item 221')), 'signature'),
         ('a byte added', dict(change=lambda f: f.write_bytes(f.read_bytes() + b'\n')), 'the script is not the one'),
-        ('a file far too long', dict(change=lambda f: f.write_bytes(f.read_bytes() + bytes(400 << 10))), 'too long'),
-        ('no file', dict(change=lambda f: f.unlink()), 'No such file'),
-        ('a folder', dict(change=lambda f: (f.unlink(), f.mkdir())), 'not a file'),
         ('another handheld', dict(handheld='brick'), 'another handheld'),
         ('an older ZyperOS', dict(version='1.1.2'), 'newer ZyperOS'),
         ('a newer ZyperOS', dict(version='1.3.0'), 'older ZyperOS'),
@@ -535,16 +540,62 @@ def refused():
 
 
 @case
+def not_the_one_read():
+    """The run is of the bytes the launcher read, not of whatever is at that
+    path now: the exit status says so, and nothing of the last run is touched"""
+    first = Run('test) ask color "Which?" Red; echo one >> "$out" ;;\n' + UNDO, answers(0)).finish()
+    yield from ended('a test is done', first, 'done', 0)
+    kept = {n: first.read(n) for n in ('answers', 'log', 'script')}
+    journal = first.journal()
+    other = 'test) echo other >> "$out" ;;\nundo) echo other >> "$out" ;;'
+
+    def another(f):
+        # Signed with the same key, with the same id
+        signed(f.parent, f'#!/bin/sh\nout={f.parent}/out\ncase $1 in\n{other}\nesac\n')
+    cases = [
+        ('another signed test of the same id', another, 'not the one that was read'),
+        ('a byte added', lambda f: f.write_bytes(f.read_bytes() + b'\n'), 'not the one that was read'),
+        ('a file far too long', lambda f: f.write_bytes(f.read_bytes() + bytes(400 << 10)), 'too long'),
+        ('no file', lambda f: f.unlink(), 'No such file'),
+        ('a folder', lambda f: (f.unlink(), f.mkdir()), 'not a file'),
+    ]
+    for what, change, words in cases:
+        r = Run('test) echo ran >> "$out" ;;\n' + UNDO, folder=first.top, change=change, stale=True).finish()
+        yield from ended(f'{what} where the one read was', r, 'refused', 14)
+        yield from expect(f'{what}: the error says why', words in r.end.get('error', ''), True)
+        yield from expect(f'{what}: nothing ran', r.scratch, 'one\nundo\n')
+        yield from expect(f'{what}: the last run\'s files and journal are as they were',
+                          ({n: r.read(n) for n in kept}, r.journal()), (kept, journal))
+        if r.file.is_dir():
+            r.file.rmdir()
+    r = Run('test) echo ran >> "$out" ;;\n' + UNDO).finish()
+    at = r.args.index('--sum')
+    for what, args in (('no sum', []), ('a sum cut short', ['--sum', r.sum[:-1]]), ('a sum in capitals', ['--sum', 'A' * 64])):
+        got = subprocess.run([*r.args[:at], *args, *r.args[at + 2:]], capture_output=True, timeout=HANG)
+        yield from expect(f'{what} is used wrongly', got.returncode, 2)
+
+
+@case
 def asked_while_starting():
     """The launcher may ask whether a test runs at any moment: no helper that
     starts meanwhile is refused for it"""
     top = Path(tempfile.mkdtemp(dir=TMP))
     asker = subprocess.Popen([MODEL, 'asks', top / 'run'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     ends = []
-    for _ in range(20):
-        r = Run('test) : ;;\n' + UNDO, folder=top).finish()
-        ends.append((r.code, 'error busy' in r.stderr.splitlines()))
-    asked, ran = map(int, asker.communicate(timeout=HANG)[0].split())
+    try:
+        for n in range(20):
+            r = Run('test) : ;;\n' + UNDO, folder=top).finish()
+            ends.append((r.code, 'error busy' in r.stderr.splitlines()))
+            assert asker.poll() is None, f'{MODEL.name} asks ended with {asker.returncode}, at helper {n + 1} of 20'
+        try:
+            said = asker.communicate(timeout=HANG)[0]
+        except subprocess.TimeoutExpired:
+            raise AssertionError(f'{MODEL.name} asks did not end {HANG} s after its input did') from None
+        assert asker.returncode == 0, f'{MODEL.name} asks ended with {asker.returncode}'
+    finally:
+        asker.kill()
+        asker.wait()
+    asked, ran = map(int, said.split())
     yield from expect('20 helpers start and end while asked, none refused as busy', ends, [(0, False)] * 20)
     yield from expect('(asked 200 times or more, some while one ran)', (asked >= 200, ran > 0), (True, True))
 
@@ -1136,7 +1187,7 @@ def which_light_test():
         yield from expect('all let go', (r.light(), r.light('blue:status') if led else '1', r.read('held'), r.restart(),
                                          sorted(p.name for p in (r.sys / 'class' / 'gpio').glob('gpio[0-9]*'))),
                           ('3', '1', None, False, []))
-    keys = subprocess.run([MODEL, 'keys', r.file], capture_output=True, text=True, timeout=HANG).stdout.split()
+    keys = subprocess.run([MODEL, 'keys', r.file, r.sum], capture_output=True, text=True, timeout=HANG).stdout.split()
     yield from expect('the launcher reads all five questions in the script', keys,
                       [f'light-{i}' for i in range(1, 6)])
 

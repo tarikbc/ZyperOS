@@ -694,3 +694,16 @@ ja = テストを開始できませんでした。
 it = Il test non è partito.
 vi = Bài thử không khởi động được.
 ko = 테스트가 시작되지 않았어요.
+
+[boardtest.changed]
+note = On a test's page, after Start Test or Read the Script: the file on the card is not the one this page was made from any more, so nothing ran. The page closes and the list is made anew. Two short sentences; "it" is the test.
+en = The test has changed on the card. Open it again.
+zh-Hans = 存储卡上的测试已更改。请重新打开。
+es = La prueba cambió en la tarjeta. Ábrela de nuevo.
+pt-BR = O teste mudou no cartão. Abra-o de novo.
+fr = Le test a changé sur la carte. Ouvrez-le à nouveau.
+de = Der Test auf der Karte hat sich geändert. Öffne ihn noch einmal.
+ja = カードのテストが変更されています。もう一度開いてください。
+it = Il test sulla scheda è cambiato. Aprilo di nuovo.
+vi = Bài thử trên thẻ đã thay đổi. Hãy mở lại.
+ko = 카드의 테스트가 바뀌었어요. 다시 여세요.

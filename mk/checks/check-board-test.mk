@@ -11,7 +11,8 @@ CHECKS += check-board-test
 #| number typed there, what a terminal would show as something else refused, and the file signed
 #| the one that was shown; and running one (`boardtest/run.c`): its questions and the player's answers,
 #| the words a script may pass, Stop, the time limit, a script and an undo that do not end, the undo
-#| after each, a file changed on the card meanwhile, a file that is refused, and one run at a time;
+#| after each, a file changed on the card meanwhile, a file that is refused, one that is not
+#| the one the launcher listed, by its SHA-256, and one run at a time;
 #| and the LEDs and lines a script turns on (`boardtest/lines.c`, on a tree of files for /sys):
 #| taken, refused (a pin another driver owns, by the pin controller's files), written again, and
 #| let go in every end; and what a script cannot do by mistake (`boardtest/jail.c`, `journal.c`): the

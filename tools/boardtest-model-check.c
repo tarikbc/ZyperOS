@@ -9,8 +9,9 @@
  * tools/board-test-run-check.py asks the launcher's question of real helpers
  * with it: `asks DIR` asks without a break until its input ends, then prints
  * how many times it asked and how many of those a test ran; `running DIR`
- * asks once, exit status 0 when one does. `keys FILE` prints the questions the
- * launcher reads in a test file's script, a line each.
+ * asks once, exit status 0 when one does. `keys FILE SUM` prints the questions
+ * the launcher reads in the script of a test file with that SHA-256, a line
+ * each. How long these may take is that check's to say.
  *
  * No SDL, no device, no helper. */
 #include <fcntl.h>
@@ -27,6 +28,7 @@
 /* Bluetooth's header, which the launcher's screens have: a name of ours that
  * is one of its own fails this build */
 #include "../src/bt.h"
+#include "../src/cableid.h"
 
 static int fails;
 
@@ -75,6 +77,21 @@ static const char *text_of(const char *path)
 	return buf;
 }
 
+/* The SHA-256 of a text, as the helper's list has a file's */
+static const char *sum_of(const char *text)
+{
+	static char hex[65];
+	uint8_t d[32];
+	int i;
+
+	cableid_sha256(text, strlen(text), d);
+	for (i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", d[i]);
+	return hex;
+}
+
+#define SUM_63 "123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+#define SUM    "0" SUM_63
+
 static void lists(void)
 {
 	const char *file = at("list");
@@ -83,27 +100,31 @@ static void lists(void)
 	int n;
 
 	printf("the list\n");
-	put(file, "fits\ttest\t220\t220-lights-1\t300\t5\tWhich Light\tIt turns lights on.\t/c/Tests/a.zytest\n"
-	          "damaged\t\t0\t\t0\t0\tb.zytest\t\t/c/Tests/b.zytest\n");
+	put(file, "fits\ttest\t220\t220-lights-1\t300\t5\tWhich Light\tIt turns lights on.\t/c/Tests/a.zytest\t" SUM "\n"
+	          "damaged\t\t0\t\t0\t0\tb.zytest\t\t/c/Tests/b.zytest\t\n");
 	n = btest_list_read(file, t, 8);
 	CHECK(n == 2 && !strcmp(t[0].fit, "fits") && t[0].item == 220 && !strcmp(t[0].id, "220-lights-1") &&
 	      t[0].limit == 300 && t[0].lines == 5 && !strcmp(t[0].name, "Which Light") &&
-	      !strcmp(t[0].says, "It turns lights on.") && !strcmp(t[0].path, "/c/Tests/a.zytest"),
+	      !strcmp(t[0].says, "It turns lights on.") && !strcmp(t[0].path, "/c/Tests/a.zytest") &&
+	      !strcmp(t[0].sum, SUM),
 	      "a test's line, every field");
-	CHECK(n == 2 && !strcmp(t[1].fit, "damaged") && !*t[1].id && !*t[1].says && !strcmp(t[1].name, "b.zytest"),
+	CHECK(n == 2 && !strcmp(t[1].fit, "damaged") && !*t[1].id && !*t[1].says && !strcmp(t[1].name, "b.zytest") && !*t[1].sum,
 	      "a damaged one, its empty fields where they are");
 	CHECK(btest_list_read(file, t, 1) == 1, "no more than asked for");
 	put(file, "");
 	CHECK(btest_list_read(file, t, 8) == 0, "an empty file");
 	CHECK(btest_list_read(at("nothing"), t, 8) == 0, "a missing file");
-	put(file, "fits\ttest\t1\ta\t1\t1\tA\tS\t/a\nfits\ttest\t2\tb\t1\t1\tB\tS\t/b");
+	put(file, "fits\ttest\t1\ta\t1\t1\tA\tS\t/a\t" SUM "\nfits\ttest\t2\tb\t1\t1\tB\tS\t/b\t" SUM);
 	CHECK(btest_list_read(file, t, 8) == 1 && t[0].item == 1, "a line cut before its end does not count");
-	snprintf(big, sizeof big, "fits\ttest\t1\ta\t1\t1\t%0100d\tS\t/a\n"     /* a name too long */
-	         "fits\ttest\t1\ta\t1\t1\tA\tS\t/a\tmore\n"                     /* a field too many */
-	         "fits\ttest\t1\ta\t1\tA\tS\t/a\n"                              /* one too few */
-	         "fits\ttest\tx\ta\t1\t1\tA\tS\t/a\n"                           /* not a number */
+	snprintf(big, sizeof big, "fits\ttest\t1\ta\t1\t1\t%0100d\tS\t/a\t" SUM "\n"     /* a name too long */
+	         "fits\ttest\t1\ta\t1\t1\tA\tS\t/a\t" SUM "\tmore\n"             /* a field too many */
+	         "fits\ttest\t1\ta\t1\t1\tA\tS\t/a\n"                           /* one too few */
+	         "fits\ttest\t1\ta\t1\t1\tA\tS\t/a\t\n"                         /* a test with no sum */
+	         "fits\ttest\t1\ta\t1\t1\tA\tS\t/a\t" SUM "0\n"               /* a sum too long */
+	         "fits\ttest\t1\ta\t1\t1\tA\tS\t/a\tG" SUM_63 "\n"           /* not a sum */
+	         "fits\ttest\tx\ta\t1\t1\tA\tS\t/a\t" SUM "\n"                 /* not a number */
 	         "something\n\n"
-	         "old\ttest\t3\tc\t1\t1\tC\tS\t/c\n", 0);
+	         "old\ttest\t3\tc\t1\t1\tC\tS\t/c\t" SUM "\n", 0);
 	put(file, big);
 	CHECK(btest_list_read(file, t, 8) == 1 && t[0].item == 3, "a line it does not know is passed over");
 }
@@ -367,21 +388,26 @@ static void scripts(void)
 	printf("the script and its questions\n");
 	snprintf(whole, sizeof whole, "%s%s", head, sh);
 	put(file, whole);
-	got = btest_script_read(file, &len);
+	got = btest_script_read(file, sum_of(whole), &len);
 	CHECK(got && len == strlen(sh) && !strcmp(got, sh), "the script, from after the signature");
 	n = got ? btest_script_asks(got, keys, 4) : 0;
 	CHECK(n == 3 && !strcmp(keys[0], "one") && !strcmp(keys[1], "two") && !strcmp(keys[2], "three"),
 	      "its questions, each once, in the script's order");
 	CHECK(got && btest_script_asks(got, keys, 2) == 2, "no more than there is room for");
 	free(got);
+	whole[strlen(whole) - 3] = 'x';
+	put(file, whole);
+	whole[strlen(whole) - 3] = 'p';
+	CHECK(!btest_script_read(file, sum_of(whole), &len) && !len, "another file than the one listed: none");
+	CHECK(!btest_script_read(file, "", &len), "with no sum: none");
 	put(file, head);
-	got = btest_script_read(file, &len);
+	got = btest_script_read(file, sum_of(head), &len);
 	CHECK(got && !len && !btest_script_asks(got, keys, 4), "an empty script");
 	free(got);
 	put(file, sh);
-	CHECK(!btest_script_read(file, &len) && !len, "not a test file: none");
+	CHECK(!btest_script_read(file, sum_of(sh), &len) && !len, "not a test file: none");
 	unlink(file);
-	CHECK(!btest_script_read(file, &len), "no file: none");
+	CHECK(!btest_script_read(file, sum_of(sh), &len), "no file: none");
 }
 
 static void saves(void)
@@ -499,13 +525,13 @@ static int ask(const char *dir, bool once)
 	return 0;
 }
 
-static int print_keys(const char *file)
+static int print_keys(const char *file, const char *sum)
 {
 	char keys[16][33], *script;
 	size_t len;
 	int i, n;
 
-	script = btest_script_read(file, &len);
+	script = btest_script_read(file, sum, &len);
 	if (!script) return 1;
 	n = btest_script_asks(script, keys, 16);
 	for (i = 0; i < n; i++) puts(keys[i]);
@@ -517,10 +543,11 @@ int main(int argc, char **argv)
 {
 	char cmd[400];
 
-	alarm(60);
 	if (argc == 3 && !strcmp(argv[1], "asks")) return ask(argv[2], false);
 	if (argc == 3 && !strcmp(argv[1], "running")) return ask(argv[2], true);
-	if (argc == 3 && !strcmp(argv[1], "keys")) return print_keys(argv[2]);
+	if (argc == 4 && !strcmp(argv[1], "keys")) return print_keys(argv[2], argv[3]);
+	/* Only ends a check that would hang */
+	alarm(60);
 	if (!mkdtemp(top)) {
 		perror("mkdtemp");
 		return 1;

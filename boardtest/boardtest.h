@@ -71,13 +71,13 @@
 #define BT_LONGEST     "/status.new"
 
 /* How a run ended, which is the exit status too */
-typedef enum { BT_RUNNING = -1, BT_DONE = 0, BT_STOPPED = 10, BT_TIMEOUT = 11, BT_FAILED = 12, BT_REFUSED = 13 } bt_end;
+typedef enum { BT_RUNNING = -1, BT_DONE = 0, BT_STOPPED = 10, BT_TIMEOUT = 11, BT_FAILED = 12, BT_REFUSED = 13, BT_CHANGED = BT_CHANGED_EXIT } bt_end;
 
 /* A command's exit status. 1 is the shell's own for many things */
 enum { BT_WORD_OK = 0, BT_WORD_REFUSED = 2, BT_WORD_AGAIN = 3, BT_WORD_NO_LINE = 4 };
 
 typedef struct {
-	const char *file, *keys, *run, *state;
+	const char *file, *sum, *keys, *run, *state;   /* sum: the SHA-256 the file must have */
 	const char *card[BT_CARDS]; int ncard;
 	zt_here here;
 	const char *self;                  /* this program's own path */
@@ -144,13 +144,15 @@ char *bt_read_test(const char *file, size_t *len, char *err, size_t errn);
 
 /* list.c: the tests in dir, held to here, into out, one line each:
  *
- *   fit kind item id limit lines name says path          (tabs between)
+ *   fit kind item id limit lines name says path sum      (tabs between)
  *
  * fit: fits other old new ended fix damaged. kind: test fix. limit is in
  * seconds, lines the script's. A damaged one has its file's name as name,
- * 0 for the numbers and nothing for kind, id and says. The highest item first,
- * then by name; one line an id. A folder that is not there is an empty list.
- * False when the folder cannot be read or out written, and stderr says why */
+ * 0 for the numbers and nothing for kind, id and says. sum is the SHA-256 of
+ * the whole file, for --sum, and nothing for one that was not read. The
+ * highest item first, then by name; one line an id. A folder that is not there
+ * is an empty list. False when the folder cannot be read or out written, and
+ * stderr says why */
 bool bt_list(const char *dir, const char *out, const char *keys, const zt_here *here);
 
 /* ask.c: the script's commands, in the script's process and in the helper */

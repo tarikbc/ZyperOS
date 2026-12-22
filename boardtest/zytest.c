@@ -320,16 +320,22 @@ bool zt_verify(const char *data, const zt_header *h, const char *keys_dir, char 
 	return fail(err, errn, 0, "%s", what);
 }
 
-bool zt_script_ok(const char *data, size_t len, const zt_header *h)
+bool zt_sum(const char *data, size_t len, char hex[65])
 {
 	unsigned char d[32];
 	unsigned int dn = 0;
+
+	if (EVP_Digest(data, len, d, &dn, EVP_sha256(), NULL) != 1) return false;
+	up_sha256_hex(d, hex);
+	return true;
+}
+
+bool zt_script_ok(const char *data, size_t len, const zt_header *h)
+{
 	char hex[UP_SHA_HEX + 1];
 
 	if (!h->size || h->size > ZT_SCRIPT_MAX || len < h->header_len || len - h->header_len != h->size) return false;
-	if (EVP_Digest(data + h->header_len, h->size, d, &dn, EVP_sha256(), NULL) != 1) return false;
-	up_sha256_hex(d, hex);
-	return !strcmp(hex, h->sha);
+	return zt_sum(data + h->header_len, h->size, hex) && !strcmp(hex, h->sha);
 }
 
 zt_fit zt_fits(const zt_header *h, const zt_here *here)

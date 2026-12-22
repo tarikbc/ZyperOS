@@ -34,6 +34,7 @@ HELPER = ROOT / 'build-native/zyperos-tests'
 KEY_TOOL = ROOT / 'tools/update-key.sh'
 PAGE, NAME = 'Tests and Fixes', 'Which Light Is Which'
 EARLY, BACK, RESTART = 'The Test Stopped Early', 'All is back as it was.', 'Restart the handheld to put all back as it was.'
+CHANGED = 'The test has changed on the card. Open it again.'
 SIX = ['Red', 'Blue', 'Green', 'White', 'Another Color', 'Nothing']
 fails = []
 
@@ -312,8 +313,32 @@ case $1 in test) until ask color "Which color?" {' '.join(f'"{c}"' for c in SIX)
         check(w.step('a', 'Six Colors', 'Start Test') and not done(), 'and nothing started: its page')
         check('0 min' not in w.drawn(), 'the page still says its own test')
 
-        print('a helper that does not start:')
+        print('another signed test of the same id in its place:')
         program = card / 'ZyperOS/zyperos-tests'
+        six, colors = tests / 'c.zytest', dict(id='219-colors-1', item='219')
+        was = six.read_bytes()
+
+        def refusals():
+            return w.text().count('219-colors-1 is not the file that was listed')
+        sign(tmp, six, script.replace('light-', 'other-'), version, name='Other Colors', **colors)
+        w.press('a')
+        check(said(w, CHANGED) and dw.until(lambda: w.at(PAGE)) and refusals() == 1,
+              'Start Test: the test has changed, and its page closes')
+        check(not done() and not journal(), 'nothing of either ran')
+        check(dw.until(lambda: 'Other Colors' in w.drawn()) and w.to('down', 'Other Colors', PAGE),
+              'the tests are listed anew')
+        check(w.step('a', 'Other Colors', 'Start Test') and begin(w), 'opened again: it runs')
+        check(w.step('b', 'Stop the Test') and w.step('right', None) and w.step('a', 'Your Answers') and
+              w.step('b', 'Other Colors', 'Start Test') and w.step('b', PAGE, 'Other Colors'), 'stopped, back to the page')
+        six.write_bytes(was)
+        check(w.step('a', 'Other Colors', 'Start Test') and w.to('down', 'Read the Script'), 'changed before its page opens')
+        w.press('a')
+        check(dw.until(lambda: refusals() == 2 and w.at(PAGE)), 'Read the Script: no other test\'s script, the page closes')
+        check(w.to('down', 'Six Colors', PAGE), 'and the tests are listed anew')
+
+        check(w.step('a', 'Six Colors', 'Start Test'), 'the page of Six Colors')
+
+        print('a helper that does not start:')
         text = 'file /a.zytest\nid 1-old-1\nitem 1\nname Old\nended stopped\n'
         program.unlink()
         program.write_text(f"#!/bin/sh\nprintf '{text}' > '{card}/userdata/tests/running'\nexit 127\n")

@@ -555,6 +555,18 @@ char *bt_read_test(const char *file, size_t *len, char *err, size_t errn)
 	return data;
 }
 
+/* The bytes are the ones the launcher listed and showed. Not told by the id:
+ * two signed files may have one */
+static bool same_file(const bt_run *r, const char *data, size_t len, char *err, size_t errn)
+{
+	char sum[65];
+
+	if (!zt_sum(data, len, sum)) snprintf(err, errn, "the test's file: its SHA-256 could not be made");
+	else if (strcmp(sum, r->o->sum)) snprintf(err, errn, "the test's file is not the one that was read");
+	else return true;
+	return false;
+}
+
 static bool check_test(const bt_run *r, const char *data, size_t len, zt_header *h, char *err, size_t errn)
 {
 	static const char *const why[] = {
@@ -665,15 +677,16 @@ static bool clear_last_run(bt_run *r, char *err, size_t errn)
 	return false;
 }
 
-static int refused(bt_run *r, const char *err)
+/* Nothing ran. end: BT_REFUSED, or BT_CHANGED */
+static int refused(bt_run *r, bt_end end, const char *err)
 {
-	r->end = BT_REFUSED;
+	r->end = end;
 	snprintf(r->error, sizeof r->error, "%s", err);
 	fprintf(stderr, "error %s\n", err);
 	r->state = "refused";
 	r->seq++;
 	if (!write_status(r)) fprintf(stderr, "zyperos-tests: the status file: %s\n", strerror(errno));
-	return BT_REFUSED;
+	return end;
 }
 
 static const char *end_word(const bt_run *r)
@@ -717,9 +730,16 @@ int bt_run_test(const bt_opts *o)
 		else fprintf(stderr, "error the run's lock: %s\n", strerror(errno));
 		return BT_REFUSED;
 	}
-	if (!clear_last_run(r, err, sizeof err)) return refused(r, err);
+	/* Before anything of the last run's is ended or taken away */
 	data = bt_read_test(o->file, &len, err, sizeof err);
-	if (!data) return refused(r, err);
+	if (!data || !same_file(r, data, len, err, sizeof err)) {
+		free(data);
+		return refused(r, BT_CHANGED, err);
+	}
+	if (!clear_last_run(r, err, sizeof err)) {
+		free(data);
+		return refused(r, BT_REFUSED, err);
+	}
 	ready = check_test(r, data, len, &h, err, sizeof err) &&
 	        set_up(r, data + h.header_len, h.size, err, sizeof err);
 	free(data);
@@ -728,18 +748,18 @@ int bt_run_test(const bt_opts *o)
 		ready = write_status(r);
 		if (!ready) snprintf(err, sizeof err, "the status file: %s", strerror(errno));
 	}
-	if (!ready) return refused(r, err);
+	if (!ready) return refused(r, BT_REFUSED, err);
 
 	/* No protection or no journal, no test */
 	if (!mark(r, "unended")) {
 		snprintf(err, sizeof err, "the run's folder: %s", strerror(errno));
-		return refused(r, err);
+		return refused(r, BT_REFUSED, err);
 	}
 	pid = script_start(r, "test", err, sizeof err);
 	if (pid < 0) {
 		/* Not a line of it ran */
 		if (!unmark(r, "unended")) fprintf(stderr, "zyperos-tests: the run's folder: %s\n", strerror(errno));
-		return refused(r, err);
+		return refused(r, BT_REFUSED, err);
 	}
 	if (script_run(r, pid, h.limit)) bt_finish(r, BT_DONE);
 	/* The end of every run that began, however it went */
