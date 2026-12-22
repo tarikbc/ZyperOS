@@ -6,16 +6,26 @@
  *
  *     make check-board-test
  *
+ * tools/board-test-run-check.py asks the launcher's question of real helpers
+ * with it: `asks DIR` asks without a break until its input ends, then prints
+ * how many times it asked and how many of those a test ran; `running DIR`
+ * asks once, exit status 0 when one does.
+ *
  * No SDL, no device, no helper. */
 #include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "../src/boardtest.h"
+/* Bluetooth's header, which the launcher's screens have: a name of ours that
+ * is one of its own fails this build */
+#include "../src/bt.h"
 
 static int fails;
 
@@ -67,26 +77,26 @@ static const char *text_of(const char *path)
 static void lists(void)
 {
 	const char *file = at("list");
-	bt_test t[8];
+	btest_test t[8];
 	char big[4096];
 	int n;
 
 	printf("the list\n");
 	put(file, "fits\ttest\t220\t220-lights-1\t300\t5\tWhich Light\tIt turns lights on.\t/c/Tests/a.zytest\n"
 	          "damaged\t\t0\t\t0\t0\tb.zytest\t\t/c/Tests/b.zytest\n");
-	n = bt_list_read(file, t, 8);
+	n = btest_list_read(file, t, 8);
 	CHECK(n == 2 && !strcmp(t[0].fit, "fits") && t[0].item == 220 && !strcmp(t[0].id, "220-lights-1") &&
 	      t[0].limit == 300 && t[0].lines == 5 && !strcmp(t[0].name, "Which Light") &&
 	      !strcmp(t[0].says, "It turns lights on.") && !strcmp(t[0].path, "/c/Tests/a.zytest"),
 	      "a test's line, every field");
 	CHECK(n == 2 && !strcmp(t[1].fit, "damaged") && !*t[1].id && !*t[1].says && !strcmp(t[1].name, "b.zytest"),
 	      "a damaged one, its empty fields where they are");
-	CHECK(bt_list_read(file, t, 1) == 1, "no more than asked for");
+	CHECK(btest_list_read(file, t, 1) == 1, "no more than asked for");
 	put(file, "");
-	CHECK(bt_list_read(file, t, 8) == 0, "an empty file");
-	CHECK(bt_list_read(at("nothing"), t, 8) == 0, "a missing file");
+	CHECK(btest_list_read(file, t, 8) == 0, "an empty file");
+	CHECK(btest_list_read(at("nothing"), t, 8) == 0, "a missing file");
 	put(file, "fits\ttest\t1\ta\t1\t1\tA\tS\t/a\nfits\ttest\t2\tb\t1\t1\tB\tS\t/b");
-	CHECK(bt_list_read(file, t, 8) == 1 && t[0].item == 1, "a line cut before its end does not count");
+	CHECK(btest_list_read(file, t, 8) == 1 && t[0].item == 1, "a line cut before its end does not count");
 	snprintf(big, sizeof big, "fits\ttest\t1\ta\t1\t1\t%0100d\tS\t/a\n"     /* a name too long */
 	         "fits\ttest\t1\ta\t1\t1\tA\tS\t/a\tmore\n"                     /* a field too many */
 	         "fits\ttest\t1\ta\t1\tA\tS\t/a\n"                              /* one too few */
@@ -94,17 +104,17 @@ static void lists(void)
 	         "something\n\n"
 	         "old\ttest\t3\tc\t1\t1\tC\tS\t/c\n", 0);
 	put(file, big);
-	CHECK(bt_list_read(file, t, 8) == 1 && t[0].item == 3, "a line it does not know is passed over");
+	CHECK(btest_list_read(file, t, 8) == 1 && t[0].item == 3, "a line it does not know is passed over");
 }
 
 static void statuses(void)
 {
 	const char *file = at("status");
-	bt_status s;
+	btest_status s;
 
 	printf("the status\n");
 	put(file, "seq 7\nstate ask\nstep 3 5\nwords What color?\nkey light\nanswer Red\nanswer Another Color\nanswer Not Sure\n");
-	CHECK(bt_status_read(file, &s) && s.state == BT_ASK && s.seq == 7 && s.step == 3 && s.total == 5 &&
+	CHECK(btest_status_read(file, &s) && s.state == BTEST_ASK && s.seq == 7 && s.step == 3 && s.total == 5 &&
 	      !strcmp(s.words, "What color?") && s.nanswers == 3 && !strcmp(s.answer[0], "Red") &&
 	      !strcmp(s.answer[1], "Another Color") && !strcmp(s.answer[2], "Not Sure") && !*s.error,
 	      "a question");
@@ -116,75 +126,75 @@ static void statuses(void)
 		for (i = 0; i < 9; i++) {
 			snprintf(text, sizeof text, "seq 1\nstate %s\n", words[i]);
 			put(file, text);
-			good += bt_status_read(file, &s) && s.state == (bt_state)i;
+			good += btest_status_read(file, &s) && s.state == (btest_state)i;
 		}
 		CHECK(good == 9, "each state");
 	}
 	put(file, "seq 1\nstate refused\nerror This needs a newer ZyperOS.\n");
-	CHECK(bt_status_read(file, &s) && !strcmp(s.error, "This needs a newer ZyperOS.") && !s.step, "an error");
+	CHECK(btest_status_read(file, &s) && !strcmp(s.error, "This needs a newer ZyperOS.") && !s.step, "an error");
 	put(file, "");
-	CHECK(!bt_status_read(file, &s), "an empty file");
-	CHECK(!bt_status_read(at("nothing"), &s), "a missing file");
+	CHECK(!btest_status_read(file, &s), "an empty file");
+	CHECK(!btest_status_read(at("nothing"), &s), "a missing file");
 	put(file, "seq 7\nstate ask\nanswer Red\nanswer Blu");
-	CHECK(bt_status_read(file, &s) && s.nanswers == 1, "a line cut before its end does not count");
+	CHECK(btest_status_read(file, &s) && s.nanswers == 1, "a line cut before its end does not count");
 	put(file, "seq 7\nstate as");
-	CHECK(!bt_status_read(file, &s) && !s.seq, "cut before its state: none");
+	CHECK(!btest_status_read(file, &s) && !s.seq, "cut before its state: none");
 	put(file, "seq 7\nmore of it\nstate step\nwords Look.\nlater 1 2\n");
-	CHECK(bt_status_read(file, &s) && s.state == BT_STEP && !strcmp(s.words, "Look."), "a key it does not know");
+	CHECK(btest_status_read(file, &s) && s.state == BTEST_STEP && !strcmp(s.words, "Look."), "a key it does not know");
 	put(file, "seq 7\nstate dancing\n");
-	CHECK(!bt_status_read(file, &s), "a state it does not know: none");
+	CHECK(!btest_status_read(file, &s), "a state it does not know: none");
 	put(file, "seq 1\nstate ask\nanswer 1\nanswer 2\nanswer 3\nanswer 4\nanswer 5\nanswer 6\nanswer 7\nanswer 8\n");
-	CHECK(bt_status_read(file, &s) && s.nanswers == 7, "seven answers at most");
+	CHECK(btest_status_read(file, &s) && s.nanswers == 7, "seven answers at most");
 	unlink(file);
 	if (mkfifo(file, 0600)) perror("mkfifo");
-	CHECK(!bt_status_read(file, &s), "a FIFO is not waited on");
+	CHECK(!btest_status_read(file, &s), "a FIFO is not waited on");
 	unlink(file);
 }
 
 static void answers(void)
 {
 	const char *file = at("answers");
-	bt_answer a[4];
+	btest_answer a[4];
 
 	printf("the answers\n");
 	put(file, "one\tRed\ntwo\tBlue\none\tGreen\nno tab\nthree\tNothing\nfour\tRe");
-	CHECK(bt_answers_read(file, a, 4) == 3 && !strcmp(a[0].key, "one") && !strcmp(a[0].answer, "Green") &&
+	CHECK(btest_answers_read(file, a, 4) == 3 && !strcmp(a[0].key, "one") && !strcmp(a[0].answer, "Green") &&
 	      !strcmp(a[1].answer, "Blue") && !strcmp(a[2].key, "three"),
 	      "one a key, the last counting, whole lines only");
-	CHECK(bt_answers_read(file, a, 1) == 1 && !strcmp(a[0].answer, "Green"), "no more than asked for, and still the last");
+	CHECK(btest_answers_read(file, a, 1) == 1 && !strcmp(a[0].answer, "Green"), "no more than asked for, and still the last");
 	put(file, "");
-	CHECK(bt_answers_read(file, a, 4) == 0, "an empty file");
-	CHECK(bt_answers_read(at("nothing"), a, 4) == 0, "a missing file");
+	CHECK(btest_answers_read(file, a, 4) == 0, "an empty file");
+	CHECK(btest_answers_read(at("nothing"), a, 4) == 0, "a missing file");
 }
 
 static void journals(void)
 {
 	const char *file = at("state/tests/running");
-	bt_test t;
-	bt_answer a[4];
+	btest_test t;
+	btest_answer a[4];
 	int step, total, n;
 
 	printf("the journal\n");
-	CHECK(!bt_journal_read(&t, &step, &total, a, 4, &n), "a missing one");
+	CHECK(!btest_journal_read(&t, &step, &total, a, 4, &n), "a missing one");
 	mkdir(state, 0755);
 	mkdir(at("state/tests"), 0755);
 	put(file, "file /c/Tests/a.zytest\nid 220-lights-1\nitem 220\nname Which Light\nstep 4 5\n"
 	          "answer one\tRed\nanswer one\tBlue\nanswer two\tNothing\n");
-	CHECK(bt_journal_read(&t, &step, &total, a, 4, &n) && !strcmp(t.path, "/c/Tests/a.zytest") &&
+	CHECK(btest_journal_read(&t, &step, &total, a, 4, &n) && !strcmp(t.path, "/c/Tests/a.zytest") &&
 	      !strcmp(t.id, "220-lights-1") && t.item == 220 && !strcmp(t.name, "Which Light") && step == 4 &&
 	      total == 5 && n == 2 && !strcmp(a[0].answer, "Blue") && !strcmp(a[1].key, "two"), "a stopped test");
 	put(file, "file /a\nid a\nitem 1\nname A\nlater on\n");
-	CHECK(bt_journal_read(&t, &step, &total, a, 4, &n) && !step && !total && !n,
+	CHECK(btest_journal_read(&t, &step, &total, a, 4, &n) && !step && !total && !n,
 	      "no step before the first, and a key it does not know");
 	put(file, "file /a\nid a\nitem 1\nname A\nstep 1 2\nanswer one\tRe");
-	CHECK(bt_journal_read(&t, &step, &total, a, 4, &n) && step == 1 && !n, "a line cut before its end does not count");
+	CHECK(btest_journal_read(&t, &step, &total, a, 4, &n) && step == 1 && !n, "a line cut before its end does not count");
 	put(file, "file /a\nid a\nitem 1\nname A");
-	CHECK(!bt_journal_read(&t, &step, &total, a, 4, &n), "cut before its header ends: none");
+	CHECK(!btest_journal_read(&t, &step, &total, a, 4, &n), "cut before its header ends: none");
 	put(file, "");
-	CHECK(!bt_journal_read(&t, &step, &total, a, 4, &n), "an empty one");
-	bt_journal_drop();
+	CHECK(!btest_journal_read(&t, &step, &total, a, 4, &n), "an empty one");
+	btest_journal_drop();
 	CHECK(access(file, F_OK) != 0, "dropped");
-	bt_journal_drop();
+	btest_journal_drop();
 }
 
 static void says(void)
@@ -196,68 +206,95 @@ static void says(void)
 
 	printf("the FIFO\n");
 	mkdir(run, 0700);
-	CHECK(!bt_say_stop(), "no FIFO: false");
+	CHECK(!btest_say_stop(), "no FIFO: false");
 	put(fifo, "as it was");
-	CHECK(!bt_say_stop() && !strcmp(text_of(fifo), "as it was"), "a file there is not written to");
+	CHECK(!btest_say_stop() && !strcmp(text_of(fifo), "as it was"), "a file there is not written to");
 	unlink(fifo);
 	if (mkfifo(fifo, 0600)) perror("mkfifo");
 	/* The alarm ends a check that waits for a reader */
-	CHECK(!bt_say_stop() && !bt_say_again(1) && !bt_say_answer(1, 0), "nobody reading: false, at once");
+	CHECK(!btest_say_stop() && !btest_say_again(1) && !btest_say_answer(1, 0), "nobody reading: false, at once");
 	fd = open(fifo, O_RDONLY | O_NONBLOCK);
-	CHECK(bt_say_answer(12, 6) && bt_say_again(13) && bt_say_stop(), "said to a reader");
+	CHECK(btest_say_answer(12, 6) && btest_say_again(13) && btest_say_stop(), "said to a reader");
 	n = read(fd, got, sizeof got - 1);
 	got[n < 0 ? 0 : n] = 0;
 	CHECK(!strcmp(got, "answer 12 6\nagain 13\nstop\n"), "each a line");
-	CHECK(!bt_say_answer(1, 7) && !bt_say_answer(1, -1) && !bt_say_answer(-1, 0), "no such answer is not said");
+	CHECK(!btest_say_answer(1, 7) && !btest_say_answer(1, -1) && !btest_say_answer(-1, 0), "no such answer is not said");
 	close(fd);
-	CHECK(!bt_say_stop(), "the reader gone: false");
+	CHECK(!btest_say_stop(), "the reader gone: false");
 	unlink(fifo);
+}
+
+/* A process that holds the lock as the helper does, until it is killed: a
+ * process does not see a lock of its own */
+static pid_t holder(const char *lock)
+{
+	struct flock whole = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
+	int ready[2], fd;
+	pid_t pid;
+	char c;
+
+	if (pipe(ready) || (pid = fork()) < 0) {
+		perror("holder");
+		exit(1);
+	}
+	if (!pid) {
+		fd = open(lock, O_RDWR);
+		if (fd < 0 || fcntl(fd, F_SETLK, &whole) || write(ready[1], "", 1) != 1) _exit(1);
+		for (;;) pause();
+	}
+	close(ready[1]);
+	if (read(ready[0], &c, 1) != 1) {
+		printf("  FAIL the lock's holder did not start\n");
+		exit(1);
+	}
+	close(ready[0]);
+	return pid;
 }
 
 static void locks(void)
 {
 	const char *status = at("run/status"), *lock = at("run/lock");
 	struct stat st;
-	int fd;
+	pid_t other;
 
 	printf("the run's folder and lock\n");
 	unlink(at("state/tests/running"));
 	rmdir(at("state/tests"));
 	rmdir(state);
 	rmdir(run);
-	CHECK(!bt_running(), "no folder: no test runs");
-	CHECK(bt_folder() && !stat(run, &st) && S_ISDIR(st.st_mode) && (st.st_mode & 0777) == 0700,
+	CHECK(!btest_running(), "no folder: no test runs");
+	CHECK(btest_folder() && !stat(run, &st) && S_ISDIR(st.st_mode) && (st.st_mode & 0777) == 0700,
 	      "the folder, shut to others");
 	chmod(run, 0755);
-	CHECK(bt_folder() && !stat(run, &st) && (st.st_mode & 0777) == 0700, "one that was open is shut");
+	CHECK(btest_folder() && !stat(run, &st) && (st.st_mode & 0777) == 0700, "one that was open is shut");
 	put(status, "seq 9\nstate done\n");
 	put(lock, "");
-	CHECK(!bt_running(), "a lock nobody holds");
-	fd = open(lock, O_RDWR);
-	if (fd < 0 || flock(fd, LOCK_EX | LOCK_NB)) perror("flock");
-	CHECK(bt_running(), "a held lock: a test runs");
-	CHECK(!bt_ready() && !strcmp(text_of(status), "seq 9\nstate done\n"), "not ready then, its status left alone");
-	close(fd);
-	CHECK(!bt_running(), "let go: none runs");
-	CHECK(bt_ready() && access(status, F_OK) != 0, "ready: the last run's status is gone");
+	CHECK(!btest_running(), "a lock nobody holds");
+	other = holder(lock);
+	CHECK(btest_running(), "a held lock: a test runs");
+	CHECK(!btest_ready() && !strcmp(text_of(status), "seq 9\nstate done\n"), "not ready then, its status left alone");
+	kill(other, SIGKILL);
+	waitpid(other, NULL, 0);
+	CHECK(!btest_running(), "its holder killed: none runs");
+	CHECK(btest_ready() && access(status, F_OK) != 0, "ready: the last run's status is gone");
 	CHECK(!stat(state, &st) && S_ISDIR(st.st_mode), "and the state folder is there");
-	CHECK(bt_ready(), "ready again with no status");
+	CHECK(btest_ready(), "ready again with no status");
 	mkdir(status, 0700);
-	CHECK(!bt_ready(), "a status that cannot be removed: not ready");
+	CHECK(!btest_ready(), "a status that cannot be removed: not ready");
 	rmdir(status);
 	unlink(lock);
 	rmdir(run);
 	put(run, "");
-	CHECK(!bt_folder() && !bt_ready(), "a file where the folder goes: false");
+	CHECK(!btest_folder() && !btest_ready(), "a file where the folder goes: false");
 	unlink(run);
 }
 
 static void saves(void)
 {
-	const char *log = at("logs/" BT_LOG_NAME), *part = at("logs/" BT_LOG_NAME ".new"), *script = at("run/log");
-	bt_test t = { .item = 220, .id = "220-lights-1", .name = "Which Light" };
-	bt_status end = { .state = BT_DONE };
-	bt_answer a[2] = { { "one", "Red" }, { "two", "Not Sure" } };
+	const char *log = at("logs/" BTEST_LOG_NAME), *part = at("logs/" BTEST_LOG_NAME ".new"), *script = at("run/log");
+	btest_test t = { .item = 220, .id = "220-lights-1", .name = "Which Light" };
+	btest_status end = { .state = BTEST_DONE };
+	btest_answer a[2] = { { "one", "Red" }, { "two", "Not Sure" } };
 	static char was[1 << 20];
 	const char *now;
 	size_t i;
@@ -266,15 +303,15 @@ static void saves(void)
 	mkdir(logs, 0755);
 	mkdir(run, 0700);
 	put(script, "light one on\nlight one off");
-	CHECK(bt_save(&t, &end, a, 2, false), "saved");
+	CHECK(btest_save(&t, &end, a, 2, false), "saved");
 	CHECK(!strcmp(text_of(log), "=== Test 220: Which Light ===\nid 220-lights-1\nhandheld r36s\n"
 	                            "board R36S clone: R36 Ultra\nZyperOS 1.1.3\nended done\n"
 	                            "answer one: Red\nanswer two: Not Sure\nlog:\nlight one on\nlight one off\n\n"),
 	      "the block, whole");
 	snprintf(was, sizeof was, "%s", text_of(log));
 	unlink(script);
-	end = (bt_status){ .state = BT_FAILED, .step = 2, .total = 5, .error = "the script ended with 1" };
-	CHECK(bt_save(&t, &end, a, 0, false), "saved again, with no script log");
+	end = (btest_status){ .state = BTEST_FAILED, .step = 2, .total = 5, .error = "the script ended with 1" };
+	CHECK(btest_save(&t, &end, a, 0, false), "saved again, with no script log");
 	now = text_of(log);
 	CHECK(!strncmp(now, was, strlen(was)) && strstr(now + strlen(was), "=== Test 220") == now + strlen(was),
 	      "a block after the last");
@@ -282,13 +319,13 @@ static void saves(void)
 	snprintf(was, sizeof was, "%s", now);
 	/* A folder where the new file goes: not even root can write it */
 	mkdir(part, 0700);
-	CHECK(!bt_save(&t, &end, a, 2, false) && !strcmp(text_of(log), was), "a card that does not take it: false, the old log whole");
+	CHECK(!btest_save(&t, &end, a, 2, false) && !strcmp(text_of(log), was), "a card that does not take it: false, the old log whole");
 	rmdir(part);
-	end = (bt_status){ .step = 4, .total = 5 };
-	CHECK(bt_save(&t, &end, a, 1, true) && strstr(text_of(log), "ended stopped early at step 4 of 5\nanswer one: Red\n"),
+	end = (btest_status){ .step = 4, .total = 5 };
+	CHECK(btest_save(&t, &end, a, 1, true) && strstr(text_of(log), "ended stopped early at step 4 of 5\nanswer one: Red\n"),
 	      "a test found in the journal");
 	put_n(script, "a\0b\n", 4);
-	CHECK(bt_save(&t, &end, a, 0, true) && strstr(text_of(log), "log:\na?b\n"), "a NUL in the script's log");
+	CHECK(btest_save(&t, &end, a, 0, true) && strstr(text_of(log), "log:\na?b\n"), "a NUL in the script's log");
 	unlink(script);
 	{
 		/* Far past what is kept: the oldest blocks go, whole */
@@ -296,36 +333,54 @@ static void saves(void)
 
 		for (i = 0; f && i < 3000; i++) fprintf(f, "=== Test %zu: Old ===\nlog:\n%0100d\n\n", i, 0);
 		if (f) fclose(f);
-		CHECK(bt_save(&t, &end, a, 0, false), "saved onto a long log");
+		CHECK(btest_save(&t, &end, a, 0, false), "saved onto a long log");
 		now = text_of(log);
-		CHECK(strlen(now) < BT_LOG_KEEP + 1024 && !strncmp(now, "=== Test ", 9) && !strstr(now, "Test 0: Old") &&
+		CHECK(strlen(now) < BTEST_LOG_KEEP + 1024 && !strncmp(now, "=== Test ", 9) && !strstr(now, "Test 0: Old") &&
 		      strstr(now, "Test 2999: Old") && strstr(now, "Which Light"), "its end kept, from a block's first line");
 	}
 	unlink(log);
 	if (mkfifo(log, 0600)) perror("mkfifo");
-	CHECK(!bt_save(&t, &end, a, 0, false), "what is no file is not waited on, nor replaced");
+	CHECK(!btest_save(&t, &end, a, 0, false), "what is no file is not waited on, nor replaced");
 	unlink(log);
 }
 
 static void blocked(void)
 {
-	str_id battery = bt_blocked(19, false, false, false), game = bt_blocked(80, false, true, false),
-	       update = bt_blocked(80, false, false, true);
+	str_id battery = btest_blocked(19, false, false, false), game = btest_blocked(80, false, true, false),
+	       update = btest_blocked(80, false, false, true);
 
 	printf("why a test cannot start\n");
 	CHECK(battery != S_COUNT, "a low battery");
-	CHECK(bt_blocked(19, true, false, false) == S_COUNT, "a low battery on the charger is none");
-	CHECK(bt_blocked(20, false, false, false) == S_COUNT, "20% is none");
-	CHECK(bt_blocked(-1, false, false, false) == S_COUNT, "a battery not known is none");
+	CHECK(btest_blocked(19, true, false, false) == S_COUNT, "a low battery on the charger is none");
+	CHECK(btest_blocked(20, false, false, false) == S_COUNT, "20% is none");
+	CHECK(btest_blocked(-1, false, false, false) == S_COUNT, "a battery not known is none");
 	CHECK(game != S_COUNT && update != S_COUNT && game != update && game != battery && update != battery,
 	      "a game open, an update downloading, each with its own words");
 }
 
-int main(void)
+/* For tools/board-test-run-check.py */
+static int ask(const char *dir, bool once)
+{
+	struct pollfd in = { STDIN_FILENO, POLLIN, 0 };
+	long asked = 0, ran = 0;
+
+	btest_at.run = dir;
+	if (once) return btest_running() ? 0 : 1;
+	do {
+		asked++;
+		ran += btest_running();
+	} while (poll(&in, 1, 0) == 0);
+	printf("%ld %ld\n", asked, ran);
+	return 0;
+}
+
+int main(int argc, char **argv)
 {
 	char cmd[400];
 
 	alarm(60);
+	if (argc == 3 && !strcmp(argv[1], "asks")) return ask(argv[2], false);
+	if (argc == 3 && !strcmp(argv[1], "running")) return ask(argv[2], true);
 	if (!mkdtemp(top)) {
 		perror("mkdtemp");
 		return 1;
@@ -333,7 +388,7 @@ int main(void)
 	snprintf(run, sizeof run, "%s/run", top);
 	snprintf(state, sizeof state, "%s/state", top);
 	snprintf(logs, sizeof logs, "%s/logs", top);
-	bt_at = (bt_place){ run, state, logs, "r36s", "R36S clone: R36 Ultra", "1.1.3" };
+	btest_at = (btest_place){ run, state, logs, "r36s", "R36S clone: R36 Ultra", "1.1.3" };
 	lists();
 	statuses();
 	answers();

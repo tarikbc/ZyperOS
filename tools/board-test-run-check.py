@@ -38,6 +38,7 @@ import time
 ROOT = Path(__file__).resolve().parent.parent
 PROGRAM = ROOT / 'build-native' / 'zyperos-tests'
 SHORT_UNDO = ROOT / 'build-native' / 'zyperos-tests-undo1'
+MODEL = ROOT / 'build-native' / 'boardtest-model-check'   # the launcher's side
 KEY_TOOL = ROOT / 'tools' / 'update-key.sh'
 # Only ends a check that would hang
 HANG = 60
@@ -522,6 +523,32 @@ def refused():
         yield from ended(f'{what} is refused', r, 'refused', 13)
         yield from expect(f'{what}: the error says why', words in r.end.get('error', ''), True)
         yield from expect(f'{what}: nothing ran, not the undo either', (r.scratch, r.read('script')), ('', None))
+
+
+@case
+def asked_while_starting():
+    """The launcher may ask whether a test runs at any moment: no helper that
+    starts meanwhile is refused for it"""
+    top = Path(tempfile.mkdtemp(dir=TMP))
+    asker = subprocess.Popen([MODEL, 'asks', top / 'run'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    ends = []
+    for _ in range(20):
+        r = Run('test) : ;;\n' + UNDO, folder=top).finish()
+        ends.append((r.code, 'error busy' in r.stderr.splitlines()))
+    asked, ran = map(int, asker.communicate(timeout=HANG)[0].split())
+    yield from expect('20 helpers start and end while asked, none refused as busy', ends, [(0, False)] * 20)
+    yield from expect('(asked 200 times or more, some while one ran)', (asked >= 200, ran > 0), (True, True))
+
+
+@case
+def lock_of_a_killed_helper():
+    def running(r):
+        return subprocess.run([MODEL, 'running', r.dir], timeout=HANG).returncode == 0
+    r = Run('test) ask color "Which?" Red ;;\n' + UNDO)
+    r.until('ask')
+    yield from expect('a helper that runs holds the lock', running(r), True)
+    r.kill()
+    yield from expect('after kill -9 of it the lock reads as free', running(r), False)
 
 
 @case
@@ -1140,8 +1167,8 @@ def launcher_killed():
     r.p.kill()
     r.p.wait()
     # The lock is the helper's until it has ended
-    with open(r.dir / 'lock') as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
+    with open(r.dir / 'lock', 'r+') as f:
+        fcntl.lockf(f, fcntl.LOCK_EX)
     yield from expect('the launcher killed in a question: a stop', r.look()['state'], 'stopped')
     yield from undone('the launcher killed', r)
     yield from expect('the lines are let go', (r.light(), r.writes()[-4:]), ('3', [*let_go(65), f'{LED_FILE} 3']))

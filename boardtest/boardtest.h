@@ -19,7 +19,7 @@
  *             for an earlier one is dropped
  *   answers   KEY<tab>ANSWER, the last line of a key counts
  *   log       what the script printed and noted, its first 64 KB
- *   lock      held (flock) while a test runs
+ *   lock      held (a POSIX record lock on all of it) while a test runs
  *   held      the LEDs and lines that are held, or could not be let go, a
  *             line each: the next run tries (lines.c)
  *   script    the script, from the bytes that were checked

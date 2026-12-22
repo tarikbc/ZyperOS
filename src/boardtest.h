@@ -16,60 +16,59 @@
 
 #include "i18n_ids.h"
 
-#define BT_RUN_DIR  "/run/zyperos-tests"
-#define BT_LOG_NAME "board-tests.log"
-#define BT_LOG_KEEP (256L * 1024)     /* of the blocks before the new one */
+#define BTEST_RUN_DIR  "/run/zyperos-tests"
+#define BTEST_LOG_NAME "board-tests.log"
+#define BTEST_LOG_KEEP (256L * 1024)     /* of the blocks before the new one */
 
 /* Where things are and what this handheld is, set by the caller before the
  * first call that needs them (and by the check, to folders of its own) */
 typedef struct {
-	const char *run;                   /* the helper's --run: BT_RUN_DIR */
+	const char *run;                   /* the helper's --run: BTEST_RUN_DIR */
 	const char *state;                 /* its --state: P_USERDATA */
-	const char *logs;                  /* the logs folder, BT_LOG_NAME in it */
+	const char *logs;                  /* the logs folder, BTEST_LOG_NAME in it */
 	const char *handheld, *board, *version;   /* its --handheld, --board, --version */
-} bt_place;
-extern bt_place bt_at;
+} btest_place;
+extern btest_place btest_at;
 
-typedef struct { char fit[8], id[41], name[65], says[201], path[256]; int item, limit, lines; } bt_test;
+typedef struct { char fit[8], id[41], name[65], says[201], path[256]; int item, limit, lines; } btest_test;
 /* The list zyperos-tests wrote: how many of its tests, max at most, are in
  * out. None when the file is not there */
-int bt_list_read(const char *file, bt_test *out, int max);
+int btest_list_read(const char *file, btest_test *out, int max);
 
-typedef enum { BT_STARTING, BT_STEP, BT_ASK, BT_UNDO, BT_DONE, BT_STOPPED, BT_TIMEOUT, BT_FAILED, BT_REFUSED } bt_state;
-typedef struct { bt_state state; int seq, step, total, nanswers; char words[201], answer[7][49], error[161]; } bt_status;
+typedef enum { BTEST_STARTING, BTEST_STEP, BTEST_ASK, BTEST_UNDO, BTEST_DONE, BTEST_STOPPED, BTEST_TIMEOUT, BTEST_FAILED, BTEST_REFUSED } btest_state;
+typedef struct { btest_state state; int seq, step, total, nanswers; char words[201], answer[7][49], error[161]; } btest_status;
 /* The helper's status file. False, with out empty, until it says a seq and a
  * state */
-bool bt_status_read(const char *file, bt_status *out);
+bool btest_status_read(const char *file, btest_status *out);
 /* A line to the helper's FIFO. False at once when nobody reads it */
-bool bt_say_answer(int seq, int answer);
-bool bt_say_again(int seq);
-bool bt_say_stop(void);
+bool btest_say_answer(int seq, int answer);
+bool btest_say_again(int seq);
+bool btest_say_stop(void);
 
-/* A test runs: the helper's lock is held. Looking takes the lock for an
- * instant, and a helper that asks for it just then is refused as busy: not to
- * be asked between starting one and its first status */
-bool bt_running(void);
+/* A test runs: the helper's lock is held. Asked without taking it, so at any
+ * moment, also while a helper starts */
+bool btest_running(void);
 /* The run's folder, shut to others as the helper has it. Before `list`, which
  * does not make the folder of --out */
-bool bt_folder(void);
+bool btest_folder(void);
 /* Before a run is started: the folders are there and the last run's status is
  * gone, so that an old end is never read as the new one. False when a test
  * runs, or any of that fails: start none */
-bool bt_ready(void);
+bool btest_ready(void);
 
-typedef struct { char key[33], answer[49]; } bt_answer;
+typedef struct { char key[33], answer[49]; } btest_answer;
 /* The answers, one a key, the last of a key counting, in the order the keys
  * came; how many of them, max at most, are in out */
-int bt_answers_read(const char *file, bt_answer *out, int max);
+int btest_answers_read(const char *file, btest_answer *out, int max);
 /* The journal of a test that was stopped: its path, id, item and name into t,
  * its step (0 0 before the first) and answers. False when there is none */
-bool bt_journal_read(bt_test *t, int *step, int *total, bt_answer *out, int max, int *n);
-void bt_journal_drop(void);
+bool btest_journal_read(btest_test *t, int *step, int *total, btest_answer *out, int max, int *n);
+void btest_journal_drop(void);
 /* One block in board-tests.log: item, id, handheld, board, version, how it ended, the answers, the script's log.
  * restarted: the test was found in the journal, and of end only step and total
  * are read. False when the card does not take it, with the log as it was */
-bool bt_save(const bt_test *t, const bt_status *end, const bt_answer *a, int n, bool restarted);
+bool btest_save(const btest_test *t, const btest_status *end, const btest_answer *a, int n, bool restarted);
 /* Why a test cannot start now: S_COUNT for none (battery under 20% off the charger, a game open, an update downloading) */
-str_id bt_blocked(int battery, bool charging, bool game, bool updating);
+str_id btest_blocked(int battery, bool charging, bool game, bool updating);
 
 #endif

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See logpack.h. */
 #include "logpack.h"
-#include "boardtest.h"   /* BT_LOG_NAME */
+#include "boardtest.h"   /* BTEST_LOG_NAME */
 #include "pminstall.h"   /* PM_FOLDER, PM_LOG */
 
 #include <ctype.h>
@@ -569,7 +569,7 @@ static bool run(char *const argv[])
  * and Board Tests' results */
 static bool grows(const char *name)
 {
-	return !strncmp(name, "wifi.log", 8) || !strcmp(name, "syncthing.log") || !strcmp(name, BT_LOG_NAME);
+	return !strncmp(name, "wifi.log", 8) || !strcmp(name, "syncthing.log") || !strcmp(name, BTEST_LOG_NAME);
 }
 
 /* Which files of the logs folder go in: every boot's zyperos.log, the USB
@@ -590,7 +590,7 @@ static bool packed(const char *name)
 	       !strcmp(name, "wifi.log") || !strcmp(name, "wifi.log.1") ||
 	       !strcmp(name, "syncthing.log") ||
 	       /* Board Tests' results (src/boardtest.h) */
-	       !strcmp(name, BT_LOG_NAME) ||
+	       !strcmp(name, BTEST_LOG_NAME) ||
 	       !strcmp(name, "card-check.txt") || !strcmp(name, "second-card-check.txt") ||
 	       /* and the reports of a panic or a reset before a start
 	        * (crash-*.txt, plastron's /usr/sbin/crashlog) */

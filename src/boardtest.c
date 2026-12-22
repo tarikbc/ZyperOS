@@ -6,7 +6,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -19,7 +18,7 @@
 #define LIST_LINE   1024               /* a path, a name, what it says and the numbers */
 #define SCRIPT_LOG  (64u << 10)        /* the helper keeps no more */
 
-bt_place bt_at = { .run = BT_RUN_DIR };
+btest_place btest_at = { .run = BTEST_RUN_DIR };
 
 /* dir/name into out. False with no dir set, or for a path too long */
 static bool path_in(const char *dir, const char *name, char out[PATH_MAX])
@@ -134,7 +133,7 @@ static bool step_of(char *s, int *step, int *total)
 
 /* fit kind item id limit lines name says path, tabs between; kind, id and
  * says are empty for a damaged one */
-static bool list_line(char *s, bt_test *t)
+static bool list_line(char *s, btest_test *t)
 {
 	char *f[9];
 	int n = 0;
@@ -155,7 +154,7 @@ static bool list_line(char *s, bt_test *t)
 	       *f[8] && fits(t->path, sizeof t->path, f[8]);
 }
 
-int bt_list_read(const char *file, bt_test *out, int max)
+int btest_list_read(const char *file, btest_test *out, int max)
 {
 	char *data, *at, *line;
 	size_t len;
@@ -171,12 +170,12 @@ int bt_list_read(const char *file, bt_test *out, int max)
 
 /* ---- the status ---- */
 
-bool bt_status_read(const char *file, bt_status *out)
+bool btest_status_read(const char *file, btest_status *out)
 {
 	static const char *const states[] = {
-		[BT_STARTING] = "starting", [BT_STEP] = "step", [BT_ASK] = "ask", [BT_UNDO] = "undo",
-		[BT_DONE] = "done", [BT_STOPPED] = "stopped", [BT_TIMEOUT] = "timeout",
-		[BT_FAILED] = "failed", [BT_REFUSED] = "refused",
+		[BTEST_STARTING] = "starting", [BTEST_STEP] = "step", [BTEST_ASK] = "ask", [BTEST_UNDO] = "undo",
+		[BTEST_DONE] = "done", [BTEST_STOPPED] = "stopped", [BTEST_TIMEOUT] = "timeout",
+		[BTEST_FAILED] = "failed", [BTEST_REFUSED] = "refused",
 	};
 	char *data, *at, *line, *v;
 	bool seq = false, state = false;
@@ -191,7 +190,7 @@ bool bt_status_read(const char *file, bt_status *out)
 		} else if ((v = value(line, "state"))) {
 			for (i = 0; i < sizeof states / sizeof *states; i++)
 				if (!strcmp(v, states[i])) {
-					out->state = (bt_state)i;
+					out->state = (btest_state)i;
 					state = true;
 				}
 		} else if ((v = value(line, "step"))) {
@@ -222,7 +221,7 @@ static bool say(const char *line)
 	int to, keep;
 	bool ok;
 
-	if (!path_in(bt_at.run, "say", path)) return false;
+	if (!path_in(btest_at.run, "say", path)) return false;
 	/* Fails at once with nobody reading */
 	to = open(path, O_WRONLY | O_NONBLOCK | O_CLOEXEC);
 	if (to < 0) return false;
@@ -237,17 +236,17 @@ static bool say(const char *line)
 	return ok;
 }
 
-bool bt_say_answer(int seq, int answer)
+bool btest_say_answer(int seq, int answer)
 {
 	char line[40];
 
-	if (seq < 0 || answer < 0 || answer >= (int)(sizeof ((bt_status *)0)->answer / sizeof *((bt_status *)0)->answer))
+	if (seq < 0 || answer < 0 || answer >= (int)(sizeof ((btest_status *)0)->answer / sizeof *((btest_status *)0)->answer))
 		return false;
 	snprintf(line, sizeof line, "answer %d %d\n", seq, answer);
 	return say(line);
 }
 
-bool bt_say_again(int seq)
+bool btest_say_again(int seq)
 {
 	char line[40];
 
@@ -256,17 +255,18 @@ bool bt_say_again(int seq)
 	return say(line);
 }
 
-bool bt_say_stop(void) { return say("stop\n"); }
+bool btest_say_stop(void) { return say("stop\n"); }
 
 /* ---- the run's folder and lock ---- */
 
-bool bt_running(void)
+bool btest_running(void)
 {
+	struct flock whole = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
 	char path[PATH_MAX];
 	int fd;
-	bool held;
+	bool held = true;
 
-	if (!path_in(bt_at.run, "lock", path)) return false;
+	if (!path_in(btest_at.run, "lock", path)) return false;
 	fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
 	/* No lock was ever made: no run. One that cannot be looked at may be held */
 	if (fd < 0) {
@@ -274,43 +274,43 @@ bool bt_running(void)
 		perror("board tests: the run's lock");
 		return true;
 	}
-	held = flock(fd, LOCK_EX | LOCK_NB) != 0;
-	if (held && errno != EWOULDBLOCK) perror("board tests: the run's lock");
-	/* Closing lets it go */
+	/* Whether a write lock could be taken, without taking one */
+	if (fcntl(fd, F_GETLK, &whole)) perror("board tests: the run's lock");
+	else held = whole.l_type != F_UNLCK;
 	close(fd);
 	return held;
 }
 
-bool bt_folder(void)
+bool btest_folder(void)
 {
 	struct stat st;
 
-	if (!bt_at.run || !*bt_at.run) return false;
-	if (mkdir(bt_at.run, 0700) && errno != EEXIST) goto failed;
-	if (stat(bt_at.run, &st)) goto failed;
+	if (!btest_at.run || !*btest_at.run) return false;
+	if (mkdir(btest_at.run, 0700) && errno != EEXIST) goto failed;
+	if (stat(btest_at.run, &st)) goto failed;
 	if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid()) {
-		fprintf(stderr, "board tests: %s is not a folder of this user\n", bt_at.run);
+		fprintf(stderr, "board tests: %s is not a folder of this user\n", btest_at.run);
 		return false;
 	}
 	/* The mode whatever the umask is, and one that was there */
-	if (!chmod(bt_at.run, 0700)) return true;
+	if (!chmod(btest_at.run, 0700)) return true;
 failed:
 	perror("board tests: the run's folder");
 	return false;
 }
 
-bool bt_ready(void)
+bool btest_ready(void)
 {
 	char status[PATH_MAX];
 
 	/* The status of a test that runs is the helper's */
-	if (bt_running() || !bt_folder()) return false;
+	if (btest_running() || !btest_folder()) return false;
 	/* The helper makes only its own folder in this one */
-	if (!bt_at.state || !*bt_at.state || (mkdir(bt_at.state, 0755) && errno != EEXIST)) {
+	if (!btest_at.state || !*btest_at.state || (mkdir(btest_at.state, 0755) && errno != EEXIST)) {
 		perror("board tests: the state folder");
 		return false;
 	}
-	if (!path_in(bt_at.run, "status", status) || (unlink(status) && errno != ENOENT)) {
+	if (!path_in(btest_at.run, "status", status) || (unlink(status) && errno != ENOENT)) {
 		perror("board tests: the last run's status");
 		return false;
 	}
@@ -320,10 +320,10 @@ bool bt_ready(void)
 /* ---- the answers and the journal ---- */
 
 /* "KEY<tab>ANSWER" into out, over an earlier one of its key */
-static void keep_answer(char *s, bt_answer *out, int max, int *n)
+static void keep_answer(char *s, btest_answer *out, int max, int *n)
 {
 	char *tab = strchr(s, '\t');
-	bt_answer a;
+	btest_answer a;
 	int i;
 
 	if (!tab) return;
@@ -336,7 +336,7 @@ static void keep_answer(char *s, bt_answer *out, int max, int *n)
 	if (i == *n) (*n)++;
 }
 
-int bt_answers_read(const char *file, bt_answer *out, int max)
+int btest_answers_read(const char *file, btest_answer *out, int max)
 {
 	char *data, *at, *line;
 	size_t len;
@@ -349,7 +349,7 @@ int bt_answers_read(const char *file, bt_answer *out, int max)
 	return n;
 }
 
-bool bt_journal_read(bt_test *t, int *step, int *total, bt_answer *out, int max, int *n)
+bool btest_journal_read(btest_test *t, int *step, int *total, btest_answer *out, int max, int *n)
 {
 	char path[PATH_MAX], *data, *at, *line, *v;
 	bool item = false;
@@ -357,7 +357,7 @@ bool bt_journal_read(bt_test *t, int *step, int *total, bt_answer *out, int max,
 
 	memset(t, 0, sizeof *t);
 	*step = *total = *n = 0;
-	if (!path_in(bt_at.state, "tests/running", path) ||
+	if (!path_in(btest_at.state, "tests/running", path) ||
 	    !(data = read_file(path, JOURNAL_CAP, false, &len, NULL)))
 		return false;
 	at = data;
@@ -373,12 +373,12 @@ bool bt_journal_read(bt_test *t, int *step, int *total, bt_answer *out, int max,
 	return *t->id && *t->name && item;
 }
 
-void bt_journal_drop(void)
+void btest_journal_drop(void)
 {
 	char path[PATH_MAX], dir[PATH_MAX];
 	int fd;
 
-	if (!path_in(bt_at.state, "tests/running", path) || !path_in(bt_at.state, "tests", dir)) return;
+	if (!path_in(btest_at.state, "tests/running", path) || !path_in(btest_at.state, "tests", dir)) return;
 	if (unlink(path)) {
 		if (errno != ENOENT) perror("board tests: the journal");
 		return;
@@ -392,12 +392,12 @@ void bt_journal_drop(void)
 /* ---- the result ---- */
 
 /* The blocks that stay before a new one, from a block's first line: the last
- * BT_LOG_KEEP of them. NULL with errno set; no log yet is an empty one */
+ * BTEST_LOG_KEEP of them. NULL with errno set; no log yet is an empty one */
 static char *old_blocks(const char *path, const char **from, size_t *len)
 {
 	size_t n;
 	bool cut;
-	char *data = read_file(path, BT_LOG_KEEP, true, &n, &cut), *s;
+	char *data = read_file(path, BTEST_LOG_KEEP, true, &n, &cut), *s;
 
 	*len = 0;
 	if (!data) {
@@ -423,7 +423,7 @@ static void put_script_log(FILE *f)
 	char path[PATH_MAX], *data;
 	size_t len, i;
 
-	if (!path_in(bt_at.run, "log", path) || !(data = read_file(path, SCRIPT_LOG, false, &len, NULL))) return;
+	if (!path_in(btest_at.run, "log", path) || !(data = read_file(path, SCRIPT_LOG, false, &len, NULL))) return;
 	if (len) {
 		/* A NUL would end the line for whoever reads it */
 		for (i = 0; i < len; i++)
@@ -435,12 +435,12 @@ static void put_script_log(FILE *f)
 	free(data);
 }
 
-bool bt_save(const bt_test *t, const bt_status *end, const bt_answer *a, int n, bool restarted)
+bool btest_save(const btest_test *t, const btest_status *end, const btest_answer *a, int n, bool restarted)
 {
 	static const char *const how[] = {
-		[BT_STARTING] = "starting", [BT_STEP] = "step", [BT_ASK] = "ask", [BT_UNDO] = "undo",
-		[BT_DONE] = "done", [BT_STOPPED] = "stopped", [BT_TIMEOUT] = "out of time",
-		[BT_FAILED] = "failed", [BT_REFUSED] = "refused",
+		[BTEST_STARTING] = "starting", [BTEST_STEP] = "step", [BTEST_ASK] = "ask", [BTEST_UNDO] = "undo",
+		[BTEST_DONE] = "done", [BTEST_STOPPED] = "stopped", [BTEST_TIMEOUT] = "out of time",
+		[BTEST_FAILED] = "failed", [BTEST_REFUSED] = "refused",
 	};
 	char path[PATH_MAX], *old;
 	const char *from = "";
@@ -448,13 +448,13 @@ bool bt_save(const bt_test *t, const bt_status *end, const bt_answer *a, int n, 
 	FILE *f;
 	int i;
 
-	if (!path_in(bt_at.logs, BT_LOG_NAME, path) || !(old = old_blocks(path, &from, &len))) {
-		perror("board tests: " BT_LOG_NAME);
+	if (!path_in(btest_at.logs, BTEST_LOG_NAME, path) || !(old = old_blocks(path, &from, &len))) {
+		perror("board tests: " BTEST_LOG_NAME);
 		return false;
 	}
 	f = atomic_open(path, 0644);
 	if (!f) {
-		perror("board tests: " BT_LOG_NAME);
+		perror("board tests: " BTEST_LOG_NAME);
 		free(old);
 		return false;
 	}
@@ -462,7 +462,7 @@ bool bt_save(const bt_test *t, const bt_status *end, const bt_answer *a, int n, 
 	if (len && from[len - 1] != '\n') fputc('\n', f);
 	free(old);
 	fprintf(f, "=== Test %d: %s ===\nid %s\nhandheld %s\nboard %s\nZyperOS %s\n", t->item, t->name, t->id,
-	        bt_at.handheld, bt_at.board, bt_at.version);
+	        btest_at.handheld, btest_at.board, btest_at.version);
 	fprintf(f, "ended %s", restarted ? "stopped early" : how[end->state]);
 	if (end->step) fprintf(f, " at step %d of %d", end->step, end->total);
 	fputc('\n', f);
@@ -471,18 +471,18 @@ bool bt_save(const bt_test *t, const bt_status *end, const bt_answer *a, int n, 
 	put_script_log(f);
 	fputc('\n', f);
 	if (ferror(f)) {
-		perror("board tests: " BT_LOG_NAME);
+		perror("board tests: " BTEST_LOG_NAME);
 		atomic_abort(f, path);
 		return false;
 	}
 	if (atomic_commit(f, path)) return true;
-	perror("board tests: " BT_LOG_NAME);
+	perror("board tests: " BTEST_LOG_NAME);
 	return false;
 }
 
 /* ---- why not now ---- */
 
-str_id bt_blocked(int battery, bool charging, bool game, bool updating)
+str_id btest_blocked(int battery, bool charging, bool game, bool updating)
 {
 	/* Below 0: not known */
 	if (!charging && battery >= 0 && battery < 20) return S_BOARDTEST_BATTERY;

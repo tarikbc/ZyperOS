@@ -21,7 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/file.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -644,6 +643,7 @@ int bt_run_test(const bt_opts *o)
 {
 	static bt_run run;
 	static zt_header h;
+	struct flock whole = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
 	bt_run *r = &run;
 	char err[BT_ERROR_MAX + 1] = "", path[BT_PATH_MAX];
 	size_t len;
@@ -662,12 +662,16 @@ int bt_run_test(const bt_opts *o)
 		fprintf(stderr, "error %s\n", err);
 		return BT_REFUSED;
 	}
-	/* Held until this program ends, whatever ends it. The folder is the
-	 * other run's until then: its status is not written over to say so */
+	/* Held until this program ends, whatever ends it. A record lock, so that
+	 * the launcher can ask about it without taking it, which would refuse a
+	 * run that started just then. It is this process's, not the script's,
+	 * and it goes with the first close of any descriptor of the file: this
+	 * is the one open. The folder is the other run's until then: its status
+	 * is not written over to say so */
 	bt_path(r, "lock", path);
 	lock = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
-	if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) {
-		if (lock >= 0 && errno == EWOULDBLOCK) fprintf(stderr, "error busy\n");
+	if (lock < 0 || fcntl(lock, F_SETLK, &whole)) {
+		if (lock >= 0 && (errno == EACCES || errno == EAGAIN)) fprintf(stderr, "error busy\n");
 		else fprintf(stderr, "error the run's lock: %s\n", strerror(errno));
 		return BT_REFUSED;
 	}
