@@ -2,7 +2,7 @@ kind test
 item 220
 id 220-lights-1
 name Which Light Is Which
-says It turns on one light at a time and asks which color you see. Every light is left as it was.
+says It turns on one light at a time and asks which color you see. At the end it lets every light go; a restart sets all of them as at any start.
 handheld r36s
 board R36S clone: R36 Ultra
 board R36S clone: K36

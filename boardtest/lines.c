@@ -44,6 +44,7 @@ typedef struct {
 	char name[NAME_MAX_B];
 	int gpio;                          /* its number; -1: an LED */
 	bool on;
+	bool kept;                         /* an LED: written again as it is held */
 	char was[VALUE_MAX];               /* an LED's brightness before */
 	char trigger[TRIG_MAX];            /* and its trigger; "": none */
 } line;
@@ -713,6 +714,7 @@ bool lines_set(const char *name, bool on)
 		return false;
 	}
 	l->on = on;
+	l->kept = l->gpio < 0;
 	return true;
 }
 
@@ -780,18 +782,18 @@ void lines_say_stuck(void)
 	for (i = 0; i < nstuck; i++) say(stuck[i].name, "an earlier test's, and it still cannot be let go");
 }
 
-/* The battery's gauge writes the red LED too, so an LED that is held on is
- * written again each second. One that cannot be fails the run, and the wait
- * ends at once: now is what is due */
+/* The battery's gauge writes the red LED too, and the blue one, so a held LED
+ * is written again each second, on or off. One that cannot be fails the run,
+ * is not written again, and the wait ends at once: now is what is due */
 long long lines_tick(long long now)
 {
 	bool any = false, failed = false, due = again >= 0 && now >= again;
 	int i;
 
 	for (i = 0; i < nheld; i++) {
-		if (held[i].gpio >= 0 || !held[i].on) continue;
-		if (due && !put(&held[i], true)) {
-			held[i].on = false;
+		if (!held[i].kept) continue;
+		if (due && !put(&held[i], held[i].on)) {
+			held[i].kept = false;
 			failed = true;
 			bt_fail(run, "%s: %s", held[i].name, strerror(errno));
 			continue;

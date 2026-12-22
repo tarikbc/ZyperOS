@@ -20,7 +20,7 @@ kind test
 item 220
 id 220-lights-1
 name Which Light Is Which
-says It turns on one light at a time and asks which color you see. Every light is left as it was.
+says It turns on one light at a time and asks which color you see. At the end it lets every light go; a restart sets all of them as at any start.
 handheld r36s
 board R36S clone: R36 Ultra
 version 1.1.3-rc.1 1.2.0
@@ -36,19 +36,21 @@ limit 300
 | `name` | its row and its page's title, 40 bytes at most |
 | `says` | what it does, on its page, 200 bytes at most |
 | `handheld` | a device id (`config/handhelds`); one line for each |
-| `board` | the start of the board's model, as `/proc/device-tree/model` has it, one line for each, With none, every board of the handhelds |
+| `board` | the start of the board's model, as `/proc/device-tree/model` has it, one line for each. With none, every board of the handhelds |
 | `version` | the first and the last ZyperOS it runs on |
 | `ends` | the last day it runs, `YYYY-MM-DD`. A handheld whose clock was never set does not check it |
 | `limit` | the most the test may take, in seconds, 1 to 900, the player's time to answer included |
 
 All of these but `board` must be there, and only `handheld` and `board`
-may come more than once, 16 times at most. A line this ZyperOS does not know is refused, and so is the
-whole file.
+may come more than once, 16 times at most. A line this ZyperOS does not
+know is refused, and so is the whole file. The header is 16 KB at most and
+the script 256 KB.
 
 **Versions.** `1.1.3-rc.1` is older than `1.1.3`. A test that starts at
 `1.1.3` is not for the release candidates of 1.1.3: when testers on them
 are to run it too, start at `1.1.3-rc.1`. The signing command says when the
-first version has no suffix.
+first version has no suffix. The words of two suffixes compare by their
+bytes, so `1.1.3-lights.1` is older than `1.1.3-rc.1`.
 
 ## The script
 
@@ -92,8 +94,9 @@ is a test that failed.
 `step` and `ask` are for `test` alone: in `undo`, and once the test is being
 ended, they do nothing and end with 2. A word used wrongly (too long, a
 control character, a seventh answer) makes it a test that failed, and in
-`test` the script is ended there. The script's words are shown as it writes
-them, in no other language.
+`test` the script is ended there. In `undo` it counts as an undo that
+failed, so ZyperOS asks for a restart. The script's words are shown as it
+writes them, in no other language.
 
 **Write each question's key out**, `ask light-1`, not `ask light-$n`. ZyperOS
 reads the keys in the script's text, so that **Your Answers** has a row for
@@ -109,11 +112,13 @@ not the script, 32 at once at most:
 
 - A line is taken only when no driver holds it and the pin controller says
   nothing uses its pin. Where that cannot be told, it is not taken.
-- An LED's trigger is taken off while it is held, and one that is on is
-  written again each second, as other programs write the red one.
+- An LED's trigger is taken off while it is held, and the LED is written
+  again each second, on or off, as other programs write the red and the
+  blue one.
 - On is `1` for an LED's brightness and high for a line.
 - Each is let go after `undo`, however the test ended: an LED to the
-  brightness and trigger it had, a line to an input, no longer exported.
+  brightness and trigger it had. A line is left an input, no longer
+  exported, which may not be what the bootloader had set.
 
 Turn lights and lines on with these words only, never by writing to `/sys`
 yourself: only what ZyperOS holds is given back.

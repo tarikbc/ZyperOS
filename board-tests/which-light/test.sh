@@ -1,12 +1,15 @@
 #!/bin/sh
 # Which light is which, on the R36S clones. It turns on one light at a time
-# and asks what you see. ZyperOS holds each light and gives it back as it was:
-# this script writes no file and no pin itself.
+# and asks what you see. ZyperOS holds each light and lets it go after: this
+# script writes no file and no pin itself.
 
-# The lights, as the boards' stock files name them. The R36 Ultra has three
-# more, for its RGB lights
-lights="LED:red:status GPIO:0:0"
+# The lights, as the boards' stock files name them.
+# The blue light is an LED where the kernel has it as one, else its bare line
+blue=GPIO:0:0
+[ -e /sys/class/leds/blue:status ] && blue=LED:blue:status
+lights="LED:red:status $blue"
 total=2
+# The R36 Ultra has three more, for its RGB lights
 case $(tr -d '\0' < /proc/device-tree/model) in
 "R36S clone: R36 Ultra"*)
 	lights="$lights GPIO:2:2 GPIO:2:1 GPIO:2:0"
@@ -20,7 +23,7 @@ question() {
 	set -- "Which color is lit?" Red Blue Green "Another Color" Nothing
 	case $light in
 	LED:red:status) ask light-1 "$@" ;;
-	GPIO:0:0) ask light-2 "$@" ;;
+	LED:blue:status | GPIO:0:0) ask light-2 "$@" ;;
 	GPIO:2:2) ask light-3 "$@" ;;
 	GPIO:2:1) ask light-4 "$@" ;;
 	GPIO:2:0) ask light-5 "$@" ;;
@@ -28,6 +31,11 @@ question() {
 }
 
 run_test() {
+	# Dark first, so the light asked about is the only one lit. One that is
+	# not free is said at its turn
+	for l in $lights; do
+		line_off "$l"
+	done
 	n=0
 	for l in $lights; do
 		n=$((n + 1))
@@ -45,7 +53,10 @@ run_test() {
 			sleep 1.4
 			question "$l"
 			answered=$?
-			line_off "$l"
+			if ! line_off "$l"; then
+				note "light-$n, $l: still lit, so the answers after it do not count"
+				exit 1
+			fi
 			# 3: again
 			[ $answered = 3 ] || break
 		done
@@ -54,6 +65,6 @@ run_test() {
 
 case $1 in
 test) run_test ;;
-# However the test ended: every light back as it was
+# However the test ended: every light let go
 undo) lines_release ;;
 esac

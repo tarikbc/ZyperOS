@@ -811,9 +811,11 @@ undo) part=undo; {meanwhile}; {again} ;;''', tree=tree, limit='10').finish()
     yield from ended('an LED held while another program writes it', r, 'done', 0)
     yield from expect('is written again each time, in the undo too', r.scratch,
                       'test back\ntest back\nundo back\n')
-    r = Run(f'''test) line_on {LED}; line_off {LED}; echo 7 > "$top/sys/{LED_FILE}"; sleep 2; {NOW} ;;
-''' + UNDO, tree=tree).finish()
-    yield from expect('one that is off is not', r.scratch.split(), ['7', 'undo'])
+    r = Run(f'''test) line_off {LED}; echo 7 > "$top/sys/{LED_FILE}"
+	until [ "$(cat "$top/sys/{LED_FILE}")" = 0 ]; do sleep 0.1; done; echo off >> "$out" ;;
+''' + UNDO, tree=tree, limit='10').finish()
+    yield from ended('one held off, written by another program', r, 'done', 0)
+    yield from expect('is written off again', r.scratch.split(), ['off', 'undo'])
 
 
 TRIGGER_FILE = 'class/leds/red:status/trigger'
@@ -1063,49 +1065,77 @@ WHICH = ROOT / 'board-tests' / 'which-light'
 MODEL_PATH = '/proc/device-tree/model'
 
 
+BLUE_PATH = '/sys/class/leds/blue:status'
+
+
+# The clone's blue light as a LED of its own, which newer kernels make of
+# gpio0 PA0
+def blue_led(sys):
+    tree(sys)
+    led = sys / 'class' / 'leds' / 'blue:status'
+    led.mkdir()
+    (led / 'brightness').write_text('1\n')
+
+
 def which_light(board, drive, tree=tree):
     """A run of it on a board of this name. What is signed differs from the
-    tree's file in one path: where the model is read"""
+    tree's file in two paths: where the model is read, and where the blue LED
+    is looked for"""
     head_, body = (WHICH / 'head').read_text(), (WHICH / 'test.sh').read_text()
-    assert body.count(MODEL_PATH) == 1
+    assert body.count(MODEL_PATH) == 1 and body.count(BLUE_PATH) == 1
     top = Path(tempfile.mkdtemp(dir=TMP))
     (top / 'model').write_bytes(board.encode() + b'\0')
-    body = body.replace(MODEL_PATH, str(top / 'model'))
+    body = body.replace(MODEL_PATH, str(top / 'model')).replace(BLUE_PATH, str(top / 'sys' / BLUE_PATH[5:]))
     return Run(': ;;', drive, folder=top, tree=tree, board=board, change=lambda f: sign(f.parent, head_, body))
+
+
+def high(run, n):
+    """Whether line n's last word was high"""
+    words = [w for w in run.writes() if w.startswith(f'class/gpio/gpio{n}/direction ')]
+    return bool(words) and words[-1].endswith(' high')
 
 
 @case
 def which_light_test():
     ultra = 'R36S clone: R36 Ultra 2024'
-    lit = []
+    for blue, make in (('GPIO:0:0', tree), ('LED:blue:status', blue_led)):
+        lit, dark = [], []
+        led = blue.startswith('LED')
 
-    def drive(run, s):
-        if s['state'] == 'ask':
-            # What is lit while the question is up
-            lit.append((s['step'], s['key'], run.light(),
-                        [n for n in (0, 64, 65, 66) if (run.sys / 'class' / 'gpio' / f'gpio{n}').exists()
-                         and run.writes()[-1] == f'class/gpio/gpio{n}/direction high']))
-        replies(run, s)
-    replies = answers(0, 'again', 1, 2, 3, 4)
-    r = which_light(ultra, drive).finish()
-    yield from ended('which light: the R36 Ultra', r, 'done', 0)
-    yield from expect('five lights, the second asked again', [(x[0], x[1]) for x in lit],
-                      [('1 5', 'light-1'), ('2 5', 'light-2'), ('2 5', 'light-2'), ('3 5', 'light-3'),
-                       ('4 5', 'light-4'), ('5 5', 'light-5')])
-    yield from expect('each on while it is asked about', [(x[2], x[3]) for x in lit],
-                      [('1', []), ('0', [0]), ('0', [0]), ('0', [66]), ('0', [65]), ('0', [64])])
-    asked = [s for s in r.seen if s['state'] == 'ask']
-    yield from expect('the answers to choose from', asked[0]['answers'],
-                      ['Red', 'Blue', 'Green', 'Another Color', 'Nothing', 'Not Sure'])
-    yield from expect('five answers', r.read('answers').splitlines(),
-                      ['light-1\tRed', 'light-2\tBlue', 'light-3\tGreen', 'light-4\tAnother Color',
-                       'light-5\tNothing'])
-    log = r.read('log')
-    yield from expect('the log says which light each was', [f'light-{i} is {n}\n' in log for i, n in enumerate(
-        ('LED:red:status', 'GPIO:0:0', 'GPIO:2:2', 'GPIO:2:1', 'GPIO:2:0'), 1)], [True] * 5)
-    yield from expect('all let go', (r.light(), r.read('held'), r.restart(),
-                                     sorted(p.name for p in (r.sys / 'class' / 'gpio').glob('gpio[0-9]*'))),
-                      ('3', None, False, []))
+        def drive(run, s):
+            if s['state'] == 'ask':
+                if not lit:
+                    w = run.writes()
+                    dark.extend(x for x in (f'class/gpio/gpio{n}/direction low' for n in (64, 65, 66)) if x in w)
+                    dark.append(f'class/leds/blue:status/brightness 0' in w if led else
+                                'class/gpio/gpio0/direction low' in w)
+                # What is lit while the question is up
+                lit.append((s['step'], s['key'], run.light(), run.light('blue:status') if led else high(run, 0),
+                            [n for n in (64, 65, 66) if high(run, n)]))
+            replies(run, s)
+        replies = answers(0, 'again', 1, 2, 3, 4)
+        r = which_light(ultra, drive, make).finish()
+        on, off = ('1', '0') if led else (True, False)
+        yield from ended(f'which light: the R36 Ultra, the blue one {blue}', r, 'done', 0)
+        yield from expect('five lights, the second asked again', [(x[0], x[1]) for x in lit],
+                          [('1 5', 'light-1'), ('2 5', 'light-2'), ('2 5', 'light-2'), ('3 5', 'light-3'),
+                           ('4 5', 'light-4'), ('5 5', 'light-5')])
+        yield from expect('dark before the first question', len(dark) == 4 and dark[-1], True)
+        yield from expect('one lit at each question, and only that one', [x[2:] for x in lit],
+                          [('1', off, []), ('0', on, []), ('0', on, []), ('0', off, [66]), ('0', off, [65]),
+                           ('0', off, [64])])
+        asked = [s for s in r.seen if s['state'] == 'ask']
+        yield from expect('the answers to choose from', asked[0]['answers'],
+                          ['Red', 'Blue', 'Green', 'Another Color', 'Nothing', 'Not Sure'])
+        yield from expect('five answers', r.read('answers').splitlines(),
+                          ['light-1\tRed', 'light-2\tBlue', 'light-3\tGreen', 'light-4\tAnother Color',
+                           'light-5\tNothing'])
+        log = r.read('log')
+        yield from expect('the log says which light each was', [f'light-{i} is {n}\n' in log for i, n in enumerate(
+            ('LED:red:status', blue, 'GPIO:2:2', 'GPIO:2:1', 'GPIO:2:0'), 1)], [True] * 5)
+        yield from expect('all let go', (r.light(), r.light('blue:status') if led else '1', r.read('held'), r.restart(),
+                                         sorted(p.name for p in (r.sys / 'class' / 'gpio').glob('gpio[0-9]*'))),
+                          ('3', '1', None, False, []))
     keys = subprocess.run([MODEL, 'keys', r.file], capture_output=True, text=True, timeout=HANG).stdout.split()
     yield from expect('the launcher reads all five questions in the script', keys,
                       [f'light-{i}' for i in range(1, 6)])
@@ -1122,6 +1152,18 @@ def which_light_test():
     yield from ended('which light: a line that is not free', r, 'done', 0)
     yield from expect('is noted and passed over', (r.read('answers').split()[0:6:2], 'light-3, GPIO:2:2: not free' in r.read('log')),
                       (['light-1', 'light-2', 'light-4'], True))
+
+    # The red light refuses to go off once it has been asked about
+    def stays(run, s):
+        if s['state'] == 'ask':
+            (run.sys / 'refuse').write_text(f'{LED_FILE} 0\n')
+            run.say(f'answer {s["seq"]} 0')
+    r = which_light(ultra, stays).finish()
+    yield from ended('which light: a light that does not go off', r, 'failed', 12)
+    yield from expect('is noted, and no more is asked',
+                      (len([x for x in r.seen if x['state'] == 'ask']),
+                       'light-1, LED:red:status: still lit, so the answers after it do not count' in r.read('log')),
+                      (1, True))
 
     r = which_light('R36S', answers()).finish()
     yield from expect('which light: the genuine R36S is another handheld', (r.end['state'], r.writes()),
