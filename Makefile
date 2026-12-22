@@ -1006,13 +1006,14 @@ build-native/zytest-check: $(ZYTEST_SRC) boardtest/zytest.h update/update.h FORC
 	else printf '#!/bin/sh\necho "check-board-test: skipped (needs OpenSSL 3)"\n' > $@; chmod +x $@; fi
 
 # The program that runs one, and the same with 1 second for an undo, for the
-# check's cases where the undo never ends
-TESTS_SRC = boardtest/main.c boardtest/run.c boardtest/ask.c boardtest/zytest.c update/manifest.c update/sign.c
+# check's cases where the undo never ends. ZT_HOST is the check's build alone:
+# /sys is the tree ZT_SYS names (boardtest/lines.c), never in a device's
+TESTS_SRC = boardtest/main.c boardtest/run.c boardtest/ask.c boardtest/lines.c boardtest/zytest.c update/manifest.c update/sign.c
 build-native/zyperos-tests-undo1: TESTS_DEF = -DZT_UNDO_S=1
 build-native/zyperos-tests build-native/zyperos-tests-undo1: $(TESTS_SRC) boardtest/boardtest.h boardtest/zytest.h update/update.h FORCE
 	@mkdir -p build-native
 	@if pkg-config --atleast-version=3.0 libcrypto 2>/dev/null; then \
-		$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -D_GNU_SOURCE $(TESTS_DEF) $(CHECK_SAN) \
+		$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -D_GNU_SOURCE -DZT_HOST $(TESTS_DEF) $(CHECK_SAN) \
 		      $$(pkg-config --cflags libcrypto) -o $@ $(TESTS_SRC) $$(pkg-config --libs libcrypto); \
 	else printf '#!/bin/sh\nexit 1\n' > $@; chmod +x $@; fi
 

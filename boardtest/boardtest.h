@@ -49,7 +49,7 @@
 typedef enum { BT_RUNNING = -1, BT_DONE = 0, BT_STOPPED = 10, BT_TIMEOUT = 11, BT_FAILED = 12, BT_REFUSED = 13 } bt_end;
 
 /* A command's exit status. 1 is the shell's own for many things */
-enum { BT_WORD_OK = 0, BT_WORD_REFUSED = 2, BT_WORD_AGAIN = 3 };
+enum { BT_WORD_OK = 0, BT_WORD_REFUSED = 2, BT_WORD_AGAIN = 3, BT_WORD_NO_LINE = 4 };
 
 typedef struct {
 	const char *file, *keys, *run, *state;
@@ -112,5 +112,15 @@ void bt_serve(bt_run *r);                  /* the command being served, or the s
 void bt_serve_drop(bt_run *r);             /* its process has gone, or is let go without an answer */
 void bt_serve_hold(bt_run *r);             /* the test part is being ended: no question waits any more */
 void bt_hear(bt_run *r);                   /* the FIFO can be read */
+
+/* lines.c: the LEDs and GPIO lines, which the helper holds */
+void lines_start(bt_run *r);               /* whose log and error theirs are */
+/* LED:<name> or GPIO:<bank>:<line> on or off, taken at its first word; false
+ * when it is not free or not there, and the log says which */
+bool lines_set(const char *name, bool on);
+void lines_release(void);                  /* each as it was before */
+/* Writes the held LEDs again when that is due at now (ms); when it is next
+ * due, -1 with none on */
+long long lines_tick(long long now);
 
 #endif

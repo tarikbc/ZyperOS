@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The words a script has: step, ask and note. Each is this program under
- * another name (bin/ in the run's folder, first in the script's PATH). It
- * sends its words over the helper's socket and waits for the answer, so an
- * ask blocks the script until the player has answered.
+/* The words a script has: step, ask, note, line_on, line_off and
+ * lines_release. Each is this program under another name (bin/ in the run's
+ * folder, first in the script's PATH). It sends its words over the helper's
+ * socket and waits for the answer, so an ask blocks the script until the
+ * player has answered.
  *
  * On the socket: a request is the length of what follows (uint32_t, both
  * ends are this program) and the command's name and words, a NUL after each.
@@ -171,12 +172,35 @@ static bool do_note(bt_run *r, int argc, char **argv)
 	return true;
 }
 
+static bool do_line(bt_run *r, int argc, char **argv)
+{
+	if (argc != 2) {
+		bt_fail(r, "%s wants a line's name", argv[0]);
+		return false;
+	}
+	reply(r, lines_set(argv[1], !strcmp(argv[0], "line_on")) ? BT_WORD_OK : BT_WORD_NO_LINE, "");
+	return true;
+}
+
+static bool do_release(bt_run *r, int argc, char **argv)
+{
+	(void)argv;
+	if (argc != 1) {
+		bt_fail(r, "lines_release wants no words");
+		return false;
+	}
+	lines_release();
+	reply(r, BT_WORD_OK, "");
+	return true;
+}
+
 /* bt_words has the same names in the same order */
 static const struct {
 	bool (*run)(bt_run *r, int argc, char **argv);
 	bool in_undo;                      /* the undo has it too: it draws nothing */
-} commands[] = { { do_step, false }, { do_ask, false }, { do_note, true } };
-const char *const bt_words[] = { "step", "ask", "note", NULL };
+} commands[] = { { do_step, false }, { do_ask, false }, { do_note, true },
+                 { do_line, true }, { do_line, true }, { do_release, true } };
+const char *const bt_words[] = { "step", "ask", "note", "line_on", "line_off", "lines_release", NULL };
 _Static_assert(sizeof bt_words / sizeof *bt_words == sizeof commands / sizeof *commands + 1, "a name for each command");
 
 static void request(bt_run *r, char *s, size_t len)

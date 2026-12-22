@@ -5,7 +5,8 @@
  *
  * Everything the run waits for comes to one poll(2): the script's end and
  * the signals (a pipe their handler writes to), its output, its commands
- * (ask.c), the launcher's lines and the deadline. */
+ * (ask.c), the launcher's lines, the deadline and, while an LED is held on,
+ * its next write (lines.c). The lines are let go after the undo. */
 #include <errno.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -290,9 +291,11 @@ static void wait_and_serve(bt_run *r, long long due)
 		[LOG] = { r->log_out, POLLIN, 0 },
 		[SERVE] = { r->conn >= 0 ? r->conn : r->sock, POLLIN, 0 },
 	};
-	long long left = due < 0 ? -1 : due - now_ms();
+	long long now = now_ms(), again = lines_tick(now), left;
 	char drop[64];
 
+	if (again >= 0 && (due < 0 || again < due)) due = again;
+	left = due < 0 ? -1 : due - now;
 	if (due >= 0 && left < 0) left = 0;
 	if (poll(p, FDS, (int)left) < 0) {
 		if (errno != EINTR) bt_fail(r, "waiting: %s", strerror(errno));
@@ -564,6 +567,7 @@ int bt_run_test(const bt_opts *o)
 	r->conn = r->say = r->sock = r->log = r->log_in = r->log_out = -1;
 	r->end = BT_RUNNING;
 	r->state = "starting";
+	lines_start(r);
 	if (!open_folder(r, err, sizeof err)) {
 		fprintf(stderr, "error %s\n", err);
 		return BT_REFUSED;
@@ -600,6 +604,7 @@ int bt_run_test(const bt_opts *o)
 		bt_state(r, "undo");
 	}
 	script_run(r, "undo", ZT_UNDO_S);
+	lines_release();
 	bt_state(r, r->end == BT_DONE ? "done" : r->end == BT_STOPPED ? "stopped" :
 	            r->end == BT_TIMEOUT ? "timeout" : "failed");
 	return r->end;

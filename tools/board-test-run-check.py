@@ -7,7 +7,8 @@ it reads `status` and writes a line to `say` when a question is there. The
 cases run at the same time.
 
 The two programs are the same code; the second gives an undo 1 second, for
-the cases where it never ends.
+the cases where it never ends. Both are built to take /sys from ZT_SYS: the
+lights and lines are a tree of files in the case's folder.
 
 Needs OpenSSL 3 or newer, as signing does; skips without."""
 from concurrent.futures import ThreadPoolExecutor
@@ -72,7 +73,7 @@ class Run:
     """One run of the helper. drive(run, status) is called on each new status
     and may call say()"""
 
-    def __init__(self, script, drive=None, program=PROGRAM, version='1.1.3', change=None, folder=None, pass_fds=(), start=(), **header):
+    def __init__(self, script, drive=None, program=PROGRAM, version='1.1.3', change=None, folder=None, pass_fds=(), start=(), tree=None, **header):
         self.top = Path(folder or tempfile.mkdtemp(dir=TMP))
         self.dir, self.out = self.top / 'run', self.top / 'out'
         card = self.top / 'card'
@@ -82,6 +83,9 @@ class Run:
         if change:
             change(self.file)
         self.script = script
+        self.sys = self.top / 'sys'
+        if tree:
+            tree(self.sys)
         self.args = [program, 'run', self.file, '--keys', TMP / 'keys', '--run', self.dir, '--handheld', 'r36s',
                      '--board', 'R36S clone: R36 Ultra', '--version', version, '--today', '20261222',
                      '--state', self.top / 'state', '--card', card]
@@ -89,7 +93,7 @@ class Run:
         self.seen = []
         self.at = time.monotonic()
         self.p = subprocess.Popen([*start, *self.args], pass_fds=pass_fds, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.PIPE, env=dict(os.environ, FROM_LAUNCHER='yes'))
+                                  stderr=subprocess.PIPE, env=dict(os.environ, FROM_LAUNCHER='yes', ZT_SYS=str(self.sys)))
 
     def look(self):
         try:
@@ -152,6 +156,15 @@ class Run:
     def read(self, name):
         f = self.dir / name
         return f.read_bytes().decode('utf-8', 'replace') if f.exists() else None
+
+    def writes(self):
+        """What the helper wrote under /sys, in its order, the LED's
+        each-second rewrites with it"""
+        f = self.sys / 'writes'
+        return f.read_text().splitlines() if f.exists() else []
+
+    def light(self, name='red:status'):
+        return (self.sys / 'class' / 'leds' / name / 'brightness').read_text().strip()
 
     @property
     def scratch(self):
@@ -555,6 +568,169 @@ def not_in_a_test():
     env = {k: v for k, v in os.environ.items() if k != 'ZT_SOCK'}
     p = subprocess.run([link, 'color', 'Which?', 'Red'], capture_output=True, text=True, timeout=HANG, env=env)
     yield from expect('ask outside a test ends with 2', (p.returncode, p.stdout), (2, ''))
+
+
+# The R36S clone's red LED, lit at 3 before the test, and two banks of lines
+def tree(sys):
+    led = sys / 'class' / 'leds' / 'red:status'
+    led.mkdir(parents=True)
+    (led / 'brightness').write_text('3\n')
+    gpio = sys / 'class' / 'gpio'
+    gpio.mkdir()
+    (gpio / 'export').touch()
+    (gpio / 'unexport').touch()
+    for label, base in (('gpio0', 0), ('gpio2', 64)):
+        chip = gpio / f'gpiochip{base}'
+        chip.mkdir()
+        (chip / 'label').write_text(label + '\n')
+        (chip / 'base').write_text(f'{base}\n')
+
+
+LED = 'LED:red:status'
+LED_FILE = 'class/leds/red:status/brightness'
+# In a script: what the LED's file and a line's say now
+NOW = 'cat "$top/sys/class/leds/red:status/brightness" >> "$out"; echo >> "$out"'
+
+
+def taken(n, *values):
+    d = f'class/gpio/gpio{n}/direction'
+    return [f'class/gpio/export {n}', *(f'{d} {v}' for v in values)]
+
+
+def let_go(n):
+    d = f'class/gpio/gpio{n}/direction'
+    return [f'{d} low', f'{d} in', f'class/gpio/unexport {n}']
+
+
+@case
+def led():
+    r = Run(f'''test) line_on {LED}; echo "on $?" >> "$out"; {NOW}
+	line_off {LED}; echo "off $?" >> "$out"; {NOW}
+	line_on {LED}; lines_release; echo "release $?" >> "$out"; {NOW} ;;
+''' + UNDO, tree=tree).finish()
+    yield from ended('a script with an LED', r, 'done', 0)
+    yield from expect('on is 1, off is 0, let go it is what it was', r.scratch.split(),
+                      'on 0 1 off 0 0 release 0 3 undo'.split())
+    yield from expect('and nothing more is written to it', r.writes(),
+                      [f'{LED_FILE} {v}' for v in (1, 0, 1, 3)])
+
+
+@case
+def gpio():
+    r = Run('''test) line_off GPIO:0:0; echo "off $?" >> "$out"
+	line_on GPIO:2:1; echo "on $?" >> "$out"
+	line_off GPIO:2:1; line_on GPIO:2:1; lines_release
+	line_on GPIO:2:1; echo "again $?" >> "$out" ;;
+''' + UNDO, tree=tree).finish()
+    yield from ended('a script with two lines', r, 'done', 0)
+    yield from expect('each word ends with 0', r.scratch, 'off 0\non 0\nagain 0\nundo\n')
+    yield from expect('taken by the bank\'s label, let go the last first, then taken anew', r.writes(),
+                      [*taken(0, 'low'), *taken(65, 'high', 'low', 'high'), *let_go(65), *let_go(0),
+                       *taken(65, 'high'), *let_go(65)])
+
+
+@case
+def not_free():
+    def busy(sys):
+        tree(sys)
+        (sys / 'class' / 'gpio' / 'gpio65').mkdir()
+
+    def held_by_a_driver(sys):
+        tree(sys)
+        # The kernel refuses the write to export
+        (sys / 'class' / 'gpio' / 'export').unlink()
+        (sys / 'class' / 'gpio' / 'export').mkdir()
+    script = 'test) line_on GPIO:2:1; echo "on $?" >> "$out"; line_off GPIO:2:1; echo "off $?" >> "$out" ;;\n' + UNDO
+    for what, how in (('a line another program has', busy), ('a line a driver holds', held_by_a_driver)):
+        r = Run(script, tree=how).finish()
+        yield from ended(f'{what}: the script goes on', r, 'done', 0)
+        yield from expect(f'{what}: refused with 4', r.scratch, 'on 4\noff 4\nundo\n')
+        yield from expect(f'{what}: nothing is written, nothing unexported', r.writes(), [])
+        yield from expect(f'{what}: what was there stays', (r.sys / 'class' / 'gpio' / 'gpio65').exists(), how is busy)
+
+
+@case
+def not_there():
+    def decoys(sys):
+        tree(sys)
+        # Where the names with dots and slashes would lead
+        for d in (sys / 'class' / 'x', sys / 'class', sys / 'class' / 'leds'):
+            d.mkdir(exist_ok=True)
+            (d / 'brightness').write_text('7\n')
+    names = ['LED:../x', 'LED:..', 'LED:.', 'LED:', 'LED:none', 'LED:red:status/../../x', 'GPIO:2:32', 'GPIO:9:0',
+             'GPIO:2:01', 'GPIO:2:', 'GPIO::1', 'GPIO:2', 'GPIO:2:1:0', 'GPIO:2:-1', 'GPIO:2:1/..', 'red:status', '']
+    words = ' '.join(f"'{n}'" for n in names)
+    r = Run(f'''test) for n in {words}; do line_on "$n"; echo "$? $n" >> "$out"; line_off "$n" || :; done
+	line_on "$(printf 'LED:a\\nb')"; echo "$?" >> "$out" ;;
+''' + UNDO, tree=decoys).finish()
+    yield from ended('names that are no line\'s', r, 'done', 0)
+    yield from expect('are each refused with 4', r.scratch, ''.join(f'4 {n}\n' for n in names) + '4\nundo\n')
+    yield from expect('and nothing is written', r.writes(), [])
+
+
+@case
+def let_go_in_every_end():
+    on = f'line_on {LED}; line_on GPIO:2:1'
+    # The undo still finds them on
+    undo = f'undo) echo undo >> "$out"; {NOW}; cat "$top/sys/class/gpio/gpio65/direction" >> "$out" ;;'
+    cases = [
+        ('done', 0, f'test) {on} ;;', {}),
+        ('failed', 12, f'test) {on}; exit 1 ;;', {}),
+        ('timeout', 11, f'test) {on}; sleep 40 ;;', dict(limit='2')),
+        ('stopped', 10, f'test) {on}; ask color "Which?" Red ;;', dict(drive=answers('stop'))),
+    ]
+    for state, code, test, how in cases:
+        r = Run(f'{test}\n{undo}', tree=tree, **how).finish()
+        yield from ended(f'lines held at the end, {state}', r, state, code)
+        yield from expect(f'{state}: on through the undo', r.scratch.split(), ['undo', '1', 'high'])
+        yield from expect(f'{state}: then let go', (r.light(), r.writes()[-4:]), ('3', [*let_go(65), f'{LED_FILE} 3']))
+        yield from expect(f'{state}: the line\'s folder is gone', (r.sys / 'class' / 'gpio' / 'gpio65').exists(), False)
+    r = Run(f'test) {on}; ask color "Which?" Red ;;\n' + UNDO,
+            lambda run, s: s['state'] == 'ask' and run.p.send_signal(signal.SIGTERM), tree=tree).finish()
+    yield from ended('SIGTERM with lines held', r, 'stopped', 10)
+    yield from expect('and they are let go', (r.light(), r.writes()[-4:]), ('3', [*let_go(65), f'{LED_FILE} 3']))
+
+
+@case
+def lines_in_undo():
+    r = Run(f'''test) line_on {LED} ;;
+undo) line_off {LED}; echo "off $?" >> "$out"; line_on GPIO:2:1; echo "on $?" >> "$out"
+	lines_release; echo "release $?" >> "$out"; {NOW} ;;''', tree=tree).finish()
+    yield from ended('an undo has the words for lines', r, 'done', 0)
+    yield from expect('and they work', r.scratch.split(), 'off 0 on 0 release 0 3'.split())
+
+
+@case
+def held_led():
+    # The battery's program writes the red LED meanwhile
+    meanwhile = f'echo 0 > "$top/sys/{LED_FILE}"'
+    again = f'until [ "$(cat "$top/sys/{LED_FILE}")" = 1 ]; do sleep 0.1; done; echo "$part back" >> "$out"'
+    r = Run(f'''test) part=test; line_on {LED}; {meanwhile}; {again}; {meanwhile}; {again} ;;
+undo) part=undo; {meanwhile}; {again} ;;''', tree=tree, limit='10').finish()
+    yield from ended('an LED held while another program writes it', r, 'done', 0)
+    yield from expect('is written again each time, in the undo too', r.scratch,
+                      'test back\ntest back\nundo back\n')
+    r = Run(f'''test) line_on {LED}; line_off {LED}; echo 7 > "$top/sys/{LED_FILE}"; sleep 2; {NOW} ;;
+''' + UNDO, tree=tree).finish()
+    yield from expect('one that is off is not', r.scratch.split(), ['7', 'undo'])
+
+
+@case
+def not_let_go():
+    r = Run(f'''test) line_on {LED}; f="$top/sys/{LED_FILE}"; rm "$f"; mkdir "$f" ;;
+''' + UNDO, tree=tree).finish()
+    yield from ended('an LED that cannot be let go', r, 'failed', 12)
+    yield from expect('the error says which', LED in r.end.get('error', ''), True)
+
+
+@case
+def line_words():
+    for what, script, words in (('line_on with no name', 'line_on', 'line_on wants'),
+                                ('line_off with two', f'line_off {LED} GPIO:2:1', 'line_off wants'),
+                                ('lines_release with a name', f'lines_release {LED}', 'lines_release wants')):
+        r = Run(f'test) {script}; sleep 40 ;;\n' + UNDO, tree=tree).finish()
+        yield from ended(f'{what} ends the script as failed', r, 'failed', 12)
+        yield from expect(f'{what}: the error says it', words in r.end.get('error', ''), True)
 
 
 def main():
