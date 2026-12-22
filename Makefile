@@ -984,10 +984,13 @@ build-native/theme-check: tools/theme-check.c src/theme.c src/theme.h src/look.c
 check-update: build-native/zyperos-update
 	@sh tools/update-check.sh
 
+# The address and undefined-behaviour sanitizers, where the compiler has
+# them: a check that reads bytes from outside is built with them
+CHECK_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address,undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+
 # The signed test file's reader (boardtest/): a later program runs its script
 # as root, so the check reads cut and changed files under the sanitizers,
 # where the compiler has them. Skips without OpenSSL 3's libcrypto.
-BOARD_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address,undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
 ZYTEST_SRC = tools/zytest-check.c boardtest/zytest.c update/manifest.c update/sign.c
 check-board-test: build-native/zytest-check
 	@./build-native/zytest-check
@@ -995,7 +998,7 @@ check-board-test: build-native/zytest-check
 build-native/zytest-check: $(ZYTEST_SRC) boardtest/zytest.h update/update.h FORCE
 	@mkdir -p build-native
 	@if pkg-config --atleast-version=3.0 libcrypto 2>/dev/null; then \
-		$(CC) -std=gnu11 -Wall -Wextra -O1 -g -D_GNU_SOURCE $(BOARD_SAN) \
+		$(CC) -std=gnu11 -Wall -Wextra -O1 -g -D_GNU_SOURCE $(CHECK_SAN) \
 		      $$(pkg-config --cflags libcrypto) -o $@ $(ZYTEST_SRC) $$(pkg-config --libs libcrypto); \
 	else printf '#!/bin/sh\necho "check-board-test: skipped (needs OpenSSL 3)"\n' > $@; chmod +x $@; fi
 
@@ -1104,7 +1107,7 @@ check-p8fx-gl:
 build-native/mp4hand-check: tools/mp4hand-check.c src/mp4hand.c src/mp4hand.h src/mp4queue.c src/mp4queue.h \
                             src/portmenu.h src/pico8.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Isrc \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc \
 	      -o $@ tools/mp4hand-check.c src/mp4hand.c src/mp4queue.c -lm
 
 build-native/pico8-check: tools/pico8-check.c src/pico8.c src/pico8.h src/sysupdate.h src/library.h \
@@ -1793,7 +1796,7 @@ check-cableid: build-native/cableid-check build-native/cableid
 
 build-native/cableid-check: tools/cableid-check.c src/cableid.c src/cableid.h src/device/handhelds.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -o $@ tools/cableid-check.c src/cableid.c
 
 build-native/cableid: tools/cableid.c src/cableid.c src/cableid.h FORCE
@@ -1803,7 +1806,7 @@ build-native/cableid: tools/cableid.c src/cableid.c src/cableid.h FORCE
 
 build-native/mdns-check: tools/mdns-check.c src/mdns.c src/mdns.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -o $@ tools/mdns-check.c src/mdns.c
 
 # A computer from the gadget controller's state alone (src/udcpeer.h), the
@@ -1814,7 +1817,7 @@ check-udcpeer: build-native/udcpeer-check
 
 build-native/udcpeer-check: tools/udcpeer-check.c src/udcpeer.c src/udcpeer.h src/usbpeer.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -o $@ tools/udcpeer-check.c src/udcpeer.c
 
 # File Transfer's link steps (src/linksteps.h): the cable, the address and
@@ -1844,11 +1847,11 @@ build-native/linksteps-check: tools/linksteps-check.c src/linksteps.c src/linkst
 # states the launcher draws its page for two drives in (tests/lend-check.sh).
 # Host compiler only, no device.
 check-usbdrive:
-	@mkdir -p build-native && $(CC) -std=c11 -Wall -Wextra -Werror -O1 $(MEDIA_SAN) \
+	@mkdir -p build-native && $(CC) -std=c11 -Wall -Wextra -Werror -O1 $(CHECK_SAN) \
 		-o build-native/usbdrive-check plastron/buildroot/package/usbdrive/tests/drive-check.c \
 		plastron/buildroot/package/usbdrive/src/drive.c plastron/buildroot/package/usbdrive/src/drivestat.c \
 		plastron/buildroot/package/usbdrive/src/atlas.c && build-native/usbdrive-check
-	@mkdir -p build-native && $(CC) -std=gnu11 -Wall -Wextra -Werror -O1 $(MEDIA_SAN) \
+	@mkdir -p build-native && $(CC) -std=gnu11 -Wall -Wextra -Werror -O1 $(CHECK_SAN) \
 		-Iplastron/buildroot/package/usbdrive/tests/fb0 -Iplastron/buildroot/package/splash/src \
 		-o build-native/panelfb-check plastron/buildroot/package/usbdrive/tests/panelfb-check.c \
 		plastron/buildroot/package/usbdrive/src/atlas.c && build-native/panelfb-check
@@ -1903,7 +1906,7 @@ check-gauge-run:
 # launcher and Diatom read, a stick's centre and range, a silent half. Host
 # compiler only, no device.
 check-sppad:
-	@mkdir -p build-native && $(CC) -std=c11 -Wall -Wextra -Werror -O1 $(MEDIA_SAN) \
+	@mkdir -p build-native && $(CC) -std=c11 -Wall -Wextra -Werror -O1 $(CHECK_SAN) \
 		-o build-native/sppad-check tools/sppad-check.c tools/sppad_frame.c tools/sppad_smartpro.c \
 		tools/sppad_smartpros.c && build-native/sppad-check
 
@@ -1911,7 +1914,7 @@ check-sppad:
 # holds, under a third lets go, one direction at a time, all the way round.
 # Host compiler only, no device.
 check-stickpad:
-	@mkdir -p build-native && $(CC) -std=c11 -Wall -Wextra -Werror -O1 $(MEDIA_SAN) \
+	@mkdir -p build-native && $(CC) -std=c11 -Wall -Wextra -Werror -O1 $(CHECK_SAN) \
 		-o build-native/stickpad-check tools/stickpad-check.c src/stickpad.c && build-native/stickpad-check
 
 # Left Stick as D-pad, a game's Controls tab's row (src/lstick.h): the
@@ -1920,7 +1923,7 @@ check-stickpad:
 # carried over), and Diatom's rule (diatom/src/stick.c) against the
 # launcher's (src/stickpad.c). Host compiler and SQLite only, no device.
 check-lstick:
-	@mkdir -p build-native && $(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 $(MEDIA_SAN) \
+	@mkdir -p build-native && $(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 $(CHECK_SAN) \
 		-Isrc -Idiatom/src -Idiatom/include -o build-native/lstick-check tools/lstick-check.c \
 		src/lstick.c src/config.c src/stickpad.c src/p8pad.c src/remap.c diatom/src/stick.c \
 		src/db.c src/atomic.c -lsqlite3 && build-native/lstick-check
@@ -1996,10 +1999,10 @@ check-start-soc:
 # owner (src/link.c, src/linkio.c), on a tree of its own with a clock of its
 # own. Host compiler only, no device.
 check-usbrole:
-	@mkdir -p build-native && cc -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O1 $(MEDIA_SAN) \
+	@mkdir -p build-native && cc -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O1 $(CHECK_SAN) \
 		-o build-native/usbrole-rule-check plastron/buildroot/package/usbrole/tests/rule-check.c \
 		plastron/buildroot/package/usbrole/src/rule.c && build-native/usbrole-rule-check
-	@cc -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O1 $(MEDIA_SAN) \
+	@cc -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O1 $(CHECK_SAN) \
 		-o build-native/usbrole-link-check plastron/buildroot/package/usbrole/tests/link-check.c \
 		plastron/buildroot/package/usbrole/src/link.c plastron/buildroot/package/usbrole/src/linkio.c -lpthread && \
 		build-native/usbrole-link-check
@@ -2009,7 +2012,7 @@ check-usbrole:
 # and the question asked once per plug, after 2 s, never for a computer's.
 # The USB port's log for support (src/usblog.h): a plug a line, the last 50
 check-usblog:
-	@mkdir -p build-native && $(CC) -std=gnu11 -Wall -Wextra -Werror -O1 $(MEDIA_SAN) -Isrc \
+	@mkdir -p build-native && $(CC) -std=gnu11 -Wall -Wextra -Werror -O1 $(CHECK_SAN) -Isrc \
 		-o build-native/usblog-check tools/usblog-check.c src/usblog.c src/usbpower.c && build-native/usblog-check
 
 # A phone's USB tethering (src/phonelink.h): its interface told from the
@@ -2019,7 +2022,7 @@ check-phonelink: build-native/phonelink-check
 
 build-native/phonelink-check: tools/phonelink-check.c src/phonelink.c src/phonelink.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -o $@ tools/phonelink-check.c src/phonelink.c
 
 # The second card slot's owner (plastron's cardslot, src/card.c): what the
@@ -2038,7 +2041,7 @@ check-cardslot: build-native/cardslot-check
 build-native/cardslot-check: $(CARDSLOT_DIR)/tests/cardslot-check.c $(CARDSLOT_DIR)/src/card.c \
                              $(CARDSLOT_DIR)/src/card.h $(CARDSLOT_DIR)/src/cardslot.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(CHECK_SAN) \
 	      -o $@ $(CARDSLOT_DIR)/tests/cardslot-check.c $(CARDSLOT_DIR)/src/card.c
 
 # A handheld's card slots, its profile's word and its image's the same: two
@@ -2057,7 +2060,7 @@ check-card2: build-native/card2-check
 build-native/card2-check: tools/card2-check.c src/card2.c src/card2.h src/db.c src/db.h \
                           $(CARDSLOT_DIR)/src/card.c $(CARDSLOT_DIR)/src/card.h $(CARDSLOT_DIR)/src/cardslot.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $(CHECK_SAN) \
 	      -o $@ tools/card2-check.c src/card2.c src/db.c $(CARDSLOT_DIR)/src/card.c -lsqlite3
 
 # Files under a root with no link followed (src/pathat.c): the second card
@@ -2070,7 +2073,7 @@ check-pathat: build-native/pathat-check
 
 build-native/pathat-check: tools/pathat-check.c src/pathat.c src/pathat.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $(CHECK_SAN) \
 	      -o $@ tools/pathat-check.c src/pathat.c
 
 check-usbpower: build-native/usbpower-check
@@ -2078,7 +2081,7 @@ check-usbpower: build-native/usbpower-check
 
 build-native/usbpower-check: tools/usbpower-check.c src/usbpower.c src/usbpower.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -o $@ tools/usbpower-check.c src/usbpower.c
 
 # File Transfer's "1 connected" (src/clients.h): browsers, not sockets: one
@@ -2088,7 +2091,7 @@ check-clients: build-native/clients-check
 
 build-native/clients-check: tools/clients-check.c src/clients.c src/clients.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(MEDIA_SAN) -o $@ tools/clients-check.c src/clients.c
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(CHECK_SAN) -o $@ tools/clients-check.c src/clients.c
 
 # Button hints (src/keyhints.h), the one component that says what each
 # button does: rows in order and in their room, a list packed into a panel's
@@ -2100,14 +2103,14 @@ check-pace: build-native/pace-check
 
 build-native/pace-check: tools/pace-check.c src/pace.c src/pace.h src/menu.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g $(MEDIA_SAN) -Isrc -o $@ tools/pace-check.c src/pace.c
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g $(CHECK_SAN) -Isrc -o $@ tools/pace-check.c src/pace.c
 
 check-keyhints: build-native/keyhints-check
 	@./build-native/keyhints-check
 
 build-native/keyhints-check: tools/keyhints-check.c src/keyhints.c src/keyhints.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -o $@ tools/keyhints-check.c src/keyhints.c $(I18N_SRC)
 
 # The hotspot's QR code (src/qr.c), read back by zbarimg where the host has it.
@@ -3055,7 +3058,6 @@ build-native/devmode-check: tools/devmode-check.c src/devmode.c src/devmode.h sr
 # the address sanitizer where the compiler has it: a log longer than the
 # buffer, and one at its edge); and nothing in its code writes but the
 # snapshot, the log pack and a test (tools/devtools-ro-check.py).
-DEVTOOLS_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address,undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
 check-devtools: build-native/devtools-check
 	@./build-native/devtools-check
 	@python3 tools/devtools-ro-check.py
@@ -3064,7 +3066,7 @@ build-native/devtools-check: tools/devtools-check.c src/devtools.c src/devtools.
                              src/inengine.c src/inengine.h src/stickpad.c src/profile.c src/canvas.c \
                              $(DEVICE_PROFILES) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(DEVTOOLS_SAN) -Isrc \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc \
 	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
 	      -o $@ tools/devtools-check.c src/devtools.c src/inengine.c src/stickpad.c src/profile.c src/canvas.c \
 	      $(DEVICE_PROFILES) -lm
@@ -3836,7 +3838,6 @@ build-native/gamedel-check: tools/gamedel-check.c src/gamedel.c src/sheet.c src/
 # The MP4 parser reads files a server sent: the check runs under
 # AddressSanitizer and UBSan where the compiler has them, so a read out of
 # bounds fails it rather than passing by luck
-MEDIA_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address,undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
 
 check-media: build-native/media-check
 	@./build-native/media-check
@@ -3844,7 +3845,7 @@ check-media: build-native/media-check
 build-native/media-check: tools/media-check.c src/mediafile.c src/mediafetch.h src/artsrc.c src/artsrc.h \
                           src/db.c src/db.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -o $@ tools/media-check.c src/mediafile.c $(CARD2IO_SRC) src/artsrc.c src/db.c -lsqlite3
 
 # MENU > Storage's numbers (src/storage.h) on a card made of small files:

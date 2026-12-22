@@ -245,6 +245,8 @@ static void check_header(void)
 	}
 	refused("version 1.1.3 1.2.0", "version 1.1.3", "line 9", "one version alone is refused");
 	refused("version 1.1.3 1.2.0", "version 1.2.0 1.1.3", "line 9", "a last version before the first is refused");
+	refused("version 1.1.3 1.2.0", "version 1.1.3 1.2-5", "line 9", "a version of two numbers is refused");
+	refused("version 1.1.3 1.2.0", "version 1 1.2.0", "line 9", "a version of one number is refused");
 	refused("version 1.1.3 1.2.0", "version 1.1.3 x", "line 9", "a version that is no number is refused");
 	refused("version 1.1.3 1.2.0", "version -1 1.2.0", "line 9", "a negative version is refused");
 	refused("2027-01-20", "2027-1-20", "line 10", "a date in another shape is refused");
@@ -288,6 +290,13 @@ static void check_header(void)
 	ck(fit(&h, "r36s", ULTRA, "1.1.2", 20261222) == ZT_OLD_ZYPEROS, "an older ZyperOS");
 	ck(fit(&h, "r36s", ULTRA, "1.1.3-rc.1", 20261222) == ZT_OLD_ZYPEROS, "a candidate of the first version is older");
 	ck(fit(&h, "r36s", ULTRA, "1.2.0", 20261222) == ZT_FITS, "the last version fits");
+	{
+		/* From 0.0.0, which a version of nothing would compare equal to */
+		zt_header z = h;
+		strcpy(z.vmin, "0.0.0");
+		ck(fit(&z, "r36s", ULTRA, NULL, 20261222) == ZT_OLD_ZYPEROS &&
+		   fit(&z, "r36s", ULTRA, "", 20261222) == ZT_OLD_ZYPEROS, "a version not known is older than any");
+	}
 	ck(fit(&h, "r36s", ULTRA, "1.2.1", 20261222) == ZT_NEW_ZYPEROS, "a newer ZyperOS");
 	ck(fit(&h, "r36s", ULTRA, "1.1.3", 20270120) == ZT_FITS, "the end date itself fits");
 	ck(fit(&h, "r36s", ULTRA, "1.1.3", 20270121) == ZT_ENDED, "the day after it has ended");

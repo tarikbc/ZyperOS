@@ -17,9 +17,7 @@
 static bool fail(char *err, size_t n, const char *fmt, const char *a)
 {
 	if (err && n) {
-		char what[160];
-		snprintf(what, sizeof what, fmt, a ? a : "");
-		snprintf(err, n, "%s", what);
+		snprintf(err, n, fmt, a ? a : "");
 	}
 	return false;
 }

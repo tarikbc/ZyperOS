@@ -123,7 +123,8 @@ static bool two(char *s, char **a, char **b)
 	return true;
 }
 
-/* Up to three numbers and an optional "-suffix": what up_version_cmp reads */
+/* Three numbers and an optional "-suffix". up_version_cmp reads three: with
+ * two, the number after the dash of "1.2-5" would be taken for the third */
 static bool version(char dst[32], const char *s)
 {
 	const char *p = s;
@@ -133,8 +134,7 @@ static bool version(char dst[32], const char *s)
 	for (i = 0; i < 3; i++) {
 		if (!(n = strspn(p, DIGITS))) return false;
 		p += n;
-		if (i == 2 || *p != '.') break;
-		p++;
+		if (i < 2 && *p++ != '.') return false;
 	}
 	if (*p == '-') {
 		p++;
@@ -334,8 +334,6 @@ bool zt_script_ok(const char *data, size_t len, const zt_header *h)
 zt_fit zt_fits(const zt_header *h, const zt_here *here)
 {
 	const char *board = here->board ? here->board : "";
-	/* A version that is not known is older than any */
-	const char *version = here->version ? here->version : "0";
 	bool handheld = false, model = !h->nboard;
 	int i;
 
@@ -344,8 +342,9 @@ zt_fit zt_fits(const zt_header *h, const zt_here *here)
 	for (i = 0; i < h->nboard; i++)
 		if (!strncmp(board, h->board[i], strlen(h->board[i]))) model = true;
 	if (!handheld || !model) return ZT_OTHER_HANDHELD;
-	if (up_version_cmp(version, h->vmin) < 0) return ZT_OLD_ZYPEROS;
-	if (up_version_cmp(version, h->vmax) > 0) return ZT_NEW_ZYPEROS;
+	/* A version that is not known is older than any */
+	if (!here->version || !*here->version || up_version_cmp(here->version, h->vmin) < 0) return ZT_OLD_ZYPEROS;
+	if (up_version_cmp(here->version, h->vmax) > 0) return ZT_NEW_ZYPEROS;
 	if (here->today && here->today > h->ends) return ZT_ENDED;
 	return h->kind == ZT_FIX ? ZT_IS_FIX : ZT_FITS;
 }
