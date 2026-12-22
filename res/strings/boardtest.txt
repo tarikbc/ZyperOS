@@ -615,6 +615,19 @@ it = Il test è finito. Conservare le risposte?
 vi = Bài thử đã xong. Giữ lại câu trả lời?
 ko = 테스트가 끝났어요. 답변을 보관할까요?
 
+[boardtest.done_ask_restart]
+note = The same question where the test could not put back everything it changed, and a restart does: that the test is done, what to do, and whether the answers are kept. Three short sentences.
+en = The test is done. Restart the handheld to put all back as it was. Keep the answers?
+zh-Hans = 测试已完成。重启掌机即可恢复原样。要保留回答吗？
+es = La prueba terminó. Reinicia la consola para dejar todo como estaba. ¿Guardar las respuestas?
+pt-BR = O teste terminou. Reinicie o console para tudo voltar a ser como era. Guardar as respostas?
+fr = Le test est terminé. Redémarrez la console pour tout remettre comme avant. Garder les réponses ?
+de = Der Test ist fertig. Starte die Konsole neu, damit alles wieder wie vorher ist. Antworten behalten?
+ja = テストは終わりました。本体を再起動すると、すべて元に戻ります。回答を保存しますか？
+it = Il test è finito. Riavvia la console per far tornare tutto com'era. Conservare le risposte?
+vi = Bài thử đã xong. Hãy khởi động lại máy để mọi thứ trở lại như cũ. Giữ lại câu trả lời?
+ko = 테스트가 끝났어요. 기기를 다시 시작하면 모두 원래대로 돌아가요. 답변을 보관할까요?
+
 # ---- why a test cannot start now: each one short sentence --------------------
 
 [boardtest.battery]

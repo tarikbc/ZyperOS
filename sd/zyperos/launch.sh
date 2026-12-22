@@ -901,7 +901,8 @@ while : ; do
 	rm -f /run/zyperos-heartbeat
 	[ -f /tmp/zyperos_poweroff ] && break
 	# System Update's Restart Now: the switch to the new version runs at
-	# the next start (the image's update-apply.sh)
+	# the next start (the image's update-apply.sh). The charging screen's
+	# start after a Board Test that did not put all back asks the same
 	[ -f /tmp/zyperos_reboot ] && break
 	# Computer Connected > USB Drive (src/main.c, usb_drive): the card is
 	# the computer's until it ejects it. usbdrive, the image's own, takes
@@ -983,7 +984,7 @@ done
 if [ $FAILS -ge 5 ]; then start_failed; else rm -f "$START_FAILED"; fi
 if [ -f /tmp/zyperos_reboot ]; then
 	sync
-	echo "restart for System Update" >> "$LOG"
+	echo "restart asked by the launcher" >> "$LOG"
 	reboot
 else
 	# For the start after. A charger plugged in from here on comes while the

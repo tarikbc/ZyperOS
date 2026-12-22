@@ -743,6 +743,14 @@ static void early_text(int step, bool restart, char *out, size_t n)
 	else snprintf(out, n, "%s", T(restart ? S_BOARDTEST_EARLY_FIRST_RESTART : S_BOARDTEST_EARLY_FIRST));
 }
 
+/* The words about answers of a test that was done: the question's own, or
+ * where a restart is still needed, saying so */
+static void done_text(bool restart, char *out, size_t n)
+{
+	if (restart) snprintf(out, n, "%s", T(S_BOARDTEST_DONE_ASK_RESTART));
+	else cq_text(CQ_BT_DONE, out, n);
+}
+
 /* The journal's question, once: kept or given up, the journal goes. MENU and
  * POWER decide nothing, so the next start asks again. `itself`: it comes with
  * nobody asking, so it takes no key that is on its way down already. False
@@ -758,7 +766,7 @@ static bool journal_ask(app *a, bool itself)
 
 	if (!btest_journal_read(&j)) return false;
 	q = j.ended && j.end.state == BTEST_DONE ? CQ_BT_DONE : CQ_BT_EARLY;
-	if (q == CQ_BT_DONE) cq_text(q, text, sizeof text);
+	if (q == CQ_BT_DONE) done_text(!btest_put_back(), text, sizeof text);
 	else early_text(j.end.step, !btest_put_back(), text, sizeof text);
 	if (itself) ask_guard_start(a, &guard);
 	r = confirm_ask_ex(a, q, text, NULL, NULL, itself ? &guard : NULL);
@@ -1075,6 +1083,9 @@ bool boardtest_shot(app *a, const char *state)
 	} else if (!strcmp(state, "early-first") || !strcmp(state, "early-restart") || !strcmp(state, "early-first-restart")) {
 		early_text(state[6] == 'f' ? 0 : 4, strstr(state, "restart"), text, sizeof text);
 		confirm_preview(a, CQ_BT_EARLY, text);
+	} else if (!strcmp(state, "done-restart")) {
+		done_text(true, text, sizeof text);
+		confirm_preview(a, CQ_BT_DONE, text);
 	} else {
 		return false;
 	}

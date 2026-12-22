@@ -364,6 +364,7 @@ EXTRA = {
     "boardtest-early-first": ("demo", "PS1", ["--boardtest", "early-first"]),
     "boardtest-early-restart": ("demo", "PS1", ["--boardtest", "early-restart"]),
     "boardtest-early-first-restart": ("demo", "PS1", ["--boardtest", "early-first-restart"]),
+    "boardtest-done-restart": ("demo", "PS1", ["--boardtest", "done-restart"]),
     "boardtest-clearing": ("demo", "PS1", ["--boardtest", "clearing"]),
     "boardtest-answers-restart": ("demo", "PS1", ["--boardtest", "answers-restart"]),
     # Test This Build, as a release candidate: its screen at step 1, sending,

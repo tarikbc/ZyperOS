@@ -41,9 +41,9 @@ static char run[300], state[300], logs[300];
 /* A name in the check's folder; four at a time */
 static const char *at(const char *name)
 {
-	static char p[4][400];
+	static char p[8][400];
 	static int k;
-	char *s = p[k = (k + 1) % 4];
+	char *s = p[k = (k + 1) % 8];
 
 	snprintf(s, sizeof p[0], "%s/%s", top, name);
 	return s;
@@ -215,7 +215,7 @@ static void journals(void)
 static void put_back(void)
 {
 	static const char *const ends[] = { "done", "stopped", "timeout", "failed", "refused" };
-	const char *file = at("run/status"), *restart = at("run/restart");
+	const char *file = at("run/status"), *restart = at("run/restart"), *unended = at("run/unended");
 	char text[80];
 	size_t i;
 
@@ -242,6 +242,12 @@ static void put_back(void)
 	CHECK(!btest_put_back(), "with no status either, as before a run");
 	CHECK(btest_ready() && !btest_put_back(), "and a run that is made ready does not take it away");
 	unlink(restart);
+	put(file, "seq 9\nstate done\n");
+	put(unended, "");
+	CHECK(!btest_put_back(), "a run that never ended, and none running: killed");
+	unlink(file);
+	CHECK(!btest_put_back(), "with no status too");
+	unlink(unended);
 	CHECK(BTEST_END_S == 3 + 5 + 20 + 5, "the launcher waits as long as the helper can take");
 }
 
@@ -301,7 +307,7 @@ static pid_t holder(const char *lock)
 
 static void locks(void)
 {
-	const char *status = at("run/status"), *lock = at("run/lock");
+	const char *status = at("run/status"), *lock = at("run/lock"), *unended = at("run/unended");
 	struct stat st;
 	pid_t other;
 
@@ -320,6 +326,9 @@ static void locks(void)
 	CHECK(!btest_running(), "a lock nobody holds");
 	other = holder(lock);
 	CHECK(btest_running(), "a held lock: a test runs");
+	put(unended, "");
+	CHECK(btest_put_back(), "a run ending now has said so, its mark not gone yet");
+	unlink(unended);
 	CHECK(!btest_ready() && !strcmp(text_of(status), "seq 9\nstate done\n"), "not ready then, its status left alone");
 	kill(other, SIGKILL);
 	waitpid(other, NULL, 0);

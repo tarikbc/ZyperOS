@@ -883,7 +883,8 @@ bool plat_chip_temp(int *mc);   /* optional: false, no reading */
  * whether the charge limit holds it. False with no battery to read. A line
  * in /tmp/zyperos_fake_charge stands in for the gauge, "PCT MA MV
  * [wall|computer [ONLINE [HELD]]]" ("62 1480 4120 wall 1"), for testing the
- * screen from a shell. */
+ * screen from a shell. On a computer, a line in that file's name in
+ * $ZYPEROS_FLAG_DIR (plat_flag) stands in for the cable too. */
 struct ch_reading;
 bool plat_charge_read(struct ch_reading *r);   /* optional: false */
 

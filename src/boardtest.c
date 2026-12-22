@@ -508,6 +508,8 @@ bool btest_put_back(void)
 	btest_status s;
 
 	if (path_in(btest_at.run, "restart", path) && (!access(path, F_OK) || errno != ENOENT)) return false;
+	/* A run that began and never ended, none running: the helper was killed */
+	if (path_in(btest_at.run, "unended", path) && !access(path, F_OK) && !btest_running()) return false;
 	return !path_in(btest_at.run, "status", path) || !btest_status_read(path, &s) || s.state >= BTEST_DONE;
 }
 

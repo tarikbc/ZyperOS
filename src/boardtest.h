@@ -85,10 +85,10 @@ bool btest_journal_read(btest_journal *out);
 /* Taken away, and that flushed to the card */
 void btest_journal_drop(void);
 /* With no test running: whether what this boot's tests changed is back as it
- * was. Both that say so are in RAM, gone with a restart, which puts all back:
- * the helper's file restart, there once a run did not put all back; and a
- * status with no end, a helper killed with no run since, so its undo never
- * ran */
+ * was. All that say so are in RAM, gone with a restart, which puts all back:
+ * the helper's file restart, there once a run did not put all back; its file
+ * unended, left by a run that never ended; and a status with no end, a helper
+ * killed with no run since, so its undo never ran */
 bool btest_put_back(void);
 /* One block in board-tests.log: item, id, handheld, board, version, how it ended, the answers, the script's log.
  * restarted: the test was found in the journal, and of end only step and total

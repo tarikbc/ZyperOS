@@ -2,6 +2,7 @@
 #include "powerscreens.h"
 
 #include "bgm.h"
+#include "boardtest.h"   /* btest_put_back */
 #include "design.h"
 #include "mp4c.h"
 #include "place.h"
@@ -750,8 +751,10 @@ bool charge_boot_gate(app *a)
  * place kept, the send-off - and then the charging screen in place of black.
  * ZyperOS is off: the music too. POWER held starts it afresh, as from off:
  * this process ends and launch.sh starts a new one at once (CHG_RESTART),
- * which goes back into a game as any start does. Unplugged, off. False off
- * the charger, or with no gauge to read, for the power-off as ever. */
+ * which goes back into a game as any start does. Where a Board Test did not
+ * put all back, only a restart does, and the player who turned the handheld
+ * off for it gets one. Unplugged, off. False off the charger, or with no
+ * gauge to read, for the power-off as ever. */
 bool charge_instead(app *a)
 {
 	ch_reading r;
@@ -766,8 +769,10 @@ bool charge_instead(app *a)
 	playing_mark_clean();
 	anim_poweroff(a);
 	st = charging_until(a);
-	if (st == CS_START) {
-		FILE *f = fopen(CHG_RESTART, "w");
+	if (st == CS_START && !btest_put_back())
+		plat_request_reboot();
+	else if (st == CS_START) {
+		FILE *f = fopen(plat_flag(CHG_RESTART), "w");
 
 		if (f) fclose(f);
 	} else if (st == CS_OFF)

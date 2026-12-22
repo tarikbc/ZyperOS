@@ -160,6 +160,19 @@ def main():
     def kept():
         return log.read_text() if log.exists() else ''
 
+    charger = tmp / 'flags/zyperos_fake_charge'
+    reboot, relaunch = tmp / 'flags/zyperos_reboot', tmp / 'flags/zyperos_restart'
+
+    def from_charging(w):
+        """POWER: the charging screen; POWER held there: the launcher ends"""
+        reboot.unlink(missing_ok=True)
+        relaunch.unlink(missing_ok=True)
+        w.press('power')
+        if not said(w, 'to start'):
+            return False
+        dw.ask(w.sock, 'press power')
+        return dw.until(lambda: w.proc.poll() is not None)
+
     try:
         subprocess.run(['sh', KEY_TOOL, 'new', tmp / 'key.pem'], check=True, stdout=subprocess.DEVNULL,
                        env=dict(os.environ, ZYPEROS_UPDATE_KEYS=str(tmp / 'keys')))
@@ -318,6 +331,33 @@ case $1 in test) until ask color "Which color?" {' '.join(f'"{c}"' for c in SIX)
         check(dw.until(lambda: w.at(EARLY)) and dw.until(lambda: BACK in ' '.join(w.drawn()[at:])),
               'closed with MENU: the next question comes, drawn')
         check(takes(w) and w.step('b', 'systems', None, lambda: not journal()), 'B: given up')
+
+        print('on a charger:')
+        crash(w)
+        charger.write_text('50 500 3900 wall 1\n')
+        shutil.rmtree(run)
+        w = start('charger')
+        check(w.up('systems') and from_charging(w), 'POWER: the charging screen; POWER held: the launcher ends')
+        check(relaunch.exists() and not reboot.exists(), 'nothing to put back: ZyperOS starts again, no restart')
+        run.mkdir(exist_ok=True)
+        (run / 'restart').write_text('')
+        w = start('charger, not all put back')
+        check(w.up('systems') and from_charging(w), 'the same after a test that did not put all back')
+        check(reboot.exists() and not relaunch.exists(), 'the handheld restarts')
+
+        print('a done test that did not put all back:')
+        shutil.rmtree(run)
+        charger.unlink()
+        w = start('done, needing a restart')
+        check(w.up('systems') and page(w, 'Six Colors') and begin(w, 'Which color?') and
+              w.to('down', 'Not Sure') and w.step('a', 'Your Answers'), 'a test done, its answers not kept yet')
+        (run / 'restart').write_text('')
+        crash(w)
+        w = start('asked')
+        check(w.up('Your Answers', 'Keep') and said(w, 'The test is done.', RESTART),
+              'the next start asks, and says to restart')
+        check(takes(w) and w.step('b', 'systems', None, lambda: not journal()), 'B: given up')
+        shutil.rmtree(run)
 
         print('a helper that cannot end:')
         crash(w)
