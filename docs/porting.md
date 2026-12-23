@@ -53,6 +53,7 @@ the release's file names (`ZyperOS-v<version>-<id>.img.xz`) and the site's
 | The site and the README | `site/devices.json`, `README.md` | 9 |
 | The installer | one row of `DEVICES` in `installer/src-tauri/src/cards.rs`, and its copy in `installer/ui/app.js` | 8 |
 | Its page | `docs/devices/<id>.md` | all |
+| What it has, feature by feature | [docs/feature-matrix.md](feature-matrix.md), written by `make feature-matrix` from the files above | all |
 
 The Smart Pro's `<backend>` and `<port>` are `brick`: a handheld whose board
 is another's says so in its `_build.c` and runs that one's files.
@@ -417,7 +418,8 @@ never guesses, each with where it came from.
 - **What it has:** Bluetooth, Wi-Fi (none, adapter, built in), GPU shaders
   and GPU cores, one speaker or two, an FN switch, rumble, Screen Colors,
   Player 2 and the Link Cable. A feature is on when it was tried on one, not
-  before.
+  before; and a feature that is off with no hardware reason is work to
+  finish, so its comment says what it waits for.
 - **Power:** `thermal_zones` by the device tree's names, `batt_empty_mv`,
   and `throttle`, the trip of those zones that the tree's cooling maps hang
   on, its degrees and Slow Down At's default (`DEV_THROTTLE_PX30(85)` on
@@ -889,11 +891,68 @@ in [docs/building.md](building.md)). For a new handheld:
 | `check-installer-data` | the data both installers read is what `tools/installer-data.py` writes |
 | `check-release-devices` | at its first release |
 | `check-building-doc` | after adding a check |
+| `check-feature-matrix` | its column in [docs/feature-matrix.md](feature-matrix.md), every No with its reason, and its profile saying nothing its image lacks the part for |
 
 A board may need its own check, as `check-smartpro-board` (the Smart Pro's
 board is the Brick's but for its own lines) and `check-splash-r36s` (its
 boot pictures are the Pixel 2's, turned) do: each is one file in
 `mk/checks/`, with its row.
+
+## What a new handheld needs
+
+<!-- What a new handheld needs: make feature-matrix writes this list from tools/feature-matrix.py -->
+
+Each feature a handheld can have, what a port adds for it and what it checks, from `tools/feature-matrix.py`'s rows. The [feature matrix](feature-matrix.md) says which handheld has which, and why not. A port aims at every one of them, and only the hardware closes one: a part the handheld lacks is `none` in `config/feature-gaps`, with how that is known; what it could have is `unbuilt`, and what waits for a try on a real one is `waiting` (off until then) or `untried` (on), each with what it needs.
+
+For every handheld, whatever it has: its column comes by itself once it is in `config/handhelds`; run `make feature-matrix` and commit `docs/feature-matrix.md`, and `make check-handhelds` with `make check-feature-matrix`. A new feature adds its row to `ROWS` in `tools/feature-matrix.py`, with the profile field, build helper or package it reads, and a line in `config/feature-gaps` for each handheld without it; until it does, `make check-feature-matrix` fails.
+
+- **Wi-Fi.** Add the profile's `wifi`; in its image, `wpa_supplicant` with nl80211 and the chip's driver and firmware (or, for adapters, the Pixel 2's `linux-firmware` options, `aic8800` and `usb_modeswitch_data`). Check: `make check-devices`, `make check-modeswitch` (adapters). Say it in [the guide](guide.md#wi-fi-file-transfer-with-no-network).
+- **Hotspot (Wi-Fi File Transfer with no network).** Add `hostapd` with nl80211 in its image (`board/zyperos/zyperos.config` has it for the Rockchip images; an A133 image's defconfig names it). Check: `make check-captive`, `make check-p2page`. Say it in [the guide](guide.md#wi-fi-file-transfer-with-no-network).
+- **Bluetooth.** Add the profile's `bluetooth`; `bluez5_utils` and `bluez-alsa` in its image; `DEV_HELPER_BTPLAYER` and `DEV_HELPER_BTALSA` in its build. Check: `make check-devices`, `make check-pcmmix`. Say it in [the guide](guide.md#bluetooth).
+- **NES Player 2.** Add the profile's `player2` once it is tried; `DEV_HELPER_P2D` in its build. Check: `make check-p2`, `make check-p2d`, `make check-p2page`. Say it in [the guide](guide.md#player-2).
+- **Link Cable over Wi-Fi.** Add the profile's `link_wifi` once it is tried. Check: `make check-link`, `make check-link-cut`. Say it in [the guide](guide.md#link-cable).
+- **Link Cable over one USB-C cable.** Add the profile's `link_cable`; `usbrole` in its image, and its board's `etc/default/usbrole`. Check: `make check-link`, `make check-usbrole`, `make check-link-cut`. Say it in [the guide](guide.md#link-cable).
+- **Sync.** Add `BR2_PACKAGE_SYNCTHING=y` in its image's defconfig. Check: `make check-sync`. Say it in [the guide](guide.md#sync).
+- **Flash Drive.** Add `usbdrive` in its image, with its board's facts where its port is a host by default (`USBDRIVE_FACTS`), and `HAS_USBDRIVE=1` in `sd/<id>/device.sh`. Check: `make check-usbdrive`, `make check-usbhold`. Say it in [the guide](guide.md#plugging-into-a-computer).
+- **A phone's internet over USB.** Add `CONFIG_USB_NET_RNDIS_HOST` in its kernel and a port that powers a phone; `plat_phone_link` in its platform layer (`src/device/usbhost.c`). Check: `make check-usbrole`. Say it in [the guide](guide.md#plugging-something-in).
+- **USB pads and keyboards.** Add `CONFIG_USB_HID` in its kernel and a port that powers one.
+- **SSH over the cable.** Add `dropbear` in its image, and `IMAGE_NEEDS` in its flavor. Check: `make check-plastron-flavors`. Say it in [the guide](guide.md#ssh-over-the-cable).
+- **Home.** Add `chords.home_chord` (or `home_key`); `DEV_HELPER_ZYHOME` in its build; its row in `tools/zyhome-check.c`'s `FACTS`. Check: `make check-zyhome`, `make check-devices`.
+- **Brightness.** Add `chords.bright`. Check: `make check-inmodel`, `make check-tour-chords`.
+- **Battery on the lights (L2+R2).** Add `chords.battery_chord` (and `lr2_taps`). Check: `make check-inmodel`.
+- **Stick calibration.** Add the profile's `stick_gains`; a sticks reader, `src/device/<name>_sticks.c`, named by its build's `sticks`. Check: `make check-stickcal`, `make check-platform-hooks`.
+- **Rumble.** Add the profile's `rumble`; `plat_rumble_buzz` in its platform layer and `diatom_port_rumble` in its Diatom port. Check: `make check-rumble`, `make check-devices`. Say it in [the guide](guide.md#rumble).
+- **FN Switch.** Add the profile's `fn_switch` and `fn_switch_job`; `plat_fn_switch` in its platform layer. Check: `make check-fnswitch`, `make check-fnswitch-walk`.
+- **Screen.** Add the profile's `screen`. Check: `make check-devices`, `make check-canvasfit`, `make check-shaderdemo`.
+- **Screen Colors.** Add the profile's `screen_colors`; `plat_screen_colors` in its platform layer. Check: `make check-panelgamma` (or `check-panelgamma-sunxi`), `make check-ingame-colors`. Say it in [the guide](guide.md#screen-colors).
+- **GPU shaders.** Add the profile's `gpu_shaders`; its row in `tools/gpu-upright-check.py`'s `PORTS`. Check: `make check-gpu-upright`. Say it in [the guide](guide.md#shaders).
+- **GPU consoles (N64, Dreamcast, PSP, Saturn).** Add the profile's `gpu_frames`. Check: `make check-gpuframes`.
+- **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.
+- **Volume boost.** Add `boost_vol_cells` where its speaker takes fewer cells than the rest. Check: `make check-boost`. Say it in [the guide](guide.md#past-the-top-the-boost).
+- **Equalizer over ports.** Add `zyperos-eq` in its image. Check: `make check-eqplugin`. Say it in [the guide](guide.md#equalizer).
+- **Charge Limit.** Add `charge_control_end_threshold` in its charger's kernel driver, or `no_charge_limit` where a charger of its own feeds the battery. Check: `make check-gauge`. Say it in [the guide](guide.md#battery-care).
+- **Saves before the battery cuts out.** Add `batt_empty_mv` once a unit's cutoff is measured under load. Check: `make check-battempty`.
+- **LED Lights.** Add the profile's `side_lights`; plastron's `gauge` in its image, and its board's gauge file. Check: `make check-sidelights`, `make check-gauge`.
+- **LED Lights' Color.** Add `rgb_lights` and `light_zones`, or `one_light`; `FRAME_LEVELS` and `FRAME_ZONES` in its board's gauge file. Check: `make check-rgb-lights`, `make check-devices`.
+- **Hardware watchdog.** Add `hwdog` in its image, its inittab lines, the kernel's watchdog driver and the tree's node (step 4). Check: `make check-hwdog-devices`.
+- **Temperature.** Add the profile's `thermal_zones`, by its device tree's names. Check: `make check-devices`.
+- **Slow Down At.** Add the profile's `throttle`, by its device tree's cooling maps (an RK3326's is `DEV_THROTTLE_PX30`). Check: `make check-devices`.
+- **Closing the lid.** Add its lid's switch, where it has a lid, once the shared hook is there (Known gaps).
+- **Second card slot.** Add `card_slots` and `slot2_name`; `cardslot` in its image and its board's `etc/default/cardslot` (step 2). Check: `make check-cardslot-image`, `make check-card2`.
+- **PortMaster ports.** Add `DEV_HELPER_PORTS` and `DEV_HELPER_PORTKEYS` in its build; `tools/pkdev_<backend>.c`; `HAS_PORTS` and the rest in `sd/<id>/device.sh`. Check: `make check-portkernel`, `make check-portlibs`, `make check-pkkeys`. Say it in [the guide](guide.md#portmaster).
+- **32-bit ports.** Add `zyperos/ports-lib32.config` in its flavor, where its GPU's driver has a 32-bit build. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
+- **Desktop OpenGL for ports.** Add `BR2_PACKAGE_LIBGLVND=y` in its defconfig, on a Mesa driver. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
+- **PICO-8 Shader and Border.** Add `DEV_HELPER_P8FX` in its build. Check: `make check-p8fx`, `make check-gpu-upright`. Say it in [the guide](guide.md#pico-8).
+- **System Update.** Add `DEV_HELPER_UPDATE` in its build; at its first release, `res/update/min-system-<id>`. Check: `make check-sysupdate`, `make check-update`. Say it in [the guide](guide.md#system-update).
+- **GPIO page.** Add `src/device/<id>_gpio.h`, read from its device tree line by line; the profile's `gpio` and `n_gpio`. Check: `make check-devtools`, `make check-devtools-shots`.
+- **The USB port's 5 V.** Add the profile's `usb_5v`, its tree's `regulator-name`. Check: `make check-devtools`.
+- **Its 3D drawing.** Add `src/device/<id>_model.c`, its art in `src/tourdevice.c`, its rows in `tools/model-check.c` and `tools/tour-shot-check.py` (step 5). Check: `make check-model`, `make check-tour-shots`, `make check-controls-shots`.
+- **ZyperOS Installer.** Add its row in `installer/src-tauri/src/cards.rs` and `installer/ui/app.js`, then `make installer-data` (step 8). Check: `make check-installer`, `make check-installer-data`.
+- **In a release.** Add its line in `config/devices` at its first release (step 10). Check: `make check-release-devices`.
+- **Its page.** Add `docs/devices/<id>.md`, laid out as `docs/devices/r36s.md`.
+- **On the site.** Add its entry in `site/devices.json` (`"test": true` until a release carries it) and its page in `site/handhelds/`. Check: `make check-site-devices`.
+
+<!-- The end of what a new handheld needs -->
 
 ## Known gaps
 
@@ -904,12 +963,14 @@ yet. Each is said here so a port does not take it for a rule.
   the art switch in `src/tourdevice.c` (`slab_draw`, `land_draw`, the
   Pixel 2's) name each art. A handheld shaped like one of them takes that
   art with its own measures; a new shape adds an art there (step 5).
-- **No lid.** A clamshell's lid has no profile field and no hook yet, so
-  nothing in the launcher can ask whether it is closed. The RG35XX SP came in
-  without it: its device tree has the lid's switch, and nothing reads it. It
-  needs a design decision first (what a closed lid does to a game, to sleep
-  and to a download, DESIGN.md's sleep rules). Say so on the handheld's Board
-  item rather than reading the switch in the platform file.
+- **No lid yet.** What a closed lid does is decided: it pauses the game and
+  turns the screen off, and opening it brings the player back at once. Music
+  in MP4 plays on, downloads go on, and Auto Off counts as it does with the
+  lid open. What is left is a profile field and one shared hook, so that every
+  clamshell gets it, and a try on a unit. Until then nothing in the launcher
+  can ask whether the lid is closed: the RG35XX SP's device tree has its
+  switch, and nothing reads it. A new clamshell waits for the hook, or brings
+  it, rather than reading the switch in its platform file.
 - **Some of plastron's packages still name a device:** `package/usbdrive`
   takes the Brick's facts with `-DUSBDRIVE_BRICK` (`devices-lint` counts
   those five conditions as known, so they only go down),
@@ -946,6 +1007,16 @@ yet. Each is said here so a port does not take it for a rule.
 
 ## What makes a port mergeable
 
+- **It aims at every feature.** The hope is that whoever picks up your
+  handheld gets all of ZyperOS, so a port tries for every row of
+  [what each handheld has](feature-matrix.md). Only the hardware closes a row:
+  **No (hardware)** is for a part the handheld lacks, and the profile's
+  comment, or the row's line in `config/feature-gaps`, says which part and how
+  you know (its device tree, a teardown, the maker's sheet). Every other row
+  is open work, **Not built yet** or **Not tried yet**, and says what it needs.
+  Open rows do not hold a port back, and nobody has to close them alone: name
+  each one in the pull request and on the handheld's Board item, so the next
+  person with that handheld knows where to help.
 - **Root cause, not workarounds** (CONTRIBUTING.md). No delay against a
   race, no retry loop, no restart watch, no value lowered by guess.
 - **Modular device code.** Its own files behind the shared hooks; no
@@ -984,6 +1055,11 @@ yet. Each is said here so a port does not take it for a rule.
 - **Licenses.** Every source file has its SPDX line; code taken from another
   project keeps its license and its credit in `plastron/THIRD-PARTY.md` or
   `THIRD-PARTY-LICENSES.md`; art that is not ours never goes in.
+- **Its column in [what each handheld has](feature-matrix.md),** written by
+  `make feature-matrix`: every cell that is no Yes says why, in its profile's
+  comment over the field or in `config/feature-gaps`, and
+  `make check-feature-matrix` passes
+  ([What a new handheld needs](#what-a-new-handheld-needs)).
 - **A test card for testers,** and its results on the handheld's page.
 - **The pull request's sections** (the template): Root cause ("Not a fix"
   for a new handheld), Why this is the proper fix (how the stock firmware
