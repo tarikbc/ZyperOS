@@ -25,7 +25,7 @@ static const dev_button pixel2_buttons[] = {
 	{ IN_L2,     "L2",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
 	{ IN_R2,     "R2",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
 	/* Round keys nearly as big as A B X Y, SE and ST engraved on them
-	 * (tools/build-pixel2-model.py) */
+	 * (design/tools/build-pixel2-model.py) */
 	{ IN_SELECT, "SE",     DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
 	{ IN_START,  "ST",     DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
 	{ IN_MENU,   "MENU",   DEV_CAP_ROUND,    DEV_ICON_DOTS, 0 },
@@ -80,6 +80,7 @@ const device_profile device_profile_pixel2 = {
 	.side_lights = LIGHTS_ALL,
 	.wifi = DEV_WIFI_ADAPTER,
 	.thermal_zones = pixel2_zones,
+	.throttle = DEV_THROTTLE_PX30(85),
 	/* 3.45 V: 50 mV over its battery's 3.40 V design minimum (pixel2_levels.h) */
 	.batt_empty_mv = PX2_BATT_EMPTY_MV,
 	.gpio = PIXEL2_GPIO,
