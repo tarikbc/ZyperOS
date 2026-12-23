@@ -393,17 +393,20 @@ pub struct Stock {
     /// The card it was on (Card::id): with one reader the stock card takes
     /// the chosen card's place, and the page then asks for that one back
     pub card: Option<String>,
+    /// Which card that is (Card's key), so that the chosen card, back in the
+    /// same reader, isn't taken for it
+    pub key: Option<String>,
 }
 
 impl Stock {
     fn no(found: &'static str) -> Stock {
-        Stock { found, boards: Vec::new(), file: String::new(), card: None }
+        Stock { found, boards: Vec::new(), file: String::new(), card: None, key: None }
     }
 
     fn read(path: &Path) -> Stock {
         let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         match bytes(path) {
-            Some(tree) => Stock { found: "read", boards: boards_of(&tree), file, card: None },
+            Some(tree) => Stock { found: "read", boards: boards_of(&tree), file, card: None, key: None },
             None => Stock { file, ..Stock::no("unreadable") },
         }
     }
@@ -605,6 +608,7 @@ mod tests {
             boards: boards.to_vec(),
             file: file.into(),
             card: (!matches!(found, "no-card" | "several")).then(|| "disk4".into()),
+            key: None,
         };
         let cards = |ids: &[&str], roots: &[&Path]| {
             on_cards(&ids.iter().zip(roots).map(|(id, r)| (id.to_string(), *r)).collect::<Vec<_>>())

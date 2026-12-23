@@ -20,6 +20,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
@@ -105,7 +106,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun readStock(read: () -> StockRead) {
-        if (_state.value.stockReading || Writes.busy.get()) return
+        if (_state.value.stockReading || Writes.busy.value) return
         set { it.copy(stockReading = true) }
         viewModelScope.launch(Dispatchers.IO) {
             val stock = try {
@@ -218,7 +219,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
     /** The card in a reader the app may use, read: what is on it (CardReaders.read) */
     fun read(key: String) {
         val d = descriptors[key] ?: return
-        if (Writes.busy.get()) return
+        if (Writes.busy.value) return
         set { s -> s.copy(readers = s.readers.map { if (it.key == key) it.copy(reading = true, error = null) else it }) }
         viewModelScope.launch(Dispatchers.IO) {
             val (card, error) = try {
@@ -360,7 +361,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
     // ---- the write ----------------------------------------------------------------------------
 
     /** A card is being written: no other image is made ready or handed to the writer meanwhile */
-    private fun busy(): Boolean = Writes.busy.get()
+    private fun busy(): Boolean = Writes.busy.value
 
     /**
      * The review's button: the image made ready for this card (the release's, downloaded against
@@ -431,8 +432,12 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun finishedBack(ok: Boolean) {
         finished(ok)
-        // The card as the write left it, or another put in meanwhile: it is read before the next try
-        if (!ok) _state.value.cardKey?.let(::read)
+        // The card as the write left it, or another put in meanwhile: it is read before the next
+        // try, once the writer, stopped a moment ago, has let go of the reader
+        if (!ok) viewModelScope.launch {
+            Writes.busy.first { !it }
+            _state.value.cardKey?.let(::read)
+        }
     }
 
     private fun finished(ok: Boolean) = set { s ->

@@ -388,9 +388,12 @@ async fn portmaster_latest() -> Result<portmaster::Release, String> {
 #[tauri::command]
 async fn read_stock_card() -> Result<stocktree::Stock, String> {
     tauri::async_runtime::spawn_blocking(|| {
+        let cards = cards::list();
         let volumes: Vec<(String, String)> =
-            cards::list().into_iter().flat_map(|c| c.roots.into_iter().map(move |r| (c.id.clone(), r))).collect();
-        stocktree::on_cards(&volumes)
+            cards.iter().flat_map(|c| c.roots.iter().map(|r| (c.id.clone(), r.clone()))).collect();
+        let mut stock = stocktree::on_cards(&volumes);
+        stock.key = cards.into_iter().find(|c| Some(&c.id) == stock.card.as_ref()).map(|c| c.key);
+        stock
     })
     .await
     .map_err(|e| e.to_string())
@@ -749,6 +752,7 @@ const NOTHING_TO_ADD: &str = "Choose your PICO-8 zip, or PortMaster, first.";
 fn update_over_drive(
     card_id: &str,
     size: u64,
+    key: &str,
     device: cards::Device,
     cache: Option<&Path>,
     progress: &mut dyn FnMut(writer::Progress),
@@ -758,7 +762,7 @@ fn update_over_drive(
         .into_iter()
         .find(|c| c.id == card_id)
         .ok_or("The handheld's Flash Drive isn't there anymore. Start Flash Drive on it again, and choose it again.")?;
-    if card.size_bytes != size {
+    if card.size_bytes != size || card.key != key {
         return Err("The drive changed. Choose it again.".into());
     }
     if !card.flash_drive {
@@ -887,7 +891,7 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, key: 
         let cache = app.path().app_cache_dir().ok();
         let result = match job {
             Job::Add => add(&card, size, &key, zip.as_deref(), portmaster, cache.as_deref(), &mut progress, &cancel),
-            Job::Drive => update_over_drive(&card, size, device, cache.as_deref(), &mut progress, &cancel),
+            Job::Drive => update_over_drive(&card, size, &key, device, cache.as_deref(), &mut progress, &cancel),
             Job::Write(action) => write(&card, size, &key, device, action, local, zip, portmaster, r36s_board.as_deref(), &home_off,
                                         cache.as_deref(), &mut progress, &cancel),
         };

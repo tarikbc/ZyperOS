@@ -370,6 +370,8 @@ release:
 check-installer:
 	@sh tools/check-version.sh
 	@sh installer/tools/check-design.sh
+	@if command -v node > /dev/null 2>&1; then node installer/tools/check-card.mjs; \
+	else echo "check-card: skipped, it needs node"; fi
 
 # The ScreenScraper developer pair, from .screenscraper.env in this directory
 # (gitignored, never committed). A value already in the environment wins, and

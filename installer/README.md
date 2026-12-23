@@ -123,7 +123,7 @@ Add, the extras when nothing can go on that card).
    partitions' and volumes', the disk's own on Windows) and its size, asked
    again before the write and once more with the disk open. Another card, or
    one whose ids can't be read, is chosen again first. Two blank cards of one
-   size are alike, and so are two just written from one image: the Review
+   size are alike, and so are two just written from one image and not started yet: the Review
    step's name and size are all there is to tell them by.
 5. **ZyperOS** (when a system is written): the latest release, downloaded
    from GitHub and checked against the release's `SHA256SUMS`; or an image

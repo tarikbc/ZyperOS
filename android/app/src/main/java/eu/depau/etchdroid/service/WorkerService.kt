@@ -366,7 +366,7 @@ class WorkerService : LifecycleService() {
             }
 
             // The installer's own state of the write, which only this service sets
-            Writes.busy.set(true)
+            Writes.busy.value = true
             mSourceUri = intent.data!!
             mDestDevice = intent.safeParcelableExtra<UsbMassStorageDeviceDescriptor>("destDevice")
                 ?: throw MissingDeviceException()
@@ -418,7 +418,7 @@ class WorkerService : LifecycleService() {
                 ).broadcastLocallySync(this@WorkerService)
             }
             mJobActive.set(false)
-            Writes.busy.set(false)
+            Writes.busy.value = false
             stopSelf()
             return START_NOT_STICKY
         }
@@ -653,7 +653,7 @@ class WorkerService : LifecycleService() {
                 // the job as soon as it receives the error, and a job started before teardown
                 // would steal the interface claim from this one and corrupt both.
                 mJobActive.set(false)
-                Writes.busy.set(false)
+                Writes.busy.value = false
                 // A card written and read back: the image is no longer needed. Said here, by the
                 // writer, never by an intent another app could send
                 if (written) Preparer.written(this@WorkerService)

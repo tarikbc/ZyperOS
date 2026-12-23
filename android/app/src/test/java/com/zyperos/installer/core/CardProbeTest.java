@@ -94,6 +94,22 @@ public class CardProbeTest {
         assertFalse(WriteGuard.allows(disk(stock), id, size, true, head));
     }
 
+    /** A card formatted whole, which Android may mount between two looks, stays itself */
+    @Test
+    public void aCardWithNoTableIsKnownByItsSerial() throws Exception {
+        byte[] whole = new byte[64 * SECTOR];
+        exfat(whole, 0, "GAMES");
+        byte[] used = whole.clone();
+        used[106] = 2;
+        used[112] = 40;
+        byte[] other = whole.clone();
+        other[100] = 7;
+        long id = CardProbe.idOf(disk(whole));
+        assertEquals(id, CardProbe.idOf(disk(used)));
+        assertTrue(id != CardProbe.idOf(disk(other)));
+        assertTrue(id != CardProbe.idOf(disk(new byte[64 * SECTOR])));
+    }
+
     @Test
     public void aStartedZyperosCard() throws Exception {
         CardProbe.Card c = CardProbe.read(disk(card(true, "PX2BOOT")), List.of("PX2BOOT", "R36SBOOT"));

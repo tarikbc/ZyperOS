@@ -248,7 +248,7 @@ object SelfUpdate {
         val file = apk ?: return
         val v = _view.value ?: return
         if (v.kind != UpdateKind.READY) return
-        if (Writes.busy.get()) {
+        if (Writes.busy.value) {
             _view.value = UpdateView(UpdateKind.READY, f.version, note = Res(R.string.zy_update_busy))
             return
         }

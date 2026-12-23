@@ -989,8 +989,7 @@ mod system {
         if ok && n >= 32 { out[3] } else { 0 }
     }
 
-    /// The disk's key (layout_key), asked with no access to the disk; "" for
-    /// one with no table to read
+    /// The disk's key (layout_key); "" for one with nothing on it to tell by
     fn disk_key(disk: u32) -> String {
         let Some(h) = open(&format!("\\\\.\\PhysicalDrive{disk}")) else { return String::new() };
         // Room for the head and 128 partitions, in u64s for the alignment
@@ -1006,7 +1005,15 @@ mod system {
             return String::new();
         }
         let bytes: Vec<u8> = out.iter().flat_map(|w| w.to_le_bytes()).take(n as usize).collect();
-        layout_key(&bytes)
+        layout_key(&bytes, |at| {
+            // Read from the disk itself, not through a drive letter: letters
+            // come late, and the card's volumes are locked for the write
+            use std::io::{Read, Seek, SeekFrom};
+            let mut sector = [0u8; 4096];
+            std::fs::File::open(format!("\\\\.\\PhysicalDrive{disk}"))
+                .and_then(|mut f| f.seek(SeekFrom::Start(at)).and_then(|_| f.read_exact(&mut sector)))
+                .map_or_else(|_| String::new(), |()| volume_serial(&sector))
+        })
     }
 
     /// The disk's size and key now, whatever is mounted; None when it isn't
@@ -1237,10 +1244,10 @@ fn described(out: &[u8]) -> Option<Described> {
 }
 
 /// Card's key, from the size and the ids of the disk and of each of its
-/// partitions; "" when nothing on it has an id
+/// partitions; "" for a card with no partition and no id, a blank one
 fn card_key(parts: impl Iterator<Item = (u64, Vec<String>)>) -> String {
     let parts: Vec<(u64, String)> = parts.map(|(size, ids)| (size, ids.join("/"))).collect();
-    if parts.iter().all(|(_, ids)| ids.trim_matches('/').is_empty()) {
+    if parts.len() < 2 && parts.iter().all(|(_, ids)| ids.trim_matches('/').is_empty()) {
         return String::new();
     }
     parts.iter().map(|(size, ids)| format!("{size}/{ids}")).collect::<Vec<_>>().join(" ")
@@ -1250,9 +1257,13 @@ fn card_key(parts: impl Iterator<Item = (u64, Vec<String>)>) -> String {
 /// of table (0 an MBR, 1 a GPT) at 0 and the number of partitions at 4, the
 /// disk's own id at 8 (an MBR's signature, a GPT's GUID), then from 48 each
 /// partition's 144 bytes: its start at 8, its length at 16 and, for a GPT, its
-/// own GUID at 48
+/// own GUID at 48. `serial` gives the serial number of the volume that starts
+/// at a byte of the disk (volume_serial): the last one's is in the key, as two
+/// started cards made from one image have the same table and signature, and the
+/// games partition each one's first start makes is the last. A card with no
+/// table may come as one partition from byte 0, with nothing of its own
 #[cfg_attr(not(windows), allow(dead_code))]
-fn layout_key(out: &[u8]) -> String {
+fn layout_key(out: &[u8], serial: impl Fn(u64) -> String) -> String {
     if out.len() < 48 {
         return String::new();
     }
@@ -1265,12 +1276,31 @@ fn layout_key(out: &[u8]) -> String {
         _ => return String::new(),
     };
     let count = u32::from_le_bytes(out[4..8].try_into().unwrap()) as usize;
-    let disk = (0, vec![id(&out[8..if gpt { 24 } else { 12 }])]);
     // An MBR's four are always there, the empty ones with no length
-    let parts = out[48..].chunks_exact(144).take(count).filter(|p| long(&p[16..24]) > 0).map(|p| {
+    let parts: Vec<&[u8]> = out[48..].chunks_exact(144).take(count)
+        .filter(|p| long(&p[16..24]) > 0 && long(&p[8..16]) > 0).collect();
+    let Some(last) = parts.iter().map(|p| long(&p[8..16])).max() else { return serial(0) };
+    let disk = (0, vec![id(&out[8..if gpt { 24 } else { 12 }]), serial(last)]);
+    card_key(std::iter::once(disk).chain(parts.iter().map(|p| {
         (long(&p[16..24]), vec![long(&p[8..16]).to_string(), if gpt { id(&p[48..64]) } else { String::new() }])
-    });
-    card_key(std::iter::once(disk).chain(parts))
+    })))
+}
+
+/// The serial number in a volume's first sector, the one its format gave it
+/// (exFAT, NTFS, FAT32, FAT16); "" for any other
+#[cfg_attr(not(windows), allow(dead_code))]
+fn volume_serial(sector: &[u8]) -> String {
+    if sector.len() < 512 || sector[510..512] != [0x55, 0xaa] {
+        return String::new();
+    }
+    let at = match &sector[3..11] {
+        b"EXFAT   " => 100..104,
+        b"NTFS    " => 0x48..0x50,
+        _ if sector[0x42] == 0x29 && &sector[0x52..0x5a] == b"FAT32   " => 0x43..0x47,
+        _ if sector[0x26] == 0x29 => 0x27..0x2b,
+        _ => return String::new(),
+    };
+    sector[at].iter().map(|x| format!("{x:02x}")).collect()
 }
 
 pub fn list() -> Vec<Card> {
@@ -1286,7 +1316,12 @@ pub const CHANGED: &str = "The card in that reader changed. Choose it again.";
 /// and the card in the reader be changed meanwhile. From then on a card taken
 /// out ends the write
 pub fn still(id: &str, size: u64, key: &str) -> Result<(), String> {
-    match system::identity(id) {
+    still_in(system::identity(id), size, key)
+}
+
+/// still, of the disk's size and key as they are now
+fn still_in(now: Option<(u64, String)>, size: u64, key: &str) -> Result<(), String> {
+    match now {
         Some((s, k)) if s == size && k == key => Ok(()),
         _ => Err(format!("{CHANGED} Nothing was written.")),
     }
@@ -1626,6 +1661,14 @@ mod tests {
         assert_eq!(writable_in(&[blank], "t", 0, &chosen.key), Err(CHANGED.into()));
         assert_eq!(writable_in(&[chosen], "t", 0, ""), Err(CHANGED.into()), "and none in a blank one's");
         assert!(still("no-such-disk", 0, "").is_err(), "a card that can't be asked is not the one chosen");
+        let now = |size, key: &str| Some((size, key.to_string()));
+        assert_eq!(still_in(now(64, "a"), 64, "a"), Ok(()));
+        for other in [now(64, "b"), now(64, ""), now(32, "a"), None] {
+            assert!(still_in(other, 64, "a").is_err());
+        }
+        // Partitions with no ids are still not a blank card
+        let bare = card_key([(64, vec![String::new()]), (32, vec![String::new()])].into_iter());
+        assert_eq!(bare, "64/ 32/");
     }
 
     /// The bytes Windows gives for a disk's table, laid out as winioctl.h's
@@ -1640,20 +1683,53 @@ mod tests {
             b[48 + 16..48 + 24].copy_from_slice(&length.to_le_bytes());
             b
         };
+        let layout_key = |b: &[u8]| super::layout_key(b, |_| "5e71a1".to_string());
         let key = layout_key(&mbr(0x1c2d_3e4f, 1 << 30));
-        assert_eq!(key, "0/4f3e2d1c 1073741824/16777216/");
+        assert_eq!(key, "0/4f3e2d1c/5e71a1 1073741824/16777216/");
+        let twin = super::layout_key(&mbr(0x1c2d_3e4f, 1 << 30), |_| "5e71a2".to_string());
+        assert_ne!(key, twin, "one image on two cards, each with a games partition of its own");
+        // The serial asked for is the last partition's
+        super::layout_key(&mbr(1, 1 << 30), |at| { assert_eq!(at, 1 << 24); String::new() });
         assert_ne!(key, layout_key(&mbr(0x1c2d_3e50, 1 << 30)), "another signature");
         assert_ne!(key, layout_key(&mbr(0x1c2d_3e4f, 1 << 31)), "another partition");
         let mut gpt = mbr(0, 1 << 30);
         gpt[..8].copy_from_slice(&[1, 0, 0, 0, 1, 0, 0, 0]);
         gpt[8..24].fill(0xab);
         gpt[48 + 48..48 + 64].fill(0xcd);
-        assert_eq!(layout_key(&gpt), format!("0/{} 1073741824/16777216/{}", "ab".repeat(16), "cd".repeat(16)));
+        assert_eq!(layout_key(&gpt), format!("0/{}/5e71a1 1073741824/16777216/{}", "ab".repeat(16), "cd".repeat(16)));
         let mut raw = mbr(1, 0);
         raw[0] = 2;
         assert_eq!(layout_key(&raw), "", "a disk with no table");
         assert_eq!(layout_key(&[0; 47]), "");
-        assert_eq!(layout_key(&mbr(0, 0)), "", "an empty table with no signature");
+        // No partition, or one from byte 0: the whole card is a volume, or
+        // blank whatever signature Windows gives for it
+        let mut whole = mbr(1, 1 << 30);
+        whole[48 + 8..48 + 16].fill(0);
+        for b in [mbr(1, 0), whole] {
+            assert_eq!(layout_key(&b), "5e71a1");
+            assert_eq!(super::layout_key(&b, |_| String::new()), "");
+        }
+    }
+
+    #[test]
+    fn reads_a_volumes_serial() {
+        let sector = |at: usize, name: &[u8], serial: usize| {
+            let mut b = vec![0u8; 4096];
+            b[510..512].copy_from_slice(&[0x55, 0xaa]);
+            b[at..at + name.len()].copy_from_slice(name);
+            b[serial..serial + 4].copy_from_slice(&[1, 2, 3, 0xab]);
+            b
+        };
+        assert_eq!(volume_serial(&sector(3, b"EXFAT   ", 100)), "010203ab");
+        assert_eq!(volume_serial(&sector(3, b"NTFS    ", 0x48)), "010203ab00000000");
+        let mut fat32 = sector(0x52, b"FAT32   ", 0x43);
+        fat32[0x42] = 0x29;
+        assert_eq!(volume_serial(&fat32), "010203ab");
+        let mut fat16 = sector(0x36, b"FAT16   ", 0x27);
+        fat16[0x26] = 0x29;
+        assert_eq!(volume_serial(&fat16), "010203ab");
+        assert_eq!(volume_serial(&sector(0, b"", 0)), "", "an ext4's, or nothing");
+        assert_eq!(volume_serial(&[0; 100]), "");
     }
 
     /// diskutil's entry for a card with an MBR, as macOS 27 gives it, mounted

@@ -114,8 +114,11 @@ public final class CardProbe {
     public static long idOf(Disk d) throws IOException {
         CRC32 sum = new CRC32();
         byte[] head = d.read(0, (int) Math.min(UpdatePlanner.HEAD, d.size()));
-        sum.update(head);
-        List<UpdatePlanner.Partition> table = isVolume(head) ? null : UpdatePlanner.table(head);
+        // A card formatted whole has no table, and its first sectors change as it is used
+        boolean whole = isVolume(head);
+        if (whole) serial(sum, head);
+        else sum.update(head);
+        List<UpdatePlanner.Partition> table = whole ? null : UpdatePlanner.table(head);
         long at = 0;
         if (table != null) {
             for (UpdatePlanner.Partition p : table) {
@@ -123,12 +126,15 @@ public final class CardProbe {
             }
         }
         if (at > 0 && at + 512 <= d.size()) {
-            byte[] boot = d.read(at, 512);
-            // Only the serial: the rest of an exFAT's first sector changes as it is used
-            if ("EXFAT   ".equals(new String(boot, 3, 8, StandardCharsets.US_ASCII))) sum.update(boot, 100, 4);
-            else if (UpdatePlanner.fatLabel(boot) != null) sum.update(boot, boot[0x42] == 0x29 ? 0x43 : 0x27, 4);
+            serial(sum, d.read(at, 512));
         }
         return d.size() * 31 + sum.getValue();
+    }
+
+    /** A volume's serial number, from its first sector: the rest of an exFAT's changes as it is used */
+    private static void serial(CRC32 sum, byte[] boot) {
+        if ("EXFAT   ".equals(new String(boot, 3, 8, StandardCharsets.US_ASCII))) sum.update(boot, 100, 4);
+        else if (UpdatePlanner.fatLabel(boot) != null) sum.update(boot, boot[0x42] == 0x29 ? 0x43 : 0x27, 4);
     }
 
     /**

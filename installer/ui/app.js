@@ -381,7 +381,7 @@ function another(c) {
 }
 
 function isStock(c) {
-	return !!state.stock && state.stock.card === c.id;
+	return !!state.stock && state.stock.card === c.id && (state.stock.key == null || state.stock.key === c.key);
 }
 
 // The board picked, while the device is one whose board is picked (the
@@ -1876,9 +1876,10 @@ $("cancel").addEventListener("click", () => {
 	invoke("cancel");
 });
 // Done: the next card, for the same handheld. Back (a stop, a problem): the
-// review again, every choice as it was
+// review again, every choice as it was, but once the write had begun: the
+// card is no longer the one it was, so it is chosen again
 $("finished-back").addEventListener("click", () => {
-	if (state.finishedOk) {
+	if (state.finishedOk || (state.job && state.job.wrote)) {
 		state.cardId = null;
 		state.action = null;
 		state.step = "card";

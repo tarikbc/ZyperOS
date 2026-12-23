@@ -160,7 +160,7 @@ class ZyperHomeActivity : ComponentActivity() {
 
     /** Android's question before it puts the new app in place (SelfUpdate.answer) */
     private fun askAndroid(ask: Intent) {
-        if (Writes.busy.get()) return SelfUpdate.hold(this)
+        if (Writes.busy.value) return SelfUpdate.hold(this)
         SelfUpdate.asked()
         try {
             startActivity(ask)
@@ -225,7 +225,7 @@ class ZyperHomeActivity : ComponentActivity() {
         val device = vm.descriptor(s.cardKey)
         if (plan == null || device == null || !vm.pages.ready(s)) return vm.interrupted()
         vm.launched()
-        if (Writes.busy.get()) return
+        if (Writes.busy.value) return
         if (plan.action == Action.UPDATE) {
             UpdateRegistry.arm(UpdateJob(p.name, p.handheld.updateSkip, vm.data.updateThrough, p.handheld.bootLabel))
         } else {

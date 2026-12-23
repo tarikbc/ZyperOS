@@ -1,6 +1,6 @@
 package com.zyperos.installer
 
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * The writer's state, in this process: WorkerService says when a write starts and ends, and
@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * handed to it (Preparer.clean, ZyperHomeActivity).
  */
 object Writes {
-    val busy = AtomicBoolean(false)
+    val busy = MutableStateFlow(false)
 
     /**
      * The write the home handed the writer: its words for the writer's screen (the working and
