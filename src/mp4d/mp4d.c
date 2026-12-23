@@ -35,8 +35,14 @@
  *        COVER   path=  base=                write path's picture to base.jpg|png
  *        ARTIST  dir=                        who a folder of tracks is by
  *        LENGTH  dir=                        how long a folder of tracks plays
- *   out  READY   proto=7                     3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
- *                                            7 PLAY paused=1
+ *        INDEX   card=  run=                 read every song's tags (index.h);
+ *                                            run is the asker's number for it
+ *        INDEX   stop=1                      stop that run
+ *   out  READY   proto=8                     3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
+ *                                            7 PLAY paused=1, 8 INDEX's run
+ *        INDEX   done= n= songs= end= changed= run=
+ *                                            where the run stands; the last one
+ *                                            again to each new connection
  *        CHANNELS mode=                      the mix in force, after each CHANNELS
  *        STATE   state=playing|paused|stopped  path=
  *        META    title= artist= album= len= chapters= video=WxH|0
@@ -643,8 +649,8 @@ static void index_say(int fd, int all)
 	index_status st;
 
 	if (index_take(&st, all != 0))
-		send_line(fd, "INDEX\tdone=%d\tn=%d\tsongs=%d\tend=%d\tchanged=%d", st.done, st.n, st.songs,
-		          st.end ? 1 : 0, st.changed ? 1 : 0);
+		send_line(fd, "INDEX\tdone=%d\tn=%d\tsongs=%d\tend=%d\tchanged=%d\trun=%u", st.done, st.n, st.songs,
+		          st.end ? 1 : 0, st.changed ? 1 : 0, st.run);
 }
 
 static void command(int fd, const char *line)
@@ -790,7 +796,8 @@ static void command(int fd, const char *line)
 		arg(line, "stop", v, sizeof v);
 		if (atoi(v)) { index_stop(); return; }
 		arg(line, "card", card, sizeof card);
-		if (card[0]) index_start(card, wake);
+		arg(line, "run", v, sizeof v);
+		if (card[0]) index_start(card, (unsigned)strtoul(v, NULL, 10), wake);
 		return;
 	}
 	if (!strncmp(line, "PLAY", 4)) {
@@ -1027,7 +1034,7 @@ int main(void)
 				cfd = n;
 				have = 0;
 				g_bands_on = 0;           /* until this one asks */
-				send_line(cfd, "READY\tproto=7");
+				send_line(cfd, "READY\tproto=8");
 				announce(cfd, 1);
 				index_say(cfd, 1);
 			}

@@ -26,9 +26,17 @@
 
 #define INDEX_SAVE_EVERY 200
 
-/* Start a run over `card`. One at a time: a run under way for the same card
- * goes on, and one for another card is stopped first. */
-void index_start(const char *card, void (*wake)(void));
+/* Start a run over `card`, for the asker's number `asker`. One at a time: a
+ * run under way for the same card goes on, as this asker's from here (its
+ * number said from the next word on), and one for another card is stopped
+ * first.
+ *
+ * The number is the asker's own for each run it asks for, and every word of
+ * the run says it. The last word of a run is said again to each new
+ * connection (index_take's `all`), so a launcher that has just started hears
+ * the end of a run an earlier launcher asked for; by the number it knows
+ * that end is not the end of the run it asks for itself. */
+void index_start(const char *card, unsigned asker, void (*wake)(void));
 /* Stop the run and wait for its thread; nothing when none runs */
 void index_stop(void);
 
@@ -37,6 +45,7 @@ typedef struct {
 	int  songs;        /* songs in the index so far */
 	bool end;          /* the run is over */
 	bool changed;      /* ...and it wrote the file */
+	unsigned run;      /* whose run: the number it was asked for with */
 } index_status;
 
 /* What there is to say since the last take, or always with `all`; false

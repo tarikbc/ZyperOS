@@ -33,6 +33,7 @@ static struct {
 	char            card[PATH_MAX_];
 	void          (*wake)(void);
 	index_status    st;
+	unsigned        run;           /* the asker's number (index.h) */
 	bool            news, ever;
 } X = { .mu = PTHREAD_MUTEX_INITIALIZER };
 
@@ -158,7 +159,7 @@ static unsigned now_ms(void)
 static void tell(int done, int n, int songs, bool end, bool changed)
 {
 	pthread_mutex_lock(&X.mu);
-	X.st = (index_status){ done, n, songs, end, changed };
+	X.st = (index_status){ done, n, songs, end, changed, X.run };
 	X.news = X.ever = true;
 	pthread_mutex_unlock(&X.mu);
 	if (X.wake) X.wake();
@@ -305,19 +306,29 @@ void index_stop(void)
 	pthread_mutex_unlock(&X.mu);
 }
 
-void index_start(const char *card, void (*wake)(void))
+void index_start(const char *card, unsigned asker, void (*wake)(void))
 {
 	bool same;
 
 	pthread_mutex_lock(&X.mu);
 	same = X.running && !X.st.end && !strcmp(X.card, card);
+	/* The run under way is this asker's from here: where it stands is said
+	 * with the asker's number, as an answer to the asking */
+	if (same) {
+		X.run = X.st.run = asker;
+		X.news = true;
+	}
 	pthread_mutex_unlock(&X.mu);
-	if (same) return;
+	if (same) {
+		if (wake) wake();
+		return;
+	}
 	index_stop();
 	pthread_mutex_lock(&X.mu);
 	snprintf(X.card, sizeof X.card, "%s", card);
 	X.wake = wake;
-	X.st = (index_status){ 0 };
+	X.run = asker;
+	X.st = (index_status){ .run = asker };
 	X.news = false;
 	X.ever = true;
 	if (pthread_create(&X.th, NULL, run, NULL) == 0) X.running = true;

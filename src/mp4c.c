@@ -326,9 +326,24 @@ static bool g_lyr_ok, g_lyr_got;
 static struct {
 	bool wanted, sent, heard, ended, changed;
 	bool again;                 /* asked for while a run went: one more at its end */
+	unsigned run;               /* this run's number (run_new) */
 	unsigned sent_ms;
 	int  done, n, songs;
 } g_idx;
+
+/* A number of its own for each run asked for, which the daemon says back in
+ * every word of that run (src/mp4d/index.h). The daemon says the last word
+ * of its last run to each new connection, and that run may be one an earlier
+ * launcher asked for: its end is not this run's. Never 0, which is no
+ * number; the process's id in it, so two launchers never share one. */
+static unsigned run_new(void)
+{
+	static unsigned count;
+	unsigned n;
+
+	do n = ((unsigned)getpid() << 16) | (++count & 0xffffu); while (!n);
+	return n;
+}
 
 /* Asked again when nothing was heard of it: a line the socket had no room
  * for is not sent (sendf), and a run already under way takes a second
@@ -341,7 +356,7 @@ static void index_send(void)
 	if (g_idx.sent && (g_idx.heard || plat_now_ms() - g_idx.sent_ms < INDEX_ASK_AGAIN_MS)) return;
 	g_idx.sent = true;
 	g_idx.sent_ms = plat_now_ms();
-	sendf("INDEX\tcard=%s", g_root);
+	sendf("INDEX\tcard=%s\trun=%u", g_root, g_idx.run);
 }
 
 static void event(const char *line)
@@ -360,6 +375,9 @@ static void event(const char *line)
 		g_lyr_ok = atoi(v) != 0;
 		g_lyr_got = true;
 	} else if (!strncmp(line, "INDEX", 5)) {
+		/* Another run's word (run_new): not this one's place or end */
+		field(line, "run", v, sizeof v);
+		if (!g_idx.wanted || (unsigned)strtoul(v, NULL, 10) != g_idx.run) return;
 		g_idx.heard = true;
 		field(line, "done", v, sizeof v);  g_idx.done = atoi(v);
 		field(line, "n", v, sizeof v);     g_idx.n = atoi(v);
@@ -377,6 +395,7 @@ static void event(const char *line)
 			if (g_idx.again) {
 				g_idx.again = false;
 				g_idx.wanted = true;
+				g_idx.run = run_new();
 				g_idx.heard = false;
 				g_idx.done = g_idx.n = g_idx.songs = 0;
 				index_send();
@@ -1093,6 +1112,7 @@ void mp4c_index_ask(void)
 {
 	if (g_idx.wanted) { g_idx.again = true; return; }
 	g_idx.wanted = true;
+	g_idx.run = run_new();
 	g_idx.sent = g_idx.heard = g_idx.ended = false;
 	g_idx.done = g_idx.n = g_idx.songs = 0;
 	if (connected()) index_send();
