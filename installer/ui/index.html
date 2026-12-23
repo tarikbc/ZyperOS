@@ -84,6 +84,19 @@
 	<!-- A device whose board is picked (the R36S): its board, for the panel
 	     its card drives (app.js, renderBoards(); the list is r36s.rs's) -->
 	<section class="step" data-step="board" hidden>
+		<!-- The board from the card the R36S came with, for a player who can't
+		     see its name: its rows, copied from the list under it, for the
+		     player to pick (app.js, renderStock(); stocktree.rs) -->
+		<div class="group" id="stock-group" hidden>
+			<div class="sys-head">
+				<h2>Can't see its name?</h2>
+				<span class="sys-count"></span>
+				<button class="link" type="button" id="stock-read">Read my stock card</button>
+				<button class="link" type="button" id="stock-pick">Choose a .dtb file</button>
+			</div>
+			<p class="hint group-hint" id="stock-what" aria-live="polite" hidden></p>
+			<div class="list boards" id="stock-boards" data-group="board" role="radiogroup" aria-label="From your stock card" hidden></div>
+		</div>
 		<div id="boards"></div>
 		<!-- A rumble motor the owner added to a genuine R36S, on the line the
 		     Powkiddy RGB20S has its own: zy_board=motor (app.js,

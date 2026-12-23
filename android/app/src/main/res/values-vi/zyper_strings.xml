@@ -55,6 +55,7 @@
     <string name="zy_card_other">Thẻ này dành cho %1$s: hãy quay lại Máy cầm tay để chọn máy đó.</string>
     <string name="zy_card_gone">Thẻ không còn ở đó. Hãy cắm lại, hoặc chọn thẻ khác.</string>
     <string name="zy_need_reader">Hãy cắm đầu đọc thẻ vào điện thoại này.</string>
+    <string name="zy_card_stock">Đây là thẻ gốc của bạn. Hãy cho thẻ dành cho ZyperOS vào lại đầu đọc, hoặc chọn lại ở bước Thẻ.</string>
     <string name="zy_need_card_reader">Hãy cho thẻ vào đầu đọc thẻ.</string>
     <string name="zy_need_card">Hãy chọn thẻ.</string>
     <string name="zy_card_denied">Ứng dụng chưa được phép dùng đầu đọc thẻ này. Hãy chọn lại và cho phép.</string>
@@ -74,6 +75,18 @@
     <!-- Board: the R36S's -->
     <string name="zy_board_title">%1$s của bạn dùng bo mạch nào?</string>
     <string name="zy_board_sub">Tên được in trên bo mạch, dưới nắp lưng. Nó cho thẻ biết cần điều khiển màn hình nào. Một chip RAM ở góc trên bên trái, cạnh chip Rockchip, nghĩa là bo mạch nhái, kể cả khi in R36S-V12: nó nằm trong Bo mạch nhái.</string>
+    <string name="zy_stock_head">Không thấy tên?</string>
+    <string name="zy_stock_read">Đọc thẻ gốc của tôi</string>
+    <string name="zy_stock_pick">Chọn một tệp .dtb</string>
+    <string name="zy_stock_reading">Đang đọc thẻ gốc.</string>
+    <string name="zy_stock_none">Không tìm thấy thẻ gốc. Hãy cho thẻ đi kèm R36S của bạn vào đầu đọc rồi đọc lại.</string>
+    <string name="zy_stock_unclear">Thẻ có nhiều tệp .dtb và không cho biết R36S của bạn khởi động bằng tệp nào.</string>
+    <string name="zy_stock_unreadable">Không đọc được %1$s.</string>
+    <string name="zy_stock_unknown">Thẻ gốc của bạn không khớp với bo mạch nào trong danh sách này.</string>
+    <string name="zy_stock_one">Thẻ gốc của bạn khớp với bo mạch này. Hãy chọn nó để dùng.</string>
+    <string name="zy_stock_some">Thẻ gốc của bạn khớp với các mục này. Hãy chọn tên in trên bo mạch, hoặc tên máy của bạn.</string>
+    <string name="zy_stock_some_panel">Thẻ gốc của bạn khớp với các mục này. Hãy chọn tên in trên bo mạch, hoặc %1$s nếu bạn không thấy tên.</string>
+    <string name="zy_stock_put_back">Sau đó hãy cho thẻ dành cho ZyperOS vào lại đầu đọc.</string>
     <string name="zy_board_group_common">Phổ biến nhất</string>
     <string name="zy_board_group_other">Bo mạch khác</string>
     <string name="zy_board_group_clone">Bo mạch nhái</string>

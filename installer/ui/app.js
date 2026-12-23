@@ -224,6 +224,14 @@ const state = {
 	// update, fresh or add; none until chosen, or update when the card can
 	// take it. Never fresh by itself: erasing is always the player's choice
 	action: null,
+	// The board read from the card the R36S came with, as read_stock_card
+	// found it ({found, boards, file, card}), or {error}; and whether it is
+	// being read
+	stock: null,
+	stockReading: false,
+	// The card chosen has been out of the computer since, so what is in its
+	// place now may be another
+	cardLeft: false,
 	// The review's box, ticked for this card ("id size"), for an erase
 	eraseFor: null,
 	// The steps of the last write, for the track while it runs and after
@@ -578,6 +586,12 @@ function flow(card) {
 
 // What keeps a step from being complete, as the note under it says it
 // ({text, warn}); null when it is
+// The stock card, just read, is in the reader where the card chosen was: one
+// reader, and the computer names whatever is in it the same
+function stockInPlace(card) {
+	return !!card && state.cardLeft && !!state.stock && state.stock.card === card.id;
+}
+
 function problem(step, card) {
 	switch (step) {
 	case "device":
@@ -590,6 +604,8 @@ function problem(step, card) {
 		if (!card && !state.cards.some(choosable) && state.cards.some((c) => c.flash_drive))
 			return { text: "Put the card in a card reader." };
 		if (!card) return { text: "Choose the card." };
+		if (stockInPlace(card))
+			return { text: "This is your stock card. Put the card for ZyperOS back in, or choose again on the Card step.", warn: true };
 		if (card.flash_drive && !updatable(card)) return { text: card.handheld ? card.handheld.off : FLASH_DRIVE, warn: true };
 		if (card.locked) return { text: "This card is locked: slide the switch on its side up.", warn: true };
 		return null;
@@ -1012,13 +1028,49 @@ function renderBoards() {
 			list.append(o);
 		}
 	}
+	renderStock();
 	const picked = boardFor(state.device, state.action);
-	for (const b of box.querySelectorAll("[data-value]")) {
+	for (const b of document.querySelectorAll("[data-step=board] [data-group=board] [data-value]")) {
 		const on = !!picked && b.dataset.value === picked.id;
 		b.classList.toggle("on", on);
 		b.setAttribute("aria-checked", on);
 	}
 	renderMotor();
+}
+
+// The boards the stock card's own device tree is the tree of, over the list:
+// nothing is picked by itself. What the card can't tell apart shows together
+function renderStock() {
+	const group = $("stock-group"), list = $("stock-boards"), what = $("stock-what");
+	group.hidden = !BOARDS[state.device];
+	if (group.hidden) return;
+	for (const id of ["stock-read", "stock-pick"]) $(id).disabled = state.stockReading;
+	const s = state.stock;
+	const rows = ((s && s.boards) || []).map((id) => $("boards").querySelector('[data-value="' + CSS.escape(id) + '"]')).filter(Boolean);
+	const key = rows.map((r) => r.dataset.value).join(" ");
+	if (list.dataset.boards !== key) {
+		list.dataset.boards = key;
+		list.replaceChildren(...rows.map((r) => r.cloneNode(true)));
+	}
+	list.hidden = !rows.length;
+	const text = state.stockReading ? "Reading the stock card." : s ? stockText(s, rows) : "";
+	what.textContent = text;
+	what.hidden = !text;
+}
+
+function stockText(s, rows) {
+	if (s.error) return sentence(s.error);
+	switch (s.found) {
+	case "no-card": return "No stock card found. Put the card your R36S came with in this computer, and read it again.";
+	case "several": return "There is more than one stock card in this computer. Leave only the one your R36S came with, and read it again.";
+	case "unclear": return "The card has several .dtb files, and doesn't say which one your R36S starts.";
+	case "unreadable": return "Couldn't read " + s.file + ".";
+	}
+	if (!rows.length) return "Your stock card fits no board on this list.";
+	if (rows.length === 1) return "Your stock card fits this board. Pick it to use it.";
+	const panel = rows.map((r) => state.boards[state.device].find((b) => b.id === r.dataset.value)).find((b) => b.group === "panel");
+	return "Your stock card fits these. Pick the name printed on your board"
+		+ (panel ? ", or " + panel.name + " if you can't see it." : ", or your handheld's.");
 }
 
 // The motor's switch, beside a board that can take one: what it does, and
@@ -1330,6 +1382,7 @@ function setDevice(id, byHand) {
 // offered; and what to do, again
 function cardChanged() {
 	const card = selected();
+	state.cardLeft = false;
 	// GitHub asked again for a Flash Drive's update, once it couldn't answer
 	for (const k of Object.keys(state.drive)) if (state.drive[k].error) delete state.drive[k];
 	const d = cardDevice(card);
@@ -1349,6 +1402,9 @@ async function refresh() {
 	if (state.screen !== "main") return;
 	const before = state.cardId;
 	state.cards = cards;
+	if (!cards.some((c) => c.id === state.cardId)) state.cardLeft = true;
+	// The stock card read, taken out again
+	if (state.stock && !cards.some((c) => c.id === state.stock.card)) state.stock.card = null;
 	// Up to the Card step, the only card is chosen; with several, none until
 	// one is clicked. Past it, the card chosen stays chosen while it is out,
 	// and nothing else is chosen in its place
@@ -1422,8 +1478,20 @@ $("motor-row").addEventListener("click", () => {
 	state.motor = !state.motor;
 	render();
 });
-$("boards").addEventListener("click", (e) => {
-	const b = e.target.closest("[data-value]");
+// The stock card, or its .dtb kept as a file. A file chooser closed with
+// nothing chosen changes nothing
+async function readStock(command) {
+	if (state.stockReading) return;
+	state.stockReading = true;
+	render();
+	try { state.stock = await invoke(command) || state.stock; } catch (e) { state.stock = { error: String(e) }; }
+	state.stockReading = false;
+	render();
+}
+$("stock-read").addEventListener("click", () => readStock("read_stock_card"));
+$("stock-pick").addEventListener("click", () => readStock("pick_stock_tree"));
+document.querySelector("[data-step=board]").addEventListener("click", (e) => {
+	const b = e.target.closest("[data-group=board] [data-value]");
 	if (!b) return;
 	state.board = b.dataset.value;
 	render();
@@ -2348,6 +2416,17 @@ function demo() {
 			// the_pages_demo_has_the_same_boards keeps the two the same)
 			case "boards": return Promise.resolve(args.device === "r36s" ? boards : []);
 			case "panels": return Promise.resolve(panels[args.device] || []);
+			// ?stock=clone for a stock card of one board, =k36 for one of two,
+			// =other for none on the list, =no-card, =several or =unclear for a
+			// card not found; else a genuine board's, which share a panel
+			case "read_stock_card": case "pick_stock_tree": {
+				const s = q.get("stock") || "v21";
+				const boards = { clone: ["v3p3"], k36: ["eep1", "k36p1"], other: [],
+					v21: ["v21", "v22", "v22-2534", "v30", "hl-r36h-v21", "r36xx-v21", "panel-4v22"] }[s];
+				return new Promise((resolve) => setTimeout(() => resolve(boards
+					? { found: "read", boards, file: "rk3326-r36s-linux.dtb", card: "disk28" }
+					: { found: s, boards: [], file: "", card: null }), 400));
+			}
 			case "cancel": stop = true; return Promise.resolve();
 			// The release a Flash Drive's handheld takes: 1.1.2 on Stable,
 			// 1.1.3-rc.2 on Test; ?offline for GitHub not answering

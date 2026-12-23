@@ -371,6 +371,11 @@ pub struct Card {
     /// what the card has whether or not this is known (KEEP). None when the
     /// file names none, and while the boot partition isn't mounted
     pub board: Option<String>,
+    /// Where the volumes of a card with no ZyperOS system are mounted: where
+    /// "Read my stock card" looks for the card the R36S came with
+    /// (stocktree.rs). Empty on every other
+    #[serde(skip)]
+    pub roots: Vec<String>,
 }
 
 /// A Flash Drive mounted at `root`: its volume, and the handheld's note on it
@@ -616,6 +621,7 @@ mod system {
             portmaster: false,
             handheld: None,
             board: None,
+            roots: Vec::new(),
         };
         // A handheld's Flash Drive: the whole disk is its ZYPEROS, with no
         // partition table, which macOS mounts as the disk itself. Nothing of
@@ -655,6 +661,8 @@ mod system {
                 .map(|p| text(p, "MountPoint"))
                 .filter(|m| !m.is_empty())
                 .and_then(|m| board_on(Path::new(&m), d));
+        } else {
+            card.roots = partitions.iter().map(|p| text(p, "MountPoint")).filter(|m| !m.is_empty()).collect();
         }
         Some(card)
     }
@@ -814,6 +822,7 @@ mod system {
                 portmaster: false,
                 handheld: None,
                 board: None,
+                roots: Vec::new(),
             };
             // A handheld's Flash Drive, by its vendor (lsblk's VENDOR, the
             // drive's inquiry as the kernel keeps it in the disk's
@@ -853,6 +862,8 @@ mod system {
                     .map(|p| text(p, "mountpoint"))
                     .filter(|m| !m.is_empty())
                     .and_then(|m| board_on(Path::new(m), d));
+            } else {
+                card.roots = parts.iter().map(|p| text(p, "mountpoint").to_string()).filter(|m| !m.is_empty()).collect();
             }
             cards.push(card);
         }
@@ -1063,6 +1074,7 @@ mod system {
             let system = volumes.iter().find_map(|(_, l)| system_of(l));
             let started = system.is_none() || volumes.iter().any(|(_, l)| is_games(l));
             let games = volumes.iter().find(|(_, l)| system.is_none() || is_games(l)).cloned();
+            let roots = volumes.iter().map(|(letter, _)| format!("{letter}:\\")).collect();
             let reader = if product.is_empty() { format!("Removable drive {disk}") } else { product };
             let mut card = Card {
                 id: format!("\\\\.\\PhysicalDrive{disk}"),
@@ -1083,6 +1095,7 @@ mod system {
                 portmaster: false,
                 handheld: None,
                 board: None,
+                roots: Vec::new(),
             };
             if flash_drive {
                 if let Some((_, l)) = volumes.iter().find(|(_, l)| !l.is_empty()) {
@@ -1109,6 +1122,8 @@ mod system {
                     .iter()
                     .find(|(_, l)| l == d.spec().boot_label)
                     .and_then(|(letter, _)| board_on(Path::new(&format!("{letter}:\\")), d));
+            } else {
+                card.roots = roots;
             }
             cards.push(card);
         }
@@ -1189,7 +1204,7 @@ mod tests {
     fn card() -> Card {
         Card { id: "t".into(), name: String::new(), size_bytes: 0, reader: String::new(), locked: false,
                flash_drive: false, device: None, os: None, version: None, games: 0, songs: 0, books: 0, volume: None, started: true,
-               pico8: None, portmaster: false, handheld: None, board: None }
+               pico8: None, portmaster: false, handheld: None, board: None, roots: Vec::new() }
     }
 
     #[test]

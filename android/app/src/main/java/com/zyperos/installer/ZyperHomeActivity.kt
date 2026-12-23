@@ -64,6 +64,11 @@ class ZyperHomeActivity : ComponentActivity() {
             if (uri != null) vm.useImage(uri)
         }
 
+    private val pickStockTree =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) vm.useStockFile(uri)
+        }
+
     private lateinit var permissionIntent: PendingIntent
 
     /** A reader plugged in or out, or Android's answer for one: the list again */
@@ -122,6 +127,9 @@ class ZyperHomeActivity : ComponentActivity() {
         override fun card(key: String) = vm.chooseCard(key)
         override fun action(a: Action) = vm.chooseAction(a)
         override fun board(id: String) = vm.chooseBoard(id)
+        override fun stockCard() = vm.readStockCard()
+        // Android knows no type for a .dtb, so every file shows
+        override fun stockFile() = pickStockTree.launch(arrayOf("*/*"))
         override fun panel(id: String) = vm.choosePanel(id)
         override fun motor() = vm.toggleMotor()
         override fun release() = vm.chooseRelease()

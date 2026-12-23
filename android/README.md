@@ -51,7 +51,10 @@ page.
    go into the image's `r36s-boot.txt` (the R36H's boards also name it), and
    an image with no overlay for it is refused. Beside a genuine board (Not
    sure too), a rumble motor its owner added, off until chosen, adds the
-   motor's line (`zy_board=motor`).
+   motor's line (`zy_board=motor`). *Read my stock card* reads the card the
+   R36S came with, in the same reader, and shows the boards it fits, by the
+   device tree its boot partition starts (`core/StockTree.java`); *Choose a
+   .dtb file* does it from a copy of the tree. The player picks.
 5. **ZyperOS:** the latest release's image for the handheld, downloaded and
    used only when the release's `SHA256SUMS` names it and it is exactly its
    size and its sum; or an image file on the phone, `.img` or `.img.xz`, used
@@ -122,7 +125,7 @@ page, and the release goes on once the test build is uninstalled.
 |---|---|
 | `app/src/main/java/com/zyperos/installer/` | The installer: its pages and their rules (`Pages.kt`, the desktop's `app.js`), the card readers, the release download, the image made ready for the card, the image handed to the writer, the Flash Drive check, the reader kept after a write, the app's own update (`SelfUpdate.kt`) |
 | `app/src/main/java/com/zyperos/installer/ui/` | The pages, the working and finished screens, in ZyperOS's design |
-| `app/src/main/java/com/zyperos/installer/core/` | Plain Java, no Android, held by the unit tests: the update's plan, which release's app is newer (`AppUpdate`), a card's table and labels, the boot partition's FAT edits, the image's closed-file lists (its squashfs), the R36S's board line, the home's systems, the shared data |
+| `app/src/main/java/com/zyperos/installer/core/` | Plain Java, no Android, held by the unit tests: the update's plan, which release's app is newer (`AppUpdate`), a card's table and labels, the boot partition's FAT edits, the image's closed-file lists (its squashfs), the R36S's board line and its board from a stock card's device tree (`StockTree`), the home's systems, the shared data |
 | `app/src/main/java/eu/depau/etchdroid/` | EtchDroid's USB writer: the write and the read-back, and its screen, which wears the installer's working and finished screens |
 | `app/src/main/assets/3d/`, `assets/zyper/` | The handhelds' posters and Zyper, the desktop page's own (`installer/tools/site-3d.py`, `installer/tools/check-design.sh`) |
 | `app/src/main/assets/installer-data.json` | What both installers know of the handhelds, written by `tools/installer-data.py` |

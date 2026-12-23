@@ -9,6 +9,7 @@ import com.zyperos.installer.core.CoreException
 import com.zyperos.installer.core.HomeFile
 import com.zyperos.installer.core.ImageHead
 import com.zyperos.installer.core.ReleaseTag
+import com.zyperos.installer.core.StockTree
 import eu.depau.etchdroid.BuildConfig
 import eu.depau.etchdroid.R
 import eu.depau.etchdroid.massstorage.UsbMassStorageDeviceDescriptor
@@ -21,9 +22,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 
 /**
  * The installer's pages (Pages: the desktop installer's steps and rules) and what they ask the
@@ -61,6 +64,58 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
     fun chooseAction(a: Action) = set { it.copy(action = a) }
 
     fun chooseBoard(id: String) = set { it.copy(board = id) }
+
+    /** The stock card, in the reader chosen, read for its board (CardReaders.stock) */
+    fun readStockCard() {
+        val r = pages.selected(_state.value)
+        if (r?.reading == true) return
+        val d = r?.takeIf { it.allowed && !it.held }?.let { descriptors[it.key] }
+        if (d == null) return set { it.copy(stock = StockRead(error = Res(R.string.zy_card_gone))) }
+        readStock {
+            val (found, id) = CardReaders.stock(getApplication(), d, data)
+            pages.stockRead(_state.value, found, id)
+        }
+    }
+
+    /** The stock card's .dtb the player kept as a file */
+    fun useStockFile(uri: Uri) = readStock {
+        val resolver = getApplication<Application>().contentResolver
+        var name = ".dtb"
+        val found = try {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) name = c.getString(0) }
+            StockTree.inFile(resolver.openInputStream(uri)?.use(::readTree) ?: throw IOException(name), name, data.r36s.stock)
+        } catch (_: Exception) {
+            StockTree.Found(StockTree.Kind.UNREADABLE, emptyList(), name)
+        }
+        // The card read before, if one was, may still be in the reader
+        StockRead(found, inPlace = _state.value.stock?.inPlace)
+    }
+
+    /** A tree's bytes, and one over the most one is read of when there are more: no tree then */
+    private fun readTree(from: InputStream): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(1 shl 16)
+        while (out.size() <= StockTree.MAX_TREE) {
+            val k = from.read(buf)
+            if (k < 0) break
+            out.write(buf, 0, k)
+        }
+        return out.toByteArray()
+    }
+
+    private fun readStock(read: () -> StockRead) {
+        if (_state.value.stockReading || Writes.busy.get()) return
+        set { it.copy(stockReading = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val stock = try {
+                read()
+            } catch (e: Exception) {
+                StockRead(error = CardReaders.why(e), inPlace = _state.value.stock?.inPlace)
+            }
+            set { it.copy(stock = stock, stockReading = false) }
+        }
+    }
 
     fun choosePanel(id: String) = set { it.copy(panel = id) }
 
@@ -103,12 +158,12 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * A step shown: GitHub asked again for the release when it couldn't answer before, and the
      * card read again for the review, so it names the card in the reader now (a reader stays
-     * plugged in while its card is swapped)
+     * plugged in while its card is swapped), and on any step while it was the stock card
      */
     private fun arrive() {
         val s = _state.value
         if (s.step == Step.SOURCE && s.release == null && s.releaseError != null) findRelease()
-        if (s.step == Step.REVIEW) pages.selected(s)?.let { if (it.allowed && !it.reading) read(it.key) }
+        if (s.step == Step.REVIEW || pages.stockInPlace(s)) pages.selected(s)?.let { if (it.allowed && !it.reading) read(it.key) }
     }
 
     // ---- the card readers ---------------------------------------------------------------------
@@ -136,9 +191,19 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A reader chosen: Android is asked again for it if it said no before */
-    fun chooseCard(key: String) = set { s ->
-        val t = s.copy(cardKey = key, readers = s.readers.map { if (it.key == key && !it.allowed) it.copy(asked = false) else it })
-        pages.cardChanged(t)
+    fun chooseCard(key: String) {
+        val swapped = pages.stockInPlace(_state.value)
+        set { s ->
+            val t = s.copy(
+                cardKey = key,
+                readers = s.readers.map { if (it.key == key && !it.allowed) it.copy(asked = false) else it },
+                // Chosen by hand, whichever card it is
+                stock = s.stock?.copy(inPlace = null),
+            )
+            pages.cardChanged(t)
+        }
+        // The stock card may have been swapped since for the one to write
+        if (swapped) read(key)
     }
 
     /** Android was asked whether the app may use this reader */
@@ -158,10 +223,13 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
                 null to CardReaders.why(e)
             }
             set { s ->
+                val was = s.readers.firstOrNull { it.key == key }?.card
                 val t = s.copy(readers = s.readers.map {
                     if (it.key == key) it.copy(reading = false, card = card, error = error) else it
                 })
-                if (t.cardKey == key) pages.cardChanged(t) else t
+                // The same card read again keeps what was chosen for it, as does the stock card in its
+                // place, which nothing is written to
+                if (t.cardKey == key && card != was && !pages.stockInPlace(t)) pages.cardChanged(t) else t
             }
         }
     }

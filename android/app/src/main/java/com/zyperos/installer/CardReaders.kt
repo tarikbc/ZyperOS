@@ -5,6 +5,7 @@ import android.hardware.usb.UsbManager
 import com.zyperos.installer.core.CardProbe
 import com.zyperos.installer.core.InstallerData
 import com.zyperos.installer.core.Inquiry
+import com.zyperos.installer.core.StockTree
 import eu.depau.etchdroid.R
 import eu.depau.etchdroid.massstorage.EtchDroidUsbMassStorageDevice.Companion.massStorageDevices
 import eu.depau.etchdroid.massstorage.UsbMassStorageDeviceDescriptor
@@ -40,6 +41,26 @@ object CardReaders {
     fun read(context: Context, d: UsbMassStorageDeviceDescriptor, data: InstallerData): CardInfo {
         setUpLibUSB()
         if (Inquiry.isFlashDrive(FlashDrive.vendorOf(context, d), data)) return CardInfo(size = 0, flashDrive = true)
+        return withCard(context, d) { disk ->
+            val labels = data.handhelds.filter { !it.carried() }.map { it.bootLabel }
+            val card = CardProbe.read(disk, labels)
+            val device = card.system?.let { data.byBootLabel(it)?.id }
+            // A handheld with screen panels: the one its card's boot file picks, which an update keeps
+            val panel = CardProbe.panelOf(disk, card, data.panels(device))
+            // A handheld with boards: the lines its card's own boot file has, which an update keeps
+            val boardLines = if (device != null && data.handheld(device)?.boards == true) CardProbe.boardLinesOf(disk, card, data.r36s) else null
+            CardInfo(disk.size(), device, card.started, card.label, panel = panel, boardLines = boardLines, id = CardProbe.idOf(disk))
+        }
+    }
+
+    /** The board of the stock card in reader [d], from its own device tree (StockTree), and the card's id: only read */
+    fun stock(context: Context, d: UsbMassStorageDeviceDescriptor, data: InstallerData): Pair<StockTree.Found, Long> {
+        setUpLibUSB()
+        return withCard(context, d) { StockTree.onCard(it, data.r36s.stock) to CardProbe.idOf(it) }
+    }
+
+    /** The card in reader [d], its bytes read by [f], and the reader let go of */
+    private fun <T> withCard(context: Context, d: UsbMassStorageDeviceDescriptor, f: (CardProbe.Disk) -> T): T {
         val dev = d.buildDevice(context)
         try {
             dev.init()
@@ -59,14 +80,7 @@ object CardReaders {
 
                 override fun size(): Long = total
             }
-            val labels = data.handhelds.filter { !it.carried() }.map { it.bootLabel }
-            val card = CardProbe.read(disk, labels)
-            val device = card.system?.let { data.byBootLabel(it)?.id }
-            // A handheld with screen panels: the one its card's boot file picks, which an update keeps
-            val panel = CardProbe.panelOf(disk, card, data.panels(device))
-            // A handheld with boards: the lines its card's own boot file has, which an update keeps
-            val boardLines = if (device != null && data.handheld(device)?.boards == true) CardProbe.boardLinesOf(disk, card, data.r36s) else null
-            return CardInfo(total, device, card.started, card.label, panel = panel, boardLines = boardLines)
+            return f(disk)
         } finally {
             dev.close()
         }

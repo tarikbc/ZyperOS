@@ -22,6 +22,7 @@ mod r36s;
 mod release;
 mod selfupdate;
 mod squashfs;
+mod stocktree;
 mod writer;
 
 use std::path::{Path, PathBuf};
@@ -379,6 +380,42 @@ async fn check_pico8(path: String) -> Result<pico8::Chosen, String> {
 #[tauri::command]
 async fn portmaster_latest() -> Result<portmaster::Release, String> {
     tauri::async_runtime::spawn_blocking(portmaster::latest).await.map_err(|e| e.to_string())?
+}
+
+/// The R36S's board from the card it came with, for the Board step's "Read my
+/// stock card" (stocktree.rs): looked for on the cards in this computer's
+/// readers, where the system mounted them, and only read.
+#[tauri::command]
+async fn read_stock_card() -> Result<stocktree::Stock, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let volumes: Vec<(String, String)> =
+            cards::list().into_iter().flat_map(|c| c.roots.into_iter().map(move |r| (c.id.clone(), r))).collect();
+        stocktree::on_cards(&volumes)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// The system's own file chooser, for a stock card's device tree the player
+/// kept as a file: what it is the tree of, None when they chose nothing.
+#[tauri::command]
+async fn pick_stock_tree(app: AppHandle) -> Result<Option<stocktree::Stock>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app
+            .dialog()
+            .file()
+            .set_title("Choose the stock card's .dtb file")
+            .add_filter("Device tree", &["dtb"])
+            .blocking_pick_file();
+        match picked.map(|p| p.into_path()) {
+            None => Ok(None),
+            Some(Ok(path)) => Ok(Some(stocktree::in_file(&path))),
+            Some(Err(e)) => Err(format!("Opening that file: {e}")),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// The system's own file chooser, for the player's PICO-8 zip: its path,
@@ -971,7 +1008,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![list_cards, latest_zyperos, installer_update, download_update,
                                                  restart_to_update, open_installer_releases, check_image, pick_image,
-                                                 check_pico8, pick_pico8, portmaster_latest, boards, panels, start,
+                                                 check_pico8, pick_pico8, portmaster_latest, boards, panels,
+                                                 read_stock_card, pick_stock_tree, start,
                                                  cancel, handheld_release])
         .run(tauri::generate_context!())
         .expect("ZyperOS Installer could not start");

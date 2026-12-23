@@ -109,6 +109,12 @@ Add, the extras when nothing can go on that card).
    sure*, chosen at first, writes nothing: the card drives panel 4, its own
    default. If the screen stays black, pick another board and install again
    (or edit `r36s-boot.txt` on a computer, as the file says).
+   *Read my stock card* shows the boards the card the R36S came with fits,
+   by the device tree its boot partition starts, and *Choose a .dtb file*
+   the same from a copy of the tree (`src-tauri/src/stocktree.rs`; what each
+   board's tree says is `stock-boards.json`, which `make installer-data`
+   writes). It reads only a volume the computer has mounted, asks for no
+   password, and picks nothing: the player does.
 5. **ZyperOS** (when a system is written): the latest release, downloaded
    from GitHub and checked against the release's `SHA256SUMS`; or an image
    file on your computer (`ZyperOS-v<version>-<device>.img.xz`, or a plain
@@ -333,6 +339,8 @@ it is published; its device is offered even when the release has no image
 for it. The page also opens in a plain browser, on made-up cards and a
 made-up write, to look at the design: serve `ui/` and open it (add
 `?r36s` for an image file that is the R36S's, which shows its board choice,
+`&stock=clone`, `k36`, `other`, `no-card`, `several` or `unclear` for the
+stock card it then reads,
 `?image=brickpro` for a Brick image file that carries the TrimUI Brick Pro,
 `?release` for a release to download, the Pixel 2's only, `&brick` for the
 Brick's too, `?nocard` for no card, and

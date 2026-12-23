@@ -677,6 +677,444 @@
         "parts": null,
         "light": null
       }
+    ],
+    "stock": [
+      {
+        "boards": [
+          "v12-panel4",
+          "v21-2537",
+          "hl-r36h-v20",
+          "rk3326-d3",
+          "panel-4"
+        ],
+        "init": "ca697ca175e7f5fe3d70a004a5d84487248095ab532c8c0350c7d9fad9fd64ca",
+        "volume": "gpio2 PA0 low, gpio2 PA1 low",
+        "reset": "gpio3 PC0 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio3 PB5 low",
+        "sound": null,
+        "mode": "29000 640,46,2,44 480,165,2,14",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "v12-panel0",
+          "panel-0"
+        ],
+        "init": "11e73835b236eaab6369d26de09ffdd17b5f6a50d951f4cfb8499d3365f2902a",
+        "volume": "gpio2 PA0 low, gpio2 PA1 low",
+        "reset": "gpio3 PC0 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio3 PB5 low",
+        "sound": null,
+        "mode": "50000 640,450,46,450 480,17,5,13",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "v21",
+          "v22",
+          "v22-2534",
+          "v30",
+          "hl-r36h-v21",
+          "r36xx-v21",
+          "panel-4v22"
+        ],
+        "init": "8e2ad1c90940cf7027269f93a5f502c8b6ad630c6899ded8afd8a0e285c2055e",
+        "volume": "gpio2 PA0 low, gpio2 PA1 low",
+        "reset": "gpio3 PC0 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio3 PB5 low",
+        "sound": null,
+        "mode": "29000 640,46,2,44 480,165,2,14",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "plus-v20",
+          "panel-plus"
+        ],
+        "init": "e66458417837da7175824c8259f1065e2f61fad22ae3c72501c901a2b87a18e2",
+        "volume": "gpio2 PA0 low, gpio2 PA1 low",
+        "reset": "gpio3 PC0 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio3 PB5 low",
+        "sound": null,
+        "mode": "36500 720,45,4,45 720,15,3,11",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "rgb20s",
+          "hl-r46h-v22",
+          "panel-r46hv22"
+        ],
+        "init": "100d84a2d3040c67b9490132353df3c4d1446d18b8114d991691b588571dfeac",
+        "volume": "gpio2 PA0 low, gpio2 PA1 low",
+        "reset": "gpio3 PC0 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio3 PB5 low",
+        "sound": null,
+        "mode": "26400 640,119,2,119 480,13,2,5",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "hl-r46h-v20",
+          "panel-r46h"
+        ],
+        "init": "5f39a23c3305be6b11adf53c61e16ff13152f107d07d2a80213a425403c246b1",
+        "volume": "gpio2 PA0 low, gpio2 PA1 low",
+        "reset": "gpio3 PC0 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio3 PB5 low",
+        "sound": null,
+        "mode": "60000 1024,80,60,86 768,16,8,8",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "y02"
+        ],
+        "init": "6a11baebf280a4fbe9ceaa5f1117d104d1a0fd73d7eeac3a85ddb0729f23024b",
+        "volume": "gpio2 PA0 low, gpio2 PA1 low",
+        "reset": "gpio3 PC0 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio3 PB5 low",
+        "sound": null,
+        "mode": null,
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "v1p3a"
+        ],
+        "init": "6ce5292ae0f36e2827afe5da7bbc2e5d7ff42f7998fdb82f921cc25f1c9fb6d0",
+        "volume": "ADC",
+        "reset": "gpio3 PD3 low",
+        "power": "gpio3 PA3 high",
+        "enable": "none",
+        "sticks": "gpio2 PB3 low",
+        "sound": "gpio3 PA7 high, headphone output",
+        "mode": "30000 640,168,8,161 480,16,2,14",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "v1p8a"
+        ],
+        "init": "6a11baebf280a4fbe9ceaa5f1117d104d1a0fd73d7eeac3a85ddb0729f23024b",
+        "volume": "ADC",
+        "reset": "gpio3 PD3 low",
+        "power": "gpio3 PA3 high",
+        "enable": "none",
+        "sticks": "gpio2 PB3 low",
+        "sound": "gpio3 PA7 high, headphone output",
+        "mode": "30000 640,150,40,135 480,20,6,12",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "v2p1"
+        ],
+        "init": "6a11baebf280a4fbe9ceaa5f1117d104d1a0fd73d7eeac3a85ddb0729f23024b",
+        "volume": "ADC",
+        "reset": "gpio3 PD3 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio2 PB4 low",
+        "sound": "none",
+        "mode": "30000 640,150,40,135 480,20,6,12",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "v2p1a"
+        ],
+        "init": "6a11baebf280a4fbe9ceaa5f1117d104d1a0fd73d7eeac3a85ddb0729f23024b",
+        "volume": "ADC",
+        "reset": "gpio3 PD3 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio2 PB4 low",
+        "sound": "gpio3 PA7 high, headphone output",
+        "mode": "30000 640,150,40,135 480,20,6,12",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "v3p3"
+        ],
+        "init": "6ce5292ae0f36e2827afe5da7bbc2e5d7ff42f7998fdb82f921cc25f1c9fb6d0",
+        "volume": "ADC",
+        "reset": "gpio3 PB7 low",
+        "power": "gpio0 PB5 high",
+        "enable": "none",
+        "sticks": "gpio2 PB3 low",
+        "sound": "gpio3 PA7 high",
+        "mode": "26400 640,119,2,119 480,13,2,5",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "v3pa"
+        ],
+        "init": "384ce74b017190e88b01f8c6fc502d643d2b11d24e8448d95f2d1c8c46b0b9bf",
+        "volume": "ADC",
+        "reset": "gpio3 PB7 low",
+        "power": "gpio0 PB5 high",
+        "enable": "none",
+        "sticks": "gpio2 PB3 low",
+        "sound": "gpio3 PA7 high",
+        "mode": "30000 640,120,10,120 480,65,4,13",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "g80p8"
+        ],
+        "init": "6a11baebf280a4fbe9ceaa5f1117d104d1a0fd73d7eeac3a85ddb0729f23024b",
+        "volume": "ADC",
+        "reset": "gpio3 PD3 low",
+        "power": "gpio3 PA3 high",
+        "enable": "none",
+        "sticks": "gpio2 PB3 low",
+        "sound": "none",
+        "mode": "30000 640,150,40,135 480,20,6,12",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "g80p9"
+        ],
+        "init": "6ce5292ae0f36e2827afe5da7bbc2e5d7ff42f7998fdb82f921cc25f1c9fb6d0",
+        "volume": "ADC",
+        "reset": "gpio3 PD3 low",
+        "power": "gpio3 PA3 high",
+        "enable": "none",
+        "sticks": "gpio2 PB3 low",
+        "sound": "none",
+        "mode": "30000 640,168,8,161 480,16,2,14",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "eep1",
+          "k36p1"
+        ],
+        "init": "6a11baebf280a4fbe9ceaa5f1117d104d1a0fd73d7eeac3a85ddb0729f23024b",
+        "volume": "ADC",
+        "reset": "gpio3 PB7 low",
+        "power": "gpio0 PB5 high",
+        "enable": "none",
+        "sticks": "gpio2 PB4 low",
+        "sound": "gpio3 PA7 high",
+        "mode": "30000 640,150,50,150 480,20,6,12",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "k36p4"
+        ],
+        "init": "6ce5292ae0f36e2827afe5da7bbc2e5d7ff42f7998fdb82f921cc25f1c9fb6d0",
+        "volume": "ADC",
+        "reset": "gpio3 PB7 low",
+        "power": "gpio0 PB5 high",
+        "enable": "none",
+        "sticks": "gpio2 PB4 low",
+        "sound": "gpio3 PA7 high",
+        "mode": "30000 640,46,2,44 480,16,2,14",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "ultrav1"
+        ],
+        "init": "1029a6709bb3adcca9ce9e45c65c910a7a24f9a4703ae65591d8256e5108c1d9",
+        "volume": "ADC",
+        "reset": "gpio3 PD3 low",
+        "power": "gpio3 PA3 high",
+        "enable": "none",
+        "sticks": "gpio2 PB3 low",
+        "sound": "gpio3 PA7 high",
+        "mode": "50000 720,140,80,140 720,20,4,20",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "ultrav2"
+        ],
+        "init": "1029a6709bb3adcca9ce9e45c65c910a7a24f9a4703ae65591d8256e5108c1d9",
+        "volume": "ADC",
+        "reset": "gpio3 PD3 low",
+        "power": "gpio3 PA3 high",
+        "enable": "none",
+        "sticks": "gpio2 PB3 low",
+        "sound": "gpio3 PA7 high",
+        "mode": "45000 720,140,80,140 720,20,4,20",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "ss2551"
+        ],
+        "init": "776f057074e4bf7ff43731a7d7dcc95cf6ca7c7ae6a7dc426a6a3fa836ed855e",
+        "volume": "gpio3 PC6 low, gpio3 PC5 low",
+        "reset": "gpio3 PC0 low",
+        "power": null,
+        "enable": "gpio1 PC2 low",
+        "sticks": "gpio0 PC1 low",
+        "sound": null,
+        "mode": "40000 640,60,2,60 480,20,4,14",
+        "native": true,
+        "jack": "gpio2 PC6 high"
+      },
+      {
+        "boards": [
+          "ss2601"
+        ],
+        "init": "384ce74b017190e88b01f8c6fc502d643d2b11d24e8448d95f2d1c8c46b0b9bf",
+        "volume": "gpio3 PC6 low, gpio3 PC5 low",
+        "reset": "gpio3 PC0 low",
+        "power": null,
+        "enable": "gpio1 PC2 low",
+        "sticks": "gpio0 PC1 low",
+        "sound": null,
+        "mode": "40000 640,46,2,44 480,16,2,14",
+        "native": true,
+        "jack": "gpio2 PC6 low"
+      },
+      {
+        "boards": [
+          "ssp1"
+        ],
+        "init": "d2b6df6e48040bf35de759029ee593355e364798242d8467671f16835cf2e169",
+        "volume": "gpio3 PC6 low, gpio3 PC5 low",
+        "reset": "gpio3 PC0 low",
+        "power": null,
+        "enable": "gpio1 PC2 low",
+        "sticks": "gpio0 PC1 low",
+        "sound": null,
+        "mode": "40000 640,120,120,120 480,17,5,13",
+        "native": true,
+        "jack": "gpio2 PC6 low"
+      },
+      {
+        "boards": [
+          "ssp2"
+        ],
+        "init": "9c18f362d851a4665e9701cdab0596b66535a7185039a77a8c3b1ef51371cb04",
+        "volume": "gpio3 PC6 low, gpio3 PC5 low",
+        "reset": "gpio3 PC0 low",
+        "power": null,
+        "enable": "gpio1 PC2 low",
+        "sticks": "gpio0 PC1 low",
+        "sound": null,
+        "mode": "40000 640,120,120,120 480,17,5,13",
+        "native": true,
+        "jack": "gpio2 PC6 low"
+      },
+      {
+        "boards": [
+          "ssp4"
+        ],
+        "init": "8a191334cf05db191dca04e115ffb98db9757097e935570c40af5797cbebe7e5",
+        "volume": "gpio3 PC6 low, gpio3 PC5 low",
+        "reset": "gpio3 PC0 low",
+        "power": null,
+        "enable": "gpio1 PC2 low",
+        "sticks": "gpio0 PC1 low",
+        "sound": null,
+        "mode": "40000 640,46,2,44 480,16,2,14",
+        "native": true,
+        "jack": "gpio2 PC6 low"
+      },
+      {
+        "boards": [
+          "ss2548"
+        ],
+        "init": "9c18f362d851a4665e9701cdab0596b66535a7185039a77a8c3b1ef51371cb04",
+        "volume": "gpio3 PC6 low, gpio3 PC5 low",
+        "reset": "gpio3 PC0 low",
+        "power": null,
+        "enable": "gpio1 PC2 low",
+        "sticks": "gpio0 PC1 low",
+        "sound": null,
+        "mode": "40000 640,120,120,120 480,17,5,13",
+        "native": true,
+        "jack": "gpio2 PC6 high"
+      },
+      {
+        "boards": [
+          "panel-1"
+        ],
+        "init": "2a9f9436b72aceec002dd25862c7970a5ee6bd290ddcbeb2a74e008b8cb6c38e",
+        "volume": "gpio2 PA0 low, gpio2 PA1 low",
+        "reset": "gpio3 PC0 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio3 PB5 low",
+        "sound": null,
+        "mode": "29000 640,80,20,80 480,20,4,12",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "panel-2"
+        ],
+        "init": "2838a9b0395c27c4d82add613a7d75a01343a56a87572b612db086b4c50c4b17",
+        "volume": "gpio2 PA0 low, gpio2 PA1 low",
+        "reset": "gpio3 PC0 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio3 PB5 low",
+        "sound": null,
+        "mode": "29000 640,46,2,44 480,16,2,14",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
+          "panel-3"
+        ],
+        "init": "a27ee2baf5d58caa8e27109cc6c4351d1cd4c8260cb1eed279f00647a5da6b85",
+        "volume": "gpio2 PA0 low, gpio2 PA1 low",
+        "reset": "gpio3 PC0 low",
+        "power": "LDO_REG8",
+        "enable": "none",
+        "sticks": "gpio3 PB5 low",
+        "sound": null,
+        "mode": "29000 640,150,4,150 480,16,2,14",
+        "native": false,
+        "jack": null
+      }
     ]
   },
   "panels": {

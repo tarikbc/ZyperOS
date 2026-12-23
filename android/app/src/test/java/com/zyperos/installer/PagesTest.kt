@@ -2,6 +2,7 @@ package com.zyperos.installer
 
 import com.zyperos.installer.core.InstallerData
 import com.zyperos.installer.core.R36sBoot
+import com.zyperos.installer.core.StockTree
 import eu.depau.etchdroid.R
 import com.zyperos.installer.ui.finishedOf
 import org.junit.Assert.assertEquals
@@ -303,4 +304,45 @@ class PagesTest {
         assertFalse(pages.keepsBoard(at(Step.SOURCE)))
         assertFalse(pages.plan(at(Step.SOURCE))!!.keeps)
     }
+
+    @Test
+    fun theStockCardShowsItsBoardsAndPicksNone() {
+        val s = at(Step.BOARD, "r36s", reader(card = blank)).copy(action = Action.FRESH)
+        assertNull(pages.stockNote(s))
+        fun read(vararg boards: String) =
+            s.copy(stock = StockRead(found(StockTree.Kind.READ, boards.toList(), "a.dtb"), inPlace = 2))
+        fun then(w: Words) = Sentences(listOf(w, Res(R.string.zy_stock_put_back)))
+        val one = read("v3p3")
+        assertEquals(listOf("v3p3"), pages.stockBoards(one).map { it.id })
+        assertEquals(then(Res(R.string.zy_stock_one)), pages.stockNote(one))
+        assertEquals(NOT_SURE, pages.boardFor(one)?.id)
+        // What a tree can't tell apart: by the panel's own row where one is among them
+        assertEquals(then(Res(R.string.zy_stock_some_panel, "Panel 0")), pages.stockNote(read("v12-panel0", "panel-0")))
+        assertEquals(then(Res(R.string.zy_stock_some)), pages.stockNote(read("eep1", "k36p1")))
+        assertEquals(then(Res(R.string.zy_stock_unknown)), pages.stockNote(read()))
+        assertEquals(Res(R.string.zy_stock_none), pages.stockNote(s.copy(stock = StockRead(found(StockTree.Kind.NO_CARD)))))
+        // A file: no card to put back
+        assertEquals(Res(R.string.zy_stock_unreadable, "b.dtb"), pages.stockNote(s.copy(stock = StockRead(found(StockTree.Kind.UNREADABLE, file = "b.dtb")))))
+    }
+
+    /** The stock card left in the reader is never the one written, unless it was the one chosen */
+    @Test
+    fun theStockCardInTheReaderStopsTheWrite() {
+        val chosen = at(Step.BOARD, "r36s", reader(card = blank.copy(id = 1))).copy(action = Action.FRESH)
+        fun inReader(s: UiState, id: Long) = s.copy(readers = listOf(reader(card = blank.copy(id = id))))
+        val tree = found(StockTree.Kind.READ, listOf("k36p4"), "a.dtb")
+        val read = chosen.copy(stock = pages.stockRead(chosen, tree, 2))
+        assertNull(pages.problem(read, Step.CARD))
+        val left = inReader(read, 2).copy(step = Step.REVIEW)
+        assertEquals(Note(Res(R.string.zy_card_stock), true), pages.problem(left, Step.CARD))
+        assertEquals(Step.CARD, pages.blocker(left)?.second)
+        // Read once more while it is there, it is still not the card chosen; swapped back, nothing stops
+        assertEquals(2L, pages.stockRead(left, tree, 2).inPlace)
+        assertNull(pages.problem(inReader(read, 1), Step.CARD))
+        // The card chosen is the stock card itself, or no tree was on the one read
+        assertNull(pages.stockRead(chosen, tree, 1).inPlace)
+        assertNull(pages.stockRead(chosen, found(StockTree.Kind.NO_CARD), 2).inPlace)
+    }
+
+    private fun found(kind: StockTree.Kind, boards: List<String> = emptyList(), file: String = "") = StockTree.Found(kind, boards, file)
 }

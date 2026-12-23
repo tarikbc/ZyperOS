@@ -2,6 +2,7 @@ package com.zyperos.installer
 
 import com.zyperos.installer.core.InstallerData
 import com.zyperos.installer.core.R36sBoot
+import com.zyperos.installer.core.StockTree
 import eu.depau.etchdroid.R
 
 /**
@@ -49,6 +50,8 @@ data class CardInfo(
     val panel: String? = null,
     /** The R36S's board lines the card's own r36s-boot.txt gives, for a handheld with boards; null for none or none readable */
     val boardLines: R36sBoot.CardLines? = null,
+    /** Which card it is (CardProbe.idOf): a reader stays the same while its card is swapped */
+    val id: Long? = null,
 )
 
 /**
@@ -80,6 +83,14 @@ data class ReleaseInfo(val version: String, val devices: Set<String>, val releas
 /** An image file the player chose, once it is checked: its name, the handheld it is for, its size */
 data class ImageInfo(val name: String, val device: String, val size: Long, val ref: SourceRef)
 
+/** The card the R36S came with, or its .dtb file, as it was read: what was found, or why it couldn't be */
+data class StockRead(
+    val found: StockTree.Found? = null,
+    val error: Words? = null,
+    /** The stock card's id (CardInfo.id), when it went in the reader where the card chosen was */
+    val inPlace: Long? = null,
+)
+
 data class UiState(
     val screen: Screen = Screen.MAIN,
     val step: Step = Step.DEVICE,
@@ -94,6 +105,9 @@ data class UiState(
     val action: Action? = null,
     /** The R36S's board picked ("not-sure" is a pick); null until one is: an update then keeps the card's own */
     val board: String? = null,
+    /** The stock card read on the Board step, and whether it is being read: it picks nothing by itself */
+    val stock: StockRead? = null,
+    val stockReading: Boolean = false,
     /** A rumble motor the owner added (r36s.rs's MOTOR): ticked beside a board that can take one, off until it is */
     val motor: Boolean = false,
     /** The screen panel row picked, by id, for a handheld with panels: null is the first row, or the card's own on an update */
@@ -257,6 +271,48 @@ class Pages(val data: InstallerData) {
         return boards.firstOrNull { it.id == (s.board ?: NOT_SURE) } ?: boards[0]
     }
 
+    /** The boards the stock card's own tree is the tree of, in the list's order: what it can't tell apart, together */
+    fun stockBoards(s: UiState): List<InstallerData.Board> {
+        val ids = s.stock?.found?.boards ?: return emptyList()
+        return boards(s).filter { it.id in ids }
+    }
+
+    /** The stock card, read for its board, is in the reader where the card chosen was: it is not the one to write */
+    fun stockInPlace(s: UiState): Boolean {
+        val id = selected(s)?.card?.id
+        return id != null && id == s.stock?.inPlace
+    }
+
+    /**
+     * What the stock card's read leaves: its id, when it is another card than the one chosen, or the
+     * one that already was
+     */
+    fun stockRead(s: UiState, found: StockTree.Found, id: Long): StockRead {
+        val swapped = found.kind != StockTree.Kind.NO_CARD && (id != selected(s)?.card?.id || id == s.stock?.inPlace)
+        return StockRead(found, inPlace = if (swapped) id else null)
+    }
+
+    /** What reading the stock card came to, as the Board step says it; null before it is read */
+    fun stockNote(s: UiState): Words? {
+        if (s.stockReading) return Res(R.string.zy_stock_reading)
+        val stock = s.stock ?: return null
+        val found = stock.found ?: return stock.error
+        val boards = stockBoards(s)
+        val said = when (found.kind) {
+            StockTree.Kind.NO_CARD -> return Res(R.string.zy_stock_none)
+            StockTree.Kind.UNCLEAR -> Res(R.string.zy_stock_unclear)
+            StockTree.Kind.UNREADABLE -> Res(R.string.zy_stock_unreadable, found.file)
+            StockTree.Kind.READ -> when (boards.size) {
+                0 -> Res(R.string.zy_stock_unknown)
+                1 -> Res(R.string.zy_stock_one)
+                else -> boards.firstOrNull { it.group == "panel" }
+                    ?.let { Res(R.string.zy_stock_some_panel, it.name) } ?: Res(R.string.zy_stock_some)
+            }
+        }
+        // It is in the reader the card for ZyperOS was in
+        return if (stock.inPlace != null) Sentences(listOf(said, Res(R.string.zy_stock_put_back))) else said
+    }
+
     /**
      * Whether a board can take a motor its owner added (r36s.rs's motor_fits): a genuine board on
      * the R36S's own tree with no zy_board= line of its own and no handheld named, Not sure included
@@ -327,6 +383,7 @@ class Pages(val data: InstallerData) {
                 r.error != null -> Note(r.error, true)
                 r.card == null -> Note(Res(R.string.zy_card_reading_note))
                 r.card.flashDrive -> Note(Res(R.string.zy_flash_drive), true)
+                stockInPlace(s) -> Note(Res(R.string.zy_card_stock), true)
                 else -> null
             }
             Step.ACTION -> if (s.action == null) Note(Res(R.string.zy_need_action)) else null

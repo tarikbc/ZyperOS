@@ -40,6 +40,11 @@ reads from its assets, from what is already the truth in this repository:
   installer/src-tauri/src/release.rs   the repository, and its sums' file
   plastron's package/usbdrive          what a handheld's Flash Drive says it
                                        is (its SCSI inquiry's vendor)
+  plastron's board/r36s                what each R36S board's stock device
+                                       tree says, for "Read my stock card"
+                                       (tools/stock_boards.py, which also
+                                       writes the desktop installer's copy
+                                       and both readers' test trees)
 
 The desktop installer's cargo tests hold the same file to its own tables
 (cards.rs, r36s.rs, panels.rs, closed.rs, install.rs), so the two cannot drift: change a
@@ -49,6 +54,9 @@ import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stock_boards  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = "android/app/src/main/assets/installer-data.json"
@@ -165,6 +173,11 @@ def carried():
         "key": strings(rust_const(t, "KEY"))[0].rstrip("="),
         "tree": tree,
     }
+
+
+def stock():
+    """What each board's stock tree says (stock_boards.py)"""
+    return stock_boards.rows(r36s()["boards"])
 
 
 def r36s():
@@ -320,7 +333,7 @@ def data():
         # The partition an update ends with, counted from 1: the root
         "update_through": number(rust_const(install, "ROOT")),
         "carried": carried(),
-        "r36s": r36s(),
+        "r36s": dict(r36s(), stock=stock()),
         "panels": panels(),
         "closed": closed(),
         "systems": systems(),
@@ -333,24 +346,38 @@ def text():
     return json.dumps(data(), indent=2, ensure_ascii=False) + "\n"
 
 
+def files():
+    """Each file this writes, and what goes in it"""
+    table = stock()
+    return {
+        OUT: text(),
+        stock_boards.DESKTOP: stock_boards.desktop_text(table),
+        stock_boards.VECTORS: stock_boards.vectors_text(table),
+    }
+
+
 def main():
-    want = text()
-    path = os.path.join(ROOT, OUT)
-    have = None
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            have = f.read()
+    stale = []
+    for name, want in files().items():
+        path = os.path.join(ROOT, name)
+        have = None
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                have = f.read()
+        if have == want:
+            continue
+        stale.append(name)
+        if "--check" not in sys.argv[1:]:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(want)
+            print("wrote", name)
     if "--check" in sys.argv[1:]:
-        if have != want:
-            print("  FAIL %s is not what tools/installer-data.py writes: run `make installer-data`" % OUT)
+        for name in stale:
+            print("  FAIL %s is not what tools/installer-data.py writes: run `make installer-data`" % name)
+        if stale:
             sys.exit(1)
-        print("installer-data: the Android app's data is the handhelds', the boards', the updates', the closed files' and the home's systems' as the repository has them")
-        return
-    if have != want:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(want)
-        print("wrote", OUT)
+        print("installer-data: the installers' data is the handhelds', the boards', their stock trees', the updates', the closed files' and the home's systems' as the repository has them")
 
 
 if __name__ == "__main__":

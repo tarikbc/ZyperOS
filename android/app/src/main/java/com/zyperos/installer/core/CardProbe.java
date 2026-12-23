@@ -3,6 +3,7 @@ package com.zyperos.installer.core;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.zip.CRC32;
 
 /**
  * What the card in a reader has, from its own bytes, for the Card step's row: the handheld whose
@@ -103,6 +104,13 @@ public final class CardProbe {
         if (fat != null) return fat.isEmpty() || "NO NAME".equals(fat) ? null : fat;
         String ex = exfatLabel(d, at, boot);
         return ex == null || ex.isEmpty() ? null : ex;
+    }
+
+    /** Which card {@code d} is, by its size and its partition table: enough to tell two cards in one reader apart */
+    public static long idOf(Disk d) throws IOException {
+        CRC32 sum = new CRC32();
+        sum.update(d.read(0, (int) Math.min(UpdatePlanner.HEAD, d.size())));
+        return d.size() * 31 + sum.getValue();
     }
 
     /**

@@ -55,6 +55,7 @@
     <string name="zy_card_other">这张存储卡适用于 %1$s：请返回“掌机”一步来选择它。</string>
     <string name="zy_card_gone">存储卡已不在。请重新插入，或选择另一张。</string>
     <string name="zy_need_reader">请把读卡器插到这部手机上。</string>
+    <string name="zy_card_stock">这是你的原装存储卡。请把用于 ZyperOS 的存储卡放回读卡器，或在“存储卡”步骤重新选择。</string>
     <string name="zy_need_card_reader">请把存储卡放进读卡器。</string>
     <string name="zy_need_card">请选择存储卡。</string>
     <string name="zy_card_denied">应用无权使用这个读卡器。请重新选择它，并允许使用。</string>
@@ -74,6 +75,18 @@
     <!-- Board: the R36S's -->
     <string name="zy_board_title">你的 %1$s 用的是哪块主板？</string>
     <string name="zy_board_sub">名称印在主板上，后盖下面。它告诉存储卡该驱动哪种屏幕。左上角、紧挨 Rockchip 芯片处只有一颗 RAM 芯片，就是克隆主板，即使印着 R36S-V12 也一样：它在克隆主板里。</string>
+    <string name="zy_stock_head">看不到名称？</string>
+    <string name="zy_stock_read">读取我的原装存储卡</string>
+    <string name="zy_stock_pick">选择 .dtb 文件</string>
+    <string name="zy_stock_reading">正在读取原装存储卡。</string>
+    <string name="zy_stock_none">没有找到原装存储卡。请把 R36S 自带的存储卡放进读卡器，再读取一次。</string>
+    <string name="zy_stock_unclear">存储卡里有多个 .dtb 文件，没有说明你的 R36S 用哪一个启动。</string>
+    <string name="zy_stock_unreadable">无法读取 %1$s。</string>
+    <string name="zy_stock_unknown">你的原装存储卡与此列表中的主板都不匹配。</string>
+    <string name="zy_stock_one">你的原装存储卡与这块主板匹配。选择它即可使用。</string>
+    <string name="zy_stock_some">你的原装存储卡与这些匹配。请选择主板上印的名称，或你的掌机名称。</string>
+    <string name="zy_stock_some_panel">你的原装存储卡与这些匹配。请选择主板上印的名称；如果看不到，请选择 %1$s。</string>
+    <string name="zy_stock_put_back">然后把用于 ZyperOS 的存储卡放回读卡器。</string>
     <string name="zy_board_group_common">最常见</string>
     <string name="zy_board_group_other">其他主板</string>
     <string name="zy_board_group_clone">克隆主板</string>

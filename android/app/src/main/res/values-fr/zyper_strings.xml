@@ -55,6 +55,7 @@
     <string name="zy_card_other">Cette carte est pour %1$s : retournez à Console pour le choisir.</string>
     <string name="zy_card_gone">La carte n\'est plus là. Rebranchez-la ou choisissez-en une autre.</string>
     <string name="zy_need_reader">Branchez un lecteur de carte sur ce téléphone.</string>
+    <string name="zy_card_stock">C\'est votre carte d\'origine. Remettez la carte pour ZyperOS dans le lecteur, ou choisissez de nouveau à l\'étape Carte.</string>
     <string name="zy_need_card_reader">Mettez la carte dans un lecteur de carte.</string>
     <string name="zy_need_card">Choisissez la carte.</string>
     <string name="zy_card_denied">L\'appli n\'a pas le droit d\'utiliser ce lecteur de carte. Choisissez-le de nouveau, puis autorisez-la.</string>
@@ -74,6 +75,18 @@
     <!-- Board: the R36S's -->
     <string name="zy_board_title">Quelle carte mère est dans votre %1$s ?</string>
     <string name="zy_board_sub">Son nom est imprimé sur la carte mère, sous le capot arrière. Il dit à la carte quelle dalle piloter. Une seule puce de RAM en haut à gauche, à côté de la puce Rockchip, indique une carte mère clone, même si R36S-V12 est imprimé : elle est dans Cartes mères clones.</string>
+    <string name="zy_stock_head">Vous ne voyez pas son nom ?</string>
+    <string name="zy_stock_read">Lire ma carte d\'origine</string>
+    <string name="zy_stock_pick">Choisir un fichier .dtb</string>
+    <string name="zy_stock_reading">Lecture de la carte d\'origine.</string>
+    <string name="zy_stock_none">Aucune carte d\'origine trouvée. Mettez dans le lecteur la carte fournie avec votre R36S, puis relancez la lecture.</string>
+    <string name="zy_stock_unclear">La carte contient plusieurs fichiers .dtb et ne dit pas lequel votre R36S démarre.</string>
+    <string name="zy_stock_unreadable">Impossible de lire %1$s.</string>
+    <string name="zy_stock_unknown">Votre carte d\'origine ne correspond à aucune carte mère de cette liste.</string>
+    <string name="zy_stock_one">Votre carte d\'origine correspond à cette carte mère. Choisissez-la pour l\'utiliser.</string>
+    <string name="zy_stock_some">Votre carte d\'origine correspond à celles-ci. Choisissez le nom imprimé sur votre carte mère, ou celui de votre console.</string>
+    <string name="zy_stock_some_panel">Votre carte d\'origine correspond à celles-ci. Choisissez le nom imprimé sur votre carte mère, ou %1$s si vous ne le voyez pas.</string>
+    <string name="zy_stock_put_back">Remettez ensuite la carte pour ZyperOS dans le lecteur.</string>
     <string name="zy_board_group_common">Les plus courantes</string>
     <string name="zy_board_group_other">Autres cartes mères</string>
     <string name="zy_board_group_clone">Cartes mères clones</string>

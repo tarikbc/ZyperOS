@@ -55,6 +55,7 @@
     <string name="zy_card_other">Este cartão é para %1$s: volte para Console para escolhê-lo.</string>
     <string name="zy_card_gone">O cartão não está mais lá. Conecte-o de novo ou escolha outro.</string>
     <string name="zy_need_reader">Conecte um leitor de cartão a este celular.</string>
+    <string name="zy_card_stock">Este é o seu cartão original. Coloque o cartão para o ZyperOS de volta no leitor, ou escolha de novo na etapa Cartão.</string>
     <string name="zy_need_card_reader">Coloque o cartão em um leitor de cartão.</string>
     <string name="zy_need_card">Escolha o cartão.</string>
     <string name="zy_card_denied">O app não pode usar este leitor de cartão. Escolha-o de novo e permita.</string>
@@ -74,6 +75,18 @@
     <!-- Board: the R36S's -->
     <string name="zy_board_title">Qual placa tem o seu %1$s?</string>
     <string name="zy_board_sub">O nome está impresso na placa, sob a tampa traseira. Ele diz ao cartão qual painel de tela usar. Um único chip de RAM no canto superior esquerdo, ao lado do chip Rockchip, indica uma placa clone, mesmo que esteja impressa R36S-V12: ela fica em Placas clone.</string>
+    <string name="zy_stock_head">Não consegue ver o nome?</string>
+    <string name="zy_stock_read">Ler meu cartão original</string>
+    <string name="zy_stock_pick">Escolher um arquivo .dtb</string>
+    <string name="zy_stock_reading">Lendo o cartão original.</string>
+    <string name="zy_stock_none">Nenhum cartão original encontrado. Coloque no leitor o cartão que veio com o seu R36S e leia de novo.</string>
+    <string name="zy_stock_unclear">O cartão tem vários arquivos .dtb e não diz qual deles o seu R36S inicia.</string>
+    <string name="zy_stock_unreadable">Não foi possível ler %1$s.</string>
+    <string name="zy_stock_unknown">Seu cartão original não corresponde a nenhuma placa desta lista.</string>
+    <string name="zy_stock_one">Seu cartão original corresponde a esta placa. Escolha-a para usá-la.</string>
+    <string name="zy_stock_some">Seu cartão original corresponde a estas. Escolha o nome impresso na sua placa, ou o do seu console.</string>
+    <string name="zy_stock_some_panel">Seu cartão original corresponde a estas. Escolha o nome impresso na sua placa, ou %1$s se não conseguir vê-lo.</string>
+    <string name="zy_stock_put_back">Depois coloque o cartão para o ZyperOS de volta no leitor.</string>
     <string name="zy_board_group_common">Mais comuns</string>
     <string name="zy_board_group_other">Outras placas</string>
     <string name="zy_board_group_clone">Placas clone</string>
