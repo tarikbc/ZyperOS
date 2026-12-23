@@ -390,7 +390,7 @@ async fn read_stock_card() -> Result<stocktree::Stock, String> {
     tauri::async_runtime::spawn_blocking(|| {
         let cards = cards::list();
         let volumes: Vec<(String, String)> =
-            cards.iter().flat_map(|c| c.roots.iter().map(|r| (c.id.clone(), r.clone()))).collect();
+            cards.iter().flat_map(|c| c.roots.iter().map(move |r| (c.id.clone(), r.clone()))).collect();
         let mut stock = stocktree::on_cards(&volumes);
         stock.key = cards.into_iter().find(|c| Some(&c.id) == stock.card.as_ref()).map(|c| c.key);
         stock

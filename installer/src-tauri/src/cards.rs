@@ -1273,7 +1273,8 @@ fn layout_key(out: &[u8], serial: impl Fn(u64) -> String) -> String {
     let gpt = match u32::from_le_bytes(out[..4].try_into().unwrap()) {
         0 => false,
         1 => true,
-        _ => return String::new(),
+        // No table: a card formatted whole, or a blank one
+        _ => return serial(0),
     };
     let count = u32::from_le_bytes(out[4..8].try_into().unwrap()) as usize;
     // An MBR's four are always there, the empty ones with no length
@@ -1699,7 +1700,7 @@ mod tests {
         assert_eq!(layout_key(&gpt), format!("0/{}/5e71a1 1073741824/16777216/{}", "ab".repeat(16), "cd".repeat(16)));
         let mut raw = mbr(1, 0);
         raw[0] = 2;
-        assert_eq!(layout_key(&raw), "", "a disk with no table");
+        assert_eq!(layout_key(&raw), "5e71a1", "a disk with no table, known by its one volume");
         assert_eq!(layout_key(&[0; 47]), "");
         // No partition, or one from byte 0: the whole card is a volume, or
         // blank whatever signature Windows gives for it

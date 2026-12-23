@@ -1866,6 +1866,7 @@ function finish(f) {
 	}
 	$("finished-back").textContent = f.ok ? "Done" : "Back";
 	state.finishedOk = !!f.ok;
+	state.finishedWrote = !!job.wrote;
 	state.job = null;
 	show("finished");
 }
@@ -1879,7 +1880,7 @@ $("cancel").addEventListener("click", () => {
 // review again, every choice as it was, but once the write had begun: the
 // card is no longer the one it was, so it is chosen again
 $("finished-back").addEventListener("click", () => {
-	if (state.finishedOk || (state.job && state.job.wrote)) {
+	if (state.finishedOk || state.finishedWrote) {
 		state.cardId = null;
 		state.action = null;
 		state.step = "card";
