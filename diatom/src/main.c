@@ -2693,6 +2693,20 @@ static bool state_plane_msg(const diatom_msg *m)
  * answer is SAVED or LOADED, or the ERROR the menu's would get. g_paused is
  * the menu's being open (menu_pause). */
 
+/* Undo Load's state, asked for just before a load, was not written. A game
+ * whose records go back with its state (procstate.h) then keeps what it has:
+ * the load would put older records over the only copy of the newer ones. */
+static bool g_undo_lost;
+
+static void say_saved(const char *path, bool ok)
+{
+	static const char undo[] = ".undo.state";
+	size_t n = strlen(path), k = sizeof undo - 1;
+
+	if (n > k && !strcmp(path + n - k, undo)) g_undo_lost = !ok;
+	diatom_proto_send(ok ? "SAVED\tpath=%s" : "ERROR\tcode=save_failed\tmsg=%s", path);
+}
+
 /* A job that ended, said: `wait` for one in flight, and `apply` a load to the
  * game - not to one that is ending, which takes no state. */
 static void bg_report(bool wait, bool apply)
@@ -2702,7 +2716,7 @@ static void bg_report(bool wait, bool apply)
 
 	switch (diatom_state_bg_poll(g_core, wait, apply, path, sizeof path, &ok)) {
 	case DIATOM_BG_SAVE:
-		diatom_proto_send(ok ? "SAVED\tpath=%s" : "ERROR\tcode=save_failed\tmsg=%s", path);
+		say_saved(path, ok);
 		break;
 	case DIATOM_BG_LOAD:
 		if (apply && ok) diatom_rumble_forget();
@@ -2731,18 +2745,25 @@ static bool game_msg(const diatom_msg *m)
 			uint8_t *pic = m->preview[0] ? preview_encode(&n) : NULL;
 
 			if (!diatom_state_save_bg(g_core, m->path, m->preview, pic, n))
-				diatom_proto_send("ERROR\tcode=save_failed\tmsg=%s", m->path);
+				say_saved(m->path, false);
 			return true;
 		}
 		if (diatom_state_save(g_core, m->path)) {
 			if (m->preview[0]) write_preview(m->preview);
-			diatom_proto_send("SAVED\tpath=%s", m->path);
+			say_saved(m->path, true);
 		} else {
-			diatom_proto_send("ERROR\tcode=save_failed\tmsg=%s", m->path);
+			say_saved(m->path, false);
 		}
 		return true;
 	case DIATOM_MSG_LOAD:
 		bg_report(true, true);
+		if (g_undo_lost && diatom_state_has_records(g_core)) {
+			g_undo_lost = false;
+			fprintf(stderr, "diatom: state: no load of %s, Undo Load's state was not written\n", m->path);
+			diatom_proto_send("ERROR\tcode=state_rejected\tmsg=%s", m->path);
+			return true;
+		}
+		g_undo_lost = false;
 		if (!g_paused) {
 			if (!diatom_state_load_bg(g_core, m->path))
 				diatom_proto_send("ERROR\tcode=state_rejected\tmsg=%s", m->path);
@@ -3201,6 +3222,7 @@ static int run_session_inner(const diatom_session *sn)
 	uint32_t stick_hold = 0;    /* Stick While Held buttons held as one (not a chord's) */
 	uint32_t sty_wait = 0;      /* d-pad and A held as the stylus came on */
 	bool     menu_armed = false, menu_chorded = false;
+	bool     state_late;        /* the state goes in after the warmup */
 	long     fast_frames = 0, fast_unshown = 0;
 	double   fast_us = 0.0;        /* the wall clock's time in fast turns */
 	uint64_t fast_sound_t = 0;     /* when fast forward's silence was last pushed, 0 at 1x */
@@ -3431,9 +3453,12 @@ static int run_session_inner(const diatom_session *sn)
 	/* Not yet for a core that draws with the GPU: flycast2021 runs its
 	 * machine on a thread that starts with the first frame, and refuses a
 	 * state before then, so a game never resumed. Its state goes in after the
-	 * warmup, below. */
-	if (sn->state_load && !diatom_hw_active()) diatom_loading_stage(LOADPIC_RESTORE);
-	if (sn->state_load && !diatom_hw_active() && !diatom_state_load(g_core, sn->state_load))
+	 * warmup, below. Nor for one whose game is a process of its own
+	 * (procstate.h): Java starts for up to 6 s on the Pixel 2, and answers
+	 * nothing before its first frame. */
+	state_late = diatom_hw_active() || diatom_state_has_records(g_core);
+	if (sn->state_load && !state_late) diatom_loading_stage(LOADPIC_RESTORE);
+	if (sn->state_load && !state_late && !diatom_state_load(g_core, sn->state_load))
 		state_refused(sn->state_load);
 
 	/* Standalone's install. Socket mode did this in terminate_init before it
@@ -3646,6 +3671,9 @@ static int run_session_inner(const diatom_session *sn)
 			 * first frame there is the one it is paused at (start_paused).
 			 * A GPU core's are its boot's, its state going in after them. */
 			if (sn->paused) continue;
+			/* Nor of a Java game about to be put where it was: its start
+			 * would flash before that */
+			if (sn->state_load && state_late && !diatom_hw_active()) continue;
 			if (diatom_hw_active())
 				present_frame(g_frame_fresh);
 			else
@@ -3658,15 +3686,16 @@ static int run_session_inner(const diatom_session *sn)
 		printf("diatom: warmup 3 frames in %.1f ms\n",
 		       (diatom_port_now_us() - w0) / 1000.0);
 	}
-	if (sn->state_load && diatom_hw_active() && diatom_state_load(g_core, sn->state_load))
+	if (sn->state_load && state_late && diatom_state_load(g_core, sn->state_load))
 		diatom_cheats_apply(g_core);
-	else if (sn->state_load && diatom_hw_active())
+	else if (sn->state_load && state_late)
 		state_refused(sn->state_load);
-	/* A core that keeps no state (FreeJ2ME-Plus, ScummVM) has no quick save
+	/* A core that keeps no state (ScummVM, and FreeJ2ME-Plus on a kernel
+	 * that cannot save its process, procstate.h) has no quick save
 	 * or load, so under SELECT its R1 and L1 are its own. Asked after the
 	 * warmup, when a core whose machine runs on a thread (flycast2021) has a
 	 * state to size; once a game, since some cores size it by writing one. */
-	if (!g_core->serialize_size || !g_core->serialize_size()) {
+	if (!diatom_state_has(g_core)) {
 		g_sel_states = false;
 		sel_live_update();
 		printf("diatom: this core keeps no state; SELECT+R1 and SELECT+L1 are the game's\n");
