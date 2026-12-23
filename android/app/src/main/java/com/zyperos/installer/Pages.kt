@@ -479,9 +479,16 @@ class Pages(val data: InstallerData) {
         return when {
             card == lost.card -> s.copy(lost = null)
             s.step == Step.BOARD || stockInPlace(s) -> s
-            else -> cardChanged(s)
+            else -> anotherCard(s)
         }
     }
+
+    /**
+     * Another card read where the one chosen was. Past the Card step it is never taken for the one
+     * to write by itself: the player goes back and chooses it
+     */
+    private fun anotherCard(s: UiState): UiState =
+        cardChanged(if (s.step.ordinal > Step.CARD.ordinal) s.copy(cardKey = null) else s)
 
     /**
      * The readers plugged in now: up to the Card step the only one is chosen; past it, the one
@@ -510,7 +517,11 @@ class Pages(val data: InstallerData) {
         if (t.lost != null) return found(t)
         if (t.cardKey == before && selected(t)?.card == selected(s)?.card) return t
         // The stock card in its reader, which stayed: the card chosen is waited for as well
-        return if (stockInPlace(t)) t.copy(lost = selected(s), eraseFor = null) else cardChanged(t)
+        return when {
+            stockInPlace(t) -> t.copy(lost = selected(s), eraseFor = null)
+            t.cardKey == before && selected(s)?.card != null && selected(t)?.card != null -> anotherCard(t)
+            else -> cardChanged(t)
+        }
     }
 
     /** Whether the write made ready can start: for the reader it was made for, there all along, with nothing left to ask */

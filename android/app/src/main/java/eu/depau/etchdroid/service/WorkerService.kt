@@ -24,6 +24,8 @@ import eu.depau.etchdroid.getProgressActivityPendingIntent
 import eu.depau.etchdroid.getProgressUpdateIntent
 import eu.depau.etchdroid.massstorage.BlockDeviceInputStream
 import eu.depau.etchdroid.massstorage.BlockDeviceOutputStream
+import com.zyperos.installer.Action
+import com.zyperos.installer.AnotherCardException
 import com.zyperos.installer.CardHold
 import com.zyperos.installer.FlashDrive
 import com.zyperos.installer.FlashDriveRefusedException
@@ -32,8 +34,10 @@ import com.zyperos.installer.UpdateRefusedException
 import com.zyperos.installer.UpdateRegistry
 import com.zyperos.installer.Writes
 import com.zyperos.installer.ZyperData
+import com.zyperos.installer.core.CardProbe
 import com.zyperos.installer.core.Inquiry
 import com.zyperos.installer.core.UpdatePlanner
+import com.zyperos.installer.core.WriteGuard
 import java.nio.ByteBuffer
 import eu.depau.etchdroid.massstorage.EtchDroidUsbMassStorageDevice
 import eu.depau.etchdroid.massstorage.UsbMassStorageDeviceDescriptor
@@ -482,6 +486,19 @@ class WorkerService : LifecycleService() {
                     Telemetry.warning("Device is too large: num blocks: ${blockDev.blocks}", "worker")
                     throw UsbDriveTooLargeException()
                 }
+
+                // Only the card the player chose, by what is on it: the one in the reader now may be
+                // another, the stock card that was read among them
+                val handed = Writes.handed
+                val card = object : CardProbe.Disk {
+                    override fun read(offset: Long, length: Int): ByteArray = readCardBytes(blockDev, offset, length)
+                    override fun size(): Long = devSize
+                }
+                val resumed = handed?.started == true && handed.plan.action == Action.FRESH
+                if (!WriteGuard.allows(card, handed?.card, handed?.cardSize ?: 0L, resumed, if (resumed) readImageHead(UpdatePlanner.HEAD) else null)) {
+                    throw AnotherCardException()
+                }
+                handed?.started = true
 
                 imageSize = mSourceUri.getFileSize(this@WorkerService)
 

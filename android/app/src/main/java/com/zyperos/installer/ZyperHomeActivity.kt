@@ -233,7 +233,7 @@ class ZyperHomeActivity : ComponentActivity() {
         }
         // A reader kept from the last write goes back to the writer, which claims it itself
         CardHold.release()
-        Writes.handed = Handed(plan, vm.pages.flow(s))
+        Writes.handed = Handed(plan, vm.pages.flow(s), vm.pages.selected(s)?.card?.id, plan.cardSize)
         val uri = ImageProvider.serve(this, ImageProvider.Served(p.head, p.headLen, p.size, p.name, p.source))
         val jobId = Random.nextInt()
         startForegroundServiceCompat(getStartJobIntent(uri, device, jobId, 0, false, this, WorkerService::class.java))

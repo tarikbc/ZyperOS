@@ -19,4 +19,14 @@ object Writes {
     var handed: Handed? = null
 }
 
-data class Handed(val plan: Plan, val flow: List<Step>)
+data class Handed(
+    val plan: Plan,
+    val flow: List<Step>,
+    /** The card chosen (CardInfo.id, and its size): the only one the writer writes (WriteGuard) */
+    val card: Long?,
+    val cardSize: Long,
+) {
+    /** The writer had the chosen card open once: an install's next try, after its reader dropped, goes on with it */
+    @Volatile
+    var started = false
+}

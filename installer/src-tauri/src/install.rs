@@ -59,7 +59,8 @@ type BootOver = (u64, std::sync::Arc<Vec<u8>>);
 
 /// The write itself, with the card opened here. What the helper runs, and
 /// what macOS and Windows run in the window's process. `source` is the card
-/// image; `card_bytes` the card's size, which a GPT is fitted to; `closed`
+/// image; `card_bytes` the card's size, which a GPT is fitted to; `card_key`
+/// which card the player chose (cards::Card's key); `closed`
 /// the closed files the image's own lists name (closed.rs), fetched and
 /// checked already, which go into the image's boot partition on its way to
 /// the card (none for an image that needs none, the Pixel 2's and the
@@ -81,6 +82,7 @@ pub fn write_here(
     action: Action,
     source: &Path,
     card_bytes: u64,
+    card_key: &str,
     closed: &crate::closed::Fetched,
     pico8: Option<&Path>,
     board: Option<&str>,
@@ -90,7 +92,7 @@ pub fn write_here(
     cancel: &AtomicBool,
 ) -> Result<(), String> {
     let cancelled = || cancel.load(Ordering::Relaxed);
-    crate::cards::writable(card_id, card_bytes)?;
+    crate::cards::writable(card_id, card_bytes, card_key)?;
     let len = crate::image::size(source).map_err(|e| format!("Reading the image: {e}"))?;
     let plain = || crate::image::open(source);
     // Checked again here, which is root on Linux: exactly these bytes go on
@@ -187,6 +189,12 @@ pub fn write_here(
         let over = build(board, None)?;
         (over, crate::device::open(card_id)?)
     };
+    // The disk now open is the card chosen, not one put in its reader while
+    // the system asked for the password
+    if let Err(e) = crate::cards::still(card_id, card_bytes, card_key) {
+        crate::device::close(card, card_id);
+        return Err(e);
+    }
     let open = || -> std::io::Result<Box<dyn std::io::Read + Send>> {
         let image = crate::image::open(source)?;
         Ok(match &over {
@@ -209,6 +217,7 @@ pub fn run(
     action: Action,
     source: &Path,
     card_bytes: u64,
+    card_key: &str,
     closed: &crate::closed::Fetched,
     pico8: Option<&Path>,
     board: Option<&str>,
@@ -218,13 +227,15 @@ pub fn run(
     cancel: &AtomicBool,
 ) -> Result<(), String> {
     #[cfg(target_os = "linux")]
-    return run_helper(card_id, action, source, card_bytes, closed, pico8, board, handheld, home_off, progress, cancel);
+    return run_helper(card_id, action, source, card_bytes, card_key, closed, pico8, board, handheld, home_off, progress, cancel);
     #[cfg(not(target_os = "linux"))]
-    return write_here(card_id, action, source, card_bytes, closed, pico8, board, handheld, home_off, progress, cancel);
+    return write_here(card_id, action, source, card_bytes, card_key, closed, pico8, board, handheld, home_off, progress, cancel);
 }
 
-/// No PICO-8 zip, in the helper's arguments; no board; no carried handheld;
+/// No key, in the helper's arguments (a blank card); no PICO-8 zip; no board; no carried handheld;
 /// and no system off the home
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+const NO_KEY: &str = "-";
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const NO_PICO8: &str = "-";
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -254,6 +265,7 @@ fn run_helper(
     action: Action,
     source: &Path,
     card_bytes: u64,
+    card_key: &str,
     closed: &crate::closed::Fetched,
     pico8: Option<&Path>,
     board: Option<&str>,
@@ -270,6 +282,7 @@ fn run_helper(
         .args(["--write", action.word(), card_id])
         .arg(source)
         .arg(card_bytes.to_string())
+        .arg(if card_key.is_empty() { NO_KEY } else { card_key })
         .arg(pico8.map_or_else(|| std::ffi::OsString::from(NO_PICO8), |p| p.as_os_str().to_owned()))
         .arg(board.unwrap_or(NO_BOARD))
         .arg(handheld.unwrap_or(NO_HANDHELD))
@@ -347,20 +360,22 @@ fn parse_line(line: &str) -> Option<Line> {
 /// image's lists of them itself, and checks each against them again.
 /// Prints progress at most every few hundred milliseconds.
 pub fn helper(args: &[String]) -> i32 {
-    let usage = "usage: zyperos-installer --write update|fresh CARD SOURCE CARD_BYTES PICO8|- BOARD|- HANDHELD|- HOME|- [CLOSED...]";
-    let (Some(action), Some(card), Some(source), Some(card_bytes), Some(pico8), Some(board), Some(handheld), Some(home)) = (
+    let usage = "usage: zyperos-installer --write update|fresh CARD SOURCE CARD_BYTES KEY|- PICO8|- BOARD|- HANDHELD|- HOME|- [CLOSED...]";
+    let (Some(action), Some(card), Some(source), Some(card_bytes), Some(key), Some(pico8), Some(board), Some(handheld), Some(home)) = (
         args.first().and_then(|a| Action::parse(a)),
         args.get(1),
         args.get(2).map(PathBuf::from),
         args.get(3).and_then(|n| n.parse::<u64>().ok()),
-        args.get(4),
-        args.get(5).map(String::as_str),
+        args.get(4).map(String::as_str),
+        args.get(5),
         args.get(6).map(String::as_str),
-        args.get(7).map(|a| home_from_arg(a)),
+        args.get(7).map(String::as_str),
+        args.get(8).map(|a| home_from_arg(a)),
     ) else {
         eprintln!("{usage}");
         return 2;
     };
+    let key = if key == NO_KEY { "" } else { key };
     let pico8 = (pico8 != NO_PICO8).then(|| PathBuf::from(pico8));
     let board = (board != NO_BOARD).then_some(board);
     if board.is_some_and(|b| !crate::r36s::writes(b) && !crate::panels::writes(b) && b != crate::cards::KEEP) {
@@ -372,7 +387,7 @@ pub fn helper(args: &[String]) -> i32 {
         eprintln!("{usage}");
         return 2;
     }
-    let files: Vec<PathBuf> = args.iter().skip(8).map(PathBuf::from).collect();
+    let files: Vec<PathBuf> = args.iter().skip(9).map(PathBuf::from).collect();
     let mut last = std::time::Instant::now();
     let mut last_word = "";
     let mut progress = |p: Progress| {
@@ -404,7 +419,7 @@ pub fn helper(args: &[String]) -> i32 {
     let closed = needed_by(&source, &mut |done, total| progress(Progress::Reading { done, total }))
         .map(|list| crate::closed::Fetched { list, files });
     match closed.and_then(|closed| {
-        write_here(card, action, &source, card_bytes, &closed, pico8.as_deref(), board, handheld, &home, &mut progress, &never)
+        write_here(card, action, &source, card_bytes, key, &closed, pico8.as_deref(), board, handheld, &home, &mut progress, &never)
     }) {
         Ok(()) => {
             println!("ok");

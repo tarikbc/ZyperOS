@@ -338,7 +338,8 @@
   },
   {
    "boards": [
-    "ssp2"
+    "ssp2",
+    "ss2548"
    ],
    "init": "9c18f362d851a4665e9701cdab0596b66535a7185039a77a8c3b1ef51371cb04",
    "volume": "gpio3 PC6 low, gpio3 PC5 low",
@@ -349,7 +350,7 @@
    "sound": null,
    "mode": "40000 640,120,120,120 480,17,5,13",
    "native": true,
-   "jack": "gpio2 PC6 low"
+   "jack": null
   },
   {
    "boards": [
@@ -365,21 +366,6 @@
    "mode": "40000 640,46,2,44 480,16,2,14",
    "native": true,
    "jack": "gpio2 PC6 low"
-  },
-  {
-   "boards": [
-    "ss2548"
-   ],
-   "init": "9c18f362d851a4665e9701cdab0596b66535a7185039a77a8c3b1ef51371cb04",
-   "volume": "gpio3 PC6 low, gpio3 PC5 low",
-   "reset": "gpio3 PC0 low",
-   "power": null,
-   "enable": "gpio1 PC2 low",
-   "sticks": "gpio0 PC1 low",
-   "sound": null,
-   "mode": "40000 640,120,120,120 480,17,5,13",
-   "native": true,
-   "jack": "gpio2 PC6 high"
   },
   {
    "boards": [

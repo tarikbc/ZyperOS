@@ -429,7 +429,13 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
      * The finished screen's button, here or after the writer's: Done is the next card, for the
      * same handheld; Back (a stop, a problem) is the review again, every choice as it was
      */
-    fun finishedBack(ok: Boolean) = set { s ->
+    fun finishedBack(ok: Boolean) {
+        finished(ok)
+        // The card as the write left it, or another put in meanwhile: it is read before the next try
+        if (!ok) _state.value.cardKey?.let(::read)
+    }
+
+    private fun finished(ok: Boolean) = set { s ->
         if (ok) {
             s.copy(
                 screen = Screen.MAIN, finished = null, work = null, cardKey = null, action = null,

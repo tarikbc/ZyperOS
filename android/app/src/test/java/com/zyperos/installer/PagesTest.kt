@@ -85,8 +85,8 @@ class PagesTest {
         val ticked = reread.copy(eraseFor = pages.eraseKey(selected))
         val thatReaderWithAnotherCard = selected.copy(card = r36sCard.copy(label = "OTHER"))
         val swapped = pages.readersChanged(ticked, listOf(thatReaderWithAnotherCard))
-        assertEquals(Action.UPDATE, swapped.action)
-        assertNull(swapped.eraseFor)
+        assertEquals(listOf(null, null, null), listOf(swapped.cardKey, swapped.action, swapped.eraseFor))
+        assertEquals(Step.CARD, pages.blocker(swapped)?.second)
     }
 
     @Test
@@ -146,17 +146,20 @@ class PagesTest {
         assertEquals(Action.FRESH, pages.readersChanged(failed, listOf(reader(card = blank))).action)
         val back = pages.readersChanged(pages.readersChanged(failed, emptyList()), listOf(reader("r2", allowed = false)))
         assertEquals(Action.FRESH, pages.readersChanged(back, listOf(reader("r2", card = blank))).action)
-        assertEquals(Action.UPDATE, pages.readersChanged(back, listOf(reader("r2", card = pixel2Card))).action)
+        assertNull(pages.readersChanged(back, listOf(reader("r2", card = pixel2Card))).cardKey)
     }
 
     @Test
     fun anotherCardOrAnotherReaderIsNotTheOneThatDropped() {
         val erase = at(Step.REVIEW, r = reader(card = blank)).copy(action = Action.FRESH)
         val gone = pages.readersChanged(erase, emptyList())
-        // Another card in it: what to do is chosen again
+        // Another card in it: never written by itself, it is chosen on the Card step, and what to do with it
         val back = pages.readersChanged(gone, listOf(reader("r2", allowed = false)))
-        assertEquals(Action.UPDATE, pages.readersChanged(back, listOf(reader("r2", card = pixel2Card))).action)
-        assertNull(pages.readersChanged(back, listOf(reader("r2", card = blank.copy(size = 63_864_569_856)))).action)
+        for (other in listOf(pixel2Card, blank.copy(size = 63_864_569_856), blank.copy(id = 9))) {
+            val put = pages.readersChanged(back, listOf(reader("r2", card = other)))
+            assertEquals(listOf(null, null), listOf(put.cardKey, put.action))
+            assertEquals(Step.CARD, pages.blocker(put)?.second)
+        }
         // Another reader, or two of the same at once: never chosen by itself
         assertEquals("r1", pages.readersChanged(gone, listOf(reader("r2").copy(id = "other"))).cardKey)
         assertEquals("r1", pages.readersChanged(gone, listOf(reader("r2"), reader("r3"))).cardKey)
@@ -469,6 +472,7 @@ class PagesTest {
         // Never read as the stock card, and the step left: what to do with it is chosen again
         assertNull(pages.settle(pages.next(swapped)).action)
         assertNull(pages.settle(pages.next(swapped)).lost)
+        assertNull(pages.settle(pages.next(swapped)).cardKey)
     }
 
     /** A reader that stays plugged in: the card is read again for the review, and once more when it is swapped back */

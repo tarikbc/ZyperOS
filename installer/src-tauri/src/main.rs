@@ -450,15 +450,16 @@ fn local_release(device: cards::Device) -> Option<PathBuf> {
     std::env::var_os(device.spec().image_var).map(PathBuf::from)
 }
 
-fn find(card_id: &str, size: u64) -> Result<cards::Card, String> {
+fn find(card_id: &str, size: u64, key: &str) -> Result<cards::Card, String> {
     let card = cards::list()
         .into_iter()
         .find(|c| c.id == card_id)
         .ok_or("The card isn't there anymore. Put it back in and choose it again.")?;
     // The one confirmed, not another card given the same name by the system
-    // since: a card swapped in the same reader gets the same disk
-    if card.size_bytes != size {
-        return Err("The card in that reader changed. Choose it again.".into());
+    // since: a card swapped in the same reader gets the same disk, and may
+    // have the same size
+    if card.size_bytes != size || card.key != key {
+        return Err(cards::CHANGED.into());
     }
     // Only the ZYPEROS part of a card, which no update, erase or Add is for
     if card.flash_drive {
@@ -608,6 +609,7 @@ fn portmaster_file(
 fn write(
     card_id: &str,
     card_size: u64,
+    card_key: &str,
     device: cards::Device,
     action: install::Action,
     local: Option<PathBuf>,
@@ -619,7 +621,7 @@ fn write(
     progress: &mut dyn FnMut(writer::Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let card = find(card_id, card_size)?;
+    let card = find(card_id, card_size, card_key)?;
     // A carried handheld's card is its image's handheld's system
     if action == install::Action::Update && card.device != Some(device.image()) {
         return Err(format!("This card doesn't have ZyperOS for {} on it to update.", device_name(device)));
@@ -647,7 +649,7 @@ fn write(
     let result = closed_files(device, &path, cache, progress, cancel).and_then(|closed| {
         // Found again after the download, which can take minutes: still
         // there, still the same card
-        let card = find(card_id, card_size)?;
+        let card = find(card_id, card_size, card_key)?;
         let cancelled = || cancel.load(Ordering::Relaxed);
         let rides = match &p8 {
             Some(p) if into_volume => {
@@ -662,7 +664,7 @@ fn write(
         }
         // A handheld another's image carries is named in its card's file
         let handheld = device.carried().then(|| device.id());
-        install::run(card_id, action, &path, card_size, &closed, rides, board, handheld, home_off, progress, cancel)
+        install::run(card_id, action, &path, card_size, card_key, &closed, rides, board, handheld, home_off, progress, cancel)
     });
     if let Some(dir) = folder {
         let _ = std::fs::remove_dir_all(dir);
@@ -704,13 +706,14 @@ fn closed_files(
 fn add(
     card_id: &str,
     card_size: u64,
+    card_key: &str,
     zip: Option<&Path>,
     portmaster: bool,
     cache: Option<&Path>,
     progress: &mut dyn FnMut(writer::Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let card = find(card_id, card_size)?;
+    let card = find(card_id, card_size, card_key)?;
     if card.device.is_none() || !card.started {
         return Err("This card has no ZYPEROS volume for them to go in yet. Nothing was written.".into());
     }
@@ -725,7 +728,7 @@ fn add(
     let pm_file = portmaster.then(|| portmaster_file(cache, progress, cancel)).transpose()?;
     // Found again after the download, which can take minutes: still there,
     // still the same card
-    let volume = games_volume(&find(card_id, card_size)?)?;
+    let volume = games_volume(&find(card_id, card_size, card_key)?)?;
     let cancelled = || cancel.load(Ordering::Relaxed);
     if let Some(p8) = &p8 {
         pico8::copy_to(&volume, p8, progress, &cancelled)?;
@@ -810,7 +813,7 @@ enum Job {
 /// home (home.rs), and nothing for every system on.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-fn start(app: AppHandle, running: State<Running>, card: String, size: u64, device: String, action: String,
+fn start(app: AppHandle, running: State<Running>, card: String, size: u64, key: String, device: String, action: String,
          image: Option<String>, pico8: Option<String>, portmaster: Option<bool>, board: Option<String>,
          systems_off: Option<Vec<String>>)
          -> Result<(), String> {
@@ -883,9 +886,9 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, devic
         // download; never a shared one
         let cache = app.path().app_cache_dir().ok();
         let result = match job {
-            Job::Add => add(&card, size, zip.as_deref(), portmaster, cache.as_deref(), &mut progress, &cancel),
+            Job::Add => add(&card, size, &key, zip.as_deref(), portmaster, cache.as_deref(), &mut progress, &cancel),
             Job::Drive => update_over_drive(&card, size, device, cache.as_deref(), &mut progress, &cancel),
-            Job::Write(action) => write(&card, size, device, action, local, zip, portmaster, r36s_board.as_deref(), &home_off,
+            Job::Write(action) => write(&card, size, &key, device, action, local, zip, portmaster, r36s_board.as_deref(), &home_off,
                                         cache.as_deref(), &mut progress, &cancel),
         };
         // A card that finished well is ejected, ready to take out; one that

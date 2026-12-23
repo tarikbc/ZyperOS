@@ -330,6 +330,11 @@ pub struct Card {
     /// The volume's label where there is one, else the reader's name
     pub name: String,
     pub size_bytes: u64,
+    /// Which card it is, by the ids on it (its partitions' and volumes',
+    /// card_key): a reader keeps its name while its card is changed, and two
+    /// cards can have one size. "" for a card with none, a blank one. A card
+    /// written keeps its id until then, mounted or not
+    pub key: String,
     /// The reader or drive, as the system names it
     pub reader: String,
     /// Which device's system is on it, if any
@@ -547,6 +552,27 @@ mod system {
         disks
     }
 
+    /// The disk's size and key now (card_key), whatever is mounted; None when
+    /// it isn't there
+    pub fn identity(id: &str) -> Option<(u64, String)> {
+        let all = diskutil(&["list", "-plist", id])?;
+        let disk = all.as_dictionary()?.get("AllDisksAndPartitions")?.as_array()?.iter()
+            .filter_map(Value::as_dictionary).find(|d| text(d, "DeviceIdentifier") == id)?;
+        let info = diskutil(&["info", "-plist", id])?;
+        Some((info.as_dictionary()?.get("TotalSize").and_then(Value::as_unsigned_integer).unwrap_or(0), key_of(disk)))
+    }
+
+    /// card_key, from the disk's entry in `diskutil list -plist`: a GPT
+    /// partition's own id, and the id macOS makes from its volume's, which
+    /// stay when the volumes are unmounted
+    pub(super) fn key_of(disk: &plist::Dictionary) -> String {
+        let parts = disk.get("Partitions").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_dictionary);
+        card_key(std::iter::once(disk).chain(parts).map(|p| {
+            let size = p.get("Size").and_then(Value::as_unsigned_integer).unwrap_or(0);
+            (size, vec![text(p, "DiskUUID"), text(p, "VolumeUUID")])
+        }))
+    }
+
     pub fn list() -> Vec<Card> {
         let Some(all) = diskutil(&["list", "-plist"]) else { return Vec::new() };
         // Asked first: without an answer, no disk is offered at all
@@ -605,6 +631,7 @@ mod system {
             id: text(disk, "DeviceIdentifier"),
             name: text(info, "MediaName"),
             size_bytes: size,
+            key: key_of(disk),
             reader: text(info, "MediaName"),
             // An SD card's lock switch, down
             locked: info.get("WritableMedia").and_then(Value::as_boolean) == Some(false),
@@ -688,10 +715,25 @@ mod system {
 
     pub(super) fn lsblk() -> Option<String> {
         let out = Command::new("lsblk")
-            .args(["-J", "-b", "-o", "NAME,PATH,SIZE,RM,HOTPLUG,RO,TYPE,VENDOR,MODEL,LABEL,FSTYPE,MOUNTPOINT"])
+            .args(["-J", "-b", "-o", "NAME,PATH,SIZE,RM,HOTPLUG,RO,TYPE,VENDOR,MODEL,LABEL,FSTYPE,MOUNTPOINT,UUID,PARTUUID"])
             .output()
             .ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
+    /// The disk's size and key now (card_key), whatever is mounted; None when
+    /// it isn't there. Mounts nothing: the helper asks it too, as root
+    pub fn identity(id: &str) -> Option<(u64, String)> {
+        parse(&lsblk()?).into_iter().find(|c| c.id == id).map(|c| (c.size_bytes, c.key))
+    }
+
+    /// card_key, from the disk's entry in lsblk's JSON: each partition's id
+    /// (an MBR's has the disk's signature in it) and its volume's
+    fn key_of(disk: &Value) -> String {
+        let parts = disk.get("children").and_then(Value::as_array).into_iter().flatten();
+        card_key(std::iter::once(disk).chain(parts).map(|p| {
+            (number(p.get("size")), vec![text(p, "partuuid").to_string(), text(p, "uuid").to_string()])
+        }))
     }
 
     /// How many polls have tried to mount a card's partitions since it went
@@ -807,6 +849,7 @@ mod system {
                 id: text(d, "path").to_string(),
                 name: if model.is_empty() { name.to_string() } else { model.to_string() },
                 size_bytes: size,
+                key: key_of(d),
                 reader: model.to_string(),
                 locked: truthy(d.get("ro")),
                 flash_drive: false,
@@ -892,7 +935,7 @@ mod system {
         CreateFileW, GetLogicalDrives, GetVolumeInformationW, FILE_FLAGS_AND_ATTRIBUTES,
         FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
     };
-    use windows::Win32::System::Ioctl::{IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, IOCTL_STORAGE_GET_DEVICE_NUMBER};
+    use windows::Win32::System::Ioctl::{IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, IOCTL_DISK_GET_DRIVE_LAYOUT_EX, IOCTL_STORAGE_GET_DEVICE_NUMBER};
     use windows::Win32::System::IO::DeviceIoControl;
 
     /// CTL_CODE(IOCTL_STORAGE_BASE 0x2d, 0x500, METHOD_BUFFERED,
@@ -944,6 +987,33 @@ mod system {
         .is_ok();
         unsafe { let _ = CloseHandle(h); }
         if ok && n >= 32 { out[3] } else { 0 }
+    }
+
+    /// The disk's key (layout_key), asked with no access to the disk; "" for
+    /// one with no table to read
+    fn disk_key(disk: u32) -> String {
+        let Some(h) = open(&format!("\\\\.\\PhysicalDrive{disk}")) else { return String::new() };
+        // Room for the head and 128 partitions, in u64s for the alignment
+        let mut out = [0u64; (48 + 128 * 144) / 8];
+        let mut n = 0u32;
+        let ok = unsafe {
+            DeviceIoControl(h, IOCTL_DISK_GET_DRIVE_LAYOUT_EX, None, 0, Some(out.as_mut_ptr() as *mut _),
+                            std::mem::size_of_val(&out) as u32, Some(&mut n), None)
+        }
+        .is_ok();
+        unsafe { let _ = CloseHandle(h); }
+        if !ok {
+            return String::new();
+        }
+        let bytes: Vec<u8> = out.iter().flat_map(|w| w.to_le_bytes()).take(n as usize).collect();
+        layout_key(&bytes)
+    }
+
+    /// The disk's size and key now, whatever is mounted; None when it isn't
+    /// there. Gives no letters: it is asked while the card is being written
+    pub fn identity(id: &str) -> Option<(u64, String)> {
+        let disk = id.strip_prefix("\\\\.\\PhysicalDrive")?.parse().ok()?;
+        Some((disk_size(disk), disk_key(disk))).filter(|(size, _)| *size > 0)
     }
 
     /// The volume's label, or None when there is no volume to read: an empty
@@ -1080,6 +1150,7 @@ mod system {
                 id: format!("\\\\.\\PhysicalDrive{disk}"),
                 name: reader.clone(),
                 size_bytes: size,
+                key: disk_key(disk),
                 reader,
                 locked: false,
                 flash_drive,
@@ -1165,27 +1236,80 @@ fn described(out: &[u8]) -> Option<Described> {
     Some(Described { removable: out[10] != 0, vendor: string(12), product: string(16) })
 }
 
+/// Card's key, from the size and the ids of the disk and of each of its
+/// partitions; "" when nothing on it has an id
+fn card_key(parts: impl Iterator<Item = (u64, Vec<String>)>) -> String {
+    let parts: Vec<(u64, String)> = parts.map(|(size, ids)| (size, ids.join("/"))).collect();
+    if parts.iter().all(|(_, ids)| ids.trim_matches('/').is_empty()) {
+        return String::new();
+    }
+    parts.iter().map(|(size, ids)| format!("{size}/{ids}")).collect::<Vec<_>>().join(" ")
+}
+
+/// Card's key on Windows, from DRIVE_LAYOUT_INFORMATION_EX's bytes: the kind
+/// of table (0 an MBR, 1 a GPT) at 0 and the number of partitions at 4, the
+/// disk's own id at 8 (an MBR's signature, a GPT's GUID), then from 48 each
+/// partition's 144 bytes: its start at 8, its length at 16 and, for a GPT, its
+/// own GUID at 48
+#[cfg_attr(not(windows), allow(dead_code))]
+fn layout_key(out: &[u8]) -> String {
+    if out.len() < 48 {
+        return String::new();
+    }
+    let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let long = |b: &[u8]| u64::from_le_bytes(b.try_into().unwrap());
+    let id = |b: &[u8]| if b.iter().all(|&x| x == 0) { String::new() } else { hex(b) };
+    let gpt = match u32::from_le_bytes(out[..4].try_into().unwrap()) {
+        0 => false,
+        1 => true,
+        _ => return String::new(),
+    };
+    let count = u32::from_le_bytes(out[4..8].try_into().unwrap()) as usize;
+    let disk = (0, vec![id(&out[8..if gpt { 24 } else { 12 }])]);
+    // An MBR's four are always there, the empty ones with no length
+    let parts = out[48..].chunks_exact(144).take(count).filter(|p| long(&p[16..24]) > 0).map(|p| {
+        (long(&p[16..24]), vec![long(&p[8..16]).to_string(), if gpt { id(&p[48..64]) } else { String::new() }])
+    });
+    card_key(std::iter::once(disk).chain(parts))
+}
+
 pub fn list() -> Vec<Card> {
     system::list()
 }
 
-/// Whether `id` is a card of `size` bytes this computer has now, one that can
+/// What a card that is another one than the player chose says
+pub const CHANGED: &str = "The card in that reader changed. Choose it again.";
+
+/// Whether the disk `id` is still the card chosen, by its size and its key:
+/// asked once more with the card open and nothing written yet, as the
+/// system's password prompt can wait for minutes before the disk is opened,
+/// and the card in the reader be changed meanwhile. From then on a card taken
+/// out ends the write
+pub fn still(id: &str, size: u64, key: &str) -> Result<(), String> {
+    match system::identity(id) {
+        Some((s, k)) if s == size && k == key => Ok(()),
+        _ => Err(format!("{CHANGED} Nothing was written.")),
+    }
+}
+
+/// Whether `id` is the card of `size` bytes and `key` this computer has now, one that can
 /// be written: asked again right before a disk is opened for writing, so
 /// nothing but a card from the list, the one the player confirmed, is ever
 /// written, and never a handheld's Flash Drive. On Linux this runs in the
 /// helper, as root: lsblk alone, mounting nothing. Else why not.
-pub fn writable(id: &str, size: u64) -> Result<(), String> {
+pub fn writable(id: &str, size: u64, key: &str) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     let cards = system::lsblk().map(|json| system::parse(&json)).unwrap_or_default();
     #[cfg(not(target_os = "linux"))]
     let cards = list();
-    writable_in(&cards, id, size)
+    writable_in(&cards, id, size, key)
 }
 
 /// writable, of the cards listed
-fn writable_in(cards: &[Card], id: &str, size: u64) -> Result<(), String> {
+fn writable_in(cards: &[Card], id: &str, size: u64, key: &str) -> Result<(), String> {
     match cards.iter().find(|c| c.id == id && c.size_bytes == size) {
         Some(c) if c.flash_drive => Err(flash_drive_refused()),
+        Some(c) if c.key != key => Err(CHANGED.into()),
         Some(c) if !c.locked => Ok(()),
         _ => Err("That card isn't there anymore, or it changed. Choose it again.".into()),
     }
@@ -1202,7 +1326,7 @@ mod tests {
     use std::fs::{create_dir_all, write};
 
     fn card() -> Card {
-        Card { id: "t".into(), name: String::new(), size_bytes: 0, reader: String::new(), locked: false,
+        Card { id: "t".into(), name: String::new(), size_bytes: 0, key: String::new(), reader: String::new(), locked: false,
                flash_drive: false, device: None, os: None, version: None, games: 0, songs: 0, books: 0, volume: None, started: true,
                pico8: None, portmaster: false, handheld: None, board: None, roots: Vec::new() }
     }
@@ -1394,8 +1518,8 @@ mod tests {
         assert_eq!((cards[0].name.as_str(), cards[0].device, cards[0].volume.as_deref()),
                    ("ZYPEROS", None, Some("/media/user/ZYPEROS")));
         assert!(!cards[1].flash_drive, "a card in a reader with a ZYPEROS partition is a card");
-        assert_eq!(writable_in(&cards, "/dev/sdb", 59861106688), Err(flash_drive_refused()));
-        assert_eq!(writable_in(&cards, "/dev/sdc", 62534975488), Ok(()));
+        assert_eq!(writable_in(&cards, "/dev/sdb", 59861106688, ""), Err(flash_drive_refused()));
+        assert_eq!(writable_in(&cards, "/dev/sdc", 62534975488, ""), Ok(()));
         assert!(system::unmounted(json).is_empty(), "nothing of the Flash Drive's is mounted by the installer");
         // A handheld from before, whose drive said it was the card
         let old = json.replace(r#""model":"Games partition""#, r#""model":"R36S card""#);
@@ -1413,7 +1537,7 @@ mod tests {
         let cards = system::parse(&two);
         assert_eq!(cards.len(), 2, "both drives listed");
         assert!(cards[1].flash_drive, "the second card's drive taken for a card: {:?}", cards[1]);
-        assert_eq!(writable_in(&cards, "/dev/sdd", 255869321216), Err(flash_drive_refused()));
+        assert_eq!(writable_in(&cards, "/dev/sdd", 255869321216, ""), Err(flash_drive_refused()));
         assert!(system::unmounted(&two).is_empty(), "nothing of the second card's drive is mounted by the installer");
     }
 
@@ -1477,13 +1601,93 @@ mod tests {
         let mut ok = card();
         ok.id = "c".into();
         let cards = [flash, locked, ok];
-        assert_eq!(writable_in(&cards, "c", 0), Ok(()));
-        assert_eq!(writable_in(&cards, "t", 8), Err(flash_drive_refused()));
+        assert_eq!(writable_in(&cards, "c", 0, ""), Ok(()));
+        assert_eq!(writable_in(&cards, "t", 8, ""), Err(flash_drive_refused()));
         assert!(flash_drive_refused().starts_with("This is a handheld's Flash Drive: only the ZYPEROS part of its card."));
         assert!(flash_drive_refused().ends_with("Nothing was written."));
-        assert!(writable_in(&cards, "l", 0).is_err());
-        assert!(writable_in(&cards, "c", 1).is_err(), "another size: another card");
-        assert!(writable_in(&cards, "x", 0).is_err());
+        assert!(writable_in(&cards, "l", 0, "").is_err());
+        assert!(writable_in(&cards, "c", 1, "").is_err(), "another size: another card");
+        assert!(writable_in(&cards, "x", 0, "").is_err());
+    }
+
+    /// The stock card, read in the reader the chosen card was in, is never
+    /// the card written: the same name and even the same size, another key
+    #[test]
+    fn never_writes_a_card_put_in_the_chosen_ones_place() {
+        let mut chosen = card();
+        chosen.key = card_key([(0, vec![String::new()]), (64, vec!["1c2d-01".into(), "AAAA-0001".into()])].into_iter());
+        let mut stock = card();
+        stock.key = card_key([(0, vec![String::new()]), (64, vec!["9e8f-01".into(), "BBBB-0002".into()])].into_iter());
+        let mut blank = card();
+        blank.key = card_key([(0, vec![String::new()])].into_iter());
+        assert_eq!(blank.key, "", "a card with no ids has no key");
+        assert_eq!(writable_in(&[chosen.clone()], "t", 0, &chosen.key), Ok(()));
+        assert_eq!(writable_in(&[stock], "t", 0, &chosen.key), Err(CHANGED.into()));
+        assert_eq!(writable_in(&[blank], "t", 0, &chosen.key), Err(CHANGED.into()));
+        assert_eq!(writable_in(&[chosen], "t", 0, ""), Err(CHANGED.into()), "and none in a blank one's");
+        assert!(still("no-such-disk", 0, "").is_err(), "a card that can't be asked is not the one chosen");
+    }
+
+    /// The bytes Windows gives for a disk's table, laid out as winioctl.h's
+    /// DRIVE_LAYOUT_INFORMATION_EX
+    #[test]
+    fn keys_a_windows_disk_by_its_table() {
+        let mbr = |signature: u32, length: u64| {
+            let mut b = vec![0u8; 48 + 4 * 144];
+            b[4..8].copy_from_slice(&4u32.to_le_bytes());
+            b[8..12].copy_from_slice(&signature.to_le_bytes());
+            b[48 + 8..48 + 16].copy_from_slice(&(1u64 << 24).to_le_bytes());
+            b[48 + 16..48 + 24].copy_from_slice(&length.to_le_bytes());
+            b
+        };
+        let key = layout_key(&mbr(0x1c2d_3e4f, 1 << 30));
+        assert_eq!(key, "0/4f3e2d1c 1073741824/16777216/");
+        assert_ne!(key, layout_key(&mbr(0x1c2d_3e50, 1 << 30)), "another signature");
+        assert_ne!(key, layout_key(&mbr(0x1c2d_3e4f, 1 << 31)), "another partition");
+        let mut gpt = mbr(0, 1 << 30);
+        gpt[..8].copy_from_slice(&[1, 0, 0, 0, 1, 0, 0, 0]);
+        gpt[8..24].fill(0xab);
+        gpt[48 + 48..48 + 64].fill(0xcd);
+        assert_eq!(layout_key(&gpt), format!("0/{} 1073741824/16777216/{}", "ab".repeat(16), "cd".repeat(16)));
+        let mut raw = mbr(1, 0);
+        raw[0] = 2;
+        assert_eq!(layout_key(&raw), "", "a disk with no table");
+        assert_eq!(layout_key(&[0; 47]), "");
+        assert_eq!(layout_key(&mbr(0, 0)), "", "an empty table with no signature");
+    }
+
+    /// diskutil's entry for a card with an MBR, as macOS 27 gives it, mounted
+    /// and not: the same key
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn keys_a_card_diskutil() {
+        let disk = |mounted: &str, uuid: &str| {
+            system::key_of(&dict(&format!(r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
+                <key>Content</key><string>FDisk_partition_scheme</string><key>DeviceIdentifier</key><string>disk8</string>
+                <key>Partitions</key><array><dict><key>Content</key><string>DOS_FAT_32</string>
+                <key>DeviceIdentifier</key><string>disk8s1</string>{mounted}<key>Size</key><integer>41942528</integer>
+                <key>VolumeName</key><string>AAA</string><key>VolumeUUID</key><string>{uuid}</string></dict></array>
+                <key>Size</key><integer>41943040</integer></dict></plist>"#)))
+        };
+        let a = "7077E991-4EC5-388F-AB1E-175C644BA174";
+        let key = disk("<key>MountPoint</key><string>/Volumes/AAA</string>", a);
+        assert_eq!(key, format!("41943040// 41942528//{a}"));
+        assert_eq!(key, disk("", a), "unmounted, for the write");
+        assert_ne!(key, disk("", "7077E991-4EC5-388F-AB1E-175C644BA175"));
+    }
+
+    /// lsblk's ids are in a card's key, and none of a blank one's
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn keys_a_card_lsblk() {
+        let json = |uuid: &str| format!(r#"{{"blockdevices": [
+          {{"name":"sdc","path":"/dev/sdc","size":64,"rm":true,"hotplug":true,"ro":false,"type":"disk","uuid":null,"partuuid":null,"mountpoint":null,
+           "children":[{{"name":"sdc1","path":"/dev/sdc1","size":32,"type":"part","label":"A","fstype":"vfat","mountpoint":null,"uuid":{uuid},"partuuid":"1c2d3e4f-01"}}]}},
+          {{"name":"sdd","path":"/dev/sdd","size":64,"rm":true,"hotplug":true,"ro":false,"type":"disk","uuid":null,"partuuid":null,"mountpoint":null}}]}}"#);
+        let cards = system::parse(&json("\"AAAA-0001\""));
+        assert_eq!(cards[0].key, "64// 32/1c2d3e4f-01/AAAA-0001");
+        assert_eq!(cards[1].key, "");
+        assert_ne!(cards[0].key, system::parse(&json("\"BBBB-0002\""))[0].key);
     }
 
     /// The page says what the installer says of a Flash Drive (app.js's
@@ -1550,7 +1754,7 @@ mod tests {
         let mut second = card();
         second.flash_drive = flash_drive_vendor(&d.vendor);
         second.size_bytes = 255869321216;
-        assert_eq!(writable_in(&[second], "t", 255869321216), Err(flash_drive_refused()));
+        assert_eq!(writable_in(&[second], "t", 255869321216, ""), Err(flash_drive_refused()));
     }
 
     #[test]
@@ -1877,18 +2081,18 @@ mod tests {
         assert!(flash.flash_drive, "{flash:?}");
         // Its volume, for the handheld's note on it (drive.rs)
         assert_eq!((flash.name.as_str(), flash.device, flash.volume.as_deref()), ("ZYPEROS", None, Some("/Volumes/ZYPEROS")));
-        assert_eq!(writable_in(&[flash], "disk13", 59861106688), Err(flash_drive_refused()));
+        assert_eq!(writable_in(&[flash], "disk13", 59861106688, ""), Err(flash_drive_refused()));
         // A handheld from before, whose drive said it was the card
         assert!(system::card_of(&disk, &info("ZyperOS R36S card Media")).unwrap().flash_drive);
         // The second card's drive, from a handheld with a second card slot
         let second = system::card_of(&disk, &info(&format!("ZyperOS {SECOND_CARD_PRODUCT} Media"))).unwrap();
         assert!(second.flash_drive, "the second card's drive taken for a card: {second:?}");
-        assert_eq!(writable_in(&[second], "disk13", 59861106688), Err(flash_drive_refused()));
+        assert_eq!(writable_in(&[second], "disk13", 59861106688, ""), Err(flash_drive_refused()));
         // The same disk from another drive: a flash drive formatted with no
         // partition table, which the installer may erase
         let stick = system::card_of(&disk, &info("SanDisk Cruzer Blade Media")).unwrap();
         assert!(!stick.flash_drive);
-        assert_eq!(writable_in(&[stick], "disk13", 59861106688), Ok(()));
+        assert_eq!(writable_in(&[stick], "disk13", 59861106688, ""), Ok(()));
         assert!(system::flash_drive_media("ZyperOS Games partition Media"));
         assert!(!system::flash_drive_media("ZyperOSX Media") && !system::flash_drive_media("Generic ZyperOS Media"));
     }

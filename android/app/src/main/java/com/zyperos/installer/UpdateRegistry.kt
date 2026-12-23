@@ -35,6 +35,13 @@ class UpdateRefusedException(override val message: String) : FatalException(mess
         context.getString(R.string.zy_err_update_refused, message)
 }
 
+/** The card in the reader is not the one the player chose (WriteGuard): nothing was written to it */
+@Parcelize
+class AnotherCardException : FatalException("Another card in the reader") {
+    override fun getUiMessage(context: Context): String =
+        context.getString(R.string.zy_err_update_refused, context.getString(R.string.zy_card_gone))
+}
+
 /** The USB drive is a ZyperOS handheld's Flash Drive, not a card: nothing was written */
 @Parcelize
 class FlashDriveRefusedException : FatalException("A handheld's Flash Drive") {

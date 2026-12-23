@@ -47,6 +47,11 @@ OWN_INIT = {"y02": "clone-v2p1"}
 # named no amplifier, and read as the G80C's
 TREES_DISAGREE = ("v1p8a", "g80p8")
 
+# The Y3506's two boards on Panel 2: one unit that runs on ssp2 has a tree with
+# the 2548's headphone line, so the line doesn't tell them apart and the
+# installers show both
+JACKS_DISAGREE = ("ssp2", "ss2548")
+
 
 def read(path):
     with open(os.path.join(ROOT, path), encoding="utf-8") as f:
@@ -206,7 +211,7 @@ def y3506(overlay):
         "mode": mode,
         # Its overlays have their stock tree's native mode (r36s-panel.py)
         "native": True,
-        "jack": jack,
+        "jack": None if overlay[len("clone-"):] in JACKS_DISAGREE else jack,
     }
 
 

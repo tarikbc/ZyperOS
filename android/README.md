@@ -54,7 +54,13 @@ page.
    motor's line (`zy_board=motor`). *Read my stock card* reads the card the
    R36S came with, in the same reader, and shows the boards it fits, by the
    device tree its boot partition starts (`core/StockTree.java`); *Choose a
-   .dtb file* does it from a copy of the tree. The player picks.
+   .dtb file* does it from a copy of the tree. The player picks. Where the
+   name printed on a board and its tree disagree about the panel, the tree is
+   right, as it drives that screen. The stock card is never the card written:
+   with the reader open and nothing written yet, the writer checks that the
+   card is the one chosen, by its size, its table and its last volume's serial
+   number (`core/WriteGuard.java`), and another card read where the chosen one
+   was is chosen again on the Card step first.
 5. **ZyperOS:** the latest release's image for the handheld, downloaded and
    used only when the release's `SHA256SUMS` names it and it is exactly its
    size and its sum; or an image file on the phone, `.img` or `.img.xz`, used
