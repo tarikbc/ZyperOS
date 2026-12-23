@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""A game with a core of its own changes no shelf's core, and nothing else kept over a game is kept by a
+"""A game with a core of its own changes no shelf's core, and nothing else kept over a game, or over the screensaver, is kept by a
 shelf's place.
 
     make check-shelfcore
@@ -28,13 +28,15 @@ core, read from the launcher's "launch: <folder>/<file> on <core>" lines:
 - the first game ever again, started by px2-open's open with core=
   (src/ctl_channel.c), which lends the shelf a core the same way.
 
-The shelves moved the same way at two more moments, with core options of
-the player's on each shelf and, for one of them, Sync's engine on
+The shelves moved the same way at three more moments, with core options of
+the player's on each shelf and, for two of them, Sync's engine on
 tools/sync-fake.py, whose Recents come from another handheld's plays:
 
 - a first game ever that crashes before its first frame (a stand-in
   resident): the question names its own shelf, and Reset takes that shelf's
   core options and no other's;
+- the screensaver on a game's cover as Recents comes: the picture goes on to
+  the next one, and START starts the game that was on the screen;
 - a start that waits for the other handheld as Recents comes: the game that was
   asked for starts, on its own core.
 """
@@ -45,11 +47,13 @@ import re
 import shutil
 import socket
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import zlib
 from contextlib import closing
 from pathlib import Path
 
@@ -342,6 +346,39 @@ class Sync:
         self.say(arrived=['zyperos-lists'])
 
 
+def cover(path):
+    """A 64x64 gray PNG"""
+    def part(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', 64, 64, 8, 0, 0, 0, 0)) +
+                     part(b'IDAT', zlib.compress((b'\0' + b'\x80' * 64) * 64)) + part(b'IEND', b''))
+
+
+def saver(tmp):
+    for start in (True, False):
+        print('Recents comes while the screensaver runs' + (', and START:' if start else ':'))
+        base = tmp / f'saver-{start}'
+        env = card(base, None)
+        cover(base / 'Roms/Middle Test/.media/Plain.png')
+        sync = Sync(base, env)
+        put(base / 'userdata/zyperos.db', 'saver', '6')
+        with Up(base, sync.env) as up:
+            check(sync.ready(), 'Sync runs')
+            check(up.said('saver: Middle Test/Plain.rom'), 'the screensaver shows Middle Test\'s Plain')
+            n = up.text().count('saver: Middle Test/Plain.rom')
+            sync.recents()
+            check(up.said('scan: Recents'), 'Recents comes from another handheld')
+            if start:
+                tap(up.sock, 'start')
+                up.said('exit: back in')
+                got = up.launches()
+                check(got == ['Middle Test/Plain.rom on middle_one'], f'START starts the game on the screen ({got})')
+            else:
+                check(until(lambda: up.text().count('saver: Middle Test/Plain.rom') > n, bool, 20) and
+                      'saver: ended' not in up.text(), 'the screensaver goes on to its next picture')
+
+
 def wait(tmp):
     """The other handheld connected, and its word on this game's saves not
     come yet: a start waits for it"""
@@ -402,6 +439,7 @@ def main():
         log = walk(tmp, 'the first game ever by px2-open', command=True)
         check(bool(log) and 'scan: Recents' in log, 'and Recents came')
         crash(tmp)
+        saver(tmp)
         wait(tmp)
     finally:
         shutil.rmtree(ctl_dir(tmp), ignore_errors=True)
