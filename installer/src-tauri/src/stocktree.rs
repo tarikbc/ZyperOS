@@ -599,7 +599,7 @@ mod tests {
     #[test]
     fn reads_the_tree_the_card_starts() {
         let ini = b"odroidgoa-uboot-config\n\n# load mmc 1:1 ${dtb_loadaddr} old.dtb\nload mmc 1:1 ${loadaddr} Image\n  load mmc 1:1 ${dtb_loadaddr} rk3326-R36S-linux.dtb\r\nbooti\n";
-        let (v21, k36) = (tree("panel-2"), tree("k36p4"));
+        let (v21, k36) = (tree("panel-2"), tree("eep4"));
         let stock = |found, boards: &[&'static str], file: &str| Stock {
             found,
             boards: boards.to_vec(),
@@ -622,7 +622,7 @@ mod tests {
         assert_eq!(on_cards(&[]), stock("no-card", &[], ""));
 
         // One tree and nothing that names it; several, and nothing does
-        assert_eq!(on_cards(&[volume(&[("a.dtb", &k36)]).path()]), stock("read", &["k36p4"], "a.dtb"));
+        assert_eq!(on_cards(&[volume(&[("a.dtb", &k36)]).path()]), stock("read", &["eep4", "k36p4"], "a.dtb"));
         assert_eq!(on_cards(&[volume(&[("a.dtb", &k36), ("b.dtb", &v21)]).path()]), stock("unclear", &[], ""));
         // It names two, one that isn't there, one by a path out of the card,
         // or can't be read as text

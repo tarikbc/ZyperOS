@@ -9,7 +9,7 @@ import { canSee, readyBlock } from "../requests.js";
 import { commentCard, commentForm, topComment } from "../comments.js";
 import { doneBlock, manageItems } from "../maint.js";
 import { workParts } from "../claims.js";
-import { mediaBlock, logsBlock } from "../media.js";
+import { mediaBlock, logsBlock, joinedTo } from "../media.js";
 import { askBlock, askForm } from "../asks.js";
 import { takeBlock } from "../takedown.js";
 import { originLine } from "../imports.js";
@@ -17,12 +17,11 @@ import { planChip, planChoices } from "../plans.js";
 import { heardBy } from "../notify.js";
 import { zyper } from "./zyper.js";
 import { page, notFound } from "./layout.js";
-import { chip, voteButton, KIND, STATUS } from "./parts.js";
+import { chip, voteButton, KIND, STATUS, STEPS, versionOf } from "./parts.js";
 import { PUBLIC, cardUrl } from "../card.js";
 import { hhName } from "./parts.js";
 import { tr, trStored } from "../i18n.js";
 
-const STEPS = ["new", "accepted", "progress", "ready", "released"];
 
 // Where a request is, in words: the step, what it means, what comes next,
 // and five segments filled up to it (the current one in the accent)
@@ -43,8 +42,11 @@ function closedLine(r) {
 }
 
 // What was merged here, except posts later hidden or by someone blocked
-const mergedHere = async (db, id) => (await db.prepare(`SELECT r.id, r.title, r.body, r.handheld, r.found_on FROM requests r LEFT JOIN people pe ON pe.id = r.person_id
-    WHERE r.merged_into = ? AND r.status = 'merged' AND COALESCE(pe.blocked, 0) = 0 ORDER BY r.id`).bind(id).all()).results;
+async function mergedHere(env, r) {
+  const ids = (await joinedTo(env, r)).filter(x => x.status === "merged").map(x => x.id);
+  return !ids.length ? [] : (await env.DB.prepare(`SELECT r.id, r.title, r.body, r.handheld, r.found_on FROM requests r LEFT JOIN people pe ON pe.id = r.person_id
+    WHERE r.id IN (${ids.join(",")}) AND COALESCE(pe.blocked, 0) = 0 ORDER BY r.id`).all()).results;
+}
 export async function requestPage(req, env, id, extra = {}, url = null) {
   const p = await currentPerson(req, env);
   const r = await requestById(env.DB, id, p ? p.id : 0);
@@ -54,7 +56,7 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   // The page's parts read the database at once, not one after another
   const [entries, work, ready, pics, logs, asked, ask, take, takeEnd, also, choices] = await Promise.all([
     stream(env, r, p, { show }), doneBlock(env, r, p).then(done => workParts(env, r, p, done)), readyBlock(env, r, p), mediaBlock(env, r, p),
-    logsBlock(env, r, p), askBlock(env, r, p), askForm(env, r, p), takeBlock(env, r, p, "top"), takeBlock(env, r, p, "end"), mergedHere(env.DB, id),
+    logsBlock(env, r, p), askBlock(env, r, p), askForm(env, r, p), takeBlock(env, r, p, "top"), takeBlock(env, r, p, "end"), mergedHere(env, r),
     p && p.roles.has("maint") ? planChoices(env) : []]);
   const follows = r.followed || (p && r.person_id === p.id);
   let sent = "";
@@ -64,7 +66,7 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   if (joined) sent = html`<p class="sentnote" role="status"><b>${tr("Added.")}</b> ${tr("You vote for it and follow it. Your logs reach its developers now; your words show here once a maintainer looks at them.")}</p>`;
   if (url && url.searchParams.get("sent") === "1" && p && r.person_id === p.id) {
     const way = await heardBy(env.DB, p.id);
-    sent = html`<div class="sentnote" role="status">${zyper("hop", "small")}<p><b>${tr("Sent.")}</b> ${way ? tr("It shows as New until a maintainer accepts it. You hear at each step by {way}, and on the board's Updates.", { way: tr(way) }) : tr("It shows as New until a maintainer accepts it. You hear at each step, and on the board's Updates.")}</p></div>`;
+    sent = html`<div class="sentnote" role="status">${zyper("hop", "small")}<p><b>${tr("Sent.")}</b> ${r.status !== "new" ? tr("Accepted. Your request is on the board now.") : way ? tr("It shows as New until a maintainer accepts it. You hear at each step by {way}, and on the board's Updates.", { way: tr(way) }) : tr("It shows as New until a maintainer accepts it. You hear at each step, and on the board's Updates.")}</p></div>`;
   }
   // A public item's link picture is its own card (src/card.js)
   const card = PUBLIC.includes(r.status) ? { image: cardUrl(env, r), imageAlt: r.kind === "bug" ? tr("Bug #{id} on the ZyperOS Board: {title}", { id: r.id, title: r.title }) : tr("Idea #{id} on the ZyperOS Board: {title}", { id: r.id, title: r.title }) } : {};
@@ -107,7 +109,7 @@ function entry(e, r, p, o) {
   const v = viaLabel(e.via);
   const via = v === "MCP" ? html` <span class="via"${team ? html` title="${e.via}"` : ""}>${tr("via MCP")}</span>` : "";
   const when = timeTag(e.at);
-  const said = e.kind === "edit" || e.kind === "files" || e.kind === "interest" ? html`${e.who ? html`<b>${e.who}</b> ` : ""}${e.text}` : html`${trStored(e.text)}`;
+  const said = e.kind === "edit" || e.kind === "files" || e.kind === "interest" || e.kind === "urgent" ? html`${e.who ? html`<b>${e.who}</b> ` : ""}${e.text}${e.kind === "urgent" ? html` (${tr("only maintainers see this")})` : ""}` : html`${trStored(e.text)}`;
   const change = e.kind === "edit" && e.old !== undefined
     ? e.edit === "translate" ? html`<details><summary>${tr("Show the original")}</summary><p class="old">${e.old}</p></details>`
     : html`<details><summary>${tr("Show the change")}</summary><p class="old">${wordDiff(e.old, e.neu).map(d => { const sp = d.text.endsWith("\n") ? "" : " "; return d.op === "-" ? html`<del>${d.text}</del>${sp}` : d.op === "+" ? html`<ins>${d.text}</ins>${sp}` : html`${d.text}${sp}`; })}</p></details>` : "";
@@ -119,5 +121,5 @@ function entry(e, r, p, o) {
 function statusPill(r) {
   const cur = STEPS.indexOf(r.status);
   if (cur < 0) return closedLine(r);
-  return html`<p class="statpill" title="${says(r)}"><span class="marks" aria-hidden="true">${STEPS.map((k, i) => html`<i${i <= cur ? html` class="on"` : ""}></i>`)}</span><b>${tr(STATUS[r.status])}${r.status === "ready" && r.ready_in ? ` ${r.ready_in}` : r.status === "released" && r.released_in ? ` ${r.released_in}` : ""}</b><span class="small">${tr("step {n} of 5", { n: cur + 1 })}${cur < 4 ? html`<span class="nx"> · ${tr("next: {step}", { step: tr(STATUS[STEPS[cur + 1]]) })}</span>` : ""}</span></p>`;
+  return html`<p class="statpill" title="${says(r)}"><span class="marks" aria-hidden="true">${STEPS.map((k, i) => html`<i${i <= cur ? html` class="on"` : ""}></i>`)}</span><b>${tr(STATUS[r.status])}${versionOf(r) ? ` ${versionOf(r)}` : ""}</b><span class="small">${tr("step {n} of 5", { n: cur + 1 })}${cur < 4 ? html`<span class="nx"> · ${tr("next: {step}", { step: tr(STATUS[STEPS[cur + 1]]) })}</span>` : ""}</span></p>`;
 }

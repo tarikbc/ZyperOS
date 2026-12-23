@@ -10,6 +10,7 @@ import { notify } from "./notify.js";
 import { dropClaim } from "./claims.js";
 import { page, notFound } from "./pages/layout.js";
 import { tr, en, tk } from "./i18n.js";
+import { unlimited } from "./limits.js";
 
 const WHY = {
   bug: { setup: [tk("It was my card, setup or settings"), tk("it was their card, setup or settings")], works: [tk("It works now"), tk("it works now")], mistake: [tk("I posted it by mistake"), tk("they posted it by mistake")] },
@@ -17,6 +18,9 @@ const WHY = {
 };
 const OPEN = ["new", "accepted", "progress"], AGAIN = 30 * 86400000, NOTE_MAX = 300;
 const words = (r, k) => (WHY[r.kind][k] || WHY.bug[k] || WHY.idea[k] || ["", k])[1];
+
+// Why the reporter asks, for the Control Room's For you lane
+export { words as closeWords };
 
 // Someone else is in it: a vote, a comment, a claim, or a request merged into it
 async function shared(env, r) {
@@ -41,7 +45,7 @@ export async function takeDown(req, env, ctx, id) {
     return done(`/board/${id}`, "taken-down");
   }
   // A maintainer kept it open: the same ask waits 7 days, so it cannot become a flood of messages
-  if (await env.DB.prepare("SELECT 1 FROM events WHERE request_id = ? AND text LIKE '% kept it open' AND created_at > ?").bind(id, now() - 7 * 86400000).first())
+  if (!unlimited(p) && await env.DB.prepare("SELECT 1 FROM events WHERE request_id = ? AND text LIKE '% kept it open' AND created_at > ?").bind(id, now() - 7 * 86400000).first())
     return no(id, 429, tr("A maintainer kept it open, as others still have it. You can ask again in a week."));
   await env.DB.prepare("UPDATE requests SET close_ask = ?, close_ask_note = ?, close_ask_at = ? WHERE id = ?").bind(k, note || null, now(), id).run();
   await addEvent(env.DB, id, note ? en('{name} asks to close it: {why}. "{note}"', { name: p.name, why: words(r, k), note }) : en("{name} asks to close it: {why}.", { name: p.name, why: words(r, k) }), p.id);
@@ -63,18 +67,18 @@ export async function decide(req, env, ctx, id) {
   const p = await currentPerson(req, env);
   const r = p && p.roles.has("maint") && await requestById(env.DB, id);
   if (!r || !r.close_ask) return notFound();
-  const f = await req.formData();
+  const f = await req.formData(), to = f.get("back") === "control-room" ? "/board/control-room" : `/board/${id}`;
   await env.DB.prepare("UPDATE requests SET close_ask = NULL, close_ask_note = NULL, close_ask_at = NULL WHERE id = ?").bind(id).run();
   if (f.get("decide") === "close") {
     const reason = en("The reporter says {why}", { why: words(r, r.close_ask) });
     await dropClaim(env.DB, id);
     await setStatus(env.DB, id, "closed", en("Closed: {reason}", { reason }), { close_reason: reason }, p.id);
     await notify(env, ctx, id, en("Closed #{id}: {reason}.", { id, reason }), { to: ["reporter", "followers"], actor: p.id });
-    return done(`/board/${id}`, "closed");
+    return done(to, "closed");
   }
   await addEvent(env.DB, id, en("{name} kept it open", { name: p.name }), p.id);
   await notify(env, ctx, id, en("{name} kept #{id} open: others still have it.", { name: p.name, id }), { to: "reporter", actor: p.id });
-  return done(`/board/${id}`, "kept");
+  return done(to, "kept");
 }
 
 // "top": the ask's notice for everyone, or Open it again beside the closed note;

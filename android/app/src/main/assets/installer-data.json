@@ -141,6 +141,7 @@
       "4v22",
       "plus",
       "rgb20s",
+      "r45hv22",
       "r46h",
       "r46hv22"
     ],
@@ -155,6 +156,7 @@
       "g80p9",
       "eep1",
       "k36p1",
+      "eep4",
       "k36p4",
       "ultrav1",
       "ultrav2",
@@ -173,6 +175,7 @@
       "rgb20s",
       "r36xx",
       "motor",
+      "r45hv22",
       "r46h",
       "r46hv22"
     ],
@@ -312,6 +315,17 @@
         "tested": false,
         "handheld": "r36h",
         "parts": null,
+        "light": null
+      },
+      {
+        "id": "hl-r45h-v22",
+        "name": "HL-R45H-V22 (R36H Pro Max)",
+        "group": "common",
+        "panel": "r45hv22",
+        "clone": null,
+        "tested": false,
+        "handheld": "r46h",
+        "parts": "r45hv22",
         "light": null
       },
       {
@@ -474,6 +488,17 @@
         "group": "clone",
         "panel": null,
         "clone": "k36p1",
+        "tested": false,
+        "handheld": null,
+        "parts": null,
+        "light": null
+      },
+      {
+        "id": "eep4",
+        "name": "R36S EE clone · Panel 4",
+        "group": "clone",
+        "panel": null,
+        "clone": "eep4",
         "tested": false,
         "handheld": null,
         "parts": null,
@@ -656,6 +681,17 @@
         "light": null
       },
       {
+        "id": "panel-r45hv22",
+        "name": "Panel R45H V22",
+        "group": "panel",
+        "panel": "r45hv22",
+        "clone": null,
+        "tested": false,
+        "handheld": null,
+        "parts": null,
+        "light": null
+      },
+      {
         "id": "panel-r46h",
         "name": "Panel R46H (1024x768)",
         "group": "panel",
@@ -770,7 +806,9 @@
       },
       {
         "boards": [
+          "hl-r45h-v22",
           "hl-r46h-v20",
+          "panel-r45hv22",
           "panel-r46h"
         ],
         "init": "5f39a23c3305be6b11adf53c61e16ff13152f107d07d2a80213a425403c246b1",
@@ -780,7 +818,7 @@
         "enable": "none",
         "sticks": "gpio3 PB5 low",
         "sound": null,
-        "mode": "60000 1024,80,60,86 768,16,8,8",
+        "mode": "52272 1024,24,8,33 768,16,8,8",
         "native": false,
         "jack": null
       },
@@ -816,7 +854,8 @@
       },
       {
         "boards": [
-          "v1p8a"
+          "v1p8a",
+          "g80p8"
         ],
         "init": "6a11baebf280a4fbe9ceaa5f1117d104d1a0fd73d7eeac3a85ddb0729f23024b",
         "volume": "ADC",
@@ -824,8 +863,8 @@
         "power": "gpio3 PA3 high",
         "enable": "none",
         "sticks": "gpio2 PB3 low",
-        "sound": "gpio3 PA7 high, headphone output",
-        "mode": "30000 640,150,40,135 480,20,6,12",
+        "sound": null,
+        "mode": null,
         "native": false,
         "jack": null
       },
@@ -891,21 +930,6 @@
       },
       {
         "boards": [
-          "g80p8"
-        ],
-        "init": "6a11baebf280a4fbe9ceaa5f1117d104d1a0fd73d7eeac3a85ddb0729f23024b",
-        "volume": "ADC",
-        "reset": "gpio3 PD3 low",
-        "power": "gpio3 PA3 high",
-        "enable": "none",
-        "sticks": "gpio2 PB3 low",
-        "sound": "none",
-        "mode": "30000 640,150,40,135 480,20,6,12",
-        "native": false,
-        "jack": null
-      },
-      {
-        "boards": [
           "g80p9"
         ],
         "init": "6ce5292ae0f36e2827afe5da7bbc2e5d7ff42f7998fdb82f921cc25f1c9fb6d0",
@@ -937,6 +961,7 @@
       },
       {
         "boards": [
+          "eep4",
           "k36p4"
         ],
         "init": "6ce5292ae0f36e2827afe5da7bbc2e5d7ff42f7998fdb82f921cc25f1c9fb6d0",

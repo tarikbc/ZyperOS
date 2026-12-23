@@ -38,6 +38,15 @@ VECTORS = "installer/src-tauri/testdata/stock-trees.json"
 # one R36S-V12 Variant 2's Panel 1 has
 OWN_INIT = {"y02": "clone-v2p1"}
 
+# Boards whose stock trees don't agree on the speaker, nor on which of the
+# panel's two modes is the native one: neither is compared, which leaves these
+# two alike (panel, lines, power, sticks), and the installers show both. Trees
+# for each are about with the amplifier's line, without it, and with it on the
+# headphone output, and R36S-V12 Variant 1 Panel 8 A's own is wrong about it
+# (r36s-panel.py, SPEAKER_FROM_SPKO and STOCK_LINK). One V12 Variant 1's tree
+# named no amplifier, and read as the G80C's
+TREES_DISAGREE = ("v1p8a", "g80p8")
+
 
 def read(path):
     with open(os.path.join(ROOT, path), encoding="utf-8") as f:
@@ -160,6 +169,7 @@ def clone(overlay):
     if len(cards) != 1 or (cards[0] == "simple") == bool(amp):
         fail("%s.dts's sound is not one this reads" % overlay)
     init, mode = commands(overlay)
+    unsure = overlay[len("clone-"):] in TREES_DISAGREE
     return {
         "init": init_sum(init),
         "volume": "ADC",
@@ -168,8 +178,8 @@ def clone(overlay):
         "enable": "none",
         "sticks": line(node(text, "&joypad"), "amux-en-gpios"),
         # From the headphone output, or from the RK817's own class D
-        "sound": (amp or "none") + (", headphone output" if cards == ["amplified"] else ""),
-        "mode": mode,
+        "sound": None if unsure else (amp or "none") + (", headphone output" if cards == ["amplified"] else ""),
+        "mode": None if unsure else mode,
         "native": False,
         "jack": None,
     }
@@ -356,12 +366,15 @@ def vectors(table):
         return commands("clone-" + b if os.path.exists(os.path.join(ROOT, path)) else "panel-" + overlay[b])[0]
 
     for row in table:
-        vendor = row["boards"][0] in ("k36p4", "ultrav1", "ultrav2", "eep1")
+        vendor = row["boards"][0] in ("eep4", "ultrav1", "ultrav2", "eep1")
         add(row["boards"][0], fdt(stock_tree(row, init_of(row), script, vendor)), row["boards"])
     by = {b: r for r in table for b in r["boards"]}
     # A tree for the clones that names the panel's power line on the panel
     r = by["g80p8"]
     add("the panel's power line on the panel itself", fdt(stock_tree(r, init_of(r), script, own_switch=True)), r["boards"])
+    # The trees for it that name a speaker's amplifier, each way they do
+    for amp in ("gpio3 PA7 high", "gpio3 PA7 high, headphone output"):
+        add("the G80C's panel with the speaker on " + amp, fdt(stock_tree(dict(r, sound=amp), init_of(r), script)), r["boards"])
     # The same panel in a mode of its own: both boards that have it
     r = by["ultrav1"]
     add("a mode no board has", fdt(stock_tree(dict(r, mode="40000 " + r["mode"].split(" ", 1)[1]), init_of(r), script)),

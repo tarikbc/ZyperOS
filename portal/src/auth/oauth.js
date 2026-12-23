@@ -5,7 +5,7 @@
 import { gate, NEW_NAME } from "./email.js";
 import { zyper } from "../pages/zyper.js";
 import { html, redirect, cookies, setCookie } from "../http.js";
-import { now, identity, addIdentity, createPerson } from "../db.js";
+import { now, identity, addIdentity, createPerson, pagesChanged } from "../db.js";
 import { randomToken, startSession, currentPerson, safeReturn } from "./session.js";
 import { page } from "../pages/layout.js";
 import { tr } from "../i18n.js";
@@ -137,7 +137,7 @@ export async function mergePeople(db, keep, drop) {
     db.prepare("DELETE FROM interest WHERE person_id = ?").bind(drop),
     db.prepare("INSERT OR IGNORE INTO comment_votes (comment_id, person_id) SELECT comment_id, ? FROM comment_votes WHERE person_id = ?").bind(keep, drop),
     db.prepare("DELETE FROM comment_votes WHERE person_id = ?").bind(drop),
-    ...["requests", "comments", "media", "updates", "identities", "edits"].map(t => db.prepare(`UPDATE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)),
+    ...["requests", "comments", "media", "updates", "identities", "edits", "tips"].map(t => db.prepare(`UPDATE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)),
     db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(drop),
     db.prepare("UPDATE people SET email = NULL, deleted_at = ?, name = 'deleted user' WHERE id = ?").bind(now(), drop),
     db.prepare("UPDATE people SET email = COALESCE(email, ?), blocked = MAX(blocked, ?) WHERE id = ?").bind(dropRow ? dropRow.email : null, dropRow ? dropRow.blocked : 0, keep),
@@ -178,7 +178,8 @@ export async function callback(req, env, provider, url) {
     // One GitHub account a person: its roles come from that one
     if (provider === "github" && !found && await db.prepare("SELECT 1 FROM identities WHERE person_id = ? AND provider = 'github'").bind(id).first()) return failed();
     if (!found) await addIdentity(db, provider, u.id, id, u.login);
-    else if (found.person_id !== id) await mergePeople(db, id, found.person_id);
+    // One of the two accounts goes, with its name (a GET, so index.js does not say so)
+    else if (found.person_id !== id) try { await mergePeople(db, id, found.person_id); } finally { await pagesChanged(env); }
   } else if (found) {
     id = found.person_id;
   } else {

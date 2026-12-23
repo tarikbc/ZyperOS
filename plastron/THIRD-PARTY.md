@@ -306,6 +306,8 @@ Diatom's.
   them (https://github.com/ROCKNIX/distribution, `projects/ROCKNIX/devices/
   RK3326/linux/dts/rockchip/`), unchanged, on the Pixel 2's `rk3326.dtsi`.
 - **Linux** as the Pixel 2's, above, with `board/r36s/linux-r36s.fragment`.
+- **HL-R45H-V22 panel timing and LDO9 configuration** come from the
+  board reference in [Arch R issue #70](https://github.com/archr-linux/Arch-R/issues/70).
 - **The panels' overlays**, `board/r36s/overlays/panel-*.dts` and their
   `.dtbo` builds: facts (each panel's init sequence, mode, size and DSI
   settings) read by `scripts/r36s-panel.py` out of the stock R36S device
@@ -537,5 +539,5 @@ Diatom's.
   buildroot/package/splash/frames.bin, frames-brick.bin,
   frames-brick-light.bin
                    ZyperOS's boot animation, Zyper, from ZyperOS's
-                   tools/genboot.py. GPL-3.0-or-later.
+                   design/tools/genboot.py. GPL-3.0-or-later.
 ```

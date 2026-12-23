@@ -85,7 +85,7 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <form method="post" action="/board/new" class="form" data-draft>
 <input type="hidden" name="kind" value="${kind}">
 ${draft.restart ? html`<input type="hidden" name="restart" value="${draft.restart}">` : ""}${draft.t ? html`<input type="hidden" name="t" value="${draft.t}">` : ""}${draft.hhq ? html`<input type="hidden" name="hhq" value="${draft.hhq}">` : ""}
-${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>${tr("Filled in from your handheld.")}</b> <span>${[draft.handheld ? hhName(draft.handheld) : "", draft.board, draft.found_on === "I don't know" ? tr("I don't know") : draft.found_on, draft.restart ? tr("Last Restart {code}", { code: draft.restart }) : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t ? tr("Your logs come with it.") + " " : ""}${tr("Check it, then say what happened.")}</span></p></div>` : ""}
+${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>${tr("Filled in from your handheld.")}</b> <span>${[draft.handheld ? hhName(draft.handheld) : "", draft.board, draft.found_on === "I don't know" ? tr("I don't know") : draft.found_on, draft.restart ? tr("Last Restart {code}", { code: draft.restart }) : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t ? tr("Your logs come with it.") + " " : kind === "bug" ? html`${tr("If the handheld saved its logs on its card, add {file} once you have sent this.", { file: html`<code>zyperos-logs.tar.gz</code>` })} ` : ""}${tr("Check it, then say what happened.")}</span></p></div>` : ""}
 <div class="field"><label for="title"><span>${tr(c.title)}</span><span class="count" data-count aria-hidden="true">${(draft.title || "").length}/${TITLE_MAX}</span></label>
 <input id="title" name="title" maxlength="${TITLE_MAX}" required value="${draft.title || ""}" autocomplete="off" placeholder="${kind === "bug" ? tr("The screen stays black after sleep") : tr("Hide games I finished")}">
 <div class="similar" data-similar aria-live="polite"></div></div>
@@ -108,7 +108,7 @@ ${error ? html`<p class="err" role="alert">${error}</p>` : ""}
 </form>
 <aside class="box helps">${zyper("", "small")}<h3>${tr("What helps")}</h3><ul class="checks">${(kind === "bug"
   ? [tk("One problem per post"), tk("The steps, one by one"), tk("What you expected instead"), tk("Your handheld and version"), tk("Your logs and pictures, after you send: the page says how")]
-  : [tk("One idea per post"), tk("When you would use it"), tk("Which handheld, if only one"), tk("Pictures, after you send")]).map(t => html`<li>${px("check")}<span>${tr(t)}</span></li>`)}</ul>
+  : [tk("One idea per post"), tk("When you would use it"), tk("Which handheld, if only one"), tk("Pictures, videos and files, after you send")]).map(t => html`<li>${px("check")}<span>${tr(t)}</span></li>`)}</ul>
 ${kind === "bug" ? html`<h3>${tr("If it is about")}</h3><dl class="topics">${[[tk("A game or port"), tk("Its system, and its file name with the type: .gba, .zip.")],
   [tk("A restart or freeze"), tk("The Last Restart code: MENU > About ZyperOS.")], [tk("The card or the Installer"), tk("The card's brand and size.")],
   [tk("Wi-Fi"), tk("Built in, or a USB adapter: its name.")]].map(([t, d]) => html`<dt>${tr(t)}</dt><dd>${tr(d)}</dd>`)}</dl>` : ""}</aside>

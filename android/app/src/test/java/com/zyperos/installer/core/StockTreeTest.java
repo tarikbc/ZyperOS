@@ -111,7 +111,7 @@ public class StockTreeTest {
     /** The tree boot.ini loads is the one read, whatever else is on the card */
     @Test
     public void readsTheTreeTheCardStarts() throws Exception {
-        byte[] panel2 = vectors.get("panel-2").tree, k36 = vectors.get("k36p4").tree;
+        byte[] panel2 = vectors.get("panel-2").tree, k36 = vectors.get("eep4").tree;
         byte[] ini = text("odroidgoa-uboot-config\n\n# load mmc 1:1 ${dtb_loadaddr} old.dtb\nload mmc 1:1 ${loadaddr} Image\n"
                 + "  load mmc 1:1 ${dtb_loadaddr} rk3326-R36S-linux.dtb\r\nbooti\n");
         List<String> none = List.of();
@@ -119,7 +119,7 @@ public class StockTreeTest {
                 "other.dtb", k36, "._other.dtb", text("x"), "old.dtb", k36);
         reads(StockTree.Kind.NO_CARD, none, "", "game.gba", text("x"));
         // One tree and nothing that names it; several, and nothing does
-        reads(StockTree.Kind.READ, List.of("k36p4"), "a.dtb", "a.dtb", k36);
+        reads(StockTree.Kind.READ, List.of("eep4", "k36p4"), "a.dtb", "a.dtb", k36);
         reads(StockTree.Kind.UNCLEAR, none, "", "a.dtb", k36, "b.dtb", panel2);
         // It names two, one that isn't there, or one by a path
         reads(StockTree.Kind.UNCLEAR, none, "", "boot.ini", text("load mmc 1:1 0x1 a.dtb\nload mmc 1:1 0x1 b.dtb\n"), "a.dtb", k36, "b.dtb", panel2);

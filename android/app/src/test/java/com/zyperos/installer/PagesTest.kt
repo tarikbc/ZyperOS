@@ -73,6 +73,23 @@ class PagesTest {
     }
 
     @Test
+    fun readingTheSelectedCardAgainKeepsTheActionChosenForReview() {
+        val initial = at(Step.REVIEW, "r36s", reader(card = r36sCard)).copy(action = Action.FRESH)
+        val selected = pages.selected(initial)!!
+        val reading = initial.copy(readers = listOf(selected.copy(reading = true)))
+        val reread = pages.readersChanged(reading, listOf(selected.copy(card = r36sCard.copy())))
+        assertEquals(Action.FRESH, pages.plan(reread)!!.action)
+        assertEquals(Note(Res(R.string.zy_card_reading_note)), pages.problem(reading, Step.CARD))
+        assertEquals(Note(Res(R.string.zy_need_tick)), pages.problem(reread, Step.REVIEW))
+
+        val ticked = reread.copy(eraseFor = pages.eraseKey(selected))
+        val thatReaderWithAnotherCard = selected.copy(card = r36sCard.copy(label = "OTHER"))
+        val swapped = pages.readersChanged(ticked, listOf(thatReaderWithAnotherCard))
+        assertEquals(Action.UPDATE, swapped.action)
+        assertNull(swapped.eraseFor)
+    }
+
+    @Test
     fun theOnlyReaderIsChosenUpToTheCardStep() {
         val s = pages.setDevice(UiState(), "pixel2")
         assertEquals("r1", pages.readersChanged(s, listOf(reader())).cardKey)
@@ -87,6 +104,81 @@ class PagesTest {
         val stop = pages.blocker(out)!!
         assertEquals(Step.CARD, stop.second)
         assertTrue(stop.first.warn)
+    }
+
+    @Test
+    fun aReaderThatDropsAndComesBackKeepsEveryChoice() {
+        // Each step past the card's, each action, a card with ZyperOS and one without
+        for (step in listOf(Step.ACTION, Step.BOARD, Step.SOURCE, Step.EXTRAS, Step.SYSTEMS, Step.REVIEW)) for (card in listOf(blank, r36sCard)) {
+            val was = at(step, "r36s", reader(card = card)).copy(action = Action.FRESH, board = NOT_SURE)
+            val ticked = was.copy(eraseFor = pages.eraseKey(pages.selected(was)))
+            val gone = pages.readersChanged(ticked, emptyList())
+            assertEquals(Note(Res(R.string.zy_card_gone), true), pages.problem(gone, Step.CARD))
+            // Back under a new key: Android has to be asked again, then the card read again
+            val back = pages.settle(pages.readersChanged(gone, listOf(reader("r2", allowed = false))))
+            assertEquals("r2", back.cardKey)
+            assertEquals(Note(Res(R.string.zy_card_asking)), pages.problem(back, Step.CARD))
+            val read = pages.settle(pages.readersChanged(back, listOf(reader("r2", card = card.copy()))))
+            assertNull(pages.problem(read, Step.CARD))
+            assertEquals(Action.FRESH, read.action)
+            assertEquals(NOT_SURE, read.board)
+            assertEquals(step, read.step)
+            assertNull(read.lost)
+            // The erase is asked about again: the card could have been changed
+            assertNull(read.eraseFor)
+        }
+        // Gone and back between two looks at the list, or back under the same key
+        val erase = at(Step.REVIEW, r = reader(card = pixel2Card)).copy(action = Action.FRESH)
+        val quick = pages.readersChanged(erase, listOf(reader("r2", allowed = false)))
+        assertEquals("r2", quick.cardKey)
+        assertEquals(Action.FRESH, pages.readersChanged(quick, listOf(reader("r2", card = pixel2Card))).action)
+        val same = pages.readersChanged(pages.readersChanged(erase, emptyList()), listOf(reader("r1", allowed = false)))
+        assertEquals(Action.FRESH, pages.readersChanged(same, listOf(reader("r1", card = pixel2Card))).action)
+    }
+
+    @Test
+    fun aReadThatFailsAsTheReaderDropsKeepsEveryChoice() {
+        val erase = at(Step.REVIEW, r = reader(card = blank)).copy(action = Action.FRESH)
+        val failed = pages.settle(pages.readersChanged(erase, listOf(reader(allowed = true).copy(error = Raw("I/O error")))))
+        assertEquals(Note(Raw("I/O error"), true), pages.problem(failed, Step.CARD))
+        assertEquals(Action.FRESH, failed.action)
+        // Read well at the next try, in place or after it went away and came back
+        assertEquals(Action.FRESH, pages.readersChanged(failed, listOf(reader(card = blank))).action)
+        val back = pages.readersChanged(pages.readersChanged(failed, emptyList()), listOf(reader("r2", allowed = false)))
+        assertEquals(Action.FRESH, pages.readersChanged(back, listOf(reader("r2", card = blank))).action)
+        assertEquals(Action.UPDATE, pages.readersChanged(back, listOf(reader("r2", card = pixel2Card))).action)
+    }
+
+    @Test
+    fun anotherCardOrAnotherReaderIsNotTheOneThatDropped() {
+        val erase = at(Step.REVIEW, r = reader(card = blank)).copy(action = Action.FRESH)
+        val gone = pages.readersChanged(erase, emptyList())
+        // Another card in it: what to do is chosen again
+        val back = pages.readersChanged(gone, listOf(reader("r2", allowed = false)))
+        assertEquals(Action.UPDATE, pages.readersChanged(back, listOf(reader("r2", card = pixel2Card))).action)
+        assertNull(pages.readersChanged(back, listOf(reader("r2", card = blank.copy(size = 63_864_569_856)))).action)
+        // Another reader, or two of the same at once: never chosen by itself
+        assertEquals("r1", pages.readersChanged(gone, listOf(reader("r2").copy(id = "other"))).cardKey)
+        assertEquals("r1", pages.readersChanged(gone, listOf(reader("r2"), reader("r3"))).cardKey)
+        // One of the same model that was there all along is not the one that dropped
+        val two = at(Step.REVIEW).copy(readers = listOf(reader(card = pixel2Card), reader("r9", allowed = false)))
+        assertEquals("r1", pages.readersChanged(two, listOf(reader("r9", allowed = false))).cardKey)
+    }
+
+    @Test
+    fun aWriteStartsOnlyForTheReaderItWasMadeReadyFor() {
+        val rel = ReleaseInfo("1.1.2", setOf("pixel2"), Release("v1.1.2", emptyList()))
+        val s = at(Step.REVIEW).copy(action = Action.FRESH, release = rel).let { it.copy(eraseFor = pages.eraseKey(pages.selected(it))) }
+        val working = s.copy(screen = Screen.WORKING, work = Work(pages.plan(s)!!, s.cardKey))
+        assertTrue(pages.ready(working))
+        assertFalse(pages.ready(s))
+        val gone = pages.readersChanged(working, emptyList())
+        assertFalse(pages.ready(gone))
+        val back = pages.readersChanged(pages.readersChanged(gone, listOf(reader("r2", allowed = false))), listOf(reader("r2", card = pixel2Card)))
+        assertFalse(pages.ready(back))
+        // An update has no box to tick: the reader alone tells
+        assertFalse(pages.ready(back.copy(action = Action.UPDATE)))
+        assertTrue(pages.ready(working.copy(action = Action.UPDATE)))
     }
 
     @Test
@@ -342,6 +434,59 @@ class PagesTest {
         // The card chosen is the stock card itself, or no tree was on the one read
         assertNull(pages.stockRead(chosen, tree, 1).inPlace)
         assertNull(pages.stockRead(chosen, found(StockTree.Kind.NO_CARD), 2).inPlace)
+    }
+
+    /** A reader that goes away each time its card is taken out: the swap for the stock card and back keeps every choice */
+    @Test
+    fun theStockCardInAReaderThatDropsKeepsEveryChoice() {
+        val mine = blank.copy(id = 1)
+        val stockCard = blank.copy(id = 2, size = 7_948_206_080)
+        val tree = found(StockTree.Kind.READ, listOf("k36p4"), "a.dtb")
+        fun drop(s: UiState, key: String, card: CardInfo): UiState {
+            val gone = pages.settle(pages.readersChanged(s, emptyList()))
+            val asked = pages.settle(pages.readersChanged(gone, listOf(reader(key, allowed = false))))
+            return pages.settle(pages.readersChanged(asked, listOf(reader(key, card = card))))
+        }
+        val start = at(Step.BOARD, "r36s", reader(card = mine)).copy(action = Action.FRESH, board = "v21")
+        // The stock card in, before it is read as one: still on the Board step, still an erase
+        val swapped = drop(start, "r2", stockCard)
+        assertEquals(Step.BOARD, swapped.step)
+        assertEquals(Action.FRESH, swapped.action)
+        val read = pages.settle(swapped.copy(stock = pages.stockRead(swapped, tree, 2)))
+        assertEquals(2L, read.stock?.inPlace)
+        // Not one to write on any step, and Next says why
+        assertEquals(Note(Res(R.string.zy_card_stock), true), pages.problem(read, Step.CARD))
+        assertEquals(Step.BOARD, pages.next(read).step)
+        // Its own card back: everything as it was chosen
+        val back = drop(read, "r3", mine)
+        assertNull(pages.problem(back, Step.CARD))
+        assertNull(back.lost)
+        assertEquals(listOf(Action.FRESH, "v21", "r3"), listOf(back.action, back.board, back.cardKey))
+        assertEquals(Step.SOURCE, pages.next(back).step)
+        // A read that fails while the card is out waits for the same card
+        val failed = pages.settle(pages.readersChanged(read, listOf(reader("r2", allowed = true).copy(error = Raw("I/O error")))))
+        assertEquals(Action.FRESH, drop(failed, "r3", mine).action)
+        // Never read as the stock card, and the step left: what to do with it is chosen again
+        assertNull(pages.settle(pages.next(swapped)).action)
+        assertNull(pages.settle(pages.next(swapped)).lost)
+    }
+
+    /** A reader that stays plugged in: the card is read again for the review, and once more when it is swapped back */
+    @Test
+    fun theStockCardLeftInAReaderThatStaysIsWaitedOut() {
+        val mine = blank.copy(id = 1)
+        val stockCard = blank.copy(id = 2, size = 7_948_206_080)
+        val start = at(Step.BOARD, "r36s", reader(card = mine)).copy(action = Action.FRESH, board = "v21")
+        val read = start.copy(stock = pages.stockRead(start, found(StockTree.Kind.READ, listOf("k36p4"), "a.dtb"), 2))
+        // Nothing told the app the card was swapped, so Next goes on, and the review reads it
+        assertEquals(Step.SOURCE, pages.next(read).step)
+        val left = pages.settle(pages.readersChanged(read.copy(step = Step.REVIEW), listOf(reader(card = stockCard))))
+        assertEquals(Note(Res(R.string.zy_card_stock), true), pages.problem(left, Step.CARD))
+        assertEquals(Action.FRESH, left.action)
+        assertFalse(pages.ready(left))
+        val back = pages.settle(pages.readersChanged(left, listOf(reader(card = mine))))
+        assertNull(pages.problem(back, Step.CARD))
+        assertEquals(listOf(Action.FRESH, "v21"), listOf(back.action, back.board))
     }
 
     private fun found(kind: StockTree.Kind, boards: List<String> = emptyList(), file: String = "") = StockTree.Found(kind, boards, file)
