@@ -90,21 +90,21 @@ static void covers_cancel(void)
 static int lyrics_begin(void)
 {
 	const char *base = getenv("ZYPEROS_LRCLIB_URL");
-	lyrrun_job *jobs;
-	int n = 0;
+	lyrrun_list songs;
+	int n;
 
 	/* Get Lyrics' panel is open over the lane: its run is the one, as the
 	 * covers' is (covers_begin), and its list of songs asked about stays
 	 * open for it */
 	if (music_lyrics_panel()) return 0;
-	if (!(jobs = music_lyrics_jobs(&n)) || n <= 0 ||
-	    !lyrrun_begin(jobs, n, "/tmp/zyperos-lrclib-lane.json", base && base[0] ? base : LF_BASE,
+	if (!music_lyrics_songs(&songs)) { music_lyrics_end(false); return 0; }
+	n = songs.n;
+	/* The list is the run's from here, begun or not */
+	if (!lyrrun_begin(&songs, music_lyrics_job, "/tmp/zyperos-lrclib-lane.json", base && base[0] ? base : LF_BASE,
 	                  T(S_MUSICLIB_ART_NO_NETWORK), T(S_MP4_LYR_BUSY))) {
-		free(jobs);
 		music_lyrics_end(false);
 		return 0;
 	}
-	free(jobs);
 	fprintf(stderr, "downloads: music: %d song%s to ask about\n", n, n == 1 ? "" : "s");
 	return n;
 }
@@ -184,15 +184,15 @@ void musicdl_status_get(musicdl_status *st)
 /* ---- the count ---------------------------------------------------------------------- */
 
 static struct {
-	lyrrun_job *jobs;        /* the songs that may lack words, their .lrc looked for one by one */
-	int n, at;
+	lyrrun_list songs;       /* the songs that may lack words, their .lrc looked for one by one */
+	int at;
 	int covers, lyrics;
 	bool started, known;
 } g_cnt;
 
 void musicdl_count_again(void)
 {
-	free(g_cnt.jobs);
+	lyrrun_list_free(&g_cnt.songs);
 	memset(&g_cnt, 0, sizeof g_cnt);
 }
 
@@ -210,20 +210,19 @@ bool musicdl_count_step(unsigned budget_ms)
 		g_cnt.started = true;
 		if (aj) g_cnt.covers = mp4_art_jobs(aj, g_mp4.nalbums);
 		free(aj);
-		g_cnt.jobs = music_lyrics_jobs(&g_cnt.n);
+		music_lyrics_songs(&g_cnt.songs);
 		/* The list of songs asked about lately was only read: let it go */
 		music_lyrics_end(false);
-		if (!g_cnt.jobs) g_cnt.n = 0;
 		return true;
 	}
-	while (g_cnt.at < g_cnt.n) {
-		const lyrrun_job *j = &g_cnt.jobs[g_cnt.at++];
+	while (g_cnt.at < g_cnt.songs.n) {
+		char lrc[LIB_PATH * 2];
 
-		if (stat(j->lrc, &sb) != 0 || sb.st_size <= 0) g_cnt.lyrics++;
+		if (music_lyrics_file(g_cnt.songs.song[g_cnt.at++], lrc, sizeof lrc) &&
+		    (stat(lrc, &sb) != 0 || sb.st_size <= 0)) g_cnt.lyrics++;
 		if (plat_now_ms() - t0 >= budget_ms) return true;
 	}
-	free(g_cnt.jobs);
-	g_cnt.jobs = NULL;
+	lyrrun_list_free(&g_cnt.songs);
 	g_cnt.known = true;
 	return false;
 }

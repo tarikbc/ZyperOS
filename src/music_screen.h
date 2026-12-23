@@ -28,12 +28,17 @@ mp4_exit music_lyrics(app *a);
  * and written beside each song (src/lyrrun.h), behind a panel that counts
  * them; B stops it */
 void music_lyrics_get(app *a);
-/* Get Lyrics' three halves for a run that is not that screen's (Downloads'
- * music lane, src/musicdl.h): the songs to ask about (the caller's to
- * free; NULL none), with the list of the songs asked about lately opened;
- * what a step settled (a song with no words remembered, the Lyrics page
- * told of words that came); and the end, the list kept and let go */
-lyrrun_job *music_lyrics_jobs(int *count);
+/* Get Lyrics' halves for a run that is not that screen's (Downloads' music
+ * lane, src/musicdl.h): the songs to ask about, by their paths (false: none
+ * could be listed; `out` is the caller's, for lyrrun_begin or
+ * lyrrun_list_free), with the list of the songs asked about lately opened;
+ * a song's job when its turn comes (the run's lyrrun_job_fn); where a
+ * song's words go, whole; what a step settled (a song with no words
+ * remembered, the Lyrics page told of words that came); and the end, the
+ * list kept and let go */
+bool music_lyrics_songs(lyrrun_list *out);
+bool music_lyrics_job(const char *song, lyrrun_job *out);
+bool music_lyrics_file(const char *song, char *out, size_t n);
 void music_lyrics_took(const lyrrun_status *st);
 void music_lyrics_end(bool asked_any);
 /* Get Lyrics' own panel is open, with its run or about to start it: the lane

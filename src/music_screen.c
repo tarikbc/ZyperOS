@@ -2121,40 +2121,80 @@ mp4_exit music_lyrics(app *a)
 #define LYR_ASK_AGAIN_S (30LL * 24 * 3600)
 #define LYR_ASKED_FILE  ".media/lyrics-asked.tsv"    /* under Music/, as the plays' record (src/mp4plays.h) */
 
-/* The songs to ask about, the caller's to free: every song whose tags carry
- * no words and that was not asked about lately. One that has its .lrc file
- * is passed over by the run when its turn comes (src/lyrrun.h). */
-static lyrrun_job *lyrics_jobs(const mp_plays *asked, int *count)
+static int asked_by_song(const void *a, const void *b)
+{
+	return strcmp((*(const mp_play *const *)a)->song, (*(const mp_play *const *)b)->song);
+}
+
+static int asked_find(const void *song, const void *el)
+{
+	return strcmp(song, (*(const mp_play *const *)el)->song);
+}
+
+bool music_lyrics_file(const char *song, char *out, size_t n)
+{
+	char lrc[LIB_PATH + 8];
+
+	return lyr_file_for(song, lrc, (int)sizeof lrc) && snprintf(out, n, "%s/%s", g_mp4_root, lrc) < (int)n;
+}
+
+bool music_lyrics_job(const char *song, lyrrun_job *j)
 {
 	const ms_lib *m = music();
-	lyrrun_job *jobs;
-	const long long now = (long long)time(NULL);
-	char lrc[LIB_PATH + 8];
-	int n = 0, i, k;
+	const int at = song_at(m, song);
+	const mi_song *g;
+	const ms_song *s;
 
-	*count = 0;
-	if (!m || !(jobs = calloc((size_t)m->nsongs + 1, sizeof *jobs))) return NULL;
+	if (at < 0) return false;
+	s = &m->songs[at];
+	g = mp4idx_song(song);
+	memset(j, 0, sizeof *j);
+	if (!s->artist[0] || !music_lyrics_file(song, j->lrc, sizeof j->lrc)) return false;
+	snprintf(j->song, sizeof j->song, "%s", song);
+	snprintf(j->title, sizeof j->title, "%s", s->title);
+	snprintf(j->artist, sizeof j->artist, "%s", s->artist);
+	snprintf(j->album, sizeof j->album, "%s", g && g->album[0] ? g->album : g_mp4.albums[s->album].name);
+	j->seconds = (s->ms + 500) / 1000;
+	return true;
+}
+
+/* The songs to ask about, into `out`: every song whose tags carry no words
+ * and that was not asked about lately, by its path. One that has its .lrc
+ * file is passed over by the run when its turn comes (src/lyrrun.h), and
+ * each song's job is made then too (music_lyrics_job).
+ *
+ * The songs asked about lately are looked up in a list in their paths'
+ * order. Each song was compared with every one of them before: ten thousand
+ * songs with no words anywhere were a hundred million comparisons, on the
+ * thread that draws. */
+static bool lyrics_songs(const mp_plays *asked, lyrrun_list *out)
+{
+	const ms_lib *m = music();
+	const long long now = (long long)time(NULL);
+	const mp_play **lately;
+	char lrc[LIB_PATH + 8];
+	int nl = 0, i;
+
+	memset(out, 0, sizeof *out);
+	if (!m || !(lately = calloc((size_t)asked->n + 1, sizeof *lately))) return false;
+	for (i = 0; i < asked->n; i++)
+		if (now - asked->plays[i].last < LYR_ASK_AGAIN_S) lately[nl++] = &asked->plays[i];
+	qsort(lately, (size_t)nl, sizeof *lately, asked_by_song);
 	for (i = 0; i < m->nsongs; i++) {
 		const ms_song *s = &m->songs[m->order[i]];
 		const char *path = g_mp4.tracks[s->track].path;
 		const mi_song *g = mp4idx_song(path);
-		lyrrun_job *j = &jobs[n];
-		bool lately = false;
 
 		if ((g && g->lyrics == MI_LYRICS_TAG) || !s->artist[0] || !lyr_file_for(path, lrc, (int)sizeof lrc)) continue;
-		for (k = 0; k < asked->n && !lately; k++)
-			lately = now - asked->plays[k].last < LYR_ASK_AGAIN_S && !strcmp(asked->plays[k].song, path);
-		if (lately) continue;
-		snprintf(j->song, sizeof j->song, "%s", path);
-		snprintf(j->title, sizeof j->title, "%s", s->title);
-		snprintf(j->artist, sizeof j->artist, "%s", s->artist);
-		snprintf(j->album, sizeof j->album, "%s", g && g->album[0] ? g->album : g_mp4.albums[s->album].name);
-		j->seconds = (s->ms + 500) / 1000;
-		snprintf(j->lrc, sizeof j->lrc, "%s/%s", g_mp4_root, lrc);
-		n++;
+		if (bsearch(path, lately, (size_t)nl, sizeof *lately, asked_find)) continue;
+		if (!lyrrun_list_add(out, path)) {
+			lyrrun_list_free(out);
+			free(lately);
+			return false;
+		}
 	}
-	*count = n;
-	return jobs;
+	free(lately);
+	return true;
 }
 
 /* The songs LRCLIB had no words for, kept between runs (LYR_ASKED_FILE):
@@ -2168,7 +2208,7 @@ static void asked_file(char *out, size_t n)
 	snprintf(out, n, "%s/Music/" LYR_ASKED_FILE, g_mp4_root);
 }
 
-lyrrun_job *music_lyrics_jobs(int *count)
+bool music_lyrics_songs(lyrrun_list *out)
 {
 	char file[LIB_PATH * 2];
 
@@ -2178,7 +2218,7 @@ lyrrun_job *music_lyrics_jobs(int *count)
 		g_asked_open = true;
 		g_asked_unsaved = 0;
 	}
-	return lyrics_jobs(&g_asked, count);
+	return lyrics_songs(&g_asked, out);
 }
 
 void music_lyrics_took(const lyrrun_status *st)
@@ -2232,7 +2272,7 @@ static void lyrics_get(app *a)
 {
 	const char *base = getenv("ZYPEROS_LRCLIB_URL");
 	char head[400], fit[200], where[64], counts[160];
-	lyrrun_job *jobs;
+	lyrrun_list songs;
 	lyrrun_status st;
 	menu_row rows[3];
 	bool working, done = false;
@@ -2250,13 +2290,13 @@ static void lyrics_get(app *a)
 	 * beside it; on its covers the lane would start its lyrics under this
 	 * panel, and the two would step one run */
 	if (g_asked_open || musicdl_running()) { uisound_play(DS_SOUND_DENY); return; }
-	if (!(jobs = music_lyrics_jobs(&n))) { music_lyrics_end(false); return; }
+	if (!music_lyrics_songs(&songs)) { music_lyrics_end(false); return; }
+	n = songs.n;
 	/* The one async slot, which another screen's request may still hold
 	 * (album_art_screen gives it up first too) */
 	sync_abandon();
-	working = lyrrun_begin(jobs, n, "/tmp/zyperos-lrclib.json", base && base[0] ? base : LF_BASE,
+	working = lyrrun_begin(&songs, music_lyrics_job, "/tmp/zyperos-lrclib.json", base && base[0] ? base : LF_BASE,
 	                       T(S_MUSICLIB_ART_NO_NETWORK), T(S_MP4_LYR_BUSY));
-	free(jobs);
 	memset(&st, 0, sizeof st);
 	fprintf(stderr, "lyrics: %d song%s to ask about\n", n, n == 1 ? "" : "s");
 	plat_input_flush();
