@@ -4,6 +4,7 @@
 #include "macfiles.h"
 #include "sheet.h"
 #include "titletext.h"
+#include "wadnames.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -420,7 +421,9 @@ void lib_display_title(db *d, const char *folder, const char *file,
 {
 	if (db_user_title(d, folder, file, out, n)) return;
 	if (file_title(name, out, n)) return;
-	if (!db_game_title(d, folder, file, out, n)) lib_title(name, out, n);
+	if (db_game_title(d, folder, file, out, n)) return;
+	if (wad_title(file)) snprintf(out, n, "%s", wad_title(file));
+	else lib_title(name, out, n);
 }
 
 /* The launch path past the folders of games it is kept in, when `dir` is
@@ -784,7 +787,7 @@ bool lib_read_fault(int err)
 /* lib_refresh_title's answer for a fresh entry, from the folder's names
  * read at once, in lib_display_title's order: the player's name, the file's
  * whole name under Game Names' File Name, the stored title as db_game_title
- * gives it, else the cleaned filename. */
+ * gives it, a Doom game's own (wadnames.h), else the cleaned filename. */
 static void scan_title(const db_titles *users, const db_titles *titles, game_entry *e)
 {
 	const char *user = db_titles_find(users, e->file), *stored = db_titles_find(titles, e->file);
@@ -793,6 +796,7 @@ static void scan_title(const db_titles *users, const db_titles *titles, game_ent
 	if (user) title_text(user, title, sizeof title);
 	if (!title[0] && file_title(e->name, title, sizeof title)) stored = NULL;
 	if (!title[0] && stored) title_text(stored, title, sizeof title);
+	if (!title[0] && wad_title(e->file)) snprintf(title, sizeof title, "%s", wad_title(e->file));
 	if (!title[0]) lib_title(e->name, title, sizeof title);
 	memcpy(e->title, title, sizeof e->title);
 }

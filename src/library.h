@@ -159,7 +159,8 @@ void lib_title(const char *name, char *out, size_t n);
  * whose file keeps its name), under Game Names' File Name (lib_names_set) the
  * file's whole name, `name` as the scan keeps it; the stored title (MENU >
  * Downloads' Names and Details, else what es_import took from a
- * gamelist.xml); the file's name tidied (lib_title). */
+ * gamelist.xml); a Doom game's own name (wadnames.h); the file's name tidied
+ * (lib_title). */
 void lib_display_title(db *d, const char *folder, const char *file,
                        const char *name, char *out, size_t n);
 

@@ -84,6 +84,10 @@ static void bios_sizes_apply(system_cfg *s, const fw_line *fw, int nfw)
 	names_sized(s->type_bios, s->type_bios_bytes, s->type_bios_md5, fw, nfw);
 }
 
+static bool g_two_sticks;
+
+void cfg_two_sticks_set(bool both) { g_two_sticks = both; }
+
 /* sys|display name|rom folder|core|tag|card|RRGGBB|extensions */
 bool cfg_load_systems(const char *path, systems_cfg *out)
 {
@@ -91,7 +95,7 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 	FILE *f = fopen(path, "r");
 	if (!f) return false;
 	char line[1024];
-	/* power|tag|level, map|tag|spec, controller|tag|n, stick|tag|dpad,
+	/* power|tag|level, map|tag|spec, map2|tag|spec, controller|tag|n, stick|tag|dpad,
 	 * rumble|tag|percent, bios|tag|names (and bios|tag|names|extensions), es|tag|names and
 	 * needs|tag|what lines, applied
 	 * once every system is read, so they may sit anywhere in the file; and
@@ -203,7 +207,8 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 			}
 			continue;
 		}
-		if (n == 3 && (!strcmp(fld[0], "power") || !strcmp(fld[0], "map") || !strcmp(fld[0], "pace") ||
+		if (n == 3 && (!strcmp(fld[0], "power") || !strcmp(fld[0], "map") || !strcmp(fld[0], "map2") ||
+		               !strcmp(fld[0], "pace") ||
 		               !strcmp(fld[0], "controller") || !strcmp(fld[0], "stick") ||
 		               !strcmp(fld[0], "lstick") ||
 		               !strcmp(fld[0], "rumble") || !strcmp(fld[0], "needs") ||
@@ -246,6 +251,8 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 			}
 			else if (!strcmp(extra[i].kind, "map"))
 				snprintf(s->map, sizeof s->map, "%s", extra[i].value);
+			else if (!strcmp(extra[i].kind, "map2"))
+				continue;   /* below, over a map| line wherever each is */
 			else if (!strcmp(extra[i].kind, "stick"))
 				snprintf(s->stick, sizeof s->stick, "%s", extra[i].value);
 			else if (!strcmp(extra[i].kind, "stickoff"))
@@ -277,6 +284,10 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 			else
 				s->controller = (unsigned)strtoul(extra[i].value, NULL, 10);
 		}
+	for (int i = 0; g_two_sticks && i < nextra; i++)
+		for (int k = 0; k < out->count; k++)
+			if (!strcmp(extra[i].kind, "map2") && !strcmp(out->systems[k].tag, extra[i].tag))
+				snprintf(out->systems[k].map, sizeof out->systems[k].map, "%s", extra[i].value);
 	/* The files a shelf's core needs from the player, for a core it lists */
 	for (int i = 0; i < nbr; i++)
 		for (int k = 0; k < out->count; k++) {

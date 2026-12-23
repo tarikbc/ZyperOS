@@ -10603,7 +10603,9 @@ shelf names its games:
 - **Short**, as it ships, and nothing changes for anyone who never sets it:
   the downloaded name (MENU > Downloads' Names, or a gamelist.xml's), else
   the file's name less its brackets, its article in front (`lib_title`):
-  "Final Fantasy VII", "The Legend of Zelda - Link's Awakening".
+  "Final Fantasy VII", "The Legend of Zelda - Link's Awakening". Between the
+  two, a Doom game (`src/wadnames.h`): PrBoom and mods look an IWAD up by its
+  file name, so `freedoom1.wad` keeps it and is shown as "Freedoom: Phase 1".
 - **File Name**: the file's whole name, every bracket in it, less the
   extension, its article where the file has it: "Final Fantasy VII (USA)
   (Disc 1)", "Legend of Zelda, The - Link's Awakening (USA, Europe) (Rev 2)".
@@ -11701,7 +11703,8 @@ the few games with a wheel, a dial or a paddle still read the stick as that.
 Not the systems with a stick of their own (the Atari 5200's and the
 Vectrex's analog joysticks, the Saturn's 3D pad, the DualShock, the N64, the
 Dreamcast, NAOMI, Atomiswave, the PSP), nor a core that reads the stick as
-something else (PrBoom moves with it, freej2me's keypad, ScummVM's pointer).
+something else (PrBoom walks and steps sideways with it, by
+`mk/patches/prboom-sticks.patch`, freej2me's keypad, ScummVM's pointer).
 `check-lstick` fails on a system in neither list.
 
 **How it moves.** As the stick moves the launcher's lists
