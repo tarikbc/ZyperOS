@@ -10882,8 +10882,11 @@ or the card lacks ignored. Its details page (X on the game) has the
 **Core** row it always had on a shelf of two cores, now stepped by Left,
 Right or A: the shelf's, said as the shelf's ("mgba (Shelf's)"), then each
 core the shelf offers, round, kept at once; the shelf's removes the key.
-The shelf's Core row and its other games stay as they were. Only the
-Link Cable's question sets it from a game. Its value is Off, Waiting (this one hosts
+The shelf's Core row and its other games stay as they were, also when a
+shelf came or went while the game ran (the first game ever puts Recents
+on the home and moves every shelf): the core goes back by the system's
+tag, never by its place (`core_lend`, `core_return`,
+src/launch_screen.c). Only the Link Cable's question sets it from a game. Its value is Off, Waiting (this one hosts
 and the other has not joined), Linked, or Lost (the other one went). With no
 adapter in, the row is quiet and says Needs Wi-Fi (12's one name for no
 network). The Pixel 2 and the Brick (`plat_link_wifi`, the hotspot it is

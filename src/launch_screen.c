@@ -944,12 +944,32 @@ static void launch_on(app *a);
  * is back after. Not over a core px2-open named (g_launch_core_named). */
 bool g_launch_core_named;
 
+void core_lend(app *a, int sys, const char *core, core_loan *l)
+{
+	system_cfg *s = &a->sys.systems[sys];
+
+	snprintf(l->tag, sizeof l->tag, "%s", s->tag);
+	snprintf(l->was, sizeof l->was, "%s", s->core);
+	snprintf(l->lent, sizeof l->lent, "%s", core);
+	snprintf(s->core, sizeof s->core, "%s", core);
+}
+
+void core_return(app *a, const core_loan *l)
+{
+	int i = sys_at_tag(a, l->tag);
+
+	if (i >= 0 && !strcmp(a->sys.systems[i].core, l->lent))
+		snprintf(a->sys.systems[i].core, sizeof a->sys.systems[i].core, "%s", l->was);
+}
+
 void launch(app *a)
 {
 	sysview *v = &a->view[a->sys_cursor];
-	system_cfg *s;
-	char was[CFG_STR], own[CFG_STR];
+	const system_cfg *s;
+	char own[CFG_STR];
+	core_loan loan;
 	bool swap;
+	int o;
 
 	if (v->list.count <= 0 || v->cursor < 0 || v->cursor >= v->list.count) {
 		launch_on(a);
@@ -958,17 +978,17 @@ void launch(app *a)
 	/* A second card's game while its card is out: nothing starts, and the
 	 * pop-up says where the card goes (DESIGN.md "A second card") */
 	if (card2_shelf_deny(&v->list.items[v->cursor])) return;
-	s = &a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)];
+	o = shelf_owner(a, a->sys_cursor, v->cursor);
+	s = &a->sys.systems[o];
 	swap = !g_launch_core_named && core_game_get(s, v->list.items[v->cursor].file, own, sizeof own) &&
 	       strcmp(own, s->core);
 	if (swap) {
-		snprintf(was, sizeof was, "%s", s->core);
-		snprintf(s->core, sizeof s->core, "%s", own);
+		core_lend(a, o, own, &loan);
 		fprintf(stderr, "core: %s starts on its own %s (the shelf's %s)\n",
-		        v->list.items[v->cursor].file, own, was);
+		        v->list.items[v->cursor].file, own, loan.was);
 	}
 	launch_on(a);
-	if (swap) snprintf(s->core, sizeof s->core, "%s", was);
+	if (swap) core_return(a, &loan);
 }
 /* A resume the start does not hand Diatom (another language, another
  * core, another BIOS, another battery save) is kept, its picture with it:
@@ -1038,6 +1058,8 @@ static void launch_on(app *a)
 	 * so, and a second Diatom that would fail the same way is not started */
 	bool core_said = false;
 	char core_msg[320] = "";
+	/* The game and its system by name, for when the shelves have moved */
+	char picked[LIB_PATH], tag[CFG_STR];
 	/* A DS game's resume by its language (ds_resume_fresh): what it will
 	 * run in, whether it starts fresh, and its auto state as it was */
 	char ds_lang[16] = "";
@@ -1059,6 +1081,8 @@ static void launch_on(app *a)
 	int n = 0;
 
 	if (v->list.count == 0) return;
+	snprintf(picked, sizeof picked, "%s", v->list.items[v->cursor].file);
+	snprintf(tag, sizeof tag, "%s", s->tag);
 	/* Not beside File Transfer: the game takes the loop that moves the files
 	 * (2026-11-06). Closed for it, or the player says when. */
 	if (!xs_before_game(a)) return;
@@ -1066,6 +1090,16 @@ static void launch_on(app *a)
 	 * first, while the loading picture says so, and two saves of it met
 	 * asked about; B on that question leaves the game unstarted */
 	if (!sync_before_game(a, a->sys_cursor, v->cursor)) return;
+	/* Either may have moved the shelves (a file that arrived, Recents
+	 * coming with another handheld's plays): the game where it is now */
+	v = &a->view[a->sys_cursor];
+	o = sys_at_tag(a, tag);
+	if (o < 0 || v->cursor < 0 || v->cursor >= v->list.count ||
+	    shelf_owner(a, a->sys_cursor, v->cursor) != o || strcmp(v->list.items[v->cursor].file, picked)) {
+		fprintf(stderr, "launch: %s left its shelf as Sync read it again\n", picked);
+		return;
+	}
+	s = &a->sys.systems[o];
 	/* The grid's rows ahead let go: the game gets their memory
 	 * (DESIGN.md 11.47) */
 	if (v->grid && v->gm.set) evict_grid(v, gg_cols(&v->gm), true);
@@ -2060,7 +2094,8 @@ static void launch_on(app *a)
 	if (start_failed) {
 		tick_theme(a);
 		render(a);
-		coreopts_start_failed(a, s);
+		/* Its system where it is now: Recents or Screenshots may have come */
+		if ((o = sys_at_tag(a, tag)) >= 0) coreopts_start_failed(a, &a->sys.systems[o]);
 	}
 	/* The shelf's first frame, not a screen over it: px2-open's commands
 	 * wait for the shelf's own turn (ctl_shelf_turn) a moment later, as on
