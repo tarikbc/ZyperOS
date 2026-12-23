@@ -91,8 +91,56 @@ pub fn write_here(
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
+    write_on(&Reader, card_id, action, source, card_bytes, card_key, closed, pico8, board, handheld, home_off, progress, cancel)
+}
+
+/// How the write reaches the card: this computer's own disks (Reader), or a
+/// test's, which can change the card at any step
+trait Reach {
+    type Card: crate::writer::Card;
+    fn writable(&self, id: &str, size: u64, key: &str) -> Result<(), String>;
+    fn open(&self, id: &str) -> Result<Self::Card, String>;
+    fn still(&self, id: &str, size: u64, key: &str) -> Result<(), String>;
+    fn close(&self, card: Self::Card, id: &str);
+}
+
+struct Reader;
+
+impl Reach for Reader {
+    type Card = crate::device::DeviceCard;
+    fn writable(&self, id: &str, size: u64, key: &str) -> Result<(), String> {
+        crate::cards::writable(id, size, key)
+    }
+    fn open(&self, id: &str) -> Result<Self::Card, String> {
+        crate::device::open(id)
+    }
+    fn still(&self, id: &str, size: u64, key: &str) -> Result<(), String> {
+        crate::cards::still(id, size, key)
+    }
+    fn close(&self, card: Self::Card, id: &str) {
+        crate::device::close(card, id)
+    }
+}
+
+/// write_here, on the card `reach` opens
+#[allow(clippy::too_many_arguments)]
+fn write_on<R: Reach>(
+    reach: &R,
+    card_id: &str,
+    action: Action,
+    source: &Path,
+    card_bytes: u64,
+    card_key: &str,
+    closed: &crate::closed::Fetched,
+    pico8: Option<&Path>,
+    board: Option<&str>,
+    handheld: Option<&str>,
+    home_off: &[String],
+    progress: &mut dyn FnMut(Progress),
+    cancel: &AtomicBool,
+) -> Result<(), String> {
     let cancelled = || cancel.load(Ordering::Relaxed);
-    crate::cards::writable(card_id, card_bytes, card_key)?;
+    reach.writable(card_id, card_bytes, card_key)?;
     let len = crate::image::size(source).map_err(|e| format!("Reading the image: {e}"))?;
     let plain = || crate::image::open(source);
     // Checked again here, which is root on Linux: exactly these bytes go on
@@ -171,7 +219,7 @@ pub fn write_here(
             .flatten()
             .filter(|d| d.spec().panels.is_some() || !d.spec().boards.is_empty())
             .ok_or("This image's handheld has no board to keep. Nothing was written.")?;
-        let mut card = crate::device::open(card_id)?;
+        let mut card = reach.open(card_id)?;
         let over = match device.spec().panels {
             Some(panels) => crate::panels::on_device(&mut card, panels)
                 .and_then(|row| build(row.filter(|r| r.panel.is_some()).map(|r| r.id), None)),
@@ -181,18 +229,18 @@ pub fn write_here(
         match over {
             Ok(over) => (over, card),
             Err(e) => {
-                crate::device::close(card, card_id);
+                reach.close(card, card_id);
                 return Err(e);
             }
         }
     } else {
         let over = build(board, None)?;
-        (over, crate::device::open(card_id)?)
+        (over, reach.open(card_id)?)
     };
     // The disk now open is the card chosen, not one put in its reader while
     // the system asked for the password
-    if let Err(e) = crate::cards::still(card_id, card_bytes, card_key) {
-        crate::device::close(card, card_id);
+    if let Err(e) = reach.still(card_id, card_bytes, card_key) {
+        reach.close(card, card_id);
         return Err(e);
     }
     let open = || -> std::io::Result<Box<dyn std::io::Read + Send>> {
@@ -206,7 +254,7 @@ pub fn write_here(
         Some(skip) => crate::writer::update(&mut card, &open, len, skip, ROOT, progress, &cancelled).map(|_| ()),
         None => crate::writer::fresh(&mut card, &open, len, card_bytes, progress, &cancelled),
     };
-    crate::device::close(card, card_id);
+    reach.close(card, card_id);
     result
 }
 
@@ -460,6 +508,97 @@ mod tests {
         assert!(parse_line("something else").is_none());
         assert_eq!(Action::parse("fresh").map(Action::word), Some("fresh"));
         assert_eq!(Action::parse("update").map(Action::word), Some("update"));
+    }
+
+    /// A reader whose card is changed for another at one step of the write
+    struct Swapped {
+        cards: [Memory; 2],
+        there: std::cell::Cell<usize>,
+        at: &'static str,
+        closed: std::cell::Cell<bool>,
+    }
+
+    #[derive(Clone)]
+    struct Memory(std::rc::Rc<std::cell::RefCell<std::io::Cursor<Vec<u8>>>>);
+    impl std::io::Read for Memory {
+        fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> { self.0.borrow_mut().read(b) }
+    }
+    impl std::io::Write for Memory {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> { self.0.borrow_mut().write(b) }
+        fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+    impl std::io::Seek for Memory {
+        fn seek(&mut self, p: std::io::SeekFrom) -> std::io::Result<u64> { self.0.borrow_mut().seek(p) }
+    }
+    impl crate::writer::Card for Memory {
+        fn sync(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+
+    const CARD: usize = 128 * 512;
+
+    impl Swapped {
+        fn swap(&self, step: &str) {
+            if self.at == step {
+                self.there.set(1);
+            }
+        }
+        fn is(&self, size: u64, key: &str) -> Result<(), String> {
+            let now = ["mine", "another"][self.there.get()];
+            crate::cards::still_in(Some((CARD as u64, now.to_string())), size, key)
+        }
+        fn bytes(&self, card: usize) -> Vec<u8> {
+            self.cards[card].0.borrow().get_ref().clone()
+        }
+    }
+    impl Reach for Swapped {
+        type Card = Memory;
+        fn writable(&self, _: &str, size: u64, key: &str) -> Result<(), String> { self.is(size, key) }
+        fn open(&self, _: &str) -> Result<Memory, String> {
+            self.swap("before the open");
+            let card = self.cards[self.there.get()].clone();
+            self.swap("after the open");
+            Ok(card)
+        }
+        fn still(&self, _: &str, size: u64, key: &str) -> Result<(), String> { self.is(size, key) }
+        fn close(&self, _: Memory, _: &str) { self.closed.set(true) }
+    }
+
+    /// The card chosen is in the reader when it is checked, and another when
+    /// it is opened (the password prompt was up) or right after: neither is
+    /// written, as an erase would have
+    #[test]
+    fn a_card_changed_after_the_check_is_not_written() {
+        let mut image = vec![7u8; 64 * 512];
+        image[..34 * 512].fill(0);
+        image[446 + 4] = 0x0C;
+        image[446 + 8] = 40;
+        image[446 + 12] = 24;
+        image[510..512].copy_from_slice(&[0x55, 0xAA]);
+        let source = std::env::temp_dir().join(format!("zyperos-changed-card-{}", std::process::id()));
+        std::fs::write(&source, &image).unwrap();
+        let run = |at: &'static str| {
+            let reach = Swapped {
+                cards: [1u8, 2].map(|b| Memory(std::rc::Rc::new(std::cell::RefCell::new(std::io::Cursor::new(vec![b; CARD]))))),
+                there: std::cell::Cell::new(0),
+                at,
+                closed: std::cell::Cell::new(false),
+            };
+            let result = write_on(&reach, "disk4", Action::Fresh, &source, CARD as u64, "mine", &Default::default(), None, None,
+                                  None, &[], &mut |_| {}, &AtomicBool::new(false));
+            assert!(reach.closed.get(), "{at}: the card is let go");
+            (result, reach)
+        };
+        for at in ["before the open", "after the open"] {
+            let (result, reach) = run(at);
+            assert!(result.unwrap_err().ends_with("Nothing was written."), "{at}");
+            assert!(reach.bytes(0) == vec![1; CARD] && reach.bytes(1) == vec![2; CARD], "{at}: a card was written");
+        }
+        // The same write, with the card left in its reader
+        let (result, reach) = run("never");
+        std::fs::remove_file(&source).unwrap();
+        assert_eq!(result, Ok(()));
+        assert!(reach.bytes(0)[..image.len()] == image[..]);
+        assert!(reach.bytes(1) == vec![2; CARD]);
     }
 
     /// The Android app's update (installer-data.json) starts where this one

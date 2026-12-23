@@ -1320,7 +1320,7 @@ pub fn still(id: &str, size: u64, key: &str) -> Result<(), String> {
 }
 
 /// still, of the disk's size and key as they are now
-fn still_in(now: Option<(u64, String)>, size: u64, key: &str) -> Result<(), String> {
+pub(crate) fn still_in(now: Option<(u64, String)>, size: u64, key: &str) -> Result<(), String> {
     match now {
         Some((s, k)) if s == size && k == key => Ok(()),
         _ => Err(format!("{CHANGED} Nothing was written.")),

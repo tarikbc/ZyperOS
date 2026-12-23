@@ -24,9 +24,8 @@ import eu.depau.etchdroid.getProgressActivityPendingIntent
 import eu.depau.etchdroid.getProgressUpdateIntent
 import eu.depau.etchdroid.massstorage.BlockDeviceInputStream
 import eu.depau.etchdroid.massstorage.BlockDeviceOutputStream
-import com.zyperos.installer.Action
-import com.zyperos.installer.AnotherCardException
 import com.zyperos.installer.CardHold
+import com.zyperos.installer.ChosenCard
 import com.zyperos.installer.FlashDrive
 import com.zyperos.installer.FlashDriveRefusedException
 import com.zyperos.installer.Preparer
@@ -34,11 +33,8 @@ import com.zyperos.installer.UpdateRefusedException
 import com.zyperos.installer.UpdateRegistry
 import com.zyperos.installer.Writes
 import com.zyperos.installer.ZyperData
-import com.zyperos.installer.core.CardProbe
 import com.zyperos.installer.core.Inquiry
 import com.zyperos.installer.core.UpdatePlanner
-import com.zyperos.installer.core.WriteGuard
-import java.nio.ByteBuffer
 import eu.depau.etchdroid.massstorage.EtchDroidUsbMassStorageDevice
 import eu.depau.etchdroid.massstorage.UsbMassStorageDeviceDescriptor
 import eu.depau.etchdroid.massstorage.setUpLibUSB
@@ -313,17 +309,6 @@ class WorkerService : LifecycleService() {
         }
     }
 
-    /** [length] bytes of the card starting at [byteOffset] (whole blocks are read, then cut). */
-    private fun readCardBytes(blockDev: BlockDeviceDriver, byteOffset: Long, length: Int): ByteArray {
-        val bs = blockDev.blockSize
-        val first = byteOffset / bs
-        val skip = (byteOffset % bs).toInt()
-        val blocks = (skip + length + bs - 1) / bs
-        val buffer = ByteBuffer.allocate(blocks * bs)
-        blockDev.read(first, buffer)
-        return buffer.array().copyOfRange(skip, skip + length)
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
 
@@ -433,7 +418,7 @@ class WorkerService : LifecycleService() {
 
             val massStorageDevDelegate = lateInit<EtchDroidUsbMassStorageDevice>()
             var massStorageDev by massStorageDevDelegate
-            var blockDev by lateInit<BlockDeviceDriver>()
+            var blockDev by lateInit<ChosenCard>()
             var rawSourceStream: InputStream? = null
             var currentOffset = offset
             var imageSize = 0L
@@ -460,9 +445,11 @@ class WorkerService : LifecycleService() {
                     // A card reader with no card (or a dead drive) has no medium in LUN 0;
                     // init() skips such LUNs instead of failing. With exactly one medium (e.g.
                     // a card in a dual reader's second slot) there's no ambiguity: use it.
-                    blockDev = massStorageDev.blockDevices[0]
-                        ?: massStorageDev.blockDevices.values.singleOrNull()
-                        ?: throw NoMediumException()
+                    blockDev = ChosenCard(
+                        massStorageDev.blockDevices[0]
+                            ?: massStorageDev.blockDevices.values.singleOrNull()
+                            ?: throw NoMediumException()
+                    )
                 } catch (e: Exception) {
                     // Breadcrumb only: the wrapped exception below is captured (and
                     // classified/downgraded) at the outer handler — avoid duplicate events.
@@ -489,16 +476,7 @@ class WorkerService : LifecycleService() {
 
                 // Only the card the player chose, by what is on it: the one in the reader now may be
                 // another, the stock card that was read among them
-                val handed = Writes.handed
-                val card = object : CardProbe.Disk {
-                    override fun read(offset: Long, length: Int): ByteArray = readCardBytes(blockDev, offset, length)
-                    override fun size(): Long = devSize
-                }
-                val resumed = handed?.started == true && handed.plan.action == Action.FRESH
-                if (!WriteGuard.allows(card, handed?.card, handed?.cardSize ?: 0L, resumed, if (resumed) readImageHead(UpdatePlanner.HEAD) else null)) {
-                    throw AnotherCardException()
-                }
-                handed?.started = true
+                blockDev.check(Writes.handed, ::readImageHead)
 
                 imageSize = mSourceUri.getFileSize(this@WorkerService)
 
@@ -520,11 +498,11 @@ class WorkerService : LifecycleService() {
                 if (updateJob != null) {
                     val span = try {
                         val imageHead = readImageHead(UpdatePlanner.HEAD)
-                        val cardHead = readCardBytes(blockDev, 0L, UpdatePlanner.HEAD)
+                        val cardHead = blockDev.bytes(0L, UpdatePlanner.HEAD)
                         val plan = UpdatePlanner.plan(imageHead, imageSize, cardHead, updateJob.skip, updateJob.through)
                         val bootAt = UpdatePlanner.bootPartitionOffset(cardHead)
                         if (bootAt < 0) throw UpdatePlanner.PlanException("The card has no partition table")
-                        UpdatePlanner.checkLabel(readCardBytes(blockDev, bootAt, 512), updateJob.bootLabel)
+                        UpdatePlanner.checkLabel(blockDev.bytes(bootAt, 512), updateJob.bootLabel)
                         plan
                     } catch (e: UpdatePlanner.PlanException) {
                         throw UpdateRefusedException(e.message ?: "")
