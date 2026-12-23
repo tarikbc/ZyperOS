@@ -126,6 +126,7 @@
 #include "mp4c.h"
 #include "mp4idx.h"
 #include "music_screen.h"
+#include "mp4sleep.h"
 #include "mp4lock.h"
 #include "menukeys_screen.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
@@ -2314,9 +2315,21 @@ static void mp4_setup(bool shot, bool route, const char *mode)
  * ends for the program (launch_port), as the in-game menu over it closes
  * with MP4 opened, and as the follower beside it ends; with no queue, a
  * file of no tracks, which still says MP4 is kept over this program. */
+/* The clock the file's Sleep Timer is on: one every process of this start
+ * of the handheld reads alike, and the one plat_now_ms counts on, so a
+ * timer is due at the same moment whichever process has it */
+static long long hand_clock_ms(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
 bool mp4_hand_save(void)
 {
 	mp4hand h;
+	long long left;
 	bool ok;
 
 	if (!mp4c_hand_out(&h)) {
@@ -2325,10 +2338,13 @@ bool mp4_hand_save(void)
 		snprintf(h.root, sizeof h.root, "%s", P_CARD);
 	}
 	h.all = g_rs_queue == MR_ALL;
+	/* The Sleep Timer with it: the music it is to pause plays on */
+	music_sleep_out(&h.sleep, &left);
+	h.sleep_due = slp_minutes((slp_kind)h.sleep) ? hand_clock_ms() + left : 0;
 	ok = mp4hand_write(plat_flag(MP4HAND_PATH), &h);
-	fprintf(stderr, "mp4: %s %d track%s, %s, at %d\n", ok ? "handed over" : "could not hand over",
+	fprintf(stderr, "mp4: %s %d track%s, %s, at %d%s\n", ok ? "handed over" : "could not hand over",
 	        h.n, h.n == 1 ? "" : "s", h.state == MH_PLAYING ? "playing" : h.state == MH_PAUSED ? "paused" : "stopped",
-	        h.n ? h.pos + 1 : 0);
+	        h.n ? h.pos + 1 : 0, h.sleep ? ", the sleep timer set" : "");
 	mp4hand_free(&h);
 	return ok;
 }
@@ -2407,10 +2423,13 @@ bool mp4_hand_take(void)
 	 * a list (mp4_play), kept by its songs again from here */
 	g_rs_queue = h.all ? MR_ALL : h.names_each && !h.book && !h.videos ? MR_LIST : MR_ALBUM;
 	g_rs_list_new = g_rs_queue == MR_LIST;
+	/* The Sleep Timer as the file's writer had it: what a timed one has
+	 * left, on this process's clock from here */
+	music_sleep_in(h.sleep, h.sleep_due - hand_clock_ms());
 	any = h.n > 0;
-	fprintf(stderr, "mp4: took over %d track%s, %s, at %d\n", h.n, h.n == 1 ? "" : "s",
+	fprintf(stderr, "mp4: took over %d track%s, %s, at %d%s\n", h.n, h.n == 1 ? "" : "s",
 	        h.state == MH_PLAYING ? "playing" : h.state == MH_PAUSED ? "paused" : "stopped",
-	        h.n ? h.pos + 1 : 0);
+	        h.n ? h.pos + 1 : 0, h.sleep ? ", the sleep timer set" : "");
 	mp4hand_free(&h);
 	return any;
 }
@@ -7261,7 +7280,7 @@ static int mp4_follow_main(void)
 	port_quiet_follow(true);
 	while (!want_quit) {
 		struct timespec nap = { 0, 100 * 1000000L };
-		bool look = g_follow_cont;
+		bool look = g_follow_cont, sleeps;
 
 		/* The in-game menu's MP4 wrote the file as it closed: taken before
 		 * the daemon is read, as the menu's connection replaced this one
@@ -7286,7 +7305,18 @@ static int mp4_follow_main(void)
 				free(now);
 			}
 		}
+		sleeps = music_sleep_on();
 		mp4_poll();
+		/* The Sleep Timer came due here: the file says so from now. The
+		 * in-game menu takes the file as it is, and a timer still set in
+		 * it would pause the music a second time, after it was played on.
+		 * This process's own write is not one to take back. */
+		if (sleeps && !music_sleep_on()) {
+			mp4_hand_save();
+			if (stat(hand, &seen) != 0) memset(&seen, 0, sizeof seen);
+			free(taken);
+			taken = hand_bytes(hand, &taken_n);
+		}
 		/* PICO-8 quiet while MP4 plays, heard again at a pause or the end */
 		port_quiet_follow(false);
 		/* And the boost's steps over PICO-8, portkeys's, on MP4 */

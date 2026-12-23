@@ -2,7 +2,8 @@
 /* MP4's Sleep Timer (src/mp4sleep.h): a timed one due once at its time and
  * off from then on, its minutes left rounded up, the clock wrapping under
  * it; End of Song due in the song's last moments and never before, waiting
- * through a song changed by hand; and nothing due with nothing playing. */
+ * through a song changed by hand; nothing due with nothing playing; and a
+ * timer handed to the next process, due at the same moment there. */
 #include <stdio.h>
 
 #include "../src/mp4sleep.h"
@@ -51,8 +52,37 @@ int main(void)
 	CHECK(slp_due(&s, t0 + 6000, true, 180 - SLP_TAIL_S + 0.01, 180) && s.kind == SLP_OFF, "End of Song: not due in the song's last moments");
 	slp_set(&s, SLP_KINDS, t0);
 	CHECK(s.kind == SLP_OFF, "a kind that is none was kept");
+
+	/* From one process to the next (MP4 over your PICO-8), each with a clock
+	 * of its own: a timed one is due at the same moment */
+	{
+		const unsigned t1 = 900000;      /* the next process's clock at the hand-over */
+		slp_timer n = { 0 };
+
+		slp_set(&s, SLP_30, t0);
+		CHECK(slp_left_ms(&s, t0) == 30 * 60000 && slp_left_ms(&s, t0 + 60000) == 29 * 60000,
+		      "what 30 min has left: %lld", slp_left_ms(&s, t0 + 60000));
+		slp_take(&n, SLP_30, t1, slp_left_ms(&s, t0 + 60000));
+		CHECK(n.kind == SLP_30 && slp_left_min(&n, t1) == 29 && !slp_due(&n, t1 + 29 * 60000 - 1, true, 1, 200) &&
+		      slp_due(&n, t1 + 29 * 60000, true, 1, 200), "a timer taken on is not due when the one handed over was");
+		/* It came due while no process had it: due at the next look, once */
+		slp_take(&n, SLP_15, t1, -5000);
+		CHECK(n.kind == SLP_15 && slp_due(&n, t1, true, 1, 200) && n.kind == SLP_OFF && !slp_due(&n, t1 + 1, true, 1, 200),
+		      "a timer taken on past its time is not due at once");
+		CHECK(slp_left_ms(&n, t1) == 0, "a timer that is off has time left");
+		/* More time than its kind has is its kind's whole time */
+		slp_take(&n, SLP_15, t1, 24LL * 3600000);
+		CHECK(slp_left_min(&n, t1) == 15, "a timer taken on with a day left: %d min", slp_left_min(&n, t1));
+		slp_take(&n, SLP_SONG, t1, 0);
+		CHECK(n.kind == SLP_SONG && slp_left_ms(&n, t1) == 0 && !slp_due(&n, t1 + 1000, true, 10, 200) &&
+		      slp_due(&n, t1 + 2000, true, 200 - SLP_TAIL_S + 0.01, 200), "End of Song taken on");
+		slp_take(&n, SLP_OFF, t1, 5000);
+		CHECK(n.kind == SLP_OFF && !slp_due(&n, t1 + 5000, true, 1, 200), "no timer taken on is one");
+		slp_take(&n, SLP_KINDS, t1, 5000);
+		CHECK(n.kind == SLP_OFF, "a kind that is none was taken on");
+	}
 	if (fails) { fprintf(stderr, "mp4sleep-check: %d failed\n", fails); return 1; }
 	printf("mp4sleep-check: a timer due once at its time, its minutes left, the clock wrapping, End of Song due in the song's last "
-	       "moments alone, nothing due with nothing playing\n");
+	       "moments alone, nothing due with nothing playing, a timer taken on by the next process due at the same moment\n");
 	return 0;
 }

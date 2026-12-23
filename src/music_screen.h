@@ -51,6 +51,12 @@ void music_heard(void);
 void music_sleep_step(void);
 void music_sleep_turn(int d);
 const char *music_sleep_text(void);
+/* The timer for the hand-over file and from it (src/mp4hand.h): its kind
+ * (slp_kind) and, for a timed one, the milliseconds it has left; and whether
+ * one is set */
+void music_sleep_out(int *kind, long long *left_ms);
+void music_sleep_in(int kind, long long left_ms);
+bool music_sleep_on(void);
 
 /* For --shot: one frame of the page `page` ("library", "artists", "songs",
  * "artist", "album"), `arg` its artist or album, the cursor on `row` */

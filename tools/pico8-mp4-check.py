@@ -517,11 +517,18 @@ def boost_db_cell():
     raise SystemExit('pico8-mp4: no BOOST_DB_CELL in src/boost.h')
 
 
-def hand_text(card, pos):
-    """The file as the launcher writes it: the album, in order, at `pos`"""
+def hand_text(card, pos, sleep=0, due=0):
+    """The file as the launcher writes it: the album, in order, at `pos`;
+    the Sleep Timer `sleep` (src/mp4sleep.h's kinds) due at `due`"""
     return ('ZMQ1\nstate\tplaying\nat\t12.0\nmode\t0\nseed\t1\nbook\t0\nvideos\t0\nnames\t0\nall\t0\n'
-            f'speed\t1.00\nroot\t{card}\nartist\tDemo Library\nalbum\tFirst Light\nn\t3\npos\t{pos}\n'
+            f'speed\t1.00\nsleep\t{sleep}\nsleepdue\t{due}\n'
+            f'root\t{card}\nartist\tDemo Library\nalbum\tFirst Light\nn\t3\npos\t{pos}\n'
             'order\t0 1 2\n' + ''.join(f'track\t{t}\n' for t in TRACKS))
+
+
+def hand_clock_ms():
+    """The clock the file's Sleep Timer is on (src/main.c's hand_clock_ms)"""
+    return int(time.clock_gettime(time.CLOCK_MONOTONIC) * 1000)
 
 
 def field(text, key):
@@ -750,6 +757,41 @@ def launcher(tmp):
         lines = [l for l in logged('follow').splitlines() if l]
         check(lines and all(l.startswith('port: ') for l in lines),
               'its every line a "port: " one, which splash passes over on the loading screen')
+
+        # The Sleep Timer is the memory of the process that polls MP4. It
+        # was lost as the launcher ended for PICO-8, and the music played
+        # until the battery was empty. It goes in the file with the queue.
+        print('the Sleep Timer, handed over with the queue:')
+        check(field(h, 'sleep') == '0', f'none set: the file says none ({field(h, "sleep")})')
+        daemon.say('playing')
+        due = hand_clock_ms() + 20 * 60000
+        hand.write_text(hand_text(card, 2, sleep=2, due=due))
+        f = start('follow-sleep', ['--mp4-follow'])
+        check(wait_for(lambda: 'mp4 follow: beside the program' in logged('follow-sleep')) and
+              'at 3, the sleep timer set' in logged('follow-sleep'), '30 min with 20 left: the follower takes it')
+        f.send_signal(signal.SIGTERM)
+        check(ended(f) == 0, 'TERM ends it')
+        h = hand.read_text() if hand.exists() else ''
+        back = int(field(h, 'sleepdue') or 0)
+        check(field(h, 'sleep') == '2' and abs(back - due) < 1000,
+              f'and it hands the same timer on, due at the same moment ({back - due:+d} ms)')
+        check('sleep timer, paused' not in logged('follow-sleep') and daemon.state == 'playing',
+              'with nothing paused before its time')
+        # One that came due while no process had it: paused at the first
+        # look, and the file says the timer is off from then on, so the
+        # in-game menu does not take it as set and pause a second time
+        hand.write_text(hand_text(card, 2, sleep=1, due=1))
+        n = len(daemon.got)
+        f = start('follow-due', ['--mp4-follow'])
+        check(wait_for(lambda: 'PAUSE' in daemon.got[n:]) and wait_for(lambda: daemon.state == 'paused'),
+              'a timer past its time: the follower pauses MP4')
+        check(wait_for(lambda: field(hand.read_text() if hand.exists() else '', 'sleep') == '0'),
+              'and writes the file again: no timer set')
+        check(daemon.got[n:].count('PAUSE') == 1 and 'the queue again' not in logged('follow-due'),
+              'paused once, and its own write is not taken as the menu\'s')
+        f.send_signal(signal.SIGTERM)
+        check(ended(f) == 0 and field(hand.read_text() if hand.exists() else '', 'sleep') == '0',
+              'TERM ends it, no timer handed on')
 
         print('MENU over a program MP4 is stopped for (no file):')
         hand.unlink()

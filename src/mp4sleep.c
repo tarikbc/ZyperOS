@@ -35,3 +35,19 @@ int slp_left_min(const slp_timer *s, unsigned now_ms)
 	left = (int)(s->until_ms - now_ms);
 	return left <= 0 ? 0 : (left + 59999) / 60000;
 }
+
+long long slp_left_ms(const slp_timer *s, unsigned now_ms)
+{
+	int left;
+
+	if (!slp_minutes(s->kind)) return 0;
+	left = (int)(s->until_ms - now_ms);
+	return left > 0 ? left : 0;
+}
+
+void slp_take(slp_timer *s, slp_kind k, unsigned now_ms, long long left_ms)
+{
+	slp_set(s, k, now_ms);
+	if (left_ms < 0) left_ms = 0;
+	if (left_ms < (long long)slp_minutes(s->kind) * 60000) s->until_ms = now_ms + (unsigned)left_ms;
+}

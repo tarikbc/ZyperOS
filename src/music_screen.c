@@ -626,6 +626,22 @@ void music_sleep_turn(int d)
 	slp_set(&g_sleep, (slp_kind)(((int)g_sleep.kind + d + SLP_KINDS) % SLP_KINDS), plat_now_ms());
 }
 
+void music_sleep_out(int *kind, long long *left_ms)
+{
+	*kind = (int)g_sleep.kind;
+	*left_ms = slp_left_ms(&g_sleep, plat_now_ms());
+}
+
+void music_sleep_in(int kind, long long left_ms)
+{
+	slp_take(&g_sleep, (slp_kind)kind, plat_now_ms(), left_ms);
+}
+
+bool music_sleep_on(void)
+{
+	return g_sleep.kind != SLP_OFF;
+}
+
 const char *music_sleep_text(void)
 {
 	static char text[48];

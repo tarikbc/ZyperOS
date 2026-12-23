@@ -1024,8 +1024,9 @@ check-pico8-wget:
 # launcher) and the real launcher in desk mode's dummy window against a
 # stand-in daemon: the queue taken on back from PICO-8, the request and the
 # file written as a cart opens, the follower's next track and the boost's
-# gain it passes on from the equalizer's file (portkeys's), and SELECT in the
-# in-game menu over it opening Now Playing; PICO-8 quiet while MP4 plays
+# gain it passes on from the equalizer's file (portkeys's), SELECT in the
+# in-game menu over it opening Now Playing, and the Sleep Timer handed on
+# with the queue (due at the same moment, paused once); PICO-8 quiet while MP4 plays
 # (the equalizer's file's cut, as the launcher, the follower and the menu
 # write it, and the chain every port has, unchanged) and PICO-8 into a
 # USB-C DAC's chain only where it opens as PICO-8 opens it (--alsa-try,
@@ -1096,7 +1097,7 @@ check-p8fx-gl:
 	@python3 tools/p8fx-gl-check.py $(if $(P8FX_DOCKER),--docker)
 
 build-native/mp4hand-check: tools/mp4hand-check.c src/mp4hand.c src/mp4hand.h src/mp4queue.c src/mp4queue.h \
-                            src/portmenu.h src/pico8.h FORCE
+                            src/mp4sleep.h src/portmenu.h src/pico8.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Isrc \
 	      -o $@ tools/mp4hand-check.c src/mp4hand.c src/mp4queue.c -lm

@@ -29,6 +29,11 @@
  * plays, wherever the file left the queue, and on the next track if the one
  * the file names ran out while no process was listening (mp4c_hand_in).
  *
+ * The Sleep Timer goes with the queue: it is the memory of the process that
+ * polls MP4, and the music it is to pause plays on under the next one. The
+ * file says the timer as its writer has it, so the follower writes the file
+ * again when the timer comes due beside the program (mp4_follow_main).
+ *
  * In /tmp, which is memory: a power-off takes it, and MP4's resume row
  * (src/mp4resume.h) is what comes back after one. Text, one field a line,
  * "key<TAB>value", written whole under another name and renamed into place,
@@ -57,6 +62,9 @@ typedef struct {
 	bool     names_each;       /* each track's own artist and album (Shuffle All) */
 	bool     all;              /* Shuffle All's queue, for the resume row (MR_ALL) */
 	double   speed;            /* a book's, 1.0 otherwise */
+	int      sleep;            /* the Sleep Timer (slp_kind, src/mp4sleep.h); 0, off */
+	long long sleep_due;       /* a timed one: when it is due, in ms on the clock
+	                            * every process reads alike (CLOCK_MONOTONIC) */
 	char     root[512];        /* the card, the tracks' folder */
 	char     artist[128], album[128];
 	int      n;                /* tracks */
