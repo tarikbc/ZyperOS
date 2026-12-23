@@ -13,7 +13,8 @@
 #include <sys/stat.h>
 
 #define PL_PATH 2048
-/* No playlist comes near this; a file past it is not one */
+/* No playlist comes near this; a file past it is read this far, and is not
+ * written */
 #define PL_MAX  (8L << 20)
 
 /* `path` with its "." and ".." taken out; false when it climbs out */
@@ -98,8 +99,12 @@ void pl_free(pl_list *l)
 {
 	int i;
 
-	for (i = 0; i < l->n; i++) free(l->songs[i]);
+	for (i = 0; i < l->n; i++) { free(l->songs[i]); free(l->note[i]); }
+	/* One more than the songs: the lines after the last */
+	for (i = 0; l->kept && i <= l->n; i++) free(l->kept[i]);
 	free(l->songs);
+	free(l->note);
+	free(l->kept);
 	memset(l, 0, sizeof *l);
 }
 
@@ -112,18 +117,66 @@ int pl_find(const pl_list *l, const char *song)
 	return -1;
 }
 
+/* A line more at the end of a block of the file's lines */
+static bool block_add(char **block, const char *line, size_t len)
+{
+	size_t have = *block ? strlen(*block) : 0;
+	char *bigger = realloc(*block, have + len + 2);
+
+	if (!bigger) return false;
+	memcpy(bigger + have, line, len);
+	bigger[have + len] = '\n';
+	bigger[have + len + 1] = '\0';
+	*block = bigger;
+	return true;
+}
+
+/* `more` at the end of `*block`, and `more` is the block's from here; false
+ * with no memory, and then nothing has changed */
+static bool block_join(char **block, char *more)
+{
+	size_t have, len;
+	char *bigger;
+
+	if (!more || !more[0]) { free(more); return true; }
+	if (!*block) { *block = more; return true; }
+	have = strlen(*block);
+	len = strlen(more);
+	if (!(bigger = realloc(*block, have + len + 1))) return false;
+	memcpy(bigger + have, more, len + 1);
+	*block = bigger;
+	free(more);
+	return true;
+}
+
+/* Room for a song more, and for the lines after the last song */
+static bool room(pl_list *l)
+{
+	char **songs, **note, **kept;
+	int more, i;
+
+	if (l->n < l->cap) return true;
+	more = l->cap ? l->cap * 2 : 64;
+	if (!(songs = realloc(l->songs, (size_t)more * sizeof *songs))) return false;
+	l->songs = songs;
+	if (!(note = realloc(l->note, (size_t)more * sizeof *note))) return false;
+	l->note = note;
+	if (!(kept = realloc(l->kept, ((size_t)more + 1) * sizeof *kept))) return false;
+	l->kept = kept;
+	for (i = l->cap; i < more; i++) l->note[i] = NULL;
+	for (i = l->cap ? l->cap + 1 : 0; i <= more; i++) l->kept[i] = NULL;
+	l->cap = more;
+	return true;
+}
+
+/* At the end: what was kept after the last song is before this one now */
 static bool push(pl_list *l, const char *song)
 {
-	if (l->n == l->cap) {
-		int more = l->cap ? l->cap * 2 : 64;
-		char **bigger = realloc(l->songs, (size_t)more * sizeof *bigger);
-
-		if (!bigger) return false;
-		l->songs = bigger;
-		l->cap = more;
-	}
+	if (!room(l)) return false;
 	if (!(l->songs[l->n] = strdup(song))) return false;
+	l->note[l->n] = NULL;
 	l->n++;
+	l->kept[l->n] = NULL;
 	return true;
 }
 
@@ -133,24 +186,51 @@ bool pl_add(pl_list *l, const char *song)
 	return push(l, song);
 }
 
+/* The song at `i` out of the arrays, not freed. The lines kept before it
+ * stay in the file where they are: they go before the song after it. */
+static bool take(pl_list *l, int i, char **song, char **note)
+{
+	char *before = l->kept[i];
+
+	l->kept[i] = NULL;
+	if (!block_join(&before, l->kept[i + 1])) { l->kept[i] = before; return false; }
+	*song = l->songs[i];
+	*note = l->note[i];
+	memmove(&l->songs[i], &l->songs[i + 1], (size_t)(l->n - 1 - i) * sizeof *l->songs);
+	memmove(&l->note[i], &l->note[i + 1], (size_t)(l->n - 1 - i) * sizeof *l->note);
+	memmove(&l->kept[i], &l->kept[i + 1], (size_t)(l->n - i) * sizeof *l->kept);
+	l->kept[i] = before;
+	l->n--;
+	return true;
+}
+
 bool pl_remove(pl_list *l, int i)
 {
-	if (i < 0 || i >= l->n) return false;
-	free(l->songs[i]);
-	memmove(&l->songs[i], &l->songs[i + 1], (size_t)(l->n - 1 - i) * sizeof *l->songs);
-	l->n--;
+	char *song, *note;
+
+	if (i < 0 || i >= l->n || !take(l, i, &song, &note)) return false;
+	/* Its own notes go with it */
+	free(song);
+	free(note);
 	return true;
 }
 
 bool pl_move(pl_list *l, int from, int to)
 {
-	char *song;
+	char *song, *note;
 
 	if (from < 0 || to < 0 || from >= l->n || to >= l->n || from == to) return false;
-	song = l->songs[from];
-	if (from < to) memmove(&l->songs[from], &l->songs[from + 1], (size_t)(to - from) * sizeof *l->songs);
-	else           memmove(&l->songs[to + 1], &l->songs[to], (size_t)(from - to) * sizeof *l->songs);
+	if (!take(l, from, &song, &note)) return false;
+	/* Back in at `to`, its notes with it, after the lines kept at that
+	 * place: the file's own notes stay at its top, as a song put at the end
+	 * (push) is the file's last line */
+	memmove(&l->songs[to + 1], &l->songs[to], (size_t)(l->n - to) * sizeof *l->songs);
+	memmove(&l->note[to + 1], &l->note[to], (size_t)(l->n - to) * sizeof *l->note);
+	memmove(&l->kept[to + 2], &l->kept[to + 1], (size_t)(l->n - to) * sizeof *l->kept);
 	l->songs[to] = song;
+	l->note[to] = note;
+	l->kept[to + 1] = NULL;
+	l->n++;
 	return true;
 }
 
@@ -176,12 +256,57 @@ bool pl_delete(const char *card, const char *name)
 	return any;
 }
 
+/* Whether the two names are one file of the card. A card that does not tell
+ * capitals apart (exFAT, FAT32) has "mix" under the name "Mix" too. */
+static bool same_file(const char *card, const char *a, const char *b)
+{
+	static const char *const ext[] = { PL_EXT, ".m3u" };
+	char pa[PL_PATH], pb[PL_PATH];
+	struct stat sa, sb;
+	size_t i;
+
+	for (i = 0; i < sizeof ext / sizeof *ext; i++) {
+		snprintf(pa, sizeof pa, "%s/" PL_DIR "/%s%s", card, a, ext[i]);
+		snprintf(pb, sizeof pb, "%s/" PL_DIR "/%s%s", card, b, ext[i]);
+		if (stat(pa, &sa) == 0 && stat(pb, &sb) == 0 && sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino) return true;
+	}
+	return false;
+}
+
+/* `from` under a name that is the same file to the card: other capitals.
+ * Such a card keeps a name's letters as they were first written, and a file
+ * written over it keeps them too, so the list goes by way of a third name
+ * (`to` with a ~). The card has the whole playlist at every step. */
+static bool recase(const char *card, const char *from, const char *to)
+{
+	char mid[PL_NAME];
+	size_t len = strlen(to);
+	pl_list l;
+	bool ok;
+
+	/* A name at its longest gives a whole character up for the ~ */
+	if (len + 1 + sizeof PL_EXT > PL_NAME) {
+		len = PL_NAME - sizeof PL_EXT - 1;
+		while (len && ((unsigned char)to[len] & 0xc0) == 0x80) len--;
+	}
+	snprintf(mid, sizeof mid, "%.*s~", (int)len, to);
+	if (!pl_name_ok(mid) || pl_exists(card, mid) || !pl_read(card, from, &l)) return false;
+	if ((ok = pl_write(card, mid, &l))) {
+		pl_delete(card, from);
+		if ((ok = pl_write(card, to, &l))) pl_delete(card, mid);
+	}
+	pl_free(&l);
+	return ok;
+}
+
 bool pl_rename(const char *card, const char *from, const char *to)
 {
 	pl_list l;
 	bool ok;
 
-	if (!pl_name_ok(to) || pl_exists(card, to) || !pl_read(card, from, &l)) return false;
+	if (!pl_name_ok(to)) return false;
+	if (pl_exists(card, to)) return strcmp(from, to) && same_file(card, from, to) && recase(card, from, to);
+	if (!pl_read(card, from, &l)) return false;
 	ok = pl_write(card, to, &l);
 	pl_free(&l);
 	if (ok) pl_delete(card, from);
@@ -210,19 +335,98 @@ static FILE *open_list(const char *card, const char *name)
 	return fopen(path, "rb");
 }
 
+/* The file's first line, which every file written here begins with */
+static bool is_head(const char *line)
+{
+	if (strncmp(line, "#EXTM3U", 7)) return false;
+	for (line += 7; *line == ' ' || *line == '\t'; line++) {}
+	return !*line;
+}
+
 bool pl_read(const char *card, const char *name, pl_list *out)
 {
 	FILE *f = open_list(card, name);
-	char line[PL_PATH], song[PL_PATH];
-	long read = 0;
+	char song[PL_PATH], *text, *p, *end;
+	char *before = NULL;     /* the lines since the last song that are no song's own */
+	char *run = NULL;        /* the notes since the last line that was not a note */
+	size_t own = 0, got;     /* where in `run` the next song's own notes begin */
+	bool has_own = false, first = true, cut = false;
+	long size;
 
 	memset(out, 0, sizeof *out);
 	if (!f) return false;
-	while (fgets(line, sizeof line, f) && (read += (long)strlen(line)) < PL_MAX) {
-		/* The same song twice in a file is in the list once */
-		if (pl_line(PL_DIR, line, song, sizeof song) && pl_find(out, song) < 0 && !push(out, song)) break;
-	}
+	/* A file that cannot be read whole is shown as far as it goes, and is
+	 * never written (pl_write): a change would lose the rest of it */
+	if (fseek(f, 0, SEEK_END) || (size = ftell(f)) < 0 || fseek(f, 0, SEEK_SET)) size = 0, out->part = true;
+	if (size > PL_MAX) size = PL_MAX, cut = true;
+	if (!(text = malloc((size_t)size + 1))) { fclose(f); out->part = true; return true; }
+	got = fread(text, 1, (size_t)size, f);
+	if (cut || ferror(f) || memchr(text, '\0', got)) out->part = true;
 	fclose(f);
+	/* Half a line at the cut is no line */
+	while (cut && got && text[got - 1] != '\n') got--;
+	text[got] = '\0';
+	for (p = text, end = text + got; p < end; ) {
+		char *nl = memchr(p, '\n', (size_t)(end - p)), *line = p, *t, *mine = NULL;
+		size_t len = nl ? (size_t)(nl - p) : (size_t)(end - p);
+
+		p = nl ? nl + 1 : end;
+		while (len && line[len - 1] == '\r') len--;
+		line[len] = '\0';
+		/* A byte order mark before the first line: a Windows editor's */
+		if (line == text && !strncmp(line, "\xef\xbb\xbf", 3)) line += 3, len -= 3;
+		for (t = line; *t == ' ' || *t == '\t'; t++) {}
+		if (!*t) continue;
+		if (first && is_head(t)) { first = false; continue; }
+		first = false;
+		if (*t == '#') {
+			/* A song's own notes begin at its #EXTINF; notes before that
+			 * are the file's (#PLAYLIST) and stay where they are */
+			if (!has_own && !strncmp(t, "#EXTINF", 7)) { own = run ? strlen(run) : 0; has_own = true; }
+			if (!block_add(&run, line, len)) { out->part = true; break; }
+			continue;
+		}
+		if (pl_line(PL_DIR, line, song, sizeof song)) {
+			if (run && has_own) {
+				if (!(mine = strdup(run + own))) { out->part = true; break; }
+				run[own] = '\0';
+			}
+			if (!block_join(&before, run)) { free(mine); out->part = true; break; }
+			run = NULL;
+			/* The same song twice in a file is in the list once */
+			if (pl_find(out, song) >= 0) {
+				free(mine);
+			} else if (!push(out, song)) {
+				free(mine);
+				out->part = true;
+				break;
+			} else {
+				out->kept[out->n - 1] = before;
+				out->note[out->n - 1] = mine;
+				before = NULL;
+			}
+		} else {
+			/* No song of the card (a path from a computer's own disk, one
+			 * too long): kept as it is, its notes before it */
+			if (!block_join(&before, run)) { out->part = true; break; }
+			run = NULL;
+			if (!block_add(&before, line, len)) { out->part = true; break; }
+		}
+		has_own = false;
+		own = 0;
+	}
+	/* What is after the last song */
+	if (!out->part) {
+		if (block_join(&before, run)) run = NULL;
+		else out->part = true;
+	}
+	if (!out->part && before) {
+		if (out->kept || room(out)) { out->kept[out->n] = before; before = NULL; }
+		else out->part = true;
+	}
+	free(before);
+	free(run);
+	free(text);
 	return true;
 }
 
@@ -232,13 +436,19 @@ bool pl_write(const char *card, const char *name, const pl_list *l)
 	FILE *f;
 	int i;
 
+	if (l->part) return false;
 	snprintf(path, sizeof path, "%s/" PL_DIR, card);
 	mkdir(path, 0755);
 	snprintf(path, sizeof path, "%s/" PL_DIR "/%s" PL_EXT, card, name);
 	if (!(f = atomic_open(path, 0644))) return false;
 	fputs("#EXTM3U\n", f);
-	for (i = 0; i < l->n; i++)
-		if (pl_path_from(PL_DIR, l->songs[i], rel, sizeof rel)) fprintf(f, "%s\n", rel);
+	for (i = 0; i < l->n; i++) {
+		if (l->kept[i]) fputs(l->kept[i], f);
+		if (!pl_path_from(PL_DIR, l->songs[i], rel, sizeof rel)) continue;
+		if (l->note[i]) fputs(l->note[i], f);
+		fprintf(f, "%s\n", rel);
+	}
+	if (l->kept && l->kept[l->n]) fputs(l->kept[l->n], f);
 	if (ferror(f)) { atomic_abort(f, path); return false; }
 	return atomic_commit(f, path);
 }
