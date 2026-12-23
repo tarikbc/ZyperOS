@@ -2746,7 +2746,8 @@ row's end.
 A playlist is a file: `Music/Playlists/<name>.m3u8`, a song a line, the way
 music programs on a computer write them. Copy your own playlists there with
 File Transfer and they show under Playlists (an `.m3u` is read too); the
-ones made on the handheld open on a computer. The favorites are
+ones made on the handheld open on a computer. A change made on the handheld
+keeps what else your music program wrote in the file. The favorites are
 `Favorites.m3u8` in the same folder.
 
 The titles, numbers, lengths and years come from the songs' tags. MP4 reads
