@@ -2614,6 +2614,24 @@ void power_off_with(app *a, void (*anim)(app *a))
 	a->running = false;
 }
 
+/* A TV came or went (plat_display_changed): what a power-off keeps is kept -
+ * the place, the book, a game left running to continue (its state was saved
+ * as it stopped) - and launch.sh, finding ZYPEROS_DISPLAY_FLAG, starts Diatom
+ * and the launcher again on the display there is now. No send-off and no
+ * dark panel: it is not an end. */
+void display_handoff(app *a)
+{
+	if (!a->running) return;
+	dlq_stop_all();
+	xs_end();
+	snap_off();
+	remember_place(a);
+	book_keep(true);
+	playing_mark_clean();
+	plat_request_display();
+	a->running = false;
+}
+
 /* POWER, Auto Off, the battery empty: saved, the send-off, and off - or, on
  * a charger, the charging screen in place of black (DESIGN.md 11.25) */
 void power_off(app *a)

@@ -74,6 +74,15 @@ bool desk_on(void)
 	return on;
 }
 
+/* A walk can present a display change without a DRM device. The same
+ * platform hook is used by the screen that owns the handover. */
+bool plat_display_changed(void)
+{
+	const char *path = getenv("ZYPEROS_DESK_DISPLAY_CHANGE");
+
+	return desk_on() && path && *path && access(path, F_OK) == 0;
+}
+
 SDL_Texture *desk_screen(void) { return desk_on() ? g_screen : NULL; }
 
 in_button desk_key_button(SDL_Scancode sc) { return keymap_button(sc); }

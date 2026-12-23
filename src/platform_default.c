@@ -39,6 +39,9 @@ PLAT_DEFAULT SDL_Texture *plat_shown(void) { return NULL; }
 /* No pictures of the panel to load */
 PLAT_DEFAULT SDL_Texture *plat_load_screen(const char *path) { (void)path; return NULL; }
 
+/* One display: nothing to move the picture to */
+PLAT_DEFAULT bool plat_display_changed(void) { return false; }
+
 /* ---- the buttons ---- */
 
 /* portkeys empties a stopped program's input queues after the menu over it */

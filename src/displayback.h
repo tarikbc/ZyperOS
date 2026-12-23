@@ -49,6 +49,7 @@
 #define DISPLAYBACK_H
 
 #include <stdint.h>
+#include "outmode.h"
 
 /* ioctl(2), the clock and the wait between tries, as these call them; the
  * check puts a stand-in display and a clock of its own here. */
@@ -69,6 +70,10 @@ typedef struct {
  * CRTC its encoder shows, or with none, the first the encoder can use. Needs
  * no master. 0, or -1 with no connected panel. */
 int displayback_find(int fd, displayback_panel *p);
+
+/* A connected connector's DRM modes in their kernel order, with their
+ * PREFERRED and INTERLACE flags. At most cap, or -1 on a failed query. */
+int displayback_modes(int fd, uint32_t connector, outmode *m, int cap);
 
 /* DRM master, asked for until it is given or max_ms have passed: 1 ms
  * between the first tries, twice that each time after, 50 ms at most. With

@@ -50,3 +50,41 @@ radios_after_splash() {
 	[ "$WIFI" = 1 ] && wifi_on &
 }
 device_radios() { [ "$WIFI" = 1 ] && radios_after_splash; }
+
+# The mini-HDMI port (src/device/rg35xxsp_hdmi.h). SDL in the launcher and
+# Diatom each take the first connected display, so there is only ever one:
+# the TV with the panel forced off, or the panel. The panel has no hotplug
+# pin: once forced off, "detect" leaves it disconnected, and "on" is what
+# gives it back. Its light goes with it.
+BL_POWER=/sys/class/backlight/backlight/bl_power
+device_display() {
+	local c hdmi= card panel= st= was= want=on light=0
+	for c in /sys/class/drm/card[0-9]*-HDMI-A-[0-9]*; do
+		[ -e "$c/status" ] && { hdmi=$c; break; }
+	done
+	[ -n "$hdmi" ] || { echo "display: no HDMI connector in this kernel" >> "$LOG"; return 0; }
+	card=${hdmi##*/}
+	card=${card%%-*}
+	for c in /sys/class/drm/"$card"-*; do
+		case ${c##*/} in *-HDMI-A-*|*-Writeback-*) continue ;; esac
+		[ -e "$c/status" ] && { panel=$c; break; }
+	done
+	[ -n "$panel" ] || return 0
+	echo detect > "$hdmi/status" 2>> "$LOG" || return 1
+	read -r st < "$hdmi/status" || return 1
+	read -r was < "$panel/status" || return 1
+	[ "$st" = connected ] && { want=off; light=4; }
+	case $want:$was in
+	on:connected|off:disconnected) ;;
+	*)
+		echo "$want" > "$panel/status" 2>> "$LOG" || return 1
+		echo "$light" > "$BL_POWER" 2>> "$LOG"
+		;;
+	esac
+	read -r was < "$panel/status" || return 1
+	echo "display: HDMI $st, the panel ${panel##*/} $was" >> "$LOG"
+	case $want:$was in
+	on:connected|off:disconnected) DISPLAY_ROUTE=$want ;;
+	*) echo "display: the panel did not take the requested state ($want)" >> "$LOG"; return 1 ;;
+	esac
+}

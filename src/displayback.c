@@ -4,6 +4,7 @@
 
 #include <errno.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <time.h>
@@ -82,6 +83,7 @@ _Static_assert(sizeof(struct db_create_dumb) == 32, "drm_mode_create_dumb");
 
 #define DB_CONNECTED     1u            /* drm_mode_get_connector.connection */
 #define DB_MODE_PREFERRED (1u << 3)    /* DRM_MODE_TYPE_PREFERRED */
+#define DB_MODE_INTERLACE (1u << 4)    /* DRM_MODE_FLAG_INTERLACE */
 
 #define DB_MAX 8                       /* CRTCs, connectors, encoders; the Pixel 2 has 2, 1, 1 */
 #define DB_MAX_MODES 16                /* a connector's; the Pixel 2's panel has 1 */
@@ -203,6 +205,33 @@ int displayback_find(int fd, displayback_panel *p)
 		p->connector = 0;
 	}
 	return -1;
+}
+
+int displayback_modes(int fd, uint32_t connector, outmode *m, int cap)
+{
+	struct db_connector c = { .connector_id = connector };
+	struct db_modeinfo *modes;
+	uint32_t count;
+	int n = -1;
+
+	if (!m || cap <= 0 || displayback_ioctl(fd, DB_GETCONNECTOR, &c) != 0 ||
+	    c.connection != DB_CONNECTED || !c.count_modes) return -1;
+	count = c.count_modes;
+	/* The kernel copies the whole list even when the caller uses only its
+	 * first modes. Ask for all of it, with room for a TV's long EDID list. */
+	if (!(modes = calloc(count, sizeof *modes))) return -1;
+	c.count_encoders = c.count_props = 0;
+	c.modes_ptr = (uint64_t)(uintptr_t)modes;
+	if (displayback_ioctl(fd, DB_GETCONNECTOR, &c) == 0 &&
+	    c.connection == DB_CONNECTED && c.count_modes && c.count_modes <= count) {
+		n = c.count_modes < (uint32_t)cap ? (int)c.count_modes : cap;
+		for (int i = 0; i < n; i++)
+			m[i] = (outmode){ modes[i].hdisplay, modes[i].vdisplay, (int)modes[i].vrefresh,
+			                  (modes[i].type & DB_MODE_PREFERRED) != 0,
+			                  (modes[i].flags & DB_MODE_INTERLACE) != 0 };
+	}
+	free(modes);
+	return n;
 }
 
 /* The panel's own mode, as SDL picks it with no mode on the CRTC: the one

@@ -425,6 +425,7 @@ static void update_screen_body(app *a)
 		if (plat_now_ms() - notes_at > 1000) { nnotes = up_notes(notes); notes_at = plat_now_ms(); }
 
 		plat_input_poll(&a->in);
+		if (plat_display_changed()) { display_handoff(a); return; }
 		mp4_poll();
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; return; }

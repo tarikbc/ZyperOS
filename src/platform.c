@@ -827,6 +827,13 @@ void plat_request_reboot(void)
 	fprintf(stderr, "power: a restart asked of launch.sh\n");
 }
 
+void plat_request_display(void)
+{
+	FILE *f = fopen(plat_flag(ZYPEROS_DISPLAY_FLAG), "w");
+	if (f) fclose(f);
+	fprintf(stderr, "display: the other display asked of launch.sh\n");
+}
+
 /* The settings indicator: the pill src/osdbar.c draws, at the top center on
  * any volume or brightness change - the setting's mark and one segment per
  * step, in the design tokens' colors for volume and for brightness. Diatom
