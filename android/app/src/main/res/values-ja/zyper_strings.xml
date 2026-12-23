@@ -50,6 +50,7 @@
     <string name="zy_card_reading">カードを読み込み中</string>
     <string name="zy_card_held">このリーダーは、前回の書き込み以降アプリが保持しています。もう一度使うには抜いてください。</string>
     <string name="zy_card_none">このリーダーにカードが入っていません。</string>
+    <string name="zy_card_several">このリーダーにカードが2枚以上入っています。1枚だけにしてください。</string>
     <string name="zy_card_unreadable">カードを読み込めません：%1$s</string>
     <string name="zy_flash_drive">ゲーム機の Flash Drive、つまりカードの ZYPEROS 部分だけです。インストールや更新をするには、カードをカードリーダーに入れてください。</string>
     <string name="zy_card_other">このカードは %1$s 用です。ゲーム機の画面に戻って選んでください。</string>

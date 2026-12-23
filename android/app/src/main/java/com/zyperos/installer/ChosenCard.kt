@@ -1,10 +1,31 @@
 package com.zyperos.installer
 
+import android.content.Context
 import com.zyperos.installer.core.CardProbe
 import com.zyperos.installer.core.UpdatePlanner
 import com.zyperos.installer.core.WriteGuard
+import eu.depau.etchdroid.R
+import eu.depau.etchdroid.utils.exception.NoMediumException
+import eu.depau.etchdroid.utils.exception.base.FatalException
+import kotlinx.parcelize.Parcelize
 import me.jahnen.libaums.core.driver.BlockDeviceDriver
 import java.nio.ByteBuffer
+
+/**
+ * The one card of a reader's slots, each a number with the card in it. With two in, none is taken:
+ * the player sees one row for the reader, and could mean the other card
+ */
+fun Map<Int, BlockDeviceDriver>.onlyCard(): BlockDeviceDriver = when (size) {
+    0 -> throw NoMediumException()
+    1 -> values.single()
+    else -> throw SeveralCardsException()
+}
+
+/** More than one card in the reader: nothing was written */
+@Parcelize
+class SeveralCardsException : FatalException("Several cards in the reader") {
+    override fun getUiMessage(context: Context): String = context.getString(R.string.zy_card_several)
+}
 
 /**
  * The card open in the reader, as the writer has it: it takes no write before [check] has found it

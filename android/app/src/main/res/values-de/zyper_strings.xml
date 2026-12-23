@@ -50,6 +50,7 @@
     <string name="zy_card_reading">Karte wird gelesen</string>
     <string name="zy_card_held">Die App hält diesen Leser seit dem letzten Schreiben fest. Zieh ihn ab, um ihn wieder zu nutzen.</string>
     <string name="zy_card_none">In diesem Leser ist keine Karte.</string>
+    <string name="zy_card_several">In diesem Leser ist mehr als eine Karte. Lass nur eine darin.</string>
     <string name="zy_card_unreadable">Die Karte kann nicht gelesen werden: %1$s</string>
     <string name="zy_flash_drive">Der Flash Drive eines Handhelds: nur der ZYPEROS-Teil seiner Karte. Zum Installieren oder Aktualisieren steck die Karte in einen Kartenleser.</string>
     <string name="zy_card_other">Diese Karte ist für %1$s: Geh zurück zu Handheld, um ihn zu wählen.</string>

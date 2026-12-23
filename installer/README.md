@@ -228,7 +228,9 @@ card now, and **Back** goes to the review with every choice as it was.
 
 - Only removable media is listed: an SD card in a reader (the Mac's built-in
   reader included) or a flash drive. Fixed disks are never offered, external
-  ones included.
+  ones included: a USB backup drive, and the eMMC soldered in a small PC. On
+  Linux that is lsblk's RM, or an SD card in the computer's own slot.
+- A card is not written while another in the computer looks the same.
 - The disk the computer runs from is never offered, removable or not: a Mac
   or a PC started from a USB drive, a Linux live stick.
 - Just before the disk is opened, the card is looked for again: it must be

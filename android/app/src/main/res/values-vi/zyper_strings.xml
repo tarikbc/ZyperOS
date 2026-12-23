@@ -50,6 +50,7 @@
     <string name="zy_card_reading">Đang đọc thẻ</string>
     <string name="zy_card_held">Ứng dụng vẫn giữ đầu đọc này từ lần ghi trước. Hãy rút ra để dùng lại.</string>
     <string name="zy_card_none">Đầu đọc này không có thẻ.</string>
+    <string name="zy_card_several">Đầu đọc này có nhiều hơn một thẻ. Chỉ để lại một thẻ.</string>
     <string name="zy_card_unreadable">Không đọc được thẻ: %1$s</string>
     <string name="zy_flash_drive">Flash Drive của một máy cầm tay: chỉ phần ZYPEROS của thẻ. Để cài đặt hoặc cập nhật, hãy cho thẻ vào đầu đọc thẻ.</string>
     <string name="zy_card_other">Thẻ này dành cho %1$s: hãy quay lại Máy cầm tay để chọn máy đó.</string>

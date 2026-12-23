@@ -50,6 +50,7 @@
     <string name="zy_card_reading">Lettura della scheda</string>
     <string name="zy_card_held">L\'app tiene questo lettore dall\'ultima scrittura. Scollegalo per usarlo di nuovo.</string>
     <string name="zy_card_none">Non c\'è nessuna scheda in questo lettore.</string>
+    <string name="zy_card_several">C\'è più di una scheda in questo lettore. Lasciane solo una.</string>
     <string name="zy_card_unreadable">Impossibile leggere la scheda: %1$s</string>
     <string name="zy_flash_drive">Il Flash Drive di una console: solo la parte ZYPEROS della sua scheda. Per installare o aggiornare, metti la scheda in un lettore di schede.</string>
     <string name="zy_card_other">Questa scheda è per %1$s: torna a Console per sceglierla.</string>

@@ -64,8 +64,7 @@ object CardReaders {
         val dev = d.buildDevice(context)
         try {
             dev.init()
-            // A card reader with no card has no medium in its LUN 0; a dual reader's one card is used
-            val block = dev.blockDevices[0] ?: dev.blockDevices.values.singleOrNull() ?: throw NoMediumException()
+            val block = dev.blockDevices.onlyCard()
             val bs = block.blockSize
             val total = block.blocks * bs.toLong()
             val disk = object : CardProbe.Disk {
@@ -89,6 +88,7 @@ object CardReaders {
     /** Why a card couldn't be read, for its row */
     fun why(e: Exception): Words = when (e) {
         is NoMediumException -> Res(R.string.zy_card_none)
+        is SeveralCardsException -> Res(R.string.zy_card_several)
         else -> Res(R.string.zy_card_unreadable, e.message ?: e.javaClass.simpleName)
     }
 }

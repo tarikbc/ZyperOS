@@ -50,6 +50,7 @@
     <string name="zy_card_reading">正在读取存储卡</string>
     <string name="zy_card_held">自上次写入后，应用一直占用这个读卡器。请拔出后再使用。</string>
     <string name="zy_card_none">这个读卡器里没有存储卡。</string>
+    <string name="zy_card_several">这个读卡器里有不止一张存储卡。请只留一张。</string>
     <string name="zy_card_unreadable">无法读取存储卡：%1$s</string>
     <string name="zy_flash_drive">这是掌机的 Flash Drive：只是存储卡上的 ZYPEROS 部分。要安装或更新，请把存储卡放进读卡器。</string>
     <string name="zy_card_other">这张存储卡适用于 %1$s：请返回“掌机”一步来选择它。</string>

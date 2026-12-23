@@ -32,6 +32,7 @@ import com.zyperos.installer.Preparer
 import com.zyperos.installer.UpdateRefusedException
 import com.zyperos.installer.UpdateRegistry
 import com.zyperos.installer.Writes
+import com.zyperos.installer.onlyCard
 import com.zyperos.installer.ZyperData
 import com.zyperos.installer.core.Inquiry
 import com.zyperos.installer.core.UpdatePlanner
@@ -46,7 +47,6 @@ import eu.depau.etchdroid.utils.TimeoutExpiredException
 import eu.depau.etchdroid.utils.broadcastReceiver
 import eu.depau.etchdroid.utils.exception.InitException
 import eu.depau.etchdroid.utils.exception.MissingDeviceException
-import eu.depau.etchdroid.utils.exception.NoMediumException
 import eu.depau.etchdroid.utils.exception.NotEnoughSpaceException
 import eu.depau.etchdroid.utils.exception.OpenFileException
 import eu.depau.etchdroid.utils.exception.UnknownException
@@ -442,14 +442,9 @@ class WorkerService : LifecycleService() {
                     // releases the USB interface claim) even when initialization fails.
                     massStorageDev = mDestDevice.buildDevice(this@WorkerService)
                     massStorageDev.init()
-                    // A card reader with no card (or a dead drive) has no medium in LUN 0;
-                    // init() skips such LUNs instead of failing. With exactly one medium (e.g.
-                    // a card in a dual reader's second slot) there's no ambiguity: use it.
-                    blockDev = ChosenCard(
-                        massStorageDev.blockDevices[0]
-                            ?: massStorageDev.blockDevices.values.singleOrNull()
-                            ?: throw NoMediumException()
-                    )
+                    // init() skips the slots with no card in them. A dual reader's one card is used,
+                    // in either slot, and with a card in both none is
+                    blockDev = ChosenCard(massStorageDev.blockDevices.onlyCard())
                 } catch (e: Exception) {
                     // Breadcrumb only: the wrapped exception below is captured (and
                     // classified/downgraded) at the outer handler — avoid duplicate events.

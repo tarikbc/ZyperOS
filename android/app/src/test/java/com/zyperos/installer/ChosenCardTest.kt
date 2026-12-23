@@ -2,9 +2,11 @@ package com.zyperos.installer
 
 import com.zyperos.installer.core.CardProbe
 import com.zyperos.installer.core.UpdatePlanner
+import eu.depau.etchdroid.utils.exception.NoMediumException
 import me.jahnen.libaums.core.driver.BlockDeviceDriver
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,6 +56,15 @@ class ChosenCardTest {
         assertThrows(AnotherCardException::class.java) { open.write(0, sector()) }
         assertArrayEquals(card(2), slot.card)
         assertFalse(handed.started)
+    }
+
+    /** A reader's one card is used in either slot, and none with a card in both */
+    @Test
+    fun aReaderWithTwoCardsHasNone() {
+        val card = Slot(card(1))
+        assertSame(card, mapOf(1 to card).onlyCard())
+        assertThrows(SeveralCardsException::class.java) { mapOf(0 to Slot(card(2)), 1 to card).onlyCard() }
+        assertThrows(NoMediumException::class.java) { emptyMap<Int, BlockDeviceDriver>().onlyCard() }
     }
 
     @Test

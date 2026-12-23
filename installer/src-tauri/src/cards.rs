@@ -715,7 +715,7 @@ mod system {
 
     pub(super) fn lsblk() -> Option<String> {
         let out = Command::new("lsblk")
-            .args(["-J", "-b", "-o", "NAME,PATH,SIZE,RM,HOTPLUG,RO,TYPE,VENDOR,MODEL,LABEL,FSTYPE,MOUNTPOINT,UUID,PARTUUID"])
+            .args(["-J", "-b", "-o", "NAME,PATH,SIZE,RM,RO,TYPE,VENDOR,MODEL,LABEL,FSTYPE,MOUNTPOINT,UUID,PARTUUID"])
             .output()
             .ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
@@ -724,6 +724,9 @@ mod system {
     /// The disk's size and key now (card_key), whatever is mounted; None when
     /// it isn't there. Mounts nothing: the helper asks it too, as root
     pub fn identity(id: &str) -> Option<(u64, String)> {
+        // lsblk has the ids from udev, which reads a card put in a moment after
+        // the kernel has it: once it has, so that the ids are this card's
+        let _ = Command::new("udevadm").args(["settle", "--timeout=10"]).status();
         parse(&lsblk()?).into_iter().find(|c| c.id == id).map(|c| (c.size_bytes, c.key))
     }
 
@@ -825,7 +828,20 @@ mod system {
         })
     }
 
+    /// An SD card in a slot of the computer's own. Its other mmcblk disks are
+    /// eMMC, soldered in: a fixed disk, and often the system's
+    fn is_sd(name: &str) -> bool {
+        fs::read_to_string(format!("/sys/block/{name}/device/type")).is_ok_and(|t| t.trim() == "SD")
+    }
+
     pub(super) fn parse(json: &str) -> Vec<Card> {
+        cards_in(json, &is_sd)
+    }
+
+    /// The cards in lsblk's JSON. RM is the medium's own word, that it can be
+    /// taken out: a card in a reader, a flash drive. HOTPLUG says only that the
+    /// disk is on USB, and a backup drive is that too, so it is not asked
+    pub(super) fn cards_in(json: &str, is_sd: &dyn Fn(&str) -> bool) -> Vec<Card> {
         let Ok(root) = serde_json::from_str::<Value>(json) else { return Vec::new() };
         let Some(devices) = root.get("blockdevices").and_then(Value::as_array) else {
             return Vec::new();
@@ -833,7 +849,7 @@ mod system {
         let mut cards = Vec::new();
         for d in devices {
             let name = text(d, "name");
-            let removable = truthy(d.get("rm")) || truthy(d.get("hotplug")) || name.starts_with("mmcblk");
+            let removable = truthy(d.get("rm")) || (name.starts_with("mmcblk") && is_sd(name));
             let size = number(d.get("size"));
             if text(d, "type") != "disk" || !removable || size == 0 {
                 continue;
@@ -1346,9 +1362,19 @@ fn writable_in(cards: &[Card], id: &str, size: u64, key: &str) -> Result<(), Str
     match cards.iter().find(|c| c.id == id && c.size_bytes == size) {
         Some(c) if c.flash_drive => Err(flash_drive_refused()),
         Some(c) if c.key != key => Err(CHANGED.into()),
-        Some(c) if !c.locked => Ok(()),
+        Some(c) if !c.locked => alone(cards, c),
         _ => Err("That card isn't there anymore, or it changed. Choose it again.".into()),
     }
+}
+
+/// Refused while another card here is like this one in all a card is known
+/// by: which of the two a disk's name means could change unseen, as they are
+/// plugged in again
+pub fn alone(cards: &[Card], card: &Card) -> Result<(), String> {
+    if cards.iter().any(|c| c.id != card.id && c.size_bytes == card.size_bytes && c.key == card.key && !c.flash_drive) {
+        return Err("Two cards in this computer look the same. Take the other one out, and try again. Nothing was written.".into());
+    }
+    Ok(())
 }
 
 /// What a write asked of a handheld's Flash Drive says
@@ -1577,6 +1603,21 @@ mod tests {
         assert!(system::unmounted(&two).is_empty(), "nothing of the second card's drive is mounted by the installer");
     }
 
+    /// A backup drive on USB says it is hotplug, not that its disk comes out,
+    /// and the eMMC in a small PC is an mmcblk disk as a card is
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_fixed_disk_is_never_a_card() {
+        let disk = |name: &str, rm: bool| {
+            format!(r#"{{"name":"{name}","path":"/dev/{name}","size":2000398934016,"rm":{rm},"hotplug":true,"type":"disk","model":"Disk",
+              "children":[{{"name":"{name}1","path":"/dev/{name}1","size":2000397795328,"type":"part","label":"BACKUP","mountpoint":"/media/user/BACKUP"}}]}}"#)
+        };
+        let json = format!(r#"{{"blockdevices":[{},{},{},{}]}}"#, disk("sdb", false), disk("sdc", true), disk("mmcblk0", false), disk("mmcblk1", false));
+        let cards = system::cards_in(&json, &|name| name == "mmcblk1");
+        assert_eq!(cards.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["/dev/sdc", "/dev/mmcblk1"]);
+        assert_eq!(system::parse(&json).len(), 1, "no such card here to say it is SD");
+    }
+
     /// lsblk output captured on a real machine, parsed: LSBLK_JSON=file
     /// cargo test lsblk_file -- --ignored --nocapture
     #[cfg(target_os = "linux")]
@@ -1660,6 +1701,10 @@ mod tests {
         assert_eq!(writable_in(&[chosen.clone()], "t", 0, &chosen.key), Ok(()));
         assert_eq!(writable_in(&[stock], "t", 0, &chosen.key), Err(CHANGED.into()));
         assert_eq!(writable_in(&[blank], "t", 0, &chosen.key), Err(CHANGED.into()));
+        // Its twin in a second reader: neither is written until one is out
+        let twin = Card { id: "u".into(), ..chosen.clone() };
+        assert!(writable_in(&[chosen.clone(), twin.clone()], "t", 0, &chosen.key).unwrap_err().starts_with("Two cards"));
+        assert_eq!(writable_in(&[chosen.clone(), Card { size_bytes: 1, ..twin }], "t", 0, &chosen.key), Ok(()));
         assert_eq!(writable_in(&[chosen], "t", 0, ""), Err(CHANGED.into()), "and none in a blank one's");
         assert!(still("no-such-disk", 0, "").is_err(), "a card that can't be asked is not the one chosen");
         let now = |size, key: &str| Some((size, key.to_string()));

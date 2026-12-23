@@ -50,6 +50,7 @@
     <string name="zy_card_reading">Lecture de la carte</string>
     <string name="zy_card_held">L\'appli garde ce lecteur depuis sa dernière écriture. Débranchez-le pour pouvoir le réutiliser.</string>
     <string name="zy_card_none">Il n\'y a pas de carte dans ce lecteur.</string>
+    <string name="zy_card_several">Il y a plus d\'une carte dans ce lecteur. N\'en laissez qu\'une.</string>
     <string name="zy_card_unreadable">La carte est illisible : %1$s</string>
     <string name="zy_flash_drive">Le Flash Drive d\'une console : seulement la partie ZYPEROS de sa carte. Pour installer ou mettre à jour, mettez la carte dans un lecteur de carte.</string>
     <string name="zy_card_other">Cette carte est pour %1$s : retournez à Console pour le choisir.</string>

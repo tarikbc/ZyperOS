@@ -50,6 +50,7 @@
     <string name="zy_card_reading">Lendo o cartão</string>
     <string name="zy_card_held">O app mantém este leitor desde a última gravação. Desconecte-o para usá-lo de novo.</string>
     <string name="zy_card_none">Não há cartão neste leitor.</string>
+    <string name="zy_card_several">Há mais de um cartão neste leitor. Deixe só um.</string>
     <string name="zy_card_unreadable">Não foi possível ler o cartão: %1$s</string>
     <string name="zy_flash_drive">O Flash Drive de um console: apenas a parte ZYPEROS do cartão dele. Para instalar ou atualizar, coloque o cartão em um leitor de cartão.</string>
     <string name="zy_card_other">Este cartão é para %1$s: volte para Console para escolhê-lo.</string>

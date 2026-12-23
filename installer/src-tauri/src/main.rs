@@ -454,8 +454,9 @@ fn local_release(device: cards::Device) -> Option<PathBuf> {
 }
 
 fn find(card_id: &str, size: u64, key: &str) -> Result<cards::Card, String> {
-    let card = cards::list()
-        .into_iter()
+    let cards = cards::list();
+    let card = cards
+        .iter()
         .find(|c| c.id == card_id)
         .ok_or("The card isn't there anymore. Put it back in and choose it again.")?;
     // The one confirmed, not another card given the same name by the system
@@ -471,7 +472,8 @@ fn find(card_id: &str, size: u64, key: &str) -> Result<cards::Card, String> {
     if card.locked {
         return Err("This card is locked: slide the lock switch on its side up, put it back in, and try again.".into());
     }
-    Ok(card)
+    cards::alone(&cards, card)?;
+    Ok(card.clone())
 }
 
 /// A new folder for a download, made fresh with a name nobody can guess and
@@ -663,7 +665,8 @@ fn write(
             None => None,
         };
         if let Some(file) = &pm_file {
-            portmaster::copy_to(&games_volume(&card)?, file, progress, &cancelled)?;
+            // After PICO-8's copy: still the same card
+            portmaster::copy_to(&games_volume(&find(card_id, card_size, card_key)?)?, file, progress, &cancelled)?;
         }
         // A handheld another's image carries is named in its card's file
         let handheld = device.carried().then(|| device.id());
@@ -737,6 +740,7 @@ fn add(
         pico8::copy_to(&volume, p8, progress, &cancelled)?;
     }
     if let Some(file) = &pm_file {
+        let volume = games_volume(&find(card_id, card_size, card_key)?)?;
         portmaster::copy_to(&volume, file, progress, &cancelled)?;
     }
     Ok(())
@@ -758,13 +762,17 @@ fn update_over_drive(
     progress: &mut dyn FnMut(writer::Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let card = cards::list()
-        .into_iter()
-        .find(|c| c.id == card_id)
-        .ok_or("The handheld's Flash Drive isn't there anymore. Start Flash Drive on it again, and choose it again.")?;
-    if card.size_bytes != size || card.key != key {
-        return Err("The drive changed. Choose it again.".into());
-    }
+    let there = || -> Result<cards::Card, String> {
+        let card = cards::list()
+            .into_iter()
+            .find(|c| c.id == card_id)
+            .ok_or("The handheld's Flash Drive isn't there anymore. Start Flash Drive on it again, and choose it again.")?;
+        if card.size_bytes != size || card.key != key {
+            return Err("The drive changed. Choose it again.".into());
+        }
+        Ok(card)
+    };
+    let card = there()?;
     if !card.flash_drive {
         return Err("Only a handheld's Flash Drive takes an update this way. Nothing was written.".into());
     }
@@ -781,12 +789,26 @@ fn update_over_drive(
     let release = release::for_handheld(&handheld.device, handheld.test)?;
     let sums = release::sums(&release)?;
     let cancelled = || cancel.load(Ordering::Relaxed);
+    // Each file goes to a path, which another drive can have once this one is
+    // out: looked at again after the network, and before every file
+    let same = || match there()?.volume {
+        Some(v) if v == root => drive::volume(Path::new(&root)),
+        _ => Err("The drive changed. Choose it again.".to_string()),
+    };
+    same()?;
     drive::stage(
         Path::new(&root),
         &handheld,
         &release,
         &sums,
-        &mut |asset, dir, progress| release::download_against(&release, &sums, asset, dir, progress, &cancelled),
+        &mut |asset, dir, progress| {
+            same()?;
+            // Made once, by stage: gone, it is another drive's to have
+            if !dir.is_dir() {
+                return Err("The drive changed. Choose it again.".into());
+            }
+            release::download_against(&release, &sums, asset, dir, progress, &cancelled)
+        },
         &closed::http_get,
         cache,
         &portmaster::free_bytes,

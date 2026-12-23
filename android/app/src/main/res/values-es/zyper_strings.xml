@@ -50,6 +50,7 @@
     <string name="zy_card_reading">Leyendo la tarjeta</string>
     <string name="zy_card_held">La app conserva este lector desde la última escritura. Desconéctalo para volver a usarlo.</string>
     <string name="zy_card_none">Este lector no tiene tarjeta.</string>
+    <string name="zy_card_several">Hay más de una tarjeta en este lector. Deja solo una.</string>
     <string name="zy_card_unreadable">No se puede leer la tarjeta: %1$s</string>
     <string name="zy_flash_drive">El Flash Drive de una consola: solo la parte ZYPEROS de su tarjeta. Para instalar o actualizar, pon la tarjeta en un lector de tarjetas.</string>
     <string name="zy_card_other">Esta tarjeta es para %1$s: vuelve a Consola para elegirla.</string>
