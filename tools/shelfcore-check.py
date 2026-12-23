@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""A game with a core of its own changes no shelf's core.
+"""A game with a core of its own changes no shelf's core, and nothing else kept over a game is kept by a
+shelf's place.
 
     make check-shelfcore
 
@@ -26,8 +27,19 @@ core, read from the launcher's "launch: <folder>/<file> on <core>" lines:
   so every shelf moves back a place;
 - the first game ever again, started by px2-open's open with core=
   (src/ctl_channel.c), which lends the shelf a core the same way.
+
+The shelves moved the same way at two more moments, with core options of
+the player's on each shelf and, for one of them, Sync's engine on
+tools/sync-fake.py, whose Recents come from another handheld's plays:
+
+- a first game ever that crashes before its first frame (a stand-in
+  resident): the question names its own shelf, and Reset takes that shelf's
+  core options and no other's;
+- a start that waits for the other handheld as Recents comes: the game that was
+  asked for starts, on its own core.
 """
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -36,6 +48,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from contextlib import closing
 from pathlib import Path
@@ -47,6 +60,8 @@ H = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(H)
 ask, tap, until, settle = H.ask, H.tap, H.until, H.settle
 
+# tools/sync-fake.py's other handheld
+OTHER = 'P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2'
 SHELVES = (('First Test', 'FRS', 'first'), ('Middle Test', 'MID', 'middle'), ('Third Test', 'THR', 'third'))
 fails = []
 
@@ -76,7 +91,7 @@ def px2_open(base, path, core):
 
 
 def card(base, while_running):
-    for d in ('ZyperOS/cores', 'Roms', 'userdata', 'shared', 'web', 'flags'):
+    for d in ('ZyperOS/cores', 'Roms', 'userdata/logs', 'shared', 'web', 'flags'):
         (base / d).mkdir(parents=True)
     root = base / 'ZyperOS'
     (root / 'systems.cfg').write_text(''.join(
@@ -179,6 +194,178 @@ def walk(tmp, name, before=None, while_running=None, command=False):
     return text()
 
 
+class Crash:
+    """A resident Diatom whose games crash before their first frame"""
+
+    def __init__(self, path):
+        self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.srv.bind(str(path))
+        self.srv.listen(4)
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def serve(self):
+        while True:
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            threading.Thread(target=self.talk, args=(c,), daemon=True).start()
+
+    def talk(self, c):
+        try:
+            with c, c.makefile('rb') as lines:
+                c.sendall(b'READY\n')
+                for line in lines:
+                    if line.startswith(b'RUN'):
+                        time.sleep(0.3)
+                        c.sendall(b'EXIT\treason=crash\tsignal=SIGSEGV\n')
+        except OSError:
+            pass
+
+
+class Up:
+    """The launcher up on its home, on `env`"""
+
+    def __init__(self, base, env):
+        self.sock = Path(tempfile.gettempdir()) / f'zyperos-shelfcore-{os.getpid()}.sock'
+        self.log = base / 'log'
+        env = env | {'ZYPEROS_DESK_FORCE': '1', 'ZYPEROS_DESK_SOCK': str(self.sock)}
+        env.pop('ZYPEROS_HEADLESS')
+        with open(self.log, 'w') as f:
+            self.p = subprocess.Popen([str(BIN), '--device', 'pixel2'], env=env, stdout=f, stderr=subprocess.STDOUT)
+
+    def __enter__(self):
+        until(lambda: self.sock.exists() or self.p.poll() is not None, bool, 20)
+        self.screen('systems')
+        return self
+
+    def __exit__(self, *_):
+        try:
+            ask(self.sock, 'quit')
+            self.p.wait(timeout=10)
+        except Exception:
+            self.p.kill()
+            self.p.wait()
+        if self.sock.exists():
+            self.sock.unlink()
+
+    def text(self):
+        return self.log.read_text(errors='replace')
+
+    def said(self, what, secs=30):
+        return until(lambda: what in self.text(), bool, secs)
+
+    def tap(self, *keys):
+        for k in keys:
+            tap(self.sock, k)
+            settle(self.sock)
+
+    def screen(self, want):
+        got = until(lambda: ask(self.sock, 'state').get('screen'), lambda s: s == want, 20)
+        settle(self.sock)
+        return got == want
+
+    def launches(self):
+        return re.findall(r'^launch: (.+/.+ on \S+)$', self.text(), re.M)
+
+
+def options(base):
+    """Core options of the player's: one of each shelf's own"""
+    for _, tag, core in SHELVES:
+        put(base / 'shared/.zyperos/library.db', f'coreopt.{tag}.{core}_speed', 'fast')
+
+
+def options_left(base):
+    with closing(sqlite3.connect(base / 'shared/.zyperos/library.db')) as d:
+        return sorted(k for k, in d.execute("SELECT key FROM settings WHERE key LIKE 'coreopt.%\\_speed' ESCAPE '\\'"))
+
+
+def crash(tmp):
+    print('the first game ever crashes before its first frame:')
+    base = tmp / 'crash'
+    env = card(base, None)
+    options(base)
+    path = Path('/tmp') / f'zyshc-{os.getpid()}.res'
+    srv = Crash(path)
+    try:
+        with Up(base, env | {'ZYPEROS_DIATOM_SOCKET': str(path)}) as up:
+            up.tap('a')
+            up.screen('games')
+            tap(up.sock, 'a')
+            asked = up.said('picks of')
+            check(asked and 'scan: Recents' in up.text(), 'it asks about the core options, with Recents come')
+            settle(up.sock)
+            check('picks of MID: asked' in up.text(), 'about its own shelf\'s')
+            up.tap('right', 'a')
+            up.said('forgotten')
+            left = options_left(base)
+            check(left == ['coreopt.FRS.first_speed', 'coreopt.THR.third_speed'],
+                  f'Reset takes its shelf\'s options and no other\'s ({left})')
+    finally:
+        srv.srv.close()
+        path.unlink(missing_ok=True)
+
+
+class Sync:
+    """Sync's engine on tools/sync-fake.py, and what its world says"""
+
+    def __init__(self, base, env):
+        self.base, self.now = base, {}
+        self.file = base / 'world.json'
+        with socket.socket() as s:
+            s.bind(('127.0.0.1', 0))
+            port = s.getsockname()[1]
+        put(base / 'userdata/zyperos.db', 'sync.on', '1')
+        put(base / 'userdata/zyperos.db', 'sync.trusted', OTHER.replace('-', ''))
+        self.say()
+        self.env = env | {'ZYPEROS_SYNCTHING': str(ROOT / 'tools/sync-fake.py'), 'ZYPEROS_SYNC_PORT': str(port),
+                          'ZYPEROS_SYNC_FAKE_LOG': str(base / 'fake.log'), 'ZYPEROS_SYNC_FAKE_WORLD': str(self.file),
+                          'ZYPEROS_DESK_ROUTE': 'wlan0 00000000 0101A8C0 0003 0 0 0\n'}
+
+    def say(self, **more):
+        self.now |= more
+        new = self.file.with_suffix('.new')
+        new.write_text(json.dumps({k: v for k, v in self.now.items() if v}))
+        new.rename(self.file)
+
+    def ready(self):
+        """Until the launcher follows its events"""
+        log = self.base / 'fake.log'
+        return until(lambda: log.exists() and '/rest/events' in log.read_text(), bool, 30)
+
+    def recents(self):
+        """Another handheld's play arrives: the first Recents"""
+        d = self.base / 'shared/sync/lists'
+        d.mkdir(parents=True, exist_ok=True)
+        (d / 'P56IOI7.txt').write_text('zyperos-lists\t1\nname\tBrick 1234\n'
+                                       f'sess\t{int(time.time()) - 3600}.1.THR\tPlain.rom\t600\tquit\n')
+        self.say(arrived=['zyperos-lists'])
+
+
+def wait(tmp):
+    """The other handheld connected, and its word on this game's saves not
+    come yet: a start waits for it"""
+    print('Recents comes while a start waits for the other handheld:')
+    base = tmp / 'wait'
+    sync = Sync(base, card(base, None))
+    (base / 'Saves/Middle Test').mkdir(parents=True)
+    (base / 'Saves/Middle Test/Own.srm').write_bytes(b'\0' * 64)
+    sync.say(connected=[OTHER], cc_pending=[OTHER])
+    with Up(base, sync.env) as up:
+        check(sync.ready(), 'Sync runs')
+        up.tap('a')
+        up.screen('games')
+        tap(up.sock, 'a')
+        time.sleep(2)
+        check(not up.launches() and 'the start waited' not in up.text(), 'the start waits')
+        sync.recents()
+        check(up.said('scan: Recents') and 'the start waited' not in up.text(), 'Recents comes as it waits')
+        sync.say(cc_pending=None)
+        up.said('exit: back in')
+        got = up.launches()
+        check(got == ['Middle Test/Own.rom on middle_two'], f'the game asked for starts, on its own core ({got})')
+
+
 def played(base):
     """A game played an hour ago, so Recents is on the home from the start"""
     put(base / 'shared/.zyperos/library.db', f'sess.{int(time.time()) - 3600}.1.THR\tPlain.rom', '600\tquit')
@@ -214,6 +401,8 @@ def main():
             [plays[0].split('launch: ')[-1]] + plays[1:]), 'and Recents was there, and went')
         log = walk(tmp, 'the first game ever by px2-open', command=True)
         check(bool(log) and 'scan: Recents' in log, 'and Recents came')
+        crash(tmp)
+        wait(tmp)
     finally:
         shutil.rmtree(ctl_dir(tmp), ignore_errors=True)
         if os.environ.get('KEEP'):

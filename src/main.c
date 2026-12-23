@@ -5019,6 +5019,11 @@ static void route_table(char *out, size_t cap)
 
 	n = f ? fread(out, 1, cap - 1, f) : 0;
 	if (f) fclose(f);
+#elif defined(ZYPEROS_DESK)
+	/* A check's own table, for one that needs a way out (Sync's engine) */
+	const char *t = getenv("ZYPEROS_DESK_ROUTE");
+
+	if (t) return (void)snprintf(out, cap, "%s", t);
 #endif
 	out[n] = '\0';
 }
