@@ -87,6 +87,7 @@ static void motor_close(void);
  * since the last stop") and g_present_debug are this file's CPU path's too. */
 #define PORT_NAME "brick"
 #include "gles_state.h"
+#include "gles_rec.h"
 
 /* The GPU path's start and stop, from init and shutdown (the GPU path, below) */
 static void gl_init(void);

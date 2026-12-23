@@ -144,6 +144,7 @@ void diatom_port_gpu_end(void)
 uintptr_t diatom_port_gpu_target(void)
 {
 	EGLSyncKHR done = EGL_NO_SYNC_KHR;
+	uint64_t rec = framerec_on() ? diatom_port_now_us() : 0;
 	int i;
 
 	if (g_gpu_ctx == EGL_NO_CONTEXT) return 0;
@@ -177,6 +178,7 @@ uintptr_t diatom_port_gpu_target(void)
 	i = g_gpu_drawing;
 	pthread_mutex_unlock(&g_mx);
 	wait_sync(done);
+	if (rec) framerec_target(diatom_port_now_us() - rec);
 	if (i != g_gpu_attached) {
 		/* The core's own binding put back: its state cache expects it */
 		GLint prev = 0;
@@ -200,6 +202,7 @@ void diatom_port_present_gpu(int w, int h, diatom_rect dst, diatom_filter filter
 {
 	mailbox_frame *f;
 	EGLSyncKHR fence, throttle;
+	uint64_t rec = 0;
 	int i;
 
 	if (g_gpu_ctx == EGL_NO_CONTEXT || w <= 0 || h <= 0 || !g_thread_running) return;
@@ -221,6 +224,7 @@ void diatom_port_present_gpu(int w, int h, diatom_rect dst, diatom_filter filter
 	 * frames faster than the GPU drew them had every frame drawn and only
 	 * the newest shown, behind all the rest: Crazy Taxi 2 queued about 37 a
 	 * second and the panel showed 6 (2026-11-04). */
+	if (framerec_on()) rec = diatom_port_now_us();
 	if (g_present_debug) {
 		static uint64_t waited, last;
 		static int n;
@@ -242,6 +246,11 @@ void diatom_port_present_gpu(int w, int h, diatom_rect dst, diatom_filter filter
 		wait_sync(g_gpu_throttle);
 	}
 	g_gpu_throttle = throttle;
+	if (rec) {
+		uint64_t t = diatom_port_now_us();
+
+		framerec_handed(g_gpu_seq + 1, t, t - rec);
+	}
 
 	{
 		static int lw = -1, lh = -1;

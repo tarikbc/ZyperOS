@@ -31,6 +31,7 @@
 #include "now.h"
 #include "pace.h"
 #include "flipwatch.h"
+#include "framerec.h"
 #include "player2.h"
 #include "screens.h"
 #include "sgb.h"
@@ -3690,6 +3691,7 @@ static int run_session_inner(const diatom_session *sn)
 	step_t0 = t_start;
 	missed0 = diatom_port_refreshes_missed();
 	flipwatch_begin(&fw, missed0, t_start);
+	framerec_begin(t_start);
 	step_drop0 = diatom_audio_dropped();
 	/* What runs, for a tool on the device (now.h): from here until
 	 * run_session's end, paused or not */
@@ -3859,7 +3861,9 @@ static int run_session_inner(const diatom_session *sn)
 
 			diatom_env_frame_begin();
 			g_frame_pic = false;
+			framerec_run_begin(diatom_port_now_us());
 			g_core->run();
+			framerec_run_end(diatom_port_now_us(), shown);
 			frames++;
 			ran++;
 			/* A picture is one the panel gets: FPS is those (emumeter.h). A
@@ -4570,6 +4574,15 @@ static int run_session_inner(const diatom_session *sn)
 		            diatom_audio_dropped() - step_drop0, &step_sleep);
 
 	{
+		uint64_t at;
+		double period = 0;
+
+		if (framerec_on()) {
+			if (!diatom_port_vblank(&at, &period)) period = 0;
+			framerec_end(period);
+		}
+	}
+	{
 		uint64_t t_end = diatom_port_now_us();
 
 		if (sn->shot)
@@ -4710,6 +4723,7 @@ static int run_session(const diatom_session *sn)
 	diatom_input_set_same(false);
 	rc = run_session_inner(sn);
 	diatom_now_end();
+	framerec_lines_done();
 	/* The game is unloaded and the launcher has its EXIT: what the game
 	 * freed goes back to the system (heap.h) */
 	diatom_heap_release();

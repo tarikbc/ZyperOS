@@ -193,6 +193,7 @@ static int                 g_gamma_lift;
 #define PORT_NAME RK_PORT
 
 #include "gles_state.h"
+#include "gles_rec.h"
 #include "stickaxis.h"
 
 /* ---------- the overlay and the level bar ----------------------------------- */
@@ -1113,6 +1114,7 @@ static void show_frame(void)
 	uint64_t asked = 0;
 	static double refresh_us;
 
+	rec_mark(FR_LOCKED);
 	if (!bo) {
 		diatom_port_log(DIATOM_LOG_ERROR, RK_PORT ": no front buffer after swap");
 		return;
@@ -1140,6 +1142,7 @@ static void show_frame(void)
 	 * the mode's refresh period, to tell a missed refresh by */
 	flipped = !done;
 	if (flipped) asked = diatom_port_now_us();
+	if (flipped) rec_mark(FR_ASKED);
 	if (!refresh_us && g_mode.clock)
 		refresh_us = (double)g_mode.htotal * g_mode.vtotal * 1000.0 / g_mode.clock;
 
@@ -1161,6 +1164,9 @@ static void show_frame(void)
 	if (flipped && done && refresh_us > 0 &&
 	    (double)(diatom_port_now_us() - asked) > refresh_us * 1.25)
 		__atomic_add_fetch(&g_refreshes_missed, 1, __ATOMIC_RELAXED);
+
+	/* The kernel's own time of the refresh, not when this thread heard */
+	if (flipped && done) framerec_mark_at(g_rec_seq, FR_GLASS, g_vbl_at);
 
 	if (g_shown_bo) gbm_surface_release_buffer(g_gbm_surface, g_shown_bo);
 	g_shown_bo = bo;

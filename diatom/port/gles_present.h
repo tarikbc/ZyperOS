@@ -88,6 +88,8 @@ static void *present_thread(void *arg)
 {
 	bool ok = gl_start();
 
+	rec_name("present");
+
 	pthread_mutex_lock(&g_mx);
 	g_thread_ready = ok ? 1 : -1;
 	pthread_cond_broadcast(&g_idle);
@@ -201,6 +203,8 @@ static void *present_thread(void *arg)
 		}
 		pthread_mutex_unlock(&g_mx);
 
+		g_rec_seq = framerec_on() && g_frames[frame].gpu ? g_frames[frame].seq : 0;
+		rec_mark(FR_TAKEN);
 		if (g_present_debug) t0 = diatom_port_now_us();
 		gpu_frame_ready(&g_frames[frame]);
 		if (g_present_debug && g_frames[frame].gpu) {
@@ -228,6 +232,7 @@ static void *present_thread(void *arg)
 		 * it: a fence for diatom_port_gpu_target to wait on. */
 		done = g_frames[frame].gpu
 		     ? p_create_sync(g_egl_display, EGL_SYNC_FENCE_KHR, NULL) : EGL_NO_SYNC_KHR;
+		rec_fence();
 		if (g_frames[frame].gpu) {
 			/* Drawn and on its way: the core may start its next frame */
 			glFlush();
@@ -236,7 +241,9 @@ static void *present_thread(void *arg)
 			pthread_cond_broadcast(&g_idle);
 			pthread_mutex_unlock(&g_mx);
 		}
+		rec_mark(FR_DRAWN);
 		PRESENT_SWAP();
+		rec_mark(FR_SWAPPED);
 		if (g_present_debug) {
 			static int n;
 			uint64_t t1 = diatom_port_now_us();
@@ -247,6 +254,7 @@ static void *present_thread(void *arg)
 			}
 		}
 		show_frame();
+		g_rec_seq = 0;
 
 		pthread_mutex_lock(&g_mx);
 		g_front    = frame;
@@ -259,6 +267,7 @@ static void *present_thread(void *arg)
 		pthread_cond_broadcast(&g_idle);
 	}
 	pthread_mutex_unlock(&g_mx);
+	rec_stop();
 	gl_stop();
 	return arg;
 }

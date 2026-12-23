@@ -45,6 +45,7 @@
 #include <unistd.h>
 
 #include "diatom.h"
+#include "framerec.h"
 
 static int  g_listen = -1;
 static int  g_conn   = -1;
@@ -412,6 +413,7 @@ static bool take_line(diatom_msg *out)
 	if (!nl) return false;
 	*nl = '\0';
 	len = (size_t)(nl - g_in) + 1;
+	framerec_line(g_in);
 	parse_line(g_in, out);
 	memmove(g_in, g_in + len, g_used - len);
 	g_used -= len;
