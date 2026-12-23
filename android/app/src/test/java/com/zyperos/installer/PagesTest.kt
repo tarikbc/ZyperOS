@@ -401,16 +401,38 @@ class PagesTest {
     }
 
     @Test
-    fun theStockCardShowsItsBoardsAndPicksNone() {
+    fun theStockCardPicksTheOnlyBoardAndAsksForOneOfSeveral() {
         val s = at(Step.BOARD, "r36s", reader(card = blank)).copy(action = Action.FRESH)
         assertNull(pages.stockNote(s))
         fun read(vararg boards: String) =
-            s.copy(stock = StockRead(found(StockTree.Kind.READ, boards.toList(), "a.dtb"), inPlace = 2))
+            pages.withStock(s, StockRead(found(StockTree.Kind.READ, boards.toList(), "a.dtb"), inPlace = 2))
         fun then(w: Words) = Sentences(listOf(w, Res(R.string.zy_stock_put_back)))
         val one = read("v3p3")
         assertEquals(listOf("v3p3"), pages.stockBoards(one).map { it.id })
         assertEquals(then(Res(R.string.zy_stock_one)), pages.stockNote(one))
-        assertEquals(NOT_SURE, pages.boardFor(one)?.id)
+        assertEquals("v3p3", pages.boardFor(one)?.id)
+        assertNull(pages.problem(one, Step.BOARD))
+        // Several: none is picked, Not sure neither, until the player does
+        val some = read("eep1", "k36p1")
+        assertNull(pages.boardFor(some))
+        assertEquals(Note(Res(R.string.zy_need_board)), pages.problem(some, Step.BOARD))
+        assertEquals(Step.BOARD, pages.next(some).step)
+        for (id in listOf("k36p1", NOT_SURE)) {
+            assertEquals(id, pages.boardFor(some.copy(board = id))?.id)
+            assertNull(pages.problem(some.copy(board = id), Step.BOARD))
+        }
+        // One picked before stays when it is among them, and is picked again when it isn't
+        val several = some.stock!!
+        assertEquals("eep1", pages.withStock(s.copy(board = "eep1"), several).board)
+        assertNull(pages.withStock(s.copy(board = "v21"), several).board)
+        // An update goes on with the card's own board, or the only one
+        val update = at(Step.BOARD, "r36s", reader(card = r36sCard)).copy(action = Action.UPDATE)
+        assertNull(pages.problem(pages.withStock(update, several), Step.BOARD))
+        assertTrue(pages.keepsBoard(pages.withStock(update, several)))
+        assertEquals("v3p3", pages.boardFor(pages.withStock(update, one.stock!!))?.id)
+        // A tree that fits none, and a read that failed, change nothing
+        assertEquals("v21", pages.withStock(s.copy(board = "v21"), read().stock!!).board)
+        assertEquals("v21", pages.withStock(s.copy(board = "v21"), StockRead(error = Raw("x"))).board)
         // What a tree can't tell apart: by the panel's own row where one is among them
         assertEquals(then(Res(R.string.zy_stock_some_panel, "Panel 0")), pages.stockNote(read("v12-panel0", "panel-0")))
         assertEquals(then(Res(R.string.zy_stock_some)), pages.stockNote(read("eep1", "k36p1")))

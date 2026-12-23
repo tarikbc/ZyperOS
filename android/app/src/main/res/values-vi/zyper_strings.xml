@@ -71,6 +71,7 @@
     <string name="zy_erase_what">Xóa mọi thứ trên thẻ, rồi cài ZyperOS lên.</string>
     <string name="zy_action_add_note">Thêm PICO-8 hoặc PortMaster vào thẻ đã có ZyperOS, và Cập nhật qua Flash Drive, có trong ZyperOS Installer trên máy tính. Chúng ghi vào phân vùng trò chơi của thẻ, việc mà ứng dụng này không làm được.</string>
     <string name="zy_need_action">Hãy chọn việc cần làm.</string>
+    <string name="zy_need_board">Hãy chọn bo mạch của bạn, hoặc Không chắc.</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">%1$s của bạn dùng bo mạch nào?</string>
@@ -83,7 +84,7 @@
     <string name="zy_stock_unclear">Thẻ có nhiều tệp .dtb và không cho biết R36S của bạn khởi động bằng tệp nào.</string>
     <string name="zy_stock_unreadable">Không đọc được %1$s.</string>
     <string name="zy_stock_unknown">Thẻ gốc của bạn không khớp với bo mạch nào trong danh sách này.</string>
-    <string name="zy_stock_one">Thẻ gốc của bạn khớp với bo mạch này. Hãy chọn nó để dùng.</string>
+    <string name="zy_stock_one">Thẻ gốc của bạn khớp với bo mạch này, nên nó đã được chọn sẵn.</string>
     <string name="zy_stock_some">Thẻ gốc của bạn khớp với các mục này. Hãy chọn tên in trên bo mạch, hoặc tên máy của bạn.</string>
     <string name="zy_stock_some_panel">Thẻ gốc của bạn khớp với các mục này. Hãy chọn tên in trên bo mạch, hoặc %1$s nếu bạn không thấy tên.</string>
     <string name="zy_stock_put_back">Sau đó hãy cho thẻ dành cho ZyperOS vào lại đầu đọc.</string>

@@ -114,7 +114,8 @@ Add, the extras when nothing can go on that card).
    the same from a copy of the tree (`src-tauri/src/stocktree.rs`; what each
    board's tree says is `stock-boards.json`, which `make installer-data`
    writes). It reads only a volume the computer has mounted, asks for no
-   password, and picks nothing: the player does. Where the name printed on a
+   password. The only board it fits is picked; of several the player picks
+   one, or *Not sure*, before going on. Where the name printed on a
    board and its tree disagree about the panel, the tree is right, as it
    drives that screen; the printed name chooses only among the boards shown.
    The stock card is never the card written, though it was in the same
@@ -122,7 +123,8 @@ Add, the extras when nothing can go on that card).
    partitions' and volumes', the disk's own on Windows) and its size, asked
    again before the write and once more with the disk open. Another card, or
    one whose ids can't be read, is chosen again first. Two blank cards of one
-   size are alike, and so are two cards just written from one image.
+   size are alike, and so are two just written from one image: the Review
+   step's name and size are all there is to tell them by.
 5. **ZyperOS** (when a system is written): the latest release, downloaded
    from GitHub and checked against the release's `SHA256SUMS`; or an image
    file on your computer (`ZyperOS-v<version>-<device>.img.xz`, or a plain

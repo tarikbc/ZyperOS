@@ -113,7 +113,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 StockRead(error = CardReaders.why(e), inPlace = _state.value.stock?.inPlace)
             }
-            set { it.copy(stock = stock, stockReading = false) }
+            set { pages.withStock(it, stock) }
         }
     }
 

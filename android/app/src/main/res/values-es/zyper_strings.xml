@@ -71,6 +71,7 @@
     <string name="zy_erase_what">Borra todo lo que hay en la tarjeta y luego pone ZyperOS.</string>
     <string name="zy_action_add_note">Agregar PICO-8 o PortMaster a una tarjeta que ya tiene ZyperOS, y Actualizar por Flash Drive, están en ZyperOS Installer en una computadora. Escriben la partición de juegos de la tarjeta, algo que esta app no puede.</string>
     <string name="zy_need_action">Elige qué hacer.</string>
+    <string name="zy_need_board">Elige tu placa, o No lo sé.</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">¿Qué placa tiene tu %1$s?</string>
@@ -83,7 +84,7 @@
     <string name="zy_stock_unclear">La tarjeta tiene varios archivos .dtb y no dice cuál inicia tu R36S.</string>
     <string name="zy_stock_unreadable">No se pudo leer %1$s.</string>
     <string name="zy_stock_unknown">Tu tarjeta original no coincide con ninguna placa de esta lista.</string>
-    <string name="zy_stock_one">Tu tarjeta original coincide con esta placa. Elígela para usarla.</string>
+    <string name="zy_stock_one">Tu tarjeta original coincide con esta placa, así que ya está elegida.</string>
     <string name="zy_stock_some">Tu tarjeta original coincide con estas. Elige el nombre impreso en tu placa, o el de tu consola.</string>
     <string name="zy_stock_some_panel">Tu tarjeta original coincide con estas. Elige el nombre impreso en tu placa, o %1$s si no puedes verlo.</string>
     <string name="zy_stock_put_back">Después vuelve a poner en el lector la tarjeta para ZyperOS.</string>

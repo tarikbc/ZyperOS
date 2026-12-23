@@ -398,7 +398,19 @@ function boardFor(device, action) {
 		const card = selected();
 		return boards.find((b) => card && card.device === device && b.id === card.board) || null;
 	}
-	return boards[0];
+	return boardNeeded(device, action) ? null : boards[0];
+}
+
+// The boards of this device the stock card read fits, by their ids
+function stockBoards(device) {
+	return ((state.stock && state.stock.boards) || []).filter((id) => (state.boards[device] || []).some((b) => b.id === id));
+}
+
+// Whether the board has to be picked: the stock card fits several, and Not
+// sure, which would drive panel 4, is then a choice too, never the default
+function boardNeeded(device, action) {
+	return stockBoards(device).length > 1 && !boardKept(device, action)
+		&& !state.boards[device].some((b) => b.id === state.board);
 }
 
 // An update of a device whose board or screen panel is picked, with none
@@ -639,7 +651,7 @@ function problem(step, card) {
 		}
 		return null;
 	case "board":
-		return null;
+		return boardNeeded(state.device, state.action) ? { text: "Pick your board, or Not sure." } : null;
 	case "source":
 		if (state.source === "release") {
 			if (!state.release)
@@ -1051,7 +1063,8 @@ function renderBoards() {
 }
 
 // The boards the stock card's own device tree is the tree of, over the list:
-// nothing is picked by itself. What the card can't tell apart shows together
+// the only one is picked (readStock). What the card can't tell apart shows
+// together, for the player to pick
 function renderStock() {
 	const group = $("stock-group"), list = $("stock-boards"), what = $("stock-what");
 	group.hidden = !BOARDS[state.device];
@@ -1079,7 +1092,7 @@ function stockText(s, rows) {
 	case "unreadable": return "Couldn't read " + s.file + ".";
 	}
 	if (!rows.length) return "Your stock card fits no board on this list.";
-	if (rows.length === 1) return "Your stock card fits this board. Pick it to use it.";
+	if (rows.length === 1) return "Your stock card fits this board, so it is picked.";
 	const panel = rows.map((r) => state.boards[state.device].find((b) => b.id === r.dataset.value)).find((b) => b.group === "panel");
 	return "Your stock card fits these. Pick the name printed on your board"
 		+ (panel ? ", or " + panel.name + " if you can't see it." : ", or your handheld's.");
@@ -1500,7 +1513,18 @@ async function readStock(command) {
 	if (state.stockReading) return;
 	state.stockReading = true;
 	render();
-	try { state.stock = await invoke(command) || state.stock; } catch (e) { state.stock = { error: String(e) }; }
+	try {
+		const s = await invoke(command);
+		if (s) {
+			state.stock = s;
+			// The only board it fits is picked. Of several none is, and one
+			// picked before that is not among them is picked again; an update
+			// keeps what it had
+			const fits = stockBoards(state.device);
+			if (fits.length === 1) state.board = fits[0];
+			else if (fits.length && state.action !== "update" && !fits.includes(state.board)) state.board = null;
+		}
+	} catch (e) { state.stock = { error: String(e) }; }
 	state.stockReading = false;
 	render();
 }

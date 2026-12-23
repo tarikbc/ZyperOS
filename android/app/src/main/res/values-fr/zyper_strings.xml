@@ -71,6 +71,7 @@
     <string name="zy_erase_what">Efface tout sur la carte, puis y met ZyperOS.</string>
     <string name="zy_action_add_note">Ajouter PICO-8 ou PortMaster à une carte qui a ZyperOS, et Mettre à jour par Flash Drive, se font dans ZyperOS Installer sur un ordinateur. Ils écrivent la partition des jeux de la carte, ce que cette appli ne peut pas faire.</string>
     <string name="zy_need_action">Choisissez ce que vous voulez faire.</string>
+    <string name="zy_need_board">Choisissez votre carte mère, ou Je ne sais pas.</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">Quelle carte mère est dans votre %1$s ?</string>
@@ -83,7 +84,7 @@
     <string name="zy_stock_unclear">La carte contient plusieurs fichiers .dtb et ne dit pas lequel votre R36S démarre.</string>
     <string name="zy_stock_unreadable">Impossible de lire %1$s.</string>
     <string name="zy_stock_unknown">Votre carte d\'origine ne correspond à aucune carte mère de cette liste.</string>
-    <string name="zy_stock_one">Votre carte d\'origine correspond à cette carte mère. Choisissez-la pour l\'utiliser.</string>
+    <string name="zy_stock_one">Votre carte d\'origine correspond à cette carte mère, elle est donc déjà choisie.</string>
     <string name="zy_stock_some">Votre carte d\'origine correspond à celles-ci. Choisissez le nom imprimé sur votre carte mère, ou celui de votre console.</string>
     <string name="zy_stock_some_panel">Votre carte d\'origine correspond à celles-ci. Choisissez le nom imprimé sur votre carte mère, ou %1$s si vous ne le voyez pas.</string>
     <string name="zy_stock_put_back">Remettez ensuite la carte pour ZyperOS dans le lecteur.</string>

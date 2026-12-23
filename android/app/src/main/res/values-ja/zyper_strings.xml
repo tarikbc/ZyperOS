@@ -71,6 +71,7 @@
     <string name="zy_erase_what">カードの中身をすべて消去してから、ZyperOS を入れます。</string>
     <string name="zy_action_add_note">ZyperOS が入ったカードへの PICO-8 や PortMaster の追加と、Flash Drive 経由の更新は、パソコンの ZyperOS Installer で行います。どちらもカードのゲーム用パーティションに書き込むため、このアプリではできません。</string>
     <string name="zy_need_action">やることを選んでください。</string>
+    <string name="zy_need_board">基板を選ぶか、「わからない」を選んでください。</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">お使いの %1$s にはどの基板が入っていますか？</string>
@@ -83,7 +84,7 @@
     <string name="zy_stock_unclear">カードに .dtb ファイルが複数あり、R36S がどれで起動するかわかりません。</string>
     <string name="zy_stock_unreadable">%1$s を読み込めませんでした。</string>
     <string name="zy_stock_unknown">付属のカードに合う基板は、この一覧にありません。</string>
-    <string name="zy_stock_one">付属のカードはこの基板に合います。使うには選んでください。</string>
+    <string name="zy_stock_one">付属のカードがこの基板に合うため、選択済みです。</string>
     <string name="zy_stock_some">付属のカードはこれらに合います。基板に印刷された名前か、お使いのゲーム機の名前を選んでください。</string>
     <string name="zy_stock_some_panel">付属のカードはこれらに合います。基板に印刷された名前を選んでください。確認できない場合は %1$s を選んでください。</string>
     <string name="zy_stock_put_back">そのあと、ZyperOS 用のカードをリーダーに戻してください。</string>

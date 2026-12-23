@@ -113,7 +113,7 @@ data class UiState(
     val action: Action? = null,
     /** The R36S's board picked ("not-sure" is a pick); null until one is: an update then keeps the card's own */
     val board: String? = null,
-    /** The stock card read on the Board step, and whether it is being read: it picks nothing by itself */
+    /** The stock card read on the Board step, and whether it is being read (Pages.withStock) */
     val stock: StockRead? = null,
     val stockReading: Boolean = false,
     /** A rumble motor the owner added (r36s.rs's MOTOR): ticked beside a board that can take one, off until it is */
@@ -278,6 +278,7 @@ class Pages(val data: InstallerData) {
         val boards = boards(s)
         if (boards.isEmpty()) return null
         if (keepsBoard(s)) return keptRow(s)
+        if (boardNeeded(s)) return null
         return boards.firstOrNull { it.id == (s.board ?: NOT_SURE) } ?: boards[0]
     }
 
@@ -285,6 +286,27 @@ class Pages(val data: InstallerData) {
     fun stockBoards(s: UiState): List<InstallerData.Board> {
         val ids = s.stock?.found?.boards ?: return emptyList()
         return boards(s).filter { it.id in ids }
+    }
+
+    /**
+     * Whether the board has to be picked: the stock card fits several, and Not sure, which would
+     * drive the default panel, is then a choice too, never the default
+     */
+    fun boardNeeded(s: UiState): Boolean = s.board == null && !keepsBoard(s) && stockBoards(s).size > 1
+
+    /**
+     * The stock card read: the only board it fits is picked. Of several none is, and one picked before
+     * that is not among them is picked again; an update keeps what it had
+     */
+    fun withStock(s: UiState, stock: StockRead): UiState {
+        val t = s.copy(stock = stock, stockReading = false)
+        if (stock.found == null) return t
+        val fits = stockBoards(t).map { it.id }
+        return when {
+            fits.size == 1 -> t.copy(board = fits[0])
+            fits.isNotEmpty() && t.action != Action.UPDATE && t.board !in fits -> t.copy(board = null)
+            else -> t
+        }
     }
 
     /** The stock card, read for its board, is in the reader where the card chosen was: it is not the one to write */
@@ -398,7 +420,7 @@ class Pages(val data: InstallerData) {
                 else -> null
             }
             Step.ACTION -> if (s.action == null) Note(Res(R.string.zy_need_action)) else null
-            Step.BOARD -> null
+            Step.BOARD -> if (boardNeeded(s)) Note(Res(R.string.zy_need_board)) else null
             Step.SOURCE -> if (s.source == Source.RELEASE) {
                 val rel = s.release
                 when {

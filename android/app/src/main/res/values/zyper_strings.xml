@@ -71,6 +71,7 @@
     <string name="zy_erase_what">Erases everything on the card, then puts ZyperOS on it.</string>
     <string name="zy_action_add_note">Add PICO-8 or PortMaster to a card that has ZyperOS, and Update over Flash Drive, are in ZyperOS Installer on a computer. They write the card\'s games partition, which this app can\'t.</string>
     <string name="zy_need_action">Choose what to do.</string>
+    <string name="zy_need_board">Pick your board, or Not sure.</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">Which board is in your %1$s?</string>
@@ -83,7 +84,7 @@
     <string name="zy_stock_unclear">The card has several .dtb files, and doesn\'t say which one your R36S starts.</string>
     <string name="zy_stock_unreadable">Couldn\'t read %1$s.</string>
     <string name="zy_stock_unknown">Your stock card fits no board on this list.</string>
-    <string name="zy_stock_one">Your stock card fits this board. Pick it to use it.</string>
+    <string name="zy_stock_one">Your stock card fits this board, so it is picked.</string>
     <string name="zy_stock_some">Your stock card fits these. Pick the name printed on your board, or your handheld\'s.</string>
     <string name="zy_stock_some_panel">Your stock card fits these. Pick the name printed on your board, or %1$s if you can\'t see it.</string>
     <string name="zy_stock_put_back">Then put the card for ZyperOS back in the reader.</string>

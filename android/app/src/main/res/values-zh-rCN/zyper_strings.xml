@@ -71,6 +71,7 @@
     <string name="zy_erase_what">擦除存储卡上的所有内容，然后装入 ZyperOS。</string>
     <string name="zy_action_add_note">给已有 ZyperOS 的存储卡添加 PICO-8 或 PortMaster，以及通过 Flash Drive 更新，需要在电脑上的 ZyperOS Installer 中进行。它们要写入存储卡的游戏分区，这个应用做不到。</string>
     <string name="zy_need_action">请选择要做什么。</string>
+    <string name="zy_need_board">请选择你的主板，或选择“不确定”。</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">你的 %1$s 用的是哪块主板？</string>
@@ -83,7 +84,7 @@
     <string name="zy_stock_unclear">存储卡里有多个 .dtb 文件，没有说明你的 R36S 用哪一个启动。</string>
     <string name="zy_stock_unreadable">无法读取 %1$s。</string>
     <string name="zy_stock_unknown">你的原装存储卡与此列表中的主板都不匹配。</string>
-    <string name="zy_stock_one">你的原装存储卡与这块主板匹配。选择它即可使用。</string>
+    <string name="zy_stock_one">你的原装存储卡与这块主板匹配，已自动选择。</string>
     <string name="zy_stock_some">你的原装存储卡与这些匹配。请选择主板上印的名称，或你的掌机名称。</string>
     <string name="zy_stock_some_panel">你的原装存储卡与这些匹配。请选择主板上印的名称；如果看不到，请选择 %1$s。</string>
     <string name="zy_stock_put_back">然后把用于 ZyperOS 的存储卡放回读卡器。</string>

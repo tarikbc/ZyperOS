@@ -620,7 +620,7 @@ private fun BoardStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
 
 /**
  * The board from the card the R36S came with, for a player who can't see its name: read when asked,
- * and its rows shown over the list for the player to pick. Nothing is picked by itself
+ * and its rows shown over the list: the only one picked, several for the player to pick
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
