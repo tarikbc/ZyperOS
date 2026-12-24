@@ -1,8 +1,12 @@
 /* make check-procrecords: a Java game's records put back by a load
  * (src/procrecords.h), with the power cut before each step that changes the
  * card. After the next start's pr_finish the folder holds the old records or
- * the state's, whole, never some of each. */
+ * the state's, whole, never some of each. And with the cut inside each rename,
+ * so that both names are on one data (a hard link here), as FAT and exFAT can
+ * leave them: then nothing may delete or write over either. */
 #include <dirent.h>
+#include <fcntl.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,16 +17,53 @@
 /* The step before which the power goes; the child that puts ends there */
 static int g_left = -1;
 static void step(void) { if (g_left >= 0 && g_left-- == 0) _exit(9); }
-static int cut_rename(const char *a, const char *b) { step(); return rename(a, b); }
-static int cut_unlink(const char *a) { step(); return unlink(a); }
+/* The rename that the cut leaves with both names */
+static int g_twin = -1;
+/* A name that shares its data with another one in its folder that is not a
+ * hidden one is deleted or written over: on a card that takes the other's */
+static bool g_harm;
+static void alone(int at, const char *name)
+{
+	struct stat st, o;
+	struct dirent *e;
+	const char *leaf = strrchr(name, '/');
+	char up[2048];
+	DIR *d;
+
+	if (fstatat(at, name, &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode) || st.st_nlink < 2) return;
+	snprintf(up, sizeof up, "%.*s", leaf ? (int)(leaf - name) : 1, leaf ? name : ".");
+	if (!(d = fdopendir(openat(at, up, O_RDONLY | O_DIRECTORY)))) return;
+	while ((e = readdir(d)))
+		if (e->d_name[0] != '.' && strcmp(e->d_name, leaf ? leaf + 1 : name) &&
+		    !fstatat(dirfd(d), e->d_name, &o, 0) && o.st_ino == st.st_ino)
+			g_harm = true;
+	closedir(d);
+}
+static int cut_renameat(int da, const char *a, int db, const char *b)
+{
+	step();
+	alone(db, b);
+	if (g_twin >= 0 && g_twin-- == 0) {
+		unlinkat(db, b, 0);
+		_exit(linkat(da, a, db, b, 0) ? 2 : 9);
+	}
+	return renameat(da, a, db, b);
+}
+static int cut_unlinkat(int d, const char *a, int f) { step(); alone(d, a); return unlinkat(d, a, f); }
+static int cut_unlink(const char *a) { step(); alone(AT_FDCWD, a); return unlink(a); }
+static FILE *cut_fopen(const char *a, const char *m) { if (*m == 'w') alone(AT_FDCWD, a); return fopen(a, m); }
 #include "../src/procfile.h"
-static bool cut_copy(const char *a, const char *b, bool s) { step(); return pf_copy(a, b, s); }
-#define rename  cut_rename
-#define unlink  cut_unlink
-#define pf_copy cut_copy
+static bool cut_copy(const char *a, const char *b, bool s) { step(); alone(AT_FDCWD, b); return pf_copy(a, b, s); }
+#define renameat cut_renameat
+#define unlinkat cut_unlinkat
+#define unlink   cut_unlink
+#define fopen    cut_fopen
+#define pf_copy  cut_copy
 #include "../src/procrecords.c"
-#undef rename
+#undef renameat
+#undef unlinkat
 #undef unlink
+#undef fopen
 #undef pf_copy
 
 static int failures;
@@ -69,11 +110,19 @@ static bool is(const char *name, const char *text)
 /* The card's: an index, what it lists, and one the state has not */
 static void old_ones(void)
 {
+	struct dirent *e;
+	DIR *d;
+
 	pf_folder_new(dir);
 	put(dir, "a.rms", "new index");
 	put(dir, "a.1", "new one");
 	put(dir, "a.2", "new two");
 	unlink(note);
+	/* and what the row before kept aside beside the note */
+	if (!(d = opendir(top))) return;
+	while ((e = readdir(d)))
+		if (strstr(e->d_name, LEFTOVER_KEPT)) unlinkat(dirfd(d), e->d_name, 0);
+	closedir(d);
 }
 static bool olds(void) { return files(dir) == 3 && is("a.rms", "new index") && is("a.1", "new one") && is("a.2", "new two"); }
 static bool states(void) { return files(dir) == 3 && is("a.rms", "old index") && is("a.1", "old one") && is("b.1", "old b"); }
@@ -121,6 +170,58 @@ int main(void)
 	printf("  (%d steps)\n", n);
 	CHECK(ok && n > 5 && n < 60, "cut before any step, finished at the next start: the card's or the state's, whole");
 	CHECK(some_old && some_new, "and both were seen");
+
+	/* Cut inside each rename, then loaded again, and cut inside each of the
+	 * renames of the start after it */
+	for (ok = true, n = 0; ok && n < 60; n++) {
+		int k = -1, done = 0;
+
+		for (; ok && k < 20; k++) {
+			pid_t p;
+
+			old_ones();
+			fflush(stdout);
+			if (!(p = fork())) { g_twin = n; _exit(pr_put(work, dir, note) ? (g_harm ? 8 : 0) : 1); }
+			waitpid(p, &st, 0);
+			done = WIFEXITED(st) && WEXITSTATUS(st) == 0;
+			if (!done && !(WIFEXITED(st) && WEXITSTATUS(st) == 9)) ok = false;
+			if (k >= 0) {
+				if (!(p = fork())) { g_twin = k; _exit(pr_finish(note) ? (g_harm ? 8 : 0) : 1); }
+				waitpid(p, &st, 0);
+				if (!WIFEXITED(st) || (WEXITSTATUS(st) != 9 && WEXITSTATUS(st) != 0)) ok = false;
+			}
+			g_harm = false;
+			if (!pr_finish(note) || access(note, F_OK) == 0 || !(states() || olds())) ok = false;
+			if (!pr_put(work, dir, note) || !states() || g_harm) ok = false;
+			if (!ok) printf("  both names left by rename %d, then %d: %s\n", n, k, g_harm ? "one was deleted" : "not whole");
+			if (done || (k >= 0 && WEXITSTATUS(st) == 0)) break;
+		}
+		if (done) break;
+	}
+	CHECK(ok && n > 3 && n < 60, "both names left on one data by any rename: neither is deleted, and all is whole");
+
+	/* A card check after such a cut: the data under the new name, the record
+	 * empty; and the same of the note */
+	{
+		char t[400];
+
+		old_ones();
+		put(dir, "a.1" RECSUM_NEW, "old one");
+		put(dir, "b.1" RECSUM_NEW, "old b");
+		note_write(note, work, dir);
+		put(dir, "a.rms", "old index");
+		put(dir, "a.1", "");
+		CHECK(pr_finish(note) && states(), "a card check emptied a record: its data comes back from the new name");
+		old_ones();
+		put(dir, "a.rms" RECSUM_NEW, "old index");
+		put(dir, "a.1" RECSUM_NEW, "old one");
+		put(dir, "b.1" RECSUM_NEW, "old b");
+		note_write(note, work, dir);
+		snprintf(t, sizeof t, "%s.tmp", note);
+		rename(note, t);
+		put(top, strrchr(note, '/') + 1, "");
+		CHECK(pr_finish(note) && states() && access(note, F_OK) != 0, "and the note's from its own");
+	}
 
 	/* The finishing cut too, at each of its steps */
 	for (ok = true, n = 0; n < 60; n++) {

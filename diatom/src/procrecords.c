@@ -9,8 +9,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "leftover.h"
 #include "procfile.h"
 #include "recsum.h"
+#include "safemove.h"
 
 static bool is_new(const char *name)
 {
@@ -19,17 +21,54 @@ static bool is_new(const char *name)
 	return n > k && !strcmp(name + n - k, RECSUM_NEW);
 }
 
-/* The new ones that no note speaks for */
-static void drop_new(const char *dir)
+/* The new ones that no note speaks for. False: one is still there */
+static bool drop_new(const char *dir)
 {
 	struct dirent *e;
-	char a[2048];
+	char name[NAME_MAX + 1];
+	bool ok = true;
 	DIR *d = opendir(dir);
 
-	if (!d) return;
-	while ((e = readdir(d)))
-		if (is_new(e->d_name) && (size_t)snprintf(a, sizeof a, "%s/%s", dir, e->d_name) < sizeof a) unlink(a);
+	if (!d) return errno == ENOENT;
+	while ((e = readdir(d))) {
+		if (!is_new(e->d_name)) continue;
+		snprintf(name, sizeof name, "%.*s", (int)(strlen(e->d_name) - strlen(RECSUM_NEW)), e->d_name);
+		if (leftover_drop_at(dirfd(d), e->d_name, dirfd(d), name) != 0) ok = false;
+	}
 	closedir(d);
+	return ok;
+}
+
+/* What a cut left of the note's writing, before the note is written, or goes */
+static bool note_clear(const char *note)
+{
+	char tmp[NAME_MAX + 1];
+	const char *name;
+	int  dir = safemove_folder(note, &name);
+	bool ok;
+
+	if (dir < 0) return errno == ENOENT;
+	ok = (size_t)snprintf(tmp, sizeof tmp, "%s.tmp", name) < sizeof tmp && leftover_drop_at(dir, tmp, dir, name) == 0;
+	close(dir);
+	return ok;
+}
+
+static bool note_drop(const char *note)
+{
+	return note_clear(note) && (unlink(note) == 0 || errno == ENOENT);
+}
+
+/* A card check gives the data that two names share to one of them and empties
+ * the other. The note is whole from its writing on, so an empty one is that */
+static void note_back(const char *note)
+{
+	struct stat st, t;
+	char tmp[2048];
+
+	if (stat(note, &st) || st.st_size || (size_t)snprintf(tmp, sizeof tmp, "%s.tmp", note) >= sizeof tmp ||
+	    stat(tmp, &t) || !t.st_size)
+		return;
+	safe_rename(tmp, note);
 }
 
 /* The sums of `from`'s files whose names start with `prefix`, a line each:
@@ -46,7 +85,7 @@ static bool note_sums(FILE *f, const char *from, const char *prefix, const char 
 
 	if (!d) return errno == ENOENT;
 	while (ok && (e = readdir(d))) {
-		if (strncmp(e->d_name, prefix, k) || is_new(e->d_name)) continue;
+		if (strncmp(e->d_name, prefix, k) || recsum_not_one(e->d_name)) continue;
 		ok = (size_t)snprintf(a, sizeof a, "%s/%s", from, e->d_name) < sizeof a && stat(a, &st) == 0;
 		if (!ok || !S_ISREG(st.st_mode)) continue;
 		ok = !strchr(e->d_name, '\n') && recsum_file(a, e->d_name + k, &h) &&
@@ -70,7 +109,7 @@ static bool note_write(const char *note, const char *work, const char *dir)
 	bool ok;
 
 	if (strchr(dir, '\n') || (size_t)snprintf(tmp, sizeof tmp, "%s.tmp", note) >= sizeof tmp) return false;
-	if (!(d = opendir(work))) return false;
+	if (!note_clear(note) || !(d = opendir(work))) return false;
 	if (!(f = fopen(tmp, "we"))) { closedir(d); return false; }
 	ok = fprintf(f, "%s\n", dir) > 0;
 	while (ok && (e = readdir(d))) {
@@ -81,7 +120,7 @@ static bool note_write(const char *note, const char *work, const char *dir)
 	ok = ok && note_sums(f, dir, "", WAS) && note_sums(f, work, PF_RECORD_PREFIX, NEW);
 	ok = ok && fputs("/\n", f) >= 0 && fflush(f) == 0 && fsync(fileno(f)) == 0;
 	if (fclose(f) != 0) ok = false;
-	if (!ok || rename(tmp, note) != 0) { unlink(tmp); return false; }
+	if (!ok || safe_rename(tmp, note) == SAFEMOVE_NOT) { unlink(tmp); return false; }
 	snprintf(up, sizeof up, "%s", note);
 	if ((cut = strrchr(up, '/'))) *cut = '\0';
 	return pf_dir_sync(cut ? up : ".");
@@ -106,9 +145,10 @@ static bool in_note(FILE *f, const char *name)
 	return false;
 }
 
-/* The file `path`, `name` in the folder, is as the note says: with the sum it
- * had before the load, or the state's. False with `*ok` false: not read */
-static bool as_noted(FILE *f, const char *path, const char *name, bool *ok)
+/* The file `path`, `name` in the folder, is as the note says: with the state's
+ * sum, or for `old` the one it had before the load. False with `*ok` false:
+ * not read */
+static bool as_noted(FILE *f, const char *path, const char *name, bool old, bool *ok)
 {
 	char s[1024], was[1024], new[1024];
 	uint64_t h;
@@ -118,7 +158,7 @@ static bool as_noted(FILE *f, const char *path, const char *name, bool *ok)
 	snprintf(new, sizeof new, NEW "%016llx %s", (unsigned long long)h, name);
 	rewind(f);
 	while (line(f, s, sizeof s) && strcmp(s, "/"))
-		if (!strcmp(s, was) || !strcmp(s, new)) return true;
+		if ((old && !strcmp(s, was)) || !strcmp(s, new)) return true;
 	return false;
 }
 
@@ -143,9 +183,14 @@ static bool played_since(FILE *f, const char *dir, bool *ok)
 		return line(f, s, sizeof s) && s[0] != '/';
 	}
 	for (errno = 0; *ok && !since && (e = readdir(d)); errno = 0) {
-		if (is_new(e->d_name)) continue;
+		if (recsum_not_one(e->d_name)) continue;
 		if ((size_t)snprintf(a, sizeof a, "%s/%s", dir, e->d_name) >= sizeof a || stat(a, &st)) *ok = false;
-		else if (S_ISREG(st.st_mode)) since = !as_noted(f, a, e->d_name, ok);
+		/* Emptied by a card check, its data under the new name: not played */
+		else if (S_ISREG(st.st_mode) && !st.st_size &&
+		         (size_t)snprintf(b, sizeof b, "%s/%s" RECSUM_NEW, dir, e->d_name) < sizeof b &&
+		         stat(b, &st) == 0 && st.st_size)
+			continue;
+		else if (S_ISREG(st.st_mode)) since = !as_noted(f, a, e->d_name, true, ok);
 	}
 	if (*ok && !since && errno) *ok = false;
 	closedir(d);
@@ -159,17 +204,40 @@ static bool played_since(FILE *f, const char *dir, bool *ok)
 	return since;
 }
 
+/* The state's record `name`, in the open folder `at`, to its place in `dir`,
+ * where it may be already, before the cut */
+static bool put_record(FILE *f, int at, const char *dir, const char *name)
+{
+	char new[NAME_MAX + 1], path[2048];
+	struct stat st;
+	bool ok = true;
+
+	if ((size_t)snprintf(new, sizeof new, "%s" RECSUM_NEW, name) >= sizeof new ||
+	    (size_t)snprintf(path, sizeof path, "%s/%s", dir, name) >= sizeof path)
+		return false;
+	if (fstatat(at, new, &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT && !fstatat(at, name, &st, 0);
+	/* Both names, and the place holds it: they may be one data, and a rename
+	 * over it would free that */
+	if (!fstatat(at, name, &st, 0) && as_noted(f, path, name, false, &ok))
+		return leftover_drop_at(at, new, at, name) == 0;
+	return ok && safemove_synced_at(at, new, at, name) != SAFEMOVE_NOT;
+}
+
 /* `since`: the game's own records were left, for they are newer */
 static bool finish(const char *note, bool *since)
 {
-	char  dir[1024], s[1024], a[2048], b[2048];
+	char  dir[1024], s[1024], a[2048];
 	struct dirent *e;
 	struct stat st;
 	bool  whole = false, ok = true;
+	long  next;
 	DIR  *d;
-	FILE *f = fopen(note, "re");
+	FILE *f;
+	int   at;
 
 	*since = false;
+	note_back(note);
+	f = fopen(note, "re");
 	if (!f) return errno == ENOENT;
 	if (line(f, dir, sizeof dir))
 		while (line(f, s, sizeof s)) whole = !strcmp(s, "/");
@@ -181,22 +249,24 @@ static bool finish(const char *note, bool *since)
 	if (*since) {
 		fclose(f);
 		drop_new(dir);
-		return unlink(note) == 0;
+		return note_drop(note);
 	}
 	rewind(f);
 	line(f, s, sizeof s);
+	at = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 	while (line(f, s, sizeof s) && s[0] != '/') {
-		if ((size_t)snprintf(a, sizeof a, "%s/%s" RECSUM_NEW, dir, s) >= sizeof a ||
-		    (size_t)snprintf(b, sizeof b, "%s/%s", dir, s) >= sizeof b ||
-		    /* In its place already, before the cut */
-		    (rename(a, b) != 0 && (errno != ENOENT || access(b, F_OK) != 0)))
-			ok = false;
+		next = ftell(f);
+		if (at < 0 || !put_record(f, at, dir, s)) ok = false;
+		fseek(f, next, SEEK_SET);
 	}
+	if (at >= 0) close(at);
+	/* All in their places: any other new one is no state's */
+	ok = ok && drop_new(dir);
 	/* What the state has not, after its own are there */
 	if ((d = opendir(dir))) {
 		while (ok && (e = readdir(d))) {
 			if ((size_t)snprintf(a, sizeof a, "%s/%s", dir, e->d_name) >= sizeof a || stat(a, &st) ||
-			    !S_ISREG(st.st_mode) || in_note(f, e->d_name))
+			    !S_ISREG(st.st_mode) || recsum_not_one(e->d_name) || in_note(f, e->d_name))
 				continue;
 			if (unlink(a) != 0) ok = false;
 		}
@@ -206,7 +276,7 @@ static bool finish(const char *note, bool *since)
 		ok = false;
 	}
 	fclose(f);
-	return ok && unlink(note) == 0;
+	return ok && note_drop(note);
 }
 
 bool pr_finish(const char *note)
@@ -258,7 +328,8 @@ bool pr_put(const char *work, const char *dir, const char *note)
 
 	/* One that was cut off is not this one's to forget */
 	if (!pr_finish(note) || !(d = opendir(work))) return false;
-	drop_new(dir);
+	/* None is written over: it may be on a record's data */
+	if (!drop_new(dir)) { closedir(d); return false; }
 	while (ok && (e = readdir(d))) {
 		if (strncmp(e->d_name, PF_RECORD_PREFIX, strlen(PF_RECORD_PREFIX))) continue;
 		/* The app makes the folder with a game's first record */
@@ -270,13 +341,13 @@ bool pr_put(const char *work, const char *dir, const char *note)
 	closedir(d);
 	if (ok && access(dir, F_OK) == 0) ok = pf_dir_sync(dir);
 	if (!ok || !note_write(note, work, dir)) {
-		unlink(note);
+		note_drop(note);
 		drop_new(dir);
 		return false;
 	}
 	if (finish(note, &since) && !since) return true;
 	/* The game that ran goes on and writes its own again: a later start must
 	 * not put these over them */
-	unlink(note);
+	note_drop(note);
 	return false;
 }

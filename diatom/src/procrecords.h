@@ -13,7 +13,12 @@
  * ZyperOS from before the note may have run the game in between, and then its
  * records are newer than the state's: they stay, and the load is given up. So
  * it is when the folder is gone. A record that cannot be read says nothing:
- * the note stays. Each folder has a note of its own, so one such game stops
+ * the note stays.
+ *
+ * On FAT and exFAT a cut inside a rename can leave both names on one data, and
+ * what deletes or writes over one of them takes it from the other. So a new
+ * one goes to its place only where that does not hold it already, and one
+ * that is left goes by leftover.h's rule. Each folder has a note of its own, so one such game stops
  * no other game's loads. */
 #ifndef DIATOM_PROCRECORDS_H
 #define DIATOM_PROCRECORDS_H

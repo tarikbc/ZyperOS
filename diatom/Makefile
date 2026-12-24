@@ -504,7 +504,7 @@ PROCRECORDS_TEST := $(BUILD)/procrecords-test
 check-procrecords: $(PROCRECORDS_TEST)
 	@ASAN_OPTIONS=detect_leaks=0 ./$(PROCRECORDS_TEST)
 
-$(PROCRECORDS_TEST): test/procrecords_test.c src/procrecords.c src/procrecords.h src/recsum.h src/procfile.c src/procfile.h src/statekey.c src/statefile.c $(LZ4_DIR)/lz4.c
+$(PROCRECORDS_TEST): test/procrecords_test.c src/procrecords.c src/procrecords.h src/recsum.h src/leftover.h src/safemove.h src/procfile.c src/procfile.h src/statekey.c src/statefile.c $(LZ4_DIR)/lz4.c
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g $(BOUNDS_SAN) \
 	      -Isrc -I$(LZ4_DIR) -o $@ test/procrecords_test.c src/procfile.c src/statekey.c src/statefile.c $(LZ4_DIR)/lz4.c

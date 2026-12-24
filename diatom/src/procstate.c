@@ -140,7 +140,7 @@ static bool copy_files(const char *from, const char *cut, const char *to, const 
 	while (ok && (e = readdir(d))) {
 		char a[2048], b[2048];
 
-		if (strncmp(e->d_name, cut, strlen(cut))) continue;
+		if (strncmp(e->d_name, cut, strlen(cut)) || recsum_not_one(e->d_name)) continue;
 		if ((size_t)snprintf(a, sizeof a, "%s/%s", from, e->d_name) >= sizeof a ||
 		    (size_t)snprintf(b, sizeof b, "%s/%s%s", to, add, e->d_name + strlen(cut)) >= sizeof b)
 			ok = false;

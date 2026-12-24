@@ -20,6 +20,15 @@
 /* A record on its way to its place (diatom/src/procrecords.h): none yet */
 #define RECSUM_NEW ".zynew"
 
+/* Not a record of the game's: one on its way, or what a power cut left on
+ * another's data, kept aside under a hidden name (src/leftover.h) */
+static inline bool recsum_not_one(const char *name)
+{
+	const size_t n = strlen(name), k = strlen(RECSUM_NEW);
+
+	return (n > k && !strcmp(name + n - k, RECSUM_NEW)) || (name[0] == '.' && strstr(name, ".zyperos-kept"));
+}
+
 /* `dir`, as the app or a state file names it, is a game's own folder of its
  * records, ".../rms/<game>", with no way up out of it: files in it are
  * deleted at a load, the game's part of the name is the jar's to choose, and
@@ -65,13 +74,11 @@ static inline bool recsum(const char *dir, const char *prefix, uint64_t *sum, ui
 	if (!d) return errno == ENOENT;
 	for (errno = 0; ok && (e = readdir(d)); errno = 0) {
 		const char *name = e->d_name + strlen(prefix);
-		size_t   n = strlen(e->d_name), k = strlen(RECSUM_NEW);
 		uint64_t h;
 		char     path[2048];
 		struct stat st;
 
-		if (strncmp(e->d_name, prefix, strlen(prefix)) || (n > k && !strcmp(e->d_name + n - k, RECSUM_NEW)))
-			continue;
+		if (strncmp(e->d_name, prefix, strlen(prefix)) || recsum_not_one(e->d_name)) continue;
 		if ((size_t)snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= sizeof path || stat(path, &st)) {
 			ok = false;
 			break;
