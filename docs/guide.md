@@ -2068,7 +2068,7 @@ it on). Use a USB-A to USB-C cable from the computer. Developer Mode turned
 off turns it off too.
 
 On a development image (one built with the developer's key, whose SSH
-starts at boot), **Developer Mode** (MENU > Connections) keeps the
+starts at boot), **Developer Mode** (MENU > System) keeps the
 link on whenever a computer is plugged in, with no question, so
 `ssh root@` and the handheld's cable address, with the developer's key,
 always works (`tools/cable-host` prints the address of each handheld on the
