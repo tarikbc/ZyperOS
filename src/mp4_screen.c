@@ -314,7 +314,7 @@ void cover_shape(SDL_Surface **ps)
  * Player Looks', src/covercolor.h). NULL when the file will not decode. */
 static SDL_Texture *load_cover(SDL_Renderer *r, const char *path, unsigned *rgb)
 {
-	SDL_Surface *raw = IMG_Load(path), *s;
+	SDL_Surface *raw = mp4art_image_fits(path) ? IMG_Load(path) : NULL, *s;
 	SDL_Texture *t;
 
 	if (!raw) return NULL;

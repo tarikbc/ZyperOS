@@ -6,6 +6,7 @@
  * sung at a moment; no words at all is no text; and a song's .lrc file's
  * name. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../src/lyrics.h"
@@ -75,6 +76,37 @@ int main(void)
 
 		CHECK(lyr_file_for("Music/A/01 Song.flac", big, sizeof big) && !strcmp(big, "Music/A/01 Song.lrc"), "a song's .lrc: %s", big);
 		CHECK(lyr_file_for("Music/A.b/Song", big, sizeof big) && !strcmp(big, "Music/A.b/Song.lrc"), "a song with no end: %s", big);
+	}
+	/* A file's bytes as text: UTF-8 as it is, UTF-16 by its mark (Windows' "Unicode"), and
+	 * bytes that are no text as none */
+	{
+		static const char LE[] = "\xff\xfe[\0" "0\0" "0\0:\0" "0\0" "5\0.\0" "0\0" "0\0]\0O\0l\0\xe1\0 \0<\xd8\xb5\xdf\n\0";
+		static const char BE[] = "\xfe\xff\0[\0" "0\0" "0\0:\0" "0\0" "5\0.\0" "0\0" "0\0]\0O\0l\0\xe1";
+		static const char HALF[] = "\xff\xfe" "a\0<\xd8" "b\0";
+		static const char NOT_TEXT[] = "[00:05.00]Kettle\0on";
+		char *t;
+
+		t = lyr_text_of(LE, sizeof LE - 1);
+		CHECK(t && !strcmp(t, "[00:05.00]Ol\xc3\xa1 \xf0\x9f\x8e\xb5\n"), "UTF-16, low byte first: %s", t ? t : "(none)");
+		CHECK(t && lyr_parse(t, &l) && l.timed && l.n == 1 && l.lines[0].ms == 5000, "its words are not read");
+		if (t) lyr_free(&l);
+		free(t);
+		t = lyr_text_of(BE, sizeof BE - 1);
+		CHECK(t && !strcmp(t, "[00:05.00]Ol\xc3\xa1"), "UTF-16, high byte first: %s", t ? t : "(none)");
+		free(t);
+		t = lyr_text_of(HALF, sizeof HALF - 1);
+		CHECK(t && !strcmp(t, "a\xef\xbf\xbd" "b"), "half a pair: %s", t ? t : "(none)");
+		free(t);
+		t = lyr_text_of(NOT_TEXT, sizeof NOT_TEXT - 1);
+		CHECK(!t, "bytes with a zero and no mark were taken for text");
+		free(t);
+		t = lyr_text_of("\xef\xbb\xbf[00:05.00]Kettle on\n", 23);
+		CHECK(t && lyr_parse(t, &l) && l.n == 1 && !strcmp(l.lines[0].text, "Kettle on"), "UTF-8 with its mark");
+		if (t) lyr_free(&l);
+		free(t);
+		t = lyr_text_of("", 0);
+		CHECK(t && !t[0], "no bytes are no empty text");
+		free(t);
 	}
 	if (fails) { fprintf(stderr, "lyrics-check: %d failed\n", fails); return 1; }
 	printf("lyrics-check: an .lrc's lines at their times, several times a line, notes and the offset, plain words "

@@ -71,6 +71,56 @@ static int by_time(const void *a, const void *b)
 	return x->text < y->text ? -1 : x->text > y->text;
 }
 
+char *lyr_text_of(const char *bytes, size_t len)
+{
+	const unsigned char *b = (const unsigned char *)bytes;
+	char *out, *w;
+	size_t i;
+
+	if (len >= 2 && ((b[0] == 0xFF && b[1] == 0xFE) || (b[0] == 0xFE && b[1] == 0xFF))) {
+		const bool big = b[0] == 0xFE;
+
+		/* A unit is three bytes of UTF-8 at most, and a pair of units four */
+		if (!(out = malloc(len / 2 * 3 + 1))) return NULL;
+		for (i = 2, w = out; i + 1 < len; i += 2) {
+			unsigned c = big ? (unsigned)b[i] << 8 | b[i + 1] : (unsigned)b[i + 1] << 8 | b[i];
+
+			if (c >= 0xD800 && c <= 0xDBFF && i + 3 < len) {
+				const unsigned d = big ? (unsigned)b[i + 2] << 8 | b[i + 3] : (unsigned)b[i + 3] << 8 | b[i + 2];
+
+				if (d >= 0xDC00 && d <= 0xDFFF) {
+					c = 0x10000 + ((c - 0xD800) << 10) + (d - 0xDC00);
+					i += 2;
+				}
+			}
+			if (c >= 0xD800 && c <= 0xDFFF) c = 0xFFFD;      /* half a pair */
+			if (!c) c = ' ';                                  /* no end of the text */
+			if (c < 0x80) {
+				*w++ = (char)c;
+			} else if (c < 0x800) {
+				*w++ = (char)(0xC0 | c >> 6);
+				*w++ = (char)(0x80 | (c & 0x3F));
+			} else if (c < 0x10000) {
+				*w++ = (char)(0xE0 | c >> 12);
+				*w++ = (char)(0x80 | (c >> 6 & 0x3F));
+				*w++ = (char)(0x80 | (c & 0x3F));
+			} else {
+				*w++ = (char)(0xF0 | c >> 18);
+				*w++ = (char)(0x80 | (c >> 12 & 0x3F));
+				*w++ = (char)(0x80 | (c >> 6 & 0x3F));
+				*w++ = (char)(0x80 | (c & 0x3F));
+			}
+		}
+		*w = '\0';
+		return out;
+	}
+	if (len && memchr(bytes, '\0', len)) return NULL;
+	if (!(out = malloc(len + 1))) return NULL;
+	if (len) memcpy(out, bytes, len);
+	out[len] = '\0';
+	return out;
+}
+
 bool lyr_parse(const char *text, lyr_text *out)
 {
 	size_t len = text ? strlen(text) : 0;

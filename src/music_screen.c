@@ -1910,10 +1910,13 @@ static struct {
 static void lyrics_read(const char *file)
 {
 	size_t len = 0;
-	char *text = file_read(file, LYR_MAX, &len);
+	char *bytes = file_read(file, LYR_MAX, &len), *text;
 
-	if (!text) return;
-	g_lyr.have = lyr_parse(text, &g_lyr.text);
+	if (!bytes) return;
+	/* A file that is no text has no words: the song's tags are asked next */
+	text = lyr_text_of(bytes, len);
+	free(bytes);
+	g_lyr.have = text && lyr_parse(text, &g_lyr.text);
 	free(text);
 }
 

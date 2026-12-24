@@ -188,6 +188,13 @@ bool mp4art_image_size(const char *path, int *w, int *h)
 	return ok && *w > 0 && *h > 0;
 }
 
+bool mp4art_image_fits(const char *path)
+{
+	int w, h;
+
+	return !mp4art_image_size(path, &w, &h) || (w <= MP4ART_MAX_SIDE && h <= MP4ART_MAX_SIDE);
+}
+
 /* ---- the run ---------------------------------------------------------- */
 
 enum { S_NEXT, S_SEARCH, S_COVER, S_DONE };

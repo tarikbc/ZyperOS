@@ -79,6 +79,17 @@ int mp4art_tries(const char *artist, const char *album,
 /* A picture's size from its header, JPEG or PNG, without decoding it. Pure. */
 bool mp4art_image_size(const char *path, int *w, int *h);
 
+/* The longest side a cover is decoded at. A picture of 12,000 by 12,000 is a
+ * small file and a gigabyte decoded: the handheld has less, the launcher
+ * was ended for it, and again each time that album was drawn, the picture
+ * being kept on the card. One past this is no cover, and the album has the
+ * cover ZyperOS draws. */
+#define MP4ART_MAX_SIDE 4096
+/* False for a picture whose header says a side past MP4ART_MAX_SIDE; true
+ * for any other, also one whose size its header does not say (the decoder's
+ * to judge). Pure. */
+bool mp4art_image_fits(const char *path);
+
 /* Start on `n` albums, the jobs copied. `reply` is where a search's answer is
  * written while it is read. False when there is nothing to do or no memory. */
 bool mp4art_begin(const mp4art_job *jobs, int n, const char *reply);

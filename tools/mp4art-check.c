@@ -168,6 +168,27 @@ static void the_sizes(void)
 	      "JPEG, past the segments before its frame: %dx%d", w, h);
 	f = fopen(p, "wb"); fputs("GIF89a....................", f); fclose(f);
 	CHECK(!mp4art_image_size(p, &w, &h), "anything else is no size");
+	CHECK(mp4art_image_fits(p), "a file whose size is not known is refused before its decoder saw it");
+	/* A cover's size is its header's word: one past the longest side is not decoded */
+	{
+		static const unsigned char HEAD[] = "\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+		const int sides[][3] = { { 4096, 4096, 1 }, { 3000, 3000, 1 }, { 4097, 100, 0 }, { 100, 4097, 0 }, { 12000, 12000, 0 } };
+		size_t k;
+
+		for (k = 0; k < sizeof sides / sizeof sides[0]; k++) {
+			unsigned char b[24];
+			FILE *f = fopen(p, "wb");
+
+			memcpy(b, HEAD, 16);
+			b[16] = (unsigned char)(sides[k][0] >> 24); b[17] = (unsigned char)(sides[k][0] >> 16);
+			b[18] = (unsigned char)(sides[k][0] >> 8);  b[19] = (unsigned char)sides[k][0];
+			b[20] = (unsigned char)(sides[k][1] >> 24); b[21] = (unsigned char)(sides[k][1] >> 16);
+			b[22] = (unsigned char)(sides[k][1] >> 8);  b[23] = (unsigned char)sides[k][1];
+			if (f) { fwrite(b, 1, sizeof b, f); fclose(f); }
+			CHECK(mp4art_image_fits(p) == (sides[k][2] != 0), "a cover of %d by %d: fits %d", sides[k][0], sides[k][1],
+			      (int)mp4art_image_fits(p));
+		}
+	}
 	remove(p);
 }
 
