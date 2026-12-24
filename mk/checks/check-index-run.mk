@@ -4,7 +4,8 @@ CHECKS += check-index-run
 #| for with, a run under way that is asked for again goes on as the new asker's, and the last word said
 #| again to a new connection is the old run's (tools/indexrun-check.c, the run's own code with a stand-in
 #| for the tags' reader); then the real launcher against a stand-in daemon that first says another
-#| run's end: the launcher takes the end of its own run and shows the tags (tools/indexrun-check.py)
+#| run's end: the launcher takes the end of its own run and shows the tags, and a card read again while
+#| a run goes gets one more run at its end (tools/indexrun-check.py)
 
 check-index-run: build-native/indexrun-check native
 	@./build-native/indexrun-check

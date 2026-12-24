@@ -12,9 +12,11 @@ by, so the tags that run read were not shown until the next start.
 The real launcher in desk mode's dummy window, as check-music-pages runs it,
 on the README's media card against the stand-in daemon. The stand-in answers
 the launcher's INDEX with the end of another run, as the daemon does to a new
-connection. Then the index is written with a title the file's name does not
-have, and the stand-in says the end of the launcher's own run. The album's
-page shows that title.
+connection. The card is read again while the launcher's run goes (Rescan
+Folder), so one more run is due after it: asked for by itself at the first
+run's end, with a number of its own, and never while the first goes. Then the
+index is written with a title the file's name does not have, and the stand-in
+says the end of that run. The album's page shows that title.
 
 Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
 drawn: "), what the stand-in daemon was sent. build-native/zyperos must be
@@ -54,6 +56,7 @@ def module(name, path):
 quit_check = module('mp4quit_check', ROOT / 'tools/mp4quit-check.py')
 walk = quit_check.walk
 CEILING = walk.CEILING
+FOOT = quit_check.FOOT
 
 
 class Daemon(quit_check.Daemon):
@@ -127,11 +130,37 @@ def run(desk, tmp, card):
         walk.ask(dsock, f'press {k}')
         walk.ask(dsock, f'release {k}')
 
+    shots = {}
+
+    def shot(tag):
+        path = tmp / f'{tag}.png'
+        walk.ask(dsock, f'shot {path}')
+        shots[tag] = path
+        return path
+
+    def on_screen(tag):
+        """A screen's foot the same in two shots: it stands"""
+        seen = []
+
+        def ok():
+            seen.append(quit_check.rows(shot(tag), *FOOT))
+            return any(seen[-1]) and len(seen) > 1 and seen[-2] == seen[-1]
+        return ok
+
+    def foot_of(tag):
+        want = quit_check.rows(shots[tag], *FOOT)
+        return lambda: all(abs(a - b) <= quit_check.NEAR for a, b in zip(quit_check.rows(shot('now'), *FOOT), want))
+
+    def scans():
+        return log().count('scan: MP4 ')
+
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
         try:
+            w = walk.Walk(dsock, p, logp)
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
-                  dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn'))
+                  dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
+                  waited(on_screen('home'), 'the home on the screen'))
             if ok:
                 key('select')
                 ok = waited(lambda: drawn('MP4 / Library'), 'SELECT: MP4 opens on its Library')
@@ -141,12 +170,39 @@ def run(desk, tmp, card):
             check(ok and len(asked) == 1 and asked[0] not in (0, OTHER_RUN),
                   f'the launcher asks for the run with a number of its own ({asked})')
             if ok:
+                # The card is read again while that run goes (songs copied on):
+                # MENU's Rescan Folder, then out of MP4 and in again, so the
+                # Library has asked for the tags of the card as it is now. The
+                # run under way listed the card before, so one more is due.
+                was = scans()
+                ok = w.step('menu', 'MP4') and w.to('down', 'Rescan Folder', 'MP4')
+                if ok:
+                    w.press('a')
+                    ok = waited(lambda: scans() > was, 'A on Rescan Folder: the card read again')
+                for _ in range(4):      # whatever page is up after it: B until the home
+                    if not ok or foot_of('home')():
+                        break
+                    key('b')
+                    walk.until(on_screen('after-b'))
+                ok = ok and waited(foot_of('home'), 'B: the home again')
+            if ok:
+                key('select')
+                ok = waited(lambda: not foot_of('home')(), 'SELECT: the Library again, of the card read again')
+            check(ok and daemon.asked() == asked, f'no second run is asked for while the first goes ({daemon.asked()})')
+            if ok:
                 # The stand-in has said the other run's end by now, before
-                # anything of this one. The tags are read (the index written),
-                # and this run ends.
+                # anything of this one. This run ends: the one more follows
+                # by itself, with a number of its own.
+                daemon.run_end(asked[0])
+                ok = waited(lambda: len(daemon.asked()) == 2, 'the run asked for while the first went follows its end')
+                asked = daemon.asked()
+            check(ok and len(asked) == 2 and asked[1] not in (0, OTHER_RUN, asked[0]),
+                  f'a card read again while a run goes gets one more run, with a number of its own ({asked})')
+            if ok:
+                # The tags are read (the index written), and that run ends
                 (card / 'Music/.media').mkdir(parents=True, exist_ok=True)
                 (card / 'Music/.media/index.tsv').write_text(index_text(card))
-                daemon.run_end(asked[0])
+                daemon.run_end(asked[1])
                 # Playlists, then Artists; the artist; All Songs, then its album
                 key('down')
                 key('a')
@@ -159,7 +215,7 @@ def run(desk, tmp, card):
                 key('a')
                 ok = waited(lambda: drawn(TITLE), f'the album\'s page with the title of the song\'s tags, {TITLE!r}')
             check(ok, 'the end of the launcher\'s own run is taken: the tags it read are shown')
-            check(len(daemon.asked()) == 1, f'and the run is asked for once ({daemon.asked()})')
+            check(len(daemon.asked()) == 2, f'and no run more is asked for ({daemon.asked()})')
         finally:
             if p.poll() is None:
                 try:
