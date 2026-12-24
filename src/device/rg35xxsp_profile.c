@@ -122,4 +122,9 @@ const device_profile device_profile_rg35xxsp = {
 	.thermal_zones = rg35xxsp_zones,
 	/* None until a real SP's cutoff is measured: the level's rule alone */
 	.batt_empty_mv = 0,
+	/* A clamshell: the switch (gpio-keys-lid, PE7) is read and logged, and
+	 * nothing sleeps until a unit's owner has been through the sleep's tests
+	 * (docs/devices/rg35xxsp.md). ZYPEROS_LID=sleep on a test card turns
+	 * the sleep on there (src/lidrun.c). */
+	.lid = DEV_LID_WATCHED,
 };

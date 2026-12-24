@@ -85,4 +85,5 @@ const device_profile device_profile_desktop = {
 	/* None: the computer has no battery of the launcher's (a test file's
 	 * level alone, plat_battery) */
 	.batt_empty_mv = 0,
+	.lid = DEV_LID_NONE,    /* no lid */
 };

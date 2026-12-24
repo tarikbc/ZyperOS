@@ -58,6 +58,7 @@
 #include "sync_screen.h"
 #include "syncd.h"
 #include "coverflow.h"
+#include "lidrun.h"
 #include "library.h"
 #include "nightkeep.h"
 #include "platform.h"
@@ -3663,12 +3664,8 @@ static void on_game_tick(void)
 	 * on a change; the level is read every five seconds. */
 	plat_resident_low_battery(battery_level());
 
-	/* The lid: a close flushes the game's save, stops it where it is and
-	 * suspends (src/lid.h); an open continues it. This is the launcher's
-	 * only turn while a resident game runs, and it blocks for as long as
-	 * the suspend lasts, which is the point. POWER is not here: the
-	 * resident reads it, as MENU > Power Button says. */
-	plat_lid_game_poll();
+	/* The lid shut over the game: it is asked to pause (src/lidrun.h) */
+	lid_game_tick();
 
 	/* Play time. Writes at most one unsynced row and usually nothing, and
 	 * never an fsync: measured on the card, an fsync is 1.56 ms median but
@@ -9482,6 +9479,7 @@ int main(int argc, char *argv[])
 	plat_input_init();
 	/* MENU's chords on every screen: a screenshot, the lock */
 	mk_init(&a);
+	lid_init(&a);
 	if (shot_no_menu_key) mb_no_key(true);
 	if (shot_menu_button || shot_no_menu_key) mk_wear_menu_button(mb_parse(plat_profile(), shot_menu_button));
 	t_mark("input");
@@ -9889,16 +9887,6 @@ int main(int argc, char *argv[])
 			launch(&a);
 			continue;
 		}
-		/* The lid, closed while MP4 plays: MP4's lock, the screen the switch
-		 * asked for (src/lid.h). MP4's own screens take it from their loops;
-		 * on the shelf this is where it is taken, so a song playing behind
-		 * the home locks and goes on with the panel out. */
-		if (mp4_lid_lock_take()) {
-			if (lock_allowed()) mp4_locked(&a);
-			if (!a.running) break;
-			redraw_now();
-			continue;
-		}
 		/* What became of a PICO-8 zip copied by hand, once the home is up */
 		if (g_p8_said[0] && last_render) {
 			char said[sizeof g_p8_said];
@@ -9978,6 +9966,8 @@ int main(int argc, char *argv[])
 
 			for (int b = 0; b < IN_COUNT && !any; b++)
 				any = a.in.pressed[b] || a.in.down[b];
+			/* The lid opened is somebody there, as a button is */
+			if (plat_lid_opened()) any = true;
 			switch (charge_dark_poll(&dark, a.auto_off, plat_now_ms(), any,
 			                         on_charger(), mp4c_playing())) {
 			case CHARGE_GO_DARK:

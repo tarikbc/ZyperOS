@@ -59,15 +59,13 @@ PLAT_DEFAULT bool plat_lights_power(bool on) { (void)on; return true; }
 
 /* ---- the lid: this handheld is not a clamshell ---- */
 
-/* Nothing to read, and no system suspend to ask for: a close is not a thing
- * that can happen here (src/lid.h). */
-PLAT_DEFAULT bool plat_lid_present(void) { return false; }
 PLAT_DEFAULT int plat_lid_event(void) { return LID_NO_LID; }
-PLAT_DEFAULT bool plat_lid_suspend(lid_suspend_result *r)
+PLAT_DEFAULT void plat_lid_suspend(unsigned s, lid_slept *r)
 {
+	(void)s;
 	memset(r, 0, sizeof *r);
+	r->count_before = r->count_after = -1;
 	r->err = ENOTSUP;
-	return false;
 }
 
 /* ---- the brightness past the backlight, and the display's table ---- */

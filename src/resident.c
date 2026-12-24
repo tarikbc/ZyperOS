@@ -527,7 +527,7 @@ void plat_resident_on_hotkey(void (*fn)(const char *key, const char *path)) { d_
 /* What the last PAUSED was for: "reset" or "quit" from a hotkey, "lock"
  * from MENU's lock chord, "link" and "linklost" from the Link Cable's holds,
  * "power" for the launcher's own pause for POWER's click with music playing
- * (d_lock_asked), "" for MENU's (plat_resident_paused_for). As long as Diatom's own
+ * and "lid" for the shut lid's (d_pause_asked), "" for MENU's (plat_resident_paused_for). As long as Diatom's own
  * (diatom/src/main.c's g_pause_for): at 8 it held "linklost" as "linklos",
  * which no reason matched, and a pulled cable opened the in-game menu
  * instead of the Link Lost question. */
@@ -535,10 +535,18 @@ static char d_pause_for[16];
 
 const char *plat_resident_paused_for(void) { return d_pause_for; }
 
-/* POWER clicked with music playing over the game (src/powerhold.h): the
- * launcher asked Diatom to pause (PAUSE), and the PAUSED that answers it,
- * which names no reason of Diatom's own, is the lock's: "power" */
-static bool d_lock_asked;
+/* The launcher's own PAUSE of a running game, and what for: "power", POWER
+ * clicked with music playing (src/powerhold.h), its lock; "lid", the lid shut
+ * over it (src/lidrun.c). The PAUSED that answers it names no reason of
+ * Diatom's own, so it is this one. NULL for none asked. */
+static const char *d_pause_asked;
+
+bool plat_resident_pause_for(const char *why)
+{
+	if (d_pause_asked || d_stop_asked || !dsend("PAUSE")) return false;
+	d_pause_asked = why;
+	return true;
+}
 
 static void (*d_on_progress)(int id, const char *text, int value, int target);
 
@@ -703,7 +711,8 @@ bool plat_resident_send(const plat_game_run *run)
 	d_got_running = 0;
 	d_start_err_set = 0;
 	d_errcode[0] = '\0';
-	d_lock_asked = d_stop_asked = false;
+	d_pause_asked = NULL;
+	d_stop_asked = false;
 
 	{
 		char *l;
@@ -1380,73 +1389,60 @@ static bool d_crashed;
 
 bool plat_resident_crashed(void) { return d_crashed; }
 
-/* ---- the lid's two hands on a game ---------------------------------------- */
+/* ---- a paused game made safe, before the handheld sleeps (src/lidrun.c) ---- */
 
-/* The resident stopped for the lid, so the escalation below can continue it
- * before it signals: SIGTERM to a stopped process sits pending and SIGKILL
- * would end a run the player only closed the lid on. */
-static bool d_asleep;
-
-void plat_resident_pause(bool on)
+/* The answer to something just asked: the line `yes` (1), one that starts
+ * with `no` (-1; NULL, none does), or neither in timeout_ms (0). The lines
+ * that come before it go back in front of the buffer, in their order, for
+ * whoever reads next: a level, a hotkey. The game's EXIT ends the wait. */
+static int d_answer(const char *yes, const char *no, unsigned timeout_ms)
 {
-	pid_t pid = diatom_pid();
-
-	if (pid <= 0) return;
-	if (kill(pid, on ? SIGSTOP : SIGCONT) != 0) {
-		fprintf(stderr, "lid: %s diatom %ld: %s\n", on ? "stop" : "continue",
-		        (long)pid, strerror(errno));
-		return;
-	}
-	d_asleep = on;
-}
-
-/* Diatom's `FLUSH`, answered `FLUSHED` once diatom_save_flush_force has the
- * SRAM on the card. Lines that arrive while waiting go back into the socket
- * buffer, in order, so a level or a hotkey is not lost; lines that do not fit
- * there are dropped, and said. */
-bool plat_resident_flush(unsigned timeout_ms)
-{
-	unsigned t0 = plat_now_ms();
+	unsigned t0 = plat_now_ms(), waited;
 	char keep[4096];
-	size_t keep_n = 0;
-	bool ok = false, dropped = false;
+	size_t kept = 0;
+	int how = 0;
 
-	if (dsock < 0) return true;   /* no resident: nothing to ask */
-	if (!dsend("FLUSH")) return false;
-	for (;;) {
-		unsigned waited = plat_now_ms() - t0;
-		char *l;
+	while (!how && (waited = plat_now_ms() - t0) < timeout_ms) {
+		char *l = dline((int)(timeout_ms - waited));
 		size_t len;
 
-		if (waited >= timeout_ms) break;
-		l = dline((int)(timeout_ms - waited));
 		if (!l) break;
-		if (!strcmp(l, "FLUSHED")) {
-			ok = true;
-			break;
-		}
+		if (!strcmp(l, yes)) { how = 1; break; }
+		if (no && !strncmp(l, no, strlen(no))) { how = -1; break; }
 		len = strlen(l);
-		if (keep_n + len + 2 <= sizeof keep) {
-			memcpy(keep + keep_n, l, len);
-			keep_n += len;
-			keep[keep_n++] = '\n';
-		} else if (!dropped) {
-			dropped = true;
-			fprintf(stderr, "lid: a line that came during the save flush did not fit "
-			                "and was dropped: %.60s\n", l);
-		}
-	}
-	if (keep_n) {
-		if (keep_n <= sizeof dbuf - dused) {
-			memmove(dbuf + keep_n, dbuf, dused);
-			memcpy(dbuf, keep, keep_n);
-			dused += keep_n;
+		if (kept + len + 1 > sizeof keep) {
+			fprintf(stderr, "resident: no room for a line that came before %.40s: %.60s\n", yes, l);
 		} else {
-			fprintf(stderr, "lid: %zu bytes that came during the save flush did not fit "
-			                "in the resident buffer and were dropped\n", keep_n);
+			memcpy(keep + kept, l, len);
+			kept += len;
+			keep[kept++] = '\n';
 		}
+		if (!strncmp(l, "EXIT", 4)) break;
 	}
-	return ok;
+	if (kept && kept <= sizeof dbuf - dused) {
+		memmove(dbuf + kept, dbuf, dused);
+		memcpy(dbuf, keep, kept);
+		dused += kept;
+	} else if (kept) {
+		fprintf(stderr, "resident: %zu bytes that came before %.40s dropped, the buffer full\n", kept, yes);
+	}
+	return how;
+}
+
+bool plat_resident_flush(unsigned timeout_ms)
+{
+	if (dsock < 0) return true;   /* no resident: nothing to ask */
+	return dsend("FLUSH") && d_answer("FLUSHED", NULL, timeout_ms) == 1;
+}
+
+bool plat_resident_save(const char *path, unsigned timeout_ms)
+{
+	char yes[1100], no[1100];
+
+	if (dsock < 0 || !path || !*path) return false;
+	snprintf(yes, sizeof yes, "SAVED\tpath=%s", path);
+	snprintf(no, sizeof no, "ERROR\tcode=save_failed\tmsg=%s", path);
+	return plat_resident_line("SAVE\tpath=%s", path) && d_answer(yes, no, timeout_ms) == 1;
 }
 
 static int diatom_wait(void)
@@ -1513,10 +1509,10 @@ static int diatom_wait(void)
 						fl = 0;
 					}
 					snprintf(d_pause_for, sizeof d_pause_for, "%.*s", fl, f ? f + 5 : "");
-					/* The pause the launcher asked for its lock: no reason
+					/* The pause the launcher asked for itself: no reason
 					 * of Diatom's own, so it is that one */
-					if (d_lock_asked && !fl) snprintf(d_pause_for, sizeof d_pause_for, "%s", "power");
-					d_lock_asked = false;
+					if (d_pause_asked && !fl) snprintf(d_pause_for, sizeof d_pause_for, "%s", d_pause_asked);
+					d_pause_asked = NULL;
 				}
 				d_rumble_asked = strstr(l, "\trumble=1") != NULL;
 				d_apply_levels();
@@ -1671,10 +1667,8 @@ static int diatom_wait(void)
 		power = false;
 		/* A click with music playing: the game pauses as for MENU's lock
 		 * chord, and the launcher locks over it (PAUSED, "power") */
-		if (plat_power_clicked() && !sent_stop && !d_lock_asked && dsend("PAUSE")) {
+		if (plat_power_clicked() && !sent_stop && plat_resident_pause_for("power"))
 			fprintf(stderr, "resident: POWER clicked with music playing: paused for the lock\n");
-			d_lock_asked = true;
-		}
 		/* The battery about to run out: as the power button, so the game
 		 * saves on its way out rather than the PMIC cutting it off. */
 		if (!sent_stop && d_battery_empty && d_battery_empty()) {
@@ -1704,24 +1698,16 @@ static int diatom_wait(void)
 
 		/* STOP is a request; a core wedged inside retro_run cannot honor
 		 * it. Escalate on the clock: SIGTERM still flushes saves, SIGKILL
-		 * is the end of the line and reports the emulator dead. A resident
-		 * the lid has stopped cannot act on either until it runs, so it is
-		 * continued first, once. */
+		 * is the end of the line and reports the emulator dead. */
 		if (sent_stop && stop_at) {
 			unsigned waited = plat_now_ms() - stop_at;
 			pid_t pid = diatom_pid();
 			if (waited > 5000) {
-				if (pid > 0) {
-					if (d_asleep) { kill(pid, SIGCONT); d_asleep = false; }
-					kill(pid, SIGKILL);
-				}
+				if (pid > 0) kill(pid, SIGKILL);
 				dclose();
 				return RES_DEAD;
 			}
-			if (waited > 2500 && pid > 0) {
-				if (d_asleep) { kill(pid, SIGCONT); d_asleep = false; }
-				kill(pid, SIGTERM);
-			}
+			if (waited > 2500 && pid > 0) kill(pid, SIGTERM);
 		}
 	}
 }

@@ -311,38 +311,33 @@ void plat_input_settle(in_state *st);   /* required */
  * and Down are a list's, and repeat sooner the longer they are held
  * (repeat_list_rate); every other button keeps the one pace. */
 
-/* The lid, where the handheld has one (src/lid.h). A clamshell's switch is
- * the handheld's own hardware, so it is a `plat_` hook and not a weak symbol
- * in platform.c; a handheld that is not one answers "no lid" and the launcher
- * never asks it again.
+/* The lid, on a handheld whose profile says it has one (`lid`; src/lid.h says
+ * what shutting it does).
  *
- * plat_lid_present: whether this handheld has a lid at all. Asked once, by
- * the first plat_lid_poll. False here means every frame costs nothing.
+ * plat_lid_event: the switch now, LID_CLOSED, LID_OPEN, or LID_NO_LID while
+ * the kernel has made no node for it (a driver that probes after the launcher
+ * started is looked for again). Read once a frame, and by the sleep right
+ * before it asks the kernel.
  *
- * plat_lid_event: the switch's state now, LID_CLOSED, LID_OPEN or LID_NO_LID
- * (this handheld has none, or the kernel has not made its node yet - a driver
- * that probes after the launcher started is why the platform file keeps
- * looking rather than reading once). Read once a frame by plat_lid_poll, and
- * by the sleep path after the kernel's write to know the lid is open.
- *
- * plat_lid_suspend: ask the kernel to suspend, `mem` with mem_sleep `deep`
- * (src/lid.c writes both and times it on CLOCK_BOOTTIME), and say in `r`
- * whether it took, the kernel's errno when it did not, and its own suspend
- * count before and after. The RG35XX SP defines it; every other handheld
- * answers false with ENOTSUP, and a refused suspend is the screen-off
- * fallback rather than a silent success. */
-bool plat_lid_present(void);   /* optional: false, no lid */
+ * plat_lid_suspend: sleep until something wakes the handheld, `s` seconds at
+ * most, and say in `r` how it went, POWER as what woke it among it
+ * (lid_suspend, lid_alarm and lid_irqs are its pieces). */
 int  plat_lid_event(void);   /* optional: LID_NO_LID */
-bool plat_lid_suspend(lid_suspend_result *r);   /* optional: false, ENOTSUP */
-/* The lid's frame for every screen of the launcher: called from plat_in_begin
- * (so each device's plat_input_poll does it), reads the switch and runs the
- * close's sleep (or MP4's lock) and the open's wake. src/lid.h says what each
- * state does. */
-void plat_lid_poll(void);   /* shared: platform.c */
-/* The same frame while a game has the pad, which calls no plat_input_poll:
- * called from the launcher's slice of a resident game (on_game_tick) and from
- * plat_run's wait for a game run the slow way. */
-void plat_lid_game_poll(void);   /* shared: platform.c */
+void plat_lid_suspend(unsigned s, lid_slept *r);   /* optional: ENOTSUP */
+/* The lid's frame (src/lidrun.c): run at the end of every plat_input_poll.
+ * None on a handheld with no lid, and none is called. */
+void plat_on_lid(void (*frame)(in_state *st));   /* shared: platform.c */
+/* Whether the lid is shut, as that frame has it: POWER is then a hold in
+ * either mode, its click plat_power_clicked's; and whether the screen stays
+ * dark for it, which a platform file's plat_backlight asks before it lights */
+void plat_lid_set(bool shut, bool dark);   /* shared: platform.c */
+bool plat_lid_shut(void);   /* shared: platform.c */
+bool plat_lid_dark(void);   /* shared: platform.c */
+/* True once after the lid was opened: somebody is there, as at a press */
+bool plat_lid_opened(void);   /* shared: platform.c */
+/* The handheld turned off by the launcher itself, on whatever screen reads
+ * `st`: a hold of POWER done, which goes through the lock as one does */
+void plat_power_turn_off(in_state *st);   /* shared: platform.c */
 
 bool in_repeat(in_state *st, in_button b);
 /* The same at the one pace for Up and Down too: what is not a list (a
@@ -445,20 +440,18 @@ int  plat_resident_wait(void);   /* shared: resident.c */
 /* Whether the game last sent has said RUNNING: its first frame is up */
 bool plat_resident_started(void);   /* shared: resident.c */
 
-/* Stop the resident where it is (true), or let it go on (false): SIGSTOP and
- * SIGCONT, the pid checked as STOP's is. The lid stops a game it has just
- * saved, so a refused suspend leaves it stopped behind a dark screen instead
- * of playing to nobody; the lid's wake continues it. Nothing when no resident
- * is running. */
-void plat_resident_pause(bool on);   /* shared: resident.c */
-/* Flush the resident's battery save now: Diatom's `FLUSH`, answered with
- * `FLUSHED` once diatom_save_flush_force has the SRAM on the card. The lid's
- * sleep asks, so a game that saved in the second before the lid closed is not
- * left to the every-eighth-frame autosave and the kernel's freeze. True when
- * there is no resident to ask, or Diatom answered within timeout_ms; false
- * only when a flush was asked for and did not answer (the caller logs it).
- * Lines that arrive while waiting are kept for the next dline, in order. */
+/* Ask the running game to pause for the launcher's own reason, which
+ * plat_resident_paused_for then says: "power" or "lid". False when no game
+ * runs, one is ending, or a pause is asked for already. */
+bool plat_resident_pause_for(const char *why);   /* shared: resident.c */
+/* The game's battery save on the card now: Diatom's FLUSH, answered FLUSHED
+ * once it is written, where its own look comes every eighth frame and writes
+ * once a second at most. And its state into `path`: SAVE, answered SAVED or
+ * the ERROR that says it could not. True when it was said in time; a flush
+ * with no game to ask is true. Lines that come meanwhile are kept for the next
+ * reader, in order. */
 bool plat_resident_flush(unsigned timeout_ms);   /* shared: resident.c */
+bool plat_resident_save(const char *path, unsigned timeout_ms);   /* shared: resident.c */
 
 /* Why the game last sent never started, when Diatom says: its ERROR before
  * RUNNING, a core that would not load (plat_start_error, src/startfail.h).
@@ -517,7 +510,8 @@ void plat_resident_on_hotkey(void (*fn)(const char *key, const char *path));   /
 /* What the PAUSED that made plat_resident_wait return RES_PAUSED was for:
  * "reset" (Reset Game's hotkey: ask first) or "quit" (Quit's: stop),
  * "lock" (MENU's lock chord), "power" (POWER clicked with music playing,
- * the launcher's own PAUSE: the lock too), "link" (the other linked
+ * the launcher's own PAUSE: the lock too), "lid" (the lid shut over it, its
+ * own PAUSE too: held until it opens), "link" (the other linked
  * handheld's menu: held until Diatom says LINKBACK, src/link_screen.h's
  * link_held), "" for MENU's, the menu */
 const char *plat_resident_paused_for(void);   /* shared: resident.c */

@@ -1,22 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The lid's policy (src/lid.h), with no device and no SDL.
+/* The lid (src/lid.h), with no device and no SDL: what each frame asks for, one
+ * sleep however many times it wakes, and the kernel's half against a
+ * /sys/power and a /sys/class/rtc of files.
  *
- * What the maintainer decided each state does: MP4 playing locks its screen
- * and the sound goes on; a game saves and suspends; a menu or the shelf
- * suspends; POWER is not the lid's business at all. The states a handheld
- * meets: no lid, closed, open, a sleep that really took, a suspend the
- * kernel refused (screen-off sleep), the lock, and a lid whose switch
- * appears after the launcher started.
- *
- * And the suspend request itself, against a fake /sys/power: `mem` into
- * `state` and `deep` into `mem_sleep`, which is the one thing this check
- * exists for - the old path wrote `deep` to `state`, the kernel answered
- * EINVAL every time, and the screen-off fallback hid it. A state file that
- * receives anything but `mem` fails here.
- *
- * The device's own switch reader (polling for a node that appears later) and
- * a real suspend are the unit's to prove; docs/devices/rg35xxsp.md says how.
- */
+ * Among them the ways a closed handheld was left awake or asleep for good: a
+ * wake with the lid still shut (a charger, the clock), the lid opened on the
+ * way down, a kernel that will not sleep, a battery found low at a look, and
+ * something that wakes it again and again. That a sleep is no stuck launcher
+ * is check-usbhang's and check-hwdog's, and that the chip's watchdog stops for
+ * it check-rg35xxsp-features'. A real sleep is a unit's to prove
+ * (docs/devices/rg35xxsp.md). */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -25,353 +18,350 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "../src/lid.h"
+/* lid.c's writes to a sysfs file, answered as the kernel would where a plain
+ * file cannot: `mem` to state is EBUSY this many times */
+static int g_busy;
+static ssize_t put_write(int fd, const void *v, size_t n)
+{
+	if (g_busy > 0 && n == 3 && !memcmp(v, "mem", 3)) {
+		g_busy--;
+		errno = EBUSY;
+		return -1;
+	}
+	return write(fd, v, n);
+}
+#define write put_write
+#include "../src/lid.c"
+#undef write
 
 static int checks, failures;
 
-static void ck(int ok, const char *what)
+#define CK(cond, ...) do { \
+	checks++; \
+	if (!(cond)) { failures++; printf("  FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); putchar('\n'); } \
+} while (0)
+
+/* ---- the frame ---------------------------------------------------------------- */
+
+static lid_state S;
+static unsigned  T;
+
+static lid_act frame(int lid, bool stay, bool power)
 {
-	checks++;
-	if (!ok) {
-		failures++;
-		fprintf(stderr, "FAIL: %s\n", what);
+	return lid_frame(&S, &(lid_now){ lid, T, stay, power });
+}
+
+static void check_frames(void)
+{
+	printf("  what each frame asks for\n");
+	S = (lid_state){ 0 };
+	T = 1000;
+	CK(frame(LID_NO_LID, false, false) == LID_ACT_NONE && !S.shut, "no switch: something asked for");
+	CK(frame(LID_OPEN, false, true) == LID_ACT_NONE, "an open lid: POWER taken");
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_SHUT && S.shut, "shut: the screen not dark first");
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_SLEEP, "nothing to do: no sleep");
+	CK(frame(LID_CLOSED, true, false) == LID_ACT_NONE, "music or a download: a sleep all the same");
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_SLEEP, "the music over: no sleep");
+	CK(frame(LID_OPEN, false, false) == LID_ACT_OPEN && !S.shut, "opened: not lit");
+	CK(frame(LID_OPEN, false, false) == LID_ACT_NONE, "opened twice");
+	CK(frame(LID_CLOSED, true, false) == LID_ACT_SHUT, "shut again with music: not dark");
+	CK(frame(LID_NO_LID, false, false) == LID_ACT_OPEN, "a switch that went away: left dark");
+
+	/* POWER, the lid shut: the screen for its time, no more */
+	S = (lid_state){ 0 };
+	frame(LID_CLOSED, false, false);
+	CK(frame(LID_CLOSED, false, true) == LID_ACT_LIGHT, "POWER: no light");
+	T += LID_LIT_MS - 1;
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_NONE, "lit: asleep before its time is over");
+	T += 1;
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_DARK, "its time over: still lit");
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_SLEEP, "dark again: no sleep");
+	/* ...POWER as what woke it: lit without a second press */
+	lid_ended(&S, LID_END_POWER, T);
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_NONE && S.lit, "woken by POWER: not lit");
+	T += LID_LIT_MS;
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_DARK, "woken by POWER: lit for good");
+	/* A new press starts the time again */
+	frame(LID_CLOSED, false, true);
+	T += LID_LIT_MS / 2;
+	CK(frame(LID_CLOSED, false, true) == LID_ACT_LIGHT, "a second press: nothing");
+	T += LID_LIT_MS / 2;
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_NONE, "a second press: its time not started again");
+
+	/* A kernel that would not: asked again after a while, never at each frame */
+	S = (lid_state){ 0 };
+	frame(LID_CLOSED, false, false);
+	lid_ended(&S, LID_END_REFUSED, T);
+	T += LID_RETRY_MS - 1;
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_NONE, "refused: asked again at once");
+	T += 1;
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_SLEEP, "refused: never asked again");
+	lid_ended(&S, LID_END_REFUSED, T);
+	CK(frame(LID_OPEN, false, false) == LID_ACT_OPEN, "refused, then opened: not lit");
+	frame(LID_CLOSED, false, false);
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_SLEEP, "the refusal kept over an opening");
+	/* The clock's wrap */
+	S = (lid_state){ 0 };
+	T = 0xffffff00u;
+	frame(LID_CLOSED, false, false);
+	frame(LID_CLOSED, false, true);
+	T += 0x200;
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_NONE, "lit across the clock's wrap: dark");
+}
+
+/* ---- one sleep ------------------------------------------------------------------ */
+
+/* A handheld of numbers: each sleep takes `each` seconds or what it was
+ * given, and at the nth something else happens */
+static struct {
+	unsigned clock, each, asked[64];
+	int      sleeps, lid_open_at, open_before_at, refuse_at, power_at, pct, drain, charge_from, charge_to;
+	bool     no_battery;
+} W;
+
+static int w_lid(void *c)
+{
+	(void)c;
+	return W.lid_open_at && W.sleeps >= W.lid_open_at ? LID_OPEN : LID_CLOSED;
+}
+
+static void w_sleep(void *c, unsigned s, lid_slept *r)
+{
+	unsigned took = W.each && W.each < s ? W.each : s;
+
+	(void)c;
+	if (W.sleeps < 64) W.asked[W.sleeps] = s;
+	W.sleeps++;
+	if (W.sleeps == W.open_before_at) { r->opened = true; return; }
+	if (W.sleeps == W.refuse_at) { r->err = EIO; return; }
+	W.clock += took;
+	W.pct -= W.drain;
+	r->slept = true;
+	r->ms = took * 1000u;
+	r->power = W.sleeps == W.power_at;
+}
+
+static bool w_battery(void *c, int *pct, bool *charging)
+{
+	(void)c;
+	*pct = W.pct;
+	*charging = W.charge_to && W.sleeps >= W.charge_from && W.sleeps < W.charge_to;
+	return !W.no_battery;
+}
+
+static unsigned w_clock(void *c) { (void)c; return W.clock; }
+
+static lid_end run(void)
+{
+	static const lid_ops o = { w_lid, w_sleep, w_battery, w_clock, NULL };
+
+	W.clock = 0xfffff000u;       /* wraps on the way */
+	if (!W.pct) W.pct = 80;
+	return lid_sleep_run(&o, NULL);
+}
+
+static void check_sleep(void)
+{
+	lid_end e;
+
+	printf("  one sleep, however many times it wakes\n");
+	W = (typeof(W)){ .lid_open_at = 1, .each = 60 };
+	CK(run() == LID_END_OPENED && W.sleeps == 1, "opened: %d sleeps", W.sleeps);
+	/* A charger put in, the clock: awake with the lid still shut */
+	W = (typeof(W)){ .lid_open_at = 4, .each = 60 };
+	CK(run() == LID_END_OPENED && W.sleeps == 4, "woken with the lid shut: not asleep again (%d sleeps)", W.sleeps);
+	W = (typeof(W)){ .open_before_at = 1 };
+	CK(run() == LID_END_OPENED && W.sleeps == 1, "opened on the way down: asleep");
+	W = (typeof(W)){ .power_at = 3, .each = 60 };
+	CK(run() == LID_END_POWER && W.sleeps == 3, "POWER: %d sleeps", W.sleeps);
+	W = (typeof(W)){ .power_at = 2, .lid_open_at = 2, .each = 60 };
+	CK(run() == LID_END_OPENED, "opened as POWER is pressed: only lit");
+	W = (typeof(W)){ .refuse_at = 1 };
+	CK(run() == LID_END_REFUSED, "a refusal: asleep");
+
+	/* The battery, looked at every LID_LOOK_S */
+	W = (typeof(W)){ .pct = 20, .drain = 5 };
+	e = run();
+	CK(e == LID_END_LOW && W.sleeps == 3 && W.pct == LID_LOW_PCT, "20%%, 5 a look: end %d after %d looks at %d%%", e,
+	   W.sleeps, W.pct);
+	CK(W.asked[0] == LID_LOOK_S, "the first look after %u s", W.asked[0]);
+	W = (typeof(W)){ .pct = LID_LOW_PCT };
+	CK(run() == LID_END_LOW && W.sleeps == 0, "shut at %d%%: a sleep first", LID_LOW_PCT);
+	/* A look answered early (a charger's wake) is no whole look's time */
+	W = (typeof(W)){ .each = 100 };
+	CK(run() == LID_END_LONG && W.sleeps == LID_OFF_S / 100, "%d s in sleeps of 100 s: off after %d", LID_OFF_S,
+	   W.sleeps);
+	W = (typeof(W)){ .each = 0 };
+	CK(run() == LID_END_LONG && W.sleeps == LID_OFF_S / LID_LOOK_S, "off after %d looks", W.sleeps);
+	/* On the charger neither counts, and the hours start when it goes */
+	W = (typeof(W)){ .pct = 3, .charge_from = 0, .charge_to = 50, .lid_open_at = 40 };
+	CK(run() == LID_END_OPENED && W.sleeps == 40, "on the charger: turned off after %d looks", W.sleeps);
+	W = (typeof(W)){ .charge_from = 0, .charge_to = 5 };
+	CK(run() == LID_END_LONG && W.sleeps == 4 + LID_OFF_S / LID_LOOK_S, "the charger out at the fifth look: off after %d",
+	   W.sleeps);
+	W = (typeof(W)){ .no_battery = true, .pct = 1 };
+	CK(run() == LID_END_LONG, "a battery that cannot be read: taken as empty");
+
+	/* Something that wakes it at once, for ever */
+	W = (typeof(W)){ .each = 1 };
+	CK(run() == LID_END_REFUSED && W.sleeps == LID_SHORTS, "sleeps of 1 s: %d in a row", W.sleeps);
+}
+
+/* ---- the kernel's half ------------------------------------------------------------ */
+
+static char g_dir[200];
+
+static const char *at(const char *name)
+{
+	static char p[2][320];
+	static int k;
+
+	k = !k;
+	snprintf(p[k], sizeof p[k], "%s/%s", g_dir, name);
+	return p[k];
+}
+
+static void put_text(const char *name, const char *text)
+{
+	FILE *f = fopen(at(name), "w");
+
+	if (f) { fputs(text, f); fclose(f); }
+}
+
+static const char *text(const char *name)
+{
+	static char v[256];
+	FILE *f = fopen(at(name), "r");
+	size_t n = f ? fread(v, 1, sizeof v - 1, f) : 0;
+
+	v[n] = '\0';
+	if (f) fclose(f);
+	return v;
+}
+
+static int g_looks, g_open_at;       /* opened at the nth look */
+static bool g_wake_at_look;          /* a wakeup right after the first look: the count's write fails */
+
+static int k_lid(void *c)
+{
+	(void)c;
+	g_looks++;
+	if (g_wake_at_look && g_looks == 1) {
+		/* The kernel answers EINVAL; a folder in its place, EISDIR */
+		unlink(at("wakeup_count"));
+		mkdir(at("wakeup_count"), 0755);
+	} else if (g_wake_at_look && g_looks == 2) {
+		rmdir(at("wakeup_count"));
+		put_text("wakeup_count", "8\n");
 	}
+	return g_open_at && g_looks >= g_open_at ? LID_OPEN : LID_CLOSED;
 }
 
-static void ck_eq_int(int got, int want, const char *what)
+static bool ask(lid_slept *r)
 {
-	checks++;
-	if (got != want) {
-		failures++;
-		fprintf(stderr, "FAIL: %s: got %d, want %d\n", what, got, want);
+	g_looks = 0;
+	return lid_suspend(g_dir, k_lid, NULL, r);
+}
+
+static void check_kernel(void)
+{
+	lid_slept r;
+	char found[256];
+
+	printf("  the kernel's half\n");
+	snprintf(g_dir, sizeof g_dir, "/tmp/lid-check-XXXXXX");
+	if (!mkdtemp(g_dir)) { CK(false, "no folder: %s", strerror(errno)); return; }
+	mkdir(at("suspend_stats"), 0755);
+	put_text("suspend_stats/success", "7\n");
+	put_text("mem_sleep", "[s2idle]\n");
+	put_text("wakeup_count", "42\n");
+	put_text("state", "");
+	CK(ask(&r) && r.slept && !r.err && r.races == 0, "asked: not taken (errno %d)", r.err);
+	CK(!strcmp(text("state"), "mem"), "state got \"%s\", not mem", text("state"));
+	CK(!strncmp(text("wakeup_count"), "42", 2), "the wakeup count not handed back: \"%s\"", text("wakeup_count"));
+	CK(!strcmp(text("mem_sleep"), "[s2idle]\n"), "mem_sleep written: \"%s\"", text("mem_sleep"));
+	CK(r.count_before == 7 && r.count_after == 7, "the kernel's count %d to %d", r.count_before, r.count_after);
+
+	/* The lid opened before the kernel was asked */
+	put_text("state", "");
+	g_open_at = 1;
+	CK(!ask(&r) && r.opened && !r.slept && !text("state")[0], "already open: \"%s\" to state", text("state"));
+	/* ...between the look and the sleep: the count's write fails, the lid is
+	 * looked at again and is open */
+	g_open_at = 2;
+	g_wake_at_look = true;
+	CK(!ask(&r) && r.opened && r.races == 1 && !text("state")[0], "opened on the way down: opened %d, races %d, \"%s\" to state",
+	   r.opened, r.races, text("state"));
+	/* ...something else woke it: asked again, and asleep */
+	g_open_at = 0;
+	CK(ask(&r) && r.races == 1 && g_looks == 2, "a wakeup that was not the lid: %d looks, races %d", g_looks, r.races);
+	g_wake_at_look = false;
+	/* ...later, while the kernel was on its way: EBUSY */
+	put_text("state", "");
+	g_busy = 1;
+	g_open_at = 2;
+	CK(!ask(&r) && r.opened && !text("state")[0], "EBUSY, the lid open: \"%s\" to state", text("state"));
+	g_busy = 2;
+	g_open_at = 0;
+	CK(ask(&r) && r.races == 2 && g_looks == 3, "EBUSY twice: %d looks, races %d", g_looks, r.races);
+	g_busy = 1000;
+	CK(!ask(&r) && !r.opened && r.err == EBUSY && r.races == LID_RACES, "EBUSY for good: errno %d after %d", r.err, r.races);
+	g_busy = 0;
+
+	/* A kernel with no such state */
+	unlink(at("state"));
+	mkdir(at("state"), 0755);
+	CK(!ask(&r) && !r.slept && !r.opened && r.err == EISDIR && r.races == 0, "refused: errno %d, races %d", r.err, r.races);
+	rmdir(at("state"));
+	/* ...and one with no wakeup count: asleep all the same */
+	unlink(at("wakeup_count"));
+	put_text("state", "");
+	CK(ask(&r) && !strcmp(text("state"), "mem"), "no wakeup_count: no sleep");
+
+	/* The clock: found by its name, past one that cannot wake it */
+	mkdir(at("rtc0"), 0755);
+	put_text("rtc0/name", "rtc-pcf8563 2-0051\n");
+	mkdir(at("rtc1"), 0755);
+	put_text("rtc1/name", "sun6i-rtc 7000000.rtc\n");
+	put_text("rtc1/wakealarm", "");
+	CK(lid_alarm_find(g_dir, "sun6i-rtc", found, sizeof found) && !strcmp(found, at("rtc1")), "the clock found: \"%s\"", found);
+	CK(lid_alarm(found, 1800) && !strcmp(text("rtc1/wakealarm"), "+1800"), "the alarm: \"%s\"", text("rtc1/wakealarm"));
+	put_text("rtc1/wakealarm", "");
+	CK(lid_alarm(found, 0) && !strcmp(text("rtc1/wakealarm"), "0"), "the alarm taken back: \"%s\"", text("rtc1/wakealarm"));
+	CK(!lid_alarm(at("rtc0"), 1800), "a clock with no alarm: taken as set");
+	CK(!lid_alarm_find(g_dir, "rk808-rtc", found, sizeof found) && !found[0], "a clock that is not there: \"%s\"", found);
+
+	/* POWER's own interrupt, counted */
+	put_text("interrupts", "           CPU0       CPU1       CPU2       CPU3\n"
+	                       " 57:          3          0          1          0  axp20x_irq_chip  38 Edge      axp20x-pek-dbf\n"
+	                       " 58:          9          0          0          0  axp20x_irq_chip  37 Edge      axp20x-pek-dbr\n"
+	                       "IPI0:       120        130        140        150       Rescheduling interrupts\n");
+	CK(lid_irqs(at("interrupts"), "axp20x-pek-dbf") == 4, "POWER's presses: %ld", lid_irqs(at("interrupts"), "axp20x-pek-dbf"));
+	CK(lid_irqs(at("interrupts"), "axp20x-pek-dbr") == 9, "its releases: %ld", lid_irqs(at("interrupts"), "axp20x-pek-dbr"));
+	CK(lid_irqs(at("interrupts"), "pek-dbf") == -1 && lid_irqs(at("none"), "axp20x-pek-dbf") == -1, "an interrupt that is not there counted");
+
+	{
+		static const char *const all[] = { "suspend_stats/success", "mem_sleep", "state", "rtc0/name", "rtc1/name",
+		                                   "rtc1/wakealarm", "interrupts" };
+		static const char *const dirs[] = { "suspend_stats", "rtc0", "rtc1" };
+		size_t i;
+
+		for (i = 0; i < sizeof all / sizeof all[0]; i++) unlink(at(all[i]));
+		for (i = 0; i < sizeof dirs / sizeof dirs[0]; i++) rmdir(at(dirs[i]));
+		CK(rmdir(g_dir) == 0, "%s left behind", g_dir);
 	}
-}
-
-static void ck_eq_str(const char *got, const char *want, const char *what)
-{
-	checks++;
-	if (!got || strcmp(got, want)) {
-		failures++;
-		fprintf(stderr, "FAIL: %s: got \"%s\", want \"%s\"\n", what,
-		        got ? got : "(null)", want);
-	}
-}
-
-/* ---- the sleep path's steps, in the order they run ------------------------ */
-
-static char g_seq[32];
-static size_t g_seq_n;
-
-static void step(char c)
-{
-	if (g_seq_n + 1 < sizeof g_seq) {
-		g_seq[g_seq_n++] = c;
-		g_seq[g_seq_n] = '\0';
-	}
-}
-
-static bool step_flush(void) { step('F'); return true; }
-static void step_stop(void) { step('S'); }
-static void step_resume(void) { step('R'); }
-static void step_screen(bool on) { step(on ? 'L' : 'O'); }
-static lid_sleep g_sleep = LID_SLEPT;
-static lid_sleep step_suspend(void) { step('D'); return g_sleep; }
-
-static const lid_sleep_ops g_ops = {
-	step_flush, step_stop, step_resume, step_screen, step_suspend
-};
-
-static void steps_reset(void)
-{
-	g_seq_n = 0;
-	g_seq[0] = '\0';
-	g_sleep = LID_SLEPT;
-}
-
-/* ---- a fake /sys/power ---------------------------------------------------- */
-
-static char g_dir[224];
-static char g_state[320], g_mem_sleep[320], g_success[384];
-
-static bool write_text(const char *path, const char *text)
-{
-	int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-	ssize_t n;
-
-	if (fd < 0) return false;
-	n = write(fd, text, strlen(text));
-	close(fd);
-	return n == (ssize_t)strlen(text);
-}
-
-static bool read_text(const char *path, char *out, size_t n)
-{
-	ssize_t got;
-	int fd;
-
-	if ((fd = open(path, O_RDONLY)) < 0) return false;
-	got = read(fd, out, n - 1);
-	close(fd);
-	if (got < 0) return false;
-	out[got] = '\0';
-	while (got > 0 && (out[got - 1] == '\n' || out[got - 1] == '\r')) out[--got] = '\0';
-	return true;
-}
-
-/* A power tree under build-native: `state` as a file (empty), mem_sleep when
- * `deep` is true, the kernel's count when `stats` is set, and a `state` that
- * cannot be opened when `refuse` is set. */
-static bool fake_power(bool mem_sleep, bool stats, bool refuse)
-{
-	char stats_dir[320];
-
-	snprintf(g_dir, sizeof g_dir, "build-native/lid-check.XXXXXX");
-	if (!mkdtemp(g_dir)) {
-		fprintf(stderr, "mkdtemp: %s\n", strerror(errno));
-		return false;
-	}
-	snprintf(g_state, sizeof g_state, "%s/state", g_dir);
-	snprintf(g_mem_sleep, sizeof g_mem_sleep, "%s/mem_sleep", g_dir);
-	if (refuse) {
-		if (mkdir(g_state, 0755) != 0) return false;
-	} else if (!write_text(g_state, "")) {
-		return false;
-	}
-	if (mem_sleep && !write_text(g_mem_sleep, "")) return false;
-	if (stats) {
-		snprintf(stats_dir, sizeof stats_dir, "%s/suspend_stats", g_dir);
-		if (mkdir(stats_dir, 0755) != 0) return false;
-		snprintf(g_success, sizeof g_success, "%s/success", stats_dir);
-		if (!write_text(g_success, "7\n")) return false;
-	}
-	return true;
-}
-
-static void fake_power_cleanup(void)
-{
-	char path[360];
-
-	snprintf(path, sizeof path, "%s/suspend_stats/success", g_dir);
-	unlink(path);
-	snprintf(path, sizeof path, "%s/suspend_stats", g_dir);
-	rmdir(path);
-	unlink(g_state);
-	unlink(g_mem_sleep);
-	rmdir(g_dir);
-}
-
-/* ---- the policy ---------------------------------------------------------- */
-
-static void ck_place_does_nothing(lid_place place, const char *name)
-{
-	lid_state s = { 0 };
-
-	ck_eq_int(lid_frame(&s, LID_NO_LID, place), LID_ACT_NONE, name);
-	ck_eq_int(lid_frame(&s, LID_NO_LID, place), LID_ACT_NONE, name);
-	ck(!s.asleep && !s.locked, name);
 }
 
 int main(void)
 {
-	lid_state s;
-	lid_suspend_result r;
-	char text[64];
-
-	/* The interface the device and the policy agree on */
-	ck(LID_NO_LID == -1, "the answers: -1 no lid");
-	ck(LID_OPEN == 0, "the answers: 0 open");
-	ck(LID_CLOSED == 1, "the answers: 1 closed");
-
-	/* An open lid asks for nothing, whatever the place: the lid acts on an
-	 * edge, and nothing else. POWER never reaches this file, so its press
-	 * and hold stay the resident's and src/powerhold.h's. */
-	{
-		lid_place places[] = { LID_AT_MENU, LID_AT_MP4, LID_AT_GAME };
-		size_t i;
-
-		s = (lid_state){ 0 };
-		for (i = 0; i < sizeof places / sizeof places[0]; i++)
-			ck_eq_int(lid_frame(&s, LID_OPEN, places[i]), LID_ACT_NONE,
-			          "an open lid asks for nothing");
-		ck(!s.asleep && !s.locked, "an open lid leaves the state alone");
-	}
-
-	/* No lid: every place does nothing, however often */
-	ck_place_does_nothing(LID_AT_MENU, "no lid: a menu frame does nothing");
-	ck_place_does_nothing(LID_AT_MP4, "no lid: an MP4 frame does nothing");
-	ck_place_does_nothing(LID_AT_GAME, "no lid: a game frame does nothing");
-
-	/* A menu: a close suspends once, an open wakes it, and a close suspends
-	 * again. The screen is out from the close until the open. */
-	s = (lid_state){ 0 };
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MENU), LID_ACT_SLEEP, "menu: the close sleeps");
-	ck(s.asleep && !s.locked, "menu: asleep");
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MENU), LID_ACT_NONE, "menu: the next frame does nothing");
-	ck_eq_int(lid_frame(&s, LID_OPEN, LID_AT_MENU), LID_ACT_WAKE, "menu: the open wakes");
-	ck(!s.asleep, "menu: awake");
-	ck_eq_int(lid_frame(&s, LID_OPEN, LID_AT_MENU), LID_ACT_NONE, "menu: the next open frame does nothing");
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MENU), LID_ACT_SLEEP, "menu: the second close sleeps");
-
-	/* MP4 playing: the screen locks, the sound goes on, and the open is not a
-	 * wake (the lock has its own SELECT+START). */
-	s = (lid_state){ 0 };
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MP4), LID_ACT_LOCK, "MP4: the close locks");
-	ck(s.locked && !s.asleep, "MP4: locked, not asleep");
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MP4), LID_ACT_NONE, "MP4: the next frame does nothing");
-	ck_eq_int(lid_frame(&s, LID_OPEN, LID_AT_MP4), LID_ACT_NONE, "MP4: the open is not a wake");
-	ck(!s.locked && !s.asleep, "MP4: unlocked by the open");
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MP4), LID_ACT_LOCK, "MP4: the second close locks");
-
-	/* A game: the same close and open, with the game's own steps (below) */
-	s = (lid_state){ 0 };
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_GAME), LID_ACT_SLEEP, "game: the close sleeps");
-	ck(s.asleep, "game: asleep");
-	ck_eq_int(lid_frame(&s, LID_OPEN, LID_AT_GAME), LID_ACT_WAKE, "game: the open wakes");
-
-	/* A lid whose switch appears after the launcher started: nothing at all
-	 * until it is there, then a close works like any other. */
-	s = (lid_state){ 0 };
-	ck_eq_int(lid_frame(&s, LID_NO_LID, LID_AT_MENU), LID_ACT_NONE, "late lid: nothing before it");
-	ck_eq_int(lid_frame(&s, LID_NO_LID, LID_AT_MENU), LID_ACT_NONE, "late lid: still nothing");
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MENU), LID_ACT_SLEEP, "late lid: the close sleeps");
-
-	/* A suspend that took: the steps light the screen, lid_note_wake forgets
-	 * the sleep, and the open that woke the kernel is not a second wake. */
-	s = (lid_state){ 0 };
-	lid_frame(&s, LID_CLOSED, LID_AT_MENU);
-	ck(s.asleep, "took: asleep before the steps");
-	lid_note_wake(&s);
-	ck(!s.asleep, "took: awake after the steps");
-	ck_eq_int(lid_frame(&s, LID_OPEN, LID_AT_MENU), LID_ACT_NONE, "took: the open is not a second wake");
-
-	/* A suspend the kernel refused: the screen stays out, the game stopped,
-	 * until the open, which runs the wake steps; then a close sleeps again. */
-	s = (lid_state){ 0 };
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MENU), LID_ACT_SLEEP, "refused: the close sleeps");
-	ck(s.asleep, "refused: still asleep after the fallback");
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MENU), LID_ACT_NONE, "refused: nothing while it stays shut");
-	ck_eq_int(lid_frame(&s, LID_OPEN, LID_AT_MENU), LID_ACT_WAKE, "refused: the open wakes");
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MENU), LID_ACT_SLEEP, "refused: and the next close sleeps");
-
-	/* No bounce guard: the device tree's gpio-keys debounces the switch, so a
-	 * close, an open and a close a moment later is two sleeps. The old code
-	 * held 300 ms here; that value is in the SP's tree now. */
-	s = (lid_state){ 0 };
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MENU), LID_ACT_SLEEP, "debounce: the first close");
-	ck_eq_int(lid_frame(&s, LID_OPEN, LID_AT_MENU), LID_ACT_WAKE, "debounce: the open");
-	ck_eq_int(lid_frame(&s, LID_CLOSED, LID_AT_MENU), LID_ACT_SLEEP, "debounce: a close at once sleeps again");
-
-	/* The sleep path, in order: flush the save, stop the game, the screen
-	 * out, suspend; and on a real sleep, continue the game and light the
-	 * screen. The flush is before the stop (a save in the last second is not
-	 * lost). */
-	steps_reset();
-	ck_eq_int(lid_sleep_steps(&g_ops), LID_SLEPT, "steps: a real sleep");
-	ck_eq_str(g_seq, "FSODRL", "steps: flush, stop, screen out, mem, resume, light");
-	steps_reset();
-	g_sleep = LID_FELL_BACK;
-	ck_eq_int(lid_sleep_steps(&g_ops), LID_FELL_BACK, "steps: a fallback");
-	ck_eq_str(g_seq, "FSOD", "steps: a fallback leaves the screen out and the game stopped");
-	steps_reset();
-	lid_wake_steps(&g_ops);
-	ck_eq_str(g_seq, "RL", "steps: a wake continues the game, then lights the screen");
-
-	/* The shelf's sleep is the same path with nothing to flush or stop */
-	{
-		const lid_sleep_ops shelf = { NULL, NULL, NULL, step_screen, step_suspend };
-
-		steps_reset();
-		lid_sleep_steps(&shelf);
-		ck_eq_str(g_seq, "ODL", "steps: the shelf flushes and stops nothing");
-	}
-
-	/* ---- the suspend request, against a fake /sys/power ------------------ */
-
-	ck_eq_str(LID_SUSPEND_MEM, "mem", "the state is mem");
-	ck_eq_str(LID_MEM_SLEEP_DEEP, "deep", "mem_sleep is deep");
-	ck(strcmp(LID_SUSPEND_MEM, LID_MEM_SLEEP_DEEP) != 0,
-	   "the state is not `deep`: /sys/power/state takes freeze, standby, mem and disk");
-
-	if (fake_power(true, true, false)) {
-		memset(&r, 0, sizeof r);
-		ck(lid_suspend(g_dir, &r), "request: the write took");
-		ck(r.wrote && r.err == 0, "request: wrote, no errno");
-		ck(r.success_before == 7, "request: the count read before");
-		ck(read_text(g_state, text, sizeof text), "request: the state file reads back");
-		ck_eq_str(text, "mem", "request: `mem` went into state (NOT `deep`)");
-		ck(read_text(g_mem_sleep, text, sizeof text), "request: mem_sleep reads back");
-		ck_eq_str(text, "deep", "request: `deep` went into mem_sleep");
-		ck(r.sleep_err == 0, "request: mem_sleep took it");
-
-		/* The count did not move (the fake does not suspend), so the count is
-		 * what says no: the clock alone must not claim a sleep. */
-		ck(!lid_slept(&r), "lid_slept: the count did not move, so no");
-		/* The policy still calls a taken write with the lid open a sleep
-		 * (the screen is back), and a shut lid a fallback whatever the
-		 * write did. */
-		ck_eq_int(lid_decide(&r, LID_OPEN), LID_SLEPT, "decide: wrote, lid open");
-		ck_eq_int(lid_decide(&r, LID_CLOSED), LID_FELL_BACK, "decide: wrote, lid shut");
-		ck_eq_int(lid_decide(&r, LID_NO_LID), LID_FELL_BACK, "decide: wrote, no switch to read");
-		fake_power_cleanup();
-	} else {
-		ck(0, "a fake /sys/power could not be made");
-	}
-
-	/* The kernel's count is the proof when it moves, however short the time;
-	 * and a count that stays is a refusal however long. */
-	{
-		lid_suspend_result moved = { .wrote = true, .elapsed_ms = 0,
-		                             .success_before = 7, .success_after = 8 };
-		lid_suspend_result still = { .wrote = true, .elapsed_ms = 600000,
-		                             .success_before = 7, .success_after = 7 };
-
-		ck(lid_slept(&moved), "lid_slept: the count moved, a real sleep in 0 ms");
-		ck(!lid_slept(&still), "lid_slept: the count stayed, so no sleep in ten minutes");
-	}
-
-	/* Without the count, the clock decides: two seconds or more */
-	{
-		lid_suspend_result r0 = { .wrote = true, .elapsed_ms = 0,
-		                          .success_before = -1, .success_after = -1 };
-		lid_suspend_result r1 = { .wrote = true, .elapsed_ms = LID_SLEEP_MIN_MS - 1,
-		                          .success_before = -1, .success_after = -1 };
-		lid_suspend_result r2 = { .wrote = true, .elapsed_ms = LID_SLEEP_MIN_MS,
-		                          .success_before = -1, .success_after = -1 };
-		lid_suspend_result rf = { .wrote = false, .err = EINVAL, .elapsed_ms = 600000,
-		                          .success_before = -1, .success_after = -1 };
-
-		ck(!lid_slept(&r0), "clock: 0 ms is not a sleep");
-		ck(!lid_slept(&r1), "clock: 1999 ms is not a sleep");
-		ck(lid_slept(&r2), "clock: 2000 ms is a sleep");
-		ck(!lid_slept(&rf), "clock: a refused write is not a sleep, however long");
-	}
-
-	/* A kernel that refuses: the errno is what is said, and the state is the
-	 * screen-off fallback. */
-	if (fake_power(true, false, true)) {
-		memset(&r, 0, sizeof r);
-		ck(!lid_suspend(g_dir, &r), "refused: the write did not take");
-		ck(!r.wrote && r.err == EISDIR, "refused: EISDIR, the kernel's reason");
-		ck_eq_int(lid_decide(&r, LID_OPEN), LID_FELL_BACK, "refused: the fallback, even with the lid open");
-		ck_eq_int(lid_decide(&r, LID_CLOSED), LID_FELL_BACK, "refused: the fallback with it shut");
-		fake_power_cleanup();
-	} else {
-		ck(0, "a refusing fake /sys/power could not be made");
-	}
-
-	/* A tree without mem_sleep: `mem` still goes, and the default depth is
-	 * said (ENOENT), not hidden. */
-	if (fake_power(false, false, false)) {
-		memset(&r, 0, sizeof r);
-		ck(lid_suspend(g_dir, &r), "no mem_sleep: the state still took the write");
-		ck_eq_int(r.sleep_err, ENOENT, "no mem_sleep: said as ENOENT");
-		ck(read_text(g_state, text, sizeof text), "no mem_sleep: the state reads back");
-		ck_eq_str(text, "mem", "no mem_sleep: still `mem`");
-		fake_power_cleanup();
-	} else {
-		ck(0, "a fake /sys/power without mem_sleep could not be made");
-	}
-
-	printf("lid: %d checks, %d failed\n", checks, failures);
-	return failures ? 1 : 0;
+	printf("lid-check:\n");
+	check_frames();
+	check_sleep();
+	check_kernel();
+	/* The numbers agree with each other: a look before the hours are over, and
+	 * a level the launcher's own rule has not turned it off at already */
+	CK(LID_LOOK_S < LID_OFF_S && LID_LOW_PCT > 2 && LID_SHORT_MS < LID_LOOK_S * 1000u, "the times");
+	if (failures) printf("lid-check: %d of %d failed\n", failures, checks);
+	else printf("lid-check: ok (%d checks)\n", checks);
+	return failures != 0;
 }

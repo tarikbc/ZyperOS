@@ -85,6 +85,7 @@ const device_profile device_profile_pixel2 = {
 	.throttle = DEV_THROTTLE_PX30(85),
 	/* 3.45 V: 50 mV over its battery's 3.40 V design minimum (pixel2_levels.h) */
 	.batt_empty_mv = PX2_BATT_EMPTY_MV,
+	.lid = DEV_LID_NONE,    /* no lid */
 	.gpio = PIXEL2_GPIO,
 	.n_gpio = (int)(sizeof PIXEL2_GPIO / sizeof PIXEL2_GPIO[0]),
 	/* The port's 5 V: its rk817's OTG_SWITCH, the controller's vbus-supply (rk3326s-gkd-pixel2.dts) */

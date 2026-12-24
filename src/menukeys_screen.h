@@ -119,6 +119,10 @@ bool mk_lock_port(app *a, SDL_Texture *frame);
  * over a game as Diatom paused for it (PAUSED, "power"). The next lock is
  * that one's, for the log */
 void mk_lock_by_power(void);
+/* The lid shut with music playing (src/lidrun.c): the lock over whatever
+ * screen `st` is read for, which opens as the lid does; nothing under a lock
+ * already */
+void mk_lock_by_lid(in_state *st);
 /* How many times the lock has been opened again since the start */
 unsigned mk_unlocks(void);
 /* While the tutorial runs: the lock's chord locks nothing, and is counted

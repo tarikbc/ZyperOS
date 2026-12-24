@@ -69,6 +69,7 @@
 #include "update_screen.h"
 #include "zyperdraw.h"
 #include "levels.h"
+#include "lidrun.h"
 #include "wdog.h"
 
 #include <SDL.h>
@@ -993,6 +994,41 @@ static void launch_on(app *a);
  * is back after. Not over a core px2-open named (g_launch_core_named). */
 bool g_launch_core_named;
 
+/* The game made safe as the lid shuts over it (lid_on_save), paused: its save
+ * on the card, and its state where its end would write it, with the Auto
+ * card's picture beside it as its end has it. A sleep that never wakes, the
+ * battery run flat in a bag, then starts again from here. */
+typedef struct {
+	const char       *state;
+	app              *a;
+	int               sys;
+	const game_entry *g;
+} lid_game;
+
+#define LID_FLUSH_MS 3000u
+#define LID_STATE_MS 20000u   /* a large state on a slow card; the watchdog's dark time is 60 s */
+
+static void lid_save(void *ctx)
+{
+	const lid_game *lg = ctx;
+	unsigned t0 = plat_now_ms(), flushed;
+	bool save, state;
+	char card[LIB_PATH * 2];
+
+	/* Still loading, or over: nothing of it to keep yet */
+	if (!plat_resident_started()) return;
+	save = plat_resident_flush(LID_FLUSH_MS);
+	flushed = plat_now_ms() - t0;
+	state = plat_resident_save(lg->state, LID_STATE_MS);
+	if (state) {
+		preview_path(lg->a, lg->sys, lg->g, card, sizeof card);
+		copy_file(plat_resident_last_preview(), card);
+	}
+	fprintf(stderr, "lid: the game's save %s in %u ms, its state %s in %u ms\n",
+	        save ? "written" : "NOT answered for", flushed,
+	        state ? "written" : "NOT written", plat_now_ms() - t0 - flushed);
+}
+
 void launch(app *a)
 {
 	sysview *v = &a->view[a->sys_cursor];
@@ -1824,6 +1860,7 @@ static void launch_on(app *a)
 			/* The downloads behind the screens wait while the game runs
 			 * (src/dlq.h): no frame of it is spent on them */
 			dlq_game(true);
+			lid_on_save(lid_save, &(lid_game){ st, a, o, &v->list.items[v->cursor] });
 			for (;;) {
 				r = plat_resident_wait();
 				if (r == RES_PAUSED) {
@@ -1842,6 +1879,8 @@ static void launch_on(app *a)
 					else if (!strcmp(why, "lock")) game_lock(a);
 					/* POWER clicked with music playing: the same lock */
 					else if (!strcmp(why, "power")) { mk_lock_by_power(); game_lock(a); }
+					/* The lid shut over it: held until it opens */
+					else if (!strcmp(why, "lid")) game_lid(a);
 					/* The other linked handheld's menu: this game is
 					 * held until it goes on (DESIGN.md 11.72) */
 					else if (!strcmp(why, "link")) game_link_held(a);
@@ -1856,6 +1895,7 @@ static void launch_on(app *a)
 				}
 				break;
 			}
+			lid_on_save(NULL, NULL);
 			dlq_game(false);
 			g_ctl_game.on = false;
 			screen_shader_apply();

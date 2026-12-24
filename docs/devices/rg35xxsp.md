@@ -151,7 +151,8 @@ time (it runs only where the card has already failed to boot).
 | Ports, PortMaster | none: the image carries no bash (`HAS_PORTS=0`) | `sd/rg35xxsp/device.sh` |
 | Screen Colors, Night Mode | none: this kernel has no gamma table | the profile's `screen_colors` |
 | Rumble | the motor is in the tree; off until a unit has felt it | the profile's `rumble` |
-| Bluetooth, NES Player 2, the second card (TF2), the lid and suspend | not started | below, "What is left, in order" |
+| The lid and its sleep | written, off, not tried on a unit | "The lid and sleep"; `src/lid.c`, `src/lidrun.c`, kernel patch 0054 |
+| Bluetooth, NES Player 2, the second card (TF2) | not started | below, "What is left, in order" |
 | A release: config/devices, the installer, zyperos.com | from 1.1.2 | `config/devices`, `res/update/min-system-rg35xxsp`, plastron's `make release-rg35xxsp`, `installer/src-tauri/src/cards.rs`, `site/devices.json` |
 
 On the host, every screen can be seen as the RG35XX SP:
@@ -177,14 +178,14 @@ written from; "chosen" means a value ZyperOS's tree or code sets, not a reading.
 | Volume | two keys of their own, PE1 (down) and PE2 (up), not a rocker axis | 2024.dts; `src/device/rg35xxsp_input.h` | unmeasured |
 | Power key | the AXP717's `axp20x-pek`, which sends `KEY_POWER` | `dts/README`; `src/device/rg35xxsp.c` | no power-key event read under ZyperOS |
 | Wi-Fi | the RTL8821CS is on the board, so a missing `wlan0` is Wi-Fi off, not a missing adapter | `src/device/rg35xxsp.c` header | not tried |
-| Lid | `gpio-keys-lid`, PE7, `SW_LID`, `wakeup-source` | the unit's tree; inherited from `sun50i-h700-anbernic-rg35xx-sp.dts` | not tried; suspend comes later |
+| Lid | `gpio-keys-lid`, PE7, `SW_LID`, `wakeup-source` | the unit's tree; inherited from `sun50i-h700-anbernic-rg35xx-sp.dts` | read and logged; not tried on a unit |
 | RTC | the SoC's RTC, inherited from `sun50i-h616.dtsi`; no board node of its own | `dts/README` (the file adds only what the chain does not) | unmeasured |
 | PMIC / battery | the AXP717's charger and gauge (`axp20x-usb`, `axp20x-battery`), not the RK817's | `src/device/rg35xxsp.c` header | voltage, charge and `usb_type` unmeasured on the unit |
 | Backlight | `pwm-backlight` on pwm0, PD28, 40,000 ns period; eight anchor levels expanded to 0..2499, default level 0; the launcher's twelve rungs | `dts/README`; `src/device/rg35xxsp_levels.h` | chosen, not measured: the levels, the default and the top are unverified |
 | USB-C | follows its ID pin in the kernel (phy-sun4i-usb, `usb0_id_det-gpios` PI4; no USB role switch, no otg manager). usbrole owns the gadget's link and tells a computer from a charger | the 7.2 kernel's PHY and MUSB source; the built tree; `rg35xxsp_usb.h` | usbrole's probe waits 3 s; unmeasured on a computer |
 | Headphone jack | Anbernic's product sheet shows a 3.5 mm jack on the bottom edge. The tree deletes the codec's `hp-det-gpios` (PI3, the Plus's jack detect), so no switch is read: the image has no jackswitch, and the launcher reads no jack (`RK_JACK 0`) | the product sheet; `dts/sun50i-h700-anbernic-rg35xxsp-zyperos.dts` | not tried: whether headphones play, and whether PI3 is the SP's jack detect |
 | Sound | the SoC's H616 codec: "DAC Playback Volume", "Line Out Playback Volume", "Speaker Switch" | `src/device/rg35xxsp_levels.h` | volume levels unmeasured |
-| Suspend | none claimed; the lid is a wakeup key only until the lid and suspend land | the unit's tree | unmeasured |
+| Suspend | s2idle only, and off until a unit has proved it ("The lid and sleep") | the boot firmware offers no deeper one | unmeasured |
 
 ### The face buttons' codes
 
@@ -216,110 +217,93 @@ presses them under ZyperOS (below, "For a tester with an RG35XX SP").
 
 ## The lid and sleep
 
-The SP is a clamshell, and what a closed lid does was decided before this
-port (maintainer, 2026-12-02). The switch is `gpio-keys-lid`'s SW_LID (PE7,
-`wakeup-source` with `wakeup-event-action` deasserted, so opening wakes and
-closing does not).
+**Not tried on a unit, and off**: the profile's `lid` is `DEV_LID_WATCHED`, so
+the launcher reads the switch and logs it, and nothing sleeps. A test card
+turns the sleep on with `export ZYPEROS_LID=sleep` in its `device.sh`. The
+profile changes to `DEV_LID_SLEEPS` when a unit has passed the steps below.
 
-What a player sees:
+What a shut lid does then (src/lid.h, src/lidrun.c):
 
-- **MP4 playing** (a song, a book, a video): closing the lid locks MP4's
-  screen (`src/mp4lock.h`, the lock SELECT+START opens) and playback goes on.
-  The shelf, MP4's own screens and the menus take that lock; the screens
-  that are their own thing (the keyboard, File Transfer, a long task's page)
-  leave MP4 to play until the player is back on one of those.
-  The volume keys still change the volume, with the panel dark; a video's
-  picture is not lit inside a shut lid, and comes back, still playing, when
-  the lid opens. Opening the lid shows the lock panel; SELECT and START held
-  unlock it.
-- **In a game**: the battery save is flushed to the card (the resident's
-  `FLUSH`, which Diatom answers only after `diatom_save_flush_force` has the
-  SRAM on the card), the game is stopped where it is (SIGSTOP, not the
-  in-game menu), the panel goes out, and the handheld suspends. Opening the
-  lid continues the game where it was stopped.
-- **Anywhere else** (a menu, the shelf, the screensaver): the panel goes out
-  and the handheld suspends. Opening the lid lights the screen again.
-- **POWER is not the lid's.** In a game it does what MENU > Power Button
-  says, as it always has: Press saves the game and turns the handheld off,
-  Hold takes a second and does the same (DESIGN.md 11.47). The lid never
-  reads POWER and POWER never sleeps the handheld.
-- **The switch's bounce is the kernel's**: `debounce-interval = <300>` on the
-  lid key, so one close is one EV_SW and the launcher keeps no guard.
-- **A switch that appears late is picked up**: the launcher looks for SW_LID
-  once a second until it finds one (`lid_scan` used to run once, so a node
-  that probed after the start was dead for the whole boot).
+- **The screen goes dark at once.** A game is paused, its save is written to
+  the card and its state where leaving it would write it, before anything
+  sleeps. A sleep that never wakes loses nothing. The time the lid is shut is
+  not play time.
+- **The handheld sleeps**, unless something is playing or running: music plays
+  on in the dark with the lock on, and a download, a scrape, an update or a
+  transfer ends first.
+- **Opening it lights the screen**, opens the lock the lid put on, and the game
+  goes on. A lock the player put on stays.
+- **POWER with the lid shut only lights the screen**, for ten seconds. Held as
+  MENU > Power Button has it, it turns the handheld off.
+- **It turns itself off** at 5% battery, or after eight hours asleep on the
+  battery (`LID_LOW_PCT`, `LID_OFF_S`). It wakes for a moment every half hour
+  to look. On the charger neither counts. Eight hours is a first value, until
+  the drain is measured.
 
-The suspend is a real one: `mem` into `/sys/power/state`, with
-`/sys/power/mem_sleep` set to `deep` first (suspend-to-RAM), which is what
-ROCKNIX does. `deep` is a `mem_sleep` choice, not a state: writing it to
-`/sys/power/state` - which takes only `freeze`, `standby`, `mem` and `disk` -
-is EINVAL, and every close used to fall back to screen-off with the SoC
-awake without saying so. The launcher's log now says which happened:
+### The sleep itself
 
-    lid: sleeping: flush the save, stop the game, screen out, mem into /sys/power/state
-    lid: suspend entered: the kernel's count 7 -> 8, back after 5201 ms
-    lid: awake
+The kernel's s2idle: `mem` into `/sys/power/state`. The boot firmware offers no
+deeper one (`/sys/power/mem_sleep` holds `[s2idle]` alone), so the memory and
+the chip stay powered and the processors stop. What it takes:
 
-or, when the kernel refuses it, once per close, with the kernel's reason:
+- **The wakeup count.** The launcher reads `/sys/power/wakeup_count`, looks at
+  the lid, and writes the count back before it asks. A lid opened in between
+  makes the write or the sleep fail, and the launcher sees it open. The switch
+  wakes the handheld only by its opening edge, so an opening missed here would
+  leave it asleep, open.
+- **A wake with the lid still shut** (the charger, the clock, POWER) does not
+  end the sleep: it looks at the battery and sleeps again. Ten sleeps in a row
+  of under two seconds stop it for a minute, dark, with a line in the log.
+- **The chip's watchdog stops for the sleep** (kernel patch 0054). It counts on
+  while the processors stand still, and its 16 seconds would restart the
+  handheld. The launcher's own watchdogs take a sleep for what it is and not
+  for a launcher that hangs (src/wdog.h, src/hwdog.c).
+- **The clock that wakes it** is the H616's own, `sun6i-rtc`. The PCF8563 has
+  no interrupt in the tree.
+- **POWER's press** is kept from the launcher by the kernel when it is what
+  woke it, so it is read from the count of its interrupt (`axp20x-pek-dbf`).
+- **The bounce** is the tree's, `debounce-interval = <300>`.
 
-    lid: the kernel refused the suspend: Invalid argument (errno 22); screen-off sleep
-    lid: back after 3 ms with the lid still closed; screen-off sleep
+`make check-lid` holds the rules and the kernel's part against files. It cannot
+say that this board sleeps, wakes, or gets its panel, sound and Wi-Fi back.
 
-and, on a tree without a depth file or a kernel without the count:
+### Proving it on a unit
 
-    lid: no mem_sleep; mem at the kernel's default sleep
-    lid: suspended and back after 5201 ms
+First with the lid only watched, as shipped. In the log (File Transfer >
+**Download logs**, or `.userdata/rg35xxsp/logs/`):
 
-The switch's own lines, in the same log:
-
+    lid: watched only: shut, nothing sleeps
     lid: gpio-keys-lid at /dev/input/event2, open
-    lid: closed
-    lid: opened
-    lid: no SW_LID switch yet; looking again each second
+    lid: the kernel's states "freeze mem", mem_sleep "[s2idle]", wakeup_count there, the clock that wakes it /sys/class/rtc/rtc1, POWER's interrupt come 0 times
 
-`make check-lid` holds the policy and the words written into a fake
-`/sys/power`, including the `mem` that a `deep` fails.
+1. Close and open the lid five times, slowly: `lid: closed` and `lid: opened`,
+   once each time. One that never says `opened` must not be made to sleep.
 
-### Proving a real suspend, and what the fallback used to hide
+Then with `ZYPEROS_LID=sleep`, and nothing on the card that is not kept
+elsewhere:
 
-Not done yet: the unit is with its owner. The steps, in order:
-
-1. Put the card in the unit and start it with the lid open. In the log
-   (`zyperos-setup.txt` on the boot partition, `.userdata/rg35xxsp/logs/` on
-   the games partition, or File Transfer's **Download logs**) there must be
-   `lid: gpio-keys-lid at /dev/input/eventN, open`.
-2. **The proof that it really suspended.** The kernel counts its own
-   suspends. Before the close, from a shell on the unit or from a log pack,
-   read `/sys/power/suspend_stats/success`; close the lid for ten seconds;
-   read it again. It must be one higher, and `dmesg | grep 'PM: suspend'`
-   must hold `PM: suspend entry (deep)` and `PM: suspend exit` for that
-   close. The launcher's `lid: suspend entered: the kernel's count N -> N+1`
-   is the same evidence in its own log. A close that says `refused` or
-   `back after ... the kernel did not suspend` is the bug this port is
-   fixing, and the errno says why.
-3. **The drain**, which is what a shallow suspend gives away: at 100%, close
-   the lid for ten minutes, and read the gauge again. A suspend-to-RAM loses
-   a few percent; screen-off sleep loses what an awake idle unit does, many
-   times more.
-4. **A game keeps its save.** Start a game that saves, save in it, and close
-   the lid within a second. Open it: the game continues on the frame it was
-   stopped at, and the `.srm` on the card holds the save - not the state from
-   the last every-eighth-frame autosave.
-5. **MP4 keeps playing.** Play a song, close the lid: the panel is out and
-   the sound goes on. Open it: the lock panel; hold SELECT+START to unlock.
-   A video behaves the same and its picture comes back.
-6. **POWER is unchanged.** In a game, a press (Power Button on Press) saves
-   and turns the handheld off, with the lid open.
-7. **A close and an open in quick succession** (a bag, a pocket) sleeps once
-   and wakes once, with no second sleep from the switch's bounce - the tree
-   now debounces it at 300 ms.
-
-The one thing only the unit can answer beyond this: whether the panel, the
-pins and the codec really come back with the suspend on this board (plastron's
-0161/0162/0163 patches are what should do it) - the log says the kernel
-suspended, and the picture and the sound say the drivers did.
-
-## The face buttons' codes
+2. On the shelf, close the lid for ten seconds and open it. The screen comes
+   back, and the log says `lid: awake after`, with the kernel's count one
+   higher.
+3. The same for two minutes: longer than every watchdog. The handheld must not
+   have restarted.
+4. Close and open it at once, ten times. It never stays dark while open.
+5. In a game, save in it, close the lid at once, open it a minute later. The
+   game goes on, with picture and sound.
+6. In a game, close the lid, then hold POWER until the power is cut. At the
+   next start the game's save and its state are those of the close.
+7. Lid shut, put the charger in and take it out. It stays dark, and opens
+   normally.
+8. Lid shut, press POWER: light for ten seconds, dark again.
+9. Music on, close the lid: it plays on, the volume keys work, and opening the
+   lid shows no lock.
+10. A download on, close the lid: it ends, then the handheld sleeps.
+11. After a sleep, Wi-Fi comes back by itself, and Bluetooth sound too.
+12. Lid shut for an hour from a known charge, then overnight: the battery's
+    part gives the real `LID_OFF_S`.
+13. Below 10%, lid shut until it turns itself off. It starts again, and the
+    game's state is there.
+14. Lid shut for longer than the hours: it is off, not flat.
 
 ## Measurements
 
@@ -411,9 +395,8 @@ compatible loads a different panel firmware blob and gives a garbled screen
    taken from `board/px2/patches/linux` by reference now that #624 is on main -
    and 17 GPIO keys are described in the tree. The table and codes above are
    what it delivers; they are not measured until a tester presses each key.
-2. **The lid and suspend.** `gpio-keys-lid` (PE7, `SW_LID`,
-   `wakeup-source`) is in the tree, but closing the lid does nothing that has
-   been measured: no suspend entry, no wake, no lid event under ZyperOS.
+2. **The lid and its sleep.** Written and off: "The lid and sleep" has the
+   fourteen steps a unit goes through before the profile turns it on.
 3. **The unmeasured hardware.** The GPU steps (whether Panfrost renders and
    what it costs), the volume window and the twelve brightness rungs (their
    top, their floor, the default of 0), and the AXP717's `usb_type` are all
@@ -481,7 +464,7 @@ what the kernel sends for it.
   percentage and voltage it reported at the end, and whether the AXP717's
   `usb_type` said what was plugged in.
 - Close the lid and say what happens: nothing, a suspend, or a wakeup on
-  opening. (Lid support is a later PR; until then "nothing" is the expected answer.)
+  opening. (Nothing is the expected answer: the lid is only logged until its sleep is proved.)
 - Time three cold starts with a stopwatch, press to first ZyperOS frame, and
   give the median, plus `dmesg | grep 'Run /init'` and the launcher's
   `boot: first frame` line from each.

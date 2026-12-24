@@ -1001,16 +1001,17 @@ yet. Each is said here so a port does not take it for a rule.
   the art switch in `src/tourdevice.c` (`slab_draw`, `land_draw`, the
   Pixel 2's) name each art. A handheld shaped like one of them takes that
   art with its own measures; a new shape adds an art there (step 5).
-- **A lid has hooks now; a clamshell's close is still its own decision.**
-  The lid is three optional hooks (`plat_lid_present`, `plat_lid_event` and
-  `plat_lid_suspend`, src/platform.h) and one policy (src/lid.h): MP4 playing
-  locks MP4's screen and the sound goes on, a game saves and suspends, a menu
-  or the shelf suspends. The switch's bounce belongs in its device tree's
-  `debounce-interval`, and a node that may probe late is looked for again
-  rather than read once. A clamshell whose stock firmware treats a close
-  differently (a download, a port) is a change to that policy, said in the
-  "New device" issue; its platform file gives the three hooks and nothing
-  else, and no lid's name reaches shared code.
+- **A lid is a profile field and two hooks.** `lid` in the profile says what a
+  close does: nothing (`DEV_LID_NONE`), the switch read and logged only
+  (`DEV_LID_WATCHED`, what a new clamshell starts with), or the sleep
+  (`DEV_LID_SLEEPS`), once a unit has been through the steps in
+  devices/rg35xxsp.md. The platform file gives `plat_lid_event` (the switch)
+  and `plat_lid_suspend` (one sleep, with an alarm and what woke it;
+  src/lid.h has the kernel's part). What a shut lid does is src/lid.h's and
+  src/lidrun.c's, the same on every clamshell. The switch's bounce belongs in
+  the device tree's `debounce-interval`; a node that probes late is looked for
+  again. Look at what stops with the processors and what does not: a chip's
+  watchdog that counts on through a sleep restarts the handheld in it.
 - **Some of plastron's packages still name a device:** `package/usbdrive`
   takes the Brick's facts with `-DUSBDRIVE_BRICK` (`devices-lint` counts
   those five conditions as known, so they only go down),

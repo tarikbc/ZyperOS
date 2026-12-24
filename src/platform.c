@@ -5,7 +5,6 @@
  * line. The device itself is in src/device/<name>.c, chosen at build time,
  * and the Diatom transport is in resident.c. */
 #include "coreopts.h"   /* the defaults under the player's own */
-#include "bgm.h"        /* menu music held while the lid has the screen out */
 #include "db.h"
 #include "device.h"
 #include "dslang.h"
@@ -13,8 +12,6 @@
 #include "i18n.h"
 #include "inengine.h" /* the one engine from a handheld's codes to its buttons */
 #include "keyrepeat.h" /* hold-to-repeat's 300 ms and 90 ms, which portkeys repeats on too */
-#include "ctl_channel.h"   /* g_ctl_game: a game has the pad, MP4 or not */
-#include "nowplaying_screen.h" /* lock_allowed, and MP4's lock for a closed lid */
 #include "platform.h"
 #include "spawn.h"
 #include "stickcal.h" /* plat_stick_tuning_here: the handheld's stick reader */
@@ -265,6 +262,30 @@ static void (*g_power_click)(in_state *st);
 static bool g_capture;
 static void (*g_watch)(int type, int code, int value);
 
+/* The lid (platform.h): its frame, and what the frame last said */
+static void (*g_lid_frame)(in_state *st);
+static bool g_lid_shut, g_lid_dark, g_lid_opened;
+
+void plat_on_lid(void (*frame)(in_state *st)) { g_lid_frame = frame; }
+
+void plat_lid_set(bool shut, bool dark)
+{
+	if (g_lid_shut && !shut) g_lid_opened = true;
+	g_lid_shut = shut;
+	g_lid_dark = dark;
+}
+
+bool plat_lid_shut(void) { return g_lid_shut; }
+bool plat_lid_dark(void) { return g_lid_dark; }
+
+bool plat_lid_opened(void)
+{
+	bool was = g_lid_opened;
+
+	g_lid_opened = false;
+	return was;
+}
+
 void plat_power_on_music(bool (*playing)(void), void (*click)(in_state *st))
 {
 	g_power_music = playing;
@@ -276,8 +297,9 @@ bool plat_power_event(bool down)
 	/* Asked only as it goes down, and not again for a repeat */
 	const bool music = down && !g_power.down && g_power_music && g_power_music();
 	/* The button test: a hold whatever the mode, as with music playing,
-	 * and its click locks nothing (forgotten below) */
-	bool off = powerhold_key_music(&g_power, down, power_ms(), music || g_capture);
+	 * and its click locks nothing (forgotten below). A shut lid's POWER is
+	 * a hold too, and its click the lid's (src/lid.h) */
+	bool off = powerhold_key_music(&g_power, down, power_ms(), music || g_capture || g_lid_shut);
 
 	if (music) fprintf(stderr, "power: music playing: a click locks, a hold turns off\n");
 	if (g_capture && !down) powerhold_clicked(&g_power);
@@ -293,6 +315,12 @@ bool plat_power_clicked(void)
 }
 
 bool plat_power_by_music(void) { return g_power.music; }
+
+void plat_power_turn_off(in_state *st)
+{
+	g_power.music = true;
+	st->pressed[IN_POWER] = true;
+}
 
 bool plat_music_plays(void) { return g_power_music && g_power_music(); }
 
@@ -535,10 +563,6 @@ void plat_in_begin(in_state *st)
 
 	ie_poll_begin(engine(), &s);
 	ie_tick(engine(), &s, SDL_GetTicks());
-	/* The lid is not a button and is never handed to the engine: its own
-	 * reader and its own sleep path (src/lid.h). Here, so every screen's
-	 * poll reads it once a frame. */
-	plat_lid_poll();
 }
 
 void plat_menu_as(in_button as)
@@ -580,6 +604,8 @@ void plat_menu_after(in_state *st)
 	 * as this poll left them */
 	menu_pill();
 	home_pill();
+	/* The lid before anything a button asks for: shut, none does */
+	if (g_lid_frame) g_lid_frame(st);
 	/* POWER clicked with music playing: the lock, on any screen */
 	if (plat_power_clicked() && g_power_click) g_power_click(st);
 	b = ie_due(engine());
@@ -763,193 +789,6 @@ bool plat_run_power_pressed(void) { return run_power_pressed; }
 void plat_note_power_pressed(void) { run_power_pressed = true; }
 void plat_set_power_pressed(bool on) { run_power_pressed = on; }
 
-/* ---- the lid -------------------------------------------------------------- */
-
-/* One state machine for the whole launcher (src/lid.h says what each state
- * does), read by every screen's plat_input_poll through plat_in_begin and by
- * a game's tick, so a close in the in-game menu and a close in the game are
- * the same sleep. */
-static lid_state g_lid;
-
-/* Whether this handheld has a lid at all, asked once: a handheld that is not
- * a clamshell costs nothing per frame after this. */
-static bool lid_on_board(void)
-{
-	static int here = -1;
-
-	if (here < 0) here = plat_lid_present() ? 1 : 0;
-	return here == 1;
-}
-
-/* plat_run's child, while it runs: a game run the slow way has no socket, so
- * the lid stops it where it is with SIGSTOP rather than through the resident.
- * -1 when no child is running. `g_run_game` is false for the updater, which
- * must not be stopped mid-write; `g_run_stopped` is whether the lid has it
- * stopped, for the escalation's SIGCONT. */
-static pid_t g_run_child = -1;
-static bool  g_run_game;
-static bool  g_run_stopped;
-
-/* The sleep path's steps. The save first: the stop freezes the game where it
- * is, and a save it made in the last second must not wait for the next
- * autosave. A game with no socket (the slow way) has nothing to ask for a
- * flush; its autosave is every eighth frame and the kernel's freeze keeps it.
- * Menu music is held, so a fallback that leaves the SoC awake is not a song
- * playing to a dark screen. */
-static bool lid_flush_save(void)
-{
-	bool ok = plat_resident_flush(500);
-
-	if (!ok)
-		fprintf(stderr, "lid: the save flush did not answer in 500 ms; "
-		                "the game is stopped where it is\n");
-	return ok;
-}
-
-static void lid_stop_game(void)
-{
-	bgm_hold(BGM_HOLD_START, true);
-	if (g_run_child > 0) {
-		/* The updater is left running: a rollback mid-write is not a game
-		 * to freeze, and the suspend freezes it safely if the kernel takes
-		 * it. */
-		if (g_run_game) {
-			if (kill(g_run_child, SIGSTOP) == 0)
-				g_run_stopped = true;
-			else
-				fprintf(stderr, "lid: stop child %ld: %s\n", (long)g_run_child,
-				        strerror(errno));
-		}
-	} else {
-		plat_resident_pause(true);
-	}
-}
-
-static void lid_resume_game(void)
-{
-	if (g_run_child > 0) {
-		if (g_run_game && g_run_stopped) {
-			if (kill(g_run_child, SIGCONT) != 0)
-				fprintf(stderr, "lid: continue child %ld: %s\n", (long)g_run_child,
-				        strerror(errno));
-			g_run_stopped = false;
-		}
-	} else {
-		plat_resident_pause(false);
-	}
-	bgm_hold(BGM_HOLD_START, false);
-}
-
-static void lid_screen(bool on)
-{
-	plat_backlight(on, on ? "lid awake" : "lid sleep");
-}
-
-/* What the request came to, said once: the kernel's own count when the tree
- * carries it, the clock otherwise, and the errno when it refused. This is the
- * line that makes a fallback visible; writing `deep` to /sys/power/state used
- * to fail with EINVAL on every close and nothing said so. */
-static lid_sleep lid_suspend_step(void)
-{
-	lid_suspend_result r;
-	lid_sleep how;
-	int lid;
-
-	if (!plat_lid_suspend(&r)) {
-		if (!r.err) r.err = ENOTSUP;
-		fprintf(stderr, "lid: the kernel refused the suspend: %s (errno %d); "
-		                "screen-off sleep\n", strerror(r.err), r.err);
-		return LID_FELL_BACK;
-	}
-	if (r.sleep_err == ENOENT)
-		fprintf(stderr, "lid: no %s; mem at the kernel's default sleep\n", LID_MEM_SLEEP_FILE);
-	else if (r.sleep_err)
-		fprintf(stderr, "lid: %s would not take %s: %s; mem at its default\n",
-		        LID_MEM_SLEEP_FILE, LID_MEM_SLEEP_DEEP, strerror(r.sleep_err));
-
-	lid = plat_lid_event();
-	how = lid_decide(&r, lid);
-	if (how == LID_SLEPT) {
-		if (r.success_after > r.success_before && r.success_before >= 0)
-			fprintf(stderr, "lid: suspend entered: the kernel's count %d -> %d, "
-			                "back after %u ms\n", r.success_before, r.success_after,
-			                r.elapsed_ms);
-		else
-			fprintf(stderr, "lid: suspended and back after %u ms\n", r.elapsed_ms);
-	} else if (lid == LID_CLOSED) {
-		fprintf(stderr, "lid: back after %u ms with the lid still closed; screen-off sleep\n",
-		        r.elapsed_ms);
-	} else {
-		fprintf(stderr, "lid: back after %u ms and the kernel did not suspend; "
-		                "screen-off sleep\n", r.elapsed_ms);
-	}
-	return how;
-}
-
-static const lid_sleep_ops g_lid_sleep_ops = {
-	lid_flush_save, lid_stop_game, lid_resume_game, lid_screen, lid_suspend_step
-};
-
-/* The close. Returns once the handheld is running again (a real suspend) or
- * once the screen-off fallback has the game stopped and the screen out. */
-static lid_sleep lid_do_sleep(void)
-{
-	lid_sleep r;
-
-	fprintf(stderr, "lid: sleeping: flush the save, stop the game, screen out, "
-	                "%s into %s/%s\n", LID_SUSPEND_MEM, LID_POWER_DIR, LID_STATE_FILE);
-	r = lid_sleep_steps(&g_lid_sleep_ops);
-	if (r == LID_SLEPT) lid_note_wake(&g_lid);
-	else g_lid.fallback = true;
-	return r;
-}
-
-static void lid_do_wake(void)
-{
-	fprintf(stderr, "lid: awake%s\n",
-	        g_lid.fallback ? " after the screen-off sleep" : "");
-	lid_wake_steps(&g_lid_sleep_ops);
-	lid_note_wake(&g_lid);
-}
-
-void plat_lid_poll(void)
-{
-	lid_act act;
-
-	if (!lid_on_board()) return;
-	/* MP4's lock is only the answer when no game has the pad: a game's close
-	 * saves and suspends, the in-game menu's too, however loud MP4 is behind
-	 * it. */
-	act = lid_frame(&g_lid, plat_lid_event(),
-	                lock_allowed() && !g_ctl_game.on ? LID_AT_MP4 : LID_AT_MENU);
-	switch (act) {
-	case LID_ACT_LOCK:
-		/* MP4's own lock, taken by the MP4 screens on their next frame (their
-		 * mp4_keys) or by the shelf (src/main.c). Its sound goes on. */
-		fprintf(stderr, "lid: closed while MP4 plays; the screen locks, the sound goes on\n");
-		mp4_ask_lid_lock();
-		break;
-	case LID_ACT_SLEEP:
-		lid_do_sleep();
-		break;
-	case LID_ACT_WAKE:
-		lid_do_wake();
-		break;
-	case LID_ACT_NONE:
-		break;
-	}
-}
-
-void plat_lid_game_poll(void)
-{
-	lid_act act;
-
-	if (!lid_on_board()) return;
-	act = lid_frame(&g_lid, plat_lid_event(), LID_AT_GAME);
-	if (act == LID_ACT_SLEEP) lid_do_sleep();
-	else if (act == LID_ACT_WAKE) lid_do_wake();
-}
-
 extern char **environ;
 
 /* The environment a child starts with: this process's, with `envkv` laid over
@@ -995,8 +834,6 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 	pid_t pid;
 	char **env = child_environ(envkv);
 	size_t alen = strlen(argv[0]);
-	const char *base = strrchr(argv[0], '/');
-	bool game = base ? !strcmp(base + 1, "diatom") : !strcmp(argv[0], "diatom");
 
 	if (!env) return -1;
 	run_power_pressed = false;
@@ -1018,9 +855,6 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 	}
 	free(env);
 	int status = 0;
-	g_run_child = pid;
-	g_run_game = game;
-	g_run_stopped = false;
 #ifdef __linux__
 	/* Escape hatch: a core that dead-ends (a bad ROM, a missing BIOS) leaves
 	 * the child showing an error screen that eats no input. Watch the power
@@ -1031,11 +865,8 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 		pid_t r = waitpid(pid, &status, WNOHANG);
 		wdog_feed();                     /* the loop is this one now (wdog.h) */
 		if (r == pid) break;
-		if (r < 0) { g_run_child = -1; return -1; }
+		if (r < 0) return -1;
 		usleep(100 * 1000);
-		/* The lid, over a child the launcher cannot socket: the game is
-		 * stopped where it is (src/lid.h), and a shut lid suspends. */
-		plat_lid_game_poll();
 		if (device_power_pressed() && ms_since_term < 0) {
 			run_power_pressed = true;
 			kill(pid, SIGTERM);
@@ -1054,10 +885,8 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 		}
 	}
 #else
-	if (waitpid(pid, &status, 0) < 0) { g_run_child = -1; return -1; }
+	if (waitpid(pid, &status, 0) < 0) return -1;
 #endif
-	g_run_child = -1;
-	g_run_stopped = false;
 	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 

@@ -220,6 +220,7 @@ enum {
 	BGM_HOLD_MP4  = 1 << 2,  /* MP4 playing, or asked to */
 	BGM_HOLD_VIDEO = 1 << 3,  /* the video player */
 	BGM_HOLD_SNAP  = 1 << 4,  /* a video snap on the shelf, with its sound on */
+	BGM_HOLD_LID   = 1 << 5,  /* the lid shut (src/lidrun.c) */
 };
 
 /* The two folders (bgm_sources): Menu Music and ZyperOS's own. Starts held

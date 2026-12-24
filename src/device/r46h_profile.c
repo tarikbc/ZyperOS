@@ -101,6 +101,7 @@ extern const dev_default dev_coreopts_r36s[];
 	.batt_empty_mv = 0, \
 	/* The port's 5 V: the R36S tree's vcc_host, its controller's \
 	 * vbus-supply */ \
+	.lid = DEV_LID_NONE, /* no lid */ \
 	.usb_5v = "vcc_host"
 
 /* Board HL-R46H-V22's, below */
