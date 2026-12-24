@@ -24,6 +24,13 @@ int wdog_judge(unsigned now, unsigned fed, bool held, const wdog_cfg *c)
 	return WDOG_FINE;
 }
 
+unsigned wdog_slept(unsigned now, unsigned last, unsigned tick_ms)
+{
+	unsigned gap = now - last;
+
+	return gap > tick_ms * WDOG_SLEPT_TICKS ? gap - tick_ms : 0;
+}
+
 static unsigned mono_ms(void)
 {
 	struct timespec ts;
@@ -174,17 +181,30 @@ static void beat(void)
 static void *wdog_run(void *arg)
 {
 	bool dark = false;
-	unsigned dark_at = 0;
+	unsigned dark_at = 0, looked = mono_ms();
 
 	(void)arg;
 	while (atomic_load(&g_run)) {
-		unsigned now, fed;
+		unsigned now, fed, slept;
 		int v;
 
 		nap_ms(g_cfg.tick_ms);
 		if (!atomic_load(&g_run)) break;
+		/* The feed before the clock: one that comes between the two would
+		 * be ahead of `now`, an age that wraps to a restart */
+		fed = atomic_load(&g_fed);
 		now = mono_ms();
-		fed = atomic_load_explicit(&g_fed, memory_order_relaxed);
+		slept = wdog_slept(now, looked, g_cfg.tick_ms);
+		looked = now;
+		if (slept) {
+			dark_at += slept;
+			/* The last feed moved on by as much; a feed since the thaw is
+			 * newer than that, and stays */
+			if (now - fed >= slept) {
+				if (atomic_compare_exchange_strong(&g_fed, &fed, fed + slept)) fed += slept;
+				else now = mono_ms();
+			}
+		}
 		v = wdog_judge(now, fed, atomic_load(&g_held) > 0, &g_cfg);
 		if (v == WDOG_FINE) {
 			beat();

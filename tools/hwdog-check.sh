@@ -112,6 +112,28 @@ sleep 0.5
 	ok "a TERM after it: still there, no magic close" || bad "a TERM after it stopped the watchdog"
 [ -n "$p" ] && kill -9 $p 2> /dev/null
 
+# A closed lid's sleep freezes hwdog and the launcher together: SIGSTOP on
+# hwdog with nobody beating, longer than the heartbeat's time
+echo "a sleep longer than the heartbeat's time (hwdog and the launcher frozen 9 s)"
+: > "$T/dev10"; : > "$T/kmsg"; : > "$T/sysrq"; beat 0
+beater & bp=$!; pids="$pids $bp"
+HWDOG_DEVICE=$T/dev10 HWDOG_KMSG=$T/kmsg HWDOG_BEAT=$T/beat HWDOG_PET_S=1 HWDOG_BEAT_S=3 "$T/hwdog" -b
+wait_for "hwdog: $T/dev10 armed" || bad "not armed: $(cat "$T/kmsg")"
+p=$(daemon dev10)
+pids="$pids $p"
+sleep 2
+kill -STOP $p; unbeat
+sleep 9
+kill -CONT $p
+sleep 0.5
+beater & bp=$!; pids="$pids $bp"
+sleep 3
+! said "$STUCK" && [ ! -s "$T/sysrq" ] && ok "the sleep not taken for a stuck launcher: petted on" ||
+	bad "a sleep taken for a stuck launcher"
+unbeat
+wait_long "$STUCK" 70 && ok "a launcher stuck after it: said" || bad "a launcher stuck after a sleep, nothing said"
+[ -n "$p" ] && kill -9 $p 2> /dev/null
+
 echo "the launcher ended on purpose: its heartbeat gone"
 : > "$T/dev5"; : > "$T/kmsg"; : > "$T/sysrq"; beat 0
 beater & bp=$!; pids="$pids $bp"

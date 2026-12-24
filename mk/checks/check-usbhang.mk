@@ -4,4 +4,5 @@ CHECKS += check-usbhang
 #| before and when late, its child reaped; File Transfer's fresh link only when the link needs it
 #| (src/cablefresh.h); the kept log lines in the kernel's log, synced (src/klog.h); the watchdog
 #| with a stuck loop (src/wdog.h), its heartbeat for hwdog going on while the loop is fed or a task
-#| held, and still once the loop is stuck, and its restart said as none when the kernel has no SysRq
+#| held, and still once the loop is stuck, a sleep of the whole handheld longer than its times left
+#| out of them, and its restart said as none when the kernel has no SysRq
