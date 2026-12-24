@@ -14,11 +14,17 @@ start of each such file. The walk plays the album's first song, lets it end,
 has the second refused, and reads the record after the third started: the
 first and the third are in it, the second is not.
 
+A song that runs out while the daemon has let its client go (one that did
+not read): no END reaches anybody, and the next connection is told that the
+daemon stopped on that file. The queue stood stopped at the end of that song.
+The walk has the first song end so, and the album goes on.
+
 The daemon dies: the launcher connects to the one started anew, which plays
 nothing and names no file. The queue stood stopped with no word before, and
 A began the file at 0:00. The walk has the stand-in die while the third song
 plays, 42 seconds in, and waits for the PLAY of that song again from that
-second and not from 0.
+second and not from 0. It dies again on that song at once: the song is not
+asked for a third time, and the launcher's log says that it stays stopped.
 
 Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
 drawn: "), what the stand-in daemon was sent, a line in a file.
@@ -82,6 +88,21 @@ class Daemon(quit_check.Daemon):
             self.got.append('<died>')
             self.send(f'POS\tat={at:.1f}\tlen={self.len:.1f}')
             self.state, self.file, self.at = 'stopped', '', 0.0
+            if self.cfd:
+                try:
+                    self.cfd.shutdown(2)
+                except OSError:
+                    pass
+                self.cfd.close()
+                self.cfd = None
+
+    def let_go(self):
+        """The song ran out while its client did not read: the same daemon
+        lets the client go, and tells the next one that it stopped on that
+        file (src/mp4d/mp4d.c's client_let_go; no END reaches anybody)"""
+        with self.lock:
+            self.got.append('<let go>')
+            self.state = 'stopped'
             if self.cfd:
                 try:
                     self.cfd.shutdown(2)
@@ -168,8 +189,10 @@ def run(desk, tmp, card):
                       waited(lambda: recorded('01 First Light.mp3'), 'the first song in the record of plays'))
             check(ok, 'the album plays from its first song, which is counted as played')
             if ok:
-                # The song ends by itself: the second will not open, and the third plays
-                daemon.end()
+                # The song runs out while the daemon has let its client go: the next
+                # connection is told "stopped" on that file, which is its END. The second
+                # will not open, and the third plays
+                daemon.let_go()
                 ok = (waited(lambda: names() == ['01 First Light.mp3', REFUSED, '03 Home Again.mp3'],
                              'the second song refused: the third asked for') and
                       waited(lambda: recorded('03 Home Again.mp3'), 'the third song in the record of plays'))
@@ -185,6 +208,14 @@ def run(desk, tmp, card):
             check(ok and len(again) == 1 and again[0][0] == '03 Home Again.mp3' and 42.0 <= again[0][1] <= 44.0,
                   f'a daemon started anew plays the song that played, from where it was heard and not from 0 ({again if ok else ""})')
             check(ok and '<connect>' in daemon.got[daemon.got.index('<died>'):], 'over a connection of its own to the new daemon')
+            if ok:
+                # It dies on the same song again at once: a file that takes the daemon with
+                # it is not started a third time, and the queue stands stopped
+                n = len(daemon.plays_with_at())
+                daemon.die(43.0)
+                ok = waited(lambda: 'the daemon died again on' in log(), 'the daemon died again: the launcher says the song stays stopped')
+            check(ok and len(daemon.plays_with_at()) == n,
+                  'a daemon that dies again on the same song within a minute is not asked to play it a third time')
             walk.ask(dsock, 'quit')
             p.wait(timeout=CEILING)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:

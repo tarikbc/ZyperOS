@@ -939,7 +939,11 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 			snprintf(cfrom, sizeof cfrom, "%.*s/.media/%s.%s", (int)(fbase - from), from,
 			         fbase + 1, EXT[k]);
 			if (access(cfrom, F_OK) != 0) continue;
-			snprintf(cto, sizeof cto, "%.*s/.media/%s.%s", (int)(fbase - from), from,
+			/* Beside the folder where it is now: a move to another artist
+			 * left the cover with the old one */
+			snprintf(cto, sizeof cto, "%.*s/.media", (int)(tbase - to), to);
+			mkdir(cto, 0755);
+			snprintf(cto, sizeof cto, "%.*s/.media/%s.%s", (int)(tbase - to), to,
 			         tbase + 1, EXT[k]);
 			rename(cfrom, cto);
 		}

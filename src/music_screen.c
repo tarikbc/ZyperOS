@@ -652,6 +652,10 @@ void music_sleep_step(void)
 	const mu_now *mn = mp4c_now();
 
 	if (g_sleep.kind == SLP_OFF) return;
+	/* While the player's connection is being found again the state reads
+	 * as not playing: a timer that came due then was used up, and the track
+	 * started anew played on with no timer */
+	if (mp4c_lost()) return;
 	if (!slp_due(&g_sleep, plat_now_ms(), mn->state == MU_PLAYING, mp4c_at_live(), mn->len)) return;
 	fprintf(stderr, "mp4: sleep timer, paused\n");
 	mp4c_toggle();

@@ -150,6 +150,10 @@ bool mp4c_take_ran_out(void);
  * it is on is then no file that plays, and nothing is to be kept or counted
  * for it (a book's place, the row to resume from, a play). */
 bool mp4c_named(void);
+/* The connection to the player was lost with a track on, and the next one
+ * has not said yet what it plays: the state is not known, where "stopped"
+ * would be read as nothing playing */
+bool mp4c_lost(void);
 
 /* The file that last played out by itself, relative to the card, once: the
  * queue may have gone on to the next already. False when none has. */
