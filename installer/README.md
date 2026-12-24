@@ -220,7 +220,7 @@ card now, and **Back** goes to the review with every choice as it was.
   ones included. On Linux that is what the disk says of itself (`lsblk`'s
   RM, or the kernel's `SD` for a card in the computer's own slot), never that
   it is on a USB port or named `mmcblk`, as a backup drive and a soldered eMMC
-  are, nor RM on a SATA or NVMe disk. A disk that looks fixed but could be
+  are, nor RM on a disk that is not on USB, its bus named or not. A disk that looks fixed but could be
   a card in an odd reader is shown there with the reason and can't be chosen.
 - The only card in the computer is chosen by itself, but not one larger than
   256 GB with no ZyperOS on it: that one has to be clicked.
