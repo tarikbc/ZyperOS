@@ -743,6 +743,169 @@ int main(void)
 		settle();
 	}
 
+	/* Eight connections are all there are. Eight that said half a request and
+	 * then nothing kept every page and every upload out for IDLE_MS; the one
+	 * silent the longest goes when a ninth comes. */
+	printf("  an idle connection makes room for a new one:\n");
+	fresh(tmpf);
+	settle();
+	{
+		const char *req = "GET /echo?v=room HTTP/1.1\r\nHost: x\r\n\r\n";
+		int i, fd[8], nine;
+		char one;
+
+		for (i = 0; i < 8; i++) {
+			fd[i] = cl_connect();
+			cl_write(fd[i], "GET /echo?v=late HTTP/1.1\r\nHost: ", 33);
+			wait_conns(i + 1);
+			usleep(3000);             /* each one silent for longer than the next */
+		}
+		CHECK(httpd_conn_count() == 8, "expected 8 open, got %d", httpd_conn_count());
+		nine = cl_connect();
+		talk(nine, req, strlen(req), resp, sizeof resp);
+		CHECK(status_of(resp) == 200 && !strcmp(body_of(resp), "room"),
+		      "the ninth connection was answered %d \"%s\"", status_of(resp), body_of(resp));
+		CHECK(httpd_conn_count() <= 8, "%d connections are counted", httpd_conn_count());
+		/* The first was silent the longest: it is the one that went. The
+		 * last is still there, and its request is answered when it is whole. */
+		CHECK(recv(fd[0], &one, 1, 0) <= 0, "the connection silent the longest was not the one closed");
+		talk(fd[7], "x\r\n\r\n", 5, resp, sizeof resp);
+		CHECK(status_of(resp) == 200 && !strcmp(body_of(resp), "late"),
+		      "a connection that was not the oldest was answered %d", status_of(resp));
+		close(nine);
+		for (i = 0; i < 8; i++) close(fd[i]);
+		settle();
+	}
+
+	/* Four bodies at work, four idle, and eight requests that all come while
+	 * the server looks elsewhere: more than there is room for at once. They
+	 * are served in turns, and none pushes out another that has asked. */
+	printf("  a burst of requests is served in turns:\n");
+	fresh(tmpf);
+	settle();
+	{
+		const char *post = "POST /body HTTP/1.1\r\nHost: x\r\nContent-Length: 40\r\n\r\n";
+		const char *req = "GET /echo?v=burst HTTP/1.1\r\nHost: x\r\n\r\n";
+		int i, busy[4], idle[4], came[8], good = 0;
+
+		for (i = 0; i < 4; i++) {
+			busy[i] = cl_connect();
+			cl_write(busy[i], post, strlen(post));
+			cl_write(busy[i], "0123456789", 10);
+			idle[i] = cl_connect();
+			wait_conns(2 * i + 2);
+		}
+		usleep(20000);                /* every body's first part is read */
+		g_stop = 1;
+		pthread_join(g_thread, NULL);
+		for (i = 0; i < 8; i++) {
+			came[i] = cl_connect();
+			cl_write(came[i], req, strlen(req));
+		}
+		usleep(20000);
+		g_stop = 0;
+		pthread_create(&g_thread, NULL, server_loop, NULL);
+		for (i = 0; i < 8; i++) {
+			talk(came[i], "", 0, resp, sizeof resp);
+			good += status_of(resp) == 200 && !strcmp(body_of(resp), "burst");
+		}
+		CHECK(good == 8, "of eight requests that came at once, %d were answered", good);
+		for (i = 0; i < 4; i++) {
+			talk(busy[i], "012345678901234567890123456789", 30, resp, sizeof resp);
+			CHECK(status_of(resp) == 200, "a body at work was answered %d", status_of(resp));
+			close(busy[i]);
+			close(idle[i]);
+		}
+		for (i = 0; i < 8; i++) close(came[i]);
+		settle();
+	}
+
+	printf("  but never a connection that sends its body or was handed over:\n");
+	fresh(tmpf);
+	settle();
+	remove(tmpsink);
+	{
+		const char *up = "GET /up HTTP/1.1\r\nHost: x\r\n\r\n";
+		const char *put = "PUT /put HTTP/1.1\r\nHost: x\r\nContent-Length: 3000\r\n\r\n";
+		const char *post = "POST /body HTTP/1.1\r\nHost: x\r\nContent-Length: 40\r\n\r\n";
+		const char *req = "GET /echo?v=new HTTP/1.1\r\nHost: x\r\n\r\n";
+		int i, page, upload, fd[7], more[3];
+		char part[1500], buf[8];
+		struct stat st;
+		size_t got = 0;
+
+		/* A page that runs: its socket is handed over, and is none of the eight */
+		page = cl_connect();
+		g_taken = -1;
+		resp[0] = '\0';
+		cl_write(page, up, strlen(up));
+		while (got + 1 < sizeof resp && !strstr(resp, "\r\n\r\n")) {
+			ssize_t n = recv(page, resp + got, sizeof resp - got - 1, 0);
+
+			if (n <= 0) break;
+			got += (size_t)n;
+			resp[got] = '\0';
+		}
+		{
+			const long until = now_ms() + WAIT_MS;
+
+			while (g_taken < 0 && now_ms() < until) usleep(500);
+		}
+		CHECK(status_of(resp) == 101 && g_taken >= 0, "the page's socket was not handed over");
+		/* An upload, half of it sent; six bodies in memory, a quarter of each sent */
+		upload = cl_connect();
+		for (i = 0; i < (int)sizeof part; i++) part[i] = (char)('a' + i % 26);
+		cl_write(upload, put, strlen(put));
+		cl_write(upload, part, sizeof part);
+		for (i = 0; i < 6; i++) {
+			fd[i] = cl_connect();
+			cl_write(fd[i], post, strlen(post));
+			cl_write(fd[i], "0123456789", 10);
+		}
+		/* A seventh body: all eight are at work, and a ninth is not let in */
+		fd[6] = cl_connect();
+		cl_write(fd[6], post, strlen(post));
+		cl_write(fd[6], "0123456789", 10);
+		wait_conns(8);
+		CHECK(httpd_conn_count() == 8, "expected 8 open, got %d", httpd_conn_count());
+		usleep(20000);                /* every body's first part is read */
+		more[0] = cl_connect();
+		talk(more[0], req, strlen(req), resp, sizeof resp);
+		CHECK(status_of(resp) == 0, "a connection was let in with nobody idle: %d", status_of(resp));
+		close(more[0]);
+		/* The seventh ends, and its connection waits for a next request:
+		 * idle. Three new ones are answered, each in the place of the idle
+		 * one before it. */
+		talk(fd[6], "012345678901234567890123456789", 30, resp, sizeof resp);
+		CHECK(status_of(resp) == 200, "the seventh body was answered %d", status_of(resp));
+		for (i = 0; i < 3; i++) {
+			more[i] = cl_connect();
+			talk(more[i], req, strlen(req), resp, sizeof resp);
+			CHECK(status_of(resp) == 200 && !strcmp(body_of(resp), "new"), "new connection %d was answered %d", i, status_of(resp));
+		}
+		CHECK(recv(fd[6], buf, 1, 0) <= 0, "the idle connection was not the one closed");
+		/* Everybody who was at work ends whole */
+		for (i = 0; i < 6; i++) {
+			talk(fd[i], "012345678901234567890123456789", 30, resp, sizeof resp);
+			CHECK(status_of(resp) == 200 && strlen(body_of(resp)) == 40, "a body in memory was answered %d", status_of(resp));
+		}
+		talk(upload, part, sizeof part, resp, sizeof resp);
+		CHECK(status_of(resp) == 200 && !strcmp(body_of(resp), "3000"), "the upload was answered %d \"%s\"", status_of(resp), body_of(resp));
+		CHECK(stat(tmpsink, &st) == 0 && st.st_size == 3000, "the upload's file is not whole");
+		if (g_taken >= 0) {
+			CHECK(write(g_taken, "pong", 4) == 4 && recv(page, buf, 4, 0) == 4 && !memcmp(buf, "pong", 4),
+			      "the page's socket did not live through it");
+			close(g_taken);
+			g_taken = -1;
+		}
+		close(page);
+		close(upload);
+		for (i = 0; i < 7; i++) close(fd[i]);
+		for (i = 0; i < 3; i++) close(more[i]);
+		settle();
+		remove(tmpsink);
+	}
+
 	shutdown_server();
 	CHECK(!httpd_running(), "the server is still listening after stop");
 	remove(tmpf);

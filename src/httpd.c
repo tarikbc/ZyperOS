@@ -1127,10 +1127,41 @@ int httpd_conn_count(void)
 	return n;
 }
 
+/* The connection that makes room for a new one when all are in use: the one
+ * silent the longest of those with no whole request yet (a browser's spare,
+ * kept open for a next request that may never come, or half a request and
+ * then silence). One that sends its body or gets its answer is never dropped
+ * for this, and a socket handed over (a 101) is not here at all.
+ *
+ * NOBODY: every one is at work, and the new one is turned away. LATER: one is
+ * idle only because nobody has looked at it yet, as it came in this call or
+ * its words are there and not read: the new one waits where it is, for the
+ * next call. So a burst is served in turns and none pushes out another that
+ * has asked, and one call never takes more than MAX_CONN. */
+enum { NOBODY = -1, LATER = -2 };
+static int idle_conn(const bool *came, unsigned now)
+{
+	int k, oldest = NOBODY;
+
+	for (k = 0; k < MAX_CONN; k++) {
+		const conn *c = &g_conn[k];
+		char one;
+
+		if (c->st != C_HEAD) continue;
+		if (came[k] || recv(c->fd, &one, 1, MSG_PEEK) > 0) {
+			if (oldest == NOBODY) oldest = LATER;
+			continue;
+		}
+		if (oldest < 0 || now - c->last_ms > now - g_conn[oldest].last_ms) oldest = k;
+	}
+	return oldest;
+}
+
 int httpd_poll(httpd_handler fn, httpd_end end, void *ctx)
 {
 	int i, did = 0;
 	unsigned now = now_ms32();
+	bool came[MAX_CONN] = { false };        /* accepted in this call */
 
 	if (g_listen < 0) return 0;
 
@@ -1141,13 +1172,19 @@ int httpd_poll(httpd_handler fn, httpd_end end, void *ctx)
 	for (;;) {
 		struct sockaddr_storage from;
 		socklen_t fl = sizeof from;
-		int fd = accept(g_listen, (struct sockaddr *)&from, &fl);
-		int slot, on = 1;
+		int fd, slot, on = 1;
 
-		if (fd < 0) break;
 		for (slot = 0; slot < MAX_CONN; slot++)
 			if (g_conn[slot].fd < 0) break;
-		if (slot == MAX_CONN) { close(fd); break; }
+		/* All in use: an idle connection makes room for a new one */
+		if (slot == MAX_CONN && (slot = idle_conn(came, now)) == LATER) break;
+		if ((fd = accept(g_listen, (struct sockaddr *)&from, &fl)) < 0) break;
+		if (slot == NOBODY) { close(fd); break; }
+		if (g_conn[slot].fd >= 0) {
+			end_request(&g_conn[slot], false, end, ctx);
+			conn_close(&g_conn[slot]);
+		}
+		came[slot] = true;
 		set_nonblock(fd);
 		/* Nagle off. These replies are small and followed by silence, which
 		 * is the exact case where waiting to coalesce adds a visible pause. */
