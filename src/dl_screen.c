@@ -4050,7 +4050,8 @@ void downloads_rows_report(app *a)
  *  21 a console's page                             22 Videos For
  *  23 Cheats' page
  *  25 the hub on Names and Details              26 Covers' page, nothing missing
- *  27 no network, nobody signed in or linked */
+ *  27 no network, nobody signed in or linked
+ *  44 X on Systems' Videos cell                45 X on its Achievements cell */
 int shot_downloads = -1;
 
 static void fixture(dl_counts *c, int st)
@@ -4159,10 +4160,10 @@ void downloads_shot(app *a)
 		push(&v, V_KIND);
 		top_of(&v)->kind = st == 9 ? DLK_VIDEOS : st == 10 ? DLK_NAMES : st == 23 ? DLK_CHEATS : DLK_COVERS;
 	}
-	if (st == 11 || st == 44) {
+	if (st == 11 || st == 44 || st == 45) {
 		push(&v, V_SYSTEMS);
-		top_of(&v)->col = st == 44 ? DLK_VIDEOS : DLK_NAMES;
-		if (st == 44) top_of(&v)->row = 1;   /* SNES: its videos are on the card, so X has its Details */
+		top_of(&v)->col = st == 44 ? DLK_VIDEOS : st == 45 ? DLK_ACH : DLK_NAMES;
+		if (st >= 44) top_of(&v)->row = 1;   /* SNES: its videos and sets are on the card, so X has its Details */
 	}
 	if (st == 12 || st == 13) {
 		push(&v, V_SYSTEMS);
@@ -4241,7 +4242,7 @@ void downloads_shot(app *a)
 	}
 	g_base_page = dl_base;
 	g_base_ctx = &v;
-	if (st == 4 || st == 19 || st == 22 || st == 13 || st == 44) {
+	if (st == 4 || st == 19 || st == 22 || st == 13 || st == 44 || st == 45) {
 		menu_row rows[16];
 		const char *h;
 		int n = 0, sel = 0;
@@ -4253,8 +4254,8 @@ void downloads_shot(app *a)
 			memset(&s, 0, sizeof s);
 			s.v = &v;
 			n = set_build(&s, rows, SET_ROWS, &h);
-		} else if (st == 44) {
-			rows[n++] = (menu_row){ T(S_STORAGE_DELETE_SNAPS), NULL, true };
+		} else if (st == 44 || st == 45) {
+			rows[n++] = (menu_row){ T(st == 44 ? S_STORAGE_DELETE_SNAPS : S_DOWNLOADS_DELETE_SETS_HEADING), NULL, true };
 			h = v.c->n > 1 ? v.c->s[1].name : "";
 		} else if (st == 19) {
 			static room_ctx r;
