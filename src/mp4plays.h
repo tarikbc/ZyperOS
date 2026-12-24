@@ -18,6 +18,9 @@
  * holds it. */
 
 #define MP_FILE ".media/plays.tsv"   /* under Music/ */
+/* A second record in the same form, of the same folder: the songs Get Lyrics
+ * found no words for, each with when it was asked last (src/music_screen.c) */
+#define MP_LYR_ASKED ".media/lyrics-asked.tsv"
 
 typedef struct { char *song; int count; long long last; } mp_play;
 /* `part`: the file is there and was not read whole (the card would not give

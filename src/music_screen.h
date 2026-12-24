@@ -50,6 +50,9 @@ void music_downloads(app *a);
 /* Each poll (mp4_poll): a song that started is put in the record of what was
  * played, for Recently Played and Most Played (src/mp4plays.h) */
 void music_heard(void);
+/* A folder or a file of the card has another path: the favorites and the
+ * plays kept in memory are read again before they are used or written */
+void music_paths_moved(void);
 /* The Sleep Timer (src/mp4sleep.h): its step, each frame from mp4_poll,
  * which pauses what plays when it is due; a turn of its row, round either
  * way; and the row's value: Off, the minutes left, End of Song */

@@ -1,0 +1,547 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* "This path is now that path" (src/pathmove.h) and MP4's files that
+ * listen to it (src/mp4moved.h), on a card made here. An album straight in
+ * Music/ goes under its artist, and the playlists, the favorites, the plays
+ * and the queue kept for the next start name its songs where they are after
+ * it, a computer's own lines and the other songs as they were. The power is
+ * cut at each step in turn, and the next start leaves the folder and every
+ * store on one side: all as before, or all as after. A listener that cannot
+ * write and a card that refuses leave everything as before. A move the card
+ * has already is said, said twice, and kept for the next start while a
+ * listener cannot write, five starts at the most. Nothing is written over,
+ * and a song that goes to another card keeps its line. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "../src/mp4hand.h"
+#include "../src/mp4moved.h"
+#include "../src/mp4plays.h"
+#include "../src/mp4resume.h"
+#include "../src/pathmove.h"
+#include "../src/playlist.h"
+
+static int fails;
+
+#define CHECK(cond, ...) do { \
+	if (!(cond)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); \
+	               fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } \
+} while (0)
+
+#define FROM   "Music/Trompe Le Monde"
+#define TO     "Music/Pixies/Trompe Le Monde"
+#define COVER  "Music/.media/Trompe Le Monde.jpg"
+#define COVER2 "Music/Pixies/.media/Trompe Le Monde.jpg"
+#define S1     "01 Planet of Sound.mp3"
+#define S2     "02 Alec Eiffel.mp3"
+/* A folder whose name begins as the album's does, and is another */
+#define NEAR   "Music/Trompe Le Monde 2/01 Other.mp3"
+#define OTHER  "Music/Low Tide/First Light/01 First Light.mp3"
+
+#define NOTE   ".zyperos/paths-moved"
+
+/* A playlist as a computer's player wrote it: its own notes, a song of the
+ * album with a note, a song on the computer's disk, and two other songs */
+static const char ROAD[] =
+	"#EXTM3U\n"
+	"#PLAYLIST:Road\n"
+	"#EXTINF:227,Pixies - Planet of Sound\n"
+	"../Trompe Le Monde/" S1 "\n"
+	"/Users/me/Music/elsewhere.mp3\n"
+	"../Trompe Le Monde 2/01 Other.mp3\n"
+	"../Low Tide/First Light/01 First Light.mp3\n";
+static const char FAVS[]  = "#EXTM3U\n../Trompe Le Monde/" S2 "\n../Low Tide/First Light/01 First Light.mp3\n";
+static const char QUIET[] = "#EXTM3U\n../Low Tide/First Light/01 First Light.mp3\n";
+
+static void file(const char *card, const char *rel, const char *text)
+{
+	char path[1200], *slash;
+	FILE *f;
+
+	snprintf(path, sizeof path, "%s/%s", card, rel);
+	for (slash = path + strlen(card) + 1; (slash = strchr(slash, '/')); slash++) {
+		*slash = '\0';
+		mkdir(path, 0755);
+		*slash = '/';
+	}
+	if (!(f = fopen(path, "wb"))) { CHECK(0, "%s was not made", rel); return; }
+	fputs(text, f);
+	fclose(f);
+}
+
+static bool there(const char *card, const char *rel)
+{
+	char path[1200];
+
+	snprintf(path, sizeof path, "%s/%s", card, rel);
+	return access(path, F_OK) == 0;
+}
+
+/* The file's text, at most `n - 1` bytes of it; "" for none */
+static const char *text(const char *card, const char *rel, char *out, size_t n)
+{
+	char path[1200];
+	size_t got = 0;
+	FILE *f;
+
+	snprintf(path, sizeof path, "%s/%s", card, rel);
+	if ((f = fopen(path, "rb"))) { got = fread(out, 1, n - 1, f); fclose(f); }
+	out[got] = '\0';
+	return out;
+}
+
+static void plays_file(const char *card, char *out, size_t n) { snprintf(out, n, "%s/Music/%s", card, MP_FILE); }
+
+/* A card with the album straight in Music/ and every store naming its songs */
+static void card_make(char *card, size_t n)
+{
+	char path[1200];
+	mp_plays p = { 0 };
+	mp4hand h;
+
+	static char note[1200], kept[64];
+
+	snprintf(card, n, "/tmp/zyperos-pathmove-XXXXXX");
+	if (!mkdtemp(card)) { CHECK(0, "no folder for the card"); exit(1); }
+	/* The card these listeners' files are on, and where the note is kept */
+	snprintf(kept, sizeof kept, "%s", card);
+	mp4moved_card(kept);
+	file(card, ".zyperos/here", "");
+	snprintf(note, sizeof note, "%s/" NOTE, card);
+	pm_note_at(note);
+	file(card, FROM "/" S1, "one");
+	file(card, FROM "/" S2, "two");
+	file(card, NEAR, "near");
+	file(card, OTHER, "other");
+	file(card, COVER, "cover");
+	file(card, PL_DIR "/Road.m3u8", ROAD);
+	file(card, PL_DIR "/Favorites.m3u8", FAVS);
+	file(card, PL_DIR "/Quiet.m3u8", QUIET);
+
+	plays_file(card, path, sizeof path);
+	mp_bump(&p, FROM "/" S1, 1000);
+	mp_bump(&p, FROM "/" S1, 2000);
+	mp_bump(&p, OTHER, 1500);
+	mp_bump(&p, NEAR, 500);
+	CHECK(mp_save(path, &p), "the plays were not written");
+	mp_free(&p);
+
+	memset(&h, 0, sizeof h);
+	h.state = MH_PAUSED;
+	h.speed = 1.0;
+	h.n = 3;
+	h.pos = 1;
+	h.order = malloc(3 * sizeof *h.order);
+	h.track = malloc(3 * sizeof *h.track);
+	h.order[0] = 0; h.order[1] = 1; h.order[2] = 2;
+	h.track[0] = strdup(OTHER);
+	h.track[1] = strdup(FROM "/" S2);
+	h.track[2] = strdup(NEAR);
+	snprintf(h.root, sizeof h.root, "%s", card);
+	snprintf(path, sizeof path, "%s/%s", card, MP4RESUME_LIST);
+	CHECK(mp4hand_write(path, &h), "the queue kept for the next start was not written");
+	mp4hand_free(&h);
+}
+
+static void card_drop(const char *card)
+{
+	char cmd[1300];
+
+	snprintf(cmd, sizeof cmd, "rm -rf '%s'", card);
+	if (system(cmd) != 0) fprintf(stderr, "note: %s was left\n", card);
+}
+
+/* Which side one store is on: 1 it names the album's songs at `TO`, 0 at
+ * `FROM`, -1 neither or both. `what` names it in a failure. */
+static int side(bool at_from, bool at_to, const char *what, const char *when)
+{
+	if (at_from != at_to) return at_to ? 1 : 0;
+	CHECK(0, "%s: %s names the album's songs %s", when, what, at_from ? "in both places" : "in neither place");
+	return -1;
+}
+
+/* The card's side: 1 the folder and every store after the move, 0 all
+ * before it; -1 (and failures said) when they are not on one side, a song or
+ * line that is not the album's changed, or the move is still written down. */
+static int card_side(const char *card, const char *when)
+{
+	char path[1200], buf[4096];
+	const int folder = side(there(card, FROM "/" S1), there(card, TO "/" S1), "the card", when);
+	int got[5], i, all = folder;
+	pl_list l = { 0 };
+	mp_plays p = { 0 };
+	mp4hand h;
+	bool a = false, b = false;
+
+	/* Road: its second line of a song is the album's; the rest as written */
+	CHECK(pl_read(card, "Road", &l) && l.n == 3 && !l.part, "%s: Road has %d songs", when, l.n);
+	got[0] = l.n == 3 ? side(!strcmp(l.songs[0], FROM "/" S1), !strcmp(l.songs[0], TO "/" S1), "Road", when) : -1;
+	CHECK(l.n == 3 && !strcmp(l.songs[1], NEAR) && !strcmp(l.songs[2], OTHER), "%s: Road's other songs changed", when);
+	pl_free(&l);
+	text(card, PL_DIR "/Road.m3u8", buf, sizeof buf);
+	CHECK(strstr(buf, "#PLAYLIST:Road\n#EXTINF:227,Pixies - Planet of Sound\n../") &&
+	      strstr(buf, S1 "\n/Users/me/Music/elsewhere.mp3\n../Trompe Le Monde 2/01 Other.mp3\n"),
+	      "%s: Road lost a line that is no song of the card:\n%s", when, buf);
+
+	CHECK(pl_read(card, PL_FAVORITES, &l) && l.n == 2, "%s: the favorites have %d songs", when, l.n);
+	got[1] = l.n == 2 ? side(!strcmp(l.songs[0], FROM "/" S2), !strcmp(l.songs[0], TO "/" S2), "the favorites", when) : -1;
+	CHECK(l.n == 2 && !strcmp(l.songs[1], OTHER), "%s: the favorites' other song changed", when);
+	pl_free(&l);
+
+	CHECK(!strcmp(text(card, PL_DIR "/Quiet.m3u8", buf, sizeof buf), QUIET), "%s: a playlist with no song of the album changed", when);
+
+	plays_file(card, path, sizeof path);
+	CHECK(mp_load(path, &p) && p.n == 3, "%s: the plays have %d songs", when, p.n);
+	for (i = 0; i < p.n; i++) {
+		if (!strcmp(p.plays[i].song, FROM "/" S1)) a = true;
+		if (!strcmp(p.plays[i].song, TO "/" S1)) b = true;
+		if (!strcmp(p.plays[i].song, FROM "/" S1) || !strcmp(p.plays[i].song, TO "/" S1))
+			CHECK(p.plays[i].count == 2 && p.plays[i].last == 2000, "%s: the song's plays are %d, last %lld", when,
+			      p.plays[i].count, p.plays[i].last);
+	}
+	got[2] = side(a, b, "the plays", when);
+	mp_free(&p);
+
+	snprintf(path, sizeof path, "%s/%s", card, MP4RESUME_LIST);
+	if (mp4hand_read(path, &h) && h.n == 3) {
+		got[3] = side(!strcmp(h.track[1], FROM "/" S2), !strcmp(h.track[1], TO "/" S2), "the queue kept", when);
+		CHECK(!strcmp(h.track[0], OTHER) && !strcmp(h.track[2], NEAR) && h.pos == 1 && h.state == MH_PAUSED,
+		      "%s: the queue kept changed where it is not the album's", when);
+	} else {
+		CHECK(0, "%s: the queue kept for the next start is not read", when);
+		got[3] = -1;
+	}
+	mp4hand_free(&h);
+
+	got[4] = side(there(card, COVER), there(card, COVER2), "the cover", when);
+	for (i = 0; i < 5; i++)
+		if (got[i] != folder) {
+			static const char *const NAME[] = { "Road", "the favorites", "the plays", "the queue kept", "the cover" };
+
+			if (got[i] >= 0 && folder >= 0)
+				CHECK(0, "%s: the folder is %s the move and %s is %s it", when, folder ? "after" : "before", NAME[i],
+				      got[i] ? "after" : "before");
+			all = -1;
+		}
+	CHECK(!there(card, NOTE), "%s: the move is still written down", when);
+	CHECK(there(card, NEAR) && there(card, OTHER), "%s: another folder's song is gone", when);
+	return all;
+}
+
+/* The album's move as a go: the folder, then its cover. `back` turns it
+ * round. The paths are whole, in `buf`. */
+static int album_go(const char *card, pm_pair go[2], char buf[4][1200], bool back)
+{
+	snprintf(buf[0], 1200, "%s/%s", card, back ? TO : FROM);
+	snprintf(buf[1], 1200, "%s/%s", card, back ? FROM : TO);
+	snprintf(buf[2], 1200, "%s/%s", card, back ? COVER2 : COVER);
+	snprintf(buf[3], 1200, "%s/%s", card, back ? COVER : COVER2);
+	go[0] = (pm_pair){ buf[0], buf[1] };
+	go[1] = (pm_pair){ buf[2], buf[3] };
+	return 2;
+}
+
+static int album_move(const char *card, bool back)
+{
+	char buf[4][1200];
+	pm_pair go[2];
+
+	return pm_move(go, album_go(card, go, buf, back));
+}
+
+/* The move, whole */
+static void whole(void)
+{
+	char card[64];
+
+	card_make(card, sizeof card);
+	CHECK(card_side(card, "a card made") == 0, "the card made here is not all before the move");
+	CHECK(pm_recover(), "a card with no move written down has one");
+	CHECK(album_move(card, false) == 2, "the album was not moved");
+	CHECK(card_side(card, "after the move") == 1, "the move left the card on two sides");
+	CHECK(there(card, TO "/" S2) && !there(card, FROM), "the album's folder is not whole in its new place");
+	/* Again: there is no such folder now, and nothing changes */
+	CHECK(album_move(card, false) == 0 && card_side(card, "asked again") == 1, "a second move changed something");
+	/* And back, which is the same call turned round */
+	CHECK(album_move(card, true) == 2 && card_side(card, "moved back") == 0, "the move back left the card on two sides");
+	card_drop(card);
+}
+
+/* The power cut at each step in turn: the next start settles it */
+static void cuts(void)
+{
+	int at, before = 0, after = 0;
+
+	for (at = 1; at < 64; at++) {
+		char card[64], when[64];
+		int r, s;
+
+		card_make(card, sizeof card);
+		snprintf(when, sizeof when, "cut at step %d", at);
+		pm_cut = at;
+		r = album_move(card, false);
+		pm_cut = 0;
+		if (r != -2) {
+			/* Past its last step: the move ran whole */
+			CHECK(r == 2 && at > 4, "the move has %d steps to cut at", at - 1);
+			card_drop(card);
+			break;
+		}
+		CHECK(pm_recover(), "%s: the next start did not settle the move", when);
+		s = card_side(card, when);
+		CHECK(s >= 0, "%s: the card is on two sides after the next start", when);
+		if (s == 0) before++;
+		if (s == 1) after++;
+		/* Settled twice is settled */
+		CHECK(pm_recover() && card_side(card, when) == s, "%s: a second start changed it", when);
+		/* A move taken back can be made after it */
+		if (s == 0)
+			CHECK(album_move(card, false) == 2 && card_side(card, when) == 1, "%s: the move could not be made after it", when);
+		card_drop(card);
+	}
+	CHECK(before >= 2 && after >= 1, "the cuts gave %d cards before the move and %d after it", before, after);
+}
+
+/* A listener of the check's own, told after MP4's files: it says no to a go
+ * whose first pair leaves FROM while `g_refuse`, and yes to all else */
+static bool g_refuse;
+static int  g_asked;
+static bool stubborn(const pm_pair *p, int n)
+{
+	const size_t fl = strlen(p[0].from), el = strlen(FROM);
+
+	(void)n;
+	g_asked++;
+	return !(g_refuse && fl >= el && !strcmp(p[0].from + fl - el, FROM));
+}
+static const pm_listener STUBBORN = { "a listener of the check's", stubborn };
+
+/* What stops a move leaves everything as it was */
+static void refused(void)
+{
+	char card[64], path[1200], buf[4][1200];
+	pm_pair go[2];
+
+	/* A listener that cannot write, asked after the card's own */
+	card_make(card, sizeof card);
+	g_refuse = true;
+	g_asked = 0;
+	CHECK(album_move(card, false) == 0 && g_asked == 2, "a listener said no and the move went on (asked %d times)", g_asked);
+	CHECK(card_side(card, "a listener that says no") == 0, "a listener said no and something changed");
+	g_refuse = false;
+	CHECK(album_move(card, false) == 2 && card_side(card, "the listener says yes") == 1, "the move after it failed");
+	card_drop(card);
+
+	/* The card refuses: the artist's name is a file's */
+	card_make(card, sizeof card);
+	file(card, "Music/Pixies", "a file");
+	CHECK(album_move(card, false) == 0, "an album moved into a file");
+	CHECK(card_side(card, "a card that refuses") == 0, "the card refused and something changed");
+	card_drop(card);
+
+	/* A playlist that is not text has the album's song in what was read: it
+	 * cannot be written, so the album stays */
+	card_make(card, sizeof card);
+	snprintf(path, sizeof path, "%s/" PL_DIR "/Broken.m3u8", card);
+	{
+		static const char broken[] = "../Trompe Le Monde/" S1 "\n\0../Low Tide/x.mp3\n";
+		FILE *f = fopen(path, "wb");
+
+		if (f) { fwrite(broken, 1, sizeof broken - 1, f); fclose(f); }
+	}
+	CHECK(album_move(card, false) == 0, "an album moved from under a playlist that cannot be written");
+	CHECK(card_side(card, "a playlist not read whole") == 0, "a playlist could not be written and something changed");
+	card_drop(card);
+
+	/* Where it is going is there, it is not there, it goes into itself */
+	card_make(card, sizeof card);
+	file(card, TO "/x.mp3", "x");
+	CHECK(album_move(card, false) == 0 && there(card, FROM "/" S1), "an album moved over another");
+	snprintf(buf[0], 1200, "%s/Music/None", card);
+	snprintf(buf[1], 1200, "%s/Music/Pixies/None", card);
+	go[0] = (pm_pair){ buf[0], buf[1] };
+	CHECK(pm_move(go, 1) == 0, "a folder that is not there moved");
+	snprintf(buf[0], 1200, "%s/" FROM, card);
+	snprintf(buf[1], 1200, "%s/" FROM "/Inside", card);
+	snprintf(buf[2], 1200, "%s/Music/TROMPE LE MONDE/In", card);
+	go[0] = (pm_pair){ buf[0], buf[1] };
+	go[1] = (pm_pair){ buf[0], buf[2] };
+	CHECK(pm_move(go, 1) == 0 && pm_move(go + 1, 1) == 0 && there(card, FROM "/" S1), "a folder moved into itself");
+	go[0] = (pm_pair){ "Music/x", "Music/y" };
+	CHECK(pm_move(go, 1) == 0 && pm_moved(go, 1) == -1, "a path that is not whole was taken");
+	CHECK(!there(card, NOTE), "a move that never began is written down");
+	card_drop(card);
+
+	/* A note that was never written whole: nothing had begun */
+	card_make(card, sizeof card);
+	snprintf(path, sizeof path, "ZPM1\nmove\t0\n%s/" FROM "\t%s/" TO "\n", card, card);
+	file(card, NOTE, path);
+	CHECK(pm_recover() && card_side(card, "a note cut short") == 0, "a note cut short changed the card");
+	/* A note of a move whose folders the card no longer has */
+	snprintf(path, sizeof path, "ZPM1\nmove\t0\n%s/Music/Gone\t%s/Music/Away/Gone\nend\n", card, card);
+	file(card, NOTE, path);
+	CHECK(pm_recover() && card_side(card, "a note of folders that are gone") == 0, "a note of other folders changed the card");
+	card_drop(card);
+}
+
+/* A move the card has already: said, and the listeners follow */
+static void told(void)
+{
+	char card[64], other[64], buf[4][1200], line[1200], text_[4096];
+	pm_pair go[2];
+	mp_plays p = { 0 };
+	int i, tries;
+
+	card_make(card, sizeof card);
+	album_go(card, go, buf, false);
+	mkdir((snprintf(line, sizeof line, "%s/Music/Pixies", card), line), 0755);
+	mkdir((snprintf(line, sizeof line, "%s/Music/Pixies/.media", card), line), 0755);
+	CHECK(rename(go[0].from, go[0].to) == 0 && rename(go[1].from, go[1].to) == 0, "the check could not move the album itself");
+	CHECK(pm_moved(go, 2) == 2 && card_side(card, "a move that was said") == 1, "a move that was said left the card on two sides");
+	/* Said twice is said once */
+	CHECK(pm_moved(go, 2) == 2 && card_side(card, "said twice") == 1, "a move said twice changed something");
+	/* A pair whose last place is not on the card is left out */
+	snprintf(buf[0], 1200, "%s/" OTHER, card);
+	snprintf(buf[1], 1200, "%s/Music/Nowhere/01.mp3", card);
+	go[0] = (pm_pair){ buf[0], buf[1] };
+	CHECK(pm_moved(go, 1) == 0 && card_side(card, "a pair with no last place") == 1, "a pair with no last place was said");
+	card_drop(card);
+
+	/* A listener that cannot write: the go is kept, said again at each
+	 * start, and given up after PM_TRIES of them */
+	card_make(card, sizeof card);
+	album_go(card, go, buf, false);
+	mkdir((snprintf(line, sizeof line, "%s/Music/Pixies", card), line), 0755);
+	mkdir((snprintf(line, sizeof line, "%s/Music/Pixies/.media", card), line), 0755);
+	CHECK(rename(go[0].from, go[0].to) == 0 && rename(go[1].from, go[1].to) == 0, "the check could not move the album itself");
+	g_refuse = true;
+	CHECK(pm_moved(go, 2) == -1 && there(card, NOTE), "a go a listener could not write is not kept");
+	for (tries = 1; tries < PM_TRIES; tries++)
+		CHECK(!pm_recover() && there(card, NOTE), "start %d: the go was not kept", tries);
+	g_asked = 0;
+	CHECK(pm_recover() && !there(card, NOTE) && g_asked == 1, "after %d starts the go is still kept", PM_TRIES);
+	g_refuse = false;
+	/* MP4's files heard it each time, the first too */
+	CHECK(card_side(card, "a go given up") == 1, "the listeners that could write did not follow the move");
+	card_drop(card);
+
+	/* Nothing is written over: a song the plays have at its new path too
+	 * keeps both lines as they were */
+	card_make(card, sizeof card);
+	plays_file(card, line, sizeof line);
+	mp_load(line, &p);
+	mp_bump(&p, TO "/" S1, 3000);
+	CHECK(mp_save(line, &p), "the plays were not written");
+	mp_free(&p);
+	CHECK(album_move(card, false) == 2, "the album was not moved");
+	mp_load(line, &p);
+	for (i = 0; i < p.n; i++) {
+		if (!strcmp(p.plays[i].song, FROM "/" S1)) CHECK(p.plays[i].count == 2, "the old line's plays changed");
+		if (!strcmp(p.plays[i].song, TO "/" S1)) CHECK(p.plays[i].count == 1 && p.plays[i].last == 3000, "the new place's own line was written over");
+	}
+	CHECK(p.n == 4, "the plays have %d songs where two lines were to stay", p.n);
+	mp_free(&p);
+	card_drop(card);
+
+	/* A song that goes to another card: the card's lists cannot name it,
+	 * and its lines stay as they are */
+	card_make(card, sizeof card);
+	snprintf(other, sizeof other, "/tmp/zyperos-pathmove-XXXXXX");
+	if (mkdtemp(other)) {
+		snprintf(buf[0], 1200, "%s/Music/Low Tide", card);
+		snprintf(buf[1], 1200, "%s/Low Tide", other);
+		go[0] = (pm_pair){ buf[0], buf[1] };
+		CHECK(rename(buf[0], buf[1]) == 0 || 1, "moved to the other card");
+		mkdir(buf[1], 0755);
+		CHECK(pm_moved(go, 1) == 1, "a pair that crosses the cards was not said");
+		CHECK(!strcmp(text(card, PL_DIR "/Quiet.m3u8", text_, sizeof text_), QUIET) &&
+		      !strcmp(text(card, PL_DIR "/Road.m3u8", text_, sizeof text_), ROAD),
+		      "a song that left the card lost or changed its line");
+		card_drop(other);
+	}
+	card_drop(card);
+}
+
+/* How long a start takes: with nothing written down, and with a go of
+ * PM_MAX pairs to say again. This computer's disk, not a handheld's card. */
+static void measure(void)
+{
+	static char from[PM_MAX][96];
+	char card[64], to[1200], note[1200 + PM_MAX * 8];
+	pm_pair *go = calloc(PM_MAX, sizeof *go);
+	struct timespec a, b;
+	FILE *f;
+	int i;
+
+	if (!go) return;
+	card_make(card, sizeof card);
+	clock_gettime(CLOCK_MONOTONIC, &a);
+	for (i = 0; i < 1000; i++) pm_recover();
+	clock_gettime(CLOCK_MONOTONIC, &b);
+	printf("measure: a start with nothing written down: %.1f microseconds\n",
+	       ((b.tv_sec - a.tv_sec) * 1e9 + (b.tv_nsec - a.tv_nsec)) / 1e3 / 1000);
+
+	/* A told go of PM_MAX pairs, all to a place that is there */
+	snprintf(to, sizeof to, "%s/Music/Low Tide", card);
+	snprintf(note, sizeof note, "%s/" NOTE, card);
+	if ((f = fopen(note, "w"))) {
+		fputs("ZPM1\nmoved\t0\n", f);
+		for (i = 0; i < PM_MAX; i++) {
+			snprintf(from[i], sizeof from[i], "%s/Music/Gone %04d", card, i);
+			go[i] = (pm_pair){ from[i], to };
+			fprintf(f, "%s\t%s\n", from[i], to);
+		}
+		fputs("end\n", f);
+		fclose(f);
+	}
+	clock_gettime(CLOCK_MONOTONIC, &a);
+	CHECK(pm_recover() && !there(card, NOTE), "a go of %d pairs was not said at the start", PM_MAX);
+	clock_gettime(CLOCK_MONOTONIC, &b);
+	printf("measure: a start that says a go of %d pairs again to MP4's files: %.1f ms\n", PM_MAX,
+	       ((b.tv_sec - a.tv_sec) * 1e9 + (b.tv_nsec - a.tv_nsec)) / 1e6);
+	clock_gettime(CLOCK_MONOTONIC, &a);
+	CHECK(pm_moved(go, PM_MAX) == PM_MAX, "a go of %d pairs was not said", PM_MAX);
+	clock_gettime(CLOCK_MONOTONIC, &b);
+	printf("measure: a go of %d pairs said, with its note: %.1f ms\n", PM_MAX,
+	       ((b.tv_sec - a.tv_sec) * 1e9 + (b.tv_nsec - a.tv_nsec)) / 1e6);
+	CHECK(card_side(card, "a go of other folders") == 0, "a go of folders nobody knows changed the card");
+	free(go);
+	card_drop(card);
+}
+
+static void paths(void)
+{
+	static const pm_pair go[] = { { "/c/" FROM "/" S2, "/c/Music/Pixies/Alec.mp3" }, { "/c/" FROM, "/c/" TO } };
+	char o[64];
+
+	CHECK(pm_path(go, 2, "/c/" FROM "/" S1, o, sizeof o) && !strcmp(o, "/c/" TO "/" S1), "a song in the folder: %s", o);
+	CHECK(pm_path(go, 2, "/c/" FROM, o, sizeof o) && !strcmp(o, "/c/" TO), "the folder itself: %s", o);
+	CHECK(pm_path(go, 2, "/c/" FROM "/" S2, o, sizeof o) && !strcmp(o, "/c/Music/Pixies/Alec.mp3"),
+	      "a file with a pair of its own before its folder's: %s", o);
+	CHECK(!pm_path(go, 2, "/c/" NEAR, o, sizeof o), "a folder whose name begins the same is in it");
+	CHECK(!pm_path(go, 2, "/c/" OTHER, o, sizeof o), "another folder's song is in it");
+	CHECK(!pm_path(go, 2, "/c/" FROM "/" S1, o, 20), "a path that does not fit was given");
+	CHECK(mp4moved_rel("/c", go, 2, FROM "/" S1, o, sizeof o) == 1 && !strcmp(o, TO "/" S1), "a path from the card: %s", o);
+	CHECK(mp4moved_rel("/c", go, 2, OTHER, o, sizeof o) == 0, "a path no pair holds was moved");
+	CHECK(mp4moved_rel("/d", go, 2, "x", o, sizeof o) == 0, "another card's path was moved");
+}
+
+int main(void)
+{
+	int i;
+
+	for (i = 0; i < MP4MOVED_N; i++) pm_listen(&MP4MOVED[i]);
+	pm_listen(&STUBBORN);
+	paths();
+	whole();
+	cuts();
+	refused();
+	told();
+	measure();
+	if (fails) { fprintf(stderr, "check-pathmove: %d failed\n", fails); return 1; }
+	printf("check-pathmove: a path that moves takes its playlists, favorites, plays and kept queue, or nothing moves\n");
+	return 0;
+}

@@ -601,6 +601,15 @@ static mp_plays *plays(void)
 	return &g_plays;
 }
 
+/* A folder or a file of the card has another path (src/pathmove.h), and the
+ * card's files say so already: the copies kept here are of the old paths,
+ * and the next favorite or the next song heard would write them back */
+void music_paths_moved(void)
+{
+	g_fav_ok = false;
+	g_plays_ok = false;
+}
+
 void music_heard(void)
 {
 	static char last[LIB_PATH];
@@ -2162,7 +2171,7 @@ mp4_exit music_lyrics(app *a)
  * a card of thousands of songs with no lyrics anywhere would otherwise be
  * asked about whole at every run */
 #define LYR_ASK_AGAIN_S (30LL * 24 * 3600)
-#define LYR_ASKED_FILE  ".media/lyrics-asked.tsv"    /* under Music/, as the plays' record (src/mp4plays.h) */
+#define LYR_ASKED_FILE  MP_LYR_ASKED    /* under Music/, as the plays' record (src/mp4plays.h) */
 
 static int asked_by_song(const void *a, const void *b)
 {

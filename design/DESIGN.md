@@ -13985,6 +13985,20 @@ the fifty last started and most started, from a record of what was played
 kept beside the index (`Music/.media/plays.tsv`, `src/mp4plays.h`), a song
 counted as it starts.
 
+**A song that moves keeps its place in them.** A song is known by its path,
+so whatever moves a song's file or folder says so once: "this path is now
+that path" (`src/pathmove.h`). The playlists, the favorites, the plays, the
+queue kept for the next start, the row of where MP4 was, a book's and a
+video's place and what Album Art remembers each listen and follow
+(`src/mp4moved.h`, `src/shelfbuild.c`). The system's own move, an album
+straight in `Music/` filed under its artist, goes through it whole: the
+move is written down, the lists change, then the folder is renamed, and a
+list that cannot be written or a card that refuses leaves all of it as it
+was; after a power cut the next start finishes it or takes it back, by
+where the folder is. File Transfer's Rename and Tidy names say their moves
+the same way. A card changed on a computer says nothing: its playlists keep
+the lines of songs they no longer find, as above.
+
 **Covers** on these pages are decoded on a thread of their own and made
 small there (`src/mp4thumb.h`): a row's box is **track** until its cover is
 in, and a list never waits for one. An album with no picture has the cover

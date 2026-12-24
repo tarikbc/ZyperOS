@@ -1,0 +1,101 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#ifndef ZYPEROS_PATHMOVE_H
+#define ZYPEROS_PATHMOVE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+/* "This path is now that path": the one way the system says that a file or
+ * a folder of a card has moved, to everything that keeps its path.
+ *
+ * A thing on a card is known by its path: a playlist's line, a favorite, the
+ * record of what was played, a kept place, what Album Art remembers. When
+ * the path changes and they are not told, each goes on naming a place that
+ * is empty: a playlist loses its songs. So whoever moves something says so
+ * here, once, and each store that keeps paths listens (pm_listen).
+ *
+ * THE FORM. A pair is a file or a folder at `from` that is at `to` now; a
+ * folder takes all that is in it. Both are whole paths from /, with no slash
+ * at the end, so a pair names its card by itself and may cross from one card
+ * to the other. Names are whole: "Music/Doolittle 2" is not in
+ * "Music/Doolittle". One go has up to PM_MAX pairs in their order, folded
+ * by whoever says them: a chain or a swap is one `from` and one last place.
+ * The first pair that holds a path is the one that moves it, so a file that
+ * has its own pair comes before the folder it was in.
+ *
+ * THE RULES a listener keeps:
+ *   - It gets the whole go in one call: it reads its store once, changes
+ *     every path at or under a `from` (pm_path), and writes it once.
+ *   - Told twice is told once: after the first time nothing is at `from`.
+ *   - Nothing is written over. Where the store has something of its own at
+ *     `to`, that stays and wins, and what it had at `from` stays there.
+ *   - A path it does not know changes nothing, and is no error.
+ *   - It says false only when its store could not be written.
+ *
+ * WHAT THE CALL DOES. A pair whose `to` is not on the card when the go is
+ * applied is left out before any listener sees it. The go is written down
+ * first, in one note (pm_note_at), so a power cut between two listeners is
+ * finished at the next start (pm_recover), and so is a go a listener could
+ * not write: said again then, which the second rule makes safe. PM_TRIES
+ * starts at the most: after that the go is given up with a line in the
+ * log, so a store that will never be written again does not keep the note
+ * for ever.
+ *
+ * pm_move is for a move the system makes itself: the same, with the renames
+ * inside, for all of it or none. The note, then the listeners, then each
+ * rename; a listener that cannot write or a card that refuses turns the
+ * listeners back and leaves every file where it was. After a power cut the
+ * first pair decides: where it is, the others follow, the listeners with
+ * them.
+ *
+ * Pure: files and strings, no SDL, no database. tools/pathmove-check.c
+ * holds it, the power cuts too. */
+
+#define PM_MAX   4096
+#define PM_PATH  2048             /* a whole path */
+#define PM_TRIES 5                /* the starts that say a go a listener cannot write, before it is given up */
+
+typedef struct { const char *from, *to; } pm_pair;
+
+typedef struct {
+	const char *name;             /* for the log */
+	bool (*moved)(const pm_pair *p, int n);
+} pm_listener;
+
+/* One more listener, told after those before it: at the start, before any
+ * go. `l` must stay. */
+void pm_listen(const pm_listener *l);
+/* Where the note is kept: a file of the system card, in a folder that is
+ * there. Before any go; with none, a go is said and not written down. */
+void pm_note_at(const char *file);
+
+/* `path` at or under one of the go's `from`s, as the same path at or under
+ * its `to`, into `out`: the first pair that holds it. False for a path no
+ * pair holds, and for one that does not fit. */
+bool pm_path(const pm_pair *p, int n, const char *path, char *out, size_t size);
+
+/* The card has these moves already. How many pairs were said (their `to` on
+ * the card); -1 when a listener could not write, or the go is not one
+ * (more than PM_MAX, a path too long): kept for the next start when it was
+ * written down. */
+int pm_moved(const pm_pair *p, int n);
+
+/* The system's own move. Each pair whose `from` is on the card goes to its
+ * `to`; the first pair's must be. How many were moved; 0 when nothing
+ * changed: the first is not there, a `to` is, a `to` is inside its `from`,
+ * a go is still written down, a listener could not write or the card
+ * refused. */
+int pm_move(const pm_pair *p, int n);
+
+/* What is written down, said again and finished. True when nothing is
+ * written down after it. With nothing written down it is one look for the
+ * note's file. */
+bool pm_recover(void);
+
+#ifdef PATHMOVE_CHECK
+/* tools/pathmove-check.c's power cut: the call stops as it is at its
+ * `pm_cut`-th step (0 never) and returns -2, the card left so */
+extern int pm_cut;
+#endif
+
+#endif

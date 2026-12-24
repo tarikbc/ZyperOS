@@ -33,6 +33,7 @@
 #include "rafetch.h"
 #include "sgdb.h"
 #include "card2_shelf.h"  /* card2_shelf_reread */
+#include "pathmove.h"
 #include "shelfbuild.h"
 #include "shelf_draw.h"   /* g_libpop, no_games */
 #include "signin_screen.h"
@@ -836,6 +837,37 @@ static void book_file_follows(const char *folder, const char *from, const char *
 	db_set_str(db_dev(), key, val);
 }
 
+/* The pairs of one rename on the page, for "this path is now that path"
+ * (src/pathmove.h): the folder, and each file in it whose name changed */
+typedef struct { pm_pair *p; int n, cap; } tidy_go;
+
+static void tidy_pair(tidy_go *g, const char *from, const char *to)
+{
+	char *f, *t;
+
+	if (g->n == g->cap) {
+		const int cap = g->cap ? g->cap * 2 : 16;
+		pm_pair *more = realloc(g->p, (size_t)cap * sizeof *more);
+
+		if (!more) return;
+		g->p = more;
+		g->cap = cap;
+	}
+	if (!(f = strdup(from)) || !(t = strdup(to))) { free(f); return; }
+	g->p[g->n++] = (pm_pair){ f, t };
+}
+
+/* The go said, in pieces of PM_MAX, and let go of */
+static void tidy_say(tidy_go *g)
+{
+	int i;
+
+	for (i = 0; i < g->n; i += PM_MAX) pm_moved(g->p + i, g->n - i < PM_MAX ? g->n - i : PM_MAX);
+	for (i = 0; i < g->n; i++) { free((char *)g->p[i].from); free((char *)g->p[i].to); }
+	free(g->p);
+	*g = (tidy_go){ 0 };
+}
+
 /* The transfer page renamed a music or audiobook folder or file, by hand or
  * with Tidy names, which may also have renamed the files in the folder: what
  * is kept under the old names follows. An album's cover, from the .media
@@ -845,6 +877,7 @@ static void book_file_follows(const char *folder, const char *from, const char *
  * find the album's cover meanwhile. */
 static void mp4_after_rename(const char *from, const char *to, bool tidied)
 {
+	tidy_go go = { 0 };
 	size_t card = strlen(P_CARD), fl;
 	const char *frel, *trel, *fbase = strrchr(from, '/'), *tbase = strrchr(to, '/');
 	static const char *const EXT[] = { "jpg", "png" };
@@ -866,6 +899,8 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 		/* A rename names a sibling, so the folder is the same on both */
 		snprintf(cfrom, sizeof cfrom, "%.*s", (int)(fbase - frel), frel);
 		book_file_follows(cfrom, fbase + 1, tbase + 1);
+		/* And every list that names the song (src/pathmove.h) */
+		pm_moved(&(pm_pair){ from, to }, 1);
 		fprintf(stderr, "mp4: %s is now %s\n", frel, trel);
 		return;
 	}
@@ -881,11 +916,24 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 		file = t->path + fl + 1;
 		if (tidied && !strchr(file, '/') && ml_tidy_file(file, tidy, sizeof tidy)) {
 			snprintf(there, sizeof there, "%s/%s/%s", P_CARD, trel, tidy);
-			if (access(there, F_OK) == 0) file = tidy;
+			if (access(there, F_OK) == 0 && strcmp(file, tidy)) {
+				/* The file has another name too: the lists follow it there */
+				char was[LIB_PATH * 2 + 300];
+
+				if (snprintf(was, sizeof was, "%s/%s", from, file) < (int)sizeof was) tidy_pair(&go, was, there);
+				file = tidy;
+			}
 		}
 		if (snprintf(np, sizeof np, "%s/%s", trel, file) < (int)sizeof np)
 			snprintf(t->path, sizeof t->path, "%s", np);
 	}
+	/* Every list that names a song of the folder, a book's speed, a video's
+	 * place: all that keeps a path of it follows (src/pathmove.h). One go:
+	 * each file that Tidy names renamed too, from its old name in the old
+	 * folder to where it is, and then the folder for all the rest - the
+	 * first pair that holds a path is the one that moves it. */
+	if (strcmp(frel, trel)) tidy_pair(&go, from, to);
+	tidy_say(&go);
 	if (strcmp(frel, trel)) {
 		for (k = 0; k < 2; k++) {
 			snprintf(cfrom, sizeof cfrom, "%.*s/.media/%s.%s", (int)(fbase - from), from,
