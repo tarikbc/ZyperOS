@@ -114,6 +114,14 @@ printf '# Notes\n\n- A new **home screen**\n- [Rumble](https://example.com) on t
 pack "$T/r1" 0.1.0 "$T/rel1" || { echo "FAIL packing release 1" >&2; exit 1; }
 pack "$T/r2" 0.2.0 "$T/rel2" || { echo "FAIL packing release 2" >&2; exit 1; }
 PACK2=$T/rel2/ZyperOS-v0.2.0-pixel2-update.zpk
+# The same release, its signed list naming other bytes for one file: every
+# file comes, and the check after the download refuses
+mkdir -p "$T/relbad"
+cp "$T/rel2/"* "$T/relbad/"
+sed "s/$(shasum -a 256 "$T/r2/ZyperOS/zyperos.elf" | cut -c1-64)/$(echo other | shasum -a 256 | cut -c1-64)/" \
+	"$T/rel2/ZyperOS-pixel2-update.txt.unsigned" > "$T/relbad/ZyperOS-pixel2-update.txt.unsigned"
+sh "$ROOT/tools/update-key.sh" sign "$T/relbad/ZyperOS-pixel2-update.txt.unsigned" \
+	"$T/relbad/ZyperOS-pixel2-update.txt" "$KEY" > /dev/null || { echo "FAIL signing the bad list" >&2; exit 1; }
 
 # The card: release 1 installed, with its index as payload.sh writes it,
 # and the launcher's state in its folder
@@ -135,6 +143,14 @@ same_tree() { # same_tree A B: the same files, byte for byte (dotfiles aside)
 }
 
 echo "check-update:"
+newcard
+
+# --- files that are not the list's -----------------------------------------
+run download --source "file://$T/relbad/"
+expect "bytes that are not the list's: an error after the download, not the Wi-Fi's" \
+	"$(state):$(field not-installed)" "error:failed"
+run download --source "file://$T/nowhere/"
+expect "  ...a download that cannot start says nothing of installing" "$(field not-installed)" ""
 newcard
 
 # --- check ------------------------------------------------------------------
@@ -1231,6 +1247,7 @@ run download --source "file://$T/rel5/"
 expect "  ...and an update is refused" "$?:$(state)" "2:error"
 grep -q 'zyperos-kept' "$CARD/.userdata/pixel2/update/status" &&
 	ok "  ...saying what to do" || bad "  ...not said: $(field message)"
+expect "  ...as an install that failed, not a download" "$(field not-installed)" "failed"
 cmp -s "$SL/p4" "$SL/p4.before" && ok "  ...root B untouched" || bad "  ...root B was written"
 rm -f "$SL/boot/"bootstate.new "$SL/boot/".bootstate*
 
@@ -1491,6 +1508,7 @@ expect "back to Stable while the candidate downloads: refused at the end" "$rc:$
 [ -d "$CARD/ZyperOS.next" ] && bad "  ...ZyperOS.next is left" || ok "  ...no .ready, nothing staged"
 grep -q '0.3.0-rc.10 is a test build and Update Channel is Stable' "$CARD/.userdata/pixel2/update/status" &&
 	ok "  ...the status says why" || bad "  ...the status does not say why"
+expect "  ...as a test build, not a failure" "$(field not-installed)" "test"
 
 # Installed, then back to Stable: no step back to the older stable release
 newcard

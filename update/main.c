@@ -107,9 +107,14 @@ static void logf_(const char *fmt, ...)
 }
 
 /* Set the state and message, write the status file, and log the message. */
+/* Why an error from here on is not a download's (up_status.not_installed):
+ * "failed" once the files are all there, "test" for a refused test build */
+static const char *g_not_installed = "";
+
 static void say(const char *state, const char *fmt, ...)
 {
 	snprintf(S.state, sizeof S.state, "%s", state);
+	snprintf(S.not_installed, sizeof S.not_installed, "%s", !strcmp(state, "error") ? g_not_installed : "");
 	S.message[0] = 0;
 	if (fmt) {
 		va_list ap;
@@ -1620,6 +1625,7 @@ static int refuse_test_build(const char *version)
 	snprintf(p, sizeof p, "%s/%s", C.state, latest_name());
 	unlink(p);
 	sync();
+	g_not_installed = "test";
 	say("error", "%s is a test build and Update Channel is Stable: not installed", version);
 	return 2;
 }
@@ -2119,6 +2125,7 @@ static int do_download(void)
 	}
 	if (staged_ready(&m)) {
 		int rc = 0;
+		g_not_installed = "failed";
 		if (G_SYS) rc = install_system(&m);
 		else say("ready", "%s is downloaded and checked: restart to install it", m.version);
 		up_manifest_free(&m);
@@ -2260,12 +2267,14 @@ static int do_download(void)
 		logf_("%d files did not match: getting them again", st.bad);
 	}
 	if (st.bad) {
+		g_not_installed = "failed";
 		say("error", "%d files did not match the list twice", st.bad);
 		free(need);
 		up_manifest_free(&m);
 		return 2;
 	}
 
+	g_not_installed = "failed";
 	for (i = 0; i < m.ndirs; i++) {
 		snprintf(p, sizeof p, "%s/%s", C.next, m.dirs[i]);
 		mkdirs(p);

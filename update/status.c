@@ -49,6 +49,7 @@ void up_status_write(up_status *s)
 	if (s->channel[0]) fprintf(f, "channel %s\n", s->channel);
 	if (s->source[0]) fprintf(f, "source %s\n", s->source);
 	if (s->message[0]) fprintf(f, "message %s\n", s->message);
+	if (s->not_installed[0]) fprintf(f, "not-installed %s\n", s->not_installed);
 	fprintf(f, "pid %ld\ntime %lld\n", (long)getpid(), (long long)time(NULL));
 	if (fclose(f) == 0) rename(tmp, s->path);
 	else unlink(tmp);

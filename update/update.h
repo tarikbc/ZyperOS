@@ -133,6 +133,9 @@ typedef struct {
 	char source[8];         /* "drive": the folder ZyperOS Installer put on
 	                         * the card over Flash Drive, else empty */
 	char message[160];
+	char not_installed[8];  /* state error that is not a download's: "failed"
+	                         * once every file came, "test" for a test build
+	                         * the Stable channel refuses. The screen's line */
 } up_status;
 void up_status_write(up_status *s);
 

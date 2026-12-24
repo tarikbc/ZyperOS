@@ -67,6 +67,8 @@ void su_status_parse(const char *text, su_status *out)
 			out->rb_folder = !strcmp(val, "back")    ? SU_RB_BACK :
 			                 !strcmp(val, "stays")   ? SU_RB_STAYS :
 			                 !strcmp(val, "refused") ? SU_RB_REFUSED : SU_RB_UNSAID;
+		} else if (!strcmp(line, "not-installed")) {
+			snprintf(out->not_installed, sizeof out->not_installed, "%s", val);
 		} else if (!strcmp(line, "message")) {
 			snprintf(out->message, sizeof out->message, "%s", val);
 		} else if (!strcmp(line, "time")) {
@@ -437,7 +439,10 @@ void su_page_build(const su_view *v, su_page *p)
 	case SU_ERROR:
 		if (v->st.version[0]) {
 			size_line(v, p->sub, sizeof p->sub);
-			snprintf(p->warn, sizeof p->warn, "%s", T(S_UPDATE_DOWNLOAD_FAILED));
+			snprintf(p->warn, sizeof p->warn, "%s",
+			         T(!strcmp(v->st.not_installed, "test")     ? S_UPDATE_TEST_REFUSED :
+			           !strcmp(v->st.not_installed, "failed")   ? S_UPDATE_INSTALL_FAILED :
+			                                                      S_UPDATE_DOWNLOAD_FAILED));
 			if (reach(v)) key(p, "A", T(S_UPDATE_TRY_AGAIN), SUA_DOWNLOAD);
 		} else {
 			snprintf(p->sub, sizeof p->sub, "%s", T(S_UPDATE_COULD_NOT_LOOK));

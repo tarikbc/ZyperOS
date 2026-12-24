@@ -535,6 +535,32 @@ it = Il download non è stato completato. Controlla il Wi-Fi e riprova.
 vi = Tải về chưa xong. Hãy kiểm tra Wi-Fi và thử lại.
 ko = 다운로드가 완료되지 않았습니다. Wi-Fi를 확인하고 다시 시도하세요.
 
+[update.install_failed]
+note = The problem, said in full, in download_failed's place: the update was downloaded and then not installed, and Try Again alone may not help. Report a Bug is MENU's row, report.row: the language's own name for it. About as long as download_failed
+en = The update was not installed. If this happens again, use Report a Bug.
+zh-Hans = 更新未安装。如果再次出现此问题，请使用“报告问题”。
+es = La actualización no se instaló. Si vuelve a pasar, usa Informar un error.
+pt-BR = A atualização não foi instalada. Se acontecer de novo, use Relatar um bug.
+fr = La mise à jour n'a pas été installée. Si cela se reproduit, utilisez Signaler un bug.
+de = Das Update wurde nicht installiert. Passiert das erneut, nutze Fehler melden.
+ja = アップデートはインストールされませんでした。繰り返す場合は「不具合を報告」をお使いください。
+it = L'aggiornamento non è stato installato. Se succede di nuovo, usa Segnala un bug.
+vi = Bản cập nhật chưa được cài. Nếu việc này lặp lại, hãy dùng Báo lỗi.
+ko = 업데이트가 설치되지 않았습니다. 또 이런 일이 생기면 버그 신고를 이용하세요.
+
+[update.test_refused]
+note = In download_failed's place, no fault: the version is a test build and Update Channel is Stable. Test is that setting's other value, update.channel_test: the language's own name for it. About as long as download_failed
+en = This is a test version. Choose the Test channel to install it.
+zh-Hans = 这是测试版。请选择测试版渠道进行安装。
+es = Esta es una versión de prueba. Elige el canal Prueba para instalarla.
+pt-BR = Esta é uma versão de teste. Escolha o canal Teste para instalá-la.
+fr = C'est une version de test. Choisissez le canal Test pour l'installer.
+de = Das ist eine Testversion. Wähle den Kanal Test, um sie zu installieren.
+ja = これはテスト版です。インストールするには、チャンネルでテスト版を選んでください。
+it = Questa è una versione di prova. Scegli il canale Test per installarla.
+vi = Đây là bản thử nghiệm. Hãy chọn kênh Thử nghiệm để cài.
+ko = 이 버전은 테스트판입니다. 설치하려면 테스트판 채널을 선택하세요.
+
 [update.try_again]
 note = The A button's label after a problem
 en = Try Again
