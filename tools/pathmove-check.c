@@ -450,6 +450,23 @@ static void refused(void)
 	}
 	card_drop(card);
 
+	/* A playlist that is there and cannot be opened now may be read later:
+	 * the go is kept for the playlists, and taken when the file opens.
+	 * (Nothing refuses root a file, so there this row is passed over.) */
+	if (geteuid() != 0) {
+		card_make(card, sizeof card);
+		snprintf(path, sizeof path, "%s/" PL_DIR "/Road.m3u8", card);
+		CHECK(chmod(path, 0) == 0, "the check could not close a playlist");
+		CHECK(card_rename(card, FROM "/" S1, FROM "/Renamed.mp3"), "the check could not rename a song");
+		snprintf(buf[0], 1200, "%s/" FROM "/" S1, card);
+		snprintf(buf[1], 1200, "%s/" FROM "/Renamed.mp3", card);
+		go[0] = (pm_pair){ buf[0], buf[1] };
+		CHECK(pm_moved(go, 1) == 1 && pm_owed() == 1, "a go was not kept for a playlist that could not be opened");
+		CHECK(chmod(path, 0644) == 0 && pm_recover() && pm_owed() == 0, "the kept go was not taken when the playlist opened");
+		CHECK(song_is(card, "Road", 0, FROM "/Renamed.mp3"), "a playlist that could not be opened lost the go");
+		card_drop(card);
+	}
+
 	/* The same for the other files: a record of plays and a kept queue that
 	 * are not what they should be hold nothing */
 	card_make(card, sizeof card);

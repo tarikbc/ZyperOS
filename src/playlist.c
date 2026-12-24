@@ -480,6 +480,7 @@ bool pl_read(const char *card, const char *name, pl_list *out)
 	if (!(text = malloc((size_t)size + 1))) { fclose(f); out->part = true; return true; }
 	got = fread(text, 1, (size_t)size, f);
 	if (cut || ferror(f) || memchr(text, '\0', got)) out->part = true;
+	if (!ferror(f) && (cut || memchr(text, '\0', got))) out->bad = true;
 	fclose(f);
 	/* Half a line at the cut is no line */
 	while (cut && got && text[got - 1] != '\n') got--;

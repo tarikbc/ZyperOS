@@ -38,6 +38,11 @@ typedef struct {
 	char **songs; int n, cap;
 	char **note, **kept;
 	bool part;
+	/* With `part`: the file was read, and what is IN it is the reason (it is
+	 * not text, or is past 8 MB). It will be so at every read. Without it,
+	 * `part` is of this read alone: the card would not open or give the
+	 * file, or there was no memory. */
+	bool bad;
 } pl_list;
 
 /* The playlist `name` of the card at `card`: true when the card has its

@@ -46,8 +46,8 @@ int mp4moved_rel(const char *card, const pm_pair *p, int n, const char *rel, cha
  * has do. It is not a list that "could not be written this time": answered
  * as that, one such file from a computer kept every later move from the
  * favorites and from all the other playlists, and every move of the
- * system's own from being made. False only for a list that was read whole
- * and would not be written. */
+ * system's own from being made. False for a list that was read whole and
+ * would not be written, and for one that could not be read this time. */
 static bool list_moved(const char *name, const pm_pair *p, int n)
 {
 	pl_list l = { 0 };
@@ -56,7 +56,7 @@ static bool list_moved(const char *name, const pm_pair *p, int n)
 	int i, changed = 0;
 
 	pl_read(g_card, name, &l);
-	if (l.part) {
+	if (l.part && l.bad) {
 		for (i = 0; i < l.n; i++)
 			if (mp4moved_rel(g_card, p, n, l.songs[i], now, sizeof now) == 1) {
 				fprintf(stderr, "mp4: the playlist %s was not read whole and is never written: its lines stay\n", name);
@@ -64,6 +64,13 @@ static bool list_moved(const char *name, const pm_pair *p, int n)
 			}
 		pl_free(&l);
 		return true;
+	}
+	/* Not read this time (the card would not open or give it, no memory):
+	 * it may be read later, and the go is kept for it */
+	if (l.part) {
+		fprintf(stderr, "mp4: the playlist %s could not be read now: the move is kept for it\n", name);
+		pl_free(&l);
+		return false;
 	}
 	for (i = 0; i < l.n && ok; i++) {
 		char *s;
