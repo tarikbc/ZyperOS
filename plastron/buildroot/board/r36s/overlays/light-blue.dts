@@ -8,12 +8,13 @@
  * zy_light=blue lays it on the tree after the panel's and the board's overlays
  * (boot-slots.cmd), and MENU > LED Lights' Color names the colour.
  *
- * A board whose light is blue while its line is low, as its maker's own
- * tree says: R36S-V22 2024-12-18 2534 and R36S-V30 2025-18-11 2603
+ * For a card whose player sees blue: no board in ZyperOS Installer's list
+ * gets it. Two makers' trees say blue: R36S-V22 2024-12-18 2534 and R36S-V30 2025-18-11 2603
  * (djparentx/dArkOSen-R36S at 28f5427f7ae953ee6e813618705baf569fef0f27,
  * boot/dtb/r36s/<board>/rk3326-r36s-linux.dtb, read as data): their
  * gpio_leds node has led-gpio <&gpio2 RK_PB5 0>, led-high-color "red" and
- * led-low-color "blue".
+ * led-low-color "blue". A unit printed R36S-V30 2603 is green all the same
+ * (2026-12-24), so a tree is no proof.
  */
 &red_green_led {
 	led-low-color = "blue";

@@ -133,6 +133,10 @@ CLONE_LIGHTS = {
     'R36S-V12 2023-08-18 Variant 2 Panel 1': ONE_LIGHT,
     'R36S-V12 2023-08-18 Variant 2 Panel 1 A': ONE_LIGHT,
 }
+# The boards whose blue a unit has shown. Another's is by its stock tree
+# alone, which is no proof of a colour (the genuine R36S-V30's says blue, and
+# a unit of it is green): it names "green", "blue", and Color says so
+LIGHT_SEEN = 'R36 Ultra V1', 'R36 Ultra V2', 'R36S-V12 EE clone Panel 1'
 CLONE_RED_LED = (0, 17, 0)     # the clone tree's red:status
 
 # Panels whose stock trees give another panel's size, known by their init
@@ -861,9 +865,12 @@ def clone_main(args):
     if lights:
         # What LED Lights' Color offers: the colours, and Off, as each light
         # has a line of its own
-        dts += ['/* Its blue light, on a line of its own beside the red one */' if blue else
+        low = '"blue"' if model in LIGHT_SEEN else '"green", "blue"'
+        dts += [('/* Its blue light, on a line of its own beside the red one' + (
+                    ' */' if model in LIGHT_SEEN else
+                    '; blue by its stock\n * tree alone, so it names green or blue */')) if blue else
                 '/* Its light is red alone, on a line of its own */',
-                '&red_status_led {', '\tled-high-color = "red";'] + ['\tled-low-color = "blue";'] * bool(blue) + [
+                '&red_status_led {', '\tled-high-color = "red";'] + ['\tled-low-color = %s;' % low] * bool(blue) + [
                 '\tled-goes-dark;', '};', '']
     if blue:
         # The gauge lights it (the board's etc/default/gauge, ONE_LIGHT_LOW)

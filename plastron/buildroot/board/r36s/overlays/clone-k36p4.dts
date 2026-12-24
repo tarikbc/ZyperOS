@@ -216,10 +216,11 @@
 	status = "okay";
 };
 
-/* Its blue light, on a line of its own beside the red one */
+/* Its blue light, on a line of its own beside the red one; blue by its stock
+ * tree alone, so it names green or blue */
 &red_status_led {
 	led-high-color = "red";
-	led-low-color = "blue";
+	led-low-color = "green", "blue";
 	led-goes-dark;
 };
 

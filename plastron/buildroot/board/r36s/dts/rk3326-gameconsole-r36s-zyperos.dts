@@ -58,7 +58,8 @@
  * give them on their gpio_leds node (R36S-V22 2534 and R36S-V30 2603:
  * led-gpio <&gpio2 RK_PB5 0>, led-high-color, led-low-color). Red high on
  * every board. Low it is green on some boards (my R36S-V21) and blue on
- * others (those two trees say so), and nothing on the board tells which:
+ * others (those two trees say so, and a V30 2603 is green all the same),
+ * and nothing on the board tells which:
  * so this tree, which every genuine board starts, names both, "green" or
  * "blue", and a board whose colour is known names its own with
  * overlays/light-ID.dtbo, which r36s-boot.txt's zy_light=ID lays on it

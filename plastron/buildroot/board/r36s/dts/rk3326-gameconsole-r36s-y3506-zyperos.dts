@@ -401,9 +401,11 @@
  * if one does, is not known, and the light names no red. The blue one is on
  * gpio0 PA0, high lit, in every one of the boards' trees (led-blue1-gpios,
  * led-blue): blue:status, lit at rest as it ships, a line of its own, so
- * the light can go dark: LED Lights' Color has Blue and Off, and each part
- * shows on the blue one too (the gauge's lights_one_leds). The R36S's two
+ * the light can go dark: LED Lights' Color has the low colour and Off, and
+ * each part shows on that one too (the gauge's lights_one_leds). The R36S's two
  * (gpio0 PC1, here the sticks' enable, and gpio2 PB5) are not this board's.
+ * Blue is by the stock trees alone, and no unit has shown it: the light
+ * names "green", "blue", as the genuine tree's does (Green or Blue).
  */
 &leds {
 	/delete-node/ led-0;
@@ -414,7 +416,7 @@
 		function = LED_FUNCTION_STATUS;
 		gpios = <&gpio0 RK_PA5 GPIO_ACTIVE_HIGH>;
 		default-state = "off";
-		led-low-color = "blue";
+		led-low-color = "green", "blue";
 		led-goes-dark;
 	};
 

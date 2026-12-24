@@ -183,7 +183,8 @@ host-wake line (docs/devices/r36s.md, "Built-in Wi-Fi: the RK915 clones").
 
 The R36 Ultra's two, the K36's two and the EE clones' two have a blue
 light as well, blue:status, beside the clone tree's red one, from their stock
-trees' charge_blue_gpio. The V12's Variant 2 names its red light alone, from
+trees' charge_blue_gpio; the K36's and the EE clone Panel 4's, which no unit
+has shown, as green or blue. The V12's Variant 2 names its red light alone, from
 its stock trees' bat_low_gpio.
 
 To make one again (NAME only for an overlay that serves several boards, or
