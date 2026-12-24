@@ -18,7 +18,9 @@ the keyboard and lists the songs they find. MENU on a page is MP4's menu,
 whatever system SELECT was pressed on. Y on a song makes it a favorite,
 written to Music/Playlists/Favorites.m3u8 as a line a computer's player
 reads, and Playlists lists the favorites with that song. B from page to page
-leaves MP4 to the home. Playlists has Menu Music where the card's Menu Music
+leaves MP4 to the home. A favorite moved up in the favorites keeps its place
+when the next favorite changes, and the record of what was played keeps what
+another process counted. Playlists has Menu Music where the card's Menu Music
 folder has songs, and A on it plays them. A song's More on a playlist's page moves it up, and X on one
 of the card's own playlists deletes it after a question.
 
@@ -59,6 +61,8 @@ walk = quit_check.walk
 CEILING = walk.CEILING
 FOOT = quit_check.FOOT
 NAME_BAD = 'That name cannot be used. Try another.'   # res/strings/mp4.txt, mp4.pl_name_bad
+# A song another process counted in the record of plays (src/mp4plays.h): one this walk never plays
+OTHER_PLAY = 'Music/Demo Library/Night Drive/02 Open Road.mp3'
 
 
 def run(desk, tmp, card):
@@ -143,6 +147,16 @@ def run(desk, tmp, card):
     def played(n, name):
         return lambda: len(plays()) >= n and plays()[n - 1] == name
 
+    fav = card / 'Music/Playlists/Favorites.m3u8'
+    record = card / 'Music/.media/plays.tsv'
+
+    def fav_songs():
+        """The favorites' file: its songs' file names, in the file's order"""
+        return [l.rsplit('/', 1)[-1] for l in fav.read_text().split('\n') if l and not l.startswith('#')]
+
+    def recorded(name):
+        return record.is_file() and name in record.read_text()
+
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
         try:
@@ -172,6 +186,15 @@ def run(desk, tmp, card):
                 ok = (waited(played(1, '01 First Light.mp3'), 'A on the first song: PLAY sent for it') and
                       waited(lambda: drawn('Pause'), 'Now Playing drawn, playing'))
             check(ok, 'A on a song plays the album from it and opens Now Playing')
+            if ok:
+                # The record of what was played has the song. Another process then counts a
+                # song of its own in the file, as MP4's follower does beside your PICO-8: the
+                # next song this launcher counts must not write its older copy over that
+                ok = waited(lambda: recorded('01 First Light.mp3'), 'the song that started is in the record of plays')
+                if ok:
+                    part = record.with_name('plays.tsv.other')
+                    part.write_text(record.read_text() + f'play\t7\t1798000000\t{OTHER_PLAY}\n')
+                    os.replace(part, record)
             if ok:
                 # Up: the song's words, from the .lrc file beside it; Down goes back to the tape
                 key('up')
@@ -204,6 +227,10 @@ def run(desk, tmp, card):
                 key('r1')
                 ok = waited(played(2, '03 Home Again.mp3'), 'R1: the song put next plays')
             check(ok, 'the song put next plays after the one playing')
+            if ok:
+                ok = waited(lambda: recorded('03 Home Again.mp3'), 'the next song that started is in the record too')
+                check(ok and f'play\t7\t1798000000\t{OTHER_PLAY}' in record.read_text(),
+                      'and the record keeps what another process counted meanwhile')
             if ok:
                 key('r1')
                 ok = waited(played(3, '02 Open Road.mp3'), 'R1 again: the song that was next before')
@@ -253,7 +280,6 @@ def run(desk, tmp, card):
                 for _ in range(3):     # Play Next, Add to Up Next, Add to Playlist: Favorite
                     key('down')
                 key('a')
-                fav = card / 'Music/Playlists/Favorites.m3u8'
                 ok = (waited(lambda: drawn('Added to Favorites'), 'Favorite in a song\'s More: said in the pill') and
                       waited(lambda: fav.is_file() and '../Demo Library/' in fav.read_text() and
                              '03 Home Again.mp3' in fav.read_text(), 'the favorite written to Favorites.m3u8'))
@@ -268,8 +294,39 @@ def run(desk, tmp, card):
             if ok:
                 key('a')               # its first row, the favorites
                 ok = (waited(lambda: drawn('Playlists / Favorites'), 'A on Favorites: its page') and
-                      waited(lambda: drawn('1 song'), 'the favorites: one song'))
-            check(ok, 'Playlists lists the favorites, and they hold the song')
+                      waited(lambda: drawn('3 songs'), 'the favorites: the card\'s two and the new one') and
+                      waited(on_screen('favs'), 'the favorites on the screen'))
+            check(ok and fav_songs() == ['01 First Light.mp3', '02 Open Road.mp3', '03 Home Again.mp3'],
+                  'Playlists lists the favorites: the two the card had, then the new one')
+            if ok:
+                # The second favorite moved up by its More, then the third one taken out of
+                # the favorites. The file keeps the order the move gave it: the favorites
+                # held in memory had the order from before the move, and the next change
+                # to the favorites wrote that order back over the file
+                page = quit_check.rows(shots['favs'], *FOOT)
+                key('down')
+                key('x')
+                ok = waited(on_screen_not('favs-more', page), 'X on the second favorite: its More')
+            if ok:
+                for _ in range(4):     # Play Next, Add to Up Next, Add to Playlist, Remove Favorite: Move Up
+                    key('down')
+                key('a')
+                ok = (waited(lambda: fav_songs()[:2] == ['02 Open Road.mp3', '01 First Light.mp3'],
+                             'Move Up: the second favorite first in the file') and
+                      waited(foot_of('favs'), 'the favorites\' page under the More list again'))
+            if ok:
+                # The cursor went up with the song: the third favorite is two rows under it
+                key('down')
+                key('down')
+                key('x')
+                ok = waited(on_screen_not('favs-more2', page), 'X on the third favorite: its More')
+            if ok:
+                for _ in range(3):     # Play Next, Add to Up Next, Add to Playlist: Remove Favorite
+                    key('down')
+                key('a')
+                ok = waited(lambda: '03 Home Again.mp3' not in fav_songs(), 'Remove Favorite: out of the file')
+            check(ok and fav_songs() == ['02 Open Road.mp3', '01 First Light.mp3'],
+                  f'a favorite taken out after a Move Up leaves the order the move gave ({fav_songs()})')
             if ok:
                 # Menu Music, the row over New Playlist: Up from the favorites goes round to it.
                 # A plays the Menu Music folder's songs, which are no songs of the library
@@ -415,6 +472,9 @@ def main():
         (card / 'Music/Playlists').mkdir(parents=True, exist_ok=True)
         (card / 'Music/Playlists/Road Trip.m3u8').write_text(
             '#EXTM3U\n../Demo Library/First Light/01 First Light.mp3\n../Demo Library/First Light/02 Open Road.mp3\n')
+        # Two favorites the card has already, in the order a computer's player wrote them
+        (card / 'Music/Playlists/Favorites.m3u8').write_text(
+            '#EXTM3U\n../Demo Library/First Light/01 First Light.mp3\n../Demo Library/First Light/02 Open Road.mp3\n')
         # Two songs for the menus, in the folder of their own
         (card / 'Menu Music').mkdir(exist_ok=True)
         for tune in ('Tune A.mp3', 'Tune B.mp3'):
@@ -431,7 +491,7 @@ def main():
         print(f'check-music-pages: {len(fails)} failed (logs and shots in {tmp})')
         return 1
     print('check-music-pages: the Library, an artist, an album, a song played, Lyrics, Play Next, the Sleep Timer, '
-          'Up Next, SELECT closing one screen, a favorite, Menu Music, MP4\'s menu on a page, Search, and B back to the home')
+          'Up Next, SELECT closing one screen, a favorite, the favorites\' order kept, the plays another process counted kept, Menu Music, MP4\'s menu on a page, Search, and B back to the home')
     return 0
 
 
