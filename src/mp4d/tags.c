@@ -131,10 +131,11 @@ int tags_lyrics_to(const char *path, const char *file)
 int tags_of_song(const char *path, tags_song *out)
 {
 	AVFormatContext *f = NULL;
-	int si;
+	int si, r;
 
 	memset(out, 0, sizeof *out);
-	if (avformat_open_input(&f, path, NULL, NULL) < 0) return -1;
+	if ((r = avformat_open_input(&f, path, NULL, NULL)) < 0)
+		return r == AVERROR(EIO) || r == AVERROR(ENOMEM) || r == AVERROR(EMFILE) || r == AVERROR(ENFILE) ? -2 : -1;
 	if ((si = audio_stream(f)) < 0) { avformat_close_input(&f); return 0; }
 	tag_of(f, si, "title", out->title, sizeof out->title);
 	tag_of(f, si, "artist", out->artist, sizeof out->artist);

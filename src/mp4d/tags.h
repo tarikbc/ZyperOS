@@ -41,7 +41,8 @@ typedef struct {
 } tags_song;
 
 /* 1 read; 0 the file has no sound in it, so it is no song; -1 it could not
- * be opened */
+ * be opened; -2 the card or the system would not give it now (a read that
+ * failed, no memory), which says nothing of the file */
 int tags_of_song(const char *path, tags_song *out);
 
 /* The words a song carries in its tags (what tags_song's `lyrics` says is

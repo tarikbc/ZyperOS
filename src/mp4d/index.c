@@ -183,10 +183,11 @@ static void *run(void *arg)
 	char **mine = NULL;          /* the strings of the rows read here, to free */
 	int nmine = 0, capmine = 0;
 	names songs = { 0 };
-	int *todo = NULL, ntodo = 0, n = 0, i, read = 0, since = 0;
+	int *todo = NULL, ntodo = 0, n = 0, i, read = 0;
 	long long *mtime = NULL;     /* a song to read: its file's time, its line's once read */
 	bool changed = false, cut = false;
-	unsigned said = 0;
+	unsigned said = 0, saved = now_ms();
+	int got;
 
 	(void)arg;
 	behind();
@@ -241,7 +242,7 @@ static void *run(void *arg)
 		/* One that will not open keeps its empty line, so it is not tried
 		 * at every run; one with no sound in it is a song by its name
 		 * only, and plays or fails as it did */
-		if (tags_of_song(abs, &t) > 0) {
+		if ((got = tags_of_song(abs, &t)) > 0) {
 			if (nmine + 5 > capmine) {
 				int more = capmine ? capmine * 2 : 1024;
 				char **bigger = realloc(mine, (size_t)more * sizeof *bigger);
@@ -263,12 +264,14 @@ static void *run(void *arg)
 				g->lyrics = t.lyrics ? MI_LYRICS_TAG : MI_LYRICS_NONE;
 			}
 		}
-		g->mtime = mtime[i];
+		/* A file the card would not give now (not one that is no song)
+		 * keeps no time, so the next run reads it again */
+		if (got != -2) g->mtime = mtime[i];
 		read++;
-		if (++since >= INDEX_SAVE_EVERY) {
+		if (now_ms() - saved >= INDEX_SAVE_MS) {
 			mkdir(media, 0755);
 			mi_write(file, rows, n);
-			since = 0;
+			saved = now_ms();
 		}
 		if (now_ms() - said >= SAY_EVERY_MS) {
 			said = now_ms();

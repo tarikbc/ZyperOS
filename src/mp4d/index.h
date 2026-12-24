@@ -18,13 +18,16 @@
  * (Music/<artist>/<album>/<tracks> and Music/<name>/<tracks>, src/mp4lib.h)
  * and keeps the line of every one whose size and time are still the file's.
  * The second reads the others. The file is written again every
- * INDEX_SAVE_EVERY songs read, so a daemon stopped halfway has lost little,
+ * INDEX_SAVE_MS of reading, so a daemon stopped halfway has lost little,
  * and at the end only when something changed: a card that did not change
  * costs its listing and no write.
  *
  * Told through the main thread (`wake`), which sends what index_take gives. */
 
-#define INDEX_SAVE_EVERY 200
+/* A minute. The file was written again every 200 songs read, the whole of it
+ * each time: a first run over fifty thousand songs wrote 9 MB two hundred
+ * and fifty times, 2 GB to the card for a file of 10 MB. */
+#define INDEX_SAVE_MS 60000
 
 /* Start a run over `card`, for the asker's number `asker`. One at a time: a
  * run under way for the same card goes on, as this asker's from here (its
