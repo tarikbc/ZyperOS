@@ -41,12 +41,18 @@
  * P2S_PAD_CEILING) and how many play at once, the handheld's own player
  * included. Diatom and p2d take both from SETPLAYER2, and the page builds its
  * pad from the buttons, so a system is added here: one row, and its pad's
- * layout on the page (res/web/play/play.js) if its buttons are not the NES's.
- * The NES's: B SELECT START and the d-pad and A (0x01FD), two players. */
+ * layout on the page (res/web/play/pad.js) if its buttons are neither the
+ * NES's nor a Super Nintendo's. `moves` says how its frames go to the page
+ * (src/p2d/codec.h): false for a picture of 256 colors at most that mostly
+ * stands still, the NES's; true for one that scrolls in layers or can hold
+ * more colors, which is every system after it.
+ * The NES's: B SELECT START and the d-pad and A (0x01FD), two players. The
+ * Super Nintendo's: those and Y, X, L and R (0x0FFF), two players. */
 typedef struct {
 	const char *core;
 	unsigned    buttons;
 	int         players;
+	bool        moves;
 } p2_system;
 
 /* ---- Same Buttons --------------------------------------------------------

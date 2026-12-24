@@ -11,11 +11,12 @@
 #include "webtheme.h"
 #include "p2d/door.h"
 
-/* The systems Player 2 is offered on (p2.h says how one is added). The NES
- * alone for now: the page's pad is the NES's, and the codec sends a picture
- * of 256 colours at most (src/p2d/codec.h), which is the NES's palette. */
+/* The systems Player 2 is offered on (p2.h says how one is added): the NES,
+ * and the Super Nintendo on both cores of its shelf. */
 static const p2_system SYSTEMS[] = {
-	{ "fceumm", 0x01FDu, 2 },
+	{ "fceumm", 0x01FDu, 2, false },
+	{ "snes9x2010", 0x0FFFu, 2, true },
+	{ "snes9x", 0x0FFFu, 2, true },
 };
 
 /* The systems Same Buttons is offered on (p2.h), by their tags in
@@ -273,7 +274,7 @@ static void guests_now(unsigned bits, unsigned now_ms)
  * PIN does (src/p2d/door.h). */
 static bool spawn_p2d(const char *addr, bool dns)
 {
-	char *argv[20];
+	char *argv[24];
 	const char *lang = g_ops->lang ? g_ops->lang() : "en";
 	int n = 0;
 
@@ -285,6 +286,7 @@ static bool spawn_p2d(const char *addr, bool dns)
 	if (dns) argv[n++] = (char *)"--dns";
 	argv[n++] = (char *)"--lang";  argv[n++] = (char *)(lang && *lang ? lang : "en");
 	argv[n++] = (char *)"--theme"; argv[n++] = (char *)WEBTHEME_FILE;
+	if (g.sys && g.sys->moves) argv[n++] = (char *)"--moves";
 	if (g.net) {
 		argv[n++] = (char *)"--pin";   argv[n++] = g_pin;
 		argv[n++] = (char *)"--wrong"; argv[n++] = (char *)P2_WRONG_FILE;
