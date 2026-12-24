@@ -1318,7 +1318,7 @@ vi = Đang phát
 ko = 재생 중
 
 [tour.demo.mix]
-note = The stand-in MP4 screen's album: a playlist of Zyper's. tight: at label size inside the stage.
+note = The stand-in MP4 screen's album: a playlist of Zyper's. tight: 328 units at menu size, beside its cover.
 en = Zyper's Mix
 zh-Hans = Zyper 的歌单
 es = Mix de Zyper
@@ -1327,7 +1327,7 @@ fr = Mix de Zyper
 de = Zypers Mix
 ja = Zyper の曲
 it = Mix di Zyper
-vi = Tuyển tập của Zyper
+vi = Nhạc Zyper
 ko = Zyper의 믹스
 
 [tour.demo.saved]

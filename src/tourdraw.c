@@ -848,7 +848,11 @@ static void menu_panel_x(SDL_Renderer *r, float z, float quit)
 	g_op = was;
 }
 
-/* MP4's Now Playing (SELECT), faded in `z`. */
+/* MP4's Now Playing (SELECT), faded in `z`: the cover, and in what the stage
+ * leaves beside it the heading, the album, the bar and its times */
+#define NP_COVER 160
+#define NP_X (DS_INSET + NP_COVER + DS_INSET)
+#define NP_W (STAGE_W - DS_INSET - NP_X)
 static void now_playing(SDL_Renderer *r, float z, uint32_t now)
 {
 	const ds_theme *t = theme();
@@ -857,17 +861,17 @@ static void now_playing(SDL_Renderer *r, float z, uint32_t now)
 
 	g_op = was * z;
 	rr(r, 0, 0, STAGE_W, STAGE_H, 0, col(mix(rgb(t->ground), rgb(t->surface), 1.0f / 3.0f), 1.0f));
-	ui_lift_k(r, &(SDL_Rect){ (int)(52 + g_ox), (int)(62 + g_oy), 200, 200 },
+	ui_lift_k(r, &(SDL_Rect){ (int)(DS_INSET + g_ox), (int)(82 + g_oy), NP_COVER, NP_COVER },
 	          rgb(t->accent), UI_LIFT_FOCUS_SMALL, g_op);
-	rr(r, 52, 62, 200, 200, 0, col(rgb(t->raised), 1.0f));
-	ellipse(r, 152, 162, 70, 70, col(rgb(t->edge), 1.0f));
-	ellipse(r, 152, 162, 16, 16, col(rgb(t->text_dim), 1.0f));
-	words(r, UI_F_META, T(S_TOUR_DEMO_NOW_PLAYING), 288, 92, -1, t->text_dim, 1.0f);
-	words(r, UI_F_LABEL, T(S_TOUR_DEMO_MIX), 288, 150, -1, t->text, 1.0f);
-	rr(r, 288, 204, 340, DS_BAR, 3, col(rgb(t->track), 1.0f));
-	rr(r, 288, 204, 340 * prog, DS_BAR, 3, col(rgb(t->accent_ink), 1.0f));
-	words(r, UI_F_META, "1:12", 288, 250, -1, t->text_dim, 1.0f);
-	words(r, UI_F_META, "3:40", 628, 250, 1, t->text_dim, 1.0f);
+	rr(r, DS_INSET, 82, NP_COVER, NP_COVER, 0, col(rgb(t->raised), 1.0f));
+	ellipse(r, DS_INSET + NP_COVER / 2.0f, 162, 56, 56, col(rgb(t->edge), 1.0f));
+	ellipse(r, DS_INSET + NP_COVER / 2.0f, 162, 13, 13, col(rgb(t->text_dim), 1.0f));
+	words(r, UI_F_META, T(S_TOUR_DEMO_NOW_PLAYING), NP_X, 104, -1, t->text_dim, 1.0f);
+	words(r, UI_F_MENU, T(S_TOUR_DEMO_MIX), NP_X, 156, -1, t->text, 1.0f);
+	rr(r, NP_X, 204, NP_W, DS_BAR, 3, col(rgb(t->track), 1.0f));
+	rr(r, NP_X, 204, NP_W * prog, DS_BAR, 3, col(rgb(t->accent_ink), 1.0f));
+	words(r, UI_F_META, "1:12", NP_X, 246, -1, t->text_dim, 1.0f);
+	words(r, UI_F_META, "3:40", STAGE_W - DS_INSET, 246, 1, t->text_dim, 1.0f);
 	g_op = was;
 }
 
