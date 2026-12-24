@@ -38,19 +38,22 @@ R=$T/root   # GAUGE_ROOT: its board file, FIFO, test file and kernel log
 L=$T/sys/class/leds/red:status
 B=$T/sys/class/leds/blue:status   # there on the R36 Ultra alone
 mkdir -p "$R/etc/default" "$R/run" "$R/tmp" "$R/dev" "$L/device/of_node/led-0" "$L/device/of_node/led-1" \
-	"$T/sys/dc" "$T/sys/battery" "$T/card"
+	"$T/sys/dc" "$T/sys/rk817" "$T/sys/battery" "$T/card"
+echo 0 > "$T/sys/rk817/online"   # its own input, which the DC port does not reach
 # The R36S's board file, its paths moved here; BATTERY and STATUS (the
 # Pixel 2's paths, which it keeps) too, after it, so nothing is the
 # computer's
 sed -e "s|/sys/class/leds/red:status/brightness|$L/brightness|" \
 	-e "s|/sys/class/leds/blue:status/brightness|$B/brightness|" \
 	-e "s|/sys/class/power_supply/dc-charger/online|$T/sys/dc/online|" \
+	-e "s|/sys/class/power_supply/rk817-charger/online|$T/sys/rk817/online|" \
 	-e "s|/mnt/SDCARD/.userdata/r36s/side-lights|$T/card/side-lights|" "$BOARD" > "$R/etc/default/gauge"
 printf 'BATTERY=%s\nSTATUS=%s\n' "$T/sys/battery/capacity" "$T/sys/battery/status" >> "$R/etc/default/gauge"
 grep -q "^ONE_LIGHT=$L/brightness\$" "$R/etc/default/gauge" && grep -q "^MODE=$T/card/side-lights\$" "$R/etc/default/gauge" &&
 	grep -q "^CHARGER=$T/sys/dc/online\$" "$R/etc/default/gauge" &&
-	ok "the R36S's board file: its light, setting and charger, moved here" ||
-	bad "board/r36s's etc/default/gauge does not name the light, setting and charger this check moves"
+	grep -q "^CHARGER_TOO=$T/sys/rk817/online\$" "$R/etc/default/gauge" &&
+	ok "the R36S's board file: its light, setting and both chargers, moved here" ||
+	bad "board/r36s's etc/default/gauge does not name the light, setting and chargers this check moves"
 grep -v '^#' "$R/etc/default/gauge" | grep -q '=/sys\|=/mnt' && bad "a path in the board file is still the computer's"
 
 # The tree's node as the kernel shows it: strings end in a NUL, a list's
@@ -84,6 +87,9 @@ else
 	said() { if [ "$2" -lt 0 ]; then echo Discharging; else echo "Not charging"; fi; }
 fi
 on_dc() { battery "$1" 1 "$(said "$1" "$2")"; }
+# The RK817's own charger, as on a Y3506, whose tree has no dc-charger: $1%,
+# its input in ($2), the driver's word ($3)
+on_rk817() { echo "$1" > "$T/sys/battery/capacity"; echo "$2" > "$T/sys/rk817/online"; echo "$3" > "$T/sys/battery/status"; }
 setting() { echo "$1" > "$T/card/side-lights"; }
 light() { cat "$L/brightness"; }
 # The light becomes $1 (each write is one byte at its start): up to 2 s
@@ -176,13 +182,15 @@ stop
 both 0 0 "Off, stopped: it leaves both dark"
 
 echo "a Y3506's tree: the blue alone named, the red not known to light"
-none; tree led-low-color blue; dark; setting "$NEW"; start
+none; tree led-low-color blue; dark; setting "$NEW"; rm "$T/sys/dc/online"; start
 both 0 1 "at rest: the blue"
-on_dc 40 600; hup
+on_rk817 40 1 "Not charging"; hup
+both 0 1 "held at the charge limit: the blue"
+on_rk817 40 1 Charging; hup
 both 1 0 "it charges: the red line up, the blue dark"
 setting "$NEW one=off"; hup
 both 1 1 "Off, it charges: the blue lit too, so the part shows on the light that is sure"
-battery 60 0 Discharging; hup
+on_rk817 60 0 Discharging; hup
 both 0 0 "Off, unplugged: dark"
 setting "$NEW one=red"; hup
 both 0 1 "a card that says Red: the blue, as it ships"
