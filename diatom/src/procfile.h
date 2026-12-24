@@ -72,6 +72,15 @@ void pf_folder_drop(const char *dir);
 /* `dir`'s names on the card: a rename there outlasts a power cut from here */
 bool pf_dir_sync(const char *dir);
 
+/* A state goes over the one before it as `path`.tmp, and a power cut inside a
+ * rename can leave two names on one data (leftover.h). pf_beside, before
+ * `tmp` is written: it is free, what was there removed or set aside. pf_place,
+ * once `tmp` is whole on the card: it has `path`'s name, on the card too, and
+ * a `path` that may share its data with a kept one was set aside. False: not
+ * known, and `path` is not to be counted on as the new one */
+bool pf_beside(const char *tmp, const char *path);
+bool pf_place(const char *tmp, const char *path);
+
 /* One file to another's place, whole */
 bool pf_copy(const char *from, const char *to, bool sync);
 

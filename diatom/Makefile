@@ -492,7 +492,7 @@ PROCFILE_TEST := $(BUILD)/procfile-test
 check-procfile: $(PROCFILE_TEST)
 	@ASAN_OPTIONS=detect_leaks=0 ./$(PROCFILE_TEST)
 
-$(PROCFILE_TEST): test/procfile_test.c src/procfile.c src/procfile.h src/recsum.h src/statekey.c src/statekey.h src/statefile.c src/statefile.h $(LZ4_DIR)/lz4.c $(LZ4_DIR)/lz4.h
+$(PROCFILE_TEST): test/procfile_test.c src/procfile.c src/procfile.h src/leftover.h src/safemove.h src/recsum.h src/statekey.c src/statekey.h src/statefile.c src/statefile.h $(LZ4_DIR)/lz4.c $(LZ4_DIR)/lz4.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g $(BOUNDS_SAN) \
 	      -Isrc -I$(LZ4_DIR) -o $@ test/procfile_test.c src/procfile.c src/statekey.c src/statefile.c $(LZ4_DIR)/lz4.c

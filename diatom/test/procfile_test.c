@@ -242,6 +242,43 @@ int main(void)
 		unlink(p);
 		CHECK(!sk_key(w, k1) && !sk_key(NULL, k1), "no place for one, no key");
 	}
+	{
+		/* Two names on one data, as a power cut inside a rename leaves
+		 * them on FAT: none of the two is written over or deleted, so
+		 * the data has both its names in the end */
+		char s[600], t[600], k[600], q[700];
+		struct stat was, now;
+		struct dirent *e;
+		DIR *d;
+
+		snprintf(q, sizeof q, "%s/twin", dir);
+		mkdir(q, 0755);
+		snprintf(s, sizeof s, "%s/twin/G.jar.1.state", dir);
+		snprintf(t, sizeof t, "%s.tmp", s);
+		snprintf(k, sizeof k, "%s/twin/.G.jar.1.state.zyperos-kept", dir);
+		put(s, "the state before", 16);
+		CHECK(!link(s, t) && !stat(s, &was) && pf_beside(t, s) && access(t, F_OK) && !stat(s, &now) &&
+		      now.st_ino == was.st_ino && now.st_nlink == 2 && !access(k, F_OK),
+		      "a leftover on the state's own data is set aside, not written over");
+		CHECK(!pf_place(t, s) && !stat(s, &now) && now.st_ino == was.st_ino && now.st_nlink == 2 &&
+		      !access(k, F_OK), "and has its name back when the new one cannot take it");
+		put(t, "the new state", 13);
+		CHECK(pf_place(t, s) && access(t, F_OK) && !stat(s, &now) && now.st_size == 13 && !stat(k, &now) &&
+		      now.st_ino == was.st_ino && now.st_nlink == 2,
+		      "a state on a kept one's data is set aside before the new one has its name");
+		put(t, "cut off", 7);
+		CHECK(pf_beside(t, s) && access(t, F_OK) && !stat(s, &now) && now.st_size == 13,
+		      "a leftover with data of its own is removed");
+		put(t, "one more state", 14);
+		CHECK(pf_place(t, s) && !stat(s, &now) && now.st_size == 14, "with no such pair the state is replaced");
+		CHECK(!pf_place(t, s) && !stat(s, &now) && now.st_size == 14, "with nothing to put there it stays");
+		if ((d = opendir(q))) {
+			while ((e = readdir(d)))
+				if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) unlinkat(dirfd(d), e->d_name, 0);
+			closedir(d);
+		}
+		rmdir(q);
+	}
 	pf_folder_drop(a);
 	pf_folder_drop(b);
 	unlink(st);

@@ -163,23 +163,9 @@ static void card_path(const char *path, char *out, size_t n)
  * lose the new save but can never corrupt the old one. fsync measured free on
  * this filesystem, so there is no argument for skipping it. Renamed onto the
  * name the file has on the card (card_path). */
-/* `tmp`, whole on the card, to `path`'s place */
-static bool put_in_place(const char *tmp, const char *path)
-{
-	char real[1024];
-
-	card_path(path, real, sizeof real);
-	if (rename(tmp, real) != 0) {
-		logf_(DIATOM_LOG_ERROR, "save: rename %s: %s", path, strerror(errno));
-		unlink(tmp);
-		return false;
-	}
-	return true;
-}
-
 static bool write_atomic(const char *path, const void *data, size_t n)
 {
-	char tmp[1088];
+	char tmp[1088], real[1024];
 	int  fd;
 
 	snprintf(tmp, sizeof tmp, "%s.tmp", path);
@@ -196,7 +182,13 @@ static bool write_atomic(const char *path, const void *data, size_t n)
 	}
 	fsync(fd);
 	close(fd);
-	return put_in_place(tmp, path);
+	card_path(path, real, sizeof real);
+	if (rename(tmp, real) != 0) {
+		logf_(DIATOM_LOG_ERROR, "save: rename %s: %s", path, strerror(errno));
+		unlink(tmp);
+		return false;
+	}
+	return true;
 }
 
 bool diatom_write_atomic(const char *path, const void *data, size_t n)
@@ -595,33 +587,28 @@ static uint8_t *state_pack(uint8_t *buf, size_t *len, state_cost *t)
  *
  * The same two halves: `core` is the game standing still, `pack` the file's
  * writing or reading, packed as it goes, so there is no `card` apart. */
+
 /* A load puts older records over the game's, and Undo Load's state is then
  * the only place that has the newer ones: its name is on the card too before
- * the save is answered */
-static bool folder_sync(const char *path)
-{
-	char  dir[1024];
-	char *cut;
-
-	snprintf(dir, sizeof dir, "%s", path);
-	if (!(cut = strrchr(dir, '/'))) return pf_dir_sync(".");
-	*cut = '\0';
-	return pf_dir_sync(dir);
-}
-
+ * the save is answered (pf_place) */
 static bool proc_write(diatom_core *c, const char *path, const char *work, size_t *raw, state_cost *t)
 {
 	struct retro_system_info si;
 	uint8_t  mark[SF_SAVEMARK], key[SK_KEY];
-	char     tmp[1088];
+	char     real[1024], tmp[1088];
 	uint64_t t0 = now_us();
 	bool     ok;
 
 	c->get_system_info(&si);
 	save_mark(mark);
-	snprintf(tmp, sizeof tmp, "%s.tmp", path);
-	ok = ps_key(key) && pf_write(tmp, work, si.library_name, si.library_version, mark, key, raw) &&
-	     put_in_place(tmp, path) && folder_sync(path);
+	card_path(path, real, sizeof real);
+	snprintf(tmp, sizeof tmp, "%s.tmp", real);
+	ok = pf_beside(tmp, real) && ps_key(key) &&
+	     pf_write(tmp, work, si.library_name, si.library_version, mark, key, raw);
+	if (ok && !(ok = pf_place(tmp, real))) {
+		logf_(DIATOM_LOG_ERROR, "save: %s not in its place: %s", path, strerror(errno));
+		unlink(tmp);
+	}
 	pf_folder_drop(work);
 	t->pack = now_us() - t0;
 	return ok;

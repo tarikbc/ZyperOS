@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "leftover.h"
 #include "lz4.h"
 #include "procfile.h"
 #include "recsum.h"
@@ -69,6 +70,54 @@ bool pf_dir_sync(const char *dir)
 
 	if (fd >= 0) close(fd);
 	return ok;
+}
+
+bool pf_beside(const char *tmp, const char *path)
+{
+	const char *lt, *lp = strrchr(path, '/');
+	int dir = safemove_folder(tmp, &lt), r;
+
+	if (dir < 0) return false;
+	r = leftover_drop_at(dir, lt, dir, lp ? lp + 1 : path);
+	safemove_close(dir);
+	return r == 0;
+}
+
+/* What leftover_apart_at has just set aside, `was`, has its name back: the
+ * last kept name on that data, since the names are looked at only up to the
+ * first free number */
+static void name_back(int dir, const char *name, const struct stat *was)
+{
+	char kept[NAME_MAX + 1], last[NAME_MAX + 1] = "";
+	struct stat st;
+	int i;
+
+	for (i = 1; i <= LEFTOVER_KEPT_MAX && leftover_kept_name(kept, sizeof kept, name, i); i++) {
+		if (fstatat(dir, kept, &st, AT_SYMLINK_NOFOLLOW)) break;
+		if (st.st_dev == was->st_dev && st.st_ino == was->st_ino) strcpy(last, kept);
+	}
+	if (last[0]) safemove_new_at(dir, last, dir, name);
+}
+
+bool pf_place(const char *tmp, const char *path)
+{
+	const char *lt, *lp = strrchr(path, '/');
+	int dir = safemove_folder(tmp, &lt), old, aside, err, r = SAFEMOVE_NOT;
+	struct stat was;
+
+	if (dir < 0) return false;
+	lp = lp ? lp + 1 : path;
+	/* Held, so that its number stays its own until the rename is made */
+	old = openat(dir, lp, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+	if (old >= 0 && fstat(old, &was)) memset(&was, 0, sizeof was);
+	if ((aside = leftover_apart_at(dir, lp)) >= 0) r = safemove_synced_at(dir, lt, dir, lp);
+	err = errno;
+	if (r == SAFEMOVE_NOT && aside > 0 && old >= 0) name_back(dir, lp, &was);
+	if (old >= 0) close(old);
+	errno = err;
+	safemove_close(dir);
+	/* A filesystem with no sync of folders says EINVAL, as in pf_dir_sync */
+	return r == SAFEMOVE_DONE || (r == SAFEMOVE_UNSYNCED && errno == EINVAL);
 }
 
 bool pf_copy(const char *from, const char *to, bool sync)
