@@ -24,7 +24,7 @@ bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
 echo "check-portstate: tools/portstate.c"
 
 # 1.
-grep -q '^\$(BUILD)/portstate: \$(PORTSTATE_SRC) src/procstates.h$' mk/cross.mk &&
+grep -q '^\$(BUILD)/portstate: \$(PORTSTATE_SRC) src/procstates.h src/leftover.h src/safemove.h$' mk/cross.mk &&
 	grep -q '\$(if \$(filter ports,\$(ZYDEV_HELPERS)),\$(BUILD)/portstate)' mk/cross.mk &&
 	ok "mk/cross.mk builds portstate for the helper \"ports\"" ||
 	bad "mk/cross.mk does not build portstate for the helper \"ports\""

@@ -53,6 +53,7 @@
 #include <unistd.h>
 #include <linux/loop.h>
 
+#include "leftover.h"
 #include "procfile.h"
 #include "procstates.h"
 
@@ -83,6 +84,7 @@
 #define F_SAVES    "saves"     /* the port's own files in this state: "N<tab>PATH"; file N is pfile.N */
 #define MAX_TREE   256
 /* The port's own files: how many are looked at, how many and how much go into one state */
+#define TAIL       56          /* a state's last bytes, which say which state a note belongs to */
 #define MAX_SEEN   20000
 #define MAX_SAVES  4096
 #define SAVES_MAX  (64u << 20)
@@ -1193,6 +1195,49 @@ static void parent_of(const char *path, char *dir, size_t n)
 	else snprintf(dir, n, "%.*s", s == path ? 1 : (int)(s - path), path);
 }
 
+static const char *base_of(const char *path)
+{
+	const char *s = strrchr(path, '/');
+
+	return s ? s + 1 : path;
+}
+
+/* On FAT and exFAT a rename that the power cut off can leave two names on
+ * one data: writing over one of them, or removing it, then takes the
+ * other's data (src/leftover.h). So every file the helper writes beside
+ * another and renames over it goes through these two.
+ *
+ * `beside` (in `path`'s folder) free to be written: gone, or kept aside when
+ * it may be `path`'s own data. False: it stays, and is not to be written. */
+static bool beside_clear(const char *beside, const char *path)
+{
+	char dir[1024];
+	int  d, r;
+
+	parent_of(path, dir, sizeof dir);
+	if ((d = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0) return false;
+	r = leftover_drop_at(d, base_of(beside), d, base_of(path));
+	close(d);
+	if (r != 0) say("%s is left as it is: it may hold the data of %s", beside, path);
+	return r == 0;
+}
+
+/* `beside`, whole on the card, into `path`'s place, written out. 0; 1 when
+ * it is renamed and that is not on the card yet; -1 when `path` is as it was. */
+static int beside_into(const char *beside, const char *path)
+{
+	char dir[1024];
+	int  d, r;
+
+	parent_of(path, dir, sizeof dir);
+	if ((d = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0) return -1;
+	r = leftover_apart_at(d, base_of(path));
+	close(d);
+	if (r < 0) { say("%s cannot be replaced: it is not known whether it shares its data", path); return -1; }
+	r = safe_rename(beside, path);
+	return r == SAFEMOVE_DONE ? 0 : r == SAFEMOVE_NOT ? -1 : 1;
+}
+
 static bool text_file(const char *work, const char *name, char *text, size_t n, bool write)
 {
 	char  path[1100];
@@ -1241,21 +1286,31 @@ static size_t memory_free(void)
 static void tmp_clean(const char *dir)
 {
 	const char *name = strrchr(g_script, '/');
+	char   found[64][256];
 	struct dirent *e;
 	size_t k;
+	int    n_found = 0, i;
 	DIR   *d = opendir(dir);
 
 	if (!d) return;
 	name = name ? name + 1 : g_script;
 	k = strlen(name);
-	while ((e = readdir(d))) {
+	/* Listed first: the folder is not changed while it is read */
+	while ((e = readdir(d)) && n_found < 64) {
 		size_t n = strlen(e->d_name);
-		char   path[1400];
 
-		if (n < k + 11 || strncmp(e->d_name, name, k) || e->d_name[k] != '.' ||
+		if (n < k + 11 || n >= sizeof found[0] || strncmp(e->d_name, name, k) || e->d_name[k] != '.' ||
 		    strcmp(e->d_name + n - 10, ".state.tmp") != 0) continue;
-		snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
-		if (!unlink(path)) say("removed %s, what a save that was cut left", path);
+		strcpy(found[n_found++], e->d_name);
+	}
+	for (i = 0; i < n_found; i++) {
+		char state[256];
+
+		/* Its state's name: the power may have gone inside the rename, and
+		 * then this name can be that state's own data */
+		snprintf(state, sizeof state, "%.*s", (int)strlen(found[i]) - 4, found[i]);
+		if (leftover_drop_at(dirfd(d), found[i], dirfd(d), state) == 0)
+			say("%s/%s, what a save that was cut left, is out of the way", dir, found[i]);
 	}
 	closedir(d);
 }
@@ -1267,7 +1322,7 @@ static uint64_t g_play_sec, g_play_nr;   /* what the caller notes with this save
 static bool state_write(const char *path, size_t *bytes)
 {
 	uint8_t mark[SF_SAVEMARK] = { 'D', 'S', 'R', 'M' }, key[SK_KEY];
-	char    tmp[1300], dir[1024];
+	char    tmp[1300];
 	struct stat st;
 	size_t  raw;
 	int     i;
@@ -1280,17 +1335,17 @@ static bool state_write(const char *path, size_t *bytes)
 		mark[16 + i] = (uint8_t)(g_play_nr >> (8 * i));
 	}
 	snprintf(tmp, sizeof tmp, "%s.tmp", path);
-	parent_of(path, dir, sizeof dir);
+	if (!beside_clear(tmp, path)) return false;
 	if (!key_get(key) || !pf_write(tmp, g_work, CORE_NAME, system_build(), mark, key, &raw)) {
 		unlink(tmp);
 		return false;
 	}
-	if (rename(tmp, path) != 0) {
+	if ((i = beside_into(tmp, path)) < 0) {
 		unlink(tmp);
 		return false;
 	}
 	/* From here the state at `path` is the new one, and the one before is gone */
-	if (!pf_dir_sync(dir)) say("%s is saved, but its folder was not synced: %s", path, strerror(errno));
+	if (i > 0) say("%s is saved, but its new name was not written out: %s", path, strerror(errno));
 	*bytes = stat(path, &st) ? 0 : (size_t)st.st_size;
 	return true;
 }
@@ -1353,8 +1408,9 @@ typedef struct { uint64_t name; int64_t size, sec, nsec; } seen;
 static seen *g_seen;               /* the files as they were at the start, sorted by name */
 static int   g_seen_n;
 static bool  g_seen_ok;
-static char *g_last_list;          /* the last state saved here: its files, and its path */
-static char  g_last_state[1200];
+static char *g_last_list;          /* the last state saved here: its files, its folder, its last bytes */
+static char  g_last_dir[1024];
+static char  g_last_tail[TAIL * 2 + 1];
 
 static uint64_t sum64(uint64_t h, const void *data, size_t n)
 {
@@ -1642,7 +1698,8 @@ static const char *saves_back(const char *work)
 		parent_of(path, dir, sizeof dir);
 		for (slash = dir + 1; (slash = strchr(slash, '/')); slash++) { *slash = '\0'; mkdir(dir, 0755); *slash = '/'; }
 		mkdir(dir, 0755);
-		if (!copy_file(from, tmp, true) || rename(tmp, path) != 0) {
+		if (!beside_clear(tmp, path)) no = "failed";
+		else if (!copy_file(from, tmp, true) || beside_into(tmp, path) < 0) {
 			say("%s could not be put back: %s", path, strerror(errno));
 			unlink(tmp);
 			no = "failed";
@@ -1714,15 +1771,44 @@ static bool keep_back(void)
  * what the state knows. With the note that was written as the port ended,
  * the files must be as the port left them; without it (a power cut), as
  * the state's own copies. NULL, or "newer". */
+/* The one note of a port's files: NAME.left.states in the states' folder */
+static void note_path(const char *dir, char *out, size_t n)
+{
+	snprintf(out, n, "%s/%s.left.states", dir, base_of(g_script));
+}
+
+/* A state's last bytes, in hex: the name a note knows its state by. The
+ * launcher gives a state another file name after the save. */
+static bool state_tail(const char *state, char hex[TAIL * 2 + 1])
+{
+	unsigned char raw[TAIL];
+	struct stat st;
+	int  fd = open(state, O_RDONLY | O_CLOEXEC), i;
+	bool ok;
+
+	if (fd < 0) return false;
+	ok = fstat(fd, &st) == 0 && st.st_size >= TAIL && pread(fd, raw, TAIL, st.st_size - TAIL) == TAIL;
+	close(fd);
+	for (i = 0; ok && i < TAIL; i++) snprintf(hex + 2 * i, 3, "%02x", raw[i]);
+	return ok;
+}
+
 static const char *saves_same(const char *state, const char *work)
 {
-	char note[1300], list[1100], *text, *at, *path;
+	char note[1300], dir[1024], list[1100], tail[TAIL * 2 + 1], *text, *at, *path;
 	const char *no = NULL;
 	int  num;
 
-	snprintf(note, sizeof note, "%s.files", state);
-	if ((text = slurp(note, &(size_t){ 0 }))) {
-		for (at = text; !no && *at; ) {
+	parent_of(state, dir, sizeof dir);
+	note_path(dir, note, sizeof note);
+	text = slurp(note, &(size_t){ 0 });
+	/* The note is this state's only when its first line is this state's last bytes */
+	if (text && (!state_tail(state, tail) || strncmp(text, tail, TAIL * 2) != 0 || text[TAIL * 2] != '\n')) {
+		free(text);
+		text = NULL;
+	}
+	if (text) {
+		for (at = text + TAIL * 2 + 1; !no && *at; ) {
 			char *nl = strchr(at, '\n'), *end;
 			long long size = strtoll(at, &end, 10);
 			uint64_t sum = strtoull(end, &end, 16), now;
@@ -1762,14 +1848,18 @@ static const char *saves_same(const char *state, const char *work)
  * here, beside that state. A resume reads it (saves_same). */
 static void saves_left(void)
 {
-	char note[1300], tmp[1400], *at, *path;
+	char note[1300], tmp[1400], tail[TAIL * 2 + 1], *at, *path;
 	FILE *f;
 	int   num;
 
-	if (!g_last_state[0] || !g_last_list) return;
-	snprintf(note, sizeof note, "%s.files", g_last_state);
+	if (!g_last_tail[0] || !g_last_list) return;
+	note_path(g_last_dir, note, sizeof note);
 	snprintf(tmp, sizeof tmp, "%s.tmp", note);
-	if (!(f = fopen(tmp, "we"))) return;
+	/* Once: the helper's end can be asked for twice */
+	memcpy(tail, g_last_tail, sizeof tail);
+	g_last_tail[0] = '\0';
+	if (!beside_clear(tmp, note) || !(f = fopen(tmp, "we"))) return;
+	fprintf(f, "%s\n", tail);
 	for (at = g_last_list; (at = saves_next(at, &num, &path)); ) {
 		uint64_t sum;
 		int64_t  size;
@@ -1777,8 +1867,23 @@ static void saves_left(void)
 		if (file_sum(path, &sum, &size)) fprintf(f, "%lld\t%llx\t%s\n", (long long)size, (unsigned long long)sum, path);
 	}
 	if (fflush(f) != 0 || fsync(fileno(f)) != 0) { fclose(f); unlink(tmp); return; }
-	if (fclose(f) != 0 || rename(tmp, note) != 0) unlink(tmp);
-	g_last_state[0] = '\0';
+	if (fclose(f) != 0 || beside_into(tmp, note) < 0) unlink(tmp);
+}
+
+/* The note says how the port left the files of an older state: gone before
+ * a new state is written */
+static void note_drop(const char *dir)
+{
+	char note[1300];
+	int  d, r;
+
+	note_path(dir, note, sizeof note);
+	if ((d = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0) return;
+	/* Not removed when it may share its data with another name: it is then
+	 * moved aside, and a note that stays is only read for its own state */
+	r = leftover_apart_at(d, base_of(note));
+	if (r == 0) unlinkat(d, base_of(note), 0);
+	close(d);
 }
 
 /* ---- what the socket asks ------------------------------------------- */
@@ -1909,16 +2014,13 @@ static void do_save(const char *path, char *out, size_t n)
 	ok = ok && saves_note(g_work);
 	/* It goes on, to its read of the pipe: it waits there, let go, for "goon" */
 	tree_signal(g_cur.root, SIGCONT);
-	if (ok) {
-		/* The note of an older state under this name says nothing about the new one */
-		char note[1300];
-
-		snprintf(note, sizeof note, "%s.files", path);
-		unlink(note);
-	}
+	g_last_tail[0] = '\0';
+	if (ok) note_drop(dir);
 	ok = ok && state_write(path, &bytes);
 	if (ok) {
-		snprintf(g_last_state, sizeof g_last_state, "%s", path);
+		/* Its last bytes now: the launcher gives the file another name after this answer */
+		snprintf(g_last_dir, sizeof g_last_dir, "%s", dir);
+		if (!state_tail(path, g_last_tail)) g_last_tail[0] = '\0';
 		snprintf(out, n, "saved %.0f %zu", now_ms() - t0, bytes);
 	} else snprintf(out, n, "no failed");
 }

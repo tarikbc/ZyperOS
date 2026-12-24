@@ -307,7 +307,7 @@ $(BUILD)/portroot: tools/portroot.c src/portroot.c src/portroot.h
 # (src/procstates.h)
 PORTSTATE_SRC := tools/portstate.c diatom/src/procfile.c diatom/src/statekey.c diatom/src/statefile.c \
                  diatom/vendor/lz4/lz4.c
-$(BUILD)/portstate: $(PORTSTATE_SRC) src/procstates.h
+$(BUILD)/portstate: $(PORTSTATE_SRC) src/procstates.h src/leftover.h src/safemove.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -iquote src -iquote diatom/src -iquote diatom/vendor/lz4 \
 	      $(LDFLAGS) -o $@ $(PORTSTATE_SRC)
