@@ -1343,11 +1343,23 @@ def gpu_package(h):
     return next((d for d in GPU_DRIVERS if h.img.on("BR2_PACKAGE_" + d[0])), None)
 
 
-def mesa_option(name):
-    """What plastron's Mesa is built with for -D<name>=, "" for none of it"""
+def mesa_option(name, image=None):
+    """What plastron's Mesa is built with for -D<name>=, "" for none of it. A
+    part the .mk gives only where an option of the package is on, as
+    `$(if $(BR2_PACKAGE_X),part)`, counts for an image that has that option"""
     path = BR / "package" / "mesa3d-px2" / "mesa3d-px2.mk"
-    m = re.search(r"-D%s=([\w,-]*)" % re.escape(name), path.read_text()) if path.exists() else None
-    return m.group(1) if m else ""
+    m = re.search(r"-D%s=(.*?)[ \t]*\\?$" % re.escape(name), path.read_text(), re.M) if path.exists() else None
+    if not m:
+        return ""
+    value = re.sub(r"\$\(if \$\((\w+)\),((?:\$\(comma\)|[\w-])*)\)",
+                   lambda x: x.group(2).replace("$(comma)", ",") if image and image.on(x.group(1)) else "", m.group(1))
+    if "$" in value:
+        raise SystemExit(f"feature-matrix: {rel(path)}'s -D{name}= has make words that mesa_option does not read: {m.group(1)}")
+    return value
+
+
+# Mesa's Vulkan drivers, as people call them
+VULKAN_NAMES = {"panfrost": "PanVK"}
 
 
 def chip(h):
@@ -1402,7 +1414,7 @@ def gpu_driver(h):
     version = package_version(driver[1]) or ""
     # Imagination's and Arm's versions end in a build's number
     short = re.match(r"\d+\.\d+|r\d+p\d+", version).group(0) if driver[3] != "open" and re.match(r"\d+\.\d+|r\d+p\d+", version) else version
-    name = driver[2].format(driver=mesa_option("gallium-drivers").split(",")[0].capitalize())
+    name = driver[2].format(driver=mesa_option("gallium-drivers", h.img).split(",")[0].capitalize())
     cell = yes(f"{name} {short}, {driver[3]}".replace("  ", " "))
     cell.how = f"`BR2_PACKAGE_{driver[0]}` in its image, version {version or 'not said'} in `package/{driver[1]}/{driver[1]}.mk`"
     return cell
@@ -1420,7 +1432,7 @@ def gles(h):
 def driver_gl(h):
     driver = gpu_package(h)
     if driver and driver[3] == "open":
-        if mesa_option("opengl") == "true" and mesa_option("gallium-drivers"):
+        if mesa_option("opengl", h.img) == "true" and mesa_option("gallium-drivers", h.img):
             return yes()
         return no("plastron's Mesa is built without desktop OpenGL (`-Dopengl` in `package/mesa3d-px2/mesa3d-px2.mk`)")
     return no(f"its driver is {'`package/' + driver[1] + '`' if driver else 'none the table knows'}, which brings "
@@ -1430,10 +1442,12 @@ def driver_gl(h):
 def vulkan(h):
     driver = gpu_package(h)
     if driver and driver[3] == "open":
-        got = mesa_option("vulkan-drivers")
+        got = mesa_option("vulkan-drivers", h.img).split(",")[0]
         if got:
-            return yes(got.split(",")[0].capitalize())
-        return no("plastron's Mesa is built with no Vulkan driver (`-Dvulkan-drivers=` is empty in "
+            cell = yes(f"{VULKAN_NAMES.get(got, got.capitalize())}, Mesa's")
+            cell.how = "`-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`, as its image's options give it"
+            return cell
+        return no("plastron's Mesa is built with no Vulkan driver for its image (`-Dvulkan-drivers=` in "
                   "`package/mesa3d-px2/mesa3d-px2.mk`)")
     return no(f"its driver's package (`package/{driver[1]}`) installs no Vulkan library and no loader file"
               if driver else "its image carries no GPU driver that the table knows")
@@ -1952,10 +1966,7 @@ PLUMBING = {
     "libpulse": "libraries PortMaster's ports load",
     "libudev-zero": "a library PortMaster's ports load",
     "libxml2-compat": "a library PortMaster's ports load",
-    "mali-g57": "the Smart Pro S's GPU libraries",
-    "mesa3d-px2": "the Rockchip images' GPU driver",
     "powerkey": "the power key",
-    "pvr-ge8300": "the A133 images' GPU libraries",
     "px2sim": "the QEMU image's stand-in hardware",
     "rg35xxsp-rootswitch": "the RG35XX SP's first program, which finds the root",
     "smartpros-kmods": "the Smart Pro S's kernel modules (Wi-Fi and Bluetooth)",
