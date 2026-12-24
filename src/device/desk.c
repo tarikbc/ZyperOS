@@ -1038,6 +1038,11 @@ static bool g_ram_slow, g_ram_slow_pressed;
 
 void desk_note_ram(bool slow) { g_ram_slow = slow; }
 
+/* MP4's looks on the card for a cover, so far */
+static unsigned g_cover_looks;
+
+void desk_note_cover_looks(unsigned n) { g_cover_looks = n; }
+
 /* Zyper's song pop-up, up or not, as the shelf last drew it */
 static bool g_songpop_up;
 
@@ -1214,7 +1219,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s,"
 		          "\"libpop\":{\"up\":%s,\"ms\":%u,\"head\":\"%s\",\"body\":\"%s\"},"
 		          "\"arrivals\":%u,\"came\":\"%s\",\"stick_gains\":%s,\"osd\":[%d,%d],\"osd_done\":%s,"
-		          "\"every\":[%u,%u]}",
+		          "\"every\":[%u,%u],\"cover_looks\":%u}",
 		      plat_profile()->id, g_pw, g_ph, g_zoom * g_ratio, face_on() ? "true" : "false", g_hz,
 		      fps_last_second(), held, g_focus_screen, g_focus_cursor, g_focus_name, colors,
 		      g_game ? "true" : "false", g_lit ? "true" : "false", g_dim ? "true" : "false", trail,
@@ -1222,7 +1227,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false",
 		      g_libpop_up ? "true" : "false", g_libpop_ms, g_libpop_head, g_libpop_body, g_arrivals, g_came,
 		      gains, osd_kind, osd_level, plat_osd_is_done() ? "true" : "false",
-		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN]);
+		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN], g_cover_looks);
 	} else if (!strcmp(verb, "press") || !strcmp(verb, "release") || !strcmp(verb, "tap") ||
 	           !strcmp(verb, "latency")) {
 		Uint32 m = chord(a1);
