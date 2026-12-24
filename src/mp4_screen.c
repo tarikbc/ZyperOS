@@ -142,7 +142,7 @@ bool cover_file(int al, char *out, size_t n)
 		looked();
 		g_found.fit[al] = mp4art_image_fits(out) ? FIT_YES : FIT_NO;
 		if (g_found.fit[al] == FIT_NO) {
-			fprintf(stderr, "mp4: a cover too large to show, or no JPEG or PNG: %s\n", out);
+			fprintf(stderr, "mp4: a cover too large to show, or of a kind whose size is not read: %s\n", out);
 			g_cov[al].st = COV_NONE;
 			if (g_mp4.albums[al].singles) found_keep(al, "");
 		}

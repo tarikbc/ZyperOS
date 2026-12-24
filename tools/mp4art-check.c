@@ -168,7 +168,9 @@ static void the_sizes(void)
 	      "JPEG, past the segments before its frame: %dx%d", w, h);
 	f = fopen(p, "wb"); fputs("GIF89a....................", f); fclose(f);
 	CHECK(!mp4art_image_size(p, &w, &h), "anything else is no size");
-	CHECK(!mp4art_image_fits(p), "a picture of a kind whose size is not read (it could be of any size) was let through");
+	CHECK(!mp4art_image_fits(p), "a file that only begins as a GIF was let through");
+	f = fopen(p, "wb"); fputs("P6 12000 12000 255 a picture of a kind whose size is not read", f); fclose(f);
+	CHECK(!mp4art_image_size(p, &w, &h) && !mp4art_image_fits(p), "a picture of a kind whose size is not read (it could be of any size) was let through");
 	/* A JPEG with bytes that are no marker between two segments, which its decoder passes
 	 * over: measured all the same, so a cover that opens is not turned away */
 	{
@@ -187,6 +189,83 @@ static void the_sizes(void)
 		CHECK(mp4art_image_size(p, &w, &h) && w == 800 && h == 600 && mp4art_image_fits(p), "a JPEG with stray bytes: %dx%d", w, h);
 		f = fopen(p, "wb"); fwrite(wide, 1, sizeof wide, f); fclose(f);
 		CHECK(mp4art_image_size(p, &w, &h) && w == 12000 && h == 100 && !mp4art_image_fits(p), "a JPEG too wide: %dx%d", w, h);
+	}
+	/* The size is the one the decoder comes to. A marker with no length (a restart, TEM, a
+	 * stuffed zero) is two bytes to it: read as a segment with a length, the walk went to
+	 * wherever the next two bytes said, where a small frame could stand for a huge one */
+	{
+		static const unsigned char big[] = { 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x2E, 0xE0, 0x2E, 0xE0 };   /* 12000 x 12000 */
+		static const unsigned char decoy[] = { 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x00, 0x64 }; /* 100 x 100 */
+		static const unsigned char lone[] = { 0xD0, 0x01, 0x00, 0xD7 };
+		static unsigned char file[70000];
+		size_t k;
+
+		for (k = 0; k < sizeof lone; k++) {
+			memset(file, 0, sizeof file);
+			file[0] = 0xFF; file[1] = 0xD8; file[2] = 0xFF; file[3] = lone[k];
+			memcpy(file + 4, big, sizeof big);
+			/* where a length of 0xFFC0 read at the marker would land */
+			memcpy(file + 4 + 0xFFC0, decoy, sizeof decoy);
+			f = fopen(p, "wb"); fwrite(file, 1, sizeof file, f); fclose(f);
+			CHECK(mp4art_image_size(p, &w, &h) && w == 12000 && h == 12000 && !mp4art_image_fits(p),
+			      "a JPEG with the marker FF %02X before its frame: %dx%d", lone[k], w, h);
+		}
+		/* A second start of image, the end, or a scan before any frame: no JPEG to measure */
+		{
+			static const unsigned char two[] = { 0xFF, 0xD8, 0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x00, 0x64 };
+			static const unsigned char scan[] = { 0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x04, 0, 0, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x00, 0x64 };
+
+			f = fopen(p, "wb"); fwrite(two, 1, sizeof two, f); fclose(f);
+			CHECK(!mp4art_image_size(p, &w, &h) && !mp4art_image_fits(p), "a JPEG with two starts was measured");
+			f = fopen(p, "wb"); fwrite(scan, 1, sizeof scan, f); fclose(f);
+			CHECK(!mp4art_image_size(p, &w, &h), "a JPEG with a scan before its frame was measured");
+		}
+	}
+	/* The other kinds a file under a cover's name is shown as today: a GIF by its first
+	 * picture's own size (not the screen's in its head), a BMP of either header, a WebP of
+	 * each of its three kinds. Each has the limit, and none is turned away for its kind */
+	{
+		static const unsigned char gif[] = {
+			'G', 'I', 'F', '8', '9', 'a', 0x0A, 0x00, 0x0A, 0x00, 0x80, 0, 0,       /* a screen of 10 x 10, two colors */
+			0, 0, 0, 255, 255, 255,
+			0x21, 0xF9, 0x04, 0, 0, 0, 0, 0x00,                                     /* an extension, one block */
+			0x21, 0xFE, 0x02, 'h', 'i', 0x03, 'y', 'o', 'u', 0x00,                  /* a comment, two blocks */
+			0x2C, 0, 0, 0, 0, 0x40, 0x1F, 0x70, 0x17, 0x00,                         /* the picture: 8000 x 6000 */
+		};
+		static const unsigned char gif_ok[] = {
+			'G', 'I', 'F', '8', '7', 'a', 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0, 0,       /* a screen of 65535, no colors */
+			0x2C, 0, 0, 0, 0, 0x20, 0x03, 0x58, 0x02, 0x00,                         /* the picture: 800 x 600 */
+		};
+		static const unsigned char bmp_core[] = { 'B', 'M', 0, 0, 0, 0, 0, 0, 0, 0, 26, 0, 0, 0, 12, 0, 0, 0, 0x20, 0x03, 0x58, 0x02, 1, 0, 24, 0 };
+		static const unsigned char bmp_info[] = { 'B', 'M', 0, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0,
+		                                          0x20, 0x03, 0, 0, 0xA8, 0xFD, 0xFF, 0xFF, 1, 0, 24, 0, 0, 0 };          /* 800 x -600 */
+		static const unsigned char bmp_big[] = { 'B', 'M', 0, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0,
+		                                         0xE0, 0x2E, 0, 0, 0x64, 0, 0, 0, 1, 0, 24, 0, 0, 0 };                    /* 12000 x 100 */
+		static const unsigned char webp_x[] = { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P', 'V', 'P', '8', 'X', 10, 0, 0, 0,
+		                                        0, 0, 0, 0, 0x1F, 0x03, 0x00, 0x57, 0x02, 0x00, 0, 0 };                   /* 800 x 600 */
+		static const unsigned char webp_l[] = { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P', 'V', 'P', '8', 'L', 10, 0, 0, 0,
+		                                        0x2F, 0x1F, 0xC3, 0x95, 0x00, 0, 0, 0, 0, 0, 0, 0 };                      /* 800 x 600 */
+		static const unsigned char webp_v[] = { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P', 'V', 'P', '8', ' ', 10, 0, 0, 0,
+		                                        0, 0, 0, 0x9D, 0x01, 0x2A, 0xE0, 0x2E, 0x64, 0x00, 0, 0 };                /* 12000 x 100 */
+		const struct { const unsigned char *b; size_t n; int w, h; const char *what; } kinds[] = {
+			{ gif, sizeof gif, 8000, 6000, "a GIF, its picture larger than its screen" },
+			{ gif_ok, sizeof gif_ok, 800, 600, "a GIF, its picture smaller than its screen" },
+			{ bmp_core, sizeof bmp_core, 800, 600, "a BMP with the short header" },
+			{ bmp_info, sizeof bmp_info, 800, 600, "a BMP top to bottom" },
+			{ bmp_big, sizeof bmp_big, 12000, 100, "a BMP too wide" },
+			{ webp_x, sizeof webp_x, 800, 600, "a WebP, extended" },
+			{ webp_l, sizeof webp_l, 800, 600, "a WebP, lossless" },
+			{ webp_v, sizeof webp_v, 12000, 100, "a WebP, lossy, too wide" },
+		};
+		size_t k;
+
+		for (k = 0; k < sizeof kinds / sizeof kinds[0]; k++) {
+			f = fopen(p, "wb"); fwrite(kinds[k].b, 1, kinds[k].n, f); fclose(f);
+			w = h = 0;
+			CHECK(mp4art_image_size(p, &w, &h) && w == kinds[k].w && h == kinds[k].h, "%s: %dx%d", kinds[k].what, w, h);
+			CHECK(mp4art_image_fits(p) == (kinds[k].w <= MP4ART_MAX_SIDE && kinds[k].h <= MP4ART_MAX_SIDE), "%s: fits %d",
+			      kinds[k].what, (int)mp4art_image_fits(p));
+		}
 	}
 	/* A cover's size is its header's word: one past the longest side is not decoded */
 	{
