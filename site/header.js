@@ -82,12 +82,36 @@
     });
   }
 
+  // A tip that arrived and has no answer yet: a note to its thank-you page. The
+  // Board is asked only in a browser that opened Stripe from the tip page,
+  // which the cookie zb_tip_ask says and nothing else (portal/src/tips.js)
+  if (/(?:^|; )zb_tip_ask=1/.test(document.cookie) && !location.pathname.startsWith('/tips/')) {
+    fetch('/board/tips/ask.json').then(r => r.ok ? r.json() : null).then(answer => {
+      if (!answer || !answer.ask) return;
+      const bar = document.createElement('aside'), heart = document.createElement('img'), go = document.createElement('a'), no = document.createElement('button');
+      bar.className = 'lang-offer tip-ask';
+      heart.src = '/pixel/icons/heart.png';
+      heart.alt = '';
+      go.href = '/tips/thanks';
+      go.textContent = t('Your tip arrived. Show your name?');
+      no.type = 'button';
+      no.textContent = t('Close');
+      no.addEventListener('click', () => { document.cookie = 'zb_tip_ask=; Path=/; Max-Age=0; Secure; SameSite=Lax'; bar.remove(); });
+      bar.setAttribute('aria-label', go.textContent);
+      bar.append(heart, go, no);
+      // One bar at the foot at a time: the language's comes back on the next page
+      document.querySelector('.lang-offer')?.remove();
+      document.body.append(bar);
+    }).catch(() => { /* the next page asks again */ });
+  }
+
   // A visitor whose browser asks for another of the site's languages is
   // offered this page in it, in its own words, at the foot of the screen,
   // where it moves nothing. A pick in the globe or a footer's list, or No, is
   // kept: the offer does not come back. The pick is one for the whole site
   // and the Board (its cookie, zy_lang: portal/src/i18n.js), so it holds from
-  // page to page: a link that still leads to another language is put right.
+  // page to page: a link that still leads to another language is put right
+  // before the page is drawn, by the script first in its head (mk/site_header.py).
   try {
     const list = [...header.querySelectorAll('.zy-lang a[hreflang]')];
     const here = document.documentElement.lang.toLowerCase();
@@ -107,15 +131,10 @@
       try { kept = localStorage.getItem('zyperos-language'); } catch { /* a private window */ }
       if (kept) keep(kept);
     }
-    // Here from a page of ours, in another language than the pick: this page in it, when it has one
-    const mine = kept && named(kept), current = named(here);
-    const page = a => { const code = a.hreflang.toLowerCase(), path = new URL(a.href).pathname; return code === 'en' ? path : path.replace(`/${code}/`, '/'); };
-    if (mine && current && mine !== current && page(mine) === page(current) && page(current) === page({ hreflang: here, href: location.href })
-      && document.referrer.startsWith(location.origin + '/')) location.replace(mine.getAttribute('href') + location.search + location.hash);
     // The Board has one address: a page read in a language takes it there
     if (list.length && here !== 'en') for (const type of ['click', 'auxclick']) document.addEventListener(type, event => {
       const link = event.target.closest?.('a[href]');
-      if (link && link.origin === location.origin && /^\/board(\/|$)/.test(link.pathname)) keep(here);
+      if (link && link.origin === location.origin && /^\/(board(\/|$)|tips\/)/.test(link.pathname)) keep(here);
     }, true);
     if (wanted && wanted.hreflang.toLowerCase() !== here && !kept && !document.querySelector('meta[name=robots][content=noindex]')) {
       const bar = document.createElement('aside');

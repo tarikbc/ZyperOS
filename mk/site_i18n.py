@@ -26,7 +26,9 @@ social card locale, a <base> so its pictures and scripts are the home page's,
 links to its own sections, hreflang links to every language (on the English
 page too), and the language list (<!--i18n:languages-->). A text with no
 translation stays English on the page; --check (and mk/blog.py --check)
-fails on it, and on a translation no text uses any more.
+fails on it, and on a translation no text uses any more. An element with
+data-own-words brings its own in each language (mk/site_videos.py): its texts
+are not the page's.
 
 The download page (PAGES) is in each language too, at /<dir>/download/, from
 its own table, site/i18n/download/<code>.json, and the t() words of
@@ -152,7 +154,7 @@ def segments(page, skip=SKIP, inline=INLINE):
                 out.append(("attr", node["start"] + m.start(1), node["start"] + m.end(1), html.unescape(m.group(1))))
 
     def walk(node):
-        if node["tag"] in skip or node["attrs"].get("translate") == "no":
+        if node["tag"] in skip or node["attrs"].get("translate") == "no" or "data-own-words" in node["attrs"]:
             return
         if node["tag"] != "#root":
             attrs(node)
@@ -188,10 +190,10 @@ def device_texts(data):
 
 # Pages beside the home page in every language too: /<dir>/<name>/, each from
 # its own table, site/i18n/<name>/<code>.json, with the t() words of its scripts
-PAGES = {"download": ("downloads.js", "header.js")}
+PAGES = {"download": ("downloads.js", "header.js"), "tip": ("tip.js", "header.js"), "fix": ("header.js",)}
 # The parts of the site with an address in every language: a page's links to
 # them, and its header's, stay in its language
-LOCAL = "|".join(["blog", "handhelds", *PAGES])
+LOCAL = "|".join(["blog", "handhelds", "docs", *PAGES])
 
 
 def script_words(names=SCRIPTS):
@@ -367,6 +369,26 @@ def lang_menu(current, hrefs, word):
             f'<ul>{items}</ul></details></li>')
 
 
+# First in the head, before anything is drawn: a visitor who comes from a page
+# of ours goes on in the language they picked (the zy_lang cookie; before it,
+# localStorage: site/header.js), when this page has a copy in it. The page
+# stays hidden on the way, so its own language is never seen, and shows again
+# if the other page does not come. Any other way in opens the page as it is.
+PICKED = '''<script>(function(p){try{var d=document,r=d.documentElement,k=(d.cookie.match(/(?:^|; )zy_lang=([\\w-]+)/)||[])[1];
+if(!k)try{k=localStorage.getItem('zyperos-language')}catch(e){}
+k=String(k||'').toLowerCase();if(!p[k]||k===r.lang.toLowerCase()||d.referrer.indexOf(location.origin+'/'))return;
+var show=function(){r.style.visibility=''};r.style.visibility='hidden';setTimeout(show,4000);addEventListener('pageshow',function(e){if(e.persisted)show()});
+location.replace(p[k]+location.search+location.hash)}catch(e){}})(%s)</script>
+'''
+
+
+def picked_first(page, hrefs):
+    """The page with PICKED first in its head, after its charset. hrefs:
+    {code: path} of the page in each language it has"""
+    script = PICKED % json.dumps({L["hreflang"].lower(): hrefs[L["code"]] for L in LANGS if L["code"] in hrefs}, separators=(",", ":"))
+    return re.sub(r"<head>\n?(\s*<meta charset[^>]*>\n?)?", lambda m: m.group(0) + script, page, count=1)
+
+
 def alternates(hrefs=None):
     """hreflang links to each language's address of a page (hrefs: {code:
     path}; the home pages when none), and English as the default"""
@@ -425,7 +447,9 @@ def translate(page, lang):
     out = re.sub(r'(<link rel="canonical" href=")[^"]*(")', rf"\g<1>{SITE}{here}\2", out, count=1)
     out = re.sub(r'(<meta property="og:url" content=")[^"]*(")', rf"\g<1>{SITE}{here}\2", out, count=1)
     out = re.sub(r'(<meta property="og:locale" content=")[^"]*(")', rf'\g<1>{lang["og"]}\2', out, count=1)
-    # Its pictures, styles and scripts are the home page's; its own sections' links stay on it
+    # Shared with the picture in its language (tools/site-og.py)
+    out = out.replace(f'{SITE}/og/en/', f'{SITE}/og/{lang["dir"]}/')
+    # Its other pictures, styles and scripts are the home page's; its own sections' links stay on it
     out = out.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="/">', 1)
     out = re.sub(r'href="/?#', f'href="{here}#', out)
     # The header's home is this language's home
@@ -448,7 +472,7 @@ def page_build(out, name):
     canonical = re.search(r'<link rel="canonical" href="[^"]*">', english)
     if not canonical:
         fail(f"/{name}/ has no canonical link")
-    english = english[:canonical.end()] + "\n" + alternates(hrefs) + english[canonical.end():]
+    english = picked_first(english[:canonical.end()] + "\n" + alternates(hrefs) + english[canonical.end():], hrefs)
     gaps = {}
     for lang in LANGS:
         here = hrefs[lang["code"]]
@@ -466,6 +490,7 @@ def page_build(out, name):
             page = page.replace('<html lang="en"', f'<html lang="{lang["hreflang"]}"', 1)
             page = re.sub(r'(<link rel="canonical" href=")[^"]*(")', rf"\g<1>{url}\2", page, count=1)
             page = re.sub(r'(<meta property="og:url" content=")[^"]*(")', rf"\g<1>{url}\2", page, count=1)
+            page = page.replace(f'{SITE}/og/en/', f'{SITE}/og/{lang["dir"]}/')
             said = {w: said_table[w] for w in script_words(PAGES[name]) if said_table.get(w)}
             said_json = json.dumps(said, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
             page = page.replace("</head>", f'<script type="application/json" id="page-words">{said_json}</script>\n</head>', 1)

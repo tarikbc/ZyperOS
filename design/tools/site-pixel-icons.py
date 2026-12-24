@@ -3,10 +3,11 @@
 steps), drawn as the ZyperOS videos draw theirs (video/src/kit/icons.ts): a
 20 x 20 grid, flat colours lit from the left and shaded on the right, and an
 outline in a dark shade of the icon's own colour. The padlock is the kit's
-own, reviewed for the videos; the microSD card is the kit's with a faint
-circuit in place of its lime label. Each icon is written at
+own, reviewed for the videos; the microSD card is the one microSD ZyperOS
+draws: a faint circuit on its face, and no label. Each icon is written at
 4 video pixels an art pixel, site/pixel/icons/<name>.png, and the page shows
-it at half that size.
+it at half that size. Zyper running (site/pixel/zyper-run.png) is the launcher's
+loading frames in one strip.
 
     python3 design/tools/site-pixel-icons.py [--sheet OUT.png]
 
@@ -220,6 +221,37 @@ def globe_icon():
     return g
 ICONS['globe'] = (globe_icon(), {**LIME, '#': '#3f5212', 'D': '#5f8a12'})
 
+# an alarm clock for time: a round lime case in front of its two bells, the
+# hammer between them, its feet, and a cream face at three o'clock
+def clock_icon():
+    import math
+    n, c, m = 19, 9, 10
+    near = lambda x, y, cx, cy, r: math.hypot(x - cx, y - cy) <= r + 0.3
+    cells = lambda inside: same_both_sides(["".join("X" if inside(x, y) else "." for x in range(n)) for y in range(n)])
+    g = lit(cells(lambda x, y: near(x, y, 4, 3, 2) or near(x, y, n - 5, 3, 2)))
+    for x, y in ((8, 1), (9, 1), (10, 1), (9, 2), (5, 16), (4, 17), (13, 16), (14, 17)):
+        g.px(x, y, '#')
+    for y, row in enumerate(lit(cells(lambda x, y: near(x, y, c, m, 6))).g):
+        for x, v in enumerate(row):
+            if v != '.':
+                g.px(x, y, v)
+    for y in range(n):
+        for x in range(n):
+            if near(x, y, c, m, 4):
+                g.px(x, y, 'D' if near(x - 1, y - 1, c, m, 4) else 'E')
+    g.rect(c, m - 3, c, m, 'I')
+    g.rect(c, m, c + 2, m, 'I')
+    return g
+ICONS['clock'] = (clock_icon(), {**LIME, **CREAM, **DARK, '#': '#3f5212'})
+
+# Pix's symbol on cells, for the reais on the support page: the four parts of
+# the diamond with the lines between them, as Banco Central draws it. Flat, in
+# its own teal and with no outline, since it stands small beside a word
+_pix = ["........XXXXX........", ".......XXXXXXX.......", "......XXXXXXXXX......", ".....XXXXXXXXXXX.....",
+        "....XXXXXXXXXXXXX....", ".......XXXXXXX.......", "..XXXX..XXXXX..XXXX..", ".XXXXXX..XXX..XXXXXX.",
+        "XXXXXXXX..X..XXXXXXXX", "XXXXXXXXX...XXXXXXXXX"]
+ICONS['pix'] = (_pix + ["X" * 21] + _pix[::-1], {'X': '#32bcad'})
+
 # Discord's mark on cells, white on its blurple, on a rounded tile lit as the
 # kit lights its icons: for the README's Discord numbers, beside the site's
 # own icons. The mark as Discord draws it: a domed head with its two points,
@@ -237,25 +269,13 @@ for y, r in enumerate(clyde):
             g.px(3 + x, 4 + y, 'D')
 ICONS['discord'] = (g, {'#': '#262b78', 'A': '#8c94f7', 'B': '#5865f2', 'C': '#4148c0', 'D': '#ffffff'})
 
-# The kit's own two (video/src/kit/icons.ts), as Tarik picked them for the videos
-KIT = {"sd": [["..##############..", ".#AAAAAAAAAAAAAA#.", ".#BCBCBCBCBCBCBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BBBBBBBBBBBB##..", ".#BBBBBBBBBBBB#...", ".#BBBBBBBBBBBB##..", ".#BBBBBBBBBBBBBB#.", ".#BEEEEEEEEEEEBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BGGGGGGGGGGGBB#.", ".#BBBBBBBBBBBBBB#.", ".#BBBBBBBBBBBBBB#.", "..##############.."], {"#": "#8f9396", "A": "#4a4d4b", "B": "#2b2d2c", "C": "#f2d27a", "D": "#d9a63e", "E": "#dcff7a", "F": "#bef23c", "G": "#8fb82a"}], "lock": [["....................", "....................", "........####........", "......##AAAA##......", ".....#AAAAAAAA#.....", "....#AAAAAAAAAA#....", "...#AAA######AAA#...", "...#AA#......#AA#...", "..#AAA#......#AAA#..", "..#AAA#......#AAA#..", "..#AA##########AA#..", ".#BBBBBBBBBBBBBBBB#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BDDDDDDDDDDDDDDD#.", "..################.."], {"#": "#3a2e08", "A": "#c9c7bc", "B": "#e2ff8a", "C": "#bef23c", "D": "#8fb82a"}]}
+# The two the videos' kit has too (video/src/kit/icons.ts). The microSD card:
+# its gold contacts, the notch on its side, and a faint circuit on its face
+# (three lines down from the contacts, each to its pad, and one short run, a
+# shade above the card). It is the one microSD card ZyperOS draws.
+KIT = {"sd": [["..##############..", ".#AAAAAAAAAAAAAA#.", ".#BCBCBCBCBCBCBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BBBBBBBBBBBB##..", ".#BBBBBBBBBBBB#...", ".#BBBBBBBBBBBB##..", ".#BTBTBBBBBBTBBB#.", ".#BTBTBBBBBBTBBB#.", ".#BTBTTTTTTBTBBB#.", ".#BTBBBBBBTBTBBB#.", ".#BTBBBBBBTBPBBB#.", ".#BTTTPBBBTBBBBB#.", ".#BBBBBBBBTBBBBB#.", ".#BBBBBBBBPBBBBB#.", ".#BBPTTTPBBBBBBB#.", ".#BBBBBBBBBBBBBB#.", ".#BBBBBBBBBBBBBB#.", "..##############.."], {"#": "#8f9396", "A": "#4a4d4b", "B": "#2b2d2c", "C": "#f2d27a", "D": "#d9a63e", "T": "#3a3d3b", "P": "#5a5e5b"}], "lock": [["....................", "....................", "........####........", "......##AAAA##......", ".....#AAAAAAAA#.....", "....#AAAAAAAAAA#....", "...#AAA######AAA#...", "...#AA#......#AA#...", "..#AAA#......#AAA#..", "..#AAA#......#AAA#..", "..#AA##########AA#..", ".#BBBBBBBBBBBBBBBB#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BDDDDDDDDDDDDDDD#.", "..################.."], {"#": "#3a2e08", "A": "#c9c7bc", "B": "#e2ff8a", "C": "#bef23c", "D": "#8fb82a"}]}
 for _k, (_rows, _pal) in KIT.items():
     ICONS[_k] = (_rows, _pal)
-
-# The site's microSD: the kit's card and contacts, with a faint circuit where
-# the kit has its lime label: three lines down from the contacts, each to its
-# pad, and one short run, a shade above the card
-_sd = [list(r) for r in KIT["sd"][0]]
-for _y in range(11, 19):
-    for _x in range(2, 14):
-        _sd[_y][_x] = 'B'
-for _x, _y in [*[(3, y) for y in range(10, 16)], *[(x, 15) for x in range(3, 7)],
-               *[(5, y) for y in range(10, 13)], *[(x, 12) for x in range(5, 11)], *[(10, y) for y in range(12, 18)],
-               *[(12, y) for y in range(10, 15)], *[(x, 18) for x in range(4, 9)]]:
-    _sd[_y][_x] = 'T'
-for _x, _y in [(6, 15), (10, 17), (12, 14), (4, 18), (8, 18)]:
-    _sd[_y][_x] = 'P'
-ICONS['sd'] = (["".join(r) for r in _sd], {**KIT["sd"][1], 'T': '#3a3d3b', 'P': '#5a5e5b'})
 
 # people, for the Discord count beside GitHub's star: two figures, the one
 # behind darker and set apart by a line, in Discord's blurple, on the star's
@@ -279,6 +299,80 @@ def users_icon():
         g.px(x, y, shade(front, x, y, 'A', 'B', 'C'))
     return g.outline()
 ICONS['users'] = (users_icon(), {'A': '#b3baff', 'B': '#7c86f7', 'C': '#4f5bd5', 'D': '#6d76d0', 'E': '#5059b8', 'F': '#3a4294', '#': '#1e2365'})
+
+# YouTube's play mark on cells, white on its red, on a wide tile lit as the
+# others are: for the support page's "Ask a YouTuber to try it". The mark's
+# lower edge is a shade darker, so it stands on the tile
+ICONS['youtube'] = ([
+    "....................", "....................", "....................", "..################..",
+    ".#AAAAAAAAAAAAAAAC#.", "#ABBBBBBBBBBBBBBBBC#", "#ABBBBBDBBBBBBBBBBC#", "#ABBBBBDDDBBBBBBBBC#",
+    "#ABBBBBDDDDDBBBBBBC#", "#ABBBBBDDDDDDDBBBBC#", "#ABBBBBDDDDDDEBBBBC#", "#ABBBBBDDDDEBBBBBBC#",
+    "#ABBBBBDDEBBBBBBBBC#", "#ABBBBBEBBBBBBBBBBC#", "#ABBBBBBBBBBBBBBBBC#", ".#CCCCCCCCCCCCCCCC#.",
+    "..################..", "....................", "....................", "...................."],
+    {'#': '#5a0c14', 'A': '#ff8f86', 'B': '#f52b33', 'C': '#b41622', 'D': '#ffffff', 'E': '#ffd3cf'})
+
+
+# ---- The developer docs' own (docs/index.md, "Look something up") ----------
+
+# a chip, for the parts: a dark body, cream pins on its four sides, a lime core
+g=G(); g.box(5,5,14,14,'I','H','J')
+for a in (6,9,12):
+    g.rect(a,2,a+1,4,'E'); g.rect(a,15,a+1,17,'E'); g.rect(2,a,4,a+1,'E'); g.rect(15,a,17,a+1,'E')
+    g.px(a+1,2,'F'); g.px(a+1,17,'F'); g.px(2,a+1,'F'); g.px(17,a+1,'F')
+g.box(8,8,11,11,'B','A','C')
+ICONS['chip']=(g.outline(),{**LIME,**CREAM,**DARK,'#':'#111312'})
+
+# an open book, for the words: two cream pages, a lime cover under them, lines
+# of text with one word marked in lime
+g=G(); g.box(1,15,18,16,'B','A','C'); g.box(2,4,9,15,'D','D','E'); g.box(10,4,17,15,'D','D','E')
+g.rect(9,4,10,15,'F'); g.rect(4,7,7,7,'F'); g.rect(4,9,7,9,'F'); g.rect(4,11,6,11,'F')
+g.rect(12,7,15,7,'C'); g.rect(12,9,15,9,'F'); g.rect(12,11,14,11,'F')
+ICONS['book']=(g.outline(),{**LIME,**CREAM,'#':'#5c5b55'})
+
+# a magnifying glass, to find something: a lime ring, cream glass with a glint,
+# a dark handle down to the right
+g=G(); g.disc(8,8,5.6,'B'); g.disc(8,8,3.7,'D')
+for y in range(20):
+    for x in range(20):
+        if g.g[y][x]=='B':
+            d=((x-8)**2+(y-8)**2)**0.5
+            if x<8 and y<9 and d>4.6: g.px(x,y,'A')
+            elif (x>9 or y>11) and d>4.6 and x+y>18: g.px(x,y,'C')
+g.px(6,6,'E'); g.px(7,5,'E'); g.px(6,7,'E')
+for i in range(5):
+    g.rect(12+i,12+i,13+i,13+i,'H')
+    g.px(12+i,13+i,'J'); g.px(13+i,12+i,'E')
+ICONS['magnifier']=(g.outline(),{**LIME,**CREAM,**DARK,'#':'#111312'})
+
+# a speech bubble with a question mark, for where to ask: lime, its tail to
+# the lower left, the mark dark on it
+g=G(); g.box(2,3,17,12,'B','A','C')
+for (x,y) in ((2,3),(17,3),(2,12),(17,12)): g.px(x,y,'.')
+g.rect(5,13,7,13,'B'); g.rect(5,14,6,14,'B'); g.px(5,15,'C'); g.px(7,13,'C')
+for (x0,x1,y) in ((8,11,5),(7,8,6),(11,12,6),(11,12,7),(10,11,8),(9,10,9),(9,10,11)): g.rect(x0,y,x1,y,'J')
+ICONS['ask']=(g.outline(),{**LIME,**DARK,'#':'#3f5212'})
+
+# a flask, to test a build: cream glass, a lime liquid in it, two bubbles
+g=G(); g.rect(7,2,12,2,'E'); g.rect(8,3,11,7,'D'); g.px(11,3,'E'); g.px(11,4,'E'); g.px(11,5,'E'); g.px(11,6,'E'); g.px(11,7,'E')
+for y,(x0,x1) in {8:(7,12),9:(6,13),10:(6,13),11:(5,14),12:(5,14),13:(4,15),14:(4,15),15:(3,16),16:(3,16)}.items():
+    g.rect(x0,y,x1,y,'D'); g.px(x1,y,'E')
+    if y>=12:
+        g.rect(x0+1,y,x1-1,y,'B'); g.px(x0+1,y,'A'); g.px(x1-1,y,'C')
+g.rect(3,17,16,17,'F'); g.rect(4,16,15,16,'C'); g.px(9,10,'B'); g.px(10,8,'B'); g.rect(6,12,13,12,'A')
+ICONS['flask']=(g.outline(),{**LIME,**CREAM,'#':'#5c5b55'})
+
+# a check mark in a box, for the checks: a lime box, the mark dark on it
+g=G(); g.box(2,2,17,17,'B','A','C')
+for (x,y) in ((2,2),(17,2),(2,17),(17,17)): g.px(x,y,'.')
+for (x,y) in ((5,10),(6,11),(7,12),(8,13),(9,12),(10,11),(11,10),(12,9),(13,8),(14,7)): g.rect(x,y,x,y+1,'J')
+ICONS['check']=(g.outline(),{**LIME,**DARK,'#':'#3f5212'})
+
+# a branch that joins the main line, for contributing: three lime points, the
+# lines between them cream
+g=G(); g.rect(5,6,6,14,'E'); g.px(6,6,'F'); g.rect(7,10,12,11,'E'); g.rect(12,7,13,10,'E'); g.rect(7,11,12,11,'F'); g.rect(13,7,13,10,'F')
+for (cx,cy) in ((5.5,4),(5.5,15.5),(12.5,5.5)):
+    g.disc(cx,cy,1.9,'B'); g.px(int(cx-1),int(cy-1),'A'); g.px(int(cx+1.5),int(cy+1.5),'C')
+ICONS['branch']=(g.outline(),{**LIME,**CREAM,'#':'#3f5212'})
 
 
 def rows_of(grid):
@@ -304,6 +398,13 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for name, (grid, pal) in ICONS.items():
         draw(rows_of(grid), pal, 4).save(out / f"{name}.png")
+    # Zyper running, the tip page's: the launcher's own loading frames, side by side
+    frames = [Image.open(f).convert("RGBA") for f in sorted((ROOT / "design/illustrations/loading").glob("zyper-*.png"))]
+    w, h = frames[0].size
+    strip = Image.new("RGBA", (w * len(frames), h))
+    for i, f in enumerate(frames):
+        strip.paste(f, (i * w, 0))
+    strip.save(out.parent / "zyper-run.png", optimize=True)
     if a.sheet:
         cell, q = 200, 8
         names = list(ICONS)

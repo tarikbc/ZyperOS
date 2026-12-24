@@ -777,7 +777,8 @@ void plat_input_flush(void)
 		fds[0] = fd_power; fds[1] = fd_keys; fds[2] = fd_pad;
 		for (i = 0; i < 3; i++)
 			while (fds[i] >= 0 &&
-			       read(fds[i], &ev, sizeof ev) == (ssize_t)sizeof ev) { }
+			       read(fds[i], &ev, sizeof ev) == (ssize_t)sizeof ev)
+				if (ev.type == EV_KEY && ev.value == 0) plat_flushed_up(ie_code(plat_profile(), ev.code));
 	}
 #endif
 	plat_menu_forget();

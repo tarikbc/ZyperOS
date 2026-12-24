@@ -79,7 +79,7 @@ ZyperOS runs from a microSD card, with the same menus on each handheld, drawn fo
 
 ## <img src="site/pixel/icons/sd.png" height="20" alt="">&nbsp;Install in three steps
 
-1. **Download ZyperOS Installer** for macOS, Windows or Linux from [the latest release](https://github.com/tarikbc/ZyperOS/releases/latest).
+1. **Download ZyperOS Installer** for macOS, Windows or Linux from [zyperos.com/download](https://zyperos.com/download/).
 2. **Write the card.** Put the microSD card in your computer. Pick your handheld (and its board or screen panel, where it asks), then the card, then **Erase and install**. **Update card** moves a card to another handheld and keeps your games and saves.
 3. **Play.** Put the card in the handheld and turn it on. The first start sets the card up in about a minute, then shows you each button.
 
@@ -229,7 +229,7 @@ Then run `/mcp`, pick the Board and sign in in your browser. Other tools take th
 **Desk mode** is the launcher itself, in a window drawn as the handheld, at 60 frames a second ([the walk-through](https://zyperos.com/blog/try-zyperos-on-mac/)). With Xcode's command-line tools and [Homebrew](https://brew.sh):
 
 ```sh
-brew install sdl2 sdl2_image sdl2_ttf xz
+brew install pkg-config sdl2 sdl2_image sdl2_ttf xz
 git clone https://github.com/tarikbc/ZyperOS && cd ZyperOS
 make desk          # the GKD Pixel 2; make desk-brick or make desk-r36s for the others
 ```
@@ -252,6 +252,8 @@ open "simulator/build/ZyperOS Simulator.app"
 ## <img src="res/web/zyper.svg" height="20" alt="">&nbsp;The name
 
 <img align="right" src="design/brand/zyper-photo.png" width="160" alt="Zyper, a grey miniature schnauzer, sitting on the grass with his tongue out">
+
+**Zyper** sounds like *zipper*: ZIP-er, /ˈzɪpər/.
 
 ZyperOS is named after **Zyper**, my dog, who passed away. He was quick, light on his feet and full of energy, and that is what this system tries to be.
 
