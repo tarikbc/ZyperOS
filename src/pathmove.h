@@ -52,6 +52,14 @@
  * with a line in the log, only for a listener that says its store is lost
  * (`lost`), after PM_TRIES starts.
  *
+ * WHAT IS LEFT OPEN, known and kept so for 1.1.3: a listener's own write
+ * and the note's write of "this listener took it" are two writes. A power
+ * cut in the few milliseconds between them says that one go to that one
+ * listener again at the next start. For a plain go that changes nothing; a
+ * go with a swap or a chain in it is then swapped back, or carried a step
+ * too far, in that one store. Closing it needs each store to write the go's
+ * number together with its own change.
+ *
  * pm_move is for a move the system makes itself: the same, with the renames
  * inside, for all of it or none. The note, then the listeners, then each
  * rename; a listener that cannot write or a card that refuses turns the
