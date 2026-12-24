@@ -409,7 +409,8 @@ static void r36s(void)
 			   "r36s: its panel_twin's canvas the R36S Plus's, 1056 x 1056, not the R36S's 4:3");
 			canvas_init(NULL);
 		}
-		/* And another's 1024x768 (the R36 Ultra X's), the twin's own twin:
+		/* And another's 1024x768 (the R36 Ultra X's, where its boot.scr does
+		 * not name it yet), the twin's own twin:
 		 * the 720x720 one in all but the screen, on the R36S's canvas */
 		t = t ? t->panel_twin : NULL;
 		ck(t && !t->panel_twin && t->screen.panel_w == 1024 && t->screen.panel_h == 768 && t->screen.turn == 0 &&
@@ -876,6 +877,77 @@ static void r36hpromax(void)
 		lines = j < r->n_gpio;
 	}
 	ck(lines && fn == 1 && motor == 1, "r36hpromax: the R36S's GPIO lines, but FN on GPIO0_B5 and the motor's GPIO2_C5");
+}
+
+/* The R36 Ultra X: a clone of the R36S's board (GRC802-MB V1.1-20260305) with
+ * a 4.5 in screen and Wi-Fi inside, which the R36S's image carries
+ * (config/handhelds) and its board's line names (zy_clone=ultrax,
+ * boot-prelude.cmd). Its keys and codes are the R36S's, FN's too, but three
+ * of them pills; its chip, sound, power, light, USB and sensors the R36S's.
+ * It has one card slot, the R36S's TF2's lines being its Wi-Fi chip's, and
+ * GPIO lines of its own: the clone tree's, with its overlay's. Until its
+ * boot.scr names it, its card wears the R36S's third board, whose screen is
+ * this one's. */
+static void r36ultrax(void)
+{
+	const device_profile *p = &device_profile_r36ultrax, *r = &device_profile_r36s;
+	const device_profile *t = r->panel_twin ? r->panel_twin->panel_twin : NULL;
+	bool keys = p->n_buttons == r->n_buttons && p->input.n_keys == r->input.n_keys;
+	static const struct { in_button key; int line; } OWN[] = {
+		/* Its overlay's: gpio3 PD2, PA0 and PA6 */
+		{ IN_MENU, 122 }, { IN_R2, 96 }, { IN_L2, 102 },
+	};
+	int i, j, on = 0;
+
+	ck(!strcmp(p->id, "r36ultrax") && !strcmp(p->name, "R36 Ultra X") && !strcmp(p->short_name, "R36 Ultra X"),
+	   "r36ultrax: its id and names");
+	ck(p->screen.panel_w == 1024 && p->screen.panel_h == 768 && p->screen.turn == 0 &&
+	   p->screen.aspect_w == 4 && p->screen.aspect_h == 3 && p->screen.still && !p->panel_twin,
+	   "r36ultrax: its panel, 1024x768 landscape at 4:3");
+	ck(t && !memcmp(&t->screen, &p->screen, sizeof p->screen) && t->wifi == p->wifi &&
+	   t->throttle.def_c == p->throttle.def_c,
+	   "r36ultrax: the R36S's third board, worn with a boot.scr from before it, has its screen, Wi-Fi and Slow Down At");
+	ck(p->model == &td_model_r36ultrax && !p->model_borrowed, "r36ultrax: its own 3D drawing, an upright one");
+	ck(!strcmp(p->kernel, r->kernel) &&
+	   !strcmp(p->userdata, r->userdata) && !strcmp(p->boot_label, r->boot_label),
+	   "r36ultrax: the R36S's kernel, card folder and boot label: the R36S's image");
+	for (i = 0; keys && i < r->n_buttons; i++) {
+		const dev_button *b = dev_button_of(p, r->buttons[i].id);
+
+		keys = b && !strcmp(b->label, r->buttons[i].label) && b->icon == r->buttons[i].icon;
+	}
+	for (i = 0; keys && i < r->input.n_keys; i++) keys = !memcmp(&p->input.keys[i], &r->input.keys[i], sizeof p->input.keys[i]);
+	ck(keys && !memcmp(p->input.stick, r->input.stick, sizeof p->input.stick) &&
+	   !memcmp(&p->chords, &r->chords, sizeof p->chords) && !strcmp(p->sdl_pad.guid, r->sdl_pad.guid) &&
+	   !strcmp(p->sdl_pad.name, r->sdl_pad.name),
+	   "r36ultrax: the R36S's keys and codes, FN's too, sticks, chords and pad");
+	ck(dev_button_of(p, IN_MENU)->cap == DEV_CAP_PILL && dev_button_of(p, IN_SELECT)->cap == DEV_CAP_PILL &&
+	   dev_button_of(p, IN_START)->cap == DEV_CAP_PILL && dev_button_of(p, IN_VOLUP)->cap == DEV_CAP_ROCKER,
+	   "r36ultrax: SELECT, START and FN pills, the volume one part with two ends");
+	for (j = 0; p->thermal_zones[j] && r->thermal_zones[j]; j++)
+		if (strcmp(p->thermal_zones[j], r->thermal_zones[j])) break;
+	ck(!p->thermal_zones[j] && !r->thermal_zones[j] && p->coreopts == r->coreopts &&
+	   p->bluetooth == r->bluetooth && p->gpu_shaders == r->gpu_shaders && p->gpu_frames == r->gpu_frames &&
+	   p->speaker_mono == r->speaker_mono && p->boost_vol_cells == r->boost_vol_cells &&
+	   p->fn_switch == r->fn_switch && p->fn_switch_job == r->fn_switch_job && p->stick_gains == r->stick_gains &&
+	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
+	   p->usb_shared_port == r->usb_shared_port && !memcmp(&p->usb_port, &r->usb_port, sizeof p->usb_port) &&
+	   p->throttle.trip == r->throttle.trip && p->throttle.tree_c == r->throttle.tree_c &&
+	   p->no_charge_limit == r->no_charge_limit && p->screen_colors == r->screen_colors &&
+	   p->side_lights == r->side_lights && p->one_light == r->one_light && p->batt_empty_mv == r->batt_empty_mv &&
+	   !strcmp(p->usb_5v, r->usb_5v),
+	   "r36ultrax: the R36S's chip, sound, power, light, USB and sensors");
+	ck(p->wifi == DEV_WIFI_BUILTIN, "r36ultrax: Wi-Fi inside (its RK915), not an adapter");
+	ck(!p->rumble, "r36ultrax: no rumble: its motor's line is not driven");
+	ck(p->card_slots == 1 && !p->slot2_name, "r36ultrax: one card slot, where the R36S has two");
+	for (i = 0; i < p->n_gpio; i++) {
+		if (p->gpio[i].group == DEV_GPIO_KEYS) on++;
+		for (j = 0; j < (int)(sizeof OWN / sizeof OWN[0]); j++)
+			if (p->gpio[i].key == OWN[j].key)
+				ck(p->gpio[i].number == OWN[j].line, "r36ultrax: FN, R2 and L2 on its overlay's lines");
+	}
+	/* 20 buttons, but the volume's two on the ADC and POWER, the RK817's */
+	ck(on == p->n_buttons - 3, "r36ultrax: every key on a line but the volume's two and POWER");
 }
 
 /* Every handheld's drawing has a MENU key where its buttons have one, and
@@ -1992,7 +2064,7 @@ static void size_ceiling(void)
 static const struct { const char *id; void (*facts)(void); } FACTS[] = {
 	{ "pixel2", pixel2 }, { "brick", brick }, { "smartpro", smartpro }, { "r36s", r36s }, { "rg35xxsp", rg35xxsp }, { "g350", g350 },
 	{ "smartpros", smartpros }, { "r36splus", r36splus }, { "r36h", r36h }, { "rgb20s", rgb20s }, { "brickpro", brickpro },
-	{ "r46h", r46h }, { "r36hpromax", r36hpromax },
+	{ "r46h", r46h }, { "r36hpromax", r36hpromax }, { "r36ultrax", r36ultrax },
 };
 
 /* HANDHELDS' builds: the image's whose id is the handheld's, else the one

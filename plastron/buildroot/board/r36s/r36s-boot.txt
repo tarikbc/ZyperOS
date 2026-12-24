@@ -57,6 +57,11 @@
 # "Clones", says what is known).
 #zy_clone=v2p1
 #
+# AN R36 ULTRA X? An upright case with a 4.5 in screen and two grips on its
+# back; its board says GRC802-MB V1.1-20260305. It takes this line alone, its
+# # taken off: it drives its screen and tells ZyperOS which handheld it is.
+#zy_clone=ultrax
+#
 # AN R36XX? It is the R36S's board with a Wi-Fi chip of its own. Take the #
 # off this line, so the card powers that chip (ZyperOS's
 # docs/devices/r36s.md, "The R36XX"). It goes with a zy_panel line, never

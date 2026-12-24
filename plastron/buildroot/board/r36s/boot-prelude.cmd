@@ -139,8 +139,10 @@ fi
 # writes it from its Clone boards list. Last, so a clone never gets the
 # genuine R36S's panel default: on the clone tree a genuine panel's overlay
 # drives the wrong reset line, and no genuine board's overlay, made for the
-# genuine tree. Nor a carried handheld (zy_handheld): each is a genuine R36S
-# board's, and the clone tree is none of theirs.
+# genuine tree. Nor the card's zy_handheld=, for a genuine R36S board's
+# handheld: a clone board that is a carried handheld's own names it by its
+# zy_clone= alone, as a panel does above. ultrax is the R36 Ultra X's board,
+# in no other case.
 #
 # And its sound follows its headphone jack (zyaudio=JACK, package/
 # jackswitch), where the genuine R36S's is held at HP (etc/default/
@@ -158,6 +160,9 @@ if test -n "${zy_clone}"; then
 	setenv zy_own_board
 	setenv zy_light
 	setenv zy_handheld
+	if test "${zy_clone}" = "ultrax"; then
+		setenv zy_handheld r36ultrax
+	fi
 	if test -z "${zy_audio}"; then
 		setenv zy_audio JACK
 	fi

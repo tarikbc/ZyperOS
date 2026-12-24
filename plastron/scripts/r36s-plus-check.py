@@ -21,7 +21,9 @@ This holds:
     zyperos.handheld=ID whatever its panel; one that names none gets
     zyperos.handheld=r36splus for zy_panel=plus alone, zyperos.handheld=rgb20s
     for the Powkiddy RGB20S's panel, zy_panel=rgb20s, and nothing for any
-    other panel or none; a clone board (zy_clone=) gets nothing either way;
+    other panel or none; a clone board (zy_clone=) gets nothing either way,
+    but the R36 Ultra X's own, zy_clone=ultrax: zyperos.handheld=r36ultrax,
+    whatever else the card names;
     and a value left in U-Boot's environment from before is not the card's;
   - the id is a handheld the R36S's image carries (config/handhelds);
   - r36s-boot.txt tells an R36S Plus's owner the line.
@@ -232,7 +234,12 @@ def main():
         for card in (['zy_panel=plus', 'zy_clone=k36'], ['zy_handheld=r36h', 'zy_clone=k36'],
                      ['zy_panel=rgb20s', 'zy_clone=k36']):
             check(handheld_words(card) == [],
-                  'a clone board, %s: no zyperos.handheld (the clone tree is no carried handheld\'s)'
+                  'a clone board, %s: no zyperos.handheld (its board is no carried handheld\'s)'
+                  % ' '.join(card))
+        for card in (['zy_clone=ultrax'], ['zy_panel=plus', 'zy_clone=ultrax'],
+                     ['zy_clone=ultrax', 'zy_handheld=r36h']):
+            check(handheld_words(card) == ['zyperos.handheld=r36ultrax'],
+                  'the R36 Ultra X\'s board, %s: zyperos.handheld=r36ultrax, its board names it'
                   % ' '.join(card))
         check(handheld_words(['zy_panel=4'], {'zy_handheld': 'r36splus'}) == [],
               'a zy_handheld left in U-Boot\'s environment is not the card\'s: nothing on the line')

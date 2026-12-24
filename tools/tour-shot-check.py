@@ -41,7 +41,8 @@ first start forgets the tutorial. So this shoots the host build headless
     landscape one, each lesson's keys lit where the drawing puts them and
     no other key, its MENU the MENU Button's R3; on the R36H Pro Max
     (--device r36hpromax) its own landscape one, its MENU the FN key on its
-    top edge; on the TrimUI Brick Pro
+    top edge; on the R36 Ultra X (--device r36ultrax) its own, the volume on
+    the left and POWER on the right; on the TrimUI Brick Pro
     (--device brickpro) its own the same way, its shoulders from the back;
     and a handheld in config/handhelds with a model of its own and no row
     in HANDHELD fails;
@@ -499,6 +500,16 @@ def rgb20s():
     slab_lessons("rgb20s", R36S_LIT_SIDE)
 
 
+# The R36 Ultra X (--device r36ultrax, src/device/r36ultrax_model.c), its own
+# upright handheld: the R36S's order of keys, SELECT, START and FN pills in
+# the middle, but the volume on its left side and POWER on its right, as the
+# G350's.
+def r36ultrax():
+    print("on the R36 Ultra X: its own handheld beside each lesson, its key lit where it is, "
+          "the shoulders from the back")
+    slab_lessons("r36ultrax", {**R36S_LIT_SIDE, "vol": "l", "bright": "cl", "power": "r"})
+
+
 # The BatleXP G350 (--device g350, src/device/g350_model.c), its own
 # handheld: upright, the d-pad left and A B X Y right under the glass, the
 # round M (its MENU) in the middle level with X, SELECT and START either side
@@ -822,7 +833,7 @@ def smartpros():
 
 HANDHELD = {"pixel2": lambda: (pixel2(), devices()), "brick": brick, "smartpro": smartpro, "r36s": r36s,
             "g350": g350, "r36splus": r36splus, "r36h": r36h, "rgb20s": rgb20s, "brickpro": brickpro, "smartpros": smartpros,
-            "r46h": r46h, "r36hpromax": r36hpromax, "rg35xxsp": rg35xxsp}
+            "r46h": r46h, "r36hpromax": r36hpromax, "r36ultrax": r36ultrax, "rg35xxsp": rg35xxsp}
 
 
 def has_model(dev):

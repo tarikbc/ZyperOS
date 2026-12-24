@@ -207,6 +207,14 @@
 #define SURF_H  768
 #define LIT_UM  64000
 #define UNIT_S  (768.0f / 944.0f)
+#elif defined(UPRIGHT_R36ULTRAX)
+#define PORT_NAME "r36ultrax"
+#define PANEL_W 1024
+#define PANEL_H 768
+#define SURF_W  1024
+#define SURF_H  768
+#define LIT_UM  68600
+#define UNIT_S  (768.0f / 1008.0f)
 #else
 #define PORT_NAME "pixel2"
 #define PANEL_W 480
