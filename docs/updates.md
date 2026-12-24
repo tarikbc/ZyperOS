@@ -57,7 +57,8 @@ sign <key id> <base64 Ed25519 signature>
   older image is then told to use the installer. The folder carries it too,
   as `MIN-SYSTEM` beside `VERSION` (`mk/payload.sh` writes it from the same
   file, and `update-pack.py` refuses a folder whose `MIN-SYSTEM` is not the
-  list's): Roll Back to the other system slot reads it on the card.
+  list's): Roll Back to the other system slot reads it on the card, and so
+  does the switch.
 - Unknown keywords before `end` are read past, so a later format can add a
   line. A change an old updater must not read past changes the first line.
   Format 2 (`zyperos-update 2`) is the one such change so far: a system's
@@ -155,6 +156,10 @@ files otherwise. It lives in the image because the card's folder is what it
 swaps, `launch.sh` included. Every step is a rename, so a power cut at any
 point leaves a state the next start finishes:
 
+A staged folder whose `MIN-SYSTEM` is newer than the system that runs is
+removed, and the update log says so: it was fetched while the newer system of
+the other slot ran for one time.
+
 1. The launcher's own state in its folder (`.last`, `.playing`: where it was,
    what was playing) is copied into the new folder.
 2. `ZyperOS.prev/` (the version before the last) goes, `ZyperOS/` becomes
@@ -173,7 +178,11 @@ previous version is older than the image's own ZyperOS, which the init
 script would copy straight back over it. On a card with two system slots
 and a system in the other one, Roll Back goes to that system instead, and
 the folder goes back with it only when it is that system's own (layer 2,
-"A system update").
+"A system update"). The request (`update/rollback`) is `<folder version>
+<system version>`. When another system starts instead, `apply.sh` drops it
+and leaves the folder as it is: the system it was for was given up, or the
+power went before `bootstate.txt` named its slot. A request without a system
+is from an updater before 1.1.3 and is taken as it was.
 
 What it costs: the download is the changed files only (a launcher-only
 release is a few MB; a release that changes cores, more). The card holds up
@@ -491,9 +500,9 @@ does not belong to, so the folder waits for the slot's own next start:
 `update/apply.sh` switches nothing and counts no trial, `zyperos.init` does not
 copy a newer image's folder in, and the launcher takes nothing off trial. The
 launcher's `confirm` writes both slots to the update log and counts such starts
-in `update/unread`. The slot's own next start clears the count. The third in a
-row means that the files are gone: the slot is given up as one that U-Boot gave
-up on, and the page says so.
+in `update/unread`. The slot's own next `confirm` clears the count. The third
+without one means that the files are gone: the slot is given up as one that
+U-Boot gave up on, and the page says so.
 
 ### A system update
 

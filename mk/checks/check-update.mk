@@ -6,7 +6,10 @@ CHECKS += check-update
 #| Roll Back to the other system slot with the folder: back with it when it is that system's own,
 #| kept when it runs there (its MIN-SYSTEM), refused with the reason otherwise; a start on the other
 #| slot for one time (`zyperos.once=1`), as this one's files were not read, loses no step back,
-#| switches no folder, counts no trial and is in the log, and the third in a row gives the slot up;
+#| switches no folder, counts no trial and is in the log, and the third without a confirm of its
+#| own gives the slot up; a folder's step back names its system, so it goes in with that system
+#| alone (the power cut on both sides of bootstate.txt, the slot given up by confirm and by
+#| U-Boot); a staged folder that needs a newer system than the one that runs is removed;
 #| a folder on trial goes back when another system than the one it came with starts; and a system's
 #| closed files fetched and checked before the switch, a wrong or missing one
 #| stopping it with nothing switched, or taken from the source folder's closed/; the folder

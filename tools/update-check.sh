@@ -429,7 +429,7 @@ run download --source "file://$T/rel2/"
 apply
 rm -f "$CARD/ZyperOS/.trial"          # the launcher's word
 run rollback
-expect "a step back is asked for" "$?:$(state):$(field version)" "0:rollback:0.1.0"
+expect "a step back is asked for, of this system's folder" "$?:$(state):$(field version):$(cat "$CARD/.userdata/pixel2/update/rollback")" "0:rollback:0.1.0:0.1.0 0.1.0"
 apply
 expect "  ...and taken: 0.1.0 runs" "$(cat "$CARD/ZyperOS/VERSION")" "0.1.0"
 expect "  ...synced after the swap" "$(syncs_say)" "live 0.1.0 trial -, next - trial -, prev 0.2.0;"
@@ -564,7 +564,7 @@ run check --source "file://$T/rel2/"
 expect "slots: slot a's own folder goes back with its system" "$(field other):$(field rollback-folder)" "0.1.0:back"
 run rollback
 expect "  ...Roll Back goes to slot a's system, its folder with it" \
-	"$?:$(state):$(field version):$(field rollback-folder):$(bootstate slot):$(bootstate trial):$(cat "$RB" 2>/dev/null)" "0:rollback:0.1.0:back:a:0:0.1.0"
+	"$?:$(state):$(field version):$(field rollback-folder):$(bootstate slot):$(bootstate trial):$(cat "$RB" 2>/dev/null)" "0:rollback:0.1.0:back:a:0:0.1.0 0.1.0"
 echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
 printf 'version 0.1.0\nupdate 1\n' > "$T/system"
 apply
@@ -581,7 +581,7 @@ folders 0.2.0 0.2.0 0.1.0
 run rollback
 echo "root=/dev/vda4 zyperos.slot=b zyperos.trial=0 zytheme=- zyperos.once=1" > "$SL/cmdline"
 apply
-expect "slots: slot b for one time: the folder's step back waits" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$RB" 2>/dev/null)" "0.2.0:0.1.0"
+expect "slots: slot b for one time: the folder's step back waits" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$RB" 2>/dev/null)" "0.2.0:0.1.0 0.1.0"
 echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
 printf 'version 0.1.0\nupdate 1\n' > "$T/system"
 apply
@@ -594,6 +594,82 @@ apply
 expect "  ...a staged folder waits, and the running one's trial" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS/.trial"):$(cat "$CARD/ZyperOS.next/.ready" 2>/dev/null)" "0.1.0:1:0.3.0"
 rm -rf "$CARD/ZyperOS.next"
 
+# A step back of the folder is for one system: update/rollback names it beside
+# the folder's version, and another system's start drops it. Slot a (0.1.0)
+# runs, and Roll Back goes to slot b's newer 0.2.0 with its own folder.
+rb_to_b() {
+	printf 'slot=a\ntrial=0\ntry=0\nfell=-\na=0.1.0\nb=0.2.0\n' > "$SL/boot/bootstate.txt"
+	echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
+	printf 'version 0.1.0\nupdate 1\n' > "$T/system"
+	rm -f "$RB" "$CARD/.userdata/pixel2/update/result" "$CARD/ZyperOS/.trial" "$CARD/ZyperOS/.system"
+	folders 0.1.0 0.1.0 0.2.0
+	run rollback
+}
+both() { echo "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS.prev/VERSION"):$(cat "$RB" 2>/dev/null)"; }
+rb_to_b
+expect "slots: a Roll Back to the newer system names it beside the folder" "$(bootstate slot):$(both)" "b:0.1.0:0.2.0:0.2.0 0.2.0"
+sed -i.bak 's/^slot=.*/slot=a/' "$SL/boot/bootstate.txt"
+echo 1 > "$CARD/ZyperOS/.trial"
+apply
+expect "  ...the power went before bootstate.txt had it: slot a keeps its folder, the request is gone" "$(both)" "0.1.0:0.2.0:"
+expect "  ...and a trial of that folder goes on" "$(cat "$CARD/ZyperOS/.trial" 2>/dev/null)" "2"
+rb_to_b
+echo "root=/dev/vda4 zyperos.slot=b zyperos.trial=0" > "$SL/cmdline"
+printf 'version 0.2.0\nupdate 1\n' > "$T/system"
+apply
+expect "  ...the power went after it: slot b starts, with its folder" "$(both):$(cat "$CARD/.userdata/pixel2/update/result")" "0.2.0:0.1.0::rolled-back 0.1.0"
+# Slot b not read in three starts: slot a's confirm gives it up, and the
+# request, which waited in each of them, goes with slot b
+rb_to_b
+export ZYPEROS_UPDATE_BOOT_ID=$SL/boot-id
+echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0 zyperos.once=1" > "$SL/cmdline"
+for n in one two three; do echo $n > "$SL/boot-id"; apply; run confirm; done
+unset ZYPEROS_UPDATE_BOOT_ID
+expect "  ...slot b not read in three starts: given up, the folder as it was" "$(bootstate slot):$(bootstate b):$(cat "$CARD/ZyperOS/VERSION")" "a:-:0.1.0"
+echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
+apply
+expect "  ...slot a's own start does not take slot b's folder in" "$(both)" "0.1.0:0.2.0:"
+expect "  ...and the page still says that 0.2.0 failed" "$(cat "$CARD/.userdata/pixel2/update/result" 2>/dev/null)" "failed 0.2.0"
+# U-Boot gave slot b up itself: the same start runs apply.sh before confirm
+rb_to_b
+sed -i.bak 's/^slot=.*/slot=a/; s/^fell=.*/fell=b/' "$SL/boot/bootstate.txt"
+apply
+expect "  ...U-Boot gave slot b up: slot a does not take its folder in" "$(both)" "0.1.0:0.2.0:"
+run confirm
+expect "  ...and confirm says that 0.2.0 failed" "$(cat "$CARD/.userdata/pixel2/update/result" 2>/dev/null)" "failed 0.2.0"
+# A request of an updater from before, which names no system
+rb_to_b
+printf 0.2.0 > "$RB"
+echo "root=/dev/vda4 zyperos.slot=b zyperos.trial=0" > "$SL/cmdline"
+printf 'version 0.2.0\nupdate 1\n' > "$T/system"
+apply
+expect "  ...a request that names no system is taken as before" "$(both)" "0.2.0:0.1.0:"
+
+# A staged folder says which system it needs (its MIN-SYSTEM): one that was
+# got while a newer system ran for one time does not go in on the older one
+staged() { # staged MIN-SYSTEM: 0.2.0 staged beside 0.1.0, on system 0.1.0
+	folders 0.1.0 0.1.0 0.1.0
+	rm -rf "$CARD/ZyperOS.next"; cp -R "$CARD/ZyperOS" "$CARD/ZyperOS.next"
+	echo 0.2.0 | tee "$CARD/ZyperOS.next/VERSION" > "$CARD/ZyperOS.next/.ready"
+	if [ -n "$1" ]; then echo "$1" > "$CARD/ZyperOS.next/MIN-SYSTEM"; else rm -f "$CARD/ZyperOS.next/MIN-SYSTEM"; fi
+	echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
+	printf 'version 0.1.0\nupdate 1\n' > "$T/system"
+	printf 'state ready\nversion 0.2.0\n' > "$CARD/.userdata/pixel2/update/status"
+	rm -f "$CARD/ZyperOS/.trial" "$CARD/ZyperOS.next/.trial" "$RB" "$CARD/.userdata/pixel2/update/result"
+	apply
+	got="$(cat "$CARD/ZyperOS/VERSION"):$([ -e "$CARD/ZyperOS.next" ] && echo next)"
+}
+staged 0.1.1
+expect "slots: a staged folder that needs a newer system is removed" "$got" "0.1.0:"
+grep -q "the staged update 0.2.0 needs system 0.1.1, and this is 0.1.0: removed" "$CARD/.userdata/pixel2/update/log" && ok "  ...and the log says why" || bad "  ...the log says nothing"
+[ -e "$CARD/.userdata/pixel2/update/status" ] && bad "  ...the ready from before is left" || ok "  ...and the ready from before is gone"
+staged 0.1.0
+expect "  ...one that runs on this system goes in" "$got" "0.2.0:"
+staged ""
+expect "  ...and one that does not say, as before" "$got" "0.2.0:"
+rm -rf "$CARD/ZyperOS.prev" "$CARD/ZyperOS.next"; rm -f "$CARD/ZyperOS/.trial"
+echo 0.1.0 | tee "$CARD/ZyperOS/VERSION" > "$CARD/ZyperOS/MIN-SYSTEM"
+
 # A folder that came with a system (.system, zyperos.init's seed_staged) and is
 # on trial, when another system starts from now on: it goes back with its
 # system, however few of its own starts were counted
@@ -604,6 +680,7 @@ trial_of() { # trial_of COUNT SYSTEM: 0.2.0 on trial, 0.1.0 before it
 }
 trial_of 1 0.2.0
 printf 'version 0.1.0\nupdate 1\n' > "$T/system"
+echo "root=/dev/vda4 zyperos.slot=b zyperos.trial=0 zyperos.once=1" > "$SL/cmdline"
 apply
 expect "slots: slot b's folder on trial, slot a for one time: it stays, not counted" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS/.trial" 2>/dev/null)" "0.2.0:1"
 echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"

@@ -1023,9 +1023,11 @@ static void say_failed(const up_bootstate *bs, char slot)
 	write_file(p, r, strlen(r));
 }
 
-/* The starts in a row, this one too, in which the slot that starts from now
- * on was not read: update/unread, "<count> <this boot's id>". A launcher
- * started again in the same start counts nothing. */
+/* The starts, this one too, in which the slot that starts from now on was not
+ * read: update/unread, "<count> <this boot's id>". Its own next confirm ends
+ * the count, so one that was read but turned off before that, or that only
+ * charged, does not. A launcher started again in the same start counts
+ * nothing. */
 static int count_unread(void)
 {
 	const char *f = getenv("ZYPEROS_UPDATE_BOOT_ID");
@@ -1046,10 +1048,11 @@ static int count_unread(void)
  * is said in update/result, for System Update's page. One whose files U-Boot
  * could not read is not given up on at once: the other runs for one time
  * (zyperos.once=1), bootstate.txt as it was, and the log says which is which
- * (U-Boot's own lines go to the serial port alone). In the third such start in
- * a row its files are gone, not badly read, and this system starts from now
- * on. Counted here and not in U-Boot, as here the other system runs: with
- * neither read, nothing is given up. One on trial U-Boot counts itself. */
+ * (U-Boot's own lines go to the serial port alone). In the third such start
+ * with no confirm of its own between them its files are gone, not badly read,
+ * and this system starts from now on. Counted here and not in U-Boot, as here
+ * the other system runs: with neither read, nothing is given up. One on trial
+ * U-Boot counts itself. */
 static int do_confirm(void)
 {
 	char err[200], p[PATH_MAX];
@@ -1148,6 +1151,18 @@ static rb_plan rollback_plan(const char *other, char slot, char *why, size_t wn)
 	return RB_STAYS;
 }
 
+/* The folder's step back, for update-apply.sh at the next start: the version it
+ * goes to, and the system it is for. That system may not start (given up, or
+ * the power goes before bootstate.txt names its slot), and then another one
+ * finds this and leaves the folder as it is. */
+static bool ask_folder_back(const char *p, const char *folder, const char *system)
+{
+	char s[72];
+
+	snprintf(s, sizeof s, "%s %s\n", folder, system);
+	return write_file(p, s, strlen(s));
+}
+
 /* Roll Back on a card with slots, when the other slot holds a system: the
  * next start boots it, and the folder goes back with it, stays, or keeps
  * the system from going back (rollback_plan) */
@@ -1175,7 +1190,7 @@ static int rollback_system(void)
 	/* The folder's step back first: the next start's update-apply.sh swaps
 	 * it in once this slot's system runs */
 	snprintf(p, sizeof p, "%s/rollback", C.state);
-	if (plan == RB_BACK && !write_file(p, ver, strlen(ver))) {
+	if (plan == RB_BACK && !ask_folder_back(p, ver, ver)) {
 		up_boot_close();
 		say("error", "cannot write %s", p);
 		return 2;
@@ -2182,7 +2197,7 @@ static int do_rollback(void)
 		return 2;
 	}
 	snprintf(p, sizeof p, "%s/rollback", C.state);
-	if (!write_file(p, v, strlen(v))) { say("error", "cannot write %s", p); return 2; }
+	if (!ask_folder_back(p, v, C.sys_version)) { say("error", "cannot write %s", p); return 2; }
 	sync();
 	say("rollback", "restart to go back to %s", v);
 	return 0;

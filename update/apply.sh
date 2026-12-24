@@ -107,6 +107,16 @@ prev_ok() {
 	version_of "$PREV/VERSION" && [ "$v" -ge "$SYS_V" ]
 }
 
+# Whether a folder needs a newer system than this one: its MIN-SYSTEM, in $min
+# (mk/payload.sh). One staged while a newer system ran for one time says so. By
+# the numbers alone, as prev_ok: a test build counts as its version. A folder
+# that does not say goes in as before.
+needs_newer() {
+	min=
+	[ -f "$1/MIN-SYSTEM" ] && read -r min < "$1/MIN-SYSTEM" && [ "$SYS_V" -gt 0 ] || return 1
+	version_num "$min" && [ "$v" -gt "$SYS_V" ]
+}
+
 # The launcher's own state in its folder (where it was, what was playing)
 # goes along: every top-level dotfile of the old folder that the new one has
 # not, except the update's own
@@ -151,10 +161,19 @@ fi
 if on_line zyperos.once=1; then exit 0; fi
 
 # 2. A step back the player asked for (System Update > Roll Back): a swap,
-# so the version left is the one a step forward goes to
+# so the version left is the one a step forward goes to. The request names the
+# folder's version and the system it is for: the one of the slot a Roll Back
+# goes to. When another system starts, that one was given up (or the power went
+# before bootstate.txt named its slot), and its folder does not go in here. A
+# request with no system is from an updater before 1.1.3.
 if [ -f "$STATE/rollback" ]; then
+	to_folder=
+	to_system=
+	read -r to_folder to_system < "$STATE/rollback"
 	rm -f "$STATE/rollback"
-	if [ -d "$LIVE" ] && [ -d "$PREV" ] && prev_ok; then
+	if [ -n "$to_system" ] && [ -n "$SYS_VER" ] && [ "$to_system" != "$SYS_VER" ]; then
+		say "a step back to $to_folder was asked for with system $to_system, and this is $SYS_VER: the folder stays"
+	elif [ -d "$LIVE" ] && [ -d "$PREV" ] && prev_ok; then
 		from=$(cat "$LIVE/VERSION" 2>/dev/null)
 		carry_state "$LIVE" "$PREV"
 		mv "$LIVE" "$SWAP" && mv "$PREV" "$LIVE" && mv "$SWAP" "$PREV"
@@ -176,6 +195,11 @@ if [ -f "$NEXT/.ready" ] && [ -d "$LIVE" ]; then
 		rm -rf "$NEXT"
 	elif stable_refuses "$want"; then
 		say "the staged update $want is a test build and Update Channel is Stable: removed"
+		rm -rf "$NEXT"
+		sync
+		rm -f "$STATE/status" "$STATE/latest.txt"
+	elif needs_newer "$NEXT"; then
+		say "the staged update $want needs system $min, and this is $SYS_VER: removed"
 		rm -rf "$NEXT"
 		sync
 		rm -f "$STATE/status" "$STATE/latest.txt"
