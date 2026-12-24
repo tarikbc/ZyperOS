@@ -130,10 +130,17 @@ static inline int safemove_move(int from_dir, const char *from, int to_dir, cons
 			return SAFEMOVE_NOT;
 		}
 	}
-	/* The one it replaces, held (above). Where there is none, or it cannot
-	 * be opened (a link, no permission, no descriptor left), the rename is
-	 * made all the same, and that one's place is not held */
-	if (!fresh) old = openat(to_dir, to, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+	/* The one it replaces, held (above). Where there is none, or it is not
+	 * one that can be opened (a link, no permission), the rename is made all
+	 * the same, and that one's place is not held. With no descriptor or
+	 * memory left to hold it, the rename is not made */
+	if (!fresh) {
+		old = openat(to_dir, to, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+		if (old < 0 && (errno == EMFILE || errno == ENFILE || errno == ENOMEM)) {
+			safemove_close(fd);
+			return SAFEMOVE_NOT;
+		}
+	}
 	if (fresh ? safemove_rename_new(from_dir, from, to_dir, to)
 	          : renameat(from_dir, from, to_dir, to)) {
 		safemove_close(old);

@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -118,6 +119,103 @@ static int folder(const char *path)
 
 	if (fd < 0) abort();
 	return fd;
+}
+
+/* The nth twin of `name`, left as name.part, spared */
+static void spared(int dir, const char *path, const char *part, const char *name, int times)
+{
+	char leaf[NAME_MAX + 8];
+	int i;
+
+	snprintf(leaf, sizeof leaf, "%s.part", name);
+	for (i = 0; i < times; i++) {
+		twin(path, part, "game");
+		CHECK(leftover_spare_at(dir, leaf, dir, name) == 1 && gone(part));
+	}
+}
+
+static void fill(const char *name, int to)
+{
+	char p[NAME_MAX + 8];
+	int i;
+
+	for (i = 1; i <= to; i++) {
+		snprintf(p, sizeof p, i > 1 ? "%s%d" : "%s", name, i);
+		put(p, "k");
+	}
+}
+
+/* Kept names past nine, for a long name, and taken apart */
+static void many(void)
+{
+	char name[260], path[270], part[280], kept[300], owner[NAME_MAX + 1];
+	int m;
+
+	CHECK(!mkdir("m", 0755));
+	m = folder("m");
+
+	spared(m, "m/g", "m/g.part", "g", 10);
+	CHECK(holds("m/.g.zyperos-kept9", "game") && holds("m/.g.zyperos-kept10", "game"));
+	CHECK(leftover_kept_of(".g.zyperos-kept10", owner, sizeof owner) && !strcmp(owner, "g"));
+	spared(m, "m/g", "m/g.part", "g", 90);
+	CHECK(holds("m/.g.zyperos-kept100", "game"));
+	/* The lowest free one is taken */
+	CHECK(!unlink("m/.g.zyperos-kept5"));
+	spared(m, "m/g", "m/g.part", "g", 1);
+	CHECK(holds("m/.g.zyperos-kept5", "game") && gone("m/.g.zyperos-kept101"));
+
+	/* What is a kept name */
+	CHECK(leftover_kept_of(".g.zyperos-kept9999", owner, sizeof owner));
+	CHECK(!leftover_kept_of(".g.zyperos-kept1", owner, sizeof owner));
+	CHECK(!leftover_kept_of(".g.zyperos-kept0", owner, sizeof owner));
+	CHECK(!leftover_kept_of(".g.zyperos-kept010", owner, sizeof owner));
+	CHECK(!leftover_kept_of(".g.zyperos-kept10000", owner, sizeof owner));
+	CHECK(!leftover_kept_of(".g.zyperos-kept2x", owner, sizeof owner));
+
+	/* Data past the first numbers goes back to its emptied file */
+	put("m/q", "");
+	put("m/.q.zyperos-kept15", "data");
+	CHECK(leftover_return_at(m, "q") == 1 && holds("m/q", "data") && gone("m/.q.zyperos-kept15"));
+
+	/* A name too long for the suffix takes the numbered form */
+	memset(name, 'n', 244);
+	name[244] = 0;
+	snprintf(path, sizeof path, "m/%s", name);
+	snprintf(part, sizeof part, "m/%s.part", name);
+	spared(m, path, part, name, 1);
+	CHECK(holds("m/.1.zyperos-kept", "game") && holds(path, "game"));
+	CHECK(leftover_apart_at(m, name) == 1 && gone(path) && holds("m/.2.zyperos-kept", "game"));
+	/* One that fits with one digit and not with two */
+	memset(name, 'o', 240);
+	name[240] = 0;
+	snprintf(path, sizeof path, "m/%s", name);
+	snprintf(part, sizeof part, "m/%s.part", name);
+	spared(m, path, part, name, 10);
+	snprintf(kept, sizeof kept, "m/.%s.zyperos-kept9", name);
+	CHECK(holds(kept, "game") && holds("m/.3.zyperos-kept", "game"));
+
+	/* The last number, then none */
+	CHECK(!mkdir("m/all", 0755));
+	int all = folder("m/all");
+	fill("m/all/.z.zyperos-kept", 9998);
+	spared(all, "m/all/z", "m/all/z.part", "z", 1);
+	CHECK(holds("m/all/.z.zyperos-kept9999", "game"));
+	twin("m/all/z", "m/all/z.part", "game");
+	CHECK(leftover_spare_at(all, "z.part", all, "z") == -1 && errno == EEXIST && holds("m/all/z.part", "game"));
+	close(all);
+
+	/* A pair, one spared, the name taken apart before it is replaced: the
+	 * data stays under both kept names */
+	spared(m, "m/p", "m/p.part", "p", 1);
+	CHECK(leftover_apart_at(m, "p") == 1 && gone("m/p"));
+	CHECK(holds("m/.p.zyperos-kept", "game") && holds("m/.p.zyperos-kept2", "game"));
+	put("m/p", "newer save");
+	CHECK(leftover_apart_at(m, "p") == 0 && holds("m/p", "newer save"));
+	CHECK(leftover_apart_at(m, "none") == 0);
+	/* A leftover that shares with a kept name of its own is not removed */
+	twin("m/w.part", "m/.w.part.zyperos-kept", "part");
+	CHECK(!leftover_drop_at(m, "w.part", m, "w") && gone("m/w.part") && holds("m/.w.part.zyperos-kept2", "part"));
+	close(m);
 }
 
 /* A leftover is removed only when it cannot be its file's own data */
@@ -270,7 +368,33 @@ int main(void)
 	put("a/x", "new");
 	start("a/x", 3);
 	CHECK(safe_rename("a/x", "b/y") == SAFEMOVE_UNSYNCED && g_log[2].held && !held(g_old));
+	/* A rename that fails closes it too (a folder has the name) */
+	CHECK(!mkdir("b/z", 0755));
+	g_old = ino("b/z");
+	put("a/x", "new");
+	start("a/x", 0);
+	CHECK(safe_rename("a/x", "b/z") == SAFEMOVE_NOT && !held(g_old));
 	g_old = 0;
+	/* No descriptor left to hold it with: not renamed. Two folders and the
+	 * new file take the three there are */
+	{
+		struct rlimit all, few;
+		int next = dup(0), r, err;
+
+		close(next);
+		CHECK(!getrlimit(RLIMIT_NOFILE, &all));
+		few = all;
+		few.rlim_cur = (rlim_t)next + 3;
+		put("b/y", "old");
+		put("a/x", "new");
+		start("a/x", 0);
+		CHECK(!setrlimit(RLIMIT_NOFILE, &few));
+		r = safe_rename("a/x", "b/y");
+		err = errno;
+		CHECK(!setrlimit(RLIMIT_NOFILE, &all));
+		CHECK(r == SAFEMOVE_NOT && err == EMFILE && holds("b/y", "old") && holds("a/x", "new"));
+		unlink("a/x");
+	}
 
 	/* A folder moves the same way */
 	CHECK(!mkdir("a/d", 0755));
@@ -368,6 +492,7 @@ int main(void)
 
 	g_off = true;
 	leftovers();
+	many();
 	if (chdir("/tmp")) abort();
 	{
 		char cmd[sizeof dir + 16];
