@@ -262,3 +262,13 @@ r36hpromax | Rumble | waiting | its board has a motor's line, and nothing shook 
 r36hpromax | LED Lights | untried | one light beside the glass in the maker's picture, not seen lit
 r36hpromax | LED Lights' Color | untried | not seen lit on one
 r36hpromax | Second card slot | untried | no card has been tried in it
+
+# ---- Hardware and drivers
+* | Memory | waiting | nobody has sent a log from one yet
+rg35xxsp | GPU | waiting | nobody has sent a log from one yet
+rg35xxsp | OpenGL ES | waiting | nobody has sent a log from one yet
+* | Desktop OpenGL in the driver | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL
+* | Vulkan | unbuilt | its graphics driver is built with no Vulkan part yet, and PSP on Vulkan brings it | pull/1091
+brick | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
+smartpro | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
+smartpros | Vulkan | unbuilt | ZyperOS sets up no Vulkan for its maker's driver yet // its library is also there under the name a Vulkan loader asks for (`libmali.so.1`), and no loader file is installed

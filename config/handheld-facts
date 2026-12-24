@@ -1,0 +1,54 @@
+# What a real unit said of itself, by hand: the facts that no file of the tree
+# holds. tools/feature-matrix.py reads it into the table's "Hardware and
+# drivers" group (docs/feature-matrix.md). Each line is from the Hardware block
+# of a log pack (Download logs, its about.txt), with where that log is:
+#
+#   handheld | the fact | its value | board/N, or `log` with the pack's day and version
+#
+#   memory          the megabytes its kernel sees; the chip keeps a little of each gigabyte
+#   memory.clones   for a handheld whose profile other boards wear: the other amounts seen on them
+#   gpu             the GPU, as its driver names it (the Graphics line, to the comma)
+#   gles            the OpenGL ES version its driver gives (the same line)
+#
+# A log from a Board item is named by the item; one a tester sent another way
+# is named by its day and its ZyperOS, and never by who sent it. A handheld
+# with no line for a fact is Not tried yet there: config/feature-gaps says
+# that nobody has sent a log from one. The GPU and its OpenGL ES are the
+# image's, so a handheld another's image carries has that handheld's until its
+# own log comes; the memory is each handheld's own.
+
+pixel2 | gpu | Mali-G31 MC1 | log 2026-12-03, ZyperOS 1.1.1
+pixel2 | gles | 3.1 | log 2026-12-03, ZyperOS 1.1.1
+
+r36s | memory | 988 | board/243
+r36s | memory.clones | 737, 1992 | log 2026-12-17, ZyperOS 1.1.2-rc.3
+r36s | gpu | Mali-G31 MC1 | board/243
+r36s | gles | 3.1 | board/243
+
+g350 | memory | 988 | log 2026-12-23, ZyperOS 1.1.2
+g350 | gpu | Mali-G31 MC1 | log 2026-12-23, ZyperOS 1.1.2
+g350 | gles | 3.1 | log 2026-12-23, ZyperOS 1.1.2
+
+r36splus | memory | 988 | log 2026-12-14, ZyperOS 1.1.2-rc.2
+r36splus | gpu | Mali-G31 MC1 | log 2026-12-14, ZyperOS 1.1.2-rc.2
+r36splus | gles | 3.1 | log 2026-12-14, ZyperOS 1.1.2-rc.2
+
+r36h | memory | 988 | log 2026-12-18, ZyperOS 1.1.2-rc.3
+r36h | gpu | Mali-G31 MC1 | log 2026-12-18, ZyperOS 1.1.2-rc.3
+r36h | gles | 3.1 | log 2026-12-18, ZyperOS 1.1.2-rc.3
+
+r46h | memory | 988 | log 2026-12-23, ZyperOS 1.1.2
+r46h | gpu | Mali-G31 MC1 | log 2026-12-23, ZyperOS 1.1.2
+r46h | gles | 3.1 | log 2026-12-23, ZyperOS 1.1.2
+
+brick | memory | 976 | board/310
+brick | gpu | PowerVR Rogue GE8300 | board/310
+brick | gles | 3.2 | board/310
+
+smartpro | memory | 976 | log 2026-12-14, ZyperOS 1.1.2-rc.2
+smartpro | gpu | PowerVR Rogue GE8300 | log 2026-12-14, ZyperOS 1.1.2-rc.2
+smartpro | gles | 3.2 | log 2026-12-14, ZyperOS 1.1.2-rc.2
+
+smartpros | memory | 990 | board/325
+smartpros | gpu | Mali-G57 | board/325
+smartpros | gles | 3.2 | board/325
