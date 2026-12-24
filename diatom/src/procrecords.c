@@ -53,9 +53,26 @@ static bool note_clear(const char *note)
 	return ok;
 }
 
+/* `name` in the open folder `dir` goes: deleted, or aside where a kept file of
+ * its own may be on its data */
+static bool gone(int dir, const char *name)
+{
+	const int r = leftover_apart_at(dir, name);
+
+	return r > 0 || (r == 0 && (unlinkat(dir, name, 0) == 0 || errno == ENOENT));
+}
+
 static bool note_drop(const char *note)
 {
-	return note_clear(note) && (unlink(note) == 0 || errno == ENOENT);
+	const char *name;
+	int  dir;
+	bool ok;
+
+	if (!note_clear(note)) return false;
+	if ((dir = safemove_folder(note, &name)) < 0) return errno == ENOENT;
+	ok = gone(dir, name);
+	close(dir);
+	return ok;
 }
 
 /* A card check gives the data that two names share to one of them and empties
@@ -227,7 +244,9 @@ static bool put_record(FILE *f, int at, const char *dir, const char *name)
 	 * over it would free that */
 	if (!fstatat(at, name, &st, 0) && as_noted(f, path, name, false, &ok))
 		return leftover_drop_at(at, new, at, name) == 0;
-	return ok && safemove_synced_at(at, new, at, name) != SAFEMOVE_NOT;
+	/* The old one is not written over where a kept file may be on its data;
+	 * for that moment the note has the new one */
+	return ok && leftover_apart_at(at, name) >= 0 && safemove_synced_at(at, new, at, name) != SAFEMOVE_NOT;
 }
 
 /* A record that a card check emptied, its data kept aside earlier: it has it
@@ -308,7 +327,7 @@ static bool finish(const char *note, bool *since)
 			if ((size_t)snprintf(a, sizeof a, "%s/%s", dir, e->d_name) >= sizeof a || stat(a, &st) ||
 			    !S_ISREG(st.st_mode) || recsum_not_one(e->d_name) || in_note(f, e->d_name))
 				continue;
-			if (unlink(a) != 0) ok = false;
+			if (!gone(dirfd(d), e->d_name)) ok = false;
 		}
 		closedir(d);
 		ok = pf_dir_sync(dir) && ok;
