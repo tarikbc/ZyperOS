@@ -1234,6 +1234,39 @@ grep -q 'zyperos-kept' "$CARD/.userdata/pixel2/update/status" &&
 cmp -s "$SL/p4" "$SL/p4.before" && ok "  ...root B untouched" || bad "  ...root B was written"
 rm -f "$SL/boot/"bootstate.new "$SL/boot/".bootstate*
 
+# A confirm keeps a system that started whatever stops the usual write, not
+# only the kept names: here a folder has the temporary's name
+ontrial
+mkdir "$SL/boot/bootstate.new"
+run confirm
+expect "confirm: a write that fails is made in place" "$?:$(bootstate trial):$(bootstate try)" "0:0:0"
+rmdir "$SL/boot/bootstate.new"
+
+# A cut install leaves a file half copied. It goes before the room is counted,
+# or every later update is refused where the partition has little to spare.
+# Only what is proven a half copy: in a slot bootstate says holds no system,
+# and in closed/ what is the start of the file its name says
+closedcard
+printf 'slot=a\ntrial=0\ntry=0\nfell=-\na=0.1.0\nb=-\n' > "$SL/boot/bootstate.txt"
+mkdir -p "$SL/boot/b"
+head -c 1000 "$SL/sys5/boot/Image" > "$SL/boot/b/Image.new"
+head -c 500 "$PUB/fw_xr829.bin" > "$SL/boot/closed/$FW.new"
+noise 100 "$SL/boot/closed/$EGL.new"
+run check --source "file://$T/rel5/" > /dev/null
+(export ZYPEROS_UPDATE_BOOT_FREE=0; run download --source "file://$T/rel5/")
+expect "half copies: an install with no room is refused" "$(state)" "error"
+[ -e "$SL/boot/b/Image.new" ] && bad "  ...the half kernel is left" || ok "  ...the half kernel cleared before the count"
+[ -e "$SL/boot/closed/$FW.new" ] && bad "  ...the half closed file is left" || ok "  ...and the half closed file"
+[ -e "$SL/boot/closed/$EGL.new" ] && ok "  ...what is not the start of its file stays" ||
+	bad "  ...a file that is no half copy was removed"
+closedcard
+mkdir -p "$SL/boot/b"
+head -c 1000 "$SL/sys5/boot/Image" > "$SL/boot/b/Image.new"
+run check --source "file://$T/rel5/" > /dev/null
+(export ZYPEROS_UPDATE_BOOT_FREE=0; run download --source "file://$T/rel5/")
+[ "$(state)" = error ] && [ -e "$SL/boot/b/Image.new" ] &&
+	ok "half copies: a slot that holds a system is left as it is" || bad "half copies: a slot that holds a system was touched"
+
 # The update ZyperOS Installer puts on the card over Flash Drive: the release's
 # files and, in the folder's closed/ by their names on the card, the closed
 # files the computer fetched (docs/updates.md, "Over Flash Drive"). The
