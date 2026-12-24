@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "storage_screen.h"
+#include "pathmove.h"
 #include "menu_panel.h"
 
 #include "aout_route.h"
@@ -30,6 +31,7 @@
 #include "levels.h"
 #include "wdog.h"
 
+#include <unistd.h>
 #include <SDL_image.h>
 #ifdef ZYPEROS_DESK
 #include "device/desk.h"
@@ -1680,6 +1682,9 @@ static void store_act(store_view *v)
 		wdog_release();
 		fprintf(stderr, "storage: media %s: %llu bytes\n", rel, b);
 		if (b) {
+			/* Gone for good: a book's or a film's place goes with it
+			 * (src/pathmove.h), where another at its path would find it */
+			if (access(abs, F_OK) != 0) pm_removed(&(const char *){ abs }, 1);
 			rescan_all(a);
 			store_said(a, head, b, S_GAMEMENU_DELETED);
 		} else {

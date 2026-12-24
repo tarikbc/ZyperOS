@@ -88,33 +88,77 @@ static bool lists_moved(const pm_pair *p, int n)
 	return ok;
 }
 
-/* A record of songs as the plays are kept (src/mp4plays.h). A song the
- * record has at its new path already keeps that line, and the old one stays
- * as it is: nothing is written over. */
+static int by_name(const void *a, const void *b)
+{
+	return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+/* A record of songs as the plays are kept (src/mp4plays.h). The whole go at
+ * once: each line by the path it had before the go, so two songs that swap
+ * their paths swap their lines. A song whose new path a line that stays has
+ * keeps its line as it is, and so does that one: nothing is written over. */
 static bool record_moved(const char *record, const pm_pair *p, int n)
 {
 	char file[PM_PATH], now[PM_PATH];
 	mp_plays r = { 0 };
-	bool ok = true;
-	int i, k, changed = 0, was;
+	char **to = NULL;
+	const char **stay = NULL;
+	bool ok = true, again;
+	int i, moved = 0, changed = 0;
 
 	snprintf(file, sizeof file, "%s/Music/%s", g_card, record);
 	mp_load(file, &r);
-	was = r.n;
-	for (i = 0; i < was && ok; i++) {
-		char *s;
+	if (!r.n) { mp_free(&r); return true; }
+	to = calloc((size_t)r.n, sizeof *to);
+	stay = calloc((size_t)r.n * 2, sizeof *stay);
+	if (!to || !stay) ok = false;
+	for (i = 0; i < r.n && ok; i++)
+		if (mp4moved_rel(g_card, p, n, r.plays[i].song, now, sizeof now) == 1) {
+			if (!(to[i] = strdup(now))) ok = false;
+			moved++;
+		}
+	/* The lines that stay, by name, and each line that moves looked for in
+	 * them; one found there stays too, which can stop another: again until
+	 * none is */
+	do {
+		int ns = 0, nt = 0;
+		const char **took = stay + r.n;
 
-		if (mp4moved_rel(g_card, p, n, r.plays[i].song, now, sizeof now) != 1) continue;
-		for (k = 0; k < was; k++)
-			if (!strcmp(r.plays[k].song, now)) break;
-		if (k < was) continue;
-		if (!(s = strdup(now))) { ok = false; break; }
-		free(r.plays[i].song);
-		r.plays[i].song = s;
-		changed++;
-	}
+		again = false;
+		if (!ok || !moved) break;
+		for (i = 0; i < r.n; i++)
+			if (to[i]) took[nt++] = to[i];
+			else stay[ns++] = r.plays[i].song;
+		qsort(stay, (size_t)ns, sizeof *stay, by_name);
+		qsort(took, (size_t)nt, sizeof *took, by_name);
+		for (i = 0; i < r.n; i++) {
+			const char *key = to[i], **two;
+
+			if (!key) continue;
+			/* Two lines that would have one path: the second stays */
+			two = bsearch(&key, took, (size_t)nt, sizeof *took, by_name);
+			while (two && two > took && !strcmp(two[-1], key)) two--;
+			if (bsearch(&key, stay, (size_t)ns, sizeof *stay, by_name) || (two && *two != key)) {
+				free(to[i]);
+				to[i] = NULL;
+				moved--;
+				again = true;
+				break;
+			}
+		}
+	} while (again);
+	for (i = 0; i < r.n && ok; i++)
+		if (to[i]) {
+			free(r.plays[i].song);
+			r.plays[i].song = to[i];
+			to[i] = NULL;
+			changed++;
+		}
 	/* A record that was not read whole is never written (mp_save says no) */
 	if (ok && changed) ok = mp_save(file, &r);
+	if (to) for (i = 0; i < r.n; i++) free(to[i]);
+	free(to);
+	free(stay);
 	mp_free(&r);
 	return ok;
 }
@@ -150,9 +194,9 @@ static bool kept_moved(const pm_pair *p, int n)
 }
 
 const pm_listener MP4MOVED[] = {
-	{ "the playlists", lists_moved },
-	{ "the plays", plays_moved },
-	{ "the songs asked for their words", asked_moved },
-	{ "the queue kept for the next start", kept_moved },
+	{ .name = "the playlists", .moved = lists_moved },
+	{ .name = "the plays", .moved = plays_moved },
+	{ .name = "the songs asked for their words", .moved = asked_moved },
+	{ .name = "the queue kept for the next start", .moved = kept_moved },
 };
 const int MP4MOVED_N = (int)(sizeof MP4MOVED / sizeof MP4MOVED[0]);

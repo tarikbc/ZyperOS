@@ -1745,42 +1745,87 @@ static void folder_name(const char *in, char *out, size_t n)
 
 /* ---- the launcher's listeners of a moved path (src/pathmove.h) ------------------------ */
 
-typedef struct key_was { char *key; struct key_was *next; } key_was;
-typedef struct { key_was *list; bool ok; } keys_was;
+typedef struct { char *key, *val, *to; } row_was;
+typedef struct { row_was *row; int n, cap; bool ok; } rows_was;
 
-static bool key_keep(const char *key, const char *value, void *ctx)
+static bool row_keep(const char *key, const char *value, void *ctx)
 {
-	keys_was *w = ctx;
-	key_was *k;
+	rows_was *w = ctx;
 
-	(void)value;
-	if (!(k = malloc(sizeof *k)) || !(k->key = strdup(key))) { free(k); w->ok = false; return false; }
-	k->next = w->list;
-	w->list = k;
+	if (w->n == w->cap) {
+		const int cap = w->cap ? w->cap * 2 : 64;
+		row_was *more = realloc(w->row, (size_t)cap * sizeof *more);
+
+		if (!more) { w->ok = false; return false; }
+		w->row = more;
+		w->cap = cap;
+	}
+	w->row[w->n] = (row_was){ strdup(key), strdup(value ? value : ""), NULL };
+	if (!w->row[w->n].key || !w->row[w->n].val) { free(w->row[w->n].key); free(w->row[w->n].val); w->ok = false; return false; }
+	w->n++;
 	return true;
 }
 
 /* Every row of `d` keyed `kind` and a path from the card that the go moves,
- * keyed the path it has now. A row the new path has already stays, and so
- * does the old one: nothing is written over. False when a row could not be
- * moved. */
+ * keyed the path it has now: all of the go at once, so two rows that swap
+ * their paths swap, and in one transaction. A row whose new key a row that
+ * stays has is not moved, and both stay: nothing is written over. False
+ * when the rows could not be written. */
 static bool rows_moved(db *d, const char *kind, const pm_pair *p, int n)
 {
 	char now[PM_PATH], key[PM_PATH + 32];
 	const size_t kl = strlen(kind);
-	keys_was w = { .ok = true };
-	key_was *k;
+	rows_was w = { .ok = true };
+	bool again, any = false;
+	int i, k;
 
-	db_each_prefix(d, kind, key_keep, &w);
-	while ((k = w.list)) {
-		w.list = k->next;
-		if (mp4moved_rel(P_CARD, p, n, k->key + kl, now, sizeof now) == 1 &&
-		    snprintf(key, sizeof key, "%s%s", kind, now) < (int)sizeof key && !db_has(d, key) &&
-		    !db_key_move(d, k->key, key))
+	db_each_prefix(d, kind, row_keep, &w);
+	for (i = 0; i < w.n && w.ok; i++)
+		if (mp4moved_rel(P_CARD, p, n, w.row[i].key + kl, now, sizeof now) == 1 &&
+		    snprintf(key, sizeof key, "%s%s", kind, now) < (int)sizeof key && !(w.row[i].to = strdup(key)))
 			w.ok = false;
-		free(k->key);
-		free(k);
+	/* A row that stays where another is to go keeps its key, and so does
+	 * the one that was to go there; that one stays then too, for the next */
+	do {
+		again = false;
+		for (i = 0; i < w.n; i++) {
+			if (!w.row[i].to) continue;
+			for (k = 0; k < w.n; k++)
+				if (k != i && !strcmp(w.row[k].to ? w.row[k].to : w.row[k].key, w.row[i].to) && (!w.row[k].to || k < i)) break;
+			if (k < w.n) { free(w.row[i].to); w.row[i].to = NULL; again = true; }
+		}
+	} while (again);
+	for (i = 0; i < w.n; i++) any = any || w.row[i].to;
+	if (w.ok && any) {
+		w.ok = db_begin(d);
+		for (i = 0; i < w.n && w.ok; i++)
+			if (w.row[i].to) w.ok = db_del(d, w.row[i].key);
+		for (i = 0; i < w.n && w.ok; i++)
+			if (w.row[i].to) w.ok = db_set_str(d, w.row[i].to, w.row[i].val);
+		if (!db_commit(d)) w.ok = false;
 	}
+	for (i = 0; i < w.n; i++) { free(w.row[i].key); free(w.row[i].val); free(w.row[i].to); }
+	free(w.row);
+	return w.ok;
+}
+
+/* Every row of `d` keyed `kind` and a path from the card that is gone */
+static bool rows_removed(db *d, const char *kind, const char *const *gone, int n)
+{
+	char abs[PM_PATH];
+	const size_t kl = strlen(kind);
+	rows_was w = { .ok = true };
+	int i;
+
+	db_each_prefix(d, kind, row_keep, &w);
+	for (i = 0; i < w.n; i++) {
+		if (snprintf(abs, sizeof abs, "%s/%s", P_CARD, w.row[i].key + kl) < (int)sizeof abs && pm_in(gone, n, abs) &&
+		    !db_del(d, w.row[i].key))
+			w.ok = false;
+		free(w.row[i].key);
+		free(w.row[i].val);
+	}
+	free(w.row);
 	return w.ok;
 }
 
@@ -1797,6 +1842,17 @@ static bool places_moved(const pm_pair *p, int n)
 	return ok;
 }
 
+/* A book or a film that is deleted leaves no place: another one that comes
+ * to its path later would open at that second */
+static bool places_removed(const char *const *gone, int n)
+{
+	bool ok = rows_removed(db_dev(), "book.", gone, n);
+
+	if (!rows_removed(db_dev(), "bookspeed.", gone, n)) ok = false;
+	if (!rows_removed(db_dev(), "video.", gone, n)) ok = false;
+	return ok;
+}
+
 /* Where MP4 was, for the next start (src/mp4resume.h) */
 static bool resume_moved(const pm_pair *p, int n)
 {
@@ -1810,18 +1866,24 @@ static bool resume_moved(const pm_pair *p, int n)
 	return db_set_str(db_dev(), MP4RESUME_KEY, v);
 }
 
-/* The queue names its songs by their paths, and MP4's player has the file
- * open by the path it was given: nothing in the queue moves. The first
- * listener: it is the one that says no to a move of the system's own, and
- * nothing has changed when it does. */
+typedef struct { const pm_pair *p; int n; } go_said;
+
+static bool track_now(const char *path, char *out, size_t n, void *ctx)
+{
+	const go_said *g = ctx;
+
+	return mp4moved_rel(P_CARD, g->p, g->n, path, out, n) == 1;
+}
+
+/* The queue names its songs by their paths: each follows its file, but the
+ * one that plays (mp4c_tracks_moved). The system's own move of an album
+ * never comes here with a song of the queue: file_album waits for the queue
+ * to let go of it. */
 static bool queue_moved(const pm_pair *p, int n)
 {
-	char now[PM_PATH];
-	const char *t;
-	int k;
+	go_said g = { p, n };
 
-	for (k = 0; (t = mp4c_track(k)); k++)
-		if (mp4moved_rel(P_CARD, p, n, t, now, sizeof now) != 0) return false;
+	mp4c_tracks_moved(track_now, &g);
 	return true;
 }
 
@@ -1833,12 +1895,12 @@ static bool pages_moved(const pm_pair *p, int n)
 	return true;
 }
 
-static const pm_listener MOVE_FIRST = { "MP4's queue", queue_moved };
 static const pm_listener MOVE_ROWS[] = {
-	{ "what Album Art remembers",          art_moved },
-	{ "the books' and the videos' places", places_moved },
-	{ "where MP4 was",                     resume_moved },
-	{ "MP4's pages",                       pages_moved },
+	{ .name = "MP4's queue", .moved = queue_moved },
+	{ .name = "what Album Art remembers", .moved = art_moved },
+	{ .name = "the books' and the videos' places", .moved = places_moved, .removed = places_removed },
+	{ .name = "where MP4 was", .moved = resume_moved },
+	{ .name = "MP4's pages", .moved = pages_moved },
 };
 
 /* Once a run, before the first read of the card's music: the listeners
@@ -1858,7 +1920,6 @@ static void moves_ready(void)
 	/* The cards a path can be on: this one and the second slot's */
 	pm_root(card);
 	pm_root(card2_mount_path());
-	pm_listen(&MOVE_FIRST);
 	for (i = 0; i < MP4MOVED_N; i++) pm_listen(&MP4MOVED[i]);
 	for (i = 0; i < (int)(sizeof MOVE_ROWS / sizeof MOVE_ROWS[0]); i++) pm_listen(&MOVE_ROWS[i]);
 	if (!pm_recover()) fprintf(stderr, "mp4: a move is still written down in %s\n", note);

@@ -773,49 +773,6 @@ void mp4_before_delete(const char *abs)
 	}
 }
 
-/* Rows of the settings keyed "<kind><folder>" or "<kind><folder>/...", which
- * a folder renamed with everything in it takes along. Gathered first and
- * changed after, so the rows are not rewritten under the read. */
-typedef struct key_move { struct key_move *next; char *key, *val; } key_move;
-typedef struct { size_t n; key_move *list; } key_moves;
-
-static bool key_under(const char *key, const char *value, void *ctx)
-{
-	key_moves *m = ctx;
-	key_move *k;
-
-	/* "Album" and "Album/CD1", not "Album 2" */
-	if (key[m->n] && key[m->n] != '/') return true;
-	if (!(k = calloc(1, sizeof *k))) return false;
-	k->key = strdup(key);
-	k->val = strdup(value);
-	k->next = m->list;
-	m->list = k;
-	return true;
-}
-
-static void keys_follow(db *d, const char *kind, const char *frel, const char *trel)
-{
-	char prefix[LIB_PATH + 16], nkey[LIB_PATH * 2 + 32];
-	key_moves m = { 0, NULL };
-	key_move *k;
-
-	if (snprintf(prefix, sizeof prefix, "%s%s", kind, frel) >= (int)sizeof prefix) return;
-	m.n = strlen(prefix);
-	db_each_prefix(d, prefix, key_under, &m);
-	while ((k = m.list)) {
-		m.list = k->next;
-		if (k->key && k->val &&
-		    snprintf(nkey, sizeof nkey, "%s%s%s", kind, trel, k->key + m.n) < (int)sizeof nkey) {
-			db_del(d, k->key);
-			db_set_str(d, nkey, k->val);
-		}
-		free(k->key);
-		free(k->val);
-		free(k);
-	}
-}
-
 /* A book's place names its file ("<seconds>\t<file>"): when that file was
  * renamed, the place follows. With `to` NULL the file's new name is the one
  * Tidy names would have given it, if that is there now. */
@@ -916,8 +873,14 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 		file = t->path + fl + 1;
 		if (tidied && !strchr(file, '/') && ml_tidy_file(file, tidy, sizeof tidy)) {
 			snprintf(there, sizeof there, "%s/%s/%s", P_CARD, trel, tidy);
-			if (access(there, F_OK) == 0 && strcmp(file, tidy)) {
-				/* The file has another name too: the lists follow it there */
+			/* The file has another name too: its tidy name is there, and
+			 * its old one is gone. With the old one still there Tidy names
+			 * passed it over, the tidy name being another song's, and that
+			 * song's lists are not this one's. */
+			char old[LIB_PATH * 2 + 300];
+
+			snprintf(old, sizeof old, "%s/%s/%s", P_CARD, trel, file);
+			if (access(there, F_OK) == 0 && strcmp(file, tidy) && access(old, F_OK) != 0) {
 				char was[LIB_PATH * 2 + 300];
 
 				if (snprintf(was, sizeof was, "%s/%s", from, file) < (int)sizeof was) tidy_pair(&go, was, there);
@@ -947,8 +910,6 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 			         tbase + 1, EXT[k]);
 			rename(cfrom, cto);
 		}
-		keys_follow(db_lib(), "mp4art.", frel, trel);
-		keys_follow(db_dev(), "book.", frel, trel);
 	}
 	if (tidied) book_file_follows(trel, NULL, NULL);
 	if (strcmp(frel, trel)) fprintf(stderr, "mp4: %s is now %s\n", frel, trel);

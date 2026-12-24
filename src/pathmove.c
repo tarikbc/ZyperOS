@@ -14,7 +14,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define PM_MAGIC     "ZPM1"
+#define PM_MAGIC     "ZPM2"
 #define PM_LISTENERS 32
 
 #ifdef PATHMOVE_CHECK
@@ -112,6 +112,29 @@ static bool there(const char *path)
 	return is;
 }
 
+/* What was at a pair's `to` when the go was said: a go said again at a later
+ * start means that file or folder, and another one that has come to the
+ * place since is not it. 'f' a file with its size and time, 'd' a folder, 0
+ * nothing (a link is nothing). */
+typedef struct { char kind; long long size, time; } pm_was;
+
+static pm_was was_at(const char *path)
+{
+	const char *rel;
+	const int r = root_of(path, &rel);
+	pm_was w = { 0 };
+	struct stat st;
+	int fd;
+
+	if (r < 0 || (fd = at_root(g_root[r])) < 0) return w;
+	if (at_lstat(fd, rel, &st) == 0) {
+		if (S_ISDIR(st.st_mode)) w.kind = 'd';
+		else if (S_ISREG(st.st_mode)) w = (pm_was){ 'f', (long long)st.st_size, (long long)st.st_mtime };
+	}
+	close(fd);
+	return w;
+}
+
 /* A pair a go can have: two paths of the cards, each spelled plainly */
 static bool pair_ok(const pm_pair *p)
 {
@@ -124,23 +147,40 @@ static bool pair_ok(const pm_pair *p)
 
 /* The goes, in order. A go is `own` (pm_move's: its renames are the call's,
  * and it is finished or taken back by where its first pair is) or told
- * (pm_moved's: the card has it). */
-typedef struct { bool own; int first, n, tries; } pm_go;
+ * (pm_moved's: the card has it). `owe` is the listeners a told go has still
+ * to be said to, by name: a listener takes the goes in their order, each
+ * once, so one that could not write a go is not told a later one before it
+ * (a later go's `from` can be an earlier one's `to`), and one that took a go
+ * is never told it again. A go of the call's own is owed to them all. */
+typedef struct { bool own; int first, n, tries; char **owe; int nowe; } pm_go;
 typedef struct {
 	char  **from, **to;
+	pm_was *was;
 	int     n, cap;
 	pm_go  *go;
 	int     ngo, capgo;
 	bool    bad;               /* no memory: what was read is not all of it */
 } pm_note;
 
+static void go_free(pm_go *g)
+{
+	int i;
+
+	for (i = 0; i < g->nowe; i++) free(g->owe[i]);
+	free(g->owe);
+	g->owe = NULL;
+	g->nowe = 0;
+}
+
 static void note_free(pm_note *m)
 {
 	int i;
 
 	for (i = 0; i < m->n; i++) { free(m->from[i]); free(m->to[i]); }
+	for (i = 0; i < m->ngo; i++) go_free(&m->go[i]);
 	free(m->from);
 	free(m->to);
+	free(m->was);
 	free(m->go);
 	memset(m, 0, sizeof *m);
 }
@@ -159,21 +199,57 @@ static bool note_go(pm_note *m, bool own, int tries)
 	return true;
 }
 
-static bool note_pair(pm_note *m, const char *from, const char *to)
+static bool go_owes(pm_go *g, const char *name)
+{
+	char **more = realloc(g->owe, (size_t)(g->nowe + 1) * sizeof *more);
+
+	if (!more) return false;
+	g->owe = more;
+	if (!(g->owe[g->nowe] = strdup(name))) return false;
+	g->nowe++;
+	return true;
+}
+
+static bool go_owed(const pm_go *g, const char *name)
+{
+	int i;
+
+	for (i = 0; i < g->nowe; i++)
+		if (!strcmp(g->owe[i], name)) return true;
+	return false;
+}
+
+static void go_paid(pm_go *g, const char *name)
+{
+	int i;
+
+	for (i = 0; i < g->nowe; i++)
+		if (!strcmp(g->owe[i], name)) {
+			free(g->owe[i]);
+			g->owe[i] = g->owe[--g->nowe];
+			return;
+		}
+}
+
+static bool note_pair(pm_note *m, const char *from, const char *to, pm_was was)
 {
 	if (!m->ngo) return false;
 	if (m->n == m->cap) {
 		const int cap = m->cap ? m->cap * 2 : 16;
 		char **f = realloc(m->from, (size_t)cap * sizeof *f), **t;
+		pm_was *w;
 
 		if (!f) return false;
 		m->from = f;
 		if (!(t = realloc(m->to, (size_t)cap * sizeof *t))) return false;
 		m->to = t;
+		if (!(w = realloc(m->was, (size_t)cap * sizeof *w))) return false;
+		m->was = w;
 		m->cap = cap;
 	}
 	if (!(m->from[m->n] = strdup(from))) return false;
 	if (!(m->to[m->n] = strdup(to))) { free(m->from[m->n]); return false; }
+	m->was[m->n] = was;
 	m->n++;
 	m->go[m->ngo - 1].n++;
 	return true;
@@ -181,50 +257,62 @@ static bool note_pair(pm_note *m, const char *from, const char *to)
 
 /* The note as the card has it. A go whose "end" is not there was never
  * written whole, so nothing of it had begun: it and what is after it are
- * not read. */
+ * not read. A note with a line the call does not write (a pair that is no
+ * pair, a go of no pairs, a count of starts it cannot have) was written by
+ * other hands, and none of it is followed. */
 static void note_read(pm_note *m)
 {
-	char *line = NULL;
-	size_t cap = 0;
-	ssize_t len;
+	static char line[PM_PATH * 2 + 16];
 	bool open = false, forged = false;
 	int whole_n = 0, whole_go = 0;
 	FILE *f;
 
 	memset(m, 0, sizeof *m);
 	if (!g_note[0] || !(f = fopen(g_note, "r"))) return;
-	if ((len = getline(&line, &cap, f)) < 0 || strcmp(line, PM_MAGIC "\n")) { free(line); fclose(f); return; }
-	while ((len = getline(&line, &cap, f)) > 0) {
+	if (!fgets(line, sizeof line, f) || strcmp(line, PM_MAGIC "\n")) { fclose(f); return; }
+	while (fgets(line, sizeof line, f)) {
+		const size_t len = strlen(line);
 		char *tab;
 
-		if (line[len - 1] != '\n') break;               /* cut */
+		if (!len || line[len - 1] != '\n') break;      /* cut, or longer than two paths */
 		line[len - 1] = '\0';
+		tab = strchr(line, '\t');
+		if (tab) *tab++ = '\0';
 		if (!open) {
 			/* "move" or "moved", and how many starts have said it */
-			char *tries = strchr(line, '\t');
+			const int tries = tab ? atoi(tab) : -1;
 
-			if (tries) *tries++ = '\0';
-			if (strcmp(line, "move") && strcmp(line, "moved")) break;
-			if (!note_go(m, !strcmp(line, "move"), tries ? atoi(tries) : 0)) { m->bad = true; break; }
+			if ((strcmp(line, "move") && strcmp(line, "moved")) || tries < 0 || tries > PM_TRIES) { forged = true; break; }
+			if (!note_go(m, !strcmp(line, "move"), tries)) { m->bad = true; break; }
 			open = true;
 			continue;
 		}
-		if (!strcmp(line, "end")) {
-			/* A go of no pairs is no go: the file is not a note of ours */
-			if (!m->go[m->ngo - 1].n) { forged = true; break; }
+		if (!tab) {
+			if (strcmp(line, "end") || !m->go[m->ngo - 1].n) { forged = true; break; }
 			open = false;
 			whole_n = m->n;
 			whole_go = m->ngo;
 			continue;
 		}
-		if (!(tab = strchr(line, '\t'))) break;
-		*tab++ = '\0';
-		/* A pair the call would not take is not one it wrote: the card's
-		 * file was written by other hands, and none of it is followed */
-		if (!pair_ok(&(pm_pair){ line, tab }) || m->n >= PM_MAX * 8) { forged = true; break; }
-		if (!note_pair(m, line, tab)) { m->bad = true; break; }
+		if (!strcmp(line, "owe")) {
+			if (m->go[m->ngo - 1].nowe >= PM_LISTENERS || !tab[0]) { forged = true; break; }
+			if (!go_owes(&m->go[m->ngo - 1], tab)) { m->bad = true; break; }
+			continue;
+		}
+		{
+			/* from, to, and what was at `to`: its kind, size and time */
+			pm_was was = { 0 };
+			char *more = strchr(tab, '\t');
+
+			if (more) {
+				*more++ = '\0';
+				if (sscanf(more, "%c\t%lld\t%lld", &was.kind, &was.size, &was.time) != 3 ||
+				    (was.kind != 'f' && was.kind != 'd')) { forged = true; break; }
+			}
+			if (!pair_ok(&(pm_pair){ line, tab }) || m->n >= PM_MAX * 8) { forged = true; break; }
+			if (!note_pair(m, line, tab, was)) { m->bad = true; break; }
+		}
 	}
-	free(line);
 	fclose(f);
 	if (forged) {
 		fprintf(stderr, "paths: %s is no note of a go, and nothing of it is followed\n", g_note);
@@ -232,7 +320,7 @@ static void note_read(pm_note *m)
 	}
 	/* What came after the last whole go goes */
 	while (m->n > whole_n) { m->n--; free(m->from[m->n]); free(m->to[m->n]); }
-	m->ngo = whole_go;
+	while (m->ngo > whole_go) go_free(&m->go[--m->ngo]);
 }
 
 /* Whole on the card before anything changes: the file, and the folder that
@@ -249,7 +337,13 @@ static bool note_write(const pm_note *m)
 	fputs(PM_MAGIC "\n", f);
 	for (g = 0; g < m->ngo; g++) {
 		fprintf(f, "%s\t%d\n", m->go[g].own ? "move" : "moved", m->go[g].tries);
-		for (i = 0; i < m->go[g].n; i++) fprintf(f, "%s\t%s\n", m->from[m->go[g].first + i], m->to[m->go[g].first + i]);
+		for (i = 0; i < m->go[g].nowe; i++) fprintf(f, "owe\t%s\n", m->go[g].owe[i]);
+		for (i = 0; i < m->go[g].n; i++) {
+			const int k = m->go[g].first + i;
+
+			if (m->was[k].kind) fprintf(f, "%s\t%s\t%c\t%lld\t%lld\n", m->from[k], m->to[k], m->was[k].kind, m->was[k].size, m->was[k].time);
+			else fprintf(f, "%s\t%s\n", m->from[k], m->to[k]);
+		}
 		fputs("end\n", f);
 	}
 	if (ferror(f)) { atomic_abort(f, g_note); return false; }
@@ -262,7 +356,24 @@ static bool note_write(const pm_note *m)
 	return true;
 }
 
+/* Go `g` taken out of the note, the goes after it a place up */
+static void note_drop(pm_note *m, int g)
+{
+	go_free(&m->go[g]);
+	memmove(&m->go[g], &m->go[g + 1], (size_t)(m->ngo - g - 1) * sizeof *m->go);
+	m->ngo--;
+}
+
 /* ---- a go said ---------------------------------------------------------------------- */
+
+static int listener(const char *name)
+{
+	int i;
+
+	for (i = 0; i < g_nl; i++)
+		if (!strcmp(g_l[i]->name, name)) return i;
+	return -1;
+}
 
 /* Every listener told. False when one could not write. */
 static bool say(const pm_pair *p, int n)
@@ -280,7 +391,9 @@ static bool say(const pm_pair *p, int n)
 }
 
 /* `from` to `to` on the same card, the folders above `to` made, with no
- * link followed anywhere on the way (src/pathat.h) */
+ * link followed anywhere on the way (src/pathat.h), and the two folders
+ * written out, as the lists are. A rename that was made and could not be
+ * written out is a rename. */
 static bool put(const char *from, const char *to)
 {
 	const char *fr, *tr, *leaf;
@@ -290,8 +403,10 @@ static bool put(const char *from, const char *to)
 
 	if (a < 0 || a != b || (fd = at_root(g_root[a])) < 0) return false;
 	if ((dir = at_parent(fd, tr, true, &leaf)) >= 0) {
+		ok = at_rename(fd, fr, tr) >= 0;
+		if (ok) fsync(dir);
 		close(dir);
-		ok = at_rename(fd, fr, tr) == 0;
+		if (ok && (dir = at_parent(fd, fr, false, &leaf)) >= 0) { fsync(dir); close(dir); }
 	}
 	close(fd);
 	return ok;
@@ -329,8 +444,14 @@ static int go_pairs(const pm_note *m, const pm_go *g, pm_pair *out)
 	f0 = m->from[g->first];
 	t0 = m->to[g->first];
 	if (!g->own) {
-		for (i = 0; i < g->n; i++)
-			if (there(m->to[g->first + i])) out[n++] = (pm_pair){ m->from[g->first + i], m->to[g->first + i] };
+		/* A pair whose `to` is not what it was when the go was said (gone,
+		 * or another file there since) is left out */
+		for (i = 0; i < g->n; i++) {
+			const pm_was now = was_at(m->to[g->first + i]), then = m->was[g->first + i];
+
+			if (now.kind && (!then.kind || (now.kind == then.kind && (now.kind == 'd' || (now.size == then.size && now.time == then.time)))))
+				out[n++] = (pm_pair){ m->from[g->first + i], m->to[g->first + i] };
+		}
 		return n;
 	}
 	if (there(f0) == there(t0)) return 0;
@@ -349,85 +470,109 @@ static int go_pairs(const pm_note *m, const pm_go *g, pm_pair *out)
 	return n;
 }
 
+/* The goes of `m` said, each to the listeners it is owed to, in order. A
+ * listener that cannot write a go is told no later go (`held`): it takes
+ * them in their order at a later start. True when the note changed. */
+static bool note_say(pm_note *m)
+{
+	bool held[PM_LISTENERS] = { false }, changed = false;
+	int g, i;
+
+	for (g = 0; g < m->ngo; g++) {
+		pm_go *go = &m->go[g];
+		pm_pair *p = calloc((size_t)go->n + 1, sizeof *p);
+		bool failed = false;
+		int n;
+
+		if (!p) return changed;
+		n = go_pairs(m, go, p);
+		if (go->own) {
+			/* All of them, or the go is kept for them all */
+			for (i = 0; i < g_nl; i++) failed = failed || held[i];
+			if (!failed) failed = !say(p, n);
+			if (failed) for (i = 0; i < g_nl; i++) held[i] = true;
+		} else {
+			/* One that is not here any more is owed nothing */
+			for (i = go->nowe - 1; i >= 0; i--)
+				if (listener(go->owe[i]) < 0) { go_paid(go, go->owe[i]); changed = true; }
+			/* The others in the order they were named in */
+			for (i = 0; i < g_nl; i++) {
+				if (held[i] || !go_owed(go, g_l[i]->name)) continue;
+				if (!n || g_l[i]->moved(p, n)) { go_paid(go, g_l[i]->name); changed = true; continue; }
+				fprintf(stderr, "paths: %s could not be written for %s and %d more\n", g_l[i]->name, p[0].from, n - 1);
+				held[i] = failed = true;
+			}
+			for (i = 0; i < go->nowe; i++) {
+				const int l = listener(go->owe[i]);
+
+				if (l >= 0) held[l] = true;
+			}
+		}
+		free(p);
+		if (go->own ? !failed : !go->nowe) {
+			note_drop(m, g--);
+			changed = true;
+		} else if (failed && ++go->tries >= PM_TRIES) {
+			/* A store that will never be written again (its card is gone)
+			 * does not hold the note for ever, or the goes after it */
+			fprintf(stderr, "paths: the go of %d, %s first, is given up after %d starts\n", go->n,
+			        m->from[go->first], PM_TRIES);
+			note_drop(m, g--);
+			memset(held, 0, sizeof held);
+			for (i = 0; i <= g; i++) {
+				int k;
+
+				for (k = 0; k < g_nl; k++)
+					if (m->go[i].own || go_owed(&m->go[i], g_l[k]->name)) held[k] = true;
+			}
+			changed = true;
+		} else if (failed) {
+			changed = true;
+		}
+	}
+	return changed;
+}
+
 bool pm_recover(void)
 {
-	pm_note m, left = { 0 };
-	bool whole = true;
-	int g, i;
+	pm_note m;
+	bool none;
 
 	note_read(&m);
 	if (!m.ngo) {
+		const bool bad = m.bad;
+
 		note_free(&m);
 		/* A file that is no note of a whole go: nothing had begun */
-		if (g_note[0] && there(g_note)) unlink(g_note);
-		return true;
+		if (!bad && g_note[0] && access(g_note, F_OK) == 0) unlink(g_note);
+		return !bad;
 	}
-	for (g = 0; g < m.ngo && whole; g++) {
-		pm_pair *p = calloc((size_t)m.go[g].n + 1, sizeof *p);
-		int n;
-
-		if (!p) { whole = false; break; }
-		if (m.go[g].n <= 0) { free(p); continue; }
-		fprintf(stderr, "paths: a go of %d was not finished, %s first\n", m.go[g].n, m.from[m.go[g].first]);
-		n = go_pairs(&m, &m.go[g], p);
-		if (!say(p, n)) {
-			/* Kept as it is, for the next start: PM_TRIES of them. A store
-			 * that will never be written again (its card is gone) does not
-			 * hold the note for ever, or make each start say the go again. */
-			if (m.go[g].tries + 1 >= PM_TRIES) {
-				fprintf(stderr, "paths: the go of %d, %s first, is given up after %d starts\n", m.go[g].n,
-				        m.from[m.go[g].first], PM_TRIES);
-				free(p);
-				continue;
-			}
-			whole = note_go(&left, m.go[g].own, m.go[g].tries + 1);
-			for (i = 0; i < m.go[g].n && whole; i++)
-				whole = note_pair(&left, m.from[m.go[g].first + i], m.to[m.go[g].first + i]);
-		}
-		free(p);
-	}
-	/* With no memory to say which goes are left, the note stays as it is:
-	 * all of it is said again, which changes nothing where it was heard */
-	whole = whole && note_write(&left) && !left.ngo;
-	note_free(&left);
+	/* With no memory to read it whole the note stays as it is, and nothing
+	 * of it is said: a part of it written back would lose the rest */
+	if (m.bad) { note_free(&m); return false; }
+	fprintf(stderr, "paths: %d go%s not finished, %s first\n", m.ngo, m.ngo == 1 ? "" : "es", m.from[m.go[0].first]);
+	if (note_say(&m)) note_write(&m);
+	none = !m.ngo;
 	note_free(&m);
-	return whole;
+	return none;
 }
 
-/* The go written down after what is there already. False when it could not
- * be. */
-static bool note_add(bool own, const pm_pair *p, int n)
+int pm_owed(void)
 {
 	pm_note m;
-	bool ok;
-	int i;
+	int n;
 
 	note_read(&m);
-	ok = !m.bad && note_go(&m, own, 0);
-	for (i = 0; i < n && ok; i++) ok = note_pair(&m, p[i].from, p[i].to);
-	if (ok) ok = note_write(&m);
+	n = m.bad ? 1 : m.ngo;
 	note_free(&m);
-	return ok;
-}
-
-/* The last go written down, taken out: it is done */
-static void note_done(void)
-{
-	pm_note m;
-
-	note_read(&m);
-	if (m.ngo) {
-		m.ngo--;
-		note_write(&m);
-		m.ngo++;
-	}
-	note_free(&m);
+	return n;
 }
 
 int pm_moved(const pm_pair *p, int n)
 {
+	pm_note m;
 	pm_pair *q;
-	bool ok;
+	bool noted;
 	int i, k = 0;
 
 #ifdef PATHMOVE_CHECK
@@ -441,24 +586,34 @@ int pm_moved(const pm_pair *p, int n)
 	for (i = 0; i < n; i++)
 		if (there(p[i].to)) q[k++] = p[i];
 	if (!k) { free(q); return 0; }
-	/* What is still written down is said first: the goes keep their order */
-	pm_recover();
-	/* With no note the listeners are told all the same: a power cut alone
-	 * would leave them behind */
-	ok = note_add(false, q, k);
-	if (cut()) { free(q); return -2; }
-	if (say(q, k)) {
-		if (ok) note_done();
+
+	/* The go after what is written down already, owed to every listener,
+	 * and whole on the card before one of them is told: a power cut between
+	 * two of them is finished at the next start. Then all that is written
+	 * down is said, this go last, each listener in the goes' order. */
+	note_read(&m);
+	noted = !m.bad && note_go(&m, false, 0);
+	for (i = 0; i < g_nl && noted; i++) noted = go_owes(&m.go[m.ngo - 1], g_l[i]->name);
+	for (i = 0; i < k && noted; i++) noted = note_pair(&m, q[i].from, q[i].to, was_at(q[i].to));
+	if (noted) noted = note_write(&m);
+	if (cut()) { note_free(&m); free(q); return -2; }
+	if (noted) {
+		if (note_say(&m)) note_write(&m);
 	} else {
-		k = -1;
+		/* With no note the listeners are told all the same: a power cut
+		 * alone would leave them behind */
+		say(q, k);
 	}
+	note_free(&m);
 	free(q);
 	return k;
 }
 
 int pm_move(const pm_pair *p, int n)
 {
+	pm_note m;
 	pm_pair *q, *back;
+	bool noted;
 	int i, k = 0, done = 0;
 
 #ifdef PATHMOVE_CHECK
@@ -482,7 +637,12 @@ int pm_move(const pm_pair *p, int n)
 	back = q + n;
 	for (i = 0; i < n; i++)
 		if (there(p[i].from)) { q[k] = p[i]; back[k++] = (pm_pair){ p[i].to, p[i].from }; }
-	if (!note_add(true, q, k)) { free(q); return 0; }
+	memset(&m, 0, sizeof m);
+	noted = note_go(&m, true, 0);
+	for (i = 0; i < k && noted; i++) noted = note_pair(&m, q[i].from, q[i].to, (pm_was){ 0 });
+	if (noted) noted = note_write(&m);
+	note_free(&m);
+	if (!noted) { free(q); return 0; }
 	if (cut()) { free(q); return -2; }
 
 	for (i = 0; i < g_nl; i++) {
@@ -501,7 +661,7 @@ int pm_move(const pm_pair *p, int n)
 			if (cut()) { free(q); return -2; }
 		}
 		if (done == k) {
-			note_done();
+			unlink(g_note);
 			free(q);
 			return k;
 		}
@@ -513,7 +673,35 @@ int pm_move(const pm_pair *p, int n)
 	 * go written down: the next start turns it back, the first pair being
 	 * where it was. */
 	unmake(q[0].to);
-	if (say(back, k)) note_done();
+	if (say(back, k)) unlink(g_note);
 	free(q);
 	return 0;
+}
+
+bool pm_in(const char *const *gone, int n, const char *path)
+{
+	int i;
+
+	for (i = 0; i < n; i++)
+		if (under(gone[i], path)) return true;
+	return false;
+}
+
+int pm_removed(const char *const *path, int n)
+{
+	const char **gone;
+	int i, k = 0;
+
+	if (n <= 0) return 0;
+	if (n > PM_MAX) return -1;
+	for (i = 0; i < n; i++)
+		if (!path[i] || strlen(path[i]) >= PM_PATH || root_of(path[i], NULL) < 0) return -1;
+	if (!(gone = calloc((size_t)n, sizeof *gone))) return -1;
+	for (i = 0; i < n; i++)
+		if (!there(path[i])) gone[k++] = path[i];
+	for (i = 0; i < g_nl && k; i++)
+		if (g_l[i]->removed && !g_l[i]->removed(gone, k))
+			fprintf(stderr, "paths: %s could not be written for %s, which is gone\n", g_l[i]->name, gone[0]);
+	free(gone);
+	return k;
 }

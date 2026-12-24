@@ -1283,6 +1283,24 @@ const char *mp4c_track(int i)
 	return i >= 0 && i < g_qn ? g_q[g_order.order[i]] : NULL;
 }
 
+void mp4c_tracks_moved(bool (*now)(const char *path, char *out, size_t n, void *ctx), void *ctx)
+{
+	const int cur = (g_now.state == MU_PLAYING || g_now.state == MU_PAUSED) ? muq_current(&g_order) : -1;
+	char to[LIB_PATH];
+	int i;
+
+	for (i = 0; i < g_qn; i++) {
+		char *s;
+
+		/* The player has the track that plays open by the path it was
+		 * given, and names it so in what it says: it keeps that path until
+		 * it ends */
+		if (i == cur || !now(g_q[i], to, sizeof to, ctx) || !(s = strdup(to))) continue;
+		free(g_q[i]);
+		g_q[i] = s;
+	}
+}
+
 bool mp4c_queue_put(const char *path, bool next)
 {
 	char **bigger, *copy;

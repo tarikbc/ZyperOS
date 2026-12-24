@@ -27,6 +27,12 @@
  *   - It gets the whole go in one call: it reads its store once, changes
  *     every path at or under a `from` (pm_path), and writes it once.
  *   - Told twice is told once: after the first time nothing is at `from`.
+ *     The call tells a listener each go once, and in the goes' order: one
+ *     that could not write a go is told no later go before it, since a
+ *     later go's `from` can be an earlier one's `to`.
+ *   - The pairs of one go are all at once: {A to B, B to A} is a swap, and
+ *     each path is moved by the first pair that holds it as it was BEFORE
+ *     the go.
  *   - Nothing is written over. Where the store has something of its own at
  *     `to`, that stays and wins, and what it had at `from` stays there.
  *   - A path it does not know changes nothing, and is no error.
@@ -57,9 +63,19 @@
 
 typedef struct { const char *from, *to; } pm_pair;
 
+/* Named by its fields, { .name = ..., .moved = ... }: the ones a listener
+ * leaves out are NULL. */
 typedef struct {
-	const char *name;             /* for the log */
+	const char *name;             /* for the log, and the note: one name a listener */
 	bool (*moved)(const pm_pair *p, int n);
+	/* Files or folders that are gone from the card (pm_removed): what the
+	 * store keeps for a path at or under one of them (pm_in) goes with it,
+	 * so that another file that comes to the path later does not find it.
+	 * NULL for a store that keeps what it has: a playlist keeps the line
+	 * of a song it does not find, and what Album Art remembers of an album
+	 * is good for the album if it comes back. False only when the store
+	 * could not be written. */
+	bool (*removed)(const char *const *path, int n);
 } pm_listener;
 
 /* One more listener, told after those before it: at the start, before any
@@ -83,10 +99,23 @@ void pm_root(const char *root);
 bool pm_path(const pm_pair *p, int n, const char *path, char *out, size_t size);
 
 /* The card has these moves already. How many pairs were said (their `to` on
- * the card); -1 when a listener could not write, or the go is not one
- * (more than PM_MAX, a path too long): kept for the next start when it was
- * written down. */
+ * the card), also when a listener could not write: the go is then kept for
+ * that listener (pm_owed). -1 only for a go that is not one, of which
+ * nothing was said: more than PM_MAX, or a pair that is no pair. */
 int pm_moved(const pm_pair *p, int n);
+/* How many goes are written down still: said to some listeners, and owed to
+ * one that could not write */
+int pm_owed(void);
+
+/* These files or folders are gone from the card for good: a delete, not a
+ * move. Whole paths as a pair's are; one that is still on the card is left
+ * out. How many were said; -1 for a list that is not one (more than PM_MAX,
+ * a path that is no path of a card), of which nothing was said. Not written
+ * down: after a power cut the stores keep what they had, which is what a
+ * delete did before there was this call. */
+int pm_removed(const char *const *path, int n);
+/* Whether `path` is one of `gone` or in one of them */
+bool pm_in(const char *const *gone, int n, const char *path);
 
 /* The system's own move. Each pair whose `from` is on the card goes to its
  * `to`; the first pair's must be. How many were moved; 0 when nothing

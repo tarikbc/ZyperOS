@@ -307,19 +307,29 @@ static void cuts(void)
 	CHECK(before >= 2 && after >= 1, "the cuts gave %d cards before the move and %d after it", before, after);
 }
 
-/* A listener of the check's own, told after MP4's files: it says no to a go
- * whose first pair leaves FROM while `g_refuse`, and yes to all else */
-static bool g_refuse;
-static int  g_asked;
+/* A listener of the check's own, told after MP4's files. While `g_refuse`
+ * it says no to a go whose first pair leaves FROM; while `g_refuse_all`, to
+ * every go. It keeps where each go it took was going, in order. */
+static bool g_refuse, g_refuse_all;
+static int  g_asked, g_nheard, g_gone;
+static char g_heard[8][1200];
 static bool stubborn(const pm_pair *p, int n)
 {
 	const size_t fl = strlen(p[0].from), el = strlen(FROM);
 
 	(void)n;
 	g_asked++;
-	return !(g_refuse && fl >= el && !strcmp(p[0].from + fl - el, FROM));
+	if (g_refuse_all || (g_refuse && fl >= el && !strcmp(p[0].from + fl - el, FROM))) return false;
+	if (g_nheard < 8) snprintf(g_heard[g_nheard++], sizeof g_heard[0], "%s", p[0].to);
+	return true;
 }
-static const pm_listener STUBBORN = { "a listener of the check's", stubborn };
+static bool stubborn_gone(const char *const *path, int n)
+{
+	(void)path;
+	g_gone += n;
+	return true;
+}
+static const pm_listener STUBBORN = { .name = "a listener of the check's", .moved = stubborn, .removed = stubborn_gone };
 
 /* What stops a move leaves everything as it was */
 static void refused(void)
@@ -379,11 +389,11 @@ static void refused(void)
 
 	/* A note that was never written whole: nothing had begun */
 	card_make(card, sizeof card);
-	snprintf(path, sizeof path, "ZPM1\nmove\t0\n%s/" FROM "\t%s/" TO "\n", card, card);
+	snprintf(path, sizeof path, "ZPM2\nmove\t0\n%s/" FROM "\t%s/" TO "\n", card, card);
 	file(card, NOTE, path);
 	CHECK(pm_recover() && card_side(card, "a note cut short") == 0, "a note cut short changed the card");
 	/* A note of a move whose folders the card no longer has */
-	snprintf(path, sizeof path, "ZPM1\nmove\t0\n%s/Music/Gone\t%s/Music/Away/Gone\nend\n", card, card);
+	snprintf(path, sizeof path, "ZPM2\nmove\t0\n%s/Music/Gone\t%s/Music/Away/Gone\nend\n", card, card);
 	file(card, NOTE, path);
 	CHECK(pm_recover() && card_side(card, "a note of folders that are gone") == 0, "a note of other folders changed the card");
 	card_drop(card);
@@ -420,11 +430,13 @@ static void told(void)
 	mkdir((snprintf(line, sizeof line, "%s/Music/Pixies/.media", card), line), 0755);
 	CHECK(rename(go[0].from, go[0].to) == 0 && rename(go[1].from, go[1].to) == 0, "the check could not move the album itself");
 	g_refuse = true;
-	CHECK(pm_moved(go, 2) == -1 && there(card, NOTE), "a go a listener could not write is not kept");
-	for (tries = 1; tries < PM_TRIES; tries++)
+	/* Said, and kept for the one that could not write: the answer is the
+	 * pairs said, and pm_owed says that a go is kept */
+	CHECK(pm_moved(go, 2) == 2 && there(card, NOTE) && pm_owed() == 1, "a go a listener could not write is not kept");
+	for (tries = 2; tries < PM_TRIES; tries++)
 		CHECK(!pm_recover() && there(card, NOTE), "start %d: the go was not kept", tries);
 	g_asked = 0;
-	CHECK(pm_recover() && !there(card, NOTE) && g_asked == 1, "after %d starts the go is still kept", PM_TRIES);
+	CHECK(pm_recover() && !there(card, NOTE) && g_asked == 1 && pm_owed() == 0, "after %d starts the go is still kept", PM_TRIES);
 	g_refuse = false;
 	/* MP4's files heard it each time, the first too */
 	CHECK(card_side(card, "a go given up") == 1, "the listeners that could write did not follow the move");
@@ -468,6 +480,124 @@ static void told(void)
 	card_drop(card);
 }
 
+static bool song_is(const char *card, const char *list, int i, const char *song)
+{
+	pl_list l = { 0 };
+	bool is;
+
+	pl_read(card, list, &l);
+	is = i < l.n && !strcmp(l.songs[i], song);
+	pl_free(&l);
+	return is;
+}
+
+static int plays_of(const char *card, const char *song)
+{
+	char file[1200];
+	mp_plays p = { 0 };
+	int i, n = -1;
+
+	plays_file(card, file, sizeof file);
+	mp_load(file, &p);
+	for (i = 0; i < p.n; i++)
+		if (!strcmp(p.plays[i].song, song)) n = p.plays[i].count;
+	mp_free(&p);
+	return n;
+}
+
+static bool card_rename(const char *card, const char *from, const char *to)
+{
+	char a[1200], b[1200];
+
+	snprintf(a, sizeof a, "%s/%s", card, from);
+	snprintf(b, sizeof b, "%s/%s", card, to);
+	return rename(a, b) == 0;
+}
+
+/* A go is told to each listener once, and the goes in their order. Road's
+ * first song is the album's first, and the favorites' first is its second. */
+static void order(void)
+{
+	char card[64], buf[4][1200], line[1200];
+	pm_pair go[2];
+	mp_plays p = { 0 };
+
+	/* The second song gets a new name, then the first takes the second's
+	 * old name; a listener can write neither. When it can, the two goes
+	 * are said to it alone, in their order: MP4's files, which took both,
+	 * are not told the first again, which would send the first song's
+	 * lines (at the second's old path by then) after the second song */
+	card_make(card, sizeof card);
+	g_refuse_all = true;
+	g_nheard = 0;
+	CHECK(card_rename(card, FROM "/" S2, FROM "/03 New.mp3"), "the check could not rename a song");
+	snprintf(buf[0], 1200, "%s/" FROM "/" S2, card);
+	snprintf(buf[1], 1200, "%s/" FROM "/03 New.mp3", card);
+	go[0] = (pm_pair){ buf[0], buf[1] };
+	CHECK(pm_moved(go, 1) == 1 && pm_owed() == 1, "the first go was not said and kept");
+	CHECK(card_rename(card, FROM "/" S1, FROM "/" S2), "the check could not rename a song");
+	snprintf(buf[2], 1200, "%s/" FROM "/" S1, card);
+	go[1] = (pm_pair){ buf[2], buf[0] };
+	CHECK(pm_moved(go + 1, 1) == 1 && pm_owed() == 2, "the second go was not said and kept");
+	CHECK(song_is(card, "Road", 0, FROM "/" S2) && song_is(card, PL_FAVORITES, 0, FROM "/03 New.mp3"),
+	      "the lists did not follow the two renames");
+	g_refuse_all = false;
+	CHECK(pm_recover() && pm_owed() == 0, "the two goes were not said to the listener that could not write");
+	CHECK(g_nheard == 2 && !strcmp(g_heard[0], buf[1]) && !strcmp(g_heard[1], buf[0]), "the listener did not take the two goes in their order");
+	CHECK(song_is(card, "Road", 0, FROM "/" S2) && song_is(card, PL_FAVORITES, 0, FROM "/03 New.mp3"),
+	      "a go said again moved another song's lines");
+	card_drop(card);
+
+	/* A go kept, and another file at its last place by the next start: the
+	 * go meant the file that was there, and is not said of this one */
+	card_make(card, sizeof card);
+	g_refuse_all = true;
+	CHECK(card_rename(card, FROM "/" S2, FROM "/03 New.mp3"), "the check could not rename a song");
+	snprintf(buf[0], 1200, "%s/" FROM "/" S2, card);
+	snprintf(buf[1], 1200, "%s/" FROM "/03 New.mp3", card);
+	go[0] = (pm_pair){ buf[0], buf[1] };
+	CHECK(pm_moved(go, 1) == 1 && pm_owed() == 1, "the go was not said and kept");
+	g_refuse_all = false;
+	file(card, FROM "/03 New.mp3", "another song, of another size");
+	g_asked = 0;
+	CHECK(pm_recover() && pm_owed() == 0 && g_asked == 0, "a go was said of another file that came to its last place");
+	card_drop(card);
+
+	/* Two songs swap their paths in one go: their lines and their plays swap */
+	card_make(card, sizeof card);
+	plays_file(card, line, sizeof line);
+	mp_load(line, &p);
+	mp_bump(&p, FROM "/" S2, 3000);
+	mp_bump(&p, FROM "/" S2, 3001);
+	mp_bump(&p, FROM "/" S2, 3002);
+	CHECK(mp_save(line, &p), "the plays were not written");
+	mp_free(&p);
+	CHECK(card_rename(card, FROM "/" S1, FROM "/t") && card_rename(card, FROM "/" S2, FROM "/" S1) &&
+	      card_rename(card, FROM "/t", FROM "/" S2), "the check could not swap two songs");
+	snprintf(buf[0], 1200, "%s/" FROM "/" S1, card);
+	snprintf(buf[1], 1200, "%s/" FROM "/" S2, card);
+	go[0] = (pm_pair){ buf[0], buf[1] };
+	go[1] = (pm_pair){ buf[1], buf[0] };
+	CHECK(pm_moved(go, 2) == 2 && pm_owed() == 0, "the swap was not said");
+	CHECK(song_is(card, "Road", 0, FROM "/" S2) && song_is(card, PL_FAVORITES, 0, FROM "/" S1), "the two songs' lines did not swap");
+	CHECK(plays_of(card, FROM "/" S2) == 2 && plays_of(card, FROM "/" S1) == 3, "the two songs' plays did not swap: %d and %d",
+	      plays_of(card, FROM "/" S2), plays_of(card, FROM "/" S1));
+	card_drop(card);
+
+	/* Gone for good: said once the card has it no more */
+	card_make(card, sizeof card);
+	snprintf(buf[0], 1200, "%s/" FROM "/" S1, card);
+	g_gone = 0;
+	CHECK(pm_removed(&(const char *){ buf[0] }, 1) == 0 && g_gone == 0, "a file that is on the card was said gone");
+	unlink(buf[0]);
+	CHECK(pm_removed(&(const char *){ buf[0] }, 1) == 1 && g_gone == 1, "a file that is gone was not said");
+	CHECK(pm_removed(&(const char *){ "Music/x" }, 1) == -1 && g_gone == 1, "a path that is no path of a card was said gone");
+	CHECK(pm_in(&(const char *){ buf[0] }, 1, buf[0]) && !pm_in(&(const char *){ buf[0] }, 1, buf[1]), "what is in a place that is gone");
+	/* The lists keep the line of a song they do not find */
+	CHECK(song_is(card, "Road", 0, FROM "/" S1), "a playlist lost the line of a song that is gone");
+	card_drop(card);
+}
+
 /* The note is a file of a card, and a card can be written by other hands:
  * a note that names a path off the cards, a path spelled with "..", or a
  * link on the way, moves nothing */
@@ -482,14 +612,14 @@ static void forged(void)
 	snprintf(victim, sizeof victim, "%s/victim", other);
 
 	/* A go of no pairs */
-	file(card, NOTE, "ZPM1\nmove\t0\nend\n");
+	file(card, NOTE, "ZPM2\nmove\t0\nend\n");
 	CHECK(pm_recover() && !there(card, NOTE), "a note with a go of no pairs was kept");
 	/* A folder that is on no card, asked onto the card */
-	snprintf(path, sizeof path, "ZPM1\nmove\t0\n%s\t%s/Music/Taken\nend\n", victim, card);
+	snprintf(path, sizeof path, "ZPM2\nmove\t0\n%s\t%s/Music/Taken\nend\n", victim, card);
 	file(card, NOTE, path);
 	CHECK(pm_recover() && there(other, "victim/file") && !there(card, "Music/Taken"), "a note moved a folder that is on no card");
 	/* The same, spelled from the card with ".." */
-	snprintf(path, sizeof path, "ZPM1\nmove\t0\n%s/Music/../../%s/victim\t%s/Music/Taken\nend\n", card,
+	snprintf(path, sizeof path, "ZPM2\nmove\t0\n%s/Music/../../%s/victim\t%s/Music/Taken\nend\n", card,
 	         strrchr(other, '/') + 1, card);
 	file(card, NOTE, path);
 	CHECK(pm_recover() && there(other, "victim/file") && !there(card, "Music/Taken"), "a note with .. moved a folder off the card");
@@ -498,7 +628,7 @@ static void forged(void)
 	snprintf(path, sizeof path, "%s/Music/Door", card);
 	if (symlink(other, path) == 0) {
 		file(card, "Music/Moved/x.mp3", "x");
-		snprintf(path, sizeof path, "ZPM1\nmove\t0\n%s/Music/Was\t%s/Music/Moved\n%s/Music/Door/victim\t%s/Music/Taken\nend\n",
+		snprintf(path, sizeof path, "ZPM2\nmove\t0\n%s/Music/Was\t%s/Music/Moved\n%s/Music/Door/victim\t%s/Music/Taken\nend\n",
 		         card, card, card, card);
 		file(card, NOTE, path);
 		CHECK(pm_recover() && there(other, "victim/file") && !there(card, "Music/Taken"), "a note moved a folder through a link");
@@ -531,7 +661,7 @@ static void measure(void)
 	snprintf(to, sizeof to, "%s/Music/Low Tide", card);
 	snprintf(note, sizeof note, "%s/" NOTE, card);
 	if ((f = fopen(note, "w"))) {
-		fputs("ZPM1\nmoved\t0\n", f);
+		fputs("ZPM2\nmoved\t0\n", f);
 		for (i = 0; i < PM_MAX; i++) {
 			snprintf(from[i], sizeof from[i], "%s/Music/Gone %04d", card, i);
 			go[i] = (pm_pair){ from[i], to };
@@ -583,6 +713,7 @@ int main(void)
 	cuts();
 	refused();
 	told();
+	order();
 	forged();
 	measure();
 	if (fails) { fprintf(stderr, "check-pathmove: %d failed\n", fails); return 1; }
