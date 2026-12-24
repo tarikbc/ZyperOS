@@ -758,6 +758,11 @@ kb_pose keyboard_panel(void *ctx, kb_stage stage, bool pressed)
 	}
 
 	ui_sounds_follow();
+	/* MP4 is read under the keyboard as under a menu (menu_run_body, #45): the
+	 * end of a song is when the next one is sent, and an album stopped at
+	 * the end of the song that played while a name was typed. Not for a
+	 * picture of the keyboard, which has no MP4 to ask. */
+	if (!shot_path) mp4_poll();
 	tick_theme(a);
 	draw_shelf(a);
 	ui_scrim_k(a->r, 0, f.scrim);

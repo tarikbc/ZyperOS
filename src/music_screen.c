@@ -2374,6 +2374,12 @@ static void lyrics_get(app *a)
 		}
 		if (menu_leaving(a)) done = true;
 		levels_keys(&a->in, BOOST_OPEN);
+		/* MP4 is read under this panel as under a menu (menu_run_body, #45):
+		 * the run takes minutes, and the album that played stopped at the
+		 * end of its song until the panel was closed. The run holds its
+		 * songs by their paths and makes each job at its turn, so a library
+		 * read again under it changes nothing it holds. */
+		mp4_poll();
 		/* Idle does not count while the words are coming (src/taskhold.h) */
 		if (working) task_note(TASK_LYRICS, plat_now_ms());
 

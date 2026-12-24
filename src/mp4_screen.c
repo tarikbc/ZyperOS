@@ -1304,6 +1304,10 @@ static void album_art(app *a)
 		}
 		if (menu_leaving(a)) done = true;
 		levels_keys(&a->in, BOOST_OPEN);
+		/* MP4 is read under this panel as under a menu (menu_run_body, #45):
+		 * a run over many albums takes minutes, and the album that played
+		 * stopped at the end of its song until the panel was closed */
+		mp4_poll();
 
 		/* Idle does not count while covers are arriving: it is the device
 		 * doing what it was asked, and powering off halfway loses the rest.
