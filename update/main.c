@@ -1015,7 +1015,10 @@ static int install_system(const up_manifest *m)
 
 /* confirm: the launcher is up (it asks 10 s after it starts). A system on
  * trial is kept: U-Boot stops counting. And a system that U-Boot gave up on
- * is said in update/result, for System Update's page. */
+ * is said in update/result, for System Update's page. One whose files U-Boot
+ * could not read is not given up on: the other runs this once, bootstate.txt
+ * as it was, and the log says which is which (U-Boot's own lines go to the
+ * serial port alone). */
 static int do_confirm(void)
 {
 	char err[200], p[PATH_MAX];
@@ -1043,6 +1046,10 @@ static int do_confirm(void)
 			up_bootstate_set_version(&bs, bs.fell[0], "-");
 			strcpy(bs.fell, "-");
 			changed = true;
+		} else if (bs.slot[0] != up_slot_running()) {
+			logf_("this start runs slot %c (%s), the next one slot %c (%s)", up_slot_running(),
+			      up_bootstate_version(&bs, up_slot_running()), bs.slot[0],
+			      up_bootstate_version(&bs, bs.slot[0]));
 		}
 		if (changed) up_bootstate_write(boot, &bs);
 	}

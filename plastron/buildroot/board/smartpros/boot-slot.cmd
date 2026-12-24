@@ -15,16 +15,23 @@
 # pays for. U-Boot's own times (CONFIG_BOOTSTAGE_FDT) ride in the tree's
 # /bootstage, which the system's start copies into /tmp/boot-times.
 # The packed kernel, else the plain one: as board/brick/boot-slot.cmd says
+# zy_files: as board/brick/boot-slot.cmd says
+setenv zy_files
 setenv zy_kernel
-if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /${slot}/Image.lz4 &&
-   unlz4 ${kernel_comp_addr_r} ${kernel_addr_r} 0x2000000; then
-	setenv zy_kernel 1
-else
+if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /${slot}/Image.lz4; then
+	setenv zy_files 1
+	if unlz4 ${kernel_comp_addr_r} ${kernel_addr_r} 0x2000000; then setenv zy_kernel 1; fi
+fi
+if test -z "${zy_kernel}"; then
 	if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image; then setenv zy_kernel 1; fi
 fi
-if test -n "${zy_kernel}" &&
-   load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initramfs.cpio.gz && setenv rdsize ${filesize} &&
-   load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/smartpros.dtb; then
+setenv zy_rest
+if load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initramfs.cpio.gz; then
+	setenv rdsize ${filesize}
+	if load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/smartpros.dtb; then setenv zy_rest 1; fi
+fi
+if test -z "${zy_rest}"; then setenv zy_files; fi
+if test -n "${zy_kernel}" && test -n "${zy_rest}"; then
 	fdt addr ${fdt_addr_r}
 	fdt resize 4096
 	# A new root waiting on the card, a developer's (rootswitch writes it to

@@ -7,13 +7,15 @@
 # pair it is where the script stops.
 #
 # What it holds: a good slot starts at once and nothing is written; a slot
-# that does not start (no kernel, no device tree, one of them damaged, one
-# the panel's overlay cannot go on) is tried twice, then the other slot
-# starts, with its own root and slot on the kernel's line and bootstate.txt
-# saying which one fell, on trial or not; never one slot's kernel on the other
-# slot's root; with no system in the other slot, or neither that starts, or
-# on a slot a fallback chose, the handheld turns off and never ends at
-# U-Boot's prompt with a prompt's dark screen.
+# that does not start is tried twice, then the other slot starts, with its own
+# root and slot on the kernel's line. Files that U-Boot read and refused
+# (one damaged, a tree the panel's overlay cannot go on) say so in
+# bootstate.txt, on trial or not: that slot fell. Files that did not load are
+# for this start only, nothing written: the next one tries the slot again, and
+# a trial's third start goes back as it does for any system that never came up.
+# Never one slot's kernel on the other slot's root; with no system in the other
+# slot, or neither that starts, or on a slot a fallback chose, the handheld
+# turns off and never ends at U-Boot's prompt with a prompt's dark screen.
 #
 #   tools/refused-start-check.sh [BOARD...]
 set -u
@@ -43,8 +45,12 @@ start() {
 		zy_pmicrst= zy_panel_default= zy_off=
 		echo 'tree of the machine' > "$MEM/control"
 		setenv() { k=$1; shift; eval "$k=\$*"; }
+		kernels=0
 		load() { # DEV PART ADDR PATH
 			[ -f "$CARD$4" ] || return 1
+			# UNREAD: the tries at which the card reads no kernel of slot b, packed or plain
+			case $LZ4:$4 in :/b/Image | 1:/b/Image.lz4) kernels=$((kernels + 1)) ;; esac
+			case $4 in /b/Image*) case " ${UNREAD:-} " in *" $kernels "*) return 1 ;; esac ;; esac
 			cp "$CARD$4" "$MEM/$3"
 			filesize=$(wc -c < "$MEM/$3" | tr -d ' ')
 		}
@@ -115,6 +121,11 @@ card() {
 	printf '%s\n' $2 > "$1/bootstate.txt"
 }
 
+spoil() { # DIR: its kernel damaged, packed and plain
+	echo junk > "$1/Image"
+	[ -z "$LZ4" ] || echo junk > "$1/Image.lz4"
+}
+
 is() { # WHAT OUTPUT PATTERN...: each is there; one with ! in front is not
 	what=$1 out=$2
 	shift 2
@@ -157,7 +168,7 @@ for BOARD; do
 			card "$C" "$state"
 			case $how in
 			"no kernel") rm "$C/b/Image"* ;;
-			"a damaged kernel") echo junk > "$C/b/Image"; [ -z "$LZ4" ] || echo junk > "$C/b/Image.lz4" ;;
+			"a damaged kernel") spoil "$C/b" ;;
 			"no tree") rm "$C/b/$DTB" ;;
 			"a damaged tree") echo junk > "$C/b/$DTB" ;;
 			"a tree with no symbols")
@@ -167,9 +178,20 @@ for BOARD; do
 				case $BOARD in r36s) echo 'zy_panel=4' > "$C/r36s-boot.txt" ;; esac ;;
 			esac
 			case $state in *trial=1*) on="on trial" ;; *) on="kept" ;; esac
-			is "$how in a slot $on: twice, then the other one" "$(start "$C"; cat "$C/bootstate.txt")" \
+			case $how:$on in
+			no\ *:kept) is "$how in a slot $on: twice, then the other one, for this start only" "$(start "$C"; cat "$C/bootstate.txt")" \
 				"slot b did not start (first)" "slot b did not start (again)" "started kernel a" "root=${ROOT}2 " "zyperos.slot=a zyperos.trial=0" \
-				"slot=a" "trial=0" "try=0" "fell=b" "a=1.1.2" "b=1.1.3" "!PROMPT"
+				"!wrote" "slot=b" "fell=-" "a=1.1.2" "b=1.1.3" "!PROMPT" ;;
+			no\ *) is "$how in a slot $on: twice, then the other one, the trial goes on" "$(start "$C"; cat "$C/bootstate.txt")" \
+				"slot b did not start (first)" "slot b did not start (again)" "started kernel a" "root=${ROOT}2 " "zyperos.slot=a zyperos.trial=0" \
+				"slot=b" "trial=1" "try=1" "fell=-" "a=1.1.2" "b=1.1.3" "!PROMPT"
+				start "$C" > /dev/null
+				is "$how in a slot $on: the third start goes back for good" "$(start "$C"; cat "$C/bootstate.txt")" \
+					"started kernel a" "!did not start" "slot=a" "trial=0" "try=0" "fell=b" ;;
+			*) is "$how in a slot $on: twice, then the other one" "$(start "$C"; cat "$C/bootstate.txt")" \
+				"slot b did not start (first)" "slot b did not start (again)" "started kernel a" "root=${ROOT}2 " "zyperos.slot=a zyperos.trial=0" \
+				"slot=a" "trial=0" "try=0" "fell=b" "a=1.1.2" "b=1.1.3" "!PROMPT" ;;
+			esac
 			[ -z "$DTB" ] || is "$how in a slot $on: the other slot's own tree" "$(start "$C")" "tree a"
 		done
 	done
@@ -181,15 +203,46 @@ for BOARD; do
 		card "$C" "$KEPT"
 		echo junk > "$C/b/Image.lz4"
 		is "a damaged packed kernel: the plain one beside it" "$(start "$C")" "started kernel b" "!did not start"
+		card "$C" "$KEPT"
+		rm "$C/b/Image"
+		echo junk > "$C/b/Image.lz4"
+		is "a damaged packed kernel, no plain one: the other slot, for good" "$(start "$C"; cat "$C/bootstate.txt")" \
+			"slot b did not start (again)" "started kernel a" "slot=a" "fell=b"
 	fi
+
+	# a card that reads badly now and then, its files whole
+	card "$C" "$KEPT"
+	is "a kernel not read once: the slot, at the second try" "$(UNREAD=1 start "$C"; cat "$C/bootstate.txt")" \
+		"slot b did not start (first)" "started kernel b" "root=${ROOT}4 " "!wrote" "slot=b" "fell=-"
+	is "a kernel not read twice: the other slot" "$(UNREAD='1 2' start "$C"; cat "$C/bootstate.txt")" \
+		"started kernel a" "root=${ROOT}2 " "zyperos.slot=a" "!wrote" "slot=b" "fell=-"
+	is "and the slot again at the next start" "$(start "$C")" "started kernel b" "root=${ROOT}4 " "zyperos.slot=b" "!did not start"
+	card "$C" "$KEPT"
+	spoil "$C/b"
+	for UNREAD in 1 2; do
+		is "refused once and not read once (try $UNREAD): for this start only" "$(start "$C"; cat "$C/bootstate.txt")" \
+			"started kernel a" "zyperos.slot=a" "!wrote" "slot=b" "fell=-"
+	done
+	UNREAD=
+
+	card "$C" "slot=a trial=0 try=0 fell=- a=1.1.3 b=1.1.2"
+	spoil "$C/a"
+	is "slot a does not start: slot b does" "$(start "$C"; cat "$C/bootstate.txt")" "started kernel b" "root=${ROOT}4 " "fell=a" "slot=b"
 	card "$C" "slot=a trial=0 try=0 fell=- a=1.1.3 b=1.1.2"
 	rm "$C/a/Image"*
-	is "slot a does not start: slot b does" "$(start "$C"; cat "$C/bootstate.txt")" "started kernel b" "root=${ROOT}4 " "fell=a" "slot=b"
+	is "slot a does not load: slot b, for this start" "$(start "$C"; cat "$C/bootstate.txt")" "started kernel b" "root=${ROOT}4 " "zyperos.slot=b" "!wrote" "fell=-" "slot=a"
+	card "$C" "slot=a trial=0 try=0 fell=b a=1.1.2 b=1.1.3"
+	is "a slot a fallback chose, not read: off, never the one that fell" "$(rm "$C/a/Image"*; start "$C"; cat "$C/bootstate.txt")" \
+		"slot a did not start (again)" "turned off" "!started" "!slot b" "!wrote" "slot=a" "fell=b"
 	card "$C" "slot=a trial=0 try=0 fell=- a=1.1.3 b=-"
 	rm "$C/a/Image"*
 	is "no system in the other slot: off, nothing written" "$(start "$C"; cat "$C/bootstate.txt")" "turned off" "!started" "!PROMPT" "!wrote" "slot=a"
-	card "$C" "$NEW"
+	card "$C" "$KEPT"
 	rm "$C/a/Image"* "$C/b/Image"*
+	is "neither loads: off, nothing written" "$(start "$C"; cat "$C/bootstate.txt")" "slot b did not start (again)" "slot a did not start (other)" "turned off" "!started" "!PROMPT" "!wrote" "slot=b" "fell=-"
+	card "$C" "$NEW"
+	spoil "$C/a"
+	spoil "$C/b"
 	is "neither starts: off" "$(start "$C")" "slot b did not start (again)" "slot a did not start (other)" "turned off" "!started" "!PROMPT"
 	is "and off again at the next start, no slot after slot" "$(start "$C")" "slot a did not start (again)" "turned off" "!slot b" "!PROMPT"
 	# the third start of a trial, which goes back, on a card whose old system is gone too

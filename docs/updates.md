@@ -461,10 +461,14 @@ makes `try=3` (two trial starts went unconfirmed) it boots the other slot
 instead and records `fell=<slot>`. A normal start only
 reads. When a file of the slot does not load, or `booti` refuses the pair, the
 script is still there to act (`start-tries.cmd`, `start-refused.cmd`): it
-tries the slot once more, then boots the other slot and records
-`fell=<slot>`, on trial or not. With no other system, or none that starts,
-it turns the handheld off (`zy_off`: the RK817's power-off bit on the
-RK3326, `poweroff` on the others). Ending at U-Boot's prompt instead left
+tries the slot once more, then boots the other slot. When both tries were
+refused, the slot's files are damaged and it records `fell=<slot>`, on trial or
+not. When a file did not load at one of them, the card did not read it then,
+which says nothing of the next start: the other slot runs for this start only,
+`bootstate.txt` stays as it was (a slot on trial goes back at its third start,
+as ever), and the update log names both slots. With no other system, or none
+that starts, it turns the handheld off (`zy_off`: the RK817's power-off bit on
+the RK3326, `poweroff` on the others). Ending at U-Boot's prompt instead left
 it on and dark, as the prompt feeds the watchdog. The TrimUI
 handhelds and the RG35XX SP have load scripts of their own (`boot-slot.cmd`)
 in the same loop.

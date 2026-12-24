@@ -584,6 +584,19 @@ expect "  ...its slot holds no system to roll back to" "$(bootstate b):$(bootsta
 run check --source "file://$T/rel2/"
 expect "  ...so the page offers none" "$(field kind):$(field other)" "system:"
 
+# U-Boot could not read slot b's files and started slot a for this start only
+# (plastron's start-refused.cmd): b stays the one that starts next, kept or on
+# trial, nothing is said to have failed, and the log has which one ran
+rm -f "$CARD/.userdata/pixel2/update/result"
+for on in 0:0 1:1; do
+	printf 'slot=b\ntrial=%s\ntry=%s\nfell=-\na=0.1.0\nb=0.2.0\n' "${on%:*}" "${on#*:}" > "$SL/boot/bootstate.txt"
+	run confirm
+	expect "slots: slot b not read, slot a for this start (trial ${on%:*})" "$?:$(bootstate slot):$(bootstate trial):$(bootstate try):$(bootstate fell):$(bootstate b)" "0:b:${on%:*}:${on#*:}:-:0.2.0"
+	[ -e "$CARD/.userdata/pixel2/update/result" ] && bad "  ...it is said to have failed" || ok "  ...and nothing is said to have failed"
+	grep -q "this start runs slot a (0.1.0), the next one slot b (0.2.0)" "$T/out" && ok "  ...and the log has it" || bad "  ...the log says nothing"
+done
+printf 'slot=a\ntrial=0\ntry=0\nfell=-\na=0.1.0\nb=-\n' > "$SL/boot/bootstate.txt"
+
 # A system going into the other slot takes that slot's system off first, and
 # the folder that came with it: a cut write leaves no Roll Back there. A Roll
 # Back waiting for a restart is off: the running slot starts next.

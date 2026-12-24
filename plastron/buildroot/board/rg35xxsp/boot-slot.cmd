@@ -26,16 +26,23 @@
 # When this comes back, the slot did not start: start-refused.cmd, after this,
 # tries it again, then the other slot, then turns off.
 # The packed kernel, else the plain one: as board/brick/boot-slot.cmd says
+# zy_files: as board/brick/boot-slot.cmd says
+setenv zy_files
 setenv zy_kernel
-if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /${slot}/Image.lz4 &&
-   unlz4 ${kernel_comp_addr_r} ${kernel_addr_r} 0x2000000; then
-	setenv zy_kernel 1
-else
+if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /${slot}/Image.lz4; then
+	setenv zy_files 1
+	if unlz4 ${kernel_comp_addr_r} ${kernel_addr_r} 0x2000000; then setenv zy_kernel 1; fi
+fi
+if test -z "${zy_kernel}"; then
 	if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image; then setenv zy_kernel 1; fi
 fi
-if test -n "${zy_kernel}" &&
-   load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initramfs.cpio.gz && setenv rdsize ${filesize} &&
-   load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/${zy_dtb}; then
+setenv zy_rest
+if load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initramfs.cpio.gz; then
+	setenv rdsize ${filesize}
+	if load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/${zy_dtb}; then setenv zy_rest 1; fi
+fi
+if test -z "${zy_rest}"; then setenv zy_files; fi
+if test -n "${zy_kernel}" && test -n "${zy_rest}"; then
 	setenv bootargs "console=ttyS0,115200 loglevel=1 rdinit=/rdinit cma=64M zyperos.root=/dev/mmcblk0p${zy_part} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme}"
 	booti ${kernel_addr_r} ${ramdisk_addr_r}:${rdsize} ${fdt_addr_r}
 fi
