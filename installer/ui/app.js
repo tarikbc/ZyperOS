@@ -858,7 +858,8 @@ if (document.fonts) document.fonts.ready.then(fitTrack);
 function renderDevice(card) {
 	setOn("device", state.device);
 	if (state.step !== "device") return;
-	const only = state.cards.length === 1 ? state.cards[0] : card;
+	const cards = state.cards.filter((c) => !c.fixed);
+	const only = cards.length === 1 ? cards[0] : card;
 	if (only && only.device && !state.deviceByHand && only.device === state.device)
 		$("step-sub").textContent = "Your card has " + (only.os || "ZyperOS") + " for " + THE[only.device] + ".";
 	else if (updatable(only) && !state.deviceByHand && only.handheld.device === state.device)
