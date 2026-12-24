@@ -312,6 +312,17 @@ static void kept(const char *card)
 	pl_names(card, names, 8);
 	CHECK(pl_exists(card, "Cut Short") && !pl_exists(card, "Cut Short.renaming"), "a name between stayed beside the list's own");
 	CHECK(pl_delete(card, "Cut Short"), "that list deleted");
+	/* A folder of such a name is no list cut short, and one that cannot be
+	 * taken away does not hold the listing */
+	{
+		char dir[600];
+
+		snprintf(dir, sizeof dir, "%s/" PL_DIR "/Not A List.renaming.m3u8", card);
+		CHECK(mkdir(dir, 0755) == 0, "a folder with a list's name was not made");
+		n = pl_names(card, names, 8);
+		CHECK(n >= 0 && access(dir, F_OK) == 0, "a folder with the name between was taken for a list");
+		rmdir(dir);
+	}
 
 	/* A file not read whole (not text; past 8 MB) shows what was read and
 	 * is never written: the file is as it was */

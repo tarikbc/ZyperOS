@@ -337,6 +337,7 @@ static bool same_file(const char *card, const char *a, const char *b)
  * list written under the new name. A power cut between the last two leaves
  * the list whole under this name, and unfinished() gives it its own. */
 #define PL_MID ".renaming"
+#define PL_UNFINISHED 8          /* the names between that one listing finishes */
 
 /* A rename by capitals that a power cut stopped: a list under a name
  * between, with none under its own. It gets its own name; one whose own
@@ -344,32 +345,40 @@ static bool same_file(const char *card, const char *a, const char *b)
  * goes. Before the card's lists are named (pl_names). */
 static void unfinished(const char *card)
 {
-	char path[PL_PATH], name[PL_NAME], own[PL_NAME];
+	char path[PL_PATH], file[PL_PATH + 300], name[PL_NAME], own[PL_NAME];
 	struct dirent *e;
+	struct stat st;
 	bool again = true;
+	int passes;
 	DIR *d;
 
 	snprintf(path, sizeof path, "%s/" PL_DIR, card);
 	/* One at a time, the folder read anew after each: a file is written
-	 * and one taken away in it */
-	while (again) {
+	 * and one taken away in it. Another pass only after a name between is
+	 * really gone, and PL_UNFINISHED of them at the most: a card that
+	 * refuses the delete, or has more such files than any rename leaves,
+	 * does not hold the page that lists the playlists. */
+	for (passes = 0; again && passes < PL_UNFINISHED; passes++) {
 		again = false;
 		if (!(d = opendir(path))) return;
-		while ((e = readdir(d))) {
+		while ((e = readdir(d)) && !again) {
 			const char *dot = strrchr(e->d_name, '.');
 			size_t len = dot ? (size_t)(dot - e->d_name) : 0;
 			pl_list l = { 0 };
 
-			if (!dot || strcasecmp(dot, PL_EXT) || len <= sizeof PL_MID - 1 || len >= PL_NAME ||
+			/* The file as pl_write names it and pl_delete finds it */
+			if (!dot || strcmp(dot, PL_EXT) || len <= sizeof PL_MID - 1 || len >= PL_NAME ||
 			    strncmp(e->d_name + len - (sizeof PL_MID - 1), PL_MID, sizeof PL_MID - 1))
+				continue;
+			if (snprintf(file, sizeof file, "%s/%s", path, e->d_name) >= (int)sizeof file || lstat(file, &st) != 0 ||
+			    !S_ISREG(st.st_mode))
 				continue;
 			snprintf(name, sizeof name, "%.*s", (int)len, e->d_name);
 			snprintf(own, sizeof own, "%.*s", (int)(len - (sizeof PL_MID - 1)), e->d_name);
 			if (!pl_name_ok(own)) continue;
-			if (pl_exists(card, own)) { pl_delete(card, name); again = true; break; }
-			if (pl_read(card, name, &l) && !l.part && pl_write(card, own, &l)) { pl_delete(card, name); again = true; }
+			if (pl_exists(card, own) || (pl_read(card, name, &l) && !l.part && pl_write(card, own, &l)))
+				again = pl_delete(card, name) && lstat(file, &st) != 0;
 			pl_free(&l);
-			if (again) break;
 		}
 		closedir(d);
 	}
