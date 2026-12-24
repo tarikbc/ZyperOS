@@ -2378,11 +2378,7 @@ static const char *slot_name(int slot)
  * PSP game's, a PlayStation classic's), whose states would all be one. */
 static const char *persist_base(app *a, int s, const game_entry *g)
 {
-	const char *base = strrchr(g->file, '/');
-
-	if (base && (lib_shelf_hooked(a->sys.systems[s].exts) || !strcasecmp(base + 1, "EBOOT.PBP")))
-		return g->name;
-	return base ? base + 1 : g->file;
+	return lib_state_base(g->file, g->name, lib_shelf_hooked(a->sys.systems[s].exts));
 }
 
 /* The frame a game's card shows once it has been played (src/cardart.h):
@@ -9035,6 +9031,14 @@ int main(int argc, char *argv[])
 	system_order_apply(&a.sys);
 	/* Before the scan, which titles each game by it */
 	game_names_load();
+	/* ...and lists the copy of a game that has its save (src/library.h) */
+	{
+		char states[512], saves[512];
+
+		snprintf(states, sizeof states, "%s/.zyperos", P_SHARED);
+		snprintf(saves, sizeof saves, "%s/Saves", P_CARD);
+		lib_saves_at(states, saves);
+	}
 	power_button_load();
 	progress_popups_load();
 	/* ZyperOS Installer's Systems step, on a card it erased: read once, at

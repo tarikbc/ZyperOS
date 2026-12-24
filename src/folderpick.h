@@ -50,7 +50,7 @@ const char *roms_dirs_find(const roms_dirs *d, const char *name);
 
 /* A sibling folder's listing: its number (game_entry.sib, which each of its
  * games has too), its name as the card spells it, and its games, less those
- * the folders before it have under the same launch path */
+ * another of the folders is listed with (src/library.h, "Which copy") */
 typedef struct {
 	int       sib;
 	char      folder[LIB_NAME];
@@ -71,8 +71,10 @@ void sib_lists_free(sib_lists *s);
  * EmulationStation names are `es` reads as its own, into `folder` (`fn`
  * bytes), with its listing in `out` (lib_scan_listing), and its siblings'
  * into `sibs` (empty for none). A game two of the folders have under the same
- * launch path is listed once, the shelf's own folder's first and then the es
- * line's order. Each sibling is named in the log as "<log>: <tag> reads
+ * launch path is listed once: the copy with a state or a save of its own, and
+ * else the shelf's own folder's first and then the es line's order
+ * (src/library.h, "Which copy"). The own folder's listing can so be empty
+ * while its siblings' are not. Each sibling is named in the log as "<log>: <tag> reads
  * <shown>/<folder> too", and what it had twice, `shown` being how the log
  * names the root ("Roms"). `tag` is for the log only. A folder it reads that
  * the card cannot (lib_read_fault) has no games for the choice and is named

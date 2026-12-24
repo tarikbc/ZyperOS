@@ -998,6 +998,80 @@ static void one_shelf_folders(void)
 	st_reset();
 }
 
+/* A game two folders of one shelf have under the same launch path is listed
+ * from one of them, cps1 here. The other's file is on the card all the same,
+ * and so the cover and the video beside it are a game's: not unused, and not
+ * Delete Unused Art's. */
+static void one_game_two_folders(void)
+{
+	st_paths p = paths();
+	st_systems s = { .folders = { SYS_GB, "cps1", "cps2" }, .system = { NULL, NULL, "cps1" }, .n = 3 };
+	st_game_in g[] = {
+		{ .folder = SYS_GB, .tag = "GB", .core = "mgba", .exts = "gb,gbc,zip", .file = "Tetris.gb", .name = "Tetris" },
+		{ .folder = "cps1", .tag = "ARCADE", .core = "fbneo", .exts = "zip,7z", .file = "sf2.zip", .name = "sf2" },
+		{ .folder = "cps1", .tag = "ARCADE", .core = "fbneo", .exts = "zip,7z", .file = "old/pang.zip", .name = "pang", .dir = 3 },
+		{ .folder = "cps1", .tag = "ARCADE", .core = "fbneo", .exts = "zip,7z", .file = "ffight.zip", .name = "ffight" },
+		{ .folder = "cps2", .tag = "ARCADE", .core = "fbneo", .exts = "zip,7z", .file = "ssf2t.zip", .name = "ssf2t" },
+	};
+	static const char *const ART[] = {
+		"Roms/cps2/.media/SF2.png", "Roms/cps2/.media/SF2.mp4", "Roms/cps2/.media/.before/SF2.png",
+		"Roms/cps2/.media/pang.png", "Roms/cps1/.media/sf2.png", "Roms/cps2/.media/ssf2t.png",
+	};
+	static const char *const MINE[] = {
+		"Roms/cps1", "Roms/cps1/old", "Roms/cps1/.media", "Roms/cps2", "Roms/cps2/old", "Roms/cps2/.media",
+		"Roms/cps2/.media/.before",
+	};
+	const int n = (int)(sizeof g / sizeof g[0]);
+	st_card c;
+	const st_sys *arc;
+	char path[1200], away[1200];
+	int files;
+
+	printf("a game two of its system's folders have: the copy not listed keeps its art:\n");
+	put("Roms/cps1/sf2.zip", 70000);
+	put("Roms/cps1/old/pang.zip", 50000);
+	put("Roms/cps1/ffight.zip", 50000);
+	put("Roms/cps2/SF2.zip", 70000);           /* cps1's too, in capitals */
+	put("Roms/cps2/old/pang.zip", 50000);      /* and one in a folder of games */
+	put("Roms/cps2/ssf2t.zip", 150000);
+	for (int i = 0; i < (int)(sizeof ART / sizeof ART[0]); i++) put(ART[i], 13000 + 1000 * (size_t)i);
+	put("Roms/cps2/.media/ffight.png", 21000); /* cps1's game alone: cps2 has no such file */
+	put("Roms/cps2/.media/gone.png", 22000);
+	settle(3600);
+	for (int i = 0; i < (int)(sizeof MINE / sizeof MINE[0]); i++) age(MINE[i], 5400);
+
+	for (int start = 0; start < 2; start++) {
+		st_reset();
+		st_measure_now(&p, &s, g, n, (long)time(NULL), start == 0);
+		st_snapshot(&c);
+		arc = sys_of(&c, "cps1");
+		CHECK(arc != NULL);
+		if (!arc) return;
+		CHECK_EQ(arc->unused_art, on("Roms/cps2/.media/gone.png") + on("Roms/cps2/.media/ffight.png"));
+		CHECK_EQ(arc->unused_covers, 2);
+		CHECK_EQ(arc->unused_snaps, 0);
+	}
+	CHECK(st_delete_unused_art(&p, &s, g, n, &files) > 0 && files == 2);
+	CHECK(!there("Roms/cps2/.media/gone.png") && !there("Roms/cps2/.media/ffight.png"));
+	for (int i = 0; i < (int)(sizeof ART / sizeof ART[0]); i++) CHECK(there(ART[i]));
+
+	/* The copy itself taken out, with no change to the shelf, to .media nor
+	 * to the folder's top: its art is no game's now */
+	for (int i = 0; i < (int)(sizeof MINE / sizeof MINE[0]); i++) age(MINE[i], 3600);
+	st_measure_now(&p, &s, g, n, (long)time(NULL), false);
+	snprintf(path, sizeof path, "%s/Roms/cps2/old/pang.zip", root);
+	snprintf(away, sizeof away, "%s/pang.away", root);
+	CHECK(rename(path, away) == 0);
+	age("Roms/cps2/old", 1800);
+	st_measure_now(&p, &s, g, n, (long)time(NULL), false);
+	st_snapshot(&c);
+	arc = sys_of(&c, "cps1");
+	CHECK(arc != NULL);
+	if (arc) CHECK_EQ(arc->unused_art, on("Roms/cps2/.media/pang.png"));
+	CHECK(st_delete_unused_art(&p, &s, g, n, &files) > 0 && files == 1 && !there("Roms/cps2/.media/pang.png"));
+	st_reset();
+}
+
 int main(void)
 {
 	st_card c;
@@ -1184,6 +1258,7 @@ int main(void)
 	second_card_links();
 	second_card_unread();
 	one_shelf_folders();
+	one_game_two_folders();
 
 	{
 		char cmd[1200];
