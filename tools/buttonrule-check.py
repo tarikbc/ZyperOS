@@ -71,6 +71,8 @@ READS = {
     "src/link_screen.c:link_page": {"X": "quit"},
     "src/main.c:main": {"X": "names", "Y": "names"},
     "src/menu_runner.c:wifi_key": {"X": "details", "Y": "second"},            # Rescan
+    "src/mesh_screen.c:card_key": {"X": "close"},
+    "src/mesh_screen.c:pressed": {"X": "details", "Y": "second"},             # Type the Code
     "src/morelist.c:more_key": {"X": "close"},
     "src/music_screen.c:more_key": {"X": "details"},                          # closes it
     "src/music_screen.c:page_run": {"X": "details", "Y": "second"},           # the page's own, or deny

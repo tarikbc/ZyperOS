@@ -8081,7 +8081,7 @@ sentence under a picture, and the keys, are in the middle.
 - Once the token has ended, the devices known by then still connect: the page
   says to sign in again to see new ones, and Sign In is a row of this
   handheld's details, in Turn Off's place.
-- **Could Not Connect** says why, with Try Again; X is More, with Sign Out.
+- **Could Not Connect** says why, with Try Again; X is Details, with Sign Out.
 
 The names are **game-title**, all of them one size: where the longest is wider
 than a tile they are **support**'s together, and past that it is cut and whole
