@@ -291,7 +291,7 @@ From 1.1.2, ZyperOS runs on the Anbernic RG35XX SP, a clamshell on Allwinner's H
 - **Install it with ZyperOS Installer.** Pick **Anbernic RG35XX SP**, then, on the **Panel** step, its screen panel: **Plus panel**, the card's own default and the panel most units have, or **V2 panel**. If the screen stays black, install again and pick the other one; **Update card** keeps the panel the card has. It needs no closed files. Put the card in **TF1/INT**.
 - **Its screen, keys and speaker.** Its 640x480 screen on either panel, its keys as printed (the d-pad, A, B, X, Y, L1, L2, R1, R2, SELECT, START and **MENU**), and its speaker. It has no sticks and no brightness keys: **MENU** with **VOL+** or **VOL-** sets the brightness, as on the Pixel 2. The tutorial and the Controls tab draw it open flat.
 - **Wi-Fi is built in,** for Wi-Fi File Transfer, box art and System Update, with no adapter.
-- **The USB-C port** follows what goes in: a computer's cable opens USB File Transfer, and a charger only charges.
+- **The USB-C port** follows what goes in: a computer's cable opens USB File Transfer, and a charger only charges. [Flash Drive](#plugging-into-a-computer) opens the card on the computer as a USB drive.
 - **Not on it yet:** PortMaster's ports, NES Player 2 on a phone, the Link Cable, Bluetooth, rumble, Screen Colors and Night Mode, and its second card slot: ZyperOS and your games go on the card in TF1/INT. Closing the lid does not put it to sleep yet.
 
 Its folder on the card is `.userdata/rg35xxsp`. If you have one, your logs help a lot (**Download logs** on File Transfer's page, or the card's `.userdata/rg35xxsp/logs`). [Its notes for developers](devices/rg35xxsp.md) have what is known about its hardware.
