@@ -39,13 +39,16 @@
  *   - It says false only when its store could not be written.
  *
  * WHAT THE CALL DOES. A pair whose `to` is not on the card when the go is
- * applied is left out before any listener sees it. The go is written down
+ * said (pm_moved) is left out before any listener sees it. The go is written down
  * first, in one note (pm_note_at), so a power cut between two listeners is
- * finished at the next start (pm_recover), and so is a go a listener could
- * not write: said again then, which the second rule makes safe. PM_TRIES
- * starts at the most: after that the go is given up with a line in the
- * log, so a store that will never be written again does not keep the note
- * for ever.
+ * finished at the next start (pm_recover). A go that a listener could not
+ * write is kept for that listener, with every go after it, and it takes them
+ * in their order as soon as it can write: at the next go, or at a start.
+ * So "A to B" kept and then "B to C" is A to C for the listener that was
+ * owed. What the listeners took of a go is written down before the next go
+ * is said to anybody. PM_TRIES starts of the launcher at the most: after
+ * that a go is given up with a line in the log, so a store that will never
+ * be written again does not keep the note for ever.
  *
  * pm_move is for a move the system makes itself: the same, with the renames
  * inside, for all of it or none. The note, then the listeners, then each

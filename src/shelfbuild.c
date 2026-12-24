@@ -1624,10 +1624,83 @@ static bool free_name(const char *dir, const char *name, char *out, size_t n)
  * ZyperOS (design/tools/gensingles.py), at Music/.media/Singles.png, where every
  * album's is kept, unless it already has one. A rename on the same card, so
  * it costs a folder read when there is nothing to move. */
+#define SINGLES_GO 64
+
+static void moves_ready(void);
+
+/* One song's pairs into `go` at `k`: the song to a name that is free in
+ * Singles, and the .lrc of its name with it. `buf` holds the four paths.
+ * How many pairs (0: no free name). */
+static int single_pairs(const char *music, const char *singles, const char *name, pm_pair *go,
+                        char buf[4][LIB_PATH * 2 + 16])
+{
+	char *dot;
+	int n = 1;
+
+	snprintf(buf[0], sizeof buf[0], "%s/%s", music, name);
+	if (!free_name(singles, name, buf[1], sizeof buf[1])) return 0;
+	go[0] = (pm_pair){ buf[0], buf[1] };
+	snprintf(buf[2], sizeof buf[2], "%s", buf[0]);
+	snprintf(buf[3], sizeof buf[3], "%s", buf[1]);
+	if ((dot = strrchr(buf[2], '.')) && strlen(dot) >= 4) {
+		snprintf(dot, 5, ".lrc");
+		if ((dot = strrchr(buf[3], '.')) && strlen(dot) >= 4 && access(buf[2], F_OK) == 0) {
+			snprintf(dot, 5, ".lrc");
+			if (access(buf[3], F_OK) != 0) go[n++] = (pm_pair){ buf[2], buf[3] };
+		}
+	}
+	return n;
+}
+
+/* `n` loose songs into Singles: one go for them all, and where the card
+ * refuses that, each by itself, so one song that will not move does not
+ * keep the others at the top. How many moved. */
+static int singles_go(const char *music, const char *singles, char (*loose)[256], int n)
+{
+	char (*buf)[4][LIB_PATH * 2 + 16] = calloc((size_t)n, sizeof *buf);
+	pm_pair *go = calloc((size_t)n * 2, sizeof *go);
+	int i, k = 0, songs = 0, moved = 0;
+
+	mkdir(singles, 0755);
+	moves_ready();
+	if (buf && go) {
+		for (i = 0; i < n; i++) {
+			const int got = single_pairs(music, singles, loose[i], go + k, buf[i]);
+			int j;
+
+			/* Two loose songs that would take one name in Singles (the
+			 * card does not tell capitals apart): the second by itself,
+			 * after the first is there */
+			for (j = 0; got && j < k; j++)
+				if (!strcasecmp(go[j].to, go[k].to)) break;
+			if (!got || j < k) continue;
+			k += got;
+			songs++;
+		}
+		if (k && pm_move(go, k) > 0) moved = songs;
+	}
+	free(go);
+	free(buf);
+	if (moved == n) return moved;
+	/* The ones still at the top, each by itself */
+	for (i = 0; i < n; i++) {
+		char one[4][LIB_PATH * 2 + 16];
+		pm_pair pair[2];
+		int got;
+
+		snprintf(one[0], sizeof one[0], "%s/%s", music, loose[i]);
+		if (access(one[0], F_OK) != 0) continue;         /* it moved with the go */
+		got = single_pairs(music, singles, loose[i], pair, one);
+		if (got && pm_move(pair, got) > 0) moved++;
+		else fprintf(stderr, "mp4: could not move %s into %s\n", loose[i], ML_SINGLES);
+	}
+	return moved;
+}
+
 static void mp4_tidy_singles(void)
 {
 	char music[LIB_PATH], singles[LIB_PATH + 16];
-	char from[LIB_PATH * 2], to[LIB_PATH * 2 + 16];
+	char from[LIB_PATH * 2];
 	char (*loose)[256] = NULL;
 	int nloose = 0, cap = 0, moved = 0, i;
 	struct dirent *e;
@@ -1655,12 +1728,13 @@ static void mp4_tidy_singles(void)
 		snprintf(loose[nloose++], sizeof loose[0], "%s", e->d_name);
 	}
 	closedir(d);
-	for (i = 0; i < nloose; i++) {
-		mkdir(singles, 0755);
-		snprintf(from, sizeof from, "%s/%s", music, loose[i]);
-		if (free_name(singles, loose[i], to, sizeof to) && rename(from, to) == 0) moved++;
-		else fprintf(stderr, "mp4: could not move %s into %s\n", loose[i], ML_SINGLES);
-	}
+	/* Each with what names it (src/pathmove.h): a favorite, a playlist's
+	 * line and the plays of a song dragged to the top of Music go to
+	 * Singles with it, and the file of its words beside it too. A go of
+	 * SINGLES_GO songs at a time, so a card with a thousand loose songs
+	 * reads its lists a few times and not a thousand. */
+	for (i = 0; i < nloose; i += SINGLES_GO)
+		moved += singles_go(music, singles, loose + i, nloose - i < SINGLES_GO ? nloose - i : SINGLES_GO);
 	free(loose);
 	if (moved)
 		fprintf(stderr, "mp4: moved %d loose song%s into Music/%s\n",
@@ -1797,12 +1871,21 @@ static bool rows_moved(db *d, const char *kind, const pm_pair *p, int n)
 	} while (again);
 	for (i = 0; i < w.n; i++) any = any || w.row[i].to;
 	if (w.ok && any) {
-		w.ok = db_begin(d);
-		for (i = 0; i < w.n && w.ok; i++)
-			if (w.row[i].to) w.ok = db_del(d, w.row[i].key);
+		/* Every new key first, and an old key only once they are all in:
+		 * a write that fails leaves each row at one key at the least, and
+		 * the go is said again. An old key that is another row's new key
+		 * (a swap, a chain) has that row's value by then, and stays. */
+		const bool one = db_begin(d);
+
 		for (i = 0; i < w.n && w.ok; i++)
 			if (w.row[i].to) w.ok = db_set_str(d, w.row[i].to, w.row[i].val);
-		if (!db_commit(d)) w.ok = false;
+		for (i = 0; i < w.n && w.ok; i++) {
+			if (!w.row[i].to) continue;
+			for (k = 0; k < w.n; k++)
+				if (w.row[k].to && !strcmp(w.row[k].to, w.row[i].key)) break;
+			if (k == w.n) w.ok = db_del(d, w.row[i].key);
+		}
+		if (one && !db_commit(d)) w.ok = false;
 	}
 	for (i = 0; i < w.n; i++) { free(w.row[i].key); free(w.row[i].val); free(w.row[i].to); }
 	free(w.row);
@@ -1848,6 +1931,9 @@ static bool places_removed(const char *const *gone, int n)
 {
 	bool ok = rows_removed(db_dev(), "book.", gone, n);
 
+	/* And the place of the film or book last seen, which its keeper would
+	 * write again as the next one starts */
+	mp4_places_forget();
 	if (!rows_removed(db_dev(), "bookspeed.", gone, n)) ok = false;
 	if (!rows_removed(db_dev(), "video.", gone, n)) ok = false;
 	return ok;
@@ -2023,7 +2109,9 @@ static void build_mp4_shelf(app *a, bool tidy)
 	system_cfg *s;
 	int i;
 
-	moves_ready();
+	/* A process that reads the card and writes nothing (mp4_shelf_alone)
+	 * finishes no move either: that is the launcher's */
+	if (tidy) moves_ready();
 
 	/* Everything indexed by album goes with the albums: a rescan can put a
 	 * different album at every index. */

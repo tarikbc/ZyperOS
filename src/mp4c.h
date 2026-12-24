@@ -230,8 +230,8 @@ void mp4c_on_before_heard(void (*fn)(void));
 const char *mp4c_track(int i);
 /* Files of the queue have other paths on the card now: `now` gives a
  * track's new path (true, into `out`) or says it has none (false). Every
- * track but the one that plays takes it; that one keeps the path the player
- * was given until it ends. */
+ * track takes it, the one that plays too: the player goes on naming that one
+ * by the path it was given, until the next PLAY. */
 void mp4c_tracks_moved(bool (*now)(const char *path, char *out, size_t n, void *ctx), void *ctx);
 
 /* Up Next (DESIGN.md 11.92). A song (relative to the music root) put into

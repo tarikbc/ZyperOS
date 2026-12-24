@@ -8,8 +8,9 @@ CHECKS += check-pathmove
 #| while a listener cannot write and given up after five starts; nothing written over; a song that
 #| goes to another card keeps its line; a note of other hands (a path off the cards, "..", a link on
 #| the way, a go of no pairs) moves nothing; a go kept for one listener is said to that one alone and
-#| in the goes' order, and not of another file that came to its place; a swap in one go swaps lines
-#| and plays; a delete is said once the file is gone; and how long a start with 4096 pairs takes
+#| in the goes' order, also when the file was renamed again, three times in a row, and in a swap by
+#| three renames; a said move cut at each step; a swap in one go swaps lines and plays; a delete is
+#| said once the file is gone; and how long a start with 4096 pairs takes
 
 check-pathmove: build-native/pathmove-check
 	@./build-native/pathmove-check

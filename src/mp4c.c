@@ -78,6 +78,10 @@ static bool    g_held_sent;         /* a held PLAY sent and not yet answered */
 static bool    g_ran_out;           /* see mp4c_take_ran_out */
 static char    g_ended[LIB_PATH];   /* the last file that played out, see mp4c_take_ended */
 static bool    g_unnamed;           /* a PLAY whose file the daemon has not named yet */
+/* The path the player was given for the track that plays, when the queue's
+ * has changed since (the file was moved on the card, mp4c_tracks_moved): the
+ * player names the track by this one. "" when they are the same. */
+static char    g_said_as[LIB_PATH];
 static double  g_speed = 1.0;       /* see mp4c_set_speed */
 /* A queue handed over (mp4c_hand_in) and waiting for the daemon's word on
  * it: what the hand said, playing or paused, or 0 */
@@ -303,6 +307,7 @@ static void play_current(void)
 	/* Until the daemon names this file, a second it reports is the one of
 	 * the file before, sent as this PLAY was on its way */
 	g_unnamed = true;
+	g_said_as[0] = '\0';
 	g_gave = false;
 	g_play_from = g_start_at > 0 ? g_start_at : 0;
 	/* Held until the daemon has said which output it is on - its READY
@@ -493,7 +498,8 @@ static void event(const char *line)
 			/* The same daemon, and the file ran out while nobody heard its
 			 * END (it lets go of a client that does not read): as an END,
 			 * the rule of a queue handed over (adopt_state) */
-			if (!strcmp(v, "stopped") && same && !strcmp(file, g_lost.file) && g_lost.state == MU_PLAYING) {
+			if (!strcmp(v, "stopped") && same && !strcmp(file, g_said_as[0] ? g_said_as : g_lost.file) &&
+			    g_lost.state == MU_PLAYING) {
 				fprintf(stderr, "mp4: the track ran out while the connection was lost; the next\n");
 				snprintf(g_ended, sizeof g_ended, "%s", file);
 				advance(false);
@@ -676,7 +682,9 @@ static bool adopt_state(const char *line, const char *state)
 	field(line, "path", path, sizeof path);
 	if (!strncmp(path, g_root, root) && path[root] == '/')
 		for (i = 0; i < g_qn && at < 0; i++)
-			if (!strcmp(path + root + 1, g_q[g_order.order[i]])) at = i;
+			if (!strcmp(path + root + 1, g_q[g_order.order[i]]) ||
+			    (i == g_order.pos && g_said_as[0] && !strcmp(path + root + 1, g_said_as)))
+				at = i;
 	if (at >= 0 && at != g_order.pos) {
 		g_order.pos = at;
 		g_now.index = at;
@@ -1292,10 +1300,10 @@ void mp4c_tracks_moved(bool (*now)(const char *path, char *out, size_t n, void *
 	for (i = 0; i < g_qn; i++) {
 		char *s;
 
+		if (!now(g_q[i], to, sizeof to, ctx) || !(s = strdup(to))) continue;
 		/* The player has the track that plays open by the path it was
-		 * given, and names it so in what it says: it keeps that path until
-		 * it ends */
-		if (i == cur || !now(g_q[i], to, sizeof to, ctx) || !(s = strdup(to))) continue;
+		 * given, and names it so in what it says until the next PLAY */
+		if (i == cur && !g_said_as[0]) snprintf(g_said_as, sizeof g_said_as, "%s", g_q[i]);
 		free(g_q[i]);
 		g_q[i] = s;
 	}

@@ -1961,6 +1961,15 @@ static void video_write(const char *track, const char *value)
 	db_set_str(db_dev(), key, value);
 }
 
+/* Files of MP4's are gone from the card (src/pathmove.h): the keepers of a
+ * video's and a book's place let go of what they remember, where the next
+ * film started wrote the deleted film's place back */
+void mp4_places_forget(void)
+{
+	g_vk = (vidplace){ 0 };
+	g_bk.al = -1;
+}
+
 static void video_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();
