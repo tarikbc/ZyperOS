@@ -879,7 +879,10 @@ static bool closed_place(const char *boot, const up_manifest *m, const bool *wan
 		snprintf(dst, sizeof dst, "%s/%s", dir, c->name);
 		snprintf(tmp, sizeof tmp, "%s.new", dst);
 		if (up_clear_new(dir, strrchr(tmp, '/') + 1, c->name)) {
-			snprintf(err, errn, "cannot put the closed file %s on the boot partition", c->name);
+			const char *why = write_why(NULL);
+
+			if (why) snprintf(err, errn, "%s", why);
+			else snprintf(err, errn, "cannot put the closed file %s on the boot partition", c->name);
 			return false;
 		}
 		if (!copy_checked(src, tmp, &f) || safe_rename(tmp, dst) != SAFEMOVE_DONE || !closed_is(dst, c, true)) {
@@ -967,6 +970,70 @@ out:
 	free(keep);
 }
 
+/* Whether `part` is the start of the file `whole`, byte for byte */
+static bool starts_as(const char *part, const char *whole)
+{
+	struct stat p, w;
+	int a, b;
+	bool yes = false;
+
+	if ((a = open(part, O_RDONLY | O_NOFOLLOW)) < 0) return false;
+	if ((b = open(whole, O_RDONLY)) >= 0) {
+		yes = !fstat(a, &p) && !fstat(b, &w) && p.st_size <= w.st_size && leftover_same_start(a, b, p.st_size) == 1;
+		close(b);
+	}
+	close(a);
+	return yes;
+}
+
+/* What a cut install left half copied goes before the room is counted: where
+ * the boot partition has little to spare it would refuse every later update.
+ * Only what is proven the updater's own half copy: in a slot bootstate says
+ * holds no system (written before anything goes into it), the temporaries of
+ * this system's boot files; in closed/, a temporary that is the start of the
+ * file its name says (a closed file's name is of its bytes). One that shares
+ * a file's data takes no room: in closed/ it stays as it is, in the slot it
+ * is put aside before the slot is written (src/leftover.h) */
+static bool half_copies_cleared(const char *boot, char slot, const up_manifest *m, char *err, size_t errn)
+{
+	char dir[PATH_MAX], left[NAME_MAX + 8], part[PATH_MAX + NAME_MAX + 16], whole[PATH_MAX + NAME_MAX + 16];
+	up_bootstate bs;
+	const char *name;
+	int i, fd;
+
+	if (up_bootstate_read(boot, &bs) && !strcmp(up_bootstate_version(&bs, slot), "-")) {
+		snprintf(dir, sizeof dir, "%s/%c", boot, slot);
+		for (i = 0; i < m->nfiles; i++) {
+			name = m->files[i].path + 5;
+			if (strncmp(m->files[i].path, "boot/", 5) || strchr(name, '/')) continue;
+			snprintf(left, sizeof left, "%s.new", name);
+			if (up_clear_new(dir, left, name)) goto failed;
+		}
+	}
+	snprintf(dir, sizeof dir, "%s/closed", boot);
+	if ((fd = open(dir, O_RDONLY | O_DIRECTORY)) < 0) {
+		if (errno == ENOENT) return true;
+		goto failed;
+	}
+	for (i = 0; i < m->nclosed; i++) {
+		name = m->closed[i].name;
+		snprintf(left, sizeof left, "%s.new", name);
+		snprintf(part, sizeof part, "%s/%s", dir, left);
+		/* The staged one, where the card lacks the file or has it wrong */
+		snprintf(whole, sizeof whole, "%s/.closed/%s", C.next, name);
+		if (access(whole, F_OK)) snprintf(whole, sizeof whole, "%s/%s", dir, name);
+		if (starts_as(part, whole) && !one_of_two(fd, left) && up_clear_new(dir, left, name)) {
+			close(fd);
+			goto failed;
+		}
+	}
+	close(fd);
+	return true;
+failed:
+	snprintf(err, errn, "%s", write_why("cannot clear a half copied file on the boot partition"));
+	return false;
+}
+
 /* The staged, checked system into the slot that is not running: first the
  * closed files it names and the card lacks, fetched, checked and put in
  * closed/ (a failure stops it here, nothing of the slots touched); then the
@@ -999,7 +1066,8 @@ static int install_system(const up_manifest *m)
 	/* Room for the slot's kernel and device tree (and the Brick's
 	 * initramfs) first: short of it, nothing is written, the other slot's
 	 * system included */
-	if (!boot_room(boot, other, m, fast, closed_need, err, sizeof err)) { up_boot_close(); say("error", "%s", err); return 2; }
+	if (!half_copies_cleared(boot, other, m, err, sizeof err) ||
+	    !boot_room(boot, other, m, fast, closed_need, err, sizeof err)) { up_boot_close(); say("error", "%s", err); return 2; }
 	if (!closed_place(boot, m, want, err, sizeof err)) { up_boot_close(); say("error", "%s", err); return 2; }
 	up_bootstate_read(boot, &bs);
 	snprintf(old, sizeof old, "%s", up_bootstate_version(&bs, other));
@@ -1128,6 +1196,7 @@ static int do_confirm(void)
 	const char *boot;
 	up_bootstate bs;
 	bool changed = false;
+	int w;
 
 	if (!g_slots) return 1;
 	if (!(boot = up_boot_open(err, sizeof err))) { logf_("confirm: %s", err); return 2; }
@@ -1166,13 +1235,17 @@ static int do_confirm(void)
 			snprintf(p, sizeof p, "%s/unread", C.state);
 			unlink(p);
 		}
-		/* With every kept name taken (EEXIST) the file cannot be replaced,
-		 * and a system that has started is kept whatever is on the card */
-		if (changed && up_bootstate_write(boot, &bs) != SAFEMOVE_DONE &&
-		    (errno != EEXIST || !up_bootstate_overwrite(boot, &bs))) {
-			logf_("confirm: cannot write bootstate.txt: %s", strerror(errno));
-			up_boot_close();
-			return 2;
+		/* A system that has started is kept. Whatever stops the replace
+		 * (no kept name free, no room for the temporary, one that cannot
+		 * be read), the file is written into its own blocks, as U-Boot
+		 * writes it. Not after _UNSYNCED, where the new file has the name */
+		if (changed && (w = up_bootstate_write(boot, &bs)) != SAFEMOVE_DONE) {
+			logf_("confirm: cannot replace bootstate.txt: %s", strerror(errno));
+			if (w == SAFEMOVE_UNSYNCED || !up_bootstate_overwrite(boot, &bs)) {
+				up_boot_close();
+				return 2;
+			}
+			logf_("confirm: bootstate.txt written in place");
 		}
 	}
 	up_boot_close();
