@@ -1,0 +1,100 @@
+From: plastron
+Subject: [PATCH] power: supply: rk817: the status on another charger
+
+The R36S charges from its DC port through a charger of its own (see the full
+charge from another charger, 9-px2-rk817-wear5-external-charger.patch). The
+RK817's charger is off all through it (CHRG_OFF), and the battery's status was
+"Not charging" with 300 to 700 mA going in. ZyperOS's light took that for a
+charge limit's hold, so it was not red while the R36S charged.
+
+Now, with the RK817's charger off and no input of its own, while another
+supply of the system is online (power_supply_is_system_supplied): "Charging"
+with current going in, "Discharging" with the battery giving, and "Full" at
+100% with under 100 mA either way.
+
+What it does not touch: the RK817's own charger and its charge limit. Both
+have its input in, and the limit's "Not charging" is said before this. Nor the
+level, the counter or the end of a charge, none of which reads the status.
+
+The kernel's question rather than the device tree's power-supplies: with that
+property the battery does not register before the supply it names, and never
+where that supply's node is disabled, as on the Y3506.
+
+Named to sort after 9-px2-rk817-wear5-external-charger.patch in LC_ALL=C
+order, as Buildroot applies them; start-soc-check fails if the order is ever
+wrong.
+---
+ drivers/power/supply/rk817_charger.c | 54 ++
+ 1 file changed, 54 insertions(+)
+
+diff --git a/drivers/power/supply/rk817_charger.c b/drivers/power/supply/rk817_charger.c
+--- a/drivers/power/supply/rk817_charger.c
++++ b/drivers/power/supply/rk817_charger.c
+@@ -546,6 +546,54 @@
+ 
+ 	/* Calibrate battery capacity and soc. */
+ 	rk817_bat_calib_cap(charger);
++}
++
++/*
++ * The most the battery takes or gives, at 100%, for its charge on another
++ * charger to be over: a tenth of the 1 A the R36S's ME4057 gives at most,
++ * where that chip ends a charge itself. A handheld that is on draws more than
++ * that through the chip, so the charge does not end there: the current stays
++ * around 0, on either side of it by the draw of the moment.
++ */
++#define RK817_EXT_OVER_UA	100000
++
++/*
++ * The battery's status while another charger has power and the RK817's own is
++ * off with no input (rk817_other_charger): soc in thousandths of a percent,
++ * cur_ua over 0 going in.
++ *
++ * Under 100% the sign of the current is the whole answer, as on the RK817's
++ * own charger: no band around 0 says a third thing. A light that is red while
++ * it charges (ZyperOS's gauge) takes "Not charging" on the cable for a charge
++ * limit's hold, and would go dark there each time a game draws what the
++ * charger gives. At 100%, as the capacity rounds it, a band is right:
++ * "Full" does not turn into "Charging" and "Discharging" and back as the
++ * current passes 0, and comes only once the charge is over, not at the 500 mA
++ * where the level becomes 100% (RK817_EXT_FULL_UA).
++ */
++static int rk817_external_status(int soc, int cur_ua)
++{
++	if (soc >= 99500 && cur_ua > -RK817_EXT_OVER_UA && cur_ua < RK817_EXT_OVER_UA)
++		return POWER_SUPPLY_STATUS_FULL;
++	if (cur_ua < 0)
++		return POWER_SUPPLY_STATUS_DISCHARGING;
++	if (cur_ua > 0)
++		return POWER_SUPPLY_STATUS_CHARGING;
++	return POWER_SUPPLY_STATUS_NOT_CHARGING;
++}
++
++/*
++ * Whether the handheld is on a charger that is not the RK817's: its own off
++ * with no input, and a supply online all the same. With no input of its own
++ * rk817-charger is offline, batteries never count, nor does what powers a
++ * device of its own (POWER_SUPPLY_SCOPE_DEVICE), so it is another charger's
++ * line, as the R36S's DC port has one (a gpio-charger). A board without one (a
++ * GKD Pixel 2) never comes here.
++ */
++static bool rk817_other_charger(struct rk817_charger *charger)
++{
++	return charger->charge_status == CHRG_OFF && !charger->plugged_in &&
++	       power_supply_is_system_supplied() > 0;
+ }
+ 
+ static int rk817_bat_get_prop(struct power_supply *ps,
+@@ -562,6 +610,12 @@
+ 		/* Held at the charge limit: on the cable, and not charging */
+ 		if (charger->held && charger->plugged_in) {
+ 			val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
++			break;
++		}
++		/* On a charger that is not the RK817's (the R36S's DC port) */
++		if (rk817_other_charger(charger)) {
++			val->intval = rk817_external_status(charger->soc,
++							    charger->cur_avg_ua);
+ 			break;
+ 		}
+ 		if (charger->cur_avg_ua < 0) {

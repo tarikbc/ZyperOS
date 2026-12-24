@@ -62,6 +62,28 @@ two() { tree led-high-color red; printf 'green\0blue\0' > "$L/device/of_node/led
 none() { rm -f "$L/device/of_node/led-1/led-high-color" "$L/device/of_node/led-1/led-low-color" "$L/device/of_node/led-1/led-goes-dark"; }
 dark() { : > "$L/device/of_node/led-1/led-goes-dark"; }   # a boolean property is an empty file
 battery() { echo "$1" > "$T/sys/battery/capacity"; echo "$2" > "$T/sys/dc/online"; echo "$3" > "$T/sys/battery/status"; }
+# A charge from the DC port, $1% with $2 mA going in: the battery's status is
+# what the kernel's driver says of it, by its own rule as it stands in its
+# patch (rk817_external_status). Without that rule the RK817's charger is
+# off, and the driver says "Not charging" with current going in: no "Charging"
+# ever came from that port, and a check that wrote it held nothing.
+RULE=$(sed -n -e 's/^+\(#define RK817_EXT_OVER_UA[[:space:]]\)/\1/p' \
+	-e '/^+static int rk817_external_status(/,/^+}/s/^+//p' \
+	"$SRC"/../../../board/px2/patches/linux/9-px2-rk817-*.patch)
+if [ -n "$RULE" ]; then
+	{ echo '#include <stdio.h>'
+	  echo '#include <stdlib.h>'
+	  echo 'enum { POWER_SUPPLY_STATUS_CHARGING, POWER_SUPPLY_STATUS_DISCHARGING, POWER_SUPPLY_STATUS_NOT_CHARGING, POWER_SUPPLY_STATUS_FULL };'
+	  echo "$RULE"
+	  echo 'int main(int c, char **v) { static const char *w[] = { "Charging", "Discharging", "Not charging", "Full" };'
+	  echo '	return c < 3 || puts(w[rk817_external_status(atoi(v[1]) * 1000, atoi(v[2]) * 1000)]) < 0; }'
+	} > "$T/said.c"
+	${CC:-cc} -std=gnu11 -Wall -Wextra -Werror -O1 -o "$T/said" "$T/said.c" || exit 1
+	said() { "$T/said" "$1" "$2"; }
+else
+	said() { if [ "$2" -lt 0 ]; then echo Discharging; else echo "Not charging"; fi; }
+fi
+on_dc() { battery "$1" 1 "$(said "$1" "$2")"; }
 setting() { echo "$1" > "$T/card/side-lights"; }
 light() { cat "$L/brightness"; }
 # The light becomes $1 (each write is one byte at its start): up to 2 s
@@ -81,15 +103,15 @@ becomes 0 && ok "no setting on the card: green, the line low" || bad "no setting
 grep -q 'gauge: showing the battery' "$R/dev/kmsg" && ok "said in the kernel's log" || bad "nothing said: $(cat "$R/dev/kmsg")"
 setting "$NEW one=red"; hup
 becomes 1 && ok "Color on Red (one=red), then SIGHUP: red, the line high" || bad "one=red: \"$(light)\", not 1"
-battery 40 1 Charging; hup
+on_dc 40 600; hup
 becomes 0 && ok "red at rest, on the charger: green while it charges" || bad "charging: \"$(light)\", not 0"
-battery 100 1 Full; hup
+on_dc 100 40; hup
 becomes 1 && ok "full: red again" || bad "full: \"$(light)\", not 1"
 battery 60 0 Discharging; setting "$NEW"; hup
 becomes 0 && ok "Color back on Green: green" || bad "back to green: \"$(light)\", not 0"
 stop
 [ "$(light)" = 0 ] && ok "green at rest, stopped: it leaves green" || bad "stopped green: \"$(light)\""
-setting "$NEW one=off"; battery 40 1 Charging
+setting "$NEW one=off"; on_dc 40 600
 start
 becomes 1 && ok "a card that says Off, from a board that has it: red while it charges" || bad "one=off, charging: \"$(light)\", not 1"
 battery 60 0 Discharging; hup
@@ -117,7 +139,7 @@ echo "a clone's tree: one red LED, no colours named"
 none; setting "$NEW one=red"
 start
 becomes 0 && ok "a card that says Red: dark at rest all the same, the line low" || bad "clone: \"$(light)\", not 0"
-battery 40 1 Charging; hup
+on_dc 40 600; hup
 becomes 1 && ok "the charging lights it, as before" || bad "clone charging: \"$(light)\", not 1"
 battery 60 0 Discharging; hup
 becomes 0 && ok "and dark again" || bad "clone after: \"$(light)\", not 0"
@@ -130,7 +152,7 @@ tree led-high-color red; tree led-low-color blue; dark; setting "$NEW"
 blue() { i=0; while [ $i -lt 40 ] && [ "$(cat "$B/brightness")" != "$1" ]; do sleep 0.05; i=$((i + 1)); done; [ "$(cat "$B/brightness")" = "$1" ]; }
 start
 becomes 0 && blue 1 && ok "at rest: the blue lit, the red dark" || bad "at rest: red \"$(light)\", blue \"$(cat "$B/brightness")\""
-battery 40 1 Charging; hup
+on_dc 40 600; hup
 becomes 1 && blue 0 && ok "it charges: the red lit, the blue dark" || bad "charging: red \"$(light)\", blue \"$(cat "$B/brightness")\""
 battery 60 0 Discharging; setting "$NEW one=red"; hup
 becomes 1 && blue 0 && ok "Color on Red: the red lit at rest" || bad "one=red: red \"$(light)\", blue \"$(cat "$B/brightness")\""
@@ -140,9 +162,9 @@ setting "$NEW"; start; becomes 0; stop
 both() { becomes "$1" && blue "$2" && ok "$3" || bad "$3: red \"$(light)\", blue \"$(cat "$B/brightness")\", not $1 and $2"; }
 setting "$NEW one=off"; start
 both 0 0 "Color on Off: both dark from the gauge's start"
-battery 40 1 Charging; hup
+on_dc 40 600; hup
 both 1 0 "Off, it charges: the red"
-battery 100 1 Full; hup
+on_dc 100 40; hup
 both 0 1 "Off, full on the charger: the blue"
 battery 60 0 Discharging; hup
 both 0 0 "Off, unplugged: dark again"
@@ -156,7 +178,7 @@ both 0 0 "Off, stopped: it leaves both dark"
 echo "a Y3506's tree: the blue alone named, the red not known to light"
 none; tree led-low-color blue; dark; setting "$NEW"; start
 both 0 1 "at rest: the blue"
-battery 40 1 Charging; hup
+on_dc 40 600; hup
 both 1 0 "it charges: the red line up, the blue dark"
 setting "$NEW one=off"; hup
 both 1 1 "Off, it charges: the blue lit too, so the part shows on the light that is sure"
