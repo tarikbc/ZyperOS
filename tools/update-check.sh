@@ -1165,6 +1165,75 @@ cmp -s "$SL/boot/closed/$OLDFW" "$SL/have/fw_xr829.bin" && ok "  ...the running 
 ls "$SL/boot/closed" | grep -q '\.new$' && bad "  ...a .new is left" || ok "  ...nothing half written left"
 [ -d "$CARD/.zyperos-system" ] && bad "  ...the staging is left" || ok "  ...the staging is gone"
 
+# A cut in a rename on the boot partition can leave two names on one data.
+# Removing or writing over one would free the other's clusters, so such a
+# leftover is put aside (src/leftover.h), and a file that has one is not swept.
+# A hard link stands for such a pair: two names, one data.
+closedcard
+mkdir -p "$SL/boot/b"
+noise 100 "$SL/boot/b/Image"
+ln "$SL/boot/b/Image" "$SL/boot/b/Image.new"
+ln "$SL/boot/bootstate.txt" "$SL/boot/bootstate.new"
+ln "$SL/boot/closed/libEGL.so" "$SL/boot/closed/libEGL.so.new"   # neither named
+ln "$SL/boot/closed/$EGL" "$SL/boot/closed/$EGL.new"             # of a named one
+noise 100 "$SL/boot/closed/.$EGL.zyperos-kept"
+run check --source "file://$T/rel5/" > /dev/null
+run download --source "file://$T/rel5/"
+expect "twins: the update installs as ever" "$?:$(state):$(bootstate slot):$(bootstate b)" "0:ready:b:0.5.0"
+cmp -s "$SL/sys5/boot/Image" "$SL/boot/b/Image" && [ -e "$SL/boot/b/.Image.zyperos-kept" ] &&
+	ok "  ...a boot file's twin is put aside, the new one in place" || bad "  ...the boot file's twin was written over"
+[ -e "$SL/boot/.bootstate.txt.zyperos-kept" ] && [ ! -e "$SL/boot/bootstate.new" ] &&
+	ok "  ...bootstate's twin is put aside" || bad "  ...bootstate's twin was written over"
+[ -e "$SL/boot/closed/libEGL.so" ] && [ -e "$SL/boot/closed/libEGL.so.new" ] &&
+	ok "  ...closed/: neither of two names on one data goes" || bad "  ...closed/: one of two names on one data was removed"
+[ -e "$SL/boot/closed/$EGL" ] && [ -e "$SL/boot/closed/$EGL.new" ] && [ -e "$SL/boot/closed/.$EGL.zyperos-kept" ] &&
+	ok "  ...nor a named file's twin, nor a kept one" || bad "  ...closed/: a twin or a kept file was removed"
+
+# A system on trial that started well, as confirm meets it
+ontrial() {
+	rm -f "$SL/boot/"bootstate* "$SL/boot/".bootstate*
+	printf 'slot=a\ntrial=1\ntry=1\nfell=-\na=0.1.0\nb=0.1.5\n' > "$SL/boot/bootstate.txt"
+	echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=1" > "$SL/cmdline"
+}
+kept_left() { ls -a "$SL/boot" | grep -c '^\.bootstate\.txt\.zyperos-kept'; }
+# A leftover with other bytes is no twin, whatever its size and time: removed,
+# and no kept name is used up
+ontrial
+sed 's/^try=1/try=0/' "$SL/boot/bootstate.txt" > "$SL/boot/bootstate.new"
+touch -r "$SL/boot/bootstate.txt" "$SL/boot/bootstate.new"
+run confirm
+expect "twins: a leftover with other bytes goes" "$?:$(bootstate trial):$(kept_left):$([ -e "$SL/boot/bootstate.new" ] && echo left || echo gone)" "0:0:0:gone"
+# U-Boot writes bootstate.txt into its own clusters at a trial start, a byte
+# longer and dated 2000: a leftover that shares them no longer has its size or
+# time, and is still put aside (where the blocks cannot be asked, by its bytes)
+if [ "$(uname)" = Darwin ] || [ "$(id -u)" != 0 ]; then
+	ontrial
+	cp "$SL/boot/bootstate.txt" "$SL/boot/bootstate.new"
+	printf '\0' >> "$SL/boot/bootstate.txt"
+	touch -t 200001010000 "$SL/boot/bootstate.txt"
+	run confirm
+	expect "twins: after U-Boot's write the shared leftover is still put aside" "$?:$(bootstate trial):$(kept_left)" "0:0:1"
+fi
+# Every kept name taken: a system that started is still confirmed, written
+# where the file is, and an update is refused with what to do, nothing touched
+full() {
+	for n in "" 2 3 4 5 6 7 8 9; do noise 40 "$SL/boot/.bootstate.txt.zyperos-kept$n"; done
+	ln -f "$SL/boot/bootstate.txt" "$SL/boot/bootstate.new"
+}
+ontrial
+full
+run confirm
+expect "twins: with no kept name free, confirm still keeps the system" "$?:$(bootstate trial):$(bootstate try):$(kept_left)" "0:0:0:9"
+closedcard
+full
+run check --source "file://$T/rel5/" > /dev/null
+run download --source "file://$T/rel5/"
+expect "  ...and an update is refused" "$?:$(state)" "2:error"
+grep -q 'zyperos-kept' "$CARD/.userdata/pixel2/update/status" &&
+	ok "  ...saying what to do" || bad "  ...not said: $(field message)"
+cmp -s "$SL/p4" "$SL/p4.before" && ok "  ...root B untouched" || bad "  ...root B was written"
+rm -f "$SL/boot/"bootstate.new "$SL/boot/".bootstate*
+
 # The update ZyperOS Installer puts on the card over Flash Drive: the release's
 # files and, in the folder's closed/ by their names on the card, the closed
 # files the computer fetched (docs/updates.md, "Over Flash Drive"). The
