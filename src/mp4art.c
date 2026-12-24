@@ -165,12 +165,19 @@ bool mp4art_image_size(const char *path, int *w, int *h)
 			/* Marker by marker to the frame header, skipping each segment
 			 * by its length rather than reading it: an embedded cover can
 			 * carry an EXIF thumbnail of its own ahead of the frame. */
-			long at = 2;
+			long at = 2, stray = 0;
 
 			while (!ok && fseek(f, at, SEEK_SET) == 0 && fread(b, 1, 4, f) == 4) {
 				unsigned m = b[1], len = be16(b + 2);
 
-				if (b[0] != 0xFF) break;
+				/* Bytes that are no marker between two segments: passed
+				 * over, as the decoder passes over them, so a cover it
+				 * opens is a cover this measures. Not without end. */
+				if (b[0] != 0xFF) {
+					if (++stray > 65536) break;
+					at++;
+					continue;
+				}
 				if (m == 0xFF) { at++; continue; }            /* padding */
 				if (m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC) {
 					if (fread(b + 4, 1, 5, f) != 5) break;
@@ -192,7 +199,7 @@ bool mp4art_image_fits(const char *path)
 {
 	int w, h;
 
-	return !mp4art_image_size(path, &w, &h) || (w <= MP4ART_MAX_SIDE && h <= MP4ART_MAX_SIDE);
+	return mp4art_image_size(path, &w, &h) && w <= MP4ART_MAX_SIDE && h <= MP4ART_MAX_SIDE;
 }
 
 /* ---- the run ---------------------------------------------------------- */

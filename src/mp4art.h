@@ -85,9 +85,11 @@ bool mp4art_image_size(const char *path, int *w, int *h);
  * being kept on the card. One past this is no cover, and the album has the
  * cover ZyperOS draws. */
 #define MP4ART_MAX_SIDE 4096
-/* False for a picture whose header says a side past MP4ART_MAX_SIDE; true
- * for any other, also one whose size its header does not say (the decoder's
- * to judge). Pure. */
+/* True for a JPEG or a PNG whose header says both sides within
+ * MP4ART_MAX_SIDE. False for a larger one, and for a file whose size is not
+ * read: a picture of another kind under a cover's name (the decoder opens
+ * many kinds) could be of any size, and a cover is a JPEG or a PNG wherever
+ * MP4 writes or looks for one. Pure. */
 bool mp4art_image_fits(const char *path);
 
 /* Start on `n` albums, the jobs copied. `reply` is where a search's answer is

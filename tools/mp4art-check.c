@@ -168,7 +168,26 @@ static void the_sizes(void)
 	      "JPEG, past the segments before its frame: %dx%d", w, h);
 	f = fopen(p, "wb"); fputs("GIF89a....................", f); fclose(f);
 	CHECK(!mp4art_image_size(p, &w, &h), "anything else is no size");
-	CHECK(mp4art_image_fits(p), "a file whose size is not known is refused before its decoder saw it");
+	CHECK(!mp4art_image_fits(p), "a picture of a kind whose size is not read (it could be of any size) was let through");
+	/* A JPEG with bytes that are no marker between two segments, which its decoder passes
+	 * over: measured all the same, so a cover that opens is not turned away */
+	{
+		static const unsigned char stray[] = {
+			0xFF, 0xD8,
+			0xFF, 0xE1, 0x00, 0x08, 'E', 'x', 'i', 'f', 0, 0,
+			0x00, 0x00, 0x41,                                            /* no marker */
+			0xFF, 0xDB, 0x00, 0x04, 0, 0,
+			0xFF, 0xC0, 0x00, 0x11, 0x08, 0x02, 0x58, 0x03, 0x20,        /* SOF0 800 x 600 */
+		}, wide[] = {
+			0xFF, 0xD8,
+			0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x2E, 0xE0,        /* SOF0 12000 x 100 */
+		};
+
+		f = fopen(p, "wb"); fwrite(stray, 1, sizeof stray, f); fclose(f);
+		CHECK(mp4art_image_size(p, &w, &h) && w == 800 && h == 600 && mp4art_image_fits(p), "a JPEG with stray bytes: %dx%d", w, h);
+		f = fopen(p, "wb"); fwrite(wide, 1, sizeof wide, f); fclose(f);
+		CHECK(mp4art_image_size(p, &w, &h) && w == 12000 && h == 100 && !mp4art_image_fits(p), "a JPEG too wide: %dx%d", w, h);
+	}
 	/* A cover's size is its header's word: one past the longest side is not decoded */
 	{
 		static const unsigned char HEAD[] = "\x89PNG\r\n\x1a\n\0\0\0\rIHDR";

@@ -16,7 +16,7 @@ decode, and no cover in its songs (the stand-in says so). The walk opens the
 shelf of albums from the Library and waits until every card has its picture.
 The launcher counts its looks on the card for a cover and says the count to
 the desk (`state`'s cover_looks): from before the shelf to all pictures in,
-it is no more than two an album, however many frames went by; and it does
+it is no more than three an album, however many frames went by; and it does
 not grow while a direction is held over the shelf after that.
 
 Every wait is for an event, never a time. build-native/zyperos must be built
@@ -38,7 +38,7 @@ fails = []
 
 ALBUMS = ('First Light', 'Night Drive', 'Quiet Hours')
 SIDE = 3000                      # a cover's side: a decode of many frames
-EACH = 2                         # the most looks an album may take
+EACH = 3                         # the most looks an album may take: for a file MP4 keeps, for its size, and one to spare
 
 
 def check(ok, what):
@@ -154,6 +154,8 @@ def run(desk, tmp, card):
                 check(took <= EACH * len(ALBUMS),
                       f'{len(ALBUMS)} albums with a cover in their folder: {took} looks on the card until their '
                       f'pictures were in (no more than {EACH} an album)')
+                check(not [l for l in log().splitlines() if 'a cover too large to show' in l],
+                      'and none of the three was turned away for its size')
                 # A direction held over the shelf, its cards all in: not one look more
                 at = looks()
                 walk.ask(dsock, 'press right')

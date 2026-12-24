@@ -73,7 +73,8 @@ bool file_nonempty(const char *p)
  * again), and for one album when its cover may have changed: a cover that
  * landed (Album Art, the daemon's answer) and the transfer screen's
  * cover_recheck, under which files come and go. */
-static struct { unsigned gen; int n; char **path; } g_found;
+static struct { unsigned gen; int n; char **path; unsigned char *fit; } g_found;
+enum { FIT_UNKNOWN, FIT_YES, FIT_NO };
 static unsigned g_looks;
 
 /* A look on the card for a cover, counted for tools/desk's `state` */
@@ -92,7 +93,15 @@ static char **found_slot(int al)
 	if (g_found.gen != g_mp4_gen || g_found.n != g_mp4.nalbums) {
 		for (i = 0; i < g_found.n; i++) free(g_found.path[i]);
 		free(g_found.path);
+		free(g_found.fit);
 		g_found.path = calloc((size_t)(g_mp4.nalbums > 0 ? g_mp4.nalbums : 1), sizeof *g_found.path);
+		g_found.fit = calloc((size_t)(g_mp4.nalbums > 0 ? g_mp4.nalbums : 1), sizeof *g_found.fit);
+		if (!g_found.path || !g_found.fit) {
+			free(g_found.path);
+			free(g_found.fit);
+			g_found.path = NULL;
+			g_found.fit = NULL;
+		}
 		g_found.n = g_found.path ? g_mp4.nalbums : 0;
 		g_found.gen = g_mp4_gen;
 	}
@@ -103,7 +112,11 @@ static void found_forget(int al)
 {
 	char **f = found_slot(al);
 
-	if (f) { free(*f); *f = NULL; }
+	if (f) {
+		free(*f);
+		*f = NULL;
+		g_found.fit[al] = FIT_UNKNOWN;     /* another picture may be there: judged again */
+	}
 }
 
 static void found_keep(int al, const char *path)
@@ -113,7 +126,32 @@ static void found_keep(int al, const char *path)
 	if (f) { free(*f); *f = strdup(path); }
 }
 
+static bool cover_where(int al, char *out, size_t n);
+
+/* Album `al`'s cover, when there is one on the card to show: true, with where
+ * in `out`. Every picture of an album comes through here (the shelf's card,
+ * the lists' thumbnails, Now Playing), so this is where one too large to
+ * decode is turned away (mp4art_image_fits): judged once for each album, by
+ * its header, and from then on the album has no picture of its own, which is
+ * the cover ZyperOS draws (COV_NONE), never an empty place. */
 bool cover_file(int al, char *out, size_t n)
+{
+	if (!cover_where(al, out, n)) return false;
+	if (!found_slot(al)) return mp4art_image_fits(out);
+	if (g_found.fit[al] == FIT_UNKNOWN) {
+		looked();
+		g_found.fit[al] = mp4art_image_fits(out) ? FIT_YES : FIT_NO;
+		if (g_found.fit[al] == FIT_NO) {
+			fprintf(stderr, "mp4: a cover too large to show, or no JPEG or PNG: %s\n", out);
+			g_cov[al].st = COV_NONE;
+			if (g_mp4.albums[al].singles) found_keep(al, "");
+		}
+	}
+	return g_found.fit[al] == FIT_YES;
+}
+
+/* Where album `al`'s picture is, whatever it holds */
+static bool cover_where(int al, char *out, size_t n)
 {
 	char base[LIB_PATH * 2], **found;
 	cover_state *c;
@@ -202,6 +240,8 @@ void cover_recheck(int al)
 
 	if (!g_cov || al < 0 || al >= g_mp4.nalbums) return;
 	c = &g_cov[al];
+	/* A cover turned away for its size may have been put right meanwhile */
+	if (found_slot(al) && g_found.fit[al] == FIT_NO && c->st == COV_NONE) c->st = COV_UNKNOWN;
 	/* What was found on the card for it is looked for again from here */
 	found_forget(al);
 	if (c->st == COV_JPG || c->st == COV_PNG) {
