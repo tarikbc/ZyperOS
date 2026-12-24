@@ -1207,7 +1207,7 @@ cmp -s "$SL/sys5/boot/Image" "$SL/boot/b/Image" && [ -e "$SL/boot/b/.Image.zyper
 
 # A system on trial that started well, as confirm meets it
 ontrial() {
-	rm -f "$SL/boot/"bootstate* "$SL/boot/".bootstate*
+	rm -f "$SL/boot/"bootstate*; find "$SL/boot" -maxdepth 1 -name '.bootstate*' -delete
 	printf 'slot=a\ntrial=1\ntry=1\nfell=-\na=0.1.0\nb=0.1.5\n' > "$SL/boot/bootstate.txt"
 	echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=1" > "$SL/cmdline"
 }
@@ -1230,16 +1230,25 @@ if [ "$(uname)" = Darwin ] || [ "$(id -u)" != 0 ]; then
 	run confirm
 	expect "twins: after U-Boot's write the shared leftover is still put aside" "$?:$(bootstate trial):$(kept_left)" "0:0:1"
 fi
+# Past nine kept names the next number is taken
+kept() { : > "$SL/boot/.bootstate.txt.zyperos-kept"; i=2; while [ $i -le "$1" ]; do : > "$SL/boot/.bootstate.txt.zyperos-kept$i"; i=$((i + 1)); done; }
+ontrial
+kept 9
+ln -f "$SL/boot/bootstate.txt" "$SL/boot/bootstate.new"
+run confirm
+expect "twins: past nine kept names the next one is taken" "$?:$(bootstate trial):$(kept_left)" "0:0:10"
+rm -f "$SL/boot/"bootstate.new; find "$SL/boot" -maxdepth 1 -name '.bootstate*' -delete
+
 # Every kept name taken: a system that started is still confirmed, written
 # where the file is, and an update is refused with what to do, nothing touched
 full() {
-	for n in "" 2 3 4 5 6 7 8 9; do noise 40 "$SL/boot/.bootstate.txt.zyperos-kept$n"; done
+	kept 9999
 	ln -f "$SL/boot/bootstate.txt" "$SL/boot/bootstate.new"
 }
 ontrial
 full
 run confirm
-expect "twins: with no kept name free, confirm still keeps the system" "$?:$(bootstate trial):$(bootstate try):$(kept_left)" "0:0:0:9"
+expect "twins: with no kept name free, confirm still keeps the system" "$?:$(bootstate trial):$(bootstate try):$(kept_left)" "0:0:0:9999"
 closedcard
 full
 run check --source "file://$T/rel5/" > /dev/null
@@ -1249,7 +1258,7 @@ grep -q 'zyperos-kept' "$CARD/.userdata/pixel2/update/status" &&
 	ok "  ...saying what to do" || bad "  ...not said: $(field message)"
 expect "  ...as an install that failed, not a download" "$(field not-installed)" "failed"
 cmp -s "$SL/p4" "$SL/p4.before" && ok "  ...root B untouched" || bad "  ...root B was written"
-rm -f "$SL/boot/"bootstate.new "$SL/boot/".bootstate*
+rm -f "$SL/boot/"bootstate.new; find "$SL/boot" -maxdepth 1 -name '.bootstate*' -delete
 
 # A confirm keeps a system that started whatever stops the usual write, not
 # only the kept names: here a folder has the temporary's name
