@@ -6,22 +6,26 @@
 #   handheld | the fact | its value | board/N, or `log` with the pack's day and version
 #
 #   memory          the megabytes its kernel sees; the chip keeps a little of each gigabyte
-#   memory.clones   for a handheld whose profile other boards wear: the other amounts seen on them
-#   gpu             the GPU, as its driver names it (the Graphics line, to the comma)
+#   memory.clone    for a handheld whose profile other boards wear: another amount seen on one of them,
+#                   a line for each
+#   gpu             the GPU, as its driver names it: the Graphics line to its comma, without
+#                   the driver's own name in brackets (Mesa's adds "(Panfrost)")
 #   gles            the OpenGL ES version its driver gives (the same line)
 #
 # A log from a Board item is named by the item; one a tester sent another way
-# is named by its day and its ZyperOS, and never by who sent it. A handheld
-# with no line for a fact is Not tried yet there: config/feature-gaps says
-# that nobody has sent a log from one. The GPU and its OpenGL ES are the
+# is named by its day and its ZyperOS, and never by who sent it. The day is the
+# pack's own, from the unit's clock, which can be wrong. A handheld
+# with no line for a fact is Not read yet there (`unread` in
+# config/feature-gaps): it runs ZyperOS, and no log from one was read for it. The GPU and its OpenGL ES are the
 # image's, so a handheld another's image carries has that handheld's until its
 # own log comes; the memory is each handheld's own.
 
-pixel2 | gpu | Mali-G31 MC1 | log 2026-12-03, ZyperOS 1.1.1
-pixel2 | gles | 3.1 | log 2026-12-03, ZyperOS 1.1.1
+pixel2 | gpu | Mali-G31 MC1 | log 2026-12-03, ZyperOS 1.1.1-link.1
+pixel2 | gles | 3.1 | log 2026-12-03, ZyperOS 1.1.1-link.1
 
 r36s | memory | 988 | board/243
-r36s | memory.clones | 737, 1992 | log 2026-12-17, ZyperOS 1.1.2-rc.3
+r36s | memory.clone | 1992 | log 2026-12-17, ZyperOS 1.1.2-rc.3
+r36s | memory.clone | 737 | log 2026-12-28, ZyperOS 1.1.2-rc.3
 r36s | gpu | Mali-G31 MC1 | board/243
 r36s | gles | 3.1 | board/243
 

@@ -102,11 +102,16 @@ SITE_DATA = HERE / "site" / "features.json"
 
 YES, PARTLY, NO = "Yes", "Partly", "No"
 HARDWARE, CHOICE = "No (hardware)", "No (by choice)"
-UNBUILT, UNTRIED = "Not built yet", "Not tried yet"
+UNBUILT, UNTRIED, UNREAD = "Not built yet", "Not tried yet", "Not read yet"
 # config/feature-gaps' words for them. untried is on in its image; waiting is
-# off there until somebody has felt or measured it on a real one
+# off there until somebody has felt or measured it on a real one. unread is
+# no feature's word: a fact of the hardware that only a unit can say, with no
+# log pack of one read for it. The handheld runs ZyperOS all the same, so
+# "Not tried yet" would say the wrong thing of it
 GAP_STATES = {"none": HARDWARE, "choice": CHOICE, "unbuilt": UNBUILT, "waiting": UNTRIED, "untried": UNTRIED,
-              "part": PARTLY}
+              "unread": UNREAD, "part": PARTLY}
+# The groups whose rows are facts a unit says of itself (config/handheld-facts): unread is theirs alone
+UNIT_FACTS = {"Hardware and drivers"}
 GAP_WORDS = ", ".join(list(GAP_STATES)[:-1]) + " or " + list(GAP_STATES)[-1]
 
 
@@ -1269,7 +1274,9 @@ GPU_DRIVERS = [
     ("MALI_G57", "mali-g57", "Mali", "the maker's", "Mali-G57"),
 ]
 FACT_AT = re.compile(r"board/\d+$|log \d{4}-\d\d-\d\d, ZyperOS [\w.-]+$")
-FACT_KINDS = {"memory": r"\d+", "memory.clones": r"\d+(, \d+)*", "gpu": r"[\w -]+", "gles": r"\d\.\d"}
+FACT_KINDS = {"memory": r"\d+", "memory.clone": r"\d+", "gpu": r"[\w -]+", "gles": r"\d\.\d"}
+# A fact that a handheld has a line for each time it was seen
+FACT_MANY = {"memory.clone"}
 _measured = []
 
 
@@ -1291,6 +1298,8 @@ def measured():
             elif not FACT_AT.match(parts[3]):
                 bad.append(f"{where}: its log is a Board item's, as `board/243`, or `log 2026-12-14, ZyperOS 1.1.2`: "
                            "the pack's day and version, never who sent it")
+            elif parts[1] in FACT_MANY:
+                out.setdefault((parts[0], parts[1]), []).append((parts[2], parts[3]))
             elif (parts[0], parts[1]) in out:
                 bad.append(f"{where} says {parts[0]}'s {parts[1]} again")
             else:
@@ -1319,6 +1328,7 @@ def unit_said(h, fact, own=False):
 
 
 def unsaid(what):
+    """No in the table's own terms, which config/feature-gaps' `unread` turns into Not read yet"""
     return no(f"no line of `{rel(MEASURED)}` says {what}: no log pack of one was read for it")
 
 
@@ -1352,10 +1362,10 @@ def memory(h):
     if not value:
         return unsaid("how much memory its kernel sees")
     cell = yes(f"{round(int(value) / 1024)} GB")
-    others, at = measured()[0].get((h.id, "memory.clones"), (None, None))
+    others = measured()[0].get((h.id, "memory.clone"), [])
     cell.how = f"its kernel saw {value} MB: {how}" + (
-        f"; clone boards that wear its profile can have another amount: {others} MB were seen ({log_of(at)})"
-        if others else "")
+        "; clone boards that wear its profile can have another amount: " +
+        " and ".join(f"{mb} MB ({log_of(at)})" for mb, at in others) + " were seen" if others else "")
     return cell
 
 
@@ -2044,6 +2054,7 @@ def gap_lines():
     out, bad = {}, []
     ids = {hid for hid, _ in handhelds.rows()} | {"*"}
     names = {r["name"] for r in ROWS if r["group"] not in OWN_WORDS}
+    facts = {r["name"] for r in ROWS if r["group"] in UNIT_FACTS}
     for n, line in enumerate(GAPS.read_text().splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
@@ -2054,6 +2065,10 @@ def gap_lines():
         if len(parts) not in (3, 4, 5) or parts[0] not in ids or parts[1] not in names or parts[2] not in GAP_STATES:
             bad.append(f"{where} is no `handheld | row | {GAP_WORDS} | words`, with a handheld of "
                        "config/handhelds (or *) and a row of the table")
+            continue
+        if parts[2] == "unread" and parts[1] not in facts:
+            bad.append(f"{where}: unread is for a fact of the hardware that no log pack was read for (the rows of "
+                       f"{', '.join(sorted(UNIT_FACTS))}); a feature that waits for a try on a real one is waiting or untried")
             continue
         words, _, details = (parts[3] if len(parts) > 3 else "").partition(" // ")
         links = parts[4].split() if len(parts) > 4 else []
@@ -2255,6 +2270,8 @@ def matrix(hs):
         "- **Yes**, or how it has it: it is there.",
         "- **Partly**, or how much: it has some of it.",
         f"- **{UNTRIED}**: it is built, and waits for somebody to try or measure it on a real one.",
+        f"- **{UNREAD}**: a fact of the hardware that only a real unit can say, and no log pack of one was read "
+        "for it yet. The handheld runs ZyperOS all the same.",
         f"- **{UNBUILT}**: the handheld could have it, and ZyperOS does not do it there yet.",
         f"- **{HARDWARE}**: the handheld lacks the part it needs.",
         f"- **{CHOICE}**: it is left out on purpose, on every handheld.",
