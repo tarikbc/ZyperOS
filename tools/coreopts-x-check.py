@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """X is Quit on the in-game menu's own pages, as on its rows (DESIGN.md
 11.28's "X is Quit"): Core Settings (11.65), Player 2 (11.43) and the Link
-Cable (11.72). Cheats keeps X as its On First (11.66) and is not here.
+Cable (11.72). Cheats (11.62) does the same and is not walked here: the stub's
+game has no cheats.
 
     make check-coreopts-x         (after make native; builds Diatom and its stub)
 

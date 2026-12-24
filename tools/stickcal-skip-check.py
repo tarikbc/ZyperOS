@@ -15,6 +15,9 @@ window as the R36S, as tools/stickcal-try-check.py runs it:
     a shorter way: the left's four reaches are the same, the right's are new;
   - a fresh card, both skipped: no reach kept, the reader's gains what they
     were, and the panel the measure came from is back;
+  - then START in the left stick's spin, which asks (Reset is there for as
+    long as the measure is up, not only while the sticks rest): B goes back to
+    the measure with all kept, and Reset deletes the eight reaches;
   - the tutorial's sticks step on a fresh card, the left skipped and the
     right spun: the right kept alone and the tutorial goes on to Theme; then
     both skipped: nothing kept, and it goes on to Theme too.
@@ -143,7 +146,7 @@ def left_skipped_kept(s, card):
     before = tc.reaches(card / 'userdata/zyperos.db')
     check(len(before) == 8, f'{name}: eight reaches kept ({len(before)})')
     # The lines a second measure draws are not said again, so the launcher
-    # says when the spin comes: before it, with a calibration kept, Y is Reset
+    # says when the spin comes: before it Y does nothing
     said, spins = w.text().count(SKIPPED), w.text().count(SPIN)
     w.press('a')
     ok = dw.until(lambda: w.text().count(SPIN) > spins or w.proc.poll() is not None, 20)
@@ -162,6 +165,29 @@ def left_skipped_kept(s, card):
     check(all(after.get(k) == v for k, v in left.items()), f'{name}: the left\'s reaches the same')
     check(any(after.get(k) != v for k, v in before.items() if k not in left),
           f'{name}: the right\'s reaches new')
+    reset_in_spin(s, card, after)
+
+
+def reset_in_spin(s, card, kept):
+    """MENU > System on Sticks, `kept` calibrated: START past the rest"""
+    name = 'Reset in the spin'
+    w = s.walk
+    db = card / 'userdata/zyperos.db'
+    spins = w.text().count(SPIN)
+    w.press('a')
+    ok = dw.until(lambda: w.text().count(SPIN) > spins or w.proc.poll() is not None, 20)
+    check(ok and tc.drew(w, 'Reset'), f'{name}: the spin, and the foot says Reset')
+    if not ok:
+        return
+    ok = w.step('start', 'Reset Sticks', 'Cancel')
+    check(ok, f'{name}: START asks, on Cancel ({w.state()})')
+    if not ok:
+        return
+    w.step('b', 'Calibrate Sticks')
+    check(w.at('Calibrate Sticks') and tc.reaches(db) == kept, f'{name}: B goes back to the measure, all kept')
+    ok = w.step('start', 'Reset Sticks', 'Cancel') and w.step('right', 'Reset Sticks', 'Reset')
+    check(ok and w.step('a', 'System') and w.at('System'), f'{name}: Reset, and the panel it came from')
+    check(tc.reaches(db) == {}, f'{name}: nothing kept')
 
 
 def both_skipped(s, card):

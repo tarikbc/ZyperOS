@@ -93,7 +93,7 @@ READS = {
     "src/shots_screen.c:shots_hints": {"X": "names", "Y": "names"},
     "src/shots_screen.c:shots_keys": {"X": "owed", "Y": "nothing"},
     "src/stats_screen.c:stats_screen": {"Y": "second"},                       # By Game, By System
-    "src/stickcal_screen.c:measure": {"Y": "second"},                         # Reset, then Skip Stick
+    "src/stickcal_screen.c:measure": {"Y": "second"},                         # Skip Stick
     "src/stickcal_screen.c:try_it": {"Y": "second"},                          # the gains before
     "src/storage_screen.c:storage_screen": {"X": "details", "Y": "second"},      # the list's order
     "src/sync_screen.c:page_input": {"Y": "second"},                          # Show Code

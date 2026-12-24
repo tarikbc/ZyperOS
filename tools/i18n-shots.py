@@ -1234,7 +1234,7 @@ for _name, _tag, _flags in (
 # handheld whose sticks can be calibrated (the R36S; the others draw the
 # screen too, never reached there): the Controls tab's Sticks row, its last,
 # Calibrated; MENU > System's under Hotkeys; the measure at each stage over
-# MENU (X Reset with a calibration kept), Try It calibrated and before,
+# MENU (START Reset with a calibration kept), Try It calibrated and before,
 # Reset's question; and the measure over a paused game, nothing kept
 EXTRA.setdefault("gamemenu-sticks", ("demo", "N64", ["--screen", "games", "--gm-tab", "2", "--gamemenu", "40",
                                                      "--sticks-kept", "1"]))

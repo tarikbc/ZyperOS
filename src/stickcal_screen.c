@@ -14,6 +14,7 @@
 #include "ds/layout.h"
 #include "i18n.h"
 #include "keyhints.h"
+#include "keyhints_draw.h"
 #include "platform.h"
 #include "stickhero.h"
 #include "theme.h"
@@ -64,7 +65,7 @@ static struct {
 	stickcal_run run;
 	int          raw[2][2];       /* the sticks' last reads, x and y */
 	uint32_t     now;
-	bool         kept;            /* a calibration kept: Y resets while they rest */
+	bool         kept;            /* a calibration kept: START resets */
 	/* the handheld: its lean toward the stick measured, and from where */
 	float        yaw_from, yaw_to, pitch_from, pitch_to;
 	uint32_t     lean_t0;
@@ -451,10 +452,13 @@ static void style_of(app *a, sc_page *p, const menu_style *over, void *ctx)
 	p->st.header_h = header_h();
 }
 
-/* The keys at the foot: Y, the page's one second action (DESIGN.md 11.4):
- * Reset while the sticks rest and a calibration is kept, Skip Stick from a
- * stick's spin on. B Cancel; Try It's A Done and Y the other gains */
-static const char *legend(void)
+/* The keys at the foot: START Reset for as long as the measure is up, with a
+ * calibration kept (the rest before the first spin is over in 600 ms, too
+ * short a time to be the only one a key works in); Y, the page's one second
+ * action (DESIGN.md 11.4), Skip Stick from a stick's spin on; B Cancel. One
+ * row in `room`: where a language's three are wider, B's leaves, as on Now
+ * Playing's foot. Try It's A Done and Y the other gains */
+static const char *legend(int room)
 {
 	key_hint h[3];
 	int n = 0;
@@ -463,17 +467,18 @@ static const char *legend(void)
 		h[n++] = (key_hint){ "A", T(S_STICKS_KEY_DONE) };
 		h[n++] = (key_hint){ "Y", T(g_sc.before ? S_STICKS_CALIBRATED : S_STICKS_KEY_BEFORE) };
 	} else {
-		if (g_sc.run.stage == SC_REST && g_sc.kept) h[n++] = (key_hint){ "Y", T(S_STICKS_RESET) };
+		if (g_sc.kept) h[n++] = (key_hint){ "START", T(S_STICKS_RESET) };
 		/* Y gives up the stick being measured, from its spin on */
 		if (g_sc.run.stage != SC_REST) h[n++] = (key_hint){ "Y", T(S_STICKS_KEY_SKIP) };
 		h[n++] = (key_hint){ "B", T(S_PANEL_CANCEL) };
 	}
+	n = keyhints_one_row(h, n, room, KEYHINTS_GAP, keyhints_width, "B");
 	return keyhints_legend(h, n);
 }
 
 static void draw(app *a, sc_page *p, float k)
 {
-	menu_row row = MENU_NOTE(legend());
+	menu_row row = MENU_NOTE(legend(p->st.fixed_w));
 	menu_style st = p->st;
 
 	st.header = g_sc.mode == SC_TRY ? try_header : measure_header;
@@ -537,7 +542,7 @@ static bool measure(app *a, sc_page *p)
 		if (a->in.quit_requested) { a->running = false; put_back(p); break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { put_back(p); power(a, p); break; }
 		if (menu_leaving(a)) { put_back(p); break; }
-		if (a->in.pressed[IN_Y] && g_sc.run.stage == SC_REST && g_sc.kept) {
+		if (a->in.pressed[IN_START] && g_sc.kept) {
 			uisound_play(DS_SOUND_ACCEPT);
 			if (reset_ask(a, p)) break;
 			if (!a->running || menu_closing()) { put_back(p); break; }
@@ -564,7 +569,7 @@ static bool measure(app *a, sc_page *p)
 		read_sticks();
 		if (e == SC_EV_NONE) e = stickcal_step(&g_sc.run, g_sc.raw[0], g_sc.raw[1], g_sc.now);
 		if (e == SC_EV_RESTED) {
-			/* For the checks: Y is Skip Stick from here on, no longer Reset */
+			/* For the checks: Y is Skip Stick from here on */
 			fprintf(stderr, "stickcal: the sticks are at rest, the spin is next\n");
 			uisound_play(DS_SOUND_MOVE);
 		}

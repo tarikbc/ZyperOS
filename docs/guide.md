@@ -754,9 +754,9 @@ each of the four ways lights its mark on the circle the first time the stick
 passes 90% that way: all four, and Zyper is glad. **Y** switches to
 how the sticks were before, to feel the difference, and Y again back. **A**
 or **B** leaves; the calibration is what stays. **B** during the measure
-cancels it and keeps what was there. With a calibration kept, **Y** before
-the first spin is **Reset**: it asks first, then puts the sticks back as the
-handheld came.
+cancels it and keeps what was there. With a calibration kept, **START** is
+**Reset** for as long as the measure is up: it asks first, then puts the
+sticks back as the handheld came.
 
 **Left Stick as D-pad** (on a handheld with a left stick: the R36S, the
 Brick Pro, the Smart Pro, the Smart Pro S, the G350). In a game of a system whose own controllers had a d-pad and no
@@ -1191,7 +1191,7 @@ it was last played, and how many of those sessions ended in a flat battery or
 a crash rather than a quit. That last number only appears when it is not zero.
 
 On the Wi-Fi screen, **Y** rescans and **X** opens Details on a saved network:
-**Connect** and **Forget**, which asks first. Forgetting the one you are connected through is
+**Connect** (not on the one you are on) and **Forget**, which asks first. Forgetting the one you are connected through is
 allowed - refusing would leave a row that is visibly saved and visibly
 un-forgettable, which is worse to explain than the consequence.
 
@@ -1702,7 +1702,7 @@ Cheats are RetroArch's `.cht` files: libretro's cheat list, or a file of your ow
 
 **Getting them.** **MENU > Downloads** fetches libretro's cheats for the games on your card, only their files, a few KB each (libretro-database, CC BY-SA 4.0). After that they work with no Wi-Fi. A file of your own goes in `Cheats/<System>/` on the card, named as the game without its extension: `Cheats/SNES/Super Metroid (USA).cht` for `Roms/SNES/Super Metroid (USA).sfc`. A card from NextUI moves over as it is: its names (`Super Metroid (USA).sfc.cht`) and its tag folders (`Cheats/SFC/`) count too. Your file is shown first, and a download never replaces it.
 
-**In a game**, the Game tab's **Cheats** row says how many are on (`2 On`, or `None`). A opens the game's list: your file first, then libretro's files, each under its code type (`Game Genie`, `GameShark`). A, left or right turns a cheat on or off at once. **Turn All Off** is the last row. **Y** searches the list with the keyboard, and **START** puts the ones that are on first. **X** quits the game, as anywhere in its menu. A game with no cheats says why: libretro has none for it, or Downloads has not looked yet, and how to add a file by hand.
+**In a game**, the Game tab's **Cheats** row says how many are on (`2 On`, or `None`). A opens the game's list: your file first, then libretro's files, each under its code type (`Game Genie`, `GameShark`). A, left or right turns a cheat on or off at once. **Turn All Off** is the last row. **Y** searches the list with the keyboard, and **START** puts the ones that are on first. **X** quits the game, as anywhere in its menu, and the foot says so. A game with no cheats says why: libretro has none for it, or Downloads has not looked yet, and how to add a file by hand.
 
 **Achievements stop while a cheat is on.** From the first cheat you turn on, the game's achievements wait until the game starts again with every cheat off: the Achievements row says `Paused`, and the Achievements tab says why. Turning the cheats off again does not bring them back in the same session, because what a cheat changed in the game stays. Signed in to RetroAchievements, the first cheat in a game with achievements asks first, with the cursor on Cancel. It asks once a game.
 

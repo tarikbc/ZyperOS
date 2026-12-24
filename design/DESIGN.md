@@ -1749,7 +1749,8 @@ where it was.)*
 
 **Wi-Fi and Bluetooth forget after asking.** X on a saved network (Wi-Fi)
 or a paired headset (Bluetooth) opens **Details** (11.4): its name over
-**Connect** (or **Disconnect**), as A does, and **Forget**. Forget asks
+**Connect** (a headset that is connected has **Disconnect**, the network the
+handheld is on neither), as A does, and **Forget**. Forget asks
 first, a question with two answers (above): **Forget Network**, "Forget Casa 5G?" (and "You are connected to
 it and will lose the network." on the one the handheld is on), or **Forget
 Headset**, "Forget WH-1000XM4? Pair it again to use it.", Cancel and
@@ -10525,8 +10526,9 @@ name after the game's ("GameShark"), or libretro. A, Left or Right turns a
 cheat over at once; its On is in **accent-ink**. Turn All Off is the last
 row. Under them, pinned: **Y Search** (the keyboard; the list shows what
 matches, its heading the word in quotes) and **START On First** (the ones
-that are on move to the top; again for In Order). X is Quit, as from any row
-of the in-game menu the page opened from (11.28). B goes back.
+that are on move to the top; again for In Order). **X Quit** is
+named there too, as from any row of the in-game menu the page opened from
+(11.28): X was On First here in 1.1.2. B goes back.
 
 **A game with none** says why, where the list would be: "libretro has no
 cheats for this game." when the Downloads page looked, or "No cheats on the
@@ -11779,8 +11781,12 @@ no Try It. Try It after one skip shows the skipped stick as it is,
 uncalibrated if it was. The shared rule is `stickcal_skip` and
 `stickcal_finish` (`src/stickcal.h`); no handheld is named.
 
-**Reset.** With a calibration kept, Y is **Reset** in the keys while the
-sticks rest, before the first spin; from the spin on it is Skip Stick. It asks first
+**Reset.** With a calibration kept, START is **Reset** in the keys for as
+long as the measure is up. *(It was Y while the sticks rest, before the first
+spin: that is over in 600 ms, so a player who read it and pressed had skipped
+the left stick.)* Beside Skip Stick the keys stay on one row: in a language
+whose three are wider than the panel, B's leaves, as on Now Playing's foot.
+It asks first
 (11.3's question, the cursor on Cancel): **Reset Sticks**, "Put back the
 sticks as they came? Your calibration goes.", Reset in the warning color.
 Reset deletes the kept reaches and puts back the reader's own. On the R36S,

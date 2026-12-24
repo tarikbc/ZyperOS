@@ -369,7 +369,7 @@ static bool matches(const cheat *c)
 static int build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	static int order[CHEATS_MAX];
-	key_hint h[2];
+	key_hint h[3];
 	int n = 0, k, no, last = -1, shown = 0;
 
 	(void)ctx;
@@ -408,11 +408,13 @@ static int build(void *ctx, menu_row *rows, int max, const char **heading)
 	g_map[n++] = ROW_ALL_OFF;
 
 	/* Y searches, START puts the ones that are on first and back: a list's
-	 * order is START's (DESIGN.md 11.4), and X is Quit here */
+	 * order is START's (DESIGN.md 11.4). X is Quit here, and the foot says
+	 * so: it was this page's On First, and a game must not end by surprise */
 	h[0] = (key_hint){ "Y", T(S_CHEATS_SEARCH) };
 	h[1] = (key_hint){ "START", T(g_on_first ? S_CHEATS_IN_ORDER : S_CHEATS_ON_FIRST) };
+	h[2] = (key_hint){ "X", T(S_GAMEMENU_QUIT) };
 	rows[n++] = MENU_RULE;
-	rows[n++] = MENU_NOTE(keyhints_legend(h, 2));
+	rows[n++] = MENU_NOTE(keyhints_legend(h, 3));
 	return n;
 }
 
