@@ -15,13 +15,30 @@
 #define TAGS_MAX_FILES 200
 
 /* A tag, the container's first and then the audio stream's: Ogg keeps Vorbis
- * and Opus comments on the stream, as dec_tag in dec.c says. */
+ * and Opus comments on the stream, as dec_tag in dec.c says.
+ *
+ * One line of text, whatever the file says: a tab, a line break or another
+ * control byte in it is a space. An album artist of two lines went whole
+ * into the index and from there into the queue, and the queue's hand-over
+ * file, a field a line, then refused the whole queue (src/mp4hand.h). Cut,
+ * where it is longer than `out`, at a whole character. */
 static void tag_of(AVFormatContext *f, int si, const char *key, char *out, size_t n)
 {
 	AVDictionaryEntry *e = av_dict_get(f->metadata, key, NULL, 0);
+	const char *v;
+	size_t len, i;
 
 	if (!e && si >= 0) e = av_dict_get(f->streams[si]->metadata, key, NULL, 0);
-	snprintf(out, n, "%s", e && e->value ? e->value : "");
+	v = e && e->value ? e->value : "";
+	len = strlen(v);
+	if (len >= n) {
+		len = n - 1;
+		while (len && ((unsigned char)v[len] & 0xc0) == 0x80) len--;
+	}
+	memcpy(out, v, len);
+	out[len] = '\0';
+	for (i = 0; i < len; i++)
+		if ((unsigned char)out[i] < 0x20 || out[i] == 0x7f) out[i] = ' ';
 }
 
 static int audio_stream(const AVFormatContext *f)

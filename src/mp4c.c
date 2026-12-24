@@ -231,6 +231,13 @@ static int connected(void)
 /* What Now Playing shows of track `q`, the queue's current, before the
  * daemon has said a word of it: its file's name until META, the queue's
  * names, where it starts */
+/* A name as one line: a control byte in it is a space */
+static void one_line(char *s)
+{
+	for (; *s; s++)
+		if ((unsigned char)*s < 0x20 || *s == 0x7f) *s = ' ';
+}
+
 static void now_for(const char *q)
 {
 	ml_track_name(strrchr(q, '/') ? strrchr(q, '/') + 1 : q,
@@ -725,6 +732,11 @@ void mp4c_play(const char *const *paths, int n, int start, double at, bool book,
 	g_names_each = !artist && !album;
 	snprintf(g_artist, sizeof g_artist, "%s", artist ? artist : "");
 	snprintf(g_album, sizeof g_album, "%s", album ? album : "");
+	/* One line each: an index written before the daemon made a tag one line
+	 * (src/mp4d/tags.c) can still hold a name of two, and the queue's
+	 * hand-over file refuses a queue with one (src/mp4hand.h) */
+	one_line(g_artist);
+	one_line(g_album);
 	/* Held: Now Playing shows it paused at its place at once, before a
 	 * daemon that is still starting has said so */
 	if (g_start_held) {

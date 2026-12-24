@@ -521,6 +521,11 @@ static void *player(void *arg)
 			vid_clock(S.heard, true);
 			continue;
 		}
+		/* The file opened and gave no sound at all, well before its length (its
+		 * data cut off, on a card that was full): no end of a song. As an end
+		 * it was played again at once under Repeat One, for ever, and counted
+		 * as no failure, which the launcher stops at after a few in a row. */
+		if (n == 0 && !dec_gave(g_dec) && (dec_len(g_dec) <= 0 || dec_pos(g_dec) < dec_len(g_dec) - 2.0)) n = -1;
 		if (n == 0) {
 			/* The end of the file. What is queued plays out on its own; the
 			 * launcher hears END and decides what comes next. But not before
