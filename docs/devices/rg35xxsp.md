@@ -379,6 +379,22 @@ what the kernel sends for it.
   give the median, plus `dmesg | grep 'Run /init'` and the launcher's
   `boot: first frame` line from each.
 
+### 6. Screen Colors and Night Mode
+
+Kernel patch 0164 was written from Allwinner's driver and has not met a panel.
+On a card with SSH, `R=$(ls -d /sys/kernel/debug/regmap/*lcd-controller* | head -1)`:
+
+1. Night Mode on: the picture turns warm, towards yellow. Towards blue, the
+   table's three colours are in the wrong order.
+2. `grep -E '^0*(000|400|5fc|7fc):' $R/registers`: bit 30 of `000` is on, and
+   the three entries are not all alike. The same after a game, after the lid
+   has been closed for ten seconds, and after a restart. The launcher does not
+   write a table again that the kernel says it has, so one lost by the chip
+   stays lost until a setting changes.
+3. Go through Screen Colors and look at the top of the picture at each change.
+   The table is off while it is written, in the time between two frames; a
+   flash of the plain colours in the first lines says that this is too short.
+
 ## What only a real RG35XX SP can answer
 
 - Which panel each unit has and how the two are told apart beyond a black
