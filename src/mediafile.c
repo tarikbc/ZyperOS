@@ -156,10 +156,14 @@ bool mf_file_use(const char *roms, const char *folder, const char *stem, const c
 	artsrc_get_before(folder, stem, &was);
 	there = size_of(dest);
 	moved = there > 0;
-	/* A screenshot does not push the cover from before it out of .before: it
-	 * is one of Screenshots, and that cover may be nowhere else */
-	if (moved && mf_file_own_when(roms, folder, stem) >= 0 && ((as && as->src == AS_OWN) || size_of(before) > 0))
-		moved = false;
+	/* What can be had again does not push a cover out of .before that may be
+	 * nowhere else: a screenshot, which is one of Screenshots, none at all;
+	 * a source's, none with no record, the player's own. A record from before
+	 * sizes were kept is taken at its word. */
+	if (moved && mf_file_own_when(roms, folder, stem) >= 0)
+		moved = !(as && as->src == AS_OWN) && !size_of(before);
+	else if (moved && now.src != AS_NONE && now.src != AS_OWN)
+		moved = was.src != AS_NONE || !size_of(before);
 	if (as) {
 		rec = *as;
 		rec.size = size_of(pick);
@@ -252,6 +256,31 @@ bool mf_file_use_own(const char *roms, const char *folder, const char *stem, con
 
 	snprintf(as.by, sizeof as.by, "%ld", when);
 	return mf_file_use(roms, folder, stem, from, &as, dest, destn);
+}
+
+void mf_file_record(const char *folder, const char *stem, const char *path, const art_source *as)
+{
+	art_source rec = *as;
+	struct stat st;
+
+	pthread_mutex_lock(&g_files);
+	rec.size = card2io_stat(path, &st) == 0 ? (long long)st.st_size : 0;
+	rec.small = 0;
+	artsrc_set(folder, stem, &rec);
+	pthread_mutex_unlock(&g_files);
+}
+
+bool mf_file_own_off(const char *roms, const char *folder, const char *stem)
+{
+	char dest[MF_FILE_PATH];
+	bool ok;
+
+	pthread_mutex_lock(&g_files);
+	ok = mf_file_own_when(roms, folder, stem) >= 0 && mf_media_path(roms, folder, stem, ".png", dest, sizeof dest) &&
+	     card2io_unlink(dest) == 0;
+	if (ok) artsrc_set(folder, stem, NULL);
+	pthread_mutex_unlock(&g_files);
+	return ok;
 }
 
 static bool put_back(const char *roms, const char *folder, const char *stem)

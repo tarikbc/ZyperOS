@@ -149,7 +149,7 @@ static void use_and_put_back(void)
 	      "a deleted game's records go");
 }
 
-/* A screenshot of the game as its cover (Album): however many are
+/* A screenshot of the game as its cover (its details, Album): however many are
  * tried, the way back is to the cover from before them */
 static void own_shots(void)
 {
@@ -173,7 +173,7 @@ static void own_shots(void)
 		put(from, "us-box");
 		CHECK(mf_file_use(roms, "SNES", "Own", from, &us, dest, sizeof dest), "a cover to start from");
 	}
-	CHECK(mf_file_own_when(roms, "SNES", "Own") == -1, "which is no screenshot");
+	CHECK(mf_file_own_when(roms, "SNES", "Own") == -1 && !mf_file_own_off(roms, "SNES", "Own"), "which is no screenshot");
 	CHECK(mf_file_use_own(roms, "SNES", "Own", one, 1000, dest, sizeof dest), "the first shot is the cover");
 	CHECK(holds(dest, "shot-one") && holds(before, "us-box"), "the box is Before");
 	CHECK(mf_file_own_when(roms, "SNES", "Own") == 1000, "and it is known as that shot");
@@ -229,6 +229,46 @@ static void own_shots(void)
 	CHECK(mf_file_use_own(roms, "SNES", "Bare", one, 1000, dest, sizeof dest), "a game with no cover");
 	CHECK(mf_before_path(roms, "SNES", "Bare", before, sizeof before) && stat(before, &st) != 0, "has nothing Before");
 	CHECK(mf_file_use_own(roms, "SNES", "Bare", two, 2000, dest, sizeof dest) && stat(before, &st) != 0, "nor after a second");
+	CHECK(mf_file_own_off(roms, "SNES", "Bare") && stat(dest, &st) != 0, "and goes back to none");
+	CHECK(!artsrc_get("SNES", "Bare", &got) && holds(two, "the-second-shot"), "no record left, the screenshot where it was");
+}
+
+/* A cover the player put there, which no source can give again */
+static void hand_kept(void)
+{
+	char roms[600], dest[1600], before[1600], from[700];
+	art_source us = { .src = AS_SS, .kind = AK_BOX, .region = "us" }, lr = { .src = AS_LR, .kind = AK_BOX, .by = "Game" }, got;
+	struct stat st;
+
+	printf("a cover the player put there:\n");
+	snprintf(roms, sizeof roms, "%s/Roms", root);
+	snprintf(from, sizeof from, "%s/offer.img", root);
+	CHECK(mf_media_path(roms, "SNES", "Hand", ".png", dest, sizeof dest) &&
+	      mf_before_path(roms, "SNES", "Hand", before, sizeof before), "its paths");
+	put(dest, "the player's own");
+	put(from, "us-box");
+	CHECK(mf_file_use(roms, "SNES", "Hand", from, &us, dest, sizeof dest) && holds(before, "the player's own"), "a source's in its place: it is Before");
+	put(from, "lr-cover");
+	CHECK(mf_file_use(roms, "SNES", "Hand", from, &lr, dest, sizeof dest) && holds(dest, "lr-cover") && holds(before, "the player's own"),
+	      "a second source's: it is Before still");
+	CHECK(artsrc_get("SNES", "Hand", &got) && artsrc_same(&got, &lr) && !artsrc_get_before("SNES", "Hand", &got), "the shelf's record the second's, Before with none");
+	CHECK(mf_file_put_back(roms, "SNES", "Hand") && holds(dest, "the player's own") && holds(before, "lr-cover"), "Put Back is the player's");
+	CHECK(mf_file_use(roms, "SNES", "Hand", from, &us, dest, sizeof dest) && holds(before, "the player's own"), "and from there it is Before again");
+
+	/* Another of the player's own, put over the source's by hand since */
+	put(dest, "a newer one of the player's");
+	CHECK(mf_file_use(roms, "SNES", "Hand", from, &us, dest, sizeof dest) && holds(before, "a newer one of the player's"),
+	      "one put over the source's by hand is not taken for it");
+	CHECK(!artsrc_get_before("SNES", "Hand", &got), "nor does the source's record go with it");
+
+	/* A record from before sizes were kept, and a run's */
+	artsrc_set("SNES", "Hand", &us);
+	CHECK(artsrc_get("SNES", "Hand", &got) && got.size == 0 && mf_file_use(roms, "SNES", "Hand", from, &lr, dest, sizeof dest) &&
+	      holds(before, "a newer one of the player's"), "an older record is taken at its word");
+	put(dest, "a run's cover");
+	mf_file_record("SNES", "Hand", dest, &lr);
+	CHECK(stat(dest, &st) == 0 && artsrc_get("SNES", "Hand", &got) && got.size == (long long)st.st_size &&
+	      mf_file_use(roms, "SNES", "Hand", from, &us, dest, sizeof dest) && holds(before, "a newer one of the player's"), "a run's is a source's too");
 }
 
 /* ---- the power ----------------------------------------------------------- */
@@ -250,12 +290,18 @@ static int change(const char *what, int at)
 	media_cut = at;
 	if (!strcmp(what, "back")) return !mf_file_put_back(roms, "SNES", "Cut");
 	if (!strcmp(what, "less")) return stat(dest, &was) != 0 || !mf_file_shrunk(dest, from, &was);
+	if (!strcmp(what, "ss") || !strcmp(what, "lr")) {
+		const art_source as = { .src = !strcmp(what, "ss") ? AS_SS : AS_LR, .kind = AK_BOX };
+
+		snprintf(from, sizeof from, "%s/%s", root, !strcmp(what, "ss") ? "one.png" : "two.png");
+		return !mf_file_use(roms, "SNES", "Cut", from, &as, dest, sizeof dest);
+	}
 	return !mf_file_use_own(roms, "SNES", "Cut", from, !strcmp(what, "one") ? 1000 : 2000, dest, sizeof dest);
 }
 
 /* What was done before, what the power goes in, and what after: the real cover
  * is there each time, no screenshot, and Put Back's in the end */
-static void power(const char *before_it, const char *what, bool again)
+static void power(const char *before_it, const char *what, const char *next, bool again)
 {
 	char roms[600], dest[1600], before[1600], p[1600], cmd[1500];
 	int st, at = 0;
@@ -285,10 +331,10 @@ static void power(const char *before_it, const char *what, bool again)
 			mf_file_settle(roms, "SNES", "Cut");
 			CHECK(!artsrc_get("SNES", "Cut", &as), "%s, %d: nor said to be", what, at);
 		}
-		/* Straight on, by another screenshot, or by Put Back first */
+		/* Straight on, by another cover, or by Put Back first */
 		if (again && holds(before, REAL)) CHECK(change("back", 0) == 0 && holds(dest, REAL), "%s, %d: Put Back is the real one", what, at);
 		if (again && st == 9 && stat(before, &(struct stat){ 0 }) == 0) change("back", 0);
-		change("two", 0);
+		change(next, 0);
 		CHECK(holds(before, REAL), "%s after %s, %d%s: the next one leaves it Before", what, before_it, at, again ? ", put back and forth" : "");
 		CHECK(change("back", 0) == 0 && holds(dest, REAL), "%s after %s, %d: and Put Back gives it", what, before_it, at);
 	} while (st == 9);
@@ -299,10 +345,17 @@ static void power_cuts(void)
 {
 	printf("the power gone at each step:\n");
 	for (int again = 0; again < 2; again++) {
-		power("", "one", again);
-		power("one", "two", again);
-		power("one", "less", again);
-		power("one", "back", again);
+		power("", "one", "two", again);
+		power("one", "two", "two", again);
+		power("one", "less", "two", again);
+		power("one", "back", "two", again);
+		/* The same with two sources, and from one to the other */
+		power("", "ss", "lr", again);
+		power("ss", "lr", "ss", again);
+		power("ss", "less", "lr", again);
+		power("ss", "back", "lr", again);
+		power("one", "ss", "lr", again);
+		power("ss", "one", "lr", again);
 	}
 }
 
@@ -615,6 +668,7 @@ int main(int argc, char **argv)
 	records();
 	use_and_put_back();
 	own_shots();
+	hand_kept();
 	power_cuts();
 	records_first();
 	beside_another();
