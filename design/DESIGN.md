@@ -464,6 +464,13 @@ the pause's word, the print) stays Lexend.
 | **boost-gap** | 12 | the bar's gap at the top, its thin mark in the middle, before the boost cells |
 | **boost-charge-w** | 36 | the bar's charging cell before the boost opens, wide... |
 | **boost-charge-h** | 30 | ...and tall: big, so its fill is easy to see |
+| **rec-pill** | 48 | a recording's pill, its height |
+| **rec-pill-pad** | 16 | ...its ends to what is in it |
+| **rec-pill-dot** | 16 | ...its dot |
+| **rec-pill-gap** | 11 | ...the dot to the time |
+| **rec-pill-after** | 14 | ...the time to the words |
+| **rec-pill-under** | 8 | ...under On-Screen Stats where they are in its corner |
+| **rec-words** | 640 | the words of it, the widest they can be |
 <!-- /generated:space -->
 
 ### The system (round 3)
@@ -602,6 +609,23 @@ its own says why beside it.
 | **confirm-glyph** | 40 | B's glyph in the answer B gives |
 | **confirm-glyph-gap** | 14 | between that glyph and the answer's word |
 | **confirm-press** | 94 | a pressed answer's slab, percent of its size |
+| **bottom-side** | 64 | the bottom menu's panel from the screen's sides, as a shelf's row |
+| **bottom-pad** | 40 | ...its title, its lines, its rule and its rows' words from the panel's sides |
+| **bottom-top** | 26 | ...its title's line from the panel's top |
+| **bottom-title** | 46 | ...the title's line |
+| **bottom-title-size** | 37 | ...its size, semibold |
+| **bottom-line** | 38 | ...a line under it, in meta |
+| **bottom-rule-at** | 12 | ...the rule, under the last of them |
+| **bottom-rows-at** | 26 | ...the first row, under the last of them |
+| **bottom-row** | 60 | ...a row |
+| **bottom-row-size** | 37 | ...its words' size |
+| **bottom-fill-in** | 26 | ...the focus fill from the panel's sides |
+| **bottom-foot** | 18 | ...the room under the last row |
+| **bottom-rows** | 6 | ...the most rows in sight; the more marks say there are others |
+| **bottom-more-up** | 1 | ...the more mark's top under the rule |
+| **bottom-more-down** | 3 | ...and the other's under the last row |
+| **bottom-value-gap** | 24 | ...between a row's words and its value, at the least |
+| **bottom-rise** | 90 | ...how far under its place it starts as it opens |
 | **badge** | 40 | a disc with a mark on a cover: its source, a video |
 | **badge-small** | 30 | the same on a small cover |
 | **badge-ring** | 2 | the edge round a badge, and a switch mark's ring |
@@ -655,6 +679,42 @@ its own says why beside it.
 | **look-cover** | 192 | Spectrum: the cover beside the names |
 | **look-record** | 448 | Vinyl: the platter, a 12-inch record and its rim, 424 and 12 each side |
 | **look-tape-h** | 608 | Cassette: the full-screen tape at its highest, 960 x 608 (a C-cassette's 100.4 x 63.8 mm on the 16-unit grid); 544 over two rows of keys |
+| **album-side** | 64 | Album: the room at each side of its grid, as a shelf's |
+| **album-tabs-y** | 36 | Album: the top line, its tabs between the clock and the battery: its top |
+| **album-tabs-h** | 60 | ...its height |
+| **album-top** | 108 | Album: where the grid's window starts |
+| **album-foot-room** | 160 | ...and the room under it, for the line about the picture and the keys (the window is 500 high on a 768 canvas) |
+| **album-tile** | 174 | Album: a picture in the Library, a square; five fill a 1024 canvas, and a wider canvas has as many of about this as fill it |
+| **album-tile-near** | 294 | ...zoomed in: three fill a 1024 canvas |
+| **album-tile-far** | 122 | ...zoomed out: seven |
+| **album-tile-farthest** | 84 | ...zoomed out all the way: ten |
+| **album-gap** | 6 | ...between two |
+| **album-head-h** | 50 | Album: a day's heading over its pictures |
+| **album-part-gap** | 12 | ...the room after a day's last row, before the next heading |
+| **album-flat-top** | 14 | Album: the room over the first row of a grid with no headings (an album's, the albums') |
+| **album-foot** | 14 | ...and under a grid's last row |
+| **album-over** | 56 | Album: the room kept over the focused picture as the grid scrolls, so its heading stays in sight |
+| **album-under** | 12 | ...and under it |
+| **album-pill-after** | 8 | Album: a heading this far off the window's top is said by the pill at the top left |
+| **album-card-w** | 206 | Album: an album on the Albums tab, the Grid view's cell; four fill a 1024 canvas |
+| **album-card-h** | 154 | ...its picture's height, 4:3 |
+| **album-card-gap** | 24 | ...between two, as a grid's cells |
+| **album-card-name** | 64 | ...the room under its picture for its name, to the next row |
+| **album-card-under** | 60 | ...kept in sight under the focused one as the grid scrolls |
+| **album-info-up** | 152 | Album: the line about the focused picture, its top this far over the canvas's foot (616 on a 768 canvas) |
+| **album-band-h** | 158 | Album's viewer: the band at the foot, the strip of pictures over the keys |
+| **album-bar-in** | 24 | Album's viewer: its name's card and its count, this far in from the corners |
+| **album-name-h** | 96 | ...the card, the name over its system and day |
+| **album-name-pad** | 22 | ...the words in from its sides |
+| **album-name-at** | 30 | ...the name's middle from its top |
+| **album-facts-at** | 70 | ...and the facts' |
+| **album-count-h** | 54 | ...the count, 3 / 86 |
+| **album-slab-pad-x** | 28 | Album's slideshow: the words' slab, in from its sides, as the screensaver's |
+| **album-slab-pad-y** | 14 | ...from its top and its foot |
+| **album-slab-gap** | 12 | ...between its two lines |
+| **album-strip** | 56 | ...a picture in the strip, a square |
+| **album-strip-on** | 78 | ...the one on the screen |
+| **rec-key-gap** | 10 | a recording's pill: its words to the keys in them |
 <!-- /generated:layout -->
 
 ---
@@ -795,6 +855,9 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **hold-unlock** | 2000 | - | MP4's lock: SELECT and START held together this long unlock it |
 | **hold-power** | 1000 | - | POWER held this long turns the handheld off with Power Button on Hold, and starts the charging screen's handheld |
 | **arm-tap** | 40 | - | the motor's one short pulse as any hold on the settings pill is full (POWER's, SELECT's becoming MENU, Hold to Unlock opening, MENU+START's), at MENU > Sound > Rumble's level; none with no motor or with Rumble off |
+| **hold-record** | 600 | - | MENU and the Screenshot button held this long in a game start a recording, or end the one that runs; let go sooner, the screenshot of the press (DESIGN.md 11.61) |
+| **hold-rec-words** | 3000 | - | the recording pill's words, how to stop it, before they close to its dot and its time |
+| **rec-blink** | 1000 | - | the recording pill's dot, one blink: lit for the first half |
 | **hold-boost** | 1000 | - | a level key held this long on the top opens the boost past it; the charging cell fills over it, linearly, and drains back the same way when let go early |
 | **tap-gap** | 1000 | - | the most time between two presses on the top that count toward the three that open the boost; the charge drains after it |
 | **boost-open** | 240 | out | the bar opening to its boost cells while the charging cell settles to a cell's size |
@@ -815,6 +878,8 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **sheen** | 480 | turn | one light crossing a game's card with no art, once, as the cover row stops on it |
 | **sweep** | 1200 | turn | a bar whose end is not known (the card's check at the start with no estimate): a quarter of it in accent-ink crossing the track, then back |
 | **sharpen** | 200 | fade | a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it |
+| **hold-show** | 6000 | - | Album's slideshow: a picture stays this long before the next |
+| **show-fade** | 800 | - | ...and fades into it, linear |
 | **hold-load** | 500 | - | a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it |
 | **load-in** | 200 | fade | ...and the loading picture coming in over what the panel showed |
 | **hold-scan** | 1000 | - | how long a card read again after a start was to go on before Zyper's pop-up said the library is updating; unused since DESIGN.md 11.79 shows nothing while a start's read goes on (a read the player asked for shows at once) |
@@ -1397,7 +1462,7 @@ own shelf, whose heading names it, there is no system. A part that would pass
 x 960 (the right margin, as the left) is left out with the ones after it.
 *(2026-11-07: on Favorites, the system under the game's name; then, seen
 at y 664 with a big margin, right under the name.)* On **Recents** the line is the system and when the game was last played,
-"SNES · yesterday 21:40" (11.48), as on Screenshots it is when the shot was
+"SNES · yesterday 21:40" (11.48), as in Album it is when the picture was
 taken (11.68).
 ### 11.2 Rail
 **bar** high, **track**, the marker a window onto every item's color.
@@ -1697,6 +1762,36 @@ It is one drawer and one run: `src/ds/confirm.h` lays it out and draws it,
 its words (`cq_text`). `check-confirm` holds the table, the keys and every
 question in every language on the Pixel 2 and the Brick; `--ask NAME` shoots
 any of them (check-i18n-shots' `ask-*`).
+
+
+**The bottom menu.** What can be done with the thing on the screen - a
+picture in Album's viewer - without leaving it: **X** (Details) raises a panel
+from the screen's foot, over the thing itself. It is one drawer,
+`src/ds/bottom_menu.h`, for every page that has one.
+
+- **The panel** is **bottom-side** from the screen's sides, as a shelf's row,
+  and its foot is the screen's, so its lower corners are never seen. It is
+  as high as what it holds. **scrim** is over the page.
+- **Words.** A title of one line, 37 semibold, then up to three lines of
+  facts in **meta** **text-dim**, then a rule and the rows, 37 and
+  **bottom-row** apart, all on **bottom-pad**. A title too long is cut with an
+  ellipsis: the thing itself is on the screen over it.
+- **Rows.** The one under the cursor has the **accent** fill,
+  **bottom-fill-in** from the panel's sides. One that does nothing here is
+  **text-dim** and the cursor still stops on it. A row that is set to
+  something says what at its right end, **text-dim**, on **bottom-pad**, and
+  **on-accent** under the cursor; its words stop **bottom-value-gap** short of
+  it. Left and Right turn it with the menu still up.
+- **More rows** than **bottom-rows** (6) are gone through in a window of six,
+  so the panel never reaches a page's top line; the more marks (as a menu's)
+  say where there are others: under the rule, and under the last row.
+- **Motion.** It rises **bottom-rise** in **move**.
+- **The page under it** is the page's own, drawn first each frame: what moves
+  on it goes on moving.
+
+`check-bottom-menu` holds its places: the foot on the screen's, nothing
+over anything else, the value clear of its words, and the cursor's row
+always among the six in sight.
 
 
 **MENU's tabs.** MENU is in six tabs, **Games**, **Display**, **Sound**,
@@ -2455,6 +2550,7 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Calibrate the Sticks (11.74), only where the sticks can be calibrated | the stick measured as the handheld prints its click, L3 then R3, lit on the handheld | the calibration's own measure on the stage: "Let go of both sticks." while a ring fills, then "Spin the left stick all the way round." with the circle and the outline growing, then the right stick; "Saved. Every push now reaches the end." | the measure ends by itself, both sticks done and kept; every button press is a wrong one but Y from a stick's spin on, which skips that stick (the other is measured, or with both skipped the step ends with nothing kept); START skips it, leaving the sticks as they were |
 | Theme | none: the choices side by side | the home screen in Light and in Dark | A, on the one focused |
 | Home Screen | none | the home screen in Spotlight, in Gallery and in Grid | A |
+| Screensaver | none | Screensaver Shows' three in small screens: the clock telling the time, and the pixel art of Game Videos and of Album | A |
 | Sounds | none | four tiles, Wood, Glass, Bubble and Off, heard as they are focused | A |
 | Menu Music | none, and no step on a card without tracks | On and Off, the music playing while On is focused | A |
 | Finish | A | Zyper hops among falling confetti, "You're all set!" in his bubble, "Every button is in MENU > Controls." | A |
@@ -2574,7 +2670,7 @@ of the player's own goes on from wherever the loop was.
   40 bits of confetti falling and turning, in **accent** and **accent-ink**
   only: lime is success (3.3). Its A is heard from 600 ms, so the A that ends
   the last reward does not skip it.
-- **Progress**: a segment for each lesson and each choice (18, or 17 without menu music, and one more with the sticks step), at the top center, y 32, 40 x 6 and 8 apart, narrower where that many would pass the **inset**: done
+- **Progress**: a segment for each lesson and each choice (19, or 18 without menu music, and one more with the sticks step), at the top center, y 32, 40 x 6 and 8 apart, narrower where that many would pass the **inset**: done
   **accent-ink**, current **text**, to come **track**. In the volume and
   brightness steps the real bar covers it while it shows.
 - **Stage**: 680 x 340 at (172, 84), **ground** mixed a third toward
@@ -2742,8 +2838,9 @@ of the player's own goes on from wherever the loop was.
     take one ring, as VOL's does. As tall as the Pixel 2: 2.6 units a
     millimetre facing front, 2.9 turned to a side, 2.45 at the back.
 - **The choices**: after the power step's reward and before the finish,
-  four steps make the handheld the player's - **Theme** (Appearance, Light
-  or Dark), **Home Screen** (Spotlight, Gallery or Grid), **Sounds** (UI Sounds:
+  five steps make the handheld the player's - **Theme** (Appearance, Light
+  or Dark), **Home Screen** (Spotlight, Gallery or Grid), **Screensaver**
+  (Screensaver Shows: Clock, Game Videos or Album), **Sounds** (UI Sounds:
   Wood, Glass, Bubble or Off) and **Menu Music** (On or Off), the last only
   on a card with menu music to play. *(Added on
   2026-11-06, so the first start asks for the theme, the display mode and
@@ -2751,13 +2848,13 @@ of the player's own goes on from wherever the loop was.
   side, the Home Screen as the display mode, Menu Music a step of its own,
   and the menu music playing in that step while it is on.)*
   - **Choosing**: a step starts on the setting as it is (at the first start
-    the defaults: Light, Spotlight, Wood, On). LEFT and RIGHT move the focus
+    the defaults: Light, Spotlight, Clock, Wood, On). LEFT and RIGHT move the focus
     round its choices, **move**, or **edge** on the wrap, and the focused
     choice is applied at once, to be seen and heard: the whole screen turns
     to the theme, the sounds play in the voice landed on (Off is silent),
     and the menu music plays while On is focused and fades out on Off. A
     keeps it, saved to the key MENU's row writes (`appearance`, `home`,
-    `uisounds`, `bgm`), with the lessons' reward ("Saved!" in Zyper's
+    `saver.shows`, `uisounds`, `bgm`), with the lessons' reward ("Saved!" in Zyper's
     bubble) and the next step after **tour-reward**. Any other button is a
     wrong press, "That's B. Try LEFT, RIGHT or A." START skips: a choice
     looked at and not kept goes back to what was saved, and a step not
@@ -2766,7 +2863,7 @@ of the player's own goes on from wherever the loop was.
     with its name under it, the title, the line "Press LEFT or RIGHT to look,
     A to keep it." and the note "Change it later in MENU > Appearance." (the
     row's own name) on 11.10's lines. Two choices are 380 x 285 previews at
-    y 96, 56 apart (x 104 and 540); three (Home Screen) 272 x 204, 32 apart,
+    y 96, 56 apart (x 104 and 540); three (Home Screen, Screensaver) 272 x 204, 32 apart,
     on the two's middle line; the four sounds are 180 x 180 tiles at y
     130, 32 apart. A name is **meta** 48 under its choice's bottom edge,
     **text-dim**, the focused one on an **accent** pill in **on-accent**.
@@ -2780,12 +2877,14 @@ of the player's own goes on from wherever the loop was.
     systems (Grid's twelve, so it reads as a grid) - stand-ins, as on the
     stage, never the player's library -
     shipped as `design/illustrations/tour/home-LAYOUT-THEME.png` (380 x 285) and made by
-    `make tour-previews`; a 3-unit **edge** frame at **radius.row**. Sounds
+    `make tour-previews`; a 3-unit **edge** frame at **radius.row**.
+    Screensaver's are MENU's list's (11.37): the clock, telling the time, and
+    the other two's pixel art. Sounds
     is a speaker and Menu Music a note, each drawn in **text-soft** on a
     **surface** tile with a 3-unit **edge** (Off crossed through), the
     speaker's waves pinging as its voice plays.
   - **Progress**: the strip has a segment for each choice after the
-    lessons' fourteen, 18 (17 without tracks), filled as theirs are. On the
+    lessons' fourteen, 19 (18 without tracks), filled as theirs are. On the
     Pixel 2 the choices are centered, as on the Brick: the handheld is for
     buttons, and these steps teach none.
   - Each step is a few texture copies and the words, at the panel's 60 fps:
@@ -3668,6 +3767,19 @@ question, 74 dp. *(My picks in the Android installer lab, 2026-12-16.)*
   move that was refused says why instead, with no Undo. No copy: a copy is a second full copy
   on the same card, and the page's server runs in the launcher's loop, so a
   disc image would hold File Transfer for minutes.
+
+**Album** *(asked for on the Board: the screenshots on the Wi-Fi page)*, the
+last place of the sidebar and of a phone's chips, in Album's own pixel art:
+what the handheld's Album lists (11.68), a heading a day, the newest first,
+each cut square. A tap picks, and the bar says how many with **Select all**
+and **Download**: one as it is, several as one ZIP. The page makes the ZIP,
+its files stored as they are, so the handheld only ever sends files; past
+four gigabytes a second ZIP goes on. It looks and downloads and changes
+nothing: a picture is deleted in Album. `GET /api/album` is the list,
+`{"wait":true}` while the card is read off the screen's loop, and `GET
+/api/album/file?p=` a file of it, opened with no link followed, for a path
+in `Screenshots/`, OpenBOR's folder or `Pictures/` alone, no part of it
+starting with a dot (src/album_share.h). `check-portal` drives it.
 
 ### 11.16 Hotspot screen
 Wi-Fi File Transfer when the handheld is its own network (src/hotspot.h): a
@@ -5922,7 +6034,12 @@ are decoded off the frame (src/mediatex.h).
 
 **On the card**, the cover is `.media/<name>.png` as before; Use as Cover
 copies the picture in beside it and renames it over, the one there was
-renamed to `.media/.before/<name>.png` first; Put Back swaps the two. Where
+renamed to `.media/.before/<name>.png` first; Put Back swaps the two. A cover
+that is one of the game's own screenshots (Album's **Use as Cover**) does not
+push out the one Before when another takes its place: however many screenshots
+are tried, the way back is to the cover from before them. A cover is made
+smaller on a thread once it is in its place (src/artshrink.h); its new size
+goes into its record, and it takes the place only of the file it was made of. Where
 each came from is kept in the library database (src/artsrc.h), and a Box Art
 run records its covers' too. Delete Game takes Before with the game (11.31),
 Storage counts it as the game's art and as unused art once the game is gone
@@ -6321,6 +6438,59 @@ back to the shelf as it was. *(2026-11-12: a screensaver of random games'
 videos from the collection, where Start on one boots that game.)* Host shot: `--saver [cover]`, with
 `--saver-pic FILE` and `--saver-alpha F`.
 
+**Screensaver Shows**, the row under it *(2026-12-22)*: **Clock**, as it
+ships, **Game Videos** or **Album**. A opens its list, each choice with its
+picture beside it and what it does under that: the clock is the clock
+itself, telling the time. The tutorial asks for it too (11.10). Album is the
+card's favorites, every picture when there are none, as Album's slideshow
+(11.68) in an order of its own each time. The card is read off the frame as
+it comes due, the shelf staying until it is; a card with no picture has the
+games' videos, and so has a handheld whose clock was never set, which has no
+time to tell. Any button goes back. Kept on the handheld (`saver.shows`);
+dead while Screensaver is Off.
+
+**Clock** is the time in large pixel digits over a place that keeps the same
+hour (src/clockscene.h), and Zyper lives there. All of it is pixel art on
+one grid, about 120 cells high, each cell a whole number of the panel's
+pixels, so it is as sharp as the panel and fills any width.
+
+- **Two places**, by the time zone (src/hemisphere.h). South of the equator
+  it is Maringa, in Parana, where Zyper is from: the cathedral's cone over its five
+  glass gables, the city's towers over the trees that line its streets,
+  flamboyants in flower, palms and green parakeets, under the Southern Cross
+  and the moon as the south sees it. Anywhere else it is a valley: mountains,
+  pines and a cabin.
+- The sky, the land and the light on every sprite go through the day by
+  `design/pixel/clock-sky.txt`, one line an hour, the times between mixed;
+  a gradient is two colors woven, never a blur.
+- The sun and the moon cross the sky, the moon in the phase it has that
+  night. They go dim behind the digits, and stars keep off the day's words:
+  the time is always the plainest thing there.
+- From dusk the cabin's window, or the city's, is lit. The cathedral's
+  stained glass glows gold, its cross is white, and its floodlights go
+  slowly round six colors, blue, violet, rose, amber, green and sky blue, 10
+  seconds each, as the real one's do. There are stars, fireflies and now and
+  then a shooting star, and from 21:30 to 6:36 Zyper sleeps.
+- **What he gets up to** (src/clockzyper.c): once every 90 seconds, 9 to 19
+  seconds long, every one before one comes again. By day he puts his cape on
+  and flies once round the world, bumping each digit from behind; brings a
+  ball back; goes for a butterfly; says hello to a capybara, or a sheep in
+  the valley; runs round for no reason; digs up a bone. By night a saucer
+  takes him up for a look and puts him back asleep; he dreams of bones; a
+  firefly wakes him; he sings at the moon.
+- The digits are `design/pixel/glyphs/clock-*`, drawn at twice their size
+  with their corners rounded at the grid's own cells. They follow **MENU >
+  Clock**, 12-hour or 24-hour, and the colon beats once a second.
+- The day in words is under them in Lexend (**meta**'s size), in the
+  language's own order, AM or PM before it in 12 hours; dark on a day's sky
+  and light on a night's, 3 to 1 or better at every hour
+  (`check-clockscene`).
+
+It draws ten times a second, twenty while he is up to something, and nothing
+of the shelf's. The sprites, the digits and the sky reach the launcher as
+`src/clockart.h`, by `make design`. Host shot: `--saver clock HH:MM`, with
+`--saver-at MS` (how far into it) and `--saver-south`.
+
 **When.** **MENU > Screensaver**, on Display after Battery Icon: **off**, 30s, 1m, 2m,
 5m or 10m with nothing pressed, Auto Off's ladder, stepped with Left and
 Right; **1m** to start with, shorter than Auto Off's two minutes so that a
@@ -6349,22 +6519,33 @@ whose first picture does not come in 4 s is skipped. It is muted always,
 whatever Video Snaps' Sound says for the shelf: the snap is asked of the
 daemon the shelf's own snap uses (11.19), and a muted one opens no sound.
 
-Two slabs in the notice's shape (11.7, **surface** at 85%, **radius.panel**),
-fading with the clip. At the foot, 48 from the left and the bottom: the
-game's system in **meta** **text-dim** behind a disc of its mark (as the
-rail's), over its name in **label** **text**, as a notice says its heading
-over its body, up to the screen's width less the margins, cut with an
-ellipsis. At the top right, 48 in: **START**'s hint with **Play** (the games
-shelf's word) over "Any other button goes back" in **chrome** **text-dim**.
+Two boxes of pixel art on the clock's own cells (src/pixelbox.h), fading with
+the clip *(2026-12-22; slabs in the notice's shape until then)*: **surface**
+in a one-cell outline of the dark theme's **ink**, corners stepped in by two,
+a light row along the top, a shaded one along the foot, and a hard shadow a
+cell down and right. At the foot, eight cells from the left and the bottom,
+the game: its console's still (6) at whole pixels of the panel for each of
+its own, on its system's color woven up into the surface, its top over the
+box's where it is the taller; then the system in **meta** **text-dim** over
+the name in **label** **text**. A name too long for one line goes on two at
+most, in the game's own title (37, SemiBold). A system with no still has its
+words alone. At the top right, as far in: **START**'s glyph, the
+handheld's own (11.9), and **Play** (the games shelf's word), over
+"Any other button goes back" in **chrome** **text-dim**. The words are
+Lexend, as everywhere. At the top left, as tall as the keys' box, **the
+time** in pixel digits 11 cells high (`design/pixel/glyphs/time-*`, the
+clock's own shapes at two cells a stroke), 12-hour or 24-hour as **MENU >
+Clock** says, its colon beating once a second. It stays while one clip fades
+into the next, and is not there on a handheld whose clock was never set.
 
 **With no snap on the card** it shows the games' covers instead, one at a
 time, each for 8 s, the cover in its own shape at most a third larger than it
 is, on the same ink, as large as it goes in the middle of the screen's
-width **without going under either slab**, 12 clear of each (src/saver.h's
-`saver_art_place`: the band between the slabs, or the column between them
-when that is larger). A snap still plays over the whole screen, the slabs
+width **without going under a box**, 12 clear of each (src/saver.h's
+`saver_art_place`: the band between the boxes, or the column between them
+when that is larger). A snap still plays over the whole screen, the boxes
 over it; only a cover keeps clear of them. *(2026-11-23: a tall cover ran
-under the keys' slab; `check-saver-place` reads every frame's cover whole and
+under the keys' box; `check-saver-place` reads every frame's cover whole and
 every snap over the whole screen, three handhelds, eight languages, both
 themes.)* A game with no cover is not picked. With neither, **nothing**: it
 does not start, the shelf stays as it is, and it does not try again until a
@@ -6621,7 +6802,7 @@ turning View moves only the middle:
   every line at 4.5:1 or more in all 60 looks.
   to 3.3 over black art. A fact wider than the details (400) takes a second
   line where the facts after it still fit in three: the system's line with
-  its time (Recents, Screenshots) at its dot, the time under the system, and
+  its time (Recents) at its dot, the time under the system, and
   Played with its word over the time ("Tiempo de juego:", "10 min 0 s");
   where they do not, the system's name is the part cut, never the time, and
   Played is cut as before. The snap's play mark at the cover's foot, as on
@@ -8006,6 +8187,7 @@ the tiles' style is read off a name.
 | Tiles and the list | `src/ds/tiles.c`, `tiles.h` | `ds_tiles_draw`: `DS_TILES_ROW`, `DS_TILES_GRID`, `DS_TILES_LIST`. In `src/main.c`, `tiles_show` takes the style as the panel's kind (`PANEL_TILES`, `PANEL_TILES_GRID`, `PANEL_LIST`) and each tile's mark. |
 | The grid | `src/gamegrid.c`, `gamegrid.h`; the rule `src/gridrule.c`, `gridrule.h` | 11.47: the shape from the art, the cells, the covers in them, the band; `check-gridrule` |
 | The focus | `src/ds/focus.c`, `focus.h`; its pixels `src/focusgeo.c`, `focusgeo.h` | 3.5's Highlight on the home and the shelves: `ds_focus_marks_of` (what a choice draws for a cover or a still), `ds_focus_tile` (the focused item grown on whole pixels, or on its way), `ds_focus_ring`, `ds_focus_ring_in`, `ds_focus_bar`, `ds_focus_hairline`, `ds_focus_dim`, `ds_focus_sheen`, `ds_round_ring`, the glide's weights (`ds_focus_weights`); `ui_lift_focus` in `src/ui.c`. `check-focusgeo` holds the pixels to the Pixel 2's filter. |
+| The bottom menu | `src/ds/bottom_menu.c`, `bottom_menu.h` | 11.3: `ds_bottom_menu_layout`, `ds_bottom_menu_draw` (the scrim, the panel risen from the foot, the title, its lines, the rule, the rows and the fill). The cursor and what a row does are the page's. `check-bottom-menu` |
 | Panel | `src/ds/panel.c`, `panel.h` | `ds_panel_open` / `ds_panel_close` (the slab and its lift, at rest or posed through the caller's `ds_pass`), `ds_panel_slab`, `ds_panel_rule`, `ds_panel_legend`: the menus, the tiles, the list, Player 2's panel, the hotspot |
 | Marks | `src/ds/mark.c`, `mark.h` | `ds_badge`, `ds_switch` (a switch as a mark), `ds_play_disc` (a cover's video snap), `ds_more` (more rows above or below, `DS_MORE_W` by `DS_MORE_H`, 24 by 12), `ds_bar` and `ds_bar_in` (a bar of any size and colors; one rule for a small fill: never shorter than its own round end) |
 | Distances | `src/ds/sdf.h` | the segment, polygon and rounded-box distances the distance-field marks share: the status corner, the cover badges |
@@ -8154,8 +8336,8 @@ card should lead somewhere.
 
 **When it was last played** *(1.1.0-rc.8: Recents shows when
 each game was last played)*: under the focused game's name, its own system and
-when it was last started, "PICO-8 · today 14:02", in the words the Screenshots
-shelf says when a shot was taken (11.68, src/stats.h's `stats_when`): the
+when it was last started, "PICO-8 · today 14:02", in the words Album
+says when a picture was taken (11.68, src/stats.h's `stats_when`): the
 calendar's days as Played says them, "yesterday 21:40", "3d ago" past
 yesterday, the clock for today and yesterday as MENU > Clock has it. The
 start, not the end, so the line agrees with Recents' order: a game further
@@ -8217,8 +8399,8 @@ tools/i18n-shots.py (`scene_bmp`).
 **Home Systems** in MENU's Display tab, under System Order: its value
 **All**, or how many of them are on ("8 of 10"); A opens its page. The page
 lists Favorites, Recents, Collections (11.56; its row once the card has
-a collection, as a system has one only with games) and Screenshots (11.68;
-its row once the card has a shot), a rule, then every system
+a collection, as a system has one only with games) and Album (11.68;
+its row once the card has a picture), a rule, then every system
 the card has games for, in the home's order (a system with none is not on the home, so not on
 the page either), each **On** or **Off**, Left, Right or A turning it over,
 heard as a ring, as LED Lights' parts are. Under a rule, the note: "Games
@@ -8241,7 +8423,7 @@ is the empty home's, which says the card has no games: its row is dead, and a
 second note says why ("One system stays on the home."). The home is built
 again once, as the page closes on a change, from the saved library, keeping
 the player's place (`shelves_reload`). The setting is one word in the device
-database, `home.hidden`: the tags that are off ("PRT,RECENT"; Collections' is COLL, Screenshots' SHOT),
+database, `home.hidden`: the tags that are off ("PRT,RECENT"; Collections' is COLL, Album's SHOT),
 so a new system is On without anyone saying so (src/homesys.h). Host shots:
 `--homesys-page ROW`. ZyperOS Installer's **Systems** step sets it for a card
 it erases, before there is a database: the tags it turned off go in
@@ -9186,11 +9368,11 @@ as on the cover row.
 **At rest.** After **hold-band** (2 s) with no press on a game whose snap
 plays, counted from the later of the last press and the snap's start (so a
 shelf come back to from a game keeps its band up as long), nothing covers
-the snap, as in the Screenshots viewer (11.68): the band goes down off the
+the snap: the band goes down off the
 screen in **move** (out), its covers and keys fading out as it goes, the
 name's card goes up off the top with it, and the ground's fade under the
-header goes with them *(2026-11-22: the title goes in Video as on
-Screenshots, and the bottom bar too; until then the band went down to
+header goes with them *(2026-11-22: the title goes in Video, and the
+bottom bar too; until then the band went down to
 a strip 48 high that held the rail, and the card stayed)*. Any press brings
 them back in **quick** and does what it does: Right steps on as the band
 comes up.
@@ -9758,8 +9940,8 @@ where (RUN `shots=`, with every game, so a key set in the game works at
 once); Diatom adds the time. **The pop-up** *(my pick: the picture, small)*
 carries the shot itself beside "Screenshot saved", the folder under it,
 kept in its shape at the two lines' height (`NOTICE_PICTURE`), for
-**hold-short**, as every pop-up over a game. The shots are on the home's
-Screenshots group (11.68), the first one making it as the game ends.
+**hold-short**, as every pop-up over a game. The shots are in the home's
+Album (11.68), the first one making its group as the game ends.
 
 **A shot is felt and heard** *(2026-11-20, on the PICO-8 hotkeys test: a
 screenshot makes a camera sound and a buzz)*, everywhere the
@@ -9803,6 +9985,109 @@ MENU and that key where MENU can take it (not START, which is Home with it,
 nor the lock's key); with both set and different the every-screen one stays,
 and the log says what was done. A Screenshot a system or a game kept of its
 own is passed over as its table is read.
+
+**A screen recording** *(2026-12-22, in the Album design: the Screenshot
+button held)*, in a game Diatom runs. MENU+L1, as the Screenshot is set:
+
+- **A press**, let go before **hold-record** (600 ms), is a screenshot, of
+  the frame at the press. On a handheld that records, the sound, the buzz and
+  the pop-up come as it is let go, since what it is is not known before.
+- **Held** for hold-record, it starts a recording and takes no screenshot.
+  The motor taps, as at the end of every hold. A pill comes at the top right
+  (src/recpill.h): a dot that blinks (**rec-blink**), the time, and "Hold
+  MENU + L1 to stop" with the handheld's own glyphs; after
+  **hold-rec-words** the words close in **quick** and the dot and the time
+  stay. It is under On-Screen Stats where they are in that corner, and beside
+  the low-battery disc while that is up.
+- **A press while it records** is a screenshot, as always.
+- **Held again**, it ends: "Recording saved", with a frame of it small beside
+  the folder, as a screenshot's pop-up.
+
+It ends by itself after 5 minutes, when the card has under 200 MB free, when
+the game ends, and at any pause (the in-game menu, the lock): a pause would be
+a picture that stands still with no sound. The pop-up then comes once the
+game is back. One that could not be kept says "The recording was not saved".
+A card with under 200 MB free as it begins gets no file, and not one of a
+single frame. Either way the pop-up's second line says why: "The card is
+almost full".
+
+**What it records** is the core's own frame at its own size, and the core's
+own sound before the volume, the equalizer and Audio Channels: no shader, no
+border, no pop-up and no pill, which the port draws over the game as it draws
+the level bar. A DS game's is its two screens stacked, as the core draws them.
+The clock is the sound: a frame is as long on the screen as the sound that
+came with it, so picture and sound cannot drift, and what is dropped moves
+nothing after it. That decides the rest:
+
+- a game the handheld runs under its speed plays at its right speed in the
+  file, where the wall clock's would stutter;
+- **Fast Forward** is muted, and silent in the file for as long as it took: as
+  fast there as it was on the screen, with the pictures the panel got;
+- a state loaded, or a cheat, is a cut in the picture and nothing to the
+  clock. There is no rewind and no slow motion. **Reset Game** asks over a
+  pause, so it ends the recording;
+- a frame of another size (a game that turns to its high resolution for a
+  menu) is stretched to the file's, which is the first frame's: one file,
+  its shape the one the screen shows both at.
+
+**The file** is `Screenshots/<System>/<Game> 2026-12-22 21.40.05.mp4`, its
+time the one it began at: H.264 video (Main profile, 4:2:0) and AAC sound in an
+MP4, what a browser, a phone and a chat all play, its pixels'
+shape said (a Super Nintendo game's are 7:6), with one of its frames in it as
+its cover. It is written under a name that starts with a dot and ends in
+`.part`, locked, and gets its own as it is whole. A game that crashes
+keeps what was recorded, and so do an empty battery and an encoder that
+crashes: about once a second what is recorded so far is put on the card, with a
+list of its packets beside it (`.list`), and as the home counts the pictures
+`zyrec --finish` writes the MP4's index from that list (src/zyrec/cut.h). The file
+is then as any other, with its length, its cover and a key picture every two
+seconds to seek by; what is lost is the last second or two. One with less than
+a second in it is taken off the card.
+
+**Who makes it** is `zyrec` (src/zyrec/), a program beside mp4d that Diatom
+starts for the length of one: Diatom links no FFmpeg, and an encoder that
+fails ends no game. Diatom hands it each frame and the sound through a socket
+(src/recproto.h) from a thread of its own (diatom/src/rec.h), and **the game
+never waits**: a frame the ring between them has no room for is dropped and
+counted, the sound is the last thing lost, and the log says both. With no
+recording nothing runs and nothing is allocated; the hold is one comparison
+of two times.
+
+**Where it is on** is each handheld's own list of systems (`rec_systems` in
+its profile, src/recsys.h), and a system is on it once a game of it was
+measured to run as well with a recording as without. The Pixel 2 has the
+systems drawn in 2D by a core on the CPU. Measured there (2026-12-22): the
+SNES, a game with its 3D chip too, and the Game Boy Advance, 60 frames a
+second and full speed with and without, no frame and no piece of sound
+dropped in five recordings; the lighter systems of the list were not each
+measured. That was with MPEG-4 Part 2, which took 19% of a core for the
+picture; H.264 takes 14% beside the same SNES game (2026-12-23, x264's
+`ultrafast`), the game at full speed, about 3 MB a minute. A PSP's 480x272
+takes 35%, and 640x480 66% with one frame in 36 late, so a system of that
+size stays off the list. The R36S and the handhelds with its chip and memory
+(the R36S Plus, the R36H, the RGB20S, the R46H, the G350) have one list,
+src/device/r36_rec.h, the same as the Pixel 2's: what is off for one of them
+is off for all. The TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S and
+the RG35XX SP have src/device/try_rec.h in a test version *(2026-12-23)*, so
+that their owners' logs can say how it went: each recording leaves one line,
+"diatom: recording saved PATH: 256x224, 20.0 s, 1200 frame(s), 0 dropped, 0
+piece(s) of sound dropped, the game at 100.0% of its speed, ...", the speed
+being the game's own clock against the real one while it recorded, with "(and
+fast forward)" where there was some. In a release a handheld keeps its list
+only where a log shows nothing dropped and the full speed; one that nobody
+measured has none, and tools/release.sh stops a release that still has one. A system that is not on it: the hold takes the
+screenshot, and the pop-up says "Recording is not on for this system". A handheld with no list
+has no hold, and its screenshot is at the press, as it was. A file,
+`/tmp/zyperos_record_all`, turns every system on for a measurement, a GPU
+core's too, each frame read back. Not over a port or your PICO-8, and not on
+the launcher's screens: there the hold is the press.
+
+Host shots: `rec-pill`, `rec-pill-closed`, `popup-rec-saved`,
+`popup-rec-failed`, `popup-rec-full`, `popup-rec-not-on`. `check-record` holds it from the hold
+to the card in the real launcher; `check-diatom` (test/rec.py) every frame and
+all the sound handed over, the game's rate with an encoder that is slow or
+stuck, and each way it ends; `check-zyrec` the file, read back; `check-recpill`
+the pill; `check-recsys` the lists.
 
 **MENU and a button, on every screen** *(2026-11-22: a screenshot
 on every screen with MENU+L1 and a lock with MENU+L2, both in the
@@ -9860,12 +10145,11 @@ yet: their keys are portkeys'.
   frame, and a frame with no shot asked costs nothing more *(2026-12-05:
   1.1.1-rc.11 saved MP4's player blank)*. The shutter as it is taken, then a
   game's notice over the screen at the foot: the picture small, "Screenshot
-  saved", "Screenshots/ZyperOS", for 1.5 s. On the home's Screenshots
-  group (11.68) as a game's: by its time, the newest first, named ZyperOS
-  ("ZyperOS · today 10:04" under it), the group's own lime its color, A
-  opening it whole, X deleting it; the group is read again on the shelf's
-  next pass after it is written *(2026-11-23: in the home's
-  Screenshots group too, as game screenshots are)*.
+  saved", "Screenshots/ZyperOS", for 1.5 s. In the home's Album
+  (11.68) as a game's: by its time, the newest first, named ZyperOS
+  ("ZyperOS · today 10:04" under it), A opening it whole, X deleting it;
+  the group is counted again on the shelf's next pass after it is written
+  *(2026-11-23: with the game screenshots on the home too)*.
 - **The lock** is one for the whole system (`lock_run` in
   src/menukeys_screen.c): MENU+L2 on every screen, MP4's own keys (11.14),
   over a game and over a program of its own (above); and, while music
@@ -10658,106 +10942,292 @@ resumed: it was not heard.
   playing in MP4 over a Game Boy Color game, SELECT in the menu after the
   power-on did not show that video, paused.)*
 
-### 11.68 Screenshots
-*(Asked for as a place in the launcher to view screenshots, and on
-1.1.0-rc.3 the Screenshots option was missing from the home. My picks
-in the Screenshots lab, 2026-11-20; each pick is one place,
-src/shots_screen.h's list.)*
+### 11.68 Album
+*(Asked for on the Board as a photo viewer on the handheld, and to use a
+screenshot as a game's cover. Until then the home had a Screenshots group, a
+shelf of the hotkey's shots with a viewer of its own (my picks of
+2026-11-20). My picks in the Album lab, 2026-12-22, replace them: a page of
+its own, five pictures a row cut square, A hiding the bars, and Delete into
+Recently Deleted with no question. src/album.h is the model,
+src/album_screen.h the page, src/album_view.h the viewer.)*
 
 **A group on the home**, like Favorites, Recents and Collections, after them
-(first when there are none of the three), once the card has a shot: no shot,
-no card, as an empty Favorites shows none. Named **Screenshots** in the
-language that is on, "5 screenshots" under its name, A's hint **Open**. Its
-card is a placeholder until a real design comes: a pixel camera, its lens
-ringed in lime, its flash firing, two poses of 400 ms each as Favorites'
-heart beats (`design/systems/original/placeholders/screenshots-card.py`).
-Home Systems (11.48) has its row once the card has a shot, On as it ships;
-its tag is SHOT.
+(first when there are none of the three), once the card has a picture Album
+lists, or one in its Recently Deleted: no picture, no card, as an empty
+Favorites shows none. Named **Album**
+in the language that is on, "5 pictures" under its name, A's hint **Open**.
+Its card is a placeholder until a real design comes: two pixel prints, the
+one in front a day outside with its caption in lime, the sun a cell higher in
+the second of two poses of 400 ms each
+(`design/systems/original/placeholders/screenshots-card.py`). Home Systems
+(11.48) has its row once the card has a picture, On as it ships. Its tag is
+still SHOT and its art's key SCREENSHOTS, so a home that had Screenshots
+turned off has Album turned off. The group is a card and no shelf: it holds
+none of the pictures, only their count, and **A** opens Album's page, a loop
+of its own as Storage's page is. B on the page comes back to the home, on
+the group, which is counted again. The last picture deleted, the group
+stays, "0 pictures" under its name, for as long as Recently Deleted holds
+one: it is the way back to it. With none there either, the group goes and
+the home stands on what took its place.
 
-**What it holds.** Every shot the Screenshot hotkey wrote (11.61),
-`Screenshots/<System>/<Game> 2026-11-18 21.40.05.png`, and OpenBOR's own
-*(my pick)*, which OpenBOR takes with SELECT and names itself,
-`Saves/openbor/ScreenShots/<module> - 0000.png` (its `screenshot()` at the
-pinned b8303cc: the module its `.pak`'s name, "Menu" in its own menu, the
-number the first free one), under OpenBOR - of a system the card has games
-for, on the home or turned off it: one stream, the newest first, the newest
-2000. An entry has its game's name and title, found by the name the shot was
-taken with (the hotkey's `shot_game_part`, OpenBOR's module; src/shotname.h),
-and is owned by its system as on Favorites; its file is the picture's own
-path. A shot of a game no longer on the card (renamed or deleted: Rename and
-Delete Game leave the shots alone) stays, under the name it was taken with.
-A file of another name is no shot. A hotkey shot's time is its name's wall
-clock, kept by the calendar alone, never through a time zone; OpenBOR's name
-has none, so its file's. Read once a scan, and again only after a game that
-took a shot (Diatom's SHOT); never in a game. OpenBOR runs as a program of
-its own, after which the launcher starts again and reads the card, so its
-shots are there when it comes back.
+**What it holds.** Every picture of the card, in one stream:
 
-**Its shelf** is a shelf's: Covers, Grid, List and Video, START stepping
-them, kept by its tag. Each card is Recents' Last Screen card (11.48,
-src/screencard.h): the shot at its own shape, scaled up whole by the nearest
-pixel toward 448, its game's cover small in its lower left corner (its own
-box art by the game's name; its generated card where it has none), made on
-the art workers. Under the name, the shot's system and when it was taken,
-"SNES · today 21:40", by the
-calendar's days as Played says them ("3d ago" past yesterday), the clock as
-MENU > Clock has it. No heart, no video snap and no snap mark. The foot: B
-Systems, START the next View, X Delete; A's word **View**.
+- the Screenshot hotkey's (11.61),
+  `Screenshots/<System>/<Game> 2026-11-18 21.40.05.png`, of a system the card
+  has games for, on the home or turned off it, and the launcher's own in
+  `Screenshots/ZyperOS`;
+- a game's **recordings** (11.61), `.mp4` files beside its screenshots, named
+  as they are;
+- OpenBOR's own *(my pick of 2026-11-20, kept)*, which OpenBOR takes with
+  SELECT and names itself, `Saves/openbor/ScreenShots/<module> - 0000.png`,
+  under OpenBOR;
+- the player's own, in **`Pictures/`** on the card *(2026-12-22: a folder
+  for photos, as a phone's)*, to a depth of 8 folders.
 
-**A on a shot** opens it in the Video view (11.57), for as long as it is
-open; the View the shelf keeps does not change. The shot is whole on the
-screen at its own shape, as large as the screen holds it (on the Pixel 2 a
-SNES shot is 549 x 480 pixels), on ink; the name's card at the top left
-("Screenshots · 3 / 13", the game, its line); the band of shots at the foot.
-After **hold-band** with no press nothing covers the shot: the band goes
-down off the screen, and the name's card goes up off the top with it, in
-**move**, as on every Video view (11.57) *(2026-11-20: the top card with the
-name goes away too, so the whole image shows, and the collapsed footer is
-nothing)*. **A** puts them away at
-once, without the rest, and A held keeps them away *(straight to
-full, with no wait for them to go)*; any other press brings
-them back up in **quick** and does what it does. Until the picture is in,
-its card shows whole above the band, as a game's does until its snap. Left
-and Right step, L1 and R1 go to the next or the last game's first shot in
-the shelf's order, B goes back to the View it was opened from, X deletes;
-START plays **deny**. The viewer is for looking *(my pick)*: no key
-starts the shot's game there, which starts from its own shelf. The picture
-is asked of the art workers apart from the cards
-(`SHOTS_VIEW_SYS`). On the shelf's own Video View (START) the same, with B
-Systems and START Covers. A still shot does not hold the screensaver, as a
-playing snap does.
+A file is listed by its name alone: a PNG or a JPEG whose name does not
+start with a dot, so the `._name.png` a Mac leaves beside each picture it
+copies is none. No count is the limit: the 2000 newest of the old shelf was
+a shelf's cost, a `game_entry` a shot, and the page has none. A screenshot
+is found to be its game's by the name it was taken with (the hotkey's
+`shot_game_part`, OpenBOR's module; src/shotname.h); one of a game no longer
+on the card (renamed or deleted: Rename and Delete Game leave the shots
+alone) stays, under the name it was taken with. A hotkey shot's time is its
+name's wall clock, kept by the calendar alone, never through a time zone;
+OpenBOR's and a `Pictures/` file's name has none, so its file's.
 
-**Delete Screenshot** (X, on the shelf and in the viewer) asks first, as
-Delete Game does (11.31): "Delete this screenshot of Super Metroid? The game
-stays. This cannot be undone.", Delete over **Cancel**, the cursor on
-Cancel. Yes takes the file off the card and nothing else; the shelf is read
-again, on the shot that took its place; the last one deleted, the group
-goes and the home stands on what took its place. A card that will not let
-it go says so ("The screenshot was not deleted. Check the card and try
-again.").
+**The page.** The clock, the tabs and the battery on one line at the top;
+the grid's window under it; then the line about the focused picture and the
+keys. Two tabs, **Library** and **Albums**, L1 and R1 turning them round,
+each keeping its place. A third comes with a photo server, once one is
+connected, and not before *(my pick: the tab after the connection)*.
 
-**Its menu** is two rows under its name: **Sort By**, its own three -
-**Recently Added** (the newest first, as it ships), **Name** and **System**
-(the home's order of the systems), each game's newest first in those two -
-and **View**. No count and no Random Game: a shot is no game.
+- **Library**: every picture, the newest first, **five a row** as it ships on a 1024
+  canvas (`album-tile` 174, `album-gap` 6; a wider canvas has as many of
+  about that size as fill it), each **cut square** from its middle *(my
+  picks: 5, square)*. A picture read smaller than its tile is scaled by the
+  nearest pixel, so a Game Boy shot keeps its pixels; a larger one is read
+  small, to 256 on its long side, its pixels averaged (src/albumfit.h).
+  A favorite has its heart at its corner. **A heading a day** for the last
+  30, **Today**, **Yesterday**, the weekday for the five before them, then
+  "December 12"; then a month each of this year; then a year each. By the
+  calendar's days, as the times are kept. A heading scrolled off the
+  window's top is said by a pill at the window's top left, so the day is
+  always in sight.
+  A recording has a pill at its tile's lower right, a play mark and how long
+  it is ("0:34"), the mark alone on the smallest tiles.
+- **Albums**: **Favorites**, **Pictures** (the card's `Pictures/`),
+  **Videos** once there is a recording, an
+  album a game, the game with the newest picture first, and **Recently
+  Deleted** last, always. Four a row on a 1024 canvas (`album-card-w` 206 by
+  `album-card-h` 154, the Grid view's cell). An album shows its newest
+  picture, its count in a pill at the lower right, and a game's own cover
+  small at the lower left, where it has one. Favorites and Pictures with
+  none, and Recently Deleted always, show their pixel art instead: a heart,
+  a print, a bin (`design/pixel/things/album-*.txt`, in src/pixelart.h by
+  `make design`), a cell a whole number of the panel's pixels. **A** opens
+  an album: its name and count in the tabs' place, its pictures in the
+  Library's grid with no headings, **B** back to the albums.
 
-**What it costs.** Nothing per frame and nothing in a game: a scan reads
-`Screenshots/`, its systems' folders and OpenBOR's, names only (and a stat
-of each of OpenBOR's, for its time), and finds the games by
-name in the listings in memory (a sort of each folder's names, a look-up a
-game); a card is made once on the art workers; the viewer's picture is one
-texture, for the shot in focus.
+Under the grid, the focused picture's name, its game's as every shelf names
+it (11.71) or its file's without the extension, and at the right its system
+and when it was taken, "SNES · today 21:40", in Recents' words (11.48), and a
+recording's length after them ("· 0:34"); on
+the Albums tab, the album's name and "5 pictures". The directions move the
+focus by the grid's cells, across a heading to the nearest picture of the
+next day; a held direction stops at an end and plays **edge** once. The
+focus ring glides in **quick** and the grid scrolls in **move**, the room
+`album-over` kept over the focused picture so its heading stays in sight.
 
-Host shots: `home-screenshots` (and `home-screenshots-one`), `shelf-screenshots`
-(and `shelf-screenshots-openbor`, OpenBOR's own),
-`shelf-screenshots-grid`, `shelf-screenshots-list`, `screenshots-viewer`,
-`screenshots-viewer-strip`, `screenshots-delete`, `screenshots-said`,
-`screenshots-menu`, `screenshots-menu-sort` and `homesys-page-shots` (tools/i18n-shots.py, the
-shots made up as PNGs), with `--shots-delete`, `--shots-said` and
-`--shots-delete-now`. `check-shotname` holds the names and the orders;
-`check-homesys-groups` the shelf with its system turned off, OpenBOR's shots
-by their files' times, A in the viewer starting nothing, and Delete
-Screenshot.
+**The grid zooms** *(2026-12-22, on the first test on a Pixel 2: out and in,
+with the days grouped more as it goes out, as a phone's photo app does)*:
+**L2** out and **R2** in, four steps, kept on the handheld (`album.zoom`),
+and each says how the headings group the days (src/album.h's `alb_group`):
+
+| Zoom | A row on 1024 | A heading |
+|---|---|---|
+| Every Day | 3 (`album-tile-near` 294) | each day, whatever its age, with the year for another year's |
+| Recent Days, as it ships | 5 (`album-tile` 174) | each day for 30 days, then the months of this year, then the years |
+| Months | 7 (`album-tile-far` 122) | each month, with the year for another year's |
+| Years | 10 (`album-tile-farthest` 84) | each year |
+
+The focus stays on its picture, and the picture about where it is on the
+screen: the cells grow or shrink about it in **move**, and the new headings
+come in as it settles. What was read stays on the screen; a picture read
+smaller than its new tile is read again larger, and shows meanwhile. At an
+end, and on the albums, **edge**. An album's grid zooms too, with no
+headings to group.
+
+The keys on a picture: **A** View, **X** Details, **B** Systems (Back in an
+album), MENU the page's menu. X is a picture's details here as it is a game's
+on a shelf (11.1) *(2026-12-23; until then X deleted and Y made a favorite,
+which no other page does)*, and Y does nothing. X opens the picture with its
+sheet up, and is back on the page once the sheet closes or a row of it is done.
+
+**The viewer.** A on a picture opens it from its tile, in **move**: the
+picture whole on ink, as large as the screen holds it, a screenshot at a
+whole number of the panel's pixels and a photo fitted. At the top left, the
+name's card: where it is ("Library · 3 / 13"), the name, its system and
+time. At the foot, a strip of the pictures round it (`album-strip` 56, the
+one on the screen `album-strip-on` 78) over the keys. Until the whole
+picture is read, its tile's is shown in its place. A file that will not read
+as a picture says "This picture cannot be shown" in its place, and can
+still be deleted. So does a picture over 25 megapixels
+(`ALBUMFIT_MAX_PIXELS`): a decode holds the whole picture before it is made
+small, 175 MB for one of 25, and the handheld has 1 GB for everything. A
+phone's 12 and 24 megapixels are read; its 48 and 50 are not. The size is
+read from the file's first bytes, so such a file is never decoded.
+
+- **A** hides the card and the strip, so nothing covers the picture, and A
+  again brings them back *(my pick: A hides the bars; the old viewer hid
+  them by itself after a rest)*. Any other key brings them back and does
+  what it does.
+- **Left** and **Right** step, the picture sliding in; a held one stops at
+  an end with **edge**. **L1** and **R1** go to the first picture of the
+  day before and of the day after, a day each whatever the grid's zoom.
+- **B** closes back to its tile, on the picture that was on the screen.
+  **START** is the slideshow, from this picture.
+- **R2** zooms in, to two, three and four times the size the picture fits at
+  (`alb_zoom_fit`), and **L2** out *(2026-12-22; my pick had been no zoom)*,
+  in **move** about the middle of what is on the screen. A screenshot's
+  pixels stay a whole number of the panel's at each step; a photo is read
+  again at up to 2048 on its longer side, so it shows more. The card and the
+  strip make way, and come back with the whole picture. Zoomed, the **d-pad**
+  held moves the picture, both ways at once, 1100 units a second, never past
+  its edge; **B** is the whole of it again. L2 on the whole of it goes back
+  to the grid, as B does.
+- **X**, Details, opens the picture's sheet, the bottom menu (11.3; MENU
+  too, and either closes it as B does): a line
+  that says where the picture is ("On this card", or "In Recently Deleted,
+  26 days left"), then its rows. **Play Game**, for a screenshot of a game
+  on the card: the page closes and the game starts as from its shelf. For a
+  game whose system is turned off the home (11.48) the row is dead: the
+  home has no shelf to start it from. **Use
+  as Cover**, for the same: the picture becomes the game's cover as the
+  Cover and Video page's own choice does (11.34, `mf_file_use`), the cover
+  there was kept as Before, and a pop-up says "Now the cover of Super
+  Metroid". **Add to Favorites** or **Remove from Favorites**. **Delete**. In
+  Recently Deleted the rows are **Restore** and **Delete Forever**.
+
+**A recording in the viewer** *(2026-12-22)* is its still, at the shape the
+game was shown at, with a play mark in the middle. **A** plays it with its
+sound and holds it, and from the start again once it played through. A bar
+along the band's top says where it is, its times at the strip's ends. While it
+plays the card and the band go **hold-controls** after the last press, and any
+press brings them back and does what it does. The zoom's keys play **edge**.
+Left, Right, L1, R1, Delete, B and the slideshow stop it; MENU holds it under
+its sheet, which has no Use as Cover. It plays through MP4's player
+(`mp4c_aside`, src/mp4c.h): what MP4 was playing makes way, and is back at its
+second as the recording stops, playing if it played, paused if it was paused.
+A file that will not play says "This video cannot be played". The screensaver
+and Auto Off wait while it plays. The still and the length are read from the
+file's own boxes on the art worker and as the card is read
+(src/vidstill.h), some twenty reads of a few bytes and one of the picture, so
+there is no cache of them; and a still is decoded only when it is a PNG or a
+JPEG no larger than a video's frame. The slideshow passes recordings by.
+
+A still picture does not hold the screensaver.
+
+**Favorites** are the picture's path in the card's database
+(`album.fav:<path>`), so they go with the card. A picture deleted loses its
+mark.
+
+**Delete**, a row of Details, asks nothing *(my pick: into
+Recently Deleted at once)*: the file moves to `.album/deleted/` on the
+card, a line in `.album/deleted.txt` keeps where it was and the day, and a
+pop-up says "Moved to Recently Deleted". The line is written before the
+move, so a card pulled between the two leaves a line with no file, which is
+dropped, never a file with no line. **Recently Deleted** shows each picture
+with the days it has left at its corner ("26 d") and "Goes in 26 days" under
+the grid; in its Details, **Restore** puts it back where it was, and **Delete
+Forever** asks, the one question Album has: "Take this picture off the card now? This
+cannot be undone.", Delete over **Cancel**, the cursor on Cancel. A picture
+there 30 days is taken off the card when the page opens, and only when the
+clock is set: a handheld that woke up in 1970 deletes nothing. Two days have
+to say its time is over, the first of them its last day, so one start with a
+clock years ahead deletes nothing either, and after months in a drawer "1 d"
+is seen first. A picture deleted while the clock was not set, or under a
+clock that ran ahead, has its 30 days from when the clock is right. A list
+the card does not give is no empty list: nothing is written over it. A card that
+will not let a file move says so ("The picture was not moved. Check the
+card and try again."). The game always stays.
+
+**The slideshow** *(2026-12-22)*: START in the viewer, and **Play Slideshow**
+in the page's menu and in a picture's. The pictures of the list in sight one
+after another on ink, each whole, a screenshot at a whole number of the
+panel's pixels: one stays **hold-show** (6 s) and fades into the next in
+**show-fade** (800 ms), round the list (src/albumshow.h). Its name and its
+system and day are on a slab at the lower left, the screensaver's, going
+with the one and coming with the other. The next is read while one stays,
+and one that cannot be read is passed over. No slow zoom: pixel art flickers
+as it scales. Any button ends it, the volume and brightness keys aside, on
+the picture that was on. It holds Auto Off for its first 30 minutes, as a
+video that plays does; a still picture is one drawn frame.
+
+**Its menu** (MENU on the page) has four rows under its name: **Play
+Slideshow**, dead with no picture in sight; **Sort By**,
+**Newest First** as it ships or **Oldest First**, kept on the handheld
+(`album.oldest`); **Zoom**, the four above by name; and **Shortcuts**. No
+View: the page has one.
+
+**Shortcuts** *(2026-12-22)* is a row an action with its button at the right,
+as the Hotkeys list is (11.61): Zoom Out **L2**, Zoom In **R2**, Previous Tab or Day **L1**, Next Tab or Day **R1**
+(src/albumkeys.h). A on a row waits for a button, L1, R1, L2, R2 or
+START, and puts the action on it; one that another action has asks to trade
+the two, the cursor on Cancel. **Reset Shortcuts** puts them back at once.
+Each is said on the page and in the viewer by the button it is on. A, B, X, Y,
+MENU, SELECT (MP4's) and the d-pad are the same everywhere and never one of
+them. Kept on the handheld (`album.keys`).
+
+**What it costs.** Nothing per frame on the home and nothing in a game. The
+home counts the pictures once a scan and after a game that took a shot: a
+folder read, names alone (`alb_count`). When the page closes it says what it
+knows, and the home reads nothing. The page reads the card on a thread of
+its own (src/album_read.h), names and one stat for each whose name has no
+time: 10,000 pictures in `Pictures/` had held its first frame 670 ms on the
+Pixel 2. It waits 100 ms at most for them before its first frame, so a card
+of a few hundred opens with them there; a larger one opens on plates and has
+them when they are read, "Reading the pictures" under the grid after half a
+second. B meanwhile stops the read and leaves. It sorts them once, lays out
+the grid once a tab and a zoom, and draws only the rows in the window.
+Delete, Delete Forever and Restore change the list in memory and read
+the card no second time, and the pictures on the screen keep their
+textures. A tile is read on the art workers (src/texload.h), the newest ask
+first, at most 12 asked at a time, read small so a 12-megapixel photo is a
+256-pixel texture; a picture over 2 megapixels is decoded alone, never two
+of them at a time; a tile off the window's rows gives its texture back. A
+picture that comes while a menu or a question is over the page is kept. The
+viewer's picture is one texture, for the picture on the screen, read at the
+panel's size. Measured on the Pixel 2 with 10,031 pictures, 10,000 of
+them in `Pictures/` (2026-12-22): the first frame 258 ms with nothing of the
+card in memory and 106 ms after, the pictures there at 656 and 265 ms, those
+in sight read at 891 and 382 ms; Down held is 60 frames a second at every
+zoom, 95 in 100 of them within 16.8 ms and one of 358 late, at Years; 73 MB
+for the launcher.
+
+Host shots: `home-album` (and `home-album-one`), `album-library`,
+`album-library-scrolled`, `album-zoom-in`, `album-zoom-months`,
+`album-zoom-years`, `album-reading`, `album-shortcuts`, `album-shortcut-wait`, `album-albums`, `album-open`, `album-deleted`,
+`album-deleted-empty`, `album-empty`, `album-menu`, `album-forever-ask`,
+`album-openbor` (OpenBOR's own), `album-viewer`, `album-viewer-bars-off`,
+`album-viewer-zoom`, `album-viewer-photo`, `album-viewer-broken`, `album-sheet`,
+`album-sheet-deleted`, `album-slideshow`, `album-slideshow-fade`,
+`album-videos-library`, `album-videos-years`, `album-videos-albums`,
+`album-videos`, `album-video`, `album-video-playing`, `album-video-broken`, `album-video-sheet` and
+`homesys-page-shots` (tools/i18n-shots.py, the
+pictures made up as PNGs and the recordings as MP4s with no frame in them), by `--album <place>`. `check-album` holds the
+model on real folders: what is listed, the headings, the albums, favorites,
+Delete, Restore, Delete Forever and the 30 days, how each zoom groups the
+days, the home's count, the shortcuts' buttons; and the grid's cells,
+moves and scroll. `check-albumfit` holds a picture read small, its size
+read from its first bytes, and the 25 megapixels.
+`check-album-walk` walks the page by its keys in the real launcher: the
+Library, the viewer and its sheet, Delete and Restore (the card read once),
+the zooms of the grid and of a picture, a shortcut put on another button,
+and fifteen photos of 12 megapixels read with the page's menu up. `check-shotname`
+holds the shots' names; `check-homesys-groups` the group with its system
+turned off (its Play Game dead), a card with only `Pictures/`, OpenBOR's
+shots by their files' times, Delete, and the group kept for Recently
+Deleted.
 
 ### 11.69 A game's file on its details
 *(DoctorIssa on the Discord, 2026-11-21, under "Option to show (brackets) on
@@ -10853,7 +11323,7 @@ too). The menu's width is measured with the longer of On and Off.
 - **Where**: a console's shelf, every View (Covers, Grid, List and Video). Not
   on Favorites, where every game is one; not on Recents, whose order is when
   a game was played, nor on Collections, whose order is the player's list;
-  not on MP4's or Screenshots', which hold no games to favorite.
+  not on MP4's, which holds no games to favorite.
 - **The heart** says which games are favorites: before the focused game's
   name in Covers, Grid and Video (Video's name card had none, and has it
   now, as the cover row's), and at the right of each favorite's row in List.
@@ -10923,7 +11393,7 @@ extension alone after the name ("Bonk (USA) · pce"); no region is put after
 a name that has it already.
 
 **Everywhere a game is named**: Covers, Grid, List and Video, Favorites,
-Recents, Collections and Screenshots, Search, Play Time, the details'
+Recents and Collections, Album, Search, Play Time, the details'
 heading, the in-game menu, and the name on the card of a game with no art
 (11.1), so two discs of one game have two cards. A long name slides on focus
 as every long title does, and is cut with its ellipsis off focus, as before. Name orders and the
@@ -10936,7 +11406,7 @@ with what it does under the list, its example name in English. Kept in the
 device's database (`names`: "short" or "file") and read before the scan, as
 System Order is. Every shelf is named again in place (`refresh_game_titles`,
 what a download of names runs), each cursor on its game, the name orders
-sorted again; Screenshots built again, as its names are its games'. No
+sorted again. Album names a picture's game when its page opens. No
 rescan, no card read.
 
 `check-gamenames` holds the rule on a real folder and database (Short, File

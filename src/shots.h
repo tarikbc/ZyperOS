@@ -71,14 +71,6 @@ extern int shot_delete_ask;
 extern int shot_collect_page, shot_collect_delete;
 /* --collect-said K: one of Collections' messages (0 to 2) */
 extern int shot_collect_said;
-/* --shots-delete: Delete Screenshot's question on the Screenshots shelf
- * (src/shots_screen.h) */
-extern int shot_shots_delete;
-/* --shots-said: the message when the card would not let a shot go */
-extern int shot_shots_said;
-/* --shots-delete-now: Delete Screenshot's yes on the shot under the cursor,
- * and the shot is the shelf after it (tools/homesys-groups-check.py) */
-extern int shot_shots_delete_now;
 /* --shot-unread: the screen is drawn and what does not fit in it said, and
  * --shot's file is left empty: tools/i18n-shots.py reads the words of most
  * shots and the picture of few, and packing one into a PNG was a fifth of a

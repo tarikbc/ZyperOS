@@ -740,6 +740,10 @@ extern int g_shader_all;
  * counts; a step more there is a type conflict until this says so */
 extern const int AUTO_OFF[6];
 extern int g_saver_s;
+/* Screensaver Shows (DESIGN.md 11.37), in its list's order */
+typedef enum { SAVER_SHOWS_CLOCK, SAVER_SHOWS_GAMES, SAVER_SHOWS_ALBUM, SAVER_SHOWS } saver_shows;
+extern saver_shows g_saver_shows;
+void saver_shows_set(saver_shows s);   /* and saved */
 extern const int CHARGE_LIMITS[4];
 extern int g_charge_limit;
 extern int g_throttle_c;
@@ -787,6 +791,7 @@ void mp4_show(sysview *v, ml_kind kind);
 void mp4_show_only(sysview *v, ml_kind kind);
 void auto_off_save(int seconds);
 void saver_save(int seconds);
+void saver_load(void);                 /* both, from the settings */
 void charge_limit_apply(void);
 void clock24_save(bool on);
 void usb_auto_save(bool on);

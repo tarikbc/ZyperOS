@@ -56,6 +56,7 @@
 #include "../diatom/include/diatom_save.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
+#include "record.h"
 #include "shotname.h"
 #include "startfail.h"
 #include "coreopts_page.h"
@@ -1315,7 +1316,7 @@ static void launch_on(app *a)
 				         keys[0] ? "\t" : "", hk_ff_word(hk.ff));
 			{
 				/* The game's part of the name as src/shotname.h has it,
-				 * which the Screenshots shelf reads back */
+				 * which Album reads back */
 				shot_game_part(v->list.items[v->cursor].name, name, sizeof name);
 				snprintf(shots, sizeof shots, "%s/%s/%s/%s", P_CARD, SHOT_DIR, s->folder, name);
 				if (strlen(keys) + strlen(shots) + 8 <= sizeof keys)
@@ -1335,6 +1336,9 @@ static void launch_on(app *a)
 				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%smenukeys=%s",
 				         keys[0] ? "\t" : "", mk);
 		}
+		/* A hold of the screenshot's chord is a recording, on a handheld
+		 * that makes them (src/record.h) */
+		record_run_keys(s, keys, sizeof keys);
 		/* The MENU Button where it is not the handheld's own key
 		 * (src/menubutton.h): R3, L3 or SELECT held is MENU in the game too,
 		 * and the game never sees it. None where it is the key's own, as
@@ -2132,7 +2136,7 @@ static void launch_on(app *a)
 		/* The game just played first on Recents (src/homesys.h) */
 		refresh_recents_shelf(a);
 	}
-	/* Its shots on the Screenshots shelf, the first one making it
+	/* Its shots in Album's group on the home, the first one making it
 	 * (DESIGN.md 11.68): read again only after a game that took one */
 	if (shots_take_new()) refresh_shots_shelf(a);
 

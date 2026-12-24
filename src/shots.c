@@ -50,11 +50,11 @@
 #include "nowplaying_screen.h"
 #include "homesys_screen.h"
 #include "signin_screen.h"
-#include "shots_screen.h"
 #include "levels.h"
 #include "osdbar.h"
 #include "panel.h"
 #include "player2_screen.h"
+#include "record.h"
 #include "report_screen.h"
 #include "testbuild_screen.h"
 #include "link_screen.h"
@@ -64,11 +64,13 @@
 #include "powerscreens.h"
 #include "rabadge.h"
 #include "remapstore.h"
+#include "saver_pick.h"
 #include "saver_screen.h"
 #include "radl_screen.h"
 #include "scraper_screen.h"
 #include "shelf_draw.h"
 #include "storage_screen.h"
+#include "album_screen.h"
 #include "stickcal_screen.h"
 #include "sysmenu_screen.h"
 #include "devmode_screen.h"
@@ -253,7 +255,6 @@ int shot_syn;       /* --synopsis: the card a scraped game opens */
 int shot_info;
 int shot_delete_ask, shot_delete_now;
 int shot_collect_page = -1, shot_collect_delete, shot_collect_said = -1;
-int shot_shots_delete, shot_shots_said, shot_shots_delete_now;
 int shot_zip_said;
 /* --gm-said K: one of Delete Game's and Rename's messages (GM_SAID) */
 int shot_gm_said = -1;
@@ -1285,7 +1286,7 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_STORE_MEDIA_FOLDER: cq_text(q, out, n, item ? item : "Lo-fi Beats", gb); break;
 	case CQ_STORE_MEDIA_FILE: cq_text(q, out, n, item ? item : "Rainy Night.mp3", kb); break;
 	case CQ_STORE_ORPHAN_PORT: cq_text(q, out, n, item ? item : "Stardew Valley", gb); break;
-	case CQ_GAME_DELETE: case CQ_GAME_DELETE_SYNC: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
+	case CQ_GAME_DELETE: case CQ_GAME_DELETE_SYNC: cq_text(q, out, n, game); break;
 	case CQ_SYNC_STOP: cq_text(q, out, n, "Brick 0C11"); break;
 	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
@@ -1987,6 +1988,10 @@ static void shot_compose_once(app *a)
 		storage_shot(a);
 		return;
 	}
+	if (shot_album) {
+		album_shot(a);
+		return;
+	}
 	if (shot_update >= 0) {
 		su_page p;
 		char notes[UP_NOTES][UP_NOTE_W];
@@ -2235,8 +2240,6 @@ static void shot_compose_once(app *a)
 	if (shot_delete_ask) delete_ask_preview(a);
 	if (shot_collect_page >= 0) collect_page_preview(a, shot_collect_page);
 	if (shot_collect_delete) collect_delete_preview(a);
-	if (shot_shots_delete) shots_delete_preview(a);
-	if (shot_shots_said) result_preview(a, T(S_SHOTS_DELETE), T(S_SHOTS_FAILED));
 	if (shot_gm_said >= 0) gm_said_preview(a, shot_gm_said);
 	if (shot_collect_said >= 0) collect_said_preview(a, shot_collect_said);
 	/* --zip-said: a zip whose game Diatom cannot unpack, or (--zip-damaged)
@@ -2861,6 +2864,20 @@ static void shot_compose_once(app *a)
 			shot_notice_head = T(S_HOTKEYS_SHOT_SAVED);
 			snprintf(pbody, sizeof pbody, "%s", "Screenshots/Nintendo 64");
 			shot_popup_pic = "tools/fixtures/screenshot.png";
+		} else if (!strcmp(shot_popup, "rec_saved") || !strcmp(shot_popup, "rec_not_on") || !strcmp(shot_popup, "rec_failed") ||
+		           !strcmp(shot_popup, "rec_full")) {
+			/* A recording saved, with its still; a hold where the system
+			 * has none, whose screenshot it took; and one not kept
+			 * (src/record.c, main.c's on_hotkey) */
+			const bool full = !strcmp(shot_popup, "rec_full"), saved = shot_popup[4] == 's', failed = shot_popup[4] == 'f';
+
+			shot_notice_head = T(saved ? S_HOTKEYS_REC_SAVED : failed ? S_HOTKEYS_REC_FAILED : S_HOTKEYS_REC_NOT_ON);
+			snprintf(pbody, sizeof pbody, "%s", full ? T(S_HOTKEYS_REC_FULL) : failed ? "Super Metroid (USA)" : saved ? "Screenshots/SNES" : "Screenshots/PlayStation");
+			shot_popup_pic = failed ? NULL : "tools/fixtures/screenshot.png";
+		} else if (!strcmp(shot_popup, "rec_pill") || !strcmp(shot_popup, "rec_pill_closed")) {
+			/* The pill over a game being recorded, as Diatom draws it */
+			shot_notice = NULL;
+			record_pill_shot(a->r, shot_popup[8] ? 83400 : 1200);
 		} else if (!strcmp(shot_popup, "shader") || !strcmp(shot_popup, "display")) {
 			/* Next Shader's and Next Display's hotkeys (on_hotkey) */
 			const bool sh = shot_popup[1] == 'h';
@@ -3458,7 +3475,7 @@ static void shot_tour_sticks(void *ctx, SDL_Renderer *r, float x, float y, float
 static void shot_tour_draw(app *a)
 {
 	const uint32_t now = 1000000u;
-	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks };
+	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks, saver_pick_draw };
 	tour t;
 	int at[TOUR_CHOICES];
 

@@ -280,7 +280,7 @@ check-menukeys: native
 check-saver-art: native
 	@python3 tools/saver-art-check.py
 
-# The screensaver's cover clear of its slabs, its snap over the whole screen, off its frames
+# The screensaver's cover clear of its boxes, its snap over the whole screen, off its frames
 check-saver-place: native
 	@'$(PYIMG)' tools/saver-place-check.py
 
@@ -454,12 +454,12 @@ build-native/hare-check: tools/hare-check.c src/hare.c src/sheet.c $(CARD2IO_SRC
 check-portal: build-native/portal-serve
 	@python3 tools/portal-check.py
 
-build-native/portal-serve: tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+build-native/portal-serve: tools/portal-serve.c src/album_share.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
 	      -DHARE_PORTS=0 -DPICK_TMP='"$(CURDIR)/build-native/portal-serve-albumpick"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/portal-serve-artnames"' \
-	      -o $@ tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c \
+	      -o $@ tools/portal-serve.c src/album_share.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lm -lsqlite3 -lpthread
 
 # Hare's transport, driven by a real client over a real socket. An HTTP parser
@@ -573,14 +573,99 @@ build-native/premap-check: tools/premap-check.c src/premap.c src/premap.h src/ho
 
 # A screenshot's file name (src/shotname.h, DESIGN.md 11.68): read as the
 # Screenshot hotkey writes it, every other file left alone, its time kept by
-# the calendar and read back to the same name, and the Screenshots shelf's
-# three orders.
+# the calendar and read back to the same name.
 check-shotname: build-native/shotname-check
 	@./build-native/shotname-check
 
 build-native/shotname-check: tools/shotname-check.c src/shotname.c src/shotname.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/shotname-check.c src/shotname.c
+
+# Album's model (src/album.h, DESIGN.md 11.68): the files it lists, the days'
+# headings, the albums, favorites and a deleted picture's 30 days, on a card
+# the check makes; and the grid's cells, moves and scroll (src/albumgrid.h).
+check-album: build-native/album-check
+	@./build-native/album-check
+
+build-native/album-check: tools/album-check.c src/album.c src/album.h src/albumgrid.c src/albumgrid.h \
+                          src/albumkeys.c src/albumkeys.h src/albumshow.c src/albumshow.h src/inbutton.h src/design.h \
+                          src/vidstill.c src/vidstill.h src/recproto.h src/spawn.c src/spawn.h \
+                          src/shotname.c src/shotname.h src/db.c src/db.h src/atomic.c src/atomic.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/album-check.c src/album.c src/albumgrid.c src/albumkeys.c src/albumshow.c \
+	      src/shotname.c src/vidstill.c src/spawn.c src/atomic.c src/db.c -lsqlite3 -lm
+
+# A picture made small for Album, off the frame (src/albumfit.h)
+check-albumfit: build-native/albumfit-check
+	@./build-native/albumfit-check
+
+build-native/albumfit-check: tools/albumfit-check.c src/albumfit.c src/albumfit.h src/vidstill.c src/vidstill.h src/vidstill_img.h \
+                             $(CARD2IO_SRC) src/card2io.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2 SDL2_image) \
+	      -o $@ tools/albumfit-check.c src/albumfit.c src/vidstill.c $(CARD2IO_SRC) $$(pkg-config --libs sdl2) -lm
+
+# The clock screensaver's picture, cell for cell (src/clockscene.h)
+check-clockscene: build-native/clockscene-check
+	@./build-native/clockscene-check
+
+build-native/clockscene-check: tools/clockscene-check.c src/clockscene.c src/clockscene.h src/clockscene_in.h src/clockplace.c src/clockzyper.c \
+                               src/hemisphere.c src/hemisphere.h src/clockart.h src/zyperbody.c src/zyperhead.c src/zyper.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -Isrc \
+	      -o $@ tools/clockscene-check.c src/clockscene.c src/clockplace.c src/clockzyper.c src/hemisphere.c src/zyperbody.c src/zyperhead.c -lm
+
+# Which systems a handheld records (src/recsys.h), by its own profile's list
+check-recsys: build-native/recsys-check
+	@./build-native/recsys-check config/systems.cfg
+
+build-native/recsys-check: tools/recsys-check.c src/recsys.c src/recsys.h src/profile.c src/device/profile.h \
+                           $(DEVICE_PROFILES) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $$(pkg-config --cflags sdl2) \
+	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
+	      -o $@ tools/recsys-check.c src/recsys.c src/profile.c $(DEVICE_PROFILES)
+
+# The recording pill (src/recpill.h) at both scales it is drawn at
+check-recpill: build-native/recpill-check
+	@./build-native/recpill-check
+
+build-native/recpill-check: tools/recpill-check.c src/recpill.c src/recpill.h src/hudglyphs.h src/design.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/recpill-check.c src/recpill.c -lm
+
+# zyrec, a recording's encoder (src/zyrec/), on this computer's FFmpeg and x264: made
+# frames and a tone in, the file read back; then a game's, Diatom's own
+# recording of the stub core through it (diatom/test/rec.py). Skipped where
+# there are no such libraries to build it with: no handheld's program is without it.
+ZYREC_PKGS := libavformat libavcodec libswresample libavutil x264
+check-zyrec:
+	@if pkg-config --exists $(ZYREC_PKGS) zlib 2> /dev/null; then \
+		$(MAKE) -s build-native/zyrec-check && rm -rf build-native/zyrec-files && mkdir -p build-native/zyrec-files && \
+		./build-native/zyrec-check ./build-native/zyrec build-native/zyrec-files 2> build-native/zyrec.log && \
+		$(MAKE) -s -C diatom PORT=desktop all stub build/desktop/fakerec && \
+		ZYREC=$(CURDIR)/build-native/zyrec ZYREC_READ=$(CURDIR)/build-native/zyrec-check python3 diatom/test/rec.py -k zyrec; \
+	else echo "check-zyrec: skipped, no FFmpeg and x264 libraries (pkg-config $(ZYREC_PKGS))"; fi
+
+build-native/zyrec: $(wildcard src/zyrec/*.c) $(wildcard src/zyrec/*.h) src/recproto.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g $$(pkg-config --cflags $(ZYREC_PKGS)) -o $@ \
+	      $(wildcard src/zyrec/*.c) $$(pkg-config --libs $(ZYREC_PKGS)) -lm
+
+build-native/zyrec-check: tools/zyrec-check.c src/recproto.h build-native/zyrec FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags $(ZYREC_PKGS)) -o $@ \
+	      tools/zyrec-check.c $$(pkg-config --libs $(ZYREC_PKGS)) -lm
+
+# A video beside MP4's queue (src/mp4c.h, mp4c_aside), against a stand-in
+# for its daemon, on a socket in a folder of its own
+check-mp4aside: build-native/mp4aside-check
+	@./build-native/mp4aside-check "$$(mktemp -d /tmp/zyaside.XXXXXX)"
+
+build-native/mp4aside-check: tools/mp4aside-check.c src/mp4c.c src/mp4c.h src/mp4hand.c src/mp4hand.h src/mp4queue.c src/mp4queue.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -o $@ tools/mp4aside-check.c \
+	      src/mp4c.c src/mp4hand.c src/mp4queue.c -lm
 
 # Collections on the card (src/collect.h): the lists read in their every
 # form and kept as written, added to and taken from, made, renamed and
@@ -1964,6 +2049,12 @@ check-pmcard: native
 check-storage-walk: native
 	@python3 tools/storage-walk-check.py
 
+# Album by its keys in the real launcher (tools/album-walk-check.py): desk
+# mode's dummy window as the Pixel 2, from the home's group to the viewer, a
+# Delete into Recently Deleted, and a Restore
+check-album-walk: native
+	@'$(PYIMG)' tools/album-walk-check.py
+
 # MENU > System's rows as drawn are the rows its keys act on, with an FN
 # switch and without one (tools/fnswitch-walk-check.py): desk mode's dummy
 # window as the Brick, the Smart Pro, the Pixel 2 and the R36S
@@ -2360,6 +2451,10 @@ check-portkeys-flow:
 # `make design` writes them; this only compares.
 check-design:
 	@python3 design/tools/designdef.py --check
+	@python3 design/tools/pixelart.py c $(PIXELART_C) | cmp -s - src/pixelart.h || \
+		{ echo "check-design: src/pixelart.h is not what design/pixel/ makes now; run make design" >&2; exit 1; }
+	@python3 design/tools/pixelart.py clock | cmp -s - src/clockart.h || \
+		{ echo "check-design: src/clockart.h is not what design/pixel/ makes now; run make design" >&2; exit 1; }
 
 # The ZyperOS Board (portal/), its Worker's tests in workerd. It needs Node 22
 # or newer and portal/node_modules (cd portal && npm install); without them it
@@ -2561,8 +2656,14 @@ cjk-font:
 	@[ -n "$(CJK_SRC)" ] || { echo "cjk-font: CJK_SRC=DIR, the folder of NotoSansSC-Regular.otf and -Bold.otf" >&2; exit 1; }
 	python3 design/tools/cjkfont.py $(CJK_SRC)
 
+# The sprites of design/pixel/ that the launcher draws itself, in
+# src/pixelart.h: Album's own albums with no picture to show
+PIXELART_C := things/album-favorites things/album-pictures things/album-deleted
+
 design:
 	python3 design/tools/designdef.py
+	python3 design/tools/pixelart.py c $(PIXELART_C) > src/pixelart.h
+	python3 design/tools/pixelart.py clock > src/clockart.h
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "design: Pillow 9.1+ is required for design/export; set PYART" >&2; exit 1; }; \
 	"$$py" -B design/tools/export.py
 
@@ -3350,7 +3451,7 @@ build-native/rahash-check: tools/rahash-check.c $(RAHASH_SRC) src/rahashjob.c sr
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(LZMA_CFLAGS) \
 	      -o $@ tools/rahash-check.c $(RAHASH_SRC) $(CARD2IO_SRC) -lz $(LZMA_LIBS) -lpthread
 
-.PHONY: check-noticeq check-badges check-badge-shots check-radl check-dlq check-dl-recent check-dl-look check-dl-empty check-cheatsdl check-cheats check-rasubmit check-lowbatt check-battempty check-powerhold check-homesys check-collect check-shotname check-heat check-charging
+.PHONY: check-noticeq check-badges check-badge-shots check-radl check-dlq check-dl-recent check-dl-look check-dl-empty check-cheatsdl check-cheats check-rasubmit check-lowbatt check-battempty check-powerhold check-homesys check-collect check-shotname check-album check-albumfit check-clockscene check-album-walk check-heat check-charging
 
 # The pop-ups over a game, one after another (src/noticeq.h)
 check-noticeq: build-native/noticeq-check
@@ -3895,11 +3996,11 @@ MEDIA_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address
 check-media: build-native/media-check
 	@./build-native/media-check
 
-build-native/media-check: tools/media-check.c src/mediafile.c src/mediafetch.h src/artsrc.c src/artsrc.h \
+build-native/media-check: tools/media-check.c tools/media-cut.c src/mediafile.c src/mediafetch.h src/artsrc.c src/artsrc.h \
                           src/db.c src/db.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
-	      -o $@ tools/media-check.c src/mediafile.c $(CARD2IO_SRC) src/artsrc.c src/db.c -lsqlite3
+	      -o $@ tools/media-check.c tools/media-cut.c $(CARD2IO_SRC) src/artsrc.c src/db.c -lsqlite3 -lpthread
 
 # MENU > Storage's numbers (src/storage.h) on a card made of small files:
 # every part, every game's bytes and the bar held to the clusters the card's

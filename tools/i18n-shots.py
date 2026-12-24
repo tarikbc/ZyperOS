@@ -540,6 +540,7 @@ EXTRA = {
     "tour-bright-wrong": ("demo", "PS1", ["--tour", "bright", "3000", "--tour-wrong", "volume", "420"]),
     "tour-power-wrong": ("demo", "PS1", ["--tour", "power", "3000", "--tour-wrong", "a", "420"]),
     "tour-theme-wrong": ("demo", "PS1", ["--tour", "theme", "3000", "--tour-wrong", "b", "420"]),
+    "tour-saver-wrong": ("demo", "PS1", ["--tour", "saver", "3000", "--tour-wrong", "b", "420"]),
     "tour-home-wrong": ("demo", "PS1", ["--tour", "home", "3000", "--tour-wrong", "b", "420"]),
     "tour-sounds-wrong": ("demo", "PS1", ["--tour", "sounds", "3000", "--tour-wrong", "b", "420"]),
     "tour-music-wrong": ("demo", "PS1", ["--tour", "music", "3000", "--tour-wrong", "b", "420", "--tour-music"]),
@@ -819,7 +820,7 @@ CONFIRM_QUESTIONS = (
     "hotkeys-reset-game", "hotkeys-reset-system", "hotkeys-reset-every", "storage-unused-art",
     "storage-old-states", "storage-ds-copies", "storage-system-snaps", "storage-media-folder", "storage-media-file",
     "storage-orphan-port", "game-delete", "port-delete", "update-rollback", "collection-delete",
-    "screenshot-delete", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
+    "album-swap", "album-forever", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
@@ -1284,7 +1285,7 @@ SHOT_LIB["system-menu-coreopts-reset"] = {"coreopt.PS1.pcsx_rearmed_frameskip_ty
 # Each game's line says when it was last played (1.1.0-rc.8: Recents
 # shows when each game was last played), so the sessions are this
 # morning, last night at 21:40 and three days ago, on the card's clock (its
-# zone as it ships), as the Screenshots shelf's shots are of days near now
+# zone as it ships), as Album's shots are of days near now
 
 
 def _recent_times():
@@ -1514,12 +1515,11 @@ for _name, _flags in (("shelf-list-snap", ["--screen", "games", "--view", "list"
     EXTRA.setdefault(_name, ("demo", "PS1", _flags))
 
 
-# Screenshots (src/shotname.h, DESIGN.md 11.68): the Screenshot hotkey's
-# pictures on the card, each a PNG made up here as Diatom names them, at its
-# game's own size, and one of a game no longer on the card. The home on the
-# group, its shelf in Covers, Grid and List, a shot opened with A (the Video
-# view) and at rest, its band and card away, Delete Screenshot's question and its
-# message, MENU's Sort By list, and Home Systems with the group's row Off
+# The Screenshot hotkey's pictures (src/shotname.h, DESIGN.md 11.68), on
+# the card as Diatom names them, each a PNG made up here at its game's own
+# size, and one of a game no longer on the card. The home on Album's group
+# with several and with one (its count in the singular), and Home Systems
+# with the group's row Off. Album's own page and viewer are further down.
 _SHOTS = {}
 for (_folder, _game, _when, _wh, _sky, _ground, _hue) in (
         ("SNES", "Super Metroid (USA)", "2026-11-20 09.12.40", (256, 224), (40, 30, 90), (110, 70, 50), (220, 80, 60)),
@@ -1530,32 +1530,111 @@ for (_folder, _game, _when, _wh, _sky, _ground, _hue) in (
         ("SNES", "Super Metroid (USA)", "2026-11-18 21.40.05", (256, 224), (90, 40, 30), (60, 50, 110), (80, 220, 90)),
         ("SNES", "A Game Since Deleted (USA)", "2026-11-16 17.20.48", (256, 224), (30, 90, 60), (90, 90, 40), (60, 120, 220))):
     _SHOTS["Screenshots/%s/%s %s.png" % (_folder, _game, _when)] = scene_png(*_wh, _sky, _ground, _hue)
-for _name, _flags in (("home-screenshots", []),
-                      ("shelf-screenshots", ["--screen", "games"]),
-                      ("shelf-screenshots-grid", ["--screen", "games", "--view", "grid"]),
-                      ("shelf-screenshots-list", ["--screen", "games", "--view", "list"]),
-                      ("screenshots-viewer", ["--screen", "games", "--shelf-press", "a"]),
-                      ("screenshots-viewer-rest", ["--screen", "games", "--shelf-press", "a", "--band", "1"]),
-                      ("screenshots-delete", ["--screen", "games", "--shots-delete"]),
-                      ("screenshots-said", ["--screen", "games", "--shots-said"]),
-                      ("screenshots-menu", ["--screen", "games", "--menu", "Sort By"]),
-                      ("screenshots-menu-sort", ["--screen", "games", "--menu", "Sort By", "--press", "a"])):
-    EXTRA.setdefault(_name, ("demo", "SHOT", _flags))
-    SHOT_TEXT[_name] = _SHOTS
-    CTL_FOCUS[_name] = "Super Metroid (USA).sfc"       # the newest shot, first
-# OpenBOR's own (my pick: under OpenBOR, by their file names and times), on
-# the card with an OpenBOR module: one of its game and one of its menu
+EXTRA.setdefault("home-album", ("demo", "SHOT", []))
+SHOT_TEXT["home-album"] = _SHOTS
+# OpenBOR's own (my pick: OpenBOR's, by their file names and times), on the
+# card with an OpenBOR module: Album's Library with one of its game and one
+# of its menu
 _OBOR_PNG = scene_png(320, 240, (200, 90, 40), (60, 50, 70), (240, 220, 80))
-EXTRA.setdefault("shelf-screenshots-openbor", ("openbor", "SHOT", ["--screen", "games"]))
-SHOT_TEXT["shelf-screenshots-openbor"] = {"Saves/openbor/ScreenShots/Beats of Rage - 0000.png": _OBOR_PNG,
-                                          "Saves/openbor/ScreenShots/Menu - 0000.png": _OBOR_PNG}
-# and one shot alone, its count said in the singular
-EXTRA.setdefault("home-screenshots-one", ("demo", "SHOT", []))
-SHOT_TEXT["home-screenshots-one"] = {"Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.12.40.png":
-                                     _SHOTS["Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.12.40.png"]}
+EXTRA.setdefault("album-openbor", ("openbor", "SHOT", ["--album", "library"]))
+SHOT_TEXT["album-openbor"] = {"Saves/openbor/ScreenShots/Beats of Rage - 0000.png": _OBOR_PNG,
+                              "Saves/openbor/ScreenShots/Menu - 0000.png": _OBOR_PNG}
+# and one picture alone, its count said in the singular
+EXTRA.setdefault("home-album-one", ("demo", "SHOT", []))
+SHOT_TEXT["home-album-one"] = {"Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.12.40.png":
+                               _SHOTS["Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.12.40.png"]}
 EXTRA.setdefault("homesys-page-shots", ("demo", "PS1", ["--homesys-page", "2"]))
 SHOT_TEXT["homesys-page-shots"] = _SHOTS
 SHOT_SETTINGS["homesys-page-shots"] = {"home.hidden": "SHOT"}
+
+
+# Album (src/album_screen.h, DESIGN.md 11.68): the card's pictures on a page
+# of their own. The screenshots above, and more of them taken today, the day
+# before and in the days before that, so the Library has its headings (their
+# days are counted back from the day the shots are made), and two files of
+# the player's own in Pictures/. The Library at its top and scrolled to its
+# end, the Albums, a game's album, Recently Deleted with a picture and with
+# none, and an album with none.
+import datetime as _dt
+_ALBUM = dict(_SHOTS)
+for (_folder, _game, _ago, _clock, _wh, _sky, _ground, _hue) in (
+        ("SNES", "Super Metroid (USA)", 0, "21.40.05", (256, 224), (40, 30, 90), (110, 70, 50), (220, 80, 60)),
+        ("SNES", "Super Metroid (USA)", 0, "21.38.11", (256, 224), (30, 30, 80), (100, 60, 50), (80, 220, 90)),
+        ("Game Boy Advance", "The Legend of Zelda - The Minish Cap (USA)", 0, "20.05.48", (240, 160),
+         (64, 140, 220), (72, 150, 60), (230, 200, 60)),
+        ("PlayStation", "Metal Gear Solid (USA)", 0, "19.51.02", (320, 240), (60, 80, 90), (70, 80, 70), (200, 200, 210)),
+        ("SNES", "Super Metroid (USA)", 1, "22.10.40", (256, 224), (90, 40, 30), (60, 50, 110), (80, 220, 90)),
+        ("PlayStation", "Metal Gear Solid (USA)", 1, "18.02.19", (320, 240), (40, 60, 80), (60, 70, 60), (220, 120, 60)),
+        ("Game Boy Advance", "The Legend of Zelda - The Minish Cap (USA)", 1, "17.44.30", (240, 160),
+         (220, 140, 64), (150, 72, 60), (60, 200, 230)),
+        ("SNES", "Super Metroid (USA)", 3, "12.00.00", (256, 224), (20, 60, 90), (50, 70, 110), (220, 220, 90)),
+        ("PlayStation", "Metal Gear Solid (USA)", 3, "11.30.00", (320, 240), (80, 60, 90), (70, 60, 70), (120, 200, 210)),
+        ("Game Boy Advance", "The Legend of Zelda - The Minish Cap (USA)", 12, "09.15.00", (240, 160),
+         (100, 180, 120), (60, 110, 60), (240, 120, 60))):
+    _day = (_dt.date.today() - _dt.timedelta(days=_ago)).isoformat()
+    _ALBUM["Screenshots/%s/%s %s %s.png" % (_folder, _game, _day, _clock)] = scene_png(*_wh, _sky, _ground, _hue)
+# Super Metroid's own cover, small in its album's corner
+_ALBUM["Roms/SNES/.media/Super Metroid (USA).png"] = scene_png(300, 420, (120, 30, 40), (30, 20, 40), (250, 200, 60))
+_ALBUM["Pictures/World Map.png"] = scene_png(480, 360, (70, 120, 200), (200, 180, 120), (60, 160, 90))
+_ALBUM["Pictures/trip/Lighthouse.png"] = scene_png(360, 480, (240, 170, 90), (40, 60, 110), (250, 240, 200))
+for _name, _arg in (("album-library", "library"), ("album-library-scrolled", "library-scrolled"),
+                    ("album-albums", "albums"), ("album-open", "open"), ("album-deleted", "deleted"),
+                    ("album-deleted-empty", "deleted-empty"), ("album-empty", "empty"),
+                    ("album-menu", "menu"), ("album-forever-ask", "forever-ask"),
+                    ("album-zoom-in", "zoom-0"), ("album-zoom-months", "zoom-2"), ("album-zoom-years", "zoom-3"),
+                    ("album-reading", "reading"), ("album-shortcuts", "shortcuts"),
+                    ("album-shortcut-wait", "shortcut-wait"), ("album-slideshow", "slideshow"),
+                    ("album-slideshow-fade", "slideshow-fade")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
+    SHOT_TEXT[_name] = _ALBUM
+# Its viewer (src/album_view.h): a screenshot on the whole screen with its
+# card and its band, with them away, a file of the player's own fitted, a
+# file that is no picture, and the picture's sheet, on the card and in
+# Recently Deleted
+_ALBUM_BROKEN = dict(_ALBUM)
+_ALBUM_BROKEN["Pictures/Broken.png"] = b"not a picture"
+for _name, _arg in (("album-viewer", "viewer"), ("album-viewer-bars-off", "viewer-bars-off"),
+                    ("album-viewer-photo", "viewer-photo"), ("album-viewer-zoom", "viewer-zoom"), ("album-viewer-broken", "viewer-broken"),
+                    ("album-sheet", "sheet"), ("album-sheet-page", "sheet-page"), ("album-sheet-deleted", "sheet-deleted")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
+    SHOT_TEXT[_name] = _ALBUM_BROKEN if _arg == "viewer-broken" else _ALBUM
+
+
+# Recordings in Album (src/vidstill.h): MP4s made up here, their boxes and
+# the still zyrec puts in one, no frame in them. The Library with two of them
+# on its first row, Videos among the albums and open, the viewer on one
+# before it plays and while it does (a test picture for its frames), and its
+# sheet
+def rec_mp4(png, ms, w, h):
+    """An MP4 as the launcher reads one: a length, a shape and a cover"""
+    import struct
+    def box(name, *parts):
+        body = b"".join(parts)
+        return struct.pack(">I", 8 + len(body)) + name + body
+    mvhd = box(b"mvhd", bytes(12), struct.pack(">II", 1000, ms), bytes(80))
+    tkhd = box(b"tkhd", bytes(76), struct.pack(">II", w << 16, h << 16))
+    data = box(b"data", struct.pack(">II", 14, 0), png)
+    udta = box(b"udta", box(b"meta", bytes(4), box(b"ilst", box(b"covr", data))))
+    return box(b"ftyp", b"isom", bytes(4)) + box(b"mdat", bytes(64)) + box(b"moov", mvhd, box(b"trak", tkhd), udta)
+
+
+_today, _before = _dt.date.today().isoformat(), (_dt.date.today() - _dt.timedelta(days=1)).isoformat()
+_ALBUM_VIDEOS = dict(_ALBUM)
+_ALBUM_VIDEOS["Screenshots/SNES/Super Metroid (USA) %s 21.39.02.mp4" % _today] = \
+    rec_mp4(scene_png(256, 224, (30, 60, 40), (100, 60, 50), (240, 160, 60)), 34200, 299, 224)
+_ALBUM_VIDEOS["Screenshots/PlayStation/Metal Gear Solid (USA) %s 18.10.00.mp4" % _before] = \
+    rec_mp4(scene_png(320, 240, (50, 70, 90), (60, 70, 60), (200, 220, 230)), 300000, 320, 240)
+for _name, _arg in (("album-videos-library", "library"), ("album-videos-years", "zoom-3"), ("album-videos-albums", "albums"),
+                    ("album-videos", "videos"), ("album-video", "viewer-video"),
+                    ("album-video-playing", "viewer-video-playing"), ("album-video-broken", "viewer-video-broken"), ("album-video-sheet", "sheet-video")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
+    SHOT_TEXT[_name] = _ALBUM_VIDEOS
+# The pop-ups of a recording, and the pill over the game as it begins and
+# once its words have closed (src/recpill.h)
+for _name, _kind in (("popup-rec-saved", "rec_saved"), ("popup-rec-failed", "rec_failed"), ("popup-rec-not-on", "rec_not_on"),
+                     ("popup-rec-full", "rec_full"),
+                     ("rec-pill", "rec_pill"), ("rec-pill-closed", "rec_pill_closed")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--popup", _kind]))
 
 
 # A zip whose game Diatom cannot unpack (DESIGN.md 11.63): its message
@@ -1607,6 +1686,18 @@ def set_lib(card, settings, on):
 for _tab in range(6):
     EXTRA.setdefault("menu-tab-%d" % _tab, ("demo", "PS1", ["--menu-tab", str(_tab), "--menu", "0"]))
 EXTRA.setdefault("menu-display-theme", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Theme"]))
+# Screensaver Shows (DESIGN.md 11.37), what the screensaver plays
+EXTRA.setdefault("menu-display-saver", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver Shows"]))
+# ...its list, the cursor on each choice, its picture beside it
+for _k, _name in enumerate(("clock", "games", "album")):
+    EXTRA.setdefault("menu-saver-shows-" + _name, ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver Shows", "--press", "a", "--pick-at", str(_k)]))
+# ...and the clock, at four hours of a day
+for _name, _at in (("saver-clock-dawn", "06:25"), ("saver-clock", "10:08"), ("saver-clock-dusk", "18:20"), ("saver-clock-night", "22:40")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--saver", "clock", _at]))
+EXTRA.setdefault("saver-clock-south", ("demo", "PS1", ["--saver", "clock", "16:20", "--saver-south"]))
+EXTRA.setdefault("saver-clock-egg", ("demo", "PS1", ["--saver", "clock", "10:08", "--saver-south", "--saver-at", "20000"]))
+# ...and the tutorial's step that picks it
+EXTRA.setdefault("tour-saver", ("demo", "PS1", ["--tour", "saver", "2000", "--tour-music"]))
 # Game Names' two (DESIGN.md 11.71), each with its note and its example name
 # under the list, in every language: Short and File Name
 for _k in range(2):

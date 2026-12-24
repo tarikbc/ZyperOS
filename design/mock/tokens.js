@@ -119,7 +119,14 @@ window.ZYPER_TOKENS = {
     "level-mark": 42,
     "boost-gap": 12,
     "boost-charge-w": 36,
-    "boost-charge-h": 30
+    "boost-charge-h": 30,
+    "rec-pill": 48,
+    "rec-pill-pad": 16,
+    "rec-pill-dot": 16,
+    "rec-pill-gap": 11,
+    "rec-pill-after": 14,
+    "rec-pill-under": 8,
+    "rec-words": 640
   },
   "shape": {
     "radius-card": 22,
@@ -210,6 +217,23 @@ window.ZYPER_TOKENS = {
     "confirm-glyph": 40,
     "confirm-glyph-gap": 14,
     "confirm-press": 94,
+    "bottom-side": 64,
+    "bottom-pad": 40,
+    "bottom-top": 26,
+    "bottom-title": 46,
+    "bottom-title-size": 37,
+    "bottom-line": 38,
+    "bottom-rule-at": 12,
+    "bottom-rows-at": 26,
+    "bottom-row": 60,
+    "bottom-row-size": 37,
+    "bottom-fill-in": 26,
+    "bottom-foot": 18,
+    "bottom-rows": 6,
+    "bottom-more-up": 1,
+    "bottom-more-down": 3,
+    "bottom-value-gap": 24,
+    "bottom-rise": 90,
     "badge": 40,
     "badge-small": 30,
     "badge-ring": 2,
@@ -262,7 +286,43 @@ window.ZYPER_TOKENS = {
     "line-clock": 128,
     "look-cover": 192,
     "look-record": 448,
-    "look-tape-h": 608
+    "look-tape-h": 608,
+    "album-side": 64,
+    "album-tabs-y": 36,
+    "album-tabs-h": 60,
+    "album-top": 108,
+    "album-foot-room": 160,
+    "album-tile": 174,
+    "album-tile-near": 294,
+    "album-tile-far": 122,
+    "album-tile-farthest": 84,
+    "album-gap": 6,
+    "album-head-h": 50,
+    "album-part-gap": 12,
+    "album-flat-top": 14,
+    "album-foot": 14,
+    "album-over": 56,
+    "album-under": 12,
+    "album-pill-after": 8,
+    "album-card-w": 206,
+    "album-card-h": 154,
+    "album-card-gap": 24,
+    "album-card-name": 64,
+    "album-card-under": 60,
+    "album-info-up": 152,
+    "album-band-h": 158,
+    "album-bar-in": 24,
+    "album-name-h": 96,
+    "album-name-pad": 22,
+    "album-name-at": 30,
+    "album-facts-at": 70,
+    "album-count-h": 54,
+    "album-slab-pad-x": 28,
+    "album-slab-pad-y": 14,
+    "album-slab-gap": 12,
+    "album-strip": 56,
+    "album-strip-on": 78,
+    "rec-key-gap": 10
   },
   "motion": {
     "press": {
@@ -429,6 +489,18 @@ window.ZYPER_TOKENS = {
       "ms": 40,
       "curve": "-"
     },
+    "hold-record": {
+      "ms": 600,
+      "curve": "-"
+    },
+    "hold-rec-words": {
+      "ms": 3000,
+      "curve": "-"
+    },
+    "rec-blink": {
+      "ms": 1000,
+      "curve": "-"
+    },
     "hold-boost": {
       "ms": 1000,
       "curve": "-"
@@ -508,6 +580,14 @@ window.ZYPER_TOKENS = {
     "sharpen": {
       "ms": 200,
       "curve": "fade"
+    },
+    "hold-show": {
+      "ms": 6000,
+      "curve": "-"
+    },
+    "show-fade": {
+      "ms": 800,
+      "curve": "-"
     },
     "hold-load": {
       "ms": 500,

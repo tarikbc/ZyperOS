@@ -43,6 +43,9 @@ bool texload_running(void);
  * rebuilt and its indices no longer mean what they meant. Results already
  * decoded are dropped rather than installed against the wrong game. */
 void texload_bump(void);
+/* Another number after each bump: who asked under the one before it, and
+ * keeps what it asked for, asks again */
+unsigned texload_gen(void);
 
 /* Drop every request not started yet. Unlike texload_bump nothing is disowned:
  * a decode already under way still lands and is installed, because the shelf
@@ -94,6 +97,13 @@ bool texload_want_art(int sys, int idx, const char *first, const char *second,
  * card `card` describes, made on a worker (src/screencard.h); it comes back
  * as art of no theme, NULL when the picture cannot be read. False with no
  * workers. */
+/* A picture read whole and made no larger than `max_side` on its longer
+ * side (src/albumfit.h), delivered as any other with no theme: Album's
+ * tiles and its viewer's picture (DESIGN.md 11.68). One that cannot be read
+ * is delivered with no surface. */
+/* ...and with `max_side` below 0, made for a tile of that side
+ * (albumfit_tile) */
+bool texload_want_fit(int sys, int idx, const char *path, int max_side);
 bool texload_want_screen(int sys, int idx, const char *frame, const char *cover,
                          const ui_card_order *card);
 

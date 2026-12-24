@@ -6,6 +6,9 @@
 #include <SDL.h>
 #include <SDL_image.h>
 #include "texload.h"
+
+#include "albumfit.h"
+#include "vidstill_img.h"
 #include "cartlabel.h"
 
 #include "screencard.h"
@@ -39,6 +42,8 @@ typedef struct {
 	/* Recents' Last Screen card (texload_want_screen): `first` the picture,
 	 * `second` the cover, made one card (src/screencard.h) */
 	bool          screen;
+	/* Made no larger than this on its longer side (texload_want_fit); 0: as it is */
+	int           fit;
 } req;
 
 typedef struct {
@@ -74,6 +79,9 @@ typedef struct {
 
 static SDL_Thread *g_thread[NWORKERS];
 static SDL_mutex  *g_lock;
+/* Held by the worker that decodes one of Album's large pictures
+ * (src/albumfit.h): one of them in memory at a time */
+static SDL_mutex  *g_large;
 static SDL_cond   *g_wake;
 /* Room in the result ring, for a worker holding a finished picture. The
  * frame takes a few a frame now (texload_deliver), not every one, and a
@@ -207,6 +215,23 @@ static int worker(void *arg)
 
 		if (job.screen) {
 			s = screen_card_make(job.first, job.second, job.carded ? &job.card : NULL, true);
+		} else if (job.fit) {
+			/* Album's: never a picture too large to hold (albumfit.h), and
+			 * a large one alone, so two workers never hold two of them */
+			long pixels;
+
+			s = NULL;
+			if (vidstill_named(job.first)) {
+				/* A recording: the still it carries */
+				s = vidstill_load(job.first);
+				s = job.fit < 0 ? albumfit_tile(s, -job.fit) : albumfit_shrink(s, job.fit);
+			} else if (albumfit_reads_n(job.first, &pixels)) {
+				bool alone = pixels > ALBUMFIT_ALONE_PIXELS;
+
+				if (alone) SDL_LockMutex(g_large);
+				s = job.fit < 0 ? albumfit_tile(decode(job.first), -job.fit) : albumfit_shrink(decode(job.first), job.fit);
+				if (alone) SDL_UnlockMutex(g_large);
+			}
 		} else {
 			s = decode(job.first);
 			if (!s) s = decode_second(job.second);
@@ -269,6 +294,9 @@ bool texload_start(void)
 		g_lock = NULL;
 		return false;
 	}
+	/* With none (no memory for a lock), large pictures are read two at a
+	 * time, as they were: SDL takes no lock that is NULL */
+	if (!g_large) g_large = SDL_CreateMutex();
 	g_running = true;
 	for (k = 0; k < NWORKERS; k++) {
 		char name[24];
@@ -309,6 +337,17 @@ void texload_stop(void)
 	SDL_DestroyMutex(g_lock);    g_lock = NULL;
 }
 
+unsigned texload_gen(void)
+{
+	unsigned gen;
+
+	if (!g_lock) return 0;
+	SDL_LockMutex(g_lock);
+	gen = g_gen;
+	SDL_UnlockMutex(g_lock);
+	return gen;
+}
+
 void texload_bump(void)
 {
 	int k;
@@ -341,7 +380,7 @@ void texload_forget(void)
 /* texload_want, texload_want_art and texload_want_or_draw: one queue, with
  * or without a theme, with or without a card. */
 static bool ask(int sys, int idx, const char *first, const char *second,
-                int theme_ix, bool themed, const ui_card_order *card, bool screen)
+                int theme_ix, bool themed, const ui_card_order *card, bool screen, int fit)
 {
 	req *q;
 	int at;
@@ -381,6 +420,7 @@ static bool ask(int sys, int idx, const char *first, const char *second,
 	q->carded = card != NULL;
 	if (card) q->card = *card;
 	q->screen = screen;
+	q->fit = fit;
 	SDL_CondSignal(g_wake);
 	SDL_UnlockMutex(g_lock);
 	return true;
@@ -388,25 +428,30 @@ static bool ask(int sys, int idx, const char *first, const char *second,
 
 bool texload_want(int sys, int idx, const char *first, const char *second)
 {
-	return ask(sys, idx, first, second, -1, false, NULL, false);
+	return ask(sys, idx, first, second, -1, false, NULL, false, 0);
 }
 
 bool texload_want_art(int sys, int idx, const char *first, const char *second,
                       int theme_ix)
 {
-	return ask(sys, idx, first, second, theme_ix, theme_ix >= 0, NULL, false);
+	return ask(sys, idx, first, second, theme_ix, theme_ix >= 0, NULL, false, 0);
 }
 
 bool texload_want_or_draw(int sys, int idx, const char *first,
                           const char *second, const ui_card_order *card)
 {
-	return ask(sys, idx, first, second, card ? card->theme_ix : -1, false, card, false);
+	return ask(sys, idx, first, second, card ? card->theme_ix : -1, false, card, false, 0);
 }
 
 bool texload_want_screen(int sys, int idx, const char *frame, const char *cover,
                          const ui_card_order *card)
 {
-	return ask(sys, idx, frame, cover, -1, false, card, true);
+	return ask(sys, idx, frame, cover, -1, false, card, true, 0);
+}
+
+bool texload_want_fit(int sys, int idx, const char *path, int max_side)
+{
+	return ask(sys, idx, path, NULL, -1, false, NULL, false, max_side);
 }
 
 /* The result `at` places from the oldest, taken out of the ring, the older

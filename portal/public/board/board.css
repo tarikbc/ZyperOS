@@ -99,6 +99,9 @@
 	--t-hold-unlock: 2000ms;
 	--t-hold-power: 1000ms;
 	--t-arm-tap: 40ms;
+	--t-hold-record: 600ms;
+	--t-hold-rec-words: 3000ms;
+	--t-rec-blink: 1000ms;
 	--t-hold-boost: 1000ms;
 	--t-tap-gap: 1000ms;
 	--t-boost-open: 240ms;
@@ -119,6 +122,8 @@
 	--t-sheen: 480ms;
 	--t-sweep: 1200ms;
 	--t-sharpen: 200ms;
+	--t-hold-show: 6000ms;
+	--t-show-fade: 800ms;
 	--t-hold-load: 500ms;
 	--t-load-in: 200ms;
 	--t-hold-scan: 1000ms;

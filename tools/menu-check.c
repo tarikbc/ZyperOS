@@ -613,8 +613,8 @@ static void look_rows(void)
 	 * 2026-11-12): on Display, the tab of how things look, after
 	 * Screensaver. Off with none said; the shader's name as given. */
 	printf("MENU's Shader row:\n");
-	ck(sys_menu_tab_of(PM_SHADER) == PT_DISPLAY && PM_SHADER == PM_SAVER + 1,
-	   "Shader is on Display, after Screensaver");
+	ck(sys_menu_tab_of(PM_SHADER) == PT_DISPLAY && PM_SHADER == PM_SAVER_SHOWS + 1,
+	   "Shader is on Display, after Screensaver Shows");
 	ck(!strcmp(rows[PM_SHADER].label, "Shader") && !strcmp(val(&rows[PM_SHADER]), "Off") &&
 	   rows[PM_SHADER].live, "Shader, Off when nothing is said, a stop");
 	ck(b.sound[PM_SHADER] == MENU_SND_RING, "it steps round, on A too");
@@ -1693,7 +1693,7 @@ static void cursor_reaches(void)
 	u.fav_first = false;
 	n = sys_menu_build(&u, rows, &b, &heading);
 	/* Not on the shelves with rows of their own: Favorites (all of it
-	 * favorites), Recents, Collections and Screenshots */
+	 * favorites), Recents and Collections */
 	{
 		sys_ui o = u;
 		menu_row orow[MENU_MAX_ROWS];
@@ -1701,18 +1701,17 @@ static void cursor_reaches(void)
 		const char *oh;
 		int on, oi, j, has = 0;
 
-		for (j = 0; j < 5; j++) {
+		for (j = 0; j < 4; j++) {
 			o = u;
 			o.fav = j == 0 || j == 1;
 			o.recents = j == 1;
 			o.coll = j == 2 || j == 3;
 			o.coll_inside = j == 3;
-			o.shots = j == 4;
 			on = sys_menu_build(&o, orow, &ob, &oh);
 			for (oi = 0; oi < on; oi++)
 				if (orow[oi].label && !strcmp(orow[oi].label, "Favorites First")) has++;
 		}
-		ck(!has, "no Favorites First on Favorites, Recents, Collections or Screenshots");
+		ck(!has, "no Favorites First on Favorites, Recents or Collections");
 	}
 	/* 1.0.5: the shelf's covers or a list, under Sort By (and Favorites
 	 * First, since 11.70) */
@@ -2090,20 +2089,20 @@ static void menu_tabs(void)
 	}
 	ck(ok && at == n_all, "the tabs, one after another, are every row the device has");
 	m = sys_menu_tab_rows(&u, PT_DISPLAY, tab);
-	ck(m == 12 && tab[0] == PM_APPEARANCE && tab[1] == PM_THEME &&
+	ck(m == 13 && tab[0] == PM_APPEARANCE && tab[1] == PM_THEME &&
 	   tab[2] == PM_HOME && tab[3] == PM_ORDER && tab[4] == PM_HOMESYS && tab[5] == PM_NAMES &&
-	   tab[6] == PM_BATTERY && tab[7] == PM_SAVER && tab[8] == PM_SHADER && tab[9] == PM_STRENGTH &&
-	   tab[10] == PM_SCREEN && tab[11] == PM_NIGHT,
+	   tab[6] == PM_BATTERY && tab[7] == PM_SAVER && tab[8] == PM_SAVER_SHOWS && tab[9] == PM_SHADER &&
+	   tab[10] == PM_STRENGTH && tab[11] == PM_SCREEN && tab[12] == PM_NIGHT,
 	   "Display: Appearance, Theme, Home Screen, System Order, Home Systems, Game Names, Battery Icon, "
-	   "Screensaver, Shader, Strength, Screen Colors, Night Mode (its page has the rest)");
+	   "Screensaver, Screensaver Shows, Shader, Strength, Screen Colors, Night Mode (its page has the rest)");
 	u.no_strength = true;
 	m = sys_menu_tab_rows(&u, PT_DISPLAY, tab);
-	ck(m == 11 && tab[8] == PM_SHADER && tab[9] == PM_SCREEN,
+	ck(m == 12 && tab[9] == PM_SHADER && tab[10] == PM_SCREEN,
 	   "and no Strength while no system draws an old screen");
 	u.no_strength = false;
 	u.no_screen_colors = u.no_night = true;
 	m = sys_menu_tab_rows(&u, PT_DISPLAY, tab);
-	ck(m == 10 && tab[9] == PM_STRENGTH,
+	ck(m == 11 && tab[10] == PM_STRENGTH,
 	   "and no Screen Colors or Night Mode where the display has no table (the Brick)");
 	u.no_screen_colors = u.no_night = false;
 	m = sys_menu_tab_rows(&u, PT_GAMES, tab);
@@ -2122,17 +2121,17 @@ static void menu_tabs(void)
 	u.tab = PT_DISPLAY;
 	u.theme = "Lime";
 	n = (sys_menu_build)(&u, rows, &b, &heading);
-	ck(n == 12 && !strcmp(rows[1].label, "Theme") && !strcmp(val(&rows[1]), "Lime") &&
-	   !strcmp(rows[10].label, "Screen Colors") && !strcmp(val(&rows[10]), "Standard") &&
-	   !strcmp(rows[11].label, "Night Mode") && !strcmp(val(&rows[11]), "Off"),
+	ck(n == 13 && !strcmp(rows[1].label, "Theme") && !strcmp(val(&rows[1]), "Lime") &&
+	   !strcmp(rows[11].label, "Screen Colors") && !strcmp(val(&rows[11]), "Standard") &&
+	   !strcmp(rows[12].label, "Night Mode") && !strcmp(val(&rows[12]), "Off"),
 	   "Theme says its accent, Screen Colors its look and Night Mode its mode "
 	   "(Standard and Off when none is said)");
 	u.night = "By Hours";
 	n = (sys_menu_build)(&u, rows, &b, &heading);
-	ck(n == 12 && !strcmp(val(&rows[11]), "By Hours"), "and says what it is given");
+	ck(n == 13 && !strcmp(val(&rows[12]), "By Hours"), "and says what it is given");
 	/* DESIGN.md 11.3 (2026-12-13): a row that opens a page and says one of
 	 * its choices steps that choice in place */
-	ck(b.sound[1] == MENU_SND_RING && b.sound[10] == MENU_SND_RING && b.sound[11] == MENU_SND_RING,
+	ck(b.sound[1] == MENU_SND_RING && b.sound[11] == MENU_SND_RING && b.sound[12] == MENU_SND_RING,
 	   "Theme, Screen Colors and Night Mode open their pages on A, and Left and Right step the "
 	   "accent, the look and the mode they say, round");
 	/* Game Names (DESIGN.md 11.71), under Home Systems: Short when nothing
@@ -4109,7 +4108,7 @@ static void homesys_rows(void)
 {
 	static const char *const names[3] = { "PlayStation", "Ports", "Game Boy" };
 	static const char *const tags[3] = { "PS1", "PRT", "GB" };
-	homesys_ui hu = { names, tags, 3, true };
+	homesys_ui hu = { names, tags, 3, true, false };
 	menu_row rows[HS_ROWS], all[MENU_MAX_ROWS];
 	const char *ids[HS_ROWS];
 	menu_bufs b;
@@ -4155,42 +4154,16 @@ static void homesys_rows(void)
 	n = sys_menu_homesys_rows(&hu, rows, ids);
 	ck(n == 8 && !strcmp(rows[1].label, "Recents") && !rows[2].label && !strcmp(ids[1], "RECENT") &&
 	   !strcmp(rows[3].label, "PlayStation"), "no collection: Favorites, Recents, a rule, the systems");
-	/* A shot on the card (DESIGN.md 11.68): Screenshots' row after
+	/* A picture on the card (DESIGN.md 11.68): Album's row after
 	 * Collections, as Collections' after Recents */
 	hu.coll = true;
 	hu.shots = true;
 	homesys_parse("SHOT");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 10 && !strcmp(rows[3].label, "Screenshots") && !strcmp(ids[3], "SHOT") && rows[3].live &&
+	ck(n == 10 && !strcmp(rows[3].label, "Album") && !strcmp(ids[3], "SHOT") && rows[3].live &&
 	   !strcmp(val(&rows[3]), "Off") && !rows[4].label && !strcmp(rows[5].label, "PlayStation"),
-	   "a shot on the card: Screenshots after Collections, Off as the word says");
+	   "a picture on the card: Album after Collections, Off as the word says");
 	homesys_parse("");
-}
-
-/* The Screenshots shelf's menu (DESIGN.md 11.68): Sort By, Recently Added
- * as it ships, and View; no count and no Random Game */
-static void shots_menu(void)
-{
-	sys_ui u;
-	menu_row rows[MENU_MAX_ROWS];
-	menu_bufs b;
-	const char *heading;
-	int n;
-
-	printf("the Screenshots shelf's menu:\n");
-	memset(&u, 0, sizeof u);
-	u.games = true;
-	u.shots = true;
-	u.sys_name = "Screenshots";
-	n = sys_menu_build(&u, rows, &b, &heading);
-	ck(n == SM_SHOT_ROWS && n == 2 && !strcmp(heading, "Screenshots"), "two rows under its name");
-	ck(!strcmp(rows[0].label, "Sort By") && !strcmp(val(&rows[0]), "Recently Added") && rows[0].live,
-	   "Sort By first, Recently Added as it ships");
-	ck(!strcmp(rows[1].label, "View") && !strcmp(val(&rows[1]), "Covers") && rows[1].live, "then View, on Covers");
-	u.sort = "Name";
-	u.video = true;
-	n = sys_menu_build(&u, rows, &b, &heading);
-	ck(!strcmp(val(&rows[0]), "Name") && !strcmp(val(&rows[1]), "Video"), "each says what it is on");
 }
 
 static void lights_row(void)
@@ -4605,7 +4578,6 @@ int main(void)
 	sticks_row();
 	lstick_not_in_menu();
 	homesys_rows();
-	shots_menu();
 	lights_row();
 	throttle_row();
 	row_sounds();

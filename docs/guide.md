@@ -105,7 +105,7 @@ The Pixel 2 has no radio of its own. A USB Wi-Fi adapter in its USB-C port gives
 
 The first time ZyperOS starts on a handheld, Zyper says hello in each of its ten languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X, Y (a favorite, in the details), MENU, leaving a game (MENU, then X), a screenshot (MENU+L1), which is saved as on any screen, locking the screen (MENU+L2) and unlocking it (SELECT and START held), SELECT, the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. If your handheld has no MENU button (some R36S clones have no FN), wait five seconds on that step: it offers **R3**, or **SELECT** held for a second, and the one you use opens MENU from then on ([MENU Button](#controls-and-menus) changes it later). POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels.
 
-Then he asks four things, each shown as you look at it: the theme, the home screen, the button sounds (Wood, Glass, Bubble or Off) and, on a card with tracks, the menu music, which plays while On is chosen. **LEFT** and **RIGHT** look, **A** keeps it, and **START** skips the rest at any point but the unlock step, where it is half of the hold. The whole start takes about a minute. Each choice is a MENU row later, and **MENU > Show Tutorial** runs the tutorial again. A start straight back into a game skips it until the next start that comes to the shelf, and a handheld turned off before the power step starts it again. A handheld updated from a ZyperOS that had no tutorial shows it once too.
+Then he asks five things, each shown as you look at it: the theme, the home screen, the screensaver (Clock, Game Videos or Album), the button sounds (Wood, Glass, Bubble or Off) and, on a card with tracks, the menu music, which plays while On is chosen. **LEFT** and **RIGHT** look, **A** keeps it, and **START** skips the rest at any point but the unlock step, where it is half of the hold. The whole start takes about a minute. Each choice is a MENU row later, and **MENU > Show Tutorial** runs the tutorial again. A start straight back into a game skips it until the next start that comes to the shelf, and a handheld turned off before the power step starts it again. A handheld updated from a ZyperOS that had no tutorial shows it once too.
 
 <div align="center">
 
@@ -477,7 +477,7 @@ A game on more than one disc, such as Shenmue or Skies of Arcadia, goes in as an
 | **SELECT+Y**, held (in a Nintendo DS game) | the microphone: while you hold it, the game hears you blow into it. In other games SELECT+Y is the game's |
 | **SELECT + a button you choose** (in game) | your own hotkeys: Fast Forward, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
 | **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
-| **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows on the home's Screenshots group, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
+| **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows in the home's Album, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
 | **MENU+L2** | locks the handheld, on any screen, in a game and over a port or your PICO-8, with the same lock as MP4's Lock Screen: the game or the port pauses, the screen goes dark and every button but the volume does nothing. A press shows the lock over what was on the screen, blurred; in MP4 with something playing or paused, over Now Playing or the video as they play, and a video playing stays in sight. Hold **SELECT+START** to unlock, a bar with a padlock filling at the top while you hold them, the padlock opening as it unlocks; the game or the port goes on where it was. Both chords' buttons and how long you hold to unlock (0.5 to 5 s) are in **MENU > System > Hotkeys** |
 | **MENU+START**, held a second | **Force Quit**, as Hotkeys and the Controls pages name it: the way out of anything. Whatever runs ends (a game, saved as POWER saves it; a port; a screen that stopped answering) and the home comes back. Use it when a game or a port will not let you out. On the TrimUI Brick Pro and Smart Pro S, **HOME** does the same at a press |
 | **SELECT** | MP4, the music, audiobook and video player, from anywhere but a running game - the in-game menu included. Again to close it |
@@ -693,9 +693,20 @@ Screen** (MENU+L2), at the end of **MENU > System > Hotkeys** with **Hold to
 Unlock**, work on every screen, in a game and over a port. A game's Hotkeys list does not
 show them. A **screenshot** in a game is the game's own picture, saved as a PNG in
 `Screenshots/<system>/` on the card, named after the game and the time; a
-pop-up shows it small, and the home's **Screenshots** group has it (see
-[Screenshots](#screenshots)). **Next Shader** and **Next Display** turn on the
+pop-up shows it small, and the home's **Album** has it (see
+[Album](#album)). **Next Shader** and **Next Display** turn on the
 system's next shader or display mode and say which.
+
+**To record a game**, hold the same two buttons, MENU+L1, until a red dot and a time come up at the top right. Hold them again
+to stop: the pop-up says **Recording saved**. The recording is the game's own
+picture and sound, with no shader, border or pop-up in it, an MP4 in
+`Screenshots/<system>/` beside the game's screenshots, and Album plays it. It
+stops by itself after 5 minutes, when the card has less than 200 MB free (the
+pop-up then says **The card is almost full**), when
+you open the in-game menu and when the game ends. A short press still takes a
+screenshot, also while it records. Only the systems that leave the handheld
+enough room to record are on, the 2D ones for now; in another, holding takes a
+screenshot and the pop-up says **Recording is not on for this system**.
 
 **MENU Button**, the first of those rows, is the button that opens MENU:
 your handheld's own MENU key (FN on the R36S, M on the G350), **R3** or **L3** on a handheld
@@ -823,13 +834,14 @@ than any one console:
 | **Clock** | `12-hour` or `24-hour`, for the clock on the shelf and here. `12-hour` on a new device |
 | **Power Button** | **A** opens its page. **Turn On** is how long POWER is held to start the handheld: `Press`, the shortest and what a new card has, or `Hold 0.5 s`, and `Hold 1 s` or `Hold 2 s` too on the TrimUI handhelds and the RG35XX SP, whose power chip has them. The handheld's power chip keeps the time, so it holds while the handheld is off; a battery run flat puts the chip's own back for one start. **Turn Off** is `Press`, what a new card has, or `Hold`, POWER held for a second - see [POWER](#controls-and-menus) |
 | **Auto Off** | how long without a button before the device powers itself down. It waits while a job runs in the background, and counts again from the start when the job ends: a download from **MENU > Downloads** (covers, videos, names and details, achievements, cheats), a System Update download or install, PortMaster's install or update, the library updating, the second card being read, checked or repaired, Storage measuring a card, files moving over File Transfer or a browser on its page, an SSH session or Developer Mode's SSH with a computer on the cable, album covers coming in MP4, and music playing. In a game the downloads from **MENU > Downloads** wait, and so Auto Off does not wait for them there. On the charger it does not power down; on the shelf the screen goes off instead, the downloads going on in the dark, and any button (power too) lights it again. On USB File Transfer the screen goes off when nothing is moving, and only dims while files are on their way; a button, a browser coming to the page or files starting to move light it fully, and files keep moving while it is dark |
-| **Screensaver** | `Off`, `30s`, `1m`, `2m`, `5m` or `10m` with nothing pressed on the shelf before the video snaps of random games play over the whole screen, each with its game's name and system. START boots the game on screen; any other button goes back. `1m` on a new device. It never starts in a game, a menu, MP4 or File Transfer, while music plays or a long job runs, or under 20% on battery; on battery it ends by itself after 10 minutes, and Auto Off still powers the device off at its own time. With no video snaps on the card it shows covers instead, and with neither, nothing - see **Screensaver** below |
+| **Screensaver** | `Off`, `30s`, `1m`, `2m`, `5m` or `10m` with nothing pressed on the shelf before the screensaver comes on; any button goes back. `1m` on a new device. It never starts in a game, a menu, MP4 or File Transfer, while music plays or a long job runs, or under 20% on battery; on battery it ends by itself after 10 minutes, and Auto Off still powers the device off at its own time - see **Screensaver** below |
+| **Screensaver Shows** | `Clock`, `Game Videos` or `Album`. `Clock` on a new device |
 | **LED Lights** | the Pixel 2 and the TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S, whose LEDs also have **Color**, **Effect**, **Brightness** and a switch for each place (above), and the R36S (its one light has Charging Bar, Low Battery, Files and Covers and Achievements, and **Color**, `Red` or its other color (`Green`, `Blue`, or `Green or Blue` where the card does not say), its color when nothing else shows, [the R36S](#the-r36s)): a page of switches for what the side lights show on their own, `Charging Bar`, `Low Battery`, `Volume and Brightness`, `Files and Covers` and `Achievements`, each `On` or `Off`, and the row under the cursor plays its pattern on the lights; the row says how many are on, `All on` only when every part is. L2+R2 shows the level in all four. `5 on` on a new device (Battery Level starts off) |
 | **Slow Down At** | in System, under LED Lights, on the RK3326 handhelds (the Pixel 2, the R36S, R36S Plus, R36H, R46H, RGB20S and G350): the temperature at which the chip starts to slow down to cool off, `85°C`, `90°C` or `95°C`. It is `90°C` on the R36S and `85°C` on the others until you change it. Higher keeps a heavy game at full speed for longer, and the handheld gets hotter; **Getting hot** comes at the same temperature. It is set again at every start |
 | **FN Switch** | in System, under Sticks, on the TrimUI handhelds: the FN switch's job while it is on, `Mute`, `Fast Forward`, `Night Mode`, `Lights Off`, `Wi-Fi Off` or `Nothing` - see **The FN switch** above. `Mute` on a new card, `Nothing` on the Smart Pro |
 | **System Order** | the home's systems `A to Z` by name, on a new device and after an upgrade, or by `Release Date`. Favorites stays first, then Recents, and Ports and MP4 stay last |
-| **Home Systems** | which shelves the home shows: `All`, or how many are on. A opens a switch for Favorites, Recents (the ten games played last), Collections (once you have one), Screenshots (once you have one) and every system with games; Left, Right or A turns one on or off. A hidden system leaves the home, Random Game and Search; its games stay on Favorites, Recents, Collections and the card. The last system on stays on. On a card it erases, ZyperOS Installer's **Systems** step sets which systems are on before the card's first start |
-| **Game Names** | `Short`, as it ships, or `File Name`: how every game is named, on the shelves in every view, Favorites, Recents, Collections, Screenshots, Search, Play Time, a game's details and the in-game menu - see [the shelf](#the-shelf) |
+| **Home Systems** | which shelves the home shows: `All`, or how many are on. A opens a switch for Favorites, Recents (the ten games played last), Collections (once you have one), Album (once the card has a picture) and every system with games; Left, Right or A turns one on or off. A hidden system leaves the home, Random Game and Search; its games stay on Favorites, Recents, Collections and the card. The last system on stays on. On a card it erases, ZyperOS Installer's **Systems** step sets which systems are on before the card's first start |
+| **Game Names** | `Short`, as it ships, or `File Name`: how every game is named, on the shelves in every view, Favorites, Recents, Collections, Album, Search, Play Time, a game's details and the in-game menu - see [the shelf](#the-shelf) |
 | **Appearance** | `Light`, `Dark` or `Auto`, which is dark in Night Mode's hours (**Night From** to **Until**, 9:00 PM to 7:00 AM to start) and light the rest of the day. `Light` on a new device. A handheld that had `Auto` in 1.0.5 keeps it, on the hours it had; one that 1.0.6 turned to `Light` or `Dark` keeps that - see [Light and dark](#light-and-dark) |
 | **Theme** | your look, in Display: **Accent** (ten colors, the same in both themes), **Light Background** and **Dark Background** (three tones each), **Folder Color**, **Corners** (`Rounded` or `Square`), **Highlight**, **Zyper** (`On` or `Off`) and **Reset to Default**. Left and right change a row at once; A opens its list, where the whole screen shows the choice under the cursor and B puts back what you had. **Folder Color** is the color of the folders of games on the shelves and of the consoles' folders on the File Transfer page: `System Colors`, each folder in its own system's color, or one of the ten accents for every folder. Its list shows three folders in the color under the cursor. **Highlight** is how the game or system in focus is marked on the home and the shelves: `Bar` (it grows a little, a short bar under it), `Border` (a ring in the accent round it), `Lift` (it rises on a soft shadow; the default) or `None` (it grows, nothing else); in each, the others step back a little. Its list shows three of your systems marked that way. Menus keep their highlight bar whatever it says. `Lime`, `Warm`, `Black`, `System Colors`, `Rounded`, `Lift` and Zyper `On` on a new device; an upgrade keeps the Theme you set, and one never changed gets `Lift`, where 1.1.2 had `Bar` |
 | **Scraper** | box art, its sources and video snaps - see below. Its value is how many games have no cover, or `Complete` |
@@ -1058,17 +1070,31 @@ An unlock shows its badge, its name and its points for a few seconds, with Zyper
 ### Screensaver
 
 <div align="center">
-<img src="../res/readme/screensaver.png" width="640" alt="The screensaver: Metal Gear Solid's video snap over the whole screen, its system and name at the foot, and START's hint, Play, at the top right">
+<img src="../res/readme/screensaver-clock.png" width="420" alt="The clock screensaver at 21:40: big pixel digits over Maringá at night, its cathedral lit blue, and Zyper asleep on the grass">
+<img src="../res/readme/screensaver.png" width="420" alt="Game Videos: Metal Gear Solid's video snap over the whole screen, the time at the top left, START's hint, Play, at the top right, and its console, system and name at the foot">
 </div>
 
-MENU > **Screensaver** plays the video snaps of random games over the whole
-screen after the delay you pick, `Off` or 30 seconds to 10 minutes, `1m` to
-start with, when nothing has been pressed on the shelf. Each clip shows for
-15 seconds with its game's name and system, then the next fades in.
+MENU > **Screensaver** comes on after the delay you pick, `Off` or 30 seconds
+to 10 minutes, `1m` to start with, when nothing has been pressed on the shelf.
+**Any button** goes back to the shelf as it was, and does nothing else. The
+volume and brightness buttons change their own setting and leave it be.
 
-- **START** boots the game on screen, as A on its card would.
-- **Any other button** goes back to the shelf as it was, and does nothing else.
-  The volume and brightness buttons change their own setting and leave it be.
+**Screensaver Shows**, the row under it, picks what plays. A opens the list,
+with a picture of each, and the tutorial asks for it too:
+
+- **Clock**, to start with: the time and the day over a pixel-art place that
+  keeps the same hour. The sun and the moon cross its sky, windows light up at
+  dusk, and Zyper sleeps at night. South of the equator the place is Maringá,
+  in Brazil, where Zyper is from; elsewhere it is a mountain valley. At night
+  its cathedral changes color, as the real one does. Watch it
+  for a while: Zyper gets up to things.
+- **Game Videos**: the video snaps of random games over the whole screen, 15
+  seconds each, with the time, and the game's name and system. **START** boots the game on
+  screen, as A on its card would. A handheld whose clock was never set shows
+  these in place of the clock.
+- **Album**: your favorites, or every picture when you have none, one fading
+  into the next.
+
 - It never starts in a game or over a menu, MP4 or File Transfer, while music
   plays, File Transfer is on or a long job (a fetch, an update, PortMaster's
   install) runs, or under 20% on battery.
@@ -1258,25 +1284,74 @@ NextUI use, so a list from another handheld, or one you write by hand, shows up 
 A line for a game that is not on the card stays in the file and comes back with the game. Lines
 starting with `#` are notes. ZyperOS reads up to 36 collections.
 
-### Screenshots
+### Album
 
-Once you have taken a screenshot (MENU+L1, under Hotkeys above),
-the home has a **Screenshots** group after Favorites, Recents and
-Collections. Its shelf holds every shot, the newest first, each with its
-game's cover small in its corner, and under its name the system and when you
-took it. **A** opens a shot on the whole screen: Left and Right step through
-them, L1 and R1 go to the next or the last game's shots, and B goes back. The
-game itself starts from its own shelf. **X** deletes the shot after asking,
-the cursor on **Cancel**; the game stays. MENU on the shelf has
-**Sort By** (`Recently Added` to start with, `Name` or `System`) and **View**,
-as on any shelf. MENU > Home Systems can hide the group.
+Once the card has a picture, the home has an **Album** after Favorites,
+Recents and Collections. It holds every screenshot you take (MENU+L1, under
+Hotkeys above), every recording of a game, and every picture you put in the card's **`Pictures`**
+folder, PNG or JPEG, in folders of your own if you like. **A** opens it.
 
-The shots stay on the card in `Screenshots/<system>/`. File Transfer does
-not list that folder: to copy them to a computer, use
-[Flash Drive](#plugging-into-a-computer) (the whole ZYPEROS drive) or put
-the card in a card reader. A shot of a game you renamed or deleted stays.
-OpenBOR's own screenshots, which it takes with SELECT into
-`Saves/openbor/ScreenShots`, are on the shelf too, under OpenBOR.
+- **Library** is every picture, the newest first, under a heading for each
+  day: Today, Yesterday, the weekday, then the date, then the month and the
+  year for older ones.
+- **Albums** (L1 and R1 change the tab) sorts them: **Favorites**,
+  **Pictures** (your own), **Videos** (your recordings, once you have one),
+  one album for each game, and **Recently Deleted**. A opens an album and B
+  goes back.
+
+On a picture, **A** opens it on the whole screen and **X** opens **Details**,
+where you make it a favorite, delete it and the rest (below). MENU > Home
+Systems can hide Album.
+
+**L2** zooms out and **R2** zooms in. Zoomed in, three large pictures fill a
+row and every day has its heading. Zoomed out, the pictures are grouped by
+month, then by year. Album remembers the zoom.
+
+**START** with a picture open plays a slideshow from there: each picture for
+six seconds, then a fade into the next, until you press a button.
+
+**MENU** in Album has **Play Slideshow**, **Sort By** (`Newest First` to start with, or `Oldest
+First`), **Zoom**, and **Shortcuts**: which button zooms, and which
+changes the tab or the day. Press A on one, then the button you
+want for it: L1, R1, L2, R2 or START. If another shortcut has that
+button, Album asks to swap them. **Reset Shortcuts** puts them all back.
+
+With a picture open, Left and Right step through them, and L1 and R1 go to
+the day before and the day after. **A** hides the name and the strip of
+pictures so nothing covers the picture, and A again brings them back.
+**R2** zooms in, up to four times, and the d-pad then moves the picture;
+**L2** zooms out, and B shows the whole picture again. B goes back.
+A recording has a play mark: there **A** plays it and pauses it, and the bar
+at the foot shows where it is. The name and the strip go away while it plays,
+and any button brings them back. Music that was playing in MP4 waits, and goes
+on when you leave the recording. A recording does not zoom.
+**X** opens **Details**, here and on the page:
+
+| Row | What it does |
+|---|---|
+| **Play Game** | starts the game the screenshot or the recording is of. Not for a system you turned off in Home Systems |
+| **Use as Cover** | makes the screenshot the game's cover (not for a recording). The cover you had is kept as **Before**, however many screenshots you try, on the game's [Cover and Video](#where-covers-names-and-videos-come-from) page |
+| **Add to Favorites** | or **Remove from Favorites** |
+| **Delete** | moves it to Recently Deleted |
+
+**Delete does not ask**, because nothing is lost: the picture goes to
+**Recently Deleted** and stays there 30 days, each one showing the days it
+has left. There, **X** has **Restore**, which puts it back where it was, and
+**Delete Forever**, which takes it off the card after asking. After 30 days a
+picture goes by itself. The game always stays. Album stays on the home
+while Recently Deleted holds a picture, even with no other left.
+
+A photo over 25 megapixels is too large for the handheld's memory: Album
+lists it and says it cannot be shown. A phone's usual 12 or 24 megapixels
+are fine.
+
+The screenshots and the recordings stay on the card in `Screenshots/<system>/`. To copy them to
+a computer or a phone, open [File Transfer](#the-file-transfer-page) and
+its **Album**: tap the pictures you want, then **Download**. To put pictures
+in `Pictures`, use [Flash Drive](#plugging-into-a-computer) (the whole
+ZYPEROS drive) or put the card in a card reader. A screenshot of a game you
+renamed or deleted stays. OpenBOR's own screenshots, which it takes with
+SELECT into `Saves/openbor/ScreenShots`, are in Album too, under OpenBOR.
 
 Display is per-system, because a Game Boy and a Genesis do not want the
 same answer. Set here it applies from the next launch; the same row in the
@@ -1837,6 +1912,7 @@ The page that opens in the browser is the same for Wi-Fi File Transfer, the hand
 - **The card's eight folders:** ROMs, Music, Audiobooks, Videos, Menu Music, BIOS, Saves and Save States. Every folder wears ZyperOS's pixel art: each console's folder its own picture from the home screen, on a tile in its color, and the others a cartridge, a vinyl album for Music, a book with headphones, a video tape, a cassette for Menu Music, a chip, a memory card and a floppy disk. Hidden folders such as `.media` stay out of the lists.
 - **The Second Card**, on a handheld with a second card in ([Storage](#storage)), is a place of its own beside the system card's folders: the card as it is, with its own folder names, as the handheld reads them. Its games folder stays where it is, so ZyperOS can find its games, and under the folders each card's free space shows, one line a card.
 - **Each game wears the cover the shelf shows for it:** its own from `.media`, or the one EmulationStation left beside it ([coming from EmulationStation](#coming-from-emulationstation)).
+- **Album** is your screenshots and pictures by day. Tap the ones you want and **Download**: one comes as it is, several as one ZIP. Nothing here is changed or deleted.
 - **Upload** by dropping files anywhere on the page, into the folder that is open, or onto a folder's row. A dropped folder keeps the folders inside it, and a console's `.media` folder of covers too. **Upload** and **Upload folder** use the file picker instead. The uploads under the folders say how much is left and about how long it takes, and each file shows its progress.
 - **The card's free space** is under the folders. Files that don't fit are caught before anything is sent, and the page offers to send the ones that fit.
 - **Drag to move:** drag a file or a folder onto a folder's row, or onto a folder above in the path at the top, and it moves there on the card. On a phone, hold a row still for a moment to lift it. A disc set's folder moves whole and a `.cue` takes its tracks with it; a game's covers, saves and save states stay where they are, since they go by its name. If the folder already has something of that name, nothing moves and the page says so.
@@ -2973,7 +3049,7 @@ ships: the downloaded name, or else the file's name without its brackets.
 **File Name** names each game by its file's whole name, every bracket in it,
 without the extension: "Final Fantasy VII (USA) (Disc 1)". A game in a
 folder of its own goes by the folder's name. It is for the whole handheld:
-the shelves in every view, Favorites, Recents, Collections, Screenshots,
+the shelves in every view, Favorites, Recents, Collections, Album,
 Search, Play Time, a game's details and the in-game menu. Every shelf takes
 it at once, with no rescan, and an order by name sorts again. A name you gave
 an arcade set or a port with Rename (below) shows under both.

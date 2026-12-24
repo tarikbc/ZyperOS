@@ -29,6 +29,7 @@
 #include "logcap.h"
 #include "cheevos.h"
 #include "clock.h"
+#include "clock_saver.h"
 #include "config.h"
 #include "ctl.h"
 #include "ctl_channel.h"
@@ -39,6 +40,7 @@
 #include "gamedel_screen.h"
 #include "gamern_screen.h"
 #include "storage_screen.h"
+#include "album_screen.h"
 #include "media_screen.h"
 #include "menu_panel.h"
 #include "confirmq.h"
@@ -103,6 +105,7 @@
 #include "notice.h"
 #include "randgame.h"
 #include "saver.h"
+#include "saver_pick.h"
 #include "osdbar.h"
 #include "rafetch.h"
 #include "noticeq.h"
@@ -199,6 +202,7 @@
 #include "raqueue.h"
 #include "shelfbuild.h"
 #include "shelfdir.h"
+#include "record.h"
 #include "shots_screen.h"
 #include "esmedia.h"
 #include "gamern.h"
@@ -1432,26 +1436,10 @@ static bool recents_screen_paths(app *a, int o, const game_entry *g, char *frame
 
 /* A card made from a picture of play with the game's cover small in its
  * corner (src/screencard.h), for entry `g` of shelf `s` (system `o`):
- * Recents' Last Screen, and every shot on the Screenshots shelf (DESIGN.md
- * 11.68: the shot, and its game's cover as SHOTS_CARD_COVER says). False
- * for a card of another kind. */
+ * Recents' Last Screen. False for a card of another kind. */
 static bool screen_card_paths(app *a, int s, int o, const game_entry *g, char *frame, size_t fn,
                               char *cover, size_t cn)
 {
-	if (shots_shelf(a, s)) {
-		struct stat sb;
-
-		/* The game's own cover by its name (a shot's file is its
-		 * picture's, so EmulationStation's, by the game's file, is not
-		 * looked for) */
-		shots_png(g, frame, fn);
-		cover[0] = '\0';
-		if (SHOTS_CARD_COVER) {
-			box_art_path(P_ROMS, a->sys.systems[o].folder, g->name, cover, cn);
-			if (stat(cover, &sb) != 0 || sb.st_size <= 0) cover[0] = '\0';
-		}
-		return true;
-	}
 	return g_recents_screen && s == shelf_recents_at(a) && recents_screen_paths(a, o, g, frame, fn, cover, cn);
 }
 
@@ -1589,8 +1577,8 @@ void sort_shelf(app *a, int sys)
 
 	v->nfav = 0;
 	if (is_mp4(&a->sys.systems[sys])) { mp4_order_view(v); return; }
-	/* Screenshots' three, each game's newest first (src/shots_screen.h) */
-	if (shots_shelf(a, sys)) { shots_sort(a, sys); return; }
+	/* Album's group is no shelf to put in order: its page has its own (src/album_screen.h) */
+	if (shots_shelf(a, sys)) return;
 	/* The added times this order reads, each game's from its own system's
 	 * folder (Favorites' from its owner's), where the scan left them unknown */
 	if (sort_needs_added(v->sort))
@@ -1638,7 +1626,7 @@ void sort_shelf(app *a, int sys)
 
 /* Favorites First (DESIGN.md 11.70) is a console shelf's: Favorites is
  * all favorites, Recents goes by when, a collection by its list, and MP4's
- * albums and Screenshots' shots are no games to favorite */
+ * albums and Album's group are no games to favorite */
 bool fav_first_offered(app *a, int sys)
 {
 	return sys >= 0 && sys < a->sys.count && !is_mp4(&a->sys.systems[sys]) &&
@@ -1966,8 +1954,13 @@ void book_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();
 	const char *track;
-	bool ran_out = mp4c_take_ran_out();
+	bool ran_out;
 	int al;
+
+	/* A recording in Album's viewer: no place of it is kept, and MP4's own
+	 * was written before it began */
+	if (mp4c_aside_on()) return;
+	ran_out = mp4c_take_ran_out();
 
 	video_keep(now);
 	resume_keep(now, ran_out);
@@ -2749,12 +2742,12 @@ SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 		}
 	} else if (game_card_wanted(v, i) &&
 	           screen_card_paths(a, s, o, &v->list.items[i], pm, sizeof pm, pmc, sizeof pmc)) {
-		/* Recents' Last Screen (DESIGN.md 11.48), and a shot (11.68):
-		 * made on a worker, art of no theme, so a change of theme keeps
-		 * it; a game with no cover has its generated card small in the
-		 * corner, as its shelf shows it, unless the card has no cover */
+		/* Recents' Last Screen (DESIGN.md 11.48): made on a worker, art of
+		 * no theme, so a change of theme keeps it; a game with no cover
+		 * has its generated card small in the corner, as its shelf shows
+		 * it */
 		ui_card_order card;
-		const ui_card_order *co = shots_shelf(a, s) && !SHOTS_CARD_COVER ? NULL : &card;
+		const ui_card_order *co = &card;
 
 		ui_card_order_set(&card, v->list.items[i].title, a->sys.systems[o].accent, false);
 		game_card_order(a, o, &v->list.items[i], &card);
@@ -2832,11 +2825,8 @@ void shelf_put(void *ctx, texload_got *g)
 	int s = g->sys, i = g->idx;
 	sysview *v;
 
-	/* The Screenshots viewer's picture (src/shots_screen.h), asked apart */
-	if (s == SHOTS_VIEW_SYS) {
-		shots_view_put(a, i, surf, g->card);
-		return;
-	}
+	/* Album's own (src/album_screen.h), under a menu over its page */
+	if (album_put(g)) return;
 	/* The focused card's sharp one (src/focusfx.h), asked for apart */
 	if (s <= SHELF_SHARP_SYS(0)) {
 		shelf_focus_sharp_put(a, SHELF_SHARP_SYS(0) - s, i, surf, g->card, g->theme);
@@ -3153,6 +3143,8 @@ void free_shelf_textures(app *a)
 	 * g_np.tex would dangle, and np_cover, which sees it made, would draw it.
 	 * Forgotten, np_cover makes it again on the frame that next draws it. */
 	np_forget();
+	/* And Screensaver Shows' pictures, for the same reason */
+	saver_pick_free();
 	if (g_folder_icon) { SDL_DestroyTexture(g_folder_icon); g_folder_icon = NULL; }
 	for (int i = 0; i < a->sys.count; i++) {
 		for (int k = 0; k < a->view[i].list.count; k++)
@@ -3214,12 +3206,20 @@ void auto_off_save(int seconds)
  * shelf before the video snaps play, 0 for never. Stepped round on Auto Off's
  * ladder (saver_step); a minute to start with. */
 int g_saver_s = SAVER_DEFAULT_S;
+saver_shows g_saver_shows;
 
-static int saver_load(void)
+void saver_shows_set(saver_shows s)
 {
-	int v = db_get_int(db_dev(), "saver", -1);
+	g_saver_shows = s;
+	db_set_int(db_dev(), "saver.shows", (int)s);
+}
 
-	return v >= 0 ? v : SAVER_DEFAULT_S;
+void saver_load(void)
+{
+	const int s = db_get_int(db_dev(), "saver", -1), shows = db_get_int(db_dev(), "saver.shows", SAVER_SHOWS_CLOCK);
+
+	g_saver_s = s >= 0 ? s : SAVER_DEFAULT_S;
+	g_saver_shows = (unsigned)shows < SAVER_SHOWS ? (saver_shows)shows : SAVER_SHOWS_CLOCK;
 }
 
 void saver_save(int seconds)
@@ -3849,6 +3849,26 @@ void popup_say(const char *head, const char *body)
 	popup_now(head, body ? body : "");
 }
 
+void popup_picture(const char *head, const char *body, const char *path)
+{
+	char p[CFG_STR * 2], where[CFG_STR * 2];
+
+	if (!body) {
+		const char *folder = strstr(path, "/Screenshots/");
+		const char *end = folder ? strrchr(path, '/') : NULL;
+
+		/* "Screenshots/Nintendo 64", where the file is */
+		if (folder && end > folder) snprintf(where, sizeof where, "%.*s", (int)(end - folder - 1), folder + 1);
+		else snprintf(where, sizeof where, "%s", path);
+		body = where;
+	}
+	snprintf(p, sizeof p, "%s", NOTICE_FILE);
+	if (notice_render_ex(head, body, path, NOTICE_PICTURE, 0, 0, p, theme_index()))
+		plat_resident_line("OVERLAY\tpath=%s\tms=1500", p);
+	fprintf(stderr, "hotkey: said over the game: %s / %s\n", head, body);
+	nq_hold(&g_nq, plat_now_ms(), 1500);
+}
+
 /* Called from inside plat_resident_wait when Diatom says the speed step
  * changed (SELECT+R2, SELECT+L2, Fast Forward), or that a game resumed fast:
  * in halves, 3 is 1.5x, and 0 is Max. The step, not the speed reached: on a
@@ -3881,8 +3901,9 @@ static void every_overlay(SDL_Renderer *r)
 
 static void on_hotkey(const char *key, const char *path)
 {
-	char p[CFG_STR * 2], body[CFG_STR * 2];
+	char body[CFG_STR * 2];
 
+	if (record_said(g_hotkey_app, key, path)) return;
 	if (!strcmp(key, "shot") && !path) {
 		const uis_cue c = uisound_shot(uisound_setting());
 
@@ -3899,17 +3920,11 @@ static void on_hotkey(const char *key, const char *path)
 		return;
 	}
 	if (!strcmp(key, "shot") && path) {
-		const char *folder = strstr(path, "/Screenshots/");
-		const char *end = folder ? strrchr(path, '/') : NULL;
-
-		/* "Screenshots/Nintendo 64", where the file is */
-		if (folder && end > folder) snprintf(body, sizeof body, "%.*s", (int)(end - folder - 1), folder + 1);
-		else snprintf(body, sizeof body, "%s", path);
-		snprintf(p, sizeof p, "%s", NOTICE_FILE);
-		if (notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), body, path, NOTICE_PICTURE, 0, 0, p, theme_index()))
-			plat_resident_line("OVERLAY\tpath=%s\tms=1500", p);
-		nq_hold(&g_nq, plat_now_ms(), 1500);
-		/* and the Screenshots shelf read again once the game ends */
+		/* A hold where the system is not recorded took the screenshot
+		 * instead (src/record.h): the pop-up says that first */
+		if (record_refused()) popup_picture(T(S_HOTKEYS_REC_NOT_ON), NULL, path);
+		else popup_picture(T(S_HOTKEYS_SHOT_SAVED), NULL, path);
+		/* and Album's group read again once the game ends */
 		shots_taken();
 		return;
 	}
@@ -6310,8 +6325,8 @@ void refresh_game_titles(app *a)
 		bool changed = false;
 
 		if ((v->owner != NULL) != (pass == 1)) continue;
-		/* Not Screenshots: an entry's file is its picture's, and its title
-		 * is its game's as the shelf was read (DESIGN.md 11.68) */
+		/* Not Album's group: its one entry is no game, and its title is
+		 * the group's name (DESIGN.md 11.68) */
 		if (is_mp4(&a->sys.systems[si]) || shots_shelf(a, si) || v->list.count <= 0) continue;
 		owner = shelf_owner(a, si, v->cursor);
 		snprintf(file, sizeof file, "%s", v->list.items[v->cursor].file);
@@ -6502,9 +6517,7 @@ static int menu_rows_widest(app *a)
 	for (i = 0; i < a->sys.count; i++) {
 		bool mp4 = is_mp4(&a->sys.systems[i]);
 		bool own  = mp4 || a->view[i].owner;
-		/* Screenshots' Sort By and View are its first two (SM_SHOT_ROWS) */
-		bool shots = i == shelf_shots_at(a);
-		int  srow = shots ? 0 : own ? 1 : sm_pos(a, i, SM_SORT), show = -1, lookrow = -1;
+		int  srow = own ? 1 : sm_pos(a, i, SM_SORT), show = -1, lookrow = -1;
 		int  drow = own ? -1 : sm_pos(a, i, SM_DISPLAY);
 		int  hrow = own ? -1 : sm_pos(a, i, SM_SHADER);
 		int  crow = own ? -1 : sm_pos(a, i, SM_CORE);
@@ -6513,9 +6526,11 @@ static int menu_rows_widest(app *a)
 		int  grow = own ? -1 : sm_pos(a, i, SM_SGB);
 		int  brow = own ? -1 : sm_pos(a, i, SM_BORDER);
 		int  bcrow = own ? -1 : sm_pos(a, i, SM_BORDER_COLOR);
-		int  vrow = mp4 ? -1 : shots ? 1 : a->view[i].owner ? 3 : sm_pos(a, i, SM_VIEW);
-		int  ffrow = own || shots ? -1 : sm_pos(a, i, SM_FAVFIRST);
+		int  vrow = mp4 ? -1 : a->view[i].owner ? 3 : sm_pos(a, i, SM_VIEW);
+		int  ffrow = own ? -1 : sm_pos(a, i, SM_FAVFIRST);
 
+		/* Album's group has no menu: A on its card opens its page */
+		if (i == shelf_shots_at(a)) continue;
 		n = menu_build(a, SCREEN_GAMES, i, rows, &bufs, &heading);
 		/* Recents' Card Picture at the longer of its two (DESIGN.md 11.48) */
 		if (i == shelf_recents_at(a) && n > SM_FAV_ROWS) {
@@ -6981,7 +6996,7 @@ const char *const TOUR_STEP_NAMES[TOUR_STEPS] = {
 	[TOUR_QUIT] = "quit", [TOUR_SHOT] = "shot", [TOUR_LOCK] = "lock", [TOUR_UNLOCK] = "unlock",
 	[TOUR_SELECT] = "select", [TOUR_VOL] = "vol", [TOUR_BRIGHT] = "bright",
 	[TOUR_POWER] = "power", [TOUR_STICKS] = "sticks", [TOUR_THEME] = "theme", [TOUR_HOME] = "home",
-	[TOUR_SOUNDS] = "sounds", [TOUR_MUSIC] = "music", [TOUR_FINISH] = "finish" };
+	[TOUR_SAVER] = "saver", [TOUR_SOUNDS] = "sounds", [TOUR_MUSIC] = "music", [TOUR_FINISH] = "finish" };
 
 /* The start's scan off the main thread (main says why): from the saved
  * library when there is one (src/savedlib.h), except for a shot, which shows
@@ -7644,11 +7659,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--collect-page") && i + 1 < argc) shot_collect_page = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--collect-delete")) shot_collect_delete = 1;
 		else if (!strcmp(argv[i], "--collect-said") && i + 1 < argc) shot_collect_said = atoi(argv[++i]);
-		/* Delete Screenshot's question on the Screenshots shelf (DESIGN.md 11.68) */
-		else if (!strcmp(argv[i], "--shots-delete")) shot_shots_delete = 1;
-		else if (!strcmp(argv[i], "--shots-said")) shot_shots_said = 1;
 		else if (!strcmp(argv[i], "--shot-unread")) shot_unread = true;
-		else if (!strcmp(argv[i], "--shots-delete-now")) shot_shots_delete_now = 1;
 		else if (!strcmp(argv[i], "--zip-said")) shot_zip_said = 1;
 		else if (!strcmp(argv[i], "--zip-damaged")) shot_zip_said = 2;
 		else if (!strcmp(argv[i], "--info-art")) shot_info_art = true;
@@ -7990,6 +8001,10 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') shot_media_tile = atoi(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "--media-art") && i + 1 < argc) shot_media_art = argv[++i];
+		else if (!strcmp(argv[i], "--album")) {
+			shot_album = "library";
+			if (i + 1 < argc && argv[i + 1][0] != '-') shot_album = argv[++i];
+		}
 		else if (!strcmp(argv[i], "--storage")) {
 			shot_storage = "main";
 			if (i + 1 < argc && argv[i + 1][0] != '-') shot_storage = argv[++i];
@@ -8104,6 +8119,12 @@ int main(int argc, char *argv[])
 		 * how far the clip has faded up, 0 to 1 */
 		else if (!strcmp(argv[i], "--saver")) {
 			g_shot_saver = i + 1 < argc && !strcmp(argv[i + 1], "cover") ? (i++, 1) : 0;
+			/* --saver clock HH:MM */
+			if (i + 2 < argc && !strcmp(argv[i + 1], "clock")) g_shot_clock = argv[i += 2];
+		} else if (!strcmp(argv[i], "--saver-at") && i + 1 < argc) {
+			g_shot_clock_ms = atoi(argv[++i]);
+		} else if (!strcmp(argv[i], "--saver-south")) {
+			g_shot_clock_south = true;
 		}
 		else if (!strcmp(argv[i], "--saver-pic") && i + 1 < argc) {
 			g_shot_saver_pic = argv[++i];
@@ -9086,7 +9107,7 @@ int main(int argc, char *argv[])
 		/* Without this every HTTPS request fails verification, because the
 		 * device has no trust store of its own - res/ssl/README.md. */
 		a.auto_off = auto_off_load();
-		g_saver_s = saver_load();
+		saver_load();
 		g_charge_limit = charge_limit_load();
 		/* A full charge asked for ends with the cable out, here too */
 		if (!on_charger()) remove(CHG_FULL_ONCE);
@@ -9486,10 +9507,6 @@ int main(int argc, char *argv[])
 
 			fprintf(stderr, "delete: %s. %s\n", gone ? "deleted" : "kept", said);
 		}
-		/* --shots-delete-now: Delete Screenshot's yes on the shot under the
-		 * cursor (DESIGN.md 11.68) */
-		if (shot_shots_delete_now && shots_shelf(&a, a.sys_cursor) && a.view[a.sys_cursor].list.count > 0)
-			shots_delete_now(&a, &a.view[a.sys_cursor]);
 		if (shot_card2) shot_card2_set(&a);
 		if (a.screen == SCREEN_GAMES) prime_window(&a, a.sys_cursor);
 		if (shot_at >= 0 && !shot_launch && !shot_portload && !shot_loadstate && !shot_poweroff &&

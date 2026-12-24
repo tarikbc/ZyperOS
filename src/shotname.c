@@ -91,8 +91,8 @@ bool shot_parse(const char *file, char *game, size_t n, long *when)
 	const char *t;
 	long w;
 
-	/* the game's name, a space, "YYYY-MM-DD HH.MM.SS", ".png" */
-	if (len <= SHOT_TAIL_LEN || strcasecmp(file + len - 4, ".png")) return false;
+	/* the game's name, a space, "YYYY-MM-DD HH.MM.SS", ".png" or ".mp4" */
+	if (len <= SHOT_TAIL_LEN || (strcasecmp(file + len - 4, ".png") && strcasecmp(file + len - 4, ".mp4"))) return false;
 	t = file + len - SHOT_TAIL_LEN;
 	if (t[0] != ' ' || t[5] != '-' || t[8] != '-' || t[11] != ' ' || t[14] != '.' || t[17] != '.')
 		return false;
@@ -144,18 +144,4 @@ bool shot_parse_openbor(const char *file, char *game, size_t n, int *num)
 long shot_days_before(long then, long now)
 {
 	return now / 86400 - then / 86400;
-}
-
-int shot_cmp(const shot_key *a, const shot_key *b, shot_order order)
-{
-	int c = 0;
-
-	if (order == SHOT_ORDER_SYSTEM && a->owner != b->owner) return a->owner < b->owner ? -1 : 1;
-	if (order != SHOT_ORDER_ADDED) c = strcasecmp(a->title ? a->title : "", b->title ? b->title : "");
-	if (c) return c;
-	/* the newest first, in every order */
-	if (a->when != b->when) return a->when > b->when ? -1 : 1;
-	if (order == SHOT_ORDER_ADDED) c = strcasecmp(a->title ? a->title : "", b->title ? b->title : "");
-	if (c) return c;
-	return a->owner < b->owner ? -1 : a->owner > b->owner;
 }
