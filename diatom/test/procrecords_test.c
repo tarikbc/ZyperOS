@@ -221,6 +221,18 @@ int main(void)
 		rename(note, t);
 		put(top, strrchr(note, '/') + 1, "");
 		CHECK(pr_finish(note) && states() && access(note, F_OK) != 0, "and the note's from its own");
+		/* The same with the data already aside, under its hidden name */
+		old_ones();
+		put(dir, "a.rms", "old index");
+		put(dir, "a.1", "old one");
+		put(dir, "b.1" RECSUM_NEW, "old b");
+		note_write(note, work, dir);
+		snprintf(t, sizeof t, "%s/.%s" LEFTOVER_KEPT, top, strrchr(note, '/') + 1);
+		rename(note, t);
+		put(top, strrchr(note, '/') + 1, "");
+		put(dir, ".a.1" LEFTOVER_KEPT, "old one");
+		put(dir, "a.1", "");
+		CHECK(pr_finish(note) && states() && access(note, F_OK) != 0, "and both from where they were kept aside");
 	}
 
 	/* The finishing cut too, at each of its steps */

@@ -63,8 +63,15 @@ static bool note_drop(const char *note)
 static void note_back(const char *note)
 {
 	struct stat st, t;
+	const char *name;
 	char tmp[2048];
+	int  dir = safemove_folder(note, &name);
 
+	/* or it is kept aside already */
+	if (dir >= 0) {
+		leftover_return_at(dir, name);
+		close(dir);
+	}
 	if (stat(note, &st) || st.st_size || (size_t)snprintf(tmp, sizeof tmp, "%s.tmp", note) >= sizeof tmp ||
 	    stat(tmp, &t) || !t.st_size)
 		return;
@@ -243,7 +250,14 @@ static bool finish(const char *note, bool *since)
 		while (line(f, s, sizeof s)) whole = !strcmp(s, "/");
 	/* Never half a note: it was renamed to here whole */
 	if (!whole) { fclose(f); return false; }
-	*since = played_since(f, dir, &ok);
+	/* A record that is empty, its data kept aside: it has it back first */
+	at = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	rewind(f);
+	line(f, s, sizeof s);
+	while (at >= 0 && line(f, s, sizeof s) && s[0] != '/')
+		if (leftover_return_at(at, s) < 0) ok = false;
+	if (at >= 0) close(at);
+	if (ok) *since = played_since(f, dir, &ok);
 	/* The note stays, for a start that can read them */
 	if (!ok) { *since = false; fclose(f); return false; }
 	if (*since) {
