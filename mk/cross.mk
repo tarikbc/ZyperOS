@@ -299,6 +299,19 @@ $(BUILD)/portroot: tools/portroot.c src/portroot.c src/portroot.h
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -Isrc $(LDFLAGS) \
 	      -o $@ tools/portroot.c src/portroot.c
 
+# A port's save states (tools/portstate.c): starts the port's script in a
+# number space of its own, and saves and loads its whole tree with CRIU, in
+# the store's format that Diatom's cores use (diatom/src/procfile.c). Part of
+# the system beside portroot, where the device runs ports: launch.sh starts
+# a port through it only when the image has it and the handheld can save
+# (src/procstates.h)
+PORTSTATE_SRC := tools/portstate.c diatom/src/procfile.c diatom/src/statekey.c diatom/src/statefile.c \
+                 diatom/vendor/lz4/lz4.c
+$(BUILD)/portstate: $(PORTSTATE_SRC) src/procstates.h
+	mkdir -p $(BUILD)
+	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -iquote src -iquote diatom/src -iquote diatom/vendor/lz4 \
+	      $(LDFLAGS) -o $@ $(PORTSTATE_SRC)
+
 $(BUILD)/btplayer: tools/btplayer.c
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -std=gnu11 \
@@ -331,4 +344,5 @@ HELPER_ELF_p8fx := $(BUILD)/p8fx.so
 HELPER_ELF_sppad := $(BUILD)/sppad
 HELPER_ELF_ports := $(BUILD)/portroot
 .PHONY: device-programs
-device-programs: $(BUILD)/zyperos.elf $(BUILD)/mp4d $(BUILD)/cableid $(foreach h,$(ZYDEV_HELPERS),$(HELPER_ELF_$(h)))
+device-programs: $(BUILD)/zyperos.elf $(BUILD)/mp4d $(BUILD)/cableid $(foreach h,$(ZYDEV_HELPERS),$(HELPER_ELF_$(h))) \
+                 $(if $(filter ports,$(ZYDEV_HELPERS)),$(BUILD)/portstate)
