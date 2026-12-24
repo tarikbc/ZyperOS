@@ -4793,8 +4793,9 @@ The line-low colour is green on some R36S boards and blue on others
 tells which. So ZyperOS's R36S tree names both ("green", "blue"), and a
 board whose colour is known names its own (`zy_light=green` or `blue` in
 r36s-boot.txt, an overlay over the tree, which ZyperOS Installer writes for
-the board picked: blue for the R36S-V30 and V22 2534, whose makers' trees
-say so, green for the R36S-V21, mine). The choices' names are the tree's
+the board picked: blue for the R36S-V22 2534, whose maker's tree says so,
+green for the R36S-V21, mine; the R36S-V30's tree says blue too, and a V30
+of the same print is green, so its card names none). The choices' names are the tree's
 words by Theme's accent names (3.5): Green or Blue where the card says, and
 **Green or Blue** where it does not, a card from before it included, never
 a colour the light may not show; the dot before the value only where the

@@ -97,10 +97,10 @@
 #
 # YOUR R36S'S LIGHT: red, and green or blue when it is not red, by the
 # board. ZyperOS Installer writes the line for a board whose colour is
-# known (green on an R36S-V21, blue on an R36S-V30 or V22 2534), so MENU >
-# LED Lights > Color names it; with no line it says "Green or Blue". Take
-# the # off the line for the colour your light shows. Never with a
-# zy_clone line.
+# known (green on an R36S-V21, blue on an R36S-V22 2534), so MENU > LED
+# Lights > Color names it; with no line it says "Green or Blue". If it names
+# the wrong one, change the line to the colour your light shows, or take the
+# # off that colour's line. Never with a zy_clone line.
 #zy_light=green
 #zy_light=blue
 #
