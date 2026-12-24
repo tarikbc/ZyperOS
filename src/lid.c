@@ -73,7 +73,7 @@ lid_end lid_sleep_run(const lid_ops *o, void *ctx)
 	int shorts = 0;
 
 	for (;;) {
-		unsigned slept = o->clock_s(ctx) - began, left;
+		unsigned slept = o->clock_s(ctx) - began, left, look;
 		lid_slept r = { .count_before = -1, .count_after = -1 };
 		bool charging = false;
 		int pct = -1;
@@ -86,7 +86,8 @@ lid_end lid_sleep_run(const lid_ops *o, void *ctx)
 		}
 		if (slept >= LID_OFF_S) return LID_END_LONG;
 		left = LID_OFF_S - slept;
-		o->sleep(ctx, left < LID_LOOK_S ? left : LID_LOOK_S, &r);
+		look = charging && o->limited(ctx) ? LID_LOOK_LIMIT_S : LID_LOOK_S;
+		o->sleep(ctx, left < look ? left : look, &r);
 		if (o->woke) o->woke(ctx, &r);
 		if (r.opened || o->lid(ctx) != LID_CLOSED) return LID_END_OPENED;
 		if (!r.slept) return LID_END_REFUSED;

@@ -56,6 +56,10 @@ enum { LID_NO_LID = -1, LID_OPEN = 0, LID_CLOSED = 1 };
  * off there: above the launcher's own 2% (src/battempty.h), as the next look
  * is this far away */
 #define LID_LOOK_S     (30 * 60)
+/* The same on a charger with a Charge Limit set. The kernel's own watch over
+ * the limit sleeps too, so the charge goes past it until the next look; a wake
+ * costs nothing there. */
+#define LID_LOOK_LIMIT_S (5 * 60)
 #define LID_LOW_PCT    5
 /* The screen lit by POWER with the lid shut */
 #define LID_LIT_MS     10000u
@@ -137,6 +141,7 @@ typedef struct {
 	void     (*sleep)(void *ctx, unsigned s, lid_slept *r);  /* at most s seconds */
 	/* The battery's level and whether a charger is in; false: not readable */
 	bool     (*battery)(void *ctx, int *pct, bool *charging);
+	bool     (*limited)(void *ctx);                   /* a Charge Limit is in force */
 	unsigned (*clock_s)(void *ctx);                   /* counts a sleep too */
 	void     (*woke)(void *ctx, const lid_slept *r);  /* after each: said, fed; or NULL */
 } lid_ops;

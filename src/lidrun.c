@@ -72,6 +72,8 @@ static bool lid_battery(void *ctx, int *pct, bool *charging)
 	return plat_battery(pct, charging);
 }
 
+static bool lid_limited(void *ctx) { (void)ctx; return charge_limit_now() != 0; }
+
 static unsigned lid_clock_s(void *ctx) { (void)ctx; return lid_boot_ms() / 1000u; }
 
 /* Each wake said: what the kernel counted, how long, and what came between */
@@ -93,7 +95,7 @@ static void lid_woke(void *ctx, const lid_slept *r)
 		        r->races, r->power ? ", woken by POWER" : "");
 }
 
-static const lid_ops OPS = { lid_read, lid_down, lid_battery, lid_clock_s, lid_woke };
+static const lid_ops OPS = { lid_read, lid_down, lid_battery, lid_limited, lid_clock_s, lid_woke };
 
 /* ---- the frame ---------------------------------------------------------------- */
 

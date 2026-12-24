@@ -248,7 +248,9 @@ What a shut lid does then (src/lid.h, src/lidrun.c):
   MENU > Power Button has it, it turns the handheld off.
 - **It turns itself off** at 5% battery, or after eight hours asleep on the
   battery (`LID_LOW_PCT`, `LID_OFF_S`). It wakes for a moment every half hour
-  to look. On the charger neither counts. Eight hours is a first value, until
+  to look, and every five minutes on a charger with a Charge Limit set
+  (`LID_LOOK_LIMIT_S`): the kernel's watch over the limit sleeps too, and looks
+  again at each wake. On the charger neither the level nor the hours count. Eight hours is a first value, until
   the drain is measured.
 
 ### The sleep itself

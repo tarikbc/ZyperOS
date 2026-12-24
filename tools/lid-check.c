@@ -164,7 +164,7 @@ static void check_frames(void)
 static struct {
 	unsigned clock, each, asked[64];
 	int      sleeps, lid_open_at, open_before_at, refuse_at, power_at, pct, drain, charge_from, charge_to;
-	bool     no_battery;
+	bool     no_battery, limit;
 } W;
 
 static int w_lid(void *c)
@@ -197,11 +197,12 @@ static bool w_battery(void *c, int *pct, bool *charging)
 	return !W.no_battery;
 }
 
+static bool w_limited(void *c) { (void)c; return W.limit; }
 static unsigned w_clock(void *c) { (void)c; return W.clock; }
 
 static lid_end run(void)
 {
-	static const lid_ops o = { w_lid, w_sleep, w_battery, w_clock, NULL };
+	static const lid_ops o = { w_lid, w_sleep, w_battery, w_limited, w_clock, NULL };
 
 	W.clock = 0xfffff000u;       /* wraps on the way */
 	if (!W.pct) W.pct = 80;
@@ -247,6 +248,14 @@ static void check_sleep(void)
 	W = (typeof(W)){ .charge_from = 0, .charge_to = 5 };
 	CK(run() == LID_END_LONG && W.sleeps == 4 + LID_OFF_S / LID_LOOK_S, "the charger out at the fifth look: off after %d",
 	   W.sleeps);
+	/* A Charge Limit: a shorter look, on the charger only */
+	W = (typeof(W)){ .limit = true, .charge_from = 0, .charge_to = 3 };
+	run();
+	CK(W.asked[0] == LID_LOOK_LIMIT_S && W.asked[2] == LID_LOOK_LIMIT_S && W.asked[3] == LID_LOOK_S,
+	   "a limit: looks of %u, %u and, the charger out, %u s", W.asked[0], W.asked[2], W.asked[3]);
+	W = (typeof(W)){ .charge_from = 0, .charge_to = 3 };
+	run();
+	CK(W.asked[0] == LID_LOOK_S, "the charger, no limit: a look after %u s", W.asked[0]);
 	W = (typeof(W)){ .no_battery = true, .pct = 1 };
 	CK(run() == LID_END_LONG, "a battery that cannot be read: taken as empty");
 

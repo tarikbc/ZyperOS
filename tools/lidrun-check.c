@@ -43,6 +43,7 @@ void plat_lid_suspend(unsigned s, lid_slept *r)
 unsigned plat_now_ms(void) { return H.now; }
 /* the clock lid_sleep_run asks is lid.c's own; its hours are lid-check's */
 bool plat_battery(int *pct, bool *charging) { if (pct) *pct = H.pct; *charging = H.charging; return true; }
+int  charge_limit_now(void) { return 0; }
 bool battery_now(int *pct, bool *charging) { return plat_battery(pct, charging); }
 bool plat_music_plays(void) { return H.music; }
 bool plat_power_clicked(void) { bool c = H.click; H.click = false; return c; }
