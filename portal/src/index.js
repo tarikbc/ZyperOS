@@ -7,6 +7,7 @@ import { findSimilar, indexMissing } from "./meaning.js";
 import { over, unlimited } from "./limits.js";
 import { withBoardHeader, sameOrigin, redirect, cookies } from "./http.js";
 import { withContext } from "./ctx.js";
+import { ASSET_V } from "./gen/assets.js";
 import { pagesChanged, putSetting, dbRefused } from "./db.js";
 import { markRemoved, dropMarks, putPending, onlyAdds } from "./removed.js";
 import { softAnswer, keepLast, CACHED, cacheSeconds, SAYS } from "./soft.js";
@@ -58,8 +59,9 @@ import { reviewStates } from "./zyperbot-queue.js";
 import * as machines from "./machines.js";
 import { recordAlarms } from "./control-room.js";
 import { dropOldAlarms } from "./alarms.js";
-import { controlRoomPage, stampPage } from "./pages/control-room.js";
+import { controlRoomPage, stampPage, featuresPage } from "./pages/control-room.js";
 import { answerPage, undoPage, dropOldDecisions } from "./decisions.js";
+import { holdPage, unholdPage, dropOldHolds } from "./pull-holds.js";
 
 // Asked each 15 seconds by an open Control Room: no page is drawn for it
 const STAMP = /^\/board\/control-room\/stamp$/;
@@ -103,10 +105,14 @@ export const ROUTES = [
   ["POST", /^\/board\/admin\/import$/, (req, env) => importDrafts(req, env)],
   // The Control Room (src/control-room.js): the page, a machine's token, and a machine's report
   ["GET", /^\/board\/control-room$/, (req, env, ctx, m, url) => controlRoomPage(req, env, url)],
+  ["GET", /^\/board\/control-room\/features$/, (req, env) => featuresPage(req, env)],
   ["GET", STAMP, (req, env) => stampPage(req, env)],
   // A maintainer's answer to a decision, and taking it back (src/decisions.js)
   ["POST", /^\/board\/control-room\/decisions\/(\d+)$/, (req, env, ctx, m) => answerPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/control-room\/decisions\/(\d+)\/undo$/, (req, env, ctx, m) => undoPage(req, env, Number(m[0]))],
+  // "Not yet" on a contributor's pull request, and taking it back (src/pull-holds.js)
+  ["POST", /^\/board\/control-room\/pulls\/(\d+)\/hold$/, (req, env, ctx, m) => holdPage(req, env, Number(m[0]))],
+  ["POST", /^\/board\/control-room\/pulls\/(\d+)\/hold\/undo$/, (req, env, ctx, m) => unholdPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/control-room\/machines$/, (req, env) => machines.addMachine(req, env)],
   ["POST", /^\/board\/control-room\/machines\/(\d+)\/remove$/, (req, env, ctx, m) => machines.removeMachine(req, env, Number(m[0]))],
   ["POST", /^\/board\/machine$/, (req, env) => machines.machineReport(req, env)],
@@ -131,7 +137,7 @@ export const ROUTES = [
   ["POST", /^\/board\/inbox\/(\d+)\/zyperbot$/, (req, env, ctx, m) => zyperbot.againRoute(req, env, Number(m[0]))],
   ["POST", /^\/board\/inbox\/(\d+)\/zyperbot\/undo$/, (req, env, ctx, m) => zyperbot.undoRoute(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/urgent$/, (req, env, ctx, m) => setUrgent(req, env, Number(m[0]))],
-  ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
   ["GET", /^\/board\/v\/([\w.]+)$/, (req, env, ctx, m) => versionPage(req, env, m[0])],
@@ -235,9 +241,11 @@ const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
 // a block is gone for visitors at once, in the list and on its page: the count
 // of writes to the items' own tables (changes, migrations/0038), from any path,
 // and the pages' version (settings.page_v, pagesChanged) for the rest, such as
-// a comment. The time is a limit for what no write tells: a vote that begins to
-// count as its person's account grows old enough. Nothing on these pages is of
-// the minute: an item says its last activity in days, and its times as a clock.
+// a comment. A deploy moves neither, so the versions of the styles and the
+// script are in it as well (ASSET_V): a page and its styles are of one build.
+// The time is a limit for what no write tells: a vote that begins to count as
+// its person's account grows old enough. Nothing on these pages is of the
+// minute: an item says its last activity in days, and its times as a clock.
 // The last one shown is kept a day more, for when the database refuses (src/soft.js).
 async function cacheKey(req, env, ctx, url, lang) {
   if (!(cacheSeconds(env) > 0) || req.method !== "GET" || !CACHED.test(url.pathname)) return null;
@@ -248,7 +256,7 @@ async function cacheKey(req, env, ctx, url, lang) {
   // A mark of a removal that R2 did not take: this request writes it (src/removed.js)
   if (r.waits) ctx.waitUntil(putPending(env, r.waits).catch(e => console.error("mark that waits", e.message)));
   // One copy for each language
-  const k = new URL(url); k.searchParams.set("__pv", `${r.v || 0}.${r.n}`); k.searchParams.set("__l", lang);
+  const k = new URL(url); k.searchParams.set("__pv", `${r.v || 0}.${r.n}.${ASSET_V.css}.${ASSET_V.js}`); k.searchParams.set("__l", lang);
   return new Request(k.toString(), { method: "GET" });
 }
 
@@ -327,9 +335,9 @@ const board = {
     // one is a 401). A signed-out visitor's post, or one sent to sign in
     // first, changes nothing and moves nothing.
     // A language picked changes no page for anyone else, and neither does an
-    // answer to a decision, a machine's report, which comes once a minute, or what GitHub tells for
+    // answer in the Control Room's own lane, a machine's report, which comes once a minute, or what GitHub tells for
     // the Control Room only (its checks come by the hundred).
-    if (change && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine" && !url.pathname.startsWith("/board/control-room/decisions/")
+    if (change && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine" && !/^\/board\/control-room\/(decisions|pulls)\//.test(url.pathname)
       && !(url.pathname === "/board/hooks/github" && !["pull_request", "release"].includes(req.headers.get("X-GitHub-Event")))
       && (person || /^\/board\/(hooks\/github|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env, { adds });
     if (key) keepLast(req, env, ctx, url, lang, res, began);
@@ -392,6 +400,7 @@ const board = {
     ]);
     await dropOldAlarms(env.DB, t);
     await dropOldDecisions(env.DB, t);
+    await dropOldHolds(env.DB, t);
     await indexMissing(env);
     await env.DB.prepare("DELETE FROM hits WHERE until < ?").bind(Date.now()).run();
   },
