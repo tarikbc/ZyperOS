@@ -127,6 +127,11 @@ static bool hw_start_failed(diatom_core *c)
 	c->unload_game();
 	if (g_live) {
 		diatom_hw_unload();
+		if (c->initialized) {
+			c->deinit();
+			c->initialized = false;
+		}
+		diatom_hw_end();
 	} else if (vulkan) {
 		diatom_port_gpu_end();
 		diatom_vk_end();

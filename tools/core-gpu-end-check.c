@@ -36,7 +36,8 @@ static void note(char what)
 }
 
 /* The port */
-bool diatom_port_gpu_begin(const diatom_gpu_spec *spec) { (void)spec; return context_up = true; }
+static bool refuse;
+bool diatom_port_gpu_begin(const diatom_gpu_spec *spec) { (void)spec; return context_up = !refuse; }
 void diatom_port_gpu_end(void) { note('x'); context_up = false; }
 uintptr_t diatom_port_gpu_target(void) { return 1; }
 void *diatom_port_gpu_proc(const char *sym) { (void)sym; return NULL; }
@@ -90,10 +91,35 @@ static void game(const char *name, bool gpu, const char *want, const char *what)
 		CHECK(false, "the made-up core gets its context");
 		return;
 	}
+	/* Stopped twice, as a game that ended by itself can be: once is all it does */
+	diatom_core_stop(&c);
 	diatom_core_stop(&c);
 	snprintf(line, sizeof line, "%s: %s (%s, wanted %s)", name, what, seq, want);
 	CHECK(!strcmp(seq, want), line);
 	CHECK(!diatom_hw_active() && c.run == core_run, "  and nothing of the GPU's is left on it");
+}
+
+/* A core whose context the port does not give: its game goes once, and there
+ * is no context to take down */
+static void refused(void)
+{
+	struct retro_hw_render_callback cb = { .context_type = RETRO_HW_CONTEXT_OPENGLES3,
+	                                       .context_destroy = core_context_gone };
+	diatom_port_caps caps = { .gpu = true };
+	diatom_core c = { .shipped = true, .initialized = true, .game_loaded = true,
+	                  .get_system_info = core_info, .get_system_av_info = core_av,
+	                  .unload_game = core_unload, .deinit = core_end, .run = core_run };
+
+	library = "Flycast";
+	c.handle = dlopen(NULL, RTLD_NOW);
+	memset(seq, 0, sizeof seq);
+	refuse = true;
+	diatom_hw_load_begin();
+	CHECK(diatom_hw_request(&cb, &caps) && !start_gpu(&c), "Flycast: a start without a context is refused");
+	diatom_core_stop(&c);
+	CHECK(!strcmp(seq, "U"), "  its game unloads once, and no context is taken down");
+	CHECK(!diatom_hw_active() && c.run == core_run, "  and nothing of the GPU's is left on it");
+	refuse = false;
 }
 
 int main(void)
@@ -101,8 +127,10 @@ int main(void)
 	printf("a game that drew with the GPU, put down\n");
 	game("Mupen64Plus-Next", true, "udex", "ends with its context up, then is closed");
 	game("ParaLLEl N64", true, "udex", "ends with its context up, then is closed");
+	game("Flycast", true, "udex", "ends with its context up, then is closed");
 	game("PPSSPP", true, "udex", "ends with its context up, and stays open");
 	game("mGBA", false, "U", "a core that drew in software only unloads its game");
+	refused();
 	if (failures) { printf("%d failed\n", failures); return 1; }
 	return 0;
 }

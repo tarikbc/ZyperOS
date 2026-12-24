@@ -8,7 +8,9 @@ CHECKS += check-core-gpu-end
 check-core-gpu-end: build-native/core-gpu-end-check
 	@./build-native/core-gpu-end-check
 
-build-native/core-gpu-end-check: tools/core-gpu-end-check.c diatom/src/core.c diatom/src/hw.c diatom/src/diatom.h diatom/src/corefail.c FORCE
+build-native/core-gpu-end-check: tools/core-gpu-end-check.c diatom/src/core.c diatom/src/hw.c diatom/src/vkhw_none.c \
+                                   diatom/src/diatom.h diatom/src/corefail.c FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -Idiatom/src -Idiatom/include \
-	      -o $@ tools/core-gpu-end-check.c diatom/src/hw.c diatom/src/corefail.c -ldl
+	      -o $@ tools/core-gpu-end-check.c diatom/src/hw.c diatom/src/vkhw_none.c \
+	      diatom/src/corefail.c -ldl
