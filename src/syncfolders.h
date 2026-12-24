@@ -65,6 +65,8 @@
 /* A leftover kept because it may be its file's own data (src/leftover.h):
  * the card's own, never sent */
 #define SYNCFOLDERS_IGNORE_KEPT ".*.zyperos-kept*"
+/* A Java game's record on its way to its place (RECSUM_NEW, src/recsum.h) */
+#define SYNCFOLDERS_IGNORE_RECORD "*.zynew"
 
 typedef struct {
 	char id[SYNCFOLDERS_ID];        /* "zyperos-saves-game-boy-advance" */

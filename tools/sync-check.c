@@ -633,7 +633,7 @@ static void check_folders(void)
 		/* A kept name (src/leftover.h) stays on its own card: a delete sent
 		 * back for it would be the delete of one of two names on one data */
 		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-saves-x", "S", "/x", SG_SAVES }, json, sizeof json) &&
-		      strstr(json, "\".*.zyperos-kept*\""), "the saves' ignores: %s", json);
+		      strstr(json, "\".*.zyperos-kept*\"") && strstr(json, "\"*.zynew\""), "the saves' ignores: %s", json);
 	}
 	{
 		sync_folder q = { "zyperos-saves-x", "Saves \"A\"\\B", "/x", SG_SAVES };

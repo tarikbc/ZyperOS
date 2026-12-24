@@ -180,7 +180,8 @@ bool syncfolders_ignores_json(const sync_folder *f, char *out, size_t n)
 		             "\"(?i)*.kjx.*.state*\",\"(?i)*.kjx.*.bmp*\",\"%s\",\"%s\"]}",
 		             SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT);
 	else
-		w = snprintf(out, n, "{\"ignore\":[\"%s\",\"%s\"]}", SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT);
+		w = snprintf(out, n, "{\"ignore\":[\"%s\",\"%s\",\"%s\"]}", SYNCFOLDERS_IGNORE_TMP,
+		             SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_RECORD);
 	return w >= 0 && (size_t)w < n;
 }
 
