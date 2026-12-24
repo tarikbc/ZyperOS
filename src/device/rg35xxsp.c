@@ -1083,19 +1083,41 @@ static void lid_facts(void)
 
 static int lid_asked(void *ctx) { (void)ctx; return plat_lid_event(); }
 
-void plat_lid_suspend(unsigned s, lid_slept *r)
+/* This sleep's end, and POWER's presses as it was asked for */
+static unsigned lid_until;
+static long lid_presses;
+
+static bool lid_armed(void *ctx)
 {
 	const char *clock = lid_clock();
-	long presses = lid_irqs(INTERRUPTS, LID_POWER_IRQ);
 	static bool said;
+	bool set = false;
 
-	if ((!clock[0] || !lid_alarm(clock, s)) && !said) {
+	(void)ctx;
+	/* No clock: asleep all the same, since awake costs the battery more */
+	if (clock[0] && !lid_alarm_until(clock, lid_until, &set)) return false;
+	if (!set && !said) {
 		said = true;
 		fprintf(stderr, "lid: no clock to wake for the battery (%s): asleep until something else does\n",
 		        clock[0] ? strerror(errno) : "no " LID_CLOCK);
 	}
-	if (lid_suspend(LID_POWER_DIR, lid_asked, NULL, r))
-		r->power = presses >= 0 && lid_irqs(INTERRUPTS, LID_POWER_IRQ) > presses;
+	return true;
+}
+
+static bool lid_pressed(void *ctx)
+{
+	(void)ctx;
+	return lid_presses >= 0 && lid_irqs(INTERRUPTS, LID_POWER_IRQ) > lid_presses;
+}
+
+void plat_lid_suspend(unsigned s, lid_slept *r)
+{
+	static const lid_way way = { lid_asked, lid_armed, lid_pressed };
+	const char *clock = lid_clock();
+
+	lid_until = lid_boot_ms() + s * 1000u;
+	lid_presses = lid_irqs(INTERRUPTS, LID_POWER_IRQ);
+	lid_suspend(LID_POWER_DIR, &way, NULL, r);
 	if (clock[0]) lid_alarm(clock, 0);
 }
 

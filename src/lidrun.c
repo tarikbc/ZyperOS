@@ -65,11 +65,12 @@ static int lid_read(void *ctx)
 
 static void lid_down(void *ctx, unsigned s, lid_slept *r)
 {
+	static const lid_way way = { lid_read, NULL, NULL };
 	char path[256];
 
 	if (!g_fake) { plat_lid_suspend(s, r); return; }
 	snprintf(path, sizeof path, "%s/power", g_fake);
-	lid_suspend(path, lid_read, ctx, r);
+	lid_suspend(path, &way, ctx, r);
 }
 
 static bool lid_battery(void *ctx, int *pct, bool *charging)
@@ -91,6 +92,10 @@ static void lid_woke(void *ctx, const lid_slept *r)
 	wdog_feed();
 	if (r->opened)
 		fprintf(stderr, "lid: open again before the sleep\n");
+	else if (r->power && !r->slept)
+		fprintf(stderr, "lid: no sleep: POWER on the way down\n");
+	else if (r->due)
+		fprintf(stderr, "lid: the clock's time over on the way down, after %d wakeups\n", r->races);
 	else if (r->holder[0])
 		fprintf(stderr, "lid: no sleep: %s holds the handheld awake; dark, asked again in %u s\n",
 		        r->holder, LID_RETRY_MS / 1000u);

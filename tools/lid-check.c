@@ -163,7 +163,7 @@ static void check_frames(void)
  * given, and at the nth something else happens */
 static struct {
 	unsigned clock, each, off, rested, asked[64];
-	int      sleeps, lid_open_at, open_before_at, refuse_at, power_at, pct, drain, charge_from, charge_to;
+	int      sleeps, lid_open_at, open_before_at, refuse_at, due_at, power_at, pct, drain, charge_from, charge_to;
 	bool     no_battery, limit;
 } W;
 
@@ -182,6 +182,7 @@ static void w_sleep(void *c, unsigned s, lid_slept *r)
 	W.sleeps++;
 	if (W.sleeps == W.open_before_at) { r->opened = true; return; }
 	if (W.sleeps == W.refuse_at) { r->err = EIO; return; }
+	if (W.sleeps == W.due_at) { W.clock += s; r->due = true; return; }
 	W.clock += took;
 	W.pct -= W.drain;
 	r->slept = true;
@@ -265,6 +266,9 @@ static void check_sleep(void)
 	W = (typeof(W)){ .off = 300 };
 	CK(run() == LID_END_LONG && W.sleeps == 1 && W.asked[0] == 300, "off after 300 s: %d sleeps, %u s", W.sleeps,
 	   W.asked[0]);
+	/* Its last second gone by before the kernel took it: off, not refused */
+	W = (typeof(W)){ .off = 300, .each = 299, .due_at = 2 };
+	CK(run() == LID_END_LONG && W.sleeps == 2 && W.asked[1] == 1, "the time over on the way down: %d sleeps", W.sleeps);
 	W = (typeof(W)){ .off = 300, .rested = 200 };
 	CK(run() == LID_END_LONG && W.asked[0] == 100, "200 s at rest already: %u s more", W.asked[0]);
 	W = (typeof(W)){ .off = 300, .rested = 300 };
@@ -332,10 +336,37 @@ static int k_lid(void *c)
 	return g_open_at && g_looks >= g_open_at ? LID_OPEN : LID_CLOSED;
 }
 
+static int g_arms, g_due_at;         /* the clock set; the nth time, its time is over */
+static int g_arm_races;              /* that alarm goes off on the way down, this many times */
+static int g_asks, g_press_at;       /* POWER has come at the nth question */
+
+static bool k_arm(void *c)
+{
+	(void)c;
+	if (++g_arms == g_due_at) return false;
+	/* It goes off before the kernel is down: the write to state is EBUSY */
+	if (g_arms <= g_arm_races) g_busy = 1;
+	return true;
+}
+
+static bool k_power(void *c)
+{
+	(void)c;
+	return g_press_at && ++g_asks >= g_press_at;
+}
+
+static const lid_way K_WAY = { k_lid, NULL, NULL }, K_CLOCK = { k_lid, k_arm, k_power };
+
 static bool ask(lid_slept *r)
 {
 	g_looks = 0;
-	return lid_suspend(g_dir, k_lid, NULL, r);
+	return lid_suspend(g_dir, &K_WAY, NULL, r);
+}
+
+static bool ask_clock(lid_slept *r)
+{
+	g_looks = g_arms = g_asks = 0;
+	return lid_suspend(g_dir, &K_CLOCK, NULL, r);
 }
 
 static void put_nap(unsigned us)
@@ -361,16 +392,16 @@ static void check_holder(void)
 	snprintf(power, sizeof power, "%s", at("power"));
 	g_open_at = g_looks = g_naps = 0;
 	g_ends_at = 5;
-	CK(lid_suspend(power, k_lid, NULL, &r) && r.slept && !r.holder[0] && g_naps == 5,
+	CK(lid_suspend(power, &K_WAY, NULL, &r) && r.slept && !r.holder[0] && g_naps == 5,
 	   "a source that ends: slept %d, after %d naps, held by \"%s\"", r.slept, g_naps, r.holder);
 	put_text("class/wakeup/wakeup3/active_time_ms", "1200\n");
 	put_text("power/state", "");
 	g_ends_at = 0;
-	CK(!lid_suspend(power, k_lid, NULL, &r) && !r.opened && r.err == EBUSY && !strcmp(r.holder, "axp20x-usb") &&
+	CK(!lid_suspend(power, &K_WAY, NULL, &r) && !r.opened && r.err == EBUSY && !strcmp(r.holder, "axp20x-usb") &&
 	   !text("power/state")[0], "one that never ends: errno %d, held by \"%s\"", r.err, r.holder);
 	g_looks = 0;
 	g_open_at = 3;
-	CK(!lid_suspend(power, k_lid, NULL, &r) && r.opened && !r.holder[0], "opened in the wait: opened %d", r.opened);
+	CK(!lid_suspend(power, &K_WAY, NULL, &r) && r.opened && !r.holder[0], "opened in the wait: opened %d", r.opened);
 	g_open_at = 0;
 	unlink(at("class/wakeup/wakeup3/name"));
 	unlink(at("class/wakeup/wakeup3/active_time_ms"));
@@ -427,6 +458,28 @@ static void check_kernel(void)
 	CK(!ask(&r) && !r.opened && r.err == EBUSY && r.races == LID_RACES, "EBUSY for good: errno %d after %d", r.err, r.races);
 	g_busy = 0;
 
+	/* The clock set for this sleep goes off on the way down, twice: set again
+	 * each time, so the sleep that takes has one ahead of it */
+	put_text("state", "");
+	g_arm_races = 2;
+	CK(ask_clock(&r) && r.races == 2 && g_arms == 3, "the alarm on the way down: %d races, set %d times", r.races, g_arms);
+	/* ...and the time is over by then: no sleep, and no refusal */
+	put_text("state", "");
+	g_due_at = 3;
+	CK(!ask_clock(&r) && r.due && !r.slept && !r.err && !r.opened && !text("state")[0],
+	   "its time over on the way down: due %d, \"%s\" to state", r.due, text("state"));
+	g_arm_races = g_due_at = 0;
+	/* POWER on the way down is answered there; as the sleep's end, after it */
+	g_busy = 1;
+	g_press_at = 2;
+	CK(!ask_clock(&r) && r.power && !r.slept && r.races == 1, "POWER on the way down: power %d, slept %d", r.power, r.slept);
+	g_press_at = 2;
+	put_text("state", "");
+	CK(ask_clock(&r) && r.power && r.slept, "POWER ends the sleep: power %d, slept %d", r.power, r.slept);
+	g_press_at = 0;
+	CK(ask_clock(&r) && !r.power, "no POWER, and said to be");
+	g_busy = 0;
+
 	/* A kernel with no such state */
 	unlink(at("state"));
 	mkdir(at("state"), 0755);
@@ -447,6 +500,19 @@ static void check_kernel(void)
 	put_text("rtc1/wakealarm", "");
 	CK(lid_alarm_find(g_dir, "sun6i-rtc", found, sizeof found) && !strcmp(found, at("rtc1")), "the clock found: \"%s\"", found);
 	CK(lid_alarm(found, 1800) && !strcmp(text("rtc1/wakealarm"), "+1800"), "the alarm: \"%s\"", text("rtc1/wakealarm"));
+	/* ...for a time of the clock that counts a sleep: never early, and none
+	 * for one gone by */
+	{
+		bool set = false;
+
+		put_text("rtc1/wakealarm", "");
+		CK(lid_alarm_until(found, lid_boot_ms() + 300000u, &set) && set && !strcmp(text("rtc1/wakealarm"), "+301"),
+		   "300 s on: \"%s\"", text("rtc1/wakealarm"));
+		put_text("rtc1/wakealarm", "");
+		CK(!lid_alarm_until(found, lid_boot_ms() - 1000u, &set) && !set && !text("rtc1/wakealarm")[0],
+		   "a time gone by: \"%s\"", text("rtc1/wakealarm"));
+		CK(lid_alarm_until(at("rtc0"), lid_boot_ms() + 9000u, &set) && !set, "a clock with no alarm: said to be set");
+	}
 	put_text("rtc1/wakealarm", "");
 	CK(lid_alarm(found, 0) && !strcmp(text("rtc1/wakealarm"), "0"), "the alarm taken back: \"%s\"", text("rtc1/wakealarm"));
 	CK(!lid_alarm(at("rtc0"), 1800), "a clock with no alarm: taken as set");

@@ -47,7 +47,8 @@
  * THE LID OPENED ON THE WAY DOWN wakes nothing by itself: its edge has gone
  * by before the kernel listens for it. The kernel's own count of wakeups
  * closes that gap (lid_suspend): read it, look at the lid, write it back, and
- * a wakeup in between makes the write fail, or the sleep after it.
+ * a wakeup in between makes the write fail, or the sleep after it. The clock
+ * is set in between too, at each try.
  *
  * The switch's bounce is the device tree's (`debounce-interval`). The rules
  * here have no SDL and no device, so tools/lid-check.c holds them; the
@@ -133,7 +134,8 @@ lid_act lid_frame(lid_state *s, const lid_now *n);
 typedef struct {
 	bool     slept;        /* the kernel took it and came back */
 	bool     opened;       /* the lid was open before the kernel was asked */
-	bool     power;        /* POWER is what woke it (the handheld's to say) */
+	bool     power;        /* POWER is what woke it, or came on the way down */
+	bool     due;          /* the clock's time was over before the kernel took it */
 	int      err;          /* why it was not taken, an errno; 0 when it was */
 	int      races;        /* wakeups on the way down, before it took */
 	char     holder[48];   /* the wakeup source that never ended; "" none */
@@ -175,11 +177,25 @@ void lid_ended(lid_state *s, lid_end end, unsigned now);
  * and named, after LID_HOLD_MS.
  * What `mem` comes to is the kernel's mem_sleep: on the RG35XX SP
  * suspend-to-idle, the only one its firmware leaves. True when it slept. */
-bool lid_suspend(const char *dir, int (*lid)(void *ctx), void *ctx, lid_slept *r);
+typedef struct {
+	int  (*lid)(void *ctx);
+	/* The clock set for what is left, before every try: one that went off on
+	 * the way down is a wakeup like any other, and the next try would sleep
+	 * with none ahead. False: the time is over (r->due). NULL: no clock */
+	bool (*arm)(void *ctx);
+	/* POWER has come since this sleep was asked for; NULL: not known */
+	bool (*power)(void *ctx);
+} lid_way;
+
+bool lid_suspend(const char *dir, const lid_way *way, void *ctx, lid_slept *r);
 
 /* Wake in `s` seconds, by the clock whose sysfs directory is `rtc`; 0 takes a
  * set one back. False when the clock would not take it. */
 bool lid_alarm(const char *rtc, unsigned s);
+/* The alarm for `until`, on lid_boot_ms's clock, never before it: the RTC
+ * counts from its own last whole second, up to one early. False when `until`
+ * has gone by, with nothing set; *set: the clock took it */
+bool lid_alarm_until(const char *rtc, unsigned until, bool *set);
 /* The clock whose `name` starts with `name`, under `dir` ("/sys/class/rtc") */
 bool lid_alarm_find(const char *dir, const char *name, char *out, size_t n);
 

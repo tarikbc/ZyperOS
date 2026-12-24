@@ -94,8 +94,10 @@ lid_end lid_sleep_run(const lid_ops *o, void *ctx, unsigned *since)
 		o->sleep(ctx, left < look ? left : look, &r);
 		if (o->woke) o->woke(ctx, &r);
 		if (r.opened || o->lid(ctx) != LID_CLOSED) return LID_END_OPENED;
-		if (!r.slept) return LID_END_REFUSED;
 		if (r.power) return LID_END_POWER;
+		/* The clock went off on the way down: what it was for is looked at */
+		if (r.due) continue;
+		if (!r.slept) return LID_END_REFUSED;
 		/* The clock, a charger, or nothing that says its name: asleep again */
 		shorts = r.ms < LID_SHORT_MS ? shorts + 1 : 0;
 		if (shorts >= LID_SHORTS) return LID_END_REFUSED;
@@ -181,7 +183,7 @@ static bool held_by(const char *dir, char *out, size_t n)
 	return found;
 }
 
-bool lid_suspend(const char *dir, int (*lid)(void *ctx), void *ctx, lid_slept *r)
+bool lid_suspend(const char *dir, const lid_way *way, void *ctx, lid_slept *r)
 {
 	memset(r, 0, sizeof *r);
 	r->count_before = r->count_after = -1;
@@ -195,7 +197,7 @@ bool lid_suspend(const char *dir, int (*lid)(void *ctx), void *ctx, lid_slept *r
 		unsigned t0;
 
 		while (held_by(dir, r->holder, sizeof r->holder)) {
-			if (lid(ctx) != LID_CLOSED) {
+			if (way->lid(ctx) != LID_CLOSED) {
 				r->holder[0] = '\0';
 				r->opened = true;
 				r->err = 0;
@@ -207,8 +209,21 @@ bool lid_suspend(const char *dir, int (*lid)(void *ctx), void *ctx, lid_slept *r
 		}
 		counted = get(dir, "wakeup_count", wakes, sizeof wakes);
 
-		if (lid(ctx) != LID_CLOSED) {
+		if (way->lid(ctx) != LID_CLOSED) {
 			r->opened = true;
+			r->err = 0;
+			return false;
+		}
+		/* A press since: it is answered now, not laid to a later wake */
+		if (way->power && way->power(ctx)) {
+			r->power = true;
+			r->err = 0;
+			return false;
+		}
+		/* After the count is read: an alarm that goes off from here on
+		 * is a wakeup the count does not have */
+		if (way->arm && !way->arm(ctx)) {
+			r->due = true;
 			r->err = 0;
 			return false;
 		}
@@ -221,6 +236,7 @@ bool lid_suspend(const char *dir, int (*lid)(void *ctx), void *ctx, lid_slept *r
 			if (!r->err) {
 				r->count_after = count_of(dir);
 				r->slept = true;
+				r->power = way->power && way->power(ctx);
 				return true;
 			}
 			/* EBUSY: a wakeup on the way down. The rest is a refusal */
@@ -240,6 +256,16 @@ bool lid_alarm(const char *rtc, unsigned s)
 	if (!s) return true;
 	snprintf(v, sizeof v, "+%u", s);
 	return !put(rtc, "wakealarm", v);
+}
+
+bool lid_alarm_until(const char *rtc, unsigned until, bool *set)
+{
+	int left = (int)(until - lid_boot_ms());
+
+	*set = false;
+	if (left <= 0) return false;
+	*set = lid_alarm(rtc, ((unsigned)left + 999u) / 1000u + 1u);
+	return true;
 }
 
 bool lid_alarm_find(const char *dir, const char *name, char *out, size_t n)
