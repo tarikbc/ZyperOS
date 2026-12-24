@@ -65,6 +65,9 @@
 #define DS_SCALE_KNOB           32
 #define DS_SCALE_MARK           8
 #define DS_SCALE_ZERO           12
+#define DS_MESH_TILE_W          208
+#define DS_MESH_TILE_H          296
+#define DS_MESH_ART_H           176
 #define DS_SCALE_MIN_W          192
 #define DS_TILE_W               272
 #define DS_TILE_W_WIDE          408

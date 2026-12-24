@@ -106,7 +106,7 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 	}
 	/* Collections take every game a favorite can be (src/collect.h) */
 	gi->can_collect = gi->can_favorite && s->folder[0];
-	if (gi->can_collect) collect_value(s->folder, g->file, gi->collected, sizeof gi->collected);
+	if (gi->can_collect) collect_value(s, g->file, gi->collected, sizeof gi->collected);
 	/* A key of its own on the card (map.<tag>.<file>): read here, so a reset
 	 * on the Buttons page takes the row away when the page comes back */
 	{

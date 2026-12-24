@@ -22,6 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+import fakediatom  # noqa: E402
 
 BIN = Path(os.environ.get('ZYPEROS_BIN', ROOT / 'build-native/zyperos'))
 GAMES = {'SFC': ('SNES', ['Zebra Racer.sfc', 'Alpha Zone.sfc']),
@@ -29,7 +30,6 @@ GAMES = {'SFC': ('SNES', ['Zebra Racer.sfc', 'Alpha Zone.sfc']),
          'NES': ('NES', ['Zap.nes'])}
 # An album, for SELECT to open MP4 on
 SONG = ['../Music/Singer/Album/01 Song.mp3', '../Music/Singer/Album/02 Song.mp3']
-DIATOM = '#!/bin/sh\nprintf "%s\\n" "$@" -- >> "$(dirname "$0")/diatom-args.txt"\nexit 0\n'
 
 
 def card(base, settings, more=()):
@@ -46,8 +46,7 @@ def card(base, settings, more=()):
         (base / 'Roms' / g).write_bytes(b'\0' * 4096)
     (base / 'root/systems.cfg').write_text('\n'.join(rows) + '\n')
     (base / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
-    (base / 'root/diatom').write_text(DIATOM)
-    (base / 'root/diatom').chmod(0o755)
+    fakediatom.install(base / 'root')
     # Zebra Racer has a resume point
     state = base / 'shared/.zyperos/SNES'
     state.mkdir(parents=True)
@@ -91,7 +90,8 @@ def walk(name, settings, steps, more=()):
         env = card(base, settings, more)
         sock = Path(tmp) / 'desk.sock'
         env |= {'ZYPEROS_DESK_FORCE': '1', 'ZYPEROS_DESK_SOCK': str(sock), 'ZYPEROS_FLAG_DIR': str(base / 'flags'),
-                'ZYPEROS_CTL_DIR': str(base / 'ctl')}
+                'ZYPEROS_CTL_DIR': str(base / 'ctl'), 'ZYPEROS_DIATOM_SOCKET': str(Path(tmp) / 'd.sock'),
+                'ZYPEROS_DIATOM_PIDFILE': str(Path(tmp) / 'd.pid')}
         env.pop('ZYPEROS_HEADLESS')
         log = Path(tmp) / 'log'
         with open(log, 'w') as f:
@@ -305,9 +305,16 @@ runs = [('details', {}, details), ('A', {}, A), ('Y', {}, Y), ('All Games', {'ho
         ("A rescan under a shelf's details", {}, under_shelf, SONG + ['SNES/Zulu.sfc'])]
 with ThreadPoolExecutor(len(runs)) as pool:
     res = [r for rs in pool.map(lambda r: walk(*r), runs) for r in rs]
+
+
+def resumes(steps):
+    """Whether RUN had a state to go on from"""
+    a = getattr(steps, 'args', [])
+    return '--resume' in a and bool(a[a.index('--resume') + 1])
+
+
 # From its resume point with A, from its beginning with Y
-same = getattr(A, 'args', None) == getattr(Y, 'args', None)
-res.append((not same, 'A resumes the game and Y starts it from its beginning'))
+res.append((resumes(A) and not resumes(Y), 'A resumes the game and Y starts it from its beginning'))
 bad = [what for ok, what in res if not ok]
 for ok, what in res:
     print(('ok   ' if ok else 'FAIL ') + what)

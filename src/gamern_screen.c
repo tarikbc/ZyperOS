@@ -3,6 +3,7 @@
 
 #include "app.h"
 #include "card2_shelf.h"
+#include "card2lib.h"
 #include "collect.h"
 #include "gamedel.h"
 #include "gamern.h"
@@ -10,9 +11,11 @@
 #include "panel.h"
 #include "shelfbuild.h"
 #include "ui.h"
+#include "xfer_screen.h"      /* lib_read_again */
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 /* ---- Rename (DESIGN.md 11.41, src/gamern.h) --------------------------------
  *
@@ -76,6 +79,8 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 	gr_plan *plan;
 	gr_done done;
 	int no = 0, cap = 0, i, k;
+	const bool on_card2 = g->card != 0;
+	bool twice;
 
 	/* Its file after: the same, but for a rename of the file itself */
 	if (now) snprintf(now, nown, "%s", g->file);
@@ -132,7 +137,15 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 			free(plan);
 			return false;
 		}
-		if (gr_plan_make(&card, &gg, others, no, typed, plan)) break;
+		if (gr_plan_make(&card, &gg, others, no, typed, plan)) {
+			/* A game at that name in another folder of its shelf
+			 * (src/library.h) is the same game to the shelf, which would
+			 * then list one of the two */
+			if (!strcasecmp(plan->new_file, file) ||
+			    !card2_game_twice(s, P_ROMS, roms, folder, plan->new_file)) break;
+			plan->why = GR_TAKEN;
+			snprintf(plan->bad, sizeof plan->bad, "%s", plan->new_file);
+		}
 		fprintf(stderr, "rename: %s %s to \"%s\" refused (%d): %s\n", tag, file, typed,
 		        (int)plan->why, plan->bad);
 		if (plan->why == GR_SAME) { free(others); free(plan); return false; }
@@ -168,7 +181,12 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 	/* and its lines in the collections (src/collect.h) */
 	fprintf(stderr, "rename: %d collection%s\n", coll_follow(folder, file, plan->new_file), "s followed");
 	if (now) snprintf(now, nown, "%s", plan->new_file);
+	/* The one another folder of the shelf has at the old name comes onto it,
+	 * as after a delete (src/gamedel_screen.c) */
+	twice = !on_card2 && strcasecmp(plan->new_file, file) &&
+	        card2_game_twice(s, P_ROMS, roms, folder, file);
 	shelf_rename_game(a, tag, file, plan->new_file, plan->new_name);
+	if (twice) lib_read_again(a, false);
 	/* On Favorites, the game where its copy went */
 	{
 		sysview *v = &a->view[a->sys_cursor];

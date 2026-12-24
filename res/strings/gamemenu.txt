@@ -318,7 +318,7 @@ ko = 표시 이름 변경
 
 [gamemenu.rename_shown_note]
 note = On that keyboard, the words that lead its bottom line, before the cursor and cancel hints and in their style (lower case where the hints are): the game's file is not renamed. The way back (an empty field gives the original name) is shown by the original name dimmed in the empty field, so it needs no words here. tight: beside the two hints on one line, about 220 units in Japanese and 270 in German
-en = file keeps its name
+en = file name stays
 zh-Hans = 文件名不变
 es = archivo intacto
 pt-BR = arquivo intacto

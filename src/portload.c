@@ -2,6 +2,7 @@
 #include "portload.h"
 
 #include "blur.h"
+#include "card2_shelf.h"
 #include "design.h"
 #include "device/profile.h"   /* dev_menu_word */
 #include "menukeys_screen.h"  /* mk_menu_word: the MENU Button's */
@@ -570,7 +571,9 @@ SDL_Texture *loading_cover(app *a, int i, int *tw, int *th, float *cb, bool *own
 
 		/* PortMaster's own cover in this theme, else the box art */
 		if (!own_cover_path(a, o, sv_game(v, i), theme_index(), art, sizeof art))
-			box_art_path(P_ROMS, a->sys.systems[o].folder, sv_game(v, i)->name, art, sizeof art);
+			box_art_path(game_roms_root(&a->sys.systems[o], sv_game(v, i)),
+			             game_folder(&a->sys.systems[o], sv_game(v, i)), sv_game(v, i)->name, art,
+			             sizeof art);
 		preview_path(a, o, sv_game(v, i), prev, sizeof prev);
 		cover = load_image(a->r, art, tw, th, cb);
 		if (!cover) cover = load_image(a->r, prev, tw, th, cb);

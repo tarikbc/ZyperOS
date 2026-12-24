@@ -23,6 +23,7 @@
 #include "esmedia.h"
 #include "fileio.h"
 #include "hare.h"
+#include "meshseal.h"
 #include "i18n.h"
 #include "macfiles.h"
 #include "monoclock.h"
@@ -86,6 +87,9 @@ static char  *(*g_albums_wanted)(size_t *len, char *why, size_t wn);
 static char  *(*g_albums_pick)(int id, const char *json, size_t n,
                                size_t *len, char *why, size_t wn);
 static hare_sgdb_fn g_sgdb;
+static bool (*g_mesh_token)(const char *text, char *why, size_t n);
+static const char *(*g_mesh_state)(void);
+static bool g_mesh_only;
 
 /* A key as pasted, with room for white space around it: anything longer is
  * not one. */
@@ -722,6 +726,14 @@ void hare_set_sgdb(hare_sgdb_fn fn)
 {
 	g_sgdb = fn;
 }
+
+void hare_set_mesh(bool (*token)(const char *text, char *why, size_t n), const char *(*state)(void))
+{
+	g_mesh_token = token;
+	g_mesh_state = state;
+}
+
+void hare_only_mesh(bool only) { g_mesh_only = only; }
 
 void hare_set_albums(char *(*wanted)(size_t *len, char *why, size_t wn),
                      char *(*pick)(int id, const char *json, size_t n,
@@ -2336,6 +2348,76 @@ static void on_end(httpd_req *r, bool whole, void *ctx)
 	}
 }
 
+/* A private network's sign-in (hare_only_mesh). True when it answered; the
+ * PIN, the words and the page's files are the rest of on_request's. */
+#define MESH_BODY_MAX 512
+static bool route_mesh(httpd_req *r, bool done)
+{
+	const char *m = httpd_method(r), *path = httpd_path(r);
+	const bool get = !strcmp(m, "GET"), known = session_valid(r);
+	const bool token = !strcmp(m, "POST") && !strcmp(path, "/api/mesh/token") && g_mesh_token;
+	char out[64], why[192] = "";
+	size_t n = 0;
+	const char *body;
+
+	if (!strcmp(path, "/api/auth") || !strcmp(path, "/i18n.js") || !strncmp(path, "/web/", 5)) return false;
+	if (get && (!strcmp(path, "/mesh") || !strcmp(path, "/"))) {
+		char file[XFER_PATH_MAX];
+
+		if (done) return true;
+		if (snprintf(file, sizeof file, "%s/mesh.html", g_web) >= (int)sizeof file)
+			httpd_reply_status(r, 404, "no");
+		else httpd_reply_static(r, file, mime_for(file));
+		return true;
+	}
+	/* a sealed body needs no PIN: the code's key, which only a phone that
+	 * scanned it has, says more than four digits, and it comes before the PIN
+	 * goes over the air */
+	if (!known && !token) {
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_reply_status(r, 401, "sign in first");
+		return true;
+	}
+	if (get && !strcmp(path, "/api/mesh") && g_mesh_state) {
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		snprintf(out, sizeof out, "{\"state\":\"%s\"}", g_mesh_state());
+		httpd_reply(r, 200, "application/json", out, strlen(out), NULL);
+		return true;
+	}
+	if (!token) {
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_reply_status(r, 404, "no such thing");
+		return true;
+	}
+	if (!done) {
+		const long len = httpd_content_len(r);
+
+		/* hare_quiet_ms, as below: a token is the player's, and the page
+		 * asking each second how it goes is nobody at it */
+		if (known) g_last_req = now_ms32();
+		httpd_want_body(r, len > 0 && len <= MESH_BODY_MAX ? HTTPD_BODY_MEM : HTTPD_BODY_NONE, NULL);
+		if (len <= 0 || len > MESH_BODY_MAX) httpd_reply_status(r, 413, T(S_MESH_TOKEN_BAD));
+		return true;
+	}
+	body = httpd_body(r, &n);
+	{
+		char text[MESH_BODY_MAX + 1];
+		bool ok, allowed;
+
+		snprintf(text, sizeof text, "%.*s", (int)n, body ? body : "");
+		allowed = known || meshseal_is(text);
+		ok = allowed && g_mesh_token(text, why, sizeof why);
+		/* gone from both before anything else can be given the memory */
+		memset(text, 0, sizeof text);
+		__asm__ volatile("" : : "r"(text) : "memory");
+		if (body && n) memset((char *)body, 0, n);
+		if (ok) httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
+		else if (!allowed) httpd_reply_status(r, 401, "sign in first");
+		else httpd_reply_status(r, 400, why);
+	}
+	return true;
+}
+
 static void on_request(httpd_req *r, bool done, void *ctx)
 {
 	const char *m = httpd_method(r);
@@ -2368,6 +2450,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		            n > 0 && n < (int)sizeof body ? (size_t)n : 0, loc);
 		return;
 	}
+	if (g_mesh_only && route_mesh(r, done)) return;
 	if (!g_captive[0] && !strcmp(path, "/web/captive.js")) {
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		httpd_reply(r, 200, "text/javascript; charset=utf-8", "", 0, NULL);

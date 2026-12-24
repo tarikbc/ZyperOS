@@ -163,7 +163,7 @@ typedef struct {
 	int year;
 	int sets;                /* its set's achievements, 0 not known */
 	int gi;                  /* its place in the shelf's list */
-	unsigned char card;      /* the card it is on (game_entry.card): dg_root, dg_folder */
+	unsigned char card, sib; /* where it is (game_entry.card, .sib): dg_root, dg_folder */
 } dl_game;
 
 typedef struct {
@@ -1469,8 +1469,9 @@ static void card_lists_free(card_lists *l)
 	list_free(l->sets, l->nset);
 }
 
-/* The system's games and what each has: each card's folder's lists read
- * once (card_lists). The second card's games while its card is in and its
+/* The system's games and what each has: each folder's lists read once
+ * (card_lists), as its shelf shows them on each card (src/library.h). The
+ * second card's games while its card is in and its
  * games used (card2_shelf_dl): out, they are not in the list, as the count
  * has none of them */
 static void sysgames_load(dl_view *v, const char *folder)
@@ -1478,9 +1479,11 @@ static void sysgames_load(dl_view *v, const char *folder)
 	app *a = v->a;
 	int i, si = -1;
 	const game_list *gl;
-	card_lists here, there;
+	const system_cfg *sc;
+	static card_lists lists[(LIB_SIBS + 1) * 2];
+	int nlists = 0;
 	static dl_card2 c2;
-	const char *f2;
+	const char *f;
 	const dl_sys *s = sys_of(v, folder);
 
 	sysgames_free(v);
@@ -1488,17 +1491,23 @@ static void sysgames_load(dl_view *v, const char *folder)
 	if (si < 0) return;
 	gl = sys_games(&a->view[si]);
 	if (!gl->count || !(v->games = calloc((size_t)gl->count, sizeof *v->games))) return;
+	sc = &a->sys.systems[si];
 	card2_shelf_dl(&c2);
-	f2 = dl_card2_folder(&c2, a->sys.systems[si].tag);
-	card_lists_load(&here, P_ROMS, folder);
-	if (f2) card_lists_load(&there, c2.root, f2);
+	for (i = 0; i <= LIB_SIBS && (f = lib_shelf_folder(sc->home, sc->folder, i, NULL)); i++)
+		card_lists_load(&lists[nlists++], P_ROMS, f);
+	for (i = 0; i <= LIB_SIBS && (f = dl_card2_folder(&c2, sc->tag, i)); i++)
+		card_lists_load(&lists[nlists++], c2.root, f);
 	for (i = 0; i < gl->count; i++) {
 		const game_entry *g = &gl->items[i];
-		const card_lists *l = g->card ? &there : &here;
+		const char *in = game_folder(sc, g), *root = game_roms_root(sc, g);
+		const card_lists *l = NULL;
 		dl_game *d;
 		const char *stem = g->name, *t;
 
-		if (g->card && !f2) continue;
+		if (g->card && !c2.n) continue;
+		for (int k = 0; k < nlists && !l; k++)
+			if (!strcmp(lists[k].folder, in) && !strcmp(lists[k].root, root)) l = &lists[k];
+		if (!l) continue;
 		d = &v->games[v->ngames++];
 
 		snprintf(d->name, sizeof d->name, "%s", g->name);
@@ -1506,6 +1515,7 @@ static void sysgames_load(dl_view *v, const char *folder)
 		snprintf(d->file, sizeof d->file, "%s", g->file);
 		d->gi = i;
 		d->card = g->card;
+		d->sib = g->sib;
 		d->st[DLK_COVERS] = (l->npng && bsearch(&stem, l->png, (size_t)l->npng, sizeof *l->png, name_cmp)) ||
 		                    es_art_cover(l->dir, g->file, g->name) ? GS_HAVE : GS_MISS;
 		if ((l->nmp4 && bsearch(&stem, l->mp4, (size_t)l->nmp4, sizeof *l->mp4, name_cmp)) ||
@@ -1514,11 +1524,11 @@ static void sysgames_load(dl_view *v, const char *folder)
 		else d->st[DLK_VIDEOS] = dl_sys_on(DLK_VIDEOS, folder) ? GS_MISS : GS_OFF;
 		t = db_titles_find(&l->titles, g->file);
 		d->st[DLK_NAMES] = t && *t ? GS_HAVE : GS_MISS;
-		/* a game's cheats are in the system card's Cheats/<its system's
-		 * folder>, on either card (the in-game list's place) */
+		/* a game's cheats are in the system card's Cheats, on either card
+		 * (the in-game list's place) */
 		if (!s || !s->cht_sys) d->st[DLK_CHEATS] = GS_OFF;
 		else {
-			int cs = cheats_game_state(folder, g->name);
+			int cs = cheats_game_state(game_system_folder(sc, g), g->name);
 
 			d->st[DLK_CHEATS] = cs > 0 ? GS_HAVE : cs < 0 ? GS_NONE : GS_MISS;
 		}
@@ -1527,8 +1537,7 @@ static void sysgames_load(dl_view *v, const char *folder)
 		else if (listed(l->sets, l->nset, g->name, ".none")) d->st[DLK_ACH] = GS_NONE;
 		else d->st[DLK_ACH] = GS_MISS;
 	}
-	card_lists_free(&here);
-	if (f2) card_lists_free(&there);
+	for (i = 0; i < nlists; i++) card_lists_free(&lists[i]);
 }
 
 /* What a game has and lacks, in two lines over the keys */
@@ -1717,20 +1726,27 @@ static void rec_reopen(void)
 
 /* An arrival's cover: the game's own, on its card. `key` is its system's
  * folder on the system card (the runs say a game's system by it), `card2`
- * whether the game is the second card's, whose folder for the system the
- * library's listing has */
+ * whether the game is the second card's, whose folders for the system the
+ * library's listing has. Looked for in each folder the shelf shows there
+ * (src/library.h). */
 static void arrival_cover(const char *key, const char *name, bool card2, char *out, size_t n)
 {
 	const card2_listing *l = card2_lib_held();
-	const char *root = P_ROMS, *folder = key;
+	char home[LIB_NAME];
+	const char *f;
 
 	out[0] = '\0';
 	for (int i = 0; card2 && l && i < l->count; i++)
-		if (!strcmp(l->shelves[i].sys_folder, key)) {
-			root = l->root;
-			folder = l->shelves[i].folder;
+		if (!strcmp(l->shelves[i].sys_folder, key) && has_box_art(l->root, l->shelves[i].folder, name)) {
+			box_art_path(l->root, l->shelves[i].folder, name, out, n);
+			return;
 		}
-	if (has_box_art(root, folder, name)) box_art_path(root, folder, name, out, n);
+	lib_folder_home(key, home, sizeof home);
+	for (int k = 0; !card2 && (f = lib_shelf_folder(home, key, k, NULL)); k++)
+		if (has_box_art(P_ROMS, f, name)) {
+			box_art_path(P_ROMS, f, name, out, n);
+			return;
+		}
 }
 
 void downloads_stepped(dlq_lane l)
@@ -2629,16 +2645,19 @@ static void delete_sets_in(const char *root, const char *folder)
 static void delete_kind(const dl_sys *s, dl_kind k)
 {
 	static dl_card2 c2;
-	const char *f2;
+	char home[LIB_NAME];
+	const char *f;
 
 	card2_shelf_dl(&c2);
-	f2 = dl_card2_folder(&c2, s->tag);
-	if (k == DLK_VIDEOS) {
-		snaps_delete(P_ROMS, s->folder);
-		if (f2) snaps_delete(c2.root, f2);
-	} else if (k == DLK_ACH) {
-		delete_sets_in(P_ROMS, s->folder);
-		if (f2) delete_sets_in(c2.root, f2);
+	/* in every folder its shelf shows on each (src/library.h) */
+	lib_folder_home(s->folder, home, sizeof home);
+	for (int i = 0; (f = lib_shelf_folder(home, s->folder, i, NULL)); i++) {
+		if (k == DLK_VIDEOS) snaps_delete(P_ROMS, f);
+		else if (k == DLK_ACH) delete_sets_in(P_ROMS, f);
+	}
+	for (int i = 0; (f = dl_card2_folder(&c2, s->tag, i)); i++) {
+		if (k == DLK_VIDEOS) snaps_delete(c2.root, f);
+		else if (k == DLK_ACH) delete_sets_in(c2.root, f);
 	}
 }
 
@@ -2814,7 +2833,13 @@ static const char *dg_root(const dl_game *g)
 
 static const char *dg_folder(const system_cfg *sc, const dl_game *g)
 {
-	return card2_game_folder(sc->tag, sc->folder, g->card);
+	return card2_game_folder(sc, g->card, g->sib);
+}
+
+/* And in Cheats/ (game_system_folder) */
+static const char *dg_cheats(const system_cfg *sc, const dl_game *g)
+{
+	return g->card ? sc->folder : dg_folder(sc, g);
 }
 
 /* Asked by the ScreenScraper run for this game alone, by the folder the
@@ -2861,7 +2886,7 @@ static void one_look(game_ctx *x)
 	if (card2io_access(p, F_OK) == 0) g->st[DLK_ACH] = GS_HAVE;
 	else if (card2io_access(np, F_OK) == 0) g->st[DLK_ACH] = GS_NONE;
 	if (g->st[DLK_CHEATS] != GS_OFF) {
-		int cs = cheats_game_state(x->sc->folder, g->name);
+		int cs = cheats_game_state(dg_cheats(x->sc, g), g->name);
 
 		g->st[DLK_CHEATS] = cs > 0 ? GS_HAVE : cs < 0 ? GS_NONE : GS_MISS;
 	}
@@ -2891,7 +2916,7 @@ static void one_next(game_ctx *x)
 
 		if (x->g->st[k] == GS_HAVE || x->g->st[k] == GS_NONE) { x->at++; continue; }
 		if (k == DLK_CHEATS) {
-			if (cheats_dl_one_begin(x->sc->folder, x->g->file)) { x->phase = ONE_CHT; return; }
+			if (cheats_dl_one_begin(dg_cheats(x->sc, x->g), x->g->file)) { x->phase = ONE_CHT; return; }
 		} else if (k == DLK_ACH) {
 			snprintf(rom, sizeof rom, "%s/%s", dir, x->g->file);
 			chv_path(root, folder, x->g->name, x->set, sizeof x->set);
@@ -3348,7 +3373,8 @@ static void systems_keys(dl_view *v, dl_frame *f)
 			uisound_play(DS_SOUND_ACCEPT);
 			cq_text(CQ_DL_SYS_CHEATS, q, sizeof q, s->name);
 			if (sysmore_delete(v, s->name, NULL) && confirm_ask(a, CQ_DL_SYS_CHEATS, q)) {
-				cheats_delete_sys(s->folder);
+				for (int i = 0; i < a->sys.count; i++)
+					if (!strcmp(a->sys.systems[i].folder, s->folder)) cheats_delete_sys(&a->sys.systems[i]);
 				dl_count_stale();
 				dl_count_again(a, v->only);
 			}

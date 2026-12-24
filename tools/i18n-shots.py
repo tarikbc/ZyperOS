@@ -502,6 +502,9 @@ EXTRA = {
     "tour-quit-wrong": ("demo", "PS1", ["--tour", "quit", "3000", "--tour-wrong", "x", "420"]),
     # ...and the player's MENU counted: its check on, the menu waiting for X
     "tour-quit-held": ("demo", "PS1", ["--tour", "quit", "2000", "--tour-held", "400"]),
+    # Take a Screenshot: the saved picture's pop-up on the stage; L1 alone
+    "tour-shot": ("demo", "PS1", ["--tour", "shot", "2400"]),
+    "tour-shot-wrong": ("demo", "PS1", ["--tour", "shot", "3000", "--tour-wrong", "l1", "420"]),
     # Lock the Screen: the lock's panel on the dark stage; L2 alone (hold
     # MENU too) and MENU alone (how the chord goes)
     "tour-lock": ("demo", "PS1", ["--tour", "lock", "2600"]),
@@ -804,6 +807,8 @@ for _way, _states in (("usb", ("unplugged", "taking", "opening", "nocomputer", "
     EXTRA.setdefault("steps-%s-nobrowser-noname" % _way, ("demo", "PS1", ["--hare-steps", _way, "nobrowser", "noname"]))
     # the way in with a long address, for the fit (DESIGN.md 11.35)
     EXTRA.setdefault("steps-%s-longaddr" % _way, ("demo", "PS1", ["--hare-steps", _way, "browser", "--hare-addr", "192.168.100.200"]))
+# and the address for the player's other networks, while Private Network is up
+EXTRA.setdefault("steps-wifi-browser-away", ("demo", "PS1", ["--hare-steps", "wifi", "browser", "--hare-away", "100.124.255.248"]))
 # the line about which cable under the cable's loading bar, on a port that is
 # a host until File Transfer holds it (src/usbport.h, cable_hint)
 EXTRA.setdefault("steps-usb-cable-note", ("demo", "PS1", ["--hare-cable-note", "--hare-steps", "usb", "taking"]))
@@ -839,7 +844,7 @@ CONFIRM_QUESTIONS = (
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
-    "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off",
+    "mesh-sign-out", "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off",
     "coreopts-reset-shelf", "coreopts-start", "drive-ssh")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
@@ -868,6 +873,18 @@ for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", 
            "card-full", "up-to-date", "away"):
     EXTRA.setdefault("sync-row-" + _v, ("demo", "PS1", ["--sync", "value-" + _v, "--menu", "Sync"]))
 EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu", "Sync"]))
+# Private Network (DESIGN.md 11.88, src/mesh_screen.h): before a sign-in
+# (and signed out from elsewhere, and refused), with no network, the code, a
+# token that is none, the wait (and the service not answering), joined, what
+# went wrong, the devices (off, joining, more than fit), the Wi-Fi with the
+# same addresses, the sign-in ended, one device's details and this one's, what X has where it failed, signed out; and
+# MENU's row in each of its states
+for _k in ("intro", "intro-removed", "intro-refused", "nonet", "qr", "qr-refused", "bad", "wait", "wait-trying", "wait-network", "wait-battery", "home-first", "done",
+           "failed", "failed-full", "failed-tunnel", "failed-service", "home", "home-off", "home-joining",
+           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out"):
+    EXTRA.setdefault("mesh-" + _k, ("demo", "PS1", ["--mesh", _k]))
+for _v in ("sign-in", "off", "needs-wifi", "clash", "battery", "hot", "connecting", "connected", "again", "failed"):
+    EXTRA.setdefault("mesh-row-" + _v, ("demo", "PS1", ["--mesh", "value-" + _v, "--menu", "Private Network"]))
 # A second card (DESIGN.md "A second card", 2026-12-10): its question with
 # one game and with its games at the card's top; its pop-ups; a game of it
 # grey while it is out (A's word, the List's grey row) and its details' Card
@@ -899,6 +916,7 @@ for _k in ("available", "ready", "drive", "room"):
 # and About ZyperOS's Last Restart row, from the card's copy said yesterday
 EXTRA.setdefault("lastboot-start", ("demo", "PS1", ["--lastboot", "stage=L1;reason=W;kernel_time=118.4"]))
 EXTRA.setdefault("lastboot-froze", ("demo", "PS1", ["--lastboot", "stage=H;reason=P;kernel_time=18342.5"]))
+EXTRA.setdefault("lastboot-wifi", ("demo", "PS1", ["--lastboot", "stage=H;reason=W;wifi=usb;kernel_time=4.9"]))
 EXTRA.setdefault("lastboot-crash", ("demo", "PS1", ["--lastboot", "stage=H;reason=C"]))
 EXTRA.setdefault("about-0-restart", ("demo", "PS1", ["--about", "0"]))
 # Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
@@ -1657,6 +1675,11 @@ SHOT_SETTINGS["homesys-page-shots"] = {"home.hidden": "SHOT"}
 
 # A zip whose game Diatom cannot unpack (DESIGN.md 11.63): its message
 EXTRA.setdefault("launch-zip-method", ("demo", "SFC", ["--screen", "games", "--zip-said"]))
+EXTRA.setdefault("launch-game-damaged", ("demo", "SFC", ["--screen", "games", "--zip-damaged"]))
+# A game that ended by itself as it was played: its message on the shelf
+EXTRA.setdefault("launch-game-stopped", ("demo", "SFC", ["--screen", "games", "--game-stopped"]))
+# ZyperOS's own files damaged on the card: its message, up to five lines
+EXTRA.setdefault("launch-card-damaged", ("demo", "SFC", ["--screen", "games", "--card-damaged"]))
 # Two cores on the Game Boy shelves (DESIGN.md 11.62): the GB shelf's menu
 # on Core, and a game's details with its Core fact
 EXTRA.setdefault("system-menu-core-gb", ("demo", "GB", ["--screen", "games", "--menu", "Core"]))
@@ -2411,6 +2434,12 @@ PM_STATES = {
     "portmaster-offer": ("", "none"),
     "portmaster-offline": ("", "nonet"),
     "portmaster-old-system": ("", "nopython"),
+    # Opened by A on a port that runs on PortMaster: which one, with a
+    # network and with none, and while it installs
+    "portmaster-needs": ("", "needs"),
+    "portmaster-needs-offline": ("", "nonet,needs"),
+    "portmaster-needs-downloading": ("state downloading\nversion 2026.06.23-0015\ntotal 24121702\ndone 6100000\n",
+                                     "running,needs"),
     "portmaster-looking": ("state checking\n", "running"),
     "portmaster-downloading": ("state downloading\nversion 2026.06.23-0015\ntotal 24121702\ndone 6100000\n", "running"),
     "portmaster-verifying": ("state verifying\nversion 2026.06.23-0015\n", "running"),
@@ -2461,6 +2490,15 @@ for _name, _flags in (("portload-later-hold", ["--portload-later", "--portload",
     EXTRA[_name] = ("portdocs", "PRT", _flags + ["--menu-button", "select"])
 EXTRA["tour-menu-hold"] = ("demo", "PS1", ["--tour", "menu", "2000", "--menu-button", "select"])
 EXTRA["tour-quit-hold"] = ("demo", "PS1", ["--tour", "quit", "1900", "--menu-button", "select"])
+# Settings left waiting five seconds: another button, for a unit with no MENU
+# key, and the lesson after it on one
+EXTRA["tour-menu-other"] = ("demo", "PS1", ["--tour", "menu", "6000"])
+# ...and its line once that button landed it: the stick's press where the
+# handheld has one, and SELECT held
+EXTRA["tour-menu-now"] = ("demo", "PS1", ["--tour", "menu", "6000", "900", "--tour-other", "stick"])
+EXTRA["tour-menu-now-hold"] = ("demo", "PS1", ["--tour", "menu", "6000", "900", "--tour-other", "select",
+                                                "--menu-button", "select", "--no-menu-key"])
+EXTRA["tour-quit-nokey"] = ("demo", "PS1", ["--tour", "quit", "1900", "--no-menu-key"])
 
 # A game's loading picture (src/loadstate.c, DESIGN.md 11.73): a start's, the
 # cover zoomed in, at each of its three lines (a zip unpacking, its bar part

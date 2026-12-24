@@ -60,6 +60,11 @@ static void lines(void)
 {
 	printf("lines a log really carries\n");
 	masked("wifi: connected to ReinFi, 192.168.1.100", "wifi: connected to R...i, 192.168.1.100");
+	/* a private network's addresses (100.64.0.0/10), whoever wrote them and
+	 * long after it is off: the range is no home's */
+	masked("ssh: login from 100.88.14.3, port 22", "ssh: login from 100.x.x.x, port 22");
+	masked("100.64.0.1 100.127.255.254:80", "100.x.x.x 100.x.x.x:80");
+	masked("100.63.0.1 100.128.0.1 1100.88.14.3 v100.88.14 2.100.88.14.3", "100.63.0.1 100.128.0.1 1100.88.14.3 v100.88.14 2.100.88.14.3");
 	masked("bt: OpenFit connected (C0:86:B3:A7:48:7F)", "bt: O...t connected (XX:XX:XX:XX:XX:7F)");
 	masked("/org/bluez/hci0/dev_C0_86_B3_A7_48_7F", "/org/bluez/hci0/dev_XX_XX_XX_XX_XX_7F");
 	masked("ra: signed in as ericr, twice: ericr", "ra: signed in as e...r, twice: e...r");

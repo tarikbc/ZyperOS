@@ -454,12 +454,23 @@ build-native/hare-check: tools/hare-check.c src/hare.c src/sheet.c $(CARD2IO_SRC
 check-portal: build-native/portal-serve
 	@python3 tools/portal-check.py
 
-build-native/portal-serve: tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+# A private network's sign-in on a phone (res/web/mesh.html), over the same
+# server and in the same browser: the PIN, the token and its answers, in every
+# language at a phone's size, light and dark (tools/mesh-page-check.py)
+check-mesh-page: build-native/portal-serve
+	@python3 tools/mesh-page-check.py
+
+# Private Network's pages under the buttons in the real launcher, desk mode's
+# dummy window, with no network (tools/mesh-walk-check.py)
+check-mesh-walk: native
+	@python3 tools/mesh-walk-check.py
+
+build-native/portal-serve: tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c src/meshrule.c src/meshseal.c src/cableid.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
 	      -DHARE_PORTS=0 -DPICK_TMP='"$(CURDIR)/build-native/portal-serve-albumpick"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/portal-serve-artnames"' \
-	      -o $@ tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c \
+	      -o $@ tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c src/meshrule.c src/meshseal.c src/cableid.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lm -lsqlite3 -lpthread
 
 # Hare's transport, driven by a real client over a real socket. An HTTP parser
@@ -778,13 +789,13 @@ check-dscache: build-native/dscache-check
 build-native/dscache-check: tools/dscache-check.c src/dscache.c src/dscache.h src/gamedel.c src/gamedel.h src/storage.c \
                             src/gamern.c src/gamern.h src/esmedia.c src/snaps.c \
                             src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c \
-                            src/card2.c src/card2lib.c src/folderpick.c src/config.c $(CARD2IO_SRC) \
+                            src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c $(CARD2IO_SRC) \
                             src/atomic.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc \
 	      -o $@ tools/dscache-check.c src/dscache.c $(CARD2IO_SRC) src/storage.c src/gamedel.c src/gamern.c src/esmedia.c src/snaps.c \
 	      src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c src/atomic.c \
-	      src/card2.c src/card2lib.c src/folderpick.c src/config.c $(I18N_SRC) -lsqlite3 -lpthread
+	      src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # The patched cores' stamps (mk/core-stamp.sh): a stamp written for a core
 # passes, and a core built before a patch changed, a core changed after its
@@ -1452,7 +1463,7 @@ build-native/portkeys-check: tools/portkeys-check.c tools/pkset.c tools/pkset.h 
 check-config: build-native/config-check
 	@./build-native/config-check
 
-build-native/config-check: tools/config-check.c src/config.c src/config.h FORCE
+build-native/config-check: tools/config-check.c src/config.c src/config.h src/library.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/config-check.c src/config.c
@@ -1957,6 +1968,11 @@ check-lstick:
 check-card2-walk: native
 	@python3 tools/card2-walk-check.py
 
+# A port that runs on PortMaster with no PortMaster on the card, in the real
+# launcher (tools/port-needs-check.py): its install page, saying why
+check-port-needs: native
+	@python3 tools/port-needs-check.py
+
 # PortMaster's ports on the second card (tools/pmcard-check.py): launch.sh's
 # run_port with stand-ins gives PortMaster that card's folder, and in the
 # real launcher Storage and PortMaster's details page turn the one answer
@@ -2361,7 +2377,7 @@ check-portkeys-flow:
 
 # The design tokens: DESIGN.md's tables, src/design.h, the mock kit's
 # tokens.js and Over The Hare's colors in res/web/app.css (and the play page's
-# in res/web/play/play.css) are all written by
+# in res/web/play/frame.css) are all written by
 # design/tools/designdef.py, and every color meets the contrast DESIGN.md owes it.
 # `make design` writes them; this only compares.
 check-design:
@@ -3782,6 +3798,17 @@ check-savedlib: build-native/savedlib-check
 	fi
 	@sh tools/savedlib-e2e.sh
 
+# One shelf with the games of every folder its system has on the card
+# (src/library.h, "The folders of one shelf"), on the real launcher,
+# headless: seven starts on scratch cards (tools/shelffolders-check.py). The
+# choice of the folders itself is check-esmedia's, a second card's
+# check-card2-library's.
+check-shelffolders:
+	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
+		$(MAKE) --no-print-directory native || exit 1; \
+	fi
+	@python3 tools/shelffolders-check.py
+
 # Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
 # 11.77): its life on the design's clocks, its words, and the count a read
 # says as it goes (lib_scan_listing_seen, a folder's games while its
@@ -3871,10 +3898,12 @@ check-esmedia: build-native/esmedia-check
 	@./build-native/esmedia-check
 
 build-native/esmedia-check: tools/esmedia-check.c src/esmedia.c src/esmedia.h src/library.c src/sheet.c src/library.h \
+                            src/folderpick.c src/folderpick.h src/savedlib.c src/savedlib.h src/config.c src/atomic.c \
                             src/db.c src/db.h src/snaps.c src/snaps.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
-	      -o $@ tools/esmedia-check.c src/esmedia.c $(CARD2IO_SRC) src/library.c src/sheet.c src/db.c src/snaps.c -lsqlite3 -lpthread
+	      -o $@ tools/esmedia-check.c src/esmedia.c $(CARD2IO_SRC) src/library.c src/sheet.c src/folderpick.c src/savedlib.c \
+	      src/config.c src/atomic.c src/db.c src/snaps.c -lsqlite3 -lpthread
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
 		$(MAKE) --no-print-directory native || exit 1; \
 	fi
@@ -3931,13 +3960,13 @@ check-storage: build-native/storage-check
 
 build-native/storage-check: tools/storage-check.c src/storage.c src/storage.h src/gamedel.c src/sheet.c src/portinfo.c \
                             src/gamedel.h src/library.c src/db.c src/favorites.c src/stats.c \
-                            src/card2.c src/card2.h src/card2lib.c src/card2lib.h src/folderpick.c src/config.c $(CARD2IO_SRC) src/pathat.h \
-                            tools/card2io-eio.c \
+                            src/card2.c src/card2.h src/card2lib.c src/card2lib.h src/folderpick.c src/savedlib.c src/config.c \
+                            $(CARD2IO_SRC) src/pathat.h tools/card2io-eio.c \
                             src/atomic.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/storage-check.c src/storage.c src/gamedel.c tools/card2io-eio.c src/pathat.c src/sheet.c src/portinfo.c src/library.c src/db.c \
-	      src/favorites.c src/stats.c src/card2.c src/card2lib.c src/folderpick.c src/config.c src/atomic.c \
+	      src/favorites.c src/stats.c src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c src/atomic.c \
 	      $(I18N_SRC) -lsqlite3 -lpthread
 
 # Play time. The assertion that earns this its place is that a LAUNCH writes
@@ -4167,8 +4196,8 @@ build-native/p2share-check: tools/p2share-check.c src/p2share.h FORCE
 	      -o $@ tools/p2share-check.c
 
 # The handheld's theme as the play page's theme.css (src/webtheme.c): with
-# nothing customised the file gives the very values of play.css's own token
-# blocks, for the properties play.css lets it set and no others; a custom
+# nothing customised the file gives the very values of frame.css's own token
+# blocks, for the properties frame.css lets it set and no others; a custom
 # look moves the accent, Square makes the corners 0, dark says so, a buffer
 # too small is refused and the write leaves a whole file. check-play serves
 # a file this binary makes (--emit), so it is built by its sources rather
@@ -4177,7 +4206,7 @@ check-webtheme: build-native/webtheme-check
 	@./build-native/webtheme-check
 
 build-native/webtheme-check: tools/webtheme-check.c src/webtheme.c src/webtheme.h src/look.c \
-                             src/look.h src/theme.h src/design.h res/web/play/play.css
+                             src/look.h src/theme.h src/design.h res/web/play/frame.css
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g \
 	      -o $@ tools/webtheme-check.c src/webtheme.c src/look.c -lm
@@ -4636,11 +4665,11 @@ check-recents-played: native
 check-playtime-frames: native
 	@python3 tools/playtime-frames-check.py
 
-# A late frame left undrawn reaches Diatom when the launcher starts a Diatom
-# of its own for the game (no resident one), as RUN's frameskip=late does
-.PHONY: check-lateskip-launch
-check-lateskip-launch: native
-	@python3 tools/lateskip-launch-check.py
+# A game gets the same lines from the launcher whether its Diatom was up, had to
+# be started, or died as it loaded the game
+.PHONY: check-game-start
+check-game-start: native
+	@python3 tools/game-start-check.py
 
 # A game starts on a core that opens it (config/systems.cfg's takes lines,
 # src/main.c core_game_get)

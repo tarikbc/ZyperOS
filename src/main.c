@@ -33,6 +33,8 @@
 #include "config.h"
 #include "ctl.h"
 #include "ctl_channel.h"
+#include "mesh_screen.h"
+#include "meshd.h"
 #include "update_screen.h"
 #include "search_screen.h"
 #include "clock_screen.h"
@@ -820,8 +822,7 @@ static void core_game_key(const system_cfg *s, const char *file, char *key, size
  * directory, as a launch already takes (gamefile_zip_method). */
 static void core_game_kind(const system_cfg *s, const char *file, char *kind, size_t n)
 {
-	const char *base, *dot;
-	int card;
+	const char *base, *dot, *root, *folder;
 
 	kind[0] = '\0';
 	if (!file || !cfg_has_takes(s)) return;
@@ -832,14 +833,13 @@ static void core_game_kind(const system_cfg *s, const char *file, char *kind, si
 		snprintf(kind, n, "%s", dot + 1);
 		return;
 	}
-	/* On the system card, else the second (src/card2lib.h): the name
-	 * alone does not say which, and a shelf's two cards' games share it */
-	for (card = 0; card < 2; card++) {
-		const char *root = card2_game_root(P_ROMS, card);
+	/* In one of the system's folders on the system card, else on the
+	 * second (src/card2lib.h): the name alone does not say which, and it is
+	 * one game's in them all */
+	for (int f = 0; (folder = card2_system_folder(s, P_ROMS, f, &root)); f++) {
 		char path[LIB_PATH * 3], entry[LIB_PATH];
 
-		if (!root) continue;
-		snprintf(path, sizeof path, "%s/%s/%s", root, card2_game_folder(s->tag, s->folder, card), file);
+		snprintf(path, sizeof path, "%s/%s/%s", root, folder, file);
 		if (gamefile_zip_entry(path, entry, sizeof entry) < 0) continue;
 		base = strrchr(entry, '/');
 		dot = strrchr(base ? base + 1 : entry, '.');
@@ -1466,7 +1466,7 @@ static bool screen_card_paths(app *a, int s, int o, const game_entry *g, char *f
 		shots_png(g, frame, fn);
 		cover[0] = '\0';
 		if (SHOTS_CARD_COVER) {
-			box_art_path(P_ROMS, a->sys.systems[o].folder, g->name, cover, cn);
+			box_art_path(P_ROMS, game_folder(&a->sys.systems[o], g), g->name, cover, cn);
 			if (stat(cover, &sb) != 0 || sb.st_size <= 0) cover[0] = '\0';
 		}
 		return true;
@@ -4552,6 +4552,12 @@ static void status_gather(status_marks *m, bool moving)
 	}
 	m->usb = g_usb_wait != 0;
 	m->tether = net_via_phone();
+	switch (meshd_mark()) {
+	case MM_NONE: m->mesh = STATUS_MESH_NONE; break;
+	case MM_WAIT: m->mesh = STATUS_MESH_WAIT; break;
+	case MM_LOST: m->mesh = STATUS_MESH_LOST; break;
+	case MM_UP:   m->mesh = STATUS_MESH_UP; break;
+	}
 	/* System Update at work behind the screen, and how far its download is:
 	 * not on its own page, which shows it whole */
 	if (!g_up_shown && up_working()) {
@@ -5119,12 +5125,19 @@ static bool snap_wanted(const char *folder, const char *file)
 {
 	const char *tag = NULL, *key = folder;
 	const card2_listing *c2 = card2_lib_held();
+	char home[LIB_NAME];
 	int which, i;
 	long secs = 0, last = 0;
 
 	if (g_snap_run_off) return false;
-	for (i = 0; g_snap_sys && i < g_snap_sys->count; i++)
-		if (!strcmp(g_snap_sys->systems[i].folder, folder)) { tag = g_snap_sys->systems[i].tag; break; }
+	/* A game in another of its system's folders ("cps2", src/library.h) is
+	 * asked by that one: the switch is its system's folder's */
+	lib_folder_home(folder, home, sizeof home);
+	for (i = 0; g_snap_sys && i < g_snap_sys->count && !tag; i++)
+		if (!strcmp(g_snap_sys->systems[i].folder, folder) || !strcmp(g_snap_sys->systems[i].home, home)) {
+			tag = g_snap_sys->systems[i].tag;
+			key = g_snap_sys->systems[i].folder;
+		}
 	/* A second card's game is asked by the folder it is in there ("gb"):
 	 * its system's switch is the system card's folder's (src/dlcard2.h) */
 	for (i = 0; !tag && c2 && i < c2->count; i++)
@@ -7107,7 +7120,8 @@ void pick_launch(app *a)
 	/* The game by its file: the index is of every game of the system, and
 	 * the shelf may show one folder of them (src/shelfdir.h) */
 	snprintf(file, sizeof file, "%s", sys_game(&a->view[shelf], game)->file);
-	fprintf(stderr, "pick: %s/%s\n", a->sys.systems[shelf].folder, file);
+	fprintf(stderr, "pick: %s/%s\n",
+	        game_folder(&a->sys.systems[shelf], sys_game(&a->view[shelf], game)), file);
 	if (a->screen == SCREEN_GAMES && shelf != was)
 		evict_far(&a->view[was], TEX_KEEP_FAR);
 	a->sys_cursor = shelf;
@@ -7165,7 +7179,7 @@ void copy_file(const char *from, const char *to)
 const char *const TOUR_STEP_NAMES[TOUR_STEPS] = {
 	[TOUR_LANG] = "lang", [TOUR_WELCOME] = "welcome", [TOUR_MOVE] = "move", [TOUR_A] = "a",
 	[TOUR_B] = "b", [TOUR_X] = "x", [TOUR_Y] = "y", [TOUR_MENU] = "menu",
-	[TOUR_QUIT] = "quit", [TOUR_LOCK] = "lock", [TOUR_UNLOCK] = "unlock",
+	[TOUR_QUIT] = "quit", [TOUR_SHOT] = "shot", [TOUR_LOCK] = "lock", [TOUR_UNLOCK] = "unlock",
 	[TOUR_SELECT] = "select", [TOUR_VOL] = "vol", [TOUR_BRIGHT] = "bright",
 	[TOUR_POWER] = "power", [TOUR_STICKS] = "sticks", [TOUR_THEME] = "theme", [TOUR_HOME] = "home",
 	[TOUR_SOUNDS] = "sounds", [TOUR_MUSIC] = "music", [TOUR_FINISH] = "finish" };
@@ -7538,13 +7552,13 @@ static int port_menu_main(int argc, char **argv)
 	 * Splore's entry for Splore and for PICO-8's own start */
 	{
 		static char file[LIB_PATH], title[LIB_PATH];
-		char dir[CFG_STR * 2];
-		const char *base = strrchr(game, '/');
-		size_t dn;
+		const char *base = strrchr(game, '/'), *in = NULL;
+		size_t rn = strlen(P_ROMS);
 
-		snprintf(dir, sizeof dir, "%s/%s/", P_ROMS, s->folder);
-		dn = strlen(dir);
-		snprintf(file, sizeof file, "%s", !strncmp(game, dir, dn) ? game + dn : base ? base + 1 : game);
+		/* past Roms/ and the game's folder in it, the shelf's own or
+		 * another of its folders (src/library.h) */
+		if (!strncmp(game, P_ROMS, rn) && game[rn] == '/') in = strchr(game + rn + 1, '/');
+		snprintf(file, sizeof file, "%s", in ? in + 1 : base ? base + 1 : game);
 		if (!file[0]) snprintf(file, sizeof file, "%s", SPLORE_FILE);
 		snprintf(title, sizeof title, "%s", splore_file(file) ? SPLORE_NAME : base ? base + 1 : file);
 		if (!splore_file(file) && (base = strrchr(title, '.'))) title[base - title] = '\0';
@@ -7710,6 +7724,10 @@ int main(int argc, char *argv[])
 		/* --sync KIND: Sync made up as KIND says (src/sync_screen.h), and
 		 * its page of that name over the shelf; value-* only the state,
 		 * for MENU's row */
+		else if (!strcmp(argv[i], "--mesh") && i + 1 < argc) {
+			mesh_shot_set(argv[++i]);
+			if (strncmp(argv[i], "value-", 6)) shot_mesh = argv[i];
+		}
 		else if (!strcmp(argv[i], "--sync") && i + 1 < argc) {
 			sync_shot_set(argv[++i]);
 			if (strncmp(argv[i], "value-", 6)) shot_sync = argv[i];
@@ -7858,6 +7876,9 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--shot-unread")) shot_unread = true;
 		else if (!strcmp(argv[i], "--shots-delete-now")) shot_shots_delete_now = 1;
 		else if (!strcmp(argv[i], "--zip-said")) shot_zip_said = 1;
+		else if (!strcmp(argv[i], "--zip-damaged")) shot_zip_said = 2;
+		else if (!strcmp(argv[i], "--game-stopped")) shot_zip_said = 3;
+		else if (!strcmp(argv[i], "--card-damaged")) shot_zip_said = 4;
 		else if (!strcmp(argv[i], "--info-art")) shot_info_art = true;
 		/* The Buttons page a game with its own buttons opens from its details */
 		else if (!strcmp(argv[i], "--info-buttons")) shot_info = 4;
@@ -8147,6 +8168,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--tour-music")) shot_tour_music = true;
 		else if (!strcmp(argv[i], "--tour-ids")) shot_tour_ids = true;
 		else if (!strcmp(argv[i], "--tour-held") && i + 1 < argc) shot_tour_held = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "--tour-other") && i + 1 < argc) shot_tour_other = !strcmp(argv[++i], "stick");
 		/* --port-waiting: with --gamemenu N port, the menu over a program
 		 * still starting (Keep Waiting) */
 		else if (!strcmp(argv[i], "--port-waiting")) g_port_waiting = true;
@@ -8168,7 +8190,8 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--portmaster")) {
 			/* The Install PortMaster page, as ZYPEROS_PM_STATUS's file
 			 * says, with any of running, nonet, nopython, installed, card
-			 * (PortMaster's file in Roms/Ports/PortMaster-offline); and
+			 * (PortMaster's file in Roms/Ports/PortMaster-offline), needs
+			 * (opened by A on a port, ZYPEROS_PM_NEEDS or Star Farm); and
 			 * Reinstall PortMaster's with repair, or failed (the error
 			 * ZYPEROS_PM_WHY says, a missing module when it says none) */
 			g_pm_shot = 0;
@@ -8181,6 +8204,7 @@ int main(int argc, char *argv[])
 				if (strstr(w, "repair"))    g_pm_shot |= PM_SHOT_REPAIR;
 				if (strstr(w, "failed"))    g_pm_shot |= PM_SHOT_FAILED;
 				if (strstr(w, "card"))      g_pm_shot |= PM_SHOT_CARD;
+				if (strstr(w, "needs"))     g_pm_shot |= PM_SHOT_NEEDS;
 			}
 		}
 		else if (!strcmp(argv[i], "--storage-sort") && i + 1 < argc) {
@@ -8368,6 +8392,8 @@ int main(int argc, char *argv[])
 		/* The MENU Button for the shot (src/menubutton.h): menu, r3, l3,
 		 * select; one the handheld does not offer is its first */
 		else if (!strcmp(argv[i], "--menu-button") && i + 1 < argc) shot_menu_button = argv[++i];
+		/* A unit without the MENU key its profile prints (mb_no_key) */
+		else if (!strcmp(argv[i], "--no-menu-key")) shot_no_menu_key = true;
 		/* The sticks' calibration at a stage (SCS_*), and the card's
 		 * calibration kept or not (src/stickcal_screen.h) */
 		else if (!strcmp(argv[i], "--stickcal") && i + 1 < argc) shot_stickcal = atoi(argv[++i]);
@@ -8627,6 +8653,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--hotspot-in")) shot_hot_in = 1;
 		/* --hare-addr ADDR: the way in's address (a long one, for the fit) */
 		else if (!strcmp(argv[i], "--hare-addr") && i + 1 < argc) shot_steps_addr = argv[++i];
+		else if (!strcmp(argv[i], "--hare-away") && i + 1 < argc) shot_steps_away = argv[++i];
 		/* --hare-cable-note: the way in over the cable with the line about
 		 * which cable, as on a port that is a host until File Transfer
 		 * (usbport.h, cable_hint) */
@@ -9373,7 +9400,7 @@ int main(int argc, char *argv[])
 		/* --look's, for a shot: ACCENT,LIGHT,DARK,CORNERS,ZYPER as the
 		 * database keeps them ("blue,cool,deepblue,square,off"), and
 		 * FOLDERS and HIGHLIGHT after them if given (",teal,border";
-		 * System Colors and Bar without) */
+		 * System Colors and Lift without) */
 		if (shot_path && shot_look) {
 			char w[7][16] = { "", "", "", "", "", "", "" };
 			look l;
@@ -9491,7 +9518,8 @@ int main(int argc, char *argv[])
 	plat_input_init();
 	/* MENU's chords on every screen: a screenshot, the lock */
 	mk_init(&a);
-	if (shot_menu_button) mk_wear_menu_button(mb_parse(plat_profile(), shot_menu_button));
+	if (shot_no_menu_key) mb_no_key(true);
+	if (shot_menu_button || shot_no_menu_key) mk_wear_menu_button(mb_parse(plat_profile(), shot_menu_button));
 	t_mark("input");
 	/* Nothing is handed in any more. The two-tier lookup this replaces - a
 	 * shipped default and the player's saved level - is one key each in the
@@ -9593,6 +9621,7 @@ int main(int argc, char *argv[])
 	/* Sync's engine told this handheld's name and the card's systems; it
 	 * starts on the home only if Sync is on (src/syncd.h) */
 	sync_start(&a);
+	mesh_start();
 	home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 	a.tint = a.sys.systems[a.sys_cursor].accent;
 	t_mark("restore place");
@@ -9979,7 +10008,9 @@ int main(int argc, char *argv[])
 			                         on_charger(), mp4c_playing())) {
 			case CHARGE_GO_DARK:
 				saver_stop(&a, "the screen went dark on the cable");
-				snap_off(); plat_backlight(false, "charger dark"); continue;
+				snap_off(); plat_backlight(false, "charger dark");
+				charge_dark_began();
+				continue;
 			case CHARGE_DARK:
 				/* Dark on the cable, and still moving files behind it */
 				/* Developer Mode on a release image holds its link and its
@@ -9991,6 +10022,12 @@ int main(int argc, char *argv[])
 				if (!usblink_dev_image() && usblink_developer(db_dev()))
 					usblink_follow(db_dev(), plat_now_ms());
 				dev_ssh_tick();
+				/* A charge that is over on a charger that cannot end it
+				 * with the handheld on: off, as the charging screen does
+				 * in the dark. Not under a job, a File Transfer or
+				 * Developer Mode's link */
+				if (charge_dark_over(&a, long_task_busy() || g_xs.on || link_desk_holds_idle() ||
+				                         usblink_dev_image() || usblink_developer(db_dev()))) continue;
 				/* ...and the Downloads lanes go on: the dark is the
 				 * screen's, not the jobs'. A pass here draws nothing, so
 				 * tick_theme, which steps them as a screen draws, never
@@ -10219,6 +10256,7 @@ done:
 	/* Sync's Syncthing stops with the launcher, its database whole: a port
 	 * runs next, or the handheld goes off, and it never runs in a game */
 	syncd_quit();
+	meshd_quit();
 	/* The downloads' requests with the launcher: the next run starts from
 	 * what is missing */
 	dlq_stop_all();

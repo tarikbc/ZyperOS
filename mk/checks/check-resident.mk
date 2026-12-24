@@ -17,4 +17,5 @@ CHECKS += check-resident
 #| longest its own buffer holds, a longer one taken as MENU's rather than cut into another reason;
 #| and the last line of a Diatom whose core died as its game loaded, read though a send to it had
 #| failed or the loading picture had seen the socket's end, its connection let go so a new one is
-#| started
+#| started; and a new one started for a game (`plat_resident_start`) waited for while it starts, by
+#| that and by a game asked for right after a restart, and not when it is gone or could not start

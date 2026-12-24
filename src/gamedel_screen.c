@@ -4,6 +4,7 @@
 
 #include "app.h"
 #include "card2_shelf.h"
+#include "card2lib.h"
 #include "artsrc.h"
 #include "collect.h"
 #include "gamedel.h"
@@ -13,6 +14,7 @@
 #include "shelfbuild.h"
 #include "sys_menu.h"
 #include "ui.h"
+#include "xfer_screen.h"      /* lib_read_again */
 
 #include <stdio.h>
 #include <string.h>
@@ -59,6 +61,8 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	gd_plan *plan;
 	gd_done done;
 	int no = 0, cap = 0, i, k;
+	const bool on_card2 = g->card != 0;
+	bool twice;
 
 	/* Copies: the shelf's entries move once the game is off it */
 	snprintf(tag, sizeof tag, "%s", s->tag);
@@ -147,7 +151,13 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	fprintf(stderr, "delete: %d collection%s\n", coll_forget(folder, file), "s followed");
 	/* and where its cover and Before's came from (src/artsrc.h) */
 	artsrc_forget(folder, name);
+	/* The same game in another folder of its shelf (src/library.h), left
+	 * out while this one was on it, takes its place: the card is read again
+	 * behind the shelf, as when a game is copied on. Not in a shot, which
+	 * has no loop to put it there. */
+	twice = wait && !on_card2 && card2_game_twice(s, P_ROMS, roms, folder, file);
 	shelf_drop_game(a, tag, file);
+	if (twice) lib_read_again(a, false);
 	if (done.failed) {
 		snprintf(said, n, "%s", T(S_GAMEMENU_DELETE_PARTLY));
 	} else {

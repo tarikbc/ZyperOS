@@ -334,6 +334,36 @@ static void sync_row(void)
 	ck(sync < 0, "no row where the image has no Syncthing");
 }
 
+/* Private Network (DESIGN.md 11.88): in Connections right under Sync, its
+ * value the engine's word, never dead (its page says what it needs); and no
+ * row where the image has no service's program */
+static void mesh_row(void)
+{
+	sys_ui u = { .no_mesh = true };
+	menu_row rows[MENU_MAX_ROWS];
+	menu_bufs b;
+	const char *heading;
+	pm_row ids[PM_ROWS];
+	int n, i, sync = -1, mesh = -1;
+
+	printf("the Private Network row:\n");
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) mesh = ids[i] == PM_MESH ? i : mesh;
+	ck(mesh < 0, "no row where the image has no program for it");
+	u.no_mesh = false;
+	u.mesh = "Needs Wi-Fi";
+	u.no_wifi = true;
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) {
+		if (ids[i] == PM_SYNC) sync = i;
+		if (ids[i] == PM_MESH) mesh = i;
+	}
+	ck(sync >= 0 && mesh == sync + 1 && sys_menu_tab_of(PM_MESH) == PT_CONNECTIONS, "under Sync, in Connections");
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0, mesh = -1; i < n; i++) mesh = rows[i].label && !strcmp(rows[i].label, "Private Network") ? i : mesh;
+	ck(mesh >= 0 && !strcmp(val(&rows[mesh]), "Needs Wi-Fi") && rows[mesh].live, "its value the engine's word, live");
+}
+
 static void channels_row(void)
 {
 	sys_ui u;
@@ -4613,6 +4643,7 @@ int main(void)
 	respects_max();
 	zyperos_menu_offline();
 	sync_row();
+	mesh_row();
 	look_rows();
 	clock_row();
 	zyperos_menu_online();
