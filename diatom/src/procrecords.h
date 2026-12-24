@@ -7,7 +7,11 @@
  * which folder and which files: from there on the state's records are the
  * game's. What is left, the old ones gone and the new ones in their places,
  * is done from the note, and again from it at the next start when it was cut
- * off, before the game reads a record. */
+ * off, before the game reads a record.
+ *
+ * The note also has a sum of each file, as it was and as the state has it. A
+ * ZyperOS from before the note may have run the game in between, and then its
+ * records are newer than the state's: they stay, and the load is given up. */
 #ifndef DIATOM_PROCRECORDS_H
 #define DIATOM_PROCRECORDS_H
 

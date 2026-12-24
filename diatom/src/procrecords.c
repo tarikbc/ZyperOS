@@ -32,8 +32,35 @@ static void drop_new(const char *dir)
 	closedir(d);
 }
 
-/* The note's folder, a line, then its files, a line each; its last line is
- * a "/", which is no file's name: without it the note is not whole */
+/* The sums of `from`'s files whose names start with `prefix`, a line each:
+ * `mark`, the sum, the name without the prefix */
+static bool note_sums(FILE *f, const char *from, const char *prefix, const char *mark)
+{
+	const size_t k = strlen(prefix);
+	struct dirent *e;
+	struct stat st;
+	uint64_t h;
+	char a[2048];
+	DIR *d = opendir(from);
+	bool ok = true;
+
+	if (!d) return errno == ENOENT;
+	while (ok && (e = readdir(d))) {
+		if (strncmp(e->d_name, prefix, k) || is_new(e->d_name)) continue;
+		ok = (size_t)snprintf(a, sizeof a, "%s/%s", from, e->d_name) < sizeof a && stat(a, &st) == 0;
+		if (!ok || !S_ISREG(st.st_mode)) continue;
+		ok = !strchr(e->d_name, '\n') && recsum_file(a, e->d_name + k, &h) &&
+		     fprintf(f, "%s%016llx %s\n", mark, (unsigned long long)h, e->d_name + k) > 0;
+	}
+	closedir(d);
+	return ok;
+}
+
+/* The note's folder, a line, then its files, a line each; then what each
+ * file was that is to go (WAS) and what each new one is (NEW); its last line
+ * is a "/". No file's name has one: without it the note is not whole */
+#define WAS "/o "
+#define NEW "/n "
 static bool note_write(const char *note, const char *work, const char *dir)
 {
 	char tmp[2048], up[2048], *cut;
@@ -51,6 +78,7 @@ static bool note_write(const char *note, const char *work, const char *dir)
 		ok = !strchr(e->d_name, '\n') && fprintf(f, "%s\n", e->d_name + strlen(PF_RECORD_PREFIX)) > 0;
 	}
 	closedir(d);
+	ok = ok && note_sums(f, dir, "", WAS) && note_sums(f, work, PF_RECORD_PREFIX, NEW);
 	ok = ok && fputs("/\n", f) >= 0 && fflush(f) == 0 && fsync(fileno(f)) == 0;
 	if (fclose(f) != 0) ok = false;
 	if (!ok || rename(tmp, note) != 0) { unlink(tmp); return false; }
@@ -78,7 +106,52 @@ static bool in_note(FILE *f, const char *name)
 	return false;
 }
 
-bool pr_finish(const char *note)
+/* The file `path`, `name` in the folder, is as the note says: with the sum it
+ * had before the load, or the state's */
+static bool as_noted(FILE *f, const char *path, const char *name)
+{
+	char s[1024], was[1024], new[1024];
+	uint64_t h;
+
+	if (!recsum_file(path, name, &h)) return false;
+	snprintf(was, sizeof was, WAS "%016llx %s", (unsigned long long)h, name);
+	snprintf(new, sizeof new, NEW "%016llx %s", (unsigned long long)h, name);
+	rewind(f);
+	while (line(f, s, sizeof s) && strcmp(s, "/"))
+		if (!strcmp(s, was) || !strcmp(s, new)) return true;
+	return false;
+}
+
+/* The game wrote its records since the note: the card was in a ZyperOS that
+ * does not know the note, and was played there. What a cut leaves is each file
+ * as it was, or the state's, or the state's still beside its place */
+static bool played_since(FILE *f, const char *dir)
+{
+	char  s[1024], a[2048], b[2048];
+	struct dirent *e;
+	struct stat st;
+	bool  since = false;
+	DIR  *d = opendir(dir);
+
+	if (!d) return false;
+	while (!since && (e = readdir(d))) {
+		if (is_new(e->d_name) || (size_t)snprintf(a, sizeof a, "%s/%s", dir, e->d_name) >= sizeof a ||
+		    stat(a, &st) || !S_ISREG(st.st_mode))
+			continue;
+		since = !as_noted(f, a, e->d_name);
+	}
+	closedir(d);
+	rewind(f);
+	line(f, s, sizeof s);
+	while (!since && line(f, s, sizeof s) && s[0] != '/')
+		since = (size_t)snprintf(a, sizeof a, "%s/%s", dir, s) < sizeof a &&
+		        (size_t)snprintf(b, sizeof b, "%s/%s" RECSUM_NEW, dir, s) < sizeof b &&
+		        access(a, F_OK) != 0 && access(b, F_OK) != 0;
+	return since;
+}
+
+/* `since`: the game's own records were left, for they are newer */
+static bool finish(const char *note, bool *since)
 {
 	char  dir[1024], s[1024], a[2048], b[2048];
 	struct dirent *e;
@@ -87,14 +160,20 @@ bool pr_finish(const char *note)
 	DIR  *d;
 	FILE *f = fopen(note, "re");
 
+	*since = false;
 	if (!f) return errno == ENOENT;
 	if (line(f, dir, sizeof dir))
 		while (line(f, s, sizeof s)) whole = !strcmp(s, "/");
 	/* Never half a note: it was renamed to here whole */
 	if (!whole) { fclose(f); return false; }
+	if ((*since = played_since(f, dir))) {
+		fclose(f);
+		drop_new(dir);
+		return unlink(note) == 0;
+	}
 	rewind(f);
 	line(f, s, sizeof s);
-	while (line(f, s, sizeof s) && strcmp(s, "/")) {
+	while (line(f, s, sizeof s) && s[0] != '/') {
 		if ((size_t)snprintf(a, sizeof a, "%s/%s" RECSUM_NEW, dir, s) >= sizeof a ||
 		    (size_t)snprintf(b, sizeof b, "%s/%s", dir, s) >= sizeof b ||
 		    /* In its place already, before the cut */
@@ -118,12 +197,20 @@ bool pr_finish(const char *note)
 	return ok && unlink(note) == 0;
 }
 
+bool pr_finish(const char *note)
+{
+	bool since;
+
+	return finish(note, &since);
+}
+
 bool pr_put(const char *work, const char *dir, const char *note)
 {
 	char a[2048], b[2048];
 	struct dirent *e;
 	DIR *d;
 	bool ok = true;
+	bool  since;
 
 	/* One that was cut off is not this one's to forget */
 	if (!pr_finish(note) || !(d = opendir(work))) return false;
@@ -143,7 +230,7 @@ bool pr_put(const char *work, const char *dir, const char *note)
 		drop_new(dir);
 		return false;
 	}
-	if (pr_finish(note)) return true;
+	if (finish(note, &since) && !since) return true;
 	/* The game that ran goes on and writes its own again: a later start must
 	 * not put these over them */
 	unlink(note);

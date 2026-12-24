@@ -139,6 +139,44 @@ int main(void)
 	}
 	CHECK(ok && n > 3, "the finishing cut off as well, and finished");
 
+	/* Cut off, then played in a ZyperOS that does not know the note: a file
+	 * written, a file made, or a file of the state's deleted */
+	for (ok = true, n = 0; n < 60; n++) {
+		int k, done = 0;
+
+		for (k = 0; k < 3; k++) {
+			char  p1[700];
+			bool  noted;
+			pid_t p;
+
+			old_ones();
+			fflush(stdout);
+			if (!(p = fork())) { g_left = n; _exit(pr_put(work, dir, note) ? 0 : 1); }
+			waitpid(p, &st, 0);
+			done = WIFEXITED(st) && WEXITSTATUS(st) == 0;
+			noted = access(note, F_OK) == 0;
+			if (k == 0) put(dir, "a.1", "played on");
+			if (k == 1) put(dir, "c.1", "played on");
+			if (k == 2) {
+				snprintf(p1, sizeof p1, "%s/a.1", dir);
+				unlink(p1);
+				snprintf(p1, sizeof p1, "%s/a.1" RECSUM_NEW, dir);
+				unlink(p1);
+			}
+			if (!pr_finish(note) || access(note, F_OK) == 0) ok = false;
+			if (k == 0 && !is("a.1", "played on")) ok = false;
+			if (k == 1 && !is("c.1", "played on")) ok = false;
+			snprintf(p1, sizeof p1, "%s/a.1", dir);
+			if (k == 2 && access(p1, F_OK) == 0) ok = false;
+			snprintf(p1, sizeof p1, "%s/a.rms" RECSUM_NEW, dir);
+			if (noted && access(p1, F_OK) == 0) ok = false;
+			if (!ok) { printf("  cut before step %d, change %d: the state's went over what was played\n", n, k); break; }
+		}
+		if (!ok || done) break;
+	}
+	CHECK(ok && n > 5 && n < 60, "cut before any step, then played without the note: what was played stays");
+	unlink(note);
+
 	/* A card that takes no new file */
 	old_ones();
 	if (geteuid()) {

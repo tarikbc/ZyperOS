@@ -32,6 +32,24 @@ static inline bool recsum_folder(const char *dir)
 	       strcmp(game + 1, ".") && strcmp(game + 1, "..") && !strstr(dir, "/../");
 }
 
+/* A sum of one file: `name`, and all the bytes at `path`. False: it could not
+ * be read */
+static inline bool recsum_file(const char *path, const char *name, uint64_t *h)
+{
+	uint8_t buf[8192];
+	ssize_t got, i;
+	int     fd = open(path, O_RDONLY | O_CLOEXEC);
+
+	*h = 0xcbf29ce484222325ULL;   /* FNV-1a */
+	if (fd < 0) return false;
+	/* The name's 0 too, so no name and bytes run into each other */
+	for (i = 0; i <= (ssize_t)strlen(name); i++) *h = (*h ^ (uint8_t)name[i]) * 0x100000001b3ULL;
+	while ((got = read(fd, buf, sizeof buf)) > 0)
+		for (i = 0; i < got; i++) *h = (*h ^ buf[i]) * 0x100000001b3ULL;
+	close(fd);
+	return got == 0;
+}
+
 /* A sum of `dir`'s files, their names and all their bytes, in any order, and
  * how many: those whose name starts with `prefix`, which is not part of the
  * name. A folder that is not there has none. False: something in it could not
@@ -48,12 +66,9 @@ static inline bool recsum(const char *dir, const char *prefix, uint64_t *sum, ui
 	for (errno = 0; ok && (e = readdir(d)); errno = 0) {
 		const char *name = e->d_name + strlen(prefix);
 		size_t   n = strlen(e->d_name), k = strlen(RECSUM_NEW);
-		uint64_t h = 0xcbf29ce484222325ULL;   /* FNV-1a */
-		uint8_t  buf[8192];
+		uint64_t h;
 		char     path[2048];
 		struct stat st;
-		ssize_t  got = 0, i;
-		int      fd;
 
 		if (strncmp(e->d_name, prefix, strlen(prefix)) || (n > k && !strcmp(e->d_name + n - k, RECSUM_NEW)))
 			continue;
@@ -62,13 +77,7 @@ static inline bool recsum(const char *dir, const char *prefix, uint64_t *sum, ui
 			break;
 		}
 		if (!S_ISREG(st.st_mode)) continue;
-		/* The name's 0 too, so no name and bytes run into each other */
-		for (i = 0; i <= (ssize_t)strlen(name); i++) h = (h ^ (uint8_t)name[i]) * 0x100000001b3ULL;
-		if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) { ok = false; break; }
-		while ((got = read(fd, buf, sizeof buf)) > 0)
-			for (i = 0; i < got; i++) h = (h ^ buf[i]) * 0x100000001b3ULL;
-		close(fd);
-		if (got < 0) ok = false;
+		if (!recsum_file(path, name, &h)) { ok = false; break; }
 		*sum += h;
 		++*files;
 	}
