@@ -19,25 +19,14 @@ static int g_left = -1;
 static void step(void) { if (g_left >= 0 && g_left-- == 0) _exit(9); }
 /* The rename that the cut leaves with both names */
 static int g_twin = -1;
-/* A name that shares its data with another one in its folder that is not a
- * hidden one is deleted or written over: on a card that takes the other's */
+/* A name that shares its data with another one, a hidden one too, is deleted
+ * or written over: on a card that takes the other's */
 static bool g_harm;
 static void alone(int at, const char *name)
 {
-	struct stat st, o;
-	struct dirent *e;
-	const char *leaf = strrchr(name, '/');
-	char up[2048];
-	DIR *d;
+	struct stat st;
 
-	if (fstatat(at, name, &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode) || st.st_nlink < 2) return;
-	snprintf(up, sizeof up, "%.*s", leaf ? (int)(leaf - name) : 1, leaf ? name : ".");
-	if (!(d = fdopendir(openat(at, up, O_RDONLY | O_DIRECTORY)))) return;
-	while ((e = readdir(d)))
-		if (e->d_name[0] != '.' && strcmp(e->d_name, leaf ? leaf + 1 : name) &&
-		    !fstatat(dirfd(d), e->d_name, &o, 0) && o.st_ino == st.st_ino)
-			g_harm = true;
-	closedir(d);
+	if (!fstatat(at, name, &st, AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) && st.st_nlink > 1) g_harm = true;
 }
 static int cut_renameat(int da, const char *a, int db, const char *b)
 {
