@@ -158,7 +158,7 @@ point leaves a state the next start finishes:
 
 A staged folder whose `MIN-SYSTEM` is newer than the system that runs is
 removed, and the update log says so: it was fetched while the newer system of
-the other slot ran for one time.
+the other slot ran for one time. The system's own folder always goes in.
 
 1. The launcher's own state in its folder (`.last`, `.playing`: where it was,
    what was playing) is copied into the new folder.

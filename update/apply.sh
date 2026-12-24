@@ -110,9 +110,11 @@ prev_ok() {
 # Whether a folder needs a newer system than this one: its MIN-SYSTEM, in $min
 # (mk/payload.sh). One staged while a newer system ran for one time says so. By
 # the numbers alone, as prev_ok: a test build counts as its version. A folder
-# that does not say goes in as before.
+# that does not say goes in as before, and so does the system's own: removed,
+# the image's would be copied again at every start.
 needs_newer() {
 	min=
+	[ "$(cat "$1/VERSION" 2>/dev/null)" != "$SYS_VER" ] || return 1
 	[ -f "$1/MIN-SYSTEM" ] && read -r min < "$1/MIN-SYSTEM" && [ "$SYS_V" -gt 0 ] || return 1
 	version_num "$min" && [ "$v" -gt "$SYS_V" ]
 }

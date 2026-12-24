@@ -647,13 +647,13 @@ expect "  ...a request that names no system is taken as before" "$(both)" "0.2.0
 
 # A staged folder says which system it needs (its MIN-SYSTEM): one that was
 # got while a newer system ran for one time does not go in on the older one
-staged() { # staged MIN-SYSTEM: 0.2.0 staged beside 0.1.0, on system 0.1.0
+staged() { # staged MIN-SYSTEM [SYSTEM]: 0.2.0 staged beside 0.1.0, on system 0.1.0
 	folders 0.1.0 0.1.0 0.1.0
 	rm -rf "$CARD/ZyperOS.next"; cp -R "$CARD/ZyperOS" "$CARD/ZyperOS.next"
 	echo 0.2.0 | tee "$CARD/ZyperOS.next/VERSION" > "$CARD/ZyperOS.next/.ready"
 	if [ -n "$1" ]; then echo "$1" > "$CARD/ZyperOS.next/MIN-SYSTEM"; else rm -f "$CARD/ZyperOS.next/MIN-SYSTEM"; fi
 	echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
-	printf 'version 0.1.0\nupdate 1\n' > "$T/system"
+	printf 'version %s\nupdate 1\n' "${2:-0.1.0}" > "$T/system"
 	printf 'state ready\nversion 0.2.0\n' > "$CARD/.userdata/pixel2/update/status"
 	rm -f "$CARD/ZyperOS/.trial" "$CARD/ZyperOS.next/.trial" "$RB" "$CARD/.userdata/pixel2/update/result"
 	apply
@@ -667,7 +667,10 @@ staged 0.1.0
 expect "  ...one that runs on this system goes in" "$got" "0.2.0:"
 staged ""
 expect "  ...and one that does not say, as before" "$got" "0.2.0:"
+staged 0.2.1 0.2.0
+expect "  ...and the system's own always does, whatever it says" "$got" "0.2.0:"
 rm -rf "$CARD/ZyperOS.prev" "$CARD/ZyperOS.next"; rm -f "$CARD/ZyperOS/.trial"
+printf 'version 0.1.0\nupdate 1\n' > "$T/system"
 echo 0.1.0 | tee "$CARD/ZyperOS/VERSION" > "$CARD/ZyperOS/MIN-SYSTEM"
 
 # A folder that came with a system (.system, zyperos.init's seed_staged) and is
