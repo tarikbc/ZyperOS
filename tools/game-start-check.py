@@ -27,7 +27,8 @@ it, is the same each way. Then: a game that dies at every start is tried
 twice and not again, and the shelf says it stopped; one that dies as it is
 played ends at the shelf, which says so, and its next start goes on from the
 state it had, while one asked to stop that dies on its way out is not spoken
-of; a launcher with no Diatom to start comes back to the
+of; a core that dies in its first Vulkan frame has the same press go on with
+OpenGL ES; a launcher with no Diatom to start comes back to the
 shelf; and what the games' own lines were checked for before:
 
 - the PSP game gets frameskip=late, and not screens=;
@@ -213,6 +214,15 @@ def each_way(tag):
     got, n, log = start(env, tag, up=True, ends='quit', more={'ZYPEROS_AUTOSTOP_S': '1'})
     check('one asked to stop that dies on its way out: nothing said',
           n == 1 and 'exit: back' in log and 'reason=crash' in log and 'launch: said' not in log, (n, log[-600:]))
+    # The core dies in its first Vulkan frame, after RUNNING: the same press
+    # goes on with OpenGL ES, and so does the next one
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('a core that dies as it starts on Vulkan: at once again, on OpenGL ES, and nothing said',
+          n == 2 and run_keys(got).get('novulkan') == '1' and 'launch: said' not in log,
+          (n, run_keys(got).get('novulkan'), log[-600:]))
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('  and the next start is on OpenGL ES', n == 1 and run_keys(got).get('novulkan') == '1',
+          (n, run_keys(got).get('novulkan'), log[-600:]))
     (ALL / tag / 'root/diatom').unlink()
     got, n, log = start(env, tag)
     check('no Diatom to start: the shelf, which says so',

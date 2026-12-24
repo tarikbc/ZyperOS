@@ -227,6 +227,12 @@ void diatom_vk_frame(void);
 void diatom_vk_idle(void);
 void diatom_vk_end(void);
 bool diatom_vk_booting(void);
+/* Vulkan is being checked or started, or is up with no frame of the core's
+ * yet: a crash now is a failed Vulkan start (crashline.h). Reads two words,
+ * for the crash handler. */
+bool diatom_vk_unproven(void);
+/* Whether this game may draw with Vulkan (RUN novulkan=, --no-vulkan) */
+void diatom_vk_allow(bool on);
 /* The port shows the images the core draws into. False: they were refused,
  * or the core made none, and Vulkan is not tried again this run. */
 bool diatom_vk_shown(void);
@@ -546,6 +552,9 @@ typedef struct {
 	 * frame it is paused at and PAUSED. Absent or anything but "1", it runs
 	 * at once, as ever */
 	int  paused;
+	/* RUN novulkan=1: this game's Vulkan start crashed Diatom before
+	 * (crashline.h, draw=vulkan), so it draws with OpenGL ES */
+	int  novulkan;
 	/* RUN ffspeed= and SETHOTKEYS ffspeed=: the speed the Fast Forward
 	 * hotkey (ffwd) turns on from 1x, "1.5", "2", "3" or "max"; absent or
 	 * anything else, 2x */

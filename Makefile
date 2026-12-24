@@ -1506,6 +1506,15 @@ build-native/startfail-check: tools/startfail-check.c src/startfail.c src/startf
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/startfail-check.c src/startfail.c $(I18N_SRC)
 
+# A game whose Vulkan start crashed draws with OpenGL ES until the next
+# version (src/vkstart.h). No SDL, no database.
+check-vkstart: build-native/vkstart-check
+	@./build-native/vkstart-check
+
+build-native/vkstart-check: tools/vkstart-check.c src/vkstart.c src/vkstart.h src/db.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/vkstart-check.c src/vkstart.c
+
 # The on-screen keyboard's d-pad: down from the grid onto the action row under
 # a column, up from an action key onto the column under its center, the wraps
 # at every edge, and the action keys' labels on each layer; and the number

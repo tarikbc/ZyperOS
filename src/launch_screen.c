@@ -59,6 +59,7 @@
 #include "shotname.h"
 #include "startfail.h"
 #include "coreopts_page.h"
+#include "vkstart.h"
 #include "stats.h"
 #include "strength.h"
 #include "ui.h"
@@ -1121,6 +1122,10 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	if (strcmp(saves_dir, save) && strlen(keys) + strlen(saves_dir) + 8 <= sizeof keys)
 		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%ssaves=%s",
 		         keys[0] ? "\t" : "", saves_dir);
+	/* Its Vulkan start crashed on this version: OpenGL ES (vkstart.h) */
+	if (vkstart_failed(s->tag, romfile, ZYPEROS_VERSION) && strlen(keys) + 12 <= sizeof keys)
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%snovulkan=1",
+		         keys[0] ? "\t" : "");
 	if (keys[0]) plat_resident_run_keys(keys);
 	rm_format(&sent, map, sizeof map);
 	plat_resident_map(strcmp(map, "identity") ? map : "");
@@ -1190,7 +1195,7 @@ static void launch_on(app *a)
 	bool died = false;
 	/* It died as it was played, with nobody asking it to stop; and there was
 	 * no Diatom to give it to */
-	bool by_itself = false, no_diatom = false;
+	bool by_itself = false, no_diatom = false, vk_crashed;
 	/* Diatom said its core would not load (src/startfail.h): the shelf says
 	 * so, and it is not tried again in a Diatom that would fail the same way */
 	bool core_said = false;
@@ -1748,9 +1753,19 @@ static void launch_on(app *a)
 			resident = (r == RES_EXIT);
 			died = plat_resident_crashed() || (r == RES_DEAD && (plat_resident_started() ||
 			       !plat_resident_error()[0] || !strcmp(plat_resident_error(), "crash")));
-			start_failed = (died || r == RES_DEAD) && !plat_resident_started() &&
+			/* Its core crashed as it started on Vulkan, which can be after
+			 * RUNNING, in its first frame: no more a game played than one
+			 * that never ran, so it is tried again, on OpenGL ES now */
+			vk_crashed = plat_resident_vulkan_crashed();
+			if (vk_crashed) {
+				vkstart_note(s->tag, romfile, ZYPEROS_VERSION);
+				fprintf(stderr, "launch: %s crashed as it started on Vulkan; OpenGL ES from now on\n",
+				        romfile);
+			}
+			start_failed = (died || r == RES_DEAD) && (vk_crashed || !plat_resident_started()) &&
 			               !plat_resident_stop_asked() && !plat_run_power_pressed() && !plat_terminating();
-			by_itself = died && plat_resident_started() && !plat_resident_stop_asked();
+			by_itself = died && !start_failed && plat_resident_started() && !plat_resident_stop_asked();
+			if (vk_crashed) resident = false;
 			/* A game that stopped by itself with cheats on asks at its next
 			 * start whether to start without them */
 			cheats_game_end(died);

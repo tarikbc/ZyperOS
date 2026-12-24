@@ -25,6 +25,7 @@
 #include "cheats.h"
 #include "cheevos.h"
 #include "chord.h"
+#include "crashline.h"
 #include "diatom.h"
 #include "emumeter.h"
 #include "levels.h"
@@ -121,6 +122,7 @@ typedef struct diatom_session {
 	const char   *saves;
 	/* RUN paused=1: the game starts paused on its first frame (start_paused) */
 	bool          paused;
+	bool          no_vulkan;    /* RUN novulkan=1, --no-vulkan: OpenGL ES (diatom_vk_allow) */
 } diatom_session;
 
 static bool game_msg(const diatom_msg *m);
@@ -780,27 +782,6 @@ static void terminate_init(void)
 enum { PHASE_IDLE, PHASE_LOADING, PHASE_RUNNING };
 static volatile sig_atomic_t g_phase;
 
-/* Complete lines, one per signal per phase, because a handler cannot build a
- * string: snprintf is not async-signal-safe. Repetitive on purpose - the
- * alternative is assembling the line in pieces, and a torn write would put a
- * malformed message on the socket at the worst possible moment.
- *
- * `signal=` is an extra key, which the protocol makes free: unknown keys are
- * ignored, so an older launcher sees a plain crash and a newer one can log
- * which signal it was. That name is the only trace that survives - the process
- * is about to die, and nothing else records it. */
-static const struct {
-	int         sig;
-	const char *running;   /* crashed after RUNNING: it ran and stopped */
-	const char *loading;   /* crashed before RUNNING: it never started */
-} crash_lines[] = {
-	{ SIGSEGV, "EXIT\treason=crash\tsignal=SIGSEGV\n", "ERROR\tcode=crash\tmsg=SIGSEGV\n" },
-	{ SIGBUS,  "EXIT\treason=crash\tsignal=SIGBUS\n",  "ERROR\tcode=crash\tmsg=SIGBUS\n"  },
-	{ SIGILL,  "EXIT\treason=crash\tsignal=SIGILL\n",  "ERROR\tcode=crash\tmsg=SIGILL\n"  },
-	{ SIGFPE,  "EXIT\treason=crash\tsignal=SIGFPE\n",  "ERROR\tcode=crash\tmsg=SIGFPE\n"  },
-	{ SIGABRT, "EXIT\treason=crash\tsignal=SIGABRT\n", "ERROR\tcode=crash\tmsg=SIGABRT\n" },
-};
-
 /* Where it died, for whoever reads the log: the faulting address, the
  * instruction, and the executable mappings to place it in a library. All of
  * it with write(), open() and read(), which are async-signal-safe; formatting
@@ -859,19 +840,11 @@ static void crash_where(siginfo_t *si, void *uc)
  * be a power cycle. */
 static void on_crash(int sig, siginfo_t *si, void *uc)
 {
-	size_t i;
-
 	/* PHASE_IDLE says no game was in flight, so there is nothing to report
 	 * about one. Diatom dying between sessions reaches the launcher as the
 	 * socket closing, which the protocol already relies on for liveness. */
 	if (g_phase != PHASE_IDLE)
-		for (i = 0; i < sizeof crash_lines / sizeof crash_lines[0]; i++)
-			if (crash_lines[i].sig == sig) {
-				diatom_proto_emit_fatal(g_phase == PHASE_RUNNING
-				                        ? crash_lines[i].running
-				                        : crash_lines[i].loading);
-				break;
-			}
+		diatom_proto_emit_fatal(crash_line(sig, g_phase == PHASE_RUNNING, diatom_vk_unproven()));
 
 	/* Player 2's file goes with the game, so p2d is not left serving a
 	 * picture that will never move again (player2.h) */
@@ -908,9 +881,9 @@ static void on_exit_hook(void)
 	p2_abandon();
 	if (g_phase == PHASE_IDLE) return;
 	if (g_phase == PHASE_RUNNING)
-		diatom_proto_send("EXIT\treason=crash\tmsg=core called exit");
+		diatom_proto_send("EXIT\treason=crash\tmsg=core called exit%s", CRASH_DRAW(diatom_vk_unproven()));
 	else
-		diatom_proto_send("ERROR\tcode=crash\tmsg=core called exit");
+		diatom_proto_send("ERROR\tcode=crash\tmsg=core called exit%s", CRASH_DRAW(diatom_vk_unproven()));
 }
 
 /* 64 KB, a fixed size rather than SIGSTKSZ: since glibc 2.34 that expands to a
@@ -920,6 +893,7 @@ static char g_crash_stack[65536];
 
 static void install_crash_handlers(void)
 {
+	static const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };   /* crashline.h's */
 	static stack_t ss;
 	struct sigaction sa;
 	size_t i;
@@ -951,8 +925,8 @@ static void install_crash_handlers(void)
 	 * then cannot re-enter it, and the kernel kills us outright instead. That
 	 * is the right outcome - it is already the second failure. */
 	sigfillset(&sa.sa_mask);
-	for (i = 0; i < sizeof crash_lines / sizeof crash_lines[0]; i++)
-		sigaction(crash_lines[i].sig, &sa, NULL);
+	for (i = 0; i < sizeof sigs / sizeof sigs[0]; i++)
+		sigaction(sigs[i], &sa, NULL);
 
 	atexit(on_exit_hook);
 }
@@ -4740,6 +4714,7 @@ static int run_session(const diatom_session *sn)
 	int rc;
 
 	g_phase = PHASE_LOADING;
+	diatom_vk_allow(!sn->no_vulkan);
 	/* Off for every game until the launcher asks (player2.h) */
 	p2_set(false, 0, 0);
 	diatom_input_set_same(false);
@@ -4787,6 +4762,7 @@ int main(int argc, char **argv)
 	int  start_strength = 100;
 	long limit = 0;
 	int i, start_mode = -1, console = 0;
+	bool no_vulkan = false;
 
 	for (i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--core") && i + 1 < argc) core_path = argv[++i];
@@ -4794,6 +4770,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--system") && i + 1 < argc) g_policy.system_dir = argv[++i];
 		else if (!strcmp(argv[i], "--save") && i + 1 < argc) g_policy.save_dir = argv[++i];
 		else if (!strcmp(argv[i], "--saves") && i + 1 < argc) saves_dir = argv[++i];
+		else if (!strcmp(argv[i], "--no-vulkan")) no_vulkan = true;
 		else if (!strcmp(argv[i], "--language") && i + 1 < argc)
 			g_policy.language = language_from_code(argv[++i]);
 		else if (!strcmp(argv[i], "--frames") && i + 1 < argc) limit = strtol(argv[++i], NULL, 10);
@@ -5081,6 +5058,7 @@ int main(int argc, char **argv)
 			 * game, so a Diatom that has restarted has it again */
 			diatom_port_panel(m.panel_h_um);
 			sn.paused = m.paused != 0;
+			sn.no_vulkan = m.novulkan != 0;
 			sn.mode   = start_mode;
 			sn.filter = start_filter;
 			sn.strength = start_strength;
@@ -5117,7 +5095,7 @@ int main(int argc, char **argv)
 			.stick_pad = stick_pad,
 			.lstick_dpad = lstick_dpad,
 			.pace_smooth = !strcmp(pace, "smooth"),
-			.saves = saves_dir,
+			.saves = saves_dir, .no_vulkan = no_vulkan,
 		};
 		int rc = run_session(&sn);
 		if (rc) return rc;

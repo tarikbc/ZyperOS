@@ -371,6 +371,7 @@ static void parse_line(char *line, diatom_msg *out)
 			out->panel_h_um = (int)strtol(v, NULL, 10);
 		/* RUN's: the game starts paused (diatom.h) */
 		else if (!strcmp(field, "paused")) out->paused = (strcmp(v, "1") == 0);
+		else if (!strcmp(field, "novulkan")) out->novulkan = (strcmp(v, "1") == 0);
 		else if (!strcmp(field, "layout"))
 			snprintf(out->layout, sizeof out->layout, "%s", v);
 		else if (!strcmp(field, "swap")) snprintf(out->swap, sizeof out->swap, "%s", v);

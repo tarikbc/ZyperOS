@@ -26,6 +26,7 @@
  * and the log says which step failed and why. */
 #include <dlfcn.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -372,6 +373,14 @@ out:
 }
 
 static int g_ready = -1;   /* the check's answer this run: -1 not tried */
+static bool g_allowed = true;            /* this game may (diatom_vk_allow) */
+static volatile sig_atomic_t g_trying;   /* in the check or in a core's start */
+
+void diatom_vk_allow(bool on)
+{
+	g_allowed = on;
+	if (!on) logf_(DIATOM_LOG_INFO, "vk: this game's Vulkan start crashed before; it draws with OpenGL ES");
+}
 
 bool diatom_vk_offered(const diatom_port_caps *caps)
 {
@@ -389,9 +398,11 @@ bool diatom_vk_ready(const diatom_port_caps *caps)
 	uint32_t non = 0, qf = 0;
 	uint64_t t0 = diatom_port_now_us();
 
+	if (!g_allowed) return false;
 	if (g_ready >= 0) return g_ready;
 	if (!diatom_vk_offered(caps)) return false;   /* not tried: never offered */
 	g_ready = 0;
+	g_trying = 1;
 	diatom_port_vk_env(true);
 	if (!vk_open(why, sizeof why)) goto out;
 	step = "the instance";
@@ -423,6 +434,7 @@ out:
 	if (dev) p_vkDestroyDevice(dev, NULL);
 	if (inst) p_vkDestroyInstance(inst, NULL);
 	vk_close();
+	g_trying = 0;
 	if (g_ready)
 		logf_(DIATOM_LOG_INFO, "vk: the Vulkan check passed in %llu ms: Vulkan cores draw with it",
 		      (unsigned long long)((diatom_port_now_us() - t0) / 1000));
@@ -608,6 +620,7 @@ bool diatom_vk_start(const diatom_gpu_spec *spec)
 	memset(g_image, 0, sizeof g_image);
 	__atomic_store_n(&g_drew, false, __ATOMIC_RELAXED);
 	diatom_port_vk_env(true);
+	g_trying = 1;
 	if (!vk_open(why, sizeof why)) goto fail;
 	g_inst = vk_instance(g_neg && g_neg->get_application_info ? g_neg->get_application_info() : NULL,
 	                     why, sizeof why);
@@ -680,6 +693,7 @@ bool diatom_vk_start(const diatom_gpu_spec *spec)
 		goto fail;
 	}
 	g_live = true;
+	g_trying = 0;            /* from here g_live and g_drew say it */
 	logf_(DIATOM_LOG_INFO, "vk: the core's Vulkan device is up, queue family %u", g_iface.queue_index);
 	return true;
 fail:
@@ -690,6 +704,7 @@ fail:
 	/* What was made stays until the core has put its game down, which frees
 	 * its own things on this device (hw.c, then diatom_vk_end) */
 	g_live = true;
+	g_trying = 0;
 	return false;
 }
 
@@ -749,6 +764,11 @@ void diatom_vk_end(void)
 bool diatom_vk_booting(void)
 {
 	return g_live && !__atomic_load_n(&g_drew, __ATOMIC_RELAXED);
+}
+
+bool diatom_vk_unproven(void)
+{
+	return g_trying || diatom_vk_booting();
 }
 
 const void *diatom_vk_interface(void)
