@@ -108,6 +108,11 @@ static bool d_stylus, d_swap;
  * the in-game Controls tab's Rumble row. Off at every RUN. */
 static bool d_rumble_asked;
 
+/* The launcher has asked the game to stop: every way it does so is this line */
+static bool d_stop_asked;
+
+bool plat_resident_stop_asked(void) { return d_stop_asked; }
+
 static bool dsend(const char *fmt, ...)
 {
 	char line[4096];
@@ -121,6 +126,7 @@ static bool dsend(const char *fmt, ...)
 	if (n < 0) return false;
 	if (n >= (int)sizeof line - 1) n = (int)sizeof line - 2;
 	if (n == 0 || line[n - 1] != '\n') line[n++] = '\n';
+	if (n == 5 && !memcmp(line, "STOP", 4)) d_stop_asked = true;
 	/* send and MSG_NOSIGNAL, not write. Nothing in this process ignores
 	 * SIGPIPE, so a write into a connection Diatom had closed - it restarted,
 	 * or a newer client displaced this one - killed the launcher outright,
@@ -357,6 +363,20 @@ bool plat_resident_wait_gone(unsigned max_ms)
  * for GET_LANGUAGE at its load; a new process is how they follow MENU >
  * Language. launch_screen.c's respawn_resident is the same start, after a
  * game or a crash. */
+/* The last Diatom started here, and when. How long it may take to answer:
+ * cold it takes well under a second on the slowest handheld; this is for a
+ * card that is slow to read, and is only spent while the process is there. */
+#define RESIDENT_START_MS 10000
+static long d_started;
+static unsigned d_started_at;
+
+/* It is there and still within its time: starting, not stuck */
+static bool d_starting(void)
+{
+	return d_started > 0 && plat_now_ms() - d_started_at < RESIDENT_START_MS &&
+	       kill((pid_t)d_started, 0) == 0;
+}
+
 void plat_resident_restart(void)
 {
 	char elf[512], save[512], bios[512], cores[512];
@@ -367,6 +387,7 @@ void plat_resident_restart(void)
 
 	pid = diatom_pid();
 	dclose();
+	d_started = 0;
 	if (pid > 0) {
 		kill(pid, SIGTERM);
 		if (!plat_resident_wait_gone(3000)) {
@@ -392,6 +413,8 @@ void plat_resident_restart(void)
 	argv[10] = (char *)lang_code(i18n_lang());
 	argv[11] = NULL;
 	started = plat_spawn_detached_pid(argv, NULL, P_ROOT);
+	d_started = started;
+	d_started_at = plat_now_ms();
 	if (started <= 0)
 		fprintf(stderr, "resident emulator: would not restart: %s\n",
 		        strerror(errno));
@@ -415,10 +438,23 @@ bool plat_resident_await(unsigned max_ms, unsigned *waited_ms)
 
 	*waited_ms = 0;
 	while (!dconnect()) {
-		if (plat_now_ms() - t0 >= max_ms || !diatom_running()) return false;
+		if (!d_starting() && (plat_now_ms() - t0 >= max_ms || !diatom_running())) return false;
 		usleep(20000);
 	}
 	*waited_ms = plat_now_ms() - t0;
+	return true;
+}
+
+bool plat_resident_start(void)
+{
+	unsigned waited;
+
+	plat_resident_restart();
+	if (!plat_resident_await(0, &waited)) {
+		fprintf(stderr, "resident emulator: the new one does not answer\n");
+		return false;
+	}
+	fprintf(stderr, "resident emulator: the new one answered after %u ms\n", waited);
 	return true;
 }
 
@@ -665,7 +701,7 @@ bool plat_resident_send(const plat_game_run *run)
 	d_got_running = 0;
 	d_start_err_set = 0;
 	d_errcode[0] = '\0';
-	d_lock_asked = false;
+	d_lock_asked = d_stop_asked = false;
 
 	{
 		char *l;

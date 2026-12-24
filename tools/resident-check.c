@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -35,11 +36,13 @@ const char *P_ROOT = "/tmp";
 const char *P_CARD = "/tmp";
 lang i18n_lang(void) { return LANG_EN; }
 const char *lang_code(lang l) { (void)l; return "en"; }
+/* The Diatom plat_resident_restart starts, for the checks of its start */
+static long (*new_diatom)(char *const argv[]);
 long plat_spawn_detached_pid(char *const argv[], const char *const envkv[],
                              const char *workdir)
 {
-	(void)argv; (void)envkv; (void)workdir;
-	return -1;
+	(void)envkv; (void)workdir;
+	return new_diatom ? new_diatom(argv) : -1;
 }
 
 /* What plat_resident_sync_line is given to wait for an answer the fake Diatom sends: it returns
@@ -410,6 +413,74 @@ static int refused_by(const char *error, plat_start_error *e, bool *got, int mod
 	return r;
 }
 
+/* A Diatom that takes 300 ms to answer, as a cold one does, and one that is
+ * gone at once. Reaped by the system, not here: a child's end is not a zombie
+ * that still counts as there (SIGCHLD ignored). */
+static long slow_diatom(char *const argv[])
+{
+	pid_t pid = fork();
+
+	if (pid == 0) {
+		struct sockaddr_un a;
+		int l = socket(AF_UNIX, SOCK_STREAM, 0);
+
+		usleep(300 * 1000);
+		memset(&a, 0, sizeof a);
+		a.sun_family = AF_UNIX;
+		snprintf(a.sun_path, sizeof a.sun_path, "%s", argv[2]);
+		if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 1) != 0) _exit(1);
+		fake_diatom(l);
+	}
+	return pid;
+}
+
+static long dying_diatom(char *const argv[])
+{
+	pid_t pid = fork();
+
+	(void)argv;
+	if (pid == 0) _exit(1);
+	return pid;
+}
+
+/* plat_resident_start, and a game asked for right after a restart */
+static void check_start(void)
+{
+	char root[64], elf[80], path[80], pidfile[80];
+	const char *was_root = P_ROOT;
+	unsigned t0, waited;
+	FILE *f;
+
+	snprintf(root, sizeof root, "/tmp/zyperos-resident-start-%d", (int)getpid());
+	snprintf(elf, sizeof elf, "%s/diatom", root);
+	snprintf(path, sizeof path, "%s/d.sock", root);
+	snprintf(pidfile, sizeof pidfile, "%s/d.pid", root);
+	mkdir(root, 0755);
+	if ((f = fopen(elf, "w"))) fclose(f);
+	chmod(elf, 0755);
+	setenv("ZYPEROS_DIATOM_SOCKET", path, 1);
+	setenv("ZYPEROS_DIATOM_PIDFILE", pidfile, 1);
+	signal(SIGCHLD, SIG_IGN);
+	P_ROOT = root;
+
+	printf("a new Diatom started for a game:\n");
+	new_diatom = slow_diatom;
+	CHECK(plat_resident_start(), "one that takes 300 ms to answer is waited for");
+	plat_resident_restart();
+	CHECK(plat_resident_await(0, &waited) && waited >= 100,
+	      "a game asked for right after a restart waits for it too, and starts no other");
+	new_diatom = dying_diatom;
+	t0 = plat_now_ms();
+	CHECK(!plat_resident_start(), "one that is gone at once is not");
+	new_diatom = NULL;
+	CHECK(!plat_resident_start() && plat_now_ms() - t0 < 5000, "nor is one that could not start");
+
+	signal(SIGCHLD, SIG_DFL);
+	P_ROOT = was_root;
+	unsetenv("ZYPEROS_DIATOM_PIDFILE");
+	unlink(elf); unlink(path); unlink(pidfile); rmdir(root);
+}
+
 int main(void)
 {
 	char path[64], out[256];
@@ -715,6 +786,8 @@ int main(void)
 		unsetenv("ZYPEROS_DIATOM_PIDFILE");
 		unlink(pf);
 	}
+
+	check_start();
 
 	if (failures) { printf("%d resident check(s) failed\n", failures); return 1; }
 	printf("ok: the resident's answers\n");

@@ -4610,11 +4610,11 @@ check-recents-played: native
 check-playtime-frames: native
 	@python3 tools/playtime-frames-check.py
 
-# A late frame left undrawn reaches Diatom when the launcher starts a Diatom
-# of its own for the game (no resident one), as RUN's frameskip=late does
-.PHONY: check-lateskip-launch
-check-lateskip-launch: native
-	@python3 tools/lateskip-launch-check.py
+# A game gets the same lines from the launcher whether its Diatom was up, had to
+# be started, or died as it loaded the game
+.PHONY: check-game-start
+check-game-start: native
+	@python3 tools/game-start-check.py
 
 # A game starts on a core that opens it (config/systems.cfg's takes lines,
 # src/main.c core_game_get)

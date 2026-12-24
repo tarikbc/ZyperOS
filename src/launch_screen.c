@@ -18,6 +18,7 @@
 #include "ctl.h"
 #include "hkstore.h"
 #include "ctl_channel.h"
+#include "device.h"
 #include "dl_screen.h"
 #include "dlq.h"
 #include "dscache.h"
@@ -88,26 +89,15 @@
 /* Bring the resident emulator back.
  *
  * With one process per game a core that segfaults takes down that game and
- * nothing else. With a resident emulator it takes down the emulator, and every
- * launch for the rest of the session would fall back to the slow path -- until
- * the launcher itself exits and launch.sh starts a new one. So the launcher
- * starts one too, once the fallback game has given the display back. Never
- * while a game is running: two GL contexts and a launcher is one more than
- * this device should be asked for. */
-/* A game run the slow way: px2-open's status and quit (ctl_poll), which
- * the slow path's wait in plat_run calls ten times a second */
-static void fallback_tick(void)
-{
-	if (g_ctl_app) ctl_poll(g_ctl_app, CTL_AT_GAME);
-	/* Its play time's marker and checkpoints, as on_game_tick writes a
-	 * resident game's. The monotonic clock, not SDL's: SDL is down for it */
-	stats_tick((unsigned)stats_mono_ms());
-}
-
+ * nothing else. With a resident emulator it takes down the emulator, and the
+ * next game would wait for a new one to start. So the launcher starts one at
+ * the shelf, as soon as the game that took it down is over. Never while a
+ * game is running: two GL contexts and a launcher is one more than this
+ * device should be asked for. */
 static void respawn_resident(app *a)
 {
 	(void)a;
-	/* Already up: leave it. Gone (crash, fallback game): the same start
+	/* Already up: leave it. Gone (a crash): the same start
 	 * MENU > Language uses (plat_resident_restart), with --language. */
 	if (plat_resident_ready()) return;
 	plat_resident_restart();
@@ -1009,6 +999,169 @@ void keep_refused_resume(const char *st)
 }
 
 
+/* What a game's start hands Diatom of the player's, for the RUN that follows:
+ * RUN's keys beyond the usual, the button map and the one option of the
+ * game's own. The only place that says so: each start calls it, a second one
+ * after an emulator that died too, since plat_resident_send uses them up.
+ * `entry`: the shelf's name of the game; `paused`: held at its first frame;
+ * `gba_use`: the BIOS a Game Boy Advance resume needs, "" for the player's. */
+static void game_hand_over(app *a, const system_cfg *s, const char *romfile, const char *entry,
+                           const char *save, const char *saves_dir, const char *gba_use,
+                           bool paused, bool cheats_without)
+{
+	/* The RUN keys this game needs beyond the usual: a DS game's two
+	 * screens, the system's clock ceiling, controller type and d-pad
+	 * stick, and its button map (config.h: power, controller, stick,
+	 * map) */
+	char keys[1536] = "", stick[24];
+	rm_table sent;
+	char map[320];
+	bool stick_on = rms_stick_get(s, romfile);
+
+	/* The motor at the player's Rumble level (the game's own, its
+	 * system's or MENU's) times the system's share (src/rumble.h) */
+	cfg_run_keys_at(s, g_game_dual, pacing_id(pacing_load(s)),
+	                rumble_run_pct(s->rumble, rumble_scope(s->tag, romfile)), keys, (int)sizeof keys);
+	/* The whole table, whatever the card holds for the game or its
+	 * system (rms_sent): Diatom is sent no turbo of its own */
+	rms_sent(s, romfile, stick_on, &sent);
+	/* The d-pad as the stick, a game's own (rms_stick_get): the PSP's
+	 * stick=toggle-stick when it was left on the stick, and a stick
+	 * that is off on the d-pad's side when a button turns it */
+	rms_run_stick(s, stick_on, rm_has_stick(&sent), stick, sizeof stick);
+	if (stick[0] && strlen(keys) + strlen(stick) + 2 <= sizeof keys)
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%s%s",
+		         keys[0] ? "\t" : "", stick);
+	/* The left stick as the d-pad too, for a system with no stick of
+	 * its own, while Left Stick as D-pad is on for the game: its own,
+	 * its system's, or the old MENU row's (src/lstick.h) */
+	{
+		const char *ls = lstick_run_key(s, lstick_here(plat_profile()), lstick_scope(s->tag, romfile));
+
+		if (ls[0] && strlen(keys) + strlen(ls) + 2 <= sizeof keys)
+			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%s%s",
+			         keys[0] ? "\t" : "", ls);
+	}
+	/* Super Game Boy, the shelf's (src/sgbmode.h): Diatom reads the
+	 * game's header for it. Off sends nothing, as before. */
+	if (sgbm_shelf(s->tag, s->core) && sgbm_load(s) != SGBM_OFF &&
+	    strlen(keys) + 12 <= sizeof keys)
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%ssgb=%s",
+		         keys[0] ? "\t" : "", sgbm_id(sgbm_load(s)));
+	/* The kinds of file the shelf lists: what a zip's .bin is, which
+	 * the core alone takes for a Mega Drive game (Diatom's core.c) */
+	if (s->exts[0] && strlen(keys) + strlen(s->exts) + 8 <= sizeof keys)
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%skinds=%s",
+		         keys[0] ? "\t" : "", s->exts);
+	/* The player's hotkeys for this game (src/hkstore.h), sent only
+	 * when they are not ZyperOS's own, so a player who never set one
+	 * sends what was always sent; and where a screenshot goes,
+	 * Screenshots/<System>/<Game>, Diatom adding the time, with every
+	 * game, so a key given in its Controls tab works at once */
+	{
+		hk_table hk, def;
+		char run[200], name[LIB_NAME], shots[CFG_STR * 4];
+
+		hks_get(HKS_GAME, s->tag, romfile, &hk);
+		hk_default(&def);
+		if (!hk_equal(&hk, &def)) {
+			hk_run(&hk, run, sizeof run);
+			if (strlen(keys) + strlen(run) + 10 <= sizeof keys)
+				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%shotkeys=%s",
+				         keys[0] ? "\t" : "", run);
+		}
+		/* Fast Forward's speed, where it is not 2x, Diatom's own */
+		if (hk.ff != def.ff && strlen(keys) + 16 <= sizeof keys)
+			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sffspeed=%s",
+			         keys[0] ? "\t" : "", hk_ff_word(hk.ff));
+		{
+			/* The game's part of the name as src/shotname.h has it,
+			 * which the Screenshots shelf reads back */
+			shot_game_part(entry, name, sizeof name);
+			snprintf(shots, sizeof shots, "%s/%s/%s/%s", P_CARD, SHOT_DIR, s->folder, name);
+			if (strlen(keys) + strlen(shots) + 8 <= sizeof keys)
+				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sshots=%s",
+				         keys[0] ? "\t" : "", shots);
+		}
+	}
+	/* MENU's chords (src/menukeys.h), which work in a game too: Diatom
+	 * takes the screenshot's button under MENU as SELECT's hotkey does,
+	 * and pauses for the lock (PAUSED for=lock, game_lock). With every
+	 * game, so a key changed in MENU > System > Hotkeys holds at once */
+	{
+		char mk[48];
+
+		mk_run(mk_now(), mk, sizeof mk);
+		if (strlen(keys) + strlen(mk) + 12 <= sizeof keys)
+			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%smenukeys=%s",
+			         keys[0] ? "\t" : "", mk);
+	}
+	/* The MENU Button where it is not the handheld's own key
+	 * (src/menubutton.h): R3, L3 or SELECT held is MENU in the game too,
+	 * and the game never sees it. None where it is the key's own, as
+	 * before it */
+	if (mb_stand_in(mk_menu_button()) != IN_NONE && strlen(keys) + 16 <= sizeof keys)
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%smenu=%s",
+		         keys[0] ? "\t" : "", mb_word(mk_menu_button()));
+	/* The cheats that are on for this game, handed over as it loads
+	 * (src/cheats_screen.h): cheats= on RUN, none for most games */
+	cheats_game_begin(s, romfile, cheats_without, keys, sizeof keys);
+	/* Its loading picture's file and times (src/loadstate.h): drawn
+	 * only if Diatom is still loading after hold-load and asks */
+	loadstate_start(a, keys, sizeof keys);
+	/* Paused at once (above): nothing of the game seen or heard before
+	 * the frame it is paused at, the first on the panel; the PAUSE
+	 * after the game's other lines, below, ends them (Diatom's
+	 * start_paused). An older Diatom ignores the key and reads the
+	 * PAUSE as before. */
+	if (paused && strlen(keys) + 10 <= sizeof keys)
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%spaused=1",
+		         keys[0] ? "\t" : "");
+	/* Its battery save's folder (saves=), where it is not Saves/ itself */
+	if (strcmp(saves_dir, save) && strlen(keys) + strlen(saves_dir) + 8 <= sizeof keys)
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%ssaves=%s",
+		         keys[0] ? "\t" : "", saves_dir);
+	if (keys[0]) plat_resident_run_keys(keys);
+	rm_format(&sent, map, sizeof map);
+	plat_resident_map(strcmp(map, "identity") ? map : "");
+	/* And one option of this game's own, over its system's: an N64 game's
+	 * Pak, or mGBA's Use BIOS on every start on it - the one its resume was
+	 * made with where it is not the player's, the player's own otherwise.
+	 * Diatom keeps an option from one game to the next, so a resume's would
+	 * stay on for the next start from the beginning. */
+	if (pak_system(s))
+		plat_resident_opt(gm_pak_option(s->core), pak_get(s, romfile));
+	else if (!strcmp(s->core, "mgba"))
+		plat_resident_opt(GBB_USE_BIOS_KEY, gba_use[0] ? gba_use : gba_use_bios(s));
+	else
+		plat_resident_opt(NULL, NULL);
+}
+
+/* What a game's end has to say, over the shelf and in the log */
+static void game_said(app *a, const char *title, const char *text)
+{
+	fprintf(stderr, "launch: said of %s: %s\n", title, text);
+	result_message(a, title, text);
+}
+
+/* A Diatom to hand the game to: the one that is up, or a new one */
+static bool game_resident(void)
+{
+	unsigned waited;
+
+	/* A game resumed at boot waited 71 and 47 ms for the resident on the
+	 * Pixel 2 (2026-10-05, a DAC plugged in). A second is ten times that,
+	 * and only ever spent on a Diatom that is running but stuck; with none
+	 * running a new one is started at once. */
+	if (plat_resident_await(1000, &waited)) {
+		if (waited)
+			fprintf(stderr, "resident emulator answered after %u ms\n", waited);
+		return true;
+	}
+	fprintf(stderr, "no resident emulator to connect to (waited %u ms): starting one\n", waited);
+	return plat_resident_start();
+}
+
 static void launch_on(app *a)
 {
 	/* The game has the screen, and the CPU: no snap under it */
@@ -1019,32 +1172,27 @@ static void launch_on(app *a)
 	 * is none, and looks for the ROM under a folder that does not exist. */
 	int o = shelf_owner(a, a->sys_cursor, v->cursor);
 	const system_cfg *s = &a->sys.systems[o];
-	char core[CFG_STR * 2], elf[CFG_STR * 2], rom[LIB_PATH * 2];
-	char st[LIB_PATH * 2], pv[LIB_PATH * 2], apv[LIB_PATH * 2], cf[LIB_PATH * 2];
+	char core[CFG_STR * 2], rom[LIB_PATH * 2];
+	char st[LIB_PATH * 2], pv[LIB_PATH * 2], cf[LIB_PATH * 2];
 	char save[CFG_STR * 2], bios[CFG_STR * 2];
 	char active[LIB_PATH * 2] = "";
 	char set[LIB_PATH * 2];
 	int  console = 0;
 	bool first_play = false;
-	/* 22 fixed entries (the shader's two and its strength's since 1.0.5)
-	 * plus NULL, seven more for a DS game's two screens (or two for a late skip,
-	 * frameskip|tag|late), two for Timing's
-	 * --pace (1.0.6), then two per core option. Sized off the loader's own cap so the two cannot drift apart:
-	 * the previous 20 was already 18 full, and a silent bound check would
-	 * have dropped every option rather than failing loudly. */
-	char *argv[37 + 2 * 32];
 	bool resident = false, want_menu, link_open = false;
-	/* The game ended before its first frame, not by the player's hand: its
-	 * resident Diatom refused it or died with it before RUNNING, and the
-	 * standalone Diatom run after did not play it either. Then, with picks
-	 * of the player's for its core, the shelf asks once whether to put them
-	 * back (coreopts_start_failed, DESIGN.md 11.65). `refused`: the
-	 * resident's ERROR before RUNNING, its code in `refused_code`, for the
-	 * standalone run's answer */
-	bool start_failed = false, refused = false;
-	char refused_code[24] = "";
+	/* The game ended before its first frame, not by the player's hand: Diatom
+	 * refused it or died with it before RUNNING, and so did a new one. Then,
+	 * with picks of the player's for its core, the shelf asks once whether to
+	 * put them back (coreopts_start_failed, DESIGN.md 11.65) */
+	bool start_failed = false;
+	/* Diatom died with the game, however far it had come: a new one is
+	 * started at the shelf */
+	bool died = false;
+	/* It died as it was played, with nobody asking it to stop; and there was
+	 * no Diatom to give it to */
+	bool by_itself = false, no_diatom = false;
 	/* Diatom said its core would not load (src/startfail.h): the shelf says
-	 * so, and a second Diatom that would fail the same way is not started */
+	 * so, and it is not tried again in a Diatom that would fail the same way */
 	bool core_said = false;
 	char core_msg[320] = "";
 	/* A DS game's resume by its language (ds_resume_fresh): what it will
@@ -1056,16 +1204,14 @@ static void launch_on(app *a)
 	bool core_fresh = false, bios_fresh = false;
 	char bios_from[64] = "";
 	/* A Game Boy Advance resume's Use BIOS (gba_bios_fresh): the BIOS mGBA
-	 * runs for it when that is not the player's own, as key=value for the
-	 * command line ("" for none) */
-	char gba_use[4] = "", gba_kv[sizeof GBB_USE_BIOS_KEY + 8] = "";
+	 * runs for it when that is not the player's own ("" for none) */
+	char gba_use[4] = "";
 	/* And by its battery save (save_fresh, src/resumesave.h): the folder
 	 * that save is in, as RUN's saves= names it */
 	bool save_fresh = false;
 	char saves_dir[CFG_STR * 2 + 256] = "";
 	struct stat ds_before;
-	unsigned waited;
-	int n = 0;
+	int tries;
 
 	if (v->list.count == 0) return;
 	/* Not beside File Transfer: the game takes the loop that moves the files
@@ -1080,7 +1226,6 @@ static void launch_on(app *a)
 	if (v->grid && v->gm.set) evict_grid(v, gg_cols(&v->gm), true);
 
 	snprintf(core, sizeof core, "%s/cores/%s_libretro.so", P_ROOT, s->core);
-	snprintf(elf, sizeof elf, "%s/diatom", P_ROOT);
 	/* Captured once, beside the path it goes into: play time is keyed on the
 	 * launch path the same way favorites are, and reading the cursor again
 	 * further down would be reading it at a different moment. */
@@ -1194,131 +1339,10 @@ static void launch_on(app *a)
 	want_menu = a->resume_menu;
 	a->resume_menu = false;
 	link_open = link_page_next_take(romfile) && !want_menu && link_on_core(s->core);
-	{
-		/* The RUN keys this game needs beyond the usual: a DS game's two
-		 * screens, the system's clock ceiling, controller type and d-pad
-		 * stick, and its button map (config.h: power, controller, stick,
-		 * map) */
-		char keys[1536], stick[24];
-		rm_table sent;
-		char map[320];
-		bool stick_on = rms_stick_get(s, romfile);
-
-		/* The motor at the player's Rumble level (the game's own, its
-		 * system's or MENU's) times the system's share (src/rumble.h) */
-		cfg_run_keys_at(s, g_game_dual, pacing_id(pacing_load(s)),
-		                rumble_run_pct(s->rumble, rumble_scope(s->tag, romfile)), keys, (int)sizeof keys);
-		/* The whole table, whatever the card holds for the game or its
-		 * system (rms_sent): Diatom is sent no turbo of its own */
-		rms_sent(s, romfile, stick_on, &sent);
-		/* The d-pad as the stick, a game's own (rms_stick_get): the PSP's
-		 * stick=toggle-stick when it was left on the stick, and a stick
-		 * that is off on the d-pad's side when a button turns it */
-		rms_run_stick(s, stick_on, rm_has_stick(&sent), stick, sizeof stick);
-		if (stick[0] && strlen(keys) + strlen(stick) + 2 <= sizeof keys)
-			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%s%s",
-			         keys[0] ? "\t" : "", stick);
-		/* The left stick as the d-pad too, for a system with no stick of
-		 * its own, while Left Stick as D-pad is on for the game: its own,
-		 * its system's, or the old MENU row's (src/lstick.h) */
-		{
-			const char *ls = lstick_run_key(s, lstick_here(plat_profile()), lstick_scope(s->tag, romfile));
-
-			if (ls[0] && strlen(keys) + strlen(ls) + 2 <= sizeof keys)
-				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%s%s",
-				         keys[0] ? "\t" : "", ls);
-		}
-		/* Super Game Boy, the shelf's (src/sgbmode.h): Diatom reads the
-		 * game's header for it. Off sends nothing, as before. */
-		if (sgbm_shelf(s->tag, s->core) && sgbm_load(s) != SGBM_OFF &&
-		    strlen(keys) + 12 <= sizeof keys)
-			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%ssgb=%s",
-			         keys[0] ? "\t" : "", sgbm_id(sgbm_load(s)));
-		/* The kinds of file the shelf lists: what a zip's .bin is, which
-		 * the core alone takes for a Mega Drive game (Diatom's core.c) */
-		if (s->exts[0] && strlen(keys) + strlen(s->exts) + 8 <= sizeof keys)
-			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%skinds=%s",
-			         keys[0] ? "\t" : "", s->exts);
-		/* The player's hotkeys for this game (src/hkstore.h), sent only
-		 * when they are not ZyperOS's own, so a player who never set one
-		 * sends what was always sent; and where a screenshot goes,
-		 * Screenshots/<System>/<Game>, Diatom adding the time, with every
-		 * game, so a key given in its Controls tab works at once */
-		{
-			hk_table hk, def;
-			char run[200], name[LIB_NAME], shots[CFG_STR * 4];
-
-			hks_get(HKS_GAME, s->tag, romfile, &hk);
-			hk_default(&def);
-			if (!hk_equal(&hk, &def)) {
-				hk_run(&hk, run, sizeof run);
-				if (strlen(keys) + strlen(run) + 10 <= sizeof keys)
-					snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%shotkeys=%s",
-					         keys[0] ? "\t" : "", run);
-			}
-			/* Fast Forward's speed, where it is not 2x, Diatom's own */
-			if (hk.ff != def.ff && strlen(keys) + 16 <= sizeof keys)
-				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sffspeed=%s",
-				         keys[0] ? "\t" : "", hk_ff_word(hk.ff));
-			{
-				/* The game's part of the name as src/shotname.h has it,
-				 * which the Screenshots shelf reads back */
-				shot_game_part(v->list.items[v->cursor].name, name, sizeof name);
-				snprintf(shots, sizeof shots, "%s/%s/%s/%s", P_CARD, SHOT_DIR, s->folder, name);
-				if (strlen(keys) + strlen(shots) + 8 <= sizeof keys)
-					snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sshots=%s",
-					         keys[0] ? "\t" : "", shots);
-			}
-		}
-		/* MENU's chords (src/menukeys.h), which work in a game too: Diatom
-		 * takes the screenshot's button under MENU as SELECT's hotkey does,
-		 * and pauses for the lock (PAUSED for=lock, game_lock). With every
-		 * game, so a key changed in MENU > System > Hotkeys holds at once */
-		{
-			char mk[48];
-
-			mk_run(mk_now(), mk, sizeof mk);
-			if (strlen(keys) + strlen(mk) + 12 <= sizeof keys)
-				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%smenukeys=%s",
-				         keys[0] ? "\t" : "", mk);
-		}
-		/* The MENU Button where it is not the handheld's own key
-		 * (src/menubutton.h): R3, L3 or SELECT held is MENU in the game too,
-		 * and the game never sees it. None where it is the key's own, as
-		 * before it */
-		if (mb_stand_in(mk_menu_button()) != IN_NONE && strlen(keys) + 16 <= sizeof keys)
-			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%smenu=%s",
-			         keys[0] ? "\t" : "", mb_word(mk_menu_button()));
-		/* The cheats that are on for this game, handed over as it loads
-		 * (src/cheats_screen.h): cheats= on RUN, none for most games */
-		cheats_game_begin(s, romfile, cheats_without, keys, sizeof keys);
-		/* Its loading picture's file and times (src/loadstate.h): drawn
-		 * only if Diatom is still loading after hold-load and asks */
-		loadstate_start(a, keys, sizeof keys);
-		/* Paused at once (above): nothing of the game seen or heard before
-		 * the frame it is paused at, the first on the panel; the PAUSE
-		 * after the game's other lines, below, ends them (Diatom's
-		 * start_paused). An older Diatom ignores the key and reads the
-		 * PAUSE as before. */
-		if ((want_menu || link_open) && strlen(keys) + 10 <= sizeof keys)
-			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%spaused=1",
-			         keys[0] ? "\t" : "");
-		/* Its battery save's folder (saves=): its system's in Saves/ where
-		 * it has one there or Sync syncs saves (src/syncd.h), else Saves/
-		 * as always, which an older Diatom keeps */
-		sync_save_dir(a, a->sys_cursor, v->cursor, saves_dir, sizeof saves_dir);
-		if (strcmp(saves_dir, save) && strlen(keys) + strlen(saves_dir) + 8 <= sizeof keys)
-			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%ssaves=%s",
-			         keys[0] ? "\t" : "", saves_dir);
-		if (keys[0]) plat_resident_run_keys(keys);
-		rm_format(&sent, map, sizeof map);
-		plat_resident_map(strcmp(map, "identity") ? map : "");
-		/* And an N64 game's Pak, its own over the system's; none else */
-		if (pak_system(s))
-			plat_resident_opt(gm_pak_option(s->core), pak_get(s, romfile));
-		else
-			plat_resident_opt(NULL, NULL);
-	}
+	/* Its battery save's folder: its system's in Saves/ where it has one
+	 * there or Sync syncs saves (src/syncd.h), else Saves/ as always, which
+	 * an older Diatom keeps */
+	sync_save_dir(a, a->sys_cursor, v->cursor, saves_dir, sizeof saves_dir);
 
 	/* A disc that needs firmware, before anything tries to run it.
 	 *
@@ -1408,16 +1432,8 @@ static void launch_on(app *a)
 			        "was made with: starting it from the save\n", romfile);
 	}
 	if (ds_fresh || core_fresh || bios_fresh || save_fresh) keep_refused_resume(st);
-	/* mGBA's Use BIOS on every start on it, after the system's options: the
-	 * one this resume was made with where it is not the player's, the
-	 * player's own otherwise. Diatom keeps an option from one game to the
-	 * next, so a resume's would stay on for the next start from the
-	 * beginning. Not for a start without the resume. */
+	/* Not for a start without the resume */
 	if (save_fresh || g_ctl_fresh) gba_use[0] = '\0';
-	if (!strcmp(s->core, "mgba")) {
-		plat_resident_opt(GBB_USE_BIOS_KEY, gba_use[0] ? gba_use : gba_use_bios(s));
-		if (gba_use[0]) snprintf(gba_kv, sizeof gba_kv, "%s=%s", GBB_USE_BIOS_KEY, gba_use);
-	}
 	ds_had = ds_lang[0] && stat(st, &ds_before) == 0;
 	quick_bind(a, o, &v->list.items[v->cursor]);
 	/* The scratch, not the Auto card - see pause_preview_path. The card is
@@ -1539,13 +1555,20 @@ static void launch_on(app *a)
 	/* And whether the battery is low, so the disc is over its first frame. */
 	plat_resident_low_battery(battery_level());
 
-	/* A game resumed at boot waited 71 and 47 ms for the resident on the
-	 * Pixel 2 (2026-10-05, a DAC plugged in), where it had been falling back
-	 * unseen. A second is ten times that, and only ever spent on a Diatom
-	 * that is running but stuck; one that isn't running falls back at once. */
-	if (plat_resident_await(1000, &waited)) {
-		if (waited)
-			fprintf(stderr, "resident emulator answered after %u ms\n", waited);
+	/* Diatom up and the game sent to it; and once more, to a new Diatom, when
+	 * that one refused it or died as it loaded it, since a core left in a
+	 * bad state by the game before is gone with its process. One way in, the
+	 * same lines each time (game_hand_over): until 1.1.3 the second try, and
+	 * a start with no resident, ran a Diatom with a command line of its own,
+	 * where the player's buttons, sticks, hotkeys, cheats and achievements
+	 * were missing, and nothing read its answers (Super Mario 64 with the
+	 * stick dead, 2026-12-23). */
+	for (tries = 0; tries < 2 && !resident; tries++) {
+		if (!(tries ? plat_resident_start() : game_resident())) {
+			fprintf(stderr, "launch: %s not started: no emulator to run it\n", s->name);
+			no_diatom = true;
+			break;
+		}
 		/* The emulator is already up, holding its context and the home's
 		 * cores (DESIGN.md 11.75), so this is ~200ms rather than ~1100. Nothing here is torn
 		 * down -- this process keeps its own context through the whole game,
@@ -1558,6 +1581,9 @@ static void launch_on(app *a)
 		aout_before_launch();
 		/* Sync's engine stopped for the game: no CPU at all while it runs */
 		syncd_game_begin();
+		/* Beside the RUN they go with, so what is on now is what is sent */
+		game_hand_over(a, s, romfile, v->list.items[v->cursor].name, save, saves_dir, gba_use,
+		               want_menu || link_open, cheats_without);
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
 		        .resume = ds_fresh || core_fresh || bios_fresh || save_fresh || g_ctl_fresh ? "" : st,
@@ -1720,12 +1746,14 @@ static void launch_on(app *a)
 			g_ctl_game.on = false;
 			screen_shader_apply();
 			resident = (r == RES_EXIT);
-			start_failed = resident && plat_resident_crashed() && !plat_resident_started();
-			refused = !resident && !plat_resident_started();
-			snprintf(refused_code, sizeof refused_code, "%s", plat_resident_error());
+			died = plat_resident_crashed() || (r == RES_DEAD && (plat_resident_started() ||
+			       !plat_resident_error()[0] || !strcmp(plat_resident_error(), "crash")));
+			start_failed = (died || r == RES_DEAD) && !plat_resident_started() &&
+			               !plat_resident_stop_asked() && !plat_run_power_pressed() && !plat_terminating();
+			by_itself = died && plat_resident_started() && !plat_resident_stop_asked();
 			/* A game that stopped by itself with cheats on asks at its next
 			 * start whether to start without them */
-			cheats_game_end(resident && plat_resident_crashed());
+			cheats_game_end(died);
 			/* The game is over, and however it ended it ended here: Quit,
 			 * a crash (EXIT reason=crash) or Diatom gone (RES_DEAD), POWER,
 			 * the battery, Auto Off, px2-open's next game, a TERM. NES
@@ -1790,200 +1818,38 @@ static void launch_on(app *a)
 			rb_fetch_loaded();
 
 			/* RES_DEAD means it stopped answering -- it died, or the game
-			 * never started. Say so by falling through to the path that
-			 * runs it the slow way, rather than fading the shelf back up
-			 * as though it had run. */
+			 * never started. One that never started is tried once more, above;
+			 * one that died while it was played ends at the shelf, as one
+			 * whose crash was said does, its last state to go on from. */
 			if (!resident) {
 				plat_start_error se;
 
-				/* A core that would not load: the fallback is the same Diatom
-				 * and the same core, and the game would go straight back to
+				/* A core that would not load: a new Diatom is the same one
+				 * with the same core, and the game would go straight back to
 				 * the shelf with nothing said (Davistoa's bsnes and MAME,
 				 * Discord, 2026-11-18). The reason is on the shelf instead. */
 				if (plat_resident_start_error(&se) && startfail_message(&se, core_msg, sizeof core_msg)) {
 					fprintf(stderr, "launch: %s refused: its core would not load: %s (%s%s%s)\n", s->name,
 					        se.core, se.why, se.name[0] ? " " : "", se.name);
 					core_said = true;
+					start_failed = false;
 				} else {
-					fprintf(stderr, "resident emulator stopped answering, falling back\n");
+					fprintf(stderr, "resident emulator stopped answering (%s)\n",
+					        plat_resident_error()[0] ? plat_resident_error()
+					        : plat_resident_started() ? "while the game ran" : "as the game loaded");
 				}
+				if (!start_failed) break;
 			}
 		} else {
-			fprintf(stderr, "resident emulator did not answer, falling back\n");
+			fprintf(stderr, "resident emulator did not take the game\n");
 		}
-	} else {
-		/* Silent until 2026-10-05, which is how a resumed game running in
-		 * the fallback went unnoticed. */
-		fprintf(stderr, "no resident emulator to connect to (waited %u ms), falling back\n",
-		        waited);
 	}
 
-	if (!resident && !core_said) {
-		/* One game per process, the old way: the fallback for a resident that
-		 * is missing or has died. Diatom standalone IS the one-shot mode -
-		 * same binary, no socket - so the fallback stopped being a different
-		 * emulator and became the same one held differently. It has to take
-		 * the display, so this side tears its own down first. */
-		anim_launch(a);
-		free_all_textures(a);
-		downloads_video_gone();     /* the Downloads page's kept pictures */
-		page_fonts_quit();
-		ui_quit();
-		plat_input_quit();
-		plat_video_quit();
-
-		argv[n++] = elf;
-		argv[n++] = (char *)"--core";            argv[n++] = core;
-		argv[n++] = (char *)"--rom";             argv[n++] = rom;
-		argv[n++] = (char *)"--save";            argv[n++] = save;
-		/* Its battery save's folder, as RUN's saves= gives it: the same
-		 * file the resume was checked against (src/resumesave.h) */
-		if (saves_dir[0] && strcmp(saves_dir, save)) {
-			argv[n++] = (char *)"--saves";       argv[n++] = saves_dir;
-		}
-		argv[n++] = (char *)"--system";          argv[n++] = bios;
-		argv[n++] = (char *)"--language";        argv[n++] = (char *)lang_code(i18n_lang());
-		argv[n++] = (char *)"--display";
-		argv[n++] = (char *)DMODES[a->view[o].dmode].name;
-		argv[n++] = (char *)"--filter";
-		argv[n++] = (char *)SHADERS[a->view[o].shader].name;
-		/* Only under 100%, which is Diatom's own default */
-		if (shader_has_strength(a->view[o].shader) && strength_clamp(a->view[o].strength) < 100) {
-			static char pct[8];
-
-			snprintf(pct, sizeof pct, "%d", strength_clamp(a->view[o].strength));
-			argv[n++] = (char *)"--strength";
-			argv[n++] = pct;
-		}
-		/* The channels too: this path is rare, but a player who hears with
-		 * one ear should not lose half a game to it. It plays on the codec,
-		 * so the cable decides between headphones and the speaker. */
-		{
-			aout_state cs = aout_now();
-
-			argv[n++] = (char *)"--channels";
-			argv[n++] = (char *)aout_channels_wire(
-				aout_channels_for(g_channels, aout_dest_of(&cs, ""), plat_speaker_mono()));
-		}
-		if (!ds_fresh && !core_fresh && !bios_fresh && !save_fresh && !g_ctl_fresh) {
-			argv[n++] = (char *)"--load-state";  argv[n++] = st;
-		}
-		argv[n++] = (char *)"--state-on-exit";   argv[n++] = st;
-		/* A DS game's screens, as RUN and SETSCREENS give them to the
-		 * resident one. */
-		if (g_game_dual) {
-			int lay;
-			bool sw;
-
-			screens_get(s->tag, &lay, &sw);
-			argv[n++] = (char *)"--screens";   argv[n++] = (char *)"2";
-			argv[n++] = (char *)"--frameskip"; argv[n++] = (char *)"late";
-			argv[n++] = (char *)"--layout";    argv[n++] = (char *)gm_layout_names[lay];
-			if (sw) argv[n++] = (char *)"--swap";
-		} else if (s->late_skip) {
-			/* And a late frame left undrawn, as RUN's frameskip=late
-			 * (config/systems.cfg, frameskip|PSP|late). Left out here, the
-			 * first PSP game after the resident Diatom ended drew every
-			 * frame (1.1.0-rc.6, 2026-11-20). */
-			argv[n++] = (char *)"--frameskip"; argv[n++] = (char *)"late";
-		}
-		/* Timing, as RUN's pace= gives it to the resident one (src/pacing.h) */
-		if (s->pace[0]) {
-			argv[n++] = (char *)"--pace";
-			argv[n++] = (char *)pacing_id(pacing_load(s));
-		}
-		/* And the Super Game Boy, as RUN's sgb= (src/sgbmode.h) */
-		if (sgbm_shelf(s->tag, s->core) && sgbm_load(s) != SGBM_OFF) {
-			argv[n++] = (char *)"--sgb";
-			argv[n++] = (char *)sgbm_id(sgbm_load(s));
-		}
-		/* And the shelf's kinds of file, as RUN's kinds= */
-		if (s->exts[0]) {
-			argv[n++] = (char *)"--kinds";
-			argv[n++] = (char *)s->exts;
-		}
-		/* The Auto card's own path here, not the scratch the resident mode
-		 * uses. Standalone has no in-game menu - the launcher is torn down -
-		 * so nothing can overwrite it mid-session, and it is written once at
-		 * exit beside the state. The resident path needs the indirection
-		 * because a pause writes the preview too; this one does not. */
-		preview_path(a, o, &v->list.items[v->cursor], apv, sizeof apv);
-		argv[n++] = (char *)"--preview-on-exit"; argv[n++] = apv;
-		argv[n++] = (char *)"--card-frame";      argv[n++] = cf;
-		/* Same opinions as the resident path gets over SETOPT, so a game plays
-		 * the same whether the resident was up or the fallback ran it. */
-		{
-			int ci;
-			for (ci = 0; ci < plat_coreopt_count(s->tag) && n < (int)(sizeof argv / sizeof argv[0]) - 3; ci++) {
-				argv[n++] = (char *)"--core-option";
-				argv[n++] = (char *)plat_coreopt(s->tag, ci);
-			}
-			/* and a Game Boy Advance resume's BIOS, after them (gba_kv) */
-			if (gba_kv[0] && n < (int)(sizeof argv / sizeof argv[0]) - 3) {
-				argv[n++] = (char *)"--core-option";
-				argv[n++] = gba_kv;
-			}
-		}
-		argv[n] = NULL;
-		/* px2-open's status and quit while it runs, as over a resident's
-		 * game (on_game_tick): with nothing answering, a quit asked of it
-		 * waited for the game to end some other way (2026-11-15) */
-		memset(&g_ctl_game, 0, sizeof g_ctl_game);
-		g_ctl_game.on = true;
-		g_ctl_game.fallback = true;
-		screen_shader_apply();
-		snprintf(g_ctl_game.tag, sizeof g_ctl_game.tag, "%s", s->tag);
-		snprintf(g_ctl_game.name, sizeof g_ctl_game.name, "%s", s->name);
-		snprintf(g_ctl_game.core, sizeof g_ctl_game.core, "%s", s->core);
-		snprintf(g_ctl_game.path, sizeof g_ctl_game.path, "%s", rom);
-		g_ctl_game.since = (long)time(NULL);
-		/* Its play time too, as the resident's game has it: from Diatom's
-		 * start to its end. This path kept none before, so a game run the
-		 * slow way was on neither Recents nor Played */
-		stats_begin(s->tag, romfile, (unsigned)stats_mono_ms());
-		/* Sync's engine stopped for this game too, as for a resident's: it
-		 * ran beside a game started this way and could put another
-		 * handheld's save under it (syncd_game_end below goes on) */
-		syncd_game_begin();
-		plat_run_on_tick(fallback_tick);
-		{
-			int rc = plat_run(argv, NULL, P_ROOT);
-
-			fprintf(stderr, "diatom exited %d\n", rc);
-			/* Diatom's own words for a start it refused: 3 a core that would
-			 * not load, 4 a game or its BIOS refused (diatom/src/main.c's
-			 * run_session). A signal after a resident that died as the game
-			 * loaded (its ERROR code=crash before RUNNING) is the same death
-			 * again; after any other refusal it is no answer, as the game
-			 * may have run. 0: it played */
-			if (refused)
-				start_failed = rc == 3 || rc == 4 || (rc != 0 && !strcmp(refused_code, "crash"));
-		}
-		plat_run_on_tick(NULL);
-		stats_end(NULL, (unsigned)stats_mono_ms());
-		g_ctl_game.on = false;
-		screen_shader_apply();
-
-		if (!plat_video_init() || !plat_input_init()) { a->running = false; return; }
-		a->r = plat_renderer();
-		ui_init(a->r, P_FONT);
-		page_fonts_init(P_FONT);
-		a->menu_w = 0;   /* fonts reopened: remeasure the panel */
-		prime_home(a);
-		prime_window(a, a->sys_cursor);
-		/* The display is ours again and no game is running: the safe moment
-		 * to put a resident emulator back, so the NEXT launch is fast. */
-		respawn_resident(a);
-	}
-
-	/* The emulator crashed as the game ended (EXIT reason=crash), and took
-	 * the resident with it. Without one, the next game, of any system, ran
-	 * the slow fallback, with no in-game menu, no Auto Off and nothing for
-	 * px2-open to talk to: every game after a Saturn quit, whose core
-	 * crashes in its unload (2026-11-15). So it is started again here, at
-	 * the shelf, as after a fallback game; the next launch waits for it
-	 * (plat_resident_await, while a Diatom is running). */
-	if (resident && plat_resident_crashed()) {
+	/* The emulator died with the game or as it ended (EXIT reason=crash, a
+	 * Saturn quit, whose core crashed in its unload, 2026-11-15). A new one
+	 * is started here, at the shelf, so the next game finds it up, or waits
+	 * for the rest of its start (plat_resident_await). Not on the way off. */
+	if (died && !plat_run_power_pressed() && !plat_terminating()) {
 		/* After the crashed one is gone: still on its way out, its socket
 		 * would answer, and respawn_resident would start none */
 		if (!plat_resident_wait_gone(2000))
@@ -2085,7 +1951,17 @@ static void launch_on(app *a)
 	if (start_failed) {
 		tick_theme(a);
 		render(a);
-		coreopts_start_failed(a, s);
+		if (!coreopts_start_failed(a, s))
+			game_said(a, v->list.items[v->cursor].title,
+			          T(no_diatom ? S_LAUNCH_COULDNT_START : S_SYSMENU_CORE_SETTINGS_START));
+	} else if (by_itself || no_diatom) {
+		/* Back at the shelf with no press of the player's: said, so it does
+		 * not look as if the game closed for no reason. Its auto state is
+		 * untouched, and the next start goes on from it. */
+		tick_theme(a);
+		render(a);
+		game_said(a, v->list.items[v->cursor].title,
+		          T(no_diatom ? S_LAUNCH_COULDNT_START : S_LAUNCH_STOPPED));
 	}
 	/* The shelf's first frame, not a screen over it: px2-open's commands
 	 * wait for the shelf's own turn (ctl_shelf_turn) a moment later, as on

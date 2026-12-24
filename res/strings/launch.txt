@@ -118,7 +118,7 @@ vi = Tệp trò chơi này chưa đủ: %s
 ko = 불완전한 게임 파일: %s
 
 [launch.couldnt_start]
-note = A message under a port's name when it could not be handed to the system to start
+note = A message under a port's or a game's name when it could not be handed to the system to start
 en = couldn't start it
 zh-Hans = 无法启动
 es = no se pudo iniciar
@@ -129,6 +129,19 @@ ja = 起動できませんでした
 it = avvio non riuscito
 vi = không khởi động được
 ko = 실행하지 못했습니다
+
+[launch.stopped]
+note = A message under the game's name, back on the shelf, when the game or its emulator crashed while it was played and nobody asked it to stop. Its last save is untouched.
+en = The game stopped by itself.
+zh-Hans = 游戏自行停止了。
+es = El juego se detuvo solo.
+pt-BR = O jogo parou sozinho.
+fr = Le jeu s'est arrêté tout seul.
+de = Das Spiel hat sich von selbst beendet.
+ja = ゲームがひとりでに止まりました。
+it = Il gioco si è fermato da solo.
+vi = Trò chơi đã tự dừng.
+ko = 게임이 스스로 멈췄어요.
 
 [launch.zip_method]
 note = A message under a game's name when its zip is compressed in a way ZyperOS cannot unpack (bzip2, Zstandard): nothing started. Says how to make one that works: zip it again with Deflate, the usual method of every zip tool
