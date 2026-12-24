@@ -6,3 +6,15 @@
 # Expose stock dc_det_gpio (gpio0 PB3) as mainline gpio-charger (dc-charger)
 # beside rk817-charger so charging is reported and observable on real hardware.
 CONFIG_CHARGER_GPIO=y
+
+# The three start-order options of the RK3326 kernel stay off here until a
+# G350 owner has tried a start with them: the power chip, its bus and its
+# regulators registered sooner (9-r36s-early-rk817.patch), the card's driver
+# right after them, and the USB controller probed beside the rest
+# (9-rk3326-card-sooner.patch). Not tried on a G350, which is the only reason:
+# its panel and its card take their power from the same chip as the R36S's.
+# The lines are here so that the G350 keeps today's order when the Pixel 2's
+# config, which this fragment lies over, turns them on.
+# CONFIG_MFD_RK8XX_I2C_EARLY is not set
+# CONFIG_MMC_DW_ROCKCHIP_EARLY is not set
+# CONFIG_USB_DWC2_ASYNC_PROBE is not set
