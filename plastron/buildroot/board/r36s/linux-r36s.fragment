@@ -36,6 +36,17 @@ CONFIG_DRM_PANEL_SITRONIX_ST7703=y
 # the G350's kernels leave it off and keep their order.
 CONFIG_MFD_RK8XX_I2C_EARLY=y
 
+# The root is on the card, and two things held its mount to about 0.57 s
+# after the kernel's start: the card's driver was probed at 0.28 s (mmc/ is
+# late in the link order) and the card needs a quarter of a second from there;
+# and the kernel's serial start work ended at 0.49 s, 0.127 s of it the USB
+# controller's probe. Either alone gains nothing. With these the card's
+# driver registers right after the PMIC above (its supplies), and the USB
+# controller is probed beside the rest
+# (board/px2/patches/linux/9-rk3326-card-sooner.patch).
+CONFIG_MMC_DW_ROCKCHIP_EARLY=y
+CONFIG_USB_DWC2_ASYNC_PROBE=y
+
 # The DC port's charger line (rk3326-gameconsole-r36s-zyperos.dts,
 # dc-charger): gpio0 PB3, the stock tree's dc_det_gpio, as mainline's
 # gpio-charger, whose online the launcher reads for the charging it shows.

@@ -1,0 +1,134 @@
+From: plastron
+Subject: [PATCH] mmc: dw_mmc-rockchip, usb: dwc2: options to start the card's
+ bring-up sooner and to probe the USB controller beside the rest
+
+A handheld that boots from its SD card waits for that card: the root is
+on it. On the RK3326 handhelds two things end at almost the same time, in
+seconds after the kernel's start (GKD Pixel 2 / R36S):
+
+  the card's driver is probed                      0.249 / 0.278
+  the kernel's serial start work is over           0.486 / 0.492
+    ("Waiting for root device")
+  the card is ready ("mmc0: new UHS-I ... card")   0.499 / 0.550
+  the root is mounted                              0.511 / 0.569
+
+The card takes a quarter of a second from its probe to ready (power-up,
+ACMD41, the 1.8 V switch, tuning), and its driver is probed late: mmc/ is
+near the end of the link order. The serial work ends late because of one
+probe on it, the USB controller's: 0.127 s for ff300000.usb inside
+deferred_probe_initcall (initcall_debug on an R36S), the same gap in the
+Pixel 2's log. Either one alone gains nothing, since the other still holds
+the root mount.
+
+MMC_DW_ROCKCHIP_EARLY registers the Rockchip DW MMC driver at
+subsys_initcall_sync. Its probe is asynchronous already
+(PROBE_PREFER_ASYNCHRONOUS), so the card's bring-up then runs beside the
+rest of the start from that much sooner. It needs the card's supplies,
+which are the PMIC's regulators on these boards, so it depends on
+MFD_RK8XX_I2C_EARLY (9-r36s-early-rk817.patch); a probe that found a
+supply missing would be deferred to late_initcall, later than today.
+
+USB_DWC2_ASYNC_PROBE sets PROBE_PREFER_ASYNCHRONOUS for the dwc2 platform
+driver, the kernel's own way to take a slow probe off the serial path.
+The kernel still waits for every probe before it mounts the root
+(wait_for_device_probe), so userspace finds the controller as before.
+
+Both are options, off unless a board's config asks.
+---
+ drivers/mmc/host/Kconfig           | 18 ++++++++++++++++++
+ drivers/mmc/host/dw_mmc-rockchip.c | 19 +++++++++++++++++++
+ drivers/usb/dwc2/Kconfig           | 12 ++++++++++++
+ drivers/usb/dwc2/platform.c        |  4 ++++
+ 4 files changed, 53 insertions(+)
+
+--- a/drivers/mmc/host/Kconfig
++++ b/drivers/mmc/host/Kconfig
+@@ -888,7 +888,25 @@
+ 	  This selects support for Rockchip SoC specific extensions to the
+ 	  Synopsys DesignWare Memory Card Interface driver. Select this option
+ 	  for platforms based on RK3066, RK3188 and RK3288 SoC's.
++
++config MMC_DW_ROCKCHIP_EARLY
++	bool "Rockchip DW MMC: register the driver before the ordinary drivers"
++	depends on MMC_DW_ROCKCHIP=y && MFD_RK8XX_I2C_EARLY
++	help
++	  Registers the driver at subsys_initcall_sync. Its probe is
++	  asynchronous, so the card's own bring-up (power-up, ACMD41, the
++	  1.8 V switch, tuning: a quarter of a second) then runs beside the
++	  rest of the kernel's start, from that much sooner.
++
++	  For a board that boots from a card on this controller, where the
++	  root mount waits for the card. In the link order mmc/ comes late,
++	  so without this the card's driver starts when most of the kernel's
++	  start is over. It needs the card's supplies by then, which is why
++	  it depends on MFD_RK8XX_I2C_EARLY: a probe that finds a supply
++	  missing is deferred to late_initcall, later than without this.
+ 
++	  If unsure, say N.
++
+ config MMC_DW_STARFIVE
+ 	tristate "StarFive specific extensions for Synopsys DW Memory Card Interface"
+ 	depends on SOC_STARFIVE
+--- a/drivers/mmc/host/dw_mmc-rockchip.c
++++ b/drivers/mmc/host/dw_mmc-rockchip.c
+@@ -650,7 +650,26 @@
+ 	},
+ };
+ 
++/*
++ * With MMC_DW_ROCKCHIP_EARLY, registered after the subsystems and before
++ * the ordinary drivers (see its help text): the card's probe, which is
++ * asynchronous already, then begins that much sooner.
++ */
++#ifdef CONFIG_MMC_DW_ROCKCHIP_EARLY
++static int __init dw_mci_rockchip_pltfm_driver_init(void)
++{
++	return platform_driver_register(&dw_mci_rockchip_pltfm_driver);
++}
++subsys_initcall_sync(dw_mci_rockchip_pltfm_driver_init);
++
++static void __exit dw_mci_rockchip_pltfm_driver_exit(void)
++{
++	platform_driver_unregister(&dw_mci_rockchip_pltfm_driver);
++}
++module_exit(dw_mci_rockchip_pltfm_driver_exit);
++#else
+ module_platform_driver(dw_mci_rockchip_pltfm_driver);
++#endif
+ 
+ MODULE_AUTHOR("Addy Ke <addy.ke@rock-chips.com>");
+ MODULE_DESCRIPTION("Rockchip Specific DW-MSHC Driver Extension");
+--- a/drivers/usb/dwc2/Kconfig
++++ b/drivers/usb/dwc2/Kconfig
+@@ -64,6 +64,18 @@
+ 	  The Designware USB2.0 PCI interface module for controllers
+ 	  connected to a PCI bus.
+ 
++config USB_DWC2_ASYNC_PROBE
++	bool "Probe the controller beside the rest of the kernel's start"
++	help
++	  Sets PROBE_PREFER_ASYNCHRONOUS for the platform driver. The probe
++	  takes more than a tenth of a second on a Rockchip RK3326 (0.127 s
++	  measured), and that time is otherwise spent on the kernel's serial
++	  start path. The kernel still waits for every probe before it mounts
++	  the root (wait_for_device_probe), so userspace finds the controller
++	  as before.
++
++	  If unsure, say N.
++
+ config USB_DWC2_DEBUG
+ 	bool "Enable Debugging Messages"
+ 	help
+--- a/drivers/usb/dwc2/platform.c
++++ b/drivers/usb/dwc2/platform.c
+@@ -802,6 +802,10 @@
+ 		.of_match_table = dwc2_of_match_table,
+ 		.acpi_match_table = ACPI_PTR(dwc2_acpi_match),
+ 		.pm = &dwc2_dev_pm_ops,
++#ifdef CONFIG_USB_DWC2_ASYNC_PROBE
++		/* See the option's help text */
++		.probe_type = PROBE_PREFER_ASYNCHRONOUS,
++#endif
+ 	},
+ 	.probe = dwc2_driver_probe,
+ 	.remove = dwc2_driver_remove,
