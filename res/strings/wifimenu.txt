@@ -14,6 +14,7 @@ ja = 強い
 it = Forte
 vi = Mạnh
 ko = 강함
+ru = Сильный
 
 [wifimenu.good]
 note = A network's signal. Begun with a capital.
@@ -27,6 +28,7 @@ ja = 良好
 it = Buono
 vi = Tốt
 ko = 양호
+ru = Хороший
 
 [wifimenu.weak]
 note = A network's signal. Begun with a capital.
@@ -40,6 +42,7 @@ ja = 弱い
 it = Debole
 vi = Yếu
 ko = 약함
+ru = Слабый
 
 [wifimenu.signal_connected]
 note = A network's value: %s is its signal (strong), and it is the one joined. es and pt-BR: la red, a rede
@@ -53,6 +56,7 @@ ja = %s - 接続済み
 it = %s - connessa
 vi = %s - đã kết nối
 ko = %s - 연결됨
+ru = %s — подключено
 
 [wifimenu.signal_saved]
 note = A network's value: its signal, and its password is saved
@@ -66,6 +70,7 @@ ja = %s - 保存済み
 it = %s - salvata
 vi = %s - đã lưu
 ko = %s - 저장됨
+ru = %s — сохранено
 
 [wifimenu.signal_open]
 note = A network's value: its signal, and it has no password
@@ -79,6 +84,7 @@ ja = %s - 保護なし
 it = %s - aperta
 vi = %s - mở
 ko = %s - 개방형
+ru = %s — открытая
 
 [wifimenu.saved]
 note = A saved network's value before the scan has heard it. Begun with a capital.
@@ -92,6 +98,7 @@ ja = 保存済み
 it = Salvata
 vi = Đã lưu
 ko = 저장됨
+ru = Сохранено
 
 [wifimenu.turn_on]
 note = The note under the switch with the radio off
@@ -105,6 +112,7 @@ ja = Wi-Fi をオンにしてスキャン
 it = Attiva il Wi-Fi per cercare reti
 vi = Bật Wi-Fi để quét
 ko = 검색하려면 Wi-Fi를 켜세요
+ru = Включите Wi-Fi для поиска сетей
 
 [wifimenu.none_found]
 note = The note when a scan found nothing
@@ -118,6 +126,7 @@ ja = ネットワークが見つかりません
 it = Nessuna rete trovata
 vi = Không tìm thấy mạng
 ko = 네트워크 없음
+ru = Сети не найдены
 
 [wifimenu.scanning]
 note = The note while it scans
@@ -131,4 +140,5 @@ ja = スキャン中…
 it = Ricerca...
 vi = Đang quét...
 ko = 검색 중...
+ru = Сканирование...
 

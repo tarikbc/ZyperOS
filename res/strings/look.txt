@@ -14,6 +14,7 @@ ja = アクセント
 it = Colore d'accento
 vi = Màu nhấn
 ko = 강조색
+ru = Акцент
 
 [look.bg_light]
 note = A row of the Theme page: the light theme's background tone
@@ -27,6 +28,7 @@ ja = ライトの背景
 it = Sfondo chiaro
 vi = Nền sáng
 ko = 밝은 배경
+ru = Светлый фон
 
 [look.bg_dark]
 note = A row of the Theme page: the dark theme's background tone
@@ -40,6 +42,7 @@ ja = ダークの背景
 it = Sfondo scuro
 vi = Nền tối
 ko = 어두운 배경
+ru = Тёмный фон
 
 [look.folders]
 note = A row of the Theme page: the color of every folder of games on the shelves and of the consoles' folders on the File Transfer page, each system's own (System Colors) or one accent for all
@@ -53,6 +56,7 @@ ja = フォルダの色
 it = Colore cartelle
 vi = Màu thư mục
 ko = 폴더 색상
+ru = Цвет папок
 
 [look.folders_system]
 note = Folder Color's first value, as it ships: each folder in its own system's color (systems.cfg's), as before this row. Short: it stands beside a mark in Folder Color's row, and "per system" reads as well
@@ -66,6 +70,7 @@ ja = システムごとの色
 it = Per sistema
 vi = Màu hệ máy
 ko = 시스템 색상
+ru = Цвета систем
 
 [look.corners]
 note = A row of the Theme page: panels and highlights rounded or square
@@ -79,6 +84,7 @@ ja = 角
 it = Angoli
 vi = Góc
 ko = 모서리
+ru = Углы
 
 [look.rounded]
 note = Corners' value
@@ -92,6 +98,7 @@ ja = 丸
 it = Arrotondati
 vi = Bo tròn
 ko = 둥글게
+ru = Скруглённые
 
 [look.square]
 note = Corners' value
@@ -105,6 +112,7 @@ ja = 四角
 it = Squadrati
 vi = Vuông
 ko = 각지게
+ru = Прямые
 
 [look.highlight]
 note = A row of the Theme page (the focus lab, 2026-11-19): how the item in focus is marked on the home and the shelves; its values are Bar, Border, Lift and None
@@ -118,6 +126,7 @@ ja = ハイライト
 it = Evidenziazione
 vi = Đánh dấu
 ko = 선택 강조
+ru = Выделение
 
 [look.focus_bar]
 note = Highlight's value: the item in focus grows a little, a short bar under it (as it ships)
@@ -131,6 +140,7 @@ ja = バー
 it = Barra
 vi = Thanh
 ko = 표시줄
+ru = Полоска
 
 [look.focus_border]
 note = Highlight's value: a ring in the accent color round the item in focus
@@ -144,6 +154,7 @@ ja = 枠
 it = Bordo
 vi = Viền
 ko = 테두리
+ru = Рамка
 
 [look.focus_lift]
 note = Highlight's value: the item in focus rises on a soft shadow
@@ -157,6 +168,7 @@ ja = 浮き上がり
 it = Rilievo
 vi = Nổi lên
 ko = 떠오름
+ru = Подъём
 
 [look.focus_none]
 note = Highlight's value: no mark (agrees with Highlight's own word where a language has genders)
@@ -170,6 +182,7 @@ ja = なし
 it = Nessuna
 vi = Không có
 ko = 없음
+ru = Нет
 
 [look.focus_bar_note]
 note = Under Highlight's list, beside its picture, for Bar: what it does, one sentence
@@ -183,6 +196,7 @@ ja = 選択中の項目が少し大きくなり、下に短いバーが付きま
 it = L'elemento selezionato si ingrandisce un po', con una barretta sotto.
 vi = Mục đang chọn to lên một chút, có thanh ngắn bên dưới.
 ko = 선택 항목을 조금 키우고 아래에 짧은 선을 표시합니다.
+ru = Элемент в фокусе чуть увеличивается, под ним короткая полоска.
 
 [look.focus_border_note]
 note = Under Highlight's list, beside its picture, for Border: what it does, one sentence
@@ -196,6 +210,7 @@ ja = 選択中の項目をアクセントの色の枠が囲みます。
 it = Un bordo del colore d'accento circonda l'elemento selezionato.
 vi = Một vòng màu nhấn bao quanh mục đang chọn.
 ko = 선택 항목 둘레를 강조색으로 표시합니다.
+ru = Вокруг элемента в фокусе — кольцо акцентного цвета.
 
 [look.focus_lift_note]
 note = Under Highlight's list, beside its picture, for Lift: what it does, one sentence
@@ -209,6 +224,7 @@ ja = 選択中の項目がやわらかい影の上に浮き上がります。
 it = L'elemento selezionato si solleva su un'ombra morbida.
 vi = Mục đang chọn nổi lên trên bóng mờ nhẹ.
 ko = 선택 항목이 부드러운 그림자 위로 떠오릅니다.
+ru = Элемент в фокусе встаёт на мягкой тени.
 
 [look.focus_none_note]
 note = Under Highlight's list, beside its picture, for None: what it does, one sentence
@@ -222,6 +238,7 @@ ja = 印なし：選択中の項目が大きくなり、ほかの項目は控え
 it = Nessun segno: l'elemento selezionato si ingrandisce e gli altri si attenuano.
 vi = Không đánh dấu: mục đang chọn to lên, các mục khác lùi lại.
 ko = 표시 없이 선택 항목을 키우고 나머지는 뒤로 보냅니다.
+ru = Без метки: элемент в фокусе увеличивается, остальные отступают.
 
 [look.zyper]
 note = A row of the Theme page: Zyper in the menus' corner, the song pop-up and the achievement notice, On or Off
@@ -235,6 +252,7 @@ ja = Zyper
 it = Zyper
 vi = Zyper
 ko = Zyper
+ru = Zyper
 
 [look.reset]
 note = The Theme page's last row: the accent, tones, folders' color, corners, Highlight and Zyper as ZyperOS ships them
@@ -248,6 +266,7 @@ ja = 初期設定に戻す
 it = Ripristina
 vi = Đặt lại mặc định
 ko = 기본값으로
+ru = Сбросить настройки
 
 [look.accent_lime]
 note = An accent's name, Accent's value
@@ -261,6 +280,7 @@ ja = ライム
 it = Lime
 vi = Xanh chanh
 ko = 라임
+ru = Лайм
 
 [look.accent_green]
 note = An accent's name, Accent's value
@@ -274,6 +294,7 @@ ja = グリーン
 it = Verde
 vi = Xanh lá
 ko = 초록
+ru = Зелёный
 
 [look.accent_teal]
 note = An accent's name, Accent's value
@@ -287,6 +308,7 @@ ja = ティール
 it = Verde acqua
 vi = Xanh ngọc
 ko = 청록
+ru = Бирюзовый
 
 [look.accent_blue]
 note = An accent's name, Accent's value
@@ -300,6 +322,7 @@ ja = ブルー
 it = Blu
 vi = Xanh dương
 ko = 파랑
+ru = Синий
 
 [look.accent_purple]
 note = An accent's name, Accent's value
@@ -313,6 +336,7 @@ ja = パープル
 it = Viola
 vi = Tím
 ko = 보라
+ru = Фиолетовый
 
 [look.accent_pink]
 note = An accent's name, Accent's value
@@ -326,6 +350,7 @@ ja = ピンク
 it = Rosa
 vi = Hồng
 ko = 분홍
+ru = Розовый
 
 [look.accent_red]
 note = An accent's name, Accent's value
@@ -339,6 +364,7 @@ ja = レッド
 it = Rosso
 vi = Đỏ
 ko = 빨강
+ru = Красный
 
 [look.accent_orange]
 note = An accent's name, Accent's value
@@ -352,6 +378,7 @@ ja = オレンジ
 it = Arancione
 vi = Cam
 ko = 주황
+ru = Оранжевый
 
 [look.accent_yellow]
 note = An accent's name, Accent's value
@@ -365,6 +392,7 @@ ja = イエロー
 it = Giallo
 vi = Vàng
 ko = 노랑
+ru = Жёлтый
 
 [look.accent_silver]
 note = An accent's name, Accent's value
@@ -378,6 +406,7 @@ ja = シルバー
 it = Argento
 vi = Bạc
 ko = 은색
+ru = Серебряный
 
 [look.tone_warm]
 note = The light background as it ships, Beard: a warm grey
@@ -391,6 +420,7 @@ ja = ウォーム
 it = Caldo
 vi = Ấm
 ko = 따뜻하게
+ru = Тёплый
 
 [look.tone_neutral]
 note = A light background: a neutral grey
@@ -404,6 +434,7 @@ ja = ニュートラル
 it = Neutro
 vi = Trung tính
 ko = 중립
+ru = Нейтральный
 
 [look.tone_cool]
 note = A light background: a cool grey
@@ -417,6 +448,7 @@ ja = クール
 it = Freddo
 vi = Mát
 ko = 차갑게
+ru = Холодный
 
 [look.tone_black]
 note = The dark background as it ships, Salt & Pepper: black
@@ -430,6 +462,7 @@ ja = ブラック
 it = Nero
 vi = Đen
 ko = 검정
+ru = Чёрный
 
 [look.tone_deepblue]
 note = A dark background: a deep blue
@@ -443,6 +476,7 @@ ja = ディープブルー
 it = Blu notte
 vi = Xanh đậm
 ko = 짙은 파랑
+ru = Тёмно-синий
 
 [look.tone_darkgrey]
 note = A dark background: a dark grey
@@ -456,6 +490,7 @@ ja = ダークグレー
 it = Grigio scuro
 vi = Xám đậm
 ko = 짙은 회색
+ru = Тёмно-серый
 
 [look.night_from]
 note = A row of Night Mode's page, quiet unless Night Mode is By Hours or Appearance is Auto: the time Night Mode turns on, and Appearance's Auto turns dark (its value a time, 9:00 PM)
@@ -469,6 +504,7 @@ ja = 開始
 it = Notte dalle
 vi = Ban đêm từ
 ko = 야간 시작
+ru = Ночь с
 
 [look.night_until]
 note = A row of Night Mode's page, under Night From, quiet unless Night Mode is By Hours or Appearance is Auto: the time Night Mode turns off, and Appearance's Auto turns light (its value a time, 7:00 AM)
@@ -482,6 +518,7 @@ ja = 終了
 it = Fino alle
 vi = Đến
 ko = 종료
+ru = До
 
 [look.time_12h]
 note = A time of day in 12-hour time on Auto Hours: %1$d:%2$02d the time, %3$s AM or PM (7:00 AM)
@@ -495,3 +532,4 @@ ja = %3$s%1$d:%2$02d
 it = %1$d:%2$02d %3$s
 vi = %d:%02d %s
 ko = %d:%02d %s
+ru = %1$d:%2$02d %3$s

@@ -20,6 +20,7 @@ ja = ブラウザの接続待ち
 it = In attesa di un browser
 vi = Đang chờ trình duyệt
 ko = 브라우저 연결 대기
+ru = Ожидание браузера
 
 [hare.signed_in]
 note = A phone or a computer typed the right PIN
@@ -33,6 +34,7 @@ ja = ブラウザがサインインしました
 it = Accesso da un browser
 vi = Một trình duyệt đã đăng nhập
 ko = 브라우저 로그인됨
+ru = Браузер вошёл
 
 [hare.wrong_pin]
 note = A wrong PIN: how many wrong of how many before a 30-second wait
@@ -46,6 +48,7 @@ ja = PIN が違います（%d / %d）
 it = PIN errato (%d / %d)
 vi = Sai PIN (%d / %d)
 ko = PIN 오류 (%d / %d)
+ru = Неверный PIN (%d / %d)
 
 [hare.locked]
 note = Too many wrong PINs: the page waits 30 seconds
@@ -59,6 +62,7 @@ ja = PIN がロックされました
 it = PIN bloccato
 vi = Đã khóa PIN
 ko = PIN 입력 잠김
+ru = PIN заблокирован
 
 [hare.receiving]
 note = A file coming from the phone or computer onto the card
@@ -72,6 +76,7 @@ ja = %s を受信中
 it = Ricezione di %s
 vi = Đang nhận %s
 ko = 받는 중: %s
+ru = Получение: %s
 
 [hare.received]
 en = Received %s
@@ -84,6 +89,7 @@ ja = %s を受信しました
 it = Ricevuto: %s
 vi = Đã nhận %s
 ko = 받음: %s
+ru = Получено: %s
 
 [hare.sending]
 note = A file going from the card to the phone or computer
@@ -97,6 +103,7 @@ ja = %s を送信中
 it = Invio di %s
 vi = Đang gửi %s
 ko = 보내는 중: %s
+ru = Отправка: %s
 
 [hare.sent]
 en = Sent %s
@@ -109,6 +116,7 @@ ja = %s を送信しました
 it = Inviato: %s
 vi = Đã gửi %s
 ko = 보냄: %s
+ru = Отправлено: %s
 
 [hare.failed]
 note = A file that did not arrive or did not go
@@ -122,6 +130,7 @@ ja = 失敗：%s
 it = Non riuscito: %s
 vi = Thất bại: %s
 ko = 실패: %s
+ru = Ошибка: %s
 
 [hare.paused]
 note = An upload whose connection broke, its part kept on the card for the page to go on from when it can reach the handheld again
@@ -135,6 +144,7 @@ ja = 一時停止中：%s
 it = In pausa: %s
 vi = Tạm dừng: %s
 ko = 일시 중지: %s
+ru = Пауза: %s
 
 [hare.have]
 note = The answer to an upload that asked to go on from a byte the handheld does not have: how many it has (a number of bytes), for the page to go on from there
@@ -148,6 +158,7 @@ ja = 本体にはこのファイルの %s バイトがあります
 it = la console ha %s byte di questo file
 vi = máy có %s byte của tệp này
 ko = 기기에 이 파일의 %s바이트가 있습니다
+ru = на консоли уже есть %s байт этого файла
 
 [hare.made]
 note = A new folder
@@ -161,6 +172,7 @@ ja = %s を作成しました
 it = Creata: %s
 vi = Đã tạo %s
 ko = 생성됨: %s
+ru = Создано: %s
 
 [hare.renamed]
 note = %s is the new name
@@ -174,6 +186,7 @@ ja = %s に名前を変更しました
 it = Rinominato: %s
 vi = Đã đổi tên %s
 ko = 이름 변경됨: %s
+ru = Переименовано: %s
 
 [hare.tidied]
 note = The page's Tidy names: how many names, in which folder
@@ -193,6 +206,8 @@ it.one = %d nome sistemato in %s
 it.other = %d nomi sistemati in %s
 vi = Đã sắp gọn %d tên trong %s
 ko = 이름 %d개 정리됨: %s
+ru.one = Исправлено названий в %2$s: %1$d
+ru.other = Исправлено названий в %2$s: %1$d
 
 [hare.deleted]
 en = Deleted %s
@@ -205,6 +220,7 @@ ja = %s を削除しました
 it = Eliminato: %s
 vi = Đã xóa %s
 ko = 삭제됨: %s
+ru = Удалено: %s
 
 [hare.box_art]
 note = The page is getting covers for a system's games; %s is the system's folder
@@ -218,6 +234,7 @@ ja = %s のパッケージ画像を取得中
 it = Copertine per %s
 vi = Ảnh bìa cho %s
 ko = %s 표지
+ru = Обложка для %s
 
 [hare.sgdb_checking]
 en = Checking a SteamGridDB key
@@ -230,6 +247,7 @@ ja = SteamGridDB のキーを確認中
 it = Verifica di una chiave SteamGridDB
 vi = Đang kiểm tra khóa SteamGridDB
 ko = SteamGridDB 키 확인 중
+ru = Проверка ключа SteamGridDB
 
 [hare.sgdb_removed]
 en = SteamGridDB key removed
@@ -242,6 +260,7 @@ ja = SteamGridDB のキーを削除しました
 it = Chiave SteamGridDB rimossa
 vi = Đã gỡ khóa SteamGridDB
 ko = SteamGridDB 키 삭제됨
+ru = Ключ SteamGridDB удалён
 
 [hare.logs]
 note = The page is downloading the handheld's logs
@@ -255,6 +274,7 @@ ja = ログを送信中
 it = Invio dei log
 vi = Đang gửi nhật ký
 ko = 로그 보내는 중
+ru = Отправка логов
 
 [hare.closing]
 note = Asked to stop after the file on its way
@@ -270,6 +290,7 @@ vi = Sẽ đóng sau tệp này
 ko = 이 파일 전송 후 닫기
 
 # ---- the reasons the page shows ---------------------------------------------------
+ru = Закрытие после этого файла
 
 [hare.no_memory]
 en = out of memory
@@ -282,6 +303,7 @@ ja = メモリ不足
 it = memoria esaurita
 vi = hết bộ nhớ
 ko = 메모리 부족
+ru = не хватает памяти
 
 [hare.not_path]
 note = A folder's address the server could not read
@@ -295,6 +317,7 @@ ja = 有効なパスではありません
 it = non è un percorso
 vi = đó không phải đường dẫn
 ko = 올바른 경로가 아님
+ru = это не путь
 
 [hare.listing_over]
 note = The card's folders did not fit in one answer
@@ -308,6 +331,7 @@ ja = 一覧が大きすぎます
 it = elenco troppo lungo
 vi = danh sách quá dài
 ko = 목록이 너무 큼
+ru = список не поместился
 
 [hare.cannot_look]
 note = A place outside the card's folders
@@ -321,6 +345,7 @@ ja = 表示できない場所です
 it = qui non puoi guardare
 vi = không xem được ở đó
 ko = 열 수 없는 위치
+ru = не туда, куда можно посмотреть
 
 [hare.no_folder]
 en = no such folder
@@ -333,6 +358,7 @@ ja = フォルダがありません
 it = cartella inesistente
 vi = không có thư mục này
 ko = 폴더 없음
+ru = нет такой папки
 
 [hare.folder_over]
 note = A folder with more in it than one answer holds
@@ -346,6 +372,7 @@ ja = フォルダの中身が多すぎます
 it = la cartella contiene troppi elementi
 vi = thư mục đó có quá nhiều mục
 ko = 폴더에 항목이 너무 많음
+ru = в этой папке больше, чем помещается
 
 [hare.card2_out]
 note = The second card's place on the page while the card is not mounted (pulled out, ejected, or lent to Flash Drive): what opening it says, and why an upload to it is refused. %s is the slot's printed name, TF2
@@ -359,6 +386,7 @@ ja = 2枚目のカードが %s に入っていません。
 it = La seconda scheda non è in %s.
 vi = Thẻ thứ hai không có trong %s.
 ko = %s에 두 번째 카드가 없어요.
+ru = Второй карты нет в %s.
 
 [hare.closing_reply]
 note = A file refused because the handheld is closing File Transfer
@@ -372,6 +400,7 @@ ja = 本体のファイル転送を終了しています
 it = Trasferimento file si sta chiudendo sulla console
 vi = Truyền tệp đang đóng trên máy
 ko = 기기에서 파일 전송을 닫는 중
+ru = Передача файлов закрывается на консоли
 
 [hare.not_update_file]
 note = A file sent for the update over the cable that is not one of its files
@@ -385,6 +414,7 @@ ja = アップデートのファイルではありません
 it = non è uno dei file dell'aggiornamento
 vi = đó không phải tệp của bản cập nhật
 ko = 업데이트 파일이 아님
+ru = это не файл обновления
 
 [hare.no_room]
 note = A file's status in the page's list of uploads
@@ -398,6 +428,7 @@ ja = カードの空き容量が足りません
 it = spazio insufficiente sulla scheda
 vi = thẻ nhớ không đủ chỗ
 ko = 카드 공간 부족
+ru = на карте не хватает места
 
 [hare.not_placed]
 note = A file arrived whole but could not take its name on the card
@@ -411,6 +442,7 @@ ja = 配置できませんでした
 it = impossibile metterlo al suo posto
 vi = không đặt được vào chỗ
 ko = 파일 배치 실패
+ru = не удалось положить это на место
 
 [hare.not_as_sent]
 note = A file's status in the page's list of uploads: its end was not the one the page puts on it, so it is not stored, and a file of the same name on the card is as it was. Send it again
@@ -424,6 +456,7 @@ ja = 送信したとおりに届かなかったため、保存していません
 it = non è arrivato come inviato, non è stato salvato nulla
 vi = không đến đúng như khi gửi, chưa lưu gì
 ko = 전송 내용이 달라 저장하지 않음
+ru = пришло не таким, как отправлено, ничего не сохранено
 
 [hare.could_not]
 note = When the handheld gives no reason of its own
@@ -437,6 +470,7 @@ ja = できませんでした
 it = impossibile
 vi = không thực hiện được
 ko = 처리 실패
+ru = не удалось
 
 [hare.could_not_look]
 note = Box art: the handheld could not say which games want covers
@@ -450,6 +484,7 @@ ja = 確認できませんでした
 it = impossibile controllare
 vi = không kiểm tra được
 ko = 조회 실패
+ru = не удалось посмотреть
 
 [hare.not_names]
 note = Box art: what the page sent is not libretro's list of names
@@ -463,6 +498,7 @@ ja = 名前の一覧ではありません
 it = non è un elenco di nomi
 vi = đó không phải danh sách tên
 ko = 이름 목록이 아님
+ru = это не список названий
 
 [hare.which_shelf]
 en = which shelf?
@@ -475,6 +511,7 @@ ja = どのゲーム一覧ですか？
 it = quale elenco giochi?
 vi = danh sách nào?
 ko = 게임 목록을 지정하세요
+ru = какая полка?
 
 [hare.names_lost]
 en = the names did not arrive
@@ -487,6 +524,7 @@ ja = 名前が届きませんでした
 it = i nomi non sono arrivati
 vi = tên không đến nơi
 ko = 이름 정보 수신 실패
+ru = названия не пришли
 
 [hare.could_not_match]
 en = could not match
@@ -499,6 +537,7 @@ ja = 照合できませんでした
 it = impossibile abbinare
 vi = không khớp được
 ko = 일치 항목 확인 실패
+ru = не удалось сопоставить
 
 [hare.not_search]
 note = Album covers: what the page sent is not MusicBrainz's answer
@@ -512,6 +551,7 @@ ja = 検索結果ではありません
 it = non è una risposta di ricerca
 vi = đó không phải kết quả tìm kiếm
 ko = 검색 응답이 아님
+ru = это не ответ на поиск
 
 [hare.which_album]
 en = which album?
@@ -524,6 +564,7 @@ ja = どのアルバムですか？
 it = quale album?
 vi = album nào?
 ko = 앨범을 지정하세요
+ru = какой альбом?
 
 [hare.could_not_pick]
 en = could not pick
@@ -536,6 +577,7 @@ ja = 選べませんでした
 it = impossibile scegliere
 vi = không chọn được
 ko = 선택 실패
+ru = не удалось выбрать
 
 [hare.not_key]
 note = Something pasted that is far too long for a key
@@ -549,6 +591,7 @@ ja = SteamGridDB のキーではありません
 it = non è una chiave SteamGridDB
 vi = đó không phải khóa SteamGridDB
 ko = SteamGridDB 키가 아님
+ru = это не ключ SteamGridDB
 
 [hare.logs_failed]
 en = the logs could not be packed
@@ -561,6 +604,7 @@ ja = ログをまとめられませんでした
 it = impossibile comprimere i log
 vi = không đóng gói được nhật ký
 ko = 로그 압축 실패
+ru = не удалось упаковать логи
 
 [hare.cannot_write]
 note = A place outside the card's folders, or one the page may not change
@@ -574,6 +618,7 @@ ja = 書き込めない場所です
 it = qui non puoi scrivere
 vi = không ghi được ở đó
 ko = 쓸 수 없는 위치
+ru = не туда, куда можно писать
 
 [hare.bad_name]
 note = A new name with a slash in it, or one that is only dots
@@ -587,6 +632,7 @@ ja = 使えない名前です
 it = nome non utilizzabile
 vi = tên này không dùng được
 ko = 사용할 수 없는 이름
+ru = это имя нельзя использовать
 
 [hare.long_name]
 en = that name is too long
@@ -599,6 +645,7 @@ ja = 名前が長すぎます
 it = nome troppo lungo
 vi = tên đó quá dài
 ko = 이름이 너무 김
+ru = это имя слишком длинное
 
 [hare.cannot_rename]
 note = One of the card's own folders (ROMs, Music...)
@@ -612,6 +659,7 @@ ja = 名前を変更できません
 it = non si può rinominare
 vi = không đổi tên được mục đó
 ko = 이름 변경 불가
+ru = это нельзя переименовать
 
 [hare.not_folder]
 en = not a folder
@@ -624,6 +672,7 @@ ja = フォルダではありません
 it = non è una cartella
 vi = không phải thư mục
 ko = 폴더가 아님
+ru = это не папка
 
 [hare.tidy_where]
 note = Tidy names works only there. Music and Audiobooks are the card's folders, by name
@@ -637,6 +686,7 @@ ja = Music か Audiobooks の中のフォルダのみ
 it = solo una cartella in Music o Audiobooks
 vi = chỉ thư mục trong Music hoặc Audiobooks
 ko = Music·Audiobooks 내 폴더만 가능
+ru = только папка в Music или Audiobooks
 
 [hare.reply_long]
 en = reply too long
@@ -649,6 +699,7 @@ ja = 応答が長すぎます
 it = risposta troppo lunga
 vi = phản hồi quá dài
 ko = 응답이 너무 김
+ru = ответ слишком длинный
 
 [hare.not_there]
 note = A file or folder deleted by someone else first
@@ -662,6 +713,7 @@ ja = すでにありません
 it = non c'è più
 vi = không còn ở đó
 ko = 항목 없음
+ru = этого там нет
 
 [hare.not_empty]
 en = that folder is not empty
@@ -674,6 +726,7 @@ ja = フォルダが空ではありません
 it = la cartella non è vuota
 vi = thư mục đó không trống
 ko = 폴더가 비어 있지 않음
+ru = эта папка не пуста
 
 [hare.too_much]
 en = too much in one go; delete it in parts
@@ -686,6 +739,7 @@ ja = 一度に削除するには多すぎます。分けて削除してくださ
 it = troppo in una volta; eliminalo un po' alla volta
 vi = quá nhiều trong một lần; hãy xóa từng phần
 ko = 항목이 너무 많습니다. 나눠서 삭제하세요
+ru = слишком много за раз; удалите частями
 
 [hare.partly_deleted]
 en = some of it could not be deleted
@@ -698,6 +752,7 @@ ja = 一部を削除できませんでした
 it = una parte non è stata eliminata
 vi = một phần không xóa được
 ko = 일부 항목 삭제 실패
+ru = часть не удалось удалить
 
 [hare.no_shelves]
 note = Box art, from src/hareart.c: the handheld has no systems' lists of games yet
@@ -711,6 +766,7 @@ ja = ゲーム一覧がありません
 it = nessun elenco giochi
 vi = chưa có danh sách trò chơi
 ko = 게임 목록 없음
+ru = нет полок
 
 [hare.no_shelf]
 en = no such shelf
@@ -723,6 +779,7 @@ ja = そのゲーム一覧はありません
 it = elenco giochi inesistente
 vi = không có danh sách này
 ko = 해당 게임 목록 없음
+ru = нет такой полки
 
 [hare.match_first]
 note = The page must match by name before it matches loosely
@@ -736,6 +793,7 @@ ja = 先にこのゲーム一覧を名前で照合してください
 it = prima abbina questo elenco giochi per nome
 vi = hãy khớp danh sách này theo tên trước
 ko = 먼저 이 목록의 게임 이름을 검색하세요
+ru = сначала сопоставьте эту полку по имени
 
 [hare.moved]
 note = On the handheld's File Transfer screen: a file or folder dragged into another folder on the page; %s is its name
@@ -749,6 +807,7 @@ ja = %s を移動しました
 it = Spostato: %s
 vi = Đã chuyển %s
 ko = 이동됨: %s
+ru = Перемещено: %s
 
 [hare.cannot_move]
 note = The page's message when an entry cannot be moved: a top folder (ROMs, Music...), a folder that is not there, or another card
@@ -762,6 +821,7 @@ ja = そこへは移動できません
 it = Non si può spostare lì
 vi = Không thể chuyển mục này đến đó
 ko = 그 위치로 이동할 수 없습니다
+ru = Это нельзя переместить туда
 
 [hare.move_into_itself]
 note = The page's message when a folder is dropped onto itself or onto a folder inside it
@@ -775,6 +835,7 @@ ja = フォルダをそれ自身の中には移動できません
 it = Una cartella non può andare dentro sé stessa
 vi = Không thể chuyển thư mục vào chính nó
 ko = 폴더를 자기 안으로 옮길 수 없습니다
+ru = Папку нельзя переместить в неё саму
 
 [hare.move_exists]
 note = The page's message when a move is refused because the target folder has an entry of that name: first %s the name, second %s the folder
@@ -788,3 +849,4 @@ ja = %2$s にはすでに %1$s があります
 it = %s è già in %s
 vi = %s đã có trong %s
 ko = %s 항목이 %s에 이미 있습니다
+ru = %s уже есть в %s

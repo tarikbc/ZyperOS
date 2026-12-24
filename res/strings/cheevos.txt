@@ -13,6 +13,7 @@ ja = 実績 %d 個
 it = %d da ottenere
 vi = %d thành tích cần đạt
 ko = 남은 과제 %d개
+ru = Осталось получить: %d
 
 [cheevos.all_earned]
 note = The same pop-up when the account already has every one of them. Lowercase, as English.
@@ -26,6 +27,7 @@ ja = %d 個すべて解除済み
 it = tutti i %d già ottenuti
 vi = đã đạt đủ cả %d
 ko = %d개 모두 달성
+ru = уже получено: %d
 
 [cheevos.unlocked_points]
 note = The pop-up as an achievement unlocks, first line; its name is under it. %d is what it was worth.
@@ -45,6 +47,8 @@ it.one = Sbloccato · %d punto
 it.other = Sbloccato · %d punti
 vi = Đã mở khóa · %d điểm
 ko = 달성 · %d점
+ru.one = Открыто · очков: %d
+ru.other = Открыто · очков: %d
 
 [cheevos.unlocked]
 note = The same pop-up's first line for an achievement worth no points, and its second line when the achievement has no name.
@@ -58,6 +62,7 @@ ja = 実績解除
 it = Sbloccato
 vi = Đã mở khóa
 ko = 달성
+ru = Открыто
 
 [cheevos.mastered]
 note = The pop-up after the last achievement of a game: every one earned. %d is the set's points. RetroAchievements calls this "mastered". review: pt-BR "Dominado" for RetroAchievements' "Mastered"; the RA community may say "Masterizado".
@@ -71,6 +76,7 @@ ja = マスター · %d ポイント
 it = Padroneggiato · %d punti
 vi = Đã chinh phục · %d điểm
 ko = 모두 달성 · %d점
+ru = Мастерство · очков: %d
 
 [cheevos.progress]
 note = A progress pop-up's first line when the achievement has no name; a count like "74 / 100" is under it.
@@ -84,6 +90,7 @@ ja = 進捗
 it = Progresso
 vi = Tiến độ
 ko = 진행률
+ru = Прогресс
 
 [cheevos.none]
 note = The game info screen: the Achievements row's value when the game has no achievements. A value, begun with a capital.
@@ -97,6 +104,7 @@ ja = なし
 it = Nessuno
 vi = Không có
 ko = 없음
+ru = Нет
 
 [cheevos.ra_user]
 note = The keyboard's title when signing in to RetroAchievements: type the user name.
@@ -110,6 +118,7 @@ ja = RetroAchievements ユーザー名
 it = Utente RetroAchievements
 vi = Người dùng RetroAchievements
 ko = RetroAchievements 사용자
+ru = Пользователь RetroAchievements
 
 [cheevos.unchecked]
 note = The game info screen and the in-game menu: the Achievements row's value for a game never played with a network, so nobody has asked RetroAchievements about it yet. A value, begun with a capital; it stands for the achievements (plural).
@@ -123,6 +132,7 @@ ja = 未確認
 it = Non ancora verificati
 vi = Chưa kiểm tra
 ko = 아직 확인 안 됨
+ru = Ещё не проверялось
 
 [cheevos.unchecked_said]
 note = The message when A is pressed on that row: how the game gets its achievements - its first play with Wi-Fi, or MENU > Downloads' Download (radl.key_download) for every game at once - and that they then work offline. One sentence or two, balanced onto up to four lines.
@@ -136,6 +146,7 @@ ja = このゲームの実績は、Wi-Fi に接続して初めて遊んだとき
 it = Gli obiettivi di questo gioco arrivano la prima volta che ci giochi con il Wi-Fi, o con Scarica in MENU > Download. Poi funzionano anche offline.
 vi = Thành tích của trò chơi này sẽ có khi bạn chơi lần đầu với Wi-Fi, hoặc khi dùng Tải về trong MENU > Tải xuống. Sau đó chúng dùng được cả khi không có mạng.
 ko = Wi-Fi에 연결해 처음 실행하거나 MENU > 다운로드에서 받으면 도전 과제를 오프라인에서도 사용할 수 있습니다.
+ru = Достижения этой игры появятся при первом запуске с Wi-Fi или через «Загрузить» в MENU > Загрузки. После этого они работают и без сети.
 
 [cheevos.not_system]
 note = The game info screen and the in-game menu: the Achievements row's value for a game of a system whose games ZyperOS cannot identify for RetroAchievements (the Sega CD, the Saturn: discs of systems with no reader here). It stays so whatever the network, and A on it does nothing. A value, begun with a capital; it stands for the achievements (plural).
@@ -149,6 +160,7 @@ ja = このシステムは非対応
 it = Non per questo sistema
 vi = Hệ máy không hỗ trợ
 ko = 지원하지 않는 시스템
+ru = Не для этой системы
 
 [cheevos.not_file]
 note = The same row for a game in a kind of file ZyperOS cannot identify, on a system where another kind works (a PlayStation .ccd, which a .cue and .bin would not be). Begun with a capital, as the one above.
@@ -162,6 +174,7 @@ ja = このファイルは非対応
 it = Non per questo file
 vi = Không hỗ trợ tệp này
 ko = 지원하지 않는 파일
+ru = Не для этого файла
 
 [cheevos.sent]
 note = Zyper's bubble on the shelf, first line: achievements earned offline were sent to RetroAchievements once a network was back. %d is how many.
@@ -181,6 +194,8 @@ it.one = %d obiettivo inviato
 it.other = %d obiettivi inviati
 vi = Đã gửi %d thành tích
 ko = 도전 과제 %d개 전송됨
+ru.one = Отправлено достижений: %d
+ru.other = Отправлено достижений: %d
 
 [cheevos.sent_where]
 note = The same bubble, second line: they were earned offline and are on the RetroAchievements account now
@@ -194,3 +209,4 @@ ja = オフラインの実績を RetroAchievements に送りました
 it = Ottenuti offline, ora su RetroAchievements
 vi = Đạt khi không có mạng, giờ đã lên RetroAchievements
 ko = 오프라인 달성 기록을 RetroAchievements에 전송함
+ru = Получено без сети, теперь в RetroAchievements

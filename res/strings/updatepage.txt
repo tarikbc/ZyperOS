@@ -14,6 +14,7 @@ ja = システムアップデート
 it = Aggiornamento di sistema
 vi = Cập nhật hệ thống
 ko = 시스템 업데이트
+ru = Обновление системы
 
 [updatepage.rollback]
 note = The heading of the question before going back to the version installed before, and its button that does it. review: fr "Rétrograder" and zh-Hans 回退 for going back a version
@@ -27,6 +28,7 @@ ja = バージョンを戻す
 it = Torna indietro
 vi = Quay về
 ko = 이전 버전 복원
+ru = Откат
 
 [updatepage.rollback_ask]
 note = The question under updatepage.rollback: %s is the version before ("0.9.2"); the handheld switches at its next start
@@ -40,3 +42,4 @@ ja = 次回起動時に %s に戻しますか？
 it = Tornare a %s al prossimo avvio?
 vi = Quay về %s ở lần khởi động sau?
 ko = 다음 부팅 때 %s로 돌아갈까요?
+ru = Вернуться к %s при следующем запуске?

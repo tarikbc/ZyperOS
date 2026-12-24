@@ -13,6 +13,7 @@ ja = アーティスト
 it = Artista
 vi = Nghệ sĩ
 ko = 아티스트
+ru = Исполнитель
 
 [musiclib.sort_album]
 note = Sort By's value on the music shelf: by album
@@ -26,6 +27,7 @@ ja = アルバム
 it = Album
 vi = Album
 ko = 앨범
+ru = Альбом
 
 [musiclib.sort_author]
 note = Sort By's value on the audiobooks shelf: by author
@@ -39,6 +41,7 @@ ja = 著者
 it = Autore
 vi = Tác giả
 ko = 작가
+ru = Автор
 
 [musiclib.sort_title]
 note = Sort By's value on the audiobooks and videos shelves: by title
@@ -52,6 +55,7 @@ ja = タイトル
 it = Titolo
 vi = Tên
 ko = 제목
+ru = Название
 
 [musiclib.sort_folder]
 note = Sort By's value on the videos shelf: by folder
@@ -65,6 +69,7 @@ ja = フォルダ
 it = Cartella
 vi = Thư mục
 ko = 폴더
+ru = Папка
 
 [musiclib.art_no_network]
 note = Under the Album Art heading: three albums in a row failed, so the run stopped
@@ -78,3 +83,4 @@ ja = ネットワークが応答しなくなりました
 it = La rete ha smesso di rispondere
 vi = Mạng không còn phản hồi
 ko = 네트워크 응답이 끊겼습니다
+ru = Сеть перестала отвечать

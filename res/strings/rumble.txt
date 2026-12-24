@@ -16,6 +16,7 @@ ja = 弱
 it = Bassa
 vi = Nhẹ
 ko = 약하게
+ru = Слабо
 
 [rumble.medium]
 note = Rumble's value: the motor at about two thirds of what a game asks. As a console's vibration setting says its middle step.
@@ -29,6 +30,7 @@ ja = 中
 it = Media
 vi = Vừa
 ko = 중간
+ru = Средне
 
 [rumble.full]
 note = Rumble's value: the motor as strong as each game asks, as ZyperOS always ran it, and the default. As a console's vibration setting says its strongest step.
@@ -42,6 +44,7 @@ ja = 強
 it = Forte
 vi = Tối đa
 ko = 최대로
+ru = Сильно
 
 [rumble.note_off]
 note = Under Rumble's list of levels, for Off: the motor never runs in a game. A sentence.
@@ -55,6 +58,7 @@ ja = 振動しません。
 it = Nessuna vibrazione.
 vi = Không rung.
 ko = 진동을 사용하지 않습니다.
+ru = Без вибрации вообще.
 
 [rumble.note_share]
 note = Under Rumble's list of levels, for Low and Medium: %d is the share in percent (35, 65) of how hard a game asks the motor to run. One short sentence: the list's note has two lines.
@@ -68,6 +72,7 @@ ja = ゲームが求める強さの %d%% です。
 it = Il %d%% di quanto chiede il gioco.
 vi = %d%% mức trò chơi yêu cầu.
 ko = 게임이 요청한 강도의 %d%%입니다.
+ru = %d%% от того, что просит игра.
 
 [rumble.note_full]
 note = Under Rumble's list of levels, for Full: the motor runs as hard as each game asks. One short sentence: the list's note has two lines.
@@ -81,6 +86,7 @@ ja = 各ゲームが求める強さです。
 it = Forte quanto chiede ogni gioco.
 vi = Mạnh đúng như mỗi trò chơi yêu cầu.
 ko = 게임이 요청한 진동을 그대로 적용합니다.
+ru = Так сильно, как просит каждая игра.
 
 [rumble.pick_heading]
 note = The heading of the Rumble row's list of levels in a game's Controls tab (A on the row): %s is This Game (gamemenu.this_game) or the system's name (Nintendo 64), as Applies To says. Title size, over a 860-unit panel.
@@ -94,3 +100,4 @@ ja = 振動：%s
 it = Vibrazione: %s
 vi = Rung: %s
 ko = 진동: %s
+ru = Вибрация: %s

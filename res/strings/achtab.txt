@@ -14,6 +14,7 @@ ja = %d / %d · %d / %d ポイント
 it = %d / %d · %d / %d punti
 vi = %d / %d · %d / %d điểm
 ko = %d / %d · %d / %d점
+ru = %d / %d · %d / %d очков
 
 [achtab.counts_waiting]
 note = The same line when some of this game's achievements were earned offline and wait to be sent: earned of all, then how many wait (cheevolist.heading_waiting's second line)
@@ -33,6 +34,8 @@ it.one = %d / %d · %d da inviare
 it.other = %d / %d · %d da inviare
 vi = %d / %d · %d chờ gửi
 ko = %d / %d · 전송 대기 %d개
+ru.one = %d / %d · ждут отправки: %d
+ru.other = %d / %d · ждут отправки: %d
 
 [achtab.not_system]
 note = Where the list would be, for a game of a system whose games ZyperOS cannot identify for RetroAchievements (the Sega CD, the Saturn, ...). One or two sentences, balanced onto up to four lines.
@@ -46,6 +49,7 @@ ja = ZyperOS はまだこのシステムのゲームを RetroAchievements 用に
 it = ZyperOS non sa ancora riconoscere i giochi di questo sistema per RetroAchievements.
 vi = ZyperOS chưa nhận diện được trò chơi của hệ máy này cho RetroAchievements.
 ko = ZyperOS는 아직 이 시스템의 게임을 RetroAchievements용으로 식별할 수 없습니다.
+ru = ZyperOS пока не умеет определять игры этой системы для RetroAchievements.
 
 [achtab.not_file]
 note = The same, for a game in a kind of file ZyperOS cannot identify, on a system where another kind works (a PlayStation .ccd)
@@ -59,6 +63,7 @@ ja = ZyperOS はこの種類のファイルのゲームを RetroAchievements 用
 it = ZyperOS non sa riconoscere i giochi in questo tipo di file per RetroAchievements. Un altro tipo di file potrebbe funzionare.
 vi = ZyperOS không nhận diện được trò chơi ở loại tệp này cho RetroAchievements. Loại tệp khác có thể dùng được.
 ko = 이 파일 형식은 RetroAchievements용으로 식별할 수 없습니다. 다른 형식의 파일을 사용해 보세요.
+ru = ZyperOS не умеет определять игры такого типа файлов для RetroAchievements. Другой тип файла может подойти.
 
 [achtab.signed_out]
 note = Where the list would be, when nobody is signed in to RetroAchievements and the card has no set for the game. MENU is the button's name; Downloads is the MENU row (downloads.heading), Settings its last row (home.settings).
@@ -72,6 +77,7 @@ ja = MENU > ダウンロード > 設定 で RetroAchievements にサインイン
 it = Accedi a RetroAchievements in MENU > Download > Impostazioni, poi gioca con il Wi-Fi per avere gli obiettivi di questo gioco.
 vi = Hãy đăng nhập RetroAchievements trong MENU > Tải xuống > Cài đặt, rồi chơi khi có Wi-Fi để nhận thành tích của trò chơi này.
 ko = MENU > 다운로드 > 설정에서 RetroAchievements에 로그인한 뒤 Wi-Fi에 연결하여 게임을 실행하세요.
+ru = Войдите в RetroAchievements в MENU > Загрузки > Настройки, затем играйте с Wi-Fi, чтобы получать достижения этой игры.
 
 [achtab.waiting]
 note = Where the list would be, while the game's achievements are being fetched behind it, the first time it is played with Wi-Fi
@@ -85,6 +91,7 @@ ja = このゲームの実績を取得中です。届きしだい有効になり
 it = Gli obiettivi di questo gioco stanno arrivando. Partono appena arrivano.
 vi = Thành tích của trò chơi này đang được tải. Chúng bắt đầu ngay khi tải xong.
 ko = 이 게임의 도전 과제를 받는 중입니다. 다운로드가 끝나면 바로 시작됩니다.
+ru = Достижения этой игры уже в пути. Они начнут работать, как только придут.
 
 [achtab.none]
 note = Where the list would be, when RetroAchievements answered that it has nothing for this game: it has no achievements, or RetroAchievements does not know this copy of the file
@@ -98,3 +105,4 @@ ja = RetroAchievements にはこのゲームの実績がないか、このコピ
 it = RetroAchievements non ha obiettivi per questo gioco, o non riconosce questa copia.
 vi = RetroAchievements không có thành tích cho trò chơi này, hoặc không nhận ra bản trò chơi này.
 ko = 이 게임에 도전 과제가 없거나 RetroAchievements에서 이 버전을 인식하지 못했습니다.
+ru = В RetroAchievements нет достижений для этой игры или сервис не знает эту её копию.

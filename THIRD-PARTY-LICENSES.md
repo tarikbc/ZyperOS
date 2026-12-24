@@ -249,6 +249,11 @@ any brand's art, under ZyperOS's own license.
   Regular and Bold subsets of Noto Sans KR variable font v2.002 by Adobe
   (https://github.com/notofonts/noto-cjk), SIL Open Font License 1.1. The
   full license in `design/fonts/OFL-NotoSansKR.txt` ships in `Licenses/`.
+- `design/fonts/ru-menu.ttf` and `design/fonts/ru-title.ttf` - **ZyperOS Russian UI**,
+  Regular and SemiBold subsets of Inter variable font v4.1 by The Inter
+  Project Authors (https://github.com/rsms/inter), SIL Open Font
+  License 1.1. The full license in `design/fonts/OFL-Inter.txt` ships in
+  `Licenses/`.
 - `design/fonts/hand.ttf` - **Caveat** SemiBold, by Impallari Type and The
   Caveat Project Authors (https://github.com/googlefonts/caveat), from
   Google Fonts (google/fonts at 82823f5, `ofl/caveat/Caveat[wght].ttf`),

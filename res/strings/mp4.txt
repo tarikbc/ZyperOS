@@ -13,6 +13,7 @@ ja = ロック中
 it = Bloccato
 vi = Đã khóa
 ko = 잠김
+ru = Заблокировано
 
 [mp4.hold_unlock]
 note = The lock screen's panel, under mp4.locked: %s is the pair SELECT + START, drawn as two button glyphs with a + between
@@ -26,6 +27,7 @@ ja = %s 長押しでロック解除
 it = Tieni premuto %s per sbloccare
 vi = Giữ %s để mở khóa
 ko = %s 길게 눌러 잠금 해제
+ru = Удерживайте %s для разблокировки
 
 [mp4.hold_off]
 note = The lock screen's panel, under mp4.hold_unlock and its bar, only while music or a video plays: POWER held turns the handheld off then, even when MENU > Power Button is Press. %s is the POWER key, drawn as its button glyph. Same words as mp4.hold_unlock and controls.turn_off.
@@ -39,6 +41,7 @@ ja = %s 長押しで電源オフ
 it = Tieni premuto %s per spegnere
 vi = Giữ %s để tắt máy
 ko = %s 길게 눌러 끄기
+ru = Удерживайте %s для выключения
 
 [mp4.hint_lock]
 note = The word by the X hint on a video: X locks the screen
@@ -52,6 +55,7 @@ ja = ロック
 it = Blocca
 vi = Khóa
 ko = 잠금
+ru = Блокировка
 
 [mp4.hint_video]
 note = The word by a hint on a video, when the folder has more than one: L1/R1 go to the video before or after
@@ -65,6 +69,7 @@ ja = 動画
 it = Video
 vi = Video
 ko = 영상
+ru = Видео
 
 [mp4.too_big]
 note = A notice over a video (DESIGN.md 11.14), when this handheld's CPU drops more than a quarter of the video's pictures: the video is too big (its size and frame rate, in the line above: "AV1 · 1920x1080 · 60 fps") to play smoothly. The sound plays on. Up to two lines, balanced; Chinese and Japanese set their own break (a line break) where the two lines part.
@@ -78,6 +83,7 @@ ja = 大きすぎて、ここでは\nなめらかに再生できません。
 it = Troppo grande per una riproduzione fluida qui.
 vi = Video quá nặng để phát mượt trên máy này.
 ko = 영상이 너무 커서 원활히 재생할 수 없습니다.
+ru = Слишком большой, чтобы здесь играть плавно.
 
 [mp4.no_picture]
 note = A notice over a video's black picture box (DESIGN.md 11.14), when nothing on this handheld decodes its picture's format (in the line above: "ProRes · 1920x1080"). The sound plays on. Up to two lines, balanced; Chinese and Japanese set their own break (a line break) where the two lines part.
@@ -95,6 +101,7 @@ ko = 이 영상의 화면을 재생할 수 없습니다.
 # MP4's music and books (src/main.c): Now Playing, an album's tracks and Album
 # Art. MP4 is the player's name and is never translated. A key legend is
 # its parts joined by three spaces, most needed first.
+ru = Картинка этого видео здесь не воспроизводится.
 
 [mp4.chapter_of]
 note = Now Playing, over a book's title: which chapter of how many is playing
@@ -108,6 +115,7 @@ ja = 第 %d 章 / 全 %d 章
 it = Capitolo %d / %d
 vi = Chương %d / %d
 ko = 챕터 %d / %d
+ru = Глава %d / %d
 
 [mp4.chapter]
 note = A chapter's name when the book gives it only a number or none: %d is its number
@@ -121,6 +129,7 @@ ja = 第 %d 章
 it = Capitolo %d
 vi = Chương %d
 ko = 챕터 %d
+ru = Глава %d
 
 [mp4.paused]
 note = Now Playing, between the two times under the bar, in the accent color: playing is paused
@@ -134,6 +143,7 @@ ja = 一時停止中
 it = In pausa
 vi = Tạm dừng
 ko = 일시 정지
+ru = Пауза
 
 [mp4.playing]
 note = Now Playing in the Classic look, beside the play mark over the large clock: music is playing (paused and stopped say mp4.paused and mp4.stopped there)
@@ -147,6 +157,7 @@ ja = 再生中
 it = In riproduzione
 vi = Đang phát
 ko = 재생 중
+ru = Играет
 
 [mp4.stopped]
 note = Now Playing, between the two times under the bar: nothing is playing
@@ -160,6 +171,7 @@ ja = 停止中
 it = Interrotto
 vi = Đã dừng
 ko = 정지
+ru = Остановлено
 
 [mp4.finished]
 note = Now Playing, between the two times under the bar: a book was played to its end
@@ -173,6 +185,7 @@ ja = 再生完了
 it = Terminato
 vi = Đã hết
 ko = 완료
+ru = Завершено
 
 [mp4.next]
 note = Now Playing, the last line beside the cover: %s is what plays next (a song, a chapter or a file)
@@ -186,6 +199,7 @@ ja = 次：%s
 it = A seguire: %s
 vi = Tiếp theo: %s
 ko = 다음: %s
+ru = Далее: %s
 
 [mp4.hint_play]
 note = The word by the A hint on Now Playing, while paused or stopped: A plays
@@ -199,6 +213,7 @@ ja = 再生
 it = Riproduci
 vi = Phát
 ko = 재생
+ru = Играть
 
 [mp4.hint_pause]
 note = The word by the A hint on Now Playing, while playing: A pauses
@@ -212,6 +227,7 @@ ja = 一時停止
 it = Pausa
 vi = Tạm dừng
 ko = 일시 정지
+ru = Пауза
 
 [mp4.hint_track]
 note = The word by a hint on Now Playing, for music: L1/R1 go to the track before or after
@@ -225,6 +241,7 @@ ja = 曲
 it = Traccia
 vi = Bài
 ko = 트랙
+ru = Трек
 
 [mp4.hint_chapter]
 note = The word by a hint on Now Playing, for a book with chapters: L1/R1 go to the chapter before or after
@@ -238,6 +255,7 @@ ja = 章
 it = Capitolo
 vi = Chương
 ko = 챕터
+ru = Глава
 
 [mp4.hint_file]
 note = The word by a hint on Now Playing, for a book in several files: L1/R1 go to the file before or after
@@ -251,6 +269,7 @@ ja = ファイル
 it = File
 vi = Tệp
 ko = 파일
+ru = Файл
 
 [mp4.hint_seek]
 note = The word by the Left/Right hint on Now Playing: the d-pad's Left and Right move back and forward in what plays. review: the verb for seeking
@@ -264,6 +283,7 @@ ja = 巻き戻し/早送り
 it = Scorri
 vi = Tua
 ko = 탐색
+ru = Перемотка
 
 [mp4.hint_speed]
 note = The word by a hint on Now Playing, for a book: Y changes the playing speed
@@ -277,6 +297,7 @@ ja = 速度
 it = Velocità
 vi = Tốc độ
 ko = 속도
+ru = Скорость
 
 [mp4.hint_mode]
 note = The word by a hint on Now Playing, for music: Y changes the play mode (in order, repeat, shuffle)
@@ -290,6 +311,7 @@ ja = モード
 it = Modalità
 vi = Chế độ
 ko = 모드
+ru = Режим
 
 [mp4.row_playing]
 note = An album's tracks: the value beside the track that is playing (a status, begun with a capital)
@@ -303,6 +325,7 @@ ja = 再生中
 it = In riproduzione
 vi = Đang phát
 ko = 재생 중
+ru = Играет
 
 [mp4.row_paused]
 note = An album's tracks: the value beside the track that is paused (a status, begun with a capital)
@@ -316,6 +339,7 @@ ja = 一時停止中
 it = In pausa
 vi = Tạm dừng
 ko = 일시 정지
+ru = Пауза
 
 [mp4.paused_note]
 note = An album's tracks, the note under the list while what plays is paused: %s is the title, artist and times ("Song · Artist · 1:26 / 3:40")
@@ -329,6 +353,7 @@ ja = 一時停止中：%s
 it = In pausa: %s
 vi = Tạm dừng: %s
 ko = 일시 정지: %s
+ru = Пауза: %s
 
 [mp4.art_title]
 note = Album Art (MENU on the music shelf): the heading of its panel, and of the message when there is no network. Covers for albums, from MusicBrainz.
@@ -342,6 +367,7 @@ ja = アルバムアート
 it = Copertine album
 vi = Ảnh album
 ko = 앨범 표지
+ru = Обложки альбомов
 
 [mp4.art_starting]
 note = Album Art: the line under the heading before the first album is asked about
@@ -355,6 +381,7 @@ ja = 開始中
 it = avvio
 vi = đang bắt đầu
 ko = 시작 중
+ru = запуск
 
 [mp4.art_all_crisp]
 note = Album Art: the line under the heading when no album needs a cover (every one has a sharp, large one already)
@@ -368,6 +395,7 @@ ja = 全アルバムのアートが鮮明です
 it = Ogni album ha una copertina nitida
 vi = Album nào cũng có ảnh bìa rõ nét
 ko = 모든 앨범에 선명한 표지가 있습니다
+ru = У всех альбомов есть чёткая обложка
 
 [mp4.art_done]
 note = Album Art: the line under the heading when it has finished
@@ -381,6 +409,7 @@ ja = 完了
 it = Fatto
 vi = Xong
 ko = 완료
+ru = Готово
 
 [mp4.art_albums]
 note = Album Art: a row, its value how many albums of how many were asked about ("4 / 10")
@@ -394,6 +423,7 @@ ja = アルバム
 it = Album
 vi = Album
 ko = 앨범
+ru = Альбомы
 
 [mp4.art_covers]
 note = Album Art: a row, its value the covers found and not found (mp4.art_counts)
@@ -407,6 +437,7 @@ ja = アート
 it = Copertine
 vi = Ảnh bìa
 ko = 표지
+ru = Обложки
 
 [mp4.art_counts]
 note = Album Art: the Covers row's value: covers found, and albums with none found
@@ -420,6 +451,7 @@ ja = %d 件取得 · %d 件なし
 it = %d trovate · %d non trovate
 vi = %d tìm thấy · %d không thấy
 ko = 찾음 %d · 없음 %d
+ru = Найдено: %d · не найдено: %d
 
 [mp4.art_counts_failed]
 note = Album Art: the Covers row's value with failures: covers found, not found, and asks that failed
@@ -433,4 +465,5 @@ ja = %d 件取得 · %d 件なし · %d 件失敗
 it = %d trovate · %d non trovate · %d errori
 vi = %d tìm thấy · %d không thấy · %d lỗi
 ko = 찾음 %d · 없음 %d · 실패 %d
+ru = Найдено: %d · не найдено: %d · ошибок: %d
 

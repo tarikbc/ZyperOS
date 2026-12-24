@@ -13,6 +13,7 @@ ja = ゲームを検索
 it = Cerca giochi
 vi = Tìm trò chơi
 ko = 게임 검색
+ru = Поиск игр
 
 [search.heading]
 note = The heading over the list of games found: %s is what was typed
@@ -26,6 +27,7 @@ ja = 検索：%s
 it = Cerca: %s
 vi = Tìm: %s
 ko = 검색: %s
+ru = Поиск: %s
 
 [search.found]
 note = The note under the list: how many games were found (every one is in the list)
@@ -45,6 +47,8 @@ it.one = %d gioco
 it.other = %d giochi
 vi = %d trò chơi
 ko = 게임 %d개
+ru.one = Найдено игр: %d
+ru.other = Найдено игр: %d
 
 [search.none]
 note = A message when no game matches: %s is what was typed
@@ -58,3 +62,4 @@ ja = 「%s」に一致するゲームはありません
 it = Nessun gioco corrisponde a "%s"
 vi = Không có trò chơi nào khớp "%s"
 ko = "%s" 검색 결과 없음
+ru = Нет игр по запросу «%s»

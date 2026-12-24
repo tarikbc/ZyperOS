@@ -15,6 +15,7 @@ ja = パソコンに接続しました
 it = Computer connesso
 vi = Đã kết nối máy tính
 ko = 컴퓨터 연결됨
+ru = Компьютер подключён
 
 [xfer.tile_charge_only]
 note = A tile, two lines (\n between): the cable only charges. tight: a tile is 248 units wide.
@@ -28,6 +29,7 @@ ja = 充電\nのみ
 it = Solo\nricarica
 vi = Chỉ\nsạc
 ko = 충전만
+ru = Только\nзарядка
 
 [xfer.tile_developer]
 note = A tile, two lines, on a development image or with Developer Mode unlocked (src/devmode.h): a developer's SSH link over the cable. tight. review: pt-BR "Desenvolvedor" is 265 units at meta size, inside the 272 tile but past its margin.
@@ -41,6 +43,7 @@ ja = 開発者\n（SSH）
 it = Sviluppatore\n(SSH)
 vi = Nhà phát triển\n(SSH)
 ko = 개발자\n(SSH)
+ru = Разработчик\n(SSH)
 
 [xfer.usb_device_connected]
 note = The heading of the question the shelf asks when something on the Pixel 2's USB port wants power and gives none (DESIGN.md 11.36): a USB accessory (headphones, a Wi-Fi adapter, a keyboard), a computer that has not connected yet, or a phone. Three tiles: USB Accessory, Computer, Phone.
@@ -54,6 +57,7 @@ ja = 何を接続しましたか？
 it = Cosa hai collegato?
 vi = Bạn đã cắm gì vào?
 ko = 무엇을 연결했나요?
+ru = Что вы подключили?
 
 [xfer.tile_accessory]
 note = A tile of What did you plug in?: a USB accessory, which the handheld then powers. One line in the tile (272 units wide; the smaller size where it does not fit), with xfer.tile_accessory_sub under it. tight.
@@ -67,6 +71,7 @@ ja = USB アクセサリー
 it = Accessorio USB
 vi = Phụ kiện USB
 ko = USB 주변기기
+ru = USB-аксессуар
 
 [xfer.tile_accessory_sub]
 note = The small line under USB Accessory: examples of accessories, lowercase, as a list. Up to two lines in the tile at meta size.
@@ -80,6 +85,7 @@ ja = イヤホン、Wi-Fi、キーボード
 it = cuffie, Wi-Fi, tastiera
 vi = tai nghe, Wi-Fi, bàn phím
 ko = 헤드폰·Wi-Fi·키보드
+ru = наушники, Wi-Fi, клавиатура
 
 [xfer.tile_computer_sub]
 note = What did you plug in?, a list (DESIGN.md 11.36): the small line under Computer, what it opens, lowercase as xfer.tile_accessory_sub: USB File Transfer, or Flash Drive (the card as a flash drive). One line in the row at meta size (about 640 units), two at most.
@@ -93,6 +99,7 @@ ja = ファイル、またはカードを USBメモリとして
 it = file, o la scheda come chiavetta USB
 vi = tệp, hoặc thẻ nhớ làm ổ USB
 ko = 파일 전송·USB 저장 장치
+ru = файлы или карта как флешка
 
 [xfer.tile_phone_sub]
 note = The small line under Phone in the same list: what the phone on the cable gives (#481, 2026-11-30): first its internet, over its USB tethering (the handheld goes online through it), or USB File Transfer in the phone's own browser, which MENU opens on that link. "its" is the phone's (the row's name, Phone). Lowercase. One line at meta size, two at most.
@@ -106,6 +113,7 @@ ja = スマートフォンのネット、またはブラウザでファイル転
 it = la sua connessione, o file nel suo browser
 vi = internet của nó, hoặc tệp trong trình duyệt
 ko = 인터넷 공유·브라우저 파일 전송
+ru = его интернет или файлы в браузере
 
 [xfer.tile_computer]
 note = A tile of What did you plug in?: a computer, which the handheld does not power; it says to plug the cable in again. Also the heading of that message. One line. tight.
@@ -119,6 +127,7 @@ ja = パソコン
 it = Computer
 vi = Máy tính
 ko = 컴퓨터
+ru = Компьютер
 
 [xfer.tile_phone]
 note = A tile of What did you plug in?: a phone (or a tablet), which the handheld does not power; it says what a phone needs to connect (xfer.phone_said). Also the heading of that message. One line, 272 units wide at the menu's size. tight.
@@ -132,6 +141,7 @@ ja = スマートフォン
 it = Telefono
 vi = Điện thoại
 ko = 휴대폰
+ru = Телефон
 
 [xfer.usb_offer]
 note = The question of Zyper's one-time offer (DESIGN.md 11.36), under xfer.usb_offer_heading: after the player answers USB Accessory to What did you plug in? a second time, the shelf offers to power accessories with no question from now on, as MENU > USB Accessories' Automatic does. Its answers are xfer.usb_offer_keep, where the cursor starts, and sysmenu.usb_auto (Automatic); xfer.usb_offer_said follows it. Wrapped to the panel.
@@ -145,6 +155,7 @@ ja = 確認せずに給電しますか？
 it = Alimentare senza chiedere?
 vi = Cấp điện mà không hỏi?
 ko = 묻지 않고 전원을 공급할까요?
+ru = Питание без вопроса?
 
 [xfer.usb_offer_said]
 note = The words after xfer.usb_offer: what Automatic does and its one risk, as sysmenu.usb_auto_said says them, plainly. "Automatic" is sysmenu.usb_auto, an answer under them. Wrapped to the panel.
@@ -158,6 +169,7 @@ ja = 「自動」では、接続して 2 秒後に給電します。まだ接続
 it = Automatico dà corrente a ciò che colleghi dopo 2 secondi. Un computer non ancora collegato riceve circa 2 secondi di corrente.
 vi = Tự động sẽ cấp điện cho thứ bạn cắm vào sau 2 giây. Máy tính chưa kết nối sẽ được cấp điện khoảng 2 giây.
 ko = 자동 설정은 연결 2초 후 전원을 공급합니다. 아직 인식되지 않은 PC도 약 2초간 전원을 받을 수 있습니다.
+ru = Автоматически подаёт питание на подключённое устройство через 2 секунды. Ещё не подключённый компьютер получит около 2 секунд питания.
 
 [xfer.usb_offer_keep]
 note = The safe answer of xfer.usb_offer, where the cursor starts: the handheld goes on asking What did you plug in? each time, as MENU > USB Accessories' Ask. A choice in a row, sentence case outside English.
@@ -171,6 +183,7 @@ ja = 毎回確認する
 it = Continua a chiedere
 vi = Tiếp tục hỏi
 ko = 계속 묻기
+ru = Всегда спрашивать
 
 [xfer.phone_net_heading]
 note = The heading of the question a handheld whose USB port powers whatever is plugged into it, with no question (the R36S), asks on the shelf when a phone on that port turns on its USB tethering (DESIGN.md 11.36): the handheld goes online through the phone. Its question is xfer.phone_net_ask, its answers Cancel and xfer.phone_net_yes. A heading, the action, Title Case in English, never a question.
@@ -184,6 +197,7 @@ ja = スマートフォンのネットを使う
 it = Usa la rete del telefono
 vi = Dùng internet của điện thoại
 ko = 휴대폰 인터넷 사용
+ru = Использовать интернет телефона
 
 [xfer.phone_net_ask]
 note = The question under xfer.phone_net_heading: a phone on the USB cable turned on its USB tethering, so it offers its internet over the cable; the handheld takes it only when the player says so (anything plugged in can say it is a network). "Its internet" is the phone's. Wrapped to the panel.
@@ -197,6 +211,7 @@ ja = ケーブルのスマートフォンがネットを共有しています。
 it = Il telefono sul cavo condivide la sua rete. Andare online tramite il telefono?
 vi = Điện thoại trên cáp đang chia sẻ internet. Kết nối mạng qua điện thoại?
 ko = 연결된 휴대폰이 인터넷을 공유하고 있습니다. 사용할까요?
+ru = Телефон на кабеле делится интернетом. Выйти в сеть через него?
 
 [xfer.phone_net_yes]
 note = The answer on the right of xfer.phone_net_ask, which takes the phone's internet: the handheld goes online through the phone. Beside Cancel on one line, so short. An action in a button, sentence case outside English.
@@ -210,6 +225,7 @@ ja = 接続する
 it = Vai online
 vi = Kết nối mạng
 ko = 인터넷 연결
+ru = Выйти в сеть
 
 [xfer.usb_offer_heading]
 note = The heading of Zyper's one-time offer (DESIGN.md 11.36): its question is xfer.usb_offer, then xfer.usb_offer_said. A heading, the action: Automatic, sysmenu.usb_auto.
@@ -223,6 +239,7 @@ ja = 自動で給電
 it = Alimentazione automatica
 vi = Tự động cấp điện
 ko = 자동 전원 공급
+ru = Питание автоматически
 
 [xfer.replug_computer]
 note = A computer on the USB cable has not connected (its port took the side that waits for power, which the handheld never gives a computer). Which side a port takes is a coin toss at each plug, so it can take a few tries: say so, without blaming the player or the cable. Over any screen but a game, after the player answers Computer, or when a computer showed up on the port during the plug, until the cable comes out; and under USB File Transfer's Cable step. A replug at once is a new plug, so no wait is asked. Never say "power" here. Up to three balanced lines.
@@ -236,6 +253,7 @@ ja = パソコンが接続されませんでした。ケーブルを抜き差し
 it = Il computer non si è collegato. Possono servire alcuni tentativi: scollega il cavo e ricollegalo.
 vi = Máy tính chưa kết nối. Có thể phải thử vài lần: hãy rút cáp ra rồi cắm lại.
 ko = PC에 연결되지 않았습니다. 몇 번 시도해야 할 수 있으니 케이블을 뺐다 다시 꽂으세요.
+ru = Компьютер не подключился. Может понадобиться несколько попыток: отсоедините кабель и вставьте снова.
 
 [xfer.replug_tip]
 note = Under xfer.replug_computer, smaller and dimmer: the way that always works. Some computers' USB-C ports take the side that waits for power at every plug, as a phone's does (a Windows 11 laptop on Discord, 2026-11-13), and then plugging in again never helps. A cable with USB-A at the computer's end always works: a USB-A port is always the side that gives power. Name the cable as xfer.phone_said does. Never say "power" here. Up to two balanced lines at the smaller size.
@@ -249,6 +267,7 @@ ja = USB-A - USB-C ケーブルなら毎回接続できます。
 it = Con un cavo da USB-A a USB-C si collega sempre.
 vi = Cáp USB-A sang USB-C lần nào cũng kết nối được.
 ko = USB-A–USB-C 케이블은 안정적으로 연결됩니다.
+ru = Кабель USB-A — USB-C подключается всегда.
 
 [xfer.hint_replug]
 note = Under File Transfer's steps when the Cable step has waited 5 s with a computer on the cable that has not connected (xfer.replug_computer says why), its row "Cable: waiting" over it: plug the cable in again, a few tries if need be, or the cable that always works (xfer.replug_tip). Never say "power" here. Up to three balanced lines in the panel's inner width at menu size; say it short.
@@ -262,6 +281,7 @@ ja = ケーブルを挿し直すか、USB-A - USB-C ケーブルを使って�
 it = Ricollega il cavo, oppure usa un cavo da USB-A a USB-C: si collega sempre.
 vi = Hãy rút cáp ra rồi cắm lại, hoặc dùng cáp USB-A sang USB-C: lần nào cũng kết nối được.
 ko = 케이블을 뺐다 꽂거나 USB-A–USB-C 케이블을 사용하세요.
+ru = Отсоедините кабель и вставьте снова или возьмите USB-A — USB-C: он подключается всегда.
 
 [xfer.phone_said]
 note = After the player answers Phone: the handheld now powers the phone and is its USB host (a phone takes the side of a USB-C to USB-C cable that waits for power, so the handheld gives it, 2026-11-13), and what the phone must do: turn on its USB tethering, which shares the phone's network over the cable. Then the handheld goes online through the phone (the top bar's link mark shows it); USB File Transfer no longer opens by itself (#481, 2026-11-30). Android's own names: Settings > Network & internet > Hotspot & tethering > USB tethering (Samsung: Connections > Mobile Hotspot and Tethering); use each language's Android word for tethering. Over any screen but a game, under the heading xfer.tile_phone, until the cable comes out or the phone's network has its address. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
@@ -275,6 +295,7 @@ ja = スマートフォンで「USB テザリング」をオンにしてくだ�
 it = Sul telefono, attiva il tethering USB (Impostazioni, Hotspot e tethering). Poi la console va online tramite il telefono.
 vi = Trên điện thoại, hãy bật chia sẻ kết nối qua USB (Cài đặt, Điểm phát sóng và chia sẻ kết nối). Máy sẽ vào mạng qua điện thoại.
 ko = 휴대폰 설정의 핫스폿·테더링에서 USB 테더링을 켜세요. 휴대폰을 통해 인터넷에 연결됩니다.
+ru = На телефоне включите USB-модем (Настройки, Точка доступа и модем). После этого консоль выйдет в сеть через телефон.
 
 [xfer.phone_tip]
 note = Under xfer.phone_said, smaller and dimmer: what a phone with no USB tethering does, and Flash Drive. Some Android devices have no USB tethering at all (the AYN Thor, an Android gaming handheld, has it neither in Settings nor in its USB notification, 2026-11-13): for them, Wi-Fi File Transfer, or the adapter. Flash Drive does not work on this cable, as the phone is the USB device here, not the computer that opens a drive: a USB-C to USB-A adapter (an OTG adapter) on the phone and a USB-A to USB-C cable make the phone the side that gives power and opens the drive. Name Wi-Fi File Transfer and the adapter as xfer.iphone_said does. Never say "power" here. Up to three balanced lines at the smaller size.
@@ -288,6 +309,7 @@ ja = USB テザリングがない場合は、Wi-Fi ファイル転送を使う�
 it = Niente tethering USB? Usa Trasferisci Wi-Fi, oppure un adattatore da USB-C a USB-A sul telefono per Chiavetta USB.
 vi = Không có chia sẻ qua USB? Hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên điện thoại để dùng Ổ USB.
 ko = USB 테더링이 없다면 Wi-Fi 파일 전송이나 휴대폰의 USB-C–USB-A 어댑터로 USB 저장 장치 기능을 사용하세요.
+ru = Нет USB-модема? Используйте передачу файлов по Wi-Fi или адаптер USB-C — USB-A на телефоне для режима флешки.
 
 [xfer.iphone_said]
 note = After the player answers Phone, when the phone on the cable is an iPhone (Apple's, on the handheld's USB bus): an iPhone shares its network over USB only with a computer it trusts (paired), which the handheld cannot be, so its files do not open this way. What works: Wi-Fi File Transfer, or a USB-C to USB-A adapter (an OTG adapter) on the iPhone and a USB-A to USB-C cable to the handheld, which makes the iPhone the side that gives power, and then Flash Drive. Say "the handheld" as the other strings do. Over any screen but a game, under the heading xfer.tile_phone, until the cable comes out. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
@@ -301,6 +323,7 @@ ja = USB-C - USB-C ケーブルでは、iPhone から本体のファイルを開
 it = Un iPhone non può aprire i file della console con un cavo da USB-C a USB-C. Usa Trasferisci Wi-Fi, oppure un adattatore da USB-C a USB-A sull'iPhone e un cavo da USB-A a USB-C.
 vi = iPhone không mở được tệp của máy qua cáp USB-C sang USB-C. Hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên iPhone và cáp USB-A sang USB-C.
 ko = iPhone은 USB-C–USB-C 케이블로 기기 파일을 열 수 없습니다. Wi-Fi 파일 전송이나 USB-C–USB-A 어댑터와 USB-A–USB-C 케이블을 사용하세요.
+ru = iPhone не может открыть файлы консоли по кабелю USB-C — USB-C. Используйте передачу файлов по Wi-Fi или адаптер USB-C — USB-A на iPhone и кабель USB-A — USB-C.
 
 [xfer.phone_where]
 note = USB File Transfer on a phone's USB tethering: under the address the phone gave the handheld (shown large, where the cable shows http://zyperos.local), where to type it. Lower case, no full stop: it reads on from the address. One line at the menu's size in the panel's inner width (784 units).
@@ -314,6 +337,7 @@ ja = スマートフォンのブラウザで開く
 it = nel browser del telefono
 vi = trong trình duyệt của điện thoại
 ko = 휴대폰 브라우저에서
+ru = в браузере телефона
 
 [xfer.dev_heading]
 note = The heading of the message after the Developer (SSH) tile.
@@ -327,6 +351,7 @@ ja = 開発者（SSH）
 it = Sviluppatore (SSH)
 vi = Nhà phát triển (SSH)
 ko = 개발자 (SSH)
+ru = Разработчик (SSH)
 
 [xfer.dev_link_on]
 note = The message after the Developer (SSH) tile.
@@ -340,6 +365,7 @@ ja = 開発者リンクがオンです。ケーブルを抜くと終了します
 it = Collegamento sviluppatore attivo. Scollega il cavo per terminarlo.
 vi = Đã bật kết nối nhà phát triển. Rút cáp để kết thúc.
 ko = 개발자 연결 켜짐. 분리하면 종료됩니다.
+ru = Связь для разработчика включена. Отключите кабель, чтобы завершить.
 
 [xfer.starting_hotspot]
 note = One line on a panel while Wi-Fi File Transfer makes the handheld its own network (a hotspot), where there is none to join. review: es and pt-BR say "hotspot", as phones there do; "punto de acceso" and "ponto de acesso" are the long forms.
@@ -353,6 +379,7 @@ ja = ホットスポットを起動中…
 it = Avvio dell'hotspot...
 vi = Đang bật điểm phát sóng...
 ko = 핫스폿 시작 중...
+ru = Запуск точки доступа...
 
 [xfer.connecting]
 note = The line over the bar while USB File Transfer waits for the computer to take the handheld, open its network and take an address, before the address and the PIN can work (DESIGN.md 11.35). One line in label size, about 750 units at most.
@@ -366,6 +393,7 @@ ja = パソコンに接続中
 it = Connessione al computer
 vi = Đang kết nối với máy tính
 ko = 컴퓨터에 연결 중
+ru = Подключение к компьютеру
 
 [xfer.hotspot_failed]
 note = The message when the hotspot did not start.
@@ -379,6 +407,7 @@ ja = ホットスポットを起動できませんでした。
 it = Impossibile avviare l'hotspot.
 vi = Không bật được điểm phát sóng.
 ko = 핫스폿을 시작하지 못했습니다.
+ru = Не удалось запустить точку доступа.
 
 [xfer.could_not_start]
 note = The message when File Transfer's server did not start.
@@ -392,6 +421,7 @@ ja = 起動できませんでした
 it = Impossibile avviare
 vi = Không khởi động được
 ko = 시작하지 못했습니다
+ru = Не запустилось
 
 [xfer.browsers]
 note = File Transfer's screen: a row label; its value is how many browsers are signed in, xfer.connected. review: zh-Hans says 客户端 (clients) because the font cut lacks 浏 of 浏览器; cut the font again (make cjk-font) to say 浏览器.
@@ -405,6 +435,7 @@ ja = ブラウザ
 it = Browser
 vi = Trình duyệt
 ko = 브라우저
+ru = Браузеры
 
 [xfer.waiting]
 note = A value on File Transfer's screens: nobody yet (Browsers, the hotspot's Phones), and the Now row before anything happens.
@@ -418,6 +449,7 @@ ja = 待機中
 it = In attesa
 vi = Đang chờ
 ko = 대기 중
+ru = Ожидание
 
 [xfer.connected]
 note = The Browsers row's value: how many browsers are signed in.
@@ -437,6 +469,8 @@ it.one = %d connesso
 it.other = %d connessi
 vi = %d đã kết nối
 ko = %d개 연결됨
+ru.one = Подключено: %d
+ru.other = Подключено: %d
 
 [xfer.now]
 note = File Transfer's screens (and the hotspot's): a row label; its value is the transfer's last news ("receiving Game.zip").
@@ -450,6 +484,7 @@ ja = 現在
 it = Adesso
 vi = Hiện tại
 ko = 현재
+ru = Сейчас
 
 [xfer.closing_after]
 note = The Now row's value once File Transfer closes after the file on its way; %s is the file's name. Begun with a capital, as English.
@@ -463,6 +498,7 @@ ja = %s の後に終了
 it = Chiusura dopo %s
 vi = Đóng sau %s
 ko = %s 전송 후 닫기
+ru = Закрытие через %s
 
 [xfer.closing_after_this_file]
 note = The same with no file name known.
@@ -476,6 +512,7 @@ ja = このファイルの後に終了
 it = Chiusura dopo questo file
 vi = Đóng sau tệp này
 ko = 이 파일 전송 후 닫기
+ru = Закрытие после этого файла
 
 [xfer.cable_unplugged]
 note = In the heading, where the address goes, when the USB cable came out.
@@ -489,6 +526,7 @@ ja = ケーブルが抜かれました
 it = Cavo scollegato
 vi = Đã rút cáp
 ko = 케이블 분리됨
+ru = Кабель отключён
 
 [xfer.wifi_gone]
 note = In the heading, where the address goes, when the Wi-Fi network went away.
@@ -502,6 +540,7 @@ ja = Wi-Fi が切断されました
 it = Wi-Fi perso
 vi = Mất Wi-Fi
 ko = Wi-Fi 연결 끊김
+ru = Wi-Fi пропал
 
 [xfer.step_cable]
 note = File Transfer's steps (DESIGN.md 11.35), shown until a browser opens the page: a row label, the USB cable to the computer. Its value is a tick when the computer took the handheld and opened its network.
@@ -515,6 +554,7 @@ ja = ケーブル
 it = Cavo
 vi = Cáp
 ko = 케이블
+ru = Кабель
 
 [xfer.step_address]
 note = File Transfer's steps: a row label, the computer took its address on the cable. Its value is a tick, or xfer.waiting.
@@ -528,6 +568,7 @@ ja = アドレス
 it = Indirizzo
 vi = Địa chỉ
 ko = 주소
+ru = Адрес
 
 [xfer.step_browser]
 note = File Transfer's steps: a row label, a browser opened the page. Its value is xfer.waiting until one does. review: zh-Hans says 客户端 as xfer.browsers does, since the font cut lacks 浏 of 浏览器.
@@ -541,6 +582,7 @@ ja = ブラウザ
 it = Browser
 vi = Trình duyệt
 ko = 브라우저
+ru = Браузер
 
 [xfer.step_wifi]
 note = Wi-Fi File Transfer's steps: a row label, the handheld is on a Wi-Fi network. Its value is a tick, or menu.not_connected.
@@ -554,6 +596,7 @@ ja = Wi-Fi
 it = Wi-Fi
 vi = Wi-Fi
 ko = Wi-Fi
+ru = Wi-Fi
 
 [xfer.step_unplugged]
 note = The Cable step's value when no computer is on the USB cable. A value, begun with a capital.
@@ -567,6 +610,7 @@ ja = 未接続
 it = Scollegato
 vi = Chưa cắm
 ko = 분리됨
+ru = Отключено
 
 [xfer.hint_no_computer]
 note = Under File Transfer's steps when the Cable step has waited 5 s with no computer found on the cable: some USB cables only charge. Up to three balanced lines in the panel's inner width at menu size; say it short.
@@ -580,6 +624,7 @@ ja = パソコンが見つかりません。充電専用のケーブルもあり
 it = Nessun computer trovato. Alcuni cavi servono solo a ricaricare: provane un altro.
 vi = Không thấy máy tính. Một số cáp chỉ để sạc: hãy thử cáp khác.
 ko = PC를 찾지 못했습니다. 충전 전용 케이블일 수 있으니 다른 케이블을 써 보세요.
+ru = Компьютер не найден. Некоторые кабели только заряжают: попробуйте другой.
 
 [xfer.cable_a_to_c]
 note = On File Transfer's way in over the cable, under the loading bar while no computer has taken the handheld, on a handheld whose USB port is a host until File Transfer opens (its plat_usb_port's cable_hint): which cable works. A USB-C to USB-C cable makes such a port the power source and the computer waits; a cable with a USB-A end, which goes in the computer, works. Name the cable as xfer.replug_tip does. One short line at the smaller size in the panel's inner width; keep USB-A and USB-C as they are. Never say "power" here.
@@ -593,6 +638,7 @@ ja = USB-A - USB-C ケーブルを使ってください。
 it = Usa un cavo da USB-A a USB-C.
 vi = Hãy dùng cáp USB-A sang USB-C.
 ko = USB-A–USB-C 케이블을 사용하세요.
+ru = Используйте кабель USB-A — USB-C.
 
 [xfer.hint_no_answer]
 note = Under File Transfer's steps when a computer is on the cable but has not taken the handheld after 10 s. Up to three balanced lines.
@@ -606,6 +652,7 @@ ja = パソコンが応答しません。別の USB ポートかケーブルを�
 it = Il computer non risponde. Prova un'altra porta USB o un altro cavo.
 vi = Máy tính không phản hồi. Hãy thử cổng USB hoặc cáp khác.
 ko = PC가 응답하지 않습니다. 다른 USB 포트나 케이블을 사용하세요.
+ru = Компьютер не отвечает. Попробуйте другой порт USB или кабель.
 
 [xfer.hint_no_driver]
 note = Under File Transfer's steps when the computer took the handheld but opened no network on it after 10 s: it has no driver for it. "Device Manager" is Windows' own name for it, as Windows says it in each language. Up to three balanced lines.
@@ -619,6 +666,7 @@ ja = パソコンにドライバーがありません。Windows ではデバイ�
 it = Il computer non ha un driver per la console. Su Windows, guarda in Gestione dispositivi.
 vi = Máy tính không có driver cho máy. Trên Windows, hãy xem trong Device Manager.
 ko = PC에 드라이버가 없습니다. Windows 장치 관리자에서 확인하세요.
+ru = На компьютере нет драйвера. В Windows посмотрите «Диспетчер устройств».
 
 [xfer.hint_no_address]
 note = Under File Transfer's steps when the computer opened the network but took no address after 10 s. "Network adapters" and "Device Manager" are Windows' own names, as Windows says them in each language. Up to three balanced lines.
@@ -632,6 +680,7 @@ ja = アドレスがありません。Windows ではデバイス マネージャ
 it = Il computer non ha un indirizzo. Su Windows: Gestione dispositivi, Schede di rete.
 vi = Máy tính không nhận địa chỉ. Trên Windows, hãy kiểm tra Network adapters trong Device Manager.
 ko = PC가 주소를 받지 못했습니다. Windows 장치 관리자의 네트워크 어댑터를 확인하세요.
+ru = ПК без адреса. В Windows проверьте «Сетевые адаптеры» в Диспетчере устройств.
 
 [xfer.row_on]
 note = MENU's File Transfer row's value while it runs behind the shelf with nothing moving. A value, begun with a capital.
@@ -645,6 +694,7 @@ ja = オン
 it = Attivo
 vi = Bật
 ko = 켜짐
+ru = Вкл
 
 [xfer.row_receiving]
 note = The same row while files arrive.
@@ -658,6 +708,7 @@ ja = 受信中
 it = Ricezione
 vi = Đang nhận
 ko = 받는 중
+ru = Получение
 
 [xfer.row_sending]
 note = The same row while files go to the computer or phone.
@@ -671,6 +722,7 @@ ja = 送信中
 it = Invio
 vi = Đang gửi
 ko = 보내는 중
+ru = Отправка
 
 [xfer.row_closing]
 note = The same row while it closes after the file on its way.
@@ -684,6 +736,7 @@ ja = 終了中
 it = Chiusura
 vi = Đang đóng
 ko = 닫는 중
+ru = Закрытие
 
 [xfer.still_moving]
 note = The heading of the question B (or a game) brings while files move: three tiles.
@@ -697,6 +750,7 @@ ja = ファイルを転送中です
 it = Trasferimento ancora in corso
 vi = Tệp vẫn đang được chuyển
 ko = 파일 전송 중입니다
+ru = Файлы ещё передаются
 
 [xfer.receiving]
 note = Under that heading: what moves; %s is the file's name.
@@ -710,6 +764,7 @@ ja = %s を受信中
 it = Ricezione di %s
 vi = Đang nhận %s
 ko = 받는 중: %s
+ru = Получение: %s
 
 [xfer.receiving_a_file]
 note = The same with no name known.
@@ -723,6 +778,7 @@ ja = ファイルを受信中
 it = Ricezione di un file
 vi = Đang nhận một tệp
 ko = 파일 받는 중
+ru = Получение файла
 
 [xfer.sending]
 note = Under that heading: what moves to the computer or phone; %s is the file's name.
@@ -736,6 +792,7 @@ ja = %s を送信中
 it = Invio di %s
 vi = Đang gửi %s
 ko = 보내는 중: %s
+ru = Отправка: %s
 
 [xfer.sending_a_file]
 note = The same with no name known.
@@ -749,6 +806,7 @@ ja = ファイルを送信中
 it = Invio di un file
 vi = Đang gửi một tệp
 ko = 파일 보내는 중
+ru = Отправка файла
 
 [xfer.tile_keep_going]
 note = The question on B, a tile, two lines: hide the screen and let the files keep moving behind the shelf. tight: 248 units.
@@ -762,6 +820,7 @@ ja = そのまま\n続ける
 it = Continua\nin sottofondo
 vi = Tiếp\ntục
 ko = 계속
+ru = Продолжить\nв фоне
 
 [xfer.keep_going_says]
 note = Under the tiles while Keep going is focused.
@@ -775,6 +834,7 @@ ja = ファイルはバックグラウンドで転送されます。
 it = Il trasferimento continua in sottofondo.
 vi = Tệp vẫn được chuyển phía sau danh sách.
 ko = 게임 목록으로 돌아가도 전송합니다.
+ru = Файлы продолжат передаваться за пределами экрана.
 
 [xfer.tile_stop_after]
 note = A tile, two lines: stop File Transfer once the file on its way is in. tight.
@@ -788,6 +848,7 @@ ja = この転送の\n後に停止
 it = Ferma dopo\nquesto file
 vi = Dừng sau\ntệp này
 ko = 이 파일 후\n중단
+ru = Стоп после\nэтого файла
 
 [xfer.stop_after_says]
 note = Under the tiles while Stop after this file is focused: then File Transfer closes.
@@ -801,6 +862,7 @@ ja = このファイルが終わったら終了します。
 it = Finisce questo file, poi si chiude.
 vi = Tệp này xong thì sẽ đóng.
 ko = 이 파일 전송이 끝나면 닫습니다.
+ru = Этот файл завершится, затем передача закроется.
 
 [xfer.tile_cancel_now]
 note = A tile, two lines: stop at once. tight.
@@ -814,6 +876,7 @@ ja = 今すぐ\n中止
 it = Annulla\nora
 vi = Hủy\nngay
 ko = 지금\n취소
+ru = Отменить\nсейчас
 
 [xfer.half_deleted]
 note = Under the tiles while a Cancel tile is focused: the file that was arriving is deleted, never left half on the card.
@@ -827,6 +890,7 @@ ja = 書きかけのファイルは削除されます。
 it = Il file scritto a metà viene eliminato.
 vi = Tệp đang ghi dở sẽ bị xóa.
 ko = 전송 중이던 불완전한 파일은 삭제됩니다.
+ru = Недописанный файл удаляется.
 
 [xfer.the_file]
 note = Kept for a line above that names the file ("%s"); none does now.
@@ -840,6 +904,7 @@ ja = そのファイル
 it = Il file
 vi = Tệp
 ko = 파일
+ru = Файл
 
 [xfer.tile_not_now]
 note = The question when a game is started while files move, a tile, two lines: no game now, back to the shelf. tight.
@@ -853,6 +918,7 @@ ja = 今は\nやめる
 it = Non\nora
 vi = Để\nsau
 ko = 나중에
+ru = Не\nсейчас
 
 [xfer.not_now_says]
 note = Under the tiles while Not now is focused.
@@ -866,6 +932,7 @@ ja = ゲーム一覧に戻ります。ファイルの転送は続きます。
 it = Torni all'elenco. Il trasferimento continua.
 vi = Về danh sách. Tệp vẫn được chuyển.
 ko = 게임 목록으로 돌아가며 전송은 계속됩니다.
+ru = Назад к полкам. Файлы продолжат передаваться.
 
 [xfer.tile_play_after]
 note = A tile, two lines: start the game once the file on its way is in. tight.
@@ -879,6 +946,7 @@ ja = この転送の\n後にプレイ
 it = Gioca dopo\nquesto file
 vi = Chơi sau\ntệp này
 ko = 이 파일 후\n게임 실행
+ru = Играть после\nэтого файла
 
 [xfer.play_after_says]
 note = Under the tiles while Play after this file is focused.
@@ -892,6 +960,7 @@ ja = このファイルが終わったらゲームを始めます。
 it = Finisce questo file, poi parte il gioco.
 vi = Tệp này xong thì trò chơi bắt đầu.
 ko = 이 파일 전송이 끝나면 게임을 시작합니다.
+ru = Этот файл завершится, затем игра запустится.
 
 [xfer.tile_cancel_play]
 note = A tile, two lines: stop at once and start the game. tight.
@@ -905,6 +974,7 @@ ja = 中止して\nプレイ
 it = Annulla\ne gioca
 vi = Hủy\nvà chơi
 ko = 취소 후\n게임 실행
+ru = Отменить\nи играть
 
 [xfer.finishing]
 note = One line on a panel while the game waits for the file on its way; %s is the file's name.
@@ -918,6 +988,7 @@ ja = %s の転送を完了中…
 it = Completamento di %s...
 vi = Đang hoàn tất %s...
 ko = %s 마무리 중...
+ru = Завершение %s...
 
 [xfer.finishing_the_file]
 note = The same with no name known.
@@ -931,6 +1002,7 @@ ja = ファイルの転送を完了中…
 it = Completamento del file...
 vi = Đang hoàn tất tệp...
 ko = 파일 전송 마무리 중...
+ru = Завершение файла...
 
 [xfer.closed_for_game]
 note = The message when a game starts and File Transfer closes for it.
@@ -944,6 +1016,7 @@ ja = ゲームのためにファイル転送を終了しました。
 it = Trasferimento file chiuso per avviare il gioco.
 vi = Truyền tệp đã đóng để chơi.
 ko = 게임 실행을 위해 파일 전송을 닫았습니다.
+ru = Передача файлов закрыта для игры.
 
 [xfer.hotspot_stopped]
 note = The message when the handheld's own network (the hotspot) stopped.
@@ -957,6 +1030,7 @@ ja = ホットスポットが停止しました。
 it = L'hotspot si è fermato.
 vi = Điểm phát sóng đã dừng.
 ko = 핫스폿이 중단되었습니다.
+ru = Точка доступа остановлена.
 
 [xfer.closing_hotspot]
 note = One line on a panel while the hotspot closes and the handheld's Wi-Fi comes back.
@@ -970,6 +1044,7 @@ ja = ホットスポットを終了中…
 it = Chiusura dell'hotspot...
 vi = Đang tắt điểm phát sóng...
 ko = 핫스폿 닫는 중...
+ru = Закрытие точки доступа...
 
 [xfer.key_removed]
 note = Shown on the File Transfer web page after its SteamGridDB key is removed.
@@ -983,6 +1058,7 @@ ja = キーを削除しました。
 it = Chiave rimossa.
 vi = Đã gỡ khóa.
 ko = 키 삭제됨.
+ru = Ключ удалён.
 
 [xfer.err_memory]
 note = Shown on the File Transfer web page when the handheld could not answer for want of memory. Lowercase, as English.
@@ -996,6 +1072,7 @@ ja = メモリ不足
 it = memoria esaurita
 vi = hết bộ nhớ
 ko = 메모리 부족
+ru = не хватает памяти
 
 [xfer.err_could_not_say]
 note = Shown on the File Transfer web page when the handheld's answer did not fit. Lowercase, as English.
@@ -1009,6 +1086,7 @@ ja = 応答できませんでした
 it = impossibile rispondere
 vi = không trả lời được
 ko = 알림 전송 실패
+ru = не удалось сообщить
 
 [xfer.tile_usb_drive]
 note = A tile of Computer Connected (the question a computer on the USB cable gets): the card becomes a plain flash drive the computer opens with no driver, until it is ejected; ZyperOS steps aside meanwhile. The idea in each language's everyday word for a USB stick, not the English one: Flash Drive, Pen drive (pt-BR), U 盘, Memoria USB, Clé USB, USB-Stick, USBメモリ, Chiavetta USB. Title Case in English. Also the word of a button hint, Y, on File Transfer's way in over the cable on a handheld with no such question (the R36S): a capital first.
@@ -1022,6 +1100,7 @@ ja = USBメモリ
 it = Chiavetta USB
 vi = Ổ USB
 ko = USB 저장 장치
+ru = Флешка
 
 [xfer.ssh_on]
 note = A line under the tiles of Computer Connected while Developer Mode's SSH runs on the cable: what to type on the computer. %s is the handheld's address on the cable, as 10.42.77.229
@@ -1035,6 +1114,7 @@ ja = SSH オン：ssh root@%s
 it = SSH attivo: ssh root@%s
 vi = SSH bật: ssh root@%s
 ko = SSH 켜짐: ssh root@%s
+ru = SSH включён: ssh root@%s
 
 [xfer.mode_portal]
 note = MENU > USB File Transfer's question with a computer on the cable (DESIGN.md 11.18), a list as What did you plug in? is: the first row's name, the File Transfer page in the computer's browser, which the row opened before the question. Its mark is a globe. The other row's name is xfer.tile_usb_drive's (Flash Drive). Title Case in English, as the tiles' names.
@@ -1048,6 +1128,7 @@ ja = ウェブポータル
 it = Portale web
 vi = Cổng web
 ko = 웹 포털
+ru = Веб-портал
 
 [xfer.mode_portal_line]
 note = The small line under Web Portal in that list: the card's files in the computer's browser, opened with the PIN the handheld shows. Lowercase, as xfer.tile_computer_sub. One line in the row at meta size (about 640 units), two at most.
@@ -1061,6 +1142,7 @@ ja = ブラウザでファイル転送（PIN を入力）
 it = file in un browser, con il PIN
 vi = tệp trong trình duyệt, với mã PIN
 ko = PIN을 입력하고 브라우저에서 파일을 관리해요
+ru = файлы в браузере, с PIN
 
 [xfer.mode_drive_line]
 note = The small line under Flash Drive in that list: the card becomes the computer's USB drive, in each language's everyday word for a USB stick, word for word as the end of xfer.tile_computer_sub. Lowercase. One line at meta size, two at most.
@@ -1074,3 +1156,4 @@ ja = カードを USBメモリとして
 it = la scheda come chiavetta USB
 vi = thẻ nhớ làm ổ USB
 ko = 카드를 플래시 드라이브처럼 사용해요
+ru = карта как флешка

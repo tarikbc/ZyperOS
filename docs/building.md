@@ -711,7 +711,7 @@ capacity on page 1. It reads storage from the chosen card; on a host without
 battery capacity data those fields show "unknown".
 
 `--lang CODE` draws any shot in that language (`en`, `zh-Hans`, `es`,
-`pt-BR`, `fr`, `de`, `ja`, `it`, `vi`, `ko`, or `xx`, the pseudo-locale: every string
+`pt-BR`, `fr`, `de`, `ja`, `it`, `vi`, `ko`, `ru`, or `xx`, the pseudo-locale: every string
 accented, 40% longer and in brackets), whatever MENU > Language saved;
 `--menu` still finds a row by its English name. `--language [ROW]` draws MENU >
 Language's panel, the cursor on ROW. `--music-page [ROW [STEPS]]` draws MENU >

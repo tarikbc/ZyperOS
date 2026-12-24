@@ -20,6 +20,7 @@ ja = Wi-Fi ファイル転送
 it = Trasferimento file via Wi-Fi
 vi = Truyền tệp qua Wi-Fi
 ko = Wi-Fi 파일 전송
+ru = Передача файлов по Wi-Fi
 
 [web.name.usb]
 note = The same, when File Transfer runs over the USB cable: MENU's row of the same name
@@ -33,6 +34,7 @@ ja = USB ファイル転送
 it = Trasferimento file via USB
 vi = Truyền tệp qua USB
 ko = USB 파일 전송
+ru = Передача файлов по USB
 
 [web.gate.sub]
 note = Under the name on the PIN screen. The handheld shows a four-digit PIN. review: "handheld" as console
@@ -46,6 +48,7 @@ ja = 本体の画面に表示された PIN を入力してください。
 it = Inserisci il PIN mostrato sullo schermo della console.
 vi = Nhập mã PIN hiện trên màn hình máy.
 ko = 기기 화면의 PIN을 입력하세요.
+ru = Введите PIN, показанный на экране консоли.
 
 [web.gate.digit_first]
 note = Read aloud by a screen reader for the first of the four PIN boxes; %d is 1
@@ -59,6 +62,7 @@ ja = PIN、%d 桁目
 it = PIN, cifra %d
 vi = PIN, chữ số %d
 ko = PIN %d번째 자리
+ru = PIN, цифра %d
 
 [web.gate.digit]
 note = Read aloud for the second to the fourth PIN box; %d is 2 to 4
@@ -72,6 +76,7 @@ ja = %d 桁目
 it = cifra %d
 vi = chữ số %d
 ko = %d번째 자리
+ru = цифра %d
 
 [web.gate.wrong]
 en = Wrong PIN.
@@ -84,6 +89,7 @@ ja = PIN が違います。
 it = PIN errato.
 vi = Sai PIN.
 ko = PIN이 틀렸습니다.
+ru = Неверный PIN.
 
 [web.gate.wrong_left]
 note = After a wrong PIN, how many tries are left before a 30-second wait
@@ -103,6 +109,8 @@ it.one = PIN errato. Ti resta %d tentativo.
 it.other = PIN errato. Ti restano %d tentativi.
 vi = Sai PIN. Còn %d lần thử.
 ko = PIN 오류. %d회 남음.
+ru.one = Неверный PIN. Осталось попыток: %d.
+ru.other = Неверный PIN. Осталось попыток: %d.
 
 [web.gate.locked]
 en = Too many wrong PINs. Wait 30 seconds, then try again.
@@ -115,6 +123,7 @@ ja = PIN の誤りが多すぎます。30 秒待ってから、もう一度お�
 it = Troppi PIN errati. Attendi 30 secondi, poi riprova.
 vi = Sai PIN quá nhiều lần. Hãy chờ 30 giây rồi thử lại.
 ko = PIN을 여러 번 잘못 입력했습니다. 30초 후 다시 시도하세요.
+ru = Слишком много неверных PIN. Подождите 30 секунд и попробуйте снова.
 
 [web.gate.unreachable]
 en = Could not reach the handheld. Check the connection and try again.
@@ -127,6 +136,7 @@ ja = 本体に接続できませんでした。接続を確認して、もう一
 it = Impossibile raggiungere la console. Controlla la connessione e riprova.
 vi = Không kết nối được máy. Hãy kiểm tra kết nối và thử lại.
 ko = 기기에 연결하지 못했습니다. 연결을 확인하고 다시 시도하세요.
+ru = Не удалось связаться с консолью. Проверьте соединение и попробуйте снова.
 
 [web.gate.session_ended]
 note = The PIN screen comes back when the handheld forgot this browser
@@ -140,6 +150,7 @@ ja = セッションが終了しました。もう一度 PIN を入力してく�
 it = Sessione terminata. Inserisci di nuovo il PIN.
 vi = Phiên đã kết thúc. Hãy nhập lại PIN.
 ko = 세션이 종료되었습니다. PIN을 다시 입력하세요.
+ru = Сеанс завершён. Введите PIN снова.
 
 [web.gate.session_ended_sending]
 note = The PIN screen comes back while a file waits to go on: after the PIN, it goes on from what the handheld kept
@@ -155,6 +166,7 @@ vi = Phiên đã kết thúc. Hãy nhập lại PIN, việc gửi sẽ tiếp t�
 ko = 세션이 종료되었습니다. PIN을 다시 입력하면 중단한 곳부터 전송합니다.
 
 # ---- the sidebar --------------------------------------------------------------
+ru = Сеанс завершён. Введите PIN снова, и отправка продолжится с того же места.
 
 [web.side.folders]
 note = Read aloud: the list of the card's folders (ROMs, Music...), in the sidebar or as chips on a phone
@@ -168,6 +180,7 @@ ja = カードのフォルダ
 it = Cartelle sulla scheda
 vi = Thư mục trên thẻ nhớ
 ko = 카드의 폴더
+ru = Папки на карте
 
 [web.room.free]
 note = Under the folders: the card's room. The first %s, in bold, is what is free ("12.3 GB"), the second the card's whole size
@@ -181,6 +194,7 @@ ja = %s 空き（全 %s）
 it = %s liberi su %s
 vi = Còn trống %s / %s
 ko = 남은 공간 %s / 전체 %s
+ru = %s свободно из %s
 
 [web.room.card]
 note = Under the folders on a handheld with a second card: each card's room, one line a card. The first %s is the card's name (web.room.system_card, or the second card's place), the second, in bold, what is free ("26.2 GB"), the third the card's whole size
@@ -194,6 +208,7 @@ ja = %s：%s 空き（全 %s）
 it = %s: %s liberi su %s
 vi = %s: còn trống %s / %s
 ko = %s: %s 남음 / 전체 %s
+ru = %s: %s свободно из %s
 
 [web.room.system_card]
 note = The handheld's own card, in the room's line on a handheld with a second card. The glossary's System Card
@@ -207,6 +222,7 @@ ja = システムカード
 it = Scheda di sistema
 vi = Thẻ hệ thống
 ko = 시스템 카드
+ru = Системная карта
 
 [web.crumb.system_card]
 note = The heading of ROMs on a handheld with a second card, to tell it from the second card: %s is ROMs. Lower case, as in running text
@@ -220,6 +236,7 @@ ja = %s · システムカード
 it = %s · scheda di sistema
 vi = %s · thẻ hệ thống
 ko = %s · 시스템 카드
+ru = %s · системная карта
 
 [web.card2.note]
 note = Under the list of the second card's place: its folders are the card's own, as another system wrote them (roms/psx), and the handheld reads them so
@@ -233,6 +250,7 @@ ja = カードはそのままです。フォルダ名もカードのもので、
 it = La scheda così com'è: i suoi nomi delle cartelle, come li legge la console.
 vi = Thẻ giữ nguyên: tên thư mục của chính nó, như máy đọc được.
 ko = 카드의 폴더 이름을 게임기에서 읽는 그대로 표시합니다.
+ru = Карта как есть: её собственные имена папок, как их читает консоль.
 
 [web.ssh.note]
 note = USB File Transfer only: SSH over the same cable. ssh-copy-id is a command
@@ -246,6 +264,7 @@ ja = パスワードは PIN です。ssh-copy-id で鍵を追加すると、次�
 it = La password è il PIN. Aggiungi la tua chiave con ssh-copy-id per non doverla inserire la prossima volta.
 vi = Mật khẩu là mã PIN. Thêm khóa bằng ssh-copy-id để lần sau không cần nhập.
 ko = PIN이 비밀번호입니다. ssh-copy-id로 키를 등록하면 다음에는 생략할 수 있습니다.
+ru = Пароль — это PIN. Добавьте свой ключ через ssh-copy-id, чтобы не вводить его в следующий раз.
 
 [web.ssh.copy]
 note = A button beside the SSH command
@@ -259,6 +278,7 @@ ja = コピー
 it = Copia
 vi = Sao chép
 ko = 복사
+ru = Копировать
 
 [web.settings]
 note = The place at the foot of the sidebar, and its page: the update, covers, the SteamGridDB key, the card, the logs
@@ -274,6 +294,7 @@ vi = Cài đặt
 ko = 설정
 
 # ---- the folder's head ----------------------------------------------------------
+ru = Настройки
 
 [web.crumbs]
 note = Read aloud: the path of the folder on screen, as buttons
@@ -287,6 +308,7 @@ ja = 場所
 it = Percorso
 vi = Vị trí
 ko = 위치
+ru = Расположение
 
 [web.tool.new_folder]
 en = New folder
@@ -299,6 +321,7 @@ ja = 新しいフォルダ
 it = Nuova cartella
 vi = Thư mục mới
 ko = 새 폴더
+ru = Новая папка
 
 [web.tool.tidy]
 note = A button in a music or audiobook folder: renames its files to the clean names the music player shows
@@ -312,6 +335,7 @@ ja = 名前を整理
 it = Sistema i nomi
 vi = Sắp gọn tên
 ko = 이름 정리
+ru = Упорядочить имена
 
 [web.tool.upload_folder]
 en = Upload folder
@@ -324,6 +348,7 @@ ja = フォルダをアップロード
 it = Carica cartella
 vi = Tải lên thư mục
 ko = 폴더 업로드
+ru = Загрузить папку
 
 [web.tool.upload]
 en = Upload
@@ -336,6 +361,7 @@ ja = アップロード
 it = Carica
 vi = Tải lên
 ko = 업로드
+ru = Загрузить
 
 [web.tool.more]
 note = Read aloud: a phone's ⋯ button, with what the sidebar holds
@@ -349,6 +375,7 @@ ja = その他
 it = Altro
 vi = Thêm
 ko = 더 보기
+ru = Ещё
 
 [web.cancel]
 note = A button: closes a question or a panel without doing anything
@@ -362,6 +389,7 @@ ja = キャンセル
 it = Annulla
 vi = Hủy
 ko = 취소
+ru = Отмена
 
 [web.tidy.rename_all]
 note = Tidy names' panel: makes every rename it lists
@@ -375,6 +403,7 @@ ja = すべて名前を変更
 it = Rinomina tutto
 vi = Đổi tên tất cả
 ko = 모두 이름 변경
+ru = Переименовать все
 
 [web.list.empty]
 note = An empty folder. Upload is the button of that name
@@ -388,6 +417,7 @@ ja = まだ何もありません。ここにファイルをドロップするか
 it = Ancora niente qui. Trascina qui dei file o premi Carica.
 vi = Chưa có gì ở đây. Thả tệp vào đây, hoặc nhấn Tải lên.
 ko = 아직 비어 있습니다. 파일을 끌어 놓거나 업로드를 누르세요.
+ru = Здесь пока ничего нет. Перетащите файлы сюда или нажмите «Загрузить».
 
 [web.list.drop_hint]
 note = Under the list: where a drop lands. %s is the folder on screen
@@ -401,6 +431,7 @@ ja = ここにドロップすると %s に、フォルダの上にドロップ�
 it = Trascina i file in un punto qualsiasi qui per metterli in %s, o su una cartella per metterli lì.
 vi = Thả tệp vào bất cứ đâu ở đây để đưa vào %s, hoặc thả lên một thư mục để đưa vào đó.
 ko = 파일을 여기 놓으면 %s에, 폴더 위에 놓으면 해당 폴더에 추가됩니다.
+ru = Перетащите файлы в любое место, чтобы положить их в %s, или на папку, чтобы положить их туда.
 
 [web.list.more_for]
 note = Read aloud: a row's ⋯ button; %s is the file or folder
@@ -416,6 +447,7 @@ vi = Thêm cho %s
 ko = %s 더 보기
 
 # ---- sizes ------------------------------------------------------------------------
+ru = Ещё для %s
 
 [web.size.b]
 note = A size in bytes, under 1000. review: French writes octets (o, Ko, Mo, Go)
@@ -429,6 +461,7 @@ ja = %d B
 it = %d B
 vi = %d B
 ko = %d B
+ru = %d Б
 
 [web.size.kb]
 note = A size in kilobytes, decimal (1000); %s is the number, written the language's way
@@ -442,6 +475,7 @@ ja = %s KB
 it = %s KB
 vi = %s KB
 ko = %s KB
+ru = %s КБ
 
 [web.size.mb]
 note = In megabytes; %s is the number with one decimal ("1.5", "1,5")
@@ -455,6 +489,7 @@ ja = %s MB
 it = %s MB
 vi = %s MB
 ko = %s MB
+ru = %s МБ
 
 [web.size.gb]
 note = In gigabytes; %s is the number with one decimal
@@ -470,6 +505,7 @@ vi = %s GB
 ko = %s GB
 
 # ---- a row's menu, and its questions -------------------------------------------------
+ru = %s ГБ
 
 [web.act.open]
 note = A folder's menu: opens it
@@ -483,6 +519,7 @@ ja = 開く
 it = Apri
 vi = Mở
 ko = 열기
+ru = Открыть
 
 [web.act.download]
 note = A file's menu, and the update's: saves it on this phone or computer
@@ -496,6 +533,7 @@ ja = ダウンロード
 it = Scarica
 vi = Tải về
 ko = 다운로드
+ru = Скачать
 
 [web.act.rename]
 note = A row's menu, and the button of the rename question
@@ -509,6 +547,7 @@ ja = 名前を変更
 it = Rinomina
 vi = Đổi tên
 ko = 이름 변경
+ru = Переименовать
 
 [web.act.delete]
 note = A row's menu, and the button of the delete question
@@ -522,6 +561,7 @@ ja = 削除
 it = Elimina
 vi = Xóa
 ko = 삭제
+ru = Удалить
 
 [web.rename.folder]
 note = The rename question's heading, over the name field
@@ -535,6 +575,7 @@ ja = フォルダ名を変更
 it = Rinomina cartella
 vi = Đổi tên thư mục
 ko = 폴더 이름 변경
+ru = Переименовать папку
 
 [web.rename.file]
 en = Rename file
@@ -547,6 +588,7 @@ ja = ファイル名を変更
 it = Rinomina file
 vi = Đổi tên tệp
 ko = 파일 이름 변경
+ru = Переименовать файл
 
 [web.ops.renamed]
 note = A short note at the foot of the page
@@ -560,6 +602,7 @@ ja = 名前を変更しました
 it = Rinominato
 vi = Đã đổi tên
 ko = 이름 변경됨
+ru = Переименовано
 
 [web.del.head]
 note = The delete question's heading; %s is the file or folder
@@ -573,6 +616,7 @@ ja = %s を削除しますか？
 it = Eliminare %s?
 vi = Xóa %s?
 ko = %s 삭제할까요?
+ru = Удалить %s?
 
 [web.del.undone]
 en = This cannot be undone.
@@ -585,6 +629,7 @@ ja = この操作は取り消せません。
 it = L'operazione non si può annullare.
 vi = Không thể hoàn tác.
 ko = 되돌릴 수 없습니다.
+ru = Это нельзя отменить.
 
 [web.del.files]
 note = What a folder holds, in the delete question: the files, before web.del.files_in
@@ -604,6 +649,8 @@ it.one = %d file
 it.other = %d file
 vi = %d tệp
 ko = 파일 %d개
+ru.one = Файлов: %d
+ru.other = Файлов: %d
 
 [web.del.files_in]
 note = And in how many folders: %s is web.del.files ("12 files"), %d the folders
@@ -623,6 +670,8 @@ it.one = %s in %d cartella
 it.other = %s in %d cartelle
 vi = %s trong %d thư mục
 ko = %s · 폴더 %d개
+ru.one = %s — папок: %d
+ru.other = %s — папок: %d
 
 [web.del.everything]
 note = The delete question for a folder with things in it; %s is web.del.files or web.del.files_in
@@ -636,6 +685,7 @@ ja = 中身もすべて削除されます：%s。
 it = Verrà eliminato anche tutto il contenuto: %s.
 vi = Mọi thứ bên trong cũng bị xóa: %s.
 ko = 안의 내용도 모두 삭제됩니다: %s.
+ru = Всё содержимое тоже удалится: %s.
 
 [web.del.why]
 note = A folder that cannot go: its name, then the handheld's reason
@@ -649,6 +699,7 @@ ja = %s：%s
 it = %s: %s
 vi = %s: %s
 ko = %s: %s
+ru = %s: %s
 
 [web.del.too_much]
 note = %s is the folder
@@ -662,6 +713,7 @@ ja = %s は中身が多すぎて一度に削除できません。分けて削除
 it = %s contiene troppo per eliminarla in una volta. Eliminala un po' alla volta.
 vi = %s chứa quá nhiều để xóa một lần. Hãy xóa từng phần.
 ko = %s의 항목이 너무 많습니다. 나눠서 삭제하세요.
+ru = В %s слишком много, чтобы удалить за раз. Удалите частями.
 
 [web.ops.deleted]
 en = Deleted
@@ -674,6 +726,7 @@ ja = 削除しました
 it = Eliminato
 vi = Đã xóa
 ko = 삭제됨
+ru = Удалено
 
 [web.newfolder.head]
 note = The new folder question's heading; %s is the folder it goes in
@@ -687,6 +740,7 @@ ja = %s に新しいフォルダ
 it = Nuova cartella in %s
 vi = Thư mục mới trong %s
 ko = %s에 새 폴더
+ru = Новая папка в %s
 
 [web.newfolder.make]
 note = Its button
@@ -702,6 +756,7 @@ vi = Tạo thư mục
 ko = 폴더 만들기
 
 # ---- Tidy names -------------------------------------------------------------------------
+ru = Создать папку
 
 [web.tidy.already]
 en = The names here are tidy already.
@@ -714,6 +769,7 @@ ja = ここの名前はすでに整っています。
 it = I nomi qui sono già in ordine.
 vi = Tên ở đây đã gọn gàng.
 ko = 이름이 이미 정리되어 있습니다.
+ru = Здесь имена уже упорядочены.
 
 [web.tidy.head]
 note = Tidy names' panel, every rename it lists can be made
@@ -733,6 +789,8 @@ it.one = Sistema i nomi: %d modifica
 it.other = Sistema i nomi: %d modifiche
 vi = Sắp gọn tên: %d tên sẽ đổi
 ko = 이름 정리: %d개 변경
+ru.one = Упорядочить имена: переименований — %d
+ru.other = Упорядочить имена: переименований — %d
 
 [web.tidy.head_some]
 note = The same when some would take a name a file already has: how many of how many
@@ -746,6 +804,7 @@ ja = 名前を整理：%d / %d 件（残りは既存の名前と重なります�
 it = Sistema i nomi: %d di %d (gli altri finirebbero su un nome già esistente)
 vi = Sắp gọn tên: %d / %d (số còn lại sẽ trùng tên đã có)
 ko = 이름 정리: %d / %d개 (나머지는 기존 이름과 겹침)
+ru = Упорядочить имена: %d из %d (остальные получили бы уже занятое имя)
 
 [web.tidy.folder]
 note = The folder's own rename, first in the panel's list; %s is its name now
@@ -759,6 +818,7 @@ ja = フォルダ：%s
 it = Cartella: %s
 vi = Thư mục: %s
 ko = 폴더: %s
+ru = Папка: %s
 
 [web.tidy.skipped]
 note = A rename that is not made; %s is the name it would take
@@ -772,6 +832,7 @@ ja = %s（スキップ：既に存在）
 it = %s (saltato: esiste già)
 vi = %s (bỏ qua: đã có)
 ko = %s (이미 있어 건너뜀)
+ru = %s (пропущено: уже есть)
 
 [web.tidy.done]
 note = A short note when it is done: how many were renamed
@@ -785,6 +846,7 @@ ja = %d 件の名前を変更しました
 it = Rinominati: %d
 vi = Đã đổi tên %d
 ko = %d개 이름 변경됨
+ru = Переименовано: %d
 
 [web.tidy.done_skipped]
 note = How many were renamed, and how many skipped
@@ -800,6 +862,7 @@ vi = Đã đổi tên %d, bỏ qua %d
 ko = 변경 %d개·건너뜀 %d개
 
 # ---- SSH in a phone's menu -----------------------------------------------------------------
+ru = Переименовано: %d, пропущено: %d
 
 [web.ssh.note_menu]
 note = The same as web.ssh.note, in a phone's ⋯ menu
@@ -813,6 +876,7 @@ ja = SSH：パスワードは PIN です。ssh-copy-id で鍵を追加すると�
 it = SSH: la password è il PIN. Aggiungi la tua chiave con ssh-copy-id per non doverla inserire la prossima volta.
 vi = SSH: mật khẩu là mã PIN. Thêm khóa bằng ssh-copy-id để lần sau không cần nhập.
 ko = SSH 비밀번호는 PIN입니다. ssh-copy-id로 키를 등록하면 다음에는 생략할 수 있습니다.
+ru = SSH: пароль — это PIN. Добавьте свой ключ через ssh-copy-id, чтобы не вводить его в следующий раз.
 
 [web.ssh.copied]
 en = Copied.
@@ -825,6 +889,7 @@ ja = コピーしました。
 it = Copiato.
 vi = Đã sao chép.
 ko = 복사했습니다.
+ru = Скопировано.
 
 [web.ssh.selected]
 note = Where the page cannot copy: the command is selected instead
@@ -840,6 +905,7 @@ vi = Đã chọn. Hãy sao chép bằng bàn phím.
 ko = 선택했습니다. 키보드로 복사하세요.
 
 # ---- room on the card -----------------------------------------------------------------------
+ru = Выделено. Скопируйте с клавиатуры.
 
 [web.fit.head]
 note = The heading of the question when a batch of files does not fit
@@ -853,6 +919,7 @@ ja = カードの空き容量が足りません
 it = Spazio insufficiente sulla scheda
 vi = Thẻ nhớ không đủ chỗ
 ko = 카드 공간 부족
+ru = На карте не хватает места
 
 [web.fit.one]
 note = One file: its size, and the room the card has
@@ -866,6 +933,7 @@ ja = このファイルには %s 必要です。カードの空きは %s です�
 it = Questo file richiede %s. La scheda ha %s liberi.
 vi = Tệp này cần %s. Thẻ nhớ còn trống %s.
 ko = 이 파일에는 %s가 필요합니다. 남은 공간은 %s입니다.
+ru = Для этого файла нужно %s. На карте свободно %s.
 
 [web.fit.many]
 note = Two or more files: how many, their size, and the room the card has
@@ -879,6 +947,7 @@ ja = これら %d 個のファイルには %s 必要です。カードの空き�
 it = Questi %d file richiedono %s. La scheda ha %s liberi.
 vi = %d tệp này cần %s. Thẻ nhớ còn trống %s.
 ko = 파일 %d개에 %s가 필요합니다. 남은 공간은 %s입니다.
+ru = Для этих файлов (%d) нужно %s. На карте свободно %s.
 
 [web.fit.none]
 note = When none of them fits: %s is web.fit.one or web.fit.many, then this
@@ -892,6 +961,7 @@ ja = %s空きを作るか、送るファイルを減らしてください。
 it = %s Libera spazio o invia meno file.
 vi = %s Hãy dọn chỗ, hoặc gửi ít tệp hơn.
 ko = %s 공간을 확보하거나 파일 수를 줄이세요.
+ru = %s Освободите место или отправьте меньше файлов.
 
 [web.act.ok]
 note = A button that closes a note
@@ -905,6 +975,7 @@ ja = OK
 it = OK
 vi = OK
 ko = 확인
+ru = OK
 
 [web.fit.send_one]
 note = The question's button when one of the files fits
@@ -918,6 +989,7 @@ ja = 収まる 1 個を送る
 it = Invia quello che ci sta
 vi = Gửi tệp vừa đủ chỗ
 ko = 공간에 맞는 파일 1개 보내기
+ru = Отправить тот, что помещается
 
 [web.fit.send_some]
 note = When two or more fit; %d is how many
@@ -931,6 +1003,7 @@ ja = 収まる %d 個を送る
 it = Invia i %d che ci stanno
 vi = Gửi %d tệp vừa đủ chỗ
 ko = 공간에 맞는 파일 %d개 보내기
+ru = Отправить те, что помещаются: %d
 
 [web.card.room]
 note = Settings, The card: free, the whole card, and what the handheld keeps
@@ -946,6 +1019,7 @@ vi = Còn trống %s / %s. Máy giữ thêm %s cho bản lưu.
 ko = 남은 공간 %s / 전체 %s. 저장 데이터용 %s는 별도로 확보합니다.
 
 # ---- uploads ---------------------------------------------------------------------------------
+ru = Свободно %s из %s. Консоль держит ещё %s для сохранений.
 
 [web.queue.open_folder]
 en = Open a folder first
@@ -958,6 +1032,7 @@ ja = 先にフォルダを開いてください
 it = Prima apri una cartella
 vi = Hãy mở một thư mục trước
 ko = 먼저 폴더를 여세요
+ru = Сначала откройте папку
 
 [web.ops.folder_made]
 note = A dropped folder with nothing to upload in it: only the folder was made
@@ -971,6 +1046,7 @@ ja = フォルダを作成しました
 it = Cartella creata
 vi = Đã tạo thư mục
 ko = 폴더 생성됨
+ru = Папка создана
 
 [web.queue.closing]
 note = The uploads' panel, when the handheld said to stop after the file on its way
@@ -984,6 +1060,7 @@ ja = 本体は送信中のファイルの後にファイル転送を終了しま
 it = La console chiuderà Trasferimento file dopo il file in corso.
 vi = Máy sẽ đóng Truyền tệp sau tệp đang gửi.
 ko = 현재 파일을 보낸 뒤 기기에서 파일 전송을 닫습니다.
+ru = Консоль закроет «Передачу файлов» после файла, который сейчас идёт.
 
 [web.queue.closing_now]
 note = The same, when the handheld refused a file because it is closing
@@ -997,6 +1074,7 @@ ja = 本体のファイル転送を終了しています。
 it = Trasferimento file si sta chiudendo sulla console.
 vi = Truyền tệp đang đóng trên máy.
 ko = 기기에서 파일 전송을 닫는 중입니다.
+ru = «Передача файлов» закрывается на консоли.
 
 [web.queue.closed]
 en = The handheld closed File Transfer.
@@ -1009,6 +1087,7 @@ ja = 本体がファイル転送を終了しました。
 it = La console ha chiuso Trasferimento file.
 vi = Máy đã đóng Truyền tệp.
 ko = 기기에서 파일 전송을 닫았습니다.
+ru = Консоль закрыла «Передачу файлов».
 
 [web.queue.lost]
 note = A file's status in the list when the connection went
@@ -1022,6 +1101,7 @@ ja = 接続が切れました
 it = connessione persa
 vi = mất kết nối
 ko = 연결 끊김
+ru = соединение потеряно
 
 [web.eta.s]
 note = The time left for every upload, under a minute (in fives)
@@ -1035,6 +1115,7 @@ ja = 約 %d 秒
 it = circa %d s
 vi = khoảng %d giây
 ko = 약 %d초
+ru = около %d с
 
 [web.eta.min]
 en = about %d min
@@ -1047,6 +1128,7 @@ ja = 約 %d 分
 it = circa %d min
 vi = khoảng %d phút
 ko = 약 %d분
+ru = около %d мин
 
 [web.eta.h]
 note = Hours and minutes
@@ -1060,6 +1142,7 @@ ja = 約 %d 時間 %d 分
 it = circa %d h %d min
 vi = khoảng %d giờ %d phút
 ko = 약 %d시간 %d분
+ru = около %d ч %d мин
 
 [web.queue.stopped]
 note = The uploads' heading when the handheld closed File Transfer
@@ -1073,6 +1156,7 @@ ja = 本体で停止しました
 it = Interrotto sulla console
 vi = Đã dừng trên máy
 ko = 기기에서 중단됨
+ru = Остановлено на консоли
 
 [web.queue.stopping]
 note = When it is closing after the file on its way
@@ -1086,6 +1170,7 @@ ja = 本体が停止しています
 it = La console si sta fermando
 vi = Máy đang dừng
 ko = 기기에서 중단 중
+ru = Консоль останавливает
 
 [web.queue.sent]
 note = The uploads' heading once they are over: how many went
@@ -1099,6 +1184,7 @@ ja = %d 個送信済み
 it = Inviati: %d
 vi = Đã gửi %d
 ko = %d개 전송됨
+ru = Отправлено: %d
 
 [web.queue.sent_failed]
 note = How many went, and how many failed
@@ -1112,6 +1198,7 @@ ja = %d 個送信済み、%d 個失敗
 it = Inviati: %d, non riusciti: %d
 vi = Đã gửi %d, lỗi %d
 ko = 전송 %d개·실패 %d개
+ru = Отправлено: %d, ошибок: %d
 
 [web.queue.sent_kept]
 note = How many went, and how many stayed on the computer
@@ -1125,6 +1212,7 @@ ja = %d 個送信済み、%d 個未送信
 it = Inviati: %d, non inviati: %d
 vi = Đã gửi %d, chưa gửi %d
 ko = 전송 %d개·미전송 %d개
+ru = Отправлено: %d, не отправлено: %d
 
 [web.queue.sent_failed_kept]
 en = %d sent, %d failed, %d not sent
@@ -1137,6 +1225,7 @@ ja = %d 個送信済み、%d 個失敗、%d 個未送信
 it = Inviati: %d, non riusciti: %d, non inviati: %d
 vi = Đã gửi %d, lỗi %d, chưa gửi %d
 ko = 전송 %d개·실패 %d개·미전송 %d개
+ru = Отправлено: %d, ошибок: %d, не отправлено: %d
 
 [web.queue.sending]
 note = The heading while they go: which file of how many
@@ -1150,6 +1239,7 @@ ja = %d / %d 個目を送信中
 it = Invio %d di %d
 vi = Đang gửi %d / %d
 ko = %d / %d개 전송 중
+ru = Отправка %d из %d
 
 [web.queue.left]
 note = What is still to send ("1.2 GB"); the time left follows after " · "
@@ -1163,6 +1253,7 @@ ja = 残り %s
 it = Mancano %s
 vi = Còn %s
 ko = %s 남음
+ru = осталось %s
 
 [web.job.done]
 note = A file's status in the uploads' list
@@ -1176,6 +1267,7 @@ ja = 完了
 it = fatto
 vi = xong
 ko = 완료
+ru = готово
 
 [web.job.waiting]
 en = waiting
@@ -1188,6 +1280,7 @@ ja = 待機中
 it = in attesa
 vi = đang chờ
 ko = 대기 중
+ru = ожидание
 
 [web.job.not_sent]
 note = A file that stayed on the computer when the handheld stopped
@@ -1201,6 +1294,7 @@ ja = 未送信
 it = non inviato
 vi = chưa gửi
 ko = 미전송
+ru = не отправлено
 
 [web.queue.waiting_head]
 note = The uploads' heading while a file waits for the handheld: the connection broke, and the page asks every two seconds to go on
@@ -1214,6 +1308,7 @@ ja = 本体を待っています
 it = In attesa della console
 vi = Đang chờ máy
 ko = 기기 응답 대기
+ru = Ожидание консоли
 
 [web.queue.waiting_kept]
 note = Under that heading: how much of the file the handheld keeps ("300.2 MB" of "517.0 MB"), and that the rest goes by itself
@@ -1227,6 +1322,7 @@ ja = 接続が切れました。本体に %s / %s が保存されています。
 it = Connessione persa. La console conserva %s di %s, e il resto parte quando risponde.
 vi = Mất kết nối. Máy đã giữ %s / %s, phần còn lại sẽ gửi khi máy phản hồi.
 ko = 연결이 끊겼습니다. %s / %s가 기기에 보관되어 있으며 응답하면 나머지를 보냅니다.
+ru = Соединение потеряно. %s из %s сохранено на консоли, остальное уйдёт, когда она ответит.
 
 [web.queue.waiting_check]
 note = After 30 seconds with no answer: the address the page is open at ("192.168.1.42"), which the handheld's screen shows
@@ -1240,6 +1336,7 @@ ja = まだ応答がありません。本体のファイル転送が %s で開�
 it = Ancora nessuna risposta. Controlla che Trasferimento file sia aperto sulla console a %s.
 vi = Vẫn chưa có phản hồi. Hãy kiểm tra Truyền tệp có đang mở trên máy ở %s không.
 ko = 아직 응답이 없습니다. 기기의 %s에서 파일 전송이 열려 있는지 확인하세요.
+ru = Ответа всё нет. Проверьте, что «Передача файлов» открыта на консоли по адресу %s.
 
 [web.job.paused]
 note = A file's status in the uploads' list while it waits: how much of it the handheld keeps ("58%")
@@ -1253,6 +1350,7 @@ ja = %s で一時停止
 it = in pausa al %s
 vi = tạm dừng ở %s
 ko = %s에서 일시 중지
+ru = пауза на %s
 
 [web.queue.stop]
 note = A button while a file waits for the handheld: what has not gone stays on this computer
@@ -1266,6 +1364,7 @@ ja = 送信を止める
 it = Interrompi l'invio
 vi = Dừng gửi
 ko = 전송 중단
+ru = Остановить отправку
 
 [web.queue.back]
 note = For a few seconds once the handheld answers again: the file goes on from what it kept ("58%")
@@ -1279,6 +1378,7 @@ ja = 接続が戻りました。%s から続けます。
 it = Connessione tornata. Si riprende dal %s.
 vi = Đã kết nối lại. Tiếp tục từ %s.
 ko = 다시 연결되었습니다. %s부터 계속합니다.
+ru = Соединение вернулось. Продолжение с %s.
 
 [web.queue.back_dock]
 note = The same on a phone's one line of uploads, before "2 of 3"
@@ -1292,6 +1392,7 @@ ja = 接続が戻りました
 it = Connessione tornata
 vi = Đã kết nối lại
 ko = 다시 연결됨
+ru = Соединение вернулось
 
 [web.queue.gave_up]
 note = After 10 minutes with no answer the page stops asking: Try again goes on from what the handheld kept ("58%")
@@ -1305,6 +1406,7 @@ ja = 本体が 10 分間応答しませんでした。もう一度試すと %s �
 it = La console non ha risposto per 10 minuti. Riprova per continuare dal %s.
 vi = Máy không phản hồi trong 10 phút. Hãy thử lại để tiếp tục từ %s.
 ko = 기기가 10분간 응답하지 않았습니다. 다시 시도하면 %s부터 계속합니다.
+ru = Консоль не отвечала 10 минут. Нажмите «Попробовать снова», чтобы продолжить с %s.
 
 [web.queue.gave_up_none]
 note = The same when the handheld kept nothing of the file
@@ -1318,6 +1420,7 @@ ja = 本体が 10 分間応答しませんでした。
 it = La console non ha risposto per 10 minuti.
 vi = Máy không phản hồi trong 10 phút.
 ko = 기기가 10분간 응답하지 않았습니다.
+ru = Консоль не отвечала 10 минут.
 
 [web.queue.retry]
 note = The button that puts the files that did not go back into the uploads
@@ -1331,6 +1434,7 @@ ja = もう一度試す
 it = Riprova
 vi = Thử lại
 ko = 다시 시도
+ru = Попробовать снова
 
 [web.job.changed]
 note = A file's status: it changed on the phone or computer while it waited, so it cannot go on
@@ -1344,6 +1448,7 @@ ja = このコンピュータで変更されました
 it = modificato su questo computer
 vi = đã thay đổi trên máy này
 ko = 이 컴퓨터에서 변경됨
+ru = изменено на этом компьютере
 
 [web.queue.n_of]
 note = A phone's one line of uploads: which file of how many
@@ -1357,6 +1462,7 @@ ja = %d / %d 個目
 it = %d di %d
 vi = %d / %d
 ko = %d / %d
+ru = %d из %d
 
 [web.queue.dock]
 note = Read aloud: that line, the heading and how far ("45%")
@@ -1372,6 +1478,7 @@ vi = %s, %s
 ko = %s, %s
 
 # ---- Settings: covers ---------------------------------------------------------------------------
+ru = %s, %s
 
 [web.art.head]
 note = Settings: covers for the games (Box Art) and the albums, fetched by this phone or computer
@@ -1385,6 +1492,7 @@ ja = パッケージ画像とアルバムアート
 it = Copertine di giochi e album
 vi = Ảnh bìa trò chơi và album
 ko = 게임·앨범 표지
+ru = Обложки игр и альбомов
 
 [web.art.go]
 en = Get covers
@@ -1397,6 +1505,7 @@ ja = 画像を取得
 it = Scarica copertine
 vi = Lấy ảnh bìa
 ko = 표지 받기
+ru = Получить обложки
 
 [web.art.games_done]
 en = Every game has a cover.
@@ -1409,6 +1518,7 @@ ja = すべてのゲームにパッケージ画像があります。
 it = Ogni gioco ha una copertina.
 vi = Trò chơi nào cũng có ảnh bìa.
 ko = 모든 게임에 표지가 있습니다.
+ru = У всех игр есть обложка.
 
 [web.art.game_missing]
 note = One game without a cover; %d is 1
@@ -1422,6 +1532,7 @@ ja = パッケージ画像のないゲームが %d 本あります。
 it = %d gioco non ha la copertina.
 vi = %d trò chơi chưa có ảnh bìa.
 ko = 게임 %d개에 표지가 없습니다.
+ru = У %d игры нет обложки.
 
 [web.art.games_missing]
 note = Two or more games without a cover, on how many systems (a form by the systems)
@@ -1441,6 +1552,8 @@ it.one = %d giochi su %d console non hanno la copertina.
 it.other = %d giochi su %d console non hanno la copertina.
 vi = %d trò chơi trên %d hệ máy chưa có ảnh bìa.
 ko = 게임 %d개·시스템 %d개에 표지가 없습니다.
+ru.one = Без обложки: игр — %1$d, консолей — %2$d.
+ru.other = Без обложки: игр — %1$d, консолей — %2$d.
 
 [web.art.albums_done]
 en = Every album has a cover.
@@ -1453,6 +1566,7 @@ ja = すべてのアルバムにアートがあります。
 it = Ogni album ha una copertina.
 vi = Album nào cũng có ảnh bìa.
 ko = 모든 앨범에 표지가 있습니다.
+ru = У всех альбомов есть обложка.
 
 [web.art.albums_missing]
 note = Albums with no cover, or one too small to be sharp
@@ -1472,6 +1586,8 @@ it.one = %d album non ha la copertina, o ne ha una piccola.
 it.other = %d album non hanno la copertina, o ne hanno una piccola.
 vi = %d album chưa có ảnh bìa, hoặc ảnh quá nhỏ.
 ko = 앨범 %d개의 표지가 없거나 작습니다.
+ru.one = Альбомов без обложки или с маленькой обложкой: %d
+ru.other = Альбомов без обложки или с маленькой обложкой: %d
 
 [web.art.last_failed]
 note = After the counts: what failed in the last run, a list of web.art.fail_item joined by web.art.sep
@@ -1491,6 +1607,8 @@ it.one = L'ultima volta, %d errore: %s.
 it.other = L'ultima volta, %d errori: %s.
 vi = Lần trước, %d lỗi: %s.
 ko = 지난번 %d개 실패: %s.
+ru.one = В прошлый раз не удалось: %d — %s.
+ru.other = В прошлый раз не удалось: %d — %s.
 
 [web.art.sep]
 note = Between the failures in that list
@@ -1504,6 +1622,7 @@ ja = 、
 it = "; "
 vi = "; "
 ko = "; "
+ru = "; "
 
 [web.art.fail_item]
 note = One failure: the game or album, and what went wrong
@@ -1517,6 +1636,7 @@ ja = %s（%s）
 it = %s (%s)
 vi = %s (%s)
 ko = %s (%s)
+ru = %s (%s)
 
 [web.art.waits]
 note = The games left when GitHub's list could not be read; %s is why (a sentence)
@@ -1536,6 +1656,8 @@ it.one = %d gioco attende l'elenco di libretro: %s
 it.other = %d giochi attendono l'elenco di libretro: %s
 vi = %d trò chơi đang chờ danh sách của libretro: %s
 ko = 게임 %d개가 libretro 목록 대기 중: %s
+ru.one = Ждут списка libretro: игр — %d, %s
+ru.other = Ждут списка libretro: игр — %d, %s
 
 [web.art.last_stopped]
 note = When the last run stopped; %s is why
@@ -1549,6 +1671,7 @@ ja = 前回は途中で停止しました：%s
 it = L'ultima volta si è fermato: %s
 vi = Lần trước đã dừng: %s
 ko = 지난 중단: %s
+ru = В прошлый раз загрузка остановилась: %s
 
 [web.gap]
 note = Between two sentences on one line: a space, or none in Chinese
@@ -1562,6 +1685,7 @@ ja = ""
 it = " "
 vi = " "
 ko = " "
+ru = " "
 
 [web.gh.limit]
 en = GitHub's hourly limit is used up. Try again in an hour.
@@ -1574,6 +1698,7 @@ ja = GitHub の 1 時間あたりの上限に達しました。1 時間後にも
 it = Il limite orario di GitHub è esaurito. Riprova tra un'ora.
 vi = Đã hết giới hạn mỗi giờ của GitHub. Hãy thử lại sau một giờ.
 ko = GitHub의 시간당 요청 한도를 소진했습니다. 한 시간 후 다시 시도하세요.
+ru = Часовой лимит GitHub исчерпан. Попробуйте через час.
 
 [web.gh.answered]
 note = Why a cover did not come: GitHub's HTTP status (404, 500)
@@ -1587,6 +1712,7 @@ ja = GitHub の応答：%d
 it = GitHub ha risposto %d
 vi = GitHub phản hồi %d
 ko = GitHub 응답 코드 %d
+ru = GitHub ответил %d
 
 [web.art.not_picture]
 note = Why a cover did not come
@@ -1600,6 +1726,7 @@ ja = 画像ではありません
 it = non è un'immagine
 vi = không phải hình ảnh
 ko = 이미지가 아님
+ru = не картинка
 
 [web.art.links_nowhere]
 note = Why a cover did not come: libretro's file was a link to a link to...
@@ -1613,6 +1740,7 @@ ja = リンク先がありません
 it = i link non portano da nessuna parte
 vi = liên kết không dẫn đến đâu
 ko = 유효한 링크 없음
+ru = ссылки никуда не ведут
 
 [web.art.by_name]
 note = While covers come: the system, then how, which of how many, and the game
@@ -1626,6 +1754,7 @@ ja = %s：名前で照合、%d / %d、%s
 it = %s: per nome, %d di %d, %s
 vi = %s: theo tên, %d / %d, %s
 ko = %s: 이름 검색 %d / %d, %s
+ru = %s: по имени, %d из %d, %s
 
 [web.art.looking_checksum]
 en = %s: looking games up by checksum
@@ -1638,6 +1767,7 @@ ja = %s：チェックサムでゲームを検索中
 it = %s: ricerca dei giochi per checksum
 vi = %s: đang tra trò chơi theo checksum
 ko = %s: 체크섬으로 게임 검색 중
+ru = %s: поиск игр по контрольной сумме
 
 [web.art.by_checksum]
 en = %s: by checksum, %d of %d, %s
@@ -1650,6 +1780,7 @@ ja = %s：チェックサムで照合、%d / %d、%s
 it = %s: per checksum, %d di %d, %s
 vi = %s: theo checksum, %d / %d, %s
 ko = %s: 체크섬 검색 %d / %d, %s
+ru = %s: по контрольной сумме, %d из %d, %s
 
 [web.art.looking_list]
 note = %d is how many games are still without a cover
@@ -1663,6 +1794,7 @@ ja = %s：libretro の一覧から残り %d 本を検索中
 it = %s: ricerca di altri %d nell'elenco di libretro
 vi = %s: đang tìm trong danh sách của libretro cho %d trò chơi nữa
 ko = %s: libretro 목록에서 %d개 더 검색 중
+ru = %s: ищем в списке libretro ещё %d
 
 [web.art.from_list]
 en = %s: from the list, %d of %d, %s
@@ -1675,6 +1807,7 @@ ja = %s：一覧から、%d / %d、%s
 it = %s: dall'elenco, %d di %d, %s
 vi = %s: từ danh sách, %d / %d, %s
 ko = %s: 목록 검색 %d / %d, %s
+ru = %s: из списка, %d из %d, %s
 
 [web.art.loosely]
 note = Matched by a looser rule, last of all
@@ -1688,6 +1821,7 @@ ja = %s：あいまい照合、%d / %d、%s
 it = %s: per approssimazione, %d di %d, %s
 vi = %s: khớp gần đúng, %d / %d, %s
 ko = %s: 유사 검색 %d / %d, %s
+ru = %s: приблизительно, %d из %d, %s
 
 [web.mb.busy]
 en = MusicBrainz is busy. Try again in a minute.
@@ -1700,6 +1834,7 @@ ja = MusicBrainz が混雑しています。1 分後にもう一度お試しく�
 it = MusicBrainz è occupato. Riprova tra un minuto.
 vi = MusicBrainz đang bận. Hãy thử lại sau một phút.
 ko = MusicBrainz가 혼잡합니다. 잠시 후 다시 시도하세요.
+ru = MusicBrainz занят. Попробуйте через минуту.
 
 [web.art.albums_progress]
 note = While album covers come: which of how many, and the album
@@ -1713,6 +1848,7 @@ ja = アルバム：%d / %d、%s
 it = Album: %d di %d, %s
 vi = Album: %d / %d, %s
 ko = 앨범: %d / %d, %s
+ru = Альбомы: %d из %d, %s
 
 [web.art.caa_answered]
 note = Why an album cover did not come: the Cover Art Archive's HTTP status
@@ -1726,6 +1862,7 @@ ja = Cover Art Archive の応答：%d
 it = il Cover Art Archive ha risposto %d
 vi = Cover Art Archive phản hồi %d
 ko = Cover Art Archive 응답 코드 %d
+ru = Cover Art Archive ответил %d
 
 [web.art.n_games]
 note = In the note at the end: how many games got a cover
@@ -1745,6 +1882,8 @@ it.one = %d gioco
 it.other = %d giochi
 vi = %d trò chơi
 ko = 게임 %d개
+ru.one = Игр: %d
+ru.other = Игр: %d
 
 [web.art.n_albums]
 note = And how many albums
@@ -1764,6 +1903,8 @@ it.one = %d album
 it.other = %d album
 vi = %d album
 ko = 앨범 %d개
+ru.one = Альбомов: %d
+ru.other = Альбомов: %d
 
 [web.art.covers]
 note = The note at the end: web.art.n_games and web.art.n_albums
@@ -1777,6 +1918,7 @@ ja = %s と %s の画像を取得しました
 it = Copertine per %s e %s
 vi = Ảnh bìa cho %s và %s
 ko = %s·%s 표지
+ru = Обложки для %s и %s
 
 [web.art.covers_failed]
 note = The same, and how many failed
@@ -1792,6 +1934,7 @@ vi = Ảnh bìa cho %s và %s, %d lỗi
 ko = %s·%s 표지, %d개 실패
 
 # ---- Settings: the SteamGridDB key ------------------------------------------------------------
+ru = Обложки для %s и %s, ошибок: %d
 
 [web.sgdb.add]
 note = A button: give the handheld a SteamGridDB key, for Box Art
@@ -1805,6 +1948,7 @@ ja = キーを追加
 it = Aggiungi una chiave
 vi = Thêm khóa
 ko = 키 추가
+ru = Добавить ключ
 
 [web.act.remove]
 note = A button: takes the key off the handheld
@@ -1818,6 +1962,7 @@ ja = 削除
 it = Rimuovi
 vi = Gỡ bỏ
 ko = 제거
+ru = Удалить
 
 [web.sgdb.change]
 en = Change key
@@ -1830,6 +1975,7 @@ ja = キーを変更
 it = Cambia chiave
 vi = Đổi khóa
 ko = 키 변경
+ru = Сменить ключ
 
 [web.sgdb.key]
 note = The key the handheld has, its last four characters after dots ("••••abcd")
@@ -1843,6 +1989,7 @@ ja = キー %s。
 it = Chiave %s.
 vi = Khóa %s.
 ko = 키 %s.
+ru = Ключ %s.
 
 [web.sgdb.checking]
 en = Checking the key...
@@ -1855,6 +2002,7 @@ ja = キーを確認中…
 it = Verifica della chiave...
 vi = Đang kiểm tra khóa...
 ko = 키 확인 중...
+ru = Проверка ключа...
 
 [web.sgdb.none]
 note = What the key is for. Box Art is the handheld's own feature (GLOSSARY: Box Art)
@@ -1868,6 +2016,7 @@ ja = 本体の「パッケージ画像」用：libretro と ScreenScraper にな
 it = Per Copertine sulla console: le copertine che mancano a libretro e ScreenScraper.
 vi = Cho Ảnh bìa trên máy: ảnh bìa mà libretro và ScreenScraper không có.
 ko = 기기에서 libretro·ScreenScraper에 없는 표지를 찾을 때 사용합니다.
+ru = Для обложек игр на консоли: обложки, которых нет у libretro и ScreenScraper.
 
 [web.sgdb.works]
 en = It works. Box Art asks SteamGridDB last.
@@ -1880,6 +2029,7 @@ ja = 有効です。「パッケージ画像」は最後に SteamGridDB を探�
 it = Funziona. Copertine chiede a SteamGridDB per ultimo.
 vi = Hoạt động. Ảnh bìa sẽ hỏi SteamGridDB sau cùng.
 ko = 정상입니다. 표지 검색 시 SteamGridDB를 마지막으로 확인합니다.
+ru = Он работает. Обложки игр спрашивают SteamGridDB последним.
 
 [web.sgdb.refused]
 en = SteamGridDB refused it. Paste a new one.
@@ -1892,6 +2042,7 @@ ja = SteamGridDB に拒否されました。新しいキーを貼り付けてく
 it = SteamGridDB l'ha rifiutata. Incollane una nuova.
 vi = SteamGridDB đã từ chối. Hãy dán khóa mới.
 ko = 키가 거부되었습니다. 새 키를 붙여 넣으세요.
+ru = SteamGridDB отклонил его. Вставьте новый.
 
 [web.sgdb.unchecked]
 en = Not checked yet. The next Box Art run checks it.
@@ -1904,6 +2055,7 @@ ja = 未確認です。次回の「パッケージ画像」の実行時に確認
 it = Non ancora verificata. La verificherà la prossima ricerca di Copertine.
 vi = Chưa kiểm tra. Lần tải Ảnh bìa tới sẽ kiểm tra.
 ko = 아직 확인하지 않았습니다. 다음 표지 검색 때 확인합니다.
+ru = Ещё не проверялся. Следующий запуск обложек его проверит.
 
 [web.sgdb.key_head]
 note = The question's heading, over a field for the key
@@ -1917,6 +2069,7 @@ ja = SteamGridDB キー
 it = Chiave SteamGridDB
 vi = Khóa SteamGridDB
 ko = SteamGridDB 키
+ru = Ключ SteamGridDB
 
 [web.sgdb.paste]
 note = review: Preferences and API are the site's own labels, in English on steamgriddb.com
@@ -1930,6 +2083,7 @@ ja = steamgriddb.com の Preferences、API から API キーを貼り付けて�
 it = Incolla la tua chiave API da steamgriddb.com, Preferences, API.
 vi = Dán khóa API từ steamgriddb.com, Preferences, API.
 ko = steamgriddb.com의 Preferences > API에서 발급한 키를 붙여 넣으세요.
+ru = Вставьте ваш API-ключ со steamgriddb.com, Preferences, API.
 
 [web.act.save]
 note = The key question's button
@@ -1943,6 +2097,7 @@ ja = 保存
 it = Salva
 vi = Lưu
 ko = 저장
+ru = Сохранить
 
 [web.sgdb.remove_head]
 en = Remove the SteamGridDB key?
@@ -1955,6 +2110,7 @@ ja = SteamGridDB キーを削除しますか？
 it = Rimuovere la chiave SteamGridDB?
 vi = Gỡ khóa SteamGridDB?
 ko = SteamGridDB 키를 삭제할까요?
+ru = Удалить ключ SteamGridDB?
 
 [web.sgdb.remove_text]
 en = Box Art on the handheld stops asking SteamGridDB.
@@ -1967,6 +2123,7 @@ ja = 本体の「パッケージ画像」は SteamGridDB を使わなくなり�
 it = Copertine sulla console non chiederà più a SteamGridDB.
 vi = Ảnh bìa trên máy sẽ không hỏi SteamGridDB nữa.
 ko = 기기의 표지 검색에서 SteamGridDB를 사용하지 않게 됩니다.
+ru = Обложки игр на консоли перестанут спрашивать SteamGridDB.
 
 [web.sgdb.removed]
 en = Key removed.
@@ -1981,6 +2138,7 @@ vi = Đã gỡ khóa.
 ko = 키 삭제됨.
 
 # ---- Settings: the card and Help ------------------------------------------------------------------
+ru = Ключ удалён.
 
 [web.card.head]
 en = The card
@@ -1993,6 +2151,7 @@ ja = カード
 it = La scheda
 vi = Thẻ nhớ
 ko = 카드
+ru = Карта
 
 [web.card.show_hidden]
 note = A switch. .media is a folder's name, where covers are kept
@@ -2006,6 +2165,7 @@ ja = 隠しフォルダを表示（画像が入った .media など）
 it = Mostra le cartelle nascoste, come .media con le copertine
 vi = Hiện thư mục ẩn, như .media chứa ảnh bìa
 ko = 표지가 있는 .media 등 숨김 폴더 표시
+ru = Показать скрытые папки, например .media с обложками
 
 [web.help.head]
 en = Help
@@ -2018,6 +2178,7 @@ ja = ヘルプ
 it = Aiuto
 vi = Trợ giúp
 ko = 도움말
+ru = Справка
 
 [web.help.text]
 en = The handheld's logs in one file, for a bug report. Network, headset and account names are masked.
@@ -2030,6 +2191,7 @@ ja = 不具合の報告用に、本体のログを 1 つのファイルにまと
 it = I log della console in un unico file, per segnalare un bug. I nomi di reti, auricolari e account sono nascosti.
 vi = Nhật ký của máy trong một tệp, để báo lỗi. Tên mạng, tai nghe và tài khoản đã được che.
 ko = 오류 보고용 기기 로그를 한 파일로 받습니다. 네트워크·헤드셋·계정 이름은 가려집니다.
+ru = Логи консоли в одном файле, для сообщения об ошибке. Имена сетей, гарнитур и аккаунтов скрыты.
 
 [web.help.download]
 en = Download logs
@@ -2042,6 +2204,7 @@ ja = ログをダウンロード
 it = Scarica i log
 vi = Tải nhật ký
 ko = 로그 다운로드
+ru = Скачать логи
 
 # ---- Report a Bug: the logs Report a Bug saved on the card, sent through this computer ----
 
@@ -2057,6 +2220,7 @@ ja = 不具合を報告
 it = Segnala un bug
 vi = Báo lỗi
 ko = 버그 신고
+ru = Сообщить об ошибке
 
 [web.report.text]
 note = Under web.report.head: the first %s is when they were saved ("Dec 19, 22:40"), the second their size ("1.8 MB")
@@ -2070,6 +2234,7 @@ ja = 本体が %s に不具合の報告用のログを保存しました（%s）
 it = La console ha salvato i log per una segnalazione il %s (%s). I nomi di reti, auricolari e account sono nascosti.
 vi = Máy đã lưu nhật ký để báo lỗi lúc %s (%s). Tên mạng, tai nghe và tài khoản đã được che.
 ko = 기기가 %s에 오류 신고용 로그를 저장했어요(%s). 네트워크·헤드셋·계정 이름은 가려집니다.
+ru = Консоль сохранила логи для сообщения об ошибке %s (%s). Имена сетей, гарнитур и аккаунтов скрыты.
 
 [web.report.send]
 note = The button that sends them to the Board with this computer's internet and opens the Board's form, filled in, with them
@@ -2083,6 +2248,7 @@ ja = ログを送信してフォームを開く
 it = Invia i log e apri il modulo
 vi = Gửi nhật ký và mở biểu mẫu
 ko = 로그 보내고 양식 열기
+ru = Отправить логи и открыть форму
 
 [web.report.download]
 note = The quiet button beside web.report.send: the same file to this computer
@@ -2096,6 +2262,7 @@ ja = ダウンロード
 it = Scaricali
 vi = Tải về
 ko = 다운로드
+ru = Скачать их
 
 [web.report.sending]
 note = While they go to the Board, over a bar
@@ -2109,6 +2276,7 @@ ja = Board にログを送信中…
 it = Invio dei log al Board…
 vi = Đang gửi nhật ký tới Board…
 ko = Board로 로그 보내는 중…
+ru = Отправка логов на Плату…
 
 [web.report.sent]
 note = Once the Board has them: its form is open in another tab, with them; the handheld removed its copy
@@ -2122,6 +2290,7 @@ ja = Board がログを受け取りました。新しいタブでフォームが
 it = Il Board li ha ricevuti. Il modulo è aperto in una nuova scheda: racconta lì cosa è successo.
 vi = Board đã nhận. Biểu mẫu đang mở ở thẻ mới: hãy kể lại chuyện đã xảy ra ở đó.
 ko = Board가 로그를 받았어요. 새 탭에 양식이 열려 있어요. 거기에 무슨 일이 있었는지 적어 주세요.
+ru = Плата их получила. Форма открыта в новой вкладке: расскажите там, что случилось.
 
 [web.report.open]
 note = A link under web.report.sent, for a browser that did not open the new tab
@@ -2135,6 +2304,7 @@ ja = フォームを開く
 it = Apri il modulo
 vi = Mở biểu mẫu
 ko = 양식 열기
+ru = Открыть форму
 
 [web.report.offline]
 note = When this computer could not reach the Board (no internet, or the Board did not answer)
@@ -2148,6 +2318,7 @@ ja = このコンピューターから Board に接続できませんでした�
 it = Questo computer non ha raggiunto il Board. Scarica i log e aggiungili alla tua segnalazione sul Board.
 vi = Máy tính này không kết nối được tới Board. Hãy tải nhật ký về và thêm vào báo cáo của bạn trên Board.
 ko = 이 컴퓨터가 Board에 연결하지 못했어요. 로그를 다운로드해서 Board의 신고에 추가하세요.
+ru = Этот компьютер не смог связаться с Платой. Скачайте логи и добавьте их к своему сообщению на Плате.
 
 [web.report.refused]
 note = When the Board answered but did not take them (anything but its limit)
@@ -2161,6 +2332,7 @@ ja = Board がログを受け取りませんでした。ダウンロードして
 it = Il Board non ha accettato i log. Scaricali e aggiungili alla tua segnalazione sul Board.
 vi = Board không nhận nhật ký. Hãy tải về và thêm vào báo cáo của bạn trên Board.
 ko = Board가 로그를 받지 않았어요. 다운로드해서 Board의 신고에 추가하세요.
+ru = Плата не приняла логи. Скачайте их и добавьте к своему сообщению на Плате.
 
 [web.report.limit]
 note = The Board's limit: this network sent it too many logs in the last hour (report.limit's words)
@@ -2176,6 +2348,7 @@ vi = Quá nhiều báo cáo. Hãy thử lại sau.
 ko = 신고가 너무 많아요. 나중에 다시 해 보세요.
 
 # ---- Settings: the update over the cable ------------------------------------------------------------
+ru = Скачать логи
 
 [web.update.head]
 note = USB File Transfer only: the update, with this computer's internet
@@ -2189,6 +2362,7 @@ ja = ZyperOS をアップデート
 it = Aggiorna ZyperOS
 vi = Cập nhật ZyperOS
 ko = ZyperOS 업데이트
+ru = Обновить ZyperOS
 
 [web.update.have]
 note = %s is a version ("1.0.0")
@@ -2202,6 +2376,7 @@ ja = お使いのバージョンは ZyperOS %s です。
 it = Hai ZyperOS %s.
 vi = Bạn đang có ZyperOS %s.
 ko = 현재 버전: ZyperOS %s.
+ru = У вас ZyperOS %s.
 
 [web.update.off]
 note = %s is the handheld's reason, a sentence or two
@@ -2215,6 +2390,7 @@ ja = この本体では、パソコン経由のアップデートがオフにな
 it = Gli aggiornamenti tramite computer sono disattivati su questa console. %s
 vi = Cập nhật qua máy tính đang tắt trên máy này. %s
 ko = 이 기기에서는 PC를 통한 업데이트가 꺼져 있습니다. %s
+ru = Обновления через компьютер отключены на этой консоли. %s
 
 [web.update.installing]
 en = Installing ZyperOS %s on the handheld.
@@ -2227,6 +2403,7 @@ ja = 本体に ZyperOS %s をインストール中です。
 it = Installazione di ZyperOS %s sulla console.
 vi = Đang cài ZyperOS %s lên máy.
 ko = 기기에 ZyperOS %s 설치 중.
+ru = Установка ZyperOS %s на консоль.
 
 [web.update.work_starting]
 note = The update program's steps, beside its bar
@@ -2240,6 +2417,7 @@ ja = 開始中
 it = Avvio
 vi = Đang bắt đầu
 ko = 시작 중
+ru = Запуск
 
 [web.update.work_checking]
 en = Checking the files
@@ -2252,6 +2430,7 @@ ja = ファイルを確認中
 it = Verifica dei file
 vi = Đang kiểm tra tệp
 ko = 파일 검사 중
+ru = Проверка файлов
 
 [web.update.work_copying]
 en = Copying the files that did not change
@@ -2264,6 +2443,7 @@ ja = 変更のないファイルをコピー中
 it = Copia dei file non modificati
 vi = Đang chép các tệp không thay đổi
 ko = 변경되지 않은 파일 복사 중
+ru = Копирование файлов, которые не изменились
 
 [web.update.work_unpacking]
 en = Unpacking the update
@@ -2276,6 +2456,7 @@ ja = アップデートを展開中
 it = Estrazione dell'aggiornamento
 vi = Đang giải nén bản cập nhật
 ko = 업데이트 압축 푸는 중
+ru = Распаковка обновления
 
 [web.update.work_verifying]
 en = Checking every file
@@ -2288,6 +2469,7 @@ ja = すべてのファイルを確認中
 it = Verifica di ogni file
 vi = Đang kiểm tra từng tệp
 ko = 모든 파일 검사 중
+ru = Проверка каждого файла
 
 [web.update.work_installing]
 en = Writing the system
@@ -2300,6 +2482,7 @@ ja = システムを書き込み中
 it = Scrittura del sistema
 vi = Đang ghi hệ thống
 ko = 시스템 쓰는 중
+ru = Запись системы
 
 [web.update.working]
 note = A step, still going
@@ -2313,6 +2496,7 @@ ja = %s…
 it = %s...
 vi = %s...
 ko = %s...
+ru = %s...
 
 [web.update.working_pct]
 note = A step and how far ("45%")
@@ -2326,6 +2510,7 @@ ja = %s、%s…
 it = %s, %s...
 vi = %s, %s...
 ko = %s, %s...
+ru = %s, %s...
 
 [web.update.keep_cable]
 en = Keep the cable in. You can leave this page; the handheld goes on.
@@ -2338,6 +2523,7 @@ ja = ケーブルは挿したままにしてください。このページを離
 it = Lascia il cavo collegato. Puoi uscire da questa pagina: la console continua da sola.
 vi = Hãy giữ cáp cắm. Bạn có thể rời trang này; máy vẫn tiếp tục.
 ko = 케이블을 분리하지 마세요. 이 페이지를 닫아도 기기에서 계속 진행합니다.
+ru = Не отключайте кабель. Можно уйти со страницы; консоль продолжит.
 
 [web.update.ready]
 note = An update is staged; %s is its version
@@ -2351,6 +2537,7 @@ ja = ZyperOS %s の準備ができました。
 it = ZyperOS %s è pronto.
 vi = ZyperOS %s đã sẵn sàng.
 ko = ZyperOS %s 준비 완료.
+ru = ZyperOS %s готов.
 
 [web.update.restart_text]
 en = Restart the handheld to install it. It takes about 10 seconds.
@@ -2363,6 +2550,7 @@ ja = 本体を再起動するとインストールされます。約 10 秒か�
 it = Riavvia la console per installarlo. Ci vogliono circa 10 secondi.
 vi = Hãy khởi động lại máy để cài. Mất khoảng 10 giây.
 ko = 기기를 다시 시작하면 설치됩니다. 약 10초 걸립니다.
+ru = Перезапустите консоль, чтобы установить его. Это займёт около 10 секунд.
 
 [web.update.restart]
 note = A button
@@ -2376,6 +2564,7 @@ ja = 本体を再起動
 it = Riavvia la console
 vi = Khởi động lại máy
 ko = 기기 재시작
+ru = Перезапустить консоль
 
 [web.update.sending]
 en = Sending ZyperOS %s to the handheld.
@@ -2388,6 +2577,7 @@ ja = ZyperOS %s を本体に送信中です。
 it = Invio di ZyperOS %s alla console.
 vi = Đang gửi ZyperOS %s sang máy.
 ko = ZyperOS %s 기기로 전송 중.
+ru = Отправка ZyperOS %s на консоль.
 
 [web.update.next]
 en = Next, the handheld checks the signature and every file, then installs. Keep the cable in.
@@ -2400,6 +2590,7 @@ ja = 次に、本体が署名とすべてのファイルを確認してからイ
 it = Poi la console verifica la firma e ogni file, e infine installa. Lascia il cavo collegato.
 vi = Tiếp theo, máy sẽ kiểm tra chữ ký và từng tệp, rồi cài đặt. Hãy giữ cáp cắm.
 ko = 전송 후 서명과 모든 파일을 검사하여 설치합니다. 케이블을 분리하지 마세요.
+ru = Затем консоль проверит подпись и каждый файл и установит его. Не отключайте кабель.
 
 [web.update.uptodate]
 note = Why the last try stopped short
@@ -2413,6 +2604,7 @@ ja = 本体はすでにこのバージョンです。
 it = La console ha già questa versione.
 vi = Máy đã có phiên bản này.
 ko = 기기에 이미 이 버전이 있습니다.
+ru = На консоли уже эта версия.
 
 [web.update.needs_system_send]
 note = review: ZyperOS Installer is the computer app's name, kept as it is
@@ -2426,6 +2618,7 @@ ja = このアップデートには、本体より新しいシステムイメー
 it = Questo aggiornamento richiede un'immagine di sistema più recente di quella della console. Invia anche i file di sistema.
 vi = Bản cập nhật này cần hệ thống mới hơn hệ thống trên máy. Hãy gửi cả các tệp hệ thống.
 ko = 더 새로운 시스템 이미지가 필요합니다. 시스템 파일도 보내세요.
+ru = Этому обновлению нужен более новый образ системы, чем есть на консоли. Отправьте и системные файлы.
 
 [web.update.needs_system_installer]
 en = This update needs a newer system image than the handheld has. Use the ZyperOS Installer.
@@ -2438,6 +2631,7 @@ ja = このアップデートには、本体より新しいシステムイメー
 it = Questo aggiornamento richiede un'immagine di sistema più recente di quella della console. Usa ZyperOS Installer.
 vi = Bản cập nhật này cần hệ thống mới hơn hệ thống trên máy. Hãy dùng ZyperOS Installer.
 ko = 더 새로운 시스템 이미지가 필요합니다. ZyperOS Installer를 사용하세요.
+ru = Этому обновлению нужен более новый образ системы, чем есть на консоли. Используйте ZyperOS Installer.
 
 [web.update.too_big]
 en = The new system does not fit this card's system slots. Use the ZyperOS Installer.
@@ -2450,6 +2644,7 @@ ja = 新しいシステムがこのカードのシステム領域に収まりま
 it = Il nuovo sistema non entra negli slot di sistema di questa scheda. Usa ZyperOS Installer.
 vi = Hệ thống mới không vừa phân vùng hệ thống của thẻ này. Hãy dùng ZyperOS Installer.
 ko = 새 시스템이 카드의 시스템 영역보다 큽니다. ZyperOS Installer를 사용하세요.
+ru = Новая система не помещается в системные слоты этой карты. Используйте ZyperOS Installer.
 
 [web.update.battery]
 en = Charge the handheld to 25%% first.
@@ -2462,6 +2657,7 @@ ja = 先に本体を 25%% まで充電してください。
 it = Prima carica la console fino al 25%%.
 vi = Hãy sạc máy đến 25%% trước.
 ko = 먼저 기기를 25%% 이상 충전하세요.
+ru = Сначала зарядите консоль до 25%%.
 
 [web.update.space]
 en = Not enough room on the card for the update. Free up some room.
@@ -2474,6 +2670,7 @@ ja = カードにアップデート用の空き容量が足りません。空き
 it = Spazio insufficiente sulla scheda per l'aggiornamento. Libera un po' di spazio.
 vi = Thẻ nhớ không đủ chỗ cho bản cập nhật. Hãy dọn bớt.
 ko = 업데이트 공간이 부족합니다. 카드 공간을 확보하세요.
+ru = На карте не хватает места для обновления. Освободите место.
 
 [web.update.refused]
 en = The update was refused.
@@ -2486,6 +2683,7 @@ ja = アップデートが拒否されました。
 it = L'aggiornamento è stato rifiutato.
 vi = Bản cập nhật bị từ chối.
 ko = 업데이트가 거부되었습니다.
+ru = Обновление отклонено.
 
 [web.update.stopped]
 en = The last update stopped before the end. Send the files again.
@@ -2498,6 +2696,7 @@ ja = 前回のアップデートは途中で止まりました。ファイルを
 it = L'ultimo aggiornamento si è interrotto prima della fine. Invia di nuovo i file.
 vi = Lần cập nhật trước đã dừng giữa chừng. Hãy gửi lại các tệp.
 ko = 지난 업데이트가 도중에 중단되었습니다. 파일을 다시 보내세요.
+ru = Прошлое обновление остановилось до конца. Отправьте файлы снова.
 
 [web.update.looking]
 en = Looking for the newest release...
@@ -2510,6 +2709,7 @@ ja = 最新リリースを確認中…
 it = Ricerca della versione più recente...
 vi = Đang tìm bản phát hành mới nhất...
 ko = 최신 배포 버전 확인 중...
+ru = Поиск последнего выпуска...
 
 [web.update.no_release]
 en = ZyperOS has no release on GitHub yet.
@@ -2522,6 +2722,7 @@ ja = ZyperOS はまだ GitHub でリリースされていません。
 it = ZyperOS non ha ancora una versione su GitHub.
 vi = ZyperOS chưa có bản phát hành nào trên GitHub.
 ko = GitHub에 ZyperOS 배포 버전이 없습니다.
+ru = У ZyperOS пока нет выпусков на GitHub.
 
 [web.gh.answered_stop]
 note = Why the newest release could not be read: GitHub's HTTP status
@@ -2535,6 +2736,7 @@ ja = GitHub の応答：%d。
 it = GitHub ha risposto %d.
 vi = GitHub phản hồi %d.
 ko = GitHub 응답 코드 %d.
+ru = GitHub ответил %d.
 
 [web.update.no_github]
 en = Could not reach GitHub. Check this computer's internet.
@@ -2547,6 +2749,7 @@ ja = GitHub に接続できませんでした。このパソコンのインタ�
 it = Impossibile raggiungere GitHub. Controlla la connessione a Internet di questo computer.
 vi = Không kết nối được GitHub. Hãy kiểm tra internet của máy tính này.
 ko = GitHub에 연결하지 못했습니다. PC 인터넷을 확인하세요.
+ru = Не удалось связаться с GitHub. Проверьте интернет на этом компьютере.
 
 [web.update.none_for]
 note = %s is the release's version
@@ -2560,6 +2763,7 @@ ja = 最新リリース %s には、この本体用のアップデートがあ�
 it = La versione più recente, %s, non ha un aggiornamento per questa console.
 vi = Bản phát hành mới nhất, %s, không có bản cập nhật cho máy này.
 ko = 최신 버전 %s에는 이 기기용 업데이트가 없습니다.
+ru = В последнем выпуске, %s, нет обновления для этой консоли.
 
 [web.update.newest]
 en = ZyperOS %s is the newest.
@@ -2572,6 +2776,7 @@ ja = ZyperOS %s が最新です。
 it = ZyperOS %s è la versione più recente.
 vi = ZyperOS %s là bản mới nhất.
 ko = ZyperOS %s가 최신 버전입니다.
+ru = ZyperOS %s — самый новый.
 
 [web.update.out]
 note = The newest release's version, then the handheld's
@@ -2585,6 +2790,7 @@ ja = ZyperOS %s が公開されました。お使いのバージョンは %s で
 it = È uscito ZyperOS %s. Hai la %s.
 vi = Đã có ZyperOS %s. Bạn đang có %s.
 ko = ZyperOS %s 출시. 현재 버전은 %s입니다.
+ru = Вышел ZyperOS %s. У вас %s.
 
 [web.update.out_system]
 note = The same when only the handheld's system image is older than the newest release (its ZyperOS folder has it already, on a card with two system slots): the newest release's version, then the system's
@@ -2598,6 +2804,7 @@ ja = ZyperOS %s が公開されました。本体のシステムは %s です。
 it = È uscito ZyperOS %s. Il sistema della console è alla %s.
 vi = Đã có ZyperOS %s. Hệ thống của máy là %s.
 ko = ZyperOS %s 출시. 기기 시스템은 %s입니다.
+ru = Вышел ZyperOS %s. Система консоли — %s.
 
 [web.update.download_text]
 note = Step 1, over a link for each file (its name): how many files (always two or four) and their size
@@ -2611,6 +2818,7 @@ ja = GitHub からアップデートをダウンロード：%d 個のファイ�
 it = Scarica l'aggiornamento: %d file, %s, da GitHub.
 vi = Tải bản cập nhật: %d tệp, %s, từ GitHub.
 ko = GitHub에서 업데이트 파일 %d개, %s를 받으세요.
+ru = Скачайте обновление: файлов — %d, размер %s, с GitHub.
 
 [web.update.drop]
 note = Step 2
@@ -2624,6 +2832,7 @@ ja = ここにドロップするか、ファイルを選んでください。本
 it = Trascinali qui o sceglili. La console li verifica prima di installare.
 vi = Thả chúng vào đây, hoặc chọn tệp. Máy sẽ kiểm tra trước khi cài.
 ko = 여기에 끌어 놓거나 선택하세요. 설치 전에 기기에서 검사합니다.
+ru = Перетащите их сюда или выберите. Консоль проверит их перед установкой.
 
 [web.update.files]
 note = Before the newest release is known: %s is a file's name
@@ -2637,6 +2846,7 @@ ja = アップデートのファイル：%s とその .zpk。
 it = I file dell'aggiornamento: %s e il suo .zpk.
 vi = Các tệp cập nhật: %s và tệp .zpk.
 ko = 업데이트 파일: %s 및 해당 .zpk.
+ru = Файлы обновления: %s и его .zpk.
 
 [web.update.choose]
 note = A button: the computer's file picker
@@ -2650,6 +2860,7 @@ ja = ファイルを選択
 it = Scegli file
 vi = Chọn tệp
 ko = 파일 선택
+ru = Выбрать файлы
 
 [web.update.odd]
 note = %s is the files' names, joined by web.sep.list
@@ -2663,6 +2874,7 @@ ja = この本体のアップデートファイルではありません：%s
 it = Non è un file di aggiornamento per questa console: %s
 vi = Không phải tệp cập nhật của máy này: %s
 ko = 이 기기용 업데이트 파일이 아님: %s
+ru = Не файл обновления для этой консоли: %s
 
 [web.sep.list]
 note = Between names in a list
@@ -2676,6 +2888,7 @@ ja = 、
 it = ", "
 vi = ", "
 ko = ", "
+ru = ", "
 
 [web.update.no_room]
 note = The update's size, and the room the card has
@@ -2689,6 +2902,7 @@ ja = カードの空き容量が足りません：アップデートには %s �
 it = Spazio insufficiente sulla scheda: l'aggiornamento richiede %s, la scheda ha %s liberi.
 vi = Thẻ nhớ không đủ chỗ: bản cập nhật cần %s, thẻ còn trống %s.
 ko = 카드 공간 부족: 필요 %s, 남은 공간 %s.
+ru = На карте не хватает места: для обновления нужно %s, на карте свободно %s.
 
 [web.update.no_answer]
 en = the handheld stopped answering
@@ -2701,6 +2915,7 @@ ja = 本体が応答しなくなりました
 it = la console ha smesso di rispondere
 vi = máy không còn phản hồi
 ko = 기기 응답이 끊겼습니다
+ru = консоль перестала отвечать
 
 [web.update.not_started]
 en = The update did not start on the handheld. Try again.
@@ -2713,6 +2928,7 @@ ja = 本体でアップデートが始まりませんでした。もう一度お
 it = L'aggiornamento non è partito sulla console. Riprova.
 vi = Việc cập nhật chưa bắt đầu trên máy. Hãy thử lại.
 ko = 기기에서 업데이트가 시작되지 않았습니다. 다시 시도하세요.
+ru = Обновление не запустилось на консоли. Попробуйте снова.
 
 [web.update.restarting]
 en = The handheld is restarting to install the update.
@@ -2725,6 +2941,7 @@ ja = アップデートをインストールするため、本体を再起動し
 it = La console si sta riavviando per installare l'aggiornamento.
 vi = Máy đang khởi động lại để cài bản cập nhật.
 ko = 업데이트 설치를 위해 기기가 다시 시작됩니다.
+ru = Консоль перезапускается для установки обновления.
 
 [web.update.page_stops]
 en = This page stops with it. Open File Transfer again on the handheld to come back.
@@ -2739,6 +2956,7 @@ vi = Trang này cũng dừng theo. Hãy mở lại Truyền tệp trên máy đ�
 ko = 이 페이지도 연결이 끊깁니다. 기기에서 파일 전송을 다시 열면 돌아올 수 있습니다.
 
 # ---- a phone's sign-in sheet, on the handheld's own network (res/web/captive.js) ---------------------
+ru = Эта страница закроется вместе с ним. Снова откройте «Передачу файлов» на консоли.
 
 [web.captive.ios_head]
 note = A note on an iPhone, in the small browser that opens when it joins the handheld's network
@@ -2752,6 +2970,7 @@ ja = ダウンロードには Safari が必要です。
 it = Per scaricare serve Safari.
 vi = Tải về cần Safari.
 ko = 다운로드는 Safari를 사용하세요.
+ru = Для загрузки нужен Safari.
 
 [web.captive.ios_text]
 note = Cancel and Use Without Internet are the iPhone's own buttons: the words iOS shows in this language. %s is the handheld's address, in bold. review: iOS's labels
@@ -2765,6 +2984,7 @@ ja = 「キャンセル」をタップし、「インターネットなしで使
 it = Tocca Annulla, poi Usa senza Internet. Quindi apri %s in Safari.
 vi = Chạm Hủy, rồi Sử dụng không có Internet. Sau đó mở %s trong Safari.
 ko = 취소 > 인터넷 없이 사용을 누른 뒤 Safari에서 %s를 여세요.
+ru = Нажмите «Отмена», затем «Использовать без интернета». После этого откройте %s в Safari.
 
 [web.captive.android_head]
 note = The same on Android, whose sheet cannot pick a file
@@ -2778,6 +2998,7 @@ ja = アップロードには Chrome が必要です。
 it = Per caricare serve Chrome.
 vi = Tải lên cần Chrome.
 ko = 업로드는 Chrome을 사용하세요.
+ru = Для отправки нужен Chrome.
 
 [web.captive.android_text]
 note = %1$s is the sheet's ⋮ menu; Use this network as is is Android's own item, in its words in this language. %2$s is the address. review: Android's label
@@ -2791,6 +3012,7 @@ ja = %1$s をタップし、「このネットワークをそのまま使用」�
 it = Tocca %1$s, poi Usa questa rete così com'è. Quindi apri %2$s in Chrome.
 vi = Chạm %1$s, rồi Sử dụng mạng này như hiện tại. Sau đó mở %2$s trong Chrome.
 ko = %1$s > 이 네트워크 그대로 사용을 누른 뒤 Chrome에서 %2$s를 여세요.
+ru = Нажмите %1$s, затем «Использовать эту сеть как есть». После этого откройте %2$s в Chrome.
 
 [web.act.select]
 note = A row's menu: picks the file or folder; once one is picked a press on a row picks it too, and a bar at the foot moves or deletes all the rows picked (or they are dragged onto a folder together)
@@ -2804,6 +3026,7 @@ ja = 選択
 it = Seleziona
 vi = Chọn
 ko = 선택
+ru = Выбрать
 
 [web.act.deselect]
 note = A row's menu on a picked row: unpicks it
@@ -2817,6 +3040,7 @@ ja = 選択を解除
 it = Deseleziona
 vi = Bỏ chọn
 ko = 선택 해제
+ru = Снять выбор
 
 [web.move.count]
 note = The chip that follows the pointer while several picked files and folders are dragged
@@ -2836,6 +3060,8 @@ it.one = %d elemento
 it.other = %d elementi
 vi = %d mục
 ko = 항목 %d개
+ru.one = Элементов: %d
+ru.other = Элементов: %d
 
 [web.move.done_named]
 note = A toast after one file or folder was moved (dragged onto a folder, or Move to folder), with Undo after it; %1$s is its name, %2$s the folder's
@@ -2849,6 +3075,7 @@ ja = %1$s を %2$s に移動しました
 it = %1$s spostato in %2$s
 vi = Đã chuyển %1$s vào %2$s
 ko = %1$s → %2$s 이동됨
+ru = Перемещено %1$s в %2$s
 
 [web.move.done_n]
 note = A toast after several picked files and folders were moved, with Undo after it; %1$d is how many, %2$s the folder's name
@@ -2868,6 +3095,8 @@ it.one = %1$d elemento spostato in %2$s
 it.other = %1$d elementi spostati in %2$s
 vi = Đã chuyển %1$d mục vào %2$s
 ko = 항목 %1$d개 → %2$s 이동됨
+ru.one = Перемещено элементов: %1$d в %2$s
+ru.other = Перемещено элементов: %1$d в %2$s
 
 [web.act.undo]
 note = The button in the toast after a move: moves each back to the folder it came from
@@ -2881,6 +3110,7 @@ ja = 元に戻す
 it = Annulla
 vi = Hoàn tác
 ko = 되돌리기
+ru = Отменить
 
 [web.move.undone]
 note = A toast after Undo moved them back where they were
@@ -2894,6 +3124,7 @@ ja = 元の場所に戻しました。
 it = Spostamento annullato.
 vi = Đã chuyển lại.
 ko = 원래 위치로 이동했습니다.
+ru = Перемещено обратно.
 
 [web.console.kept]
 note = A line on a console's own folder (GBA, NES... at the top of ROMs or Save States): in its row's menu, which has no Rename, Move or Delete, and as a toast when someone tries to drag or pick it
@@ -2907,6 +3138,7 @@ ja = システムのフォルダは、ZyperOS がゲームを見つけられる�
 it = Le cartelle delle console restano dove sono, così ZyperOS trova i loro giochi.
 vi = Thư mục hệ máy ở nguyên chỗ, để ZyperOS tìm thấy trò chơi.
 ko = 게임을 찾을 수 있도록 시스템 폴더의 위치는 유지됩니다.
+ru = Папки систем остаются на месте, чтобы ZyperOS находил их игры.
 
 [web.sel.count]
 note = The bar at the foot of the list while rows are picked: how many files and folders are picked (followed by their size when they are all files)
@@ -2926,6 +3158,8 @@ it.one = %d selezionato
 it.other = %d selezionati
 vi = Đã chọn %d
 ko = %d개 선택됨
+ru.one = Выбрано: %d
+ru.other = Выбрано: %d
 
 [web.sel.all]
 note = The bar's button that picks every file and folder in the folder shown
@@ -2939,6 +3173,7 @@ ja = すべて選択
 it = Seleziona tutto
 vi = Chọn tất cả
 ko = 모두 선택
+ru = Выбрать всё
 
 [web.sel.clear]
 note = The bar's ✕, for a screen reader: puts down every pick
@@ -2952,6 +3187,7 @@ ja = 選択を解除
 it = Annulla selezione
 vi = Bỏ chọn tất cả
 ko = 선택 해제
+ru = Снять выбор
 
 [web.act.move_to]
 note = A row's menu and the bar's button: opens a panel to pick the folder the file or folder (or every one picked) moves to, on the card
@@ -2965,6 +3201,7 @@ ja = フォルダへ移動
 it = Sposta in cartella
 vi = Chuyển vào thư mục
 ko = 폴더로 이동
+ru = Переместить в папку
 
 [web.moveto.head]
 note = Move to folder's panel heading for one file or folder; %s is its name. The folder it goes to is picked below
@@ -2978,6 +3215,7 @@ ja = %s の移動先
 it = Sposta %s in
 vi = Chuyển %s vào
 ko = %s 이동 위치
+ru = Переместить %s в
 
 [web.moveto.head_n]
 note = Move to folder's panel heading for several picked files and folders; %d is how many
@@ -2997,6 +3235,8 @@ it.one = Sposta %d elemento in
 it.other = Sposta %d elementi in
 vi = Chuyển %d mục vào
 ko = 항목 %d개 이동 위치
+ru.one = Переместить элементов (%d) в
+ru.other = Переместить элементов (%d) в
 
 [web.moveto.go]
 note = Move to folder's main button; %s is the name of the folder the panel shows, where they go
@@ -3010,6 +3250,7 @@ ja = %s に移動
 it = Sposta in %s
 vi = Chuyển vào %s
 ko = %s로 이동
+ru = Переместить в %s
 
 [web.moveto.this_folder]
 note = Move to folder's panel: beside the folder the files are in now, in its list of folders
@@ -3023,6 +3264,7 @@ ja = 現在のフォルダ
 it = cartella attuale
 vi = thư mục hiện tại
 ko = 현재 폴더
+ru = текущая папка
 
 [web.moveto.already]
 note = Move to folder's panel, under the folders, when it shows the folder the files are in now: the button is off
@@ -3036,6 +3278,7 @@ ja = すでにこのフォルダにあります。
 it = Sono già in questa cartella.
 vi = Chúng đã ở trong thư mục này.
 ko = 이미 이 폴더에 있습니다.
+ru = Они уже в этой папке.
 
 [web.moveto.inside]
 note = Move to folder's panel, when it shows a folder inside one of the folders being moved: the button is off
@@ -3049,6 +3292,7 @@ ja = フォルダをそれ自体の中には移動できません。
 it = Una cartella non può andare dentro se stessa.
 vi = Không thể chuyển thư mục vào bên trong chính nó.
 ko = 폴더를 자기 안으로 옮길 수 없습니다.
+ru = Папку нельзя поместить в неё саму.
 
 [web.moveto.pick_console]
 note = Move to folder's panel, when it shows ROMs itself: the button is off, because a game there is on no console's shelf
@@ -3062,6 +3306,7 @@ ja = ゲームは各機種のフォルダに入れます。
 it = I giochi vanno nella cartella di una console.
 vi = Trò chơi phải nằm trong thư mục của một hệ máy.
 ko = 게임은 시스템 폴더에 넣으세요.
+ru = Игры кладутся в папку системы.
 
 [web.moveto.no_folders]
 note = Move to folder's panel, where the folder shown has no folders in it
@@ -3075,6 +3320,7 @@ ja = ここにはフォルダがありません。
 it = Nessuna cartella qui.
 vi = Không có thư mục nào ở đây.
 ko = 폴더가 없습니다.
+ru = Здесь нет папок.
 
 [web.del.many_head]
 note = The question before several picked files and folders are deleted; %d is how many
@@ -3094,6 +3340,8 @@ it.one = Eliminare %d elemento?
 it.other = Eliminare %d elementi?
 vi = Xóa %d mục?
 ko = 항목 %d개를 삭제할까요?
+ru.one = Удалить элементов: %d?
+ru.other = Удалить элементов: %d?
 
 [web.del.many_in]
 note = The question before several are deleted, when folders among them hold files; %s is web.del.files ("48 files")
@@ -3107,3 +3355,4 @@ ja = フォルダの中身もすべて削除されます：%s。
 it = Viene eliminato anche tutto il contenuto delle cartelle: %s.
 vi = Mọi thứ trong các thư mục cũng bị xóa: %s.
 ko = 폴더 안의 내용도 모두 삭제됩니다: %s.
+ru = Всё содержимое папок тоже удалится: %s.

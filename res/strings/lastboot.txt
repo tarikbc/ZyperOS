@@ -15,6 +15,7 @@ ja = 再起動しました！
 it = Ho dovuto riavviare!
 vi = Tớ phải khởi động lại!
 ko = 다시 시작했어요!
+ru = Мне пришлось перезапуститься!
 
 [lastboot.start]
 note = Under lastboot.zyper: the last start stopped before the home and was restarted. %s is the code, as "K1W · 0.6 s": keep it as it is. Under it the bubble shows X and report.row, which opens Report a Bug. tight: two lines of about 600 units at meta size.
@@ -28,6 +29,7 @@ ja = 前回の起動が完了しませんでした。コード %s。
 it = L'ultimo avvio non si è concluso. Codice %s.
 vi = Lần khởi động trước chưa xong. Mã %s.
 ko = 지난 부팅이 완료되지 않았습니다. 코드 %s.
+ru = Прошлый запуск не завершился. Код %s.
 
 [lastboot.froze]
 note = The same as lastboot.start when the handheld froze after the home (while playing) and was restarted. %s is the code. tight: two lines of about 600 units at meta size.
@@ -41,6 +43,7 @@ ja = 本体がフリーズしました。コード %s。
 it = La console si è bloccata. Codice %s.
 vi = Máy đã bị treo. Mã %s.
 ko = 기기가 멈췄습니다. 코드 %s.
+ru = Консоль зависла. Код %s.
 
 [lastboot.zyper_crash]
 note = Zyper's bubble on the home, first line, in place of lastboot.zyper when ZyperOS itself stopped (a crash of the launcher) and started again; the handheld did not restart. Zyper speaks. A ! belongs only here. tight: about 600 units at label size, two lines at most.
@@ -54,6 +57,7 @@ ja = もう一度起動しました！
 it = Ho dovuto ricominciare!
 vi = Tớ phải bắt đầu lại!
 ko = 다시 시작해야 했어요!
+ru = Мне пришлось запуститься снова!
 
 [lastboot.crash]
 note = Under lastboot.zyper_crash: ZyperOS stopped by itself and started again. %s is the code, "HC": keep it as it is. tight: two lines of about 600 units at meta size.
@@ -67,6 +71,7 @@ ja = ZyperOS がひとりでに止まりました。コード %s。
 it = ZyperOS si è fermato da solo. Codice %s.
 vi = ZyperOS đã tự dừng. Mã %s.
 ko = ZyperOS가 스스로 멈췄습니다. 코드 %s.
+ru = ZyperOS остановился сам. Код %s.
 
 [lastboot.row]
 note = About ZyperOS, page 1: a row label. Its value is the code ("K1W · 0.6 s"), shown for 30 days after a restart ZyperOS made.
@@ -80,3 +85,5 @@ ja = 前回の再起動
 it = Ultimo riavvio
 vi = Lần khởi động lại cuối
 ko = 지난 재시작
+
+ru = Последний перезапуск

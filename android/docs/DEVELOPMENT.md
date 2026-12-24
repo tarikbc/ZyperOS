@@ -104,8 +104,8 @@ states, as the desktop page's `demo()` does, and saves each one as a PNG:
 ## Translations
 
 The app's own words are `res/values/zyper_strings.xml`, in the firmware's
-ten languages (`values-de`, `-es`, `-fr`, `-it`, `-ja`, `-ko`, `-pt-rBR`,
-`-vi`, `-zh-rCN`), with `res/strings/GLOSSARY.md`'s terms: "write", never "flash".
+eleven languages (`values-de`, `-es`, `-fr`, `-it`, `-ja`, `-ko`, `-pt-rBR`,
+`-ru`, `-vi`, `-zh-rCN`), with `res/strings/GLOSSARY.md`'s terms: "write", never "flash".
 EtchDroid's own screens keep its `strings.xml` in those languages.
 
 ## Releases

@@ -217,6 +217,8 @@ FONT_FILES = {"Regular": "menu.ttf", "SemiBold": "title.ttf",
               # 日本語's: Noto Sans JP, Regular and Bold
               "JA": "ja-menu.otf", "JA title": "ja-title.otf",
               "KO": "ko-menu.ttf", "KO title": "ko-title.ttf",
+              # Русский's: Inter, Regular and SemiBold (tools/russian-font.py)
+              "RU": "ru-menu.ttf", "RU title": "ru-title.ttf",
               # MP4's tape labels, handwritten (my pick in the Tape Styles
               # labs, 2026-11-23): Caveat SemiBold (tools/handfont.py)
               "Hand": "hand.ttf"}
@@ -810,6 +812,8 @@ def design_h():
     L.append('#define DS_FONT_JA_TITLE "%s"' % FONT_FILES["JA title"])
     L.append('#define DS_FONT_KO "%s"' % FONT_FILES["KO"])
     L.append('#define DS_FONT_KO_TITLE "%s"' % FONT_FILES["KO title"])
+    L.append('#define DS_FONT_RU "%s"' % FONT_FILES["RU"])
+    L.append('#define DS_FONT_RU_TITLE "%s"' % FONT_FILES["RU title"])
     L.append('#define DS_FONT_HAND "%s"' % FONT_FILES["Hand"])
     L.append("")
     L.append("/* Space and shape, in units. */")

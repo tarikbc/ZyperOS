@@ -13,6 +13,7 @@ ja = ユーザー名とパスワードが必要です
 it = servono utente e password
 vi = cần cả tên người dùng và mật khẩu
 ko = 사용자 이름과 비밀번호를 모두 입력하세요
+ru = нужны и имя пользователя, и пароль
 
 [ra.sign_in_no_network]
 en = not on a network
@@ -25,6 +26,7 @@ ja = ネットワーク未接続
 it = nessuna rete
 vi = chưa kết nối mạng
 ko = 네트워크에 연결되지 않음
+ru = нет подключения к сети
 
 [ra.sign_in_no_reach]
 en = could not reach retroachievements.org
@@ -37,6 +39,7 @@ ja = retroachievements.org に接続できません
 it = impossibile raggiungere retroachievements.org
 vi = không kết nối được retroachievements.org
 ko = retroachievements.org 연결 실패
+ru = не удалось связаться с retroachievements.org
 
 [ra.sign_in_wrong]
 note = The site answered that the user name or the password is wrong (its HTTP 401)
@@ -50,6 +53,7 @@ ja = ユーザー名またはパスワードが違います
 it = utente o password errati
 vi = sai tên người dùng hoặc mật khẩu
 ko = 사용자 이름 또는 비밀번호 오류
+ru = неверное имя или пароль
 
 [ra.sign_in_http_answer]
 note = The site answered, but with an HTTP error or a redirect rather than a sign-in, for a reason other than a wrong password. %d is the HTTP status it answered with (403, 503, ...), a number a person can look up or pass on; keep "HTTP" and the number as they are
@@ -63,6 +67,7 @@ ja = retroachievements.org にサインインできませんでした（HTTP %d�
 it = retroachievements.org non ha permesso l'accesso (HTTP %d)
 vi = retroachievements.org không cho đăng nhập (HTTP %d)
 ko = retroachievements.org 로그인 실패 (HTTP %d)
+ru = retroachievements.org не пустил вас (HTTP %d)
 
 [ra.sign_in_refused]
 note = The site said no and gave no reason
@@ -76,6 +81,7 @@ ja = 拒否されました
 it = rifiutato
 vi = bị từ chối
 ko = 거부됨
+ru = отказано
 
 [ra.sign_in_no_token]
 note = The site said yes but sent no token, the key the handheld keeps instead of the password
@@ -89,3 +95,4 @@ ja = 応答にトークンがありません
 it = nessun token nella risposta
 vi = phản hồi không có token
 ko = 응답에 인증 토큰 없음
+ru = в ответе нет токена

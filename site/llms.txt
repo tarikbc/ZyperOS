@@ -34,7 +34,7 @@
 - Shaders: Sharp-Shimmerless, CRT (flat or curved), Scanlines and LCD Grid, for one system or every system.
 - Sync, from 1.1.2: saves, save states and the settings you choose, the same on your handhelds, phone and computer, on Syncthing, with no server and no account. A game's save goes as the game ends, and a newer one comes before a game starts.
 - LED Lights and the FN Switch, from 1.1.2: a color, an effect and a brightness for the TrimUI handhelds' lights, and a job of your choice for their switch.
-- Ten languages, Vietnamese and Korean among them from 1.1.2; Developer Tools behind Developer Mode; swap in memory for the big ports.
+- Eleven languages, Vietnamese and Korean among them from 1.1.2 and Russian from 1.1.3; Developer Tools behind Developer Mode; swap in memory for the big ports.
 - Light and dark themes, and a Theme page (MENU > Display > Theme) for the accent, a background for each theme, rounded or square corners, and Zyper on or off. System Update over Wi-Fi, or over the USB cable from the File Transfer page: signed, only what changed, with roll back.
 
 ## Hardware notes

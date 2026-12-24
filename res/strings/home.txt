@@ -14,6 +14,7 @@ ja = スポットライト
 it = In evidenza
 vi = Tiêu điểm
 ko = 스포트라이트
+ru = Витрина
 
 [home.gallery]
 note = MENU > Home Screen's value: the systems side by side
@@ -27,6 +28,7 @@ ja = ギャラリー
 it = Galleria
 vi = Trưng bày
 ko = 갤러리
+ru = Галерея
 
 [home.grid]
 note = MENU > Home Screen's value: the systems in a grid, three rows of them
@@ -40,6 +42,7 @@ ja = グリッド
 it = Griglia
 vi = Lưới
 ko = 격자
+ru = Сетка
 
 [home.favorites]
 note = The Favorites shelf's name on the home
@@ -53,6 +56,7 @@ ja = お気に入り
 it = Preferiti
 vi = Yêu thích
 ko = 즐겨찾기
+ru = Избранное
 
 [home.recents]
 note = The Recents shelf's name on the home: the 10 games played last (beside Favorites)
@@ -66,6 +70,7 @@ ja = 最近
 it = Recenti
 vi = Gần đây
 ko = 최근 게임
+ru = Недавние
 
 [home.collections]
 note = The Collections group's name on the home: the player's own lists of games (after Favorites and Recents)
@@ -79,6 +84,7 @@ ja = コレクション
 it = Raccolte
 vi = Bộ sưu tập
 ko = 모음
+ru = Коллекции
 
 [home.screenshots]
 note = The Screenshots group's name on the home: the Screenshot hotkey's pictures (after Collections). tight: a Grid tile's name under a 104-unit picture
@@ -92,6 +98,7 @@ ja = スクショ
 it = Screenshot
 vi = Ảnh chụp
 ko = 스크린샷
+ru = Скриншоты
 
 [home.system]
 note = A system's name on the home when it has none of its own
@@ -105,6 +112,7 @@ ja = システム
 it = Sistema
 vi = Hệ máy
 ko = 시스템
+ru = Система
 
 [home.audio]
 note = The song at the top of the home when the file has no title
@@ -118,6 +126,7 @@ ja = オーディオ
 it = Audio
 vi = Âm thanh
 ko = 오디오
+ru = Аудио
 
 [home.no_artwork]
 note = On a system's card with no picture
@@ -131,6 +140,7 @@ ja = 画像なし
 it = Nessuna immagine
 vi = Chưa có hình
 ko = 이미지 없음
+ru = Нет обложки
 
 [home.settings]
 note = The hint by MENU on the home: it opens MENU
@@ -144,6 +154,7 @@ ja = 設定
 it = Impostazioni
 vi = Cài đặt
 ko = 설정
+ru = Настройки
 
 [home.open_games]
 note = The hint by A on the home: it opens the system's games
@@ -157,3 +168,4 @@ ja = ゲームを見る
 it = Apri giochi
 vi = Mở trò chơi
 ko = 게임 열기
+ru = Открыть игры

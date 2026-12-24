@@ -12,6 +12,7 @@ ja = 動画プレビュー
 it = Anteprime video
 vi = Video xem trước
 ko = 미리보기 영상
+ru = Видеоролики
 
 [snaps.given_back]
 note = The message after it: %s is the room the card has back ("1.2 GB").
@@ -25,3 +26,4 @@ ja = %s を解放しました。
 it = %s liberati.
 vi = Lấy lại %s.
 ko = %s 확보됨.
+ru = %s возвращено.

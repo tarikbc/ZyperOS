@@ -15,6 +15,7 @@ ja = キーを確認中…
 it = Verifica della chiave...
 vi = Đang kiểm tra khóa...
 ko = 키 확인 중...
+ru = Проверка ключа...
 
 [sgdb.try_works]
 note = tight. SteamGridDB took the key
@@ -28,6 +29,7 @@ ja = キーは有効です。
 it = La chiave funziona.
 vi = Khóa hoạt động.
 ko = 유효한 키입니다.
+ru = Ключ работает.
 
 [sgdb.try_kept]
 note = tight. SteamGridDB did not answer; the key is kept and the next Box Art run checks it
@@ -41,6 +43,7 @@ ja = 保存済み（未確認）。
 it = Salvata, da verificare.
 vi = Đã lưu, chưa kiểm tra.
 ko = 저장됨·아직 확인 안 됨.
+ru = Сохранено, ещё не проверено.
 
 [sgdb.try_refused]
 note = tight. The key typed is not kept
@@ -54,6 +57,7 @@ ja = SteamGridDB が拒否しました。
 it = Chiave rifiutata da SteamGridDB.
 vi = SteamGridDB đã từ chối khóa đó.
 ko = SteamGridDB에서 키를 거부했습니다.
+ru = SteamGridDB отклонил этот ключ.
 
 [sgdb.try_bad]
 note = tight. What was typed is not the shape of a key
@@ -67,6 +71,7 @@ ja = キーは英数字 32 文字です。
 it = Una chiave ha 32 lettere e cifre.
 vi = Khóa gồm 32 chữ cái và chữ số.
 ko = 키는 영문과 숫자 32자리입니다.
+ru = Ключ состоит из 32 латинских букв и цифр.
 
 [sgdb.try_busy]
 note = tight. A key was sent while another is still being checked
@@ -80,3 +85,4 @@ ja = キーを確認中です。
 it = Attendi la verifica.
 vi = Hãy chờ kiểm tra khóa xong.
 ko = 키 확인이 끝날 때까지 기다리세요.
+ru = Дождитесь проверки ключа.

@@ -1,4 +1,4 @@
-// The Board in ZyperOS's ten languages (src/i18n.js): which language a
+// The Board in ZyperOS's eleven languages (src/i18n.js): which language a
 // visitor gets, the switch, each language's file against the code's keys,
 // and the stored English read back in a language.
 import { describe, it, expect, beforeEach } from "vitest";
@@ -11,7 +11,7 @@ beforeEach(wipe);
 const names = s => [...String(s).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 
 describe("the visitor's language", () => {
-  it("is the best of the ten for the browser's Accept-Language", () => {
+  it("is the best of the eleven for the browser's Accept-Language", () => {
     expect(negotiate("pt-BR,pt;q=0.9,en;q=0.8")).toBe("pt-BR");
     expect(negotiate("pt-PT")).toBe("pt-BR");
     expect(negotiate("es-MX,es;q=0.9")).toBe("es");
@@ -19,7 +19,7 @@ describe("the visitor's language", () => {
     expect(negotiate("zh-CN")).toBe("zh-Hans");
     expect(negotiate("zh-Hans-SG")).toBe("zh-Hans");
     expect(negotiate("zh-TW,ja;q=0.5")).toBe("ja");
-    expect(negotiate("ru,ko;q=0.3")).toBe("ko");
+    expect(negotiate("uk,ko;q=0.3")).toBe("ko");
     expect(negotiate("en;q=0.2,fr")).toBe("fr");
     expect(negotiate("nl")).toBe("en");
     expect(negotiate("")).toBe("en");
@@ -39,11 +39,11 @@ describe("the visitor's language", () => {
     expect(t).toContain('data-site-link="Support">Unterstützen</a>');
     expect(t).toContain('aria-label="ZyperOS auf GitHub"');
     expect(t).toContain('<script type="application/json" id="page-words">{"Menu":"Menü","Close":"Schließen","Your tip arrived. Show your name?":"Deine Unterstützung ist da. Deinen Namen zeigen?"}</script>');
-    // A cookie that is not one of the ten is passed over
+    // A cookie that is not one of the eleven is passed over
     expect(await (await call("/board", { headers: { "Accept-Language": "it" }, cookie: "zy_lang=xx" })).text()).toContain('<html lang="it">');
     expect(await (await call("/board")).text()).toContain('<html lang="en">');
   });
-  it("lists the ten in their own words, as ZyperOS's Language page", async () => {
+  it("lists the eleven in their own words, as ZyperOS's Language page", async () => {
     const t = await (await call("/board")).text();
     const opts = [...t.matchAll(/<button name="l" value="([\w-]+)" lang="[\w-]+"[^>]*>([^<]+)<\/button>/g)].map(m => [m[1], m[2]]);
     expect(opts).toEqual(LANGS);
@@ -75,7 +75,7 @@ describe("the language switch", () => {
     expect(c).toMatch(/^zy_lang=pt-BR; Path=\/; Max-Age=31536000; Secure; SameSite=Lax$/);
     expect(c).not.toContain("HttpOnly");
   });
-  it("takes only the ten, and goes back only to the Board", async () => {
+  it("takes only the eleven, and goes back only to the Board", async () => {
     let r = await call("/board/lang", { method: "POST", form: { l: "xx", return: "/board/5" } });
     expect(r.headers.get("set-cookie")).toBeNull();
     r = await call("/board/lang", { method: "POST", form: { l: "fr", return: "https://evil.example" } });

@@ -57,7 +57,8 @@ TEXTS = ["What creators say", "{n} subscribers", "Watch at {time}", "Translation
 SPOKEN = {"en": "English", "pt-BR": "Portuguese", "fr": "French"}
 # A number's thousands and decimal marks, and the short word for a thousand where the language has one
 NUMBERS = {"en": (",", ".", "K"), "pt-BR": (".", ",", " mil"), "es": (".", ",", " mil"), "fr": ("\u202f", ",", ""), "de": (".", ",", ""),
-           "it": (".", ",", ""), "vi": (".", ",", ""), "ja": (",", ".", ""), "ko": (",", ".", ""), "zh-Hans": (",", ".", "")}
+           "it": (".", ",", ""), "vi": (".", ",", ""), "ja": (",", ".", ""), "ko": (",", ".", ""), "zh-Hans": (",", ".", ""),
+           "ru": ("\u00a0", ",", " тыс.")}
 # The popup's code, at the first sign that it is wanted; a plain press opens it, and anything else is the link's
 LOADER = """<script>(s=>{let p;const load=()=>p||(p=Promise.all([import('JS'),new Promise((ok,no)=>{const l=document.createElement('link');l.rel='stylesheet';l.href='CSS';l.onload=ok;l.onerror=no;document.head.append(l)})]).then(m=>m[0],e=>{p=null;throw e}));
 for(const t of ['pointerover','touchstart','focusin'])s.addEventListener(t,()=>load().catch(()=>{}),{once:true,passive:true});

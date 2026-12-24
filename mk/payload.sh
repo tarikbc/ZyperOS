@@ -111,6 +111,8 @@ cp "$ROOT/design/fonts/ja-menu.otf" "$P/"    # when Chinese or Japanese is drawn
 cp "$ROOT/design/fonts/ja-title.otf" "$P/"
 cp "$ROOT/design/fonts/ko-menu.ttf" "$P/"
 cp "$ROOT/design/fonts/ko-title.ttf" "$P/"
+cp "$ROOT/design/fonts/ru-menu.ttf" "$P/"    # Русский's faces: Inter (tools/russian-font.py)
+cp "$ROOT/design/fonts/ru-title.ttf" "$P/"
 cp "$ROOT/design/fonts/hand.ttf" "$P/"       # MP4's tape labels' handwriting, Caveat
 cp "$ROOT/design/illustrations/singles.png" "$P/"          # MP4's cover for Singles, the loose songs
 cp "$ROOT/design/brand/zyper-photo.png" "$P/zyper.png"  # Zyper's photo, on About's The name page
@@ -181,6 +183,7 @@ cp "$ROOT/LICENSES/MIT-TortOS.txt" "$OUT/Licenses/"
 # ...and the Open Font License of the font that is on the card for itself,
 # Caveat, which its license says goes with it
 cp "$ROOT/design/fonts/OFL-NotoSansKR.txt" "$OUT/Licenses/"
+cp "$ROOT/design/fonts/OFL-Inter.txt" "$OUT/Licenses/"
 cp "$ROOT/LICENSES/OFL-Caveat.txt" "$OUT/Licenses/"
 # ...and PortMaster's, for its info.py (res/portmaster/harbourmaster-info.py)
 cp "$ROOT/LICENSES/MIT-PortMaster.txt" "$OUT/Licenses/"

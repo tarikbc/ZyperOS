@@ -13,6 +13,7 @@ ja = Bios に %.*s が必要です
 it = Richiede %.*s in Bios
 vi = Cần %.*s trong Bios
 ko = Bios에 %.*s 필요
+ru = Нужен %.*s в Bios
 
 [launch.bios_size]
 note = A message under the game's name when its firmware file is in Bios/ but is not the size a good copy is (an empty or cut-short file, which would start the game to a black screen): the file's name, the size it is ("0 bytes", "10 bytes", "256 KB", from launch.bios_bytes or sysmenu.size_kb / size_mb) and the size it should be ("512 KB"). Bios/ is the folder on the card (never translated). Drawn on up to three lines
@@ -26,6 +27,7 @@ ja = Bios/%s は %s です（正しくは %s）
 it = Bios/%s è di %s; dovrebbe essere di %s
 vi = Bios/%s có %s; đúng ra phải là %s
 ko = Bios/%s 크기: %s·필요 크기: %s
+ru = Bios/%s — это %s; должен быть %s
 
 [launch.bios_hides]
 note = launch.bios_size's message when a later name of the same firmware is there and the right size: the core uses the first name it finds, so deleting the bad file is the whole fix. The bad file's name, its size (as in launch.bios_size), and the good file's name (beside it in Bios/). Drawn on up to three lines: keep it short
@@ -39,6 +41,7 @@ ja = Bios/%s（%s）を削除すると %s が使われます
 it = Bios/%s è di %s; eliminalo per usare %s
 vi = Bios/%s có %s; hãy xóa nó để dùng %s
 ko = Bios/%s 크기: %s·삭제하면 %s 사용 가능
+ru = Bios/%s — это %s; удалите его, чтобы использовать %s
 
 [launch.bios_bytes]
 note = A size under 1 KB in launch.bios_size: how many bytes a firmware file has ("0 bytes", "10 bytes"). French writes octets
@@ -58,6 +61,8 @@ it.one = %llu byte
 it.other = %llu byte
 vi = %llu byte
 ko = %llu바이트
+ru.one = %llu байт
+ru.other = %llu байт
 
 [launch.bios_fixed]
 note = The one notice shown when the launcher fixed a firmware file in Bios/ by itself (a good dump with a copier's header or extra bytes after it, cut to the known-good file): the file's name, then that the original is kept beside it (as NAME.orig). Bios/ is the folder on the card (never translated). Keep it short
@@ -71,6 +76,7 @@ ja = Bios/%s を修正しました（元のファイルは残してあります�
 it = Bios/%s corretto, l'originale è conservato
 vi = Đã sửa Bios/%s, bản gốc vẫn được giữ
 ko = Bios/%s 수정됨, 원본은 보관돼요
+ru = Bios/%s исправлен, оригинал сохранён
 
 [launch.bios_fixed_many]
 note = launch.bios_fixed when more than one firmware file was fixed at once: how many, then that the originals are kept. Keep it short
@@ -90,6 +96,8 @@ it.one = %d file firmware corretto, l'originale è conservato
 it.other = %d file firmware corretti, gli originali sono conservati
 vi = Đã sửa %d tệp firmware, bản gốc vẫn được giữ
 ko = 펌웨어 파일 %d개 수정됨, 원본은 보관돼요
+ru.one = Исправлен %d файл прошивки, оригинал сохранён
+ru.other = Исправлено файлов прошивки: %d, оригиналы сохранены
 
 [launch.game_empty]
 note = A message under the game's name when the game's own file on the card is 0 bytes (a copy that failed, a placeholder): the shelf says so instead of starting a core that would crash on it
@@ -103,6 +111,7 @@ ja = このゲームファイルは空です
 it = Questo file di gioco è vuoto
 vi = Tệp trò chơi này trống
 ko = 게임 파일이 비어 있습니다
+ru = Этот файл игры пуст
 
 [launch.game_short]
 note = A message under the game's name when the game's own file is shorter than its kind can be (a .zip under 22 bytes, an .iso under one sector): a copy cut short. %s is its size ("10 bytes", "1 KB", as in launch.bios_size)
@@ -116,6 +125,7 @@ ja = このゲームファイルは不完全です（%s）
 it = Questo file di gioco è incompleto: %s
 vi = Tệp trò chơi này chưa đủ: %s
 ko = 불완전한 게임 파일: %s
+ru = Этот файл игры неполный: %s
 
 [launch.couldnt_start]
 note = A message under a port's name when it could not be handed to the system to start
@@ -129,6 +139,7 @@ ja = 起動できませんでした
 it = avvio non riuscito
 vi = không khởi động được
 ko = 실행하지 못했습니다
+ru = не удалось запустить
 
 [launch.zip_method]
 note = A message under a game's name when its zip is compressed in a way ZyperOS cannot unpack (bzip2, Zstandard): nothing started. Says how to make one that works: zip it again with Deflate, the usual method of every zip tool
@@ -142,6 +153,7 @@ ja = この zip は ZyperOS が読めない圧縮方式です。一般的な Def
 it = Questo zip usa una compressione che ZyperOS non sa leggere. Comprimi di nuovo il gioco con Deflate, il metodo usuale.
 vi = Tệp zip này dùng kiểu nén mà ZyperOS không đọc được. Hãy nén lại trò chơi bằng Deflate, kiểu nén thông dụng.
 ko = 지원하지 않는 압축 방식입니다. 일반적인 Deflate 방식으로 다시 압축하세요.
+ru = В этом zip используется сжатие, которое ZyperOS не читает. Перепакуйте игру в Deflate, обычным способом.
 
 [launch.core_machine]
 note = A message under the game's name when its core's file would not load because it is a build for another kind of computer (an x86-64 or 32-bit one: an added core). %s is the core's file name (bsnes_libretro.so), never translated. Linux, ARM and the numbers are as written. Drawn on up to five lines
@@ -155,6 +167,7 @@ ja = %s を読み込めませんでした（64 ビット ARM Linux 用ではあ�
 it = Impossibile caricare %s: non è una versione per Linux ARM a 64 bit
 vi = Không tải được %s: đây không phải bản dựng Linux ARM 64-bit
 ko = %s 로드 실패: 64비트 ARM Linux 빌드가 아닙니다
+ru = %s не загрузился: это не 64-битная сборка для ARM Linux
 
 [launch.core_library]
 note = A message under the game's name when its core would not load because a library it needs (a file with .so in its name) is not on the system: the core's file name and the library's file name (libfoo.so.2), both never translated. Drawn on up to five lines
@@ -168,6 +181,7 @@ ja = %s を読み込めませんでした（%s が必要ですが、ZyperOS に�
 it = Impossibile caricare %s: richiede %s, che ZyperOS non ha
 vi = Không tải được %s: cần %s, mà ZyperOS không có
 ko = %s 로드 실패: ZyperOS에 없는 %s 라이브러리가 필요합니다
+ru = %s не загрузился: ему нужна %s, которой нет в ZyperOS
 
 [launch.core_version]
 note = A message under the game's name when its core would not load because a library it needs is on the system and too old: the core's file name, the library's file name (libstdc++.so.6) and the version of it the core asks for (GLIBCXX_3.4.30), all never translated. Drawn on up to five lines
@@ -181,6 +195,7 @@ ja = %s を読み込めませんでした（%s（%s）が必要ですが、Zyper
 it = Impossibile caricare %s: richiede %s (%s), che ZyperOS non ha
 vi = Không tải được %s: cần %s (%s), mà ZyperOS không có
 ko = %s 로드 실패: ZyperOS에 없는 %s (%s)가 필요합니다
+ru = %s не загрузился: ему нужна %s (%s), которой нет в ZyperOS
 
 [launch.core_symbol]
 note = A message under the game's name when its core would not load because it calls a function that nothing on the system has: the core's file name and the function's name (_ZN5bsnes3fooEv), both never translated. Drawn on up to five lines
@@ -194,6 +209,7 @@ ja = %s を読み込めませんでした（%s を呼び出しますが、ZyperO
 it = Impossibile caricare %s: chiama %s, che ZyperOS non ha
 vi = Không tải được %s: gọi %s, mà ZyperOS không có
 ko = %s 로드 실패: ZyperOS에 없는 %s 함수를 사용합니다
+ru = %s не загрузился: он вызывает %s, которого нет в ZyperOS
 
 [launch.core_failed]
 note = A message under the game's name when its core would not load and nothing more is known (the log has the system's own words): the core's file name, never translated. Drawn on up to five lines
@@ -207,3 +223,4 @@ ja = %s を読み込めませんでした
 it = Impossibile caricare %s
 vi = Không tải được %s
 ko = %s 로드 실패
+ru = %s не загрузился

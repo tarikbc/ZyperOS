@@ -14,6 +14,7 @@ ja = パッケージ画像と動画
 it = Copertina e video
 vi = Ảnh bìa và video
 ko = 표지·영상
+ru = Обложка и видео
 
 [media.value_no_cover]
 note = The row's value when the game has no cover yet. A status, begun with a capital. tight: beside the row's label in the details panel (Italian's "senza copertina" did not fit beside "Copertina e video")
@@ -27,6 +28,7 @@ ja = 画像なし
 it = Senza cover
 vi = Chưa có ảnh bìa
 ko = 표지 없음
+ru = Нет обложки
 
 [media.value_no_video]
 note = The row's value when the game has a cover and no video snap. A status, begun with a capital.
@@ -40,6 +42,7 @@ ja = 動画なし
 it = Nessun video
 vi = Chưa có video
 ko = 영상 없음
+ru = Нет видео
 
 [media.now]
 note = The heading over the cover the shelf shows now. tight: 264 units
@@ -53,6 +56,7 @@ ja = 現在
 it = Attuale
 vi = Hiện tại
 ko = 현재
+ru = Сейчас
 
 [media.found]
 note = The heading over the pictures the sources offer, a count at its right. Plural, the pictures found.
@@ -66,6 +70,7 @@ ja = 見つかった画像
 it = Trovate
 vi = Tìm thấy
 ko = 검색 결과
+ru = Найдено
 
 [media.before]
 note = A chip on the picture that was the cover before the last change; A puts it back. tight: a chip on a thumbnail
@@ -79,6 +84,7 @@ ja = 以前
 it = Prima
 vi = Trước đó
 ko = 이전
+ru = Было
 
 [media.video]
 note = The heading over the game's video snap and its rows. The glossary's video snap, short.
@@ -92,6 +98,7 @@ ja = 動画
 it = Video
 vi = Video
 ko = 영상
+ru = Видео
 
 [media.kind_box]
 note = The kind of picture: the front of the game's box.
@@ -105,6 +112,7 @@ ja = パッケージ表面
 it = Fronte della scatola
 vi = Mặt hộp
 ko = 앞면 표지
+ru = Лицевая сторона
 
 [media.kind_box3d]
 note = The kind of picture: the box drawn in 3D, at an angle.
@@ -118,6 +126,7 @@ ja = 3D パッケージ
 it = Scatola 3D
 vi = Hộp 3D
 ko = 3D 패키지
+ru = 3D-коробка
 
 [media.kind_title]
 note = The kind of picture: the game's title screen.
@@ -131,6 +140,7 @@ ja = タイトル画面
 it = Schermata del titolo
 vi = Màn hình tiêu đề
 ko = 타이틀 화면
+ru = Заставка
 
 [media.kind_shot]
 note = The kind of picture: a screenshot of the game being played.
@@ -144,6 +154,7 @@ ja = スクリーンショット
 it = Screenshot
 vi = Ảnh chụp màn hình
 ko = 스크린샷
+ru = Скриншот
 
 [media.kind_fan]
 note = The kind of picture: a cover drawn by a fan (SteamGridDB's grids).
@@ -157,6 +168,7 @@ ja = ファン制作の画像
 it = Copertina dei fan
 vi = Bìa do fan vẽ
 ko = 팬 제작 표지
+ru = Обложка от фаната
 
 [media.region_us]
 note = A picture's region, after its kind: "Box Front · USA".
@@ -170,6 +182,7 @@ ja = アメリカ
 it = USA
 vi = Mỹ
 ko = 미국
+ru = США
 
 [media.region_eu]
 note = A picture's region.
@@ -183,6 +196,7 @@ ja = ヨーロッパ
 it = Europa
 vi = Châu Âu
 ko = 유럽
+ru = Европа
 
 [media.region_jp]
 note = A picture's region.
@@ -196,6 +210,7 @@ ja = 日本
 it = Giappone
 vi = Nhật Bản
 ko = 일본
+ru = Япония
 
 [media.region_wor]
 note = A picture's region: the whole world.
@@ -209,6 +224,7 @@ ja = ワールド
 it = Mondo
 vi = Thế giới
 ko = 세계
+ru = Мир
 
 [media.region_br]
 note = A picture's region.
@@ -222,6 +238,7 @@ ja = ブラジル
 it = Brasile
 vi = Brazil
 ko = 브라질
+ru = Бразилия
 
 [media.region_kr]
 note = A picture's region.
@@ -235,6 +252,7 @@ ja = 韓国
 it = Corea
 vi = Hàn Quốc
 ko = 한국
+ru = Корея
 
 [media.region_au]
 note = A picture's region.
@@ -248,6 +266,7 @@ ja = オーストラリア
 it = Australia
 vi = Úc
 ko = 호주
+ru = Австралия
 
 [media.look]
 note = Beside A's glyph under the pictures: A shows the focused one big, before anything changes.
@@ -261,6 +280,7 @@ ja = 拡大
 it = Ingrandisci
 vi = Xem kỹ
 ko = 크게 보기
+ru = Увеличить
 
 [media.use]
 note = Beside A's glyph on the big look: A makes this picture the game's cover.
@@ -274,6 +294,7 @@ ja = この画像にする
 it = Usa come copertina
 vi = Dùng làm ảnh bìa
 ko = 표지로 사용
+ru = Сделать обложкой
 
 [media.put_back]
 note = Beside A's glyph on Before's picture: A puts the cover there was back.
@@ -287,6 +308,7 @@ ja = 元に戻す
 it = Ripristina
 vi = Khôi phục
 ko = 이전으로
+ru = Вернуть
 
 [media.back]
 note = Beside B's glyph on the big look: B goes back to the page.
@@ -300,6 +322,7 @@ ja = 戻る
 it = Indietro
 vi = Quay lại
 ko = 뒤로
+ru = Назад
 
 [media.watch]
 note = A video row: A plays the video snap on the whole screen with its sound. tight: beside the video's picture, a value "12 s"
@@ -313,6 +336,7 @@ ja = 再生
 it = Guarda
 vi = Xem
 ko = 보기
+ru = Смотреть
 
 [media.replace]
 note = A video row: A downloads the video snap again over the one there is. tight: beside the video's picture, a value "2.4 MB" or "needs Wi-Fi"
@@ -326,6 +350,7 @@ ja = 置き換え
 it = Sostituisci
 vi = Thay thế
 ko = 교체
+ru = Заменить
 
 [media.download]
 note = A video row, for a game with no video snap: A downloads it. tight: beside the video's picture, a value "1.1 / 2.4 MB"
@@ -339,6 +364,7 @@ ja = ダウンロード
 it = Scarica
 vi = Tải về
 ko = 다운로드
+ru = Скачать
 
 [media.delete]
 note = A video row: A deletes the video snap, asking first. tight: beside the video's picture
@@ -352,6 +378,7 @@ ja = 削除
 it = Elimina
 vi = Xóa
 ko = 삭제
+ru = Удалить
 
 [media.asking]
 note = While a source is asked, at the right of the Found heading; %s is its name (ScreenScraper, libretro, SteamGridDB). tight: about 600 units
@@ -365,6 +392,7 @@ ja = %s に問い合わせ中
 it = Ricerca su %s
 vi = Đang hỏi %s
 ko = %s에 요청 중
+ru = Запрос: %s
 
 [media.looking]
 note = On the video's picture while ScreenScraper is asked whether it has one. tight: 256 units, two lines
@@ -378,6 +406,7 @@ ja = 検索中
 it = Ricerca
 vi = Đang tìm
 ko = 검색 중
+ru = Поиск
 
 [media.none_found]
 note = On the video's picture when no source has a video for the game. tight: 256 units, two lines
@@ -391,6 +420,7 @@ ja = 見つかりません
 it = Nessuno
 vi = Không tìm thấy
 ko = 결과 없음
+ru = Ничего не найдено
 
 [media.no_video]
 note = On the video's picture when the game has none. tight: 256 units, two lines
@@ -404,6 +434,7 @@ ja = 動画なし
 it = Nessun video
 vi = Không có video
 ko = 영상 없음
+ru = Нет видео
 
 [media.no_cover]
 note = Under the Now heading's card when the game has no cover yet. tight: 264 units
@@ -417,6 +448,7 @@ ja = 画像なし
 it = Senza copertina
 vi = Chưa có ảnh bìa
 ko = 아직 표지 없음
+ru = Обложки ещё нет
 
 [media.or_pc]
 note = Under "Connect to Wi-Fi first." where the pictures would be: the other way to get covers. Wrapped to two lines of about 600 units.
@@ -430,6 +462,7 @@ ja = ファイル転送でパソコンから画像を追加することもでき
 it = Oppure aggiungi copertine da un computer con il trasferimento file.
 vi = Hoặc thêm ảnh bìa từ máy tính bằng Truyền tệp.
 ko = PC의 파일 전송 화면에서 표지를 넣을 수도 있습니다.
+ru = Или добавьте обложки с компьютера через «Передачу файлов».
 
 [media.nothing]
 note = Where the pictures would be, when every source has answered with none.
@@ -443,6 +476,7 @@ ja = 見つかりませんでした。
 it = Nessun risultato.
 vi = Không tìm thấy gì.
 ko = 찾지 못했습니다.
+ru = Ничего не найдено.
 
 [media.src_unknown]
 note = A source's line under "Nothing found.": "ScreenScraper · unknown game". Lowercase, a status.
@@ -456,6 +490,7 @@ ja = 不明なゲーム
 it = gioco sconosciuto
 vi = không rõ trò chơi
 ko = 알 수 없는 게임
+ru = игра неизвестна
 
 [media.src_no_match]
 note = A source's line: it had no picture for this game. Lowercase, a status.
@@ -469,6 +504,7 @@ ja = 該当なし
 it = nessun risultato
 vi = không khớp
 ko = 일치 항목 없음
+ru = нет совпадений
 
 [media.src_not_linked]
 note = A source's line: no account or key is linked to it (MENU > Connections, MENU > Downloads). Lowercase, a status.
@@ -482,6 +518,7 @@ ja = 未連携
 it = non collegato
 vi = chưa liên kết
 ko = 연결 안 됨
+ru = не привязано
 
 [media.src_not_here]
 note = A source's line under "Nothing found.": it has nothing for the whole system (libretro and ScreenScraper for ports), with an account or without. Lowercase, a status. tight: "ScreenScraper · " and this stay inside the page's right margin, 14 letters or so
@@ -495,6 +532,7 @@ ja = 対象外の機種
 it = sistema assente
 vi = không hỗ trợ
 ko = 미지원 시스템
+ru = нет поддержки
 
 [media.sg_link]
 note = Under "Nothing found.", in place of the sources' lines, for a system only SteamGridDB has covers for (ports) when it has no key; %s is the name of MENU's Downloads row. Wrapped to three lines of about 600 units.
@@ -508,6 +546,7 @@ ja = 画像を探すには、MENU > %s で SteamGridDB を連携してくださ�
 it = Per le copertine, collega SteamGridDB in MENU > %s.
 vi = Để tìm ảnh bìa, hãy liên kết SteamGridDB trong MENU > %s.
 ko = 표지를 찾으려면 MENU > %s에서 SteamGridDB를 연결하세요.
+ru = Чтобы найти обложки, привяжите SteamGridDB в MENU > %s.
 
 [media.src_no_answer]
 note = A source's line: it did not answer. Lowercase, a status.
@@ -521,6 +560,7 @@ ja = 応答なし
 it = nessuna risposta
 vi = không phản hồi
 ko = 응답 없음
+ru = нет ответа
 
 [media.delete_ask]
 note = A yes/no question, the Delete video row.
@@ -534,6 +574,7 @@ ja = このゲームの動画を削除しますか？あとでもう一度取得
 it = Eliminare il video di questo gioco? Si può scaricare di nuovo.
 vi = Xóa video của trò chơi này? Có thể tải lại sau.
 ko = 이 게임의 영상을 삭제할까요? 나중에 다시 받을 수 있습니다.
+ru = Удалить видео этой игры? Загрузка может вернуть его.
 
 [media.delete_heading]
 note = The heading of the question the Delete video row asks. A heading, the action.
@@ -547,6 +588,7 @@ ja = 動画を削除
 it = Elimina video
 vi = Xóa video
 ko = 영상 삭제
+ru = Удалить видео
 
 [media.failed]
 note = A one-line message: a picture or a video did not download.
@@ -560,6 +602,7 @@ ja = ダウンロードできませんでした。もう一度お試しくださ
 it = Download non riuscito. Riprova.
 vi = Tải về thất bại. Hãy thử lại.
 ko = 받지 못했습니다. 다시 시도하세요.
+ru = Не скачалось. Попробуйте снова.
 
 [media.vnote_offline]
 note = Where the video's rows would be, when there is no video and no Wi-Fi: why nothing can be downloaded. Wrapped to three lines of about 600 units.
@@ -573,6 +616,7 @@ ja = Wi-Fi に接続すると、このゲームの動画を探せます。
 it = Connettiti al Wi-Fi per cercare un video di questo gioco.
 vi = Hãy kết nối Wi-Fi để tìm video cho trò chơi này.
 ko = 이 게임의 영상을 검색하려면 Wi-Fi에 연결하세요.
+ru = Подключитесь к Wi-Fi, чтобы поискать видео этой игры.
 
 [media.vnote_link]
 note = Where the video's rows would be, when ScreenScraper, the only source of videos, has no account linked; %s is the name of MENU's Connections tab. Wrapped to three lines of about 600 units.
@@ -586,6 +630,7 @@ ja = 動画を探すには、MENU > %s で ScreenScraper を連携してくだ�
 it = Per i video, collega ScreenScraper in MENU > %s.
 vi = Để tìm video, hãy liên kết ScreenScraper trong MENU > %s.
 ko = 영상을 찾으려면 MENU > %s에서 ScreenScraper를 연결하세요.
+ru = Чтобы искать видео, привяжите ScreenScraper в MENU > %s.
 
 [media.vnote_not_here]
 note = Where the video's rows would be, for a system ScreenScraper, the only source of videos, has nothing for (ports). Wrapped to three lines of about 600 units.
@@ -599,6 +644,7 @@ ja = ScreenScraper にはこのシステムの動画がありません。
 it = ScreenScraper non ha video per questo sistema.
 vi = ScreenScraper không có video cho hệ máy này.
 ko = ScreenScraper에는 이 시스템의 영상이 없습니다.
+ru = У ScreenScraper нет видео для этой системы.
 
 [media.vnote_none]
 note = Where the video's rows would be, when ScreenScraper has no video of the game. Wrapped to three lines of about 600 units.
@@ -612,3 +658,4 @@ ja = ScreenScraper にはまだこのゲームの動画がありません。
 it = ScreenScraper non ha ancora un video di questo gioco.
 vi = ScreenScraper chưa có video của trò chơi này.
 ko = ScreenScraper에 이 게임의 영상이 아직 없습니다.
+ru = У ScreenScraper пока нет видео для этой игры.

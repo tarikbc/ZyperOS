@@ -21,6 +21,7 @@ vi = Người chơi 2
 ko = 2P
 
 # ---- the status, at the top -----------------------------------------------
+ru = Игрок 2
 
 [play.state.connecting]
 note = The status at the top while the page reaches the handheld, and again after the link is lost (it tries every 2 seconds)
@@ -34,6 +35,7 @@ ja = 接続中
 it = Connessione in corso
 vi = Đang kết nối
 ko = 연결 중
+ru = Подключение
 
 [play.state.player]
 note = The status, and the browser's tab, once the handheld has taken this browser as a player: %d is its number, 2 to 4 (the handheld is player 1)
@@ -47,6 +49,7 @@ ja = プレイヤー %d
 it = Giocatore %d
 vi = Người chơi %d
 ko = 플레이어 %d
+ru = Игрок %d
 
 [play.state.full]
 note = The status when every player's place is taken by other browsers: this one gets no picture, its pad does nothing, and it tries again every 2 seconds (shown while those tries reach the handheld; "Connecting" once they do not)
@@ -60,6 +63,7 @@ ja = このゲームは満員です
 it = La partita è al completo
 vi = Trò chơi đã đủ người
 ko = 참가 인원이 가득 찼습니다
+ru = Игра заполнена
 
 [play.state.stopped]
 note = The status when the handheld's player stopped Player 2 while the game goes on (the same words for every player's browser): the page keeps trying every 2 seconds and plays again if it is started again. Player 2 as player2.row names it, never multiplayer.
@@ -73,6 +77,7 @@ ja = ホストがプレイヤー 2 を停止しました
 it = L'host ha fermato Giocatore 2
 vi = Chủ máy đã tắt Người chơi 2
 ko = 호스트가 2P를 중단했어요
+ru = Хост остановил «Игрока 2»
 
 [play.state.ended]
 note = The status when the game on the handheld ended: quit, turned off, or another game started there
@@ -86,6 +91,7 @@ ja = ゲームが終了しました
 it = La partita è finita
 vi = Trò chơi đã kết thúc
 ko = 게임이 끝났습니다
+ru = Игра завершилась
 
 [play.pin_closed]
 note = On the PIN screen, after 10 wrong PINs in all for this game's code, from any browser: the handheld takes no PIN until its player stops Player 2 and starts it again, which makes a new code to scan. "The host" is the handheld's player, as in play.state.stopped; Player 2 as player2.row names it.
@@ -99,6 +105,7 @@ ja = PIN の誤りが多すぎます。新しいコードをもらうには、�
 it = Troppi PIN errati. Chiedi all'host di fermare Giocatore 2 e riavviarlo per avere un nuovo codice.
 vi = Sai PIN quá nhiều lần. Hãy nhờ chủ máy tắt Người chơi 2 rồi bật lại để có mã mới.
 ko = PIN을 너무 많이 틀렸어요. 새 코드를 받으려면 호스트에게 2P를 중단했다가 다시 시작해 달라고 하세요.
+ru = Слишком много неверных PIN. Попросите хоста остановить «Игрока 2» и запустить снова, чтобы получить новый код.
 
 [play.old_browser]
 note = Instead of the game, on a browser that cannot unpack the game's pictures (Safari before 16.4, Chrome before 103). review: zh-Hans says "this app" (应用): the font cut has no 浏 for 浏览器
@@ -114,6 +121,7 @@ vi = Trình duyệt này quá cũ để hiển thị trò chơi. Hãy cập nh�
 ko = 이 브라우저는 오래되어 게임 화면을 표시할 수 없습니다. 업데이트하거나 다른 브라우저로 여세요.
 
 # ---- the pad ----------------------------------------------------------------
+ru = Этот браузер слишком старый для игры. Обновите его или откройте страницу в другом браузере.
 
 [play.picture_off]
 note = A switch at the top. On, the game's picture goes and the pad takes the whole screen: the friend watches the handheld and uses the phone as a pad only
@@ -127,6 +135,7 @@ ja = 画面オフ
 it = Senza immagine
 vi = Tắt hình
 ko = 화면 꺼짐
+ru = Картинка выключена
 
 [play.dpad]
 note = The pad's d-pad: read aloud by a screen reader, and in the keys line under the pad on a computer (the arrow keys are the d-pad). As controls.key.dpad
@@ -140,6 +149,7 @@ ja = 十字キー
 it = Croce
 vi = D-pad
 ko = 방향 패드
+ru = Крестовина
 
 [play.key.arrows]
 note = The keys line under the pad on a computer: the keyboard's four arrow keys, on a key cap, then the button they are. As controls.key_arrows
@@ -153,6 +163,7 @@ ja = 矢印キー
 it = Frecce
 vi = Phím mũi tên
 ko = 방향키
+ru = Стрелки
 
 [play.key.shift]
 note = The keys line: the keyboard's Shift key, on a key cap, as the keyboards of the language print it; it is SELECT
@@ -166,6 +177,7 @@ ja = Shift
 it = Maiusc
 vi = Shift
 ko = Shift
+ru = Shift
 
 [play.key.enter]
 note = The keys line: the keyboard's Enter key, on a key cap; it is START. As controls.return
@@ -179,3 +191,4 @@ ja = Enter
 it = Invio
 vi = Enter
 ko = Enter
+ru = Enter
