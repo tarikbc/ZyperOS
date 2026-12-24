@@ -103,6 +103,7 @@ static char d_opt[128];         /* plat_resident_opt, "key\tvalue=..." */
 /* The state a game was to go on from that its core refused (Diatom's
  * REFUSED, plat_resident_refused): taken by dline from wherever it comes */
 static char d_refused[1024];
+static bool d_refused_new;       /* not said over the game yet */
 static bool d_stylus, d_swap;
 /* The game's core asked for the motor, as its last PAUSED said (rumble=1):
  * the in-game Controls tab's Rumble row. Off at every RUN. */
@@ -143,6 +144,7 @@ static bool d_refused_take(void)
 	if (len >= sizeof d_refused) len = sizeof d_refused - 1;
 	memcpy(d_refused, dbuf + 13, len);
 	d_refused[len] = '\0';
+	d_refused_new = true;
 	memmove(dbuf, nl + 1, dused - (size_t)(nl - dbuf) - 1);
 	dused -= (size_t)(nl - dbuf) + 1;
 	return true;
@@ -626,16 +628,18 @@ static char d_errcode[24];
 const char *plat_resident_error(void) { return d_errcode; }
 
 /* An ERROR line that came before RUNNING: a core that would not load says
- * why (code=core_load, diatom/src/corefail.h) and the launcher keeps it for
- * the shelf to say. Any other refusal is left to the log. */
+ * why (code=core_load, diatom/src/corefail.h), and so does a game whose zip
+ * is damaged (code=rom_unreadable, why=damaged), and the launcher keeps it
+ * for the shelf to say. Any other refusal is left to the log. */
 static void d_note_start_error(const char *line)
 {
 	plat_start_error e;
 
 	memset(&e, 0, sizeof e);
 	d_field(line, "code", e.code, sizeof e.code);
-	if (strcmp(e.code, "core_load") != 0) return;
 	d_field(line, "why", e.why, sizeof e.why);
+	if (strcmp(e.code, "core_load") != 0 &&
+	    (strcmp(e.code, "rom_unreadable") != 0 || strcmp(e.why, "damaged") != 0)) return;
 	d_field(line, "name", e.name, sizeof e.name);
 	d_field(line, "version", e.version, sizeof e.version);
 	d_field(line, "msg", e.core, sizeof e.core);
@@ -673,6 +677,7 @@ bool plat_resident_send(const plat_game_run *run)
 
 		if (!dconnect()) return false;
 		while ((l = dline(0))) { }                 /* drop stale events */
+		d_refused_new = false;
 		/* The drain is also what finds a connection Diatom closed under us:
 		 * it reads the EOF and closes our end. Connect again rather than
 		 * send a game into nothing - which failed the first launch after
@@ -1381,6 +1386,12 @@ static int diatom_wait(void)
 		 * below the mixer: measured 2026-09-16 by muting a tone played from a
 		 * second process while Diatom held the dmix slave. */
 		fns_poll(false);
+		/* Said as the game starts or, by a core that loads after its first
+		 * frames, just after */
+		if (d_refused_new && d_got_running) {
+			d_refused_new = false;
+			if (d_on_quick && d_refused[0]) d_on_quick(PLAT_QUICK_RESUME_REFUSED, d_refused);
+		}
 		/* The launcher's loop, while a game has the screen (wdog.h): fed
 		 * here and for each line, as a Diatom that talks without a pause
 		 * keeps this inner loop turning */

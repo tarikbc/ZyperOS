@@ -10,6 +10,7 @@
 
 #include "lz4.h"
 #include "procfile.h"
+#include "recsum.h"
 
 #define PIECE (1u << 20)
 
@@ -103,6 +104,31 @@ static bool get_bytes(FILE *f, sk_mac *m, void *p, size_t n)
 	return true;
 }
 
+/* The records' folder and their sum, ahead of the entries */
+static bool write_saves(FILE *f, sk_mac *m, const char *work)
+{
+	char     path[2048], dir[1024] = "";
+	uint8_t  h[3] = { PF_SAVES }, t[12];
+	uint64_t sum;
+	uint32_t files;
+	size_t   n = 0;
+	FILE    *in;
+
+	if ((size_t)snprintf(path, sizeof path, "%s/%s", work, PF_SAVES_FILE) >= sizeof path) return false;
+	if ((in = fopen(path, "rbe"))) {
+		n = fread(dir, 1, sizeof dir, in);
+		if (ferror(in) || n == sizeof dir) { fclose(in); return false; }
+		fclose(in);
+	}
+	if (!recsum(work, PF_RECORD_PREFIX, &sum, &files)) return false;
+	h[1] = (uint8_t)n;
+	h[2] = (uint8_t)(n >> 8);
+	put32(t, files);
+	put32(t + 4, (uint32_t)sum);
+	put32(t + 8, (uint32_t)(sum >> 32));
+	return put_bytes(f, m, h, sizeof h) && put_bytes(f, m, dir, n) && put_bytes(f, m, t, sizeof t);
+}
+
 /* One file's pieces; `raw` and `packed` are a piece's and its bound's */
 static bool write_pieces(FILE *f, sk_mac *m, FILE *in, uint8_t *raw, uint8_t *packed, int bound, size_t *total)
 {
@@ -139,7 +165,7 @@ bool pf_write(const char *path, const char *work, const char *core_name,
 	sk_mac_start(&m, key);
 	sf_header(head, core_name, core_version, 0);
 	put32(head + 8, PF_VERSION);
-	ok = ok && put_bytes(f, &m, head, sizeof head);
+	ok = ok && put_bytes(f, &m, head, sizeof head) && write_saves(f, &m, work);
 	while (ok && (e = readdir(d))) {
 		char    from[2048];
 		bool    rec = !strncmp(e->d_name, PF_RECORD_PREFIX, strlen(PF_RECORD_PREFIX));
@@ -148,7 +174,7 @@ bool pf_write(const char *path, const char *work, const char *core_name,
 		uint8_t h[2] = { rec ? PF_RECORD : PF_IMAGE, (uint8_t)n };
 		FILE   *in;
 
-		if (!plain(work, e->d_name, from, sizeof from)) continue;
+		if (!strcmp(e->d_name, PF_SAVES_FILE) || !plain(work, e->d_name, from, sizeof from)) continue;
 		if (n == 0 || n > 255 || !(in = fopen(from, "rbe"))) { ok = false; break; }
 		ok = put_bytes(f, &m, h, 2) && put_bytes(f, &m, name, n) &&
 		     write_pieces(f, &m, in, raw, packed, bound, raw_n);
@@ -208,6 +234,13 @@ sf_error pf_read(const char *path, const char *work, const uint8_t key[SK_KEY],
 		core_name[63] = '\0';
 		memcpy(core_version, h + 80, 32);
 		core_version[31] = '\0';
+	}
+	if (e == SF_OK) {
+		uint8_t s[1024 + 12];
+
+		if (!get_bytes(f, &m, s, 3)) e = SF_TRUNCATED;
+		else if (s[0] != PF_SAVES || (s[1] | s[2] << 8) >= 1024) e = SF_DAMAGED;
+		else if (!get_bytes(f, &m, s, (size_t)(s[1] | s[2] << 8) + 12)) e = SF_TRUNCATED;
 	}
 	while (e == SF_OK) {
 		uint8_t kind, n;

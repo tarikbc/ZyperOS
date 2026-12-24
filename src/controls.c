@@ -778,8 +778,15 @@ bool ctl_has_states(const char *tag)
 	size_t i;
 
 	if (!tag) return false;
-	/* A Java game is a process of its own, which not every handheld can save */
-	if (!strcmp(tag, "J2ME")) return procstates_here();
+	/* A Java game is a process of its own, which not every handheld can
+	 * save. Asked once: it is the image's and the kernel's, and the in-game
+	 * menu asks in every frame */
+	if (!strcmp(tag, "J2ME")) {
+		static int here = -1;
+
+		if (here < 0) here = procstates_here();
+		return here;
+	}
 	for (i = 0; i < sizeof NONE / sizeof NONE[0]; i++)
 		if (!strcmp(tag, NONE[i])) return false;
 	return true;

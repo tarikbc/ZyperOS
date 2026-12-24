@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "statekey.h"
@@ -126,6 +127,15 @@ bool sk_same(const uint8_t a[SK_TAG], const uint8_t b[SK_TAG])
 	return d == 0;
 }
 
+/* There is a file and it is a key's length: one that cannot be read now is
+ * still the key of every state on the card, and is not replaced */
+static bool key_there(const char *path)
+{
+	struct stat st;
+
+	return stat(path, &st) == 0 ? st.st_size == SK_KEY : errno != ENOENT;
+}
+
 static bool read_key(const char *path, uint8_t *key, bool whole)
 {
 	uint8_t more;
@@ -144,6 +154,7 @@ bool sk_key(const char *path, uint8_t key[SK_KEY])
 
 	if (!path || !path[0] || (size_t)snprintf(tmp, sizeof tmp, "%s.tmp", path) >= sizeof tmp) return false;
 	if (read_key(path, key, true)) return true;
+	if (key_there(path)) return false;
 	/* None yet, or not a whole one: a new one, and the states signed with a
 	 * lost one are nobody's */
 	if (!read_key("/dev/urandom", key, false)) return false;

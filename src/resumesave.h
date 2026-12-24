@@ -45,6 +45,15 @@
  * without the mark, or the same save. */
 bool rsv_save_changed(const char *state_path, const char *srm_path);
 
+/* The same for a Java game (version 3, diatom/src/procfile.h), which has no
+ * battery save but records, several files in a folder of its own. Its state
+ * says which folder and what was in it, to the byte: a record written since,
+ * by a play that ended with no state of its own or by a ZyperOS that makes
+ * none, and the game starts from its records. Resumed, the state's would go
+ * over them. True also when the records cannot be read, or the state does not
+ * say. False for no state and for any other core's. */
+bool rsv_records_changed(const char *state_path);
+
 /* True when the auto state at `state_path` has a save mark and the battery
  * save at `srm_path` is the one in it: the two are one version of the game
  * (Sync's Two Saves pairs each state with its own save so, src/syncconfl.h).
