@@ -10,4 +10,5 @@ CHECKS += check-shelfcore
 #| first game that crashes before its first frame: the question names its own shelf, and Reset takes
 #| that shelf's core options alone. With Sync's engine on tools/sync-fake.py and Recents coming from
 #| another handheld: the screensaver goes on and its START starts the game on the screen, and a
-#| start that waited for the other handheld starts the game asked for (builds the host launcher)
+#| start that waited for the other handheld, or asked about its cheats, starts the game asked for with
+#| its own system's states and settings (builds the host launcher)

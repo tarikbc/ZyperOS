@@ -28,8 +28,8 @@ core, read from the launcher's "launch: <folder>/<file> on <core>" lines:
 - the first game ever again, started by px2-open's open with core=
   (src/ctl_channel.c), which lends the shelf a core the same way.
 
-The shelves moved the same way at three more moments, with core options of
-the player's on each shelf and, for two of them, Sync's engine on
+The shelves moved the same way at four more moments, with core options of
+the player's on each shelf and, for the others, Sync's engine on
 tools/sync-fake.py, whose Recents come from another handheld's plays:
 
 - a first game ever that crashes before its first frame (a stand-in
@@ -38,7 +38,9 @@ tools/sync-fake.py, whose Recents come from another handheld's plays:
 - the screensaver on a game's cover as Recents comes: the picture goes on to
   the next one, and START starts the game that was on the screen;
 - a start that waits for the other handheld as Recents comes: the game that was
-  asked for starts, on its own core.
+  asked for starts, on its own core;
+- a start that asks about its cheats as Recents comes: the game that was asked
+  for starts, with its own system's states and settings.
 """
 import importlib.util
 import json
@@ -403,6 +405,35 @@ def wait(tmp):
         check(got == ['Middle Test/Own.rom on middle_two'], f'the game asked for starts, on its own core ({got})')
 
 
+def question(tmp):
+    """The game stopped with cheats on last time: the start asks, and Sync
+    goes on under the question"""
+    print('Recents comes while a start asks about its cheats:')
+    base = tmp / 'question'
+    sync = Sync(base, card(base, None))
+    lib = base / 'shared/.zyperos/library.db'
+    put(lib, 'cheats.MID.Own.rom', '1')
+    put(lib, 'cheats-crash.MID.Own.rom', '1')
+    diatom = base / 'ZyperOS/diatom'
+    diatom.write_text(diatom.read_text().replace('sleep 1.2', f'echo "$@" >> "{base}/args"\nsleep 1.2'))
+    sync.say(connected=[OTHER])
+    with Up(base, sync.env) as up:
+        check(sync.ready(), 'Sync runs')
+        up.tap('a')
+        up.screen('games')
+        tap(up.sock, 'a')
+        check(up.said('launch: Middle Test/Own.rom') and not (base / 'args').exists(), 'the start asks first')
+        settle(up.sock)
+        sync.recents()
+        check(up.said('scan: Recents') and not (base / 'args').exists(), 'Recents comes under the question')
+        settle(up.sock)
+        tap(up.sock, 'a')
+        up.said('exit: back in')
+        args = (base / 'args').read_text() if (base / 'args').exists() else ''
+        check('Middle Test/Own.rom' in args, f'it starts ({args.strip()})')
+        check('First Test' not in args and 'FRS' not in args, 'with its own system\'s states and settings')
+
+
 def played(base):
     """A game played an hour ago, so Recents is on the home from the start"""
     put(base / 'shared/.zyperos/library.db', f'sess.{int(time.time()) - 3600}.1.THR\tPlain.rom', '600\tquit')
@@ -441,6 +472,7 @@ def main():
         crash(tmp)
         saver(tmp)
         wait(tmp)
+        question(tmp)
     finally:
         shutil.rmtree(ctl_dir(tmp), ignore_errors=True)
         if os.environ.get('KEEP'):

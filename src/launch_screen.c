@@ -1029,6 +1029,23 @@ void keep_refused_resume(const char *st)
 }
 
 
+/* The game `file` of the system `tag` again, after a wait or a question that
+ * may have moved the shelves (a file that arrived, Recents coming with
+ * another handheld's plays): its view, its system's place and the system.
+ * False when it isn't the one under the cursor anymore. */
+static bool launch_again(app *a, const char *tag, const char *file, sysview **v, int *o, const system_cfg **s)
+{
+	*v = &a->view[a->sys_cursor];
+	*o = sys_at_tag(a, tag);
+	if (*o < 0 || (*v)->cursor < 0 || (*v)->cursor >= (*v)->list.count ||
+	    shelf_owner(a, a->sys_cursor, (*v)->cursor) != *o || strcmp((*v)->list.items[(*v)->cursor].file, file)) {
+		fprintf(stderr, "launch: %s left its shelf as Sync read it again\n", file);
+		return false;
+	}
+	*s = &a->sys.systems[*o];
+	return true;
+}
+
 static void launch_on(app *a)
 {
 	/* The game has the screen, and the CPU: no snap under it */
@@ -1068,7 +1085,7 @@ static void launch_on(app *a)
 	bool core_said = false;
 	char core_msg[320] = "";
 	/* The game and its system by name, for when the shelves have moved */
-	char picked[LIB_PATH], tag[CFG_STR];
+	char picked[LIB_PATH], tag[CFG_STR], title[LIB_NAME];
 	/* A DS game's resume by its language (ds_resume_fresh): what it will
 	 * run in, whether it starts fresh, and its auto state as it was */
 	char ds_lang[16] = "";
@@ -1092,6 +1109,7 @@ static void launch_on(app *a)
 	if (v->list.count == 0) return;
 	snprintf(picked, sizeof picked, "%s", v->list.items[v->cursor].file);
 	snprintf(tag, sizeof tag, "%s", s->tag);
+	snprintf(title, sizeof title, "%s", v->list.items[v->cursor].title);
 	/* Not beside File Transfer: the game takes the loop that moves the files
 	 * (2026-11-06). Closed for it, or the player says when. */
 	if (!xs_before_game(a)) return;
@@ -1099,16 +1117,8 @@ static void launch_on(app *a)
 	 * first, while the loading picture says so, and two saves of it met
 	 * asked about; B on that question leaves the game unstarted */
 	if (!sync_before_game(a, a->sys_cursor, v->cursor)) return;
-	/* Either may have moved the shelves (a file that arrived, Recents
-	 * coming with another handheld's plays): the game where it is now */
-	v = &a->view[a->sys_cursor];
-	o = sys_at_tag(a, tag);
-	if (o < 0 || v->cursor < 0 || v->cursor >= v->list.count ||
-	    shelf_owner(a, a->sys_cursor, v->cursor) != o || strcmp(v->list.items[v->cursor].file, picked)) {
-		fprintf(stderr, "launch: %s left its shelf as Sync read it again\n", picked);
-		return;
-	}
-	s = &a->sys.systems[o];
+	/* Either may have moved the shelves */
+	if (!launch_again(a, tag, picked, &v, &o, &s)) return;
 	/* The grid's rows ahead let go: the game gets their memory
 	 * (DESIGN.md 11.47) */
 	if (v->grid && v->gm.set) evict_grid(v, gg_cols(&v->gm), true);
@@ -1118,7 +1128,7 @@ static void launch_on(app *a)
 	/* Captured once, beside the path it goes into: play time is keyed on the
 	 * launch path the same way favorites are, and reading the cursor again
 	 * further down would be reading it at a different moment. */
-	const char *romfile = v->list.items[v->cursor].file;
+	const char *romfile = picked;   /* never the list's own: a rebuild frees it */
 	fprintf(stderr, "launch: %s/%s on %s\n", s->folder, romfile, s->core);
 
 	/* A second card's game whose file, or a file its sheet names, is no
@@ -1217,6 +1227,8 @@ static void launch_on(app *a)
 		r = confirm_ask_ex(a, CQ_CHEATS_CRASH, q, NULL, NULL, NULL);
 		if (r == 0 || !a->running) return;
 		cheats_without = r == 1;
+		/* Sync goes on under the question */
+		if (!launch_again(a, tag, picked, &v, &o, &s)) return;
 	}
 	/* Paused at once: a game the start goes straight back into, its menu
 	 * up, and one started again on Gambatte for the Link Cable (its question
@@ -2104,7 +2116,7 @@ static void launch_on(app *a)
 		/* It never ran: not first on Recents, and the reason on the screen */
 		tick_theme(a);
 		render(a);
-		result_message(a, v->list.items[v->cursor].title, core_msg);
+		result_message(a, title, core_msg);
 	} else {
 		/* The game just played first on Recents (src/homesys.h) */
 		refresh_recents_shelf(a);
