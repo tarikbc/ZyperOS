@@ -375,11 +375,31 @@ static int listener(const char *name)
 	return -1;
 }
 
+/* The folder that holds `path`, written out */
+static void sync_parent(const char *path)
+{
+	const char *rel, *leaf;
+	const int r = root_of(path, &rel);
+	int fd, dir;
+
+	if (r < 0 || (fd = root_fd(r)) < 0) return;
+	if ((dir = at_parent(fd, rel, false, &leaf)) >= 0) { fsync(dir); close(dir); }
+}
+
+/* Whether two paths are in one folder */
+static bool same_parent(const char *a, const char *b)
+{
+	const char *sa = strrchr(a, '/'), *sb = strrchr(b, '/');
+
+	return sa && sb && sa - a == sb - b && !strncmp(a, b, (size_t)(sa - a));
+}
+
 /* `from` to `to` on the same card, the folders above `to` made, with no
- * link followed anywhere on the way (src/pathat.h), and the two folders
- * written out, as the lists are. A rename that was made and could not be
- * written out is a rename. */
-static bool put(const char *from, const char *to)
+ * link followed anywhere on the way (src/pathat.h). With `sync` the two
+ * folders are written out, as the lists are; a go of many renames writes
+ * each folder out once at its end (puts_sync). A rename that was made and
+ * could not be written out is a rename. */
+static bool put(const char *from, const char *to, bool sync)
 {
 	const char *fr, *tr, *leaf;
 	const int a = root_of(from, &fr), b = root_of(to, &tr);
@@ -388,12 +408,25 @@ static bool put(const char *from, const char *to)
 
 	if (a < 0 || a != b || (fd = root_fd(a)) < 0) return false;
 	if ((dir = at_parent(fd, tr, true, &leaf)) >= 0) {
-		ok = at_rename(fd, fr, tr) >= 0;
-		if (ok) fsync(dir);
 		close(dir);
-		if (ok && (dir = at_parent(fd, fr, false, &leaf)) >= 0) { fsync(dir); close(dir); }
+		ok = at_rename(fd, fr, tr) >= 0;
 	}
+	if (ok && sync) { sync_parent(to); sync_parent(from); }
 	return ok;
+}
+
+/* The folders of `k` renames written out, each once where the renames that
+ * follow one another are of the same two folders: sixty-four loose songs
+ * into Singles are two folders, not a hundred and twenty-eight */
+static void puts_sync(const pm_pair *q, int k)
+{
+	int i;
+
+	for (i = 0; i < k; i++) {
+		if (i && same_parent(q[i].to, q[i - 1].to) && same_parent(q[i].from, q[i - 1].from)) continue;
+		sync_parent(q[i].to);
+		sync_parent(q[i].from);
+	}
 }
 
 /* A folder made for a move that was taken back, if it is left empty */
@@ -430,7 +463,7 @@ static bool own_settle(pm_note *m, pm_go *g)
 		const char *a = moved ? *f : *t, *b = moved ? *t : *f;
 
 		if (i && there(a) && !there(b)) {
-			put(a, b);
+			put(a, b, true);
 			if (!moved) unmake(a);
 		}
 		if (!moved) { char *x = *f; *f = *t; *t = x; }
@@ -721,19 +754,22 @@ static int move_(const pm_pair *p, int n)
 	}
 	if (i == g_nl) {
 		for (done = 0; done < k; done++) {
-			if (!put(q[done].from, q[done].to)) {
+			if (!put(q[done].from, q[done].to, false)) {
 				fprintf(stderr, "paths: %s stays: the card would not move it to %s\n", q[done].from, q[done].to);
 				break;
 			}
 			if (cut()) { free(q); return -2; }
 		}
 		if (done == k) {
+			/* Written out before the note goes: with the note there, a
+			 * power cut is settled by where the first pair is */
+			puts_sync(q, k);
 			unlink(g_note);
 			free(q);
 			return k;
 		}
 		/* What moved goes back, the last first */
-		while (done-- > 0) { put(q[done].to, q[done].from); unmake(q[done].to); }
+		while (done-- > 0) { put(q[done].to, q[done].from, true); unmake(q[done].to); }
 	}
 	/* Turned back: the go is settled as the card is, its first pair being
 	 * where it was, which makes it a told go turned round, said to every
