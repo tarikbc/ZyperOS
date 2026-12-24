@@ -228,7 +228,7 @@ static void lid_sleep(in_state *st)
 		}
 		if (g_unproven && end == LID_END_LONG && !g_kept) {
 			fprintf(stderr, "lid: its save or its state is not on the card: kept asleep, not off, "
-			        "for up to %d h\n", LID_OFF_UNSAVED_S / 3600);
+			        "for up to %d min\n", LID_OFF_UNSAVED_S / 60);
 			g_kept = true;
 			break;               /* the next frame sleeps on */
 		}

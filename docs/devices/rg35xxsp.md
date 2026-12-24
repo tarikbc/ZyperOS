@@ -253,7 +253,7 @@ What a shut lid does then (src/lid.h, src/lidrun.c):
   where it was.
 - **Only with the game proven saved.** Its save and its state must both be
   answered for. If not, it is asked once more, and if that fails too the
-  handheld stays asleep, for eight hours at most (`LID_OFF_UNSAVED_S`). That is
+  handheld stays asleep, for `LID_OFF_UNSAVED_S` (`src/lid.h`) at most. That is
   a core that keeps no state, a full card, and a game that hangs. There are no
   ports on the SP yet; one that keeps no state is to stay asleep the same way.
 - **Below 5% battery** (`LID_LOW_PCT`) it turns off whatever else.
