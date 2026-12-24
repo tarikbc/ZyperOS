@@ -1526,9 +1526,22 @@ bool no_games(const app *a)
 /* What the empty home says, read again twice a second: the port and the
  * radio change under it as the cable or the adapter go in and out.
  * g_eh_shot is --ways's stand-in for a shot: -1 none, else EH_* bits, with
- * 4 for a Brick-like device (no shared port, Wi-Fi built in). */
+ * 4 for a Brick-like device (no shared port, Wi-Fi built in), and 8 or 16
+ * for a second card being read or checked. */
 static eh_state g_eh;
 int g_eh_shot = -1;
+
+/* What is done with a second card that may still bring the games */
+static eh_card2 eh_card2_now(void)
+{
+	if (g_eh_shot >= 0) return g_eh_shot & 8 ? EH_CARD2_READING : g_eh_shot & 16 ? EH_CARD2_CHECKING : EH_CARD2_NONE;
+	switch (card2_shelf_coming()) {
+	case CARD2_COMING_READING:  return EH_CARD2_READING;
+	case CARD2_COMING_CHECKING: return EH_CARD2_CHECKING;
+	default:                    return EH_CARD2_NONE;
+	}
+}
+
 static void eh_poll(bool force)
 {
 	static unsigned at, wifi_at;
@@ -1537,10 +1550,12 @@ static void eh_poll(bool force)
 	unsigned now = plat_now_ms();
 	eh_state s;
 	char addr[32] = "";
+	eh_card2 card2 = eh_card2_now();
 
-	if (!force && g_eh.cable_addr[0] && now - at < 500u) return;
+	if (!force && g_eh.card2 == card2 && g_eh.cable_addr[0] && now - at < 500u) return;
 	at = now;
 	memset(&s, 0, sizeof s);
+	s.card2 = card2;
 	s.music = g_mp4.ntracks > 0;
 	if (g_eh_shot >= 0) {
 		s.ok[EH_USB] = g_eh_shot & (1 << EH_USB);
@@ -1667,6 +1682,7 @@ void empty_keys(app *a)
 
 	if (w < 0) return;
 	eh_poll(true);
+	if (eh_waits(&g_eh, NULL, NULL)) return;   /* neither way is on the screen */
 	if (!g_eh.ok[w]) {
 		uisound_play(DS_SOUND_DENY);
 		return;
@@ -1731,10 +1747,44 @@ static void empty_zyper(SDL_Renderer *r, float cx, float cy, float h)
 	draw_zyper(r, cx, cy, h, ZYPER_TILT_DEG, 1.0f, 0.0f, 255);
 }
 
+/* While the page waits for the second card he breathes and blinks, as in the
+ * ZyperOS menu (src/zyperrig.h): a check can take minutes, and the corner's
+ * card stops its pulse after the first. 30 frames a second are enough for a
+ * breath, beside a card being read. */
+static cheer_ctx g_wait;
+eh_wait g_eh_wait_shot;             /* --ways's stand-in for the wait */
+static void wait_zyper(SDL_Renderer *r, float cx, float cy, float h)
+{
+	cheer_zyper(r, cx, cy, h, 1.0f, &g_wait);
+}
+
 static void draw_no_games(app *a)
 {
+	static bool waited;
+	static unsigned since, joins;
+	eh_wait w = g_eh_wait_shot;
+	bool waits;
+
 	eh_poll(false);
-	eh_draw(a->r, &g_eh, empty_zyper);
+	waits = eh_waits(&g_eh, NULL, NULL);
+	if (waits) {
+		g_wait.now = anim_now();
+		/* another card's wait is its own: the last one ended with games
+		 * on the home, where nothing here is drawn */
+		if (!waited || joins != card2_shelf_joins()) {
+			zr_init(&g_wait.z, g_wait.now, g_wait.now);
+			since = plat_now_ms();
+			joins = card2_shelf_joins();
+		}
+		if (g_eh_shot < 0) {
+			w.ms = plat_now_ms() - since;
+			w.found = card2_shelf_found(&w.of);
+		}
+		zr_tick(&g_wait.z, g_wait.now);
+		redraw_at(plat_now_ms() + 33);
+	}
+	waited = waits;
+	eh_draw(a->r, &g_eh, &w, waits ? wait_zyper : empty_zyper);
 }
 
 /* While MENU > Storage's page is up, the shelf's place under every panel it

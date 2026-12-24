@@ -7710,7 +7710,11 @@ int main(int argc, char *argv[])
 		}
 		/* --ways usb|wifi|both|none[,brick]: which of the empty home's ways
 		 * can start, and a Brick-like device (no shared port, Wi-Fi built in)
-		 * with ",brick"; the shot draws them as the device would */
+		 * with ",brick"; the shot draws them as the device would.
+		 * card2-read or card2-check: a second card being read or checked,
+		 * which may still bring the games; then ":FOUND/OF@MS", the games
+		 * found, how many an earlier read found (0 for not known), and how
+		 * long the page has waited */
 		else if (!strcmp(argv[i], "--cheer") && i + 1 < argc) shot_cheer = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--card2") && i + 1 < argc) shot_card2 = argv[++i];
 		else if (!strcmp(argv[i], "--songpop") && i + 1 < argc) {
@@ -7727,7 +7731,11 @@ int main(int argc, char *argv[])
 			const char *w = argv[++i];
 
 			g_eh_shot = !strncmp(w, "usb", 3) ? 1 << EH_USB : !strncmp(w, "wifi", 4) ? 1 << EH_WIFI
-			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI) : 0;
+			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI)
+			          : !strncmp(w, "card2-read", 10) ? 8 : !strncmp(w, "card2-check", 11) ? 16 : 0;
+			if (g_eh_shot & (8 | 16) && strchr(w, ':'))
+				sscanf(strchr(w, ':'), ":%d/%d@%u", &g_eh_wait_shot.found, &g_eh_wait_shot.of,
+				       &g_eh_wait_shot.ms);
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
 		}
 		else if (!strcmp(argv[i], "--lang") && i + 1 < argc) shot_lang = argv[++i];
@@ -9365,6 +9373,10 @@ int main(int argc, char *argv[])
 	 * below, because that loads textures for whatever the cursor is on, and
 	 * a fallback to the shelf should find the right ones there. */
 	a.resume_menu = playing_restore(&a);
+	/* A second card alone with games, read by an earlier start: its games on
+	 * the first frame (src/card2_shelf.h). After both records, which can name
+	 * a game or a shelf of that card and are looked for again among them */
+	if (!shot_path) card2_shelf_first(&a);
 	/* Back from a port: on its game list, as a Diatom game comes back. */
 	if (!access(plat_flag(PORT_RETURN), F_OK)) {
 		unlink(plat_flag(PORT_RETURN));

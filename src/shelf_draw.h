@@ -9,6 +9,7 @@
  * the shelf's keys are src/shelf_keys.c. */
 #include "app.h"
 #include "panel.h"
+#include "emptyhome.h"
 #include "libpop.h"
 #include "songpop.h"
 #include "zyperrig.h"
@@ -73,6 +74,7 @@ void shelf_focus_sharp_put(app *a, int sys, int idx, SDL_Surface *s, bool card, 
  * game `g` of system `o`, on an order ui_card_order_set began (src/main.c) */
 void game_card_order(app *a, int o, const game_entry *g, ui_card_order *card);
 extern int g_eh_shot;
+extern eh_wait g_eh_wait_shot;     /* and of how far it has come */
 extern songpop g_songpop;
 extern zr_rig g_songpop_zyper;
 extern heatpop_state g_heatpop;
