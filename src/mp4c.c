@@ -124,10 +124,24 @@ static char g_snap_sent[1024], g_snap_want[1024];
 static int  g_snap_vol, g_snap_want_vol;
 static bool g_snap_hold, g_snap_want_hold;
 
+/* A connection lost with a track on: its state and the second it was heard
+ * at. The next connection's first word says whether the daemon is the one
+ * that plays it still, or one started anew because that one died (a daemon
+ * that plays nothing names no file): then the track goes on from that
+ * second, held if it was paused. Before, the queue stood stopped with no
+ * word, A began the file at 0:00, and a book's place was written over with
+ * that. */
+static struct { bool live; mu_state state; double at; } g_lost;
+
 /* `why` is logged when a live connection ends: it is when "MP4 vanished"
  * happened, which on 2026-09-25 could only be inferred afterwards - #42. */
 static void drop(const char *why, int err)
 {
+	if (g_fd >= 0 && g_qn > 0 && (g_now.state == MU_PLAYING || g_now.state == MU_PAUSED)) {
+		g_lost.live = true;
+		g_lost.state = g_now.state;
+		g_lost.at = g_now.state == MU_PLAYING ? mp4c_at_live() : g_now.at;
+	}
 	if (g_fd >= 0) {
 		fprintf(stderr, "mp4: connection lost: %s%s%s (state %s, sink %s)\n", why,
 		        err ? ", " : "", err ? strerror(err) : "",
@@ -426,6 +440,19 @@ static void event(const char *line)
 		g_bands_ms = plat_now_ms() | 1;
 	} else if (!strncmp(line, "STATE", 5)) {
 		field(line, "state", v, sizeof v);
+		if (g_lost.live) {
+			char file[LIB_PATH];
+
+			g_lost.live = false;
+			line_file(line, file, sizeof file);
+			if (!strcmp(v, "stopped") && !file[0] && g_qn > 0) {
+				g_start_at = g_lost.at > 0 ? g_lost.at : 0;
+				g_start_held = g_lost.state == MU_PAUSED;
+				fprintf(stderr, "mp4: a daemon started anew: the track again from %.0f s\n", g_start_at);
+				play_current();
+				return;
+			}
+		}
 		if (g_unnamed) {
 			char file[LIB_PATH];
 			int t = muq_current(&g_order);
@@ -725,6 +752,7 @@ void mp4c_play(const char *const *paths, int n, int start, double at, bool book,
 	g_speed = speed >= 0.5 && speed <= 2.0 ? speed : 1.0;
 	muq_init(&g_order, k, start >= 0 && start < k ? start : 0,
 	         book ? MUQ_IN_ORDER : g_videos ? g_video_mode : g_mode, plat_now_ms() * 2654435761u + 1);
+	g_lost.live = false;
 	g_skips = 0;
 	g_start_at = at > 0 ? at : 0;
 	g_ran_out = false;
@@ -802,6 +830,7 @@ void mp4c_hand_in(const mp4hand *h)
 	/* A whole announcement from the daemon, which only a new connection
 	 * gets: mp4c_poll connects again, as there is a queue to look after */
 	drop("a queue handed over", 0);
+	g_lost.live = false;           /* the queue taken is as its file says, and as the daemon finds it */
 	if (!h || h->n <= 0 || strcmp(h->root, g_root)) {
 		g_now.state = MU_OFF;
 		return;
@@ -925,6 +954,8 @@ void mp4c_toggle(void)
 
 void mp4c_on_before_heard(void (*fn)(void)) { g_before_heard = fn; }
 
+bool mp4c_named(void) { return !g_unnamed; }
+
 bool mp4c_heard(void) { return g_now.state == MU_PLAYING || g_asked; }
 
 void mp4c_sink(const char *device)
@@ -1047,6 +1078,7 @@ void mp4c_seek_by(double delta)
 
 void mp4c_stop(void)
 {
+	g_lost.live = false;
 	sendf("STOP");
 	/* Stopped here at once rather than when the daemon says so: what reads
 	 * MP4 as heard (the top bar's mark and track, the menu music held quiet,

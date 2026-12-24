@@ -610,7 +610,9 @@ void music_heard(void)
 	struct stat now;
 	int al;
 
-	if (shot_path || mn->state != MU_PLAYING || !path[0] || !strcmp(path, last)) return;
+	/* A song the daemon plays, not one only asked for: a file that would not
+	 * open was counted as played, the queue being on it for a moment */
+	if (shot_path || mn->state != MU_PLAYING || !path[0] || !mp4c_named() || !strcmp(path, last)) return;
 	snprintf(last, sizeof last, "%s", path);
 	al = ml_album_of(&g_mp4, path);
 	if (al < 0 || g_mp4.albums[al].kind != ML_MUSIC) return;

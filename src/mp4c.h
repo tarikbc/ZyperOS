@@ -144,6 +144,13 @@ int         mp4c_chapter_now(void);
  * itself, not stopped or replaced. A book that does has been finished. */
 bool mp4c_take_ran_out(void);
 
+/* Whether the daemon has named the queue's track as the file it has. False
+ * from a PLAY until its answer, and for as long as the tracks asked for will
+ * not open: the queue moves on at once from a file that fails, so the track
+ * it is on is then no file that plays, and nothing is to be kept or counted
+ * for it (a book's place, the row to resume from, a play). */
+bool mp4c_named(void);
+
 /* The file that last played out by itself, relative to the card, once: the
  * queue may have gone on to the next already. False when none has. */
 bool mp4c_take_ended(char *out, size_t n);

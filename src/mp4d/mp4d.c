@@ -595,20 +595,51 @@ static const char *clean(const char *s, char *buf, size_t n)
 	return buf;
 }
 
+/* A client that did not take a line whole: it has gone, or its socket has no
+ * room because it does not read. MP4's follower beside your PICO-8 is such a
+ * client while MENU or the lock is up: portkeys stops it, its socket stays
+ * open, and a line a second fills the socket in a few minutes. The write then
+ * waited for room, on this thread and with the player's lock held (announce),
+ * so the player stopped at its next lock and the music went silent in the
+ * middle of a long track; no new client was let in either, and TERM did not
+ * end the daemon.
+ *
+ * No write waits. The socket's loop lets go a client that did not take a
+ * line (client_let_go): when it reads again it finds the socket closed,
+ * connects again, and is told everything, as a client that has just come is. */
+static int g_client_stuck;
+
 static void send_line(int fd, const char *fmt, ...)
 {
 	char line[2048];
 	va_list ap;
 	int n;
 
-	if (fd < 0) return;
+	if (fd < 0 || g_client_stuck) return;
 	va_start(ap, fmt);
 	n = vsnprintf(line, sizeof line - 1, fmt, ap);
 	va_end(ap);
 	if (n < 0) return;
 	if (n > (int)sizeof line - 2) n = (int)sizeof line - 2;
 	line[n++] = '\n';
-	if (send(fd, line, (size_t)n, MSG_NOSIGNAL) < 0) { /* the client went */ }
+	/* Half a line is no line to the client's reader: let go then too */
+	if (send(fd, line, (size_t)n, MSG_NOSIGNAL | MSG_DONTWAIT) != (ssize_t)n) g_client_stuck = 1;
+}
+
+/* The socket's loop, after anything was said: a client that did not take a
+ * line is let go. True when it was. */
+static bool client_let_go(int *cfd, size_t *have)
+{
+	if (!g_client_stuck) return false;
+	g_client_stuck = 0;
+	if (*cfd < 0) return false;
+	say("the client does not read, or has gone: let go");
+	snap_play(NULL, 0, false);       /* nobody is looking at a snap */
+	g_bands_on = 0;                  /* and at no bars */
+	close(*cfd);
+	*cfd = -1;
+	*have = 0;
+	return true;
 }
 
 static const char *st_name(st s)
@@ -1028,6 +1059,10 @@ int main(void)
 		int r = poll(p, cfd >= 0 ? 3 : 2, bands_tick(cfd));
 
 		if (r < 0 && errno != EINTR) break;
+		/* The bars' line, or a line of the pass before this one, was not
+		 * taken: that client is let go, and what poll said of its socket
+		 * is of a socket that is closed */
+		if (client_let_go(&cfd, &have)) p[2].revents = 0;
 
 		if (p[0].revents & POLLIN) {
 			/* The launcher, again: it restarted, and the newest connection is
@@ -1039,6 +1074,7 @@ int main(void)
 				cfd = n;
 				have = 0;
 				g_bands_on = 0;           /* until this one asks */
+				g_client_stuck = 0;       /* the one before it, if it was */
 				send_line(cfd, "READY\tproto=8");
 				announce(cfd, 1);
 				index_say(cfd, 1);
