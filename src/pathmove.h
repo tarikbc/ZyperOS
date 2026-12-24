@@ -57,8 +57,10 @@
  * cut in the few milliseconds between them says that one go to that one
  * listener again at the next start. For a plain go that changes nothing; a
  * go with a swap or a chain in it is then swapped back, or carried a step
- * too far, in that one store. Closing it needs each store to write the go's
- * number together with its own change.
+ * too far, in that one store. The same for a listener of several files (the
+ * playlists) that wrote some and then met a write error: it answers no, and
+ * the files it wrote hear that go again. Closing both needs each store to
+ * write the go's number together with its own change.
  *
  * pm_move is for a move the system makes itself: the same, with the renames
  * inside, for all of it or none. The note, then the listeners, then each
