@@ -123,6 +123,16 @@ unsigned plat_now_ms(void)
 }
 
 /* What the on_stick callback heard: R2's turns, not the answers */
+static int refused_calls;
+static char refused_said[64];
+
+static void heard_quick(int what, const char *p)
+{
+	if (what != PLAT_QUICK_RESUME_REFUSED) return;
+	refused_calls++;
+	snprintf(refused_said, sizeof refused_said, "%s", p);
+}
+
 static int stick_calls;
 static bool stick_last;
 
@@ -159,7 +169,7 @@ static const char *const ANSWERS[] = {
 	/* SETSTICK from the Controls tab: its answer; then RESUME, and R2 turns
 	 * the d-pad back in the game before MENU pauses it again */
 	"STICK\ton=1\n",
-	"STICK\ton=0\nREFUSED\tpath=/tmp/Game Two.auto.state\nPAUSED\n",
+	"STICK\ton=0\nREFUSED\tpath=/tmp/Game Two.auto.state\nRUNNING\nPAUSED\n",
 	/* SETSTICK again, its answer taken by a paused reader on its way to the
 	 * line it waits for, said after it; then RESUME and R2's turn */
 	"STICK\ton=0\nNOPE\tthere\n",
@@ -466,8 +476,7 @@ int main(void)
 	CHECK(plat_resident_wait() == RES_PAUSED, "the game is paused again");
 	CHECK(stick_calls == 1 && !stick_last,
 	      "the answer reached no callback (no pop-up); R2's turn back did");
-	CHECK(plat_resident_refused(out, sizeof out) && !strcmp(out, "/tmp/Game Two.auto.state"),
-	      "a REFUSED in the game is kept by the wait loop too, never taken as a line");
+	plat_resident_on_quick(heard_quick);
 	CHECK(plat_resident_set_stick("toggle"), "SETSTICK again");
 	/* Its answer before the line waited for, so the reader has read past it
 	 * when it returns: a wait of 200 ms for a line never sent left it
@@ -478,6 +487,11 @@ int main(void)
 	CHECK(plat_resident_line("RESUME"), "RESUME");
 	CHECK(plat_resident_wait() == RES_PAUSED, "paused again");
 	CHECK(stick_calls == 2 && stick_last, "and still R2's turn alone is heard");
+	CHECK(refused_calls == 1 && !strcmp(refused_said, "/tmp/Game Two.auto.state"),
+	      "a REFUSED in the game is said over it, once");
+	CHECK(plat_resident_refused(out, sizeof out) && !strcmp(out, "/tmp/Game Two.auto.state"),
+	      "and kept by the wait loop too, never taken as a line");
+	plat_resident_on_quick(NULL);
 	plat_resident_on_stick(NULL);
 
 	printf("a game whose emulator crashed on the way out:\n");

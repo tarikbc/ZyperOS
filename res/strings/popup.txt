@@ -95,7 +95,7 @@ vi = Không lưu được vào
 ko = 저장 실패
 
 [popup.load_failed]
-note = The pop-up when SELECT+L1 could not load the state (made by another version of the emulator), first line; under it the slot.
+note = The pop-up when SELECT+L1 could not load the state (made by another version of the emulator), first line; under it the slot. Also over a game as it starts, when the state it was to go on from does not load: under it popup.corestate_body.
 en = Could not load
 zh-Hans = 无法读取
 es = No se pudo cargar
@@ -173,7 +173,7 @@ vi = Đã đổi lõi
 ko = 코어 변경됨
 
 [popup.corestate_body]
-note = Under popup.corestate_head: the game started from the beginning, not where it was left; its in-game saves are kept.
+note = Under popup.corestate_head, and under popup.load_failed when a game's resume point does not load: the game started from the beginning, not where it was left; its in-game saves are kept.
 en = Started fresh
 zh-Hans = 已从头开始
 es = Empezó desde el principio

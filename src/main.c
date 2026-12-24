@@ -3984,6 +3984,11 @@ static void on_quick(int what, const char *path)
 			                   g_quick.stem, n);
 		return;
 	}
+	/* As for a resume the start itself does not hand over (launch_screen.c) */
+	if (what == PLAT_QUICK_RESUME_REFUSED) {
+		popup_now(T(S_POPUP_LOAD_FAILED), T(S_POPUP_CORESTATE_BODY));
+		return;
+	}
 	/* An answer to what the hotkeys asked; of the menu's own only a load that
 	 * failed is said, since the game goes on as if none had been asked */
 	if (what == PLAT_QUICK_LOAD_FAILED && path && !g_quick.asked) {
