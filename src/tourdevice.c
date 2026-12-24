@@ -37,6 +37,7 @@
 #include "inmodel.h"   /* the key a button lights */
 #include "ui.h"
 #include "device/r36splus_measures.h"   /* SLAB_R36SPLUS */
+#include "device/r36ultrax_measures.h"  /* SLAB_R36ULTRAX */
 #include "device/brickpro_measures.h"   /* SLAB_BRICKPRO */
 #include "device/rgb20s_measures.h"   /* SLAB_RGB20S */
 #include "device/rg35xxsp_measures.h"   /* SLAB_RG35XXSP */
@@ -1209,7 +1210,7 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 /* ---- the TrimUI Brick and the R36S ----------------------------------------------- */
 
 /* The slab handhelds' art (TD_ART_BRICK, TD_ART_BRICKPRO, TD_ART_R36S, TD_ART_R36SPLUS, TD_ART_G350,
- * TD_ART_RGB20S, TD_ART_RG35XXSP): a body of two blocks, the thin part, the whole outline
+ * TD_ART_RGB20S, TD_ART_R36ULTRAX, TD_ART_RG35XXSP): a body of two blocks, the thin part, the whole outline
  * from the front, and behind it a thicker part below a ledge across the
  * back, which carries the shoulders.
  * Each one's measures and marks are its own `slab`, below; its keys are
@@ -1233,6 +1234,11 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
  *
  * The R36S Plus: the R36S's, longer and thinner, the thin part 13.9 deep,
  * the grip to 20.2, the ledge lower (z -1.5) and the shoulders taller.
+ *
+ * The R36 Ultra X: wider and longer still (101.0 x 145.7), the thin part
+ * 15.6 deep, its two grips drawn as one to 28.0, SELECT, START and FN level
+ * pills, no slots in its face (its speakers are in the back), a hole in the
+ * middle of a football, the volume on the left and POWER on the right.
  *
  * The Powkiddy RGB20S: the R36S's two blocks with its own measures, the
  * thin part 14.1 deep and the grip to 22.5 below a step just over the
@@ -1395,6 +1401,28 @@ static const slab SLAB_R36SPLUS = {
 	.key_low = R36SP_KEY_LOW, .key_press = 1.2f, .key_out = R36SP_KEY_OUT,
 	.panel_w = R36SP_PANEL_W, .panel_h = R36SP_PANEL_H, .panel_z = R36SP_PANEL_Z,
 	.rib_z = R36SP_RIB_Z, .rib_gap = R36SP_RIB_GAP, .rib_w = R36SP_RIB_W, .rib_n = R36SP_RIB_N,
+};
+
+/* Its measures, each with where it comes from, in
+ * src/device/r36ultrax_measures.h: its two grips as one, as deep as their
+ * mean, the front half of it before the middle */
+static const slab SLAB_R36ULTRAX = {
+	.w = R36ULTRAX_BODY_W, .top = R36ULTRAX_BODY_H / 2.0f, .rt = R36ULTRAX_CORNER_TOP, .rb = R36ULTRAX_CORNER_BOT,
+	.front = -R36ULTRAX_DEPTH / 2.0f, .thin = -R36ULTRAX_DEPTH / 2.0f + R36ULTRAX_THIN, .back = R36ULTRAX_DEPTH / 2.0f,
+	.ledge = R36ULTRAX_LEDGE_Z,
+	.glass_w = R36ULTRAX_GLASS_W, .glass_h = R36ULTRAX_GLASS_H, .glass_x = 0.0f, .glass_z = R36ULTRAX_GLASS_Z,
+	.glass_r = 1.5f, .screen_w = R36ULTRAX_SCREEN_W, .screen_h = R36ULTRAX_SCREEN_H,
+	.arm = R36ULTRAX_DPAD_ARM,
+	/* Level pills: turned by 0 */
+	.ss_pill_h = R36ULTRAX_PILL_H, .menu_pill_h = R36ULTRAX_PILL_H,
+	.mic_z = R36ULTRAX_MIC_Z, .mic_r = .5f,
+	.seam_z = R36ULTRAX_SEAM_Z,
+	.stick_x = R36ULTRAX_STICK_X, .stick_z = R36ULTRAX_STICK_Z, .stick_well = R36ULTRAX_STICK_WELL,
+	.stick_cap = R36ULTRAX_STICK_CAP,
+	.vol_w = R36ULTRAX_VOL_W, .power_pill = true,
+	.reset_z = R36ULTRAX_RESET_Z, .reset_r = R36ULTRAX_RESET_R,
+	.key_low = R36ULTRAX_KEY_LOW, .key_press = 1.2f, .key_out = R36ULTRAX_KEY_OUT,
+	.panel_w = R36ULTRAX_PANEL_W, .panel_h = R36ULTRAX_PANEL_H, .panel_z = R36ULTRAX_PANEL_Z,
 };
 
 /* The RGB20S's slots, two columns of three either side of the middle: the
@@ -3085,12 +3113,13 @@ static void draw_view(SDL_Renderer *r, view *vp)
 	v.r = r;
 	if (v.m->art == TD_ART_BRICK || v.m->art == TD_ART_R36S || v.m->art == TD_ART_R36SPLUS ||
 	    v.m->art == TD_ART_BRICKPRO || v.m->art == TD_ART_G350 || v.m->art == TD_ART_RGB20S ||
-	    v.m->art == TD_ART_RG35XXSP) {
+	    v.m->art == TD_ART_R36ULTRAX || v.m->art == TD_ART_RG35XXSP) {
 		slab_draw(&v, v.m->art == TD_ART_G350 ? &SLAB_G350 :
 			      v.m->art == TD_ART_RG35XXSP ? &SLAB_RG35XXSP :
 			      v.m->art == TD_ART_R36S ? &SLAB_R36S :
 			      v.m->art == TD_ART_R36SPLUS ? &SLAB_R36SPLUS :
 			      v.m->art == TD_ART_RGB20S ? &SLAB_RGB20S :
+			      v.m->art == TD_ART_R36ULTRAX ? &SLAB_R36ULTRAX :
 			      v.m->art == TD_ART_BRICKPRO ? &SLAB_BRICKPRO : &SLAB_BRICK);
 		flush(r);
 		return;
@@ -3474,7 +3503,7 @@ bool td_key_spot(const td_pose *p, td_key k, SDL_FRect *out)
 		y = land_of(art)->front;
 	else
 		y = (art == TD_ART_G350 ? &SLAB_G350 : art == TD_ART_R36S ? &SLAB_R36S : art == TD_ART_R36SPLUS ? &SLAB_R36SPLUS
-		     : art == TD_ART_BRICKPRO ? &SLAB_BRICKPRO : art == TD_ART_RG35XXSP ? &SLAB_RG35XXSP : &SLAB_BRICK)->front;
+		     : art == TD_ART_R36ULTRAX ? &SLAB_R36ULTRAX : art == TD_ART_BRICKPRO ? &SLAB_BRICKPRO : art == TD_ART_RG35XXSP ? &SLAB_RG35XXSP : &SLAB_BRICK)->front;
 	c = at(&v, pa->x, y, pa->z);
 	rx = pa->r * v.s * v.cp;
 	ry = pa->r * v.s * v.cq;
