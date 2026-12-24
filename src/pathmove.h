@@ -45,10 +45,12 @@
  * write is kept for that listener, with every go after it, and it takes them
  * in their order as soon as it can write: at the next go, or at a start.
  * So "A to B" kept and then "B to C" is A to C for the listener that was
- * owed. What the listeners took of a go is written down before the next go
- * is said to anybody. PM_TRIES starts of the launcher at the most: after
- * that a go is given up with a line in the log, so a store that will never
- * be written again does not keep the note for ever.
+ * owed, and a delete (pm_removed) waits its turn behind a move of the same
+ * place. What the listeners took of a go is written down before the next go
+ * is said to anybody. A kept go is asked again at every start of the
+ * launcher for as long as the listener's store is there; it is given up,
+ * with a line in the log, only for a listener that says its store is lost
+ * (`lost`), after PM_TRIES starts.
  *
  * pm_move is for a move the system makes itself: the same, with the renames
  * inside, for all of it or none. The note, then the listeners, then each
@@ -62,7 +64,7 @@
 
 #define PM_MAX   4096
 #define PM_PATH  2048             /* a whole path */
-#define PM_TRIES 5                /* the starts that say a go a listener cannot write, before it is given up */
+#define PM_TRIES 5                /* the launcher's starts after which a go is given up for a listener whose store is lost */
 
 typedef struct { const char *from, *to; } pm_pair;
 
@@ -79,6 +81,12 @@ typedef struct {
 	 * is good for the album if it comes back. False only when the store
 	 * could not be written. */
 	bool (*removed)(const char *const *path, int n);
+	/* True when the store cannot come back: its card is out for good. A go
+	 * kept for a listener is asked again at every start for as long as its
+	 * store is there; only for one that says so here is it given up, after
+	 * PM_TRIES starts. NULL: never lost (a file of the system card, the
+	 * database). */
+	bool (*lost)(void);
 } pm_listener;
 
 /* One more listener, told after those before it: at the start, before any
@@ -113,9 +121,9 @@ int pm_owed(void);
 /* These files or folders are gone from the card for good: a delete, not a
  * move. Whole paths as a pair's are; one that is still on the card is left
  * out. How many were said; -1 for a list that is not one (more than PM_MAX,
- * a path that is no path of a card), of which nothing was said. Not written
- * down: after a power cut the stores keep what they had, which is what a
- * delete did before there was this call. */
+ * a path that is no path of a card), of which nothing was said. Written
+ * down and said in the same order as the moves: a listener that is owed a
+ * move hears the delete after it. */
 int pm_removed(const char *const *path, int n);
 /* Whether `path` is one of `gone` or in one of them */
 bool pm_in(const char *const *gone, int n, const char *path);

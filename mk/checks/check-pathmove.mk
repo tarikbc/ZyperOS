@@ -9,8 +9,10 @@ CHECKS += check-pathmove
 #| goes to another card keeps its line; a note of other hands (a path off the cards, "..", a link on
 #| the way, a go of no pairs) moves nothing; a go kept for one listener is said to that one alone and
 #| in the goes' order, also when the file was renamed again, three times in a row, and in a swap by
-#| three renames; a said move cut at each step; a swap in one go swaps lines and plays; a delete is
-#| said once the file is gone; and how long a start with 4096 pairs takes
+#| three renames; a said move cut at each step; a swap in one go swaps lines and plays, once, with
+#| the power cut at each step; a delete is said once the file is gone and waits its turn behind a
+#| kept move; a system move is no start, and a go is given up only for a store that is lost; a move
+#| taken back is heard before the album's next rename; and how long a start with 4096 pairs takes
 
 check-pathmove: build-native/pathmove-check
 	@./build-native/pathmove-check
