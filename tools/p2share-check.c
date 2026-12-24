@@ -2,10 +2,12 @@
 /* src/p2share.h: Diatom's frames to p2d, and p2d's pads back. Runs the writer
  * and the reader against each other on one malloc'd block, and holds the
  * header's layout to the offsets the Python checks map it by. */
+#include <pthread.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../src/p2share.h"
 
@@ -182,6 +184,72 @@ static void buttons_and_players(void)
 	CHECK(p2s_players(5) == 2 && p2s_players(1000) == 2);
 }
 
+/* A reader that is slow costs the writer nothing: the game writes its frames
+ * and never looks at who reads them. Here the game writes 3000 frames, each
+ * filled with its own number, one after another with no pause, while a
+ * reader takes 2 ms over each one it reads (an encoder with a heavy frame).
+ * The writer writes every one; the reader skips to the newest each time,
+ * never goes back, and never gets a frame that is part one and part
+ * another. */
+#define SLOW_FRAMES 3000u
+#define SLOW_W 256u
+#define SLOW_H 224u
+
+static struct {
+	void *base;
+	unsigned read, torn, back;
+	int done;
+} g_slow;
+
+static void *slow_reader(void *arg)
+{
+	static uint32_t got[SLOW_W * SLOW_H];
+	uint32_t last = 0;
+
+	(void)arg;
+	for (;;) {
+		int done = __atomic_load_n(&g_slow.done, __ATOMIC_ACQUIRE);
+		unsigned w, h;
+		uint32_t frame;
+
+		if (p2s_read(g_slow.base, (uint8_t *)got, sizeof got, &w, &h, &frame)) {
+			if (frame < last) g_slow.back++;
+			if (frame != last) g_slow.read++;
+			last = frame;
+			for (unsigned i = 0; i < SLOW_W * SLOW_H; i++)
+				if (got[i] != frame) { g_slow.torn++; break; }
+		}
+		if (done) break;
+		usleep(2000);
+	}
+	return NULL;
+}
+
+static void slow_reader_costs_nothing(void)
+{
+	static uint32_t px[SLOW_W * SLOW_H];
+	p2s_head *hd;
+	pthread_t t;
+
+	g_slow.base = fresh();
+	hd = g_slow.base;
+	g_slow.read = g_slow.torn = g_slow.back = 0;
+	g_slow.done = 0;
+	CHECK(pthread_create(&t, NULL, slow_reader, NULL) == 0);
+	for (uint32_t f = 1; f <= SLOW_FRAMES; f++) {
+		for (unsigned i = 0; i < SLOW_W * SLOW_H; i++) px[i] = f;
+		p2s_write(g_slow.base, px, SLOW_W, SLOW_H, SLOW_W * 4, 1);
+	}
+	__atomic_store_n(&g_slow.done, 1, __ATOMIC_RELEASE);
+	pthread_join(t, NULL);
+	/* Every frame written, whatever the reader did */
+	CHECK(hd->frame == SLOW_FRAMES);
+	/* The reader took some, skipped most, and each one whole and newer */
+	CHECK(g_slow.read >= 1 && g_slow.read < SLOW_FRAMES);
+	CHECK(g_slow.torn == 0 && g_slow.back == 0);
+	free(g_slow.base);
+}
+
 int main(void)
 {
 	write_then_read();
@@ -193,6 +261,7 @@ int main(void)
 	too_big_refused();
 	layout();
 	buttons_and_players();
+	slow_reader_costs_nothing();
 	if (fails) return 1;
 	printf("p2share: ok\n");
 	return 0;
