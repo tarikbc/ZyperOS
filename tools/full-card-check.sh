@@ -48,7 +48,9 @@ echo "cp: $to: No space left on device" >&2
 [ -f "$to" ] && : > "$to"
 exit 1
 S
-chmod +x "$D/bin/df" "$D/bin/cp"
+# The scratch card is no card: a sync here would wait for the computer's disk
+printf '#!/bin/sh\n' > "$D/bin/sync"
+chmod +x "$D/bin/df" "$D/bin/cp" "$D/bin/sync"
 
 eval "$(sed -n '/^version_of()/,/^}/p' "$INIT")"
 version() { # DIR VERSION KB-OF-ITS-LAUNCHER KB-OF-A-CORE
@@ -121,6 +123,25 @@ as_image "room for its files, not for a second folder"
 card 1.1.2; size 20000; start
 started "room for a second folder" 1.1.3
 [ "$(cat "$CARD/ZyperOS.prev/VERSION" 2> /dev/null)" = 1.1.2 ] || fail "room for a second folder: 1.1.2 kept for Roll Back"
+
+[ "$(cat "$CARD/ZyperOS/.system" 2> /dev/null)" = 1.1.3 ] || fail "room for a second folder: the folder says which system it came with"
+
+# A start on the other slot for one time (U-Boot's zyperos.once=1): the player
+# went back to 1.1.2, whose slot the card did not read now. The newer image
+# starts the card's folder and copies nothing; as the slot that starts from
+# now on, it does
+echo "root=/dev/mmcblk0p4 zyperos.slot=b zyperos.trial=0 zyperos.once=1" > "$D/cmdline"
+card 1.1.2; size 20000; was=$(sums ZyperOS)
+ZYPEROS_UPDATE_CMDLINE=$D/cmdline; start
+started "a newer image, for this start only" 1.1.2
+[ "$(sums ZyperOS)" = "$was" ] || fail "a newer image, for this start only: the card's ZyperOS changed"
+[ ! -e "$CARD/ZyperOS.next" ] && [ ! -e "$CARD/ZyperOS.prev" ] || fail "a newer image, for this start only: a folder was made"
+echo "root=/dev/mmcblk0p4 zyperos.slot=b zyperos.trial=0 zyperos.once=10" > "$D/cmdline"; start
+started "a word that only looks like it" 1.1.3
+rm -f "$CARD/ZyperOS/launch.sh" "$CARD/ZyperOS/zyperos.elf"
+echo "root=/dev/mmcblk0p4 zyperos.slot=b zyperos.once=1 zytheme=-" > "$D/cmdline"; start
+started "for this start only, the card's launcher gone: its files again" 1.1.3
+ZYPEROS_UPDATE_CMDLINE=/dev/null
 
 # The card full after all, half way: whatever is on it, launch.sh is, and the
 # next start does the rest

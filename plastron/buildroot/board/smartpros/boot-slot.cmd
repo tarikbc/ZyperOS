@@ -23,7 +23,7 @@ if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /${slot}/I
 	if unlz4 ${kernel_comp_addr_r} ${kernel_addr_r} 0x2000000; then setenv zy_kernel 1; fi
 fi
 if test -z "${zy_kernel}"; then
-	if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image; then setenv zy_kernel 1; fi
+	if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image; then setenv zy_kernel 1; else setenv zy_files; fi
 fi
 setenv zy_rest
 if load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initramfs.cpio.gz; then

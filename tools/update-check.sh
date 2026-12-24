@@ -572,6 +572,49 @@ expect "  ...and slot a's first start puts the folder back" \
 	"$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS.prev/VERSION"):$(cat "$CARD/.userdata/pixel2/update/result")" "0.1.0:0.2.0:rolled-back 0.2.0"
 rm -rf "$CARD/ZyperOS.prev"
 
+# U-Boot started slot b for one time, as the card did not read slot a's files
+# (zyperos.once=1, boot.scr's start-refused.cmd): bootstate.txt still says slot
+# a, and the next start tries it again. So the folder waits for it too: the
+# step back is not lost, a staged one is not switched in, a trial not counted
+on_b
+folders 0.2.0 0.2.0 0.1.0
+run rollback
+echo "root=/dev/vda4 zyperos.slot=b zyperos.trial=0 zytheme=- zyperos.once=1" > "$SL/cmdline"
+apply
+expect "slots: slot b for one time: the folder's step back waits" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$RB" 2>/dev/null)" "0.2.0:0.1.0"
+echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
+printf 'version 0.1.0\nupdate 1\n' > "$T/system"
+apply
+expect "  ...and goes back with slot a's own start" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS.prev/VERSION")" "0.1.0:0.2.0"
+cp -R "$CARD/ZyperOS" "$CARD/ZyperOS.next"
+echo 0.3.0 | tee "$CARD/ZyperOS.next/VERSION" > "$CARD/ZyperOS.next/.ready"
+echo 1 > "$CARD/ZyperOS/.trial"
+echo "root=/dev/vda4 zyperos.slot=b zyperos.trial=0 zyperos.once=1" > "$SL/cmdline"
+apply
+expect "  ...a staged folder waits, and the running one's trial" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS/.trial"):$(cat "$CARD/ZyperOS.next/.ready" 2>/dev/null)" "0.1.0:1:0.3.0"
+rm -rf "$CARD/ZyperOS.next"
+
+# A folder that came with a system (.system, zyperos.init's seed_staged) and is
+# on trial, when another system starts from now on: it goes back with its
+# system, however few of its own starts were counted
+trial_of() { # trial_of COUNT SYSTEM: 0.2.0 on trial, 0.1.0 before it
+	rm -rf "$CARD/ZyperOS.prev"; cp -R "$CARD/ZyperOS" "$CARD/ZyperOS.prev"; rm -f "$CARD/ZyperOS.prev/.trial" "$CARD/ZyperOS.prev/.system"
+	echo 0.1.0 > "$CARD/ZyperOS.prev/VERSION"; echo 0.2.0 > "$CARD/ZyperOS/VERSION"
+	echo "$1" > "$CARD/ZyperOS/.trial"; echo "$2" > "$CARD/ZyperOS/.system"; rm -f "$CARD/.userdata/pixel2/update/result"
+}
+trial_of 1 0.2.0
+printf 'version 0.1.0\nupdate 1\n' > "$T/system"
+apply
+expect "slots: slot b's folder on trial, slot a for one time: it stays, not counted" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS/.trial" 2>/dev/null)" "0.2.0:1"
+echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
+apply
+expect "  ...slot a for good: the folder goes back with its system" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS/.trial" 2>/dev/null):$(cat "$CARD/.userdata/pixel2/update/result" 2>/dev/null)" "0.1.0::failed 0.2.0"
+trial_of 1 0.2.0
+printf 'version 0.2.0\nupdate 1\n' > "$T/system"
+apply
+expect "  ...on its own system it is counted as ever" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS/.trial" 2>/dev/null)" "0.2.0:2"
+rm -rf "$CARD/ZyperOS.prev" "$CARD/ZyperOS/.trial" "$CARD/ZyperOS/.system"
+
 # U-Boot gave up on slot b and started slot a: the next confirm says so
 printf 'slot=a\ntrial=0\ntry=0\nfell=b\na=0.1.0\nb=0.2.0\n' > "$SL/boot/bootstate.txt"
 echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
@@ -584,17 +627,44 @@ expect "  ...its slot holds no system to roll back to" "$(bootstate b):$(bootsta
 run check --source "file://$T/rel2/"
 expect "  ...so the page offers none" "$(field kind):$(field other)" "system:"
 
-# U-Boot could not read slot b's files and started slot a for this start only
-# (plastron's start-refused.cmd): b stays the one that starts next, kept or on
-# trial, nothing is said to have failed, and the log has which one ran
-rm -f "$CARD/.userdata/pixel2/update/result"
-for on in 0:0 1:1; do
-	printf 'slot=b\ntrial=%s\ntry=%s\nfell=-\na=0.1.0\nb=0.2.0\n' "${on%:*}" "${on#*:}" > "$SL/boot/bootstate.txt"
+# U-Boot started slot a for one time, as the card did not read slot b's files
+# (zyperos.once=1): slot b starts next, nothing has failed, and the log says
+# so. One on trial is U-Boot's to count. A kept one that was not read in three
+# starts in a row is given up, as its files are gone, and the page says it.
+echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0 zytheme=- zyperos.once=1" > "$SL/cmdline"
+export ZYPEROS_UPDATE_BOOT_ID=$SL/boot-id
+UNREAD=$CARD/.userdata/pixel2/update/unread
+not_read() { # not_read TRIAL:TRY START: a confirm in start START
+	printf 'slot=b\ntrial=%s\ntry=%s\nfell=-\na=0.1.0\nb=0.2.0\n' "${1%:*}" "${1#*:}" > "$SL/boot/bootstate.txt"
+	echo "$2" > "$SL/boot-id"
 	run confirm
-	expect "slots: slot b not read, slot a for this start (trial ${on%:*})" "$?:$(bootstate slot):$(bootstate trial):$(bootstate try):$(bootstate fell):$(bootstate b)" "0:b:${on%:*}:${on#*:}:-:0.2.0"
+	got="$?:$(bootstate slot):$(bootstate trial):$(bootstate try):$(bootstate fell):$(bootstate b)"
+}
+rm -f "$CARD/.userdata/pixel2/update/result" "$UNREAD"
+for on in 0:0 1:1; do
+	not_read $on first
+	expect "slots: slot b not read, slot a for this start (trial ${on%:*})" "$got" "0:b:$on:-:0.2.0"
 	[ -e "$CARD/.userdata/pixel2/update/result" ] && bad "  ...it is said to have failed" || ok "  ...and nothing is said to have failed"
 	grep -q "this start runs slot a (0.1.0), the next one slot b (0.2.0)" "$T/out" && ok "  ...and the log has it" || bad "  ...the log says nothing"
 done
+expect "  ...only the kept one's start is counted" "$(cat "$UNREAD" 2>/dev/null)" "1 first"
+not_read 0:0 first
+expect "  ...once, also when the launcher starts again in it" "$got:$(cat "$UNREAD" 2>/dev/null)" "0:b:0:0:-:0.2.0:1 first"
+not_read 0:0 second
+expect "  ...a second start in a row" "$got:$(cat "$UNREAD" 2>/dev/null)" "0:b:0:0:-:0.2.0:2 second"
+echo "root=/dev/vda4 zyperos.slot=b zyperos.trial=0" > "$SL/cmdline"
+not_read 0:0 own
+expect "  ...slot b read again: the count is gone" "$got:$(cat "$UNREAD" 2>/dev/null)" "0:b:0:0:-:0.2.0:"
+echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
+not_read 0:0 other
+expect "  ...slot b next by the player's word is no such start" "$got:$(cat "$UNREAD" 2>/dev/null)" "0:b:0:0:-:0.2.0:"
+echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0 zyperos.once=1" > "$SL/cmdline"
+not_read 0:0 one; not_read 0:0 two; not_read 0:0 three
+expect "  ...three starts in a row: slot a from now on" "$got:$(cat "$UNREAD" 2>/dev/null)" "0:a:0:0:-:-:"
+expect "  ...and the page says that 0.2.0 failed" "$(cat "$CARD/.userdata/pixel2/update/result" 2>/dev/null)" "failed 0.2.0"
+rm -f "$CARD/.userdata/pixel2/update/result"
+unset ZYPEROS_UPDATE_BOOT_ID
+echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
 printf 'slot=a\ntrial=0\ntry=0\nfell=-\na=0.1.0\nb=-\n' > "$SL/boot/bootstate.txt"
 
 # A system going into the other slot takes that slot's system off first, and

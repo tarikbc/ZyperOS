@@ -20,9 +20,9 @@ fi
 # own boot command starts from slot a: start-refused.cmd, after this, tries the
 # other slot and then turns off, so that command (u-boot patch 0011) is left
 # for a card whose boot.scr does not load.
-# zy_files: the card read the slot's files (the packed kernel, the initramfs,
-# the device tree), which start-refused.cmd asks. A packed kernel that was read
-# and does not unpack is a damaged one.
+# zy_files: the card read every file it was asked for, which start-refused.cmd
+# asks: a slot is damaged only when all of them were read. The plain Image is
+# asked for when the packed one was not read, or does not unpack.
 setenv zy_files
 setenv zy_kernel
 if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /${slot}/Image.lz4; then
@@ -30,7 +30,7 @@ if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /${slot}/I
 	if unlz4 ${kernel_comp_addr_r} ${kernel_addr_r} 0x2000000; then setenv zy_kernel 1; fi
 fi
 if test -z "${zy_kernel}"; then
-	if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image; then setenv zy_kernel 1; fi
+	if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image; then setenv zy_kernel 1; else setenv zy_files; fi
 fi
 setenv zy_rest
 if load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initramfs.cpio.gz; then

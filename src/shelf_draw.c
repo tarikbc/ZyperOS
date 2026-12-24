@@ -136,21 +136,23 @@ void theme_changed(app *a)
 static void tick_update_trial(void)
 {
 	static bool done;
-	char p[512];
+	char p[512], cmd[1024] = "";
+	FILE *f;
 
 	if (done || plat_now_ms() - t_boot0 < 10000) return;
 	done = true;
+	if ((f = fopen("/proc/cmdline", "r"))) {
+		if (!fgets(cmd, sizeof cmd, f)) cmd[0] = 0;
+		fclose(f);
+	}
+	/* Not from a system that runs for one time only: the folder's trial is on
+	 * the system that starts next (update/apply.sh) */
 	snprintf(p, sizeof p, "%s/.trial", P_ROOT);
-	if (unlink(p) == 0) fprintf(stderr, "update: this version started: off trial\n");
+	if (!su_start_once(cmd) && unlink(p) == 0) fprintf(stderr, "update: this version started: off trial\n");
 	/* And on a card with two system slots (docs/updates.md, layer 2), the
 	 * system's word too: zyperos-update confirm keeps a new system U-Boot
 	 * is counting starts of, and says when U-Boot went back */
-	{
-		FILE *f = fopen("/proc/cmdline", "r");
-		char cmd[1024] = "";
-		if (f) { if (!fgets(cmd, sizeof cmd, f)) cmd[0] = 0; fclose(f); }
-		if (strstr(cmd, "zyperos.slot=")) up_spawn("confirm");
-	}
+	if (strstr(cmd, "zyperos.slot=")) up_spawn("confirm");
 }
 
 /* The boot screen in the chosen theme and brightness (src/boottheme.h,

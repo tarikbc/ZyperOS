@@ -4,4 +4,5 @@ CHECKS += check-refused-start
 #| written; a slot with no kernel, no device tree, a damaged one, or one the panel's overlay cannot go
 #| on is tried twice, then the other slot starts, with its own files, root and slot; `bootstate.txt`
 #| says which one fell where U-Boot refused the files, and stays as it was where the card did not read
-#| them, so the next start tries the slot again; with no other system, or none that starts, the handheld turns off
+#| them, so the next start tries the slot again, and the kernel's line says that this one is for one
+#| time (`zyperos.once=1`); with no other system, or none that starts, the handheld turns off

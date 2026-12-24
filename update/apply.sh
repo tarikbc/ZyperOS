@@ -56,6 +56,15 @@ result() {
 	rm -f "$STATE/status"
 }
 
+# on_line WORD: whether the kernel's line has it. Builtins only.
+on_line() {
+	cl=
+	[ -r "$CMDLINE" ] || return 1
+	read -r cl < "$CMDLINE" || [ -n "$cl" ] || return 1
+	case " $cl " in *" $1 "*) return 0 ;; esac
+	return 1
+}
+
 # 1.4.0 as 1004000 in $v, false when it is not a version; version_of reads
 # it from a file
 version_num() {
@@ -106,7 +115,7 @@ carry_state() {
 	for f in "$1"/.[!.]*; do
 		[ -f "$f" ] || continue
 		n=${f##*/}
-		case $n in .files|.update|.ready|.trial|.staged) continue ;; esac
+		case $n in .files|.update|.ready|.trial|.staged|.system) continue ;; esac
 		[ -e "$2/$n" ] || cp -p "$f" "$2/$n"
 	done
 }
@@ -134,6 +143,12 @@ if [ -d "$SWAP" ]; then
 	if [ ! -d "$PREV" ]; then mv "$SWAP" "$PREV"; else rm -rf "$SWAP"; fi
 fi
 [ -d "$BAD" ] && rm -rf "$BAD"
+
+# U-Boot started the other slot for one time, as the card did not read this
+# one's files (zyperos.once=1, plastron's start-refused.cmd). The next start
+# tries the slot again, and the folder below belongs to it: a step back asked
+# for, a staged version and a trial's count all wait for that start.
+if on_line zyperos.once=1; then exit 0; fi
 
 # 2. A step back the player asked for (System Update > Roll Back): a swap,
 # so the version left is the one a step forward goes to
@@ -180,30 +195,25 @@ if [ -f "$NEXT/.ready" ] && [ -d "$LIVE" ]; then
 	fi
 fi
 
-# A start a charger made (zycharge=1, ZyperOS's DESIGN.md 11.25): ZyperOS
-# shows only its charging screen then and says no word, so it is no start of
-# the version's to count. Builtins only.
-charger_start() {
-	cl=
-	[ -r "$CMDLINE" ] || return 1
-	read -r cl < "$CMDLINE" || [ -n "$cl" ] || return 1
-	case " $cl " in *" zycharge=1 "*) return 0 ;; esac
-	return 1
-}
-
-# 4. A version on trial: one more start without the launcher's word, but for a
-# charger's, which a charger plugged in and out would otherwise turn into a
-# step back
-if [ -f "$LIVE/.trial" ] && ! charger_start; then
+# 4. A version on trial: one more start without the launcher's word. A start a
+# charger made (zycharge=1, ZyperOS's DESIGN.md 11.25) is none of its own:
+# ZyperOS shows only its charging screen then and says no word, and a charger
+# plugged in and out would otherwise turn into a step back.
+# A folder that came with a system (.system, zyperos.init's seed_staged) goes
+# back at once when another system starts: U-Boot gave up on its own.
+if [ -f "$LIVE/.trial" ] && ! on_line zycharge=1; then
 	read -r n < "$LIVE/.trial"
 	case $n in *[!0-9]*|'') n=0 ;; esac
+	came=
+	[ -f "$LIVE/.system" ] && read -r came < "$LIVE/.system"
+	if [ -n "$came" ] && [ -n "$SYS_VER" ] && [ "$came" != "$SYS_VER" ] && [ -d "$PREV" ] && prev_ok; then n=2; fi
 	if [ "$n" -ge 2 ] && [ -d "$PREV" ] && prev_ok; then
 		bad=$(cat "$LIVE/VERSION" 2>/dev/null)
 		mv "$LIVE" "$BAD" && mv "$PREV" "$LIVE"
 		rm -f "$LIVE/.trial"
 		rm -rf "$BAD"
 		sync
-		say "$bad did not start twice: went back to $(cat "$LIVE/VERSION" 2>/dev/null)"
+		say "$bad did not start: went back to $(cat "$LIVE/VERSION" 2>/dev/null)"
 		result "failed $bad"
 	elif [ "$n" -ge 2 ]; then
 		# Nothing to go back to: keep trying it, and stop counting

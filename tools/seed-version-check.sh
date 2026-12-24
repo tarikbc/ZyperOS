@@ -25,7 +25,7 @@ mkdir -p "$D/card/ZyperOS" || exit 1
 # The same range post-build.sh evals
 VOF='/^version_of()/,/^}/p'
 sed -n "$VOF" "$INIT" > "$D/version_of.sh"
-sed -n '/^newer_seed() {$/,/^}$/p' "$INIT" > "$D/newer_seed.sh"
+sed -n -e '/^start_once() {$/,/^}$/p' -e '/^newer_seed() {$/,/^}$/p' "$INIT" > "$D/newer_seed.sh"
 grep -q '^version_of() {' "$D/version_of.sh" || { echo "FAIL no version_of in $INIT"; exit 1; }
 grep -q '^newer_seed() {' "$D/newer_seed.sh" || { echo "FAIL no newer_seed in $INIT"; exit 1; }
 for b in px2 brick; do

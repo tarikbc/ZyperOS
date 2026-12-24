@@ -1013,12 +1013,43 @@ static int install_system(const up_manifest *m)
 	return 0;
 }
 
+/* A system that did not start, for System Update's page: update/result */
+static void say_failed(const up_bootstate *bs, char slot)
+{
+	char r[64], p[PATH_MAX];
+
+	snprintf(r, sizeof r, "failed %s\n", up_bootstate_version(bs, slot));
+	snprintf(p, sizeof p, "%s/result", C.state);
+	write_file(p, r, strlen(r));
+}
+
+/* The starts in a row, this one too, in which the slot that starts from now
+ * on was not read: update/unread, "<count> <this boot's id>". A launcher
+ * started again in the same start counts nothing. */
+static int count_unread(void)
+{
+	const char *f = getenv("ZYPEROS_UPDATE_BOOT_ID");
+	char p[PATH_MAX], text[96] = "", id[48] = "", had[48] = "";
+	int n = 0;
+
+	snprintf(p, sizeof p, "%s/unread", C.state);
+	read_small(f ? f : "/proc/sys/kernel/random/boot_id", id, sizeof id);
+	if (read_small(p, text, sizeof text) && (sscanf(text, "%d %47s", &n, had) < 1 || n < 0)) n = 0;
+	if (id[0] && !strcmp(id, had)) return n;
+	snprintf(text, sizeof text, "%d %s\n", ++n, id);
+	write_file(p, text, strlen(text));
+	return n;
+}
+
 /* confirm: the launcher is up (it asks 10 s after it starts). A system on
  * trial is kept: U-Boot stops counting. And a system that U-Boot gave up on
  * is said in update/result, for System Update's page. One whose files U-Boot
- * could not read is not given up on: the other runs this once, bootstate.txt
- * as it was, and the log says which is which (U-Boot's own lines go to the
- * serial port alone). */
+ * could not read is not given up on at once: the other runs for one time
+ * (zyperos.once=1), bootstate.txt as it was, and the log says which is which
+ * (U-Boot's own lines go to the serial port alone). In the third such start in
+ * a row its files are gone, not badly read, and this system starts from now
+ * on. Counted here and not in U-Boot, as here the other system runs: with
+ * neither read, nothing is given up. One on trial U-Boot counts itself. */
 static int do_confirm(void)
 {
 	char err[200], p[PATH_MAX];
@@ -1036,20 +1067,32 @@ static int do_confirm(void)
 			logf_("system %s in slot %c started: kept", up_bootstate_version(&bs, bs.slot[0]), bs.slot[0]);
 		}
 		if (strcmp(bs.fell, "-")) {
-			char r[64];
-			snprintf(r, sizeof r, "failed %s\n", up_bootstate_version(&bs, bs.fell[0]));
-			snprintf(p, sizeof p, "%s/result", C.state);
-			write_file(p, r, strlen(r));
+			say_failed(&bs, bs.fell[0]);
 			logf_("system %s in slot %s did not start: back on slot %c", up_bootstate_version(&bs, bs.fell[0]),
 			      bs.fell, up_slot_running());
 			/* It holds no system Roll Back may go to */
 			up_bootstate_set_version(&bs, bs.fell[0], "-");
 			strcpy(bs.fell, "-");
 			changed = true;
-		} else if (bs.slot[0] != up_slot_running()) {
+		} else if (up_slot_once() && bs.slot[0] != up_slot_running()) {
+			char next = bs.slot[0];
+
 			logf_("this start runs slot %c (%s), the next one slot %c (%s)", up_slot_running(),
-			      up_bootstate_version(&bs, up_slot_running()), bs.slot[0],
-			      up_bootstate_version(&bs, bs.slot[0]));
+			      up_bootstate_version(&bs, up_slot_running()), next, up_bootstate_version(&bs, next));
+			if (strcmp(bs.trial, "1") && count_unread() >= 3) {
+				say_failed(&bs, next);
+				logf_("system %s in slot %c was not read in three starts: slot %c from now on",
+				      up_bootstate_version(&bs, next), next, up_slot_running());
+				up_bootstate_set_version(&bs, next, "-");
+				snprintf(bs.slot, sizeof bs.slot, "%c", up_slot_running());
+				strcpy(bs.trial, "0");
+				strcpy(bs.try_, "0");
+				changed = true;
+			}
+		}
+		if (bs.slot[0] == up_slot_running()) {
+			snprintf(p, sizeof p, "%s/unread", C.state);
+			unlink(p);
 		}
 		if (changed) up_bootstate_write(boot, &bs);
 	}

@@ -163,7 +163,9 @@ point leaves a state the next start finishes:
 3. The new folder starts on trial (`ZyperOS/.trial`, a count of starts). The
    launcher deletes the file once its shelf has been up for 10 seconds. A
    version that reaches a third start without that goes back by itself to
-   `ZyperOS.prev/`, and `update/result` says `failed <version>`.
+   `ZyperOS.prev/`, and `update/result` says `failed <version>`. A folder that
+   came with a system (`ZyperOS/.system` has the version) goes back at the first
+   start of another one, as U-Boot has gone back from its system.
 
 **Roll Back** (one step) asks the next start to swap `ZyperOS/` and
 `ZyperOS.prev/`, so a step forward is the same again. Refused when the
@@ -466,10 +468,10 @@ refused, the slot's files are damaged and it records `fell=<slot>`, on trial or
 not. When a file did not load at one of them, the card did not read it then,
 which says nothing of the next start: the other slot runs for this start only,
 `bootstate.txt` stays as it was (a slot on trial goes back at its third start,
-as ever), and the update log names both slots. With no other system, or none
-that starts, it turns the handheld off (`zy_off`: the RK817's power-off bit on
-the RK3326, `poweroff` on the others). Ending at U-Boot's prompt instead left
-it on and dark, as the prompt feeds the watchdog. The TrimUI
+as ever), and the kernel's line gets `zyperos.once=1`. With no other system, or
+none that starts, it turns the handheld off (`zy_off`: the RK817's power-off
+bit on the RK3326, `poweroff` on the others). Ending at U-Boot's prompt instead
+left it on and dark, as the prompt feeds the watchdog. The TrimUI
 handhelds and the RG35XX SP have load scripts of their own (`boot-slot.cmd`)
 in the same loop.
 The script boots `/<slot>/Image` with `root=<card>2` or `<card>4` and tells
@@ -483,6 +485,15 @@ U-Boot gave up on is written to `update/result` (`failed <version>`) for the
 page, and its slot's version becomes `-`: it holds no system Roll Back may
 go to. Either way the status from before the restart (a "ready") goes, so
 the page looks again.
+
+A start for one time (`zyperos.once=1`) runs a system the card's ZyperOS folder
+does not belong to, so the folder waits for the slot's own next start:
+`update/apply.sh` switches nothing and counts no trial, `zyperos.init` does not
+copy a newer image's folder in, and the launcher takes nothing off trial. The
+launcher's `confirm` writes both slots to the update log and counts such starts
+in `update/unread`. The slot's own next start clears the count. The third in a
+row means that the files are gone: the slot is given up as one that U-Boot gave
+up on, and the page says so.
 
 ### A system update
 
