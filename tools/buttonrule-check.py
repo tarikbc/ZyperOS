@@ -44,6 +44,8 @@ EXCEPT = {
     # No key of a screen's: the pad's own table, a walk's or a shot's key by name
     "names": {"src/ctltab_screen.c:a table", "src/dl_screen.c:dl_test", "src/main.c:main",
               "src/scraper_screen.c:scp_test", "src/shots_screen.c:shots_hints"},
+    # Zyper's bubble after a restart waits over the home for one key, the report
+    "report": {"src/main.c:restart_said_keys"},
     # The second answer of a question: both buttons give it
     "both": {"src/ctltab_screen.c:pick_key"},
 }
@@ -70,6 +72,7 @@ READS = {
     "src/link_screen.c:link_lost_ask": {"X": "quit"},
     "src/link_screen.c:link_page": {"X": "quit"},
     "src/main.c:main": {"X": "names", "Y": "names"},
+    "src/main.c:restart_said_keys": {"X": "report"},
     "src/menu_runner.c:wifi_key": {"X": "details", "Y": "second"},            # Rescan
     "src/mesh_screen.c:card_key": {"X": "close"},
     "src/mesh_screen.c:pressed": {"X": "details", "Y": "second"},             # Type the Code
@@ -105,6 +108,10 @@ READS = {
     "src/tour_screen.c:sticks_frame": {"Y": "lesson"},
     "src/update_screen.c:update_screen_body": {"Y": "second"},                # Roll Back, Cancel
 }
+
+# A press read where a button is only a name: main() is long, and a key of its
+# own would hide behind the walk's table
+PRESSED = {k: re.compile(r"\bpressed\[IN_%s\]" % k) for k in "XY"}
 
 # Not the rule yet, each with why. No new ones.
 OWED = {
@@ -204,6 +211,8 @@ def hold(files, table=READS, owed=OWED):
                         if at not in EXCEPT[what]:
                             bad.append('%s: %s is "%s", which is only for %s'
                                        % (at, k, what, ", ".join(sorted(EXCEPT[what]))))
+                        elif what == "names" and PRESSED[k].search(body.get(fn, "")):
+                            bad.append("%s names %s and reads its press: a function of its own, in READS" % (at, k))
                     elif what == "details" and ASKS.search(body.get(fn, "")) and not OPENS.search(body[fn]):
                         bad.append("%s: X asks its question with no Details before it" % at)
                     elif what not in RULE[k]:
@@ -251,6 +260,8 @@ def self_test(files):
             "src/dl_screen.c": re.sub(r"sys_more_delete\([^)]*\) && ", "", files["src/dl_screen.c"])})))),
         ("X that says Forget", any("S_WIFI_FORGET" in b for b in broken(
             "src/wifi_menu.c", '"X", T(S_GAMES_DETAILS)', '"X", T(S_WIFI_FORGET)'))),
+        ("a key of main's own", any("main names X and reads its press" in b for b in broken(
+            "src/main.c", "if (restart_said_keys(&a)) continue;", "if (a.in.pressed[IN_X]) continue;"))),
         ("a comment that names X is no key", hold(dict(files, **{
             "src/zz.c": "static void f(void)\n{\n\t/* IN_X */\n}\n"})) == hold(files)),
     ]

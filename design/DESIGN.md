@@ -1862,6 +1862,7 @@ It is another thing only where its reason stands:
 | The keyboard (11.5) | X shift, Y the symbols, START Done | the pad types |
 | A menu in a game (11.28), and MP4's MENU | X is **Quit**, from any row and any page of it: Cheats, Core Settings, Player 2, Link Cable | leaving is the most used thing there |
 | MP4's player | Y is the play mode or the speed, L1/R1 the track, and over a video X locks the screen (over a song and a book X is Details, with Lock Screen in it) | a player's transport |
+| Zyper's bubble after a restart, on the home (11.70) | X is Report a Bug, named in the bubble; the home's own again once he is gone | he waits for this one press, and any other puts him away and does its own job |
 | Buttons, a choice another button has (11.43) | Y takes it for both | the second answer of a question |
 
 `make check-buttonrule` holds it (tools/buttonrule-check.py): every place in

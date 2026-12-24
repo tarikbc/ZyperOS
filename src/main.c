@@ -7585,6 +7585,31 @@ static bool cli_asks(const char *arg)
 	return false;
 }
 
+/* While Zyper waits with the restart's key row (11.70): X opens Report a Bug,
+ * whose link has the code, and the loop starts over (true); any other press
+ * puts him away and still does its own job after this, so he never holds the
+ * home up */
+static bool restart_said_keys(app *a)
+{
+	int b;
+
+	if (!g_heatpop.on || !g_heatpop.wait) return false;
+	if (a->in.pressed[IN_X]) {
+		g_heatpop.on = false;
+		fprintf(stderr, "lastboot: X opened Report a Bug\n");
+		uisound_play(DS_SOUND_ACCEPT);
+		report_screen(a);
+		return true;
+	}
+	for (b = 0; b < IN_COUNT; b++)
+		if (a->in.pressed[b]) {
+			fprintf(stderr, "lastboot: put away by a press\n");
+			heatpop_away(plat_now_ms());
+			break;
+		}
+	return false;
+}
+
 int main(int argc, char *argv[])
 {
 	app a = { 0 };
@@ -10082,26 +10107,7 @@ int main(int argc, char *argv[])
 		up_news_watch();
 		ra_news_watch();
 		dl_news_watch();
-		/* While he waits with the restart's key row (11.70): X opens Report
-		 * a Bug, whose link has the code; any other press puts him away and
-		 * still does its own job below, so he never holds the home up */
-		if (g_heatpop.on && g_heatpop.wait) {
-			int b;
-
-			if (a.in.pressed[IN_X]) {
-				g_heatpop.on = false;
-				fprintf(stderr, "lastboot: X opened Report a Bug\n");
-				uisound_play(DS_SOUND_ACCEPT);
-				report_screen(&a);
-				continue;
-			}
-			for (b = 0; b < IN_COUNT; b++)
-				if (a.in.pressed[b]) {
-					fprintf(stderr, "lastboot: put away by a press\n");
-					heatpop_away(plat_now_ms());
-					break;
-				}
-		}
+		if (restart_said_keys(&a)) continue;
 
 		/* SELECT is MP4, on the shelf and on every screen but a running
 		 * game - see mp4_open. Before the shelf's own keys, which do not use
