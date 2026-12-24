@@ -77,6 +77,11 @@ else
 	said can "no notlisted" "can: no for a script on no list"
 	said "save $T/x.1.state" "no notlisted" "save: no for a script on no list"
 	[ ! -e "$T/x.1.state" ] && [ ! -e "$T/x.1.state.tmp" ] && ok "and no state is left behind" || bad "a refused save left a file"
+	TAB=$(printf '\t')
+	said "save $T/x.1.state${TAB}120 3" "no notlisted" "save with its two numbers: read, and no for the same reason"
+	said "save $T/x.1.state${TAB}120" "no failed" "save with one number of the two: no failed"
+	said "save $T/x.1.state${TAB}12x 3" "no failed" "save with a number that is none: no failed"
+	said "save $T/x.1.state${TAB}5 0" "no failed" "save with 0 as its second number: no failed"
 	said why none "why: none for a port that was started"
 	said goon back "goon: back at once with nothing let go"
 	said "what is this" "no failed" "a word it does not know: no failed"

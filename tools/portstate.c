@@ -1262,13 +1262,23 @@ static void tmp_clean(const char *dir)
 
 /* The work folder as the state at `path`: written beside, synced, renamed,
  * and the folder's names synced, so "saved" is true after a power cut */
+static uint64_t g_play_sec, g_play_nr;   /* what the caller notes with this save; 0 for none */
+
 static bool state_write(const char *path, size_t *bytes)
 {
 	uint8_t mark[SF_SAVEMARK] = { 'D', 'S', 'R', 'M' }, key[SK_KEY];
 	char    tmp[1300], dir[1024];
 	struct stat st;
 	size_t  raw;
+	int     i;
 
+	/* The caller's two numbers in the mark, which the state's signature
+	 * covers: bytes 8 to 15 and 16 to 23, the low byte first */
+	_Static_assert(SF_SAVEMARK >= 24, "the save mark holds two numbers after its name");
+	for (i = 0; i < 8; i++) {
+		mark[8 + i] = (uint8_t)(g_play_sec >> (8 * i));
+		mark[16 + i] = (uint8_t)(g_play_nr >> (8 * i));
+	}
 	snprintf(tmp, sizeof tmp, "%s.tmp", path);
 	parent_of(path, dir, sizeof dir);
 	if (!key_get(key) || !pf_write(tmp, g_work, CORE_NAME, system_build(), mark, key, &raw)) {
@@ -2043,7 +2053,25 @@ static void answer(char *ask, char *out, size_t n)
 		if ((no = can(code, sizeof code))) snprintf(out, n, "no %s", no);
 		else snprintf(out, n, "yes");
 		stopped_again(stopped, n_stopped);
-	} else if (!strncmp(ask, "save ", 5) && ask[5]) do_save(ask + 5, out, n);
+	} else if (!strncmp(ask, "save ", 5) && ask[5]) {
+		/* "save PATH", or "save PATH<tab>SEC NR": two numbers that go into
+		 * the state with it. A path has no tab, so an older caller's line
+		 * reads as before. */
+		char *tab = strchr(ask + 5, '\t');
+
+		g_play_sec = g_play_nr = 0;
+		if (tab) {
+			char *end;
+
+			*tab = '\0';
+			errno = 0;
+			g_play_sec = strtoull(tab + 1, &end, 10);
+			if (tab[1] < '0' || tab[1] > '9' || *end != ' ' || end[1] < '0' || end[1] > '9' || errno) { snprintf(out, n, "no failed"); return; }
+			g_play_nr = strtoull(end + 1, &end, 10);
+			if (*end || errno || !g_play_nr || tab == ask + 5) { snprintf(out, n, "no failed"); return; }
+		}
+		do_save(ask + 5, out, n);
+	}
 	else if (!strncmp(ask, "load ", 5) && ask[5]) do_load(ask + 5, out, n);
 	else if (!strcmp(ask, "goon")) do_goon(out, n);
 	else if (!strcmp(ask, "why")) {
