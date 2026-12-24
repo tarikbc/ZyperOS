@@ -415,6 +415,7 @@ int main(void)
 		ck(cfg_load_systems("config/systems.cfg", &c), "and again, with two sticks");
 		s = find(&c, "Doom");
 		ck(s && !strcmp(s->map, "b:x,x:b,r1:x,l1:a"), "with them R1 fires and L1 uses");
+		ck(s && s->map_two && !strcmp(s->map_one, "b:x,x:b"), "and its map line is kept beside it");
 		s = find(&c, "Nintendo 64");
 		ck(s && n64[0] && !strcmp(s->map, n64), "a system with no map2 line keeps its map");
 		cfg_two_sticks_set(false);

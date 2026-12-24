@@ -7471,7 +7471,11 @@ system's name** edits `map.<TAG>`, which reaches every game with no table of
 its own at its next start (and this one at once), its default ZyperOS's. A
 table is stored as the pairs in which it differs from its default, in SETMAP's
 form (`b:y,y:b,r1:b~3`) after a version, `1;`, so a later release's default
-still reaches the buttons a player never set. **No key equals its default**:
+still reaches the buttons a player never set. Where a system has a map of its
+own for two sticks (`map2|`, Doom's), the pairs are over its `map|` line on
+every handheld: a table made before that map, or without two sticks, is the
+same table with them, and two sticks' own default is only for a player who
+changed nothing. **No key equals its default**:
 when a change leaves a table equal to its default (Left and then Right again),
 its key is deleted, so undoing a change undoes "own buttons" too. "Own
 buttons" is the map alone: `stick.<TAG>.<file>` ("1" or "0"; absent is the

@@ -287,8 +287,13 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 		}
 	for (int i = 0; g_two_sticks && i < nextra; i++)
 		for (int k = 0; k < out->count; k++)
-			if (!strcmp(extra[i].kind, "map2") && !strcmp(out->systems[k].tag, extra[i].tag))
-				snprintf(out->systems[k].map, sizeof out->systems[k].map, "%s", extra[i].value);
+			if (!strcmp(extra[i].kind, "map2") && !strcmp(out->systems[k].tag, extra[i].tag)) {
+				system_cfg *s = &out->systems[k];
+
+				if (!s->map_two) memcpy(s->map_one, s->map, sizeof s->map_one);
+				s->map_two = true;
+				snprintf(s->map, sizeof s->map, "%s", extra[i].value);
+			}
 	/* The files a shelf's core needs from the player, for a core it lists */
 	for (int i = 0; i < nbr; i++)
 		for (int k = 0; k < out->count; k++) {
