@@ -23,6 +23,18 @@
 /* A record on its way to its place (diatom/src/procrecords.h): none yet */
 #define RECSUM_NEW ".zynew"
 
+/* `dir`, as the app or a state file names it, is a game's own folder of its
+ * records, ".../rms/<game>", with no way up out of it: files in it are
+ * deleted at a load, the game's part of the name is the jar's to choose, and
+ * a state can come from any card. Nothing else is read or written. */
+static inline bool recsum_folder(const char *dir)
+{
+	const char *game = strrchr(dir, '/');
+
+	return dir[0] == '/' && game - dir >= 4 && !strncmp(game - 4, "/rms", 4) && game[1] &&
+	       strcmp(game + 1, ".") && strcmp(game + 1, "..") && !strstr(dir, "/../");
+}
+
 /* A sum of `dir`'s files, their names and all their bytes, in any order, and
  * how many: those whose name starts with `prefix`, which is not part of the
  * name. A folder that is not there has none. False: something in it could not

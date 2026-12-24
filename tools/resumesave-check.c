@@ -107,10 +107,14 @@ static void java_state(const char *dir)
 static void records(void)
 {
 	const time_t T = 1797030000;
-	char dir[300], a[400], b[400], c[400];
+	char rms[300], dir[320], a[400], b[400], c[400];
 
 	printf("a Java game's resume, by the records it was made with:\n");
-	snprintf(dir, sizeof dir, "%s/rms-game", D);
+	/* As the state says it: from the root */
+	if (!getcwd(a, 200)) a[0] = '\0';
+	snprintf(rms, sizeof rms, "%s/%s/rms", a, D);
+	mkdir(rms, 0755);
+	snprintf(dir, sizeof dir, "%s/game", rms);
 	mkdir(dir, 0755);
 	snprintf(a, sizeof a, "%s/save.rms", dir);
 	snprintf(b, sizeof b, "%s/save.1", dir);
@@ -154,6 +158,16 @@ static void records(void)
 	mkdir(dir, 0755);
 	put(a, 40, 1, T, 0);
 	CHECK(rsv_records_changed(ST), "its first record since: starts from it");
+	/* One that names a folder of its own choosing: not read, not resumed */
+	java_state(rms);
+	CHECK(rsv_records_changed(ST), "a folder that is no game's records: not resumed");
+	{
+		char up[340];
+
+		snprintf(up, sizeof up, "%s/../rms/game", rms);
+		java_state(up);
+		CHECK(rsv_records_changed(ST), "nor by a way up and round to one");
+	}
 	java_state("");
 	CHECK(!rsv_records_changed(ST), "a state that puts no record anywhere: resumes");
 	truncate(ST, SF_HEADER + 2);
@@ -164,6 +178,7 @@ static void records(void)
 	CHECK(!rsv_records_changed(ST), "no state: nothing said");
 	unlink(a);
 	rmdir(dir);
+	rmdir(rms);
 }
 
 int main(void)

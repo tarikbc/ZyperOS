@@ -54,17 +54,6 @@ bool ps_key(uint8_t key[SK_KEY])
 	return false;
 }
 
-/* The folder the app named is a game's own of its record stores,
- * ".../rms/<game>", and nothing else: files in it are deleted at a load, and
- * the game's part of the name is the jar's to choose */
-static bool records_are(const char *dir)
-{
-	const char *game = strrchr(dir, '/');
-
-	return game && game - dir >= 4 && !strncmp(game - 4, "/rms", 4) && game[1] &&
-	       strcmp(game + 1, ".") && strcmp(game + 1, "..") && !strstr(dir, "/../");
-}
-
 bool ps_work(char *out, size_t n)
 {
 	const char *key = getenv("DIATOM_STATE_KEY");
@@ -193,7 +182,7 @@ bool ps_take(diatom_core *c, const char *work)
 	}
 	if (!c->proc_let_go(LET_GO_MS, &pid, records, sizeof records)) {
 		say(DIATOM_LOG_ERROR, "state: the game's process did not let go");
-	} else if (records[0] && !records_are(records)) {
+	} else if (records[0] && !recsum_folder(records)) {
 		say(DIATOM_LOG_ERROR, "state: %s is no folder of a game's records", records);
 	} else if (write_links(pid, work) && write_records_of(work, records)) {
 		snprintf(pid_s, sizeof pid_s, "%d", pid);
@@ -275,7 +264,7 @@ bool ps_put(diatom_core *c, const char *work)
 		c->proc_go_on();
 		return false;
 	}
-	if (records[0] && !records_are(records)) {
+	if (records[0] && !recsum_folder(records)) {
 		say(DIATOM_LOG_ERROR, "state: %s is no folder of a game's records", records);
 		c->proc_go_on();
 		return false;

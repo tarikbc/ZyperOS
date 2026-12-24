@@ -91,7 +91,7 @@ bool rsv_records_changed(const char *state_path)
 	if (!n) return false;
 	memcpy(dir, b + STATE_HEADER + 3, n);
 	dir[n] = '\0';
-	return !recsum(dir, "", &sum, &files) || files != le(b + STATE_HEADER + 3 + n, 4) ||
+	return !recsum_folder(dir) || !recsum(dir, "", &sum, &files) || files != le(b + STATE_HEADER + 3 + n, 4) ||
 	       sum != le(b + STATE_HEADER + 3 + n + 4, 8);
 }
 
