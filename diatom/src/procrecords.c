@@ -65,17 +65,17 @@ static void note_back(const char *note)
 	struct stat st, t;
 	const char *name;
 	char tmp[2048];
-	int  dir = safemove_folder(note, &name);
+	int  dir;
 
-	/* or it is kept aside already */
-	if (dir >= 0) {
+	if (stat(note, &st) || st.st_size || (size_t)snprintf(tmp, sizeof tmp, "%s.tmp", note) >= sizeof tmp) return;
+	if (!stat(tmp, &t) && t.st_size) {
+		safe_rename(tmp, note);
+	/* or it is kept aside already. One of long ago speaks for files that
+	 * are not so any more, and is given up */
+	} else if ((dir = safemove_folder(note, &name)) >= 0) {
 		leftover_return_at(dir, name);
 		close(dir);
 	}
-	if (stat(note, &st) || st.st_size || (size_t)snprintf(tmp, sizeof tmp, "%s.tmp", note) >= sizeof tmp ||
-	    stat(tmp, &t) || !t.st_size)
-		return;
-	safe_rename(tmp, note);
 }
 
 /* The sums of `from`'s files whose names start with `prefix`, a line each:
@@ -230,6 +230,30 @@ static bool put_record(FILE *f, int at, const char *dir, const char *name)
 	return ok && safemove_synced_at(at, new, at, name) != SAFEMOVE_NOT;
 }
 
+/* A record that a card check emptied, its data kept aside earlier: it has it
+ * back. A kept file stays for good, so it can be of any age: not where the
+ * note has the record empty, nor where the new name has the data. False: not
+ * known */
+static bool give_back(FILE *f, int at, const char *dir, const char *name)
+{
+	char new[NAME_MAX + 1], path[2048];
+	struct stat st;
+	bool ok = true;
+
+	if (fstatat(at, name, &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT;
+	if (!S_ISREG(st.st_mode) || st.st_size) return true;
+	if ((size_t)snprintf(new, sizeof new, "%s" RECSUM_NEW, name) >= sizeof new ||
+	    (size_t)snprintf(path, sizeof path, "%s/%s", dir, name) >= sizeof path)
+		return false;
+	if (!fstatat(at, new, &st, AT_SYMLINK_NOFOLLOW)) {
+		if (st.st_size) return true;
+	} else if (errno != ENOENT) {
+		return false;
+	}
+	if (as_noted(f, path, name, true, &ok) || !ok) return ok;
+	return leftover_return_at(at, name) >= 0;
+}
+
 /* `since`: the game's own records were left, for they are newer */
 static bool finish(const char *note, bool *since)
 {
@@ -250,12 +274,14 @@ static bool finish(const char *note, bool *since)
 		while (line(f, s, sizeof s)) whole = !strcmp(s, "/");
 	/* Never half a note: it was renamed to here whole */
 	if (!whole) { fclose(f); return false; }
-	/* A record that is empty, its data kept aside: it has it back first */
 	at = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 	rewind(f);
 	line(f, s, sizeof s);
-	while (at >= 0 && line(f, s, sizeof s) && s[0] != '/')
-		if (leftover_return_at(at, s) < 0) ok = false;
+	while (at >= 0 && line(f, s, sizeof s) && s[0] != '/') {
+		next = ftell(f);
+		if (!give_back(f, at, dir, s)) ok = false;
+		fseek(f, next, SEEK_SET);
+	}
 	if (at >= 0) close(at);
 	if (ok) *since = played_since(f, dir, &ok);
 	/* The note stays, for a start that can read them */

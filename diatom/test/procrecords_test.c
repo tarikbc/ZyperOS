@@ -233,6 +233,20 @@ int main(void)
 		put(dir, ".a.1" LEFTOVER_KEPT, "old one");
 		put(dir, "a.1", "");
 		CHECK(pr_finish(note) && states() && access(note, F_OK) != 0, "and both from where they were kept aside");
+		/* Kept long ago: not for a record that is empty by right */
+		old_ones();
+		put(dir, "a.1", "");
+		put(dir, ".a.1" LEFTOVER_KEPT, "long ago");
+		CHECK(pr_put(work, dir, note) && states(), "an old kept file is not given to a record that was empty");
+		/* nor where the new name has the data */
+		old_ones();
+		put(dir, "a.1" RECSUM_NEW, "old one");
+		put(dir, "b.1" RECSUM_NEW, "old b");
+		note_write(note, work, dir);
+		put(dir, "a.rms", "old index");
+		put(dir, "a.1", "");
+		put(dir, ".a.1" LEFTOVER_KEPT, "long ago");
+		CHECK(pr_finish(note) && states(), "nor to one whose data is under the new name");
 	}
 
 	/* The finishing cut too, at each of its steps */
