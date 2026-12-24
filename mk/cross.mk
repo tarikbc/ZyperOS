@@ -315,7 +315,7 @@ $(BUILD)/btplayer: tools/btplayer.c
 # No format-truncation warnings: every path is bounded well inside PATH_MAX
 # (update/main.c, main), which GCC cannot see through snprintf.
 UPDATE_SRC := update/main.c update/manifest.c update/status.c update/slots.c update/channel.c
-$(BUILD)/zyperos-update: $(UPDATE_SRC) update/update.h
+$(BUILD)/zyperos-update: $(UPDATE_SRC) update/update.h src/leftover.h src/safemove.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -std=gnu11 -D_GNU_SOURCE \
 	      -DZYPEROS_VERSION='"$(VERSION)"' -I$(SYSROOT)/usr/include \

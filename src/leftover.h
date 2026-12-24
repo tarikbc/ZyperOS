@@ -14,6 +14,13 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <strings.h>
+#ifdef __linux__
+#include <sys/ioctl.h>
+/* linux/fs.h's own, which not every unit includes */
+#ifndef FIBMAP
+#define FIBMAP _IO(0x00,1)
+#endif
+#endif
 
 #define LEFTOVER_KEPT ".zyperos-kept"
 #define LEFTOVER_KEPT_MAX 9999
@@ -127,6 +134,91 @@ static inline int leftover_free_name(int dir, const char *name, char *out, size_
 	return 0;
 }
 
+/* 1 when `left` (in dir) has bytes that may be `name`'s own (in ndir), 0
+ * when it does not, -1 (errno) when that cannot be told. Nothing is changed. */
+static inline int leftover_twin_at(int dir, const char *left, int ndir, const char *name)
+{
+	struct stat l, n;
+
+	if (fstatat(dir, left, &l, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
+	/* No bytes of its own, so none to free */
+	if (!S_ISREG(l.st_mode) || !l.st_size) return 0;
+	if (fstatat(ndir, name, &n, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
+	/* An empty `name` too: a card check keeps a twin's data under one of the
+	 * two names and empties the other, and `left` may be the one */
+	return !n.st_size || (l.st_size == n.st_size && l.st_mtime == n.st_mtime);
+}
+
+/* The first `n` bytes of both, read and compared: 1 the same, 0 not, -1 */
+static inline int leftover_same_start(int a, int b, off_t n)
+{
+	char x[4096], y[4096];
+	off_t at = 0;
+
+	while (at < n) {
+		size_t want = n - at < (off_t)sizeof x ? (size_t)(n - at) : sizeof x;
+
+		if (pread(a, x, want, at) != (ssize_t)want || pread(b, y, want, at) != (ssize_t)want) return -1;
+		if (memcmp(x, y, want)) return 0;
+		at += (off_t)want;
+	}
+	return 1;
+}
+
+/* 1 when removing or truncating `a` would, or may, free the data of `b` (both
+ * in dir), 0 when not, -1 (errno) when it cannot be told. Nothing is changed.
+ *
+ * Unlike leftover_twin_at it holds after one of the two was written again, as
+ * U-Boot writes bootstate.txt: two names on one data start in the same block
+ * (asked with FIBMAP, root's), and where that cannot be asked they read the
+ * same from their start as far as both go. */
+static inline int leftover_shares_at(int dir, const char *a, const char *b)
+{
+	struct stat sa, sb;
+	int fa, fb, r = -1, err;
+
+	if (fstatat(dir, a, &sa, AT_SYMLINK_NOFOLLOW) || fstatat(dir, b, &sb, AT_SYMLINK_NOFOLLOW))
+		return errno == ENOENT ? 0 : -1;
+	/* No bytes of its own, so none to free */
+	if (!S_ISREG(sa.st_mode) || !S_ISREG(sb.st_mode) || !sa.st_size) return 0;
+	if ((fa = openat(dir, a, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) < 0) return -1;
+	if ((fb = openat(dir, b, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) >= 0) {
+		/* An empty `b`: a card check may have emptied it */
+		if (!sb.st_size) r = 1;
+		else {
+#ifdef __linux__
+			int ba = 0, bb = 0;
+
+			/* 0 is no block (data kept in the inode): the bytes say then */
+			if (!ioctl(fa, FIBMAP, &ba) && !ioctl(fb, FIBMAP, &bb) && ba && bb) r = ba == bb;
+			else
+#endif
+				r = leftover_same_start(fa, fb, sa.st_size < sb.st_size ? sa.st_size : sb.st_size);
+		}
+		err = errno;
+		close(fb);
+		errno = err;
+	}
+	err = errno;
+	close(fa);
+	errno = err;
+	return r;
+}
+
+/* `left` in `dir` renamed to the first free kept name of `name`'s in `ndir`,
+ * or, for a name too long for the suffix, to the numbered form, which names no
+ * file, so only a person gives that one back. 0 done. -1 (errno) not: EEXIST
+ * with every number taken */
+static inline int leftover_keep_at(int dir, const char *left, int ndir, const char *name)
+{
+	char kept[NAME_MAX + 1];
+
+	if (!leftover_free_name(ndir, name, kept, sizeof kept)) {
+		if (errno != ENAMETOOLONG || !leftover_free_name(ndir, NULL, kept, sizeof kept)) return -1;
+	}
+	return safemove_at(dir, left, ndir, kept) < 0 ? -1 : 0;
+}
+
 /* `left` in the folder `dir`, and `name` in the folder `ndir` (names, not
  * paths). 1: `left` had `name`'s size and time, so it may be the same data,
  * or `name` is empty, and it is renamed to a kept name of `name`'s in `ndir`,
@@ -135,23 +227,10 @@ static inline int leftover_free_name(int dir, const char *name, char *out, size_
  * `left` */
 static inline int leftover_spare_at(int dir, const char *left, int ndir, const char *name)
 {
-	struct stat l, n;
-	char kept[NAME_MAX + 1];
+	int r = leftover_twin_at(dir, left, ndir, name);
 
-	if (fstatat(dir, left, &l, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
-	/* No bytes of its own, so none to free */
-	if (!S_ISREG(l.st_mode) || !l.st_size) return 0;
-	if (fstatat(ndir, name, &n, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
-	/* An empty `name` too: a card check keeps a twin's data under one of the
-	 * two names and empties the other, and `left` may be the one */
-	if (n.st_size && (l.st_size != n.st_size || l.st_mtime != n.st_mtime)) return 0;
-	if (!leftover_free_name(ndir, name, kept, sizeof kept)) {
-		/* A name too long for the suffix (a name's length is counted in
-		 * bytes): the numbered form, which names no file, so only a person
-		 * gives that one back */
-		if (errno != ENAMETOOLONG || !leftover_free_name(ndir, NULL, kept, sizeof kept)) return -1;
-	}
-	return safemove_at(dir, left, ndir, kept) < 0 ? -1 : 1;
+	if (r <= 0) return r;
+	return leftover_keep_at(dir, left, ndir, name) ? -1 : 1;
 }
 
 /* `name` in `dir` empty, as a card check leaves one of two names, and its
