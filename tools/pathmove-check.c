@@ -233,6 +233,26 @@ static int card_side(const char *card, const char *when)
 	return all;
 }
 
+static bool card_rename(const char *card, const char *from, const char *to)
+{
+	char a[1200], b[1200];
+
+	snprintf(a, sizeof a, "%s/%s", card, from);
+	snprintf(b, sizeof b, "%s/%s", card, to);
+	return rename(a, b) == 0;
+}
+
+static bool song_is(const char *card, const char *list, int i, const char *song)
+{
+	pl_list l = { 0 };
+	bool is;
+
+	pl_read(card, list, &l);
+	is = i < l.n && !strcmp(l.songs[i], song);
+	pl_free(&l);
+	return is;
+}
+
 /* The album's move as a go: the folder, then its cover. `back` turns it
  * round. The paths are whole, in `buf`. */
 static int album_go(const char *card, pm_pair go[2], char buf[4][1200], bool back)
@@ -403,18 +423,40 @@ static void refused(void)
 	CHECK(card_side(card, "a card that refuses") == 0, "the card refused and something changed");
 	card_drop(card);
 
-	/* A playlist that is not text has the album's song in what was read: it
-	 * cannot be written, so the album stays */
+	/* A playlist that is not text (a computer's) has the album's song in
+	 * what was read. Nothing ever writes such a file, so it is passed over:
+	 * the album moves, every other list follows, that file is as it was,
+	 * and nothing is kept for a later time. Answered as "could not be
+	 * written", it kept every later move from every list, for ever. */
 	card_make(card, sizeof card);
 	snprintf(path, sizeof path, "%s/" PL_DIR "/Broken.m3u8", card);
 	{
 		static const char broken[] = "../Trompe Le Monde/" S1 "\n\0../Low Tide/x.mp3\n";
+		char got[sizeof broken];
 		FILE *f = fopen(path, "wb");
+		size_t len = 0;
 
 		if (f) { fwrite(broken, 1, sizeof broken - 1, f); fclose(f); }
+		CHECK(album_move(card, false) == 2 && pm_owed() == 0, "a playlist that is never written held the album's move");
+		CHECK(card_side(card, "a playlist not read whole") == 1, "the other lists did not follow past a playlist that is never written");
+		if ((f = fopen(path, "rb"))) { len = fread(got, 1, sizeof got, f); fclose(f); }
+		CHECK(len == sizeof broken - 1 && !memcmp(got, broken, len), "a playlist that was not read whole was written");
+		/* A song of it renamed on the page: said, taken by all, nothing kept */
+		CHECK(card_rename(card, TO "/" S2, TO "/Renamed.mp3"), "the check could not rename a song");
+		snprintf(buf[0], 1200, "%s/" TO "/" S2, card);
+		snprintf(buf[1], 1200, "%s/" TO "/Renamed.mp3", card);
+		go[0] = (pm_pair){ buf[0], buf[1] };
+		CHECK(pm_moved(go, 1) == 1 && pm_owed() == 0, "a playlist that is never written kept a go for ever");
 	}
-	CHECK(album_move(card, false) == 0, "an album moved from under a playlist that cannot be written");
-	CHECK(card_side(card, "a playlist not read whole") == 0, "a playlist could not be written and something changed");
+	card_drop(card);
+
+	/* The same for the other files: a record of plays and a kept queue that
+	 * are not what they should be hold nothing */
+	card_make(card, sizeof card);
+	file(card, MP4RESUME_LIST, "not a queue at all\n");
+	file(card, "Music/" MP_LYR_ASKED, "not a record\nplay\tx\n");
+	CHECK(album_move(card, false) == 2 && pm_owed() == 0 && there(card, TO "/" S1), "a kept queue or a record that is not one held the album's move");
+	CHECK(song_is(card, "Road", 0, TO "/" S1) && song_is(card, PL_FAVORITES, 0, TO "/" S2), "the lists did not follow past them");
 	card_drop(card);
 
 	/* Where it is going is there, it is not there, it goes into itself */
@@ -541,17 +583,6 @@ static void told(void)
 	card_drop(card);
 }
 
-static bool song_is(const char *card, const char *list, int i, const char *song)
-{
-	pl_list l = { 0 };
-	bool is;
-
-	pl_read(card, list, &l);
-	is = i < l.n && !strcmp(l.songs[i], song);
-	pl_free(&l);
-	return is;
-}
-
 static int plays_of(const char *card, const char *song)
 {
 	char file[1200];
@@ -564,15 +595,6 @@ static int plays_of(const char *card, const char *song)
 		if (!strcmp(p.plays[i].song, song)) n = p.plays[i].count;
 	mp_free(&p);
 	return n;
-}
-
-static bool card_rename(const char *card, const char *from, const char *to)
-{
-	char a[1200], b[1200];
-
-	snprintf(a, sizeof a, "%s/%s", card, from);
-	snprintf(b, sizeof b, "%s/%s", card, to);
-	return rename(a, b) == 0;
 }
 
 /* A go is told to each listener once, and the goes in their order. Road's

@@ -40,8 +40,14 @@ int mp4moved_rel(const char *card, const pm_pair *p, int n, const char *rel, cha
 }
 
 /* One playlist. A song that goes where the card's lists cannot name it
- * keeps its line. A list that was not read whole and has a song to change
- * in what was read cannot be written: false. */
+ * keeps its line. A list that was not read whole (not text, past 8 MB) is
+ * passed over: nothing ever writes it, its page shows it as it is, and its
+ * lines keep naming the old places, as the lines of songs a card no longer
+ * has do. It is not a list that "could not be written this time": answered
+ * as that, one such file from a computer kept every later move from the
+ * favorites and from all the other playlists, and every move of the
+ * system's own from being made. False only for a list that was read whole
+ * and would not be written. */
 static bool list_moved(const char *name, const pm_pair *p, int n)
 {
 	pl_list l = { 0 };
@@ -50,6 +56,15 @@ static bool list_moved(const char *name, const pm_pair *p, int n)
 	int i, changed = 0;
 
 	pl_read(g_card, name, &l);
+	if (l.part) {
+		for (i = 0; i < l.n; i++)
+			if (mp4moved_rel(g_card, p, n, l.songs[i], now, sizeof now) == 1) {
+				fprintf(stderr, "mp4: the playlist %s was not read whole and is never written: its lines stay\n", name);
+				break;
+			}
+		pl_free(&l);
+		return true;
+	}
 	for (i = 0; i < l.n && ok; i++) {
 		char *s;
 
@@ -108,7 +123,14 @@ static bool record_moved(const char *record, const pm_pair *p, int n)
 
 	snprintf(file, sizeof file, "%s/Music/%s", g_card, record);
 	mp_load(file, &r);
-	if (!r.n) { mp_free(&r); return true; }
+	/* A record that was not read whole is never written (mp_save says no):
+	 * passed over, as a playlist that was not read whole is. It is a
+	 * memory of habit, and the songs it could not follow count from none. */
+	if (!r.n || r.part) {
+		if (r.part) fprintf(stderr, "mp4: %s was not read whole and is never written: its lines stay\n", record);
+		mp_free(&r);
+		return true;
+	}
 	to = calloc((size_t)r.n, sizeof *to);
 	stay = calloc((size_t)r.n * 2, sizeof *stay);
 	if (!to || !stay) ok = false;

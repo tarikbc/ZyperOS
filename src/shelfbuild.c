@@ -1947,8 +1947,13 @@ static bool resume_moved(const pm_pair *p, int n)
 
 	if (!db_get_str(db_dev(), MP4RESUME_KEY, v, sizeof v, "") || !v[0] || !mp4resume_parse(v, &r)) return true;
 	if (mp4moved_rel(P_CARD, p, n, r.track, now, sizeof now) != 1) return true;
-	if (snprintf(r.track, sizeof r.track, "%s", now) >= (int)sizeof r.track || !mp4resume_format(&r, v, sizeof v))
-		return false;
+	/* A new path the row cannot say (longer than the row's path) is not a
+	 * write that may work later: the row stays, and MP4 comes back to
+	 * nothing, where "no" would be asked again for ever */
+	if (snprintf(r.track, sizeof r.track, "%s", now) >= (int)sizeof r.track || !mp4resume_format(&r, v, sizeof v)) {
+		fprintf(stderr, "mp4: where MP4 was cannot name %s: the row stays\n", now);
+		return true;
+	}
 	return db_set_str(db_dev(), MP4RESUME_KEY, v);
 }
 
