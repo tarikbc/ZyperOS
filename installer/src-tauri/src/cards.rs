@@ -1781,6 +1781,7 @@ mod tests {
         flash.size_bytes = 8;
         let mut locked = card();
         locked.id = "l".into();
+        locked.key = "another card".into();
         locked.locked = true;
         let mut ok = card();
         ok.id = "c".into();
