@@ -1888,6 +1888,25 @@ static void note_drop(const char *dir)
 
 /* ---- what the socket asks ------------------------------------------- */
 
+/* A process of the tree runs the program `name` */
+static bool tree_runs(pid_t root, const char *name)
+{
+	pid_t p[MAX_TREE];
+	int   n = tree(root, p, MAX_TREE), i;
+
+	for (i = 0; i < n; i++) {
+		char  path[64], comm[32] = "";
+		FILE *f;
+
+		snprintf(path, sizeof path, "/proc/%d/comm", (int)p[i]);
+		if (!(f = fopen(path, "re"))) continue;
+		if (fgets(comm, sizeof comm, f)) comm[strcspn(comm, "\n")] = '\0';
+		fclose(f);
+		if (!strcmp(comm, name)) return true;
+	}
+	return false;
+}
+
 static const char *can(char *code, size_t n)
 {
 	char ans[256];
@@ -1895,6 +1914,10 @@ static const char *can(char *code, size_t n)
 
 	if (!listed()) return "notlisted";
 	if (!mounts_list(NULL)) return "failed";
+	/* A 32-bit port whose OpenGL ES a second program draws (gl32, where the
+	 * GPU driver is 64-bit only): the two share memory and that program
+	 * holds the driver's context, which no state can carry. Not saved. */
+	if (tree_runs(g_cur.root, "gl32-server")) return "gl";
 	roots_late();
 	if (g_cur.drew && !g_seen_ok) return "failed";
 	if (g_cur.gone) return NULL;           /* it waits, let go: a save or a load is what it can */

@@ -5,7 +5,7 @@ CHECKS += check-portstate
 #| it ends with its script's exit status, and as root (`sudo -n` where it may), in a process number
 #| space of its own, its socket says `no notlisted` to `can` and `save` for a script on no list and
 #| leaves no state, reads the two numbers a `save` may carry after a tab and says `no failed` to ones that are
-#| none, `none` to `why`, `back` to `goon` with nothing let go, `no failed` to an unknown
+#| none, `none` to `why`, `no gl` to `can` for a listed port with gl32's server in its tree, `back` to `goon` with nothing let go, `no failed` to an unknown
 #| word, and TERM ends the script with it (it says what it skipped on a Mac or without the right; the
 #| saves and loads themselves run in the Simulator VM)
 

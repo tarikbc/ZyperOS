@@ -83,6 +83,18 @@ else
 	said "save $T/x.1.state${TAB}12x 3" "no failed" "save with a number that is none: no failed"
 	said "save $T/x.1.state${TAB}5 0" "no failed" "save with 0 as its second number: no failed"
 	said why none "why: none for a port that was started"
+	# A port with gl32's server in its tree is not saved: on the list, and still no
+	printf 'sleeps.sh\n' > "$T/list"
+	$SUDO pkill -TERM -f "$B/portstate run --sock $T/r.sock" 2> /dev/null
+	wait 2> /dev/null
+	rm -f "$T/started"
+	cp /bin/sleep "$T/gl32-server"
+	printf '#!/bin/bash\n"%s/gl32-server" 30 &\necho started > "%s/started"\nsleep 30\n' "$T" "$T" > "$T/sleeps.sh"
+	$SUDO env PORTSTATE_LIST="$T/list" "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$T/rwork" -- /bin/bash "$T/sleeps.sh" 2> "$T/run2.err" &
+	i=0
+	while [ ! -f "$T/started" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	sleep 0.3
+	said can "no gl" "can: no gl for a port whose OpenGL ES gl32's server draws"
 	said goon back "goon: back at once with nothing let go"
 	said "what is this" "no failed" "a word it does not know: no failed"
 	$SUDO pkill -TERM -f "$B/portstate run --sock $T/r.sock" 2> /dev/null
