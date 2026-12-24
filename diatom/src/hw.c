@@ -125,12 +125,13 @@ static bool hw_start_failed(diatom_core *c)
 
 	fprintf(stderr, "diatom: no GPU context for the core\n");
 	c->unload_game();
+	if (g_live) diatom_hw_unload();
+	/* What the core deletes as it ends needs its device or its context */
+	if ((g_live || vulkan) && c->initialized) {
+		c->deinit();
+		c->initialized = false;
+	}
 	if (g_live) {
-		diatom_hw_unload();
-		if (c->initialized) {
-			c->deinit();
-			c->initialized = false;
-		}
 		diatom_hw_end();
 	} else if (vulkan) {
 		diatom_port_gpu_end();
