@@ -708,13 +708,23 @@ def site_entries():
 class Cell:
     """why: the reason in one plain sentence, for people who test. how: what
     the tool read, with its file and field, for people who build. gap: its
-    word in config/feature-gaps, None where it has no line"""
+    word in config/feature-gaps, None where it has no line. base and note: a
+    fact's value and the one word after it (whose driver it is), apart, for
+    the site, which says the value as it is and the word in each language"""
     def __init__(self, state, text=None, why=None, gap=None, links=(), how=None):
         self.state, self.text, self.why, self.gap, self.links, self.how = state, text or state, why, gap, links, how
+        self.base, self.note = None, None
 
 
 def yes(text=None):
     return Cell(YES, text)
+
+
+def fact(base, note=None):
+    """Yes with a value, and the one word that says whose it is"""
+    cell = yes(f"{base}, {note}" if note else base)
+    cell.base, cell.note = base, note
+    return cell
 
 
 def partly(text, how, why=None):
@@ -1387,7 +1397,7 @@ def kernel(h):
     if not version:
         return no("its image's config names no kernel version")
     # A maker's kernel is known by its headers' version, whose last number can be another than the kernel's own
-    cell = yes(f"Linux {version}" if own else f"Linux {'.'.join(version.split('.')[:2])}, the maker's")
+    cell = fact(f"Linux {version}") if own else fact(f"Linux {'.'.join(version.split('.')[:2])}", "the maker's")
     cell.how = ("plastron builds it from that version's source (`BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE`)" if own else
                 f"its chip maker's kernel, as the comment over `BR2_DEFAULT_KERNEL_VERSION` says; its headers are {version}'s")
     return cell
@@ -1415,7 +1425,7 @@ def gpu_driver(h):
     # Imagination's and Arm's versions end in a build's number
     short = re.match(r"\d+\.\d+|r\d+p\d+", version).group(0) if driver[3] != "open" and re.match(r"\d+\.\d+|r\d+p\d+", version) else version
     name = driver[2].format(driver=mesa_option("gallium-drivers", h.img).split(",")[0].capitalize())
-    cell = yes(f"{name} {short}, {driver[3]}".replace("  ", " "))
+    cell = fact(f"{name} {short}".replace("  ", " ").strip(), driver[3])
     cell.how = f"`BR2_PACKAGE_{driver[0]}` in its image, version {version or 'not said'} in `package/{driver[1]}/{driver[1]}.mk`"
     return cell
 
@@ -1444,7 +1454,7 @@ def vulkan(h):
     if driver and driver[3] == "open":
         got = mesa_option("vulkan-drivers", h.img).split(",")[0]
         if got:
-            cell = yes(f"{VULKAN_NAMES.get(got, got.capitalize())}, Mesa's")
+            cell = fact(VULKAN_NAMES.get(got, got.capitalize()), "Mesa's")
             cell.how = "`-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`, as its image's options give it"
             return cell
         return no("plastron's Mesa is built with no Vulkan driver for its image (`-Dvulkan-drivers=` in "
@@ -2543,15 +2553,17 @@ SITE = {
     "System Update": ("System Update", False),
     "GPIO page": None,
     "The USB port's 5 V": None,
-    "Chip": None,
-    "Memory": None,
-    "Kernel": None,
-    "GPU": None,
-    "GPU driver": None,
-    "OpenGL ES": None,
-    "Desktop OpenGL in the driver": None,
-    "Vulkan": None,
+    "Chip": ("Chip", True),
+    "Memory": ("Memory", True),
+    "Kernel": ("Linux kernel", True),
+    "GPU": ("Graphics chip", True),
+    "GPU driver": ("Graphics driver", True),
+    "OpenGL ES": ("OpenGL ES", True),
+    "Desktop OpenGL in the driver": ("Desktop OpenGL", False),
+    "Vulkan": ("Vulkan", True),
 }
+# A group's name on the site, where it is another than the table's
+SITE_GROUPS = {"Hardware and drivers": "Under the hood"}
 
 
 def latest():
@@ -2569,7 +2581,9 @@ def site_states(hs, version):
     is in the release's own code, and nobody has said it works on a real one),
     not (Not yet) or cant (this hardware can't), a cell; and why, for each
     untried: config/feature-gaps' details, the file or driver that makes it
-    possible. Yes takes the release's own code and
+    possible. In the rows of facts (`facts`) also unread, for a fact no log
+    pack was read for, and a value comes as it is, with the word that says whose
+    it is after it. Yes takes the release's own code and
     nobody left to try it: config/feature-gaps says who, from this tree, as a
     tester's word on the release counts from the day it comes. A row that no
     handheld of the release has is left out"""
@@ -2581,7 +2595,7 @@ def site_states(hs, version):
         shown = SITE.get(r["name"]) if r["group"] not in OWN_WORDS else None
         if not shown or not reads_of(r, there):
             continue
-        first, cells, why = {h.id: r["decide"](h) for h in every}, {}, {}
+        first, cells, why, facts = {h.id: r["decide"](h) for h in every}, {}, {}, r["group"] in UNIT_FACTS
         for h in hs:
             cell = first[h.id]
             own, line = lines.get((h.id, r["name"])), lines.get((h.id, r["name"]))
@@ -2591,16 +2605,19 @@ def site_states(hs, version):
                              if k in lines and lines[k][0] != "untried"), None)
             word = line[0] if line else None
             if cell.state == NO:
-                cells[h.id] = ["cant" if word == "none" else "not"]
+                cells[h.id] = ["unread"] if facts and word == "unread" else ["cant" if word == "none" else "not"]
             elif own and word == "untried" and not own[2].startswith(f"broken in {version}:"):
                 cells[h.id] = ["untried"]
                 why[h.id] = own[2].replace("`", "")
             elif own and word not in ("part",):
                 cells[h.id] = ["not"]
+            elif facts and shown[1] and cell.text != YES:
+                cells[h.id] = ["works", cell.base or cell.text] + ([cell.note] if cell.note else [])
             else:
                 cells[h.id] = ["works"] + ([cell.text] if shown[1] and cell.text != YES else [])
         if any(c[0] == "works" for c in cells.values()):
-            rows.append({"id": row_id(r["name"]), "group": r["group"], "name": shown[0], "cells": cells,
+            rows.append({"id": row_id(r["name"]), "group": SITE_GROUPS.get(r["group"], r["group"]), "name": shown[0],
+                         **({"facts": True} if facts else {}), "cells": cells,
                          **({"untried": why} if why else {})})
     inst = json.loads(INSTALLER_DATA.read_text())
     out = {"about": "What each handheld does in the release that is out, for zyperos.com. make site-features writes it "

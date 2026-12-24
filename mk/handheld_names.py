@@ -66,7 +66,8 @@ def table_problems(feats):
     for r in feats["rows"]:
         why = r.get("untried", {})
         for h, c in r["cells"].items():
-            if c[0] not in STATES:
+            # A fact (the chip, the memory) that no log pack was read for is Not read yet, in the rows of facts alone
+            if c[0] not in STATES + (("unread",) if r.get("facts") else ()):
                 bad.append("site/features.json: %s on %s is %s, and the page knows %s" % (r["id"], h, c[0], ", ".join(STATES)))
             if c[0] == "untried" and not why.get(h, "").strip():
                 bad.append("site/features.json: %s on %s is Not tested with no reason beside it (the row's `untried`): the file "

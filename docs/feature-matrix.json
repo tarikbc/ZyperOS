@@ -551,6 +551,70 @@
    "how": [{"on": ["smartpros"],"text": "The port's 5 V: none in this image. Its tree keeps the USB-C port the gadget's alone (plastron's board/smartpros dts: usbc0's usb_port_type 0, the HUSB311 Type-C chip and the OTG port's host off), so nothing gives 5 V out. (`src/device/smartpros_profile.c`, `.usb_5v`)"}]
   },
   {
+   "id": "chip",
+   "group": "Hardware and drivers",
+   "name": "Chip",
+   "rule": "The chip its image is built for: the `SOC` of its flavor (`plastron/buildroot/board/<board>/*.flavor`)",
+   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "works","text": "Rockchip RK3326"},{"on": ["brick","smartpro","brickpro"],"state": "works","text": "Allwinner A133"},{"on": ["rg35xxsp"],"state": "works","text": "Allwinner H700"},{"on": ["smartpros"],"state": "works","text": "Allwinner A523"}],
+   "how": []
+  },
+  {
+   "id": "memory",
+   "group": "Hardware and drivers",
+   "name": "Memory",
+   "rule": "What a unit's kernel saw, to the gigabyte: its `memory` line in `config/handheld-facts`, from a log pack. No file of the tree says it, and boards that wear one profile can differ",
+   "cells": [{"on": ["pixel2","rg35xxsp","rgb20s","brickpro","r36hpromax"],"state": "unread","why": "no log pack from one was read for it yet"},{"on": ["brick","smartpro","r36s","g350","smartpros","r36splus","r36h"],"state": "works","text": "1 GB"}],
+   "how": [{"on": ["pixel2","rg35xxsp","rgb20s","brickpro","r36hpromax"],"text": "no line of `config/handheld-facts` says how much memory its kernel sees: no log pack of one was read for it"},{"on": ["brick"],"text": "its kernel saw 976 MB: a unit's log said it (Board item 310)"},{"on": ["smartpro"],"text": "its kernel saw 976 MB: a unit's log said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)"},{"on": ["r36s"],"text": "its kernel saw 988 MB: a unit's log said it (Board item 243); clone boards that wear its profile can have another amount: 1992 MB (a log pack of 2026-12-17, ZyperOS 1.1.2-rc.3) and 737 MB (a log pack of 2026-12-28, ZyperOS 1.1.2-rc.3) were seen"},{"on": ["g350"],"text": "its kernel saw 988 MB: a unit's log said it (a log pack of 2026-12-23, ZyperOS 1.1.2)"},{"on": ["smartpros"],"text": "its kernel saw 990 MB: a unit's log said it (Board item 325)"},{"on": ["r36splus"],"text": "its kernel saw 988 MB: a unit's log said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)"},{"on": ["r36h"],"text": "its kernel saw 988 MB: a unit's log said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)"}]
+  },
+  {
+   "id": "kernel",
+   "group": "Hardware and drivers",
+   "name": "Kernel",
+   "rule": "The Linux its image runs: `BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE` where plastron builds it from that version's source; else its chip maker's kernel, by the first two numbers of its headers' version, `BR2_DEFAULT_KERNEL_VERSION`",
+   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "works","text": "Linux 7.1.2"},{"on": ["brick","smartpro","brickpro"],"state": "works","text": "Linux 4.9, the maker's"},{"on": ["rg35xxsp"],"state": "works","text": "Linux 7.2"},{"on": ["smartpros"],"state": "works","text": "Linux 5.15, the maker's"}],
+   "how": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"text": "plastron builds it from that version's source (`BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE`)"},{"on": ["brick","smartpro","brickpro"],"text": "its chip maker's kernel, as the comment over `BR2_DEFAULT_KERNEL_VERSION` says; its headers are 4.9.337's"},{"on": ["smartpros"],"text": "its chip maker's kernel, as the comment over `BR2_DEFAULT_KERNEL_VERSION` says; its headers are 5.15.147's"}]
+  },
+  {
+   "id": "gpu",
+   "group": "Hardware and drivers",
+   "name": "GPU",
+   "rule": "The GPU as its driver names it on a unit: its `gpu` line in `config/handheld-facts`, from a log pack; without one, the GPU that its image's driver is for alone",
+   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "works","text": "Mali-G31 MC1"},{"on": ["brick","smartpro","brickpro"],"state": "works","text": "PowerVR Rogue GE8300"},{"on": ["rg35xxsp"],"state": "unread","why": "no log pack from one was read for it yet"},{"on": ["smartpros"],"state": "works","text": "Mali-G57"}],
+   "how": [{"on": ["pixel2"],"text": "a unit's log said it (a log pack of 2026-12-03, ZyperOS 1.1.1-link.1)"},{"on": ["brick"],"text": "a unit's log said it (Board item 310)"},{"on": ["smartpro","r36splus"],"text": "a unit's log said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)"},{"on": ["r36s"],"text": "a unit's log said it (Board item 243)"},{"on": ["rg35xxsp"],"text": "no line of `config/handheld-facts` says which GPU its driver finds: no log pack of one was read for it"},{"on": ["g350"],"text": "a unit's log said it (a log pack of 2026-12-23, ZyperOS 1.1.2)"},{"on": ["smartpros"],"text": "a unit's log said it (Board item 325)"},{"on": ["r36h"],"text": "a unit's log said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)"},{"on": ["rgb20s","r36hpromax"],"text": "its image is the R36S's, and a unit of that one said it (Board item 243); no log of its own yet"},{"on": ["brickpro"],"text": "its image is the Brick's, and a unit of that one said it (Board item 310); no log of its own yet"}]
+  },
+  {
+   "id": "gpu-driver",
+   "group": "Hardware and drivers",
+   "name": "GPU driver",
+   "rule": "The driver its image carries, its version and whose it is: Mesa (`package/mesa3d-px2`, open source) or the chip maker's own (`package/pvr-ge8300`, `package/mali-g57`), each with the version in its `.mk`",
+   "cells": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "works","text": "Mesa Panfrost 26.2.6, open"},{"on": ["brick","smartpro","brickpro"],"state": "works","text": "PowerVR 1.19, the maker's"},{"on": ["smartpros"],"state": "works","text": "Mali r32p0, the maker's"}],
+   "how": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"text": "`BR2_PACKAGE_MESA3D_PX2` in its image, version 26.2.6 in `package/mesa3d-px2/mesa3d-px2.mk`"},{"on": ["brick","smartpro","brickpro"],"text": "`BR2_PACKAGE_PVR_GE8300` in its image, version 1.19.6345021 in `package/pvr-ge8300/pvr-ge8300.mk`"},{"on": ["smartpros"],"text": "`BR2_PACKAGE_MALI_G57` in its image, version r32p0-01eac1 in `package/mali-g57/mali-g57.mk`"}]
+  },
+  {
+   "id": "opengl-es",
+   "group": "Hardware and drivers",
+   "name": "OpenGL ES",
+   "rule": "The OpenGL ES version its driver gives on a unit: its `gles` line in `config/handheld-facts`, from a log pack",
+   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "works","text": "3.1"},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "works","text": "3.2"},{"on": ["rg35xxsp"],"state": "unread","why": "no log pack from one was read for it yet"}],
+   "how": [{"on": ["pixel2"],"text": "a unit's log said it (a log pack of 2026-12-03, ZyperOS 1.1.1-link.1)"},{"on": ["brick"],"text": "a unit's log said it (Board item 310)"},{"on": ["smartpro","r36splus"],"text": "a unit's log said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)"},{"on": ["r36s"],"text": "a unit's log said it (Board item 243)"},{"on": ["rg35xxsp"],"text": "no line of `config/handheld-facts` says which OpenGL ES its driver gives: no log pack of one was read for it"},{"on": ["g350"],"text": "a unit's log said it (a log pack of 2026-12-23, ZyperOS 1.1.2)"},{"on": ["smartpros"],"text": "a unit's log said it (Board item 325)"},{"on": ["r36h"],"text": "a unit's log said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)"},{"on": ["rgb20s","r36hpromax"],"text": "its image is the R36S's, and a unit of that one said it (Board item 243); no log of its own yet"},{"on": ["brickpro"],"text": "its image is the Brick's, and a unit of that one said it (Board item 310); no log of its own yet"}]
+  },
+  {
+   "id": "desktop-opengl-in-the-driver",
+   "group": "Hardware and drivers",
+   "name": "Desktop OpenGL in the driver",
+   "rule": "Yes where its driver is Mesa built with desktop OpenGL (`-Dopengl=true` in `package/mesa3d-px2/mesa3d-px2.mk`). What a port gets of it is the row Desktop OpenGL for ports",
+   "cells": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "works"},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "unbuilt","why": "the driver of its graphics chip is its maker's, which has no desktop OpenGL"}],
+   "how": [{"on": ["brick","smartpro","brickpro"],"text": "its driver is `package/pvr-ge8300`, which brings OpenGL ES alone"},{"on": ["smartpros"],"text": "its driver is `package/mali-g57`, which brings OpenGL ES alone"}]
+  },
+  {
+   "id": "vulkan",
+   "group": "Hardware and drivers",
+   "name": "Vulkan",
+   "rule": "The Vulkan driver its image carries: one of Mesa's (`-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`), or a maker's driver that installs its library and its loader file",
+   "cells": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "unbuilt","why": "its graphics driver is built with no Vulkan part yet, and PSP on Vulkan brings it","links": ["pull/1091"]},{"on": ["brick","smartpro","brickpro"],"state": "unbuilt","why": "the maker's driver as ZyperOS carries it has no Vulkan part"},{"on": ["smartpros"],"state": "unbuilt","why": "ZyperOS sets up no Vulkan for its maker's driver yet"}],
+   "how": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"text": "plastron's Mesa is built with no Vulkan driver for its image (`-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`)"},{"on": ["brick","smartpro","brickpro"],"text": "its driver's package (`package/pvr-ge8300`) installs no Vulkan library and no loader file"},{"on": ["smartpros"],"text": "its library is also there under the name a Vulkan loader asks for (`libmali.so.1`), and no loader file is installed; its driver's package (`package/mali-g57`) installs no Vulkan library and no loader file"}]
+  },
+  {
    "id": "private-network-with-tailscale",
    "group": "Coming in 1.1.3",
    "name": "Private Network with Tailscale",

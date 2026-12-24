@@ -218,5 +218,18 @@
  "ZyperOS {latest} does not run right on these yet. Each page says what is known.": "ZyperOS {latest} non funziona ancora bene su queste. Ogni pagina dice cosa si sa.",
  "Its post on the Board": "Il suo post sul Board",
  "<strong>ZyperOS {version} is not out yet.</strong> {runs}": "<strong>ZyperOS {version} non è ancora uscita.</strong> {runs}",
- "For ZyperOS {version}": "Per ZyperOS {version}"
+ "For ZyperOS {version}": "Per ZyperOS {version}",
+ "Under the hood": "Sotto il cofano",
+ "Chip": "Chip",
+ "Memory": "Memoria",
+ "Linux kernel": "Kernel Linux",
+ "Graphics chip": "Chip grafico",
+ "Graphics driver": "Driver grafico",
+ "OpenGL ES": "OpenGL ES",
+ "Desktop OpenGL": "OpenGL desktop",
+ "Vulkan": "Vulkan",
+ "Not read yet": "Non ancora letto",
+ "driver|open": "open source",
+ "driver|the maker's": "del produttore",
+ "driver|Mesa's": "di Mesa"
 }

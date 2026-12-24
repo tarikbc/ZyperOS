@@ -218,5 +218,18 @@
  "ZyperOS {latest} does not run right on these yet. Each page says what is known.": "ZyperOS {latest} 在这些机型上还不能正常运行。每个页面都写明了目前已知的情况。",
  "Its post on the Board": "它在 Board 上的帖子",
  "<strong>ZyperOS {version} is not out yet.</strong> {runs}": "<strong>ZyperOS {version} 尚未发布。</strong> {runs}",
- "For ZyperOS {version}": "适用于 ZyperOS {version}"
+ "For ZyperOS {version}": "适用于 ZyperOS {version}",
+ "Under the hood": "内部配置",
+ "Chip": "芯片",
+ "Memory": "内存",
+ "Linux kernel": "Linux 内核",
+ "Graphics chip": "图形芯片",
+ "Graphics driver": "图形驱动",
+ "OpenGL ES": "OpenGL ES",
+ "Desktop OpenGL": "桌面版 OpenGL",
+ "Vulkan": "Vulkan",
+ "Not read yet": "尚未读取",
+ "driver|open": "开源",
+ "driver|the maker's": "芯片原厂",
+ "driver|Mesa's": "来自 Mesa"
 }

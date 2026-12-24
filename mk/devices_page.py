@@ -61,7 +61,7 @@ def cell(feats, page, row):
     if differs == "?":
         return None, None
     if differs:
-        return (differs, None) if differs in ("cant", "not", "untried") else ("works", differs)
+        return (differs, None) if differs in ("cant", "not", "untried", "unread") else ("works", differs)
     c = next(r for r in feats["rows"] if r["id"] == row)["cells"][page["wears"]]
     return c[0], c[1] if len(c) > 1 else None
 
@@ -469,6 +469,15 @@ def render(pages, feats, I, art, families, shelf):
         tds = []
         for p in cols:
             state, own = cell(feats, p, r["id"])
+            if r.get("facts"):
+                # A fact's value (a chip's name, a version) is the same in every language; the word after it, which
+                # says whose a driver is, is each language's
+                whose = r["cells"][p["wears"]][2:]
+                words = esc(own or (I.tr("Not read yet") if state == "unread" else say[state]))
+                tds.append('<td class="dv-%s%s" data-h="%s">%s%s</td>'
+                           % (state, " dv-val" if own else "", p["own"], words if own else '<span class="dv-w">%s</span>' % words,
+                              ' <small>%s</small>' % esc(I.tr(whose[0], ctx="driver")) if own and whose else ""))
+                continue
             if not state:  # its boards differ there
                 state, own = "works", unit
             why = ' data-why="%s"' % esc(I.tr(WHY[own])) if own in WHY else ""
