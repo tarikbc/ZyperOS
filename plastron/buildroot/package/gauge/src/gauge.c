@@ -159,9 +159,25 @@ static int read_int(const char *path, int fallback)
 	return buf[0] ? atoi(buf) : fallback;
 }
 
+/* Whether a charge limit is set: the driver's end threshold, beside the
+ * battery's status, under 100. A driver without one has no limit. */
+static int limit_set(void)
+{
+	const char *slash = strrchr(STATUS, '/');
+	char path[192];
+
+	if (!slash)
+		return 0;
+	snprintf(path, sizeof path, "%.*s/charge_control_end_threshold", (int)(slash - STATUS), STATUS);
+	return read_int(path, 100) < 100;
+}
+
 /* The battery: its level, the cable (in when either input says so, where the
- * board has two), and whether the charger holds it at
- * the charge limit ("Not charging" with the cable in), or the test file's */
+ * board has two), and whether the charger holds it at the charge limit, or
+ * the test file's. A hold is "Not charging" with the cable in and a limit
+ * set: with none, the driver says the same for the seconds between a charger
+ * going in and the charge starting (7 s on a Y3506), and on another charger
+ * while the current reads 0, and neither is a battery that is done. */
 static void read_battery(int *pct, int *plugged, int *held)
 {
 	char buf[32];
@@ -170,7 +186,7 @@ static void read_battery(int *pct, int *plugged, int *held)
 	*pct = read_int(BATTERY, 100);
 	*plugged = read_int(CHARGER, 0) == 1 || (CHARGER_TOO[0] && read_int(CHARGER_TOO, 0) == 1);
 	read_text(STATUS, buf, sizeof buf);
-	*held = *plugged && !strncmp(buf, "Not charging", 12);
+	*held = *plugged && !strncmp(buf, "Not charging", 12) && limit_set();
 	read_text(at(TEST), buf, sizeof buf);
 	if (sscanf(buf, "%d %d %d", &p, &c, &h) >= 2) {
 		*pct = p;

@@ -669,8 +669,10 @@ int main(void)
 		CHECK(rk817_external_status(76000, -300000) == POWER_SUPPLY_STATUS_DISCHARGING &&
 		      rk817_external_status(100000, -300000) == POWER_SUPPLY_STATUS_DISCHARGING,
 		      "a game that draws more than the charger gives: Discharging");
-		/* What a light that is red while it charges must not see under
-		 * 100%: "Not charging", a charge limit's hold (gauge.c) */
+		/* Under 100% a current either way is never "Not charging", the
+		 * word a charge limit's hold has. At 0 exactly it is (below),
+		 * and gauge.c takes that for a hold only with a limit set
+		 * (tools/gauge-run-check.sh) */
 		for (ma = -500; ma <= 500; ma++)
 			if (ma && (rk817_external_status(76000, ma * 1000) == POWER_SUPPLY_STATUS_NOT_CHARGING ||
 				   rk817_external_status(99400, ma * 1000) == POWER_SUPPLY_STATUS_FULL))

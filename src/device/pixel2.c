@@ -3047,8 +3047,11 @@ bool plat_charge_read(ch_reading *r)
 		r->full = !strncmp(st, "Full", 4);
 		/* plastron's rk817 says so while the charge limit holds it, and
 		 * only with its own input in: a board's own charger input alone
-		 * (RK_DC_ONLINE) is no limit's hold */
-		r->held = read_int(RK817_ONLINE) == 1 && !strncmp(st, "Not charging", 12);
+		 * (RK_DC_ONLINE) is no limit's hold. Nor is it one with no limit
+		 * set: the driver says the same until the charge starts, seconds
+		 * after a charger goes in */
+		v = read_int(RK_BATTERY "/charge_control_end_threshold");
+		r->held = v > 0 && v < 100 && read_int(RK817_ONLINE) == 1 && !strncmp(st, "Not charging", 12);
 	}
 	r->kind = r->online ? charge_kind() : CH_UNKNOWN;
 	return true;

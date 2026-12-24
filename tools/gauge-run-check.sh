@@ -64,6 +64,9 @@ tree() { printf '%s\0' "$2" > "$L/device/of_node/led-1/$1"; }
 two() { tree led-high-color red; printf 'green\0blue\0' > "$L/device/of_node/led-1/led-low-color"; }
 none() { rm -f "$L/device/of_node/led-1/led-high-color" "$L/device/of_node/led-1/led-low-color" "$L/device/of_node/led-1/led-goes-dark"; }
 dark() { : > "$L/device/of_node/led-1/led-goes-dark"; }   # a boolean property is an empty file
+# The driver's charge limit, 100 for none, as it starts
+limit() { echo "$1" > "$T/sys/battery/charge_control_end_threshold"; }
+limit 100
 battery() { echo "$1" > "$T/sys/battery/capacity"; echo "$2" > "$T/sys/dc/online"; echo "$3" > "$T/sys/battery/status"; }
 # A charge from the DC port, $1% with $2 mA going in: the battery's status is
 # what the kernel's driver says of it, by its own rule as it stands in its
@@ -113,6 +116,16 @@ on_dc 40 600; hup
 becomes 0 && ok "red at rest, on the charger: green while it charges" || bad "charging: \"$(light)\", not 0"
 on_dc 100 40; hup
 becomes 1 && ok "full: red again" || bad "full: \"$(light)\", not 1"
+on_dc 40 0; hup
+[ "$(cat "$T/sys/battery/status")" = "Not charging" ] && becomes 0 &&
+	ok "a current that reads 0 on the charger (Not charging, no limit set): still charging" ||
+	bad "a current of 0: \"$(cat "$T/sys/battery/status")\", the light \"$(light)\", not 0"
+# A clone whose charger raises both lines, the RK817 charging
+echo 1 > "$T/sys/rk817/online"; battery 40 1 Charging; hup
+becomes 0 && ok "both inputs in, the RK817 charging: green while it charges" || bad "both inputs: \"$(light)\", not 0"
+battery 100 1 Full; hup
+becomes 1 && ok "both inputs in, full: red again" || bad "both inputs, full: \"$(light)\", not 1"
+echo 0 > "$T/sys/rk817/online"
 battery 60 0 Discharging; setting "$NEW"; hup
 becomes 0 && ok "Color back on Green: green" || bad "back to green: \"$(light)\", not 0"
 stop
@@ -185,9 +198,15 @@ echo "a Y3506's tree: the blue alone named, the red not known to light"
 none; tree led-low-color blue; dark; setting "$NEW"; rm "$T/sys/dc/online"; start
 both 0 1 "at rest: the blue"
 on_rk817 40 1 "Not charging"; hup
-both 0 1 "held at the charge limit: the blue"
+both 1 0 "a charger just in, the charge not started, no limit set: the red line up"
 on_rk817 40 1 Charging; hup
-both 1 0 "it charges: the red line up, the blue dark"
+both 1 0 "it charges: the same"
+limit 80; on_rk817 80 1 "Not charging"; hup
+both 0 1 "held at the charge limit (80%): the blue"
+rm "$T/sys/battery/charge_control_end_threshold"; hup
+both 1 0 "a driver with no limit to set: Not charging is no hold"
+limit 100; on_rk817 40 1 Charging; hup
+both 1 0 "and charging again"
 setting "$NEW one=off"; hup
 both 1 1 "Off, it charges: the blue lit too, so the part shows on the light that is sure"
 on_rk817 60 0 Discharging; hup
