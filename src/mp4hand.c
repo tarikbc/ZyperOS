@@ -92,6 +92,12 @@ bool mp4hand_write(const char *path, const mp4hand *h)
 	fputc('\n', f);
 	for (i = 0; i < h->n; i++) fprintf(f, "track\t%s\n", h->track[i]);
 	ok = !ferror(f);
+	/* On the card before it takes the name. One of these files is kept on the
+	 * card for a power-off (the list MP4 goes on with, src/mp4resume.h), and
+	 * the name was given to a file whose bytes were still in memory: power
+	 * cut in the half minute after, the name was an empty file's and the list
+	 * before it was gone. Nothing waits for the one in /tmp, which is memory. */
+	if (ok && (fflush(f) != 0 || fsync(fileno(f)) != 0)) ok = false;
 	if (fclose(f) != 0) ok = false;
 	if (!ok || rename(tmp, path) != 0) {
 		unlink(tmp);
