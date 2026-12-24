@@ -151,7 +151,7 @@ game|gameandwatch|Roms/Game & Watch|mgw|
 game|atari5200|Roms/Atari 5200|a52 bin zip|
 game|vectrex|Roms/Vectrex|vec bin zip|
 game|nes|Roms/NES|nes fds unf unif zip|
-game|msx2|Roms/MSX2|rom mx1 mx2 dsk cas zip|
+game|msx2|Roms/MSX2|rom mx1 mx2 dsk cas m3u zip|
 game|atari7800|Roms/Atari 7800|a78 bin zip|
 game|mastersystem|Roms/Master System|sms zip|
 game|gb|Roms/Game Boy|gb dmg zip|

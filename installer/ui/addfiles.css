@@ -1,0 +1,867 @@
+/* Add Files (Easy and Advanced), the Problem fixer, Review's rows and the
+   rest agreed in the mockup (_mockup/easy-advanced.html), over style.css */
+	.sx { margin-top: 8px; }
+.sx-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 340px; padding: 24px;
+	border: 2px dashed var(--edge); border-radius: var(--radius-panel); color: var(--text-soft); text-align: center; }
+.sx-drop.small { min-height: 0; flex-direction: row; padding: 14px 18px; gap: 14px; justify-content: space-between; }
+.sx-drop b { font-size: var(--title); color: var(--text); }
+.sx-plus { width: 84px; height: 84px; color: var(--accent-ink); }
+.sx-drop.small .sx-plus { width: 34px; height: 34px; }
+.sx-l { display: flex; align-items: center; gap: 12px; }
+.sx-drop.small b { font-size: var(--menu); }
+.sx-drop .sx-sub { font-size: var(--menu); color: var(--text-dim); max-width: 520px; line-height: 1.45; }
+.sx-btns { display: flex; gap: 10px; flex: none; }
+.sx-btns button { white-space: nowrap; }
+.sx-list { margin-top: 14px; border: var(--frame) solid var(--edge); border-radius: var(--radius-row); }
+.sx-row { display: grid; grid-template-columns: 22px 160px minmax(0, 1fr) 150px 170px; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--edge); font-size: var(--meta); }
+.sx-row:first-child { border-top: 0; }
+.sx-row { text-align: left; }
+.sx-head { font-size: var(--meta); color: var(--text-dim); padding-top: 8px; padding-bottom: 8px; }
+.sx-i { color: var(--accent-ink); font-size: var(--menu); text-align: center; }
+/* A pixel icon in place of the mark: on the mark's own line (21.75 px), so
+ * a row is as tall as with the mark, its 20 px in the middle of it */
+.sx-i img.px { display: inline-block; vertical-align: top; margin-top: 1px; image-rendering: pixelated; }
+.sx-row b { color: var(--text); font-weight: 600; }
+.sx-what { color: var(--text-soft); line-height: 1.3; }
+.sx-n { color: var(--text-dim); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sx-to { color: var(--text-dim); text-align: right; line-height: 1.3; }
+.sx-row.bad .sx-i { color: var(--warning); }
+.sx-row.warn { background: color-mix(in srgb, var(--warning) 10%, transparent); }
+.sx-row.warn .sx-i, .sx-row.warn b, .sx-miss { color: var(--warning); }
+.sx-btn { font: inherit; font-size: var(--meta); color: var(--text); background: var(--raised); border: var(--frame) solid var(--edge); border-radius: var(--radius-chip); padding: 4px 9px; cursor: pointer; }
+.sx-fix { background: var(--btn-fill); color: var(--btn-text); border-color: transparent; font-weight: 600; margin-top: 6px; }
+.sx-link { font: inherit; background: none; border: 0; padding: 0; color: var(--accent-ink); cursor: pointer; text-decoration: underline; }
+/* Move to: at the end of each folder's row, in a column of its own */
+
+#av-table .gt-row:has(.mv-menu) { z-index: 30; }
+.mv-b { grid-column: 9; justify-self: end; font: inherit; font-size: var(--meta); color: var(--text-soft); background: var(--raised); border: var(--frame) solid var(--edge); border-radius: var(--radius-chip); padding: 2px 8px; cursor: pointer; white-space: nowrap; }
+.mv-b:hover { color: var(--text); }
+.mv-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--ground); border: var(--frame) solid var(--edge); border-radius: var(--radius-row); padding: 5px; box-shadow: var(--panel-lift); min-width: 150px; text-align: left; }
+.mv-menu div { padding: 6px 10px; border-radius: var(--radius-chip); color: var(--text); font-size: var(--meta); }
+.mv-menu div[data-to]:hover { background: var(--raised); }
+.mv-menu div.on { color: var(--text-dim); }
+.mv-menu small { display: block; color: var(--text-dim); font-size: var(--meta); }
+.is-basic #basic-tiles { display: none !important; }
+.s-mp .mk-mute { width: 24px; height: 24px; padding: 4px; box-sizing: border-box; border-radius: var(--radius-chip); color: var(--text-dim); margin-right: -6px; }
+.s-mp .mk-mute svg { width: 100%; height: 100%; display: block; }
+.s-mp .mk-mute[aria-pressed="true"] { color: var(--text); }
+.s-mp .mk-mute[aria-pressed="true"] .tg-off, .s-mp .mk-mute[aria-pressed="false"] .tg-on { display: none; }
+.s-mp .mk-mute[aria-pressed="false"] + .mp-vol { opacity: .4; }
+.s-mp .mp-t { margin-right: 8px; }
+.mk-noart { display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; box-sizing: border-box; background: linear-gradient(135deg, var(--raised), var(--surface)); }
+.mk-noart span { font-weight: 600; font-size: var(--label); color: var(--text); }
+.mk-noart small { color: var(--text-dim); margin-top: 4px; }
+.mk-artpane { border-top: var(--frame) solid var(--edge); margin-top: 10px; padding-top: 10px; }
+.mk-artpane .src-o + .src-o { margin-top: 2px; }
+.mk-artpane h2.mh { font-size: var(--meta); font-weight: 600; margin: 0 6px 4px; line-height: 1.45; }
+.mk-artbar { display: block; margin: 8px 0 2px; }
+/* Audio and Video's + Add first, where Games' and BIOS's are; then the part's name */
+#pop-av .av-top .add-b { order: -1; }
+#pop-av .av-top b { margin-left: 4px; }
+/* the Media pane as one table */
+#pop-media.mk-one #media-looking, #pop-media.mk-one #media-head, #pop-media.mk-one #dl-pane, #pop-media.mk-one .mk-artpane, #pop-media.mk-one #media-none { display: none !important; }
+#pop-media.mk-one #media-pane[hidden] { display: block !important; } /* one pane for both lists: the card's box art no longer stands in for it */
+#pop-media.mk-one .media-row { display: grid; grid-template-columns: 34px minmax(80px, 1fr) 80px 52px 112px; gap: 6px; }
+#pop-media.mk-one .media-row select { width: 112px; }
+.mk-mgo button, .mk-mgo .mk-kept, .mk-mgo .mk-kept * { white-space: nowrap; }
+#pop-media.mk-one .media-row .media-what { width: auto !important; margin: 0 !important; text-align: right; }
+#pop-media.mk-one .media-cols .media-col-copy { grid-column: 1; }
+#pop-media.mk-one .mk-miss { text-align: right; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+#pop-media.mk-one .media-row.mk-artrow { border-top: var(--frame) solid var(--edge); }
+.mk-mfoot { margin-top: 10px; padding-top: 10px; border-top: var(--frame) solid var(--edge); }
+.mk-mfoot .dl-row { margin-bottom: 6px; }
+.mk-src { font-size: var(--meta); color: var(--text-soft); margin: 2px 0 8px; }
+.mk-src .src-h { text-transform: uppercase; font-size: var(--meta); letter-spacing: .4px; color: var(--text-dim); margin-right: 6px; }
+.mk-dlwhat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: var(--meta); margin: 0 0 8px; }
+.mk-dlwhat .src-h { text-transform: uppercase; font-size: var(--meta); letter-spacing: .4px; color: var(--text-dim); }
+.mk-dlwhat label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.mk-dlwhat .mk-dln { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.mk-dlwhat .mk-na { color: var(--text-dim); }
+.mk-dlwhat .mk-ss { font-size: var(--meta); }
+/* nothing moves: each line keeps its height, the button its width */
+/* the note takes no room until it has something to say; the pane then grows to fit it, animated */
+.mk-mwhy, .mk-mwhy:empty { display: block !important; overflow: hidden; margin: 0 !important; padding: 0 0 6px; text-align: left !important; }
+.mk-mwhy:empty { padding: 0; }
+.mk-mfoot .seg button { min-width: 76px; }
+.mk-mstat { display: flex; align-items: center; gap: 10px; height: 20px; margin: 2px 0 6px; }
+.mk-mbar { display: block; flex: none; width: 110px; margin: 0; }
+.mk-mstat .mk-said { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--meta); color: var(--text-soft); }
+.mk-dlwhat .mk-dln { display: inline-block; min-width: 3ch; }
+.mk-mgo { min-height: 2.9em; }
+.mk-slot { flex: none; width: 190px; display: flex; justify-content: flex-end; }
+.mk-slot button { width: 100%; height: 42px; box-sizing: border-box; }
+.mk-mgo .mk-kept { flex: 1; min-width: 0; white-space: normal !important; }
+.mk-mgo .mk-kept * { white-space: normal !important; }
+.mk-mgo .mk-kept .dl-clear { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+.mk-mgo .mk-kept .dl-clear > * { white-space: nowrap !important; }
+.mk-mgo { display: flex; align-items: center; gap: 10px; }
+.mk-mgo .mk-kept { margin-right: auto; font-size: var(--meta); }
+.mk-mgo .mk-said { font-size: var(--meta); color: var(--text-soft); }
+/* games lists: Status after Name */
+/* (the user, 2026-12-23: room between the columns, and in a narrow window fewer of them, so the names keep theirs) */
+.gt.mk-st:not(.gt-oncard):not(.erased) .gt-row { gap: 10px; grid-template-columns: 26px 12px minmax(120px, 1fr) 88px 48px 58px 100px 78px 44px 60px; }
+.gt.mk-st.erased .gt-row { gap: 10px; grid-template-columns: 26px 12px minmax(120px, 1fr) 88px 48px 58px 100px 44px 60px; }
+/* (Compressed stays at every width: it is what the player picks by. Type, Art and Video go first; the user, 2026-12-23) */
+@media (max-width: 899px) {
+	.gt.mk-st:not(.gt-oncard):not(.erased) .gt-row { grid-template-columns: 26px 12px minmax(120px, 1fr) 88px 58px 100px 78px; } .gt.mk-st.erased .gt-row { grid-template-columns: 26px 12px minmax(120px, 1fr) 88px 58px 100px; }
+	.gt.mk-st:not(.gt-oncard) :is(.gt-head, .gt-game) > :is(:nth-child(5), :nth-child(9), :nth-child(10)) { display: none; }
+}
+@media (max-width: 759px) {
+	.gt.mk-st:not(.gt-oncard):not(.erased) .gt-row { gap: 8px; grid-template-columns: 26px 12px minmax(120px, 1fr) 84px 54px 100px 60px; } .gt.mk-st.erased .gt-row { gap: 8px; grid-template-columns: 26px 12px minmax(120px, 1fr) 84px 54px 100px; }
+	.gt.mk-st .gt-head .ii { display: none; }
+	#gt-tools { flex-wrap: wrap; } #gt-tools > #gt-search { order: 8 !important; flex: 1 1 60% !important; width: auto !important; max-width: none !important; } #gt-tools > :is(.mk-filter, #mk-filter) { order: 9 !important; }
+}
+.gt-view button > :is(span, small, i, b):last-child:not(:first-child) { margin-left: 7px; }
+/* a New Install has no On card column: its heading's ⓘ box goes with it (it held a column, and Video wrapped) */
+.gt.erased .gt-head .mk-iih:has(> [data-sort="card"]) { display: none; }
+/* (nothing is selected in the card's list: no column for a checkbox) */
+.gt.mk-st.gt-oncard .gt-row { gap: 10px; grid-template-columns: 12px minmax(120px, 1fr) 88px 48px 58px 84px 64px 62px 44px 60px; } .gt.mk-st.gt-oncard .gt-row > .gt-tick { display: none; }
+@media (max-width: 899px) { .gt.mk-st.gt-oncard .gt-row { grid-template-columns: 12px minmax(120px, 1fr) 88px 48px 58px 64px 62px 44px 60px; } .gt.mk-st.gt-oncard :is(.gt-head, .gt-game) > :nth-child(7) { display: none; } }
+@media (max-width: 759px) { .gt.mk-st.gt-oncard .gt-row { grid-template-columns: 12px minmax(120px, 1fr) 84px 58px 42px 26px 38px; } .gt.mk-st.gt-oncard :is(.gt-head, .gt-game) > :is(:nth-child(5), :nth-child(8)) { display: none; } }
+.mk-stc { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+.mk-stc .gt-prob { padding: 0; font-size: var(--meta); color: var(--warning); }
+.mk-stc .gt-dup { color: var(--warning); }
+.mk-sth { justify-self: center; padding: 0 !important; font-size: var(--meta); color: var(--text-dim); }
+.mk-sth.on { color: var(--warning); }
+.mk-stc { justify-content: flex-start; margin-left: -2px; overflow: visible; }
+.mk-sth { margin-left: -1px; }
+/* nothing wrong: a small, quiet green dot where a status would be */
+.mk-stc:empty::before { content: ""; width: 5px; height: 5px; margin-left: 4px; border-radius: 50%; background: var(--accent); opacity: .5; }
+.mk-stc .gt-prob { font-size: var(--meta); line-height: 1; }
+.mk-stc .gt-dup { font-size: var(--meta); line-height: 1; cursor: default; }
+/* names start in one place: the › in a slot every row has; ★ at the end, beside ⓘ */
+.gt.mk-st .gt-game .gt-name { margin-left: -6px; column-gap: 4px; }
+.gt.mk-st .gt-game .gt-name:not(:has(.gt-discs)) > .gt-title { margin-left: 14px; }
+.gt.mk-st .gt-game .gt-name .gt-discs { width: 10px; flex: none; padding: 0; text-align: center; }
+.gt.mk-st .gt-game .gt-name .gt-fav { order: 5; margin: 0 2px 0 auto; }
+.gt.mk-st .gt-game .gt-name .gt-fav ~ .row-i { margin-left: 0; }
+.gt.mk-st .gt-game .gt-name .row-i { order: 6; }
+.gt.mk-st .gt-game .gt-name .gt-title { order: 1; }
+.gt.mk-st .gt-game .gt-name .gt-discs { order: 0; }
+.mk-bios { border: 0; background: none; padding: 0 2px; margin-left: 2px; color: var(--warning); font: inherit; font-size: var(--meta); cursor: pointer; white-space: nowrap; }
+.mk-bios:hover { text-decoration: underline; }
+.mk-gst { color: var(--warning); font-size: var(--meta); margin-left: 2px; white-space: nowrap; }
+/* a new ring comes in: it grows from its ring, its words slide in (after the others, so nothing moves) */
+@keyframes mk-ring-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes mk-ring-pop { 0% { transform: scale(.2) rotate(-90deg); } 70% { transform: scale(1.15) rotate(0); } 100% { transform: scale(1); } }
+#status-line .st-job { animation: mk-ring-in .45s cubic-bezier(.2,.8,.3,1) both; }
+#status-line .st-job .st-ring { animation: mk-ring-pop .5s cubic-bezier(.2,.8,.3,1) both; transform-origin: center; }
+#status-line .st-job[data-key="index"].is-turn .st-ring { animation: mk-ring-pop .5s cubic-bezier(.2,.8,.3,1) both, st-spin 1.1s linear .5s infinite; }
+@media (prefers-reduced-motion: reduce) { #status-line .st-job, #status-line .st-job .st-ring { animation: none; } }
+/* a status ring just completed: it and its words glow and pulse for 5 seconds; then the short name only */
+/* (the ring's entrance kept in the list, so ending the glow doesn't play it again) */
+#status-line .st-job[data-mk="glow"] { animation: mk-ring-in .45s cubic-bezier(.2,.8,.3,1) both, mk-stglow 1.65s ease-in-out 2; }
+#status-line .st-job .st-label { display: inline-block; }
+/* while a ring widens on a spring, its words may show a little past its edge rather than be cut off when it swings back */
+#status-line .st-job { overflow-clip-margin: 12px; }
+#status-line .st-job[data-mk="glow"] .st-ring { filter: drop-shadow(0 0 4px var(--accent)); }
+@keyframes mk-stglow { 0%, 100% { text-shadow: 0 0 0 transparent; } 50% { text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 80%, transparent); color: var(--text); } }
+#status-line .st-job[data-mk="min"] .st-label, #status-line .st-job[data-mk="min"] .pct { display: none; }
+#status-line .st-job .mk-sts { display: none; }
+#status-line .st-job[data-mk="min"] .mk-sts { display: inline-block; }
+@media (prefers-reduced-motion: reduce) { #status-line .st-job[data-mk="glow"] { animation: none; } }
+
+/* (2) an empty picture box: a stand-in the size of the picture (box art 3:4, video 4:3), its words and links inside, so every sheet has one layout */
+#sheet .s-pic.tall .s-pic-box.empty { aspect-ratio: 3 / 4 !important; min-height: 0 !important; }
+#sheet .s-pic:not(.tall) .s-pic-box.empty { aspect-ratio: 4 / 3 !important; }
+#sheet .s-pic-box.empty { border: 1px dashed var(--edge); background: color-mix(in srgb, var(--raised) 70%, transparent); }
+#sheet .s-pic-box.empty .s-none { color: var(--text-dim); }
+/* .m3u */
+.mk-pl .s-sa { margin-left: 8px; font-weight: 400; font-size: var(--meta); }
+.mk-pl-bad { color: var(--warning); } .mk-pl-ok { color: var(--accent-ink); }
+.mk-pl-top { display: flex; align-items: center; gap: 14px; margin: 4px 0 6px; font-size: var(--meta); }
+.mk-pl-top .s-mono { flex: 1; min-width: 0; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-pl-list { margin: 0; padding: 0 0 0 22px; font-size: var(--meta); }
+.mk-pl-list li { padding: 3px 0; } .mk-pl-list li .mk-pl-st { margin-left: 10px; color: var(--accent-ink); }
+.mk-pl-list li.bad, .mk-pl-list li.bad .mk-pl-st, .mk-m3u li.bad .mk-pl-st { color: var(--warning); }
+.mk-pl-text { margin: 0; padding: 8px 10px; background: var(--raised); border-radius: var(--radius-row); font-size: var(--meta); white-space: pre-wrap; }
+.mk-m3u { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: rgb(0 0 0 / .45); border-radius: inherit; }
+#sheet { position: relative; }
+.mk-m3u.over { position: fixed; z-index: 250; border-radius: 0; }
+.mk-m3u-ord li.gap { border-style: dashed; color: var(--text-soft); }
+.mk-m3u-ord li.gap .mk-f { font-style: italic; }
+.mk-m3u-ord li.gap { cursor: default; }
+.mk-m3u-ord li.gap .mk-f { flex: 1; }
+.mk-m3u-ord li.gap button.mk-pick { width: auto; padding: 0 8px; white-space: nowrap; flex: none; font-size: var(--meta); color: var(--accent-ink); }
+.mk-m3u-card { width: min(560px, 92%); max-height: 88%; overflow: auto; padding: 18px 20px; border-radius: var(--radius-panel); background: var(--surface); border: var(--frame) solid var(--edge); box-shadow: 0 20px 60px rgb(0 0 0 / .5); }
+.mk-m3u-card h3 { margin: 0 0 6px; font-size: var(--label); }
+.mk-m3u-why { margin: 0 0 12px; font-size: var(--meta); color: var(--text-soft); }
+.mk-m3u-name { display: flex; align-items: center; gap: 8px; font-size: var(--meta); color: var(--text-soft); margin-bottom: 14px; }
+.mk-m3u-name input { flex: 1; min-width: 0; padding: 6px 8px; border-radius: var(--radius-row); border: var(--frame) solid var(--edge); background: var(--raised); color: var(--text); font: inherit; font-size: var(--meta); }
+.mk-m3u-h { font-size: var(--meta); text-transform: uppercase; letter-spacing: .4px; color: var(--text-dim); margin: 10px 0 6px; display: flex; gap: 8px; }
+.mk-m3u-h span { text-transform: none; letter-spacing: 0; }
+.mk-m3u-ord, .mk-m3u-more { list-style: none; margin: 0; padding: 0; font-size: var(--meta); }
+.mk-m3u-ord li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-bottom: 4px; border-radius: var(--radius-row); background: var(--raised); cursor: grab; }
+.mk-m3u-ord li.drag { opacity: .5; }
+.mk-grip { color: var(--text-dim); letter-spacing: -2px; }
+.mk-n { width: 16px; text-align: right; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.mk-f { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-m3u-ord button { all: unset; cursor: pointer; width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: var(--radius-chip); color: var(--text-soft); font-size: var(--meta); }
+.mk-m3u-ord button:hover:not([disabled]) { background: var(--edge); color: var(--text); }
+.mk-m3u-ord button[disabled] { opacity: .3; cursor: default; }
+.mk-m3u-more li { padding: 3px 0; } .mk-m3u-more label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.mk-m3u-more .mk-none { color: var(--text-dim); }
+.mk-m3u-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+/* the sheet's fields in one grid: every label the same width, every row the same height, values on one line with their links */
+#sheet table.s-facts { border-collapse: collapse; width: 100%; table-layout: fixed; }
+#sheet table.s-facts th { width: 112px; text-align: left; vertical-align: middle; padding: 0 12px 0 0; height: 26px; font-weight: 400; }
+#sheet table.s-facts td { vertical-align: middle; padding: 0; height: 26px; }
+#sheet table.s-facts td :is(button, .link, a) { vertical-align: baseline; margin: 0 !important; padding: 0 !important; }
+#sheet table.s-facts td.s-mono > button { font-family: inherit; }
+#sheet .s-sec > p.s-note, #sheet .mk-pl-top, #sheet .s-hist { margin-left: 0; }
+#sheet .s-sec > p.s-note { min-height: 26px; display: flex; align-items: center; margin: 0; }
+#sheet table.s-parts { border-collapse: collapse; width: 100%; table-layout: fixed; }
+#sheet table.s-parts th, #sheet table.s-parts td { height: 26px; vertical-align: middle; padding: 0 12px 0 0; text-align: left; }
+#sheet table.s-parts tr > :first-child { width: 112px; }
+#sheet table.s-parts tr > :last-child { width: 90px; text-align: right; padding-right: 0; }
+#sheet .mk-pl-list { padding-left: 0; list-style: none; counter-reset: pl; }
+#sheet .mk-pl-list li { display: grid; grid-template-columns: 112px minmax(0, 1fr) 90px; align-items: center; height: 26px; padding: 0; counter-increment: pl; }
+#sheet .mk-pl-list li::before { content: "Disc " counter(pl); color: var(--text-dim); }
+#sheet .mk-pl-list li .mk-pl-st { margin: 0; text-align: right; }
+#sheet .mk-pl-top { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto auto; gap: 0; height: 26px; margin: 0; }
+#sheet .mk-pl-top .link { margin-left: 18px !important; }
+#sheet .mk-pl-top::before { content: "File"; color: var(--text-dim); }
+#sheet .s-right { min-width: 0; }
+#sheet table.s-facts td.s-mono > button { padding: 0 !important; margin: 0 !important; }
+/* Audio and Video: chevrons and status share one column. A folder's or part's chevron is green (all plays) or the warning color; a file's status sits in the chevron's place */
+#av-table .gt-name { position: relative; }
+#av-table .gt-name > .mk-avst { position: absolute; left: var(--mk-cvx, 0px); top: 50%; transform: translateY(-50%); width: 12px; display: flex; justify-content: center; font-size: var(--meta); line-height: 1; }
+#av-table .mk-avst.bad { color: var(--warning); }
+#av-table .mk-avst.conv { color: var(--text-soft); }
+#av-table .mk-avst.ok:empty::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); opacity: .5; }
+#av-table .mk-cv-ok { color: var(--accent-ink) !important; }
+#av-table .mk-cv-bad { color: var(--warning) !important; }
+#av-table .mk-avsth { display: inline-block; width: 12px; margin: 0 4px 0 0; font-size: var(--meta); color: var(--text-dim); }
+#av-table .gt-name .av-bad, #av-table .gt-name .av-conv { display: none !important; }
+#av-table .mk-gst { margin: 0 6px 0 2px; }
+.mk-sti { font-size: var(--meta); line-height: 1; }
+.mk-stc .gt-dup { background: none !important; border: 0 !important; padding: 0 !important; border-radius: 0 !important; box-shadow: none !important; font-size: var(--meta) !important; color: var(--warning) !important; }
+.mk-st-bios { color: var(--warning); font-size: var(--meta); }
+.mk-st-repl { color: var(--warning); opacity: .85; }
+.mk-st-make, .mk-st-could { color: var(--text-soft); }
+.mk-st-same { color: var(--accent-ink); }
+.mk-stc:has(.mk-sti)::before, .mk-stc:has(.gt-prob:not([hidden]))::before, .mk-stc:has(.gt-dup:not([hidden]))::before { display: none; }
+.mk-stc:not(:has(.mk-sti, .gt-prob:not([hidden]), .gt-dup:not([hidden])))::before { content: ""; width: 5px; height: 5px; margin-left: 4px; border-radius: 50%; background: var(--accent); opacity: .5; }
+/* chevrons easier to see: larger, heavier, brighter (the audio list's green or warning chevrons keep their color) */
+.gt-discs, .gt-chev { font-size: var(--label) !important; font-weight: 600; line-height: 1; color: var(--text-soft); }
+.gt-discs:hover, .gt-chev:hover, .gt-group:hover .gt-chev { color: var(--text); }
+/* systems above their games: each system row one solid color, its own; the name bold and larger on it; no bar, no line, no fade */
+.gt-body > .gt-group { min-height: 40px; margin-top: 12px; border-radius: var(--radius-row); background: color-mix(in srgb, var(--sys) 26%, var(--surface)) !important; box-shadow: none !important; }
+.gt-body > .gt-group:first-child { margin-top: 0; }
+.gt-body > .gt-group .gt-title { font-size: var(--menu); font-weight: 600; color: var(--text) !important; }
+.gt-body > .gt-group .gt-chev, .gt-body > .gt-group .gt-count { color: color-mix(in srgb, var(--text) 80%, transparent) !important; }
+.gt-body > .gt-group .mk-gst, .gt-body > .gt-group .mk-bios { color: var(--light); }
+.gt-body > .gt-game:not(.on) { background: linear-gradient(90deg, color-mix(in srgb, var(--sys, var(--text-dim)) 8%, color-mix(in srgb, var(--surface) 55%, transparent)) 0, color-mix(in srgb, var(--surface) 55%, transparent) 160px) !important; }
+/* tabs that look like tabs before they're clicked: each a raised tab with an edge, the open one joined to its pane */
+.src-row .src-btn:not(.src-extra) { background: color-mix(in srgb, var(--raised) 75%, transparent) !important; border-color: var(--edge) !important; color: var(--text) !important; }
+.src-row .src-btn:not(.src-extra):hover { background: var(--edge) !important; }
+.src-row .src-btn[aria-expanded="true"]:not(.src-extra) { background: var(--surface) !important; }
+.src-row .src-btn:not(.src-extra)::before { content: none; }
+.src-row .src-btn:not(.src-extra) .mk-caret { margin-left: 3px; font-size: var(--meta); color: var(--text-dim); transition: transform .35s var(--mk-spring); }
+.src-row .src-btn[aria-expanded="true"]:not(.src-extra) .mk-caret { transform: rotate(180deg); }
+/* album and folder names a step in from their type (Music, Audiobooks…), a third of the way to the tracks; the chevron stays in the status column */
+/* markers step in by level, each just before its own name: the type's chevron, then an album's chevron 13 px in (its color its songs' status), then a song's status 13 px further, its ▶ after it */
+#av-body .av-item:not(.mk-file) .gt-discs { margin-left: 13px; }
+#av-body .av-item .gt-title, #av-body .gt-row[data-mk] .gt-title { margin-left: 1px; }
+#av-body .av-track .mk-avst { left: calc(var(--mk-cvx, 0px) + 26px) !important; }
+#av-body .av-track .gt-name > .av-play, #av-body .av-track .gt-name > .av-play-gap { margin-left: 20px; }
+/* album and folder names a step dimmer than the type's and the tracks' */
+#av-body .av-item:not(.mk-file) .gt-title { color: var(--text-soft) !important; }
+/* each song's play button always there, dimmed; full when the pointer is on it (or it's playing) */
+#av-table .av-play { opacity: .35 !important; }
+#av-table .av-play:hover, #av-table .av-play:focus-visible, #av-table .av-play.on { opacity: 1 !important; }
+/* three steps of brightness: the type (Music, Audiobooks…) brightest, its albums and folders between, their tracks dimmest */
+/* Audio and Video's levels as the games': a type as a system, an album or a loose file as a game (the same tint and fade), a song or video inside one darker */
+#av-body > .av-item:not(.gt-group):not(.on) { background: linear-gradient(90deg, color-mix(in srgb, var(--sys, var(--text-dim)) 8%, color-mix(in srgb, var(--surface) 55%, transparent)) 0, color-mix(in srgb, var(--surface) 55%, transparent) 160px) !important; }
+/* games lists, markers by level as on the Audio side: the system's chevron at the status column; a game's status 13 px in, under the system's name, then its disc chevron and name; a disc's name a step further */
+.gt-body > .gt-game .mk-stc { justify-content: center !important; position: relative; left: 14px; }
+/* no status heading: the Name heading sits over the game names */
+.gt-head .mk-sth { visibility: hidden !important; pointer-events: none; }
+#av-table .gt-head .mk-avsth { display: none !important; }
+#av-table .gt-head > :nth-child(2) { padding-left: 20px; }
+#games-table .gt-head .mk-sth + .gt-sort, #card-table .gt-head .mk-sth + .gt-sort { padding-left: 28px; }
+.gt-body:not(#av-body) > .gt-game .gt-name { padding-left: 18px; }
+.gt-body > .gt-disc .gt-name { position: relative; left: 27px; overflow: visible; }
+/* the Name heading's sort menu */
+.mk-nmenu { all: unset; position: relative; margin-left: 4px; padding: 0 4px; border-radius: var(--radius-chip); font-size: var(--meta); color: var(--text-dim); cursor: pointer; justify-self: start; white-space: nowrap; }
+.mk-nmenu:hover { color: var(--text); background: var(--raised); }
+.mk-nmenu.on { color: var(--warning); }
+.gt-sort:has(.mk-nmenu.on)::after, .gt-sort:has(.mk-nmenu.on)::before { display: none !important; }
+.gt-sort:has(.mk-nmenu) { display: inline-flex; align-items: center; }
+.gt-sort:has(.mk-nmenu)::after { order: 1; }
+.mk-nmenu { order: 2; }
+.mk-sortmenu { left: 0; right: auto; min-width: 190px; font-weight: 400; }
+.mk-sortmenu div { cursor: pointer; }
+.mk-sortmenu div:hover { background: var(--raised); }
+/* the status filter chips, beside Find; the card's own Problems button gives way to them */
+#ct-probs { display: none !important; }
+.mk-filter { position: relative; display: inline-flex; align-items: center; gap: 2px; }
+.mk-fbtn { display: inline-flex; align-items: center; gap: 6px; }
+.mk-fbtn.on { color: var(--on-accent) !important; background: var(--accent) !important; border-color: var(--accent-ink) !important; }
+.mk-fclear { all: unset; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; color: var(--text-dim); cursor: pointer; font-size: var(--menu); }
+.mk-fclear:hover { color: var(--text); background: var(--raised); }
+/* (Clear is in the Filter menu: no × beside the icon, so it's the icon's width alone) */
+.mk-fclear, .mk-fclear[hidden] { display: none !important; }
+/* one width whatever it says, so nothing beside it moves */
+.mk-fbtn { width: 34px; padding: 0 !important; box-sizing: border-box; justify-content: center; position: relative; }
+.mk-fbtn svg { width: 16px; height: 16px; }
+.mk-fbtn .mk-flabel { display: none; }
+/* how many filters are on, as a small badge on the icon */
+.mk-fbtn .mk-fn { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: var(--radius-row); background: var(--accent); color: var(--on-accent); font-size: var(--meta); font-weight: 600; line-height: 16px; text-align: center; }
+.mk-fbtn .mk-fn[hidden] { display: none; }
+.mk-fmenu { left: 0; right: auto; min-width: 230px; }
+/* (on the window, under the Filter button: addfiles.js fOpenMenu places it) */
+.mk-fmenu.mk-fmenu-out { position: fixed; right: auto; }
+.mk-fhead { font-size: var(--meta) !important; color: var(--text-dim) !important; text-transform: uppercase; letter-spacing: .04em; padding: 4px 10px 2px !important; }
+.mk-fopt { display: grid; grid-template-columns: 16px 16px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--radius-chip); font-size: var(--meta); cursor: pointer; }
+.mk-fopt:hover { background: var(--raised); }
+.sx-sysm .mk-fopt { grid-template-columns: 16px 1fr; }
+.mk-fopt i { font-style: normal; text-align: center; }
+.mk-fopt b { font-weight: 600; color: var(--text-dim); }
+.mk-chip-prob i { color: var(--warning); }
+.mk-chip-dup i, .mk-chip-repl i { color: #e0a060; }
+.mk-fnone { color: var(--text-dim) !important; }
+.mk-ffoot { display: flex !important; justify-content: space-between; align-items: center; margin-top: 4px; padding: 6px 4px 2px 10px !important; border-top: var(--frame) solid var(--edge); }
+.mk-fall { all: unset; font-size: var(--meta); color: var(--accent-ink); cursor: pointer; }
+.mk-fgo { all: unset; padding: 3px 12px; border-radius: var(--radius-chip); font-size: var(--meta); font-weight: 600; color: var(--btn-text); background: var(--btn-fill); cursor: pointer; }
+.mk-fgo:hover { filter: brightness(1.08); }
+.mk-fall:disabled { color: var(--text-dim); cursor: default; }
+/* Add Files, Advanced: everything above a list stays put; only the list's rows scroll, under its heading row */
+#main[data-step="games"]:not(:has(#basic:not([hidden]):not([style*="none"]))) { overflow: hidden !important; }
+#main[data-step="games"] > .step:not([hidden]):has(> .gt:not([hidden])) { height: 100%; display: flex; flex-direction: column; }
+#main[data-step="games"] > .step:not([hidden]) > * { flex: none; }
+#main[data-step="games"] > .step:not([hidden]) > .gt:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#main[data-step="games"] .gt:not([hidden]) > .gt-head { flex: none; }
+#main[data-step="games"] .gt:not([hidden]) > .gt-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#main[data-step="games"] .gt:not([hidden]) > .gt-body { padding-top: 0; }
+/* on Add Files, a compact header: the lockup beside the Mac's window buttons, not below them; smaller; the step on one line; the step bar closer */
+body.mk-small header.top { padding: 8px var(--pad) 4px 84px !important; gap: 10px !important; min-height: 32px; }
+body.mk-small header.top .logo { height: 26px !important; }
+body.mk-small header.top .product { padding-top: 2px !important; font-size: var(--menu); }
+body.mk-small header.top .sound-tg { padding-top: 0 !important; }
+body.mk-small header.top .tg { width: 22px; height: 22px; padding: 3px; }
+body.mk-small header.top .where { padding-top: 0 !important; display: flex; align-items: baseline; gap: 8px; }
+body.mk-small header.top .where b { display: inline !important; font-size: var(--menu); }
+/* (no !important: it would override the animation) */
+body.mk-small nav.track { padding-bottom: 4px; }
+header.top { position: relative; }
+/* the toolbar between the tabs and the list: one row */
+#gt-labels { display: none !important; }
+#gt-tools { flex-wrap: wrap !important; align-items: center !important; gap: 8px !important; row-gap: 8px !important; }
+#gt-tools .gt-brk, #gt-tools .gt-hide { display: none !important; }
+#gt-tools > #games-view { order: 1; } #gt-tools > #list-kind { order: 2; } #gt-tools > .mk-filter { order: 5; margin-left: -4px; }
+#gt-tools > #gt-search { order: 3; flex: 1 1 140px; min-width: 110px; max-width: 240px; }
+#list-kind button { flex: none !important; }
+#gt-tools > #list-kind, #gt-tools > #games-view { min-width: 0 !important; }
+#gt-tools > #ct-del, #gt-tools > #hl-bar { order: 6; }
+#gt-tools > #gt-free { order: 9; margin-left: auto; flex: none; white-space: nowrap; width: 128px !important; justify-content: flex-end; }
+#gt-tools > .gt-count { order: 8; }
+/* free space beside Folders; search and Filter at the right end */
+#gt-tools > #gt-free { order: 3 !important; margin-left: 4px !important; justify-content: flex-start !important; width: auto !important; }
+/* the search box takes the rest of the row */
+#gt-tools > #gt-search { order: 10 !important; margin-left: 4px !important; flex: 1 1 0 !important; min-width: 0 !important; max-width: none !important; width: auto !important; }
+#gt-tools > #gt-search, #gt-tools > .mk-filter { transition: flex-grow 1s var(--mk-jiggle), max-width 1s var(--mk-jiggle), padding 1s var(--mk-jiggle), opacity .2s, border-width .26s, margin 1s var(--mk-jiggle); }
+#gt-tools > #gt-search.mk-srchoff { flex-grow: 0 !important; padding-left: 0 !important; padding-right: 0 !important; border-width: 0 !important; opacity: 0; pointer-events: none; }
+#gt-tools > .mk-filter { max-width: 100px; overflow: hidden; }
+/* Group by system: lit softly while on (its usual state), not filled as a filter is */
+.mk-gbtn.mk-gon { color: var(--accent-ink) !important; border-color: color-mix(in srgb, var(--accent-ink) 45%, transparent) !important; }
+#gt-tools > .mk-filter.mk-srchoff { max-width: 0; opacity: 0; pointer-events: none; margin-left: -8px !important; }
+@media (prefers-reduced-motion: reduce) { #gt-tools > #gt-search, #gt-tools > .mk-filter { transition: none; } }
+#gt-tools > .mk-filter { order: 11 !important; }
+.mk-fhide { border-bottom: var(--frame) solid var(--edge); border-radius: var(--radius-chip) var(--radius-chip) 0 0 !important; margin-bottom: 4px; }
+.mk-fhide i { color: var(--accent-ink); }
+/* no Compress now on Add Files: compressing starts on its own once Compression Settings is passed */
+#cz, #cz-pop { display: none !important; }
+/* a film's poster, and TMDB's matches */
+.mk-isheet .s-pic-box.mk-poster { aspect-ratio: 2 / 3; height: auto; width: 62%; margin: 0 auto; }
+.mk-isheet .s-pics { display: flex; flex-direction: column; gap: 12px; }
+.mk-lk { position: absolute; inset: 0; background: rgba(var(--ink-rgb), var(--scrim-menu)); display: grid; place-items: center; z-index: 5; border-radius: inherit; }
+.mk-lk-box { width: min(560px, 92%); max-height: 86%; display: flex; flex-direction: column; gap: 10px; background: var(--panel, #1d1d1d); border: 1px solid var(--line); border-radius: var(--radius-row); padding: 16px; box-shadow: var(--panel-lift); }
+.mk-lk-top { display: flex; justify-content: space-between; align-items: center; }
+.mk-lk-list { overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.mk-lk-m { display: flex; gap: 12px; text-align: left; background: var(--raised); border: 1px solid transparent; border-radius: var(--radius-row); padding: 8px; color: var(--text); font: inherit; cursor: pointer; }
+.mk-lk-m:hover, .mk-lk-m:focus-visible { border-color: var(--accent-ink); }
+.mk-lk-m img { width: 46px; height: 69px; border-radius: var(--radius-chip); flex: none; }
+.mk-lk-m span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mk-lk-m i { font-style: normal; color: var(--text-dim); font-size: var(--meta); }
+.mk-lk-m small { color: var(--text-soft); font-size: var(--meta); line-height: 1.35; }
+.mk-lk-none { color: var(--text-dim); margin: 8px 2px; }
+.mk-lk-credit { margin: 2px 0 0; font-size: var(--meta); color: var(--text-dim); display: flex; align-items: center; gap: 8px; }
+.mk-tmdb { display: inline-block; font-weight: 600; font-size: var(--meta); letter-spacing: .04em; color: #0d253f; background: linear-gradient(90deg, #90cea1, #01b4e4); border-radius: var(--radius-chip); padding: 1px 6px; margin-right: 6px; }
+.mk-isheet { position: relative; }
+.mk-lk.mk-lk-page { position: fixed; z-index: 1000; border-radius: 0; }
+.mk-pickall { display: block; margin: -4px 0 8px; font-size: var(--meta); }
+/* the Media pane names no sources: they show in the info panes */
+#media-pane .dl-src, #pop-media .dl-src { display: none !important; }
+.mk-tabdl { margin-left: 6px; font-size: var(--meta); color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.mk-lk-sub { margin: -4px 0 0; color: var(--text-dim); font-size: var(--meta); }
+.mk-lk-m img.mk-sqimg { width: 64px; height: 64px; }
+/* the picker stays put from one item to the next: a fixed place and height; only its list changes */
+.mk-lk { place-items: start center !important; padding-top: 12vh; box-sizing: border-box; }
+.mk-lk:not(.mk-lk-page) { padding-top: 64px; }
+.mk-lk-box { max-height: 76vh !important; box-sizing: border-box; overflow: hidden; }
+.mk-lk-more { align-self: flex-start; margin: 2px 0 0 2px; font-size: var(--meta); }
+.mk-lk-list { flex: 1 1 auto; min-height: 0; align-content: start; }
+.mk-lk-credit, .mk-lk-sub { flex: none; }
+#src-bios #bios-sum { display: none !important; }
+.mk-biostri { color: var(--warning); margin-left: 6px; font-size: var(--meta); line-height: 1; }
+.mk-choosemk { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 6px; border-radius: 50%; background: var(--accent); color: #111; font-size: var(--meta); font-weight: 600; line-height: 1; }
+.mk-warnmk { color: var(--warning); margin-left: 6px; font-size: var(--meta); line-height: 1; }
+.src-btn .mk-warnmk, .src-btn .mk-choosemk, .src-btn .mk-biostri { cursor: pointer; }
+.src-btn .mk-warnmk:hover, .src-btn .mk-biostri:hover { filter: brightness(1.3); }
+.src-btn .mk-choosemk:hover { filter: brightness(1.15); }
+.mk-lk-m.mk-fx { cursor: default; }
+/* the tab marks close together, and close to the tab's count */
+.src-btn .mk-warnmk, .src-btn .mk-choosemk, .src-btn .mk-biostri { margin-left: 0 !important; }
+.src-btn .mk-warnmk + .mk-choosemk { margin-left: -3px !important; }
+/* the tabs have no ▾: clicking one opens its pane */
+.src-btn .mk-caret { display: none !important; }
+#mk-mvbar button:disabled { opacity: .32; cursor: default; }
+.mk-lk-skip { margin-left: auto; font-size: var(--meta); }
+.mk-lk-top { gap: 8px; justify-content: flex-start !important; }
+.mk-lk-top > b { flex: 1 1 auto; min-width: 0; }
+.mk-lk-nav { display: inline-flex; gap: 2px; flex: none; }
+.mk-lk-nav .s-nav:disabled { opacity: .3; cursor: default; }
+.tip { white-space: pre-line; }
+.mk-cmpc { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; color: var(--text-dim); }
+.mk-cmpc.on { color: var(--accent-ink); }
+.mk-cmpbox { display: inline-flex; cursor: pointer; }
+.mk-cmpbox input { margin: 0; cursor: pointer; accent-color: var(--accent-ink); }
+.mk-cmphead { margin-right: 6px; vertical-align: middle; }
+.mk-cmpc .mk-cmpwarn { font-weight: 400; font-size: var(--meta); }
+#mk-rv-cmp .text .mk-cmpwarn { font-size: var(--meta); color: var(--warning); }
+.mk-cmpwarn { color: var(--warning); font-weight: 600; }
+#mk-noterow { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; min-height: 18px; }
+#mk-noterow > #gt-free { margin-left: auto; flex: none; white-space: nowrap; display: flex; align-items: center; gap: 6px; font-size: var(--meta); width: auto !important; }
+/* words swapping: the old laid over the new, both able to move up */
+.mk-swap-new, .mk-swap-old { display: inline-block; white-space: nowrap; }
+.mk-swap-old { position: absolute; left: 0; top: 0; padding: inherit; }
+#mk-viewnote { position: relative; }
+#mk-viewnote { margin: 0 0 0 -4px; padding: 0 6px; border-radius: var(--radius-chip); width: fit-content; max-width: 100%; font-size: var(--meta); line-height: 18px; height: 18px; color: var(--text-dim); white-space: nowrap; overflow: visible; }
+/* the Compress page laid out as Add Files: no page title (the header names it), the line and the free space on
+   one row, then the tabs; tables without an outer box, each row its own rounded band, headings plain */
+#main[data-step="compress"] > .head { display: none; }
+#mk-cz-noterow { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; min-height: 18px; }
+#mk-cz-sum { margin: 0 0 0 -4px !important; padding: 0 6px; border-radius: var(--radius-chip); }
+#mk-cz-free { margin-left: auto; flex: none; white-space: nowrap; display: flex; align-items: center; gap: 6px; font-size: var(--meta); }
+#compress-list { border: 0 !important; background: none !important; padding: 0 2px 2px !important; border-radius: 0 !important; row-gap: 4px; }
+#compress-list > .sys.game:not(.cmp-head), #cz-av-table > .cpav-row, #mk-cza-rows > .mk-cza-row { border-radius: var(--radius-row); border-top: 0 !important; background: linear-gradient(90deg, color-mix(in srgb, var(--text-dim) 8%, color-mix(in srgb, var(--surface) 55%, transparent)) 0, color-mix(in srgb, var(--surface) 55%, transparent) 160px) !important; }
+#compress-list > .cmp-head { background: transparent !important; min-height: 28px; padding-top: 4px !important; padding-bottom: 4px !important; }
+#cz-av-table { border: 0 !important; border-radius: 0 !important; display: flex; flex-direction: column; gap: 4px; overflow: visible !important; }
+#cz-av-table > .cpav-row { padding: 9px 12px !important; }
+#mk-cza-rows { display: flex; flex-direction: column; gap: 4px; }
+/* menus as the game rows' */
+#cz-av-table > .cpav-row select, #mk-cza-rows > .mk-cza-row select { border-radius: var(--radius-row) !important; border: var(--frame) solid var(--edge) !important; background: var(--surface) !important; padding: 2px 4px !important; font-size: var(--meta) !important; color: var(--text) !important; }
+#mk-cza-rows > .mk-cza-row { padding: 8px 12px !important; }
+/* the Easy summary rows' words change color gently (the BIOS row turning red) */
+section[data-step="games"] .sx-row, section[data-step="games"] .sx-row * { transition: color .4s ease-out; }
+.mk-fi { position: relative; display: inline-block; margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--meta); font-weight: 400; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; vertical-align: baseline; }
+.mk-fi:hover { color: var(--text); }
+.mk-fi:active { transform: none; }
+.mk-fmt-pop { position: absolute; z-index: 30; left: -10px; top: calc(100% + 8px); width: 420px; padding: 10px 14px; border-radius: var(--radius-row); text-decoration: none; cursor: default;
+	background: var(--surface); border: var(--frame) solid var(--edge); box-shadow: var(--panel-lift); text-align: left; white-space: normal;
+	opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .16s ease-out, transform .38s var(--mk-spring); }
+.mk-fi:hover .mk-fmt-pop { opacity: 1; transform: none; }
+.mk-fmt-note { margin-top: 7px !important; font-style: italic; }
+.mk-fmt-dlg { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(var(--ink-rgb), var(--scrim-menu)); }
+.mk-fmt-card { width: min(520px, calc(100% - 48px)); padding: 18px 22px 16px; border-radius: var(--radius-panel); background: var(--surface); border: var(--frame) solid var(--edge); box-shadow: var(--panel-lift); }
+.mk-fmt-card h3 { margin: 0 0 8px; font-size: var(--label); }
+.mk-fmt-card p { margin: 6px 0 0; font-size: var(--meta); line-height: 1.45; color: var(--text-soft); }
+.mk-fmt-card p b { color: var(--text); }
+.mk-fmt-foot { display: flex; justify-content: flex-end; margin-top: 16px; }
+.mk-fmt-t { display: block; margin: 0 0 4px; font-size: var(--meta); font-weight: 600; color: var(--text-soft); }
+.mk-fmt-pop p { margin: 3px 0 0; font-size: var(--meta); line-height: 1.4; color: var(--text-dim); font-weight: 400; }
+.mk-fmt-pop p b { color: var(--text-soft); font-weight: 600; }
+#mk-czav-q { margin: 0 0 10px; }
+/* an album's own menu: in the column of its kind's menu; changed, in the accent color */
+.mk-iih.gt-num { justify-content: flex-end; }
+#hl-bar, .mk-hlpill { display: none !important; }
+/* a link inside a choice's words ("Keep in a folder") sits in the sentence: no side padding, underline on hover */
+.check .link { padding: 0; }
+.check .link:hover { background: none; text-decoration: underline; }
+#note .mk-dangerlink { color: var(--warning); }
+#note.mk-hlnote { color: var(--text); }
+#note.mk-hlnote .link { margin: 0 2px; }
+/* highlighted rows (clicked, to act on together): a light gray fill and thin light edge, not green, so they don't
+   look like selected (checked) ones */
+#gt-body .gt-game.on, #ct-body .gt-game.on, #av-body .gt-row.on { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35) !important; background: rgb(255 255 255 / .17) !important; }
+.cpav-sub.mk-alb-row .cpav-n { grid-column: span 1; }
+.cpav-sub select.mk-alb { font: inherit; min-width: 0; border-radius: var(--radius-row); border: var(--frame) solid var(--edge); background: var(--surface); color: var(--text-soft); padding: 1px 4px; }
+.cpav-sub select.mk-alb.mk-ovr { color: var(--accent-ink); border-color: var(--accent-ink); font-weight: 600; }
+:is(.group, #cz-av, #compress-opts, #mk-cz-art, #mk-czav-q):has(.mk-fi:hover) { position: relative; z-index: 40; }
+#mk-czav-name::before { content: "·"; margin: 0 7px 0 1px; color: var(--text-dim); }
+#mk-czav-name { color: var(--accent-ink); font-weight: 600; }
+#mk-czav-r { width: 100%; accent-color: var(--accent-ink); margin: 4px 0 0; }
+#mk-czav-q.off { opacity: .45; }
+@media (prefers-reduced-motion: reduce) { .mk-fmt-pop { transition: none; } }
+/* Verify lives on Review only (its "Verify: Off · Change" row; the same setting): not repeated on Compress */
+section[data-step="compress"] #verify-row { display: none !important; }
+/* the Problem fixer */
+.mk-px-top { padding-top: 12px !important; }
+.mk-pxz-home { display: inline-flex; align-items: flex-end; justify-content: flex-end; flex: none; width: 104px; height: 64px; margin: -6px 0 0 -10px; }
+.mk-pxz-kit { display: block; image-rendering: pixelated; }
+.mk-pxz-x { left: 9px; }
+.mk-px-fail .mk-px-fn b { color: var(--text-soft); }
+.mk-px-failed { color: var(--warning) !important; }
+.mk-px-out.bad { color: var(--warning); }
+.mk-px-mark { width: 14px; text-align: center; font-weight: 600; }
+.mk-px-mark.ok { color: var(--accent-ink); }
+.mk-px-mark.bad { color: var(--warning); }
+.mk-px-mark.skip { color: var(--text-dim); }
+.mk-pxz-fx { position: fixed; left: 0; top: 0; z-index: 262; pointer-events: none; image-rendering: pixelated; }
+.mk-pxz-zzz { position: fixed; left: 0; top: 0; z-index: 261; pointer-events: none; image-rendering: pixelated; }
+.mk-pxz-dog { position: fixed; left: 0; top: 0; z-index: 260; pointer-events: none; image-rendering: pixelated; will-change: transform; }
+.mk-pxz-row { position: relative; }
+/* every row keeps room on its left for its mark, so nothing moves when one goes on */
+#mk-px .mk-px-list .mk-px-f { padding-left: 30px; }
+.mk-pxz-band, .mk-pxz-ok { position: absolute; left: 2px; top: 50%; margin-top: -5px; image-rendering: pixelated; pointer-events: none; }
+.mk-pxz-ok { left: 7px; }
+
+.mk-px { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-start; justify-content: center; padding-top: max(24px, 11vh); box-sizing: border-box; background: rgba(var(--ink-rgb), var(--scrim-menu)); }
+.mk-px-card { max-height: calc(100% - max(24px, 11vh) - 24px) !important; }
+.mk-px-card { width: min(580px, calc(100% - 48px)); max-height: calc(100% - 48px); display: flex; flex-direction: column; border-radius: var(--radius-panel); background: var(--surface); border: var(--frame) solid var(--edge); box-shadow: var(--panel-lift); }
+.mk-px-top { display: flex; align-items: center; gap: 12px; padding: 14px 16px 0 22px; }
+.mk-px-top h3 { margin: 0; font-size: var(--label); }
+/* the title, and under it Zyper's button: wake him to help, or put him to bed */
+.mk-px-tt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.mk-pxz-bed { font-size: var(--meta); padding: 0; white-space: nowrap; }
+.mk-px-of { margin-left: auto; font-size: var(--meta); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.mk-px-body { display: flex; flex-direction: column; min-height: 0; padding: 10px 22px 16px; }
+.mk-px-where { align-self: flex-start; font-size: var(--meta); font-weight: 600; letter-spacing: .02em; padding: 2px 8px; border-radius: 99px; color: var(--text-soft); background: color-mix(in srgb, var(--text-dim) 16%, transparent); }
+.mk-px-what { margin: 8px 0 0; font-size: var(--menu); font-weight: 600; color: var(--text); }
+.mk-px-sum { margin: 2px 0 0; font-size: var(--meta); color: var(--text-dim); }
+.mk-px-note { margin: 8px 0 0; font-size: var(--meta); color: var(--text-soft); }
+.mk-px-none { margin: 10px 0 0; font-size: var(--meta); color: var(--text-soft); }
+.mk-px-list { margin: 10px 0 0; display: flex; flex-direction: column; gap: 4px; max-height: 236px; overflow: auto; }
+.mk-px-f { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: var(--radius-row); background: linear-gradient(90deg, color-mix(in srgb, var(--text-dim) 8%, var(--surface) 55%) 0, var(--surface) 160px); }
+.mk-px-fn { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.mk-px-fn b { font-weight: 400; font-size: var(--meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-px-fn small { font-size: var(--meta); color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-px-f select { border-radius: var(--radius-row); border: var(--frame) solid var(--edge); background: var(--surface); color: var(--text); padding: 2px 4px; font-size: var(--meta); }
+.mk-px-f input[type=radio] { accent-color: var(--accent-ink); }
+.mk-px-out { font-size: var(--meta); color: var(--text-dim); white-space: nowrap; }
+.mk-px-out.ok { color: var(--accent-ink); }
+.mk-px-one { align-self: flex-start; margin: 10px 0 0; font-size: var(--meta); }
+.mk-px-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.mk-px-foot > span { flex: 1; }
+.mk-px-back, .mk-px-skip, .mk-px-alt { padding: 7px 14px; border-radius: var(--radius-row); border: var(--frame) solid var(--edge); background: transparent; color: var(--text-soft); font: inherit; font-size: var(--meta); cursor: pointer; }
+.mk-px-back:disabled { visibility: hidden; }
+.mk-px-back:hover, .mk-px-skip:hover, .mk-px-alt:hover { color: var(--text); }
+/* the Compress page in tabs */
+section[data-step="compress"] .mk-cz-away { display: none !important; }
+#mk-cz-tabs .mk-caret { display: none !important; }
+#mk-cz-tabs { margin: 4px 0 14px; }
+#mk-cz-tabs .src-btn.mk-tabon { background: var(--surface); border-color: var(--edge); color: var(--text); position: relative; z-index: 31; }
+#mk-cz-tabs .src-btn.mk-tabon::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(-1 * var(--frame)); height: var(--frame); background: var(--surface); }
+#mk-cz-tabs .src-btn svg { width: 13px; height: 13px; flex: none; color: var(--accent-ink); }
+#mk-cz-sum { font-size: var(--meta); line-height: 18px; height: 18px; color: var(--text-soft); white-space: nowrap; width: fit-content; position: relative; }
+#mk-cz-sum.warn { color: var(--warning); }
+#mk-cz-sum.mk-swapping { overflow: hidden; }
+/* the tab names the section: its own heading isn't repeated */
+section[data-step="compress"] #compress-games-head > h3, #cz-av > .sec-head > h3, #mk-cz-art > .sec-head > h3 { display: none; }
+section[data-step="compress"] .sec-head .sec-sw { margin-left: auto; }
+/* clipped only while its words swap, and cut short with … only when the window is too narrow for it: always clipped, its
+   width (a hair under its words') cut its last letter, or swapped it for …, from frame to frame */
+#mk-viewnote.mk-swapping { overflow: hidden; }
+#mk-viewnote.mk-tight:not(.mk-swapping) { overflow: hidden; text-overflow: ellipsis; }
+#mk-easynote { margin: -6px 0 12px; font-size: var(--meta); color: var(--text-dim); }
+.src-row .src-btn.mk-tabon:not(.src-extra) { background: var(--surface); border-color: var(--edge); color: var(--text); position: relative; z-index: 31; }
+.src-row .src-btn.mk-tabon:not(.src-extra)::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(-1 * var(--frame)); height: var(--frame); background: var(--surface); }
+.src-row .src-btn.mk-mediabtn { margin-left: auto; align-self: center; border: var(--frame) solid var(--edge) !important; border-radius: var(--radius-row) !important; padding: 4px 10px !important; margin-bottom: 4px !important; }
+.src-row .src-btn.mk-mediabtn ~ .src-extra { margin-left: 0 !important; }
+/* one height whatever it holds (the BIOS tab has no search box), so the tabs and list never shift */
+#gt-tools { min-height: 34px; box-sizing: border-box; margin-top: 0 !important; }
+#gt-tools > .mk-foldbtn { max-width: 240px; overflow: hidden; transition: max-width 1s var(--mk-jiggle), opacity .2s, padding 1s var(--mk-jiggle), margin 1s var(--mk-jiggle), border-width .26s; }
+#gt-tools > .mk-foldbtn.mk-fboff { max-width: 0; opacity: 0; padding-left: 0 !important; padding-right: 0 !important; border-width: 0 !important; margin-right: -8px; }
+@media (prefers-reduced-motion: reduce) { #gt-tools > .mk-foldbtn { transition: none; } }
+#gt-tools > .mk-foldbtn { order: 0; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; white-space: nowrap; }
+.mk-foldbtn svg { color: var(--accent-ink); flex: none; }
+.mk-fn2 { font-size: var(--meta); padding: 0 6px; border-radius: var(--radius-row); background: var(--raised); color: var(--text-soft); }
+.mk-foldbtn[hidden] { display: none !important; }
+.mk-tabhide { display: none !important; }
+/* like the games list: the page scrolls, the headings stay at the top of the window */
+.mk-bt { border: var(--frame) solid var(--edge); border-radius: var(--radius-row); overflow: clip; flex: 1 0 auto; }
+.mk-bt-head { position: sticky; top: -4px; z-index: 3; background: var(--ground); }
+.mk-bt-body > .mk-bt-row:first-child { border-top: 0; }
+.mk-bt-head { border-bottom: var(--frame) solid var(--edge); }
+.mk-bt[hidden] { display: none; }
+.mk-bt-row { display: grid; grid-template-columns: 36px minmax(0, 1.6fr) minmax(0, 1fr) 80px minmax(0, 1.8fr); gap: 10px; align-items: center; padding: 10px 14px; border-top: var(--frame) solid var(--edge); font-size: var(--meta); color: var(--text); }
+.mk-bt-head { border-top: 0; font-size: var(--meta); color: var(--text-dim); padding: 8px 14px; }
+.mk-bt-card .mk-bt-row { grid-template-columns: 12px minmax(0, 1.6fr) minmax(0, 1fr) 80px minmax(0, 1.6fr) 34px; }
+.mk-bt-card .mk-dots { grid-column: 6 !important; }
+.mk-bt-row .num { text-align: right; }
+.mk-bt-name small { display: block; font-size: var(--meta); color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-bt-row.bad > span:last-child { color: var(--warning); }
+.mk-bt-warn { color: var(--warning); }
+/* Find… at the right end of the status, so every one lines up */
+.mk-bt-st { display: flex; align-items: center; gap: 10px; }
+.mk-bt-st [data-mk-bfind] { margin-left: auto; flex: none; }
+/* the tabs: an icon, the name and the ⚠ ? marks only (no counts or sizes) */
+#src-row .src-btn .scope { display: none !important; }
+/* the Compress page's Artwork section */
+#mk-cz-art { margin-top: 18px; }
+#mk-cz-art[hidden] { display: none; }
+#mk-cz-art.off .mk-cza-q, #mk-cz-art.off .mk-cza-rows { opacity: .45; }
+/* as Game Audio Quality's slider */
+#mk-cza-q { width: 100%; accent-color: var(--accent-ink); margin: 4px 0 0; }
+#mk-cza-name::before { content: "·"; margin: 0 7px 0 1px; color: var(--text-dim); }
+#mk-cza-name { color: var(--accent-ink); font-weight: 600; }
+#mk-cz-art .mk-cza-q { margin: 0 0 10px; }
+.mk-cza-desc { margin: 6px 0 0; font-size: var(--meta); color: var(--text-soft); }
+.mk-cza-rows { display: flex; flex-direction: column; }
+.mk-cza-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 132px minmax(0, 1.3fr); gap: 12px; align-items: center; padding: 8px 2px; border-top: var(--frame) solid var(--edge); font-size: var(--meta); }
+.mk-cza-row:first-child { border-top: 0; }
+.mk-cza-k { color: var(--text); font-weight: 600; }
+.mk-cza-n { color: var(--text-dim); }
+.mk-cza-s { color: var(--text-soft); text-align: right; }
+/* the Artwork tab: no Compress column (it's on the Compress page) */
+#mk-mstrip .media-col-small, #mk-mstrip .media-row select, #mk-mstrip .media-row .mk-fill { display: none !important; }
+/* the settings, one row per kind; the actions in one row under them */
+#mk-mstrip #media-head, #mk-mstrip .mk-dlwhat, #mk-mstrip .media-col-copy { display: none !important; }
+#mk-mstrip .media-row .mk-dlc { flex: none; width: 150px; text-align: center; display: flex; justify-content: center; align-items: center; }
+#mk-mstrip .media-row .mk-dlc.mk-dlno { font-size: var(--meta); color: var(--text-dim); }
+#mk-mstrip .media-row .mk-cpc { flex: none; width: 112px; display: flex; justify-content: center; align-items: center; } @media (min-width: 760px) { #mk-mstrip .media-row .mk-cpc { width: 134px; } }
+#mk-mstrip .media-cols .mk-dlc, #mk-mstrip .media-cols .mk-cpc { font: inherit; }
+#mk-mstrip .media-row .media-name { margin-left: 0 !important; }
+#mk-mstrip .mk-mfoot { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 18px; }
+#mk-mstrip .mk-mfoot > .dl-keep { grid-column: 1; grid-row: 1; }
+#mk-mstrip .mk-mfoot > .mk-dlinst { grid-column: 1; grid-row: 2; flex-basis: auto !important; }
+#mk-mstrip .mk-mfoot > .mk-mgo { grid-column: 2; grid-row: 1 / span 2; display: flex !important; align-items: center; gap: 14px; margin: 0 !important; }
+#mk-mstrip .mk-mgo .mk-kept { flex: none !important; }
+#mk-mstrip .mk-mgo #mk-mgo, #mk-mstrip .mk-mgo #mk-mstop { white-space: nowrap; }
+/* wide enough for the longest label, "Download Missing (999)", so its width never changes with the count */
+#mk-mstrip .mk-slot { width: 226px; }
+/* Artwork */
+#mk-mchoose { border: var(--frame) solid var(--edge); border-radius: var(--radius-row); padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+#mk-mchoose[hidden] { display: none; }
+.mk-mh { margin: 0; font-size: var(--menu); font-weight: 600; color: var(--text); }
+.mk-mh span { font-weight: 400; color: var(--text-dim); margin-left: 4px; }
+.mk-mitem { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: var(--frame) solid var(--edge); }
+.mk-mitem-h { display: flex; align-items: baseline; gap: 8px; }
+.mk-mitem-h small { color: var(--text-dim); font-size: var(--meta); }
+#mk-mchoose .mk-mchoices { padding: 0; }
+.mk-mmore { align-self: center; margin-left: 4px; }
+/* the picker, in the section instead of over the page */
+#mk-mcrun .mk-lk { position: static !important; inset: auto !important; background: none !important; display: block !important; padding: 0 !important; z-index: auto !important; border-radius: 0 !important; }
+#mk-mcrun .mk-lk-box { width: 100% !important; max-height: none !important; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
+#mk-mcrun .mk-lk-list { overflow: visible; }
+.mk-mcrow { display: flex; align-items: center; gap: 14px; }
+.mk-mcrow p { margin: 0; color: var(--text-soft); font-size: var(--meta); }
+.mk-mcrow .go { margin-left: auto; }
+#mk-mchead { display: flex; flex-direction: column; gap: 10px; }
+#mk-mcrun:empty { display: none; }
+.mk-mnf { margin: 0; font-size: var(--meta); color: var(--text-dim); }
+#mk-media-view { display: flex; flex-direction: column; gap: 10px; flex: 1 0 auto; }
+#mk-media-view[hidden] { display: none; }
+#mk-mstrip { border: var(--frame) solid var(--edge); border-radius: var(--radius-row); padding: 10px 14px; }
+#mk-mstrip[hidden] { display: none; }
+#mk-mstrip #media-pane { margin: 0; display: block !important; }
+#mk-mstrip .mk-pickall { display: none !important; }
+/* the columns line up: On computer, Missing, Smaller */
+#mk-mstrip .media-row .media-what { flex: 1 1 0 !important; text-align: right; justify-content: flex-end; }
+#mk-mstrip .media-row .mk-miss { flex: none !important; width: 64px; text-align: center; }
+#mk-mstrip .media-row .mk-fill, #mk-mstrip .media-row select, #mk-mstrip .media-col-small { flex: none !important; width: 132px !important; box-sizing: border-box; }
+/* compact: the settings on one row under the table; the choices are made in the list below */
+#mk-mstrip .mk-mwhy { display: none !important; }
+#mk-mstrip .mk-dlinst { display: flex; align-items: center; gap: 6px; font-size: var(--meta); color: var(--text); flex-basis: 100%; }
+#mk-mstrip .mk-mfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin-top: 10px; }
+#mk-mstrip .mk-mfoot > * { margin: 0 !important; }
+#mk-mstrip .mk-mgo { min-height: 0 !important; margin-left: auto !important; }
+#mk-mstrip .mk-mgo .mk-kept:not(:has(*:not(:empty))) { display: none; }
+#mk-mfilt { align-self: flex-start; }
+.mk-mfn { font-size: var(--meta); color: var(--text-dim); margin-left: 3px; }
+#mk-mlist .mk-mrow { grid-template-columns: 44px minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1.4fr); }
+#mk-mlist .mk-mrow[data-st="choose"] { cursor: pointer; }
+#mk-mlist .mk-mrow[data-st="choose"]:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.mk-mgroup { padding: 8px 14px; font-size: var(--meta); font-weight: 600; color: var(--text); background: var(--raised); border-top: var(--frame) solid var(--edge); }
+.mk-mgroup span { font-weight: 400; color: var(--text-dim); margin-left: 4px; }
+.mk-bt-body > .mk-mgroup:first-child { border-top: 0; }
+.mk-mpic { width: 36px; height: 36px; border-radius: var(--radius-chip); object-fit: cover; display: block; }
+.mk-mpic.tall { width: 30px; height: 44px; }
+.mk-mpic.none { background: repeating-linear-gradient(135deg, var(--raised) 0 5px, transparent 5px 10px); border: 1px dashed var(--edge); box-sizing: border-box; }
+.mk-mpic.big { width: 64px; height: 64px; }
+.mk-mpic.big.tall { width: 52px; height: 78px; }
+.mk-msrc { color: var(--text-soft); font-size: var(--meta); }
+.mk-mst.ok { color: var(--text-soft); }
+.mk-mst.miss { color: var(--light); }
+.mk-mst.nf { color: var(--text-dim); }
+.mk-mst.busy { color: var(--text-soft); font-style: italic; }
+.mk-mst.choose { color: var(--accent-ink); font-weight: 600; }
+.mk-mchev { display: inline-block; font-style: normal; transition: transform .35s var(--mk-spring); }
+.mk-mchev.open { transform: rotate(90deg); }
+.mk-mchoices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; padding: 6px 0 2px 54px; cursor: default; }
+.mk-mch { display: flex; gap: 10px; align-items: center; text-align: left; background: var(--raised); border: 1px solid transparent; border-radius: var(--radius-row); padding: 8px; color: var(--text); font: inherit; cursor: pointer; width: 220px; }
+.mk-mch:hover, .mk-mch:focus-visible { border-color: var(--accent-ink); }
+.mk-mch span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mk-mch small { color: var(--text-dim); font-size: var(--meta); line-height: 1.3; }
+.mk-mchend { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; margin-left: 4px; }
+.mk-mcredit { flex-basis: 100%; margin: 2px 0 0; font-size: var(--meta); color: var(--text-dim); }
+.mk-mnone { padding: 0; color: var(--text-dim); margin: 0; }
+#gt-tools > .mk-foldbtn.mk-dlbtn:disabled { opacity: .45; cursor: default; }
+/* tags in the info pane */
+.mk-tags td.mk-tedit { cursor: text; border-radius: var(--radius-chip); }
+.mk-tags td.mk-tedit:hover { background: var(--raised); box-shadow: 0 0 0 4px var(--raised); }
+.mk-tin { width: 100%; box-sizing: border-box; font: inherit; color: var(--text); background: var(--ground); border: var(--frame) solid var(--accent-ink); border-radius: var(--radius-chip); padding: 3px 7px; outline: none; }
+.mk-tdot, .mk-rowdot { color: var(--accent-ink); font-size: var(--meta); vertical-align: middle; margin-left: 6px; }
+.mk-mixed { color: var(--text-dim); }
+.mk-covacts { margin-top: 6px; font-size: var(--meta); color: var(--text-dim); text-align: center; }
+/* a loose file: its ▶ in an album's chevron place, its name with the albums' */
+#av-body .av-item.mk-single .gt-name, #av-body .av-item.mk-loose .gt-name { padding-left: 0; }
+#av-body .mk-loose .gt-discs { display: none !important; }
+#av-body .mk-single .mk-avst { display: none !important; }
+#av-body .av-item .mk-lplay { margin-left: 13px !important; margin-right: -6px; opacity: .35; }
+#av-body .av-item .mk-lplay:hover, #av-body .av-item .mk-lplay.on { opacity: 1; }
+#av-body .mk-empty { border: var(--frame) dashed var(--edge); background: transparent !important; box-shadow: none; }
+#av-body .mk-empty .gt-name { grid-column: 2 / -1; padding-left: 16px; }
+#av-body .mk-empty .gt-title { color: var(--text-soft) !important; flex: none !important; overflow: visible !important; max-width: none !important; }
+#av-body .mk-empty .gt-count { margin-left: 10px; color: var(--text-dim); }
+/* a chevron's click area reaches well past its glyph (the row's full height, a little each side), so opening never highlights by a near miss; nothing moves */
+.gt-body .gt-discs, .gt-body .gt-chev { position: relative; }
+.gt-body .gt-discs::before, .gt-body .gt-chev::before { content: ""; position: absolute; left: -9px; right: -9px; top: -14px; bottom: -14px; cursor: pointer; }
+.gt-body .gt-discs:hover, .gt-body .gt-chev:hover { color: var(--text) !important; }
+/* no Delete… button: on the card, what's highlighted is deleted (right-click, the bar, ⌘⌫); no boxes to tick there */
+#ct-del { display: none !important; }
+#card-table .gt-tick, .gt-oncard-av .gt-tick { visibility: hidden !important; pointer-events: none; }
+body:has(#games-view [data-view="card"][aria-pressed="true"]) #hl-bar { display: none !important; }
+#row-menu .mk-danger { color: var(--warning); }
+/* the card's space, short: "21.5 GB free" by a small bar; the rest in its tooltip */
+#gt-free .free-bar { width: 36px; }
+#gt-free { gap: 6px; font-size: var(--meta); }
+/* highlighted rows' bar, over the list's foot */
+.mk-hlpill { position: fixed; transform: translateX(-50%); z-index: 120; display: flex; align-items: center; gap: 4px; padding: 6px 8px 6px 14px; border-radius: var(--radius-row); background: var(--raised); border: var(--frame) solid var(--edge); box-shadow: var(--panel-lift); font-size: var(--meta); white-space: nowrap; }
+.mk-hlpill[hidden] { display: none; }
+.mk-hlpill b { margin-right: 6px; font-weight: 600; }
+.mk-hlpill button { all: unset; padding: 5px 10px; border-radius: var(--radius-row); color: var(--accent-ink); cursor: pointer; font-weight: 400; }
+.mk-hlpill button:hover { background: var(--surface); }
+.mk-hlpill button.danger { color: var(--warning); }
+.mk-hlpill button[data-hp="clear"] { color: var(--text-dim); font-size: var(--label); padding: 3px 8px; }
+.mk-dragimg { position: fixed; top: -100px; left: 0; padding: 5px 10px; border-radius: var(--radius-row); background: var(--accent); color: var(--on-accent); font: 600 13px system-ui; }
+#av-body > .gt-row.on:not(.gt-group) { box-shadow: inset 0 0 0 2px var(--accent-ink); }
+/* dragging on Audio and Video */
+#av-body .gt-row[draggable="true"]:not(.gt-group) { cursor: grab; }
+#av-body .gt-row.mk-dragging { opacity: .45; }
+@keyframes mkspring { 0%, 100% { box-shadow: inset 0 0 0 2px transparent; } 50% { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent-ink) 60%, transparent); } }
+#av-body .gt-row.mk-spring:not(.mk-dropok):not(.mk-dropno) { animation: mkspring .35s ease-in-out 2; }
+#av-body .mk-ghost { border: var(--frame) dashed var(--edge); background: transparent !important; opacity: .85; }
+#av-body .mk-ghost .gt-name { grid-column: 2 / -1; padding-left: 28px; }
+#av-body .mk-ghost .gt-count { margin-left: 10px; color: var(--text-dim); }
+#av-body .gt-row.mk-dropok { box-shadow: inset 0 0 0 2px var(--accent-ink) !important; }
+#av-body .gt-row.mk-dropno { box-shadow: inset 0 0 0 2px var(--warning) !important; }
+.mk-dtip { position: fixed; z-index: 200; pointer-events: none; max-width: 340px; padding: 6px 10px; border-radius: var(--radius-row); font-size: var(--meta); background: var(--raised); border: var(--frame) solid var(--edge); box-shadow: var(--small-lift-x); }
+.mk-dtip.ok { color: var(--text); } .mk-dtip.no { color: var(--warning); } .mk-dtip[hidden] { display: none; }
+.mk-moved { margin-left: 8px; flex: none; font-size: var(--meta); color: var(--accent-ink); opacity: .8; white-space: nowrap; }
+@keyframes mkflash { 0% { background: color-mix(in srgb, var(--accent) 30%, transparent); } 100% { background: transparent; } }
+#av-body .gt-row.mk-flash { animation: mkflash 1.4s ease-out; }
+.mk-toast { pointer-events: auto; }
+.mk-tact { all: unset; margin-left: 10px; color: var(--accent-ink); font-weight: 600; cursor: pointer; }
+.mk-tact:hover { text-decoration: underline; }
+#gt-tools > #mk-mvbar { order: 7; display: flex; gap: 4px; flex: none; max-width: 120px; overflow: hidden; transition: max-width 1s var(--mk-jiggle), opacity .2s, margin 1s var(--mk-jiggle); }
+#gt-tools > #mk-mvbar.mk-baroff { max-width: 0; opacity: 0; margin-left: -8px; }
+@media (prefers-reduced-motion: reduce) { #gt-tools > #mk-mvbar { transition: none; } }
+.mk-mvb { width: 30px; padding: 0 !important; justify-content: center; display: inline-flex; align-items: center; }
+.mk-mvb:disabled, .mk-mvreset:disabled { opacity: .35; cursor: default; }
+#mk-rv-art .text, #mk-rv-moves .text, #mk-rv-cmp .text { display: flex; flex-direction: column; gap: 3px; }
+#mk-rv-art .mk-rvsub, #mk-rv-moves .mk-rvsub, #mk-rv-cmp .mk-rvsub, #mk-rv-fix .mk-rvsub, #mk-rv-tags .mk-rvsub, #mk-rv-card .mk-rvsub { color: var(--text-dim); font-size: var(--meta); }
+/* the key column fits "Compressed copies" */
+.summary .key { width: 112px; }
+#mk-rv-moves .mk-rvlist, #mk-rv-cmp .mk-rvlist, #mk-rv-fix .mk-rvlist, #mk-rv-card .mk-rvlist { display: flex; flex-direction: column; gap: 2px; color: var(--text-soft); font-size: var(--meta); margin-top: 3px; }
+/* the handheld screen: pointing at a handheld lifts it on the spring */
+.pick { transition: transform .42s var(--mk-spring), border-color var(--quick) var(--out), background var(--quick) var(--out) !important; }
+/* the pictures keep their own layer, so one isn't redrawn (a small snap) the moment its glide ends */
+section[data-step="device"] .pick .pic, #hero-shot { will-change: transform; }
+/* while the pictures glide: no lift, but the tiles' boxes fade in and out rather than pop */
+.hh-moving .pick, .hh-moving .pick:hover { transition: background-color .32s ease, border-color .32s ease, box-shadow .32s ease !important; }
+/* the footer's note, in the row while working (its words in the marquee line otherwise, marquee.js): on one line */
+#bottom > .note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; margin-right: auto; }
+#bottom > .foot-verify { margin-left: 0; }
+/* the SD card changes waiting, opened from their count: above the footer */
+.pending-pop { position: fixed; z-index: 150; width: min(480px, calc(100vw - 24px)); box-sizing: border-box; padding: 10px 12px 8px;
+	border-radius: var(--radius-row); background: var(--raised); box-shadow: 0 0 0 1px var(--edge), var(--panel-lift);
+	font-size: var(--meta); color: var(--text);
+	opacity: 0; transform: translateY(8px) scale(.98); transform-origin: 20% 100%; pointer-events: none; visibility: hidden;
+	transition: opacity .16s ease-out, transform .38s var(--mk-spring), visibility 0s linear .38s; }
+.pending-pop.on { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .16s ease-out, transform .38s var(--mk-spring), visibility 0s; }
+.pending-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 6px; }
+.pending-say { flex: 1; margin: 0; color: var(--text-soft); }
+.pending-list { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow: auto; }
+.pending-list li { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid var(--edge); }
+.pending-list li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .pending-pop { transition: opacity .16s ease-out; transform: none; } }
+#mk-czhint { margin-left: auto; margin-right: 12px; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+#mk-czhint[hidden] { display: none; }
+#mk-czhint b { font-size: var(--meta); font-weight: 600; color: var(--text-soft); }
+#mk-czhint span { font-size: var(--meta); color: var(--text-dim); }
+#mk-czhint + #next { margin-left: 0; }
+.mk-hi { color: var(--text-dim); font-size: var(--meta); }
+/* (above the footer as tall as it is: it grows by the marquee line above its row, marquee.js, which it covered) */
+/* (over every window: one said while Fix problems is open was behind it) */
+.mk-toast { position: fixed; left: 50%; bottom: calc(var(--foot-h, 56px) + 28px); transition: bottom .42s var(--mk-spring); transform: translateX(-50%); z-index: 270; background: var(--raised); color: var(--text); border: var(--frame) solid var(--edge); border-radius: var(--radius-row); padding: 9px 14px; font-size: var(--meta); box-shadow: var(--panel-lift); }
+.mk-toast[hidden] { display: none; }
+.mk-iveil { z-index: 110; }
+.mk-isheet .s-pic-box.mk-sq { aspect-ratio: 1; height: auto; }
+.mk-isheet .s-pic-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mk-vbox video { width: 100%; display: block; background: #000; border-radius: var(--radius-row); }
+.mk-isheet .s-ico-l.mk-danger { color: var(--warning); }
+.mk-ask { z-index: 130; }
+.mk-asksheet { max-width: 420px; padding: 20px 22px; height: auto !important; }
+.mk-asksheet h2 { font-size: var(--label); margin: 0 0 8px; }
+.mk-asksheet p { color: var(--text-soft); margin: 0 0 14px; }
+.mk-in { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border-radius: var(--radius-row); border: var(--frame) solid var(--edge); background: var(--surface); color: var(--text); margin-bottom: 14px; }
+.mk-askb { display: flex; justify-content: flex-end; gap: 10px; }
+/* agreed for build 20: the List switch's buttons fill its width */
+#list-kind { display: inline-flex; }
+#list-kind button { flex: 1; }
+/* Audio and Video, Computer and Card alike: Name, Type, Length, Quality, Size, Compressed, On card / On computer, Move to */
+#av-table .gt-row { position: relative; padding-right: 8px !important; grid-template-columns: 26px minmax(120px, 1fr) 44px 64px 70px 58px 112px 70px 30px !important; }
+/* (each column as wide as its widest words, headers too, and no wider: the rest to the titles (the user, 2026-12-21).
+   Every row is a grid of its own, so the widths are set, not drawn from the rows' words) */
+#av-table .gt-row > * { grid-row: 1; }
+.mk-dots { grid-column: 9 !important; justify-self: end; font: inherit; font-size: var(--label); line-height: 1; letter-spacing: 1px; color: var(--text-dim); background: none; border: 0; border-radius: var(--radius-chip); padding: 3px 6px; cursor: pointer; }
+.mk-dots:hover, .mk-dots.on { color: var(--text); background: var(--raised); }
+#av-table .gt-row:has(.mv-menu) { z-index: 30; }
+#av-table .gt-row > .gt-name, #av-table .gt-head > :nth-child(2) { grid-column: 2 !important; }
+#av-table .gt-row > .gt-type, #av-table .gt-head > :nth-child(3) { grid-column: 3 !important; }
+#av-table .gt-row > .gt-size, #av-table .gt-head > :nth-child(4) { grid-column: 6 !important; }
+#av-table .gt-row > .gt-made, #av-table .gt-head > :nth-child(5) { grid-column: 7 !important; }
+#av-table .gt-row > .gt-card { grid-column: 8 !important; }
+/* (the last heading runs on over ⋯, which has none: its arrow and ⓘ need the room) */
+#av-table .gt-head > :nth-child(6) { grid-column: 8 / 10 !important; }
+#av-table .gt-head > [hidden] { display: block !important; visibility: visible; }
+/* (narrower: Quality goes first, so the titles can be read; never Compressed) */
+@media (max-width: 899px) { #av-table .gt-row { grid-template-columns: 26px minmax(120px, 1fr) 44px 64px 0 58px 112px 70px 30px !important; } #av-table .mk-lqq { display: none !important; } }
+/* (a small window: no Length or Quality, as the games' list leaves some of its own out: the titles need the room, and ⋯ was off the page) */
+@media (max-width: 759px) {
+	#av-table .gt-row { grid-template-columns: 26px minmax(120px, 1fr) 44px 0 0 58px 112px 64px 26px !important; }
+	#av-table .mk-lq, #av-table .gt-head .ii { display: none !important; }
+}
+/* the card's list: Length, Quality and On computer in the room Move to has on the computer's (Name, Type, Size unmoved) */
+
+.mk-cc { color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mk-cc.num { text-align: right; }
+.mk-cc.same { color: var(--text-dim); }
+.mk-cc.new { color: var(--text); }
+.mk-cm { position: fixed; z-index: 120; min-width: 210px; background: var(--ground); border: var(--frame) solid var(--edge); border-radius: var(--radius-row); padding: 5px; box-shadow: var(--panel-lift); font-size: var(--meta); }
+.mk-cm[hidden] { display: none; }
+#av-table .gt-row.mk-cmrow { box-shadow: inset 0 0 0 2px var(--accent-ink) !important; }
+.mk-cm-k { float: right; margin-left: 18px; color: var(--text-dim); }
+.mk-cm-h { padding: 5px 10px 6px; color: var(--text-dim); font-size: var(--meta); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-cm-i { position: relative; padding: 6px 10px; border-radius: var(--radius-chip); color: var(--text); cursor: default; display: flex; justify-content: space-between; }
+.mk-cm-i:hover { background: var(--raised); }
+.mk-cm-i.danger { color: var(--warning); }
+.mk-cm-arr { color: var(--text-dim); margin-left: 16px; }
+.mk-cm-sep { height: 1px; background: var(--edge); margin: 4px 6px; }
+.mk-cm-subm { display: none; position: absolute; left: 100%; top: -6px; margin-left: 4px; min-width: 150px; background: var(--ground); border: var(--frame) solid var(--edge); border-radius: var(--radius-row); padding: 5px; box-shadow: var(--panel-lift); }
+.mk-cm-i.mk-sub:hover > .mk-cm-subm { display: block; }
+.mk-cm.mk-cm-left .mk-cm-subm { left: auto; right: 100%; margin-left: 0; margin-right: 4px; }
+.mk-vp { position: fixed; inset: 0; z-index: 100; background: rgba(var(--ink-rgb), var(--scrim-menu)); display: flex; align-items: center; justify-content: center; }
+.mk-vp[hidden] { display: none; }
+.mk-vp-box { background: var(--ground); border: var(--frame) solid var(--edge); border-radius: var(--radius-panel); padding: 12px; width: min(720px, 86vw); box-shadow: var(--panel-lift); }
+.mk-vp-top { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 10px; color: var(--text); }
+.mk-vp-x { font: inherit; font-size: var(--title); line-height: 1; background: none; border: 0; color: var(--text-soft); cursor: pointer; padding: 2px 6px; }
+.mk-vp video { width: 100%; border-radius: var(--radius-row); background: #000; display: block; }
+/* a folder's files: a quieter shade of the folder's own color, on the computer and the card */
+#av-table .av-track:not(.playing):not(.on) { background: color-mix(in srgb, var(--surface) 22%, transparent) !important; }
+
+/* the view switch's names (addfiles.js): during a migration a card's name, cut short with … past a set width */
+#gt-tools [data-view] > .mk-vname { display: inline-block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+#gt-tools [data-view][hidden] { display: none !important; }

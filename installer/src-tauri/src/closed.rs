@@ -48,7 +48,7 @@ const LISTS: [&str; 4] = ["usr", "share", "zyperos", "closed"];
 
 /// The partition an image's system is in: its second, root A (writer.rs's
 /// update writes up to it)
-const ROOT: usize = 1;
+pub const ROOT: usize = 1;
 
 /// Creality's Sonic Pad SDK, at the commit every release so far took the
 /// files from
@@ -104,7 +104,7 @@ fn private_dir(dir: &Path) -> Result<(), String> {
         let meta = std::fs::symlink_metadata(dir).map_err(|e| format!("The closed files' folder: {e}"))?;
         // SAFETY: geteuid has no preconditions and cannot fail
         if !meta.is_dir() || meta.uid() != unsafe { libc::geteuid() } {
-            return Err("The folder for the closed files isn't this user's own.".into());
+            return Err("The folder for the closed files is not this user's own.".into());
         }
         std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
             .map_err(|e| format!("The closed files' folder: {e}"))?;
@@ -184,7 +184,7 @@ pub fn parse_list(text: &str) -> Result<Vec<ClosedFile>, String> {
                 Some((_, path, sha256)) => file(size, name, sha256, &format!("{SDK}{path}")),
                 None => {
                     return Err(format!(
-                        "the image needs {name}, and its list doesn't say where it is published. Nothing was written."
+                        "the image needs {name}, and its list does not say where it is published. Nothing was written."
                     ))
                 }
             },
@@ -214,7 +214,7 @@ pub fn of_image(
 fn merge(lists: Vec<(String, Vec<u8>)>) -> Result<Vec<ClosedFile>, String> {
     let mut all: Vec<ClosedFile> = Vec::new();
     for (list, bytes) in lists {
-        let text = std::str::from_utf8(&bytes).map_err(|_| format!("The image's {list} isn't text."))?;
+        let text = std::str::from_utf8(&bytes).map_err(|_| format!("The image's {list} is not text."))?;
         for f in parse_list(text).map_err(|e| format!("In the image's {list}, {e}"))? {
             match all.iter().find(|g| g.name == f.name) {
                 Some(g) if *g == f => {}
@@ -256,10 +256,10 @@ pub fn fetch(
         if !kept {
             let from = host(&f.url);
             let bytes = get(&f.url)
-                .map_err(|e| format!("Couldn't get the closed file {} from {from}: {e}. Nothing was written.", f.name))?;
+                .map_err(|e| format!("Could not get the closed file {} from {from}: {e}. Nothing was written.", f.name))?;
             if sum_of(&bytes) != f.sha256 {
                 return Err(format!(
-                    "The closed file {} from {from} isn't the one the image needs (its checksum differs). Nothing was written.",
+                    "The closed file {} from {from} is not the one the image needs (its checksum differs). Nothing was written.",
                     f.name
                 ));
             }
@@ -320,7 +320,7 @@ pub fn load_checked(list: &[ClosedFile], files: &[PathBuf]) -> Result<Vec<(Strin
             let want = list
                 .iter()
                 .find(|f| f.name == name)
-                .ok_or_else(|| format!("{name} isn't one of the files the image needs."))?;
+                .ok_or_else(|| format!("{name} is not one of the files the image needs."))?;
             let bytes = read_no_follow(path).map_err(|e| format!("Reading the closed file {name}: {e}"))?;
             if bytes.len() as u64 != want.size || sum_of(&bytes) != want.sha256 {
                 return Err(format!("The closed file {name} changed after it was checked. Nothing was written."));
@@ -331,7 +331,7 @@ pub fn load_checked(list: &[ClosedFile], files: &[PathBuf]) -> Result<Vec<(Strin
     for f in list {
         match checked.iter().filter(|(n, _)| *n == f.name).count() {
             1 => {}
-            0 => return Err(format!("The image needs the closed file {}, and it wasn't fetched. Nothing was written.", f.name)),
+            0 => return Err(format!("The image needs the closed file {}, and it was not fetched. Nothing was written.", f.name)),
             _ => return Err(format!("The closed file {} was given twice. Nothing was written.", f.name)),
         }
     }
@@ -375,14 +375,14 @@ fn no_room(folders: &[(&str, &Files)], need: &[u64], free: u64) -> String {
         Some(i) => {
             let others: u64 = need.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, n)| n).sum();
             format!(
-                "Your PICO-8 doesn't fit in the card image's boot partition: it needs {} MB, and {} MB are free. \
-                 Install without it, and add it with Add PICO-8 after the card's first start. Nothing was written.",
+                "Your PICO-8 does not fit in the card image's boot partition: it needs {} MB, and {} MB are free. \
+                 Install without it, and add it with Add games and files after the card's first start. Nothing was written.",
                 mb(need[i]),
                 mb(free.saturating_sub(others))
             )
         }
         None => format!(
-            "The closed files don't fit in the card image's boot partition: they need {} MB, and {} MB are free. \
+            "The closed files do not fit in the card image's boot partition: they need {} MB, and {} MB are free. \
              Nothing was written.",
             mb(need.iter().sum()),
             mb(free)
@@ -632,7 +632,7 @@ pub(crate) mod tests {
 
     /// An image as the Brick's: a GPT, the boot partition (FAT) at 1 MiB, the
     /// squashfs `root` as its second partition
-    fn image_with(root: &[u8]) -> Vec<u8> {
+    pub(crate) fn image_with(root: &[u8]) -> Vec<u8> {
         let fat = boot_fat();
         let boot_at = 1 << 20;
         let root_at = boot_at + fat.len();
@@ -841,7 +841,7 @@ pub(crate) mod tests {
         let e = merge(vec![("a.list".into(), line(3)), ("b.list".into(), line(4))]).unwrap_err();
         assert!(e.contains("twice"), "{e}");
         assert_eq!(merge(vec![("a.list".into(), line(3)), ("b.list".into(), line(3))]).unwrap().len(), 1);
-        assert!(merge(vec![("a.list".into(), vec![0xFF, 0xFE])]).unwrap_err().contains("isn't text"));
+        assert!(merge(vec![("a.list".into(), vec![0xFF, 0xFE])]).unwrap_err().contains("is not text"));
     }
 
     fn fixture_list(bytes: &[(&str, &[u8])]) -> Vec<ClosedFile> {
@@ -950,7 +950,7 @@ pub(crate) mod tests {
         assert!(load_checked(&list, &[dir.join("libEGL.so")]).unwrap_err().contains("changed"));
         // A name that isn't the list's
         std::fs::write(dir.join("other.so"), b"egl").unwrap();
-        assert!(load_checked(&list, &[dir.join("other.so")]).unwrap_err().contains("isn't one of"));
+        assert!(load_checked(&list, &[dir.join("other.so")]).unwrap_err().contains("is not one of"));
         // A link where the file should be is not followed
         #[cfg(unix)]
         {

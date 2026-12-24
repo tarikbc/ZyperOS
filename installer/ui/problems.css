@@ -1,0 +1,63 @@
+/* What's wrong, in one box a page (problems.js), and in the Fix problems window (addfiles.js). --stop: what must be fixed,
+   and glows (the user's own pick, 2026-12-23); --later: what can wait. Colors of their own, not --warning's */
+:root { --stop: hsl(4 64% 47.1%); --stop-glow: .43; --stop-ink: color-mix(in srgb, var(--stop) 85%, #000); --later: hsl(34 90% 36%); }
+@media (prefers-color-scheme: dark) { :root { --stop-ink: color-mix(in srgb, var(--stop) 60%, #fff); --later: hsl(40 88% 58%); } }
+@keyframes pb-glow { 0%, 100% { box-shadow: 0 0 8px 0 rgb(from var(--stop) r g b / calc(.45 * var(--stop-glow))); } 50% { box-shadow: 0 0 24px 5px rgb(from var(--stop) r g b / calc(.75 * var(--stop-glow))); } }
+@keyframes pb-act { 0%, 100% { box-shadow: 0 0 6px 0 rgb(from var(--accent) r g b / .35); } 50% { box-shadow: 0 0 18px 4px rgb(from var(--accent) r g b / .6); } }
+.pb-tri { display: block; width: 30px; height: 28px; filter: drop-shadow(0 0 6px rgb(from var(--stop) r g b / calc(.8 * var(--stop-glow)))); }
+.pb-tri-f { fill: var(--stop); stroke: var(--stop); }
+
+.pb { display: flex; align-items: center; gap: 14px; box-sizing: border-box; min-width: 0; padding: 10px 16px; border: 1.5px solid var(--edge); border-radius: var(--radius-panel); background: var(--surface); transition: border-color .3s, background .3s; }
+.pb-i { flex: none; width: 32px; display: grid; place-items: center; } .pb-i > * { grid-area: 1 / 1; opacity: 0; transition: opacity .3s; }
+.pb.stop .pb-tri, .pb.soft .pb-am, .pb.ok .pb-ok { opacity: 1; } .pb-am { color: var(--later); font-size: 18px; } .pb-ok { width: 24px; height: 24px; color: var(--accent-ink); }
+.pb-t { flex: 1 1 0; min-width: 0; display: grid; gap: 2px; } .pb-t b { font-size: 16px; color: var(--text); } .pb-t small { font-size: var(--meta); color: var(--text-soft); }
+.pb .pb-f { flex: none; margin: 0; white-space: nowrap; } .pb .pb-f[hidden] { display: none; }
+.pb.stop { border-color: var(--stop); background: color-mix(in srgb, var(--stop) 20%, var(--surface)); animation: pb-glow 2s ease-in-out infinite; } .pb.stop small { color: var(--stop-ink); }
+.pb.stop .pb-f { background: var(--btn-fill); color: var(--btn-text); border-color: transparent; font-weight: 600; }
+.pb.soft { border-color: color-mix(in srgb, var(--later) 55%, var(--edge)); }
+.pb.page.stop { min-height: 76px; } .pb.page.soft { min-height: 50px; padding-block: 6px; } .pb.page.slim { min-height: 44px; padding: 4px 6px 4px 14px; } .pb.page.slim .pb-tri { width: 24px; height: 22px; } .pb.page.slim .pb-f { min-height: 32px; }
+.pb.page.soft .pb-t, .pb.page.slim .pb-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+
+/* a page's box opens and closes; its glow is only cut while it does */
+.pb-w { display: grid; grid-template-rows: 0fr; margin: 0; opacity: 0; transition: grid-template-rows .5s var(--slide), margin .5s var(--slide), opacity .25s; }
+.pb-w.on { grid-template-rows: 1fr; margin-bottom: 14px; opacity: 1; }
+.imp-rev > .pb-w:not(.on) { margin-top: -12px; }
+.pb-w > div { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility .3s; } .pb-w.on > div { overflow: visible; visibility: visible; }
+
+/* Migration Settings: right of From and To, as tall as they are, so nothing under it moves */
+.imp-from > .pb.spot { flex: 1 1 0; align-self: stretch; gap: 12px; padding: 6px 12px; }
+.pb.spot .pb-t { overflow: hidden; } .pb.spot .pb-t small { font-size: 13px; } .pb.spot .pb-t > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pb.spot.soft .pb-t b { white-space: normal; line-height: 1.2; }
+/* no room for the words beside the button: it goes under them, so what's wrong is always read whole */
+@media (max-width: 959px) {
+	.imp-from > .pb.spot { flex-wrap: wrap; gap: 4px 8px; padding: 6px 10px; align-content: center; } .pb.spot .pb-i { width: 26px; } .pb.spot .pb-tri { width: 26px; height: 24px; }
+	.pb.spot .pb-t b { line-height: 1.2; } .pb.spot.soft .pb-t b { font-size: var(--meta); } .pb.spot.soft small { display: none; } .pb.spot.ok .pb-t small { white-space: normal; } .pb.spot .pb-f:not([hidden]) { flex: 1 1 100%; min-height: 28px; }
+}
+@media (max-width: 759px) {
+	.imp-from > .pb.spot { padding: 4px 8px; }
+	.pb.spot .pb-i { width: 22px; } .pb.spot .pb-tri { width: 22px; height: 21px; } .pb.spot .pb-t b { white-space: normal; font-size: var(--meta); line-height: 1.2; } .pb.spot .pb-t small { white-space: normal; }
+	.pb.spot:is(.stop, .soft) small, .pb.spot.soft .pb-i { display: none; }
+}
+/* From and To open a panel: an arrow says so; no outline around them, the card itself glows with the keyboard on it */
+.imp-from .imp-end[data-end], .imp-from .imp-end[data-end]:focus-visible { outline: none; }
+.imp-from .imp-end[data-end] .imp-end-t > small::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 2px 8px; border: solid var(--text-soft); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .3s var(--slide), border-color .2s; }
+.imp-from .imp-end[data-end]:hover .imp-end-t > small::after { border-color: var(--accent-ink); } .imp-from .imp-end[aria-expanded="true"] .imp-end-t > small::after { transform: translateY(3px) rotate(225deg); }
+.imp-from .imp-end > :first-child { transition: filter .25s; }
+.imp-from .imp-end[data-end]:focus-visible > :first-child { filter: drop-shadow(0 0 5px var(--accent)) drop-shadow(0 0 10px rgb(from var(--accent) r g b / .55)); } .imp-from .imp-end[data-end]:focus-visible .imp-end-t > b { color: var(--accent-ink); }
+.end-pop .ep-go { background: var(--btn-fill); color: var(--btn-text); border-color: transparent; font-weight: 600; animation: pb-act 2s ease-in-out infinite; }
+/* scrolled, the footer's ZyperOS card says it */
+.two .imp-end.over .imp-end-t > span:last-child { color: var(--stop-ink); font-weight: 600; } .two .imp-end.over > :first-child { border-radius: 6px; box-shadow: 0 0 0 2px var(--stop), 0 0 14px 3px rgb(from var(--stop) r g b / calc(.75 * var(--stop-glow))); }
+
+/* the window */
+.mk-px-card.must { border-color: var(--stop); outline: 2px solid var(--stop); outline-offset: -2px; animation: pb-glow 2s ease-in-out infinite; }
+.mk-px-stop { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; padding: 10px 14px; border-radius: var(--radius-row); background: color-mix(in srgb, var(--stop) 20%, var(--surface)); color: var(--text); }
+.mk-px-stop b { display: block; color: var(--stop-ink); font-size: var(--menu); text-shadow: 0 0 12px rgb(from var(--stop) r g b / calc(.7 * var(--stop-glow))); }
+.mk-px-ways { display: grid; gap: 10px; margin-top: 14px; }
+.mk-px-way { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 16px; padding: 12px 12px 12px 16px; border: 1.5px solid var(--edge); border-radius: var(--radius-row); }
+.mk-px-way p { margin: 0; font-size: var(--meta); color: var(--text-soft); } .mk-px-way b { display: block; margin-bottom: 2px; font-size: var(--label); color: var(--text); } .mk-px-way button { margin: 0; min-width: 104px; white-space: nowrap; } .mk-px-way .del { color: var(--stop-ink); }
+.mk-px-body:has(.mk-px-ways) { overflow-y: auto; } .mk-px-body:has(.mk-px-ways) > * { flex-shrink: 0; } .mk-px-body:has(.mk-px-ways) .mk-px-list { max-height: none; overflow: visible; } .must .mk-px-fn b { white-space: normal; }
+.mk-px-hive { display: flex; gap: 10px; margin-top: 12px; padding: 12px 14px; border: 1.5px solid color-mix(in srgb, var(--later) 55%, transparent); border-radius: var(--radius-row); font-size: var(--meta); color: var(--text); }
+.mk-px-hive .pb-tri { flex: none; width: 18px; height: 17px; margin-top: 1px; filter: none; } .mk-px-hive .pb-tri-f { fill: var(--later); stroke: var(--later); }
+@media (prefers-reduced-motion: reduce) {
+	.pb, .pb *, .pb-w, .pb-w > div, .imp-from .imp-end * { transition: none !important; }
+	.pb.stop, .mk-px-card.must { animation: none; box-shadow: 0 0 16px 2px rgb(from var(--stop) r g b / calc(.6 * var(--stop-glow))); } .end-pop .ep-go { animation: none; box-shadow: 0 0 12px 2px rgb(from var(--accent) r g b / .5); }
+}

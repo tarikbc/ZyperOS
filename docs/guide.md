@@ -20,11 +20,11 @@ the reasons behind them.
 
 ZyperOS 1.1.2 is out for the GKD Pixel 2, the TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S, the R36S and the handhelds its card runs (the Powkiddy RGB20S among them), the BatleXP G350 and the Anbernic RG35XX SP. [The latest release](https://github.com/tarikbc/ZyperOS/releases/latest) on GitHub has the card images and [ZyperOS Installer](../installer/) for macOS, Windows and Linux, and for Android phones with a USB card reader. On the TrimUI handhelds, the installer also adds the closed files their graphics need (and on the Brick, the Brick Pro and the Smart Pro, their Wi-Fi), which ZyperOS does not pass on, so install them with the installer, not an image writer. On the R36S, it asks which board you have, for its screen, and on the G350 and the RG35XX SP, which screen panel.
 
-1. **Write the card.** Download ZyperOS Installer for your computer from [zyperos.com/download](https://zyperos.com/download/): the `.zip` for macOS, the `.exe` for Windows, the `.deb` or `.rpm` for Linux, or the `-Android.apk` for an Android phone (Android 6.0 or newer, with a USB card reader on the phone: its own card slot can't be written). Put the microSD card in the computer or the card reader. The installer asks one thing at a time: pick your handheld (for the R36S, then its board; for the G350 and the RG35XX SP, its screen panel), then the card, then **Erase and install**, which erases the card; keep the latest release, and check the card's name and size on the last step before you start. For the Pixel 2, you can also download the card image, `ZyperOS-v<version>-pixel2.img.xz`, and write it with any program that writes disk images. The TrimUI handhelds need the installer, which adds their closed files ([on the TrimUI Brick](#the-trimui-brick)), the R36S takes its board's screen from it ([the R36S](#the-r36s)), and the G350 and the RG35XX SP their panel ([the BatleXP G350](#the-batlexp-g350), [the Anbernic RG35XX SP](#the-anbernic-rg35xx-sp)).
-2. **Put the card in the handheld and turn it on.** On a handheld with two card slots, ZyperOS goes in the slot marked **TF1-OS** (or the first slot, TF1/INT). The first start sets the card up in about a minute, turning the rest of it into space for games, music and saves. Every boot after that comes straight up, and the first one ends with [the tutorial](#the-first-start). If it ever stops partway, the card's PX2BOOT drive has `zyperos-setup.txt`, a record of what it did: post it on [the ZyperOS Board](https://zyperos.com/board/new?kind=bug), with the file's text pasted in.
+1. **Write the card.** Download ZyperOS Installer for your computer from [zyperos.com/download](https://zyperos.com/download/): the `.zip` for macOS, the `.exe` for Windows, the `.deb` or `.rpm` for Linux, or the `-Android.apk` for an Android phone (Android 6.0 or newer, with a USB card reader on the phone: its own card slot can't be written). Put the microSD card in the computer or the card reader. The installer asks one thing at a time: pick your handheld (for the R36S, then its board; for the G350 and the RG35XX SP, its screen panel), then the card, then **Erase and install**, which erases the card; keep the latest release, and check the card's name and size on the last step before you start. To put your games on in the same go, choose **Add games now** when it asks: the installer sets the card up itself and copies your games, BIOS files, PICO-8 and PortMaster's file after ZyperOS, compressing the games that can be into Beehive packs on the way ([Beehive packs](#beehive-packs)). For the Pixel 2, you can also download the card image, `ZyperOS-v<version>-pixel2.img.xz`, and write it with any program that writes disk images. The TrimUI handhelds need the installer, which adds their closed files ([on the TrimUI Brick](#the-trimui-brick)), the R36S takes its board's screen from it ([the R36S](#the-r36s)), and the G350 and the RG35XX SP their panel ([the BatleXP G350](#the-batlexp-g350), [the Anbernic RG35XX SP](#the-anbernic-rg35xx-sp)).
+2. **Put the card in the handheld and turn it on.** On a handheld with two card slots, ZyperOS goes in the slot marked **TF1-OS** (or the first slot, TF1/INT). The first start sets the card up in about a minute, turning the rest of it into space for games, music and saves (a card set up by the installer with **Add games now** skips this). Every boot after that comes straight up, and the first one ends with [the tutorial](#the-first-start). If it ever stops partway, the card's PX2BOOT drive has `zyperos-setup.txt`, a record of what it did: post it on [the ZyperOS Board](https://zyperos.com/board/new?kind=bug), with the file's text pasted in.
 3. **The time zone sets itself.** **MENU > Date & Time** starts on **Auto**, which asks ipwho.is where you are each time the handheld gets internet ([how](#date--time)). To use your own zone, pick it there, which turns Auto off. Wi-Fi sets the time whenever it connects; without it, set the time there too, and it keeps it.
-4. **Add games** to the folders in `Roms/`. Put the card back in the computer, where it shows up as ZYPEROS, or send them over, with Wi-Fi or the USB cable: [a card with no games](#file-transfer) shows both ways. Windows may also ask to format two drives it can't read: those are ZyperOS's system, so choose **Cancel** ([the card in a computer](#the-card-in-a-computer)).
-5. **Add the extras you want.** [PortMaster](#portmaster) installs from the Ports shelf over Wi-Fi, or [with no Wi-Fi](#portmaster-without-wi-fi) from a file ZyperOS Installer puts on the card. Copy Flycast to `Emulators/Flycast`. A shelf with nothing in it stays hidden, except Ports, which holds PortMaster's entry until you install it.
+4. **Add games** with the installer's **Add games and files**, which sorts them onto their shelves and can compress them, or by hand to the folders in `Roms/`. Put the card back in the computer, where it shows up as ZYPEROS, or send them over, with Wi-Fi or the USB cable: [a card with no games](#file-transfer) shows both ways. Windows may also ask to format two drives it can't read: those are ZyperOS's system, so choose **Cancel** ([the card in a computer](#the-card-in-a-computer)).
+5. **Add the extras you want.** [PortMaster](#portmaster) installs from the Ports shelf over Wi-Fi, or [with no Wi-Fi](#portmaster-without-wi-fi) from a file ZyperOS Installer copies to the card. Copy Flycast to `Emulators/Flycast`. A shelf with nothing in it stays hidden, except Ports, which holds PortMaster's entry until you install it.
 
 New versions come to the handheld with [System Update](#system-update) over Wi-Fi, or over the USB cable from [the File Transfer page](#the-file-transfer-page). On a computer, the installer's **Update** puts a new version on a card that has ZyperOS and keeps its games, music and saves. To build the card image yourself instead, see [building.md](building.md).
 
@@ -309,21 +309,21 @@ Every system has a folder under `Roms/`, and a system with nothing in its folder
 | Vectrex | `Roms/Vectrex` | `.vec` `.bin` `.zip` | vecx |
 | SG-1000 | `Roms/SG-1000` | `.sg` `.zip` | Genesis Plus GX |
 | NES | `Roms/NES` | `.nes` `.fds` `.unf` `.unif` `.zip` | FCEUmm |
-| MSX2 | `Roms/MSX2` | `.rom` `.mx1` `.mx2` `.dsk` `.cas` `.zip` | blueMSX |
+| MSX2 | `Roms/MSX2` | `.rom` `.mx1` `.mx2` `.dsk` `.cas` `.m3u` `.zip` | blueMSX |
 | Atari 7800 | `Roms/Atari 7800` | `.a78` `.bin` `.zip` | ProSystem |
 | Master System | `Roms/Master System` | `.sms` `.zip` | Genesis Plus GX |
 | Game Boy | `Roms/Game Boy` | `.gb` `.dmg` `.zip` | mGBA, or Gambatte |
-| Genesis | `Roms/Genesis` | `.md` `.gen` `.bin` `.smd` `.zip` | Genesis Plus GX |
-| TurboGrafx-16 and CD | `Roms/TurboGrafx-16` | `.pce` `.sgx` `.cue` `.ccd` `.chd` `.toc` `.m3u` `.zip` | Beetle PCE Fast, or Beetle SuperGrafx |
+| Genesis | `Roms/Genesis` | `.hive` `.md` `.gen` `.bin` `.smd` `.zip` | Genesis Plus GX, Genesis Plus GX Beehive or PicoDrive |
+| TurboGrafx-16 and CD | `Roms/TurboGrafx-16` | `.pce` `.sgx` `.cue` `.ccd` `.chd` `.toc` `.m3u` `.hive` `.zip` | Beetle PCE Fast, Beetle SuperGrafx, or Beetle SuperGrafx Beehive |
 | Atari Lynx | `Roms/Atari Lynx` | `.lnx` `.o` `.zip` | Handy |
 | Game Gear | `Roms/Game Gear` | `.gg` `.zip` | Genesis Plus GX |
 | Neo Geo | `Roms/Neo Geo` | `.zip` `.7z` | FinalBurn Neo |
-| SNES | `Roms/SNES` | `.sfc` `.smc` `.zip` | Snes9x 2010, or Snes9x |
-| Sega CD | `Roms/Sega CD` | `.chd` `.cue` `.iso` `.m3u` | PicoDrive |
+| SNES | `Roms/SNES` | `.hive` `.sfc` `.smc` `.zip` | Snes9x 2010, Snes9x Beehive or Snes9x |
+| Sega CD | `Roms/Sega CD` | `.chd` `.cue` `.hive` `.iso` `.m3u` | PicoDrive, Genesis Plus GX Beehive or Genesis Plus GX |
 | 3DO | `Roms/3DO` | `.iso` `.chd` `.cue` | Opera |
 | Doom | `Roms/Doom` | `.wad` `.iwad` `.pwad` `.m3u` | PrBoom |
 | 32X | `Roms/32X` | `.32x` `.zip` | PicoDrive |
-| Saturn | `Roms/Saturn` | `.cue` `.chd` `.iso` `.ccd` `.mds` | YabaSanshiro |
+| Saturn | `Roms/Saturn` | `.cue` `.chd` `.iso` `.ccd` `.mds` `.hive` `.m3u` | YabaSanshiro, or YabaSanshiro Beehive |
 | Virtual Boy | `Roms/Virtual Boy` | `.vb` `.vboy` `.zip` | Beetle VB |
 | PlayStation | `Roms/PlayStation` | `.cue` `.chd` `.pbp` `.m3u` `.ccd` `.toc` `.iso` `.mdf` `.cbn` `.exe` | PCSX ReARMed |
 | Neo Geo CD | `Roms/Neo Geo CD` | `.chd` `.cue` | NeoCD |
@@ -353,7 +353,7 @@ EmulationStation's folder names work too, as they are: `nds`, `gba`, `psx`, `meg
 
 ### BIOS files
 
-BIOS files go loose in `Bios/`. TurboGrafx-CD games need `syscard3.pce` and PlayStation games `scph5501.bin`. Sega CD games need `bios_CD_U.bin`, and a European or Japanese disc `bios_CD_E.bin` or `bios_CD_J.bin` as well. Neo Geo CD games need the Neo Geo CD BIOS in a folder of its own, `Bios/neocd/neocd.bin`. The 32X needs no BIOS. A multi-disc PlayStation game goes in a folder of its own with an `.m3u` listing its discs; in the game, **MENU > Disc** (on the Game tab, under Quick Slot) changes the disc. Game Boy Advance runs without its BIOS; add `gba_bios.bin` if you want the original boot animation. A game you were already playing goes on where you left it, on the BIOS it was saved with, and shows the animation the next time it starts from the beginning. Take the file out again and a game left with it starts from its own save, and ZyperOS says so as it starts. gpSP, its second core, uses `gba_bios.bin` too when it is there and a BIOS of its own when not, and starts the game without the animation. The Atari 7800 runs without one too; add `7800 BIOS (U).rom` for the Atari logo at start. The Dreamcast, NAOMI and Atomiswave need their BIOS in `Bios/dc/`: `dc_boot.bin`, `naomi.zip` and `awbios.zip`. The 3DO needs `panafz10.bin` and the Lynx `lynxboot.img`; the Atari 5200 and the Pokémon Mini run without theirs (`5200.rom`, `bios.min`). MSX2 games need blueMSX's `Machines` and `Databases` folders in `Bios/`. Saturn games need the Saturn's BIOS, `saturn_bios.bin` (or `sega_101.bin` or `mpr-17933.bin`). ColecoVision games need the ColecoVision's BIOS, `coleco.rom` (or `colecovision.rom` or `os7.u2`): without it the shelf says so under the game. A Famicom Disk System game (an `.fds` file on the NES shelf) needs the Disk System's BIOS, `disksys.rom` (8 KB), while the NES's cartridges need nothing: without it the shelf says "Needs disksys.rom in Bios" under the game. In the game, **L1** turns the disk to its other side while it is out of the drive and **R1** puts it in or takes it out; a pop-up says which disk and side ("Disk 1 · Side B"). The Super Game Boy needs no BIOS (its row is in the Game Boy's menu, below). A BIOS file of the wrong size, such as an empty or cut-short copy, is named under the game with the size it should be ("Bios/saturn_bios.bin is 0 bytes; it should be 512 KB"), instead of a black screen. When a good copy under one of its other names is there too, the shelf tells you to delete the bad one. The PSP and the SG-1000 need no BIOS.
+BIOS files go loose in `Bios/`. TurboGrafx-CD games need `syscard3.pce` and PlayStation games `scph5501.bin`. Sega CD games need `bios_CD_U.bin`, and a European or Japanese disc `bios_CD_E.bin` or `bios_CD_J.bin` as well. Neo Geo CD games need the Neo Geo CD BIOS in a folder of its own, `Bios/neocd/neocd.bin`. The 32X needs no BIOS. A multi-disc PlayStation or Dreamcast game goes in a folder of its own with an `.m3u` listing its discs; in the game, **MENU > Disc** (on the Game tab, under Quick Slot) changes the disc. Game Boy Advance runs without its BIOS; add `gba_bios.bin` if you want the original boot animation. A game you were already playing goes on where you left it, on the BIOS it was saved with, and shows the animation the next time it starts from the beginning. Take the file out again and a game left with it starts from its own save, and ZyperOS says so as it starts. gpSP, its second core, uses `gba_bios.bin` too when it is there and a BIOS of its own when not, and starts the game without the animation. The Atari 7800 runs without one too; add `7800 BIOS (U).rom` for the Atari logo at start. The Dreamcast, NAOMI and Atomiswave need their BIOS in `Bios/dc/`: `dc_boot.bin`, `naomi.zip` and `awbios.zip`. The 3DO needs `panafz10.bin` and the Lynx `lynxboot.img`; the Atari 5200 and the Pokémon Mini run without theirs (`5200.rom`, `bios.min`). MSX2 games need blueMSX's `Machines` and `Databases` folders in `Bios/`. Saturn games need the Saturn's BIOS, `saturn_bios.bin` (or `sega_101.bin` or `mpr-17933.bin`). ColecoVision games need the ColecoVision's BIOS, `coleco.rom` (or `colecovision.rom` or `os7.u2`): without it the shelf says so under the game. A Famicom Disk System game (an `.fds` file on the NES shelf) needs the Disk System's BIOS, `disksys.rom` (8 KB), while the NES's cartridges need nothing: without it the shelf says "Needs disksys.rom in Bios" under the game. In the game, **L1** turns the disk to its other side while it is out of the drive and **R1** puts it in or takes it out; a pop-up says which disk and side ("Disk 1 · Side B"). The Super Game Boy needs no BIOS (its row is in the Game Boy's menu, below). A BIOS file of the wrong size, such as an empty or cut-short copy, is named under the game with the size it should be ("Bios/saturn_bios.bin is 0 bytes; it should be 512 KB"), instead of a black screen. When a good copy under one of its other names is there too, the shelf tells you to delete the bad one. Neo Geo, NAOMI and Atomiswave games and Beehive packs start without a BIOS check, since their cores can find it elsewhere; if one doesn't start and its BIOS is missing, the shelf names it ("Needs neogeo.zip in Bios"). The PSP and the SG-1000 need no BIOS.
 
 A PC Engine CD will not start without `syscard3.pce`, and ZyperOS says so by name rather than letting the core refuse the disc. HuCards on the same shelf need nothing and are unaffected.
 
@@ -403,7 +403,7 @@ PICO-8 carts are `.p8` files or `.p8.png` images. Copy them into `Roms/PICO-8`. 
 
 There are two ways to add it:
 
-- **With ZyperOS Installer:** choose the zip on the installer's **Extras** step. **Update card** and **Erase and install** add it with ZyperOS, and **Add PICO-8** (**Add PICO-8 or PortMaster** on the Pixel 2 and the Brick) adds it alone to a card that already has ZyperOS, with no password and no system write. The installer only reads the zip on your computer and copies two files to your card. It sends nothing anywhere and keeps no copy.
+- **With ZyperOS Installer:** choose **Add PICO-8** on the installer's **Add Files** step. **Erase and install** with games added now, and **Update card**, copy it with ZyperOS; **Add games and files** copies it to a card that already has ZyperOS, with no password and no system write. The installer only reads the zip on your computer and copies two files to your card. It sends nothing anywhere and keeps no copy.
 - **By hand:** copy the zip as it comes, or its two files `pico8_64` and `pico8.dat`, into `Bios/PICO-8` on the card (with File Transfer, Computer Connected, or the card in a computer). At the next start, or after **Rescan**, ZyperOS takes the two files out of the zip and says so. Another zip there, such as the Windows one, gets a message that says it is not the Raspberry Pi zip.
 
 Once your PICO-8 is on the card:
@@ -450,6 +450,48 @@ Dreamcast games run on flycast2021, the 2021 libretro [Flycast](https://github.c
 
 A game on more than one disc, such as Shenmue or Skies of Arcadia, goes in as an `.m3u` that lists its discs, in a folder of its own or beside them, as a PlayStation game does (the shelf then shows the `.m3u` alone), and **MENU > Disc** changes the disc ([Changing discs](#changing-discs)). Standalone Flycast does not open an `.m3u`, so such a game always starts on flycast2021, even with the shelf's **Core** set to Flycast, and its own **Core** row says flycast2021.
 
+
+### Beehive packs
+
+A Beehive pack (`.hive`) is one game in one file with its music compressed:
+an SNES MSU-1 game (its ROM, `.msu` file and `.pcm` tracks), a Mega Drive
+MSU-MD game (its ROM and the CD image of its music), or a Sega CD, PC
+Engine CD or Saturn disc. An MSU-1 game of 1 to 2 GB is usually about 100 MB
+as a pack; Sonic R, a 652 MB Saturn disc, is 67.5 MB. Put it in the shelf's
+folder like any other game: `Roms/SNES`, `Roms/Genesis`, `Roms/Sega CD`,
+`Roms/TurboGrafx-16` or `Roms/Saturn`. The Beehive cores play them: Snes9x
+Beehive, Genesis Plus GX Beehive, Beetle SuperGrafx Beehive and YabaSanshiro
+Beehive, on those shelves' Core row ([the system menu](#the-system-menu)).
+Each shelf keeps its own default core. On the TurboGrafx-16 a pack starts on
+Beetle SuperGrafx Beehive by itself, whichever core the shelf is set to. On
+the other shelves choose the Beehive core before starting a pack, since the
+shelf's default core cannot open one. A Beehive core plays the shelf's
+other games the same as the stock core, so it can stay chosen. An MSU-MD pack and a Sega CD pack need the Sega CD BIOS in `Bios/`,
+a PC Engine CD pack `syscard3.pce` and a Saturn pack the Saturn's BIOS, as their discs do.
+
+Packs are made with `beehive`
+([moroboshi69/beehive](https://github.com/moroboshi69/beehive)). ZyperOS
+Installer makes them too, as it adds games: its **Compress** step turns each
+game that can be one into a pack on the computer before copying it. On the
+handheld it is on the card, over SSH ([SSH over the cable](#ssh-over-the-cable)):
+
+```
+/mnt/SDCARD/ZyperOS/beehive pack "/roms/SNES/Super Metroid MSU-1/"
+/mnt/SDCARD/ZyperOS/beehive pack -p high "/roms/Sega CD/Sonic CD (USA).chd"
+```
+
+Each writes the `.hive` beside the game; the originals stay until you delete
+them. A big game takes minutes on a handheld; on a computer, where it is much
+faster, the same tool builds with Rust's `cargo`:
+
+```
+cargo install --locked --git https://github.com/moroboshi69/beehive beehive
+```
+
+`beehive verify` checks a pack, and `beehive chd` makes a `.chd` of a `.cue`,
+`.iso` or Dreamcast `.gdi`, as chdman does; a PSP `.iso` becomes a DVD `.chd`,
+as `chdman createdvd` makes. Achievements do not work for a
+`.hive`: its hash is not the game's.
 
 ## Controls and menus
 
@@ -1199,7 +1241,7 @@ The system menu opens on a shelf of games and applies to that system alone:
 | | |
 |---|---|
 | **Games** | how many the shelf found |
-| **Core** | which core runs them; left/right/A choose on a shelf that has two (the Game Boy's and the Game Boy Color's, mGBA or Gambatte; the SNES's, snes9x2010 or snes9x; the Game Boy Advance's, mGBA or gpSP; the Nintendo 64's; the Dreamcast's). The next game started runs on it. A game left on the other core starts fresh and says so: a resume point is one core's own. Its battery save is the same file for both, and so is the clock of a cartridge that has one (Pokémon Gold, Silver and Crystal), a `.rtc` file beside the save: the game's time goes on after a change of core. A game's details (X) say which core it starts on while its shelf has two |
+| **Core** | which core runs them; left/right/A choose on a shelf that has more than one (the Game Boy's and the Game Boy Color's, mGBA or Gambatte; the SNES's, snes9x2010, snes9x_beehive or snes9x; the Genesis's, genesis_plus_gx, genesis_plus_gx_beehive or picodrive; the Sega CD's, picodrive, genesis_plus_gx_beehive or genesis_plus_gx; the TurboGrafx-16's, mednafen_pce_fast, mednafen_supergrafx or mednafen_supergrafx_beehive; the Saturn's, yabasanshiro or yabasanshiro_beehive; the Game Boy Advance's, mGBA or gpSP; the Nintendo 64's; the Dreamcast's). The next game started runs on it. A game left on the other core starts fresh and says so: a resume point is one core's own. Its battery save is the same file for both, and so is the clock of a cartridge that has one (Pokémon Gold, Silver and Crystal), a `.rtc` file beside the save: the game's time goes on after a change of core. A game's details (X) say which core it starts on while its shelf has more than one |
 | **Game Language** | the Nintendo DS shelf's: left/right/A go round `Auto`, English, Español, Français, Deutsch, Italiano, 日本語 and 简体中文, saved the moment it changes. `Auto` is the language of MENU > Language where the DS has it and English where it does not, and the row says which. The next game started speaks it, whatever the language of the `firmware.bin` in `Bios/`. A game whose resume point was left in another language starts fresh in this one, with a note that says so, its battery save kept; a save state you load keeps its own language until Reset |
 | **Super Game Boy** | the Game Boy and Game Boy Color shelves', under Core, on mGBA: `Off` to start with, as before, or `Its Games`, where a game made for the Super Game Boy starts as one, in its own colors and border (no BIOS needed; other games start as before). For this system alone, saved the moment it changes, for the next game started. With its border the picture is 256x224: 2x on the Pixel 2, 3x on the Brick at Sharp Pixels |
 | **Timing** | the Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS and Genesis shelves', under Core (and under Game Language on the DS's): `Smooth` to start with, or `Exact`, for this system alone; left/right/A flip it, saved the moment it changes, for the next game started. The screen refreshes 60.08 times a second and these consoles make 59.7 to 59.9 frames. `Smooth` shows one game frame each refresh, so motion is even, and the game runs up to 0.6% faster than the console: a GBA game 3.5 seconds fast in 10 minutes. `Exact` keeps the console's own speed, for timers and rhythm games, and about every 3 seconds one frame stays on the screen for two refreshes |
@@ -2141,7 +2183,7 @@ A new version starts on trial: if it doesn't start, the handheld goes back to th
 
 Without Wi-Fi, **Update ZyperOS** on [the File Transfer page](#the-file-transfer-page) installs a new version over the USB cable, with the same checks.
 
-With no network and no browser at hand, **ZyperOS Installer** on the computer puts the update on the card over [Flash Drive](#plugging-into-a-computer): start Flash Drive, open the installer, choose the handheld's Flash Drive and **Update over Flash Drive**. It copies the version your handheld's Update Channel offers into one folder on its card, checked against the release's SHA256SUMS, and ejects the drive; nothing else on the card changes, and no password is asked. ZyperOS starts again, Zyper says the update is on the card, and **MENU > System Update** shows **A Install**, then **A Restart Now**, with the same checks as over Wi-Fi. The Flash Drive's screen says so too: "To update, open ZyperOS Installer on the computer."
+With no network and no browser at hand, **ZyperOS Installer** on the computer puts the update on the card over [Flash Drive](#plugging-into-a-computer): start Flash Drive, open the installer, choose the handheld's Flash Drive and **Update over Flash Drive**. It copies the version your handheld's Update Channel offers into one folder on its card, checked against the release's SHA256SUMS; **Eject the Flash Drive** on its finished page ejects the drive. Nothing else on the card changes, and no password is asked. ZyperOS starts again, Zyper says the update is on the card, and **MENU > System Update** shows **A Install**, then **A Restart Now**, with the same checks as over Wi-Fi. The Flash Drive's screen says so too: "To update, open ZyperOS Installer on the computer."
 
 <br clear="right">
 
@@ -2179,17 +2221,18 @@ A port that does not start usually says why in its own log, `log.txt` in its fol
 
 A handheld with no Wi-Fi (or no adapter for it) installs PortMaster from a file on the card instead: PortMaster's own **full installer**, `Install.Full.PortMaster.sh` from [PortMaster's releases](https://github.com/PortsMaster/PortMaster-GUI/releases/latest), about 660 MB. It carries PortMaster and the runtimes most ports need (Mono, Godot, the JRE and others), so many ports start without a download too. Put it on the card in one of two ways:
 
-- **ZyperOS Installer:** choose **Update card** (or **Add PICO-8 or PortMaster**, which writes no system), then turn on **PortMaster for use without Wi-Fi** on the **Extras** step. The installer downloads the file from PortMaster's latest release, checks it against GitHub's checksum, keeps it on your computer for the next card, and copies it to `Roms/Ports/PortMaster-offline` on the card, read back and compared. A new card has no place for it until its first start: after **Erase and install**, start the card in the handheld once, then put it back in the computer and choose **Add PICO-8 or PortMaster**.
+- **ZyperOS Installer:** choose **Update card** or **Add games and files**, then **Add PortMaster** on the **Add Files** step. The installer downloads the file from PortMaster's latest release, checks it against GitHub's checksum, keeps it on your computer for the next card, and copies it to `Roms/Ports/PortMaster-offline` on the card, read back and compared. A new card has no place for it until its first start: after **Erase and install** with games added later, start the card in the handheld once, then insert it in the computer again and choose **Add games and files** With games added now, **Add PortMaster** on Add Files copies it in the same install.
 - **By hand:** download `Install.Full.PortMaster.sh` (not the `x86_64` one, which is for PCs) on a computer, and copy it, under that name, into a folder `PortMaster-offline` in `Roms/Ports`: with [File Transfer](#the-file-transfer-page) (**ROMs > Ports**, make the folder, upload the file) over the USB cable, or with the card in the computer. `Install.PortMaster.sh` (PortMaster alone, 24 MB) and `PortMaster.zip` (with its `PortMaster.zip.md5` beside it) work too.
 
 Then **Install** on PortMaster's page works with no network, and says it installs from the PortMaster file on the card. ZyperOS reads the file as data and never runs it: it checks the file is whole (its size and the MD5 its own header gives), takes PortMaster and the runtimes out of it, checks PortMaster again, unpacks it into `Roms/Ports` with ZyperOS's own settings for the handheld, and puts the runtimes in `PortMaster/libs`. A file that is cut short or damaged is refused with nothing installed: copy it again. While the file is in that folder, **Install** and **Reinstall** use it even with Wi-Fi on. It stays on the card after the install, so a **Reinstall** works with no network too; delete the `PortMaster-offline` folder (File Transfer can) to get the room back, about 660 MB, and **Install** downloads again. PortMaster itself needs a network for its catalog of ports and its own updates; ports you copy to the card yourself run without one.
 
 ## Changing discs
 
-A game on more than one disc, a PlayStation or Dreamcast game with an `.m3u` in a folder of
-its own or beside its discs (the shelf then shows the `.m3u` alone, not each
-disc), has a **Disc** row in the in-game menu: MENU, the Game tab, just under
-Quick Slot. Its value is the disc in the tray, by the name the emulator gives
+A game on more than one disc, a PlayStation or Dreamcast game, or a Saturn
+game on YabaSanshiro Beehive, with an `.m3u` in a folder of its own or beside
+its discs (the shelf then shows the `.m3u` alone, not each disc), has a
+**Disc** row in the in-game menu: MENU, the Game tab, just under Quick Slot.
+Its value is the disc in the tray, by the name the emulator gives
 it, or "Disc 2 of 3" when that name is too long for the row. **Left** and
 **Right** (or **A**) pick the next or the last disc, going round: Left on disc 1
 is the last disc. The game sees the lid open, a new disc go in and the lid

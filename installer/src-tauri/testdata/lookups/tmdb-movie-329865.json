@@ -1,0 +1,126 @@
+{
+ "adult": false,
+ "backdrop_path": "/8MUZz7oPXQftFTslZpRP3CVMOoq.jpg",
+ "budget": 47000000,
+ "genres": [
+  {
+   "id": 18,
+   "name": "Drama"
+  },
+  {
+   "id": 878,
+   "name": "Science Fiction"
+  },
+  {
+   "id": 9648,
+   "name": "Mystery"
+  }
+ ],
+ "homepage": "http://www.arrivalmovie.com/",
+ "id": 329865,
+ "imdb_id": "tt2543164",
+ "origin_country": [
+  "US"
+ ],
+ "original_language": "en",
+ "original_title": "Arrival",
+ "overview": "Taking place after alien crafts land around the world, an expert linguist is recruited by the military to determine whether they come in peace or are a threat.",
+ "popularity": 28.4246,
+ "poster_path": "/pEzNVQfdzYDzVK0XqxERIw2x2se.jpg",
+ "release_date": "2016-11-10",
+ "revenue": 203388186,
+ "runtime": 116,
+ "softcore": false,
+ "status": "Released",
+ "tagline": "Why are they here?",
+ "title": "Arrival",
+ "video": false,
+ "vote_average": 7.639,
+ "vote_count": 20413,
+ "credits": {
+  "cast": [
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 9273,
+    "known_for_department": "Acting",
+    "name": "Amy Adams",
+    "original_name": "Amy Adams",
+    "popularity": 5.0857,
+    "profile_path": "/gn0K6c6d1L6qQrRc86iL8uyIqiF.jpg",
+    "cast_id": 2,
+    "character": "Louise Banks",
+    "credit_id": "55219ec8c3a3684dc900362d",
+    "order": 0
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 17604,
+    "known_for_department": "Acting",
+    "name": "Jeremy Renner",
+    "original_name": "Jeremy Renner",
+    "popularity": 5.1241,
+    "profile_path": "/yB84D1neTYXfWBaV0QOE9RF2VCu.jpg",
+    "cast_id": 3,
+    "character": "Ian Donnelly",
+    "credit_id": "55219ecfc3a36828d1001f01",
+    "order": 1
+   }
+  ],
+  "crew": [
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 137427,
+    "known_for_department": "Directing",
+    "name": "Denis Villeneuve",
+    "original_name": "Denis Villeneuve",
+    "popularity": 7.9046,
+    "profile_path": "/433lXlkdMGXzrpwnKM4Ul1sln15.jpg",
+    "credit_id": "55219ea292514170960018df",
+    "department": "Directing",
+    "job": "Director"
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 17825,
+    "known_for_department": "Directing",
+    "name": "Shawn Levy",
+    "original_name": "Shawn Levy",
+    "popularity": 3.0117,
+    "profile_path": "/x7dJcZeemLlgRB2eHlBG60WFc2Q.jpg",
+    "credit_id": "577de160c3a36817e6005186",
+    "department": "Production",
+    "job": "Producer"
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 57175,
+    "known_for_department": "Production",
+    "name": "Karen Lunder",
+    "original_name": "Karen Lunder",
+    "popularity": 0.2722,
+    "profile_path": "/nJjlibss3hVYOk3CB73vvh1IicO.jpg",
+    "credit_id": "577de1719251415d8f004d4c",
+    "department": "Production",
+    "job": "Producer"
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 1188380,
+    "known_for_department": "Production",
+    "name": "Dan Levine",
+    "original_name": "Dan Levine",
+    "popularity": 0.4284,
+    "profile_path": "/cc7huBGVPJa7vPF764id5DjorGS.jpg",
+    "credit_id": "577de157c3a36817f80052f6",
+    "department": "Production",
+    "job": "Producer"
+   }
+  ]
+ }
+}

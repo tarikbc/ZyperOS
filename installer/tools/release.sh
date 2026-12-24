@@ -9,7 +9,8 @@
 # the apps from a Mac, or building them without GitHub.
 #
 # Needs Rust through rustup with the x86_64-apple-darwin target, the Tauri CLI
-# (cargo's or npm's), and Docker for the Windows and Linux builds.
+# (cargo's or npm's), nasm (Homebrew's) for x264's Intel code, and Docker for
+# the Windows and Linux builds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
@@ -52,6 +53,22 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1 &&
 fi
 echo "THIRD-PARTY.md is up to date"
 
+# The ffmpeg each app carries inside its program (tools/ffmpeg.sh, build.rs):
+# the Macs' here, Windows' and Linux's in the Linux image, each once
+if [ -z "$(docker images -q zyperos-installer-linux)" ]; then
+	docker build --platform linux/amd64 -t zyperos-installer-linux -f tools/linux.Dockerfile tools
+fi
+# By its ID: OrbStack won't run an amd64 image by name on an Apple Silicon Mac
+IMAGE=$(docker images --no-trunc -q zyperos-installer-linux | head -1)
+say "ffmpeg for each app"
+for t in aarch64-apple-darwin x86_64-apple-darwin; do
+	[ -f "src-tauri/ffmpeg/$t/ffmpeg" ] || sh tools/ffmpeg.sh "$t"
+done
+for t in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
+	exe=ffmpeg; [ "$t" = x86_64-pc-windows-msvc ] && exe=ffmpeg.exe
+	[ -f "src-tauri/ffmpeg/$t/$exe" ] || docker run --rm -v "$ROOT":/src -w /src "$IMAGE" sh tools/ffmpeg.sh "$t"
+done
+
 say "Tests"
 (cd src-tauri && cargo test --quiet)
 
@@ -73,11 +90,6 @@ docker run --rm --platform linux/amd64 -v "$ROOT":/src \
 cp src-tauri/target/xwin/x86_64-pc-windows-msvc/release/zyperos-installer.exe "$DIST/$NAME-Windows.exe"
 
 say "Linux: a .deb and an .rpm, built on Ubuntu 22.04"
-if [ -z "$(docker images -q zyperos-installer-linux)" ]; then
-	docker build --platform linux/amd64 -t zyperos-installer-linux -f tools/linux.Dockerfile tools
-fi
-# By its ID: OrbStack won't run an amd64 image by name on an Apple Silicon Mac
-IMAGE=$(docker images --no-trunc -q zyperos-installer-linux | head -1)
 # Its files are in ui/ already (above): the image has no Python, and no
 # design/ to take them from, so tauri.conf.json's beforeBuildCommand is off
 docker run --rm -v "$ROOT":/src -v zyperos-installer-cargo-linux:/root/.cargo/registry \

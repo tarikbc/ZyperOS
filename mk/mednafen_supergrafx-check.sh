@@ -29,4 +29,4 @@ mkdir "$W/sgx" "$W/pce"
 docker run --rm --platform linux/arm64 -v "$ROOT:/src:ro" -v "$W:/w" $IMAGE sh -c '
 gcc -std=gnu11 -O1 -Wall -Wextra -Werror -I/src/diatom/src \
 	-o /w/check /src/tools/sgx-check.c -ldl &&
-/w/check /w/core.so /w/sgx sgx && /w/check /w/core.so /w/pce pce'
+/w/check /w/core.so /w/sgx sgx "Beetle SuperGrafx" && /w/check /w/core.so /w/pce pce "Beetle SuperGrafx"'

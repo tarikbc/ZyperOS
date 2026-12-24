@@ -354,7 +354,7 @@ static bool g_keep_saves;
 static bool delete_game(const shelf *s, const char *file, const char *name, gd_why *why,
                         gd_done *done)
 {
-	gd_card card = { roms, saves, states, cheats, g_keep_saves };
+	gd_card card = { roms, saves, states, cheats, g_keep_saves, true };
 	gd_game g = { s->folder, s->tag, s->core, s->exts, file, name, 0 };
 	int n = others_of(s->folder, file, g_others, 256);
 
@@ -654,6 +654,41 @@ int main(void)
 	refused("a key that climbs out is refused:",
 	        PS1, "../Game Boy/Tetris (World).gb", "Tetris (World)", GD_OUTSIDE);
 
+	/* Its save in the console's folder, its clock in both places and the
+	 * installer's backups go; another game's backup and names that only
+	 * start like one stay */
+	put("Roms/Game Boy/Pokemon Gold.gb", "rom");
+	put("Saves/Game Boy/Pokemon Gold.srm", "save");
+	put("Saves/Game Boy/Pokemon Gold.rtc", "clock");
+	put("Saves/Game Boy/Pokemon Gold.srm.bak", "older");
+	put("Saves/Game Boy/Pokemon Gold.srm.bak3", "oldest");
+	put("Saves/Pokemon Gold.rtc", "flat clock");
+	put("Saves/Pokemon Gold.srm.bak", "flat older");
+	put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.state.bak", "state older");
+	put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.bmp.bak", "picture older");
+	put("Saves/Game Boy/Pokemon Gold (Rev 1).srm.bak", "the other's");
+	put("Saves/Game Boy/Pokemon Gold.srm.bak1", "not a backup");
+	put("Saves/Game Boy/Pokemon Gold.srm.bakup", "not a backup");
+	rows_for(GB, "Pokemon Gold.gb", "Pokemon Gold");
+	{
+		static const char *const gone[] = {
+			"Roms/Game Boy/Pokemon Gold.gb",
+			"Saves/Game Boy/Pokemon Gold.srm",
+			"Saves/Game Boy/Pokemon Gold.rtc",
+			"Saves/Game Boy/Pokemon Gold.srm.bak",
+			"Saves/Game Boy/Pokemon Gold.srm.bak3",
+			"Saves/Pokemon Gold.rtc",
+			"Saves/Pokemon Gold.srm.bak",
+			"shared/.zyperos/Game Boy/Pokemon Gold.gb.1.state.bak",
+			"shared/.zyperos/Game Boy/Pokemon Gold.gb.1.bmp.bak",
+			NULL
+		};
+		deleted("its saves in the console's folder, its clock and the installer's backups:",
+		        GB, "Pokemon Gold.gb", "Pokemon Gold", gone, 9);
+		CHECK(there("Saves/Game Boy/Pokemon Gold (Rev 1).srm.bak") &&
+		      there("Saves/Game Boy/Pokemon Gold.srm.bak1") && there("Saves/Game Boy/Pokemon Gold.srm.bakup"));
+	}
+
 	/* 1.0.5: games kept in folders of games (src/shelfdir.h). A game goes
 	 * alone, never the folder it is kept in; a disc set in one goes with its
 	 * own folder; a sheet's tracks beside it in the folder go with it. */
@@ -933,7 +968,7 @@ int main(void)
 	        GD_PORT_UNKNOWN);
 	{
 		/* ...but PortMaster's plan is made, folder and all, for its size */
-		gd_card card = { roms, saves, states, cheats, false };
+		gd_card card = { roms, saves, states, cheats, false, true };
 		gd_game g = { PRT->folder, PRT->tag, PRT->core, PRT->exts, "PortMaster.sh", "PortMaster" };
 		int n = others_of(PRT->folder, "PortMaster.sh", g_others, 256);
 		char want[600];

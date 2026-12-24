@@ -94,7 +94,7 @@ pub fn into_boot(boot: Vec<u8>, text: &str) -> Result<Vec<u8>, String> {
     let boot = disk.into_inner();
     // Read back from the FAT just written, before it goes on the card
     if file_in(&boot)?.as_deref() != Some(text) {
-        return Err(format!("{FILE} didn't read back as written. Nothing was written."));
+        return Err(format!("{FILE} did not read back as written. Nothing was written."));
     }
     Ok(boot)
 }
@@ -129,6 +129,14 @@ mod tests {
             .collect();
         let page_names: Vec<&str> = page.iter().map(|s| s["name"].as_str().unwrap()).collect();
         assert_eq!(page_names, names);
+        // And the color it gives it, for the Add games table
+        let colors: Vec<String> = include_str!("../../../config/systems.cfg")
+            .lines()
+            .filter(|l| l.starts_with("sys|"))
+            .map(|l| format!("#{}", l.split('|').nth(6).unwrap()))
+            .collect();
+        let page_colors: Vec<String> = page.iter().map(|s| s["color"].as_str().unwrap().to_string()).collect();
+        assert_eq!(page_colors, colors);
         // A tag fits in system_cfg's tag[8], and home.hidden's comma list
         assert!(TAGS.iter().all(|t| t.len() <= 7 && t.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())));
     }

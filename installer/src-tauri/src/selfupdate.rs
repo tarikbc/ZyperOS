@@ -295,7 +295,7 @@ pub async fn download(pending: &Pending, mut progress: impl FnMut(u64, Option<u6
 #[cfg(any(target_os = "macos", windows))]
 pub fn install(pending: &Pending) -> Result<(), String> {
     let update = pending.update.lock().unwrap().clone().ok_or("There is no update to install.")?;
-    let bytes = pending.bytes.lock().unwrap().take().ok_or("The update isn't downloaded yet.")?;
+    let bytes = pending.bytes.lock().unwrap().take().ok_or("The update is not downloaded yet.")?;
     #[cfg(target_os = "macos")]
     {
         // The updater's own: the new app unpacked beside this one and swapped
@@ -308,7 +308,7 @@ pub fn install(pending: &Pending) -> Result<(), String> {
         update.verify(&bytes).map_err(|e| failed("Checking the update", e))?;
         // A Windows program starts with "MZ"
         if !bytes.starts_with(b"MZ") {
-            return Err("The update isn't a Windows program, so it wasn't used.".into());
+            return Err("The update is not a Windows program, so it was not used.".into());
         }
         replace_exe(&pending.exe, &bytes).map_err(|e| failed("Putting the new installer in place", e))
     }
@@ -362,7 +362,7 @@ mod tests {
         assert!(!is_update(&v("1.0.7"), &v("1.0.6")), "never back");
         assert!(!is_update(&v("1.0.6"), &v("1.0.7-beta.1")), "never a beta");
         assert!(is_update(&v("1.0.7-beta.1"), &v("1.0.7")), "a beta to its release");
-        assert!(!is_update(&v("1.0.7"), &v("1.0.7+build.5")), "build metadata isn't newer");
+        assert!(!is_update(&v("1.0.7"), &v("1.0.7+build.5")), "build metadata is not newer");
     }
 
     #[test]
@@ -431,7 +431,7 @@ mod tests {
         assert_eq!(json["version"], "1.0.7");
         let base = "https://github.com/tarikbc/ZyperOS/releases/download/v1.0.7/";
         assert_eq!(json["platforms"]["windows-x86_64"]["url"], format!("{base}ZyperOS-Installer-1.0.7-Windows.exe"));
-        assert!(json["platforms"].get("linux-x86_64").is_none(), "no Linux entry: its packages aren't replaced");
+        assert!(json["platforms"].get("linux-x86_64").is_none(), "no Linux entry: its packages are not replaced");
         #[cfg(any(target_os = "macos", windows))]
         {
             // The updater's own reading of it

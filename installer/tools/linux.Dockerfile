@@ -1,6 +1,7 @@
 # The Linux build: a .deb and an .rpm for x86_64, made on Ubuntu 22.04 so they
 # run on it and anything newer (Debian 12, current Ubuntu and Mint, Fedora).
-# Built from the Mac with tools/release.sh; see README.
+# Built from the Mac with tools/release.sh; see README. It builds ffmpeg for
+# Linux and, with mingw-w64, for Windows too (tools/ffmpeg.sh).
 # Both images are pinned by digest; Dependabot moves the pins. Rust comes
 # from the official image, its toolchain copied to where rustup would put it
 # (release.sh keeps /root/.cargo/registry in a volume), so nothing is
@@ -13,6 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 	build-essential curl ca-certificates file pkg-config \
 	libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
 	libssl-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev \
+	nasm bzip2 xz-utils mingw-w64 \
 	&& rm -rf /var/lib/apt/lists/*
 COPY --from=rust /usr/local/rustup /root/.rustup
 COPY --from=rust /usr/local/cargo /root/.cargo

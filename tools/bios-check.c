@@ -385,7 +385,7 @@ static void autofix(systems_cfg *c)
 int main(void)
 {
 	static systems_cfg c;
-	const system_cfg *sat, *pce, *ncd, *col, *nes;
+	const system_cfg *sat, *pce, *ncd, *col, *nes, *neo, *naomi;
 	char sub[600], out[64];
 
 	ck(cfg_load_systems("config/systems.cfg", &c), "config/systems.cfg loads");
@@ -395,6 +395,8 @@ int main(void)
 	ncd = find(&c, "Neo Geo CD");
 	col = find(&c, "ColecoVision");
 	nes = find(&c, "NES");
+	neo = find(&c, "Neo Geo");
+	naomi = find(&c, "NAOMI");
 	if (!sat || !pce || !ncd || !col || !nes) { printf("  FAIL a shelf is gone from systems.cfg\n"); return 1; }
 	ck(sat->bios_bytes[0][0] == 524288 && sat->bios_bytes[1][0] == 524288 && sat->bios_bytes[2][0] == 524288,
 	   "the Saturn's three names are 512 KB");
@@ -481,6 +483,38 @@ int main(void)
 		put("disksys.rom", 8192);
 		ck(bios_check_file(nes, "Metroid.fds", false, dir, &r) == BIOS_OK, "an 8 KB disksys.rom starts it");
 		put("disksys.rom", -1);
+	}
+
+	/* After the core refused a game, never before: a Beehive pack on a
+	 * disc shelf as a disc, and a shelf's bios-after names */
+	{
+		bios_result r;
+
+		ck(neo && naomi, "the Neo Geo and NAOMI shelves");
+		ck(!bios_needs(pce, "Dracula X.hive", false), "a .hive is never refused before it starts");
+		ck(bios_check_refused(pce, "Dracula X.hive", dir, &r) == BIOS_MISSING && !strcmp(r.name, "syscard3.pce"),
+		   "a refused .hive on the TurboGrafx-16 with no System Card names syscard3.pce");
+		bios_message(&r, sub, sizeof sub);
+		ck(!strcmp(sub, "Needs syscard3.pce in Bios"), "in the shelf's words");
+		ck(bios_check_refused(pce, "Bonk.zip", dir, &r) == BIOS_OK,
+		   "a refused HuCard is not blamed on the System Card");
+		put("syscard3.pce", 131072);
+		ck(bios_check_refused(pce, "Dracula X.hive", dir, &r) == BIOS_WRONG_SIZE, "a cut-short System Card is said too");
+		put("syscard3.pce", 262144);
+		ck(bios_check_refused(pce, "Dracula X.hive", dir, &r) == BIOS_OK, "a good one leaves the refusal to the log");
+		put("syscard3.pce", -1);
+		ck(bios_check_refused(sat, "Nights.hive", dir, &r) == BIOS_MISSING && !strcmp(r.name, "saturn_bios.bin"),
+		   "a refused Saturn .hive names the Saturn's BIOS");
+
+		ck(!bios_needs(neo, "mslug.zip", false), "a Neo Geo set is never refused before it starts");
+		ck(bios_check_refused(neo, "mslug.zip", dir, &r) == BIOS_MISSING && !strcmp(r.name, "neogeo.zip"),
+		   "a refused Neo Geo set with no neogeo.zip names it");
+		put("neogeo.zip", 1234);
+		ck(bios_check_refused(neo, "mslug.zip", dir, &r) == BIOS_OK, "neogeo.zip of any size is there");
+		put("neogeo.zip", -1);
+		ck(bios_check_refused(naomi, "mvsc2.zip", dir, &r) == BIOS_MISSING && !strcmp(r.name, "dc/naomi.zip"),
+		   "a refused NAOMI game names dc/naomi.zip");
+		ck(bios_check_refused(nes, "Metroid.nes", dir, &r) == BIOS_OK, "a shelf with none says nothing");
 	}
 
 	/* a folder of the name is not the file */

@@ -32,7 +32,7 @@
  * the core's path. The launcher's reader of Diatom's answers keeps it
  * (plat_resident_start_error, platform.h). */
 typedef struct {
-	char code[24];      /* "core_load" */
+	char code[24];      /* "core_load", or "rom_unreadable": the core refused the game */
 	char why[16];
 	char name[128];
 	char version[64];

@@ -11,11 +11,15 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["protocol-asset"] }
 # The system's own file chooser, for a card image on this computer
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# A watch on the card's folders (macOS's FSEvents, Linux's inotify,
+# Windows's ReadDirectoryChangesW): a change the installer didn't make tells
+# Add Files to read the card again (main.rs, watch_card)
+notify = "8"
 # Both devices' images are .img.xz: a pure-Rust decoder, so nothing to link
 # on three systems, and no encoder
 lzma-rust2 = { version = "0.20", default-features = false, features = ["std", "xz"] }
@@ -23,6 +27,8 @@ lzma-rust2 = { version = "0.20", default-features = false, features = ["std", "x
 # to install alongside on Linux
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 sha2 = "0.11"
+# The info sheet's SHA-1 of a game, the hash the game databases name it by
+sha1 = "0.11"
 # The Brick's closed files into its boot partition's FAT (closed.rs), in
 # memory before the image is written: no card is mounted, on any system.
 # Long names (alloc), no clock (a fixed date)
@@ -31,8 +37,52 @@ fatfs = { version = "0.3", default-features = false, features = ["std", "alloc"]
 # files out: deflate only, through zlib-rs, so pure Rust and nothing to link
 zip = { version = "9.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
+# Add games (games.rs, convert.rs): Beehive's packager, for which machine a
+# disc is, a .hive's system, multi-disc games' playlists, and the .hive and
+# .chd files the Compress step makes (a PSP disc's DVD .chd too); the same
+# commit mk/build-beehive.sh builds Beehive from, or newer
+beehive = { git = "https://github.com/moroboshi69/beehive", rev = "d898ef8dea09de3f6ba58f887438b9d3829b73eb" }
+# Pieces of a disc compressed as its .chd's are, to know that .chd's size
+# before it is made (convert.rs, chd_share), with Beehive's version and
+# features; and a PSP disc's DVD .chd read back (its test)
+chd = { version = "0.4", default-features = false, features = ["std", "fast_lzma", "want_raw_data_sector", "encode"] }
+# Audio and Video made smaller, and songs Menu Music can't play converted
+# (audioconv.rs): Symphonia decodes them (pure Rust: MP3, AAC and ALAC in
+# M4A/M4B, FLAC, WAV, Ogg Vorbis); vorbis_rs (Beehive's) encodes Ogg, LAME
+# (its C source, built with the crate, LGPL) encodes MP3, and id3 writes an
+# MP3's tags, so the handheld's Music app still finds each song's artist,
+# album and cover
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac", "alac", "flac", "wav", "pcm", "ogg", "vorbis", "isomp4"] }
+vorbis_rs = "0.5.6"
+mp3lame-encoder = "0.3"
+id3 = "1"
+# The Review page's tag editing (tags.rs): one reader and writer for ID3v2,
+# MP4 atoms (music, audiobooks and videos), Vorbis comments (Ogg, Opus, FLAC)
+# and their pictures, pure Rust
+lofty = "0.26"
+# crc32fast: a .7z's files checked once repacked as a .zip
+crc32fast = "1"
+# sevenz-rust2: .7z games read, to be repacked as .zip (Diatom unpacks .zip
+# only), pure Rust
+sevenz-rust2 = { version = "0.28", default-features = false, features = ["deflate", "ppmd"] }
+# Box art from the player's game lists made smaller (shrink.rs): PNG and
+# JPEG read, shrunk to the size ZyperOS draws a cover at, and a PNG's colours
+# cut to a palette with imagequant (pngquant's library, GPL-3.0 as this
+# installer is) and written by png; pure Rust, nothing to link
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
+imagequant = { version = "4", default-features = false }
+png = "0.18"
+# The handheld's library on the card (cardlib.rs), read for Add Files' info
+# sheet: SQLite built in (bundled), so nothing to install on any system
+rusqlite = { version = "0.44", features = ["bundled"] }
+ext4-view = { version = "1.0.0", features = ["std"] }
+flate2 = "1.1"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+# Beehive's compressing threads (its rayon pool), given background priority
+# as they start (main.rs, Background)
+rayon = "1"
 
 # The installer's own updates, on the systems where it replaces itself
 # (selfupdate.rs): Tauri's updater checks, downloads and checks the signature.
@@ -43,6 +93,9 @@ semver = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 plist = "1"
+# An accented name's other spelling, to delete it on a card (unlink.rs); in
+# the build already, for the web addresses
+icu_normalizer = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

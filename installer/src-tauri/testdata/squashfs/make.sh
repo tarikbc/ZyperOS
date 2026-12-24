@@ -105,5 +105,27 @@ mkdir -p "$W/future/usr/share/zyperos/closed"
 } > "$W/future/usr/share/zyperos/closed/pvr-ge8300.list"
 line fw_xr829.bin "wifi firmware, a later one" > "$W/future/usr/share/zyperos/closed/xr829-firmware.list"
 mk future future.sqfs -comp lz4 -b 131072
+
+# seed.sqfs: ZyperOS's card folder as an image carries it for the handheld's
+# first start to copy (seed.rs): launch.sh, a launcher over several blocks
+# with its tail in a fragment, two files the same (mksquashfs keeps their
+# blocks once), a dot-file inside ZyperOS/, empty folders, a name with a
+# space, and a .userdata at its top that seed() leaves out
+seed() {
+	c="$W/seed/usr/share/zyperos/card"
+	rm -rf "$W/seed"
+	mkdir -p "$c/ZyperOS" "$c/Roms/GB" "$c/Bios" "$c/Menu Music" "$c/.userdata/pixel2"
+	printf '#!/bin/sh\necho launch\n' > "$c/ZyperOS/launch.sh"
+	printf '1.1.2\n' > "$c/ZyperOS/VERSION"
+	printf 'sys|GB\n' > "$c/ZyperOS/systems.cfg"
+	printf 'x' > "$c/ZyperOS/.hidden"
+	python3 -c "import sys; sys.stdout.buffer.write(bytes(i % 251 for i in range(300000)))" > "$c/ZyperOS/zyperos.elf"
+	python3 -c "import sys; sys.stdout.buffer.write(bytes((i * 7) % 256 for i in range(200000)))" > "$c/ZyperOS/same1.bin"
+	cp "$c/ZyperOS/same1.bin" "$c/ZyperOS/same2.bin"
+	printf 'menu' > "$c/Menu Music/readme.txt"
+	printf 'state' > "$c/.userdata/pixel2/settings"
+}
+seed
+mk seed seed.sqfs -comp lz4 -b 131072
 rm -rf "$W"
 ls -l "$OUT"/*.sqfs

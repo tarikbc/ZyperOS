@@ -156,6 +156,7 @@ Each line has its details in [the guide](docs/guide.md).
 ### Playing
 
 - **Forty-five systems,** PortMaster's ports with one press, your own PICO-8 and OpenBOR ([systems](#supported-systems), [PortMaster](docs/guide.md#portmaster)).
+- **Beehive packs** (`.hive`): MSU-1, MSU-MD, Sega CD, PC Engine CD and Saturn games in one file each, their music compressed ([Beehive packs](docs/guide.md#beehive-packs)).
 - **Autosave and resume,** six save slots, quick save and load, **Undo Load** ([in a game](docs/guide.md#in-a-game)).
 - **Faster and slower** up to Max, turbo, **hotkeys you choose**, **Core Settings** and cheats ([hotkeys](docs/guide.md#controls-and-menus)).
 - **Shaders, borders, Screen Colors and Night Mode,** and Full Screen, Original Shape, Square Pixels or Sharp Pixels for a game or a system ([shaders](docs/guide.md#shaders)).

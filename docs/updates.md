@@ -424,7 +424,7 @@ build.
 | p1 `PX2BOOT`, FAT | 16 MB | 64 MB: `boot.scr`, `bootstate.txt`, `a/Image`, `a/<dtb>`, and `b/` once a system update has written it |
 | p2 root A, squashfs | 80 MB (sector 163840) | 512 MB |
 | p4 root B, squashfs | 592 MB (sector 1212416) | 512 MB, empty on a new card |
-| p3 games, exFAT | 1104 MB (sector 2260992) to the end | made at first boot, after root B |
+| p3 games, exFAT | 1104 MB (sector 2260992) to the end | made by the installer's Erase and install, or at first boot on a card written otherwise, after root B |
 
 - genimage writes root B third, and plastron's
   `board/zyperos/post-image-slots.sh` moves it to the table's fourth entry,

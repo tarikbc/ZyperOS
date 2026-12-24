@@ -352,6 +352,13 @@ def containers(rac):
         shutil.copy(os.path.join(fixdir, name), p)
         cases.append((info["system"], p, info["hash"], None))
     cases.append(("PS1", put("ps1-chd.m3u", "ps1-cd.chd\n"), H["ps1"], None))
+    # A multi-disc Dreamcast game as Beehive and ZyperOS Installer lay one
+    # out: the .m3u on the shelf, its discs in a hidden folder beside it,
+    # hashed as its first disc
+    os.makedirs(os.path.join(tmp, ".DC Game"), exist_ok=True)
+    shutil.copy(os.path.join(fixdir, "dc-gd.chd"), os.path.join(tmp, ".DC Game", "DC Game (Disc 1).chd"))
+    cases.append(("DC", put("DC Game.m3u", ".DC Game/DC Game (Disc 1).chd\n.DC Game/DC Game (Disc 2).chd\n"),
+                  man["chd"]["dc-gd.chd"]["hash"], None))
     # Broken: each must be refused, and must not read out of bounds
     v2 = bytearray(dfx.cso(iso))
     v2[20] = 2
@@ -528,7 +535,10 @@ def support(rac):
              ("DC", "chd,cdi,gdi,cue", "Ikaruga.cue", "ok"),
              ("DC", "chd,cdi,gdi,cue", "Shenmue.mds", "file"),
              ("DC", "chd,cdi,gdi,cue,m3u", "Shenmue.m3u", "ok"),
-             ("SEGACD", "", "Sonic CD.chd", "file"))
+             ("SEGACD", "", "Sonic CD.chd", "file"),
+             ("SFC", "hive,sfc,smc,zip", "Chrono Trigger MSU-1.hive", "file"),
+             ("SFC", "hive,sfc,smc,zip", "Chrono Trigger.sfc", "ok"),
+             ("SEGACD", "chd,cue,hive,iso,m3u", "Sonic CD.hive", "system"))
     for tag, exts, name, want in cases:
         out = subprocess.run([BIN, "--support", tag, exts, name],
                              capture_output=True, text=True)

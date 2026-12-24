@@ -256,7 +256,7 @@ fn unreachable(e: ureq::Error) -> String {
             "GitHub is asking for a break: too many checks from this network for now. Try again in a while.".into()
         }
         ureq::Error::StatusCode(code) => format!("GitHub answered {code}. Try again in a while."),
-        e => format!("Couldn't reach GitHub, where ZyperOS is downloaded from: {e}"),
+        e => format!("Could not reach GitHub, where ZyperOS is downloaded from: {e}"),
     }
 }
 
@@ -355,7 +355,7 @@ pub fn download_against(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<PathBuf, String> {
     let want = sum_for(sums, &asset.name)
-        .ok_or_else(|| format!("ZyperOS {}'s checksums don't name {}.", release.version(), asset.name))?;
+        .ok_or_else(|| format!("ZyperOS {}'s checksums do not name {}.", release.version(), asset.name))?;
 
     std::fs::create_dir_all(dir).map_err(|e| format!("Making {}: {e}", dir.display()))?;
     let path = dir.join(&asset.name);
@@ -384,7 +384,7 @@ pub fn download_against(
             return Err(format!("The download ended early, at {done} of {} bytes. Try again.", asset.size));
         }
         if hex(&hash.finalize()) != want {
-            return Err(format!("{} didn't match its checksum, so it wasn't used. Try again.", asset.name));
+            return Err(format!("{} did not match its checksum, so it was not used. Try again.", asset.name));
         }
         Ok(())
     })();
@@ -435,7 +435,7 @@ pub fn check_local(
     if hex(&hash.finalize()) != want {
         let name = image.file_name().unwrap_or_default().to_string_lossy();
         return Err(format!(
-            "{name} doesn't match its line in the SHA256SUMS beside it, so it wasn't written. \
+            "{name} does not match its line in the SHA256SUMS beside it, so it was not written. \
              The file may be damaged: download it again."
         ));
     }
@@ -649,7 +649,7 @@ mod tests {
         check_local(&img, &want, &mut |_| seen += 1, &|| false).unwrap();
         assert!(seen > 0);
         std::fs::write(&img, b"not really an image, changed").unwrap();
-        assert!(check_local(&img, &want, &mut |_| {}, &|| false).unwrap_err().contains("doesn't match"));
+        assert!(check_local(&img, &want, &mut |_| {}, &|| false).unwrap_err().contains("does not match"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -738,7 +738,7 @@ mod tests {
         let base = fake_github(image.clone(), format!("{}  ZyperOS-v0.1.0-pixel2.img.xz\n", "0".repeat(64)), 3);
         let r = release_for(&base, "1.0.5").unwrap();
         let e = download(&r, r.asset(dev("pixel2")).unwrap(), &dir, &mut |_| {}, &|| false).unwrap_err();
-        assert!(e.contains("didn't match its checksum"), "{e}");
+        assert!(e.contains("did not match its checksum"), "{e}");
         assert!(!dir.join("ZyperOS-v0.1.0-pixel2.img.xz").exists(), "a bad download is removed");
 
         // No release at all yet, and a repository that isn't there

@@ -179,7 +179,7 @@ pub fn into_boot(boot: Vec<u8>, id: &str) -> Result<Vec<u8>, String> {
     // Read back from the FAT just written, before it goes on the card
     let back = read_txt(&boot, name)?.unwrap_or_default();
     if back != want || picked(panels, &back) != Some(row) {
-        return Err(format!("{name} didn't read back as written. Nothing was written."));
+        return Err(format!("{name} did not read back as written. Nothing was written."));
     }
     Ok(boot)
 }

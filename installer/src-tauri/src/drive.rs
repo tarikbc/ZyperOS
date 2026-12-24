@@ -213,7 +213,7 @@ fn linked(parts: &[&str]) -> String {
 /// be under the root's: anything else refuses the job. A part is only made
 /// where none was, so once one is made the ones under it are new too, and a
 /// refusal has written nothing
-fn plain_dir(root: &Path, parts: &[&str]) -> Result<PathBuf, String> {
+pub(crate) fn plain_dir(root: &Path, parts: &[&str]) -> Result<PathBuf, String> {
     let mut at = root.to_path_buf();
     for n in 0..=parts.len() {
         if n > 0 {
@@ -268,7 +268,7 @@ pub fn stage(
     if let Some(why) = &h.off {
         return Err(format!("{why} Nothing was written."));
     }
-    let device = Device::from_id(&h.device).ok_or("The handheld is one this installer doesn't know.")?;
+    let device = Device::from_id(&h.device).ok_or("The handheld is one this installer does not know.")?;
     let the = device.spec().the;
     let version = release.version().to_string();
     if release::version_cmp(&version, &h.version) != Ordering::Greater {
@@ -345,7 +345,7 @@ fn stage_into(
                 *n == asset.name && *size == asset.size && release::sum_for(sums, n).is_some_and(|s| s == *sha)
             });
         if !agrees {
-            return Err(format!("ZyperOS {version}'s {name} and its pack don't agree. Nothing was written."));
+            return Err(format!("ZyperOS {version}'s {name} and its pack do not agree. Nothing was written."));
         }
         Ok((list, asset))
     };
@@ -482,7 +482,7 @@ mod tests {
         );
         let off = parse(&note("slots no\nchannel stable\nupdates off no-key\n")).unwrap();
         assert!(!off.slots && !off.test && off.off.unwrap().contains("no key"));
-        assert!(parse(&note("updates on\n").replace("pixel2", "gameboy")).is_none(), "a device it doesn't know");
+        assert!(parse(&note("updates on\n").replace("pixel2", "gameboy")).is_none(), "a device it does not know");
         assert!(parse(&note("updates on\n").replace("device pixel2", "device ../x")).is_none());
         assert!(parse(&note("slots no\n")).is_none(), "no updates line: not a whole note");
         assert!(parse("zyperos-handheld 2\ndevice pixel2\nversion 1\nupdates on\n").is_none(), "another format");
@@ -699,7 +699,7 @@ mod tests {
         check(&handheld(false), &fake("1.2.0", "1.2.0", None), ROOM, "needs a newer system");
         let mut bad = fake("1.2.0", "1.1.0", None);
         bad.sums = bad.sums.replace(&hex(&bad.files["ZyperOS-v1.2.0-pixel2-update.zpk"]), &hex(b"other"));
-        check(&handheld(false), &bad, ROOM, "don't agree");
+        check(&handheld(false), &bad, ROOM, "do not agree");
     }
 
     /// A card with slots: a newer system goes too, and its closed files

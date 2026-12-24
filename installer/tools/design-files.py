@@ -8,10 +8,15 @@ each one has a single home elsewhere, and this copies it from there.
     ui/zyper.svg, zyper-wrong.svg, zyper-land.svg, mark.svg, mark-light.svg
                                             Zyper and the lettering, from res/web
                                             (design/tools/genzyper.py writes them there)
+    ui/px/                                  the site's pixel icons the page shows, from
+                                            site/pixel/icons, and the installer's own, from
+                                            icons/ (tools/pixel-icons.py)
     ui/3d/                                  the site's 3D handhelds: site/pixel2.js (the
                                             renderer), site/devices.json (each handheld's
                                             model, poster, frame and light), each model's
-                                            .glb and poster from design/handhelds/models,
+                                            .glb packed from design/handhelds/packed
+                                            (tools/pack-models.py) and its poster from
+                                            design/handhelds/models,
                                             and the ZyperOS screen the site puts on each
                                             model first (res/readme/<captures>/systems.png,
                                             as mk/site_devices.py copies it to the site's
@@ -42,6 +47,7 @@ import filecmp
 import json
 import re
 import shutil
+import subprocess
 import sys
 
 INSTALLER = Path(__file__).resolve().parent.parent
@@ -49,6 +55,8 @@ REPO = INSTALLER.parent
 UI = INSTALLER / 'ui'
 SITE = REPO / 'site'
 MODELS = REPO / 'design' / 'handhelds'
+# The models packed for the installer, about 30% smaller (tools/pack-models.py)
+PACKED = MODELS / 'packed'
 READMES = REPO / 'res' / 'readme'
 THREE = UI / 'vendor' / 'three'
 # The files the page takes as they are: its place in ui/, and its home
@@ -62,8 +70,18 @@ PLAIN = {
     'mark.svg': REPO / 'res' / 'web' / 'mark.svg',
     'mark-light.svg': REPO / 'res' / 'web' / 'mark-light.svg',
 }
+# The site's pixel icons where the page shows one, in place of its own mark
+# (design/tools/site-pixel-icons.py: 20 cells drawn at 4 pixels a cell, so
+# the page shows them at 20 px, one pixel a cell)
+for _icon in ('cart', 'boxart', 'pad'):
+    PLAIN[f'px/{_icon}.png'] = SITE / 'pixel' / 'icons' / f'{_icon}.png'
+# and the installer's own, for the kinds of file the site's have none for
+# (tools/pixel-icons.py draws them as the site's are drawn)
+for _icon in ('songs', 'menu-music', 'audiobook', 'video', 'album', 'bios', 'bios-missing', 'cant-copy',
+              'saves', 'compress', 'coll', 'states', 'library', 'settings', 'wifi', 'accounts', 'fav'):
+    PLAIN[f'px/{_icon}.png'] = INSTALLER / 'icons' / f'{_icon}.png'
 # The folders this fills alone: anything else in them goes
-OWNED = ('fonts', '3d')
+OWNED = ('fonts', '3d', 'px')
 # The files site/pixel2.js needs from three.js, by their place in its package
 # (r186 on ships no .min.js: the module and its core as they are)
 THREE_FILES = ['LICENSE', 'package.json', 'build/three.module.js', 'build/three.core.js',
@@ -95,8 +113,8 @@ def files():
         if d['id'] not in known:
             continue
         # models/<id>.glb on the site, as in design/handhelds
-        for key in ('glb', 'poster'):
-            want['3d/' + d['model'][key]] = MODELS / d['model'][key]
+        want['3d/' + d['model']['poster']] = MODELS / d['model']['poster']
+        want['3d/' + d['model']['glb']] = PACKED / Path(d['model']['glb']).name
         # The site's first screen on it (site/landing.js, shot()): its own
         # capture, or its swap for that screen, or the page's own
         name = d.get('swap', {}).get('systems', 'systems')
@@ -117,6 +135,8 @@ def check():
     if bad:
         sys.exit(1)
     print(f'design-files: the {len(want)} files the page takes are all there')
+    # The packed models packed from the models as they are now
+    subprocess.run([sys.executable, str(INSTALLER / 'tools' / 'pack-models.py'), '--check'], check=True)
 
 
 def copy():

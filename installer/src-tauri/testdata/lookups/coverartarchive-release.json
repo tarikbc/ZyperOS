@@ -1,0 +1,37 @@
+{
+ "images": [
+  {
+   "types": [
+    "Front"
+   ],
+   "front": true,
+   "back": false,
+   "edit": 21098574,
+   "image": "http://coverartarchive.org/release/e1e5386a-5616-460b-bb79-0d366537b7fb/3403674404.jpg",
+   "comment": "",
+   "approved": true,
+   "thumbnails": {
+    "large": "http://coverartarchive.org/release/e1e5386a-5616-460b-bb79-0d366537b7fb/3403674404-500.jpg",
+    "small": "http://coverartarchive.org/release/e1e5386a-5616-460b-bb79-0d366537b7fb/3403674404-250.jpg"
+   },
+   "id": "3403674404"
+  },
+  {
+   "types": [
+    "Back"
+   ],
+   "front": false,
+   "back": true,
+   "edit": 21098577,
+   "image": "http://coverartarchive.org/release/e1e5386a-5616-460b-bb79-0d366537b7fb/3403715365.jpg",
+   "comment": "",
+   "approved": true,
+   "thumbnails": {
+    "large": "http://coverartarchive.org/release/e1e5386a-5616-460b-bb79-0d366537b7fb/3403715365-500.jpg",
+    "small": "http://coverartarchive.org/release/e1e5386a-5616-460b-bb79-0d366537b7fb/3403715365-250.jpg"
+   },
+   "id": "3403715365"
+  }
+ ],
+ "release": "http://musicbrainz.org/release/e1e5386a-5616-460b-bb79-0d366537b7fb"
+}

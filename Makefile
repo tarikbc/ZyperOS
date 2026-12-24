@@ -2368,6 +2368,12 @@ check-board:
 		cd portal && npm test --silent; \
 	fi
 
+# Zyper on the installer's screens (installer/ui/zyper/), drawn by his own
+# models: the head by tools/zyperdef.py, the body by src/zyperbody.c. The
+# check holds the committed pictures to what they draw now.
+check-installer-zyper:
+	@python3 tools/installer-zyper.py --check
+
 # Every string a player reads, in English, 简体中文, Español, Português
 # (Brasil) and Français: res/strings/*.txt, the source, and tools/i18n.py,
 # which writes src/i18n_ids.h, src/i18n_tables.c (the build's own, see
@@ -2560,6 +2566,9 @@ design:
 	python3 design/tools/designdef.py
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "design: Pillow 9.1+ is required for design/export; set PYART" >&2; exit 1; }; \
 	"$$py" -B design/tools/export.py
+
+installer-zyper:
+	python3 tools/installer-zyper.py
 
 # Diatom's copies of the launcher's files (diatom/tools/check-copies.py's
 # COPIES: plastron builds Diatom from diatom/ alone) written from their

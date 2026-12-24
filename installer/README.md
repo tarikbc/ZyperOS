@@ -48,8 +48,9 @@ The window asks one thing at a time, with **Back** and **Next** under it
 and the steps at the top: a step done has a tick, and a click on it goes
 back there. **Next** stays off until the step has its answer, and the line
 beside it says what is missing. A step with nothing to ask for your choices
-is left out (the board for every handheld but the R36S, which ZyperOS for
-Add, the extras when nothing can go on that card).
+is left out: the board for every handheld but the R36S, Add Files where
+nothing can be copied with that choice, and Compress when no selected game
+can be compressed.
 
 1. **Handheld:** each device the newest release has a card image for
    (`ZyperOS-v<version>-<id>.img.xz`), and those this installer's own
@@ -81,29 +82,48 @@ Add, the extras when nothing can go on that card).
    when the computer asks for reduced motion. Its poster shows until its
    model is ready, and stays when the computer's web view can't draw 3D
    (WebKitGTK on some Linux systems has no WebGL). No other step shows it.
-2. **Card:** put the card in. It shows up by itself, with what is on it.
+
+   **Restore last session** shows above the handhelds when the last run
+   added games and didn't finish: the games selected, the card and the date.
+   It puts back every choice from that run (folders, games, shelves,
+   compress settings) and asks for the same card. Games compressed for that
+   run are kept on this computer until they are on the card; **Delete them**
+   removes them.
+2. **Set up** (Erase and install only): **Add games now** installs
+   ZyperOS, then copies your games, BIOS files, PICO-8 and PortMaster's
+   file. The card's ZYPEROS partition is made on this computer, so Add
+   Files and Compress follow. **Add games later** installs ZyperOS only.
+   The handheld's first start makes the ZYPEROS partition, and everything
+   else is copied after that with **Add games and files**
+3. **Card:** put the card in. It shows up by itself, with what is on it.
    The only card is chosen by itself; with several, click one. A card with
    its lock switch down is shown, but can't be chosen. Past this step, a
    card taken out stays chosen: put it back, or go back and choose another.
-3. **What to do:**
+4. **What to do:**
    - **Update card**, a card that already has ZyperOS (or TortOS) for that
      handheld, the default when the card can take it: the system part is
-     written, and the games, music, saves and settings stay. Your PICO-8
-     and PortMaster's file, if chosen, are copied first, while the ZYPEROS
-     partition is still mounted (PortMaster's file is downloaded before
-     anything is written). Any other card says why it can't be updated.
+     written, and the games, music, saves and settings are kept. On a card
+     that has started and whose ZYPEROS partition this computer sees, Add
+     Files and Compress follow, both optional: games are compressed while
+     ZyperOS is updated, and copied after it, with BIOS files, PICO-8 and
+     PortMaster's file. On a card that never started, or whose ZYPEROS
+     partition isn't seen, nothing can be copied with the update, and
+     Review says why. Any other card says why it can't be updated.
    - **Erase and install**, any card, never chosen by itself and in
-     warning's color: the card is erased, and ZyperOS goes on. A card has
-     no ZYPEROS partition until its first start makes it, so your PICO-8,
-     if chosen, goes in `pico8/` on the image's boot partition, on its way
-     to the card, and the first start moves it to `Bios/PICO-8`. An update
-     of a card that never started does the same. When the boot partition
-     has no room for it, the installer says so and writes nothing.
-   - **Add PICO-8 or PortMaster** (**Add PICO-8** for a handheld that runs
-     no ports), on a card that has started in the handheld: your PICO-8
-     and PortMaster's file only, copied to its ZYPEROS partition. No system
-     is written, and no password is asked.
-4. **Board** (the R36S only, when a system is written): the name printed
+     warning's color: the card is erased, and ZyperOS is installed, with its
+     ZYPEROS partition for your games: made over the remaining space on
+     the card where the handheld's first start would make it, formatted
+     exFAT as its `mkfs.exfat` formats it (`src-tauri/src/exfat.rs`),
+     with ZyperOS's own files on it from the same image (`src-tauri/src/seed.rs`), all read
+     back before the partition table is written last. The first start finds
+     them there and goes directly to its setup.
+   - **Add games and files**, on a card that has started in the handheld:
+     your games, BIOS files, PICO-8 and PortMaster's file, chosen on Add
+     Files (**Add PICO-8** and **Add PortMaster** beside **Add folders**,
+     each marked ✓ once added; a click on it removes it), copied to its
+     ZYPEROS partition. No system is written, and no password is asked. On
+     a handheld's Flash Drive, games and BIOS files only.
+5. **Board** (the R36S only, when a system is written): the name printed
    on the board, under the back cover, for the panel its card drives: the
    most common boards first (R36S-V12, V21, V22, V30), then the others,
    then each panel by its own name. Each board's panel is the one its stock
@@ -114,7 +134,7 @@ Add, the extras when nothing can go on that card).
    sure*, chosen at first, writes nothing: the card drives panel 4, its own
    default. If the screen stays black, pick another board and install again
    (or edit `r36s-boot.txt` on a computer, as the file says).
-5. **ZyperOS** (when a system is written): the latest release, downloaded
+6. **ZyperOS** (when a system is written): the latest release, downloaded
    from GitHub and checked against the release's `SHA256SUMS`; or an image
    file on your computer (`ZyperOS-v<version>-<device>.img.xz`, or a plain
    `.img`). Choose one, or drop it on the window. A file with a `SHA256SUMS`
@@ -122,9 +142,41 @@ Add, the extras when nothing can go on that card).
    checked against it first. An image that isn't ZyperOS's is refused; one
    for another handheld says which, and **Next** waits for the right file
    or another handheld.
-6. **Extras**, both optional (**Next** skips them; for Add, choose at least
-   one):
-   - **Your PICO-8**: the "PICO-8 for Raspberry Pi" zip you bought from
+7. **Systems** (**Erase and install** only): which systems the home
+   shows, a box each in the home's order (`config/systems.cfg`), the
+   systems first and the engines and apps (Doom, J2ME, ScummVM, OpenBOR,
+   PICO-8, TIC-80, Ports) after them, each group with **All** and
+   **None**. All are on, as a card ships, and **Next** keeps them; at least
+   one stays on. Ports shows only for a handheld that runs ports. A PICO-8
+   zip added on Add Files turns PICO-8 on, and its box says so. Nothing is
+   left off the card: a system turned off only leaves the home, its games
+   still start from Favorites and Recents, and MENU > Display > Home
+   Systems turns it on again. The installer puts the tags turned off in
+   `zyperos-home.txt` on the image's boot partition on its way to the card
+   (`hidden=N64,DC`), reads it back, and the card's first start sets Home
+   Systems from it (`src-tauri/src/home.rs`). With every system on there
+   is no file.
+8. **Add Files** (Add games and files, Erase and install with games added
+   now, and Update card, where it is optional): **Add folders** or **Add files**, or drop them on the window.
+   Each game found goes in a table, as Beehive's Library has it: name,
+   system, type, size, about how big it is compressed, and whether the card
+   has it already. Every column sorts; selection works as in Finder (click,
+   ⌘-click, shift-click, ⌘A, Space). Games the card has are deselected, and
+   **Hide games already on the card** hides them. A game the installer
+   can't place (no shelf known for it, a file missing) is listed under the
+   table with why. When the folders have EmulationStation game lists
+   (`gamelist.xml`), **Covers and videos** offers their names and details,
+   box art and videos, each one a switch, box art and videos each made
+   smaller or left full size. The **BIOS files** panel lists the BIOS files
+   the selected games need, each found in the folders or already on the
+   card, and copies those selected to `Bios/`. The bar at the foot is the
+   card's free room against what the selected games need.
+
+   **Add PICO-8** and **Add PortMaster** are beside **Add folders**, each
+   marked ✓ once added (a click removes it). A card that has them already
+   says so beside the link ("Add PICO-8 · 0.2.6 on the card"); one added
+   replaces the card's.
+   - **PICO-8**: the "PICO-8 for Raspberry Pi" zip you bought from
      Lexaloffle (`pico-8_<version>_raspi.zip`). Choose it, or drop it on the
      window. The installer never downloads PICO-8, and keeps no copy of it:
      it reads the zip on this computer, checks that it is the Raspberry Pi
@@ -137,46 +189,50 @@ Add, the extras when nothing can go on that card).
      which, and **Next** waits until the zip is removed or another is
      chosen. Each file is written to a temporary name, read back and
      compared with the zip's, then renamed into place.
-   - **PortMaster for use without Wi-Fi** (only for a handheld that runs
-     ports, the GKD Pixel 2 and the TrimUI Brick, on an update or Add of a
-     card that has started; off until you click it): PortMaster's own full
+   - **PortMaster** (only for a handheld that runs ports, the GKD Pixel 2
+     and the TrimUI Brick): PortMaster's own full
      installer, `Install.Full.PortMaster.sh` from the latest release of
      [PortMaster-GUI](https://github.com/PortsMaster/PortMaster-GUI/releases/latest),
-     about 664 MB: PortMaster and the runtimes most ports need. The row
-     says its version and size. It goes in `Roms/Ports/PortMaster-offline`
+     about 664 MB: PortMaster and the runtimes most ports need. Its
+     download starts as soon as it is added, in the background, and the
+     status line at the top shows how far it has got; removed, it stops,
+     and what came is kept for next time. A write that starts before it is
+     done waits for it. The row
+     says its version and size. It is copied to `Roms/Ports/PortMaster-offline`
      on the card's ZYPEROS partition, where the handheld's **Install** on
      PortMaster's page takes it with no network (docs/guide.md, "PortMaster
      without Wi-Fi"). The installer downloads it once into its own cache
-     folder (a download cut off goes on from where it stopped the next
+     folder (a download cut off resumes from where it stopped the next
      time), checks it against the size and the SHA-256 GitHub keeps for it
      and against the size its own header gives, keeps it there for the next
      card (the next PortMaster release replaces it), then copies it to the
      card under a temporary name, reads it back and compares, and renames
-     it into place. It is never run, here or on the handheld. A card that
-     never started has no ZYPEROS partition yet, and the file is far too big
-     for the boot partition PICO-8 rides in, so on **Erase and install** the
-     step says instead: start the card in the handheld once, then put it
-     back and choose **Add PICO-8 or PortMaster**. The finished page says it
-     again. `src-tauri/src/portmaster.rs` has the rest.
-7. **Systems** (**Erase and install** only): which systems the home
-   shows, a box each in the home's order (`config/systems.cfg`), the
-   systems first and the engines and apps (Doom, J2ME, ScummVM, OpenBOR,
-   PICO-8, TIC-80, Ports) after them, each group with **All** and
-   **None**. All are on, as a card ships, and **Next** keeps them; at least
-   one stays on. Ports shows only for a handheld that runs ports. A PICO-8
-   zip chosen in Extras turns PICO-8 on, and its box says so. Nothing is
-   left off the card: a system turned off only leaves the home, its games
-   still start from Favorites and Recents, and MENU > Display > Home
-   Systems turns it on again. The installer puts the tags turned off in
-   `zyperos-home.txt` on the image's boot partition on its way to the card
-   (`hidden=N64,DC`), reads it back, and the card's first start sets Home
-   Systems from it (`src-tauri/src/home.rs`). With every system on there
-   is no file.
-8. **Review:** the card by name, what is on it, its disk and its size;
-   each choice with **Change**, back to its step; and what happens to the
-   card. **Erase and install** has the card's name and size in a box to
-   tick, and its button is in warning's color, off until the box is
-   ticked. The button starts the write.
+     it into place. It is never run, here or on the handheld. On Erase and
+     install and Update card, the file is downloaded before anything is
+     written, and copied with the games after. `src-tauri/src/portmaster.rs`
+     has the rest.
+9. **Compress** (when a selected game can be compressed): **Compress them**
+   or **Copy them as they are**. **Make** is `.hive` (Beehive's pack: the
+   smallest, for the Beehive cores) or `.chd` (a compressed disc image);
+   **Audio quality** is Beehive's seven steps. Each game is listed with its
+   own format and quality menus, which start at the page's choice, and its
+   size now, about its size compressed and how much smaller that is
+   ("327 MB → about 96 MB · 71% smaller"); **Original** leaves a game as
+   it is. Each game becoming a `.hive` is measured from samples of its own
+   music and data, as Beehive's Compress page measures it, about a second
+   a game, and its row updates. Games in `.7z` files are repacked as
+   `.zip`, which ZyperOS opens. **After they're on the card**: the
+   compressed files are deleted, or kept in a folder you choose.
+10. **Review:** the card by name, what is on it, its disk and its size;
+    then each choice in a box of its own, two to a line (one to a line in a
+    narrow window), with **Change** back to its step. **Erase and install**
+    adds a box in warning's color: what is erased, the steps in order
+    (write ZyperOS, compress, copy), and the card's name and size with a
+    checkbox. Its button is in warning's color too, off until the checkbox
+    is selected. **Update card** says the games, music and saves are kept,
+    then, with anything added, the steps in order (update ZyperOS,
+    compress, copy). A choice that can't go on this card says so above it.
+    The button starts the write.
 
 **The Brick's graphics and Wi-Fi files.** The Brick (and the Smart Pro,
 which runs its system) needs closed files for its graphics and its Wi-Fi
@@ -208,10 +264,26 @@ on the computer, so the next card needs no download. On Linux, where the
 write runs as root through `pkexec`, the helper reads the lists from the
 image again itself and checks each file against them.
 
-Everything written is read back and compared. When it's done, the card is
-ejected, ready to go in the handheld, and **Done** goes to the Card step for
-the next card. When a write stops or fails, the page says what is on the
-card now, and **Back** goes to the review with every choice as it was.
+Everything written is read back and compared. With games, the working
+screen has two panes side by side, **Compressing** and **Copying to the
+card**, each with Beehive's animation, its progress, its time left and a
+**Details** list of every game. On an Erase and install with games added
+now, or an Update card with games, the games are compressed while ZyperOS
+is written and copied after.
+A `.hive` with music adds its tracks to the music player at the foot as
+soon as it is made, and the first one plays by itself (**Play music from
+compressed .hive files automatically** turns that off).
+
+When it's done, the finished page says what was done: for games, the
+games added, room saved by compressing, and how long it took; for an
+install or update with no games, which ZyperOS, how much was written
+(copied, over Flash Drive), and how long it took. Music playing fades
+out. The card stays in
+the computer until **Eject the card** on that page ejects it; nothing
+ejects it by itself. An eject that fails says why, and the button stays.
+**Done** goes to the Card step for the next card. When a write stops or
+fails, the page says what is on the card now, and **Back** goes to the
+review with every choice as it was.
 
 ### What it never writes
 
@@ -233,9 +305,10 @@ card now, and **Back** goes to the review with every choice as it was.
   update, an erase or Add asked of it is refused before anything is opened.
 - A Flash Drive whose handheld says what it is (its `.zyperos-handheld`,
   from a ZyperOS with Update over Flash Drive) can be chosen for one thing:
-  **Update over Flash Drive**. The installer puts the release the handheld
-  takes on its Update Channel in one folder on its card, each file checked
-  against the release's SHA256SUMS, and ejects it; the handheld installs it
+  **Update over Flash Drive**. The installer copies the release the handheld
+  takes on its Update Channel to its card, each file checked
+  against the release's SHA256SUMS; its finished page's **Eject the Flash
+  Drive** ejects it. The handheld installs it
   from MENU > System Update, after checking the list's signature and every
   file itself ([docs/updates.md](../docs/updates.md#over-flash-drive)).
   Nothing else on the card is written, and no password is asked. A Flash

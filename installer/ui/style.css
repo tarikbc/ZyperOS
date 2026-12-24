@@ -273,8 +273,8 @@ button:disabled { cursor: default; }
 
 /* The primary action: the accent as a fill, on-accent on it */
 .go {
-	background: var(--accent);
-	color: var(--on-accent);
+	background: var(--btn-fill);
+	color: var(--btn-text);
 	border-color: transparent;
 	font-weight: 600;
 	padding: 10px 22px;
@@ -295,16 +295,35 @@ button:disabled { cursor: default; }
 	align-items: center;
 	gap: 12px;
 	/* Room for the traffic lights on a Mac, where the title bar is the page's */
-	padding: 28px var(--pad) 8px;
+	padding: 28px var(--pad) 10px;
 }
 picture { display: contents; }
+.lockup { position: relative; display: block; flex: none; }
 .logo { height: 40px; width: auto; display: block; }
+/* A blink every few seconds, as the launcher's: zyper-blink long, after
+ * zyper-blink-gap open */
+.logo.blink { position: absolute; left: 0; top: 0; opacity: 0;
+	animation: blink calc(var(--t-zyper-blink) + var(--t-zyper-blink-gap)) step-end infinite; }
+@keyframes blink { 0% { opacity: 1; } 4.3% { opacity: 0; } }
 .product {
 	font-size: var(--label);
 	color: var(--text-dim);
 	padding-top: 6px;
 }
-.ver { margin-left: auto; color: var(--text-dim); font-size: var(--meta); padding-top: 6px; }
+.ver { color: var(--text-dim); font-size: var(--meta); margin-left: 4px; }
+/* The sound effects' and the music's switches: small, lit when on */
+.sound-tg { display: flex; gap: 2px; padding-top: 6px; }
+.tg { width: 26px; height: 26px; padding: 4px; border: 0; border-radius: var(--radius-row); background: none; color: var(--text-dim); opacity: 0.55; cursor: pointer; }
+.tg svg { width: 100%; height: 100%; display: block; }
+.tg:hover { opacity: 1; background: var(--surface); }
+.tg[aria-pressed="true"] { color: var(--accent-ink); opacity: 1; }
+.tg[aria-pressed="true"] .tg-off, .tg[aria-pressed="false"] .tg-on { display: none; }
+.where { margin-left: auto; text-align: right; font-size: var(--meta); color: var(--text-dim); padding-top: 4px; }
+.where b { display: block; color: var(--text); font-size: var(--menu); font-weight: 600; }
+/* the job, ahead of the page's name: "New Install · Games" */
+.where b > span { display: inline-block; white-space: pre; }
+.where .where-wf { color: var(--mark); }
+.where .where-dot { color: var(--text-dim); font-weight: 400; }
 .chip {
 	margin-left: auto;
 	padding: 4px 10px;
@@ -313,7 +332,7 @@ picture { display: contents; }
 	background: var(--surface);
 	color: var(--accent-ink);
 }
-.chip + .ver { margin-left: 0; }
+.chip:not([hidden]) + .where { margin-left: 0; }
 /* The installer's own update (app.js): the accent as a fill once it is ready
  * to restart into, as the primary action is; a line under the words while it
  * downloads; warning's color when it didn't work */
@@ -334,67 +353,44 @@ picture { display: contents; }
 
 /* ---- the track: the steps, where the player is ------------------------- */
 
-/* Each step that applies as a number in a ring and its name, joined by a
- * line: done ones in accent-ink with a tick (a click goes back), the one on
- * screen filled with the accent, the rest in text-dim. When the names don't
- * fit on one line (a narrow window, the R36S's eight steps), only the one
- * on screen keeps its name (app.js, fitTrack()) */
-.track { flex: none; padding: 2px var(--pad) 12px; }
-.track ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; }
-.track li { display: flex; align-items: center; flex: none; }
-.track li + li::before {
-	content: "";
-	flex: none;
-	width: 10px;
-	height: var(--frame);
-	margin: 0 3px;
-	background: var(--edge);
-}
-.track li.done + li::before { background: var(--accent-ink); }
+/* A thin rail, a segment a step that applies: done ones in the accent (a
+ * click goes back), the one on screen half filled, the rest in track's
+ * color, one gone wrong (its card taken out) in warning's. The header says
+ * the step's number and name (app.js, renderTrack()) */
+.track { flex: none; padding: 0 var(--pad) 12px; }
+.track ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; }
+.track li { flex: 1; display: flex; min-width: 0; }
+/* Each step a bar: the button's own background, clipped to its content box
+ * (4px between its padding), never a child box: WebKit shrinks a button's
+ * contents to fit, which leaves a child bar with no width */
 .track button {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 2px 8px 2px 2px;
-	border-color: transparent;
-	border-radius: 999px;
-	background: transparent;
-	color: var(--text-dim);
-	font-size: var(--meta);
-	white-space: nowrap;
+	flex: 1;
+	height: 14px;
+	padding: 5px 0;
+	border: 0;
+	border-radius: 0;
+	/* two layers: the fill over the empty bar, its width the step's progress (app.js renderTrack eases it) */
+	--fill-c: var(--mark);
+	background-image: linear-gradient(var(--fill-c), var(--fill-c)), linear-gradient(var(--track), var(--track));
+	background-clip: content-box;
+	background-origin: content-box;
+	background-repeat: no-repeat;
+	background-position: left center, left center;
+	background-size: 0% 100%, 100% 100%;
 }
-.track button:disabled { cursor: default; }
-.track .n {
-	flex: none;
-	width: 22px;
-	height: 22px;
-	border-radius: 50%;
-	border: var(--frame) solid var(--edge);
-	display: grid;
-	place-items: center;
-	font-size: 11.5px;
-	font-variant-numeric: tabular-nums;
-	transition: background var(--quick) var(--out), border-color var(--quick) var(--out);
-}
-.track .now button { color: var(--text); font-weight: 600; }
-.track .now .n { background: var(--accent); border-color: transparent; color: var(--on-accent); }
-.track .done button { color: var(--text-soft); }
+.track li { transform-origin: left center; }
+.track .done button, .track .now button { background-size: 100% 100%, 100% 100%; }
+.track .bad button { --fill-c: var(--warning); background-size: 100% 100%, 100% 100%; }
 .track button:not(:disabled) { cursor: pointer; }
-.track button:not(:disabled):hover { background: var(--raised); color: var(--text); }
-.track .done .n { border-color: var(--accent-ink); font-size: 0; color: var(--accent-ink); }
-/* Out of the circle's grid: its number, hidden, is a grid item still, and
- * the tick in the grid sat in a second row, a pixel and a half low */
-.track .n { position: relative; }
-.track .done .n::after { position: absolute; inset: 0; margin: auto; width: 13px; height: 13px; }
-/* A step done that is no longer complete (its card taken out) */
-.track .bad .n { border-color: var(--warning); color: var(--warning); }
-.track .bad button { color: var(--warning); }
-.track.tight li:not(.now) .label { display: none; }
-.track.tight li:not(.now) button { padding-right: 2px; }
+.track button:not(:disabled):hover { --fill-c: var(--text-soft); background-image: linear-gradient(var(--fill-c), var(--fill-c)), linear-gradient(var(--text-soft), var(--text-soft)); }
+.track button:active:not(:disabled) { transform: none; }
+.track .n, .track .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---- the steps ---------------------------------------------------------- */
 
 .screen { flex: 1; min-height: 0; overflow-y: auto; padding: 4px var(--pad) 12px; }
+
+.screen.center > * { flex-shrink: 0; }
 
 /* The question the step asks, and a line under it */
 .head { margin: 4px 2px 18px; }
@@ -413,7 +409,6 @@ picture { display: contents; }
 	color: var(--text-dim);
 }
 /* A group's own note, between its heading and its list (the clone boards') */
-.group .group-hint { margin: -4px 2px 8px; }
 
 /* A list of rows: one is on, as an accent fill, the way a focused row is
  * on the handheld */
@@ -466,75 +461,220 @@ picture { display: contents; }
 }
 .row.on .mark-glyph { background: rgba(var(--on-accent-rgb), 0.12); }
 .mark-glyph svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* A pixel icon in place of a line mark (the site's, tools/design-files.py):
+ * whole pixels, in colour of its own, so no tile behind it */
+.mark-glyph img.px { display: block; image-rendering: pixelated; }
+.mark-glyph.pxg, .row.on .mark-glyph.pxg { background: none; }
 
-/* The handheld cards, side by side, as many in a line as fit, wrapping into
- * rows, each line centred: each one's picture to scale with the others, as
- * the site's row has them (--px-mm a millimetre), each card as wide as its
- * body at that scale (--card-w) and every picture as tall as the tallest
- * body with a little room over it (--pic-h), all set by app.js's
- * renderScale() to fill the window; the poster's clear room around the body
- * taken back, so the bodies stand on one line, and its name under it. The
- * chosen card's name is on, in the accent, as a row is; its picture is its
- * model, turning (app.js, renderModel()) */
+/* Cards, Beehive's way in ZyperOS's colors: raised off the ground on a soft
+ * lift, the chosen one ringed in the accent */
+:root { --mark: var(--accent-ink); --lane-game: #2f7fc4; --card-lift: 0 1px 2px rgba(var(--ink-rgb), 0.06), 0 6px 18px rgba(var(--ink-rgb), 0.07);
+	--ring: 0 0 0 4px rgba(var(--accent-ink-rgb), 0.35);
+	/* The installer's own, not Tarik's (the user, 2026-12-21): in light, the
+	   accent's lime as a button's fill is lost on the light ground (1.0:1), so
+	   buttons take a deeper lime, the same dark text on it. "Downloading
+	   ZyperOS" fills with it as it goes. The small lift, beside other
+	   shadows (dark's is none, which can't stand in a list). */
+	--btn-fill: #9fd11f; --btn-text: var(--on-accent);
+	--dl-fill: var(--btn-fill); --dl-fill-hi: color-mix(in srgb, var(--btn-fill) 80%, var(--raised));
+	--small-lift-x: var(--small-lift); }
+@media (prefers-color-scheme: dark) {
+	:root { --mark: var(--accent); --lane-game: #6cb4ee; --card-lift: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
+		--ring: 0 0 0 5px rgba(var(--accent-rgb), 0.12);
+		--btn-fill: var(--accent); --btn-text: var(--on-accent);
+		--dl-fill: color-mix(in srgb, var(--accent) 35%, var(--raised)); --dl-fill-hi: color-mix(in srgb, var(--accent) 55%, var(--raised));
+		--small-lift-x: 0 0 0 transparent; }
+}
+
+/* The handheld cards, four to a row: each its poster, the same size, and its
+ * name under it. Chosen, it is the hero above (app.js, renderHero()) and the
+ * cards shrink to a strip under it, the chosen one's faded */
 .picks {
-	--px-mm: 1px;
-	--pic-h: 160px;
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	align-content: flex-start;
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
 	gap: 12px;
 }
 .pick {
-	flex: 0 0 auto;
-	width: var(--card-w, 160px);
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-	padding: 0;
-	overflow: hidden;
-	background: var(--surface);
-	border: var(--frame) solid var(--edge);
-	border-radius: var(--radius-panel);
-	color: var(--text);
-}
-.pick:hover:not(.on) { background: var(--raised); }
-.pick .pic {
-	display: none;
-	height: var(--pic-h);
-	align-items: flex-end;
-	justify-content: center;
-}
-.pick.pictured .pic { display: flex; }
-.pick .shot {
-	position: relative;
-	flex: none;
-	width: calc(var(--frame-w) * var(--px-mm));
-	height: calc(var(--frame-h) * var(--px-mm));
-	margin: calc((var(--body-h) - var(--frame-h)) / 2 * var(--px-mm)) calc((var(--body-w) - var(--frame-w)) / 2 * var(--px-mm));
-}
-.pick-poster { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.pick-name {
-	position: relative;
-	z-index: 1;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 2px;
-	margin-top: 10px;
-	padding: 9px 10px 11px;
+	min-width: 0;
+	padding: 12px 8px 10px;
+	/* no boxes in either view (agreed 2026-12-20): the edge kept, clear, so nothing moves */
+	background: none;
+	border: var(--frame) solid transparent;
+	border-radius: var(--radius-panel);
+	color: var(--text);
+	transition: transform var(--move) var(--out), border-color var(--quick) var(--out), background var(--quick) var(--out);
+}
+.pick:hover:not(.on) { transform: translateY(-2px); }
+/* No boxes before one is chosen (agreed 2026-12-18): the handhelds stand on
+ * the page, a shadow under each; pointing at one lifts it, its shadow lit */
+section:not(.chosen) .picks { gap: 22px 12px; }
+/* (its edge none, and clear: a border: 0 is the text color, which faded on each switch of views) */
+section:not(.chosen) .pick { border: 0 solid transparent; padding: 8px 4px 4px; }
+section:not(.chosen) .pick .pic { position: relative; height: 165px; }
+section:not(.chosen) .pick .pic::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: -8px; height: 16px; border-radius: 50%;
+	background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent); z-index: 0; transition: background var(--quick) var(--out); }
+section:not(.chosen) .pick .pick-poster { z-index: 1; }
+section:not(.chosen) .pick:hover { transform: translateY(-4px); }
+section:not(.chosen) .pick:hover .pic::after { background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 55%, transparent), transparent); }
+section:not(.chosen) .pick:focus-visible { outline: none; }
+section:not(.chosen) .pick:focus-visible .pick-name b { color: var(--accent-ink); }
+/* In testing and its note as one tag under the name */
+.pick .test { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: var(--meta); color: var(--text-soft);
+	background: color-mix(in srgb, var(--text-dim) 18%, var(--surface)); }
+/* while the pictures glide, nothing else moves them */
+/* (the grid's own hover lift, section:not(.chosen) .pick:hover, outranked the line above: the tile under the pointer
+ * jumped 4 px mid-swing) */
+.hh-moving .pick, .hh-moving .pick:hover, .hh-moving section:not(.chosen) .pick:hover { transition: none; transform: none; }
+#hero { cursor: pointer; }
+.pick .pic { display: none; height: 150px; width: 100%; }
+.pick.pictured .pic { display: block; }
+.pick .shot { position: relative; display: block; width: 100%; height: 100%; }
+.pick-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
+	filter: drop-shadow(0 6px 10px rgba(var(--ink-rgb), 0.3)); }
+.pick-name {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1px;
+	margin-top: 8px;
 	text-align: center;
 	text-wrap: balance;
 }
 .pick-name b { font-weight: 600; font-size: var(--menu); }
 .pick .test, .pick .pick-note { font-size: var(--meta); color: var(--text-dim); }
-.pick.on { border-color: var(--accent); }
-.pick.on .pick-name { background: var(--accent); color: var(--on-accent); }
-.pick.on .test, .pick.on .pick-note { color: var(--on-accent); opacity: 0.8; }
+/* the chosen one: its name in the accent, no box */
+.pick.on .pick-name b { color: var(--accent-ink); }
+
+.chosen .picks { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+.chosen .pick { width: 78px; flex: none; padding: 6px 4px; border-radius: var(--radius-row); }
+.chosen .pick .pic { height: 62px; }
+.chosen .pick-name b { font-size: var(--meta); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 68px; }
+.chosen .pick .test, .chosen .pick .pick-note { display: none; }
+/* the chosen one in the strip, ringed: clicked again, it deselects */
+.chosen .pick.on { opacity: 1; }
+
+.hero {
+	display: grid;
+	/* the picture's column as wide as the widest handheld's (the Smart Pro's, 280 px), each centered in it: the words
+	   beside it stay put from one handheld to the next (the user, 2026-12-21) */
+	grid-template-columns: 280px 1fr;
+	/* and its row as tall as the tallest picture's (270 px): a short one, the Smart Pro's, no longer lifts the words */
+	grid-template-rows: minmax(270px, auto);
+	gap: 22px;
+	align-items: center;
+	padding: 18px 22px;
+	/* no box (agreed 2026-12-20): the handheld and its words stand on the page */
+	border: var(--frame) solid transparent;
+	border-radius: var(--radius-panel);
+}
+.hero-shot { position: relative; display: block; justify-self: center; }
+.hero-shot .pick-poster { filter: drop-shadow(0 12px 20px rgba(var(--ink-rgb), 0.4)); }
+.hero-mark { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-ink); font-size: var(--meta); font-weight: 600; }
+.hero-mark::before { content: ""; width: 12px; height: 12px; background: currentColor;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5l2.5 2.5L10 3.5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.hero h2 { margin: 2px 0 0; font-size: var(--title); font-weight: 600; line-height: 1.15; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0; }
+.facts div { font-size: var(--meta); color: var(--text-dim); max-width: 120px; line-height: 1.3; }
+.facts b { display: block; font-size: var(--title); color: var(--text); font-weight: 600; line-height: 1.2; }
+
+/* Tiles, two to a row: an icon, what it does, and what it keeps (struck
+ * through on Erase, which keeps nothing). The chosen one ringed in the
+ * accent, its icon filled with it; Erase's in warning's color */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tile {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 3px;
+	min-height: 120px;
+	padding: 16px;
+	text-align: left;
+	color: var(--text-dim);
+	font-size: var(--meta);
+	background: var(--surface);
+	border: var(--frame) solid var(--edge);
+	border-radius: var(--radius-panel);
+	box-shadow: var(--card-lift);
+}
+.tile b { color: var(--text); font-size: var(--menu); font-weight: 600; }
+.tile .mark-glyph { margin-bottom: 8px; }
+.tile:hover:not(:disabled):not(.on) { border-color: var(--text-dim); }
+.tile.on { border-color: var(--accent-ink); box-shadow: var(--card-lift), var(--ring); }
+.tile.on .mark-glyph { background: var(--accent); color: var(--on-accent); }
+.tile:disabled b { color: var(--text-dim); }
+.tile.erase b, .tile.erase .mark-glyph { color: var(--warning); }
+.tile.erase.on { border-color: var(--warning); box-shadow: var(--card-lift), 0 0 0 4px rgba(var(--warning-rgb), 0.18); }
+.tile.erase.on .mark-glyph { background: var(--warning); color: var(--on-warning); }
+.tile-zy { position: absolute; right: 12px; top: 12px; }
+/* Erase and install set apart from the update beside it: a warning tint */
+.tile.erase { background: color-mix(in srgb, var(--warning) 7%, var(--surface)); border-color: color-mix(in srgb, var(--warning) 45%, var(--edge)); }
+.action-pane[hidden] { display: none; }
+/* What to do: the three in one row, no headings; New Install no warning
+   (the erase is warned of on Review); a soft tint each, deeper chosen */
+.action-panes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.action-pane, .action-pane .tiles { display: contents; }
+.action-pane h2 { display: none; }
+[data-group=action] .keeps { display: none; }
+[data-group=action] .tile.erase b, [data-group=action] .tile.erase .mark-glyph { color: inherit; }
+[data-group=action] .tile.erase b { color: var(--text); }
+[data-group=action] .tile.erase { border-color: var(--edge); }
+[data-group=action] .tile.erase:hover:not(.on) { border-color: var(--text-dim); }
+[data-group=action] .tile.erase.on { border-color: var(--accent-ink); box-shadow: var(--card-lift), var(--ring); }
+[data-group=action] .tile.erase.on .mark-glyph { background: var(--accent); color: var(--on-accent); }
+[data-group=action] .tile.erase .tile-zy { display: none; }
+[data-group=action] .tile[data-value=update] { --tint: #3a7bd5; }
+[data-group=action] .tile[data-value=fresh] { --tint: #bef23c; }
+[data-group=action] .tile[data-value=games] { --tint: #e0a92a; }
+[data-group=action] .tile[data-value=drive] { --tint: #3a7bd5; }
+[data-group=action] .tile[data-value] { background: linear-gradient(170deg, color-mix(in srgb, var(--tint) 10%, var(--surface)), color-mix(in srgb, var(--tint) 3%, var(--surface)) 70%); }
+[data-group=action] .tile[data-value].on { background: linear-gradient(170deg, color-mix(in srgb, var(--tint) 17%, var(--surface)), color-mix(in srgb, var(--tint) 6%, var(--surface)) 70%); }
+.keeps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.keeps span { padding: 1px 8px; border-radius: 99px; font-size: var(--meta); background: var(--raised); color: var(--text-soft); }
+.keeps span::before { content: "\2713  "; color: var(--accent-ink); }
+.keeps.gone-too span { color: var(--warning); text-decoration: line-through; }
+.keeps.gone-too span::before { content: ""; }
+.tile .value { font-weight: 400; color: var(--text-dim); margin-left: 6px; }
+.tile .tag { padding: 1px 8px; margin-bottom: 6px; border-radius: 99px; font-size: var(--meta); background: var(--raised); color: var(--text-soft); }
+.tile.on .tag { background: var(--accent); color: var(--on-accent); }
+.setup { margin-top: 18px; }
+.setup .tile { min-height: 0; }
+@media (prefers-color-scheme: dark) { .keeps span::before { color: var(--accent-ink); } }
+
+/* Zyper, as pixel art: his cells stay square at any size */
+img.zy, .zy img { image-rendering: pixelated; display: block; }
+/* Zyper says something: a bubble pointing at him */
+.say { display: flex; align-items: flex-end; gap: 10px; }
+.say .zy { flex: none; }
+.bubble {
+	position: relative;
+	margin-bottom: 14px;
+	padding: 8px 12px;
+	font-size: var(--meta);
+	color: var(--text-soft);
+	background: var(--ground);
+	border: 1px solid var(--edge);
+	border-radius: var(--radius-row);
+}
+.bubble::after {
+	content: "";
+	position: absolute;
+	left: -6px;
+	bottom: 12px;
+	width: 10px;
+	height: 10px;
+	background: var(--ground);
+	border-left: 1px solid var(--edge);
+	border-bottom: 1px solid var(--edge);
+	transform: rotate(45deg);
+}
 
 /* A row's line in warning's color: as specific as the line's own rule
  * above, which it follows */
-.row .text > span.warn, .note.warn, .warn-text { color: var(--warning); }
+.row .text > span.warn, .note.warn { color: var(--warning); }
 .row.on .text > span.warn { color: var(--on-accent); }
 
 /* Erase and install: its line in warning's color, and warning as its fill
@@ -562,7 +702,7 @@ picture { display: contents; }
 	border-color: transparent;
 	background: transparent;
 	color: var(--text-dim);
-	font-size: 18px;
+	font-size: var(--label);
 	line-height: 1;
 }
 .x:hover { background: var(--raised); color: var(--text); }
@@ -575,69 +715,63 @@ picture { display: contents; }
 	color: var(--text-dim);
 }
 
-/* The Systems step: a group's name, how many are on, All and None on one
- * line, and its boxes as many in a line as fit. A box on is the accent with
- * the track's tick; a system off is in text-dim, as is PICO-8's note under
- * its name */
-.sys-head { display: flex; align-items: center; gap: 2px; margin: 0 0 6px 2px; }
-.sys-head h2 { margin: 0 6px 0 0; }
+/* A count beside a heading, dim (Compression's and Artwork's) */
 .sys-count { flex: 1; font-size: var(--meta); color: var(--text-dim); font-variant-numeric: tabular-nums; }
-.sys-head .link:disabled { color: var(--text-dim); opacity: 0.5; background: transparent; }
-.list.sys-list {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-	gap: 0 4px;
-}
-.sys {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-	padding: 6px 8px;
-	border-radius: var(--radius-row);
-	color: var(--text);
-	font-size: var(--meta);
-	cursor: pointer;
-}
-.sys[hidden] { display: none; }
-.sys:hover { background: var(--raised); }
-.sys span { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
-.sys.off { color: var(--text-dim); }
-.sys-note { display: block; margin-top: 1px; color: var(--text-dim); }
-.sys input {
-	appearance: none;
-	flex: none;
-	position: relative;
-	margin: 0;
-	width: 18px;
-	height: 18px;
-	border: var(--frame) solid var(--edge);
-	border-radius: 5px;
-	background: var(--surface);
-	cursor: pointer;
-}
-.sys input:checked { background: var(--accent); border-color: transparent; color: var(--on-accent); }
-.sys input:checked::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	margin: auto;
-	width: 12px;
-	height: 12px;
-	background: currentColor;
-	-webkit-mask: var(--tick) center/contain no-repeat;
-	mask: var(--tick) center/contain no-repeat;
-}
 
-/* The R36S's boards: a short row each, its panel at its right end */
+/* The R36S's boards: a short row each, its panel at its right end; the
+   groups in two columns, placed to be as short as can be (balanceBoards) */
 .list.boards .row { padding: 6px 12px; }
+/* The boards: Not sure on top, then folder tabs, the open one joined to its
+ * page; on it one line per model, its boards as buttons */
+.board-sure { margin-bottom: 14px; }
+.board-tabs { display: flex; gap: 2px; padding: 0 10px; position: relative; z-index: 1; margin-bottom: calc(-1 * var(--frame)); }
+.board-tabs > button { all: unset; cursor: pointer; padding: 9px 16px 10px; font-size: var(--meta); font-weight: 600; color: var(--text-dim); white-space: nowrap;
+	position: relative; border: var(--frame) solid transparent; border-bottom: 0; border-radius: var(--radius-row) var(--radius-row) 0 0; }
+.board-tabs > button:hover { color: var(--text); background: color-mix(in srgb, var(--surface) 50%, transparent); }
+.board-tabs > button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.board-tabs > button[aria-selected="true"] { background: var(--surface); color: var(--text); border-color: var(--edge); padding-bottom: calc(10px + var(--frame)); }
+.board-n { margin-left: 6px; font-size: var(--meta); font-weight: 400; color: var(--text-dim); }
+.board-tabs > button.has::after { content: ""; position: absolute; top: 7px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-ink); }
+.board-page { background: var(--surface); border: var(--frame) solid var(--edge); border-radius: var(--radius-panel); padding: 6px 14px; }
+.board-page[hidden] { display: none; }
+.board-line { display: flex; align-items: baseline; gap: 14px; padding: 7px 0; }
+.board-line + .board-line { border-top: 1px solid color-mix(in srgb, var(--edge) 70%, transparent); }
+.board-model { flex: 0 0 140px; font-size: var(--meta); font-weight: 600; color: var(--text); }
+.board-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.board-chip { all: unset; cursor: pointer; padding: 4px 11px; border-radius: 999px; font-size: var(--meta); color: var(--text-soft);
+	background: color-mix(in srgb, var(--text-dim) 16%, var(--surface)); border: 1px solid transparent; }
+.board-chip:hover { color: var(--text); border-color: var(--text-dim); }
+.board-chip:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+.board-chip.on { background: var(--accent); color: var(--on-accent); }
+.board-chip.runs::before, .board-chip.untested::before, .board-key .dot { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+	margin-right: 6px; vertical-align: 1px; background: var(--accent-ink); }
+.board-chip.untested::before, .board-key .dot.off { background: var(--text-dim); }
+.board-chip.on::before { background: var(--on-accent); }
+.board-key { margin: 4px 0 6px; font-size: var(--meta); color: var(--text-dim); }
+.board-key .dot.off { margin-left: 14px; }
+/* Choices side by side, each the same size: Which ZyperOS?, and the
+   Extras' panes */
+.list.side { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.list.side .row { align-items: flex-start; height: 100%; }
+.side-panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 0 16px; align-items: stretch; }
+.side-panes > .group { display: flex; flex-direction: column; }
+.side-panes > .group[hidden] { display: none; }
+.side-panes > .group > .list { flex: 1; }
+.side-panes .list .row { height: 100%; align-items: flex-start; }
 
-/* The review: the choices, each with a way back to its step */
-.summary { margin-top: 12px; }
-.summary .row { cursor: default; padding: 6px 6px 6px 12px; }
-.list.summary .row:hover:not(:disabled) { background: transparent; }
-.summary .key { flex: none; width: 92px; font-size: var(--meta); color: var(--text-dim); }
+/* The review: the choices two to a line, each its label, value and a way
+   back to its step on one line, every value lined up under the others
+   (the labels one width); a long one across both */
+.summary { display: grid; grid-template-columns: auto auto; gap: var(--frame); margin-top: 10px; border: var(--frame) solid var(--edge); border-radius: var(--radius-row); background: var(--edge); overflow: hidden; }
+.summary .row { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 8px 12px; background: var(--surface); }
+.summary .row.wide { grid-column: 1 / -1; }
+/* (one to a line where two would cut a value: fitSummary) */
+.summary.one { grid-template-columns: 1fr; }
+.summary .key { flex: none; width: 96px; white-space: nowrap; font-size: var(--meta); color: var(--text-dim); }
+.summary .text { flex: 1; min-width: 0; display: flex; }
 .summary .text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.summary .link { padding: 0; font-size: var(--meta); }
+.summary .link:hover { background: none; text-decoration: underline; }
 .link {
 	flex: none;
 	padding: 4px 10px;
@@ -648,31 +782,100 @@ picture { display: contents; }
 }
 .link:hover { background: var(--raised); }
 /* What happens to the card; an erase in warning's color, in a box with
- * the card's name and size to tick */
-.what { margin: 14px 0 0; padding: 0 2px; }
-.what p { margin: 0 0 10px; color: var(--text-soft); }
+ * the card's name and size to select */
+.what { margin: 10px 0 0; padding: 0 2px; }
+.what p { margin: 0 0 6px; color: var(--text-soft); }
+/* The erase's steps, numbered, evenly apart */
+.review-steps { margin: 0 0 6px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 3px; color: var(--text-soft); }
+.review-steps li { counter-increment: s; display: grid; grid-template-columns: 18px 1fr; }
+.review-steps li::before { content: counter(s); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.what.erase .check { margin-top: 10px; padding-top: 10px; border-top: var(--frame) solid rgba(var(--warning-rgb), 0.25); }
 .what.erase {
-	padding: 14px 16px 12px;
+	padding: 12px 14px 12px;
 	border: var(--frame) solid var(--warning);
 	border-radius: var(--radius-panel);
 	background: rgba(var(--warning-rgb), 0.06);
 }
-.what.erase p { color: var(--warning); }
+.what .line { display: block; }
+.what .line.warn, .what.erase .line.warn { color: var(--warning); font-weight: 600; }
 .what.erase .check { font-weight: 600; }
 .what.erase .check input { accent-color: var(--warning); }
 
+/* No card yet: Zyper walking back and forth across his lane with one in
+ * his mouth, turning at each end, and what to do under him */
 .empty {
 	display: flex;
+	flex-direction: column;
 	align-items: center;
-	gap: 16px;
-	padding: 18px 20px;
-	border: var(--frame) dashed var(--edge);
-	border-radius: var(--radius-panel);
+	text-align: center;
+	gap: 4px;
+	padding: 24px 20px;
 	color: var(--text-dim);
+	font-size: var(--meta);
 }
-.empty svg, .target svg { width: 28px; height: 36px; flex: none; fill: none; stroke: var(--text-dim); stroke-width: 2; stroke-linejoin: round; }
-.empty > span { display: flex; flex-direction: column; font-size: var(--meta); }
-.empty b { color: var(--text-soft); font-size: var(--menu); font-weight: 600; }
+.target svg { width: 28px; height: 36px; flex: none; fill: none; stroke: var(--text-dim); stroke-width: 2; stroke-linejoin: round; }
+.empty b { color: var(--text); font-size: var(--label); font-weight: 600; margin-top: 10px; }
+.pace { position: relative; width: min(460px, 100%); height: 137px; overflow: hidden; }
+/* Back and forth across the lane: `left` is a share of the lane's width
+ * (a translate's would be the picture's own), less the picture's */
+.pace img { position: absolute; left: 0; bottom: 0; animation: pace 6s linear infinite; }
+@keyframes pace {
+	0% { left: 0; transform: scaleX(1); }
+	49.9% { left: calc(100% - var(--zy-w, 170px)); transform: scaleX(1); }
+	50% { left: calc(100% - var(--zy-w, 170px)); transform: scaleX(-1); }
+	99.9% { left: 0; transform: scaleX(-1); }
+}
+.work-lane { margin: 0 auto 10px; height: 131px; --zy-w: 150px; }
+.work-lane.fast img { animation-duration: 3s; }
+.work-lane.still img { animation: none; left: 50%; transform: translateX(-50%); }
+@media (prefers-reduced-motion: reduce) { .pace img { animation: none; } }
+
+/* The cards, each its own raised card: an SD card's shape (lime on one with
+ * ZyperOS), its name and a badge with its ZyperOS, what is on it, and how
+ * full its games partition is. The chosen one ringed in the accent */
+.list.cards { background: none; border: 0; padding: 0; gap: 12px; }
+.card-row {
+	gap: 16px;
+	padding: 14px 18px;
+	background: var(--surface);
+	border: var(--frame) solid var(--edge);
+	border-radius: var(--radius-panel);
+	box-shadow: var(--card-lift);
+}
+.list.cards .card-row:hover:not(:disabled):not(.on) { background: var(--surface); border-color: var(--text-dim); }
+.list.cards .card-row.on { background: var(--surface); border-color: var(--accent-ink); box-shadow: var(--card-lift), var(--ring); }
+.list.cards .card-row.on b, .list.cards .card-row.on .value { color: var(--text); }
+.list.cards .card-row.on .text > span { color: var(--text-dim); opacity: 1; }
+.list.cards .card-row.on .text > span.warn { color: var(--warning); }
+.card-row .value { font-size: var(--label); font-weight: 600; color: var(--text); }
+.sd {
+	position: relative;
+	flex: none;
+	width: 38px;
+	height: 48px;
+	background: var(--raised);
+	border: var(--frame) solid var(--edge);
+	border-radius: var(--radius-chip) var(--radius-row) var(--radius-chip) var(--radius-chip);
+}
+.sd.zy::after { content: ""; position: absolute; left: 5px; right: 5px; top: 5px; bottom: 12px; border-radius: 3px; background: var(--mark); }
+.badge { margin-left: 8px; padding: 1px 8px; border-radius: 99px; font-size: var(--meta); font-weight: 400;
+	background: rgba(var(--accent-rgb), 0.16); color: var(--accent-ink); vertical-align: 2px; }
+.cap { display: flex; height: 8px; margin-top: 9px; border-radius: var(--radius-chip); overflow: hidden; background: var(--track); }
+.cap i { display: block; height: 100%; background: var(--mark); }
+.cap.other i { background: var(--text-dim); }
+.legend { margin-top: 5px; font-size: var(--meta); }
+/* A ZyperOS card's key: a swatch and size for its biggest systems, BIOS,
+   ZyperOS and other files, then the free room; two lines' room kept */
+.legend.keyed { min-height: calc(2lh + 2px); }
+.cap-key { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.cap-key > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.cap-key > span::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--key, var(--text-dim)); }
+.cap-key > .free::before { background: var(--track); box-shadow: inset 0 0 0 1px var(--edge); }
+.cap-key > .more::before { background: var(--text-dim); opacity: 0.5; }
+.card-say { margin-top: 16px; }
+@media (prefers-color-scheme: dark) {
+	.badge { color: var(--accent-ink); }
+}
 
 /* ---- the screen ---------------------------------------------------------- */
 
@@ -693,8 +896,8 @@ picture { display: contents; }
 	transition: opacity var(--t-turn) var(--out);
 }
 .shot canvas:active { cursor: grabbing; }
-.pick.ready .shot canvas { opacity: 1; }
-.pick.ready .pick-poster { visibility: hidden; }
+.hero.ready .shot canvas { opacity: 1; }
+.hero.ready .pick-poster { visibility: hidden; }
 
 /* ---- the bar under the choices ----------------------------------------- */
 
@@ -702,12 +905,84 @@ picture { display: contents; }
 	flex: none;
 	display: flex;
 	align-items: center;
-	gap: 16px;
-	padding: 14px var(--pad) 20px;
+	gap: 14px;
+	/* One height on every screen: its buttons, Pause and Stop, and a note
+	   of two lines all fit in it */
+	min-height: 56px;
+	box-sizing: border-box;
+	padding: 9px var(--pad);
 	border-top: var(--frame) solid var(--edge);
 	background: var(--ground);
 }
-.note { flex: 1; margin: 0; font-size: var(--meta); color: var(--text-soft); }
+.bottom > button:not(.ib) { height: 34px; padding: 0 14px; }
+.bottom > .go { padding: 0 18px; }
+/* Back and Next name the page they go to, a thin chevron the way it goes;
+   each as wide as its words */
+#back, #next { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#back { padding-left: 10px; }
+#next { padding-right: 12px; }
+.chev { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* A Review row's menu (Verify, Compressed files) */
+.menu { position: fixed; z-index: 40; min-width: 220px; max-width: 320px; padding: 6px; background: var(--surface); border: var(--frame) solid var(--edge);
+	border-radius: var(--radius-row); box-shadow: var(--card-lift), var(--panel-lift); }
+.menu button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 7px 10px; border: 0; border-radius: var(--radius-chip); background: none; color: var(--text); font: inherit; font-size: var(--meta); text-align: left; cursor: pointer; }
+.menu button::before { content: ""; width: 12px; flex: none; color: var(--accent-ink); }
+.menu button[aria-checked="true"]::before { content: "\2713"; }
+.menu button:hover, .menu button:focus-visible { background: var(--raised); outline: none; }
+.menu .menu-note { padding: 0 10px 6px 30px; font-size: var(--meta); color: var(--text-dim); overflow-wrap: anywhere; }
+.note { flex: 1; margin: 0; font-size: var(--meta); line-height: 1.35; color: var(--text-soft); }
+
+/* ---- the footer's marquee (marquee.js): the note and the SD card changes waiting, in a line of their own above Back
+   and Next, the window's width. The note keeps its room in the row (what follows it stays where it was); the count and
+   the spinner leave it */
+/* (#bottom: above addfiles.css's #bottom > .note, which would size the row to the words the marquee shows) */
+#bottom > #note.mq-off { visibility: hidden; flex: 1 1 0; min-width: 0; }
+#pending-n.mq-off, #note-spin.mq-off { display: none !important; }
+/* (a message only the marquee shows: app.js, noteMore) */
+#bottom > #note-more, #bottom > #note-index { display: none !important; }
+#bottom.mq-on { padding-top: 40px; }
+/* the line: a soft raised strip in the page's own neutral, lit a little more in the middle, a hairline under it and a
+   faint light along its top */
+.mq {
+	position: fixed; z-index: 5; box-sizing: border-box; display: flex; align-items: stretch; padding: 0;
+	border: solid color-mix(in srgb, var(--edge) 70%, transparent); border-width: 0 0 1px;
+	background:
+		linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 60%),
+		linear-gradient(90deg, color-mix(in srgb, var(--raised) 30%, transparent), color-mix(in srgb, var(--raised) 60%, transparent) 50%, color-mix(in srgb, var(--raised) 30%, transparent));
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+	color: var(--text); font-size: var(--meta); letter-spacing: 0.01em; white-space: nowrap;
+}
+.mq[hidden] { display: none; }
+.mq-view { flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.mq.mq-run .mq-view { justify-content: flex-start; }
+.mq-track { display: flex; flex: none; }
+.mq-g { display: inline-flex; align-items: center; gap: 16px; flex: none; }
+.mq.mq-run .mq-g { padding-right: 16px; }
+.mq-m { display: inline; }
+/* an icon in a message (the migrating switch's card) sits in the line at the words' size, centered on them: drawn as a
+   block it pushed the words onto a second line */
+.mq-m svg { display: inline-block !important; width: 1.15em !important; height: 1.15em !important; vertical-align: -0.22em; }
+.mq-m .imp-mig-i { margin-right: 6px; }
+.mq-m.warn { color: var(--warning); }
+.mq-spin { margin-right: 8px; vertical-align: middle; }
+/* (a box, so it can move when its end is pressed; its spaces kept as typed) */
+.mq-body { display: inline-block; white-space: pre; }
+/* a message's first and last few characters: the ends that give when two meet */
+.mq-c { display: inline-block; white-space: pre; }
+.mq-m button { white-space: nowrap; font-weight: 600; }
+.mq .mq-link { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; white-space: pre; }
+.mq .mq-link:hover { text-decoration-thickness: 2px; }
+/* Zyper between messages: half size, crisp, raised a little above the middle, facing the way the line moves (turned
+   inside his own box, so the squish's moves of the box aren't turned with him) */
+.mq-sep { display: inline-block; height: 21px; flex: none; position: relative; top: -3px; }
+.mq-sep img { display: block; width: 100%; height: 21px; image-rendering: pixelated; transform: scaleX(-1); }
+/* Super Zyper rises and falls as he flies, inside the line */
+.mq-fly img { animation: mq-bob 2.4s ease-in-out infinite; }
+@keyframes mq-bob { 0%, 100% { translate: 0 -3px; } 50% { translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) { .mq-fly img { animation: none; } }
+/* the note's words read out as they change, off the screen */
+.mq-said { position: fixed; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Back on the first step: not there, but its room kept */
 .gone { visibility: hidden; }
 
@@ -717,7 +992,9 @@ picture { display: contents; }
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	justify-content: center;
+	/* safe: a screen taller than the window scrolls from its top, its
+	   parts at their own heights, none squeezed or cut */
+	justify-content: safe center;
 	text-align: center;
 	padding-bottom: 48px;
 }
@@ -770,6 +1047,9 @@ h1 { margin: 0 0 4px; font-size: var(--title); font-weight: 600; }
 	border-radius: 3px;
 	background: var(--track);
 	overflow: hidden;
+	/* (fenced off, its size its own: a fill sliding lays out the track
+	   only, not the page, every frame it moves) */
+	contain: strict;
 }
 #bar-fill {
 	height: 100%;
@@ -834,6 +1114,7 @@ h1 { margin: 0 0 4px; font-size: var(--title); font-weight: 600; }
 .target .text > span { color: var(--text-dim); font-size: var(--meta); }
 .target .size { font-weight: 600; font-size: var(--label); font-variant-numeric: tabular-nums; }
 .check { display: flex; gap: 10px; align-items: flex-start; margin: 0 2px 4px; color: var(--text); cursor: pointer; }
+.auto-music { justify-content: center; margin-top: 14px; color: var(--muted); }
 .check input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--accent-ink); flex: none; }
 
 /* ---- a file dragged over the window ------------------------------------- */
@@ -855,3 +1136,1325 @@ h1 { margin: 0 0 4px; font-size: var(--title); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+
+/* Add games: the folders picked, each a row with its x; under them, Add
+ * folders and Add files. What was found, a group a shelf, each with how many
+ * are selected and All and None, opening to its games: a box each, its name,
+ * and in text-dim its size and whether the card has it. A game whose shelf
+ * the player chooses has the shelves that take it to choose from. What was
+ * left out, and why, under a line to open */
+.game-add { display: flex; flex-wrap: wrap; row-gap: 4px; align-items: center; gap: 2px; padding: 2px 4px; }
+/* PICO-8 and PortMaster at the top of the game table */
+/* PICO-8 and PortMaster, once added: their links with a mark after */
+.game-add .link .mark { margin-left: 5px; font-weight: 600; }
+.game-add .link.warn { color: var(--warning); }
+/* What the card has already, beside its link */
+.game-add .link .on-card { color: var(--text-dim); font-weight: 400; }
+.game-add .hint { margin: 0 0 0 8px; }
+.game-source { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius-row); font-size: var(--meta); color: var(--text); }
+.game-source span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.game-source .x { position: static; flex: none; }
+.sys.game { padding: 5px 8px; }
+.sys.game .game-name { flex: 1; }
+.sys.game .game-meta { flex: none; color: var(--text-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sys.game .game-meta.warn { color: var(--warning); }
+.sys.game.there .game-name { color: var(--text-dim); }
+#compress-list .sys.game.off .game-name, #compress-list .sys.game.off .game-meta { color: var(--text-dim); text-decoration: line-through; }
+.sys.game select { flex: none; max-width: 170px; font: inherit; color: var(--text); background: var(--surface); border: var(--frame) solid var(--edge); border-radius: var(--radius-row); padding: 2px 4px; }
+/* The games table: a toolbar (find, hide those on the card), a heading of
+ * sort buttons, and rows of a tick, the name, the system (its own color, as
+ * config/systems.cfg gives it, on a chip and down the row's left edge), what
+ * it is, its size, what compressing could save, and whether the card has
+ * it. Grouped by system first, each group a heading row to open. A chosen
+ * row is lit as in Finder */
+/* (in a narrow window the search keeps room for its words: the row wraps) */
+.gt-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 6px 0 8px; }
+/* Two lines on both tabs: the tabs and what they count on the first; the
+   search box at the right of the second, in the same place on both, so
+   switching tabs moves neither */
+.gt-tools::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
+.gt-tools .gt-hide, .gt-tools #ct-probs { order: 2; }
+.gt-tools input[type=search] { order: 3; flex: 0 1 300px; margin-left: auto; min-width: 120px; font: inherit; font-size: var(--meta); color: var(--text); background: var(--surface); border: var(--frame) solid var(--edge); border-radius: var(--radius-row); padding: 6px 10px; }
+.gt-hide { display: flex; align-items: center; gap: 6px; font-size: var(--meta); color: var(--text-soft); white-space: nowrap; cursor: pointer; }
+.gt { border: var(--frame) solid var(--edge); border-radius: var(--radius-row); background: var(--surface); overflow: hidden; }
+/* The name keeps room for its start however narrow the window: the other
+   columns give way first, down to what still reads */
+.gt-row { display: grid; grid-template-columns: 30px minmax(90px, 1fr) minmax(56px, 84px) minmax(56px, 72px) 64px minmax(92px, 116px) minmax(52px, 82px); align-items: center; gap: 8px; padding: 0 10px 0 6px; min-height: 30px; font-size: var(--meta); }
+/* A card about to be erased (Add games now): no On the card column */
+.gt.erased .gt-row { grid-template-columns: 30px minmax(90px, 1fr) minmax(56px, 84px) minmax(56px, 72px) 64px minmax(92px, 116px); }
+.gt.erased .gt-card, .gt.erased .gt-sort[data-sort="card"] { display: none; }
+.gt-head { min-height: 32px; border-bottom: var(--frame) solid var(--edge); background: var(--raised); }
+.gt-sort { all: unset; cursor: pointer; font-size: var(--meta); font-weight: 600; color: var(--text-soft); white-space: nowrap; }
+.gt-sort.gt-num { text-align: right; }
+.gt-sort:hover, .gt-sort.on { color: var(--text); }
+/* The sorted column's direction, big enough to read: ▲ A to Z, ▼ Z to A */
+.gt-sort[aria-sort=ascending]::after { content: "\25B2"; }
+.gt-sort[aria-sort=descending]::after { content: "\25BC"; }
+.gt-sort[aria-sort=ascending]::after, .gt-sort[aria-sort=descending]::after { margin-left: 5px; font-size: var(--meta); color: var(--accent-ink); vertical-align: 1px; }
+.gt-sort:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; border-radius: 3px; }
+.gt-body { max-height: 46vh; overflow: auto; outline: none; }
+.gt-body:focus-visible { box-shadow: inset 0 0 0 2px rgba(var(--accent-ink-rgb), 0.5); }
+.gt-tick { display: flex; justify-content: center; }
+.gt-game { box-shadow: inset 3px 0 0 var(--sys); cursor: default; user-select: none; -webkit-user-select: none; }
+.gt-game + .gt-game, .gt-disc + .gt-game { border-top: var(--frame) solid var(--edge); }
+.gt-game.on { background: rgba(var(--accent-ink-rgb), 0.18); }
+.gt-game.there .gt-title { color: var(--text-dim); }
+.gt-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.gt-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.gt-dup { flex: none; padding: 0 6px; border-radius: 99px; font-size: var(--meta); background: rgba(var(--warning-rgb), 0.14); color: var(--warning); }
+.gt-discs, .gt-chev { all: unset; flex: none; width: 12px; text-align: center; color: var(--text-dim); cursor: pointer; transition: transform var(--move) var(--out); }
+.gt-discs.open, .gt-group.open .gt-chev { transform: rotate(90deg); }
+.gt-sys { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 8px 1px 7px; border-radius: 99px; font-size: var(--meta); color: var(--text); background: color-mix(in srgb, var(--sys) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sys) 55%, transparent); }
+.gt-type { display: flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.gt-ico { display: inline-flex; color: var(--text-soft); flex: none; }
+.gt-ico svg { width: 13px; height: 13px; display: block; }
+.gt-ext { color: var(--text-dim); font-variant-ligatures: none; }
+.gt-num { text-align: right; font-variant-numeric: tabular-nums; }
+.gt-size { color: var(--text-soft); }
+.gt-made { display: flex; justify-content: flex-end; align-items: center; gap: 6px; color: var(--text); white-space: nowrap; }
+.gt-pct { color: var(--accent-ink); font-weight: 600; white-space: nowrap; }
+.gt-can { padding: 0 6px; border-radius: 99px; font-size: var(--meta); background: rgba(var(--accent-ink-rgb), 0.16); color: var(--accent-ink); }
+.gt-card { color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gt-group { min-height: 34px; background: color-mix(in srgb, var(--sys) 10%, var(--raised)); box-shadow: inset 3px 0 0 var(--sys); cursor: pointer; border-top: var(--frame) solid var(--edge); }
+.gt-group:first-child { border-top: 0; }
+.gt-group .gt-name { grid-column: 2 / -1; }
+.gt-group .gt-title { font-weight: 600; }
+.gt-count { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+/* Computer | Card: the games to add, or the card's own */
+.gt-view { display: inline-flex; border: var(--frame) solid var(--edge); border-radius: var(--radius-row); overflow: hidden; flex: none; }
+.gt-view button { all: unset; cursor: pointer; padding: 5px 10px; font-size: var(--meta); color: var(--text-soft); white-space: nowrap; }
+.gt-view button + button { border-left: var(--frame) solid var(--edge); }
+.gt-view button:hover { color: var(--text); }
+/* the chosen tab by its fill and color, not a bolder weight, which would
+   widen it and move the other */
+/* the half chosen bold by a shadow, not its weight, so the switch keeps its width */
+.gt-view button[aria-pressed="true"] { background: var(--raised); color: var(--text); text-shadow: 0.35px 0 0 currentColor, -0.35px 0 0 currentColor; }
+.gt-view button:focus-visible { box-shadow: inset 0 0 0 2px rgba(var(--accent-ink-rgb), 0.5); }
+.gt-vn { color: var(--text-dim); font-weight: 400; font-variant-numeric: tabular-nums; }
+.gt-oncard .gt-row { grid-template-columns: 30px minmax(90px, 1fr) minmax(56px, 84px) minmax(56px, 72px) 64px minmax(72px, 96px); }
+.gt-added { color: var(--text-soft); white-space: nowrap; }
+.gt-empty { padding: 14px 12px; color: var(--text-dim); font-size: var(--meta); }
+.gt-disc { min-height: 24px; color: var(--text-dim); font-size: var(--meta); }
+.gt-disc .gt-name { padding-left: 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+
+.bios-head { color: var(--text-dim); font-size: var(--meta); font-weight: 600; }
+.bios-head .bios-name { color: var(--text-dim); }
+
+/* Add games' rows, under each pane's Details on the working screen: drawn
+   only in view (app.js, renderLaneRows), each row in its place in a box
+   as tall as the list, Q_ROW high with Q_GAP under it: a soft tile each,
+   its left tinted with its system's color */
+.q-rows { height: 220px; overflow: auto; padding: 6px; }
+.q-space { position: relative; }
+.q-row { position: absolute; left: 0; right: 0; height: 46px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: var(--meta); border-radius: var(--radius-row);
+	background: linear-gradient(90deg, color-mix(in srgb, var(--sys) 16%, var(--ground)) 0, var(--ground) 160px); }
+.q-row .q-ic { flex: none; width: 16px; text-align: center; color: var(--text-dim); }
+.q-row.run .q-ic { color: var(--accent-ink); }
+.q-row.ok .q-ic { color: var(--accent-ink); }
+.q-row.bad .q-ic { color: var(--warning); }
+.q-row .q-name { flex: 1; min-width: 0; }
+.q-row .q-name div:first-child { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-row .q-sub { color: var(--text-dim); font-size: var(--meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-row .q-st { flex: none; min-width: 96px; text-align: right; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.q-row.bad .q-st { color: var(--warning); }
+.q-row .q-mini { height: 3px; margin-top: 3px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.q-row .q-mini i { display: block; height: 100%; background: var(--mark); }
+.q-row.wait .q-name div:first-child { color: var(--text-soft); }
+
+/* The BIOS panel: under the games, a row each for a BIOS the games selected
+ * need, then the optional ones of their shelves; its name, what it is for,
+ * where it stands (on the card, to be copied, missing), and Choose file */
+.bios-panel { margin: 14px 0 8px; padding: 12px 14px; border: var(--frame) solid var(--edge); border-radius: var(--radius-row); background: var(--surface); }
+.bios-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.bios-found { margin: 0 0 8px; font-size: var(--meta); color: var(--accent-ink); }
+.bios-found.warn { color: var(--warning); }
+.bios-panel h2 { margin: 0 0 2px; font-size: var(--meta); font-weight: 600; color: var(--text); }
+.bios-sub { margin: 0 0 8px; font-size: var(--meta); color: var(--text-dim); }
+.bios-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: var(--meta); border-top: var(--frame) solid var(--edge); }
+.bios-row:first-child { border-top: 0; }
+.bios-row .bios-name { flex: none; font-weight: 600; color: var(--text); font-variant-ligatures: none; }
+.bios-row .bios-what { flex: 1; min-width: 0; color: var(--text-dim); overflow-wrap: anywhere; }
+.bios-row .bios-state { flex: none; padding: 1px 8px; border-radius: 99px; font-size: var(--meta); white-space: nowrap; background: var(--raised); color: var(--text-soft); }
+.bios-row .bios-state.good { background: rgba(var(--accent-ink-rgb), 0.16); color: var(--accent-ink); }
+.bios-row .bios-state.warn { background: rgba(var(--warning-rgb), 0.14); color: var(--warning); }
+.bios-row .link { flex: none; }
+#games-left > summary { cursor: pointer; font-size: var(--meta); color: var(--text-dim); margin: 0 0 6px 2px; }
+.game-left { margin: 0; padding: 0 2px 0 18px; font-size: var(--meta); color: var(--text-dim); max-height: 180px; overflow: auto; }
+.game-left li { overflow-wrap: anywhere; margin: 2px 0; }
+
+/* Add games, compressing (Beehive's Compress page): the audio quality on a
+ * slider of Beehive's seven steps, its tick marks under it, the step's words
+ * under those; each game's own format and quality */
+#quality { width: 100%; accent-color: var(--accent-ink); margin: 4px 0 0; }
+.quality-ticks { display: flex; justify-content: space-between; padding: 0 6px; }
+.quality-ticks i { width: 2px; height: 6px; background: var(--edge); border-radius: var(--radius-bar); }
+.quality-ticks i.on { background: var(--accent); }
+/* Under a quality slider, what each end gives, as Beehive's Compress page has it */
+.quality-ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: var(--meta); color: var(--text-soft); }
+.quality-descs span { display: none; margin: 6px 2px 0; }
+.quality-descs span.on { display: block; }
+/* Beehive's questions before a send, one at a time under the review */
+.inline-ask { margin-top: 12px; }
+.inline-ask .ask-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+/* Beehive's bee animations on the Write screen */
+/* The bottom bar while a job runs (the agreed mockup): what its buttons
+   control just over Pause and Stop, the bees compressing right of them, and
+   Beehive's credit and bee at the right, where Next is on the steps */
+.work-ctl { display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; flex: none; }
+.work-what { font-size: var(--meta); color: var(--text-dim); white-space: nowrap; }
+.work-what:empty { display: none; }
+.work-buttons { display: flex; gap: 8px; }
+.ib { width: 32px; height: 32px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
+.ib svg { width: 14px; height: 14px; }
+.ib svg + svg, .ib.paused svg:first-child { display: none; }
+.ib.paused svg + svg { display: block; }
+.ib.paused { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+/* The bees at work, in the bar: compressing or copying, one at a time, and
+   Zyper playing behind them (frolic.js) */
+.fz { position: absolute; left: 0; bottom: 4px; image-rendering: pixelated; pointer-events: none; filter: brightness(0.92) saturate(0.9); transform-origin: 50% 100%; }
+.fz.flip { transform: scaleX(-1); }
+.fz-hole, .fz-pile, .fz-dust, .fz-zz { position: absolute; display: none; pointer-events: none; }
+.fz-hole { background: #2a1a0c; border-radius: 50%; box-shadow: inset 0 2px 0 #140c05; }
+.fz-pile { background: #8a5a2b; box-shadow: inset 2px 2px 0 #a8743d, inset -2px 0 0 #6b4320; }
+.fz-dust { width: 6px; height: 4px; margin-left: -3px; border-radius: 3px; background: #d9d2c0; opacity: 0.8; animation: fz-puff 0.6s ease-out forwards; }
+@keyframes fz-puff { to { transform: translateY(-6px) scale(2.2); opacity: 0; } }
+.fz-zz { font-size: var(--meta); color: #cfd6ff; line-height: 1; }
+.fz-zz i { display: inline-block; font-style: normal; animation: fz-z 2.4s ease-in infinite; opacity: 0; }
+.fz-zz i:nth-child(2) { animation-delay: 0.8s; font-size: var(--meta); }
+.fz-zz i:nth-child(3) { animation-delay: 1.6s; font-size: var(--meta); }
+@keyframes fz-z { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -14px); } }
+@media (prefers-reduced-motion: reduce) { .fz, .fz-dust, .fz-zz { display: none !important; } }
+.powered { font-size: var(--meta); color: var(--text-soft); white-space: nowrap; }
+.powered .gt-can { margin-right: 6px; }
+.beehive-mark { flex: none; width: 26px; height: 26px; display: inline-block; }
+.beehive-mark .logo { width: 26px; height: 26px; display: block; }
+
+/* The music player, docked full width on the bottom bar: a game's cover,
+   what plays (its name opens the list of every pack's music), its buttons,
+   and its time, scrubbed by dragging */
+.dock { position: relative; flex: none; display: flex; align-items: center; gap: 12px; padding: 8px var(--pad); border-top: var(--frame) solid var(--edge); background: var(--surface); }
+.player-art { width: 44px; height: 44px; border-radius: var(--radius-chip); object-fit: cover; flex: none; }
+.player-art.none { background: linear-gradient(160deg, var(--raised), var(--ground)); }
+.player-tx { width: 280px; min-width: 0; flex: none; }
+.player-name { display: block; max-width: 100%; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.player-name::after { content: " \25BE"; color: var(--text-dim); font-size: var(--meta); }
+.player-sub { font-size: var(--meta); color: var(--text-dim); }
+.player-tm { flex: 1; min-width: 120px; display: flex; align-items: center; gap: 8px; font-size: var(--meta); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.scrub { position: relative; flex: 1; height: 16px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+.scrub::before { content: ""; position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--raised); }
+.scrub i { position: absolute; left: 0; height: 4px; border-radius: 2px; background: var(--accent-ink); width: 0; }
+.scrub b { position: absolute; left: 0; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.3); }
+.scrub:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; border-radius: var(--radius-chip); }
+.player-menu { position: absolute; bottom: calc(100% + 6px); left: var(--pad); width: 340px; max-height: 260px; overflow: auto; padding: 6px; border-radius: var(--radius-row); border: var(--frame) solid var(--edge); background: var(--ground); box-shadow: var(--panel-lift); z-index: 20; }
+.player-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--radius-row); background: none; font: inherit; font-size: var(--meta); color: var(--text); text-align: left; cursor: pointer; }
+.player-menu button:hover, .player-menu button.on { background: var(--raised); }
+.player-menu img, .player-menu .none { width: 28px; height: 28px; border-radius: var(--radius-chip); object-fit: cover; flex: none; background: var(--raised); }
+.player-menu span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-menu small { color: var(--text-dim); flex: none; }
+/* a game whose file wasn't found (player-skip.html): said under the name, and
+   dimmed in the list, not clickable */
+.player-sub .skip { color: var(--warn, #e8b54a); }
+.player-menu button.mk-gone { color: var(--text-dim); cursor: default; }
+.player-menu button.mk-gone:hover { background: none; }
+.player-menu button.mk-gone small { color: var(--warn, #e8b54a); }
+.player-menu button.mk-gone img { opacity: 0.4; }
+.tp { width: 30px; height: 30px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; border-radius: 50%; flex: none; }
+.tp svg { width: 15px; height: 15px; }
+.tp.play { width: 36px; height: 36px; background: var(--accent); color: var(--on-accent); }
+.tp.play svg + svg, .tp.play.on svg:first-child { display: none; }
+.tp.play.on svg + svg { display: block; }
+.tp:disabled { opacity: 0.35; }
+#finished-rest, #finished-eject { margin-bottom: 8px; }
+/* Eject and Done trade the lime look once the card is out: one size either way */
+#finished-eject, #finished-back { padding: 10px 22px; }
+#finished-ejected { margin: 0 0 10px; }
+#finished-ejected.bad { color: var(--warning); }
+
+/* Games added: Zyper flying across through falling confetti, then the
+ * summary, a box each: games added, room saved by compressing, time taken */
+.done-stage { position: relative; width: min(420px, 100%); height: 140px; margin: 0 auto 6px; overflow: hidden; }
+.done-stage .done-fly { position: absolute; top: 4px; left: calc(50% - 75px); image-rendering: pixelated; animation: done-fly 3.2s ease-in-out infinite alternate; }
+@keyframes done-fly { from { transform: translate(-90px, 10px); } 50% { transform: translate(0, -2px); } to { transform: translate(90px, 12px); } }
+.confetti i { position: absolute; top: -10px; width: 6px; height: 10px; border-radius: 1px; opacity: 0.9; animation: confetti linear infinite; }
+@keyframes confetti { to { transform: translateY(160px) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) { .done-stage .done-fly, .confetti i { animation: none; } .confetti { display: none; } }
+.sum-grid { display: flex; gap: 10px; justify-content: center; margin: 10px 0 6px; }
+.sum-grid div { min-width: 110px; padding: 10px 12px; border: var(--frame) solid var(--edge); border-radius: var(--radius-row); background: var(--surface); }
+.sum-grid b { display: block; font-size: var(--title); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.sum-grid span { font-size: var(--meta); color: var(--text-dim); }
+
+/* Please wait, while the games are looked through */
+.games-wait { display: flex; align-items: center; gap: 16px; margin: 12px 0; padding: 14px 18px; border-radius: var(--radius-panel); background: var(--ground); border: var(--frame) solid var(--edge); }
+.games-wait .zy { width: 69px; height: 60px; image-rendering: pixelated; flex: none; }
+.games-wait-tx { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.games-wait-tx span:not(.games-wait-bar) { font-size: var(--meta); color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-looking { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8px; font-size: var(--meta); color: var(--text-soft); }
+.media-looking span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A spinner: a short wait no one can time. Kept on the page while it waits
+   (hidden, not made again), so it never starts its turn over */
+.spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--raised); border-top-color: var(--accent-ink); animation: spin 0.8s linear infinite; flex: none; box-sizing: border-box; }
+.spin[hidden] { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.note-spin { margin-right: -6px; }
+/* A button whose words change keeps the width of its widest: both in one
+   cell, the one not said hidden */
+.keep-width { display: inline-grid; }
+.keep-width > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: flex-end; gap: 7px; }
+.keep-width > span + span, .keep-width.busy > span:first-child { visibility: hidden; }
+.keep-width.busy > span + span { visibility: visible; }
+/* The status line, under the step bars on every screen */
+.status-line { flex: none; display: flex; align-items: center; gap: 22px; height: 24px; margin: -4px 0 6px; padding: 0 var(--pad); font-size: var(--meta); color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.st-idle { opacity: 0.8; }
+.st-idle[hidden] { display: none; }
+.st-job { display: inline-flex; align-items: center; gap: 7px; }
+/* the percentage in a slot as wide as "100%": 9% to 100% moves nothing */
+.st-job .pct { display: inline-block; width: 4ch; text-align: right; margin-left: -4px; }
+.st-job .pct:empty { display: none; }
+.st-job .pct.of { margin-left: 0; text-align: left; white-space: nowrap; }
+.st-ring { width: 16px; height: 16px; flex: none; }
+.st-ring circle { fill: none; stroke-width: 3; }
+.st-ring .t { stroke: var(--raised); }
+.st-ring .f { stroke: var(--accent-ink); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 0.3s; }
+.st-ring .tick { fill: none; stroke: var(--accent-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.st-ring .bang { fill: var(--warning); opacity: 0; }
+.st-job.is-done .f, .st-job.is-failed .f { opacity: 0; }
+.st-job.is-done .t { stroke: var(--accent-ink); opacity: 0.35; }
+.st-job.is-done .tick { opacity: 1; }
+.st-job.is-failed .t { stroke: var(--warning); }
+.st-job.is-failed .bang { opacity: 1; }
+.review-dl { display: flex; align-items: center; gap: 10px; margin: 10px 0 0 14px; font-size: var(--meta); color: var(--text-soft); }
+.review-dl[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.games-wait-bar { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; margin-top: 4px; contain: strict; }
+.games-wait-bar i { display: block; height: 100%; width: 0; background: var(--accent-ink); transition: width 0.2s; }
+.games-wait-bar.unknown i { width: 30%; animation: wait-slide 1.4s ease-in-out infinite; }
+@keyframes wait-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .games-wait-bar.unknown i { animation: none; width: 100%; opacity: 0.4; } }
+
+/* ---- One table look, everywhere (look C): a head row in small dim type,
+   then each row a soft tile, its left tinted with its system's color
+   (--sys), a gap between tiles, the chosen row ringed. The games table, the
+   BIOS table, the compression list, the queue (with its own, above) and the
+   files that can't be added ------------------------------------------ */
+.gt { border: 0; background: transparent; overflow: visible; }
+.gt-head { background: transparent; border-bottom: 0; min-height: 28px; }
+.gt-sort { font-weight: 400; font-size: var(--meta); color: var(--text-dim); }
+.gt-body { display: flex; flex-direction: column; gap: 4px; padding: 2px; }
+.gt-game, .bios-row, #compress-list .sys.game, .game-left li {
+	border: 0; border-radius: var(--radius-row); box-shadow: none;
+	background: linear-gradient(90deg, color-mix(in srgb, var(--sys, var(--text-dim)) 16%, var(--surface)) 0, var(--surface) 160px);
+}
+.gt-game { min-height: 38px; }
+.gt-game + .gt-game, .gt-disc + .gt-game { border-top: 0; }
+.gt-game.on { background: linear-gradient(90deg, color-mix(in srgb, var(--sys) 16%, var(--surface)) 0, var(--surface) 160px); box-shadow: inset 0 0 0 2px var(--accent-ink); }
+.gt-group { background: transparent; box-shadow: none; border-top: 0; min-height: 30px; margin-top: 4px; }
+.gt-group:first-child { margin-top: 0; }
+.gt-group .gt-title { color: color-mix(in srgb, var(--sys) 70%, var(--text)); font-weight: 600; }
+.gt-disc { border-radius: var(--radius-row); background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.bios-panel { background: transparent; }
+#bios-rows { display: flex; flex-direction: column; gap: 4px; }
+.bios-row { padding: 8px 12px; border-top: 0; }
+.bios-row.bios-head { background: none; padding: 0 12px 2px; }
+/* One grid: checkbox | name | format | quality | now | → | compressed |
+   how much smaller, each row on the list's columns */
+/* The sizes on fixed columns, as the audio table's below, so before, →, after
+   and how much smaller line up down both tables, the units under each other */
+#compress-list { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto 56px 14px 62px 84px; gap: 4px 10px; }
+/* the "Compressed" heading over → and the size, so it fits on one line */
+#compress-list .cmp-head span:nth-child(6) { display: none; }
+#compress-list .cmp-head span:nth-child(7) { grid-column: 6 / 8; white-space: nowrap; }
+/* the list's 6px inset taken off the right (and the last column 6px wider, as a
+   subgrid row's padding comes out of it), so the columns sit where the audio table's do */
+#compress-list .sys.game { padding: 7px 6px 7px 12px; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+#compress-list .game-meta { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#compress-list .cmp-arrow { text-align: center; }
+/* A narrow window: closer columns, and "N% smaller" on two lines, so the
+   game's name keeps room */
+@media (max-width: 720px) {
+	#compress-list { column-gap: 6px; }
+	#compress-list .sys.game { padding: 7px 8px; }
+	#compress-list .cmp-pct { white-space: normal; width: 4.5em; }
+}
+/* Now → Compressed, then how much smaller: that highlighted */
+#compress-list .cmp-now, #compress-list .cmp-after { text-align: right; }
+#compress-list .cmp-arrow { color: var(--text-dim); }
+#compress-list .cmp-after { color: var(--text); }
+#compress-list .cmp-pct { color: var(--accent-ink); font-weight: 600; }
+#compress-list .cmp-pct.none, #compress-list .sys.game.off .cmp-pct { color: var(--text-dim); font-weight: 400; }
+#compress-list .sys.game.off .cmp-after { color: var(--text-dim); }
+/* Compression Settings: a heading per section, its switch at the right;
+   Beehive's credit on Games' */
+.sec-head { display: flex; align-items: center; gap: 12px; margin: 4px 0 8px; }
+.sec-head h3 { margin: 0; font-size: var(--menu); }
+.sec-by { display: inline-flex; align-items: center; gap: 6px; font-size: var(--meta); color: var(--text-dim); }
+.sec-bee { margin-left: 2px; }
+.sec-sw { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: var(--meta); color: var(--text-soft); }
+/* the switch the page waits on (app.js, zAskCompress): lit around it, taking no room, so nothing moves */
+.sec-sw.ask { position: relative; color: var(--text); }
+.sec-sw.ask::before { content: ""; position: absolute; inset: -7px -5px -7px -12px; border-radius: 99px; pointer-events: none; border: 2px solid var(--accent-ink);
+	background: rgba(var(--accent-ink-rgb), .12); animation: sec-ask 1.6s ease-in-out infinite alternate; }
+@keyframes sec-ask { from { box-shadow: 0 0 4px rgba(var(--accent-ink-rgb), .25); } to { box-shadow: 0 0 18px 3px rgba(var(--accent-ink-rgb), .6); } }
+@media (prefers-reduced-motion: reduce) { .sec-sw.ask::before { animation: none; box-shadow: 0 0 12px rgba(var(--accent-ink-rgb), .5); } }
+.sec-total { margin: 6px 0 0; font-size: var(--meta); color: var(--text-soft); }
+section[data-step=compress] #quality-card { margin: 0 0 10px; }
+/* the slider's setting set apart from its label: "Game Audio Quality · Handheld" */
+#quality-name::before { content: "·"; margin: 0 7px 0 1px; color: var(--text-dim); }
+#quality-name { color: var(--accent-ink); font-weight: 600; }
+/* a game's name on one line, cut, the whole name on hover */
+#compress-list .game-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* After they're on the card, and Verify beside it, level with its first choice */
+.compress-end { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 18px; align-items: start; }
+.compress-end > .group { margin: 0; }
+.compress-end #verify-row { margin-top: 0; padding-top: 26px; }
+#compress-list .cmp-head { background: none; cursor: default; padding-top: 0; padding-bottom: 0; color: var(--text-dim); font-size: var(--meta); }
+#compress-list .cmp-head:hover { background: none; }
+#compress-list .cmp-head span:nth-child(5), #compress-list .cmp-head span:nth-child(7), #compress-list .cmp-pct { text-align: right; }
+#compress-list .sys.game:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--sys) 24%, var(--surface)) 0, var(--surface) 180px); }
+.game-left { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.game-left li { padding: 7px 12px; font-size: var(--meta); color: var(--text-soft); }
+
+/* ---- Zyper's scenes on the working screen (scenes.js): a world 520 x 200,
+   its pieces placed from the bottom ----------------------------------- */
+.scene-lane { position: relative; flex-shrink: 0; width: min(520px, 100%); height: 200px; margin: 0 auto 10px; overflow: hidden; border-radius: var(--radius-row); }
+.scene-lane[hidden] { display: none; }
+.scene-lane .sp { position: absolute; image-rendering: pixelated; pointer-events: none; }
+.scene-lane .bit { position: absolute; width: 5px; height: 5px; z-index: 5; }
+.scene-lane .hole { position: absolute; bottom: 18px; height: 7px; border-radius: 50%; background: #20160c; box-shadow: inset 0 2px 0 #0c0805; z-index: 3; }
+.scene-lane .pile { position: absolute; bottom: 20px; background: #8a5a2b; border-radius: 50% 50% var(--radius-chip) var(--radius-chip) / 100% 100% var(--radius-chip) var(--radius-chip); box-shadow: inset -3px -2px 0 #6b431f; z-index: 3; }
+.scene-lane .paper-flat { position: absolute; bottom: 20px; z-index: 4; width: 96px; height: 58px; background: #e9e4d6; border: 3px solid #2b2d2c; padding: 3px 5px; color: #222; font: 700 7px/1.15 Georgia, serif; transform-origin: 50% 100%; }
+.scene-lane .paper-flat b { display: block; font: 900 10px/1 Georgia, serif; text-align: center; border-bottom: 2px solid #222; padding-bottom: 2px; margin-bottom: 3px; letter-spacing: .5px; }
+.scene-lane .paper-flat em { display: block; font: 900 9px/1.1 system-ui, sans-serif; font-style: normal; text-transform: uppercase; }
+.scene-lane .paper-flat i { display: block; height: 3px; background: #b9b3a3; margin: 3px 0 0; }
+.scene-lane .line { position: absolute; height: 2px; background: #b9b3a3; transform-origin: 0 50%; }
+.scene-lane .drop { position: absolute; width: 4px; height: 6px; border-radius: 2px; z-index: 6; }
+.scene-lane .zz { position: absolute; color: var(--accent-ink); font: 700 12px system-ui, sans-serif; z-index: 7; }
+.scene-lane .tally { position: absolute; z-index: 8; right: 8px; top: 6px; font-size: var(--meta); color: #2b2d2c; background: #ffffffaa; padding: 1px 6px; border-radius: var(--radius-chip); }
+
+/* ---- The games page's top row: where the games are, and beside them
+   their covers and videos (a pane of switches, a line each) ----------- */
+.games-top { display: flex; gap: 14px; align-items: flex-start; margin: 0 0 12px; }
+.games-top > .group { flex: 1; min-width: 0; margin: 0; }
+.games-side { flex: 0 0 340px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.games-side:not(:has(> :not([hidden]))) { display: none; }
+.media-pane { padding: 8px 12px; border: var(--frame) solid var(--edge); border-radius: var(--radius-row); background: var(--surface); }
+.media-pane[hidden] { display: none; }
+.media-pane h2 { margin: 0 0 2px; font-size: var(--meta); font-weight: 600; color: var(--text); }
+.media-row { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: var(--meta); }
+.media-row + .media-row { border-top: var(--frame) solid var(--edge); }
+.media-name { color: var(--text); font-weight: 600; white-space: nowrap; }
+.media-what { flex: 1; color: var(--text-dim); white-space: nowrap; text-align: right; }
+/* Names and details has no size menu: what it's from, under Compress where the others' menus are */
+.media-what[data-what="details"] { flex: none; width: 132px; margin-left: auto; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.media-row.off .media-name { color: var(--text-dim); font-weight: 400; }
+.media-row select { flex: none; width: 132px; font: inherit; font-size: var(--meta); padding: 1px 2px; color: var(--text-soft); background: var(--surface); border: var(--frame) solid var(--edge); border-radius: var(--radius-chip); }
+.media-row select[hidden] { display: none; }
+.media-note { margin: 4px 0 0; font-size: var(--meta); color: var(--text-dim); }
+.media-note:empty { display: none; }
+/* a switch: a quiet track, its knob to the right when on */
+.sw { position: relative; flex: none; width: 30px; height: 17px; padding: 0; border: 0; border-radius: 99px; background: var(--raised); cursor: pointer; transition: background .15s; }
+.sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--surface); box-shadow: var(--small-lift-x); transition: transform .15s; }
+.sw[aria-checked="true"] { background: color-mix(in srgb, var(--accent-ink) 70%, var(--raised)); }
+.sw[aria-checked="true"]::after { transform: translateX(13px); }
+.sw:disabled { opacity: .45; cursor: default; }
+.sw:focus-visible { outline: 2px solid rgba(var(--accent-ink-rgb), .6); outline-offset: 2px; }
+/* The BIOS files: two to a row, the table kept short */
+#bios-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.bios-all { margin-top: 4px; font-size: var(--meta); }
+.bios-all[hidden] { display: none; }
+.bios-row.bios-head { display: none; }
+.bios-row { padding: 6px 10px; }
+.bios-row .bios-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+@media (max-width: 760px) { .games-top { flex-direction: column; } .games-side { flex-basis: auto; width: 100%; } #bios-rows { grid-template-columns: 1fr; } }
+/* The games table runs down the page, every game in it, and the page is
+   the one thing that scrolls: a table scrolling inside a scrolling page
+   caught the wheel wherever the pointer was over it. Its headings stay at
+   the top of the window as it scrolls, what the games come to at the
+   bottom */
+#games-table .gt-body, #card-table .gt-body { max-height: none; overflow: visible; }
+#games-table .gt-head, #card-table .gt-head { position: sticky; top: -4px; z-index: 3; background: var(--ground); }
+.media-cols { min-height: 14px; font-size: var(--meta); color: var(--text-dim); text-transform: uppercase; letter-spacing: .4px; }
+.media-cols + .media-row { border-top: 0; }
+.media-col-copy { width: 30px; } .media-col-small { width: 132px; }
+/* the source folders, a tight line each, so the games table has the room */
+#game-sources { padding: 4px 6px; gap: 0; }
+#game-sources .game-source { padding: 2px 6px; min-height: 26px; }
+#game-sources .game-source span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+#game-sources .game-source .x { width: 22px; height: 22px; }
+.step[data-step="games"] .games-top .group h2 { margin-bottom: 4px; }
+.gt-count { flex: none; font-size: var(--meta); color: var(--text-dim); white-space: nowrap; }
+.gt-count:empty { display: none; }
+/* The folders in a pane like the ones beside it, their heading inside, so
+   the panes' tops line up */
+.games-top { align-items: stretch; }
+.games-top > .sources-pane { padding: 8px 12px; border: var(--frame) solid var(--edge); border-radius: var(--radius-row); background: var(--surface); align-self: flex-start; }
+.games-top > .sources-pane h2 { margin: 0 0 4px; font-size: var(--meta); font-weight: 600; color: var(--text); display: flex; justify-content: space-between; }
+.games-top > .sources-pane #game-sources { border: 0; padding: 0; background: none; }
+.games-top .games-side { align-self: flex-start; }
+.gt-pct.none { color: var(--text-dim); font-weight: 400; }
+/* The BIOS files: a pane as wide as the games table, two files to a row,
+   each its name, what it's for, where it stands and its links on a line */
+.step[data-step="games"] > .bios-panel { margin: 0 0 12px; padding: 8px 12px; border: var(--frame) solid var(--edge); background: var(--surface); }
+.step[data-step="games"] > .bios-panel .bios-top { margin-bottom: 2px; }
+.step[data-step="games"] > .bios-panel .bios-top h2 { margin: 0; }
+.step[data-step="games"] > .bios-panel .bios-found { margin: 0 auto 0 10px; font-size: var(--meta); }
+.step[data-step="games"] > .bios-panel .bios-sub { margin: 0 0 6px; font-size: var(--meta); }
+.step[data-step="games"] > .bios-panel .bios-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 5px 10px; min-width: 0; }
+.step[data-step="games"] > .bios-panel .bios-row .bios-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step[data-step="games"] > .bios-panel .bios-row .bios-state { margin-right: auto; }
+.step[data-step="games"] > .bios-panel .bios-row .bios-what { display: block; order: 9; flex: 0 0 100%; min-width: 0; padding-left: 21px; box-sizing: border-box; font-size: var(--meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a BIOS row: click it to choose your copy; its box, copied or not */
+.step[data-step="games"] > .bios-panel .bios-row { cursor: pointer; }
+.step[data-step="games"] > .bios-panel .bios-row:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--sys, var(--text-dim)) 26%, var(--surface)) 0, var(--surface) 160px); }
+.step[data-step="games"] > .bios-panel .bios-row:focus-visible { outline: 2px solid rgba(var(--accent-ink-rgb), .6); outline-offset: 1px; }
+.bios-tick { flex: none; margin: 0; cursor: pointer; }
+.bios-tick:disabled { cursor: default; opacity: .4; }
+/* the size a game is compressed to: green, as what it saves is */
+.gt-madesize { color: var(--accent-ink); }
+/* a game made into a .hive, to listen to: click it; the one playing marked */
+.q-row.can-play { cursor: pointer; }
+.q-row.can-play:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.q-row.playing { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.q-row.playing .q-name div:first-child::after { content: " ♪"; color: var(--accent-ink); }
+/* a compressed game's sizes, before and after, and what it saved: green */
+.q-row .q-saved { color: var(--accent-ink); }
+/* The card's other BIOS files: a count under the pane's rows */
+/* The card changed under the installer: a line to read it again */
+.card-changed { display: flex; gap: 8px; align-items: baseline; margin: 8px 0 0; font-size: var(--meta); color: var(--text-soft); }
+.card-changed[hidden] { display: none; }
+
+/* ---- Add games on the working screen: compressing and copying at once,
+   a panel each, side by side (app.js, lanes). Each its scene (the bees and
+   Zyper, frolic.js), what it's at, a bar for all and one for this game,
+   speed and time left, and its queue behind Details */
+.lanes { width: min(760px, 100%); margin: 12px auto 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: left; align-items: start; }
+.lanes[hidden] { display: none; }
+.lanes.one { grid-template-columns: 1fr; width: min(420px, 100%); }
+.lane { padding: 10px 12px 8px; border: var(--frame) solid var(--edge); border-radius: var(--radius-row); background: var(--surface); min-width: 0; }
+/* the progress page's panels stand on the page, no box (agreed 2026-12-20; the edge kept, clear, so nothing moves) */
+#working .lane { border-color: transparent; background: none; }
+.lane[hidden] { display: none; }
+/* (fenced off: its thousands of pixels change nothing outside it) */
+.lane-scene { position: relative; display: block; width: 240px; height: 64px; margin: 0 auto 8px; overflow: hidden; border-radius: var(--radius-row); contain: strict; }
+.lane-scene .scene-canvas { width: 240px; height: 64px; display: block; }
+.lane-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--meta); }
+.lane-head b { font-weight: 600; color: var(--text); }
+.lane-count { color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lane-now { margin: 4px 0 6px; font-size: var(--meta); color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.3em; }
+.lane-bar { width: 100%; }
+/* The bars level in both lanes: what each measures at its left, how far at
+   its right (laneBarText); the part's bar in the accent, the game's in blue */
+.lane-bars { display: grid; grid-template-columns: 8em 1fr 7.5em; align-items: center; column-gap: 10px; row-gap: 6px; font-size: var(--meta); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+/* (ZyperOS's panel: its one bar, unnamed, across the panel) */
+.zy-lane .lane-bars { display: block; }
+/* (its words' columns fixed: a number that grows never moves a bar, and
+   both panels' bars line up) */
+.lane-bars .bar-l { color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a bar's name scrolling up when it changes (laneBarText): the new one in from below, the old one out above */
+.lane-bars .bar-l { position: relative; }
+.bar-l .roll-new { display: block; overflow: hidden; text-overflow: ellipsis; }
+.bar-l .roll-old { position: absolute; inset: 0; overflow: hidden; text-overflow: ellipsis; }
+.lane-bars .bar-r { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.lane-bar > div { height: 100%; width: 0; background: var(--accent-ink); border-radius: 3px; transition: width 250ms linear; }
+.lane-bar.one { height: 6px; }
+.lane-bar.one > div { background: var(--lane-game); }
+/* The figures one line (… when long), Details a chevron at its right end */
+.lane-figs { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: var(--meta); color: var(--text-dim); font-variant-numeric: tabular-nums; min-height: 22px; }
+.lane-figs > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane-more { flex: none; width: 26px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-chip); background: none; color: var(--accent-ink); cursor: pointer; display: grid; place-items: center; }
+.lane-more:hover { background: var(--raised); }
+.lane-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 150ms; }
+.lane-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.lane-rows { height: 200px; margin-top: 6px; padding: 4px 0; }
+.lane-rows[hidden] { display: none; }
+.lane-rows .q-row .q-st { min-width: 80px; }
+/* Add games has its panels in place of the bar and Zyper's lane */
+#working.games > .bar, #working.games #work-lane, #working.games #scene-lane { display: none; }
+.lane-bar.busy > div { width: 30% !important; animation: busy 1.1s ease-in-out infinite alternate; }
+
+/* Sessions: the launch's question over the page, the quiet link on the
+   first page, and the card page's word when resuming */
+.resume-ask { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(var(--ground-rgb), 0.72); }
+.resume-ask[hidden], .resume-card[hidden], .restore-last[hidden] { display: none; }
+.resume-box { width: min(460px, calc(100% - 48px)); padding: 24px; background: var(--surface); border: var(--frame) solid var(--edge); border-radius: var(--radius-panel); box-shadow: var(--card-lift); text-align: center; }
+.resume-box h2 { margin: 10px 0 8px; font-size: var(--menu); color: var(--text); }
+.resume-box p { margin: 0 0 18px; color: var(--text-soft); font-size: var(--meta); }
+.resume-box .line { display: block; }
+.resume-box .ask-actions, .resume-card { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.restore-last { margin: -4px 2px 12px; font-size: var(--meta); color: var(--text-dim); }
+/* said in the marquee (marquee.js), its copy there: the footer's own stays out of sight */
+#restore-last { display: none !important; }
+.restore-kept[hidden] { display: none; }
+.resume-card { margin: 10px 0 0; }
+.card-say.wrong .bubble { color: var(--warning); }
+
+/* Add Files' three panes, each folded by its title: what it holds, in a
+   line, beside the title while folded (app.js, renderFolds) */
+.fold { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; }
+.fold:active:not(:disabled) { transform: none; }
+.fold .chev { width: 12px; height: 12px; flex: none; color: var(--text-dim); transition: transform var(--quick) var(--out); }
+.fold-title { flex: none; white-space: nowrap; }
+.fold-sum { display: none; margin-left: auto; padding-left: 10px; min-width: 0; font-size: var(--meta); font-weight: 400; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fold-sum.warn { color: var(--warning); }
+.folded .fold .chev { transform: rotate(-90deg); }
+.folded .fold-sum { display: inline; }
+.bios-top h2 { flex: 1; min-width: 0; }
+.sources-pane.folded > :not(h2),
+.media-pane.folded > :not(h2),
+.bios-panel.folded > :not(.bios-top),
+.bios-panel.folded .bios-top > :not(h2) { display: none !important; }
+.sources-pane.folded h2, .media-pane.folded h2, .bios-panel.folded .bios-top { margin-bottom: 0 !important; }
+.media-pane.folded, .bios-panel.folded { padding-bottom: 12px; }
+@media (prefers-reduced-motion: reduce) { .fold .chev { transition: none; } }
+.bios-sub:empty { display: none; }
+
+/* ---- a game's info sheet ------------------------------------------------ */
+.row-i { all: unset; flex: none; margin-left: auto; cursor: pointer; color: var(--text-dim); font-size: var(--meta); padding: 0 4px; border-radius: 99px; opacity: .45; }
+.gt-game:hover .row-i, .row-i:focus-visible { opacity: 1; }
+.row-i:hover { color: var(--accent-ink); }
+.sheet-veil { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: rgba(var(--ground-rgb), 0.72); }
+.sheet-veil[hidden] { display: none; }
+.sheet { width: min(860px, calc(100% - 40px)); max-height: calc(100% - 40px); display: flex; flex-direction: column; background: var(--surface); border: var(--frame) solid var(--edge); border-radius: var(--radius-panel); box-shadow: var(--card-lift); overflow: hidden; }
+.s-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 18px 6px; }
+.s-head h2 { margin: 4px 0 0; font-size: var(--menu); color: var(--text); overflow-wrap: anywhere; }
+.s-eyebrow { display: flex; align-items: center; gap: 6px; font-size: var(--meta); }
+.s-vchip { font-size: var(--meta); padding: 1px 6px; border-radius: var(--radius-chip); background: var(--raised); color: var(--text-soft); }
+.s-fav { color: #e9c46a; }
+.s-navs { display: flex; align-items: center; gap: 4px; flex: none; }
+.s-nav { all: unset; cursor: pointer; width: 26px; height: 24px; text-align: center; border-radius: var(--radius-chip); font-size: var(--label); line-height: 22px; color: var(--text-soft); }
+.s-nav:hover:not(:disabled) { background: var(--raised); color: var(--text); }
+.s-nav:disabled { opacity: .3; cursor: default; }
+.s-nav:focus-visible { box-shadow: inset 0 0 0 2px rgba(var(--accent-ink-rgb), 0.5); }
+.s-pos { font-size: var(--meta); color: var(--text-dim); min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+.s-scroll { overflow: auto; padding: 4px 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+.s-top { display: grid; grid-template-columns: 210px 1fr; gap: 18px; align-items: start; }
+.s-left { display: flex; flex-direction: column; gap: 8px; }
+.s-pic { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.s-pic figcaption { font-size: var(--meta); color: var(--text-dim); }
+.s-pic-box { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: var(--radius-row); background: var(--raised); display: grid; place-items: center; }
+.s-pic.tall .s-pic-box { aspect-ratio: 3 / 4; }
+.s-pic.tall .s-pic-box.empty { aspect-ratio: auto; min-height: 110px; }
+.s-pic-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.s-pic-box video { width: 100%; height: 100%; background: #000; }
+.s-none { font-size: var(--meta); color: var(--text-dim); }
+.s-right { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.s-facts { width: 100%; border-collapse: collapse; }
+.s-facts th { text-align: left; vertical-align: top; width: 120px; font-size: var(--meta); color: var(--text-dim); font-weight: 600; padding: 3px 8px 3px 0; }
+.s-facts td { padding: 3px 0; font-size: var(--meta); color: var(--text); overflow-wrap: anywhere; }
+.s-mono { font-family: ui-monospace, monospace; font-size: var(--meta); }
+.s-text { font-size: var(--meta); color: var(--text-soft); line-height: 1.45; margin: 6px 0 0; white-space: pre-line; }
+.s-note { font-size: var(--meta); color: var(--text-dim); margin: 4px 0; }
+.s-stars { color: #e9c46a; letter-spacing: 1px; }
+.s-stars i { font-style: normal; color: var(--raised); }
+.s-sec summary { cursor: pointer; font-weight: 600; font-size: var(--meta); padding: 4px 0; display: flex; align-items: center; gap: 8px; color: var(--text); list-style: none; }
+.s-sec summary::-webkit-details-marker { display: none; }
+.s-sec summary::before { content: "\25B8"; color: var(--text-dim); font-size: var(--meta); }
+.s-sec[open] summary::before { content: "\25BE"; }
+.s-sa { margin-left: auto; display: flex; gap: 12px; font-weight: 400; }
+.s-sa .link { padding: 0 4px; }
+.s-parts { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: var(--meta); }
+.s-parts th { text-align: left; font-size: var(--meta); color: var(--text-dim); font-weight: 600; padding: 3px 8px; border-bottom: 1px solid var(--edge); }
+.s-parts td { padding: 4px 8px; border-bottom: 1px solid var(--edge); color: var(--text-soft); overflow-wrap: anywhere; }
+.s-parts td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.s-parts tr.bad td { color: var(--warning); }
+.s-ach-h { font-weight: 600; font-size: var(--meta); padding: 4px 0; display: flex; align-items: center; gap: 8px; color: var(--text); }
+.s-ach-bar { height: 6px; border-radius: 99px; background: var(--raised); overflow: hidden; margin: 2px 0 6px; }
+.s-ach-bar i { display: block; height: 100%; background: var(--accent-ink); }
+.s-ach-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; max-height: 320px; overflow: auto; margin-top: 4px; }
+.s-ach { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; font-size: var(--meta); color: var(--text-soft); }
+.s-ach b { display: block; color: var(--text); font-weight: 600; }
+.s-ach em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.s-ach em small { display: block; color: var(--accent-ink); }
+.s-ach .s-badge { width: 40px; height: 40px; border-radius: var(--radius-row); background: var(--raised); object-fit: cover; }
+.s-ach.locked .s-badge { filter: grayscale(1) brightness(.6); }
+.s-copy { margin-left: 10px; display: inline-flex; align-items: center; gap: 5px; font-size: var(--meta); color: var(--text); }
+.s-acts { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
+.s-acts .link { padding: 0; }
+.s-said { font-size: var(--meta); color: var(--text-soft); }
+.s-said.bad { color: var(--warning); }
+.s-tracks td:first-child { width: 28px; padding-right: 0; }
+.s-play { all: unset; cursor: pointer; width: 22px; height: 22px; border-radius: 99px; text-align: center; line-height: 22px; font-size: var(--meta); background: var(--raised); color: var(--text); }
+.s-play:hover, .s-play.on { background: var(--accent-ink); color: var(--surface); }
+.s-play:focus-visible { box-shadow: 0 0 0 2px rgba(var(--accent-ink-rgb), 0.5); }
+.s-acts .link.warn, .s-ask .link.warn { color: var(--warning); }
+.s-ask { display: block; margin-top: 4px; font-size: var(--meta); color: var(--text); }
+.s-ask .link { padding: 0 2px; }
+.s-name { font: inherit; font-size: var(--meta); padding: 3px 6px; border-radius: var(--radius-chip); border: 1px solid var(--edge); background: var(--raised); color: var(--text); width: min(360px, 60%); }
+.s-hand select { font: inherit; font-size: var(--meta); padding: 2px 4px; border-radius: var(--radius-chip); border: 1px solid var(--edge); background: var(--raised); color: var(--text); }
+.s-hand input[type=checkbox] { vertical-align: -2px; margin: 0 4px 0 0; }
+.s-said:empty { display: none; }
+.s-edit .s-facts td { width: 100%; }
+.s-edit input.s-name, .s-edit textarea.s-name { width: 100%; box-sizing: border-box; }
+.s-syn { resize: vertical; font-family: inherit; }
+/* A ScummVM game's .scummvm: its text in a box, Revert and Save under it (app.js, scummBox) */
+.s-scumm { width: 100%; box-sizing: border-box; font-size: var(--meta); padding: 6px 8px; border-radius: var(--radius-chip); border: 1px solid var(--edge); background: var(--raised); color: var(--text); resize: vertical; }
+.s-scumm-acts { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.s-scumm-acts .s-note { margin: 0 auto 0 0; }
+.s-parts .s-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.s-backup { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: var(--radius-row); }
+.s-backup p { margin: 0; }
+.s-bks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.s-bk input { vertical-align: -2px; margin: 0; }
+
+#status-idle { visibility: hidden; }
+
+/* ---- Add Files: the tabs, each source's pane under its tab ---- */
+#main[data-step="games"] > .head { display: none; }
+.src-row { display: flex; flex-wrap: nowrap; gap: 2px; align-items: flex-end; margin: 0 0 10px; border-bottom: var(--frame) solid var(--edge); }
+.src-btn { flex: none; font-size: var(--meta); padding: 4px 10px; white-space: nowrap; }
+/* a tab: the open one joined to its pane, which starts under it */
+.src-row .src-btn:not(.src-extra) { background: none; border: var(--frame) solid transparent; border-bottom: 0; box-shadow: none; border-radius: var(--radius-row) var(--radius-row) 0 0; padding: 7px 10px 8px; margin-bottom: calc(-1 * var(--frame)); color: var(--text-soft); }
+.src-row .src-btn:not(.src-extra):hover { color: var(--text); background: var(--raised); }
+.src-row .src-btn[aria-expanded="true"]:not(.src-extra) { background: var(--surface); border-color: var(--edge); color: var(--text); position: relative; z-index: 31; }
+.src-row .src-btn[aria-expanded="true"]:not(.src-extra)::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(-1 * var(--frame)); height: var(--frame); background: var(--surface); }
+#src-row ~ .src-pop.under-tab:not(.add-menu) { border-top-left-radius: 0; }
+#src-row ~ .src-pop:not(.add-menu) { margin-top: -6px; box-shadow: var(--panel-lift); }
+/* PICO-8 and PortMaster: small links at the right; in a narrow window, on
+   a line of their own above the tabs */
+.src-row .src-extra, .head-extras .src-extra { align-self: center; background: none; border: 0; box-shadow: none; padding: 2px 4px; font-size: var(--meta); color: var(--accent-ink); }
+.src-row .src-extra:hover, .head-extras .src-extra:hover { text-decoration: underline; }
+@media (max-width: 760px) {
+	.src-row { flex-wrap: wrap; row-gap: 0; }
+	.src-row .src-extra { order: -2; }
+	.src-row::after { content: ""; order: -1; flex-basis: 100%; height: 0; }
+}
+/* each pane starts with one row, its action first, a line under it */
+.pane-top { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 6px; margin: 0 0 4px; border-bottom: var(--frame) solid var(--edge); }
+.pane-top .hint { margin: 0; color: var(--text-dim); font-weight: 400; }
+/* Add or Looking…: only the one shown takes room, so what follows sits next
+   to it (each keeping the other's width left a gap after Add) */
+.pane-top .keep-width { display: inline-flex; }
+.pane-top .keep-width > span + span, .pane-top .keep-width.busy > span:first-child { display: none; }
+.pane-top .keep-width.busy > span + span { display: inline-flex; visibility: visible; }
+.pane-top .bios-found { margin-left: auto; color: var(--text-dim); }
+.pane-top .bios-found.warn { color: var(--warning); }
+.src-btn .scope { margin-left: 4px; font-weight: 400; color: var(--text-dim); }
+/* The tabs (agreed 2026-12-18): filled, an icon on each, the count in a
+ * small pill, "1 missing" in the warning's color */
+.src-row .src-btn:not(.src-extra) { display: inline-flex; align-items: center; gap: 4px; }
+.src-btn .tab-i { width: 13px; height: 13px; flex: none; color: var(--accent-ink); }
+/* (Add Files' pixel icons, at 20 px, one pixel a cell, on the mark's line: the tab keeps its height) */
+.src-btn .tab-px { width: 20px; height: 20px; margin: -4px 0; image-rendering: pixelated; }
+.src-row .src-btn:not(.src-extra) .scope { margin-left: 2px; padding: 0 5px; border-radius: 99px; font-size: var(--meta);
+	background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text-soft); }
+.src-row .src-btn:not(.src-extra) .scope.warn { background: rgba(var(--warning-rgb), 0.16); color: var(--warning); font-weight: 600; }
+.src-btn .scope:empty { display: none; }
+.src-btn .scope.warn { color: var(--warning); font-weight: 600; }
+.src-btn .mark { margin-left: 5px; font-weight: 600; color: var(--accent-ink); }
+.src-btn.warn, .src-btn.warn .mark { color: var(--warning); }
+.src-btn .on-card { color: var(--text-dim); font-weight: 400; }
+/* PICO-8's and PortMaster's sign (+, ✓, !, …) in a slot of its own, and the
+   card's note in both its forms on one spot: the link keeps its width */
+.src-extra .mark { display: inline-block; width: 1.1em; text-align: center; }
+.src-extra .on-card { display: inline-grid; }
+.src-extra .on-card > span { grid-area: 1 / 1; white-space: pre; }
+.src-extra .on-card > .off { visibility: hidden; }
+.src-pop { position: absolute; z-index: 30; max-height: min(460px, calc(100vh - 160px)); overflow: auto; padding: 8px 8px 10px; background: var(--surface); border: var(--frame) solid var(--edge); border-radius: var(--radius-row); box-shadow: var(--panel-lift); font-size: var(--meta); }
+.src-pop[hidden] { display: none; }
+#pop-files, #pop-bios { width: 440px; }
+#pop-media { width: 420px; }
+.pop-none { margin: 4px 6px; color: var(--text-dim); }
+.pop-none[hidden] { display: none; }
+#pop-files #game-sources { border: 0; padding: 0; background: none; }
+#pop-files .game-source:hover { background: var(--raised); }
+.add-b { display: inline-flex; align-items: center; gap: 5px; }
+.add-i { width: 14px; height: 14px; flex: none; }
+.go.add-b .add-i { width: 16px; height: 16px; }
+.add-menu { min-width: 220px; padding: 6px; z-index: 35; }
+.add-menu > button { all: unset; display: flex; justify-content: space-between; gap: 14px; width: calc(100% - 20px); padding: 6px 10px; border-radius: var(--radius-chip); cursor: pointer; color: var(--text); }
+.add-menu > button:hover, .add-menu > button:focus-visible { background: rgba(var(--accent-ink-rgb), 0.16); }
+.add-menu > button small { color: var(--text-dim); }
+/* in its pane the BIOS panel loses its own frame */
+#pop-bios .bios-panel { margin: 0; padding: 0; border: 0; background: none; }
+#pop-bios .bios-sub { margin: 0 6px 4px; }
+#pop-bios .bios-sub:empty { display: none; }
+#pop-bios #bios-rows { display: block; }
+.bm-h { padding: 8px 6px 4px; font-size: var(--meta); color: var(--text-dim); text-transform: uppercase; letter-spacing: .4px; }
+.bm-fold { all: unset; display: block; cursor: pointer; padding: 8px 6px 4px; font-size: var(--meta); color: var(--text-dim); text-transform: uppercase; letter-spacing: .4px; }
+.bm-fold:hover, .bm-fold:focus-visible { color: var(--text); }
+#pop-bios .bios-row { display: grid; grid-template-columns: 18px auto 1fr; align-items: center; gap: 2px 8px; padding: 5px 6px; border-radius: var(--radius-row); margin: 0; }
+#pop-bios .bios-row + .bios-row { margin-top: 3px; }
+#pop-bios .bios-row .bios-what { display: none; }
+#pop-bios .bios-row .bios-state { justify-self: start; }
+#pop-bios .bios-row { grid-template-columns: 18px auto 1fr auto; }
+#pop-bios .bios-row .bios-del { justify-self: end; font-size: var(--meta); padding: 0 2px; }
+#pop-bios .bios-ask { grid-column: 1 / -1; margin: 4px 0 2px; color: var(--text-soft); }
+#pop-bios .bios-ask .link { margin-left: 8px; padding: 0; }
+.bm-note { margin: 0; padding: 8px 6px 0; font-size: var(--meta); color: var(--text-dim); }
+#pop-media .media-pane { padding: 0 4px; border: 0; background: none; }
+#pop-media .mh { display: flex; align-items: center; min-height: 30px; margin: 0 6px 4px; padding: 0; font-size: var(--meta); font-weight: 600; color: var(--text); border-bottom: var(--frame) solid var(--edge); }
+#pop-media .dl-pane { border-top: 0; margin-top: 14px; padding: 0 4px; }
+/* as tall as the window lets it, under its tab, before it scrolls */
+#pop-media { max-height: min(640px, calc(100vh - 190px)); }
+/* nothing added yet: where to start */
+.drop-first { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 260px; padding: 20px; border: 2px dashed var(--edge); border-radius: var(--radius-panel); color: var(--text-soft); font-size: var(--menu); text-align: center; }
+.drop-first[hidden] { display: none; }
+.drop-first .drop-sub { max-width: 440px; font-size: var(--meta); color: var(--text-dim); }
+.drop-first .drop-sub:empty { display: none; }
+.drop-first .hint { margin: 0; }
+.src-extra:not([hidden]) ~ .src-extra { margin-left: 0; }
+.src-row .src-extra { margin-left: auto; }
+.src-row .src-extra + .src-extra { margin-left: 0; }
+/* the hover box: one, after a second */
+.tip { position: fixed; z-index: 1000; max-width: 280px; padding: 6px 9px; border-radius: var(--radius-chip); font-size: var(--meta); line-height: 1.4; white-space: pre-line; color: var(--text); background: var(--raised); border: 1px solid var(--edge); box-shadow: var(--panel-lift); pointer-events: none; }
+.tip[hidden] { display: none; }
+#pop-media .media-row { display: grid; grid-template-columns: 36px 1fr 44px 150px; column-gap: 10px; }
+#pop-media .media-row .media-what { text-align: right; font-variant-numeric: tabular-nums; }
+#pop-media .media-row .media-what[data-what="details"] { width: auto; margin-left: 0; text-align: right; }
+#pop-media .media-row select { width: 150px; }
+#pop-media .media-cols .media-name { color: var(--text-dim); }
+#pop-media .media-cols .media-col-small { text-align: left; }
+#pop-media .media-note:empty { display: none; }
+
+/* ---- the sheet: actions as icons under its pictures, each in its own pane ---- */
+.sheet { position: relative; }
+/* A game's info: one height for every game, so stepping with ‹ › moves
+   neither edge (centered at the height of its content, it moved with each) */
+#sheet { height: calc(100% - 40px); }
+.s-pics { display: flex; flex-direction: column; gap: 8px; }
+.s-acts { display: block; margin: 0; }
+.s-icons { display: flex; align-items: center; gap: 4px; }
+.s-gap { flex: 1; }
+.s-ico { all: unset; cursor: pointer; width: 28px; height: 28px; border-radius: var(--radius-row); display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--text-soft); background: var(--raised); }
+.s-ico:hover, .s-ico:focus-visible { color: var(--text); background: var(--edge); }
+.s-ico:focus-visible { box-shadow: 0 0 0 2px rgba(var(--accent-ink-rgb), 0.5); }
+.s-ico[hidden] { display: none; }
+.s-ico svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+.s-ico.s-ico-l { width: auto; padding: 0 10px 0 7px; font-size: var(--meta); }
+.s-ico[data-i=del] { color: var(--warning); }
+.s-ico[data-i=del]:hover, .s-ico[data-i=del]:focus-visible { color: #fff; background: var(--warning); }
+.s-msg { margin: 6px 0 0; font-size: var(--meta); }
+.s-msg:empty { display: none; }
+.s-pane { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--surface); }
+.s-pane .p-head { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px 10px; border-bottom: var(--frame) solid var(--edge); }
+.s-pane .p-head h3 { margin: 0; font-size: var(--label); }
+.s-pane .p-of { flex: 1; min-width: 0; font-size: var(--meta); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-pane .p-body { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; margin: 0; border: 0; background: none; }
+.s-pane .p-body > p { margin: 0; }
+.s-pane .p-foot { position: sticky; bottom: -16px; margin: auto -16px -16px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: var(--frame) solid var(--edge); background: var(--surface); }
+.s-pane .p-foot .s-said { flex: 1; margin: 0; }
+.s-pane .p-foot .s-said:empty { display: block; }
+.s-pane .p-foot button { font-size: var(--meta); padding: 5px 14px; }
+.s-pane .p-in { width: calc(100% - 70px); font: inherit; font-size: var(--menu); padding: 7px 9px; border-radius: var(--radius-chip); border: 1px solid var(--edge); background: var(--raised); color: var(--text); }
+.s-pane .p-ext { margin-left: 6px; color: var(--text-dim); }
+.s-facts .bad { color: var(--warning); }
+/* the music: the playing track's row filled as it plays; the player under the sheet */
+.s-track.on td { background: linear-gradient(90deg, rgba(var(--accent-ink-rgb), 0.14) var(--p, 0%), transparent var(--p, 0%)) fixed; }
+.s-track.on { color: var(--text); font-weight: 600; }
+.s-track { cursor: default; }
+.s-mp { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: var(--frame) solid var(--edge); background: var(--raised); }
+.s-mp button { all: unset; cursor: pointer; width: 26px; height: 26px; border-radius: 99px; text-align: center; line-height: 26px; font-size: var(--meta); color: var(--text); flex: none; }
+.s-mp button:hover, .s-mp button:focus-visible { background: var(--surface); }
+.s-mp button[disabled] { opacity: .3; cursor: default; background: none; }
+.s-mp .mp-big { width: 32px; height: 32px; line-height: 32px; background: var(--accent-ink); color: var(--surface); font-size: var(--meta); }
+.s-mp .mp-big:hover, .s-mp .mp-big:focus-visible { background: var(--accent-ink); filter: brightness(1.1); }
+.s-mp .mp-name { width: 90px; flex: none; font-size: var(--meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-mp .mp-pos { flex: 1; min-width: 60px; }
+.s-mp .mp-t { font-size: var(--meta); color: var(--text-dim); font-variant-numeric: tabular-nums; width: 78px; text-align: right; flex: none; }
+.s-mp .mp-v { font-size: var(--meta); flex: none; }
+.s-mp .mp-vol { width: 70px; flex: none; }
+
+/* Art and Video marks, on both tables */
+.gt-row { grid-template-columns: 26px minmax(120px, 1fr) 84px 48px 58px minmax(84px, 112px) 64px 30px 36px; gap: 6px; }
+.gt.erased .gt-row { grid-template-columns: 26px minmax(120px, 1fr) 84px 48px 58px minmax(84px, 104px) 30px 36px; }
+.gt.erased .gt-head [data-sort="card"], .gt.erased .gt-card { display: none; }
+.gt-oncard .gt-row { grid-template-columns: 26px minmax(120px, 1fr) 84px 48px 58px 80px 52px 38px 30px 36px; gap: 6px; }
+.art-h { display: inline-flex; align-items: center; justify-content: center; gap: 2px; }
+.art-h .gt-sort, .gt-sort.art-h { padding: 0; }
+.ii { background: none; border: 0; padding: 0 1px; color: var(--text-dim); cursor: pointer; font-size: var(--meta); }
+.ii:hover { color: var(--text); }
+.art { justify-self: center; width: 22px; height: 18px; line-height: 18px; font-size: var(--meta); text-align: center; border-radius: 99px; cursor: default; }
+.art.has { color: var(--text-dim); }
+.art.missing { color: var(--warning); }
+.art.got, .art.regot { color: var(--accent-ink); background: rgba(var(--accent-ink-rgb), 0.18); font-weight: 600; }
+.art.download, .art.replace { color: var(--accent-ink); }
+.art.none { color: var(--text-dim); opacity: .6; }
+.gt-fav { color: var(--warning); margin-right: 4px; font-size: var(--meta); }
+.gt-row.just { animation: just 4s ease-out; }
+@keyframes just { 0%, 60% { background: rgba(var(--accent-ink-rgb), 0.22); } 100% { background: transparent; } }
+/* the highlight bar */
+.hl-bar { margin-left: auto; font-size: var(--meta); color: var(--text-dim); white-space: nowrap; }
+.hl-bar b { color: var(--text); font-weight: 600; }
+/* a row's right-click menu, and the marks' meaning */
+.row-menu { min-width: 200px; padding: 4px; }
+.row-menu button { display: flex; width: 100%; justify-content: space-between; gap: 16px; background: none; border: 0; color: var(--text); text-align: left; padding: 5px 8px; border-radius: var(--radius-chip); font: inherit; font-size: var(--meta); cursor: pointer; }
+.row-menu button:hover, .row-menu button:focus { background: var(--surface-2, rgba(255,255,255,.08)); outline: none; }
+.row-menu small { color: var(--text-dim); }
+.row-menu .sep { height: 1px; background: var(--border); margin: 4px 2px; }
+.row-menu .legend { padding: 6px 8px; font-size: var(--meta); }
+.row-menu .legend p { margin: 3px 0; }
+.row-menu .legend .art { display: inline-block; margin-right: 3px; }
+
+/* the card's free space, in the toolbar */
+.free { display: inline-flex; align-items: center; gap: 7px; font-size: var(--meta); color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.free[hidden] { display: none; }
+.free-bar { position: relative; display: inline-block; width: 64px; height: 6px; border-radius: 99px; background: var(--raised, rgba(255,255,255,.1)); overflow: hidden; }
+.free-bar i { position: absolute; top: 0; bottom: 0; left: 0; background: var(--text-dim); }
+.free-bar i.need { background: var(--accent-ink); }
+.free.over { color: var(--warning); }
+.free.over .free-bar i.need { background: var(--warning); }
+.free.near .free-bar i.need { background: #e0a92a; }
+.free-bar i { transition: background-color .3s; }
+#ct-del:not([disabled]) { color: var(--warning); }
+/* what can't happen on the card */
+/* Delete's dialog */
+.del-sheet { width: min(460px, 92vw); padding: 20px 22px; }
+.del-sheet h2 { margin: 0 0 8px; font-size: var(--label); }
+.del-sheet .del-names { margin: 0 0 10px; font-size: var(--meta); color: var(--text); max-height: 6.5em; overflow: auto; }
+.del-sheet .p-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.del-sheet .p-foot .s-said { margin-right: auto; font-size: var(--meta); }
+
+/* Download and add, in the box art pane */
+.dl-pane { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 8px; }
+.dl-pane .mh { margin: 0 0 6px; }
+.dl-scope { margin: 0 0 8px; font-size: var(--meta); color: var(--text-dim); }
+.dl-scope b { color: var(--text); }
+.dl-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: var(--meta); }
+.dl-keep .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 99px; overflow: hidden; }
+.dl-keep .seg button { border: 0; border-radius: 0; background: none; padding: 3px 12px; font: inherit; color: var(--text-dim); cursor: pointer; }
+.dl-keep .seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
+.dl-src { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; font-size: var(--meta); }
+.dl-src .src-h { font-size: var(--meta); letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 4px; }
+.dl-kept { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; font-size: var(--meta); color: var(--text-dim); }
+.dl-kept:empty { display: none; }
+.dl-kept .dl-clear { display: flex; align-items: baseline; gap: 6px; }
+.dl-kept .dl-clear .link { padding: 0; }
+#dl-go, #dl-stop { width: 16.5em; justify-content: center; text-align: center; }
+.dl-why { margin: 6px 0 0; font-size: var(--meta); color: var(--text-dim); text-align: right; }
+.dl-why:empty { display: none; }
+.dl-go { display: flex; align-items: center; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; }
+.dl-go .s-said { margin-right: auto; font-size: var(--meta); }
+.dl-go .s-said.bad { color: var(--warning); }
+
+/* Problems: the row's ⚠, the box by it, the sheet's block */
+.gt-prob { border: 0; background: none; padding: 0 4px 0 0; color: var(--warning); font: inherit; cursor: pointer; }
+#ct-probs[aria-pressed="true"] { background: rgba(var(--warning-rgb, 255, 170, 60), 0.18); }
+.prob-box { width: 420px; padding: 12px 14px; font-size: var(--meta); }
+.prob-box p { margin: 4px 0 8px; }
+.prob-box .pb-h { font-weight: 600; color: var(--warning); }
+.prob-box .pb-k { font-size: var(--meta); letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+.prob-box .pb-go { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.prob-box .pb-go button, .s-prob-go button { white-space: nowrap; }
+.prob-box .s-said:empty { display: none; }
+.s-prob { border: 1px solid var(--warning); border-radius: var(--radius-row); padding: 8px 10px; margin-bottom: 10px; font-size: var(--meta); }
+.s-prob > b { color: var(--warning); }
+.s-prob-how { margin-top: 6px; color: var(--text-dim); }
+.s-prob-go { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 8px; }
+.s-prob-go .s-said { margin-right: auto; }
+
+/* A card game's box art: Download, From a file…, Remove */
+.s-pic-acts { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; font-size: var(--meta); }
+/* missing: its links in its box, under "No box art" */
+.s-pic-box.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 6px; }
+.s-pic-box.empty .s-pic-acts { flex-direction: column; align-items: center; gap: 4px; margin: 0; }
+/* there: a click for its close-up; the video a still, ▶ on it */
+.s-pic-box.s-pic-open { cursor: zoom-in; }
+.s-pic-box.s-pic-open:hover, .s-pic-box.s-pic-open:focus-visible { outline: var(--frame) solid var(--accent-ink); outline-offset: 2px; }
+.s-pic-box.s-pic-vid.s-pic-still::after { content: none; }
+.s-pic-box.s-pic-vid::after { content: "▶"; position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--title); color: rgba(255, 255, 255, .85); text-shadow: 0 1px 6px rgba(0, 0, 0, .6); pointer-events: none; }
+.s-pic-box.s-pic-vid video { pointer-events: none; }
+/* the game's icons, under its name */
+.s-head-acts { margin-top: 8px; }
+.s-head-acts .s-icons { justify-content: flex-start; }
+.s-head-acts .s-gap { flex: 0 0 22px; }
+.s-head-acts .s-said:not(:empty) { margin: 6px 0 0; }
+/* On the handheld: Play history and Achievements after its settings */
+.s-hist { margin-top: 12px; }
+.s-hist-h { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: var(--meta); font-weight: 600; color: var(--text); }
+/* a close-up, over the sheet; full screen over everything */
+.cu-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(var(--ink-rgb), var(--scrim-menu)); }
+.cu-card { display: flex; flex-direction: column; gap: 10px; max-width: min(560px, calc(100vw - 40px)); max-height: calc(100vh - 40px); padding: 14px; background: var(--surface); border: var(--frame) solid var(--edge); border-radius: var(--radius-row); box-shadow: var(--panel-lift); }
+.cu-top { display: flex; align-items: baseline; gap: 8px; }
+.cu-top b { font-size: var(--menu); color: var(--text); }
+.cu-top span { color: var(--text-dim); font-size: var(--meta); }
+.cu-top .link { margin-left: auto; }
+.cu-big { position: relative; display: grid; place-items: center; min-width: 300px; min-height: 0; background: var(--ground); border-radius: var(--radius-row); overflow: hidden; }
+.cu-big img { display: block; max-width: 100%; max-height: calc(100vh - 220px); object-fit: contain; }
+.cu-big video { display: block; width: 480px; max-width: 100%; max-height: calc(100vh - 220px); background: #000; }
+.cu-where { color: var(--text-dim); font-size: var(--meta); word-break: break-all; }
+.cu-acts { display: flex; gap: 14px; font-size: var(--meta); }
+.cu-acts[hidden] { display: none; }
+.cu-acts .link, .cu-said .link { padding: 0; }
+.cu-said { margin: 0; }
+.cu-fs { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: var(--radius-chip); border: 0; background: rgba(var(--ink-rgb), var(--scrim-menu)); color: #fff; cursor: pointer; opacity: .8; box-shadow: none; }
+.cu-fs:hover, .cu-fs:focus-visible { opacity: 1; background: rgba(0, 0, 0, .75); }
+.cu-fs svg { width: 16px; height: 16px; }
+.cu-big video ~ .cu-fs { top: 8px; bottom: auto; }
+.cu-full { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: #000; cursor: zoom-out; }
+.cu-full img { max-width: 100vw; max-height: 100vh; width: auto; height: 100vh; object-fit: contain; }
+.cu-full video { width: 100vw; height: 100vh; cursor: auto; }
+.cu-full .cu-fs { right: 14px; bottom: 14px; }
+.cu-full video ~ .cu-fs { bottom: auto; top: 14px; }
+.s-pic + .s-said, .s-pic .s-said { font-size: var(--meta); margin: 2px 0 0; }
+
+/* ---- the progress page (agreed 2026-12-18) -------------------------------- */
+/* Pinned under the step bar, so the player bar coming moves nothing */
+#working { justify-content: flex-start; padding-top: 12px; padding-bottom: 12px; }
+/* With the two panels: no step marks, and no lines over them (the panels say it) */
+#working:has(#lanes:not([hidden])) :is(#steps, #phase, #detail) { display: none; }
+/* Auto-play on the player bar, at its right end; the name column gives way */
+#player .player-tx { flex: 0 1 280px; }
+.auto-play { display: inline-flex; flex: none; align-items: center; gap: 7px; font-size: var(--meta); color: var(--text-soft); white-space: nowrap; }
+/* The finished page: what to do next on its own line, under the details */
+#finished #finished-what { margin-bottom: 0; }
+#finished .finished-how { margin-top: 8px; }
+#finished .finished-how:empty { display: none; }
+
+/* ---- New Install: ZyperOS installed while the files are chosen (agreed 2026-12-18) ---- */
+/* Every ring on the line at the top left pulses while its job runs */
+@keyframes st-pulse { 50% { filter: drop-shadow(0 0 3px var(--accent)); opacity: 0.7; } }
+.st-job.is-down .f { animation: st-pulse 1.6s ease-in-out infinite; }
+/* Review: Erase and Install one width throughout; while ZyperOS downloads,
+   "Downloading ZyperOS", filled left to right, its color pulsing; lit in
+   the accent with a soft glow once the erase is selected */
+#next.erase { min-width: 196px; }
+#next.erase:not(:disabled) { background: var(--btn-fill); color: var(--btn-text); box-shadow: 0 0 16px color-mix(in srgb, var(--accent-ink) 45%, transparent); }
+@keyframes dl-pulse { 50% { --dl-c: var(--dl-fill-hi); } }
+@property --dl-c { syntax: "<color>"; inherits: false; initial-value: transparent; }
+#next.dl:disabled { --dl-c: var(--dl-fill); color: var(--text);
+	background: linear-gradient(90deg, var(--dl-c) 0 var(--fill, 0%), var(--raised) var(--fill, 0%) 100%);
+	transition: --fill 600ms linear; animation: dl-pulse 1.6s ease-in-out infinite; }
+@property --fill { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+/* The erase's box pulses in red until it's selected */
+@keyframes erase-pulse { 50% { border-color: rgba(var(--warning-rgb), 0.45); background: rgba(var(--warning-rgb), 0.12); } }
+.what.erase.arm { animation: erase-pulse 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .st-job.is-down .f, #next.dl:disabled, .what.erase.arm { animation: none; } }
+/* Compress now, in the list's toolbar, and its options */
+.cz { display: inline-flex; align-items: center; gap: 7px; font-size: var(--meta); color: var(--text-soft); white-space: nowrap; }
+.cz .link { font-size: var(--meta); }
+.cz-pop { padding: 10px 12px; max-width: none; }
+.cz-pop .cz-h { margin: 0 0 8px; font-weight: 600; font-size: var(--meta); }
+.cz-pop .cz-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--meta); margin-bottom: 8px; }
+.cz-pop .menu-note { padding: 0; }
+.cz-pop .cz-row > span { white-space: nowrap; }
+.cz-pop .cz-row small { display: block; color: var(--text-dim); font-size: var(--meta); }
+.cz-pop .cz-row select { width: 150px; font: inherit; }
+/* The progress page's ZyperOS panel, over the two others */
+.zy-lane { width: min(760px, 100%); margin: 12px auto 0; text-align: left; box-sizing: border-box; }
+/* Zyper's scene strip in it, as wide as the install page had it; held
+   with its room once the install failed */
+/* (shorter than the install page's: the scenes stand on the ground, and
+   their sky gives way; the plane and the birds fly lower to fit) */
+/* The page fits its window: in a short one the ZyperOS scene gives way
+   first, down to a strip of its ground (the scene drawn from its bottom;
+   its height set by app.js, sceneFit), and once ZyperOS is installed or
+   failed its empty figures' line goes */
+#working .zy-lane #scene-lane { display: block; height: 150px; margin-bottom: 8px; }
+#working .zy-lane.over #zy-figs { display: none; }
+#working .zy-lane #scene-lane.kept { visibility: hidden; }
+/* A scene done and rested (scenes.js finish): nothing of it moves */
+#scene-lane.rested, #scene-lane.rested * { animation: none !important; }
+#zy-now.warn { color: var(--warning); white-space: normal; }
+#working.install :is(#steps, #work-lane) { display: none; }
+#working.install-wait :is(#phase, #detail), #working.install-wait > .bar { display: none; }
+/* Copying waits for ZyperOS: no bars, no figures */
+#lane-copy.held .lane-bars, #lane-copy.held #copy-figs { visibility: hidden; }
+
+/* ---- Add Files, Basic ------------------------------------------------------ */
+/* The status line with Basic | Advanced at its right end, on Add Files only
+   (its room kept on every other page) */
+.status-row { flex: none; display: flex; align-items: center; padding-right: var(--pad); }
+.status-row .status-line { flex: 1; min-width: 0; }
+.add-mode { margin: -4px 0 6px; }
+.add-mode button { padding: 2px 10px; }
+.add-mode.off { visibility: hidden; }
+/* its title, + PICO-8 and + PortMaster at its right */
+.basic-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 2px 14px; }
+.basic-head h1 { margin: 0; }
+.head-extras { display: flex; gap: 14px; }
+.head-extras[hidden] { display: none; }
+.step.is-basic > :not(#basic):not(.src-pop):not(.pb-w) { display: none !important; }
+.step:not(.is-basic) > #basic { display: none; }
+.basic-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.bt { height: 232px; display: flex; flex-direction: column; gap: 6px; padding: 14px; background: var(--surface); border: var(--frame) solid var(--edge); border-radius: var(--radius-panel); min-width: 0; box-sizing: border-box; }
+.bt.has { border-color: color-mix(in srgb, var(--accent-ink) 45%, var(--edge)); }
+.bt-top { display: flex; align-items: center; gap: 8px; }
+.bt-top svg { width: 22px; height: 22px; fill: none; stroke: var(--accent-ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.bt-top b { font-size: var(--label); }
+.bt-ok { margin-left: auto; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: var(--meta); font-weight: 600; }
+.bt-ok[hidden] { display: none; }
+.bt-what { color: var(--text-soft); font-size: var(--meta); line-height: 1.4; margin: 0; }
+.bt-items { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.bt-item { display: grid; grid-template-columns: 1fr auto; column-gap: 6px; align-items: center; padding: 4px 4px 4px 8px; border-radius: var(--radius-row); background: color-mix(in srgb, var(--text-dim) 12%, var(--surface)); font-size: var(--meta); min-width: 0; }
+.bt-n { grid-column: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.bt-s { grid-column: 1; font-size: var(--meta); color: var(--text-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bt-x { all: unset; grid-row: 1 / 3; grid-column: 2; cursor: pointer; width: 18px; text-align: center; color: var(--text-dim); border-radius: var(--radius-chip); }
+.bt-x:hover { color: var(--text); background: var(--raised); }
+.bt-x:focus-visible { box-shadow: 0 0 0 2px rgba(var(--accent-ink-rgb), 0.5); }
+.bt-left { font-size: var(--meta); color: var(--text-dim); margin: 0; min-height: 1lh; }
+.bt-left.warn { color: var(--warning); }
+.bt-add { width: 100%; justify-content: center; padding: 10px 12px; font-size: var(--menu); font-weight: 600; border-radius: var(--radius-row); }
+.bt:not(.has) .bt-add { background: var(--btn-fill); color: var(--btn-text); border-color: transparent; }
+.basic-art { display: flex; align-items: flex-start; gap: 10px; margin: 14px 2px 0; cursor: pointer; font-size: var(--meta); width: max-content; }
+.basic-art input { margin-top: 2px; }
+.basic-art span { display: flex; flex-direction: column; gap: 2px; }
+.basic-art small { color: var(--text-dim); font-size: var(--meta); }
+/* Basic's Review */
+.sum-table { border: var(--frame) solid var(--edge); border-radius: var(--radius-panel); background: var(--surface); padding: 4px 14px; }
+.sum-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 38px; font-size: var(--meta); }
+.sum-row + .sum-row { border-top: 1px solid color-mix(in srgb, var(--edge) 70%, transparent); }
+.sum-k { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); font-size: var(--meta); }
+/* (a pixel icon on the mark's line: the row keeps its height) */
+.sum-k .sum-px { flex: none; width: 20px; height: 20px; margin: -1px 0; image-rendering: pixelated; }
+.sum-k svg { width: 18px; height: 18px; fill: none; stroke: var(--accent-ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sum-v { color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sum-s { color: var(--text-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sum-skip { margin: 8px 2px 0; font-size: var(--meta); color: var(--text-dim); }
+.cant-h { margin: 18px 0 8px; font-size: var(--menu); display: flex; gap: 8px; align-items: baseline; }
+.cant-h span { font-size: var(--meta); font-weight: 400; color: var(--warning); }
+.cant { border: var(--frame) solid var(--edge); border-radius: var(--radius-panel); background: var(--surface); padding: 2px 14px; }
+.cant-row + .cant-row { border-top: 1px solid color-mix(in srgb, var(--edge) 70%, transparent); }
+.cant-head { display: flex; align-items: center; gap: 10px; min-height: 38px; font-size: var(--meta); }
+.cant-head b { font-size: var(--meta); }
+.cant-head span { color: var(--text-dim); }
+.cant-why { margin-left: auto; min-width: 64px; justify-content: center; padding: 3px 10px; font-size: var(--meta); }
+.cant-files { padding: 0 0 8px; }
+.cant-files[hidden] { display: none; }
+.cant-file { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) 130px; gap: 10px; align-items: center; min-height: 30px; font-size: var(--meta); padding-left: 12px; }
+.cant-n { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cant-w { color: var(--text-soft); }
+.cant-fix { font-size: var(--meta); color: var(--text-dim); text-align: center; }
+
+/* ---- Audio and Video ---- */
+/* the pane: a short row a part, what it has, and Add */
+#pop-av { width: min(440px, calc(100vw - 60px)); max-height: min(560px, calc(100vh - 190px)); overflow: auto; }
+#pop-av .av-part + .av-part { margin-top: 6px; }
+#pop-av .av-top { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 6px; margin: 0 0 4px; border-bottom: var(--frame) solid var(--edge); }
+#pop-av .av-top b { font-size: var(--meta); min-width: 92px; margin-right: 6px; }
+#pop-av .av-show { margin-left: auto; color: var(--text-soft); font-size: var(--meta); font-variant-numeric: tabular-nums; }
+#pop-av .av-show:hover { color: var(--text); text-decoration: underline; }
+#pop-av .av-none { margin-left: auto; color: var(--text-dim); font-size: var(--meta); }
+#pop-av .av-plays { margin: 0 6px 2px; font-size: var(--meta); color: var(--text-dim); }
+#pop-av .av-warn { margin: 2px 6px 4px; font-size: var(--meta); color: var(--warning); }
+/* Games | Audio and Video: each half as wide as its label in bold, so
+   nothing moves when it's chosen */
+.list-kind button { display: inline-grid; text-align: center; }
+.list-kind button::after { content: attr(data-l); font-weight: 600; height: 0; visibility: hidden; overflow: hidden; }
+/* With Audio and Video's list: the games' lists and what is theirs go */
+.step.av-on :is(#games-table, #card-table, #ct-probs, #hl-bar, #games-left, #gt-add-empty) { display: none !important; }
+/* with no music or videos added, the empty box shows in place of their list (app.js, renderAvList) */
+.step.av-on.av-empty #gt-add-empty { display: flex !important; }
+.step.av-on.av-empty #av-table { display: none !important; }
+/* the list runs down the page like the games lists, on their columns
+   (Name across the empty System column; no Art or Video) */
+#av-table .gt-body { max-height: none; overflow: visible; }
+#av-table .gt-head { position: sticky; top: -4px; z-index: 3; background: var(--ground); }
+#av-table .gt-row:not(.gt-group) > :nth-child(2) { grid-column: 2 / 4; }
+#av-table .gt-row:not(.gt-group) > :nth-child(3) { grid-column: 4; }
+#av-table .gt-row:not(.gt-group) > :nth-child(4) { grid-column: 5; }
+#av-table .gt-row:not(.gt-group) > :nth-child(5) { grid-column: 6; }
+#av-table .gt-row:not(.gt-group) > :nth-child(6) { grid-column: 7; }
+#av-table .gt-made { color: var(--text-dim); }
+#av-table .av-item { cursor: pointer; }
+#av-table.gt-oncard-av .av-item { cursor: default; }
+#av-table .av-item .gt-title { font-weight: 400; }
+#av-table .av-rm { all: unset; order: 9; flex: none; width: 18px; height: 18px; display: inline-grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--text-dim); font-size: var(--menu); opacity: 0; margin-left: auto; }
+#av-table .av-item:hover .av-rm, #av-table .av-rm:focus-visible { opacity: 1; }
+#av-table .av-rm:hover { color: var(--text); background: var(--raised); }
+#av-table .av-track .gt-name { padding-left: 20px; }
+#av-table .av-no .gt-title { color: var(--text-dim); text-decoration: line-through; }
+#av-table .av-bad { flex: none; padding: 0 6px; border-radius: 99px; font-size: var(--meta); background: rgba(var(--warning-rgb), 0.14); color: var(--warning); }
+#av-table .av-play, #av-table .av-play-gap { flex: none; width: 18px; height: 18px; }
+#av-table .av-play { all: unset; flex: none; width: 18px; height: 18px; display: inline-grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--text-soft); font-size: var(--meta); opacity: 0; }
+#av-table .av-track:hover .av-play, #av-table .av-play.on, #av-table .av-play:focus-visible { opacity: 1; }
+#av-table .av-play:hover { color: var(--text); background: var(--raised); }
+#av-table .av-play.on { color: var(--on-accent); background: var(--accent); }
+#av-table .av-time { flex: none; font-size: var(--meta); color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+#av-table .av-track.playing { background: rgba(var(--accent-ink-rgb), 0.08); background-image: linear-gradient(to right, rgba(var(--accent-ink-rgb), 0.16) var(--av-p, 0%), transparent var(--av-p, 0%)); }
+
+/* Compression Settings' Audio and Video: a row for each kind, its choice,
+   files, size now → about after and % smaller, in columns lined up down
+   every row and every opened line (the games table's 56 · 14 · 62 · 78) */
+#cz-av { margin-top: 18px; }
+.cpav { border: var(--frame) solid var(--edge); border-radius: var(--radius-row, var(--radius-row)); overflow: hidden; }
+.cpav-row, .cpav-sub { display: grid; grid-template-columns: minmax(0, 1fr) 140px 108px 56px 14px 62px 78px; gap: 10px; align-items: center; font-size: var(--meta); }
+.cpav-row { padding: 7px 12px; background: var(--surface); }
+.cpav-row + .cpav-row { border-top: var(--frame) solid var(--edge); }
+.cpav-row > .cpav-n { display: flex; align-items: flex-start; gap: 6px; }
+.cpav-n small { display: block; color: var(--text-dim); font-size: var(--meta); }
+.cpav-sub { padding: 4px 12px 4px 32px; color: var(--text-soft); background: color-mix(in srgb, var(--surface) 70%, var(--ground)); border-top: var(--frame) solid var(--edge); }
+/* (an opened line's name takes the choice column too) */
+.cpav-sub .cpav-n { grid-column: span 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cpav-g .cpav-n { display: flex; gap: 6px; color: var(--text); font-weight: 600; }
+.cpav-sub.cpav-in { padding-left: 54px; }
+.cpav-o { all: unset; cursor: pointer; width: 14px; text-align: center; color: var(--text-dim); transition: transform .15s; }
+.cpav-o.open { transform: rotate(90deg); }
+.cpav-o:focus-visible { outline: 2px solid var(--accent-ink); border-radius: 3px; }
+.cpav-row select { font: inherit; min-width: 0; }
+.cpav-f { color: var(--text-dim); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cpav-b, .cpav-z, .cpav-p { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cpav-b, .cpav-z { text-align: right; }
+.cpav-a { text-align: center; color: var(--text-dim); }
+.cpav-p { color: var(--accent-ink); font-weight: 600; text-align: right; }
+/* A file converted to play where it goes (Menu Music's M4A to MP3) */
+#av-table .av-conv { flex: none; padding: 0 6px; border-radius: 99px; font-size: var(--meta); background: rgba(var(--accent-ink-rgb), 0.14); color: var(--accent-ink); }
+.motor-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 14px; font-size: var(--meta); color: var(--text-soft); } .motor-line[hidden] { display: none; } .motor-line .src-btn { margin: 0; }
+.ask-card { width: min(560px, 92vw); padding: 20px 22px; gap: 6px; } .ask-card:focus { outline: none; } .ask-card .cu-top b { font-size: 20px; } .ask-card .tiles { margin-top: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .ask-card .tile { min-height: 0; }
+
+/* The choice tiles with Zyper (agreed 2026-12-18): What to do, Games and
+ * ZyperOS, every tile 300 px tall, Zyper's scene on top in a 150 px space,
+ * him 84 px (his 42 rows at 2 px) (app.js, scenePlayer) */
+.tile-scene { display: grid; place-items: center; height: 150px; margin: 0 0 14px; align-self: stretch; }
+.tile-scene img.zy { height: 84px; width: auto; image-rendering: pixelated; }
+.scene { position: relative; overflow: hidden; }
+.scene img { position: absolute; image-rendering: pixelated; max-width: none; pointer-events: none; }
+[data-group=action] .tile, [data-group=setup] .tile { min-height: 300px; justify-content: flex-start; padding: 16px 18px 18px; }
+[data-group=action] .tile:has(.tile-scene) .mark-glyph, [data-group=action] .tile .tile-zy { display: none; }
+[data-group=action] .tile > span:not(.keeps):not(.tile-scene), [data-group=setup] .tile > span:not(.tag):not(.tile-scene) { line-height: 1.45; }
+[data-group=setup].tiles { gap: 16px; }
+[data-group=source].list { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; background: none; border: 0; padding: 0; box-shadow: none; }
+[data-group=source] .row { display: flex; flex-direction: column; align-items: stretch; gap: 0; min-height: 300px; padding: 16px 18px 18px;
+	background: var(--surface); border: var(--frame) solid var(--edge); border-radius: var(--radius-panel); position: relative; }
+[data-group=source] .row:hover:not(.on):not(:disabled) { border-color: var(--text-dim); }
+[data-group=source] .row.on { background: var(--surface); color: var(--text); border-color: var(--accent-ink); box-shadow: var(--card-lift), var(--ring); }
+[data-group=source] .row.on b, [data-group=source] .row.on .text span { color: inherit; }
+[data-group=source] .row .mark-glyph { display: none; }
+[data-group=source] .row .text { display: flex; flex-direction: column; gap: 4px; }
+[data-group=source] .row .text span { color: var(--text-soft); line-height: 1.45; }
+[data-group=source] .row .text span.warn { color: var(--warning); }
+[data-group=source] .row .value { position: absolute; top: 14px; right: 16px; color: var(--text-dim); }
+[data-group=source] .row.on .value { color: var(--accent-ink); }
+
+/* The toolbar (agreed 2026-12-18): nothing moves between Computer | Card
+ * and Games | Audio and Video. Its first line the switches and Compress
+ * now, a small label over each and a faint line between; the second the
+ * free space and the search in fixed places, then what each view adds */
+.gt-tools::after { display: none; }
+.gt-brk { flex-basis: 100%; height: 0; }
+#gt-free { flex: none; width: 262px; }
+.gt-tools input#gt-search { order: 1; flex: none; width: 210px; margin-left: 0; }
+#gt-tools > .gt-hide, #ct-del, #ct-probs, #hl-bar { order: 2; }
+#list-kind { min-width: 228px; }
+#gt-tools #gt-count { display: none; }
+.gt-labels { position: relative; height: 14px; margin: 6px 0 -5px; font-size: var(--meta); letter-spacing: .4px; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; }
+.gt-labels[hidden] { display: none; }
+.gt-labels span { position: absolute; top: 0; }
+.gt-labels b { font-weight: 400; text-transform: none; letter-spacing: 0; font-size: var(--meta); color: var(--text-soft); margin-left: 8px; font-variant-numeric: tabular-nums; }
+.gt-labels i { position: absolute; top: 1px; width: 0; border-left: var(--frame) solid color-mix(in srgb, var(--edge) 60%, transparent); pointer-events: none; z-index: 1; }
+/* the indexing ring turns while its files are found, as how many isn't known; then it fills */
+.st-job[data-key="index"].is-turn .st-ring { animation: st-spin 1.1s linear infinite; }
+@keyframes st-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .st-job[data-key="index"].is-turn .st-ring { animation: none; } }
+.foot-verify { margin-left: auto; font-size: var(--meta); color: var(--text-soft); white-space: nowrap; }
+.foot-verify[hidden] { display: none; }
+
+/* A games list's rows not drawn: their room, held (app.js, drawRows) */
+.gt-fill { flex: none; pointer-events: none; }
+
+/* the pointer at what's next (app.js, cuePlay) */
+.cue-arrow { position: fixed; z-index: 30; pointer-events: none; opacity: 0; color: var(--accent-ink); }
+.cue-arrow svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+/* A button named in a note: that button made small (app.js, SAVE and chipped), its green, its weight, in the line
+   without making it taller. Its own colors always: a note's color for its words (a waiting change in the accent,
+   down to three classes deep) never reaches the chip's */
+/* a chip clicked makes the control it names glow (app.js's refGlow): it shows it can be clicked */
+.btn-ref, .btn-ref-toggle { cursor: pointer; transition: filter 180ms ease-out; }
+.btn-ref:hover, .btn-ref-toggle:hover { filter: brightness(1.12); }
+:root .btn-ref.btn-ref.btn-ref { display: inline-block; padding: 0 6px; border-radius: var(--radius-chip); background: var(--btn-fill); color: var(--btn-text); font-weight: 600; font-size: .88em; line-height: 1.45; vertical-align: baseline; white-space: nowrap; }
+
+/* ---- Help (help.js): a button in the header, and a panel over the page ---- */
+.help-btn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 7px; margin-left: 6px; border-radius: 999px;
+	background: transparent; color: var(--accent-ink); border: var(--frame) solid var(--accent-ink); font-size: var(--meta); font-weight: 600; }
+.help-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.help-btn svg .dot { fill: currentColor; stroke: none; }
+.help-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.help { position: fixed; right: 14px; width: 292px; z-index: 31; overflow: auto; box-sizing: border-box; background: var(--surface);
+	border: 1px solid var(--edge); border-radius: var(--radius-panel); padding: 12px 14px 14px; box-shadow: var(--panel-lift); font-size: var(--meta); }
+.help-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.help-h b { font-size: var(--menu); }
+.help-h span { color: var(--text-dim); flex: 1; text-align: right; }
+.help-h2 { margin-top: 14px; }
+.help-x { border: 0; background: none; color: var(--text-dim); font-size: var(--label); line-height: 1; padding: 0 2px; }
+.help-steps, .help-path { list-style: none; margin: 0; padding: 0; }
+.help-steps li { display: grid; grid-template-columns: 20px 1fr; column-gap: 9px; row-gap: 2px; padding: 7px 0; border-top: 1px solid color-mix(in srgb, var(--edge) 60%, transparent); }
+.help-steps li:first-child { border-top: 0; }
+.help-steps .tick { grid-row: span 2; width: 18px; height: 18px; border-radius: 50%; border: var(--frame) solid var(--edge); display: grid; place-items: center; box-sizing: border-box;
+	font-size: var(--meta); font-weight: 600; color: var(--text-dim); margin-top: 1px; }
+.help-steps .t { font-weight: 600; }
+.help-steps .how, .help-path .how { color: var(--text-dim); line-height: 1.45; }
+.help-steps li.ok .t { color: var(--text-dim); }
+.help-steps li.ok .tick { background: var(--accent); border-color: var(--accent-ink); color: var(--on-accent); }
+.help-steps li.now .tick { border-color: var(--accent-ink); color: var(--accent-ink); }
+.help-steps li.now .t { color: var(--accent-ink); }
+.help-steps li.opt .tick { border-style: dashed; }
+/* Coming up: the pages in order, on a line from this page down to the copy */
+.help-path { margin-top: 2px; }
+.help-path li { position: relative; display: grid; grid-template-columns: 22px 1fr; column-gap: 10px; row-gap: 1px; padding-bottom: 12px; }
+.help-path li::before { content: ""; position: absolute; left: 10px; top: 22px; bottom: -1px; width: 2px; border-radius: 1px; background: var(--edge); }
+.help-path li:last-child { padding-bottom: 0; }
+.help-path li:last-child::before { content: none; }
+.help-path .dot { grid-row: span 2; width: 22px; height: 22px; border-radius: 50%; border: var(--frame) solid var(--edge); display: grid; place-items: center; box-sizing: border-box;
+	font-size: var(--meta); font-weight: 600; color: var(--text-dim); background: var(--surface); position: relative; z-index: 1; }
+.help-path .dot svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.help-path .t { font-weight: 600; line-height: 22px; }
+.help-path li.here .dot { border-color: var(--accent-ink); background: var(--accent); color: var(--on-accent); }
+.help-path li.here .t { color: var(--accent-ink); }
+.help-path li.here::before { background: linear-gradient(var(--accent), var(--edge)); }
+.help-path li.end .dot { border-style: dashed; color: var(--text); }
+
+/* Return presses it (app.js, keyDraw): a ring while the keyboard's in use, and the key named in the marquee */
+.kb-ring { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+.mq kbd, #note-key kbd { display: inline-block; padding: 0 6px; margin: 0 2px; border-radius: var(--radius-chip); border: 1px solid var(--edge); border-bottom-width: 2px;
+	font: inherit; font-size: .92em; line-height: 1.5; color: var(--text); background: var(--raised, rgba(255, 255, 255, .06)); }
+
+/* A choice Restore last session filled in, until it's changed (app.js, restoredAs) */
+.tag-restored { flex: none; display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px; font-size: var(--meta); font-weight: 600; line-height: 17px;
+	letter-spacing: .02em; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, transparent); white-space: nowrap; vertical-align: 1px; }
+.tag-restored[hidden] { display: none; }
+
+/* A button at work (app.js, busyButton): its two labels in one cell, the wider setting its width; a spinner and a word
+   on what it's doing while it works */
+.bz { display: inline-grid; }
+.bz > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity .2s, visibility .2s; }
+.bz .spin { width: 12px; height: 12px; border-width: var(--frame); }
+.bz:not([aria-busy="true"]) > .bz-b, .bz[aria-busy="true"] > .bz-a { opacity: 0; visibility: hidden; }
+
+/* Compression Settings: a choice under Keep them in a folder, there only with one */
+.check.sub { margin-left: 26px; }
+.check.sub:has(input:disabled) { opacity: .45; }
+
+/* What's new (help.js): over the page, once after an update */
+.whats-new { position: fixed; left: 50%; top: 22%; translate: -50% 0; z-index: 40; width: min(440px, calc(100vw - 40px)); box-sizing: border-box;
+	padding: 18px 20px 16px; border-radius: var(--radius-panel); background: var(--surface); border: 1px solid var(--edge); box-shadow: var(--panel-lift); }
+.whats-new[hidden] { display: none; }
+.wn-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.wn-h b { font-size: var(--label); }
+.wn-h small { color: var(--text-dim); }
+.whats-new ul { margin: 10px 0 14px; padding-left: 18px; line-height: 1.6; color: var(--text-soft); }
+.wn-foot { display: flex; justify-content: flex-end; }
+
+/* the facts as tall as the tallest handheld's (R36S's, three lines), so Zyper's line under them stays put */
+#hero-facts { min-height: 76px; align-content: start; }
+
+/* steps that can't be gone back to (app.js, lockedTo): dimmed, no hover */
+.track li.locked button { opacity: .45; cursor: default; }
+.erase-lock { margin: 6px 0 0 28px; }
+
+/* a game's box art or video that opens a close-up with its options (Change…, Remove): said on hover (the user, 2026-12-21) */
+#sheet .s-pic-box.s-pic-open::before { content: "Click for options"; position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 14px 6px 6px;
+	background: linear-gradient(transparent, rgba(0, 0, 0, .7)); color: #fff; font-size: var(--meta); font-weight: 600; text-align: center;
+	opacity: 0; transition: opacity .2s ease; pointer-events: none; }
+#sheet .s-pic-box.s-pic-open:is(:hover, :focus-visible)::before { opacity: 1; }
+
+/* Save to Card's window, where no Review lists what it writes (app.js, saveAsk) */
+.sa-card { width: min(520px, 92vw); }
+.sa-lead { margin: 2px 0 12px; font-size: var(--meta); color: var(--text-soft); }
+.sa-table td.sa-n { text-align: right; white-space: nowrap; color: var(--text-dim); }
+.sa-table tr.sa-total > * { border-top: 1px solid var(--edge); padding-top: 8px; color: var(--text); font-weight: 600; }
+.sa-h { margin: 14px 0 4px; font-size: var(--meta); font-weight: 600; color: var(--text-dim); }
+.sa-list { margin: 0; padding-left: 18px; font-size: var(--meta); color: var(--text); max-height: 140px; overflow: auto; }
+.sa-note { margin: 12px 0 0; font-size: var(--meta); color: var(--text-dim); }
+.sa-acts { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 18px; }
+/* the pop-up's pictures: a handheld without a motor stays still; one with it buzzes, rests, and buzzes again */
+.motor-pic { display: block; height: 150px; margin-bottom: 4px; } .motor-pic svg { display: block; width: 100%; height: 100%; }
+.motor-pic .mp-hole { fill: var(--ground); stroke: #b9bdb8; stroke-width: 1.5; } .motor-pic .mp-rim { fill: #3a3f3b; } .motor-pic .mp-mass { fill: var(--accent-ink); } .motor-pic .mp-pin { fill: #eceeeb; }
+.motor-pic .mp-w path { fill: none; stroke: var(--accent-ink); stroke-width: 4; stroke-linecap: round; }
+.motor-pic.buzz .mp-hh { animation: motor-buzz 2.4s linear infinite; } .motor-pic.buzz .mp-turn { animation: motor-turn 2.4s linear infinite; }
+.motor-pic.buzz .mp-w path { animation: motor-wave 2.4s ease-out infinite; } .motor-pic.buzz .mp-w path + path { animation-delay: .12s; }
+@keyframes motor-buzz { 0%, 50%, 100% { transform: none; } 4%, 12%, 20%, 28%, 36%, 44% { transform: translate(-2.2px, .8px) rotate(-.5deg); } 8%, 16%, 24%, 32%, 40%, 47% { transform: translate(2.2px, -.8px) rotate(.5deg); } }
+.motor-pic .mp-hh { transform-box: fill-box; transform-origin: center; }
+@keyframes motor-turn { 0% { transform: rotate(0); } 50%, 100% { transform: rotate(2160deg); } }
+@keyframes motor-wave { 0%, 60%, 100% { opacity: 0; } 8%, 45% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .motor-pic * { animation: none !important; } }
+
+/* The opening scene (intro.js), over everything */
+#intro { position: fixed; inset: 0; z-index: 2000; width: 100%; height: 100%; }

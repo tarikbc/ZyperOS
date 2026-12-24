@@ -114,7 +114,12 @@ export async function mount(canvas, { motionAllowed = () => true, screenSource =
 		// Its texture is a canvas of the screen's own shape (4:3, or the Smart
 		// Pro's 16:9), and every picture is drawn into it whole, centred: a
 		// picture of another shape keeps its own, with black beside it.
-		const display = model.getObjectByName("Screen");
+		// The mesh is the "Screen" node itself, or its child where the model's
+		// geometry is quantized (the node holds the dequantizing scale, which is
+		// the same on every axis, so the shape below is unchanged)
+		const named = model.getObjectByName("Screen");
+		let display = named?.isMesh ? named : null;
+		named?.traverse(o => { if (!display && o.isMesh) display = o; });
 		let screenShape = 4 / 3;
 		if (display) {
 			display.geometry.computeBoundingBox();

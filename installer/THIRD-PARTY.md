@@ -32,6 +32,10 @@ The Windows app does carry Microsoft's WebView2 loader, which finds the system's
 
 Rust builds its standard library into every program. It comes with the Rust toolchain, not from `Cargo.lock`, and is under the MIT or Apache 2.0 license, as Rust is.
 
+### exFAT's up-case table
+
+A fresh install formats the card's games partition exFAT, as the handheld's own mkfs.exfat would, with the up-case table that mkfs.exfat writes: `src-tauri/src/exfat-upcase.bin`, the bytes of `default_upcase_table` in exfatprogs 1.2.9's `include/upcase_table.h` (GPL-2.0-or-later, <https://github.com/exfatprogs/exfatprogs>), Copyright (C) 2019 Namjae Jeon. ZyperOS Installer takes it under version 3 of the GPL, as that license allows.
+
 ### Fonts
 
 The page is set in the fonts in `ui/fonts`, which `tools/design-files.py` copies there from ZyperOS's `design/fonts` before each build. Their names, versions and copyrights are read from the font files, and their license is in [`design/fonts/OFL.txt`](../design/fonts/OFL.txt), with the Reserved Font Name “RevReading Lexend”.
@@ -45,11 +49,19 @@ The page is set in the fonts in `ui/fonts`, which `tools/design-files.py` copies
 
 The page draws the handheld's 3D model with three.js 0.187.0 (MIT, <https://github.com/mrdoob/three.js>), from the files it needs in `ui/vendor/three`: its module and its glTF loader and studio light. Copyright © 2010-2026 three.js authors. Its license is in [`ui/vendor/three/LICENSE`](ui/vendor/three/LICENSE).
 
+### ffmpeg and x264
+
+Box-art videos, films and episodes are made smaller by ffmpeg 9.1 (<https://ffmpeg.org>) with x264 at commit b35605ace3dd (<https://code.videolan.org/videolan/x264>), built from their released sources by [`tools/ffmpeg.sh`](tools/ffmpeg.sh), which names each source's address and SHA-256 and every option it is built with, and carried inside the installer's program. With x264 in it, this ffmpeg is under the GNU GPL, version 2 or later (GPL-2.0-or-later), as x264 is; the installer is under GPL-3.0, which that allows. Their sources are at the addresses the script names.
+
+### Beehive's bee animations
+
+Add games shows Beehive's bee animations while it compresses and copies games: its Compress page's and its Send to Device's (MIT, <https://github.com/moroboshi69/beehive>), in `ui/beehive`, with their pictures in `ui/index.html`. Copyright (c) 2026 Sean B. Moore. Their license is in [`ui/beehive/LICENSE`](ui/beehive/LICENSE).
+
 ## Crates
 
 Every Rust crate compiled into the apps, one row for each name and version: what cargo resolves as normal dependencies for each app's targets, procedural macros and what they use among them (they write code into the apps as they build). Crates only build scripts or tests use are not in it, nor is the installer's own crate. The targets: the macOS app is one universal build of `aarch64-apple-darwin` (Apple Silicon) and `x86_64-apple-darwin` (Intel); the Windows app is `x86_64-pc-windows-msvc`; the Linux app is `x86_64-unknown-linux-gnu`.
 
-**361 crates in all**: 282 in the macOS app (282 for Apple Silicon and 282 for Intel, the same set), 279 in the Windows app and 275 in the Linux app.
+**466 crates in all**: 383 in the macOS app (382 for Apple Silicon and 383 for Intel), 382 in the Windows app and 379 in the Linux app.
 
 | Crate | Version | License | Repository | macOS | Windows | Linux |
 |---|---|---|---|:-:|:-:|:-:|
@@ -57,23 +69,35 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `aho-corasick` | 1.1.5 | Unlicense OR MIT | <https://github.com/BurntSushi/aho-corasick> | ✓ | ✓ | ✓ |
 | `alloc-no-stdlib` | 3.0.0 | BSD-3-Clause | <https://github.com/dropbox/rust-alloc-no-stdlib> | ✓ | ✓ | ✓ |
 | `alloc-stdlib` | 0.3.0 | BSD-3-Clause | <https://github.com/dropbox/rust-alloc-no-stdlib> | ✓ | ✓ | ✓ |
-| `anyhow` | 1.0.104 | MIT OR Apache-2.0 | <https://github.com/dtolnay/anyhow> | ✓ | ✓ | ✓ |
+| `anstream` | 1.0.1 | MIT OR Apache-2.0 | <https://github.com/rust-cli/anstyle.git> | ✓ | ✓ | ✓ |
+| `anstyle` | 1.0.15 | MIT OR Apache-2.0 | <https://github.com/rust-cli/anstyle.git> | ✓ | ✓ | ✓ |
+| `anstyle-parse` | 1.0.1 | MIT OR Apache-2.0 | <https://github.com/rust-cli/anstyle.git> | ✓ | ✓ | ✓ |
+| `anstyle-query` | 1.1.6 | MIT OR Apache-2.0 | <https://github.com/rust-cli/anstyle.git> | ✓ | ✓ | ✓ |
+| `anstyle-wincon` | 3.0.12 | MIT OR Apache-2.0 | <https://github.com/rust-cli/anstyle.git> |  | ✓ |  |
+| `anyhow` | 1.0.105 | MIT OR Apache-2.0 | <https://github.com/dtolnay/anyhow> | ✓ | ✓ | ✓ |
+| `aotuv_lancer_vorbis_sys` | 0.1.6 | BSD-3-Clause | <https://github.com/ComunidadAylas/vorbis-rs> | ✓ | ✓ | ✓ |
+| `arrayvec` | 0.7.9 | MIT OR Apache-2.0 | <https://github.com/bluss/arrayvec> | ✓ | ✓ | ✓ |
 | `atk` | 0.18.2 | MIT | <https://github.com/gtk-rs/gtk3-rs> |  |  | ✓ |
 | `atk-sys` | 0.18.2 | MIT | <https://github.com/gtk-rs/gtk3-rs> |  |  | ✓ |
 | `atomic-waker` | 1.1.2 | Apache-2.0 OR MIT | <https://github.com/smol-rs/atomic-waker> | ✓ | ✓ |  |
 | `base64` | 0.21.7 | MIT OR Apache-2.0 | <https://github.com/marshallpierce/rust-base64> | ✓ | ✓ | ✓ |
 | `base64` | 0.22.1 | MIT OR Apache-2.0 | <https://github.com/marshallpierce/rust-base64> | ✓ | ✓ | ✓ |
 | `base64` | 0.23.1 | MIT OR Apache-2.0 | <https://github.com/marshallpierce/rust-base64> | ✓ | ✓ | ✓ |
+| `beehive` | 0.2.39 | MIT | none in its metadata; <https://github.com/moroboshi69/beehive> | ✓ | ✓ | ✓ |
 | `bit-set` | 0.8.0 | Apache-2.0 OR MIT | <https://github.com/contain-rs/bit-set> | ✓ | ✓ | ✓ |
 | `bit-vec` | 0.8.0 | Apache-2.0 OR MIT | <https://github.com/contain-rs/bit-vec> | ✓ | ✓ | ✓ |
 | `bitflags` | 1.3.2 | MIT/Apache-2.0 | <https://github.com/bitflags/bitflags> | ✓ | ✓ | ✓ |
 | `bitflags` | 2.13.2 | MIT OR Apache-2.0 | <https://github.com/bitflags/bitflags> | ✓ | ✓ | ✓ |
+| `bitreader` | 0.3.11 | MIT OR Apache-2.0 | <https://github.com/irauta/bitreader> | ✓ | ✓ | ✓ |
+| `bitstream-io` | 4.10.0 | MIT/Apache-2.0 | <https://github.com/tuffy/bitstream-io> | ✓ | ✓ | ✓ |
 | `block-buffer` | 0.10.4 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | ✓ | ✓ | ✓ |
 | `block-buffer` | 0.12.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | ✓ | ✓ | ✓ |
 | `block2` | 0.6.2 | MIT | <https://github.com/madsmtm/objc2> | ✓ |  |  |
 | `brotli` | 9.0.0 | BSD-3-Clause AND MIT | <https://github.com/dropbox/rust-brotli> | ✓ | ✓ | ✓ |
 | `brotli-decompressor` | 6.0.1 | BSD-3-Clause/MIT | <https://github.com/dropbox/rust-brotli-decompressor> | ✓ | ✓ | ✓ |
-| `byteorder` | 1.5.0 | Unlicense OR MIT | <https://github.com/BurntSushi/byteorder> | ✓ | ✓ | ✓ |
+| `bytemuck` | 1.25.2 | Zlib OR Apache-2.0 OR MIT | <https://github.com/Lokathor/bytemuck> | ✓ | ✓ | ✓ |
+| `byteorder` | 1.5.1 | Unlicense OR MIT | <https://github.com/BurntSushi/byteorder> | ✓ | ✓ | ✓ |
+| `byteorder-lite` | 0.1.0 | Unlicense OR MIT | <https://github.com/image-rs/byteorder-lite> | ✓ | ✓ | ✓ |
 | `bytes` | 1.12.1 | MIT | <https://github.com/tokio-rs/bytes> | ✓ | ✓ | ✓ |
 | `cairo-rs` | 0.18.5 | MIT | <https://github.com/gtk-rs/gtk-rs-core> |  |  | ✓ |
 | `cairo-sys-rs` | 0.18.2 | MIT | <https://github.com/gtk-rs/gtk-rs-core> |  |  | ✓ |
@@ -82,6 +106,13 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `cargo_metadata` | 0.19.2 | MIT | <https://github.com/oli-obk/cargo_metadata> | ✓ | ✓ | ✓ |
 | `cfb` | 0.14.0 | MIT | <https://github.com/mdsteele/rust-cfb> | ✓ | ✓ | ✓ |
 | `cfg-if` | 1.0.5 | MIT OR Apache-2.0 | <https://github.com/rust-lang/cfg-if> | ✓ | ✓ | ✓ |
+| `chd` | 0.4.0 | BSD-3-Clause | <https://github.com/SnowflakePowered/chd-rs> | ✓ | ✓ | ✓ |
+| `clap` | 4.6.10 | MIT OR Apache-2.0 | <https://github.com/clap-rs/clap> | ✓ | ✓ | ✓ |
+| `clap_builder` | 4.6.10 | MIT OR Apache-2.0 | <https://github.com/clap-rs/clap> | ✓ | ✓ | ✓ |
+| `clap_derive` | 4.6.9 | MIT OR Apache-2.0 | <https://github.com/clap-rs/clap> | ✓ | ✓ | ✓ |
+| `clap_lex` | 1.1.2 | MIT OR Apache-2.0 | <https://github.com/clap-rs/clap> | ✓ | ✓ | ✓ |
+| `claxon` | 0.4.3 | Apache-2.0 | <https://github.com/ruuda/claxon> | ✓ | ✓ | ✓ |
+| `colorchoice` | 1.0.6 | MIT OR Apache-2.0 | <https://github.com/rust-cli/anstyle.git> | ✓ | ✓ | ✓ |
 | `const-oid` | 0.10.2 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/formats> | ✓ | ✓ | ✓ |
 | `constant_time_eq` | 0.6.1 | CC0-1.0 OR MIT-0 OR Apache-2.0 | <https://codeberg.org/cesarb/constant_time_eq> | ✓ | ✓ | ✓ |
 | `cookie` | 0.18.3 | MIT OR Apache-2.0 | <https://github.com/SergioBenitez/cookie-rs> | ✓ | ✓ | ✓ |
@@ -90,10 +121,15 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `core-foundation-sys` | 0.8.7 | MIT OR Apache-2.0 | <https://github.com/servo/core-foundation-rs> | ✓ |  |  |
 | `core-graphics` | 0.25.0 | MIT OR Apache-2.0 | <https://github.com/servo/core-foundation-rs> | ✓ |  |  |
 | `core-graphics-types` | 0.2.0 | MIT OR Apache-2.0 | <https://github.com/servo/core-foundation-rs> | ✓ |  |  |
+| `core_detect` | 1.0.0 | MIT/Apache-2.0 | <https://github.com/thomcc/core_detect> | Intel only | ✓ | ✓ |
 | `cpufeatures` | 0.2.17 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | ✓ | ✓ | ✓ |
 | `cpufeatures` | 0.3.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | ✓ | ✓ | ✓ |
+| `crc` | 3.4.0 | MIT OR Apache-2.0 | <https://github.com/mrhooray/crc-rs.git> | ✓ | ✓ | ✓ |
+| `crc-catalog` | 2.5.0 | MIT OR Apache-2.0 | <https://github.com/akhilles/crc-catalog.git> | ✓ | ✓ | ✓ |
 | `crc32fast` | 1.5.2 | MIT OR Apache-2.0 | <https://github.com/srijs/rust-crc32fast> | ✓ | ✓ | ✓ |
 | `crossbeam-channel` | 0.5.17 | MIT OR Apache-2.0 | <https://github.com/crossbeam-rs/crossbeam> | ✓ | ✓ | ✓ |
+| `crossbeam-deque` | 0.8.8 | MIT OR Apache-2.0 | <https://github.com/crossbeam-rs/crossbeam> | ✓ | ✓ | ✓ |
+| `crossbeam-epoch` | 0.9.21 | MIT OR Apache-2.0 | <https://github.com/crossbeam-rs/crossbeam> | ✓ | ✓ | ✓ |
 | `crossbeam-utils` | 0.8.23 | MIT OR Apache-2.0 | <https://github.com/crossbeam-rs/crossbeam> | ✓ | ✓ | ✓ |
 | `crypto-common` | 0.1.7 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | ✓ | ✓ | ✓ |
 | `crypto-common` | 0.2.2 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | ✓ | ✓ | ✓ |
@@ -103,6 +139,7 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `darling` | 0.24.1 | MIT | <https://github.com/TedDriggs/darling> | ✓ | ✓ | ✓ |
 | `darling_core` | 0.24.1 | MIT | <https://github.com/TedDriggs/darling> | ✓ | ✓ | ✓ |
 | `darling_macro` | 0.24.1 | MIT | <https://github.com/TedDriggs/darling> | ✓ | ✓ | ✓ |
+| `data-encoding` | 2.11.1 | MIT | <https://github.com/ia0/data-encoding> | ✓ | ✓ | ✓ |
 | `dbus` | 0.9.12 | Apache-2.0/MIT | <https://github.com/diwic/dbus-rs> |  |  | ✓ |
 | `deranged` | 0.5.8 | MIT OR Apache-2.0 | <https://github.com/jhpratt/deranged> | ✓ | ✓ | ✓ |
 | `derive_more` | 2.1.1 | MIT | <https://github.com/JelteF/derive_more> | ✓ | ✓ | ✓ |
@@ -121,16 +158,24 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `dtoa-short` | 0.3.5 | MPL-2.0 | <https://github.com/upsuper/dtoa-short> | ✓ | ✓ | ✓ |
 | `dunce` | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 | <https://gitlab.com/kornelski/dunce> | ✓ | ✓ | ✓ |
 | `dyn-clone` | 1.0.20 | MIT OR Apache-2.0 | <https://github.com/dtolnay/dyn-clone> | ✓ | ✓ | ✓ |
+| `either` | 1.19.0 | MIT OR Apache-2.0 | <https://github.com/rayon-rs/either> | ✓ | ✓ | ✓ |
 | `embed_plist` | 1.2.2 | MIT OR Apache-2.0 | <https://github.com/nvzqz/embed-plist-rs> | ✓ |  |  |
+| `encoding_rs` | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | <https://github.com/hsivonen/encoding_rs> | ✓ | ✓ | ✓ |
 | `equivalent` | 1.0.2 | Apache-2.0 OR MIT | <https://github.com/indexmap-rs/equivalent> | ✓ | ✓ | ✓ |
 | `erased-serde` | 0.4.10 | MIT OR Apache-2.0 | <https://github.com/dtolnay/erased-serde> | ✓ | ✓ | ✓ |
-| `errno` | 0.3.15 | MIT OR Apache-2.0 | <https://github.com/lambda-fairy/rust-errno> | ✓ |  |  |
+| `errno` | 0.3.15 | MIT OR Apache-2.0 | <https://github.com/lambda-fairy/rust-errno> | ✓ | ✓ | ✓ |
+| `ext4-view` | 1.0.0 | MIT OR Apache-2.0 | <https://github.com/nicholasbishop/ext4-view-rs> | ✓ | ✓ | ✓ |
+| `extended` | 0.1.0 | MIT | <https://github.com/depp/extended-rs> | ✓ | ✓ | ✓ |
+| `fallible-iterator` | 0.3.0 | MIT/Apache-2.0 | <https://github.com/sfackler/rust-fallible-iterator> | ✓ | ✓ | ✓ |
+| `fallible-streaming-iterator` | 0.1.9 | MIT/Apache-2.0 | <https://github.com/sfackler/fallible-streaming-iterator> | ✓ | ✓ | ✓ |
 | `fastrand` | 2.5.0 | Apache-2.0 OR MIT | <https://github.com/smol-rs/fastrand> | ✓ | ✓ | ✓ |
 | `fatfs` | 0.3.6 | MIT | <https://github.com/rafalh/rust-fatfs> | ✓ | ✓ | ✓ |
 | `fdeflate` | 0.3.7 | MIT OR Apache-2.0 | <https://github.com/image-rs/fdeflate> | ✓ | ✓ | ✓ |
+| `fearless_simd` | 1.3.0 | Apache-2.0 OR MIT | <https://github.com/linebender/fearless_simd> | ✓ | ✓ | ✓ |
 | `field-offset` | 0.3.6 | MIT OR Apache-2.0 | <https://github.com/Diggsey/rust-field-offset> |  |  | ✓ |
 | `filetime` | 0.2.29 | MIT/Apache-2.0 | <https://github.com/alexcrichton/filetime> | ✓ |  |  |
-| `flate2` | 1.1.10 | MIT OR Apache-2.0 | <https://github.com/rust-lang/flate2-rs> | ✓ | ✓ | ✓ |
+| `flacenc` | 0.5.1 | Apache-2.0 | <https://github.com/yotarok/flacenc-rs/> | ✓ | ✓ | ✓ |
+| `flate2` | 1.1.11 | MIT OR Apache-2.0 | <https://github.com/rust-lang/flate2-rs> | ✓ | ✓ | ✓ |
 | `fnv` | 1.0.7 | Apache-2.0 / MIT | <https://github.com/servo/rust-fnv> | ✓ | ✓ | ✓ |
 | `foldhash` | 0.2.0 | Zlib | <https://github.com/orlp/foldhash> | ✓ | ✓ | ✓ |
 | `foreign-types` | 0.5.0 | MIT/Apache-2.0 | <https://github.com/sfackler/foreign-types> | ✓ |  |  |
@@ -166,14 +211,19 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `gtk` | 0.18.2 | MIT | <https://github.com/gtk-rs/gtk3-rs> |  |  | ✓ |
 | `gtk-sys` | 0.18.2 | MIT | <https://github.com/gtk-rs/gtk3-rs> |  |  | ✓ |
 | `gtk3-macros` | 0.18.2 | MIT | <https://github.com/gtk-rs/gtk3-rs> |  |  | ✓ |
+| `hash32` | 0.3.1 | MIT OR Apache-2.0 | <https://github.com/japaric/hash32> | ✓ | ✓ | ✓ |
 | `hashbrown` | 0.12.3 | MIT OR Apache-2.0 | <https://github.com/rust-lang/hashbrown> | ✓ | ✓ | ✓ |
 | `hashbrown` | 0.17.1 | MIT OR Apache-2.0 | <https://github.com/rust-lang/hashbrown> | ✓ | ✓ | ✓ |
+| `hashlink` | 0.12.3 | MIT OR Apache-2.0 | <https://github.com/djc/hashlink> | ✓ | ✓ | ✓ |
+| `heapless` | 0.8.0 | MIT OR Apache-2.0 | <https://github.com/rust-embedded/heapless> | ✓ | ✓ | ✓ |
 | `heck` | 0.4.1 | MIT OR Apache-2.0 | <https://github.com/withoutboats/heck> |  |  | ✓ |
 | `heck` | 0.5.0 | MIT OR Apache-2.0 | <https://github.com/withoutboats/heck> | ✓ | ✓ | ✓ |
+| `hex` | 0.4.3 | MIT OR Apache-2.0 | <https://github.com/KokaKiwi/rust-hex> | ✓ | ✓ | ✓ |
 | `html5ever` | 0.39.0 | MIT OR Apache-2.0 | <https://github.com/servo/html5ever> | ✓ | ✓ | ✓ |
 | `http` | 1.5.0 | MIT OR Apache-2.0 | <https://github.com/hyperium/http> | ✓ | ✓ | ✓ |
 | `http-body` | 1.1.0 | MIT | <https://github.com/hyperium/http-body> | ✓ | ✓ |  |
 | `http-body-util` | 0.1.5 | MIT | <https://github.com/hyperium/http-body> | ✓ | ✓ |  |
+| `http-range` | 0.1.7 | MIT | <https://github.com/bancek/rust-http-range.git> | ✓ | ✓ | ✓ |
 | `httparse` | 1.10.1 | MIT OR Apache-2.0 | <https://github.com/seanmonstar/httparse> | ✓ | ✓ | ✓ |
 | `hybrid-array` | 0.4.15 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hybrid-array> | ✓ | ✓ | ✓ |
 | `hyper` | 1.12.0 | MIT | <https://github.com/hyperium/hyper> | ✓ | ✓ |  |
@@ -187,53 +237,80 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `icu_properties` | 2.3.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
 | `icu_properties_data` | 2.3.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
 | `icu_provider` | 2.3.1 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
+| `id3` | 1.17.6 | MIT | <https://codeberg.org/polyfloyd/rust-id3> | ✓ | ✓ | ✓ |
 | `ident_case` | 1.0.1 | MIT/Apache-2.0 | <https://github.com/TedDriggs/ident_case> | ✓ | ✓ | ✓ |
 | `idna` | 1.1.0 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url/> | ✓ | ✓ | ✓ |
 | `idna_adapter` | 1.2.2 | Apache-2.0 OR MIT | <https://github.com/hsivonen/idna_adapter> | ✓ | ✓ | ✓ |
+| `image` | 0.25.10 | MIT OR Apache-2.0 | <https://github.com/image-rs/image> | ✓ | ✓ | ✓ |
+| `imagequant` | 4.4.1 | GPL-3.0-or-later | <https://github.com/ImageOptim/libimagequant> | ✓ | ✓ | ✓ |
 | `indexmap` | 1.9.3 | Apache-2.0 OR MIT | <https://github.com/bluss/indexmap> | ✓ | ✓ | ✓ |
 | `indexmap` | 2.14.2 | Apache-2.0 OR MIT | <https://github.com/indexmap-rs/indexmap> | ✓ | ✓ | ✓ |
 | `infer` | 0.22.0 | MIT | <https://github.com/bojand/infer> | ✓ | ✓ | ✓ |
+| `inotify` | 0.11.5 | ISC | <https://github.com/hannobraun/inotify-rs> |  |  | ✓ |
+| `inotify-sys` | 0.1.8 | ISC | <https://github.com/hannobraun/inotify-sys> |  |  | ✓ |
 | `ipnet` | 2.12.2 | MIT OR Apache-2.0 | <https://github.com/krisprice/ipnet> | ✓ | ✓ |  |
+| `is_terminal_polyfill` | 1.70.2 | MIT OR Apache-2.0 | <https://github.com/polyfill-rs/is_terminal_polyfill> | ✓ | ✓ | ✓ |
 | `itoa` | 1.0.18 | MIT OR Apache-2.0 | <https://github.com/dtolnay/itoa> | ✓ | ✓ | ✓ |
 | `javascriptcore-rs` | 1.1.2 | MIT | <https://github.com/tauri-apps/javascriptcore-rs> |  |  | ✓ |
 | `javascriptcore-rs-sys` | 1.1.1 | MIT | <https://github.com/tauri-apps/javascriptcore-rs> |  |  | ✓ |
 | `json-patch` | 4.2.0 | MIT/Apache-2.0 | <https://github.com/idubrov/json-patch> | ✓ | ✓ | ✓ |
 | `jsonptr` | 0.7.1 | MIT OR Apache-2.0 | <https://github.com/chanced/jsonptr> | ✓ | ✓ | ✓ |
 | `keyboard-types` | 0.8.3 | MIT OR Apache-2.0 | <https://github.com/rust-windowing/keyboard-types> | ✓ | ✓ | ✓ |
+| `lazy_static` | 1.5.1 | MIT OR Apache-2.0 | <https://github.com/rust-lang-nursery/lazy-static.rs> | ✓ | ✓ | ✓ |
 | `libc` | 0.2.190 | MIT OR Apache-2.0 | <https://github.com/rust-lang/libc> | ✓ | ✓ | ✓ |
 | `libdbus-sys` | 0.2.7 | Apache-2.0/MIT | <https://github.com/diwic/dbus-rs> |  |  | ✓ |
+| `libsqlite3-sys` | 0.41.0 | MIT | <https://github.com/rusqlite/rusqlite> | ✓ | ✓ | ✓ |
 | `litemap` | 0.8.3 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
 | `lock_api` | 0.4.14 | MIT OR Apache-2.0 | <https://github.com/Amanieu/parking_lot> | ✓ | ✓ | ✓ |
-| `log` | 0.4.34 | MIT OR Apache-2.0 | <https://github.com/rust-lang/log> | ✓ | ✓ | ✓ |
+| `lofty` | 0.26.0 | MIT OR Apache-2.0 | <https://github.com/Serial-ATA/lofty-rs> | ✓ | ✓ | ✓ |
+| `lofty_attr` | 0.14.0 | MIT OR Apache-2.0 | <https://github.com/Serial-ATA/lofty-rs> | ✓ | ✓ | ✓ |
+| `log` | 0.4.35 | MIT OR Apache-2.0 | <https://github.com/rust-lang/log> | ✓ | ✓ | ✓ |
 | `lzma-rust2` | 0.20.1 | Apache-2.0 | <https://github.com/hasenbanck/lzma-rust2/> | ✓ | ✓ | ✓ |
+| `lzma-rust2` | 0.22.0 | Apache-2.0 | <https://github.com/hasenbanck/lzma-rust2/> | ✓ | ✓ | ✓ |
+| `lzma-rust2` | 0.26.1 | Apache-2.0 | <https://github.com/hasenbanck/lzma-rust2/> | ✓ | ✓ | ✓ |
 | `markup5ever` | 0.39.0 | MIT OR Apache-2.0 | <https://github.com/servo/html5ever> | ✓ | ✓ | ✓ |
+| `md-5` | 0.10.6 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | ✓ | ✓ | ✓ |
 | `memchr` | 2.8.3 | Unlicense OR MIT | <https://github.com/BurntSushi/memchr> | ✓ | ✓ | ✓ |
 | `memoffset` | 0.9.1 | MIT | <https://github.com/Gilnaa/memoffset> |  |  | ✓ |
 | `mime` | 0.3.17 | MIT OR Apache-2.0 | <https://github.com/hyperium/mime> | ✓ | ✓ | ✓ |
 | `minisign-verify` | 0.3.0 | MIT | <https://github.com/jedisct1/rust-minisign-verify> | ✓ | ✓ |  |
 | `miniz_oxide` | 0.8.9 | MIT OR Zlib OR Apache-2.0 | <https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide> | ✓ | ✓ | ✓ |
 | `miniz_oxide` | 0.9.1 | MIT OR Zlib OR Apache-2.0 | <https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide> | ✓ | ✓ | ✓ |
-| `mio` | 1.2.4 | MIT | <https://github.com/tokio-rs/mio> | ✓ | ✓ |  |
+| `mio` | 1.2.4 | MIT | <https://github.com/tokio-rs/mio> | ✓ | ✓ | ✓ |
+| `moxcms` | 0.8.2 | BSD-3-Clause OR Apache-2.0 | <https://github.com/awxkee/moxcms.git> | ✓ | ✓ | ✓ |
+| `mp3lame-encoder` | 0.3.0 | LGPL-3.0 | <https://github.com/DoumanAsh/mp3lame-encoder> | ✓ | ✓ | ✓ |
+| `mp3lame-sys` | 0.2.1 | LGPL-3.0 | <https://github.com/DoumanAsh/mp3lame-sys> | ✓ | ✓ | ✓ |
 | `muda` | 0.20.0 | Apache-2.0 OR MIT | <https://github.com/tauri-apps/muda> | ✓ | ✓ | ✓ |
+| `multiversion_no_op` | 1.0.0 | Apache-2.0 OR MIT | <https://github.com/hsivonen/multiversion_no_op> | ✓ | ✓ | ✓ |
 | `new_debug_unreachable` | 1.0.6 | MIT | <https://github.com/mbrubeck/rust-debug-unreachable> | ✓ | ✓ | ✓ |
 | `nix` | 0.31.3 | MIT | <https://github.com/nix-rust/nix> | ✓ |  |  |
+| `no_std_io2` | 0.9.4 | Apache-2.0 OR MIT | <https://github.com/wcampbell0x2a/no-std-io2> | ✓ | ✓ | ✓ |
+| `notify` | 8.2.2 | CC0-1.0 | <https://github.com/notify-rs/notify.git> | ✓ | ✓ | ✓ |
+| `notify-types` | 2.3.1 | MIT OR Apache-2.0 | <https://github.com/notify-rs/notify.git> | ✓ | ✓ | ✓ |
 | `num-conv` | 0.2.2 | MIT OR Apache-2.0 | <https://github.com/jhpratt/num-conv> | ✓ | ✓ | ✓ |
+| `num-derive` | 0.4.2 | MIT OR Apache-2.0 | <https://github.com/rust-num/num-derive> | ✓ | ✓ | ✓ |
+| `num-traits` | 0.2.19 | MIT OR Apache-2.0 | <https://github.com/rust-num/num-traits> | ✓ | ✓ | ✓ |
 | `objc2` | 0.6.5 | MIT | <https://github.com/madsmtm/objc2> | ✓ |  |  |
 | `objc2-app-kit` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | <https://github.com/madsmtm/objc2> | ✓ |  |  |
 | `objc2-core-foundation` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | <https://github.com/madsmtm/objc2> | ✓ |  |  |
+| `objc2-core-services` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | <https://github.com/madsmtm/objc2> | ✓ |  |  |
 | `objc2-encode` | 4.1.0 | MIT | <https://github.com/madsmtm/objc2> | ✓ |  |  |
 | `objc2-exception-helper` | 0.1.1 | Zlib OR Apache-2.0 OR MIT | <https://github.com/madsmtm/objc2> | ✓ |  |  |
 | `objc2-foundation` | 0.3.2 | MIT | <https://github.com/madsmtm/objc2> | ✓ |  |  |
 | `objc2-osa-kit` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | <https://github.com/madsmtm/objc2> | ✓ |  |  |
 | `objc2-quartz-core` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | <https://github.com/madsmtm/objc2> | ✓ |  |  |
 | `objc2-web-kit` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | <https://github.com/madsmtm/objc2> | ✓ |  |  |
+| `ogg_next_sys` | 0.1.5 | BSD-3-Clause | <https://github.com/ComunidadAylas/vorbis-rs> | ✓ | ✓ | ✓ |
+| `ogg_pager` | 0.8.0 | MIT OR Apache-2.0 | <https://github.com/Serial-ATA/lofty-rs> | ✓ | ✓ | ✓ |
 | `once_cell` | 1.21.4 | MIT OR Apache-2.0 | <https://github.com/matklad/once_cell> | ✓ | ✓ | ✓ |
+| `once_cell_polyfill` | 1.70.2 | MIT OR Apache-2.0 | <https://github.com/polyfill-rs/once_cell_polyfill> |  | ✓ |  |
 | `option-ext` | 0.2.0 | MPL-2.0 | <https://github.com/soc/option-ext.git> | ✓ | ✓ | ✓ |
 | `osakit` | 0.3.1 | MIT OR Apache-2.0 | <https://github.com/mdevils/rust-osakit> | ✓ |  |  |
 | `pango` | 0.18.3 | MIT | <https://github.com/gtk-rs/gtk-rs-core> |  |  | ✓ |
 | `pango-sys` | 0.18.0 | MIT | <https://github.com/gtk-rs/gtk-rs-core> |  |  | ✓ |
 | `parking_lot` | 0.12.5 | MIT OR Apache-2.0 | <https://github.com/Amanieu/parking_lot> | ✓ | ✓ | ✓ |
 | `parking_lot_core` | 0.9.12 | MIT OR Apache-2.0 | <https://github.com/Amanieu/parking_lot> | ✓ | ✓ | ✓ |
+| `paste` | 1.0.15 | MIT OR Apache-2.0 | <https://github.com/dtolnay/paste> | ✓ | ✓ | ✓ |
 | `percent-encoding` | 2.3.2 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url/> | ✓ | ✓ | ✓ |
 | `phf` | 0.13.1 | MIT | <https://github.com/rust-phf/rust-phf> | ✓ | ✓ | ✓ |
 | `phf_generator` | 0.13.1 | MIT | <https://github.com/rust-phf/rust-phf> | ✓ | ✓ | ✓ |
@@ -245,27 +322,34 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `png` | 0.18.1 | MIT OR Apache-2.0 | <https://github.com/image-rs/image-png> | ✓ | ✓ | ✓ |
 | `potential_utf` | 0.1.6 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
 | `powerfmt` | 0.2.1 | MIT OR Apache-2.0 | <https://github.com/jhpratt/powerfmt> | ✓ | ✓ | ✓ |
+| `ppmd-rust` | 1.6.0 | CC0-1.0 OR MIT-0 | <https://github.com/hasenbanck/ppmd-rust> | ✓ | ✓ | ✓ |
 | `precomputed-hash` | 0.1.1 | MIT | <https://github.com/emilio/precomputed-hash> | ✓ | ✓ | ✓ |
 | `proc-macro-crate` | 1.3.1 | MIT OR Apache-2.0 | <https://github.com/bkchr/proc-macro-crate> |  |  | ✓ |
 | `proc-macro-crate` | 2.0.2 | MIT OR Apache-2.0 | <https://github.com/bkchr/proc-macro-crate> |  |  | ✓ |
 | `proc-macro-error` | 1.0.4 | MIT OR Apache-2.0 | <https://gitlab.com/CreepySkeleton/proc-macro-error> |  |  | ✓ |
 | `proc-macro-error-attr` | 1.0.4 | MIT OR Apache-2.0 | <https://gitlab.com/CreepySkeleton/proc-macro-error> |  |  | ✓ |
 | `proc-macro2` | 1.0.107 | MIT OR Apache-2.0 | <https://github.com/dtolnay/proc-macro2> | ✓ | ✓ | ✓ |
+| `pxfm` | 0.2.2 | BSD-3-Clause OR Apache-2.0 | <https://github.com/awxkee/pxfm> | ✓ | ✓ | ✓ |
 | `quick-xml` | 0.42.0 | MIT | <https://github.com/tafia/quick-xml> | ✓ | ✓ | ✓ |
 | `quote` | 1.0.47 | MIT OR Apache-2.0 | <https://github.com/dtolnay/quote> | ✓ | ✓ | ✓ |
 | `raw-window-handle` | 0.6.2 | MIT OR Apache-2.0 OR Zlib | <https://github.com/rust-windowing/raw-window-handle> | ✓ | ✓ | ✓ |
+| `rayon` | 1.12.0 | MIT OR Apache-2.0 | <https://github.com/rayon-rs/rayon> | ✓ | ✓ | ✓ |
+| `rayon-core` | 1.13.0 | MIT OR Apache-2.0 | <https://github.com/rayon-rs/rayon> | ✓ | ✓ | ✓ |
 | `regex` | 1.13.1 | MIT OR Apache-2.0 | <https://github.com/rust-lang/regex> | ✓ | ✓ | ✓ |
 | `regex-automata` | 0.4.18 | MIT OR Apache-2.0 | <https://github.com/rust-lang/regex> | ✓ | ✓ | ✓ |
 | `regex-syntax` | 0.8.11 | MIT OR Apache-2.0 | <https://github.com/rust-lang/regex> | ✓ | ✓ | ✓ |
 | `reqwest` | 0.13.5 | MIT OR Apache-2.0 | <https://github.com/seanmonstar/reqwest> | ✓ | ✓ |  |
 | `rfd` | 0.17.2 | MIT | <https://github.com/PolyMeilex/rfd> | ✓ | ✓ | ✓ |
+| `rgb` | 0.8.53 | MIT | <https://github.com/kornelski/rust-rgb> | ✓ | ✓ | ✓ |
 | `ring` | 0.17.14 | Apache-2.0 AND ISC | <https://github.com/briansmith/ring> | ✓ | ✓ | ✓ |
+| `rusqlite` | 0.44.0 | MIT | <https://github.com/rusqlite/rusqlite> | ✓ | ✓ | ✓ |
 | `rustc-hash` | 2.1.3 | Apache-2.0 OR MIT | <https://github.com/rust-lang/rustc-hash> | ✓ | ✓ | ✓ |
 | `rustix` | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | <https://github.com/bytecodealliance/rustix> | ✓ |  |  |
 | `rustls` | 0.23.46 | Apache-2.0 OR ISC OR MIT | <https://github.com/rustls/rustls> | ✓ | ✓ | ✓ |
 | `rustls-pki-types` | 1.15.1 | MIT OR Apache-2.0 | <https://github.com/rustls/pki-types> | ✓ | ✓ | ✓ |
 | `rustls-platform-verifier` | 0.7.1 | MIT OR Apache-2.0 | <https://github.com/rustls/rustls-platform-verifier> | ✓ | ✓ |  |
 | `rustls-webpki` | 0.103.15 | ISC | <https://github.com/rustls/webpki> | ✓ | ✓ | ✓ |
+| `rustversion` | 1.0.23 | MIT OR Apache-2.0 | <https://github.com/dtolnay/rustversion> | ✓ | ✓ | ✓ |
 | `same-file` | 1.0.6 | Unlicense/MIT | <https://github.com/BurntSushi/same-file> | ✓ | ✓ | ✓ |
 | `schemars` | 0.8.22 | MIT | <https://github.com/GREsau/schemars> | ✓ | ✓ | ✓ |
 | `schemars_derive` | 0.8.22 | MIT | <https://github.com/GREsau/schemars> | ✓ | ✓ | ✓ |
@@ -274,12 +358,13 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `security-framework-sys` | 2.17.0 | MIT OR Apache-2.0 | <https://github.com/kornelski/rust-security-framework> | ✓ |  |  |
 | `selectors` | 0.38.0 | MPL-2.0 | <https://github.com/servo/stylo> | ✓ | ✓ | ✓ |
 | `semver` | 1.0.28 | MIT OR Apache-2.0 | <https://github.com/dtolnay/semver> | ✓ | ✓ | ✓ |
-| `serde` | 1.0.229 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | ✓ | ✓ | ✓ |
+| `seq-macro` | 0.3.6 | MIT OR Apache-2.0 | <https://github.com/dtolnay/seq-macro> | ✓ | ✓ | ✓ |
+| `serde` | 1.0.230 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | ✓ | ✓ | ✓ |
 | `serde-untagged` | 0.1.9 | MIT OR Apache-2.0 | <https://github.com/dtolnay/serde-untagged> | ✓ | ✓ | ✓ |
-| `serde_core` | 1.0.229 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | ✓ | ✓ | ✓ |
-| `serde_derive` | 1.0.229 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | ✓ | ✓ | ✓ |
+| `serde_core` | 1.0.230 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | ✓ | ✓ | ✓ |
+| `serde_derive` | 1.0.230 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | ✓ | ✓ | ✓ |
 | `serde_derive_internals` | 0.29.1 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | ✓ | ✓ | ✓ |
-| `serde_json` | 1.0.151 | MIT OR Apache-2.0 | <https://github.com/serde-rs/json> | ✓ | ✓ | ✓ |
+| `serde_json` | 1.0.157 | MIT OR Apache-2.0 | <https://github.com/serde-rs/json> | ✓ | ✓ | ✓ |
 | `serde_repr` | 0.1.21 | MIT OR Apache-2.0 | <https://github.com/dtolnay/serde-repr> | ✓ | ✓ | ✓ |
 | `serde_spanned` | 0.6.9 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> |  |  | ✓ |
 | `serde_spanned` | 1.1.1 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | ✓ | ✓ | ✓ |
@@ -288,9 +373,13 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `serialize-to-javascript` | 0.1.2 | MIT OR Apache-2.0 | <https://github.com/chippers/serialize-to-javascript> | ✓ | ✓ | ✓ |
 | `serialize-to-javascript-impl` | 0.1.2 | MIT OR Apache-2.0 | <https://github.com/chippers/serialize-to-javascript> | ✓ | ✓ | ✓ |
 | `servo_arc` | 0.4.3 | MIT OR Apache-2.0 | <https://github.com/servo/stylo> | ✓ | ✓ | ✓ |
+| `sevenz-rust2` | 0.28.0 | Apache-2.0 | <https://github.com/hasenbanck/sevenz-rust> | ✓ | ✓ | ✓ |
+| `sha1` | 0.10.7 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | ✓ | ✓ | ✓ |
+| `sha1` | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | ✓ | ✓ | ✓ |
 | `sha2` | 0.10.9 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | ✓ | ✓ | ✓ |
 | `sha2` | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | ✓ | ✓ | ✓ |
 | `simd-adler32` | 0.3.10 | MIT | <https://github.com/mcountryman/simd-adler32> | ✓ | ✓ | ✓ |
+| `simdutf8` | 0.1.5 | MIT OR Apache-2.0 | <https://github.com/rusticstuff/simdutf8> | ✓ | ✓ | ✓ |
 | `siphasher` | 1.0.4 | MIT OR Apache-2.0 | <https://github.com/jedisct1/rust-siphash> | ✓ | ✓ | ✓ |
 | `slab` | 0.4.12 | MIT | <https://github.com/tokio-rs/slab> | ✓ | ✓ | ✓ |
 | `smallvec` | 1.16.2 | MIT OR Apache-2.0 | <https://github.com/servo/rust-smallvec> | ✓ | ✓ | ✓ |
@@ -303,9 +392,22 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `strsim` | 0.11.1 | MIT | <https://github.com/rapidfuzz/strsim-rs> | ✓ | ✓ | ✓ |
 | `subtle` | 2.6.1 | BSD-3-Clause | <https://github.com/dalek-cryptography/subtle> | ✓ | ✓ | ✓ |
 | `swift-rs` | 1.0.9 | MIT OR Apache-2.0 | <https://github.com/Brendonovich/swift-rs> | ✓ | ✓ | ✓ |
+| `symphonia` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-bundle-flac` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-bundle-mp3` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-codec-aac` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-codec-alac` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-codec-pcm` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-codec-vorbis` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-core` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-format-isomp4` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-format-ogg` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-format-riff` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-metadata` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
+| `symphonia-utils-xiph` | 0.5.5 | MPL-2.0 | <https://github.com/pdeljanov/Symphonia> | ✓ | ✓ | ✓ |
 | `syn` | 1.0.109 | MIT OR Apache-2.0 | <https://github.com/dtolnay/syn> |  |  | ✓ |
 | `syn` | 2.0.119 | MIT OR Apache-2.0 | <https://github.com/dtolnay/syn> | ✓ | ✓ | ✓ |
-| `syn` | 3.0.6 | MIT OR Apache-2.0 | <https://github.com/dtolnay/syn> | ✓ | ✓ | ✓ |
+| `syn` | 3.0.10 | MIT OR Apache-2.0 | <https://github.com/dtolnay/syn> | ✓ | ✓ | ✓ |
 | `sync_wrapper` | 1.0.2 | Apache-2.0 | <https://github.com/Actyx/sync_wrapper> | ✓ | ✓ |  |
 | `synstructure` | 0.14.0 | MIT | <https://github.com/mystor/synstructure> | ✓ | ✓ | ✓ |
 | `system-configuration` | 0.7.0 | MIT OR Apache-2.0 | <https://github.com/mullvad/system-configuration-rs> | ✓ |  |  |
@@ -323,6 +425,7 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `tauri-utils` | 2.10.2 | Apache-2.0 OR MIT | <https://github.com/tauri-apps/tauri> | ✓ | ✓ | ✓ |
 | `tempfile` | 3.27.0 | MIT OR Apache-2.0 | <https://github.com/Stebalien/tempfile> | ✓ | ✓ |  |
 | `tendril` | 0.5.1 | MIT OR Apache-2.0 | <https://github.com/servo/html5ever> | ✓ | ✓ | ✓ |
+| `text_io` | 0.1.13 | MIT OR Apache-2.0 | <https://github.com/oli-obk/rust-si> | ✓ | ✓ | ✓ |
 | `thiserror` | 1.0.69 | MIT OR Apache-2.0 | <https://github.com/dtolnay/thiserror> |  |  | ✓ |
 | `thiserror` | 2.0.21 | MIT OR Apache-2.0 | <https://github.com/dtolnay/thiserror> | ✓ | ✓ | ✓ |
 | `thiserror-impl` | 1.0.69 | MIT OR Apache-2.0 | <https://github.com/dtolnay/thiserror> |  |  | ✓ |
@@ -331,6 +434,7 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `time-core` | 0.1.9 | MIT OR Apache-2.0 | <https://github.com/time-rs/time> | ✓ | ✓ | ✓ |
 | `time-macros` | 0.2.32 | MIT OR Apache-2.0 | <https://github.com/time-rs/time> | ✓ | ✓ | ✓ |
 | `tinystr` | 0.8.4 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
+| `tinyvec` | 1.13.3 | Zlib OR Apache-2.0 OR MIT | <https://github.com/Lokathor/tinyvec> | ✓ | ✓ | ✓ |
 | `tokio` | 1.53.2 | MIT | <https://github.com/tokio-rs/tokio> | ✓ | ✓ | ✓ |
 | `tokio-rustls` | 0.26.6 | MIT OR Apache-2.0 | <https://github.com/rustls/tokio-rustls> | ✓ | ✓ |  |
 | `tokio-util` | 0.7.19 | MIT | <https://github.com/tokio-rs/tokio> | ✓ | ✓ |  |
@@ -360,7 +464,9 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `urlpattern` | 0.6.0 | MIT | <https://github.com/denoland/rust-urlpattern> | ✓ | ✓ | ✓ |
 | `utf8-zero` | 0.8.1 | MIT OR Apache-2.0 | <https://github.com/algesten/utf8-zero> | ✓ | ✓ | ✓ |
 | `utf8_iter` | 1.0.4 | Apache-2.0 OR MIT | <https://github.com/hsivonen/utf8_iter> | ✓ | ✓ | ✓ |
+| `utf8parse` | 0.2.2 | Apache-2.0 OR MIT | <https://github.com/alacritty/vte> | ✓ | ✓ | ✓ |
 | `uuid` | 1.27.0 | Apache-2.0 OR MIT | <https://github.com/uuid-rs/uuid> | ✓ | ✓ | ✓ |
+| `vorbis_rs` | 0.5.6 | BSD-3-Clause | <https://github.com/ComunidadAylas/vorbis-rs> | ✓ | ✓ | ✓ |
 | `walkdir` | 2.5.0 | Unlicense/MIT | <https://github.com/BurntSushi/walkdir> | ✓ | ✓ | ✓ |
 | `want` | 0.3.2 | MIT | <https://github.com/seanmonstar/want> | ✓ | ✓ |  |
 | `web-time` | 1.1.0 | MIT OR Apache-2.0 | <https://github.com/daxpedda/web-time> | ✓ | ✓ | ✓ |
@@ -404,6 +510,8 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `xattr` | 1.7.0 | MIT OR Apache-2.0 | <https://github.com/Stebalien/xattr> | ✓ |  |  |
 | `yoke` | 0.8.3 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
 | `yoke-derive` | 0.8.4 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
+| `zerocopy` | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | <https://github.com/google/zerocopy> | ✓ | ✓ | ✓ |
+| `zerocopy-derive` | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | <https://github.com/google/zerocopy> | ✓ | ✓ | ✓ |
 | `zerofrom` | 0.1.8 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
 | `zerofrom-derive` | 0.1.8 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
 | `zeroize` | 1.9.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/utils> | ✓ | ✓ | ✓ |
@@ -411,6 +519,15 @@ Every Rust crate compiled into the apps, one row for each name and version: what
 | `zerotrie` | 0.2.5 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
 | `zerovec` | 0.11.8 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
 | `zerovec-derive` | 0.11.6 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | ✓ | ✓ | ✓ |
-| `zip` | 9.5.1 | MIT | <https://github.com/zip-rs/zip2> | ✓ | ✓ | ✓ |
+| `zip` | 9.9.0 | MIT | <https://github.com/zip-rs/zip2> | ✓ | ✓ | ✓ |
 | `zlib-rs` | 0.6.8 | Zlib | <https://github.com/trifectatechfoundation/zlib-rs> | ✓ | ✓ | ✓ |
 | `zmij` | 1.0.23 | MIT | <https://github.com/dtolnay/zmij> | ✓ | ✓ | ✓ |
+| `zrip` | 0.8.35 | MIT | <https://github.com/paddor/zrip> | ✓ | ✓ | ✓ |
+| `zrip-core` | 0.14.7 | MIT | <https://github.com/paddor/zrip> | ✓ | ✓ | ✓ |
+| `zrip-decode` | 0.8.25 | MIT | <https://github.com/paddor/zrip> | ✓ | ✓ | ✓ |
+| `zrip-encode` | 0.10.11 | MIT | <https://github.com/paddor/zrip> | ✓ | ✓ | ✓ |
+| `zstd` | 0.14.5 | BSD-3-Clause | <https://github.com/gyscos/zstd-rs> | ✓ | ✓ | ✓ |
+| `zstd-safe` | 8.4.0 | BSD-3-Clause | <https://github.com/gyscos/zstd-rs> | ✓ | ✓ | ✓ |
+| `zstd-sys` | 2.2.0+zstd.1.6.0 | BSD-3-Clause AND BSD-2-Clause | <https://github.com/gyscos/zstd-rs> | ✓ | ✓ | ✓ |
+| `zune-core` | 0.5.5 | MIT OR Apache-2.0 OR Zlib | <https://github.com/etemesi254/zune-image> | ✓ | ✓ | ✓ |
+| `zune-jpeg` | 0.5.15 | MIT OR Apache-2.0 OR Zlib | <https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg> | ✓ | ✓ | ✓ |

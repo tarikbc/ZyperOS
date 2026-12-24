@@ -222,6 +222,40 @@ static void too_long(gr_plan *p)
 	if (p->why == GR_OK) p->why = GR_TOO_MANY;
 }
 
+/* The installer's backups of files of one folder (gd_backups), each to its
+ * file's new name with its ending */
+typedef struct {
+	gr_plan           *p;
+	const char        *dir;
+	const char *const *from, *const *to;
+	const bool        *shared;
+} bak_mv;
+
+static void bak_pair(void *ctx, int which, const char *entry)
+{
+	const bak_mv *b = ctx;
+	char a[GD_PATH], t[GD_PATH];
+
+	if (!fmt(a, sizeof a, "%s/%s", b->dir, entry) ||
+	    !fmt(t, sizeof t, "%s/%s%s", b->dir, b->to[which], entry + strlen(b->from[which]))) {
+		too_long(b->p);
+		return;
+	}
+	pair(b->p, a, t, b->shared[which], false);
+}
+
+static void backups_pair(gr_plan *p, bool on, const char *dir, const char *const *from,
+                         const char *const *to, const bool *shared, int n)
+{
+	bak_mv b = { p, dir, from, to, shared };
+
+	if (p->why != GR_OK || !on) return;
+	if (gd_backups(dir, from, n, bak_pair, &b) < 0 && p->why == GR_OK) {
+		p->why = GR_TOO_MANY;
+		snprintf(p->bad, sizeof p->bad, "%s", dir);
+	}
+}
+
 /* What the other games share with this one, as Delete Game holds them */
 static bool shares_stem(const gd_other *o, int n, const char *stem)
 {
@@ -339,8 +373,15 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 			{ "ccd", { "img", "sub" } }, { "mds", { "mdf", NULL } },
 			{ "mdf", { "mds", NULL } },  { "cue", { "sbi", NULL } },
 		};
-		static const char *const FLAT[] = { "srm", "sav", "dsv" };
+		/* and a cartridge's clock beside its save, in both places, which
+		 * Diatom keeps there too (src/syncd.c's syncd_save_dir reads both) */
+		static const char *const FLAT[] = { "srm", "sav", "dsv", "rtc" };
+		static const char *const SYS[] = { "srm", "rtc" };
 		bool shared = shares_stem(others, nothers, stem);
+		bool shared_in = shares_stem_in(others, nothers, g->folder, stem);
+		char of[4][LIB_NAME + 8], nf[4][LIB_NAME + 8], dir[GD_PATH];
+		const char *ofp[4], *nfp[4];
+		bool sh[4];
 
 		for (i = 0; i < sizeof SIDE / sizeof SIDE[0]; i++) {
 			if (!ext_is(g->file, SIDE[i].ext)) continue;
@@ -357,7 +398,28 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 			if (!fmt(a, sizeof a, "%s/%s.%s", card->saves, stem, FLAT[i]) ||
 			    !fmt(b, sizeof b, "%s/%s.%s", card->saves, to, FLAT[i])) { too_long(p); return false; }
 			pair(p, a, b, shared, false);
+			snprintf(of[i], sizeof of[i], "%s.%s", stem, FLAT[i]);
+			snprintf(nf[i], sizeof nf[i], "%s.%s", to, FLAT[i]);
+			ofp[i] = of[i];
+			nfp[i] = nf[i];
+			sh[i] = shared;
 		}
+		/* and the installer's backups of each (gd_backups) */
+		backups_pair(p, card->backups, card->saves, ofp, nfp, sh, (int)(sizeof FLAT / sizeof FLAT[0]));
+		/* Its saves in its system's folder of Saves/, where Sync keeps them
+		 * and the handheld reads first (src/syncd.h's syncd_save_dir), and
+		 * where the installer puts every save it brings over: a game of
+		 * the same stem on this shelf alone shares them */
+		if (!fmt(dir, sizeof dir, "%s/%s", card->saves, g->folder)) { too_long(p); return false; }
+		for (i = 0; i < sizeof SYS / sizeof SYS[0]; i++) {
+			if (!fmt(a, sizeof a, "%s/%s.%s", dir, stem, SYS[i]) ||
+			    !fmt(b, sizeof b, "%s/%s.%s", dir, to, SYS[i])) { too_long(p); return false; }
+			pair(p, a, b, shared_in, false);
+			snprintf(of[i], sizeof of[i], "%s.%s", stem, SYS[i]);
+			snprintf(nf[i], sizeof nf[i], "%s.%s", to, SYS[i]);
+			sh[i] = shared_in;
+		}
+		backups_pair(p, card->backups, dir, ofp, nfp, sh, (int)(sizeof SYS / sizeof SYS[0]));
 		if (ext_is(g->file, "pak") && strstr(core, "OpenBOR")) {
 			static const char *const OB[] = { "sav", "hi", "scr", "cfg", "inp", "controls" };
 
@@ -416,6 +478,25 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 		if (!fmt(a, sizeof a, "%s/%s/%s.auto.lang", card->states, g->folder, ob) ||
 		    !fmt(b, sizeof b, "%s/%s/%s.auto.lang", card->states, g->folder, nb)) { too_long(p); return false; }
 		pair(p, a, b, shared, false);
+		/* and the installer's backups of each state and picture */
+		{
+			enum { NS = 2 * (sizeof SLOTS / sizeof SLOTS[0]) };
+			char os_[NS][LIB_PATH + 16], ns_[NS][LIB_PATH + 16], dir[GD_PATH];
+			const char *osp[NS], *nsp[NS];
+			bool sh[NS];
+
+			for (i = 0; i < NS; i++) {
+				const char *x = i % 2 ? "bmp" : "state";
+
+				if (!fmt(os_[i], sizeof os_[i], "%s.%s.%s", ob, SLOTS[i / 2], x) ||
+				    !fmt(ns_[i], sizeof ns_[i], "%s.%s.%s", nb, SLOTS[i / 2], x)) { too_long(p); return false; }
+				osp[i] = os_[i];
+				nsp[i] = ns_[i];
+				sh[i] = shared;
+			}
+			if (!fmt(dir, sizeof dir, "%s/%s", card->states, g->folder)) { too_long(p); return false; }
+			backups_pair(p, card->backups, dir, osp, nsp, sh, NS);
+		}
 	}
 
 	/* 4. Its cover and video snap, Before's cover, and its cached

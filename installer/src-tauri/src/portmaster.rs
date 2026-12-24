@@ -82,7 +82,7 @@ fn unreachable(e: ureq::Error) -> String {
             "GitHub is asking for a break: too many checks from this network for now. Try again in a while.".into()
         }
         ureq::Error::StatusCode(code) => format!("PortMaster's GitHub answered {code}. Try again in a while."),
-        e => format!("Couldn't reach GitHub, where PortMaster is downloaded from: {e}"),
+        e => format!("Could not reach GitHub, where PortMaster is downloaded from: {e}"),
     }
 }
 
@@ -125,7 +125,7 @@ fn latest_from(api: &str, downloads: &str) -> Result<Release, String> {
         .find(|a| a.name == FILE)
         .ok_or_else(|| format!("PortMaster {version} has no {FILE} to download."))?;
     if !asset.browser_download_url.starts_with(downloads) || asset.size == 0 {
-        return Err(format!("PortMaster {version}'s {FILE} isn't on PortMaster's own releases."));
+        return Err(format!("PortMaster {version}'s {FILE} is not on PortMaster's own releases."));
     }
     let sha256 = asset
         .digest
@@ -149,7 +149,7 @@ pub fn whole(path: &Path) -> Result<(), String> {
     let size = f.metadata().map_err(|e| format!("Reading {FILE}: {e}"))?.len();
     let mut head = Vec::with_capacity(HEADER_MAX);
     (&mut f).take(HEADER_MAX as u64).read_to_end(&mut head).map_err(|e| format!("Reading {FILE}: {e}"))?;
-    let not = || format!("The download isn't PortMaster's {FILE}: its header doesn't say its size.");
+    let not = || format!("The download is not PortMaster's {FILE}: its header does not say its size.");
     let field = |text: &[u8], key: &str| -> Option<String> {
         let text = String::from_utf8_lossy(text);
         let line = text.lines().find(|l| l.starts_with(&format!("{key}=\"")))?;
@@ -182,7 +182,7 @@ fn private_dir(dir: &Path) -> Result<(), String> {
         let meta = std::fs::symlink_metadata(dir).map_err(|e| format!("PortMaster's folder: {e}"))?;
         // SAFETY: geteuid has no preconditions and cannot fail
         if !meta.is_dir() || meta.uid() != unsafe { libc::geteuid() } {
-            return Err("The folder for PortMaster's file isn't this user's own.".into());
+            return Err("The folder for PortMaster's file is not this user's own.".into());
         }
         std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
             .map_err(|e| format!("PortMaster's folder: {e}"))?;
@@ -234,7 +234,7 @@ pub fn fetch(
         let got = hex(&hash.finalize());
         match &release.sha256 {
             Some(want) if *want != got => Err(format!(
-                "{FILE} didn't match the checksum GitHub keeps for it, so it wasn't used. Try again."
+                "{FILE} did not match the checksum GitHub keeps for it, so it was not used. Try again."
             )),
             _ => Ok(()),
         }
@@ -300,7 +300,7 @@ pub fn fetch(
                 file.sync_all().map_err(|e| format!("Saving PortMaster's file: {e}"))?;
                 return Err("cancelled".into());
             }
-            let n = body.read(&mut buf).map_err(|e| format!("Downloading {FILE}: {e}. Try again: it goes on from there."))?;
+            let n = body.read(&mut buf).map_err(|e| format!("Downloading {FILE}: {e}. Try again to resume the download."))?;
             if n == 0 {
                 break;
             }
@@ -318,7 +318,7 @@ pub fn fetch(
     }
     drop(file);
     if have != total {
-        return Err(format!("The download of {FILE} stopped at {have} of {total} bytes. Try again: it goes on from there."));
+        return Err(format!("The download of {FILE} stopped at {have} of {total} bytes. Try again to resume the download."));
     }
     if let Err(e) = check(hash).and_then(|()| whole(&part)) {
         let _ = std::fs::remove_file(&part);
@@ -357,11 +357,11 @@ pub(crate) fn free_bytes(path: &Path) -> Option<u64> {
     Some(free)
 }
 
-/// A file's bytes as the card has them, not as this computer's memory does
-/// (pico8.rs's read_back, for a file too big to hold whole): its SHA-256
-fn card_sum(path: &Path, total: u64, progress: &mut dyn FnMut(Progress), cancelled: &dyn Fn() -> bool)
-    -> Result<[u8; 32], String> {
-    let mut file = std::fs::File::open(path).map_err(|e| format!("Reading {FILE} back from the card: {e}"))?;
+/// A file opened to be read as the card has it, past this computer's cache:
+/// macOS reads it uncached, Linux drops what it holds of it first (games.rs
+/// reads its copies back through it too)
+pub(crate) fn uncached(path: &Path) -> io::Result<std::fs::File> {
+    let file = std::fs::File::open(path)?;
     #[cfg(target_os = "macos")]
     {
         use std::os::unix::io::AsRawFd;
@@ -374,6 +374,14 @@ fn card_sum(path: &Path, total: u64, progress: &mut dyn FnMut(Progress), cancell
         // SAFETY: a valid descriptor; advice only
         unsafe { libc::posix_fadvise(file.as_raw_fd(), 0, 0, libc::POSIX_FADV_DONTNEED) };
     }
+    Ok(file)
+}
+
+/// A file's bytes as the card has them, not as this computer's memory does
+/// (pico8.rs's read_back, for a file too big to hold whole): its SHA-256
+fn card_sum(path: &Path, total: u64, progress: &mut dyn FnMut(Progress), cancelled: &dyn Fn() -> bool)
+    -> Result<[u8; 32], String> {
+    let mut file = uncached(path).map_err(|e| format!("Reading {FILE} back from the card: {e}"))?;
     let mut hash = Sha256::new();
     let mut buf = vec![0u8; 1 << 20];
     let mut done = 0u64;
@@ -450,7 +458,7 @@ pub fn copy_to(
         let want: [u8; 32] = want.finalize().into();
         if card_sum(&part, total, progress, cancelled)? != want {
             return Err(format!(
-                "The card didn't read back {FILE} as it was written. The card may be failing: try again, or another card."
+                "The card did not read back {FILE} as it was written. The card may be failing: try again, or use another card."
             ));
         }
         std::fs::rename(&part, &dest)
@@ -559,7 +567,7 @@ mod tests {
         assert!(r.url.ends_with("/dl/full"), "the aarch64 one, not x86_64's: {}", r.url);
         // Anywhere but PortMaster's own releases is refused
         let e = latest_from(&base, "https://github.com/PortsMaster/PortMaster-GUI/releases/download/").unwrap_err();
-        assert!(e.contains("isn't on PortMaster's own releases"), "{e}");
+        assert!(e.contains("is not on PortMaster's own releases"), "{e}");
     }
 
     #[test]
@@ -572,7 +580,7 @@ mod tests {
         let (base, asked) = fake_github(file.clone(), digest.clone(), true, 4, Some(100_000));
         let r = latest_from(&base, &(base.clone() + "/")).unwrap();
         let e = fetch(&r, &cache, &mut |_| {}, &|| false).unwrap_err();
-        assert!(e.contains("goes on from there"), "{e}");
+        assert!(e.contains("resume the download"), "{e}");
         let part = cache.join("portmaster/2026.11.17-0700").join(format!("{FILE}.part"));
         assert_eq!(std::fs::metadata(&part).unwrap().len(), 100_000);
         let mut last = None;
@@ -616,7 +624,7 @@ mod tests {
         let (base, _) = fake_github(file.clone(), format!("sha256:{}", "0".repeat(64)), true, 2, None);
         let r = latest_from(&base, &(base.clone() + "/")).unwrap();
         let e = fetch(&r, &cache, &mut |_| {}, &|| false).unwrap_err();
-        assert!(e.contains("didn't match the checksum"), "{e}");
+        assert!(e.contains("did not match the checksum"), "{e}");
         assert!(!cache.join("portmaster/2026.11.17-0700").join(FILE).exists());
 
         // Its header saying another size: not PortMaster's, or cut

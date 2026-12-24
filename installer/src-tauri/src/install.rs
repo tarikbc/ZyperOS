@@ -19,6 +19,9 @@ pub enum Action {
     Update,
     /// A fresh install: the image says which table it has
     Fresh,
+    /// A fresh install that leaves the card's setup to the handheld's first
+    /// start: no games partition made here (writer::fresh_system_only)
+    FreshLater,
 }
 
 impl Action {
@@ -26,6 +29,7 @@ impl Action {
         match s {
             "update" => Some(Action::Update),
             "fresh" => Some(Action::Fresh),
+            "fresh-later" => Some(Action::FreshLater),
             _ => None,
         }
     }
@@ -34,6 +38,7 @@ impl Action {
         match self {
             Action::Update => "update",
             Action::Fresh => "fresh",
+            Action::FreshLater => "fresh-later",
         }
     }
 }
@@ -41,15 +46,18 @@ impl Action {
 /// The partition an update ends with, the root: what follows it stays (the
 /// Brick's layout's state partition, and every card's games partition)
 const ROOT: usize = 2;
+/// The same, for the writer's test on a real image (writer.rs)
+#[cfg(test)]
+pub(crate) const UPDATE_ROOT: usize = ROOT;
 
 /// Where an update of a card for the image at `source` starts: its handheld's
 /// boot loader (cards::Spec's boot_loader_at), the table before it being the
 /// card's own, which stays. From the image itself, which says whose it is by
 /// its boot partition's label, never the caller's word: the helper runs this
 /// as root.
-fn update_skip(source: &Path) -> Result<u64, String> {
+pub(crate) fn update_skip(source: &Path) -> Result<u64, String> {
     let device = crate::image::device_of(source).map_err(|e| format!("Reading the image: {e}"))?;
-    let device = device.ok_or("This image isn't ZyperOS for a handheld this installer knows. Nothing was written.")?;
+    let device = device.ok_or("This image is not ZyperOS for a handheld this installer knows. Nothing was written.")?;
     Ok(device.spec().boot_loader_at)
 }
 
@@ -74,7 +82,9 @@ type BootOver = (u64, std::sync::Arc<Vec<u8>>);
 /// lines in its r36s-boot.txt (carried.rs; None for every other); `home_off`
 /// the systems an erase leaves
 /// off the home, which go in that partition's zyperos-home.txt (home.rs;
-/// none for every system on, and never for an update).
+/// none for every system on, and never for an update); `verify` the
+/// player's Verify data, a fresh install's image and games partition read
+/// back once written (an update's always is).
 #[allow(clippy::too_many_arguments)]
 pub fn write_here(
     card_id: &str,
@@ -86,10 +96,16 @@ pub fn write_here(
     board: Option<&str>,
     handheld: Option<&str>,
     home_off: &[String],
+    verify: bool,
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let cancelled = || cancel.load(Ordering::Relaxed);
+    // Asked between chunks: the page's Pause holds the write here, as it
+    // holds the compressing and the copy (main.rs, pause_point)
+    let cancelled = || {
+        crate::pause_point(cancel);
+        cancel.load(Ordering::Relaxed)
+    };
     crate::cards::writable(card_id, card_bytes)?;
     let len = crate::image::size(source).map_err(|e| format!("Reading the image: {e}"))?;
     let plain = || crate::image::open(source);
@@ -99,7 +115,7 @@ pub fn write_here(
     let p8 = pico8.map(crate::pico8::load).transpose()?;
     // An erase only: an update keeps the started card's own home
     let home = match action {
-        Action::Fresh => crate::home::text(home_off)?,
+        Action::Fresh | Action::FreshLater => crate::home::text(home_off)?,
         _ => None,
     };
     let mut folders: Vec<(&str, &crate::closed::Files)> = Vec::new();
@@ -109,11 +125,20 @@ pub fn write_here(
     if let Some(p) = &p8 {
         folders.push((crate::pico8::FOLDER, &p.files));
     }
+    // ZyperOS's own files for the games partition a fresh install makes
+    // (seed.rs), read from the image's system before the card is opened (the
+    // boot partition's additions don't touch it): an image they can't be read
+    // from is refused before anything is written
+    let seed = match action {
+        Action::Fresh => crate::seed::read(&plain, &mut |done, total| progress(Progress::Seed { done, total }), &cancelled)?,
+        Action::Update | Action::FreshLater => None,
+    };
     // An update with no board or panel picked keeps the card's own: the
     // card is opened first and its boot file read on it (cardfile.rs), and
     // the boot partition is made with that panel's line, or the R36S's board
     // lines the card has (r36s.rs, keep_into_boot)
-    let keep = board == Some(crate::cards::KEEP);
+    let keep_motor = board == Some(crate::cards::KEEP_MOTOR);
+    let keep = keep_motor || board == Some(crate::cards::KEEP);
     if keep && action != Action::Update {
         return Err("Only an update keeps the card's board. Nothing was written.".into());
     }
@@ -143,7 +168,7 @@ pub fn write_here(
                 };
             }
             if let Some(card) = kept {
-                boot = crate::r36s::keep_into_boot(boot, card)?;
+                boot = crate::r36s::keep_into_boot(boot, card, keep_motor)?;
             }
             // The handheld the image carries, named in its brick-boot.txt, or
             // its board's lines in r36s-boot.txt (carried.rs), read back the same
@@ -161,7 +186,7 @@ pub fn write_here(
     // An update's start, from the image, before the card is opened
     let skip = match action {
         Action::Update => Some(update_skip(source)?),
-        Action::Fresh => None,
+        Action::Fresh | Action::FreshLater => None,
     };
     let (over, mut card) = if keep {
         let device = crate::image::device_of(source)
@@ -220,7 +245,10 @@ pub fn write_here(
     };
     let result = match skip {
         Some(skip) => crate::writer::update(&mut card, &open, len, skip, ROOT, progress, &cancelled).map(|_| ()),
-        None => crate::writer::fresh(&mut card, &open, len, card_bytes, progress, &cancelled),
+        None if action == Action::FreshLater => {
+            crate::writer::fresh_system_only(&mut card, &open, len, card_bytes, verify, progress, &cancelled)
+        }
+        None => crate::writer::fresh(&mut card, &open, len, card_bytes, seed.as_ref(), verify, progress, &cancelled),
     };
     crate::device::close(card, card_id);
     result
@@ -238,13 +266,14 @@ pub fn run(
     board: Option<&str>,
     handheld: Option<&str>,
     home_off: &[String],
+    verify: bool,
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
     #[cfg(target_os = "linux")]
-    return run_helper(card_id, action, source, card_bytes, closed, pico8, board, handheld, home_off, progress, cancel);
+    return run_helper(card_id, action, source, card_bytes, closed, pico8, board, handheld, home_off, verify, progress, cancel);
     #[cfg(not(target_os = "linux"))]
-    return write_here(card_id, action, source, card_bytes, closed, pico8, board, handheld, home_off, progress, cancel);
+    return write_here(card_id, action, source, card_bytes, closed, pico8, board, handheld, home_off, verify, progress, cancel);
 }
 
 /// No PICO-8 zip, in the helper's arguments; no board; no carried handheld;
@@ -269,6 +298,12 @@ fn home_from_arg(arg: &str) -> Vec<String> {
     if arg == NO_HOME { Vec::new() } else { arg.split(',').map(str::to_string).collect() }
 }
 
+/// Verify data, in the helper's arguments
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+const VERIFY: &str = "verify";
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+const NO_VERIFY: &str = "no-verify";
+
 /// Linux: pkexec runs this program again as root with `--write`, which asks
 /// for the password through the desktop's own prompt.
 #[cfg(target_os = "linux")]
@@ -283,6 +318,7 @@ fn run_helper(
     board: Option<&str>,
     handheld: Option<&str>,
     home_off: &[String],
+    verify: bool,
     progress: &mut dyn FnMut(Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
@@ -298,11 +334,12 @@ fn run_helper(
         .arg(board.unwrap_or(NO_BOARD))
         .arg(handheld.unwrap_or(NO_HANDHELD))
         .arg(home_arg(home_off))
+        .arg(if verify { VERIFY } else { NO_VERIFY })
         .args(&closed.files)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Couldn't run pkexec, which asks for the password: {e}"))?;
+        .map_err(|e| format!("Could not run pkexec, which asks for the password: {e}"))?;
     let out = child.stdout.take().expect("piped");
     let mut last = None;
     for line in BufReader::new(out).lines().map_while(Result::ok) {
@@ -322,7 +359,7 @@ fn run_helper(
         (Some(r), _) => r,
         // pkexec's own: 126 the password was dismissed, 127 not authorized
         (None, Some(126)) | (None, Some(127)) => {
-            Err("The card wasn't opened: the password was cancelled or not accepted.".into())
+            Err("The card was not opened: the password was canceled or not accepted.".into())
         }
         (None, _) => Err("The helper stopped without saying why.".into()),
     }
@@ -344,12 +381,14 @@ fn parse_line(line: &str) -> Option<Line> {
     let word = f.next()?;
     let num = |s: Option<&str>| s.and_then(|x| x.parse::<u64>().ok());
     match word {
-        "writing" | "checking" | "pico8" | "reading" => {
+        "writing" | "checking" | "pico8" | "reading" | "formatting" | "seed" => {
             let (done, total) = (num(f.next())?, num(f.next())?);
             Some(Line::Progress(match word {
                 "writing" => Progress::Writing { done, total },
                 "checking" => Progress::Checking { done, total },
                 "reading" => Progress::Reading { done, total },
+                "formatting" => Progress::Formatting { done, total },
+                "seed" => Progress::Seed { done, total },
                 _ => Progress::Pico8 { done, total },
             }))
         }
@@ -360,19 +399,19 @@ fn parse_line(line: &str) -> Option<Line> {
 }
 
 /// The helper: `--write update|fresh CARD SOURCE CARD_BYTES
-/// PICO8 BOARD HANDHELD HOME [CLOSED...]`, run as root on Linux; PICO8 the
+/// PICO8 BOARD HANDHELD HOME VERIFY [CLOSED...]`, run as root on Linux; PICO8 the
 /// player's PICO-8 zip for a card that never started, or `-`, BOARD the
 /// R36S's board whose lines go in its r36s-boot.txt (r36s::writes) or a
 /// handheld's panel for its own boot file (panels::writes), or `-`,
 /// HANDHELD a handheld the image carries, for its brick-boot.txt
 /// (carried.rs), or `-`, HOME the tags of the
-/// systems an erase leaves off the home, with commas (home.rs), or `-`, and
-/// CLOSED the closed files the window fetched and checked. It reads the
+/// systems an erase leaves off the home, with commas (home.rs), or `-`,
+/// VERIFY `verify` or `no-verify` (the player's Verify data), and CLOSED the closed files the window fetched and checked. It reads the
 /// image's lists of them itself, and checks each against them again.
 /// Prints progress at most every few hundred milliseconds.
 pub fn helper(args: &[String]) -> i32 {
-    let usage = "usage: zyperos-installer --write update|fresh CARD SOURCE CARD_BYTES PICO8|- BOARD|- HANDHELD|- HOME|- [CLOSED...]";
-    let (Some(action), Some(card), Some(source), Some(card_bytes), Some(pico8), Some(board), Some(handheld), Some(home)) = (
+    let usage = "usage: zyperos-installer --write update|fresh CARD SOURCE CARD_BYTES PICO8|- BOARD|- HANDHELD|- HOME|- verify|no-verify [CLOSED...]";
+    let (Some(action), Some(card), Some(source), Some(card_bytes), Some(pico8), Some(board), Some(handheld), Some(home), Some(verify)) = (
         args.first().and_then(|a| Action::parse(a)),
         args.get(1),
         args.get(2).map(PathBuf::from),
@@ -381,13 +420,18 @@ pub fn helper(args: &[String]) -> i32 {
         args.get(5).map(String::as_str),
         args.get(6).map(String::as_str),
         args.get(7).map(|a| home_from_arg(a)),
+        args.get(8).and_then(|a| match a.as_str() {
+            VERIFY => Some(true),
+            NO_VERIFY => Some(false),
+            _ => None,
+        }),
     ) else {
         eprintln!("{usage}");
         return 2;
     };
     let pico8 = (pico8 != NO_PICO8).then(|| PathBuf::from(pico8));
     let board = (board != NO_BOARD).then_some(board);
-    if board.is_some_and(|b| !crate::r36s::writes(b) && !crate::panels::writes(b) && b != crate::cards::KEEP) {
+    if board.is_some_and(|b| !crate::r36s::writes(b) && !crate::panels::writes(b) && b != crate::cards::KEEP && b != crate::cards::KEEP_MOTOR) {
         eprintln!("{usage}");
         return 2;
     }
@@ -396,7 +440,7 @@ pub fn helper(args: &[String]) -> i32 {
         eprintln!("{usage}");
         return 2;
     }
-    let files: Vec<PathBuf> = args.iter().skip(8).map(PathBuf::from).collect();
+    let files: Vec<PathBuf> = args.iter().skip(9).map(PathBuf::from).collect();
     let mut last = std::time::Instant::now();
     let mut last_word = "";
     let mut progress = |p: Progress| {
@@ -410,11 +454,17 @@ pub fn helper(args: &[String]) -> i32 {
             | Progress::Pico8Check { .. }
             | Progress::PortMaster { .. }
             | Progress::PortMasterCopy { .. }
-            | Progress::PortMasterCheck { .. } => return,
+            | Progress::PortMasterCheck { .. }
+            | Progress::GameCopy { .. }
+            | Progress::GameMake { .. }
+            | Progress::GameArt { .. }
+            | Progress::Migrating { .. } => return,
             Progress::Reading { done, total } => ("reading", done, total),
             Progress::Pico8 { done, total } => ("pico8", done, total),
             Progress::Writing { done, total } => ("writing", done, total),
             Progress::Checking { done, total } => ("checking", done, total),
+            Progress::Formatting { done, total } => ("formatting", done, total),
+            Progress::Seed { done, total } => ("seed", done, total),
         };
         if word != last_word || done == total || last.elapsed().as_millis() >= 200 {
             println!("{word} {done} {total}");
@@ -428,7 +478,7 @@ pub fn helper(args: &[String]) -> i32 {
     let closed = needed_by(&source, &mut |done, total| progress(Progress::Reading { done, total }))
         .map(|list| crate::closed::Fetched { list, files });
     match closed.and_then(|closed| {
-        write_here(card, action, &source, card_bytes, &closed, pico8.as_deref(), board, handheld, &home, &mut progress, &never)
+        write_here(card, action, &source, card_bytes, &closed, pico8.as_deref(), board, handheld, &home, verify, &mut progress, &never)
     }) {
         Ok(()) => {
             println!("ok");
@@ -462,12 +512,13 @@ mod tests {
         assert!(matches!(parse_line("checking 20 20"), Some(Line::Progress(Progress::Checking { done: 20, total: 20 }))));
         assert!(matches!(parse_line("pico8 0 2"), Some(Line::Progress(Progress::Pico8 { done: 0, total: 2 }))));
         assert!(matches!(parse_line("ok"), Some(Line::Done(Ok(())))));
-        match parse_line("error This card's partitions aren't where") {
-            Some(Line::Done(Err(e))) => assert_eq!(e, "This card's partitions aren't where"),
+        match parse_line("error This card's partitions are not where") {
+            Some(Line::Done(Err(e))) => assert_eq!(e, "This card's partitions are not where"),
             _ => panic!(),
         }
         assert!(parse_line("something else").is_none());
         assert_eq!(Action::parse("fresh").map(Action::word), Some("fresh"));
+        assert_eq!(Action::parse("fresh-later").map(Action::word), Some("fresh-later"));
         assert_eq!(Action::parse("update").map(Action::word), Some("update"));
     }
 

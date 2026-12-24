@@ -5,7 +5,8 @@
 /* Rename, from a game's details page (DESIGN.md 11.41): the game's file, or
  * its folder for a game that is one, and everything the launcher, Diatom and
  * the cores find by its name - its saves, its states and Auto, its cover,
- * its video snap and Before's cover, its cached achievement set, a zipped
+ * its video snap and Before's cover, its cached achievement set, the
+ * installer's backups of its saves and states (gd_backups), a zipped
  * DS game's unpacked copy and its tag (src/dscache.h), the
  * EmulationStation pictures and video named after it and its gamelist.xml
  * entry (src/esmedia.h) - and its rows in the card's library database:
@@ -67,7 +68,8 @@ typedef enum {
 	GR_TAKEN,        /* another game, or a file one of the paths would take */
 	GR_KEEPS_NAME,   /* an arcade set, a BIOS set, a port */
 	GR_GONE,         /* the game's own file is not on the card */
-	GR_TOO_MANY,     /* more paths than a plan holds; a path too long */
+	GR_TOO_MANY,     /* more paths than a plan holds; a path too long; a
+	                  * folder of its backups that can't be read */
 	GR_NOT_SAVED     /* gr_shown_set: the library would not take it */
 } gr_why;
 

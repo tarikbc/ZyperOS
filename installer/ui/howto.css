@@ -1,0 +1,110 @@
+/* The step-by-step pages' warnings, each opening a window that shows how to fix it (howto.js; the user, 2026-12-23) */
+.lk-ways{display:grid;gap:8px;margin:16px 0 18px}
+.lk-way{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 16px;border:1px solid var(--edge);border-radius:12px}
+.lk-way b{font-weight:600}
+.lk-way p{margin:3px 0 0;color:var(--text-dim);font-size:14px}
+.lk-way .src-btn{flex:none;white-space:nowrap}
+.lk-or{justify-self:center;color:var(--text-dim);font-size:13px}
+.lk-say{all:unset;cursor:pointer;color:color-mix(in srgb,var(--stop) 60%,#fff);font-weight:600}
+.lk-say u{text-underline-offset:3px}
+.lk-say:hover{color:#fff}
+.lk-say:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px;border-radius:4px}
+.lk{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgb(0 0 0/.6)}
+.lk-card{position:relative;width:min(560px,calc(100vw - 40px));max-height:calc(100vh - 30px);overflow:auto;box-sizing:border-box;padding:22px 26px 20px;border:1.5px solid var(--edge);border-radius:18px;background:#1d201e;color:var(--text)}
+.lk h3{margin:0 40px 0 0;font-size:20px}
+.lk .why{margin:8px 0 0;font-size:15px;color:var(--text-soft)}
+.lk .x{position:absolute;top:14px;right:16px}
+.lk svg.pic{display:block;width:100%;height:290px;margin:12px 0 8px}
+.lk ol{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px}
+.lk li{display:flex;align-items:center;gap:12px;padding:7px 12px;border-radius:10px;font-size:16px;color:var(--text-soft);transition:background-color .35s,color .35s}
+.lk li i{font-style:normal;flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--edge);font-size:14px;font-weight:600;transition:background-color .35s,color .35s}
+.lk li.on{background:color-mix(in srgb,var(--accent-ink) 14%,transparent);color:var(--text)}
+.lk li.on i{background:var(--accent-ink);color:#111412;border-color:transparent}
+.lk .note{margin:12px 0 0;font-size:14px;color:var(--text-soft)}
+.lk .foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:18px}
+.lk .wait{flex:1;color:var(--text-soft);font-size:15px}
+.lk .wait.ok{color:var(--accent-ink);font-weight:600}
+.lk-any text{font-family:inherit;font-weight:600}
+.lk-any .lk-rd{fill:#2c302d;stroke:#4a504b;stroke-width:2}
+.lk-any .lk-slot{fill:#050605;stroke:#5c635d;stroke-width:1.5}
+.lk-any .lk-bd{fill:var(--raised);stroke:var(--accent-ink);stroke-width:4}
+.lk-any .lk-ms .lk-bd{stroke-width:2.2}
+.lk-any .lk-lb{fill:var(--mark)}
+.lk-any.other .lk-bd{stroke:var(--light)}
+.lk-any.other .lk-lb{fill:hsl(var(--lk-hue) 50% 62%)}
+.lk .lk-any .lt{fill:#111412;font-size:20px;font-weight:700;text-anchor:middle}
+/* (the card to put in again is not a locked one) */
+.lk-s-reseat .lk-cd .lksw{transform:translateY(-16px)}
+.lk-any .lk-tr{fill:#0f1110}
+.lk-any .lksw{fill:#f4f4ee}
+.lk-any .lk-rib{stroke:#565d57;stroke-width:1.5}
+.lk-any .lk-ar{fill:none;stroke:var(--accent-ink);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.lk-any .lk-st{font-size:16px;text-anchor:middle}
+.lk-any .lk-st.l{fill:color-mix(in srgb,var(--stop) 60%,#fff)}
+.lk-any .lk-st.u{fill:var(--accent-ink)}
+.lk-any .lk-glass{fill:#141715;stroke:#c9cec8;stroke-width:3}
+.lk-any .lk-ln{stroke:#c9cec8;stroke-width:1.5;fill:none}
+.lk-any .lk-hh{fill:#eceeeb}
+.lk-any .lk-scr{fill:#101211}
+.lk-any .lk-lcd{fill:#c9c7c0}
+.lk-any .lk-ps{fill:#111412;font-size:13px}
+.lk-any .lk-ln2{fill:#8a8c86}
+.lk-any .lk-tiles rect{fill:#7d7a90}
+.lk-any .lk-pr{fill:#f4f4ee;font-size:11px}
+.lk-any .lk-ring{fill:#dfe2de;stroke:#b9bdb8}
+.lk-any .lk-cap2{fill:#1d201e}
+.lk-any .lk-abxy text{font-size:9px;text-anchor:middle}
+.lk-any .bx{fill:#6d9bf0}
+.lk-any .by{fill:#69c26f}
+.lk-any .ba{fill:#ee6c6c}
+.lk-any .bb{fill:#e6bb62}
+.lk-any .lk-key{fill:#262a28}
+.lk-any .lk-gold{fill:#cfae62}
+.lk-any .lk-cap{fill:var(--text-soft);font-size:14px;text-anchor:middle}
+.lk-card { font-family: inherit; }
+.lk-card.must { border: 2px solid var(--stop); animation: pb-glow 2s ease-in-out infinite; }
+.lk-stop { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; color: var(--stop-ink); font-size: 18px; font-weight: 700; }
+.lk .lk-no { margin: 0 0 4px; color: var(--stop-ink); font-weight: 600; }
+/* a warning that opens one: its own words, and what a click does */
+.lk-say { all: unset; cursor: pointer; color: var(--warning); font-weight: 600; } .lk-say u { text-underline-offset: 3px; } .lk-say:hover { color: var(--text); } .lk-say:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; border-radius: 4px; }
+.tile.how, .row.how { cursor: pointer; } .row.how > :is(.mark-glyph, .tile-scene), .row.how b { opacity: .45; } .tile.how > :is(b, .keeps, .mark-glyph, .tile-scene) { opacity: .45; }
+.su-card-pic .lk-mini { display: block; height: 96px !important; width: 61px !important; max-width: none; margin: 0 auto; }
+/* the backup step: where it's saved, and what stops it */
+.wf-wait > .pb { align-self: stretch; margin-bottom: 10px; text-align: left; } .wf-wait .pb small { margin: 0; }
+.bk-at { align-self: stretch; display: flex; align-items: center; gap: 14px; margin: 8px 0 6px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: var(--radius-row); background: var(--ground); text-align: left; }
+.bk-at > svg { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--text-soft); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .bk-at > div { flex: 1; min-width: 0; display: grid; gap: 2px; } .bk-at span { color: var(--text-dim); font-size: 13px; } .bk-at b { color: var(--text); font-weight: 600; overflow-wrap: anywhere; } .bk-at.no .bk-f { color: var(--stop-ink); } .bk-at .src-btn { flex: none; white-space: nowrap; }
+.imp-rd-room.bad::before { content: "\26A0  "; } .imp-rd-room.bad::after { content: "Show how to fix it\2026"; margin-left: 6px; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; } .imp-rd-room.bad:hover::after { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .lk-card.must { animation: none; box-shadow: 0 0 16px 2px rgb(from var(--stop) r g b / calc(.6 * var(--stop-glow))); } }
+
+/* A migration's Review: the games the card has already (migration.js, thereBox) */
+.th-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 6px}
+.th-seg{display:inline-flex;flex:none;border:1px solid var(--edge);border-radius:9px;overflow:hidden}
+.th-seg button{min-height:28px;margin:0;padding:0 14px;border:0;border-radius:0;background:none;box-shadow:none;font-size:13px;font-weight:600;color:var(--text-dim);transition:background-color .2s,color .2s}
+.th-seg button[aria-pressed="true"]{background:var(--raised);color:var(--text)}
+.th-seg button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.th-l{padding:4px 12px;border-radius:10px;background:var(--ground)}
+.th-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:baseline;padding:6px 0;font-size:13px}
+.th-r+.th-r,.th-more{border-top:1px solid var(--edge)}
+.th-r b,.th-r i{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.th-r b{font-weight:600}.th-r i{font-style:normal;color:var(--text-dim)}
+.th-w{display:grid;justify-items:end;color:var(--text-dim);white-space:nowrap}.th-w>*{grid-area:1/1;transition:opacity .25s}
+.th-w .y,.th.over .th-w .n{opacity:0}.th.over .th-w .y{opacity:1;color:var(--text)}
+.th-more{display:flex;justify-content:flex-end;padding:7px 0 5px}.th-more button{min-height:28px;padding:0 12px;font-size:13px}
+.th-d{display:flex;flex-direction:column;gap:12px;width:min(660px,calc(100vw - 40px));height:min(680px,calc(100vh - 60px));padding:22px;box-sizing:border-box}
+.th-d .th-top{margin:0}.th-d input{width:100%;box-sizing:border-box;font:inherit;font-size:var(--meta);color:var(--text);background:var(--surface);border:var(--frame) solid var(--edge);border-radius:var(--radius-row);padding:7px 11px}.th-d .th-l{flex:1;min-height:0;overflow-y:auto}
+.th-r.sys{grid-template-columns:minmax(0,1fr) 104px 200px;content-visibility:auto;contain-intrinsic-height:auto 31px}
+.th-f{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--text-dim)}
+/* and its BIOS list: the row's files under it */
+#mig-list .bf-row .gt-name{padding-left:20px}
+#mig-list .bf-row.miss .gt-title,#mig-list .bf-lost,.imp-miss{color:var(--later,var(--warning))}
+#mig-list .bf-note{margin-left:8px;color:var(--accent-ink);font-size:var(--meta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mig-list .bf-lost{margin-left:8px;font-size:var(--meta);white-space:nowrap}
+#mig-list .bf-add{flex:none;min-height:0;height:28px;margin:0 0 0 auto;padding:0 12px;font-size:13px;white-space:nowrap}
+#mig-list [data-duo-row="bios"]{cursor:pointer}
+/* the smallest window: Migration Settings' buttons and amounts line up */
+.imp-thin{display:none}
+@media (max-width:759px){.sum-row.imp-row:not(.imp-heads){grid-template-columns:164px minmax(0,1fr) 150px}.sum-row.imp-row .sum-s{text-align:right}.imp-row .sum-v>:first-child:has(+.one-row){flex:0 1 128px}.imp-wide{display:none}.imp-thin{display:inline}}
+#mig-list .bf-row .gt-title,#mig-list .bf-row .bf-note{flex:none}
+#mig-list .bf-row .gt-count{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:759px){#mig-list .bf-row:has(.bf-note:not(:empty)) .gt-count{display:none}}
+/* Review's buttons stay in sight where the window is lower than it is */
+.imp-rev .sa-acts{position:sticky;bottom:-18px;z-index:2;margin:0 -22px -18px;padding:12px 22px 18px;background:inherit}

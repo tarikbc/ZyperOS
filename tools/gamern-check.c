@@ -108,7 +108,7 @@ static bool rename_game(const shelf *s, const char *file, const char *to, gr_why
 	static game_list lists[NSHELVES];
 	static gd_other others[512];
 	int no = 0, i, k;
-	gd_card card = { roms, saves, states, cheats, false };
+	gd_card card = { roms, saves, states, cheats, false, true };
 	const game_entry *me = NULL;
 
 	for (i = 0; i < NSHELVES; i++) {
@@ -280,6 +280,38 @@ int main(void)
 	CHECK(db_has(db_lib(), "sess.100.100.GB\tTetris DX Test.gb") && db_has(db_lib(), "sess.200.200.GB\tTetris DX Test.gb"));
 	CHECK(!db_has(db_lib(), "sess.100.100.GB\tTetris (World).gb"));
 	CHECK(db_has(db_lib(), "sess.300.300.GBC\tTetris (World).gbc"));       /* the other's */
+
+	printf("its saves in the console's folder, its clock and the installer's backups:\n");
+	put("Roms/Game Boy/Pokemon Gold.gb", "rom");
+	put("Saves/Game Boy/Pokemon Gold.srm", "save");
+	put("Saves/Game Boy/Pokemon Gold.rtc", "clock");
+	put("Saves/Game Boy/Pokemon Gold.srm.bak", "older");
+	put("Saves/Game Boy/Pokemon Gold.srm.bak3", "oldest");                    /* .bak2 restored */
+	put("Saves/Pokemon Gold.rtc", "flat clock");
+	put("Saves/Pokemon Gold.srm.bak", "flat older");
+	put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.state.bak", "state older");
+	put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.bmp.bak", "picture older");
+	/* not its backups: another game's, and names that only start like one */
+	put("Saves/Game Boy/Pokemon Gold (Rev 1).srm.bak", "the other's");
+	put("Saves/Game Boy/Pokemon Gold.srm.bak1", "not a backup");
+	put("Saves/Game Boy/Pokemon Gold.srm.bakup", "not a backup");
+	put("Saves/Game Boy/Pokemon Gold.srm.bak02", "not a backup");
+	CHECK(rename_game(&GB, "Pokemon Gold.gb", "Pokemon Gold Test", &why, &done) && why == GR_OK);
+	CHECK(!done.failed && !done.copied);
+	CHECK(there("Saves/Game Boy/Pokemon Gold Test.srm") && !there("Saves/Game Boy/Pokemon Gold.srm"));
+	CHECK(there("Saves/Game Boy/Pokemon Gold Test.rtc") && !there("Saves/Game Boy/Pokemon Gold.rtc"));
+	CHECK(there("Saves/Game Boy/Pokemon Gold Test.srm.bak") && there("Saves/Game Boy/Pokemon Gold Test.srm.bak3"));
+	CHECK(!there("Saves/Game Boy/Pokemon Gold.srm.bak") && !there("Saves/Game Boy/Pokemon Gold.srm.bak3"));
+	CHECK(there("Saves/Pokemon Gold Test.rtc") && !there("Saves/Pokemon Gold.rtc"));
+	CHECK(there("Saves/Pokemon Gold Test.srm.bak") && !there("Saves/Pokemon Gold.srm.bak"));
+	CHECK(there("shared/.zyperos/Game Boy/Pokemon Gold Test.gb.1.state.bak") &&
+	      there("shared/.zyperos/Game Boy/Pokemon Gold Test.gb.1.bmp.bak"));
+	CHECK(there("Saves/Game Boy/Pokemon Gold (Rev 1).srm.bak") && there("Saves/Game Boy/Pokemon Gold.srm.bak1") &&
+	      there("Saves/Game Boy/Pokemon Gold.srm.bakup") && there("Saves/Game Boy/Pokemon Gold.srm.bak02"));
+	/* a backup under the new name already there: refused, nothing moved */
+	put("Saves/Game Boy/Lone Test.srm.bak", "someone else's");
+	CHECK(!rename_game(&GB, "Pokemon Gold Test.gb", "Lone Test", &why, &done) && why == GR_TAKEN);
+	CHECK(there("Saves/Game Boy/Pokemon Gold Test.srm.bak") && there("Roms/Game Boy/Pokemon Gold Test.gb"));
 
 	printf("refused, nothing moved:\n");
 	CHECK(!rename_game(&GB, "Tetris DX Test.gb", "a/b", &why, &done) && why == GR_BAD_NAME);

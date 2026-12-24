@@ -17,6 +17,7 @@
 # ScreenScraper credentials: the developer pair the build compiles in, and the
 # account check-ss logs in with. Read by the Makefile and tools/ss-check.c.
 /.screenscraper.env
+/.tmdb.env
 
 # Python
 __pycache__/

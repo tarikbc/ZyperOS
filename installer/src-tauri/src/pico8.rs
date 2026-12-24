@@ -75,6 +75,8 @@ pub struct Chosen {
     pub version: String,
     /// Why it can't be used, in the page's words; None when it can
     pub refused: Option<String>,
+    /// What goes on the card: its files' bytes (0 when refused)
+    pub bytes: u64,
 }
 
 /// PICO-8 out of the zip, checked: the files for the card, by their names
@@ -263,11 +265,14 @@ pub fn look(path: &Path) -> Chosen {
     // Its real path, so the helper (which follows no link) opens this one
     let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let (version, refused) = match load(&path) {
-        Ok(p) => (p.version, None),
-        Err(e) => (String::new(), Some(e)),
+    let (version, refused, bytes) = match load(&path) {
+        Ok(p) => {
+            let bytes = p.files.iter().map(|f| f.1.len() as u64).sum();
+            (p.version, None, bytes)
+        }
+        Err(e) => (String::new(), Some(e), 0),
     };
-    Chosen { path: path.to_string_lossy().into_owned(), name, version, refused }
+    Chosen { path: path.to_string_lossy().into_owned(), name, version, refused, bytes }
 }
 
 /// Which PICO-8 a mounted games partition has in Bios/PICO-8: its
@@ -358,8 +363,8 @@ pub fn copy_to(
             let back = read_back(&part(&dir, name)).map_err(|e| format!("Reading {name} back from the card: {e}"))?;
             if sum(&back) != sum(bytes) {
                 return Err(format!(
-                    "The card didn't read back {name} as the zip has it. The card may be failing: try again, or \
-                     another card."
+                    "The card did not read back {name} as the zip has it. The card may be failing: try again, or \
+                     use another card."
                 ));
             }
         }
@@ -770,8 +775,8 @@ pub(crate) mod tests {
             .unwrap();
         let full = px2boot(4, 3 << 20);
         let e = crate::closed::into_boot(full, &[(FOLDER, &p.files)]).unwrap_err();
-        assert!(e.starts_with("Your PICO-8 doesn't fit in the card image's boot partition: it needs 1."), "{e}");
-        assert!(e.contains("Add PICO-8") && e.ends_with("Nothing was written."), "{e}");
+        assert!(e.starts_with("Your PICO-8 does not fit in the card image's boot partition: it needs 1."), "{e}");
+        assert!(e.contains("Add games and files") && e.ends_with("Nothing was written."), "{e}");
         // With room for it, it goes
         let roomy = px2boot(4, 1 << 20);
         let boot = crate::closed::into_boot(roomy, &[(FOLDER, &p.files)]).unwrap();

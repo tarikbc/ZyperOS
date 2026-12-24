@@ -1,0 +1,234 @@
+{
+ "page": 1,
+ "results": [
+  {
+   "adult": false,
+   "backdrop_path": "/8MUZz7oPXQftFTslZpRP3CVMOoq.jpg",
+   "genre_ids": [
+    18,
+    878,
+    9648
+   ],
+   "id": 329865,
+   "title": "Arrival",
+   "original_language": "en",
+   "original_title": "Arrival",
+   "overview": "Taking place after alien crafts land around the world, an expert linguist is recruited by the military to determine whether they come in peace or are a threat.",
+   "popularity": 28.4246,
+   "poster_path": "/pEzNVQfdzYDzVK0XqxERIw2x2se.jpg",
+   "release_date": "2016-11-10",
+   "softcore": false,
+   "video": false,
+   "vote_average": 7.639,
+   "vote_count": 20413,
+   "media_type": "movie"
+  },
+  {
+   "adult": false,
+   "backdrop_path": "/dbFQUKS3jBOR61dQ3VDOk7FJff8.jpg",
+   "genre_ids": [
+    878,
+    53,
+    9648
+   ],
+   "id": 10547,
+   "title": "The Arrival",
+   "original_language": "en",
+   "original_title": "The Arrival",
+   "overview": "Zane Ziminski is an astrophysicist who receives a message that seems to have extraterrestrial origins. Eerily soon after his discovery, Zane is fired. He then embarks on a search to determine the origins of the transmission that leads him into a Hitchcockian labyrinth of paranoia and intrigue.",
+   "popularity": 3.0631,
+   "poster_path": "/4H3VwvIQC1dsMFb2DEGZpbS0JiI.jpg",
+   "release_date": "1996-05-31",
+   "softcore": false,
+   "video": false,
+   "vote_average": 6.045,
+   "vote_count": 909,
+   "media_type": "movie"
+  },
+  {
+   "adult": false,
+   "id": 3498142,
+   "name": "Azhar Arrival",
+   "original_name": "Azhar Arrival",
+   "popularity": 0.1212,
+   "media_type": "person",
+   "gender": 2,
+   "known_for_department": "Acting",
+   "profile_path": "/h3quu2Uf52iYtSa9Yhvq9GPtbRv.jpg",
+   "known_for": [
+    {
+     "adult": false,
+     "backdrop_path": "/xKCpH9xF4JReTL5NsWm4wtafPQP.jpg",
+     "id": 963954,
+     "title": "123 Hugs",
+     "original_title": "123 Peluk",
+     "overview": "If hugs are tangible why am I hugging the void",
+     "poster_path": "/lfgmWyWWV3WPJ53jxWUQa3NtJ8f.jpg",
+     "media_type": "movie",
+     "original_language": "en",
+     "genre_ids": [],
+     "popularity": 0.3641,
+     "release_date": "2022-05-11",
+     "softcore": false,
+     "video": false,
+     "vote_average": 6.3,
+     "vote_count": 11
+    },
+    {
+     "adult": false,
+     "backdrop_path": null,
+     "id": 960216,
+     "title": "Spoken",
+     "original_title": "Ucap",
+     "overview": "A dystopian tale inspired by the director’s dream. Featuring 3 figures portraying emotions that change constantly in a dream. Tells the story of explorers who wanted to study languages in every corner of the country. Their voyage was halted when a figure said “freeze”, trapping them in the frozen space.",
+     "poster_path": "/v9gLGHeY32dhftAz3hj4SPOE5Gd.jpg",
+     "media_type": "movie",
+     "original_language": "en",
+     "genre_ids": [
+      14
+     ],
+     "popularity": 0.2867,
+     "release_date": "2023-05-12",
+     "softcore": false,
+     "video": false,
+     "vote_average": 0.0,
+     "vote_count": 0
+    },
+    {
+     "adult": false,
+     "backdrop_path": null,
+     "id": 1036482,
+     "title": "tetra",
+     "original_title": "tetra",
+     "overview": "for the devil who cried underwater",
+     "poster_path": "/hYU6Leabggo99y2EflJdCcNyKGg.jpg",
+     "media_type": "movie",
+     "original_language": "en",
+     "genre_ids": [],
+     "popularity": 0.3636,
+     "release_date": "",
+     "softcore": false,
+     "video": false,
+     "vote_average": 0.0,
+     "vote_count": 0
+    }
+   ]
+  },
+  {
+   "adult": false,
+   "id": 5785338,
+   "name": "Azhar Arrival",
+   "original_name": "Azhar Arrival",
+   "popularity": 0.0266,
+   "media_type": "person",
+   "gender": 0,
+   "known_for_department": "Sound",
+   "profile_path": null,
+   "known_for": [
+    {
+     "adult": false,
+     "backdrop_path": "/zEoLv7gO3leqPcywdvSu47JvMjJ.jpg",
+     "id": 1568570,
+     "title": "Sharp Objects",
+     "original_title": "Sharp Objects",
+     "overview": "‘Sharp Objects’ follows the forgotten story of the Klungkung keris back to its origins and to its post-colonial relevance to Bali today, tracing the looting of the keris to modern day tourism in Bali. The film juxtaposes the 'knowledge' of colonial archives against community-based knowledge and mythology, convoluting the understanding of what is preserved, what is dead and what is lost. The artists apply a tangible intervention on the photochemical material they use for the film. This time consuming approach embodies the narrative of the labor intensive iron forging craftmanship of a keris blacksmith.",
+     "poster_path": "/6CEJ1y6SWg49jkMseTlZ8X01z3o.jpg",
+     "media_type": "movie",
+     "original_language": "id",
+     "genre_ids": [
+      99
+     ],
+     "popularity": 0.2473,
+     "release_date": "2025-11-21",
+     "softcore": false,
+     "video": false,
+     "vote_average": 0.0,
+     "vote_count": 0
+    }
+   ]
+  },
+  {
+   "adult": false,
+   "backdrop_path": null,
+   "genre_ids": [
+    12
+   ],
+   "id": 696430,
+   "title": "Arrival",
+   "original_language": "en",
+   "original_title": "Arrival",
+   "overview": "After an alien escapes from a government facility, a town is sent into chaos trying to capture it.",
+   "popularity": 0.2681,
+   "poster_path": "/56PZVQtSvrzdGCHv6AKHLljk7aR.jpg",
+   "release_date": "2018-12-20",
+   "softcore": false,
+   "video": false,
+   "vote_average": 7.5,
+   "vote_count": 2,
+   "media_type": "movie"
+  },
+  {
+   "adult": false,
+   "backdrop_path": null,
+   "genre_ids": [],
+   "id": 683330,
+   "title": "Arrival",
+   "original_language": "en",
+   "original_title": "Arrival",
+   "overview": "A young boy awaits the arrival of Halley’s Comet and his older brother.",
+   "popularity": 0.4648,
+   "poster_path": null,
+   "release_date": "1986-01-01",
+   "softcore": false,
+   "video": false,
+   "vote_average": 7.0,
+   "vote_count": 1,
+   "media_type": "movie"
+  },
+  {
+   "adult": false,
+   "backdrop_path": "/6mKbzl17vk7sXpPtPaxE0NiBRkm.jpg",
+   "genre_ids": [
+    16,
+    18,
+    10749
+   ],
+   "id": 472349,
+   "title": "Arrival",
+   "original_language": "en",
+   "original_title": "Arrival",
+   "overview": "This traditionally animated film tells the journey of how a young boy's personal discovery affects the long-distance relationship he keeps with his mother.",
+   "popularity": 0.5287,
+   "poster_path": "/yRkKfIrNQRqX2MIzckFNAtGWEOd.jpg",
+   "release_date": "2016-05-25",
+   "softcore": false,
+   "video": false,
+   "vote_average": 5.3,
+   "vote_count": 9,
+   "media_type": "movie"
+  },
+  {
+   "adult": false,
+   "backdrop_path": "/le25CWz6PgfQwYEWnXroS26L5jo.jpg",
+   "genre_ids": [
+    18,
+    10751
+   ],
+   "id": 1567483,
+   "title": "The Arrival",
+   "original_language": "en",
+   "original_title": "The Arrival",
+   "overview": "When long-lost brothers Raheem and Tom meet for the first time, the feeling is miraculous. But as they grow closer, their lives start to unravel.",
+   "popularity": 0.683,
+   "poster_path": null,
+   "release_date": "2027-01-22",
+   "softcore": false,
+   "video": false,
+   "vote_average": 0.0,
+   "vote_count": 0,
+   "media_type": "movie"
+  }
+ ],
+ "total_pages": 11,
+ "total_results": 219
+}

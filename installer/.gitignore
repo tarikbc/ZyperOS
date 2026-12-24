@@ -7,11 +7,14 @@
 # Planning notes stay out of the repository
 docs/superpowers/
 .superpowers/
+# installer/tools/ffmpeg.sh builds and downloads here
+/src-tauri/ffmpeg/
 
 # The page's files from the rest of the repository: tools/design-files.py
 # copies them in before every build, from design/, res/web and site/
 /ui/fonts/
 /ui/3d/
+/ui/px/
 /ui/zyper.svg
 /ui/zyper-wrong.svg
 /ui/zyper-land.svg

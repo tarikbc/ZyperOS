@@ -160,6 +160,76 @@ static void outside(gd_plan *p, const char *what)
 	snprintf(p->bad, sizeof p->bad, "%s", what);
 }
 
+/* A backup's ending after the file's own name: .bak, or .bak and a number
+ * from 2 written plainly, as the installer counts them (cardsaves.rs) */
+static bool bak_end(const char *e)
+{
+	if (strncmp(e, ".bak", 4)) return false;
+	e += 4;
+	if (!*e) return true;
+	if (*e == '0' || !strcmp(e, "1")) return false;
+	for (; *e; e++)
+		if (*e < '0' || *e > '9') return false;
+	return true;
+}
+
+int gd_backups(const char *dir, const char *const *names, int n,
+               void (*got)(void *ctx, int which, const char *entry), void *ctx)
+{
+	DIR *dh = card2io_opendir(dir);
+	struct dirent *e;
+	int found = 0, i;
+
+	if (!dh) return errno == ENOENT ? 0 : -1;
+	for (;;) {
+		errno = 0;
+		if (!(e = readdir(dh))) break;
+		for (i = 0; i < n; i++) {
+			size_t l = strlen(names[i]);
+
+			if (strncasecmp(e->d_name, names[i], l) || !bak_end(e->d_name + l)) continue;
+			got(ctx, i, e->d_name);
+			found++;
+			break;
+		}
+	}
+	if (errno) found = -1;
+	closedir(dh);
+	return found;
+}
+
+static void too_long_dir(gd_plan *p, const char *dir)
+{
+	if (p->why != GD_OK) return;
+	p->why = GD_TOO_MANY;
+	snprintf(p->bad, sizeof p->bad, "%.*s", GD_PATH - 1, dir);
+}
+
+/* Delete's: each backup a path of the plan */
+typedef struct {
+	gd_plan    *p;
+	const char *dir;
+} bak_del;
+
+static void bak_add(void *ctx, int which, const char *entry)
+{
+	bak_del *b = ctx;
+
+	(void)which;
+	plan_add(b->p, GD_FILE, "%s/%s", b->dir, entry);
+}
+
+static void backups_add(gd_plan *p, const char *dir, const char *const *names, int n)
+{
+	bak_del b = { p, dir };
+
+	if (p->why != GD_OK) return;
+	if (gd_backups(dir, names, n, bak_add, &b) < 0 && p->why == GD_OK) {
+		p->why = GD_TOO_MANY;
+		snprintf(p->bad, sizeof p->bad, "%s", dir);
+	}
+}
+
 /* What the states folder calls a game: its launch file's base, or on a
  * hooked shelf its folder's name, and a PSP game's folder name for its
  * EBOOT.PBP (persist_base in main.c) */
@@ -527,8 +597,12 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 	} else if (shares_stem(others, nothers, stem)) {
 		p->kept++;
 	} else {
-		static const char *const FLAT[] = { "srm", "sav", "dsv" };
+		/* and a cartridge's clock beside its save, which Diatom keeps
+		 * there too (src/syncd.c's syncd_save_dir reads both places) */
+		static const char *const FLAT[] = { "srm", "sav", "dsv", "rtc" };
 		static const char *const SYS[] = { "srm", "rtc" };
+		char flat[4][LIB_NAME + 8], sys[2][LIB_NAME + 8], dir[GD_PATH];
+		const char *names[4];
 
 		for (i = 0; i < sizeof FLAT / sizeof FLAT[0]; i++)
 			plan_add(p, GD_FILE, "%s/%s.%s", card->saves, stem, FLAT[i]);
@@ -536,6 +610,22 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 		 * (src/syncd.h's syncd_save_dir) */
 		for (i = 0; i < sizeof SYS / sizeof SYS[0]; i++)
 			plan_add(p, GD_FILE, "%s/%s/%s.%s", card->saves, g->folder, stem, SYS[i]);
+		/* and the installer's backups of each (gd_backups) */
+		if (card->backups) {
+			for (i = 0; i < sizeof FLAT / sizeof FLAT[0]; i++) {
+				snprintf(flat[i], sizeof flat[i], "%s.%s", stem, FLAT[i]);
+				names[i] = flat[i];
+			}
+			backups_add(p, card->saves, names, (int)(sizeof FLAT / sizeof FLAT[0]));
+			for (i = 0; i < sizeof SYS / sizeof SYS[0]; i++) {
+				snprintf(sys[i], sizeof sys[i], "%s.%s", stem, SYS[i]);
+				names[i] = sys[i];
+			}
+			if (snprintf(dir, sizeof dir, "%s/%s", card->saves, g->folder) >= (int)sizeof dir)
+				too_long_dir(p, dir);
+			else
+				backups_add(p, dir, names, (int)(sizeof SYS / sizeof SYS[0]));
+		}
 		if (!strcmp(core, "fbneo")) {
 			static const char *const FB[] = { "nv", "hi", "fs", "memcard" };
 
@@ -577,6 +667,22 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 		for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
 			plan_add(p, GD_FILE, "%s/%s/%s.%s.state", card->states, g->folder, sbase, SLOTS[i]);
 			plan_add(p, GD_FILE, "%s/%s/%s.%s.bmp", card->states, g->folder, sbase, SLOTS[i]);
+		}
+		/* and the installer's backups of each, a state's picture's with it */
+		if (card->backups) {
+			char nm[2 * (sizeof SLOTS / sizeof SLOTS[0])][LIB_PATH + 16], dir[GD_PATH];
+			const char *names[2 * (sizeof SLOTS / sizeof SLOTS[0])];
+
+			for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
+				snprintf(nm[2 * i], sizeof nm[0], "%s.%s.state", sbase, SLOTS[i]);
+				snprintf(nm[2 * i + 1], sizeof nm[0], "%s.%s.bmp", sbase, SLOTS[i]);
+				names[2 * i] = nm[2 * i];
+				names[2 * i + 1] = nm[2 * i + 1];
+			}
+			if (snprintf(dir, sizeof dir, "%s/%s", card->states, g->folder) >= (int)sizeof dir)
+				too_long_dir(p, dir);
+			else
+				backups_add(p, dir, names, (int)(2 * (sizeof SLOTS / sizeof SLOTS[0])));
 		}
 		/* and the language a DS game's Auto was left in (src/dsresume.h) */
 		plan_add(p, GD_FILE, "%s/%s/%s.auto.lang", card->states, g->folder, sbase);

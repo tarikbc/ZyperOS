@@ -52,6 +52,24 @@ rm -r "$T/sys/class/block/mmcblk0p4" "$T/sys/class/block/mmcblk0p5"
 [ -z "$(place)" ] && grep -q "no root B" "$T/kmsg" && ok "no root B: no games partition, and why" ||
 	bad "no root B: '$(place)'"
 
+# The clock set back from TrimUI's 2076 at any start whose RTC reads past
+# 2070 (clock_once), not only the start that makes the games partition:
+# ZyperOS Installer can make that partition itself
+wrong() { (DATAPART_TEST=1 SYS=$T/sys RTC=$T/rtc; . "$ROOT/plastron/buildroot/board/brick/rootfs-overlay/etc/init.d/datapart"; BUILT=$1; clock_wrong); }
+echo 3365000000 > "$T/rtc"   # 2076
+wrong 1765000000 && ok "a clock in 2076 is set back" || bad "a clock in 2076 left"
+echo 1765700000 > "$T/rtc"   # 2025
+wrong 1765000000 && bad "a good clock set back" || ok "a good clock left as it is"
+echo 3365000000 > "$T/rtc"
+wrong 0 && bad "set back with no build time" || ok "no build time: left as it is"
+rm "$T/rtc"
+wrong 1765000000 && bad "set back with no RTC, today's clock" || ok "no RTC: today's clock, from date, left as it is"
+# In start(), before the games partition is looked for, outside the branch
+# that makes it
+awk '/^start\(\)/ { s = 1 } s && /^\tclock_once$/ { c = NR } s && /games=\$\(part zyperos\)/ { g = NR; exit }
+	END { exit !(c && g && c < g) }' "$ROOT/plastron/buildroot/board/brick/rootfs-overlay/etc/init.d/datapart" &&
+	ok "clock_once at every start, not only when the games partition is made" ||
+	bad "clock_once only when the games partition is made"
 # The mount, with stand-ins: MOUNT_FAILS refusals before the kernel mounts
 # it, FLAGS the boot sector's VolumeFlags (2: not unmounted cleanly)
 # (programs first on PATH: a shell function cannot be named fsck.exfat in

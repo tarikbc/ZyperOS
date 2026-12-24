@@ -35,7 +35,7 @@ const STORED: u32 = 1 << 24;
 const STORED_META: u16 = 0x8000;
 
 fn bad(what: &str) -> String {
-    format!("The image's system isn't a squashfs this installer can read ({what}).")
+    format!("The image's system is not a squashfs this installer can read ({what}).")
 }
 
 fn field<const N: usize>(b: &[u8], at: usize) -> Result<[u8; N], String> {
@@ -110,7 +110,7 @@ fn superblock(b: &[u8], len: u64) -> Result<Super, String> {
 /// An LZ4 block, no frame around it, as squashfs's LZ4 writes each block: at
 /// most `max` bytes once unpacked
 fn lz4(src: &[u8], max: usize) -> Result<Vec<u8>, String> {
-    let broken = || bad("a block doesn't unpack");
+    let broken = || bad("a block does not unpack");
     // A length's 255s, then the byte that ends it
     let more = |i: &mut usize, mut n: usize| -> Result<usize, String> {
         loop {
@@ -228,6 +228,11 @@ impl Tables {
     }
 
     fn inode(&self, reference: u64) -> Result<Inode, String> {
+        self.inode_up_to(reference, MAX_FILE)
+    }
+
+    /// An inode, a regular file only up to `max_file` bytes (Other past it)
+    fn inode_up_to(&self, reference: u64, max_file: u64) -> Result<Inode, String> {
         let at = self.s.inode_table + (reference >> 16);
         let off = (reference & 0xFFFF) as usize;
         if off >= METADATA || at >= self.s.dir_table {
@@ -254,7 +259,7 @@ impl Tables {
                 } else {
                     (u64_at(&d, 16)?, u32_at(&d, 44)?, u32_at(&d, 48)?, u64_at(&d, 24)?)
                 };
-                if size > MAX_FILE {
+                if size > max_file {
                     return Ok(Inode::Other);
                 }
                 let bs = u64::from(self.s.block_size);
@@ -308,7 +313,7 @@ impl Tables {
         let mut reference = self.s.root;
         for (i, name) in path.iter().enumerate() {
             let Inode::Dir { block, offset, size } = self.inode(reference)? else {
-                return Err(bad(&format!("/{} isn't a folder", path[..i].join("/"))));
+                return Err(bad(&format!("/{} is not a folder", path[..i].join("/"))));
             };
             match self.entries(block, offset, size)?.into_iter().find(|(n, _)| n == name.as_bytes()) {
                 Some((_, r)) => reference = r,
@@ -316,7 +321,7 @@ impl Tables {
             }
         }
         let Inode::Dir { block, offset, size } = self.inode(reference)? else {
-            return Err(bad(&format!("/{} isn't a folder", path.join("/"))));
+            return Err(bad(&format!("/{} is not a folder", path.join("/"))));
         };
         self.entries(block, offset, size).map(Some)
     }
@@ -324,7 +329,7 @@ impl Tables {
     /// The fragment `index`: where it starts, and its size word
     fn fragment(&self, index: u32) -> Result<(u64, u32), String> {
         if index >= self.s.fragments {
-            return Err(bad("a fragment that isn't in its table"));
+            return Err(bad("a fragment that is not in its table"));
         }
         let at = (self.s.fragment_table - self.s.inode_table) as usize + (index / 512) as usize * 8;
         let block = u64_at(&self.bytes, at)?;
@@ -402,13 +407,13 @@ pub fn files_in(
         if !name.ends_with(suffix.as_bytes()) {
             continue;
         }
-        let name = String::from_utf8(name).map_err(|_| bad("a name that isn't UTF-8"))?;
+        let name = String::from_utf8(name).map_err(|_| bad("a name that is not UTF-8"))?;
         match t.inode(reference)? {
             Inode::File(place) => {
                 total += place.size;
                 files.push((name, place));
             }
-            _ => return Err(bad(&format!("/{}/{name} isn't a file this installer can read", path.join("/")))),
+            _ => return Err(bad(&format!("/{}/{name} is not a file this installer can read", path.join("/")))),
         }
         if total > MAX_TOTAL {
             return Err(bad("its files are too big"));
@@ -500,6 +505,177 @@ pub fn files_in(
     Ok(Some(out))
 }
 
+/// A file this large or more in a folder read whole as a tree is no
+/// card's: a system's biggest are a few MB
+const MAX_TREE_FILE: u64 = 1 << 32;
+/// A tree's names at most: ZyperOS's card folder holds about 800
+const MAX_TREE_NODES: usize = 100_000;
+
+/// What a folder read whole holds, parents before what is in them, each
+/// folder's names in its order: paths from that folder
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Node {
+    Dir(Vec<String>),
+    File(Vec<String>, u64),
+}
+
+/// Where a tree's files' bytes go: (its node, offset in it, bytes)
+pub type Sink<'a> = &'a mut dyn FnMut(usize, u64, &[u8]) -> Result<(), String>;
+
+/// A folder's whole tree, read from the image's tables, with where each
+/// file's bytes are; `stream` reads them.
+pub struct Tree {
+    t: Tables,
+    at: u64,
+    pub nodes: Vec<Node>,
+    places: Vec<Option<Place>>,
+}
+
+/// The folder at `path` in the squashfs at byte `at` of what `open` reads
+/// (`len` bytes at most, its partition's), and everything in it, at any
+/// depth: folders and regular files, and nothing else, which a card's exFAT
+/// couldn't hold. None when there is no such folder. One pass, to the end of
+/// the squashfs's tables; `progress` hears it.
+pub fn tree(
+    open: Open,
+    at: u64,
+    len: u64,
+    path: &[&str],
+    progress: &mut dyn FnMut(u64, u64),
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Option<Tree>, String> {
+    let mut r = open().map_err(|e| format!("Opening the image: {e}"))?;
+    let mut pos = 0;
+    skip(&mut *r, &mut pos, at, at + 96, progress, cancelled)?;
+    let s = superblock(&take(&mut *r, &mut pos, 96)?, len)?;
+    let end = at + s.bytes_used;
+    skip(&mut *r, &mut pos, at + s.inode_table, end, progress, cancelled)?;
+    let bytes = take(&mut *r, &mut pos, s.bytes_used - s.inode_table)?;
+    progress(end, end);
+    drop(r);
+    let t = Tables { s, bytes };
+    let Some(top) = t.folder(path)? else { return Ok(None) };
+
+    let mut nodes = Vec::new();
+    let mut places = Vec::new();
+    // Depth first, each folder's names in its order: a stack of what is
+    // left of each folder on the way down
+    type Left = std::vec::IntoIter<(Vec<u8>, u64)>;
+    let mut stack: Vec<(Vec<String>, Left)> = vec![(Vec::new(), top.into_iter())];
+    while let Some((dir, rest)) = stack.last_mut() {
+        let Some((name, reference)) = rest.next() else {
+            stack.pop();
+            continue;
+        };
+        let name = String::from_utf8(name).map_err(|_| bad("a name that is not UTF-8"))?;
+        let mut path = dir.clone();
+        path.push(name);
+        if nodes.len() >= MAX_TREE_NODES {
+            return Err(bad("a folder with too many files"));
+        }
+        match t.inode_up_to(reference, MAX_TREE_FILE)? {
+            Inode::Dir { block, offset, size } => {
+                nodes.push(Node::Dir(path.clone()));
+                places.push(None);
+                let inner = t.entries(block, offset, size)?;
+                stack.push((path, inner.into_iter()));
+            }
+            Inode::File(place) => {
+                nodes.push(Node::File(path, place.size));
+                places.push(Some(place));
+            }
+            Inode::Other => {
+                return Err(bad(&format!("{} is not a folder or a file", path.join("/"))));
+            }
+        }
+    }
+    Ok(Some(Tree { t, at, nodes, places }))
+}
+
+impl Tree {
+    /// Every file's bytes, block by block in the order they are in the
+    /// image, as `sink(node, offset in the file, bytes)`: a block whole, or
+    /// a file's tail from its fragment; zeros for a sparse block. One pass
+    /// over the image, as far as the last block; `progress` hears it.
+    pub fn stream(
+        &self,
+        open: Open,
+        sink: Sink,
+        progress: &mut dyn FnMut(u64, u64),
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<(), String> {
+        let t = &self.t;
+        let bs = u64::from(t.s.block_size);
+        let outside = || bad("a block outside its data");
+        // Each block's start: its size word, and who takes what of it (a
+        // block two files share, as mksquashfs keeps duplicates, goes to both)
+        struct Take {
+            node: usize,
+            at: u64,
+            from: usize,
+            len: usize,
+        }
+        let mut wanted: BTreeMap<u64, (u32, Vec<Take>)> = BTreeMap::new();
+        let mut want = |start: u64, word: u32, take: Take| -> Result<(), String> {
+            let e = wanted.entry(start).or_insert((word, Vec::new()));
+            if e.0 != word {
+                return Err(bad("blocks that overlap"));
+            }
+            e.1.push(take);
+            Ok(())
+        };
+        for (node, place) in self.places.iter().enumerate() {
+            let Some(place) = place else { continue };
+            let mut start = place.start;
+            let mut done = 0u64;
+            for &word in &place.blocks {
+                let len = (place.size - done).min(bs);
+                let size = word & (STORED - 1);
+                if size == 0 {
+                    sink(node, done, &vec![0u8; len as usize])?;
+                } else {
+                    want(start, word, Take { node, at: done, from: 0, len: len as usize })?;
+                }
+                start = start.checked_add(u64::from(size)).ok_or_else(outside)?;
+                done += len;
+            }
+            if let Some((index, offset)) = place.fragment {
+                let (start, word) = t.fragment(index)?;
+                let len = (place.size - done) as usize;
+                want(start, word, Take { node, at: done, from: offset as usize, len })?;
+                done += len as u64;
+            }
+            if done != place.size {
+                return Err(bad("a file's blocks"));
+            }
+        }
+        let mut prev_end = 0;
+        for (&start, &(word, _)) in &wanted {
+            let size = word & (STORED - 1);
+            let end = start.checked_add(u64::from(size)).ok_or_else(outside)?;
+            if size == 0 || size > t.s.block_size || start < 96 || end > t.s.inode_table || start < prev_end {
+                return Err(outside());
+            }
+            prev_end = end;
+        }
+        let Some((&last_start, &(last_word, _))) = wanted.iter().next_back() else { return Ok(()) };
+        let last = self.at + last_start + u64::from(last_word & (STORED - 1));
+        let mut r = open().map_err(|e| format!("Opening the image: {e}"))?;
+        let mut pos = 0;
+        for (&start, (word, takes)) in &wanted {
+            skip(&mut *r, &mut pos, self.at + start, last, progress, cancelled)?;
+            let raw = take(&mut *r, &mut pos, u64::from(word & (STORED - 1)))?;
+            let block = if word & STORED != 0 { raw } else { t.unpack(&raw, t.s.block_size as usize)? };
+            for k in takes {
+                let piece = block.get(k.from..k.from + k.len).ok_or_else(|| bad("a block shorter than its file says"))?;
+                sink(k.node, k.at, piece)?;
+            }
+        }
+        progress(last, last);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -556,13 +732,76 @@ pub(crate) mod tests {
         }
     }
 
+    /// A tree read whole, and its files' bytes put together from stream
+    fn whole(fs: &[u8], path: &[&str]) -> Result<Option<(Vec<Node>, Vec<Vec<u8>>)>, String> {
+        let mut image = vec![0x5Au8; 3 << 20];
+        image.extend_from_slice(fs);
+        image.extend(vec![0u8; 1 << 20]);
+        let open = || -> io::Result<Box<dyn Read + Send>> { Ok(Box::new(Cursor::new(image.clone()))) };
+        let Some(tree) = tree(&open, 3 << 20, (fs.len() + (1 << 20)) as u64, path, &mut |_, _| {}, &|| false)? else {
+            return Ok(None);
+        };
+        let mut bytes: Vec<Vec<u8>> = tree
+            .nodes
+            .iter()
+            .map(|n| match n {
+                Node::File(_, size) => vec![0xEE; *size as usize],
+                Node::Dir(_) => Vec::new(),
+            })
+            .collect();
+        let mut seen = vec![0u64; bytes.len()];
+        tree.stream(
+            &open,
+            &mut |node, at, piece| {
+                bytes[node][at as usize..at as usize + piece.len()].copy_from_slice(piece);
+                seen[node] += piece.len() as u64;
+                Ok(())
+            },
+            &mut |_, _| {},
+            &|| false,
+        )?;
+        for (n, node) in tree.nodes.iter().enumerate() {
+            if let Node::File(p, size) = node {
+                assert_eq!(seen[n], *size, "{p:?} given whole, once");
+            }
+        }
+        Ok(Some((tree.nodes, bytes)))
+    }
+
+    #[test]
+    fn a_folder_read_whole() {
+        let want: String = (0..400).map(|i| format!("line {i:04} of a file over several blocks\n")).collect();
+        for f in ["v111.sqfs", "v111-nofrag.sqfs", "v111-plain.sqfs"] {
+            let (nodes, bytes) = whole(&fixture(f), &["usr"]).unwrap().unwrap();
+            let s = |p: &[&str]| p.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+            // Parents first, each folder in its order
+            assert_eq!(nodes[0], Node::Dir(s(&["bin"])), "{f}");
+            assert_eq!(nodes[1], Node::File(s(&["bin", "big.txt"]), want.len() as u64), "{f}");
+            assert_eq!(bytes[1], want.as_bytes(), "{f}");
+            let filler = nodes.iter().position(|n| *n == Node::Dir(s(&["lib", "filler"]))).unwrap();
+            assert!(nodes.iter().position(|n| *n == Node::Dir(s(&["lib"]))).unwrap() < filler, "{f}");
+            assert_eq!(nodes[filler + 700], Node::File(s(&["lib", "filler", "f699"]), 11), "{f}");
+            assert_eq!(bytes[filler + 700], b"filler 699\n", "{f}");
+            // Every file as files_in reads it
+            let lists = read(&fixture(f), &LISTS, ".list").unwrap().unwrap();
+            let (n2, b2) = whole(&fixture(f), &LISTS).unwrap().unwrap();
+            assert_eq!(n2.len(), lists.len(), "{f}");
+            for ((name, b), (node, got)) in lists.iter().zip(n2.iter().zip(b2)) {
+                assert_eq!(node, &Node::File(vec![name.clone()], b.len() as u64), "{f}");
+                assert_eq!(&got, b, "{f}");
+            }
+        }
+        assert!(whole(&fixture("v111.sqfs"), &["no", "such"]).unwrap().is_none());
+        assert!(whole(&fixture("v111-gzip.sqfs"), &["usr"]).unwrap_err().contains("gzip"));
+    }
+
     #[test]
     fn no_folder_is_none() {
         assert_eq!(read(&fixture("v105.sqfs"), &LISTS, ".list").unwrap(), None);
         assert_eq!(read(&fixture("v111.sqfs"), &["usr", "nothing"], "").unwrap(), None);
         // A file on the way is not a folder
         let e = read(&fixture("v111.sqfs"), &["etc", "zyperos", "system", "x"], "").unwrap_err();
-        assert!(e.contains("isn't a folder"), "{e}");
+        assert!(e.contains("is not a folder"), "{e}");
     }
 
     #[test]

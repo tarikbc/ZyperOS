@@ -172,7 +172,7 @@ pub fn into_boot(boot: Vec<u8>, id: &str) -> Result<Vec<u8>, String> {
     // Read back from the FAT just written, before it goes on the card
     let back = boot_txt(&boot)?.unwrap_or_default();
     if back != want || named_in(&back) != Some(id) {
-        return Err(format!("{BRICK_BOOT_TXT} didn't read back as written. Nothing was written."));
+        return Err(format!("{BRICK_BOOT_TXT} did not read back as written. Nothing was written."));
     }
     Ok(boot)
 }
