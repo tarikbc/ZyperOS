@@ -13,11 +13,17 @@
  * ZyperOS from before the note may have run the game in between, and then its
  * records are newer than the state's: they stay, and the load is given up. So
  * it is when the folder is gone. A record that cannot be read says nothing:
- * the note stays. */
+ * the note stays. Each folder has a note of its own, so one such game stops
+ * no other game's loads. */
 #ifndef DIATOM_PROCRECORDS_H
 #define DIATOM_PROCRECORDS_H
 
 #include <stdbool.h>
+#include <stddef.h>
+
+/* Where the note of the records folder `dir` is: beside `key`, the path of
+ * this card's key for its states */
+bool pr_note(const char *key, const char *dir, char *out, size_t n);
 
 /* The records in the work folder `work` (PF_RECORD_PREFIX) into `dir`, and
  * no other file left there. `note` is the note's path. False with the card's
@@ -27,5 +33,9 @@ bool pr_put(const char *work, const char *dir, const char *note);
 /* What a cut-off pr_put had left to do, if anything. False: there is some
  * and it could not be done. */
 bool pr_finish(const char *note);
+
+/* pr_finish for every note there is beside `key`, each by itself. How many
+ * could not be done. */
+int pr_finish_all(const char *key);
 
 #endif

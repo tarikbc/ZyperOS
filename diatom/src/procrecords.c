@@ -216,6 +216,38 @@ bool pr_finish(const char *note)
 	return finish(note, &since);
 }
 
+#define NOTES ".records"
+bool pr_note(const char *key, const char *dir, char *out, size_t n)
+{
+	uint64_t h = 0xcbf29ce484222325ULL;
+
+	for (; *dir; dir++) h = (h ^ (unsigned char)*dir) * 0x100000001b3ULL;
+	return (size_t)snprintf(out, n, "%s" NOTES ".%016llx", key, (unsigned long long)h) < n;
+}
+
+int pr_finish_all(const char *key)
+{
+	char  up[2048], own[256], note[2048];
+	struct dirent *e;
+	char *cut;
+	int   left = 0;
+	DIR  *d;
+
+	if ((size_t)snprintf(up, sizeof up, "%s", key) >= sizeof up || !(cut = strrchr(up, '/'))) return 0;
+	if ((size_t)snprintf(own, sizeof own, "%s" NOTES, cut + 1) >= sizeof own) return 0;
+	*cut = '\0';
+	if (!(d = opendir(up))) return errno != ENOENT;
+	while ((e = readdir(d))) {
+		const size_t n = strlen(e->d_name);
+
+		/* One cut off as it was written (.tmp) spoke for nothing yet */
+		if (strncmp(e->d_name, own, strlen(own)) || (n > 4 && !strcmp(e->d_name + n - 4, ".tmp"))) continue;
+		if ((size_t)snprintf(note, sizeof note, "%s/%s", up, e->d_name) >= sizeof note || !pr_finish(note)) left++;
+	}
+	closedir(d);
+	return left;
+}
+
 bool pr_put(const char *work, const char *dir, const char *note)
 {
 	char a[2048], b[2048];

@@ -16,6 +16,7 @@
 #include "procrecords.h"
 #include "procstate.h"
 #include "procstates.h"
+#include "recsum.h"
 
 /* The app answers in 5 to 180 ms (it plays its sound out); one that takes
  * this long is not going to */
@@ -61,20 +62,21 @@ bool ps_work(char *out, size_t n)
 	return key && key[0] && (size_t)snprintf(out, n, "%s.work", key) < n;
 }
 
-/* Where records being put back are noted (procrecords.h): beside the key */
-static bool records_note(char *out, size_t n)
+/* Where the records of the folder `dir` being put back are noted
+ * (procrecords.h): beside the key */
+static bool records_note(const char *dir, char *out, size_t n)
 {
 	const char *key = getenv("DIATOM_STATE_KEY");
 
-	return key && key[0] && (size_t)snprintf(out, n, "%s.records", key) < n;
+	return key && key[0] && pr_note(key, dir, out, n);
 }
 
 void ps_before_start(void)
 {
-	char note[2048];
+	const char *key = getenv("DIATOM_STATE_KEY");
+	const int left = key && key[0] ? pr_finish_all(key) : 0;
 
-	if (records_note(note, sizeof note) && !pr_finish(note))
-		say(DIATOM_LOG_ERROR, "state: a load that was cut off could not be finished (%s)", note);
+	if (left) say(DIATOM_LOG_ERROR, "state: %d load(s) that were cut off could not be finished (%s.records*)", left, key);
 }
 
 /* Which folder the records are of, for the launcher (PF_SAVES) */
@@ -271,7 +273,7 @@ bool ps_put(diatom_core *c, const char *work)
 	}
 	kill(old, SIGSTOP);
 	if ((pid = restore(work, &to_app, &from_app))) {
-		if (!records[0] || (records_note(note, sizeof note) && pr_put(work, records, note))) {
+		if (!records[0] || (records_note(records, note, sizeof note) && pr_put(work, records, note))) {
 			c->proc_take_up(pid, to_app, from_app);
 			ok = true;
 		} else {

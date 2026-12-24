@@ -212,6 +212,36 @@ int main(void)
 		pf_folder_drop(none);
 	}
 
+	/* Two games cut off, a record of the first cannot be read: only its own
+	 * load waits */
+	if (geteuid()) {
+		char key[300], dir2[300], note2[400], p[400], t[500];
+		FILE *f;
+
+		snprintf(key, sizeof key, "%s/key", top);
+		snprintf(dir2, sizeof dir2, "%s/rms2", top);
+		CHECK(pr_note(key, dir, p, sizeof p) && pr_note(key, dir2, note2, sizeof note2) && strcmp(p, note2),
+		      "each game has a note of its own");
+		old_ones();
+		note_write(p, work, dir);
+		pf_folder_new(dir2);
+		put(dir2, "a.1", "new one");
+		note_write(note2, work, dir2);
+		snprintf(t, sizeof t, "%s.tmp", note2);
+		if ((f = fopen(t, "w"))) fclose(f);
+		snprintf(t, sizeof t, "%s/a.1", dir);
+		chmod(t, 0);
+		CHECK(pr_finish_all(key) == 1 && access(p, F_OK) == 0 && access(note2, F_OK) != 0,
+		      "a game whose record cannot be read keeps its note, the other's load is finished");
+		CHECK(pr_put(work, dir2, note2), "and the other game loads");
+		CHECK(!pr_put(work, dir, p), "the first does not");
+		chmod(t, 0644);
+		CHECK(pr_finish_all(key) == 0 && access(p, F_OK) != 0, "until it can be read");
+		snprintf(t, sizeof t, "%s.tmp", note2);
+		unlink(t);
+		pf_folder_drop(dir2);
+	}
+
 	/* A card that takes no new file */
 	old_ones();
 	if (geteuid()) {
