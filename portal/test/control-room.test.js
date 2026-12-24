@@ -177,13 +177,14 @@ const answer = (open, o = {}) => ({ data: { repository: { open: { pageInfo: { ha
   merged: { nodes: [{ number: 900, title: "Merged one", createdAt: "2026-12-22T01:00:00Z", mergedAt: "2026-12-22T07:00:00Z" }, { number: 899, title: "Older", createdAt: "2026-12-20T00:00:00Z", mergedAt: "2026-12-21T12:00:00Z" }] },
   releases: { nodes: [{ tagName: "v1.1.2", isPrerelease: false, isDraft: false, publishedAt: "2026-12-18T21:14:48Z" }, { tagName: "test/v1.1.2-clones.2", isPrerelease: true, isDraft: false, publishedAt: "2026-12-22T15:00:00Z" },
     { tagName: "test/v1.1.2-clones.1", isPrerelease: true, isDraft: false, publishedAt: "2026-12-21T15:00:00Z" }, { tagName: "v1.1.3-rc.1", isPrerelease: true, isDraft: true, publishedAt: null }] } },
-  ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`d${i}`, { issueCount: i + 1 }])), ...o } });
+  // The first page of the merges, of two
+  out: { pageInfo: { hasNextPage: true, endCursor: "c" }, nodes: ["2026-12-22T02:35:00Z", "2026-12-15T02:35:00Z"].map(mergedAt => ({ mergedAt })) }, ...o } });
 function github(open, { fail = false } = {}) {
   const calls = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
     calls.push(String(url));
     if (fail) throw new Error("GitHub is down");
-    if (String(url).endsWith("/graphql")) return Response.json(init.body.includes("timelineItems") ? { data: { repository: Object.fromEntries(open.map(p => ["p" + p.number, p])) } } : answer(open));
+    if (String(url).endsWith("/graphql")) return Response.json(init.body.includes("after: ") ? { data: { repository: { id: "r" }, out: { pageInfo: { hasNextPage: false }, nodes: [{ mergedAt: "2026-12-21T23:00:00Z" }] } } } : init.body.includes("timelineItems") ? { data: { repository: Object.fromEntries(open.map(p => ["p" + p.number, p])) } } : answer(open));
     if (String(url).includes("/actions/runs")) return Response.json({ total_count: String(url).includes("in_progress") ? 11 : 4 });
     return new Response("?", { status: 404 });
   });
@@ -199,17 +200,39 @@ describe("GitHub's read", () => {
     expect(g).toMatchObject({ at: T, failed: false, runs: { running: 11, queued: 4 } });
     expect(g.open.map(p => [p.n, p.draft, p.mergeable, p.ci, p.outside, p.bot, p.author])).toEqual([[1, false, "MERGEABLE", "green", false, false, "tarikbc"], [2, true, "CONFLICTING", "red", true, false, "ana"],
       [3, false, "MERGEABLE", null, false, true, "dependabot"], [4, false, "MERGEABLE", "running", false, false, "tarikbc"]]);
-    expect(g.days.map(d => d.n)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect(g.days.at(-1).d).toBe("2026-12-22");
-    expect(g.days[0].d).toBe("2026-12-16");
+    // Each merge's time, of eight days of UTC, so the seven of any zone are in it
+    expect(g.out.map(x => new Date(x).toISOString().slice(5, 16))).toEqual(["12-22T02:35", "12-15T02:35", "12-21T23:00"]);
     expect(g.merged[0]).toEqual({ n: 900, title: "Merged one", created: Date.parse("2026-12-22T01:00:00Z"), merged: Date.parse("2026-12-22T07:00:00Z") });
     // A draft release is not out
     expect(g.releases.map(r => r.tag)).toEqual(["v1.1.2", "test/v1.1.2-clones.2", "test/v1.1.2-clones.1"]);
-    // One more, for what was said on the contributor's
-    expect(calls.filter(u => u.endsWith("/graphql"))).toHaveLength(2);
+    // One more for the second page of the merges, and one for what was said on the contributor's
+    expect(calls.filter(u => u.endsWith("/graphql"))).toHaveLength(3);
     const n = calls.length;
     expect((await githubState(E(), T + 59000)).at).toBe(T);
     expect(calls).toHaveLength(n);
+  });
+  it("asks for the merges of the days that the last read did not have whole, and keeps the others", async () => {
+    const asked = [], at = s => Date.parse(s), found = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
+      if (!String(url).endsWith("/graphql")) return Response.json({ total_count: 0 });
+      if (found[0] === "fail") throw new Error("GitHub is down");
+      asked.push(init.body.match(/merged:>=([\d-]+)/)[1]);
+      return Response.json({ data: { ...answer([]).data, out: { pageInfo: { hasNextPage: false }, nodes: found.map(mergedAt => ({ mergedAt })) } } });
+    });
+    const read = async (now, ...merges) => { found.splice(0, found.length, ...merges); return (await githubState(E(), at(now))).out.map(x => new Date(x).toISOString().slice(5, 16)); };
+    expect(await read("2026-12-22T12:00:00Z", "2026-12-15T09:00:00Z", "2026-12-21T10:00:00Z", "2026-12-22T11:00:00Z")).toEqual(["12-15T09:00", "12-21T10:00", "12-22T11:00"]);
+    // The same day: its own merges only, each once
+    expect(await read("2026-12-22T12:02:00Z", "2026-12-22T11:00:00Z", "2026-12-22T12:01:00Z")).toEqual(["12-15T09:00", "12-21T10:00", "12-22T11:00", "12-22T12:01"]);
+    // The first of the next day asks for both: the last read had the 22nd to 12:02 only. The 15th is no day of any zone's week now
+    expect(await read("2026-12-23T00:10:00Z", "2026-12-22T11:00:00Z", "2026-12-22T12:01:00Z", "2026-12-22T23:59:00Z")).toEqual(["12-21T10:00", "12-22T11:00", "12-22T12:01", "12-22T23:59"]);
+    // For an hour a day that is over is asked for still: the search can be late
+    await read("2026-12-23T01:05:00Z", "2026-12-22T11:00:00Z", "2026-12-22T12:01:00Z", "2026-12-22T23:59:00Z");
+    // No answer: what the last read had
+    expect(await read("2026-12-23T03:00:00Z", "fail")).toEqual(["12-21T10:00", "12-22T11:00", "12-22T12:01", "12-22T23:59"]);
+    await read("2026-12-23T03:02:00Z");
+    // After a long time with no read, all eight days
+    await read("2027-02-01T12:00:00Z");
+    expect(asked).toEqual(["2026-12-15", "2026-12-22", "2026-12-22", "2026-12-22", "2026-12-23", "2027-01-25"]);
   });
   it("when GitHub does not answer, the kept read stands, marked, with its own time", async () => {
     github([pull(1)]);
@@ -233,10 +256,10 @@ describe("GitHub's read", () => {
 const item = (id, o = {}) => ({ id, kind: "bug", title: "Item " + id, status: "accepted", hh: "GKD Pixel 2", plan: null, asked: false, askedAt: null, design: false, created: T - 3 * DAY, updated: T - DAY, votes: 0, who: [], act: null, warned: false, prs: [], ...o });
 const many = (n, o = {}, from = 1) => Array.from({ length: n }, (_, i) => item(from + i, typeof o === "function" ? o(i) : o));
 const machine = (state, o = {}) => ({ id: 1, person_id: 1, name: "Mac", owner: "tarik", seen_at: T - 20000, silent: false, state, ...o });
-const ghRead = (o = {}) => ({ at: T - 30000, failed: false, open: [], merged: [], days: Array.from({ length: 7 }, (_, i) => ({ d: "d" + i, n: 0 })), releases: [], runs: { running: 0, queued: 0 }, ...o });
+const ghRead = (o = {}) => ({ at: T - 30000, failed: false, open: [], merged: [], form: 2, out: [], releases: [], runs: { running: 0, queued: 0 }, ...o });
 const openPr = (n, o = {}) => ({ n, title: "PR " + n, draft: false, mergeable: "MERGEABLE", ci: "green", created: T - DAY, updated: T, author: "tarikbc", outside: false, bot: false, branch: "b", ...o });
 const snap = (o = {}) => ({ now: T, viewer: { id: 1, login: "tarikbc" }, items: [], states: new Map(), linked: new Set(), bot: { day: 3, cap: 40, stopped: false, week: 10, acted: 6, undone: 1 }, drafts: 0, reports: 0,
-  posts: Array.from({ length: 7 }, (_, i) => ({ d: "d" + i, n: 0 })), today: { bugs: 0, ideas: 0, top: null, tickets: 0 }, planned: [], final: "1.1.2", gh: ghRead(), machines: [], events: [], ...o });
+  posts: [], lastDay: { bugs: 0, ideas: 0, tickets: 0 }, planned: [], final: "1.1.2", gh: ghRead(), machines: [], events: [], ...o });
 const lanes = (waiting, o = {}) => ({ lanes: [{ name: "Build slots", kind: "build", slots: 3, running: [], waiting: Array.from({ length: waiting }, (_, i) => job({ who: "w" + i })) },
   { name: "Merge trains", kind: "train", running: [], waiting: [] }], ...o });
 const st = (s, id) => line(s).by[id];
@@ -269,7 +292,7 @@ describe("the line", () => {
     expect(r.stations.map(s => s.id)).toEqual(STATION_IDS);
     expect(r.autoN).toBe(3);
     expect(r.stations.filter(s => s.mode === "auto").map(s => s.id)).toEqual(["reports", "slots", "main"]);
-    expect(r.alarms).toHaveLength(18);
+    expect(r.alarms).toHaveLength(19);
   });
   it("Triage: amber at 12 posts, red at 25, its level against 25", () => {
     const at = n => st(snap({ items: many(n, { status: "new" }) }), "triage");
@@ -412,9 +435,9 @@ describe("the snapshot", () => {
     await request({ status: "accepted", origin_provider: "github", origin_id: "79", origin_url: "https://github.com/tarikbc/ZyperOS/pull/951" });
     const s = await snapshot(env, { id: me, github: "tarikbc" });
     expect(s.viewer).toEqual({ id: me, login: "tarikbc" });
-    expect(s.posts).toHaveLength(7);
-    expect(s.posts.at(-1)).toEqual({ d: new Date().toISOString().slice(0, 10), n: 4 });
-    expect(s.today).toMatchObject({ bugs: 1, ideas: 3 });
+    expect(line(s).top.posts).toHaveLength(7);
+    expect(line(s).top.posts.at(-1)).toEqual({ d: new Date().toISOString().slice(0, 10), n: 4 });
+    expect(s.lastDay).toMatchObject({ bugs: 1, ideas: 3 });
     expect(s.linked.has(77)).toBe(true);
     const r = line(s);
     expect(r.rows.backlog.map(x => x.id)).toContain(free);
@@ -450,7 +473,7 @@ describe("the page", () => {
     expect(r.headers.get("cache-control")).toBe("no-store");
     const t = await r.text();
     for (const name of ["Reports", "Triage", "Backlog", "Work", "Pull requests", "Build slots", "Merge train", "main", "Test builds", "Testers", "Release"]) expect(t, name).toContain(`<span class="nm">${name}</span>`);
-    expect(t.match(/class="al[ "]/g)).toHaveLength(18);
+    expect(t.match(/class="al[ "]/g)).toHaveLength(19);
     expect(t).toContain("3 of 11 stations run alone.");
     expect(t).toContain("GitHub did not answer yet.");
     expect(t).toContain("No machine reports its build slots.");
@@ -487,7 +510,7 @@ describe("the page", () => {
       { name: "Build slots", kind: "build", slots: 3, running: [{ what: "make <b>preflight</b>", who: "app-shelf", since: now - 9 * MIN, slots: 3 }], waiting: [{ what: "sh train-e.sh", who: "", since: now - 200 * MIN, slots: 3 }] },
       { name: "Merge trains", kind: "train", running: [], waiting: [{ what: "train e", who: "gate", since: now - 200 * MIN, prs: [1009, 1005] }] }], gauges: { disk_free_gb: 212, folders: 40, folders_changed: 3 }, gates: [{ at: now - 3600000, ok: false, prs: 2 }] });
     await run("INSERT INTO settings (key, value) VALUES ('control_room_github', ?)", JSON.stringify(ghRead({ at: now - 20000, open: [openPr(1009, { ci: "red" }), openPr(12, { author: "ana", outside: true, title: "From <ana>", waits: [{ what: "review", since: now - 3600000 }] })],
-      merged: [{ n: 900, title: "Merged one", created: now - DAY, merged: now - 3600000 }], days: Array.from({ length: 7 }, (_, i) => ({ d: "d" + i, n: i })), releases: [{ tag: "v1.1.2", pre: false, at: now - 4 * DAY }] })));
+      merged: [{ n: 900, title: "Merged one", created: now - DAY, merged: now - 3600000 }], form: 2, out: [], releases: [{ tag: "v1.1.2", pre: false, at: now - 4 * DAY }] })));
     const t = await (await call("/board/control-room?open=slots", { cookie: c })).text();
     expect(t).not.toContain("<script>alert(1)</script>");
     expect(t).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
@@ -540,7 +563,7 @@ describe("the MCP's control_room", () => {
     expect(r.data.stations[1]).toMatchObject({ id: "triage", name: "Triage", mode: "Assist", lamp: "ok", value: 1, unit: "post waits" });
     expect(r.data.stations[1].readouts[0]).toEqual({ label: "Wait for you", value: 1 });
     expect(r.data.stations.find(x => x.id === "slots")).toMatchObject({ lamp: "off", value: null, line: "No machine reports its build slots." });
-    expect(r.data.alarms).toHaveLength(18);
+    expect(r.data.alarms).toHaveLength(19);
     expect(r.data).toMatchObject({ line: "The line runs", runs_alone: 3, machines: [], sources: { github: null } });
     const [dev] = await signedIn("dev", { github: "dev" });
     const dtok = await toolToken(dev), ds = await session(dtok);

@@ -105,12 +105,17 @@
   const SIGNS = { USD: '$', EUR: '€', BRL: 'R$ ' };
   const add = (to, tag, text) => { const e = to.appendChild(document.createElement(tag)); if (text) e.textContent = text; return e; };
   const DAY = 86400000;
-  const when = (day, today) => {
-    const n = Math.round((today - Date.parse(day)) / DAY);
-    return n <= 0 ? t('today') : n === 1 ? t('yesterday') : new Date(day).toLocaleDateString(document.documentElement.lang, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  // A tip's date. The list has each tip's day of UTC and no time, so the page
+  // cannot tell its reader's today from yesterday, and says neither. Where UTC
+  // is a day ahead of the reader, a tip of this evening has tomorrow's day: it
+  // came on the reader's own today, and has that date
+  const dateOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const when = (day, now) => {
+    const own = dateOf(now);
+    return new Date(day > own ? own : day).toLocaleDateString(document.documentElement.lang, { month: 'short', day: 'numeric', timeZone: 'UTC' });
   };
   const fill = (tips, count) => {
-    const today = Date.parse(new Date().toISOString().slice(0, 10));
+    const now = new Date(), today = Date.parse(now.toISOString().slice(0, 10));
     const days = tips.map(t => t.day).filter(Boolean).sort();
     // A quiet month: the names stay, the days go
     const dated = days.length && today - Date.parse(days[days.length - 1]) <= 30 * DAY;
@@ -120,7 +125,7 @@
       icon.src = `/pixel/icons/${ICONS[i % ICONS.length]}.png`;
       icon.alt = '';
       add(who, 'b', tip.anonymous ? t('Anonymous') : tip.name);
-      const small = [tip.monthly && t('each month'), dated && tip.day && when(tip.day, today)].filter(Boolean).join(', ');
+      const small = [tip.monthly && t('each month'), dated && tip.day && when(tip.day, now)].filter(Boolean).join(', ');
       if (small) add(who, 'small', small);
       add(li, 'strong', (SIGNS[tip.currency] || tip.currency + ' ') + (Number.isInteger(tip.amount) ? tip.amount : tip.amount.toFixed(2)));
       if (tip.words) add(li, 'q', tip.words);
