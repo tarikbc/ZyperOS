@@ -73,7 +73,9 @@ tar -xzf "$TAR" -C "$SRC"
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-andimm64-genimm.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-free-rom-on-unload.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide-programs.patch" &&
- patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide-tables.patch")
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide-tables.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-crc32-armv8.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide64-joined-draws.patch")
 # What a game's shader programs leave in the GL driver: the source
 # before the glide-programs patch fails here
 sh "$ROOT/mk/n64-glide-programs-check.sh" "$SRC/parallel-n64-$PIN"
