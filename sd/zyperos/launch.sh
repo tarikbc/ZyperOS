@@ -466,6 +466,9 @@ port_power() {
 	PORT_WOKE=1
 	echo "port: powering off (POWER or the battery), ending it" >> "$LOG"
 	: > /tmp/zyperos_poweroff
+	# before the port is asked to end, which takes up to 4 s: POWER still
+	# held does not cut it short (src/platform.h, plastron's hwdog)
+	touch /run/zyperos-ending 2> /dev/null
 	port_end
 }
 # Quit in the in-game menu over a port (OpenBOR's, a PortMaster port's,
@@ -969,6 +972,7 @@ while : ; do
 	# the next pass needs it back on
 	[ -n "$BACKLIGHT" ] && [ -x "$BACKLIGHT" ] && "$BACKLIGHT" on
 	now_s; START=$NOW
+	rm -f /run/zyperos-ending
 	./zyperos.elf >> "$LOG" 2>&1
 	# Its heartbeat for the system's watchdog petter (src/wdog.h, plastron's
 	# hwdog) goes only now that it has ended: a launcher stuck on its way

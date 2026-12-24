@@ -2718,6 +2718,7 @@ void anim_poweroff(app *a)
  * low-battery screen's from where Zyper already stands */
 void power_off_with(app *a, void (*anim)(app *a))
 {
+	plat_ending(true);
 	/* The downloads going on behind the screens stop: the next run starts
 	 * from what is missing */
 	dlq_stop_all();

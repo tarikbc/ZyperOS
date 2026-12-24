@@ -687,6 +687,10 @@ say how each was found):
     (0xF7, bits 5:4), so 4000; the TrimUI handhelds' chip 10 s (the device
     tree's `pmu_powkey_off_time`), so 6000. Without it POWER held is the
     chip's cut alone;
+  - with it, `BR2_PACKAGE_HWDOG_POWER_LATE_MS`, or `-p MS:LATE`: the same
+    hold while a power-off is under way (`/run/zyperos-ending`), so a game
+    that saves slowly is not cut short. From 1 s to 0.5 s before the chip's
+    cut: 5500 for the RK817, 9500 for the TrimUI handhelds;
   - a kernel with `CONFIG_WATCHDOG` and the SoC's driver built in
     (`SUNXI_WATCHDOG` for the A133 and the H700, `AW_WATCHDOG` for the A523,
     `DW_WATCHDOG` for the RK3326), and no `CONFIG_WATCHDOG_NOWAYOUT`, so a

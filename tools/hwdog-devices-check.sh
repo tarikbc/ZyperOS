@@ -27,6 +27,9 @@
 # - POWER held through a freeze (the inittab's -p, or the config's
 #   BR2_PACKAGE_HWDOG_POWER_MS), where the board has it, is 4 s or more, past
 #   a normal power-off, and 2 s or more ahead of the power chip's own cut;
+#   and the same with a power-off under way (-p MS:LATE, or
+#   BR2_PACKAGE_HWDOG_POWER_LATE_MS), so a slow save is not cut short, from
+#   1 s to 0.5 s ahead of that cut;
 # - its kernel config (SOC=a133: <board>_defconfig as the A133's kernel
 #   patches leave it; SOC=a523: the board's linux/<board>_defconfig; else the
 #   custom config and fragments its Buildroot config names) has
@@ -167,8 +170,8 @@ for id in $(sed -e 's/#.*//' config/handhelds |
 		again=$(grep -E '^[^#]*::respawn:/usr/sbin/hwdog( |$)' "$tab" | head -n 1)
 		note1=$(printf '%s\n' "$first" | sed -n 's/.* -n \([^ ]*\).*/\1/p')
 		note2=$(printf '%s\n' "$again" | sed -n 's/.* -n \([^ ]*\).*/\1/p')
-		hold1=$(printf '%s\n' "$first" | sed -n 's/.* -p \([0-9]*\).*/\1/p')
-		hold2=$(printf '%s\n' "$again" | sed -n 's/.* -p \([0-9]*\).*/\1/p')
+		hold1=$(printf '%s\n' "$first" | sed -n 's/.* -p \([0-9:]*\).*/\1/p')
+		hold2=$(printf '%s\n' "$again" | sed -n 's/.* -p \([0-9:]*\).*/\1/p')
 		if [ -z "$first" ] || [ -z "$again" ]; then
 			bad "$name: ${tab#"$B"/} starts no hwdog (a sysinit line with -b and a respawn line)"
 		elif [ "$note1" != "$note2" ]; then
@@ -182,6 +185,12 @@ for id in $(sed -e 's/#.*//' config/handhelds |
 		# time in its config; 2 s or more ahead of the power chip's own cut
 		# shellcheck disable=SC2086
 		hold=${hold1:-$(last BR2_PACKAGE_HWDOG_POWER_MS $BRFILES | sed 's/.*=//')}
+		# shellcheck disable=SC2086
+		late=$(last BR2_PACKAGE_HWDOG_POWER_LATE_MS $BRFILES | sed 's/.*=//')
+		case $hold1 in
+		*:*) late=${hold1#*:} hold=${hold1%%:*} ;;
+		?*) late= ;;
+		esac
 		cut=$(chip_cut_ms "$soc")
 		if [ "${hold:-0}" = 0 ]; then
 			ok "$name: POWER held is the power chip's cut alone (no safe power-off from a freeze yet)"
@@ -191,6 +200,13 @@ for id in $(sed -e 's/#.*//' config/handhelds |
 			ok "$name: POWER held $hold ms turns it off safely, ahead of the power chip's $cut ms"
 		else
 			bad "$name: POWER held $hold ms is not from 4000 ms (past a normal power-off) to 2 s before the power chip's $cut ms"
+		fi
+		if [ "${hold:-0}" = 0 ] || [ -z "$cut" ]; then
+			:
+		elif [ "${late:-0}" -ge $((cut - 1000)) ] && [ "${late:-0}" -le $((cut - 500)) ]; then
+			ok "$name: and with a power-off under way at $late ms, so a slow save has its time"
+		else
+			bad "$name: POWER held with a power-off under way: ${late:-no time}, not 1 s to 0.5 s before the power chip's $cut ms"
 		fi
 		case $note1 in
 		/sys/*)
@@ -304,6 +320,23 @@ for id in $(sed -e 's/#.*//' config/handhelds |
 			;;
 		esac
 	done
+done
+
+# A power-off under way: one file, written by the launcher and launch.sh,
+# read by hwdog; and the board's times are in the program its package builds
+mark=$(sed -n 's/^#define ZYPEROS_ENDING_FLAG "\(.*\)"$/\1/p' src/platform.h)
+if [ -n "$mark" ] && grep -q "^#define ENDING  *\"$mark\"" $B/package/hwdog/src/hwdog.c &&
+   grep -q "touch $mark " sd/zyperos/launch.sh && grep -q "rm -f $mark\$" sd/zyperos/launch.sh; then
+	ok "a power-off under way is $mark for the launcher, launch.sh and hwdog"
+else
+	bad "a power-off under way: not one file (${mark:-none}) for src/platform.h, launch.sh and hwdog.c"
+fi
+for d in HOLD_MS:BR2_PACKAGE_HWDOG_POWER_MS HOLD_LATE_MS:BR2_PACKAGE_HWDOG_POWER_LATE_MS; do
+	if grep -q -F -- "-D${d%%:*}=\$(or \$(${d#*:}),0)" $B/package/hwdog/hwdog.mk; then
+		ok "hwdog.mk builds ${d#*:} in"
+	else
+		bad "hwdog.mk does not build ${d#*:} in (-D${d%%:*}): the board's time would do nothing"
+	fi
 done
 [ "$seen" -gt 0 ] || bad "config/handhelds names no handheld: this check read nothing"
 

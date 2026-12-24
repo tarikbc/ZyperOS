@@ -84,6 +84,8 @@ BR2_PACKAGE_HWDOG=y
 # datasheet 1.7). Not under 4 s: a normal power-off the same press began stops
 # hwdog about 2 s after it
 BR2_PACKAGE_HWDOG_POWER_MS=4000
+# With a power-off under way (a game still saving), just ahead of that cut
+BR2_PACKAGE_HWDOG_POWER_LATE_MS=5500
 
 # Sound: ZyperOS, diatom (through SDL2) and jackswitch talk to ALSA directly
 BR2_PACKAGE_ALSA_LIB=y

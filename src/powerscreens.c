@@ -830,6 +830,8 @@ bool charge_instead(app *a)
 	bgm_hold(BGM_HOLD_START, true);
 	playing_mark_clean();
 	anim_poweroff(a);
+	/* On, for as long as the charge takes: no power-off is under way */
+	plat_ending(false);
 	st = charging_until(a);
 	if (st == CS_START) {
 		FILE *f = fopen(plat_flag(CHG_RESTART), "w");

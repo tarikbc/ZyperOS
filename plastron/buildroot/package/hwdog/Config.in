@@ -25,3 +25,15 @@ config BR2_PACKAGE_HWDOG_POWER_MS
 	  card, makes it read-only and turns the handheld off. The board
 	  sets it, at least 2 s under the time its power chip cuts the
 	  power by itself, which differs from chip to chip.
+
+config BR2_PACKAGE_HWDOG_POWER_LATE_MS
+	int "The same while a power-off is under way (ms, 0 the same time)"
+	depends on BR2_PACKAGE_HWDOG
+	default 0
+	help
+	  A normal power-off with POWER still held (a game that saves
+	  slowly, a port on its way out) is given until this time in
+	  place of BR2_PACKAGE_HWDOG_POWER_MS: 0.5 to 1 s under the time
+	  the board's power chip cuts the power by itself. ZyperOS says
+	  that one is under way in /run/zyperos-ending. In inittab, -p
+	  MS:LATE.
