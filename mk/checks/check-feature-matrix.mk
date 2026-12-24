@@ -18,3 +18,16 @@ check-feature-matrix:
 # Both files written again, after a profile, a build, an image's config, config/feature-gaps or a row changes
 feature-matrix:
 	python3 tools/feature-matrix.py
+
+# What zyperos.com shows, from the code of the release that is out: run it
+# as site/release.json's latest moves
+.PHONY: site-features
+site-features:
+	python3 tools/feature-matrix.py --site
+
+# For a person to read at each release: every sentence of the site and of
+# README.md that names a handheld and a feature the release's table does not
+# say Works for (--all: the ones it does too)
+.PHONY: site-claims
+site-claims:
+	python3 mk/devices_page.py --claims
