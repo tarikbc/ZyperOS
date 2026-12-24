@@ -42,6 +42,9 @@ static void lines(void)
 	CHECK(!pl_line(PL_DIR, "/Music/a/b.mp3", o, sizeof o) && !pl_line(PL_DIR, "C:\\Music\\a.mp3", o, sizeof o),
 	      "a path from the top or a drive is a song");
 	CHECK(!pl_line(PL_DIR, "../a/b.mp3", o, 8), "a song that does not fit was given");
+	CHECK(!pl_line(PL_DIR, "http://host/stream.mp3", o, sizeof o) && !pl_line(PL_DIR, "file:///C:/Music/a.mp3", o, sizeof o) &&
+	      !pl_line(PL_DIR, "smb://nas/music/a.flac", o, sizeof o), "an address is a song of the card");
+	CHECK(pl_line(PL_DIR, "../http/a.mp3", o, sizeof o) && !strcmp(o, "Music/http/a.mp3"), "a folder named as a scheme is: %s", o);
 
 	CHECK(pl_path_from(PL_DIR, "Music/Low Tide/First Light/01 First Light.mp3", o, sizeof o) &&
 	      !strcmp(o, "../Low Tide/First Light/01 First Light.mp3"), "a song's line: %s", o);
@@ -302,6 +305,79 @@ static void kept(const char *card)
 	t = text_of(card, "Cut.m3u8");
 	CHECK(!memcmp(t, cut, sizeof cut - 1), "the file not read whole has changed");
 	CHECK(pl_delete(card, "Cut"), "that file deleted");
+	/* An address among the songs (a radio, a file on the computer) is no song, and is in
+	 * the file as it was after a song is added: read as a path, it came back with a slash less */
+	{
+		static const char radio[] = "#EXTM3U\nhttp://host/stream.mp3\n../A/one.mp3\nfile:///C:/Music/a.mp3\n";
+
+		put(card, "Radio.m3u8", radio, sizeof radio - 1);
+		CHECK(pl_read(card, "Radio", &l) && l.n == 1 && !l.part && !strcmp(l.songs[0], "Music/A/one.mp3"), "a list with addresses: %d songs", l.n);
+		CHECK(pl_add(&l, "Music/C/five.mp3") && pl_write(card, "Radio", &l), "a song added to it");
+		t = text_of(card, "Radio.m3u8");
+		CHECK(!strcmp(t, "#EXTM3U\nhttp://host/stream.mp3\n../A/one.mp3\nfile:///C:/Music/a.mp3\n../C/five.mp3\n"),
+		      "the addresses after a song was added:\n%s", t);
+		pl_free(&l);
+		CHECK(pl_delete(card, "Radio"), "that list deleted");
+	}
+	/* A computer's large playlist: five thousand songs of the card, each with its note, and
+	 * five thousand on the computer's own disk between them. Read, and written back the same */
+	{
+		const size_t cap = 10000 * 80 + 64;
+		char *text = malloc(cap), *back = malloc(cap), path[600];
+		size_t len = 0, got = 0;
+		FILE *f;
+
+		if (text && back) {
+			len += (size_t)snprintf(text + len, cap - len, "#EXTM3U\n");
+			for (i = 0; i < 5000; i++)
+				len += (size_t)snprintf(text + len, cap - len, "C:\\Music\\Far\\%04d.mp3\n#EXTINF:%d,Song %d\n../Near/%04d.mp3\n", i, 100 + i, i, i);
+			put(card, "Large.m3u8", text, len);
+			CHECK(pl_read(card, "Large", &l) && l.n == 5000 && !l.part && !strcmp(l.songs[4999], "Music/Near/4999.mp3"),
+			      "a large list: %d songs", l.n);
+			CHECK(pl_write(card, "Large", &l), "the large list written again");
+			pl_free(&l);
+			snprintf(path, sizeof path, "%s/" PL_DIR "/Large.m3u8", card);
+			if ((f = fopen(path, "rb"))) { got = fread(back, 1, cap, f); fclose(f); }
+			CHECK(got == len && !memcmp(text, back, len), "the large list written again is not the file read (%zu bytes for %zu)", got, len);
+			CHECK(pl_delete(card, "Large"), "that list deleted");
+		}
+		free(text);
+		free(back);
+	}
+	/* More playlists than a page lists: the first of them by name, not any of them, and
+	 * one name with both ends once */
+	{
+		char name[PL_NAME + 8], many[64][PL_NAME];
+		pl_list none = { 0 };
+
+		for (i = 0; i < 70; i++) {
+			snprintf(name, sizeof name, "0 List %02d", 69 - i);
+			CHECK(pl_write(card, name, &none), "list %d of seventy", i);
+		}
+		put(card, "0 List 05.m3u", "#EXTM3U\n", 8);
+		n = pl_names(card, many, 64);
+		CHECK(n == 64 && !strcmp(many[0], "0 List 00") && !strcmp(many[5], "0 List 05") && !strcmp(many[6], "0 List 06") &&
+		      !strcmp(many[63], "0 List 63"), "seventy playlists, sixty-four listed: %d, the first %s, the last %s", n, many[0],
+		      many[n > 0 ? n - 1 : 0]);
+		for (i = 0; i < 70; i++) {
+			snprintf(name, sizeof name, "0 List %02d", i);
+			pl_delete(card, name);
+		}
+	}
+	/* A file the card has and will not give (here a folder of its name) is a list not
+	 * read: a song added to what was read of it is never written in its place */
+	{
+		char path[600];
+
+		snprintf(path, sizeof path, "%s/" PL_DIR "/Stuck.m3u8", card);
+		if (mkdir(path, 0755) == 0) {
+			pl_read(card, "Stuck", &l);
+			CHECK(l.part && l.n == 0, "a file that will not be read was taken for a playlist of no songs");
+			CHECK(pl_add(&l, "Music/C/five.mp3") && !pl_write(card, "Stuck", &l), "a list that was not read was written");
+			pl_free(&l);
+			rmdir(path);
+		}
+	}
 	if ((big = malloc((8u << 20) + 64))) {
 		static const char line[] = "../A/one.mp3\n";
 		struct stat st;
@@ -336,6 +412,7 @@ int main(void)
 	if (fails) { fprintf(stderr, "playlist-check: %d failed\n", fails); return 1; }
 	printf("playlist-check: a line as a song and a song as its line, a list written and read back, a computer's "
 	       ".m3u, the favorites apart, the names a playlist can have, a song moved, a playlist renamed and deleted, "
-	       "a computer's lines kept through each change, a name in other capitals, a file not read whole left alone\n");
+	       "a computer's lines kept through each change, an address no song, a large list read and written the same, "
+	       "the first sixty-four of seventy by name, a name in other capitals, a file not read whole left alone\n");
 	return 0;
 }

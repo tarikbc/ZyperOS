@@ -44,7 +44,7 @@ typedef struct {
  * file (an empty one is a playlist of no songs); false leaves `out` empty. A
  * file named .m3u is read where there is no .m3u8. A file that could not be
  * read whole (no memory, past 8 MB, not text) gives what was read and sets
- * `part`. */
+ * `part`; so does a file the card has and would not open, with false. */
 bool pl_read(const char *card, const char *name, pl_list *out);
 /* Written whole or not at all (src/atomic.h), its folder made if it is not
  * there. False too for a list with `part` set: the file has more than the
