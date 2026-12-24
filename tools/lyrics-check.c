@@ -100,6 +100,12 @@ int main(void)
 		t = lyr_text_of(NOT_TEXT, sizeof NOT_TEXT - 1);
 		CHECK(!t, "bytes with a zero and no mark were taken for text");
 		free(t);
+		t = lyr_text_of("[00:05.00]Kettle on\n\0\0", 21);
+		CHECK(t && !strcmp(t, "[00:05.00]Kettle on\n"), "a text that ends with zero bytes is not its words");
+		free(t);
+		t = lyr_text_of("[00:05.00]Ket\0tle on\n\0", 22);
+		CHECK(!t, "a file with a zero byte in the middle was read as text");
+		free(t);
 		t = lyr_text_of("\xef\xbb\xbf[00:05.00]Kettle on\n", 23);
 		CHECK(t && lyr_parse(t, &l) && l.n == 1 && !strcmp(l.lines[0].text, "Kettle on"), "UTF-8 with its mark");
 		if (t) lyr_free(&l);

@@ -271,12 +271,22 @@ bool mp4art_image_size(const char *path, int *w, int *h)
 	return ok && *w > 0 && *h > 0;
 }
 
-bool mp4art_image_fits(const char *path)
+int mp4art_image_fit(const char *path)
 {
+	unsigned char one;
+	FILE *f = fopen(path, "rb");
+	size_t got;
 	int w, h;
 
-	return mp4art_image_size(path, &w, &h) && w <= MP4ART_MAX_SIDE && h <= MP4ART_MAX_SIDE;
+	/* Not opened, or not read: nothing is known of the picture */
+	if (!f) return -1;
+	got = fread(&one, 1, 1, f);
+	fclose(f);
+	if (!got) return -1;
+	return mp4art_image_size(path, &w, &h) && w <= MP4ART_MAX_SIDE && h <= MP4ART_MAX_SIDE ? 1 : 0;
 }
+
+bool mp4art_image_fits(const char *path) { return mp4art_image_fit(path) == 1; }
 
 /* ---- the run ---------------------------------------------------------- */
 

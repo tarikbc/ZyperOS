@@ -94,6 +94,10 @@ bool mp4art_image_size(const char *path, int *w, int *h);
  * (mp4art_image_size's five kinds are): the decoder opens rarer kinds too,
  * and one of those could be of any size. Pure. */
 bool mp4art_image_fits(const char *path);
+/* The same, told apart: 1 it fits; 0 it is too large, or of a kind whose
+ * size is not read; -1 the file was not opened or not read, which says
+ * nothing of the picture (the card would not give it this time). */
+int mp4art_image_fit(const char *path);
 
 /* Start on `n` albums, the jobs copied. `reply` is where a search's answer is
  * written while it is read. False when there is nothing to do or no memory. */

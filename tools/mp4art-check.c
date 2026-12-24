@@ -171,6 +171,9 @@ static void the_sizes(void)
 	CHECK(!mp4art_image_fits(p), "a file that only begins as a GIF was let through");
 	f = fopen(p, "wb"); fputs("P6 12000 12000 255 a picture of a kind whose size is not read", f); fclose(f);
 	CHECK(!mp4art_image_size(p, &w, &h) && !mp4art_image_fits(p), "a picture of a kind whose size is not read (it could be of any size) was let through");
+	CHECK(mp4art_image_fit(p) == 0, "a picture of a kind whose size is not read is not told from a file that was not opened");
+	CHECK(mp4art_image_fit("/nonexistent/zyperos/cover.jpg") == -1 && !mp4art_image_fits("/nonexistent/zyperos/cover.jpg"),
+	      "a file that is not there was judged as a picture too large");
 	/* A JPEG with bytes that are no marker between two segments, which its decoder passes
 	 * over: measured all the same, so a cover that opens is not turned away */
 	{

@@ -139,8 +139,14 @@ bool cover_file(int al, char *out, size_t n)
 	if (!cover_where(al, out, n)) return false;
 	if (!found_slot(al)) return mp4art_image_fits(out);
 	if (g_found.fit[al] == FIT_UNKNOWN) {
+		const int fit = mp4art_image_fit(out);
+
 		looked();
-		g_found.fit[al] = mp4art_image_fits(out) ? FIT_YES : FIT_NO;
+		/* A file the card would not give this time is not judged: it is no
+		 * picture for now, and it is looked at again, where "too large"
+		 * kept it away until the library was read again */
+		if (fit < 0) return false;
+		g_found.fit[al] = fit ? FIT_YES : FIT_NO;
 		if (g_found.fit[al] == FIT_NO) {
 			fprintf(stderr, "mp4: a cover too large to show, or of a kind whose size is not read: %s\n", out);
 			g_cov[al].st = COV_NONE;
@@ -1180,7 +1186,12 @@ static int mp4art_jobs(mp4art_job *jobs, int max)
 		 * since is asked about again, where the memory alone kept every such
 		 * album off the list for good (2026-10-05). */
 		if (have && db_has(db_lib(), key)) continue;
-		if (have && mp4art_image_size(p, &w, &h) && (w < h ? w : h) >= crisp) continue;
+		/* A cover that is sharp enough, and one that can be shown: one too
+		 * large to decode is no cover on any page (cover_file), so it is
+		 * an album with none to Album Art too */
+		if (have && mp4art_image_size(p, &w, &h) && (w < h ? w : h) >= crisp && w <= MP4ART_MAX_SIDE &&
+		    h <= MP4ART_MAX_SIDE)
+			continue;
 		snprintf(j->artist, sizeof j->artist, "%s", g_mp4.artists[mp4_artist_of(i)].name);
 		snprintf(j->album, sizeof j->album, "%s", g_mp4.albums[i].name);
 		j->tracks = g_mp4.albums[i].n;

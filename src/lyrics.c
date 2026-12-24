@@ -114,6 +114,9 @@ char *lyr_text_of(const char *bytes, size_t len)
 		*w = '\0';
 		return out;
 	}
+	/* Some programs end a text with a zero byte or a few: its end, and no
+	 * part of it. One anywhere before that is a file that is not text. */
+	while (len && !bytes[len - 1]) len--;
 	if (len && memchr(bytes, '\0', len)) return NULL;
 	if (!(out = malloc(len + 1))) return NULL;
 	if (len) memcpy(out, bytes, len);
