@@ -203,6 +203,8 @@ static void refused_in(void)
 		{ "ZMQ1", "n\t2\npos\t2\norder\t0 1\ntrack\tMusic/a.mp3\ntrack\tMusic/b.mp3\n", "a place past them" },
 		{ "ZMQ1", "pos\t0\nn\t1\norder\t0\ntrack\tMusic/a.mp3\n", "a place before the count" },
 		{ "ZMQ1", "n\t1\nn\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\n", "two counts" },
+		{ "ZMQ1", "n\t1\nsleep\t4\nn\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\n", "two counts, another number between them" },
+		{ "ZMQ1", "n\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\nmode\t3\nn\t1\n", "a second count after the tracks" },
 		{ "ZMQ1", "n\t70000\npos\t0\n", "more tracks than any card" },
 		{ "ZMQ1", "n\t-1\n", "fewer than none" },
 		{ "ZMQ1", "n\t1\npos\t0\norder\t0\ntrack\t\n", "an empty track" },

@@ -20,10 +20,15 @@
 #define MP_FILE ".media/plays.tsv"   /* under Music/ */
 
 typedef struct { char *song; int count; long long last; } mp_play;
-typedef struct { mp_play *plays; int n, cap; } mp_plays;
+/* `part`: the file is there and was not read whole (the card would not give
+ * it, or there was no memory). Begin one with { 0 }. */
+typedef struct { mp_play *plays; int n, cap; bool part; } mp_plays;
 
-/* Read `file`; false leaves `out` empty */
+/* Read `file`; false leaves `out` with no plays. A file that is there and
+ * could not be read whole sets `part`, with what was read. */
 bool mp_load(const char *file, mp_plays *out);
+/* Written whole or not at all. False too for a record with `part` set: the
+ * file has more than the record, and stays as it is. */
 bool mp_save(const char *file, const mp_plays *p);
 void mp_free(mp_plays *p);
 

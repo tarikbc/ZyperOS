@@ -571,13 +571,30 @@ static int song_at(const ms_lib *m, const char *path);
 
 static mp_plays g_plays;
 static bool     g_plays_ok;
+static struct stat g_plays_file;      /* the record's file as this copy was read or written; no file: all 0 */
+
+static void plays_file(char *out, size_t n)
+{
+	snprintf(out, n, "%s/Music/" MP_FILE, g_mp4_root);
+}
+
+/* The record's file as it is on the card now */
+static void plays_stat(struct stat *st)
+{
+	char file[LIB_PATH * 2];
+
+	plays_file(file, sizeof file);
+	if (stat(file, st) != 0) memset(st, 0, sizeof *st);
+}
 
 static mp_plays *plays(void)
 {
 	char file[LIB_PATH * 2];
 
 	if (!g_plays_ok) {
-		snprintf(file, sizeof file, "%s/Music/" MP_FILE, g_mp4_root);
+		plays_file(file, sizeof file);
+		mp_free(&g_plays);
+		plays_stat(&g_plays_file);
 		mp_load(file, &g_plays);
 		g_plays_ok = true;
 	}
@@ -590,21 +607,29 @@ void music_heard(void)
 	const mu_now *mn = mp4c_now();
 	const char *path = mp4c_path();
 	char file[LIB_PATH * 2];
+	struct stat now;
 	int al;
 
 	if (shot_path || mn->state != MU_PLAYING || !path[0] || !strcmp(path, last)) return;
 	snprintf(last, sizeof last, "%s", path);
 	al = ml_album_of(&g_mp4, path);
 	if (al < 0 || g_mp4.albums[al].kind != ML_MUSIC) return;
-	/* Read again first: beside PICO-8 another launcher counts too, and each
-	 * writes the whole file */
-	mp_free(&g_plays);
-	g_plays_ok = false;
+	/* Read again first where another process wrote the file since this copy
+	 * was read: beside PICO-8 another launcher counts too, and each writes
+	 * the whole file. Not at every song: the record of a large card is
+	 * megabytes, read on the thread that draws. */
+	plays_stat(&now);
+	if (now.st_ino != g_plays_file.st_ino || now.st_size != g_plays_file.st_size || now.st_mtime != g_plays_file.st_mtime ||
+	    now.st_dev != g_plays_file.st_dev)
+		g_plays_ok = false;
 	if (!mp_bump(plays(), path, (long long)time(NULL))) return;
 	snprintf(file, sizeof file, "%s/Music/.media", g_mp4_root);
 	mkdir(file, 0755);
-	snprintf(file, sizeof file, "%s/Music/" MP_FILE, g_mp4_root);
-	mp_save(file, plays());
+	plays_file(file, sizeof file);
+	/* Not written (the card is full, or the record was not read whole): the
+	 * record is what the file says, read again at the next song */
+	if (mp_save(file, plays())) plays_stat(&g_plays_file);
+	else g_plays_ok = false;
 }
 
 /* ---- the Sleep Timer (src/mp4sleep.h) ----------------------------------------------- */
@@ -816,7 +841,8 @@ static bool new_playlist(app *a, char *out)
 		 * empty until then, and freed whether it was read or not */
 		if (pl_name_ok(out)) {
 			pl_list was = { 0 };
-			const bool taken = pl_read(g_mp4_root, out, &was);
+			/* A file of that name the card would not open is a name taken too */
+			const bool taken = pl_read(g_mp4_root, out, &was) || was.part;
 
 			pl_free(&was);
 			if (!taken) break;
@@ -984,7 +1010,7 @@ typedef struct {
 	char  list[PL_NAME];
 } album_ctx;
 
-static void album_facts(album_ctx *c, int year, int n, int ms);
+static void album_facts(album_ctx *c, int year, int n, long long ms);
 
 /* The songs of the playlist `name` that are on the card, into `out` */
 static int list_songs(const char *name, int *out, int max)
@@ -1004,7 +1030,10 @@ static int list_songs(const char *name, int *out, int max)
 static void album_set(album_ctx *c, int n)
 {
 	const ms_lib *m = music();
-	int ms = 0, i;
+	/* A list of ten thousand songs plays for more hours than an int has
+	 * milliseconds for */
+	long long ms = 0;
+	int i;
 
 	c->n = n;
 	for (i = 0; m && i < n; i++) {
@@ -1187,7 +1216,7 @@ static bool album_accept(app *a, mpage *p, mp4_exit *how)
 }
 
 /* The words under the cover: "2021 · 9 songs · 36 min" */
-static void album_facts(album_ctx *c, int year, int n, int ms)
+static void album_facts(album_ctx *c, int year, int n, long long ms)
 {
 	char songs[64];
 	size_t k = 0;
@@ -1227,10 +1256,12 @@ mp4_exit music_album_page(app *a, int album)
 	album_facts(&c, m->albums[album].year, m->albums[album].n, m->albums[album].ms);
 	if (c.by[0] && strcmp(c.by, c.name)) snprintf(heading, sizeof heading, "%s / %s", c.by, c.name);
 	else snprintf(heading, sizeof heading, "%s / %s", T(S_SYSMENU_MP4_ALBUMS), c.name);
-	/* On the song that plays, when it is one of these */
+	/* On the song that plays, when it is one of these: the song itself, not
+	 * its mark, which a favorite has too (the page opened on its last
+	 * favorite) */
 	s = album_songs(&c, &n);
-	for (i = 0; s && i < n; i++)
-		if (song_mark(m, s[i]) >= 0) at = i;
+	for (i = 0; s && loaded() && i < n; i++)
+		if (!strcmp(mp4c_path(), g_mp4.tracks[m->songs[s[i]].track].path)) { at = i; break; }
 	return songs_page(a, &c, heading, at);
 }
 
@@ -1517,11 +1548,18 @@ static int kept_songs(kept_id k, int *out)
 	}
 	{
 		const mp_plays *p = plays();
-		int top[KEPT_SONGS], got = k == KL_PLAYED ? mp_recent(p, top, KEPT_SONGS) : mp_most(p, top, KEPT_SONGS);
+		int *top = malloc(sizeof *top * (size_t)(p->n ? p->n : 1)), got;
 
-		/* No more than the card's songs, whatever the record says */
-		for (i = 0; i < got && n < m->nsongs; i++)
+		if (!top) return 0;
+		/* The whole record in its order, walked until the page is full. Its
+		 * first fifty alone were taken before, and those that are no songs
+		 * of the card any more (deleted, renamed, filed under their artist)
+		 * took places: the page could be empty with thousands of plays of
+		 * songs the card has. */
+		got = k == KL_PLAYED ? mp_recent(p, top, p->n) : mp_most(p, top, p->n);
+		for (i = 0; i < got && n < KEPT_SONGS && n < m->nsongs; i++)
 			if ((s = song_at(m, p->plays[top[i]].song)) >= 0) out[n++] = s;
+		free(top);
 	}
 	return n;
 }

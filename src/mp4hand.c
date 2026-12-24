@@ -226,9 +226,12 @@ bool mp4hand_read(const char *path, mp4hand *h)
 		} else if (!strcmp(line, "album")) {
 			ok = copy(h->album, sizeof h->album, val);
 		} else if (!strcmp(line, "n")) {
+			/* The count is taken once, and only as it was read: a second
+			 * count's line left `v` at the number of the line before it,
+			 * and the tracks were then freed past their end */
 			ok = !have_n && int_of(val, 0, MP4HAND_MAX, &v);
 			have_n = true;
-			h->n = (int)v;
+			if (ok) h->n = (int)v;
 			if (ok && h->n) {
 				h->order = calloc((size_t)h->n, sizeof *h->order);
 				h->track = calloc((size_t)h->n, sizeof *h->track);
