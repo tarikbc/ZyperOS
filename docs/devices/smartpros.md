@@ -162,6 +162,52 @@ console shows SPL finding its 1 GiB and the boot going on to Linux
 `make check-smartpros-boot` holds the defconfig and the committed SPL to
 them, and reads a built image's boot area with `SMARTPROS_IMG=<image>`.
 
+### The memory's delays
+
+Each byte lane of the memory has a delay for writes (TPR11) and one for reads
+(TPR12). Which steps work depends on the board and its chips. TrimUI's boot0
+(firmware 1.0.1, "Soft Training") looks for them at every start and takes the
+middle: it moves one lane's delay, sends patterns through the memory and
+compares, down to one step at a time; a window under 7 steps is a failure.
+Mainline's driver has no such search, and the values above come from other
+boards. A unit whose window lies a little to the side can get wrong bytes now
+and then, which would fit the crashes of #219; not proven yet.
+
+`u-boot/patches/0006-a523-dram-dx-tune.patch` (`DRAM_SUNXI_A523_DX_TUNE`) has
+SPL look at every start:
+
+1. The setup as before, with the configured values, and the size.
+2. Reads: from the configured step down, then up, all four lanes at once, to
+   the last step that works; four more steps say if that is an edge. Then
+   writes the same way, and reads again when a write delay moved. The traffic
+   is as heavy as boot0's: the data cache off and bursts of 128 bytes, with
+   runs of 32 bits down to one inverted word by word, a walking one, a walking
+   zero and a random run, in both halves of the memory.
+3. A lane whose configured value is within an eighth of the window's width of
+   its middle keeps it, so a unit that is well set stays as it is. Another gets
+   the middle, as TrimUI's.
+4. The setup again with the values found, and a longer test.
+
+Every configured value stays when anything is not clear: they fail the test
+themselves, an edge where good and bad steps mix, a window under 7 steps, a
+second gone, or values that fail the longer test. It changes no clock and no
+voltage. Patch 0007 gives the memory's own read calibration, which waited for
+ever, a tenth of a second.
+
+U-Boot puts what SPL found in the kernel's tree (`/dram`: `dram_clk`,
+`dram_tpr11`, `dram_tpr12`, the vendor's names, and `zyperos,dx-tune`), and
+each start's log has it:
+
+```
+smartpros: memory at 1200 MHz, dram_tpr11 0xc7c5c4c2, dram_tpr12 0x353f302f
+smartpros: memory delays moved in 182 ms; read 23-3b 2f, 24-3c 30, 33-4b 33>3f, 29-41 35; write ae-d6 c2, ...
+```
+
+For lanes 0 to 3: the steps that work, the configured one, and after `>` the
+one in use when it is another. `<` before or `>` right after a window says the
+range ended there, `?` that its edge is not clear. `make check-smartpros-dxtune`
+runs the search on made-up memories. Not yet seen on a unit.
+
 ## The kernel
 
 `make -C plastron smartpros-kernel` builds Allwinner's 5.15.147 BSP

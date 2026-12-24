@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Date: Thu, 24 Dec 2026 14:31:00 +0000
+Subject: [PATCH] sunxi: A523: the memory's read calibration has an end
+
+It waits for the PHY to say done or failed, and for ever when the PHY says
+neither. A tenth of a second, then it has failed, as mctl_await_completion's
+waits end after a second. The DX delay search runs the setup once or twice
+more at each start.
+---
+diff --git a/arch/arm/mach-sunxi/dram_sun55i_a523.c b/arch/arm/mach-sunxi/dram_sun55i_a523.c
+index 6080eaa..058c419 100644
+--- a/arch/arm/mach-sunxi/dram_sun55i_a523.c
++++ b/arch/arm/mach-sunxi/dram_sun55i_a523.c
+@@ -283,6 +283,7 @@ static bool mctl_phy_read_calibration(const struct dram_para *para,
+ 				      const struct dram_config *config)
+ {
+ 	bool result = true;
++	int left = 10000;
+ 	u32 val;
+ 
+ 	if (para->type == SUNXI_DRAM_TYPE_LPDDR4)
+@@ -297,10 +298,11 @@ static bool mctl_phy_read_calibration(const struct dram_para *para,
+ 		val = 3;
+ 
+ 	while ((readl(SUNXI_DRAM_PHY0_BASE + 0x20c) & val) != val) {
+-		if (readl(SUNXI_DRAM_PHY0_BASE + 0x20c) & 0x20) {
++		if ((readl(SUNXI_DRAM_PHY0_BASE + 0x20c) & 0x20) || !left--) {
+ 			result = false;
+ 			break;
+ 		}
++		udelay(10);
+ 	}
+ 
+ 	clrbits_le32(SUNXI_DRAM_PHY0_BASE + 4, 1);
+@@ -310,11 +312,13 @@ static bool mctl_phy_read_calibration(const struct dram_para *para,
+ 		clrsetbits_le32(SUNXI_DRAM_PHY0_BASE + 4, 0x3c, 0x34);
+ 		setbits_le32(SUNXI_DRAM_PHY0_BASE + 4, 1);
+ 
++		left = 10000;
+ 		while ((readl(SUNXI_DRAM_PHY0_BASE + 0x20c) & val) != val) {
+-			if (readl(SUNXI_DRAM_PHY0_BASE + 0x20c) & 0x20) {
++			if ((readl(SUNXI_DRAM_PHY0_BASE + 0x20c) & 0x20) || !left--) {
+ 				result = false;
+ 				break;
+ 			}
++			udelay(10);
+ 		}
+ 
+ 		clrbits_le32(SUNXI_DRAM_PHY0_BASE + 4, 1);
+--
+

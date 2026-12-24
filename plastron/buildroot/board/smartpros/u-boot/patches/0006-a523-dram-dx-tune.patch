@@ -1,0 +1,729 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Date: Thu, 24 Dec 2026 14:30:00 +0000
+Subject: [PATCH] sunxi: A523: the DX delays checked on each unit, and tuned
+ where they need it
+
+TPR11 (write) and TPR12 (read) are one delay for each byte lane. Which steps
+work depends on the board and its chips, so the vendor's boot0 looks for them
+at every start and takes the middle. This driver has the configured ones,
+from another board, for every unit: one whose window lies a little to the
+side can get wrong bytes now and then. Not proven yet on a unit.
+
+At every start SPL now finds each lane's window, with writes and reads as
+heavy as the vendor's. A lane whose configured value lies near the middle
+keeps it, another gets the middle. When anything is not clear, every
+configured value stays. Clocks and supplies are not touched, and the search
+ends after a second at most. What it found goes to U-Boot proper, which puts
+it in the kernel's device tree, /dram, beside the names the vendor uses.
+---
+diff --git a/arch/arm/include/asm/arch-sunxi/dram_sun55i_a523.h b/arch/arm/include/asm/arch-sunxi/dram_sun55i_a523.h
+index 08bfe46..3a07928 100644
+--- a/arch/arm/include/asm/arch-sunxi/dram_sun55i_a523.h
++++ b/arch/arm/include/asm/arch-sunxi/dram_sun55i_a523.h
+@@ -150,4 +150,7 @@ static inline int ns_to_t(int nanoseconds, u32 clk)
+ 
+ void mctl_set_timing_params(u32 clk);
+ 
++/* U-Boot proper: the DRAM values SPL set, into the kernel's /dram node */
++int sunxi_dram_a523_ft_fixup(void *blob);
++
+ #endif /* _SUNXI_DRAM_SUN55I_T527_H */
+diff --git a/arch/arm/include/asm/arch-sunxi/dram_sun55i_a523_dxnote.h b/arch/arm/include/asm/arch-sunxi/dram_sun55i_a523_dxnote.h
+new file mode 100644
+index 0000000..4f5bc60
+--- /dev/null
++++ b/arch/arm/include/asm/arch-sunxi/dram_sun55i_a523_dxnote.h
+@@ -0,0 +1,67 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * What SPL's DX delay search (DRAM_SUNXI_A523_DX_TUNE) leaves for U-Boot
++ * proper, which puts it in the kernel's device tree: each lane's window,
++ * the configured value and the one in use. It lies 1 MiB below U-Boot, in
++ * DRAM that nothing loads to before the kernel runs, under a sum: DRAM that
++ * was not written, or not read back, says nothing.
++ */
++
++#ifndef _SUNXI_DRAM_SUN55I_A523_DXNOTE_H
++#define _SUNXI_DRAM_SUN55I_A523_DXNOTE_H
++
++#define DX_NOTE_ADDR		0x49f00000
++#define DX_NOTE_MAGIC		0x5a594458	/* "ZYDX" */
++
++#define DX_LANES		4
++
++/* What came of the search */
++enum dx_said {
++	DX_KEPT,	/* every configured value has room on both sides */
++	DX_MOVED,	/* a lane, or more, to the middle of its window */
++	DX_NOW_BAD,	/* the configured values fail the test themselves */
++	DX_UNCLEAR,	/* an edge where good and bad steps mix */
++	DX_NARROW,	/* a window of fewer steps than the vendor takes */
++	DX_LATE,	/* the time ran out */
++	DX_FAILED,	/* the chosen values failed the longer test */
++	DX_SAID_COUNT
++};
++
++/* A window's end is the range's end: the real edge is further */
++#define DX_LO_OPEN		BIT(0)
++#define DX_HI_OPEN		BIT(1)
++/* Two or more good steps among the four past the first bad one */
++#define DX_MIXED		BIT(2)
++/* The search came to this side */
++#define DX_SEEN			BIT(3)
++
++struct dx_win {
++	u8 lo, hi;		/* the last good step each way */
++	u8 flags;
++	u8 pad;
++};
++
++struct dx_note {
++	u32 magic;
++	u32 said;		/* enum dx_said */
++	u32 ms;
++	u32 clk;
++	u32 was_tpr11, was_tpr12;	/* configured */
++	u32 tpr11, tpr12;		/* in use */
++	struct dx_win wr[DX_LANES];	/* TPR11, write */
++	struct dx_win rd[DX_LANES];	/* TPR12, read */
++	u32 sum;		/* of the words before it, inverted */
++};
++
++static inline u32 dx_note_sum(const struct dx_note *n)
++{
++	const u32 *w = (const u32 *)n;
++	u32 i, sum = 0;
++
++	for (i = 0; i < offsetof(struct dx_note, sum) / 4; i++)
++		sum += w[i];
++
++	return ~sum;
++}
++
++#endif
+diff --git a/arch/arm/mach-sunxi/Kconfig b/arch/arm/mach-sunxi/Kconfig
+index b7ee14c..e6ec129 100644
+--- a/arch/arm/mach-sunxi/Kconfig
++++ b/arch/arm/mach-sunxi/Kconfig
+@@ -186,6 +186,18 @@ config DRAM_SUNXI_TPR14
+ 	help
+ 	  TPR14 value from vendor DRAM settings.
+ 
++config DRAM_SUNXI_A523_DX_TUNE
++	bool "Check the DX delays on each unit on the A523 DRAM controller"
++	depends on DRAM_SUN55I_A523 && ARM64
++	help
++	  At every start SPL looks for the steps of TPR11 (write) and TPR12
++	  (read), the per-byte-lane DX delays, that work on this unit, as the
++	  vendor's boot0 does. A lane whose configured value lies near the
++	  middle of them keeps it; another gets the middle. When anything is
++	  not clear, every configured value stays. Clocks and supplies are not
++	  touched. Takes TPR10's DX_BIT_DELAY0 and DX_BIT_DELAY1 bits. U-Boot
++	  proper puts what it found in the kernel's device tree, /dram.
++
+ choice
+ 	prompt "DRAM PHY pin mapping selection"
+ 	default DRAM_SUNXI_PHY_ADDR_MAP_0
+diff --git a/arch/arm/mach-sunxi/Makefile b/arch/arm/mach-sunxi/Makefile
+index ff475d8..625eb6b 100644
+--- a/arch/arm/mach-sunxi/Makefile
++++ b/arch/arm/mach-sunxi/Makefile
+@@ -9,6 +9,9 @@
+ obj-y	+= board.o
+ obj-y	+= cpu_info.o
+ obj-y	+= dram_helpers.o
++ifndef CONFIG_XPL_BUILD
++obj-$(CONFIG_DRAM_SUNXI_A523_DX_TUNE)	+= dram_sun55i_a523_fdt.o
++endif
+ obj-$(CONFIG_SUN6I_PRCM)	+= prcm.o
+ obj-$(CONFIG_SUNXI_SYSCON)	+= syscon.o
+ obj-$(CONFIG_AXP_PMIC_BUS)	+= pmic_bus.o
+diff --git a/arch/arm/mach-sunxi/dram_sun55i_a523.c b/arch/arm/mach-sunxi/dram_sun55i_a523.c
+index 1ffb628..6080eaa 100644
+--- a/arch/arm/mach-sunxi/dram_sun55i_a523.c
++++ b/arch/arm/mach-sunxi/dram_sun55i_a523.c
+@@ -17,6 +17,10 @@
+ #include <asm/arch/prcm.h>
+ #include <linux/bitops.h>
+ #include <linux/delay.h>
++#ifdef CONFIG_DRAM_SUNXI_A523_DX_TUNE
++#include <time.h>
++#include <asm/arch/dram_sun55i_a523_dxnote.h>
++#endif
+ 
+ static void mctl_sys_init(u32 clk_rate)
+ {
+@@ -1412,6 +1416,11 @@ static const struct dram_para para = {
+ 	.tpr10 = CONFIG_DRAM_SUNXI_TPR10,
+ };
+ 
++#ifdef CONFIG_DRAM_SUNXI_A523_DX_TUNE
++#include "dram_sun55i_a523_dxtraffic.h"
++#include "dram_sun55i_a523_dxtune.h"
++#endif
++
+ static void sunxi_nsi_init(void)
+ {
+ 	/* IOMMU prio 3 */
+@@ -1505,6 +1514,10 @@ unsigned long sunxi_dram_init(void)
+ 
+ 	mctl_core_init(&para, &config);
+ 
++#ifdef CONFIG_DRAM_SUNXI_A523_DX_TUNE
++	mctl_dx_tune(&para, &config, (struct dx_note *)DX_NOTE_ADDR);
++#endif
++
+ 	size = mctl_calc_size(&config);
+ 
+ 	sunxi_nsi_init();
+diff --git a/arch/arm/mach-sunxi/dram_sun55i_a523_dxsay.h b/arch/arm/mach-sunxi/dram_sun55i_a523_dxsay.h
+new file mode 100644
+index 0000000..bdee5eb
+--- /dev/null
++++ b/arch/arm/mach-sunxi/dram_sun55i_a523_dxsay.h
+@@ -0,0 +1,55 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * SPL's note on the DX delays (dram_sun55i_a523_dxnote.h) in one line:
++ *
++ *   moved in 212 ms; read 1c-44 2f>30, 1d-45 30, ...; write a8-d9 c2, ...
++ *   kept in 40 ms (the set values fail the test); read not looked at; ...
++ *
++ * for lanes 0 to 3: the window, the configured value, and after > the one in
++ * use where it is another. < before a window's low end and > after its high
++ * one: the range ended there, not the window. ? after a window: its edge is
++ * not clear.
++ */
++
++#define DX_SAY_MAX	320
++
++static int dx_say_side(char *out, int at, const char *name,
++		       const struct dx_win *win, u32 was, u32 now)
++{
++	unsigned int l;
++
++	at += snprintf(out + at, DX_SAY_MAX - at, "; %s", name);
++	if (!(win[0].flags & DX_SEEN))
++		return at + snprintf(out + at, DX_SAY_MAX - at, " not looked at");
++	for (l = 0; l < DX_LANES; l++) {
++		u8 w = was >> (l * 8), v = now >> (l * 8);
++
++		at += snprintf(out + at, DX_SAY_MAX - at, "%s %s%02x-%02x%s%s %02x",
++			       l ? "," : "", win[l].flags & DX_LO_OPEN ? "<" : "",
++			       win[l].lo, win[l].hi, win[l].flags & DX_HI_OPEN ? ">" : "",
++			       win[l].flags & DX_MIXED ? "?" : "", w);
++		if (v != w)
++			at += snprintf(out + at, DX_SAY_MAX - at, ">%02x", v);
++	}
++
++	return at;
++}
++
++static void dx_note_say(const struct dx_note *n, char *out)
++{
++	static const char * const why[DX_SAID_COUNT] = {
++		[DX_KEPT] = "",
++		[DX_MOVED] = "",
++		[DX_NOW_BAD] = " (the set values fail the test)",
++		[DX_UNCLEAR] = " (an edge is not clear)",
++		[DX_NARROW] = " (a window is too narrow)",
++		[DX_LATE] = " (the time ran out)",
++		[DX_FAILED] = " (the new values failed the test)",
++	};
++	int at;
++
++	at = snprintf(out, DX_SAY_MAX, "%s in %u ms%s",
++		      n->said == DX_MOVED ? "moved" : "kept", n->ms, why[n->said]);
++	at = dx_say_side(out, at, "read", n->rd, n->was_tpr12, n->tpr12);
++	dx_say_side(out, at, "write", n->wr, n->was_tpr11, n->tpr11);
++}
+diff --git a/arch/arm/mach-sunxi/dram_sun55i_a523_dxtraffic.h b/arch/arm/mach-sunxi/dram_sun55i_a523_dxtraffic.h
+new file mode 100644
+index 0000000..3688b1b
+--- /dev/null
++++ b/arch/arm/mach-sunxi/dram_sun55i_a523_dxtraffic.h
+@@ -0,0 +1,92 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * What the A523's DX delay search (dram_sun55i_a523_dxtune.h) sends through
++ * DRAM. The vendor's boot0 tests with its caches off and NEON loads and
++ * stores of 64 and 128 bytes; SPL's data cache is off too, so the same here,
++ * 128 bytes at a time in 16-byte registers: every access reaches DRAM, one
++ * right after the other. The compiler has none of these registers in use
++ * (-mgeneral-regs-only), so the asm names none. Every address and length is
++ * a multiple of 128 bytes from an aligned start.
++ */
++
++#define DX_WORDS	128		/* a pattern's length, repeated */
++#define DX_BURST	128		/* bytes */
++#define DX_SIMD		".arch_extension simd\n"	/* whatever -march says */
++
++/* The pattern to DRAM, over and over */
++static void dx_fill(ulong to, const u32 *pat, u32 bytes)
++{
++	ulong p = (ulong)pat;
++	u32 i;
++
++	for (i = 0; i < bytes; i += DX_BURST)
++		asm volatile(DX_SIMD
++			     "ldp	q0, q1, [%1]\n"
++			     "ldp	q2, q3, [%1, #32]\n"
++			     "ldp	q4, q5, [%1, #64]\n"
++			     "ldp	q6, q7, [%1, #96]\n"
++			     "stp	q0, q1, [%0]\n"
++			     "stp	q2, q3, [%0, #32]\n"
++			     "stp	q4, q5, [%0, #64]\n"
++			     "stp	q6, q7, [%0, #96]\n"
++			     : : "r" (to + i), "r" (p + i % (DX_WORDS * 4)) : "memory");
++	asm volatile("dsb	sy" : : : "memory");
++}
++
++/* DRAM to DRAM, reads and writes by turns */
++static void dx_copy(ulong to, ulong from, u32 bytes)
++{
++	u32 i;
++
++	for (i = 0; i < bytes; i += DX_BURST)
++		asm volatile(DX_SIMD
++			     "ldp	q0, q1, [%1]\n"
++			     "ldp	q2, q3, [%1, #32]\n"
++			     "ldp	q4, q5, [%1, #64]\n"
++			     "ldp	q6, q7, [%1, #96]\n"
++			     "stp	q0, q1, [%0]\n"
++			     "stp	q2, q3, [%0, #32]\n"
++			     "stp	q4, q5, [%0, #64]\n"
++			     "stp	q6, q7, [%0, #96]\n"
++			     : : "r" (to + i), "r" (from + i) : "memory");
++	asm volatile("dsb	sy" : : : "memory");
++}
++
++/* DRAM against the pattern: the bits that differ, or'ed into bad's 4 words */
++static void dx_compare(ulong at, const u32 *pat, u32 bytes, u32 *bad)
++{
++	ulong p = (ulong)pat;
++	u32 i;
++
++	for (i = 0; i < bytes; i += DX_BURST)
++		asm volatile(DX_SIMD
++			     "ldp	q0, q1, [%0]\n"
++			     "ldp	q2, q3, [%0, #32]\n"
++			     "ldp	q4, q5, [%0, #64]\n"
++			     "ldp	q6, q7, [%0, #96]\n"
++			     "ldp	q16, q17, [%1]\n"
++			     "ldp	q18, q19, [%1, #32]\n"
++			     "ldp	q20, q21, [%1, #64]\n"
++			     "ldp	q22, q23, [%1, #96]\n"
++			     "ldr	q24, [%2]\n"
++			     "eor	v0.16b, v0.16b, v16.16b\n"
++			     "eor	v1.16b, v1.16b, v17.16b\n"
++			     "eor	v2.16b, v2.16b, v18.16b\n"
++			     "eor	v3.16b, v3.16b, v19.16b\n"
++			     "eor	v4.16b, v4.16b, v20.16b\n"
++			     "eor	v5.16b, v5.16b, v21.16b\n"
++			     "eor	v6.16b, v6.16b, v22.16b\n"
++			     "eor	v7.16b, v7.16b, v23.16b\n"
++			     "orr	v0.16b, v0.16b, v1.16b\n"
++			     "orr	v2.16b, v2.16b, v3.16b\n"
++			     "orr	v4.16b, v4.16b, v5.16b\n"
++			     "orr	v6.16b, v6.16b, v7.16b\n"
++			     "orr	v0.16b, v0.16b, v2.16b\n"
++			     "orr	v4.16b, v4.16b, v6.16b\n"
++			     "orr	v0.16b, v0.16b, v4.16b\n"
++			     "orr	v24.16b, v24.16b, v0.16b\n"
++			     "str	q24, [%2]\n"
++			     : : "r" (at + i), "r" (p + i % (DX_WORDS * 4)), "r" (bad)
++			     : "memory");
++	asm volatile("dsb	sy" : : : "memory");
++}
+diff --git a/arch/arm/mach-sunxi/dram_sun55i_a523_dxtune.h b/arch/arm/mach-sunxi/dram_sun55i_a523_dxtune.h
+new file mode 100644
+index 0000000..7fa8a78
+--- /dev/null
++++ b/arch/arm/mach-sunxi/dram_sun55i_a523_dxtune.h
+@@ -0,0 +1,308 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * The A523's DX delays checked, and tuned where they need it, on each unit
++ * (DRAM_SUNXI_A523_DX_TUNE). Included by dram_sun55i_a523.c.
++ *
++ * TPR11 and TPR12 hold one delay for each byte lane, for writes and for
++ * reads (mctl_phy_bit_delay_compensation()). Which steps work depends on the
++ * board and its chips. The vendor's boot0 looks for them at every start
++ * ("Soft Training"): it moves one lane's delay a step at a time, writes and
++ * reads DRAM at each, and takes the middle of the steps that work. Fixed
++ * values from another board can lie at the edge of a unit's window, where
++ * wrong bytes now and then would be no surprise.
++ *
++ * Here: from the configured value down and then up, all lanes at once, to
++ * the last step that works on each side; reads, then writes, then reads
++ * again when a write delay moved. A lane whose configured value lies near
++ * the middle keeps it, so a unit that is well set stays as it is; another
++ * goes to the middle, as the vendor's. Then the whole setup runs again with
++ * the chosen values, and a longer test.
++ *
++ * Whatever is not clear leaves every configured value: they fail the test
++ * themselves, an edge where good and bad steps mix, a window narrower than
++ * the vendor takes, the time over, or the chosen values failing the longer
++ * test. The search moves these delays only: no clock and no supply.
++ *
++ * It ends: with the two ranges' steps, or after a second by the clock and the
++ * step under way.
++ */
++
++#define DX_RD_MAX	0x7f
++#define DX_WR_MAX	0xff
++#define DX_MIN_STEPS	7		/* the smallest the vendor takes at 1200 MHz */
++#define DX_PAST		4		/* steps looked at past the first bad one */
++#define DX_ROOM		8		/* near the middle: the width's 1/8 */
++#define DX_TUNE_US	1000000
++#define DX_STEP_BYTES	2048		/* for each pattern, at each place */
++#define DX_LONG_BYTES	(64 * 1024)
++#define DX_PATTERNS	9
++
++struct dx_tune {
++	const struct dram_para *para;
++	struct dram_config config;	/* the values under test */
++	u32 lanes;			/* the bus's lanes, a bit each */
++	ulong half;			/* the second place, from DRAM's start */
++	ulong start;
++	struct dx_win wr[DX_LANES], rd[DX_LANES];
++};
++
++static void dx_pattern(u32 *pat, unsigned int n)
++{
++	u32 i, x = 0x2545f491;
++
++	for (i = 0; i < DX_WORDS; i++) {
++		if (n < 6) {
++			/*
++			 * Runs of 32, 16, 8, 4, 2 and 1 bits, every other
++			 * word inverted: all of a lane's bits toggle
++			 */
++			u32 run = n ? 0xffffffffu / ((1u << (32 >> n)) + 1) :
++				  0xffffffffu;
++
++			pat[i] = (i & 1) ? ~run : run;
++		} else if (n == 6) {	/* a walking one in each lane */
++			pat[i] = 0x01010101u << (i & 7);
++		} else if (n == 7) {	/* a walking zero */
++			pat[i] = ~(0x01010101u << (i & 7));
++		} else {		/* xorshift32 */
++			x ^= x << 13;
++			x ^= x >> 17;
++			x ^= x << 5;
++			pat[i] = x;
++		}
++	}
++}
++
++/* The lanes that come back wrong with the delays as they are */
++static u32 dx_errors(const struct dx_tune *t, u32 bytes)
++{
++	u32 pat[DX_WORDS] __aligned(16);
++	u32 bad[4] __aligned(16) = { 0 };
++	ulong a = CFG_SYS_SDRAM_BASE, b = a + t->half;
++	unsigned int n, l;
++	u32 lanes = 0;
++
++	for (n = 0; n < DX_PATTERNS; n++) {
++		dx_pattern(pat, n);
++		dx_fill(a, pat, bytes);
++		dx_copy(b, a, bytes);
++		dx_compare(b, pat, bytes, bad);
++		dx_compare(a, pat, bytes, bad);
++	}
++
++	/* On a 16-bit bus a word's bytes 0 and 2 are lane 0's, 1 and 3 lane 1's */
++	for (l = 0; l < 4; l++)
++		if ((bad[0] | bad[1] | bad[2] | bad[3]) & (0xffu << (l * 8)))
++			lanes |= BIT(t->config.bus_full_width ? l : l & 1);
++
++	return lanes;
++}
++
++static u8 dx_get(u32 tpr, unsigned int lane)
++{
++	return tpr >> (lane * 8);
++}
++
++static u32 dx_put(u32 tpr, unsigned int lane, u8 val)
++{
++	return (tpr & ~(0xffu << (lane * 8))) | (u32)val << (lane * 8);
++}
++
++static void dx_set(struct dx_tune *t, bool write, u32 tpr)
++{
++	if (write)
++		t->config.tpr11 = tpr;
++	else
++		t->config.tpr12 = tpr;
++	mctl_phy_bit_delay_compensation(t->para, &t->config);
++	udelay(1);
++}
++
++/*
++ * Every lane from its value in from, a step at a time, down (dir -1) or up
++ * (1): the last good step before the first bad one, in win. The next DX_PAST
++ * steps say whether that is an edge: past a real one hardly any works. False
++ * when the time ran out.
++ */
++static bool dx_side(struct dx_tune *t, bool write, u32 from, int dir,
++		    struct dx_win *win)
++{
++	const int max = write ? DX_WR_MAX : DX_RD_MAX;
++	u8 past[DX_LANES] = { 0 }, good[DX_LANES] = { 0 };
++	u32 left = t->lanes, bad, tpr;
++	unsigned int l;
++	int k, v;
++
++	for (k = 1; ; k++) {
++		tpr = from;
++		for (l = 0; l < DX_LANES; l++) {
++			if (!(left & BIT(l)))
++				continue;
++			v = dx_get(from, l) + dir * k;
++			if (v < 0 || v > max) {
++				if (!past[l])
++					win[l].flags |= dir < 0 ? DX_LO_OPEN : DX_HI_OPEN;
++				left &= ~BIT(l);
++				continue;
++			}
++			tpr = dx_put(tpr, l, v);
++		}
++		if (!left)
++			break;
++		if (timer_get_us() - t->start > DX_TUNE_US)
++			return false;
++
++		dx_set(t, write, tpr);
++		bad = dx_errors(t, DX_STEP_BYTES);
++
++		for (l = 0; l < DX_LANES; l++) {
++			if (!(left & BIT(l)))
++				continue;
++			if (past[l]) {
++				if (!(bad & BIT(l)) && ++good[l] > 1)
++					win[l].flags |= DX_MIXED;
++				if (++past[l] > DX_PAST)
++					left &= ~BIT(l);
++			} else if (bad & BIT(l)) {
++				past[l] = 1;
++			} else if (dir < 0) {
++				win[l].lo = dx_get(tpr, l);
++			} else {
++				win[l].hi = dx_get(tpr, l);
++			}
++		}
++	}
++
++	return true;
++}
++
++/*
++ * The configured value where it is near the window's middle, or on the side
++ * where the window's end was out of range, whose middle is further that way;
++ * else the middle.
++ */
++static u8 dx_choose(u8 was, const struct dx_win *w)
++{
++	int mid = (w->lo + w->hi) / 2;
++	int room = (w->hi - w->lo + 1) / DX_ROOM;
++
++	if (was < mid - room && !(w->flags & DX_LO_OPEN))
++		return mid;
++	if (was > mid + room && !(w->flags & DX_HI_OPEN))
++		return mid;
++
++	return was;
++}
++
++/*
++ * One delay's windows with the other as it is, and the value of each lane
++ * chosen from was's, into t->config.
++ */
++static enum dx_said dx_pass(struct dx_tune *t, bool write,
++			    const struct dram_config *was)
++{
++	struct dx_win *win = write ? t->wr : t->rd;
++	u32 from = write ? t->config.tpr11 : t->config.tpr12;
++	u32 set = write ? was->tpr11 : was->tpr12;
++	enum dx_said said = DX_KEPT;
++	u32 tpr = set;
++	unsigned int l;
++
++	for (l = 0; l < DX_LANES; l++) {
++		win[l].lo = dx_get(from, l);
++		win[l].hi = win[l].lo;
++		win[l].flags = DX_SEEN;
++	}
++
++	dx_set(t, write, from);
++	if (dx_errors(t, DX_STEP_BYTES) & t->lanes)
++		return t->config.tpr11 == was->tpr11 &&
++		       t->config.tpr12 == was->tpr12 ? DX_NOW_BAD : DX_FAILED;
++	if (!dx_side(t, write, from, -1, win) || !dx_side(t, write, from, 1, win))
++		return DX_LATE;
++
++	for (l = 0; l < DX_LANES; l++) {
++		if (!(t->lanes & BIT(l)))
++			continue;
++		if (win[l].flags & DX_MIXED)
++			said = DX_UNCLEAR;
++		else if (said == DX_KEPT && win[l].hi - win[l].lo + 1 < DX_MIN_STEPS)
++			said = DX_NARROW;
++		tpr = dx_put(tpr, l, dx_choose(dx_get(set, l), &win[l]));
++	}
++	dx_set(t, write, said == DX_KEPT ? tpr : from);
++
++	return said;
++}
++
++static enum dx_said dx_search(struct dx_tune *t, const struct dram_config *was)
++{
++	enum dx_said said;
++
++	if (dx_errors(t, DX_LONG_BYTES) & t->lanes)
++		return DX_NOW_BAD;
++	said = dx_pass(t, false, was);
++	if (said == DX_UNCLEAR || said == DX_NARROW)
++		dx_pass(t, true, was);	/* for the note: nothing changes now */
++	if (said == DX_KEPT)
++		said = dx_pass(t, true, was);
++	if (said == DX_KEPT && t->config.tpr11 != was->tpr11)
++		said = dx_pass(t, false, was);
++
++	return said;
++}
++
++/*
++ * After mctl_core_init() with the configured values and the size found: the
++ * search, then the setup once more, with what config ends up with, and the
++ * note for U-Boot proper.
++ */
++static void mctl_dx_tune(const struct dram_para *para,
++			 struct dram_config *config, struct dx_note *to)
++{
++	struct dx_tune t = { .para = para, .config = *config };
++	struct dx_note note = { .magic = DX_NOTE_MAGIC, .clk = config->clk };
++	enum dx_said said;
++	unsigned int l;
++
++	t.start = timer_get_us();
++	t.lanes = config->bus_full_width ? 0xf : 0x3;
++	/* Half of what the address lines reach: with two ranks, the second's */
++	t.half = ((ulong)(config->bus_full_width ? 4 : 2) * config->ranks) <<
++		 (config->cols + config->rows + 2);
++
++	note.was_tpr11 = config->tpr11;
++	note.was_tpr12 = config->tpr12;
++
++	said = dx_search(&t, config);
++	if (said == DX_KEPT && (t.config.tpr11 != config->tpr11 ||
++				t.config.tpr12 != config->tpr12)) {
++		if (mctl_core_init(para, &t.config) &&
++		    !(dx_errors(&t, DX_LONG_BYTES) & t.lanes)) {
++			said = DX_MOVED;
++			config->tpr11 = t.config.tpr11;
++			config->tpr12 = t.config.tpr12;
++		} else {
++			said = DX_FAILED;
++		}
++	}
++	if (said != DX_MOVED) {
++		/* No delay under test stays in the PHY, whatever ended the search */
++		mctl_phy_bit_delay_compensation(para, config);
++		mctl_core_init(para, config);
++	}
++
++	note.said = said;
++	note.ms = (timer_get_us() - t.start) / 1000;
++	note.tpr11 = config->tpr11;
++	note.tpr12 = config->tpr12;
++	for (l = 0; l < DX_LANES; l++) {
++		note.wr[l] = t.wr[l];
++		note.rd[l] = t.rd[l];
++	}
++	note.sum = dx_note_sum(&note);
++	*to = note;
++
++	printf("\nDRAM: dram_tpr11 = 0x%08x, dram_tpr12 = 0x%08x, search %u, %u ms\nDRAM:",
++	       note.tpr11, note.tpr12, note.said, note.ms);
++}
+diff --git a/arch/arm/mach-sunxi/dram_sun55i_a523_fdt.c b/arch/arm/mach-sunxi/dram_sun55i_a523_fdt.c
+new file mode 100644
+index 0000000..041d5a1
+--- /dev/null
++++ b/arch/arm/mach-sunxi/dram_sun55i_a523_fdt.c
+@@ -0,0 +1,41 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * The A523's DRAM values for the operating system: the clock and the DX
++ * delays in use, as the kernel's /dram node with the names the vendor's boot
++ * loader gives them (dram_clk, dram_tpr11, dram_tpr12), and what SPL's
++ * search found on this unit (DRAM_SUNXI_A523_DX_TUNE), in one line,
++ * zyperos,dx-tune. Without SPL's note there is no node.
++ */
++
++#include <fdt_support.h>
++#include <vsprintf.h>
++#include <linux/bitops.h>
++#include <linux/libfdt.h>
++#include <asm/arch/dram.h>
++#include <asm/arch/dram_sun55i_a523_dxnote.h>
++#include "dram_sun55i_a523_dxsay.h"
++
++int sunxi_dram_a523_ft_fixup(void *blob)
++{
++	const struct dx_note *n = (const struct dx_note *)DX_NOTE_ADDR;
++	char line[DX_SAY_MAX];
++	int node;
++
++	if (n->magic != DX_NOTE_MAGIC || n->sum != dx_note_sum(n) ||
++	    n->said >= DX_SAID_COUNT) {
++		printf("DRAM: no word of the DX delays from SPL\n");
++		return 0;
++	}
++
++	node = fdt_find_or_add_subnode(blob, 0, "dram");
++	if (node < 0)
++		return node;
++
++	dx_note_say(n, line);
++	fdt_setprop_u32(blob, node, "dram_clk", n->clk);
++	fdt_setprop_u32(blob, node, "dram_tpr11", n->tpr11);
++	fdt_setprop_u32(blob, node, "dram_tpr12", n->tpr12);
++	fdt_setprop_string(blob, node, "zyperos,dx-tune", line);
++
++	return 0;
++}
+diff --git a/board/sunxi/board.c b/board/sunxi/board.c
+index 315d430..e76de3d 100644
+--- a/board/sunxi/board.c
++++ b/board/sunxi/board.c
+@@ -1012,6 +1012,12 @@ int ft_board_setup(void *blob, struct bd_info *bd)
+ 	smartpros_pmu_ext_fixup(blob);
+ #endif
+ 
++	if (IS_ENABLED(CONFIG_DRAM_SUNXI_A523_DX_TUNE)) {
++		r = sunxi_dram_a523_ft_fixup(blob);
++		if (r)
++			return r;
++	}
++
+ #ifdef CONFIG_VIDEO_DT_SIMPLEFB
+ 	r = sunxi_simplefb_setup(blob);
+ 	if (r)
+diff --git a/configs/trimui-smartpros_defconfig b/configs/trimui-smartpros_defconfig
+index 7df38ee..f7cf726 100644
+--- a/configs/trimui-smartpros_defconfig
++++ b/configs/trimui-smartpros_defconfig
+@@ -12,6 +12,7 @@ CONFIG_DRAM_SUNXI_TPR6=0x38000000
+ CONFIG_DRAM_SUNXI_TPR10=0x802f3333
+ CONFIG_DRAM_SUNXI_TPR11=0xc7c5c4c2
+ CONFIG_DRAM_SUNXI_TPR12=0x3533302f
++CONFIG_DRAM_SUNXI_A523_DX_TUNE=y
+ CONFIG_MACH_SUN55I_A523=y
+ CONFIG_R_I2C_ENABLE=y
+ CONFIG_ENV_VARS_UBOOT_CONFIG=y
+--

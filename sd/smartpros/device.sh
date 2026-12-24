@@ -62,6 +62,19 @@ bt_on() {
 	command -v bt_reconnect > /dev/null && bt_reconnect
 }
 
+# What the memory runs with, and what the boot loader's search found on this
+# unit (U-Boot patch 0006, docs/devices/smartpros.md): each byte lane's window
+# of delays that work, the configured one and the one in use
+device_log() {
+	d=${DRAM_NODE:-/proc/device-tree/dram}
+	[ -r "$d/zyperos,dx-tune" ] || return 0
+	cell() { od -An -tx1 "$d/$1" | tr -d ' \n'; }
+	{
+		echo "smartpros: memory at $(printf %d "0x$(cell dram_clk)") MHz, dram_tpr11 0x$(cell dram_tpr11), dram_tpr12 0x$(cell dram_tpr12)"
+		echo "smartpros: memory delays $(tr -d '\0' < "$d/zyperos,dx-tune")"
+	} >> "$LOG"
+}
+
 # The headsets' ALSA config and the reconnect loop, bt-alsa.sh's, which
 # ZyperOS runs too after a pair or a forget and when Bluetooth is turned on
 # from its screen. Tested first: `.` on a missing file ends a
