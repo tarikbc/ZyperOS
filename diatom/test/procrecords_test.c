@@ -177,6 +177,41 @@ int main(void)
 	CHECK(ok && n > 5 && n < 60, "cut before any step, then played without the note: what was played stays");
 	unlink(note);
 
+	/* The game deleted after the cut: nothing to finish, and no other game's
+	 * load waits for it */
+	old_ones();
+	note_write(note, work, dir);
+	pf_folder_drop(dir);
+	CHECK(pr_finish(note) && access(note, F_OK) != 0, "the game's folder gone after the cut: the load is given up");
+	/* A record that cannot be read: nothing is known, so nothing is done */
+	if (geteuid()) {
+		char p1[700];
+
+		old_ones();
+		put(dir, "a.rms" RECSUM_NEW, "old index");
+		put(dir, "a.1" RECSUM_NEW, "old one");
+		put(dir, "b.1" RECSUM_NEW, "old b");
+		note_write(note, work, dir);
+		snprintf(p1, sizeof p1, "%s/a.2", dir);
+		chmod(p1, 0);
+		CHECK(!pr_finish(note) && access(note, F_OK) == 0 && is("a.1", "new one"), "a record that cannot be read: the note stays");
+		chmod(p1, 0644);
+		CHECK(pr_finish(note) && states(), "and the next start finishes the load");
+	}
+
+	/* A state of a game that had no record yet */
+	{
+		char none[300];
+
+		snprintf(none, sizeof none, "%s/none", top);
+		pf_folder_new(none);
+		pf_folder_drop(dir);
+		CHECK(pr_put(none, dir, note) && access(note, F_OK) != 0, "a state with no records, and no folder: loaded");
+		old_ones();
+		CHECK(pr_put(none, dir, note) && files(dir) == 0, "and with records there, none is left");
+		pf_folder_drop(none);
+	}
+
 	/* A card that takes no new file */
 	old_ones();
 	if (geteuid()) {

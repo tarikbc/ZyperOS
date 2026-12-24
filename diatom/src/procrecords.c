@@ -107,13 +107,13 @@ static bool in_note(FILE *f, const char *name)
 }
 
 /* The file `path`, `name` in the folder, is as the note says: with the sum it
- * had before the load, or the state's */
-static bool as_noted(FILE *f, const char *path, const char *name)
+ * had before the load, or the state's. False with `*ok` false: not read */
+static bool as_noted(FILE *f, const char *path, const char *name, bool *ok)
 {
 	char s[1024], was[1024], new[1024];
 	uint64_t h;
 
-	if (!recsum_file(path, name, &h)) return false;
+	if (!recsum_file(path, name, &h)) { *ok = false; return false; }
 	snprintf(was, sizeof was, WAS "%016llx %s", (unsigned long long)h, name);
 	snprintf(new, sizeof new, NEW "%016llx %s", (unsigned long long)h, name);
 	rewind(f);
@@ -124,8 +124,10 @@ static bool as_noted(FILE *f, const char *path, const char *name)
 
 /* The game wrote its records since the note: the card was in a ZyperOS that
  * does not know the note, and was played there. What a cut leaves is each file
- * as it was, or the state's, or the state's still beside its place */
-static bool played_since(FILE *f, const char *dir)
+ * as it was, or the state's, or the state's still beside its place. A folder
+ * that is gone is one too: the game is not there any more. False with `*ok`
+ * false: something could not be read, and nothing is known */
+static bool played_since(FILE *f, const char *dir, bool *ok)
 {
 	char  s[1024], a[2048], b[2048];
 	struct dirent *e;
@@ -133,14 +135,21 @@ static bool played_since(FILE *f, const char *dir)
 	bool  since = false;
 	DIR  *d = opendir(dir);
 
-	if (!d) return false;
-	while (!since && (e = readdir(d))) {
-		if (is_new(e->d_name) || (size_t)snprintf(a, sizeof a, "%s/%s", dir, e->d_name) >= sizeof a ||
-		    stat(a, &st) || !S_ISREG(st.st_mode))
-			continue;
-		since = !as_noted(f, a, e->d_name);
+	if (!d) {
+		if (errno != ENOENT) { *ok = false; return false; }
+		/* A state with no records has no folder to make either */
+		rewind(f);
+		line(f, s, sizeof s);
+		return line(f, s, sizeof s) && s[0] != '/';
 	}
+	for (errno = 0; *ok && !since && (e = readdir(d)); errno = 0) {
+		if (is_new(e->d_name)) continue;
+		if ((size_t)snprintf(a, sizeof a, "%s/%s", dir, e->d_name) >= sizeof a || stat(a, &st)) *ok = false;
+		else if (S_ISREG(st.st_mode)) since = !as_noted(f, a, e->d_name, ok);
+	}
+	if (*ok && !since && errno) *ok = false;
 	closedir(d);
+	if (!*ok) return false;
 	rewind(f);
 	line(f, s, sizeof s);
 	while (!since && line(f, s, sizeof s) && s[0] != '/')
@@ -166,7 +175,10 @@ static bool finish(const char *note, bool *since)
 		while (line(f, s, sizeof s)) whole = !strcmp(s, "/");
 	/* Never half a note: it was renamed to here whole */
 	if (!whole) { fclose(f); return false; }
-	if ((*since = played_since(f, dir))) {
+	*since = played_since(f, dir, &ok);
+	/* The note stays, for a start that can read them */
+	if (!ok) { *since = false; fclose(f); return false; }
+	if (*since) {
 		fclose(f);
 		drop_new(dir);
 		return unlink(note) == 0;

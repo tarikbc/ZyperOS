@@ -11,7 +11,9 @@
  *
  * The note also has a sum of each file, as it was and as the state has it. A
  * ZyperOS from before the note may have run the game in between, and then its
- * records are newer than the state's: they stay, and the load is given up. */
+ * records are newer than the state's: they stay, and the load is given up. So
+ * it is when the folder is gone. A record that cannot be read says nothing:
+ * the note stays. */
 #ifndef DIATOM_PROCRECORDS_H
 #define DIATOM_PROCRECORDS_H
 
