@@ -1195,7 +1195,7 @@ static void launch_on(app *a)
 	bool died = false;
 	/* It died as it was played, with nobody asking it to stop; and there was
 	 * no Diatom to give it to */
-	bool by_itself = false, no_diatom = false, vk_crashed;
+	bool by_itself = false, no_diatom = false;
 	/* Diatom said its core would not load (src/startfail.h): the shelf says
 	 * so, and it is not tried again in a Diatom that would fail the same way */
 	bool core_said = false;
@@ -1756,7 +1756,7 @@ static void launch_on(app *a)
 			/* Its core crashed as it started on Vulkan, which can be after
 			 * RUNNING, in its first frame: no more a game played than one
 			 * that never ran, so it is tried again, on OpenGL ES now */
-			vk_crashed = plat_resident_vulkan_crashed();
+			bool vk_crashed = plat_resident_vulkan_crashed();
 			if (vk_crashed) {
 				vkstart_note(s->tag, romfile, ZYPEROS_VERSION);
 				fprintf(stderr, "launch: %s crashed as it started on Vulkan; OpenGL ES from now on\n",

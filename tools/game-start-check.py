@@ -27,15 +27,17 @@ it, is the same each way. Then: a game that dies at every start is tried
 twice and not again, and the shelf says it stopped; one that dies as it is
 played ends at the shelf, which says so, and its next start goes on from the
 state it had, while one asked to stop that dies on its way out is not spoken
-of; a core that dies in its first Vulkan frame has the same press go on with
-OpenGL ES; a launcher with no Diatom to start comes back to the
+of; a launcher with no Diatom to start comes back to the
 shelf; and what the games' own lines were checked for before:
 
 - the PSP game gets frameskip=late, and not screens=;
 - the DS game screens=2 and frameskip=late;
 - the Game Boy game no frameskip= at all;
 - and every one its shelf's kinds of file (kinds=), which say what a zip's
-  .bin is."""
+  .bin is.
+
+A core that dies in its first Vulkan frame has the same press go on with OpenGL
+ES, and so does the game's next start."""
 import os
 import re
 import shutil
