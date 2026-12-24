@@ -68,6 +68,14 @@ void pm_listen(const pm_listener *l);
 /* Where the note is kept: a file of the system card, in a folder that is
  * there. Before any go; with none, a go is said and not written down. */
 void pm_note_at(const char *file);
+/* One more card, by the folder it is mounted at: a pair's two paths are
+ * each on a card, under its top, with no part that is empty, "." or "..".
+ * A pair that is not so is no pair (pm_moved says -1, pm_move 0). The note
+ * is a file of a card, which other hands can write: a note with such a pair
+ * is not followed at all, and the call's own renames follow no link
+ * (src/pathat.h), so nothing a card says moves a file that is not on a
+ * card. NULL forgets them all (the check's). */
+void pm_root(const char *root);
 
 /* `path` at or under one of the go's `from`s, as the same path at or under
  * its `to`, into `out`: the first pair that holds it. False for a path no

@@ -2,6 +2,7 @@
 #include "shelfbuild.h"
 
 #include "bgm.h"
+#include "card2.h"
 #include "card2_shelf.h"
 #include "card2lib.h"
 #include "collect.h"
@@ -1854,6 +1855,9 @@ static void moves_ready(void)
 	snprintf(note, sizeof note, "%s/.zyperos/paths-moved", P_SHARED);
 	mp4moved_card(card);
 	pm_note_at(note);
+	/* The cards a path can be on: this one and the second slot's */
+	pm_root(card);
+	pm_root(card2_mount_path());
 	pm_listen(&MOVE_FIRST);
 	for (i = 0; i < MP4MOVED_N; i++) pm_listen(&MP4MOVED[i]);
 	for (i = 0; i < (int)(sizeof MOVE_ROWS / sizeof MOVE_ROWS[0]); i++) pm_listen(&MOVE_ROWS[i]);

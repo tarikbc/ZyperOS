@@ -3,6 +3,7 @@
 #include "pathmove.h"
 
 #include "atomic.h"
+#include "pathat.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -39,6 +40,42 @@ void pm_note_at(const char *file)
 	snprintf(g_note, sizeof g_note, "%s", file ? file : "");
 }
 
+#define PM_ROOTS 4
+static char g_root[PM_ROOTS][PM_PATH];
+static int  g_nroot;
+
+void pm_root(const char *root)
+{
+	if (!root) { g_nroot = 0; return; }
+	if (g_nroot < PM_ROOTS && root[0] == '/' && strlen(root) < PM_PATH) snprintf(g_root[g_nroot++], PM_PATH, "%s", root);
+}
+
+/* The card `path` is on and its path from that card's top (not the top
+ * itself), or -1: a path of no card, or one with a part that is empty, "."
+ * or "..". What the note says is read from a card that other hands can
+ * write, and the call renames what a go names: no path gets out of a card
+ * by its spelling. */
+static int root_of(const char *path, const char **rel)
+{
+	const char *part;
+	int i;
+
+	for (i = 0; i < g_nroot; i++) {
+		const size_t rl = strlen(g_root[i]);
+
+		if (strncmp(path, g_root[i], rl) || path[rl] != '/' || !path[rl + 1]) continue;
+		for (part = path + rl + 1; ; part = strchr(part, '/') + 1) {
+			const size_t len = strcspn(part, "/");
+
+			if (!len || (len == 1 && part[0] == '.') || (len == 2 && part[0] == '.' && part[1] == '.')) return -1;
+			if (!part[len]) break;
+		}
+		if (rel) *rel = path + rl + 1;
+		return i;
+	}
+	return -1;
+}
+
 /* Whether `path` is `from` or in it */
 static bool under(const char *from, const char *path)
 {
@@ -59,13 +96,28 @@ bool pm_path(const pm_pair *p, int n, const char *path, char *out, size_t size)
 	return false;
 }
 
-static bool there(const char *path) { return access(path, F_OK) == 0; }
+/* Whether the card has it: looked at with no link followed on the way
+ * (src/pathat.h), since a second card can hold links */
+static bool there(const char *path)
+{
+	const char *rel;
+	const int r = root_of(path, &rel);
+	struct stat st;
+	bool is;
+	int fd;
 
-/* A pair a go can have */
+	if (r < 0 || (fd = at_root(g_root[r])) < 0) return false;
+	is = at_lstat(fd, rel, &st) == 0;
+	close(fd);
+	return is;
+}
+
+/* A pair a go can have: two paths of the cards, each spelled plainly */
 static bool pair_ok(const pm_pair *p)
 {
-	return p->from && p->to && p->from[0] == '/' && p->to[0] == '/' && strlen(p->from) < PM_PATH &&
-	       strlen(p->to) < PM_PATH && strcmp(p->from, p->to) && !strpbrk(p->from, "\t\n") && !strpbrk(p->to, "\t\n");
+	return p->from && p->to && strlen(p->from) < PM_PATH && strlen(p->to) < PM_PATH && strcmp(p->from, p->to) &&
+	       !strpbrk(p->from, "\t\n") && !strpbrk(p->to, "\t\n") && root_of(p->from, NULL) >= 0 &&
+	       root_of(p->to, NULL) >= 0;
 }
 
 /* ---- what is written down ----------------------------------------------------------- */
@@ -135,7 +187,7 @@ static void note_read(pm_note *m)
 	char *line = NULL;
 	size_t cap = 0;
 	ssize_t len;
-	bool open = false;
+	bool open = false, forged = false;
 	int whole_n = 0, whole_go = 0;
 	FILE *f;
 
@@ -157,13 +209,27 @@ static void note_read(pm_note *m)
 			open = true;
 			continue;
 		}
-		if (!strcmp(line, "end")) { open = false; whole_n = m->n; whole_go = m->ngo; continue; }
+		if (!strcmp(line, "end")) {
+			/* A go of no pairs is no go: the file is not a note of ours */
+			if (!m->go[m->ngo - 1].n) { forged = true; break; }
+			open = false;
+			whole_n = m->n;
+			whole_go = m->ngo;
+			continue;
+		}
 		if (!(tab = strchr(line, '\t'))) break;
 		*tab++ = '\0';
+		/* A pair the call would not take is not one it wrote: the card's
+		 * file was written by other hands, and none of it is followed */
+		if (!pair_ok(&(pm_pair){ line, tab }) || m->n >= PM_MAX * 8) { forged = true; break; }
 		if (!note_pair(m, line, tab)) { m->bad = true; break; }
 	}
 	free(line);
 	fclose(f);
+	if (forged) {
+		fprintf(stderr, "paths: %s is no note of a go, and nothing of it is followed\n", g_note);
+		whole_n = whole_go = 0;
+	}
 	/* What came after the last whole go goes */
 	while (m->n > whole_n) { m->n--; free(m->from[m->n]); free(m->to[m->n]); }
 	m->ngo = whole_go;
@@ -213,27 +279,37 @@ static bool say(const pm_pair *p, int n)
 	return ok;
 }
 
-/* `from` to `to`, the folders above `to` made */
+/* `from` to `to` on the same card, the folders above `to` made, with no
+ * link followed anywhere on the way (src/pathat.h) */
 static bool put(const char *from, const char *to)
 {
-	char b[PM_PATH], *slash;
+	const char *fr, *tr, *leaf;
+	const int a = root_of(from, &fr), b = root_of(to, &tr);
+	bool ok = false;
+	int fd, dir;
 
-	snprintf(b, sizeof b, "%s", to);
-	for (slash = b + 1; (slash = strchr(slash, '/')); slash++) {
-		*slash = '\0';
-		mkdir(b, 0755);
-		*slash = '/';
+	if (a < 0 || a != b || (fd = at_root(g_root[a])) < 0) return false;
+	if ((dir = at_parent(fd, tr, true, &leaf)) >= 0) {
+		close(dir);
+		ok = at_rename(fd, fr, tr) == 0;
 	}
-	return rename(from, to) == 0;
+	close(fd);
+	return ok;
 }
 
 /* A folder made for a move that was taken back, if it is left empty */
 static void unmake(const char *to)
 {
 	char b[PM_PATH], *slash;
+	const char *rel;
+	int r, fd;
 
 	snprintf(b, sizeof b, "%s", to);
-	if ((slash = strrchr(b, '/')) && slash > b) { *slash = '\0'; rmdir(b); }
+	if (!(slash = strrchr(b, '/'))) return;
+	*slash = '\0';
+	if ((r = root_of(b, &rel)) < 0 || (fd = at_root(g_root[r])) < 0) return;
+	at_unlink(fd, rel, AT_REMOVEDIR);
+	close(fd);
 }
 
 /* One go that is written down, as the card is: the pairs a listener is to
@@ -245,10 +321,13 @@ static void unmake(const char *to)
  * the card since, there is nothing to follow, and nobody hears of it. */
 static int go_pairs(const pm_note *m, const pm_go *g, pm_pair *out)
 {
-	const char *f0 = m->from[g->first], *t0 = m->to[g->first];
+	const char *f0, *t0;
 	bool moved;
 	int i, n = 0;
 
+	if (g->n <= 0) return 0;
+	f0 = m->from[g->first];
+	t0 = m->to[g->first];
 	if (!g->own) {
 		for (i = 0; i < g->n; i++)
 			if (there(m->to[g->first + i])) out[n++] = (pm_pair){ m->from[g->first + i], m->to[g->first + i] };
@@ -288,6 +367,7 @@ bool pm_recover(void)
 		int n;
 
 		if (!p) { whole = false; break; }
+		if (m.go[g].n <= 0) { free(p); continue; }
 		fprintf(stderr, "paths: a go of %d was not finished, %s first\n", m.go[g].n, m.from[m.go[g].first]);
 		n = go_pairs(&m, &m.go[g], p);
 		if (!say(p, n)) {
@@ -389,6 +469,8 @@ int pm_move(const pm_pair *p, int n)
 		const size_t fl = pair_ok(&p[i]) ? strlen(p[i].from) : 0;
 
 		if (!fl) return 0;
+		/* A rename is on one card */
+		if (root_of(p[i].from, NULL) != root_of(p[i].to, NULL)) return 0;
 		/* Into itself, on a card that does not tell capitals apart too */
 		if (!strncasecmp(p[i].to, p[i].from, fl) && (!p[i].to[fl] || p[i].to[fl] == '/')) return 0;
 		if (there(p[i].to)) return 0;

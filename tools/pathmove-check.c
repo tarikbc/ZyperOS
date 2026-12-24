@@ -109,6 +109,8 @@ static void card_make(char *card, size_t n)
 	/* The card these listeners' files are on, and where the note is kept */
 	snprintf(kept, sizeof kept, "%s", card);
 	mp4moved_card(kept);
+	pm_root(NULL);
+	pm_root(kept);
 	file(card, ".zyperos/here", "");
 	snprintf(note, sizeof note, "%s/" NOTE, card);
 	pm_note_at(note);
@@ -451,6 +453,7 @@ static void told(void)
 	card_make(card, sizeof card);
 	snprintf(other, sizeof other, "/tmp/zyperos-pathmove-XXXXXX");
 	if (mkdtemp(other)) {
+		pm_root(other);
 		snprintf(buf[0], 1200, "%s/Music/Low Tide", card);
 		snprintf(buf[1], 1200, "%s/Low Tide", other);
 		go[0] = (pm_pair){ buf[0], buf[1] };
@@ -462,6 +465,46 @@ static void told(void)
 		      "a song that left the card lost or changed its line");
 		card_drop(other);
 	}
+	card_drop(card);
+}
+
+/* The note is a file of a card, and a card can be written by other hands:
+ * a note that names a path off the cards, a path spelled with "..", or a
+ * link on the way, moves nothing */
+static void forged(void)
+{
+	char card[64], other[64], path[2600], victim[1200];
+
+	card_make(card, sizeof card);
+	snprintf(other, sizeof other, "/tmp/zyperos-pathmove-XXXXXX");
+	if (!mkdtemp(other)) { card_drop(card); return; }
+	file(other, "victim/file", "mine");
+	snprintf(victim, sizeof victim, "%s/victim", other);
+
+	/* A go of no pairs */
+	file(card, NOTE, "ZPM1\nmove\t0\nend\n");
+	CHECK(pm_recover() && !there(card, NOTE), "a note with a go of no pairs was kept");
+	/* A folder that is on no card, asked onto the card */
+	snprintf(path, sizeof path, "ZPM1\nmove\t0\n%s\t%s/Music/Taken\nend\n", victim, card);
+	file(card, NOTE, path);
+	CHECK(pm_recover() && there(other, "victim/file") && !there(card, "Music/Taken"), "a note moved a folder that is on no card");
+	/* The same, spelled from the card with ".." */
+	snprintf(path, sizeof path, "ZPM1\nmove\t0\n%s/Music/../../%s/victim\t%s/Music/Taken\nend\n", card,
+	         strrchr(other, '/') + 1, card);
+	file(card, NOTE, path);
+	CHECK(pm_recover() && there(other, "victim/file") && !there(card, "Music/Taken"), "a note with .. moved a folder off the card");
+	/* A link on the card that leads off it: its second pair would be moved
+	 * after the first, which is at its new place */
+	snprintf(path, sizeof path, "%s/Music/Door", card);
+	if (symlink(other, path) == 0) {
+		file(card, "Music/Moved/x.mp3", "x");
+		snprintf(path, sizeof path, "ZPM1\nmove\t0\n%s/Music/Was\t%s/Music/Moved\n%s/Music/Door/victim\t%s/Music/Taken\nend\n",
+		         card, card, card, card);
+		file(card, NOTE, path);
+		CHECK(pm_recover() && there(other, "victim/file") && !there(card, "Music/Taken"), "a note moved a folder through a link");
+	}
+	CHECK(card_side(card, "notes of other hands") == 0, "a note of other hands changed the card's lists");
+	card_drop(other);
 	card_drop(card);
 }
 
@@ -540,6 +583,7 @@ int main(void)
 	cuts();
 	refused();
 	told();
+	forged();
 	measure();
 	if (fails) { fprintf(stderr, "check-pathmove: %d failed\n", fails); return 1; }
 	printf("check-pathmove: a path that moves takes its playlists, favorites, plays and kept queue, or nothing moves\n");
