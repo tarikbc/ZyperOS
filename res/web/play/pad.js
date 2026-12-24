@@ -21,6 +21,11 @@
  *     way.
  *   - SELECT and START take only a touch that starts on them, and a finger
  *     that started elsewhere never becomes one of them.
+ *   - A game with Y, X, B and A (a Super Nintendo's) has the four as a
+ *     diamond, where that pad has them: the right half is the nearest of
+ *     the four, and the place between two neighbours is both (Y and B, a
+ *     run and a jump). Its L and R are two bars over the pad, each as wide
+ *     as the half under it, and take only a touch that starts on them.
  *
  * The bits are libretro's RetroPad's, the ones p2d puts in the share.
  */
@@ -30,6 +35,9 @@
 	const BIT = { b: 1, y: 2, select: 4, start: 8, up: 16, down: 32, left: 64, right: 128, a: 256, x: 512, l: 1024, r: 2048 };
 	const DPAD = BIT.up | BIT.down | BIT.left | BIT.right;
 	const AB = BIT.a | BIT.b;
+	/* The four round keys of a pad that has them all, and its shoulders */
+	const FOUR = BIT.a | BIT.b | BIT.x | BIT.y, SHOULDERS = BIT.l | BIT.r;
+	const FACE4 = ['x', 'y', 'a', 'b'];
 	/* The d-pad's eight directions, an eighth of the circle each, from the
 	 * right going clockwise */
 	const DIRS = [BIT.right, BIT.right | BIT.down, BIT.down, BIT.down | BIT.left,
@@ -47,6 +55,13 @@
 	const ART_DPAD = 50, ART_ROUND = 30, ART_PILL_W = 36, ART_PILL_H = 14;
 	/* and the d-pad's round well 56 and a round key's 34 */
 	const ART_WELL = 56, ART_ROUND_WELL = 34;
+	/* A diamond's key is 24 cells and its well 26; the wells of two
+	 * neighbours are two cells apart, so each key's middle is this far from
+	 * the diamond's, and the diamond this wide and tall. A shoulder is 14
+	 * cells high. */
+	const ART_KEY = 24, ART_KEY_WELL = 26, ART_SHOULDER_H = 14;
+	const DIAMOND_R = Math.ceil((ART_KEY_WELL + 2) / Math.SQRT2);
+	const ART_DIAMOND = 2 * DIAMOND_R + ART_KEY_WELL;
 	/* The least space, in CSS px, between two things that are drawn, and
 	 * between one and the picture */
 	const SPACE = 8;
@@ -67,9 +82,9 @@
 	const DPAD_MIN = 144;
 	/* The bar's and the SELECT and START row's heights, upright and on its side */
 	const BAR = [44, 40], PILL = [44, 40], PILL_W = 92;
-	/* A game's buttons past the NES's (Y, X, L, R), for the systems to come:
-	 * small round ones in a row over B and A, each its own touch as SELECT
-	 * and START are, this wide and this far apart */
+	/* A game's buttons past the NES's, when it has not all of Y, X, B and A
+	 * (those are a diamond): small round ones in a row over B and A, each
+	 * its own touch as SELECT and START are, this wide and this far apart */
 	const MORE = ['l', 'y', 'x', 'r'], MORE_D = 44, MORE_GAP = 8;
 	const NES = 0x01fd;
 	/* How far past a pill's own box a touch still starts on it */
@@ -117,14 +132,18 @@
 		const L = { w, h, side, gut };
 		const px = o.picture || { w: 256, h: 240 }, dpr = o.dpr || 1;
 		const has = o.has === undefined ? NES : o.has;
-		const more = MORE.filter((id) => has & BIT[id]);
+		/* Y, X, B and A all there: a diamond, and L and R its shoulders */
+		const four = (has & FOUR) === FOUR;
+		const more = four ? [] : MORE.filter((id) => has & BIT[id]);
 		/* The row of a game's other buttons, its right end at x, at y: its height */
 		const row = (x, y) => {
 			L.more = more.map((id, i) => ({ id, bit: BIT[id], x: x - (more.length - i) * (MORE_D + MORE_GAP) + MORE_GAP,
 				y: y + MORE_GAP / 2, w: MORE_D, h: MORE_D }));
 			return more.length ? MORE_D + MORE_GAP : 0;
 		};
-		const rowH = more.length ? MORE_D + MORE_GAP : 0;
+		/* What is between the pills and the pad, for a cell of n device
+		 * pixels: that row, or a diamond's shoulders and the space under them */
+		const rowOf = (n) => four ? (has & SHOULDERS ? ART_SHOULDER_H * n / dpr + SPACE : 0) : more.length ? MORE_D + MORE_GAP : 0;
 
 		/* Everything is counted as it is drawn, in the art's cells, each
 		 * with its cell of outline: the d-pad's well, a round key's well, a
@@ -133,7 +152,7 @@
 		 * well and B's, between B's and A's, and on its side between the pad
 		 * and the picture. The cell is the largest whole number of device
 		 * pixels that leaves that space SPACE or more. */
-		let c = 0, gap = 0, ux = 0, uy = 0, dw = 0, rw = 0, cy = 0, room = 0;
+		let c = 0, gap = 0, ux = 0, uy = 0, dw = 0, rw = 0, kw = 0, cy = 0, room = 0;
 		const bar = side ? BAR[1] : BAR[0] + (o.under || 0);
 		const bottom = H - (side ? 10 : 12);
 		/* The pad for a cell of n device pixels, in a strip `wide` across
@@ -143,6 +162,12 @@
 			c = n / dpr;
 			dw = ART_WELL * c;
 			rw = ART_ROUND_WELL * c;
+			if (four) {
+				/* The d-pad's well and the diamond, a space between them or more */
+				kw = ART_DIAMOND * c;
+				gap = side ? SPACE : wide - dw - kw;
+				return (side ? Math.max(dw, kw) + SPACE <= wide : gap >= SPACE) && Math.max(dw, kw) <= tall;
+			}
 			if (side) {
 				/* Each half as wide as the other, so the picture is in the
 				 * middle with the same space either side: B and A's two
@@ -159,6 +184,14 @@
 			uy = Math.sqrt((rw + gap) * (rw + gap) - ux * ux);
 			return gap >= SPACE && Math.max(dw, rw + uy) <= tall;
 		};
+		/* The diamond with its middle at (x, y): X over, Y left, A right, B under */
+		const diamond = (x, y) => {
+			const r = DIAMOND_R * c;
+			L.x = { cx: x, cy: y - r };
+			L.y = { cx: x - r, cy: y };
+			L.a = { cx: x + r, cy: y };
+			L.b = { cx: x, cy: y + r };
+		};
 		const pillH = (n) => Math.max(side ? PILL[1] : PILL[0], ART_PILL_H * n / dpr);
 		const most = Math.floor(CELL_MAX * dpr);
 
@@ -167,10 +200,11 @@
 			 * The picture gives way to the pad, but keeps a fifth of the
 			 * height: past that the cell gives way */
 			let n = most;
-			const under = (k) => SPACE + pillH(k) + rowH + SPACE + 12;
+			const under = (k) => SPACE + pillH(k) + rowOf(k) + SPACE + 12;
 			while (n > 1 && !(sized(n, W - 2 * gut, H - bar - under(n) - H * 0.2))) n--;
 			sized(n, W - 2 * gut, H);
-			const pill = pillH(n), ph0 = Math.max(dw, rw + uy);
+			const rowH = rowOf(n);
+			const pill = pillH(n), ph0 = four ? Math.max(dw, kw) : Math.max(dw, rw + uy);
 			const s = fit(W - 2 * gut, Math.max(0, H - bar - under(n) - ph0), px.w, px.h, dpr);
 			const pw = px.w * s, ph = px.h * s;
 			L.bar = { x: 0, y: 0, w: W, h: bar };
@@ -190,9 +224,19 @@
 			/* Under the pills everything is the pad; with a row of other
 			 * buttons, under that row */
 			L.top = rowH ? top : py + pill;
+			/* and with a diamond, everything under its shoulders */
+			if (four && rowH) L.top = top - SPACE;
 			L.dpad = { cx: gut + dw / 2, cy };
-			L.a = { cx: W - gut - rw / 2, cy: cy - uy / 2 };
-			L.b = { cx: L.a.cx - ux, cy: cy + uy / 2 };
+			if (four) {
+				diamond(W - gut - kw / 2, cy);
+				/* L over the d-pad's well and R over the diamond, a space over the pad */
+				const sh = ART_SHOULDER_H * c;
+				if (has & BIT.l) L.l = { x: gut, y: top - SPACE - sh, w: dw, h: sh };
+				if (has & BIT.r) L.r = { x: W - gut - kw, y: top - SPACE - sh, w: kw, h: sh };
+			} else {
+				L.a = { cx: W - gut - rw / 2, cy: cy - uy / 2 };
+				L.b = { cx: L.a.cx - ux, cy: cy + uy / 2 };
+			}
 			room = (W - 2 * gut) / 2;
 		} else {
 			const least = Math.min(clamp(SIDE_MIN, SIDE_THUMBS * clamp(48, H * 0.13, 76), SIDE_MAX), (W - 2 * gut) * 0.28);
@@ -205,24 +249,40 @@
 			L.view = { x: gut + least, y: 8, w: vw, h: vh };
 			L.pic = { x: (W - pw) / 2, y: (H - ph) / 2, w: pw, h: ph };
 			let n = most;
-			while (n > 1 && !sized(n, room, bottom - bar - SPACE - pillH(n) - rowH - SPACE)) n--;
+			while (n > 1 && !sized(n, room, bottom - bar - SPACE - pillH(n) - rowOf(n) - SPACE)) n--;
 			sized(n, room, H);
-			const pill = pillH(n), ph0 = Math.max(dw, rw + uy), pw0 = ART_PILL_W * c;
+			const rowH = rowOf(n);
+			const pill = pillH(n), ph0 = four ? Math.max(dw, kw) : Math.max(dw, rw + uy), pw0 = ART_PILL_W * c;
 			const least0 = bar + SPACE + pill + rowH + SPACE + ph0 / 2;
 			cy = Math.max(least0, Math.min(H * 0.6, bottom - ph0 / 2));
 			const top = cy - ph0 / 2;
+			/* The pills' top: between the bar (or a diamond's shoulders) and the pad */
+			let py = (bar + top - rowH - pill) / 2;
+			if (four) {
+				/* The d-pad and the diamond each in the middle of its half's
+				 * room; L and R under the bar, as wide as the diamond, and
+				 * SELECT and START between them and the pad */
+				const sh = ART_SHOULDER_H * c;
+				if (has & SHOULDERS) py = (bar + SPACE + sh + top - pill) / 2;
+				L.dpad = { cx: gut + room / 2, cy };
+				diamond(W - gut - room / 2, cy);
+				if (has & BIT.l) L.l = { x: L.dpad.cx - kw / 2, y: bar + SPACE, w: kw, h: sh };
+				if (has & BIT.r) L.r = { x: L.b.cx - kw / 2, y: bar + SPACE, w: kw, h: sh };
+				L.select = { x: L.dpad.cx - pw0 / 2, y: py, w: pw0, h: pill };
+				L.start = { x: L.b.cx - pw0 / 2, y: py, w: pw0, h: pill };
+			} else {
 			L.dpad = { cx: gut + dw / 2, cy };
 			L.a = { cx: W - gut - rw / 2, cy: cy - uy / 2 };
 			L.b = { cx: L.a.cx - ux, cy: cy + uy / 2 };
 			/* SELECT over the d-pad and START over B and A, each in the
 			 * middle of its half's pad, the same space over and under it */
-			const py = (bar + top - rowH - pill) / 2;
 			L.select = { x: L.dpad.cx - pw0 / 2, y: py, w: pw0, h: pill };
 			L.start = { x: (L.a.cx + L.b.cx) / 2 - pw0 / 2, y: py, w: pw0, h: pill };
+			}
 			row(W - gut, top - rowH - MORE_GAP / 2);
 			/* Under the pills everything is the pad; with a row of other
 			 * buttons, under that row */
-			L.top = rowH ? top : py + pill;
+			L.top = !four && rowH ? top : py + pill;
 		}
 		L.cell = c;
 		L.gap = gap;
@@ -230,17 +290,22 @@
 		 * radius, without their outline; and what is drawn round them */
 		L.dpad.d = (ART_DPAD - 2) * c;
 		L.dpad.well = dw;
-		L.a.r = L.b.r = (ART_ROUND - 2) * c / 2;
-		L.a.well = L.b.well = rw;
+		L.four = four;
+		for (const id of four ? FACE4 : ['a', 'b']) {
+			L[id].r = (four ? ART_KEY - 2 : ART_ROUND - 2) * c / 2;
+			L[id].well = four ? ART_KEY_WELL * c : rw;
+		}
 		L.mid = W / 2;
 		L.room = room;
 
 		/* Into the screen's safe area */
-		for (const r of [L.bar, L.view, L.pic, L.select, L.start].concat(L.more)) {
+		for (const r of [L.bar, L.view, L.pic, L.select, L.start, L.l, L.r].concat(L.more)) {
+			if (!r) continue;
 			r.x += ins.left;
 			r.y += ins.top;
 		}
-		for (const k of ['dpad', 'a', 'b']) {
+		for (const k of ['dpad', 'a', 'b', 'x', 'y']) {
+			if (!L[k]) continue;
 			L[k].cx += ins.left;
 			L[k].cy += ins.top;
 		}
@@ -251,8 +316,10 @@
 
 	/* The width of the place between B and A that is both: the gap between
 	 * the two and a little of each */
-	function between(L) {
-		return Math.max(20, Math.hypot(L.a.cx - L.b.cx, L.a.cy - L.b.cy) - 2 * L.a.r + L.a.r * 0.36);
+	function between(L, p, q) {
+		p = p || L.a;
+		q = q || L.b;
+		return Math.max(20, Math.hypot(p.cx - q.cx, p.cy - q.cy) - 2 * p.r + p.r * 0.36);
 	}
 
 	const inside = (r, p, slop) => p.x >= r.x - slop && p.x < r.x + r.w + slop &&
@@ -266,6 +333,8 @@
 	function land(L, p, has) {
 		if ((has & BIT.select) && inside(L.select, p, PILL_SLOP)) return { place: 'mid', bits: BIT.select };
 		if ((has & BIT.start) && inside(L.start, p, PILL_SLOP)) return { place: 'mid', bits: BIT.start };
+		if (L.l && (has & BIT.l) && inside(L.l, p, PILL_SLOP)) return { place: 'mid', bits: BIT.l };
+		if (L.r && (has & BIT.r) && inside(L.r, p, PILL_SLOP)) return { place: 'mid', bits: BIT.r };
 		for (const m of L.more) if ((has & m.bit) && inside(m, p, PILL_SLOP)) return { place: 'mid', bits: m.bit };
 		if (p.y < L.top) return { place: null, bits: 0 };
 		if (p.x < L.mid) return (has & DPAD) ? { place: 'dpad', c: { x: L.dpad.cx, y: L.dpad.cy }, bits: 0 } : { place: null, bits: 0 };
@@ -296,6 +365,23 @@
 			}
 			f.dir = i;
 			return (f.bits = DIRS[i] & has);
+		}
+		if (f.place === 'face' && L.four) {
+			/* The nearest of the four; the one held stays until another is
+			 * nearer by a little; and the place between two neighbours is
+			 * both, as between B and A */
+			const ks = FACE4.map((id) => ({ k: L[id], bit: BIT[id], d: Math.hypot(p.x - L[id].cx, p.y - L[id].cy) })).sort((m, n) => m.d - n.d);
+			const k1 = ks[0], k2 = ks[1], both = k1.bit | k2.bit;
+			const cur = ks.find((k) => k.bit === f.bits);
+			let bits = cur && cur.d < k1.d + ROLL_HOLD ? cur.bit : k1.bit;
+			if (both !== (BIT.x | BIT.b) && both !== (BIT.y | BIT.a)) {
+				const vx = k2.k.cx - k1.k.cx, vy = k2.k.cy - k1.k.cy, len = Math.hypot(vx, vy);
+				const along = ((p.x - k1.k.cx) * vx + (p.y - k1.k.cy) * vy) / (len * len);
+				const beside = Math.abs((p.x - k1.k.cx) * vy - (p.y - k1.k.cy) * vx) / len;
+				const band = between(L, k1.k, k2.k) / len * (f.bits === both ? 1.3 : 1);
+				if (Math.abs(along - 0.5) < band / 2 && beside < k1.k.r * 0.75) bits = both;
+			}
+			return (f.bits = bits);
 		}
 		if (f.place === 'face') {
 			if (!(has & BIT.a) || !(has & BIT.b)) return (f.bits = has & AB);
@@ -344,7 +430,7 @@
 		};
 	}
 
-	const api = { BIT, DPAD, AB, NES, fit, layout, land, track, between, pad };
+	const api = { BIT, DPAD, AB, FOUR, NES, fit, layout, land, track, between, pad };
 	if (typeof module === 'object' && module.exports) module.exports = api;
 	else root.P2PAD = api;
 })(typeof self !== 'undefined' ? self : this);

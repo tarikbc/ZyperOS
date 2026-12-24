@@ -185,7 +185,9 @@ async function take(sock, b, n) {
  * one p2d puts in the share), its label, and its keys by KeyboardEvent.key,
  * so Z is the key printed Z on any layout. `dpad` is an arm of the d-pad;
  * `face` B and A, the right half's; `more` a game's other round buttons, in
- * a row over them; `mid` the pills. A game draws, reads and sends only the
+ * a row over them, or, in a game that has Y, X, B and A, Y and X in a diamond
+ * with those two and L and R as bars over the halves (pad.js says which);
+ * `mid` the pills. A game draws, reads and sends only the
  * buttons in its mask (`has`): the NES's until the status names others.
  * Where each is, and which a finger holds, is pad.js's. */
 const PAD = [
@@ -239,16 +241,19 @@ const lean = { dir: '', step: 0, timer: 0 };
  * most, so it stays in its well. */
 const PRESS_DOWN_MS = 24, PRESS_UP_MS = 45;
 const KEY_SLIDE = 0.12, KEY_SLIDE_MAX = 2;
-const press = { a: { step: 0, timer: 0, ox: 0, oy: 0 }, b: { step: 0, timer: 0, ox: 0, oy: 0 } };
+const FACE = ['a', 'b', 'x', 'y'];
+const press = {};
+for (const id of FACE) press[id] = { step: 0, timer: 0, ox: 0, oy: 0 };
 
 /* How far each held key is moved by its finger, in cells; true when that
  * changed */
 function keySlide() {
 	let changed = false;
-	for (const id of ['a', 'b']) {
-		const p = press[id], bit = id === 'a' ? P2PAD.BIT.a : P2PAD.BIT.b;
+	for (const id of FACE) {
+		const p = press[id], bit = P2PAD.BIT[id];
 		let ox = 0, oy = 0;
-		if (L && !still.matches) {
+		/* Y and X only where they are keys of a diamond */
+		if (L && L[id] && !still.matches) {
 			for (const f of fingers.fingers.values()) {
 				if (f.place !== 'face' || !(f.bits & bit) || !f.p) continue;
 				const cap = (v) => Math.max(-KEY_SLIDE_MAX, Math.min(KEY_SLIDE_MAX, Math.round(v * KEY_SLIDE / L.cell)));
@@ -327,10 +332,12 @@ function place() {
 	box(dpad, d.cx - d.d / 2, d.cy - d.d / 2, d.d, d.d);
 	for (const e of buttons) {
 		const id = e.id;
-		if (id === 'a' || id === 'b') {
+		if (L[id] && L[id].r) {
+			/* B and A, and a diamond's Y and X */
 			box(e, L[id].cx - L[id].r, L[id].cy - L[id].r, 2 * L[id].r, 2 * L[id].r);
 			e.style.fontSize = Math.round(L[id].r * 0.66) + 'px';
-		} else if (id === 'select' || id === 'start') {
+		} else if (L[id]) {
+			/* SELECT and START, and a diamond's L and R */
 			box(e, L[id].x, L[id].y, L[id].w, L[id].h);
 		} else {
 			const m = L.more.find((x) => x.id === id);
@@ -540,9 +547,11 @@ function light() {
 	for (const e of buttons) {
 		if (e.hidden) continue;
 		const id = e.id, held = (mask & 1 << e.dataset.bit) !== 0;
-		if (id === 'a' || id === 'b') {
+		if (L[id] && L[id].r) {
 			/* Down at the touch itself and all the way a moment after; up a
-			 * step at a time after the lift */
+			 * step at a time after the lift. A diamond's four keys are the
+			 * smaller ones (key-*), each in its own well */
+			const key = L.four ? 'key-' + id : id;
 			const p = press[id], bit = 1 << e.dataset.bit;
 			if (still.matches) p.step = 0;
 			else if (held && p.step === 0) p.step = 1;
@@ -554,11 +563,14 @@ function light() {
 					light();
 				}, held ? PRESS_DOWN_MS : PRESS_UP_MS);
 			}
-			blit(set + '-well-round', L[id].cx, L[id].cy, c);
-			blit(p.step > 0 ? id + '-press-' + p.step : held ? id + '-held' : set + '-' + id, L[id].cx, L[id].cy, c,
+			blit(set + (L.four ? '-well-key' : '-well-round'), L[id].cx, L[id].cy, c);
+			blit(p.step > 0 ? key + '-press-' + p.step : held ? key + '-held' : set + '-' + key, L[id].cx, L[id].cy, c,
 				held ? p.ox : 0, held ? p.oy : 0);
-		} else if (id === 'select' || id === 'start') {
-			blit(held ? id + '-held' : set + '-' + id, L[id].x + L[id].w / 2, L[id].y + L[id].h / 2, c);
+		} else if (L[id]) {
+			/* SELECT and START; a diamond's L and R, L as wide as what is
+			 * under it (the d-pad's well upright, a column on its side) */
+			const name = id === 'l' && L.side ? 'l-wide' : id;
+			blit(held ? name + '-held' : set + '-' + name, L[id].x + L[id].w / 2, L[id].y + L[id].h / 2, c);
 		}
 	}
 	const mid = (e) => {

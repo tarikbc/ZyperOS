@@ -37,6 +37,11 @@
  *   - no point of the two halves does nothing, but the d-pad's own middle
  *   - a game with more buttons has a row of them over B and A, each its
  *     own touch; a line under the bar moves the picture, not the pad off
+ *   - a game with Y, X, B and A has the four as a diamond: each key its
+ *     own, 5 px beside it too; between two neighbours both, never two that
+ *     face each other; a thumb rolls from Y to B with a key held all the
+ *     way; no point of the right half does nothing. L and R are bars over
+ *     the halves and take only a touch that starts on them
  *   - a game with fewer buttons: no bit it has not got is ever held, and a
  *     part it has not got takes no finger
  */
@@ -273,18 +278,110 @@ function run(W, H, inset) {
 
 	/* A game with more buttons: a row of their own over B and A */
 	{
-		const all = 0x0fff, M = layout(W, H, { dpr: 2, inset, has: all }), p = makePad(() => M, () => all);
-		expect(tag + ' four more buttons are drawn', M.more.map((m) => m.id).join(' '), (g) => g === 'l y x r');
+		const all = NES | BIT.y | BIT.l | BIT.r, M = layout(W, H, { dpr: 2, inset, has: all }), p = makePad(() => M, () => all);
+		expect(tag + ' three more buttons are drawn', M.more.map((m) => m.id).join(' '), (g) => g === 'l y r');
 		expect(tag + ' they are on the screen, over B and A and under START', 0, () => M.more.every((m) =>
 			m.x >= (M.side ? M.mid : ins.left) && m.x + m.w <= right && m.y >= M.start.y + M.start.h && m.y + m.h <= M.top && M.a.cy - M.a.r >= M.top));
 		p.down(1, { x: M.more[1].x + 22, y: M.more[1].y + 22 });
 		expect(tag + ' a touch on Y', p.mask(), BIT.y);
+		expect(tag + ' no diamond without X', M.four, false);
 		p.move(1, { x: M.a.cx, y: M.a.cy });
 		expect(tag + ' Y, slid onto A, is still Y', p.mask(), BIT.y);
 		p.down(2, { x: M.a.cx, y: M.a.cy });
 		expect(tag + ' Y and A', p.mask(), BIT.y | BIT.a);
 		expect(tag + ' the pad keeps a thumb\'s buttons', 0, () => 2 * M.a.r >= 48 && M.dpad.d / 3 >= 40);
 		expect(tag + ' an NES has no such row', L.more.length, 0);
+	}
+	/* A game with Y, X, B and A: the diamond, and L and R over the halves */
+	{
+		const all = 0x0fff, S = layout(W, H, { dpr: 2, inset, has: all, picture: { w: 256, h: 224 } });
+		const sp = () => makePad(() => S, () => all);
+		const keys = [['x', S.x], ['y', S.y], ['a', S.a], ['b', S.b]], sd = S.dpad;
+		expect(tag + ' SNES: a diamond, and no row', 0, () => S.four && S.more.length === 0);
+		expect(tag + ' SNES: X over, Y left, A right, B under', 0, () =>
+			S.x.cy < S.y.cy && S.b.cy > S.y.cy && S.y.cx < S.x.cx && S.a.cx > S.x.cx && S.y.cy === S.a.cy && S.x.cx === S.b.cx);
+		expect(tag + ' SNES: the four keys are on the screen, in the right half, under START', 0, () => keys.every(([, k]) =>
+			k.cx - k.well / 2 >= S.mid && k.cx + k.well / 2 <= right && k.cy - k.well / 2 >= S.top && k.cy + k.well / 2 <= bottom));
+		expect(tag + ' SNES: the d-pad is on the screen, in the left half', 0, () =>
+			sd.cx - sd.well / 2 >= ins.left && sd.cx + sd.well / 2 <= S.mid && sd.cy + sd.well / 2 <= bottom && sd.cy - sd.well / 2 >= S.top);
+		expect(tag + ' SNES: two neighbours\' wells do not touch', 0, () =>
+			[[S.x, S.y], [S.y, S.b], [S.b, S.a], [S.a, S.x]].every(([m, n]) => Math.hypot(m.cx - n.cx, m.cy - n.cy) >= m.well + 2));
+		expect(tag + ' SNES: a key and an arrow are a thumb\'s', 0, () => 2 * S.a.r >= 44 && sd.d / 3 >= 32 && S.select.h >= 35);
+		expect(tag + ' SNES: the picture is 256 by 224', S.pic.w / S.pic.h, (r) => Math.abs(r - 256 / 224) < 0.01);
+		expect(tag + ' SNES: the pad is clear of the picture', 0, () => S.side
+			? sd.cx + sd.well / 2 <= S.pic.x && S.y.cx - S.y.well / 2 >= S.pic.x + S.pic.w - 1 && S.l.x + S.l.w <= S.pic.x && S.r.x >= S.pic.x + S.pic.w - 1
+			: S.l.y >= S.select.y + S.select.h && S.select.y >= S.pic.y + S.pic.h);
+		expect(tag + ' SNES: L is over the d-pad and R over the keys, on the screen and over the pad', 0, () =>
+			S.l.x >= ins.left && S.l.x + S.l.w <= S.mid && S.r.x >= S.mid && S.r.x + S.r.w <= right
+			&& S.l.y >= S.bar.y + S.bar.h && S.l.y + S.l.h <= S.top + (S.side ? 0 : 0.01) && S.l.y === S.r.y && S.l.h >= 28
+			&& S.l.y + S.l.h <= Math.min(sd.cy - sd.well / 2, S.x.cy - S.x.well / 2));
+		for (const [id, k] of keys) {
+			{ const p = sp(); p.down(1, { x: k.cx, y: k.cy }); expect(`${tag} SNES: a touch on ${id.toUpperCase()}`, p.mask(), BIT[id]); }
+			/* 5 px past it, away from the diamond's middle */
+			const ox = Math.sign(k.cx - S.x.cx), oy = Math.sign(k.cy - S.y.cy);
+			const p = sp();
+			p.down(1, { x: Math.min(right - 1, k.cx + ox * (k.r + 5)), y: Math.min(bottom - 1, k.cy + oy * (k.r + 5)) });
+			expect(`${tag} SNES: 5 px past ${id.toUpperCase()}`, p.mask(), BIT[id]);
+		}
+		for (const [m, n] of [['y', 'b'], ['b', 'a'], ['a', 'x'], ['x', 'y']]) {
+			const p = sp();
+			p.down(1, { x: (S[m].cx + S[n].cx) / 2, y: (S[m].cy + S[n].cy) / 2 });
+			expect(`${tag} SNES: between ${m.toUpperCase()} and ${n.toUpperCase()}`, p.mask(), BIT[m] | BIT[n]);
+		}
+		{
+			/* From Y to B, a run and then a jump with it: a key held all the way */
+			const p = sp();
+			let gap = 0, both = 0;
+			p.down(1, { x: S.y.cx, y: S.y.cy });
+			expect(tag + ' SNES: a roll starts on Y', p.mask(), BIT.y);
+			for (let i = 1; i <= 40; i++) {
+				p.move(1, { x: S.y.cx + (S.b.cx - S.y.cx) * i / 40, y: S.y.cy + (S.b.cy - S.y.cy) * i / 40 });
+				if (!p.mask()) gap++;
+				if (p.mask() === (BIT.y | BIT.b)) both++;
+			}
+			expect(tag + ' SNES: the roll ends on B', p.mask(), BIT.b);
+			expect(tag + ' SNES: a key held all the way, both on the way', 0, () => gap === 0 && both > 0);
+		}
+		{
+			/* No point of the right half does nothing, and two keys that
+			 * face each other are never held by one thumb */
+			let dead = 0, across = 0;
+			for (let y = S.top + 1; y < bottom; y += 7) for (let x = S.mid + 1; x < right; x += 7) {
+				const p = sp();
+				p.down(1, { x, y });
+				const m = p.mask();
+				if (!m) dead++;
+				if (m === (BIT.x | BIT.b) || m === (BIT.y | BIT.a) || (m & (m - 1) & ((m & (m - 1)) - 1))) across++;
+			}
+			expect(tag + ' SNES: no point of the right half does nothing', dead, 0);
+			expect(tag + ' SNES: never two keys that face each other, never three', across, 0);
+		}
+		for (const [id, r] of [['l', S.l], ['r', S.r]]) {
+			const p = sp(), c = middle(r);
+			p.down(1, c);
+			expect(`${tag} SNES: a touch on ${id.toUpperCase()}`, p.mask(), BIT[id]);
+			p.move(1, { x: S.b.cx, y: S.b.cy });
+			expect(`${tag} SNES: ${id.toUpperCase()}, slid onto B, is still ${id.toUpperCase()}`, p.mask(), BIT[id]);
+			p.down(2, { x: S.b.cx, y: S.b.cy });
+			expect(`${tag} SNES: ${id.toUpperCase()} and B`, p.mask(), BIT[id] | BIT.b);
+			const q = sp();
+			q.down(1, { x: c.x, y: r.y + r.h + 3 });
+			expect(`${tag} SNES: 3 px under ${id.toUpperCase()}`, q.mask(), BIT[id]);
+		}
+		{
+			const p = sp();
+			p.down(1, { x: sd.cx - sd.d / 3, y: sd.cy });
+			p.move(1, middle(S.l));
+			expect(tag + ' SNES: the d-pad\'s thumb never becomes L', p.mask() & BIT.l, 0);
+			const q = sp();
+			q.down(1, { x: S.x.cx, y: S.x.cy });
+			q.move(1, middle(S.r));
+			expect(tag + ' SNES: a key\'s thumb never becomes R', q.mask() & BIT.r, 0);
+		}
+		/* A game with the four keys and no shoulders */
+		const T = layout(W, H, { dpr: 2, inset, has: NES | BIT.x | BIT.y });
+		expect(tag + ' SNES keys with no L and R: a diamond, no shoulders', 0, () => T.four && !T.l && !T.r && T.more.length === 0);
+		expect(tag + ' an NES has no diamond and no shoulders', 0, () => !L.four && !L.l && !L.r && !L.x && !L.y);
 	}
 	/* A computer's keys in a line under the bar, upright */
 	if (!L.side) {
