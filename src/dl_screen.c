@@ -3053,11 +3053,13 @@ static menu_result game_key(app *a, void *ctx, in_button key, int sel)
 }
 
 /* X on a cell of Systems whose files can go: its details, as X is everywhere.
- * One row, Delete, with what it frees; the question comes after it. True
- * when Delete was picked. */
-static bool sys_more_delete(app *a, const dl_sys *s, const char *size)
+ * One row, `what` it deletes (never a bare Delete under a system's name, which
+ * reads as its games). The question comes after it, with the same name and the
+ * room that comes back: beside the name it would be too long for the row in
+ * five languages. True when the row was picked. */
+static bool sys_more_delete(app *a, const dl_sys *s, str_id what)
 {
-	const menu_row row = { T(S_DOWNLOADS_KEY_DELETE), size, true };
+	const menu_row row = { T(what), NULL, true };
 
 	return more_list(a, s->name, &row, 1) == 0;
 }
@@ -3304,7 +3306,7 @@ static void systems_keys(dl_view *v, dl_frame *f)
 			uisound_play(DS_SOUND_ACCEPT);
 			bytes_text((double)s->vid_bytes, sz, sizeof sz);
 			cq_text(CQ_DL_SYS_VIDEOS, q, sizeof q, s->name, sz);
-			if (sys_more_delete(a, s, sz) && confirm_ask(a, CQ_DL_SYS_VIDEOS, q)) {
+			if (sys_more_delete(a, s, S_STORAGE_DELETE_SNAPS) && confirm_ask(a, CQ_DL_SYS_VIDEOS, q)) {
 				delete_kind(s, DLK_VIDEOS);
 				dl_count_stale();
 				dl_count_again(a, v->only);
@@ -3315,7 +3317,7 @@ static void systems_keys(dl_view *v, dl_frame *f)
 			uisound_play(DS_SOUND_ACCEPT);
 			bytes_text(s->ach_ready * DL_MB_SET * 1e6, sz, sizeof sz);
 			cq_text(CQ_DL_SYS_SETS, q, sizeof q, s->name, sz);
-			if (sys_more_delete(a, s, sz) && confirm_ask(a, CQ_DL_SYS_SETS, q)) {
+			if (sys_more_delete(a, s, S_DOWNLOADS_DELETE_SETS_HEADING) && confirm_ask(a, CQ_DL_SYS_SETS, q)) {
 				memset(&one, 0, sizeof one);
 				one.s[0] = *s;
 				one.n = 1;
@@ -3326,7 +3328,7 @@ static void systems_keys(dl_view *v, dl_frame *f)
 		} else if (f->col == DLK_CHEATS && s->cht_have + s->cht_none) {
 			uisound_play(DS_SOUND_ACCEPT);
 			cq_text(CQ_DL_SYS_CHEATS, q, sizeof q, s->name);
-			if (sys_more_delete(a, s, NULL) && confirm_ask(a, CQ_DL_SYS_CHEATS, q)) {
+			if (sys_more_delete(a, s, S_DOWNLOADS_DELETE_CHEATS_HEADING) && confirm_ask(a, CQ_DL_SYS_CHEATS, q)) {
 				cheats_delete_sys(s->folder);
 				dl_count_stale();
 				dl_count_again(a, v->only);
@@ -4252,7 +4254,7 @@ void downloads_shot(app *a)
 			s.v = &v;
 			n = set_build(&s, rows, SET_ROWS, &h);
 		} else if (st == 44) {
-			rows[n++] = (menu_row){ T(S_DOWNLOADS_KEY_DELETE), "175 MB", true };
+			rows[n++] = (menu_row){ T(S_STORAGE_DELETE_SNAPS), NULL, true };
 			h = v.c->n > 1 ? v.c->s[1].name : "";
 		} else if (st == 19) {
 			static room_ctx r;

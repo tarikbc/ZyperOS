@@ -425,7 +425,7 @@ vi = Cài đặt, thư viện và mọi thứ khác
 ko = 설정·라이브러리·기타 파일
 
 [storage.delete_snaps]
-note = A row on a system's page: deletes all of that system's video snaps (the glossary's Video Snaps). Also the heading of every question that deletes video snaps. tight
+note = A row on a system's page: deletes all of that system's video snaps (the glossary's Video Snaps). Also the heading of every question that deletes video snaps. Also the row of Details (X) on a Videos cell of Downloads' Systems. tight
 en = Delete Video Snaps
 zh-Hans = 删除视频预览
 es = Borrar avances en video

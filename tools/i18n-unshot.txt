@@ -550,7 +550,6 @@ downloads.delete_sys_videos_ask
 downloads.delete_sets_ask
 downloads.delete_sys_sets_ask
 downloads.delete_sets_body
-downloads.key_delete
 downloads.delete_cheats_ask
 downloads.delete_cheats_body
 downloads.delete_sys_cheats_ask
