@@ -137,6 +137,7 @@
 #include "mp4art.h"
 #include "mp4lib.h"
 #include "sgdb.h"
+#include "private.h"
 #include "snaps.h"
 #include "snapshelf.h"
 #include "snapview.h"
@@ -209,6 +210,9 @@
 #include "stats_screen.h"
 #include "ingame_screen.h"
 #include "stickcal_screen.h"
+#include "recsign.h"
+#include "sysrec_screen.h"
+#include "capjoin.h"
 #include "sysmenu_screen.h"
 #include "launch_screen.h"
 #include "saver_screen.h"
@@ -3466,6 +3470,10 @@ static void on_game_tick(void)
 {
 	char msg[96];
 
+	/* A recording or a stream that began over the game may look, and a
+	 * pop-up from before it goes: it can name a computer */
+	if (capjoin_behind()) plat_resident_line("OVERLAY\tms=0");
+	record_tick();
 	/* Developer Mode's SSH, which a game does not end (see dev_ssh_tick) */
 	dev_ssh_tick();
 	/* Night Mode's hour behind the game: Diatom loads its table, and this
@@ -3897,6 +3905,14 @@ static void every_overlay(SDL_Renderer *r)
 {
 	replug_overlay(r);
 	mk_overlay(r);
+}
+
+/* Whatever screen polls the buttons: a capture that began, and how a
+ * recording goes */
+static void every_poll(void)
+{
+	capjoin_poll();
+	sysrec_poll();
 }
 
 static void on_hotkey(const char *key, const char *path)
@@ -4466,10 +4482,27 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 	struct timespec ts;
 	char clk[16], left[24] = "";
 	unsigned wait;
+	bool pill_moved;
 
 	/* One reading of the clock for what it says and when it next changes */
 	clock_gettime(CLOCK_REALTIME, &ts);
 	status_gather(&t.marks, moving);
+	/* A recording's pill stands over the corner (src/recsign.h): the marks
+	 * end beside it, the battery and its time left are not drawn, and with
+	 * the pill's words open nothing is */
+	{
+		static int was;
+		bool words;
+		const int left = recsign_left(&words);
+
+		if (left) {
+			t.right = left - STATUS_GAP;
+			if (words) t.marks = (status_marks){ 0 };
+			t.marks.batt = -1;
+		}
+		pill_moved = left != was;
+		was = left;
+	}
 	wait = status_blink(&t.marks);
 	/* MENU > Battery Icon > Percentage or Both: the charge in the cell
 	 * (src/topbar.c draws it); it changes as the marks do, once a percent */
@@ -4522,6 +4555,7 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 		t.now = shot_glide_at < 0 || shot_glide_prime ? 0 : (uint32_t)shot_glide_at;
 	} else {
 		t.start = t.now = plat_now_ms();
+		t.still = pill_moved;
 	}
 	topbar_draw(r, &t, &g_topbar);
 	/* Every frame while it glides, as any motion asks */
@@ -4724,6 +4758,7 @@ void snap_record(menu_snap *s, int kind, const char *heading,
 	s->side = (void *)g_menu_side;
 	s->side_w = g_menu_side_w;
 	s->pin_foot = g_menu_pin_foot;
+	s->secret = g_menu_secret;
 	if (panel_is_tiles(kind) || kind == PANEL_CONFIRM) {
 		int i;
 
@@ -4745,6 +4780,7 @@ void snap_draw(app *a, mm_pose pose)
 
 	if (!s->ok || !(pose.alpha > 0.0f)) return;
 	g_snap->frame = g_frame_no;
+	if (s->secret) private_mark();
 	if (panel_is_tiles(s->kind)) {
 		tiles_panel(a, s->kind, s->heading, s->rows, s->marks, s->n, s->sel, pose);
 		return;
@@ -4861,6 +4897,7 @@ void panel_show(app *a, int kind, const char *heading,
 	}
 	snap_record(g_snap, kind, heading, rows, n, sel, fixed_w, accent, vcolors,
 	            visits_all, loop_at, heading_note);
+	if (g_menu_secret) private_mark();
 	if (panel_is_tiles(kind)) tiles_panel(a, kind, heading, rows, g_snap->marks, n, sel, f.panel);
 	else if (kind == PANEL_HOT) hot_panel(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_P2) p2_panel(a, heading, rows, n, sel, accent, f.panel);
@@ -4924,6 +4961,7 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_side = st->side;
 	g_menu_side_w = st->side_w;
 	g_menu_pin_foot = st->pin_foot;
+	g_menu_secret = st->secret;
 	if (st->row_icon) g_row_icon = st->row_icon;
 	menu_draw_ex(a, heading, rows, n, sel, st->fixed_w,
 	             st->follow_tint ? a->tint : st->accent, st->vcolors, st->visits_all, 0);
@@ -4931,6 +4969,7 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_side = NULL;
 	g_menu_side_w = 0;
 	g_menu_pin_foot = false;
+	g_menu_secret = false;
 	g_menu_header = NULL;
 	g_row_mark = NULL;
 	g_menu_tabs = NULL;
@@ -7220,6 +7259,53 @@ static int port_played_main(void)
 	return 0;
 }
 
+/* --port-recording FOLDER (src/portmenu.h): a recording's five pop-ups, for
+ * portkeys to show over the program, in the player's language and look. No
+ * display and no input: the port has both. */
+static int port_rec_main(const char *folder)
+{
+	static const struct { const char *name; str_id head; int body; bool slot; } P[] = {
+		{ "saved",  S_HOTKEYS_REC_SAVED,  -1,                 true },
+		{ "full",   S_HOTKEYS_REC_SAVED,  S_HOTKEYS_REC_FULL, true },
+		{ "big",    S_HOTKEYS_REC_SAVED,  S_HOTKEYS_REC_BIG,  true },
+		{ "none",   S_HOTKEYS_REC_FAILED, S_HOTKEYS_REC_FULL, false },
+		{ "failed", S_HOTKEYS_REC_FAILED, -1,                 false },
+	};
+	char dev[CFG_STR * 2], lib[CFG_STR * 2], env[CFG_STR * 2], lc[16], path[128], tmp[140];
+	size_t i;
+	int t, bad = 0;
+
+	paths_init();
+	db_paths_ready(dev, sizeof dev, lib, sizeof lib, env, sizeof env);
+	if (!db_init(dev, lib, env)) fprintf(stderr, "port recording: no settings database; the shipped look\n");
+	db_get_str(db_dev(), "language", lc, sizeof lc, "en");
+	i18n_set(lang_parse(lc));
+	look_load();
+	if (!ui_init(NULL, P_FONT)) return 1;
+	ui_fonts_for(i18n_lang());
+	for (i = 0; i < sizeof P / sizeof P[0]; i++)
+		for (t = 0; t < DS_THEMES; t++) {
+			const char *body = P[i].body < 0 ? folder : T((str_id)P[i].body);
+
+			snprintf(path, sizeof path, PORT_REC_POPUP, P[i].name, t == DS_LIGHT ? "light" : "dark");
+			snprintf(tmp, sizeof tmp, "%s.tmp", path);
+			if (!(P[i].slot ? notice_render_ex(T(P[i].head), body, NULL, NOTICE_SLOT, 0, 0, tmp, t)
+			                : notice_render(T(P[i].head), body, tmp, t)) || rename(tmp, path))
+				bad++;
+		}
+	db_shutdown();
+	if (bad) fprintf(stderr, "port recording: %d pop-up(s) not made\n", bad);
+	return bad != 0;
+}
+
+/* A capture that began, and the pill of a recording, which was portkeys's to
+ * draw until it lent this menu the display */
+static void port_menu_poll(void)
+{
+	capjoin_poll();
+	if (sysrec_can()) recsign_poll();
+}
+
 /* --port-menu TAG GAME (src/portmenu.h): the in-game menu over a program of
  * its own (OpenBOR, the standalone Flycast, a port from the Ports
  * shelf and PortMaster itself, whose GAME is the port's script), and only
@@ -7325,6 +7411,10 @@ static int port_menu_main(int argc, char **argv)
 	a.r = plat_renderer();
 	tour_hint_draw_set(keyhints_width, tour_hint);
 	plat_input_init();
+	/* Its own word to a capture: portkeys says the port may be seen, not a
+	 * menu with a network's name. Before its first frame, too. */
+	capjoin_poll();
+	plat_each_poll(port_menu_poll);
 	/* The buttons this menu's alone where portkeys cannot empty the
 	 * stopped program's queues of its presses afterwards (platform.h) */
 	plat_input_alone();
@@ -7398,6 +7488,7 @@ static int port_menu_main(int argc, char **argv)
 	 * hotkeys in force, which its Controls may have changed; the shot's
 	 * folder stays the one the hand-over named (src/portmenu.h) */
 	if (port_hotkeys(s->tag)) p8_keys_save(s, g_port_file, NULL);
+	record_words_port(a.r);
 	/* MP4 opened from it: its queue back to the follower, as it is now */
 	if (g_port_mp4_up) {
 		book_keep(true);
@@ -7455,6 +7546,7 @@ int main(int argc, char *argv[])
 	 * makes it another's on the host */
 	canvas_init(plat_profile());
 	if (argc > 1 && !strcmp(argv[1], PORT_MENU_ARG)) return port_menu_main(argc, argv);
+	if (argc > 2 && !strcmp(argv[1], PORT_REC_ARG)) return port_rec_main(argv[2]);
 	if (argc > 1 && !strcmp(argv[1], MP4_FOLLOW_ARG)) return mp4_follow_main();
 	/* The kernel's log into the start's log, from launch.sh (src/kfollow.h) */
 	if (argc > 1 && !strcmp(argv[1], KFOLLOW_ARG)) return kfollow_main(NULL);
@@ -7780,6 +7872,10 @@ int main(int argc, char *argv[])
 			if (shot_glide_at < 0) shot_glide_at = 0;
 		}
 		else if (!strcmp(argv[i], "--glide-at") && i + 1 < argc) shot_glide_at = atoi(argv[++i]);
+		/* --recording MS: the frame while the screen has been recorded for
+		 * that long, its top bar with room for the pill; --popup rec_bar or
+		 * rec_bar_closed, at 1200 and 83400, draws the pill in it */
+		else if (!strcmp(argv[i], "--recording") && i + 1 < argc) recsign_shot((unsigned)atoi(argv[++i]));
 		/* --gamemenu [row] [dual]: the menu over a paused game, that row
 		 * selected, with a Nintendo DS game's three screen rows when dual */
 		else if (!strcmp(argv[i], "--ingame")) shot_ingame = 1;
@@ -9305,6 +9401,9 @@ int main(int argc, char *argv[])
 	plat_input_init();
 	/* MENU's chords on every screen: a screenshot, the lock */
 	mk_init(&a);
+	/* ...and a recording of the whole system, which can be older than this
+	 * launcher */
+	plat_each_poll(every_poll);
 	if (shot_no_menu_key) mb_no_key(true);
 	if (shot_menu_button || shot_no_menu_key) mk_wear_menu_button(mb_parse(plat_profile(), shot_menu_button));
 	t_mark("input");
@@ -9904,6 +10003,8 @@ int main(int argc, char *argv[])
 		heat_watch();
 		/* ...and that ZyperOS had to restart the last start, once */
 		lastboot_watch();
+		/* ...and that a recording cut short was kept, once */
+		sysrec_kept();
 		up_news_watch();
 		ra_news_watch();
 		dl_news_watch();

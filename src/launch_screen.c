@@ -43,6 +43,7 @@
 #include "portdoc.h"
 #include "portload.h"
 #include "portmenu.h"
+#include "private.h"
 #include "mp4hand.h"
 #include "rabadge.h"
 #include "rafetch.h"
@@ -492,6 +493,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		                 DS_LIGHT);
 		notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), folder, NULL, NOTICE_SLOT, 0, 0, plat_flag(PORT_SHOT_DARK),
 		                 DS_DARK);
+		record_words_port(a->r);
 		/* MENU's lock over it needs nothing rendered now: portkeys starts
 		 * the launcher for it, and the lock is this one's (port_lock) */
 	}
@@ -1253,7 +1255,7 @@ static void launch_on(app *a)
 		 * screens, the system's clock ceiling, controller type and d-pad
 		 * stick, and its button map (config.h: power, controller, stick,
 		 * map) */
-		char keys[1536], stick[24];
+		char keys[1536], stick[24], shots[CFG_STR * 4];
 		rm_table sent;
 		char map[320];
 		bool stick_on = rms_stick_get(s, romfile);
@@ -1300,7 +1302,7 @@ static void launch_on(app *a)
 		 * game, so a key given in its Controls tab works at once */
 		{
 			hk_table hk, def;
-			char run[200], name[LIB_NAME], shots[CFG_STR * 4];
+			char run[200], name[LIB_NAME];
 
 			hks_get(HKS_GAME, s->tag, romfile, &hk);
 			hk_default(&def);
@@ -1338,7 +1340,7 @@ static void launch_on(app *a)
 		}
 		/* A hold of the screenshot's chord is a recording, on a handheld
 		 * that makes them (src/record.h) */
-		record_run_keys(s, keys, sizeof keys);
+		record_run_keys(s, shots, keys, sizeof keys);
 		/* The MENU Button where it is not the handheld's own key
 		 * (src/menubutton.h): R3, L3 or SELECT held is MENU in the game too,
 		 * and the game never sees it. None where it is the key's own, as
@@ -1558,7 +1560,10 @@ static void launch_on(app *a)
 		memset(&it, 0, sizeof it);
 		it.kind = NQ_ALERT;
 		it.ms = 4000;
-		if (bios_fresh && bios_from[0]) snprintf(it.head, sizeof it.head, T(S_POPUP_BIOS_HEAD_FROM), bios_from);
+		/* Diatom puts this one up over its game, where no frame is marked
+		 * (src/private.h): while a capture runs it names no computer */
+		if (bios_fresh && bios_from[0] && !private_on())
+			snprintf(it.head, sizeof it.head, T(S_POPUP_BIOS_HEAD_FROM), bios_from);
 		else
 			snprintf(it.head, sizeof it.head, "%s",
 			         ds_fresh ? T(S_POPUP_DSLANG_HEAD) : core_fresh ? T(S_POPUP_CORESTATE_HEAD) :

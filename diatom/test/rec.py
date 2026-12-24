@@ -14,7 +14,7 @@ stuck or as broken as an encoder can.
   - The game never waits: with an encoder that takes four frames a second, or
     none at all for seconds, the frame loop runs at its rate, frames are
     dropped and counted, and no sound is.
-  - It ends by itself: its time out, the card nearly full, the menu, the
+  - It ends by itself: its file at 4 GB, the card nearly full, the menu, the
     game's end; and an encoder that dies, or that is not there, ends the
     recording and not the game.
   - Fast forward is its silence in the file, as long as it took.
@@ -67,7 +67,7 @@ def came(path):
         elif k == "E": g["end"] = int(v[0])
     return g
 
-def run(tag, script, frames, rec=FAKE, keys="", env=None, fake="", resume=0.0, until=None, stop=True):
+def run(tag, script, frames, rec=FAKE, keys="", env=None, fake="", resume=0.0, until=None, stop=True, say=""):
     """One game: its lines, its log, and the recordings' own logs"""
     if ONLY and ONLY not in tag: return None
     print(f"{tag}:")
@@ -113,6 +113,9 @@ def run(tag, script, frames, rec=FAKE, keys="", env=None, fake="", resume=0.0, u
     pump(30, lambda: any(l.startswith("READY") for l in r.got))
     extra = (f"\trec={rec}" if rec else "") + keys
     s.sendall(f"RUN\tcore={STUB}\tmenukeys=shot:l1,lock:l2\tshots={base}{extra}\n".encode())
+    if say:
+        pump(30, lambda: polls() >= frames // 2)
+        s.sendall(f"{say}\n".encode())
     pump(90, lambda: polls() >= frames and (until is None or until(r.got)))
     r.polls = polls()
     if stop: s.sendall(b"STOP\n")
@@ -216,6 +219,43 @@ if r:
     check("rec=off: a hold is the screenshot, and why", lines(r, "HOTKEY") == ["HOTKEY\tkey=norec", "HOTKEY\tkey=shot"] and
           len(r.shots) == 1 and not r.recs, r.got)
 
+r = run("not this system's, and the whole screen can be", f"40:{M};43:{ML};{43+HELD}:;", 120, rec="off", keys="\trecwhole=1")
+if r:
+    check("recwhole=1: a hold is the launcher's, with no screenshot", lines(r, "HOTKEY") == ["HOTKEY\tkey=recwhole"] and
+          not r.shots and not r.recs, r.got)
+
+r = run("no rec= at all, and the whole screen can be", f"40:{M};43:{ML};46:{M};49:;80:{M};83:{ML};{83+HELD}:;", 160, rec="",
+        keys="\trecwhole=1")
+if r:
+    check("a press is a screenshot, and a hold the launcher's", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot", "HOTKEY\tkey=recwhole"] and
+          len(r.shots) == 1, r.got)
+
+r = run("this system's, and the whole screen can be", f"40:{M};43:{ML};{43+HELD}:;200:{M};203:{ML};{203+HELD}:;", 203 + HELD + 10,
+        keys="\trecwhole=1", until=said("REC\t"))
+if r:
+    check("the hold is the game's own", lines(r, "HOTKEY") == ["HOTKEY\tkey=rec"] and len(r.recs) == 1, r.got)
+
+r = run("this system's, and one of the whole screen runs", f"40:{M};43:{ML};{43+HELD}:;", 120, keys="\trecwhole=2")
+if r:
+    check("recwhole=2: the hold ends that one, and begins none", lines(r, "HOTKEY") == ["HOTKEY\tkey=recwhole"] and
+          not r.shots and not r.recs, r.got)
+
+r = run("the whole screen's, and its pill", f"40:{M};43:;", 120, keys="\trecwhole=2\trecms=65000")
+if r:
+    at = [int(x) for x in re.findall(r"rec pill beside the frame at=(\d+)", r.log)]
+    check("beside the frame, from the time it has", at and 65000 <= at[0] < 95000 and not re.findall(r"rec pill on", r.log),
+          r.log[-400:])
+    check("and again after the game's menu, later", len(at) == 2 and at[1] > at[0], at)
+
+words = f"{TMP}/words.dtov"
+with open(words, "wb") as f: f.write(b"DTOV" + bytes([40, 0, 8, 0]) + b"\xff" * (40 * 8 * 4))
+for again in (False, True):
+    r = run(f"the whole screen's, and {'its second' if again else 'its first'} words", "", 120, keys="\trecwhole=2\trecms=100",
+            say=f"SETREC\tpath={words}" + ("\trecagain=1" if again else ""))
+    if r:
+        got = re.findall(r"rec pill (on words=\d+x\d+|again)", r.log)
+        check("SETREC: the words, and open again only for the second", got == ["on words=40x8"] + ["again"] * again, r.log[-400:])
+
 r = run("no recording here", f"40:{M};43:{ML};140:;", 80, rec="", until=said("SHOT\t"))
 if r:
     check("no rec=: the screenshot at the press, still held", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot"] and r.polls < 140 and
@@ -264,14 +304,19 @@ if r:
           "EXIT\treason=user" in r.got, r.got)
     check("the pill goes", re.findall(r"rec pill (on|off)", r.log) == ["on", "off"], r.log[-400:])
 
+r = run("an encoder that crashes in the middle", f"40:{M};43:{ML};{43+HELD}:;", 200, fake="crash", until=said("REC\t"))
+if r:
+    check("what it had is a recording, and said as one", len(lines(r, "REC\tpath=")) == 1 and not lines(r, "ERROR") and
+          len(r.recs) == 1 and len(r.recs[0]["frames"]) == 30 and r.saved and r.saved[1] == 30, r.got)
+    check("the pill goes, and the game goes on", re.findall(r"rec pill (on|off)", r.log) == ["on", "off"] and r.polls >= 200, r.log[-400:])
+
 r = run("no encoder", f"40:{M};43:{ML};{43+HELD}:;", 150, rec=f"{TMP}/nothing", until=said("ERROR"))
 if r: check("the same", len(lines(r, "ERROR\tcode=rec_failed")) == 1 and r.polls >= 150, r.got)
 
-r = run("its time out", f"40:{M};43:{ML};{43+HELD}:;", 200, env={"DIATOM_REC_MAX_MS": "1000"}, until=said("REC\t"))
+r = run("its file at 4 GB", f"40:{M};43:{ML};{43+HELD}:;", 200, fake="big", until=said("REC\t"))
 if r:
-    g = r.recs[0] if r.recs else {"end": 0}
-    check("it ends by itself, a second of it", len(r.recs) == 1 and abs(g["end"] / RATE - 1) < 0.05 and "its time out" in r.log,
-          (g["end"] / RATE, r.log[-300:]))
+    check("it ends when the encoder says so, and is saved", len(r.recs) == 1 and "ended by its file at 4 GB" in r.log, r.log[-300:])
+    check("and the launcher hears why", len(lines(r, "REC\tend=size\tpath=")) == 1, r.got)
 
 r = run("the card nearly full", f"40:{M};43:{ML};{43+HELD}:;", 200, fake="full", until=said("REC\t"))
 if r:

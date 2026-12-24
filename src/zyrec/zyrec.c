@@ -9,7 +9,29 @@
  * crashes ends no game.
  *
  *     zyrec --out FILE.mp4 --rate HZ --fps N --aspect A [--min-free BYTES]
+ *     zyrec --capture SOCKET --out FILE.mp4 --fps N [--half 0|1] [--core 1] [--min-free BYTES]
+ *           [--ctl SOCKET] [--most MS]
  *     zyrec --finish .FILE.mp4.part     (one that was cut short, cut.h)
+ *     zyrec --finish .FILE.mp4.part --as FILE.mp4     (and it gets its name, and SAVED is said)
+ *
+ * With --capture it records the whole system instead: the picture and the
+ * sound are zycap's (capture.h), --fps the most a second it asks for, and
+ * descriptor 3 has the RECP_END alone, and the answers.
+ *
+ * ITS SIZE is the panel's, or half of each side and 20 a second where a game
+ * has the GPU full as it starts: a file has one size, and at the panel's such
+ * a game loses a tenth of its pictures to it (God of War, Pixel 2, 640x480;
+ * 4 of 100 at half, 2026-12-23). What says so is the capture's wait for the
+ * GPU (cap_head.waited), a quarter of a second after it began; the sound of
+ * that time is kept, and the first picture stands for it. --half 1 and 0 do not
+ * look. --core 1 holds the encoder to one core (core.h).
+ *
+ * With --ctl there is no descriptor 3, and it is heard and stopped at a socket
+ * of its own (ctl.h), or by SIGTERM; --most ends it after that long.
+ *
+ * It ends by itself as the card is nearly full (--min-free), and before the
+ * file is larger than any card's file system takes (MP4_MOST; --most-bytes is
+ * the checks').
  *
  * --rate is the core's sound, frames a second, a fraction of one too; --fps
  * its pictures; --aspect the shape the screen shows them at, width over
@@ -31,8 +53,12 @@
  * Below the game in every way: a nice of 5, one thread, no descriptor of
  * Diatom's kept, and a card slow to write is this process's to wait for. */
 #include "../recproto.h"
+#include "capture.h"
+#include "core.h"
+#include "ctl.h"
 #include "cut.h"
 #include "h264.h"
+#include "mp4.h"
 #include "picture.h"
 
 #include <errno.h>
@@ -51,7 +77,6 @@
 #include <unistd.h>
 
 #include <libavcodec/avcodec.h>
-#include <libavformat/avformat.h>
 #include <libavutil/audio_fifo.h>
 #include <libavutil/channel_layout.h>
 #include <libavutil/opt.h>
@@ -75,21 +100,35 @@
 
 #define SOUND_BITS 96000
 
+/* Between two looks at its size a file grows by less than this */
+#define ROOM (4 * 1024 * 1024)
+/* And its lengths have 32 bits of TICKS, a little more than a day */
+#define DAY ((int64_t)24 * 3600 * TICKS)
+
 static struct {
 	/* asked for */
 	const char *out;
 	char        part[1200];
 	double      rate, fps, aspect;
 	unsigned long long min_free;
+	int64_t     most_bytes;   /* the largest file */
+	const char *capture;      /* zycap's socket, for a recording of the system */
+	int         half;         /* -1: by the GPU's wait */
+	bool        small;        /* half, by that */
+	bool        hidden;       /* the last picture was the card */
+	bool        core;
+	const char *at_door;      /* --ctl */
+	ctl         ctl;
+	char        last[2048];   /* what was said last */
+	int64_t     most;         /* ms, 0 for no end */
 
-	AVFormatContext *fmt;
+	mp4_out          to;      /* the file */
 	h264            *vc;
 	AVCodecContext  *ac;
-	AVStream        *vs, *as, *cs;
-	cut_head         is;      /* what the streams are */
+	mp4_is           is;      /* what the streams are */
 	cut             *cut;
 	AVPacket        *pkt;
-	bool             open, header;
+	bool             open;
 	int              lock;
 
 	pic      pic;
@@ -115,8 +154,9 @@ static struct {
 	int64_t end;              /* the latest `at` seen */
 	int64_t space_next;       /* when the card's room is looked at next, ticks */
 	bool    full, failed;
+	bool    big;              /* `full` by the file's own size, not the card's */
 	char    why[160];
-} Z = { .lock = -1 };
+} Z = { .lock = -1, .half = -1 };
 
 static void say(const char *fmt, ...)
 {
@@ -130,6 +170,16 @@ static void say(const char *fmt, ...)
 	if (n < 0) return;
 	if (n > (int)sizeof line - 2) n = (int)sizeof line - 2;
 	fprintf(stderr, "zyrec: %.*s\n", n, line);
+	if (Z.at_door) {
+		line[n] = '\0';
+		/* The last word stands alone: whose it is, and why it ended */
+		if (strcmp(line, "FULL") && strcmp(line, "BIG") && strcmp(line, "HALF") && strncmp(line, "HIDDEN", 6))
+			snprintf(Z.last, sizeof Z.last, "%s%s%s\tfull=%d\tbig=%d\tpath=%s", line,
+			         Z.failed && !strncmp(line, "SAVED", 5) ? "\twhy=" : "", Z.failed && !strncmp(line, "SAVED", 5) ? Z.why : "",
+			         Z.full, Z.big, Z.out);
+		ctl_say(&Z.ctl, line);
+		return;
+	}
 	line[n++] = '\n';
 	/* Diatom gone: the file is still finished, with nobody to tell */
 	if (send(RECP_FD, line, (size_t)n, 0) < 0) return;
@@ -171,32 +221,27 @@ static bool part_name(void)
 	return n > 0 && n < (int)sizeof Z.part;
 }
 
-/* A packet into the file, and into the list */
-static bool put_packet(AVStream *st)
+/* Z.pkt into the file, and into the list */
+static bool put_packet(uint32_t stream)
 {
-	const int64_t at = avio_tell(Z.fmt->pb);
-	const int n = Z.pkt->size;
-	int r;
+	const mp4_row r = { .at = Z.to.at, .pts = Z.pkt->pts, .size = (uint32_t)Z.pkt->size, .dur = (uint32_t)Z.pkt->duration,
+	                    .stream = stream, .key = (Z.pkt->flags & AV_PKT_FLAG_KEY) != 0 };
 
-	Z.pkt->stream_index = st->index;
-	r = av_write_frame(Z.fmt, Z.pkt);
-	if (r >= 0) cut_row(Z.cut, st->index, at, Z.pkt, n);
+	mp4_put(&Z.to, Z.pkt->data, (size_t)Z.pkt->size);
+	cut_row(Z.cut, &r);
 	av_packet_unref(Z.pkt);
-	return r >= 0 || fail("write", r);
+	return !Z.to.bad || fail("write", 0);
 }
 
 /* Every packet the sound's encoder has, into the file */
 static bool drain_sound(void)
 {
-	AVStream *st = Z.as;
-
 	for (;;) {
 		int r = avcodec_receive_packet(Z.ac, Z.pkt);
 
 		if (r == AVERROR(EAGAIN) || r == AVERROR_EOF) return true;
 		if (r < 0) return fail("sound", r);
-		av_packet_rescale_ts(Z.pkt, Z.ac->time_base, st->time_base);
-		if (!put_packet(st)) return false;
+		if (!put_packet(MP4_SOUND)) return false;
 	}
 }
 
@@ -256,7 +301,7 @@ static bool open_sound(void)
 	Z.ac->thread_count = 1;
 	/* The encoder's quick search: a third of the default's time */
 	av_opt_set(Z.ac->priv_data, "aac_coder", "fast", 0);
-	if (Z.fmt->oformat->flags & AVFMT_GLOBALHEADER) Z.ac->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+	Z.ac->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
 	if ((r = avcodec_open2(Z.ac, codec, NULL)) < 0) return fail("sound", r);
 	if ((r = swr_alloc_set_opts2(&Z.swr, &stereo, AV_SAMPLE_FMT_FLTP, Z.ac->sample_rate,
 	                             &stereo, AV_SAMPLE_FMT_S16, (int)(Z.rate + 0.5), 0, NULL)) < 0 ||
@@ -271,8 +316,8 @@ static bool open_sound(void)
 	return av_frame_get_buffer(Z.af, 0) >= 0 || fail("no memory", 0);
 }
 
-/* The file's three streams, and the list beside it for a cut one (cut.h) */
-static bool open_streams(int w, int h)
+/* What the file's streams are, in the list beside it (cut.h) */
+static bool open_list(void)
 {
 	const uint8_t *head = h264_head(Z.vc, &Z.is.v_head);
 
@@ -282,35 +327,22 @@ static bool open_streams(int w, int h)
 	Z.is.bits = (int)Z.ac->bit_rate;
 	Z.is.profile = Z.ac->profile;
 	Z.is.a_head = Z.ac->extradata_size;
-	if (avcodec_find_encoder(AV_CODEC_ID_PNG)) {
-		Z.is.cover_w = w;
-		Z.is.cover_h = h;
-	}
-	if (!cut_streams(Z.fmt, &Z.is, head, Z.ac->extradata)) return fail("no memory", 0);
-	Z.vs = Z.fmt->streams[0];
-	Z.as = Z.fmt->streams[1];
-	Z.cs = Z.is.cover_w ? Z.fmt->streams[2] : NULL;
 	Z.cut = cut_open(Z.part, Z.lock, &Z.is, head, Z.ac->extradata);
-	return true;
+	return Z.cut || fail("no list beside it", 0);
 }
 
 /* At the first frame, whose size is the file's */
 static bool open_file(int w, int h)
 {
-	int r;
-
 	Z.open = true;
 	make_dirs(Z.part);
 	Z.lock = open(Z.part, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	if (Z.lock < 0) return fail(strerror(errno), 0);
 	flock(Z.lock, LOCK_EX | LOCK_NB);
-	if ((r = avformat_alloc_output_context2(&Z.fmt, NULL, "mp4", Z.part)) < 0) return fail("no MP4 writer", r);
-	if (!open_video(w, h) || !open_sound() || !open_streams(w, h)) return false;
-	if ((r = avio_open(&Z.fmt->pb, Z.part, AVIO_FLAG_WRITE)) < 0) return fail("open", r);
-	if ((r = avformat_write_header(Z.fmt, NULL)) < 0) return fail("header", r);
-	Z.header = true;
-	fprintf(stderr, "zyrec: %dx%d (%d:%d) %.4f fps, %.0f Hz to %d\n", w, h, Z.vs->sample_aspect_ratio.num,
-	        Z.vs->sample_aspect_ratio.den, Z.fps, Z.rate, Z.ac->sample_rate);
+	if (!open_video(w, h) || !open_sound() || !open_list()) return false;
+	mp4_to(&Z.to, Z.lock, 0);
+	mp4_begin(&Z.to);
+	fprintf(stderr, "zyrec: %dx%d (%d:%d) %.4f fps, %.0f Hz to %d\n", w, h, Z.is.sar_n, Z.is.sar_d, Z.fps, Z.rate, Z.ac->sample_rate);
 	return true;
 }
 
@@ -351,31 +383,51 @@ static bool send_picture(int64_t pts)
 	Z.pkt->pts = Z.pkt->dts = pts;
 	/* How long the last one stays: the others' ends are the next one's start */
 	Z.pkt->duration = (int64_t)(TICKS / Z.fps + 0.5);
-	av_packet_rescale_ts(Z.pkt, (AVRational){ 1, TICKS }, Z.vs->time_base);
-	return put_packet(Z.vs);
+	return put_packet(MP4_PICTURE);
 }
 
-static uint32_t rgb_of(const uint8_t *px, int bpp, size_t i)
-{
-	unsigned v;
+/* A frame as it came, from either way in */
+typedef struct {
+	const uint8_t *px;
+	int            w, h;
+	uint32_t       fmt;       /* CAP_RGB565 and on (src/capshare.h) */
+	bool           hidden;    /* a card, in place of what may not be seen */
+} shot;
 
-	if (bpp == 4) return ((const uint32_t *)(const void *)px)[i];
-	v = ((const uint16_t *)(const void *)px)[i];
-	return ((v >> 11) * 255 / 31) << 16 | ((v >> 5 & 63) * 255 / 63) << 8 | (v & 31) * 255 / 31;
+static uint32_t byte(double v) { return v < 0 ? 0 : v > 255 ? 255 : (uint32_t)(v + 0.5); }
+
+/* 0xRRGGBB */
+static uint32_t rgb_of(const shot *f, int x, int y)
+{
+	const size_t w = (size_t)f->w, i = (size_t)y * w + (size_t)x, n = w * (size_t)f->h;
+	const size_t c = (size_t)(y / 2) * (w / 2) + (size_t)(x / 2);
+	double l, u, v;
+
+	if (f->fmt == CAP_XRGB8888) return ((const uint32_t *)(const void *)f->px)[i];
+	if (f->fmt == CAP_RGB565) {
+		const unsigned p = ((const uint16_t *)(const void *)f->px)[i];
+
+		return ((p >> 11) * 255 / 31) << 16 | ((p >> 5 & 63) * 255 / 63) << 8 | (p & 31) * 255 / 31;
+	}
+	l = 1.164 * (f->px[i] - 16);
+	u = f->px[f->fmt == CAP_NV12 ? n + 2 * c : n + c] - 128;
+	v = f->px[f->fmt == CAP_NV12 ? n + 2 * c + 1 : n + n / 4 + c] - 128;
+	return byte(l + 1.596 * v) << 16 | byte(l - 0.392 * u - 0.813 * v) << 8 | byte(l + 2.017 * u);
 }
 
 /* How much there is to see in a frame: how far its pixels are from their mean
  * (the standard deviation of their luma, 0 to 128), over a thousand of them.
  * Black, or any one color, is 0; a game's screen is 30 to 80, and in a fade
  * it goes down with the light. */
-static int shows(const uint8_t *px, int w, int h, int bpp)
+static int shows(const shot *f)
 {
 	enum { ACROSS = 37, DOWN = 29 };
 	double sum = 0, sq = 0;
 
+	if (f->hidden) return 0;
 	for (int y = 0; y < DOWN; y++) {
 		for (int x = 0; x < ACROSS; x++) {
-			const uint32_t c = rgb_of(px, bpp, (size_t)(y * h / DOWN) * (size_t)w + (size_t)(x * w / ACROSS));
+			const uint32_t c = rgb_of(f, x * f->w / ACROSS, y * f->h / DOWN);
 			const double l = 0.299 * (c >> 16 & 255) + 0.587 * (c >> 8 & 255) + 0.114 * (c & 255);
 
 			sum += l;
@@ -397,15 +449,16 @@ static int shows(const uint8_t *px, int w, int h, int bpp)
  * A frame taken as the screen was black, or in a fade, makes way for a later
  * one: for any with more to see until it shows enough, and for a second past
  * that, by when a fade is over. */
-static void keep_still(const uint8_t *px, int w, int h, int bpp, int64_t now)
+static void keep_still(const shot *f, int64_t now)
 {
+	const int w = f->w, h = f->h;
 	const bool due = !Z.still[1].have || now >= Z.still_next;
 	const bool poor = Z.still[1].have && Z.still[1].shows < SHOWS_ENOUGH;
 	int here;
 	uint32_t *d;
 
 	if (!due && !poor && now >= Z.still_until) return;
-	here = shows(px, w, h, bpp);
+	here = shows(f);
 	/* A quarter more each time: a fade is a few copies, not one a frame */
 	if (!due && here <= Z.still[1].shows * 5 / 4 + 1) return;
 	/* The older one stays where the newer never showed as much */
@@ -424,7 +477,8 @@ static void keep_still(const uint8_t *px, int w, int h, int bpp, int64_t now)
 		if (!(d = realloc(d, (size_t)w * (size_t)h * 4))) return;
 		Z.still[1].px = d;
 	}
-	for (int i = 0; i < w * h; i++) d[i] = rgb_of(px, bpp, (size_t)i);
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++) d[(size_t)y * (size_t)w + (size_t)x] = rgb_of(f, x, y);
 	Z.still[1].w = w;
 	Z.still[1].h = h;
 	Z.still[1].have = true;
@@ -433,16 +487,20 @@ static void keep_still(const uint8_t *px, int w, int h, int bpp, int64_t now)
 	if (due || poor) Z.still_until = now + TICKS;
 }
 
-static bool on_frame(const recp_frame *f, const uint8_t *px, int64_t at)
+static bool on_frame(const shot *f, int64_t at)
 {
-	const int bpp = f->fmt == RECP_RGB565 ? 2 : 4;
+	uint8_t *const *to;
+	const int *row;
 	int64_t pts = ticks(at);
 
-	if (!Z.open && !open_file((int)f->w, (int)f->h)) return false;
+	if (!Z.open && !(Z.small ? open_file(pic_even(f->w / 2), pic_even(f->h / 2)) : open_file(f->w, f->h))) return false;
 	if (Z.frames && pts <= Z.vpts) pts = Z.vpts + 1;
-	pic_make(&Z.pic, px, (int)f->w, (int)f->h, bpp, Z.vf->data[0], Z.vf->linesize[0],
-	         Z.vf->data[1], Z.vf->linesize[1], Z.vf->data[2], Z.vf->linesize[2]);
-	keep_still(px, (int)f->w, (int)f->h, bpp, pts);
+	to = Z.vf->data;
+	row = Z.vf->linesize;
+	if (f->fmt == CAP_NV12 || f->fmt == CAP_I420)
+		pic_yuv(&Z.pic, f->px, f->w, f->h, f->fmt == CAP_NV12, to[0], row[0], to[1], row[1], to[2], row[2]);
+	else pic_make(&Z.pic, f->px, f->w, f->h, f->fmt == CAP_RGB565 ? 2 : 4, to[0], row[0], to[1], row[1], to[2], row[2]);
+	keep_still(f, pts);
 	step_quality(pts);
 	Z.frames++;
 	return send_picture(pts);
@@ -563,8 +621,10 @@ static void look_at_card(int64_t now)
 
 	if (now < Z.space_next) return;
 	Z.space_next = now + TICKS;
-	avio_flush(Z.fmt->pb);
-	cut_give(Z.cut);
+	if (!mp4_flush(&Z.to) || !cut_give(Z.cut)) {
+		fail("write", 0);
+		return;
+	}
 #ifdef __linux__
 	/* What is written goes to the card as it comes, not all at the end */
 	sync_file_range(Z.lock, 0, 0, SYNC_FILE_RANGE_WRITE);
@@ -572,34 +632,33 @@ static void look_at_card(int64_t now)
 	if (fstatvfs(Z.lock, &v) == 0 && too_full(&v)) {
 		Z.full = true;
 		say("FULL");
+	/* With the index and the cover, and what a slow card is behind with */
+	} else if (Z.to.at + MP4_AFTER(cut_rows(Z.cut), (int64_t)Z.is.w * Z.is.h * 3) > Z.most_bytes - ROOM || now > DAY) {
+		Z.full = Z.big = true;
+		say("BIG");
 	}
 }
 
 /* ---- the end ------------------------------------------------------------- */
 
-static bool put_cover(void)
+/* The cover, a PNG, in Z.pkt: empty where there is none to be had */
+static void make_cover(void)
 {
 	/* The older, but for one with less to see than it takes and than the
 	 * newer has */
 	const int i = Z.still[0].have && (Z.still[0].shows >= SHOWS_ENOUGH || Z.still[0].shows >= Z.still[1].shows) ? 0 : 1;
-	bool ok;
 
-	if (!Z.cs || !Z.still[i].have) return true;
-	if (!cut_png(Z.still[i].px, Z.still[i].w, Z.still[i].h, Z.pkt)) return fail("cover", 0);
-	Z.pkt->stream_index = Z.cs->index;
-	Z.pkt->pts = Z.pkt->dts = 0;
-	Z.pkt->flags |= AV_PKT_FLAG_KEY;
-	ok = av_write_frame(Z.fmt, Z.pkt) >= 0;
-	av_packet_unref(Z.pkt);
-	return ok || fail("cover", 0);
+	if (Z.still[i].have && !cut_png(Z.still[i].px, Z.still[i].w, Z.still[i].h, Z.pkt)) av_packet_unref(Z.pkt);
 }
 
 /* The file whole and in its place */
 static bool finish(void)
 {
 	const int64_t one = (int64_t)(TICKS / Z.fps + 0.5);
+	mp4_rows rows;
 	int64_t end;
-	int r, dir;
+	int r, dir, n;
+	bool ok;
 
 	if (Z.failed) return false;
 	if (!Z.open) return fail(Z.full ? "the card is nearly full" : "no picture came", 0);
@@ -612,11 +671,12 @@ static bool finish(void)
 	if (!silence_to(Z.end) || !resample(NULL, 0) || !encode_sound(true)) return false;
 	/* The picture's encoder holds none back (h264.h) */
 	if ((r = avcodec_send_frame(Z.ac, NULL)) < 0) return fail("flush", r);
-	if (!drain_sound() || !put_cover()) return false;
-	if ((r = av_write_trailer(Z.fmt)) < 0) return fail("trailer", r);
-	Z.header = false;
-	r = avio_closep(&Z.fmt->pb);
-	if (r < 0) return fail("close", r);
+	if (!drain_sound()) return false;
+	if (!mp4_flush(&Z.to) || !cut_all(Z.cut, &rows)) return fail("write", 0);
+	make_cover();
+	ok = mp4_end(Z.lock, &rows, &Z.is, h264_head(Z.vc, &n), Z.ac->extradata, Z.pkt->size ? Z.pkt->data : NULL, (size_t)Z.pkt->size);
+	av_packet_unref(Z.pkt);
+	if (!ok) return fail("index", 0);
 	if (fsync(Z.lock) != 0 || rename(Z.part, Z.out) != 0) return fail(strerror(errno), 0);
 	cut_close(Z.cut, true);
 	Z.cut = NULL;
@@ -665,20 +725,21 @@ static void run(void)
 			if (!Z.full && h.at > Z.end) Z.end = h.at;
 			break;
 		}
-		/* Full: read on, so Diatom's end of it never fills, and keep nothing */
-		if (Z.full) continue;
+		/* Full, or failed: read on, so Diatom's end of it never fills, and
+		 * keep nothing */
+		if (Z.full || Z.failed) continue;
 		if (h.kind == RECP_FRAME) {
 			recp_frame f;
 
-			if (h.bytes < sizeof f) { fail("a frame that is none", 0); break; }
+			if (h.bytes < sizeof f) { fail("a frame that is none", 0); continue; }
 			memcpy(&f, buf, sizeof f);
 			if (!f.w || !f.h || f.w > RECP_MAX_SIDE || f.h > RECP_MAX_SIDE || f.fmt > RECP_XRGB8888 ||
 			    (size_t)f.w * f.h * (f.fmt == RECP_RGB565 ? 2 : 4) != h.bytes - sizeof f) {
 				fail("a frame that is none", 0);
-				break;
+				continue;
 			}
 			if (h.at > Z.end) Z.end = h.at;
-			on_frame(&f, buf + sizeof f, h.at);
+			on_frame(&(shot){ buf + sizeof f, (int)f.w, (int)f.h, f.fmt == RECP_RGB565 ? CAP_RGB565 : CAP_XRGB8888, false }, h.at);
 			if (!Z.failed) look_at_card(ticks(h.at));
 		} else if (h.kind == RECP_SOUND) {
 			const int n = (int)(h.bytes / 4);
@@ -693,6 +754,136 @@ static void run(void)
 	free(buf);
 }
 
+/* The capture's sound from where it is to the last there is */
+static void take_sound(capture *c, int64_t from)
+{
+	const int16_t *pcm;
+	int64_t at;
+	int n;
+
+	while (!Z.full && !Z.failed && (n = capture_sound(c, &pcm, &at)) > 0) {
+		if (at + n - from > Z.end) Z.end = at + n - from;
+		on_sound(pcm, n, at - from);
+	}
+}
+
+static void on_picture(const uint8_t *px, const cap_slot *is, int64_t from)
+{
+	const int64_t at = is->at < from ? 0 : is->at - from;
+	const bool hidden = (is->flags & CAP_HIDDEN) != 0;
+
+	if (at > Z.end) Z.end = at;
+	on_frame(&(shot){ px, (int)is->w, (int)is->h, is->fmt, hidden }, at);
+	/* For the pill: what the file has, not what a screen meant */
+	if (hidden != Z.hidden) {
+		Z.hidden = hidden;
+		if (Z.at_door) say("HIDDEN\t%d", hidden);
+	}
+}
+
+static volatile sig_atomic_t g_stop;
+static void on_stop(int s) { (void)s; g_stop = 1; }
+
+/* Whether it is to end, by whoever may say so; `what` is the wait's */
+static bool told(int what, int64_t shown)
+{
+	char hello[1300];
+
+	if (!Z.at_door) return (what & CAPTURE_ALSO) != 0;
+	if (g_stop || (Z.most && shown >= Z.most)) return true;
+	if (!(what & CAPTURE_ALSO)) return false;
+	snprintf(hello, sizeof hello, "REC\tms=%lld\thalf=%d\thidden=%d\tpath=%s", (long long)shown, Z.small, Z.hidden, Z.out);
+	return ctl_turn(&Z.ctl, hello);
+}
+
+/* How long the GPU's wait may take to be known, the time in it that the screen's
+ * program has not said a word yet: the sound kept is longer (CAP_RING) */
+#define LOOK_MS 800
+/* For a full GPU */
+#define SMALL_FPS 20
+
+/* Whether the file's size is known, `from` its start. One that hides, or
+ * stands dark, is waited for by nobody and says nothing: the panel's size. */
+static bool sized(capture *c, int64_t from)
+{
+	const uint32_t waited = capture_waited(c);
+
+	if (Z.half >= 0) return true;
+	if (!waited && capture_now(c) - from < (int64_t)(Z.rate * LOOK_MS / 1000)) return false;
+	Z.half = 0;
+	if (waited > CAP_FULL) {
+		Z.small = true;
+		if (Z.fps > SMALL_FPS) Z.fps = SMALL_FPS;
+		capture_want(c, SMALL_FPS, true);
+		say("HALF");
+	}
+	fprintf(stderr, "zyrec: the GPU is waited for %.1f ms: %s size\n", waited / 1000.0, Z.small ? "half" : "the panel's");
+	return true;
+}
+
+/* The system's recording: from when it came until it is told to end, or
+ * to the capture's own end, which saves what there is as well */
+static void run_capture(void)
+{
+	const char *err;
+	capture *c = capture_open(Z.capture, (int)(Z.fps + 0.5), Z.half == 1, &err);
+	const uint8_t *first = NULL;
+	cap_slot first_is = { 0 };
+	int64_t from = -1, join;
+	bool over = false;
+	int what = 0;
+
+	if (!c) {
+		fail(err, 0);
+		return;
+	}
+	join = capture_now(c);
+	while (!over && !(what & CAPTURE_OVER)) {
+		struct pollfd also[CTL_FDS] = { { RECP_FD, POLLIN, 0 } };
+		const uint8_t *px;
+		cap_slot is;
+
+		_Static_assert(CTL_FDS <= CAPTURE_FDS, "all of them are waited for");
+		what = capture_wait(c, also, Z.at_door ? ctl_wait(&Z.ctl, also) : 1);
+		over = told(what, ticks(Z.end) * 1000 / TICKS);
+		/* Full: said. Who holds descriptor 3 ends it then; with nobody it
+		 * ends itself. */
+		if (Z.full || Z.failed) {
+			over |= Z.failed || Z.at_door != NULL;
+			continue;
+		}
+		if (Z.core) core_turn((long)(capture_now(c) / 48));
+		/* The first one is this handle's until the next is asked for */
+		if (first && (over || (what & CAPTURE_OVER) || sized(c, from))) {
+			on_picture(first, &first_is, from);
+			first = NULL;
+		}
+		if (first) continue;
+		if (((what & CAPTURE_PICTURE) || from < 0) && (px = capture_picture(c, &is))) {
+			/* The first is the one that showed as it came, however long it
+			 * had been there */
+			if (from < 0) {
+				from = join;
+				Z.aspect = is.aspect / 65536.0;
+				capture_from(c, from);
+				first = px;
+				first_is = is;
+				continue;
+			}
+			on_picture(px, &is, from);
+		}
+		if (from >= 0) take_sound(c, from);
+		if (Z.open && !Z.failed) look_at_card(ticks(Z.end));
+	}
+	/* Told to end before its size was known */
+	if (first && !Z.full && !Z.failed) {
+		on_picture(first, &first_is, from);
+		take_sound(c, from);
+	}
+	if (what & CAPTURE_OVER) fprintf(stderr, "zyrec: the capture ended\n");
+	capture_close(c);
+}
+
 static long cpu_ms(void)
 {
 	struct rusage u;
@@ -701,27 +892,24 @@ static long cpu_ms(void)
 	return (long)(u.ru_utime.tv_sec + u.ru_stime.tv_sec) * 1000 + (long)(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1000;
 }
 
-/* The recording that failed, made whole from what is on the card and named, as
- * finish() would have. As cut_finish. */
-static int save_rest(void)
+/* The recording `part` that its zyrec crashed on, made whole and named, said
+ * as finish() says it: for whoever had started that one. As cut_finish. */
+static int finish_as(const char *part, const char *out)
 {
 	long ms = 0, frames = 0;
 	struct stat st;
 	int r, dir;
 
-	cut_close(Z.cut, false);
-	Z.cut = NULL;
-	close(Z.lock);
-	if ((r = cut_finish(Z.part, &ms, &frames))) return r;
+	if ((r = cut_finish(part, &ms, &frames))) return r;
 	/* Never over a file that has the name */
-	if (access(Z.out, F_OK) == 0 || rename(Z.part, Z.out) != 0) return 2;
-	cut_none(Z.part);
+	if (access(out, F_OK) == 0 || rename(part, out) != 0) return 2;
+	cut_none(part);
+	if (part != Z.part) snprintf(Z.part, sizeof Z.part, "%s", part);
 	if ((dir = folder()) >= 0) {
 		(void)fsync(dir);
 		close(dir);
 	}
-	fprintf(stderr, "zyrec: ended by a fault, and saved: %s\n", Z.why);
-	say("SAVED\tms=%ld\tframes=%ld\tbytes=%lld\tcpu_ms=%ld", ms, frames, stat(Z.out, &st) == 0 ? (long long)st.st_size : 0LL, cpu_ms());
+	say("SAVED\tms=%ld\tframes=%ld\tbytes=%lld\tcpu_ms=%ld", ms, frames, stat(out, &st) == 0 ? (long long)st.st_size : 0LL, cpu_ms());
 	return 0;
 }
 
@@ -742,32 +930,60 @@ int main(int argc, char **argv)
 	setpriority(PRIO_PROCESS, 0, 5);
 	av_log_set_level(AV_LOG_ERROR);
 	if (argc == 3 && !strcmp(argv[1], "--finish")) return cut_finish(argv[2], NULL, NULL);
+	if (argc == 5 && !strcmp(argv[1], "--finish") && !strcmp(argv[3], "--as")) return finish_as(argv[2], argv[4]);
 	for (int i = 1; i + 1 < argc; i += 2) {
 		if (!strcmp(argv[i], "--out")) Z.out = argv[i + 1];
 		else if (!strcmp(argv[i], "--rate")) Z.rate = atof(argv[i + 1]);
 		else if (!strcmp(argv[i], "--fps")) Z.fps = atof(argv[i + 1]);
 		else if (!strcmp(argv[i], "--aspect")) Z.aspect = atof(argv[i + 1]);
+		else if (!strcmp(argv[i], "--capture")) Z.capture = argv[i + 1];
+		else if (!strcmp(argv[i], "--ctl")) Z.at_door = argv[i + 1];
+		else if (!strcmp(argv[i], "--most")) Z.most = atoll(argv[i + 1]);
+		else if (!strcmp(argv[i], "--half")) Z.half = atoi(argv[i + 1]) != 0;
+		else if (!strcmp(argv[i], "--core")) Z.core = atoi(argv[i + 1]) != 0;
 		else if (!strcmp(argv[i], "--min-free")) Z.min_free = strtoull(argv[i + 1], NULL, 10);
+		else if (!strcmp(argv[i], "--most-bytes")) Z.most_bytes = atoll(argv[i + 1]);
 	}
+	if (Z.capture) Z.rate = 48000;
+	if (Z.most_bytes <= 0 || Z.most_bytes > MP4_MOST) Z.most_bytes = MP4_MOST;
 	if (!Z.out || !part_name() || Z.rate < 4000 || Z.rate > 400000 || Z.fps < 1 || Z.fps > 240) {
-		fprintf(stderr, "usage: zyrec --out FILE.mp4 --rate HZ --fps N --aspect A [--min-free BYTES]\n");
+		fprintf(stderr, "usage: zyrec --out FILE.mp4 --rate HZ --fps N --aspect A [--min-free BYTES]\n"
+		                "       zyrec --capture SOCKET --out FILE.mp4 --fps N [--half 0|1] [--core 1] [--min-free BYTES]\n");
 		return 2;
+	}
+	if (Z.at_door) {
+		struct sigaction sa = { .sa_handler = on_stop };
+
+		close(RECP_FD);
+		if (!Z.capture || !ctl_open(&Z.ctl, Z.at_door)) {
+			fprintf(stderr, "zyrec: %s is another recording's, or cannot be made\n", Z.at_door);
+			return 3;
+		}
+		/* A power-off gives a moment to save in */
+		sigaction(SIGTERM, &sa, NULL);
 	}
 	if (!(Z.pkt = av_packet_alloc())) return 1;
 	look_first();
-	run();
+	if (Z.capture) run_capture();
+	else run();
 	if (finish()) {
 		say("SAVED\tms=%lld\tframes=%ld\tbytes=%lld\tcpu_ms=%ld", (long long)(ticks(Z.end) * 1000 / TICKS),
 		    Z.frames, stat(Z.out, &st) == 0 ? (long long)st.st_size : 0LL, cpu_ms());
+		if (Z.at_door) ctl_close(&Z.ctl, Z.last);
 		return 0;
 	}
-	/* Minutes of it may be there, and one write that failed is no reason to
+	/* Hours of it may be there, and one write that failed is no reason to
 	 * lose them. What cannot be made whole now waits for the next look at
 	 * the card (src/album.c); too little to be a recording goes. */
-	if (Z.open && (r = save_rest()) == 1) {
-		unlink(Z.part);
-		cut_none(Z.part);
+	if (Z.open) {
+		cut_close(Z.cut, false);
+		close(Z.lock);
+		if ((r = finish_as(Z.part, Z.out)) == 1) {
+			unlink(Z.part);
+			cut_none(Z.part);
+		}
 	}
 	if (r) say("FAILED\twhy=%s", Z.why);
+	if (Z.at_door) ctl_close(&Z.ctl, Z.last);
 	return r != 0;
 }

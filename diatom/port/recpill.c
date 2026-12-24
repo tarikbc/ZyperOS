@@ -20,17 +20,40 @@
 #define RIM    ((float)DS_RULE)
 #define EDGE   ((float)DS_INSET)       /* from the screen's edges, On-Screen Stats' Normal */
 #define UNDER  ((float)DS_REC_PILL_UNDER)
-/* The low-battery disc's left edge from the screen's right one, and a gap
- * (src/hud.c, DISC_IN and DISC_R) */
-#define DISC   (54.0f + 15.0f + 8.0f)
+/* The low-battery disc's left edge from the screen's right one, and a gap */
+#define DISC   ((float)(DS_LOW_DISC_IN + DS_LOW_DISC_R + DS_REC_PILL_UNDER))
 
 void recpill_at(uint32_t ms, recpill_look *l)
 {
 	l->secs = ms / 1000;
+	l->hidden = false;
 	l->lit = ms % DS_MS_REC_BLINK < DS_MS_REC_BLINK / 2;
 	if (ms <= DS_MS_HOLD_REC_WORDS) l->open = 1;
 	else if (ms >= DS_MS_HOLD_REC_WORDS + DS_MS_QUICK) l->open = 0;
 	else l->open = 1 - ds_out((float)(ms - DS_MS_HOLD_REC_WORDS) / DS_MS_QUICK);
+}
+
+void recpill_again(uint32_t ms, uint32_t from, recpill_look *l)
+{
+	const uint32_t whole = from + DS_MS_QUICK, shut = whole + DS_MS_HOLD_REC_WORDS;
+
+	if (!from || ms < from) return;
+	/* Some of them from the first moment: they are up */
+	if (ms < whole) l->open = ds_out((float)(ms - from + 1) / DS_MS_QUICK);
+	else if (ms <= shut) l->open = 1;
+	else if (ms >= shut + DS_MS_QUICK) l->open = 0;
+	else l->open = 1 - ds_out((float)(ms - shut) / DS_MS_QUICK);
+}
+
+int recpill_words_wait(uint32_t ms, uint32_t from)
+{
+	const uint32_t shut = from ? from + DS_MS_QUICK + DS_MS_HOLD_REC_WORDS : 0;
+
+	if (ms <= DS_MS_HOLD_REC_WORDS && (!from || ms < from)) return (int)(DS_MS_HOLD_REC_WORDS - ms) + 1;
+	if (ms < DS_MS_HOLD_REC_WORDS + DS_MS_QUICK && (!from || ms < from)) return 0;
+	if (!from || ms >= shut + DS_MS_QUICK) return -1;
+	if (ms < from) return (int)(from - ms);
+	return ms >= from + DS_MS_QUICK && ms <= shut ? (int)(shut - ms) + 1 : 0;
 }
 
 static const hudglyph_size *glyphs_for(float scale)
@@ -66,8 +89,10 @@ static int cell_of(const hudglyph_size *s)
 
 static void time_of(uint32_t secs, char *out, size_t n)
 {
-	if (secs > 5999) secs = 5999;
-	snprintf(out, n, "%u:%02u", (unsigned)(secs / 60), (unsigned)(secs % 60));
+	const unsigned h = secs / 3600, m = secs / 60 % 60, s = secs % 60;
+
+	if (h) snprintf(out, n, "%u:%02u:%02u", h, m, s);
+	else snprintf(out, n, "%u:%02u", m, s);
 }
 
 static float time_width(const hudglyph_size *s, const char *t)
@@ -125,6 +150,20 @@ static void over(uint32_t *d, float r, float g, float b, float a)
 
 static void over_rgb(uint32_t *d, ds_rgb c, float a) { over(d, c.r, c.g, c.b, a); }
 
+/* The lock screen's padlock (src/nowplaying_screen.c's lock_mark), from the
+ * same numbers. How far a point from its middle is outside it. */
+#define LOCK ((float)DS_REC_PILL_LOCK)
+static float padlock(float x, float y)
+{
+	const float t = LOCK / 9, r = (DS_LOCK_SHACKLE / 100.0f * LOCK - t) / 2, arc = -LOCK / 2 + t / 2 + r, round = LOCK / 8;
+	const float bx = fabsf(x) - (DS_LOCK_BODY / 200.0f * LOCK - round);
+	const float by = fabsf(y - (0.5f - DS_LOCK_BODY_H / 200.0f) * LOCK) - (DS_LOCK_BODY_H / 200.0f * LOCK - round);
+	const float body = hypotf(fmaxf(bx, 0), fmaxf(by, 0)) + fminf(fmaxf(bx, by), 0) - round;
+	const float ring = (y < arc ? fabsf(hypotf(x, y - arc) - r) : fabsf(fabsf(x) - r)) - t / 2;
+
+	return y > 0 ? body : fminf(body, ring);
+}
+
 /* The words' picture at a pixel of the panel's: the mean of the units it
  * covers, so small text keeps its strokes at 0.625 */
 static void words_pixel(const uint8_t *w, int ww, int wh, float scale, int px, int py, float *r, float *g, float *b, float *a)
@@ -180,7 +219,8 @@ void recpill_render(uint32_t *px, int w, int h, int stride, float scale, const r
 			over_rgb(o, t->edge, cover(d));
 			over_rgb(o, t->surface, cover(d + RIM * scale));
 			/* The dot out is its ring's place kept, a shade of the edge */
-			over_rgb(o, l->lit ? t->warning : t->track, cover(hypotf(X - cx, Y - r) - DOT_R * scale));
+			if (l->hidden) over_rgb(o, t->text, cover(padlock((X - cx) / scale, (Y - r) / scale) * scale));
+			else over_rgb(o, l->lit ? t->warning : t->track, cover(hypotf(X - cx, Y - r) - DOT_R * scale));
 		}
 
 	time_of(l->secs, time, sizeof time);

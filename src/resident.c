@@ -1428,8 +1428,10 @@ static int diatom_wait(void)
 				if (d_on_hotkey) d_on_hotkey("shot", l + 10);
 			}
 			/* A recording of the game (src/record.h): begun, or held for in
-			 * a system that has none; and its file, saved */
-			else if (strcmp(l, "HOTKEY\tkey=rec") == 0 || strcmp(l, "HOTKEY\tkey=norec") == 0) {
+			 * a system that has none, or for the whole screen's; and its
+			 * file, saved */
+			else if (strcmp(l, "HOTKEY\tkey=rec") == 0 || strcmp(l, "HOTKEY\tkey=norec") == 0 ||
+			         strcmp(l, "HOTKEY\tkey=recwhole") == 0) {
 				if (d_on_hotkey) d_on_hotkey(l + 11, NULL);
 			}
 			else if (strncmp(l, "REC\tpath=", 9) == 0) {
@@ -1438,6 +1440,10 @@ static int diatom_wait(void)
 			/* ...and one the card had no more room for */
 			else if (strncmp(l, "REC\tend=room\tpath=", 18) == 0) {
 				if (d_on_hotkey) d_on_hotkey("rec-saved-full", l + 18);
+			}
+			/* ...and one whose file came to the largest there is */
+			else if (strncmp(l, "REC\tend=size\tpath=", 18) == 0) {
+				if (d_on_hotkey) d_on_hotkey("rec-saved-big", l + 18);
 			}
 			else if (strncmp(l, "HOTKEY\tkey=shader", 18) == 0 || strncmp(l, "HOTKEY\tkey=display", 19) == 0) {
 				if (d_on_hotkey) d_on_hotkey(l + 11, NULL);

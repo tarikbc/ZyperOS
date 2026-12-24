@@ -112,6 +112,10 @@ typedef struct diatom_session {
 	 * hold of the screenshot's chord; and whether a GPU core's is made */
 	const char   *rec;
 	bool          rec_gpu;
+	/* RUN recwhole=: the launcher records the whole screen, and does (2) */
+	int           rec_whole;
+	/* ...recms=, how long it has run */
+	unsigned      rec_whole_ms;
 	/* RUN menukeys=: MENU's chords (chord.h, mchord), "" for none */
 	const char   *menukeys;
 	/* RUN menumark=: MENU's key on the settings pill over SELECT's hold */
@@ -1691,6 +1695,9 @@ static char g_pause_for[16];
  * the frame loop and the core's sound callback, and the pill is the port's. */
 static char   g_rec_bin[1024];   /* RUN rec=, "" for none or off */
 static bool   g_rec_gpu;
+static int    g_rec_whole;         /* RUN and SETREC recwhole= */
+static uint64_t g_rec_whole_t0;    /* ...since when, where it is 2 */
+static bool   g_rec_beside;        /* the pill that is up is that one's */
 static double g_rec_rate, g_rec_fps;
 static int    g_rec_max_w, g_rec_max_h;
 static bool   g_rec_pill;
@@ -1701,19 +1708,39 @@ static void rec_pill_off(void)
 {
 	if (!g_rec_pill) return;
 	diatom_port_rec(false, NULL, 0, 0);
-	g_rec_pill = false;
+	g_rec_pill = g_rec_beside = false;
 	free(g_rec_words);
 	g_rec_words = NULL;
 }
 
+/* How the launcher's own recording stands: RUN's word, and SETREC's */
+static void rec_whole_set(int whole, unsigned ms)
+{
+	g_rec_whole = whole;
+	g_rec_whole_t0 = diatom_port_now_us() - (uint64_t)ms * 1000;
+	if (g_rec_beside && whole == 2) diatom_port_rec_beside(ms);
+}
+
+/* Its pill, up for as long as it runs: again after the game's menu too */
+static void rec_whole_pill(void)
+{
+	if (g_rec_whole == 2 && !g_rec_pill && !rec_on()) {
+		diatom_port_rec_beside((uint32_t)((diatom_port_now_us() - g_rec_whole_t0) / 1000));
+		g_rec_pill = g_rec_beside = true;
+	} else if (g_rec_whole != 2 && g_rec_beside) {
+		rec_pill_off();
+	}
+}
+
 /* The words came, for the pill that is up */
-static void rec_words(const char *path)
+static void rec_words(const char *path, bool again)
 {
 	uint8_t *px;
 	int w, h;
 
 	if (!g_rec_pill || !(px = overlay_read(path, &w, &h))) return;
 	diatom_port_rec(true, px, w, h);
+	if (again) diatom_port_rec_again();
 	free(g_rec_words);           /* after the port has let go of it */
 	g_rec_words = px;
 }
@@ -1753,16 +1780,23 @@ static bool rec_begin(void)
 /* The chord held as long as a hold is */
 static void rec_held(void)
 {
+	/* No recording of this game is made here, whatever else goes wrong */
+	const bool not_ours = !g_rec_bin[0] || (diatom_hw_active() && !g_rec_gpu);
+
 	if (rec_on()) {
 		shot_kept(false);
 		rec_stop(REC_BY_HAND);
 		diatom_levels_buzz();
+	} else if (diatom_proto_connected() && (g_rec_whole == 2 || (g_rec_whole && not_ours))) {
+		/* The whole screen's, the launcher's to end or to begin */
+		shot_kept(false);
+		diatom_levels_buzz();
+		diatom_proto_send("HOTKEY\tkey=recwhole");
 	} else if (rec_begin()) {
 		shot_kept(false);
 	} else {
 		/* Not this system's: the screenshot, and the launcher says why */
-		if (!g_rec_bin[0] || (diatom_hw_active() && !g_rec_gpu))
-			if (g_shot_kept && diatom_proto_connected()) diatom_proto_send("HOTKEY\tkey=norec");
+		if (not_ours && g_shot_kept && diatom_proto_connected()) diatom_proto_send("HOTKEY\tkey=norec");
 		shot_kept(true);
 	}
 }
@@ -1771,7 +1805,7 @@ static void rec_held(void)
  * is on"): a log somebody sends is a measurement */
 static void rec_said(const rec_result *r)
 {
-	static const char *const END[] = { "the chord", "its time out", "the card nearly full", "an error",
+	static const char *const END[] = { "the chord", "its file at 4 GB", "the card nearly full", "an error",
 	                                   "a pause", "the game's end" };
 
 	if (r->saved)
@@ -1783,7 +1817,7 @@ static void rec_said(const rec_result *r)
 		printf("diatom: recording failed %s: %s\n", r->path, r->why);
 	fflush(stdout);
 	if (!diatom_proto_connected()) return;
-	if (r->saved) diatom_proto_send("REC\t%spath=%s", r->full ? "end=room\t" : "", r->path);
+	if (r->saved) diatom_proto_send("REC\t%spath=%s", r->full ? "end=room\t" : r->big ? "end=size\t" : "", r->path);
 	else diatom_proto_send("ERROR\tcode=rec_failed%s\tmsg=%s", r->full ? "\troom=0" : "", r->path);
 }
 
@@ -1793,7 +1827,8 @@ static void rec_tick(void)
 	rec_result r;
 
 	if (rec_poll(&r)) rec_said(&r);
-	if (!rec_on()) rec_pill_off();
+	if (!rec_on() && !g_rec_beside) rec_pill_off();
+	rec_whole_pill();
 }
 
 /* The game stops here, for its menu or for good: a pause would be a picture
@@ -2822,7 +2857,11 @@ static bool state_plane_msg(const diatom_msg *m)
 			diatom_proto_send("ERROR\tcode=bad_pop\tmsg=%s", m->path);
 		return true;
 	case DIATOM_MSG_SETREC:
-		rec_words(m->path);
+		if (m->recwhole >= 0) {
+			rec_whole_set(m->recwhole, m->recms);
+			rec_whole_pill();
+		}
+		if (m->path[0]) rec_words(m->path, m->recagain);
 		return true;
 	case DIATOM_MSG_OVERLAY:
 		/* Not on the state plane's query/write shape, because there is no
@@ -3508,9 +3547,10 @@ static int run_session_inner(const diatom_session *sn)
 	menukeys_set(sn->menukeys);
 	/* The screenshot's chord has a hold where the launcher says this
 	 * handheld records (RUN rec=) */
-	mchord_hold(&g_mc, sn->rec && sn->rec[0] ? DS_MS_HOLD_RECORD : 0);
+	mchord_hold(&g_mc, (sn->rec && sn->rec[0]) || sn->rec_whole ? DS_MS_HOLD_RECORD : 0);
 	snprintf(g_rec_bin, sizeof g_rec_bin, "%s", sn->rec && strcmp(sn->rec, "off") ? sn->rec : "");
 	g_rec_gpu = sn->rec_gpu;
+	rec_whole_set(sn->rec_whole, sn->rec_whole_ms);
 	menu_button_set(sn->menu, sn->menumark);
 	ffspeed_set(sn->ffspeed);
 	snprintf(g_shots, sizeof g_shots, "%s", sn->shots ? sn->shots : "");
@@ -5288,6 +5328,8 @@ int main(int argc, char **argv)
 			sn.shots   = m.shots;
 			sn.rec     = m.rec;
 			sn.rec_gpu = m.recgpu != 0;
+			sn.rec_whole = m.recwhole;
+			sn.rec_whole_ms = m.recms;
 			sn.menukeys = m.menukeys;
 			sn.menu = m.menu;
 			sn.menumark = m.menumark;

@@ -5,8 +5,12 @@
  * them. make check-zyrec builds it where FFmpeg's libraries are.
  *
  *     zyrec-check ZYREC FOLDER
+ *     zyrec-check --capture ZYREC FOLDER ZYCAP     a recording of the system, over the
+ *                                 capture's program with a source made here (tools/zycap-fake.c)
  *     zyrec-check --read FILE     what a file is, in one line (diatom/test/rec.py) */
+#include "../src/capshare.h"
 #include "../src/recproto.h"
+#include "../src/zyrec/core.h"
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -21,6 +25,7 @@
 #include <sys/socket.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -59,6 +64,9 @@ typedef struct {
 	char   out[512], said[2048];
 } job;
 
+/* --most-bytes, for one that is to come to its largest */
+static const char *g_most_bytes = "0";
+
 static void start(job *j, const char *name, double rate, double fps, double aspect, const char *min_free)
 {
 	char r[32], f[32], a[32];
@@ -78,7 +86,8 @@ static void start(job *j, const char *name, double rate, double fps, double aspe
 	if (sv[1] != RECP_FD) posix_spawn_file_actions_adddup2(&fa, sv[1], RECP_FD);
 	{
 		char *argv[] = { (char *)g_zyrec, "--out", j->out, "--rate", r, "--fps", f, "--aspect", a,
-		                 "--min-free", (char *)(min_free ? min_free : "0"), NULL };
+		                 "--min-free", (char *)(min_free ? min_free : "0"),
+		                 "--most-bytes", (char *)(uintptr_t)g_most_bytes, NULL };
 
 		if (posix_spawn(&j->pid, g_zyrec, &fa, NULL, argv, environ) != 0) { perror(g_zyrec); exit(1); }
 	}
@@ -429,6 +438,27 @@ static int finish_it(const char *part)
 	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 }
 
+/* The same as Diatom asks for it: with its name, and SAVED said */
+static int finish_as(job *j, const char *part)
+{
+	posix_spawn_file_actions_t fa;
+	int sv[2];
+
+	socketpair(AF_UNIX, SOCK_STREAM, 0, sv);
+	fcntl(sv[0], F_SETFD, FD_CLOEXEC);
+	posix_spawn_file_actions_init(&fa);
+	if (sv[1] != RECP_FD) posix_spawn_file_actions_adddup2(&fa, sv[1], RECP_FD);
+	{
+		char *argv[] = { (char *)(uintptr_t)g_zyrec, "--finish", (char *)(uintptr_t)part, "--as", j->out, NULL };
+
+		if (posix_spawn(&j->pid, g_zyrec, &fa, NULL, argv, environ) != 0) { perror(g_zyrec); exit(1); }
+	}
+	posix_spawn_file_actions_destroy(&fa);
+	close(sv[1]);
+	j->fd = sv[0];
+	return stop(j, -1);
+}
+
 static void copy_to(const char *from, const char *to)
 {
 	static char b[65536];
@@ -545,17 +575,6 @@ static void cut_short(void)
 	read_back(part, &g);
 	ck(r == 0 && g.ok && g.vlen > 5 && g.vlen < 9.5 && near(g.vlen, g.alen, 0.15), "its end never written, zeros: what is before them", "exit %d, %.3f %.3f", r, g.vlen, g.alen);
 
-	/* No file may be larger than its packets are: no room for the index */
-	copy_to(p2, part);
-	copy_to(l2, list);
-	most_a_file(n);
-	r = finish_it(part);
-	most_a_file(0);
-	ck(r == 2 && exists(part) && exists(list), "a card with no room for the index: not now, and nothing is lost", "exit %d", r);
-	r = finish_it(part);
-	read_back(part, &g);
-	ck(r == 0 && g.ok && g.vlen > 8.5, "and whole when it has", "exit %d, %.3f", r, g.vlen);
-
 	/* Ended in its turn, with half an index written */
 	copy_to(p2, part);
 	copy_to(l2, list);
@@ -565,7 +584,74 @@ static void cut_short(void)
 	read_back(part, &g);
 	ck(r == 0 && g.ok && g.vlen > 8.5, "the finish cut short too: the next one does it", "exit %d, %.3f", r, g.vlen);
 
+	/* In its index, at each of its parts: none of it, its first bytes, all
+	 * but the length of what is before it */
+	{
+		off_t packets = 0, whole;
+		static const uint8_t none[8] = { 0 };
+		int bad = 0;
+
+		copy_to(p2, part);
+		copy_to(l2, list);
+		finish_it(part);
+		whole = size_of(part);
+		fd = open(part, O_RDWR);
+		{
+			uint8_t b[8] = { 0 };
+
+			(void)!pread(fd, b, 8, 40);
+			packets = 40 + ((off_t)b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]);
+		}
+		close(fd);
+		for (int i = 0; i < 6; i++) {
+			const off_t cut = i < 5 ? packets + (whole - packets) * i / 5 + (i == 1 ? 3 : 0) : whole;
+
+			copy_to(p2, part);
+			copy_to(l2, list);
+			finish_it(part);
+			fd = open(part, O_RDWR);
+			(void)!ftruncate(fd, cut);
+			(void)!pwrite(fd, none, 4, 40);
+			close(fd);
+			r = finish_it(part);
+			if (r || size_of(part) != whole) bad++, printf("    cut %d at %lld: exit %d, %lld bytes, not %lld\n", i, (long long)cut, r, (long long)size_of(part), (long long)whole);
+		}
+		copy_to(p2, part);
+		copy_to(l2, list);
+		(void)!truncate(part, packets);
+		most_a_file(packets + 4096);
+		r = finish_it(part);
+		most_a_file(0);
+		ck(r == 2 && exists(part) && exists(list), "a card with no room for the index: not now, and nothing is lost", "exit %d", r);
+		r = finish_it(part);
+		ck(r == 0 && size_of(part) == whole, "and whole when it has", "exit %d, %lld bytes, not %lld", r, (long long)size_of(part), (long long)whole);
+		ck(packets > 1000 && whole > packets && !bad, "gone while its index is written, at six places of it: the same file each time", "%d", bad);
+	}
+
+	unlink(part);
 	copy_to(p2, part);
+	copy_to(l2, list);
+	{
+		double ms = 0;
+		int frames = 0;
+
+		r = finish_as(&j, part);
+		sscanf(j.said, "SAVED\tms=%lf\tframes=%d", &ms, &frames);
+		read_back(j.out, &g);
+		ck(r == 0 && g.ok && !exists(part) && !exists(list), "asked for with its name, it has it, and nothing else is left", "exit %d, %d", r, g.ok);
+		ck(near(ms / 1000, g.vlen, 0.02) && frames == g.frames, "and SAVED says how long it is", "%s for %.3f s, %d", j.said, g.vlen, g.frames);
+		copy_to(p2, part);
+		copy_to(l2, list);
+		n = size_of(j.out);
+		r = finish_as(&j, part);
+		ck(r == 2 && exists(part) && size_of(j.out) == n && !j.said[0], "never over a file that has the name", "exit %d, %s", r, j.said);
+		unlink(j.out);
+		unlink(part);
+	}
+
+	n = size_of(p2);
+	copy_to(p2, part);
+	copy_to(l2, list);
 	(void)!truncate(list, 200);
 	ck(finish_it(part) == 1, "a list of nothing: no file", "it says there is one");
 	unlink(list);
@@ -574,6 +660,266 @@ static void cut_short(void)
 	unlink(p2);
 	unlink(l2);
 	g_scene.on = false;
+}
+
+/* ---- the whole system ---------------------------------------------------- */
+
+static const char *g_zycap;
+static char g_sock[100];
+
+static pid_t capture_start(const char *fmt)
+{
+	char *argv[] = { (char *)(uintptr_t)g_zycap, "--sock", g_sock, NULL };
+	pid_t pid = -1;
+
+	setenv("ZYCAP_FAKE_FMT", fmt, 1);
+	posix_spawn(&pid, g_zycap, NULL, NULL, argv, environ);
+	return pid;
+}
+
+/* The screen's program: what it says of the picture (cap_say), and its answer */
+static bool screen_says(int fd, uint32_t what)
+{
+	cap_say s = { what };
+
+	return send(fd, &s, sizeof s, 0) == (ssize_t)sizeof s && recv(fd, &s, sizeof s, 0) == (ssize_t)sizeof s && s.say == what;
+}
+
+static int screen(void)
+{
+	const cap_hello h = { CAP_MAGIC, CAP_VERSION, CAP_SCREEN, 0, 0, "the check" };
+	struct sockaddr_un a = { .sun_family = AF_UNIX };
+	cap_welcome w;
+
+	snprintf(a.sun_path, sizeof a.sun_path, "%s", g_sock);
+	for (int i = 0; i < 150; i++) {
+		const int fd = socket(AF_UNIX, CAP_SOCK_KIND, 0);
+
+		if (connect(fd, (struct sockaddr *)&a, sizeof a) == 0 && send(fd, &h, sizeof h, 0) == (ssize_t)sizeof h &&
+		    recv(fd, &w, sizeof w, 0) == (ssize_t)sizeof w)
+			return fd;
+		close(fd);
+		usleep(20000);
+	}
+	return -1;
+}
+
+static void start_system(job *j, const char *name)
+{
+	posix_spawn_file_actions_t fa;
+	int sv[2];
+
+	memset(j, 0, sizeof *j);
+	snprintf(j->out, sizeof j->out, "%s/%s", g_dir, name);
+	socketpair(AF_UNIX, SOCK_STREAM, 0, sv);
+	fcntl(sv[0], F_SETFD, FD_CLOEXEC);
+	posix_spawn_file_actions_init(&fa);
+	if (sv[1] != RECP_FD) posix_spawn_file_actions_adddup2(&fa, sv[1], RECP_FD);
+	{
+		char *argv[] = { (char *)(uintptr_t)g_zyrec, "--capture", g_sock, "--out", j->out, "--fps", "30", NULL };
+
+		if (posix_spawn(&j->pid, g_zyrec, &fa, NULL, argv, environ) != 0) { perror(g_zyrec); exit(1); }
+	}
+	posix_spawn_file_actions_destroy(&fa);
+	close(sv[1]);
+	j->fd = sv[0];
+}
+
+/* Each flash seen where it is heard, a second from the one before */
+static void flashes(const got *g, int least)
+{
+	double worst = 0, apart = 0;
+
+	ck(g->nfv >= least && g->nfv == g->nfa, "every flash is there, seen and heard", "%d seen, %d heard", g->nfv, g->nfa);
+	for (int i = 0; i < g->nfv && i < g->nfa; i++) {
+		const double off = g->flash_v[i] - g->flash_a[i];
+
+		if (fabs(off) > fabs(worst)) worst = off;
+		if (i && fabs(g->flash_a[i] - g->flash_a[i - 1] - 1) > apart) apart = fabs(g->flash_a[i] - g->flash_a[i - 1] - 1);
+	}
+	/* The panel is looked at 30 times a second */
+	ck(fabs(worst) < 0.040, "the picture is with its sound", "%.1f ms off", worst * 1000);
+	ck(apart < 0.003, "and each a second after the last", "%.1f ms off", apart * 1000);
+}
+
+static int system_check(void)
+{
+	static const char *const fmts[] = { "nv12", "xrgb", "i420", "rgb565" };
+	double ms = -1;
+	pid_t cap;
+	job j;
+	got g;
+	int r, s;
+
+	for (size_t i = 0; i < sizeof fmts / sizeof *fmts; i++) {
+		char name[32];
+
+		printf("the system's, %s\n", fmts[i]);
+		snprintf(name, sizeof name, "sys-%s.mp4", fmts[i]);
+		cap = capture_start(fmts[i]);
+		s = screen();
+		screen_says(s, CAP_CLEAR);
+		start_system(&j, name);
+		usleep(i ? 3200000 : 6200000);
+		r = stop(&j, 0);
+		sscanf(j.said, "SAVED\tms=%lf", &ms);
+		read_back(j.out, &g);
+		ck(r == 0 && g.ok && g.w == 320 && g.h == 240 && ms > (i ? 2900 : 5900) && ms < (i ? 3300 : 6300), "saved, and as long as it ran",
+		   "exit %d, %dx%d, %s", r, g.w, g.h, j.said);
+		ck(near((double)g.w * g.sar_n / g.sar_d / g.h, 4.0 / 3, 0.01) && g.rate == 48000, "the panel's shape, the codec's rate", "%d:%d %d", g.sar_n,
+		   g.sar_d, g.rate);
+		ck(near(g.vlen, g.alen, 0.05) && near(g.vlen, ms / 1000, 0.03), "both to the end", "%.3f %.3f", g.vlen, g.alen);
+		/* 0x204060, whichever way it came */
+		ck(near(g.y0, 66, 3) && near(g.u0, 147, 3) && near(g.v0, 112, 3), "the colors are the colors", "%u %u %u", g.y0, g.u0, g.v0);
+		ck(near(g.hz, 440, 6), "the tone is the tone", "%.1f Hz", g.hz);
+		flashes(&g, i ? 2 : 5);
+		if (i) {
+			kill(cap, SIGTERM);
+			waitpid(cap, NULL, 0);
+			close(s);
+			continue;
+		}
+
+		printf("a screen that hides in the middle\n");
+		start_system(&j, "hides.mp4");
+		usleep(1500000);
+		ck(screen_says(s, CAP_HIDE), "is answered", "not");
+		usleep(3000000);
+		screen_says(s, CAP_CLEAR);
+		usleep(1500000);
+		r = stop(&j, 0);
+		read_back(j.out, &g);
+		ck(r == 0 && g.nfv == g.nfa && g.nfv >= 2 && g.nfv <= 4, "its flashes are neither seen nor heard", "exit %d, %d and %d", r, g.nfv, g.nfa);
+		ck(near(g.vlen, 6, 0.3) && near(g.vlen, g.alen, 0.05), "and it runs on", "%.3f %.3f", g.vlen, g.alen);
+		ck((g.crgb & 0xff) > 0x40, "the cover is not the card", "%06x", g.crgb);
+
+		printf("the capture killed in the middle\n");
+		start_system(&j, "killed.mp4");
+		usleep(2200000);
+		kill(cap, SIGKILL);
+		waitpid(cap, NULL, 0);
+		usleep(300000);
+		r = stop(&j, 0);
+		read_back(j.out, &g);
+		ck(r == 0 && g.ok && near(g.vlen, 2.1, 0.3), "what there was is a whole file", "exit %d, %.3f, %s", r, g.vlen, j.said);
+		close(s);
+	}
+
+	printf("a recording that is nobody's child\n");
+	{
+		char door[120], last[130], got_[600] = "", word[600] = "";
+		struct sockaddr_un a = { .sun_family = AF_UNIX };
+		char *argv[] = { (char *)(uintptr_t)g_zyrec, "--capture", g_sock, "--out", j.out, "--fps", "30", "--ctl", door, "--most", "60000", NULL };
+		pid_t p, q;
+		int st = -1, fd = -1;
+		FILE *f;
+
+		snprintf(door, sizeof door, "%s/r", g_dir);
+		snprintf(last, sizeof last, "%s.last", door);
+		snprintf(a.sun_path, sizeof a.sun_path, "%s", door);
+		cap = capture_start("nv12");
+		s = screen();
+		screen_says(s, CAP_CLEAR);
+		snprintf(j.out, sizeof j.out, "%s/alone.mp4", g_dir);
+		posix_spawn(&p, g_zyrec, NULL, NULL, argv, environ);
+		usleep(1600000);
+		posix_spawn(&q, g_zyrec, NULL, NULL, argv, environ);
+		waitpid(q, &st, 0);
+		ck(WIFEXITED(st) && WEXITSTATUS(st) == 3, "a second one has no place", "%x", st);
+		fd = socket(AF_UNIX, SOCK_STREAM, 0);
+		r = connect(fd, (struct sockaddr *)&a, sizeof a);
+		(void)!read(fd, got_, sizeof got_ - 1);
+		ms = -1;
+		sscanf(got_, "REC\tms=%lf", &ms);
+		ck(!r && ms > 800 && ms < 2600 && strstr(got_, j.out), "who comes to its door hears how long it has run", "%d, %s", r, got_);
+		close(fd);
+		usleep(300000);
+		fd = socket(AF_UNIX, SOCK_STREAM, 0);
+		r = connect(fd, (struct sockaddr *)&a, sizeof a);
+		(void)!read(fd, got_, sizeof got_ - 1);
+		(void)!write(fd, "STOP\n", 5);
+		memset(got_, 0, sizeof got_);
+		(void)!read(fd, got_, sizeof got_ - 1);
+		close(fd);
+		waitpid(p, &st, 0);
+		read_back(j.out, &g);
+		ck(!strncmp(got_, "SAVED\tms=", 9) && WIFEXITED(st) && !WEXITSTATUS(st) && g.ok && g.vlen > 1.2, "stopped there, by another than it was first heard by", "%s %x %.3f", got_, st, g.vlen);
+		if ((f = fopen(last, "r"))) {
+			(void)!fgets(word, sizeof word, f);
+			fclose(f);
+		}
+		ck(!strncmp(word, "SAVED\tms=", 9) && strstr(word, "full=0") && strstr(word, j.out) && !exists(door), "its last word is left beside the door", "%s", word);
+
+		argv[10] = "1500";
+		posix_spawn(&p, g_zyrec, NULL, NULL, argv, environ);
+		waitpid(p, &st, 0);
+		read_back(j.out, &g);
+		ck(WIFEXITED(st) && !WEXITSTATUS(st) && near(g.vlen, 1.5, 0.1), "it ends by itself when its time is out", "%x %.3f", st, g.vlen);
+
+		argv[10] = "0";
+		posix_spawn(&p, g_zyrec, NULL, NULL, argv, environ);
+		usleep(1500000);
+		kill(p, SIGTERM);
+		waitpid(p, &st, 0);
+		read_back(j.out, &g);
+		ck(WIFEXITED(st) && !WEXITSTATUS(st) && g.ok && g.vlen > 0.8, "a power-off saves it", "%x %.3f", st, g.vlen);
+		kill(cap, SIGTERM);
+		waitpid(cap, NULL, 0);
+		close(s);
+		unlink(last);
+	}
+
+	printf("the size, by how full the GPU is\n");
+	for (int i = 0; i < 3; i++) {
+		static const char *const busy[] = { "9", "2", "9" };
+		const char *saved;
+
+		/* Full; with room; and full, but over before that was known */
+		setenv("ZYCAP_FAKE_BUSY", busy[i], 1);
+		cap = capture_start("nv12");
+		s = screen();
+		screen_says(s, CAP_CLEAR);
+		start_system(&j, "size.mp4");
+		usleep(i == 2 ? 120000 : 3400000);
+		r = stop(&j, 0);
+		saved = strstr(j.said, "SAVED");
+		ms = -1;
+		if (saved) sscanf(saved, "SAVED\tms=%lf", &ms);
+		read_back(j.out, &g);
+		if (i == 2) {
+			ck(r == 0 && g.ok && g.w == 320 && ms > 0 && ms < 600, "stopped before it is known: a whole file", "exit %d, %d, %s", r, g.w, j.said);
+		} else if (i == 1) {
+			ck(r == 0 && g.w == 320 && g.h == 240 && !strstr(j.said, "HALF"), "room: the panel's size", "%dx%d, %s", g.w, g.h, j.said);
+			flashes(&g, 2);
+		} else {
+			ck(r == 0 && g.w == 160 && g.h == 120 && !strncmp(j.said, "HALF\n", 5), "full: half of each side, and it says so", "%dx%d, %s", g.w, g.h, j.said);
+			ck(near((double)g.w * g.sar_n / g.sar_d / g.h, 4.0 / 3, 0.01), "the panel's shape", "%d:%d", g.sar_n, g.sar_d);
+			ck(ms > 3000 && ms < 3700 && near(g.vlen, g.alen, 0.05), "from its first moment, the one before that was known", "%.0f, %.3f %.3f", ms, g.vlen, g.alen);
+			ck(near(g.y0, 66, 3) && near(g.u0, 147, 3) && near(g.v0, 112, 3), "the first picture made smaller is the picture", "%u %u %u", g.y0, g.u0, g.v0);
+			flashes(&g, 2);
+		}
+		kill(cap, SIGTERM);
+		waitpid(cap, NULL, 0);
+		close(s);
+	}
+	unsetenv("ZYCAP_FAKE_BUSY");
+
+	printf("the core\n");
+	{
+		static const int even[] = { 40, 38, 41, 30 }, one[] = { 90, 60, 20, 60 };
+
+		ck(core_pick(even, 4, -1) == 3, "at first the one the others leave most of", "%d", core_pick(even, 4, -1));
+		ck(core_pick(even, 4, 0) == 0, "not from one to another that is much the same", "%d", core_pick(even, 4, 0));
+		ck(core_pick(one, 4, 0) == 2, "but from one that a game fills", "%d", core_pick(one, 4, 0));
+		ck(core_pick(one, 1, 0) == 0 && core_pick(one, 0, -1) == -1 && core_pick(one, 2, 3) == 1, "one alone, none, and one that is off", "%s", "no");
+	}
+
+	printf("no capture to join\n");
+	start_system(&j, "nothing.mp4");
+	r = stop(&j, -1);
+	ck(r == 1 && !strncmp(j.said, "FAILED\twhy=", 11) && access(j.out, F_OK) != 0, "says so, and leaves nothing", "exit %d, %s", r, j.said);
+	printf(fails ? "zyrec: %d FAILED\n" : "zyrec: ok\n", fails);
+	return fails ? 1 : 0;
 }
 
 int main(int argc, char **argv)
@@ -585,6 +931,15 @@ int main(int argc, char **argv)
 	got g;
 	int r;
 
+	if (argc == 5 && !strcmp(argv[1], "--capture")) {
+		g_zyrec = argv[2];
+		g_dir = argv[3];
+		g_zycap = argv[4];
+		snprintf(g_sock, sizeof g_sock, "%s/s", g_dir);
+		signal(SIGPIPE, SIG_IGN);
+		av_log_set_level(AV_LOG_ERROR);
+		return system_check();
+	}
 	if (argc != 3) return 2;
 	if (!strcmp(argv[1], "--read")) {
 		av_log_set_level(AV_LOG_ERROR);
@@ -728,6 +1083,17 @@ int main(int argc, char **argv)
 	read_back(j.out, &g);
 	ck(r == 0 && !strncmp(j.said, "SAVED\tms=", 9), "what it took is saved, and said to be", "exit %d, %s", r, j.said);
 	ck(g.ok && size_of(j.out) > 9000000 && size_of(j.out) <= 12000000 && near(g.vlen, g.alen, 0.15), "whole", "%.3f %.3f, %lld bytes", g.vlen, g.alen, (long long)size_of(j.out));
+
+	printf("a file as large as one can be\n");
+	g_most_bytes = "6000000";
+	start(&j, "big.mp4", 32000, 60, 1, NULL);
+	noise(&j, 20);
+	r = stop(&j, 20 * 32000);
+	read_back(j.out, &g);
+	ck(r == 0 && !strncmp(j.said, "BIG\nSAVED\tms=", 13), "says so and is saved", "exit %d, %s", r, j.said);
+	ck(g.ok && g.vlen > 0.5 && g.vlen < 15 && near(g.vlen, g.alen, 0.15), "whole, and it ends where it was said", "%.3f %.3f", g.vlen, g.alen);
+	ck(size_of(j.out) > 1000000 && size_of(j.out) < 6000000, "and is no larger, its index and all", "%lld bytes", (long long)size_of(j.out));
+	g_most_bytes = "0";
 
 	printf("no place to write, and nothing to\n");
 	r = in_folder();

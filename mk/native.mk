@@ -27,7 +27,7 @@ SRC += src/device/desk.c src/device/deskface.c src/device/deskcable.c
 # src/main.c and the files split from it, which call into one another: the
 # checks that link the rest of src/ leave them all out.
 MAIN_SRC := src/main.c src/about_screen.c src/albumkeys.c src/albumkeys_screen.c src/albumshow.c src/clockscene.c src/clockplace.c src/clockzyper.c src/hemisphere.c src/clock_saver.c src/saver_pick.c src/pixelbox.c src/album_show.c src/album_read.c src/album_share.c src/album_screen.c src/album_view.c src/aout_route.c src/bgm_screen.c src/card2_shelf.c \
-            src/bt_screen.c src/cheats_screen.c src/clock_screen.c src/ctl_channel.c src/ctltab_screen.c \
+            src/capjoin.c src/bt_screen.c src/cheats_screen.c src/clock_screen.c src/ctl_channel.c src/ctltab_screen.c \
             src/devmode_screen.c src/devtools_buttons.c src/devtools_clocks.c src/devtools_design.c src/devtools_display.c \
             src/devtools_glyphs.c src/devtools_gpio.c src/devtools_hwcheck.c src/devtools_logs.c src/devtools_memory.c \
             src/devtools_model.c src/devtools_network.c src/devtools_power.c src/devtools_screen.c src/devtools_sound.c \
@@ -38,7 +38,7 @@ MAIN_SRC := src/main.c src/about_screen.c src/albumkeys.c src/albumkeys_screen.c
             src/portload.c src/loadstate.c src/powerscreens.c src/premap_home.c src/radl_screen.c src/raqueue.c \
             src/record.c src/report_screen.c src/reportsend.c src/saver_screen.c src/testbuild_screen.c \
             src/scraper_screen.c src/search_screen.c src/shelf_draw.c src/shelf_keys.c \
-            src/shelfbuild.c src/shots.c src/shots_screen.c src/signin_screen.c src/stats_screen.c src/stickcal_screen.c \
+            src/shelfbuild.c src/shots.c src/shots_screen.c src/signin_screen.c src/stats_screen.c src/stickcal_screen.c src/sysrec_screen.c \
             src/storage_screen.c src/sync_screen.c src/sysmenu_screen.c src/homesys_screen.c src/collect_screen.c src/tour_screen.c \
             src/update_screen.c src/usb_mode_screen.c src/usbdrive_screen.c src/xfer_screen.c src/zyperdraw.c
 

@@ -32,11 +32,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "design.h"
 #include "status.h"
 
-#define TOPBAR_CLOCK_X 64                       /* the clock's left edge */
+#define TOPBAR_CLOCK_X DS_TOPBAR_IN             /* the clock's left edge */
 #define TOPBAR_RIGHT   (canvas_w - TOPBAR_CLOCK_X) /* the battery's right edge, as far in as the clock */
-#define TOPBAR_DY      25                       /* the row under status.h's */
+#define TOPBAR_DY      (DS_TOPBAR_MID - STATUS_MID) /* 25: the row under status.h's */
 #define TOPBAR_TOP     (STATUS_TOP + TOPBAR_DY) /* 49 */
 #define TOPBAR_MID     (STATUS_MID + TOPBAR_DY) /* 64: the capitals' middle */
 
@@ -56,6 +57,9 @@ typedef struct {
 	 * it rests at once, as a shot of one state wants */
 	uint32_t     start, now;
 	bool         still;
+	/* The corner's right end where something stands at its place, a
+	 * recording's pill (src/recsign.h); 0 for TOPBAR_RIGHT */
+	int          right;
 } topbar;
 
 /* Where it drew, for the screens that place a line in its row

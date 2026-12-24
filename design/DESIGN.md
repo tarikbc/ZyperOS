@@ -464,12 +464,20 @@ the pause's word, the print) stays Lexend.
 | **boost-gap** | 12 | the bar's gap at the top, its thin mark in the middle, before the boost cells |
 | **boost-charge-w** | 36 | the bar's charging cell before the boost opens, wide... |
 | **boost-charge-h** | 30 | ...and tall: big, so its fill is easy to see |
-| **rec-pill** | 48 | a recording's pill, its height |
+| **topbar-in** | 64 | the top bar's row, in from both sides: the clock's left edge, and the battery's right one or a recording's pill's in its place |
+| **topbar-mid** | 64 | ...its middle, from the top: the words' capitals, the marks, the pill |
+| **rec-pill** | 48 | a recording's pill, its height; in the launcher on the top bar's row, over a game or a port **inset** from the corner |
 | **rec-pill-pad** | 16 | ...its ends to what is in it |
 | **rec-pill-dot** | 16 | ...its dot |
+| **rec-pill-lock** | 26 | ...the padlock on the dot's middle, while a private screen is hidden |
 | **rec-pill-gap** | 11 | ...the dot to the time |
 | **rec-pill-after** | 14 | ...the time to the words |
-| **rec-pill-under** | 8 | ...under On-Screen Stats where they are in its corner |
+| **rec-pill-under** | 8 | ...under On-Screen Stats where they are in its corner, and beside the low-battery disc |
+| **low-disc-in** | 54 | the low-battery disc over a game: its middle from the top and from the right |
+| **low-disc-r** | 15 | ...its radius |
+| **lock-shackle** | 46 | the padlock, in hundredths of its size, a square: its shackle across |
+| **lock-body** | 72 | ...its body across, on the square's foot |
+| **lock-body-h** | 62 | ...and tall; the shackle as thick as a ninth, the body's corners an eighth |
 | **rec-words** | 640 | the words of it, the widest they can be |
 <!-- /generated:space -->
 
@@ -10003,13 +10011,19 @@ button held)*, in a game Diatom runs. MENU+L1, as the Screenshot is set:
 - **Held again**, it ends: "Recording saved", with a frame of it small beside
   the folder, as a screenshot's pop-up.
 
-It ends by itself after 5 minutes, when the card has under 200 MB free, when
+It has no longest time. It ends by itself when the card has under 200 MB
+free, when its file comes to 4 GB, when
 the game ends, and at any pause (the in-game menu, the lock): a pause would be
 a picture that stands still with no sound. The pop-up then comes once the
 game is back. One that could not be kept says "The recording was not saved".
 A card with under 200 MB free as it begins gets no file, and not one of a
 single frame. Either way the pop-up's second line says why: "The card is
-almost full".
+almost full". For the file's size it is "The video reached 4 GB", the most
+a card's file system holds in one file: at 3 MB a minute that is most of a
+day, at a full screen's rate a few hours. The recorder's memory is the same
+from the first minute to the last, since what the file's index needs is on the
+card beside it (src/zyrec/mp4.h). From the first hour on the pill's time has
+hours, "1:02:03".
 
 **What it records** is the core's own frame at its own size, and the core's
 own sound before the volume, the equalizer and Audio Channels: no shader, no
@@ -10038,8 +10052,10 @@ its cover. It is written under a name that starts with a dot and ends in
 `.part`, locked, and gets its own as it is whole. A game that crashes
 keeps what was recorded, and so do an empty battery and an encoder that
 crashes: about once a second what is recorded so far is put on the card, with a
-list of its packets beside it (`.list`), and as the home counts the pictures
-`zyrec --finish` writes the MP4's index from that list (src/zyrec/cut.h). The file
+list of its packets beside it (`.list`), and `zyrec --finish` writes the MP4's
+index from that list (src/zyrec/cut.h): as the home counts the pictures, and
+for an encoder that crashed at once, by Diatom, so "Recording saved" is said and
+is true. The file
 is then as any other, with its length, its cover and a key picture every two
 seconds to seek by; what is lost is the last second or two. One with less than
 a second in it is taken off the card.
@@ -10075,19 +10091,95 @@ piece(s) of sound dropped, the game at 100.0% of its speed, ...", the speed
 being the game's own clock against the real one while it recorded, with "(and
 fast forward)" where there was some. In a release a handheld keeps its list
 only where a log shows nothing dropped and the full speed; one that nobody
-measured has none, and tools/release.sh stops a release that still has one. A system that is not on it: the hold takes the
-screenshot, and the pop-up says "Recording is not on for this system". A handheld with no list
-has no hold, and its screenshot is at the press, as it was. A file,
+measured has none, and tools/release.sh stops a release that still has one. In a system that is not on it the hold records
+the whole screen (below), into the game's own folder and under its name. Where
+that cannot be, on a card without its programs, the hold takes the
+screenshot, and the pop-up says "Recording is not on for this system"; a handheld with no list
+has no hold there, and its screenshot is at the press, as it was. A file,
 `/tmp/zyperos_record_all`, turns every system on for a measurement, a GPU
-core's too, each frame read back. Not over a port or your PICO-8, and not on
-the launcher's screens: there the hold is the press.
+core's too, each frame read back. Over a port, your PICO-8 and on the launcher's
+screens the hold is the whole screen's.
 
-Host shots: `rec-pill`, `rec-pill-closed`, `popup-rec-saved`,
-`popup-rec-failed`, `popup-rec-full`, `popup-rec-not-on`. `check-record` holds it from the hold
+**Everything, not one game** *(2026-12-23)*: the home, a port, your PICO-8 and
+the systems a GPU draws are recorded from the panel, by `zycap` (src/zycap/),
+one program for whoever wants the handheld's picture and sound: `zyrec
+--capture` for a file. What it gives, and how it is read, is src/capshare.h.
+
+- **It runs only while somebody reads it**, and leaves three seconds after the
+  last one. With no reader nothing of it is there.
+- **The picture is the panel's own frame**, turned upright and made into the
+  encoder's colors by the GPU, below everything the game asks of it. What is
+  on a plane of its own is not in it: the volume bar over a port, a recording's
+  pill. A handheld whose GPU cannot has its CPU read the panel, at three to
+  four times the cost.
+- **Its pill is a game's** *(2026-12-24)*, in the top right of every screen,
+  for as long as it runs. It is on the display's cursor window (src/recplane.h)
+  and never in the frame, so it is not in the video. Whoever draws the screen
+  puts it there: the launcher (src/recsign.h), Diatom, told how long it has run
+  by `recms=` beside `recwhole=2`, and portkeys over a port, which borrows the
+  port's display once to put it up and paints its changes into the picture that
+  shows. A display with no such window shows none. While the video has the
+  card in place of a private screen, the lock screen's padlock is where the dot
+  was, in **text** and still, and the time does not move. It follows what the
+  file has (zyrec's HIDDEN), not what a screen meant.
+- **Its look and its two places.** **surface** under a 2-unit **edge** rim,
+  **rec-pill** high with round ends; **rec-pill-pad** in, the dot
+  (**rec-pill-dot**) in **warning**, and in **track** for the half of a blink
+  it is out; **rec-pill-gap**, the time in **support**, **text**;
+  **rec-pill-after**, the words in **text-soft**. The padlock is **text**,
+  **rec-pill-lock** square on the dot's middle, drawn from the numbers the lock
+  screen's is (**lock-shackle**, **lock-body**, **lock-body-h**). On the
+  launcher's screens it is on the top bar's row, its middle on **topbar-mid**
+  and its right end **topbar-in** from the edge; over a game and a port
+  **inset** from the top and the right, so it moves that little as a menu opens
+  over a game. No picture is exported: src/recpill.c draws it at each scale,
+  and `ZK.recPill` in the mock kit.
+- **The top bar makes room for it** *(2026-12-24)*: on the launcher's own
+  screens, a paused game's too, the pill is in the bar's row (11.12), its
+  middle on y 64 and its right end the battery's. The marks end a gap left of
+  the pill, with no battery and no time left, and there is none of them while
+  the pill's words are open. The pill is not in the video and the bar is, so the
+  video has the bar without a battery. A port's own screen is as it is.
+- **One hold ends what runs.** A recording begun on the home goes on through
+  the games opened after it, and there the hold ends it, in a system on the
+  list too: there is never one of the game beside one of the screen. It has the
+  in-game menu in it, and goes on as the game ends. Its pop-ups come over the
+  game as every other's. Diatom judges the hold and the launcher does the rest:
+  RUN and SETREC `recwhole=` say whether there can be one (1) or is one (2),
+  and the hold answers HOTKEY `key=recwhole`.
+- **The game comes first.** How long a picture waits for the GPU says how much
+  room a game leaves: over 6 ms, the middle one of a second's, there are fewer
+  pictures, 60, 30, 20, 15 and at the least 10 a second, and more again after
+  ten quiet seconds, or longer each time that was too soon. The picture's size
+  is the recording's from its start to its end. A picture that stands still is
+  given once a second. One that begins over a game with no room left is made at
+  half the size and 20 a second. Its pill says so once: as "Hold MENU + L1 to
+  stop" closes it opens again, for as long, with "Fewer pictures, for a smooth
+  game". On the pill, since what is said of a recording is not in it.
+- **A battery that runs out keeps the video** *(2026-12-24)*, as above, and the
+  home says so once, for four seconds with a frame of it: "Your recording is in
+  Album", and the game's name. A recording a crash cut short says the same.
+- **The sound is what is heard**, all programs mixed, read out of the codec's
+  own memory. The kernel makes that silence as soon as it has played, so it is
+  read before: every 10 ms all that is ready to play, and the last look at a
+  sound is the one that counts. With no codec there is silence, and the clock
+  goes on.
+- **Hidden is the start.** Whoever draws the screen says that it may be seen
+  (`CAP_CLEAR`), or that it may not, and waits for the answer before it shows a
+  secret. While nobody says so the picture is a card and the sound silence:
+  before the first word, on such a screen, and when the program that drew it is
+  gone. zycap makes the card, so what reads it never has the secret.
+
+`check-zycap` holds these over a picture and a codec made up for it, and
+`check-zyrec` a file made from them.
+
+Host shots: `rec-pill`, `rec-pill-half`, `rec-pill-closed`, `popup-rec-saved`,
+`popup-rec-failed`, `popup-rec-full`, `popup-rec-kept`, `popup-rec-not-on`. `check-record` holds it from the hold
 to the card in the real launcher; `check-diatom` (test/rec.py) every frame and
 all the sound handed over, the game's rate with an encoder that is slow or
 stuck, and each way it ends; `check-zyrec` the file, read back; `check-recpill`
-the pill; `check-recsys` the lists.
+the pill, and `check-recplane` its place on the display's own window;
+`check-recsys` the lists.
 
 **MENU and a button, on every screen** *(2026-11-22: a screenshot
 on every screen with MENU+L1 and a lock with MENU+L2, both in the
@@ -14059,3 +14151,31 @@ from `tools/designdef.py`; the pictures from `tools/board-art.py`.
 **Checks.** `portal/test/notify.test.js` (the news, the marks, the language, a
 title that is markup, and nothing a mail program refuses) and
 `portal/test/email.test.js` (the sign-in letter).
+
+### 11.95 Private screens
+
+A recording or a stream of the whole system never holds what lets somebody in,
+or who and where the player is. **A screen with either is hidden whole**: the
+picture is a card and the sound is silence. The handheld's own screen is the
+same with a capture and without, so nobody has to wonder what changed.
+
+**Hidden**: everything typed, on the keyboard and the number pad, as a name is
+typed on the keys a password is; a password, a PIN, a code to compare and a QR
+code that lets somebody in; the names of networks, accounts, computers, phones
+and headsets, and addresses. **Shown**: a QR code of a page anybody may open,
+a handheld's own name in the Link Cable and in Sync, the player's games.
+
+**It is the frame that is hidden, not the page.** MENU is hidden while a row
+with a network's name is in view and is back as it leaves. What draws the
+secret says so as it draws (`private_mark`, src/private.h), and a name carries
+its own mark into whatever text it ends up in (`private_name`). So a panel
+that leaves, a jump to another screen and a message need nothing of their own.
+
+**The order holds at both ends.** The first frame with a secret goes on the
+panel once the capture has said that it is hidden, a tenth of a second at the
+most; with no answer the frame is black, and the next one asks again. The
+capture looks again after three frames without one have reached the panel.
+With no capture all of it costs a test of one variable.
+
+**A new screen** with a secret calls one of the two. `make check-private`
+fails while it does not.

@@ -11,6 +11,8 @@ static bool           g_rec_on;          /* read bare: the one cost of no record
 static uint64_t       g_rec_t0;          /* the rest under g_mx */
 static const uint8_t *g_rec_words;
 static int            g_rec_ww, g_rec_wh;
+static uint32_t       g_rec_again;       /* its second words, ms into it, 0 for none */
+static bool           g_rec_beside;      /* on a layer of the display's, never in the frame */
 static unsigned       g_rec_gen;         /* moves when the words or the colors do */
 static ds_theme       g_rec_colors;
 /* Where On-Screen Stats end while they are in the pill's corner, in pixels;
@@ -37,19 +39,46 @@ void diatom_port_rec(bool on, const uint8_t *bgra, int w, int h)
 	if (on) themefile_read_bar(THEME_FILE, &colors);
 	pthread_mutex_lock(&g_mx);
 	if (on && !g_rec_on) g_rec_t0 = diatom_port_now_us();
+	if (!on) g_rec_again = 0;
 	if (on) g_rec_colors = colors;
 	if (w > RECPILL_WORDS_W || h > RECPILL_WORDS_H) bgra = NULL;
 	g_rec_words = on ? bgra : NULL;
 	g_rec_ww = g_rec_words ? w : 0;
 	g_rec_wh = g_rec_words ? h : 0;
+	if (!on) g_rec_beside = false;
 	g_rec_gen++;
 	__atomic_store_n(&g_rec_on, on, __ATOMIC_RELAXED);
 	pthread_mutex_unlock(&g_mx);
 }
 
-/* The pill now, in d->px at d->w x d->h, d->w a row: false for none.
- * *moved when it is painted again. */
-static bool rec_paint(rec_drawn *d, float scale, bool *moved)
+void diatom_port_rec_again(void)
+{
+	pthread_mutex_lock(&g_mx);
+	if (g_rec_on) {
+		g_rec_again = (uint32_t)((diatom_port_now_us() - g_rec_t0) / 1000);
+		if (!g_rec_again) g_rec_again = 1;
+	}
+	pthread_mutex_unlock(&g_mx);
+}
+
+void diatom_port_rec_beside(uint32_t ms)
+{
+	ds_theme colors;
+
+	themefile_read_bar(THEME_FILE, &colors);
+	pthread_mutex_lock(&g_mx);
+	g_rec_t0 = diatom_port_now_us() - (uint64_t)ms * 1000;
+	g_rec_colors = colors;
+	g_rec_beside = true;
+	g_rec_gen++;
+	__atomic_store_n(&g_rec_on, true, __ATOMIC_RELAXED);
+	pthread_mutex_unlock(&g_mx);
+}
+
+/* The pill now, in d->px at d->w x d->h, d->w a row: false for none, and
+ * for one that goes the other way than `beside` the frame or in it. *moved
+ * when it is painted again. */
+static bool rec_paint(rec_drawn *d, bool beside, float scale, bool *moved)
 {
 	recpill_look l;
 	bool on, words = false;
@@ -58,8 +87,13 @@ static bool rec_paint(rec_drawn *d, float scale, bool *moved)
 	if (!__atomic_load_n(&g_rec_on, __ATOMIC_RELAXED)) return false;
 	memset(&l, 0, sizeof l);
 	pthread_mutex_lock(&g_mx);
-	on = g_rec_on;
-	if (on) recpill_at((uint32_t)((diatom_port_now_us() - g_rec_t0) / 1000), &l);
+	on = g_rec_on && g_rec_beside == beside;
+	if (on) {
+		const uint32_t ms = (uint32_t)((diatom_port_now_us() - g_rec_t0) / 1000);
+
+		recpill_at(ms, &l);
+		recpill_again(ms, g_rec_again, &l);
+	}
 	if (on && (!d->any || d->gen != g_rec_gen)) {
 		d->ww = g_rec_ww;
 		d->wh = g_rec_wh;

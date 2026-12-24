@@ -8,10 +8,13 @@
 #include "menukeys.h"
 #include "menukeys_screen.h"
 #include "platform.h"
+#include "portmenu.h"
 #include "recpill.h"
+#include "recsign.h"
 #include "recsys.h"
 #include "shotname.h"
 #include "shots_screen.h"
+#include "sysrec_screen.h"
 #include "theme.h"
 #include "ui.h"
 
@@ -31,12 +34,32 @@
 #define WORDS_EDGE 4
 
 static bool g_refused;
+static char g_shots[CFG_STR * 4];     /* the game's, for the whole screen's recording */
+static int  g_told;                   /* recwhole= as Diatom has it */
+static bool g_timed;                  /* ...and recms= from its first picture on */
 
-void record_run_keys(const system_cfg *s, char *keys, size_t n)
+static int whole_now(void) { return !sysrec_can() ? 0 : sysrec_runs() ? 2 : 1; }
+
+/* `add` onto RUN's keys, whole or not at all */
+static void key_on(char *keys, size_t n, const char *add)
+{
+	const size_t at = strlen(keys);
+
+	if (at + strlen(add) + 2 <= n) snprintf(keys + at, n - at, "%s%s", at ? "\t" : "", add);
+}
+
+void record_run_keys(const system_cfg *s, const char *shots, char *keys, size_t n)
 {
 	const recsys on = recsys_of(s->tag);
 	char bin[512], add[560];
 
+	snprintf(g_shots, sizeof g_shots, "%s", shots);
+	g_told = whole_now();
+	g_timed = sysrec_ms() > 0;
+	if (g_told) {
+		snprintf(add, sizeof add, "recwhole=%d\trecms=%ld", g_told, sysrec_ms());
+		key_on(keys, n, add);
+	}
 	if (on == RECSYS_NONE) return;
 	snprintf(bin, sizeof bin, "%s/zyrec", P_ROOT);
 	/* A card with no encoder (its ZyperOS folder an older one's) records as
@@ -44,15 +67,23 @@ void record_run_keys(const system_cfg *s, char *keys, size_t n)
 	if (access(bin, X_OK) != 0) return;
 	if (on == RECSYS_OFF) snprintf(add, sizeof add, "rec=off");
 	else snprintf(add, sizeof add, "rec=%s%s", bin, on == RECSYS_ALL ? "\trecgpu=1" : "");
-	if (strlen(keys) + strlen(add) + 2 > n) return;
-	snprintf(keys + strlen(keys), n - strlen(keys), "%s%s", keys[0] ? "\t" : "", add);
+	key_on(keys, n, add);
+}
+
+void record_tick(void)
+{
+	sysrec_poll_over();
+	if (whole_now() == g_told && (g_told != 2 || g_timed == (sysrec_ms() > 0))) return;
+	g_told = whole_now();
+	g_timed = sysrec_ms() > 0;
+	plat_resident_line("SETREC\trecwhole=%d\trecms=%ld", g_told, sysrec_ms());
 }
 
 /* ---- the pill's words ---------------------------------------------------- */
 
 /* The line laid out from its left end, or measured alone with no `r`; its
  * width, a margin at each end */
-static int words_line(SDL_Renderer *r, TTF_Font *f)
+static int stop_line(SDL_Renderer *r, TTF_Font *f)
 {
 	const char *fmt = T(S_HOTKEYS_REC_STOP), *at = strstr(fmt, "%s"), *k;
 	const SDL_Color ink = UI_TEXT_SOFT;
@@ -92,7 +123,13 @@ static int words_line(SDL_Renderer *r, TTF_Font *f)
 	return x + WORDS_EDGE;
 }
 
-SDL_Surface *record_words(SDL_Renderer *r)
+static int half_line(SDL_Renderer *r, TTF_Font *f)
+{
+	if (r) ui_text(r, f, T(S_HOTKEYS_REC_HALF), WORDS_EDGE, ui_cap_y(f, WORDS_H / 2), -1, UI_TEXT_SOFT);
+	return WORDS_EDGE + ui_text_width(f, T(S_HOTKEYS_REC_HALF)) + WORDS_EDGE;
+}
+
+static SDL_Surface *words_make(SDL_Renderer *r, int (*line)(SDL_Renderer *, TTF_Font *))
 {
 	TTF_Font *f = ui_face_at(WORDS_TYPE, false);
 	SDL_Texture *t, *was = SDL_GetRenderTarget(r);
@@ -103,8 +140,11 @@ SDL_Surface *record_words(SDL_Renderer *r)
 	float sx, sy;
 
 	if (!f) return NULL;
-	w = words_line(NULL, f);
-	if (w > RECPILL_WORDS_W) w = RECPILL_WORDS_W;
+	w = line(NULL, f);
+	if (w > RECPILL_WORDS_W) {
+		fprintf(stderr, "i18n: the recording pill's words are cut: %d units, %d at most\n", w, RECPILL_WORDS_W);
+		w = RECPILL_WORDS_W;
+	}
 	if (w < 1 || !(t = SDL_CreateTexture(r, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, w, WORDS_H))) return NULL;
 	SDL_RenderGetLogicalSize(r, &lw, &lh);
 	SDL_RenderGetScale(r, &sx, &sy);
@@ -121,7 +161,7 @@ SDL_Surface *record_words(SDL_Renderer *r)
 		SDL_SetRenderDrawColor(r, theme()->surface.r, theme()->surface.g, theme()->surface.b, 255);
 		SDL_RenderClear(r);
 		SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-		words_line(r, f);
+		line(r, f);
 		s = SDL_CreateRGBSurfaceWithFormat(0, w, WORDS_H, 32, SDL_PIXELFORMAT_ARGB8888);
 		if (s && SDL_RenderReadPixels(r, NULL, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch) != 0) {
 			SDL_FreeSurface(s);
@@ -137,16 +177,20 @@ SDL_Surface *record_words(SDL_Renderer *r)
 	return s;
 }
 
-void record_pill_shot(SDL_Renderer *r, unsigned ms)
+SDL_Surface *record_words(SDL_Renderer *r) { return words_make(r, stop_line); }
+SDL_Surface *record_words_half(SDL_Renderer *r) { return words_make(r, half_line); }
+
+void record_pill_shot(SDL_Renderer *r, unsigned ms, bool bar, bool half)
 {
-	SDL_Surface *words = record_words(r), *s;
+	SDL_Surface *words = half ? record_words_half(r) : record_words(r), *s;
 	SDL_Texture *t;
 	recpill_look l;
 	int w, h, x, y;
 
 	recpill_at(ms, &l);
 	recpill_size(1, &l, words ? words->w : 0, &w, &h);
-	recpill_place(1, w, ZYPEROS_SCREEN_W, 0, false, &x, &y);
+	if (bar) recsign_place(1, w, h, canvas_w, &x, &y);
+	else recpill_place(1, w, ZYPEROS_SCREEN_W, 0, false, &x, &y);
 	s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
 	if (s) {
 		recpill_render(s->pixels, w, h, s->pitch / 4, 1, &l, words ? words->pixels : NULL, words ? words->w : 0,
@@ -163,22 +207,52 @@ void record_pill_shot(SDL_Renderer *r, unsigned ms)
 
 /* ---- over the game ------------------------------------------------------- */
 
+void record_words_port(SDL_Renderer *r)
+{
+	if (!sysrec_can()) return;
+	for (int half = 0; half < 2; half++) {
+		SDL_Surface *s = half ? record_words_half(r) : record_words(r);
+
+		if (!s || !border_write_dtov(s, plat_flag(half ? PORT_REC_HALF : PORT_REC_WORDS)))
+			fprintf(stderr, "record: no words for the pill over a port\n");
+		if (s) SDL_FreeSurface(s);
+	}
+}
+
+/* The pill's words, for the one that Diatom has up */
+static void words_send(SDL_Surface *s, bool again)
+{
+	if (s && border_write_dtov(s, plat_flag(WORDS_FILE))) plat_resident_line("SETREC\tpath=%s%s", plat_flag(WORDS_FILE), again ? "\trecagain=1" : "");
+	else fprintf(stderr, "record: no words for the pill\n");
+	if (s) SDL_FreeSurface(s);
+}
+
+void record_half_over(void)
+{
+	words_send(record_words_half(plat_renderer()), true);
+}
+
 bool record_said(app *a, const char *key, const char *path)
 {
 	if (!strcmp(key, "rec")) {
-		SDL_Surface *s = a ? record_words(a->r) : NULL;
+		words_send(a ? record_words(a->r) : NULL, false);
+		return true;
+	}
+	if (!strcmp(key, "recwhole")) {
+		const bool ran = sysrec_runs();
 
-		if (s && border_write_dtov(s, plat_flag(WORDS_FILE))) plat_resident_line("SETREC\tpath=%s", plat_flag(WORDS_FILE));
-		else fprintf(stderr, "record: no words for the pill\n");
-		if (s) SDL_FreeSurface(s);
+		sysrec_held_over(g_shots[0] ? g_shots : NULL);
+		record_tick();
+		if (!ran && sysrec_runs()) words_send(a ? record_words(a->r) : NULL, false);
 		return true;
 	}
 	if (!strcmp(key, "norec")) {
 		g_refused = true;
 		return true;
 	}
-	if ((!strcmp(key, "rec-saved") || !strcmp(key, "rec-saved-full")) && path) {
-		popup_picture(T(S_HOTKEYS_REC_SAVED), key[9] ? T(S_HOTKEYS_REC_FULL) : NULL, path);
+	if (!strncmp(key, "rec-saved", 9) && path) {
+		popup_picture(T(S_HOTKEYS_REC_SAVED), !strcmp(key + 9, "-full") ? T(S_HOTKEYS_REC_FULL) :
+		              !strcmp(key + 9, "-big") ? T(S_HOTKEYS_REC_BIG) : NULL, path);
 		/* and Album's group read again once the game ends */
 		shots_taken();
 		return true;

@@ -701,12 +701,26 @@ system's next shader or display mode and say which.
 to stop: the pop-up says **Recording saved**. The recording is the game's own
 picture and sound, with no shader, border or pop-up in it, an MP4 in
 `Screenshots/<system>/` beside the game's screenshots, and Album plays it. It
-stops by itself after 5 minutes, when the card has less than 200 MB free (the
-pop-up then says **The card is almost full**), when
-you open the in-game menu and when the game ends. A short press still takes a
+can be as long as you like. It stops by itself when the card has less than
+200 MB free (the pop-up then says **The card is almost full**), when the video
+reaches 4 GB, which takes hours (**The video reached 4 GB**), when you open the
+in-game menu and when the game ends. It is saved each time. A short press still takes a
 screenshot, also while it records. Only the systems that leave the handheld
-enough room to record are on, the 2D ones for now; in another, holding takes a
-screenshot and the pop-up says **Recording is not on for this system**.
+enough room are recorded this way, the 2D ones for now. In another, holding
+records the whole screen where the handheld can (next), and else takes a
+screenshot, and the pop-up says **Recording is not on for this system**.
+
+**To record the whole screen**, on the GKD Pixel 2, the R36S and the G350, hold
+the same buttons on the home, in a menu, over a port or in PICO-8. It goes on as
+you open a game or a port and come back, until you hold them again. The red dot
+and the time stay in sight on every screen and are not in the video. A screen
+with a password, a code, typed text or the name of a network, an account or
+another device is hidden: the video has a card and no sound there, and the dot
+is a **padlock** until it is over. In a heavy game the video can have fewer and
+smaller pictures, so that the game stays smooth, and it says so once. A video
+begun on the home is in `Screenshots/ZyperOS/`, one begun in a game or a port
+beside its screenshots. If the battery runs out while it records, the next start
+keeps what was recorded, and says so.
 
 **MENU Button**, the first of those rows, is the button that opens MENU:
 your handheld's own MENU key (FN on the R36S, M on the G350), **R3** or **L3** on a handheld
