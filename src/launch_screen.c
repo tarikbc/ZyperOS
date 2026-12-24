@@ -1401,8 +1401,10 @@ static void launch_on(app *a)
 
 		/* The file Diatom reads, named by Diatom's own function, in the
 		 * folder it is handed both ways (RUN saves= and --saves) */
-		save_fresh = diatom_save_file(srm, sizeof srm, saves_dir[0] ? saves_dir : save, rom, ".srm") &&
-		             rsv_save_changed(st, srm);
+		save_fresh = (diatom_save_file(srm, sizeof srm, saves_dir[0] ? saves_dir : save, rom, ".srm") &&
+		              rsv_save_changed(st, srm)) ||
+		             /* A Java game's records are its battery save */
+		             rsv_records_changed(st);
 		if (save_fresh)
 			fprintf(stderr, "resumesave: %s: its battery save is not the one its auto state "
 			        "was made with: starting it from the save\n", romfile);

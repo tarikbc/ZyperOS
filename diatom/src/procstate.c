@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include "procfile.h"
+#include "procrecords.h"
 #include "procstate.h"
 #include "procstates.h"
 
@@ -69,6 +70,35 @@ bool ps_work(char *out, size_t n)
 	const char *key = getenv("DIATOM_STATE_KEY");
 
 	return key && key[0] && (size_t)snprintf(out, n, "%s.work", key) < n;
+}
+
+/* Where records being put back are noted (procrecords.h): beside the key */
+static bool records_note(char *out, size_t n)
+{
+	const char *key = getenv("DIATOM_STATE_KEY");
+
+	return key && key[0] && (size_t)snprintf(out, n, "%s.records", key) < n;
+}
+
+void ps_before_start(void)
+{
+	char note[2048];
+
+	if (records_note(note, sizeof note) && !pr_finish(note))
+		say(DIATOM_LOG_ERROR, "state: a load that was cut off could not be finished (%s)", note);
+}
+
+/* Which folder the records are of, for the launcher (PF_SAVES) */
+static bool write_records_of(const char *work, const char *records)
+{
+	char  path[2048];
+	FILE *f;
+	bool  ok;
+
+	snprintf(path, sizeof path, "%s/%s", work, PF_SAVES_FILE);
+	if (!(f = fopen(path, "we"))) return false;
+	ok = fputs(records, f) >= 0;
+	return fclose(f) == 0 && ok;
 }
 
 /* CRIU, run to its end: its exit code, or -1. Its own words go to `log` in
@@ -165,7 +195,7 @@ bool ps_take(diatom_core *c, const char *work)
 		say(DIATOM_LOG_ERROR, "state: the game's process did not let go");
 	} else if (records[0] && !records_are(records)) {
 		say(DIATOM_LOG_ERROR, "state: %s is no folder of a game's records", records);
-	} else if (write_links(pid, work)) {
+	} else if (write_links(pid, work) && write_records_of(work, records)) {
 		snprintf(pid_s, sizeof pid_s, "%d", pid);
 		/* Left stopped, so the records are those of the moment in the images */
 		ok = run_criu((char *[]){ (char *)procstates_criu(), "dump", "-t", pid_s, "-D", (char *)work,
@@ -179,53 +209,6 @@ bool ps_take(diatom_core *c, const char *work)
 	c->proc_go_on();
 	if (!ok) pf_folder_drop(work);
 	return ok;
-}
-
-/* The records as `work` has them: every file of theirs in its place, and
- * none the state did not have. First the new ones whole beside the old, so
- * a card that is full stops it with the old ones there. */
-#define NEW ".zynew"
-static bool put_records(const char *work, const char *dir)
-{
-	char a[2048], b[2048];
-	struct dirent *e;
-	struct stat st;
-	DIR *d;
-	bool ok = true;
-
-	if (!(d = opendir(work))) return false;
-	while (ok && (e = readdir(d))) {
-		if (strncmp(e->d_name, PF_RECORD_PREFIX, strlen(PF_RECORD_PREFIX))) continue;
-		/* The app makes the folder with a game's first record */
-		if (mkdir(dir, 0755) != 0 && errno != EEXIST) { ok = false; break; }
-		snprintf(a, sizeof a, "%s/%s", work, e->d_name);
-		snprintf(b, sizeof b, "%s/%s" NEW, dir, e->d_name + strlen(PF_RECORD_PREFIX));
-		ok = pf_copy(a, b, true);
-	}
-	closedir(d);
-	if (!(d = opendir(dir))) return ok;
-	while ((e = readdir(d))) {
-		size_t n = strlen(e->d_name), k = strlen(NEW);
-		bool   fresh = n > k && !strcmp(e->d_name + n - k, NEW);
-
-		snprintf(a, sizeof a, "%s/%s", dir, e->d_name);
-		if (stat(a, &st) || !S_ISREG(st.st_mode)) continue;
-		/* What the state has under this name, a new one's without its end:
-		 * a new one it has not is from a load that was cut off */
-		snprintf(b, sizeof b, "%s/%s%.*s", work, PF_RECORD_PREFIX, (int)(fresh ? n - k : n),
-		         e->d_name);
-		if (ok ? access(b, F_OK) != 0 : fresh) unlink(a);
-	}
-	closedir(d);
-	if (!ok || !(d = opendir(work))) return ok;
-	while ((e = readdir(d))) {
-		if (strncmp(e->d_name, PF_RECORD_PREFIX, strlen(PF_RECORD_PREFIX))) continue;
-		snprintf(a, sizeof a, "%s/%s" NEW, dir, e->d_name + strlen(PF_RECORD_PREFIX));
-		snprintf(b, sizeof b, "%s/%s", dir, e->d_name + strlen(PF_RECORD_PREFIX));
-		if (rename(a, b) != 0) ok = false;
-	}
-	closedir(d);
-	return pf_dir_sync(dir) && ok;
 }
 
 /* CRIU makes the process again, on new pipes: its number here, 0 when it
@@ -281,7 +264,7 @@ done:
 
 bool ps_put(diatom_core *c, const char *work)
 {
-	char records[1024];
+	char records[1024], note[2048];
 	int  old = 0, pid, to_app = -1, from_app = -1;
 	bool ok = false;
 
@@ -299,7 +282,7 @@ bool ps_put(diatom_core *c, const char *work)
 	}
 	kill(old, SIGSTOP);
 	if ((pid = restore(work, &to_app, &from_app))) {
-		if (!records[0] || put_records(work, records)) {
+		if (!records[0] || (records_note(note, sizeof note) && pr_put(work, records, note))) {
 			c->proc_take_up(pid, to_app, from_app);
 			ok = true;
 		} else {

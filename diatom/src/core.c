@@ -23,6 +23,7 @@
 #include "cheevos.h"
 #include "corefail.h"
 #include "diatom.h"
+#include "procstate.h"
 #include "gbclock.h"
 #include "loading.h"
 #include "mic.h"
@@ -665,6 +666,8 @@ bool diatom_core_start(diatom_core *c, const char *rom_path)
 	if (!c->initialized) {
 		double t0 = dbg_now_ms();
 
+		/* FreeJ2ME-Plus starts its process in here, not in load_game */
+		if (c->proc_let_go) ps_before_start();
 		c->init();
 		c->initialized = true;
 		fprintf(stderr, "diatom: retro_init %-25s %6.1f ms\n",

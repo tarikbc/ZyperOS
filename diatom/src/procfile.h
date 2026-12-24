@@ -6,7 +6,16 @@
  *
  * The header is statefile.h's with version 3 and no payload: the core's name
  * is where it always was, and a Diatom from before says it is no state. Then
- * the entries, each
+ * what the launcher asks before a start (src/resumesave.h), at once after the
+ * header so one read has it:
+ *
+ *     kind       1   PF_SAVES
+ *     folder     2 + n   the game's records' folder on the card, its length
+ *                        first; none for a game that named none
+ *     files      4   how many the records in this state are
+ *     sum        8   and what they hold (recsum.h)
+ *
+ * and the entries, each
  *
  *     kind       1   PF_IMAGE, PF_RECORD; PF_END, the last, has no more
  *     name       1 + n   its length and its bytes: a file's, never a path
@@ -32,6 +41,11 @@
 #define PF_IMAGE   'I'
 #define PF_RECORD  'R'
 #define PF_END     'E'
+#define PF_SAVES   'S'
+
+/* In the work folder, no entry of the state: the path of the folder the
+ * records are from, for PF_SAVES */
+#define PF_SAVES_FILE "records-of"
 
 /* A name of a record in the work folder, beside the images: this and it. No
  * file of CRIU's, nor a log of its (procstate.c), may start so: it would be

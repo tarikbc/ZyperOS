@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include "procfile.h"
+#include "recsum.h"
 
 static int failures;
 #define CHECK(c, what) do { if (c) printf("  ok   %s\n", what); \
@@ -131,6 +132,8 @@ int main(void)
 		put(p, big, SIZES[i]);
 		want += SIZES[i];
 	}
+	snprintf(p, sizeof p, "%s/" PF_SAVES_FILE, a);
+	put(p, "/mnt/SDCARD/rms/a game", 22);
 	snprintf(p, sizeof p, "%s/old.img", b);
 	put(p, big, 10);
 
@@ -139,6 +142,17 @@ int main(void)
 	CHECK(f && len > SF_HEADER && !memcmp(f, "DIATOMST\3\0\0\0", 12) && !strcmp((char *)f + 16, "Test Core"),
 	      "version 3, the core named where it always was");
 	CHECK(f && !memcmp(f + len - SF_SAVEMARK, mark, SF_SAVEMARK), "the save mark last");
+	{
+		static const char OF[] = "/mnt/SDCARD/rms/a game";
+		const uint8_t *s = f + SF_HEADER;
+		uint64_t sum = 0, got = 0;
+		uint32_t nf = 0;
+
+		recsum(a, PF_RECORD_PREFIX, &sum, &nf);
+		for (i = 0; i < 8; i++) got |= (uint64_t)s[3 + sizeof OF - 1 + 4 + i] << (8 * i);
+		CHECK(nf == 2 && s[0] == PF_SAVES && s[1] == sizeof OF - 1 && !s[2] && !memcmp(s + 3, OF, sizeof OF - 1) &&
+		      s[3 + sizeof OF - 1] == nf && got == sum, "after the header, whose records it has and their sum");
+	}
 	CHECK(f && len < want, "packed");
 	{
 		sf_state s;
@@ -196,6 +210,8 @@ int main(void)
 			sf_header(h, "Test Core", "1.2.3", 0);
 			h[8] = PF_VERSION;
 			fwrite(h, sizeof h, 1, o);
+			fputc(PF_SAVES, o);
+			for (raw = 0; raw < 14; raw++) fputc(0, o);
 			fputc(PF_IMAGE, o);
 			fputc((int)strlen(EVIL[i]), o);
 			fputs(EVIL[i], o);
@@ -215,6 +231,12 @@ int main(void)
 
 		snprintf(p, sizeof p, "%s/key", dir);
 		CHECK(sk_key(p, k1) && sk_key(p, k2) && !memcmp(k1, k2, SK_KEY), "a card's key is made once and kept");
+		if (geteuid()) {
+			chmod(p, 0);
+			CHECK(!sk_key(p, k2), "one that cannot be read now: no key, and no new one in its place");
+			chmod(p, 0600);
+			CHECK(sk_key(p, k2) && !memcmp(k1, k2, SK_KEY), "and it is the same key after");
+		}
 		put(p, k1, 5);
 		CHECK(sk_key(p, k2) && memcmp(k1, k2, SK_KEY), "one that is not whole is made again");
 		unlink(p);

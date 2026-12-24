@@ -26,6 +26,7 @@
 
 #include "../diatom/include/diatom_save.h"
 #include "../diatom/src/statefile.h"
+#include "../src/recsum.h"
 #include "../src/resumesave.h"
 
 static int failures;
@@ -77,6 +78,92 @@ static void state(bool mark, uint32_t flags, uint64_t size, int64_t mtime, size_
 		fwrite(m, 1, sizeof m, f);
 	}
 	fclose(f);
+}
+
+/* A Java game's state: version 3, then the records' folder and their sum as
+ * the folder has them now, and a payload that is no part of it */
+static void java_state(const char *dir)
+{
+	uint8_t  h[SF_HEADER] = "DIATOMST", t[12];
+	uint64_t sum;
+	uint32_t files;
+	FILE    *f = fopen(ST, "wb");
+	int      i;
+
+	if (!f || !recsum(dir, "", &sum, &files)) exit(2);
+	h[8] = 3;
+	fwrite(h, 1, sizeof h, f);
+	fputc('S', f);
+	fputc((int)(strlen(dir) & 255), f);
+	fputc((int)(strlen(dir) >> 8), f);
+	fwrite(dir, 1, strlen(dir), f);
+	for (i = 0; i < 4; i++) t[i] = (uint8_t)(files >> (8 * i));
+	for (i = 0; i < 8; i++) t[4 + i] = (uint8_t)(sum >> (8 * i));
+	fwrite(t, 1, sizeof t, f);
+	fputs("E and the rest", f);
+	fclose(f);
+}
+
+static void records(void)
+{
+	const time_t T = 1797030000;
+	char dir[300], a[400], b[400], c[400];
+
+	printf("a Java game's resume, by the records it was made with:\n");
+	snprintf(dir, sizeof dir, "%s/rms-game", D);
+	mkdir(dir, 0755);
+	snprintf(a, sizeof a, "%s/save.rms", dir);
+	snprintf(b, sizeof b, "%s/save.1", dir);
+	snprintf(c, sizeof c, "%s/save.2", dir);
+	put(a, 40, 1, T, 0);
+	put(b, 300, 2, T, 0);
+	unlink(c);
+	java_state(dir);
+	CHECK(!rsv_records_changed(ST), "the records of the state: resumes");
+	put(b, 300, 2, T + 99999, 0);
+	CHECK(!rsv_records_changed(ST), "the same bytes with another time: resumes");
+	/* Play B saved in the game, and the power went: no state of it */
+	put(b, 300, 3, T, 0);
+	CHECK(rsv_records_changed(ST), "a record written since, its size and time the same: starts from the records");
+	put(b, 300, 2, T, 0);
+	put(c, 10, 2, T, 0);
+	CHECK(rsv_records_changed(ST), "a record more: starts from the records");
+	unlink(c);
+	CHECK(!rsv_records_changed(ST), "as it was: resumes");
+	unlink(a);
+	CHECK(rsv_records_changed(ST), "a record gone: starts from the records");
+	put(a, 40, 1, T, 0);
+	chmod(b, 0);
+	if (geteuid()) CHECK(rsv_records_changed(ST), "one that cannot be read: nothing goes over it");
+	chmod(b, 0644);
+	put(c, 10, 9, T, 0);
+	{
+		char n[420];
+
+		snprintf(n, sizeof n, "%s" RECSUM_NEW, c);
+		rename(c, n);
+		CHECK(!rsv_records_changed(ST), "one left on its way there is no record");
+		unlink(n);
+	}
+	unlink(a);
+	unlink(b);
+	java_state(dir);
+	CHECK(!rsv_records_changed(ST), "a game with no record yet: resumes");
+	rmdir(dir);
+	CHECK(!rsv_records_changed(ST), "nor a folder: resumes");
+	mkdir(dir, 0755);
+	put(a, 40, 1, T, 0);
+	CHECK(rsv_records_changed(ST), "its first record since: starts from it");
+	java_state("");
+	CHECK(!rsv_records_changed(ST), "a state that puts no record anywhere: resumes");
+	truncate(ST, SF_HEADER + 2);
+	CHECK(rsv_records_changed(ST), "a state that does not say: nothing goes over the records");
+	state(true, SF_SAVEMARK_KNOWN, 0, 0, 64);
+	CHECK(!rsv_records_changed(ST), "another core's state: none of this");
+	unlink(ST);
+	CHECK(!rsv_records_changed(ST), "no state: nothing said");
+	unlink(a);
+	rmdir(dir);
 }
 
 int main(void)
@@ -159,6 +246,7 @@ int main(void)
 	unlink(ST);
 	CHECK(!rsv_made_with(ST, SRM), "no state: no version");
 
+	records();
 	if (failures) {
 		printf("\n%d resumesave check(s) failed\n", failures);
 		return 1;

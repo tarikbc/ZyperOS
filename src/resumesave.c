@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "recsum.h"
 #include "resumesave.h"
 
 /* diatom/src/statefile.h's save mark, the state file's last 24 bytes:
@@ -65,6 +66,33 @@ static int mark_vs(const char *state_path, const char *srm_path)
 	if (!there) return 0;
 	gap = (int64_t)sv.st_mtime - (int64_t)le(m + 16, 8);
 	return (uint64_t)sv.st_size != le(m + 8, 8) || gap > MTIME_WINDOW || gap < -MTIME_WINDOW;
+}
+
+/* diatom/src/procfile.h, after the header: 'S', the folder's length (u16) and
+ * path, how many files (u32), their sum (u64) */
+bool rsv_records_changed(const char *state_path)
+{
+	unsigned char b[STATE_HEADER + 3 + 1024 + 12];
+	char     dir[1024];
+	uint64_t sum;
+	uint32_t files;
+	size_t   n;
+	ssize_t  got;
+	int      fd = state_path ? open(state_path, O_RDONLY | O_CLOEXEC) : -1;
+
+	if (fd < 0) return false;
+	got = read(fd, b, sizeof b);
+	close(fd);
+	if (got < 12 || memcmp(b, "DIATOMST", 8) || le(b + 8, 4) != 3) return false;
+	if (got < STATE_HEADER + 3 || b[STATE_HEADER] != 'S') return true;
+	n = (size_t)le(b + STATE_HEADER + 1, 2);
+	if (n >= sizeof dir || got < (ssize_t)(STATE_HEADER + 3 + n + 12)) return true;
+	/* A game that named no folder: a load puts no record anywhere */
+	if (!n) return false;
+	memcpy(dir, b + STATE_HEADER + 3, n);
+	dir[n] = '\0';
+	return !recsum(dir, "", &sum, &files) || files != le(b + STATE_HEADER + 3 + n, 4) ||
+	       sum != le(b + STATE_HEADER + 3 + n + 4, 8);
 }
 
 bool rsv_save_changed(const char *state_path, const char *srm_path)

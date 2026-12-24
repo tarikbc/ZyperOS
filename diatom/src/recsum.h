@@ -1,0 +1,71 @@
+/* SPDX-License-Identifier: GPL-3.0-only OR MPL-2.0 */
+/* Vendored from ZyperOS src/recsum.h, which is where it is changed: the
+ * launcher compares the sum a state has with the card's own. Copy it back
+ * here whole; tools/check-copies.py compares. */
+/* What a Java game's records hold, in a number. A state of such a game says
+ * it for the records it was made with (diatom/src/procfile.h), and the
+ * launcher resumes from the state only while the card's are the same
+ * (src/resumesave.h). The bytes themselves and not a time: nothing else says
+ * for sure that a record was written since. */
+#ifndef ZYPEROS_RECSUM_H
+#define ZYPEROS_RECSUM_H
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* A record on its way to its place (diatom/src/procrecords.h): none yet */
+#define RECSUM_NEW ".zynew"
+
+/* A sum of `dir`'s files, their names and all their bytes, in any order, and
+ * how many: those whose name starts with `prefix`, which is not part of the
+ * name. A folder that is not there has none. False: something in it could not
+ * be read, so nothing is known of it. */
+static inline bool recsum(const char *dir, const char *prefix, uint64_t *sum, uint32_t *files)
+{
+	struct dirent *e;
+	DIR *d = opendir(dir);
+	bool ok = true;
+
+	*sum = 0;
+	*files = 0;
+	if (!d) return errno == ENOENT;
+	for (errno = 0; ok && (e = readdir(d)); errno = 0) {
+		const char *name = e->d_name + strlen(prefix);
+		size_t   n = strlen(e->d_name), k = strlen(RECSUM_NEW);
+		uint64_t h = 0xcbf29ce484222325ULL;   /* FNV-1a */
+		uint8_t  buf[8192];
+		char     path[2048];
+		struct stat st;
+		ssize_t  got = 0, i;
+		int      fd;
+
+		if (strncmp(e->d_name, prefix, strlen(prefix)) || (n > k && !strcmp(e->d_name + n - k, RECSUM_NEW)))
+			continue;
+		if ((size_t)snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= sizeof path || stat(path, &st)) {
+			ok = false;
+			break;
+		}
+		if (!S_ISREG(st.st_mode)) continue;
+		/* The name's 0 too, so no name and bytes run into each other */
+		for (i = 0; i <= (ssize_t)strlen(name); i++) h = (h ^ (uint8_t)name[i]) * 0x100000001b3ULL;
+		if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) { ok = false; break; }
+		while ((got = read(fd, buf, sizeof buf)) > 0)
+			for (i = 0; i < got; i++) h = (h ^ buf[i]) * 0x100000001b3ULL;
+		close(fd);
+		if (got < 0) ok = false;
+		*sum += h;
+		++*files;
+	}
+	if (errno) ok = false;
+	closedir(d);
+	return ok;
+}
+
+#endif

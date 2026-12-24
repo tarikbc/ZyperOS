@@ -50,6 +50,7 @@ COPIES = (
     ("port", "panelgamma.h"), ("port", "panelgamma_sunxi.h"), ("src", "p2share.h"),
     ("src", "eqdsp.h"), ("port", "boost.h"), ("port", "xrunburst.h"),
     ("port", "canvasfit.h"), ("src", "homehold.h"), ("src", "procstates.h"),
+    ("src", "recsum.h"),
 )
 
 if not SRC.is_dir():

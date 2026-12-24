@@ -36,6 +36,10 @@ bool ps_key(uint8_t key[SK_KEY]);
  * was checked is what CRIU reads. False when there is no key's place. */
 bool ps_work(char *out, size_t n);
 
+/* Before the core starts its process: a load the power cut off in the middle
+ * is finished, so the game reads records that belong together */
+void ps_before_start(void);
+
 /* The game as it stands into `work`. On the frame thread. */
 bool ps_take(diatom_core *c, const char *work);
 

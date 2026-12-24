@@ -1,0 +1,157 @@
+/* make check-procrecords: a Java game's records put back by a load
+ * (src/procrecords.h), with the power cut before each step that changes the
+ * card. After the next start's pr_finish the folder holds the old records or
+ * the state's, whole, never some of each. */
+#include <dirent.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+/* The step before which the power goes; the child that puts ends there */
+static int g_left = -1;
+static void step(void) { if (g_left >= 0 && g_left-- == 0) _exit(9); }
+static int cut_rename(const char *a, const char *b) { step(); return rename(a, b); }
+static int cut_unlink(const char *a) { step(); return unlink(a); }
+#include "../src/procfile.h"
+static bool cut_copy(const char *a, const char *b, bool s) { step(); return pf_copy(a, b, s); }
+#define rename  cut_rename
+#define unlink  cut_unlink
+#define pf_copy cut_copy
+#include "../src/procrecords.c"
+#undef rename
+#undef unlink
+#undef pf_copy
+
+static int failures;
+#define CHECK(c, what) do { if (c) printf("  ok   %s\n", what); \
+	else { printf("  FAIL %s\n", what); failures++; } } while (0)
+
+static char top[] = "/tmp/procrecords-XXXXXX", work[300], dir[300], note[300];
+
+static void put(const char *d, const char *name, const char *text)
+{
+	char  p[700];
+	FILE *f;
+
+	snprintf(p, sizeof p, "%s/%s", d, name);
+	if (!(f = fopen(p, "w"))) exit(2);
+	fputs(text, f);
+	fclose(f);
+}
+
+static int files(const char *d)
+{
+	struct dirent *e;
+	DIR *x = opendir(d);
+	int  n = 0;
+
+	if (!x) return 0;
+	while ((e = readdir(x))) n += e->d_name[0] != '.';
+	closedir(x);
+	return n;
+}
+
+static bool is(const char *name, const char *text)
+{
+	char  p[700], s[64] = "";
+	FILE *f;
+
+	snprintf(p, sizeof p, "%s/%s", dir, name);
+	if (!(f = fopen(p, "r"))) return false;
+	if (!fgets(s, sizeof s, f)) s[0] = '\0';
+	fclose(f);
+	return !strcmp(s, text);
+}
+
+/* The card's: an index, what it lists, and one the state has not */
+static void old_ones(void)
+{
+	pf_folder_new(dir);
+	put(dir, "a.rms", "new index");
+	put(dir, "a.1", "new one");
+	put(dir, "a.2", "new two");
+	unlink(note);
+}
+static bool olds(void) { return files(dir) == 3 && is("a.rms", "new index") && is("a.1", "new one") && is("a.2", "new two"); }
+static bool states(void) { return files(dir) == 3 && is("a.rms", "old index") && is("a.1", "old one") && is("b.1", "old b"); }
+
+int main(void)
+{
+	bool ok = true, some_old = false, some_new = false;
+	int  n, st;
+
+	if (!mkdtemp(top)) return 1;
+	snprintf(work, sizeof work, "%s/work", top);
+	snprintf(dir, sizeof dir, "%s/rms", top);
+	snprintf(note, sizeof note, "%s/key.records", top);
+	pf_folder_new(work);
+	put(work, "pages-1.img", "no record");
+	put(work, PF_RECORD_PREFIX "a.rms", "old index");
+	put(work, PF_RECORD_PREFIX "a.1", "old one");
+	put(work, PF_RECORD_PREFIX "b.1", "old b");
+
+	CHECK(pr_finish(note), "nothing was cut off: nothing to do");
+	old_ones();
+	CHECK(pr_put(work, dir, note) && states() && access(note, F_OK) != 0, "the state's records in their places, and no other");
+	pf_folder_drop(dir);
+	CHECK(pr_put(work, dir, note) && states(), "a game with no folder yet gets one");
+
+	for (n = 0; n < 60; n++) {
+		pid_t p;
+
+		old_ones();
+		fflush(stdout);
+		if (!(p = fork())) {
+			g_left = n;
+			_exit(pr_put(work, dir, note) ? 0 : 1);
+		}
+		waitpid(p, &st, 0);
+		if (!WIFEXITED(st) || (WEXITSTATUS(st) != 9 && WEXITSTATUS(st) != 0)) ok = false;
+		if (!pr_finish(note) || access(note, F_OK) == 0) ok = false;
+		/* The new ones no note speaks for go at the next load */
+		drop_new(dir);
+		if (olds()) some_old = true;
+		else if (states()) some_new = true;
+		else { ok = false; printf("  cut before step %d: records of both\n", n); }
+		if (WEXITSTATUS(st) == 0) break;
+	}
+	printf("  (%d steps)\n", n);
+	CHECK(ok && n > 5 && n < 60, "cut before any step, finished at the next start: the card's or the state's, whole");
+	CHECK(some_old && some_new, "and both were seen");
+
+	/* The finishing cut too, at each of its steps */
+	for (ok = true, n = 0; n < 60; n++) {
+		pid_t p;
+
+		old_ones();
+		put(dir, "a.rms" RECSUM_NEW, "old index");
+		put(dir, "a.1" RECSUM_NEW, "old one");
+		put(dir, "b.1" RECSUM_NEW, "old b");
+		note_write(note, work, dir);
+		fflush(stdout);
+		if (!(p = fork())) { g_left = n; _exit(pr_finish(note) ? 0 : 1); }
+		waitpid(p, &st, 0);
+		if (!pr_finish(note) || !states()) ok = false;
+		if (WIFEXITED(st) && WEXITSTATUS(st) == 0) break;
+	}
+	CHECK(ok && n > 3, "the finishing cut off as well, and finished");
+
+	/* A card that takes no new file */
+	old_ones();
+	if (geteuid()) {
+		chmod(dir, 0555);
+		CHECK(!pr_put(work, dir, note) && access(note, F_OK) != 0, "a folder that takes nothing: refused");
+		chmod(dir, 0755);
+		CHECK(olds(), "and the card's as they were");
+	}
+	pf_folder_drop(work);
+	pf_folder_drop(dir);
+	unlink(note);
+	rmdir(top);
+	if (failures) { printf("\n%d procrecords check(s) failed\n", failures); return 1; }
+	printf("ok: a Java game's records are put back whole or not at all\n");
+	return 0;
+}
