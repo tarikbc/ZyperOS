@@ -62,6 +62,9 @@
 /* What Sync writes beside a file before it renames it in (src/syncfile.h):
  * never sent */
 #define SYNCFOLDERS_IGNORE_TMP "*.zyperos-new"
+/* A leftover kept because it may be its file's own data (src/leftover.h):
+ * the card's own, never sent */
+#define SYNCFOLDERS_IGNORE_KEPT ".*.zyperos-kept*"
 
 typedef struct {
 	char id[SYNCFOLDERS_ID];        /* "zyperos-saves-game-boy-advance" */

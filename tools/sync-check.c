@@ -622,14 +622,18 @@ static void check_folders(void)
 		      strstr(json, "\"ignorePerms\":true") && strstr(json, "\"modTimeWindowS\":2") &&
 		      strstr(json, "{\"deviceID\":\"P56IOI7"), "Staggered for 30 days, exFAT's rules, shared: %s", json);
 		CHECK(syncfolders_ignores_json(&f[0], json, sizeof json) && strstr(json, "\"/library.db\"") &&
-		      strstr(json, "\"*.undo.state\"") && strstr(json, "\"(?i)*.jar.*.state*\"") && strstr(json, "\"(?i)*.kjx.*.state*\"") && strstr(json, SYNCFOLDERS_IGNORE_TMP),
-		      "the states' ignores: %s", json);
+		      strstr(json, "\"*.undo.state\"") && strstr(json, "\"(?i)*.jar.*.state*\"") && strstr(json, "\"(?i)*.kjx.*.state*\"") && strstr(json, SYNCFOLDERS_IGNORE_TMP) &&
+		      strstr(json, "\".*.zyperos-kept*\""), "the states' ignores: %s", json);
 		CHECK(syncfolders_ignores_same(json, json) &&
 		      syncfolders_ignores_same("{\"ignore\":[\"a\",\"b\"]}", "{\"error\":null,\"expanded\":[],\"ignore\":[\"a\",\"b\"]}") &&
 		      !syncfolders_ignores_same(json, "{\"ignore\":[\"/library.db\"]}") &&
 		      !syncfolders_ignores_same("{\"ignore\":[\"a\"]}", "{\"ignore\":[\"a\",\"b\"]}") &&
 		      !syncfolders_ignores_same(json, "{\"ignore\":null}"),
 		      "ignores Syncthing has already told from older ones");
+		/* A kept name (src/leftover.h) stays on its own card: a delete sent
+		 * back for it would be the delete of one of two names on one data */
+		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-saves-x", "S", "/x", SG_SAVES }, json, sizeof json) &&
+		      strstr(json, "\".*.zyperos-kept*\""), "the saves' ignores: %s", json);
 	}
 	{
 		sync_folder q = { "zyperos-saves-x", "Saves \"A\"\\B", "/x", SG_SAVES };
@@ -720,7 +724,7 @@ static void check_bios(void)
 	snprintf(bad[0], SYNCBIOS_REL, "firmware.bin");
 	snprintf(bad[1], SYNCBIOS_REL, "bios7.bin");
 	syncbios_ignores(text, sizeof text, held, 3, bad, 2);
-	CHECK(strstr(text, "*.zyperos-new\n") && strstr(text, "\n/bios9.bin\n") && strstr(text, "\n/dc/a\\[1\\]\\*.bin\n") &&
+	CHECK(strstr(text, ".*.zyperos-kept*\n") && strstr(text, "*.zyperos-new\n") && strstr(text, "\n/bios9.bin\n") && strstr(text, "\n/dc/a\\[1\\]\\*.bin\n") &&
 	      strstr(text, "\n/bios7.bin\n") && strstr(text, "/firmware.bin") &&
 	      !strstr(strstr(text, "/firmware.bin") + 1, "/firmware.bin"),
 	      "held and wrong sizes, a name once, escaped: %s", text);
@@ -762,6 +766,8 @@ static void check_bios(void)
 	snprintf(p, sizeof p, "%s/x.bin.zyperos-new", root);
 	write_bytes(p, 1, 1, 1797000000);
 	snprintf(p, sizeof p, "%s/.syncthing.bios7.bin.tmp", root);
+	write_bytes(p, 1, 1, 1797000000);
+	snprintf(p, sizeof p, "%s/.bios7.bin.zyperos-kept", root);
 	write_bytes(p, 1, 1, 1797000000);
 	snprintf(p, sizeof p, "%s/firmware.sync-conflict-20261212-185630-C4QU6PM.bin", root);
 	write_bytes(p, 262144, 5, 1797003000);

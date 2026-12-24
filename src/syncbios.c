@@ -10,9 +10,11 @@
 #include <sys/stat.h>
 
 #include "cableid.h"
+#include "leftover.h"
 #include "syncbios.h"
 #include "syncconfl.h"
 #include "syncfile.h"
+#include "syncfolders.h"
 
 #define CONFLICT_MARK ".sync-conflict-"
 
@@ -55,6 +57,12 @@ static bool skipped(const char *name, int depth)
 	if (!depth && (!strcmp(name, ".stfolder") || !strcmp(name, ".stversions") || !strcmp(name, ".stignore")))
 		return true;
 	if (l > 12 && !strcmp(name + l - 12, ".zyperos-new")) return true;
+	/* a kept leftover (src/leftover.h) */
+	{
+		char owner[NAME_MAX + 1];
+
+		if (leftover_kept_of(name, owner, sizeof owner)) return true;
+	}
 	return !strncmp(name, ".syncthing.", 11) && l > 15 && !strcmp(name + l - 4, ".tmp");
 }
 
@@ -159,6 +167,7 @@ size_t syncbios_ignores(char *out, size_t n, char (*held)[SYNCBIOS_REL], int nhe
 	if (!n) return 0;
 	out[0] = '\0';
 	PUT("*.zyperos-new");
+	PUT(SYNCFOLDERS_IGNORE_KEPT);
 	if (nheld) PUT(HELD_MARK);
 	for (i = 0; i < nheld; i++) {
 		pattern(held[i], p, sizeof p);
