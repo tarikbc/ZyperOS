@@ -12,9 +12,11 @@
 # device on OpenGL ES 3: the aarch64 dynarec, GLideN64 on GLES 3. A Cortex-A35
 # runs what an A53 does. HLE RSP (no paraLLEl, which wants Vulkan).
 #
-# One patch of ours, mk/patches/mupen64plus-next-new-frame-swap.patch:
+# Two patches of ours. mk/patches/mupen64plus-next-new-frame-swap.patch:
 # GLideN64 hands over a frame only when there is a new picture, not at every
-# vertical interrupt (the patch says why).
+# vertical interrupt (the patch says why). And
+# mk/patches/mupen64plus-next-cothread-delete.patch: the emulation's cothread
+# is deleted as the core is put down; each game left its 8 MiB stack in Diatom.
 #
 # And the libco every cothread core here is built with (mk/libco-aarch64.sh,
 # mk/patches/libco-aarch64-fpregs.patch): the core runs the whole emulation,
@@ -30,7 +32,8 @@
 # (mk/flycast2021.Dockerfile): Debian bullseye's GCC 10, libGLESv2 to link
 # against and zlib, which is all this core needs too.
 #
-# The result is checked before it is installed, as build-flycast2021.sh does:
+# The result is checked before it is installed: what it leaves on the heap
+# (mk/core-init-leak-check.sh), and, as build-flycast2021.sh does,
 # no unversioned undefined symbol (it would not dlopen) but OpenGL ES's and
 # EGL's own.
 #
@@ -54,7 +57,8 @@ GOT=$(shasum -a 256 "$TAR" | cut -d' ' -f1)
 rm -rf "$SRC/mupen64plus-libretro-nx-$PIN"
 tar -xzf "$TAR" -C "$SRC"
 (cd "$SRC/mupen64plus-libretro-nx-$PIN" &&
- patch -s -p1 < "$ROOT/mk/patches/mupen64plus-next-new-frame-swap.patch")
+ patch -s -p1 < "$ROOT/mk/patches/mupen64plus-next-new-frame-swap.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/mupen64plus-next-cothread-delete.patch")
 sh "$ROOT/mk/libco-aarch64.sh" install "$SRC/mupen64plus-libretro-nx-$PIN/libretro-common/libco/aarch64.c"
 
 docker run --rm --platform linux/arm64 -v "$SRC/mupen64plus-libretro-nx-$PIN:/src" -w /src \
@@ -71,6 +75,9 @@ strip --strip-unneeded $so
        echo "!! undefined symbols - the core will not dlopen" >&2; exit 1; }
 '
 SO="$SRC/mupen64plus-libretro-nx-$PIN/mupen64plus_next_libretro.so"
+# What it leaves in Diatom once it is put down: the core before the cothread
+# patch fails here
+sh "$ROOT/mk/core-init-leak-check.sh" "$SO"
 GOT=$(shasum -a 256 "$SO" | cut -d' ' -f1)
 if [ "$GOT" != "$SHA" ]; then
 	echo "!! mupen64plus_next sha256 $GOT, expected $SHA" >&2
