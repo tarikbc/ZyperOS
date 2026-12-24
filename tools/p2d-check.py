@@ -410,10 +410,12 @@ class Picture:
 
     def __init__(self):
         self.pal, self.idx, self.w, self.h, self.n = [0] * 256, None, 0, 0, 0
+        self.wide, self.flags = False, set()
 
     def take(self, m):
         flags, w, h = m[1], struct.unpack_from('<H', m, 2)[0], struct.unpack_from('<H', m, 4)[0]
         at = 10
+        self.flags.add(flags)
         if flags & 2:
             count = struct.unpack_from('<H', m, at)[0]
             at += 2
@@ -421,13 +423,54 @@ class Picture:
                 self.pal[i] = m[at] << 16 | m[at + 1] << 8 | m[at + 2]
                 at += 3
         d = zlib.decompress(m[at:], -15)
+        if flags & 12:
+            return self.take_moves(flags, w, h, d, struct.unpack_from('<I', m, 6)[0])
         check(len(d) == w * h, f'a frame of {len(d)} indices for {w}x{h}')
         if flags & 1:
             self.idx = bytearray(d)
         else:
-            check(self.idx is not None and (w, h) == (self.w, self.h), 'a delta with no frame before it')
+            check(self.idx is not None and (w, h) == (self.w, self.h) and not self.wide, 'a delta with no frame before it')
             self.idx = bytearray(a ^ b for a, b in zip(self.idx, d))
-        self.w, self.h, self.n = w, h, struct.unpack_from('<I', m, 6)[0]
+        self.w, self.h, self.n, self.wide = w, h, struct.unpack_from('<I', m, 6)[0], False
+
+    def take_moves(self, flags, w, h, d, n):
+        """a frame with MOVES (8) or a WIDE one (4), codec.h: the table of
+        moves and each 16 x 16 block's, then the pixels, one byte or two"""
+        key, wide, moves = flags & 1, bool(flags & 4), flags & 8
+        check(not (key and moves) and not (wide and flags & 2), f'flags {flags} do not go together')
+        across, at, mv, pick = (w + 15) // 16, 0, [(0, 0)], None
+        blocks = across * ((h + 15) // 16)
+        if moves:
+            nv = d[0]
+            check(1 <= nv <= 4, f'a table of {nv} moves')
+            mv += [struct.unpack_from('<bb', d, 1 + 2 * k) for k in range(nv - 1)]
+            pick = d[2 * nv - 1:2 * nv - 1 + blocks]
+            at = 2 * nv - 1 + blocks
+        size = 2 if wide else 1
+        check(len(d) == at + w * h * size, f'a frame of {len(d)} bytes for {w}x{h}, {size} a pixel, {at} of table')
+        px = struct.unpack_from(f'<{w * h}H', d, at) if wide else d[at:]
+        if not key:
+            check(self.idx is not None and (w, h) == (self.w, self.h) and wide == self.wide,
+                  'a frame with moves and no frame of its kind before it')
+            last, out = self.idx, [0] * (w * h)
+            for y in range(h):
+                for bx in range(across):
+                    dx, dy = mv[pick[(y // 16) * across + bx]]
+                    sy = y + dy
+                    for x in range(bx * 16, min(w, bx * 16 + 16)):
+                        sx = x + dx
+                        p = last[sy * w + sx] if 0 <= sx < w and 0 <= sy < h else 0
+                        out[y * w + x] = px[y * w + x] ^ p
+            px = out
+        self.idx = list(px)
+        self.w, self.h, self.n, self.wide = w, h, n, wide
+
+    def colors(self):
+        """the newest frame as 0xRRGGBB, a 5-6-5 pixel widened as the handheld widens it"""
+        if not self.wide:
+            return [self.pal[i] for i in self.idx]
+        return [((v >> 11 & 31) << 3 | (v >> 11 & 31) >> 2) << 16 | ((v >> 5 & 63) << 2 | (v >> 5 & 63) >> 4) << 8
+                | ((v & 31) << 3 | (v & 31) >> 2) for v in self.idx]
 
     def is_the_feeds(self):
         """the newest frame unpacked is what the feed drew for its number"""
@@ -635,6 +678,78 @@ def frames_flow_with_acks(tmp):
         check(unacked <= 2, f'{unacked} frames came without an ack, wanted 2 at most')
         ws.ack(last + 1000)
         check(ws.frame() is not None, 'frames did not start again after an ack')
+
+
+def exact(v):
+    """a color a 5-6-5 pixel holds exactly, as R, G, B"""
+    r, g, b = v >> 11 & 31, v >> 5 & 63, v & 31
+    return (r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2)
+
+
+def moves_fixture(path):
+    """six frames for the feed: three of a picture of two layers that scroll
+    (60 colors), three with a color of its own in every pixel of the upper
+    layer (thousands). Gives each frame as 0xRRGGBB."""
+    frames = []
+    with open(path, 'wb') as f:
+        for n in range(6):
+            px = []
+            for y in range(240):
+                step = n * (1 if y < 96 else 3)
+                for x in range(256):
+                    sx = x + step
+                    if n >= 3 and y < 96:
+                        px.append(exact((sx * 31 + y * 517) & 0xFFFF))
+                    else:
+                        px.append(exact(1000 + ((sx // 8) * 7 + (y // 8) * 13) % 60 * 997))
+            f.write(b''.join(bytes(c + (255,)) for c in px))
+            frames.append([r << 16 | g << 8 | b for r, g, b in px])
+    return frames
+
+
+@test
+def frames_with_moves(tmp):
+    """--moves: a system after the NES. Frames with moves and WIDE ones come,
+    each to the pixel what the feed drew; with no --moves the frames of more
+    than 256 colors are not sent, as they never were"""
+    fixture = tmp / 'moves.rgba'
+    want = moves_fixture(fixture)
+    with Rig(tmp, ['--moves'], feed_args=['--fps', '5', '--rgba', str(fixture)]) as r:
+        ws, pic = WS(r.port), Picture()
+        check(ws.status() == PLAYER2, 'the first guest was not told it is player 2')
+        seen, wrong = set(), 0
+        for _ in range(40):
+            f = ws.frame(picture=pic)
+            check(f is not None, 'frames with moves stopped for a guest that acks every one')
+            if f is None:
+                break
+            ws.ack(f[3])
+            seen.add((f[3] - 1) % 6)
+            if (pic.w, pic.h) != (256, 240) or pic.colors() != want[(f[3] - 1) % 6]:
+                wrong += 1
+            if len(seen) == 6 and any(k & 8 for k in pic.flags) and any(k & 4 for k in pic.flags):
+                break
+        check(wrong == 0, f'{wrong} frames with moves were not the feed\'s to the pixel')
+        check(len(seen) == 6, f'only the feed\'s frames {sorted(seen)} came, wanted all six')
+        check(any(k & 8 for k in pic.flags), f'no frame with moves came: flags {sorted(pic.flags)}')
+        check(any(k & 4 for k in pic.flags), f'no WIDE frame came: flags {sorted(pic.flags)}')
+        check(not any(k & 1 and k & 8 for k in pic.flags), f'a KEY with moves: flags {sorted(pic.flags)}')
+        ws.close()
+    with Rig(tmp, feed_args=['--fps', '5', '--rgba', str(fixture)]) as r:
+        ws, pic = WS(r.port), Picture()
+        ws.status()
+        seen = set()
+        for _ in range(12):
+            f = ws.frame(picture=pic)
+            if f is None:
+                break
+            ws.ack(f[3])
+            seen.add((f[3] - 1) % 6)
+            check(pic.colors() == want[(f[3] - 1) % 6], f'frame {f[3]} with no --moves was not the feed\'s')
+        check(seen and seen <= {0, 1, 2}, f'with no --moves the feed\'s frames {sorted(seen)} came, '
+              f'wanted only those of 256 colors or fewer')
+        check(not any(k & 12 for k in pic.flags), f'with no --moves a new flag was written: {sorted(pic.flags)}')
+        ws.close()
 
 
 @test

@@ -142,7 +142,17 @@ typedef struct {
 	p2c_enc *enc;
 	uint32_t pad;                  /* what it holds, within g_buttons */
 	long     pad_ms;               /* its last 'P' */
+	/* What it was sent since `sent_ms`, for the log's line (RATE_MS) */
+	long     sent_ms;
+	unsigned sent_frames;
+	unsigned long sent_bytes;
+	uint32_t sent_from;            /* the game's frame number then */
 } place;
+
+/* How often the log says what a player was sent: its frames, the frames the
+ * game drew meanwhile and the bytes, which is what the link carried. One
+ * line every ten seconds while frames go, and nothing of who it is. */
+#define RATE_MS 10000
 
 static place g_place[P2S_GUESTS];
 
@@ -268,6 +278,7 @@ static void seat(guest *g)
 		g_place[k].guest = (int)(g - g_guest);
 		/* A new browser has no palette: only a reset sends one (codec.h) */
 		p2c_reset(g_place[k].enc);
+		g_place[k].sent_ms = 0;
 		snprintf(st, sizeof st, "S{\"state\":\"playing\",\"player\":%d,\"buttons\":%u}",
 		         k + 2, (unsigned)g_buttons);
 		guest_text(g, st);
@@ -395,6 +406,25 @@ static bool send_frames(void)
 		}
 		guest_frame_put(g, (size_t)n, g_raw_frame);
 		moved = true;
+		{
+			place *pl = &g_place[k];
+			long now = now_ms();
+
+			if (!pl->sent_ms) {
+				pl->sent_ms = now;
+				pl->sent_frames = 0;
+				pl->sent_bytes = 0;
+				pl->sent_from = g_raw_frame;
+			}
+			pl->sent_frames++;
+			pl->sent_bytes += (unsigned long)n;
+			if (now - pl->sent_ms >= RATE_MS) {
+				fprintf(stderr, "p2d: player %d: %u frames of the game's %u in %.1f s, %lu kB\n", k + 2,
+				        pl->sent_frames, (unsigned)(g_raw_frame - pl->sent_from) + 1u,
+				        (double)(now - pl->sent_ms) / 1000.0, pl->sent_bytes / 1000ul);
+				pl->sent_ms = 0;
+			}
+		}
 	}
 	return moved;
 }
