@@ -129,6 +129,7 @@ const device_profile device_profile_brickpro = {
 	 * measured on a Brick Pro */
 	.batt_empty_mv = 3400,
 	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	/* Its GPIO lines: its own tree's keys, the sticks' 5 V and backlight
 	 * pin, and the Brick's on the same pins (brickpro_gpio.h) */
 	.gpio = BRICKPRO_GPIO,

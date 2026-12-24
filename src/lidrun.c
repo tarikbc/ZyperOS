@@ -6,6 +6,7 @@
 #include "db.h"
 #include "device/profile.h"
 #include "lid.h"
+#include "link.h"
 #include "link_screen.h"
 #include "menukeys_screen.h"
 #include "platform.h"
@@ -24,17 +25,22 @@
 static dev_lid     g_mode;
 static const char *g_fake;            /* ZYPEROS_LID_FAKE's folder */
 static lid_state   g_lid;
-static void      (*g_save)(void *ctx);
+static bool      (*g_save)(void *ctx);
 static void       *g_save_ctx;
 static bool        g_held;            /* game_lid has the game */
 static bool        g_asked;           /* the running game was asked to pause */
 static unsigned    g_asked_at;
 static bool        g_loose;           /* shut over a game that did not pause */
 static bool        g_unsaved;         /* ...and nothing of it saved yet */
+static bool        g_unproven;        /* the game's save or its state not on the card */
+static bool        g_kept;            /* ...asked once more, and still not: not off yet */
+static unsigned    g_off_s;           /* the profile's lid_off_s */
+static bool        g_resting;         /* shut with nothing to do, since g_rest_at */
+static unsigned    g_rest_at;         /* lid_clock_s */
 static bool        g_stay_up;         /* lid_stay_up */
 static unsigned    g_away_at;         /* the shut time told to stats_away up to here */
 
-void lid_on_save(void (*save)(void *ctx), void *ctx)
+void lid_on_save(bool (*save)(void *ctx), void *ctx)
 {
 	g_save = save;
 	g_save_ctx = ctx;
@@ -74,6 +80,8 @@ static bool lid_battery(void *ctx, int *pct, bool *charging)
 
 static bool lid_limited(void *ctx) { (void)ctx; return charge_limit_now() != 0; }
 
+static unsigned lid_off_s(void *ctx) { (void)ctx; return g_kept ? LID_OFF_UNSAVED_S : g_off_s; }
+
 static unsigned lid_clock_s(void *ctx) { (void)ctx; return lid_boot_ms() / 1000u; }
 
 /* Each wake said: what the kernel counted, how long, and what came between */
@@ -95,11 +103,12 @@ static void lid_woke(void *ctx, const lid_slept *r)
 		        r->races, r->power ? ", woken by POWER" : "");
 }
 
-static const lid_ops OPS = { lid_read, lid_down, lid_battery, lid_limited, lid_clock_s, lid_woke };
+static const lid_ops OPS = { lid_read, lid_down, lid_battery, lid_limited, lid_off_s, lid_clock_s, lid_woke };
 
 /* ---- the frame ---------------------------------------------------------------- */
 
-/* What keeps a shut handheld awake: music, and what Auto Off waits for (File
+/* What keeps a shut handheld awake: music, a game linked to another handheld
+ * (its Wi-Fi goes in a sleep, and the other's game with it), and what Auto Off waits for (File
  * Transfer among it while something moves or somebody is connected, not for
  * being on); the charging screen, which turns the handheld off as the charger
  * goes; and on the cable, a computer's link in Developer Mode, as the shelf's dark
@@ -107,6 +116,7 @@ static const lid_ops OPS = { lid_read, lid_down, lid_battery, lid_limited, lid_c
 static bool lid_stay(void)
 {
 	return plat_music_plays() || long_task_busy() || g_stay_up || link_desk_holds_idle() ||
+	       link_state_now() == LINK_LINKED ||
 	       (on_charger() && (usblink_dev_image() || usblink_developer(db_dev())));
 }
 
@@ -127,10 +137,11 @@ static bool lid_covered_key(const in_state *st)
 /* The running game's save and state, its frame's as the lid shuts */
 static void lid_save_game(void)
 {
-	g_unsaved = false;
+	g_unsaved = g_unproven = false;
 	if (!g_save) return;
 	wdog_feed();
-	g_save(g_save_ctx);
+	g_unproven = !g_save(g_save_ctx);
+	if (!g_unproven) g_kept = false;
 	wdog_feed();
 }
 
@@ -162,7 +173,8 @@ static void lid_shut(in_state *st)
 	plat_backlight(false, "lid shut");
 	bgm_hold(BGM_HOLD_LID, true);
 	g_away_at = plat_now_ms();
-	if (g_loose) g_unsaved = true;
+	g_resting = g_kept = false;
+	if (g_loose) g_unsaved = g_unproven = true;
 	else lid_save_game();
 	/* The one lock, which draws nothing while it is dark; a game held for
 	 * the lid is in a loop that draws nothing either */
@@ -175,7 +187,7 @@ static void lid_open(in_state *st)
 
 	fprintf(stderr, "lid: opened: the screen on%s\n",
 	        g_unsaved ? "; the game never paused, and nothing of it was saved" : "");
-	g_unsaved = false;
+	g_unsaved = g_unproven = false;
 	plat_lid_set(false, false);
 	bgm_hold(BGM_HOLD_LID, false);
 	/* What was pressed inside a bag is nobody's */
@@ -191,7 +203,8 @@ static void lid_sleep(in_state *st)
 	lid_end end;
 
 	fprintf(stderr, "lid: to sleep\n");
-	end = lid_sleep_run(&OPS, NULL);
+	if (!g_resting) { g_resting = true; g_rest_at = lid_clock_s(NULL); }
+	end = lid_sleep_run(&OPS, NULL, &g_rest_at);
 	lid_ended(&g_lid, end, plat_now_ms());
 	switch (end) {
 	case LID_END_POWER:
@@ -201,11 +214,18 @@ static void lid_sleep(in_state *st)
 	case LID_END_LOW:
 	case LID_END_LONG:
 		if (end == LID_END_LOW) fprintf(stderr, "lid: the battery at %d%% or under: turning off\n", LID_LOW_PCT);
-		else fprintf(stderr, "lid: %d h asleep on the battery: turning off\n", LID_OFF_S / 3600);
-		/* The last chance of a game that would not pause */
-		if (g_unsaved) {
+		else fprintf(stderr, "lid: %u min with nothing to do: turning off\n", lid_off_s(NULL) / 60);
+		/* The last chance of a game that would not pause, or whose save
+		 * or state was refused */
+		if (g_unproven) {
 			fprintf(stderr, "lid: the game is not saved yet: asked once more\n");
 			lid_save_game();
+		}
+		if (g_unproven && end == LID_END_LONG && !g_kept) {
+			fprintf(stderr, "lid: its save or its state is not on the card: kept asleep, not off, "
+			        "for up to %d h\n", LID_OFF_UNSAVED_S / 3600);
+			g_kept = true;
+			break;               /* the next frame sleeps on */
 		}
 		plat_power_turn_off(st);
 		break;
@@ -223,6 +243,7 @@ static void lid_run(in_state *st)
 	if (g_lid.shut) {
 		n.power = plat_power_clicked();
 		n.stay = lid_stay();
+		if (n.stay) g_resting = false;
 		n.key = lid_covered_key(st);
 		/* None of it is time played, over the game or over its menu */
 		stats_away(n.now - g_away_at);
@@ -302,13 +323,15 @@ void lid_game_tick(void)
 
 void lid_init(app *a)
 {
-	const char *want = getenv("ZYPEROS_LID");
+	const char *want = getenv("ZYPEROS_LID"), *off;
 
 	(void)a;
 	g_mode = plat_profile()->lid;
 	g_fake = getenv("ZYPEROS_LID_FAKE");
 	if (g_fake && !*g_fake) g_fake = NULL;
 	if (g_fake) g_mode = DEV_LID_SLEEPS;
+	g_off_s = plat_profile()->lid_off_s > 0 ? (unsigned)plat_profile()->lid_off_s : 5 * 60;
+	if (g_fake && (off = getenv("ZYPEROS_LID_OFF_S")) && atoi(off) > 0) g_off_s = (unsigned)atoi(off);
 	if (g_mode == DEV_LID_NONE) return;
 	if (want && !strcmp(want, "sleep")) g_mode = DEV_LID_SLEEPS;
 	else if (want && !strcmp(want, "watch")) g_mode = DEV_LID_WATCHED;

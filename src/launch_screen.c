@@ -1009,7 +1009,9 @@ typedef struct {
 #define LID_FLUSH_MS 3000u
 #define LID_STATE_MS 20000u   /* a large state on a slow card; the watchdog's dark time is 60 s */
 
-static void lid_save(void *ctx)
+/* Whether both are on the card. A core that keeps no state answers false: the
+ * lid must not turn the handheld off over a game that would start afresh. */
+static bool lid_save(void *ctx)
 {
 	const lid_game *lg = ctx;
 	unsigned t0 = plat_now_ms(), flushed;
@@ -1017,7 +1019,7 @@ static void lid_save(void *ctx)
 	char card[LIB_PATH * 2];
 
 	/* Still loading, or over: nothing of it to keep yet */
-	if (!plat_resident_started()) return;
+	if (!plat_resident_started()) return true;
 	save = plat_resident_flush(LID_FLUSH_MS);
 	flushed = plat_now_ms() - t0;
 	state = plat_resident_save(lg->state, LID_STATE_MS);
@@ -1031,6 +1033,7 @@ static void lid_save(void *ctx)
 	fprintf(stderr, "lid: the game's save %s in %u ms, its state %s in %u ms\n",
 	        save ? "on the card" : "NOT on the card", flushed,
 	        state ? "written" : "NOT written", plat_now_ms() - t0 - flushed);
+	return save && state;
 }
 
 void launch(app *a)

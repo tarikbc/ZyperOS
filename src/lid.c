@@ -67,13 +67,13 @@ void lid_ended(lid_state *s, lid_end end, unsigned now)
 	}
 }
 
-lid_end lid_sleep_run(const lid_ops *o, void *ctx)
+lid_end lid_sleep_run(const lid_ops *o, void *ctx, unsigned *since)
 {
-	unsigned began = o->clock_s(ctx);
+	bool charged = false;
 	int shorts = 0;
 
 	for (;;) {
-		unsigned slept = o->clock_s(ctx) - began, left, look;
+		unsigned off = o->off_s(ctx), gone, left, look;
 		lid_slept r = { .count_before = -1, .count_after = -1 };
 		bool charging = false;
 		int pct = -1;
@@ -81,11 +81,15 @@ lid_end lid_sleep_run(const lid_ops *o, void *ctx)
 		/* Looked at before the first sleep too: a lid shut on a battery
 		 * that is nearly empty */
 		if (o->battery(ctx, &pct, &charging)) {
-			if (charging) began = o->clock_s(ctx), slept = 0;   /* no battery to save */
-			else if (pct >= 0 && pct <= LID_LOW_PCT) return LID_END_LOW;
+			/* The time starts as the charger comes out, not at the
+			 * last look that saw it in */
+			if (charging || charged) *since = o->clock_s(ctx);
+			charged = charging;
+			if (!charging && pct >= 0 && pct <= LID_LOW_PCT) return LID_END_LOW;
 		}
-		if (slept >= LID_OFF_S) return LID_END_LONG;
-		left = LID_OFF_S - slept;
+		gone = o->clock_s(ctx) - *since;
+		if (gone >= off) return LID_END_LONG;
+		left = off - gone;
 		look = charging && o->limited(ctx) ? LID_LOOK_LIMIT_S : LID_LOOK_S;
 		o->sleep(ctx, left < look ? left : look, &r);
 		if (o->woke) o->woke(ctx, &r);

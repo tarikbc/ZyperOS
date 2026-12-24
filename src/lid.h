@@ -28,9 +28,21 @@
  * the battery do too, and the handheld must never stay awake in a closed bag.
  * So after each wake the lid is asked, and shut it sleeps again
  * (lid_sleep_run). Nothing watches the battery in a sleep, so the clock wakes
- * it, dark, every LID_LOOK_S; with LID_LOW_PCT left, or after LID_OFF_S
- * asleep on the battery, it is turned off as POWER does, and the next start
- * offers the game where it was.
+ * it, dark, every LID_LOOK_S.
+ *
+ * THE SLEEP IS SHORT: a look away, and opened it is back at once. Once the
+ * profile's `lid_off_s` has gone by with nothing left to do, it is turned off
+ * as POWER does, and the next start opens the game where it was. The time
+ * runs from the lid, or from the end of the last thing that held the handheld
+ * awake, dark or asleep. Three things put it off:
+ *
+ *   a game not proven saved  its save and its state were not both answered
+ *                 for. It is asked once more, and if that fails too it is
+ *                 kept asleep, until LID_OFF_UNSAVED_S.
+ *   the charger   a power-off with one in is a restart into the charging
+ *                 screen, which is no rest, and nothing holds a Charge Limit
+ *                 once the kernel is gone. The time starts as it comes out.
+ *   the battery   at LID_LOW_PCT it is turned off whatever else.
  *
  * THE LID OPENED ON THE WAY DOWN wakes nothing by itself: its edge has gone
  * by before the kernel listens for it. The kernel's own count of wakeups
@@ -49,9 +61,10 @@ enum { LID_NO_LID = -1, LID_OPEN = 0, LID_CLOSED = 1 };
 
 /* ---- the numbers, all of them ----------------------------------------------- */
 
-/* Asleep this long on the battery, the handheld turns itself off. A first
- * value, until a sleep's cost has been measured on a unit. */
-#define LID_OFF_S      (8 * 3600)
+/* Asleep this long on the battery over a game that could not be saved, the
+ * handheld turns itself off all the same: a flat battery would lose it too. A
+ * first value, until a sleep's cost has been measured on a unit. */
+#define LID_OFF_UNSAVED_S (8 * 3600)
 /* Between two looks at the battery while asleep, and the level that turns it
  * off there: above the launcher's own 2% (src/battempty.h), as the next look
  * is this far away */
@@ -133,7 +146,7 @@ typedef enum {
 	LID_END_POWER,         /* POWER woke it, the lid still shut: the screen */
 	LID_END_REFUSED,       /* no sleep to be had now: dark and awake */
 	LID_END_LOW,           /* the battery: turn off */
-	LID_END_LONG,          /* LID_OFF_S asleep: turn off */
+	LID_END_LONG,          /* off_s gone by: turn off */
 } lid_end;
 
 typedef struct {
@@ -142,11 +155,13 @@ typedef struct {
 	/* The battery's level and whether a charger is in; false: not readable */
 	bool     (*battery)(void *ctx, int *pct, bool *charging);
 	bool     (*limited)(void *ctx);                   /* a Charge Limit is in force */
+	unsigned (*off_s)(void *ctx);                     /* turned off after this long */
 	unsigned (*clock_s)(void *ctx);                   /* counts a sleep too */
 	void     (*woke)(void *ctx, const lid_slept *r);  /* after each: said, fed; or NULL */
 } lid_ops;
 
-lid_end lid_sleep_run(const lid_ops *o, void *ctx);
+/* *since: clock_s as the last thing to do ended, moved on by a charger */
+lid_end lid_sleep_run(const lid_ops *o, void *ctx, unsigned *since);
 
 /* What `end` makes of the state, at `now` */
 void lid_ended(lid_state *s, lid_end end, unsigned now);

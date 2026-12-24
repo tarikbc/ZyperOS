@@ -101,6 +101,7 @@ const device_profile device_profile_brick = {
 	 * default to 3.3 V), a 4.2 V cell whose own gauge reads its level */
 	.batt_empty_mv = 3400,
 	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	.gpio = BRICK_GPIO,
 	.n_gpio = (int)(sizeof BRICK_GPIO / sizeof BRICK_GPIO[0]),
 	/* The port's 5 V: the AXP2202's DRIVEVBUS (sun50iw10p1-trimui-brick.dts) */

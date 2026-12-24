@@ -246,12 +246,28 @@ What a shut lid does then (src/lid.h, src/lidrun.c):
   goes on. A lock the player put on stays.
 - **POWER with the lid shut only lights the screen**, for ten seconds. Held as
   MENU > Power Button has it, it turns the handheld off.
-- **It turns itself off** at 5% battery, or after eight hours asleep on the
-  battery (`LID_LOW_PCT`, `LID_OFF_S`). It wakes for a moment every half hour
-  to look, and every five minutes on a charger with a Charge Limit set
-  (`LID_LOOK_LIMIT_S`): the kernel's watch over the limit sleeps too, and looks
-  again at each wake. On the charger neither the level nor the hours count. Eight hours is a first value, until
-  the drain is measured.
+- **It turns itself off after five minutes** (the profile's `lid_off_s`), so a
+  quick look comes back at once and a longer break costs no battery. The time
+  runs from the lid, or from the end of the last thing that kept it awake: a
+  song, a download, a transfer, a linked game. The next start opens the game
+  where it was.
+- **Only with the game proven saved.** Its save and its state must both be
+  answered for. If not, it is asked once more, and if that fails too the
+  handheld stays asleep, for eight hours at most (`LID_OFF_UNSAVED_S`). That is
+  a core that keeps no state, a full card, and a game that hangs. There are no
+  ports on the SP yet; one that keeps no state is to stay asleep the same way.
+- **Below 5% battery** (`LID_LOW_PCT`) it turns off whatever else.
+- **On the charger it sleeps on.** A power-off with a charger in is a restart
+  into the charging screen, which draws more than the sleep, and the AXP717
+  goes back to charging without a limit when it turns off (0x19 bit 1, reset
+  with the system). The five minutes start as the charger comes out. With a
+  Charge Limit set it looks every five minutes (`LID_LOOK_LIMIT_S`): the
+  kernel's watch over the limit sleeps too, and looks again at each wake.
+- **Off, the lid cannot start it.** The switch is on the H700's own pin PE7,
+  which has no power then. The AXP717 starts for its POWER pin, for a charger
+  or a battery put in, and for a low level on its IRQ pin (datasheet 6.5.4.2),
+  and nothing in the tree joins the lid to one of them. So after five minutes
+  the player opens the lid and presses POWER.
 
 ### The sleep itself
 
@@ -317,11 +333,16 @@ elsewhere:
    lid shows no lock.
 10. A download on, close the lid: it ends, then the handheld sleeps.
 11. After a sleep, Wi-Fi comes back by itself, and Bluetooth sound too.
-12. Lid shut for an hour from a known charge, then overnight: the battery's
-    part gives the real `LID_OFF_S`.
-13. Below 10%, lid shut until it turns itself off. It starts again, and the
-    game's state is there.
-14. Lid shut for longer than the hours: it is off, not flat.
+12. In a game, lid shut for six minutes, then open: it is off. POWER starts it,
+    and the game opens where it was. The log says `min with nothing to do:
+    turning off`, and at the start `first frame` and `the first game runs`.
+13. A download on, lid shut until six minutes after its end: it ended, and the
+    handheld is off.
+14. On the charger, lid shut for ten minutes: asleep, not off. Then below 10%
+    with no charger, over a game: off, and the game's state is there.
+
+What a sleep costs is not known. An hour of it, on a card
+with the profile's time made longer, would say.
 
 ## Measurements
 

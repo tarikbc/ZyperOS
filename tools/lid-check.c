@@ -162,7 +162,7 @@ static void check_frames(void)
 /* A handheld of numbers: each sleep takes `each` seconds or what it was
  * given, and at the nth something else happens */
 static struct {
-	unsigned clock, each, asked[64];
+	unsigned clock, each, off, rested, asked[64];
 	int      sleeps, lid_open_at, open_before_at, refuse_at, power_at, pct, drain, charge_from, charge_to;
 	bool     no_battery, limit;
 } W;
@@ -198,15 +198,19 @@ static bool w_battery(void *c, int *pct, bool *charging)
 }
 
 static bool w_limited(void *c) { (void)c; return W.limit; }
+static unsigned w_off(void *c) { (void)c; return W.off; }
 static unsigned w_clock(void *c) { (void)c; return W.clock; }
 
 static lid_end run(void)
 {
-	static const lid_ops o = { w_lid, w_sleep, w_battery, w_limited, w_clock, NULL };
+	unsigned since;
+	static const lid_ops o = { w_lid, w_sleep, w_battery, w_limited, w_off, w_clock, NULL };
 
 	W.clock = 0xfffff000u;       /* wraps on the way */
 	if (!W.pct) W.pct = 80;
-	return lid_sleep_run(&o, NULL);
+	if (!W.off) W.off = LID_OFF_UNSAVED_S;
+	since = W.clock - W.rested;
+	return lid_sleep_run(&o, NULL, &since);
 }
 
 static void check_sleep(void)
@@ -238,15 +242,15 @@ static void check_sleep(void)
 	CK(run() == LID_END_LOW && W.sleeps == 0, "shut at %d%%: a sleep first", LID_LOW_PCT);
 	/* A look answered early (a charger's wake) is no whole look's time */
 	W = (typeof(W)){ .each = 100 };
-	CK(run() == LID_END_LONG && W.sleeps == LID_OFF_S / 100, "%d s in sleeps of 100 s: off after %d", LID_OFF_S,
+	CK(run() == LID_END_LONG && W.sleeps == LID_OFF_UNSAVED_S / 100, "%d s in sleeps of 100 s: off after %d", LID_OFF_UNSAVED_S,
 	   W.sleeps);
 	W = (typeof(W)){ .each = 0 };
-	CK(run() == LID_END_LONG && W.sleeps == LID_OFF_S / LID_LOOK_S, "off after %d looks", W.sleeps);
+	CK(run() == LID_END_LONG && W.sleeps == LID_OFF_UNSAVED_S / LID_LOOK_S, "off after %d looks", W.sleeps);
 	/* On the charger neither counts, and the hours start when it goes */
 	W = (typeof(W)){ .pct = 3, .charge_from = 0, .charge_to = 50, .lid_open_at = 40 };
 	CK(run() == LID_END_OPENED && W.sleeps == 40, "on the charger: turned off after %d looks", W.sleeps);
 	W = (typeof(W)){ .charge_from = 0, .charge_to = 5 };
-	CK(run() == LID_END_LONG && W.sleeps == 4 + LID_OFF_S / LID_LOOK_S, "the charger out at the fifth look: off after %d",
+	CK(run() == LID_END_LONG && W.sleeps == 5 + LID_OFF_UNSAVED_S / LID_LOOK_S, "the charger out at the fifth look: off after %d",
 	   W.sleeps);
 	/* A Charge Limit: a shorter look, on the charger only */
 	W = (typeof(W)){ .limit = true, .charge_from = 0, .charge_to = 3 };
@@ -256,6 +260,20 @@ static void check_sleep(void)
 	W = (typeof(W)){ .charge_from = 0, .charge_to = 3 };
 	run();
 	CK(W.asked[0] == LID_LOOK_S, "the charger, no limit: a look after %u s", W.asked[0]);
+	/* The short sleep: off after it, from the last thing that ended, and
+	 * from the charger coming out, not from the look before that */
+	W = (typeof(W)){ .off = 300 };
+	CK(run() == LID_END_LONG && W.sleeps == 1 && W.asked[0] == 300, "off after 300 s: %d sleeps, %u s", W.sleeps,
+	   W.asked[0]);
+	W = (typeof(W)){ .off = 300, .rested = 200 };
+	CK(run() == LID_END_LONG && W.asked[0] == 100, "200 s at rest already: %u s more", W.asked[0]);
+	W = (typeof(W)){ .off = 300, .rested = 300 };
+	CK(run() == LID_END_LONG && W.sleeps == 0, "its time over: a sleep first");
+	W = (typeof(W)){ .off = 300, .charge_from = 0, .charge_to = 5 };
+	CK(run() == LID_END_LONG && W.sleeps == 6 && W.asked[5] == 300,
+	   "the charger out: off after %d sleeps, the last of %u s", W.sleeps, W.asked[5]);
+	W = (typeof(W)){ .off = 300, .lid_open_at = 1, .each = 60 };
+	CK(run() == LID_END_OPENED, "a quick look: not opened");
 	W = (typeof(W)){ .no_battery = true, .pct = 1 };
 	CK(run() == LID_END_LONG, "a battery that cannot be read: taken as empty");
 
@@ -464,7 +482,7 @@ int main(void)
 	check_kernel();
 	/* The numbers agree with each other: a look before the hours are over, and
 	 * a level the launcher's own rule has not turned it off at already */
-	CK(LID_LOOK_S < LID_OFF_S && LID_LOW_PCT > 2 && LID_SHORT_MS < LID_LOOK_S * 1000u, "the times");
+	CK(LID_LOOK_S < LID_OFF_UNSAVED_S && LID_LOW_PCT > 2 && LID_SHORT_MS < LID_LOOK_S * 1000u, "the times");
 	if (failures) printf("lid-check: %d of %d failed\n", failures, checks);
 	else printf("lid-check: ok (%d checks)\n", checks);
 	return failures != 0;

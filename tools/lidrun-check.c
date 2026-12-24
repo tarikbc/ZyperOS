@@ -9,6 +9,9 @@
  * Transfer left on with nobody connected kept it awake in a bag; the shut
  * time counted as play over the game's menu; and a switch that fails shut left
  * every key dead for good. */
+#include "../src/lid.h"
+static unsigned check_boot_ms(void);
+#define lid_boot_ms check_boot_ms     /* the clock below, not the machine's */
 #include "../src/lidrun.c"
 
 #include <stdarg.h>
@@ -26,22 +29,27 @@ static struct {
 	unsigned now, slept_ms, away;
 	int      sleeps, saves, paused_asks, stops, locks;
 	int      wakes_open;         /* the lid open as this sleep ends */
-	bool     charging, busy, music, click, started, lit, off, says_yes;
+	unsigned power_after;        /* POWER wakes the next one after this long, ms */
+	bool     charging, busy, music, click, started, lit, off, says_yes, refuses;
+	link_state link;
 } H;
+
+static unsigned check_boot_ms(void) { return H.now; }
+link_state link_state_now(void) { return H.link; }
 
 int  plat_lid_event(void) { return H.lid; }
 void plat_lid_suspend(unsigned s, lid_slept *r)
 {
 	memset(r, 0, sizeof *r);
 	H.sleeps++;
-	H.now += s * 1000u;
 	r->slept = true;
 	r->ms = s * 1000u;
+	if (H.power_after) { r->power = true; r->ms = H.power_after; H.power_after = 0; }
+	H.now += r->ms;
 	if (H.wakes_open && H.sleeps >= H.wakes_open) H.lid = LID_OPEN;
-	if (H.sleeps > 50) H.lid = LID_OPEN;   /* a sleep nobody asked for ends, and is seen */
+	if (H.sleeps > 200) H.lid = LID_OPEN;   /* a sleep nobody asked for ends, and is seen */
 }
 unsigned plat_now_ms(void) { return H.now; }
-/* the clock lid_sleep_run asks is lid.c's own; its hours are lid-check's */
 bool plat_battery(int *pct, bool *charging) { if (pct) *pct = H.pct; *charging = H.charging; return true; }
 int  charge_limit_now(void) { return 0; }
 bool battery_now(int *pct, bool *charging) { return plat_battery(pct, charging); }
@@ -67,10 +75,10 @@ bool usblink_dev_image(void) { return false; }
 bool usblink_developer(db *dev) { (void)dev; return false; }
 db  *db_dev(void) { return NULL; }
 unsigned g_moved_at, g_redraw_at;
-static device_profile clam = { .lid = DEV_LID_SLEEPS };
+static device_profile clam = { .lid = DEV_LID_SLEEPS, .lid_off_s = 300 };
 const device_profile *plat_profile(void) { return &clam; }
 
-static void save(void *ctx) { (void)ctx; H.saves++; }
+static bool save(void *ctx) { (void)ctx; H.saves++; return !H.refuses; }
 
 /* One poll of a screen, `ms` after the last, with `k` pressed */
 static in_state poll(unsigned ms, int k)
@@ -91,7 +99,7 @@ static void fresh(void)
 	H.pct = 80;
 	H.lit = true;
 	memset(&g_lid, 0, sizeof g_lid);
-	g_held = g_asked = g_loose = g_unsaved = g_stay_up = false;
+	g_held = g_asked = g_loose = g_unsaved = g_stay_up = g_unproven = g_kept = g_resting = false;
 	lid_is_shut = false;
 	lid_on_save(NULL, NULL);
 }
@@ -224,6 +232,100 @@ static void check_stay(void)
 	CK(H.sleeps == 1, "the music over: awake");
 }
 
+/* ---- off after a short sleep --------------------------------------------------------------- */
+
+static void check_off(void)
+{
+	unsigned t0;
+	int i;
+
+	printf("  off after a short sleep\n");
+	/* On the shelf, and over a game that was saved */
+	fresh();
+	H.lid = LID_CLOSED;
+	poll(30, -1);
+	t0 = H.now;
+	poll(30, -1);
+	CK(H.off && H.now - t0 >= 300000 && H.now - t0 < 302000, "the shelf: off %d after %u ms", H.off, H.now - t0);
+	fresh();
+	H.started = true;
+	H.lid = LID_CLOSED;
+	lid_on_save(save, NULL);
+	lid_game_held(true);
+	poll(30, -1);
+	t0 = H.now;
+	poll(30, -1);
+	CK(H.off && H.saves == 1 && H.now - t0 < 302000, "a saved game: off %d, %d saves", H.off, H.saves);
+
+	/* A download: awake, and the time from its end */
+	fresh();
+	H.lid = LID_CLOSED;
+	H.busy = true;
+	for (i = 0; i < 400; i++) poll(1500, -1);
+	CK(!H.off && !H.sleeps, "ten minutes of a download: off %d, %d sleeps", H.off, H.sleeps);
+	H.busy = false;
+	t0 = H.now;
+	poll(30, -1);
+	CK(H.off && H.now - t0 >= 300000, "the download over: off after %u ms", H.now - t0);
+	/* ...one that starts after a while asleep: the time anew from its end */
+	fresh();
+	H.lid = LID_CLOSED;
+	H.power_after = 200000;
+	poll(30, -1);
+	poll(30, -1);
+	H.busy = true;
+	poll(30, -1);
+	poll(30, -1);
+	H.busy = false;
+	poll(LID_LIT_MS + 100, -1);          /* the light over */
+	t0 = H.now;
+	for (i = 0; i < 5 && !H.off; i++) poll(30, -1);
+	CK(H.off && H.now - t0 >= 290000, "a download after 200 s asleep: off after %u ms more", H.now - t0);
+	/* A game linked to another handheld's */
+	fresh();
+	H.link = LINK_LINKED;
+	H.lid = LID_CLOSED;
+	for (i = 0; i < 400; i++) poll(1500, -1);
+	CK(!H.off && !H.sleeps, "a linked game: off %d, %d sleeps", H.off, H.sleeps);
+
+	/* A game with no state, or a card that takes none: asked once more, kept
+	 * asleep, and off only after the long time */
+	fresh();
+	H.started = H.refuses = true;
+	H.lid = LID_CLOSED;
+	lid_on_save(save, NULL);
+	lid_game_held(true);
+	poll(30, -1);
+	t0 = H.now;
+	poll(30, -1);
+	CK(!H.off && H.saves == 2 && g_kept, "not saved: off %d, %d asks", H.off, H.saves);
+	poll(30, -1);
+	CK(H.off && H.now - t0 >= LID_OFF_UNSAVED_S * 1000u, "not saved: off %d after %u s", H.off, (H.now - t0) / 1000u);
+	/* ...and saved at the second asking: off at the short one */
+	fresh();
+	H.started = H.refuses = true;
+	H.lid = LID_CLOSED;
+	lid_on_save(save, NULL);
+	lid_game_held(true);
+	poll(30, -1);
+	H.refuses = false;
+	t0 = H.now;
+	poll(30, -1);
+	CK(H.off && H.saves == 2 && H.now - t0 < 302000, "saved at the second asking: off %d, %d asks", H.off, H.saves);
+
+	/* On the charger it sleeps on */
+	fresh();
+	H.lid = LID_CLOSED;
+	H.charging = true;
+	H.wakes_open = 100;
+	poll(30, -1);
+	t0 = H.now;
+	poll(30, -1);
+	poll(30, -1);
+	CK(!H.off && H.sleeps == 100 && H.now - t0 >= 8u * 3600u * 1000u, "on the charger: off %d after %u s", H.off,
+	   (H.now - t0) / 1000u);
+}
+
 /* ---- the switch that fails shut --------------------------------------------------------- */
 
 static void check_switch(void)
@@ -270,6 +372,7 @@ int main(void)
 	check_game();
 	check_away();
 	check_stay();
+	check_off();
 	check_switch();
 	if (failures) printf("lidrun-check: %d of %d failed\n", failures, checks);
 	else printf("lidrun-check: ok (%d checks)\n", checks);

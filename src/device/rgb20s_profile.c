@@ -98,6 +98,7 @@ const device_profile device_profile_rgb20s = {
 	.throttle = DEV_THROTTLE_PX30(85),
 	.batt_empty_mv = 0,
 	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	.gpio = RGB20S_GPIO,
 	.n_gpio = (int)(sizeof RGB20S_GPIO / sizeof RGB20S_GPIO[0]),
 	/* The port's 5 V: the fixed one its board's overlay gives the OTG

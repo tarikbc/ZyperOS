@@ -86,4 +86,5 @@ const device_profile device_profile_desktop = {
 	 * level alone, plat_battery) */
 	.batt_empty_mv = 0,
 	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 };

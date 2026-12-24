@@ -309,6 +309,21 @@ static void take_from_splash(void)
 			if (write(fd, line, strlen(line)) < 0) { /* not fatal */ }
 			close(fd);
 		}
+#ifdef __aarch64__
+		/* The processor's own counter has run since the chip got its
+		 * power, if no loader sets it back; the kernel's clock starts
+		 * at 0. The difference is what came before the kernel, which
+		 * no other line has. The time POWER is held down for the power
+		 * chip comes on top (src/pwron.h). */
+		{
+			unsigned long long ticks, hz;
+
+			__asm__ volatile("isb; mrs %0, cntvct_el0; mrs %1, cntfrq_el0" : "=r"(ticks), "=r"(hz));
+			if (hz)
+				fprintf(stderr, "start: first frame %.3f s after the chip's counter began, %.3f s "
+				        "after the kernel's\n", (double)ticks / (double)hz, now.tv_sec + now.tv_nsec / 1e9);
+		}
+#endif
 	}
 }
 

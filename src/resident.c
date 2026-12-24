@@ -6,6 +6,7 @@
 #include "fnswitch.h"   /* the FN switch: read in the game's wait, its Fast Forward at RUN */
 #include "i18n.h"
 #include "levels.h"
+#include "lid.h"        /* lid_boot_ms: the clock since the kernel */
 #include "platform.h"
 #include "powerhold.h"
 #include "wdog.h"
@@ -1490,7 +1491,16 @@ static int diatom_wait(void)
 		wdog_feed();
 		while ((l = dline((int)device_game_wait(100)))) {
 			wdog_feed();
-			if      (strncmp(l, "RUNNING", 7) == 0) d_got_running = 1;
+			if      (strncmp(l, "RUNNING", 7) == 0) {
+				static bool said;
+
+				d_got_running = 1;
+				/* With the device's "first frame" line, how long a
+				 * start takes until the game it went back into runs */
+				if (!said) fprintf(stderr, "start: the first game runs, %u ms after the kernel's start\n",
+				                   lid_boot_ms());
+				said = true;
+			}
 			/* The menu is the launcher's, and so are the levels while it is
 			 * up: taken at PAUSED as at EXIT. Taken only at EXIT, a press in
 			 * the menu stepped from the level before the game - seen on the

@@ -100,6 +100,7 @@ const device_profile device_profile_r36h = {
 	.throttle = DEV_THROTTLE_PX30(85),
 	.batt_empty_mv = 0,
 	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	/* Its GPIO lines: the R36S's tree's, which it boots, the BTN_FN pin
 	 * with no key on this case (r36s_gpio.h) */
 	.gpio = R36H_GPIO,

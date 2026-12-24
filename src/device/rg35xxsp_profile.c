@@ -127,4 +127,5 @@ const device_profile device_profile_rg35xxsp = {
 	 * (docs/devices/rg35xxsp.md). ZYPEROS_LID=sleep on a test card turns
 	 * the sleep on there (src/lidrun.c). */
 	.lid = DEV_LID_WATCHED,
+	.lid_off_s = 5 * 60,
 };

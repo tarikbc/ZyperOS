@@ -98,6 +98,7 @@ const device_profile device_profile_r36splus = {
 	.throttle = DEV_THROTTLE_PX30(85),
 	.batt_empty_mv = 0,
 	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	/* The R36S's lines: it boots the R36S's tree with its panel as an
 	 * overlay (plastron's board/r36s/overlays/panel-plus.dts) */
 	.gpio = R36S_GPIO,

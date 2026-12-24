@@ -260,6 +260,10 @@ typedef struct device_profile {
 	 * nothing done, until a unit has shown that its sleep works; or the
 	 * sleep and all that goes with it */
 	dev_lid lid;
+	/* Asleep this many seconds with the lid shut, on the battery and with
+	 * the game's save proven, it turns itself off (src/lid.h); 0 with no
+	 * lid */
+	int lid_off_s;
 	/* The battery's voltage, in mV and under load, under which the launcher
 	 * saves the game and powers off whatever the level says, a little over
 	 * where the battery cuts out (src/battempty.h); 0 for none, the level's
