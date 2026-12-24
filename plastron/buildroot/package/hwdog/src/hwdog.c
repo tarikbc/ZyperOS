@@ -67,8 +67,10 @@
  *              cut; S, a shutdown. Written at those three moments only,
  *              and never the card: sysfs, the RTC's own registers.
  *
- * And POWER held (-p MS, a board whose power chip cuts the power itself
- * when POWER is held, the TrimUI handhelds' AXP at 10 s): a handheld whose
+ * And POWER held (-p MS, or the time the image's config names for its board,
+ * BR2_PACKAGE_HWDOG_POWER_MS; a board whose power chip cuts the power itself
+ * when POWER is held, the TrimUI handhelds' AXP at 10 s, the RK3326
+ * handhelds' RK817 at 6 s): a handheld whose
  * game stopped while the system ran (a Brick on 1.1.2, 2026-12-20: twice,
  * the watchdog petted to the end) was turned off by holding POWER, the power
  * chip's cut took what the card had not yet been given, and the card's
@@ -135,10 +137,14 @@ static volatile sig_atomic_t g_stop;
  * build for it only */
 static const char *g_device = DEVICE, *g_kmsg = KMSG, *g_beat = BEAT, *g_sysrq = SYSRQ;
 static unsigned g_pet_s, g_beat_s = BEAT_S;   /* g_pet_s 0: from the timeout */
-/* -p MS: POWER held that long, the card made safe and the handheld off (above),
- * 0 none. The power key's device: the first of /dev/input's with KEY_POWER,
- * or the check's file; the mounts from /proc/mounts, or the check's file */
-static unsigned g_hold_ms;
+/* POWER held that long, the card made safe and the handheld off (above), 0
+ * none: the board's from its image's config, or -p MS. The power key's
+ * device: the first of /dev/input's with KEY_POWER, or the check's file; the
+ * mounts from /proc/mounts, or the check's file */
+#ifndef HOLD_MS
+#define HOLD_MS 0            /* the board's, BR2_PACKAGE_HWDOG_POWER_MS */
+#endif
+static unsigned g_hold_ms = HOLD_MS;
 static const char *g_input, *g_mounts = "/proc/mounts";
 #define HOLD_LOOK_MS 250     /* between two looks at the key's state while it is held */
 #ifdef HWDOG_CHECK

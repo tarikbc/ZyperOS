@@ -19,10 +19,14 @@
 #   BR2_PACKAGE_HWDOG=y;
 # - the inittab its image carries (the last of its BR2_ROOTFS_OVERLAY with
 #   etc/inittab) starts "hwdog -b" on a sysinit line and "hwdog" on a
-#   respawn line, with the same note (-n) if any; a note under /sys comes
+#   respawn line, both with the same POWER hold (-p) and the same note (-n)
+#   if any; a note under /sys comes
 #   after the mounts (mount -a), and nothing else in its overlays' etc/
 #   writes /dev/watchdog (BusyBox's watchdog would pet on for a stuck
 #   launcher);
+# - POWER held through a freeze (the inittab's -p, or the config's
+#   BR2_PACKAGE_HWDOG_POWER_MS), where the board has it, is 4 s or more, past
+#   a normal power-off, and 2 s or more ahead of the power chip's own cut;
 # - its kernel config (SOC=a133: <board>_defconfig as the A133's kernel
 #   patches leave it; SOC=a523: the board's linux/<board>_defconfig; else the
 #   custom config and fragments its Buildroot config names) has
@@ -55,6 +59,15 @@ soc_driver() {
 	a523) echo AW_WATCHDOG ;;       # the BSP's bsp/drivers/watchdog/sunxi_wdt.c, "allwinner,wdt-v103"
 	rk3326) echo DW_WATCHDOG ;;     # drivers/watchdog/dw_wdt.c, px30.dtsi's wdt
 	h616) echo SUNXI_WATCHDOG ;;   # the H700's, as the A133's (drivers/watchdog/sunxi_wdt.c)
+	esac
+}
+
+# When the power chip cuts the power by itself, POWER held: none for a SoC
+# whose boards' chip is not read yet
+chip_cut_ms() {
+	case $1 in
+	rk3326) echo 6000 ;;            # the RK817's 0xF7 bits 5:4 at reset, its shortest
+	a133 | a523) echo 10000 ;;      # the AXP's pmu_powkey_off_time in the boards' trees
 	esac
 }
 
@@ -164,6 +177,20 @@ for id in $(sed -e 's/#.*//' config/handhelds |
 			bad "$name: ${tab#"$B"/}: the respawn line's POWER hold (${hold2:-none}) is not the first's (${hold1:-none})"
 		else
 			ok "$name: ${tab#"$B"/} starts hwdog -b and its respawn line${note1:+, note $note1}"
+		fi
+		# POWER held through a freeze: the inittab's -p, else the board's
+		# time in its config; 2 s or more ahead of the power chip's own cut
+		# shellcheck disable=SC2086
+		hold=${hold1:-$(last BR2_PACKAGE_HWDOG_POWER_MS $BRFILES | sed 's/.*=//')}
+		cut=$(chip_cut_ms "$soc")
+		if [ "${hold:-0}" = 0 ]; then
+			ok "$name: POWER held is the power chip's cut alone (no safe power-off from a freeze yet)"
+		elif [ -z "$cut" ]; then
+			bad "$name: POWER held $hold ms, and no power chip's cut known for SOC=$soc in this check"
+		elif [ "$hold" -ge 4000 ] && [ "$hold" -le $((cut - 2000)) ]; then
+			ok "$name: POWER held $hold ms turns it off safely, ahead of the power chip's $cut ms"
+		else
+			bad "$name: POWER held $hold ms is not from 4000 ms (past a normal power-off) to 2 s before the power chip's $cut ms"
 		fi
 		case $note1 in
 		/sys/*)

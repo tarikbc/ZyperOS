@@ -14,3 +14,14 @@ config BR2_PACKAGE_HWDOG
 	  a note of how a session ended where a reset leaves it (the
 	  A133's RTC registers) and says the last one at the next start.
 	  zytest=hang or zytest=stall on the kernel's line tests the chain.
+
+config BR2_PACKAGE_HWDOG_POWER_MS
+	int "POWER held this long turns the handheld off safely (ms, 0 never)"
+	depends on BR2_PACKAGE_HWDOG
+	default 0
+	help
+	  The hold hwdog takes when its line in inittab names none (-p
+	  MS): POWER held that long, through a frozen game, writes the
+	  card, makes it read-only and turns the handheld off. The board
+	  sets it, at least 2 s under the time its power chip cuts the
+	  power by itself, which differs from chip to chip.
