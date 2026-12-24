@@ -25,6 +25,17 @@ CONFIG_DRM_PANEL_SITRONIX_ST7703=y
 # mode-set powered the panel instead, after init: the panel lit at 1.43 to
 # 1.77 s on an R36S-V21, the Pixel 2's at 0.89 to 0.95 s.
 
+# The panel's power comes from the RK817 here (vcc_lcd), where the Pixel 2's
+# is a fixed regulator. The display drivers are linked before the PMIC's and
+# its I2C bus's, so the panel's driver was deferred, and deferred devices are
+# probed again only from late_initcall: it bound at 0.327 s after the kernel's
+# start on an R36S, the Pixel 2's at 0.146 s, and the panel's power-on (above)
+# begins at that bind. With this the bus, the PMIC and its regulators register
+# one initcall level sooner (board/px2/patches/linux/9-r36s-early-rk817.patch),
+# so the supply is there when the panel's driver first asks. The Pixel 2's and
+# the G350's kernels leave it off and keep their order.
+CONFIG_MFD_RK8XX_I2C_EARLY=y
+
 # The DC port's charger line (rk3326-gameconsole-r36s-zyperos.dts,
 # dc-charger): gpio0 PB3, the stock tree's dc_det_gpio, as mainline's
 # gpio-charger, whose online the launcher reads for the charging it shows.

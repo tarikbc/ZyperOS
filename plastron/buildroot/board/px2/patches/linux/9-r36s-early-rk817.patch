@@ -1,0 +1,156 @@
+From: plastron
+Subject: [PATCH] mfd: rk8xx-i2c: an option to register it, its regulators and
+ the RK3x I2C bus at subsys_initcall
+
+On a board whose panel takes its power from the RK817 (the R36S and the
+boards on its card: vcc_lcd, an LDO of the PMIC), the panel's driver is
+probed before the PMIC exists. All of these are ordinary drivers, and the
+link order is gpu/, then mfd/, then i2c/ (drivers/Makefile), so the panel
+asks for its supply first, gets -EPROBE_DEFER, and waits on the deferred
+list. Deferred devices are probed again only from late_initcall
+(deferred_probe_initcall, drivers/base/dd.c), at the very end of the
+kernel's start.
+
+Measured on an R36S (panel 4v22), in seconds after the kernel's start: the
+RK817's devices come up at 0.22 to 0.26, the late initcalls begin at 0.30,
+and the panel's driver binds at 0.327. On the GKD Pixel 2, whose panel has
+a fixed regulator (registered at subsys_initcall, drivers/regulator/fixed.c),
+the same driver binds at 0.146. The panel's power-on begins at that bind
+(6-px2-drm-rockchip-async-client-setup.patch) and takes about half a second
+of fixed delays, so the R36S's first picture comes 0.18 s later for the
+order alone.
+
+MFD_RK8XX_I2C_EARLY registers the three drivers that make the PMIC's
+regulators one initcall level sooner, as fixed regulators are: i2c-rk3x
+(the bus), rk8xx-i2c (the PMIC) and rk808-regulator. Their own needs are
+there by then: the clocks (CLK_OF_DECLARE), the pins and the GPIO bank of
+the PMIC's interrupt (postcore_initcall), the I2C core (postcore_initcall)
+and the regulator core (core_initcall). If one of them were not, the probe
+would be deferred as it is today, no worse. The PMIC's other parts (RTC,
+charger, power key, codec) keep their own drivers' level.
+
+An option, off unless a board's config asks: mainline declined
+subsys_initcall for i2c-rk3x twice, for a PMIC in 2014
+("i2c-rk3x: move setup to the earlier subsys initcall",
+https://lists.infradead.org/pipermail/linux-rockchip/2014-September/000330.html)
+and in 2016 ("i2c: rk3x: init module as subsys call",
+https://lore.kernel.org/all/20160105100110.GB1525@katana/T/), as an
+ordering hack where deferred probing is the mechanism. Deferred probing does give a working
+panel here; what it cannot give is the panel's power-on begun before the
+end of the kernel's start. So this stays a board's choice, and a board
+whose panel has a fixed supply (the Pixel 2) keeps the order it has.
+---
+ drivers/i2c/busses/i2c-rk3x.c       | 19 +++++++++++++++++++
+ drivers/mfd/Kconfig                 | 18 ++++++++++++++++++
+ drivers/mfd/rk8xx-i2c.c             | 16 ++++++++++++++++
+ drivers/regulator/rk808-regulator.c | 15 +++++++++++++++
+ 4 files changed, 68 insertions(+)
+
+--- a/drivers/i2c/busses/i2c-rk3x.c
++++ b/drivers/i2c/busses/i2c-rk3x.c
+@@ -1406,7 +1406,26 @@
+ 	},
+ };
+ 
++/*
++ * With MFD_RK8XX_I2C_EARLY, one initcall level sooner (see its help text):
++ * the PMIC on this bus then has its regulators registered before the
++ * drivers that take power from them first ask.
++ */
++#ifdef CONFIG_MFD_RK8XX_I2C_EARLY
++static int __init rk3x_i2c_driver_init(void)
++{
++	return platform_driver_register(&rk3x_i2c_driver);
++}
++subsys_initcall(rk3x_i2c_driver_init);
++
++static void __exit rk3x_i2c_driver_exit(void)
++{
++	platform_driver_unregister(&rk3x_i2c_driver);
++}
++module_exit(rk3x_i2c_driver_exit);
++#else
+ module_platform_driver(rk3x_i2c_driver);
++#endif
+ 
+ MODULE_DESCRIPTION("Rockchip RK3xxx I2C Bus driver");
+ MODULE_AUTHOR("Max Schwarz <max.schwarz@online.de>");
+--- a/drivers/mfd/Kconfig
++++ b/drivers/mfd/Kconfig
+@@ -1395,7 +1395,25 @@
+ 	  This driver provides common support for accessing the device
+ 	  through I2C interface. The device supports multiple sub-devices
+ 	  including interrupts, RTC, LDO & DCDC regulators, and onkey.
++
++config MFD_RK8XX_I2C_EARLY
++	bool "RK8xx on I2C, its regulators and the RK3x I2C bus one initcall level sooner"
++	depends on MFD_RK8XX_I2C=y && REGULATOR_RK808=y && I2C_RK3X=y
++	help
++	  Registers the RK3x I2C bus driver, the RK8xx I2C driver and the
++	  RK808 regulator driver at subsys_initcall, as fixed regulators
++	  are, and no longer with the ordinary drivers.
++
++	  For a board whose panel takes its power from the PMIC. The
++	  display drivers are linked before mfd/ and i2c/, so without this
++	  the panel's driver asks for its supply before the PMIC exists and
++	  is deferred, and deferred devices are probed again only from
++	  late_initcall: the panel's power-on then begins at the very end of
++	  the kernel's start. On a board whose panel has a fixed supply it
++	  changes the order for no gain.
+ 
++	  If unsure, say N.
++
+ config MFD_RK8XX_SPI
+ 	tristate "Rockchip RK806 Power Management Chip"
+ 	depends on SPI && OF
+--- a/drivers/mfd/rk8xx-i2c.c
++++ b/drivers/mfd/rk8xx-i2c.c
+@@ -275,7 +275,23 @@
+ 	.probe = rk8xx_i2c_probe,
+ 	.shutdown  = rk8xx_i2c_shutdown,
+ };
++
++/* With MFD_RK8XX_I2C_EARLY, one initcall level sooner (see its help text) */
++#ifdef CONFIG_MFD_RK8XX_I2C_EARLY
++static int __init rk8xx_i2c_driver_init(void)
++{
++	return i2c_add_driver(&rk8xx_i2c_driver);
++}
++subsys_initcall(rk8xx_i2c_driver_init);
++
++static void __exit rk8xx_i2c_driver_exit(void)
++{
++	i2c_del_driver(&rk8xx_i2c_driver);
++}
++module_exit(rk8xx_i2c_driver_exit);
++#else
+ module_i2c_driver(rk8xx_i2c_driver);
++#endif
+ 
+ MODULE_LICENSE("GPL");
+ MODULE_AUTHOR("Chris Zhong <zyw@rock-chips.com>");
+--- a/drivers/regulator/rk808-regulator.c
++++ b/drivers/regulator/rk808-regulator.c
+@@ -2193,7 +2193,22 @@
+ 	},
+ };
+ 
++/* With MFD_RK8XX_I2C_EARLY, one initcall level sooner (see its help text) */
++#ifdef CONFIG_MFD_RK8XX_I2C_EARLY
++static int __init rk808_regulator_driver_init(void)
++{
++	return platform_driver_register(&rk808_regulator_driver);
++}
++subsys_initcall(rk808_regulator_driver_init);
++
++static void __exit rk808_regulator_driver_exit(void)
++{
++	platform_driver_unregister(&rk808_regulator_driver);
++}
++module_exit(rk808_regulator_driver_exit);
++#else
+ module_platform_driver(rk808_regulator_driver);
++#endif
+ 
+ MODULE_DESCRIPTION("Rockchip RK80x/RK81x PMIC series regulator driver");
+ MODULE_AUTHOR("Tony xie <tony.xie@rock-chips.com>");
