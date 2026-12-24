@@ -1466,6 +1466,45 @@ mod tests {
         assert_eq!(writable_in(&usb, "/dev/sdb", 250059350016), Ok(()));
     }
 
+    /// One disk of each kind, alone on the list: which may be written, which is
+    /// shown as fixed and never written, and which is not there at all
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn each_kind_of_disk_alone() {
+        #[derive(Debug, PartialEq)]
+        enum Is { Card, Fixed, NotThere }
+        let disk = |name: &str, rm: bool, tran: &str| format!(
+            r#"{{"blockdevices": [{{"name":"{name}","path":"/dev/{name}","size":62534975488,"rm":{rm},"tran":{tran},"ro":false,"type":"disk","vendor":null,"model":"A disk","label":null,"fstype":null,"mountpoint":null,"mountpoints":[null]}}]}}"#);
+        for (what, name, rm, tran, sd, want) in [
+            ("a card in a USB reader", "sdb", true, r#""usb""#, false, Is::Card),
+            // The kernel says RM 0 for these: the card is known by its type
+            ("a card in the computer's own slot", "mmcblk0", false, r#""mmc""#, true, Is::Card),
+            ("the same, on an lsblk with no name for that bus", "mmcblk0", false, "null", true, Is::Card),
+            ("soldered eMMC", "mmcblk0", false, r#""mmc""#, false, Is::NotThere),
+            ("a USB hard drive", "sdb", false, r#""usb""#, false, Is::Fixed),
+            ("a removable disk with no bus name", "sdb", true, "null", false, Is::Fixed),
+            ("a removable SATA disk", "sdb", true, r#""sata""#, false, Is::Fixed),
+            ("a removable SAS disk", "sdb", true, r#""sas""#, false, Is::Fixed),
+            ("a removable NVMe disk", "nvme1n1", true, r#""nvme""#, false, Is::Fixed),
+            ("a disk with no bus name", "sdb", false, "null", false, Is::NotThere),
+            ("a SATA disk", "sdb", false, r#""sata""#, false, Is::NotThere),
+            ("a SAS disk", "sdb", false, r#""sas""#, false, Is::NotThere),
+            ("an NVMe disk", "nvme1n1", false, r#""nvme""#, false, Is::NotThere),
+        ] {
+            let cards = system::cards_in(&disk(name, rm, tran), &|_| sd);
+            let is = match cards.as_slice() {
+                [] => Is::NotThere,
+                [c] if c.fixed => Is::Fixed,
+                _ => Is::Card,
+            };
+            assert_eq!(is, want, "{what}");
+            assert_eq!(writable_in(&cards, &format!("/dev/{name}"), 62534975488).is_ok(), want == Is::Card, "{what}");
+        }
+        for none in [r#"{"blockdevices": []}"#, "{}", ""] {
+            assert!(system::cards_in(none, &|_| true).is_empty(), "{none:?}");
+        }
+    }
+
     /// A system on btrfs whose whole disk is at a folder in /mnt too, the one
     /// mount lsblk's MOUNTPOINT names; and a card mounted at /mnt by hand
     #[cfg(target_os = "linux")]
