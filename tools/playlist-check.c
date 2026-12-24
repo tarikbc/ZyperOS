@@ -293,8 +293,25 @@ static void kept(const char *card)
 	CHECK(at == 1, "%d playlists of that name after a change of capitals", (int)at);
 	CHECK(pl_read(card, "Late Mix", &l) && l.n == 1 && !strcmp(l.songs[0], "Music/A/one.mp3"), "its songs after it: %d", l.n);
 	pl_free(&l);
-	CHECK(!pl_exists(card, "Late Mix~"), "the name it went by is on the card still");
+	CHECK(!pl_exists(card, "Late Mix.renaming"), "the name it went by is on the card still");
 	CHECK(pl_delete(card, "Late Mix"), "that list deleted");
+
+	/* The power cut between the two steps of that rename: the list is whole
+	 * under the name between, and gets its own when the lists are named */
+	CHECK(pl_add(&l, "Music/A/one.mp3") && pl_add(&l, "Music/B/two.mp3") && pl_write(card, "Cut Short.renaming", &l), "a list left under the name between");
+	pl_free(&l);
+	for (i = 0, at = 0, n = pl_names(card, names, 8); i < n; i++) {
+		if (!strcmp(names[i], "Cut Short")) at++;
+		CHECK(strcmp(names[i], "Cut Short.renaming"), "a name between is listed as a playlist");
+	}
+	CHECK(at == 1 && !pl_exists(card, "Cut Short.renaming"), "a rename that a power cut stopped was not finished");
+	CHECK(pl_read(card, "Cut Short", &l) && l.n == 2 && !strcmp(l.songs[1], "Music/B/two.mp3"), "its songs after it: %d", l.n);
+	/* Cut a step later: the list has its own name, and the one between goes */
+	CHECK(pl_write(card, "Cut Short.renaming", &l), "the name between again");
+	pl_free(&l);
+	pl_names(card, names, 8);
+	CHECK(pl_exists(card, "Cut Short") && !pl_exists(card, "Cut Short.renaming"), "a name between stayed beside the list's own");
+	CHECK(pl_delete(card, "Cut Short"), "that list deleted");
 
 	/* A file not read whole (not text; past 8 MB) shows what was read and
 	 * is never written: the file is as it was */
