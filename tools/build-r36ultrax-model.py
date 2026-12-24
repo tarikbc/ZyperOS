@@ -224,19 +224,32 @@ floor=smoothed([-6.0,2.5],[18.8,THIN],1.2)
 # The floor's half width: 7.9 at the grips' tops, 14.6 at the bottom edge, and
 # wider again over their tops, where the grips' inner corners are cut away
 wall=smoothed([-H/2,.8,4.0],[14.6,7.9,10.5],1.2)
-# GUESS: how wide the grips' inner sides are, floor to back: they lie flatter
-# towards the bottom edge, where each grip is a round pod (the bottom's photo)
+# How wide the grips' inner sides are, floor to back (GUESS at their tops)
 slope=smoothed([-H/2,0],[13.0,8.0])
+# Each grip is a round pod, by its outline in the bottom's photo: it leaves the
+# floor steeply and rounds over into its back (POD_IN: 1 a straight side,
+# more a rounder one), and 15 mm out from the middle it begins to fall away,
+# slowly and then fast, to meet the seam at the side (POD_N: 2 an ellipse, more
+# a squarer one). With a camera fitted to that photo's ports, sticks and glass
+# and the two widths taken as one, the outline lies within 1.3 mm of the real
+# one, 0.5 on the average
+POD_IN,POD_X,POD_N=2.6,15.0,4.3
+def on_grips(z):
+    # 1 on the grips, 0 on the thin part over them
+    t=np.clip((9-z)/14,0,1); return t*t*(3-2*t)
 def deep(x,z):
-    t=np.clip((np.abs(x)-wall(z))/slope(z),0,1); t=t*t*(3-2*t)
-    return floor(z)*(1-t)+grip(z)*t
+    u=np.clip((np.abs(x)-wall(z))/slope(z),0,1)
+    full=floor(z)+(grip(z)-floor(z))*(1-(1-u)**POD_IN)
+    v=np.clip((np.abs(x)-POD_X)/(W/2-POD_X),0,1)
+    side=PARTING+(full-PARTING)*(1-v**POD_N)**(1/POD_N)
+    return full+(side-full)*on_grips(z)
 def edge_round(x,z):
     # How round the back's edge is: 1.4 on the thin part and on the floor, and
-    # on the grips over half of what stands behind the seam, 6.6 at the waist
-    # and 9.8 at their fullest (GUESS, by the bottom's and the sides' photos)
-    t=np.clip((9-z)/14,0,1); t=t*t*(3-2*t)
-    u=np.clip((np.abs(x)-wall(z))/slope(z),0,1)
-    return 1.4+(.55*(grip(z)-PARTING)-1.4)*t*u
+    # at the grips' bottom ends over half of what stands behind the seam, 9.8
+    # at their fullest (GUESS, by the sides' photos); at the sides the pod is
+    # round already, so never more than stands behind the seam there
+    u=np.clip((np.abs(x)-wall(z))/slope(z),0,1); u=u*u*(3-2*u)
+    return np.minimum(1.4+(.55*(grip(z)-PARTING)-1.4)*on_grips(z)*u,np.clip(deep(x,z)-PARTING,0,None))
 def back(x,z,d):
     """The back's depth at (x, z), d in from the outline"""
     full=deep(x,z); r=edge_round(x,z); t=np.clip(r-d,0,None)
@@ -268,7 +281,7 @@ def shell_body():
     for a in np.radians(np.linspace(0,90,5)):
         p=ring(f*(1-math.sin(a))); rings.append((p,np.full(len(p),f*(1-math.cos(a)))))
     p=ring(0); rings.append((p,np.full(len(p),PARTING-.6)))
-    for d in (0,.05,.2,.5,.9,1.4,2.0,2.8,3.7,4.7,5.9,7.3,8.7,LAST):
+    for d in (0,.02,.08,.2,.45,.85,1.4,2.0,2.8,3.7,4.7,5.9,7.3,8.7,LAST):
         p=ring(d); rings.append((p,back(p[:,0],p[:,1],d)))
     n=len(rings[0][0]); assert all(len(p)==n for p,_ in rings)
     verts=[(x,FRONT+y,z) for p,ys in rings for (x,z),y in zip(p,ys)]
@@ -579,7 +592,6 @@ plate_('Label',pw_,ph_,BACK-.4,BACK-.12,label)
 # Six screws: four in the thin part, two deep in the grips' bottom ends
 for x,z in [(-44.4,65.4),(44.4,65.4),(-44.3,19.8),(44.3,19.8),(-41.9,-62.4),(41.9,-62.4)]:
     y=FRONT+float(deep(x,z)); low=z<0; far=8.0 if low else 1.0
-    if low: y-=1.4   # the back is round here: the well's mouth, not the grip's fullest
     cut(body,cylinder('Screw well',2.5 if low else 2.1,2*far,(x,y,z),deepgreen if low else shell,bevel=0))
     cylinder('Screw',1.8,.6,(x,y-far+.3,z),screw,bevel=.15)
     cylinder('Screw socket',.8,.1,(x,y-far+.62,z),black,bevel=0)
