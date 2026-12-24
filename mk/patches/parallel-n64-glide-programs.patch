@@ -1,0 +1,40 @@
+parallel_n64 (libretro/parallel-n64 334998e), Glide64: free_combiners walks
+its list of shader programs without moving on, so it deletes the first one as
+many times as there are programs and none of the others. The shaders each
+program was made from are never deleted either. RetroArch takes its GL context
+down with the game; Diatom's own context shares the objects of the game's and
+stays, so they all stay in the graphics driver: about 20 programs and 20
+shaders a game, most of the 4 MB that each start of Super Mario 64 left behind
+on an R36S.
+
+The programs are deleted one by one, and the shaders with them, as
+parallel-n64's master does for the programs and the fragment shaders.
+
+--- a/glide2gl/src/Glitch64/glitch64_combiner.c
++++ b/glide2gl/src/Glitch64/glitch64_combiner.c
+@@ -522,6 +522,8 @@
+ 
+    glLinkProgram(shader->program_object);
+    check_link(shader->program_object);
++   /* The program keeps it until the program is deleted */
++   glDeleteShader(fragshader);
+    glUseProgram(shader->program_object);
+ 
+    shader_find_uniforms(shader);
+@@ -754,11 +756,16 @@
+       {
+          if (glIsProgram(s->program_object))
+             glDeleteProgram(s->program_object);
++         s++;
+       }
+ 
+       free(shader_programs);
+    }
+ 
++   if (vertex_shader_object)
++      glDeleteShader(vertex_shader_object);
++   vertex_shader_object = 0;
++
+    if (fragment_shader)
+       free(fragment_shader);
+ 

@@ -23,13 +23,15 @@
 # The result is checked before it is installed, as build-flycast2021.sh does:
 # no unversioned undefined symbol (it would not dlopen) but OpenGL ES's own.
 #
-# Two patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
+# Three patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
 # aarch64 dynarec encoded an AND's immediate inside assert(), which this
 # release build (NDEBUG) drops, so SDL/SDR stored through a broken address
 # and Conker's Bad Fur Day crashed. mk/patches/parallel-n64-free-rom-on-unload.patch:
 # retro_unload_game never freed the ROM image, so every N64 game left its
-# ROM's size behind in Diatom (parallel-n64's master, 352e808c). The patches
-# say more. mk/core-stamp.sh stamps the core with them, so a core built
+# ROM's size behind in Diatom (parallel-n64's master, 352e808c).
+# mk/patches/parallel-n64-glide-programs.patch: Glide64 deleted one of its
+# shader programs as a game ended, and left the rest in Diatom's GL driver. The
+# patches say more. mk/core-stamp.sh stamps the core with them, so a core built
 # without them is never put on a card.
 #
 # And the libco every cothread core here is built with (mk/libco-aarch64.sh,
@@ -67,7 +69,11 @@ rm -rf "$SRC/parallel-n64-$PIN"
 tar -xzf "$TAR" -C "$SRC"
 (cd "$SRC/parallel-n64-$PIN" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-andimm64-genimm.patch" &&
- patch -s -p1 < "$ROOT/mk/patches/parallel-n64-free-rom-on-unload.patch")
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-free-rom-on-unload.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide-programs.patch")
+# What a game's shader programs leave in the GL driver: the source
+# before the glide-programs patch fails here
+sh "$ROOT/mk/n64-glide-programs-check.sh" "$SRC/parallel-n64-$PIN"
 sh "$ROOT/mk/libco-aarch64.sh" install "$SRC/parallel-n64-$PIN/libretro-common/libco/aarch64.c"
 
 docker run --rm --platform linux/arm64 -v "$SRC/parallel-n64-$PIN:/src" -w /src \
