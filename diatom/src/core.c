@@ -928,6 +928,9 @@ void diatom_core_stop(diatom_core *c)
 			c->deinit();
 			c->initialized = false;
 		}
+		/* Its context last: a core may delete its GL objects only as it
+		 * ends, and both N64 cores do (hw.c) */
+		diatom_hw_end();
 		/* And the core that runs one game per load is put down and
 		 * unloaded; the registry opens it again for its next game. Its
 		 * option table goes first: it borrows the library's strings. */

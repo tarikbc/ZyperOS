@@ -176,15 +176,26 @@ bool diatom_hw_start(diatom_core *c)
 
 void diatom_hw_unload(void)
 {
-	/* After retro_unload_game, as RetroArch does it, and with the context
-	 * still current. Before it, flycast2021 stopped drawing at once, its
-	 * emulation thread waited on a frame that never came, and the unload
-	 * waited on that thread: Quit hung (2026-11-04). */
+	/* After retro_unload_game, and with the context still current. Before
+	 * it, flycast2021 stopped drawing at once, its emulation thread waited
+	 * on a frame that never came, and the unload waited on that thread:
+	 * Quit hung (2026-11-04). */
 	if (!g_live) return;
 	/* A Vulkan core's queue idle first; the images the port shows let go
 	 * after the core's own things, and its device and the instance last */
 	if (g_vulkan) diatom_vk_idle();
 	if (g_hw.context_destroy) g_hw.context_destroy();
+}
+
+void diatom_hw_end(void)
+{
+	/* After retro_deinit, as RetroArch does it. Both N64 cores end their
+	 * emulation there, and delete their GL objects as it ends. The context
+	 * went before it until 2026-12-24, so those deletes reached none, and
+	 * the core's objects are shared with the port's own context, which
+	 * stays: every program, shader and texture of an N64 game stayed in
+	 * the driver until Diatom itself ended, 4 to 9 MB a start. */
+	if (!g_live) return;
 	diatom_port_gpu_end();
 	if (g_vulkan) diatom_vk_end();
 	g_vulkan = false;
