@@ -178,6 +178,9 @@ int lyrrun_step(unsigned now)
 			if (keep(j->lrc, words)) { g_st.landed = true; next(&g_st.found); }
 			else next(&g_st.failed);
 			free(words);
+		} else if (kind == LF_BAD) {
+			/* No answer about the song: asked about again at the next run */
+			next(&g_st.failed);
 		} else {
 			snprintf(g_st.none, sizeof g_st.none, "%s", j->song);
 			next(&g_st.missing);

@@ -209,6 +209,14 @@ int main(void)
 	CHECK(begin(j, 3, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
 	run(&st, 500, none, sizeof none);
 	CHECK(!st.problem[0] && st.failed == 1 && st.missing == 1 && st.found == 1, "one failure in three: %d %d %d", st.failed, st.missing, st.found);
+	/* A reply that is none of LRCLIB's (a network's own page) is no answer: a failure,
+	 * and the song is not said to have no words */
+	job(&j[0], "A"); job(&j[1], "B");
+	script((answer[]){ { 200, "<html>Sign in to this network</html>" }, { 200, SYNCED } }, 2);
+	CHECK(begin(j, 2, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
+	run(&st, 500, none, sizeof none);
+	CHECK(st.failed == 1 && st.found == 1 && st.missing == 0 && !none[0] && access(j[0].lrc, F_OK) != 0,
+	      "another page for a reply: %d failed, %d missing, said none: '%s'", st.failed, st.missing, none);
 	/* A song with no artist is asked about by nobody */
 	job(&j[0], "A");
 	j[0].artist[0] = '\0';
