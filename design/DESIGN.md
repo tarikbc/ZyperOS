@@ -1852,7 +1852,7 @@ It is another thing only where its reason stands:
 
 | Where | What differs | Why |
 |---|---|---|
-| A game, and the tutorial | every button is its own | the game reads the pad, and a lesson takes the button it teaches |
+| A game, its pad on a friend's phone (Player 2), and the tutorial | every button is its own | the game reads the pad, and a lesson takes the button it teaches |
 | The keyboard (11.5) | X shift, Y the symbols, START Done | the pad types |
 | A menu in a game (11.28), and MP4's MENU | X is **Quit**, from any row and any page of it: Cheats, Core Settings, Player 2, Link Cable | leaving is the most used thing there |
 | MP4's player | Y is the play mode or the speed, L1/R1 the track, and over a video X locks the screen (over a song and a book X is Details, with Lock Screen in it) | a player's transport |
