@@ -66,6 +66,12 @@ One of our own, not from that stack
       place, every ">>" writer's next line leaves zeros behind it. The
       Pixel 2, R36S and G350 carry the same fix for 7.1.2
       (board/px2/patches/linux/1-upstream-v7.4-0003-*).
+  0164-drm-sun4i-the-lcd-tcon-gamma-table.patch  written here, for Screen
+      Colors and Night Mode: the LCD timing controller's 256-entry table as
+      the CRTC's GAMMA_LUT, loaded at the vblank. Its place, its entries and
+      its enable bit are as Allwinner's own driver for this chip has them
+      (lowlevel_v33x, tcon_gamma). Goes on after 0002 and 0161. Applies with
+      patch -F0; not run on a unit yet.
 
 The firmware
   linux-rg35xxsp.config's CONFIG_EXTRA_FIRMWARE names five files, and none is

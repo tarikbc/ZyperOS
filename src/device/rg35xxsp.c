@@ -20,9 +20,10 @@
  *   "Speaker Switch" (rg35xxsp_levels.h), set once at the start;
  * - its backlight is the device tree's pwm-backlight, 0..2499 (the twelve
  *   rungs in rg35xxsp_levels.h), not the Pixel 2's 0..255;
- * - its kernel has no gamma table (mainline sun4i-drm has no DRM
- *   GAMMA_LUT and does not build the sunxi node, /dev/disp), so it has
- *   no Screen Colors or Night Mode rows;
+ * - its gamma table is the LCD timing controller's, the CRTC's GAMMA_LUT by
+ *   kernel patch 0164: Screen Colors and Night Mode, with no Saturation (no
+ *   knob for it in this kernel) and no dimming under a floor (the backlight
+ *   goes as low as its rungs need). A table loads at the vblank: no blink;
  * - its charger and gauge are the AXP717's (axp20x-usb and axp20x-battery),
  *   not the RK817's;
  * - its radio is on the board: the RTL8821CS, so wlan0 gone is Wi-Fi off,
@@ -280,6 +281,9 @@ extern bool g_port_menu;
 
 /* While this process holds the display (below, after the levels) */
 static bool display_held;
+/* The player's Screen Colors and Night Mode on the display's gamma table,
+ * while this process holds the display */
+static void display_gamma(const char *when);
 /* The first frame is up and the splash ended (plat_present): a video init
  * after it is the launcher's own again, after a game in its own process */
 static bool video_shown;
@@ -295,6 +299,7 @@ static void take_from_splash(void)
 	fprintf(stderr, "video: took the display from the splash in %u ms\n",
 	        (unsigned)(SDL_GetTicks() - t0));
 	display_held = true;
+	display_gamma("taking the display from the splash");
 	/* On the kernel's clock, beside the splash's "panel lit", so the boot
 	 * from power to shelf reads off one log. */
 	{
@@ -326,6 +331,7 @@ static bool take_back(unsigned max_ms, int *err)
 		fprintf(stderr, "video: the display was free %d ms after the game; took it back\n",
 		        waited);
 	display_held = true;
+	display_gamma("taking the display back");
 	/* With no panel found (said once, at the start), nothing to light */
 	lit = px_panel.crtc ? displayback_relight(drm_fd, &px_panel) : 0;
 	if (lit > 0)
@@ -710,8 +716,10 @@ bool plat_video_init(void)
 	/* Again after a game in its own process (src/launch_screen.c's fallback,
 	 * when the resident refused the game or died in it): no splash holds the
 	 * display now, so it is this process's at once. */
-	if (video_shown && drm_fd >= 0 && ioctl(drm_fd, PX_DRM_IOCTL_SET_MASTER, 0) == 0)
+	if (video_shown && drm_fd >= 0 && ioctl(drm_fd, PX_DRM_IOCTL_SET_MASTER, 0) == 0) {
 		display_held = true;
+		display_gamma("taking the display back after a game in its own process");
+	}
 
 	if (SDL_GetRendererInfo(ren, &ri) == 0)
 		fprintf(stderr, "renderer: %s, driver: %s, vsync %s, panel %dx%d\n",
@@ -1291,6 +1299,20 @@ static void usb_volume_create(void)
  * Standard until plat_settings_init reads the saved ones */
 static panelgamma_color screen_color;
 
+/* The backlight makes all of the light here, so the table is the one from its
+ * floor up at every brightness: the colors alone, none in Standard */
+static void display_gamma(const char *when)
+{
+	int n;
+
+	if (drm_fd < 0 || !display_held) return;
+	n = panelgamma_apply_color(drm_fd, PANELGAMMA_FLOOR, &screen_color);
+	if (n > 0)
+		fprintf(stderr, "video: the display's gamma table set, %s\n", when);
+	else if (n < 0)
+		fprintf(stderr, "video: could not set the display's gamma table, %s\n", when);
+}
+
 /* The kept colors (night 0) and Night Mode as kept, with its nights about
  * now (src/nightmode.h): what the file says. Night Warmth's list shows its
  * cursor's warmth meanwhile (night_preview), which nothing else sees. */
@@ -1369,6 +1391,7 @@ static void screen_colors_load(void)
 	screen_color = screen_want;
 	screen_held = false;
 	screen_loaded_at = SDL_GetTicks();
+	display_gamma("Screen Colors");
 }
 
 void plat_screen_colors_tick(bool now)

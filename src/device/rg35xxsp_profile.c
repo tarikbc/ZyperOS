@@ -112,11 +112,9 @@ const device_profile device_profile_rg35xxsp = {
 	 * is built in, so no adapter shares the port and nothing is unplugged
 	 * for the cable (the Pixel 2's and R36S's shared port is not this) */
 	.usb_shared_port = false,
-	/* This kernel has no gamma table: mainline sun4i-drm has no DRM
-	 * GAMMA_LUT and does not build the sunxi node (/dev/disp), so the
-	 * Screen Colors and Night Mode rows would offer controls that do
-	 * nothing. */
-	.screen_colors = false,
+	/* The LCD timing controller's gamma table (kernel patch 0164), not
+	 * seen on a unit yet */
+	.screen_colors = true,
 	.wifi = DEV_WIFI_BUILTIN,
 	.pwron = &PWRON_AXP717,
 	.thermal_zones = rg35xxsp_zones,

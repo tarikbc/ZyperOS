@@ -27,6 +27,7 @@
 0161-drm-sun4i-gate-the-display-pipeline-across-system-suspend.patch
 0162-pinctrl-sunxi-release-the-lcd0-pads-while-the-panel-is-off.patch
 0163-asoc-sun4i-codec-suspend-the-codec-and-switch-the-amplifier-supply.patch
+0164-drm-sun4i-the-lcd-tcon-gamma-table.patch
 0200-h700-update-opps.patch
 0204-dts-Enable-hdmi-sound.patch
 0210-h616-cpu-opp-mark-480MHz-as-suspend-opp.patch
