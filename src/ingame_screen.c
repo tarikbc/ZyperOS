@@ -3276,6 +3276,11 @@ void game_lid(app *a)
 	paused_backdrop(a, frame, 0.0f);
 	plat_present();
 	while (!want_quit && a->running) {
+		/* As every screen over a paused game: the Link Cable's beat goes
+		 * on, and a transfer or Sync at work says so (task_note), which
+		 * is what keeps the shut handheld awake for it. Before the poll,
+		 * whose lid frame asks. */
+		tick_theme(a);
 		plat_input_poll(&a->in);
 		mp4_poll();
 		aout_apply(false);

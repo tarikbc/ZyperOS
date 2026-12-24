@@ -3186,6 +3186,7 @@ build-native/idle-check: tools/idle-check.c src/idle.c src/idle.h src/chargedark
 # so a write can fail as the kernel's does.
 check-lid: build-native/lid-check
 	@./build-native/lid-check
+	@python3 tools/lid-holds-check.py
 
 build-native/lid-check: tools/lid-check.c src/lid.c src/lid.h FORCE
 	@mkdir -p build-native
