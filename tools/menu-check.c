@@ -999,15 +999,15 @@ static void zyperos_menu_online(void)
 	ck(PM_TOUR == PM_REPORT - 1 && sys_menu_tab_of(PM_TOUR) == PT_HELP,
 	   "and sits in Help, over Report a Bug");
 
-	/* Developer Tools (src/devtools.h, DESIGN.md 11.80): System's last row,
+	/* Developer Tools (src/devtools.h, DESIGN.md 11.80): on System,
 	 * there only while Developer Mode is on, its name in English as its
 	 * pages are; A opens it. Built with Developer Mode on, as every row
 	 * here is (no_devtools false) */
 	printf("the Developer Tools row:\n");
 	ck(!strcmp(rows[PM_DEVTOOLS].label, "Developer Tools"), "it is there with Developer Mode on");
 	ck(rows[PM_DEVTOOLS].live && !rows[PM_DEVTOOLS].value, "live, and nothing in its value column");
-	ck(PM_DEVTOOLS == PM_DEVELOPER + 1 && PM_DEVTOOLS == PM_CONTROLS - 1 && sys_menu_tab_of(PM_DEVTOOLS) == PT_SYSTEM,
-	   "and closes System, under Developer Mode");
+	ck(PM_DEVTOOLS == PM_ABOUT + 1 && PM_DEVTOOLS == PM_DEVELOPER - 1 && sys_menu_tab_of(PM_DEVTOOLS) == PT_SYSTEM,
+	   "and sits on System, between About ZyperOS and Developer Mode");
 	ck(b.sound[PM_DEVTOOLS] == 0, "a row that opens a screen is plain");
 	{
 		/* Help and System's end, with and without Tests and Fixes and
@@ -1031,9 +1031,9 @@ static void zyperos_menu_online(void)
 				ck(ok, "Help: Controls, Show Tutorial, Report a Bug, Suggest an Idea, and Tests and Fixes "
 				   "where the image can check a test");
 				tn = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
-				ck(tn > 3 && (!dev || tab[tn - 1] == PM_DEVTOOLS) && tab[tn - 1 - dev] == PM_DEVELOPER &&
+				ck(tn > 3 && tab[tn - 1] == PM_DEVELOPER && (!dev || tab[tn - 2] == PM_DEVTOOLS) &&
 				   tab[tn - 2 - dev] == PM_ABOUT && tab[tn - 3 - dev] == PM_CHANNEL,
-				   "System ends: Update Channel, About ZyperOS, Developer Mode, then Developer Tools");
+				   "System ends: Update Channel, About ZyperOS, Developer Tools while Developer Mode is on, then Developer Mode");
 			}
 		u.no_board_tests = false;
 		u.no_devtools = true;
@@ -1073,9 +1073,9 @@ static void zyperos_menu_online(void)
 	ck(!strcmp(rows[PM_CHANNEL].label, "Update Channel"), "it is there");
 	ck(rows[PM_CHANNEL].live && !strcmp(val(&rows[PM_CHANNEL]), "Stable"), "live, and Stable as it ships");
 	ck(b.sound[PM_CHANNEL] == MENU_SND_RING, "a switch's sound, round its two values");
-	ck(sys_menu_tab_of(PM_CHANNEL) == PT_SYSTEM && PM_CHANNEL == PM_ABOUT - 1 && PM_DEVELOPER == PM_ABOUT + 1 &&
-	   PM_DEVTOOLS == PM_DEVELOPER + 1,
-	   "and sits on System, over About ZyperOS, Developer Mode and Developer Tools");
+	ck(sys_menu_tab_of(PM_CHANNEL) == PT_SYSTEM && PM_CHANNEL == PM_ABOUT - 1 &&
+	   PM_DEVELOPER == PM_CONTROLS - 1,
+	   "and sits on System, over About ZyperOS; Developer Mode closes the tab");
 	u.update_test = true;
 	n = sys_menu_build(&u, rows, &b, &heading);
 	ck(!strcmp(val(&rows[PM_CHANNEL]), "Test"), "Test says Test");
@@ -1085,7 +1085,7 @@ static void zyperos_menu_online(void)
 	ck(n == PM_ROWS - 2 && !has_label(rows, n, "System Update") && !has_label(rows, n, "Update Channel"),
 	   "a card without the program has neither row");
 
-	/* Developer Mode, in System under About ZyperOS (2026-12-19): a development
+	/* Developer Mode, System's last row (2026-12-19): a development
 	 * image's a switch, on or off (src/usblink.h); a release image's, there
 	 * once it is unlocked, opens its page and has no value. Built without
 	 * System Update from here, as the card above left it. */

@@ -99,7 +99,7 @@
 /* Developer Mode above System Update, on a development image only: the USB link and
  * its SSH always on with the cable in, rather than the question a computer
  * gets (src/usblink.h). My pick in the USB lab, 2026-11-05. */
-/* PM_DEVTOOLS is Developer Tools, System's last row, under About ZyperOS:
+/* PM_DEVTOOLS is Developer Tools, on System under About ZyperOS:
  * the pages for debugging ZyperOS on the handheld (src/devtools.h, DESIGN.md
  * 11.80), there only while Developer Mode is on (`no_devtools`), so a player
  * who never unlocks it sees no new row. Beside the handheld's facts
@@ -187,10 +187,10 @@ typedef enum {
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS, PM_THROTTLE,
-	/* Developer Mode under About ZyperOS, near System's end (2026-12-19: in
-	 * System, no value on a release image, where it only opens its page),
-	 * and Developer Tools under it, there only while it is on */
-	PM_STORAGE, PM_UPDATE, PM_CHANNEL, PM_ABOUT, PM_DEVELOPER, PM_DEVTOOLS,
+	/* Developer Mode is System's last row (2026-12-19: no value on a release
+	 * image, where it only opens its page), Developer Tools over it, there
+	 * only while it is on */
+	PM_STORAGE, PM_UPDATE, PM_CHANNEL, PM_ABOUT, PM_DEVTOOLS, PM_DEVELOPER,
 	/* Help */
 	PM_CONTROLS, PM_TOUR, PM_REPORT, PM_IDEA, PM_BOARDTEST,
 	PM_ROWS

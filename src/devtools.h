@@ -4,7 +4,7 @@
 
 /* Developer Tools (DESIGN.md 11.80, 2026-12-11):
  * pages for debugging and growing ZyperOS on the handheld itself, behind
- * MENU > System's last row, which is there only while Developer Mode is on
+ * MENU > System's row over Developer Mode, which is there only while Developer Mode is on
  * (src/devmode.h). A player who never unlocks Developer Mode sees nothing
  * of it.
  *

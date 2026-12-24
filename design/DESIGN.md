@@ -1751,13 +1751,13 @@ where it was.)*
 | **Display** | Appearance, Theme, Home Screen, System Order, Home Systems, Game Names (11.71), Battery Icon, Screensaver, Shader and Strength (ZyperOS's own screens', 11.50; not on the Smart Pro), Screen Colors, Night Mode (its page: Night Mode, Night Warmth, Night From, Until) |
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, USB Accessories, ScreenScraper, RetroAchievements (the accounts, 11.53) |
-| **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), About ZyperOS (11.13), Developer Mode (once unlocked, 11.18), Developer Tools (while Developer Mode is on, 11.80) |
+| **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), About ZyperOS (11.13), Developer Tools (while Developer Mode is on, 11.80), Developer Mode (once unlocked, 11.18) |
 | **Help** | Controls, Show Tutorial, Report a Bug (11.84), Suggest an Idea (11.86), Tests and Fixes (11.88) |
 
 *(2026-12-22: the last tab was **About**, and mixed facts about the handheld,
 how the buttons work, telling us things and developer pages. It is **Help**
-now, "I need help, or something is wrong"; About ZyperOS, Developer Mode and
-Developer Tools are System's last rows.)*
+now, "I need help, or something is wrong"; About ZyperOS, Developer Tools and
+Developer Mode are System's last rows.)*
 
 **Wi-Fi and Bluetooth forget after asking.** X on a saved network (Wi-Fi)
 or a paired headset (Bluetooth) asks first, a question with two answers
@@ -4006,7 +4006,7 @@ the USB mode lab, 2026-12-08: Web Portal and Flash Drive, the portal with
 ZyperOS's globe, starting on Web Portal, B back to the shelf, asked every
 time.)*
 
-MENU > System > **Developer Mode**, under About ZyperOS: a development image's
+MENU > System > **Developer Mode**, System's last row: a development image's
 is a switch, on or off: on, the link is always up and nothing is asked. A
 release image's is there once Developer Mode is unlocked, with no value, and
 opens its page; About ZyperOS's hold (L2 and R2, five seconds) turns it on and turns
@@ -12429,7 +12429,7 @@ language.
 ### 11.80 Developer Tools
 
 *(My design, 2026-12-11.)* Pages for debugging and growing
-ZyperOS on the handheld itself, behind **MENU > System**'s last row (*2026-12-22*; About's until then),
+ZyperOS on the handheld itself, in **MENU > System** under About ZyperOS (*2026-12-22*; the last row of About until then),
 **Developer Tools**, which is there only while Developer Mode is on (the
 Developer Mode row says On; `src/sys_menu.h`, PM_DEVTOOLS). A player who
 never unlocks Developer Mode sees no new row. The row's name is in the
