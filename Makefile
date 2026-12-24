@@ -3191,6 +3191,20 @@ build-native/lid-check: tools/lid-check.c src/lid.c src/lid.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -o $@ tools/lid-check.c
 
+# The launcher's half (src/lidrun.c) with the handheld stood in for: a game
+# that pauses late or never, the charging screen, the time away, a switch that
+# fails shut. app.h needs SDL's types and nothing of it runs.
+check-lidrun:
+	@if command -v sdl2-config > /dev/null 2>&1; then \
+	  $(MAKE) --no-print-directory build-native/lidrun-check && ./build-native/lidrun-check; \
+	else echo "check-lidrun: skipped, no SDL2"; fi
+.PHONY: check-lidrun
+
+build-native/lidrun-check: tools/lidrun-check.c src/lidrun.c src/lidrun.h src/lid.c src/lid.h FORCE
+	@mkdir -p build-native
+	@$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) -Isrc \
+	      -o $@ tools/lidrun-check.c src/lid.c
+
 # Long tasks and Auto Off (src/taskhold.h): what a loop says holds the clock,
 # lets go by itself, and the real clock does not fire during a task and comes
 # back whole after it. Which job holds is task_holding (the Downloads lanes

@@ -18,6 +18,11 @@ void mp4lock_engage(mp4lock *l, unsigned now, bool pair_down)
 	l->now = now;
 }
 
+void mp4lock_wake(mp4lock *l, unsigned now)
+{
+	l->lit_until = now + MP4_SHOW_MS;
+}
+
 bool mp4lock_step(mp4lock *l, unsigned now, const bool down[IN_COUNT],
                   const bool pressed[IN_COUNT])
 {

@@ -665,6 +665,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		 * music as POWER's rule reads it in this process (MP4's state, or
 		 * over your PICO-8 the shared file's cut) */
 		l.music = plat_music_plays();
+		if (plat_lid_opened()) mp4lock_wake(&l, plat_now_ms());
 		if (mp4lock_step(&l, plat_now_ms(), a->in.down, a->in.pressed)) {
 			/* Opened: the pill full, the padlock opening and the motor's
 			 * tap, held and faded over what comes back */

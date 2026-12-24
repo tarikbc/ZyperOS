@@ -28,4 +28,8 @@ void lid_game_tick(void);
  * its end, and no lock is put over it */
 void lid_game_held(bool on);
 
+/* The charging screen is up: the handheld is off to its player, and a charger
+ * taken out turns it off. It waits awake for that, the lid shut or not. */
+void lid_stay_up(bool on);
+
 #endif

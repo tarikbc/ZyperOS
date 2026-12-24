@@ -83,6 +83,7 @@ static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_cv = PTHREAD_COND_INITIALIZER;
 static pthread_cond_t  g_written_cv = PTHREAD_COND_INITIALIZER;
 static bool            g_pending, g_stop, g_running;
+static bool            g_unwritten;   /* the writer's last copy did not reach the card */
 static bool            g_writing;   /* the writer is in write_atomic now */
 
 static uint64_t now_us(void)
@@ -207,9 +208,10 @@ static void *writer(void *arg)
 		g_writing = true;
 		pthread_mutex_unlock(&g_mx);
 
-		write_atomic(g_sram_path, g_staging, g_sram_size);
+		bool wrote = write_atomic(g_sram_path, g_staging, g_sram_size);
 
 		pthread_mutex_lock(&g_mx);
+		g_unwritten = !wrote;
 		g_writing = false;
 		pthread_cond_broadcast(&g_written_cv);
 	}
@@ -457,29 +459,41 @@ void diatom_save_flush(void)
 	}
 }
 
-/* The lid's `FLUSH`: write the SRAM now, whether or not it looks changed. A
- * game that saved in the second before the lid closed may have its bytes in
- * g_sram with the shadow still to follow, and the writer may be in the middle
- * of the older staging copy - which would land last, after the fill. So the
- * writer is let finish, its queued copy dropped, and this one written
- * synchronously: the kernel is about to freeze the process, and a stall here
- * costs nothing while a missed write costs the player's progress. */
-void diatom_save_flush_force(void)
+/* The lid's `FLUSH`: everything the game has saved on the card now, and true
+ * once it is. A game that saved in the second before the lid closed may have
+ * its bytes in g_sram with the shadow still to follow, and the writer may be
+ * in the middle of the older staging copy, or have it still to write. So the
+ * writer is let finish, its queued copy dropped, and what is not on the card
+ * written synchronously: the kernel is about to freeze the process.
+ *
+ * With nothing new since the file was read or written, the file is left as it
+ * is: one longer than the core's battery RAM, or one that could not be read,
+ * is not the core's to write over because a lid shut, and a new date on the
+ * same bytes is a newer save to Sync. */
+bool diatom_save_flush_force(void)
 {
+	bool owed = false;
+
 	rtc_flush();
-	if (!g_sram_size) return;
+	if (!g_sram_size) return true;
 
 	if (g_running) {
 		pthread_mutex_lock(&g_mx);
 		while (g_writing) pthread_cond_wait(&g_written_cv, &g_mx);
+		owed = g_pending || g_unwritten;
 		g_pending = false;
 		pthread_mutex_unlock(&g_mx);
 	}
-	if (write_atomic(g_sram_path, g_sram, g_sram_size)) {
-		memcpy(g_shadow, g_sram, g_sram_size);
-		logf_(DIATOM_LOG_INFO, "save: flushed %zu bytes to %s for the lid",
-		      g_sram_size, g_sram_path);
+	if (!owed && !memcmp(g_sram, g_shadow, g_sram_size)) return true;
+	if (!write_atomic(g_sram_path, g_sram, g_sram_size)) {
+		g_unwritten = true;
+		return false;
 	}
+	g_unwritten = false;
+	memcpy(g_shadow, g_sram, g_sram_size);
+	logf_(DIATOM_LOG_INFO, "save: flushed %zu bytes to %s for the lid",
+	      g_sram_size, g_sram_path);
+	return true;
 }
 
 void diatom_save_shutdown(void)
@@ -496,7 +510,7 @@ void diatom_save_shutdown(void)
 		 * as it started, and a save made in play was never written; the
 		 * one after it found that save still asked for, and wrote its
 		 * own copy, not filled yet, over its game's file. */
-		g_stop = g_pending = false;
+		g_stop = g_pending = g_unwritten = false;
 	}
 	diatom_save_flush();
 	free(g_shadow); free(g_staging);

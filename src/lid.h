@@ -67,6 +67,14 @@ enum { LID_NO_LID = -1, LID_OPEN = 0, LID_CLOSED = 1 };
  * keeps waking it, and it waits LID_RETRY_MS, awake and dark */
 #define LID_SHORTS     10
 #define LID_SHORT_MS   2000u
+/* Keys a shut lid covers, pressed for this long, this many at least and none
+ * more than LID_LIT_MS after the last: somebody has it open, and the switch is
+ * wrong. Then it is an open lid until the switch reads open again. */
+#define LID_WRONG_MS   60000u
+#define LID_WRONG_KEYS 10
+/* A wakeup somewhere that is not over in this long: no sleep now. The kernel's
+ * own wait for it has no end. */
+#define LID_HOLD_MS    5000u
 
 /* ---- one frame -------------------------------------------------------------- */
 
@@ -76,6 +84,9 @@ typedef struct {
 	unsigned lit_at;
 	bool     refused;      /* the last sleep did not take */
 	unsigned refused_at;
+	int      keys;         /* covered keys pressed, one after another */
+	unsigned keys_from, key_at;
+	bool     wrong;        /* the switch says shut and is not believed */
 } lid_state;
 
 /* What a frame sees */
@@ -84,6 +95,7 @@ typedef struct {
 	unsigned now;          /* ms */
 	bool     stay;         /* music, a download, an update: awake, dark */
 	bool     power;        /* POWER clicked since the last frame */
+	bool     key;          /* a key the shut lid covers, pressed in it */
 } lid_now;
 
 typedef enum {
@@ -93,6 +105,7 @@ typedef enum {
 	LID_ACT_LIGHT,         /* POWER: the screen on */
 	LID_ACT_DARK,          /* ...its time over: out again */
 	LID_ACT_OPEN,          /* opened: the screen on, all as it was */
+	LID_ACT_WRONG,         /* the same, the switch found wrong */
 } lid_act;
 
 /* Each asks once. SHUT always comes before the first SLEEP, a frame earlier. */
@@ -106,6 +119,7 @@ typedef struct {
 	bool     power;        /* POWER is what woke it (the handheld's to say) */
 	int      err;          /* why it was not taken, an errno; 0 when it was */
 	int      races;        /* wakeups on the way down, before it took */
+	char     holder[48];   /* the wakeup source that never ended; "" none */
 	unsigned ms;           /* asleep, on the clock that counts a sleep */
 	int      count_before, count_after;  /* the kernel's own count; -1 unknown */
 } lid_slept;
@@ -136,7 +150,9 @@ void lid_ended(lid_state *s, lid_end end, unsigned now);
 
 #define LID_POWER_DIR   "/sys/power"
 
-/* `mem` into <dir>/state, with the wakeup count's handshake around `lid`.
+/* `mem` into <dir>/state, with the wakeup count's handshake around `lid`. A
+ * wakeup source that stays active (<dir>/../class/wakeup) is refused, EBUSY,
+ * and named, after LID_HOLD_MS.
  * What `mem` comes to is the kernel's mem_sleep: on the RG35XX SP
  * suspend-to-idle, the only one its firmware leaves. True when it slept. */
 bool lid_suspend(const char *dir, int (*lid)(void *ctx), void *ctx, lid_slept *r);

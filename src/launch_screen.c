@@ -1003,6 +1003,7 @@ typedef struct {
 	app              *a;
 	int               sys;
 	const game_entry *g;
+	const char       *lang;     /* a DS game's language; "" for none */
 } lid_game;
 
 #define LID_FLUSH_MS 3000u
@@ -1023,9 +1024,12 @@ static void lid_save(void *ctx)
 	if (state) {
 		preview_path(lg->a, lg->sys, lg->g, card, sizeof card);
 		copy_file(plat_resident_last_preview(), card);
+		/* As the game's end does: a state with no language beside it is
+		 * judged by an older one's */
+		ds_resume_record(lg->state, lg->lang, NULL, false);
 	}
 	fprintf(stderr, "lid: the game's save %s in %u ms, its state %s in %u ms\n",
-	        save ? "written" : "NOT answered for", flushed,
+	        save ? "on the card" : "NOT on the card", flushed,
 	        state ? "written" : "NOT written", plat_now_ms() - t0 - flushed);
 }
 
@@ -1860,7 +1864,7 @@ static void launch_on(app *a)
 			/* The downloads behind the screens wait while the game runs
 			 * (src/dlq.h): no frame of it is spent on them */
 			dlq_game(true);
-			lid_on_save(lid_save, &(lid_game){ st, a, o, &v->list.items[v->cursor] });
+			lid_on_save(lid_save, &(lid_game){ st, a, o, &v->list.items[v->cursor], ds_lang });
 			for (;;) {
 				r = plat_resident_wait();
 				if (r == RES_PAUSED) {

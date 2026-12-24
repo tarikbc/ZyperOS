@@ -1747,8 +1747,7 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 		 * now and answer only when it is on the card, as the running loop
 		 * does. */
 		case DIATOM_MSG_FLUSH:
-			diatom_save_flush_force();
-			diatom_proto_send("FLUSHED");
+			diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
 			break;
 		case DIATOM_MSG_HANGUP:
 			diatom_loading_end();
@@ -4070,8 +4069,7 @@ static int run_session_inner(const diatom_session *sn)
 			 * answer only once it is there. The launcher waits for it
 			 * before it writes /sys/power/state. */
 			case DIATOM_MSG_FLUSH:
-				diatom_save_flush_force();
-				diatom_proto_send("FLUSHED");
+				diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
 				break;
 			/* HANGUP is deliberately not a stop. Diatom is a separate process
 			 * so a launcher that died cannot take a running game with it. */
@@ -5009,8 +5007,7 @@ int main(int argc, char **argv)
 			/* The lid's sleep between games: nothing to write, but the
 			 * launcher waits for the answer before it suspends. */
 			case DIATOM_MSG_FLUSH:
-				diatom_save_flush_force();
-				diatom_proto_send("FLUSHED");
+				diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
 				continue;
 			default:                 state_plane_msg(&m); continue;
 			}

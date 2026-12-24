@@ -9,9 +9,9 @@
 #include "link_screen.h"
 #include "menukeys_screen.h"
 #include "platform.h"
+#include "stats.h"
 #include "usblink.h"
 #include "wdog.h"
-#include "xfer_screen.h"
 #include "zyperdraw.h"
 
 #include <stdio.h>
@@ -29,6 +29,10 @@ static void       *g_save_ctx;
 static bool        g_held;            /* game_lid has the game */
 static bool        g_asked;           /* the running game was asked to pause */
 static unsigned    g_asked_at;
+static bool        g_loose;           /* shut over a game that did not pause */
+static bool        g_unsaved;         /* ...and nothing of it saved yet */
+static bool        g_stay_up;         /* lid_stay_up */
+static unsigned    g_away_at;         /* the shut time told to stats_away up to here */
 
 void lid_on_save(void (*save)(void *ctx), void *ctx)
 {
@@ -77,6 +81,9 @@ static void lid_woke(void *ctx, const lid_slept *r)
 	wdog_feed();
 	if (r->opened)
 		fprintf(stderr, "lid: open again before the sleep\n");
+	else if (r->holder[0])
+		fprintf(stderr, "lid: no sleep: %s holds the handheld awake; dark, asked again in %u s\n",
+		        r->holder, LID_RETRY_MS / 1000u);
 	else if (!r->slept)
 		fprintf(stderr, "lid: no sleep: %s (errno %d), %d wakeups on the way down; dark, asked again in %u s\n",
 		        strerror(r->err), r->err, r->races, LID_RETRY_MS / 1000u);
@@ -90,13 +97,39 @@ static const lid_ops OPS = { lid_read, lid_down, lid_battery, lid_clock_s, lid_w
 
 /* ---- the frame ---------------------------------------------------------------- */
 
-/* What keeps a shut handheld awake: music, and what Auto Off waits for; and
- * on the cable, a computer's link in Developer Mode, as the shelf's dark
+/* What keeps a shut handheld awake: music, and what Auto Off waits for (File
+ * Transfer among it while something moves or somebody is connected, not for
+ * being on); the charging screen, which turns the handheld off as the charger
+ * goes; and on the cable, a computer's link in Developer Mode, as the shelf's dark
  * screen keeps it (src/main.c, CHARGE_DARK) */
 static bool lid_stay(void)
 {
-	return plat_music_plays() || long_task_busy() || g_xs.on || link_desk_holds_idle() ||
+	return plat_music_plays() || long_task_busy() || g_stay_up || link_desk_holds_idle() ||
 	       (on_charger() && (usblink_dev_image() || usblink_developer(db_dev())));
+}
+
+void lid_stay_up(bool on) { g_stay_up = on; }
+
+/* A key that the shut lid covers: the face. The shoulders, the volume keys and
+ * POWER are where a hand or a bag reaches them */
+static bool lid_covered_key(const in_state *st)
+{
+	static const in_button face[] = { IN_LEFT, IN_RIGHT, IN_UP, IN_DOWN, IN_ACCEPT, IN_BACK,
+	                                  IN_X, IN_Y, IN_START, IN_SELECT };
+	size_t i;
+
+	for (i = 0; i < sizeof face / sizeof face[0]; i++) if (st->pressed[face[i]]) return true;
+	return false;
+}
+
+/* The running game's save and state, its frame's as the lid shuts */
+static void lid_save_game(void)
+{
+	g_unsaved = false;
+	if (!g_save) return;
+	wdog_feed();
+	g_save(g_save_ctx);
+	wdog_feed();
 }
 
 /* Shut, only the volume keys and a done hold of POWER go on to the screen */
@@ -121,16 +154,14 @@ static void lid_shut(in_state *st)
 {
 	const bool music = plat_music_plays();
 
-	fprintf(stderr, "lid: shut: the screen dark%s%s\n", g_save ? ", the game saved" : "",
+	fprintf(stderr, "lid: shut: the screen dark%s%s\n", g_save && !g_loose ? ", the game saved" : "",
 	        music ? ", the music plays on" : "");
 	plat_lid_set(true, true);
 	plat_backlight(false, "lid shut");
 	bgm_hold(BGM_HOLD_LID, true);
-	if (g_save) {
-		wdog_feed();
-		g_save(g_save_ctx);
-		wdog_feed();
-	}
+	g_away_at = plat_now_ms();
+	if (g_loose) g_unsaved = true;
+	else lid_save_game();
 	/* The one lock, which draws nothing while it is dark; a game held for
 	 * the lid is in a loop that draws nothing either */
 	if (music && !g_held) mk_lock_by_lid(st);
@@ -140,7 +171,9 @@ static void lid_open(in_state *st)
 {
 	const bool quit = st->quit_requested;
 
-	fprintf(stderr, "lid: opened: the screen on\n");
+	fprintf(stderr, "lid: opened: the screen on%s\n",
+	        g_unsaved ? "; the game never paused, and nothing of it was saved" : "");
+	g_unsaved = false;
 	plat_lid_set(false, false);
 	bgm_hold(BGM_HOLD_LID, false);
 	/* What was pressed inside a bag is nobody's */
@@ -167,6 +200,11 @@ static void lid_sleep(in_state *st)
 	case LID_END_LONG:
 		if (end == LID_END_LOW) fprintf(stderr, "lid: the battery at %d%% or under: turning off\n", LID_LOW_PCT);
 		else fprintf(stderr, "lid: %d h asleep on the battery: turning off\n", LID_OFF_S / 3600);
+		/* The last chance of a game that would not pause */
+		if (g_unsaved) {
+			fprintf(stderr, "lid: the game is not saved yet: asked once more\n");
+			lid_save_game();
+		}
 		plat_power_turn_off(st);
 		break;
 	case LID_END_OPENED:         /* the next frame sees it open */
@@ -183,11 +221,25 @@ static void lid_run(in_state *st)
 	if (g_lid.shut) {
 		n.power = plat_power_clicked();
 		n.stay = lid_stay();
+		n.key = lid_covered_key(st);
+		/* None of it is time played, over the game or over its menu */
+		stats_away(n.now - g_away_at);
+		g_away_at = n.now;
+		/* It paused after all, later than LID_PAUSE_MS */
+		if (g_unsaved && g_held && !g_loose && n.lid == LID_CLOSED) {
+			fprintf(stderr, "lid: the game paused, %u ms after it was asked\n", n.now - g_asked_at);
+			lid_save_game();
+		}
 	}
 	switch (lid_frame(&g_lid, &n)) {
 	case LID_ACT_SHUT:  lid_shut(st); break;
 	case LID_ACT_SLEEP: lid_sleep(st); break;
 	case LID_ACT_OPEN:  lid_open(st); break;
+	case LID_ACT_WRONG:
+		fprintf(stderr, "lid: keys inside it pressed for %u s, and the switch says shut: the switch "
+		        "is wrong, and not listened to until it reads open\n", LID_WRONG_MS / 1000u);
+		lid_open(st);
+		break;
 	case LID_ACT_LIGHT:
 		plat_lid_set(true, false);
 		plat_backlight(true, "POWER, the lid shut");
@@ -217,9 +269,9 @@ void lid_game_tick(void)
 	if (g_mode == DEV_LID_NONE) return;
 	if (g_mode != DEV_LID_SLEEPS) { lid_read(NULL); return; }
 	memset(&none, 0, sizeof none);
-	if (lid_read(NULL) != LID_CLOSED) {
+	if (lid_read(NULL) != LID_CLOSED || g_lid.wrong) {
 		g_asked = false;
-		if (g_lid.shut) lid_run(&none);
+		if (g_lid.shut || g_lid.wrong) lid_run(&none);
 		return;
 	}
 	/* Still loading: paused at its first frames, once it has them */
@@ -234,14 +286,12 @@ void lid_game_tick(void)
 	if (plat_now_ms() - g_asked_at < LID_PAUSE_MS) return;
 	/* A game that answers nothing cannot be saved either; the handheld must
 	 * not stay awake in the bag for it */
-	if (!g_lid.shut) {
+	if (!g_lid.shut)
 		fprintf(stderr, "lid: the game did not pause in %u s: asleep as it is, nothing saved\n",
 		        LID_PAUSE_MS / 1000u);
-		lid_on_save(NULL, NULL);
-	}
-	g_held = true;               /* no lock over a game that still runs */
+	g_held = g_loose = true;     /* no lock over a game that still runs */
 	lid_run(&none);
-	g_held = false;
+	g_held = g_loose = false;
 	if (none.pressed[IN_POWER]) {
 		plat_note_power_pressed();
 		plat_resident_line("STOP");

@@ -230,7 +230,18 @@ What a shut lid does then (src/lid.h, src/lidrun.c):
   not play time.
 - **The handheld sleeps**, unless something is playing or running: music plays
   on in the dark with the lock on, and a download, a scrape, an update or a
-  transfer ends first.
+  transfer ends first. File Transfer that is only on, with nobody connected,
+  does not hold it. Off on its charger it stays awake and dark, as it is with
+  the lid open, so taking the charger out turns it off.
+- **A game that does not pause in five seconds** sleeps as it is, so that the
+  handheld is not awake in a bag for it. The log says so, and again as the lid
+  opens. It is saved the moment it does pause, and asked once more before a low
+  battery turns the handheld off.
+- **A switch that fails shut** is found out by the keys: ten or more of the
+  ones the lid covers, over a minute, no more than ten seconds apart. The
+  screen comes on, the log says that the switch is wrong, and it is not
+  listened to until it reads open. Asleep, only POWER is seen, so it starts
+  with POWER: the light it puts on lasts while keys are pressed.
 - **Opening it lights the screen**, opens the lock the lid put on, and the game
   goes on. A lock the player put on stays.
 - **POWER with the lid shut only lights the screen**, for ten seconds. Held as
@@ -251,6 +262,9 @@ the chip stay powered and the processors stop. What it takes:
   makes the write or the sleep fail, and the launcher sees it open. The switch
   wakes the handheld only by its opening edge, so an opening missed here would
   leave it asleep, open.
+- **A wakeup source that never ends** is not waited for: the kernel's read of
+  the count has no end, and the launcher would hang in it. After five seconds
+  the sleep is put off a minute, and the log names the source.
 - **A wake with the lid still shut** (the charger, the clock, POWER) does not
   end the sleep: it looks at the battery and sleeps again. Ten sleeps in a row
   of under two seconds stop it for a minute, dark, with a line in the log.
@@ -264,7 +278,8 @@ the chip stay powered and the processors stop. What it takes:
   woke it, so it is read from the count of its interrupt (`axp20x-pek-dbf`).
 - **The bounce** is the tree's, `debounce-interval = <300>`.
 
-`make check-lid` holds the rules and the kernel's part against files. It cannot
+`make check-lid` holds the rules and the kernel's part against files, and
+`make check-lidrun` the launcher's, over a handheld stood in for. Neither can
 say that this board sleeps, wakes, or gets its panel, sound and Wi-Fi back.
 
 ### Proving it on a unit
@@ -293,7 +308,8 @@ elsewhere:
 6. In a game, close the lid, then hold POWER until the power is cut. At the
    next start the game's save and its state are those of the close.
 7. Lid shut, put the charger in and take it out. It stays dark, and opens
-   normally.
+   normally. No `holds the handheld awake` in the log; the same with a
+   computer on the cable.
 8. Lid shut, press POWER: light for ten seconds, dark again.
 9. Music on, close the lid: it plays on, the volume keys work, and opening the
    lid shows no lock.

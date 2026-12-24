@@ -4,6 +4,7 @@
 #include "lid.h"
 
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -16,14 +17,30 @@ lid_act lid_frame(lid_state *s, const lid_now *n)
 {
 	if (n->lid != LID_CLOSED) {
 		/* A switch that went away shuts nothing either */
+		s->wrong = false;
 		if (!s->shut) return LID_ACT_NONE;
 		memset(s, 0, sizeof *s);
 		return LID_ACT_OPEN;
 	}
+	if (s->wrong) return LID_ACT_NONE;
 	if (!s->shut) {
 		memset(s, 0, sizeof *s);
 		s->shut = true;
 		return LID_ACT_SHUT;
+	}
+	if (n->key) {
+		if (!s->keys || n->now - s->key_at > LID_LIT_MS) {
+			s->keys = 0;
+			s->keys_from = n->now;
+		}
+		s->keys++;
+		s->key_at = n->now;
+		if (s->keys >= LID_WRONG_KEYS && n->now - s->keys_from >= LID_WRONG_MS) {
+			memset(s, 0, sizeof *s);
+			s->wrong = true;
+			return LID_ACT_WRONG;
+		}
+		if (s->lit) s->lit_at = n->now;
 	}
 	if (n->power) {
 		s->lit = true;
@@ -136,16 +153,54 @@ static int count_of(const char *dir)
 	return get(dir, "suspend_stats/success", v, sizeof v) ? atoi(v) : -1;
 }
 
+/* A wakeup source that is active now, named; false for none, or a kernel that
+ * lists none */
+static bool held_by(const char *dir, char *out, size_t n)
+{
+	char all[256], one[600], v[32];
+	struct dirent *e;
+	bool found = false;
+	DIR *d;
+
+	out[0] = '\0';
+	snprintf(all, sizeof all, "%s/../class/wakeup", dir);
+	if (!(d = opendir(all))) return false;
+	while (!found && (e = readdir(d))) {
+		if (e->d_name[0] == '.') continue;
+		snprintf(one, sizeof one, "%s/%s", all, e->d_name);
+		if (!get(one, "active_time_ms", v, sizeof v) || atoi(v) <= 0) continue;
+		found = true;
+		if (!get(one, "name", out, n)) snprintf(out, n, "%s", e->d_name);
+	}
+	closedir(d);
+	return found;
+}
+
 bool lid_suspend(const char *dir, int (*lid)(void *ctx), void *ctx, lid_slept *r)
 {
 	memset(r, 0, sizeof *r);
 	r->count_before = r->count_after = -1;
 	for (;;) {
 		char wakes[32];
+		unsigned held = 0;
 		/* The kernel answers this once no wakeup is being handled, so a
-		 * switch still in its debounce is waited for here */
-		bool counted = get(dir, "wakeup_count", wakes, sizeof wakes);
+		 * switch still in its debounce is waited for here; and one that
+		 * never ends is not, or the launcher would hang in the read */
+		bool counted;
 		unsigned t0;
+
+		while (held_by(dir, r->holder, sizeof r->holder)) {
+			if (lid(ctx) != LID_CLOSED) {
+				r->holder[0] = '\0';
+				r->opened = true;
+				r->err = 0;
+				return false;
+			}
+			if (held >= LID_HOLD_MS) { r->err = EBUSY; return false; }
+			usleep(20000);
+			held += 20;
+		}
+		counted = get(dir, "wakeup_count", wakes, sizeof wakes);
 
 		if (lid(ctx) != LID_CLOSED) {
 			r->opened = true;

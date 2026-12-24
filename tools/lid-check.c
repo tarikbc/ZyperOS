@@ -30,9 +30,14 @@ static ssize_t put_write(int fd, const void *v, size_t n)
 	}
 	return write(fd, v, n);
 }
+/* ...and its wait for a wakeup source, which takes no time here */
+static int g_naps, g_ends_at;
+static void put_nap(unsigned us);
 #define write put_write
+#define usleep put_nap
 #include "../src/lid.c"
 #undef write
+#undef usleep
 
 static int checks, failures;
 
@@ -48,7 +53,50 @@ static unsigned  T;
 
 static lid_act frame(int lid, bool stay, bool power)
 {
-	return lid_frame(&S, &(lid_now){ lid, T, stay, power });
+	return lid_frame(&S, &(lid_now){ lid, T, stay, power, false });
+}
+
+static lid_act key(void)
+{
+	return lid_frame(&S, &(lid_now){ LID_CLOSED, T, false, false, true });
+}
+
+/* A switch that says shut for good, with somebody at the keys */
+static void check_wrong(void)
+{
+	lid_act a = LID_ACT_NONE;
+	int i;
+
+	printf("  a switch that fails shut\n");
+	S = (lid_state){ 0 };
+	T = 0xffffff00u;             /* the clock's wrap on the way */
+	frame(LID_CLOSED, false, false);
+	CK(frame(LID_CLOSED, false, true) == LID_ACT_LIGHT, "POWER: no light");
+	/* A key every 5 s keeps the light POWER put on, and at a minute wins */
+	for (i = 0; i < 12; i++, T += 5000) {
+		a = key();
+		CK(a == LID_ACT_NONE && S.lit, "key %d, %d s in: act %d", i + 1, i * 5, a);
+	}
+	a = key();
+	CK(a == LID_ACT_WRONG && S.wrong && !S.shut, "a minute of keys: act %d", a);
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_NONE && frame(LID_CLOSED, false, true) == LID_ACT_NONE,
+	   "found wrong: still listened to");
+	/* Reads open once: a switch again */
+	CK(frame(LID_OPEN, false, false) == LID_ACT_NONE && !S.wrong, "reads open: still taken as wrong");
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_SHUT, "shut after that: not dark");
+
+	/* Few presses, or with long gaps, are a bag's */
+	S = (lid_state){ 0 };
+	T = 5000;
+	frame(LID_CLOSED, false, false);
+	for (i = 0; i < 40; i++, T += LID_LIT_MS + 1)
+		CK(key() != LID_ACT_WRONG, "a key now and then: the switch taken as wrong at the %dth", i + 1);
+	S = (lid_state){ 0 };
+	frame(LID_CLOSED, false, false);
+	for (i = 0; i < 8; i++, T += 9000) CK(key() != LID_ACT_WRONG, "%d keys in %d s: wrong", i + 1, i * 9);
+	S = (lid_state){ 0 };
+	frame(LID_CLOSED, false, false);
+	for (i = 0; i < 200; i++, T += 100) CK(key() != LID_ACT_WRONG, "200 keys in 20 s: wrong after %d", i + 1);
 }
 
 static void check_frames(void)
@@ -263,6 +311,50 @@ static bool ask(lid_slept *r)
 	return lid_suspend(g_dir, k_lid, NULL, r);
 }
 
+static void put_nap(unsigned us)
+{
+	(void)us;
+	if (++g_naps == g_ends_at) put_text("class/wakeup/wakeup3/active_time_ms", "0\n");
+}
+
+/* A wakeup source that is active: waited for, and named when it never ends */
+static void check_holder(void)
+{
+	char power[300];
+	lid_slept r;
+
+	mkdir(at("class"), 0755);
+	mkdir(at("class/wakeup"), 0755);
+	mkdir(at("class/wakeup/wakeup3"), 0755);
+	put_text("class/wakeup/wakeup3/name", "axp20x-usb\n");
+	put_text("class/wakeup/wakeup3/active_time_ms", "1200\n");
+	mkdir(at("power"), 0755);
+	put_text("power/wakeup_count", "42\n");
+	put_text("power/state", "");
+	snprintf(power, sizeof power, "%s", at("power"));
+	g_open_at = g_looks = g_naps = 0;
+	g_ends_at = 5;
+	CK(lid_suspend(power, k_lid, NULL, &r) && r.slept && !r.holder[0] && g_naps == 5,
+	   "a source that ends: slept %d, after %d naps, held by \"%s\"", r.slept, g_naps, r.holder);
+	put_text("class/wakeup/wakeup3/active_time_ms", "1200\n");
+	put_text("power/state", "");
+	g_ends_at = 0;
+	CK(!lid_suspend(power, k_lid, NULL, &r) && !r.opened && r.err == EBUSY && !strcmp(r.holder, "axp20x-usb") &&
+	   !text("power/state")[0], "one that never ends: errno %d, held by \"%s\"", r.err, r.holder);
+	g_looks = 0;
+	g_open_at = 3;
+	CK(!lid_suspend(power, k_lid, NULL, &r) && r.opened && !r.holder[0], "opened in the wait: opened %d", r.opened);
+	g_open_at = 0;
+	unlink(at("class/wakeup/wakeup3/name"));
+	unlink(at("class/wakeup/wakeup3/active_time_ms"));
+	rmdir(at("class/wakeup/wakeup3"));
+	rmdir(at("class/wakeup"));
+	rmdir(at("class"));
+	unlink(at("power/wakeup_count"));
+	unlink(at("power/state"));
+	rmdir(at("power"));
+}
+
 static void check_kernel(void)
 {
 	lid_slept r;
@@ -318,6 +410,8 @@ static void check_kernel(void)
 	put_text("state", "");
 	CK(ask(&r) && !strcmp(text("state"), "mem"), "no wakeup_count: no sleep");
 
+	check_holder();
+
 	/* The clock: found by its name, past one that cannot wake it */
 	mkdir(at("rtc0"), 0755);
 	put_text("rtc0/name", "rtc-pcf8563 2-0051\n");
@@ -356,6 +450,7 @@ int main(void)
 {
 	printf("lid-check:\n");
 	check_frames();
+	check_wrong();
 	check_sleep();
 	check_kernel();
 	/* The numbers agree with each other: a look before the hours are over, and

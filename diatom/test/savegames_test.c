@@ -161,6 +161,54 @@ int main(void)
 	}
 	game("Zelda", 0x2000, NOTHING);
 
+	/* The lid's FLUSH: what is new goes to the card, and nothing else is
+	 * written over */
+	{
+		int d = slot("Lid");
+		char longer[RAM_MAX];
+		struct stat was, now;
+		FILE *f;
+
+		game_start("Lid", 0x2000);
+		snprintf(path, sizeof path, "%s/Lid.srm", saves);
+		check(diatom_save_flush_force() && access(path, F_OK) != 0, "the lid shut over a game that never saved: no file");
+		memset(ram, 0x31, 0x2000);
+		memcpy(card[d].b, ram, 0x2000);
+		card[d].n = 0x2000;
+		card[d].there = true;
+		check(diatom_save_flush_force() && file_is(d), "a save in the last moment: on the card before the sleep");
+		stat(path, &was);
+		usleep(20000);
+		check(diatom_save_flush_force() && !stat(path, &now) && now.st_ino == was.st_ino,
+		      "shut again with nothing new: the file is left as it is");
+		/* Handed to the writer, which has not run */
+		memset(ram, 0x32, 0x2000);
+		memcpy(card[d].b, ram, 0x2000);
+		pthread_mutex_lock(&g_mx);
+		memcpy(g_shadow, g_sram, g_sram_size);
+		g_pending = true;
+		pthread_mutex_unlock(&g_mx);
+		check(diatom_save_flush_force() && file_is(d), "one the writer still had: on the card before the sleep");
+		/* The writer's went to no card */
+		memset(ram, 0x33, 0x2000);
+		memcpy(card[d].b, ram, 0x2000);
+		pthread_mutex_lock(&g_mx);
+		memcpy(g_shadow, g_sram, g_sram_size);
+		g_unwritten = true;
+		pthread_mutex_unlock(&g_mx);
+		check(diatom_save_flush_force() && file_is(d), "one the card had refused: written now");
+		diatom_save_shutdown();
+
+		/* A file longer than the core's battery RAM keeps its end */
+		memset(longer, 0x44, sizeof longer);
+		if ((f = fopen(path, "wb"))) { fwrite(longer, 1, 0x4000, f); fclose(f); }
+		memset(card[d].b, 0x44, 0x4000);
+		card[d].n = 0x4000;
+		game_start("Lid", 0x2000);
+		check(diatom_save_flush_force() && file_is(d), "a longer file: whole after the lid");
+		diatom_save_shutdown();
+	}
+
 	for (i = 0; i < ncard; i++) {
 		snprintf(path, sizeof path, "%s/%s.srm", saves, card[i].name);
 		unlink(path);

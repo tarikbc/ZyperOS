@@ -1432,7 +1432,7 @@ static int d_answer(const char *yes, const char *no, unsigned timeout_ms)
 bool plat_resident_flush(unsigned timeout_ms)
 {
 	if (dsock < 0) return true;   /* no resident: nothing to ask */
-	return dsend("FLUSH") && d_answer("FLUSHED", NULL, timeout_ms) == 1;
+	return dsend("FLUSH") && d_answer("FLUSHED", "ERROR\tcode=flush_failed", timeout_ms) == 1;
 }
 
 bool plat_resident_save(const char *path, unsigned timeout_ms)
