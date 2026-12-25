@@ -43,7 +43,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:-/tmp/zyperos-mupen64plus-next}
 PIN=f275caf4b2bfa1e6d1c51636746ea793f3d80320   # libretro/mupen64plus-libretro-nx, ROCKNIX's mupen64plus-nx-lr pin
 TAR_SHA=1810b7bbdc4abfdeee8a9f7f99c4a91dab601a228935802317c25a43d7cf9dbb
-SHA=73e23aaf2309841674eeebc9bc7d8980722f5af8f1a91fb5d18e2adcfb793f89
+SHA=788834aabc5677e8e5da1e01417dffba63d37b76c290c5079dd7375329fc8c3b
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
