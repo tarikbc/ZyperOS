@@ -18,14 +18,14 @@ const set = (id, sql, ...v) => env.DB.prepare(`UPDATE requests SET ${sql} WHERE 
 
 describe("a New item's link, for someone who is not signed in", () => {
   it("shows its mark first, then its title, text, kind, handheld and date", async () => {
-    const id = await item({ personId: await person("Reporter Name") }), r = await call(`/board/${id}`), t = await r.text(), m = main(t);
+    const id = await item({ person_id: await person("Reporter Name") }), r = await call(`/board/${id}`), t = await r.text(), m = main(t);
     expect(r.status).toBe(200);
     expect(m).toContain("Waiting for a maintainer to accept it.");
     expect(m.indexOf("Waiting for a maintainer to accept it.")).toBeLessThan(m.indexOf(TITLE));
     for (const x of [TITLE, "First line", "Bug", "R36S", "<time"]) expect(m, x).toContain(x);
   });
   it("shows nothing else of it: no reporter, board, version, original words, files, comments, history or edits", async () => {
-    const who = await person("Reporter Name"), id = await item({ personId: who });
+    const who = await person("Reporter Name"), id = await item({ person_id: who });
     await set(id, "board = 'Secret Panel 9', found_on = '1.0.9', installed = 'By a card', restart = 'E77', orig_title = 'Titolo primo', orig_body = 'Testo primo', lang = 'it'");
     await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, created_at) VALUES (?, ?, 'A comment here', 1)").bind(id, who).run();
     const m = main(await text(call(`/board/${id}`)));
@@ -88,7 +88,7 @@ describe("a New item's link, for someone who is not signed in", () => {
 
 describe("what stays closed for a visitor", () => {
   it("a draft, a hidden one, and a blocked person's", async () => {
-    const bad = await person("blocked"), ids = [await item({ status: "draft" }), await item({ status: "hidden" }), await item({ personId: bad })];
+    const bad = await person("blocked"), ids = [await item({ status: "draft" }), await item({ status: "hidden" }), await item({ person_id: bad })];
     await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(bad).run();
     for (const id of ids) { const r = await call(`/board/${id}`); expect(r.status).toBe(404); expect(await r.text()).not.toContain(TITLE); }
   });
@@ -141,19 +141,19 @@ describe("what stays closed for a visitor", () => {
 
 describe("what its reporter reads", () => {
   it("that anyone with the link can read the title and the text", async () => {
-    const [c, who] = await signedIn("sami"), id = await item({ personId: who }), t = await text(call(`/board/${id}`, { cookie: c }));
+    const [c, who] = await signedIn("sami"), id = await item({ person_id: who }), t = await text(call(`/board/${id}`, { cookie: c }));
     expect(t).toContain("Anyone with the link can read its title and text.");
     expect(t).not.toContain("Only you and signed-in people see it");
     expect(t).toContain("Activity");
   });
   it("after sending, that the link can be shared; not once it is accepted", async () => {
-    const [c, who] = await signedIn("sami"), id = await item({ personId: who }), sent = () => text(call(`/board/${id}?sent=1`, { cookie: c }));
+    const [c, who] = await signedIn("sami"), id = await item({ person_id: who }), sent = () => text(call(`/board/${id}?sent=1`, { cookie: c }));
     expect(await sent()).toContain("You can share this link now.");
     await setStatus(env.DB, id, "accepted", "Accepted");
     expect(await sent()).not.toContain("You can share this link now.");
   });
   it("a blocked person's item says nothing of a link", async () => {
-    const bad = await person("blocked"), id = await item({ personId: bad }), [c] = await signedIn("sami");
+    const bad = await person("blocked"), id = await item({ person_id: bad }), [c] = await signedIn("sami");
     await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(bad).run();
     expect(await text(call(`/board/${id}`, { cookie: c }))).not.toContain("Anyone with the link");
   });
