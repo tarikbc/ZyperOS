@@ -57,6 +57,10 @@ more updates this list.
   takes its words green first, red and green traded from the rings', which
   its device tree's `led_grb` tells the kernel), and the low-battery cutoff
   at 3400 mV.
+- The battery's temperature, in `axp2202-battery`'s `temp`, and the limits it
+  charges by, as on the Brick and the Brick Pro (kernel patch 0086, `make
+  check-battery-temp`): TrimUI's tree names them, 0 to 50 C with half the
+  current under 16 C, and the PMIC keeps them with the handheld off too.
 - NES Player 2 and the Link Cable over Wi-Fi. No Link Cable over a cable:
   the Brick's kernel has the USB host, but its AXP2202's Type-C logic is off
   (`pmu_usb_typec_used` 0 in TrimUI's tree), so usbrole never makes its port
