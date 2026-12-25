@@ -213,6 +213,7 @@ int main(int argc, char **argv)
 		    r.s, dcdc2_mv(r.dcdc2), r.pwm ? "always PWM" : "by the load", r.cpu_mv, r.cpu_mhz, r.cpu_c, r.gpu_mhz,
 		    r.gpu_c, r.batt_mv, r.batt_ma, r.free_mb, pet_at(w[4]));
 	} else {
+		r = (struct rec){ 0 };
 		say("no record of the session before (%08x %08x %08x)", w[0], w[1], w[3]);
 	}
 	if ((g_axp = open(argv[2], O_RDWR | O_CLOEXEC)) < 0 || (mode = axp_read(AXP_MODE)) < 0) {
