@@ -11,6 +11,12 @@
 # card's hash and FLAG in the state: a card that is the same when the state
 # is loaded gets its FLAG back, and a changed one is still marked new.
 #
+# mk/patches/pcsx_rearmed-memcard-fresh.patch: upstream formats the cards once,
+# in retro_init, and Diatom keeps the core loaded between games, so a game with
+# no .srm yet started with the last game's card in slot 1. Now each game's load
+# formats them, before Diatom reads the .srm in. A reset does not load, so it
+# keeps them.
+#
 # The patches are the only difference from the core ZyperOS shipped. The
 # buildbot's compiler (mk/pcsx-rearmed.Dockerfile: Ubuntu 22.04's gcc-12
 # 12.3.0, as the core's .comment says), its Makefile.libretro platform=unix
@@ -30,7 +36,7 @@ WORK=${1:-/tmp/zyperos-pcsx-rearmed}
 PIN=7b0e8f8fadfbce3d170d195b9d9eecaabfa08c8e
 TAR_SHA=4f47bd98bac6cdf62dd4f7a56069b0b0d9999aa6800e636334d1788c5cf38ccf
 BUILDBOT_SHA=07cb263f1af645ea60906dbdc8d00ba32cd735bde60cf7d8fbc210118e169808   # PIN as the buildbot built it
-SHA=1e688ef6bcc8397e71d6de71b0d63d0ad7aa24249a2c5f56bd664ea99e419c26            # PIN with mk/patches/pcsx_rearmed-*
+SHA=792f89e0ae66b2de2dc7574df571f720f8bdfd0baaf5ebd6aaa4c3b18ff16bc5            # PIN with mk/patches/pcsx_rearmed-*
 DESCRIBE=r26l-137-g7b0e8f8
 EPOCH=1793689647            # "build time: Nov  3 2026 07:07:27", the buildbot core's
 IMAGE=zyperos-pcsx-rearmed
