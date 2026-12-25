@@ -124,7 +124,7 @@ exit 0
     put(zy / 'diatom', '#!/bin/sh\nexit 0\n')
     put(d / 'portroot', '#!/bin/sh\nexec "$@"\n')
     port = card / 'Roms/Ports/Short.sh'
-    put(port, f'#!/bin/bash\necho "port runs" >> "{calls}"\nsleep 0.3\n')
+    put(port, f'#!/bin/bash\necho "port runs" >> "{calls}"\nsleep 0.3\nexit 3\n')
     request = tab.join((str(port), '', tag, 'aspect', ''))
     # The follower runs until it is TERMed, and says so; the launcher's first
     # run asks for the port, its second looks at the follower, then powers off
@@ -254,6 +254,9 @@ def main():
                   'the same follower runs when the launcher is back after the port'
                   f' ({second[0] if second else "no second launcher"})')
             check('follower TERM' not in lines, 'the follower got no TERM')
+            ran = tmp / 'sh/tmp/zyperos_port_ran'
+            check(ran.exists() and re.fullmatch(r'[0-3] 3\n/\S+/Roms/Ports/Short\.sh\n', ran.read_text()) is not None,
+                  'its record is left for the launcher: how long, how it ended, which (src/portclosed.h)')
             check(not any(l.startswith('killall') and 'zyperos.elf' in l for l in lines),
                   'nothing called killall zyperos.elf')
         print('portkeys\'s menu_spawn:')

@@ -43,6 +43,8 @@
 #include "p8fx_send.h"
 #include "place.h"
 #include "pminstall.h"
+#include "portclosed.h"
+#include "report_screen.h"
 #include "portdoc.h"
 #include "portload.h"
 #include "portmenu.h"
@@ -984,6 +986,59 @@ void pm_after_run(app *a)
 	fprintf(stderr, "portmaster: closed with an error after %llds (status %d): %s\n",
 	        end - start, rc, why[0] ? why : "nothing in its log");
 	pm_install_screen(a, s, true, why, true);
+}
+
+/* Back from a port (launch.sh's PORT_RAN): one that closed as it started,
+ * for a cause its run left in the log, says so over the shelf it came back
+ * to, the port's name on the panel (DESIGN.md 11.33). Close, or Report a Bug
+ * where a report can lead to a repair. Before this the shelf came back with
+ * nothing said. */
+void port_after_run(app *a)
+{
+	sysview *v = &a->view[a->sys_cursor];
+	char log[600], libs[LIB_PATH * 2], name[64], title[LIB_NAME], text[512], *dot;
+	const char *file;
+	usbpower_guard guard;
+	port_ran ran;
+	cq_id q;
+	int r, i;
+
+	if (!port_ran_read(plat_flag(PORT_RAN), &ran)) return;
+	unlink(plat_flag(PORT_RAN));
+	/* MENU+START went to the home: he left it, whatever it said */
+	if (a->screen != SCREEN_GAMES) return;
+	file = strrchr(ran.path, '/') + 1;
+	if (!strcasecmp(file, PM_SCRIPT)) return;
+	snprintf(log, sizeof log, "%s/logs/zyperos.log", P_USERDATA);
+	libs[0] = 0;
+	for (i = 0; i < sys_kept(a) && !libs[0]; i++)
+		if (!strcmp(a->sys.systems[i].core, PORT_CORE) && pm_on_card(a->sys.systems[i].folder))
+			snprintf(libs, sizeof libs, "%s/%s/%s/libs", P_ROMS, a->sys.systems[i].folder, PM_FOLDER);
+	q = port_closed_why(&ran, log, libs, name, sizeof name);
+	if (q == CQ_COUNT) {
+		if (name[0]) fprintf(stderr, "launch: %s closed after %ld s: no runtime %s\n", file, ran.seconds, name);
+		return;
+	}
+	fprintf(stderr, "launch: %s closed after %ld s (status %d): %s %s\n",
+	        file, ran.seconds, ran.status, cq_of(q)->name, name);
+	/* Its name as the shelf it is on has it, else its script's */
+	snprintf(title, sizeof title, "%s", file);
+	if ((dot = strrchr(title, '.')) && !strcasecmp(dot, ".sh")) *dot = 0;
+	if (v->cursor >= 0 && v->cursor < v->list.count) {
+		const game_entry *g = sv_game(v, v->cursor);
+		const char *base = strrchr(g->file, '/');
+
+		if (!strcmp(base ? base + 1 : g->file, file) && g->title[0]) snprintf(title, sizeof title, "%s", g->title);
+	}
+	confirm_name(a, title);
+	cq_text(q, text, sizeof text, name);
+	/* It comes by itself: a button still held from the port answers nothing */
+	ask_guard_start(a, &guard);
+	r = confirm_ask_ex(a, q, text, NULL, NULL, &guard);
+	g_tiles_hints = true;
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	if (a->running && r == CQ_RIGHT && !(cq_of(q)->flags & CQ_ONE)) report_screen(a);
 }
 
 static void launch_on(app *a);

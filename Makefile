@@ -1153,9 +1153,11 @@ build-native/pminstall-check: tools/pminstall-check.c src/pminstall.c src/pminst
 check-portwhy: build-native/portwhy-check
 	@./build-native/portwhy-check
 
-build-native/portwhy-check: tools/portwhy-check.c src/portwhy.c src/portwhy.h FORCE
+build-native/portwhy-check: tools/portwhy-check.c src/portwhy.c src/portwhy.h \
+                            src/portclosed.c src/portclosed.h src/confirmq.c src/confirmq.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o $@ tools/portwhy-check.c src/portwhy.c
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o $@ tools/portwhy-check.c src/portwhy.c \
+	      src/portclosed.c src/confirmq.c $(I18N_SRC)
 
 # The PortMaster installer itself (res/portmaster/pm-install.py), on this
 # computer against a made-up release served from a folder: an install, a

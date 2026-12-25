@@ -234,6 +234,9 @@ unsigned anim_now(void);
  * (B where no answer is B's, MENU, POWER). */
 int  confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, void *ctx,
                     usbpower_guard *guard);
+/* The name the next question's heading is (CQ_HEAD_NAME: a port's), before
+ * confirm_ask_ex or confirm_preview */
+void confirm_name(app *a, const char *name);
 /* True for the right answer, the action: a question whose left is Cancel */
 bool confirm_ask(app *a, cq_id q, const char *text);
 bool confirm_ask_over(app *a, cq_id q, const char *text, const menu_style *over, void *ctx);

@@ -1652,6 +1652,10 @@ question with three answers or more stays as it is (11.18, 11.36).
   states, cover and video go too. This cannot be undone."), however long:
   it is never moved to the heading. A heading too wide for the panel is
   broken onto two lines, never slid.
+- **One answer alone** where there is nothing to choose (why a port closed,
+  11.33): one slab the panel's width with B's glyph, A and B both give it,
+  a direction only plays **edge**. There the heading is a name and the text a
+  sentence, not a question.
 - **The question wraps** to the answers' row: the panel's width
   (`menu_std_width`, at most `menu_most_w`'s 864, the 4:3 room on the Smart
   Pro's wide canvas too) and its pads, less confirm-inset (26) on each side,
@@ -5865,6 +5869,19 @@ Update's page (11.17) with its own words, and its own art.
   with no more than a few lines after it in the log (a traceback it logged
   and went on from is none), or no display; and a start that left no log
   and ended within 20 s.
+- **A port that closed as it started** says why over the Ports shelf, when
+  its run left a sure cause in the log (`src/portwhy.c`; launch.sh's
+  `/tmp/zyperos_port_ran` says how long it ran and which it was,
+  `src/portclosed.c` picks the question). 11.3's panel with the port's name
+  for its heading and one sentence that says what happened. **Close** alone,
+  the panel's width, where no report can change it: a port around RetroArch,
+  no memory left, no PortMaster, files the card could not read. **Close** and
+  **Report a Bug**, which opens Report a Bug (11.84), where one can lead to a
+  repair: a library ZyperOS does not have, or one too old, on either side, or
+  one the port cannot use; a runtime the system cannot open; a program it
+  cannot run; a crash. Nothing after a port that ran longer than 20 s (the
+  memory's end apart, at any time), that was quit, or whose log has no sure
+  cause: the shelf alone, as before. *(My picks, 2026-12-25.)*
 - **Before each start**, the launcher removes a file of PortMaster's
   `config/` that a cut-off write left (empty, cut short, zeros: the whole of
   the ones up to 256 KB checked, the ends of the bigger), and its settings

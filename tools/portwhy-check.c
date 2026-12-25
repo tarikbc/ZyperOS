@@ -11,8 +11,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
+#include "../src/portclosed.h"
 #include "../src/portwhy.h"
+#include "../src/i18n.h"
 
 static int fails, count;
 
@@ -47,6 +51,104 @@ static void is(const char *text, portwhy_cause cause, const char *name)
 #define LOADING ": error while loading shared libraries: "
 #define CANNOT ": cannot open shared object file: " NOFILE
 #define LACKS "./nblood" LOADING "libFLAC.so.8" CANNOT "\n"
+
+static char dir[] = "/tmp/portwhy-check.XXXXXX";
+
+/* `text` as the scratch folder's file `name`; its path */
+static const char *put(const char *name, const char *text)
+{
+	static char path[256];
+	FILE *f;
+
+	snprintf(path, sizeof path, "%s/%s", dir, name);
+	if (!(f = fopen(path, "w"))) { perror(path); exit(1); }
+	fputs(text, f);
+	fclose(f);
+	return path;
+}
+
+/* The question after a run (src/portclosed.h): launch.sh's record `ran` and
+ * the log `text`, read from their files */
+static void asks(const char *what, const char *ran, const char *text, cq_id q, const char *name)
+{
+	char log[256], got[64] = "";
+	port_ran r;
+	cq_id a = CQ_COUNT;
+
+	count++;
+	snprintf(log, sizeof log, "%s", put("zyperos.log", text));
+	if (port_ran_read(put("ran", ran), &r)) a = port_closed_why(&r, log, dir, got, sizeof got);
+	if (a == q && !strcmp(got, name)) return;
+	printf("  FAIL %s: %s \"%s\", not %s \"%s\"\n", what, a < CQ_COUNT ? cq_of(a)->name : "nothing", got,
+	       q < CQ_COUNT ? cq_of(q)->name : "nothing", name);
+	fails++;
+}
+
+static void questions(void)
+{
+	static const char RAN[] = "3 0\n" P "X.sh\n", START[] = "port: " P "X.sh (the in-game menu, PRT)\n";
+	static char big[3 * 4096];
+	char text[4 * 4096];
+	port_ran r;
+
+	if (!mkdtemp(dir)) { perror(dir); exit(1); }
+#define SAID(l) "port: " P "W.sh\n./w" LOADING "libw.so.1" CANNOT "\nport: ended, 0\nport: " P "X.sh\n" l "\nport: ended, 0\nthe launcher's own first line\n"
+	asks("a library", RAN, SAID("./x" LOADING "libFLAC.so.8" CANNOT), CQ_WHY_LIBRARY, "libFLAC.so.8");
+	asks("one that is not one", RAN, SAID("./x" LOADING "libx.so.1: file too short"), CQ_WHY_BAD_LIBRARY, "libx.so.1");
+	asks("the system's too old", RAN, SAID("./x: /usr/lib/libstdc++.so.6: version `GLIBCXX_3.4.99' not found (required by ./x)"),
+	     CQ_WHY_OLD_SYSTEM, "libstdc++.so.6");
+	asks("the port's too old", RAN, SAID("./x: ./libs/libstdc++.so.6: version `GLIBCXX_3.4.29' not found (required by ./x)"),
+	     CQ_WHY_OLD_PORT, "libstdc++.so.6");
+	asks("RetroArch", RAN, SAID(P "X.sh: line 9: retroarch: command not found"), CQ_WHY_RETROARCH, "");
+	asks("PortMaster", RAN, SAID(P "X.sh: line 9: /roms/ports/PortMaster/control.txt: " NOFILE), CQ_WHY_PORTMASTER, "");
+	asks("a crash", RAN, SAID(P "X.sh: line 9: 77 Segmentation fault      ./x"), CQ_WHY_CRASH, "");
+	asks("nothing sure", RAN, SAID("./x: no such level"), CQ_COUNT, "");
+	asks("the last port's cause is not this one's", RAN, SAID("hello"), CQ_COUNT, "");
+	asks("one that was played", "21 0\n" P "X.sh\n", SAID(P "X.sh: line 9: 77 Segmentation fault      ./x"), CQ_COUNT, "");
+	/* A runtime: not on the card, nothing said here; there, it cannot be opened */
+#define MOUNT(rt, why) "mount: mounting " P "PortMaster/libs/" rt ".squashfs on /tmp/x failed: " why
+	asks("a runtime not on the card", RAN, SAID(MOUNT("dotnet-8.0.12", NOFILE)), CQ_COUNT, "dotnet-8.0.12");
+	put("dotnet-8.0.12.squashfs.part", "");
+	put("dotnet-8.0.squashfs", "");
+	asks("half a runtime and another one there", RAN, SAID(MOUNT("dotnet-8.0.12", NOFILE)), CQ_COUNT, "dotnet-8.0.12");
+	put("dotnet-8.0.12.squashfs", "");
+	asks("a runtime on the card", RAN, SAID(MOUNT("dotnet-8.0.12", NOFILE)), CQ_WHY_BAD_RUNTIME, "dotnet-8.0.12");
+	asks("a runtime this kernel cannot read", RAN, SAID(MOUNT("godot_4.2", "Invalid argument")), CQ_WHY_BAD_RUNTIME, "godot_4.2");
+#define WESTON "env: can't execute '/tmp/weston/westonwrap.sh': " NOFILE
+	asks("no Weston", RAN, SAID(WESTON), CQ_COUNT, "weston");
+	put("weston_pkg_0.2.squashfs", "");
+	asks("Weston on the card", RAN, SAID(WESTON), CQ_WHY_BAD_RUNTIME, "weston");
+	/* A line longer than any that says a cause, its end like one; and a log
+	 * with no line end */
+	memset(big, 'a', sizeof big - 1);
+	snprintf(text, sizeof text, "%s%s" P "X.sh: line 9: 77 Segmentation fault      ./x\n", START, big);
+	asks("a long line's end is no line", RAN, text, CQ_COUNT, "");
+	snprintf(text, sizeof text, "%s%s\n" P "X.sh: line 9: 77 Segmentation fault      ./x", START, big);
+	asks("a cause after a long line, and no line end", RAN, text, CQ_WHY_CRASH, "");
+	/* The record not there, cut off, or none */
+	asks("an empty record", "", SAID("./x" LOADING "libx.so.1" CANNOT), CQ_COUNT, "");
+	asks("a record cut off", "3 0\n" P "X", SAID("./x" LOADING "libx.so.1" CANNOT), CQ_COUNT, "");
+	asks("a record with no path", "3 0\n\n", SAID("./x" LOADING "libx.so.1" CANNOT), CQ_COUNT, "");
+	asks("a record that is none", "x\n", SAID("./x" LOADING "libx.so.1" CANNOT), CQ_COUNT, "");
+	count++;
+	if (!port_ran_read(put("ran", "7 134\n" P "A Port (USA).sh\n"), &r) || r.seconds != 7 || r.status != 134 ||
+	    strcmp(r.path, P "A Port (USA).sh")) {
+		printf("  FAIL a record read: %ld %d %s\n", r.seconds, r.status, r.path);
+		fails++;
+	}
+	{
+		static const char *const FILES[] = { "zyperos.log", "ran", "dotnet-8.0.12.squashfs.part", "dotnet-8.0.squashfs",
+		                                     "dotnet-8.0.12.squashfs", "weston_pkg_0.2.squashfs" };
+		char path[256];
+		size_t i;
+
+		for (i = 0; i < sizeof FILES / sizeof *FILES; i++) {
+			snprintf(path, sizeof path, "%s/%s", dir, FILES[i]);
+			unlink(path);
+		}
+		rmdir(dir);
+	}
+}
 
 /* A log, one run after the other as launch.sh writes them */
 static int read_log(const char *path)
@@ -262,6 +364,8 @@ int main(int argc, char **argv)
 	is(big, PORTWHY_NONE, "");
 	snprintf(big, sizeof big, "./x" LOADING "lib%057d.so" CANNOT, 1);
 	is(big, PORTWHY_LIBRARY, "lib000000000000000000000000000000000000000000000000000000001.so");
+
+	questions();
 
 	if (fails) { printf("check-portwhy: %d of %d wrong\n", fails, count); return 1; }
 	printf("check-portwhy: ok, %d\n", count);

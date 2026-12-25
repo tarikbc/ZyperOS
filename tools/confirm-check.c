@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* check-confirm, without a screen (src/confirmq.h): every question with two
- * answers, in every language.
+ * answers, in every language, and the four of one answer.
  *
  *   - The 38 questions of the confirm panels lab's inventory (2026-11-22),
  *     Bluetooth's Forget, which asks since (my call, 2026-11-23), Storage's
@@ -19,6 +19,10 @@
  *   - A second card not seen yet (2026-12-10), whose question alone starts
  *     on its right answer (CQ_START_RIGHT: Add Its Games, which loses
  *     nothing) and whose heading names the slot (CQ_HEAD_SLOT2, "TF2").
+ *   - Why a port closed (2026-12-25, src/portclosed.h), a question a cause:
+ *     its heading the port's name alone, one sentence that asks nothing;
+ *     Close alone on the four no report can change, Close and Report a Bug
+ *     on the seven one can lead to a repair of; the library named in it.
  *   - The keys: the cursor on the left answer at the start; Left and Right
  *     move and go round on a press, stop at the end held (and say the edge);
  *     Up and Down only say the edge; A takes the answer under the cursor and
@@ -58,6 +62,11 @@ static const char *const LOSES[] = {
 	"game-delete-sync",
 };
 static const char *const B_NONE[] = { "pico8-restart-buttons", "splore-wifi", "cheats-crash", "usb-offer" };
+/* Why a port closed: Close alone, and Close with Report a Bug */
+static const char *const WHY_CLOSE[] = { "why-retroarch", "why-memory", "why-portmaster", "why-files" };
+static const char *const WHY_REPORT[] = { "why-library", "why-old-system", "why-old-port", "why-bad-library",
+                                          "why-bad-runtime", "why-program", "why-crash" };
+static const char *const WHY_NAMES[] = { "why-library", "why-old-system", "why-bad-library" };
 
 static bool listed(const char *const *list, size_t n, const char *name)
 {
@@ -87,6 +96,7 @@ static void keys(void)
 	const cq_def *yes = cq_of(CQ_GAME_DELETE), *none = cq_of(CQ_USB_OFFER);
 	cq_state s = cq_start(yes, true), t = cq_start(yes, false);
 	cq_step r;
+	int k;
 
 	check(s.sel == 0 && t.sel == 0, "the cursor starts on the left answer", NULL);
 	r = cq_press(yes, s, CQK_RIGHT, true);
@@ -120,6 +130,20 @@ static void keys(void)
 	check(r.done && r.answer == CQ_NONE && r.press < 0, "MENU leaves with nothing done", NULL);
 	r = cq_press(yes, s, CQK_POWER, true);
 	check(r.done && r.answer == CQ_NONE, "POWER leaves with nothing done", NULL);
+	/* One answer, stacked as the panel lays it: no direction moves, A and B
+	 * both close it */
+	yes = cq_of(CQ_WHY_MEMORY);
+	s = cq_start(yes, false);
+	for (k = CQK_LEFT; k <= CQK_DOWN; k++) {
+		r = cq_press(yes, s, (cq_key)k, true);
+		check(r.sel == 0 && !r.moved && r.edge && !r.done, "one answer: a direction only says the edge", NULL);
+		r = cq_press(yes, s, (cq_key)k, false);
+		check(r.sel == 0 && !r.moved && !r.edge && !r.done, "one answer: a held direction does nothing", NULL);
+	}
+	r = cq_press(yes, s, CQK_A, true);
+	check(r.done && r.answer == CQ_LEFT && r.press == 0, "one answer: A gives it, pressed", NULL);
+	r = cq_press(yes, s, CQK_B, true);
+	check(r.done && r.answer == CQ_LEFT && r.press == 0, "one answer: B gives it, pressed", NULL);
 }
 
 int main(void)
@@ -127,7 +151,7 @@ int main(void)
 	int q, l, loses = 0, bnone = 0;
 	char text[2048], what[256];
 
-	check(CQ_COUNT == 60, "60 questions with two answers", NULL);
+	check(CQ_COUNT == 71, "71 questions, 67 with two answers", NULL);
 	/* A second card not seen yet: its cursor on Add Its Games, the only
 	 * one that starts on the right; B is Not Now; its heading names the
 	 * slot as the handheld prints it */
@@ -171,6 +195,18 @@ int main(void)
 		check(!(d->flags & CQ_B_NONE) == !listed(B_NONE, sizeof B_NONE / sizeof *B_NONE, d->name), what,
 		      "gives the left answer on every question but the four that leave with nothing");
 		check(d->right != d->left, "two answers, not one twice", d->name);
+		{
+			bool one = listed(WHY_CLOSE, sizeof WHY_CLOSE / sizeof *WHY_CLOSE, d->name);
+			bool two = listed(WHY_REPORT, sizeof WHY_REPORT / sizeof *WHY_REPORT, d->name);
+
+			check(!(d->flags & CQ_ONE) == !one && (d->right == S_COUNT) == one,
+			      "one answer on the four no report can change, and on no other", d->name);
+			check(!(d->flags & CQ_HEAD_NAME) == !(one || two), "a name for a heading: why a port closed", d->name);
+			if (one || two)
+				check(d->left == S_KEYHINT_CLOSE && (one || d->right == S_REPORT_ROW) &&
+				      !(d->flags & (CQ_LOSES | CQ_B_NONE | CQ_START_RIGHT)),
+				      "why a port closed: Close, and Report a Bug where one helps", d->name);
+		}
 		check(!(d->flags & CQ_START_RIGHT) == (q != CQ_CARD2_ASK && q != CQ_REPORT_METERED && q != CQ_REPORT_WIFI &&
 		                                       q != CQ_TEST_START && q != CQ_TEST_DONE && q != CQ_TEST_DONE_OFF),
 		      "the cursor on the left answer but on the second card's question, Report a Bug's two and "
@@ -193,13 +229,21 @@ int main(void)
 			{
 				char head[256];
 				const char *h = cq_heading((cq_id)q, "TF2", head, sizeof head);
+				bool name = d->flags & CQ_HEAD_NAME;
 
 				check(*h && !ends_in_question(h) && !strchr(h, '%'), "a heading, the action, no question", what);
-				check(!(d->flags & CQ_HEAD_SLOT2) == !strstr(h, "TF2"),
+				if (name) check(!strcmp(h, "TF2"), "a heading that is a name, whole and alone", what);
+				else check(!(d->flags & CQ_HEAD_SLOT2) == !strstr(h, "TF2"),
 				      "a heading names the slot only where it says so", what);
 			}
-			check(*T(d->left) && *T(d->right), "both answers' words", what);
+			check(*T(d->left) && (d->flags & CQ_ONE || *T(d->right)), "every answer's words", what);
 			sample((cq_id)q, text, sizeof text);
+			if (d->flags & CQ_HEAD_NAME) {
+				check(!ends_in_question(text), "why a port closed asks nothing", what);
+				/* the first of sample's words stands for the library */
+				check(!listed(WHY_NAMES, sizeof WHY_NAMES / sizeof *WHY_NAMES, d->name) ==
+				      !strstr(text, "PlayStation"), "the library named, on the three that have one", what);
+			}
 			check(*text && !strstr(text, "%s") && !strstr(text, "%d") && !strstr(text, "$s"),
 			      "the question whole, its words in it", what);
 			if (q == CQ_STORE_SYS_SNAPS)
@@ -240,7 +284,7 @@ int main(void)
 		}
 	}
 	if (!fails)
-		printf("check-confirm: 60 questions, 43 marked as losing something, B the safe answer or "
+		printf("check-confirm: 71 questions, 4 of them with one answer, 43 marked as losing something, B the safe answer or "
 		       "none, the second card's, Report a Bug's and Test This Build's starting on their right answer, the keys, "
 		       "and the words in %d "
 		       "languages\n", LANG_COUNT);
