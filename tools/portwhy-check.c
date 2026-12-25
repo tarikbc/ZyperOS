@@ -17,19 +17,29 @@
 static int fails, count;
 
 static const char *const NAMES[] = {
-	"no cause", "library", "the port's library too old", "the system's library too old", "runtime",
+	"no cause", "library", "a bad library", "the port's library too old", "the system's library too old", "runtime",
+	"a bad runtime", "program",
 	"RetroArch", "PortMaster", "memory", "files", "crash",
 };
 
-static void is(const char *text, portwhy_cause cause, const char *name)
+/* What is said of a port with this in its log that ran so long */
+static void after(long seconds, const char *text, portwhy_cause cause, const char *name)
 {
 	portwhy w = { 0 };
+	portwhy_cause got;
 
 	count++;
 	portwhy_text(&w, text);
-	if (w.cause == cause && !strcmp(w.name, name)) return;
-	printf("  FAIL %s \"%s\", not %s \"%s\": %.120s\n", NAMES[w.cause], w.name, NAMES[cause], name, text);
+	got = portwhy_say(&w, seconds);
+	if (got == cause && (!cause || !strcmp(w.name, name))) return;
+	printf("  FAIL %s \"%s\", not %s \"%s\": %.120s\n", NAMES[got], w.name, NAMES[cause], name, text);
 	fails++;
+}
+
+/* and of one that closed at once */
+static void is(const char *text, portwhy_cause cause, const char *name)
+{
+	after(3, text, cause, name);
 }
 
 #define P "/mnt/SDCARD/Roms/Ports/"
@@ -54,12 +64,11 @@ static int read_log(const char *path)
 			continue;
 		}
 		l[n] = 0;
-		portwhy_line(&w, l, (size_t)n);
-		if (!strncmp(l, "port: ", 6) || c == EOF) {
-			if (w.cause) printf("%s\t%s\t%s\t%s\n", path, port, NAMES[w.cause], w.name);
-			memset(&w, 0, sizeof w);
+		if (!strncmp(l, "port: /", 7) || c == EOF) {
+			if (portwhy_say(&w, 0)) printf("%s\t%s\t%s\t%s\n", path, port, NAMES[w.cause], w.name);
 			snprintf(port, sizeof port, "%s", l);
 		}
+		portwhy_line(&w, l, (size_t)n);
 		n = 0;
 		if (c == EOF) break;
 	}
@@ -107,8 +116,13 @@ int main(int argc, char **argv)
 	is(P "2048.sh: line 56: /usr/bin/retroarch: " NOFILE, PORTWHY_RETROARCH, "");
 	is(P "Paprium.sh: line 59: retroarch: command not found", PORTWHY_RETROARCH, "");
 
-	/* PortMaster, not whole; not there at all (form) */
-	is("/roms/ports/PortMaster/control.txt: line 71: /roms/ports/PortMaster/funcs.txt: " NOFILE, PORTWHY_PORTMASTER, "");
+	/* PortMaster, not there at all (form). control.txt without its funcs.txt
+	 * is no cause: Super Mario Galaxy and PortMaster itself both ran on after
+	 * that line on a Smart Pro */
+	is("port: " P "Super Mario Galaxy.sh (the in-game menu, PRT)\n"
+	   "/roms/ports/PortMaster/control.txt: line 71: /roms/ports/PortMaster/funcs.txt: " NOFILE "\n", PORTWHY_NONE, "");
+	is("port: " P "PortMaster.sh (the in-game menu, PRT)\n"
+	   "/roms/ports/PortMaster/control.txt: line 71: /roms/ports/PortMaster/funcs.txt: " NOFILE "\n", PORTWHY_NONE, "");
 	is(P "Sheepo.sh: line 15: /roms/ports/PortMaster/control.txt: " NOFILE, PORTWHY_PORTMASTER, "");
 
 	/* A crash, by the shell's own word */
@@ -122,12 +136,26 @@ int main(int argc, char **argv)
 	 * block/blk-core.c), with its time as the log has it */
 	is("<3>[  812.114203] Out of memory: Killed process 4120 (dotnet) total-vm:2913044kB, anon-rss:611232kB, file-rss:0kB, shmem-rss:0kB, UID:0 pgtables:1500kB oom_score_adj:0\n"
 	   P "Stardew Valley.sh: line 134:  4120 Killed                  dotnet\n", PORTWHY_MEMORY, "");
-	is("kernel: [  812.114203] Out of memory: Kill process 4120 (gmloadernext) score 701 or sacrifice child", PORTWHY_MEMORY, "");
-	is("<3>[  812.114203] Out of memory: Killed process 911 (portkeys) total-vm:100kB", PORTWHY_NONE, "");
+	/* the shell's line first, and 4.9's two; after an hour's play too */
+	after(3600, P "Sheepo.sh: line 88:  4121 Killed                  ./gmloadernext\n"
+	   "kernel: [  812.114203] Out of memory: Kill process 4100 (bash) score 701 or sacrifice child\n"
+	   "kernel: [  812.114310] Killed process 4121 (gmloadernext) total-vm:913044kB, anon-rss:611232kB, file-rss:0kB, shmem-rss:0kB\n",
+	   PORTWHY_MEMORY, "");
+	/* Syncthing goes first, and the port goes on; the port's keys are ended
+	 * by its script; and a kill nobody but the shell saw is the script's */
+	is("<3>[  812.114203] Out of memory: Killed process 911 (syncthing) total-vm:100kB, anon-rss:1kB\n"
+	   "/roms/ports/PortMaster/funcs.txt: line 140:  911 Killed                  $GPTOKEYB \"x\" -c \"x.gptk\"\n"
+	   P "X.sh: line 9:  912 Killed                  ./helper\n", PORTWHY_NONE, "");
+	is("<3>[   91.5] SQUASHFS error: Xattrs in filesystem, these will be ignored\n"
+	   "<3>[   91.5] SQUASHFS error: Filesystem uses \"zstd\" compression. This is not supported\n", PORTWHY_NONE, "");
 	is("<3>[   91.5] SQUASHFS error: Unable to read data cache entry [1a2b3c]", PORTWHY_FILES, "");
 	is("[   91.5] FAT-fs (mmcblk0p5): error, fat_get_cluster: invalid cluster chain (i_pos 0)", PORTWHY_FILES, "");
 	is("kernel: [   91.5] blk_update_request: I/O error, dev mmcblk0, sector 812032 op 0x0:(READ) flags 0x80700 phys_seg 1 prio class 0", PORTWHY_FILES, "");
 
+	is("[   91.5] I/O error, dev loop0, sector 2048 op 0x0:(READ) flags 0x80700 phys_seg 1 prio class 2", PORTWHY_FILES, "");
+	/* no read: a trim; and 4.9, which does not say which it was */
+	is("[   91.5] I/O error, dev mmcblk0, sector 0 op 0x9:(WRITE_ZEROES) flags 0x800 phys_seg 0 prio class 2\n"
+	   "[   91.5] blk_update_request: I/O error, dev mmcblk0, sector 0\n", PORTWHY_NONE, "");
 	/* The kernel's lines that say nothing of the port, all real */
 	is("[    0.90] I/O error, dev mmcblk0, sector 0 op 0x1:(WRITE) flags 0x800 phys_seg 0 prio class 2\n"
 	   "[    0.63] FAT-fs (mmcblk0p5): Volume was not properly unmounted. Some data may be corrupt. Please run fsck.\n"
@@ -161,6 +189,48 @@ int main(int argc, char **argv)
 	   PORTWHY_NONE, "");
 	is(P "X.sh: line 9: 77 Segmentation fault      $GPTOKEYB \"x\"\n", PORTWHY_NONE, "");
 
+	/* A program that opens a library itself and goes on without it */
+	is("ERROR: /roms/ports/x/libs/libstdc++.so.6: version `GLIBCXX_3.4.29' not found (required by /usr/lib/libpulse.so.0)", PORTWHY_NONE, "");
+
+	/* A library that is there and not one for it (form) */
+	is("./game" LOADING "/roms/ports/x/libs/libz.so.1: file too short", PORTWHY_BAD_LIBRARY, "libz.so.1");
+	is("./game" LOADING "./libs/libz.so.1: wrong ELF class: ELFCLASS32", PORTWHY_BAD_LIBRARY, "libz.so.1");
+	is("./game: symbol lookup error: ./libs/libSDL2_mixer-2.0.so.0: undefined symbol: SDL_x", PORTWHY_BAD_LIBRARY, "libSDL2_mixer-2.0.so.0");
+	is("./game: ./libs/libstdc++.so.6: version `GLIBCXX_3.4.29' not found (required by ./game)", PORTWHY_OLD_PORT, "libstdc++.so.6");
+	/* A program for another processor, and one whose loader is not here */
+	is(P "X.sh: line 71: ./gmloader: cannot execute binary file: Exec format error", PORTWHY_PROGRAM, "");
+	is(P "X.sh: line 71: ./gmloader: cannot execute: required file not found", PORTWHY_PROGRAM, "");
+	is("mount: mounting /roms/ports/PortMaster/libs/dotnet-8.0.12.squashfs on /mnt/SDCARD/.userdata/r36s/mono failed: Invalid argument",
+	   PORTWHY_BAD_RUNTIME, "dotnet-8.0.12");
+	is(P "X.sh: line 9: 77 Trace/breakpoint trap      ./x", PORTWHY_CRASH, "");
+
+	/* The game was played: longer than a start takes, or with a sign of it
+	 * after the line. A line after the sign counts again */
+#define LACKS "./nblood" LOADING "libFLAC.so.8" CANNOT "\n"
+	after(PORTWHY_EARLY_S, LACKS, PORTWHY_LIBRARY, "libFLAC.so.8");
+	after(PORTWHY_EARLY_S + 1, LACKS, PORTWHY_NONE, "");
+	after(-1, LACKS, PORTWHY_NONE, "");
+	after(3600, P "X.sh: line 9: 77 Segmentation fault      ./x\n", PORTWHY_NONE, "");
+	is(LACKS "portkeys: showing the bar over pid 1971 (640x480)\n", PORTWHY_NONE, "");
+	is(LACKS "portkeys: MENU, the in-game menu over pid 1971, group 1929 (1280x720, 3 pages)\n", PORTWHY_NONE, "");
+	is("portkeys: showing the bar over pid 1971 (640x480)\n" LACKS, PORTWHY_LIBRARY, "libFLAC.so.8");
+	/* launch.sh ended it: the player's Quit, the power key, another Display,
+	 * and the kernel's last lines after a port that would not go */
+	is("port: Quit in the in-game menu, ending it\n" P "X.sh: line 9: 77 Segmentation fault      ./x\n", PORTWHY_NONE, "");
+	is(LACKS "port: powering off (POWER or the battery), ending it\n", PORTWHY_NONE, "");
+	is("port: still there 4 s after TERM, killing it; the kernel's last lines:\n"
+	   "[    2.5] FAT-fs (mmcblk0p5): error, fat_get_cluster: invalid cluster chain (i_pos 0)\n", PORTWHY_NONE, "");
+	is("port: Display pixel-perfect in the in-game menu, starting it again\n"
+	   "port: " P "X.sh again, Display pixel-perfect\n" LACKS, PORTWHY_LIBRARY, "libFLAC.so.8");
+	/* and the next port starts with nothing of the last one's */
+	is(LACKS "port: " P "Y.sh (the in-game menu, PRT)\n", PORTWHY_NONE, "");
+	/* launch.sh's other lines are of the same run */
+	is(LACKS "port: the equalizer over its sound (into mixed)\n", PORTWHY_LIBRARY, "libFLAC.so.8");
+
+	/* The name goes to the screen: nothing but a name's own letters */
+	is("./x" LOADING "lib\033[31m.so" CANNOT, PORTWHY_NONE, "");
+	is("./x" LOADING "lib\303\244.so.1" CANNOT, PORTWHY_NONE, "");
+	is("./x" LOADING "lib a.so.1" CANNOT, PORTWHY_NONE, "");
 	/* Lines cut off anywhere, long ones, and none */
 	is("", PORTWHY_NONE, "");
 	is("\n\n: line \n: line 5\n: line 5:\n<3>\n<3>[\nkernel: \n[1.\nmount: mounting /\n: version `\n: : version `", PORTWHY_NONE, "");
@@ -168,13 +238,11 @@ int main(int argc, char **argv)
 	memset(big, 'a', sizeof big - 1);
 	big[sizeof big - 1] = 0;
 	is(big, PORTWHY_NONE, "");
+	/* a name too long for the place it goes to is none, whole or cut */
 	snprintf(big, sizeof big, "./x" LOADING "lib%0200d.so" CANNOT, 1);
-	{
-		portwhy w = { 0 };
-
-		portwhy_text(&w, big);
-		if (w.cause != PORTWHY_LIBRARY || strlen(w.name) != sizeof w.name - 1) { printf("  FAIL a long name\n"); fails++; }
-	}
+	is(big, PORTWHY_NONE, "");
+	snprintf(big, sizeof big, "./x" LOADING "lib%057d.so" CANNOT, 1);
+	is(big, PORTWHY_LIBRARY, "lib000000000000000000000000000000000000000000000000000000001.so");
 
 	if (fails) { printf("check-portwhy: %d of %d wrong\n", fails, count); return 1; }
 	printf("check-portwhy: ok, %d\n", count);

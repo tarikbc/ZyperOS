@@ -3,18 +3,36 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* The longest line read: a loader's or a shell's, with two paths in it */
 #define LINE 1024
 
+/* The name goes to the screen, and the log is a port's text: only what a
+ * library's or a runtime's name is made of, whole */
+static bool name_ok(const char *name, size_t n)
+{
+	size_t i;
+
+	for (i = 0; i < n; i++)
+		if (!isalnum((unsigned char)name[i]) && !strchr("._+-", name[i])) return false;
+	return n > 0 && n < sizeof ((portwhy *)0)->name;
+}
+
+static bool named(portwhy_cause c)
+{
+	return c == PORTWHY_LIBRARY || c == PORTWHY_BAD_LIBRARY || c == PORTWHY_OLD_PORT ||
+	       c == PORTWHY_OLD_SYSTEM || c == PORTWHY_RUNTIME || c == PORTWHY_BAD_RUNTIME;
+}
+
 static void found(portwhy *w, portwhy_cause c, const char *name, size_t n)
 {
-	if (w->cause != PORTWHY_NONE && w->cause != PORTWHY_CRASH) return;
-	if (c == PORTWHY_CRASH && w->cause == c) return;
-	if (!n && (c == PORTWHY_LIBRARY || c == PORTWHY_RUNTIME)) return;
+	if (w->cause != PORTWHY_NONE && (w->cause != PORTWHY_CRASH || c == PORTWHY_CRASH)) return;
+	if (named(c) && !name_ok(name, n)) return;
 	w->cause = c;
-	snprintf(w->name, sizeof w->name, "%.*s", (int)n, name);
+	w->name[0] = 0;
+	if (named(c)) snprintf(w->name, sizeof w->name, "%.*s", (int)n, name);
 }
 
 static bool starts(const char *s, const char *with)
@@ -38,30 +56,52 @@ static const char *kernel(const char *l)
 	return p[0] == ']' && p[1] == ' ' ? p + 2 : NULL;
 }
 
-/* "Out of memory: Killed process 812 (dotnet) ..." ("Kill process" before
- * Linux 5.0). ZyperOS's own programs are not the port: the key reader the
- * kernel picked says nothing of why the port closed */
-static bool out_of_memory(const char *k)
+/* The process the kernel ended for want of memory: "Out of memory: Killed
+ * process 812 (dotnet) total-vm:…". 4.9 names the parent there ("Out of
+ * memory: Kill process …") and the one that died in the next line, "Killed
+ * process 812 (dotnet) total-vm:…". 0 for another line */
+static long out_of_memory(const char *k)
 {
-	static const char *const OURS[] = { "(zyperos.elf)", "(portkeys)", "(mp4d)", "(diatom)", "(launch.sh)" };
+	static const char KILLED[] = "Killed process ";
+
+	if (starts(k, "Out of memory: ")) k += 15;
+	if (!starts(k, KILLED) || !strstr(k, " total-vm:")) return 0;
+	return strtol(k + sizeof KILLED - 1, NULL, 10);
+}
+
+/* It is the port's only when the shell that waited for it says so too
+ * ("line 134:  4120 Killed"): the kernel's first choice is Syncthing, which
+ * is stopped while a port runs (src/syncd.h), and then the port goes on. The
+ * two lines come in either order, as the kernel's have their own way into
+ * the log */
+static void memory(portwhy *w, long kernels, long shells)
+{
 	size_t i;
 
-	if (!starts(k, "Out of memory: Kill")) return false;
-	for (i = 0; i < sizeof OURS / sizeof *OURS; i++)
-		if (strstr(k, OURS[i])) return false;
-	return true;
+	if (kernels > 0) w->oom = kernels;
+	if (shells > 0) w->killed[w->nkilled++ % PORTWHY_KILLED] = shells;
+	for (i = 0; w->oom && i < PORTWHY_KILLED; i++)
+		if (w->killed[i] == w->oom) found(w, PORTWHY_MEMORY, "", 0);
 }
 
 /* A read that failed: the card's (a sector, or its FAT or exFAT not whole),
  * or a runtime's squashfs, cut short or damaged. Not the notes the kernel
- * makes as it mounts a card, nor a name too long to look up */
+ * makes as it mounts one ("Xattrs in filesystem, these will be ignored"),
+ * nor a name too long to look up, nor a write. 4.9 does not say whether a
+ * sector was read or written, so there it is no cause */
 static bool unreadable(const char *k)
 {
+	static const char *const READING[] = { "nable to read", "ailed to read block", "decompression" };
 	const char *p;
+	size_t i;
 
-	if (starts(k, "SQUASHFS error: ")) return true;
-	if ((p = strstr(k, "I/O error, dev mmcblk")))
-		return !strstr(p, "(WRITE)") && !strstr(p, "(DISCARD)") && !strstr(p, "(FLUSH)");
+	if (starts(k, "SQUASHFS error: ")) {
+		for (i = 0; i < sizeof READING / sizeof *READING; i++)
+			if (strstr(k, READING[i])) return true;
+		return false;
+	}
+	if ((p = strstr(k, "I/O error, dev ")))
+		return (starts(p + 15, "mmcblk") || starts(p + 15, "loop")) && strstr(p, ":(READ)");
 	return (starts(k, "FAT-fs (") || starts(k, "exFAT-fs (")) && strstr(k, "): error, ");
 }
 
@@ -90,32 +130,55 @@ static bool runtime_program(const char *s)
 	return false;
 }
 
-/* "16310 Segmentation fault      ./game": the number, then the signal. The
- * port's keys (gptokeyb) are ended by its script, and are not the port */
-static bool crashed(const char *s)
+/* "16310 Segmentation fault      ./game": the number of the process, and the
+ * words after it. 0 for another line, and for the port's keys (gptokeyb),
+ * which its script ends itself */
+static long process(const char *s, const char **words)
+{
+	char *e;
+	long pid;
+
+	while (*s == ' ') s++;
+	if (!isdigit((unsigned char)*s)) return 0;
+	pid = strtol(s, &e, 10);
+	if (*e != ' ' || strstr(e, "GPTOKEYB") || strstr(e, "gptokeyb")) return 0;
+	while (*e == ' ') e++;
+	*words = e;
+	return pid;
+}
+
+static bool crashed(const char *words)
 {
 	static const char *const SIGNALS[] = {
 		"Segmentation fault", "Bus error", "Illegal instruction", "Aborted",
-		"Floating point exception",
+		"Floating point exception", "Trace/breakpoint trap",
 	};
 	size_t i;
 
-	while (*s == ' ') s++;
-	if (!isdigit((unsigned char)*s)) return false;
-	while (isdigit((unsigned char)*s)) s++;
-	while (*s == ' ') s++;
 	for (i = 0; i < sizeof SIGNALS / sizeof *SIGNALS; i++)
-		if (starts(s, SIGNALS[i])) return !strstr(s, "GPTOKEYB") && !strstr(s, "gptokeyb");
+		if (starts(words, SIGNALS[i])) return true;
 	return false;
+}
+
+static bool ends(const char *s, const char *with)
+{
+	size_t n = strlen(s), k = strlen(with);
+
+	return n >= k && !strcmp(s + n - k, with);
 }
 
 static void shell_line(portwhy *w, const char *s)
 {
 	static const char NOT_FOUND[] = ": command not found", NO_FILE[] = ": No such file or directory";
 	const char *e, *b;
+	long pid = process(s, &e);
 
-	if (crashed(s)) {
-		found(w, PORTWHY_CRASH, "", 0);
+	if (pid) {
+		if (starts(e, "Killed")) memory(w, 0, pid);
+		else if (crashed(e)) found(w, PORTWHY_CRASH, "", 0);
+	} else if (ends(s, ": cannot execute binary file: Exec format error") ||
+	           ends(s, ": cannot execute: required file not found")) {
+		found(w, PORTWHY_PROGRAM, "", 0);
 	} else if ((e = strstr(s, NOT_FOUND)) && !e[sizeof NOT_FOUND - 1]) {
 		if ((size_t)(e - s) == 9 && starts(s, "retroarch")) found(w, PORTWHY_RETROARCH, "", 0);
 		else if (runtime_program(s)) found(w, PORTWHY_RUNTIME, s, (size_t)(e - s));
@@ -123,48 +186,95 @@ static void shell_line(portwhy *w, const char *s)
 		for (b = e; b[-1] != '/'; b--) ;
 		if (starts(b, "retroarch:")) found(w, PORTWHY_RETROARCH, "", 0);
 		else if (starts(b, "westonwrap.sh:")) found(w, PORTWHY_RUNTIME, "weston", 6);
-		else if (strstr(s, "/PortMaster/") && (starts(b, "control.txt:") || starts(b, "funcs.txt:")))
+		/* Not funcs.txt, which control.txt goes on without */
+		else if (b - s >= 12 && starts(b - 12, "/PortMaster/control.txt:"))
 			found(w, PORTWHY_PORTMASTER, "", 0);
 	}
 }
 
 /* "mount: mounting /…/PortMaster/libs/dotnet-8.0.12.squashfs on /… failed: No
- * such file or directory": the runtime is not on the card */
+ * such file or directory": the runtime is not on the card, or the folder it
+ * goes on is not there (portwhy.h). "Invalid argument": it is, and is not a
+ * file the system can open */
 static void mount_line(portwhy *w, const char *l)
 {
 	const char *e = strstr(l, ".squashfs on "), *b;
+	bool gone;
 
-	if (!e || !strstr(e, " failed: No such file or directory")) return;
+	if (!e) return;
+	gone = ends(e, " failed: No such file or directory");
+	if (!gone && !ends(e, " failed: Invalid argument")) return;
 	for (b = e; b > l && b[-1] != '/'; b--) ;
-	if (b > l) found(w, PORTWHY_RUNTIME, b, (size_t)(e - b));
+	if (b > l) found(w, gone ? PORTWHY_RUNTIME : PORTWHY_BAD_RUNTIME, b, (size_t)(e - b));
 }
 
-/* The loader's own two, which end the program before its first line:
+/* The name at the end of the path that ends at `e`, from `p` on */
+static const char *base(const char *p, const char *e)
+{
+	while (e > p && e[-1] != '/') e--;
+	return e;
+}
+
+/* What the loader says as it ends a program, most of it before its first
+ * line:
  *   ./nblood: error while loading shared libraries: libFLAC.so.8: cannot open …
+ *   ./game: error while loading shared libraries: ./libs/libx.so.1: file too short
+ *   ./game: symbol lookup error: ./libs/libx.so.1: undefined symbol: y
  *   ./game: /…/libstdc++.so.6: version `GLIBCXX_3.4.29' not found (required by ./game)
- * The second with one name before the library's path and nothing after it:
- * Mesa says the same of a driver it passes over, and the port goes on */
+ * The last with the program's path first, one library's after it and nothing
+ * at the end: Mesa and a program that opens libraries itself say the same of
+ * one they pass over, after a word of their own, and go on */
 static void loader_line(portwhy *w, const char *l)
 {
 	static const char LOADING[] = ": error while loading shared libraries: ";
+	static const char SYMBOL[] = ": symbol lookup error: ";
 	const char *p, *e, *b;
 
 	if ((p = strstr(l, LOADING))) {
 		p += sizeof LOADING - 1;
-		e = strstr(p, ": cannot open shared object file: No such file or directory");
-		if (e) {
-			for (b = e; b > p && b[-1] != '/'; b--) ;
+		if (!(e = strstr(p, ": "))) return;
+		b = base(p, e);
+		if (!strcmp(e, ": cannot open shared object file: No such file or directory"))
 			found(w, PORTWHY_LIBRARY, b, (size_t)(e - b));
-		}
+		else if (starts(e, ": file too short") || starts(e, ": invalid ELF header") ||
+		         starts(e, ": wrong ELF class"))
+			found(w, PORTWHY_BAD_LIBRARY, b, (size_t)(e - b));
 		return;
 	}
-	if (!(e = strstr(l, ": version `")) || !(p = strstr(l, ": ")) || p[2] != '/') return;
+	if ((p = strstr(l, SYMBOL)) && memchr(l, '/', (size_t)(p - l))) {
+		p += sizeof SYMBOL - 1;
+		if (!(e = strstr(p, ": undefined symbol: "))) return;
+		b = base(p, e);
+		found(w, PORTWHY_BAD_LIBRARY, b, (size_t)(e - b));
+		return;
+	}
+	if (!(e = strstr(l, ": version `")) || !(p = strstr(l, ": ")) || p >= e) return;
+	if (!memchr(l, '/', (size_t)(p - l))) return;
 	p += 2;
-	if (p >= e || strstr(p, ": ") != e) return;
+	if (p >= e || strstr(p, ": ") != e || !memchr(p, '/', (size_t)(e - p))) return;
 	if (!(b = strstr(e, "' not found (required by ")) || !(b = strchr(b, ')')) || b[1]) return;
-	for (b = e; b[-1] != '/'; b--) ;
-	found(w, starts(p, "/lib") || starts(p, "/usr/lib") ? PORTWHY_OLD_SYSTEM : PORTWHY_OLD_PORT,
+	b = base(p, e);
+	found(w, starts(p, "/lib/") || starts(p, "/lib32/") || starts(p, "/usr/lib") ? PORTWHY_OLD_SYSTEM : PORTWHY_OLD_PORT,
 	      b, (size_t)(e - b));
+}
+
+/* portkeys sees a program with the display, so the game runs: what was said
+ * before did not stop it */
+static void portkeys_line(portwhy *w, const char *l)
+{
+	if (starts(l, "portkeys: showing the bar over pid ") ||
+	    starts(l, "portkeys: MENU, the in-game menu over pid ")) memset(w, 0, sizeof *w);
+}
+
+/* launch.sh's own: the run starts ("port: /…/X.sh", again after a new
+ * Display), and it ends the port itself. What comes after that is of the
+ * ending, and the kernel's last lines it adds may be older than the run */
+static void launch_line(portwhy *w, const char *l)
+{
+	if (starts(l, "port: /")) memset(w, 0, sizeof *w);
+	else if (starts(l, "port: Quit in the in-game menu") || starts(l, "port: powering off") ||
+	         starts(l, "port: Display ") || starts(l, "port: still there 4 s after TERM"))
+		w->ended = true;
 }
 
 void portwhy_line(portwhy *w, const char *line, size_t n)
@@ -177,9 +287,15 @@ void portwhy_line(portwhy *w, const char *line, size_t n)
 	memcpy(l, line, n);
 	l[n] = 0;
 	if (strlen(l) != n) return;                    /* not text */
-	if ((p = kernel(l))) {
-		if (out_of_memory(p)) found(w, PORTWHY_MEMORY, "", 0);
-		else if (unreadable(p)) found(w, PORTWHY_FILES, "", 0);
+	if (starts(l, "port: ")) {
+		launch_line(w, l);
+	} else if (w->ended) {
+		return;
+	} else if (starts(l, "portkeys: ")) {
+		portkeys_line(w, l);
+	} else if ((p = kernel(l))) {
+		memory(w, out_of_memory(p), 0);
+		if (unreadable(p)) found(w, PORTWHY_FILES, "", 0);
 	} else if (starts(l, "mount: mounting /")) {
 		mount_line(w, l);
 	} else if ((p = shell(l))) {
@@ -200,4 +316,11 @@ void portwhy_text(portwhy *w, const char *text)
 		text += n;
 		if (*text) text++;
 	}
+}
+
+portwhy_cause portwhy_say(const portwhy *w, long seconds)
+{
+	if (w->ended) return PORTWHY_NONE;
+	if (w->cause == PORTWHY_MEMORY) return w->cause;
+	return seconds >= 0 && seconds <= PORTWHY_EARLY_S ? w->cause : PORTWHY_NONE;
 }
