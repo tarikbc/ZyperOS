@@ -21,7 +21,8 @@ reads, and Playlists lists the favorites with that song. B from page to page
 leaves MP4 to the home. A favorite moved up in the favorites keeps its place
 when the next favorite changes, and the record of what was played keeps what
 another process counted. Playlists has Menu Music where the card's Menu Music
-folder has songs, and A on it plays them. A song's More on a playlist's page moves it up, and X on one
+folder has songs, and A on it plays them. A song's More on a playlist's page moves it up, with Move Down on its
+first song alone and Move Up on its last, and X on one
 of the card's own playlists deletes it after a question.
 
 Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
@@ -61,6 +62,7 @@ walk = quit_check.walk
 CEILING = walk.CEILING
 FOOT = quit_check.FOOT
 NAME_BAD = 'That name cannot be used. Try another.'   # res/strings/mp4.txt, mp4.pl_name_bad
+WHOLE = ['Go to Album']   # mp4.more_album: the last row of a song's Details on a page
 # A song another process counted in the record of plays (src/mp4plays.h): one this walk never plays
 OTHER_PLAY = 'Music/Demo Library/Night Drive/02 Open Road.mp3'
 
@@ -159,6 +161,15 @@ def run(desk, tmp, card):
 
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
+        desk_walk = walk.Walk(dsock, p, logp)
+
+        def details():
+            """X on the song under the cursor: the rows of its Details, read off the cursor by the
+            desk's `state`, which goes round them and back to the first. Not by what was drawn: the
+            log has each string once a run, and an earlier part of this walk may have drawn it.
+            A list read whole ends with Go to Album (WHOLE)"""
+            return desk_walk.rows() if desk_walk.step('x', focus='Play Next') else []
+
         try:
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
                   dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
@@ -373,12 +384,18 @@ def run(desk, tmp, card):
                 road = card / 'Music/Playlists/Road Trip.m3u8'
                 key('up')
                 key('a')
-                ok = waited(lambda: drawn('Playlists / Road Trip'), 'A on Road Trip: its page')
+                ok = waited(lambda: desk_walk.at('Playlists / Road Trip', 'First Light'), 'A on Road Trip: its page')
             if ok:
-                key('down')
-                key('x')
-                ok = waited(lambda: drawn('Move Up'), 'X on its second song: More, with Move Up')
-                check(ok and not drawn('Move Down'), 'a playlist\'s last song can move up, and not down')
+                rows = details()
+                check(rows[-1:] == WHOLE and 'Move Down' in rows and 'Move Up' not in rows,
+                      f'a playlist\'s first song can move down, and not up ({rows})')
+                ok = (waited(lambda: desk_walk.step('b', 'Playlists / Road Trip', 'First Light'), 'B: its page again') and
+                      waited(lambda: desk_walk.step('down', 'Playlists / Road Trip', 'Open Road'), 'Down: its second song'))
+            if ok:
+                rows = details()
+                check(rows[-1:] == WHOLE and 'Move Up' in rows and 'Move Down' not in rows,
+                      f'a playlist\'s last song can move up, and not down ({rows})')
+                ok = waited(lambda: desk_walk.at(focus='Play Next'), 'its Details, on the first row again')
             if ok:
                 for _ in range(5):     # Play Next, Add to Up Next, Add to Playlist, Favorite, Remove: Move Up
                     key('down')
