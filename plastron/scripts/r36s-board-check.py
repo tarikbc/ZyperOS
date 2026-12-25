@@ -481,7 +481,7 @@ def check_wiring():
                   r'/overlays/board-\$\{zy_board\}\.dtbo; then\n'
                   r'\t\tfdt addr \$\{zy_fdt\}\n\t\tfdt resize \d+\n\t\tfdt apply \$\{zy_ovl_addr\}\n\tfi\nfi\n', slots)
     panel = slots.find('fdt apply ${zy_ovl_addr}')
-    check(m is not None and panel != -1 and m.start() > panel and m.end() < slots.find('\nbooti '),
+    check(m is not None and panel != -1 and m.start() > panel and m.end() < slots.find('\tbooti ${kernel_addr_r} '),
           'boot-slots.cmd: zy_board=ID lays overlays/board-ID.dtbo after the panel\'s, before booti')
     pre = read('plastron/buildroot/board/r36s/boot-prelude.cmd')
     clone = re.search(r'\nif test -n "\$\{zy_clone\}"; then\n(.*?)\nfi\n', pre, re.S)
@@ -528,7 +528,7 @@ def check_wiring():
                    r'\tif load \$\{devtype\} \$\{devnum\}:\$\{distro_bootpart\} \$\{zy_ovl_addr\} '
                    r'/overlays/light-\$\{zy_light\}\.dtbo; then\n'
                    r'\t\tfdt addr \$\{zy_fdt\}\n\t\tfdt resize \d+\n\t\tfdt apply \$\{zy_ovl_addr\}\n\tfi\nfi\n', slots)
-    check(lm is not None and m is not None and lm.start() > m.start() and lm.end() < slots.find('\nbooti '),
+    check(lm is not None and m is not None and lm.start() > m.start() and lm.end() < slots.find('\tbooti ${kernel_addr_r} '),
           'boot-slots.cmd: zy_light=ID lays overlays/light-ID.dtbo after the board\'s, before booti')
     check(clone is not None and '\tsetenv zy_light\n' in clone.group(1) + '\n',
           'boot-prelude.cmd: a clone board never gets the genuine light\'s colour')

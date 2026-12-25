@@ -30,6 +30,7 @@
 #include "look.h"
 #include "mp4c.h"
 #include "p2.h"
+#include "linebreak.h"  /* lb_breaks_at: where Chinese and Japanese may break */
 #include "link_screen.h"
 #include "panel.h"
 #include "portmenu.h"
@@ -302,7 +303,7 @@ static int slot_strip(app *a, SDL_Texture *bg, int saving)
 {
 	slot_view sv = { .aspect = 4.0f / 3.0f, .saving = saving };
 	sysview *v = &a->view[a->sys_cursor];
-	game_entry *g = &v->list.items[v->cursor];
+	game_entry *g = sv_game(v, v->cursor);
 	/* The game's own system, not the shelf: from Favorites the shelf is
 	 * Favorites, which has no folder, and the slots came out loose in .zyperos/
 	 * - a second set the system's shelf never saw. Reported 2026-09-24. */
@@ -497,7 +498,7 @@ static bool undo_path(app *a, char *out, size_t n)
 
 	if (sv->list.count <= 0 || sv->cursor < 0 || sv->cursor >= sv->list.count) return false;
 	slot_state_path(a, shelf_owner(a, a->sys_cursor, sv->cursor),
-	                &sv->list.items[sv->cursor], SLOT_UNDO, out, n);
+	                sv_game(sv, sv->cursor), SLOT_UNDO, out, n);
 	return true;
 }
 
@@ -707,8 +708,8 @@ void gm_gather(app *a, gm_ui *out)
 		}
 		/* An N64 game's Pak, on either N64 core */
 		if (pak_system(q) && a->view[a->sys_cursor].list.count > 0)
-			u.pak = gm_pak_name(pak_get(q, a->view[a->sys_cursor].list
-			                                     .items[a->view[a->sys_cursor].cursor].file));
+			u.pak = gm_pak_name(pak_get(q, sv_game(&a->view[a->sys_cursor],
+			                                       a->view[a->sys_cursor].cursor)->file));
 		/* Player 2: Same Buttons on a system in its list, on every
 		 * handheld, since it needs no radio; and NES Player 2 on a phone,
 		 * on the cores the system table offers it on and on a device that
@@ -800,52 +801,9 @@ const char *gm_tab_name_i(int i) { return gm_tab_name(i); }
  * menu_draw makes for a placeholder, and it reads correctly here: what you
  * have is bright, what is still ahead of you is not. */
 
-/* The code point that starts at p, and its bytes in *len */
-static unsigned wrap_cp(const char *p, int *len)
-{
-	const unsigned char *u = (const unsigned char *)p;
-
-	*len = 1;
-	if (u[0] < 0xC0) return u[0];
-	if (u[0] < 0xE0 && (u[1] & 0xC0) == 0x80) { *len = 2; return (u[0] & 0x1Fu) << 6 | (u[1] & 0x3F); }
-	if (u[0] < 0xF0 && (u[1] & 0xC0) == 0x80 && (u[2] & 0xC0) == 0x80) {
-		*len = 3;
-		return (u[0] & 0x0Fu) << 12 | (u[1] & 0x3Fu) << 6 | (u[2] & 0x3F);
-	}
-	return u[0];
-}
-
-/* Whether a line may end at byte `i` of `s` inside a run with no spaces:
- * src/linebreak.c's rule for Chinese, which has none - between two
- * characters when either is Chinese, but not before a mark that closes
- * (，。！…) nor after one that opens (（「“). `i` is where a character
- * starts. */
-static bool wrap_cjk_break(const char *s, int i)
-{
-	static const unsigned closes[] = { 0x3001, 0x3002, 0xFF0C, 0xFF0E, 0xFF01, 0xFF1F, 0xFF1A,
-	                                   0xFF1B, 0xFF09, 0x300D, 0x300F, 0x300B, 0x3009, 0x3011,
-	                                   0x201D, 0x2019, 0x2026, 0x30FC, 0x00B7 };
-	static const unsigned opens[] = { 0xFF08, 0x300C, 0x300E, 0x300A, 0x3008, 0x3010,
-	                                  0x201C, 0x2018 };
-	unsigned prev, next;
-	int j = i - 1, len;
-	size_t k;
-
-	if (i <= 0 || !s[i]) return false;
-	while (j > 0 && ((unsigned char)s[j] & 0xC0) == 0x80) j--;
-	prev = wrap_cp(s + j, &len);
-	next = wrap_cp(s + i, &len);
-#define WRAP_CJK(c) (((c) >= 0x2E80 && (c) <= 0x9FFF) || ((c) >= 0xF900 && (c) <= 0xFAFF) || \
-                     ((c) >= 0xFF00 && (c) <= 0xFFEF))
-	if (!WRAP_CJK(prev) && !WRAP_CJK(next)) return false;
-#undef WRAP_CJK
-	for (k = 0; k < sizeof closes / sizeof closes[0]; k++) if (next == closes[k]) return false;
-	for (k = 0; k < sizeof opens / sizeof opens[0]; k++) if (prev == opens[k]) return false;
-	return true;
-}
-
-/* Break `src` into lines no wider than `w`, at whitespace, and in Chinese,
- * which has none, between its characters (wrap_cjk_break). Returns how many.
+/* Break `src` into lines no wider than `w`, at whitespace, and in Chinese and
+ * Japanese, which have none, between their characters where src/linebreak.c's
+ * rule has it (lb_breaks_at). Returns how many.
  *
  * menu_draw marquees a note that does not fit, which is right for a footer
  * carrying four facts and wrong for a sentence: the reader has to wait for the
@@ -874,7 +832,7 @@ int wrap_text(TTF_Font *f, const char *src, int w,
 
 	while (n < max) {
 		char buf[CHV_WRAP_COLS];
-		int take = 0, fit = 0, i, len;
+		int take = 0, fit = 0, i;
 		bool para = false;
 
 		while (*src == ' ' || *src == '\n' || *src == '\r' || *src == '\t') {
@@ -897,11 +855,12 @@ int wrap_text(TTF_Font *f, const char *src, int w,
 			if (ui_text_width(f, buf) > w) break;
 			fit = i;
 			if (src[i] == ' ' || src[i] == '\n' || src[i] == '\r' ||
-			    src[i] == '\t' || src[i] == '\0' || wrap_cjk_break(src, i)) take = i;
+			    src[i] == '\t' || src[i] == '\0' || lb_breaks_at(src, (size_t)i)) take = i;
 		}
 		if (!take) {                    /* one word longer than the panel */
-			wrap_cp(src, &len);
-			take = fit > 0 ? fit : len;
+			take = fit;
+			/* or one character, where not even that fits */
+			if (!take) for (take = 1; ((unsigned char)src[take] & 0xC0) == 0x80;) take++;
 			if (take >= (int)sizeof buf) take = sizeof buf - 1;
 		}
 		memcpy(out[n], src, (size_t)take);
@@ -1347,7 +1306,7 @@ ctl_game game_controls_of(app *a)
 	sysview *sv = &a->view[a->sys_cursor];
 	int o = shelf_owner(a, a->sys_cursor, sv->cursor);
 	const system_cfg *s = &a->sys.systems[o];
-	const char *file = sv->list.count > 0 ? sv->list.items[sv->cursor].file : "";
+	const char *file = sv->list.count > 0 ? sv_game(sv, sv->cursor)->file : "";
 	const char *dot = strrchr(file, '.');
 
 	/* The map in force for this game, whole: ZyperOS's, the system's and the
@@ -1477,7 +1436,7 @@ static void controls_pages(app *a, SDL_Texture *bg, const menu_style *over, void
 
 		if (sv->list.count > 0 && sv->cursor >= 0 && sv->cursor < sv->list.count)
 			hks_get(HKS_GAME, a->sys.systems[shelf_owner(a, a->sys_cursor, sv->cursor)].tag,
-			        sv->list.items[sv->cursor].file, &hk);
+			        sv_game(sv, sv->cursor)->file, &hk);
 		else
 			hks_get(HKS_EVERY, NULL, NULL, &hk);
 		ctl_set_hotkeys(&hk);
@@ -1649,7 +1608,7 @@ void gm_ctl_game(app *a, gm_ctx *c, ctlscr_game *g)
 {
 	sysview *sv = &a->view[a->sys_cursor];
 	const system_cfg *s = &a->sys.systems[shelf_owner(a, a->sys_cursor, sv->cursor)];
-	const game_entry *e = sv->list.count > 0 ? &sv->list.items[sv->cursor] : NULL;
+	const game_entry *e = sv->list.count > 0 ? sv_game(sv, sv->cursor) : NULL;
 
 	memset(g, 0, sizeof *g);
 	/* Over your PICO-8: the cart portkeys named (port_menu_main), on its
@@ -1835,7 +1794,7 @@ static bool qs_game(app *a, int *owner, game_entry **g)
 	sysview *v = &a->view[a->sys_cursor];
 
 	if (v->cursor < 0 || v->cursor >= v->list.count) return false;
-	*g = &v->list.items[v->cursor];
+	*g = sv_game(v, v->cursor);
 	*owner = shelf_owner(a, a->sys_cursor, v->cursor);
 	return true;
 }
@@ -2653,7 +2612,7 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 		const system_cfg *q = &a->sys.systems[shelf_owner(a, a->sys_cursor, sv->cursor)];
 
 		if (sv->list.count > 0) {
-			const char *file = sv->list.items[sv->cursor].file;
+			const char *file = sv_game(sv, sv->cursor)->file;
 			const char *to = gm_pak_other(pak_get(q, file));
 
 			pak_put(q->tag, file, to);
@@ -2692,14 +2651,14 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 			int o = shelf_owner(a, a->sys_cursor, sv->cursor);   /* see slot_strip */
 			char sp[LIB_PATH * 2], pp[LIB_PATH * 2];
 
-			slot_state_path(a, o, &sv->list.items[sv->cursor],
+			slot_state_path(a, o, sv_game(sv, sv->cursor),
 			                slot, sp, sizeof sp);
 			if (sel == GM_SAVE) {
 				gm_after(LOADSTATE_CONTINUE, "SAVE\tpath=%s", sp);
 				/* The paused frame is what the save holds, and Diatom already
 				 * wrote it as the pause preview: copy it beside the state so
 				 * the strip can show what is inside the slot. */
-				slot_preview_path(a, o, &sv->list.items[sv->cursor],
+				slot_preview_path(a, o, sv_game(sv, sv->cursor),
 				                  slot, pp, sizeof pp);
 				copy_file(plat_resident_last_preview(), pp);
 			} else {

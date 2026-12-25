@@ -117,6 +117,19 @@ it = Questo file di gioco è incompleto: %s
 vi = Tệp trò chơi này chưa đủ: %s
 ko = 불완전한 게임 파일: %s
 
+[launch.game_damaged]
+note = A message under the game's name when its zip is damaged: cut short, or the game in it is not what its checksum says. Nothing started. Says what to do: copy the file to the card again. Drawn on up to five lines
+en = This game file is damaged. Copy it to the card again.
+zh-Hans = 此游戏文件已损坏。请重新复制到存储卡。
+es = Este archivo de juego está dañado. Vuelve a copiarlo a la tarjeta.
+pt-BR = Este arquivo de jogo está danificado. Copie-o para o cartão de novo.
+fr = Ce fichier de jeu est endommagé. Copiez-le de nouveau sur la carte.
+de = Diese Spieldatei ist beschädigt. Kopiere sie noch einmal auf die Karte.
+ja = このゲームファイルは壊れています。もう一度カードにコピーしてください。
+it = Questo file di gioco è danneggiato. Copialo di nuovo sulla scheda.
+vi = Tệp trò chơi này bị hỏng. Hãy chép lại vào thẻ nhớ.
+ko = 게임 파일이 손상되었습니다. 카드에 다시 복사하세요.
+
 [launch.couldnt_start]
 note = A message under a port's or a game's name when it could not be handed to the system to start
 en = couldn't start it
@@ -220,3 +233,16 @@ ja = %s を読み込めませんでした
 it = Impossibile caricare %s
 vi = Không tải được %s
 ko = %s 로드 실패
+[launch.card_damaged]
+note = A message under the game's name when no game can start because the program that runs them, or the game's emulator, is damaged on the memory card, and the card did not keep a new copy of it either. "Try another card" means: use a different memory card. Drawn on up to five lines
+en = ZyperOS's files on this card are damaged. Try another card.
+zh-Hans = 此存储卡上的 ZyperOS 文件已损坏。请换一张存储卡。
+es = Los archivos de ZyperOS en esta tarjeta están dañados. Prueba con otra tarjeta.
+pt-BR = Os arquivos do ZyperOS neste cartão estão danificados. Tente com outro cartão.
+fr = Les fichiers de ZyperOS sur cette carte sont endommagés. Essayez une autre carte.
+de = Die Dateien von ZyperOS auf dieser Karte sind beschädigt. Versuche es mit einer anderen Karte.
+ja = このカードの ZyperOS のファイルが壊れています。別のカードをお試しください。
+it = I file di ZyperOS su questa scheda sono danneggiati. Prova con un'altra scheda.
+vi = Các tệp của ZyperOS trên thẻ nhớ này đã bị hỏng. Hãy thử thẻ nhớ khác.
+ko = 이 카드의 ZyperOS 파일이 손상되었습니다. 다른 카드를 사용해 보세요.
+

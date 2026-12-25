@@ -626,6 +626,35 @@ static void orders(void)
 	CHECK_EQ(st_sort_next((st_sort)7, true), ST_SORT_SIZE);
 }
 
+/* The cursor's row in a list made again: by what names it on the card, not
+ * by its place in the list it came from */
+static void cursor_keeps_its_row(void)
+{
+	struct { int other; st_key key; } a[4], b[3];
+	int n = (int)(sizeof b / sizeof b[0]);
+
+	printf("a list made again under the cursor\n");
+	a[0].key = st_key_of(1, "Zelda.gba");
+	a[1].key = st_key_of(1, "Metroid.gba");
+	a[2].key = st_key_of(1, "Advance Wars.gba");
+	a[3].key = st_key_of(2, NULL);
+	/* Metroid deleted, and the two others in the other order */
+	b[0].key = st_key_of(1, "Advance Wars.gba");
+	b[1].key = st_key_of(1, "Zelda.gba");
+	b[2].key = st_key_of(2, NULL);
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[0].key, 0), 1);
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[2].key, 2), 0);
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[3].key, 3), 2);
+	/* Its own row gone: its place, inside the list */
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[1].key, 1), 1);
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[1].key, 9), 2);
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], 0, a[1].key, 1), 0);
+	/* One name in two folders, or of two kinds, is two rows */
+	CHECK(st_key_of(1, "A/x").id != st_key_of(1, "B/x").id);
+	b[0].key = st_key_of(3, "Zelda.gba");
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[0].key, 0), 1);
+}
+
 /* The second card's system by its folder on the card */
 static const st_sys *sys2_of(const st_card *c, const char *folder)
 {
@@ -925,7 +954,7 @@ static void one_shelf_folders(void)
 		"Music/.media", "Music/Artist", "Videos/Series", "Audiobooks/Author", "Menu Music",
 	};
 	const long old = 2L * 365 * 24 * 3600;
-	unsigned long long other_without;
+	unsigned long long games_without, art_without;
 	st_card c;
 	const st_sys *arc;
 	st_game_size z;
@@ -946,12 +975,14 @@ static void one_shelf_folders(void)
 	settle(3600);
 	for (int i = 0; i < (int)(sizeof MINE / sizeof MINE[0]); i++) age(MINE[i], 3600);
 
-	/* told of cps1 alone, cps2 is Other's: what the page said before */
+	/* told of cps1 alone, cps2's games and art are Other's: what the page
+	 * said before */
 	s.n = 2;
 	st_reset();
 	st_measure_now(&p, &s, g, 2, (long)time(NULL), false);
 	st_snapshot(&c);
-	other_without = c.cat[STC_OTHER];
+	games_without = c.cat[STC_GAMES];
+	art_without = c.cat[STC_ART];
 	CHECK(sys_of(&c, "cps1") && sys_of(&c, "cps1")->games == on("Roms/cps1/sf2.zip"));
 
 	s.n = 3;
@@ -978,9 +1009,12 @@ static void one_shelf_folders(void)
 		/* a second start says the same from its cache */
 		if (start) CHECK_EQ(st_listed(), 0);
 	}
-	/* no byte of cps2 is Other's: its games and art are the system's
-	 * (within what the rest of the disk, a host's, moved meanwhile) */
-	CHECK(other_without == 0 || c.cat[STC_OTHER] <= other_without);
+	/* No byte of cps2 is Other's: Games and Art have them, to the byte.
+	 * Not asked of Other itself, which is the rest of the disk's: a host's
+	 * moves with everything that writes to it between two walks. */
+	CHECK_EQ(c.cat[STC_GAMES], games_without + on("Roms/cps2/ssf2t.zip"));
+	CHECK_EQ(c.cat[STC_ART], art_without + on("Roms/cps2/.media/ssf2t.png") +
+	                         on("Roms/cps2/.media/ssf2t.mp4") + on("Roms/cps2/.media/gone.png"));
 	CHECK(st_game("cps2", "ssf2t.zip", &z) && z.games == on("Roms/cps2/ssf2t.zip") &&
 	      z.saves == on("Saves/ssf2t.srm"));
 
@@ -1175,6 +1209,7 @@ int main(void)
 
 	media_pages();
 	orders();
+	cursor_keeps_its_row();
 	second_card();
 	second_card_links();
 	second_card_unread();

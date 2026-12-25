@@ -175,6 +175,36 @@ pixel2" "# only a comment"; do
 Tested on $id: Tarik, the release image"
 	done
 	[ ! -e "$ROOT/res/update/min-system" ] || fail "res/update/min-system is back: it is res/update/min-system-<id>, one a device"
+
+	# A floor under a device's min-system: a part of the system that the
+	# folder counts on with no way round it. Below the floor the folder
+	# starts and that part is silently dead, which is worse than System
+	# Update's "also changes the system".
+	#   brick, smartpro, 1.1.2-rc.2: the USB cable's link is usbrole's alone
+	#   (the system's, from 1.1.2-rc.1; src/device/brick.c leaves it to it, so
+	#   on an older system no computer is ever seen), and LED Lights' Color,
+	#   Effect and Brightness and FN Switch's Lights Off are the system's
+	#   gauge's (from 1.1.2-rc.2).
+	# older A B: A is an older version than B, as update/manifest.c compares
+	older() {
+		python3 - "$1" "$2" << 'PY'
+import sys
+def key(v):
+    core, _, suffix = v.partition("-")
+    nums = [int(x) for x in core.split(".")]
+    parts = [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in suffix.split(".")] if suffix else []
+    return (nums, 0 if suffix else 1, parts)
+sys.exit(0 if key(sys.argv[1]) < key(sys.argv[2]) else 1)
+PY
+	}
+	older 1.1.1-rc.7 1.1.2-rc.2 && older 1.1.2-rc.2 1.1.2 && older 1.1.2-rc.2 1.1.2-rc.10 && ! older 1.1.2 1.1.2-rc.2 ||
+		fail "the versions' order is not System Update's"
+	for floor in brick:1.1.2-rc.2 smartpro:1.1.2-rc.2; do
+		id=${floor%%:*}; least=${floor#*:}
+		[ -f "$ROOT/res/update/min-system-$id" ] || continue
+		have=$(cat "$ROOT/res/update/min-system-$id")
+		older "$have" "$least" && fail "res/update/min-system-$id is $have, below $least: the folder counts on that system's parts (see here)"
+	done
 	pass "a release tested on every device in config/devices" "$HEAD$notes" "$DEVICES"
 	last=$(printf '%s\n' "$ids" | tail -1)
 	[ -z "$last" ] || refuse "config/devices with $last not tested" \

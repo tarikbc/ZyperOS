@@ -93,7 +93,6 @@
  * scope, SUPPLY= in DEFAULTS): the same rule, a sink on CC its pin and a
  * source on CC power coming in (rule.h, ur_otg_*).
  */
-#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -241,16 +240,15 @@ static int find_files(void)
 /* DEFAULTS' text, kept for the board's diagnostics (log_facts) */
 static char defaults[4096];
 
-/* zyusbrole=pin on the kernel's line, a word of its own: the port follows
- * its pin whatever DEFAULTS' ROLE= says. The R36S's image is one for every
- * R36S board, its ROLE=host the genuine one's (a DC port of its own, no ID
- * pin); a board printed Y3506 charges through the RK817 on the port itself
- * and has the pin, and its zy_clone= boots with this
- * (board/r36s/boot-prelude.cmd) */
+/* zyusbrole=pin on the kernel's line, or the word another card has for the
+ * same boards (rule.h, ur_cmdline_pin): the port follows its pin whatever
+ * DEFAULTS' ROLE= says. The R36S's image is one for every R36S board, its
+ * ROLE=host the genuine one's (a DC port of its own, no ID pin); a board
+ * printed Y3506 charges through the RK817 on the port itself and has the
+ * pin, and its zy_clone= boots with this (board/r36s/boot-prelude.cmd) */
 static int pin_asked(void)
 {
 	char line[2048];
-	const char *p = line;
 	ssize_t got;
 	int fd = open("/proc/cmdline", O_RDONLY | O_CLOEXEC);
 
@@ -259,12 +257,7 @@ static int pin_asked(void)
 	got = read(fd, line, sizeof line - 1);
 	close(fd);
 	line[got > 0 ? got : 0] = '\0';
-	while ((p = strstr(p, "zyusbrole=pin"))) {
-		if ((p == line || isspace((unsigned char)p[-1])) && (!p[13] || isspace((unsigned char)p[13])))
-			return 1;
-		p += 13;
-	}
-	return 0;
+	return ur_cmdline_pin(line);
 }
 
 /* ROLE=host or ROLE=device in DEFAULTS, a line of its own (rule.c), unless
@@ -280,7 +273,7 @@ static const char *read_fixed(void)
 	close(fd);
 	defaults[got > 0 ? got : 0] = '\0';
 	if (pin_asked()) {
-		log_to_kernel("usbrole: zyusbrole=pin: the port follows its pin, not ROLE=\n");
+		log_to_kernel("usbrole: zyusbrole= on the kernel's line: the port follows its pin, not ROLE=\n");
 		return NULL;
 	}
 	return ur_fixed_role(defaults);

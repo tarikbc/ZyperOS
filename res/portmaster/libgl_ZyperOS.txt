@@ -14,8 +14,13 @@
 #   In a save, standing in the farmhouse: 36.9 ms and 25.0 fps with it, 32.2
 #   ms and 28.4 fps without, the same picture (one run each).
 #   Its script gives SDL gl4es's libGL and libEGL only when LIBGL_ES is set.
+#
+# The driver's OpenGL is a library of the system, and this file is the
+# card's: after a folder update over an older system (before 1.1.2-rc.3),
+# the library is not there and SDL would find no OpenGL at all. So the
+# driver's way is taken only when the system has it.
 pm_gl=gl4es
-if [ "${PM_DESKTOP_GL:-0}" = 1 ]; then
+if [ "${PM_DESKTOP_GL:-0}" = 1 ] && [ -e "${PM_DESKTOP_GL_LIB:-/usr/lib/libOpenGL.so.0}" ]; then
   case ${PWD##*/} in
   stardewvalley) pm_gl=driver ;;
   esac

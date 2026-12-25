@@ -177,6 +177,10 @@ def run(desk, tmp, device):
     dp = subprocess.Popen([str(DIATOM), '--socket', str(dsock), '--cores', str(cores),
                            '--save', str(card / 'Saves'), '--system', str(card / 'Bios')],
                           env=dict(env, SDL_VIDEODRIVER='dummy'), stdout=dlog, stderr=subprocess.STDOUT)
+    # Diatom is up before the launcher, as on a handheld: desk mode has no
+    # /proc to see one still starting in, so an open that comes before it
+    # listens has the launcher start its own, and this log says nothing
+    check(wait_count(dlog_path, 'proto: listening on', 0, 30), f'{device}: Diatom is up')
     flags = tmp / device / 'flags'
     flags.mkdir()
     env.update(SDL_VIDEODRIVER='dummy', ZYPEROS_DESK_FORCE='1', ZYPEROS_DESK_SOCK=str(sock),

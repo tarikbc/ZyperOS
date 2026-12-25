@@ -1393,15 +1393,20 @@ def check(out, posts):
     for page in pages:
         text = page.read_text(encoding="utf-8")
         rel = page.relative_to(out)
-        # A page of the developer docs is made from a file of the repository
-        # and links to it, and to the files it names: `make check-docs` holds those
-        if rel.parts[0] != "docs" and re.search(r'href="https://github\.com/tarikbc/ZyperOS/(?:blob|raw)/[^\"]+\.md(?:[#?][^\"]*)?"', text):
+        # A page of the developer docs (/docs/, and /<language>/docs/) is made
+        # from a file of the repository and links to it, and to the files it
+        # names: `make check-docs` holds those
+        if "docs" not in rel.parts[:2] and re.search(r'href="https://github\.com/tarikbc/ZyperOS/(?:blob|raw)/[^\"]+\.md(?:[#?][^\"]*)?"', text):
             problems.append("%s: a GitHub Markdown help link; use an on-site guide" % rel)
         for ld in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text, re.S):
             try:
                 json.loads(ld)
             except ValueError as e:
                 problems.append("%s: its structured data is not JSON (%s)" % (rel, e))
+        # A <use> of a drawing in the page itself, by its "#name" alone: with an address in front, the drawing is gone as
+        # soon as the page's own address has a "?device=" on it
+        for use in re.findall(r'<use\b[^>]*?\bhref="([^#"][^"]*)"', text):
+            problems.append('%s: <use href="%s">, not its "#name" alone' % (rel, use))
         base = re.search(r'<base href="(/[^"]*)">', text)
         base = base.group(1) if base else None
         for href in re.findall(r'\b(?:href|src|srcset)="([^"]+)"', text):
