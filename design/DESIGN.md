@@ -1617,6 +1617,14 @@ letter at a time), and the keyboard's grid. *(2026-12-12; the game lists
 2026-12-13: any list held goes faster the same way, so Storage's held
 letter and five-row steps are gone.)*
 
+**The cursor stays on its row.** A row of MENU that comes or goes above it
+(Wi-Fi's, as an adapter starts) moves the cursor with its row, so A never
+opens another one; where its own row goes, it keeps its place. The Wi-Fi
+screen's networks and Bluetooth's devices the same, each list read again as
+the screen is open: A joins or pairs, and X forgets, the one it is on. So do
+the menus of MP4 and of a system, Sync's Devices, and Storage, where a page
+opened from the card comes back to its own row though the sizes moved it.
+
 **A list's page goes by the same rule.** Where L1 and R1 page a list - the
 shelf's list (11.39) and grid (11.47), the home's Grid (11.1), the
 achievement list - they go a screenful on, or to the end where less is
@@ -2993,7 +3001,7 @@ it has priority for direct volume or brightness feedback.
   address yet), the whole fan in **text-dim**, crossed by a 5-unit slash cut
   4 units out of it. Off, or no radio (a Pixel 2 with no adapter): no mark.
 - **Private Network**, 30 wide, directly left of the fan and right of the
-  headphones, while it is on (11.88): three devices, discs of radius 4.75,
+  headphones, while it is on (11.98): three devices, discs of radius 4.75,
   each joined to both others by a 3-unit line. In **text-soft** connected; in
   **track**, as the fan's unlit arcs, while it connects and while it waits
   for the battery or to cool down; in **warning** when it could not connect,
@@ -4081,7 +4089,10 @@ meanwhile. Turned on it says so once, as SSH over Wi-Fi's message does:
 "While this is on, USB is only for the computer: no Wi-Fi adapter, DAC or
 Link Cable. Use a USB-A to USB-C cable." *(My picks in the USB SSH lab,
 2026-12-19: the Developer page, SSH over USB, a message once, kept until
-turned off.)*; a rule; then up to three
+turned off.)* While it is on and no Wi-Fi radio is seen, MENU > Connections
+keeps its Wi-Fi row, live, its value "Turn off SSH over USB first": A opens
+this page with the cursor on SSH over USB, and B comes back to the row, which
+is Wi-Fi's own again once an adapter is up, or gone with none in the port; a rule; then up to three
 full-width **text-dim** lines, left-aligned: what to type (`ssh root@<address>`,
 the address first as Wi-Fi File Transfer has it, then over Wi-Fi
 `ssh root@zyperos.local`, or on the cable "Password: x7k4mq2d"), the keys
@@ -4124,9 +4135,11 @@ demand (`usb_port.host_demand`), the Wi-Fi card sets its steps in **chrome** so
 five single-line steps fit cleanly (Open Settings > Connections, Turn on USB
 Accessories, Plug in the Wi-Fi adapter, Press Y, Open the address it shows), and
 its foot reads "Turn USB Accessories on first." while USB Accessories is off
-and "Plug in the Wi-Fi adapter first." once it is on. The Brick's words are its
-own (a cable that links when a computer is on it, Wi-Fi built in). Nothing on
-it moves by itself.
+and "Plug in the Wi-Fi adapter first." once it is on.While SSH over USB (11.36) keeps the port
+for a computer, an adapter in it has no power and is never seen, so Wi-Fi's
+line is "Turn off SSH over USB first." The Brick's words are its own (a cable
+that links when a computer is on it, Wi-Fi built in). Nothing on it moves by
+itself.
 
 When games arrive (the transfer screen closes and rescans, or Roms/ changes
 by any other way, which it looks at every two seconds), the home becomes
@@ -4633,9 +4646,18 @@ chip passes 85 C in about 2 min 20 s, and the kernel then holds its CPU at
 1008 MHz about half the time; the GPU has one step there, so only the CPU
 slows. The row trades heat for that speed. Only where the profile names
 such a trip (`throttle`, src/throttle.h): every RK3326 handheld, whose trees
-all take px30.dtsi's zones. Not on the TrimUI handhelds or the RG35XX SP,
-whose trees slow their chips at other trips (the Brick's at 58 and 63 C,
-its critical trip at 90 C).
+all take px30.dtsi's zones, and *(2026-12-24)* the TrimUI handhelds, where
+the choices stay at or under the tree's own trip, never over it, from the
+lowest as everywhere (Right is higher), the tree's own the last: 58 and
+63°C on the Brick and Brick Pro (the A133P's trip 1 of cpu_thermal_zone;
+58 C has no cooling map, 90 C is critical; no 53°C until a tester has read
+a Brick's chip on the home and in a game, as a warmer one would sit at its
+lowest CPU step, menus too), 70, 75 and 80°C on the Smart Pro (70 C no
+map, 110 C critical), 60, 65 and 70°C on the Smart Pro S (its three zones'
+70 C trip, 105 C critical), the tree's own until the player picks; the
+same note is true of them. "Getting hot" stays at 85 C there
+whatever the row says (`warn_c`): at 63 C it would come up in normal play
+and worry a player for nothing. Not on the RG35XX SP, a volunteers' port.
 
 ### 11.24 A battery too low to start
 A start at 2% or less off the charger (BATT_EMPTY_PCT, where a game already
@@ -6138,7 +6160,7 @@ name), the label **text-dim** and the value **text-soft** in **meta**; at
 them; and B's hint at the foot (720) as Flash Drive's: "close", "keep going
 or stop" while files move, "hide" while it closes after the file on its
 way. Either line slides where it is too long. The In / out row is gone: the
-tiles say it. Play after this file's wait (11.23) is the same page, its
+tiles say it. Play After This File's wait (11.23) is the same page, its
 heading the screen's name and "Finishing Tobu Tobu Girl.gb..." where the
 news is, B "back to the shelf". On the hotspot the code goes and the heading
 is the network and its password over the PIN, for another phone to join;
@@ -7978,7 +8000,7 @@ decoding; then the covers in sight come first. Before a game starts the grid
 lets go of all but the rows in sight, so the game has that memory; the rows
 ahead are asked for again when the grid is back. The row keeps eight.
 
-### 11.88 Private Network
+### 11.98 Private Network
 
 *(My picks, 2026-12-20 to 2026-12-22, in the Private Network lab.)* The
 handheld joins the private network the player already has, so their computer,
@@ -8242,10 +8264,10 @@ File Transfer 2 lab)*:
   "B: Close".
 - **B while files move** asks, in three tiles as Computer Connected (11.18),
   heading **Files are still moving**, "Receiving Tobu Tobu Girl.gb" under the
-  rule: **Keep going** (two arrows: the screen goes and the files keep moving
-  behind the shelf), **Stop after this file** (a page with a tick: nothing
+  rule: **Keep Going** (two arrows: the screen goes and the files keep moving
+  behind the shelf), **Stop After This File** (a page with a tick: nothing
   new starts, the browser is told, and File Transfer closes once the file on
-  its way is in) and **Cancel now** (a ring crossed: closed at once; the file
+  its way is in) and **Cancel Now** (a ring crossed: closed at once; the file
   that was half written is a `.part` file, deleted with its connection, and
   never shows on the shelf as a broken game). Under the tiles, what the
   focused one does; button hints (11.4) "< > Move   A Choose   B Keep Going".
@@ -8266,14 +8288,14 @@ File Transfer 2 lab)*:
   for the page to go on from (`GET /api/upload`, `src/hare.c`), the Now row
   says "paused: NAME" and the Download tile keeps its bar where the file
   stopped. For the 10 minutes the page waits for the handheld it counts as a
-  file still moving (B asks, Auto Off waits); Cancel now drops it, and a part
+  file still moving (B asks, Auto Off waits); Cancel Now drops it, and a part
   nobody goes on with goes after 30 minutes. The page says **Waiting for the
   handheld** with what is kept and **Stop sending**, then "Connection back.
   Going on from 58%.", or after 10 minutes with no answer **Try again**.
-- **A game** while files move asks first, in the same tiles: **Not now**
-  (back to the shelf), **Play after this file** (a wait on the news's page,
+- **A game** while files move asks first, in the same tiles: **Not Now**
+  (back to the shelf), **Play After This File** (a wait on the news's page,
   11.35, "Finishing Tobu Tobu Girl.gb...", then the game) or **Cancel and
-  play**. With nothing
+  Play**. With nothing
   moving, File Transfer closes for the game and a one-line message says so
   (11.8): "File Transfer closed for the game." A game takes the loop that
   moves the files, and a port restarts the launcher, so the two never run
@@ -10764,7 +10786,7 @@ game)*. The same Reset two more ways, neither one asking a core:
   and those picks, values and all, are not the ones the player kept after
   this question last time. The question says what happened and never why,
   as a missing BIOS or a damaged game stops a start too: heading **Reset
-  Core Settings**, "The game stopped before it started. Put back the default
+  Core Settings**, "The game closed before it could start. Put back the default
   core settings for every Dreamcast game?", **Cancel** first (the cursor on
   it, B gives it), **Reset** in **warning**. Reset forgets the picks as the
   menu's row does. Cancel keeps them and a print of them

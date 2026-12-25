@@ -109,6 +109,10 @@ import sys
 import tempfile
 import time
 
+# a check runs this with python3 -I, which leaves this folder out of the path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scratch  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build-native" / "pixel-gate"
 SHEET_ROWS = 10
@@ -300,7 +304,7 @@ CARDS = []
 
 def cards(mod):
     if not CARDS:
-        top = Path(tempfile.mkdtemp(prefix="zyperos-gate-cards-"))
+        top = Path(scratch.folder("zyperos-gate-cards-"))
         CARDS.append(str(top))
         mod.make_cards(top)
     return CARDS[0]

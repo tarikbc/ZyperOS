@@ -80,6 +80,24 @@ int main(void)
 				CHECK(!strcmp(t.why, host ? "Plug in the Wi-Fi adapter first."
 				                           : "Turn USB Accessories on first."));
 		}
+	/* SSH over USB keeps the port: its switch comes before the adapter, which
+	 * would get no power; never said where Wi-Fi is built in, or can start */
+	{
+		eh_state s;
+
+		memset(&s, 0, sizeof s);
+		s.shared_port = s.port_kept = true;
+		eh_words(&s, EH_WIFI, &t, buf, sizeof buf);
+		CHECK(t.why && !strcmp(t.why, "Turn off SSH over USB first."));
+		CHECK(!strcmp(t.step[0], "Plug in the Wi-Fi adapter"));
+		s.ok[EH_WIFI] = true;
+		eh_words(&s, EH_WIFI, &t, buf, sizeof buf);
+		CHECK(!t.why);
+		s.ok[EH_WIFI] = false;
+		s.builtin_wifi = true;
+		eh_words(&s, EH_WIFI, &t, buf, sizeof buf);
+		CHECK(t.why && !strcmp(t.why, "Connect to Wi-Fi in MENU."));
+	}
 	/* No address known: nothing invented */
 	{
 		eh_state s;

@@ -80,4 +80,9 @@ mesh_turn meshrule_turn(bool signed_in, mesh_run run, const mesh_status *s);
  * and may answer with another machine: none of those is ever carried. */
 bool meshrule_carries(const mesh_status *s, bool up, const char *host);
 
+/* Where the page's focus goes when the devices were `was` and are `now`: with
+ * the device it is on, which its address names. 0 is this handheld, the first
+ * device is 1. With that device gone, the one now in its place. */
+int meshrule_stay(const mesh_status *was, const mesh_status *now, int sel);
+
 #endif

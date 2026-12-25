@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_MESH_SCREEN_H
 #define ZYPEROS_MESH_SCREEN_H
 
-/* Private Network's screens (DESIGN.md 11.88; src/meshd.h is the engine):
+/* Private Network's screens (DESIGN.md 11.98; src/meshd.h is the engine):
  * MENU > Connections > Private Network, the services this image has, the
  * page before a sign-in with its picture, the one a phone gives the token
  * through, the wait, the network's devices, and one device's details. */

@@ -117,6 +117,15 @@ bool meshrule_carries(const mesh_status *s, bool up, const char *host)
 	return false;
 }
 
+int meshrule_stay(const mesh_status *was, const mesh_status *now, int sel)
+{
+	const char *addr = sel > 0 && sel <= was->ndev ? was->dev[sel - 1].addr : "";
+	int i;
+
+	for (i = 0; *addr && i < now->ndev; i++) if (!strcmp(now->dev[i].addr, addr)) return i + 1;
+	return sel > now->ndev ? now->ndev : sel;
+}
+
 mesh_turn meshrule_turn(bool signed_in, mesh_run run, const mesh_status *s)
 {
 	if (!signed_in) return MN_ENDED;
