@@ -63,6 +63,7 @@ the boot loader and the closed parts.
 | mpg123 | 1.33.4 | LGPL-2.1 | https://downloads.sourceforge.net/project/mpg123/mpg123/1.33.4 |
 | ncurses | 6.6-20251231 | MIT with advertising clause | https://github.com/ThomasDickey/ncurses-snapshots/archive/v6_6_20251231 |
 | openal | 1.24.3 | LGPL-2.0+ | https://github.com/kcat/openal-soft/archive/1.24.3 |
+| opusfile-compat | 0.12 | BSD-3-Clause | https://downloads.xiph.org/releases/opus |
 | pcre2 | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pixman | 0.46.4 | MIT | https://xorg.freedesktop.org/releases/individual/lib |
 | pvr-ge8300 | 1.19.6345021 | PROPRIETARY | Imagination Technologies: closed, not in the image or its release; ZyperOS Installer gets each player's own copy (see THIRD-PARTY.md) |

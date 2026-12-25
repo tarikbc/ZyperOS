@@ -148,7 +148,7 @@ asked_words() {
 		listed)
 			[ $in = yes ] || echo "  FAIL $so: $1 says $2 lists it, and it does not ($count ports: $who)"
 			;;
-		system | gpu | no-x11 | no-old | no-opus | no-own | no-few)
+		system | gpu | no-x11 | no-old | no-own | no-few)
 			[ $in = no ] || echo "  FAIL $so: $2 lists it, and $1 says $state"
 			;;
 		'?') echo "  FAIL $so: $count ports ask the system for it, and nobody has decided about it ($who): add it to $2, or say in $1 why not" ;;
@@ -802,19 +802,20 @@ fi
 # load and no image had (tools/portlibs-census.py): Armagetron Advanced,
 # FreeCiv and Pokemon Reborn each stopped at one of them on the Pixel 2
 cp -R "$D/full" "$D/v112"
-census="libSDL2_net-2.0.so.0 libSDL2_gfx-1.0.so.0 libpixman-1.so.0 libcairo.so.2 libxml2.so.2 libfontconfig.so.1 libFLAC.so.8"
+census="libSDL2_net-2.0.so.0 libSDL2_gfx-1.0.so.0 libpixman-1.so.0 libcairo.so.2 libxml2.so.2 libfontconfig.so.1 libFLAC.so.8 libopusfile.so.0"
 for so in $census; do
 	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: PortMaster's ports load it (tools/portlibs-census.py)"
 	rm -f "$D/v112/usr/lib/$so" "$D/v112/usr/lib/$so.real"
 done
 out=$(sh "$LIBS" "$D/v112" 2>&1)
 s=$?
-if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 7 ] &&
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 8 ] &&
 	printf '%s\n' "$out" | grep -q 'libFLAC.so.8 is not in the image (flac-compat, BR2_PACKAGE_FLAC_COMPAT): 9 ports' &&
+	printf '%s\n' "$out" | grep -q 'libopusfile.so.0 is not in the image (opusfile-compat, BR2_PACKAGE_OPUSFILE_COMPAT): 6 ports' &&
 	printf '%s\n' "$out" | grep -q 'libxml2.so.2 is not in the image (libxml2-compat, BR2_PACKAGE_LIBXML2_COMPAT): Armagetron Advanced' &&
 	printf '%s\n' "$out" | grep -q 'libSDL2_gfx-1.0.so.0 is not in the image (sdl2_gfx, BR2_PACKAGE_SDL2_GFX): 13 ports, FreeCiv' &&
 	printf '%s\n' "$out" | grep -q 'libpixman-1.so.0 is not in the image (pixman, BR2_PACKAGE_PIXMAN): RPG Maker'; then
-	ok "an image without what PortMaster's own programs load (1.1.2's): fails on those seven, libxml2.so.2 (Armagetron Advanced), libSDL2_gfx-1.0.so.0 (FreeCiv) and libpixman-1.so.0 (Pokemon Reborn) among them"
+	ok "an image without what PortMaster's own programs load (1.1.2's): fails on those eight, libxml2.so.2 (Armagetron Advanced), libSDL2_gfx-1.0.so.0 (FreeCiv) and libpixman-1.so.0 (Pokemon Reborn) among them"
 else
 	fail "an image without what PortMaster's own programs load: exit $s, $out"
 fi

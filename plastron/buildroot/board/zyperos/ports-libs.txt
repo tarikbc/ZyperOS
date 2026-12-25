@@ -64,6 +64,7 @@ libxml2.so.2        libxml2-compat BR2_PACKAGE_LIBXML2_COMPAT Armagetron Advance
 libfluidsynth.so.3  fluidsynth   BR2_PACKAGE_FLUIDSYNTH  Doom Engines' Crispy Doom, the engine that port starts with (1.1.2 has no libfluidsynth.so.3, and the port carries only .so.1 and .so.2)
 libgomp.so.1        libgomp      BR2_PACKAGE_LIBGOMP     Doom Engines' GZDoom and Icy Tower, built with GCC's OpenMP
 libFLAC.so.8        flac-compat  BR2_PACKAGE_FLAC_COMPAT 9 ports built on Debian or Ubuntu, Hatchwell, Sheepo and A7Xpg among them
+libopusfile.so.0    opusfile-compat BR2_PACKAGE_OPUSFILE_COMPAT 6 ports, Noiz2sa's, Area 2048's and Jump 'n Bump's own SDL2_mixer among them
 libmodplug.so.1     libmodplug   BR2_PACKAGE_LIBMODPLUG  Dodgin Diamonds 2D (1.1.0: "./dd2: error while loading shared libraries: libmodplug.so.1")
 libzstd.so.1        zstd         BR2_PACKAGE_ZSTD        the libtiff.so.5 ports carry from Ubuntu, so Yatka through its libSDL_image (1.1.1: "./yatka: error while loading shared libraries: libzstd.so.1")
 libpulse-simple.so.0 libpulse    BR2_PACKAGE_LIBPULSE    the FluidSynth and MikMod ports carry from Debian and Ubuntu, so Yatka through its libSDL_mixer

@@ -1,0 +1,20 @@
+config BR2_PACKAGE_OPUSFILE_COMPAT
+	bool "opusfile-compat"
+	depends on !BR2_STATIC_LIBS
+	select BR2_PACKAGE_LIBOGG
+	help
+	  libopusfile.so.0, with Opus inside it. For the programs that
+	  take it from the system: some of PortMaster's ports (Noiz2sa,
+	  Jump 'n Bump) carry an SDL2_mixer linked against it.
+
+	  Buildroot's own opusfile brings Opus as a library of its own,
+	  and FFmpeg and libsndfile are then built with it. This one
+	  has Opus linked in, its names hidden, so a port's own
+	  libopus is not mixed with it. The library alone goes into the
+	  image: no header, no Opus over HTTP, nothing in staging, so
+	  no package built here finds it.
+
+	  https://opus-codec.org
+
+comment "opusfile-compat needs a toolchain w/ dynamic library"
+	depends on BR2_STATIC_LIBS

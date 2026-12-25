@@ -30,10 +30,10 @@ CHECKS += check-portlibs
 #| without pgrep and pkill fail on those two, 1.1.1's without Python's _bz2 on it alone, naming the
 #| katanazero port, and 1.1.1-rc.11's without libwebp and libmodplug on those five, libwebpdemux.so.2
 #| and libmodplug.so.1 among them, and 1.1.1's without what Yatka's libraries load on those eight
-#| (the Brick's, with GLib and D-Bus, on the other four), and 1.1.2's without the seven
+#| (the Brick's, with GLib and D-Bus, on the other four), and 1.1.2's without the eight
 #| `tools/portlibs-census.py` found PortMaster's own programs ask for (libSDL2_net, FreeCiv's
 #| libSDL2_gfx, the RPG Maker ports' libpixman, libcairo, Armagetron Advanced's libxml2.so.2,
-#| libFLAC.so.8 and libfontconfig) on those seven, and without the two Doom Engines loads (Crispy Doom's
+#| libFLAC.so.8, libopusfile.so.0 and libfontconfig) on those eight, and without the two Doom Engines loads (Crispy Doom's
 #| libfluidsynth.so.3, GZDoom's libgomp.so.1) on those two, and a FluidSynth that loads libsndfile,
 #| of which that port carries an old one, and an SDL2_mixer that loads FluidSynth on it alone, and 1.1.2-rc.1's without ICU (libicuuc, libicui18n and
 #| libicudata, for the .NET ports) on those three and with BusyBox's grep, which has neither --line-buffered nor -P,
