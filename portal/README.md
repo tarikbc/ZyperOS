@@ -17,7 +17,7 @@ waiting, and nothing else of it (`waitingPage` in `src/pages/request.js`). That 
 never kept nor indexed, and its preview has no word of the reporter. The post form says
 so before it is sent, and an item from before that form was first drawn
 (`settings.waiting_links_from`) stays for signed-in people. Zyper's form on Discord says it
-too, from a time of its own (`waiting_links_from_discord`). An item from a test report or
+too, and its posts have a mark each (`waiting_link:<id>`). An item from a test report or
 posted in someone's name stays too. A blocked person's New item, a draft and a hidden item
 are not there. A PR that says `Fixes zyperos.com/board/12` (or
 `Part of ...`) links to it; the merge and the release that has it move it to
