@@ -7,4 +7,4 @@ CHECKS += check-sshlink
 #| over a port, portkeys' SSH keys only on every link and none in the in-game menu; a development
 #| image's `zyperos.local` over Wi-Fi only with an address and only while File Transfer does not
 #| have the name; and what the SSH before left is ended by the shadow only its namespace has, never
-#| a port that got the same namespace number (Linux with the right to mount)
+#| a port that got the same namespace number (Linux, where a process may have a mount namespace)

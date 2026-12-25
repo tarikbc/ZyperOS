@@ -10,9 +10,10 @@ build does not have, or one with its value missing, starts nothing and exits
 with 2, where it used to start a second launcher over the one running.
 
 The SSH half needs Linux, where the launcher has an SSH: a stand-in for a
-session, a process in a mount namespace of its own with that namespace's name
-in the file src/sshlink.c keeps it in, is alive after each option and gone
-after a launcher really starts. The file is this check's own
+session, a process in a mount namespace of its own with SSH's shadow over
+/etc/shadow, as dropbear has it, and that namespace's name in the file
+src/sshlink.c keeps it in, is alive after each option and gone after a
+launcher really starts. The file is this check's own
 (ZYPEROS_DESK_SSH_NS), so no launcher of another check ends it.
 """
 import os
@@ -74,8 +75,12 @@ def options(env):
 
 
 def session(at):
-    """A stand-in for a session: asleep in a mount namespace of its own, its name left where sshlink.c does"""
-    p = subprocess.Popen(OWN_NS + ['sleep', '300'])
+    """A stand-in for a session: asleep in a mount namespace of its own, SSH's shadow over /etc/shadow
+    there (what sshlink_stop knows it by), its name left where sshlink.c does"""
+    shadow = at.parent / 'zyperos-ssh/shadow'
+    shadow.parent.mkdir(exist_ok=True)
+    shadow.write_text('root:*:1::::::\n')
+    p = subprocess.Popen(OWN_NS + ['sh', '-c', 'mount --bind "$1" /etc/shadow && exec sleep 300', 'sh', str(shadow)])
     own = os.readlink('/proc/self/ns/mnt')
     for _ in range(100):
         ns = os.readlink('/proc/%d/ns/mnt' % p.pid)
