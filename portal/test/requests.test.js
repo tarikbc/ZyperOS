@@ -16,6 +16,9 @@ describe("the post form", () => {
     expect(t).toContain("A bug");
     expect(t).toContain("An idea");
   });
+  it("both forms take any language", async () => {
+    for (const k of ["bug", "idea"]) expect(await text(await call(`/board/new?kind=${k}`))).toContain("Write in any language: the Board shows it in English for everyone, with your words below.");
+  });
   it("a bug's form has the handheld and the version", async () => {
     const t = await text(await call("/board/new?kind=bug"));
     expect(t).toContain('name="handheld"');
@@ -68,6 +71,7 @@ describe("posting", () => {
     const [c] = await signedIn();
     const t = await (await post(c, { kind: "idea", title: "Swap buttons please", body: "" })).text();
     expect(t).toContain('<ul class="simc">');
+    expect(t.split('<ul class="simc">')[1].split("</li>")[0].match(/<span>#\d+<\/span>/g)).toHaveLength(1);
     expect(t).toContain("Your post: <b>Swap buttons please</b>");
     expect(t).toContain(`#${old}`);
     expect(t).toContain("TrimUI Brick");
@@ -88,19 +92,27 @@ describe("posting", () => {
     const [c] = await signedIn();
     expect((await post(c, { title: "  ", body: "x" })).status).toBe(400);
   });
-  it("takes 5 a day", async () => {
+  it("takes 10 a day", async () => {
     const [c, p] = await signedIn();
     await env.DB.prepare("UPDATE people SET created_at = ? WHERE id = ?").bind(Date.now() - 30 * 86400000, p).run();
-    for (let i = 0; i < 5; i++) expect((await post(c, { title: "Thing number " + i, confirm: "new" })).status).toBe(303);
+    for (let i = 0; i < 10; i++) expect((await post(c, { title: "Thing number " + i, confirm: "new" })).status).toBe(303);
     const r = await post(c, { title: "One more", confirm: "new" });
     expect(r.status).toBe(429);
-    expect(await r.text()).toContain("You posted 5 today. Try again tomorrow.");
+    expect(await r.text()).toMatch(/You posted 10 in the last 24 hours\. Try again in (23|24) h\./);
   });
-  it("takes 1 a day from a Discord account younger than 7 days", async () => {
+  it("takes 3 a day from a Discord account younger than 7 days", async () => {
     const [c, p] = await signedIn("new", { discordCreatedAt: Date.now() - 3 * 86400000 });
     await env.DB.prepare("UPDATE people SET created_at = ? WHERE id = ?").bind(Date.now() - 30 * 86400000, p).run();
-    expect((await post(c, { title: "First thing", confirm: "new" })).status).toBe(303);
-    expect((await post(c, { title: "Second thing", confirm: "new" })).status).toBe(429);
+    for (const t of ["First thing", "Second thing", "Third thing"]) expect((await post(c, { title: t, confirm: "new" })).status).toBe(303);
+    expect((await post(c, { title: "Fourth thing", confirm: "new" })).status).toBe(429);
+  });
+  it("says when the oldest post of the 24 hours leaves them, not 'tomorrow'", async () => {
+    const [c, p] = await signedIn("fresh");
+    for (const t of ["First thing", "Second thing", "Third thing"]) expect((await post(c, { title: t, confirm: "new" })).status).toBe(303);
+    await env.DB.prepare("UPDATE requests SET created_at = ? WHERE person_id = ? AND title = 'First thing'").bind(Date.now() - 20 * 3600000, p).run();
+    const r = await post(c, { title: "Fourth thing", confirm: "new" });
+    expect(r.status).toBe(429);
+    expect(await r.text()).toContain("You posted 3 in the last 24 hours. Try again in 4 h.");
   });
   it("shows text as typed: no HTML, long titles cut at a word", async () => {
     const [c] = await signedIn();
@@ -157,9 +169,9 @@ describe("a request's page", () => {
     const id = await request({ title: "Sync saves", status: "released" });
     await env.DB.prepare("UPDATE requests SET ready_in = '1.1.2-rc.3', released_in = '1.1.2' WHERE id = ?").bind(id).run();
     const t = await text(await call(`/board/${id}`));
-    for (const s of ["New", "Accepted", "In progress", "Ready to test", "Released"]) expect(t).toContain(s);
-    expect(t).toContain("1.1.2-rc.3");
-    expect(t).toContain("1.1.2");
+    expect(t).toContain("<b>Released 1.1.2</b>");
+    expect(t).toContain("step 5 of 5");
+    expect(t).toContain("Released in 1.1.2. Get it with System Update.");
         expect(t).toContain("Set by the test");
   });
   it("a merged request sends you to the one it joined", async () => {

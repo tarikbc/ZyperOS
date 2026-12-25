@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "sysmenu_screen.h"
+#include "mesh_screen.h"
 #include "sync_screen.h"
 #include "signin_screen.h"
 #include "ss.h"
@@ -19,6 +20,7 @@
 #include "dslang.h"
 #include "pacing.h"
 #include "sgbmode.h"
+#include "coreopts_page.h"
 #include "border_pic.h"
 #include "handframe.h"
 #include "app.h"
@@ -47,6 +49,7 @@
 #include "menu_panel.h"
 #include "menu_pick.h"
 #include "nowplaying_looks.h"
+#include "music_screen.h"
 #include "nowplaying_screen.h"
 #include "osdbar.h"
 #include "panel.h"
@@ -56,6 +59,7 @@
 #include "nightkeep.h"
 #include "panelgamma.h"
 #include "powerhold.h"
+#include "pwron.h"
 #include "powerscreens.h"
 #include "radl_screen.h"
 #include "dl_screen.h"
@@ -80,6 +84,7 @@
 #include "usbpower.h"
 #include "shaderdemo.h"
 #include "rumble.h"
+#include "throttle.h"
 #include "fnswitch.h"
 
 #include <math.h>
@@ -251,7 +256,7 @@ static void sm_dmode_preview(void *app_, int k, int x, int y, int w, int h)
 
 	if (v->cursor >= 0 && v->cursor < v->list.count) {
 		o = shelf_owner(a, a->sys_cursor, v->cursor);
-		preview_path(a, o, &v->list.items[v->cursor], path, sizeof path);
+		preview_path(a, o, sv_game(v, v->cursor), path, sizeof path);
 		aspect = dmode_shape_of(a->sys.systems[o].tag, &known);
 	}
 	if (strcmp(path, made)) {
@@ -286,7 +291,7 @@ static void sm_border_preview(void *app_, int k, int x, int y, int w, int h)
 	SDL_Surface *pic = NULL;
 
 	if (v->cursor >= 0 && v->cursor < v->list.count)
-		preview_path(a, a->sys_cursor, &v->list.items[v->cursor], path, sizeof path);
+		preview_path(a, a->sys_cursor, sv_game(v, v->cursor), path, sizeof path);
 	if (strcmp(path, made)) {
 		if (t) SDL_DestroyTexture(t);
 		t = path[0] ? load_image(a->r, path, &tw, &th, NULL) : NULL;
@@ -339,7 +344,7 @@ static void sm_pic_preview(void *app_, int k, int x, int y, int w, int h)
 	int o, which = k ? 1 : 0;
 
 	if (v->cursor >= 0 && v->cursor < v->list.count) {
-		const game_entry *g = &v->list.items[v->cursor];
+		const game_entry *g = sv_game(v, v->cursor);
 
 		o = shelf_owner(a, a->sys_cursor, v->cursor);
 		game_media(game_roms_root(&a->sys.systems[o], g), game_folder(&a->sys.systems[o], g), g->file,
@@ -357,9 +362,9 @@ static void sm_pic_preview(void *app_, int k, int x, int y, int w, int h)
 		ui_card_order card;
 		int cw, ch;
 
-		ui_card_order_set(&card, v->list.items[v->cursor].title,
+		ui_card_order_set(&card, sv_game(v, v->cursor)->title,
 		                  a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)].accent, false);
-		game_card_order(a, shelf_owner(a, a->sys_cursor, v->cursor), &v->list.items[v->cursor], &card);
+		game_card_order(a, shelf_owner(a, a->sys_cursor, v->cursor), sv_game(v, v->cursor), &card);
 		if (frame[0]) {
 			SDL_Surface *sf = screen_card_make(frame, cover, &card, false);
 
@@ -604,7 +609,8 @@ enum {
 /* Which orders shelf `sys`'s Sort By steps round (src/sort.h) */
 static int sort_set_of(app *a, int sys)
 {
-	return sys == shelf_coll_at(a) ? SORT_SET_COLL : sys == shelf_shots_at(a) ? SORT_SET_SHOTS : SORT_SET_SHELF;
+	return sys == shelf_coll_at(a) ? SORT_SET_COLL : sys == shelf_shots_at(a) ? SORT_SET_SHOTS
+	     : sys == shelf_all_at(a) ? SORT_SET_ALL : SORT_SET_SHELF;
 }
 
 /* Battery Icon's list: the corner's battery as the choice under the
@@ -828,7 +834,7 @@ static void menu_choices(app *a, int sys, bool games)
 {
 	/* A system's menu and MENU each their own words: the shelf under MENU
 	 * builds a system's rows too, and must not write over MENU's */
-	static ch_pool PS[PS_SLOTS], PM[15];
+	static ch_pool PS[PS_SLOTS], PM[16];
 	ch_pool *P = games ? PS : PM;
 	int i, n, cur;
 
@@ -1057,6 +1063,22 @@ static void menu_choices(app *a, int sys, bool games)
 	}
 	g_pm_choice[PM_CHARGE] = ch_make(&P[2], CHARGE_LIMITS_COUNT, cur, false);
 	{
+		/* Slow Down At's three, the tree's own first, as Left and Right
+		 * step them (throttle_step), each with what the row is for under
+		 * it: the trade between the heat and the speed */
+		static const char *tnotes[THROTTLE_CHOICES];
+		int tree = plat_profile()->throttle.tree_c;
+
+		for (i = 0; i < THROTTLE_CHOICES; i++) {
+			snprintf(P[15].buf[i], sizeof P[15].buf[i], "%d\xc2\xb0" "C", throttle_choice(tree, i));
+			P[15].lab[i] = P[15].buf[i];
+			tnotes[i] = T(S_SYSMENU_SLOW_DOWN_NOTE);
+		}
+		cur = throttle_index(tree, g_throttle_c);
+		g_pm_choice[PM_THROTTLE] = ch_make(&P[15], THROTTLE_CHOICES, cur, false);
+		g_pm_choice[PM_THROTTLE].notes = tnotes;
+	}
+	{
 		/* The screens' shaders, in screen_shader_step's order, the note
 		 * the same under each: what the row is for */
 		static const char *snotes[CH_MAX], *tnotes[CH_MAX];
@@ -1198,6 +1220,26 @@ static void menu_choices(app *a, int sys, bool games)
 
 static sys_ui menu_dev(void);
 
+/* Reset Core Settings' row live (DESIGN.md 11.65): the system's core has
+ * picks of the player's (coreopts_shelf_picks). Read again only when the
+ * library, the shelf or its core has changed since: the menu is built every
+ * frame, and the answer is a walk of the library's rows */
+static bool coreopts_row_live(const system_cfg *sc)
+{
+	static char tag[8], core[CFG_STR], picks[COREOPTS_PICKS][COREOPTS_KEY];
+	static long changes = -1;
+	static bool live;
+	long now = db_changes(db_lib());
+
+	if (now != changes || strcmp(tag, sc->tag) || strcmp(core, sc->core)) {
+		live = coreopts_shelf_picks(sc, picks, COREOPTS_PICKS) > 0;
+		changes = now;
+		snprintf(tag, sizeof tag, "%s", sc->tag);
+		snprintf(core, sizeof core, "%s", sc->core);
+	}
+	return live;
+}
+
 int menu_build(app *a, screen_id screen, int sys,
                menu_row *out, menu_bufs *b, const char **heading)
 {
@@ -1215,16 +1257,20 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.ssid  = ss;
 	u.games = screen == SCREEN_GAMES;
 	u.developer  = dev_row_on();
+	u.dev_switch = usblink_dev_image();
 	u.hotspot = hotspot_available();     /* two stats, no fork */
 	/* File Transfer behind the shelf: its row says so, under its name */
 	u.xfer = xs_row_value();
 	u.no_sync = !sync_row_here();
 	u.sync = sync_row_value();
 	u.sync_dead = !sync_row_live();
+	u.no_mesh = !mesh_row_here();
+	u.mesh = mesh_row_value();
 	u.xfer_cable = xs_row_cable();
 	u.sticks = stickcal_row_value();
 	u.fnswitch = fns_job_name(fns_job_get());
 	u.charge_limit = g_charge_limit;
+	u.throttle = g_throttle_c;
 	u.usb_auto = g_usb_auto;
 	u.tab = g_tabs.at;
 	u.test_build = u.no_test_build ? NULL : testbuild_name();
@@ -1237,6 +1283,7 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.sys_name   = sc->name;
 		u.sys_core   = core_label(sc->core, corebuf, sizeof corebuf);
 		u.core_choice = core_offered_count(sc) > 1;
+		u.coreopts_own = coreopts_row_live(sc);
 		{
 			static char dslbuf[64];
 
@@ -1254,13 +1301,14 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.shots      = sys == shelf_shots_at(a);
 		u.recents    = sys == shelf_recents_at(a);
 		u.recents_screen = u.recents && g_recents_screen;
-		u.fav        = !u.mp4 && !u.coll && !u.shots && sc->core[0] == '\0' && sc->folder[0] == '\0';
+		u.all        = sys == shelf_all_at(a);
+		u.fav        = !u.mp4 && !u.coll && !u.shots && !u.all && sc->core[0] == '\0' && sc->folder[0] == '\0';
 		if (u.coll) {
 			const sysview *cv = &a->view[sys];
 
 			u.coll_inside = cv->dir[0] != '\0';
 			u.coll_name = u.coll_inside ? cv->dir
-			            : cv->cursor >= 0 && cv->cursor < cv->list.count ? cv->list.items[cv->cursor].name : "";
+			            : cv->cursor >= 0 && cv->cursor < cv->list.count ? sv_game(cv, cv->cursor)->name : "";
 		}
 		/* Every game of the system, in its folders too: the shelf's own
 		 * entries would count a folder as one. Not Splore's entry, nor
@@ -1288,6 +1336,7 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.mp4_tape  = u.mp4 ? tape_style_name(np_tape()) : NULL;
 		u.mp4_tape_live = u.mp4 && np_look() == MP4L_CASSETTE;
 		u.mp4_repeat = u.mp4 ? T(REPEAT_TEXT[repeat_at()]) : NULL;
+		u.mp4_sleep  = u.mp4 ? music_sleep_text() : NULL;
 		u.eq         = eq_preset_name(eq_preset_get(eq_out_now()));
 		u.sort       = u.mp4 ? ml_order_label_kind((ml_order)a->view[sys].sort, mp4_kind_shown())
 		                      : sort_label(a->view[sys].sort);
@@ -1347,7 +1396,6 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.rumble     = rumble_level_name(rumble_menu());
 		u.eq         = eq_preset_name(eq_preset_get(eq_out_now()));
 		u.auto_off  = a->auto_off;
-		u.power_hold = powerhold_mode();
 		u.saver     = g_saver_s;
 		{
 			static char lv[16];
@@ -1435,7 +1483,7 @@ void look_load(void)
 	db_get_str(db_dev(), "look.corners", co, sizeof co, "rounded");
 	db_get_str(db_dev(), "look.zyper", zy, sizeof zy, "on");
 	db_get_str(db_dev(), "look.folders", fo, sizeof fo, "system");
-	db_get_str(db_dev(), "look.focus", hl, sizeof hl, "bar");
+	db_get_str(db_dev(), "look.focus", hl, sizeof hl, "lift");
 	l = look_parse(ac, li, dk, co, zy);
 	l.folder = look_folder_parse(fo);
 	l.focus = look_focus_parse(hl);
@@ -1448,26 +1496,27 @@ void look_load(void)
 	}
 }
 
-/* A new look: on, kept, and every screen told. The bar's other programs read
- * it from the theme file theme_init writes (themefile.h), so that is written
- * again too; cards and marks drawn in the old colors are drawn again. */
+static void look_put_db(void *ctx, const char *key, const char *word)
+{
+	(void)ctx;
+	db_set_str(db_dev(), key, word);
+}
+
+/* A new look: on, the rows it changes kept (look_keep), and every screen
+ * told. The bar's other programs read it from the theme file theme_init
+ * writes (themefile.h), so that is written again too; cards and marks drawn
+ * in the old colors are drawn again. */
 static void look_change(app *a, const look *l)
 {
-	const int was = look_now()->accent;
+	const look was = *look_now();
 
 	look_set(l);
 	look_bar_colors();
-	db_set_str(db_dev(), "look.accent", DS_ACCENT_ID[l->accent]);
-	db_set_str(db_dev(), "look.light", DS_TONE_ID[DS_LIGHT][l->tone[DS_LIGHT]]);
-	db_set_str(db_dev(), "look.dark", DS_TONE_ID[DS_DARK][l->tone[DS_DARK]]);
-	db_set_str(db_dev(), "look.corners", l->square ? "square" : "rounded");
-	db_set_str(db_dev(), "look.zyper", l->zyper_off ? "off" : "on");
-	db_set_str(db_dev(), "look.folders", look_folder_word(l->folder));
-	db_set_str(db_dev(), "look.focus", look_focus_word(l->focus));
+	look_keep(&was, look_now(), look_put_db, NULL);
 	theme_init(theme_appearance());
 	theme_changed(a);
 	/* LED Lights' Theme Accent at rest follows it (src/sidelights.h) */
-	if (l->accent != was) lights_accent_changed();
+	if (l->accent != was.accent) lights_accent_changed();
 }
 
 /* A time of day, `m` minutes in, as MENU > Clock writes one: "7:00 AM",
@@ -1697,6 +1746,109 @@ static void night_page(app *a)
 	                  .sound = NIGHT_SOUND, .choices = g_np_choice };
 
 	menu_run(a, &st, night_page_build, night_page_key, &v);
+}
+
+/* ---- Power Button (src/powerhold.h, src/pwron.h) ------------------------
+ *
+ * MENU > System > Power Button's page: Turn On, how long POWER is held to
+ * start the handheld (the power chip's own times, its shortest "Press";
+ * only where the handheld's chip has a time to set), and Turn Off, Press or
+ * Hold. Left and Right, or A, step each round. A time is in the chip the
+ * moment it is chosen, which keeps it for the next start, and in the
+ * device's database for every start after to set again (a battery run flat
+ * puts the chip's own back). */
+enum { PW_ON, PW_OFF, PW_ROWS };
+static const unsigned char POWER_SOUND[PW_ROWS] = { MENU_SND_RING, MENU_SND_RING };
+static menu_choice g_pw_choice[PW_ROWS];
+/* The rows by place: Turn On only where there is a time to set */
+static unsigned char g_pw_row[PW_ROWS];
+static int g_pw_n;
+/* Which of the chip's times is on: read from it as the page opens and after
+ * each step, not at every pass (the page is built at every one) */
+static int g_pw_at;
+
+/* A time as the page says it: the chip's shortest (100 or 128 ms) is a
+ * press, the others a hold of about that long */
+static const char *pwron_label(unsigned ms)
+{
+	return T(ms < 300 ? S_SYSMENU_POWER_PRESS : ms < 750 ? S_SYSMENU_POWER_ON_HALF
+	       : ms < 1500 ? S_SYSMENU_POWER_ON_1 : S_SYSMENU_POWER_ON_2);
+}
+
+static int power_page_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	static const char *on_lab[PWRON_TIMES], *off_lab[2];
+	const int times = plat_pwron_count();
+	const int at = g_pw_at >= 0 && g_pw_at < times ? g_pw_at : 0;
+	int i, n = 0;
+
+	(void)ctx; (void)max;
+	for (i = 0; i < times && i < PWRON_TIMES; i++) on_lab[i] = pwron_label(plat_pwron_ms(i));
+	off_lab[0] = T(S_SYSMENU_POWER_PRESS);
+	off_lab[1] = T(S_SYSMENU_POWER_HOLD);
+	*heading = T(S_SYSMENU_POWER_BUTTON);
+	if (times > 0) {
+		g_pw_choice[n] = (menu_choice){ .n = (unsigned char)times, .cur = (unsigned char)at, .labels = on_lab };
+		g_pw_row[n] = PW_ON;
+		rows[n++] = (menu_row){ T(S_SYSMENU_POWER_TURN_ON), on_lab[at], true };
+	}
+	g_pw_choice[n] = (menu_choice){ .n = 2, .cur = (unsigned char)powerhold_mode(), .labels = off_lab };
+	g_pw_row[n] = PW_OFF;
+	rows[n++] = (menu_row){ T(S_SYSMENU_POWER_TURN_OFF), off_lab[powerhold_mode()], true };
+	g_pw_n = n;
+	return n;
+}
+
+static menu_result power_page_key(app *a, void *ctx, in_button key, int sel)
+{
+	int d = key == IN_RIGHT ? 1 : key == IN_LEFT ? -1 : 0;
+	int id = sel >= 0 && sel < g_pw_n ? g_pw_row[sel] : -1;
+
+	(void)a; (void)ctx;
+	if (!d && key != IN_ACCEPT) return MENU_STAY;
+	if (id == PW_OFF) {
+		powerhold_set_mode(!powerhold_mode());
+		db_set_str(db_dev(), POWERHOLD_KEY, powerhold_mode() ? "hold" : "press");
+		fprintf(stderr, "power: POWER %s turns the handheld off\n",
+		        powerhold_mode() ? "held for a second" : "pressed");
+		return MENU_CHANGED;
+	}
+	if (id == PW_ON) {
+		const int n = plat_pwron_count();
+		int k;
+		unsigned ms;
+
+		if (n < 2) return MENU_STAY;
+		k = ((g_pw_at + (d ? d : 1)) % n + n) % n;
+		ms = plat_pwron_ms(k);
+		if (!plat_pwron_set(ms)) {
+			fprintf(stderr, "power: the power chip did not take %u ms to turn on\n", ms);
+			return MENU_STAY;
+		}
+		db_set_int(db_dev(), PWRON_KEY, (int)ms);
+		g_pw_at = k;
+		fprintf(stderr, "power: POWER held %u ms turns the handheld on, from its next start\n", ms);
+		return MENU_CHANGED;
+	}
+	return MENU_STAY;
+}
+
+/* The page's rows as it opens (a shot's --look-page power) */
+int power_page_rows(menu_row *rows, int max, const char **heading)
+{
+	g_pw_at = plat_pwron_at();
+	if (g_pw_at < 0) g_pw_at = 0;
+	return power_page_build(NULL, rows, max, heading);
+}
+
+static void power_page(app *a)
+{
+	menu_style st = { .fixed_w = menu_std_width(a), .accent = MENU_ZYPEROS,
+	                  .sound = POWER_SOUND, .choices = g_pw_choice };
+
+	g_pw_at = plat_pwron_at();
+	if (g_pw_at < 0) g_pw_at = 0;
+	menu_run(a, &st, power_page_build, power_page_key, NULL);
 }
 
 /* ---- Screen Colors (src/panelgamma.h) -----------------------------------
@@ -2484,6 +2636,7 @@ static menu_choice g_lk_choice[LK_ROWS];
 static sys_ui menu_dev(void)
 {
 	return (sys_ui){ .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(), .no_sync = !sync_row_here(),
+	                 .no_mesh = !mesh_row_here(),
 	                 .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
 	                 .no_developer = !dev_offered(),
 	                 .no_devtools = !devtools_offered(),
@@ -2491,6 +2644,7 @@ static sys_ui menu_dev(void)
 	                 .no_lights = !plat_side_light_parts(),
 	                 .no_screen_colors = !plat_screen_colors_here(),
 	                 .no_charge_limit = !charge_limit_offered(),
+	                 .no_throttle = !throttle_offered(),
 	                 .no_usb_power = !usb_power_offered(),
 	                 .usb_demand = plat_usb_port()->host_demand,
 	                 .usb_host = g_usb_host,
@@ -2707,6 +2861,11 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 				if (key != IN_ACCEPT) return MENU_STAY;
 				mp4_ask_shuffle();
 				return MENU_DONE;
+			} else if (id == SMM_SLEEP) {
+				/* Off, 15, 30 and 60 minutes, End of Song: round either
+				 * way, and on with A */
+				if (d || key == IN_ACCEPT) music_sleep_turn(d ? d : 1);
+				return MENU_STAY;
 			} else if (id == SMM_LOOK) {
 				/* Round the looks either way, kept at once; A opens their
 				 * list, the picture the look under the cursor
@@ -2739,6 +2898,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			} else {
 				if (key != IN_ACCEPT) return MENU_STAY;
 				if (id == SMM_ART) { album_art_screen(a); return MENU_STAY; }
+				if (id == SMM_LYRICS) { music_lyrics_get(a); return MENU_STAY; }
 				if (id != SMM_RESCAN) return MENU_STAY;
 				wait_panel(a, "MP4", T(S_LIBRARY_SCANNING));
 				rescan_all(a);
@@ -2774,7 +2934,21 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		} else if (a->sys_cursor == shelf_shots_at(a))
 			/* Screenshots' two (SM_SHOT_ROWS) */
 			sel = sel == 0 ? SM_SORT : SM_VIEW;
-		else if (a->view[a->sys_cursor].owner)
+		else if (a->sys_cursor == shelf_all_at(a)) {
+			/* All Games' six (SM_ALL_ROWS): Search Games is its own, the
+			 * results landing its cursor on the game, the menu closing
+			 * onto it (DESIGN.md 11.88) */
+			if (sel == SMA_SEARCH) {
+				int place;
+
+				if (key != IN_ACCEPT) return MENU_STAY;
+				if (!search_screen_places(a, &place)) return MENU_STAY;
+				allgames_land(a, a->sys_cursor, place);
+				return MENU_DONE;
+			}
+			sel = sel == SMA_RANDOM ? SM_RANDOM : sel == SMA_SORT ? SM_SORT : sel == SMA_FAVFIRST ? SM_FAVFIRST
+			    : sel == SMA_VIEW ? SM_VIEW : SM_GAMES;
+		} else if (a->view[a->sys_cursor].owner)
 			sel = sel == 1 ? SM_RANDOM : sel == 2 ? SM_SORT : sel == 3 ? SM_VIEW : SM_GAMES;
 		/* And a console's rows lose Box Art on a device with no radio, which
 		 * moves Rescan Folder up one: which row is which comes from the same
@@ -2798,6 +2972,14 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		if ((d || key == IN_ACCEPT) && sel == SM_CORE &&
 		    core_offered_count(&a->sys.systems[a->sys_cursor]) > 1) {
 			core_step(a, a->sys_cursor, d ? d : 1);
+			return MENU_STAY;
+		}
+		/* Reset Core Settings with no game running (DESIGN.md 11.65): A asks
+		 * first, Cancel first, and forgets the picks of the core the
+		 * system's games run on now; quiet with none, so never under the
+		 * cursor then */
+		if (key == IN_ACCEPT && sel == SM_COREOPTS_RESET) {
+			coreopts_shelf_reset(a, &a->sys.systems[a->sys_cursor]);
 			return MENU_STAY;
 		}
 		/* The Nintendo DS's game language, stepped round the eight the same
@@ -2988,9 +3170,9 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		redraw_now();
 		return MENU_CHANGED;
 	}
-	if (sel == PM_POWER && (d || key == IN_ACCEPT)) {
-		powerhold_set_mode(!powerhold_mode());
-		db_set_str(db_dev(), POWERHOLD_KEY, powerhold_mode() ? "hold" : "press");
+	/* Power Button: its page (power_page: Turn On and Turn Off) */
+	if (sel == PM_POWER && key == IN_ACCEPT) {
+		power_page(a);
 		redraw_now();
 		return MENU_CHANGED;
 	}
@@ -3049,6 +3231,17 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		redraw_now();
 		return MENU_CHANGED;
 	}
+	/* Slow Down At, round its three as Charge Limit goes round its four (A
+	 * opens their list, menu_choose): saved, and the kernel and "Getting
+	 * hot" told at once, so the chip slows at the new trip from the zones'
+	 * next reading */
+	if (sel == PM_THROTTLE && (d || key == IN_ACCEPT)) {
+		g_throttle_c = throttle_step(plat_profile()->throttle.tree_c, g_throttle_c, d ? d : 1);
+		db_set_int(db_dev(), THROTTLE_KEY, g_throttle_c);
+		throttle_apply();
+		redraw_now();
+		return MENU_CHANGED;
+	}
 	/* Light, Dark and Auto round (A opens their list, menu_choose), applied
 	 * the moment it changes: saved as its word, and the theme file the bar's
 	 * other programs read is rewritten by theme_init - so the next frame is
@@ -3090,9 +3283,8 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			usblink_set_developer(db_dev(), P_USERDATA, !usblink_developer(db_dev()));
 		} else {
 			/* A release image: the row is there only while Developer Mode is
-			 * on, and opens its page, where A turns it off. Unlocking again
-			 * is the hold on About. */
-			dev_screen(a);
+			 * on, and opens its page. The hold on About turns it on and off. */
+			if (!d) dev_screen(a);
 		}
 		return MENU_CHANGED;
 	}
@@ -3257,6 +3449,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		xfer_screen(a);
 		break;
 	case PM_SYNC:         sync_row_open(a); return MENU_CHANGED;
+	case PM_MESH:         mesh_row_open(a); return MENU_CHANGED;
 	case PM_SS:           return ss_account_row(a);
 	case PM_RA:           return ra_screen(a);
 	case PM_LIGHTS:       lights_screen(a); break;
@@ -3299,7 +3492,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	case PM_DEVTOOLS:     devtools_screen(a); break;
 	/* A game by its name: the menu closes once one is picked, and it starts */
 	case PM_SEARCH:
-		if (!search_screen(a, &g_pick.shelf, &g_pick.game)) break;
+		if (!search_screen(a, &g_pick.shelf, &g_pick.game, &g_pick.fresh)) break;
 		g_pick.hold_ms = 0;
 		return MENU_DONE;
 	default: break;
@@ -3413,6 +3606,15 @@ static int sweep_screen(app *a, void *ctx, menu_row *rows, int max, const menu_c
 	return sc_build(NULL, rows, max, &h);
 }
 
+static int sweep_power(app *a, void *ctx, menu_row *rows, int max, const menu_choice **choices)
+{
+	const char *h;
+
+	(void)a; (void)ctx;
+	*choices = g_pw_choice;
+	return power_page_build(NULL, rows, max, &h);
+}
+
 static int sweep_night(app *a, void *ctx, menu_row *rows, int max, const menu_choice **choices)
 {
 	night_view nv = { .a = a };
@@ -3433,6 +3635,7 @@ void sysmenu_hover_sweep(app *a)
 	hover_sweep_list(a, "menu", T(S_MENU_LANGUAGE), &LANGUAGE_HOVER, (int)i18n_lang(), LANG_COUNT, sweep_menu, NULL);
 	hover_sweep_page(a, "theme", sweep_theme, NULL);
 	if (plat_night_here()) hover_sweep_page(a, "night", sweep_night, NULL);
+	hover_sweep_page(a, "power", sweep_power, NULL);
 	sc_look_choice(&ch);
 	hover_sweep_list(a, "screen", T(S_SCREEN_LOOK), ch.hover, ch.cur, ch.n, sweep_screen, NULL);
 }
@@ -3457,6 +3660,8 @@ void sysmenu_rows_report(app *a)
 	menu_rows_print("night", rows, n, NIGHT_SOUND, g_np_choice);
 	n = sc_build(NULL, rows, MENU_MAX_ROWS, &h);
 	menu_rows_print("screen", rows, n, SC_SOUND, g_sc_choice);
+	n = power_page_build(NULL, rows, MENU_MAX_ROWS, &h);
+	menu_rows_print("power", rows, n, POWER_SOUND, g_pw_choice);
 	lights_rows_report();
 }
 
@@ -3468,4 +3673,19 @@ void power_button_load(void)
 
 	db_get_str(db_dev(), POWERHOLD_KEY, v, sizeof v, "press");
 	powerhold_set_mode(!strcmp(v, "hold"));
+	/* ...and how long POWER is held to turn the handheld on, into its power
+	 * chip for the next start (src/pwron.h): the time chosen, or the chip's
+	 * shortest. At every start, as a battery run flat puts the chip's own
+	 * back. One read, and a write only when it changes. */
+	if (plat_pwron_count() > 0) {
+		const int was = plat_pwron_at();
+		const unsigned want = (unsigned)db_get_int(db_dev(), PWRON_KEY, 0);
+
+		if (!plat_pwron_set(want))
+			fprintf(stderr, "power: the power chip did not take POWER's time to turn on\n");
+		else if (plat_pwron_at() != was)
+			fprintf(stderr, "power: POWER held %u ms turns the handheld on from its next start "
+			        "(the chip had %u ms)\n", plat_pwron_ms(plat_pwron_at()),
+			        was >= 0 ? plat_pwron_ms(was) : 0);
+	}
 }

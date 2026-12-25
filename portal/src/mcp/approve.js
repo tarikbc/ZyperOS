@@ -1,9 +1,13 @@
-// Approving a draft. The token can never approve by itself: the tool opens
+// Approving a draft. A maintainer may let a tool approve by itself ("Approve
+// without the browser", the board:approve_now scope): approve then runs the
+// draft at once and keeps that it came through the MCP. Otherwise the token
+// can never approve by itself: the tool opens
 // the draft's page on the Board (MCP elicitation in URL mode), and only the
 // person's signed-in browser presses Approve there (a website session, which
 // a token cannot give). The tool waits on an open stream and hears when the
 // draft ran; a tool without links gets the link to open.
 import { now } from "../db.js";
+import { runDraft } from "./drafts.js";
 
 const WAIT_MS = 300000, POLL_MS = 500;
 
@@ -21,12 +25,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export const approveTool = {
   name: "approve", title: "Approve a draft", scope: "approve",
-  description: "Open one of your waiting drafts on the Board, where you approve it in your signed-in browser. Waits up to 5 minutes and says whether it ran.",
+  description: "Approve one of your waiting drafts. With Approve without the browser on (maintainers), it runs the draft at once; otherwise it opens the draft on the Board, where you approve it in your signed-in browser, waits up to 5 minutes and says whether it ran.",
   input: { type: "object", properties: { draft: { type: "integer", minimum: 1 } }, required: ["draft"], additionalProperties: false },
-  async run({ env, person, session, args, rpcId }) {
+  async run({ env, ctx, person, session, scope = [], args, rpcId }) {
     const id = Number(args.draft);
     const d = Number.isInteger(id) && await env.DB.prepare("SELECT id FROM mcp_drafts WHERE id = ? AND person_id = ? AND status = 'waiting'").bind(id, person.id).first();
     if (!d) return { error: "No such waiting draft of yours." };
+    if (scope.includes("board:approve_now") && person.roles.has("maint")) {
+      const r = await runDraft(env, ctx, person, d.id, {}, null, "mcp");
+      return r.ok ? { done: true, text: `Done: ${r.url || "it ran"}`, url: r.url || null } : { error: `${r.error} The draft still waits.` };
+    }
     const open = `${env.ORIGIN}/board/inbox/sessions/${d.id}/approve`;
     if (!session || session.elicitation < 2) return { open, next: "Open this link in your browser to approve it. Only your signed-in browser can approve." };
     const ask = crypto.randomUUID();

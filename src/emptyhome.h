@@ -35,6 +35,10 @@ typedef struct {
 	bool shared_port;
 	/* Wi-Fi is built in (the Brick); else it is the USB adapter */
 	bool builtin_wifi;
+	/* The USB port powers accessories only on demand (usb_port.host_demand) */
+	bool host_demand;
+	/* Host mode (USB Accessories) is currently on for a host_demand port */
+	bool usb_host;
 	/* The address a computer browses to over the cable, "" when unknown */
 	char cable_addr[32];
 	/* MP4 has something to play, so the footer offers SELECT */
@@ -44,14 +48,18 @@ typedef struct {
 	bool drive;
 } eh_state;
 
+/* Most steps a way's card shows */
+#define EH_MAX_STEPS 5
+
 /* One way as the screen says it */
 typedef struct {
-	const char *name;       /* "USB File Transfer" */
-	const char *key;        /* the button that starts it: "A", "Y" */
-	const char *step[3];    /* what to do, in order */
-	const char *why;        /* why it cannot start now; NULL when it can */
-	const char *also;       /* the other way on the same cable, in why's place
-	                           when nothing is missing: Flash Drive */
+	const char *name;                  /* "USB File Transfer" */
+	const char *key;                   /* the button that starts it: "A", "Y" */
+	const char *step[EH_MAX_STEPS];    /* what to do, in order */
+	int steps;                         /* how many of step[] are set */
+	const char *why;                   /* why it cannot start now; NULL when it can */
+	const char *also;                  /* the other way on the same cable, in why's place
+	                                      when nothing is missing: Flash Drive */
 } eh_text;
 
 /* `s`'s words for `w`. `buf` holds the one step with an address in it. */

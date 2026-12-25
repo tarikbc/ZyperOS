@@ -12,13 +12,11 @@
 
 #include "i18n.h"
 #include "macfiles.h"
+#include "mp4ext.h"
 
-/* What FFmpeg on the device was measured playing, plus the containers those
- * codecs arrive in. An .mp4 is the same container as an .m4a, often with
- * nothing but sound in it; a video in one plays its sound alone. */
-static const char *AUDIO[] = {
-	"mp3", "m4a", "m4b", "mp4", "aac", "flac", "ogg", "oga", "opus", "wav", NULL
-};
+/* The sound MP4 plays, by extension: src/mp4ext.h's list, the daemon's
+ * index's too */
+static const char *AUDIO[] = { MP4_AUDIO_EXTS, NULL };
 
 /* The containers the device's FFmpeg opens that carry pictures people keep:
  * MP4 and its relatives, Matroska and WebM, AVI, MPEG program and transport
@@ -242,6 +240,15 @@ int ml_album_of(const ml_lib *l, const char *track)
 	return -1;
 }
 
+void ml_file_cover_base(const char *root, const char *path, char *out, size_t n)
+{
+	size_t d = dir_len(path);
+	const char *f = path + (d ? d + 1 : 0), *dot = strrchr(f, '.');
+
+	snprintf(out, n, "%s/%.*s%s.media/%.*s", root, (int)d, path, d ? "/" : "",
+	         (int)(dot ? dot - f : (long)strlen(f)), f);
+}
+
 void ml_cover_base(const char *root, const ml_lib *l, int al, char *out, size_t n)
 {
 	const char *p;
@@ -252,12 +259,7 @@ void ml_cover_base(const char *root, const ml_lib *l, int al, char *out, size_t 
 	p = l->tracks[l->albums[al].first].path;
 	d = dir_len(p);                         /* "Radiohead/The Bends" */
 	if (l->albums[al].solo) {
-		/* Videos/Film.mp4 keeps its in Videos/.media/Film: the .media
-		 * beside the file, named after it without its extension. */
-		const char *f = p + (d ? d + 1 : 0), *dot = strrchr(f, '.');
-
-		snprintf(out, n, "%s/%.*s%s.media/%.*s", root, (int)d, p, d ? "/" : "",
-		         (int)(dot ? dot - f : (long)strlen(f)), f);
+		ml_file_cover_base(root, p, out, n);
 		return;
 	}
 	for (cut = d; cut > 0 && p[cut - 1] != '/'; cut--) { }

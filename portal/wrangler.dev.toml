@@ -3,6 +3,8 @@
 name = "zyper-board-dev"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
+# The link cards' fonts (src/card.js), bundled as data
+rules = [{ type = "Data", globs = ["**/*.ttf"] }]
 # AsyncLocalStorage: the signed-in person, found once a request (src/ctx.js)
 compatibility_flags = ["nodejs_als"]
 workers_dev = true

@@ -15,12 +15,12 @@ LAUNCHER = ("src/main.c", "src/about_screen.c", "src/aout_route.c", "src/bgm_scr
             "src/gamedel_screen.c",
             "src/gameinfo_screen.c", "src/gamern_screen.c", "src/ingame_screen.c",
             "src/launch_screen.c", "src/lights_screen.c", "src/media_screen.c",
-            "src/menu_panel.c", "src/menu_runner.c", "src/mp4_screen.c",
+            "src/menu_panel.c", "src/menu_runner.c", "src/mp4_screen.c", "src/music_screen.c", "src/musicdl.c",
             "src/nowplaying_looks.c", "src/nowplaying_screen.c", "src/place.c", "src/player2_screen.c", "src/link_screen.c",
             "src/portload.c", "src/loadstate.c", "src/powerscreens.c", "src/raqueue.c", "src/saver_screen.c",
-            "src/scraper_screen.c", "src/search_screen.c", "src/shelf_draw.c",
+            "src/scraper_screen.c", "src/search_page.c", "src/search_screen.c", "src/shelf_draw.c",
             "src/shelf_keys.c", "src/shelfbuild.c", "src/shots.c", "src/signin_screen.c",
-            "src/stats_screen.c", "src/storage_screen.c", "src/sync_screen.c", "src/sysmenu_screen.c",
+            "src/stats_screen.c", "src/storage_screen.c", "src/mesh_screen.c", "src/sync_screen.c", "src/sysmenu_screen.c",
             "src/tour_screen.c", "src/update_screen.c", "src/usb_mode_screen.c", "src/usbdrive_screen.c",
             "src/xfer_screen.c", "src/zyperdraw.c")
 source = "\n".join(Path(p).read_text() for p in LAUNCHER)
@@ -63,7 +63,7 @@ sites = {
     # (xs_before_game)
     "xs_open": (2, 0), "xs_stop": (1, 0), "xs_before_game": (1, 0),
     # MENU > Scraper's page: A with no network, and A with too little room
-    "scp_page": (0, 2), "album_art_screen": (1, 0),
+    "scp_page": (0, 2), "album_art": (1, 0),
     # A port whose brought files are gone (your PICO-8's, src/pico8.h) and a
     # port that could not start; Splore with no network joined; a second
     # card's game that is no plain file there (src/card2lib.h), a game whose

@@ -178,12 +178,23 @@ SHOTS={
     # themes small (DESIGN.md 11.3, 11.42)
     'display':('demo','PS1',['--menu-tab','1','--menu','Theme']),
     'theme':('demo','PS1',['--look-page','theme','0']),
+    # The Game Boy's Border list (DESIGN.md 11.59), at Sharp Pixels, with
+    # Handheld under the cursor and a picture of the player's own on the card,
+    # so Your Own is in it (the blog's Border guide)
+    'border':('demo','GB',['--screen','games','--menu','Border','--press','a','--pick-en','Handheld']),
     'mp4':('media','MP4',['--screen','games']),
-    'nowplaying':('demo','MP4',['--nowplaying','0','0','83']),
+    'nowplaying':('demo','MP4',['--nowplaying','0','0','83','--np-look','cover']),
+    # The same song in the Cassette look, its tape filling the screen: the
+    # landing page's music section shows it on each handheld (tools/build-<id>-model.py)
+    'nowplaying-cassette':('demo','MP4',['--nowplaying','0','0','83','--np-look','cassette']),
     'hare':('demo','PS1',['--hare','http://192.168.1.42','1 connected','Tobu Tobu Girl.gb']),
     # Wi-Fi File Transfer's way in (DESIGN.md 11.35): the address, the name
     # and the PIN at full size until someone signs in
     'hare-way':('demo','PS1',['--hare-steps','wifi','browser']),
+    # Sync's Devices page (src/sync_screen.h's fixture), over the home:
+    # a handheld up to date, a computer seen a few minutes ago, a phone
+    # reached through it
+    'sync':('demo','PS1',['--sync','devices-up-to-date']),
     'hotspot':('demo','PS1',['--hotspot','ZyperOS-7A2B','q7mx-3kpa','1 joined','waiting']),
     # NES Player 2's page over a paused NES game (src/p2panel.h), on the
     # handheld's own Wi-Fi: its code, nobody joined yet (the launcher's
@@ -192,7 +203,9 @@ SHOTS={
     # ...and Same Buttons in force, the cursor on it: the handheld's own
     # buttons player 2's too, for a game played in turns
     'player2-same':('demo','NES',['--screen','games','--player2','same']),
-    'usb-ask':('demo','PS1',['--usb-ask','0']),
+    # Computer Connected as a release image asks it: Charge Only, File
+    # Transfer and Flash Drive, with no development image's Developer (SSH)
+    'usb-ask':('demo','PS1',['--usb-ask','0','plain','drive']),
     # USB File Transfer's steps (DESIGN.md 11.35): the cable ticked, the
     # address waited on too long, and its hint
     'usb-steps':('demo','PS1',['--hare-steps','usb','noaddress']),
@@ -214,6 +227,13 @@ SHOTS={
     # made-up frame rather than a game's
     'openbor':('openbor','OPENBOR',['--screen','games','--gamemenu','0','port']),
     'scraper':('demo','PS1',['--scraper-page','1']),
+    # MENU > Games > Downloads, the hub (DESIGN.md 11.53), for the box art post
+    'downloads':('demo','PS1',['--downloads','0']),
+    # The blog's Developer Mode post: MENU > Developer Mode's page on the
+    # cable (the shot's own address and password, as i18n-shots' dev-page),
+    # and Developer Tools' list on its System group (DESIGN.md 11.80)
+    'dev-page':('demo','PS1',['--dev-page','0']),
+    'devtools':('demo','PS1',['--devtools','list-system']),
     'update':('demo','PS1',['--update']),
     # The screensaver (DESIGN.md 11.37) over the focused game's screenshot,
     # which is the picture its video snap would be
@@ -302,7 +322,7 @@ SHOT_FAVS={'shelf':[('PS1',FOCUS+'.chd'),('PS1',GAMES[1]+'.chd')],
                         ('NES','Super Mario Bros. 3 (USA).nes'),('DC','Jet Grind Radio (USA).chd')]}
 # The game a shot's shelf opens on, where it is not its system's own (below)
 # MP4's on the film, between an album and the book, so its three kinds show
-SHOT_FOCUS={'ports-menu':'Star Farm.sh','ports-controls':'Star Farm.sh','mp4':'Videos',
+SHOT_FOCUS={'border':'Tetris (World).gb','ports-menu':'Star Farm.sh','ports-controls':'Star Farm.sh','mp4':'Videos',
             'folders':'Commercial Owned','list':'Commercial Owned','grid':'Commercial Owned',
             'grid-favorites':'Sonic The Hedgehog 2 (USA).md',
             'folder-inside':'Commercial Owned/Golden Sun (USA).gba',
@@ -455,7 +475,7 @@ def note_art(manifest,where,folder,kind,name,path):
 def card_dirs(card):
     for folder in ['ZyperOS','Roms','userdata','shared']: (card/folder).mkdir(parents=True)
     shutil.copyfile(ROOT/'config/systems.cfg',card/'ZyperOS/systems.cfg')
-    shutil.copytree(ROOT/'res/system-icons',card/'ZyperOS/system-icons')
+    shutil.copytree(ROOT/'design/systems/system-icons',card/'ZyperOS/system-icons')
     (card/'ZyperOS/VERSION').write_text('0.1.0\n')
 
 def stand_in_bios(card):
@@ -543,7 +563,7 @@ def demo_card(card,art,manifest):
         for track in ['01 First Light.mp3','02 Open Road.mp3','03 Home Again.mp3']: (d/track).touch()
     # The tutorial's Menu Music step shows only on a card with tracks
     shutil.copytree(ROOT/'res/bgm',card/'ZyperOS/res/bgm',ignore=shutil.ignore_patterns('*.json'))
-    shutil.copytree(ROOT/'res/tour',card/'ZyperOS/res/tour')
+    shutil.copytree(ROOT/'design/illustrations/tour',card/'ZyperOS/res/tour')
     # The Shader list's pictures (src/shaderdemo.h), each panel's
     shutil.copytree(ROOT/'res/shaderdemo',card/'ZyperOS/res/shaderdemo')
     up=card/'userdata/update';up.mkdir(parents=True)
@@ -583,7 +603,19 @@ def media_card(card,art=None,manifest=None):
 # A shot's settings in the handheld's own database (userdata/zyperos.db, as
 # the launcher's db_dev keeps them), there only while it is taken
 SHOT_OWN_LIB={'controls-tab'}   # shots that write the library, on one of their own
-SHOT_SETTINGS={'gamemenu-shader':{'shader.PS1':'shimmerless'}}
+SHOT_SETTINGS={'gamemenu-shader':{'shader.PS1':'shimmerless'},
+               'border':{'display.GB':'integer','display_source.GB':'160x144','display_shape.GB':'1.11111'}}
+# A shot's picture of the player's own on its card, made before it and taken
+# away after: Border's Your Own (src/border.h) is in the list only when the
+# system's Borders/ folder has one
+SHOT_BORDER={'border':'Borders/Game Boy/Waves.png'}
+
+def border_png(path):
+    """Ours, for Your Own: diagonal bands in two blues round a plain middle"""
+    path.parent.mkdir(parents=True,exist_ok=True)
+    rows=[[(28,36,64) if 40<=x<280 and 24<=y<216 else ((60,98,168) if ((x+y)//12)%2 else (44,72,132))
+           for x in range(320)] for y in range(240)]
+    png_rgb(path,320,240,rows)
 
 def set_settings(card,settings,on):
     """A shot's settings (SHOT_SETTINGS) into the handheld's database, or out"""
@@ -649,10 +681,10 @@ def ports_card(card):
 
 def pm_art(card):
     """PortMaster's covers and icon in the card's ZyperOS, as the payload
-    puts them there (res/portmaster)"""
+    puts them there (design/systems/original/utility/portmaster-<name>)"""
     (card/'ZyperOS/portmaster').mkdir(parents=True,exist_ok=True)
     for name in ('cover-light.png','cover-dark.png','icon.png'):
-        shutil.copyfile(ROOT/'res/portmaster'/name,card/'ZyperOS/portmaster'/name)
+        shutil.copyfile(ROOT/'design/systems/original/utility'/f'portmaster-{name}',card/'ZyperOS/portmaster'/name)
 
 def pm_env(env,name,folder):
     """env with name's status file, when it is one of PM_SHOTS"""
@@ -753,14 +785,14 @@ def portal_card(card):
         (card/folder).mkdir(parents=True,exist_ok=True)
     shutil.copyfile(ROOT/'config/systems.cfg',card/'ZyperOS/systems.cfg')
     # The pictures every folder wears on the page, as the card has them
-    shutil.copytree(ROOT/'res/system-icons',card/'ZyperOS/system-icons')
+    shutil.copytree(ROOT/'design/systems/system-icons',card/'ZyperOS/system-icons')
     # The menu music's folder, at the top of the card with the cassette
     (card/'Menu Music').mkdir(exist_ok=True)
 
 def web_dir(web):
     """res/web as mk/payload.sh lays it out on the card"""
     shutil.copytree(ROOT/'res/web',web)
-    for font in ['menu.ttf','title.ttf']: shutil.copyfile(ROOT/'res/fonts'/font,web/font)
+    for font in ['menu.ttf','title.ttf']: shutil.copyfile(ROOT/'design/fonts'/font,web/font)
 
 class DevTools:
     """Just enough of a WebSocket client for Chrome's DevTools protocol:
@@ -792,18 +824,62 @@ class DevTools:
             whole+=self._take(n)
             if b0&0x0f==0x8: raise EOFError('DevTools closed')
             if b0&0x80: return whole.decode()
-    def call(self,method,**params):
+    def _send(self,method,params):
         self.n+=1
         data=json.dumps({'id':self.n,'method':method,'params':params}).encode()
         mask=os.urandom(4);head=bytearray([0x81])
         if len(data)<126: head.append(0x80|len(data))
         else: head.append(0x80|126);head+=struct.pack('>H',len(data))
         self.s.sendall(bytes(head)+mask+bytes(b^mask[i%4] for i,b in enumerate(data)))
+    def call(self,method,**params):
+        self._send(method,params)
         while True:
             m=json.loads(self._message())
             if m.get('id')==self.n:
                 if 'error' in m: raise RuntimeError(f'{method}: {m["error"]}')
                 return m.get('result',{})
+    def back(self):
+        """Back, as the browser's button: asked of the browser, not of the
+        page with history.back(), whose answer is lost when the page is gone
+        before it is sent ("Inspected target navigated or closed"). Returns
+        once the page before is the tab's, so the next call is for it."""
+        self.call('Page.enable')
+        history=self.call('Page.getNavigationHistory')
+        entry=history['entries'][history['currentIndex']-1]['id']
+        self._send('Page.navigateToHistoryEntry',{'entryId':entry})
+        answered=there=False
+        while not (answered and there):
+            m=json.loads(self._message())
+            if m.get('id')==self.n:
+                if 'error' in m: raise RuntimeError(f'Page.navigateToHistoryEntry: {m["error"]}')
+                answered=True
+            elif m.get('method')=='Page.frameNavigated' and 'parentId' not in m['params']['frame']: there=True
+
+def end_chrome(browser,profile):
+    """End a Chrome started with --remote-debugging-port=0 on `profile`, and
+    return once the profile is nobody's, so its folder can be removed. The
+    browser process does not wait for its network service, which writes its
+    state into the profile's Default as it ends, after the browser has. The
+    processes to wait for are the ones Chrome lists itself: Google Chrome's
+    updater, which it starts and which stays 20 s and more, is not one."""
+    others=[];port=profile/'DevToolsActivePort'
+    try:
+        if browser.poll() is None and port.is_file() and len(port.read_text().split())==2:
+            number,path=port.read_text().split()
+            dt=DevTools(f'ws://127.0.0.1:{number}{path}')
+            others=[p['id'] for p in dt.call('SystemInfo.getProcessInfo')['processInfo'] if p['id']!=browser.pid]
+            dt.s.close()
+    finally:
+        browser.terminate()
+        try: browser.wait(timeout=30)
+        except subprocess.TimeoutExpired: browser.kill();browser.wait()
+    end=time.monotonic()+30
+    while others:
+        for pid in list(others):
+            try: os.kill(pid,0)
+            except ProcessLookupError: others.remove(pid)
+        if others and time.monotonic()>end: raise RuntimeError(f"Chrome's processes {others} still run 30 s after it ended")
+        if others: time.sleep(0.02)
 
 def page_shots(chrome,dest,only,manifest):
     with tempfile.TemporaryDirectory(prefix='zyperos-portal-') as temporary:
@@ -875,7 +951,7 @@ def page_shots(chrome,dest,only,manifest):
                     'sha256':hashlib.sha256(target.read_bytes()).hexdigest()})
                 print('light/'+name,flush=True)
         finally:
-            if browser: browser.terminate();browser.wait()
+            if browser: end_chrome(browser,profile)
             server.stdin.close();server.wait(timeout=10)
 
 # NES Player 2's play page on a phone held upright and on its side, as the
@@ -895,7 +971,7 @@ def play_shots(chrome,dest,only,manifest):
         dest.mkdir(parents=True,exist_ok=True)
         # res/web as the card has it, the page's faces beside it too
         web_dir(web)
-        for font in ['menu.ttf','title.ttf']: shutil.copyfile(ROOT/'res/fonts'/font,web/'play'/font)
+        for font in ['menu.ttf','title.ttf']: shutil.copyfile(ROOT/'design/fonts'/font,web/'play'/font)
         subprocess.run(['make','-s','build-native/p2d','build-native/p2d-feed'],cwd=ROOT,check=True)
         # The feed stops after PLAY_FRAMES and holds the share as it is until
         # it is told to go, so every shot shows the same still picture
@@ -974,7 +1050,7 @@ def play_shots(chrome,dest,only,manifest):
                 dt.s.close()
                 urllib.request.urlopen(f'http://127.0.0.1:{debug}/json/close/{tab["id"]}',timeout=30)
         finally:
-            if browser: browser.terminate();browser.wait()
+            if browser: end_chrome(browser,profile)
             for proc in (server,feed):
                 if not proc: continue
                 proc.terminate()
@@ -985,7 +1061,7 @@ def env_for(card):
     return dict(os.environ, ZYPEROS_HEADLESS='1', SDL_VIDEODRIVER='dummy', SDL_RENDER_DRIVER='software',
                 ZYPEROS_ROOT=str(card/'ZyperOS'),ZYPEROS_CARD=str(card),ZYPEROS_ROMS=str(card/'Roms'),
                 ZYPEROS_USERDATA=str(card/'userdata'),ZYPEROS_SHARED=str(card/'shared'),ZYPEROS_WEB=str(card/'web'),
-                ZYPEROS_FONT=str(ROOT/'res/fonts/menu.ttf'))
+                ZYPEROS_FONT=str(ROOT/'design/fonts/menu.ttf'))
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
@@ -1037,6 +1113,7 @@ def main():
                 if backdrop and name in BACKDROP: command+=['--backdrop',str(backdrop)]
                 set_favs(card,SHOT_FAVS.get(name,[]),True)
                 set_settings(card,SHOT_SETTINGS.get(name),True)
+                if name in SHOT_BORDER: border_png(card/SHOT_BORDER[name])
                 shot_env=pm_env(env_for(card),name,temporary)
                 if name in SHOT_OWN_LIB:
                     lib=Path(tempfile.mkdtemp(prefix='shot-lib-',dir=temporary));shot_env['ZYPEROS_SHARED']=str(lib)
@@ -1044,6 +1121,11 @@ def main():
                                       stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
                 set_favs(card,SHOT_FAVS.get(name,[]),False)
                 set_settings(card,SHOT_SETTINGS.get(name),False)
+                if name in SHOT_BORDER:
+                    (card/SHOT_BORDER[name]).unlink()
+                    for folder in (card/SHOT_BORDER[name]).parents:
+                        if folder==card: break
+                        folder.rmdir()
                 (dest/(name+'.log')).write_text(result.stdout)
                 if result.returncode and not (name in CORNER_OWN and CORNER_OWN[name] in result.stdout):
                     raise RuntimeError(f'{theme}/{name}: {result.stdout}')

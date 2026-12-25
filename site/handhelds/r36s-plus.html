@@ -1,0 +1,61 @@
+title: R36S Plus Custom Firmware: ZyperOS on Its 720x720 Screen
+description: ZyperOS 1.1.2 runs on the R36S Plus, with a layout made for its square 720x720 screen and its own Wi-Fi: how to install it and what works.
+summary: The R36S Plus, its square screen laid out for it, and its own Wi-Fi.
+name: R36S Plus
+short: R36S Plus
+crumb: R36S Plus
+weight: 11
+family: R36S
+since: 1.1.2
+version: 1.1.2
+published: 2026-12-15
+updated: 2026-12-15
+image: R36S
+guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
+---
+<p>The R36S Plus is the R36S's board with a square 4.0 in 720x720 screen and Wi-Fi inside, in a slightly larger, thinner body. From 1.1.2, ZyperOS runs on it from the R36S's card, with every screen laid out for its square panel: in ZyperOS Installer pick R36S, then <strong>R36S Plus-V20</strong> at the Board step.</p>
+
+<div class="table-wrap">
+<table>
+  <tbody>
+    <tr><th scope="row">First release</th><td>ZyperOS 1.1.2</td></tr>
+    <tr><th scope="row">Board</th><td>R36S Plus-V20 2025-03-18, with the R36S's Rockchip RK3326</td></tr>
+    <tr><th scope="row">Install</th><td>ZyperOS Installer: R36S, then Board &gt; R36S Plus-V20 (or the panel, Panel Plus (720x720))</td></tr>
+    <tr><th scope="row">Starts from</th><td>The card in TF1-OS</td></tr>
+    <tr><th scope="row">Closed files</th><td>None</td></tr>
+  </tbody>
+</table>
+</div>
+<p>An R36S Plus with Allwinner's A133P chip is sold under the same name: it is another handheld, and ZyperOS does not run on it.</p>
+
+<h2>What works on the R36S Plus</h2>
+<p>A tester plays ZyperOS on his R36S Plus. Every screen of the launcher is drawn for the square panel, as a 1024x1024 canvas, with the Plus's own name and drawing in the tutorial and the Controls tab, and its start animation plays at 720x720.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th scope="col">Part</th><th scope="col">In ZyperOS 1.1.2</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Keys, sticks, sound</th><td>[yes] On a tester's unit</td></tr>
+    <tr><th scope="row">Wi-Fi</th><td>[yes] Its own chip, with no adapter: Wi-Fi and Wi-Fi File Transfer on a tester's unit</td></tr>
+    <tr><th scope="row">Second card</th><td>[yes] Games on the card in TF2-GAME, with their art, taken out and put back while it runs</td></tr>
+    <tr><th scope="row">Battery</th><td>[yes] The battery level, and Auto Off back into the game</td></tr>
+    <tr><th scope="row">USB cable to a computer</th><td>[yes] File Transfer and Flash Drive over the cable, and a phone's USB tethering, with the R36S's USB port settings</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Install ZyperOS on the R36S Plus</h2>
+<ol class="steps">
+  <li>Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.</li>
+  <li>At the Board step, pick R36S Plus-V20.</li>
+  <li>Put the card in the TF1-OS slot and turn the R36S Plus on.</li>
+  <li>Wait about a minute while the first start sets the card up, then follow the tutorial, which also measures the sticks.</li>
+</ol>
+<p>By hand, on a card already written for the R36S: open <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive, find <code>#zy_panel=0</code>, take the <code>#</code> off and write <code>plus</code> after the <code>=</code>.</p>
+
+<h2 id="questions">Questions</h2>
+<h3>Does ZyperOS run on the R36S Plus?</h3>
+<p>Yes, from ZyperOS 1.1.2, on the R36S Plus with the RK3326 (board R36S Plus-V20). ZyperOS 1.1.1 has no setting for its 720x720 screen. The A133P handheld sold as the R36S Plus is another device, and ZyperOS does not run on it.</p>
+<h3>Is the R36S Plus's screen used in full?</h3>
+<p>Yes. Its card names the handheld from its panel, and the launcher lays every screen out for its square panel instead of the R36S's 4:3 one.</p>
+<h3>Does the R36S Plus need a Wi-Fi adapter?</h3>
+<p>No: it has a Wi-Fi chip of its own, which ZyperOS uses.</p>

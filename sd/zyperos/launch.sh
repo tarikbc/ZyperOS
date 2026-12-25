@@ -201,7 +201,8 @@ device_log
 # the same way (zyperos.elf --kernel-follow, src/kfollow.h): its lines but
 # the debug ones, with the kernel's time, and a word when a burst went
 # round the kernel's ring before they were read. One of this script's
-# jobs: USB Drive's kill and the power-off's end it before the card goes.
+# jobs: USB Drive's kill and the power-off's end it before the card goes,
+# and nothing else does: no zyperos.elf is ended by its name in this script.
 "$ZYPEROS_DIR/zyperos.elf" --kernel-follow >> "$LOG" 2>&1 &
 
 # What ZyperOS Installer left in the image's boot partition for a fresh
@@ -288,6 +289,25 @@ wifi_on() {
 	}
 }
 
+# A USB adapter's Wi-Fi (wifi_follow, device.sh's): on when it was left on.
+# But not at the start after one that was reset as it came up (crashlog's
+# summary, wifi=usb): an adapter that pulls the handheld's supply down as it
+# starts to send resets it again at every start, and nobody can get in between
+# (an R36S, 2026-12-23). Left off for this start alone, the setting as it is:
+# the menu's switch turns it on, and so does pulling the adapter and putting
+# it back. Zyper's bubble says it (src/lastboot.h).
+WIFI_HELD=${WIFI_HELD:-/run/zyperos-wifi-held}
+wifi_adapter_on() {
+	boot_env
+	[ "$WIFI" = 1 ] || return 0
+	if [ ! -e "$WIFI_HELD" ] && grep -qx 'wifi=usb' "${LASTBOOT:-/run/zyperos-lastboot.txt}" 2> /dev/null; then
+		: > "$WIFI_HELD"
+		echo "wifi: left off this start: the last one was reset as the adapter came up" >> "$LOG"
+		return 0
+	fi
+	wifi_on
+}
+
 # Running already? By the pid file and /proc, rather than pidof's walk of
 # every process. A pid reused after a crash is caught by the name.
 diatom_running() {
@@ -323,6 +343,12 @@ start_resident() {
 # below).
 PORT_REQUEST=/tmp/zyperos_port
 PORTMASTER=$ROMS_PATH/Ports/PortMaster
+# The port's own root (ZyperOS's tools/portroot.c, in the image): its / the
+# image's under a tmpfs, so a game that asks / for room before it saves is
+# told the tmpfs's and not the read-only squashfs's 0, the other mounts as
+# they are, in a mount namespace of the port's alone (src/portroot.h). An
+# image from before it has none, and its ports start on the image's root.
+PORT_ROOT=/usr/lib/zyperos/portroot
 # POWER over a port: the launcher, which reads the power key and the battery,
 # is stopped, so portkeys reads them there and sends USR1 here for a press or
 # a battery run flat (tools/portkeys.c). The port is asked to end with TERM,
@@ -398,7 +424,9 @@ port_end() {
 # not be let go of at the power-off and was checked at the next boot. Every
 # mount under the card's folder and every loop device a file on the card
 # backs, newest first; nothing of ZyperOS's own is mounted there. A mount
-# point's spaces are \040 in /proc/mounts, which printf %b turns back.
+# point's spaces are \040 in /proc/mounts, which printf %b turns back. A port
+# under PORT_ROOT mounts in a namespace of its own, whose mounts go with its
+# last process; the loop devices below are looked for all the same.
 port_unmount() {
 	local dev mnt rest left= m b l
 	while read -r dev mnt rest; do
@@ -501,6 +529,20 @@ port_chain() {
 	sh "$ZYPEROS_DIR/eq-port.sh" "$1" > /tmp/zyperos_port_eq.conf &&
 		sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_port_eq.conf > "$2"
 }
+# PortMaster's stable release ends as it starts over a port.json that leaves
+# out what it expects, one bad port keeping it shut. Its team's own fix, in
+# their beta releases, goes into that one release (pm-fix.py says how), once:
+# with the fixed file in place and no pylibs.zip waiting there is nothing to
+# start Python for.
+pm_fix() {
+	local v=
+	[ -f "$PORTMASTER/version" ] && read -r v < "$PORTMASTER/version"
+	[ "$v" = 2026.06.23-0015 ] || return 0
+	[ ! -f "$PORTMASTER/pylibs.zip" ] &&
+		cmp -s "$ZYPEROS_DIR/portmaster/harbourmaster-info.py" \
+		       "$PORTMASTER/pylibs/harbourmaster/info.py" && return 0
+	python3 -I "$ZYPEROS_DIR/portmaster/pm-fix.py" "$PORTMASTER" >> "$LOG" 2>&1
+}
 run_port() {
 	local pid i rc
 	# Only a pid that is still a Diatom's: the file names the one that
@@ -540,15 +582,32 @@ run_port() {
 	# The folder's copy is put back over the shelf's before each start. And
 	# the start is timed, for the launcher to tell a PortMaster that closed
 	# as it started from one the player closed (pm_failure, src/pminstall.h)
-	local pm_start=
+	#
+	# Its ports on the second card (the request's sixth field, src/card2.h's
+	# card2_pm_dir): PortMaster takes its ports' and their scripts' folder
+	# from HM_PORTS_DIR and HM_SCRIPTS_DIR, in its stable release and since
+	# (its pylibs/harbourmaster/config.py), and keeps itself, its settings
+	# and its runtimes where they are. Only on a card mounted now: a folder
+	# made under the mount with no card in it would be the system's.
+	local pm_start= pm_ports=
 	[ "$HAS_PORTMASTER" = 1 ] &&
 	case $1 in "$ROMS_PATH"/Ports/[Pp][Oo][Rr][Tt][Mm][Aa][Ss][Tt][Ee][Rr].[Ss][Hh])
 		if [ -f "$PORTMASTER/PortMaster.sh" ]; then
 			cmp -s "$PORTMASTER/PortMaster.sh" "$1" 2> /dev/null ||
 				cp -f "$PORTMASTER/PortMaster.sh" "$1"
 		fi
+		pm_fix
 		rm -f /tmp/zyperos_pm_ran
 		pm_start=$(date +%s)
+		case $6 in /mnt/SDCARD2/*)
+			if grep -q ' /mnt/SDCARD2 ' /proc/mounts && mkdir -p "$6"; then
+				pm_ports=$6
+				echo "port: PortMaster's ports in $6" >> "$LOG"
+			else
+				echo "port: no $6 for PortMaster; its ports on the system card" >> "$LOG"
+			fi
+			;;
+		esac
 		;;
 	esac
 	# A standalone emulator's script gets the game as its argument ("run:"
@@ -559,7 +618,8 @@ run_port() {
 	# It steps ZyperOS's own levels, saved in its database, and shows the bar
 	# over the port, in the theme the Appearance setting there makes; the
 	# library database holds the time zone Auto's hour is read in
-	local keys= still= turn= m sout= slater= disp=$4
+	local keys= still= turn= m sout= slater= disp=$4 root=
+	[ -x "$PORT_ROOT" ] && root=$PORT_ROOT
 	# No start again asked for yet (port_quit): a file left from before is
 	# none
 	rm -f "$PORT_RESTART_FILE"
@@ -602,6 +662,23 @@ run_port() {
 		"$ZYPEROS_DIR/zyperos.elf" --mp4-follow >> "$LOG" 2>&1 &
 		follow=$!
 	fi
+	# The Bluetooth headset the sound goes to (the request's seventh field),
+	# made this port's ALSA default (bt-alsa.sh's bt_port_sound): the
+	# system's is the codec's mix, so a port played on the speaker with a
+	# headset connected. The launcher and Diatom have let the headset go by
+	# ending, and MP4 is stopped, so the port is the one program on it. Its
+	# own path past the equalizer's chain below, which ends in the mix.
+	# portkeys is told, to set the headset's volume and not the codec's alone
+	local eqcfg= headset=
+	if [ -n "$7" ] && command -v bt_port_sound > /dev/null; then
+		if bt_port_sound "$7" /tmp/zyperos_port_bt.hook; then
+			headset=$7
+			eqcfg=/tmp/zyperos_port_bt.hook
+			echo "port: its sound on the headset ($headset)" >> "$LOG"
+		else
+			echo "port: $7 has no stream now; its sound on the system's default" >> "$LOG"
+		fi
+	fi
 	# A program of its own (OpenBOR, the standalone Flycast, a port,
 	# PortMaster) has the in-game menu on MENU too: the launcher names the
 	# system's tag in the request, third, and portkeys shows the menu by
@@ -610,12 +687,12 @@ run_port() {
 	# game is its script, which its Controls pages are read beside
 	if [ "$HAS_PORTKEYS" = 1 ] && [ -x "$ZYPEROS_DIR/portkeys" ]; then
 		if [ -n "$3" ]; then
-			"$ZYPEROS_DIR/portkeys" ${follow:+--follow "$follow"} \
+			ZYPEROS_PORT_HEADSET=$headset "$ZYPEROS_DIR/portkeys" ${follow:+--follow "$follow"} \
 				--menu "$ZYPEROS_DIR/zyperos.elf" "$3" "${2:-$1}" \
 				"$USERDATA_PATH/zyperos.db" \
 				"$SHARED_USERDATA_PATH/.zyperos/library.db" 2>> "$LOG" &
 		else
-			"$ZYPEROS_DIR/portkeys" "$USERDATA_PATH/zyperos.db" \
+			ZYPEROS_PORT_HEADSET=$headset "$ZYPEROS_DIR/portkeys" "$USERDATA_PATH/zyperos.db" \
 				"$SHARED_USERDATA_PATH/.zyperos/library.db" 2>> "$LOG" &
 		fi
 		keys=$!
@@ -649,14 +726,14 @@ run_port() {
 	# /etc/asound.conf has no such PCM. Your PICO-8 alone: what other ports
 	# ask of ALSA is not known, so they stay in the mix. Chosen as it
 	# starts: a DAC plugged in or out while it plays is heard at the next
-	# start. A Bluetooth headset stays MP4's, as bluealsa gives a headset to
+	# start. A Bluetooth headset stays MP4's over your PICO-8, as bluealsa gives a headset to
 	# one program at a time
-	local eqcfg= into=${EQ_SLAVE:-}
+	local into=${EQ_SLAVE:-}
 	if [ "$5" = mp4 ] && [ -n "${EQ_SLAVE_USB:-}" ] && [ -e /proc/asound/card1/usbid ] &&
 	   grep -q "^pcm\.$EQ_SLAVE_USB[ {]" /etc/asound.conf 2> /dev/null; then
 		into=$EQ_SLAVE_USB
 	fi
-	if [ -n "${EQ_SLAVE:-}" ] && [ -s /usr/lib/ladspa/zyperos_eq.so ] &&
+	if [ -z "$headset" ] && [ -n "${EQ_SLAVE:-}" ] && [ -s /usr/lib/ladspa/zyperos_eq.so ] &&
 	   sh "$ZYPEROS_DIR/eq-port.sh" --on; then
 		eqcfg=/tmp/zyperos_port_eq.hook
 		if [ "$into" != "$EQ_SLAVE" ] && ! { port_chain "$into" "$eqcfg" &&
@@ -680,10 +757,13 @@ run_port() {
 	while :; do
 		( cd "${1%/*}" &&
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
+		  if [ -n "$pm_ports" ]; then
+			export HM_PORTS_DIR=$pm_ports HM_SCRIPTS_DIR=$pm_ports
+		  fi &&
 		  if [ -n "$eqcfg" ]; then
 			export ALSA_CONFIG_PATH=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}:$eqcfg
 		  fi &&
-		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
+		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
 		PORT_PID=$!
 		# A USR1 (POWER) or USR2 (Quit) ends the wait early, with 128 and
 		# the signal, and its trap ends the port: waited for again, as the
@@ -727,7 +807,7 @@ run_port() {
 	[ -n "$keys" ] && kill "$keys" 2> /dev/null && wait "$keys" 2> /dev/null
 	# The follower ends, its queue written for the launcher that comes next
 	# (a stopped one goes on to take the TERM), and is waited for, 2 s at
-	# most: before the menu's killall below, which would end it too
+	# most
 	if [ -n "$follow" ]; then
 		kill -TERM "$follow" 2> /dev/null
 		kill -CONT "$follow" 2> /dev/null
@@ -739,9 +819,14 @@ run_port() {
 		kill -KILL "$follow" 2> /dev/null
 		wait "$follow" 2> /dev/null
 	fi
-	# An in-game menu still up (a port that ended under it, the kernel's
-	# doing) would hold the display the launcher is about to take
-	[ -n "$3" ] && killall -TERM zyperos.elf 2> /dev/null
+	# No in-game menu is left up here: it is portkeys's child, and portkeys,
+	# waited for above, waits for it to end, TERM or not (menu_spawn's
+	# callers in tools/portkeys.c); one whose portkeys went first, killed,
+	# gets the kernel's TERM as it goes (PR_SET_PDEATHSIG, menu_spawn).
+	# Nothing is ended here by the name zyperos.elf: the kernel's follower
+	# above has that name too, and a killall by it after each port with the
+	# menu ended the follower, so the log had no kernel lines from the
+	# session's first such port on.
 	trap - USR1 USR2
 	[ -n "$still" ] && kill "$still" 2> /dev/null
 	rm -f /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE"
@@ -919,13 +1004,15 @@ while : ; do
 	fi
 	if [ "$HAS_PORTS" = 1 ] && [ -f "$PORT_REQUEST" ]; then
 		# The script, the game, the menu's tag, the system's Display row and
-		# whether MP4 plays on ("mp4", your PICO-8's), a tab between each
-		# (launch_port). Split by hand: read would run the two tabs around a
-		# port's empty game together, as it does any whitespace in IFS
+		# whether MP4 plays on ("mp4", your PICO-8's), the second card's folder
+		# PortMaster installs ports in, and the Bluetooth headset the sound
+		# goes to, a tab between each (launch_port). Split by hand: read would
+		# run the two tabs around a port's empty game together, as it does any
+		# whitespace in IFS
 		TAB=$(printf '\t')
 		IFS= read -r REQ < "$PORT_REQUEST"
 		rm -f "$PORT_REQUEST"
-		PORT=${REQ%%"$TAB"*}; GAME=; TAG=; DISP=; KEEP=
+		PORT=${REQ%%"$TAB"*}; GAME=; TAG=; DISP=; KEEP=; PMPORTS=; HEADSET=
 		case $REQ in *"$TAB"*)
 			REQ=${REQ#*"$TAB"}
 			GAME=${REQ%%"$TAB"*}
@@ -935,14 +1022,24 @@ while : ; do
 				case $REQ in *"$TAB"*)
 					REQ=${REQ#*"$TAB"}
 					DISP=${REQ%%"$TAB"*}
-					case $REQ in *"$TAB"*) KEEP=${REQ#*"$TAB"} ;; esac
+					case $REQ in *"$TAB"*)
+						REQ=${REQ#*"$TAB"}
+						KEEP=${REQ%%"$TAB"*}
+						case $REQ in *"$TAB"*)
+							REQ=${REQ#*"$TAB"}
+							PMPORTS=${REQ%%"$TAB"*}
+							case $REQ in *"$TAB"*) HEADSET=${REQ#*"$TAB"} ;; esac
+							;;
+						esac
+						;;
+					esac
 					;;
 				esac
 				;;
 			esac
 			;;
 		esac
-		run_port "$PORT" "$GAME" "$TAG" "$DISP" "$KEEP"
+		run_port "$PORT" "$GAME" "$TAG" "$DISP" "$KEEP" "$PMPORTS" "$HEADSET"
 		# Its play time, closed now that it has ended (src/stats.h, "a
 		# program of its own"): the launcher handed the session over as it
 		# handed the program over, and this ends it, before a power-off

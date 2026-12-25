@@ -85,8 +85,8 @@ describe("deeds the Board confirms", () => {
 });
 
 describe("ranks", () => {
-  it("bones alone reach Sniffer; Fetcher needs a confirmed deed too", () => {
-    expect(RANKS.map(r => r.name)).toEqual(["Pup", "Sniffer", "Fetcher", "Tracker", "Guard Dog", "Pack Leader"]);
+  it("bones alone reach Barker; Fetcher needs a confirmed deed too", () => {
+    expect(RANKS.map(r => r.name)).toEqual(["Pup", "Barker", "Fetcher", "Tracker", "Guard Dog", "Pack Leader"]);
     expect(rankOf(60, { deeds: 0, kinds: 0, fixed: false, logs: false, seasons: 0 })).toBe(1);
     expect(rankOf(300, { deeds: 0, kinds: 0, fixed: false, logs: false, seasons: 0 })).toBe(1);
     expect(rankOf(300, { deeds: 1, kinds: 1, fixed: false, logs: false, seasons: 1 })).toBe(2);

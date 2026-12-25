@@ -122,6 +122,11 @@ check-handhelds: check-prep
 HEADLESS_NOT := $(patsubst mk/checks/%.mk,%,$(shell grep -l '^\#@ *headless: *no' mk/checks/*.mk 2>/dev/null))
 $(filter-out $(HEADLESS_NOT),$(CHECKS)) check preflight check-handhelds: export SDL_VIDEODRIVER := dummy
 
+# Nor does a check flush the computer's disks: the handheld's scripts sync the
+# card, and here that is every disk, a slow network share among them, for
+# minutes. tools/checkbin's sync does nothing (check-checksync).
+$(CHECKS) check preflight check-handhelds: export PATH := $(CURDIR)/tools/checkbin:$(PATH)
+
 # make check's runner itself: the parts CI deals, and the heavy checks' slots
 check-checkrun:
 	@python3 tools/check-run-check.py
@@ -130,14 +135,16 @@ check-checkrun:
 # host launcher, which nine checks draw with, and the ScreenScraper header it
 # shares with check-ss (without SDL2, the header alone); and player 2's p2d,
 # its feed, the codec check and the theme writer's check, which check-p2d,
-# check-p2codec, check-webtheme and check-play run.
+# check-p2codec, check-webtheme and check-play run; and System Update's
+# program, which check-update and check-checksync read.
 check-prep: src/i18n_tables.c
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
 		$(MAKE) --no-print-directory native; \
 	else \
 		$(MAKE) --no-print-directory -f mk/native.mk VERSION=$(VERSION) creds; \
 	fi
-	@$(MAKE) --no-print-directory build-native/p2d build-native/p2d-feed build-native/p2codec-check build-native/webtheme-check
+	@$(MAKE) --no-print-directory build-native/p2d build-native/p2d-feed build-native/p2codec-check build-native/webtheme-check \
+		build-native/zyperos-update
 
 # Diatom's own suite (diatom/Makefile's check) on its desktop port: SDL2's
 # dummy drivers and the stub core, no device and no ROM. It was only ever run
@@ -332,6 +339,15 @@ check-simulator:
 check-qemu-image:
 	@sh tools/qemu-image-check.sh
 
+# A QEMU image's home on its screen (tools/qemu-screen-check.sh): IMAGE's
+# VM started with no window, the display on, no frame of the launcher's
+# refused, a picture of the home. Not one of make check's: it needs an image
+# (tools/qemu-run.sh fetch's, or one built) and boots it; tools/release.sh
+# runs it on the image it built.
+.PHONY: check-qemu-screen
+check-qemu-screen:
+	@sh tools/qemu-screen-check.sh $(or $(IMAGE),$(error IMAGE=<folder with Image, sdcard.img and u-boot.bin>))
+
 # px2sim's choice of the keyboard it takes (plastron/.../px2sim/src/kbdsel.h):
 # QEMU's, never a program's uinput one (gptokeyb's Fake Keyboard). Host
 # compiler only, no VM.
@@ -438,12 +454,23 @@ build-native/hare-check: tools/hare-check.c src/hare.c src/sheet.c $(CARD2IO_SRC
 check-portal: build-native/portal-serve
 	@python3 tools/portal-check.py
 
-build-native/portal-serve: tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+# A private network's sign-in on a phone (res/web/mesh.html), over the same
+# server and in the same browser: the PIN, the token and its answers, in every
+# language at a phone's size, light and dark (tools/mesh-page-check.py)
+check-mesh-page: build-native/portal-serve
+	@python3 tools/mesh-page-check.py
+
+# Private Network's pages under the buttons in the real launcher, desk mode's
+# dummy window, with no network (tools/mesh-walk-check.py)
+check-mesh-walk: native
+	@'$(PYIMG)' tools/mesh-walk-check.py
+
+build-native/portal-serve: tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c src/meshrule.c src/meshseal.c src/cableid.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
 	      -DHARE_PORTS=0 -DPICK_TMP='"$(CURDIR)/build-native/portal-serve-albumpick"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/portal-serve-artnames"' \
-	      -o $@ tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c \
+	      -o $@ tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c src/meshrule.c src/meshseal.c src/cableid.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lm -lsqlite3 -lpthread
 
 # Hare's transport, driven by a real client over a real socket. An HTTP parser
@@ -578,7 +605,7 @@ build-native/collect-check: tools/collect-check.c src/collect.c src/collect.h sr
 
 # The FPS readout (src/hud.h): its text, its pill left of the level bar at
 # both scales, its colors, and Diatom's copies the same. The glyphs against
-# tools/genhudglyphs.py are check-genhudglyphs, beside check-genfirststart and
+# design/tools/genhudglyphs.py are check-genhudglyphs, beside check-genfirststart and
 # out of the suite as it is: another Pillow or FreeType draws other pixels
 check-hud: build-native/hud-check
 	@./build-native/hud-check
@@ -762,13 +789,13 @@ check-dscache: build-native/dscache-check
 build-native/dscache-check: tools/dscache-check.c src/dscache.c src/dscache.h src/gamedel.c src/gamedel.h src/storage.c \
                             src/gamern.c src/gamern.h src/esmedia.c src/snaps.c \
                             src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c \
-                            src/card2.c src/card2lib.c src/folderpick.c src/config.c $(CARD2IO_SRC) \
+                            src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c $(CARD2IO_SRC) \
                             src/atomic.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc \
 	      -o $@ tools/dscache-check.c src/dscache.c $(CARD2IO_SRC) src/storage.c src/gamedel.c src/gamern.c src/esmedia.c src/snaps.c \
 	      src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c src/atomic.c \
-	      src/card2.c src/card2lib.c src/folderpick.c src/config.c $(I18N_SRC) -lsqlite3 -lpthread
+	      src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # The patched cores' stamps (mk/core-stamp.sh): a stamp written for a core
 # passes, and a core built before a patch changed, a core changed after its
@@ -846,14 +873,16 @@ build-native/charging-check: tools/charging-check.c src/charging.c src/charging.
 	      -o $@ tools/charging-check.c src/charging.c $(I18N_SRC) -lm
 
 # "Getting hot" (src/heat.h): the 85 C trip, two readings in a row, the
-# hysteresis under 80 C, five quiet minutes, the poll's clock. Plain C.
+# hysteresis under 80 C, five quiet minutes, the poll's clock; and MENU >
+# System > Slow Down At's choices (src/throttle.h), the warning at the trip
+# it moves to and its hysteresis 5 C under it. Plain C.
 check-heat: build-native/heat-check
 	@./build-native/heat-check
 
-build-native/heat-check: tools/heat-check.c src/heat.c src/heat.h FORCE
+build-native/heat-check: tools/heat-check.c src/heat.c src/heat.h src/throttle.c src/throttle.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g \
-	      -o $@ tools/heat-check.c src/heat.c
+	      -o $@ tools/heat-check.c src/heat.c src/throttle.c
 
 # A start slower than usual, on plastron's splash's own code and frames
 # (splash/src/slowline.h): the step from 5 s, the first line and the help from
@@ -869,25 +898,25 @@ build-native/bootslow-check: tools/bootslow-check.c plastron/buildroot/package/s
 	      -o $@ tools/bootslow-check.c -lz
 
 # The slow start's lines, there for every language and handheld and as wide
-# as tools/genbootslow.py draws them, every line within 896 units. Byte for
+# as design/tools/genbootslow.py draws them, every line within 896 units. Byte for
 # byte is check-genbootslow-drift, out of the suite as check-genfirststart
 # is: another Pillow or FreeType draws other pixels (CI's did, 2026-11-25)
 check-genbootslow:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genbootslow: needs Pillow; set PYIMG" >&2; exit 1; }; \
-	"$$py" -B tools/genbootslow.py --check
+	"$$py" -B design/tools/genbootslow.py --check
 
 # The generators whose files are drawn text, each run with the Pillow its
-# files are drawn with, PYIMG (DRAWN_WITH in each, tools/drawnwith.py):
+# files are drawn with, PYIMG (DRAWN_WITH in each, design/tools/drawnwith.py):
 # another refuses to write them, and says which it needs
 .PHONY: genbootslow genfirststart genloading genclosed genhudglyphs
 genbootslow genfirststart genloading genclosed genhudglyphs:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "$@: needs Pillow; set PYIMG" >&2; exit 1; }; \
-	"$$py" -B tools/$@.py
+	"$$py" -B design/tools/$@.py
 
 .PHONY: check-genbootslow-drift
 check-genbootslow-drift:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genbootslow-drift: needs Pillow; set PYIMG" >&2; exit 1; }; \
-	"$$py" -B tools/genbootslow.py --drift
+	"$$py" -B design/tools/genbootslow.py --drift
 
 # The last start's restart (src/lastboot.h): crashlog's summary in letters
 # and in words, the code "K1W · 0.6 s", said once, the card's copy, the About
@@ -1060,6 +1089,17 @@ check-pico8-keys: native
 check-pico8-quit:
 	@python3 tools/pico8-quit-check.py $(if $(PICO8_QUIT_DOCKER),--docker)
 
+# The kernel's log goes on past a port with the in-game menu: launch.sh's
+# run_port with stand-ins, the follower started at the session's start the
+# same process, never TERMed, when the launcher is back (it ended it by the
+# name zyperos.elf before); portkeys's own menu_spawn, whose menu gets a TERM
+# once its portkeys is gone; no card script ends zyperos.elf by its name.
+# Linux only (/proc, prctl); elsewhere the name check alone, and
+# PORT_FOLLOWER_DOCKER=1 runs it all in tools/p8fx-gl.Dockerfile's Linux
+# (tools/port-follower-check.py)
+check-port-follower:
+	@python3 tools/port-follower-check.py $(if $(PORT_FOLLOWER_DOCKER),--docker)
+
 # Your PICO-8's Shader and Border (src/p8fx.h), all but the drawing: the
 # look file, the shaders PICO-8 is offered (the launcher's SHADERS for its
 # shelf) and Next Shader on a scratch database, its picture out of PICO-8's
@@ -1107,15 +1147,6 @@ check-pminstall: build-native/pminstall-check
 build-native/pminstall-check: tools/pminstall-check.c src/pminstall.c src/pminstall.h src/sysupdate.c src/sysupdate.h src/library.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/pminstall-check.c src/pminstall.c src/sysupdate.c $(I18N_SRC)
-
-# PortMaster's cover in each theme and its page's icon (res/portmaster/*.png)
-# are ZyperOS's art's (res/system-art/original/utility), byte for byte
-.PHONY: check-pmart
-check-pmart:
-	@for f in icon cover-light cover-dark; do \
-		cmp -s res/portmaster/$$f.png res/system-art/original/utility/portmaster-$$f.png || \
-		{ echo "check-pmart: res/portmaster/$$f.png is not res/system-art/original/utility/portmaster-$$f.png" >&2; exit 1; }; \
-	done
 
 # The PortMaster installer itself (res/portmaster/pm-install.py), on this
 # computer against a made-up release served from a folder: an install, a
@@ -1334,6 +1365,12 @@ build-native/splashbright-check: tools/splashbright-check.c plastron/buildroot/p
 check-bootbright:
 	@sh tools/bootbright-check.sh
 
+# A card with no room for the image's newer ZyperOS keeps its own and starts it
+# (plastron's zyperos.init, room_for and seed_over)
+.PHONY: check-full-card
+check-full-card:
+	@sh tools/full-card-check.sh
+
 # The boot's ZyperOS version compare (plastron's zyperos.init, version_of and
 # newer_seed): a version with a suffix (1.1.0-rc.1, -kit.N, -test.N) is a
 # version, below its release, so an RC or kit pushed over an older card puts
@@ -1342,12 +1379,15 @@ check-bootbright:
 check-seed-version:
 	@sh tools/seed-version-check.sh
 
+# System Update's program on the host. check-update and check-checksync both
+# read it, so it is built by its sources rather than FORCE, and in check-prep,
+# as p2d is: two makes writing it at once broke one of them.
 UPDATE_SRC = update/main.c update/manifest.c update/status.c update/slots.c update/channel.c
-build-native/zyperos-update: $(UPDATE_SRC) update/update.h FORCE
+build-native/zyperos-update: $(UPDATE_SRC) update/update.h src/bootlock.h src/bootmount.h tools/hostsync.c
 	@mkdir -p build-native
 	@if pkg-config --exists libcrypto libcurl zlib 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O1 -g -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' \
-		      $$(pkg-config --cflags libcrypto libcurl zlib) -o $@ $(UPDATE_SRC) \
+		      $$(pkg-config --cflags libcrypto libcurl zlib) -o $@ $(UPDATE_SRC) tools/hostsync.c \
 		      $$(pkg-config --libs libcrypto libcurl zlib); \
 	else printf '#!/bin/sh\nexit 0\n' > $@; chmod +x $@; fi
 
@@ -1433,7 +1473,7 @@ build-native/portkeys-check: tools/portkeys-check.c tools/pkset.c tools/pkset.h 
 check-config: build-native/config-check
 	@./build-native/config-check
 
-build-native/config-check: tools/config-check.c src/config.c src/config.h FORCE
+build-native/config-check: tools/config-check.c src/config.c src/config.h src/library.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/config-check.c src/config.c
@@ -1630,6 +1670,16 @@ build-native/listbox-check: tools/listbox-check.c src/listbox.c src/listbox.h sr
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
 	      -o $@ tools/listbox-check.c src/listbox.c src/look.c src/ds/flex.c $$(pkg-config --libs sdl2) -lm
+
+# The Search page's boxes (src/searchlist.h, DESIGN.md 11.89): every edge on
+# the heading's, on every canvas
+check-searchlist: build-native/searchlist-check
+	@./build-native/searchlist-check
+
+build-native/searchlist-check: tools/searchlist-check.c src/searchlist.c src/searchlist.h src/listbox.c src/listbox.h src/ds/flex.c src/ds/flex.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
+	      -o $@ tools/searchlist-check.c src/searchlist.c src/listbox.c src/look.c src/ds/flex.c $$(pkg-config --libs sdl2) -lm
 
 # The List view's details over the media at rest (src/snaprest.h), on a
 # clock the check moves by hand
@@ -1928,6 +1978,17 @@ check-lstick:
 check-card2-walk: native
 	@python3 tools/card2-walk-check.py
 
+# A port that runs on PortMaster with no PortMaster on the card, in the real
+# launcher (tools/port-needs-check.py): its install page, saying why
+check-port-needs: native
+	@python3 tools/port-needs-check.py
+
+# PortMaster's ports on the second card (tools/pmcard-check.py): launch.sh's
+# run_port with stand-ins gives PortMaster that card's folder, and in the
+# real launcher Storage and PortMaster's details page turn the one answer
+check-pmcard: native
+	@python3 tools/pmcard-check.py
+
 # MENU > System > Storage with a tab for each card, in the real launcher
 # (tools/storage-walk-check.py): desk mode's dummy window as the R36S,
 # cardslot a state file and a FIFO of the walk's own; the tabs, Use for Games
@@ -1940,6 +2001,15 @@ check-storage-walk: native
 # window as the Brick, the Smart Pro, the Pixel 2 and the R36S
 check-fnswitch-walk: native
 	@python3 tools/fnswitch-walk-check.py
+
+# The last start's restart, its keys (DESIGN.md 11.70; tools/restartkey-check.py):
+# desk mode's dummy window as the Pixel 2 with a summary of crashlog's. X on
+# Zyper's bubble opens Report a Bug and B comes back; the same report is not
+# said twice; a crash of ZyperOS is said in its own words, and another press
+# puts him away and still moves the home; A on About ZyperOS's first page
+# opens Report a Bug while Last Restart shows.
+check-restart-key: native
+	@python3 tools/restartkey-check.py
 
 # Left Stick as D-pad in the real launcher (tools/lstick-tab-check.py): desk
 # mode's dummy window as the R36S, the Smart Pro, the Pixel 2 and the Brick,
@@ -2105,13 +2175,18 @@ build-native/keyhints-check: tools/keyhints-check.c src/keyhints.c src/keyhints.
 	      -o $@ tools/keyhints-check.c src/keyhints.c $(I18N_SRC)
 
 # The hotspot's QR code (src/qr.c), read back by zbarimg where the host has it.
-check-qr: build-native/qr-check
+check-qr: build-native/qr-check build-native/qrtext
 	@./build-native/qr-check
 
 build-native/qr-check: tools/qr-check.c src/qr.c src/qr.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/qr-check.c src/qr.c
+
+# The modules of a QR code as text, for pictures drawn on the host
+build-native/qrtext: tools/qrtext.c src/qr.c src/qr.h
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -o $@ tools/qrtext.c src/qr.c
 
 # A name too wide for its box, broken as the port loading screen breaks it:
 # one line when it fits, else the fewest lines that fit and of those the break
@@ -2312,11 +2387,11 @@ check-portkeys-flow:
 
 # The design tokens: DESIGN.md's tables, src/design.h, the mock kit's
 # tokens.js and Over The Hare's colors in res/web/app.css (and the play page's
-# in res/web/play/play.css) are all written by
-# tools/designdef.py, and every color meets the contrast DESIGN.md owes it.
+# in res/web/play/frame.css) are all written by
+# design/tools/designdef.py, and every color meets the contrast DESIGN.md owes it.
 # `make design` writes them; this only compares.
 check-design:
-	@python3 tools/designdef.py --check
+	@python3 design/tools/designdef.py --check
 
 # The ZyperOS Board (portal/), its Worker's tests in workerd. It needs Node 22
 # or newer and portal/node_modules (cd portal && npm install); without them it
@@ -2371,7 +2446,7 @@ check-strings:
 # and lists what the pseudo-locale's longer words do not fit. A row the Brick
 # has not (Strength, with no GPU shaders) is said, not failed.
 # CHECK_SHARD=I/N (CI's parts, tools/check-run.py) shoots the I-th of N
-# parts of the languages and handhelds
+# parts of the screens
 check-i18n-shots:
 	@python3 tools/i18n-shots.py $(if $(CHECK_SHARD),--part $(CHECK_SHARD))
 
@@ -2396,7 +2471,9 @@ check-border-lists:
 # its defaults, the RG35XX SP's with the two defines package/
 # rg35xxsp-rootswitch/rg35xxsp-rootswitch.mk passes (asserted here, so a flag
 # changed or mistyped there fails). rootswitch.c is Linux (devtmpfs, mount(2),
-# /sys), so the two builds are skipped where its headers are not.
+# /sys), so the two builds are skipped where its headers are not. The Brick's
+# syncs its root update, so here it has the checks' own sync()
+# (tools/hostsync.c), as check-checksync asks of every program in build-native/.
 check-rootswitch:
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -O1 -g -Iplastron/buildroot/package/brick-rootswitch/src \
@@ -2408,7 +2485,8 @@ check-rootswitch:
 	  { echo "check-rootswitch: rg35xxsp-rootswitch.mk passes '$$defines', not the SP's two defines" >&2; exit 1; }
 	@if [ "$$(uname -s)" != Linux ]; then echo "check-rootswitch: rootswitch.c is Linux; both builds skipped"; exit 0; fi; \
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O2 -Iplastron/buildroot/package/brick-rootswitch/src \
-	    -o build-native/rootswitch-brick plastron/buildroot/package/brick-rootswitch/src/rootswitch.c && \
+	    -o build-native/rootswitch-brick plastron/buildroot/package/brick-rootswitch/src/rootswitch.c \
+	    tools/hostsync.c && \
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O2 -Iplastron/buildroot/package/brick-rootswitch/src \
 	    -DROOTSWITCH_NAMED_PARTS=0 -DROOTSWITCH_ROOT_UPDATE=0 \
 	    -o build-native/rootswitch-rg35xxsp plastron/buildroot/package/brick-rootswitch/src/rootswitch.c && \
@@ -2418,6 +2496,11 @@ check-rootswitch:
 # a slot with its files boots, one without its Image.lz4 falls back to the other
 check-rg35xxsp-boot:
 	@sh tools/rg35xxsp-boot-check.sh
+
+# A start U-Boot refuses, on the boards with start-tries.cmd's loop
+# (tools/refused-start-check.sh): the slot again, the other slot, then off
+check-refused-start:
+	@sh tools/refused-start-check.sh
 
 # Where the Brick's first start puts the games partition (its datapart): after
 # root B, partition 5, never over what a card of another layout holds
@@ -2508,15 +2591,17 @@ pixel-gate:
 pixel-gate-warm:
 	@'$(PYIMG)' tools/pixel-gate.py --base '$(BASE)' --warm $(GATE)
 
-# The Chinese UI's cut of Noto Sans SC (tools/cjkfont.py), from the two OTFs
+# The Chinese UI's cut of Noto Sans SC (design/tools/cjkfont.py), from the two OTFs
 # in CJK_SRC; needs fontTools. Only when check-strings says a character is
 # missing from it.
 cjk-font:
 	@[ -n "$(CJK_SRC)" ] || { echo "cjk-font: CJK_SRC=DIR, the folder of NotoSansSC-Regular.otf and -Bold.otf" >&2; exit 1; }
-	python3 tools/cjkfont.py $(CJK_SRC)
+	python3 design/tools/cjkfont.py $(CJK_SRC)
 
 design:
-	python3 tools/designdef.py
+	python3 design/tools/designdef.py
+	@py='$(PYART)'; [ -n "$$py" ] || { echo "design: Pillow 9.1+ is required for design/export; set PYART" >&2; exit 1; }; \
+	"$$py" -B design/tools/export.py
 
 # Diatom's copies of the launcher's files (diatom/tools/check-copies.py's
 # COPIES: plastron builds Diatom from diatom/ alone) written from their
@@ -2576,14 +2661,14 @@ build-native/bgm-check: tools/bgm-check.c src/bgm.c src/bgm.h src/bgm_menu.c \
 check-bgm-tracks:
 	@python3 -B tools/bgm-tracks.py --check
 
-# The sounds themselves: every WAV in res/sounds/ is what tools/gensounds.py
-# synthesizes from the tones in tools/designdef.py, and there is no other.
+# The sounds themselves: every WAV in design/sounds/ is what design/tools/gensounds.py
+# synthesizes from the tones in design/tools/designdef.py, and there is no other.
 # Standard library only, so it needs nothing check-design does not.
 check-sounds:
-	@python3 -B tools/gensounds.py --check
+	@python3 -B design/tools/gensounds.py --check
 
 sounds:
-	python3 -B tools/gensounds.py
+	python3 -B design/tools/gensounds.py
 
 # A screenshot felt and heard as it is taken (DESIGN.md 9 and 11.61): over
 # your PICO-8, portkeys's shutter player on alsa-lib into stand-ins that write
@@ -2613,8 +2698,8 @@ PY_PIL91 = $(foreach p,$(PY_CANDIDATES),\
               $(shell $(p) -c 'import sys, PIL; sys.exit(tuple(map(int, PIL.__version__.split(".")[:2])) < (9, 1))' 2>/dev/null && echo $(p)))
 PYART ?= $(firstword $(PY_PIL91))
 
-# The system art (res/system-art/original, ZyperOS's own) compiled for the
-# launcher: res/system-icons and src/systemart_data.h (tools/systemart.py).
+# The system art (design/systems/original, ZyperOS's own) compiled for the
+# launcher: design/systems/system-icons and src/systemart_data.h (design/tools/systemart.py).
 # The check holds the compiler, its output against the art, and the art
 # against its own records (tools/systemart-original-check.py, its hashes,
 # poses and timing; tools/systemart-symbol-pixels-check.py, PICO-8's and
@@ -2624,12 +2709,18 @@ PYART ?= $(firstword $(PY_PIL91))
 system-art:
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
 	"$$py" -c 'import PIL; assert tuple(map(int, PIL.__version__.split(".")[:2])) >= (9,1), "Pillow 9.1+ is required"' && \
-	"$$py" -B tools/systemart.py
+	"$$py" -B design/tools/systemart.py
+
+# design/export/ (the web's pictures at 1x, 2x and 3x, the Android app's lockup
+# at each density) against what design/tools/export.py draws now
+check-design-export:
+	@py='$(PYART)'; [ -n "$$py" ] || { echo "check-design-export: Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
+	"$$py" -B design/tools/export.py --check
 
 check-systemart:
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
 	"$$py" -c 'import PIL; assert tuple(map(int, PIL.__version__.split(".")[:2])) >= (9,1), "Pillow 9.1+ is required"' && \
-	"$$py" -B tools/systemart-check.py && "$$py" -B tools/systemart.py --check && \
+	"$$py" -B tools/systemart-check.py && "$$py" -B design/tools/systemart.py --check && \
 	"$$py" -B tools/systemart-original-check.py && "$$py" -B tools/systemart-symbol-pixels-check.py
 
 # What MENU > Controls says: every button on exactly one page, and rows short
@@ -3139,10 +3230,10 @@ check-resident:
 		echo "check-resident: skipped, no SDL2"; \
 	fi
 
-build-native/resident-check: tools/resident-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/platform.h src/device.h FORCE
+build-native/resident-check: tools/resident-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
-	      -o $@ tools/resident-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/canvas.c $$(sdl2-config --libs) -lpthread
+	      -o $@ tools/resident-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
 
 # The launcher never stops on the USB controller, and says where it would
 # have (tools/usbhang-check.c): the controller's writes in a child with a
@@ -3177,10 +3268,10 @@ build-native/spawn-check: tools/spawn-check.c src/spawn.c src/spawn.h FORCE
 # The launcher's resident.c, the device stubbed, against a real Diatom: the
 # zone chosen in Date & Time reaches a game's clock (tools/gamezone-check.c).
 # Run by check-diatom, after Diatom's own build.
-build-native/gamezone-check: tools/gamezone-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/platform.h src/device.h FORCE
+build-native/gamezone-check: tools/gamezone-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
-	      -o $@ tools/gamezone-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/canvas.c $$(sdl2-config --libs) -lpthread
+	      -o $@ tools/gamezone-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
 
 build-native/clock-check: tools/clock-check.c src/clock.c src/clock.h src/menu.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
@@ -3560,39 +3651,53 @@ check-corepins:
 # interface sounds (`make sounds`, above) and the design tokens (`make design`,
 # which writes DESIGN.md's tables, src/design.h, the mock kit's tokens.js and
 # the token block in res/web/app.css). Two have generators of their own, run as
-# they say: tools/gensingles.py writes res/singles.png, and tools/genzyper.py
-# the stills of Zyper and the ZyperOS lettering (res/readme/, res/web/ and
-# src/zypermark.h). PortMaster's covers and icon (res/portmaster/) are copies
-# of the system art's (res/system-art/original/utility), which check-pmart holds.
+# they say: design/tools/gensingles.py writes design/illustrations/singles.png, and design/tools/genzyper.py
+# the stills of Zyper and the ZyperOS lettering (design/brand/, res/web/ and
+# src/zypermark.h). mk/payload.sh takes PortMaster's covers and icon from the
+# system art (design/systems/original/utility), under the card's names.
 boot:
-	python3 tools/genboot.py
+	python3 design/tools/genboot.py
 
-# Two of those generators' art against what they draw now: tools/genloading.py's
-# loading loop and loading.txt in res/loading/, and tools/genfirststart.py's
-# first start's line and bar in res/boot/first-start/. Drawn again into a temp
-# folder and compared, a PNG by its pixels (tools/gendrift.py). Both draw the
+# Two of those generators' art against what they draw now: design/tools/genloading.py's
+# loading loop and loading.txt in design/illustrations/loading/, and design/tools/genfirststart.py's
+# first start's line and bar in design/illustrations/boot/first-start/. Drawn again into a temp
+# folder and compared, a PNG by its pixels (design/tools/gendrift.py). Both draw the
 # same bytes run after run; the first start's line is text, and these pictures
 # are what a Pillow with Raqm draws, the one PYIMG picks first. Not in CHECKS.
-.PHONY: check-genloading check-genfirststart check-genhudglyphs check-genclosed
+.PHONY: check-genloading check-genfirststart check-genhudglyphs check-genclosed check-genzyperside check-genzyperthanks
+# Zyper from the side for the web (design/illustrations/zyper-side/) as
+# src/zyperbody.c draws him, by design/tools/genzyperside.py
+check-genzyperside:
+	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genzyperside: needs Pillow; set PYIMG" >&2; exit 1; }; \
+	"$$py" -B design/tools/genzyperside.py --check
+
+# Zyper saying thank you (design/illustrations/zyper-thanks.png), his head read
+# from zyper-side/stand.png, by design/tools/genzyperthanks.py
+check-genzyperthanks:
+	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genzyperthanks: needs Pillow; set PYIMG" >&2; exit 1; }; \
+	"$$py" -B design/tools/genzyperthanks.py --check
+
 # The FPS readout's glyphs (src/hudglyphs.h and Diatom's copy) as
-# tools/genhudglyphs.py draws them, with the Pillow they were drawn with
+# design/tools/genhudglyphs.py draws them, with the Pillow they were drawn with
 check-genhudglyphs:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genhudglyphs: needs Pillow; set PYIMG" >&2; exit 1; }; \
-	"$$py" -B tools/genhudglyphs.py --check
+	"$$py" -B design/tools/genhudglyphs.py --check
 
 check-genloading:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genloading: needs Pillow; set PYIMG" >&2; exit 1; }; \
-	"$$py" -B tools/genloading.py --check
+	"$$py" -B design/tools/genloading.py --check
 
 check-genfirststart:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genfirststart: needs Pillow; set PYIMG" >&2; exit 1; }; \
-	"$$py" -B tools/genfirststart.py --check
+	"$$py" -B design/tools/genfirststart.py --check
 
 # The TrimUI Brick's screen for a card without its closed files, plastron's
-# splash's closed-missing*.bin, as tools/genclosed.py draws it
+# splash's closed-missing*.bin, as design/tools/genclosed.py draws it, with
+# each picture's QR code read back where the host has zbarimg
+genclosed check-genclosed: build-native/qrtext
 check-genclosed:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genclosed: needs Pillow; set PYIMG" >&2; exit 1; }; \
-	"$$py" -B tools/genclosed.py --check
+	"$$py" -B design/tools/genclosed.py --check
 
 # Fourteen config files became two databases, so properties that used to be
 # obvious from looking at a text file now need asserting - chiefly that a
@@ -3670,12 +3775,12 @@ build-native/stickhero-check: tools/stickhero-check.c src/stickhero.c src/stickh
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
 	      -o $@ tools/stickhero-check.c src/stickhero.c src/zyperhead.c src/zyperbody.c -lm
 
-# Zyper's pixel head in C (src/zyperhead.c) against tools/zyperdef.py, the
+# Zyper's pixel head in C (src/zyperhead.c) against design/tools/zyperdef.py, the
 # definition: the definition's frames in, each made in C and compared cell
 # for cell; then the rig's poses on the cells, the grid's sizes, and a frame
 # made twice. No SDL.
 check-zyperhead: build-native/zyperhead-check
-	@python3 tools/zyperdef.py cells | ./build-native/zyperhead-check
+	@python3 design/tools/zyperdef.py cells | ./build-native/zyperhead-check
 
 build-native/zyperhead-check: tools/zyperhead-check.c src/zyperhead.c src/zyper.h src/zypermark.h \
                               src/zyperrig.h FORCE
@@ -3707,6 +3812,17 @@ check-savedlib: build-native/savedlib-check
 		$(MAKE) --no-print-directory native || exit 1; \
 	fi
 	@sh tools/savedlib-e2e.sh
+
+# One shelf with the games of every folder its system has on the card
+# (src/library.h, "The folders of one shelf"), on the real launcher,
+# headless: seven starts on scratch cards (tools/shelffolders-check.py). The
+# choice of the folders itself is check-esmedia's, a second card's
+# check-card2-library's.
+check-shelffolders:
+	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
+		$(MAKE) --no-print-directory native || exit 1; \
+	fi
+	@python3 tools/shelffolders-check.py
 
 # Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
 # 11.77): its life on the design's clocks, its words, and the count a read
@@ -3797,10 +3913,12 @@ check-esmedia: build-native/esmedia-check
 	@./build-native/esmedia-check
 
 build-native/esmedia-check: tools/esmedia-check.c src/esmedia.c src/esmedia.h src/library.c src/sheet.c src/library.h \
+                            src/folderpick.c src/folderpick.h src/savedlib.c src/savedlib.h src/config.c src/atomic.c \
                             src/db.c src/db.h src/snaps.c src/snaps.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
-	      -o $@ tools/esmedia-check.c src/esmedia.c $(CARD2IO_SRC) src/library.c src/sheet.c src/db.c src/snaps.c -lsqlite3 -lpthread
+	      -o $@ tools/esmedia-check.c src/esmedia.c $(CARD2IO_SRC) src/library.c src/sheet.c src/folderpick.c src/savedlib.c \
+	      src/config.c src/atomic.c src/db.c src/snaps.c -lsqlite3 -lpthread
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
 		$(MAKE) --no-print-directory native || exit 1; \
 	fi
@@ -3827,11 +3945,11 @@ MEDIA_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address
 check-media: build-native/media-check
 	@./build-native/media-check
 
-build-native/media-check: tools/media-check.c src/mediafile.c src/mediafetch.h src/artsrc.c src/artsrc.h \
+build-native/media-check: tools/media-check.c tools/media-cut.c src/mediafile.c src/mediafetch.h src/artsrc.c src/artsrc.h \
                           src/db.c src/db.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
-	      -o $@ tools/media-check.c src/mediafile.c $(CARD2IO_SRC) src/artsrc.c src/db.c -lsqlite3
+	      -o $@ tools/media-check.c tools/media-cut.c $(CARD2IO_SRC) src/artsrc.c src/db.c -lsqlite3 -lpthread
 
 # MENU > Storage's numbers (src/storage.h) on a card made of small files:
 # every part, every game's bytes and the bar held to the clusters the card's
@@ -3857,13 +3975,13 @@ check-storage: build-native/storage-check
 
 build-native/storage-check: tools/storage-check.c src/storage.c src/storage.h src/gamedel.c src/sheet.c src/portinfo.c \
                             src/gamedel.h src/library.c src/db.c src/favorites.c src/stats.c \
-                            src/card2.c src/card2.h src/card2lib.c src/card2lib.h src/folderpick.c src/config.c $(CARD2IO_SRC) src/pathat.h \
-                            tools/card2io-eio.c \
+                            src/card2.c src/card2.h src/card2lib.c src/card2lib.h src/folderpick.c src/savedlib.c src/config.c \
+                            $(CARD2IO_SRC) src/pathat.h tools/card2io-eio.c \
                             src/atomic.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/storage-check.c src/storage.c src/gamedel.c tools/card2io-eio.c src/pathat.c src/sheet.c src/portinfo.c src/library.c src/db.c \
-	      src/favorites.c src/stats.c src/card2.c src/card2lib.c src/folderpick.c src/config.c src/atomic.c \
+	      src/favorites.c src/stats.c src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c src/atomic.c \
 	      $(I18N_SRC) -lsqlite3 -lpthread
 
 # Play time. The assertion that earns this its place is that a LAUNCH writes
@@ -3940,6 +4058,18 @@ build-native/seekstep-check: tools/seekstep-check.c src/seekstep.c src/seekstep.
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/seekstep-check.c src/seekstep.c
 
+# A video's place as the queue moves (src/vidplace.h, DESIGN.md 11.14): the
+# rules against rows in memory, then the real launcher in desk mode's dummy
+# window against a stand-in daemon.
+check-vidplace: build-native/vidplace-check native
+	@./build-native/vidplace-check
+	@python3 tools/vidplace-walk.py
+
+build-native/vidplace-check: tools/vidplace-check.c src/vidplace.c src/vidplace.h src/library.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
+	      -o $@ tools/vidplace-check.c src/vidplace.c -lm
+
 # MP4's Player Looks' motion (src/mp4look.h): bars up at once and down on
 # follow's tau at any frame rate, caps held for peak-hold and down with
 # gravity, every bar at rest after, the bands over a look's bars.
@@ -3984,6 +4114,17 @@ build-native/covercolor-check: tools/covercolor-check.c src/covercolor.c src/cov
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/covercolor-check.c src/covercolor.c -lm
+
+# A secret cleared before a function returns (src/wipe.h), at the -O2 the
+# launcher is built with; and no plain memset where the compiler would drop it.
+check-wipe: build-native/wipe-check
+	@./build-native/wipe-check
+	@python3 tools/wipe-check.py --selftest
+	@python3 tools/wipe-check.py
+
+build-native/wipe-check: tools/wipe-check.c src/wipe.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/wipe-check.c -lpthread
 
 # The daemon's bands for the bars (src/mp4d/bands.h): each band lit by a tone
 # at its own middle, silence dark, the window where the listener is and not
@@ -4070,8 +4211,8 @@ build-native/p2share-check: tools/p2share-check.c src/p2share.h FORCE
 	      -o $@ tools/p2share-check.c
 
 # The handheld's theme as the play page's theme.css (src/webtheme.c): with
-# nothing customised the file gives the very values of play.css's own token
-# blocks, for the properties play.css lets it set and no others; a custom
+# nothing customised the file gives the very values of frame.css's own token
+# blocks, for the properties frame.css lets it set and no others; a custom
 # look moves the accent, Square makes the corners 0, dark says so, a buffer
 # too small is refused and the write leaves a whole file. check-play serves
 # a file this binary makes (--emit), so it is built by its sources rather
@@ -4080,7 +4221,7 @@ check-webtheme: build-native/webtheme-check
 	@./build-native/webtheme-check
 
 build-native/webtheme-check: tools/webtheme-check.c src/webtheme.c src/webtheme.h src/look.c \
-                             src/look.h src/theme.h src/design.h res/web/play/play.css
+                             src/look.h src/theme.h src/design.h res/web/play/frame.css
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g \
 	      -o $@ tools/webtheme-check.c src/webtheme.c src/look.c -lm
@@ -4173,6 +4314,22 @@ build-native/mp4queue-check: tools/mp4queue-check.c src/mp4queue.c src/mp4queue.
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/mp4queue-check.c src/mp4queue.c
 
+check-mp4songs: build-native/mp4songs-check
+	@./build-native/mp4songs-check
+
+build-native/mp4songs-check: tools/mp4songs-check.c src/mp4songs.c src/mp4songs.h src/mp4index.c src/mp4index.h src/mp4lib.h src/atomic.c FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/mp4songs-check.c src/mp4songs.c src/mp4index.c src/atomic.c
+
+check-mp4index: build-native/mp4index-check
+	@./build-native/mp4index-check
+
+build-native/mp4index-check: tools/mp4index-check.c src/mp4index.c src/mp4index.h src/atomic.c src/atomic.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/mp4index-check.c src/mp4index.c src/atomic.c
+
 # Album covers from MusicBrainz: the rule that picks the record, against what
 # MusicBrainz said about the first card's albums, and a run on stubbed network.
 check-mp4art: build-native/mp4art-check
@@ -4184,9 +4341,9 @@ build-native/mp4art-check: tools/mp4art-check.c src/mp4art.c src/mp4art.h \
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/mp4art-check.c src/mp4art.c src/urlenc.c src/rajson.c $(I18N_SRC)
 
-# src/zypermark.h is Zyper's shapes, generated from tools/zyperdef.py
+# src/zypermark.h is Zyper's shapes, generated from design/tools/zyperdef.py
 # because C cannot import it; this proves it is current, and that the ground
-# he is drawn on is Salt & Pepper's in tools/designdef.py. Part of `make
+# he is drawn on is Salt & Pepper's in design/tools/designdef.py. Part of `make
 # check`, for the same reason payload.sh refuses a card whose systems.cfg names
 # cores vendor/ does not have: the failure is silent otherwise, and it ships.
 checkmark:
@@ -4484,12 +4641,27 @@ check-favfirst: native
 check-homesys-groups: native
 	@'$(PYIMG)' tools/homesys-groups-check.py
 
+# All Games (DESIGN.md 11.88) on the host launcher: off as it ships, every
+# game in places, a system's sort followed (tools/allgames-check.py)
+check-allgames: native
+	@'$(PYIMG)' tools/allgames-check.py
+
+# The Search page on the host launcher: its games' details over it, a rename
+# and a delete there, A, Y and B (tools/searchpage-check.py)
+check-searchpage: native
+	@'$(PYIMG)' tools/searchpage-check.py
+
 # ZyperOS Installer's Systems step on the host launcher: the tags its erase
 # left in the boot partition, copied by launch.sh at the first start, set
 # home.hidden once, and never over a card's own setting (src/homesys.h)
 .PHONY: check-homesys-setup
 check-homesys-setup: native
 	@python3 tools/homesys-setup-check.py
+
+# What a command line typed over SSH does, and ends (tools/cli-check.py)
+.PHONY: check-cli
+check-cli: native
+	@python3 tools/cli-check.py build-native/zyperos
 
 # A program of its own (your PICO-8 and Splore, OpenBOR, a port) reaches
 # Recents and Played (src/stats.h): the session the launcher hands over with
@@ -4508,11 +4680,11 @@ check-recents-played: native
 check-playtime-frames: native
 	@python3 tools/playtime-frames-check.py
 
-# A late frame left undrawn reaches Diatom when the launcher starts a Diatom
-# of its own for the game (no resident one), as RUN's frameskip=late does
-.PHONY: check-lateskip-launch
-check-lateskip-launch: native
-	@python3 tools/lateskip-launch-check.py
+# A game gets the same lines from the launcher whether its Diatom was up, had to
+# be started, or died as it loaded the game
+.PHONY: check-game-start
+check-game-start: native
+	@python3 tools/game-start-check.py
 
 # A game starts on a core that opens it (config/systems.cfg's takes lines,
 # src/main.c core_game_get)
@@ -4576,7 +4748,7 @@ check-layout-shots: native
 check-cardart-shots: native
 	@'$(PYIMG)' tools/cardart-shot-check.py
 
-# The tutorial's Theme and Home Screen previews, res/tour/home-LAYOUT-THEME.png
+# The tutorial's Theme and Home Screen previews, design/illustrations/tour/home-LAYOUT-THEME.png
 # (DESIGN.md 11.10, "The choices"): the launcher's own home screen of a card
 # holding the little shelf's five systems. tour-previews makes them again;
 # check-tour-previews fails when the home screen has changed and they were

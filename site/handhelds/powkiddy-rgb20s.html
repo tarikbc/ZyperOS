@@ -1,0 +1,60 @@
+title: Powkiddy RGB20S Custom Firmware: ZyperOS, Rumble Included
+description: ZyperOS 1.1.2 runs on the Powkiddy RGB20S, on the R36S's card with its own panel and rumble motor: how to install it and what works.
+summary: The RGB20S on the R36S's card, with its own panel and rumble.
+device: rgb20s
+crumb: Powkiddy RGB20S
+weight: 10
+family: More
+since: 1.1.2
+version: 1.1.2
+published: 2026-12-15
+updated: 2026-12-15
+image: R36S
+guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
+---
+<p>The Powkiddy RGB20S is the R36S's board design with a panel of its own and a rumble motor. From 1.1.2 the R36S's card runs it as a handheld of its own: MENU &gt; About says Powkiddy RGB20S, the tutorial and the Controls tab draw it, and rumble is on. ZyperOS Installer has it on its first page, <strong>Powkiddy RGB20S</strong>, with no Board step.</p>
+
+<div class="table-wrap">
+<table>
+  <tbody>
+    <tr><th scope="row">First release</th><td>ZyperOS 1.1.2</td></tr>
+    <tr><th scope="row">Chip</th><td>Rockchip RK3326, as the R36S; a 640x480 panel of its own</td></tr>
+    <tr><th scope="row">Install</th><td>ZyperOS Installer: Powkiddy RGB20S on the first page</td></tr>
+    <tr><th scope="row">Starts from</th><td>The card in its TF1-OS slot</td></tr>
+    <tr><th scope="row">Closed files</th><td>None</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>What works on the RGB20S</h2>
+<p>It was ported by foxp4v on GitHub, who ran it on a real RGB20S.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th scope="col">Part</th><th scope="col">In ZyperOS 1.1.2</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Screen and brightness</th><td>[yes] Its own panel, the brightness, sleep and wake</td></tr>
+    <tr><th scope="row">Keys and sticks</th><td>[yes] Every key and both sticks</td></tr>
+    <tr><th scope="row">Rumble</th><td>[yes] Still at rest from the start, and rumbling in a game that rumbles</td></tr>
+    <tr><th scope="row">Speaker</th><td>[yes] The speaker and its volume</td></tr>
+    <tr><th scope="row">Wi-Fi</th><td>[yes: With a USB Wi-Fi adapter] An RTL8821CU adapter in the OTG port, joining a network and as a hotspot, and File Transfer over it</td></tr>
+    <tr><th scope="row">Battery</th><td>[yes] Its level, and the charging screen when a charger goes in while it is off</td></tr>
+    <tr><th scope="row">Headphones</th><td>[yes] Its headphone jack, on the R36S's lines</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Install ZyperOS on the RGB20S</h2>
+<ol class="steps">
+  <li>Open ZyperOS Installer on your computer with a microSD card in it, and pick Powkiddy RGB20S on the first page, then the card.</li>
+  <li>Choose Erase and install. The installer writes the R36S's card with the RGB20S's two lines, for its panel and its motor.</li>
+  <li>Put the card in the TF1-OS slot and turn the RGB20S on.</li>
+</ol>
+<p>By hand, on a card written for the R36S: take the <code>#</code> off both lines under "A POWKIDDY RGB20S?" in <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive.</p>
+
+<h2 id="questions">Questions</h2>
+<h3>Does ZyperOS run on the Powkiddy RGB20S?</h3>
+<p>Yes, from ZyperOS 1.1.2: it runs the R36S's card with its own panel and motor lines, written by ZyperOS Installer's Powkiddy RGB20S pick.</p>
+<h3>Why does the motor buzz on other R36S cards?</h3>
+<p>On the RGB20S the motor is on the pin the R36S uses to power its USB port, so the R36S's own tree holds it on. The RGB20S's line gives that pin to the motor and powers the port another way.</p>
+<h3>Does it have Wi-Fi?</h3>
+<p>Not of its own. A USB Wi-Fi adapter in the OTG port gives it Wi-Fi and its own hotspot.</p>

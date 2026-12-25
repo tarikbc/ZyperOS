@@ -11,7 +11,7 @@ Everything that builds and runs [the ZyperOS Discord](https://discord.gg/Ust8sE2
 
 ## Zyper's commands
 
-`/install`, `/bios`, `/wifi`, `/transfer`, `/portmaster`, `/update`, `/controls` and `/links` answer the common questions, each with a link to the README or guide section that says it in full (`worker/src/answers.js`: keep them in step with them). `/version` gives the newest release from GitHub. `/bug` points to the ZyperOS Board (https://zyperos.com/board), where bugs and ideas live.
+`/install`, `/bios`, `/wifi`, `/transfer`, `/portmaster`, `/update`, `/controls` and `/links` answer the common questions, each with a link to the README or guide section that says it in full (`worker/src/answers.js`: keep them in step with them). `/version` gives the newest release from GitHub. `/bug` and `/idea` open a short form (a title, the details, the handheld) that goes straight to the ZyperOS Board's review (https://zyperos.com/board), in the person's name, through the `BOARD` service binding to the Board Worker's `DiscordPosts` entrypoint; deploy the Board first, then the bot, and run `register.py` once for `/idea`.
 
 ## Running it
 

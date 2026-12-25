@@ -38,3 +38,28 @@ jobs:
               sys.exit(1)
           print("Root cause, proper fix and workaround: filled in")
           PY
+
+  # Every change starts as a ZyperOS Board item (CONTRIBUTING.md, "Pull
+  # requests"): an outside pull request's description links one, on a line
+  # of its own. The owner's, members' and collaborators' pull requests pass.
+  board-item:
+    name: Board item
+    runs-on: ubuntu-latest
+    steps:
+      - name: The description links a ZyperOS Board item
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          ASSOC: ${{ github.event.pull_request.author_association }}
+          KIND: ${{ github.event.pull_request.user.type }}
+        run: |
+          case "$ASSOC" in OWNER|MEMBER|COLLABORATOR) echo "A maintainer's pull request: no Board item needed."; exit 0;; esac
+          if [ "$KIND" = "Bot" ]; then echo "A bot's pull request: no Board item needed."; exit 0; fi
+          if printf '%s\n' "$BODY" | grep -Eiq '^[[:space:]]*(fixes|part of)[[:space:]]+(https?://)?zyperos\.com/board/[0-9]+'; then
+            echo "It links a Board item."; exit 0
+          fi
+          echo "The description needs the ZyperOS Board item this works on, on a line of its own:"
+          echo "  Fixes zyperos.com/board/123      (it does the whole item)"
+          echo "  Part of zyperos.com/board/123    (it does a part)"
+          echo "No item yet? Post one at https://zyperos.com/board/new, then add its line."
+          exit 1
+

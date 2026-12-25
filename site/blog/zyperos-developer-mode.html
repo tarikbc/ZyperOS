@@ -1,0 +1,86 @@
+title: ZyperOS Developer Mode: SSH, Developer Tools and Logs
+description: Unlock ZyperOS Developer Mode, sign in over SSH on the USB cable or Wi-Fi with your own key, read the Developer Tools pages and get logs for a bug report.
+summary: Unlock Developer Mode, sign in over SSH on the cable or Wi-Fi with a key, the Developer Tools pages, and logs for a bug report.
+crumb: Developer Mode
+topic: guide
+published: 2026-12-16
+updated: 2026-12-16
+image: dev-page
+image_alt: The Developer (SSH) page: SSH over Wi-Fi Off, Developer Mode On, ssh root@10.42.99.45, this plug's password and 1 key on the card
+related: zyperos-add-games, zyperos-wifi-adapter, zyperos-portmaster
+weight: 85
+---
+<p>A ZyperOS release starts no SSH by itself and carries no keys. Developer Mode is how you get a shell when you want one: you unlock it on the handheld itself, and it gives you SSH as root over the USB cable or Wi-Fi, a set of Developer Tools pages that look inside the handheld, and the logs a bug report needs. The steps are the same on every handheld ZyperOS runs on; the cable is where they differ.</p>
+<p class="note">These steps cover <strong>ZyperOS 1.1.2</strong>. Check your version in <strong>MENU &gt; About</strong>.</p>
+
+<h2>Turn on Developer Mode</h2>
+<ol>
+  <li>On the home screen, open <strong>MENU &gt; About &gt; About ZyperOS</strong>.</li>
+  <li>On its first page, hold <kbd>L2</kbd> and <kbd>R2</kbd> together for five seconds. A bar fills as you hold; letting go of either one starts it again.</li>
+  <li>The handheld says <em>Developer Mode is on</em> and <em>Connect a computer.</em></li>
+</ol>
+<p>Two rows come with it: <strong>MENU &gt; Connections &gt; Developer Mode</strong>, which opens the Developer (SSH) page, and <strong>Developer Tools</strong>, the last row of the About tab. The setting is kept with the card's settings, so it stays on after a restart, and a new card starts without it.</p>
+<figure class="shot small"><img src="/img/dev-page.png" alt="The Developer (SSH) page: SSH over Wi-Fi Off, Developer Mode On, then ssh root@10.42.99.45, Password: x7k4mq2d and 1 key on the card"><figcaption>The Developer (SSH) page with a computer on the cable.</figcaption></figure>
+<p>The page has two switches, <strong>SSH over Wi-Fi</strong> and <strong>Developer Mode</strong>, and under them what to type. To turn Developer Mode off, set its switch to Off: SSH ends, SSH over Wi-Fi goes off with it, and both rows leave the menu. Turning it on again takes the five-second hold.</p>
+
+<h2>SSH over the USB cable</h2>
+<p>With Developer Mode on, a computer on the cable gets SSH with no question asked and no screen to open, for as long as the cable is in, through games too. The page shows the command, <code>ssh root@</code> and the handheld's cable address, and a password of eight letters and digits, made new for each plug and kept nowhere. <code>ssh root@zyperos.local</code> reaches it too. Five wrong passwords lock SSH until the cable goes in again. While a PortMaster port runs, SSH takes keys alone.</p>
+<p>Without Developer Mode, <strong>USB File Transfer</strong> opens the same door while its screen is open: <code>ssh root@zyperos.local</code>, or <code>ssh root@</code> and the address on the screen, with the PIN as the password. Closing the screen ends every session. To copy files with <code>scp</code>, add <code>-O</code>, since the handheld has no SFTP server: <code>scp -O game.zip root@zyperos.local:/mnt/SDCARD/Roms/SNES/</code>.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th scope="col">Handheld</th><th scope="col">The cable</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">TrimUI Brick, Brick Pro, Smart Pro, Smart Pro S</th><td>Plug the computer in; on the Smart Pro, into the port that charges it. Their Wi-Fi is built in, and while it is on, the password is not offered: turn Wi-Fi off in <strong>MENU &gt; Connections &gt; Wi-Fi</strong>, or sign in with a key and SSH over Wi-Fi.</td></tr>
+    <tr><th scope="row">R36S, the handhelds on its card, RGB20S</th><td>Open <strong>USB File Transfer</strong> first, with nothing in the port, then plug the computer in with a USB-A to USB-C cable. SSH over the cable is there while that screen is open, with its PIN.</td></tr>
+    <tr><th scope="row">GKD Pixel 2</th><td>Plug the computer in. The cable and a Wi-Fi adapter share its one USB-C port.</td></tr>
+    <tr><th scope="row">BatleXP G350</th><td>Plug the computer in with a USB-A to USB-C cable.</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">The system runs read-only, and everything that is yours is on the card: games, saves and settings live at <code>/mnt/SDCARD</code>. Leave the card's boot partition as it is.</p>
+
+<h2>Add your key</h2>
+<p>A key skips the password, and it is the only way in over Wi-Fi. There are two ways to give the handheld yours:</p>
+<ul>
+  <li><strong>On the card:</strong> copy your public key, such as <code>id_ed25519.pub</code>, into a folder named <code>Developer</code> at the top of the card's ZYPEROS drive. Any <code>.pub</code> file there counts, and so does an <code>authorized_keys</code> file.</li>
+  <li><strong>Over the cable:</strong> run <code>ssh-copy-id root@zyperos.local</code> and type the password, or USB File Transfer's PIN, once.</li>
+</ul>
+<p>The keys stay on the card, in <code>.userdata/pixel2/ssh/</code> on a Pixel 2 (the handheld's own folder elsewhere: <code>brick</code>, <code>r36s</code> and so on), with the handheld's host key, so your computer knows it the next time. The page counts them: <em>1 key on the card</em>.</p>
+
+<h2>SSH over Wi-Fi</h2>
+<p>Turn on <strong>SSH over Wi-Fi</strong> on the Developer (SSH) page. While Wi-Fi is up, SSH then listens on every address, Wi-Fi's and the cable's, and takes a key alone, never the password, as the handheld says when you turn it on. The page shows <code>ssh root@</code> with the Wi-Fi address, and with the handheld's name on that network: <code>zyperos.local</code>, or <code>zyperos-2.local</code> when another handheld there has it. With the switch off, SSH does not run while Wi-Fi is up, so the password never meets a network. Nothing listens on the Link Cable's own network, and a signed-in session keeps Auto Off from turning the handheld off.</p>
+<p>The TrimUI handhelds have Wi-Fi built in; the GKD Pixel 2 and most handhelds on the R36S's card take a <a href="/blog/zyperos-wifi-adapter/">USB Wi-Fi adapter</a>.</p>
+
+<h2>Developer Tools</h2>
+<p><strong>MENU &gt; About &gt; Developer Tools</strong> holds pages for looking inside the handheld, in five groups (Input, Output, Hardware, System and Design), in English on every handheld. <kbd>L1</kbd> and <kbd>R1</kbd> go round the groups and <kbd>A</kbd> opens a page; in a page, <kbd>L1</kbd> and <kbd>R1</kbd> go to the group's next one, and <kbd>B</kbd> goes back. Values are read live while a page is open, <kbd>A</kbd> starts a page's test or a slower read, and nothing a test does stays. <kbd>Y</kbd> on any page saves a snapshot, the page's values as text and its picture, in the card's <code>Developer</code> folder.</p>
+<figure class="shot small"><img src="/img/devtools.png" alt="Developer Tools on its System group: Network, Offline, and Logs, 0 Crash Reports, with the Hardware and Design tabs on either side"><figcaption>Each group is a tab, and each page a row with a live line.</figcaption></figure>
+<div class="table-wrap wide">
+<table>
+  <thead><tr><th scope="col">Page</th><th scope="col">What it shows</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Buttons and Input</th><td>The handheld's 3D model. <kbd>A</kbd> starts a test: every key you press lights on the model with the code the kernel sent, the sticks lean, and nothing opens. Hold <kbd>B</kbd> for five seconds to stop.</td></tr>
+    <tr><th scope="row">GPIO</th><td>Every line the handheld's device tree names, with its direction and state, read twice a second.</td></tr>
+    <tr><th scope="row">Hardware Check</th><td>A buzz of the motor, and the lights one at a time.</td></tr>
+    <tr><th scope="row">Screen</th><td>Test patterns on the whole screen, and the backlight's steps.</td></tr>
+    <tr><th scope="row">Sound</th><td>Test tones on the left, the right or both sides, and where the sound goes now.</td></tr>
+    <tr><th scope="row">Power and USB</th><td>The battery's level, current and voltage, every charger the kernel has, the USB port's role and what is plugged in, and the temperatures.</td></tr>
+    <tr><th scope="row">Clocks</th><td>The CPU's, the GPU's and the memory's clocks, live, with every step they have.</td></tr>
+    <tr><th scope="row">Memory and Card</th><td>The memory used and each program's share; <kbd>A</kbd> measures the card's read speed.</td></tr>
+    <tr><th scope="row">Network</th><td>The cable and Wi-Fi with their addresses, the USB port, <code>zyperos.local</code>, SSH and its sessions, the gateway and the DNS servers; <kbd>A</kbd> checks the internet.</td></tr>
+    <tr><th scope="row">Logs</th><td><code>zyperos.log</code> as it grows, the kernel's log, the crash reports and the last restart.</td></tr>
+    <tr><th scope="row">Design System, Glyphs, 3D Model, Text</th><td>ZyperOS's colors, type, motion and every Zyper; each handheld's button glyphs; the 3D handheld turned by hand; every string in each language, with the ones too wide for a row marked.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Logs for a bug report</h2>
+<p>Open <strong>MENU &gt; Connections &gt; Wi-Fi File Transfer</strong>, or <strong>USB File Transfer</strong> over the cable, open its address in a browser and type the PIN. Open <strong>Settings</strong> under the folders (in the ⋯ menu on a phone) and click <strong>Download logs</strong>: one <code>.tar.gz</code> with the logs of the last ten starts, of the ports that ran last, and a short summary of the handheld. Network, headset and account names are masked in it.</p>
+<p>With no browser at hand, the Logs page in Developer Tools shows the logs on the handheld: <kbd>Left</kbd> and <kbd>Right</kbd> go through them, <kbd>Up</kbd> and <kbd>Down</kbd> scroll, and <kbd>START</kbd> saves the same pack in the card's <code>Developer</code> folder. Over SSH, they are in <code>/mnt/SDCARD/.userdata/pixel2/logs/</code>, with the handheld's own folder in place of <code>pixel2</code>.</p>
+<p>Send the file to me on <a href="https://discord.gg/Ust8sE22Tm">the ZyperOS Discord</a>, with what you did just before the problem.</p>
+
+<h2>Sources</h2>
+<ol class="sources">
+  <li><a href="https://github.com/tarikbc/ZyperOS/blob/main/src/devmode.h">src/devmode.h</a>: the unlock, the password and the Developer folder.</li>
+  <li><a href="https://github.com/tarikbc/ZyperOS/blob/main/src/sshlink.h">src/sshlink.h</a>: when SSH runs on the cable and on Wi-Fi.</li>
+  <li><a href="https://github.com/tarikbc/ZyperOS/blob/main/src/devtools.h">src/devtools.h</a>: the Developer Tools groups and pages.</li>
+</ol>

@@ -11,10 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # Every shelf: config/systems.cfg's card stems and the shelves it does not
 # list; then the designs that are not shelves: PortMaster, the two generic
 # folders and the card's own folders
-SYNTHETIC = {'FAVORITES','RECENTS','COLLECTIONS','SCREENSHOTS','MP4'}
+SYNTHETIC = {'FAVORITES','RECENTS','COLLECTIONS','SCREENSHOTS','ALLGAMES','MP4'}
 CARD_FOLDERS = {'MUSIC','ROMS','BOOKS','VIDEOS','BIOS','SAVES','STATES','BGM'}
 SUPPLEMENTAL = {'PORTMASTER','FOLDER','FOLDER_SMALL'} | CARD_FOLDERS
-TWO_POSE = {'FAVORITES','RECENTS','COLLECTIONS','SCREENSHOTS','MP4','ARCADE','SCUMMVM','MAME','PICO8','OPENBOR','PORTS','DOOM','TIC80','PORTMASTER'}
+TWO_POSE = {'FAVORITES','RECENTS','COLLECTIONS','SCREENSHOTS','ALLGAMES','MP4','ARCADE','SCUMMVM','MAME','PICO8','OPENBOR','PORTS','DOOM','TIC80','PORTMASTER'}
 LIDS = {'SATURN','DC','NEOCD','SEGACD','NES'}
 CARTRIDGES = {'32X','A2600','A5200','A7800','GENESIS','N64','NEOGEO','PCE','SMS','VB','COLECO','MSX2'}
 
@@ -26,7 +26,7 @@ def main():
     shelves = {Path(line.split('|')[5]).stem for line in (ROOT/'config/systems.cfg').read_text().splitlines()
                if line.startswith('sys|')}
     expected = shelves | SYNTHETIC | SUPPLEMENTAL
-    directory = ROOT/'res/system-art/original/animations'
+    directory = ROOT/'design/systems/original/animations'
     data = json.loads((directory/'catalogue.json').read_text())
     assets = data['assets']
     actual = {a['key'] for a in assets}
@@ -94,7 +94,7 @@ def main():
                         hashes.append(hashlib.sha256(tile.tobytes()).digest())
                     assert len(set(hashes)) == len(hashes), f'{key}: duplicated unique frames'
     if not args.partial:
-        utility=ROOT/'res/system-art/original/utility'
+        utility=ROOT/'design/systems/original/utility'
         record=json.loads((utility/'manifest.json').read_text())
         assert len(record['images'])==9, 'utility artwork is incomplete'
         for category in ('sourceFiles','rendererFiles'):

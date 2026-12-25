@@ -1,0 +1,538 @@
+# Private Network (src/meshrule.c, src/mesh_screen.c): MENU > Connections > Private Network
+# joins the handheld to the private network the player already has, so their own devices reach
+# it from anywhere, and it reaches them. Meshnet (NordVPN's), Nord and Tailscale are names and
+# never translated; %s stands for one of them where it says so. "Handheld" in each language's
+# word, never a model. Wi-Fi is WLAN in German.
+
+[mesh.row]
+note = MENU > Connections' row, under Sync: the private network the player already has (Meshnet). Title Case.
+en = Private Network
+zh-Hans = 专用网络
+es = Red privada
+pt-BR = Rede privada
+fr = Réseau privé
+de = Privates Netz
+ja = 専用ネットワーク
+it = Rete privata
+vi = Mạng riêng
+ko = 사설 네트워크
+
+[mesh.intro_heading]
+note = The page's heading before a sign-in. From anywhere: from any Wi-Fi, not only the one at home. Two lines at most.
+en = Reach This Handheld From Anywhere
+zh-Hans = 随时随地连接本掌机
+es = Accede a esta consola desde cualquier lugar
+pt-BR = Acesse este console de qualquer lugar
+fr = Accédez à cette console où que vous soyez
+de = Erreiche diese Konsole von überall
+ja = どこからでもこの本体に接続
+it = Raggiungi questa console da ovunque
+vi = Kết nối tới máy này từ mọi nơi
+ko = 어디서나 이 기기에 연결
+
+[mesh.intro_account]
+note = Under the picture on that page: whose account it uses. %s is Nord.
+en = Uses your own %s account.
+zh-Hans = 使用你自己的 %s 账户。
+es = Usa tu propia cuenta de %s.
+pt-BR = Usa a sua própria conta %s.
+fr = Utilise votre propre compte %s.
+de = Nutzt dein eigenes %s-Konto.
+ja = 自分の %s アカウントを使います。
+it = Usa il tuo account %s.
+vi = Dùng tài khoản %s của chính bạn.
+ko = 내 %s 계정을 사용해요.
+
+[mesh.removed]
+note = Under the heading, after the player took this handheld off the network on another device: why it is signed out.
+en = This handheld was taken off your network.
+zh-Hans = 本掌机已从你的网络中移除。
+es = Esta consola se quitó de tu red.
+pt-BR = Este console foi removido da sua rede.
+fr = Cette console a été retirée de votre réseau.
+de = Diese Konsole wurde aus deinem Netzwerk entfernt.
+ja = この本体はネットワークから外されました。
+it = Questa console è stata rimossa dalla tua rete.
+vi = Máy này đã bị gỡ khỏi mạng của bạn.
+ko = 이 기기가 네트워크에서 제거됐어요.
+
+[mesh.nonet_heading]
+note = The heading when A is pressed with no network.
+en = Connect to Wi-Fi First
+zh-Hans = 请先连接 Wi-Fi
+es = Conéctate al Wi-Fi primero
+pt-BR = Conecte-se ao Wi-Fi primeiro
+fr = Connectez-vous d'abord au Wi-Fi
+de = Verbinde dich zuerst mit dem WLAN
+ja = 先に Wi-Fi に接続してください
+it = Connettiti prima al Wi-Fi
+vi = Hãy kết nối Wi-Fi trước
+ko = 먼저 Wi-Fi에 연결하세요
+
+[mesh.nonet_line]
+note = Under the picture on that page.
+en = Then sign in here.
+zh-Hans = 然后在这里登录。
+es = Luego inicia sesión aquí.
+pt-BR = Depois, entre aqui.
+fr = Ensuite, connectez-vous ici.
+de = Melde dich danach hier an.
+ja = そのあと、ここでサインインします。
+it = Poi accedi qui.
+vi = Sau đó đăng nhập tại đây.
+ko = 그런 다음 여기서 로그인하세요.
+
+[mesh.open_wifi]
+note = A button hint's word: A opens MENU > Wi-Fi. Short.
+en = Open Wi-Fi
+zh-Hans = 打开 Wi-Fi
+es = Abrir Wi-Fi
+pt-BR = Abrir Wi-Fi
+fr = Ouvrir le Wi-Fi
+de = WLAN öffnen
+ja = Wi-Fi を開く
+it = Apri Wi-Fi
+vi = Mở Wi-Fi
+ko = Wi-Fi 열기
+
+[mesh.sign_in_to]
+note = The heading of the page with the QR code. %s is Meshnet.
+en = Sign In to %s
+zh-Hans = 登录 %s
+es = Inicia sesión en %s
+pt-BR = Entrar no %s
+fr = Connexion à %s
+de = Bei %s anmelden
+ja = %s にサインイン
+it = Accedi a %s
+vi = Đăng nhập %s
+ko = %s 로그인
+
+[mesh.waiting]
+note = Under that heading, while nothing came from the phone yet.
+en = Waiting for your phone
+zh-Hans = 正在等待你的手机
+es = Esperando tu celular
+pt-BR = Esperando o seu celular
+fr = En attente de votre téléphone
+de = Wartet auf dein Handy
+ja = スマホを待っています
+it = In attesa del telefono
+vi = Đang chờ điện thoại của bạn
+ko = 휴대폰을 기다리는 중
+
+[mesh.step_scan]
+note = The first of three steps beside the QR code. The phone has to be on the handheld's Wi-Fi. Two lines at most.
+en = Scan the code on the same Wi-Fi.
+zh-Hans = 在同一 Wi-Fi 下扫描二维码。
+es = Escanea el código en la misma red Wi-Fi.
+pt-BR = Escaneie o código no mesmo Wi-Fi.
+fr = Scannez le code sur le même Wi-Fi.
+de = Scanne den Code im selben WLAN.
+ja = 同じ Wi-Fi でコードを読み取ります。
+it = Scansiona il codice sullo stesso Wi-Fi.
+vi = Quét mã trên cùng Wi-Fi.
+ko = 같은 Wi-Fi에서 코드를 스캔하세요.
+
+[mesh.step_paste]
+note = The second step: the page the code opens says where the token is. %s is Nord. A token is a long line of letters and numbers. Two lines at most.
+en = Paste your %s token on that page.
+zh-Hans = 在打开的页面粘贴你的 %s 令牌。
+es = Pega tu token de %s en esa página.
+pt-BR = Cole o seu token da %s nessa página.
+fr = Collez votre jeton %s sur cette page.
+de = Füge deinen %s-Token auf der Seite ein.
+ja = 開いたページに %s のトークンを貼り付けます。
+it = Incolla il tuo token %s in quella pagina.
+vi = Dán token %s của bạn vào trang đó.
+ko = 열린 페이지에 %s 토큰을 붙여넣으세요.
+
+[mesh.step_on]
+note = The third step. Two lines at most.
+en = This screen goes on by itself.
+zh-Hans = 本画面会自动继续。
+es = Esta pantalla sigue sola.
+pt-BR = Esta tela continua sozinha.
+fr = Cet écran continue tout seul.
+de = Hier geht es von selbst weiter.
+ja = あとは自動で進みます。
+it = Questa schermata prosegue da sola.
+vi = Màn hình này sẽ tự chuyển tiếp.
+ko = 이 화면은 자동으로 넘어가요.
+
+[mesh.computer]
+note = Under the code: the same page typed on a computer. The first %s is an address (192.168.1.42/mesh), the second a four-digit PIN. One line.
+en = On a computer: %s, PIN %s
+zh-Hans = 在电脑上：%s，PIN %s
+es = En una computadora: %s, PIN %s
+pt-BR = No computador: %s, PIN %s
+fr = Sur un ordinateur : %s, PIN %s
+de = Am Computer: %s, PIN %s
+ja = パソコン：%s、PIN %s
+it = Dal computer: %s, PIN %s
+vi = Trên máy tính: %s, PIN %s
+ko = 컴퓨터에서: %s, PIN %s
+
+[mesh.type_it]
+note = A button hint's word: Y opens the keyboard, to type the token here. Short.
+en = Type It
+zh-Hans = 手动输入
+es = Escribirlo
+pt-BR = Digitar
+fr = Le saisir
+de = Eintippen
+ja = 入力する
+it = Digitalo
+vi = Tự nhập
+ko = 직접 입력
+
+[mesh.token]
+note = The keyboard's heading: the token is typed here.
+en = Token
+zh-Hans = 令牌
+es = Token
+pt-BR = Token
+fr = Jeton
+de = Token
+ja = トークン
+it = Token
+vi = Token
+ko = 토큰
+
+[mesh.token_bad]
+note = A message after a token that cannot be one, on the handheld and on the phone's page.
+en = This is not a token. A token has 64 letters and numbers.
+zh-Hans = 这不是令牌。令牌由 64 个字母和数字组成。
+es = Esto no es un token. Un token tiene 64 letras y números.
+pt-BR = Isto não é um token. Um token tem 64 letras e números.
+fr = Ce n'est pas un jeton. Un jeton a 64 lettres et chiffres.
+de = Das ist kein Token. Ein Token hat 64 Buchstaben und Ziffern.
+ja = これはトークンではありません。トークンは 64 文字の英数字です。
+it = Questo non è un token. Un token ha 64 lettere e numeri.
+vi = Đây không phải là token. Token có 64 chữ cái và chữ số.
+ko = 토큰이 아닙니다. 토큰은 영문자와 숫자 64자입니다.
+
+[mesh.token_old]
+note = The phone's page sends a token that belongs to another code: the page was left open from an earlier time, or this code was already scanned by another phone. Two short sentences at most.
+en = This page is out of date. Scan the code on the handheld again.
+zh-Hans = 此页面已过期。请重新扫描掌机上的二维码。
+es = Esta página ya no es válida. Escanea de nuevo el código de la consola.
+pt-BR = Esta página não vale mais. Escaneie de novo o código do portátil.
+fr = Cette page n'est plus valable. Scannez à nouveau le code de la console.
+de = Diese Seite gilt nicht mehr. Scanne den Code auf dem Handheld noch einmal.
+ja = このページは無効になりました。本体のコードをもう一度読み取ってください。
+it = Questa pagina non è più valida. Scansiona di nuovo il codice della console.
+vi = Trang này đã hết hạn. Hãy quét lại mã trên máy.
+ko = 이 페이지는 더 이상 쓸 수 없습니다. 기기의 코드를 다시 스캔하세요.
+
+[mesh.token_refused]
+note = After the service said no to the token. %s is Nord.
+en = %s did not accept this token.
+zh-Hans = %s 未接受此令牌。
+es = %s no aceptó este token.
+pt-BR = A %s não aceitou este token.
+fr = %s n'a pas accepté ce jeton.
+de = %s hat den Token abgelehnt.
+ja = %s がトークンを拒否しました。
+it = %s non ha accettato questo token.
+vi = %s không chấp nhận token này.
+ko = %s에서 이 토큰을 받지 않았습니다.
+
+[mesh.joining]
+note = The heading while the handheld joins.
+en = Joining Your Network
+zh-Hans = 正在加入你的网络
+es = Uniéndose a tu red
+pt-BR = Entrando na sua rede
+fr = Connexion à votre réseau
+de = Verbindet mit deinem Netzwerk
+ja = ネットワークに参加しています
+it = Accesso alla tua rete
+vi = Đang vào mạng của bạn
+ko = 네트워크에 참가하는 중
+
+[mesh.trying]
+note = Under that heading while the service does not answer. %s is Nord.
+en = %s does not answer. Trying again.
+zh-Hans = %s 没有响应，正在重试。
+es = %s no responde. Reintentando.
+pt-BR = A %s não responde. Tentando de novo.
+fr = %s ne répond pas. Nouvel essai.
+de = %s antwortet nicht. Neuer Versuch.
+ja = %s が応答しません。再試行しています。
+it = %s non risponde. Nuovo tentativo.
+vi = %s không trả lời. Đang thử lại.
+ko = %s에서 응답이 없습니다. 다시 시도 중입니다.
+
+[mesh.joined_heading]
+note = The heading once it is on the network. Two lines at most.
+en = Your Handheld Is on Your Network
+zh-Hans = 掌机已加入你的网络
+es = Tu consola está en tu red
+pt-BR = O console está na sua rede
+fr = Votre console est sur votre réseau
+de = Deine Konsole ist in deinem Netzwerk
+ja = 本体がネットワークに参加しました
+it = La console è nella tua rete
+vi = Máy đã vào mạng của bạn
+ko = 기기가 네트워크에 참가했어요
+
+[mesh.joined_name]
+note = Under the picture on that page: what the other devices call this handheld. %s is a name such as pixel-2.
+en = Its name there is %s.
+zh-Hans = 它在网络中的名称是 %s。
+es = Ahí se llama %s.
+pt-BR = Lá, o nome dele é %s.
+fr = Son nom y est %s.
+de = Dort heißt sie %s.
+ja = ネットワークでの名前は %s です。
+it = Lì si chiama %s.
+vi = Tên của máy ở đó là %s.
+ko = 네트워크에서의 이름: %s
+
+[mesh.joined_late]
+note = Under it: another device lists a new one only after its own app looks again. %s is Meshnet.
+en = Not listed yet? Open %s on the other device.
+zh-Hans = 还没出现？在另一台设备上打开 %s。
+es = ¿Aún no aparece? Abre %s en tu otro dispositivo.
+pt-BR = Ainda não apareceu? Abra o %s no outro aparelho.
+fr = Pas encore là ? Ouvrez %s sur l'autre appareil.
+de = Noch nicht da? Öffne %s auf dem anderen Gerät.
+ja = まだ出ませんか？ほかの機器で %s を開いてください。
+it = Non c'è ancora? Apri %s sull'altro dispositivo.
+vi = Chưa thấy? Mở %s trên thiết bị kia.
+ko = 아직 안 보이나요? 다른 기기에서 %s을 여세요.
+
+[mesh.clash]
+note = Under the heading while this Wi-Fi's own addresses are the ones the private network uses.
+en = This Wi-Fi uses the same addresses. Try another one.
+zh-Hans = 此 Wi-Fi 使用了相同的地址。请换一个。
+es = Este Wi-Fi usa las mismas direcciones. Prueba otro.
+pt-BR = Este Wi-Fi usa os mesmos endereços. Tente outro.
+fr = Ce Wi-Fi utilise les mêmes adresses. Essayez-en un autre.
+de = Dieses WLAN nutzt dieselben Adressen. Nimm ein anderes.
+ja = この Wi-Fi は同じアドレスを使っています。別の Wi-Fi をお試しください。
+it = Questo Wi-Fi usa gli stessi indirizzi. Provane un altro.
+vi = Wi-Fi này dùng cùng địa chỉ. Hãy thử Wi-Fi khác.
+ko = 이 Wi-Fi는 같은 주소를 사용합니다. 다른 Wi-Fi를 쓰세요.
+
+[mesh.again]
+note = Under the heading after the token ended: the devices it knows still connect.
+en = Sign in again to see new devices.
+zh-Hans = 重新登录即可看到新设备。
+es = Vuelve a iniciar sesión para ver dispositivos nuevos.
+pt-BR = Entre de novo para ver aparelhos novos.
+fr = Reconnectez-vous pour voir les nouveaux appareils.
+de = Melde dich neu an, um neue Geräte zu sehen.
+ja = 新しい機器を見るには、もう一度サインインしてください。
+it = Accedi di nuovo per vedere i nuovi dispositivi.
+vi = Đăng nhập lại để thấy thiết bị mới.
+ko = 새 기기를 보려면 다시 로그인하세요.
+
+[mesh.failed_heading]
+note = The heading when it could not join; the line under it says why.
+en = Could Not Connect
+zh-Hans = 无法连接
+es = No se pudo conectar
+pt-BR = Não foi possível conectar
+fr = Connexion impossible
+de = Verbindung nicht möglich
+ja = 接続できませんでした
+it = Connessione non riuscita
+vi = Không kết nối được
+ko = 연결하지 못했습니다
+
+[mesh.full]
+note = Why it could not join: the account has all the devices it may have. %s is Nord.
+en = Your %s account has no room for one more device.
+zh-Hans = 你的 %s 账户无法再添加设备。
+es = Tu cuenta de %s no admite más dispositivos.
+pt-BR = A sua conta %s não aceita mais aparelhos.
+fr = Votre compte %s n'accepte plus d'appareils.
+de = Dein %s-Konto hat keinen Platz für ein weiteres Gerät.
+ja = %s アカウントにこれ以上機器を追加できません。
+it = Il tuo account %s non accetta altri dispositivi.
+vi = Tài khoản %s của bạn không thêm được thiết bị nữa.
+ko = %s 계정에 기기를 더 추가할 수 없습니다.
+
+[mesh.tunnel]
+note = Why it could not join: the handheld's system could not open the private network.
+en = This handheld could not open the network.
+zh-Hans = 本掌机无法打开该网络。
+es = Esta consola no pudo abrir la red.
+pt-BR = Este console não conseguiu abrir a rede.
+fr = Cette console n'a pas pu ouvrir le réseau.
+de = Diese Konsole konnte das Netzwerk nicht öffnen.
+ja = この本体でネットワークを開けませんでした。
+it = Questa console non è riuscita ad aprire la rete.
+vi = Máy này không mở được mạng.
+ko = 이 기기에서 네트워크를 열지 못했습니다.
+
+[mesh.service]
+note = Why it could not join: the service answered with an error. %s is Nord.
+en = %s had a problem. Try again later.
+zh-Hans = %s 出现问题。请稍后重试。
+es = %s tuvo un problema. Inténtalo más tarde.
+pt-BR = A %s teve um problema. Tente mais tarde.
+fr = %s a eu un problème. Réessayez plus tard.
+de = %s hatte ein Problem. Versuche es später erneut.
+ja = %s で問題が発生しました。あとでもう一度お試しください。
+it = %s ha avuto un problema. Riprova più tardi.
+vi = %s gặp sự cố. Hãy thử lại sau.
+ko = %s에 문제가 생겼습니다. 나중에 다시 시도하세요.
+
+[mesh.ended]
+note = Why it could not join: the program that keeps the private network stopped.
+en = The network stopped. Try again.
+zh-Hans = 网络已停止。请重试。
+es = La red se detuvo. Inténtalo de nuevo.
+pt-BR = A rede parou. Tente de novo.
+fr = Le réseau s'est arrêté. Réessayez.
+de = Das Netzwerk wurde beendet. Versuche es erneut.
+ja = ネットワークが停止しました。もう一度お試しください。
+it = La rete si è fermata. Riprova.
+vi = Mạng đã dừng. Hãy thử lại.
+ko = 네트워크가 중지됐습니다. 다시 시도하세요.
+
+[mesh.this_one]
+note = Under this handheld's own picture among the network's devices. tight: 208 units
+en = This one
+zh-Hans = 本机
+es = Esta
+pt-BR = Este
+fr = Celle-ci
+de = Diese hier
+ja = この本体
+it = Questa
+vi = Máy này
+ko = 이 기기
+
+[mesh.online]
+note = Under a device's picture: it is connected to the handheld now. tight: 208 units
+en = Online
+zh-Hans = 在线
+es = En línea
+pt-BR = On-line
+fr = En ligne
+de = Online
+ja = オンライン
+it = Online
+vi = Trực tuyến
+ko = 온라인
+
+[mesh.unknown]
+note = Under a device's picture while the network is off, joining or has no Wi-Fi: whether it is there cannot be told. tight: 208 units
+en = Unknown
+zh-Hans = 未知
+es = Sin datos
+pt-BR = Sem dados
+fr = Inconnu
+de = Unbekannt
+ja = 不明
+it = Non noto
+vi = Không rõ
+ko = 알 수 없음
+
+[mesh.not_seen]
+note = Under a device's picture, and its Last Seen value: this handheld has not met it yet. tight: 208 units
+en = Not seen
+zh-Hans = 尚未连接
+es = Sin ver aún
+pt-BR = Nunca visto
+fr = Jamais vu
+de = Noch nie
+ja = まだ未接続
+it = Mai visto
+vi = Chưa thấy
+ko = 아직 못 봄
+
+[mesh.last_seen]
+note = A row of a device's details: when the handheld was last connected to it; its value is Now or 2 h ago.
+en = Last Seen
+zh-Hans = 上次连接
+es = Última vez
+pt-BR = Visto por último
+fr = Vu pour la dernière fois
+de = Zuletzt gesehen
+ja = 最後の接続
+it = Ultima volta
+vi = Thấy lần cuối
+ko = 마지막 연결
+
+[mesh.sign_out_ask]
+note = The question before a sign-out. %s is Meshnet.
+en = Sign out of %s?
+zh-Hans = 要退出 %s 吗？
+es = ¿Cerrar sesión en %s?
+pt-BR = Sair do %s?
+fr = Se déconnecter de %s ?
+de = Von %s abmelden?
+ja = %s からサインアウトしますか？
+it = Uscire da %s?
+vi = Đăng xuất khỏi %s?
+ko = %s에서 로그아웃할까요?
+
+[mesh.sign_out_body]
+note = Under that question: what it does and what stays.
+en = This handheld leaves your network. Your games and saves stay.
+zh-Hans = 本掌机将离开你的网络。游戏和游戏存档会保留。
+es = Esta consola sale de tu red. Tus juegos y partidas se quedan.
+pt-BR = Este console sai da sua rede. Seus jogos e saves ficam.
+fr = Cette console quitte votre réseau. Vos jeux et sauvegardes restent.
+de = Diese Konsole verlässt dein Netzwerk. Deine Spiele und Spielstände bleiben.
+ja = この本体はネットワークから外れます。ゲームとセーブデータは残ります。
+it = Questa console lascia la tua rete. Giochi e salvataggi restano.
+vi = Máy này rời khỏi mạng của bạn. Trò chơi và bản lưu vẫn còn.
+ko = 이 기기가 네트워크에서 나갑니다. 게임과 저장 데이터는 남습니다.
+
+[mesh.signed_out]
+note = A message after a sign-out.
+en = Signed out.
+zh-Hans = 已退出登录。
+es = Sesión cerrada.
+pt-BR = Você saiu.
+fr = Déconnecté.
+de = Abgemeldet.
+ja = サインアウトしました。
+it = Sei uscito.
+vi = Đã đăng xuất.
+ko = 로그아웃했습니다.
+
+[mesh.value_again]
+note = Private Network's row value after its sign-in ended: the devices it knows still connect, a new sign-in brings the new ones. Starts with a capital. Short.
+en = Sign in again
+zh-Hans = 重新登录
+es = Sesión vencida
+pt-BR = Entrar de novo
+fr = Se reconnecter
+de = Erneut anmelden
+ja = 再サインイン
+it = Accedi di nuovo
+vi = Đăng nhập lại
+ko = 다시 로그인
+
+[mesh.value_clash]
+note = Private Network's row value, while this Wi-Fi's own addresses are the ones the private network uses, so it cannot connect here. Starts with a capital. Short: the row's name is beside it.
+en = Needs another Wi-Fi
+zh-Hans = 需要其他 Wi-Fi
+es = Requiere otro Wi-Fi
+pt-BR = Requer outro Wi-Fi
+fr = Autre Wi-Fi requis
+de = Braucht anderes WLAN
+ja = 別の Wi-Fi が必要
+it = Richiede altro Wi-Fi
+vi = Cần Wi-Fi khác
+ko = 다른 Wi-Fi 필요
+
+[mesh.value_failed]
+note = Private Network's row value after it could not connect; its page says why. Starts with a capital. Short.
+en = Could not connect
+zh-Hans = 无法连接
+es = No se conectó
+pt-BR = Não conectou
+fr = Non connecté
+de = Nicht verbunden
+ja = 接続できません
+it = Non connesso
+vi = Không kết nối được
+ko = 연결 안 됨

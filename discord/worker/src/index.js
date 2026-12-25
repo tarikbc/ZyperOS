@@ -18,8 +18,8 @@ const REPO = "tarikbc/ZyperOS";
 const LIME = 0xbef23c;
 
 // Interaction and response types
-const PING = 1, COMMAND = 2;
-const PONG = 1, MESSAGE = 4;
+const PING = 1, COMMAND = 2, MODAL_SUBMIT = 5;
+const PONG = 1, MESSAGE = 4, MODAL = 9;
 const BOARD_NEW = "https://zyperos.com/board/new?kind=";
 const EPHEMERAL = 1 << 6;
 
@@ -31,6 +31,7 @@ export default {
     const it = JSON.parse(body);
     if (it.type === PING) return json({ type: PONG });
     if (it.type === COMMAND) return command(it, env);
+    if (it.type === MODAL_SUBMIT) return posted(it, env);
     return json({ type: MESSAGE, data: { content: "I don't know that one yet.", flags: EPHEMERAL } });
   },
 
@@ -85,12 +86,50 @@ async function command(it, env) {
   if (ANSWERS[name]) return embed(ANSWERS[name]);
   if (name === "links") return embed(LINKS);
   if (name === "version") return version();
+  // /bug and /idea: a form that goes straight to the Board's review (BOARD,
+  // the Board's DiscordPosts entrypoint); without the binding, the links
+  if ((name === "bug" || name === "idea") && env.BOARD) return form(name);
   // Bugs and ideas live on the ZyperOS Board: post, vote, and follow it to the release
-  if (name === "bug") return json({ type: MESSAGE, data: {
+  if (name === "bug" || name === "idea") return json({ type: MESSAGE, data: {
     content: "**Bugs and ideas live on the ZyperOS Board.** Post yours, vote for the ones you want, and follow each one to its release.",
     components: [{ type: 1, components: [{ type: 2, style: 5, label: "Report a bug", url: BOARD_NEW + "bug" }, { type: 2, style: 5, label: "Suggest an idea", url: BOARD_NEW + "idea" }] }],
     flags: EPHEMERAL } });
   return json({ type: MESSAGE, data: { content: "I don't know that one yet.", flags: EPHEMERAL } });
+}
+
+// The form: a title, what happened or what you'd like, and the handheld
+function form(kind) {
+  const bug = kind === "bug";
+  const field = (id, label, style, max, required, placeholder) =>
+    ({ type: 1, components: [{ type: 4, custom_id: id, label, style, max_length: max, required, placeholder }] });
+  return json({ type: MODAL, data: {
+    custom_id: `post:${kind}`, title: bug ? "Report a bug" : "Suggest an idea",
+    components: [
+      field("title", "Title (any language)", 1, 120, true, bug ? "Wi-Fi drops after sleep" : "A favorites shelf for each system"),
+      field("body", bug ? "What happened, and how to make it happen" : "What you'd like, and why", 2, 2000, true,
+            bug ? "The steps, what you expected, the version (MENU > About)" : "How it would work for you"),
+      field("handheld", "Handheld (optional)", 1, 60, false, "GKD Pixel 2, R36S, TrimUI Brick..."),
+    ],
+  } });
+}
+
+// The form, sent: it waits for review on the Board, and the answer is only theirs
+async function posted(it, env) {
+  const kind = String(it.data.custom_id || "").replace(/^post:/, "");
+  const said = Object.fromEntries((it.data.components || []).flatMap((row) => row.components || []).map((c) => [c.custom_id, c.value || ""]));
+  const user = (it.member && it.member.user) || it.user || {};
+  const reply = (content) => json({ type: MESSAGE, data: { content, flags: EPHEMERAL, allowed_mentions: { parse: [] } } });
+  if (!env.BOARD || (kind !== "bug" && kind !== "idea")) return reply("I couldn't send that one. Post it on the Board instead: " + BOARD_NEW + (kind === "bug" ? "bug" : "idea"));
+  let r;
+  try {
+    r = await env.BOARD.post({ kind, title: said.title, body: said.body, handheld: said.handheld,
+                               user: { id: user.id, name: user.global_name || user.username } });
+  } catch {
+    return reply("The Board didn't answer just now. Try again in a minute, or post it on " + BOARD_NEW + kind);
+  }
+  if (!r || r.error) return reply((r && r.error) || "That didn't go through.");
+  return reply(`Got it!! Your ${kind} gets a quick look, then it's on the Board for everyone to vote: ${r.url}\n` +
+               "Sign in there with Discord to follow it and hear when it moves.");
 }
 
 function embed(a) {

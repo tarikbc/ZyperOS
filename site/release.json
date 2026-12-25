@@ -1,0 +1,6 @@
+{
+  "about": "The release zyperos.com's pages describe as out (latest, and the day it was published, or null until it is known) and the one in testing (candidate, or null). mk/blog.py reads it: a handheld page about the candidate says under its lead that it is in testing and where its release candidate is, and the hub and the download page say so too.",
+  "latest": "1.1.2",
+  "day": "2026-12-18",
+  "candidate": null
+}

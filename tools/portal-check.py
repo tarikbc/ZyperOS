@@ -99,7 +99,6 @@ check says so and fails, as a check that cannot run is not a pass.
 """
 import argparse
 import base64
-import contextlib
 import http.server
 import importlib.util
 import json
@@ -129,23 +128,6 @@ def check(ok, what):
     print(('  ok: ' if ok else '  FAIL: ') + what, flush=True)
     if not ok:
         failures += 1
-
-
-@contextlib.contextmanager
-def scratch(prefix):
-    """A temp folder, removed afterwards however long Chrome takes to let go:
-    its helper processes can still write into the profile here for a moment
-    after the browser has exited, and TemporaryDirectory's removal then
-    failed the check (seen under make check's parallel run, 2026-11-06)"""
-    path = tempfile.mkdtemp(prefix=prefix)
-    try:
-        yield path
-    finally:
-        for _ in range(50):
-            shutil.rmtree(path, ignore_errors=True)
-            if not os.path.exists(path):
-                break
-            time.sleep(0.1)
 
 
 class Page:
@@ -209,8 +191,7 @@ class Page:
         return bool(self.js(expr))
 
     def close(self):
-        self.browser.terminate()
-        self.browser.wait()
+        rs.end_chrome(self.browser, self.profile)
 
 
 class Server:
@@ -364,7 +345,7 @@ def signed_in(page, server, path='roms'):
 
 # EmulationStation's layouts beside ZyperOS's own (DESIGN.md 11.40), with
 # pictures a browser draws: the shelf's own pixel art and a photo
-ES_PNG = ROOT / 'res/system-icons/NDS.png'
+ES_PNG = ROOT / 'design/systems/system-icons/NDS.png'
 ES_JPG = ROOT / 'res/readme/zyper-photo.jpg'
 ES_LIST = '''<?xml version="1.0"?>
 <gameList>
@@ -525,6 +506,110 @@ class Downloads:
     def close(self):
         self.httpd.shutdown()
         self.httpd.server_close()
+
+
+class Board:
+    """The Board's tickets on another address than the page's, as
+    zyperos.com is: a POST of a .tar.gz to /board/tickets answers 201 and a
+    ticket, with the CORS answer the real one gives (portal/src/tickets.js),
+    its preflight too; `status` another answer (429, the limit). GET
+    /board/r is the form the new tab opens."""
+
+    def __init__(self):
+        board = self
+        self.got, self.status, self.preflight = None, 201, False
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def cors(h):
+                h.send_header('Access-Control-Allow-Origin', '*')
+                h.send_header('Access-Control-Allow-Methods', 'POST')
+                h.send_header('Access-Control-Allow-Headers', 'Content-Type')
+
+            def do_OPTIONS(h):
+                board.preflight = True
+                h.send_response(204)
+                h.cors()
+                h.send_header('Content-Length', '0')
+                h.end_headers()
+
+            def do_POST(h):
+                n = int(h.headers.get('Content-Length') or 0)
+                data = h.rfile.read(n)
+                body = b'abcdefghjk\n' if board.status == 201 else b'Too many logs from here. Try again later.\n'
+                if board.status == 201:
+                    board.got = data
+                h.send_response(board.status)
+                h.cors()
+                h.send_header('Content-Type', 'text/plain; charset=utf-8')
+                h.send_header('Content-Length', str(len(body)))
+                h.end_headers()
+                h.wfile.write(body)
+
+            def do_GET(h):
+                body = b'<!doctype html><title>Board</title>form'
+                h.send_response(200)
+                h.send_header('Content-Type', 'text/html')
+                h.send_header('Content-Length', str(len(body)))
+                h.end_headers()
+                h.wfile.write(body)
+
+            def log_message(h, *args):
+                pass
+
+        self.httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.origin = f'http://127.0.0.1:{self.httpd.server_address[1]}'
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+def report_logs(page, card, web):
+    """Report a Bug's logs, saved on the card with no way out
+    (src/reportsend.h): over the folders, sent to the Board through this
+    computer, the form opened with their ticket, the card's copy gone"""
+    print("Report a Bug's logs on the card, sent through the computer:")
+    board = Board()
+    pack, link = card / 'zyperos-logs.tar.gz', card / '.userdata/pixel2/report-logs.txt'
+    data = bytes([0x1f, 0x8b]) + bytes(range(256)) * 40
+    try:
+        server = Server(card, web, 'usb', 'update=off', 'report=' + board.origin + '/board')
+        check(signed_in(page, server) and page.until("document.getElementById('report').hidden === true"),
+              'with none on the card, nothing of it shows')
+        server.stop()
+        pack.write_bytes(data)
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.write_text(board.origin + '/board/r?h=pixel2&v=1.1.2&r=K1W\n')
+        server = Server(card, web, 'usb', 'update=off', 'report=' + board.origin + '/board')
+        check(signed_in(page, server) and page.until("!document.getElementById('report').hidden"),
+              'the logs on the card show over the folders')
+        msg = page.js("document.getElementById('reportmsg').textContent")
+        check('10 KB' in msg, f'with their size: {msg}')
+        # The Board's limit first: said, and the logs stay
+        board.status = 429
+        page.js("document.getElementById('reportgo').click()")
+        check(page.until("document.getElementById('reportmsg').textContent === 'Too many reports. Try again later.'") and
+              not page.js("document.getElementById('reportacts').hidden") and pack.exists(),
+              'the limit is said, the buttons come back, the card keeps them')
+        board.status = 201
+        page.js("document.getElementById('reportgo').click()")
+        check(page.until("!document.getElementById('reportopen').hidden", 15), 'the Board took them')
+        check(board.preflight and board.got == data, 'sent as they are on the card, with the CORS preflight')
+        href = page.js("document.getElementById('reportlink').href")
+        check(href == board.origin + '/board/r?h=pixel2&v=1.1.2&r=K1W&t=abcdefghjk', f'the form, with the ticket: {href}')
+        for _ in range(50):
+            if not pack.exists():
+                break
+            time.sleep(0.1)
+        check(not pack.exists() and not link.exists(), 'the card keeps no copy once the Board has them')
+        check(signed_in(page, server) and page.until("document.getElementById('report').hidden === true"),
+              'and, loaded again, the page shows nothing of it')
+        server.stop()
+    finally:
+        board.close()
+        pack.unlink(missing_ok=True)
+        link.unlink(missing_ok=True)
 
 
 # The release list on the Test channel (docs/updates.md, "Channels"): rc.9
@@ -811,7 +896,7 @@ def main():
     # make check-portal has just built it; run alone, this builds it once
     if not (ROOT / 'build-native/portal-serve').is_file():
         subprocess.run(['make', '-s', 'build-native/portal-serve'], cwd=ROOT, check=True)
-    with scratch('zyperos-portal-check-') as temporary:
+    with tempfile.TemporaryDirectory(prefix='zyperos-portal-check-') as temporary:
         base = Path(temporary)
         card, web = base / 'card', base / 'web'
         rs.portal_card(card)
@@ -1516,7 +1601,7 @@ def main():
                 page.until("location.href === 'about:blank'")
                 server.stop()
                 server = relay.to(Server(card, web, 'usb', 'update=off'))
-                page.js('history.back(), true')
+                page.dt.back()
                 back = page.until("location.href.startsWith('http') && document.readyState === 'complete'")
                 check(back and (page.js("window.__kept !== true") or page.until(ASKED)) and
                       page.js(f"{names}.every((n) => n === 'USB File Transfer')"),
@@ -1734,6 +1819,7 @@ def main():
             offline(False)
             server.stop()
 
+            report_logs(page, card, web)
             second_card(page, card, web, base)
         finally:
             page.close()
@@ -1743,7 +1829,8 @@ def main():
     print('\nok: the page wears its art, gives each game the handheld\'s picture and video, hides dot folders, '
           'counts the room, says the time, '
           'follows the handheld\'s stop, updates over the cable, moves files by dragging, '
-          'speaks its language, is named after its link, goes on after a drop '
+          'speaks its language, is named after its link, goes on after a drop, '
+          'sends Report a Bug\'s logs on the card through the computer '
           'and has the second card as a place of its own')
     return 0
 

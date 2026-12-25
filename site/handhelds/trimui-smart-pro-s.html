@@ -1,0 +1,66 @@
+title: TrimUI Smart Pro S Custom Firmware: ZyperOS on the TG5050
+description: ZyperOS 1.1.2 has its own image for the TrimUI Smart Pro S (TG5050, Allwinner A523): what it has and how to install it.
+summary: The Smart Pro S (TG5050) on an image of its own, for its A523.
+device: smartpros
+crumb: TrimUI Smart Pro S
+weight: 13
+family: TrimUI
+since: 1.1.2
+version: 1.1.2
+published: 2026-12-15
+updated: 2026-12-16
+image: TrimUI Smart Pro S
+guides: zyperos-guide, zyperos-systems-and-folders, zyperos-controls-and-saves
+---
+<p>The TrimUI Smart Pro S (TG5050) is the Smart Pro's body with a new chip, Allwinner's A523, a Mali-G57 graphics chip, Wi-Fi 6 and Bluetooth, a fan, HOME and an FN switch. ZyperOS 1.1.2 has an image of its own for it, built from the facts in TrimUI's own firmware. It runs from its own microSD card and never writes to the handheld's storage: take the card out, and it starts TrimUI's system again.</p>
+
+<div class="table-wrap">
+<table>
+  <tbody>
+    <tr><th scope="row">First release</th><td>ZyperOS 1.1.2</td></tr>
+    <tr><th scope="row">Chip</th><td>Allwinner A523: four cores up to 1416 MHz and four up to 2160 MHz, a Mali-G57, 1 GB of LPDDR4</td></tr>
+    <tr><th scope="row">Screen</th><td>4.96 in, 1280x720, filled in 16:9</td></tr>
+    <tr><th scope="row">Install</th><td>ZyperOS Installer: TrimUI Smart Pro S</td></tr>
+    <tr><th scope="row">Closed files</th><td>ARM's graphics library, 47 MB: the installer puts it only on your card</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>What the Smart Pro S has</h2>
+<p>I have no Smart Pro S here: a tester on the ZyperOS Discord plays it on his, and his logs showed me each fix it took to get there.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th scope="col">Part</th><th scope="col">In ZyperOS 1.1.2</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Screen</th><td>[yes] Its 1280x720 panel, the launcher across it in 16:9</td></tr>
+    <tr><th scope="row">Keys and sticks</th><td>[yes] Both pad halves, both sticks, HOME, and HOME or MENU + START to go home</td></tr>
+    <tr><th scope="row">Rumble</th><td>[yes] Its motor</td></tr>
+    <tr><th scope="row">Both CPU clusters</th><td>[yes] The little cores up to 1416 MHz and the big ones up to 2160 MHz, with the power levels</td></tr>
+    <tr><th scope="row">The fan</th><td>[yes] It follows TrimUI's own curve, degree for degree</td></tr>
+    <tr><th scope="row">Wi-Fi and Bluetooth</th><td>[yes] Its own AIC8800D80: Wi-Fi File Transfer, System Update, NES Player 2 and the Link Cable over Wi-Fi; Bluetooth headsets and pads</td></tr>
+    <tr><th scope="row">Lights and switch</th><td>[yes] Its 17 lights, the middle light and each stick's ring, with LED Lights' colors and zones; the FN Switch</td></tr>
+    <tr><th scope="row">Screen Colors and Night Mode</th><td>[yes] As on the Smart Pro</td></tr>
+    <tr><th scope="row">USB cable to a computer</th><td>[yes] USB File Transfer over the cable</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Install ZyperOS on the Smart Pro S</h2>
+<ol class="steps">
+  <li>Open ZyperOS Installer on your computer with a microSD card in it, and pick TrimUI Smart Pro S, then the card.</li>
+  <li>Choose Erase and install. The installer writes the Smart Pro S's image and adds ARM's graphics library to the card.</li>
+  <li>Put the card in the Smart Pro S and turn it on.</li>
+  <li>Follow the first start's setup: pick your language, and the tutorial shows you each button.</li>
+</ol>
+
+<p>Card didn’t start? <a href="/fix/">See what to do</a>.</p>
+
+<h2 id="questions">Questions</h2>
+<h3>Does ZyperOS run on the TrimUI Smart Pro S?</h3>
+<p>Yes, from ZyperOS 1.1.2, on an image of its own for its A523 chip.</p>
+<h3>Can I write the Smart Pro S's card image with Raspberry Pi Imager or balenaEtcher?</h3>
+<p>Not on its own: the image lacks ARM's graphics library, which the Smart Pro S needs to start. Use ZyperOS Installer, which adds it.</p>
+<h3>Is it the Smart Pro's card?</h3>
+<p>No. The Smart Pro S has another chip, the A523, so it has its own image, its own kernel and its own graphics driver. The <a href="/handhelds/trimui-smart-pro/">TrimUI Smart Pro</a> keeps its own card.</p>
+<h3>Does it erase TrimUI's system?</h3>
+<p>No. ZyperOS runs from its own microSD card and never writes to the handheld's storage.</p>

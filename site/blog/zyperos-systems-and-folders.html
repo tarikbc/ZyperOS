@@ -4,14 +4,14 @@ summary: Find every game folder, supported file type and emulator in one complet
 crumb: Systems and folders
 topic: guide
 published: 2026-11-14
-updated: 2026-11-15
+updated: 2026-12-16
 image: systems
 image_alt: The ZyperOS home screen with its original system illustrations
-related: add-games-gkd-pixel-2, gkd-pixel-2-bios-files, zyperos-controls-and-saves
+related: zyperos-add-games, zyperos-bios-files, zyperos-controls-and-saves
 weight: 15
 ---
-<p>ZyperOS 1.0.5 supports 45 systems and a separate Ports shelf. This reference lists every game folder, accepted file type and emulator. Use it when you add games or a game does not appear.</p>
-<p class="note">These steps cover <strong>ZyperOS 1.0.5</strong>. Check your version in <strong>MENU &gt; About</strong>.</p>
+<p>ZyperOS 1.1.2 supports 45 systems and a separate Ports shelf. This reference lists every game folder, accepted file type and emulator. Use it when you add games or a game does not appear.</p>
+<p class="note">These steps cover <strong>ZyperOS 1.1.2</strong>. Check your version in <strong>MENU &gt; About</strong>.</p>
 
 <h2>Use the right folder</h2>
 <ol>
@@ -19,9 +19,9 @@ weight: 15
   <li>Find your system in the table below.</li>
   <li>Copy the game into that system's folder under <code>Roms/</code>.</li>
   <li>Check that its file type matches the table.</li>
-  <li>Add any required files from the <a href="/blog/gkd-pixel-2-bios-files/">BIOS guide</a>.</li>
+  <li>Add any required files from the <a href="/blog/zyperos-bios-files/">BIOS guide</a>.</li>
 </ol>
-<p>The <a href="/blog/add-games-gkd-pixel-2/">adding games guide</a> explains card readers, USB and Wi-Fi transfers. An empty system stays hidden on the home screen.</p>
+<p>The <a href="/blog/zyperos-add-games/">adding games guide</a> explains card readers, USB and Wi-Fi transfers. An empty system stays hidden on the home screen.</p>
 
 <h2>Full system table</h2>
 <p>Folder names appear exactly as ZyperOS uses them. On a narrow screen, scroll the table sideways to see the file types and emulator.</p>
@@ -39,11 +39,11 @@ weight: 15
     <tr><th scope="row">Atomiswave</th><td><code>Roms/Atomiswave</code></td><td><code>.zip</code> <code>.7z</code></td><td>flycast2021</td></tr>
     <tr><th scope="row">ColecoVision</th><td><code>Roms/ColecoVision</code></td><td><code>.col</code> <code>.cv</code> <code>.bin</code> <code>.rom</code> <code>.zip</code></td><td>Gearcoleco</td></tr>
     <tr><th scope="row">Doom</th><td><code>Roms/Doom</code></td><td><code>.wad</code> <code>.iwad</code> <code>.pwad</code> <code>.m3u</code></td><td>PrBoom</td></tr>
-    <tr><th scope="row">Dreamcast</th><td><code>Roms/Dreamcast</code></td><td><code>.chd</code> <code>.cdi</code> <code>.gdi</code> <code>.cue</code></td><td>flycast2021, or Flycast if you add it</td></tr>
+    <tr><th scope="row">Dreamcast</th><td><code>Roms/Dreamcast</code></td><td><code>.chd</code> <code>.cdi</code> <code>.gdi</code> <code>.cue</code> <code>.m3u</code></td><td>flycast2021, or Flycast if you add it</td></tr>
     <tr><th scope="row">Game &amp; Watch</th><td><code>Roms/Game &amp; Watch</code></td><td><code>.mgw</code></td><td>Game &amp; Watch</td></tr>
-    <tr><th scope="row">Game Boy</th><td><code>Roms/Game Boy</code></td><td><code>.gb</code> <code>.dmg</code> <code>.zip</code></td><td>mGBA</td></tr>
-    <tr><th scope="row">Game Boy Advance</th><td><code>Roms/Game Boy Advance</code></td><td><code>.gba</code> <code>.agb</code> <code>.zip</code></td><td>mGBA</td></tr>
-    <tr><th scope="row">Game Boy Color</th><td><code>Roms/Game Boy Color</code></td><td><code>.gbc</code> <code>.cgb</code> <code>.zip</code></td><td>mGBA</td></tr>
+    <tr><th scope="row">Game Boy</th><td><code>Roms/Game Boy</code></td><td><code>.gb</code> <code>.dmg</code> <code>.zip</code></td><td>mGBA, or Gambatte</td></tr>
+    <tr><th scope="row">Game Boy Advance</th><td><code>Roms/Game Boy Advance</code></td><td><code>.gba</code> <code>.agb</code> <code>.zip</code></td><td>mGBA, or gpSP</td></tr>
+    <tr><th scope="row">Game Boy Color</th><td><code>Roms/Game Boy Color</code></td><td><code>.gbc</code> <code>.cgb</code> <code>.zip</code></td><td>mGBA, or Gambatte</td></tr>
     <tr><th scope="row">Game Gear</th><td><code>Roms/Game Gear</code></td><td><code>.gg</code> <code>.zip</code></td><td>Genesis Plus GX</td></tr>
     <tr><th scope="row">Genesis</th><td><code>Roms/Genesis</code></td><td><code>.md</code> <code>.gen</code> <code>.bin</code> <code>.smd</code> <code>.zip</code></td><td>Genesis Plus GX</td></tr>
     <tr><th scope="row">J2ME</th><td><code>Roms/J2ME</code></td><td><code>.jar</code> <code>.kjx</code></td><td>FreeJ2ME-Plus</td></tr>
@@ -59,7 +59,7 @@ weight: 15
     <tr><th scope="row">Nintendo 64</th><td><code>Roms/Nintendo 64</code></td><td><code>.n64</code> <code>.z64</code> <code>.v64</code> <code>.zip</code></td><td>ParallelN64, or Mupen64Plus-Next</td></tr>
     <tr><th scope="row">Nintendo DS</th><td><code>Roms/Nintendo DS</code></td><td><code>.nds</code> <code>.zip</code></td><td>DSperate</td></tr>
     <tr><th scope="row">OpenBOR</th><td><code>Roms/OpenBOR</code></td><td><code>.pak</code></td><td>OpenBOR</td></tr>
-    <tr><th scope="row">PICO-8</th><td><code>Roms/PICO-8</code></td><td><code>.p8</code> <code>.png</code></td><td>FAKE-08</td></tr>
+    <tr><th scope="row">PICO-8</th><td><code>Roms/PICO-8</code></td><td><code>.p8</code> <code>.png</code></td><td>Your own PICO-8, or FAKE-08</td></tr>
     <tr><th scope="row">PlayStation</th><td><code>Roms/PlayStation</code></td><td><code>.cue</code> <code>.chd</code> <code>.pbp</code> <code>.m3u</code> <code>.ccd</code> <code>.toc</code> <code>.iso</code> <code>.mdf</code> <code>.cbn</code> <code>.exe</code></td><td>PCSX ReARMed</td></tr>
     <tr><th scope="row">Pokémon Mini</th><td><code>Roms/Pokemon Mini</code></td><td><code>.min</code> <code>.zip</code></td><td>PokeMini</td></tr>
     <tr><th scope="row">Ports</th><td><code>Roms/Ports</code></td><td><code>.sh</code>, with the port&#x27;s folder beside it</td><td>PortMaster</td></tr>
@@ -68,9 +68,9 @@ weight: 15
     <tr><th scope="row">ScummVM</th><td><code>Roms/ScummVM</code></td><td>a folder per game</td><td>ScummVM</td></tr>
     <tr><th scope="row">Sega CD</th><td><code>Roms/Sega CD</code></td><td><code>.chd</code> <code>.cue</code> <code>.iso</code> <code>.m3u</code></td><td>PicoDrive</td></tr>
     <tr><th scope="row">SG-1000</th><td><code>Roms/SG-1000</code></td><td><code>.sg</code> <code>.zip</code></td><td>Genesis Plus GX</td></tr>
-    <tr><th scope="row">SNES</th><td><code>Roms/SNES</code></td><td><code>.sfc</code> <code>.smc</code> <code>.zip</code></td><td>Snes9x 2010</td></tr>
+    <tr><th scope="row">SNES</th><td><code>Roms/SNES</code></td><td><code>.sfc</code> <code>.smc</code> <code>.zip</code></td><td>Snes9x 2010, or Snes9x</td></tr>
     <tr><th scope="row">TIC-80</th><td><code>Roms/TIC-80</code></td><td><code>.tic</code> <code>.png</code></td><td>TIC-80</td></tr>
-    <tr><th scope="row">TurboGrafx-16 and CD</th><td><code>Roms/TurboGrafx-16</code></td><td><code>.pce</code> <code>.sgx</code> <code>.cue</code> <code>.ccd</code> <code>.chd</code> <code>.toc</code> <code>.m3u</code> <code>.zip</code></td><td>Beetle PCE Fast</td></tr>
+    <tr><th scope="row">TurboGrafx-16 and CD</th><td><code>Roms/TurboGrafx-16</code></td><td><code>.pce</code> <code>.sgx</code> <code>.cue</code> <code>.ccd</code> <code>.chd</code> <code>.toc</code> <code>.m3u</code> <code>.zip</code></td><td>Beetle PCE Fast, or Beetle SuperGrafx</td></tr>
     <tr><th scope="row">Vectrex</th><td><code>Roms/Vectrex</code></td><td><code>.vec</code> <code>.bin</code> <code>.zip</code></td><td>vecx</td></tr>
     <tr><th scope="row">Virtual Boy</th><td><code>Roms/Virtual Boy</code></td><td><code>.vb</code> <code>.vboy</code> <code>.zip</code></td><td>Beetle VB</td></tr>
     <tr><th scope="row">WonderSwan</th><td><code>Roms/WonderSwan</code></td><td><code>.ws</code> <code>.wsc</code> <code>.zip</code></td><td>Beetle WonderSwan</td></tr>
@@ -78,14 +78,14 @@ weight: 15
   </tbody>
 </table>
 </div>
-<p>The Nintendo 64 shelf offers two included cores. Dreamcast uses flycast2021 by default; standalone Flycast requires a separate installation. A listed system does not promise full speed for every game.</p>
+<p>Where a shelf has two emulators, the first is its default, and its <strong>Core</strong> row in the shelf's MENU picks the other one for the whole shelf. Dreamcast uses flycast2021 by default; standalone Flycast requires a separate installation. A listed system does not promise full speed for every game.</p>
 
 <h2>Keep discs and their tracks together</h2>
 <p>A <code>.cue</code> or <code>.gdi</code> file describes a disc and its tracks. Copy its track files too, in the same relative locations. A PlayStation <code>.bin</code> by itself does not appear as a separate game.</p>
 <p>For a multi-disc PlayStation game, make one folder for the game. Put its discs and an <code>.m3u</code> playlist inside. List one disc file per line, with names that match the files:</p>
 <pre><code>Disc 1.chd
 Disc 2.chd</code></pre>
-<p>The shelf treats that folder as one game. For ordinary collections, you can also create folders within a system, such as <code>Roms/Game Boy Advance/Translations/</code>.</p>
+<p>The shelf treats that folder as one game. A multi-disc Dreamcast game works the same way: its <code>.m3u</code> always starts on flycast2021, as standalone Flycast does not open one. For ordinary collections, you can also create folders within a system, such as <code>Roms/Game Boy Advance/Translations/</code>.</p>
 
 <h2>Arcade sets and special formats</h2>
 <ul>
@@ -95,8 +95,9 @@ Disc 2.chd</code></pre>
   <li><strong>OpenBOR:</strong> copy a packed <code>.pak</code> module. An unpacked game folder needs packing first.</li>
   <li><strong>PICO-8:</strong> use <code>.p8</code> files or <code>.p8.png</code> cart images. Ordinary pictures are not carts.</li>
   <li><strong>TIC-80:</strong> use <code>.tic</code> files or PNG cart images. Its saved game data works, but its core has no save states.</li>
+  <li><strong>SuperGrafx:</strong> put <code>.sgx</code> games, zipped or not, on the TurboGrafx-16 shelf. They always start on Beetle SuperGrafx, as Beetle PCE Fast has no SuperGrafx.</li>
   <li><strong>PSP:</strong> use one of the four file types in the table. PPSSPP needs no separate BIOS. Its game saves use <code>Saves/PSP/SAVEDATA</code>.</li>
-  <li><strong>Ports:</strong> the <code>.sh</code> launcher goes directly in <code>Roms/Ports</code>, with the port's data folder beside it. Follow the <a href="/blog/portmaster-gkd-pixel-2/">PortMaster guide</a> for installation.</li>
+  <li><strong>Ports:</strong> the <code>.sh</code> launcher goes directly in <code>Roms/Ports</code>, with the port's data folder beside it. Follow the <a href="/blog/zyperos-portmaster/">PortMaster guide</a> for installation.</li>
 </ul>
 
 <h2>Doom games and mods</h2>
@@ -109,6 +110,6 @@ my-mod.wad</code></pre>
 <h2>Use folders from another system</h2>
 <p>ZyperOS also accepts EmulationStation folder names, such as <code>gba</code>, <code>nds</code>, <code>psx</code> and <code>megadrive</code>. Copy those system folders into <code>Roms/</code>.</p>
 <p>Each system reads one folder. ZyperOS uses its normal folder when that folder contains a game. Otherwise, it uses the accepted alternate folder with the most games. It does not combine both folders into one shelf.</p>
-<p>Put games for one system together if you want them on one shelf. The <a href="/blog/add-games-gkd-pixel-2/#my-games-do-not-show-up">missing games checks</a> cover rescanning and file types.</p>
+<p>Put games for one system together if you want them on one shelf. The <a href="/blog/zyperos-add-games/#my-games-do-not-show-up">missing games checks</a> cover rescanning and file types.</p>
 
-<p class="meta">Folder names and file types follow the ZyperOS 1.0.5 system configuration. Emulator names and special format notes follow its user documentation.</p>
+<p class="meta">Folder names and file types follow the ZyperOS 1.1.2 system configuration. Emulator names and special format notes follow its user documentation.</p>

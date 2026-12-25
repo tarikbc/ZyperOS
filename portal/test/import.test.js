@@ -35,6 +35,8 @@ describe("the import", () => {
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
     const t = await (await call("/board/inbox?drafts=1", { cookie: m })).text();
     expect(t).toContain("Cover art: box, screenshot or title");
+    expect(t).toContain(`<p class="meta">Idea`);
+    expect(t).toContain(` · #${id}</p>`);
   });
   it("Tarik edits, then publishes: on the board, with where it came from", async () => {
     await send([DRAFT]);
@@ -105,3 +107,30 @@ describe("a source on GitHub", () => {
     expect(dc).toContain('href="https://discord.com/channels/1/2/3"');
   });
 });
+
+describe("items from a release's notes", () => {
+  const notesItem = o => ({ kind: "idea", title: "Same Buttons", body: "Same Buttons: in a two-player game... Asked for by Davistoa on Discord.", origin_provider: "discord", origin_id: "123456789012345678",
+    origin_name: "Davistoa", origin_url: "https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.2#:~:text=Same%20Buttons", released_in: "1.1.2", voters: [{ provider: "discord", id: "223456789012345678" }], ...o });
+  it("come in released in that version, credited to the notes, with their votes", async () => {
+    expect(await (await send([notesItem()])).json()).toEqual({ created: 1, skipped: 0 });
+    const r = await env.DB.prepare("SELECT id, status, released_in, person_id, origin_name FROM requests").first();
+    expect(r).toMatchObject({ status: "released", released_in: "1.1.2", person_id: null, origin_name: "Davistoa" });
+    const ev = (await env.DB.prepare("SELECT text FROM events WHERE request_id = ? ORDER BY id").bind(r.id).all()).results.map(e => e.text);
+    expect(ev).toEqual(["From the 1.1.2 release notes", "Released in 1.1.2"]);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM pending_interest WHERE request_id = ? AND vote = 1").bind(r.id).first()).toEqual({ n: 1 });
+    expect(await (await send([notesItem()])).json()).toEqual({ created: 0, skipped: 1 });
+  });
+  it("refuses a released_in that is not a version", async () => {
+    expect((await send([notesItem({ released_in: "soon" })])).status).toBe(400);
+  });
+  it("a notes line with its own item shows once, as the item", async () => {
+    await send([notesItem()]);
+    await env.DB.prepare("INSERT INTO past_credits (name, provider, provider_id, release, kind, item) VALUES ('Davistoa', 'discord', '123456789012345678', '1.1.2', 'idea', 'Same Buttons'), ('Jason3x', 'github', '7', '1.1.2', 'code', 'ZyperOS Installer for Android')").run();
+    const t = await (await call("/board/v/1.1.2", { envOver: { VERSIONS: "1.1.2" } })).text();
+    const notes = t.match(/<section class="vnotes"[\s\S]*?<\/section>/)[0];
+    expect(notes).not.toContain("Same Buttons");
+    expect(notes).toContain("ZyperOS Installer for Android");
+    expect(t).toMatch(/<b>Same Buttons<\/b>|>Same Buttons</);
+  });
+});
+

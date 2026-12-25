@@ -15,7 +15,7 @@ describe("your page", () => {
     const [c, p] = await signedIn("joshua");
     await award(env, p, "bug_fixed", "req:1", 60);
     const h = await text(await call("/board/me", { cookie: c }));
-    expect(h).toContain("Sniffer");
+    expect(h).toContain("Barker");
     expect(h).toMatch(/60<\/b>\s*<span>bones in all/);
     expect(h).toContain("Next: <b>Fetcher</b> at 200 bones");
   });

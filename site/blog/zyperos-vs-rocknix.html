@@ -4,19 +4,20 @@ summary: ROCKNIX's 120 systems and updates over the air, beside ZyperOS's first-
 crumb: ZyperOS vs ROCKNIX
 topic: compare
 published: 2026-11-07
-updated: 2026-12-14
+updated: 2026-12-16
 image: shelf
 image_alt: A system's games as a row of covers on the ZyperOS shelf
 related: best-custom-firmware-gkd-pixel-2, zyperos-vs-rogue-os, install-custom-firmware-gkd-pixel-2
 weight: 20
+device: pixel2
 ---
-<p>ROCKNIX is a Linux distribution for many retro handhelds, and it has run on the GKD Pixel 2 since its August 2026 release. ZyperOS began on the Pixel 2, now runs on the TrimUI Brick too, and builds on ROCKNIX's work: its Pixel 2 kernel uses ROCKNIX's RK3326 patches, the Pixel 2's device tree, the U-Boot setup and the DDR clock driver. This is the two side by side on the Pixel 2, from each project's own code, docs and releases as of 1 December 2026.</p>
-<p class="note">The ZyperOS features on this page cover version 1.1.0, the latest published release. The <a href="/download/">current download page</a> always has the newest one.</p>
+<p>ROCKNIX is a Linux distribution for many retro handhelds, and it has run on the GKD Pixel 2 since its August 2026 release. ZyperOS began on the Pixel 2, now runs on the TrimUI and R36S handhelds too, and builds on ROCKNIX's work: its Pixel 2 kernel uses ROCKNIX's RK3326 patches, the Pixel 2's device tree, the U-Boot setup and the DDR clock driver. This is the two side by side on the Pixel 2, from each project's own code, docs and releases as of 1 December 2026.</p>
+<p class="note">The ZyperOS features on this page cover version 1.1.2, the latest published release. The <a href="/download/">current download page</a> always has the newest one.</p>
 
 <h2>The short answer</h2>
 <ul>
-  <li><strong>Pick ROCKNIX</strong> if you want the most systems, DraStic and PortMaster ready on the card, Bluetooth through a USB dongle, or network play and sync between devices.</li>
-  <li><strong>Pick ZyperOS</strong> if you want a card a Mac or PC can read, games sent from a phone's browser or over the USB cable, box art fetched on the handheld with no account and video previews on the shelf, updates that bring only what changed and roll back, a first-start tutorial in eight languages, and battery care such as a charge limit.</li>
+  <li><strong>Pick ROCKNIX</strong> if you want the most systems, DraStic and PortMaster ready on the card, Bluetooth through a USB dongle, or network play.</li>
+  <li><strong>Pick ZyperOS</strong> if you want a card a Mac or PC can read, games sent from a phone's browser or over the USB cable, box art fetched on the handheld with no account and video previews on the shelf, updates that bring only what changed and roll back, a first-start tutorial in ten languages, and battery care such as a charge limit.</li>
 </ul>
 
 <h2>Side by side</h2>
@@ -25,8 +26,8 @@ weight: 20
   <thead><tr><td></td><th scope="col" class="us">ZyperOS</th><th scope="col">ROCKNIX</th></tr></thead>
   <tbody>
     <tr><th scope="row">License</th><td class="us">GPL-3.0, free</td><td>GPL-2.0 for its own code</td></tr>
-    <tr><th scope="row">Latest for the Pixel 2</th><td class="us"><a href="/download/">current download page</a>; features shown for v1.1.0 (November 2026)</td><td>20261101 (November 2026)</td></tr>
-    <tr><th scope="row">Devices</th><td class="us">GKD Pixel 2 and TrimUI Brick; test cards for the TrimUI Smart Pro and the R36S</td><td>Dozens of handhelds, the R36S among them</td></tr>
+    <tr><th scope="row">Latest for the Pixel 2</th><td class="us"><a href="/download/">current download page</a>; features shown for v1.1.2 (December 2026)</td><td>20261101 (November 2026)</td></tr>
+    <tr><th scope="row">Devices</th><td class="us">TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S; R36S, its clone boards, R36S Plus, R36H and R36XX; GKD Pixel 2; Powkiddy RGB20S, BatleXP G350 and R46H</td><td>Dozens of handhelds, the R36S among them</td></tr>
     <tr><th scope="row">Systems</th><td class="us">45, and Ports</td><td>120 in its RK3326 list</td></tr>
     <tr><th scope="row">Card a Mac or PC reads</th><td class="us">[yes: exFAT games partition] exFAT</td><td>[no: The whole card is ext4, which Windows and macOS do not read] ext4</td></tr>
     <tr><th scope="row">Games over the network</th><td class="us">[yes: A web page over Wi-Fi, the handheld's own network, or the USB cable] Web page, Wi-Fi or USB cable</td><td>[yes: A web server, Samba, SFTP, and USB network or file-transfer modes] Web server, Samba, SFTP, USB</td></tr>
@@ -35,7 +36,7 @@ weight: 20
     <tr><th scope="row">RetroAchievements</th><td class="us">[yes: Sign in on the handheld; offline after a game's first start] Yes</td><td>[yes: Sign in on the handheld] Yes</td></tr>
     <tr><th scope="row">Nintendo DS</th><td class="us">DSperate built in</td><td>DraStic built in, plus DSperate, melonDS and others</td></tr>
     <tr><th scope="row">PortMaster</th><td class="us">[yes: Installed from the Ports shelf with one press, over Wi-Fi] On the shelf</td><td>[yes: Included] Included</td></tr>
-    <tr><th scope="row">Bluetooth</th><td class="us">[no: The 1.1.0 guide says the Pixel 2 has none] No</td><td>[yes: Its README lists Bluetooth audio and controllers, and its RK3326 kernel builds the USB Bluetooth driver] With a USB dongle</td></tr>
+    <tr><th scope="row">Bluetooth</th><td class="us">[no: The guide says the Pixel 2 has none] No</td><td>[yes: Its README lists Bluetooth audio and controllers, and its RK3326 kernel builds the USB Bluetooth driver] With a USB dongle</td></tr>
     <tr><th scope="row">System updates</th><td class="us">Over Wi-Fi or the USB cable: only what changed, signed, with roll back</td><td>Over the air, or a file</td></tr>
     <tr><th scope="row">Charge limit</th><td class="us">[yes: 80, 85 or 90%] 80, 85 or 90%</td><td>[unk]</td></tr>
     <tr><th scope="row">Charging screen when off</th><td class="us">[yes: The charge, the speed and the time to full] Yes</td><td>[unk]</td></tr>
@@ -52,26 +53,26 @@ weight: 20
 
 <h2>Adding games</h2>
 <p>This is the biggest practical difference. ROCKNIX expands the whole card as ext4, a Linux file system, and its docs say Windows cannot reach it; only Linux reads the card in a computer. Instead it offers many ways over the network: a simple web server, Samba, SFTP and scp, and over the Pixel 2's USB-C port a network mode or a file-transfer mode. Its FAQ notes that SSH and Samba are off by default in release builds.</p>
-<p>ZyperOS formats its games space as exFAT, so the card opens on a Mac or PC. Over Wi-Fi or the USB cable it opens one web page in any browser, behind a PIN, with no app; with no network around, the handheld makes its own for your phone, and an upload that loses Wi-Fi goes on where it stopped. <a href="/blog/add-games-gkd-pixel-2/">The adding games guide</a> shows it.</p>
+<p>ZyperOS formats its games space as exFAT, so the card opens on a Mac or PC. Over Wi-Fi or the USB cable it opens one web page in any browser, behind a PIN, with no app; with no network around, the handheld makes its own for your phone, and an upload that loses Wi-Fi goes on where it stopped. <a href="/blog/zyperos-add-games/">The adding games guide</a> shows it.</p>
 <p>Moving over from ROCKNIX? Copy its <code>roms</code> folders onto the ZyperOS card as they are. Its folder names, such as <code>nds</code>, <code>psx</code> and <code>megadrive</code>, and every other name it uses for a system ZyperOS has, are read as ZyperOS's own systems, and the covers, video snaps, names, details and favorites it left show on the shelf with no new scrape. The folders still work in ROCKNIX.</p>
 
 <h2>Box art and achievements</h2>
 <p>ROCKNIX's scraper is built in and uses ScreenScraper, which needs an account; it brings images, videos and manuals. ZyperOS asks libretro's collection with no account, ScreenScraper with one, and SteamGridDB with your key for homebrew and hacks, and it can turn a cover into a few seconds of video. Its <strong>MENU &gt; Downloads</strong> page gets covers, video snaps, names, achievements and cheats in one go. Both sign in to RetroAchievements on the handheld. ZyperOS keeps a game's achievements on the card after its first start, so it works offline and sends unlocks later.</p>
 
 <h2>Nintendo DS and PortMaster</h2>
-<p>ROCKNIX's RK3326 builds include DraStic, the default for the DS in its RK3326 list, along with melonDS, DeSmuME, SkyEmu and DSperate, and they include PortMaster. ZyperOS ships DSperate with three screen layouts, a d-pad stylus and a language you pick for each game. ZyperOS installs PortMaster from its Ports shelf with one press, over Wi-Fi, from PortMaster's own releases, and PortMaster updates itself after that; ZyperOS's in-game menu opens over every port. See <a href="/blog/nintendo-ds-gkd-pixel-2/">the DS guide</a> and <a href="/blog/portmaster-gkd-pixel-2/">the PortMaster guide</a>.</p>
+<p>ROCKNIX's RK3326 builds include DraStic, the default for the DS in its RK3326 list, along with melonDS, DeSmuME, SkyEmu and DSperate, and they include PortMaster. ZyperOS ships DSperate with three screen layouts, a d-pad stylus and a language you pick for each game. ZyperOS installs PortMaster from its Ports shelf with one press, over Wi-Fi, from PortMaster's own releases, and PortMaster updates itself after that; ZyperOS's in-game menu opens over every port. See <a href="/blog/zyperos-nintendo-ds/">the DS guide</a> and <a href="/blog/zyperos-portmaster/">the PortMaster guide</a>.</p>
 
 <h2>Wi-Fi and Bluetooth</h2>
-<p>The Pixel 2 has no radio of its own, so both need a USB adapter for Wi-Fi. ROCKNIX's RK3326 kernel builds many USB Wi-Fi drivers, Realtek's newer rtw88 and rtw89 among them, though it publishes no list of adapters tested on the Pixel 2. It also builds the driver for USB Bluetooth dongles, and its README lists Bluetooth audio and controllers; no source I read says a dongle was tried on the Pixel 2. ZyperOS's kernel builds nearly every USB Wi-Fi driver of its Linux, rtw88 and rtw89 among them, and the RTL8188EU family, tested with the TP-Link TL-WN725N, on Realtek's own driver. Of those, ROCKNIX's RK3326 config leaves out MediaTek's MT7921AU and MT7925U, Realtek's RTL8852AU, RTL8852CU and RTL8192DU, Redpine's RS9113 and Broadcom's USB chips; it builds three ZyperOS leaves out, the Prism54 USB driver, whose firmware is not in that collection, the second Marvell 88W8388 driver and ath10k's unfinished USB part. ZyperOS 1.1.0 has no Bluetooth on the Pixel 2, but an Android phone's USB tethering gives the Pixel 2 the phone's internet with no adapter at all. <a href="/blog/gkd-pixel-2-wifi-adapter/">The Wi-Fi guide</a> has the details.</p>
+<p>The Pixel 2 has no radio of its own, so both need a USB adapter for Wi-Fi. ROCKNIX's RK3326 kernel builds many USB Wi-Fi drivers, Realtek's newer rtw88 and rtw89 among them, though it publishes no list of adapters tested on the Pixel 2. It also builds the driver for USB Bluetooth dongles, and its README lists Bluetooth audio and controllers; no source I read says a dongle was tried on the Pixel 2. ZyperOS's kernel builds nearly every USB Wi-Fi driver of its Linux, rtw88 and rtw89 among them, and the RTL8188EU family, tested with the TP-Link TL-WN725N, on Realtek's own driver. Of those, ROCKNIX's RK3326 config leaves out MediaTek's MT7921AU and MT7925U, Realtek's RTL8852AU, RTL8852CU and RTL8192DU, Redpine's RS9113 and Broadcom's USB chips; it builds three ZyperOS leaves out, the Prism54 USB driver, whose firmware is not in that collection, the second Marvell 88W8388 driver and ath10k's unfinished USB part. ZyperOS has no Bluetooth on the Pixel 2, but an Android phone's USB tethering gives the Pixel 2 the phone's internet with no adapter at all. <a href="/blog/zyperos-wifi-adapter/">The Wi-Fi guide</a> has the details.</p>
 
 <h2>Battery</h2>
-<p>ROCKNIX's Pixel 2 settings turn on a battery script for its side lights: a red light at 10% or less, one to four green lights for the level, and a blinking light while charging. It powers the handheld off when the measured voltage stays at or under 3.4 V. ZyperOS's side lights show the battery too, plus volume, finished transfers and achievements, each on or off. It adds a charge limit, a charging screen while off, a warning before it gets hot, and a battery health in <strong>MENU &gt; About</strong> that it measures after a full charge. <a href="/blog/gkd-pixel-2-battery-charge-limit/">The battery guide</a> shows them.</p>
+<p>ROCKNIX's Pixel 2 settings turn on a battery script for its side lights: a red light at 10% or less, one to four green lights for the level, and a blinking light while charging. It powers the handheld off when the measured voltage stays at or under 3.4 V. ZyperOS's side lights show the battery too, plus volume, finished transfers and achievements, each on or off. It adds a charge limit, a charging screen while off, a warning before it gets hot, and a battery health in <strong>MENU &gt; About</strong> that it measures after a full charge. <a href="/blog/zyperos-battery-care/">The battery guide</a> shows them.</p>
 
 <h2>Updates</h2>
 <p>ROCKNIX updates over the air from its menu, or from a <code>.tar</code> file you copy over. ZyperOS's System Update downloads only what changed, checks its signature, writes it into a second system slot, and goes back by itself if the new version fails to start. Without Wi-Fi, the File Transfer page brings it over the USB cable.</p>
 
 <h2>Which one to pick</h2>
-<p>ROCKNIX is the broader system: more systems, more handhelds and more ways to connect, Bluetooth, network play and sync between devices among them. ZyperOS is narrower, made for the Pixel 2 and the TrimUI Brick, with the polish that allows: a first-start tutorial in eight languages, a card your computer reads, transfers from a phone, covers and previews on the device, and care for the battery. If you can, try both: each one is a card, and the Pixel 2 starts whichever is in it.</p>
+<p>ROCKNIX is the broader system: more systems, more handhelds and more ways to connect, Bluetooth and network play among them. ZyperOS is narrower, made for fewer handhelds, with the polish that allows: a first-start tutorial in ten languages, a card your computer reads, transfers from a phone, covers and previews on the device, and care for the battery. If you can, try both: each one is a card, and the Pixel 2 starts whichever is in it.</p>
 
 <h2>Sources</h2>
 <ol class="sources">
@@ -79,6 +80,6 @@ weight: 20
   <li>ROCKNIX releases <a href="https://github.com/ROCKNIX/distribution/releases/tag/20261101">20261101</a> (the latest, and its list of handhelds), <a href="https://github.com/ROCKNIX/distribution/releases/tag/20261001">20261001</a> and <a href="https://github.com/ROCKNIX/distribution/releases/tag/20260801">20260801</a>.</li>
   <li>rocknix.org at <a href="https://github.com/ROCKNIX/rocknix.org/tree/9a4469dd4805c6ae308db960f3c07be5b4909a03">9a4469d</a>: <a href="https://rocknix.org/play/install/">Install</a>, <a href="https://rocknix.org/play/add-games/">Adding games</a>, <a href="https://rocknix.org/faqs/">FAQ</a>, <a href="https://rocknix.org/configure/scraper/">Scraper</a>, <a href="https://rocknix.org/play/retro-achievements/">RetroAchievements</a>, <a href="https://rocknix.org/play/update/">Updates</a>.</li>
   <li>ROCKNIX Image Burner <a href="https://github.com/ROCKNIX/ImageBurner/releases/tag/1.0.2">1.0.2</a> and <a href="https://releases.rocknix.org/imageburner">its list of images</a>, which names the GKD Pixel 2.</li>
-  <li>ZyperOS 1.1.0: its <a href="https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.0">release notes</a> and <a href="https://github.com/tarikbc/ZyperOS/tree/v1.1.0">source</a>.</li>
+  <li>ZyperOS 1.1.2: its <a href="https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.2">release notes</a> and <a href="https://github.com/tarikbc/ZyperOS/tree/v1.1.2">source</a>.</li>
 </ol>
 <p class="meta">Read on 1 December 2026. Where ROCKNIX's docs and its build files differ, as on the DS default, this follows the build files.</p>

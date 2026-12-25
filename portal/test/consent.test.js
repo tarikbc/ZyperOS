@@ -40,6 +40,7 @@ describe("the consent page", () => {
     const client = await register("Claude Code");
     const [c] = await signedIn("joshua");
     const { html } = await consentPage(c, client);
+    expect(html).not.toContain('name="approve_now"');
     expect(html).toContain('<section class="idcard">');
     expect(html).toContain("<h1>Claude Code</h1>");
     expect(html).toContain('<span class="hostb">localhost:5555</span>');
@@ -54,6 +55,7 @@ describe("the consent page", () => {
     expect(html).not.toContain("You are a maintainer");
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
     expect((await consentPage(m, client)).html).toContain("<b>You are a maintainer</b>It acts with your role. Its public changes wait as drafts until you approve them here.");
+    expect((await consentPage(m, client)).html).toMatch(/<input type="checkbox" role="switch" name="approve_now" value="1"(?![^>]*checked)/);
   });
   it("names a web address as one, not as a program on this computer", async () => {
     const { consentBody } = await import("../src/oauth/consent.js");

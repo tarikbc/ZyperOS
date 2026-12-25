@@ -1,0 +1,62 @@
+title: What's New in ZyperOS 1.1.2: Sync and More Handhelds
+description: ZyperOS 1.1.2 brings Sync for your saves, runs on more handhelds, reads a second card of games, and has an installer for Android phones.
+summary: Sync for your saves, more handhelds, a second card for games, an Android installer, and what else 1.1.2 brings.
+crumb: ZyperOS 1.1.2
+topic: story
+published: 2026-12-18
+updated: 2026-12-18
+image: sync
+image_alt: ZyperOS Sync's Devices page: a Smart Pro up to date, a PC seen 9 minutes ago, and a Pixel 2 syncing through the PC
+related: zyperos-sync, install-custom-firmware-r36s, zyperos-guide
+weight: 10
+---
+<p>ZyperOS 1.1.2 is one of the biggest updates so far. Your saves follow you from one handheld to the next, ZyperOS runs on a lot more handhelds, a second microSD card can hold your games, and your phone can write the card. Here is what it brings, and how to get it.</p>
+
+<h2>Sync: your saves on every handheld</h2>
+<p>Leave a game on one handheld, pick up another, and go on from there. Sync keeps your saves, your save states and the settings you pick the same on your handhelds, your phone and your computer. It runs on Syncthing, so your devices talk to each other directly, encrypted, with no server and no account.</p>
+<figure class="shot small"><img src="/img/sync.png" alt="ZyperOS Sync's Devices page: a Smart Pro up to date, a PC seen 9 minutes ago, and a Pixel 2 syncing through the PC"><figcaption>Sync's Devices page, on a TrimUI Brick.</figcaption></figure>
+<p>A game's save goes as the game ends, and a newer one comes before a game starts. Sync rests while you play, so it costs no frames. You can leave a Mario Kart DS race on a GKD Pixel 2 and finish it on an R36S, or the other way round. Turn it on in <strong>MENU &gt; Connections &gt; Sync</strong>, and <a href="/blog/zyperos-sync/">the Sync guide</a> shows each step.</p>
+
+<h2>More handhelds</h2>
+<p>ZyperOS now runs on these handhelds, each from its own microSD card:</p>
+<ul>
+  <li><strong>TrimUI:</strong> the Brick, the Brick Pro (TG4040), the Smart Pro, and the Smart Pro S, a new chip for ZyperOS with an image of its own.</li>
+  <li><strong>The R36S and more of its family:</strong> the R36S Plus with its square screen, the R36H, the R46H, the R36XX, the Powkiddy RGB20S, and clone boards such as the K36, the R36 Ultra, the Soy Sauce boards and the R36S-V12 clones.</li>
+  <li><strong>GKD:</strong> the Pixel 2, where ZyperOS began.</li>
+  <li><strong>More:</strong> the BatleXP G350 and the Anbernic RG35XX SP, each with an image of its own.</li>
+</ul>
+<p>ZyperOS Installer asks which handheld you have, and on the R36S which board, and writes the card for it. To move a card to another handheld, run <strong>Update card</strong> in the installer and pick the new one: your games and saves stay. A few of the R36S family don't run it yet, such as the R36H ProMax and the R50H. <a href="/handhelds/">Every handheld's page</a> says what works on it.</p>
+
+<h2>A second card for games</h2>
+<p>On a handheld with two card slots, such as the R36S and the G350, a games card in the second slot joins your library, its games on the shelves beside the system card's. A card from another system is read as it is, and nothing on it is moved or renamed. Covers, videos, achievements and cheats come for its games too, and its ports start right from it.</p>
+
+<h2>ZyperOS Installer for Android</h2>
+<p>No computer? ZyperOS Installer for Android, by Jason3x, writes the card from your phone with a USB card reader. It has <strong>Erase and install</strong>, <strong>Update card</strong> and <strong>Image file</strong>, with the same steps and checks as the installer for your computer.</p>
+
+<h2>More ports, and nearly any Wi-Fi adapter</h2>
+<ul>
+  <li><strong>Many more ports start:</strong> PortMaster's 32-bit ports and ports that ask for desktop OpenGL on the Pixel 2, the R36S's card and the G350, and .NET ports such as Stardew Valley.</li>
+  <li><strong>TrimUI's newer GPU driver</strong> on the Brick, the Brick Pro and the Smart Pro: ports like the Super Mario Galaxy port run on the Smart Pro, and God of War and Final Fantasy Tactics on the PSP no longer crash.</li>
+  <li><strong>Nearly every USB Wi-Fi adapter</strong> works on the Pixel 2, the G350 and every handheld the R36S's card runs, Wi-Fi 6 and Wi-Fi 7 among them. One that first shows up as a CD drive switches itself to Wi-Fi.</li>
+</ul>
+
+<h2>The handheld in your hands</h2>
+<ul>
+  <li><strong>LED Lights:</strong> the TrimUI handhelds' lights take a color, an effect and a brightness, and the R36S's light can be red at rest.</li>
+  <li><strong>FN Switch:</strong> on the TrimUI handhelds, the switch does the job you pick: Mute, Fast Forward, Night Mode, Lights Off or Wi-Fi Off.</li>
+  <li><strong>The battery:</strong> its percentage, the time left, or both, inside its icon.</li>
+  <li><strong>MENU Button:</strong> pick the button that opens MENU: its own key, R3, L3 or SELECT held.</li>
+  <li><strong>Same Buttons:</strong> two players on one handheld, in games that take turns.</li>
+  <li><strong>POWER with music on:</strong> a click locks the screen and the music goes on.</li>
+  <li><strong>Tiếng Việt and 한국어:</strong> Vietnamese and Korean, ZyperOS's ninth and tenth languages.</li>
+</ul>
+
+<h2>Bugs and ideas</h2>
+<p>Bugs and ideas go on <a href="https://zyperos.com/board">the ZyperOS Board</a> now. On the handheld, <strong>MENU &gt; About &gt; Report a Bug</strong> shows a code your phone scans, with your handheld and version already filled in, and online it sends the handheld's logs with it. <strong>Suggest an Idea</strong> is right beside it.</p>
+
+<h2>Updating from 1.1.1</h2>
+<p><strong>MENU &gt; System Update</strong> offers 1.1.2 over Wi-Fi. With no Wi-Fi, <strong>Update card</strong> in ZyperOS Installer 1.1.2 updates the card and keeps your games, music and saves. System Update does not change the card's boot files, so run <strong>Update card</strong> once too for the Wi-Fi fix at the start on a Brick or a Smart Pro, and for the light's other color on an R36S.</p>
+<p>Everything that changed is in <a href="https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.2">the release notes</a>.</p>
+
+<h2>Thank you</h2>
+<p>To the people who built parts of this release: Jason3x for ZyperOS Installer for Android, vibeveloper (with nbsimmons's findings) for the BatleXP G350, foxp4v for the Powkiddy RGB20S, mroemore for the Anbernic RG35XX SP and JustPoweredOn for Korean. To fededonna, who tested every step of the Smart Pro S, and to everyone on <a href="https://discord.gg/Ust8sE22Tm">the ZyperOS Discord</a> who asked for something or sent a report. And to Eric Reinsmidt: ZyperOS is built on his TortOS, plastron and Diatom.</p>

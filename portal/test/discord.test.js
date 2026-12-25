@@ -44,11 +44,11 @@ describe("roles", () => {
     await syncRole(E(), null, p);
     expect(memberRoles.D1).toEqual(["R1"]);
   });
-  it("Pup and Sniffer get no role, and a block takes every Board role away", async () => {
+  it("Pup and Barker get no role, and a block takes every Board role away", async () => {
     await makeRoles(E());
     const p = await withDiscord("joshua", "D1");
     memberRoles.D1 = ["R2", "R4", "TESTER"];
-    await env.DB.prepare("UPDATE people SET rank_role = 'Sniffer', blocked = 1 WHERE id = ?").bind(p).run();
+    await env.DB.prepare("UPDATE people SET rank_role = 'Barker', blocked = 1 WHERE id = ?").bind(p).run();
     await syncRole(E(), null, p);
     expect(memberRoles.D1).toEqual(["TESTER"]);
   });

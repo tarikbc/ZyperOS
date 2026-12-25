@@ -107,3 +107,35 @@ describe("approve", () => {
     expect(JSON.stringify(await ev.next())).toContain("still waits");
   });
 });
+
+describe("approving through the MCP (a maintainer's own switch)", () => {
+  async function drafted(opts) {
+    const [m, mid] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    const tok = await toolToken(m, opts);
+    const s = await session(tok);
+    const id = await request({ status: "accepted" });
+    await tool(tok, s.id, "comment", { id, body: "Fixed in rc.4." });
+    return { m, mid, tok, sid: s.id, draft: (await one("SELECT id FROM mcp_drafts")).id };
+  }
+  it("with Approve without the browser on, approve runs the draft at once, and says it came through the MCP", async () => {
+    const { tok, sid, draft } = await drafted({ approveNow: true });
+    const r = await tool(tok, sid, "approve", { draft });
+    expect(JSON.stringify(r)).toContain("Done");
+    expect((await one("SELECT body FROM comments")).body).toBe("Fixed in rc.4.");
+    expect(await one("SELECT status, approved_via FROM mcp_drafts WHERE id = ?", draft)).toEqual({ status: "done", approved_via: "mcp" });
+  });
+  it("without it, approve only opens the page, as before; the browser's approval says so", async () => {
+    const { m, tok, sid, draft } = await drafted({ approve: true });
+    const r = await tool(tok, sid, "approve", { draft });
+    expect(JSON.stringify(r)).toContain(`/board/inbox/sessions/${draft}/approve`);
+    expect(await one("SELECT COUNT(*) AS n FROM comments")).toEqual({ n: 0 });
+    await call(`/board/inbox/sessions/${draft}`, { method: "POST", cookie: m, form: { action: "approve" } });
+    expect(await one("SELECT approved_via FROM mcp_drafts WHERE id = ?", draft)).toEqual({ approved_via: "browser" });
+  });
+  it("only a maintainer sees the switch, and a non-maintainer's ask for it is ignored", async () => {
+    const [c] = await signedIn("joshua");
+    const tok = await toolToken(c, { approveNow: true });
+    expect((await one("SELECT scope FROM mcp_grants ORDER BY created_at DESC LIMIT 1")).scope).toBe("board:read board:write");
+  });
+});
+

@@ -4,19 +4,20 @@ summary: Two young systems: plumOS's 86 systems and A/B updates from a file, bes
 crumb: ZyperOS vs plumOS
 topic: compare
 published: 2026-11-07
-updated: 2026-12-09
+updated: 2026-12-16
 image: menu
 image_alt: The ZyperOS menu, with its settings for the device
-related: best-custom-firmware-gkd-pixel-2, zyperos-vs-tortos, gkd-pixel-2-wifi-adapter
+related: best-custom-firmware-gkd-pixel-2, zyperos-vs-tortos, zyperos-wifi-adapter
 weight: 50
+device: pixel2
 ---
-<p>plumOS Pixel2, by game-de-it, and ZyperOS are two young systems for the GKD Pixel 2. plumOS Pixel2 is made for the Pixel 2 alone, and game-de-it makes other editions of plumOS for other handhelds; ZyperOS runs on the Pixel 2 and the TrimUI Brick. plumOS says its Pixel 2 edition is still in testing, and this comparison covers ZyperOS 1.1.0. They took different roads: plumOS keeps the stock firmware's boot path and kernel and replaces everything above them, while ZyperOS brings its own Linux. This is the two side by side on the Pixel 2, from each project's own code, docs and releases as of 1 December 2026.</p>
-<p class="note">The ZyperOS features on this page cover version 1.1.0, the latest published release. The <a href="/download/">current download page</a> always has the newest one.</p>
+<p>plumOS Pixel2, by game-de-it, and ZyperOS are two young systems for the GKD Pixel 2. plumOS Pixel2 is made for the Pixel 2 alone, and game-de-it makes other editions of plumOS for other handhelds; ZyperOS runs on the Pixel 2 and many more handhelds. plumOS says its Pixel 2 edition is still in testing, and this comparison covers ZyperOS 1.1.2. They took different roads: plumOS keeps the stock firmware's boot path and kernel and replaces everything above them, while ZyperOS brings its own Linux. This is the two side by side on the Pixel 2, from each project's own code, docs and releases as of 1 December 2026.</p>
+<p class="note">The ZyperOS features on this page cover version 1.1.2, the latest published release. The <a href="/download/">current download page</a> always has the newest one.</p>
 
 <h2>The short answer</h2>
 <ul>
   <li><strong>Pick plumOS</strong> if you want more systems today, home computers and Pyxel games among them, DraStic and PortMaster built in, a list of tested dual-band Wi-Fi adapters, and A/B system updates you can install from a file. Its v0.1.5 image is out, though its project says that new card image still needs its own boot test on a real Pixel 2.</li>
-  <li><strong>Pick ZyperOS</strong> if you want to send games over the USB cable or from a phone's browser, System Update over Wi-Fi, box art and video previews on the handheld, RetroAchievements, cheats, rumble, and battery care such as a charge limit. It also runs on the TrimUI Brick.</li>
+  <li><strong>Pick ZyperOS</strong> if you want to send games over the USB cable or from a phone's browser, System Update over Wi-Fi, box art and video previews on the handheld, RetroAchievements, cheats, rumble, and battery care such as a charge limit. It also runs on the TrimUI and R36S handhelds.</li>
 </ul>
 
 <h2>Side by side</h2>
@@ -25,8 +26,8 @@ weight: 50
   <thead><tr><td></td><th scope="col" class="us">ZyperOS</th><th scope="col">plumOS Pixel2</th></tr></thead>
   <tbody>
     <tr><th scope="row">License</th><td class="us">GPL-3.0, free</td><td>MIT for its own code, free</td></tr>
-    <tr><th scope="row">Latest</th><td class="us"><a href="/download/">current download page</a>; features shown for v1.1.0 (November 2026)</td><td>v0.1.5 (November 2026), in testing</td></tr>
-    <tr><th scope="row">Devices</th><td class="us">GKD Pixel 2 and TrimUI Brick; test cards for the TrimUI Smart Pro and the R36S</td><td>GKD Pixel 2 only; other plumOS editions for other handhelds</td></tr>
+    <tr><th scope="row">Latest</th><td class="us"><a href="/download/">current download page</a>; features shown for v1.1.2 (December 2026)</td><td>v0.1.5 (November 2026), in testing</td></tr>
+    <tr><th scope="row">Devices</th><td class="us">TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S; R36S, its clone boards, R36S Plus, R36H and R36XX; GKD Pixel 2; Powkiddy RGB20S, BatleXP G350 and R46H</td><td>GKD Pixel 2 only; other plumOS editions for other handhelds</td></tr>
     <tr><th scope="row">Kernel</th><td class="us">Linux 7.1.2, with ROCKNIX's patches</td><td>The stock firmware's Linux 5.10.198</td></tr>
     <tr><th scope="row">Systems</th><td class="us">45, and Ports</td><td>86 in its list</td></tr>
     <tr><th scope="row">Saturn</th><td class="us">[yes: A Saturn shelf, though on the Pixel 2 Virtua Fighter 2 still runs below full speed] Yes</td><td>[no: Left out on purpose: its docs say the RK3326 is too slow for it] No</td></tr>
@@ -40,7 +41,7 @@ weight: 50
     <tr><th scope="row">Nintendo DS</th><td class="us">DSperate built in</td><td>DraStic, built in</td></tr>
     <tr><th scope="row">PortMaster</th><td class="us">[yes: Installed from the Ports shelf with one press, over Wi-Fi] On the shelf</td><td>[yes: Included, with a compatibility layer that checks a port the first time it starts after a change] Included</td></tr>
     <tr><th scope="row">Rumble</th><td class="us">[yes: On the Pixel 2, in the Dreamcast, PlayStation, Game Boy Color and Nintendo 64 games that use it] Yes</td><td>[unk]</td></tr>
-    <tr><th scope="row">Tested Wi-Fi adapters</th><td class="us">TP-Link TL-WN725N (RTL8188EUS)</td><td>UGREEN AC650 and other RTL8811CU / RTL8821CU, and RTL8188EU</td></tr>
+    <tr><th scope="row">Tested Wi-Fi adapters</th><td class="us">TP-Link TL-WN725N (RTL8188EUS), Edimax EW-7822ULC (RTL8822BU), and RTL8821CU and RTL8723BU adapters</td><td>UGREEN AC650 and other RTL8811CU / RTL8821CU, and RTL8188EU</td></tr>
     <tr><th scope="row">System updates</th><td class="us">Over Wi-Fi or the USB cable: only what changed, signed, A/B with roll back</td><td>A signed file you copy to the card, A/B with roll back</td></tr>
     <tr><th scope="row">Charging screen when off</th><td class="us">[yes: ZyperOS's own: the charge, the speed and the time to full] Yes</td><td>[yes: The stock charging screen, after a shutdown on a charger] Yes</td></tr>
     <tr><th scope="row">Charge limit</th><td class="us">[yes: 80, 85 or 90%] Yes</td><td>[unk]</td></tr>
@@ -63,28 +64,28 @@ weight: 50
 
 <h2>Adding games</h2>
 <p>Both make a games space a Mac or PC reads: FAT32 on plumOS, exFAT on ZyperOS. Over a network, plumOS offers SSH and SFTP, on by default with a public first password its docs tell you to change, and FTP and Samba, which you turn on. Its docs say release images ship no USB mode, so there is no transfer over the cable.</p>
-<p>ZyperOS opens one web page in any browser, behind a PIN, over Wi-Fi or over the USB cable, and with no network around the handheld makes its own for your phone. <a href="/blog/add-games-gkd-pixel-2/">The adding games guide</a> shows it.</p>
+<p>ZyperOS opens one web page in any browser, behind a PIN, over Wi-Fi or over the USB cable, and with no network around the handheld makes its own for your phone. <a href="/blog/zyperos-add-games/">The adding games guide</a> shows it.</p>
 
 <h2>Wi-Fi</h2>
-<p>Neither can charge and use a Wi-Fi adapter at once without extra hardware, since the Pixel 2 has one USB-C port; plumOS's README says so too. plumOS lists the adapters it has validated: the UGREEN AC650 and other RTL8811CU and RTL8821CU adapters, with a driver it builds for them, and older RTL8188EU adapters on the stock driver, which its own test, with one adapter and one access point, found too slow for big transfers. ZyperOS is tested with the TP-Link TL-WN725N, an RTL8188EUS, which can also be the handheld's own network; its kernel has the RTL8811CU's and RTL8821CU's driver too (rtw88's), not tested yet. <a href="/blog/gkd-pixel-2-wifi-adapter/">The Wi-Fi guide</a> has the details.</p>
+<p>Neither can charge and use a Wi-Fi adapter at once without extra hardware, since the Pixel 2 has one USB-C port; plumOS's README says so too. plumOS lists the adapters it has validated: the UGREEN AC650 and other RTL8811CU and RTL8821CU adapters, with a driver it builds for them, and older RTL8188EU adapters on the stock driver, which its own test, with one adapter and one access point, found too slow for big transfers. ZyperOS is tested with the TP-Link TL-WN725N, an RTL8188EUS, which can also be the handheld's own network. RTL8821CU adapters, on rtw88's driver, join networks and make that network too, and RTL8822BU and RTL8723BU adapters join networks. <a href="/blog/zyperos-wifi-adapter/">The Wi-Fi guide</a> has the details.</p>
 
 <h2>Box art, achievements and video</h2>
 <p>plumOS's Scraping app downloads box art, title screens or screenshots from libretro's thumbnails, with no account. Its system list turns scraping on for cartridge systems such as the NES and the Game Boy Advance, and off for the disc systems, the arcade sets, the Nintendo 64 and the DS. ZyperOS asks libretro, ScreenScraper with an account, and SteamGridDB with your key, all from one Downloads page in 1.1.0, and can play a few seconds of a game in place of its cover. ZyperOS signs in to RetroAchievements on the handheld; I found no source on RetroAchievements in plumOS. ZyperOS's MP4 plays videos and audiobooks as well as music.</p>
 
 <h2>DS and PortMaster</h2>
-<p>plumOS runs the DS on standalone DraStic, which it includes, with its menus on FN and SELECT or START. It includes PortMaster with a compatibility layer that checks a port the first time it starts after a change. ZyperOS ships DSperate. It installs PortMaster from its Ports shelf with one press, over Wi-Fi, and runs its ports there. See <a href="/blog/nintendo-ds-gkd-pixel-2/">the DS guide</a> and <a href="/blog/portmaster-gkd-pixel-2/">the PortMaster guide</a>.</p>
+<p>plumOS runs the DS on standalone DraStic, which it includes, with its menus on FN and SELECT or START. It includes PortMaster with a compatibility layer that checks a port the first time it starts after a change. ZyperOS ships DSperate. It installs PortMaster from its Ports shelf with one press, over Wi-Fi, and runs its ports there. See <a href="/blog/zyperos-nintendo-ds/">the DS guide</a> and <a href="/blog/zyperos-portmaster/">the PortMaster guide</a>.</p>
 
 <h2>Updates</h2>
 <p>Both write a new system into a second slot and keep the one before, so a failed update can go back. On plumOS you copy a signed update file to the card's <code>updates</code> folder, by card reader or over the network, and start it from System Settings. Its update from v0.1.4 to v0.1.5 was a file of about 5 MB that changed 11 files and kept settings, games, saves, Wi-Fi and PortMaster ports; older versions need a fresh card. ZyperOS's System Update downloads it over Wi-Fi, only what changed, and checks its signature, or the File Transfer page brings it over the USB cable.</p>
 
 <h2>Which one to pick</h2>
-<p>plumOS has more systems, home computers and Pyxel among them, DraStic and PortMaster ready, and a wider list of tested Wi-Fi adapters, and game-de-it makes plumOS for other handhelds too. ZyperOS has transfers and updates over the USB cable and from a phone, more on the handheld itself, from achievements and cheats to rumble, and battery care, and it runs on the TrimUI Brick as well. Both are young, so expect changes in either. Each one is a card: try both.</p>
+<p>plumOS has more systems, home computers and Pyxel among them, DraStic and PortMaster ready, and game-de-it makes plumOS for other handhelds too. ZyperOS has transfers and updates over the USB cable and from a phone, more on the handheld itself, from achievements and cheats to rumble, and battery care, and it runs on the TrimUI and R36S handhelds as well. Both are young, so expect changes in either. Each one is a card: try both.</p>
 
 <h2>Sources</h2>
 <ol class="sources">
   <li>plumOS Pixel2 at <a href="https://github.com/game-de-it/plumOS-pixel2_v2/tree/19e135ba996de5d7b7a7ea915edca5eadc43d225">19e135b</a>: <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/README.md">README</a>, <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/docs/user/install.md">install</a>, <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/docs/user/storage.md">storage</a>, <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/docs/user/network.md">network</a>, <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/docs/configuration/connectivity.md">connectivity</a>, <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/docs/user/scraping.md">scraping</a>, <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/docs/user/updates.md">updates</a>, <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/docs/user/operation.md">operation</a>, <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/docs/user/emulators.md">emulators</a>, <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/docs/developer/frontend-emulators.md">frontend and emulators</a> (PortMaster's compatibility layer), the <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/package/frontend-pixel2/systems.json">system list</a>, the <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/package/frontend-pixel2/scraper-sources.tsv">scraper's sources</a>, and its <a href="https://github.com/game-de-it/plumOS-pixel2_v2/blob/19e135ba996de5d7b7a7ea915edca5eadc43d225/docs/validation/2026-08-17-pixel2-usb-wifi-throughput.md">Wi-Fi throughput note</a>.</li>
   <li>plumOS Pixel2 releases <a href="https://github.com/game-de-it/plumOS-pixel2_v2/releases/tag/v0.1.5">v0.1.5</a> and <a href="https://github.com/game-de-it/plumOS-pixel2_v2/releases/tag/v0.1.4">v0.1.4</a>.</li>
   <li>The plumOS website's <a href="https://game-de-it.github.io/plumOS-web/devices/">device catalog</a>, at <a href="https://github.com/game-de-it/plumOS-web/blob/db0ae7da926fc1e4d12b117d006d0141070bec5e/projects.js">db0ae7d</a>: the Pixel 2 edition and the other handhelds.</li>
-  <li>ZyperOS 1.1.0: its <a href="https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.0">release notes</a> and <a href="https://github.com/tarikbc/ZyperOS/tree/v1.1.0">source</a>, and plastron's <a href="https://github.com/tarikbc/ZyperOS/blob/v1.1.0/plastron/buildroot/configs/px2_defconfig">px2_defconfig</a> (Linux 7.1.2).</li>
+  <li>ZyperOS 1.1.2: its <a href="https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.2">release notes</a> and <a href="https://github.com/tarikbc/ZyperOS/tree/v1.1.2">source</a>, and plastron's <a href="https://github.com/tarikbc/ZyperOS/blob/v1.1.2/plastron/buildroot/configs/px2_defconfig">px2_defconfig</a> (Linux 7.1.2).</li>
 </ol>
 <p class="meta">Read on 1 December 2026.</p>

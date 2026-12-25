@@ -1,0 +1,52 @@
+# A pull request from outside the project with no ZyperOS Board item
+# ("Fixes zyperos.com/board/123") gets one friendly comment that points to
+# the Board, so everyone can see what is being worked on. Once per pull
+# request; the Board's review queue lists the ones still without an item.
+#
+# pull_request_target runs this file as it is on main, with a token that may
+# comment; it never checks out or runs the pull request's code, and the
+# description is read only from an environment variable.
+#
+# GitHub blocks pull_request_target on a public repository unless an Actions
+# policy allows the event (Settings > Actions > Policies). Without one, every
+# run ends in startup_failure and nobody gets the comment. The repository's
+# policy allows it for this file only.
+name: board item
+
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  ask:
+    if: >-
+      github.event.pull_request.user.type != 'Bot' &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Point to the Board once, when no item is linked
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ github.event.pull_request.body }}
+          N: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          WHO: ${{ github.event.pull_request.user.login }}
+        run: |
+          if printf '%s\n' "$BODY" | grep -Eiq '^[[:space:]]*(fixes|part of)[[:space:]]+(https?://)?zyperos\.com/board/[0-9]+'; then
+            echo "It links a Board item."; exit 0
+          fi
+          if gh api "repos/$REPO/issues/$N/comments" --paginate --jq '.[].body' | grep -q 'zyperos-board-item'; then
+            echo "Asked already."; exit 0
+          fi
+          {
+            printf 'Thanks for this, @%s!!\n\n' "$WHO"
+            printf 'All the work on ZyperOS goes through the ZyperOS Board (https://zyperos.com/board), so everyone can see what is being worked on and nobody builds the same thing twice.\n\n'
+            printf 'If an item there is what this does, add its line to the description, on its own line:\n\n'
+            printf '```\nFixes zyperos.com/board/123\n```\n\n'
+            printf '("Part of" when it does only part of it.) No item yet? Post one at https://zyperos.com/board/new, then add its line: the Board item check waits for it. Sign in to the Board with this GitHub account so the bones for it are yours.\n\n'
+            printf '<!-- zyperos-board-item -->\n'
+          } > comment.md
+          gh pr comment "$N" --repo "$REPO" --body-file comment.md
