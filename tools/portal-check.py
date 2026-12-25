@@ -852,6 +852,28 @@ def time_left_and_stop(page, server, card):
           'and the batch went: ' + page.js(JOBS))
     page.js("fresh()")
 
+    # A name the folder has: the page asks before anything goes, and enqueue
+    # waits for the answer, so these do not wait for enqueue
+    asked = "!document.getElementById('dialog').hidden"
+    words = "[document.getElementById('dlghead').textContent, document.getElementById('dlgtext').textContent]"
+    (nes / 'Taken.nes').write_bytes(b'old')
+    page.js(BATCH + "; void enqueue([new File(['new'], 'Taken.nes'), new File(['beside'], 'Beside.nes')], 'roms/NES')")
+    check(page.until(asked) and page.js(words) == ['1 file is already on the card', 'Taken.nes'],
+          f'a name the card has is asked about: {page.js(words)}')
+    check(not (nes / 'Beside.nes').exists(), 'and nothing goes before the answer')
+    page.js("document.getElementById('dlgno').click()")
+    check(page.until(batch_went('Beside.nes')) and (nes / 'Taken.nes').read_bytes() == b'old' and
+          (nes / 'Beside.nes').read_bytes() == b'beside', 'Skip keeps the file, and the rest goes: ' + page.js(JOBS))
+    page.js("fresh()")
+    page.js(BATCH + "; void enqueue([new File(['new'], 'Taken.nes')], 'roms/NES')")
+    check(page.until(asked), 'asked again for the same name')
+    page.js("document.getElementById('dlgyes').click()")
+    check(page.until(batch_went('Taken.nes')) and (nes / 'Taken.nes').read_bytes() == b'new',
+          'Replace writes over it: ' + page.js(JOBS))
+    page.js("fresh()")
+    (nes / 'Taken.nes').unlink()
+    (nes / 'Beside.nes').unlink()
+
     # The stop, with Lizard on its way: a crawl (a minute and a half for
     # Lizard) keeps it going until the handheld has taken the stop (its own
     # word), then the rest of it goes at once. So the file ends right after the stop, sooner than the page
@@ -864,8 +886,7 @@ def time_left_and_stop(page, server, card):
     throttle(page, 16384)
     page.js(BATCH + "; enqueue([new File([new Uint8Array(1500000)], 'Lizard.nes'), "
             "new File([new Uint8Array(400000)], 'Micro Mages.nes'), "
-            "new File([new Uint8Array(400000)], 'Alter Ego.nes')], 'roms/NES')")
-    ego = (nes / 'Alter Ego.nes').read_bytes()
+            "new File([new Uint8Array(400000)], 'Dushlan.nes')], 'roms/NES')")
     on_way = page.until(STATE + ".then((s) => s.uploads === 1)") and page.js("__jobs[0].state") == 'sending'
     server.say('after')
     check(on_way and page.until(STATE + ".then((s) => s.closing && s.uploads === 1)"),
@@ -881,7 +902,7 @@ def time_left_and_stop(page, server, card):
         gone = False
     check(gone, 'and File Transfer closed once it was in')
     check((nes / 'Lizard.nes').read_bytes() == bytes(1500000) and not (nes / 'Micro Mages.nes').exists() and
-          (nes / 'Alter Ego.nes').read_bytes() == ego and not list(nes.glob('*.part')),
+          not (nes / 'Dushlan.nes').exists() and not list(nes.glob('*.part')),
           'on the card: the first file, whole, and nothing of the rest')
     server.stop()
 
@@ -1702,13 +1723,24 @@ def main():
                 window.__drop = (name) => new File([d], name, { lastModified: 1731500000000 });
             })()""")
 
-            def cut(name):
+            def cut(name, taken=False):
                 """The file going up slowly, and a third of the way in the
                 handheld off the network, its connections gone with it
                 (portal-serve's away and cut: Chrome's offline lets an upload
-                on its way finish)"""
+                on its way finish). `taken`: the card has the name, and the
+                page's question is answered with Replace first"""
                 offline(False, 262144)
-                page.js(BATCH + f"; enqueue([__drop({json.dumps(name)})], 'roms/NES')")
+                send = f"enqueue([__drop({json.dumps(name)})], 'roms/NES')"
+                if not taken:
+                    page.js(BATCH + '; ' + send)
+                else:
+                    # enqueue waits for the answer: not waited for here
+                    page.js(BATCH + '; void ' + send)
+                    if not page.until("!document.getElementById('dialog').hidden"):
+                        return False
+                    page.js("document.getElementById('dlgyes').click()")
+                    if not page.until("__jobs.length === 1"):
+                        return False
                 ok = page.until(f"{job} && {job}.loaded > 900000")
                 server.say('away')
                 server.say('cut')
@@ -1772,6 +1804,24 @@ def main():
             check(not (nes / 'Stopped.bin.part').exists() and not (nes / 'Stopped.bin').exists(),
                   'the handheld let go of its part')
             page.js("fresh()")
+
+            print('  Replace, then Stop sending half way:')
+            own = b'the file the card has' * 1000
+            (nes / 'Kept.bin').write_bytes(own)
+            check(cut('Kept.bin', taken=True), 'a file going up over one of its name waits for the handheld')
+            check((nes / 'Kept.bin.part').is_file() and (nes / 'Kept.bin').read_bytes() == own,
+                  'the new bytes are in a part, the old file as it was')
+            page.js("document.getElementById('queuestop').click()")
+            server.say('back')
+            check(page.until(f"{head} === '0 sent, 1 not sent'"), 'it stopped: ' + str(page.js(head)))
+            for _ in range(250):
+                if not (nes / 'Kept.bin.part').exists():
+                    break
+                time.sleep(0.1)
+            check(not (nes / 'Kept.bin.part').exists() and (nes / 'Kept.bin').read_bytes() == own,
+                  'the old file is there, whole, and no part is left')
+            page.js("fresh()")
+            (nes / 'Kept.bin').unlink()
 
             print('  ten minutes with no answer, and Try again:')
             page.js("Object.assign(RESUME, { ask: 300, giveUp: 2000 })")

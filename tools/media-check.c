@@ -40,6 +40,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -67,6 +68,14 @@ static bool holds(const char *path, const char *text)
 	fclose(f);
 	buf[n] = '\0';
 	return !strcmp(buf, text);
+}
+
+/* `a` and `b` with one time, as two names on one data have */
+static void same_time(const char *a, const char *b)
+{
+	struct timespec t[2] = { { 1000, 0 }, { 1000, 0 } };
+
+	CHECK(!utimensat(AT_FDCWD, a, t, 0) && !utimensat(AT_FDCWD, b, t, 0), "no old time to give");
 }
 
 static void records(void)
@@ -145,6 +154,27 @@ static void use_and_put_back(void)
 	CHECK(!mf_file_use(roms, "SNES", "Game", from, &us, dest, sizeof dest), "a picture that is not there");
 	CHECK(holds(dest, "jp-box") && holds(before, "us-box"), "leaves the cover and Before as they were");
 	CHECK(artsrc_get("SNES", "Game", &got) && artsrc_same(&got, &jp), "and the record");
+
+	/* A part that may be its file's own data is kept aside (src/leftover.h) */
+	put(dest, "jp-box");
+	put(before, "jp-box");
+	same_time(dest, before);
+	snprintf(from, sizeof from, "%s/offer.img", root);
+	put(from, "eu-box-art");
+	CHECK(mf_file_use(roms, "SNES", "Game", from, &us, dest, sizeof dest), "a cover over a Before that is its twin");
+	/* The kept name follows the picture it shares data with, into .before */
+	snprintf(p, sizeof p, "%s/SNES/.media/.before/.Game.png.zyperos-kept", roms);
+	CHECK(holds(p, "jp-box"), "the twin was renamed onto");
+	CHECK(holds(dest, "eu-box-art") && holds(before, "jp-box"), "the cover and Before");
+	/* The same for the name Put Back goes through, a twin of Before */
+	snprintf(p, sizeof p, "%s/SNES/.media/Game.png.swap", roms);
+	put(p, "jp-box");
+	same_time(before, p);
+	CHECK(mf_file_put_back(roms, "SNES", "Game"), "Put Back with a twin in its way");
+	/* ...and back with it as the cover */
+	snprintf(p, sizeof p, "%s/SNES/.media/.Game.png.zyperos-kept", roms);
+	CHECK(holds(p, "jp-box"), "the twin in the way was renamed onto");
+	CHECK(holds(dest, "jp-box") && holds(before, "eu-box-art"), "the two changed places");
 
 	artsrc_forget("SNES", "Game");
 	CHECK(!artsrc_get("SNES", "Game", &got) && !artsrc_get_before("SNES", "Game", &got),

@@ -26,12 +26,15 @@
  * Links src/gamern.c, src/gamedel.c, src/esmedia.c, src/library.c,
  * src/db.c, src/favorites.c, src/stats.c and src/portinfo.c, and not SDL.
  */
+#include "../src/card2io.h"
 #include "../src/db.h"
 #include "../src/favorites.h"
 #include "../src/gamern.h"
 #include "../src/library.h"
 #include "../src/stats.h"
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,6 +61,21 @@ static void put(const char *rel, const char *text)
 	if (!(f = fopen(p, "wb"))) { perror(p); exit(1); }
 	fputs(text, f);
 	fclose(f);
+}
+
+/* Two names on one data as a cut leaves them: one text, one time */
+static void twin(const char *rel, const char *copy, const char *text)
+{
+	char a[1200], b[1200];
+	struct stat st;
+
+	put(rel, text);
+	put(copy, text);
+	snprintf(a, sizeof a, "%s/%s", root, rel);
+	snprintf(b, sizeof b, "%s/%s", root, copy);
+	CHECK(!stat(a, &st));
+	struct timespec t[2] = { { st.st_mtime, 0 }, { st.st_mtime, 0 } };
+	CHECK(!utimensat(AT_FDCWD, a, t, 0) && !utimensat(AT_FDCWD, b, t, 0));
 }
 
 static bool there(const char *rel)
@@ -120,6 +138,25 @@ static gr_plan P;
  * nowhere: the plan's steps before it are done, and no other */
 static const char *g_stop;
 
+static const char *g_lose;                  /* gone between the plan and the run */
+
+/* A full system card: the list of renames, and it alone, cannot be flushed.
+ * The Makefile builds this check with -Dfsync=check_fsync */
+static const char *g_full;   /* the list, while its card is full */
+#undef fsync
+int fsync(int fd);
+int check_fsync(int fd);
+int check_fsync(int fd)
+{
+	struct stat a, b;
+
+	if (g_full && !fstat(fd, &a) && !stat(g_full, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino) {
+		errno = ENOSPC;
+		return -1;
+	}
+	return fsync(fd);
+}
+
 static bool rename_game(const shelf *s, const char *file, const char *to, gr_why *why, gr_done *done)
 {
 	static game_list lists[NSHELVES];
@@ -152,6 +189,12 @@ static bool rename_game(const shelf *s, const char *file, const char *to, gr_why
 			size_t l = strlen(P.from[i]), c = strlen(g_stop);
 
 			if (l >= c && !strcmp(P.from[i] + l - c, g_stop)) P.n = i;
+		}
+		if (g_lose) {
+			char p[1200];
+
+			snprintf(p, sizeof p, "%s/%s", root, g_lose);
+			CHECK(!unlink(p));
 		}
 		gr_plan_run(&P, done);
 		gr_follow(s->folder, s->tag, old_file, old_name, P.new_file, P.new_name);
@@ -667,6 +710,75 @@ int main(void)
 		CHECK(strstr(buf, "<path>./Hacks/MK Plus.nds</path>") &&
 		      strstr(buf, "<image>./images/MK Plus-image.png</image>") &&
 		      strstr(buf, "<path>./MKDS.nds</path>"));
+	}
+
+	printf("on a second card, files kept beside a save:\n");
+	{
+		char mount[300];
+
+		snprintf(mount, sizeof mount, "%s/card2", root);
+		snprintf(roms, sizeof roms, "%s/Roms", mount);
+		snprintf(saves, sizeof saves, "%s/Saves", mount);
+		snprintf(states, sizeof states, "%s/shared/.zyperos", mount);
+		snprintf(cheats, sizeof cheats, "%s/Cheats", mount);
+		put("card2/Roms/Game Boy/Wario (USA).gb", "rom");
+		put("card2/Saves/.Wario (USA).srm.zyperos-kept", "an older and longer save");
+		/* Two the rename of the save takes along by itself (src/card2io.h):
+		 * a kept one and the .tmp on the save's own data */
+		twin("card2/Saves/Wario (USA).srm", "card2/Saves/.Wario (USA).srm.zyperos-kept2", "card");
+		twin("card2/Saves/Wario (USA).srm", "card2/Saves/Wario (USA).srm.tmp", "card");
+		card2io_mount(mount);
+		char list[300];
+
+		snprintf(list, sizeof list, "%s/list", root);
+		card2io_recase_list(list);
+		CHECK(rename_game(&GB, "Wario (USA).gb", "Wario", &why, &done) && !done.failed);
+		/* and no line of the list is left behind */
+		CHECK(!there("list"));
+		card2io_recase_list(NULL);
+		CHECK(reads("card2/Saves/Wario.srm", "card"));
+		CHECK(!there("card2/Saves/.Wario (USA).srm.zyperos-kept") && !there("card2/Saves/.Wario (USA).srm.zyperos-kept2") &&
+		      !there("card2/Saves/Wario (USA).srm.tmp"));
+		CHECK(there("card2/Saves/.Wario.srm.zyperos-kept") && there("card2/Saves/.Wario.srm.zyperos-kept2") &&
+		      there("card2/Saves/.Wario.srm.zyperos-kept3"));
+
+		/* A file that is under neither name is still said, also where another
+		 * of its size sits under the new one */
+		put("card2/Roms/Game Boy/Yoshi (USA).gb", "rom");
+		put("card2/Saves/Yoshi (USA).srm", "card");
+		put("card2/Saves/.Yoshi (USA).srm.zyperos-kept", "half");
+		put("card2/Saves/.Yoshi.srm.zyperos-kept", "more");
+		g_lose = "card2/Saves/.Yoshi (USA).srm.zyperos-kept";
+		CHECK(rename_game(&GB, "Yoshi (USA).gb", "Yoshi", &why, &done) && done.failed == 1);
+		put("card2/Roms/Game Boy/Toad (USA).gb", "rom");
+		put("card2/Saves/Toad (USA).srm", "card");
+		put("card2/Saves/Toad (USA).srm.tmp", "no name yet");
+		g_lose = "card2/Saves/Toad (USA).srm.tmp";
+		CHECK(rename_game(&GB, "Toad (USA).gb", "Toad", &why, &done) && done.failed == 1);
+		g_lose = NULL;
+
+		/* A full system card: refused and told why, the files as they were.
+		 * Delete works, and then the rename does */
+		put("card2/Roms/Game Boy/Daisy (USA).gb", "rom");
+		put("card2/Saves/Daisy (USA).srm", "card");
+		put("card2/Saves/goes", "goes");
+		card2io_recase_list(list);
+		g_full = list;
+		CHECK(!rename_game(&GB, "Daisy (USA).gb", "Daisy", &why, &done) && why == GR_OK && done.full &&
+		      !done.game_moved);
+		CHECK(there("card2/Roms/Game Boy/Daisy (USA).gb") && reads("card2/Saves/Daisy (USA).srm", "card") &&
+		      !there("card2/Roms/Game Boy/Daisy.gb"));
+		{
+			char goes[400];
+
+			snprintf(goes, sizeof goes, "%s/card2/Saves/goes", root);
+			CHECK(!card2io_unlink(goes) && !there("card2/Saves/goes"));
+		}
+		g_full = NULL;
+		CHECK(rename_game(&GB, "Daisy (USA).gb", "Daisy", &why, &done) && done.game_moved && !done.full &&
+		      reads("card2/Saves/Daisy.srm", "card"));
+		card2io_recase_list(NULL);
+		card2io_mount(NULL);
 	}
 
 	{

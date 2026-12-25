@@ -76,6 +76,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/types.h>
@@ -523,11 +524,44 @@ static void media_pages(void)
 	measure_now(true);
 	media_items_say("and the same from a second start");
 
+	printf("one of two names on one data is not deleted\n");
+	{
+		char a[600], b[600];
+		struct timespec t[2] = { { 1000, 0 }, { 1000, 0 } };
+
+		put("Music/Pair.mp3", 4096);
+		put("Music/.Pair.mp3.zyperos-kept", 4096);
+		snprintf(a, sizeof a, "%s/Music/Pair.mp3", root);
+		snprintf(b, sizeof b, "%s/Music/.Pair.mp3.zyperos-kept", root);
+		CHECK(!utimensat(AT_FDCWD, a, t, 0) && !utimensat(AT_FDCWD, b, t, 0));
+		st_reset();
+		measure_now(true);
+		CHECK(st_delete_media(&pp, STM_MUSIC, "Pair.mp3") > 0);
+		CHECK(!there("Music/Pair.mp3") && there("Music/.Pair.mp3.zyperos-kept") &&
+		      there("Music/.Pair.mp3.zyperos-kept2"));
+		CHECK(!unlink(b));
+		snprintf(b, sizeof b, "%s/Music/.Pair.mp3.zyperos-kept2", root);
+		CHECK(!unlink(b));
+		st_reset();
+		measure_now(true);
+	}
+
 	printf("deleting a media item gives back its bytes and takes it out of the numbers at once\n");
+	/* A leftover kept aside (src/leftover.h) leaves the folder before it goes */
+	put("Music/Compilation/.Old.mp3.zyperos-kept", 0);
+	{
+		char kept[600];
+		FILE *f;
+
+		snprintf(kept, sizeof kept, "%s/Music/Compilation/.New.mp3.zyperos-kept", root);
+		f = fopen(kept, "wb");
+		CHECK(f && fputs("data", f) >= 0 && !fclose(f));
+	}
 	st_snapshot(&was);
 	want = on("Music/Compilation/01 A.mp3");
 	CHECK_EQ(st_delete_media(&pp, STM_MUSIC, "Compilation"), want);
 	CHECK(!there("Music/Compilation"));
+	CHECK(there(".zyperos-twins/.1.zyperos-kept"));
 	st_snapshot(&c);
 	CHECK_EQ(c.music, was.music - want);
 	CHECK_EQ(c.free, was.free + want);

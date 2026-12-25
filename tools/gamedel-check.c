@@ -154,7 +154,9 @@ static void went_exactly(const char *what, const listing *before, const listing 
 		}
 	}
 	for (i = 0; i < after->n; i++)
-		if (!listed(before, after->p[i])) {
+		/* A kept file leaves a folder for the card's own before it goes
+		 * (src/leftover.h) */
+		if (!listed(before, after->p[i]) && strncmp(after->p[i], ".zyperos-twins/", 15)) {
 			printf("  FAIL %s: %s appeared\n", what, after->p[i]);
 			failures++;
 		}
@@ -791,6 +793,7 @@ int main(void)
 	{
 		static const char *const gone[] = {
 			"Roms/PlayStation/Final Fantasy VII (USA)/",
+			"Roms/PlayStation/Final Fantasy VII (USA)/.Disc 1.chd.zyperos-kept",
 			"Roms/PlayStation/Final Fantasy VII (USA)/Final Fantasy VII (USA).m3u",
 			"Roms/PlayStation/Final Fantasy VII (USA)/Final Fantasy VII (USA) (Disc 1).chd",
 			"Roms/PlayStation/Final Fantasy VII (USA)/Final Fantasy VII (USA) (Disc 2).chd",
@@ -804,9 +807,13 @@ int main(void)
 			"shared/.zyperos/PlayStation/Final Fantasy VII (USA).m3u.auto.bmp",
 			NULL
 		};
+		/* A leftover kept aside (src/leftover.h) in the set's folder is moved
+		 * out of it before the folder goes */
+		put("Roms/PlayStation/Final Fantasy VII (USA)/.Disc 1.chd.zyperos-kept", "kept");
 		deleted("a multi-disc set: its folder, .m3u and three discs:",
 		        PS1, "Final Fantasy VII (USA)/Final Fantasy VII (USA).m3u",
 		        "Final Fantasy VII (USA)", gone, 10);
+		CHECK(there(".zyperos-twins/.1.zyperos-kept"));
 	}
 	{
 		static const char *const gone[] = {
