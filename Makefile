@@ -1126,6 +1126,15 @@ build-native/pminstall-check: tools/pminstall-check.c src/pminstall.c src/pminst
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/pminstall-check.c src/pminstall.c src/sysupdate.c $(I18N_SRC)
 
+# Why a port closed, by its part of the log (src/portwhy.c), on lines of real
+# runs; with file names, what it says of each
+check-portwhy: build-native/portwhy-check
+	@./build-native/portwhy-check
+
+build-native/portwhy-check: tools/portwhy-check.c src/portwhy.c src/portwhy.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o $@ tools/portwhy-check.c src/portwhy.c
+
 # The PortMaster installer itself (res/portmaster/pm-install.py), on this
 # computer against a made-up release served from a folder: an install, a
 # second press, a checksum that does not match, a zip with a member outside

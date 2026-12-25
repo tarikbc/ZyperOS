@@ -285,6 +285,7 @@ check-portlibs	10.7
 check-portload	4.8
 check-portout	4.2
 check-portroot	0.6
+check-portwhy	0.9
 check-powerhold	0.8
 check-powerlock	65.8
 check-premap-home	5.0
