@@ -3,6 +3,7 @@
 #define ZYPEROS_MEDIAFETCH_H
 
 #include <stdbool.h>
+#include <sys/stat.h>
 
 #include "artsrc.h"
 
@@ -98,7 +99,7 @@ bool mf_want_full(int i);
 bool mf_get_video(void);
 
 /* Candidate `i` becomes the game's cover: the one there was goes to
- * .media/.before/<stem>.png, and the records with them (artsrc_swap). The
+ * .media/.before/<stem>.png, and the records with them (artsrc_records). The
  * shelf's art_shrink is the caller's, as the page knows when. False with
  * nothing changed when it could not be copied. */
 bool mf_use(int i, char *dest, int destn);
@@ -126,9 +127,23 @@ bool mf_before_path(const char *roms, const char *folder, const char *stem,
                     char *out, int n);
 /* Use as Cover and Put Back on the card, which mf_use and mf_put_back are
  * for the page's game: `from` copied in as <stem>.png, the cover there was
- * to .before, the records with them (src/mediafile.c) */
+ * to .before, the records with them (src/mediafile.c). A cover in .before that
+ * may be nowhere else stays there while the one replaced can be had again; one
+ * that has no place left and may be the player's own is kept as
+ * <stem>.png.kept. False with nothing lost, on a full card too. */
 bool mf_file_use(const char *roms, const char *folder, const char *stem, const char *from,
                  const art_source *as, char *dest, int destn);
 bool mf_file_put_back(const char *roms, const char *folder, const char *stem);
+/* What a power cut in the middle of a change left, put right, before the page
+ * reads the two: a cover that Put Back left with the name between goes where
+ * there is none, on the shelf or in .before, and the two records go with the
+ * covers they are of, by the files' sizes. A cover put there by hand has
+ * none. */
+void mf_file_settle(const char *roms, const char *folder, const char *stem);
+/* art_shrink's last step, on its own thread: `tmp`, made of the file `was`
+ * at `path`, takes its place, its size in the record before it does. False,
+ * nothing changed, when `path` is another file by now: a cover picked, or put
+ * back, while that one was made smaller. */
+bool mf_file_shrunk(const char *path, const char *tmp, const struct stat *was);
 
 #endif

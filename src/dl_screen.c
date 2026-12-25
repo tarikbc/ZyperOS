@@ -17,6 +17,9 @@
 #include "media_screen.h"
 #include "mediatex.h"
 #include "menu_pick.h"
+#include "mp4lib.h"
+#include "music_screen.h"
+#include "musicdl.h"
 #include "net.h"
 #include "panel.h"         /* step_sound */
 #include "cardgen.h"
@@ -160,7 +163,7 @@ typedef struct {
 	int year;
 	int sets;                /* its set's achievements, 0 not known */
 	int gi;                  /* its place in the shelf's list */
-	unsigned char card;      /* the card it is on (game_entry.card): dg_root, dg_folder */
+	unsigned char card, sib; /* where it is (game_entry.card, .sib): dg_root, dg_folder */
 } dl_game;
 
 typedef struct {
@@ -175,7 +178,9 @@ typedef struct {
 	int nicon;
 	/* the run this page shows; what came is g_rec's */
 	int run_kind;            /* -1 every kind that is in, else the one */
-	bool art, ra, cht;       /* its lanes */
+	bool art, ra, cht, mus;  /* its lanes */
+	bool mus_known;          /* the music's count as the page last drew it */
+	musicdl_status mp;
 	art_progress ap;
 	radl_progress rp;
 	cheats_progress cp;
@@ -197,7 +202,7 @@ typedef struct {
 } dl_view;
 
 /* The lanes' ends this page (or the news) has already said */
-static unsigned g_shown_art, g_shown_ra, g_shown_cht;
+static unsigned g_shown_art, g_shown_ra, g_shown_cht, g_shown_mus;
 
 /* ---- the cheats' lane (src/dlq.h): cheatsdl.c's run, stepped on its own
  * network slot, side by side with the other two ---- */
@@ -241,6 +246,42 @@ static int cht_lane_pct(void)
 static dlq_lane_def CHT_LANE = {
 	.name = "cheats", .slot = NET_SLOT_CHT,
 	.step = cht_lane_step, .done = cht_lane_done, .pct = cht_lane_pct,
+	.every_ms = 8,
+};
+
+/* ---- the music lane (src/musicdl.h): the covers and the lyrics MP4's songs
+ * lack, on its own network slot, side by side with the other three ---- */
+static app *g_mus_app;
+static musicdl_status g_mus_last;
+
+static bool mus_lane_begin(void)
+{
+	return musicdl_begin(g_mus_app);
+}
+
+static int mus_lane_step(unsigned now_ms)
+{
+	return musicdl_step(now_ms);
+}
+
+static void mus_lane_done(dlq_end how)
+{
+	(void)how;
+	musicdl_status_get(&g_mus_last);
+	musicdl_end();
+}
+
+static int mus_lane_pct(void)
+{
+	musicdl_status st;
+
+	musicdl_status_get(&st);
+	return st.n > 0 ? (int)((long long)st.done * 100 / st.n) : 0;
+}
+
+static dlq_lane_def MUS_LANE = {
+	.name = "music", .slot = NET_SLOT_MUS,
+	.step = mus_lane_step, .done = mus_lane_done, .pct = mus_lane_pct,
 	.every_ms = 8,
 };
 
@@ -350,7 +391,9 @@ static void push(dl_view *v, int view)
 }
 
 /* A shot's network, lanes and progress (downloads_shot), -1 the real ones */
-static int g_fx_net = -1, g_fx_art = -1, g_fx_ra = -1, g_fx_cht = -1, g_fx_pct = -1;
+static int g_fx_net = -1, g_fx_art = -1, g_fx_ra = -1, g_fx_cht = -1, g_fx_pct = -1, g_fx_mus = -1;
+static int g_fx_mus_todo = -2;   /* a shot's count for the Music row: -1 counting; -2 the real one */
+static int g_fx_has_mus = -1;    /* a shot's card: 0 has no music, whatever the demo card holds; -1 the real one */
 static const char *g_fx_user;
 
 static bool online(void)
@@ -360,14 +403,40 @@ static bool online(void)
 
 static bool lane_on(dlq_lane l)
 {
-	int fx = l == DLQ_ART ? g_fx_art : l == DLQ_RA ? g_fx_ra : g_fx_cht;
+	int fx = l == DLQ_ART ? g_fx_art : l == DLQ_RA ? g_fx_ra : l == DLQ_MUS ? g_fx_mus : g_fx_cht;
 
 	return fx >= 0 ? fx != 0 : dlq_running(l);
 }
 
 static bool dl_live(void)
 {
-	return lane_on(DLQ_ART) || lane_on(DLQ_RA) || lane_on(DLQ_CHT);
+	return lane_on(DLQ_ART) || lane_on(DLQ_RA) || lane_on(DLQ_CHT) || lane_on(DLQ_MUS);
+}
+
+/* The music the Download run would get: the albums and the songs to ask
+ * about; -1 while they are counted, 0 with no music on the card or with
+ * Music turned off. And about how long: a second an album at MusicBrainz's
+ * pace and two songs a second at LRCLIB's. */
+#define DL_S_ALBUM 1.2
+#define DL_S_LYRIC 0.5
+
+static bool hub_music(void);
+
+static int mus_todo(double *secs)
+{
+	int covers = 0, lyrics = 0;
+	bool known = false;
+
+	if (secs) *secs = 0;
+	if (!hub_music() || !musicdl_in()) return 0;
+	if (g_fx_mus_todo > -2) {
+		if (secs && g_fx_mus_todo > 0) *secs = g_fx_mus_todo * DL_S_LYRIC;
+		return g_fx_mus_todo;
+	}
+	musicdl_count(&covers, &lyrics, &known);
+	if (!known) return -1;
+	if (secs) *secs = covers * DL_S_ALBUM + lyrics * DL_S_LYRIC;
+	return covers + lyrics;
 }
 
 /* ---- the systems' icons --------------------------------------------------------- */
@@ -469,7 +538,17 @@ static void download_value(const dl_counts *c, char *out, size_t n)
 	if (!c) { snprintf(out, n, "%s", T(S_DOWNLOADS_COUNTING)); return; }
 	if (!online()) { snprintf(out, n, "%s", T(S_MENU_NEEDS_WIFI)); return; }
 	dl_plan_of(c, -1, &pl);
-	if (!pl.n) { snprintf(out, n, "%s", T(S_DOWNLOADS_NOTHING)); return; }
+	{
+		/* The music with it: its lane runs beside the others, so the
+		 * longer of the two is how long; with nothing but music to get,
+		 * how much of it */
+		double ms = 0;
+		const int music = mus_todo(&ms);
+
+		if (!pl.n && music > 0) { snprintf(out, n, TN(S_DOWNLOADS_TO_LOOK_UP_N, music), music); return; }
+		if (!pl.n) { snprintf(out, n, "%s", T(S_DOWNLOADS_NOTHING)); return; }
+		if (ms > pl.secs) pl.secs = ms;
+	}
 	bytes_text(pl.bytes, sz, sizeof sz);
 	about_time(pl.secs, tm, sizeof tm);
 	snprintf(out, n, "%s \xc2\xb7 %s", sz, tm);
@@ -721,32 +800,46 @@ static void arrival_draw(dl_view *v, const dl_arrival *it, SDL_FRect box, Uint8 
 
 /* Marks and numbers in a line centred on `cx`: the counts per kind, and the
  * time left beside a clock when `eta` is given */
-static void stats_draw(dl_view *v, int cx, int cy, const int got[DLK_KINDS], const bool shown[DLK_KINDS],
+/* A run's counts: each kind's, and after them the music's (the covers and
+ * the lyrics its lane got) */
+#define DL_STATS      (DLK_KINDS + 1)
+#define DL_STAT_MUSIC DLK_KINDS
+
+static void stats_draw(dl_view *v, int cx, int cy, const int got[DL_STATS], const bool shown[DL_STATS],
                        const char *eta)
 {
 	app *a = v->a;
 	TTF_Font *f = ui_font(UI_F_MENU);
-	char num[DLK_KINDS][16];
-	int i, w = 0, x;
+	char num[DL_STATS][16];
+	int i, w = 0, x, gap = 32, pass;
 
-	for (i = 0; i < DLK_KINDS; i++) {
-		snprintf(num[i], sizeof num[i], "%d", got[i]);
-		if (shown[i]) w += DS_MARK_STAT + 8 + ui_text_width(f, num[i]) + 32;
+	for (i = 0; i < DL_STATS; i++) snprintf(num[i], sizeof num[i], "%d", got[i]);
+	/* Six counts and the time are more than the line holds once the
+	 * numbers are large: in meta type and a section apart then, and without
+	 * the time where that is still too wide; never off the screen */
+	for (pass = 0; pass < 3; pass++) {
+		if (pass == 1) { f = ui_font(UI_F_META); gap = DS_SECTION; }
+		if (pass == 2) eta = NULL;
+		w = 0;
+		for (i = 0; i < DL_STATS; i++)
+			if (shown[i]) w += DS_MARK_STAT + DS_RELATED + ui_text_width(f, num[i]) + gap;
+		if (eta) w += DS_MARK_STAT + DS_RELATED + ui_text_width(f, eta);
+		else w -= gap;
+		if (w <= ZYPEROS_SCREEN_W - 2 * DS_MARGIN) break;
 	}
-	if (eta) w += DS_MARK_STAT + 8 + ui_text_width(f, eta);
-	else w -= 32;
 	x = cx - w / 2;
-	for (i = 0; i < DLK_KINDS; i++) {
+	for (i = 0; i < DL_STATS; i++) {
 		if (!shown[i]) continue;
-		ui_glyph_draw(a->r, KIND_MARK[i], x + DS_MARK_STAT / 2, cy, DS_MARK_STAT, UI_TEXT_SOFT);
-		x += DS_MARK_STAT + 8;
+		ui_glyph_draw(a->r, i == DL_STAT_MUSIC ? UI_GLYPH_NOTE : KIND_MARK[i], x + DS_MARK_STAT / 2, cy, DS_MARK_STAT,
+		              UI_TEXT_SOFT);
+		x += DS_MARK_STAT + DS_RELATED;
 		ui_text(a->r, f, num[i], x, ui_cap_y(f, cy), -1, UI_TEXT);
 		ui_fit_drawn(num[i]);
-		x += ui_text_width(f, num[i]) + 32;
+		x += ui_text_width(f, num[i]) + gap;
 	}
 	if (eta) {
 		ui_glyph_draw(a->r, UI_GLYPH_CLOCK, x + DS_MARK_STAT / 2, cy, DS_MARK_STAT, UI_TEXT_SOFT);
-		x += DS_MARK_STAT + 8;
+		x += DS_MARK_STAT + DS_RELATED;
 		ui_text(a->r, f, eta, x, ui_cap_y(f, cy), -1, UI_TEXT);
 	}
 }
@@ -770,7 +863,8 @@ static const char *page_title(dl_view *v)
  * B, rather than Off, Nothing to fetch and a Download that gets nothing */
 static bool no_games(const dl_view *v)
 {
-	return v->c && v->c->n == 0 && !dl_live();
+	/* ...and no music: a card of songs alone has its Music row */
+	return v->c && v->c->n == 0 && !dl_live() && !hub_music();
 }
 
 /* The heading's second line, as every view of the page says it */
@@ -802,6 +896,15 @@ static void sub_of(dl_view *v, int only, char *out, size_t n, ui_glyph *mark)
 		return;
 	}
 	dl_plan_of(v->c, only, &pl);
+	if (only < 0) {
+		double ms = 0;
+
+		/* The whole page's: the music lane's time with the others' */
+		if (mus_todo(&ms) > 0) {
+			if (ms > pl.secs) pl.secs = ms;
+			pl.n++;
+		}
+	}
 	if (!pl.n) {
 		*mark = UI_GLYPH_CHECK;
 		snprintf(out, n, "%s", T(S_DOWNLOADS_EVERYTHING_HERE));
@@ -811,14 +914,57 @@ static void sub_of(dl_view *v, int only, char *out, size_t n, ui_glyph *mark)
 	about_time(pl.secs, out, n);
 }
 
+/* The page's rows: Download, the kinds, and on a card with music a Music
+ * row under them, which opens MP4's own two runs (Album Art, Get Lyrics):
+ * they are of songs, not of games, so no kind, no system and no count here
+ * is theirs (DESIGN.md 11.53).
+ *
+ * Under Download and its rule the page has room for HUB_SHOWN rows, the
+ * five kinds: with Music they are six, and the rows under the rule go by
+ * as a list's do (`win`, the first of them shown), the marks of more over
+ * and under them, so the line over the keys keeps its place. */
+#define HUB_MUSIC (1 + DLK_KINDS)
+#define HUB_SHOWN (DLK_KINDS + canvas_more_h() / DL_ROW)
+
+static bool hub_music(void)
+{
+	if (g_fx_has_mus >= 0) return g_fx_has_mus != 0;
+	return ml_count_kind(&g_mp4, ML_MUSIC) > 0;
+}
+
+static int hub_rows(void)
+{
+	return 1 + DLK_KINDS + (hub_music() ? 1 : 0);
+}
+
+/* The window on the row under the cursor; on Download, at its top */
+static void hub_window(dl_frame *f)
+{
+	const int under = hub_rows() - 1, shown = HUB_SHOWN < under ? HUB_SHOWN : under;
+	const int k = f->sel - 1;
+
+	if (f->sel <= 0) { f->win = 0; return; }
+	if (k < f->win) f->win = k;
+	if (k >= f->win + shown) f->win = k - shown + 1;
+	if (f->win > under - shown) f->win = under - shown;
+	if (f->win < 0) f->win = 0;
+}
+
+/* Where the row `sel` is drawn, the window as it stands */
+static int hub_row_y(const dl_frame *f, int sel)
+{
+	return DS_PAGE_BODY_Y + (sel > 0 ? (sel - f->win) * DL_ROW + DL_RULE_H : 0);
+}
+
 static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 {
 	app *a = v->a;
 	ds_page_frame pf = page_top(a, 1.0f);
-	dl_row rows[1 + DLK_KINDS];
+	dl_row all[2 + DLK_KINDS], rows[2 + DLK_KINDS];
 	char vals[1 + DLK_KINDS][96], sub[96], line[192];
 	ui_glyph mark;
-	int k, sel = f->sel;
+	int k, sel = f->sel, n = 0;
+	const int total = hub_rows(), under = total - 1, shown = HUB_SHOWN < under ? HUB_SHOWN : under;
 
 	sub_of(v, -1, sub, sizeof sub, &mark);
 	ds_page_head(a->r, &pf, DS_HEAD_SUB, page_title(v), sub, mark, now);
@@ -837,15 +983,46 @@ static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 		return;
 	}
 	download_value(v->c, vals[0], sizeof vals[0]);
-	rows[0] = (dl_row){ UI_GLYPH_COUNT, T(S_RADL_KEY_DOWNLOAD), vals[0], false };
+	all[0] = (dl_row){ UI_GLYPH_COUNT, T(S_RADL_KEY_DOWNLOAD), vals[0], false };
 	for (k = 0; k < DLK_KINDS; k++) {
 		kind_value(v->c, (dl_kind)k, vals[1 + k], sizeof vals[0]);
-		rows[1 + k] = (dl_row){ KIND_MARK[k], kind_name((dl_kind)k), vals[1 + k],
-		                        v->c && !strcmp(vals[1 + k], T(S_SCRAPER_OFF)) };
+		all[1 + k] = (dl_row){ KIND_MARK[k], kind_name((dl_kind)k), vals[1 + k],
+		                       v->c && !strcmp(vals[1 + k], T(S_SCRAPER_OFF)) };
 	}
-	rows_draw(v, f, rows, 1 + DLK_KINDS, 0, pf.body_y, sel, now);
+	{
+		/* Music's value, as a kind's: Off, how far its lane has got, what
+		 * there is to ask about, or Complete */
+		static char mv[96];
+		const int todo = mus_todo(NULL);
+
+		if (!musicdl_in()) snprintf(mv, sizeof mv, "%s", T(S_SCRAPER_OFF));
+		else if (lane_on(DLQ_MUS)) snprintf(mv, sizeof mv, "%d%%", lane_pct(DLQ_MUS));
+		else if (todo < 0) snprintf(mv, sizeof mv, "%s", T(S_DOWNLOADS_COUNTING));
+		else if (!todo) snprintf(mv, sizeof mv, "%s", T(S_SCRAPER_COMPLETE));
+		else snprintf(mv, sizeof mv, TN(S_DOWNLOADS_TO_LOOK_UP_N, todo), todo);
+		all[HUB_MUSIC] = (dl_row){ UI_GLYPH_NOTE, T(S_DOWNLOADS_MUSIC), mv, !musicdl_in() };
+	}
+	/* Download, then the rows under the rule that the window shows */
+	hub_window(f);
+	rows[n++] = all[0];
+	for (k = 0; k < shown; k++) rows[n++] = all[1 + f->win + k];
+	rows_draw(v, f, rows, n, 0, pf.body_y, sel > 0 ? sel - f->win : sel, now);
+	if (f->win > 0)
+		ds_more(a->r, ZYPEROS_SCREEN_W / 2.0f, (float)(pf.body_y + DL_ROW + (DL_RULE_H - DS_MORE_H) / 2), true, UI_TEXT_DIM);
+	if (f->win + shown < under)
+		ds_more(a->r, ZYPEROS_SCREEN_W / 2.0f, (float)(pf.body_y + DL_ROW + DL_RULE_H + shown * DL_ROW + 4), false, UI_TEXT_DIM);
 	/* Over the keys: why it cannot, the room a download takes, or where the
 	 * kind under the cursor comes from */
+	if (sel == HUB_MUSIC) {
+		const char *K[4] = { "A", "< >", "START", "B" };
+		const char *W[4] = { T(S_DOWNLOADS_KEY_OPEN), T(S_DOWNLOADS_KEY_ON_OFF), T(S_HOME_SETTINGS),
+		                     T(S_SCRAPER_KEY_CLOSE) };
+		ds_line_item it = { UI_GLYPH_NOTE, T(S_DOWNLOADS_MUSIC_FACTS), DS_TONE_INFO };
+
+		ds_page_line(a->r, &pf, &it, 1);
+		foot(v, &pf, K, W, 4);
+		return;
+	}
 	if (v->c && !online()) {
 		ds_line_item it = { UI_GLYPH_COUNT, no_net_line(), DS_TONE_INFO };
 
@@ -1188,7 +1365,7 @@ static void systems_draw(dl_view *v, dl_frame *f, unsigned now)
 		bool del = cur && (f->col == DLK_VIDEOS ? cur->vid_have > 0 : f->col == DLK_ACH ? cur->ach_ready > 0
 		                   : f->col == DLK_CHEATS ? cur->cht_have + cur->cht_none > 0 : false);
 		const char *K[4] = { "A", "X", "Y", "B" };
-		const char *W[4] = { T(S_DOWNLOADS_KEY_ON_OFF), T(S_DOWNLOADS_KEY_DELETE), T(S_DOWNLOADS_KEY_GAMES),
+		const char *W[4] = { T(S_DOWNLOADS_KEY_ON_OFF), T(S_GAMES_DETAILS), T(S_DOWNLOADS_KEY_GAMES),
 		                     T(S_DOWNLOADS_KEY_BACK) };
 
 		if (del) foot(v, &pf, K, W, 4);
@@ -1292,8 +1469,9 @@ static void card_lists_free(card_lists *l)
 	list_free(l->sets, l->nset);
 }
 
-/* The system's games and what each has: each card's folder's lists read
- * once (card_lists). The second card's games while its card is in and its
+/* The system's games and what each has: each folder's lists read once
+ * (card_lists), as its shelf shows them on each card (src/library.h). The
+ * second card's games while its card is in and its
  * games used (card2_shelf_dl): out, they are not in the list, as the count
  * has none of them */
 static void sysgames_load(dl_view *v, const char *folder)
@@ -1301,9 +1479,11 @@ static void sysgames_load(dl_view *v, const char *folder)
 	app *a = v->a;
 	int i, si = -1;
 	const game_list *gl;
-	card_lists here, there;
+	const system_cfg *sc;
+	static card_lists lists[(LIB_SIBS + 1) * 2];
+	int nlists = 0;
 	static dl_card2 c2;
-	const char *f2;
+	const char *f;
 	const dl_sys *s = sys_of(v, folder);
 
 	sysgames_free(v);
@@ -1311,17 +1491,23 @@ static void sysgames_load(dl_view *v, const char *folder)
 	if (si < 0) return;
 	gl = sys_games(&a->view[si]);
 	if (!gl->count || !(v->games = calloc((size_t)gl->count, sizeof *v->games))) return;
+	sc = &a->sys.systems[si];
 	card2_shelf_dl(&c2);
-	f2 = dl_card2_folder(&c2, a->sys.systems[si].tag);
-	card_lists_load(&here, P_ROMS, folder);
-	if (f2) card_lists_load(&there, c2.root, f2);
+	for (i = 0; i <= LIB_SIBS && (f = lib_shelf_folder(sc->home, sc->folder, i, NULL)); i++)
+		card_lists_load(&lists[nlists++], P_ROMS, f);
+	for (i = 0; i <= LIB_SIBS && (f = dl_card2_folder(&c2, sc->tag, i)); i++)
+		card_lists_load(&lists[nlists++], c2.root, f);
 	for (i = 0; i < gl->count; i++) {
 		const game_entry *g = &gl->items[i];
-		const card_lists *l = g->card ? &there : &here;
+		const char *in = game_folder(sc, g), *root = game_roms_root(sc, g);
+		const card_lists *l = NULL;
 		dl_game *d;
 		const char *stem = g->name, *t;
 
-		if (g->card && !f2) continue;
+		if (g->card && !c2.n) continue;
+		for (int k = 0; k < nlists && !l; k++)
+			if (!strcmp(lists[k].folder, in) && !strcmp(lists[k].root, root)) l = &lists[k];
+		if (!l) continue;
 		d = &v->games[v->ngames++];
 
 		snprintf(d->name, sizeof d->name, "%s", g->name);
@@ -1329,6 +1515,7 @@ static void sysgames_load(dl_view *v, const char *folder)
 		snprintf(d->file, sizeof d->file, "%s", g->file);
 		d->gi = i;
 		d->card = g->card;
+		d->sib = g->sib;
 		d->st[DLK_COVERS] = (l->npng && bsearch(&stem, l->png, (size_t)l->npng, sizeof *l->png, name_cmp)) ||
 		                    es_art_cover(l->dir, g->file, g->name) ? GS_HAVE : GS_MISS;
 		if ((l->nmp4 && bsearch(&stem, l->mp4, (size_t)l->nmp4, sizeof *l->mp4, name_cmp)) ||
@@ -1337,11 +1524,11 @@ static void sysgames_load(dl_view *v, const char *folder)
 		else d->st[DLK_VIDEOS] = dl_sys_on(DLK_VIDEOS, folder) ? GS_MISS : GS_OFF;
 		t = db_titles_find(&l->titles, g->file);
 		d->st[DLK_NAMES] = t && *t ? GS_HAVE : GS_MISS;
-		/* a game's cheats are in the system card's Cheats/<its system's
-		 * folder>, on either card (the in-game list's place) */
+		/* a game's cheats are in the system card's Cheats, on either card
+		 * (the in-game list's place) */
 		if (!s || !s->cht_sys) d->st[DLK_CHEATS] = GS_OFF;
 		else {
-			int cs = cheats_game_state(folder, g->name);
+			int cs = cheats_game_state(game_system_folder(sc, g), g->name);
 
 			d->st[DLK_CHEATS] = cs > 0 ? GS_HAVE : cs < 0 ? GS_NONE : GS_MISS;
 		}
@@ -1350,8 +1537,7 @@ static void sysgames_load(dl_view *v, const char *folder)
 		else if (listed(l->sets, l->nset, g->name, ".none")) d->st[DLK_ACH] = GS_NONE;
 		else d->st[DLK_ACH] = GS_MISS;
 	}
-	card_lists_free(&here);
-	if (f2) card_lists_free(&there);
+	for (i = 0; i < nlists; i++) card_lists_free(&lists[i]);
 }
 
 /* What a game has and lacks, in two lines over the keys */
@@ -1540,20 +1726,27 @@ static void rec_reopen(void)
 
 /* An arrival's cover: the game's own, on its card. `key` is its system's
  * folder on the system card (the runs say a game's system by it), `card2`
- * whether the game is the second card's, whose folder for the system the
- * library's listing has */
+ * whether the game is the second card's, whose folders for the system the
+ * library's listing has. Looked for in each folder the shelf shows there
+ * (src/library.h). */
 static void arrival_cover(const char *key, const char *name, bool card2, char *out, size_t n)
 {
 	const card2_listing *l = card2_lib_held();
-	const char *root = P_ROMS, *folder = key;
+	char home[LIB_NAME];
+	const char *f;
 
 	out[0] = '\0';
 	for (int i = 0; card2 && l && i < l->count; i++)
-		if (!strcmp(l->shelves[i].sys_folder, key)) {
-			root = l->root;
-			folder = l->shelves[i].folder;
+		if (!strcmp(l->shelves[i].sys_folder, key) && has_box_art(l->root, l->shelves[i].folder, name)) {
+			box_art_path(l->root, l->shelves[i].folder, name, out, n);
+			return;
 		}
-	if (has_box_art(root, folder, name)) box_art_path(root, folder, name, out, n);
+	lib_folder_home(key, home, sizeof home);
+	for (int k = 0; !card2 && (f = lib_shelf_folder(home, key, k, NULL)); k++)
+		if (has_box_art(P_ROMS, f, name)) {
+			box_art_path(P_ROMS, f, name, out, n);
+			return;
+		}
 }
 
 void downloads_stepped(dlq_lane l)
@@ -1561,6 +1754,9 @@ void downloads_stepped(dlq_lane l)
 	char path[LIB_PATH * 3] = "";
 
 	if ((int)l < 0 || l >= DLQ_LANES) return;
+	/* The music lane's arrivals are MP4's (a cover on its shelf, a song's
+	 * words): the run's wall is of games */
+	if (l == DLQ_MUS) return;
 	rec_sync();
 	/* a lane's new run counts its arrivals from none */
 	if (g_rec.lane_run[l] != dlq_ends(l)) {
@@ -1805,6 +2001,7 @@ static bool take_arrivals(dl_view *v)
 	if (v->art && dlq_running(DLQ_ART)) art_lane_status(&v->ap);
 	if (v->ra && dlq_running(DLQ_RA)) radl_status(&v->rp);
 	if (v->cht && dlq_running(DLQ_CHT)) cheats_status(&v->cp);
+	if (v->mus && dlq_running(DLQ_MUS)) musicdl_status_get(&v->mp);
 	if (g_rec.key == v->rec_key) return false;
 	v->rec_key = g_rec.key;
 	/* with no file to read it lands now, its card asked; with one, as its
@@ -1814,8 +2011,9 @@ static bool take_arrivals(dl_view *v)
 	return true;
 }
 
-static void run_counts(const dl_view *v, int got[DLK_KINDS])
+static void run_counts(const dl_view *v, int got[DL_STATS])
 {
+	got[DL_STAT_MUSIC] = v->mp.covers + v->mp.lyrics;
 	got[DLK_COVERS] = v->ap.found;
 	got[DLK_VIDEOS] = v->ap.snaps;
 	got[DLK_NAMES] = v->ap.named;
@@ -1823,10 +2021,11 @@ static void run_counts(const dl_view *v, int got[DLK_KINDS])
 	got[DLK_CHEATS] = v->cp.fetched + v->cp.updated;
 }
 
-static void run_shown(const dl_view *v, bool shown[DLK_KINDS])
+static void run_shown(const dl_view *v, bool shown[DL_STATS])
 {
 	int k;
 
+	shown[DL_STAT_MUSIC] = v->mus;
 	for (k = 0; k < DLK_KINDS; k++)
 		shown[k] = v->run_kind < 0 ? (k == DLK_ACH ? v->ra : k == DLK_CHEATS ? v->cht : v->art) : v->run_kind == k;
 	if (v->run_kind < 0 && v->art) {
@@ -1839,7 +2038,7 @@ static void run_shown(const dl_view *v, bool shown[DLK_KINDS])
 /* Done and to do, across the lanes */
 static void run_progress(const dl_view *v, int *done, int *total)
 {
-	int ad = 0, at = 0, rd = 0, rt = 0, cd = 0, ct = 0;
+	int ad = 0, at = 0, rd = 0, rt = 0, cd = 0, ct = 0, md = 0, mt = 0;
 
 	if (v->art) {
 		ad = v->ap.looked + v->ap.dlooked;
@@ -1854,8 +2053,12 @@ static void run_progress(const dl_view *v, int *done, int *total)
 		cd = v->cp.games_done;
 		ct = v->cp.games > cd ? v->cp.games : cd;
 	}
-	*done = ad + rd + cd;
-	*total = at + rt + ct;
+	if (v->mus) {
+		md = v->mp.done;
+		mt = v->mp.n > md ? v->mp.n : md;
+	}
+	*done = ad + rd + cd + md;
+	*total = at + rt + ct + mt;
 }
 
 static double run_eta(const dl_view *v, unsigned now)
@@ -1883,6 +2086,12 @@ static double run_eta(const dl_view *v, unsigned now)
 	if (done - v->done0 >= 6 && el >= 15 && total > done)
 		return el / (done - v->done0) * (total - done);
 	if (cht > art) art = cht;
+	if (v->mus) {
+		int left = v->mp.n - v->mp.done;
+		double mus = (left > 0 ? left : 0) * (v->mp.part == 1 ? DL_S_ALBUM : DL_S_LYRIC);
+
+		if (mus > art) art = mus;
+	}
 	return art > ra ? art : ra;
 }
 
@@ -1914,6 +2123,13 @@ static void run_draw(dl_view *v, unsigned now)
 		folder = v->rp.folder_now;
 		km = UI_GLYPH_TROPHY;
 		src = UI_GLYPH_TROPHY;
+	} else if (v->mus && lane_on(DLQ_MUS) && !(v->cht && lane_on(DLQ_CHT))) {
+		/* The music lane alone: the album or the song it asks about, no
+		 * system's */
+		title = v->mp.now;
+		folder = "";
+		km = v->mp.part == 1 ? UI_GLYPH_DISC : UI_GLYPH_NOTE;
+		src = UI_GLYPH_CLOUD;
 	} else {
 		title = v->cp.now[0] ? v->cp.now : v->cp.folder_now;
 		folder = v->cp.folder_now;
@@ -2018,8 +2234,8 @@ static void run_draw(dl_view *v, unsigned now)
 		it = (ds_line_item){ UI_GLYPH_CLOCK, line, DS_TONE_WARN };
 		ds_page_line(a->r, &pf, &it, 1);
 	} else {
-		int got[DLK_KINDS];
-		bool shown[DLK_KINDS];
+		int got[DL_STATS];
+		bool shown[DL_STATS];
 
 		run_counts(v, got);
 		run_shown(v, shown);
@@ -2037,9 +2253,9 @@ static void done_draw(dl_view *v, unsigned now)
 	ds_page_frame pf = page_top(a, 1.0f);
 	const char *head = v->end == END_SIGN_IN ? T(S_RADL_SIGN_IN_AGAIN) : v->end == END_STOPPED ? T(S_RADL_STOPPED)
 	                 : T(S_SCRAPER_ALL_DONE);
-	int m, n = g_rec.n > 14 ? 14 : g_rec.n, got[DLK_KINDS];
+	int m, n = g_rec.n > 14 ? 14 : g_rec.n, got[DL_STATS];
 	float gap = (pf.body.w - 7.0f * DL_WALL) / 6;
-	bool shown[DLK_KINDS];
+	bool shown[DL_STATS];
 	const char *K[2] = { "A", "B" };
 	const char *W[2] = { v->end == END_SIGN_IN ? T(S_RADL_KEY_SIGN_IN) : T(S_SCRAPER_KEY_AGAIN), T(S_SCRAPER_KEY_CLOSE) };
 
@@ -2172,7 +2388,7 @@ static bool run_start(dl_view *v, int only)
 	dl_plan pl;
 	systems_cfg art_cfg, ra_cfg;
 	scraper_kinds k;
-	bool art = false, ra = false, cht = false, due, cdue;
+	bool art = false, ra = false, cht = false, mus = false, due, cdue;
 	int i, j, covers = 0;
 
 	if (!c) return false;
@@ -2183,8 +2399,10 @@ static bool run_start(dl_view *v, int only)
 	dl_plan_of(c, only, &pl);
 	due = (only < 0 || only == DLK_ACH) && ra_check_due(c);
 	cdue = (only < 0 || only == DLK_CHEATS) && cht_check_due(c);
-	if (!pl.n && !due && !cdue) return false;
-	if (!pl.fits) {
+	/* Nothing for the games' lanes: the music's alone, where it has
+	 * something to get */
+	if (!pl.n && !due && !cdue && !(only < 0 && !v->only[0] && mus_todo(NULL) != 0)) return false;
+	if (pl.n && !pl.fits) {
 		result_message(v->a, T(S_DOWNLOADS_HEADING), T(S_SCRAPER_NO_ROOM));
 		return false;
 	}
@@ -2230,16 +2448,26 @@ static bool run_start(dl_view *v, int only)
 		CHT_LANE.card = P_CARD;
 		if ((cht = dlq_start(DLQ_CHT, &CHT_LANE, cht_lane_begin))) cht_checked();
 	}
-	if (!art && !ra && !cht) return false;
+	/* The music with a whole Download, never with one kind's or one
+	 * system's: while Music is in and the card's songs lack something, or
+	 * that is still being counted */
+	if (only < 0 && !v->only[0] && mus_todo(NULL) != 0 && !dlq_running(DLQ_MUS)) {
+		g_mus_app = v->a;
+		MUS_LANE.card = P_CARD;
+		mus = dlq_start(DLQ_MUS, &MUS_LANE, mus_lane_begin);
+	}
+	if (!art && !ra && !cht && !mus) return false;
 	/* a new run: what came starts again (unless it joined one going on) */
 	rec_sync();
 	v->rec_key = g_rec.key;
 	memset(&v->ap, 0, sizeof v->ap);
 	memset(&v->rp, 0, sizeof v->rp);
 	memset(&v->cp, 0, sizeof v->cp);
+	memset(&v->mp, 0, sizeof v->mp);
 	v->art = art;
 	v->ra = ra;
 	v->cht = cht;
+	v->mus = mus;
 	v->art_total = covers;
 	v->art_looks = pl.looks;
 	v->run_kind = only;
@@ -2256,6 +2484,8 @@ static void run_rejoin(dl_view *v)
 	v->art = dlq_running(DLQ_ART);
 	v->ra = dlq_running(DLQ_RA);
 	v->cht = dlq_running(DLQ_CHT);
+	v->mus = dlq_running(DLQ_MUS);
+	if (v->mus) musicdl_status_get(&v->mp);
 	if (v->art) art_lane_status(&v->ap);
 	if (v->ra) radl_status(&v->rp);
 	if (v->cht) cheats_status(&v->cp);
@@ -2277,8 +2507,9 @@ static void run_rejoin(dl_view *v)
 static void run_finish(dl_view *v)
 {
 	dlq_end ea = v->art ? dlq_last(DLQ_ART) : DLQ_NONE, er = v->ra ? dlq_last(DLQ_RA) : DLQ_NONE;
-	dlq_end ec = v->cht ? dlq_last(DLQ_CHT) : DLQ_NONE;
+	dlq_end ec = v->cht ? dlq_last(DLQ_CHT) : DLQ_NONE, em = v->mus ? dlq_last(DLQ_MUS) : DLQ_NONE;
 
+	if (v->mus) v->mp = g_mus_last;
 	if (v->art) art_lane_last(&v->ap);
 	if (v->ra) radl_last(&v->rp);
 	if (v->cht) v->cp = g_cht_last;
@@ -2286,14 +2517,15 @@ static void run_finish(dl_view *v)
 	if (v->ra && v->rp.problem == RADL_SIGN_IN) {
 		v->end = END_SIGN_IN;
 		snprintf(v->why, sizeof v->why, "%s", T(S_RADL_REFUSED));
-	} else if (ea == DLQ_FULL || er == DLQ_FULL || ec == DLQ_FULL || (v->ra && v->rp.problem == RADL_NO_ROOM)) {
+	} else if (ea == DLQ_FULL || er == DLQ_FULL || ec == DLQ_FULL || em == DLQ_FULL ||
+	           (v->ra && v->rp.problem == RADL_NO_ROOM)) {
 		v->end = END_STOPPED;
 		snprintf(v->why, sizeof v->why, "%s", T(S_SCRAPER_NO_ROOM));
 	} else if (v->cht && v->cp.problem != CHT_OK && !v->why[0]) {
 		/* libretro's list would not come: the rest still did */
 		v->end = END_STOPPED;
 		snprintf(v->why, sizeof v->why, "%s", T(S_DOWNLOADS_LIBRETRO_NO_ANSWER));
-	} else if (ea == DLQ_STOPPED || er == DLQ_STOPPED || ec == DLQ_STOPPED) {
+	} else if (ea == DLQ_STOPPED || er == DLQ_STOPPED || ec == DLQ_STOPPED || em == DLQ_STOPPED) {
 		v->end = END_STOPPED;
 		if (!v->why[0]) snprintf(v->why, sizeof v->why, "%s", T(S_DOWNLOADS_YOU_STOPPED));
 	} else if (v->ra && v->rp.problem == RADL_NO_ANSWER) {
@@ -2301,7 +2533,12 @@ static void run_finish(dl_view *v)
 		snprintf(v->why, sizeof v->why, "%s", T(S_RADL_NO_ANSWER));
 	} else if (v->art && v->ap.problem[0]) {
 		snprintf(v->why, sizeof v->why, "%s", v->ap.problem);
+	} else if (v->mus && v->mp.problem[0]) {
+		/* The music's own stop (the network gone, the lyrics service
+		 * busy): the rest still came */
+		snprintf(v->why, sizeof v->why, "%s", v->mp.problem);
 	}
+	g_shown_mus = dlq_ends(DLQ_MUS);
 	g_shown_art = dlq_ends(DLQ_ART);
 	g_shown_ra = dlq_ends(DLQ_RA);
 	g_shown_cht = dlq_ends(DLQ_CHT);
@@ -2408,16 +2645,19 @@ static void delete_sets_in(const char *root, const char *folder)
 static void delete_kind(const dl_sys *s, dl_kind k)
 {
 	static dl_card2 c2;
-	const char *f2;
+	char home[LIB_NAME];
+	const char *f;
 
 	card2_shelf_dl(&c2);
-	f2 = dl_card2_folder(&c2, s->tag);
-	if (k == DLK_VIDEOS) {
-		snaps_delete(P_ROMS, s->folder);
-		if (f2) snaps_delete(c2.root, f2);
-	} else if (k == DLK_ACH) {
-		delete_sets_in(P_ROMS, s->folder);
-		if (f2) delete_sets_in(c2.root, f2);
+	/* in every folder its shelf shows on each (src/library.h) */
+	lib_folder_home(s->folder, home, sizeof home);
+	for (int i = 0; (f = lib_shelf_folder(home, s->folder, i, NULL)); i++) {
+		if (k == DLK_VIDEOS) snaps_delete(P_ROMS, f);
+		else if (k == DLK_ACH) delete_sets_in(P_ROMS, f);
+	}
+	for (int i = 0; (f = dl_card2_folder(&c2, s->tag, i)); i++) {
+		if (k == DLK_VIDEOS) snaps_delete(c2.root, f);
+		else if (k == DLK_ACH) delete_sets_in(c2.root, f);
 	}
 }
 
@@ -2593,7 +2833,13 @@ static const char *dg_root(const dl_game *g)
 
 static const char *dg_folder(const system_cfg *sc, const dl_game *g)
 {
-	return card2_game_folder(sc->tag, sc->folder, g->card);
+	return card2_game_folder(sc, g->card, g->sib);
+}
+
+/* And in Cheats/ (game_system_folder) */
+static const char *dg_cheats(const system_cfg *sc, const dl_game *g)
+{
+	return g->card ? sc->folder : dg_folder(sc, g);
 }
 
 /* Asked by the ScreenScraper run for this game alone, by the folder the
@@ -2640,7 +2886,7 @@ static void one_look(game_ctx *x)
 	if (card2io_access(p, F_OK) == 0) g->st[DLK_ACH] = GS_HAVE;
 	else if (card2io_access(np, F_OK) == 0) g->st[DLK_ACH] = GS_NONE;
 	if (g->st[DLK_CHEATS] != GS_OFF) {
-		int cs = cheats_game_state(x->sc->folder, g->name);
+		int cs = cheats_game_state(dg_cheats(x->sc, g), g->name);
 
 		g->st[DLK_CHEATS] = cs > 0 ? GS_HAVE : cs < 0 ? GS_NONE : GS_MISS;
 	}
@@ -2670,7 +2916,7 @@ static void one_next(game_ctx *x)
 
 		if (x->g->st[k] == GS_HAVE || x->g->st[k] == GS_NONE) { x->at++; continue; }
 		if (k == DLK_CHEATS) {
-			if (cheats_dl_one_begin(x->sc->folder, x->g->file)) { x->phase = ONE_CHT; return; }
+			if (cheats_dl_one_begin(dg_cheats(x->sc, x->g), x->g->file)) { x->phase = ONE_CHT; return; }
 		} else if (k == DLK_ACH) {
 			snprintf(rom, sizeof rom, "%s/%s", dir, x->g->file);
 			chv_path(root, folder, x->g->name, x->set, sizeof x->set);
@@ -2823,6 +3069,41 @@ static menu_result game_key(app *a, void *ctx, in_button key, int sel)
 	return MENU_STAY;
 }
 
+/* X on a cell of Systems whose files can go: its More, as X is everywhere.
+ * One row, Delete, with what it frees; the question comes after it. */
+typedef struct { const char *name, *size; bool picked; } sysmore_ctx;
+
+static int sysmore_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	sysmore_ctx *x = ctx;
+
+	(void)max;
+	*heading = x->name;
+	rows[0] = (menu_row){ T(S_DOWNLOADS_KEY_DELETE), x->size, true };
+	return 1;
+}
+
+static menu_result sysmore_key(app *a, void *ctx, in_button key, int sel)
+{
+	sysmore_ctx *x = ctx;
+
+	(void)a; (void)sel;
+	if (key == IN_X) return MENU_DONE;
+	if (key != IN_ACCEPT) return MENU_STAY;
+	x->picked = true;
+	return MENU_DONE;
+}
+
+/* True when Delete was picked */
+static bool sysmore_delete(dl_view *v, const char *name, const char *size)
+{
+	sysmore_ctx x = { name, size, false };
+
+	menu_run(v->a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(v->a) }, sysmore_build,
+	         sysmore_key, &x);
+	return x.picked && v->a->running;
+}
+
 static void game_panel(dl_view *v, dl_game *g, const system_cfg *sc)
 {
 	static game_ctx x;
@@ -2858,17 +3139,13 @@ static bool move_list(app *a, int *sel, int n, bool rep_up, bool rep_dn)
 	return true;
 }
 
-static int hub_row_y(int sel)
-{
-	return DS_PAGE_BODY_Y + sel * DL_ROW + (sel > 0 ? DL_RULE_H : 0);
-}
-
 static void open_run(dl_view *v)
 {
 	push(v, V_RUN);
 	dlq_page(DLQ_ART, true);
 	dlq_page(DLQ_RA, true);
 	dlq_page(DLQ_CHT, true);
+	dlq_page(DLQ_MUS, true);
 }
 
 static void close_run_view(void)
@@ -2876,6 +3153,7 @@ static void close_run_view(void)
 	dlq_page(DLQ_ART, false);
 	dlq_page(DLQ_RA, false);
 	dlq_page(DLQ_CHT, false);
+	dlq_page(DLQ_MUS, false);
 }
 
 /* A kind that needs an account (dl_kind_blocked): the page closes and MENU
@@ -2894,7 +3172,8 @@ static void download(dl_view *v, int only)
 		uisound_play(DS_SOUND_ACCEPT);
 		/* a run this page does not follow yet (started elsewhere, or again) */
 		if ((dlq_running(DLQ_ART) && !v->art) || (dlq_running(DLQ_RA) && !v->ra) ||
-		    (dlq_running(DLQ_CHT) && !v->cht) || (!v->art && !v->ra && !v->cht))
+		    (dlq_running(DLQ_CHT) && !v->cht) || (dlq_running(DLQ_MUS) && !v->mus) ||
+		    (!v->art && !v->ra && !v->cht && !v->mus))
 			run_rejoin(v);
 		open_run(v);
 		return;
@@ -2919,7 +3198,7 @@ static void hub_keys(dl_view *v, dl_frame *f, unsigned now)
 {
 	app *a = v->a;
 	bool up = in_repeat(&a->in, IN_UP), dn = in_repeat(&a->in, IN_DOWN);
-	int from = f->sel;
+	const int from_y = hub_row_y(f, f->sel);
 
 	if (no_games(v)) {
 		/* nothing to get yet: START (Settings) and B alone */
@@ -2933,7 +3212,41 @@ static void hub_keys(dl_view *v, dl_frame *f, unsigned now)
 		}
 		return;
 	}
-	if ((up || dn) && move_list(a, &f->sel, 1 + DLK_KINDS, up, dn)) glide(f, a, hub_row_y(from), now);
+	if ((up || dn) && move_list(a, &f->sel, hub_rows(), up, dn)) {
+		/* The fill from where it was: a row the window brings in is under
+		 * it already */
+		hub_window(f);
+		glide(f, a, from_y, now);
+	}
+	if (f->sel == HUB_MUSIC) {
+		/* The Music row: A opens its two runs by themselves, or the run
+		 * that goes on with its lane in it; Left and Right take it into
+		 * the Download run or out of it; it has no systems */
+		if (a->in.pressed[IN_ACCEPT]) {
+			if (lane_on(DLQ_MUS)) {
+				download(v, -1);
+			} else {
+				uisound_play(DS_SOUND_ACCEPT);
+				music_downloads(a);
+				musicdl_count_again();
+			}
+		} else if (a->in.pressed[IN_LEFT] || a->in.pressed[IN_RIGHT]) {
+			if (lane_on(DLQ_MUS)) {
+				uisound_play(DS_SOUND_DENY);
+			} else {
+				musicdl_set(!musicdl_in());
+				musicdl_count_again();
+				uisound_play(DS_SOUND_MOVE);
+			}
+		} else if (a->in.pressed[IN_START]) {
+			uisound_play(DS_SOUND_ACCEPT);
+			settings(v);
+			dl_count_again(a, v->only);
+		} else if (a->in.pressed[IN_Y]) {
+			uisound_play(DS_SOUND_DENY);
+		}
+		return;
+	}
 	if ((a->in.pressed[IN_LEFT] || a->in.pressed[IN_RIGHT]) && f->sel > 0) {
 		dl_kind k = (dl_kind)(f->sel - 1);
 
@@ -3037,7 +3350,7 @@ static void systems_keys(dl_view *v, dl_frame *f)
 			uisound_play(DS_SOUND_ACCEPT);
 			bytes_text((double)s->vid_bytes, sz, sizeof sz);
 			cq_text(CQ_DL_SYS_VIDEOS, q, sizeof q, s->name, sz);
-			if (confirm_ask(a, CQ_DL_SYS_VIDEOS, q)) {
+			if (sysmore_delete(v, s->name, sz) && confirm_ask(a, CQ_DL_SYS_VIDEOS, q)) {
 				delete_kind(s, DLK_VIDEOS);
 				dl_count_stale();
 				dl_count_again(a, v->only);
@@ -3048,7 +3361,7 @@ static void systems_keys(dl_view *v, dl_frame *f)
 			uisound_play(DS_SOUND_ACCEPT);
 			bytes_text(s->ach_ready * DL_MB_SET * 1e6, sz, sizeof sz);
 			cq_text(CQ_DL_SYS_SETS, q, sizeof q, s->name, sz);
-			if (confirm_ask(a, CQ_DL_SYS_SETS, q)) {
+			if (sysmore_delete(v, s->name, sz) && confirm_ask(a, CQ_DL_SYS_SETS, q)) {
 				memset(&one, 0, sizeof one);
 				one.s[0] = *s;
 				one.n = 1;
@@ -3059,8 +3372,9 @@ static void systems_keys(dl_view *v, dl_frame *f)
 		} else if (f->col == DLK_CHEATS && s->cht_have + s->cht_none) {
 			uisound_play(DS_SOUND_ACCEPT);
 			cq_text(CQ_DL_SYS_CHEATS, q, sizeof q, s->name);
-			if (confirm_ask(a, CQ_DL_SYS_CHEATS, q)) {
-				cheats_delete_sys(s->folder);
+			if (sysmore_delete(v, s->name, NULL) && confirm_ask(a, CQ_DL_SYS_CHEATS, q)) {
+				for (int i = 0; i < a->sys.count; i++)
+					if (!strcmp(a->sys.systems[i].folder, s->folder)) cheats_delete_sys(&a->sys.systems[i]);
 				dl_count_stale();
 				dl_count_again(a, v->only);
 			}
@@ -3163,6 +3477,7 @@ static void sysgames_keys(dl_view *v, dl_frame *f, unsigned now)
 static const char *g_dl_test;
 static unsigned g_dl_until, g_dl_wait_end;
 static bool g_dl_count_wait, g_dl_run_wait, g_dl_hold_wait, g_dl_pics_wait, g_dl_gone_wait, g_dl_counted_wait;
+static bool g_dl_music_wait;
 static bool g_dl_card2_wait;
 static int g_dl_card2_is = -1;   /* card2=in|out: until the page counts it so (1, 0) */
 static char g_dl_gone[512];
@@ -3186,6 +3501,8 @@ static void fake_start(dl_view *v, int n)
 	for (s = 0; s < v->a->sys.count && g_fake.ngames < DL_FAKE_MAX; s++) {
 		const game_list *l = sys_games_c(&v->a->view[s]);
 
+		/* All Games' are places in other systems' lists, no list of its own */
+		if (v->a->view[s].ref) continue;
 		for (k = 0; k < l->count && g_fake.ngames < DL_FAKE_MAX; k++) {
 			snprintf(g_fake.g[g_fake.ngames].folder, sizeof g_fake.g[0].folder, "%s", v->a->sys.systems[s].folder);
 			snprintf(g_fake.g[g_fake.ngames].name, sizeof g_fake.g[0].name, "%s", l->items[k].name);
@@ -3206,7 +3523,7 @@ static void fake_start(dl_view *v, int n)
 	memset(&v->rp, 0, sizeof v->rp);
 	memset(&v->cp, 0, sizeof v->cp);
 	v->art = true;
-	v->ra = v->cht = false;
+	v->ra = v->cht = v->mus = false;
 	v->art_total = n;
 	v->art_looks = 0;
 	v->run_kind = -1;
@@ -3339,6 +3656,8 @@ static void dl_test(dl_view *v, app *a)
 	g_dl_counted_wait = false;
 	if (g_dl_run_wait && dl_live()) return;
 	g_dl_run_wait = false;
+	if (g_dl_music_wait && mus_todo(NULL) < 0 && now < g_dl_wait_end) return;
+	g_dl_music_wait = false;
 	if (g_dl_hold_wait && g_fake.on && !g_fake.held && now < g_dl_wait_end) return;
 	g_dl_hold_wait = false;
 	if (g_dl_pics_wait && test_pics_missing() && now < g_dl_wait_end) return;
@@ -3363,6 +3682,21 @@ static void dl_test(dl_view *v, app *a)
 		g_dl_wait_end = now + DL_TEST_WAIT_MS;
 	}
 	if (!strcmp(tok, "run")) g_dl_run_wait = true;
+	/* music-counted: until the music's count is whole; music: what the
+	 * Music row has and what its lane's last run got */
+	if (!strcmp(tok, "music-counted")) {
+		g_dl_music_wait = true;
+		g_dl_wait_end = now + DL_TEST_WAIT_MS;
+	}
+	if (!strcmp(tok, "music")) {
+		int covers = 0, lyrics = 0;
+		bool known = false;
+
+		musicdl_count(&covers, &lyrics, &known);
+		fprintf(stderr, "downloads-test: music in=%d known=%d covers=%d lyrics=%d live=%d done=%d of=%d got_covers=%d "
+		        "got_lyrics=%d why=%s\n", musicdl_in(), known, covers, lyrics, lane_on(DLQ_MUS), v->mp.done, v->mp.n,
+		        v->mp.covers, v->mp.lyrics, v->mp.problem);
+	}
 	if (!strcmp(tok, "card2")) {
 		g_dl_card2_wait = true;
 		g_dl_wait_end = now + DL_TEST_WAIT_MS;
@@ -3427,6 +3761,7 @@ static void dl_page(app *a, const char *only)
 	v->gen = dl_count_gen();
 	v->c2_in = card2_shelf_dl_in();
 	dl_count_again(a, v->only);
+	musicdl_count_again();
 	push(v, V_HUB);
 	/* What came is as it was left, with what came meanwhile (g_rec) */
 	rec_sync();
@@ -3439,7 +3774,8 @@ static void dl_page(app *a, const char *only)
 		run_rejoin(v);
 		open_run(v);
 	} else if (dlq_ends(DLQ_ART) != g_shown_art || dlq_ends(DLQ_RA) != g_shown_ra ||
-	           dlq_ends(DLQ_CHT) != g_shown_cht) {
+	           dlq_ends(DLQ_CHT) != g_shown_cht || dlq_ends(DLQ_MUS) != g_shown_mus) {
+		v->mus = dlq_ends(DLQ_MUS) != g_shown_mus;
 		v->art = dlq_ends(DLQ_ART) != g_shown_art;
 		v->ra = dlq_ends(DLQ_RA) != g_shown_ra;
 		v->cht = dlq_ends(DLQ_CHT) != g_shown_cht;
@@ -3488,6 +3824,15 @@ static void dl_page(app *a, const char *only)
 			dl_count_step(a, DL_COUNT_MS);
 			dirty = true;
 		}
+		/* ...and the music's, a few songs a frame: what the Music row and
+		 * Download's own say (src/musicdl.h) */
+		if (hub_music() && musicdl_in() && !v->only[0]) {
+			bool known = false;
+
+			if (musicdl_count_step(DL_COUNT_MS)) dirty = true;
+			musicdl_count(NULL, NULL, &known);
+			if (known != v->mus_known) { v->mus_known = known; dirty = true; }
+		}
 		if (dl_count_gen() != v->gen) {
 			v->gen = dl_count_gen();
 			v->c = dl_count_shown(v->only);
@@ -3525,6 +3870,7 @@ static void dl_page(app *a, const char *only)
 				dlq_stop(DLQ_ART);
 				dlq_stop(DLQ_RA);
 				dlq_stop(DLQ_CHT);
+				dlq_stop(DLQ_MUS);
 				run_finish(v);
 				close_run_view();
 				f->v = V_DONE;
@@ -3589,7 +3935,7 @@ static void dl_page(app *a, const char *only)
 	/* What came stays for the next opening while its run goes on or its end
 	 * is still to be seen; seen, it goes */
 	if (!dlq_busy() && dlq_ends(DLQ_ART) == g_shown_art && dlq_ends(DLQ_RA) == g_shown_ra &&
-	    dlq_ends(DLQ_CHT) == g_shown_cht)
+	    dlq_ends(DLQ_CHT) == g_shown_cht && dlq_ends(DLQ_MUS) == g_shown_mus)
 		rec_free();
 	icons_free(v);
 	sysgames_free(v);
@@ -3686,7 +4032,8 @@ bool downloads_news(char *l1, size_t n1, char *l2, size_t n2)
 	static bool was;
 	art_progress ap;
 	radl_progress rp;
-	bool art, ra, cht, busy = dlq_busy();
+	bool art, ra, cht, mus, busy = dlq_busy();
+	int covers;
 	char parts[2][48];
 	int np = 0;
 
@@ -3694,14 +4041,17 @@ bool downloads_news(char *l1, size_t n1, char *l2, size_t n2)
 	art = dlq_ends(DLQ_ART) != g_shown_art;
 	ra = dlq_ends(DLQ_RA) != g_shown_ra;
 	cht = dlq_ends(DLQ_CHT) != g_shown_cht;
-	if (!was || (!art && !ra && !cht)) return false;
+	mus = dlq_ends(DLQ_MUS) != g_shown_mus;
+	if (!was || (!art && !ra && !cht && !mus)) return false;
 	was = false;
 	if ((art && dlq_last(DLQ_ART) != DLQ_ENDED) || (ra && dlq_last(DLQ_RA) != DLQ_ENDED) ||
-	    (cht && dlq_last(DLQ_CHT) != DLQ_ENDED))
+	    (cht && dlq_last(DLQ_CHT) != DLQ_ENDED) || (mus && dlq_last(DLQ_MUS) != DLQ_ENDED))
 		return false;
 	scraper_last(&ap);
 	radl_last(&rp);
-	if (art && ap.found && np < 2) snprintf(parts[np++], sizeof parts[0], TN(S_DOWNLOADS_N_COVERS, ap.found), ap.found);
+	/* A cover is a cover: the games' and the albums' in one count */
+	covers = (art ? ap.found : 0) + (mus ? g_mus_last.covers : 0);
+	if (covers && np < 2) snprintf(parts[np++], sizeof parts[0], TN(S_DOWNLOADS_N_COVERS, covers), covers);
 	if (ra && rp.fetched + rp.updated && np < 2)
 		snprintf(parts[np++], sizeof parts[0], TN(S_DOWNLOADS_N_SETS, rp.fetched + rp.updated), rp.fetched + rp.updated);
 	if (art && ap.snaps && np < 2) snprintf(parts[np++], sizeof parts[0], TN(S_DOWNLOADS_N_VIDEOS, ap.snaps), ap.snaps);
@@ -3830,7 +4180,15 @@ void downloads_shot(app *a)
 	dl_count_fixture(st == 5 ? NULL : &c);
 	g_fx_net = st != 3 && st != 27;
 	g_fx_art = g_fx_ra = g_fx_cht = st == 1 || (st >= 14 && st <= 16);
-	g_fx_pct = st == 1 ? 41 : -1;
+	/* The card with no games yet (28) has no music either: a card of songs
+	 * alone has its Music row, and is asked for no games */
+	g_fx_has_mus = st == 28 ? 0 : -1;
+	/* The Music row: twelve to look up, none where all is had (2, 26); Off
+	 * (41), its lane going (42) */
+	g_fx_mus = (st == 1 || (st >= 14 && st <= 16) || st == 42 || st == 43) && hub_music();
+	g_fx_mus_todo = st == 2 || st == 26 ? 0 : 12;
+	if (st == 43) g_fx_art = g_fx_ra = g_fx_cht = 0;
+	g_fx_pct = st == 1 || st == 42 ? 41 : -1;
 	g_fx_user = st == 27 ? NULL : "tarik";
 	memset(&v, 0, sizeof v);
 	v.a = a;
@@ -3840,14 +4198,15 @@ void downloads_shot(app *a)
 	push(&v, V_HUB);
 	if (st == 6 || st == 7) top_of(&v)->sel = 1;
 	if (st == 25) top_of(&v)->sel = 1 + DLK_NAMES;
+	if ((st == 40 || st == 42) && hub_music()) top_of(&v)->sel = HUB_MUSIC;   /* the cursor on the Music row */
 	if (st == 21) snprintf(v.only, sizeof v.only, "SNES");
 	if (st == 8 || st == 9 || st == 10 || st == 23 || st == 26) {
 		push(&v, V_KIND);
 		top_of(&v)->kind = st == 9 ? DLK_VIDEOS : st == 10 ? DLK_NAMES : st == 23 ? DLK_CHEATS : DLK_COVERS;
 	}
-	if (st == 11) {
+	if (st == 11 || st == 44) {
 		push(&v, V_SYSTEMS);
-		top_of(&v)->col = DLK_NAMES;
+		top_of(&v)->col = st == 44 ? DLK_VIDEOS : DLK_NAMES;
 	}
 	if (st == 12 || st == 13) {
 		push(&v, V_SYSTEMS);
@@ -3885,6 +4244,10 @@ void downloads_shot(app *a)
 		v.rp.resume_at = plat_now_ms() + 42000;
 		v.run_kind = -1;
 		v.t0 = now;
+		/* The music lane with them, on a card with songs: three covers
+		 * and six sets of lyrics so far */
+		v.mus = hub_music();
+		v.mp = (musicdl_status){ .part = 2, .done = 12, .n = 40, .covers = 3, .lyrics = 6 };
 		/* Eleven: what a 16:9 run's grid shows; a 4:3 one shows seven */
 		for (i = 10; i >= 0; i--)
 			rec_add(i == 0 ? DLK_CHEATS : i % 3 == 0 ? DLK_ACH : i % 3 == 1 ? DLK_COVERS : DLK_NAMES, NULL, SHOT_GAMES[i],
@@ -3905,11 +4268,24 @@ void downloads_shot(app *a)
 		v.ap.named = 199;
 		v.rp.fetched = 137;
 		v.cp.fetched = 428;
+		v.mp.covers = 5;
+		v.mp.lyrics = 31;
 		push(&v, V_DONE);
+	}
+	if (st == 43 && hub_music()) {
+		/* The music lane alone, on its lyrics: the song it asks about in
+		 * the heading's place, no game's */
+		v.mus = true;
+		v.mp = (musicdl_status){ .part = 2, .done = 14, .n = 40, .covers = 3, .lyrics = 8 };
+		snprintf(v.mp.now, sizeof v.mp.now, "Open Road - Demo Library");
+		v.run_kind = -1;
+		v.t0 = now;
+		v.land_at = now - DL_LAND;
+		push(&v, V_RUN);
 	}
 	g_base_page = dl_base;
 	g_base_ctx = &v;
-	if (st == 4 || st == 19 || st == 22 || st == 13) {
+	if (st == 4 || st == 19 || st == 22 || st == 13 || st == 44) {
 		menu_row rows[16];
 		const char *h;
 		int n = 0, sel = 0;
@@ -3921,6 +4297,11 @@ void downloads_shot(app *a)
 			memset(&s, 0, sizeof s);
 			s.v = &v;
 			n = set_build(&s, rows, SET_ROWS, &h);
+		} else if (st == 44) {
+			static sysmore_ctx m;
+
+			m = (sysmore_ctx){ v.c->n ? v.c->s[0].name : "", "883 MB", false };
+			n = sysmore_build(&m, rows, 16, &h);
 		} else if (st == 19) {
 			static room_ctx r;
 
@@ -3953,7 +4334,9 @@ void downloads_shot(app *a)
 	g_base_page = NULL;
 	g_base_ctx = NULL;
 	dl_count_fixture(NULL);
-	g_fx_net = g_fx_art = g_fx_ra = g_fx_cht = g_fx_pct = -1;
+	g_fx_net = g_fx_art = g_fx_ra = g_fx_cht = g_fx_pct = g_fx_mus = -1;
+	g_fx_mus_todo = -2;
+	g_fx_has_mus = -1;
 	g_fx_user = NULL;
 	rec_free();
 	icons_free(&v);

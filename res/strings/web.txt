@@ -3107,3 +3107,185 @@ ja = フォルダの中身もすべて削除されます：%s。
 it = Viene eliminato anche tutto il contenuto delle cartelle: %s.
 vi = Mọi thứ trong các thư mục cũng bị xóa: %s.
 ko = 폴더 안의 내용도 모두 삭제됩니다: %s.
+
+[web.mesh.title]
+note = The heading of the page a phone opens from the code on Private Network's Sign In to Meshnet screen. Meshnet is a name.
+en = Sign In to Meshnet
+zh-Hans = 登录 Meshnet
+es = Inicia sesión en Meshnet
+pt-BR = Entrar no Meshnet
+fr = Connexion à Meshnet
+de = Bei Meshnet anmelden
+ja = Meshnet にサインイン
+it = Accedi a Meshnet
+vi = Đăng nhập Meshnet
+ko = Meshnet 로그인
+
+[web.mesh.lead]
+note = Under it: where the token pasted here goes, and no other place. Nord is a name.
+en = Your token goes to your handheld and to Nord, and nowhere else.
+zh-Hans = 你的令牌只会发送到你的掌机和 Nord，不会发送到其他地方。
+es = Tu token va a tu consola y a Nord, y a ningún otro lugar.
+pt-BR = O seu token vai para o seu console e para a Nord, e para mais nenhum lugar.
+fr = Votre jeton va à votre console et à Nord, et nulle part ailleurs.
+de = Dein Token geht an deine Konsole und an Nord, sonst nirgendwohin.
+ja = トークンは本体と Nord にだけ送られます。
+it = Il tuo token va alla tua console e a Nord, e da nessun'altra parte.
+vi = Token của bạn chỉ được gửi tới máy chơi game của bạn và Nord.
+ko = 토큰은 내 기기와 Nord에만 전송됩니다.
+
+[web.mesh.step_open]
+note = The first of three steps: Nord's own website, in a new tab. A link to it follows.
+en = Sign in to your Nord Account.
+zh-Hans = 登录你的 Nord Account。
+es = Inicia sesión en tu Nord Account.
+pt-BR = Entre na sua Nord Account.
+fr = Connectez-vous à votre Nord Account.
+de = Melde dich bei deinem Nord Account an.
+ja = Nord Account にサインインします。
+it = Accedi al tuo Nord Account.
+vi = Đăng nhập Nord Account của bạn.
+ko = Nord Account에 로그인하세요.
+
+[web.mesh.open]
+note = The link after that step: it opens Nord's website in a new tab.
+en = Open Nord Account
+zh-Hans = 打开 Nord Account
+es = Abrir Nord Account
+pt-BR = Abrir a Nord Account
+fr = Ouvrir Nord Account
+de = Nord Account öffnen
+ja = Nord Account を開く
+it = Apri Nord Account
+vi = Mở Nord Account
+ko = Nord Account 열기
+
+[web.mesh.step_find]
+note = The second step, on Nord's website: NordVPN and Get access token are its own words, in English there, so they stay in English.
+en = Choose NordVPN, then "Get access token".
+zh-Hans = 选择 NordVPN，然后选择“Get access token”。
+es = Elige NordVPN y luego "Get access token".
+pt-BR = Escolha NordVPN e depois "Get access token".
+fr = Choisissez NordVPN, puis "Get access token".
+de = Wähle NordVPN und dann "Get access token".
+ja = NordVPN を選び、「Get access token」を選びます。
+it = Scegli NordVPN, poi "Get access token".
+vi = Chọn NordVPN, rồi "Get access token".
+ko = NordVPN을 선택한 다음 "Get access token"을 선택하세요.
+
+[web.mesh.step_copy]
+note = The third step: Nord's website asks how long the token is good for.
+en = Make a token, for 30 days or with no end, and copy it.
+zh-Hans = 生成令牌（30 天有效或永不过期），然后复制。
+es = Crea un token, de 30 días o sin vencimiento, y cópialo.
+pt-BR = Crie um token, de 30 dias ou sem fim, e copie.
+fr = Créez un jeton, de 30 jours ou sans fin, et copiez-le.
+de = Erstelle einen Token, für 30 Tage oder ohne Ende, und kopiere ihn.
+ja = 30 日間または無期限のトークンを作り、コピーします。
+it = Crea un token, di 30 giorni o senza scadenza, e copialo.
+vi = Tạo token, 30 ngày hoặc không hết hạn, rồi sao chép.
+ko = 30일 또는 무기한 토큰을 만들고 복사하세요.
+
+[web.mesh.paste]
+note = In the empty field: the token goes here.
+en = Paste the token here
+zh-Hans = 在此粘贴令牌
+es = Pega el token aquí
+pt-BR = Cole o token aqui
+fr = Collez le jeton ici
+de = Token hier einfügen
+ja = ここにトークンを貼り付け
+it = Incolla qui il token
+vi = Dán token vào đây
+ko = 여기에 토큰 붙여넣기
+
+[web.mesh.join]
+note = The button under the field.
+en = Join
+zh-Hans = 加入
+es = Unirse
+pt-BR = Entrar
+fr = Rejoindre
+de = Beitreten
+ja = 参加する
+it = Entra
+vi = Tham gia
+ko = 참가
+
+[web.mesh.joining]
+note = Under the button while the handheld joins.
+en = Joining your network.
+zh-Hans = 正在加入你的网络。
+es = Uniéndose a tu red.
+pt-BR = Entrando na sua rede.
+fr = Connexion à votre réseau.
+de = Verbindet mit deinem Netzwerk.
+ja = ネットワークに参加しています。
+it = Accesso alla tua rete.
+vi = Đang vào mạng của bạn.
+ko = 네트워크에 참가하는 중입니다.
+
+[web.mesh.joined]
+note = The heading once the handheld is on the network.
+en = Joined
+zh-Hans = 已加入
+es = Listo
+pt-BR = Pronto
+fr = C'est fait
+de = Verbunden
+ja = 参加しました
+it = Fatto
+vi = Đã vào mạng
+ko = 참가 완료
+
+[web.mesh.joined_next]
+note = Under that heading.
+en = You can close this page.
+zh-Hans = 你可以关闭此页面。
+es = Puedes cerrar esta página.
+pt-BR = Você pode fechar esta página.
+fr = Vous pouvez fermer cette page.
+de = Du kannst diese Seite schließen.
+ja = このページは閉じてかまいません。
+it = Puoi chiudere questa pagina.
+vi = Bạn có thể đóng trang này.
+ko = 이 페이지를 닫아도 됩니다.
+
+[web.mesh.refused]
+note = Under the button when Nord said no to the token: a new one is needed.
+en = Nord did not accept this token. Make a new one and paste it here.
+zh-Hans = Nord 未接受此令牌。请生成新令牌并粘贴到这里。
+es = Nord no aceptó este token. Crea uno nuevo y pégalo aquí.
+pt-BR = A Nord não aceitou este token. Crie um novo e cole aqui.
+fr = Nord n'a pas accepté ce jeton. Créez-en un nouveau et collez-le ici.
+de = Nord hat diesen Token nicht angenommen. Erstelle einen neuen und füge ihn hier ein.
+ja = Nord がこのトークンを受け付けませんでした。新しいトークンを作って貼り付けてください。
+it = Nord non ha accettato questo token. Creane uno nuovo e incollalo qui.
+vi = Nord không chấp nhận token này. Hãy tạo token mới và dán vào đây.
+ko = Nord에서 이 토큰을 받지 않았습니다. 새 토큰을 만들어 붙여넣으세요.
+
+[web.mesh.look]
+note = Under the button when it did not work, or the handheld's screen has gone on: the handheld says what happened.
+en = Look at your handheld: it says what to do.
+zh-Hans = 请查看你的掌机，上面有下一步提示。
+es = Mira tu consola: te dice qué hacer.
+pt-BR = Olhe o seu console: ele diz o que fazer.
+fr = Regardez votre console : elle vous dit quoi faire.
+de = Schau auf deine Konsole: Sie sagt dir, was zu tun ist.
+ja = 本体の画面をご覧ください。次の操作が表示されています。
+it = Guarda la tua console: ti dice cosa fare.
+vi = Hãy xem máy chơi game: máy sẽ cho biết phải làm gì.
+ko = 기기 화면을 확인하세요. 다음에 할 일이 나와 있습니다.
+
+[web.mesh.plain]
+note = Over the field when the address was typed by hand: the code on the handheld carries a key that hides the token on its way, and this page has none.
+en = This page is not encrypted. Paste the token only on a Wi-Fi you trust, or scan the code instead.
+zh-Hans = 此页面未加密。请仅在你信任的 Wi-Fi 上粘贴令牌，或改为扫描二维码。
+es = Esta página no está cifrada. Pega el token solo en una Wi-Fi de confianza, o escanea el código.
+pt-BR = Esta página não é criptografada. Cole o token só em um Wi-Fi de confiança, ou escaneie o código.
+fr = Cette page n'est pas chiffrée. Collez le jeton seulement sur un Wi-Fi de confiance, ou scannez le code.
+de = Diese Seite ist nicht verschlüsselt. Füge den Token nur in einem WLAN ein, dem du vertraust, oder scanne den Code.
+ja = このページは暗号化されていません。信頼できる Wi-Fi でだけトークンを貼り付けるか、コードを読み取ってください。
+it = Questa pagina non è cifrata. Incolla il token solo su una Wi-Fi fidata, oppure scansiona il codice.
+vi = Trang này không được mã hóa. Chỉ dán token khi dùng Wi-Fi bạn tin cậy, hoặc quét mã.
+ko = 이 페이지는 암호화되지 않습니다. 신뢰하는 Wi-Fi에서만 토큰을 붙여넣거나 코드를 스캔하세요.

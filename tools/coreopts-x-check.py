@@ -371,16 +371,34 @@ def said(text, *logs):
     return sum(p.read_text(errors='replace').count(text) for p in logs if p.exists())
 
 
+def starts(llog_path, core):
+    """Each start the launcher took on `core`, as its log has it: from its
+    line to the next one's, or to the log's end. ALSA writes its errors to
+    the same log in pieces, so the line may stand after one"""
+    return re.split(rf'launch: .* on {re.escape(core)}$', llog_path.read_text(errors='replace'), flags=re.M)[1:]
+
+
+def start_over(llog_path, core, begun, asks=False, timeout=30):
+    """The launcher done with the start after the first `begun`: back on the
+    shelf, its own last line of a start, said after its question or message
+    has closed. With `asks`, the question open is enough. An open that comes
+    sooner is not a start"""
+    end = time.time() + timeout
+    while time.time() < end:
+        new = starts(llog_path, core)[begun:]
+        if new and ('exit: back in' in new[-1] or (asks and 'ended before its first frame' in new[-1])):
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def start_fail(sock, ctl, logs, game, core):
     """The game opened, and its start ended before its first frame (the stub
-    dies as it loads, the resident Diatom and then the standalone one):
-    back on the shelf, or under the question"""
-    died = said('dying as the game loads', *logs)
+    dies as it loads, in the resident Diatom and in the one started for a
+    second try): back on the shelf, or under the question"""
+    died, begun = said('dying as the game loads', *logs), len(starts(logs[1], core))
     open_game(ctl, game, core)
-    end = time.time() + 20
-    while time.time() < end and said('dying as the game loads', *logs) <= died:
-        time.sleep(0.05)
-    return said('dying as the game loads', *logs) > died
+    return start_over(logs[1], core, begun, asks=True) and said('dying as the game loads', *logs) > died
 
 
 def start_fail_walk(sock, ctl, card, llog_path, dlog_path, device, game, core):
@@ -400,10 +418,10 @@ def start_fail_walk(sock, ctl, card, llog_path, dlog_path, device, game, core):
     check(llog_path.read_text(errors='replace').count(asked) == n0 + 1, f'{device}: asked once')
     ask(sock, 'tap b')
     wait_state(sock, lambda s: s.get('screen') in ('games', 'systems'))
+    start_over(llog_path, core, len(starts(llog_path, core)) - 1)
     check(nes_rows(card).get('coreopt.NES.stubcore_start') == 'start-crash', f'{device}: B is Cancel: kept')
 
     check(start_fail(sock, ctl, logs, game, core), f'{device}: a second start dies the same way')
-    time.sleep(3)
     st = ask(sock, 'state')
     check(st.get('screen') != head and llog_path.read_text(errors='replace').count(asked) == n0 + 1,
           f'{device}: the same picks kept: not asked again (screen "{st.get("screen")}")')
@@ -418,6 +436,7 @@ def start_fail_walk(sock, ctl, card, llog_path, dlog_path, device, game, core):
           f'{device}: Reset forgets both picks')
     check(not nes_rows(card), f'{device}: no pick of the NES\'s left')
     wait_state(sock, lambda s: s.get('screen') in ('games', 'systems'))
+    start_over(llog_path, core, len(starts(llog_path, core)) - 1)
     loads = said('stubcore: path=', *logs)
     died = said('dying as the game loads', *logs)
     open_game(ctl, game, core)

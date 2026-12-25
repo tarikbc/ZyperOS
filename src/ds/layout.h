@@ -65,6 +65,9 @@
 #define DS_SCALE_KNOB           32
 #define DS_SCALE_MARK           8
 #define DS_SCALE_ZERO           12
+#define DS_MESH_TILE_W          208
+#define DS_MESH_TILE_H          296
+#define DS_MESH_ART_H           176
 #define DS_SCALE_MIN_W          192
 #define DS_TILE_W               272
 #define DS_TILE_W_WIDE          408
@@ -137,5 +140,9 @@
 #define DS_LOOK_COVER           192
 #define DS_LOOK_RECORD          448
 #define DS_LOOK_TAPE_H          608
+#define DS_ROWS_THUMB           56
+#define DS_ROWS_LEAD_GAP        20
+#define DS_ROWS_PLATE_OUT       24
+#define DS_MUSIC_COVER          320
 
 #endif

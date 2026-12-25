@@ -11,7 +11,7 @@ the reasons behind them.
 - [Supported systems](#supported-systems), [BIOS files](#bios-files) and a note for [each system](#nintendo-ds)
 - [Controls and menus](#controls-and-menus), [Scraper](#where-covers-names-and-videos-come-from), [Achievements](#achievements), [Screensaver](#screensaver), [Date & Time](#date--time), [Shaders](#shaders) and [in a game](#in-a-game)
 - [Languages](#languages), [Light and dark](#light-and-dark), [Screen Colors and Night Mode](#screen-colors-and-night-mode), [Battery and power](#battery-and-power) and [Rumble](#rumble)
-- [File transfer](#file-transfer), [System Update](#system-update) and [PortMaster](#portmaster)
+- [File transfer](#file-transfer), [Private Network](#private-network), [System Update](#system-update) and [PortMaster](#portmaster)
 - [Changing discs](#changing-discs), [Player 2](#player-2), [Link Cable](#link-cable), [Core Settings](#core-settings), [Audio](#audio), [Equalizer](#equalizer) and [MP4](#mp4)
 - [The shelf](#the-shelf), [Delete Game](#delete-game), [Storage](#storage), [Ports](#ports) and [Coming from EmulationStation](#coming-from-emulationstation)
 - [Questions](#questions), [How it compares](#how-it-compares) and [Screens](#screens)
@@ -235,7 +235,7 @@ From 1.1.1, ZyperOS runs on the R36S, the cheap vertical handheld with two stick
 - **Sound and charging.** Headphones play, but the R36S cannot tell when they are in, so no headphone mark shows. The speaker's volume stops before it distorts, with a boost above the top. It charges from its DC port, not its OTG port: the top bar shows it, and POWER or Auto Off with a charger in shows the charging screen. Once the battery has been full for about ten minutes, that screen, dark by then, turns the R36S off, so it does not stay warm on the charger; POWER starts it. Left on its home with a charger in, it does the same once Auto Off has turned the screen off and nothing runs in the background.
 - **Wi-Fi.** Most boards have no Wi-Fi of their own: a USB Wi-Fi adapter in its OTG port, on a USB-C to USB-A adapter, gives it [Wi-Fi File Transfer](#file-transfer), box art, achievements and System Update, and [its own network](#wi-fi-file-transfer-with-no-network) for a phone when there is none around, if the adapter can make one. It takes the same adapters as the Pixel 2 ([Wi-Fi on the Pixel 2](#wi-fi-on-the-pixel-2)). Some boards, the R36S-V22 for one, have a Wi-Fi chip of their own on the OTG port's lines, and it works as such an adapter: with that chip and no cable in at power-on, File Transfer works over Wi-Fi, and with a computer's cable in at power-on, MENU has USB File Transfer instead. The R36XX is one of them, its chip an RTL8188ETV: its tree does not power that chip, so a card for it needs the line `zy_board=r36xx` in `r36s-boot.txt` on the card's R36SBOOT drive, which makes ZyperOS power it: ZyperOS Installer's **R36XX-V21** row writes it. The R36 Ultra has a Wi-Fi chip of its own too, Rockchip's RK915, which ZyperOS turns on when the card is made for it (the installer's Clone boards, R36 Ultra · V1 or V2), with Wi-Fi File Transfer while it is on a network.
 - **As on the Pixel 2:** [PortMaster's ports](#portmaster), OpenBOR, your own [PICO-8](#pico-8) and Splore, with **MENU** (FN) over them; the old-screen [shaders](#shaders); [NES Player 2](#player-2) on a friend's phone, over the adapter's network; and the [Link Cable](#link-cable) with a Pixel 2 over one USB-C cable, where the R36S gives the power and joins.
-- **Its light.** One light, red or green, in **MENU > LED Lights**: Charging Bar, Low Battery, Files and Covers and Achievements. One light cannot show the battery's level or the volume's steps. **Color**, under them, picks the light's color when nothing else shows, its own other color or `Red`, as the stock firmware's "Change LED to Red" does; each part then shows in the other color (with Red, the other color while it charges and red when full), and the color stays from one start to the next. That other color is green on some boards and blue on others: ZyperOS Installer names it for the board you pick where it is known (`Green` on an R36S-V21, `Blue` on an R36S-V30 or V22 2534), and otherwise the row says `Green or Blue`. To name yours, take the `#` off `#zy_light=green` or `#zy_light=blue` in `r36s-boot.txt` on the card's `R36SBOOT` partition. The clone boards' light is one red LED, so they have no Color row.
+- **Its light.** One light, red or green, in **MENU > LED Lights**: Charging Bar, Low Battery, Files and Covers and Achievements. One light cannot show the battery's level or the volume's steps. **Color**, under them, picks the light's color when nothing else shows, its own other color or `Red`, as the stock firmware's "Change LED to Red" does; each part then shows in the other color (with Red, the other color while it charges and red when full), and the color stays from one start to the next. That other color is green on some boards and blue on others: ZyperOS Installer names it for the board you pick where it is known (`Green` on an R36S-V21, `Blue` on an R36S-V30 or V22 2534), and otherwise the row says `Green or Blue`. To name yours, take the `#` off `#zy_light=green` or `#zy_light=blue` in `r36s-boot.txt` on the card's `R36SBOOT` partition. On a clone board whose light can go dark, **Color** has `Off` too: dark until the light has something to show. The genuine R36S's light is always one of its two colors, so it has no `Off`. Most clone boards have no Color row: their light is dark at rest.
 - **File Transfer over the USB cable.** Its port cannot tell a computer is there ([why](devices/r36s.md#what-the-port-can-tell)), so open **USB File Transfer** first, with nothing in the port, then plug the computer in with a USB-A to USB-C cable ([how](#plugging-into-a-computer)). Flash Drive starts from that screen, and Player 2 and Developer Mode's SSH over the cable go the same way. With Developer Mode on, its **SSH over USB** switch keeps the port a computer's for as long as the handheld is on, with no File Transfer open ([Developer Mode](#plugging-into-a-computer)); the port powers no adapter then.
   - On a board with a Wi-Fi chip of its own (the R36S-V22 and the R36S Plus), plug the computer's cable in before power-on for USB File Transfer, or use File Transfer over Wi-Fi with no cable in. The chip shares the port's lines, so with the cable in it is off, and Wi-Fi with it.
 - **A phone's [USB tethering](#plugging-something-in):** put a USB-C to USB-A adapter in the OTG port and the phone's own USB-A cable in that (a USB-C to USB-C cable does not connect the two). The R36S powers the phone without asking, and asks **Use the Phone's Internet** when its tethering comes on.
@@ -271,7 +271,7 @@ From 1.1.2, ZyperOS runs on the BatleXP G350, a landscape handheld with a 3.5 in
 - **Install it with ZyperOS Installer.** Pick **BatleXP G350**, then, on the **Panel** step, its screen panel: **Panel 0 · ST7703**, the card's own default, or **Panel 1 · NV3051D**, the panel of rev-1 boards. If the screen stays black, install again and pick the other one. For Panel 1 the installer writes `zy_panel=1` in `g350-boot.txt` on the card's G350BOOT drive, and **Update card** keeps the panel the card has. It needs no closed files. Put the card in **TF1/INT**.
 - **Its keys and sticks.** **M**, the round key, is ZyperOS's **MENU**, and M with VOL+ or VOL- sets the brightness. Both sticks reach your games, with L3 and R3, and the left one moves through the menus. [Sticks](#controls-and-menus) measures each stick, and Left Stick as D-pad is on, as on the Smart Pro.
 - **Sound and rumble.** Its speaker and its headphone jack, switching between them as the plug goes in and out, and its motor for the games that rumble ([Rumble](#rumble)).
-- **Wi-Fi from a USB adapter.** Set **MENU > Connections > USB Accessories** to **On**, and its one USB-C port powers a USB Wi-Fi adapter, for Wi-Fi, [Wi-Fi File Transfer](#file-transfer), box art, achievements, System Update, [Sync](#sync), [NES Player 2](#player-2) and the [Link Cable](#link-cable). It takes the same adapters as the Pixel 2 ([Wi-Fi on the Pixel 2](#wi-fi-on-the-pixel-2)). **Off**, as it ships, the port gives no power, so a charger and a computer's cable work as before; taking the adapter out sets it back to **Off**.
+- **Wi-Fi from a USB adapter.** Set **MENU > Connections > USB Accessories** to **On**, and its one USB-C port powers a USB Wi-Fi adapter, for Wi-Fi, [Wi-Fi File Transfer](#file-transfer), box art, achievements, System Update, [Sync](#sync), [NES Player 2](#player-2) and the [Link Cable](#link-cable). It takes the same adapters as the Pixel 2 ([Wi-Fi on the Pixel 2](#wi-fi-on-the-pixel-2)). **Off**, as it ships, the port gives no power, so a charger and a computer's cable work as before; taking the adapter out sets it back to **Off**. An adapter that is in when you turn the G350 off gets its power again at the next start, and Wi-Fi comes back on by itself if you left it on.
 - **The USB cable.** USB File Transfer and [Flash Drive](#plugging-into-a-computer) over a USB-A to USB-C cable from a computer, at its own address. It charges from the same port, and shows the charging screen while it is off. Once the battery has been full for about ten minutes with the screen dark, it turns off, as the R36S does; POWER starts it.
 - **A second card for games** goes in **TF2/EXT**, with the handheld off: its games join the library ([Storage](#storage)).
 - **As on the Pixel 2:** [PortMaster's ports](#portmaster), 32-bit ports and ports that ask for desktop OpenGL among them, the old-screen [shaders](#shaders), and [Screen Colors and Night Mode](#screen-colors-and-night-mode).
@@ -456,7 +456,7 @@ A game on more than one disc, such as Shenmue or Skies of Arcadia, goes in as an
 | | |
 |---|---|
 | **Left/Right** | move left or right along the shelf |
-| **Up/Down** | jump to the previous or next initial on the games shelf. On a shelf shown as a list (MENU > View), Up and Down step along it and Left and Right jump an initial; in the grid, Up and Down move a row and stop at the top and bottom |
+| **Up/Down** | jump to the previous or next initial on the games shelf, and the letter you land on shows big for a moment. On a shelf shown as a list (MENU > View), Up and Down step along it and Left and Right jump an initial; in the grid, Up and Down move a row and stop at the top and bottom |
 | **L1/R1** | jump three systems on the systems row, a screenful on a games shelf, coming round at the ends. In the grid and the list, a screenful or to the last game, then round to the first |
 | **L2/R2** | the previous / next song on the systems row and a games shelf: MP4's while it plays (a book's chapter, as L1/R1 in MP4), else the menu music's. Zyper pops up with its name |
 | **A** | open a system, a folder of games, or start a game |
@@ -573,7 +573,11 @@ list carries on past its end, while a held button stops at the end.
 
 **Search Games and Random Game.** **MENU > Search Games** finds any game by a
 few letters of its name, on any system, and lists every game it finds, the
-best first. **Random Game** picks one and starts
+best first, each with its cover. The one you are on opens to show its system,
+year and genre, how long you played it, its achievements and the collections
+it is in. **A** starts it, **X** opens its details without starting it, **Y**
+starts it from the beginning when it would resume, and **B** goes back to the
+keyboard. **Random Game** picks one and starts
 it, from every system in MENU or from one shelf in that system's menu.
 
 **MENU > Controls** lists the buttons on six pages, each drawn as your
@@ -849,7 +853,7 @@ than any one console:
 
 The Pixel 2 has no radio, so the rows that need Wi-Fi show only while a
 USB Wi-Fi adapter is plugged in: Wi-Fi and Wi-Fi File Transfer here (USB
-File Transfer stays, with a computer on the cable), and Album Art in MP4's.
+File Transfer stays, with a computer on the cable), and Album Art and Get Lyrics in MP4's.
 Downloads stays, here and in a console's menu: its download says it needs
 Wi-Fi, and its counts and Systems need none. The ScreenScraper and
 RetroAchievements rows need the internet to sign in, so they show with an
@@ -893,7 +897,8 @@ behind it.
 |---|---|
 | **Download** | first, so **A**, **A** from MENU gets everything: every kind that is in it, the servers at the same time. Its value says how much and how long (`186 MB · about 12 min`), `Nothing to fetch`, `Needs Wi-Fi`, or how far a download has got (`Downloading · 41%`); over the keys, what it adds and what the card has (`186 MB to fetch · 11.2 GB free`), in red when the card would keep less than 200 MB, and then **A** says `Not enough room on the card` |
 | **Covers**, **Videos**, **Names and Details**, **Achievements**, **Cheats** | each kind with its mark and what is still missing (`41 missing`, `63 to fetch`, `199 to look up`, `150 to download`, `640 to check`), `Complete`, `Ready offline`, `Off` or `Link your account`. **LEFT** and **RIGHT** take a kind in or out of **Download**, and its size and time change at once. Over the keys, where it comes from and its room on the card. **A** opens the kind's own page, below |
-| **Y** Systems | a table: a row per system, a column per kind. A cell says what is missing, a tick when nothing is, or a dash when it is off for that system. **A** switches the cell, **X** deletes its videos or achievement sets (after a question), **Y** opens the system's games |
+| **Music** | on a card with music, the last row, one down from Cheats (the rows scroll): album covers and lyrics for the songs in MP4. **Download** gets them with everything else; **Left/Right** turns that off. Its value says how many albums and songs there are to look up. **A** opens **Album Art** and **Get Lyrics** to run one by itself (see MP4) |
+| **Y** Systems | a table: a row per system, a column per kind. A cell says what is missing, a tick when nothing is, or a dash when it is off for that system. **A** switches the cell, **X** opens More, where **Delete** deletes its videos or achievement sets (after a question), **Y** opens the system's games |
 | **START** Settings | **SteamGridDB**'s key; **Video Snaps**; **Names and Details** (`On` or `Off`, the same as its row); and **On the Card**, each kind's room, where **A** deletes every video snap or every achievement set, after a question. The ScreenScraper and RetroAchievements accounts are rows of **MENU > Connections** |
 
 Every kind is in **Download** to start, but each system's videos stay off
@@ -1257,6 +1262,25 @@ path from the card's root: `/Roms/SNES/Chrono Trigger (USA).sfc`. This is the fo
 NextUI use, so a list from another handheld, or one you write by hand, shows up after a rescan.
 A line for a game that is not on the card stays in the file and comes back with the game. Lines
 starting with `#` are notes. ZyperOS reads up to 36 collections.
+
+### All Games
+
+**All Games** is one shelf with every game on the card, from every system, in one list. It is off
+until you turn it on: **MENU > Display > Home Systems**, then **All Games**. It sits on the home
+after Favorites, Recents, Collections and Screenshots, before the first system.
+
+It has the games of the systems you turned off the home too, and a second card's games with the
+rest. It opens as a list, A to Z by name; START turns it into covers, a grid or the video view, as
+on any shelf. Each game shows its system: its short name (GBA, SNES, PS1) on its cover, and at
+the end of its row in the list. A game that is on two systems is there twice, each with its
+system.
+
+To get across a big library, Left and Right in the list (Up and Down on the covers) jump a letter,
+and the letter shows big as it lands, as on every shelf. Held, Up and Down go faster the longer you
+hold them, and the letter you are running through shows too. **MENU > Search Games** on the shelf finds a game by a few letters of its name, and A puts
+the cursor on it. MENU on the shelf also has **Random Game**, **Sort By** (Name, Play Time, Last
+Played, Recently Added or System), **Favorites First** and **View**. In the System order, the jump
+goes a system at a time.
 
 ### Screenshots
 
@@ -2237,8 +2261,8 @@ the handheld.
 <table>
   <tr>
     <td align="center"><img src="../res/readme/player2-hotspot.png" width="320" alt="Player 2's page over a paused NES game: Off, Same Buttons and Phone at its top, Phone in force. Scan with your phone's camera; the game opens. A QR code, the network ZyperOS-7A2B and its password, Or open 10.42.1.1/play, and Player 2 waiting"><br><sub>On the handheld: scan to join</sub></td>
-    <td align="center"><img src="../res/readme/play-phone.png" width="150" alt="The play page on a phone held upright: Player 2 and Picture off at the top, the game's picture, then a d-pad, B and A, SELECT and START"><br><sub>On the phone</sub></td>
-    <td align="center"><img src="../res/readme/play-phone-side.png" width="330" alt="The play page on a phone on its side: the picture the whole height in the middle, the d-pad and SELECT at the left, B, A and START at the right"><br><sub>On its side</sub></td>
+    <td align="center"><img src="../res/readme/play-phone.png" width="150" alt="The play page on a phone held upright: Player 2 and Picture off at the top, the game's picture, SELECT and START under it, then a large d-pad and B and A in pixel art, low on the screen"><br><sub>On the phone</sub></td>
+    <td align="center"><img src="../res/readme/play-phone-side.png" width="330" alt="The play page on a phone on its side: the picture the whole height in the middle, SELECT and the d-pad at the left, START, B and A at the right"><br><sub>On its side</sub></td>
   </tr>
 </table>
 
@@ -2329,9 +2353,10 @@ On a computer the keyboard is the pad, and the bar names the keys:
 
 The keys are the letters printed on them, on any keyboard layout.
 
-**Picture off**, at the top right, hides the picture, and the pad takes the
-whole screen: for a friend who watches the handheld and uses the phone only
-as a pad. Switched off again, the picture is back at once.
+**Picture off**, at the top right, stops the picture: for a friend who
+watches the handheld and uses the phone only as a pad. Zyper sleeps where
+the picture was, and the pad stays where it is. Switched off again, the
+picture is back at once.
 
 The page needs a recent browser (Safari 16.4 or Chrome 103 and later): an
 older one says it is too old to show the game. A button left held never
@@ -2535,6 +2560,62 @@ that one from then on; the one in `Saves/` stays as it was.
 **Delete Game** with Sync on deletes only the game, its cover and its video:
 its saves and states stay, here and on your other devices.
 
+## Private Network
+
+Private Network puts the handheld on the network your own devices already
+share, so your computer, phone and home server reach it from any Wi-Fi, and
+it reaches them. It works with NordVPN's **Meshnet**, which runs on your own
+Nord account; ZyperOS adds no server and no account of its own. It is off
+until you sign in, in **MENU > Connections > Private Network**.
+
+**Signing in.** Have the handheld and your phone on the same Wi-Fi.
+
+1. Press **A**, and scan the code with your phone.
+2. On the page that opens, follow its steps to make an access token in your
+   Nord account, paste it and press **Join**.
+3. The handheld says **Your Handheld Is on Your Network**, and the name it
+   has there. If another device does not list it yet, open Meshnet on that
+   device.
+
+**The list of devices** comes from Nord when you open the page or turn the
+network on, and at no other time. So open the page once after you add a device
+to your Meshnet, or take one off it: until then the handheld goes by the list
+it has.
+
+On a computer, open the address under the code and type the PIN; that page is
+not encrypted, so use it only on a Wi-Fi you trust. **Y** types the token on
+the handheld instead. A token can last 30 days or have no end. When one ends,
+the devices it already knows still connect, and the row says
+`Sign in again`.
+
+**The mark in the top bar,** three joined dots left of the Wi-Fi's, shows it
+is connected. It is faint while it connects or waits, and red when it could
+not connect or needs you to sign in again; the row in MENU says which.
+
+**What it reaches.** Only what you open: File Transfer while its page is up,
+SSH while it is on, and the devices you paired in Sync. File
+Transfer then shows two addresses: the one for this Wi-Fi, and **From away**,
+which your other devices open from anywhere.
+Downloads and everything else use your Wi-Fi as before. It is no VPN for the
+handheld's other traffic.
+
+**In a game it stops**, and goes on when you leave the game, so it costs no
+speed there. It also waits while the battery is under 5%, while the handheld
+is hot, and with no Wi-Fi.
+
+**Turning it off.** Press **A** on this handheld, the first in the row. **Turn
+Off** keeps the sign-in. **Sign Out** takes the token off the card and the
+handheld off your Nord account. Signed
+out with no network, or after the token ended, the handheld stays listed
+there: remove it in the Meshnet page of any of your other devices.
+
+**Who can read it.** The card has no lock, so anybody who holds it can read the
+token and the handheld's key, as they can your Wi-Fi's password. If you lose
+the card, sign in to your Nord account on the web, open **NordVPN** and revoke
+the token there, and remove the handheld from Meshnet.
+
+ZyperOS is not made, checked or supported by Nord Security.
+
 ## Audio
 
 Sound can come out of four places, and ZyperOS picks in a fixed order:
@@ -2690,10 +2771,53 @@ While the page is open, MP4 keeps only a little sound waiting, so a step is hear
 MP4 plays the music, the audiobooks and the videos on the card. Its card at the end of
 the shelf opens MP4,
 the same as SELECT does: Now Playing when something is playing or paused, and
-otherwise a shelf of album covers, the way a console's opens onto its games -
-in a horizontal row, with Up/Down jumping from one initial to the next. A on an
-album opens its tracks. MENU, anywhere in MP4, has the album count, Show,
-Sort By, Album Art (below), and Rescan Folder for music copied on while the
+otherwise the **Library**, MP4's first page on a card with music. The Library
+is a short list with a picture of what each row holds: **Now Playing** while a
+song plays or is paused, **Playlists**, **Artists**, **Albums**, **Songs**, **Audiobooks**,
+**Videos**, **Search** and **Shuffle All** (a card with no audiobooks or no videos has no
+row for them, and one with no music at all opens on their shelf as before).
+
+- **Playlists** has **Favorites**, three lists ZyperOS keeps by itself
+  (**Recently Added**, **Recently Played**, **Most Played**, fifty songs
+  each), your own playlists, and **New Playlist**, which asks for a name.
+  **X** on one of your own playlists renames or deletes it (its songs stay
+  on the card), and on a playlist's page a song's More has **Move Up** and
+  **Move Down**.
+  With songs in the card's **Menu Music** folder, a **Menu Music** row plays
+  them here too, so they need not be on the card twice.
+- **Artists** lists who the card's albums are by. An artist opens **All
+  Songs** and its albums, oldest first.
+- **Albums** is the shelf of album covers, the way a console's opens onto its
+  games - in a horizontal row, with Up/Down jumping from one initial to the
+  next. Audiobooks and Videos open the same shelf on theirs.
+- **Songs** is every song on the card by title.
+- **An album** opens its page: the cover, the year, how long it plays, and its
+  songs in the order they play, each with its number and its length. A on a
+  song plays the album from there and opens Now Playing; on the song already
+  playing it just opens Now Playing.
+
+In the lists by name (Artists, Songs) L1 and R1 jump to the next letter.
+**X on a song opens More**: **Play Next** puts it right after the song that
+plays, **Add to Up Next** puts it last, **Add to Playlist** adds it to one of
+your playlists or to a new one, **Favorite** marks it, and **Go to Artist**
+and **Go to Album** open its artist's and its album's pages. **Favorite**
+makes the song a favorite, or no longer one; a favorite has a heart at its
+row's end.
+
+A playlist is a file: `Music/Playlists/<name>.m3u8`, a song a line, the way
+music programs on a computer write them. Copy your own playlists there with
+File Transfer and they show under Playlists (an `.m3u` is read too); the
+ones made on the handheld open on a computer. The favorites are
+`Favorites.m3u8` in the same folder.
+
+The titles, numbers, lengths and years come from the songs' tags. MP4 reads
+them once, behind the music, the first time it opens after music was copied
+on, and keeps them on the card beside the covers; until a song is read it
+shows by its file's name. A song with no tags keeps its file's and its
+folders' names, as before.
+
+MENU, anywhere in MP4, has the album count, Show,
+Sort By, Album Art and Get Lyrics (below), and Rescan Folder for music copied on while the
 Brick was running.
 
 **Show** is `All` to start with: your albums, books and videos on one shelf,
@@ -2706,7 +2830,7 @@ playing.
 **Shuffle All** plays every song on the card in a random order.
 
 **Player Look** changes how Now Playing shows a song: **Cover**, the album's
-cover large, as it always was; **Cassette**, a pixel-art tape that fills the screen, whose reels turn with the
+cover large; **Cassette**, the look a new card starts with, a pixel-art tape that fills the screen, whose reels turn with the
 song through its window, the next song rewinding it, the song and the album
 on its label; **Vinyl**, a record in the cover's color turning at 33⅓ with
 the cover as its label, its rings the album's songs and the tonearm's needle
@@ -2737,9 +2861,12 @@ it is in (a film on its own by its own name), and Title.
 
 **SELECT** opens MP4 from anywhere that is not a running game: the
 shelf, every menu, and the in-game menu, where the game waits paused
-underneath. SELECT again closes it from any screen in MP4, as you let it go,
-and the music keeps playing; with START, it locks the screen instead (below). B goes back one screen: Now Playing to the album's tracks, the tracks
-to the shelf, and the shelf out of MP4. The exceptions are Wi-Fi File Transfer and a
+underneath. Inside MP4, SELECT is Now Playing: it opens it from any page
+while a song plays or is paused, and closes it again back to that page, as
+you let it go. Opened straight onto Now Playing, SELECT again closes MP4.
+The music keeps playing either way; with START, SELECT locks the screen
+instead (below). B goes back one screen: Now Playing to the page it was opened
+from, a page to the one before, and the Library out of MP4. The exceptions are Wi-Fi File Transfer and a
 Box Art fetch, which only keep working while they are on screen.
 
 Albums go in `Music/`, a folder per artist and one inside it per album:
@@ -2791,8 +2918,8 @@ The Pixel 2 has no hardware video decoder that its Linux can use, so its four co
 
 **Repeat**, in MP4's menu on Videos and All only, is how videos play on: `Off`, each once and in order; `One`, the video playing again and again; or `All`, its folder round again. It is `Off` on a new card, changes a video already playing, and leaves music's play mode as it is. With `One` or `All` the controls show its mark before the time left, and the screen stays on while the video plays.
 
-**Lock Screen**, for a pocket: press **X** or **SELECT + START** together on
-any MP4 screen while something plays, pick Lock Screen in MP4's menu, or press
+**Lock Screen**, for a pocket: press **SELECT + START** together on
+any MP4 screen while something plays (on a video, **X** too), pick Lock Screen in MP4's menu or in **X**'s More on a book and on the cover shelves, or press
 **MENU+L2** there as on any screen: the same lock, over the same picture. With
 music, a book or a video playing, a press of **POWER** locks it too, anywhere, whatever
 **MENU > Power Button > Turn Off** says; the video does not pause. With
@@ -2828,36 +2955,68 @@ sound.
 | **A** | pause, or play |
 | **L1/R1** | previous / next track, or chapter in a book that has them. More than three seconds in, L1 starts the track or chapter over |
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
-| **Y** | the play mode for music; the speed for a book, 1x to 2x and 0.75x, kept for each book |
-| **B** | the album's tracks |
+| **Y** | the play mode, for a song: In Order, Repeat All, Repeat One, Shuffle; the speed for a book, 1x to 2x and 0.75x, kept for each book |
+| **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down, B or SELECT go back |
+| **Down** | Up Next, for a song: the songs that will play. A plays one now, X opens its More, where **Remove from Up Next** takes it out, and Up on the first row, B or SELECT go back |
+| **X** | More. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a book: Lock Screen. On a video, the lock itself |
+| **B** | the page it was opened from |
 | **MENU** | MP4's menu |
-| **X**, or **SELECT + START** | lock the screen |
-| **SELECT** | close MP4 |
+| **SELECT + START** | lock the screen |
+| **SELECT** | close Now Playing |
 
 The foot of Now Playing shows the keys as the shelves do, a button and a word:
-A pause or play, B back, X lock, Y the mode or the speed, L1/R1 the track, and
-the d-pad's sides seek. A video's two views show the same row, with Y changing
-the view and L1/R1 the video. A language whose words do not fit one row puts
-the rest on a second row above it.
+A pause or play, B back, X More (the lock on a video), Y the play mode
+or the speed, L1/R1 the track, and the d-pad's sides seek. A video's two views
+show the same row, with Y changing the view and L1/R1 the video. The row is
+one row in every language: where the words do not fit it, B's Back is left
+out.
 
-**Y changes the play mode on Now Playing**, and only there: in order, then
-repeat all, then repeat one, then shuffle, and round again. Its mark sits
+**More's Mode row changes the play mode** (X on Now Playing, then A on
+Mode): in order, then repeat all, then repeat one, then shuffle, and round
+again. Its mark sits
 beside the track count on that screen, which is the one place a mode is shown -
 so the mode is set where it can be read. Shuffle starts from the track you
 chose and plays the rest in a random order, and when
 it runs out it shuffles again and carries on - never starting the new round
 with the song that ended the last. The mode is kept across restarts.
 
+**Lyrics** come from the card. A `.lrc` file beside a song with the same
+name (`01 First Light.mp3` and `01 First Light.lrc`) has a time for each
+line, and the page follows the song line by line. Words kept inside the
+song's own tags are shown too; they usually have no times, and go by with
+the song. The top bar of Now Playing shows the two pages: Up for Lyrics,
+Down for Up Next.
+
+**Get Lyrics**, in MENU anywhere in MP4, finds the words of the songs that
+have none, over Wi-Fi. MENU > Downloads' **Download** gets them too, and
+album covers, with everything else it downloads. It asks LRCLIB, a free lyrics database that needs no
+account, by each song's title and artist, and saves what it finds beside the
+song as a `.lrc` file, with a time for each line where LRCLIB has them. So
+the words are on the card from then on, with no Wi-Fi, and a computer's
+player reads the same files. B stops it; what it saved stays. A song it
+found nothing for is not asked about again for a month. It asks about a
+little over two songs a second, so a large library takes a few minutes.
+
+**Search**, in the Library, finds a song by its title, its artist or its
+album: type a few letters and press START. The songs it finds are a list
+like any other, so A plays, X is More and Y is the favorite.
+
+**Sleep Timer** pauses the music by itself: after 15, 30 or 60 minutes, or
+at the end of the song that plays. It is in MENU in MP4, and in More (X) on
+Now Playing, where A turns it. Its row shows the minutes left. The music is
+paused, not stopped, so it is where you left it the next day, and Auto Off
+turns the handheld off after it as usual.
+
 **While music plays, a running game is silent.** Only the game's own sound:
 the music, the volume keys and the FN switch on Mute all carry on as before. Pause
 the music, or let the album end, and the game is heard again within a tenth of
 a second. SELECT in the in-game menu is how to switch between them mid-game.
 
-An album's tracks are a list over its shelf, with what is playing under a rule
-at the foot. A on a track plays the album from there and opens Now Playing; on
-the track already playing it just opens Now Playing. The shoulders and the
-d-pad's sides do what they do on Now Playing. Auto Off waits while music plays,
-the way it does on the charger.
+A book's files and a series' episodes are a list over their shelf, with what
+is playing under a rule at the foot. A on one plays from there and opens Now
+Playing; on the one already playing it just opens Now Playing. The shoulders
+and the d-pad's sides do what they do on Now Playing. Auto Off waits while
+music plays, the way it does on the charger.
 
 Covers come from the music. The first time an album is shown, MP4 takes the
 picture its files carry and keeps it beside the album, in
@@ -2934,7 +3093,8 @@ ScreenScraper (with an account) and SteamGridDB (with a key), each picture
 named under it ("Box Front · USA", "Title Screen", "Fan Cover") with its
 source. Left and right move along them; A shows one big beside Now, and A
 again makes it the cover. The cover it replaces is kept as **Before**, first
-in the row: A on it puts it back (one level, either way). Below, the game's
+in the row: A on it puts it back (one level, either way). A cover of your own
+stays there however many from the sources you try. Below, the game's
 video: its picture plays muted while a row of it is chosen; **Watch** plays it
 on the whole screen with its sound, **Download** or **Replace** fetches it
 from ScreenScraper, and **Delete** removes it after a question. Download and
@@ -2949,6 +3109,12 @@ ScreenScraper counts each of its pictures as a request on your account, so
 only the small copies of the pictures on screen are fetched, and the whole one
 only when you look closer. The row's value says what is missing: `No cover` or
 `No video`.
+
+Two covers that may both be your own have one place as **Before**. The other is
+kept beside the game's cover as `Roms/<console>/.media/<name>.png.kept` (a
+second one as `.png.kept2`). To use it again, rename it on a computer to
+`<name>.png`, in place of the cover there. It counts as a cover of your own
+from then on.
 
 <div align="center">
 <table>
@@ -3096,12 +3262,13 @@ ROCKNIX's and AmberELEC's hacks folders are read too: `nesh`, `snesh`,
 `snes-hacks`. The rest are in `ZyperOS/systems.cfg` on the card, on its
 `es|` lines (Atari 2600 is `atari2600`, WonderSwan is `wswan`, and so on).
 Capitals do not count, so `playstation` is the `PlayStation` folder and
-`wonderswan` the `WonderSwan` one. A shelf reads one folder: its ZyperOS
-folder while that has a game, and otherwise the ES folder with the most
-games. A new ZyperOS card has every ZyperOS folder, empty, so a copied ES
-folder is read. When both have games, the ZyperOS folder is read: move the
-games into one of them. Two ES folders of one system count the same way:
-of `nes` and `nesh`, the one with more games is read.
+`wonderswan` the `WonderSwan` one. A shelf shows the games of all its
+system's folders together: the ZyperOS folder's and every ES folder's, so
+the games in `cps1`, `cps2` and `cps3` are all on the Arcade shelf, and
+`nesh`'s are with `nes`'s. Nothing needs to move. Each game keeps its save
+states, cover and video by the folder it is in. The same file in two of the
+folders is shown once: the ZyperOS folder's, else the one in the folder with
+the most games, else the first in the order above.
 
 **What ZyperOS reads, in order.** ZyperOS's own cover and video snap come
 first: `.media/<game>.png` and `.media/<game>.mp4`, from Box Art, the
@@ -3222,7 +3389,7 @@ Open **MENU > Wi-Fi File Transfer** (**USB File Transfer** over the USB cable), 
 
 A start normally reaches the home in about 2 seconds. If it takes longer, the boot screen says what it is doing after 5 seconds ("Checking the card · C3"), and after 20 seconds "Taking longer than usual" and what to do: if it stays like that, hold **POWER** for 10 seconds and turn the handheld on again. When the card's check is the slow part, which can take minutes on a full card after the handheld was not turned off cleanly, the screen shows how long it has taken ("1 min 20 s"), under it the time left ("About 3 min left", then "Almost done") and a bar that fills. The time left is from the card's last check, so a card's first check shows "This can take a few minutes on a full card" and a bar that sweeps instead. The help to hold POWER shows only when the check has not moved for a minute. Testers can hold **SELECT** for 2 seconds on the boot screen to see the system's latest lines.
 
-If a start never finished, or the handheld froze while you played, and it was restarted, Zyper says so once on the home, with a short code such as **K1W · 0.6 s**: where it stopped (K1 is the kernel before the card was found, C3 the card's check, L1 ZyperOS starting, H while playing) and why (W a watchdog, P a crash). If ZyperOS itself stopped and started again, with no restart of the handheld, he says that, with the code **HC**. While he is up, **X** opens **Report a Bug**, which sends that code and your logs to the Board; any other button puts him away and does what it always does. **MENU > About ZyperOS** keeps that code as **Last Restart** for 30 days, and **A** on that page opens **Report a Bug** while the row is there. The full report is in your logs ([above](#sending-the-logs)) and in `zyperos-crash.txt` on the card's boot drive (PX2BOOT on the Pixel 2, BRICKBOOT on the Brick); **Report a Bug** sends it with the code, which helps find the cause.
+If a start never finished, or the handheld froze while you played, and it was restarted, Zyper says so once on the home, with a short code such as **K1W · 0.6 s**: where it stopped (K1 is the kernel before the card was found, C3 the card's check, L1 ZyperOS starting, H while playing) and why (W a watchdog, P a crash, E the reset line: RESET pressed, or a short dip of the power). For that last one he says **I was restarted!**, since it is no freeze; the Pixel 2, the R36S and the G350 have a power chip that keeps this reason. If ZyperOS itself stopped and started again, with no restart of the handheld, he says that, with the code **HC**. While he is up, **X** opens **Report a Bug**, which sends that code and your logs to the Board; any other button puts him away and does what it always does. **MENU > About ZyperOS** keeps that code as **Last Restart** for 30 days, and **A** on that page opens **Report a Bug** while the row is there. The full report is in your logs ([above](#sending-the-logs)) and in `zyperos-crash.txt` on the card's boot drive (PX2BOOT on the Pixel 2, BRICKBOOT on the Brick); **Report a Bug** sends it with the code, which helps find the cause.
 
 ## How it compares
 
