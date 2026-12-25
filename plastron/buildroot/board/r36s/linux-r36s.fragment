@@ -32,8 +32,9 @@ CONFIG_DRM_PANEL_SITRONIX_ST7703=y
 # start on an R36S, the Pixel 2's at 0.146 s, and the panel's power-on (above)
 # begins at that bind. With this the bus, the PMIC and its regulators register
 # one initcall level sooner (board/px2/patches/linux/9-r36s-early-rk817.patch),
-# so the supply is there when the panel's driver first asks. The Pixel 2's and
-# the G350's kernels leave it off and keep their order.
+# so the supply is there when the panel's driver first asks. The G350's kernel
+# leaves it off and keeps its order; the Pixel 2's has it for its card's
+# supplies (board/px2/linux-px2.config).
 CONFIG_MFD_RK8XX_I2C_EARLY=y
 
 # The root is on the card, and two things held its mount to about 0.57 s
