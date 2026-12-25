@@ -537,7 +537,8 @@ def main():
         check(drawn(w, reading) and dw.until(held, 10), f'mounted, its games being read: "{reading}"')
         check(drawn(w, '4 games found'), 'and how many it has found: "4 games found"')
         check(none_yet not in w.drawn(), f'"{none_yet}" never said, and A and Y did nothing')
-        check(dw.until(release_read, 10) and dw.until(lambda: w.at(ASK), 20), 'read: the question')
+        check(dw.until(release_read, 10) and dw.until(lambda: w.at(ASK), 20) and none_yet not in w.drawn(),
+              'read: the question, the page behind it as it was')
         w.press('a')
         check(drawn(w, '4 games joined from the second card') and dw.until(bare_keep.exists, 10),
               'its four games joined, and kept for the next start')
@@ -644,6 +645,8 @@ def main():
         w = s.walk
         check(w.up() and dw.until(lambda: w.at(ASK), 20) and 'games kept' not in log() and none_yet not in w.drawn(),
               'another card: nothing kept of the last one used, the question')
+        w.press('b')
+        check(drawn(w, none_yet), f'B, Not Now: "{none_yet}"')
         s.stop()
         dw.write_whole(state, mounted(SERIAL))
         with open(bare / 'ZyperOS/systems.cfg', 'a') as f:

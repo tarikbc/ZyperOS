@@ -72,9 +72,9 @@ static unsigned g_gen_seen, g_use_seen, g_joins;
 static unsigned g_busy_since;
 static bool g_posed_busy;
 
-/* The question, waiting for its pass */
+/* The question, waiting for its pass, then up */
 static struct {
-	bool due;
+	bool due, up;
 	char serial[40];
 	card2_listing got;
 } g_ask;
@@ -664,7 +664,9 @@ static void ask(app *a)
 		return;
 	}
 	ask_text(st, &g_ask.got, text, sizeof text);
+	g_ask.up = true;
 	answer = confirm_ask_ex(a, CQ_CARD2_ASK, text, NULL, NULL, NULL);
+	g_ask.up = false;
 	if (answer == CQ_RIGHT) {
 		int n = g_ask.got.games;
 
@@ -729,8 +731,9 @@ card2_coming card2_shelf_coming(void)
 	case CARD2_READING:  return card2_working(st) ? CARD2_COMING_READING : CARD2_COMING_NONE;
 	case CARD2_CHECKING: return card2_working(st) ? CARD2_COMING_CHECKING : CARD2_COMING_NONE;
 	case CARD2_MOUNTED:
-		/* its games being listed, or about to be by the first pass */
-		if (g_job.on || (!g_stepped && mounted(st) && card2_use(db_dev(), st->serial) != CARD2_USE_OFF))
+		/* its games being listed, or about to be by the first pass; or asked
+		 * about: the page behind the question stays as it is until the answer */
+		if (g_job.on || g_ask.up || (!g_stepped && mounted(st) && card2_use(db_dev(), st->serial) != CARD2_USE_OFF))
 			return CARD2_COMING_READING;
 		return CARD2_COMING_NONE;
 	default:             return CARD2_COMING_NONE;
