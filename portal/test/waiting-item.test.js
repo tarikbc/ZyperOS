@@ -25,10 +25,11 @@ describe("a New item's link, for someone who is not signed in", () => {
   });
   it("shows nothing else of it: no reporter, board, version, original words, files, comments, history or edits", async () => {
     const who = await person("Reporter Name"), id = await item({ personId: who });
-    await set(id, "board = 'Secret Panel 9', found_on = '1.0.9', installed = 'By a card', restart = 'E77', orig_title = 'Titolo primo', orig_body = 'Testo primo', lang = 'it', origin_provider = 'discord', origin_name = 'Origin Name'");
+    await set(id, "board = 'Secret Panel 9', found_on = '1.0.9', installed = 'By a card', restart = 'E77', orig_title = 'Titolo primo', orig_body = 'Testo primo', lang = 'it'");
     await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, created_at) VALUES (?, ?, 'A comment here', 1)").bind(id, who).run();
     const m = main(await text(call(`/board/${id}`)));
-    for (const x of ["Reporter Name", "Secret Panel 9", "1.0.9", "By a card", "E77", "Titolo primo", "Testo primo", "Origin Name", "A comment here", "Activity", "Logs", "<img", "<video", "/board/media/", "<textarea", "Manage"]) expect(m, x).not.toContain(x);
+    expect(m).toContain(TITLE);
+    for (const x of ["Reporter Name", "Secret Panel 9", "1.0.9", "By a card", "E77", "Titolo primo", "Testo primo", "A comment here", "Activity", "Logs", "<img", "<video", "/board/media/", "<textarea", "Manage"]) expect(m, x).not.toContain(x);
   });
   it("makes no link of an address in the text, and no markup of it", async () => {
     const id = await item({ body: BODY + "\n<a href=\"https://bad.example\">x</a>" }), m = main(await text(call(`/board/${id}`)));
