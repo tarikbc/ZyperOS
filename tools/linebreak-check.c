@@ -25,11 +25,17 @@
  * one font: narrow and wide letters, capitals, a space, punctuation and the
  * two bytes of an accented letter.
  *
+ * The in-game menu has a loop of its own (src/ingame_screen.c, wrap_text),
+ * for a text with paragraphs, and asks src/linebreak.c where Chinese and
+ * Japanese may break. It is built here from its source, with this table for
+ * its font, and held to lb_fill for every two letters and marks.
+ *
  * Links src/linebreak.c, and NOT SDL.
  */
 #include "../src/linebreak.h"
 
 #include <limits.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -675,6 +681,75 @@ static void paths(void)
 	}
 }
 
+/* ---- the in-game menu's lines ----------------------------------------------- */
+
+typedef struct TTF_Font TTF_Font;
+
+/* Each character is one wide, so a width is a count of them */
+static int one_each(void *ctx, const char *s)
+{
+	int n = 0;
+
+	(void)ctx;
+	for (; *s; s++) n += ((unsigned char)*s & 0xC0) != 0x80;
+	return n;
+}
+
+static int ui_text_width(TTF_Font *f, const char *s)
+{
+	(void)f;
+	return one_each(NULL, s);
+}
+
+/* CHV_WRAP_COLS and wrap_text, as the Makefile takes them out of src/panel.h
+ * and src/ingame_screen.c */
+#include "menu-wrap.inc"
+
+static void menu(void)
+{
+	/* Letters, then what closes, the small kana, and what opens */
+	static const char *const c[] = {
+		"水", "あ", "ア", "Ａ", "𠀀", "a", "é", "7", "?", ")", "(", "한",
+		"、", "。", "，", "．", "！", "？", "：", "；", "）", "」", "』", "》", "〉", "】",
+		"”", "’", "…", "ー", "·", "・",
+		"ぁ", "ぃ", "ぅ", "ぇ", "ぉ", "っ", "ゃ", "ゅ", "ょ", "ゎ",
+		"ァ", "ィ", "ゥ", "ェ", "ォ", "ッ", "ャ", "ュ", "ョ", "ヮ", "ヵ", "ヶ",
+		"（", "「", "『", "《", "〈", "【", "“", "‘",
+	};
+	enum { N = sizeof c / sizeof c[0] };
+	char lines[2][LB_LINE], out[8][CHV_WRAP_COLS], two[32], text[48], msg[256];
+	int i, j, n, breaks = 0;
+
+	printf("the in-game menu breaks a line where these do\n");
+	for (i = 0; i < N; i++)
+		for (j = 0; j < N; j++) {
+			int may;
+
+			snprintf(two, sizeof two, "%s%s", c[i], c[j]);
+			snprintf(text, sizeof text, "水水%s", two);
+			may = lb_fill(two, 1, 2, one_each, NULL, lines) == 2;
+			/* Three characters wide: the last does not fit, and where
+			 * the line may not end before it, it ends sooner */
+			n = wrap_text(NULL, text, 3, out, 8);
+			breaks += may;
+			snprintf(msg, sizeof msg, "the menu %s between %s and %s: its first line is \"%s\"",
+			         may ? "breaks" : "does not break", c[i], c[j], out[0]);
+			ck(n >= 2 && (one_each(NULL, out[0]) == 3) == may, msg);
+		}
+	ck(breaks > 100 && breaks < N * N, "some of the pairs break and some do not");
+
+	n = wrap_text(NULL, "セーブしますか？はい", 7, out, 8);
+	ck(n == 2 && !strcmp(out[0], "セーブします") && !strcmp(out[1], "か？はい"), "a question's mark takes its letter down with it");
+	n = wrap_text(NULL, "もう一度やってみる", 5, out, 8);
+	ck(n == 2 && !strcmp(out[0], "もう一度") && !strcmp(out[1], "やってみる"), "a small kana takes its letter down with it");
+	n = wrap_text(NULL, "One two\n\nthree", 7, out, 8);
+	ck(n == 3 && !strcmp(out[0], "One two") && !out[1][0] && !strcmp(out[2], "three"), "a paragraph has an empty line before it");
+	/* No room for even one character: a whole one a line, never its bytes */
+	n = wrap_text(NULL, "a𠀀é水", 0, out, 8);
+	ck(n == 4 && !strcmp(out[0], "a") && !strcmp(out[1], "𠀀") && !strcmp(out[2], "é") && !strcmp(out[3], "水"),
+	   "a box narrower than a character has a whole one on each line");
+}
+
 int main(void)
 {
 	chinese();
@@ -686,12 +761,14 @@ int main(void)
 	filled();
 	paths();
 	edges();
+	menu();
 	if (fails) {
 		printf("\n%d FAILED\n", fails);
 		return 1;
 	}
 	printf("\nok: one line when it fits, else the fewest lines and the narrowest widest; "
 	       "filled, each line as far as it goes; never over the cap or the box; no line "
-	       "starting with a path's \">\"; cuts as ui_fit_text; a window's edge between letters\n");
+	       "starting with a path's \">\"; cuts as ui_fit_text; a window's edge between letters; "
+	       "the in-game menu's lines the same in Chinese and Japanese\n");
 	return 0;
 }

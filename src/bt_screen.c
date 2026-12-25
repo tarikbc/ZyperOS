@@ -71,18 +71,20 @@ void bt_screen(app *a)
 	bt_ui u = { 0 };
 	menu_row rows[BT_VISIBLE + 4];
 	unsigned next_refresh = 0, scan_until = 0, note_until = 0;
-	int sel = 0;                  /* ROW space: 0 is the toggle, then devices */
+	int sel = 0;                  /* 0 is the toggle, then the devices, shown or not */
 	bool done = false;
 	int lv = panel_open();
 	float k;
 
 	while (!done && !want_quit && a->running) {
 		unsigned now = plat_now_ms();
-		int nrows, i;
+		int nrows, at, i;
 
 		if (next_refresh == 0 || now >= next_refresh) {
+			bt_device seen[BT_MAX];
+
 			u.state = bt_status();
-			u.n = u.state == BT_READY ? bt_visible(u.dev, BT_MAX) : 0;
+			sel = bt_menu_list(&u, seen, u.state == BT_READY ? bt_visible(seen, BT_MAX) : 0, sel);
 			for (i = 0; i < u.n; i++)
 				bt_label(&u.dev[i], u.vals[i], sizeof u.vals[0]);
 			next_refresh = now + 2000;
@@ -97,8 +99,11 @@ void bt_screen(app *a)
 
 		if (sel > u.n) sel = u.n;
 		if (sel < 0) sel = 0;
-		u.cursor = sel == 0 ? -1 : u.top + sel - 1;
-		if (u.cursor >= u.n) u.cursor = u.n - 1;
+		/* The window follows the cursor, so a long list scrolls a row at a
+		 * time from either end. The device under it is the one drawn there:
+		 * past seven, the place in the window and in the list were added up
+		 * twice, and A acted on a device other than the one marked */
+		at = bt_menu_place(&u, sel, BT_VISIBLE);
 		nrows = bt_menu_build(&u, rows, (int)(sizeof rows / sizeof rows[0]),
 		                      BT_VISIBLE);
 
@@ -113,12 +118,6 @@ void bt_screen(app *a)
 		/* sel runs 0 to u.n: the devices, then the row after them */
 		if (in_repeat(&a->in, IN_DOWN)) sel = list_step_heard(a, IN_DOWN, u.n + 1, sel);
 		if (in_repeat(&a->in, IN_UP))   sel = list_step_heard(a, IN_UP, u.n + 1, sel);
-		/* The window follows the cursor, so a long list scrolls a row at a
-		 * time from either end. */
-		if (u.cursor >= 0) {
-			if (u.cursor < u.top) u.top = u.cursor;
-			if (u.cursor >= u.top + BT_VISIBLE) u.top = u.cursor - BT_VISIBLE + 1;
-		}
 
 		if (a->in.pressed[IN_Y])
 			uisound_play(u.state == BT_READY ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
@@ -277,7 +276,7 @@ void bt_screen(app *a)
 		tick_theme(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
-		menu_draw(a, "Bluetooth", rows, nrows, sel, menu_std_width(a),
+		menu_draw(a, "Bluetooth", rows, nrows, at, menu_std_width(a),
 		          MENU_ZYPEROS);
 		plat_draw_osd(a->r);
 		plat_present();

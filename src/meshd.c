@@ -49,6 +49,8 @@ static struct {
 	mesh_run run;
 	uint32_t lan_ip;
 	mesh_status st;
+	char word[MESH_WORD];      /* which network this is (mesh_network) */
+	bool other;                /* a sign-in since: the next one that is up is another */
 	/* the program */
 	long pid;
 	bool stopped;
@@ -75,13 +77,59 @@ static void dir_of(const mesh_service *svc, char *out, size_t n)
 	snprintf(out, n, "%s/mesh/%s", P_USERDATA, svc->id);
 }
 
+/* Beside the folder: the player signed out, and what is in it still goes */
+static void mark_of(const mesh_service *svc, char *out, size_t n)
+{
+	snprintf(out, n, "%s/mesh/%s.signed-out", P_USERDATA, svc->id);
+}
+
+/* Signed in to it, whatever a sign-out has not taken away yet */
 static bool kept(const mesh_service *svc)
 {
-	char dir[512], path[600];
+	char path[600], dir[512];
 
+	mark_of(svc, path, sizeof path);
+	if (!access(path, F_OK)) return false;
 	dir_of(svc, dir, sizeof dir);
 	snprintf(path, sizeof path, "%s/%s", dir, svc->state);
 	return access(path, F_OK) == 0;
+}
+
+/* The names in the engine's own folder, on the card and not in memory alone */
+static bool sync_names(void)
+{
+	char dir[512];
+	int fd;
+	bool ok;
+
+	snprintf(dir, sizeof dir, "%s/mesh", P_USERDATA);
+	if ((fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0) return false;
+	ok = fsync(fd) == 0;
+	close(fd);
+	return ok;
+}
+
+/* A sign-out counts from here. Its program can take 30 seconds more, and a
+ * crash or a power cut in them would leave the sign-in whole. */
+static void mark_out(const mesh_service *svc)
+{
+	char dir[512], path[600];
+	int fd;
+	bool ok;
+
+	snprintf(dir, sizeof dir, "%s/mesh", P_USERDATA);
+	mkdir(dir, 0700);
+	mark_of(svc, path, sizeof path);
+	fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+	ok = fd >= 0 && fsync(fd) == 0;
+	if (fd >= 0) close(fd);
+	if (ok && sync_names()) return;
+	/* A card with no room for it: the sign-in itself goes now, and a program
+	 * that does not run cannot tell its service */
+	dir_of(svc, dir, sizeof dir);
+	snprintf(path, sizeof path, "%s/%s", dir, svc->state);
+	unlink(path);
+	sync_names();
 }
 
 static void forget_files(const mesh_service *svc)
@@ -99,8 +147,85 @@ static void forget_files(const mesh_service *svc)
 		closedir(d);
 		rmdir(dir);
 	}
+	/* The mark is the last to go, and only from a folder that is gone on the
+	 * card too */
+	mark_of(svc, path, sizeof path);
+	if (access(path, F_OK) == 0 && access(dir, F_OK) && sync_names()) unlink(path);
 	snprintf(path, sizeof path, "%s/mesh", P_USERDATA);
 	rmdir(path);
+}
+
+/* At a start, before anything runs: the rest of a sign-out, and what a sign-in
+ * that was cut left, which is none and still has a key in it */
+static void clear_left(const mesh_service *svc)
+{
+	char dir[512], path[600];
+
+	dir_of(svc, dir, sizeof dir);
+	mark_of(svc, path, sizeof path);
+	if (kept(svc)) {
+		snprintf(path, sizeof path, "%s/%s.tmp", dir, svc->state);
+		unlink(path);
+	} else if (!access(path, F_OK) || !access(dir, F_OK)) forget_files(svc);
+}
+
+/* ---- which network --------------------------------------------------------- */
+
+static void word_path(const mesh_service *svc, char *out, size_t n)
+{
+	char dir[512];
+
+	dir_of(svc, dir, sizeof dir);
+	snprintf(out, n, "%s/which", dir);
+}
+
+static bool word_read(const char *path, char *out)
+{
+	char b[MESH_WORD + 1] = "";
+	FILE *f = fopen(path, "r");
+	size_t n;
+
+	if (!f) return false;
+	n = fread(b, 1, sizeof b - 1, f);
+	fclose(f);
+	/* One the power cut in the middle is none, and a new one is made */
+	if (n != MESH_WORD - 1 || strspn(b, "0123456789abcdef") != n) return false;
+	memcpy(out, b, MESH_WORD);
+	return true;
+}
+
+static void word_new(const char *path, char *out)
+{
+	unsigned char r[(MESH_WORD - 1) / 2];
+	int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+	bool got = fd >= 0 && read(fd, r, sizeof r) == (ssize_t)sizeof r;
+
+	if (fd >= 0) close(fd);
+	out[0] = '\0';
+	if (!got) return;
+	for (size_t i = 0; i < sizeof r; i++) snprintf(out + 2 * i, 3, "%02x", r[i]);
+	unlink(path);
+	/* A card that does not take it: good until the launcher ends */
+	fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+	if (fd < 0) return;
+	if (write(fd, out, MESH_WORD - 1) != MESH_WORD - 1) unlink(path);
+	close(fd);
+}
+
+/* Its devices can be reached: it has its word by now, a new one when the
+ * player signed in since */
+static void word_now(void)
+{
+	char path[600];
+
+	/* What the program said before it was given the new sign-in is of the
+	 * network before */
+	if (g.token[0] || (g.st.state != MS_UP && g.st.state != MS_KNOWN_ONLY)) return;
+	word_path(g.svc, path, sizeof path);
+	if (g.other && g.st.state == MS_UP) {
+		word_new(path, g.word);
+		g.other = false;
+	} else if (!g.word[0] && !word_read(path, g.word)) word_new(path, g.word);
 }
 
 /* ---- the process ------------------------------------------------------------ */
@@ -154,6 +279,12 @@ static void end_left_over(void)
 		if (!name) return;
 	}
 	kill((pid_t)pid, SIGKILL);
+	/* Until it is gone it can write to its folder */
+	for (i = 0; i < 100 && !kill((pid_t)pid, 0); i++) {
+		struct timespec ts = { 0, 10 * 1000000L };
+
+		nanosleep(&ts, NULL);
+	}
 	fprintf(stderr, "mesh: ended the program an earlier launcher left\n");
 }
 
@@ -188,7 +319,7 @@ static void start(void)
 	 * and its errors are. */
 	static const char SH[] = "[ -c /dev/net/tun ] || modprobe tun 2>/dev/null; exec \"$@\" >/dev/null";
 	const char *argv[5 + 16];
-	char dir[512], buf[700], path[128];
+	char dir[512], buf[700], path[600];
 	FILE *f;
 
 	g.may_start = false;
@@ -201,6 +332,12 @@ static void start(void)
 	argv[2] = SH;
 	argv[3] = "sh";
 	argv[4] = program(g.svc);
+	if (!g.leave) {
+		/* A new sign-in's: the one before is done with, even one whose files
+		 * did not go */
+		mark_of(g.svc, path, sizeof path);
+		unlink(path);
+	}
 	g.svc->args(argv + 5, 16, g.sock, dir, g.name, buf, sizeof buf);
 	g.listener = listen_here();
 	if (g.listener >= 0) g.pid = plat_spawn_detached_pid((char *const *)argv, NULL, "/");
@@ -306,9 +443,11 @@ static void refused(mesh_why why)
 {
 	fprintf(stderr, "mesh: signed out by the service (%d)\n", (int)why);
 	memset(&g.st, 0, sizeof g.st);
+	g.word[0] = '\0';
 	set_state(MS_NEED_TOKEN, why);
 	g.signed_in = false;
 	g.run = MR_SIGNED_OUT;
+	mark_out(g.svc);
 	quit_it(true);
 }
 
@@ -325,6 +464,7 @@ static void heard(const char *line)
 	}
 	g.st = s;
 	g.changed = true;
+	word_now();
 }
 
 static void listen_to_it(void)
@@ -407,13 +547,14 @@ void meshd_init(const char *name, bool (*has)(const char *part))
 		other = getenv(mesh_services[i]->env);
 		if ((has && has(mesh_services[i]->id)) || (other && *other)) g.have[g.nhave++] = mesh_services[i];
 	}
+	end_left_over();
+	for (i = 0; mesh_services[i]; i++) clear_left(mesh_services[i]);
 	for (i = 0; i < g.nhave && !g.svc; i++)
 		if (kept(g.have[i])) g.svc = g.have[i];
 	g.signed_in = g.svc != NULL;
 	g.on = !g.signed_in || db_get_int(db_dev(), KEY_ON, 1) == 1;
 	g.may_start = true;
 	g.run = !g.nhave ? MR_NO_ENGINE : !g.signed_in ? MR_SIGNED_OUT : !g.on ? MR_OFF : MR_NO_NETWORK;
-	end_left_over();
 	UNLOCK();
 }
 
@@ -547,6 +688,8 @@ void meshd_value(char *out, size_t n)
 
 void meshd_sign_in(const mesh_service *svc, const char *token)
 {
+	char path[600];
+
 	LOCK();
 	if (!svc) svc = g.svc ? g.svc : g.nhave ? g.have[0] : NULL;
 	if (svc && strlen(token) == MESH_TOKEN_LEN) {
@@ -554,6 +697,11 @@ void meshd_sign_in(const mesh_service *svc, const char *token)
 		if (!g.pid) g.svc = svc;
 		snprintf(g.token, sizeof g.token, "%s", token);
 		if (!g.signed_in) memset(&g.st, 0, sizeof g.st);
+		/* Off the card first: the power gone from here on, it cannot
+		 * name a network it was not made for */
+		word_path(svc, path, sizeof path);
+		unlink(path);
+		g.other = true;
 		set_state(MS_JOINING, MW_NONE);
 		g.signed_in = g.on = g.may_start = true;
 		db_set_int(db_dev(), KEY_ON, 1);
@@ -610,11 +758,13 @@ void meshd_sign_out(void)
 {
 	LOCK();
 	if (g.signed_in) {
+		mark_out(g.svc);
 		g.signed_in = false;
 		g.leave = true;
 		g.run = MR_SIGNED_OUT;
 		wipe(g.token, sizeof g.token);
 		memset(&g.st, 0, sizeof g.st);
+		g.word[0] = '\0';
 		g.changed = true;
 		db_del(db_dev(), KEY_ON);
 	}
@@ -678,12 +828,25 @@ void meshd_quit(void)
 	UNLOCK();
 }
 
+static bool up(void) { return g.run == MR_RUN && g.pid > 0 && !g.stopped && !g.ending; }
+
 bool mesh_carries(const char *host)
 {
 	bool yes;
 
 	LOCK();
-	yes = meshrule_carries(&g.st, g.run == MR_RUN && g.pid > 0 && !g.stopped && !g.ending, host);
+	yes = meshrule_carries(&g.st, up(), host);
+	UNLOCK();
+	return yes;
+}
+
+bool mesh_network(char *out, size_t n)
+{
+	bool yes;
+
+	LOCK();
+	yes = n >= sizeof g.word && g.word[0] && up() && (g.st.state == MS_UP || g.st.state == MS_KNOWN_ONLY);
+	if (n) snprintf(out, n, "%s", yes ? g.word : "");
 	UNLOCK();
 	return yes;
 }

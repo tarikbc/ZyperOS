@@ -56,6 +56,29 @@ void wifi_label(wifi_ui *w)
 	}
 }
 
+/* The two lists wifi_list holds against each other */
+typedef struct { const wifi_net *now, *was; } two_lists;
+
+static bool same_net(const void *ctx, int i, int j)
+{
+	const two_lists *l = ctx;
+
+	return !strcmp(l->now[i].ssid, l->was[j].ssid);
+}
+
+void wifi_list(wifi_ui *w, const wifi_net *nets, int n)
+{
+	unsigned char id[WIFI_MAX_NETS];
+	two_lists l = { nets, w->nets };
+
+	if (n > WIFI_MAX_NETS) n = WIFI_MAX_NETS;
+	if (n < 0) n = 0;
+	menu_ids_keep(id, n, w->id, w->n, same_net, &l);
+	memcpy(w->id, id, sizeof id[0] * (size_t)n);
+	memcpy(w->nets, nets, sizeof nets[0] * (size_t)n);
+	w->n = n;
+}
+
 /* Start a scan and show what we already know while it runs.
  *
  * Entering this screen used to stand still behind a "Scanning..." panel for up
@@ -64,8 +87,10 @@ void wifi_label(wifi_ui *w)
  * immediately and the scan fills in around them. */
 void wifi_begin_scan(wifi_ui *w)
 {
+	wifi_net saved[WIFI_MAX_NETS];
+
 	w->scanned = false;
-	w->n = wifi_known(w->nets, WIFI_MAX_NETS);
+	wifi_list(w, saved, wifi_known(saved, WIFI_MAX_NETS));
 	wifi_label(w);
 	w->scanning = wifi_scan_start();
 }
@@ -86,11 +111,12 @@ int wifi_build(void *ctx, menu_row *rows, int max, const char **heading)
 	 * This is still the only place rows are built, and it still touches no
 	 * renderer. */
 	if (w->scanning && wifi_scan_poll() == 1) {
-		int got = wifi_scan_take(w->nets, WIFI_MAX_NETS);
+		wifi_net heard[WIFI_MAX_NETS];
+		int got = wifi_scan_take(heard, WIFI_MAX_NETS);
 
 		w->scanning = false;
 		w->scanned = true;
-		if (got >= 0) w->n = got;
+		if (got >= 0) wifi_list(w, heard, got);
 		wifi_label(w);
 	}
 
@@ -108,8 +134,11 @@ int wifi_build(void *ctx, menu_row *rows, int max, const char **heading)
 	/* The switch is row 0, so the state of the radio is the first thing read
 	 * and the first thing reachable. */
 	rows[nrows++] = (menu_row){ T(S_MENU_WIFI), w->on ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
-	for (i = 0; i < w->n && nrows < max - 2; i++)
+	memset(w->row_id, 0, sizeof w->row_id);
+	for (i = 0; i < w->n && nrows < max - 2; i++) {
+		w->row_id[nrows] = w->id[i];
 		rows[nrows++] = (menu_row){ w->nets[i].ssid, w->vals[i], true };
+	}
 
 	/* These are footers, not list items - they say something about the list
 	 * rather than offering anything - so they sit under a rule like the key

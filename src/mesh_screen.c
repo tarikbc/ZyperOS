@@ -676,13 +676,18 @@ static bool follow(mesh_view *v)
 	mesh_status st;
 	const mesh_run run = meshd_run();
 	bool changed;
+	int by;
 
 	meshd_status(&st);
 	changed = run != v->run || memcmp(&st, &v->st, sizeof st);
+	/* The focus stays on its device, and the row moves under it */
+	by = meshrule_stay(&v->st, &st, v->sel) - v->sel;
+	v->sel += by;
+	v->first += by;
+	v->from += (float)by;
+	if (v->first < 0) v->first = 0;
 	v->run = run;
 	v->st = st;
-	if (v->sel >= devices(v)) v->sel = devices(v) - 1;
-	if (v->first > v->sel) v->first = v->sel;
 	switch (v->at) {
 	case MP_CODE:
 		if (!online()) v->at = MP_NONET;

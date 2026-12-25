@@ -2917,6 +2917,27 @@ bool st_sort_items(st_item *v, int n, st_sort mode)
 	return true;
 }
 
+st_key st_key_of(int kind, const char *name)
+{
+	const unsigned char *p = (const unsigned char *)(name ? name : "");
+	unsigned h = 2166136261u;            /* FNV-1a */
+
+	for (; *p; p++) h = (h ^ *p) * 16777619u;
+	return (st_key){ kind, h };
+}
+
+int st_key_at(const st_key *first, size_t stride, int n, st_key want, int sel)
+{
+	int i;
+
+	for (i = 0; i < n; i++) {
+		const st_key *k = (const st_key *)(const void *)((const char *)first + (size_t)i * stride);
+
+		if (k->kind == want.kind && k->id == want.id) return i;
+	}
+	return sel < 0 || n <= 0 ? 0 : sel < n ? sel : n - 1;
+}
+
 st_sort st_sort_next(st_sort mode, bool has_last)
 {
 	st_sort next = (st_sort)(((int)mode + 1) % ST_SORTS);
