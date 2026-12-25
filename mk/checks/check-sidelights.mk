@@ -5,7 +5,9 @@ CHECKS += check-sidelights
 #| between two files kept, `move 0 0` a second after the last bytes and at once when the page
 #| closes, across the clock's wrap; MENU > LED Lights' preview lines, said again each second,
 #| another row at once, `preview off` as the page closes; and one light's Color: `one=red` only
-#| for Red, read by the gauge as written and changing no part, and its two colours read from a
+#| for Red and `one=off` only for Off, read by the gauge as written and changing no part, its choices
+#| on each kind of board (Off only where the tree says the light goes dark, a card from another board
+#| shown as the light is), and its two colours read from a
 #| stand-in of each board's tree under /sys/class/leds (the R36S's red and green, a tree's blue;
 #| none for a clone's one red LED, the Pixel 2's four, one colour, the same twice or a word no
 #| accent has)

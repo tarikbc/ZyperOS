@@ -14,6 +14,8 @@ Neo Geo Pocket Color, and a game of one name on two systems. Then:
 - with the SNES turned off the home, every game still, and A on a SNES game
   on it starts it on the SNES's own core and folder (a stand-in Diatom says
   what it was given);
+- the in-game menu over a Nintendo 64 game started from it, whose Pak row
+  reads the game by its place;
 - Delete Game on it takes the game off the card, its system and All Games;
 - in desk mode, the cursor on a SNES game of All Games, the SNES's own
   shelf sorted another way (MENU > Sort By), and back on All Games: the
@@ -42,6 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+import fakediatom  # noqa: E402
 from PIL import Image  # noqa: E402
 
 OUT = ROOT / 'build-native/allgames-shots'
@@ -59,7 +62,6 @@ GAMES = {'SFC': ('SNES', [('Chrono Trigger (USA).sfc', 1000000000), ('Super Metr
                                       ('RPGs/Golden Sun (USA).gba', 0)]),
          'NGPC': ('Neo Geo Pocket Color', [('Metal Slug - 2nd Mission (World) (En,Ja).ngc', 0)])}
 ALL = sum(len(g) for _, g in GAMES.values())
-DIATOM = '#!/bin/sh\nprintf "%s\\n" "$@" -- >> "$(dirname "$0")/diatom-args.txt"\nexit 0\n'
 fails = []
 
 
@@ -69,7 +71,7 @@ def ck(ok, what):
         fails.append(what)
 
 
-def card(name, settings):
+def card(name, settings, games=GAMES):
     base = OUT / name
     if base.exists():
         shutil.rmtree(base)
@@ -78,9 +80,9 @@ def card(name, settings):
     rows = []
     for line in (ROOT / 'config/systems.cfg').read_text().splitlines():
         f = line.split('|')
-        if line.startswith('sys|') and f[4] in GAMES:
+        if line.startswith('sys|') and f[4] in games:
             rows.append(line)
-            folder, files = GAMES[f[4]]
+            folder, files = games[f[4]]
             for g, when in files:
                 p = base / 'Roms' / folder / g
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -89,13 +91,14 @@ def card(name, settings):
                     os.utime(p, (when, when))
     (base / 'root/systems.cfg').write_text('\n'.join(rows) + '\n')
     (base / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
-    (base / 'root/diatom').write_text(DIATOM)
-    (base / 'root/diatom').chmod(0o755)
+    fakediatom.install(base / 'root')
     env = os.environ | {'ZYPEROS_HEADLESS': '1', 'SDL_VIDEODRIVER': 'dummy', 'SDL_AUDIODRIVER': 'dummy',
                         'SDL_RENDER_DRIVER': 'software', 'ZYPEROS_ROOT': str(base / 'root'),
                         'ZYPEROS_CARD': str(base), 'ZYPEROS_ROMS': str(base / 'Roms'),
                         'ZYPEROS_USERDATA': str(base / 'userdata'), 'ZYPEROS_SHARED': str(base / 'shared'),
-                        'ZYPEROS_WEB': str(base), 'ZYPEROS_FONT': str(ROOT / 'design/fonts/menu.ttf')}
+                        'ZYPEROS_WEB': str(base), 'ZYPEROS_FONT': str(ROOT / 'design/fonts/menu.ttf'),
+                        'ZYPEROS_DIATOM_SOCKET': str(SOCKS / f'{name}-d.sock'),
+                        'ZYPEROS_DIATOM_PIDFILE': str(SOCKS / f'{name}-d.pid')}
     env.pop('ZYPEROS_AUTOLAUNCH', None)
     run(env, '--shot', str(base / 'first.png'), '--screen', 'systems', '--status', STATUS)
     with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as dev, dev:
@@ -184,6 +187,15 @@ ck(g is not None and g.get('--core', '').endswith(f'/cores/{snes_core}_libretro.
 g, log = start(base, env, 'ALL', 'Golden Sun (USA).gba')
 ck(g is not None and g.get('--rom') == str(base / 'Roms/Game Boy Advance/RPGs/Golden Sun (USA).gba'),
    f'the game in a folder of games starts from its folder ({g and g.get("--rom")})')
+
+# The in-game menu over a Nintendo 64 game of All Games: its Pak is the game's
+# own, read by its place (All Games has no list of its own)
+base, env = card('pak', {'home.all': 'on'}, {'N64': ('Nintendo 64', [('Wave Race 64 (USA).z64', 0)])})
+run(env, '--set', 'startup_system=All Games')
+r = subprocess.run([str(BIN), '--shot', str(OUT / 'pak.png'), '--screen', 'games', '--gamemenu', '0',
+                    '--status', STATUS], env=env, cwd=ROOT, capture_output=True, text=True, timeout=60)
+ck(all_line(r.stderr) is not None and r.returncode == 0,
+   f'the in-game menu opens over a Nintendo 64 game on All Games (exit {r.returncode})')
 
 # Delete Game on All Games: off the card, its system and All Games
 base, env = card('delete', {'home.all': 'on'})

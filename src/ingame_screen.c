@@ -707,8 +707,8 @@ void gm_gather(app *a, gm_ui *out)
 		}
 		/* An N64 game's Pak, on either N64 core */
 		if (pak_system(q) && a->view[a->sys_cursor].list.count > 0)
-			u.pak = gm_pak_name(pak_get(q, a->view[a->sys_cursor].list
-			                                     .items[a->view[a->sys_cursor].cursor].file));
+			u.pak = gm_pak_name(pak_get(q, sv_game(&a->view[a->sys_cursor],
+			                                       a->view[a->sys_cursor].cursor)->file));
 		/* Player 2: Same Buttons on a system in its list, on every
 		 * handheld, since it needs no radio; and NES Player 2 on a phone,
 		 * on the cores the system table offers it on and on a device that

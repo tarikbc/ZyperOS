@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "ds/hover.h"
 #include "link_screen.h"
+#include "mesh_screen.h"
 #include "shelf_draw.h"
 #include "sync_screen.h"
 #include "card2_shelf.h"
@@ -46,6 +47,7 @@
 #include "stats.h"
 #include "ui.h"
 #include "uisound.h"
+#include "usbport.h"
 #include "zyperdraw.h"
 #include "zypermark.h"
 
@@ -327,6 +329,7 @@ bool tick_theme(app *a)
 	 * stopped as the battery, the heat and the network say, its events for
 	 * the top bar; another handheld's ask opens on the shelf's own pass */
 	sync_tick(a, g_ctl_shelf_pass);
+	mesh_tick(a, g_ctl_shelf_pass);  /* and Private Network's (src/meshd.h) */
 	if (!g_ctl_shelf_pass) ctl_poll(a, CTL_AT_SCREEN);
 	tick_update_trial();
 	/* A list's cursor showing a language, a zone, an accent or a theme that
@@ -579,8 +582,8 @@ void game_facts_read(app *a, int owner, const game_entry *g, game_page_state *p)
 	 * and its .cht files only for a game that has some on */
 	p->crashed = false;
 	p->cheats[0] = p->cheats_on[0] = '\0';
-	if (cheats_shelf_line(system, g->file, p->cheats_on, sizeof p->cheats_on,
-	                      &p->crashed) > 0) {
+	if (cheats_shelf_line(system, game_system_folder(system, g), g->file, p->cheats_on,
+	                      sizeof p->cheats_on, &p->crashed) > 0) {
 		if (p->crashed) {
 			snprintf(p->cheats, sizeof p->cheats, "%s · %s",
 			         p->cheats_on, T(S_CHEATS_SHELF_CRASHED));
@@ -1584,7 +1587,8 @@ bool no_games(const app *a)
 /* What the empty home says, read again twice a second: the port and the
  * radio change under it as the cable or the adapter go in and out.
  * g_eh_shot is --ways's stand-in for a shot: -1 none, else EH_* bits, with
- * 4 for a Brick-like device (no shared port, Wi-Fi built in). */
+ * 4 for a Brick-like device (no shared port, Wi-Fi built in), 8 for a
+ * host_demand port, and 16 for USB Accessories (host mode) on. */
 static eh_state g_eh;
 int g_eh_shot = -1;
 static void eh_poll(bool force)
@@ -1605,6 +1609,8 @@ static void eh_poll(bool force)
 		s.ok[EH_WIFI] = g_eh_shot & (1 << EH_WIFI);
 		s.shared_port = !(g_eh_shot & 4);
 		s.builtin_wifi = !s.shared_port;
+		s.host_demand = (g_eh_shot & 8) != 0;
+		s.usb_host = (g_eh_shot & 16) != 0;
 		snprintf(s.cable_addr, sizeof s.cable_addr, "%s", s.shared_port ? "zyperos.local" : plat_cable_addr());
 		s.drive = s.shared_port;
 	} else {
@@ -1613,6 +1619,8 @@ static void eh_poll(bool force)
 		 * device's own (the Brick's): the profile says which */
 		s.shared_port = plat_profile()->usb_shared_port;
 		s.builtin_wifi = plat_profile()->wifi == DEV_WIFI_BUILTIN;
+		s.host_demand = plat_usb_port()->host_demand;
+		s.usb_host = g_usb_host;
 		/* the cable while it is the way, as MENU's row says, its link up
 		 * or on its way (plat_cable_way): the screen waits for it */
 		s.ok[EH_USB] = plat_cable_way(addr, sizeof addr);
@@ -1855,6 +1863,11 @@ songpop  g_songpop;
 zr_rig   g_songpop_zyper;
 static unsigned g_songpop_drawn;       /* when render last drew it */
 static unsigned g_song_seen;           /* bgm_song's seq last looked at */
+/* A new song that came while a bubble of his was up (One Zyper at a time,
+ * DESIGN.md 11.22): its seq, whether it was new enough to say when the
+ * shelf first saw it, and the shelf's last pass with it waiting */
+static unsigned g_song_wait_seq, g_song_wait_pass;
+static bool     g_song_waits;
 bool     g_song_popup = true;   /* MENU > Menu Music > Song Pop-up */
 static bool     g_songpop_mp4;         /* the words up are MP4's, not the menu music's */
 
@@ -1940,7 +1953,7 @@ void song_watch(void)
 {
 	unsigned now = plat_now_ms();
 	char head[BGM_TAG_MAX], body[BGM_TAG_MAX];
-	bool was = g_songpop.on, heard;
+	bool was = g_songpop.on, heard, waited;
 	bgm_song s;
 
 	bgm_song_now(&s);
@@ -1952,12 +1965,28 @@ void song_watch(void)
 		songpop_hide(&g_songpop);
 	if (g_songpop.on && g_songpop_mp4) mp4_song_follow(now);
 	if (s.seq == g_song_seen) return;
+	/* One Zyper at a time: while a bubble of his is up (the last start's
+	 * restart, which waits for a press; Getting hot; news) a new song is
+	 * not said over it. It waits, and is said as he goes if it still plays
+	 * and the shelf kept the display meanwhile. */
+	if (g_heatpop.on) {
+		if (!g_song_waits || g_song_wait_seq != s.seq) {
+			g_song_wait_seq = s.seq;
+			g_song_waits = now - s.at <= SONG_FRESH_MS;
+		} else if (now - g_song_wait_pass > SONG_GAP_MS) {
+			g_song_waits = false;   /* another screen had the display: not said late */
+		}
+		g_song_wait_pass = now;
+		return;
+	}
+	waited = g_song_waits && g_song_wait_seq == s.seq && now - g_song_wait_pass <= SONG_GAP_MS;
+	g_song_waits = false;
 	g_song_seen = s.seq;
 	bgm_song_label(&s.tags, s.file, head, sizeof head, body, sizeof body);
 	/* One line a song, what the tags gave, pop-up or not: the way to see why
 	 * a pop-up says what it says, on a card nobody here can look at */
 	fprintf(stderr, "bgm: %s: %s / %s\n", s.file, head, body);
-	if (!g_song_popup || !bgm_audible() || now - s.at > SONG_FRESH_MS) return;
+	if (!g_song_popup || !bgm_audible() || (!waited && now - s.at > SONG_FRESH_MS)) return;
 	if (!g_songpop.on) zr_init(&g_songpop_zyper, now, now ^ s.seq);
 	g_songpop_mp4 = false;
 	songpop_show(&g_songpop, head, body, song_hold(head, body), now);
@@ -2148,6 +2177,9 @@ void libpop_draw(app *a, unsigned now)
 #define HEATPOP_PAD_X   30
 #define HEATPOP_PAD_Y   18
 #define HEATPOP_GAP     18        /* the thermometer to the words */
+#define HEATPOP_KEY     DS_HINT_GLYPH_FOCUS   /* the key row's glyph (11.70): X, then its words in meta */
+#define HEATPOP_KEY_GAP DS_HINT_GAP           /* the glyph to its words, and the lines to the row */
+#define HEATPOP_KEY_ROW DS_HINTS_ROW
 #define HEATPOP_LINE1   (g_heatpop.line1[0] ? g_heatpop.line1 : T(S_HEAT_ZYPER))
 #define HEATPOP_LINE2   (g_heatpop.line1[0] ? g_heatpop.line2 : T(S_HEAT_SLOWING))
 
@@ -2161,6 +2193,7 @@ heatpop_state g_heatpop;
 void heatpop_show(unsigned now)
 {
 	g_heatpop.line1[0] = g_heatpop.line2[0] = '\0';
+	g_heatpop.key = g_heatpop.wait = false;
 	g_heatpop.on = true;
 	g_heatpop.at = now;
 	g_heatpop.drawn = now;
@@ -2204,6 +2237,16 @@ static int heatpop_mark_h(void)
 	return ui_font_line(UI_F_LABEL) + ui_font_line(UI_F_META) - 8;
 }
 
+/* A press while he waits with his key row up: he goes, from the hold's end
+ * (the bubble out over fade-out, Zyper down in exit) */
+void heatpop_away(unsigned now)
+{
+	if (!g_heatpop.on || !g_heatpop.wait) return;
+	g_heatpop.wait = false;
+	g_heatpop.at = now - HEATPOP_OUT_AT;
+	redraw_now();
+}
+
 void heatpop_draw(app *a, unsigned now)
 {
 	const ds_theme *t = theme();
@@ -2215,6 +2258,8 @@ void heatpop_draw(app *a, unsigned now)
 
 	if (!g_heatpop.on) return;
 	since = now - g_heatpop.at;
+	/* With a key he holds until a press, not for hold-heat */
+	if (g_heatpop.wait && since > HEATPOP_IN_END) since = HEATPOP_IN_END;
 	if (since >= HEATPOP_END || !f1 || !f2) { g_heatpop.on = false; return; }
 	/* Up from under the edge, decelerating; down at the end, accelerating */
 	if (since < DS_MS_MOVE) up = ds_out((float)since / DS_MS_MOVE);
@@ -2248,6 +2293,9 @@ void heatpop_draw(app *a, unsigned now)
 		 * the heat's stands */
 		char a1[2][LB_LINE], a2[3][LB_LINE];
 		int n1 = 1, n2 = 1, k, room = ZYPEROS_SCREEN_W - 24 - HEATPOP_BUBBLE_X - 2 * HEATPOP_PAD_X;
+		/* The key row under the lines: X, then Report a Bug */
+		const char *kl = g_heatpop.key ? T(S_REPORT_ROW) : NULL;
+		int kh = kl ? HEATPOP_KEY_GAP + HEATPOP_KEY_ROW : 0, wk = 0;
 
 		mh = heatpop_mark_h();
 		mw = g_heatpop.line1[0] ? -HEATPOP_GAP : (mh + 1) / 2;
@@ -2264,11 +2312,13 @@ void heatpop_draw(app *a, unsigned now)
 			w1 = ui_text_width(f1, a1[0]);
 			w2 = ui_text_width(f2, a2[0]);
 		}
+		if (kl) wk = HEATPOP_KEY + HEATPOP_KEY_GAP + ui_text_width(f2, kl);
+		if (wk > w2) w2 = wk;
 		w = HEATPOP_PAD_X + mw + HEATPOP_GAP + (w1 > w2 ? w1 : w2) + HEATPOP_PAD_X;
-		h = HEATPOP_PAD_Y + n1 * l1 + n2 * l2 + HEATPOP_PAD_Y;
+		h = HEATPOP_PAD_Y + n1 * l1 + n2 * l2 + kh + HEATPOP_PAD_Y;
 		/* Sliding up the last few units as it fades in, as the tutorial's */
 		x = HEATPOP_BUBBLE_X;
-		y = HEATPOP_BUBBLE_Y - (n1 - 1) * l1 - (n2 - 1) * l2 + (int)(6.0f * (1.0f - op) + 0.5f);
+		y = HEATPOP_BUBBLE_Y - (n1 - 1) * l1 - (n2 - 1) * l2 - kh + (int)(6.0f * (1.0f - op) + 0.5f);
 		ui_round_rect(a->r, &(SDL_Rect){ x, y, w, h }, DS_RADIUS_PANEL, slab);
 		/* The tail, toward his mouth */
 		v[0].position = (SDL_FPoint){ (float)x + 2.0f, (float)(y + h - 58) };
@@ -2287,34 +2337,55 @@ void heatpop_draw(app *a, unsigned now)
 		for (k = 0; k < n2; k++)
 			ui_text(a->r, f2, a2[k], x + HEATPOP_PAD_X + mw + HEATPOP_GAP,
 			        ui_line_y(UI_F_META, y + HEATPOP_PAD_Y + n1 * l1 + k * l2), -1, ink);
+		if (kl) {
+			/* The plain glyph reads on the bubble in both themes: raised
+			 * on text, its letter in text */
+			int kx = x + HEATPOP_PAD_X + mw + HEATPOP_GAP;
+			int ky = y + HEATPOP_PAD_Y + n1 * l1 + n2 * l2 + HEATPOP_KEY_GAP;
+
+			ui_button_pressed(a->r, "X", kx + HEATPOP_KEY / 2, ky + HEATPOP_KEY_ROW / 2, HEATPOP_KEY,
+			                  UI_BUTTON_PLAIN, 0.0f, 1.0f, op);
+			ui_text(a->r, f2, kl, kx + HEATPOP_KEY + HEATPOP_KEY_GAP,
+			        ui_line_y(UI_F_META, ky + (HEATPOP_KEY_ROW - l2) / 2), -1, ink);
+		}
 	}
 	g_heatpop.drawn = now;
 	redraw_now();
 }
 
 /* The bubble's two lines for the last start's restart (src/lastboot.h,
- * DESIGN.md 11.70): his "I had to restart!", then what stopped, its code and
- * where to send the logs */
+ * DESIGN.md 11.70): his "I had to restart!", then what stopped and its code,
+ * and under them the key row, X and Report a Bug; he waits for a press. A
+ * crash of ZyperOS itself has its own two lines, and so has a restart that
+ * came over the reset line: RESET, or a dip of the power. */
 void lastboot_bubble(const lastboot *lb)
 {
 	char code[48];
 
 	lastboot_code(lb, code, sizeof code);
-	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, "%s", T(S_LASTBOOT_ZYPER));
+	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, "%s",
+	         T(lastboot_crashed(lb) ? S_LASTBOOT_ZYPER_CRASH :
+	           lastboot_reset_line(lb) && !lb->wifi ? S_LASTBOOT_RESET_ZYPER : S_LASTBOOT_ZYPER));
 	snprintf(g_heatpop.line2, sizeof g_heatpop.line2,
-	         T(lastboot_froze(lb) ? S_LASTBOOT_FROZE : S_LASTBOOT_START), code);
+	         T(lastboot_crashed(lb) ? S_LASTBOOT_CRASH : lb->wifi ? S_LASTBOOT_WIFI :
+	           lastboot_reset_line(lb) ? S_LASTBOOT_RESET : lastboot_froze(lb) ? S_LASTBOOT_FROZE :
+	           S_LASTBOOT_START), code);
+	g_heatpop.key = g_heatpop.wait = true;
 }
 
 /* Once a pass of the main loop, beside song_watch: the chip read, and Zyper
  * up when it has passed the trip. Put away when another screen had the
  * display meanwhile, as the song pop-up is; the charger's dark shelf skips
  * the pass, so a warning due then waits for the light, as one due over a
- * menu waits for the shelf. */
+ * menu waits for the shelf. Not the one that waits for a press (the last
+ * start's restart, 11.70): he is said once, so a pass that came late, as
+ * the first ones of a start can, must not take him before he was seen. A
+ * press on the home is what puts him away. */
 void heat_watch(void)
 {
 	unsigned now = plat_now_ms();
 
-	if (g_heatpop.on && now - g_heatpop.drawn > SONG_GAP_MS) g_heatpop.on = false;
+	if (g_heatpop.on && !g_heatpop.wait && now - g_heatpop.drawn > SONG_GAP_MS) g_heatpop.on = false;
 	heat_tick();
 	if (g_heatpop.on || !heat_take(&g_heat, now)) return;
 	heat_said("on the shelf");

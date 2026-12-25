@@ -863,7 +863,7 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 	c.st.accent = ZYPEROS_ACCENT;
 	c.st.fixed_w = menu_std_width(a);
 	c.st.backdrop = more_backdrop;
-	menu_run(a, &c.st, more_build, more_key, &c);
+	mp4_panel_run(a, &c.st, more_build, more_key, &c);
 	if (!a->running || g_mp4_gone) return MP4_CLOSE;
 	/* The library read again under the list: the song may be another, or
 	 * gone; the pages under it are told */
@@ -1703,7 +1703,7 @@ static bool lists_x(app *a, mpage *p, mp4_exit *how)
 	/* Its own copy: the page's names are read again under the panels */
 	snprintf(name, sizeof name, "%s", c->names[p->cursor - KL_KEPT]);
 	x.name = name;
-	menu_run(a, &(menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a) }, pl_more_build, pl_more_key, &x);
+	mp4_panel_run(a, &(menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a) }, pl_more_build, pl_more_key, &x);
 	if (!a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
 	c->fresh = false;
 	if (x.picked == 0) {

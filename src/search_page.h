@@ -26,7 +26,8 @@ typedef enum {
 	SPG_KEYBOARD,   /* B: the query again */
 	SPG_PICK,       /* A: the game under the cursor */
 	SPG_FRESH,      /* Y: the same, from its beginning */
-	SPG_CHANGED,    /* its details closed: the games may be others now */
+	SPG_CHANGED,    /* its details closed, or MP4's Rescan Folder read the card
+	                 * again over it: the games may be others now */
 	SPG_LEAVE,      /* MENU, POWER, the launcher ending */
 } spg_end;
 

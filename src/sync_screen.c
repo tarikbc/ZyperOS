@@ -51,18 +51,22 @@ void sync_shot_set(const char *kind)
 
 void sync_start(app *a)
 {
-	const char *names[96], *cores[96];
-	char corebuf[96][96];
+	const char *names[LIB_SHELF_FOLDERS], *cores[LIB_SHELF_FOLDERS], *f;
+	static char corebuf[LIB_SHELF_FOLDERS][96];
 	int i, n = 0;
 
-	for (i = 0; i < a->sys.count && n < 96; i++) {
+	for (i = 0; i < a->sys.count; i++) {
 		const system_cfg *s = &a->sys.systems[i];
 
 		if (!s->folder[0] || !s->core[0]) continue;
-		names[n] = s->folder;
-		snprintf(corebuf[n], sizeof corebuf[n], "%s", s->cores[0] ? s->cores : s->core);
-		cores[n] = corebuf[n];
-		n++;
+		/* A game's save folder is its own folder's, one of several on some
+		 * shelves (src/library.h) */
+		for (int k = 0; n < LIB_SHELF_FOLDERS && (f = lib_shelf_folder(s->home, s->folder, k, NULL)); k++) {
+			names[n] = f;
+			snprintf(corebuf[n], sizeof corebuf[n], "%s", s->cores[0] ? s->cores : s->core);
+			cores[n] = corebuf[n];
+			n++;
+		}
 	}
 	syncd_init(link_self_name(), plat_system_has("syncthing"), names, cores, n);
 	syncd_set_model(plat_profile() ? plat_profile()->id : "");

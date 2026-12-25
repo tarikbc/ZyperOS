@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "sysmenu_screen.h"
+#include "mesh_screen.h"
 #include "sync_screen.h"
 #include "signin_screen.h"
 #include "ss.h"
@@ -1263,6 +1264,8 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.no_sync = !sync_row_here();
 	u.sync = sync_row_value();
 	u.sync_dead = !sync_row_live();
+	u.no_mesh = !mesh_row_here();
+	u.mesh = mesh_row_value();
 	u.xfer_cable = xs_row_cable();
 	u.sticks = stickcal_row_value();
 	u.fnswitch = fns_job_name(fns_job_get());
@@ -1480,7 +1483,7 @@ void look_load(void)
 	db_get_str(db_dev(), "look.corners", co, sizeof co, "rounded");
 	db_get_str(db_dev(), "look.zyper", zy, sizeof zy, "on");
 	db_get_str(db_dev(), "look.folders", fo, sizeof fo, "system");
-	db_get_str(db_dev(), "look.focus", hl, sizeof hl, "bar");
+	db_get_str(db_dev(), "look.focus", hl, sizeof hl, "lift");
 	l = look_parse(ac, li, dk, co, zy);
 	l.folder = look_folder_parse(fo);
 	l.focus = look_focus_parse(hl);
@@ -1493,26 +1496,27 @@ void look_load(void)
 	}
 }
 
-/* A new look: on, kept, and every screen told. The bar's other programs read
- * it from the theme file theme_init writes (themefile.h), so that is written
- * again too; cards and marks drawn in the old colors are drawn again. */
+static void look_put_db(void *ctx, const char *key, const char *word)
+{
+	(void)ctx;
+	db_set_str(db_dev(), key, word);
+}
+
+/* A new look: on, the rows it changes kept (look_keep), and every screen
+ * told. The bar's other programs read it from the theme file theme_init
+ * writes (themefile.h), so that is written again too; cards and marks drawn
+ * in the old colors are drawn again. */
 static void look_change(app *a, const look *l)
 {
-	const int was = look_now()->accent;
+	const look was = *look_now();
 
 	look_set(l);
 	look_bar_colors();
-	db_set_str(db_dev(), "look.accent", DS_ACCENT_ID[l->accent]);
-	db_set_str(db_dev(), "look.light", DS_TONE_ID[DS_LIGHT][l->tone[DS_LIGHT]]);
-	db_set_str(db_dev(), "look.dark", DS_TONE_ID[DS_DARK][l->tone[DS_DARK]]);
-	db_set_str(db_dev(), "look.corners", l->square ? "square" : "rounded");
-	db_set_str(db_dev(), "look.zyper", l->zyper_off ? "off" : "on");
-	db_set_str(db_dev(), "look.folders", look_folder_word(l->folder));
-	db_set_str(db_dev(), "look.focus", look_focus_word(l->focus));
+	look_keep(&was, look_now(), look_put_db, NULL);
 	theme_init(theme_appearance());
 	theme_changed(a);
 	/* LED Lights' Theme Accent at rest follows it (src/sidelights.h) */
-	if (l->accent != was) lights_accent_changed();
+	if (l->accent != was.accent) lights_accent_changed();
 }
 
 /* A time of day, `m` minutes in, as MENU > Clock writes one: "7:00 AM",
@@ -2632,6 +2636,7 @@ static menu_choice g_lk_choice[LK_ROWS];
 static sys_ui menu_dev(void)
 {
 	return (sys_ui){ .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(), .no_sync = !sync_row_here(),
+	                 .no_mesh = !mesh_row_here(),
 	                 .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
 	                 .no_developer = !dev_offered(),
 	                 .no_devtools = !devtools_offered(),
@@ -3444,6 +3449,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		xfer_screen(a);
 		break;
 	case PM_SYNC:         sync_row_open(a); return MENU_CHANGED;
+	case PM_MESH:         mesh_row_open(a); return MENU_CHANGED;
 	case PM_SS:           return ss_account_row(a);
 	case PM_RA:           return ra_screen(a);
 	case PM_LIGHTS:       lights_screen(a); break;

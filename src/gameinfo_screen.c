@@ -106,7 +106,7 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 	}
 	/* Collections take every game a favorite can be (src/collect.h) */
 	gi->can_collect = gi->can_favorite && s->folder[0];
-	if (gi->can_collect) collect_value(s->folder, g->file, gi->collected, sizeof gi->collected);
+	if (gi->can_collect) collect_value(s, g->file, gi->collected, sizeof gi->collected);
 	/* A key of its own on the card (map.<tag>.<file>): read here, so a reset
 	 * on the Buttons page takes the row away when the page comes back */
 	{
@@ -212,10 +212,11 @@ typedef struct {
 	sysview    *v;
 	game_entry *g;
 	int         owner;
-	/* Opened on a game of its own (game_info_of) and not on the shelf's
-	 * cursor: `v` is NULL, and it is found by these again when its shelf's
-	 * games move */
+	/* The game by its system and its file, to find it again when its shelf's
+	 * games move. Opened on a game of its own (game_info_of) and not on the
+	 * shelf's cursor, `v` is NULL. */
 	char        tag[32], file[LIB_PATH];
+	unsigned    lib;  /* g_mp4_gen as `g` was found (info_here) */
 	game_info   gi;
 	menu_style  st;   /* the accent follows the OWNING system, which can move */
 	/* Delete Game took the game: the page closes, and this is said after */
@@ -291,12 +292,40 @@ static bool info_find(info_ctx *c)
 	return false;
 }
 
+/* Every shelf may have been read again since `g` was found: SELECT opens MP4
+ * over the page and over each page under it, and MP4's MENU has Rescan
+ * Folder. The page's game then, found again and its facts read again; false
+ * when the card has it no more, and the page closes. */
+static bool info_here(info_ctx *c)
+{
+	app *a = c->a;
+
+	if (c->lib == g_mp4_gen) return true;
+	c->lib = g_mp4_gen;
+	if (c->v) {
+		/* The shelf's cursor stays on its game, and is on another when
+		 * that one is gone */
+		const sysview *v = &a->view[a->sys_cursor];
+
+		if (a->sys.count <= 0 || v->cursor < 0 || v->cursor >= v->list.count ||
+		    strcmp(sv_game(v, v->cursor)->file, c->file) ||
+		    strcmp(a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)].tag, c->tag))
+			return false;
+	}
+	if (!info_find(c)) return false;
+	c->st.accent = a->sys.systems[c->owner].accent;
+	gi_gather(a, c->owner, c->g, &c->gi);
+	return true;
+}
+
 static int info_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	info_ctx *c = ctx;
 	int n;
 
 	(void)max;
+	*heading = "";
+	if (!info_here(c)) return 0;   /* the runner closes a menu of no rows */
 	*heading = c->g->title;
 	/* menu_wifi, not wifi_status. This loop runs every frame and wifi_status
 	 * forks wpa_cli out of a 119 MB process; this screen was doing it about
@@ -349,6 +378,11 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 	}
 	if (key != IN_ACCEPT || sel >= n || !rows[sel].live) return MENU_STAY;
 
+	/* For the pages that keep them while they are up: the shelves can be
+	 * read again under one (info_here) */
+	const game_entry own = *c->g;
+	const system_cfg own_sys = a->sys.systems[c->owner];
+
 	if (!strcmp(rows[sel].label, T(S_GAMEMENU_SYNOPSIS))) {
 		game_meta m;
 
@@ -360,7 +394,7 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		if ((db_game_get(db_lib(), folder, c->g->file, &m) ||
 		     es_details(game_roms_root(&a->sys.systems[c->owner], c->g), folder, c->g->file, c->g->name,
 		                &m, NULL)) && m.synopsis[0])
-			synopsis_screen(a, c->g->title, m.synopsis, c->st.accent);
+			synopsis_screen(a, own.title, m.synopsis, c->st.accent);
 		return MENU_STAY;
 	}
 
@@ -368,6 +402,7 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		/* The collections, ticked where it is in one (src/collect_screen.h);
 		 * the shelf made again once this page closes */
 		if (collect_page(a, c->owner, c->g, c->st.accent)) c->coll_changed = true;
+		if (!info_here(c)) return MENU_DONE;
 		gi_gather(a, c->owner, c->g, &c->gi);
 		plat_input_flush();
 		memset(&a->in, 0, sizeof a->in);
@@ -378,7 +413,8 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		/* The Controls list for this game alone, a page over the shelf
 		 * (src/ctltab_screen.h). B comes back here, and the gatherer reads
 		 * the key again: a Reset Buttons there took the row away. */
-		ctlscr_page(a, &a->sys.systems[c->owner], c->g->file, c->g->title, c->st.accent);
+		ctlscr_page(a, &own_sys, own.file, own.title, c->st.accent);
+		if (!info_here(c)) return MENU_DONE;
 		gi_gather(a, c->owner, c->g, &c->gi);
 		plat_input_flush();
 		memset(&a->in, 0, sizeof a->in);
@@ -458,6 +494,9 @@ static void info_run(info_ctx *c)
 {
 	app *a = c->a;
 
+	c->lib = g_mp4_gen;
+	snprintf(c->tag, sizeof c->tag, "%s", a->sys.systems[c->owner].tag);
+	snprintf(c->file, sizeof c->file, "%s", c->g->file);
 	gi_gather(a, c->owner, c->g, &c->gi);
 	c->st.accent = a->sys.systems[c->owner].accent;
 	/* Without this the panel sized itself to its own content, and its heading
@@ -495,8 +534,6 @@ void game_info_of(app *a, int owner, const game_entry *g, char *file, size_t n)
 
 	c.a = a;
 	c.owner = owner;
-	snprintf(c.tag, sizeof c.tag, "%s", a->sys.systems[owner].tag);
-	snprintf(c.file, sizeof c.file, "%s", g->file);
 	c.g = (game_entry *)g;
 	info_run(&c);
 	snprintf(file, n, "%s", c.file);

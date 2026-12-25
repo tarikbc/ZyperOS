@@ -302,6 +302,19 @@ it = Un iPhone non può aprire i file della console con un cavo da USB-C a USB-C
 vi = iPhone không mở được tệp của máy qua cáp USB-C sang USB-C. Hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên iPhone và cáp USB-A sang USB-C.
 ko = iPhone은 USB-C–USB-C 케이블로 기기 파일을 열 수 없습니다. Wi-Fi 파일 전송이나 USB-C–USB-A 어댑터와 USB-A–USB-C 케이블을 사용하세요.
 
+[xfer.away]
+note = Wi-Fi File Transfer while Private Network is up: under the address for this Wi-Fi, the one that works from any other network. %s is an address like 100.64.0.7. One line at the menu's size in the panel's inner width (784 units).
+en = From away: %s
+zh-Hans = 在外访问：%s
+es = Desde fuera: %s
+pt-BR = De fora: %s
+fr = À distance : %s
+de = Von unterwegs: %s
+ja = 外出先から：%s
+it = Da fuori: %s
+vi = Từ nơi khác: %s
+ko = 밖에서: %s
+
 [xfer.phone_where]
 note = USB File Transfer on a phone's USB tethering: under the address the phone gave the handheld (shown large, where the cable shows http://zyperos.local), where to type it. Lower case, no full stop: it reads on from the address. One line at the menu's size in the panel's inner width (784 units).
 en = in the phone's browser

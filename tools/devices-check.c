@@ -374,6 +374,69 @@ static void r36s(void)
 	ck(!strcmp(dev_menu_word(p), "FN") && !strcmp(dev_menu_word(&device_profile_pixel2), "MENU") &&
 	   !strcmp(dev_menu_word(&device_profile_brick), "MENU") && !strcmp(dev_menu_word(NULL), "MENU"),
 	   "the MENU key's word: FN on the R36S, MENU on the others and with no profile");
+	/* A clone board's 720x720 (the R36 Ultra's): its panel_twin, worn when
+	 * the panel comes up at that mode (plat_profile_panel), the R36S in all
+	 * but the screen, the Wi-Fi (its RK915 inside) and Slow Down At's
+	 * default (85 C: nobody measured its board's heat), and the screen the
+	 * R36S Plus's glass; the launcher
+	 * makes its canvas again on it (src/device/pixel2.c) */
+	{
+		const device_profile *t = p->panel_twin, *plus = &device_profile_r36splus;
+		device_profile a, b;
+
+		ck(t && t != p && t->screen.panel_w == 720 && t->screen.panel_h == 720 &&
+		   t->screen.turn == 0 && t->screen.aspect_w == 1 && t->screen.aspect_h == 1 && t->screen.still &&
+		   t->screen.active_w_mm == plus->screen.active_w_mm && t->screen.active_h_mm == plus->screen.active_h_mm,
+		   "r36s: its panel_twin a 720x720 panel, not turned, 1:1, the R36S Plus's 4.0 in of glass");
+		if (t) {
+			whole(t);
+			/* Byte for byte, padding too: both are static, zero-filled */
+			memcpy(&a, p, sizeof a);
+			memcpy(&b, t, sizeof b);
+			memset(&a.screen, 0, sizeof a.screen);
+			memset(&b.screen, 0, sizeof b.screen);
+			a.panel_twin = b.panel_twin = NULL;
+			a.wifi = b.wifi = DEV_WIFI_NONE;
+			a.throttle.def_c = b.throttle.def_c = 0;
+			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen, the Wi-Fi and Slow Down At's default");
+			ck(p->throttle.def_c == 90 && t->throttle.def_c == 85,
+			   "r36s: Slow Down At's default 90 C, measured on an R36S; its panel_twin's the tree's 85 C");
+			ck(t->wifi == DEV_WIFI_BUILTIN,
+			   "r36s: its panel_twin, the R36 Ultra's board, Wi-Fi inside (its RK915), not an adapter");
+			canvas_init(t);
+			ck(canvas_w == 1056 && canvas_h == 1056,
+			   "r36s: its panel_twin's canvas the R36S Plus's, 1056 x 1056, not the R36S's 4:3");
+			canvas_init(NULL);
+		}
+		/* And another's 1024x768 (the R36 Ultra X's), the twin's own twin:
+		 * the 720x720 one in all but the screen, on the R36S's canvas */
+		t = t ? t->panel_twin : NULL;
+		ck(t && !t->panel_twin && t->screen.panel_w == 1024 && t->screen.panel_h == 768 && t->screen.turn == 0 &&
+		   t->screen.aspect_w == 4 && t->screen.aspect_h == 3 && t->screen.still &&
+		   t->screen.active_w_mm > 91.0f && t->screen.active_w_mm < 92.0f &&
+		   t->screen.active_h_mm > 68.0f && t->screen.active_h_mm < 69.0f,
+		   "r36s: its third board's panel 1024x768, not turned, 4:3, 4.5 in of glass, and no fourth");
+		if (t) {
+			whole(t);
+			memcpy(&a, p->panel_twin, sizeof a);
+			memcpy(&b, t, sizeof b);
+			memset(&a.screen, 0, sizeof a.screen);
+			memset(&b.screen, 0, sizeof b.screen);
+			a.panel_twin = b.panel_twin = NULL;
+			ck(!memcmp(&a, &b, sizeof a), "r36s: the R36 Ultra X's board the R36 Ultra's in all but the screen");
+			canvas_init(t);
+			ck(canvas_w == 1344 && canvas_h == 1008,
+			   "r36s: the R36 Ultra X's canvas 1344 x 1008, 4:3 at the R36S's size of a letter");
+			canvas_init(NULL);
+			/* Worn from the R36S when the panel comes up so, past the 720x720 */
+			ck(plat_profile_select("r36s") && plat_profile_panel(1024, 768) && plat_profile() == t &&
+			   !plat_profile_panel(1024, 768),
+			   "r36s: a 1024x768 panel wears the R36 Ultra X's board, once");
+			ck(plat_profile_select("r36s") && !plat_profile_panel(800, 600) && plat_profile() == p &&
+			   plat_profile_panel(720, 720) && plat_profile() == p->panel_twin,
+			   "r36s: a panel none of its boards has changes nothing, a 720x720 one still wears the R36 Ultra's");
+		}
+	}
 }
 
 static void rg35xxsp(void)
@@ -740,7 +803,8 @@ static void r46h(void)
 	   "r46h: its panel_twin the same handheld but the panel's pixels and the motor's line");
 	for (i = 0; i < N_HANDHELDS; i++)
 		if (HANDHELDS[i].p != p)
-			ck(!HANDHELDS[i].p->panel_twin, "a panel_twin is the R46H's alone so far: a new one gets a row here");
+			ck(!HANDHELDS[i].p->panel_twin || HANDHELDS[i].p == r,
+			   "a panel_twin is the R46H's and the R36S's alone so far: a new one gets a row here");
 }
 
 /* Every handheld's drawing has a MENU key where its buttons have one, and
@@ -1208,6 +1272,8 @@ static void throttle_trips(void)
 	   "and neither is written: the boot's value stays as it was");
 	ck(thermal_trip_set(px, 1, 95000, root, &w) == 2 && w == 2, "95 C: both zones written");
 	ck(trip_read(root, 0, 1) == 95000 && trip_read(root, 1, 1) == 95000, "both trip 1s read 95000");
+	ck(thermal_trip_c(px, 1, root) == 95 && thermal_trip_c(px, 0, root) == 70 && thermal_trip_c(px, 3, root) == -1 &&
+	   thermal_trip_c(NULL, 1, root) == -1, "read back in degrees; none where there is no such trip, or no types");
 	ck(trip_read(root, 0, 0) == 70000 && trip_read(root, 1, 0) == 70000, "trip 0 left at 70 C");
 	ck(trip_read(root, 0, 2) == 115000 && trip_read(root, 1, 2) == 115000, "the critical trip left at 115 C");
 	ck(trip_read(root, 2, 1) == 63000, "a zone of another type left as it is");

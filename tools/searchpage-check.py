@@ -6,8 +6,9 @@
 
 In desk mode's dummy window, over its control socket, with freed memory
 scribbled over (MallocScribble on a Mac, MALLOC_PERTURB_ on Linux), since a
-rename and a delete in a game's details move the games the page is drawn
-from. Every wait is for the screen it leads to (tools/deskwalk.py)."""
+rename and a delete in a game's details, and a Rescan Folder in MP4 over the
+page or over the details, move the games the page is drawn from. Every wait is
+for the screen it leads to (tools/deskwalk.py)."""
 import os
 import shutil
 import sqlite3
@@ -21,12 +22,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+import fakediatom  # noqa: E402
 
 BIN = Path(os.environ.get('ZYPEROS_BIN', ROOT / 'build-native/zyperos'))
 GAMES = {'SFC': ('SNES', ['Zebra Racer.sfc', 'Alpha Zone.sfc']),
          'GBA': ('Game Boy Advance', ['Zoo Story.gba', 'Metal.gba']),
          'NES': ('NES', ['Zap.nes'])}
-DIATOM = '#!/bin/sh\nprintf "%s\\n" "$@" -- >> "$(dirname "$0")/diatom-args.txt"\nexit 0\n'
+# An album, for SELECT to open MP4 on
+SONG = ['../Music/Singer/Album/01 Song.mp3', '../Music/Singer/Album/02 Song.mp3']
 
 
 def card(base, settings, more=()):
@@ -39,11 +42,11 @@ def card(base, settings, more=()):
         for g in files:
             (base / 'Roms' / folder / g).write_bytes(b'\0' * 4096)
     for g in more:
+        (base / 'Roms' / g).parent.mkdir(parents=True, exist_ok=True)
         (base / 'Roms' / g).write_bytes(b'\0' * 4096)
     (base / 'root/systems.cfg').write_text('\n'.join(rows) + '\n')
     (base / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
-    (base / 'root/diatom').write_text(DIATOM)
-    (base / 'root/diatom').chmod(0o755)
+    fakediatom.install(base / 'root')
     # Zebra Racer has a resume point
     state = base / 'shared/.zyperos/SNES'
     state.mkdir(parents=True)
@@ -87,7 +90,8 @@ def walk(name, settings, steps, more=()):
         env = card(base, settings, more)
         sock = Path(tmp) / 'desk.sock'
         env |= {'ZYPEROS_DESK_FORCE': '1', 'ZYPEROS_DESK_SOCK': str(sock), 'ZYPEROS_FLAG_DIR': str(base / 'flags'),
-                'ZYPEROS_CTL_DIR': str(base / 'ctl')}
+                'ZYPEROS_CTL_DIR': str(base / 'ctl'), 'ZYPEROS_DIATOM_SOCKET': str(Path(tmp) / 'd.sock'),
+                'ZYPEROS_DIATOM_PIDFILE': str(Path(tmp) / 'd.pid')}
         env.pop('ZYPEROS_HEADLESS')
         log = Path(tmp) / 'log'
         with open(log, 'w') as f:
@@ -206,14 +210,111 @@ def hidden(w, base, ck):
     ck(left == ['Alpha Zone.sfc', 'Zebra Racerb.sfc'], f'its file gone and no other ({left})')
 
 
+def rescan(w, base, ck, gone):
+    """SELECT over what is up, and MP4's MENU, Rescan, with `gone` off the
+    card since; then B out of MP4, back to what was under it. MP4's shelf says
+    nothing to the desk: a press there is waited for as Walk.rows waits, and
+    the card read by its line in the log."""
+    def reads():
+        return w.text().count('scan: MP4 ')
+
+    for g in gone:
+        (base / 'Roms' / g).unlink(missing_ok=True)
+    was = reads()
+    w.press('select')
+    w.state()
+    w.state()
+    ck(w.step('menu', 'MP4'), f"SELECT opens MP4, and MENU its menu ({brief(w)})")
+    ck(w.to('down', 'Rescan Folder', 'MP4'), f'Down to Rescan Folder ({brief(w)})')
+    w.press('a')
+    ck(dw.until(lambda: reads() > was or w.proc.poll() is not None) and reads() > was, 'A reads the card again')
+    w.state()
+    w.state()
+    w.press('b')
+
+
+GONE = ['NES/Zap.nes', 'SNES/Alpha Zone.sfc']
+
+
+def under(w, base, ck):
+    """The card read again under the page, a system before the game's gone
+    and a game before it on its own shelf"""
+    w.step('menu', None, 'Search Games')
+    search(w, ck)
+    ck(w.to('down', 'Zebra Racer', 'search'), 'Down to Zebra Racer')
+    rescan(w, base, ck, GONE)
+    ck(dw.until(lambda: w.at('search', 'Zebra Racer') and w.state().get('cursor') == 0),
+       f'the page searched again, on the same game ({brief(w)})')
+    ck(w.rows() == ['Zebra Racer', 'Zoo Story'], 'with the games there are')
+    # and with the game under the cursor gone: its place
+    rescan(w, base, ck, ['SNES/Zebra Racer.sfc'])
+    ck(dw.until(lambda: w.at('search', 'Zoo Story')), f'its game gone, the page on the next ({brief(w)})')
+    ck(w.step('b', 'Search Games', 'z'), 'B, the keyboard')
+    ck(w.step('start', 'search', 'Zoo Story'), 'and the same query again')
+    w.press('a')
+    ck(dw.until(lambda: given(base) is not None), 'A starts a game')
+    ck((given(base) or ('',))[0] == 'Zoo Story.gba', f'...Zoo Story ({given(base)})')
+
+
+def under_none(w, base, ck):
+    """...under a page that found nothing"""
+    w.step('menu', None, 'Search Games')
+    search(w, ck)
+    w.step('b', 'Search Games', 'z')
+    w.step('a', 'Search Games', 'zq')
+    ck(w.step('start', 'search', ''), 'no game found')
+    rescan(w, base, ck, GONE)
+    ck(dw.until(lambda: w.at('search', '')), f'the page still says so ({brief(w)})')
+    ck(w.step('b', 'Search Games', 'zq'), 'B, the keyboard')
+
+
+def under_details(w, base, ck):
+    """...under a game's details: the page is the same game's, or closes"""
+    w.step('menu', None, 'Search Games')
+    search(w, ck)
+    w.to('down', 'Zebra Racer', 'search')
+    w.step('x', 'Zebra Racer')
+    rescan(w, base, ck, GONE)
+    ck(dw.until(lambda: w.at('Zebra Racer')), f'still its details ({brief(w)})')
+    ck(w.to('up', 'Rename', 'Zebra Racer'), 'Up to Rename')
+    w.step('a', None, 'Zebra Racer', lambda: key(w) == 10)
+    w.step('a', None, 'Zebra Racerq')
+    ck(w.step('start', 'Zebra Racerq'), f'renamed ({brief(w)})')
+    ck((base / 'Roms/SNES/Zebra Racerq.sfc').exists(), 'its own file')
+    rescan(w, base, ck, ['SNES/Zebra Racerq.sfc'])
+    ck(dw.until(lambda: w.at('search', 'Zoo Story')), f'gone from the card, its details close ({brief(w)})')
+
+
+def under_shelf(w, base, ck):
+    """...under the details X opens on a system's own shelf"""
+    w.to('left', 'SFC', 'systems')
+    w.step('a', 'games')
+    ck(w.to('right', 'Zebra Racer', 'games'), f'on Zebra Racer on its shelf ({brief(w)})')
+    ck(w.step('x', 'Zebra Racer'), f'X opens its details ({brief(w)})')
+    rescan(w, base, ck, ['SNES/Alpha Zone.sfc'])
+    ck(dw.until(lambda: w.at('Zebra Racer')), f'still its details ({brief(w)})')
+    rescan(w, base, ck, ['SNES/Zebra Racer.sfc'])
+    ck(dw.until(lambda: w.at('games', 'Zulu')), f'gone from the card, its details close ({brief(w)})')
+
+
 A, Y = starts('a'), starts('y')
 runs = [('details', {}, details), ('A', {}, A), ('Y', {}, Y), ('All Games', {'home.all': 'on'}, lands),
-        ('A hidden system', {'home.all': 'on', 'home.hidden': 'SFC'}, hidden, ['SNES/Zebra Racerb.sfc'])]
-with ThreadPoolExecutor(5) as pool:
+        ('A hidden system', {'home.all': 'on', 'home.hidden': 'SFC'}, hidden, ['SNES/Zebra Racerb.sfc']),
+        ('A rescan under it', {}, under, SONG), ('A rescan under no games', {}, under_none, SONG),
+        ('A rescan under details', {}, under_details, SONG),
+        ("A rescan under a shelf's details", {}, under_shelf, SONG + ['SNES/Zulu.sfc'])]
+with ThreadPoolExecutor(len(runs)) as pool:
     res = [r for rs in pool.map(lambda r: walk(*r), runs) for r in rs]
+
+
+def resumes(steps):
+    """Whether RUN had a state to go on from"""
+    a = getattr(steps, 'args', [])
+    return '--resume' in a and bool(a[a.index('--resume') + 1])
+
+
 # From its resume point with A, from its beginning with Y
-same = getattr(A, 'args', None) == getattr(Y, 'args', None)
-res.append((not same, 'A resumes the game and Y starts it from its beginning'))
+res.append((resumes(A) and not resumes(Y), 'A resumes the game and Y starts it from its beginning'))
 bad = [what for ok, what in res if not ok]
 for ok, what in res:
     print(('ok   ' if ok else 'FAIL ') + what)
