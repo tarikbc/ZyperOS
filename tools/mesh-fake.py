@@ -39,8 +39,11 @@ def up():
 
 def keep(token):
     os.makedirs(os.path.dirname(state), exist_ok=True)
-    with open(state, "w") as f:
+    # Beside it, then in its place, as the program does: killed at any moment,
+    # it leaves the whole sign-in before or the whole one after
+    with open(state + ".tmp", "w") as f:
         f.write(token)
+    os.replace(state + ".tmp", state)
 
 
 log("args " + " ".join(sys.argv[1:]))
