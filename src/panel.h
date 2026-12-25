@@ -384,7 +384,7 @@ SDL_FRect panel_scaled(const SDL_Rect *q, float s);
  * clocks was never the two columns. It was the selected row against the rest,
  * and only one row is ever selected. */
 enum { MQ_SHELF, MQ_MENU, MQ_FIXED, MQ_NOTE0, MQ_NOTE1, MQ_VSCROLL,
-       MQ_HEAD, MQ_NP, MQ_SONG, MQ_SLOTS };
+       MQ_HEAD, MQ_NP, MQ_SONG, MQ_ROWS, MQ_SLOTS };
 unsigned mq_phase(int who, int key_a, int key_b);
 unsigned mq_row_phase(bool selected, const char *heading, int n, int sel);
 /* The last menu panel and its body (main.c) */
@@ -704,6 +704,7 @@ void anim_launch(app *a);
 bool up_read(const char *path, char *buf, size_t n);
 void up_first_line(const char *path, char *buf, size_t n);
 bool xs_before_game(app *a);
+bool xs_make_way(app *a);
 
 /* ---- what src/sysmenu_screen.c calls of the launcher's; each is described where it
  * is defined ---- */

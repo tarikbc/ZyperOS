@@ -30,6 +30,7 @@ int main(void)
 			snprintf(s.cable_addr, sizeof s.cable_addr, "%s", "10.42.255.253");
 			for (int w = 0; w < EH_WAYS; w++) {
 				eh_words(&s, (eh_way)w, &t, buf, sizeof buf);
+				CHECK(t.steps == 3);
 				CHECK(t.name && t.key && t.step[0] && t.step[1] && t.step[2]);
 				CHECK(!strcmp(t.key, w == EH_USB ? "A" : "Y"));
 				CHECK(!strcmp(t.name, w == EH_USB ? "USB File Transfer" : "Wi-Fi File Transfer"));
@@ -47,6 +48,38 @@ int main(void)
 			if (!s.ok[EH_WIFI])
 				CHECK(!strcmp(t.why, dev ? "Connect to Wi-Fi in MENU." : "Plug in the Wi-Fi adapter first."));
 		}
+	/* Demand-host port: 5 Wi-Fi steps, and the foot asks for USB Accessories first while off */
+	for (int host = 0; host < 2; host++)
+		for (int mask = 0; mask < 4; mask++) {
+			eh_state s;
+
+			memset(&s, 0, sizeof s);
+			s.shared_port = true;
+			s.host_demand = true;
+			s.usb_host = host != 0;
+			s.ok[EH_USB] = mask & 1;
+			s.ok[EH_WIFI] = mask & 2;
+			snprintf(s.cable_addr, sizeof s.cable_addr, "%s", "zyperos.local");
+			eh_words(&s, EH_USB, &t, buf, sizeof buf);
+			CHECK(t.steps == 3);
+			CHECK(!strcmp(t.step[0], "Plug into a computer"));
+			CHECK(!strcmp(t.step[1], "Choose File Transfer"));
+			CHECK(strstr(t.step[2], s.cable_addr) != NULL);
+			CHECK((t.why == NULL) == s.ok[EH_USB]);
+			if (!s.ok[EH_USB])
+				CHECK(!strcmp(t.why, "Unplug the Wi-Fi adapter."));
+			eh_words(&s, EH_WIFI, &t, buf, sizeof buf);
+			CHECK(t.steps == 5);
+			CHECK(!strcmp(t.step[0], "Open Settings > Connections"));
+			CHECK(!strcmp(t.step[1], "Turn on USB Accessories"));
+			CHECK(!strcmp(t.step[2], "Plug in the Wi-Fi adapter"));
+			CHECK(!strcmp(t.step[3], "Press Y"));
+			CHECK(!strcmp(t.step[4], "Open the address it shows"));
+			CHECK((t.why == NULL) == s.ok[EH_WIFI]);
+			if (!s.ok[EH_WIFI])
+				CHECK(!strcmp(t.why, host ? "Plug in the Wi-Fi adapter first."
+				                           : "Turn USB Accessories on first."));
+		}
 	/* No address known: nothing invented */
 	{
 		eh_state s;
@@ -60,6 +93,6 @@ int main(void)
 	}
 	CHECK(eh_way_of_key('B') == -1 && eh_way_of_key('X') == -1);
 	if (failures) return 1;
-	puts("ok: the empty home's words for both devices and every port state");
+	puts("ok: the empty home's words for every device and port state");
 	return 0;
 }

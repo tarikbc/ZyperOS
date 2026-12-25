@@ -726,6 +726,19 @@ check-savemark:
 	@python3 test/savemark.py
 .PHONY: check-savemark
 
+# Battery saves, game after game in one Diatom (src/save.c by itself): each
+# game's save on the card, made in play or on the way out, and no other game's
+# file touched. Part of check, as every check above.
+SAVEGAMES_TEST := $(BUILD)/savegames-test
+check: check-savegames
+check-savegames: $(SAVEGAMES_TEST)
+	@./$(SAVEGAMES_TEST)
+$(SAVEGAMES_TEST): test/savegames_test.c test/savealone.h src/save.c src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g -Isrc -Iinclude -I$(LZ4_DIR) \
+	      -o $@ test/savegames_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread
+.PHONY: check-savegames
+
 # The frame for the launcher's card of a game with no art: written once, a
 # minute into play, never over one already there, and not before the minute
 check-cardframe:

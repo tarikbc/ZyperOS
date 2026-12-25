@@ -19,8 +19,8 @@ Plus (a square one): a Game Boy game runs, MENU, Link Cable, Join, the host
 found; A on it opens the number pad, titled with the host's name, on 1
 (tools/desk's `state`: the pad's title and the key under the focus);
   - its moves: Right 2, Right 3, Right round to 1, Left round to 3, Down 6,
-    9, Done, Down round to 3, Up round to Done, Left 0, Left Delete, Left
-    round to Done, Down round to 3;
+    9, OK, Down round to 3, Up round to OK, Left 0, Left Delete, Left
+    round to OK, Down round to 3;
   - MENU leaves it with nothing joined, back on the page; A opens it again,
     on 1 and empty;
   - the entry: 4, 8 and 9 typed with A, B deletes the 9, 2 typed; START with
@@ -122,8 +122,8 @@ def walk(w, logp, device, shots):
         return
 
     for key, want in (('right', '2'), ('right', '3'), ('right', '1'), ('left', '3'), ('down', '6'),
-                      ('down', '9'), ('down', 'Done'), ('down', '3'), ('up', 'Done'), ('left', '0'),
-                      ('left', 'Delete'), ('left', 'Done'), ('down', '3')):
+                      ('down', '9'), ('down', 'OK'), ('down', '3'), ('up', 'OK'), ('left', '0'),
+                      ('left', 'Delete'), ('left', 'OK'), ('down', '3')):
         was = w.state().get('focus')
         check(w.step(key, TITLE, want), f'{device}: {key} from {was} is {want} (on {w.state().get("focus")!r})')
 

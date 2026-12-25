@@ -20,42 +20,15 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-BR = ROOT / "plastron" / "buildroot"
-sys.path.insert(0, str(ROOT / "tools"))
-from plastron_flavors import flavors  # noqa: E402
-
-
-def released():
-    """[(image, handheld, the files its configuration is made of)] for each
-    flavor a release builds (RELEASE=1): its defconfig and its fragments, as
-    plastron's build merges them"""
-    out = []
-    for found in flavors().values():
-        for board, facts in found:
-            if facts.get("RELEASE") != "1":
-                continue
-            files = [BR / "configs" / facts["DEFCONFIG"]] + \
-                [BR / "board" / f for f in facts.get("FRAGMENTS", "").split()]
-            out.append((facts["DEFCONFIG"][: -len("_defconfig")], facts.get("DEVICE", board), files))
-    return sorted(out)
-
-
-def network(dev):
-    """Whether the handheld has a way to a network for Sync, from
-    src/device/<dev>_profile.c: Wi-Fi built in or from an adapter (wifi), or
-    a port that can be a host (link_cable)"""
-    text = (ROOT / "src" / "device" / f"{dev}_profile.c").read_text(encoding="utf-8")
-    wifi = re.search(r"\.wifi\s*=\s*(DEV_WIFI_[A-Z]+)", text)
-    host = re.search(r"\.link_cable\s*=\s*true\b", text)
-    return bool(host) or (bool(wifi) and wifi.group(1) != "DEV_WIFI_NONE")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from plastron_flavors import has_network, released_images  # noqa: E402
 
 
 def main():
     bad, held, left = [], [], []
-    for image, dev, files in released():
-        text = "\n".join(f.read_text(encoding="utf-8") for f in files)
-        if not network(dev):
+    for image, dev, files in released_images():
+        text = "\n".join(Path(f).read_text(encoding="utf-8") for f in files)
+        if not has_network(dev):
             left.append(f"{image} ({dev}: no Wi-Fi and no host port)")
             continue
         held.append(image)
