@@ -40,7 +40,7 @@
 set -u
 BATTLOG_CONF=${BATTLOG_CONF:-/etc/default/battlog}
 [ -r "$BATTLOG_CONF" ] || exit 0
-LOG= CARD= CAPACITY= VOLTAGE= STATUS= CABLE= PMIC_REG= REGS_START= REGS_OFF= GAUGE_WORD=
+LOG= CARD= CAPACITY= VOLTAGE= STATUS= CABLE= TEMP= PMIC_REG= REGS_START= REGS_OFF= GAUGE_WORD=
 . "$BATTLOG_CONF"
 [ -n "$LOG" ] || exit 0
 PLAYING=${PLAYING:-/mnt/SDCARD/ZyperOS/.playing}
@@ -137,7 +137,7 @@ line() {
 	[ -d "${LOG%/*}" ] || mkdir -p "${LOG%/*}" 2> /dev/null || return 0
 	echo "$(date '+%Y-%m-%d %H:%M:%S') up $(uptime_s) $what capacity=$(one "$CAPACITY")" \
 		"voltage=$(one "$VOLTAGE") status=$(one "$STATUS") cable=$(one "$CABLE")" \
-		"${extra:+$extra }version=${version:--} $r" >> "$LOG"
+		"${TEMP:+temp=$(one "$TEMP") }${extra:+$extra }version=${version:--} $r" >> "$LOG"
 }
 
 # The log kept to its last lines, once a start, before its first line: the
