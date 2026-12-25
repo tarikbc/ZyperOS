@@ -312,7 +312,7 @@ class Message:
         print("say Downloading %s: %d of %s" % (info["name"], got / 1e6, mb(info["size"])), flush=True)
 
     def offline(self, text, names):
-        self.stop("%s Or copy %s to Ports/PortMaster/libs on the first card." % (text, join(names)))
+        self.stop("%s Or copy %s to Roms/Ports/PortMaster/libs on the first card." % (text, join(names)))
 
     def stop(self, text):
         print("stop " + text, flush=True)
