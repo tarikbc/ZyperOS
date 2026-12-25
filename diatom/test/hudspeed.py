@@ -62,16 +62,18 @@ check-fastforward does. SDL's dummy drivers: no window, no sound.
 
     python3 test/hudspeed.py
 """
-import os, re, shutil, socket, subprocess, sys, tempfile, time
+import os, re, socket, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BIN = f"{ROOT}/build/desktop/diatom"
 STUB = f"{ROOT}/build/desktop/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
     print("skipped: no build/desktop/diatom and stubcore.so (make; make stub)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-hudspeed-")
+TMP = scratch.folder("diatom-hudspeed-")
 fails = []
 def check(name, ok, got=None):
     print(("  ok   " if ok else "  FAIL ") + name + ("" if ok else f"\n         got  {got}"))
@@ -385,7 +387,6 @@ check("and the overlay says the speed it ran at, the report's", r is not None an
       and abs(r.speed - r.clock) <= 0.05 * r.clock, r)
 check("and the now file says the same speed", same_now(r, 0.05), r)
 
-shutil.rmtree(TMP, ignore_errors=True)
 if fails:
     print(f"{len(fails)} failed")
     sys.exit(1)

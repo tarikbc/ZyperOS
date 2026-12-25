@@ -60,6 +60,11 @@ static void lines(void)
 {
 	printf("lines a log really carries\n");
 	masked("wifi: connected to ReinFi, 192.168.1.100", "wifi: connected to R...i, 192.168.1.100");
+	/* a private network's addresses (100.64.0.0/10), whoever wrote them and
+	 * long after it is off: the range is no home's */
+	masked("ssh: login from 100.88.14.3, port 22", "ssh: login from 100.x.x.x, port 22");
+	masked("100.64.0.1 100.127.255.254:80", "100.x.x.x 100.x.x.x:80");
+	masked("100.63.0.1 100.128.0.1 1100.88.14.3 v100.88.14 2.100.88.14.3", "100.63.0.1 100.128.0.1 1100.88.14.3 v100.88.14 2.100.88.14.3");
 	masked("bt: OpenFit connected (C0:86:B3:A7:48:7F)", "bt: O...t connected (XX:XX:XX:XX:XX:7F)");
 	masked("/org/bluez/hci0/dev_C0_86_B3_A7_48_7F", "/org/bluez/hci0/dev_XX_XX_XX_XX_XX_7F");
 	masked("ra: signed in as ericr, twice: ericr", "ra: signed in as e...r, twice: e...r");
@@ -90,7 +95,7 @@ static void pack(void)
 	char dir[] = "/tmp/logpack-check.XXXXXX", p[600], out[600], cmd[1400], line[512], ports[600], upd[600];
 	char err[128];
 	FILE *f;
-	bool found_net = false, found_mac = false, found_about = false, found_sys = false, found_card2 = false, found_upd = false,
+	bool found_net = false, found_mac = false, found_about = false, found_sys = false, found_card2 = false, found_batt = false, found_upd = false,
 	     found_upd1 = false;
 	int files = 0;
 
@@ -114,6 +119,10 @@ static void pack(void)
 	 * errors is what a damaged second card is found by */
 	snprintf(p, sizeof p, "%s/logs/second-card-check.txt", dir);
 	if ((f = fopen(p, "w"))) { fputs("--- /dev/mmcblk1p1 (TF2) was not unmounted cleanly; fsck.exfat -p: status 4\n", f); fclose(f); }
+	/* The battery's log (plastron's battlog): its lines at a start and at a
+	 * power-off, whether the battery ran down while the handheld was off */
+	snprintf(p, sizeof p, "%s/logs/battery.log", dir);
+	if ((f = fopen(p, "w"))) { fputs("2026-12-24 22:02:34 up 1416 off capacity=51 voltage=3712000 status=Discharging\n", f); fclose(f); }
 	snprintf(p, sizeof p, "%s/logs/crash-20261115-093000.txt", dir);
 	if ((f = fopen(p, "w"))) { fputs("Kernel panic - not syncing: softlockup: hung tasks\n", f); fclose(f); }
 	/* The kernel's log, written just before the pack (src/xfer_screen.c),
@@ -170,15 +179,17 @@ static void pack(void)
 			if (strstr(line, "ss: e...r")) found_about = true;
 			if (strstr(line, "left stick 1050")) found_sys = true;
 			if (strstr(line, "(TF2) was not unmounted cleanly")) found_card2 = true;
+			if (strstr(line, "off capacity=51 voltage=3712000")) found_batt = true;
 			if (strstr(line, "no-rollback: ZyperOS 0.2.0 needs system 0.2.0")) found_upd = true;
 			if (strstr(line, "apply: went back from 0.2.0 to 0.1.0")) found_upd1 = true;
 		}
 		pclose(f);
 	}
-	CHECK(files == 12, "three logs (wifi.log among them), the kernel's log, the system log, both cards' checks, a crash report, sppad.log, "
-	      "System Update's two logs and about.txt, not the other files: %d", files);
+	CHECK(files == 13, "three logs (wifi.log among them), the kernel's log, the system log, both cards' checks, the battery's log, "
+	      "a crash report, sppad.log, System Update's two logs and about.txt, not the other files: %d", files);
 	CHECK(found_sys, "the system's log from outside the folder went in");
 	CHECK(found_card2, "the second card's checks went in");
+	CHECK(found_batt, "the battery's log went in (battery.log, plastron's battlog)");
 	CHECK(found_upd && found_upd1, "System Update's log and the one before it went in: %d %d", found_upd, found_upd1);
 	CHECK(found_net && found_mac && found_about,
 	      "each masked, in the logs and in about.txt: %d %d %d",

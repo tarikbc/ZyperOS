@@ -14,6 +14,7 @@
  *   net/usb0/carrier     1 once the computer opened its network
  *   address              1 once it answers at its address
  *   answers              1: the computer answers an ARP request
+ *   radio                none: no Wi-Fi adapter seen (no file: there is one)
  *
  * And for a worn profile whose port is a host by default (the R36S's,
  * src/usbport.h), usbport's folders, so its hold and its peer run as on the
@@ -46,5 +47,6 @@ bool     deskcable_usb_link(int op);
 int      deskcable_configured(void);
 bool     deskcable_sense(link_sense *o);
 void     deskcable_reconnect(void);
+bool     deskcable_no_radio(void);
 
 #endif

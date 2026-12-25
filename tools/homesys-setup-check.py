@@ -28,13 +28,19 @@ import shutil
 import sqlite3
 from contextlib import closing
 import subprocess
+import tempfile
 from pathlib import Path
+
+import fakediatom
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build-native/homesys-setup'
 BIN = Path(os.environ.get('ZYPEROS_BIN', ROOT / 'build-native/zyperos'))
 GAMES = {'SFC': ('SNES', 'Chrono Trigger (USA).sfc'), 'GBA': ('Game Boy Advance', 'Metroid Fusion (USA).gba')}
-DIATOM = '#!/bin/sh\nexit 0\n'
+# Diatom is tools/fakediatom.py, which the launcher starts itself: a game that no
+# Diatom took is not played, and not on Recents. Its sockets are in a short
+# folder, as a socket's path is 104 characters at most.
+SOCKS = tempfile.TemporaryDirectory(prefix='zhs', dir='/tmp')
 FILE = ('# ZyperOS Installer: the systems this card\'s home leaves off, which its\n'
         '# first start puts in MENU > Display > Home Systems. Every system is on\n'
         '# the card; turn one on again there.\n'
@@ -58,13 +64,14 @@ def card(name):
             (base / 'Roms' / folder / game).write_bytes(b'\0' * 4096)
     (base / 'root/systems.cfg').write_text('\n'.join(rows) + '\n')
     (base / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
-    (base / 'root/diatom').write_text(DIATOM)
-    (base / 'root/diatom').chmod(0o755)
+    fakediatom.install(base / 'root')
     env = os.environ | {'ZYPEROS_HEADLESS': '1', 'SDL_VIDEODRIVER': 'dummy',
                         'SDL_RENDER_DRIVER': 'software', 'ZYPEROS_ROOT': str(base / 'root'),
                         'ZYPEROS_CARD': str(base), 'ZYPEROS_ROMS': str(base / 'Roms'),
                         'ZYPEROS_USERDATA': str(base / 'userdata'), 'ZYPEROS_SHARED': str(base / 'shared'),
-                        'ZYPEROS_WEB': str(base), 'ZYPEROS_FONT': str(ROOT / 'design/fonts/menu.ttf')}
+                        'ZYPEROS_WEB': str(base), 'ZYPEROS_FONT': str(ROOT / 'design/fonts/menu.ttf'),
+                        'ZYPEROS_DIATOM_SOCKET': f'{SOCKS.name}/{name}.sock',
+                        'ZYPEROS_DIATOM_PIDFILE': f'{SOCKS.name}/{name}.pid'}
     env.pop('ZYPEROS_AUTOLAUNCH', None)
     return base, env
 

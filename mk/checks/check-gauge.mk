@@ -14,7 +14,8 @@ CHECKS += check-gauge
 #| Battery Level or level lines whatever the setting says, and L2+R2 ignored; with its colour at
 #| rest red (`one=red`, LED Lights' Color), red with nothing to say and every part, every moment,
 #| in the other colour (green while it charges, a green flash on a low battery), and red left on
-#| it as it stops; and an RGB frame's
+#| it as it stops; with it Off (`one=off`), dark with nothing to say and every part, every moment, as
+#| with no word or dark, and which of two LEDs is lit for each; and an RGB frame's
 #| colour at rest, its brightest channel at the Brightness's level and each channel the light its
 #| sRGB number stands for (the red accent at Medium 40 8 6, not 40 19 18), dark in a zone turned
 #| off and under the FN switch's Lights Off

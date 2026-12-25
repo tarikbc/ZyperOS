@@ -1,0 +1,308 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * The R36S clone board R36 Ultra X, on ZyperOS's clone tree
+ * (rk3326-gameconsole-r36s-clone-zyperos.dts), from the stock tree of
+ * R36 Ultra X (R36 Ultra X/Stock/rk3326-evb-lp3-v12-linux.dtb)
+ * and its sticks' channels and orientation, its FN, its R2, its L2 from UDT R36UltraX (r36ultrax/rk3326-r36ultrax-linux.dtb)
+ * by plastron/scripts/r36s-panel.py --clone
+ * Its eMMC, on in its stock tree, stays off: the clone tree runs from the card
+ */
+/* the R36 Ultra X's 4.5 in at 4:3: 91 x 69 mm, not the stock tree's size (PANEL_SIZE in r36s-panel.py says why) */
+
+&{/} {
+	model = "R36S clone: R36 Ultra X";
+	zyperos,jack-proven;
+
+	rk915_pwrseq: rk915-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		reset-gpios = <&gpio0 2 1>;	/* gpio0 PA2, active low */
+		post-power-on-delay-ms = <200>;
+	};
+};
+
+/* Its panel, on its own reset and power */
+&internal_display {
+	compatible = "rocknix,generic-dsi";
+	panel_description =
+		"G size=91,69 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
+		"M clock=62000 horizontal=1024,90,80,80 vertical=768,16,8,8 default=1",
+		"I seq=ee01",
+		"I seq=ea07",
+		"I seq=eb12",
+		"I seq=0a5e",
+		"I seq=1314",
+		"I seq=1735",
+		"I seq=1d33",
+		"I seq=2101",
+		"I seq=2828",
+		"I seq=2918",
+		"I seq=2a63",
+		"I seq=2ff3",
+		"I seq=ee02",
+		"I seq=39a9",
+		"I seq=0000",
+		"I seq=010d",
+		"I seq=0212",
+		"I seq=0308",
+		"I seq=040e",
+		"I seq=0530",
+		"I seq=060b",
+		"I seq=070e",
+		"I seq=080f",
+		"I seq=090e",
+		"I seq=0a11",
+		"I seq=0b4e",
+		"I seq=0c14",
+		"I seq=0d1a",
+		"I seq=0e2f",
+		"I seq=0f36",
+		"I seq=103f",
+		"I seq=2000",
+		"I seq=210d",
+		"I seq=2212",
+		"I seq=2308",
+		"I seq=240e",
+		"I seq=2530",
+		"I seq=260b",
+		"I seq=270e",
+		"I seq=280f",
+		"I seq=290e",
+		"I seq=2a11",
+		"I seq=2b4e",
+		"I seq=2c14",
+		"I seq=2d1a",
+		"I seq=2e2f",
+		"I seq=2f36",
+		"I seq=303f",
+		"I seq=ee04",
+		"I seq=0005",
+		"I seq=0101",
+		"I seq=0280",
+		"I seq=0304",
+		"I seq=0400",
+		"I seq=0606",
+		"I seq=0705",
+		"I seq=081a",
+		"I seq=0920",
+		"I seq=0a0e",
+		"I seq=0b00",
+		"I seq=2040",
+		"I seq=2408",
+		"I seq=ee05",
+		"I seq=0001",
+		"I seq=0109",
+		"I seq=0205",
+		"I seq=0305",
+		"I seq=0705",
+		"I seq=080d",
+		"I seq=0900",
+		"I seq=0a12",
+		"I seq=0b14",
+		"I seq=0c66",
+		"I seq=1003",
+		"I seq=1107",
+		"I seq=1205",
+		"I seq=1305",
+		"I seq=1912",
+		"I seq=1af6",
+		"I seq=4055",
+		"I seq=4100",
+		"I seq=4303",
+		"I seq=4401",
+		"I seq=4581",
+		"I seq=4606",
+		"I seq=4700",
+		"I seq=ee06",
+		"I seq=0045",
+		"I seq=0201",
+		"I seq=0488",
+		"I seq=06cd",
+		"I seq=08ef",
+		"I seq=09cd",
+		"I seq=0aab",
+		"I seq=0b89",
+		"I seq=0c67",
+		"I seq=0d45",
+		"I seq=0e23",
+		"I seq=0f01",
+		"I seq=ee07",
+		"I seq=003c",
+		"I seq=013c",
+		"I seq=023c",
+		"I seq=033c",
+		"I seq=040d",
+		"I seq=053c",
+		"I seq=063c",
+		"I seq=073c",
+		"I seq=0808",
+		"I seq=0910",
+		"I seq=0a12",
+		"I seq=0b14",
+		"I seq=0c16",
+		"I seq=0d18",
+		"I seq=0e1a",
+		"I seq=0f1c",
+		"I seq=101e",
+		"I seq=1104",
+		"I seq=1200",
+		"I seq=133c",
+		"I seq=140c",
+		"I seq=153c",
+		"I seq=203c",
+		"I seq=213c",
+		"I seq=223c",
+		"I seq=233c",
+		"I seq=240d",
+		"I seq=253c",
+		"I seq=263c",
+		"I seq=273c",
+		"I seq=2808",
+		"I seq=2911",
+		"I seq=2a13",
+		"I seq=2b15",
+		"I seq=2c17",
+		"I seq=2d19",
+		"I seq=2e1b",
+		"I seq=2f1d",
+		"I seq=301f",
+		"I seq=3105",
+		"I seq=3201",
+		"I seq=333c",
+		"I seq=340c",
+		"I seq=353c",
+		"I seq=ee08",
+		"I seq=1000",
+		"I seq=12dc",
+		"I seq=131c",
+		"I seq=1723",
+		"I seq=1820",
+		"I seq=2080",
+		"I seq=ee0f",
+		"I seq=0001",
+		"I seq=0100",
+		"I seq=ee00",
+		"I seq=ea00",
+		"I seq=eb00",
+		"I seq=3600",
+		"I seq=11 wait=c8",
+		"I seq=29 wait=14";
+	reset-gpios = <&gpio3 27 1>;	/* gpio3 PD3, active low */
+	vdd-supply = <&vcc18_lcd0>;
+	iovcc-supply = <&vcc18_lcd0>;
+};
+
+&lcd_rst {
+	rockchip,pins = <3 27 0 &pcfg_pull_none>;	/* gpio3 PD3, a GPIO */
+};
+
+/* Its power switch */
+&vcc18_lcd0 {
+	gpio = <&gpio2 4 0>;	/* gpio2 PA4, active high */
+};
+
+&vcc18_lcd_n {
+	rockchip,pins = <2 4 0 &pcfg_pull_none>;	/* gpio2 PA4, a GPIO */
+};
+
+/* Its sticks' multiplexer, and the buttons it has on other lines than the clone tree */
+/* Key lines in its stock tree that the clone tree reads no button on: gpio2 PB2 */
+&joypad {
+	amux-en-gpios = <&gpio2 11 1>;	/* gpio2 PB3, active low */
+	amux-a-gpios = <&gpio2 16 1>;	/* gpio2 PC0, active low */
+	amux-b-gpios = <&gpio2 15 1>;	/* gpio2 PB7, active low */
+	amux-channel-mapping = <2 3 1 0>;
+	invert-absx;
+	invert-absy;
+
+	sw13 {
+		gpios = <&gpio3 26 1>;	/* gpio3 PD2, active low: FN */
+	};
+
+	sw20 {
+		gpios = <&gpio3 0 1>;	/* gpio3 PA0, active low: R2 */
+	};
+
+	sw21 {
+		gpios = <&gpio3 6 1>;	/* gpio3 PA6, active low: L2 */
+	};
+};
+
+/* Every button's pin a GPIO, pulled up */
+&btn_pins {
+	rockchip,pins =
+		<2 13 0 &pcfg_pull_up>,
+		<2 14 0 &pcfg_pull_up>,
+		<3 0 0 &pcfg_pull_up>,
+		<3 6 0 &pcfg_pull_up>,
+		<3 11 0 &pcfg_pull_up>,
+		<3 13 0 &pcfg_pull_up>,
+		<3 16 0 &pcfg_pull_up>,
+		<3 17 0 &pcfg_pull_up>,
+		<3 18 0 &pcfg_pull_up>,
+		<3 19 0 &pcfg_pull_up>,
+		<3 20 0 &pcfg_pull_up>,
+		<3 21 0 &pcfg_pull_up>,
+		<3 22 0 &pcfg_pull_up>,
+		<3 23 0 &pcfg_pull_up>,
+		<3 24 0 &pcfg_pull_up>,
+		<3 25 0 &pcfg_pull_up>,
+		<3 26 0 &pcfg_pull_up>;
+};
+
+/* Its speaker on an amplifier of its own, from the headphone output */
+&spk_amp {
+	status = "okay";
+	enable-gpios = <&gpio3 7 0>;	/* gpio3 PA7, active high */
+};
+
+&spk_amp_enable_h {
+	rockchip,pins = <3 7 0 &pcfg_pull_none>;	/* gpio3 PA7, a GPIO */
+};
+
+&{/rk817-sound-amplified} {
+	status = "okay";
+};
+
+/*
+ * No second card slot: its sdio is its Wi-Fi, Rockchip's RK915 soldered on
+ * (wifi_chip_type "rk915" in its stock tree), set up as
+ * board/r36s/dts/rk3326-rk915.dtsi sets the slot up: the chip's enable line,
+ * gpio0 PA2, as the slot's mmc-pwrseq-simple (rk915-pwrseq, above), held 200 ms;
+ * SDIO only at 50 MHz, the card soldered on; its host-wake line its
+ * interrupt. The clone tree's card detect stays unread: the slot is
+ * non-removable
+ */
+&sdio {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	bus-width = <4>;
+	cap-sd-highspeed;
+	keep-power-in-suspend;
+	max-frequency = <50000000>;
+	mmc-pwrseq = <&rk915_pwrseq>;
+	no-mmc;
+	no-sd;
+	non-removable;
+	supports-rk915;
+	status = "okay";
+
+	wifi@1 {
+		compatible = "rockchip,rk915";
+		reg = <1>;
+		interrupts-extended = <&gpio0 1 1>;	/* gpio0 PA1, its rising edge */
+		nvmem-cells = <&cpu_id>;
+		nvmem-cell-names = "soc-id";
+	};
+};
+
+/* Its battery and charging: its cell is a 3.7 V one, full at 4.2 V, where its stock tree says 4.35 V (CHARGE_VOLTAGE) */
+&battery {
+	charge-full-design-microamp-hours = <3587000>;
+	factory-internal-resistance-micro-ohms = <109000>;
+	constant-charge-current-max-microamp = <1600000>;
+	constant-charge-voltage-max-microvolt = <4200000>;
+	charge-term-current-microamp = <300000>;
+	ocv-capacity-table-0 = <4179000 100>, <4125000 95>, <4086000 90>, <4052000 85>, <4017000 80>, <3977000 75>, <3936000 70>, <3893000 65>, <3850000 60>, <3805000 55>, <3761000 50>, <3725000 45>, <3695000 40>, <3672000 35>, <3653000 30>, <3635000 25>, <3616000 20>, <3591000 15>, <3562000 10>, <3525000 5>, <3500000 0>;
+};

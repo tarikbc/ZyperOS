@@ -37,7 +37,7 @@
 #include "syncpeers.h"
 #include "wifi.h"
 
-#define SYNCD_SYSTEMS 96
+#define SYNCD_SYSTEMS 160       /* folders of Roms/: src/library.h's LIB_SHELF_FOLDERS */
 #define POLL_MS       1000     /* Sync's thread's own look, a second apart on the home */
 #define EV_WAIT_S     25       /* the events asked with a long wait: answered as one comes, or after this */
 #define ASK_MS        1000     /* a pairing datagram said again while unanswered */

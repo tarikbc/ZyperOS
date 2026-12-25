@@ -142,6 +142,12 @@ running() {
 
 port() { cat "$(vm_dir)/ssh.port" 2> /dev/null || die "no VM named $NAME (start it first)"; }
 
+# The launcher started again (launch.sh does it): the zyperos.elf with no
+# argument alone. The kernel's follower (--kernel-follow) has the name too,
+# and launch.sh starts it once a session, so a kill by name left the VM's log
+# with no kernel lines from then on
+LAUNCHER_RESTART='sync; for p in $(pidof zyperos.elf); do case $(tr "\0" " " < /proc/$p/cmdline) in *zyperos.elf\ ) kill $p ;; esac; done; true'
+
 vm_ssh() {
 	p=$(port)
 	# shellcheck disable=SC2086
@@ -385,7 +391,7 @@ cmd_start() {
 		python3 "$HERE/qemu/make-test-nes.py" "$dir/test.nes"
 		vm_ssh 'mkdir -p /mnt/SDCARD/Roms/NES && cat > "/mnt/SDCARD/Roms/NES/ZyperOS Test.nes"' \
 			< "$dir/test.nes"
-		vm_ssh 'sync; kill $(pidof zyperos.elf) 2> /dev/null; true'
+		vm_ssh "$LAUNCHER_RESTART"
 	fi
 	echo "qemu-run: $NAME is up: tools/qemu-run.sh ssh -n $NAME"
 }
@@ -418,7 +424,7 @@ cmd_roms() {
 		echo "  $sys"
 	done
 	# The launcher reads the shelves when it starts
-	vm_ssh 'sync; kill $(pidof zyperos.elf) 2> /dev/null; true'
+	vm_ssh "$LAUNCHER_RESTART"
 }
 
 # px2-open in the VM, its arguments quoted for the VM's shell, so a path with
