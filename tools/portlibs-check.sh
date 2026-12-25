@@ -865,6 +865,58 @@ if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] &&
 else
 	fail "an SDL2_mixer built with FluidSynth: exit $s, $out"
 fi
+# FFmpeg 4's five libraries, which ten ports load, gone: fails on those five
+cp -R "$D/full" "$D/ff4"
+ff4="libavcodec.so.58 libavformat.so.58 libavutil.so.56 libswresample.so.3 libswscale.so.5"
+for so in $ff4; do
+	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: Aleph One's Marathons and Nuclear Throne load it"
+	rm -f "$D/ff4/usr/lib/$so" "$D/ff4/usr/lib/$so.real"
+done
+out=$(sh "$LIBS" "$D/ff4" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image (ffmpeg4-compat, BR2_PACKAGE_FFMPEG4_COMPAT)')" -eq 5 ] &&
+	[ "$(printf '%s\n' "$out" | grep -c .)" -eq 5 ]; then
+	ok "an image without FFmpeg 4's libraries (1.1.2's): fails on those five"
+else
+	fail "an image without FFmpeg 4's libraries: exit $s, $out"
+fi
+# They name each other, which is right; MP4's daemon in the card's seed, Diatom
+# and SDL2_mixer are the image's own and keep the FFmpeg Buildroot builds
+cp -R "$D/full" "$D/ff4-own"
+rm -f "$D/ff4-own/usr/lib/libavformat.so.58" "$D/ff4-own/usr/lib/libavformat.so.58.real"
+printf 'libavcodec.so.58\0libavutil.so.56\0' > "$D/ff4-own/usr/lib/libavformat.so.58"
+mkdir -p "$D/ff4-own/usr/share/zyperos/card/ZyperOS"
+printf 'libavcodec.so.60\0libavutil.so.58\0libswscale.so.7\0' > "$D/ff4-own/usr/share/zyperos/card/ZyperOS/mp4d"
+out=$(sh "$LIBS" "$D/ff4-own" 2>&1)
+s=$?
+if [ "$s" -eq 0 ]; then
+	ok "FFmpeg 4's libraries that load each other, and an MP4 with the newer FFmpeg's: passes"
+else
+	fail "FFmpeg 4's libraries beside the newer ones: exit $s, $out"
+fi
+rm -f "$D/ff4-own/usr/lib/libSDL2_mixer-2.0.so.0"
+printf 'libSDL2-2.0.so.0\0libavcodec.so.58\0' > "$D/ff4-own/usr/lib/libSDL2_mixer-2.0.so.0"
+for f in mp4d diatom; do
+	printf 'libavutil.so.56\0libasound.so.2\0' > "$D/ff4-own/usr/share/zyperos/card/ZyperOS/$f"
+done
+out=$(sh "$LIBS" "$D/ff4-own" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 3 ] &&
+	printf '%s\n' "$out" | grep -q 'ZyperOS/mp4d loads FFmpeg 4' &&
+	printf '%s\n' "$out" | grep -q 'ZyperOS/diatom loads FFmpeg 4' &&
+	printf '%s\n' "$out" | grep -q 'libSDL2_mixer-2.0.so.0 loads FFmpeg 4'; then
+	ok "an MP4, a Diatom and an SDL2_mixer built with FFmpeg 4's libraries: fails on each of the three"
+else
+	fail "the image's own programs with FFmpeg 4's libraries: exit $s, $out"
+fi
+# And nothing here is built with a library that is for ports alone: a package
+# that has one leaves nothing in staging
+for f in $P/package/*-compat/*-compat.mk; do
+	if grep -v '^#' "$f" | grep -q 'INSTALL_STAGING'; then
+		fail "$f installs into staging: other packages would be built with a library that is for ports alone"
+	fi
+done
+ok "no package/*-compat leaves anything in staging"
 # What ports ask for and no line lists, as the system has it for itself:
 # SDL2_mixer gone with whatever brought it
 cp -R "$D/full" "$D/sys-gone"

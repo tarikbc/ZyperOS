@@ -35,7 +35,8 @@ CHECKS += check-portlibs
 #| libSDL2_gfx, the RPG Maker ports' libpixman, libcairo, Armagetron Advanced's libxml2.so.2,
 #| libFLAC.so.8, libopusfile.so.0 and libfontconfig) on those eight, and without the two Doom Engines loads (Crispy Doom's
 #| libfluidsynth.so.3, GZDoom's libgomp.so.1) on those two, and a FluidSynth that loads libsndfile,
-#| of which that port carries an old one, and an SDL2_mixer that loads FluidSynth on it alone, and 1.1.2-rc.1's without ICU (libicuuc, libicui18n and
+#| of which that port carries an old one, and an SDL2_mixer that loads FluidSynth on it alone, and one without FFmpeg 4's five libraries on those five, and an MP4,
+#| a Diatom or an SDL2_mixer that loads them, which are for ports alone, on each, and 1.1.2-rc.1's without ICU (libicuuc, libicui18n and
 #| libicudata, for the .NET ports) on those three and with BusyBox's grep, which has neither --line-buffered nor -P,
 #| on grep alone, where GNU grep's is asked for, and 1.1.2's without stat and 7-Zip and with BusyBox's unzip,
 #| which the port stores' installers run, on those; and the 32-bit ARM libraries PortMaster's 32-bit ports load

@@ -1,0 +1,22 @@
+config BR2_PACKAGE_FFMPEG4_COMPAT
+	bool "ffmpeg4-compat"
+	depends on !BR2_STATIC_LIBS
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	select BR2_PACKAGE_ZLIB
+	help
+	  FFmpeg 4's libraries: libavcodec.so.58, libavformat.so.58,
+	  libavutil.so.56, libswscale.so.5 and libswresample.so.3. For
+	  the programs built against a Debian or Ubuntu that has them:
+	  some of PortMaster's ports (Aleph One's Marathons, Nuclear
+	  Throne) take them from the system, to play a game's videos.
+
+	  What reads and decodes, under the LGPL: no encoder, no muxer,
+	  no filter, no network and no program. The libraries alone go
+	  into the image, beside those of Buildroot's own ffmpeg, whose
+	  names have other numbers; no header and nothing in staging,
+	  so no package built here finds them.
+
+	  https://ffmpeg.org
+
+comment "ffmpeg4-compat needs a toolchain w/ dynamic library, threads"
+	depends on BR2_STATIC_LIBS || !BR2_TOOLCHAIN_HAS_THREADS

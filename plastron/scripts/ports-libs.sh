@@ -41,6 +41,8 @@
 # Nor FluidSynth libsndfile: Doom Engines carries an old one of its own.
 # Nor SDL2_mixer FluidSynth, which brings GLib: it is for the ports that load
 # it themselves.
+# Nor any program or library of the image's own FFmpeg 4's libraries: those are
+# for the ports, and MP4 has the newer FFmpeg's.
 # A root with fontconfig must have its settings (/etc/fonts/fonts.conf) and a
 # font in /usr/share/fonts, or a program that draws with a system font, as
 # Java does, finds none.
@@ -177,6 +179,22 @@ if [ -f "$f" ] && LC_ALL=C grep -q 'libfluidsynth\.so' "$f"; then
 	echo "ports-libs: /usr/lib/libSDL2_mixer-2.0.so.0 loads libfluidsynth.so, and with it a GLib some ports have an older one of (buildroot/external.mk)" >&2
 	missing=$((missing + 1))
 fi
+# FFmpeg 4's libraries are the ports' alone (package/ffmpeg4-compat): MP4,
+# Diatom, SDL2_mixer and whatever else the image has of its own load the
+# FFmpeg Buildroot builds, whose names have other numbers. Only the five
+# themselves name each other. The seed of the card is in the image too
+own=$(for d in bin sbin lib usr/bin usr/sbin usr/lib usr/libexec usr/share/zyperos; do
+	[ -d "$TARGET/$d" ] && [ ! -L "$TARGET/$d" ] || continue
+	find "$TARGET/$d" -type f -exec env LC_ALL=C grep -lF -e libavcodec.so.58 -e libavformat.so.58 \
+		-e libavutil.so.56 -e libswresample.so.3 -e libswscale.so.5 {} +
+done | sort -u)
+for f in $own; do
+	case ${f##*/} in
+	libavcodec.so.58* | libavformat.so.58* | libavutil.so.56* | libswresample.so.3* | libswscale.so.5*) continue ;;
+	esac
+	echo "ports-libs: ${f#"$TARGET"} loads FFmpeg 4's libraries, which are for ports alone: the image's own programs have the newer FFmpeg (buildroot/package/ffmpeg4-compat)" >&2
+	missing=$((missing + 1))
+done
 
 m=0
 while read -r mod pkg opt who; do
