@@ -598,11 +598,11 @@ battery-temp-check:
 	@grep -q '^-.*regmap_bulk_write(regmap, AXP2202_TS_CFG, data, 1);' $(BATTERY_TEMP_PATCH) && \
 		grep -q '^-.*regmap_update_bits(regmap, AXP2202_TS_CFG, 0x0a, 0x00);' $(BATTERY_TEMP_PATCH) && \
 		grep -q '^-.*regmap_update_bits(regmap, AXP2202_TS_CFG, 0x0a, 0x0a);' $(BATTERY_TEMP_PATCH) && \
-		grep -q '^+.*ts = axp2202_ts_start(di->regmap, di->dev->of_node, &di->ts)' $(BATTERY_TEMP_PATCH) && \
-		! grep -q '^+.*ret = axp2202_ts_start(' $(BATTERY_TEMP_PATCH) && \
+		grep -q '^+.*axp2202_ts_start(di->regmap, di->dev->of_node, &di->ts)' $(BATTERY_TEMP_PATCH) && \
 		grep -q '^+.*axp2202_ts_read(di->regmap, &di->ts, &val->intval)' $(BATTERY_TEMP_PATCH) || \
 		{ echo "the driver does not go by the battery's temperature rule"; exit 1; }
 	@$(call battery_temp_rule,$(BATTERY_TEMP_OUT)) && \
+		sed -n '/^+.*axp2202_ts_start(di->regmap/,/^ }/s/^[+ ]//p' $(BATTERY_TEMP_PATCH) > $(BATTERY_TEMP_OUT)/ts-init.c && \
 		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(BATTERY_TEMP_OUT) -o $(BATTERY_TEMP_OUT)/check \
 			buildroot/board/brick/battery-temp-check.c && \
 		$(BATTERY_TEMP_OUT)/check

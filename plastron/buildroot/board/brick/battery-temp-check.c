@@ -5,7 +5,8 @@
  * they stand (linux/patches/0086-*.patch) into ts-rule.c, and every pmu_ line
  * of the two device trees (the Brick Pro's includes the Brick's) into
  * ts-trees.c, run here against a PMIC of registers that charges, or not, by
- * the AXP717's data sheet. plastron's `make battery-temp-check` builds it; no
+ * the AXP717's data sheet. The end of the driver's start, from that call on, is
+ * in ts-init.c. plastron's `make battery-temp-check` builds it; no
  * Docker, no kernel, no device. Every check states the rule it holds, so a
  * failure says which one broke.
  */
@@ -135,6 +136,19 @@ static void usleep_range(int from, int to) { (void)from; (void)to; }
 
 static struct regmap pmic;
 static struct axp2202_ts ts;
+
+/* The end of axp2202_init_chip: under 0 the probe stops, and with it the
+ * level, the cable and the shut-down at an empty battery */
+struct device { const struct device_node *of_node; };
+struct axp2202_device_info { struct regmap *regmap; struct device *dev; struct axp2202_ts ts; };
+static int errors;
+#define dev_err(dev, ...) ((void)(dev), errors++)
+static int init_end(struct axp2202_device_info *di)
+{
+	int ret = 0, ts = 0;
+
+	(void)ts;
+#include "ts-init.c"
 
 /* What a start may find: the chip's own values after it had no power (data
  * sheet, REG 50 to 5b, c0), but for REG 50 */
@@ -290,6 +304,22 @@ int main(void)
 	axp2202_ts_start(&pmic, &brick_node, &ts);
 	pmic.fail_reg = AXP2202_ADC_DATA_H;
 	CHECK(axp2202_ts_read(&pmic, &ts, &was) == -EIO, "a read that fails is said");
+
+	/* A thermistor that cannot be set up is said once, and the driver starts */
+	for (i = -1; i < 10; i++) {
+		static const int reg[10] = { AXP2202_ADC_CH_EN0, AXP2202_TS_CFG, AXP2202_VLTF_CHG, AXP2202_VHTF_CHG,
+			AXP2202_VLTF_WORK, AXP2202_VHTF_WORK, AXP2202_JEITA_COOL, AXP2202_JEITA_WARM,
+			AXP2202_JEITA_CV_CFG, AXP2202_JEITA_CFG };
+		struct device dev = { &smartpro_node };
+		struct axp2202_device_info di = { .regmap = &pmic, .dev = &dev };
+
+		chip(0x10, 500);
+		pmic.fail_reg = i < 0 ? -1 : reg[i];
+		errors = 0;
+		was = init_end(&di);
+		CHECK(was == 0, "the driver starts with an error at 0x%02x: %d", (unsigned)pmic.fail_reg & 0xff, was);
+		CHECK(errors == (i >= 0) && di.ts.table == (i < 0), "said once (%d), and no temperature from it", errors);
+	}
 
 	printf("battery-temp-check: %d checks, %d failed\n", checks, fails);
 	return fails != 0;
