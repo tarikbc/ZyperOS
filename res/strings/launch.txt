@@ -233,3 +233,16 @@ ja = %s を読み込めませんでした
 it = Impossibile caricare %s
 vi = Không tải được %s
 ko = %s 로드 실패
+[launch.card_damaged]
+note = A message under the game's name when no game can start because the program that runs them, or the game's emulator, is damaged on the memory card, and the card did not keep a new copy of it either. "Try another card" means: use a different memory card. Drawn on up to five lines
+en = ZyperOS's files on this card are damaged. Try another card.
+zh-Hans = 此存储卡上的 ZyperOS 文件已损坏。请换一张存储卡。
+es = Los archivos de ZyperOS en esta tarjeta están dañados. Prueba con otra tarjeta.
+pt-BR = Os arquivos do ZyperOS neste cartão estão danificados. Tente com outro cartão.
+fr = Les fichiers de ZyperOS sur cette carte sont endommagés. Essayez une autre carte.
+de = Die Dateien von ZyperOS auf dieser Karte sind beschädigt. Versuche es mit einer anderen Karte.
+ja = このカードの ZyperOS のファイルが壊れています。別のカードをお試しください。
+it = I file di ZyperOS su questa scheda sono danneggiati. Prova con un'altra scheda.
+vi = Các tệp của ZyperOS trên thẻ nhớ này đã bị hỏng. Hãy thử thẻ nhớ khác.
+ko = 이 카드의 ZyperOS 파일이 손상되었습니다. 다른 카드를 사용해 보세요.
+

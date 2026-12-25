@@ -25,6 +25,7 @@
 #include "cheats.h"
 #include "cheevos.h"
 #include "chord.h"
+#include "crashline.h"
 #include "diatom.h"
 #include "emumeter.h"
 #include "levels.h"
@@ -38,6 +39,7 @@
 #include "loading.h"
 #include "mic.h"
 #include "heap.h"
+#include "warmup.h"
 #include "homehold.h"
 #include "thname.h"
 
@@ -120,6 +122,7 @@ typedef struct diatom_session {
 	const char   *saves;
 	/* RUN paused=1: the game starts paused on its first frame (start_paused) */
 	bool          paused;
+	bool          no_vulkan;    /* RUN novulkan=1, --no-vulkan: OpenGL ES (diatom_vk_allow) */
 } diatom_session;
 
 static bool game_msg(const diatom_msg *m);
@@ -780,27 +783,6 @@ static void terminate_init(void)
 enum { PHASE_IDLE, PHASE_LOADING, PHASE_RUNNING };
 static volatile sig_atomic_t g_phase;
 
-/* Complete lines, one per signal per phase, because a handler cannot build a
- * string: snprintf is not async-signal-safe. Repetitive on purpose - the
- * alternative is assembling the line in pieces, and a torn write would put a
- * malformed message on the socket at the worst possible moment.
- *
- * `signal=` is an extra key, which the protocol makes free: unknown keys are
- * ignored, so an older launcher sees a plain crash and a newer one can log
- * which signal it was. That name is the only trace that survives - the process
- * is about to die, and nothing else records it. */
-static const struct {
-	int         sig;
-	const char *running;   /* crashed after RUNNING: it ran and stopped */
-	const char *loading;   /* crashed before RUNNING: it never started */
-} crash_lines[] = {
-	{ SIGSEGV, "EXIT\treason=crash\tsignal=SIGSEGV\n", "ERROR\tcode=crash\tmsg=SIGSEGV\n" },
-	{ SIGBUS,  "EXIT\treason=crash\tsignal=SIGBUS\n",  "ERROR\tcode=crash\tmsg=SIGBUS\n"  },
-	{ SIGILL,  "EXIT\treason=crash\tsignal=SIGILL\n",  "ERROR\tcode=crash\tmsg=SIGILL\n"  },
-	{ SIGFPE,  "EXIT\treason=crash\tsignal=SIGFPE\n",  "ERROR\tcode=crash\tmsg=SIGFPE\n"  },
-	{ SIGABRT, "EXIT\treason=crash\tsignal=SIGABRT\n", "ERROR\tcode=crash\tmsg=SIGABRT\n" },
-};
-
 /* Where it died, for whoever reads the log: the faulting address, the
  * instruction, and the executable mappings to place it in a library. All of
  * it with write(), open() and read(), which are async-signal-safe; formatting
@@ -859,19 +841,11 @@ static void crash_where(siginfo_t *si, void *uc)
  * be a power cycle. */
 static void on_crash(int sig, siginfo_t *si, void *uc)
 {
-	size_t i;
-
 	/* PHASE_IDLE says no game was in flight, so there is nothing to report
 	 * about one. Diatom dying between sessions reaches the launcher as the
 	 * socket closing, which the protocol already relies on for liveness. */
 	if (g_phase != PHASE_IDLE)
-		for (i = 0; i < sizeof crash_lines / sizeof crash_lines[0]; i++)
-			if (crash_lines[i].sig == sig) {
-				diatom_proto_emit_fatal(g_phase == PHASE_RUNNING
-				                        ? crash_lines[i].running
-				                        : crash_lines[i].loading);
-				break;
-			}
+		diatom_proto_emit_fatal(crash_line(sig, g_phase == PHASE_RUNNING, diatom_vk_unproven()));
 
 	/* Player 2's file goes with the game, so p2d is not left serving a
 	 * picture that will never move again (player2.h) */
@@ -908,9 +882,9 @@ static void on_exit_hook(void)
 	p2_abandon();
 	if (g_phase == PHASE_IDLE) return;
 	if (g_phase == PHASE_RUNNING)
-		diatom_proto_send("EXIT\treason=crash\tmsg=core called exit");
+		diatom_proto_send("EXIT\treason=crash\tmsg=core called exit%s", CRASH_DRAW(diatom_vk_unproven()));
 	else
-		diatom_proto_send("ERROR\tcode=crash\tmsg=core called exit");
+		diatom_proto_send("ERROR\tcode=crash\tmsg=core called exit%s", CRASH_DRAW(diatom_vk_unproven()));
 }
 
 /* 64 KB, a fixed size rather than SIGSTKSZ: since glibc 2.34 that expands to a
@@ -920,6 +894,7 @@ static char g_crash_stack[65536];
 
 static void install_crash_handlers(void)
 {
+	static const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };   /* crashline.h's */
 	static stack_t ss;
 	struct sigaction sa;
 	size_t i;
@@ -951,8 +926,8 @@ static void install_crash_handlers(void)
 	 * then cannot re-enter it, and the kernel kills us outright instead. That
 	 * is the right outcome - it is already the second failure. */
 	sigfillset(&sa.sa_mask);
-	for (i = 0; i < sizeof crash_lines / sizeof crash_lines[0]; i++)
-		sigaction(crash_lines[i].sig, &sa, NULL);
+	for (i = 0; i < sizeof sigs / sizeof sigs[0]; i++)
+		sigaction(sigs[i], &sa, NULL);
 
 	atexit(on_exit_hook);
 }
@@ -1271,7 +1246,9 @@ static void usage(void)
 		"learn - it has no core list - so whoever launches it says.\n"
 		"\nSRAM is automatic: read at load, written when it changes, flushed on\n"
 		"exit and on SIGTERM. Save states take paths, never slot numbers - slots\n"
-		"belong to the launcher.\n\n");
+		"belong to the launcher.\n\n"
+		"diatom --vk-check: the Vulkan chain a Vulkan core would use (src/vkhw.c),\n"
+		"tried as before such a game; 0 when it works, and the log says why not.\n\n");
 	for (i = 0; i < diatom_mode_count; i++)
 		fprintf(stderr, "  %-10s %s\n",
 		        diatom_modes[i].name, diatom_modes[i].note);
@@ -3298,6 +3275,7 @@ static int run_session_inner(const diatom_session *sn)
 	const uint64_t card_after = card_frame_after();
 	size_t q_min = (size_t)-1, q_max = 0;
 	bool stop = false;
+	bool left_in_boot = false;  /* ended before a Vulkan core drew its first frame */
 
 	/* Per-game state that must not carry over from the previous session. */
 	g_speed_ix = 0;
@@ -3653,9 +3631,14 @@ static int run_session_inner(const diatom_session *sn)
 		uint64_t w0 = diatom_port_now_us();
 		int w;
 		g_audio_warmup = true;
-		for (w = 0; w < 3; w++) {
+		/* Three, and a Vulkan core's boot whole (warmup.h) */
+		for (w = 0; warmup_more(w, diatom_port_now_us() - w0, diatom_vk_booting()); w++) {
+			if (w >= WARMUP_FRAMES) diatom_port_sleep_us(WARMUP_BOOT_POLL_US);
 			diatom_env_frame_begin();
 			g_core->run();
+			if (diatom_env_core_quit() || g_terminate) break;
+			/* A slow boot is left when the launcher asks, not at its end */
+			if (diatom_vk_booting() && diatom_proto_stop_waiting()) break;
 			/* None of them on the panel for a game that starts paused: its
 			 * first frame there is the one it is paused at (start_paused).
 			 * A GPU core's are its boot's, its state going in after them. */
@@ -3669,10 +3652,26 @@ static int run_session_inner(const diatom_session *sn)
 		}
 		g_audio_warmup = false;
 		g_turn_sound = 0;      /* the warmup's sound was never played */
-		printf("diatom: warmup 3 frames in %.1f ms\n",
-		       (diatom_port_now_us() - w0) / 1000.0);
+		printf("diatom: warmup %d frames in %.1f ms%s\n", w,
+		       (diatom_port_now_us() - w0) / 1000.0,
+		       diatom_vk_booting() ? "; the core has drawn none yet" : "");
 	}
-	if (sn->state_load && diatom_hw_active() && diatom_state_load(g_core, sn->state_load))
+	/* The lines up to the STOP or the QUIT, as the frame loop takes them */
+	while (diatom_vk_booting() && diatom_proto_stop_waiting()) {
+		diatom_msg m;
+		diatom_msg_kind k = diatom_proto_poll(&m, 0, true);
+
+		stop = true;
+		if (k == DIATOM_MSG_QUIT) g_quit_requested = true;
+		if (k == DIATOM_MSG_QUIT || k == DIATOM_MSG_STOP) break;
+		if (k != DIATOM_MSG_PAUSE) game_msg(&m);
+	}
+	/* Left before its boot was over, a GPU core has had no state put in, so
+	 * its exit state would be written over the one the game resumes from */
+	left_in_boot = diatom_hw_active() && (stop || (g_terminate && diatom_vk_booting()));
+	if (left_in_boot)
+		printf("diatom: left while the core booted; its state is not touched\n");
+	else if (sn->state_load && diatom_hw_active() && diatom_state_load(g_core, sn->state_load))
 		diatom_cheats_apply(g_core);
 	else if (sn->state_load && diatom_hw_active())
 		state_refused(sn->state_load);
@@ -3680,7 +3679,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * or load, so under SELECT its R1 and L1 are its own. Asked after the
 	 * warmup, when a core whose machine runs on a thread (flycast2021) has a
 	 * state to size; once a game, since some cores size it by writing one. */
-	if (!g_core->serialize_size || !g_core->serialize_size()) {
+	if (!left_in_boot && (!g_core->serialize_size || !g_core->serialize_size())) {
 		g_sel_states = false;
 		sel_live_update();
 		printf("diatom: this core keeps no state; SELECT+R1 and SELECT+L1 are the game's\n");
@@ -3691,7 +3690,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * back from it is coming back from the menu's: a key still held is not
 	 * a press, and the sound the device played out meanwhile is filled
 	 * again before the first frame (as the frame loop's resume, below). */
-	if (sn->paused && diatom_proto_active()) {
+	if (sn->paused && !stop && diatom_proto_active()) {
 		if (!start_paused(sn)) {
 			stop = true;
 		} else {
@@ -3772,6 +3771,7 @@ static int run_session_inner(const diatom_session *sn)
 			const bool gpu_top = fast || (diatom_hw_active() && full) || (held && full);
 
 			diatom_port_fast_clock(gpu_top || (sn->late_skip && full), gpu_top);
+			if (diatom_hw_active()) diatom_port_gpu_fast(fast);
 		}
 		if (!fast && power_fast) {
 			diatom_port_power(g_power_level);
@@ -3877,7 +3877,7 @@ static int run_session_inner(const diatom_session *sn)
 					else { late_row++; late_unshown++; }
 				}
 			}
-			diatom_env_frame_shown(shown);
+			diatom_env_frame_shown(!pace_leave_out(shown, fast, diatom_vk_interface() != NULL));
 			last_shown = shown;
 
 			diatom_env_frame_begin();
@@ -4576,14 +4576,14 @@ static int run_session_inner(const diatom_session *sn)
 	/* Both paths, and in this order: the game's own save first, because losing
 	 * it is a defect, then the state, which is a convenience. */
 	diatom_save_shutdown();
-	if (sn->state_exit) diatom_state_save(g_core, sn->state_exit);
+	if (sn->state_exit && !left_in_boot) diatom_state_save(g_core, sn->state_exit);
 	if (card_later) card_frame(sn->card, true);
 
 	/* The frame the player was looking at, for the launcher's card - written
 	 * with the exit state so a card that shows a preview always has a state
 	 * to resume, and announced before EXIT so it is on disk before the
 	 * launcher redraws. */
-	if (sn->preview && write_preview(sn->preview))
+	if (sn->preview && !left_in_boot && write_preview(sn->preview))
 		diatom_proto_send("PREVIEW\tpath=%s", sn->preview);
 
 	if (fast_frames)
@@ -4728,6 +4728,7 @@ static int run_session(const diatom_session *sn)
 	int rc;
 
 	g_phase = PHASE_LOADING;
+	diatom_vk_allow(!sn->no_vulkan);
 	/* Off for every game until the launcher asks (player2.h) */
 	p2_set(false, 0, 0);
 	diatom_input_set_same(false);
@@ -4745,6 +4746,8 @@ int main(int argc, char **argv)
 	const char *core_path = NULL, *rom_path = NULL, *shot_path = NULL;
 
 	g_host_thread = pthread_self();
+	/* Before anything is allocated: large blocks as mappings (heap.h) */
+	diatom_heap_policy();
 	diatom_thname_keep();
 	/* Stretch by default, judged on the panel. A handheld's screen
 	 * is its whole interface, and full use of it beat both the letterbox and
@@ -4758,7 +4761,7 @@ int main(int argc, char **argv)
 	const char *sock = getenv("DIATOM_SOCKET");
 	const char *cores_dir = NULL;
 	const char *channels = "stereo";
-	bool list_options = false, stylus = false;
+	bool list_options = false, stylus = false, vk_check = false;
 	const char *frameskip = "";
 	const char *power = "";
 	const char *pace = "";
@@ -4773,6 +4776,7 @@ int main(int argc, char **argv)
 	int  start_strength = 100;
 	long limit = 0;
 	int i, start_mode = -1, console = 0;
+	bool no_vulkan = false;
 
 	for (i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--core") && i + 1 < argc) core_path = argv[++i];
@@ -4780,6 +4784,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--system") && i + 1 < argc) g_policy.system_dir = argv[++i];
 		else if (!strcmp(argv[i], "--save") && i + 1 < argc) g_policy.save_dir = argv[++i];
 		else if (!strcmp(argv[i], "--saves") && i + 1 < argc) saves_dir = argv[++i];
+		else if (!strcmp(argv[i], "--no-vulkan")) no_vulkan = true;
 		else if (!strcmp(argv[i], "--language") && i + 1 < argc)
 			g_policy.language = language_from_code(argv[++i]);
 		else if (!strcmp(argv[i], "--frames") && i + 1 < argc) limit = strtol(argv[++i], NULL, 10);
@@ -4818,6 +4823,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--socket") && i + 1 < argc) sock = argv[++i];
 		else if (!strcmp(argv[i], "--cores") && i + 1 < argc) cores_dir = argv[++i];
 		else if (!strcmp(argv[i], "--list-options")) list_options = true;
+		else if (!strcmp(argv[i], "--vk-check")) vk_check = true;
 		/* RUN's screens=, frameskip= and SETSCREENS, for a DS game run
 		 * standalone: the desktop and the container tests have no launcher. */
 		else if (!strcmp(argv[i], "--screens") && i + 1 < argc)
@@ -4859,7 +4865,7 @@ int main(int argc, char **argv)
 	}
 	/* A core is required standalone, but under the protocol it arrives with
 	 * each RUN, so its absence is not an error at startup. */
-	if (!core_path && !sock) { usage(); return 1; }
+	if (!core_path && !sock && !vk_check) { usage(); return 1; }
 
 	for (i = 0; i < diatom_mode_count; i++)
 		if (!strcmp(display, diatom_modes[i].name)) start_mode = i;
@@ -4925,6 +4931,17 @@ int main(int argc, char **argv)
 	if (!diatom_port_init(&g_caps)) {
 		fprintf(stderr, "diatom: port init failed\n");
 		return 2;
+	}
+	/* The check alone, before the clocks or the power are touched: the
+	 * port takes no display until a frame is shown, so it runs beside the
+	 * resident Diatom and the launcher */
+	if (vk_check) {
+		bool ok = diatom_vk_ready(&g_caps);
+
+		printf("diatom: the Vulkan check %s\n", ok ? "passed"
+		       : g_caps.vulkan ? "failed (the log says at which step)" : "not run: no Vulkan cores here");
+		diatom_port_shutdown();
+		return ok ? 0 : 1;
 	}
 	diatom_port_fast_clock(false, false);
 	diatom_port_power(DIATOM_POWER_FULL);
@@ -5055,6 +5072,7 @@ int main(int argc, char **argv)
 			 * game, so a Diatom that has restarted has it again */
 			diatom_port_panel(m.panel_h_um);
 			sn.paused = m.paused != 0;
+			sn.no_vulkan = m.novulkan != 0;
 			sn.mode   = start_mode;
 			sn.filter = start_filter;
 			sn.strength = start_strength;
@@ -5091,7 +5109,7 @@ int main(int argc, char **argv)
 			.stick_pad = stick_pad,
 			.lstick_dpad = lstick_dpad,
 			.pace_smooth = !strcmp(pace, "smooth"),
-			.saves = saves_dir,
+			.saves = saves_dir, .no_vulkan = no_vulkan,
 		};
 		int rc = run_session(&sn);
 		if (rc) return rc;

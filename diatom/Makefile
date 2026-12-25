@@ -85,6 +85,10 @@ $(LZ4_OBJ): CFLAGS := -std=gnu11 -O3 -MMD -MP
 # port/$(PORT).mk: a new handheld's port brings its own, and nothing here
 # names one. A port on another's hardware includes that one's (port/r36s.mk).
 include port/$(PORT).mk
+# Vulkan cores (src/vkhw.c): none unless the port's .mk names it
+# (port/pixel2.mk), and the stand-in that says no in its place
+VKHW ?= src/vkhw_none.c
+SRC  += src/vkshare.c $(VKHW)
 # The stub's dlsym, in libdl on an older glibc
 ifeq ($(shell uname -s),Linux)
   STUB_LIBS := -ldl
@@ -134,7 +138,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-heappolicy check-warmup
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -221,6 +225,66 @@ $(CHORD_TEST): test/chord_test.c src/chord.c src/chord.h include/diatom_port.h
 # half a value, before), libretro's 128 values with their labels all arrive,
 # and a value SETOPT could not take back is not offered. Offline:
 # src/options.c alone.
+.PHONY: check-vkshare check-mailbox
+VKSHARE_TEST := $(BUILD)/vkshare-test
+
+# A Vulkan core's shared images (src/vkshare.h): the list it hands over
+# taken into the port's slots when whole, refused with the field that is
+# wrong when not. Offline.
+check-vkshare: $(VKSHARE_TEST)
+	@./$(VKSHARE_TEST)
+
+$(VKSHARE_TEST): test/vkshare_test.c src/vkshare.c src/vkshare.h src/diatom_vk.h include/diatom_port.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O1 -g $(BOUNDS_SAN) \
+	      -Iinclude -Isrc -o $@ test/vkshare_test.c src/vkshare.c
+
+# A Vulkan start that fails (src/hw.c): the game put down before its device
+# goes, and OpenGL ES tried next. Offline.
+VKFALLBACK_TEST := $(BUILD)/vkfallback-test
+
+.PHONY: check-vkfallback
+check-vkfallback: $(VKFALLBACK_TEST)
+	@./$(VKFALLBACK_TEST)
+
+$(VKFALLBACK_TEST): test/vkfallback_test.c src/hw.c src/diatom.h include/diatom_port.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -Iinclude -Isrc -o $@ test/vkfallback_test.c src/hw.c
+
+# The line a crash leaves the launcher (src/crashline.h), draw=vulkan on it
+# where the core's Vulkan start was not proven yet. Offline.
+CRASHLINE_TEST := $(BUILD)/crashline-test
+.PHONY: check-crashline
+check-crashline: $(CRASHLINE_TEST)
+	@./$(CRASHLINE_TEST)
+
+$(CRASHLINE_TEST): test/crashline_test.c src/crashline.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -Isrc -o $@ test/crashline_test.c
+
+# The launcher's STOP or QUIT seen among the lines waiting (src/proto.c,
+# diatom_proto_stop_waiting), which ends a slow boot. Offline.
+STOPWAITING_TEST := $(BUILD)/stopwaiting-test
+
+.PHONY: check-stopwaiting
+check-stopwaiting: $(STOPWAITING_TEST)
+	@./$(STOPWAITING_TEST)
+
+$(STOPWAITING_TEST): test/stopwaiting_test.c src/proto.c src/diatom.h include/diatom_port.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -Iinclude -Isrc -o $@ test/stopwaiting_test.c src/proto.c
+
+MAILBOX_TEST := $(BUILD)/mailbox-test
+
+# The slot a GPU core's next frame is drawn into (port/mailbox_pick.h), as
+# the OpenGL ES and the Vulkan paths both take it. Offline.
+check-mailbox: $(MAILBOX_TEST)
+	@./$(MAILBOX_TEST)
+
+$(MAILBOX_TEST): test/mailbox_test.c port/mailbox_pick.h port/vk_turn.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -o $@ test/mailbox_test.c
+
 OPTIONS_TEST := $(BUILD)/options-test
 
 check-options: $(OPTIONS_TEST)
@@ -682,6 +746,32 @@ check-thname:
 	@python3 test/thname.py
 .PHONY: check-thname
 
+# How long the warmup goes on (src/warmup.h): three calls, and for a Vulkan
+# core until its boot has drawn a frame, five seconds at the most.
+WARMUP_TEST := $(BUILD)/warmup-test
+
+check-warmup: $(WARMUP_TEST)
+	@./$(WARMUP_TEST)
+
+$(WARMUP_TEST): test/warmup_test.c src/warmup.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -Isrc -o $@ test/warmup_test.c
+.PHONY: check-warmup
+
+# A large block a mapping of its own, game after game (src/heap.h,
+# diatom_heap_policy): an 8 MiB block freed, then a 4 MiB one asked for, on
+# glibc's own malloc, so with no sanitizer (they replace it). Skipped on a
+# libc that is not glibc.
+HEAPPOLICY_TEST := $(BUILD)/heappolicy-test
+
+check-heappolicy: $(HEAPPOLICY_TEST)
+	@./$(HEAPPOLICY_TEST)
+
+$(HEAPPOLICY_TEST): test/heappolicy_test.c src/heap.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -Isrc -o $@ test/heappolicy_test.c
+.PHONY: check-heappolicy
+
 # A game's freed memory back to the system when it ends (test/heaptrim.py):
 # the stub takes 96 MB in small blocks and frees them; the resident set after
 # must be near what it was before. Linux only (glibc's heap), skipped unbuilt.
@@ -725,6 +815,19 @@ check-savemark:
 	$(FRESH_IF_BUILT)
 	@python3 test/savemark.py
 .PHONY: check-savemark
+
+# Battery saves, game after game in one Diatom (src/save.c by itself): each
+# game's save on the card, made in play or on the way out, and no other game's
+# file touched. Part of check, as every check above.
+SAVEGAMES_TEST := $(BUILD)/savegames-test
+check: check-savegames
+check-savegames: $(SAVEGAMES_TEST)
+	@./$(SAVEGAMES_TEST)
+$(SAVEGAMES_TEST): test/savegames_test.c test/savealone.h src/save.c src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g -Isrc -Iinclude -I$(LZ4_DIR) \
+	      -o $@ test/savegames_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread
+.PHONY: check-savegames
 
 # The frame for the launcher's card of a game with no art: written once, a
 # minute into play, never over one already there, and not before the minute

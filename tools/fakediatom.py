@@ -15,9 +15,13 @@ the root it is installed in:
   value), and a line "--" after them;
 - diatom-dies: a number, how many games it dies with as they load, before
   RUNNING; each takes one away;
+- diatom-refuses: a line, its answer to the next RUN in RUNNING's place, as
+  Diatom refuses a game or its core; it stays up, and the file is gone;
 - diatom-ends: how the games end instead of EXIT reason=user: "crash" (EXIT
   reason=crash, then gone, as a signal in a core), "gone" (no word at all, as
-  a kill), or "quit" (played until STOP comes, then as "crash");
+  a kill), or "quit" (played until STOP comes, then as "crash"),
+  or "vulkan" (as "crash", in the core's first Vulkan frame: only a game that
+  was not sent novulkan=1);
 - diatom-badpop: while it is there, SETPOP is answered with ERROR code=bad_pop,
   as when the menu sound's file is missing or damaged;
 - diatom-leaves: while it is there, a Diatom says READY and is gone;
@@ -79,7 +83,7 @@ def main():
         c.sendall(b'READY\tproto=14\tstate=idle\n')
         if (root / 'diatom-leaves').exists():
             return 0
-        buf, playing = b'', False
+        buf, playing, vulkan = b'', False, True
         while True:
             try:
                 got = c.recv(65536)
@@ -103,19 +107,27 @@ def main():
                         dies.write_text(str(left - 1))
                         c.sendall(b'ERROR\tcode=crash\tmsg=SIGSEGV\n')
                         os._exit(139)
+                    refuses = root / 'diatom-refuses'
+                    if refuses.exists():
+                        c.sendall(refuses.read_bytes() + b'\n')
+                        refuses.unlink()
+                        continue
                     with open(root / 'diatom-args.txt', 'a') as f:
                         for kv in line.split('\t')[1:]:
                             k, _, v = kv.partition('=')
                             f.write(f'--{k}\n{v}\n')
                         f.write('--\n')
-                    playing = True
+                    playing, vulkan = True, 'novulkan=1' not in line.split('\t')
                     c.sendall(b'RUNNING\n')
                 elif verb == 'SETIDLE' and playing or verb == 'STOP':
                     how = root / 'diatom-ends'
                     how = how.read_text() if how.exists() else ''
                     if how == 'quit' and verb == 'SETIDLE':
                         continue
-                    if how:
+                    if how == 'vulkan' and vulkan:
+                        c.sendall(b'EXIT\treason=crash\tsignal=SIGSEGV\tdraw=vulkan\n')
+                        os._exit(139)
+                    if how and how != 'vulkan':
                         if how != 'gone':
                             c.sendall(b'EXIT\treason=crash\tsignal=SIGSEGV\n')
                         os._exit(139)

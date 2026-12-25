@@ -586,6 +586,9 @@ bool plat_resident_crashed(void);   /* shared: resident.c */
 /* Whether the launcher asked the last game to stop (Quit, POWER, px2-open...):
  * one that then died on its way out did not stop by itself */
 bool plat_resident_stop_asked(void);   /* shared: resident.c */
+/* The last game's crash came as its core started on Vulkan, before its first
+ * frame: its next start is on OpenGL ES (src/vkstart.h) */
+bool plat_resident_vulkan_crashed(void);   /* shared: resident.c */
 /* Waits up to `max_ms` for no Diatom to be running (a crashed one still on
  * its way out); false when one still is */
 bool plat_resident_wait_gone(unsigned max_ms);   /* shared: resident.c */

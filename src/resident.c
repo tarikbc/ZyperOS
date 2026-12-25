@@ -630,6 +630,10 @@ static int d_got_running;
  * launcher once the wait says the game never started */
 static plat_start_error d_start_err;
 static int d_start_err_set;
+/* The last game's crash came in its Vulkan start (draw=vulkan) */
+static bool d_vk_crashed;
+
+bool plat_resident_vulkan_crashed(void) { return d_vk_crashed; }
 
 bool plat_resident_started(void)
 {
@@ -696,6 +700,15 @@ static void d_note_start_error(const char *line)
 	d_start_err_set = 1;
 }
 
+/* A crash line's draw=vulkan (diatom/src/crashline.h) */
+static void d_note_vulkan(const char *line)
+{
+	char draw[16];
+
+	d_field(line, "draw", draw, sizeof draw);
+	d_vk_crashed = !strcmp(draw, "vulkan");
+}
+
 bool plat_resident_start_error(plat_start_error *out)
 {
 	if (!d_start_err_set) return false;
@@ -718,6 +731,7 @@ bool plat_resident_send(const plat_game_run *run)
 	d_got_running = 0;
 	d_start_err_set = 0;
 	d_errcode[0] = '\0';
+	d_vk_crashed = false;
 	d_lock_asked = d_stop_asked = false;
 
 	{
@@ -1552,6 +1566,7 @@ static int diatom_wait(void)
 				if (strncmp(l, "EXIT\treason=user", 16) != 0)
 					fprintf(stderr, "diatom: %s\n", l);
 				d_crashed = strstr(l, "reason=crash") != NULL;
+				if (d_crashed) d_note_vulkan(l);
 				d_apply_levels();
 				/* The crashed one is on its way out, and its socket stays
 				 * open until it is gone. Kept, it is a resident that
@@ -1591,6 +1606,7 @@ static int diatom_wait(void)
 				if (!d_got_running && d_ends_start(code)) {
 					snprintf(d_errcode, sizeof d_errcode, "%s", code);
 					d_note_start_error(l);
+					d_note_vulkan(l);
 					/* On its way out, as EXIT reason=crash above: kept,
 					 * the next game was sent to a Diatom that was gone
 					 * and no new one was started */
