@@ -384,7 +384,7 @@ SDL_FRect panel_scaled(const SDL_Rect *q, float s);
  * clocks was never the two columns. It was the selected row against the rest,
  * and only one row is ever selected. */
 enum { MQ_SHELF, MQ_MENU, MQ_FIXED, MQ_NOTE0, MQ_NOTE1, MQ_VSCROLL,
-       MQ_HEAD, MQ_NP, MQ_SONG, MQ_SLOTS };
+       MQ_HEAD, MQ_NP, MQ_SONG, MQ_ROWS, MQ_SLOTS };
 unsigned mq_phase(int who, int key_a, int key_b);
 unsigned mq_row_phase(bool selected, const char *heading, int n, int sel);
 /* The last menu panel and its body (main.c) */
@@ -682,6 +682,11 @@ bool core_resume_fresh(const system_cfg *s, const char *romfile, const char *st)
 /* A DS game's resume made with another BIOS than this card gives DSperate
  * (src/dsbios.h): it starts from its own save instead, said */
 bool ds_bios_fresh(const system_cfg *s, const char *romfile, const char *st);
+/* A Game Boy Advance game's resume by the BIOS it was made with (src/gbabios.h):
+ * the Use BIOS its run needs, and whether it starts from its save instead */
+const char *gba_use_bios(const system_cfg *s);
+bool gba_bios_fresh(const system_cfg *s, const char *romfile, const char *st,
+                    char *use, size_t use_n);
 void ds_resume_record(const char *st, const char *lang, const struct stat *before,
                       bool had);
 bool two_screens(const system_cfg *s);
@@ -699,6 +704,7 @@ void anim_launch(app *a);
 bool up_read(const char *path, char *buf, size_t n);
 void up_first_line(const char *path, char *buf, size_t n);
 bool xs_before_game(app *a);
+bool xs_make_way(app *a);
 
 /* ---- what src/sysmenu_screen.c calls of the launcher's; each is described where it
  * is defined ---- */
@@ -737,6 +743,7 @@ extern const int AUTO_OFF[6];
 extern int g_saver_s;
 extern const int CHARGE_LIMITS[4];
 extern int g_charge_limit;
+extern int g_throttle_c;
 extern bool g_usb_auto;
 extern bool g_usb_host;
 extern bool g_up_test;

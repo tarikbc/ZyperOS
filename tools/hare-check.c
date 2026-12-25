@@ -73,6 +73,18 @@ static char *art_seen(const char *folder, const char *body, size_t *len,
 static int  g_sgdb_op = -1;
 static char g_sgdb_body[300];
 
+/* A private network's sign-in: what the hook was handed, and what it says */
+static char g_mesh_token[300];
+
+static bool mesh_token_seen(const char *text, char *why, size_t wn)
+{
+	if (strstr(text, "not one")) { snprintf(why, wn, "no token"); return false; }
+	snprintf(g_mesh_token, sizeof g_mesh_token, "%s", text);
+	return true;
+}
+
+static const char *mesh_state_said(void) { return "joining"; }
+
 static char *sgdb_seen(int op, const char *body, size_t n, size_t *len,
                        char *why, size_t wn)
 {
@@ -180,7 +192,7 @@ static int req(const char *method, const char *path, const char *cookie,
 {
 	struct sockaddr_in a;
 	struct timeval tv = { WAIT_MS / 1000, 0 };
-	char head[1024], resp[65536];
+	char head[8192], resp[65536];
 	size_t got = 0, sent = 0;
 	int fd, n, status = 0;
 
@@ -1117,6 +1129,87 @@ int main(void)
 		      "delete failed");
 	}
 
+	/* A name in letters of three bytes, as the page sends it: nine characters
+	 * a letter, so 80 letters are 720 in the URL and 240 on the card. The
+	 * query was cut at 511 characters and a new name at 254, and the file
+	 * was stored under what was left, with no extension, or refused with
+	 * nothing about its length (Board #306, 2026-12-22). */
+	printf("  a long Japanese name arrives whole, and one too long is said so:\n");
+	{
+		static char url[8000], enc[4][1200], name[4][600], p[1200], body[65536];
+		static const char *const LETTER[4] = { "\xe3\x81\x82", "\xe3\x81\x84", "\xe3\x81\x86", "\xe3\x81\x88" };
+		static const int LETTERS[4] = { 80, 80, 80, 90 };   /* the last over the 254 bytes a name has */
+		static const char *const MORE = "&size=3&mod=1766400000000&from=0";
+		struct stat st;
+		int i, k;
+
+		for (i = 0; i < 4; i++) {
+			enc[i][0] = name[i][0] = '\0';
+			for (k = 0; k < LETTERS[i]; k++) {
+				strcat(name[i], LETTER[i]);
+				sprintf(enc[i] + strlen(enc[i]), "%%%02X%%%02X%%%02X", (unsigned char)LETTER[i][0],
+				        (unsigned char)LETTER[i][1], (unsigned char)LETTER[i][2]);
+			}
+		}
+
+		snprintf(url, sizeof url, "/api/file?p=roms%%2FNES%%2F%s.nes%s", enc[0], MORE);
+		CHECK(req("PUT", url, g_cookie, "ROM", 3, NULL, 0) == 200, "an upload with 80 letters was refused");
+		snprintf(p, sizeof p, "%s/NES/%s.nes", g_roms, name[0]);
+		CHECK(stat(p, &st) == 0 && st.st_size == 3, "an upload with 80 letters is not there by its name");
+		snprintf(url, sizeof url, "/api/file?p=roms%%2FNES%%2F%s.nes", enc[0]);
+		CHECK(req("GET", url, g_cookie, NULL, 0, body, sizeof body) == 200 && !strcmp(body, "ROM"),
+		      "a file of 80 letters did not come back");
+
+		snprintf(url, sizeof url, "/api/rename?p=roms%%2FNES%%2F%s.nes&to=%s.nes", enc[0], enc[1]);
+		CHECK(post(url, g_cookie) == 200, "a new name of 80 letters was refused");
+		snprintf(p, sizeof p, "%s/NES/%s.nes", g_roms, name[1]);
+		CHECK(stat(p, &st) == 0, "a file renamed to 80 letters is not there by its name");
+
+		snprintf(url, sizeof url, "/api/mkdir?p=roms%%2FNES%%2F%s", enc[2]);
+		CHECK(post(url, g_cookie) == 200, "a folder of 80 letters was refused");
+		snprintf(url, sizeof url, "/api/move?p=roms%%2FNES%%2F%s.nes&to=roms%%2FNES%%2F%s", enc[1], enc[2]);
+		CHECK(post(url, g_cookie) == 200, "a move between names of 80 letters was refused");
+		snprintf(p, sizeof p, "%s/NES/%s/%s.nes", g_roms, name[2], name[1]);
+		CHECK(stat(p, &st) == 0, "a file moved into a folder of 80 letters is not there");
+		snprintf(url, sizeof url, "/api/list?p=roms%%2FNES%%2F%s", enc[2]);
+		CHECK(req("GET", url, g_cookie, NULL, 0, body, sizeof body) == 200 && strstr(body, name[1]),
+		      "a folder of 80 letters did not list its file");
+
+		/* 90 letters are 270 bytes: no name on the card. Said as that by
+		 * each way to make one, and nothing stored under a part of it. */
+		snprintf(url, sizeof url, "/api/file?p=roms%%2FNES%%2F%s.nes%s", enc[3], MORE);
+		CHECK(req("PUT", url, g_cookie, "ROM", 3, body, sizeof body) == 400 &&
+		      strstr(body, "\nthat name is too long"), "an upload with 90 letters said \"%s\"", body);
+		snprintf(url, sizeof url, "/api/file?p=roms%%2FNES%%2F%s.nes", enc[3]);
+		CHECK(req("PUT", url, g_cookie, "ROM", 3, body, sizeof body) == 400 &&
+		      strstr(body, "\nthat name is too long"), "a plain upload with 90 letters said \"%s\"", body);
+		snprintf(url, sizeof url, "/api/upload?p=roms%%2FNES%%2F%s.nes&size=3&mod=1766400000000", enc[3]);
+		CHECK(req("GET", url, g_cookie, NULL, 0, body, sizeof body) == 400 &&
+		      strstr(body, "\nthat name is too long"), "what is here of 90 letters said \"%s\"", body);
+		snprintf(url, sizeof url, "/api/mkdir?p=roms%%2FNES%%2F%s", enc[3]);
+		CHECK(req("POST", url, g_cookie, NULL, 0, body, sizeof body) == 400 &&
+		      strstr(body, "\nthat name is too long"), "a folder of 90 letters said \"%s\"", body);
+		snprintf(url, sizeof url, "/api/rename?p=roms%%2FNES%%2F%s&to=%s", enc[2], enc[3]);
+		CHECK(req("POST", url, g_cookie, NULL, 0, body, sizeof body) == 400 &&
+		      strstr(body, "\nthat name is too long"), "a new name of 90 letters said \"%s\"", body);
+		/* A name with a letter a card cannot store is a bad name, as before */
+		CHECK(req("POST", "/api/rename?p=roms/NES/Contra.nes&to=a%3Ab", g_cookie, NULL, 0, body, sizeof body) == 400 &&
+		      !strstr(body, "that name is too long"), "a colon was said to be too long");
+		{
+			DIR *d;
+			struct dirent *e;
+
+			snprintf(p, sizeof p, "%s/NES", g_roms);
+			d = opendir(p);
+			while (d && (e = readdir(d)))
+				CHECK(strncmp(e->d_name, LETTER[3], 3) != 0, "a cut name is on the card: %s", e->d_name);
+			if (d) closedir(d);
+		}
+
+		snprintf(url, sizeof url, "/api/delete?p=roms%%2FNES%%2F%s&all=1", enc[2]);
+		CHECK(post(url, g_cookie) == 200, "a folder of 80 letters was not deleted");
+	}
+
 	/* Drag and drop on the page (2026-11-13): an entry into a folder, a
 	 * sheet with its tracks, a disc set's folder whole; a name already in
 	 * the folder refuses the whole move; a folder never into itself, a root
@@ -1349,6 +1442,73 @@ int main(void)
 		      == 413 && g_sgdb_op == -1, "600 bytes were handed over as a key");
 		CHECK(get("/api/sgdb/other", g_cookie) == 404, "an unknown key route answered");
 		hare_set_sgdb(NULL);
+	}
+
+	/* A private network's sign-in (hare_only_mesh): the page and the token
+	 * alone, nothing of the card, and the token goes to the hook and no
+	 * further */
+	printf("  a private network's token, and nothing of the card with it:\n");
+	{
+		static const char token[] = "  0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcd9f\n";
+		static char big[600];
+		char resp[4096];
+
+		CHECK(get("/mesh", g_cookie) == 404, "the sign-in's page with no sign-in on the screen");
+		CHECK(req("POST", "/api/mesh/token", g_cookie, token, sizeof token - 1, resp, sizeof resp) == 404,
+		      "a token taken with no sign-in on the screen");
+		{
+			char p[512];
+
+			snprintf(p, sizeof p, "%s/mesh.html", g_web); mkfile(p, "<script src=\"/web/mesh.js\"></script>");
+			snprintf(p, sizeof p, "%s/mesh.js", g_web);   mkfile(p, "// mesh");
+		}
+		hare_set_mesh(mesh_token_seen, mesh_state_said);
+		hare_only_mesh(true);
+		CHECK(req("GET", "/mesh", NULL, NULL, 0, resp, sizeof resp) == 200 && strstr(resp, "mesh.js"),
+		      "the sign-in's page: %s", resp);
+		CHECK(req("GET", "/", NULL, NULL, 0, resp, sizeof resp) == 200 && strstr(resp, "mesh.js"),
+		      "the address alone is not the sign-in's page");
+		CHECK(get("/web/mesh.js", NULL) == 200 && get("/web/app.css", NULL) == 200 && get("/i18n.js", NULL) == 200,
+		      "the page's files");
+		CHECK(req("POST", "/api/mesh/token", NULL, token, sizeof token - 1, resp, sizeof resp) == 401 &&
+		      !g_mesh_token[0], "a token was taken without the PIN");
+		{
+			/* one under the code's key is more than a PIN: it comes first, so
+			 * a PIN read off the air finds the code scanned already */
+			static const char sealed[] = "1.00.00.00";
+
+			CHECK(req("POST", "/api/mesh/token", NULL, sealed, sizeof sealed - 1, resp, sizeof resp) == 200 &&
+			      !strcmp(g_mesh_token, sealed), "a sealed one waits for the PIN");
+			g_mesh_token[0] = '\0';
+		}
+		CHECK(get("/api/mesh", NULL) == 401, "the state was told without the PIN");
+		CHECK(req("POST", "/api/mesh/token", g_cookie, token, sizeof token - 1, resp, sizeof resp) == 200 &&
+		      !strcmp(g_mesh_token, token), "the token did not reach the hook as pasted");
+		CHECK(!strstr(resp, "0123456789abcdef"), "the reply carried the token: %s", resp);
+		CHECK(req("GET", "/api/mesh", g_cookie, NULL, 0, resp, sizeof resp) == 200 && strstr(resp, "joining"),
+		      "how the sign-in goes: %s", resp);
+		{
+			unsigned quiet;
+
+			usleep(120000);
+			CHECK(get("/api/mesh", g_cookie) == 200, "the state");
+			quiet = hare_quiet_ms();
+			CHECK(quiet >= 100, "the page asking how it goes counts as someone using it (%u ms)", quiet);
+		}
+		CHECK(req("POST", "/api/mesh/token", g_cookie, "not one", 7, resp, sizeof resp) == 400 &&
+		      strstr(resp, "no token"), "one that is none, and why: %s", resp);
+		memset(big, 'a', sizeof big);
+		g_mesh_token[0] = '\0';
+		CHECK(req("POST", "/api/mesh/token", g_cookie, big, sizeof big, resp, sizeof resp) == 413 &&
+		      !g_mesh_token[0], "600 bytes were handed over as a token");
+		CHECK(get("/api/mesh/other", g_cookie) == 404, "an unknown route answered");
+		CHECK(get("/api/list", g_cookie) == 404 && get("/api/list?p=roms", g_cookie) == 404 &&
+		      get("/api/file?p=roms/x", g_cookie) == 404 && get("/icons/NES.png", g_cookie) == 404 &&
+		      req("POST", "/api/mkdir?p=roms/New", g_cookie, "", 0, resp, sizeof resp) == 404,
+		      "the card was answered for in the sign-in");
+		hare_only_mesh(false);
+		hare_set_mesh(NULL, NULL);
+		CHECK(get("/api/list?p=roms", g_cookie) == 200 && get("/mesh", g_cookie) == 404, "File Transfer after it");
 	}
 
 	/* Music listed as the page draws it: an album marked as one with its

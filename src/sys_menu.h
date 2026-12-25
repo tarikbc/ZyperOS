@@ -67,6 +67,13 @@
  * after this long with nothing pressed on the shelf (src/saver.h, DESIGN.md
  * 11.37). Its value is the delay, in Auto Off's words, stepped round with
  * left and right the way Auto Off is, or off. On every device. */
+/* PM_THROTTLE is Slow Down At, under LED Lights and over Storage, the last of
+ * the rows about the handheld's own hardware: the temperature at which the
+ * kernel starts to slow the chip down to cool it, the device tree's (85 C)
+ * as it ships, or 5 or 10 C over it, stepped round as Charge Limit is, A
+ * opening the three with a note under them (src/throttle.h, DESIGN.md
+ * 11.23). Only where the profile has such a trip (no_throttle): the RK3326
+ * handhelds. */
 /* PM_LIGHTS is Side Lights, under Auto Off and Charge Limit: what the battery
  * lights show (src/sidelights.h), the other row about the battery, a page of
  * switches since the side lights lab (2026-11-06). Only where the device has
@@ -118,6 +125,10 @@
  * Its value is the state, never "On"; A opens its page. Only where the
  * image has Syncthing (no_sync); with no radio and no other network it stays
  * and says Needs Wi-Fi, and A says what it needs. */
+/* PM_MESH is Private Network, under Sync: the network of the player's own
+ * devices, reached from any Wi-Fi (DESIGN.md 11.88). Its value is the state;
+ * A opens its page, which says what it needs. Only where the image has the
+ * program of a service (no_mesh). */
 /* PM_FNSWITCH is FN Switch, under Sticks and over Power Button, with the
  * rows about the handheld's own controls: what the switch does while it is
  * on (src/fnswitch.h, DESIGN.md 11.82), Mute, Fast Forward, Night Mode,
@@ -131,10 +142,12 @@
  * where its tab's rows are, and into sys_menu_tab_of's switch, which the
  * compiler checks has every row (-Wswitch), and tools/menu-check.c that each
  * row is in a tab. */
-/* PM_POWER is Power Button, over Auto Off, the first of the rows about the
- * handheld going off: Press, POWER pressed turns it off, as it always has;
- * Hold, POWER held for one second (src/powerhold.h). Two choices, so A
- * switches it, as Left and Right do (1.0.6, asked for on the Discord). */
+/* PM_POWER is Power Button, over Auto Off: A opens its page, Turn On (how
+ * long POWER is held to start the handheld, where its power chip has a time
+ * to set: src/pwron.h) and Turn Off (Press, POWER pressed turns it off, as
+ * it always has, or Hold, POWER held for one second: src/powerhold.h, 1.0.6,
+ * asked for on the Discord). The row says no value: the page has two
+ * (1.1.3; until then the row was Turn Off's own, turned over in place). */
 /* PM_HOMESYS is Home Systems, under System Order: which shelves the home
  * shows, each system with games, Favorites, Recents and Collections (src/homesys.h). Its
  * value "All", or how many of them are on; A opens the page of switches
@@ -173,10 +186,10 @@ typedef enum {
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
-	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_USB, PM_SS, PM_RA,
+	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_MESH, PM_USB, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
-	PM_LIGHTS,
+	PM_LIGHTS, PM_THROTTLE,
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
 	/* Developer Mode, System's last row (Tarik, 2026-12-19: in System, no
 	 * value on a release image, where it only opens its page) */
@@ -211,7 +224,7 @@ typedef enum { PT_GAMES, PT_DISPLAY, PT_SOUND, PT_CONNECTIONS, PT_SYSTEM,
 #define SM_NOTE_W 760
 
 typedef enum {
-	SM_GAMES, SM_RANDOM, SM_CORE, SM_DSLANG, SM_SGB, SM_PACE, SM_SORT, SM_FAVFIRST, SM_VIEW,
+	SM_GAMES, SM_RANDOM, SM_CORE, SM_DSLANG, SM_SGB, SM_PACE, SM_COREOPTS_RESET, SM_SORT, SM_FAVFIRST, SM_VIEW,
 	SM_DISPLAY, SM_BORDER, SM_BORDER_COLOR, SM_SHADER, SM_STRENGTH, /* SM_BUTTONS, */ SM_BOXART,
 	SM_RESCAN, SM_ROWS
 } sm_row;
@@ -235,6 +248,13 @@ typedef enum {
 /* Recents' has a fifth, Card Picture (DESIGN.md 11.48): each card its cover,
  * as it ships, or the screen the game was left on */
 #define SM_RECENTS_ROWS (SM_FAV_ROWS + 1)
+
+/* All Games' menu (DESIGN.md 11.88): Favorites' rows, Search Games under
+ * Games (MENU's own, its results landing the cursor on the game here), and
+ * Favorites First, as a console's shelf has it: Games, Search Games, Random
+ * Game, Sort By, Favorites First, View */
+typedef enum { SMA_GAMES, SMA_SEARCH, SMA_RANDOM, SMA_SORT, SMA_FAVFIRST, SMA_VIEW } sm_all_row;
+#define SM_ALL_ROWS 6
 
 /* What the Screenshots shelf's menu is (DESIGN.md 11.68): Sort By, its
  * own three (sort.h's SORT_SHOTS_ORDERS), and View. No count, no Random
@@ -305,12 +325,20 @@ int sys_menu_coll_rows(bool inside, sm_coll_row *out);
  * (src/mp4look.h, Pinstripe by default), live only while the look is Cassette
  * (my pick in the Tape Styles lab, 2026-11-23).
  *
+ * Sleep Timer, under Shuffle All and on the same shelves (DESIGN.md 11.92):
+ * Off, 15, 30 or 60 minutes or End of Song, round either way and with A; its
+ * value the minutes it has left.
+ *
+ * Get Lyrics, under Album Art and on the same shelves (DESIGN.md 11.92): the
+ * words of the songs that have none, over Wi-Fi; gone with no Wi-Fi at all,
+ * as Album Art is.
+ *
  * View, under Sort By on every kind: the shelf's Covers, Grid or List, as a
  * system's View row, START's turn of it on the shelf (DESIGN.md 11.67); no
  * Video, which plays a game's snap. */
 typedef enum { SMM_COUNT, SMM_SHOW, SMM_SORT, SMM_SHUFFLE, SMM_LOOK, SMM_EQ, SMM_LOCK, SMM_ART,
-               SMM_RESCAN, SMM_QUIT, SMM_REPEAT, SMM_VIEW, SMM_TAPE } sm_mp4_row;
-#define SM_MP4_ROWS 13
+               SMM_RESCAN, SMM_QUIT, SMM_REPEAT, SMM_VIEW, SMM_TAPE, SMM_LYRICS, SMM_SLEEP } sm_mp4_row;
+#define SM_MP4_ROWS 15
 
 /* MP4's rows in order, for the kind its shelf shows - 0 music, 1 books,
  * 2 videos, mp4lib.h's ml_kind, and 3 all of them with music among them
@@ -328,10 +356,11 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 was
  * room again. The two accounts in Connections made 47, and 48 is room again.
  * Report a Bug in About (1.1.2) made 49, and 52 is room again; Test This
- * Build and Suggest an Idea (1.1.2) made 51.
+ * Build and Suggest an Idea (1.1.2) made 51. Slow Down At made 52, and 56 is
+ * room again.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
-#define MENU_MAX_ROWS 52
+#define MENU_MAX_ROWS 56
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -371,7 +400,7 @@ _Static_assert(MENU_MAX_ROWS >= SM_ROWS, "MENU_MAX_ROWS < SM_ROWS");
  * handler. Beside the rows rather than in them: a field on menu_row would
  * have every { label, value, live } initializer warn under -Wextra. */
 typedef struct {
-	char a[24], b[CFG_STR], c[16], d[40], e[8], ch[40], sv[16];
+	char a[24], b[CFG_STR], c[16], d[40], e[8], ch[40], sv[16], th[8];
 	/* the two accounts' values: Linked as and the name */
 	char ss[96], ra[96];
 	unsigned char sound[MENU_MAX_ROWS];
@@ -394,6 +423,7 @@ typedef struct {
 	bool coll;               /* or Collections; see SM_COLL_ROWS */
 	bool shots;              /* or Screenshots; see SM_SHOT_ROWS */
 	bool recents;            /* or Recents, whose fifth row is Card Picture */
+	bool all;                /* or All Games; see SM_ALL_ROWS */
 	bool recents_screen;     /* and its value Last Screen, not Cover */
 	/* Card Picture's two, as a list with a picture (A opens it) */
 	const struct menu_choice *pic_choice;
@@ -410,6 +440,7 @@ typedef struct {
 	const char *mp4_tape;   /* Tape Style's value: the style that is on */
 	bool mp4_tape_live;     /* and the look is Cassette, so it does something */
 	const char *mp4_repeat; /* videos' Repeat, as its row says it */
+	const char *mp4_sleep;  /* the Sleep Timer's value: Off, the minutes left, End of Song */
 
 	/* What the device HAS, rather than what state it is in. A radio that is
 	 * merely off keeps its rows, saying "needs Wi-Fi", because turning it on
@@ -459,6 +490,9 @@ typedef struct {
 	/* No charge limit on this device's charger (plat_charge_limit_supported),
 	 * so no Charge Limit row, as no_lights is for Side Lights */
 	bool        no_charge_limit;
+	/* No slow-down trip a row can move (the profile's throttle), so no Slow
+	 * Down At row, as no_lights is for Side Lights */
+	bool        no_throttle;
 	/* The Pixel 2's USB port powers an accessory only when told (plastron's
 	 * usbrole, src/usbpower.h): USB Accessories, Ask or Automatic, under
 	 * File Transfer; no row where nothing decides that (the Brick). And
@@ -537,9 +571,11 @@ typedef struct {
 	const char *names;
 	const char *battery;    /* the corner's battery: Bars (default), Percentage or Time Left */
 	int         auto_off;    /* seconds, 0 for off */
-	bool        power_hold;  /* Power Button is Hold; false, Press */
 	int         saver;       /* the screensaver's delay, seconds, 0 for off */
 	int         charge_limit;   /* percent, 0 for Off */
+	/* Slow Down At's degrees C (src/throttle.h), its value as "85°C"; 0
+	 * for no value, which the launcher never leaves where the row is */
+	int         throttle;
 	/* Side Lights: side_lights_value's, "All on", "3 on" or "Off". NULL
 	 * reads All on, the default. A label, for the reason appearance is one. */
 	const char *lights;
@@ -578,6 +614,9 @@ typedef struct {
 	bool        no_sync;
 	const char *sync;
 	bool        sync_dead;
+	/* Private Network: whether the image has a service for it, and the state */
+	bool        no_mesh;
+	const char *mesh;
 	/* FN Switch: the job's name, fns_job_name's; NULL reads Nothing. And
 	 * no switch on the handheld (plat_has_fn_switch): no row */
 	const char *fnswitch;
@@ -611,6 +650,10 @@ typedef struct {
 	 * pace line in systems.cfg (src/pacing.h): "Smooth" or "Exact". NULL:
 	 * no such row. */
 	const char *pace;
+	/* Reset Core Settings, under them (DESIGN.md 11.65): live while the
+	 * core the system's games run on has picks of the player's for it
+	 * (coreopts_shelf_picks), quiet and passed by the cursor otherwise */
+	bool        coreopts_own;
 	int         game_count;
 	const char *dmode;
 	/* Border's value under Display (src/border.h) while the display mode
@@ -739,8 +782,9 @@ int sys_menu_lights_rest_rows(side_lights on, const char *const *zone_names, int
 /* ...or, where the lights are one LED whose tree names its colours
  * (src/sidelights.h, side_one_read), a rule and Color (`colors`' low or
  * high one, as the setting has it, side_one_name: "Green or Blue" where
- * the board's low colour is not known), stepped by Left, Right or A between
- * the two. `ids` gets LR_ONE for Color, LR_NONE for the rule. Returns how
+ * the board's low colour is not known; or Off, where the light can go dark),
+ * stepped by Left or Right through what the light can show (A turns two
+ * over and opens three's list). `ids` gets LR_ONE for Color, LR_NONE for the rule. Returns how
  * many rows, at most LIGHTS_REST_ROWS. */
 int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int *ids);
 
@@ -760,8 +804,12 @@ typedef struct {
 	/* The card has a screenshot (shelf_shots_have): Screenshots has its row */
 	bool shots;
 } homesys_ui;
-/* The groups' rows first: Favorites, Recents, Collections and Screenshots */
-#define HS_GROUPS 4
+/* The groups' rows first: Favorites, Recents, Collections, Screenshots and
+ * All Games (DESIGN.md 11.88), in the home's order. Home Systems' value
+ * counts the first four and the systems: All Games is Off as it ships, so a
+ * new card's value is All, as before it came (my pick in its lab). */
+#define HS_GROUPS 5
+#define HS_COUNTED 4
 #define HS_ROWS (CFG_MAX_SYSTEMS + HS_GROUPS + 4)
 int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids);
 

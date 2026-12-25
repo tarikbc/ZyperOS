@@ -56,6 +56,8 @@ typedef enum {
 	 * it in **meta** **text-soft** with a mark before it; each cut to the
 	 * page's side (the Scraper) */
 	DS_HEAD_SUB,
+	/* ...the line under it what went wrong, in **warning** */
+	DS_HEAD_SUB_WARN,
 } ds_head_style;
 
 /* The heading. `sub` and `mark` (a ui_glyph, UI_GLYPH_COUNT for none) are

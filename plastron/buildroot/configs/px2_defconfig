@@ -40,6 +40,7 @@ BR2_LINUX_KERNEL_NEEDS_HOST_LIBELF=y
 
 # Access over the USB cable
 BR2_PACKAGE_DROPBEAR=y
+BR2_PACKAGE_DROPBEAR_LOCALOPTIONS_FILE="$(BR2_EXTERNAL_PX2_PATH)/board/zyperos/dropbear-localoptions.h"
 
 # Images: FAT boot partition and one card image (see genimage.cfg); the root
 # is the squashfs below. No ext4 root any more: nothing has read rootfs.ext4
@@ -150,6 +151,9 @@ BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
 # Sync's engine (MENU > Connections > Sync, src/syncd.h): Syncthing, which
 # the launcher runs only while Sync is on and never during a game
 BR2_PACKAGE_SYNCTHING=y
+# Private Network's Meshnet program (MENU > Connections > Private Network,
+# meshnet/), which the launcher runs only once a player signed in
+BR2_PACKAGE_ZYPER_MESHNET=y
 # And the wireless regulatory database, so the adapter follows the country's
 # rules rather than the kernel's conservative world ones (the kernel takes it
 # unsigned: linux-px2.config)

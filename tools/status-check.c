@@ -397,6 +397,37 @@ static void marks(int theme)
 	CK(is(at(x0, 53.5, 15.5), th->text_soft), "its tip at the row's right end");
 	CK(clear(at(0, 27.5, 15.5)), "nothing in a gap");
 
+	/* Private Network: three devices, each joined to both others, 30 wide,
+	 * directly left of the fan and right of the headphones; in text-soft
+	 * connected, unlit while it connects, in warning when it is lost */
+	m = (status_marks){ .wifi = 3, .phones = true, .batt = -1, .mesh = STATUS_MESH_UP };
+	draw(&m, theme, theme ? "dark-mesh" : "light-mesh");
+	CK(status_marks_width(&m) == 30 + 15 + 30 + 15 + 45, "headphones, the network and the fan are 135 wide");
+	x0 = 30 + 15;
+	CK(is(at(x0, 15.5, 6.5), th->text_soft), "the device at the top, in text-soft");
+	CK(is(at(x0, 5.5, 24.5), th->text_soft) && is(at(x0, 24.5, 24.5), th->text_soft), "and the two under it");
+	CK(is(at(x0, 10.5, 14.5), th->text_soft) && is(at(x0, 19.5, 14.5), th->text_soft) &&
+	   is(at(x0, 15.5, 24.5), th->text_soft), "joined, each to both others");
+	CK(clear(at(x0, 15.5, 18.5)), "air between them");
+	CK(clear(at(x0, 37.5, 15.5)), "nothing in the gap");
+	CK(is(at(x0 + 30 + 15, 22.5, 25.5), th->text_soft), "the fan 15 after it");
+	m.mesh = STATUS_MESH_WAIT;
+	draw(&m, theme, theme ? "dark-mesh-wait" : "light-mesh-wait");
+	CK(is(at(x0, 15.5, 6.5), th->track), "unlit while it connects");
+	m.mesh = STATUS_MESH_LOST;
+	draw(&m, theme, theme ? "dark-mesh-lost" : "light-mesh-lost");
+	CK(is(at(x0, 15.5, 6.5), th->warning), "in warning when it is lost");
+	m.mesh = STATUS_MESH_NONE;
+	CK(status_marks_width(&m) == 30 + 15 + 45, "off: no mark and no room");
+
+	/* every mark at once, the longest time left and a full battery on the
+	 * cable: the top bar's buffer (STATUS_MARKS_MAX) holds it, for it draws
+	 * no mark at all when it does not */
+	m = (status_marks){ .wifi = 3, .bt = true, .batt = 100, .charging = true, .num = digits(38), .pct_w = STATUS_PCT_MAX,
+	                    .xfer = true, .sync = STATUS_SYNC_RING, .phones = true, .usb = true, .update = true,
+	                    .tether = true, .muted = true, .card2 = true, .mesh = STATUS_MESH_UP };
+	CK(status_marks_width(&m) <= STATUS_MARKS_MAX, "every mark at once is %d wide, over %d", status_marks_width(&m), STATUS_MARKS_MAX);
+
 	/* the mute switch down: the crossed speaker between the fan and the
 	 * battery, 33 wide, in text-soft, and the battery 15 after it */
 	m = (status_marks){ .wifi = STATUS_WIFI_NONE, .batt = 82, .muted = true };

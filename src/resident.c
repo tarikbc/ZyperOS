@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The Diatom transport: the launcher's side of the socket to the resident
  * emulator. Nothing in it knows which device it runs on. */
+#include "gamestall.h"
 #include "device.h"
 #include "fnswitch.h"   /* the FN switch: read in the game's wait, its Fast Forward at RUN */
 #include "i18n.h"
@@ -73,6 +74,25 @@ static void dclose(void)
 	dused = 0;
 }
 
+/* Diatom is gone, but what it said before it went may still wait to be read:
+ * a core that dies as its game loads says ERROR code=crash and the socket
+ * closes behind it, while the launcher still sends the levels or draws the
+ * loading picture. Its lines are kept for dline, and the next connection
+ * starts without them (dconnect). */
+static void dgone(void)
+{
+	while (dsock >= 0 && dused < sizeof dbuf) {
+		struct pollfd p = { dsock, POLLIN, 0 };
+		ssize_t n;
+
+		if (poll(&p, 1, 0) <= 0) break;
+		if ((n = read(dsock, dbuf + dused, sizeof dbuf - dused)) <= 0) break;
+		dused += (size_t)n;
+	}
+	if (dsock >= 0) close(dsock);
+	dsock = -1;
+}
+
 /* The next RUN's own keys, and the stylus and the swap Diatom reports. See
  * platform.h. */
 /* RUN's keys beyond the usual: power, controller, stick, a DS game's
@@ -80,10 +100,18 @@ static void dclose(void)
 static char d_run_keys[1536];
 static char d_map[256];          /* plat_resident_map, for the next RUN */
 static char d_opt[128];         /* plat_resident_opt, "key\tvalue=..." */
+/* The state a game was to go on from that its core refused (Diatom's
+ * REFUSED, plat_resident_refused): taken by dline from wherever it comes */
+static char d_refused[1024];
 static bool d_stylus, d_swap;
 /* The game's core asked for the motor, as its last PAUSED said (rumble=1):
  * the in-game Controls tab's Rumble row. Off at every RUN. */
 static bool d_rumble_asked;
+
+/* The launcher has asked the game to stop: every way it does so is this line */
+static bool d_stop_asked;
+
+bool plat_resident_stop_asked(void) { return d_stop_asked; }
 
 static bool dsend(const char *fmt, ...)
 {
@@ -98,12 +126,31 @@ static bool dsend(const char *fmt, ...)
 	if (n < 0) return false;
 	if (n >= (int)sizeof line - 1) n = (int)sizeof line - 2;
 	if (n == 0 || line[n - 1] != '\n') line[n++] = '\n';
+	if (n == 5 && !memcmp(line, "STOP", 4)) d_stop_asked = true;
 	/* send and MSG_NOSIGNAL, not write. Nothing in this process ignores
 	 * SIGPIPE, so a write into a connection Diatom had closed - it restarted,
 	 * or a newer client displaced this one - killed the launcher outright,
 	 * and launch.sh had to bring it back. A closed socket is an answer here,
 	 * not a crash: the next call connects again. */
-	if (send(dsock, line, (size_t)n, MSG_NOSIGNAL) != n) { dclose(); return false; }
+	if (send(dsock, line, (size_t)n, MSG_NOSIGNAL) != n) { dgone(); return false; }
+	return true;
+}
+
+/* Diatom's REFUSED, first in the buffer: kept in d_refused and taken out.
+ * Said once, as a game starts, before or after its RUNNING by the core, so
+ * no wait that reads lines has to know it: dline and dpeek never give it. */
+static bool d_refused_take(void)
+{
+	char *nl = memchr(dbuf, '\n', dused);
+	size_t len;
+
+	if (!nl || dused < 13 || strncmp(dbuf, "REFUSED\tpath=", 13)) return false;
+	len = (size_t)(nl - dbuf) - 13;
+	if (len >= sizeof d_refused) len = sizeof d_refused - 1;
+	memcpy(d_refused, dbuf + 13, len);
+	d_refused[len] = '\0';
+	memmove(dbuf, nl + 1, dused - (size_t)(nl - dbuf) - 1);
+	dused -= (size_t)(nl - dbuf) + 1;
 	return true;
 }
 
@@ -113,10 +160,12 @@ static char *dline(int timeout_ms)
 	static char out[2048];
 
 	for (;;) {
-		char *nl = memchr(dbuf, '\n', dused);
 		struct pollfd p = { dsock, POLLIN, 0 };
 		ssize_t n;
+		char *nl;
 
+		while (d_refused_take()) { }
+		nl = memchr(dbuf, '\n', dused);
 		if (nl) {
 			size_t len = (size_t)(nl - dbuf);
 			if (len >= sizeof out) len = sizeof out - 1;
@@ -142,6 +191,7 @@ static const char *dpeek(int timeout_ms)
 		struct pollfd p = { dsock, POLLIN, 0 };
 		ssize_t n;
 
+		while (d_refused_take()) { }
 		if (memchr(dbuf, '\n', dused)) return dbuf;
 		if (dsock < 0) return NULL;
 		if (poll(&p, 1, timeout_ms) <= 0) return NULL;
@@ -248,7 +298,9 @@ static bool dconnect(void)
 	memset(&a, 0, sizeof a);
 	a.sun_family = AF_UNIX;
 	snprintf(a.sun_path, sizeof a.sun_path, "%s", path);
-	if (connect(dsock, (struct sockaddr *)&a, sizeof a) != 0) { dclose(); return false; }
+	/* A connection refused leaves the last one's lines to be read (dgone) */
+	if (connect(dsock, (struct sockaddr *)&a, sizeof a) != 0) { close(dsock); dsock = -1; return false; }
+	dused = 0;
 
 	while ((l = dline(400))) {
 		if (strncmp(l, "READY", 5) == 0) {
@@ -311,6 +363,20 @@ bool plat_resident_wait_gone(unsigned max_ms)
  * for GET_LANGUAGE at its load; a new process is how they follow MENU >
  * Language. launch_screen.c's respawn_resident is the same start, after a
  * game or a crash. */
+/* The last Diatom started here, and when. How long it may take to answer:
+ * cold it takes well under a second on the slowest handheld; this is for a
+ * card that is slow to read, and is only spent while the process is there. */
+#define RESIDENT_START_MS 10000
+static long d_started;
+static unsigned d_started_at;
+
+/* It is there and still within its time: starting, not stuck */
+static bool d_starting(void)
+{
+	return d_started > 0 && plat_now_ms() - d_started_at < RESIDENT_START_MS &&
+	       kill((pid_t)d_started, 0) == 0;
+}
+
 void plat_resident_restart(void)
 {
 	char elf[512], save[512], bios[512], cores[512];
@@ -321,6 +387,7 @@ void plat_resident_restart(void)
 
 	pid = diatom_pid();
 	dclose();
+	d_started = 0;
 	if (pid > 0) {
 		kill(pid, SIGTERM);
 		if (!plat_resident_wait_gone(3000)) {
@@ -346,6 +413,8 @@ void plat_resident_restart(void)
 	argv[10] = (char *)lang_code(i18n_lang());
 	argv[11] = NULL;
 	started = plat_spawn_detached_pid(argv, NULL, P_ROOT);
+	d_started = started;
+	d_started_at = plat_now_ms();
 	if (started <= 0)
 		fprintf(stderr, "resident emulator: would not restart: %s\n",
 		        strerror(errno));
@@ -369,10 +438,23 @@ bool plat_resident_await(unsigned max_ms, unsigned *waited_ms)
 
 	*waited_ms = 0;
 	while (!dconnect()) {
-		if (plat_now_ms() - t0 >= max_ms || !diatom_running()) return false;
+		if (!d_starting() && (plat_now_ms() - t0 >= max_ms || !diatom_running())) return false;
 		usleep(20000);
 	}
 	*waited_ms = plat_now_ms() - t0;
+	return true;
+}
+
+bool plat_resident_start(void)
+{
+	unsigned waited;
+
+	plat_resident_restart();
+	if (!plat_resident_await(0, &waited)) {
+		fprintf(stderr, "resident emulator: the new one does not answer\n");
+		return false;
+	}
+	fprintf(stderr, "resident emulator: the new one answered after %u ms\n", waited);
 	return true;
 }
 
@@ -514,7 +596,7 @@ bool plat_resident_load_over(void)
 		if (dused >= sizeof dbuf || poll(&p, 1, 0) <= 0) break;
 		n = read(dsock, dbuf + dused, sizeof dbuf - dused);
 		if (n <= 0) {
-			dclose();
+			dgone();
 			return true;
 		}
 		dused += (size_t)n;
@@ -573,17 +655,25 @@ static void d_field(const char *line, const char *key, char *out, size_t n)
 	out[len] = '\0';
 }
 
+/* The code of the ERROR that came before RUNNING for the game last sent
+ * ("crash", "rom_unreadable", "bios_missing", "core_load"...), "" for none */
+static char d_errcode[24];
+
+const char *plat_resident_error(void) { return d_errcode; }
+
 /* An ERROR line that came before RUNNING: a core that would not load says
- * why (code=core_load, diatom/src/corefail.h) and the launcher keeps it for
- * the shelf to say. Any other refusal is left to the log. */
+ * why (code=core_load, diatom/src/corefail.h), and so does a game whose zip
+ * is damaged (code=rom_unreadable, why=damaged), and the launcher keeps it
+ * for the shelf to say. Any other refusal is left to the log. */
 static void d_note_start_error(const char *line)
 {
 	plat_start_error e;
 
 	memset(&e, 0, sizeof e);
 	d_field(line, "code", e.code, sizeof e.code);
-	if (strcmp(e.code, "core_load") != 0) return;
 	d_field(line, "why", e.why, sizeof e.why);
+	if (strcmp(e.code, "core_load") != 0 &&
+	    (strcmp(e.code, "rom_unreadable") != 0 || strcmp(e.why, "damaged") != 0)) return;
 	d_field(line, "name", e.name, sizeof e.name);
 	d_field(line, "version", e.version, sizeof e.version);
 	d_field(line, "msg", e.core, sizeof e.core);
@@ -612,7 +702,8 @@ bool plat_resident_send(const plat_game_run *run)
 	 * menu and the answer must survive those. */
 	d_got_running = 0;
 	d_start_err_set = 0;
-	d_lock_asked = false;
+	d_errcode[0] = '\0';
+	d_lock_asked = d_stop_asked = false;
 
 	{
 		char *l;
@@ -1048,6 +1139,14 @@ void plat_resident_opt(const char *key, const char *value)
 		d_opt[0] = '\0';
 }
 
+bool plat_resident_refused(char *out, size_t n)
+{
+	if (!d_refused[0]) return false;
+	snprintf(out, n, "%s", d_refused);
+	d_refused[0] = '\0';
+	return true;
+}
+
 bool plat_resident_rumble_asked(void) { return d_rumble_asked; }
 bool plat_resident_stylus(void) { return d_stylus; }
 void plat_resident_note_stylus(bool on) { d_stylus = on; }
@@ -1285,6 +1384,7 @@ static int diatom_wait(void)
 {
 	int sent_stop = 0;
 	unsigned stop_at = 0, start = plat_now_ms();
+	gamestall stall;
 	int autostop_s = getenv("ZYPEROS_AUTOSTOP_S") ? atoi(getenv("ZYPEROS_AUTOSTOP_S")) : 0;
 	/* Stale presses drained; but a hold that comes due here is the hold, and
 	 * one under way goes on, so Diatom is told of it. A press with music
@@ -1297,11 +1397,12 @@ static int diatom_wait(void)
 	d_hold_told = false;
 	d_power_hold(power);
 	d_crashed = false;
+	gamestall_begin(&stall);
 
 	for (;;) {
 		char *l;
 
-		if (dsock < 0) return RES_DEAD;
+		if (dsock < 0 && !memchr(dbuf, '\n', dused)) return RES_DEAD;
 		/* THE MUTE SWITCH IS READ DURING A GAME TOO, and this is the half
 		 * that matters: a player reaching for it is almost always reaching
 		 * for it because a game is loud. plat_input_poll is not called from
@@ -1469,7 +1570,12 @@ static int diatom_wait(void)
 				 * engine in-kernel, and the supervisor powered the device
 				 * off. */
 				if (!d_got_running) {
+					d_field(l, "code", d_errcode, sizeof d_errcode);
 					d_note_start_error(l);
+					/* On its way out, as EXIT reason=crash above: kept,
+					 * the next game was sent to a Diatom that was gone
+					 * and no new one was started */
+					if (!strcmp(d_errcode, "crash")) dclose();
 					return RES_DEAD;
 				}
 			}
@@ -1479,6 +1585,10 @@ static int diatom_wait(void)
 		/* The launcher's own slice of the game session. Bounded work only -
 		 * see plat_resident_on_tick. */
 		if (d_on_tick) d_on_tick();
+		/* A game whose Diatom stopped while it runs: where, into the log
+		 * once, written to the card (src/gamestall.h); not while it is
+		 * being stopped */
+		if (!sent_stop && d_got_running) gamestall_watch(&stall, diatom_pid(), plat_now_ms());
 
 		/* A press, or a hold done (MENU > Power Button) */
 		power = device_power_pressed() || power;

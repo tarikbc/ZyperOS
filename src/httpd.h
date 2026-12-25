@@ -125,6 +125,10 @@ void httpd_drop(httpd_req *r);
  * Eject, src/hare.c). Not from inside the handler. */
 void httpd_each(void (*fn)(httpd_req *r, void *ctx), void *ctx);
 
+/* Every connection's end, its socket still open: who it was with, and for how
+ * long. NULL for nobody. Not for one handed over (httpd_reply_upgrade). */
+void httpd_on_close(void (*fn)(int fd, const char *peer, unsigned open_ms));
+
 /* Setting the response. Exactly one of these, on the last call.
  *
  * httpd_reply copies `body`, so the caller keeps ownership of whatever it

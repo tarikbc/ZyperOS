@@ -7,4 +7,8 @@ CHECKS += check-gauge-run
 #| when full, green again without the word, red from the start when the card says so, a part from
 #| the FIFO (files moving) in green on the red, and the colour at rest left on the light at a
 #| shutdown's TERM; on a clone's node, which names no colours, dark at rest whatever the card says,
-#| lit while it charges; and dark at rest where the node names one colour only; Linux only
+#| lit while it charges; on the R36 Ultra's, red and blue each an LED of its own, the blue lit
+#| whenever the red is not; on the trees whose light can go dark, `one=off` (Color on Off) dark at
+#| rest at once and from the start with each part as ever, on a tree that names blue alone each part
+#| on the blue too, on one that names red alone dark as it ships, and on the genuine R36S's green
+#| whatever the card says; and dark at rest where the node names one colour only; Linux only

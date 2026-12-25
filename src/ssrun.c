@@ -12,6 +12,7 @@
 
 #include "ssrun.h"
 #include "card2io.h"
+#include "wipe.h"
 
 #include "artscrape.h"
 #include "artshrink.h"
@@ -95,7 +96,7 @@ static bool start_ask(uint32_t crc)
 		return false;
 	remove(SS_TMP);
 	ok = net_get_async(url, SS_TMP, SS_WAIT_S);
-	memset(url, 0, sizeof url);          /* it carried both credentials */
+	wipe(url, sizeof url);          /* it carried both credentials */
 	return ok;
 }
 
@@ -409,7 +410,7 @@ static int run_step(void)
 		art_shrink(g_run.dest);
 		/* Where it came from, for the game's Cover and Video page */
 		{
-			art_source as = { AS_SS, AK_BOX, "", "" };
+			art_source as = { .src = AS_SS, .kind = AK_BOX };
 
 			snprintf(as.region, sizeof as.region, "%s", g_run.got.art_region);
 			artsrc_set(g_run.folder, g_run.stem, &as);

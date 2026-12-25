@@ -1063,7 +1063,8 @@ static unsigned g_net_due;      /* one to ask about on the shelf, 0 none */
 static void host_phone_follow(void)
 {
 	static char last[64];
-	static bool acted;                  /* plat_phone_link set it up */
+	static bool acted = true;           /* plat_phone_link set it up; true at first, as the
+	                                     * launcher before this one may have (a port ran) */
 	char ifname[32], ip[64];
 	unsigned idx;
 
@@ -1093,7 +1094,8 @@ void phone_link_follow(void)
 {
 	static unsigned looked;
 	static char last[64];
-	static bool acted;                  /* plat_phone_link set it up */
+	static bool acted = true;           /* plat_phone_link set it up; true at first, as the
+	                                     * launcher before this one may have (a port ran) */
 	static bool via;                    /* the route out was the phone's */
 	unsigned now = plat_now_ms();
 	char ifname[32], ip[64];
@@ -1200,6 +1202,25 @@ void power_follow(void)
 			redraw_now();
 		}
 		g_usb_wait = 0;
+		/* The accessory powered when the handheld turned off, powered
+		 * again: a Wi-Fi adapter left in is On at the next start too */
+		{
+			static usbpower_kept kept;
+			static bool begun;
+
+			if (!begun) { begun = true; kept.kept = g_usb_kept; g_usb_kept = false; }
+			switch (usbpower_kept_step(&kept, &p, kept.asked && !usbport_free(), now - t_boot0)) {
+			case USBPOWER_KEPT_ON:
+				fprintf(stderr, "usb: an accessory was powered at the last power-off: powered again\n");
+				plat_usb_host_demand(true);
+				break;
+			case USBPOWER_KEPT_OFF:
+				fprintf(stderr, "usb: nothing on the port: its power off again\n");
+				plat_usb_host_demand(false);
+				break;
+			default: break;
+			}
+		}
 		return;
 	}
 	{
