@@ -35,6 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+import scratch  # noqa: E402
 
 PORTS = '/mnt/SDCARD/Roms/Ports/'
 START = 'port: ' + PORTS + '%s (the in-game menu, PRT)\n'
@@ -111,7 +112,7 @@ def main():
         return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-port-closed-'))
+    tmp = Path(scratch.folder('zyperos-port-closed-'))
     card, flags = tmp / 'card', tmp / 'flags'
     flags.mkdir()
     rs.portdocs_card(card)
