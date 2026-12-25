@@ -2359,7 +2359,14 @@ bool plat_usb_link(int op)
 #else
 	on = gadget_link(op);
 #endif
-	if (op == 1 && on && gadget_idle() && netdev_missing()) net_ask(NET_UP);
+	/* The first time with the address there too: a launcher that ended
+	 * between the two leaves the address and no udhcpd */
+	if (op == 1 && on && gadget_idle()) {
+		static bool looked;
+
+		if (netdev_missing() || !looked) net_ask(NET_UP);
+		looked = true;
+	}
 	/* let go: usb0 down, its address off and udhcpd stopped
 	 * (cable_netdev_down), so a gadget usbrole binds at the next computer's
 	 * power finds no network of a past answer; Developer Mode's boot bind,

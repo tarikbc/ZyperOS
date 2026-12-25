@@ -220,6 +220,13 @@ void dev_ssh_tick(void)
 	wip[0] = '\0';
 	f.radio = g_dv.radio = sshlink_radio(ifn, sizeof ifn, wip, f.over_wifi ? sizeof wip : 0);
 	f.cable_spent = false;                   /* sshlink_step's to say */
+	/* Looked at only while the cable's SSH waits to start */
+	f.cable_no_addr = false;
+	if (f.cable && !g_dv.run && !g_dv.spent && !f.radio) {
+		char has[64];
+
+		f.cable_no_addr = !sshlink_if_addr("usb0", has, sizeof has) || strcmp(has, plat_cable_addr());
+	}
 	/* The Link Cable's network is the game's alone: SSH over Wi-Fi and its
 	 * name end while the link holds the radio, and come back after */
 	f.link = link_holds_radio();

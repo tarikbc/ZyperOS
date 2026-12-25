@@ -152,6 +152,9 @@ typedef struct {
 	bool cable_spent;   /* the cable's SSH already ran for this plug: a
 	                     * lockout, or a radio that ended it, holds until
 	                     * the cable comes out */
+	bool cable_no_addr; /* usb0 does not have the address yet, which the
+	                     * launcher's network thread puts there: the cable's
+	                     * SSH waits for it */
 	bool link;          /* the Game Boy's Link Cable holds the radio for its
 	                     * own network (src/link.h's link_holds_radio): no
 	                     * SSH over Wi-Fi there, as if there were no radio.
