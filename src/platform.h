@@ -75,6 +75,12 @@
 
 /* launch.sh polls for this and powers the device down when it appears. */
 #define ZYPEROS_POWEROFF_FLAG "/tmp/zyperos_poweroff"
+/* There from the moment a power-off begins (POWER over a game, which then
+ * saves) and not only once it is asked of launch.sh: plastron's hwdog, which
+ * turns the handheld off when POWER is held, gives it more time then
+ * (hwdog.c's ENDING). Written by plat_ending and launch.sh's port_power,
+ * nothing else; taken away as the launcher starts. */
+#define ZYPEROS_ENDING_FLAG "/run/zyperos-ending"
 /* And restarts it with this one: System Update's Restart Now, which the next
  * start's switch (docs/updates.md) is waiting for. */
 #define ZYPEROS_REBOOT_FLAG "/tmp/zyperos_reboot"
@@ -644,6 +650,8 @@ bool plat_resident_options(void (*fn)(const char *line, void *ctx), void *ctx,
                            int timeout_ms);   /* shared: resident.c */
 
 void plat_request_poweroff(void);   /* shared: platform.c */
+/* A power-off has begun, or is over without one (ZYPEROS_ENDING_FLAG) */
+void plat_ending(bool on);          /* shared: platform.c */
 void plat_request_reboot(void);   /* shared: platform.c */
 
 /* The two level scales, stated once. ZyperOS shares them verbatim with

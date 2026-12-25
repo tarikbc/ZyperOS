@@ -14,3 +14,26 @@ config BR2_PACKAGE_HWDOG
 	  a note of how a session ended where a reset leaves it (the
 	  A133's RTC registers) and says the last one at the next start.
 	  zytest=hang or zytest=stall on the kernel's line tests the chain.
+
+config BR2_PACKAGE_HWDOG_POWER_MS
+	int "POWER held this long turns the handheld off safely (ms, 0 never)"
+	depends on BR2_PACKAGE_HWDOG
+	default 0
+	help
+	  The hold hwdog takes when its line in inittab names none (-p
+	  MS): POWER held that long, through a frozen game, writes the
+	  card, makes it read-only and turns the handheld off. The board
+	  sets it, at least 2 s under the time its power chip cuts the
+	  power by itself, which differs from chip to chip.
+
+config BR2_PACKAGE_HWDOG_POWER_LATE_MS
+	int "The same while a power-off is under way (ms, 0 the same time)"
+	depends on BR2_PACKAGE_HWDOG
+	default 0
+	help
+	  A normal power-off with POWER still held (a game that saves
+	  slowly, a port on its way out) is given until this time in
+	  place of BR2_PACKAGE_HWDOG_POWER_MS: 0.5 to 1 s under the time
+	  the board's power chip cuts the power by itself. ZyperOS says
+	  that one is under way in /run/zyperos-ending. In inittab, -p
+	  MS:LATE.

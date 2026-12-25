@@ -7,4 +7,8 @@ CHECKS += check-hwdog
 #| 32-byte file for the A133's RTC registers): the session before's said first at a `-b` start
 #| (`hwdS` a shutdown, `hwdA` no shutdown while petted, `hwdL` a stuck launcher, else none), then
 #| `hwdA` once armed, `hwdL` when the heartbeat stands still, `hwdS` at a shutdown's TERM, the other
-#| words untouched, and the respawn line's copy says nothing of the session before; Linux only
+#| words untouched, and the respawn line's copy says nothing of the session before; and POWER
+#| held (`-p`): the card made safe, then off, nothing for a shorter press, a slow save given the
+#| later time while a power-off is under way, with the card written again and again until then, one
+#| write at a time, the key still read after a stuck launcher, and a board's own times built in as
+#| `hwdog.mk` builds them; Linux only

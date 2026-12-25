@@ -20,7 +20,7 @@ These come from the list in `/etc/inittab`. On the GKD Pixel 2, the R36S, the Ba
 | Program | What it does | It runs |
 |---|---|---|
 | `splash` | Draws the first picture, until the launcher takes the screen. It is the first line of the list. | At the start |
-| `hwdog` | Pets the chip's hardware watchdog, so that a handheld which stops is reset and not left frozen. | Always |
+| `hwdog` | Pets the chip's hardware watchdog, so that a handheld which stops is reset and not left frozen. It also turns the handheld off safely when POWER is held through a freeze. | Always |
 | `datapart` | Mounts the games drive. On a new card's first start it makes it. | Once, at the start |
 | `crashlog` | Saves what the kernel kept in memory across a reset, as a report on the card. Where the power chip keeps its own reason for the start, the report has it too, so a press of RESET or a dip of the power is not reported as a freeze. | Once, at the start |
 | `jackswitch` | Makes the sound follow the headphone jack. It is not in every image. | Always |

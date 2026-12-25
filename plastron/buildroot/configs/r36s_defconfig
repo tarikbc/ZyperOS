@@ -90,6 +90,14 @@ BR2_PACKAGE_GAUGE=y
 # petter the chip reset itself about 21 s into every start (the R36S's
 # device tree, rk3326-gameconsole-r36s-zyperos.dts, says what that did)
 BR2_PACKAGE_HWDOG=y
+# POWER held 4 s through a freeze: the card written, then off, ahead of the
+# RK817's own cut at 6 s (PWRON_LP_OFF_TIME, 0xF7 bits 5:4, 00 as the chip
+# resets and as this board reads, 0x06; the others are 8, 10 and 12 s, RK817
+# datasheet 1.7). Not under 4 s: a normal power-off the same press began stops
+# hwdog about 2 s after it
+BR2_PACKAGE_HWDOG_POWER_MS=4000
+# With a power-off under way (a game still saving), just ahead of that cut
+BR2_PACKAGE_HWDOG_POWER_LATE_MS=5500
 
 # Sound: ZyperOS, diatom (through SDL2) and jackswitch talk to ALSA directly
 BR2_PACKAGE_ALSA_LIB=y
