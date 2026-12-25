@@ -943,6 +943,25 @@ if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')"
 else
 	fail "the 32-bit SDL2 gone: exit $s, $out"
 fi
+# And every other name of the list, one at a time: the release's check must
+# miss none of them, also not one that no other library on the list loads
+# (1.1.2's list had 29 names; an image could lose libcurl.so.4 or
+# libglib-2.0.so.0 from /usr/lib32 with nothing said)
+: > "$D/armhf/usr/lib32/libSDL2-2.0.so.0"
+unseen=
+while read -r so; do
+	rm -f "$D/armhf/usr/lib32/$so"
+	out=$(sh "$LIBS" "$D/armhf" 2>&1)
+	s=$?
+	[ "$s" -eq 1 ] && printf '%s\n' "$out" | grep -q "the 32-bit $so is not in the image" || unseen="$unseen $so"
+	mkdir -p "$(dirname "$D/armhf/usr/lib32/$so")"
+	: > "$D/armhf/usr/lib32/$so"
+done < "$D/names32"
+[ -z "$unseen" ] && ok "each of the $n32 gone alone: fails and names it" || fail "gone from /usr/lib32 and not seen:$unseen"
+for so in libcurl.so.4 libglib-2.0.so.0 libmpg123.so.0 libudev.so.1 libnss_dns.so.2; do
+	grep -q "^$so[[:space:]]" "$L32" || fail "$L32 does not name $so, which the 32-bit build makes for the ports"
+done
+rm -f "$D/armhf/usr/lib32/libSDL2-2.0.so.0"
 if out=$(sh "$LIBS" "$D/full" 2>&1) && ! printf '%s\n' "$out" | grep -q '32-bit'; then
 	ok "a root without the armhf loader (the A133 and A523 handhelds'): not asked for them"
 else

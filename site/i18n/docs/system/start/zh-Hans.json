@@ -83,6 +83,7 @@
  "The system (the kernel, the device tree, the system partition)": "系统（内核、设备树、系统分区）",
  "<code class=\"nb\">bootstate.txt</code> on the boot partition": "启动分区上的 <code class=\"nb\">bootstate.txt</code>",
  "The script in U-Boot, at step 3": "U-Boot 中的脚本，在第 3 步",
+ "A kernel or a device tree that U-Boot cannot start needs no count. On the Pixel 2, the G350, the R36S and the handhelds on its card, the script tries it once more and then starts the other system at once. If there is no other system that starts, the handheld turns off: write the card again. Only a card that ZyperOS Installer wrote, or updated with <strong>Update card</strong>, from 1.1.3 on has this script: the installer writes <code class=\"nb\">boot.scr</code>, and a system update does not change it.": "U-Boot 无法启动的内核或设备树不需要计数。在 Pixel 2、G350、R36S 以及使用其存储卡的掌机上，脚本会再尝试一次，然后立即启动另一个系统。如果没有其他能启动的系统，掌机会关机：请重新写卡。只有由 1.1.3 或更高版本的 ZyperOS Installer 写入，或用 <strong>Update card</strong> 更新过的存储卡才带有这个脚本：<code class=\"nb\">boot.scr</code> 由安装器写入，系统更新不会改动它。",
  "The launcher writes the line <code class=\"nb\">boot: first frame</code> to its log, <code class=\"nb\">zyperos.log</code>, when it has shown its first frame.": "启动器显示出第一帧时，会把一行 <code class=\"nb\">boot: first frame</code> 写入它的日志 <code class=\"nb\">zyperos.log</code>。",
  "Measured": "测量内容",
  "Result": "结果",

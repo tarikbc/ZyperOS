@@ -83,7 +83,7 @@ creds: $(CREDS)
 
 # tools/i18n.py writes the string tables whenever res/strings or the script
 # is newer, so a tree fresh from git builds (Makefile, I18N_SRC)
-$(I18N_TABLES): $(wildcard res/strings/*.txt) tools/i18n.py
+$(I18N_TABLES): res/strings $(wildcard res/strings/*.txt) tools/i18n.py
 	@python3 tools/i18n.py
 
 # Written every build and moved into place only when it changed, so the
