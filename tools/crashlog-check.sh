@@ -28,16 +28,21 @@ trap 'rm -rf "$T"' EXIT
 # This mount refuses, as mount does for a user on CI.
 mkdir "$T/bin"
 printf '#!/bin/sh\nexit 32\n' > "$T/bin/mount"
-chmod +x "$T/bin/mount"
+# The kernel's log, for the RK817's word where no RK817_ON gives it: each read
+# of it is counted
+printf '#!/bin/sh\necho read >> "%s"\ncat "%s" 2> /dev/null\n' "$T/log-reads" "$T/kernel-log" > "$T/bin/dmesg"
+chmod +x "$T/bin/mount" "$T/bin/dmesg"
 PATH=$T/bin:$PATH
 fails=0
 ok() { echo "  ok   $1"; }
 bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
 
 run() {
+	# "ask": the RK817's word from the kernel's log, as on a handheld
+	if [ "$on_source" = ask ]; then unset RK817_ON; else export RK817_ON="$on_source"; fi
 	PSTORE=$T/pstore RCU_PANIC=$T/rcu RUN_REPORT=$T/run-report CRASH_DIR=$T/logs CRASH_KEEP=3 \
 		LASTBOOT=$T/lastboot ZYSTART=$T/card/.plastron/starting.txt CMDLINE=$T/cmdline \
-		ZYSTART_SYNC_PID=$T/sync-pid KMSG=$T/kmsg RK817_ON=$on_source sh "$CRASHLOG" > "$T/out" 2>&1
+		ZYSTART_SYNC_PID=$T/sync-pid KMSG=$T/kmsg sh "$CRASHLOG" > "$T/out" 2>&1
 	# the marker's sync, in crashlog's background, done before the next step
 	if [ -s "$T/sync-pid" ]; then
 		while kill -0 "$(cat "$T/sync-pid")" 2> /dev/null; do sleep 0.05; done
@@ -45,7 +50,7 @@ run() {
 	fi
 }
 fresh() {
-	rm -rf "$T/pstore" "$T/logs" "$T/run-report" "$T/lastboot" "$T/card"
+	rm -rf "$T/pstore" "$T/logs" "$T/run-report" "$T/lastboot" "$T/card" "$T/log-reads"
 	mkdir -p "$T/pstore"
 	echo 0 > "$T/rcu"
 	echo 'root=/dev/mmcblk0p2 rootwait=20 zyperos.slot=a' > "$T/cmdline"
@@ -323,6 +328,25 @@ printf '[    1.736000] zyperos: first frame at 1.736 s\n[  900.000000] zyperos: 
 on_source=0x14
 run
 summary_is "the launcher's watchdog said it: its own" W H 900.000000
+
+echo "the kernel's log, read for the RK817's word only when there is something to report"
+printf '[    0.9] rk817-charger rk817-charger: battery at start: 49%% from the voltage; off 0 min, on 0x14, sampled 3815 mV\n' > "$T/kernel-log"
+reads() { [ -f "$T/log-reads" ] && wc -l < "$T/log-reads" | tr -d ' ' || echo 0; }
+fresh
+on_source=ask
+run
+[ "$(reads)" = 0 ] && [ "$(reports)" = 0 ] && ok "nothing kept: not read" || bad "nothing kept: read $(reads) times, $(reports) reports"
+fresh
+printf '[  900.0] zyperos: first frame\n[  901.0] reboot: Power down\n' > "$T/pstore/console-ramoops-0"
+on_source=ask
+run
+[ "$(reads)" = 0 ] && [ "$(reports)" = 0 ] && ok "a power-off that was asked for: not read" || bad "a power-off: read $(reads) times, $(reports) reports"
+fresh
+printf '[    1.736000] zyperos: first frame at 1.736 s\n[   49.511022] end\n' > "$T/pstore/console-ramoops-0"
+on_source=ask
+run
+summary_is "RESET pressed, with no word from U-Boot" E H 49.511022
+[ "$(reads)" = 1 ] && ok "and the log read once" || bad "the log read $(reads) times"
 
 echo "the start's marker, for a reset that took the RAM"
 fresh

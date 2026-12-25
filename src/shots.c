@@ -1921,17 +1921,19 @@ static void shot_compose_once(app *a)
 	if (shot_menu && shot_key >= 0) {
 		sysmenu_ctx c;
 		const menu_choice *ch = NULL;
+		static menu_row mr[MENU_MAX_ROWS];
+		const char *mh;
+		int mn;
 
 		memset(&c, 0, sizeof c);
 		c.a = a;
 		c.screen = a->screen;
+		/* The rows a key acts on are the ones built (menu_bufs's id), as
+		 * the runner builds them before it sends one */
+		mn = menu_build(a, a->screen, a->sys_cursor, mr, &c.bufs, &mh);
 		/* A on an option row, as the runner answers it (menu_choose): its
 		 * list over the shelf for more than two, the other one for two */
 		if (shot_key == IN_ACCEPT) {
-			static menu_row mr[MENU_MAX_ROWS];
-			const char *mh;
-			int mn = menu_build(a, a->screen, a->sys_cursor, mr, &c.bufs, &mh);
-
 			ch = menu_choice_at(c.bufs.choice, mn, shot_menu_sel);
 			if (ch && !ch->own && (ch->n > 2 || ch->list)) {
 				shot_pick = *ch;
@@ -2613,7 +2615,7 @@ static void shot_compose_once(app *a)
 		/* The tiles as the screen sets them (xs_move_set), from a
 		 * session's numbers over Wi-Fi (--hare-move): nothing moving after
 		 * a file came in, a file coming in (its bar at 62%), one going
-		 * out, both, closing after the one coming in, Play after this
+		 * out, both, closing after the one coming in, Play After This
 		 * file's wait, Wi-Fi gone with the totals kept, and Wi-Fi gone in
 		 * the middle of a file, paused with its part kept (its bar at 58%,
 		 * hare_paused). `now` is the Now row's words for the file
@@ -2658,7 +2660,7 @@ static void shot_compose_once(app *a)
 			ui_scrim(a->r, 0);
 			xs_page_show(a, head, rows, n);
 		} else if (m == 5) {
-			/* Play after this file's wait, as xs_before_game draws it */
+			/* Play After This File's wait, as xs_before_game draws it */
 			menu_row rows[3];
 
 			draw_shelf(a);

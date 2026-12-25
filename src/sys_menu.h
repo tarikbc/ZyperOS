@@ -126,7 +126,7 @@
  * image has Syncthing (no_sync); with no radio and no other network it stays
  * and says Needs Wi-Fi, and A says what it needs. */
 /* PM_MESH is Private Network, under Sync: the network of the player's own
- * devices, reached from any Wi-Fi (DESIGN.md 11.88). Its value is the state;
+ * devices, reached from any Wi-Fi (DESIGN.md 11.98). Its value is the state;
  * A opens its page, which says what it needs. Only where the image has the
  * program of a service (no_mesh). */
 /* PM_FNSWITCH is FN Switch, under Sticks and over Power Button, with the
@@ -379,6 +379,7 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * cap back to 12 and watching the build succeed. */
 _Static_assert(MENU_MAX_ROWS >= PM_ROWS, "MENU_MAX_ROWS < PM_ROWS");
 _Static_assert(MENU_MAX_ROWS >= SM_ROWS, "MENU_MAX_ROWS < SM_ROWS");
+_Static_assert(PM_ROWS <= 255, "a pm_row does not fit menu_bufs's id");
 
 /* The file server's two names, one per way the files travel: over the air,
  * Wi-Fi File Transfer; over the USB cable (the GKD Pixel 2), USB File Transfer.
@@ -404,6 +405,13 @@ typedef struct {
 	/* the two accounts' values: Linked as and the name */
 	char ss[96], ra[96];
 	unsigned char sound[MENU_MAX_ROWS];
+	/* Which row each is and how many: a pm_row on the ZyperOS menu's tabs,
+	 * an sm_mp4_row on MP4's shelf, an sm_row on a system's. What a key acts
+	 * on is what was drawn, not the device asked again. A shelf whose rows
+	 * never move (Favorites, Recents, Screenshots, Collections) has its
+	 * places there, and n_ids 0. */
+	unsigned char id[MENU_MAX_ROWS];
+	int n_ids;
 	/* And each row's value color by place (menu_style's vcolors): SM_VCOL_INK
 	 * for Test This Build's name, 0 the rest */
 	unsigned vcol[MENU_MAX_ROWS];
@@ -448,6 +456,10 @@ typedef struct {
 	 * is. False means present, so a caller or a check that says nothing about
 	 * it gets the Brick. */
 	bool        no_wifi;
+	/* No radio seen because SSH over USB keeps the port a computer's
+	 * (dev_usb_keeps_wifi_off): the Wi-Fi row stays, saying that switch comes
+	 * first, and opens its page. Only read with no_wifi. */
+	bool        wifi_port_kept;
 	bool        no_bt;
 	/* Files move over the USB cable rather than Wi-Fi (plat_cable_way), so
 	 * the transfer row stays without a radio, under its cable name. */
