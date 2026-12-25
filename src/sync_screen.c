@@ -51,18 +51,22 @@ void sync_shot_set(const char *kind)
 
 void sync_start(app *a)
 {
-	const char *names[96], *cores[96];
-	char corebuf[96][96];
+	const char *names[LIB_SHELF_FOLDERS], *cores[LIB_SHELF_FOLDERS], *f;
+	static char corebuf[LIB_SHELF_FOLDERS][96];
 	int i, n = 0;
 
-	for (i = 0; i < a->sys.count && n < 96; i++) {
+	for (i = 0; i < a->sys.count; i++) {
 		const system_cfg *s = &a->sys.systems[i];
 
 		if (!s->folder[0] || !s->core[0]) continue;
-		names[n] = s->folder;
-		snprintf(corebuf[n], sizeof corebuf[n], "%s", s->cores[0] ? s->cores : s->core);
-		cores[n] = corebuf[n];
-		n++;
+		/* A game's save folder is its own folder's, one of several on some
+		 * shelves (src/library.h) */
+		for (int k = 0; n < LIB_SHELF_FOLDERS && (f = lib_shelf_folder(s->home, s->folder, k, NULL)); k++) {
+			names[n] = f;
+			snprintf(corebuf[n], sizeof corebuf[n], "%s", s->cores[0] ? s->cores : s->core);
+			cores[n] = corebuf[n];
+			n++;
+		}
 	}
 	syncd_init(link_self_name(), plat_system_has("syncthing"), names, cores, n);
 	syncd_set_model(plat_profile() ? plat_profile()->id : "");
@@ -761,6 +765,10 @@ static void what_screen(app *a)
 typedef struct {
 	syncd_device dev[SYNCD_DEVICES];
 	int ndev;
+	/* Which row each is: a device's own, kept from one list to the next by
+	 * its ID (menu_ids_keep), so the cursor stays on it as another comes or
+	 * goes; the two Add rows' (DEV_ADD_*) */
+	unsigned char id[SYNCD_DEVICES], row_id[SYNCD_DEVICES + 4];
 	char via[SYNCD_DEVICES][SYNCD_NAME + 32];
 	unsigned char sound[SYNCD_DEVICES + 4];
 	/* the one being taken out (Stop Syncing), until Syncthing has it */
@@ -796,10 +804,24 @@ static const char *device_value(devices_page *pg, int i)
 	return T(S_MENU_NOT_CONNECTED);
 }
 
+/* No device's id, which start at 1 and are never this many */
+enum { DEV_RULE = 253, DEV_ADD_HANDHELD, DEV_ADD_COMPUTER };
+
+typedef struct { const syncd_device *now, *was; } two_lists;
+
+static bool same_device(const void *ctx, int i, int j)
+{
+	const two_lists *l = ctx;
+
+	return !strcmp(l->now[i].id, l->was[j].id);
+}
+
 static int devices_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	devices_page *pg = ctx;
-	int i, n = 0;
+	syncd_device now[SYNCD_DEVICES];
+	unsigned char id[SYNCD_DEVICES];
+	int i, nd, n = 0;
 
 	(void)max;
 	*heading = T(S_SYNC_DEVICES);
@@ -809,15 +831,25 @@ static int devices_build(void *ctx, menu_row *rows, int max, const char **headin
 		pg->remove_job = 0;
 		pg->removing[0] = '\0';
 	}
-	pg->ndev = syncd_devices(pg->dev, SYNCD_DEVICES);
+	nd = syncd_devices(now, SYNCD_DEVICES);
+	menu_ids_keep(id, nd, pg->id, pg->ndev, same_device, &(two_lists){ now, pg->dev });
+	memcpy(pg->id, id, sizeof id[0] * (size_t)nd);
+	memcpy(pg->dev, now, sizeof now[0] * (size_t)nd);
+	pg->ndev = nd;
 	for (i = 0; i < pg->ndev; i++) {
 		pg->sound[n] = 0;
+		pg->row_id[n] = pg->id[i];
 		rows[n++] = (menu_row){ pg->dev[i].name, device_value(pg, i), true };
 	}
-	if (n) rows[n++] = MENU_RULE;
+	if (n) {
+		pg->row_id[n] = DEV_RULE;
+		rows[n++] = MENU_RULE;
+	}
 	pg->sound[n] = 0;
+	pg->row_id[n] = DEV_ADD_HANDHELD;
 	rows[n++] = (menu_row){ T(S_SYNC_ADD_HANDHELD), NULL, true };
 	pg->sound[n] = 0;
+	pg->row_id[n] = DEV_ADD_COMPUTER;
 	rows[n++] = (menu_row){ T(S_SYNC_ADD_COMPUTER), NULL, true };
 	return n;
 }
@@ -829,12 +861,14 @@ static menu_result devices_key(app *a, void *ctx, in_button key, int sel)
 
 	if (key != IN_ACCEPT) return MENU_STAY;
 	if (sel >= 0 && sel < pg->ndev) {
+		/* The one the question names, whatever the list becomes under it */
+		const syncd_device d = pg->dev[sel];
 		char q[256];
 
 		if (pg->remove_job) return MENU_STAY;
-		cq_text(CQ_SYNC_STOP, q, sizeof q, pg->dev[sel].name);
-		if (confirm_ask(a, CQ_SYNC_STOP, q) && (pg->remove_job = syncd_device_remove(pg->dev[sel].id)))
-			snprintf(pg->removing, sizeof pg->removing, "%s", pg->dev[sel].id);
+		cq_text(CQ_SYNC_STOP, q, sizeof q, d.name);
+		if (confirm_ask(a, CQ_SYNC_STOP, q) && (pg->remove_job = syncd_device_remove(d.id)))
+			snprintf(pg->removing, sizeof pg->removing, "%s", d.id);
 		return MENU_CHANGED;
 	}
 	if (sel == add) handheld_page(a);
@@ -848,7 +882,8 @@ static void devices_screen(app *a)
 
 	memset(&pg, 0, sizeof pg);
 	syncd_watch(true);
-	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .sound = pg.sound },
+	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .sound = pg.sound,
+	                           .ids = pg.row_id },
 	         devices_build, devices_key, &pg);
 	syncd_watch(false);
 }
@@ -972,7 +1007,7 @@ static bool game_names(app *a, int sys, int cursor, const system_cfg **s, const 
 	if (cursor < 0 || cursor >= v->list.count) return false;
 	o = shelf_owner(a, sys, cursor);
 	*s = &a->sys.systems[o];
-	*ge = &v->list.items[cursor];
+	*ge = sv_game(v, cursor);
 	base = strrchr((*ge)->file, '/');
 	base = base ? base + 1 : (*ge)->file;
 	dot = strrchr(base, '.');

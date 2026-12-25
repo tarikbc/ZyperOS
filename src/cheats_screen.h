@@ -13,12 +13,13 @@
 
 #include "app.h"
 
-/* The game about to start: `s`'s game `file`. Its cheats that are on are
+/* The game about to start: `s`'s game `file`, `folder` its own in Cheats/
+ * (game_system_folder, src/card2_shelf.h). Its cheats that are on are
  * written for Diatom and `cheats=` is put on `keys` (tab separated, `kn`
  * long) for its RUN, unless `without` (the crash question's Without
  * Cheats): then it starts with none, and what is kept for it is left as it
  * was. How many are on. */
-int  cheats_game_begin(const system_cfg *s, const char *file, bool without,
+int  cheats_game_begin(const system_cfg *s, const char *folder, const char *file, bool without,
                        char *keys, size_t kn);
 /* RUNNING: the pop-up "2 cheats on" over the game's first frames, when any
  * are on */
@@ -42,7 +43,8 @@ bool cheats_crash_asks(const system_cfg *s, const char *file);
  * itself last time with them on (the line adds "the last session ended in
  * a crash"). How many are on. A database read, and the game's .cht files
  * only when some are kept on. */
-int  cheats_shelf_line(const system_cfg *s, const char *file, char *out, size_t n, bool *crashed);
+int  cheats_shelf_line(const system_cfg *s, const char *folder, const char *file, char *out, size_t n,
+                       bool *crashed);
 /* --cheats-crashed: a shot's game stopped last time with its cheats on */
 extern bool g_shot_cheats_crashed;
 
@@ -65,6 +67,6 @@ void cheats_crash_shot(app *a);
 
 /* The shots' running game, with no launch: `s`'s game `file`, its cheats
  * as the card has them, `paused` as if one had been on */
-void cheats_shot_game(const system_cfg *s, const char *file, bool paused);
+void cheats_shot_game(const system_cfg *s, const char *folder, const char *file, bool paused);
 
 #endif

@@ -113,12 +113,14 @@ fi
 # package's source is fingerprinted (each file the build would copy, with its
 # size and time, through the package's own rsync exclusions) and a package
 # whose fingerprint changed, or was never taken, is dircleaned and so built
-# again from what its source is now.
+# again from what its source is now. A package that puts files of this
+# repository into a source it downloads (zyper-meshnet) has the same fault: it
+# names them in <PKG>_PLASTRON_INPUTS, and those alone are its fingerprint.
 plastron_fresh_locals() {
 	out=$1 state=$1/.plastron-src vars= pkgs=
 	mkdir -p "$state"
 	for mk in /src/buildroot/package/*/*.mk; do
-		grep -q '_SITE_METHOD *= *local' "$mk" || continue
+		grep -q -e '_SITE_METHOD *= *local' -e '_PLASTRON_INPUTS *=' "$mk" || continue
 		pkg=${mk##*/}; pkg=${pkg%.mk}
 		var=$(printf '%s' "$pkg" | tr 'a-z-' 'A-Z_')
 		grep -q "^BR2_PACKAGE_$var=y" "$out/.config" || continue
@@ -134,11 +136,12 @@ plastron_fresh_locals() {
 	for pkg in $pkgs; do
 		var=$(printf '%s' "$pkg" | tr 'a-z-' 'A-Z_')
 		eval "site=\${${var}_SITE:-} excl=\${${var}_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS:-} inputs=\${${var}_PLASTRON_INPUTS:-}"
-		if [ ! -d "$site" ]; then
+		if ! grep -q '_SITE_METHOD *= *local' "/src/buildroot/package/$pkg/$pkg.mk"; then
+			now=downloaded
+		elif [ ! -d "$site" ]; then
 			echo "plastron: $pkg's source $site is not here; its build stays as it is" >&2
 			continue
-		fi
-		if [ -n "$DEV" ]; then
+		elif [ -n "$DEV" ]; then
 			# A development build goes by contents: every session builds from
 			# its own worktree, whose files have their own times, and the same
 			# source need not be built twice. (Not the same record as the other

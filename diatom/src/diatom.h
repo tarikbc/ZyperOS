@@ -106,6 +106,9 @@ typedef struct {
 	 * this game paused (true) or going on (false), said to the other
 	 * handheld's core. NULL for every other core. */
 	void   (*link_pause)(bool);
+	/* The last start was refused because the game's zip is damaged, for the
+	 * launcher's ERROR line (main.c) */
+	bool     zip_damaged;
 } diatom_core;
 
 /* zip.c - launcher libraries arrive zipped, one ROM per archive */
@@ -117,6 +120,10 @@ bool diatom_zip_is(const char *path);
 void diatom_zip_on_progress(void (*fn)(double frac));
 bool diatom_zip_load(const char *path, void **out, size_t *out_len,
                      char *name, size_t name_n);
+/* After a diatom_zip_load that refused its file: whether the file is damaged,
+ * cut short or changed since it was made (its CRC-32), rather than one of a
+ * method this cannot read, or gone */
+bool diatom_zip_damaged(void);
 
 /* core.c */
 bool diatom_core_open(diatom_core *c, const char *path);

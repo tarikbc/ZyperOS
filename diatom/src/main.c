@@ -3391,9 +3391,12 @@ static int run_session_inner(const diatom_session *sn)
 
 	if (!diatom_core_start(g_core, sn->rom)) {
 		load_refused();
+		/* A damaged zip, in the word the launcher puts on the screen */
+		if (g_core->zip_damaged)
+			diatom_proto_send("ERROR\tcode=rom_unreadable\tmsg=the zip is damaged\twhy=damaged");
 		/* Say the firmware was found, so a launcher that reports this does not
 		 * send someone hunting for a BIOS they already have. */
-		if (sn->firmware && *sn->firmware)
+		else if (sn->firmware && *sn->firmware)
 			diatom_proto_send("ERROR\tcode=rom_unreadable"
 			                  "\tmsg=core refused the rom (%s was present)",
 			                  sn->firmware);

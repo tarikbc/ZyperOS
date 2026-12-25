@@ -62,7 +62,7 @@ A new handheld starts as [an item on the Board](https://zyperos.com/board/new?ki
 
 Add the `.dtb` file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.
 
-Then come to [the ZyperOS Discord](../contributing/ask.md). A handheld in testing gets a channel of its own.
+Then come to [the ZyperOS Discord](../contributing/ask.md). A handheld in testing has its family's channel there.
 
 ## What comes next
 

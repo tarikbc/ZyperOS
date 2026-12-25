@@ -440,7 +440,7 @@ def checks_table(page):
         raise Fault('docs/building.md: the table of the checks has no row')
     page.checks = rows
     out = ['<p class="filter"><input type="search" placeholder="Filter the checks" aria-label="Filter the checks" data-filter>'
-           f'<span data-filter-count>{len(rows)} checks</span></p>',
+           f'<span data-filter-count translate="no">{len(rows)} checks</span></p>',
            '<div class="table-wrap checks"><table><thead><tr><th>Check</th><th>What it holds</th></tr></thead><tbody data-filter-rows translate="no">']
     plain = Page.__new__(Page)
     plain.file, plain.by_file, plain.links, plain.named = 'docs/building.md', page.by_file, [], []

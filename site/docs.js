@@ -191,6 +191,9 @@
   if (filter) {
     var rows = [].slice.call(doc.querySelectorAll('[data-filter-rows] tr'));
     var said = doc.querySelector('[data-filter-count]');
+    /* The count in the page's language: a number has its place in the words */
+    var count = function (n) { return n === 1 ? t('1 check') : t('{n} checks').replace('{n}', n); };
+    said.textContent = count(rows.length);
     filter.addEventListener('input', function () {
       var words = filter.value.trim().toLowerCase().split(/\s+/).filter(Boolean), n = 0;
       rows.forEach(function (tr) {
@@ -199,7 +202,7 @@
         tr.hidden = !show;
         if (show) n++;
       });
-      said.textContent = n + (n === 1 ? ' check' : ' checks');
+      said.textContent = count(n);
     });
   }
 

@@ -70,5 +70,13 @@
  "Nothing for": "該当なし：",
  "Try one word, or fewer letters.": "単語をひとつにするか、文字数を減らしてみてください。",
  "The search did not load": "検索を読み込めませんでした",
- "Check the connection, then open the search again.": "接続を確認してから、もう一度検索を開いてください。"
+ "Check the connection, then open the search again.": "接続を確認してから、もう一度検索を開いてください。",
+ "This page is in English for now.": "このページは今のところ英語です。",
+ "Help translate it": "翻訳に協力する",
+ "{n} checks": "{n} 件のチェック",
+ "1 check": "1 件のチェック",
+ "start": "起動",
+ "slot": "スロット",
+ "pull request": "プルリクエスト",
+ "card": "カード"
 }

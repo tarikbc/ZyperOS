@@ -20,6 +20,7 @@
  * name=<it> version=<it>` (corefail.h): why is machine, library, version,
  * symbol or other, name the library's file or the function's, so the launcher
  * can say it on the screen. An older launcher reads the ERROR and no more.
+ * A game whose zip is damaged is `ERROR code=rom_unreadable why=damaged`.
  *
  * A state RUN hands over that the core refuses is `REFUSED path=<it>`: the
  * game starts without it, and the launcher keeps that file from the auto
