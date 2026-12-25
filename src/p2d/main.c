@@ -7,14 +7,16 @@
  * Diatom has made the share (src/p2share.h), and stops it with SIGTERM:
  *
  *     p2d --root DIR --share PATH --addr IP [--port N] [--dns] [--dns-port N]
- *         [--lang CODE] [--theme PATH] [--pin DIGITS [--wrong PATH]]
+ *         [--lang CODE] [--theme PATH] [--moves] [--pin DIGITS [--wrong PATH]]
  *
  * It serves DIR/play/ over plain HTTP, and DIR/i18n/CODE.js as /i18n.js, the
  * page's words in the handheld's language, and PATH as /play/theme.css, the
  * handheld's look (src/webtheme.h), read afresh at each request so a page
  * reload after a theme change has the new one; with no --theme, or no file,
  * that is a 404 and the page keeps its own tokens. One WebSocket on /p2ws per
- * browser: the frames out (codec.h), the acks and the pad in (guest.h).
+ * browser: the frames out (codec.h; with --moves the frames with moves, for
+ * a system whose picture scrolls or holds more than 256 colors), the acks
+ * and the pad in (guest.h).
  *
  * The share says what the system gives a guest (p2share.h): its buttons and
  * how many play at once, the NES's 0x01FD and 2. Up to players-1 browsers
@@ -90,6 +92,7 @@
 #define RAW_CAP ((size_t)P2S_MAX_W * P2S_MAX_H * 4)
 
 static const char *g_root, *g_share_path, *g_addr, *g_lang = "en", *g_theme;
+static bool g_moves;               /* --moves: the frames with moves (codec.h) */
 static int g_port = 80, g_dns_port = 53;
 static bool g_want_dns;
 
@@ -139,7 +142,17 @@ typedef struct {
 	p2c_enc *enc;
 	uint32_t pad;                  /* what it holds, within g_buttons */
 	long     pad_ms;               /* its last 'P' */
+	/* What it was sent since `sent_ms`, for the log's line (RATE_MS) */
+	long     sent_ms;
+	unsigned sent_frames;
+	unsigned long sent_bytes;
+	uint32_t sent_from;            /* the game's frame number then */
 } place;
+
+/* How often the log says what a player was sent: its frames, the frames the
+ * game drew meanwhile and the bytes, which is what the link carried. One
+ * line every ten seconds while frames go, and nothing of who it is. */
+#define RATE_MS 10000
 
 static place g_place[P2S_GUESTS];
 
@@ -265,6 +278,7 @@ static void seat(guest *g)
 		g_place[k].guest = (int)(g - g_guest);
 		/* A new browser has no palette: only a reset sends one (codec.h) */
 		p2c_reset(g_place[k].enc);
+		g_place[k].sent_ms = 0;
 		snprintf(st, sizeof st, "S{\"state\":\"playing\",\"player\":%d,\"buttons\":%u}",
 		         k + 2, (unsigned)g_buttons);
 		guest_text(g, st);
@@ -384,14 +398,33 @@ static bool send_frames(void)
 		room = guest_frame_room(g, &cap);
 		n = p2c_encode(g_place[k].enc, g_raw, g_raw_w, g_raw_h, g_raw_frame, room, cap);
 		if (n < 0) {
-			/* More than 256 colors: not a frame the codec carries, so not
-			 * sent. The encoder reset itself, so the next that is goes as
-			 * KEY and PAL. */
+			/* More than 256 colors with no --moves: not a frame the codec
+			 * carries, so not sent. The encoder reset itself, so the next
+			 * that is goes as KEY and PAL. */
 			g->last_frame = g_raw_frame;
 			continue;
 		}
 		guest_frame_put(g, (size_t)n, g_raw_frame);
 		moved = true;
+		{
+			place *pl = &g_place[k];
+			long now = now_ms();
+
+			if (!pl->sent_ms) {
+				pl->sent_ms = now;
+				pl->sent_frames = 0;
+				pl->sent_bytes = 0;
+				pl->sent_from = g_raw_frame;
+			}
+			pl->sent_frames++;
+			pl->sent_bytes += (unsigned long)n;
+			if (now - pl->sent_ms >= RATE_MS) {
+				fprintf(stderr, "p2d: player %d: %u frames of the game's %u in %.1f s, %lu kB\n", k + 2,
+				        pl->sent_frames, (unsigned)(g_raw_frame - pl->sent_from) + 1u,
+				        (double)(now - pl->sent_ms) / 1000.0, pl->sent_bytes / 1000ul);
+				pl->sent_ms = 0;
+			}
+		}
 	}
 	return moved;
 }
@@ -743,7 +776,7 @@ static int finish(int code, const char *state)
 static void usage(void)
 {
 	fprintf(stderr, "usage: p2d --root DIR --share PATH --addr IP [--port N] [--dns]"
-	                " [--dns-port N] [--lang CODE] [--theme PATH] [--pin DIGITS [--wrong PATH]]\n");
+	                " [--dns-port N] [--lang CODE] [--theme PATH] [--moves] [--pin DIGITS [--wrong PATH]]\n");
 	exit(2);
 }
 
@@ -792,6 +825,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--dns-port") && i + 1 < argc) g_dns_port = port_arg(argv[++i]);
 		else if (!strcmp(argv[i], "--lang") && i + 1 < argc) g_lang = lang_arg(argv[++i]);
 		else if (!strcmp(argv[i], "--theme") && i + 1 < argc) g_theme = argv[++i];
+		else if (!strcmp(argv[i], "--moves")) g_moves = true;
 		else if (!strcmp(argv[i], "--pin") && i + 1 < argc) pin_arg(argv[++i]);
 		else if (!strcmp(argv[i], "--wrong") && i + 1 < argc && *argv[i + 1]) g_wrong_path = argv[++i];
 		else usage();
@@ -835,7 +869,9 @@ int main(int argc, char **argv)
 	{
 		/* The longest message: the head, the whole palette, and deflate's
 		 * worst case for a frame of indices, with room to spare */
-		size_t cap = P2C_HEAD + 2 + 256 * 3 + compressBound((uLong)P2S_MAX_W * P2S_MAX_H) + 1024;
+		/* A frame with moves may be two bytes a pixel, with its table before them */
+		size_t cap = P2C_HEAD + 2 + 256 * 3
+			+ compressBound((uLong)P2S_MAX_W * P2S_MAX_H * (g_moves ? 2u : 1u) + (g_moves ? 4096u : 0u)) + 1024;
 		bool ok;
 
 		g_raw = malloc(RAW_CAP);
@@ -843,6 +879,7 @@ int main(int argc, char **argv)
 		for (int k = 0; k < g_places; k++) {
 			g_place[k].guest = -1;
 			if (!(g_place[k].enc = p2c_new())) ok = false;
+			else if (g_moves) p2c_moves(g_place[k].enc);
 		}
 		for (int i = 0; i < g_nguests; i++)
 			if (!guest_alloc(&g_guest[i], cap)) ok = false;

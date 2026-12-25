@@ -4222,7 +4222,7 @@ check-p2share: build-native/p2share-check
 
 build-native/p2share-check: tools/p2share-check.c src/p2share.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -pthread \
 	      -o $@ tools/p2share-check.c
 
 # The handheld's theme as the play page's theme.css (src/webtheme.c): with

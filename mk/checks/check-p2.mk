@@ -1,7 +1,9 @@
 CHECKS += check-p2
 #| the launcher's side of NES Player 2 (`src/p2.c`), on fakes for every process and protocol
-#| action: Player 2 offered on the NES's core (`fceumm`) alone, with its buttons (0x01FD) and two
-#| players, and only on a device that has it; the cable when a computer is on it, else the Wi-Fi
+#| action: Player 2 offered on the NES's core (`fceumm`), with its buttons (0x01FD), two players
+#| and its frames as they always were, and on the Super Nintendo's two (`snes9x2010`, `snes9x`),
+#| with its buttons (0x0FFF) and frames with moves (p2d started with `--moves`), on no other core,
+#| and only on a device that has it; the cable when a computer is on it, else the Wi-Fi
 #| network the handheld has joined, else the hotspot when an adapter is in; the page's address on
 #| each link; Diatom's PLAYER2 answer read by its
 #| pairs; on the hotspot `SETPLAYER2 on=1 buttons=0x01FD players=2`, the theme file and the

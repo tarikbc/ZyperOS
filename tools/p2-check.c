@@ -265,22 +265,25 @@ static void ticks(unsigned ms)
 
 /* ---- the checks --------------------------------------------------------- */
 
-/* The system table: the NES's core alone, with its buttons and two players */
-static void offered_only_on_nes(void)
+/* The system table: the NES's core, with its buttons and two players and
+ * its frames as they always were, and the Super Nintendo's two cores, with
+ * its buttons and its frames with moves; no other */
+static void offered_on_its_systems(void)
 {
-	const p2_system *s = p2_system_of("fceumm");
+	const p2_system *s = p2_system_of("fceumm"), *t = p2_system_of("snes9x2010"), *u = p2_system_of("snes9x");
 
 	CHECK(p2_offered("fceumm", true));
-	CHECK(!p2_offered("snes9x2010", true) && !p2_offered("mgba", true) &&
-	      !p2_offered("genesis_plus_gx", true));
-	CHECK(!p2_offered("", true) && !p2_offered(NULL, true) && !p2_offered("fceumm2", true));
+	CHECK(p2_offered("snes9x2010", true) && p2_offered("snes9x", true));
+	CHECK(!p2_offered("mgba", true) && !p2_offered("genesis_plus_gx", true) && !p2_offered("mednafen_pce_fast", true));
+	CHECK(!p2_offered("", true) && !p2_offered(NULL, true) && !p2_offered("fceumm2", true) && !p2_offered("snes9x2005", true));
 	/* ...and on a device that has it: not the Brick, which never ran it */
-	CHECK(!p2_offered("fceumm", false));
-	CHECK(s && s->buttons == 0x01FDu && s->players == 2);
-	CHECK(!p2_system_of("snes9x2010"));
+	CHECK(!p2_offered("fceumm", false) && !p2_offered("snes9x2010", false));
+	CHECK(s && s->buttons == 0x01FDu && s->players == 2 && !s->moves);
+	CHECK(t && t->buttons == 0x0FFFu && t->players == 2 && t->moves);
+	CHECK(u && u->buttons == 0x0FFFu && u->players == 2 && u->moves);
 	/* Nothing starts on a core it is not offered on, or with no link */
 	fresh();
-	CHECK(!p2_start("snes9x2010", P2_HOTSPOT) && p2_state_now() == P2_OFF && g_nlog == 0);
+	CHECK(!p2_start("mgba", P2_HOTSPOT) && p2_state_now() == P2_OFF && g_nlog == 0);
 	CHECK(!p2_start("fceumm", P2_NO_LINK) && p2_state_now() == P2_OFF && g_nlog == 0);
 }
 
@@ -557,6 +560,27 @@ static void start_order_hotspot(void)
 	CHECK(g_nlog == 5);
 	/* A start while on does nothing */
 	CHECK(p2_start("fceumm", P2_HOTSPOT) && g_nlog == 5);
+}
+
+/* A Super Nintendo game: its buttons asked of Diatom, and p2d told that its
+ * frames go with moves; an NES game's p2d is never told so (above) */
+static void start_snes(void)
+{
+	static const char *const want[] = { "resident SETPLAYER2\ton=1\tbuttons=0x0FFF\tplayers=2", "answer PLAYER2\t",
+	                                    "theme", "hotspot_start", NULL };
+	static const char *const then[] = { P2D_HOT " --moves", NULL };
+
+	for (int k = 0; k < 2; k++) {
+		fresh();
+		g_answer = "PLAYER2\ton=1\tbuttons=0x0FFF\tplayers=2";
+		CHECK(p2_start(k ? "snes9x" : "snes9x2010", P2_HOTSPOT));
+		CHECK(log_is(0, want));
+		g_hs = HOTSPOT_UP;
+		ticks(100);
+		CHECK(log_is(4, then));
+		CHECK(p2_state_now() == P2_WAITING && p2_players() == 2);
+	}
+	fresh();
 }
 
 /* On the cable: Diatom, the theme, the link, zyperos.local and p2d at once
@@ -1469,11 +1493,12 @@ int main(void)
 	/* p2.c's lines are the launcher's log; the check says only what failed */
 	if (!freopen("/dev/null", "w", stderr)) return 1;
 	p2_use(&FAKE);
-	offered_only_on_nes();
+	offered_on_its_systems();
 	link_choice();
 	join_urls();
 	answers();
 	start_order_hotspot();
+	start_snes();
 	start_order_cable();
 	cable_waits_for_its_address();
 	refused();

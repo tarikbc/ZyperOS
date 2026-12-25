@@ -7093,7 +7093,11 @@ the Brick, the Smart Pro and the R36S (`plat_player2`: the hotspot and the
 cable link it is built on; on the cable p2d binds the device's own address
 there, `plat_cable_addr`, the handheld's own on its cable, src/cableid.h),
 and only for a game on a core in the system table below: the NES's FCEUmm
-today. The Link Cable (11.72) has its own fact, `plat_link_wifi`. Same
+and the Super Nintendo's two, Snes9x 2010 and Snes9x. A Super Nintendo
+game's pad on the page has Y, X, B and A as a diamond of smaller round keys
+and L and R as bars over the two halves, in the art of the NES's pad
+(design/pixel/pad), and its picture goes to the page whole, color math and
+gradients included (src/p2d/codec.h's frames with moves). The Link Cable (11.72) has its own fact, `plat_link_wifi`. Same
 Buttons needs no radio and no cable, so every handheld has it, on a game of
 a system in its list (src/p2.c's `SAME_SYSTEMS`, by the system's tag, not
 the core: Genesis Plus GX runs the Game Gear too, which had one

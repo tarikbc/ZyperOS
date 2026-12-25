@@ -54,10 +54,17 @@ own: keydown, and Pointer Events of pointerType "touch". What it holds:
     731x411 at 2.625x: 3, 844x390 at 2x and 3x: 3 and 4) and on a laptop
     (1280x800 at 1x and 2x: 768x720); the pad's parts on the screen and
     clear of each other and of the picture
-  - picture_off: switched on, the picture hides and the pad takes the
-    screen, the canvas holds still for a second while the acks go on; off
-    again, the page asks p2d for a KEY ('K'), and the picture is the game's
-    again from the frame it asked at, not the codec's next KEY
+  - snes_pad: a game with Y, X, B and A has the four as a diamond (X over,
+    Y left, A right, B under) and L and R as bars over the halves, each on
+    the screen, clear of the others and drawn in the pad's art; a touch on
+    each is that button, between Y and B both and a roll onto B, R held
+    with A under a second finger; and the NES's buttons named again draw
+    the NES's larger B and A
+  - picture_off: switched on, Zyper falls asleep in the picture's place
+    and nothing on the page moves, the canvas holds still for a second
+    while the acks go on; off again, the page asks p2d for a KEY ('K'), and
+    the picture is the game's again from the frame it asked at, not the
+    codec's next KEY
   - left_and_back: a page left for another lets its place go at once, well
     before p2d's 5 s rule, and Back plays again
   - theme_from_handheld: the page is light or dark by the phone
@@ -120,6 +127,7 @@ import argparse
 import base64
 import importlib.util
 import json
+import math
 import mmap
 import os
 from pathlib import Path
@@ -936,6 +944,98 @@ def status_and_buttons(tab, rig, fixture, say):
     check(not bad, f'no mask sent with a bit outside the buttons named: {bad}')
 
 
+# The share of each part's box that the art's canvas has paint in: the canvas
+# is the screen's own pixels over the whole page, clear where nothing is drawn
+INK = """(() => {
+    const art = document.getElementById('art'), g = art.getContext('2d'), a = art.getBoundingClientRect();
+    const k = art.width / a.width, out = {};
+    for (const s of %s) {
+        const r = document.querySelector(s).getBoundingClientRect();
+        const w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k));
+        const d = g.getImageData(Math.round((r.left - a.left) * k), Math.round((r.top - a.top) * k), w, h).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+        out[s] = n / (w * h);
+    }
+    return out; })()"""
+
+
+def snes_pad(tab, rig, fixture, say):
+    """A game with Y, X, B and A (a Super Nintendo's): the diamond and the
+    shoulders, where pad.js puts them, drawn and read from a touch. What the
+    page sends is read from the page, since the feed's game is an NES's and
+    p2d keeps a guest to the game's own buttons."""
+    Y, X, LS, RS = 2, 512, 1024, 2048
+    last = 'window.__pads[window.__pads.length - 1]'
+
+    def sent(want, what):
+        return (tab.until(f'{last} === {want}', PAD_WAIT), f'{what}: {tab.js(last)}')
+
+    def lift():
+        lifted(tab)
+        tab.until(f'{last} === 0', PAD_WAIT)
+
+    def block():
+        status(tab, 'S{"state":"playing","player":2,"buttons":4095}')
+        tab.until("document.getElementById('x').getClientRects().length > 0")
+        c = {k: tab.center('#' + k) for k in ('x', 'y', 'a', 'b', 'l', 'r', 'dpad', 'select', 'start')}
+        w, h = tab.js('[innerWidth, innerHeight]')
+        four = [c[k] for k in 'xyab']
+        out = [(c['x'][1] < c['y'][1] < c['b'][1] and c['y'][0] < c['x'][0] < c['a'][0]
+                and abs(c['y'][1] - c['a'][1]) < 1 and abs(c['x'][0] - c['b'][0]) < 1,
+                f'X over, Y left, A right, B under: {four}'),
+               (all(k[0] - k[2] / 2 >= w / 2 - 1 and k[0] + k[2] / 2 <= w and k[1] + k[3] / 2 <= h
+                    and k[1] - k[3] / 2 >= c['start'][1] + c['start'][3] / 2 for k in four),
+                f'the four keys are on the screen, in the right half, under START: {four}'),
+               (all(math.hypot(p[0] - q[0], p[1] - q[1]) >= p[2] for i, p in enumerate(four) for q in four[i + 1:]),
+                f'no key is on another: {four}'),
+               (all(k[2] >= 44 for k in four), f'a key is a thumb wide: {[k[2] for k in four]}'),
+               (c['l'][0] < w / 2 < c['r'][0] and abs(c['l'][1] - c['r'][1]) < 1
+                and c['l'][1] + c['l'][3] / 2 <= c['dpad'][1] - c['dpad'][3] / 2
+                and c['r'][1] + c['r'][3] / 2 <= c['x'][1] - c['x'][3] / 2
+                and c['l'][0] - c['l'][2] / 2 >= 0 and c['r'][0] + c['r'][2] / 2 <= w and c['l'][2] >= 100,
+                f'L is over the d-pad and R over the keys, both on the screen: {c["l"]}, {c["r"]}')]
+        ink = tab.js(INK % json.dumps(['#x', '#y', '#a', '#b', '#l', '#r']))
+        out.append((all(v >= 0.6 for v in ink.values()), f'each is drawn in the art, its box mostly paint: {ink}'))
+        for k, bit in (('y', Y), ('x', X), ('b', B), ('a', A), ('l', LS), ('r', RS)):
+            tab.touch('touchStart', {0: c[k][:2]})
+            out.append(sent(bit, f'a touch on {k.upper()}'))
+            tab.touch('touchEnd', {})
+            out.append(sent(0, 'lifted, 0'))
+        tab.touch('touchStart', {0: ((c['y'][0] + c['b'][0]) / 2, (c['y'][1] + c['b'][1]) / 2)})
+        out.append(sent(Y | B, 'between Y and B is both, with one thumb'))
+        tab.touch('touchMove', {0: c['b'][:2]})
+        out.append(sent(B, 'rolled onto B, B'))
+        tab.touch('touchEnd', {})
+        out.append(sent(0, 'lifted, 0'))
+        tab.touch('touchStart', {0: c['r'][:2]})
+        out.append(sent(RS, 'R held'))
+        tab.touch('touchStart', {0: c['r'][:2], 1: c['a'][:2]})
+        out.append(sent(RS | A, 'and A under a second finger'))
+        tab.touch('touchEnd', {})
+        out.append(sent(0, 'lifted, 0'))
+        return out, c['a'][2]
+
+    def nes_again(small):
+        status(tab, 'S{"state":"playing","player":2,"buttons":509}')
+        tab.until("document.getElementById('x').getClientRects().length === 0")
+        a = tab.center('#a')
+        return [(tab.js(DRAWN) == 'b a select start', f'the NES\'s buttons named again draw its pad: {tab.js(DRAWN)!r}'),
+                (a[2] > small, f'and its A is the larger key again: {a[2]} against {small}')]
+
+    width = []
+
+    def first():
+        out, a = block()
+        width[:] = [a]
+        return out
+
+    on_one_link(tab, first, rig, lift)
+    on_one_link(tab, lambda: nes_again(width[0]), rig, lift)
+    bad = tab.js('window.__pads.filter((m) => (m & ~4095) !== 0)')
+    check(not bad, f'no mask sent with a bit outside the buttons named: {bad}')
+
+
 LAYOUT = """(() => {
     const r = (s) => { const e = document.querySelector(s); const b = e.getBoundingClientRect();
         return { top: b.top, bottom: b.bottom, w: b.width, h: b.height, shown: e.getClientRects().length > 0 }; };
@@ -1652,6 +1752,7 @@ def main():
             run('keys_press', keys_press, tab, rig, fixture, say)
             run('haptics', haptics, tab, rig, fixture, say)
             run('status_and_buttons', status_and_buttons, tab, rig, fixture, say)
+            run('snes_pad', snes_pad, tab, rig, fixture, say)
             run('picture_size', picture_size, tab, rig, fixture, say)
             run('picture_off', picture_off, tab, rig, fixture, say)
             run('left_and_back', left_and_back, tab, rig, fixture, say)
