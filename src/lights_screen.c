@@ -43,10 +43,11 @@
  * a list the choice under its cursor (side_lights_preview_rest), saved only
  * when A takes it.
  *
- * Where the lights are one LED whose device tree names its two colours
+ * Where the lights are one whose device tree names its colours
  * (side_one_read: the R36S's red and green), a rule and Color under the
- * parts: Left, Right or A step the colour at rest between the two, saved
- * at once, so the light shows it as it changes. */
+ * parts: Left and Right step the light at rest through what it can show,
+ * Off too where it can go dark, saved at once, so the light shows it as it
+ * changes. A turns two over, and opens the list of three. */
 #define LIGHTS_ROWS (LP_COUNT + LIGHTS_REST_ROWS)
 #define ID_REST 100          /* a row's id: a part, ID_REST + LR_*, or -1 the rule */
 
@@ -117,8 +118,12 @@ static const ds_hover LIGHTS_REST_HOVER = { .at = lights_rest_at };
 
 /* Color, Effect and Brightness's choices, in the order their Left and
  * Right go, with Effect's notes and Brightness's one */
-static void lights_choices(lights_page *pg, int n, side_rest r)
+static void lights_choices(lights_page *pg, int n, side_lights on)
 {
+	const side_rest r = side_rest_of(on);
+	static const char *ones[SL_ONE_RESTS];
+	side_one_rest rests[SL_ONE_RESTS];
+	side_one one;
 	static const char *colors[1 + DS_ACCENTS], *effects[SL_REST_EFFECTS], *enotes[SL_REST_EFFECTS];
 	static const char *glows[SL_GLOW_LEVELS], *gnotes[SL_GLOW_LEVELS];
 	int i;
@@ -147,6 +152,18 @@ static void lights_choices(lights_page *pg, int n, side_rest r)
 			pg->choice[i] = (menu_choice){ .n = SL_GLOW_LEVELS, .cur = (unsigned char)r.glow,
 			                               .labels = glows, .notes = gnotes, .hover = &LIGHTS_REST_HOVER };
 			break;
+		case ID_REST + LR_ONE: {
+			int k, m = lights_one_colors(&one) ? side_one_choices(one, rests) : 0, cur = 0;
+
+			for (k = 0; k < m; k++) {
+				ones[k] = side_one_name(one, rests[k]);
+				if (rests[k] == side_one_now(one, on)) cur = k;
+			}
+			if (m > 2)
+				pg->choice[i] = (menu_choice){ .n = (unsigned char)m, .cur = (unsigned char)cur,
+				                               .labels = ones };
+			break;
+		}
 		}
 	}
 }
@@ -175,7 +192,7 @@ static int lights_rows(lights_page *pg, menu_row *rows)
 		n += m;
 	}
 	for (i = 0; i < n; i++) pg->sound[i] = pg->ids[i] >= 0 ? MENU_SND_RING : 0;
-	lights_choices(pg, n, side_rest_of(on));
+	lights_choices(pg, n, on);
 	return n;
 }
 
@@ -261,9 +278,12 @@ static menu_result lights_key(app *a, void *ctx, in_button key, int sel)
 		plat_side_lights_set(side_lights_flip(on, (side_light_part)id));
 		return MENU_STAY;
 	}
-	/* The one light's Color: two colours, so each press the other one */
+	/* The one light's Color: round what it can show */
 	if (id == ID_REST + LR_ONE) {
-		plat_side_lights_set(side_one_put(on, !side_one_lit(on)));
+		side_one one;
+
+		if (!lights_one_colors(&one)) return MENU_STAY;
+		plat_side_lights_set(side_one_step(one, on, d));
 		return MENU_CHANGED;
 	}
 	/* The look at rest: Color and Effect go round, a set of names;
@@ -299,9 +319,12 @@ static void lights_row_mark(app *a, const menu_row *row, int right, int cy, floa
 	(void)on_fill;
 	if (row->label != T(S_LIGHTS_COLOR)) return;
 	if (lights_one_colors(&one)) {
-		/* The one light's colour; none where it may be either of two */
-		if (!side_one_lit(on) && one.low_or) return;
-		rgb = side_rest_rgb(side_one_lit(on) ? one.high : one.low);
+		const side_one_rest at = side_one_now(one, on);
+
+		/* The one light's colour; none on Off, or where it may be
+		 * either of two */
+		if (at == SL_ONE_DARK || (at == SL_ONE_LOW && one.low_or)) return;
+		rgb = side_rest_rgb(at == SL_ONE_HIGH ? one.high : one.low);
 	} else
 		rgb = side_rest_rgb(side_rest_of(on).color);
 	ui_round_rect(a->r, &(SDL_Rect){ right - 34, cy - 17, 34, 34 }, 17, ui_col(theme()->edge, 255));

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The play page's theme.css. See src/webtheme.h. */
 #include "webtheme.h"
+#include "look.h"
 
 #include <stdarg.h>
 #include <fcntl.h>
@@ -31,49 +32,50 @@ static bool put(char *out, size_t cap, size_t *at, const char *fmt, ...)
 	return true;
 }
 
-size_t webtheme_css(const ds_theme *t, bool dark, bool square, char *out, size_t cap)
+size_t webtheme_css(ds_rgb accent, bool square, char *out, size_t cap)
 {
-	/* The roles play.css lets this set, in its own order */
-	const struct { const char *name; ds_rgb c; } role[] = {
-		{ "ground", t->ground }, { "surface", t->surface }, { "raised", t->raised },
-		{ "edge", t->edge }, { "track", t->track }, { "text", t->text },
-		{ "text-soft", t->text_soft }, { "text-dim", t->text_dim },
-		{ "accent", t->accent }, { "on-accent", t->on_accent },
-		{ "accent-ink", t->accent_ink }, { "warning", t->warning }, { "ink", t->ink },
-	};
-	size_t at = 0, i;
+	ds_theme on[DS_THEMES];
+	size_t at = 0;
+	int ix;
 
-	if (!t || !out || !cap) return 0;
+	if (!out || !cap) return 0;
+	/* The accent on each of the page's own grounds, Beard's and Salt &
+	 * Pepper's: the accent itself, the text on it, and the accent's ink,
+	 * which is the accent where it reads on that ground and a darker or
+	 * lighter one where it does not (src/look.c, the launcher's own rule) */
+	for (ix = 0; ix < DS_THEMES; ix++) look_theme(ix, DS_THEME[ix].ground, accent, &on[ix]);
 	if (!put(out, cap, &at,
 	         "/* SPDX-License-Identifier: GPL-3.0-only */\n"
-	         "/* The handheld's theme (src/webtheme.c), written by the launcher whenever\n"
-	         " * it changes: the properties res/web/play/play.css says this may set. */\n"
-	         ":root {\n\tcolor-scheme: %s;\n", dark ? "dark" : "light"))
+	         "/* The handheld's accent and corners (src/webtheme.c), written by the\n"
+	         " * launcher whenever they change: the properties res/web/play/frame.css says\n"
+	         " * this may set. Light or dark is the phone's own, never set here. */\n"))
 		return 0;
-	for (i = 0; i < sizeof role / sizeof role[0]; i++) {
-		ds_rgb c = role[i].c;
+	for (ix = 0; ix < DS_THEMES; ix++) {
+		const char *tab = ix == DS_DARK ? "\t\t" : "\t";
+		const struct { const char *name; ds_rgb c; } role[] = {
+			{ "accent", on[ix].accent }, { "on-accent", on[ix].on_accent }, { "accent-ink", on[ix].accent_ink },
+		};
+		size_t i;
 
-		if (!put(out, cap, &at, "\t--%s: #%02x%02x%02x;\n\t--%s-rgb: %d, %d, %d;\n",
-		         role[i].name, c.r, c.g, c.b, role[i].name, c.r, c.g, c.b))
+		if (!put(out, cap, &at, ix == DS_DARK ? "@media (prefers-color-scheme: dark) {\n\t:root {\n" : ":root {\n"))
 			return 0;
+		for (i = 0; i < sizeof role / sizeof role[0]; i++) {
+			ds_rgb c = role[i].c;
+
+			if (!put(out, cap, &at, "%s--%s: #%02x%02x%02x;\n%s--%s-rgb: %d, %d, %d;\n",
+			         tab, role[i].name, c.r, c.g, c.b, tab, role[i].name, c.r, c.g, c.b))
+				return 0;
+		}
+		if (ix == DS_LIGHT && !put(out, cap, &at, "\t--corner: %d;\n", square ? 0 : 1)) return 0;
+		if (!put(out, cap, &at, ix == DS_DARK ? "\t}\n}\n" : "}\n")) return 0;
 	}
-	/* The lifts are the page's own for the theme, which play.css makes from
-	 * DESIGN.md 7 (design/tools/designdef.py); check-webtheme holds these to its
-	 * blocks. Light's lift is a shadow of the ink, dark's a glow of the dim
-	 * text, so both follow the colors set above. */
-	if (!put(out, cap, &at, "\t--panel-lift: %s;\n\t--small-lift: %s;\n\t--corner: %d;\n}\n",
-	         dark ? "0 0 105px rgba(var(--text-dim-rgb), 0.017)"
-	              : "0 24px 64px rgba(var(--ink-rgb), 0.18)",
-	         dark ? "none" : "0 8px 20px rgba(var(--ink-rgb), 0.18)",
-	         square ? 0 : 1))
-		return 0;
 	return at;
 }
 
-bool webtheme_write(const char *path, const ds_theme *t, bool dark, bool square)
+bool webtheme_write(const char *path, ds_rgb accent, bool square)
 {
 	char css[2048], tmp[1024];
-	size_t len = webtheme_css(t, dark, square, css, sizeof css);
+	size_t len = webtheme_css(accent, square, css, sizeof css);
 	bool ok;
 	int fd;
 

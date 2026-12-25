@@ -165,6 +165,8 @@ cp "$ROOT/design/fonts/title.ttf" "$P/res/web/title.ttf"
 # outside play/, so the page's faces go in a third time, beside it.
 cp "$ROOT/design/fonts/menu.ttf" "$P/res/web/play/menu.ttf"
 cp "$ROOT/design/fonts/title.ttf" "$P/res/web/play/title.ttf"
+# And Zyper, for the states that take the whole page
+cp "$ROOT/res/web/zyper.svg" "$P/res/web/play/zyper.svg"
 # The device has curl and OpenSSL but nothing to trust - see res/ssl/README.md.
 # Without this, every HTTPS request fails verification and achievements never
 # arrive, with an error that reads like the network being down.

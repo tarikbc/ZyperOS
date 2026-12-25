@@ -122,7 +122,7 @@ fr = Nom d'utilisateur, pas l'e-mail
 de = Benutzername, keine E-Mail
 ja = ユーザー名（メールアドレス不可）
 it = Nome utente, non l'email
-vi = Tên người dùng, không phải email
+vi = Tên người dùng, không email
 ko = 이메일이 아닌 사용자 이름
 
 [scraper.ss_no_key]

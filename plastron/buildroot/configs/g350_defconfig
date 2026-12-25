@@ -146,6 +146,9 @@ BR2_PACKAGE_SYNCTHING=y
 # process of its own, which CRIU writes to files and makes again from them,
 # on the kernel options board/px2/linux-px2.config has for it
 BR2_PACKAGE_ZYPEROS_CRIU=y
+# Private Network's Meshnet program (MENU > Connections > Private Network,
+# meshnet/), which the launcher runs only once a player signed in
+BR2_PACKAGE_ZYPER_MESHNET=y
 BR2_PACKAGE_WIRELESS_REGDB=y
 BR2_PACKAGE_USB_MODESWITCH_DATA=y
 BR2_PACKAGE_AIC8800=y

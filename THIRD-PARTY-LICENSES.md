@@ -339,6 +339,18 @@ as `Licenses/menu-music-CC-BY-4.0.txt`
   (`plastron/buildroot/package/zyperos-criu`), with the two patches there. A
   release's sources tar carries its source and license text.
 
+## Private Network's Meshnet
+
+- **libtelio** 6.2.6 (GPL-3.0-only), by Nord Security,
+  https://github.com/NordSecurity/libtelio: MENU > Connections > Private
+  Network joins the player's own NordVPN Meshnet with it. ZyperOS's own
+  program (`meshnet/`) is built with it by plastron
+  (`plastron/buildroot/package/zyper-meshnet`), with the Rust crates that
+  `meshnet/program/Cargo.lock` names, each under its own license. A release's sources tar
+  carries its source, those crates' and their license texts. ZyperOS is not
+  made, checked or supported by Nord Security; NordVPN and Meshnet are its
+  names.
+
 ---
 
 ## Services ZyperOS talks to

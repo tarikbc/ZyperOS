@@ -97,7 +97,7 @@ static void count_one(app *a, int i)
 	{
 		cheats_count cc;
 
-		cheats_count_sys(sc->folder, sys_games(&a->view[i]), dl_card2_folder(&g_c2, sc->tag) != NULL, &cc);
+		cheats_count_sys(sc, sys_games(&a->view[i]), dl_card2_folder(&g_c2, sc->tag, 0) != NULL, &cc);
 		s->cht_sys = cc.mapped;
 		s->cht_have = cc.have;
 		s->cht_none = cc.none;

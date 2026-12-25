@@ -26,7 +26,7 @@ static bool marks_same(const status_marks *a, const status_marks *b)
 	       a->sync == b->sync && a->sync_pct == b->sync_pct &&
 	       a->usb == b->usb && a->update == b->update &&
 	       a->update_pct == b->update_pct && a->muted == b->muted &&
-	       a->tether == b->tether && a->card2 == b->card2 &&
+	       a->tether == b->tether && a->mesh == b->mesh && a->card2 == b->card2 &&
 	       a->card2_step == b->card2_step;
 }
 
@@ -40,14 +40,7 @@ static bool marks_same(const status_marks *a, const status_marks *b)
  * so a glide paints nothing. */
 static void marks_blit(SDL_Renderer *r, const status_marks *m, int theme, int dx_marks, int dx_cell)
 {
-	/* 378 for every mark at once (a plug waiting, System Update, File
-	 * Transfer, the rune, headphones, the fan, the mute switch down and the
-	 * battery, seven gaps), 53 for the phone's link and 40 for the second
-	 * card with their gaps, the battery's cell grown for its digits (up to
-	 * 30 more, where "100" takes 4) and the bolt's room beside it, and the
-	 * room of the time left and the gap between them */
-	static uint32_t      px[(STATUS_PAD * 2 + 378 + 53 + 40 + 30 + STATUS_BESIDE + STATUS_PCT_GAP +
-	                         STATUS_PCT_MAX) * (STATUS_PAD * 2 + STATUS_ROW)];
+	static uint32_t      px[(STATUS_PAD * 2 + STATUS_MARKS_MAX) * (STATUS_PAD * 2 + STATUS_ROW)];
 	static SDL_Texture  *tex;
 	static SDL_Renderer *tex_for;
 	static status_marks  painted;

@@ -50,7 +50,8 @@
  * The Brick Pro, which runs the Brick's image with its LEDs in other places,
  * has its own file beside it, BOARD.brickpro, read in its place when the
  * boot names the Brick Pro (lights.h, lights_handheld). The R36S's names its one light, red or green and never dark (ONE_LIGHT,
- * lights.h's lights_one), and its charger, the DC port's gpio-charger; the
+ * lights.h's lights_one; some of its family's boards have one that can go
+ * dark, one_colours), and its charger, the DC port's gpio-charger; the
  * setting's "one=red" makes it red at rest, from the start, as the stock
  * firmware's fix_power_led sets the chosen colour at every start.
  *
@@ -110,7 +111,9 @@ static char MODE[128]    = "/mnt/SDCARD/.userdata/pixel2/side-lights";
 static int led_fd[5] = { -1, -1, -1, -1, -1 };
 static int one_fd = -1;            /* the R36S's: one light, 1 red, 0 green */
 static int one_low_fd = -1;        /* its low colour's own LED, where it has one (ONE_LIGHT_LOW) */
-static int one_two;                /* its tree names its two colours (one_colours) */
+static int one_red_ok, one_off_ok; /* the rests its tree lets it have (one_colours) */
+static int one_alone;              /* its tree names no red one (lights_one_leds) */
+static int one_off;                /* the setting's: dark at rest */
 static int frame_fd = -1;          /* the Brick's: all its LEDs in one write */
 static struct lights_map frame_map;
 static unsigned frame_unlit;       /* the zones the setting leaves dark at rest */
@@ -181,11 +184,15 @@ static void read_mode(struct lights_cfg *c)
 	lights_parse(c, buf);
 	if (one_fd >= 0)
 		lights_one_parts(c);
-	/* Red at rest only on a light whose tree names its two colours: a card
-	 * set so on an R36S and put in a clone, whose light is one red LED,
-	 * keeps that light dark at rest, as the launcher offers no Color there */
-	if (!one_two)
+	/* A rest the board's tree does not let it have is the one it ships
+	 * with, as the launcher's Color shows it (its side_one_now): a card set
+	 * to Off on a clone and put in an R36S, whose one line has no dark */
+	if (!one_red_ok)
 		c->one_red = 0;
+	if (!one_off_ok)
+		c->one_off = 0;
+	one_off = c->one_off;
+	shown = -1;   /* the same bits can be other LEDs now (lights_one_leds) */
 	frame_unlit = lights_map_unlit(&frame_map, c->unlit);
 }
 
@@ -199,36 +206,47 @@ static void tree_word(const char *dir, const char *child, const char *prop, char
 	out[strcspn(out, "\n")] = '\0';
 }
 
-/* Whether the one light's device tree node names its two colours, the
- * line high and low (led-high-color, led-low-color on its gpio-leds child,
- * found through the LED's device's of_node beside its brightness file), as
- * ZyperOS's launcher reads them for LED Lights' Color (its
- * src/sidelights.h, side_one_read): only then is "one=red" its colour at
- * rest. The R36S's tree names red high and green or blue low (a board's
- * overlay names one); a clone's one red LED names none, and the R36 Ultra's
- * overlay red and blue, each an LED of its own. */
-static int one_colours(const char *brightness)
+/* What the one light's device tree node says it can show, on its gpio-leds
+ * child, found through the LED's device's of_node beside its brightness
+ * file, as ZyperOS's launcher reads it for LED Lights' Color (its
+ * src/sidelights.h, side_one_read): the colours it has lit and not lit
+ * (led-high-color, led-low-color), and led-goes-dark where it can show
+ * neither. "one=red" is its rest where it names a red one beside another
+ * rest, "one=off" where it goes dark. The R36S's tree names red and green or
+ * blue (a board's overlay names one) on one line, never dark; the clones'
+ * red alone, which goes dark; the R36 Ultra's overlay red and blue, an LED
+ * each; the Y3506's blue alone. */
+static void one_colours(const char *brightness)
 {
 	const char *slash = strrchr(brightness, '/');
 	char node[300], high[24], low[24];
 	struct dirent *e;
-	int two = 0;
+	int found = 0;
 	DIR *d;
 
 	if (!slash)
-		return 0;
+		return;
 	snprintf(node, sizeof node, "%.*s/device/of_node", (int)(slash - brightness), brightness);
 	if (!(d = opendir(node)))
-		return 0;
-	while (!two && (e = readdir(d))) {
+		return;
+	while (!found && (e = readdir(d))) {
+		char path[600];
+		int dark;
+
 		if (e->d_name[0] == '.')
 			continue;
 		tree_word(node, e->d_name, "led-high-color", high, sizeof high);
 		tree_word(node, e->d_name, "led-low-color", low, sizeof low);
-		two = high[0] && low[0] && strcmp(high, low);
+		snprintf(path, sizeof path, "%s/%s/led-goes-dark", node, e->d_name);
+		dark = access(path, F_OK) == 0;
+		found = high[0] && low[0] ? strcmp(high, low) != 0 : dark && (high[0] || low[0]);
+		if (!found)
+			continue;
+		one_red_ok = high[0] != '\0';
+		one_off_ok = dark;
+		one_alone = !high[0];
 	}
 	closedir(d);
-	return two;
 }
 
 /* The board's file: the handheld's own beside it where the boot names a
@@ -281,10 +299,10 @@ static int read_board(void)
 			log_to_kernel(line);
 			return 0;
 		}
-		one_two = one_colours(v);
+		one_colours(v);
 		/* A light whose low colour is an LED on a line of its own (the
-		 * R36 Ultra's blue), not the one line low: lit whenever the
-		 * other is not. No board but that one's tree has the LED */
+		 * R36 Ultra's and the Y3506's blue), not the one line low
+		 * (lights_one_leds). No other board's tree has the LED */
 		if (lights_default(text, "ONE_LIGHT_LOW", v, sizeof v))
 			one_low_fd = open(v, O_WRONLY | O_CLOEXEC);
 		return 1;
@@ -340,8 +358,13 @@ static void show(int bits, const struct lights_state *st)
 	}
 	if (bits == shown)
 		return;
-	if (one_fd >= 0 && pwrite(one_fd, bits & L_RED ? "1" : "0", 1, 0) < 0) { /* the light stays as it was */ }
-	if (one_low_fd >= 0 && pwrite(one_low_fd, bits & L_RED ? "0" : "1", 1, 0) < 0) { /* and its other LED */ }
+	if (one_fd >= 0) {
+		int red, other;
+
+		lights_one_leds(bits, one_off, one_alone, &red, &other);
+		if (pwrite(one_fd, red ? "1" : "0", 1, 0) < 0) { /* the light stays as it was */ }
+		if (one_low_fd >= 0 && pwrite(one_low_fd, other ? "1" : "0", 1, 0) < 0) { /* and its other LED */ }
+	}
 	for (int i = 0; i < 5; i++)
 		if (led_fd[i] >= 0) {
 			const char *v = bits & (1 << i) ? "1" : "0";
@@ -462,8 +485,8 @@ int main(void)
 
 			while (read(pf[0].fd, &si, sizeof si) == (ssize_t)sizeof si) {
 				if (si.ssi_signo == SIGTERM) {
-					/* Dark, the rest colour too; one light, never
-					 * dark, at its colour at rest */
+					/* Dark, the rest colour too; one light at its
+					 * colour at rest */
 					lights_init(&st);
 					show(one_fd >= 0 ? lights_one_rest(&cfg) : 0, &st);
 					return 0;
