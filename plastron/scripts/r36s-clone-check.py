@@ -199,10 +199,10 @@ BOARDS = {
     # at SPK and playing at HP, Board 319), and its battery is its own. Its
     # stock tree names Panel 1's screen, and that unit runs on Panel 4's, so
     # the panel comes from the K36 Panel 4's tree (screen), on the same reset
-    # and power. No jack_proof: its one log says "headphones out" at its
-    # start, and shows no plug
+    # and power. No jack_proof: its logs read "out" at both starts, but say
+    # neither that the jack was empty then nor what a plug reads
     'r36prop4': dict(stock='R36 Pro (emmc)/Stock', name='XiFan R36 Pro Panel 4', vendor=True, file='rf3536k3ka.dtb',
-                     screen='K36/Stock (Panel4)',
+                     also=['R36 Pro (emmc)/Gamely-Code Ver'], screen='K36/Stock (Panel4)',
                      sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH, blue=P('gpio0 PA0'),
                      reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                      amp=P('gpio3 PA7'), card=AMPLIFIED, mah=1848, init=151,
