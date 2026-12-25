@@ -2,6 +2,7 @@
 /* A game whose emulator stopped, recorded where it stopped (src/gamestall.h) */
 #include <dirent.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,23 +13,6 @@
 void gamestall_begin(gamestall *g)
 {
 	memset(g, 0, sizeof *g);
-}
-
-bool gamestall_step(gamestall *g, bool ok, unsigned long long ticks, unsigned now)
-{
-	if (!ok) {
-		g->known = false;
-		return false;
-	}
-	if (!g->known || ticks != g->ticks) {
-		g->known = true;
-		g->ticks = ticks;
-		g->since = now;
-		return false;
-	}
-	if (g->said || now - g->since < GAMESTALL_MS) return false;
-	g->said = true;
-	return true;
 }
 
 /* A small file whole into `buf`, ended; its length, -1 for none */
@@ -67,13 +51,112 @@ static bool stat_ticks(const char *stat, unsigned long long *ticks, char *state)
 	return true;
 }
 
-bool gamestall_ticks(const char *proc, int pid, unsigned long long *ticks)
+bool gamestall_turns(const char *path, int pid, unsigned *turns)
 {
-	char path[256], buf[1024];
+	uint32_t words[2] = { 0, 0 };
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	ssize_t got;
 
+	if (fd < 0) return false;
+	got = read(fd, words, sizeof words);
+	close(fd);
+	if (got != (ssize_t)sizeof words || pid <= 0 || words[0] != (uint32_t)pid) return false;
+	*turns = words[1];
+	return true;
+}
+
+/* A thread that plays the sound by itself, whatever the game does: SDL's
+ * (SDL_audio.c names them SDLAudioP and the device's number), and the one of
+ * Bluetooth's alsa-lib plugin */
+static bool sounds(const char *comm)
+{
+	return !strncmp(comm, "SDLAudio", 8) || !strcmp(comm, "pcm-io\n") || !strcmp(comm, "pcm-io");
+}
+
+bool gamestall_work(const char *proc, int pid, unsigned long long *ticks, unsigned long long *bytes)
+{
+	char path[320], buf[1024];
+	const char *p;
+	struct dirent *e;
+	DIR *d;
+	bool any = false;
+
+	*ticks = *bytes = 0;
 	if (pid <= 0) return false;
-	snprintf(path, sizeof path, "%s/%d/stat", proc, pid);
-	return slurp(path, buf, sizeof buf) > 0 && stat_ticks(buf, ticks, NULL);
+	snprintf(path, sizeof path, "%s/%d/task", proc, pid);
+	if (!(d = opendir(path))) return false;
+	while ((e = readdir(d))) {
+		unsigned long long t = 0;
+
+		if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+		snprintf(path, sizeof path, "%s/%d/task/%s/comm", proc, pid, e->d_name);
+		if (slurp(path, buf, sizeof buf) > 0 && sounds(buf)) continue;
+		snprintf(path, sizeof path, "%s/%d/task/%s/stat", proc, pid, e->d_name);
+		if (slurp(path, buf, sizeof buf) <= 0 || !stat_ticks(buf, &t, NULL)) continue;
+		*ticks += t;
+		any = true;
+	}
+	closedir(d);
+	snprintf(path, sizeof path, "%s/%d/io", proc, pid);
+	if (slurp(path, buf, sizeof buf) > 0) {
+		unsigned long long r = 0, w = 0;
+
+		if ((p = strstr(buf, "\nread_bytes: "))) sscanf(p, " read_bytes: %llu", &r);
+		if ((p = strstr(buf, "\nwrite_bytes: "))) sscanf(p, " write_bytes: %llu", &w);
+		*bytes = r + w;
+	}
+	return any;
+}
+
+/* The game does something: nothing is counted from before now. True when it
+ * had been said to be stuck */
+static bool works(gamestall *g, unsigned now)
+{
+	bool was = g->said;
+
+	if (was) g->stood = now - g->turned;
+	g->since = g->turned = now;
+	g->said = false;
+	return was;
+}
+
+gamestall_word gamestall_look(gamestall *g, const char *proc, const char *turns, int pid, unsigned now)
+{
+	unsigned long long ticks, bytes;
+	unsigned n = 0;
+	bool counted = gamestall_turns(turns, pid, &n);
+
+	if (counted && (!g->counted || n != g->turns)) {
+		bool first = !g->counted;
+
+		g->counted = true;
+		g->turns = n;
+		g->based = false;
+		return works(g, now) && !first ? GAMESTALL_WENT_ON : GAMESTALL_NOTHING;
+	}
+	if (!counted && g->counted) {
+		g->counted = false;
+		g->based = false;
+	}
+	if (counted && g->said) return GAMESTALL_NOTHING;
+	if (!gamestall_work(proc, pid, &ticks, &bytes)) {
+		g->based = false;
+		return GAMESTALL_NOTHING;
+	}
+	if (!g->based || ticks < g->ticks || ticks - g->ticks > GAMESTALL_IDLE || bytes != g->bytes) {
+		bool first = !g->based;
+
+		g->based = true;
+		g->ticks = ticks;
+		g->bytes = bytes;
+		g->since = now;
+		if (counted) return GAMESTALL_NOTHING;
+		return works(g, now) && !first ? GAMESTALL_WENT_ON : GAMESTALL_NOTHING;
+	}
+	if (g->said || g->records >= GAMESTALL_MOST || now - g->since < GAMESTALL_MS) return GAMESTALL_NOTHING;
+	g->said = true;
+	g->records++;
+	return GAMESTALL_STUCK;
 }
 
 /* One line out, as the log's own lines go */
@@ -90,11 +173,15 @@ void gamestall_record(const char *proc, int pid, int fd)
 	DIR *d;
 	struct dirent *e;
 	unsigned long long ticks;
+	bool told;
 	int fs;
 
+	snprintf(path, sizeof path, "%s/%d/io", proc, pid);
+	told = access(path, R_OK) == 0;
 	snprintf(line, sizeof line,
-	         "game: Diatom (pid %d) has used no CPU for %u s while its game runs: stuck. "
-	         "Where each of its threads is, for the report:\n", pid, GAMESTALL_MS / 1000u);
+	         "game: Diatom (pid %d) stands still while its game runs: for %u s its loop has not come round, "
+	         "only the sound used the CPU, and the card was not read%s. Where each of its threads is, for "
+	         "the report:\n", pid, GAMESTALL_MS / 1000u, told ? "" : " (this kernel does not say)");
 	put(fd, line);
 	snprintf(path, sizeof path, "%s/%d/task", proc, pid);
 	if ((d = opendir(path))) {
@@ -136,13 +223,22 @@ void gamestall_record(const char *proc, int pid, int fd)
 
 bool gamestall_watch(gamestall *g, int pid, unsigned now)
 {
-	unsigned long long ticks = 0;
-	bool ok;
+	const char *now_file = getenv("DIATOM_NOW");   /* as diatom/src/now.c reads it */
+	char turns[520], line[160];
 
-	if (g->said || (g->looked && now - g->looked < GAMESTALL_LOOK)) return false;
+	if (g->looked && now - g->looked < GAMESTALL_LOOK) return false;
 	g->looked = now ? now : 1;
-	ok = gamestall_ticks("/proc", pid, &ticks);
-	if (!gamestall_step(g, ok, ticks, now)) return false;
-	gamestall_record("/proc", pid, 2);
-	return true;
+	snprintf(turns, sizeof turns, "%s.turns", now_file && *now_file ? now_file : "/tmp/diatom-now");
+	switch (gamestall_look(g, "/proc", turns, pid, now)) {
+	case GAMESTALL_STUCK:
+		gamestall_record("/proc", pid, 2);
+		return true;
+	case GAMESTALL_WENT_ON:
+		snprintf(line, sizeof line, "game: Diatom went on after %u s: it was not stuck\n", g->stood / 1000u);
+		put(2, line);
+		return false;
+	case GAMESTALL_NOTHING:
+		break;
+	}
+	return false;
 }

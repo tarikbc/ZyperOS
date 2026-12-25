@@ -137,10 +137,14 @@ check-checkrun:
 # shares with check-ss (without SDL2, the header alone); and player 2's p2d,
 # its feed, the codec check and the theme writer's check, which check-p2d,
 # check-p2codec, check-webtheme and check-play run; and System Update's
-# program, which check-update and check-checksync read.
+# program, which check-update and check-checksync read; and Diatom's desktop
+# build and its stub core, which check-diatom, check-samebuttons,
+# check-loadstate, check-coreopts-x, check-link-code and check-premap-home
+# run: two of them building it at once linked an object half written.
 check-prep: src/i18n_tables.c
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
-		$(MAKE) --no-print-directory native; \
+		$(MAKE) --no-print-directory native && \
+		$(MAKE) --no-print-directory -C diatom $(NATIVE_J) all stub >/dev/null; \
 	else \
 		$(MAKE) --no-print-directory -f mk/native.mk VERSION=$(VERSION) creds; \
 	fi
@@ -376,10 +380,12 @@ release:
 
 # ZyperOS Installer (installer/): its version is ZyperOS's, and its page
 # wears this repository's colors, fonts and Zyper. Its Rust tests run in CI
-# (.github/workflows/installer.yml) and with cargo test in installer/src-tauri.
+# (.github/workflows/installer.yml) and with cargo test in installer/src-tauri;
+# check-ci-paths.py holds the paths CI starts for to the files they read.
 check-installer:
 	@sh tools/check-version.sh
 	@sh installer/tools/check-design.sh
+	@python3 installer/tools/check-ci-paths.py
 
 # The ScreenScraper developer pair, from .screenscraper.env in this directory
 # (gitignored, never committed). A value already in the environment wins, and
@@ -1389,7 +1395,7 @@ check-seed-version:
 # read it, so it is built by its sources rather than FORCE, and in check-prep,
 # as p2d is: two makes writing it at once broke one of them.
 UPDATE_SRC = update/main.c update/manifest.c update/status.c update/slots.c update/channel.c
-build-native/zyperos-update: $(UPDATE_SRC) update/update.h src/bootlock.h src/bootmount.h tools/hostsync.c
+build-native/zyperos-update: $(UPDATE_SRC) update/update.h src/bootlock.h src/bootmount.h src/reportcard.h tools/hostsync.c
 	@mkdir -p build-native
 	@if pkg-config --exists libcrypto libcurl zlib 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O1 -g -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' \

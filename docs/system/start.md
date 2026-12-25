@@ -100,6 +100,8 @@ A start that reaches the home and then fails at once is not a good start. So the
 
 A kernel or a device tree that U-Boot cannot start needs no count. On the Pixel 2, the G350, the R36S and the handhelds on its card, the script tries it once more and then starts the other system at once. If there is no other system that starts, the handheld turns off: write the card again. Only a card that ZyperOS Installer wrote, or updated with **Update card**, from 1.1.3 on has this script: the installer writes `boot.scr`, and a system update does not change it.
 
+The script tells two faults apart. A file that loads and that U-Boot refuses is damaged, so the other system stays from then on, and `fell` names the slot that failed. A file that does not load can be a card that read badly once. Then the other system runs for this start only: the script writes nothing, and the next start tries the first slot again. Such a start does not change the ZyperOS folder on the card. After three such starts in a row the first slot counts as failed.
+
 ## How long it takes
 
 The launcher writes the line `boot: first frame` to its log, `zyperos.log`, when it has shown its first frame.
