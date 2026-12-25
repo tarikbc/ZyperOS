@@ -29,11 +29,12 @@ handheld r36xx r36s R36XX
 handheld k36 r36s K36
 handheld r36ultra r36s R36 Ultra
 coming r36hpromax r46h R36H Pro Max
+coming r36ultrax r36s R36 Ultra X
 
 r36s not-sure v12-panel4 v12-panel0 v21 v21-2537 v22 v22-2534 v30 y02 rk3326-d3
 # the R36S's clone boards: the R36S-V12 and EE clones, the G80C-MB and G80CA-MB, the Y3506
 r36s v1p3a v1p8a v2p1 v2p1a v3p3 v3pa g80p8 g80p9 eep1 eep4
-r36s ss2551 ss2601 ssp1 ssp2 ssp4 ss2548
+r36s ss2551 ss2601 ssp1 ssp2 ssp4 ss2548 ssv06
 r36splus plus-v20
 rgb20s rgb20s
 r36h hl-r36h-v20 hl-r36h-v21
@@ -42,3 +43,4 @@ r36hpromax hl-r45h-v22
 r36xx r36xx-v21
 k36 k36p1 k36p4
 r36ultra ultrav1 ultrav2
+r36ultrax ultrax

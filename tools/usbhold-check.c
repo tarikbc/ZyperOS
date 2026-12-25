@@ -328,6 +328,11 @@ static void board_facts(void)
 		CHECK(pwm && end && strstr(pwm, "status = \"disabled\"") &&
 		      strstr(pwm, "status = \"disabled\"") < end,
 		      "PWM0 is on: its probe would take GPIO0_B7 from vcc_host and the port's 5 V with it");
+		reg = strstr(t, "&otg_switch {");
+		end = reg ? strstr(reg, "};") : NULL;
+		CHECK(reg && end && strstr(reg, "/delete-property/ regulator-boot-on;") &&
+		      strstr(reg, "/delete-property/ regulator-boot-on;") < end,
+		      "the R36S's otg_switch must drop regulator-boot-on: the start would feed the RK817's own charger input for 30 s");
 		reg = strstr(t, "vcc_host: regulator-vcc-host {");
 		end = reg ? strstr(reg, "};") : NULL;
 		CHECK(reg && end, "the R36S's vcc_host regulator not found");

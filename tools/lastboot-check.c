@@ -63,6 +63,14 @@ int main(void)
 	lastboot_parse("reason=W\nstage=L1\nkernel_time=61\n", &a);
 	CHECK(!lastboot_froze(&a), "stage L1 read as a freeze");
 
+	/* The reset line pulled low: no freeze, on the home or in a start */
+	code_is("reason=E\nstage=H\nkernel_time=49.511022\n", "HE\xc2\xa0\xc2\xb7\xc2\xa0" "50\xc2\xa0s");
+	code_is("reason=reset-line\nstage=L1\nkernel_time=4.9\n", "L1E\xc2\xa0\xc2\xb7\xc2\xa0" "4.9\xc2\xa0s");
+	lastboot_parse("reason=E\nstage=H\nkernel_time=49.5\n", &a);
+	CHECK(lastboot_reset_line(&a) && !lastboot_froze(&a) && !lastboot_crashed(&a), "RESET read as a freeze or a crash");
+	lastboot_parse("reason=W\nstage=H\nkernel_time=49.5\n", &a);
+	CHECK(!lastboot_reset_line(&a) && lastboot_froze(&a), "a watchdog read as RESET");
+
 	/* Said once: a report with no copy on the card is due, and the copy
 	 * carries the day it was said; the same report again (the launcher
 	 * started again after a game, the same /run file) is not; another

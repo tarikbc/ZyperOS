@@ -289,7 +289,7 @@ int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int
 	ids[n] = LR_NONE;
 	out[n++] = MENU_RULE;
 	ids[n] = LR_ONE;
-	out[n++] = (menu_row){ T(S_LIGHTS_COLOR), side_one_name(colors, side_one_lit(on)), true };
+	out[n++] = (menu_row){ T(S_LIGHTS_COLOR), side_one_name(colors, side_one_now(colors, on)), true };
 	return n;
 }
 

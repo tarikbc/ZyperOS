@@ -4380,7 +4380,8 @@ static void lights_row(void)
 	{
 		const side_lights one = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER);
 		const side_one rg = { 7, 2, 0 }, rb = { 7, 4, 0 }, either = { 7, 2, 4 };   /* DS_ACCENT: red 7th, green 2nd, blue 4th */
-		const side_lights red = side_one_put(LIGHTS_DEFAULT, true);
+		const side_lights red = side_one_put(LIGHTS_DEFAULT, SL_ONE_HIGH), off = side_one_put(LIGHTS_DEFAULT, SL_ONE_DARK);
+		const side_one ultra = { 7, 4, 0, true }, clone = { 7, 0, 0, true };
 		menu_row rest[LIGHTS_REST_ROWS];
 		int rids[LIGHTS_REST_ROWS];
 
@@ -4401,6 +4402,13 @@ static void lights_row(void)
 		   "a card that does not say the board's colour: Green or Blue, never Green alone");
 		n = sys_menu_lights_one_rows(red, either, rest, rids);
 		ck(n == 2 && !strcmp(val(&rest[1]), "Red"), "and Red there too");
+		sys_menu_lights_one_rows(off, ultra, rest, rids);
+		ck(!strcmp(val(&rest[1]), "Off") && !strcmp(side_lights_value(off, one, buf, sizeof buf), "All on"),
+		   "a light that can go dark: Off, and the parts still count as on");
+		sys_menu_lights_one_rows(off, rg, rest, rids);
+		ck(!strcmp(val(&rest[1]), "Green"), "that card in an R36S, whose light has no dark: Green, never Off");
+		sys_menu_lights_one_rows(LIGHTS_DEFAULT, clone, rest, rids);
+		ck(!strcmp(val(&rest[1]), "Off"), "one red LED: Off on a new card, as the light always was");
 	}
 
 	/* RGB lights (DESIGN.md 11.27): under the parts, a rule and the look at

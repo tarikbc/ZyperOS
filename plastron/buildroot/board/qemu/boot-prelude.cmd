@@ -2,6 +2,8 @@
 # board/zyperos/boot-slots.cmd follows. The virtio disk is vda, and QEMU
 # hands U-Boot the device tree, so there is no file of one.
 setenv zy_root /dev/vda
+# When neither slot starts (board/zyperos/start-refused.cmd): off
+setenv zy_off poweroff
 setenv zy_dtb
 setenv zy_args "rootfstype=squashfs ro rootwait console=ttyAMA0 panic=30"
 # The RK817's power-on reason, which the Pixel 2's U-Boot reads to tell a

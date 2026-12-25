@@ -201,7 +201,8 @@ device_log
 # the same way (zyperos.elf --kernel-follow, src/kfollow.h): its lines but
 # the debug ones, with the kernel's time, and a word when a burst went
 # round the kernel's ring before they were read. One of this script's
-# jobs: USB Drive's kill and the power-off's end it before the card goes.
+# jobs: USB Drive's kill and the power-off's end it before the card goes,
+# and nothing else does: no zyperos.elf is ended by its name in this script.
 "$ZYPEROS_DIR/zyperos.elf" --kernel-follow >> "$LOG" 2>&1 &
 
 # What ZyperOS Installer left in the image's boot partition for a fresh
@@ -806,7 +807,7 @@ run_port() {
 	[ -n "$keys" ] && kill "$keys" 2> /dev/null && wait "$keys" 2> /dev/null
 	# The follower ends, its queue written for the launcher that comes next
 	# (a stopped one goes on to take the TERM), and is waited for, 2 s at
-	# most: before the menu's killall below, which would end it too
+	# most
 	if [ -n "$follow" ]; then
 		kill -TERM "$follow" 2> /dev/null
 		kill -CONT "$follow" 2> /dev/null
@@ -818,9 +819,14 @@ run_port() {
 		kill -KILL "$follow" 2> /dev/null
 		wait "$follow" 2> /dev/null
 	fi
-	# An in-game menu still up (a port that ended under it, the kernel's
-	# doing) would hold the display the launcher is about to take
-	[ -n "$3" ] && killall -TERM zyperos.elf 2> /dev/null
+	# No in-game menu is left up here: it is portkeys's child, and portkeys,
+	# waited for above, waits for it to end, TERM or not (menu_spawn's
+	# callers in tools/portkeys.c); one whose portkeys went first, killed,
+	# gets the kernel's TERM as it goes (PR_SET_PDEATHSIG, menu_spawn).
+	# Nothing is ended here by the name zyperos.elf: the kernel's follower
+	# above has that name too, and a killall by it after each port with the
+	# menu ended the follower, so the log had no kernel lines from the
+	# session's first such port on.
 	trap - USR1 USR2
 	[ -n "$still" ] && kill "$still" 2> /dev/null
 	rm -f /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE"

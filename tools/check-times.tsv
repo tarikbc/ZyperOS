@@ -274,6 +274,7 @@ check-pmdevice	1.4
 check-pmhelper	10.1
 check-pminstall	1.9
 check-pmmod	0.3
+check-port-follower	3.0
 check-port-menu	27.6
 check-portal	143.1
 check-portdoc	2.6
@@ -316,6 +317,7 @@ check-rapack	0.9
 check-raset	4.3
 check-rasubmit	3.9
 check-recents-played	8.9
+check-refused-start	8.3
 check-release-devices	2.2
 check-remap	4.1
 check-reportlink	0.6

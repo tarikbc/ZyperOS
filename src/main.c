@@ -4227,7 +4227,6 @@ void usb_kept_save(void)
 	FILE *f;
 
 	remove(usb_kept_path());
-	if (plat_usb_port()->host_demand) return;
 	if (!plat_usb_power(&p) || !p.host || p.computer) return;
 	if ((f = fopen(usb_kept_path(), "w"))) {
 		fprintf(f, "accessory plug %u\n", p.plug);

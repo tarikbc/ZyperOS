@@ -28,11 +28,11 @@ static char reason_of(const char *v)
 	static const struct { const char *w; char r; } W[] = {
 		{ "watchdog", 'W' }, { "launcher", 'W' }, { "panic", 'P' }, { "lockup", 'P' }, { "rcu", 'P' },
 		{ "oops", 'P' }, { "hung_task", 'T' }, { "rootwait", 'R' }, { "reset", 'X' },
-		{ "crash", 'C' },
+		{ "crash", 'C' }, { "reset-line", 'E' },
 	};
 	size_t i;
 
-	if (v[0] && !v[1] && strchr("WPTRXC", v[0])) return v[0];
+	if (v[0] && !v[1] && strchr("WPTRXCE", v[0])) return v[0];
 	for (i = 0; i < sizeof W / sizeof W[0]; i++)
 		if (!strcmp(v, W[i].w)) return W[i].r;
 	return 0;
@@ -134,7 +134,12 @@ bool lastboot_same(const lastboot *a, const lastboot *b)
 
 bool lastboot_froze(const lastboot *lb)
 {
-	return lb->valid && !strcmp(lb->stage, "H") && lb->reason != 'C';
+	return lb->valid && !strcmp(lb->stage, "H") && lb->reason != 'C' && lb->reason != 'E';
+}
+
+bool lastboot_reset_line(const lastboot *lb)
+{
+	return lb->valid && lb->reason == 'E';
 }
 
 bool lastboot_crashed(const lastboot *lb)

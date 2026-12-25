@@ -399,6 +399,9 @@ static void folders(systems_cfg *s)
 	put("sys2/Roms/cps2/xmcota.zip", 4);
 	put("es/roms/cps1/strider.zip", 4);
 	put("es/roms/cps1/XMCOTA.zip", 9);     /* the system card's, in cps2 there */
+	/* A handheld's card is exFAT and knows a name in any case, a Mac's disk
+	 * too; a Linux disk does not, and there the card's file has that case */
+	if (access(at("sys2/Roms/cps2/XMCOTA.zip"), F_OK)) put("sys2/Roms/cps2/XMCOTA.zip", 4);
 	put("es/roms/cps2/ssf2t.zip", 4);
 	put("es/roms/cps2/mshvsf.zip", 4);
 	put("es/roms/cps2/avsp.zip", 4);
