@@ -447,7 +447,7 @@ static bool part_left(void)
 /* MENU > Scraper's covers switch, off for Game Boy alone */
 static bool covers_not_game_boy(const char *folder) { return strcmp(folder, "Game Boy") != 0; }
 
-static int run_on(const char *folder, const char *only, art_progress *out)
+static int run_of(const char *folder, const char *exts, const char *only, art_progress *out)
 {
 	systems_cfg sys;
 	int steps = 0, r;
@@ -455,7 +455,8 @@ static int run_on(const char *folder, const char *only, art_progress *out)
 	memset(&sys, 0, sizeof sys);
 	sys.count = 1;
 	snprintf(sys.systems[0].folder, sizeof sys.systems[0].folder, "%s", folder);
-	snprintf(sys.systems[0].exts, sizeof sys.systems[0].exts, "gb,zip");
+	snprintf(sys.systems[0].home, sizeof sys.systems[0].home, "%s", folder);
+	snprintf(sys.systems[0].exts, sizeof sys.systems[0].exts, "%s", exts);
 
 	g_urls[0] = '\0';
 	g_nreq = 0;
@@ -463,6 +464,11 @@ static int run_on(const char *folder, const char *only, art_progress *out)
 	while ((r = art_step()) == 1 && steps < 1000) steps++;
 	art_status(out);
 	return r;
+}
+
+static int run_on(const char *folder, const char *only, art_progress *out)
+{
+	return run_of(folder, "gb,zip", only, out);
 }
 
 static int run(const char *only, art_progress *out)
@@ -1262,6 +1268,43 @@ int main(void)
 		CHECK(stat(ART_RAM, &sb) != 0, "a cover on its way through RAM (%s) was left behind", ART_RAM);
 		card2io_mount(NULL);
 		lib_folder_also(NULL, NULL);
+		g_serve_image = NULL;
+	}
+
+	/* ---- a shelf of two folders, both with a game (src/library.h) ------- */
+	{
+		const char *home = "Game Gear", *more = "gamegearh";
+		char own[600], other[600], p[700], states[600];
+
+		printf("  a game two folders of one shelf have: its cover beside the copy that is listed:\n");
+		snprintf(own, sizeof own, "%s/%s", g_root, home);
+		snprintf(other, sizeof other, "%s/%s", g_root, more);
+		snprintf(states, sizeof states, "%s/states", g_root);
+		mkdir(own, 0755);
+		mkdir(other, 0755);
+		snprintf(p, sizeof p, "%s/Twin Game.gg", own);   write_file(p, "rom");
+		snprintf(p, sizeof p, "%s/Twin Game.gg", other); write_file(p, "rom");
+		snprintf(p, sizeof p, "%s/Lone Game.gg", other); write_file(p, "rom");
+		mkdir(states, 0755);
+		snprintf(p, sizeof p, "%s/%s", states, more);
+		mkdir(p, 0755);
+		lib_sib_set(home, 4, more);
+		g_serve_image = "Twin%20Game";
+		/* played from the folder that comes later: that copy is the shelf's */
+		snprintf(p, sizeof p, "%s/%s/Twin Game.gg.auto.state", states, more);
+		write_file(p, "state");
+		lib_saves_at(states, NULL);
+		CHECK(run_of(home, "gg,zip", NULL, &st) == 0, "the run did not finish");
+		CHECK(!strcmp(cover_of_in(other, "Twin Game"), "NEW") && !strcmp(cover_of_in(own, "Twin Game"), "(none)"),
+		      "the copy with the state reads \"%s\", the other \"%s\"", cover_of_in(other, "Twin Game"),
+		      cover_of_in(own, "Twin Game"));
+		CHECK(asked_for("Lone%20Game.png") >= 1, "the other game was not asked for:\n%s", g_urls);
+		/* with no state, the folder before it */
+		lib_saves_at(NULL, NULL);
+		CHECK(run_of(home, "gg,zip", NULL, &st) == 0, "the run did not finish");
+		CHECK(!strcmp(cover_of_in(own, "Twin Game"), "NEW"), "the first folder's copy reads \"%s\"",
+		      cover_of_in(own, "Twin Game"));
+		lib_sibs_clear(home);
 		g_serve_image = NULL;
 	}
 

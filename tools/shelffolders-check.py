@@ -24,7 +24,9 @@ empty Roms/Arcade:
    what the same name has in another folder stays;
 7. the copy on the shelf of a set in two folders deleted: the other one is
    listed in its place;
-8. a card with one folder a system: the log says nothing new, and the saved
+8. a set in two folders with a save state in the one that comes later: that
+   one is the shelf's, from the card and from the saved library alike;
+9. a card with one folder a system: the log says nothing new, and the saved
    library is the file it always was.
 
 Every wait is for a line of the launcher's log or a file. --binary runs
@@ -272,6 +274,34 @@ def twice(binary, card, tmp):
     walk(binary, card, tmp, '8-twice', back)
 
 
+def played_copy(binary, card, tmp):
+    print('a set in two folders, played from the one with fewer games')
+    card_of(binary, card, {'cps1': ['ffight.zip', 'sf2.zip'], 'cps2': ['ssf2t.zip', 'sf2.zip', 'xmcota.zip']})
+    state = card / 'shared/.zyperos/cps1/sf2.zip.auto.state'
+    state.parent.mkdir(parents=True)
+    state.write_bytes(b'state')
+
+    def first(s):
+        check(s.has("left out 1 of Roms/cps2: a save of it is another folder's") and s.games('cps2') == [4],
+              f"cps1's copy, with its state, is the one listed ({s.games('cps2')})")
+    walk(binary, card, tmp, '11-played', first)
+
+    def second(s):
+        check(s.has('saved library: the card is as the shelves show it') and s.games('cps2') == [4],
+              'and from the saved library, the card as they show it')
+    walk(binary, card, tmp, '12-played-saved', second)
+    (card / 'ZyperOS/.last').write_text('ARCADE\nsf2.zip\n')
+    r = subprocess.run([str(binary), '--shot', str(tmp / 'played.png'), '--screen', 'games', '--delete-now'],
+                       env=env_of(card), cwd=ROOT, capture_output=True, text=True)
+    (tmp / '13-played-delete.log').write_text(r.stderr)
+    check('delete: deleted.' in r.stderr and not (card / 'Roms/cps1/sf2.zip').exists() and not state.exists() and
+          (card / 'Roms/cps2/sf2.zip').exists(), "Delete Game on it takes cps1's, with its state")
+
+    def third(s):
+        check(s.games('cps2')[-1:] == [4] and not s.has('a save of it is'), "and cps2's is listed then")
+    walk(binary, card, tmp, '14-played-back', third)
+
+
 def shots(binary, card, tmp):
     print('Screenshots: two of the folders\', one of a game that is gone, OpenBOR\'s own and the launcher\'s')
     card_of(binary, card, {'cps1': ['sf2.zip', 'ffight.zip', 'pang.zip'], 'cps2': ['ssf2t.zip'],
@@ -330,6 +360,7 @@ def main():
         three_folders(binary, card, tmp)
         one_game(binary, card, tmp)
         twice(binary, card, tmp)
+        played_copy(binary, card, tmp)
         shots(binary, card, tmp)
         one_folder(binary, card, tmp)
     finally:

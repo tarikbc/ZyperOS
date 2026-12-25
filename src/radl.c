@@ -619,18 +619,20 @@ typedef struct {
 static radl_row g_rows[RADL_ROWS];
 static int g_nrows;
 
-/* The games of `r`'s folder that are not its (src/dlcard2.h): its folders
- * before it are the rows before it */
-static const dl_apart *row_apart(const radl_row *r)
+/* The games of `r`'s folder that are not its (src/dlcard2.h): its system's
+ * folders on its card are the rows of both */
+static const dl_apart *row_apart(const radl_row *r, dl_apart *a)
 {
-	static dl_apart a;
-
-	snprintf(a.twin, sizeof a.twin, "%s", r->twin);
-	a.n = 0;
-	for (const radl_row *q = g_rows; q < r && a.n <= LIB_SIBS; q++)
-		if (q->away == r->away && q->s == r->s) a.before[a.n++] = q->folder;
-	return &a;
+	snprintf(a->twin, sizeof a->twin, "%s", r->twin);
+	a->n = a->at = 0;
+	for (const radl_row *q = g_rows; q < g_rows + g_nrows && a->n <= LIB_SIBS; q++)
+		if (q->away == r->away && q->s == r->s) {
+			if (q == r) a->at = a->n;
+			a->folder[a->n++] = q->folder;
+		}
+	return a;
 }
+
 /* The second card asked for the next radl_begin (radl_card2), the run's
  * own copy, and its part left once its `there` said no */
 static dl_card2 g_c2_next, g_c2;
@@ -900,7 +902,7 @@ static bool system_open(void)
 		if (!(g.ncons = radl_consoles(s->tag, g.cons))) continue;
 		memset(&l, 0, sizeof l);
 		if (!lib_scan_listing(r->root, r->folder, s->exts, &l)) continue;
-		dl_apart_drop(&l, row_apart(r), r->root, s->exts);
+		dl_apart_drop(&l, row_apart(r, &(dl_apart){ 0 }), r->root, s->exts);
 		g.games = calloc((size_t)(l.count ? l.count : 1), sizeof *g.games);
 		if (!g.games) { lib_free(&l); continue; }
 		g.ng = 0;
@@ -1500,7 +1502,7 @@ bool radl_begin(const systems_cfg *sys, const char *roms_dir, const char *only,
 
 		if (g.only[0] && strcmp(g.only, g_rows[i].s->folder)) continue;
 		memset(&one, 0, sizeof one);
-		plan_one(g_rows[i].s, g_rows[i].root, g_rows[i].folder, row_apart(&g_rows[i]), &one);
+		plan_one(g_rows[i].s, g_rows[i].root, g_rows[i].folder, row_apart(&g_rows[i], &(dl_apart){ 0 }), &one);
 		if (one.games <= 0) continue;
 		g.p.systems++;
 		g.p.games += one.games;

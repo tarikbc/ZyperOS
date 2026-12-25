@@ -144,9 +144,10 @@ void lib_folder_choose_seen(const char *root, const char *log, const char *shown
 	seen_on on = { seen, ctx, 0 };
 	system_cfg one;
 	const char *there[LIB_SIBS];
-	const game_list *before[LIB_SIBS + 1];
-	game_list lists[LIB_SIBS];
-	int number[LIB_SIBS], games[LIB_SIBS], n = 0, k, pick, home_games, nbefore = 0;
+	const char *names[LIB_SIBS + 1];
+	game_list lists[LIB_SIBS], *all[LIB_SIBS + 1];
+	lib_left left[LIB_SIBS + 1];
+	int number[LIB_SIBS], games[LIB_SIBS], n = 0, k, pick, home_games, nall = 0;
 	char name[LIB_NAME];
 
 	memset(sibs, 0, sizeof *sibs);
@@ -180,21 +181,27 @@ void lib_folder_choose_seen(const char *root, const char *log, const char *shown
 		memset(&lists[pick], 0, sizeof lists[pick]);
 		snprintf(folder, fn, "%s", there[pick]);
 	}
-	before[nbefore++] = out;
+	names[nall] = folder;
+	all[nall++] = out;
 	for (k = 0; k < n; k++) {
-		int twice;
-
 		if (k == pick || games[k] <= 0) {
 			lib_free(&lists[k]);
 			continue;
 		}
 		fprintf(stderr, "%s: %-16s reads %s/%s too (%d game%s)\n", log, tag, shown, there[k],
 		        games[k], games[k] == 1 ? "" : "s");
-		twice = lib_drop_doubles(&lists[k], before, nbefore);
-		if (twice)
+		names[nall] = there[k];
+		all[nall++] = &lists[k];
+	}
+	/* A game in two of them once, by the copy with the player's save */
+	lib_drop_copies(all, names, nall, exts, left);
+	for (k = 0; k < nall; k++) {
+		if (left[k].before)
 			fprintf(stderr, "%s: %-16s left out %d of %s/%s: on the shelf from a folder before it\n",
-			        log, tag, twice, shown, there[k]);
-		before[nbefore++] = &lists[k];
+			        log, tag, left[k].before, shown, names[k]);
+		if (left[k].after)
+			fprintf(stderr, "%s: %-16s left out %d of %s/%s: a save of it is another folder's\n",
+			        log, tag, left[k].after, shown, names[k]);
 	}
 	/* Moved into `sibs` once the last has been held against them all */
 	for (k = 0; k < n; k++)

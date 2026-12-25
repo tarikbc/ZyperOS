@@ -5535,7 +5535,9 @@ given back.":
 
 - **Unused Art**: the covers and video snaps in a system's `.media` of no
   game on its shelf, by the name Delete Game uses for them, a fetch's
-  leftovers with them; a dotfile (a Mac's `._` twin) is not a cover.
+  leftovers with them; a dotfile (a Mac's `._` twin) is not a cover. A game
+  two of a system's folders have is on the shelf once, and the art beside
+  the other copy is a game's too, never unused while its file is there.
   "A fetch can bring them back."
 - **Old Save States**: the states of a game none of whose states was written
   in a year and that was not played in one, or is no longer on the card.
@@ -6805,7 +6807,10 @@ library's rows, so the card still works in the other system.
   while that has a game, else the ES folder with the most games, the first
   listed on a tie. The others with a game are its siblings, after it in the
   `es` line's order (src/folderpick.h). The same file in two of them, in any
-  case, is one game: the shelf's own folder's, else the first sibling's.
+  case, is one game: the copy with a save state, or a synced save, of its
+  own, as those go by the folder's name; with none or with several, the
+  shelf's own folder's, else the first sibling's. So a game played once stays
+  the copy it was played from, whichever folder has the most games later.
   Deleted or renamed, the other takes its place, the card read again behind
   the shelf; a rename onto a name another of the folders has is refused as
   one its own folder has is.

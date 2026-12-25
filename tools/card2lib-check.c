@@ -465,6 +465,41 @@ static void folders(systems_cfg *s)
 	lib_free(&shelf);
 	card2_lib_hold(NULL);
 	card2_listing_free(&l);
+
+	/* A game played from the folder that comes later: that copy is the
+	 * shelf's, the second card's states being by its folders' names in the
+	 * system card's data (src/library.h, "Which copy") */
+	put("shared/.zyperos/cps3/AVSP.zip.auto.state", 4);
+	put("shared/.zyperos/cps3/mshvsf.zip.auto.state", 4);      /* and one it has no file of */
+	snprintf(was2, sizeof was2, "%s", at("shared/.zyperos"));
+	lib_saves_at(was2, NULL);
+	CHECK(card2_listing_read(s, at("sys2/Roms"), root, &l) && l.games == 5 && l.both == 1, "5 games as before");
+	own = card2_listing_find(&l, "ARCADE");
+	CHECK(own && !strcmp(own->folder, "cps2") && own->list.count == 2 && !listed(&own->list, "avsp.zip") &&
+	      listed(&own->list, "mshvsf.zip"), "less the one played from cps3");
+	sib = card2_listing_next(&l, card2_listing_next(&l, own));
+	CHECK(sib && !strcmp(sib->folder, "cps3") && sib->list.count == 2 && listed(&sib->list, "AVSP.zip"),
+	      "which cps3 lists");
+	card2_listing_free(&l);
+
+	/* Its own folder with that game alone: the shelf is the other's */
+	put("es2/roms/Arcade/jojo.zip", 4);
+	put("es2/roms/cps3/jojo.zip", 4);
+	put("es2/roms/cps3/warzard.zip", 4);
+	put("shared/.zyperos/cps3/jojo.zip.1.state", 4);
+	card2_games_root(at("es2"), root, sizeof root);
+	CHECK(card2_listing_read(s, at("sys2/Roms"), root, &l) && l.games == 2, "a card whose own folder has nothing else");
+	own = card2_listing_find(&l, "ARCADE");
+	CHECK(own && !strcmp(own->folder, "cps3") && own->sib == 6 && own->list.count == 2 && !card2_listing_next(&l, own),
+	      "one folder's games, by its number");
+	memset(&shelf, 0, sizeof shelf);
+	card2_lib_hold(&l);
+	CHECK(card2_join_all(&l, "ARCADE", &shelf) == 2 && shelf.count == 2 &&
+	      !strcmp(card2_game_folder(arc, 1, shelf.items[0].sib), "cps3"), "each game where it is");
+	lib_free(&shelf);
+	card2_lib_hold(NULL);
+	card2_listing_free(&l);
+	lib_saves_at(NULL, NULL);
 	lib_sibs_clear(arc->home);
 	lib_folder_set(arc->home, arc->home);
 	snprintf(arc->folder, sizeof arc->folder, "%s", was);

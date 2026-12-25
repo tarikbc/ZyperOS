@@ -1104,6 +1104,190 @@ int lib_drop_doubles(game_list *more, const game_list *const *before, int n)
 	return out;
 }
 
+const char *lib_state_base(const char *file, const char *name, bool hooked)
+{
+	const char *base = strrchr(file, '/');
+
+	if (!base) return file;
+	return hooked || !strcasecmp(base + 1, "EBOOT.PBP") ? name : base + 1;
+}
+
+/* ---- which copy of a game is listed (library.h) --------------------------- */
+
+static char g_states_at[LIB_PATH], g_saves_at[LIB_PATH];
+
+void lib_saves_at(const char *states, const char *saves)
+{
+	snprintf(g_states_at, sizeof g_states_at, "%s", states ? states : "");
+	snprintf(g_saves_at, sizeof g_saves_at, "%s", saves ? saves : "");
+}
+
+/* The games with a state or a save under one folder's name, sorted: 't' and
+ * a state's base ("sf2.zip"), 'v' and a battery save's stem ("sf2") */
+typedef struct {
+	char **key;
+	int n, cap;
+} kept_set;
+
+/* Each file of `at`/`folder` whose name ends in `ext`, less that and, with
+ * `slot`, the slot before it ("sf2.zip.auto.state") */
+static void kept_add(kept_set *k, const char *at, const char *folder, const char *ext, bool slot, char kind)
+{
+	char dir[LIB_PATH * 2];
+	DIR *d;
+	struct dirent *e;
+
+	if (!at[0] || snprintf(dir, sizeof dir, "%s/%s", at, folder) >= (int)sizeof dir || !(d = opendir(dir)))
+		return;
+	while ((e = readdir(d))) {
+		size_t n = strlen(e->d_name), x = strlen(ext);
+		char *key;
+
+		if (card_hidden_name(e->d_name) || n <= x || strcasecmp(e->d_name + n - x, ext)) continue;
+		n -= x;
+		if (slot) {
+			while (n && e->d_name[n - 1] != '.') n--;
+			if (n) n--;
+		}
+		if (!n) continue;
+		if (k->n == k->cap) {
+			int more = k->cap ? k->cap * 2 : 32;
+			char **bigger = realloc(k->key, (size_t)more * sizeof *bigger);
+
+			if (!bigger) break;
+			k->key = bigger;
+			k->cap = more;
+		}
+		if (!(key = malloc(n + 2))) break;
+		key[0] = kind;
+		memcpy(key + 1, e->d_name, n);
+		key[n + 1] = '\0';
+		k->key[k->n++] = key;
+	}
+	closedir(d);
+}
+
+static void kept_read(const char *folder, kept_set *k)
+{
+	memset(k, 0, sizeof *k);
+	kept_add(k, g_states_at, folder, ".state", true, 't');
+	kept_add(k, g_saves_at, folder, ".srm", false, 'v');
+	if (k->n) qsort(k->key, (size_t)k->n, sizeof *k->key, path_cmp);
+}
+
+static void kept_free(kept_set *k)
+{
+	for (int i = 0; i < k->n; i++) free(k->key[i]);
+	free(k->key);
+	memset(k, 0, sizeof *k);
+}
+
+static bool kept_has(const kept_set *k, const game_entry *g, bool hooked)
+{
+	char key[LIB_PATH + 2], *dot;
+	const char *p = key, *base = strrchr(g->file, '/');
+
+	if (!k->n) return false;
+	snprintf(key, sizeof key, "t%s", lib_state_base(g->file, g->name, hooked));
+	if (bsearch(&p, k->key, (size_t)k->n, sizeof *k->key, path_cmp)) return true;
+	snprintf(key, sizeof key, "v%s", base ? base + 1 : g->file);
+	if ((dot = strrchr(key, '.')) && dot != key + 1) *dot = '\0';
+	return bsearch(&p, k->key, (size_t)k->n, sizeof *k->key, path_cmp) != NULL;
+}
+
+/* A game of another folder of the shelf */
+typedef struct {
+	const char *file;
+	bool before, kept;
+} copy_of;
+
+static int copy_cmp(const void *a, const void *b)
+{
+	return strcasecmp(((const copy_of *)a)->file, ((const copy_of *)b)->file);
+}
+
+/* `lists[at]` less the games another folder's copy is listed for: with a save
+ * of its own, a folder's before it that has one too; with none, any folder's
+ * before it, and one after it that has. A NULL list was not asked for: a
+ * folder after with no save at all takes nothing. Right with the folders
+ * before done already: the copy that is listed is never the one taken out. */
+static lib_left copies_drop(game_list *const *lists, const kept_set *kept, int n, int at, bool hooked)
+{
+	game_list *l = lists[at];
+	lib_left left = { 0, 0 };
+	copy_of *have;
+	int total = 0, m = 0, keep = 0;
+
+	for (int i = 0; i < n; i++)
+		if (i != at && lists[i] && (i < at || kept[i].n)) total += lists[i]->count;
+	if (total <= 0 || l->count <= 0 || !(have = malloc((size_t)total * sizeof *have))) return left;
+	for (int i = 0; i < n; i++) {
+		if (i == at || !lists[i] || (i > at && !kept[i].n)) continue;
+		for (int k = 0; k < lists[i]->count; k++) {
+			const game_entry *g = &lists[i]->items[k];
+			bool has = kept_has(&kept[i], g, hooked);
+
+			if (i < at || has) have[m++] = (copy_of){ g->file, i < at, has };
+		}
+	}
+	qsort(have, (size_t)m, sizeof *have, copy_cmp);
+	for (int k = 0; k < l->count; k++) {
+		const copy_of key = { l->items[k].file, false, false };
+		const copy_of *c = m ? bsearch(&key, have, (size_t)m, sizeof *have, copy_cmp) : NULL;
+		bool before = false, before_kept = false, after_kept = false, mine;
+
+		if (c) {
+			while (c > have && !copy_cmp(c - 1, &key)) c--;
+			for (; c < have + m && !copy_cmp(c, &key); c++) {
+				before |= c->before;
+				before_kept |= c->before && c->kept;
+				after_kept |= !c->before;
+			}
+			mine = kept_has(&kept[at], &l->items[k], hooked);
+			if (mine ? before_kept : before) { left.before++; continue; }
+			if (!mine && after_kept) { left.after++; continue; }
+		}
+		if (keep != k) l->items[keep] = l->items[k];
+		keep++;
+	}
+	free(have);
+	l->count = keep;
+	return left;
+}
+
+void lib_drop_copies(game_list *const *lists, const char *const *folders, int n, const char *exts,
+                     lib_left *left)
+{
+	kept_set kept[LIB_SIBS + 1];
+	bool hooked = lib_shelf_hooked(exts);
+
+	for (int i = 0; i < n; i++) left[i] = (lib_left){ 0, 0 };
+	if (n < 2 || n > LIB_SIBS + 1) return;
+	for (int i = 0; i < n; i++) kept_read(folders[i], &kept[i]);
+	for (int i = 0; i < n; i++) left[i] = copies_drop(lists, kept, n, i, hooked);
+	for (int i = 0; i < n; i++) kept_free(&kept[i]);
+}
+
+void lib_folder_apart(game_list *l, const char *root, const char *const *folders, int n, int at,
+                      const char *exts)
+{
+	kept_set kept[LIB_SIBS + 1];
+	game_list other[LIB_SIBS + 1], *lists[LIB_SIBS + 1];
+
+	if (n < 2 || n > LIB_SIBS + 1 || at < 0 || at >= n || l->count <= 0) return;
+	memset(other, 0, sizeof other);
+	for (int i = 0; i < n; i++) {
+		kept_read(folders[i], &kept[i]);
+		lists[i] = i == at ? l : &other[i];
+		if (i < at || (i > at && kept[i].n)) lib_scan_listing(root, folders[i], exts, &other[i]);
+	}
+	copies_drop(lists, kept, n, at, lib_shelf_hooked(exts));
+	for (int i = 0; i < n; i++) {
+		kept_free(&kept[i]);
+		lib_free(&other[i]);
+	}
+}
+
 bool lib_list_join(game_list *l, game_list *more)
 {
 	game_entry *bigger;

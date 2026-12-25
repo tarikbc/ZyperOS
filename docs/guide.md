@@ -3283,8 +3283,9 @@ system's folders together: the ZyperOS folder's and every ES folder's, so
 the games in `cps1`, `cps2` and `cps3` are all on the Arcade shelf, and
 `nesh`'s are with `nes`'s. Nothing needs to move. Each game keeps its save
 states, cover and video by the folder it is in. The same file in two of the
-folders is shown once: the ZyperOS folder's, else the one in the folder with
-the most games, else the first in the order above.
+folders is shown once: the one with a save state, else the ZyperOS folder's,
+else the one in the folder with the most games, else the first in the order
+above.
 
 **What ZyperOS reads, in order.** ZyperOS's own cover and video snap come
 first: `.media/<game>.png` and `.media/<game>.mp4`, from Box Art, the

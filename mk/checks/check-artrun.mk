@@ -6,4 +6,5 @@ CHECKS += check-artrun
 #| at for none, as `art_covers_source` tells a count; a run given a second card (src/dlcard2.h)
 #| puts its games' covers beside them on it through RAM (none on the system card, none through a
 #| link there, the copy the system card has too left out, its `gbc` folder its system's), and with
-#| the card pulled mid-run asks nothing more for it and writes nothing more there
+#| the card pulled mid-run asks nothing more for it and writes nothing more there; a game two
+#| folders of one shelf have gets its cover beside the copy the shelf lists
