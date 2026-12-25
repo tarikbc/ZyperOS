@@ -40,9 +40,10 @@ run on a tester's unit from 1.1.2's release candidates.
   the Brick's card layout and post scripts, so System Update, rootswitch and
   ZyperOS Installer treat it as they treat the Brick.
 - **The kernel**: Allwinner's 5.15.147 BSP for the A523, as Radxa publishes
-  it, with three patches: Arm's Mali kbase built into the kernel, the panel
-  driver asking the panel which of TrimUI's nine modules it is, and the LED
-  controller taking every LED in one write (`/sys/class/led/frame`).
+  it, with the patches in `board/smartpros/linux/patches`, among them Arm's
+  Mali kbase built into the kernel, the panel driver asking the panel which
+  of TrimUI's nine modules it is, and the LED controller taking every LED in
+  one write (`/sys/class/led/frame`).
 - **The boot loader**: mainline U-Boot and Jernej Skrabec's A523 BL31, from
   128 KiB into the card, with the DRAM values mainline's A523 boards boot
   with.
@@ -189,8 +190,10 @@ firmware into `~/smartpros-runtime`, each checked. The image is
 From 1.1.2's release candidates a release carries its image
 (`config/devices`). The installer writes the
 release's image, or an image file, and puts ARM's Mali library in the boot
-partition's `closed/`. Without it nothing draws, and the card's
-`zyperos-no-start.txt` says why.
+partition's `closed/`. Without it (a card written from the image by another
+tool) the splash shows the missing-files picture in the boot screen's
+language, with a QR code to zyperos.com/fix/, until POWER turns it off, and
+the card's `zyperos-no-start.txt` says what to do and why.
 
 ### What to send back
 
@@ -207,28 +210,25 @@ partition's `closed/`. Without it nothing draws, and the card's
    switch's side for on (its jobs: Mute on a new card).
 3. The volume windows by ear; the backlight's floor; the speaker and the
    jack switching (TrimUI's kernel switches the amplifier itself).
-4. The closed file's message on the panel: the DRM splash has no picture
-   for a card without ARM's library (the Brick's framebuffer splash has);
-   the card's `zyperos-no-start.txt` says it until then.
-5. Bluetooth on a unit: the attach (`logread` and the kernel log say
+4. Bluetooth on a unit: the attach (`logread` and the kernel log say
    each vendor command's answer), a headset's sound and its keys, a pad,
    and Bluetooth with Wi-Fi on and off in either order.
-6. Rumble on a unit: the Hardware Check's buzz at each level, a game's
+5. Rumble on a unit: the Hardware Check's buzz at each level, a game's
    (an N64 game with the Rumble Pak), and how strong the weakest level is
    on this motor.
-7. LED Lights on a unit: red and green the right way round (the bottom
+6. LED Lights on a unit: red and green the right way round (the bottom
    light red at a low battery), where in its ring each of the gauge's runs
    sits (a photo of L2+R2 at a known level), the Hardware Check's walk.
-8. The power levels on a unit: a light and a medium system at full speed
+7. The power levels on a unit: a light and a medium system at full speed
    under their ceilings (On-Screen Stats, the log's "power up" lines), and
    the battery they save against FULL.
-9. Player 2 from a phone on its hotspot and from a computer on the cable;
+8. Player 2 from a phone on its hotspot and from a computer on the cable;
    the Link Cable between it and another handheld over Wi-Fi.
-10. Ports on a unit: a port that draws with OpenGL ES (and one with SDL's
+9. Ports on a unit: a port that draws with OpenGL ES (and one with SDL's
     renderer) turned onto the panel, a Westonpack port, a runtime's mount,
     and portkeys' bar and menu over a port (the cursor window or an overlay
     plane: the log says which).
-11. The USB-C chip (HUSB311), the USB3 host and DisplayPort out.
+10. The USB-C chip (HUSB311), the USB3 host and DisplayPort out.
 
 ## What only a unit can answer
 

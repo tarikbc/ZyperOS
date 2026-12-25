@@ -95,6 +95,9 @@ BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
 # Sync's engine (MENU > Connections > Sync, src/syncd.h): Syncthing, which
 # the launcher runs only while Sync is on and never during a game
 BR2_PACKAGE_SYNCTHING=y
+# Private Network's Meshnet program (MENU > Connections > Private Network,
+# meshnet/), which the launcher runs only once a player signed in
+BR2_PACKAGE_ZYPER_MESHNET=y
 # The hotspot for File Transfer over Wi-Fi (ZyperOS's src/hotspot.c)
 BR2_PACKAGE_HOSTAPD=y
 BR2_PACKAGE_HOSTAPD_DRIVER_NL80211=y

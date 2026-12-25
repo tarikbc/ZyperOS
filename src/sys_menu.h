@@ -125,6 +125,10 @@
  * Its value is the state, never "On"; A opens its page. Only where the
  * image has Syncthing (no_sync); with no radio and no other network it stays
  * and says Needs Wi-Fi, and A says what it needs. */
+/* PM_MESH is Private Network, under Sync: the network of the player's own
+ * devices, reached from any Wi-Fi (DESIGN.md 11.88). Its value is the state;
+ * A opens its page, which says what it needs. Only where the image has the
+ * program of a service (no_mesh). */
 /* PM_FNSWITCH is FN Switch, under Sticks and over Power Button, with the
  * rows about the handheld's own controls: what the switch does while it is
  * on (src/fnswitch.h, DESIGN.md 11.82), Mute, Fast Forward, Night Mode,
@@ -182,7 +186,7 @@ typedef enum {
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
-	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_USB, PM_SS, PM_RA,
+	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_MESH, PM_USB, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS, PM_THROTTLE,
@@ -244,6 +248,13 @@ typedef enum {
 /* Recents' has a fifth, Card Picture (DESIGN.md 11.48): each card its cover,
  * as it ships, or the screen the game was left on */
 #define SM_RECENTS_ROWS (SM_FAV_ROWS + 1)
+
+/* All Games' menu (DESIGN.md 11.88): Favorites' rows, Search Games under
+ * Games (MENU's own, its results landing the cursor on the game here), and
+ * Favorites First, as a console's shelf has it: Games, Search Games, Random
+ * Game, Sort By, Favorites First, View */
+typedef enum { SMA_GAMES, SMA_SEARCH, SMA_RANDOM, SMA_SORT, SMA_FAVFIRST, SMA_VIEW } sm_all_row;
+#define SM_ALL_ROWS 6
 
 /* What the Screenshots shelf's menu is (DESIGN.md 11.68): Sort By, its
  * own three (sort.h's SORT_SHOTS_ORDERS), and View. No count, no Random
@@ -314,12 +325,20 @@ int sys_menu_coll_rows(bool inside, sm_coll_row *out);
  * (src/mp4look.h, Pinstripe by default), live only while the look is Cassette
  * (my pick in the Tape Styles lab, 2026-11-23).
  *
+ * Sleep Timer, under Shuffle All and on the same shelves (DESIGN.md 11.92):
+ * Off, 15, 30 or 60 minutes or End of Song, round either way and with A; its
+ * value the minutes it has left.
+ *
+ * Get Lyrics, under Album Art and on the same shelves (DESIGN.md 11.92): the
+ * words of the songs that have none, over Wi-Fi; gone with no Wi-Fi at all,
+ * as Album Art is.
+ *
  * View, under Sort By on every kind: the shelf's Covers, Grid or List, as a
  * system's View row, START's turn of it on the shelf (DESIGN.md 11.67); no
  * Video, which plays a game's snap. */
 typedef enum { SMM_COUNT, SMM_SHOW, SMM_SORT, SMM_SHUFFLE, SMM_LOOK, SMM_EQ, SMM_LOCK, SMM_ART,
-               SMM_RESCAN, SMM_QUIT, SMM_REPEAT, SMM_VIEW, SMM_TAPE } sm_mp4_row;
-#define SM_MP4_ROWS 13
+               SMM_RESCAN, SMM_QUIT, SMM_REPEAT, SMM_VIEW, SMM_TAPE, SMM_LYRICS, SMM_SLEEP } sm_mp4_row;
+#define SM_MP4_ROWS 15
 
 /* MP4's rows in order, for the kind its shelf shows - 0 music, 1 books,
  * 2 videos, mp4lib.h's ml_kind, and 3 all of them with music among them
@@ -404,6 +423,7 @@ typedef struct {
 	bool coll;               /* or Collections; see SM_COLL_ROWS */
 	bool shots;              /* or Screenshots; see SM_SHOT_ROWS */
 	bool recents;            /* or Recents, whose fifth row is Card Picture */
+	bool all;                /* or All Games; see SM_ALL_ROWS */
 	bool recents_screen;     /* and its value Last Screen, not Cover */
 	/* Card Picture's two, as a list with a picture (A opens it) */
 	const struct menu_choice *pic_choice;
@@ -420,6 +440,7 @@ typedef struct {
 	const char *mp4_tape;   /* Tape Style's value: the style that is on */
 	bool mp4_tape_live;     /* and the look is Cassette, so it does something */
 	const char *mp4_repeat; /* videos' Repeat, as its row says it */
+	const char *mp4_sleep;  /* the Sleep Timer's value: Off, the minutes left, End of Song */
 
 	/* What the device HAS, rather than what state it is in. A radio that is
 	 * merely off keeps its rows, saying "needs Wi-Fi", because turning it on
@@ -593,6 +614,9 @@ typedef struct {
 	bool        no_sync;
 	const char *sync;
 	bool        sync_dead;
+	/* Private Network: whether the image has a service for it, and the state */
+	bool        no_mesh;
+	const char *mesh;
 	/* FN Switch: the job's name, fns_job_name's; NULL reads Nothing. And
 	 * no switch on the handheld (plat_has_fn_switch): no row */
 	const char *fnswitch;
@@ -758,8 +782,9 @@ int sys_menu_lights_rest_rows(side_lights on, const char *const *zone_names, int
 /* ...or, where the lights are one LED whose tree names its colours
  * (src/sidelights.h, side_one_read), a rule and Color (`colors`' low or
  * high one, as the setting has it, side_one_name: "Green or Blue" where
- * the board's low colour is not known), stepped by Left, Right or A between
- * the two. `ids` gets LR_ONE for Color, LR_NONE for the rule. Returns how
+ * the board's low colour is not known; or Off, where the light can go dark),
+ * stepped by Left or Right through what the light can show (A turns two
+ * over and opens three's list). `ids` gets LR_ONE for Color, LR_NONE for the rule. Returns how
  * many rows, at most LIGHTS_REST_ROWS. */
 int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int *ids);
 
@@ -779,8 +804,12 @@ typedef struct {
 	/* The card has a screenshot (shelf_shots_have): Screenshots has its row */
 	bool shots;
 } homesys_ui;
-/* The groups' rows first: Favorites, Recents, Collections and Screenshots */
-#define HS_GROUPS 4
+/* The groups' rows first: Favorites, Recents, Collections, Screenshots and
+ * All Games (DESIGN.md 11.88), in the home's order. Home Systems' value
+ * counts the first four and the systems: All Games is Off as it ships, so a
+ * new card's value is All, as before it came (my pick in its lab). */
+#define HS_GROUPS 5
+#define HS_COUNTED 4
 #define HS_ROWS (CFG_MAX_SYSTEMS + HS_GROUPS + 4)
 int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids);
 

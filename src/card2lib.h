@@ -8,8 +8,9 @@
  * its own tree: its games root is its "roms" or "Roms" folder in any case,
  * else its top (card2_games_root). Each system's folder there is chosen by
  * the shelves' own rule (src/folderpick.h): ZyperOS's folder while it has
- * games, else the EmulationStation folder with the most (ROCKNIX's "gba").
- * Nothing on it is moved or renamed.
+ * games, else the EmulationStation folder with the most (ROCKNIX's "gba"),
+ * and every other of its folders with games beside it (Knulli's cps1, cps2
+ * and cps3). Nothing on it is moved or renamed.
  *
  * THE SAME GAME ON BOTH CARDS (the same system, the same launch path under
  * each card's folder for it) is listed once: the system card's copy, which
@@ -47,9 +48,13 @@ static inline bool card2_offered(void)
 	return plat_card_slots() > 1 && plat_system_has("cardslot");
 }
 
-/* One system's games on the second card */
+/* One system's games in one folder of the second card. A system whose games
+ * are in several folders there has one of these for each, the one its shelf
+ * reads as its own first and then its siblings (src/library.h, "The folders
+ * of one shelf"), all with its tag. */
 typedef struct {
 	char tag[16];
+	int  sib;               /* 0 the shelf's own, else its games' game_entry.sib */
 	/* Its folder on the second card, under the games root ("gba"), as the
 	 * card spells it; and the system card's for the same system, the one
 	 * its shelf reads there (systems.cfg's folder after the choice) */
@@ -99,8 +104,53 @@ void card2_listing_free(card2_listing *l);
  * the copies the system card has too, in any order. The same card read
  * again after it was out says whether its games moved meanwhile. */
 uint64_t card2_listing_digest(const card2_listing *l);
-/* The shelf of system `tag` in it, or NULL */
+/* The shelf of system `tag` in it, or NULL: its own folder's. Then its next
+ * folder's after `after`, NULL past the last. */
 card2_shelf *card2_listing_find(card2_listing *l, const char *tag);
+card2_shelf *card2_listing_next(card2_listing *l, const card2_shelf *after);
+/* The folder of system `tag` with the game of launch path `file` among the
+ * ones that join its shelf, its place in it into `k`; NULL for none */
+card2_shelf *card2_listing_game(card2_listing *l, const char *tag, const char *file, int *k);
+
+/* THE LISTING KEPT FOR THE NEXT LAUNCHER. A native port's exit starts a new
+ * launcher process (sd/zyperos/launch.sh), which holds no listing and would
+ * read the whole card again before its games show (CARD2_DO_READY). The
+ * listing the shelves hold is kept in a file on /run, which lives as long as
+ * the boot, under a key of the mount it was read from: cardslot's state
+ * sequence, serial, device and mount (any change of the card's state -
+ * out, in, held by Flash Drive, ejected, repaired - writes a new sequence),
+ * the boot's id, and systems.cfg's size, inode and mtime (the folders a
+ * listing reads). A new launcher whose key is the same shows the kept
+ * games at once and reads the card again behind them; a key that differs,
+ * a bad or cut file, a layout from another build, or a listing that had
+ * folders it could not read is never used: the card is read as before.
+ * Nothing of it is ever written on the card.
+ *
+ * card2_keep_path: ZYPEROS_CARD2_KEEP when set ("" for none), none on a host
+ * standing in for cardslot (ZYPEROS_CARDSLOT_STATE), else
+ * /run/zyperos-card2-listing. */
+typedef struct {
+	unsigned long seq;
+	char serial[40];
+	char dev[64];
+	char mount[128];
+	char boot[40];
+	long long sys_size, sys_ino, sys_mtime_ns;
+} card2_keep_key;
+
+const char *card2_keep_path(void);
+/* The key of the mounted card `st` and the systems file at `systems_path`;
+ * false for a card not mounted or a systems file that cannot be read */
+bool card2_keep_key_of(const card2_state *st, const char *systems_path, card2_keep_key *k);
+bool card2_keep_key_same(const card2_keep_key *a, const card2_keep_key *b);
+/* `l` kept at `path` under `k`, replaced whole (a rename); a listing with
+ * folders it could not read removes what was kept instead. False when
+ * nothing was kept; any previous file is removed on failure. */
+bool card2_keep_save(const char *path, const card2_keep_key *k, const card2_listing *l);
+/* The listing kept at `path`, when its key is `want` and the file is whole;
+ * false, `out` empty, otherwise */
+bool card2_keep_load(const char *path, const card2_keep_key *want, card2_listing *out);
+void card2_keep_drop(const char *path);
 
 /* A game on both cards: the second card's copy, which Storage may delete
  * (src/gamedel.h's rules: its file, or its own folder for a game that is a
@@ -136,12 +186,29 @@ void card2_root_shown(const char *root, const char *mount, char *out, size_t n);
 
 /* Where a game of the shelves is, by its card (game_entry.card): its games
  * root, `sys_roms` (P_ROMS) for the system card's, the second card's for
- * its (the library's listing's, card2_lib_hold); and its folder there,
- * `sys_folder` (the system's, systems.cfg's) on the system card, the one its
- * system's shelf reads on the second card. src/card2_shelf.h's
- * game_roms_root and game_folder ask these for a shelf's game. */
+ * its (the library's listing's, card2_lib_hold); and its folder there, by
+ * its number (game_entry.sib): on the system card `sys_folder` (the
+ * system's, systems.cfg's) or its sibling, by the system's `home`; on the
+ * second card the ones its system's shelf reads there. src/card2_shelf.h's
+ * game_roms_root and game_folder ask these for a shelf's game.
+ * card2_system_folder is for a game known by its system and launch path
+ * alone: the system's `k`th folder of them all, from 0, the system card's
+ * and then the second card's, its games root into `root`; NULL past the
+ * last. */
 const char *card2_game_root(const char *sys_roms, int card);
-const char *card2_game_folder(const char *tag, const char *sys_folder, int card);
+const char *card2_game_folder(const system_cfg *s, int card, int sib);
+const char *card2_system_folder(const system_cfg *s, const char *sys_roms, int k, const char **root);
+/* The folder of the system card a copy of a system's game `file` is in: its
+ * own, `sys_folder`, or one of its siblings, by its `home`; NULL for none */
+const char *card2_twin_folder(const char *sys_roms, const char *home, const char *sys_folder,
+                              const char *file);
+/* Whether another folder of the shelf (src/library.h, "The folders of one
+ * shelf") on the card whose games root is `root` has a file at `file`,
+ * `folder` being the game's own: the shelf lists one of the two, so a delete
+ * or a rename of the one listed brings the other back, and a rename onto
+ * that name would take a game off the shelf */
+bool card2_game_twice(const system_cfg *s, const char *sys_roms, const char *root,
+                      const char *folder, const char *file);
 
 /* cardslot's state as the launcher last read it (src/card2.h), followed in
  * one place: card2_follow takes card2_changed's news and reads the file
@@ -199,6 +266,10 @@ card2_do card2_decide_use(const card2_lib *lib, const card2_state *st, int use);
 /* Whether `g` is drawn grey: a second card's game while its card is out */
 bool card2_grey(const card2_lib *lib, const game_entry *g);
 
+/* A system's second card games, of every folder of it there, added to its
+ * shelf's finished listing `l` (card2_join); how many */
+int card2_join_all(card2_listing *from, const char *tag, game_list *l);
+
 /* The system card's copy of a game on both cards deleted: the second
  * card's copy, kept apart until now, back with the card's games to join
  * (`card` 1). True when there was one. */
@@ -223,6 +294,11 @@ const char *card2_card_name(int card);
  * them out of the folder. The listing lists no link and no FIFO; this is
  * the card as it is when the game would start, since the core opens these
  * files by their paths itself. */
-bool card2_game_plain(const char *dir, const char *file);
+typedef enum {
+	CARD2_GAME_PLAIN,
+	CARD2_GAME_GONE,     /* the launch path itself no longer exists */
+	CARD2_GAME_REFUSED,  /* unsafe file, unreadable or a bad disc sheet */
+} card2_game_check;
+card2_game_check card2_game_plain(const char *dir, const char *file);
 
 #endif

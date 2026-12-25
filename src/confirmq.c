@@ -62,6 +62,8 @@ static const cq_def CQ[CQ_COUNT] = {
 	                  CANCEL, S_UPDATEPAGE_ROLLBACK, 0 },
 	[CQ_COLLECT_DELETE] = { "collection-delete", S_COLLECT_DELETE, S_COLLECT_DELETE_ASK, NONE,
 	                        CANCEL, DEL, CQ_LOSES },
+	[CQ_PLAYLIST_DELETE] = { "playlist-delete", S_MP4_PL_DELETE, S_MP4_PL_DELETE_ASK, NONE,
+	                         CANCEL, DEL, CQ_LOSES },
 	[CQ_SHOT_DELETE] = { "screenshot-delete", S_SHOTS_DELETE, S_SHOTS_DELETE_ASK, NONE, CANCEL, DEL, CQ_LOSES },
 	[CQ_MEDIA_VIDEO_DELETE] = { "media-video-delete", S_MEDIA_DELETE_HEADING, S_MEDIA_DELETE_ASK, NONE,
 	                            CANCEL, DEL, CQ_LOSES },
@@ -79,6 +81,10 @@ static const cq_def CQ[CQ_COUNT] = {
 	                   S_XFER_USB_OFFER_KEEP, S_SYSMENU_USB_AUTO, CQ_B_NONE },
 	[CQ_RA_SIGN_OUT] = { "dl-sign-out", S_DOWNLOADS_SIGN_OUT, S_DOWNLOADS_SIGN_OUT_ASK, S_DOWNLOADS_SIGN_OUT_BODY,
 	                     CANCEL, S_DOWNLOADS_SIGN_OUT, CQ_LOSES },
+	/* Nothing on the card goes, but the handheld leaves the network and a new
+	 * token is needed to come back */
+	[CQ_MESH_SIGN_OUT] = { "mesh-sign-out", S_DOWNLOADS_SIGN_OUT, S_MESH_SIGN_OUT_ASK, S_MESH_SIGN_OUT_BODY,
+	                       CANCEL, S_DOWNLOADS_SIGN_OUT, 0 },
 	[CQ_DL_DELETE_VIDEOS] = { "dl-delete-videos", S_STORAGE_DELETE_SNAPS, S_DOWNLOADS_DELETE_VIDEOS_ASK,
 	                          S_DOWNLOADS_DELETE_VIDEOS_BODY, CANCEL, DEL, CQ_LOSES },
 	[CQ_DL_DELETE_CHEATS] = { "dl-delete-cheats", S_DOWNLOADS_DELETE_CHEATS_HEADING, S_DOWNLOADS_DELETE_CHEATS_ASK,
