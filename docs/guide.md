@@ -3099,7 +3099,8 @@ ScreenScraper (with an account) and SteamGridDB (with a key), each picture
 named under it ("Box Front · USA", "Title Screen", "Fan Cover") with its
 source. Left and right move along them; A shows one big beside Now, and A
 again makes it the cover. The cover it replaces is kept as **Before**, first
-in the row: A on it puts it back (one level, either way). Below, the game's
+in the row: A on it puts it back (one level, either way). A cover of your own
+stays there however many from the sources you try. Below, the game's
 video: its picture plays muted while a row of it is chosen; **Watch** plays it
 on the whole screen with its sound, **Download** or **Replace** fetches it
 from ScreenScraper, and **Delete** removes it after a question. Download and
@@ -3114,6 +3115,12 @@ ScreenScraper counts each of its pictures as a request on your account, so
 only the small copies of the pictures on screen are fetched, and the whole one
 only when you look closer. The row's value says what is missing: `No cover` or
 `No video`.
+
+Two covers that may both be your own have one place as **Before**. The other is
+kept beside the game's cover as `Roms/<console>/.media/<name>.png.kept` (a
+second one as `.png.kept2`). To use it again, rename it on a computer to
+`<name>.png`, in place of the cover there. It counts as a cover of your own
+from then on.
 
 <div align="center">
 <table>

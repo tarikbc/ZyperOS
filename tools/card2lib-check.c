@@ -637,7 +637,7 @@ static void links(systems_cfg *s)
 	char root[512];
 	card2_listing l;
 	card2_shelf *gb, *ps;
-	art_source as = { AS_SS, AK_BOX, "", "" };
+	art_source as = { .src = AS_SS, .kind = AK_BOX };
 	gd_why why = GD_OK;
 
 	printf("a second card's links and FIFOs:\n");

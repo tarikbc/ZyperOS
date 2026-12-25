@@ -463,7 +463,7 @@ check-mesh-page: build-native/portal-serve
 # Private Network's pages under the buttons in the real launcher, desk mode's
 # dummy window, with no network (tools/mesh-walk-check.py)
 check-mesh-walk: native
-	@python3 tools/mesh-walk-check.py
+	@'$(PYIMG)' tools/mesh-walk-check.py
 
 build-native/portal-serve: tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c src/meshrule.c src/meshseal.c src/cableid.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
@@ -3945,11 +3945,11 @@ MEDIA_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address
 check-media: build-native/media-check
 	@./build-native/media-check
 
-build-native/media-check: tools/media-check.c src/mediafile.c src/mediafetch.h src/artsrc.c src/artsrc.h \
+build-native/media-check: tools/media-check.c tools/media-cut.c src/mediafile.c src/mediafetch.h src/artsrc.c src/artsrc.h \
                           src/db.c src/db.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
-	      -o $@ tools/media-check.c src/mediafile.c $(CARD2IO_SRC) src/artsrc.c src/db.c -lsqlite3
+	      -o $@ tools/media-check.c tools/media-cut.c $(CARD2IO_SRC) src/artsrc.c src/db.c -lsqlite3 -lpthread
 
 # MENU > Storage's numbers (src/storage.h) on a card made of small files:
 # every part, every game's bytes and the bar held to the clusters the card's

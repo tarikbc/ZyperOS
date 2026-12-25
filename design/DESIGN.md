@@ -4119,9 +4119,14 @@ It follows the port, live: on the Pixel 2 the cable and the USB Wi-Fi adapter
 share it, so the way that cannot start now has its name, mark and steps in
 **text-dim**, its button plain, and one line at the card's foot saying why in
 **text-soft** ("Unplug the Wi-Fi adapter." / "Plug in the Wi-Fi adapter
-first."); its button plays **deny**. The Brick's words are its own (a cable
-that links when a computer is on it, Wi-Fi built in). Nothing on it moves by
-itself.
+first."); its button plays **deny**. On a port that powers accessories only on
+demand (`usb_port.host_demand`), the Wi-Fi card sets its steps in **chrome** so
+five single-line steps fit cleanly (Open Settings > Connections, Turn on USB
+Accessories, Plug in the Wi-Fi adapter, Press Y, Open the address it shows), and
+its foot reads "Turn USB Accessories on first." while USB Accessories is off
+and "Plug in the Wi-Fi adapter first." once it is on. The Brick's words are its
+own (a cable that links when a computer is on it, Wi-Fi built in). Nothing on
+it moves by itself.
 
 When games arrive (the transfer screen closes and rescans, or Roms/ changes
 by any other way, which it looks at every two seconds), the home becomes
@@ -4130,7 +4135,7 @@ the **ground** (65%) on **move**, Zyper hops and pants (8.3) at the middle,
 the tutorial's lime check pops on **zyper-pop**, his bubble says "12
 games!", and with the **reward** sound it holds **tour-reward** and leaves
 on **fade-out**. Any button ends it early. Host shots: `--ways
-usb|wifi|both|none[,brick]` on a card with no games, and `--cheer MS` over a
+usb|wifi|both|none[,brick|demand[,host]]` on a card with no games, and `--cheer MS` over a
 home. *(My picks in the empty home lab,
 2026-11-06: Two cards, with the USB
 trident; Follow the port; Zyper cheers first.)*
@@ -5971,13 +5976,19 @@ for Look Closer; libretro's come whole with the answer. They land in RAM and
 are decoded off the frame (src/mediatex.h).
 
 **On the card**, the cover is `.media/<name>.png` as before; Use as Cover
-copies the picture in beside it and renames it over, the one there was
-renamed to `.media/.before/<name>.png` first; Put Back swaps the two. Where
-each came from is kept in the library database (src/artsrc.h), and a Box Art
-run records its covers' too. Delete Game takes Before with the game (11.31),
-Storage counts it as the game's art and as unused art once the game is gone
-(11.32). The video is `.media/<name>.mp4`, downloaded beside it and renamed
-over only once it starts as an MP4 does.
+copies the picture in beside it and renames it over, the one there was renamed
+to `.media/.before/<name>.png` first; Put Back swaps the two. A cover of the
+player's own that is Before stays Before when a second source's is tried, as
+no source has it; what goes then is the source's on the shelf. One that would
+go and may be the player's own is kept as `.media/<name>.png.kept`. A change
+that the card does not take leaves the two as they were, and says "The cover
+was not changed. Check the card and try again." A cover that a power cut left
+between the two (`.png.swap`) is put back as the page opens, never written
+over. Where each came from is kept in the library database (src/artsrc.h), and
+a Box Art run records its covers' too. Delete Game takes Before with the game
+(11.31), Storage counts it as the game's art and as unused art once the game
+is gone (11.32). The video is `.media/<name>.mp4`, downloaded beside it and
+renamed over only once it starts as an MP4 does.
 
 Host shots: `--media page|look|video|videoget|fetching|offline|nothing|after|novideo|delete|failed [TILE]`,
 `--media live` (the real sources for the game under the cursor, over the network, then the page; never in a check),

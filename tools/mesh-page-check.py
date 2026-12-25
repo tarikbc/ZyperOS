@@ -12,6 +12,7 @@ phone's size, as tools/portal-check.py does for File Transfer's:
     the field, and the page says Joined once the handheld has; one that Nord
     refuses can be replaced on the same page
   - the token is not in the page, its address or its storage after
+  - the page of an older code says that it is out of date, in every language
   - every language: each word its own, nothing wider than the phone, the
     pictures light and dark in build-native/portal-shots/mesh-*
 
@@ -23,6 +24,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('portal_check', ROOT / 'tools/portal-check.py')
@@ -64,7 +66,7 @@ def main():
         return 1
     if not (ROOT / 'build-native/portal-serve').is_file():
         subprocess.run(['make', '-s', 'build-native/portal-serve'], cwd=ROOT, check=True)
-    with pc.scratch('zyperos-mesh-page-') as temporary:
+    with tempfile.TemporaryDirectory(prefix='zyperos-mesh-page-') as temporary:
         base = Path(temporary)
         card, web = base / 'card', base / 'web'
         (card / 'Roms').mkdir(parents=True)
@@ -151,6 +153,12 @@ def main():
                 over = [(b['cut'], b['keys'], b['wide'], b['hint']) for b in bad
                         if b['cut'] or b['keys'] or b['wide'] or b['hint']]
                 check(ok and not over, f'{lang}: every page in its words, none cut: {over}')
+                # a code scanned earlier, whose key is not this one's
+                pc.fresh(page, f'{server.origin}/mesh#{server.pin}{KEY[:-1]}1')
+                old = page.until(f"document.getElementById('gatemsg')?.textContent === {json.dumps(pc.string('mesh.token_old', lang))}")
+                said = page.js(SHOWN)
+                pc.shot(page, f'mesh-{lang}-old')
+                check(old and not said['cut'] and not said['wide'], f"{lang}: an older code's page says so, not cut: {said['gatemsg']} {said['cut']}")
                 server.stop()
         finally:
             page.close()

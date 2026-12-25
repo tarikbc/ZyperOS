@@ -409,12 +409,21 @@ static void board_facts(void)
 	 * after dwc2_vbus_supply_exit() (5 V already off) and preserves
 	 * port_connect_status_change across dwc2_hcd_reinit() so fast
 	 * host -> device -> host switches never leave zombie USB devices
-	 * (read 2026-12-14). */
+	 * (read 2026-12-14).
+	 * 043 adds dwc2_hcd_shutdown(), called only from dwc2_driver_shutdown()
+	 * during power-off/reboot (never a role switch), stopping host mode and
+	 * calling dwc2_vbus_supply_exit() to turn 5 V off (read 2026-12-22).
+	 * 044 unconfigures attached host children in dwc2_drd_role_sw_set()
+	 * before locking hsotg->lock and calling dwc2_force_mode(hsotg, false),
+	 * without reordering or skipping dwc2_vbus_supply_exit() or moving
+	 * device connect earlier (read 2026-12-22). */
 	CHECK(system("! grep -rl 'drivers/usb/dwc2/' plastron/buildroot/board/px2/patches/linux | "
 	             "grep -v -e '/2-rk3326-010-dwc2-track-vbus-supply-state.patch$' "
 	             "-e '/2-rk3326-040-dwc2-rk-otg-descriptor-no-hnp.patch$' "
 	             "-e '/2-rk3326-041-dwc2-conn-id-connect-when-enabled.patch$' "
-	             "-e '/2-rk3326-042-dwc2-disconnect-host-on-role-switch.patch$' | grep -q .") == 0,
+	             "-e '/2-rk3326-042-dwc2-disconnect-host-on-role-switch.patch$' "
+	             "-e '/2-rk3326-043-dwc2-disable-vbus-on-shutdown.patch$' "
+	             "-e '/2-rk3326-044-dwc2-unconfigure-host-children-on-role-switch.patch$' | grep -q .") == 0,
 	      "another kernel patch touches drivers/usb/dwc2: read again that the 5 V goes off before the device role");
 }
 

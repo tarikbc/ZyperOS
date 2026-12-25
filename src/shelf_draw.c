@@ -47,6 +47,7 @@
 #include "stats.h"
 #include "ui.h"
 #include "uisound.h"
+#include "usbport.h"
 #include "zyperdraw.h"
 #include "zypermark.h"
 
@@ -1586,7 +1587,8 @@ bool no_games(const app *a)
 /* What the empty home says, read again twice a second: the port and the
  * radio change under it as the cable or the adapter go in and out.
  * g_eh_shot is --ways's stand-in for a shot: -1 none, else EH_* bits, with
- * 4 for a Brick-like device (no shared port, Wi-Fi built in). */
+ * 4 for a Brick-like device (no shared port, Wi-Fi built in), 8 for a
+ * host_demand port, and 16 for USB Accessories (host mode) on. */
 static eh_state g_eh;
 int g_eh_shot = -1;
 static void eh_poll(bool force)
@@ -1607,6 +1609,8 @@ static void eh_poll(bool force)
 		s.ok[EH_WIFI] = g_eh_shot & (1 << EH_WIFI);
 		s.shared_port = !(g_eh_shot & 4);
 		s.builtin_wifi = !s.shared_port;
+		s.host_demand = (g_eh_shot & 8) != 0;
+		s.usb_host = (g_eh_shot & 16) != 0;
 		snprintf(s.cable_addr, sizeof s.cable_addr, "%s", s.shared_port ? "zyperos.local" : plat_cable_addr());
 		s.drive = s.shared_port;
 	} else {
@@ -1615,6 +1619,8 @@ static void eh_poll(bool force)
 		 * device's own (the Brick's): the profile says which */
 		s.shared_port = plat_profile()->usb_shared_port;
 		s.builtin_wifi = plat_profile()->wifi == DEV_WIFI_BUILTIN;
+		s.host_demand = plat_usb_port()->host_demand;
+		s.usb_host = g_usb_host;
 		/* the cable while it is the way, as MENU's row says, its link up
 		 * or on its way (plat_cable_way): the screen waits for it */
 		s.ok[EH_USB] = plat_cable_way(addr, sizeof addr);

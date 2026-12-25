@@ -20,6 +20,7 @@
 #include "meshd.h"
 #include "meshspeed.h"
 #include "platform.h"
+#include "wipe.h"
 
 #ifdef MSG_NOSIGNAL
 #define NOSIGPIPE MSG_NOSIGNAL
@@ -377,11 +378,11 @@ static void tell_it(void)
 	if (g.token[0]) {
 		snprintf(line, sizeof line, "{\"do\":\"token\",\"token\":\"%s\"}\n", g.token);
 		if (say(line)) {
-			memset(g.token, 0, sizeof g.token);
+			wipe(g.token, sizeof g.token);
 			g.gave_token = true;
 			g.network = g.refresh = false;
 		}
-		memset(line, 0, sizeof line);
+		wipe(line, sizeof line);
 	}
 	if (g.network && say("{\"do\":\"network\"}\n")) g.network = g.refresh = false;
 	if (g.refresh && say("{\"do\":\"refresh\"}\n")) g.refresh = false;
@@ -612,7 +613,7 @@ void meshd_sign_out(void)
 		g.signed_in = false;
 		g.leave = true;
 		g.run = MR_SIGNED_OUT;
-		memset(g.token, 0, sizeof g.token);
+		wipe(g.token, sizeof g.token);
 		memset(&g.st, 0, sizeof g.st);
 		g.changed = true;
 		db_del(db_dev(), KEY_ON);

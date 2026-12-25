@@ -1,0 +1,95 @@
+From: plastron
+Subject: [PATCH] usb: dwc2: stop host mode and disable vbus-supply on shutdown
+
+Not from upstream. dwc2_driver_shutdown() disables global interrupts,
+synchronizes the IRQ line, and calls dwc2_lowlevel_hw_disable(), but never
+stops host mode or disables hsotg->vbus_supply (unlike dwc2_driver_remove()
+-> dwc2_hcd_remove() -> _dwc2_hcd_stop() and _dwc2_hcd_suspend()).
+
+On the RK817 PMIC (RK3326 handhelds such as the BatleXP G350), disabling
+usb_midu (BOOST) and otg_switch on shutdown is required to drop the 5 V
+boost cleanly before DEV_OFF, and stopping host mode (disconnecting the
+root hub port and clearing HPRT0 / HPRT0_PWR) mirrors _dwc2_hcd_stop().
+
+Add dwc2_hcd_shutdown() (with an inline stub when host/dual-role is not
+enabled) to cancel pending OTG/host work, delete wkp_timer synchronously,
+disconnect and stop host mode under hsotg->lock when low-level hardware is
+enabled and the core is in host mode, and call dwc2_vbus_supply_exit().
+In dwc2_driver_shutdown(), mask and synchronize interrupts first, call
+dwc2_hcd_shutdown(hsotg) while clocks and PHY are still enabled if
+hsotg->hcd_enabled is set, and then call dwc2_lowlevel_hw_disable(hsotg).
+---
+ drivers/usb/dwc2/core.h     |  2 ++
+ drivers/usb/dwc2/hcd.c      | 23 +++++++++++++++++++++++
+ drivers/usb/dwc2/platform.c |  7 ++++++-
+ 3 files changed, 31 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/usb/dwc2/core.h b/drivers/usb/dwc2/core.h
+--- a/drivers/usb/dwc2/core.h
++++ b/drivers/usb/dwc2/core.h
+@@ -1505,6 +1505,7 @@
+ void dwc2_hcd_connect(struct dwc2_hsotg *hsotg);
+ void dwc2_hcd_disconnect(struct dwc2_hsotg *hsotg, bool force);
+ void dwc2_hcd_start(struct dwc2_hsotg *hsotg);
++void dwc2_hcd_shutdown(struct dwc2_hsotg *hsotg);
+ int dwc2_core_init(struct dwc2_hsotg *hsotg, bool initial_setup);
+ int dwc2_port_suspend(struct dwc2_hsotg *hsotg, u16 windex);
+ int dwc2_port_resume(struct dwc2_hsotg *hsotg);
+@@ -1533,6 +1534,7 @@
+ static inline void dwc2_hcd_disconnect(struct dwc2_hsotg *hsotg, bool force) {}
+ static inline void dwc2_hcd_start(struct dwc2_hsotg *hsotg) {}
+ static inline void dwc2_hcd_remove(struct dwc2_hsotg *hsotg) {}
++static inline void dwc2_hcd_shutdown(struct dwc2_hsotg *hsotg) {}
+ static inline int dwc2_core_init(struct dwc2_hsotg *hsotg, bool initial_setup)
+ { return 0; }
+ static inline int dwc2_port_suspend(struct dwc2_hsotg *hsotg, u16 windex)
+diff --git a/drivers/usb/dwc2/hcd.c b/drivers/usb/dwc2/hcd.c
+--- a/drivers/usb/dwc2/hcd.c
++++ b/drivers/usb/dwc2/hcd.c
+@@ -5433,6 +5433,28 @@
+ 	kfree(hsotg->frame_num_array);
+ #endif
+ }
++
++void dwc2_hcd_shutdown(struct dwc2_hsotg *hsotg)
++{
++	unsigned long flags;
++
++	if (hsotg->wq_otg) {
++		cancel_work_sync(&hsotg->wf_otg);
++		cancel_delayed_work_sync(&hsotg->start_work);
++		cancel_delayed_work_sync(&hsotg->reset_work);
++	}
++	cancel_work_sync(&hsotg->phy_reset_work);
++	timer_delete_sync(&hsotg->wkp_timer);
++
++	if (hsotg->ll_hw_enabled && dwc2_is_host_mode(hsotg)) {
++		spin_lock_irqsave(&hsotg->lock, flags);
++		dwc2_hcd_disconnect(hsotg, true);
++		dwc2_hcd_stop(hsotg);
++		spin_unlock_irqrestore(&hsotg->lock, flags);
++	}
++
++	dwc2_vbus_supply_exit(hsotg);
++}
+ 
+ /**
+  * dwc2_backup_host_registers() - Backup controller host registers.
+diff --git a/drivers/usb/dwc2/platform.c b/drivers/usb/dwc2/platform.c
+--- a/drivers/usb/dwc2/platform.c
++++ b/drivers/usb/dwc2/platform.c
+@@ -372,8 +372,13 @@
+ 	if (hsotg->ll_hw_enabled) {
+ 		dwc2_disable_global_interrupts(hsotg);
+ 		synchronize_irq(hsotg->irq);
+-		dwc2_lowlevel_hw_disable(hsotg);
+ 	}
++
++	if (hsotg->hcd_enabled)
++		dwc2_hcd_shutdown(hsotg);
++
++	if (hsotg->ll_hw_enabled)
++		dwc2_lowlevel_hw_disable(hsotg);
+ }
+ 
+ /**

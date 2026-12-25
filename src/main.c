@@ -7884,9 +7884,11 @@ int main(int argc, char *argv[])
 			}
 			shot_home = home_parse(value);
 		}
-		/* --ways usb|wifi|both|none[,brick]: which of the empty home's ways
-		 * can start, and a Brick-like device (no shared port, Wi-Fi built in)
-		 * with ",brick"; the shot draws them as the device would */
+		/* --ways usb|wifi|both|none[,brick|demand[,host]]: which of the empty
+		 * home's ways can start, a Brick-like device (no shared port, Wi-Fi
+		 * built in) with ",brick", a host_demand port with ",demand", and USB
+		 * Accessories (host mode) on with ",host"; the shot draws them as the
+		 * device would */
 		else if (!strcmp(argv[i], "--cheer") && i + 1 < argc) shot_cheer = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--card2") && i + 1 < argc) shot_card2 = argv[++i];
 		else if (!strcmp(argv[i], "--songpop") && i + 1 < argc) {
@@ -7905,6 +7907,8 @@ int main(int argc, char *argv[])
 			g_eh_shot = !strncmp(w, "usb", 3) ? 1 << EH_USB : !strncmp(w, "wifi", 4) ? 1 << EH_WIFI
 			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI) : 0;
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
+			if (strstr(w, ",demand")) g_eh_shot |= 8;
+			if (strstr(w, ",host")) g_eh_shot |= 16;
 		}
 		else if (!strcmp(argv[i], "--lang") && i + 1 < argc) shot_lang = argv[++i];
 		else if (!strcmp(argv[i], "--theme") && i + 1 < argc) {
