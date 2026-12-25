@@ -70,5 +70,13 @@
  "Nothing for": "Nada para",
  "Try one word, or fewer letters.": "Prueba con una sola palabra o con menos letras.",
  "The search did not load": "No se cargó la búsqueda",
- "Check the connection, then open the search again.": "Revisa la conexión y vuelve a abrir la búsqueda."
+ "Check the connection, then open the search again.": "Revisa la conexión y vuelve a abrir la búsqueda.",
+ "This page is in English for now.": "Esta página está en inglés por ahora.",
+ "Help translate it": "Ayuda a traducirla",
+ "{n} checks": "{n} verificaciones",
+ "1 check": "1 verificación",
+ "start": "arranque",
+ "slot": "slot",
+ "pull request": "pull request",
+ "card": "tarjeta"
 }

@@ -70,5 +70,13 @@
  "Nothing for": "没有找到",
  "Try one word, or fewer letters.": "试试只输入一个词，或少输几个字母。",
  "The search did not load": "搜索加载失败",
- "Check the connection, then open the search again.": "请检查网络连接，然后重新打开搜索。"
+ "Check the connection, then open the search again.": "请检查网络连接，然后重新打开搜索。",
+ "This page is in English for now.": "本页暂时只有英文。",
+ "Help translate it": "帮忙翻译",
+ "{n} checks": "{n} 项检查",
+ "1 check": "1 项检查",
+ "start": "启动",
+ "slot": "槽位",
+ "pull request": "pull request",
+ "card": "存储卡"
 }

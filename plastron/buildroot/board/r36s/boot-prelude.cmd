@@ -186,6 +186,9 @@ fi
 if test "${zy_clone}" = "ss2548"; then
 	setenv zy_dtb rk3326-gameconsole-r36s-y3506-zyperos.dtb
 fi
+if test "${zy_clone}" = "ssv06"; then
+	setenv zy_dtb rk3326-gameconsole-r36s-y3506-zyperos.dtb
+fi
 # And a Y3506's USB port follows its ID pin (zyusbrole=pin, package/usbrole),
 # where every other R36S board's is a host for good (etc/default/usbrole,
 # ROLE=host): the Y3506 charges through the RK817 on that port, and the

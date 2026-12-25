@@ -130,7 +130,7 @@ static void round_trip(void)
 	for (i = 0; i < NFOLDERS; i++) {
 		lib_scan_listing(roms, FOLDERS[i], EXTS[i], &listing[i]);
 		lib_scan(roms, FOLDERS[i], EXTS[i], &full[i]);
-		rows[i] = (savedlib_row){ FOLDERS[i], EXTS[i], &listing[i] };
+		rows[i] = (savedlib_row){ .folder = FOLDERS[i], .exts = EXTS[i], .list = &listing[i] };
 	}
 	CHECK(full[0].count == 7 && full[0].skipped == 1 && !strcmp(full[0].skipped_eg[0], "readme.txt"));
 	CHECK(full[1].count == 3 && full[1].skipped == 1 && !strcmp(full[1].skipped_eg[0], "Nothing Here/"));
@@ -233,7 +233,7 @@ static void digests(void)
 static void refusals(void)
 {
 	game_list one = { 0 };
-	savedlib_row row = { "NES", "nes", &one };
+	savedlib_row row = { .folder = "NES", .exts = "nes", .list = &one };
 	saved_lib s;
 	char *text = NULL;
 	long n = 0;
@@ -309,7 +309,7 @@ static void added_times(void)
 {
 	game_entry g[4];
 	game_list l = { .items = g, .count = 4, .scanned = true };
-	savedlib_row row = { "NES", "nes", &l };
+	savedlib_row row = { .folder = "NES", .exts = "nes", .list = &l };
 	saved_lib s;
 	game_list again = { 0 };
 
@@ -341,19 +341,19 @@ static void added_times(void)
 			snprintf(again.items[i].file, sizeof again.items[i].file, "%s", files[i]);
 			again.items[i].added = LIB_ADDED_UNKNOWN;
 		}
-		CHECK(savedlib_fill_added(&s, "NES", "nes", &again) == 2);
+		CHECK(savedlib_fill_added(&s, "NES", "nes", 0, &again) == 2);
 		CHECK(again.items[0].added == 0 && again.items[2].added == 1765700000L);
 		CHECK(again.items[1].added == LIB_ADDED_UNKNOWN);   /* new: lib_added's */
 		CHECK(again.items[3].added == LIB_ADDED_UNKNOWN);   /* the file had none */
 		/* Another shelf's, another extensions', or a known time: untouched */
 		again.items[0].added = 42;
-		CHECK(savedlib_fill_added(&s, "NES", "nes,zip", &again) == 0);
-		CHECK(savedlib_fill_added(&s, "SNES", "nes", &again) == 0);
-		CHECK(savedlib_fill_added(&s, "NES", "nes", &again) == 0 && again.items[0].added == 42);
+		CHECK(savedlib_fill_added(&s, "NES", "nes,zip", 0, &again) == 0);
+		CHECK(savedlib_fill_added(&s, "SNES", "nes", 0, &again) == 0);
+		CHECK(savedlib_fill_added(&s, "NES", "nes", 0, &again) == 0 && again.items[0].added == 42);
 		/* A second card's game is the file's none */
 		again.items[2].added = LIB_ADDED_UNKNOWN;
 		again.items[2].card = 1;
-		CHECK(savedlib_fill_added(&s, "NES", "nes", &again) == 0 &&
+		CHECK(savedlib_fill_added(&s, "NES", "nes", 0, &again) == 0 &&
 		      again.items[2].added == LIB_ADDED_UNKNOWN);
 	}
 	lib_free(&again);

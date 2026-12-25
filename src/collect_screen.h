@@ -11,8 +11,11 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+/* Whether collection `i` has the game, by any folder of its system */
+bool collect_has(int i, const system_cfg *s, const char *file);
+
 /* Add to Collection's value for the game: "In 2", or "" when it is in none */
-void collect_value(const char *folder, const char *file, char *out, size_t n);
+void collect_value(const system_cfg *s, const char *file, char *out, size_t n);
 
 /* Add to Collection's list for game `g` of system `owner`: a row for each
  * collection, ticked when the game is in it, A putting it in or taking it

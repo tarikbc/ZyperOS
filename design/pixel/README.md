@@ -32,6 +32,7 @@ Zyper's own, from `design/tools/zyperdef.py`, so the things beside him match him
 | `toys/` | the pack's toys and marks: bone, ball, frisbee, lock... | the Board's pack page |
 | `stations/` | the marks of the Control Room's eleven stations, one color with a shaded tone, their outline drawn in the file | the Board's `station()` |
 | `things/` | colored things: a laptop, the five steps of a Board item | `design/tools/board-art.py` scenes |
+| `pad/` | the Player 2 page's controller: the d-pad, its held arms and their light, B and A, SELECT and START, the wells, the bar's switch and dot, in two sets (beard, ink). Written by `design/tools/genpad.py`, never by hand | the play page's canvas, from `res/web/play/art.js` |
 
 Zyper himself is not here. His head is a shape that the launcher poses (the
 tilt, the tongue, a blink), so `design/tools/zyperdef.py` stays his definition, and

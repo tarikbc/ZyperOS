@@ -55,6 +55,9 @@ typedef struct {
 	unsigned long long vroom, cover_bytes;   /* cover_bytes: ncovers' bytes, a sample */
 	bool cov, vid, ss_named;
 } scraper_sys_count;
+/* The videos of every folder a system's shelf shows on the system card
+ * (src/library.h), `folder` its own: their bytes, `del` deleting them */
+unsigned long long snaps_shelf_bytes(const char *folder, bool del);
 void scraper_count_begin(void);
 bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, scraper_sys_count *out);
 /* The run on `cfg`'s systems (`only` a console's folder, or NULL), with the
