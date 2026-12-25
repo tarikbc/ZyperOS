@@ -37,8 +37,10 @@ and in 2016 ("i2c: rk3x: init module as subsys call",
 https://lore.kernel.org/all/20160105100110.GB1525@katana/T/), as an
 ordering hack where deferred probing is the mechanism. Deferred probing does give a working
 panel here; what it cannot give is the panel's power-on begun before the
-end of the kernel's start. So this stays a board's choice, and a board
-whose panel has a fixed supply (the Pixel 2) keeps the order it has.
+end of the kernel's start. So this stays a board's choice. A board whose
+panel has a fixed supply (the Pixel 2) gains nothing for its panel; it
+turns this on only where its card's driver is registered sooner as well,
+since the card's supplies are the PMIC's (9-rk3326-card-sooner.patch).
 ---
  drivers/i2c/busses/i2c-rk3x.c       | 19 +++++++++++++++++++
  drivers/mfd/Kconfig                 | 18 ++++++++++++++++++
@@ -95,8 +97,8 @@ whose panel has a fixed supply (the Pixel 2) keeps the order it has.
 +	  the panel's driver asks for its supply before the PMIC exists and
 +	  is deferred, and deferred devices are probed again only from
 +	  late_initcall: the panel's power-on then begins at the very end of
-+	  the kernel's start. On a board whose panel has a fixed supply it
-+	  changes the order for no gain.
++	  the kernel's start. A board whose panel has a fixed supply needs
++	  it only for MMC_DW_ROCKCHIP_EARLY, whose supplies are the PMIC's.
  
 +	  If unsure, say N.
 +
