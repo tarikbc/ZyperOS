@@ -33,17 +33,25 @@ driver, the kernel's own way to take a slow probe off the serial path.
 The kernel still waits for every probe before it mounts the root
 (wait_for_device_probe), so userspace finds the controller as before.
 
+With MMC_DW_ROCKCHIP_EARLY the Rockchip IO-domain driver is registered at
+subsys_initcall_sync too. It is what sets the SoC's pads for the card's
+pin group to 1.8 V when the card's signal supply changes, from the
+regulator's notifier, and nothing else makes the card's driver wait for it:
+until now it was bound only because its level comes before the card's. At
+the same level it still comes first, since soc/ links before mmc/.
+
 Both are options, off unless a board's config asks.
 ---
  drivers/mmc/host/Kconfig           | 18 ++++++++++++++++++
  drivers/mmc/host/dw_mmc-rockchip.c | 19 +++++++++++++++++++
  drivers/usb/dwc2/Kconfig           | 12 ++++++++++++
  drivers/usb/dwc2/platform.c        |  4 ++++
- 4 files changed, 53 insertions(+)
+ drivers/soc/rockchip/io-domain.c   | 25 +++++++++++++++++++++++++
+ 5 files changed, 78 insertions(+)
 
 --- a/drivers/mmc/host/Kconfig
 +++ b/drivers/mmc/host/Kconfig
-@@ -888,7 +888,25 @@
+@@ -888,7 +888,29 @@
  	  This selects support for Rockchip SoC specific extensions to the
  	  Synopsys DesignWare Memory Card Interface driver. Select this option
  	  for platforms based on RK3066, RK3188 and RK3288 SoC's.
@@ -63,6 +71,10 @@ Both are options, off unless a board's config asks.
 +	  start is over. It needs the card's supplies by then, which is why
 +	  it depends on MFD_RK8XX_I2C_EARLY: a probe that finds a supply
 +	  missing is deferred to late_initcall, later than without this.
++
++	  The IO-domain driver, which sets the pads' voltage for the card's
++	  pins, is registered at the same level with this, so that it is
++	  bound before the card's 1.8 V switch.
  
 +	  If unsure, say N.
 +
@@ -132,3 +144,38 @@ Both are options, off unless a board's config asks.
  	},
  	.probe = dwc2_driver_probe,
  	.remove = dwc2_driver_remove,
+--- a/drivers/soc/rockchip/io-domain.c
++++ b/drivers/soc/rockchip/io-domain.c
+@@ -758,7 +758,32 @@
+ 	},
+ };
+ 
++/*
++ * With MMC_DW_ROCKCHIP_EARLY the card's driver is registered at
++ * subsys_initcall_sync, and the card's 1.8 V switch changes vccio_sd soon
++ * after. This driver is what sets the SoC's pads for that pin group to the
++ * new voltage, from the regulator's notifier, so it must be bound before
++ * the card's driver asks: registered at the same level, and soc/ links
++ * before mmc/, so it comes first. Not sooner: its supplies are the PMIC's,
++ * which are there from subsys_initcall (MFD_RK8XX_I2C_EARLY); a probe
++ * before them would be put aside until the late pass, after the card's
++ * fast clock.
++ */
++#ifdef CONFIG_MMC_DW_ROCKCHIP_EARLY
++static int __init rockchip_iodomain_driver_init(void)
++{
++	return platform_driver_register(&rockchip_iodomain_driver);
++}
++subsys_initcall_sync(rockchip_iodomain_driver_init);
++
++static void __exit rockchip_iodomain_driver_exit(void)
++{
++	platform_driver_unregister(&rockchip_iodomain_driver);
++}
++module_exit(rockchip_iodomain_driver_exit);
++#else
+ module_platform_driver(rockchip_iodomain_driver);
++#endif
+ 
+ MODULE_DESCRIPTION("Rockchip IO-domain driver");
+ MODULE_AUTHOR("Heiko Stuebner <heiko@sntech.de>");
