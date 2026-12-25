@@ -5,7 +5,7 @@ import { setStatus, addEvent } from "../db.js";
 import { html, redirect } from "../http.js";
 import { tr, tk, en } from "../i18n.js";
 import { currentPerson } from "../auth/session.js";
-import { postRequest, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, TEST_VERSION, cleanRestart } from "../requests.js";
+import { postRequest, openLinks, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, TEST_VERSION, cleanRestart } from "../requests.js";
 import { HANDHELD_IDS } from "../gen/devices.js";
 import { TICKET } from "../tickets.js";
 import { BOARD_IDS, BOARD_BY_CLONE, BOARD_BY_PANEL } from "../gen/boards.js";
@@ -73,6 +73,8 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <div class="tiles"><a class="tile" href="/board/new?kind=bug">${px("bug", "big")}<b>${tr("A bug")}</b><span>${tr("Something does not work as it should.")}</span></a>
 <a class="tile" href="/board/new?kind=idea">${px("idea", "big")}<b>${tr("An idea")}</b><span>${tr("Something you want ZyperOS to do.")}</span></a></div>` });
   }
+  // This form says that a post's link is open: posts from now on are (linkOpen)
+  await openLinks(env).catch(e => console.error("links from", e.message));
   const vs = await versions(env);
   const c = COPY[kind];
   const other = kind === "bug" ? "idea" : "bug";
@@ -104,7 +106,7 @@ ${kind === "bug" ? html`<div class="field cell-board"><label for="board"><span>$
 <select id="installed" name="installed"><option value=""${draft.installed ? "" : " selected"}>${tr("Not sure")}</option>${INSTALLS.map(o => html`<option${val(o, tr(INSTALL_WORDS[o] || o))}${o === draft.installed ? " selected" : ""}>${tr(INSTALL_WORDS[o] || o)}</option>`)}</select></div>` : ""}
 </div><!-- /pair -->
 ${error ? html`<p class="err" role="alert">${error}</p>` : ""}
-<div class="formfoot"><p class="small">${p ? tr("Posting as {name}", { name: html`<b>${p.name}</b>` }) : tr("You sign in when you send. No password.")}</p><button class="btn pri" type="submit">${tr("Send")}</button></div>
+<div class="formfoot"><p class="small">${p ? tr("Posting as {name}", { name: html`<b>${p.name}</b>` }) : tr("You sign in when you send. No password.")}<br>${tr("As soon as you send it, anyone with the link can read its title and text.")}</p><button class="btn pri" type="submit">${tr("Send")}</button></div>
 </form>
 <aside class="box helps">${zyper("", "small")}<h3>${tr("What helps")}</h3><ul class="checks">${(kind === "bug"
   ? [tk("One problem per post"), tk("The steps, one by one"), tk("What you expected instead"), tk("Your handheld and version"), tk("Your logs and pictures, after you send: the page says how")]

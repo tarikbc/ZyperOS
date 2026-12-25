@@ -236,7 +236,7 @@ export const WRITES = [
       return { error: was ? `Draft ${id} is not waiting: ${was.status === "done" ? "it already ran" : "it was dropped"}.` : "No such draft of yours." };
     } },
   { name: "post", title: "Post a bug or idea", scope: "write",
-    description: "Post a bug or an idea to New. First call shows similar items; call again with confirm: true to post. A maintainer's post waits for their OK as a draft. A maintainer can post in someone else's name with for (their Discord or GitHub account): approved, it goes on the board as Accepted and is theirs when they sign in.",
+    description: "Post a bug or an idea to New, where anyone with its link can read its title and text at once. First call shows similar items; call again with confirm: true to post. A maintainer's post waits for their OK as a draft. A maintainer can post in someone else's name with for (their Discord or GitHub account): approved, it goes on the board as Accepted and is theirs when they sign in.",
     input: { type: "object", properties: { kind: { type: "string", enum: ["bug", "idea"] }, title: { type: "string", maxLength: TITLE_MAX }, body: { type: "string", maxLength: BODY_MAX },
       handheld: { type: "string" }, version: { type: "string", maxLength: 40 }, confirm: { type: "boolean" },
       for: { type: "object", description: "Maintainers only: post it in someone else's name, so it is theirs when they sign in.",

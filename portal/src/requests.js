@@ -64,6 +64,16 @@ export function canSee(r, viewer) {
   return true;
 }
 
+// A New item's link shows its title and its text to anyone (waitingPage in
+// src/pages/request.js), and the post form says so before it is sent. An item
+// from before that form was first drawn was sent under another promise, so it
+// stays for signed-in people. So does one that did not come from that form (from
+// Discord, or posted in someone's name), and a blocked person's. settings has the time.
+export const LINKS_FROM = "waiting_links_from";
+export const openLinks = env => env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)").bind(LINKS_FROM, String(now())).run();
+export const linkOpen = async (env, r) => !r.origin_provider && !!(await env.DB.prepare(`SELECT 1 FROM settings WHERE key = ? AND CAST(value AS INTEGER) <= ?
+  AND NOT EXISTS (SELECT 1 FROM people WHERE id = ? AND blocked = 1)`).bind(LINKS_FROM, r.created_at, r.person_id ?? null).first());
+
 const STOP = new Set(["with", "that", "this", "when", "after", "from", "have", "does", "what", "they", "there", "would", "could", "should", "please", "also", "just", "like", "some", "into", "your", "about"]);
 export const words = t => [...new Set(String(t || "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/)
   .filter(w => w.length >= 4 && !STOP.has(w)))];

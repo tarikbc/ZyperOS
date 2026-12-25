@@ -4,7 +4,9 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, request, signedIn, person } from "./helpers.js";
 import { setStatus } from "../src/db.js";
-beforeEach(wipe);
+// The post form was drawn before these items (linkOpen in src/requests.js)
+beforeEach(async () => { await wipe(); await from(1); });
+const from = t => env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('waiting_links_from', ?)").bind(String(t)).run();
 const ON = { PAGE_CACHE_SECONDS: "300" };
 const TITLE = "Sound stops after sleep", BODY = "First line\nSee https://example.com/clip and www.example.org";
 const item = (o = {}) => request({ kind: "bug", title: TITLE, body: BODY, handheld: "R36S", ...o });
@@ -87,6 +89,28 @@ describe("what stays closed for a visitor", () => {
     const bad = await person("blocked"), ids = [await item({ status: "draft" }), await item({ status: "hidden" }), await item({ personId: bad })];
     await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(bad).run();
     for (const id of ids) { const r = await call(`/board/${id}`); expect(r.status).toBe(404); expect(await r.text()).not.toContain(TITLE); }
+  });
+  it("one from before the post form said that its link is open", async () => {
+    await env.DB.prepare("DELETE FROM settings WHERE key = 'waiting_links_from'").run();
+    const [c] = await signedIn("sami"), old = await item();
+    await set(old, "created_at = created_at - 1000");
+    expect((await call(`/board/${old}`)).status).toBe(404);
+    const form = await text(call("/board/new?kind=bug"));
+    expect(form).toContain("As soon as you send it, anyone with the link can read its title and text.");
+    const time = () => env.DB.prepare("SELECT value FROM settings WHERE key = 'waiting_links_from'").first("value"), first = await time();
+    await call("/board/new?kind=idea");
+    expect(await time()).toBe(first);
+    const fresh = await item();
+    expect((await call(`/board/${old}`)).status).toBe(404);
+    expect((await call(`/board/${fresh}`)).status).toBe(200);
+    const mine = await text(call(`/board/${old}?sent=1`, { cookie: c }));
+    expect(mine).toContain("Only you and signed-in people see it");
+    expect(mine).not.toContain("Anyone with the link");
+  });
+  it("one from Discord, whose form does not say that its link is open", async () => {
+    const id = await item();
+    await set(id, "origin_provider = 'discord', origin_id = '123456789012345678', origin_name = 'sami'");
+    expect((await call(`/board/${id}`)).status).toBe(404);
   });
   it("its pictures, and a comment, a file or a log on it", async () => {
     const id = await item(), key = `r/${id}/abcdefgh.png`;
