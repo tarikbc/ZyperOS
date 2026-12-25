@@ -179,6 +179,7 @@ static const char *const once[ONCE] = {
  * when the line is one word) into h */
 static bool field(zt_header *h, const char *kw, char *val, unsigned *seen, char *err, size_t errn, int line)
 {
+	const char *name = NULL; /* this file's own word for the line, never the test file's bytes */
 	char *a, *b;
 	size_t v;
 	int k;
@@ -187,18 +188,22 @@ static bool field(zt_header *h, const char *kw, char *val, unsigned *seen, char 
 	for (k = 0; k < ONCE && strcmp(kw, once[k]); k++)
 		;
 	if (k < ONCE) {
-		if (*seen & 1u << k) return fail(err, errn, line, "a second %s line", once[k]);
+		name = once[k];
+		if (*seen & 1u << k) return fail(err, errn, line, "a second %s line", name);
 		*seen |= 1u << k;
 	}
 	if (k == AT_START)
 		return val ? fail(err, errn, line, "bad at-start line", NULL) : true;
 	if (!strcmp(kw, "handheld")) {
+		name = "handheld";
 		ok = val && h->nhandheld < ZT_LIST_MAX && plain(h->handheld[h->nhandheld], sizeof *h->handheld, val);
 		if (ok) h->nhandheld++;
 	} else if (!strcmp(kw, "board")) {
+		name = "board";
 		ok = val && h->nboard < ZT_LIST_MAX && words(h->board[h->nboard], sizeof *h->board, val);
 		if (ok) h->nboard++;
 	} else if (!strcmp(kw, "changes")) {
+		name = "changes";
 		ok = val && two(val, &a, &b);
 	} else if (k == ONCE) {
 		return fail(err, errn, line, "a line this ZyperOS does not know", NULL);
@@ -239,8 +244,7 @@ static bool field(zt_header *h, const char *kw, char *val, unsigned *seen, char 
 			break;
 		}
 	}
-	/* kw is one of the names above, not the file's own bytes */
-	return ok ? true : fail(err, errn, line, "bad %s line", kw);
+	return ok ? true : fail(err, errn, line, "bad %s line", name);
 }
 
 static bool parse(const char *data, size_t len, zt_header *h, char *err, size_t errn)
