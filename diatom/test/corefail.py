@@ -28,9 +28,11 @@ underscore before it); the names come out the same.
 
     python3 test/corefail.py
 """
-import os, shutil, socket, struct, subprocess, sys, tempfile, time, zipfile
+import os, shutil, socket, struct, subprocess, sys, time, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BIN = f"{ROOT}/build/desktop/diatom"
 STUB = f"{ROOT}/build/desktop/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
@@ -41,7 +43,7 @@ if not CC:
     print("skipped: no C compiler")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-corefail-")
+TMP = scratch.folder("diatom-corefail-")
 fails = []
 def check(name, ok, got=None):
     print(("  ok   " if ok else "  FAIL ") + name + ("" if ok else f"\n         got  {got}"))
@@ -208,7 +210,6 @@ check("and says what it made of each",
 if "library" in cores:
     check("the log names the library", f"core load failed: library libzyperos_gone.{LIBEXT}" in text, text[-400:])
 
-shutil.rmtree(TMP, ignore_errors=True)
 if fails:
     print(f"{len(fails)} failed")
     sys.exit(1)

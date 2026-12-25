@@ -1,16 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* src/webtheme.h: the handheld's theme as the play page's theme.css.
+/* src/webtheme.h: the handheld's accent and corners as the play page's theme.css.
  *
  * The page looks the same with the file and without it when nothing is
- * customised, so the check reads res/web/play/play.css (the generated token
+ * customised, so the check reads res/web/play/frame.css (the generated token
  * blocks, which make check-design holds to DESIGN.md) and holds the file's
  * values to the ones the page already has, for every property the comment at
- * the top of play.css says theme.css may set, and for no other. Then a custom
- * look moves the accent, Square makes --corner 0, dark says color-scheme
- * dark, a buffer too small is refused and webtheme_write leaves a whole file.
+ * the top of frame.css says theme.css may set, for the light ground and for
+ * the dark one, and for no other: never the color-scheme or a ground, which
+ * are the phone's. Then another accent is that accent on both grounds with
+ * the ink the launcher's own rule gives it for each, Square makes --corner
+ * 0, a buffer too small is refused and webtheme_write leaves a whole file.
  *
- * `webtheme-check --emit PATH` writes a custom dark, square file with a
- * magenta accent and does nothing else: tools/play-check.py serves it to
+ * `webtheme-check --emit PATH` writes a square file with a magenta accent
+ * and does nothing else: tools/play-check.py serves it to
  * prove the page and the writer together.
  *
  * Run from the repository root. Links src/look.c and src/webtheme.c, no SDL. */
@@ -27,16 +29,12 @@
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-/* Every property play.css lets theme.css set: the roles, each also as -rgb */
-static const char *const ROLES[] = {
-	"ground", "surface", "raised", "edge", "track", "text", "text-soft", "text-dim",
-	"accent", "on-accent", "accent-ink", "warning", "ink",
-};
+/* Every property frame.css lets theme.css set: the accent's three roles,
+ * each also as -rgb, once for the light ground and once for the dark one */
+static const char *const ROLES[] = { "accent", "on-accent", "accent-ink" };
 #define NROLES ((int)(sizeof ROLES / sizeof ROLES[0]))
-/* and these, which are not colors */
-static const char *const OTHER[] = { "panel-lift", "small-lift", "corner", "color-scheme" };
-#define NOTHER ((int)(sizeof OTHER / sizeof OTHER[0]))
-#define NPROPS (NROLES * 2 + NOTHER)
+/* and the corners, once: 13 declarations in all */
+#define NPROPS (NROLES * 2 * 2 + 1)
 
 static char *slurp(const char *path)
 {
@@ -94,44 +92,50 @@ static bool file_value(const char *file, const char *prop, char *out, size_t cap
 
 static void locate(void)
 {
-	g_css = slurp("res/web/play/play.css");
-	if (!g_css) { printf("FAIL: res/web/play/play.css is not here (run from the repository root)\n"); exit(1); }
+	g_css = slurp("res/web/play/frame.css");
+	if (!g_css) { printf("FAIL: res/web/play/frame.css is not here (run from the repository root)\n"); exit(1); }
 	g_light = strstr(g_css, "/* generated:tokens */");
 	g_dark = g_light ? strstr(g_light, "@media (prefers-color-scheme: dark)") : NULL;
 	g_end = g_dark ? strstr(g_dark, "/* /generated:tokens */") : NULL;
-	if (!g_end) { printf("FAIL: play.css has no token blocks\n"); exit(1); }
+	if (!g_end) { printf("FAIL: frame.css has no token blocks\n"); exit(1); }
 }
 
-/* Every property of the file is what the page's own block for `dark` has */
-static void same_as_page(const ds_theme *t, bool dark, const char *what)
+/* The file's part for a ground: its :root, or what is inside its
+ * prefers-color-scheme: dark block */
+static void parts(const char *css, const char **light, const char **dark, const char **end)
 {
-	char css[4096], want[160], got[160], name[64];
-	const char *from = dark ? g_dark : g_light, *to = dark ? g_end : g_dark;
+	*light = css;
+	*dark = strstr(css, "@media (prefers-color-scheme: dark)");
+	*end = css + strlen(css);
+}
+
+/* The accent's roles in the file are what the page's own block has, for
+ * each ground */
+static void same_as_page(const char *css, bool dark, const char *what)
+{
+	char want[160], got[160], name[64];
+	const char *fl, *fd, *fe;
 	int i;
 
-	CHECK(webtheme_css(t, dark, false, css, sizeof css) > 0);
-	for (i = 0; i < NROLES * 2 + 2; i++) {
-		if (i < NROLES * 2) snprintf(name, sizeof name, i % 2 ? "--%s-rgb" : "--%s", ROLES[i / 2]);
-		else snprintf(name, sizeof name, "--%s", OTHER[i - NROLES * 2]);
-		if (!prop_in(from, to, name, want, sizeof want)) {
-			printf("FAIL %s: play.css has no %s\n", what, name);
+	parts(css, &fl, &fd, &fe);
+	if (!fd) { printf("FAIL %s: the file has no dark block\n", what); fails++; return; }
+	for (i = 0; i < NROLES * 2; i++) {
+		snprintf(name, sizeof name, i % 2 ? "--%s-rgb" : "--%s", ROLES[i / 2]);
+		if (!prop_in(dark ? g_dark : g_light, dark ? g_end : g_dark, name, want, sizeof want)) {
+			printf("FAIL %s: frame.css has no %s\n", what, name);
 			fails++;
 			continue;
 		}
-		if (!file_value(css, name, got, sizeof got) || strcmp(got, want)) {
+		if (!prop_in(dark ? fd : fl, dark ? fe : fd, name, got, sizeof got) || strcmp(got, want)) {
 			printf("FAIL %s: %s is '%s', the page has '%s'\n", what, name,
-			       file_value(css, name, got, sizeof got) ? got : "(missing)", want);
+			       prop_in(dark ? fd : fl, dark ? fe : fd, name, got, sizeof got) ? got : "(missing)", want);
 			fails++;
 		}
 	}
-	/* the corners are the page's own default, 1, and the scheme is the one asked */
-	CHECK(prop_in(g_css, NULL, "--corner", want, sizeof want) && !strcmp(want, "1"));
-	CHECK(file_value(css, "--corner", got, sizeof got) && !strcmp(got, "1"));
-	CHECK(file_value(css, "color-scheme", got, sizeof got) && !strcmp(got, dark ? "dark" : "light"));
 }
 
 /* Which properties a file sets, counted by its declarations: the listed ones
- * once each and nothing else */
+ * and nothing else, and never the color-scheme, which is the phone's */
 static void only_the_list(const char *css)
 {
 	char name[64];
@@ -144,7 +148,8 @@ static void only_the_list(const char *css)
 		bool known = false;
 
 		if (*a != '\t') continue;
-		a++;
+		while (*a == '\t') a++;
+		if (*a != '-') continue;            /* ":root {" and "}" inside the block */
 		c = strchr(a, ':');
 		if (!c || c - a >= (int)sizeof name) { CHECK(!"a declaration with no name"); continue; }
 		memcpy(name, a, (size_t)(c - a));
@@ -156,124 +161,142 @@ static void only_the_list(const char *css)
 			snprintf(want, sizeof want, i % 2 ? "--%s-rgb" : "--%s", ROLES[i / 2]);
 			known = !strcmp(name, want);
 		}
-		for (i = 0; i < NOTHER && !known; i++) {
-			char want[64];
-
-			snprintf(want, sizeof want, i + 1 < NOTHER ? "--%s" : "%s", OTHER[i]);
-			known = !strcmp(name, want);
-		}
-		if (!known) { printf("FAIL: the file sets %s, which play.css does not list\n", name); fails++; }
+		if (!strcmp(name, "--corner")) known = true;
+		if (!known) { printf("FAIL: the file sets %s, which frame.css does not list\n", name); fails++; }
 	}
 	CHECK(seen == NPROPS);
 	CHECK(strstr(css, ":root"));
+	CHECK(!strstr(css, "\tcolor-scheme:"));
+	CHECK(!strstr(css, "--ground") && !strstr(css, "--text") && !strstr(css, "--surface"));
 }
 
 static void defaults_are_the_page(void)
 {
-	same_as_page(&DS_THEME[DS_LIGHT], false, "Beard");
-	same_as_page(&DS_THEME[DS_DARK], true, "Salt & Pepper");
+	char css[4096], want[160], got[160];
+
+	CHECK(webtheme_css(DS_THEME[DS_LIGHT].accent, false, css, sizeof css) > 0);
+	same_as_page(css, false, "Beard");
+	same_as_page(css, true, "Salt & Pepper");
+	/* the corners are the page's own default, 1 */
+	CHECK(prop_in(g_css, NULL, "--corner", want, sizeof want) && !strcmp(want, "1"));
+	CHECK(file_value(css, "--corner", got, sizeof got) && !strcmp(got, "1"));
 }
 
 static void every_property_and_no_other(void)
 {
 	char css[4096];
 
-	CHECK(webtheme_css(&DS_THEME[DS_LIGHT], false, false, css, sizeof css) > 0);
+	CHECK(webtheme_css(DS_THEME[DS_LIGHT].accent, false, css, sizeof css) > 0);
 	only_the_list(css);
-	CHECK(webtheme_css(&DS_THEME[DS_DARK], true, true, css, sizeof css) > 0);
+	CHECK(webtheme_css((ds_rgb){ 255, 0, 255 }, true, css, sizeof css) > 0);
 	only_the_list(css);
 }
 
 static void length_is_returned(void)
 {
 	char css[4096];
-	size_t n = webtheme_css(&DS_THEME[DS_LIGHT], false, false, css, sizeof css);
+	size_t n = webtheme_css(DS_THEME[DS_LIGHT].accent, false, css, sizeof css);
 
 	CHECK(n > 0 && n == strlen(css));
 }
 
-static void a_custom_look_moves_the_accent(void)
+/* Another accent: the accent itself on both grounds, and its ink for each
+ * ground as the launcher's own rule makes it (src/look.c), so it reads on
+ * Beard's ground and on Salt & Pepper's */
+static void a_custom_accent_on_both_grounds(void)
 {
-	ds_theme t;
-	char base[4096], css[4096], got[160];
+	char base[4096], css[4096], got[160], want[160];
+	const char *fl, *fd, *fe;
 	ds_rgb magenta = { 255, 0, 255 };
+	int ix;
 
-	look_theme(DS_DARK, DS_TONE[DS_DARK][1], magenta, &t);
-	CHECK(webtheme_css(&DS_THEME[DS_DARK], true, false, base, sizeof base) > 0);
-	CHECK(webtheme_css(&t, true, false, css, sizeof css) > 0);
-	CHECK(file_value(css, "--accent", got, sizeof got) && !strcmp(got, "#ff00ff"));
-	CHECK(file_value(css, "--accent-rgb", got, sizeof got) && !strcmp(got, "255, 0, 255"));
+	CHECK(webtheme_css(DS_THEME[DS_LIGHT].accent, false, base, sizeof base) > 0);
+	CHECK(webtheme_css(magenta, false, css, sizeof css) > 0);
 	CHECK(strcmp(base, css) != 0);
-	/* the deep blue tone moved the ground too */
-	CHECK(file_value(css, "--ground", got, sizeof got) && !strcmp(got, "#0e1526"));
+	parts(css, &fl, &fd, &fe);
+	CHECK(fd != NULL);
+	if (!fd) return;
+	for (ix = 0; ix < DS_THEMES; ix++) {
+		ds_theme t;
+		const char *from = ix == DS_DARK ? fd : fl, *to = ix == DS_DARK ? fe : fd;
+
+		look_theme(ix, DS_THEME[ix].ground, magenta, &t);
+		CHECK(prop_in(from, to, "--accent", got, sizeof got) && !strcmp(got, "#ff00ff"));
+		CHECK(prop_in(from, to, "--accent-rgb", got, sizeof got) && !strcmp(got, "255, 0, 255"));
+		snprintf(want, sizeof want, "#%02x%02x%02x", t.accent_ink.r, t.accent_ink.g, t.accent_ink.b);
+		CHECK(prop_in(from, to, "--accent-ink", got, sizeof got) && !strcmp(got, want));
+		snprintf(want, sizeof want, "#%02x%02x%02x", t.on_accent.r, t.on_accent.g, t.on_accent.b);
+		CHECK(prop_in(from, to, "--on-accent", got, sizeof got) && !strcmp(got, want));
+		/* the ink is read on its ground, and the text on the accent */
+		CHECK(look_ratio(t.accent_ink, DS_THEME[ix].ground) >= 3.0f);
+		CHECK(look_ratio(t.on_accent, t.accent) >= 3.0f);
+	}
 }
 
-static void square_and_dark(void)
+static void square_corners(void)
 {
 	char css[4096], got[160];
 
-	CHECK(webtheme_css(&DS_THEME[DS_LIGHT], false, true, css, sizeof css) > 0);
+	CHECK(webtheme_css(DS_THEME[DS_LIGHT].accent, true, css, sizeof css) > 0);
 	CHECK(file_value(css, "--corner", got, sizeof got) && !strcmp(got, "0"));
-	CHECK(file_value(css, "color-scheme", got, sizeof got) && !strcmp(got, "light"));
-	CHECK(webtheme_css(&DS_THEME[DS_DARK], true, false, css, sizeof css) > 0);
-	CHECK(file_value(css, "color-scheme", got, sizeof got) && !strcmp(got, "dark"));
+	CHECK(webtheme_css(DS_THEME[DS_LIGHT].accent, false, css, sizeof css) > 0);
 	CHECK(file_value(css, "--corner", got, sizeof got) && !strcmp(got, "1"));
 }
 
 static void a_small_buffer_is_refused(void)
 {
 	char css[4096], small[4096];
-	size_t n = webtheme_css(&DS_THEME[DS_LIGHT], false, false, css, sizeof css), c;
+	ds_rgb a = DS_THEME[DS_LIGHT].accent;
+	size_t n = webtheme_css(a, false, css, sizeof css), c;
 
 	memset(small, 'x', sizeof small);
-	CHECK(webtheme_css(&DS_THEME[DS_LIGHT], false, false, small, 10) == 0);
-	CHECK(webtheme_css(&DS_THEME[DS_LIGHT], false, false, small, 0) == 0);
-	CHECK(webtheme_css(&DS_THEME[DS_LIGHT], false, false, NULL, 0) == 0);
+	CHECK(webtheme_css(a, false, small, 10) == 0);
+	CHECK(webtheme_css(a, false, small, 0) == 0);
+	CHECK(webtheme_css(a, false, NULL, 0) == 0);
 	/* one byte short of the file and its NUL, and exactly enough */
-	CHECK(webtheme_css(&DS_THEME[DS_LIGHT], false, false, small, n) == 0);
-	c = webtheme_css(&DS_THEME[DS_LIGHT], false, false, small, n + 1);
+	CHECK(webtheme_css(a, false, small, n) == 0);
+	c = webtheme_css(a, false, small, n + 1);
 	CHECK(c == n && small[n] == 0);
 }
 
 static void write_leaves_a_whole_file(void)
 {
 	char dir[] = "/tmp/webtheme-check-XXXXXX", path[256], tmp[300], css[4096];
+	ds_rgb a = DS_THEME[DS_LIGHT].accent, magenta = { 255, 0, 255 };
 	char *got;
 
 	if (!mkdtemp(dir)) { CHECK(!"mkdtemp"); return; }
 	snprintf(path, sizeof path, "%s/theme.css", dir);
 	snprintf(tmp, sizeof tmp, "%s.tmp", path);
-	CHECK(webtheme_write(path, &DS_THEME[DS_LIGHT], false, false));
+	CHECK(webtheme_write(path, a, false));
 	got = slurp(path);
-	CHECK(got && webtheme_css(&DS_THEME[DS_LIGHT], false, false, css, sizeof css) > 0 && !strcmp(got, css));
+	CHECK(got && webtheme_css(a, false, css, sizeof css) > 0 && !strcmp(got, css));
 	free(got);
 	/* a second write replaces it whole, and no temporary is left */
-	CHECK(webtheme_write(path, &DS_THEME[DS_DARK], true, true));
+	CHECK(webtheme_write(path, magenta, true));
 	got = slurp(path);
-	CHECK(got && webtheme_css(&DS_THEME[DS_DARK], true, true, css, sizeof css) > 0 && !strcmp(got, css));
+	CHECK(got && webtheme_css(magenta, true, css, sizeof css) > 0 && !strcmp(got, css));
 	free(got);
 	CHECK(access(tmp, F_OK) != 0);
 	/* a folder that is not there is a failure, not a crash */
 	snprintf(tmp, sizeof tmp, "%s/none/theme.css", dir);
-	CHECK(!webtheme_write(tmp, &DS_THEME[DS_LIGHT], false, false));
+	CHECK(!webtheme_write(tmp, a, false));
 	unlink(path);
 	rmdir(dir);
 }
 
 int main(int argc, char **argv)
 {
-	if (argc == 3 && !strcmp(argv[1], "--emit")) {
-		ds_theme t;
-
-		look_theme(DS_DARK, DS_TONE[DS_DARK][1], (ds_rgb){ 255, 0, 255 }, &t);
-		return webtheme_write(argv[2], &t, true, true) ? 0 : 1;
-	}
+	/* --emit PATH: the writer's own file for a magenta accent and Square
+	 * corners, which check-play serves to the page */
+	if (argc == 3 && !strcmp(argv[1], "--emit"))
+		return webtheme_write(argv[2], (ds_rgb){ 255, 0, 255 }, true) ? 0 : 1;
 	locate();
 	defaults_are_the_page();
 	every_property_and_no_other();
 	length_is_returned();
-	a_custom_look_moves_the_accent();
-	square_and_dark();
+	a_custom_accent_on_both_grounds();
+	square_corners();
 	a_small_buffer_is_refused();
 	write_leaves_a_whole_file();
 	if (fails) {

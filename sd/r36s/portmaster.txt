@@ -17,7 +17,8 @@ PM_PARAM_DEVICE="r36s"
 # keys, sticks and pad (its profile, src/device/<id>_profile.c); what is its
 # own is its name, and the R36S Plus's screen, a 720 x 720 panel that scans
 # as it is seen, the R46H's, 1024 x 768 on its V20 board and 640 x 480 on
-# its V22, and a clone R36S's at 720 x 720 (the R36 Ultra's): the one its
+# its V22, and a clone R36S's at 720 x 720 (the R36 Ultra's) or 1024 x 768
+# (the R36 Ultra X's): the one its
 # panel came up at as the launcher wears it (its profile's panel_twin,
 # plat_profile_panel), the display's mode, which DRM gives in the panel
 # connector's modes. PM_BOARD is PortMaster's own name
@@ -76,6 +77,11 @@ r46h)
     PM_HEIGHT=720
     PM_ASPECT_X=1
     PM_ASPECT_Y=1
+    PM_BOARD=""
+  # Another clone board's 1024 x 768 (the R36 Ultra X's), the same way
+  elif [ "$pm_mode" = "1024x768" ]; then
+    PM_WIDTH=1024
+    PM_HEIGHT=768
     PM_BOARD=""
   fi
   unset pm_mode pm_modes

@@ -40,7 +40,7 @@ void logpack_mask_word(const char *word, char *out, size_t n);
  * `ssid="name"`), whatever it is, by where it stands: a forgotten network is
  * no longer a saved one, and the supplicant escapes some characters.
  * `cap` is the buffer's size; a line that would outgrow it is cut. */
-#define LOGPACK_SECRETS_MAX 128   /* the most names a caller hands over, every one used */
+#define LOGPACK_SECRETS_MAX 288   /* the most names a caller hands over, every one used */
 void logpack_mask_line(char *line, size_t cap, const char *const *secrets, int n);
 /* One line of Syncthing's log (syncthing.log), masked in place after
  * logpack_mask_line: it names the devices it knows and the ones that offered

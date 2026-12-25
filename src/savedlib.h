@@ -10,6 +10,10 @@
  * Each game's added time is (Recently Added's), so no start reads it off
  * the card again.
  *
+ * A system whose shelf shows several folders (src/library.h, "The folders of
+ * one shelf") has a listing for each, the shelf's own folder's before its
+ * siblings': a start that knows none of them tells the own by that.
+ *
  * One file in .userdata/<device>, text, one line per game. It is a cache and
  * nothing more: a missing, unreadable or foreign file (another version wrote
  * it) is no saved library, and the start reads the card as it always did. */
@@ -39,22 +43,29 @@ bool savedlib_load(const char *path, const char *version, saved_lib *out);
  * another listing, and not taken. */
 bool savedlib_take(saved_lib *s, const char *folder, const char *exts, game_list *out);
 
-/* The added times `s` has for the games of `l` that have none yet
- * (LIB_ADDED_UNKNOWN), matched by file in its shelf of `folder` and `exts`:
- * a listing read off the card again keeps the times the file had, so only
- * its new games need lib_added. A second card's games (game_entry.card) are
- * left alone, as the file has none of them. How many it filled. */
-int savedlib_fill_added(const saved_lib *s, const char *folder, const char *exts, game_list *l);
+/* The added times `s` has for the games of `l` in its folder `sib`
+ * (game_entry.sib) that have none yet (LIB_ADDED_UNKNOWN), matched by file in
+ * its shelf of `folder` and `exts`: a listing read off the card again keeps
+ * the times the file had, so only its new games need lib_added. A second
+ * card's games (game_entry.card) are left alone, as the file has none of
+ * them. How many it filled. */
+int savedlib_fill_added(const saved_lib *s, const char *folder, const char *exts, int sib,
+                        game_list *l);
 /* Shelves no one took: folders the systems no longer have */
 int savedlib_untaken(const saved_lib *s);
 
 void savedlib_free(saved_lib *s);
 
-/* One shelf's listing, for savedlib_write */
+/* One folder's listing, for savedlib_write: the games of `list` in it, a
+ * shelf's own folder's (`sib` 0) or a sibling's (game_entry.sib), and what
+ * its scan left out, from `left` (its `skipped` and `skipped_eg` alone) or,
+ * when NULL, from `list` */
 typedef struct {
 	const char      *folder;
 	const char      *exts;
 	const game_list *list;
+	int              sib;
+	const game_list *left;
 } savedlib_row;
 
 /* Write `n` listings to `path` for `version`, whole or not at all */

@@ -4,7 +4,9 @@
  * src/p2d/main.c). Player 2 on the NES; the handheld says which player.
  *
  * No framework and no build step, as the File Transfer page (res/web/app.js):
- * the handheld serves this file exactly as it is written.
+ * the handheld serves this file exactly as it is written. pad.js, loaded
+ * before it, has where the pad's parts are and which buttons a finger holds,
+ * as plain functions; this file draws what they say and sends the mask.
  *
  * One WebSocket, /p2ws. From the handheld, a frame as a binary message
  * (src/p2d/codec.h: 'F', the flags, the size, the frame's number, a palette
@@ -35,39 +37,10 @@
 
 const $ = (id) => document.getElementById(id);
 
-/* ---- words --------------------------------------------------------------
- *
- * The handheld's language: /i18n.js, loaded before this file, is p2d's
- * res/web/i18n/<code>.js for the language that is on, which tools/i18n.py
- * writes from res/strings/play.txt. t(id, ...) is the string of that ID with
- * its %d and %s filled, as app.js's t; tn(id, n, ...) the form a count of n
- * takes, filled with n when nothing else is given. The PIN's words are File
- * Transfer's, in the same file without their web. (gate.sub). tools/i18n.py
- * counts a string as used only where its ID is written out in quotes, in a
- * call of t or tn or in a data-t attribute: an ID is never built from
- * pieces. */
-const WORDS = window.ZYPEROS_STRINGS || {};
-const PLURAL = window.ZYPEROS_PLURAL || ((n) => (n === 1 ? 0 : 1));
-
-function format(w, args) {
-	let at = 0;
-	return w.replace(/%(?:(\d+)\$)?([sd%])/g, (m, pos, c) =>
-		c === '%' ? '%' : !args.length ? m : String(args[pos ? pos - 1 : at++]));
-}
-
-function t(id, ...args) {
-	const w = WORDS[id];
-	return format(typeof w === 'string' ? w : id, args);
-}
-
-function tn(id, n, ...args) {
-	const w = WORDS[id];
-	return format(Array.isArray(w) ? w[PLURAL(n)] : typeof w === 'string' ? w : id, args.length ? args : [n]);
-}
-
-document.documentElement.lang = window.ZYPEROS_LANG || 'en';
-for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
-for (const e of document.querySelectorAll('[data-t-aria]')) e.setAttribute('aria-label', t(e.dataset.tAria));
+/* The words (t, tn) and the page's frame are frame.js's, loaded before this
+ * file: the handheld's language from /i18n.js, the PIN's gate, a state that
+ * takes the whole page, and the guards against a zoom. */
+const { t, tn } = FRAME;
 document.title = t('play.name');
 
 /* What tools/play-check.py reads: the number of the frame last drawn and the
@@ -94,6 +67,14 @@ function show(s, player) {
 		: s === 'ended' ? t('play.state.ended')
 		: t('play.state.connecting');
 	$('state').textContent = text;
+	/* A state the friend can do nothing in takes the whole page */
+	const line = s === 'full' ? t('play.state.full_sub')
+		: s === 'stopped' ? t('play.state.stopped_sub')
+		: s === 'ended' ? t('play.state.ended_sub') : '';
+	if (L) light();
+	game.dataset.dot = s === 'playing' ? 'on' : s === 'connecting' ? 'wait' : s === 'stopped' ? 'off' : 'warn';
+	if (line) FRAME.fullPage(text, line);
+	else FRAME.clearPage();
 	document.title = s === 'playing' ? text : t('play.name');
 }
 
@@ -111,35 +92,6 @@ let pictureOn = true;
 
 const drawing = () => pictureOn && !document.hidden;
 
-/* The room the picture may take. On its side (the pad's group then laid out
- * in the game's own grid: display: contents), the view's box, which the grid
- * gives the whole height. Upright, the view's width, and the height from its
- * top down to what the pad's rows need: the picture right under the bar, the
- * pad in the rest. */
-function room() {
-	const v = view.getBoundingClientRect();
-	if (getComputedStyle(pad).display === 'contents') return [v.width, v.height];
-	const ps = getComputedStyle(pad), gs = getComputedStyle(game);
-	const rows = ps.gridTemplateRows.split(' ').map(parseFloat).filter((n) => n > 0);
-	const need = rows.reduce((a, n) => a + n, 0) + (parseFloat(ps.rowGap) || 0) * Math.max(0, rows.length - 1);
-	const bottom = game.getBoundingClientRect().bottom - (parseFloat(gs.paddingBottom) || 0);
-	return [v.width, bottom - (parseFloat(gs.rowGap) || 0) - need - v.top];
-}
-
-/* The picture as large as its room takes it: whole device pixels, so every
- * NES pixel is the same square, unless that leaves it under 85% of the room;
- * then the room itself, still drawn as pixels (play.css) */
-function fit() {
-	const [w, h] = room();
-	if (w <= 0 || h <= 0) return;
-	const dpr = window.devicePixelRatio || 1;
-	const exact = Math.min(w / canvas.width, h / canvas.height);
-	const whole = Math.floor(exact * dpr) / dpr;
-	const s = whole >= exact * 0.85 ? whole : exact;
-	canvas.style.width = canvas.width * s + 'px';
-	canvas.style.height = canvas.height * s + 'px';
-}
-
 /* Raw deflate, as the codec writes it */
 async function inflate(bytes) {
 	const out = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
@@ -152,7 +104,7 @@ function paint() {
 		canvas.height = ih;
 		image = ctx.createImageData(iw, ih);
 		words32 = new Uint32Array(image.data.buffer);
-		fit();
+		place();
 	}
 	for (let i = 0; i < idx.length; i++) words32[i] = pal[idx[i]];
 	ctx.putImageData(image, 0, 0);
@@ -230,30 +182,27 @@ async function take(sock, b, n) {
 /* ---- the pad ------------------------------------------------------------ */
 
 /* Every RetroPad button the page can draw: its libretro bit (the mask's, the
- * one p2d puts in the share), where it sits, its label, and its keys by
- * KeyboardEvent.key, so Z is the key printed Z on any layout. `dpad` is an
- * arm of the d-pad; `face` the round buttons right of the picture, left to
- * right in this order, the shoulders among them for now; `mid` the pills
- * after them, each in the grid area play.css gives its id. A game draws,
- * reads and sends only the buttons in its mask (`has`): the NES's until the
- * status names others. A new system's buttons are its mask from p2d, and a
- * row here for any button not in the table yet (with a place in play.css
- * when it needs one). */
+ * one p2d puts in the share), its label, and its keys by KeyboardEvent.key,
+ * so Z is the key printed Z on any layout. `dpad` is an arm of the d-pad;
+ * `face` B and A, the right half's; `more` a game's other round buttons, in
+ * a row over them; `mid` the pills. A game draws, reads and sends only the
+ * buttons in its mask (`has`): the NES's until the status names others.
+ * Where each is, and which a finger holds, is pad.js's. */
 const PAD = [
 	{ bit: 4, dir: 'up', place: 'dpad', keys: ['arrowup'] },
 	{ bit: 5, dir: 'down', place: 'dpad', keys: ['arrowdown'] },
 	{ bit: 6, dir: 'left', place: 'dpad', keys: ['arrowleft'] },
 	{ bit: 7, dir: 'right', place: 'dpad', keys: ['arrowright'] },
-	{ bit: 10, id: 'l', label: 'L', place: 'face', keys: ['q'] },
-	{ bit: 1, id: 'y', label: 'Y', place: 'face', keys: ['a'] },
+	{ bit: 10, id: 'l', label: 'L', place: 'more', keys: ['q'] },
+	{ bit: 1, id: 'y', label: 'Y', place: 'more', keys: ['a'] },
 	{ bit: 0, id: 'b', label: 'B', place: 'face', keys: ['z'] },
-	{ bit: 9, id: 'x', label: 'X', place: 'face', keys: ['s'] },
+	{ bit: 9, id: 'x', label: 'X', place: 'more', keys: ['s'] },
 	{ bit: 8, id: 'a', label: 'A', place: 'face', keys: ['x'] },
-	{ bit: 11, id: 'r', label: 'R', place: 'face', keys: ['w'] },
+	{ bit: 11, id: 'r', label: 'R', place: 'more', keys: ['w'] },
 	{ bit: 2, id: 'select', label: 'SELECT', place: 'mid', keys: ['shift'], cap: t('play.key.shift') },
 	{ bit: 3, id: 'start', label: 'START', place: 'mid', keys: ['enter'], cap: t('play.key.enter') },
 ];
-const NES = 0x01fd;             /* B SELECT START UP DOWN LEFT RIGHT A */
+const NES = P2PAD.NES;          /* B SELECT START UP DOWN LEFT RIGHT A */
 const ALL = PAD.reduce((m, b) => m | 1 << b.bit, 0);
 const ARM = {};                 /* a d-pad direction: its bit */
 const BY_KEY = {};              /* a key's name: its button's bit */
@@ -261,55 +210,378 @@ for (const b of PAD) {
 	if (b.dir) ARM[b.dir] = 1 << b.bit;
 	for (const k of b.keys) BY_KEY[k] = 1 << b.bit;
 }
-const DPAD = ARM.up | ARM.down | ARM.left | ARM.right;
-/* The d-pad's eight directions by where the finger is from its middle, an
- * eighth of the circle each, from the right going clockwise */
-const DIRS = [ARM.right, ARM.right | ARM.down, ARM.down, ARM.down | ARM.left,
-	ARM.left, ARM.left | ARM.up, ARM.up, ARM.up | ARM.right];
+const DPAD = P2PAD.DPAD, AB = P2PAD.AB;
 
+/* The pad is pixel art (art.js, written by design/tools/genpad.py from
+ * design/pixel/pad): one grid for every part, a cell as many whole device
+ * pixels as pad.js's layout says, a cell of outline round each part. Two
+ * sets of the same shapes: beard, off-white keys, on a light page, and ink
+ * on a dark one. A held part is the accent, sunk, and the d-pad leans to
+ * the held side, as a real one tips on its pivot: the art has the leaned
+ * d-pad for each of the eight directions, half way and all the way, and
+ * the page plays them, out as the thumb comes down and back at the lift;
+ * B and A go down into their wells in the same two steps. With Reduce
+ * Motion nothing moves. The buttons answer at the touch
+ * (pad.js); this only draws. */
+const ART = window.P2ART || { pal: {}, s: {} };
+/* The bar's switch and dot are on a grid of their own: 2 CSS px a cell */
+const BAR_CELL = 2;
+/* A step of the lean: flat, half way, all the way, 55 ms apart, so the whole
+ * lean takes a little over a tenth of a second (DESIGN.md's zyper-tilt is
+ * 160 ms) */
+const LEAN_STEP_MS = 55;
+const lean = { dir: '', step: 0, timer: 0 };
+/* B and A go down into their wells as a real key does: down at the touch
+ * itself and all the way a moment after, quicker than they come up; each
+ * its own, so the two held together go down together. A key that is down
+ * moves a little with the finger that drags on it, by whole cells: this
+ * part of the finger's distance from the key's middle, two cells at the
+ * most, so it stays in its well. */
+const PRESS_DOWN_MS = 24, PRESS_UP_MS = 45;
+const KEY_SLIDE = 0.12, KEY_SLIDE_MAX = 2;
+const press = { a: { step: 0, timer: 0, ox: 0, oy: 0 }, b: { step: 0, timer: 0, ox: 0, oy: 0 } };
+
+/* How far each held key is moved by its finger, in cells; true when that
+ * changed */
+function keySlide() {
+	let changed = false;
+	for (const id of ['a', 'b']) {
+		const p = press[id], bit = id === 'a' ? P2PAD.BIT.a : P2PAD.BIT.b;
+		let ox = 0, oy = 0;
+		if (L && !still.matches) {
+			for (const f of fingers.fingers.values()) {
+				if (f.place !== 'face' || !(f.bits & bit) || !f.p) continue;
+				const cap = (v) => Math.max(-KEY_SLIDE_MAX, Math.min(KEY_SLIDE_MAX, Math.round(v * KEY_SLIDE / L.cell)));
+				ox = cap(f.p.x - L[id].cx);
+				oy = cap(f.p.y - L[id].cy);
+			}
+		}
+		if (ox !== p.ox || oy !== p.oy) changed = true;
+		p.ox = ox;
+		p.oy = oy;
+	}
+	return changed;
+}
+const still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+let L = null;                   /* where everything is now (pad.js's layout) */
 let arms = [];                  /* the d-pad's arms (play) */
 let buttons = [];               /* the buttons that are not the d-pad (play) */
-const fingers = new Map();      /* pointerId: { place, bits } */
 const keys = new Map();         /* KeyboardEvent.code: bit */
 let has = 0;                    /* the buttons this game has */
 let mask = 0;                   /* the ones held, always within has */
 let ws = null;
 let retry = 0;                  /* the next try's timer */
+/* Every finger down and what it holds (pad.js) */
+const fingers = P2PAD.pad(() => L, () => has);
 
 function sendPad() {
 	if (ws && ws.readyState === WebSocket.OPEN) ws.send(Uint8Array.of(0x50, mask & 255, mask >> 8));
 }
 
-/* The mask from every finger and key; sent at once when it changes. What
- * it lights on the pad is the same for a key as for a finger. */
-function update() {
-	let m = 0;
-	for (const f of fingers.values()) m |= f.bits;
-	for (const bit of keys.values()) m |= bit;
-	m &= has;
-	if (m === mask) return;
-	mask = m;
+/* The screen's safe area, from the padding play.css gives #safe */
+function safeArea() {
+	const s = getComputedStyle($('safe'));
+	return { top: parseFloat(s.paddingTop) || 0, right: parseFloat(s.paddingRight) || 0,
+		bottom: parseFloat(s.paddingBottom) || 0, left: parseFloat(s.paddingLeft) || 0 };
+}
+
+function box(e, x, y, w, h) {
+	e.style.left = x + 'px';
+	e.style.top = y + 'px';
+	e.style.width = w + 'px';
+	e.style.height = h + 'px';
+}
+
+/* Every part where pad.js's layout has it, for the screen as it is now: at
+ * the start, and when the screen turns or changes size, the game's buttons
+ * or its picture's size change */
+function place() {
+	const g = game.getBoundingClientRect();
+	if (g.width <= 0 || g.height <= 0) return;
+	const o = { inset: safeArea(), dpr: window.devicePixelRatio || 1,
+		picture: { w: canvas.width, h: canvas.height }, has };
+	const line = $('keys'), shown = getComputedStyle(line).display !== 'none';
+	L = P2PAD.layout(g.width, g.height, o);
+	game.classList.toggle('side', L.side);
+	if (shown && !L.side) {
+		/* A computer's keys in a line under the bar: its height first, then
+		 * everything under it */
+		box(line, L.bar.x + L.gut, L.bar.y + L.bar.h, L.bar.w - 2 * L.gut, 0);
+		line.style.height = '';
+		o.under = line.offsetHeight;
+		L = P2PAD.layout(g.width, g.height, o);
+		line.style.top = L.bar.y + L.bar.h - o.under + 'px';
+	} else if (shown) {
+		box(line, L.dpad.cx - L.room / 2, L.select.y + L.select.h + 8, L.room - 8, 0);
+		line.style.height = '';
+	}
+	/* A window too short for the keys' column over the d-pad goes without it */
+	line.style.visibility = shown && L.side && L.select.y + L.select.h + 8 + line.offsetHeight > L.dpad.cy - L.dpad.d * 0.58 ? 'hidden' : '';
+	document.documentElement.style.setProperty('--gut', L.gut + 'px');
+	box(document.querySelector('.bar'), L.bar.x, L.bar.y, L.bar.w, L.bar.h);
+	box(view, L.view.x, L.view.y, L.view.w, Math.max(L.view.h, L.pic.h));
+	canvas.style.width = L.pic.w + 'px';
+	canvas.style.height = L.pic.h + 'px';
+	const d = L.dpad;
+	box(dpad, d.cx - d.d / 2, d.cy - d.d / 2, d.d, d.d);
+	for (const e of buttons) {
+		const id = e.id;
+		if (id === 'a' || id === 'b') {
+			box(e, L[id].cx - L[id].r, L[id].cy - L[id].r, 2 * L[id].r, 2 * L[id].r);
+			e.style.fontSize = Math.round(L[id].r * 0.66) + 'px';
+		} else if (id === 'select' || id === 'start') {
+			box(e, L[id].x, L[id].y, L[id].w, L[id].h);
+		} else {
+			const m = L.more.find((x) => x.id === id);
+			if (m) {
+				box(e, m.x, m.y, m.w, m.h);
+				e.style.fontSize = Math.round(m.w * 0.4) + 'px';
+			}
+		}
+	}
+	light();
+}
+
+/* ---- Picture off: Zyper asleep in the picture's frame --------------------- */
+
+/* He is the launcher's own Zyper (art.js's frames and z's, from
+ * src/zyperbody.c), on the canvas over the picture and in the picture's own
+ * pixels, and he falls asleep as in Try It and on the clock: he lies down
+ * (move), his head goes down onto his paws over zyper-doze (out), his eyes
+ * shut at 60% of it, and at its end he curls up: a breath in and out over
+ * zyper-sleep, his three z's each going up and fading in and out over
+ * zyper-z, a third of it after the last, where the launcher has them
+ * (zy_zee_at's lanes and steps). With Reduce Motion he is curled up at
+ * once and lies still, a z in each lane. The picture's canvas under him is
+ * not drawn on meanwhile. */
+const nap = $('nap');
+const token = (name, ms) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || ms;
+let napFrom = 0, napAt = 0, napRaf = 0;
+
+function drawNap(t) {
+	const N = ART.nap, w = canvas.width, h = canvas.height;
+	if (!N) return;
+	if (nap.width !== w || nap.height !== h) {
+		nap.width = w;
+		nap.height = h;
+	}
+	const g = nap.getContext('2d'), moving = !still.matches;
+	/* A cell of his in the picture's pixels: he is two fifths of its width */
+	const c = Math.max(1, Math.round(Math.min(w / 85, h / 72)));
+	const put = (rs, x0, y0) => {
+		for (let y = 0; y < rs.length; y++) {
+			const row = rs[y];
+			for (let x = 0; x < row.length;) {
+				const ch = row[x];
+				let n = 1;
+				while (x + n < row.length && row[x + n] === ch) n++;
+				if (ch !== '.') {
+					g.fillStyle = ART.pal[ch];
+					g.fillRect(x0 + x * c, y0 + y * c, n * c, c);
+				}
+				x += n;
+			}
+		}
+	};
+	g.globalAlpha = 1;
+	g.fillStyle = ART.pal.s;
+	g.fillRect(0, 0, w, h);
+	/* Lying down, then dozing off, then asleep since `slept` ms */
+	const lie = token('--t-move', 160), doze = token('--t-zyper-doze', 600);
+	const slept = moving ? t - lie - doze : 0;
+	let body;
+	if (slept >= 0) {
+		const breath = moving ? 0.5 - 0.5 * Math.cos(2 * Math.PI * slept / token('--t-zyper-sleep', 4000)) : 0;
+		body = sprite('nap-' + Math.round(breath * (N.frames - 1)));
+	} else if (t < lie) {
+		body = sprite('down-' + Math.min(N.down - 1, Math.floor(t / lie * N.down)));
+	} else {
+		const u = (t - lie) / doze;
+		body = sprite(u >= 0.6 ? 'doze-shut' : 'doze-' + Math.round((1 - (1 - u) ** 5) * (N.doze - 1)));
+	}
+	/* In the middle, a little low and to the left: his z's have the room
+	 * over him and to his right */
+	const x0 = Math.round((w / c - body[0].length) / 2 - 3) * c, y0 = Math.round((h / c - body.length) / 2 + 1) * c;
+	put(body, x0, y0);
+	const period = token('--t-zyper-z', 3000);
+	for (let z = 0; z < 3 && slept >= 0; z++) {
+		const rs = sprite('zee-' + z);
+		const ph = moving ? (slept + z * period / 3) % period / period : 0.5;
+		const dx = Math.round(1 + z * 7 + ph), dy = Math.round(2 + z * 5 + ph * 3);
+		g.globalAlpha = Math.sin(Math.PI * ph) * (moving ? Math.min(1, slept / 900) : 1);
+		/* its lower left corner, right of and up from the top of his head */
+		put(rs, x0 + (N.zee[0] + dx) * c, y0 + (N.zee[1] - dy - rs.length) * c);
+	}
+	g.globalAlpha = 1;
+}
+
+/* Asleep from now (Picture off switched on), or awake: ten pictures a second
+ * while the page shows, one when nothing may move */
+function sleep() {
+	if (napRaf) cancelAnimationFrame(napRaf);
+	napRaf = 0;
+	if (pictureOn) return;
+	napFrom = performance.now();
+	napAt = 0;
+	const step = (now) => {
+		napRaf = 0;
+		if (pictureOn) return;
+		if (!napAt || now - napAt >= 100) {
+			napAt = now;
+			drawNap(now - napFrom);
+		}
+		if (!still.matches) napRaf = requestAnimationFrame(step);
+	};
+	step(napFrom);
+}
+
+/* A sprite's rows from its runs ("w4.2k": w w w w . . k), made once */
+const rows = {};
+function sprite(name) {
+	if (!rows[name] && ART.s[name])
+		rows[name] = ART.s[name].map((r) => r.replace(/(\D)(\d+)/g, (m, ch, n) => ch.repeat(+n)));
+	return rows[name];
+}
+
+/* The page's colors for the art: the palette's own, but the accent's two
+ * letters, which are the handheld's accent (theme.css) and its shade; and
+ * the set for the page's ground, which is the phone's light or dark: ink on
+ * a dark one */
+let colors = null, dark = false;
+function palette() {
+	const css = getComputedStyle(document.documentElement);
+	const rgb = (v) => (v.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+	const g = rgb(css.backgroundColor);
+	dark = 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2] < 128;
+	const a = rgb(getComputedStyle($('a')).getPropertyValue('--accent-rgb') || '190, 242, 60');
+	/* What is written on a held key (X in the art, the text's own color
+	 * there) is the text that sits on the accent */
+	colors = Object.assign({}, ART.pal, {
+		l: 'rgb(' + a.join(',') + ')',
+		L: 'rgb(' + a.map((v) => Math.round(v * 0.67)).join(',') + ')',
+		X: getComputedStyle($('a')).getPropertyValue('--on-accent').trim() || ART.pal.s,
+	});
+}
+
+/* What is held, on the pad: the same for a key as for a finger. The whole
+ * pad drawn again on its canvas, which is the screen's own pixels: the
+ * wells, the d-pad with the light of its direction and its held arms, B and
+ * A, SELECT and START, a game's other buttons, and the bar's switch and
+ * dot. Only when something changed: a press, a lift, a new size. */
+function light() {
 	for (const k of buttons) k.classList.toggle('on', (mask & 1 << k.dataset.bit) !== 0);
 	for (const g of arms) g.classList.toggle('on', (mask & ARM[g.dataset.dir]) !== 0);
-	sendPad();
-}
-
-function direction(x, y) {
-	const r = dpad.getBoundingClientRect();
-	const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
-	if (Math.hypot(dx, dy) < r.width * 0.12) return 0;
-	return DIRS[Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) & 7];
-}
-
-/* The button of `place` under a finger: a thumb rolls from B to A, never
- * from A onto START */
-function under(x, y, place) {
-	for (const k of buttons) {
-		if (k.hidden || k.dataset.place !== place) continue;
-		const r = k.getBoundingClientRect();
-		if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) return 1 << k.dataset.bit;
+	if (!L) return;
+	const cv = $('art'), k = window.devicePixelRatio || 1;
+	const gr = game.getBoundingClientRect();
+	const w = Math.max(1, Math.round(gr.width * k)), h = Math.max(1, Math.round(gr.height * k));
+	if (cv.width !== w || cv.height !== h) {
+		cv.width = w;
+		cv.height = h;
 	}
-	return 0;
+	/* Shown at exactly its own pixels: on a phone whose pixels are 1.5,
+	 * 2.25 or 2.625 to a CSS px the page is not a whole number of them
+	 * wide, and a canvas stretched over it by a part of a pixel would draw
+	 * one column of cells wider than the rest */
+	cv.style.width = w / k + 'px';
+	cv.style.height = h / k + 'px';
+	if (!colors) palette();
+	const g = cv.getContext('2d');
+	g.clearRect(0, 0, w, h);
+	const set = dark ? 'ink' : 'beard';
+	const c = Math.max(1, Math.round(L.cell * k)), cb = Math.max(1, Math.round(BAR_CELL * k));
+	/* A sprite with its middle at (cx, cy) CSS px, moved by whole cells */
+	const blit = (name, cx, cy, cell, dx, dy) => {
+		const rs = sprite(name);
+		if (!rs) return;
+		const x0 = Math.round(cx * k - rs[0].length * cell / 2) + (dx || 0) * cell;
+		const y0 = Math.round(cy * k - rs.length * cell / 2) + (dy || 0) * cell;
+		for (let y = 0; y < rs.length; y++) {
+			const row = rs[y];
+			for (let x = 0; x < row.length;) {
+				const ch = row[x];
+				let n = 1;
+				while (x + n < row.length && row[x + n] === ch) n++;
+				if (ch !== '.') {
+					g.fillStyle = colors[ch];
+					g.fillRect(x0 + x * cell, y0 + y * cell, n * cell, cell);
+				}
+				x += n;
+			}
+		}
+	};
+	const dir = mask & DPAD;
+	const vx = (dir & ARM.right ? 1 : 0) - (dir & ARM.left ? 1 : 0), vy = (dir & ARM.down ? 1 : 0) - (dir & ARM.up ? 1 : 0);
+	if (has & DPAD) {
+		const name = [vy < 0 ? 'up' : vy > 0 ? 'down' : '', vx < 0 ? 'left' : vx > 0 ? 'right' : ''].filter(Boolean).join('-');
+		blit(set + '-well', L.dpad.cx, L.dpad.cy, c);
+		if (dir) blit('glow-' + name, L.dpad.cx, L.dpad.cy, c);
+		/* The lean: toward the held side a step at a time, and back the same
+		 * way after the lift; flat at the touch itself, its arms lit */
+		if (name) lean.dir = name;
+		const want = name && !still.matches ? 2 : 0;
+		if (still.matches) lean.step = 0;
+		if (lean.step !== want && !lean.timer) {
+			lean.timer = setTimeout(() => {
+				lean.timer = 0;
+				lean.step += lean.step < (mask & DPAD && !still.matches ? 2 : 0) ? 1 : -1;
+				lean.step = Math.max(0, Math.min(2, lean.step));
+				light();
+			}, LEAN_STEP_MS);
+		}
+		if (lean.step > 0 && lean.dir) {
+			blit(set + '-lean-' + lean.dir + '-' + lean.step, L.dpad.cx, L.dpad.cy, c);
+		} else {
+			blit(set + '-dpad', L.dpad.cx, L.dpad.cy, c);
+			for (const arm of ['up', 'down', 'left', 'right']) if (mask & ARM[arm]) blit('arm-' + arm, L.dpad.cx, L.dpad.cy, c);
+		}
+	}
+	for (const e of buttons) {
+		if (e.hidden) continue;
+		const id = e.id, held = (mask & 1 << e.dataset.bit) !== 0;
+		if (id === 'a' || id === 'b') {
+			/* Down at the touch itself and all the way a moment after; up a
+			 * step at a time after the lift */
+			const p = press[id], bit = 1 << e.dataset.bit;
+			if (still.matches) p.step = 0;
+			else if (held && p.step === 0) p.step = 1;
+			if (p.step !== (held && !still.matches ? 2 : 0) && !p.timer) {
+				p.timer = setTimeout(() => {
+					p.timer = 0;
+					p.step += p.step < (mask & bit && !still.matches ? 2 : 0) ? 1 : -1;
+					p.step = Math.max(0, Math.min(2, p.step));
+					light();
+				}, held ? PRESS_DOWN_MS : PRESS_UP_MS);
+			}
+			blit(set + '-well-round', L[id].cx, L[id].cy, c);
+			blit(p.step > 0 ? id + '-press-' + p.step : held ? id + '-held' : set + '-' + id, L[id].cx, L[id].cy, c,
+				held ? p.ox : 0, held ? p.oy : 0);
+		} else if (id === 'select' || id === 'start') {
+			blit(held ? id + '-held' : set + '-' + id, L[id].x + L[id].w / 2, L[id].y + L[id].h / 2, c);
+		}
+	}
+	const mid = (e) => {
+		const r = e.getBoundingClientRect();
+		return [r.left + r.width / 2 - gr.left, r.top + r.height / 2 - gr.top];
+	};
+	let at = mid(document.querySelector('.switch i'));
+	blit($('picoff').checked ? 'switch-on' : 'switch-off', at[0], at[1], cb);
+	at = mid(document.querySelector('.state i'));
+	blit(state === 'playing' ? 'dot-on' : 'dot-off', at[0], at[1], cb);
+}
+
+/* The mask from every finger and key; sent at once when it changes */
+function update() {
+	keySlide();
+	let m = fingers.mask();
+	for (const bit of keys.values()) m |= bit;
+	m &= has;
+	if (m !== mask) {
+		mask = m;
+		sendPad();
+	}
+	light();
 }
 
 /* A tick under the finger as a button goes down, a direction on the d-pad
@@ -327,17 +599,31 @@ function buzz() {
 	if (navigator.vibrate) navigator.vibrate(BUZZ_MS);
 }
 
-/* A finger is the d-pad's from where it lands to where it lifts, wherever it
- * slides; one that lands on a button holds whichever button of its group it
- * is on */
-function move(e) {
-	const f = fingers.get(e.pointerId);
-	const bits = f.place === 'dpad' ? direction(e.clientX, e.clientY) : under(e.clientX, e.clientY, f.place);
-	if (bits === f.bits) return;
-	const pressed = bits & ~f.bits;
-	f.bits = bits;
+/* A point of the screen in the page's own pixels, which pad.js reads */
+function point(e) {
+	const g = game.getBoundingClientRect();
+	return { x: e.clientX - g.left, y: e.clientY - g.top };
+}
+
+/* A finger lands: what it holds is pad.js's, from here to its lift */
+function down(e) {
+	const f = fingers.down(e.pointerId, point(e));
 	update();
-	if ((pressed & has) && e.pointerType !== 'mouse') buzz();
+	if ((f.bits & has) && e.pointerType !== 'mouse') buzz();
+}
+
+/* And slides: a tick for each button that goes down under it */
+function move(e) {
+	const f = fingers.fingers.get(e.pointerId);
+	if (!f) return;
+	const was = f.bits;
+	fingers.move(e.pointerId, point(e));
+	/* Drawn again only when something to draw changed: a button, the
+	 * d-pad's thumb, or a held key moved a cell with its finger */
+	const slid = keySlide();
+	if (f.bits === was && f.place !== 'dpad' && !slid) return;
+	update();
+	if ((f.bits & ~was & has) && e.pointerType !== 'mouse') buzz();
 }
 
 /* The game's buttons: drawn, in the keys line, and the only ones read or
@@ -357,8 +643,8 @@ function setButtons(m) {
 		item.append(kbd, ' ' + what);
 		return item;
 	}));
+	place();
 	update();
-	fit();
 }
 
 /* A page that is not looked at holds nothing: the keys' lifts go to
@@ -385,9 +671,7 @@ function letGo() {
 const PIN_KEY = 'zyperos.p2.pin';
 const PIN_RE = /^[0-9]{1,8}$/;
 const gate = $('gate');
-const boxes = [...$('boxes').querySelectorAll('input')];
 let pin = '';
-let checking = false;           /* a typed PIN on its way: the gate waits */
 
 function pinLoad() {
 	const h = location.hash.slice(1);
@@ -418,95 +702,28 @@ function sendPin(sock) {
 	sock.send(b);
 }
 
-function focusFirstEmpty() {
-	const i = boxes.findIndex((b) => !b.value);
-	boxes[i < 0 ? boxes.length - 1 : i].focus();
-}
-
-/* The gate up in the game's place, saying `msg` (a wrong PIN's, a closed
- * door's) or nothing; no socket while it is up */
-function gateUp(msg) {
-	checking = false;
+/* The gate up in the game's place, saying a wrong PIN's or a closed door's
+ * words, or nothing; no socket while it is up. `say` is one of the frame's
+ * gate's own: up, wrong, locked, closed, unreachable. */
+function gateUp(say, arg) {
 	clearTimeout(retry);
 	letGo();
 	game.hidden = true;
-	gate.hidden = false;
-	$('gatemsg').textContent = msg || '';
-	boxes.forEach((b) => { b.value = ''; });
-	$('boxes').classList.remove('busy');
-	$('boxes').classList.toggle('bad', !!msg);
-	focusFirstEmpty();
+	FRAME.gate[say](arg);
 }
 
 function gateDown() {
-	checking = false;
 	if (gate.hidden) return;
-	gate.hidden = true;
+	FRAME.gate.down();
 	game.hidden = false;
-	fit();
+	place();
 }
 
-/* Digits from a key, a paste or a phone's one-time code, laid into the boxes
- * from `at`; the fourth sends them */
-function fillBoxes(at, text) {
-	const ds = text.replace(/\D/g, '');
-	for (let i = 0; i < ds.length && at + i < boxes.length; i++) boxes[at + i].value = ds[i];
-	boxes[Math.min(at + ds.length, boxes.length - 1)].focus();
-	typed();
-}
-
-function typed() {
-	const d = boxes.map((b) => b.value).join('');
-	if (d) {
-		$('boxes').classList.remove('bad');
-		$('gatemsg').textContent = '';
-	}
-	if (checking || d.length !== boxes.length) return;
-	pinKeep(d);
-	checking = true;
-	$('boxes').classList.add('busy');
+/* The fourth digit landed: the PIN kept, and on its way */
+function typed(digits) {
+	pinKeep(digits);
 	clearTimeout(retry);
 	if (!ws) connect();
-}
-
-function gateSetup() {
-	boxes.forEach((b, i) => {
-		b.setAttribute('aria-label', i ? t('gate.digit', i + 1) : t('gate.digit_first', 1));
-		b.addEventListener('input', () => {
-			const v = b.value;
-			b.value = '';
-			fillBoxes(i, v);
-		});
-		b.addEventListener('paste', (e) => {
-			e.preventDefault();
-			boxes.forEach((x) => { x.value = ''; });
-			fillBoxes(0, (e.clipboardData || window.clipboardData).getData('text'));
-		});
-		b.addEventListener('keydown', (e) => {
-			if (e.key === 'Backspace' && !b.value && i > 0) {
-				e.preventDefault();
-				boxes[i - 1].value = '';
-				boxes[i - 1].focus();
-				typed();
-			} else if (e.key === 'ArrowLeft' && i > 0) {
-				e.preventDefault();
-				boxes[i - 1].focus();
-			} else if (e.key === 'ArrowRight' && i < boxes.length - 1) {
-				e.preventDefault();
-				boxes[i + 1].focus();
-			}
-		});
-		b.addEventListener('focus', () => b.select());
-	});
-	$('pinform').addEventListener('submit', (e) => { e.preventDefault(); typed(); });
-	/* A digit typed with no box under the cursor goes into the first empty one */
-	document.addEventListener('keydown', (e) => {
-		if (gate.hidden || checking || boxes.includes(document.activeElement)) return;
-		if (e.ctrlKey || e.metaKey || e.altKey || !/^[0-9]$/.test(e.key)) return;
-		e.preventDefault();
-		const i = boxes.findIndex((b) => !b.value);
-		fillBoxes(i < 0 ? boxes.length - 1 : i, e.key);
-	});
 }
 
 /* ---- the link ----------------------------------------------------------- */
@@ -551,12 +768,13 @@ function connect() {
 			} else {
 				ws = null;
 				sock.close();
-				gateUp('');
+				gateUp('up', '');
 			}
 		} else if (s === 'wrong' || s === 'locked' || s === 'closed') {
 			pinForget();
-			gateUp(s === 'closed' ? t('play.pin_closed') : s === 'locked' ? t('gate.locked')
-				: Number.isInteger(msg.left) ? tn('gate.wrong_left', msg.left) : t('gate.wrong'));
+			if (s === 'closed') gateUp('closed', t('play.pin_closed'));
+			else if (s === 'locked') gateUp('locked');
+			else gateUp('wrong', msg.left);
 		} else if (s === 'playing') {
 			gateDown();
 			/* A new player's first frame is a KEY with its palette */
@@ -581,7 +799,7 @@ function connect() {
 		/* The gate waits for a PIN, not for a try: a typed one that got no
 		 * answer is said so, and typed again */
 		if (!gate.hidden) {
-			if (checking) gateUp(t('gate.unreachable'));
+			if (FRAME.gate.busy()) gateUp('unreachable');
 			return;
 		}
 		if (state === 'ended') return;
@@ -616,43 +834,49 @@ function back(e) {
 function play() {
 	arms = [...dpad.querySelectorAll('[data-dir]')];
 	/* The buttons that are not the d-pad, each made once and shown while the
-	 * game has it: the face group's in #face, SELECT and START after it */
+	 * game has it. Only what is drawn: a touch is read from where it is on
+	 * the page (pad.js), never from which of these it is on. */
 	buttons = PAD.filter((b) => b.place !== 'dpad').map((b) => {
-		const e = document.createElement('button');
-		e.type = 'button';
-		e.tabIndex = -1;
+		const e = document.createElement('div');
 		e.id = b.id;
 		e.dataset.bit = b.bit;
 		e.dataset.place = b.place;
-		e.className = 'key ctl ' + (b.place === 'face' ? 'round' : 'pill');
-		if (b.place === 'face') {
-			e.textContent = b.label;
-			$('face').append(e);
-		} else {
+		e.setAttribute('role', 'img');
+		e.setAttribute('aria-label', b.label);
+		e.className = 'key ctl ' + (b.place === 'mid' ? 'pill' : 'round');
+		if (b.place === 'mid') {
 			const label = document.createElement('span');
 			label.textContent = b.label;
 			e.append(label);
-			pad.append(e);
+		} else {
+			e.textContent = b.label;
 		}
+		pad.append(e);
 		return e;
 	});
 
-	const ro = new ResizeObserver(fit);
-	for (const e of [game, view, document.querySelector('.bar')]) ro.observe(e);
+	new ResizeObserver(place).observe(game);
+	window.addEventListener('resize', place);
+	if (still.addEventListener) still.addEventListener('change', light);
+	/* The page's light or dark changed: the other set, in the new colors */
+	const scheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+	if (scheme && scheme.addEventListener) scheme.addEventListener('change', () => { colors = null; light(); });
 
-	for (const c of document.querySelectorAll('.ctl')) {
-		c.addEventListener('pointerdown', (e) => {
-			e.preventDefault();
-			/* Its moves and its lift come here even off the page */
-			try { c.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ }
-			fingers.set(e.pointerId, { place: c === dpad ? 'dpad' : c.dataset.place, bits: 0 });
-			move(e);
-		});
-	}
-	document.addEventListener('pointermove', (e) => { if (fingers.has(e.pointerId)) move(e); });
-	const lift = (e) => { if (fingers.delete(e.pointerId)) update(); };
+	/* Every touch on the page is the pad's, but one on Picture off. Its
+	 * moves and its lift come here even off the page, and a finger the
+	 * system takes away (a call, a swipe from the screen's edge) is let go
+	 * as a lift is. */
+	game.addEventListener('pointerdown', (e) => {
+		if (e.target.closest && e.target.closest('label, input')) return;
+		e.preventDefault();
+		try { game.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ }
+		down(e);
+	});
+	document.addEventListener('pointermove', move);
+	const lift = (e) => { if (fingers.up(e.pointerId)) update(); };
 	document.addEventListener('pointerup', lift);
 	document.addEventListener('pointercancel', lift);
+	game.addEventListener('lostpointercapture', lift);
 	game.addEventListener('contextmenu', (e) => e.preventDefault());
 
 	document.addEventListener('keydown', (e) => {
@@ -686,68 +910,28 @@ function play() {
 	 * pad go after a second without one */
 	setInterval(() => { if (mask) sendPad(); }, 100);
 
-	/* Picture off: the friend watches the handheld, and the phone is the pad */
+	/* Picture off: the friend watches the handheld, and the phone is the
+	 * pad. Nothing on the page moves: Zyper sleeps where the picture was. */
 	$('picoff').addEventListener('change', (e) => {
 		pictureOn = !e.target.checked;
-		game.classList.toggle('padonly', !pictureOn);
+		game.classList.toggle('picoff', !pictureOn);
+		place();
+		sleep();
 		resume();
 	});
+	if (still.addEventListener) still.addEventListener('change', sleep);
 
-	gateSetup();
+	FRAME.gate({ onPin: typed });
 	pinLoad();
 	setButtons(NES);
 	show('connecting');
 	connect();
 }
 
-/* ---- no zoom ------------------------------------------------------------
- *
- * The page is a pad: a double tap or a pinch that zooms it leaves the game
- * half off the screen, and in iOS's sign-in sheet, which has no way out of
- * a zoom, it stayed so (2026-11-13). So nothing zooms it: the viewport's
- * limits (index.html), which iOS's sign-in sheet keeps and Safari drops;
- * touch-action: none on every element (play.css), which Safari keeps for a
- * double tap and a pinch both; and here, cancelled: Safari's own gesture
- * events, a second tap within a double tap's time, and two fingers that
- * move outside the pad. A tap on Picture off is never cancelled, or a quick
- * second one would not switch it. And a zoom that comes anyway is undone
- * where the limits hold (the sign-in sheet; Chrome): they are put again,
- * which brings the page back to 1. Before the browser check below, so the
- * too-old message cannot zoom either; nothing in it is newer than Safari 13. */
-const DOUBLE_TAP_MS = 350;
-
-function noZoom() {
-	const stop = (e) => { if (e.cancelable) e.preventDefault(); };
-	const opts = { passive: false };
-	for (const kind of ['gesturestart', 'gesturechange', 'gestureend'])
-		document.addEventListener(kind, stop, opts);
-	document.addEventListener('dblclick', stop, opts);
-	let tapped = -DOUBLE_TAP_MS;
-	document.addEventListener('touchend', (e) => {
-		if (e.touches.length) return;
-		if (e.target.closest && e.target.closest('label, input')) return;
-		if (e.timeStamp - tapped < DOUBLE_TAP_MS) stop(e);
-		tapped = e.timeStamp;
-	}, opts);
-	document.addEventListener('touchmove', (e) => {
-		if (e.touches.length > 1 && !(e.target.closest && e.target.closest('.ctl'))) stop(e);
-	}, opts);
-	const meta = document.querySelector('meta[name="viewport"]');
-	const vv = window.visualViewport;
-	if (!meta || !vv) return;
-	/* The limits as index.html has them, and the same a hair looser: put
-	 * one after the other, the second one takes even where the first was
-	 * already there */
-	const limits = meta.getAttribute('content');
-	const nudged = limits.replace(/maximum-scale=1\b/, 'maximum-scale=1.001');
-	vv.addEventListener('resize', () => {
-		if (vv.scale <= 1.01 || nudged === limits) return;
-		meta.setAttribute('content', nudged);
-		requestAnimationFrame(() => meta.setAttribute('content', limits));
-	});
-}
-
-noZoom();
+/* Nothing zooms the page (frame.js's noZoom): two fingers may move where
+ * every one of them is on the pad, and nowhere else. Before the browser
+ * check below, so the too-old message cannot zoom either. */
+FRAME.noZoom((touches) => [...touches].every((f) => L && f.clientY >= L.top));
 
 /* Safari before 16.4 has no raw deflate to unpack a frame with: it says so,
  * rather than a black picture, and opens no socket */
