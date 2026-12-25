@@ -175,8 +175,13 @@ static void xs_way_header(app *a, const SDL_Rect *q)
 	else
 		ui_text_marquee(a->r, fb, g_way.first, q->x, ui_cap_y(fb, y + 84), q->w,
 		                plat_now_ms(), UI_TEXT);
-	if (g_way.second[0])
-		ui_text(a->r, fn, g_way.second, cx, ui_cap_y(fn, y + 146), 0, UI_TEXT_SOFT);
+	if (g_way.second[0]) {
+		/* a step down where it does not fit whole: a private network's
+		 * address can be its longest */
+		TTF_Font *fs = ui_text_width(fn, g_way.second) <= q->w ? fn : fm;
+
+		ui_text(a->r, fs, g_way.second, cx, ui_cap_y(fs, y + 146), 0, UI_TEXT_SOFT);
+	}
 	/* the PIN, a key a digit: **raised** in an **edge** frame, the digit in
 	 * **title** **text**, as the page's four boxes take it */
 	ui_text(a->r, fm, "PIN", cx, ui_cap_y(fm, y + 204), 0, UI_TEXT_DIM);
@@ -1049,7 +1054,7 @@ void xs_move_set(const xs_flow flow[2], long long got, long long of)
 
 /* The page's rows (xs_page_draw reads them so; panel_show keeps them for
  * the page's way out): first the news, Now and what happened, or with no
- * `who` (Play after this file's wait) a line of its own; then Browsers and,
+ * `who` (Play After This File's wait) a line of its own; then Browsers and,
  * over the cable, SSH, on one line under it; and last the foot's hint, its
  * word as the label and its key as the value */
 int xs_page_rows(menu_row *out, const char *who, const char *ssh, const char *now, str_id word)
@@ -2329,7 +2334,7 @@ static void xs_move_now(void)
 	xs_move_set(g_xs.flow, up ? g_xs.st.up_got : 0, up ? g_xs.st.up_total : 0);
 }
 
-/* Play after this file's wait (xs_before_game), on the page: its line,
+/* Play After This File's wait (xs_before_game), on the page: its line,
  * saying which file, where the news is, and B's hint */
 int xs_finish_rows(menu_row *rows, char *line, size_t ln, const char *file)
 {
@@ -2513,7 +2518,7 @@ bool xs_before_game(app *a)
 		xs_stop(a, false);
 		return true;
 	}
-	/* Cancel and play (2), or nothing was moving (-2): closed for the game,
+	/* Cancel and Play (2), or nothing was moving (-2): closed for the game,
 	 * the shelf read again after it if anything arrived */
 	if (c == 2) hare_drop_paused();
 	xs_stop(a, false);
@@ -2801,7 +2806,7 @@ void xfer_screen_way(app *a, int way)
 				if (!a->running || !g_xs.on) return;
 				if (c == 1) { hare_close_after(); done = false; }  /* the screen closes it */
 				else if (c == 2 || c == -2) {
-					/* Cancel now: a paused upload's part with the rest */
+					/* Cancel Now: a paused upload's part with the rest */
 					if (c == 2) hare_drop_paused();
 					stop = true;
 				}

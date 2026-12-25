@@ -2972,7 +2972,7 @@ bool plat_chip_temp(int *mc)
 bool plat_throttle_set(int c)
 {
 	const device_profile *p = plat_profile();
-	int w, n = thermal_trip_set(p->thermal_zones, p->throttle.trip, c * 1000, NULL, &w);
+	int w, n = thermal_trip_set(dev_throttle_zones(p), p->throttle.trip, c * 1000, NULL, &w);
 
 	if (n < 0) fprintf(stderr, "heat: trip %d of the chip's zones not set to %d C\n", p->throttle.trip, c);
 	else if (w) fprintf(stderr, "heat: trip %d of %d of the chip's zones written: %d C\n", p->throttle.trip, w, c);
