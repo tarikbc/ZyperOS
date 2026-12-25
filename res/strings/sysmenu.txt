@@ -1049,7 +1049,7 @@ vi = Đặt lại
 ko = 초기화
 
 [sysmenu.core_settings_start]
-note = Said first in the question the shelf asks when a game ended before its first frame while its core had settings the player changed, joined before sysmenu.core_settings_reset_q. Only what happened: a missing BIOS or a damaged game stops a start too, so it must not say the settings did it.
+note = Said first in the question the shelf asks when a game ended before its first frame while its core had settings the player changed, joined before sysmenu.core_settings_reset_q. Alone, a message under the game's name when there are none. Only what happened: a missing BIOS or a damaged game stops a start too, so it must not say the settings did it.
 en = The game stopped before it started.
 zh-Hans = 游戏在启动前就停止了。
 es = El juego se detuvo antes de empezar.
@@ -1464,7 +1464,7 @@ fr = Tout en aléatoire
 de = Alle zufällig
 ja = すべてシャッフル
 it = Riproduzione casuale
-vi = Phát ngẫu nhiên tất cả
+vi = Phát ngẫu nhiên
 ko = 전체 무작위 재생
 
 [sysmenu.mp4_look]
@@ -1481,7 +1481,7 @@ vi = Giao diện trình phát
 ko = 플레이어 모양
 
 [sysmenu.look_cover]
-note = Player Look's first choice and the default: the album's cover large beside the song, as Now Playing always was. Begun with a capital
+note = Player Look's first choice: the album's cover large beside the song, as Now Playing always was. Begun with a capital
 en = Cover
 zh-Hans = 封面
 es = Portada
@@ -2419,3 +2419,16 @@ ja = ビデオ
 it = Video
 vi = Video
 ko = 영상
+
+[sysmenu.mp4_lyrics]
+note = MP4's menu row, under Album Art: get the lyrics of the songs that have none, over Wi-Fi. tight: its value may be "needs Wi-Fi". Title Case
+en = Get Lyrics
+zh-Hans = 获取歌词
+es = Obtener letras
+pt-BR = Baixar Letras
+fr = Obtenir les paroles
+de = Songtexte laden
+ja = 歌詞を取得
+it = Scarica testi
+vi = Tải lời bài hát
+ko = 가사 가져오기

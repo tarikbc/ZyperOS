@@ -47,6 +47,9 @@
  *               start's marker on the card tells (crashlog's ZYSTART: its
  *               last step, W when U-Boot read the chip's own reset, else X,
  *               and no kernel time)
+ *           E   the reset line pulled low, as the RK817 of an R36S, a G350 or
+ *               a Pixel 2 says: RESET pressed, or a dip of the power. No
+ *               freeze, and nothing ZyperOS did
  *
  * wifi=usb: a USB adapter's Wi-Fi was coming up as the reset came
  * (/etc/init.d/wpa_supplicant's lines in the kernel's log). Its power can be
@@ -102,6 +105,10 @@ bool lastboot_froze(const lastboot *lb);
 /* ZyperOS itself crashed and started again (reason C): the handheld did not
  * restart */
 bool lastboot_crashed(const lastboot *lb);
+
+/* The reset line was pulled low (reason E): RESET pressed, or the power
+ * dipped, after the home or in a start. Not a freeze */
+bool lastboot_reset_line(const lastboot *lb);
 
 /* A summary for a crash of ZyperOS itself: "HC", no kernel time, `time` the
  * record's ("2026-11-23 22:14:05", so the same record is the same report),

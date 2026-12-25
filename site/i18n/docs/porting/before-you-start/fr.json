@@ -57,7 +57,7 @@
  "what already works on a real unit, if you have started,": "ce qui fonctionne déjà sur un appareil réel, si vous avez commencé,",
  "which of the four decisions above it needs.": "lesquelles des quatre décisions ci-dessus elle demande.",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "Ajoutez le fichier <code class=\"nb\">.dtb</code> à l'élément : le Board l'accepte comme fichier. D'autres personnes qui ont la même console trouvent l'élément, votent pour lui et peuvent envoyer ce qui vous manque.",
- "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing gets a channel of its own.": "Venez ensuite sur <a href=\"/docs/contributing/ask/\">le Discord de ZyperOS</a>. Une console en cours de test a son propre salon.",
+ "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing has its family's channel there.": "Venez ensuite sur <a href=\"/docs/contributing/ask/\">le Discord de ZyperOS</a>. Une console en cours de test y a le salon de sa famille.",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">Les étapes d'un portage</a> : chaque étape et ce qui la valide.",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">Une console, fichier par fichier</a> : à quoi ressemble un portage terminé dans le dépôt."
 }

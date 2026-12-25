@@ -97,11 +97,11 @@ static void note_band(void)
 
 /* ---- the running game -------------------------------------------------- */
 
-static void keep_game(const system_cfg *s, const char *file)
+static void keep_game(const system_cfg *s, const char *folder, const char *file)
 {
 	memset(&g_cg, 0, sizeof g_cg);
 	g_cg.on = true;
-	snprintf(g_cg.folder, sizeof g_cg.folder, "%s", s->folder);
+	snprintf(g_cg.folder, sizeof g_cg.folder, "%s", folder);
 	snprintf(g_cg.tag, sizeof g_cg.tag, "%s", s->tag);
 	snprintf(g_cg.file, sizeof g_cg.file, "%s", file);
 }
@@ -133,12 +133,12 @@ static bool load_list(void)
 	return g_L.n > 0;
 }
 
-int cheats_game_begin(const system_cfg *s, const char *file, bool without,
+int cheats_game_begin(const system_cfg *s, const char *folder, const char *file, bool without,
                       char *keys, size_t kn)
 {
 	int n;
 
-	keep_game(s, file);
+	keep_game(s, folder, file);
 	g_cg.without = without;
 	/* A game with no file under Cheats/ is a few stats and nothing more */
 	if (!load_list() || without) {
@@ -198,7 +198,8 @@ bool cheats_crash_asks(const system_cfg *s, const char *file)
 
 bool g_shot_cheats_crashed;
 
-int cheats_shelf_line(const system_cfg *s, const char *file, char *out, size_t n, bool *crashed)
+int cheats_shelf_line(const system_cfg *s, const char *folder, const char *file, char *out, size_t n,
+                      bool *crashed)
 {
 	static cheat_list L;
 	static char st[CHEATS_MAX * 9 + 1];
@@ -212,7 +213,7 @@ int cheats_shelf_line(const system_cfg *s, const char *file, char *out, size_t n
 	if (!db_get_str(db_lib(), key, st, sizeof st, "") || !st[0]) return 0;
 	/* Counted from the list, not the kept ids: an update may have taken a
 	 * cheat that was on out of its file */
-	cheats_load(&L, P_CARD, s->folder, s->tag, file);
+	cheats_load(&L, P_CARD, folder, s->tag, file);
 	cheats_state_apply(&L, st);
 	c = cheats_on_count(&L);
 	cheats_free(&L);
@@ -226,9 +227,9 @@ int cheats_shelf_line(const system_cfg *s, const char *file, char *out, size_t n
 int  cheats_game_on(void)     { return g_cg.on ? g_cg.count : 0; }
 bool cheats_game_paused(void) { return g_cg.on && g_cg.paused; }
 
-void cheats_shot_game(const system_cfg *s, const char *file, bool paused)
+void cheats_shot_game(const system_cfg *s, const char *folder, const char *file, bool paused)
 {
-	keep_game(s, file);
+	keep_game(s, folder, file);
 	if (load_list()) g_cg.count = cheats_on_count(&g_L);
 	g_cg.paused = paused || g_cg.count > 0;
 	cheats_free(&g_L);

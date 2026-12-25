@@ -1,0 +1,239 @@
+From: plastron
+Subject: [PATCH] wifi: rtw88: usb: power off and turn LED off on shutdown and disconnect
+
+Not from upstream. Unlike rtw88 PCI (rtw_pci_shutdown) and SDIO
+(rtw_sdio_shutdown), the rtw88 USB drivers register no .shutdown callback,
+and patch 1-linux-wireless-0001 sets always_power_on = true for USB
+8821C (8821CU/8811CU) so rtw_power_off() returns early even during driver
+disconnect and system shutdown.
+
+On handhelds where disabling the USB-C 5 V boost still leaves residual
+battery power on VBUS while a dongle is attached (BatleXP G350), an
+RTL8821CU stays powered on across shutdown (~100-120 mA battery draw,
+PWRON_CUR -150 to -176 mA vs -50 mA baseline and -55 mA with RTL8723DU
+where always_power_on is false) and its LED stays lit.
+
+Also, rtw_led_deinit() writes LED_OFF before calling
+led_classdev_unregister(), so the mac80211 tpt blink trigger can race to
+turn the LED back on during teardown; and rtw_usb_disconnect() calls
+usb_reset_device() even when intf->unregistering is set (such as during
+usb_set_configuration(udev, -1)), causing a spurious port reset and
+re-configuration while tearing the device down.
+
+Fix all three:
+- In rtw_led_deinit(), mark led_registered false, unregister the LED
+  class device first (stopping triggers and flushing brightness work),
+  then call rtw_led_set(led, LED_OFF) under rtwdev->mutex.
+- Add rtw_core_shutdown() (clearing always_power_on, cancelling ips_work,
+  calling rtw_led_deinit(), stopping/powering off the MAC, and running
+  chip->ops->shutdown if present) and rtw_usb_shutdown(), and wire
+  .shutdown = rtw_usb_shutdown into all seven rtw88 USB drivers.
+- In rtw_usb_disconnect(), clear always_power_on, power the MAC off
+  after rtw_unregister_hw() when the device is still attached and
+  powered on, and skip usb_reset_device() when intf->unregistering is
+  set.
+---
+ drivers/net/wireless/realtek/rtw88/led.c       |  3 ++-
+ drivers/net/wireless/realtek/rtw88/main.c      | 20 ++++++++++++++++++++
+ drivers/net/wireless/realtek/rtw88/main.h      |  1 +
+ drivers/net/wireless/realtek/rtw88/rtw8723du.c |  1 +
+ drivers/net/wireless/realtek/rtw88/rtw8812au.c |  1 +
+ drivers/net/wireless/realtek/rtw88/rtw8814au.c |  1 +
+ drivers/net/wireless/realtek/rtw88/rtw8821au.c |  1 +
+ drivers/net/wireless/realtek/rtw88/rtw8821cu.c |  1 +
+ drivers/net/wireless/realtek/rtw88/rtw8822bu.c |  1 +
+ drivers/net/wireless/realtek/rtw88/rtw8822cu.c |  1 +
+ drivers/net/wireless/realtek/rtw88/usb.c       | 25 ++++++++++++++++++++++++-
+ drivers/net/wireless/realtek/rtw88/usb.h       |  1 +
+ 12 files changed, 55 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/led.c b/drivers/net/wireless/realtek/rtw88/led.c
+--- a/drivers/net/wireless/realtek/rtw88/led.c
++++ b/drivers/net/wireless/realtek/rtw88/led.c
+@@ -69,6 +69,7 @@ void rtw_led_deinit(struct rtw_dev *rtwdev)
+ 	if (!rtwdev->led_registered)
+ 		return;
+ 
+-	rtwdev->chip->ops->led_set(led, LED_OFF);
++	rtwdev->led_registered = false;
+ 	led_classdev_unregister(led);
++	rtw_led_set(led, LED_OFF);
+ }
+diff --git a/drivers/net/wireless/realtek/rtw88/main.c b/drivers/net/wireless/realtek/rtw88/main.c
+--- a/drivers/net/wireless/realtek/rtw88/main.c
++++ b/drivers/net/wireless/realtek/rtw88/main.c
+@@ -1580,6 +1580,26 @@ void rtw_core_stop(struct rtw_dev *rtwdev)
+ 	rtwdev->chip->ops->power_off(rtwdev);
+ }
+ 
++void rtw_core_shutdown(struct rtw_dev *rtwdev)
++{
++	const struct rtw_chip_info *chip = rtwdev->chip;
++
++	rtwdev->always_power_on = false;
++	cancel_work_sync(&rtwdev->ips_work);
++	rtw_led_deinit(rtwdev);
++
++	mutex_lock(&rtwdev->mutex);
++	if (test_bit(RTW_FLAG_RUNNING, rtwdev->flags))
++		rtw_core_stop(rtwdev);
++	else if (test_bit(RTW_FLAG_POWERON, rtwdev->flags))
++		chip->ops->power_off(rtwdev);
++
++	if (chip->ops->shutdown)
++		chip->ops->shutdown(rtwdev);
++	mutex_unlock(&rtwdev->mutex);
++}
++EXPORT_SYMBOL(rtw_core_shutdown);
++
+ static void rtw_init_ht_cap(struct rtw_dev *rtwdev,
+ 			    struct ieee80211_sta_ht_cap *ht_cap)
+ {
+diff --git a/drivers/net/wireless/realtek/rtw88/main.h b/drivers/net/wireless/realtek/rtw88/main.h
+--- a/drivers/net/wireless/realtek/rtw88/main.h
++++ b/drivers/net/wireless/realtek/rtw88/main.h
+@@ -2258,5 +2258,6 @@ int rtw_core_start(struct rtw_dev *rtwdev);
+ void rtw_power_off(struct rtw_dev *rtwdev);
+ void rtw_core_stop(struct rtw_dev *rtwdev);
++void rtw_core_shutdown(struct rtw_dev *rtwdev);
+ int rtw_chip_info_setup(struct rtw_dev *rtwdev);
+ int rtw_core_init(struct rtw_dev *rtwdev);
+ void rtw_core_deinit(struct rtw_dev *rtwdev);
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8723du.c b/drivers/net/wireless/realtek/rtw88/rtw8723du.c
+--- a/drivers/net/wireless/realtek/rtw88/rtw8723du.c
++++ b/drivers/net/wireless/realtek/rtw88/rtw8723du.c
+@@ -28,6 +28,7 @@ static struct usb_driver rtw_8723du_driver = {
+ 	.id_table = rtw_8723du_id_table,
+ 	.probe = rtw8723du_probe,
+ 	.disconnect = rtw_usb_disconnect,
++	.shutdown = rtw_usb_shutdown,
+ };
+ module_usb_driver(rtw_8723du_driver);
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8812au.c b/drivers/net/wireless/realtek/rtw88/rtw8812au.c
+--- a/drivers/net/wireless/realtek/rtw88/rtw8812au.c
++++ b/drivers/net/wireless/realtek/rtw88/rtw8812au.c
+@@ -86,6 +86,7 @@ static struct usb_driver rtw_8812au_driver = {
+ 	.id_table = rtw_8812au_id_table,
+ 	.probe = rtw_usb_probe,
+ 	.disconnect = rtw_usb_disconnect,
++	.shutdown = rtw_usb_shutdown,
+ };
+ module_usb_driver(rtw_8812au_driver);
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8814au.c b/drivers/net/wireless/realtek/rtw88/rtw8814au.c
+--- a/drivers/net/wireless/realtek/rtw88/rtw8814au.c
++++ b/drivers/net/wireless/realtek/rtw88/rtw8814au.c
+@@ -46,6 +46,7 @@ static struct usb_driver rtw_8814au_driver = {
+ 	.id_table = rtw_8814au_id_table,
+ 	.probe = rtw_usb_probe,
+ 	.disconnect = rtw_usb_disconnect,
++	.shutdown = rtw_usb_shutdown,
+ };
+ module_usb_driver(rtw_8814au_driver);
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8821au.c b/drivers/net/wireless/realtek/rtw88/rtw8821au.c
+--- a/drivers/net/wireless/realtek/rtw88/rtw8821au.c
++++ b/drivers/net/wireless/realtek/rtw88/rtw8821au.c
+@@ -70,6 +70,7 @@ static struct usb_driver rtw_8821au_driver = {
+ 	.id_table = rtw_8821au_id_table,
+ 	.probe = rtw_usb_probe,
+ 	.disconnect = rtw_usb_disconnect,
++	.shutdown = rtw_usb_shutdown,
+ };
+ module_usb_driver(rtw_8821au_driver);
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8821cu.c b/drivers/net/wireless/realtek/rtw88/rtw8821cu.c
+--- a/drivers/net/wireless/realtek/rtw88/rtw8821cu.c
++++ b/drivers/net/wireless/realtek/rtw88/rtw8821cu.c
+@@ -54,6 +54,7 @@ static struct usb_driver rtw_8821cu_driver = {
+ 	.id_table = rtw_8821cu_id_table,
+ 	.probe = rtw_8821cu_probe,
+ 	.disconnect = rtw_usb_disconnect,
++	.shutdown = rtw_usb_shutdown,
+ };
+ module_usb_driver(rtw_8821cu_driver);
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8822bu.c b/drivers/net/wireless/realtek/rtw88/rtw8822bu.c
+--- a/drivers/net/wireless/realtek/rtw88/rtw8822bu.c
++++ b/drivers/net/wireless/realtek/rtw88/rtw8822bu.c
+@@ -96,6 +96,7 @@ static struct usb_driver rtw_8822bu_driver = {
+ 	.id_table = rtw_8822bu_id_table,
+ 	.probe = rtw8822bu_probe,
+ 	.disconnect = rtw_usb_disconnect,
++	.shutdown = rtw_usb_shutdown,
+ };
+ module_usb_driver(rtw_8822bu_driver);
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8822cu.c b/drivers/net/wireless/realtek/rtw88/rtw8822cu.c
+--- a/drivers/net/wireless/realtek/rtw88/rtw8822cu.c
++++ b/drivers/net/wireless/realtek/rtw88/rtw8822cu.c
+@@ -38,6 +38,7 @@ static struct usb_driver rtw_8822cu_driver = {
+ 	.id_table = rtw_8822cu_id_table,
+ 	.probe = rtw8822cu_probe,
+ 	.disconnect = rtw_usb_disconnect,
++	.shutdown = rtw_usb_shutdown,
+ };
+ module_usb_driver(rtw_8822cu_driver);
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/usb.c b/drivers/net/wireless/realtek/rtw88/usb.c
+--- a/drivers/net/wireless/realtek/rtw88/usb.c
++++ b/drivers/net/wireless/realtek/rtw88/usb.c
+@@ -1379,13 +1379,22 @@ void rtw_usb_disconnect(struct usb_interface *intf)
+ 	rtwdev = hw->priv;
+ 	rtwusb = rtw_get_usb_priv(rtwdev);
+ 
++	rtwdev->always_power_on = false;
+ 	rtw_usb_cancel_rx_bufs(rtwusb);
+ 
+ 	rtw_unregister_hw(rtwdev, hw);
++	if (rtwusb->udev->state != USB_STATE_NOTATTACHED) {
++		mutex_lock(&rtwdev->mutex);
++		if (test_bit(RTW_FLAG_POWERON, rtwdev->flags))
++			rtwdev->chip->ops->power_off(rtwdev);
++		mutex_unlock(&rtwdev->mutex);
++	}
++
+ 	rtw_usb_deinit_tx(rtwdev);
+ 	rtw_usb_deinit_rx(rtwdev);
+ 
+-	if (rtwusb->udev->state != USB_STATE_NOTATTACHED)
++	if (rtwusb->udev->state != USB_STATE_NOTATTACHED &&
++	    !intf->unregistering)
+ 		usb_reset_device(rtwusb->udev);
+ 
+ 	rtw_usb_free_rx_bufs(rtwusb);
+@@ -1396,6 +1405,23 @@ void rtw_usb_disconnect(struct usb_interface *intf)
+ }
+ EXPORT_SYMBOL(rtw_usb_disconnect);
+ 
++void rtw_usb_shutdown(struct usb_interface *intf)
++{
++	struct ieee80211_hw *hw = usb_get_intfdata(intf);
++	struct rtw_dev *rtwdev;
++	struct rtw_usb *rtwusb;
++
++	if (!hw)
++		return;
++
++	rtwdev = hw->priv;
++	rtwusb = rtw_get_usb_priv(rtwdev);
++
++	rtw_core_shutdown(rtwdev);
++	rtw_usb_cancel_rx_bufs(rtwusb);
++}
++EXPORT_SYMBOL(rtw_usb_shutdown);
++
+ MODULE_AUTHOR("Realtek Corporation");
+ MODULE_DESCRIPTION("Realtek USB 802.11ac wireless driver");
+ MODULE_LICENSE("Dual BSD/GPL");
+diff --git a/drivers/net/wireless/realtek/rtw88/usb.h b/drivers/net/wireless/realtek/rtw88/usb.h
+--- a/drivers/net/wireless/realtek/rtw88/usb.h
++++ b/drivers/net/wireless/realtek/rtw88/usb.h
+@@ -100,5 +100,6 @@ static inline struct rtw_usb_tx_data *rtw_usb_get_tx_data(struct sk_buff *skb)
+ 
+ int rtw_usb_probe(struct usb_interface *intf, const struct usb_device_id *id);
+ void rtw_usb_disconnect(struct usb_interface *intf);
++void rtw_usb_shutdown(struct usb_interface *intf);
+ 
+ #endif

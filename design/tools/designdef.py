@@ -20,17 +20,17 @@ Writes, from the tables in this file alone:
                                its generated:tokens marks, Beard and Salt &
                                Pepper by the browser's prefers-color-scheme;
                                --check also holds the page's text pairs
-  res/web/play/play.css        the same block, for NES player 2's play page,
+  res/web/play/frame.css       the same block, for NES player 2's play page,
                                held to the same pairs
   portal/public/board/board.css  the same block, for the ZyperOS Board on
                                zyperos.com
   android/app/src/main/res/values/design.xml, values-night/design.xml
                                ZyperOS Installer for Android's colors, Beard
                                and Salt & Pepper by the phone's dark theme
-  installer/ui/style.css       ZyperOS Installer's own sizes and motion
-                               (INSTALLER), between its generated:installer
-                               marks; its colors are res/web/app.css's block,
-                               copied (installer/tools/check-design.sh)
+  installer/ui/style.css       the same block as res/web/app.css's, and
+                               ZyperOS Installer's own sizes and motion
+                               (INSTALLER) between its generated:installer
+                               marks
   android/app/src/main/java/com/zyperos/installer/ui/Design.kt
                                the same colors for the Android app's Compose
                                screens, with the installer's sizes and motion,
@@ -339,6 +339,10 @@ LAYOUT = [
     ("scale-knob",      32,  "the value's knob, across"),
     ("scale-mark",      8,   "a mark under the track at an end or a half"),
     ("scale-zero",      12,  "zero's mark, through the track and this much past it"),
+    # Private Network's devices (src/mesh_screen.c)
+    ("mesh-tile-w",     208, "a device's tile: four and their gaps between a page's two edges, or the more a wider page gives"),
+    ("mesh-tile-h",     296, "its height"),
+    ("mesh-art-h",      176, "its picture's part of it, from its top"),
     ("scale-min-w",     192, "the least a bar is, so the words beside it stay at most about 313 units"),
     # a panel of tiles, or a list (src/ds/tiles.h)
     ("tile-w",          272, "a tile, three in a row"),
@@ -426,6 +430,10 @@ LAYOUT = [
     ("look-cover",      192, "Spectrum: the cover beside the names"),
     ("look-record",     448, "Vinyl: the platter, a 12-inch record and its rim, 424 and 12 each side"),
     ("look-tape-h",     608, "Cassette: the full-screen tape at its highest, 960 x 608 (a C-cassette's 100.4 x 63.8 mm on the 16-unit grid); 544 over two rows of keys"),
+    ("rows-thumb",      56,  "A page's rows (src/ds/rows.h): the picture before a row's name, in a list-row of 72 (MP4's artists, albums and playlists)"),
+    ("rows-lead-gap",   20,  "...and from it, or from a row's number, to the name"),
+    ("rows-plate-out",  24,  "A page's rows: the focus plate past the words at each side, as the List view's"),
+    ("music-cover",     320, "MP4's album page: the cover beside its songs"),
 ]
 
 # ---- elevation -----------------------------------------------------------------
@@ -510,6 +518,7 @@ MOTION = [
     ("hold-band",   2000, "-",     "the Video view's band of covers and keys, and the List view's details over the media, after the last press on a game whose snap plays, before they go down"),
     ("slide-hold",  1400, "-",     "a name or a line too long for its place, still before it slides (at 70 units a second, its ends faded over 36: src/ui.c's marquee)"),
     ("slide-end",   900,  "-",     "...and still at its far end before it slides back"),
+    ("letter-hold", 700,  "-",     "a shelf's letter big in its middle as a letter jump lands (DESIGN.md 11.39), and on All Games as a held list runs fast, or its system in the System order (11.88), before it goes in fade-out"),
     ("sheen",       480,  "turn",  "one light crossing a game's card with no art, once, as the cover row stops on it"),
     ("sweep",       1200, "turn",  "a bar whose end is not known (the card's check at the start with no estimate): a quarter of it in accent-ink crossing the track, then back"),
     ("sharpen",     200,  "fade",  "a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it"),
@@ -678,7 +687,7 @@ def contrast_failures():
 # The pages that wear the tokens: Wi-Fi File Transfer's, and NES player 2's
 # play page in its clothes. The panel lift is for the File Transfer page's
 # panel (fill_css), the play page's too-old panel being as wide.
-PAGE_CSS = ("res/web/app.css", "res/web/play/play.css")
+PAGE_CSS = ("res/web/app.css", "res/web/play/frame.css")
 # The ZyperOS Board's page (portal/): the same block, its own colour pairs
 BOARD_CSS = "portal/public/board/board.css"
 
@@ -1211,7 +1220,8 @@ def outputs():
     out[os.path.join(ROOT, ANDROID_RES, "values-night", "design.xml")] = android_colors("dark")
     out[os.path.join(ROOT, ANDROID_KT)] = android_kt()
     with open(os.path.join(ROOT, INSTALLER_CSS)) as f:
-        out[os.path.join(ROOT, INSTALLER_CSS)] = fill_installer_css(f.read())
+        out[os.path.join(ROOT, INSTALLER_CSS)] = fill_installer_css(
+            fill_css(f.read(), css[PAGE_CSS[0]], INSTALLER_CSS))
     return out
 
 

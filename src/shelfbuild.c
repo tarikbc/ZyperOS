@@ -376,7 +376,7 @@ static void group_note(const app *a, const char *gtag, group_keep *k)
 	k->cursor = v->cursor;
 	if (v->cursor >= 0 && v->cursor < v->list.count) {
 		snprintf(k->tag, sizeof k->tag, "%s", a->sys.systems[v->owner[v->cursor]].tag);
-		snprintf(k->file, sizeof k->file, "%s", v->list.items[v->cursor].file);
+		snprintf(k->file, sizeof k->file, "%s", sv_game(v, v->cursor)->file);
 	}
 }
 
@@ -392,7 +392,7 @@ static void group_put_back(app *a, const char *gtag, const group_keep *k)
 	if (k->had) v->sort = k->sort;
 	sort_shelf(a, at);
 	for (int i = 0; k->file[0] && i < v->list.count; i++)
-		if (!strcmp(v->list.items[i].file, k->file) &&
+		if (!strcmp(sv_game(v, i)->file, k->file) &&
 		    !strcmp(a->sys.systems[v->owner[i]].tag, k->tag))
 			c = i;
 	if (c < 0 && k->had) c = k->cursor < v->list.count ? k->cursor : v->list.count - 1;
@@ -575,14 +575,15 @@ static bool coll_resolve(const app *a, const char *folder, const char *file, int
 {
 	for (int i = 0; i < sys_kept(a); i++) {
 		const system_cfg *sc = &a->sys.systems[i];
+		const char *f = NULL, *root;
 		const game_list *gl;
 
-		/* The system's folder, or the one its games are in on a second
-		 * card (src/card2lib.h): a line names the game on either card,
-		 * whose launch path is one system's alone */
-		if (a->view[i].owner || is_mp4(sc) ||
-		    (strcasecmp(sc->folder, folder) && strcasecmp(card2_game_folder(sc->tag, sc->folder, 1), folder)))
-			continue;
+		/* Any of the system's folders, on either card (src/card2lib.h): a
+		 * line names the game in the one it was in when it was put on the
+		 * list, and its launch path is one game's in them all */
+		if (a->view[i].owner || is_mp4(sc)) continue;
+		for (int n = 0; (f = card2_system_folder(sc, P_ROMS, n, &root)) && strcasecmp(f, folder); n++) ;
+		if (!f) continue;
 		gl = sys_games_c(&a->view[i]);
 		for (int g = 0; g < gl->count; g++)
 			if (!gl->items[g].folder && !strcmp(gl->items[g].file, file)) {
@@ -794,7 +795,7 @@ static void coll_note(const app *a, coll_keep *k)
 	snprintf(k->dir, sizeof k->dir, "%s", v->dir);
 	if (v->cursor >= 0 && v->cursor < v->list.count) {
 		snprintf(k->tag, sizeof k->tag, "%s", a->sys.systems[v->owner[v->cursor]].tag);
-		snprintf(k->file, sizeof k->file, "%s", v->list.items[v->cursor].file);
+		snprintf(k->file, sizeof k->file, "%s", sv_game(v, v->cursor)->file);
 	}
 }
 
@@ -809,8 +810,8 @@ static void coll_put_back(app *a, const coll_keep *k)
 	if (k->dir[0]) shelf_coll_show(a, at, k->dir);
 	sort_shelf(a, at);
 	for (int i = 0; k->file[0] && i < v->list.count; i++)
-		if (!strcmp(v->list.items[i].file, k->file) &&
-		    (v->list.items[i].folder || !strcmp(a->sys.systems[v->owner[i]].tag, k->tag)))
+		if (!strcmp(sv_game(v, i)->file, k->file) &&
+		    (sv_game(v, i)->folder || !strcmp(a->sys.systems[v->owner[i]].tag, k->tag)))
 			c = i;
 	if (c < 0 && k->had) c = k->cursor < v->list.count ? k->cursor : v->list.count - 1;
 	v->cursor = c > 0 ? c : 0;
@@ -871,6 +872,7 @@ typedef struct {
 	char file[256];             /* its name in its folder */
 	unsigned short glen;        /* the game's part, the name's first glen bytes */
 	bool openbor;               /* in OpenBOR's folder, not Screenshots/ */
+	const char *folder;         /* its folder in Screenshots/, NULL for no system's */
 	long when;
 	int owner, at;              /* its system (SHOT_LAUNCHER: the launcher's own,
 	                             * MENU+L1's), and its game in sys_games or -1 */
@@ -953,12 +955,10 @@ static bool shots_read_dir(const char *dir, bool openbor, int si, shot_found **f
 			*f = g;
 			*cap = *cap ? *cap * 2 : 64;
 		}
+		/* Whole, the fields not named here 0: `folder` is the caller's */
+		(*f)[*n] = (shot_found){ .glen = (unsigned short)strlen(game), .openbor = openbor,
+		                         .when = when, .owner = si, .at = -1 };
 		memcpy((*f)[*n].file, e->d_name, len + 1);
-		(*f)[*n].glen = (unsigned short)strlen(game);
-		(*f)[*n].openbor = openbor;
-		(*f)[*n].when = when;
-		(*f)[*n].owner = si;
-		(*f)[*n].at = -1;
 		(*n)++;
 		if (any) break;
 	}
@@ -972,6 +972,7 @@ static bool shots_read_dir(const char *dir, bool openbor, int si, shot_found **f
 static int shots_read(const app *a, shot_found **out, bool any)
 {
 	char dir[CFG_STR * 4];
+	const char *folder;
 	shot_found *f = NULL;
 	int n = 0, cap = 0, si;
 
@@ -987,8 +988,16 @@ static int shots_read(const app *a, shot_found **out, bool any)
 		for (k = 0; k < si; k++)
 			if (!a->view[k].owner && !strcmp(a->sys.systems[k].folder, sc->folder)) break;
 		if (k < si) continue;
-		snprintf(dir, sizeof dir, "%s/%s/%s", P_CARD, SHOT_DIR, sc->folder);
-		if (!shots_read_dir(dir, false, si, &f, &n, &cap, any)) break;
+		/* A game's shots are in its own folder's name, one of several on
+		 * some shelves (src/library.h) */
+		for (k = 0; (folder = lib_shelf_folder(sc->home, sc->folder, k, NULL)); k++) {
+			int was = n;
+
+			snprintf(dir, sizeof dir, "%s/%s/%s", P_CARD, SHOT_DIR, folder);
+			if (!shots_read_dir(dir, false, si, &f, &n, &cap, any)) break;
+			while (was < n) f[was++].folder = folder;
+		}
+		if (folder) break;
 		/* OpenBOR's own, under OpenBOR (my pick in the Screenshots lab) */
 		if (!strcmp(sc->tag, SHOTS_OPENBOR)) {
 			snprintf(dir, sizeof dir, "%s/%s", P_CARD, SHOT_OPENBOR_DIR);
@@ -1067,13 +1076,17 @@ static void build_shots_shelf(app *a)
 
 			snprintf(e->name, sizeof e->name, "%s", g->name);
 			snprintf(e->title, sizeof e->title, "%s", g->title);
+			/* its cover's folder, which is the system card's */
+			if (!g->card) e->sib = g->sib;
 		} else {
 			/* No game of that name on the card: the picture alone */
 			snprintf(e->name, sizeof e->name, "%.*s", (int)f[i].glen, f[i].file);
-			lib_display_title(db_lib(), sc->folder, "", e->name, e->title, sizeof e->title);
+			lib_display_title(db_lib(), f[i].folder ? f[i].folder : sc->folder, "", e->name, e->title,
+			                  sizeof e->title);
 		}
 		if (f[i].openbor) snprintf(e->file, sizeof e->file, "%s/%s", SHOT_OPENBOR_DIR, f[i].file);
-		else snprintf(e->file, sizeof e->file, "%s/%s/%s", SHOT_DIR, sc->folder, f[i].file);
+		else snprintf(e->file, sizeof e->file, "%s/%s/%s", SHOT_DIR, f[i].folder ? f[i].folder : sc->folder,
+		              f[i].file);
 		e->added = f[i].when;
 		owner[i] = f[i].owner;
 	}
@@ -1124,7 +1137,7 @@ static void shots_note(const app *a, shots_keep *k)
 	k->grid = v->grid;
 	k->video = v->video;
 	if (v->cursor >= 0 && v->cursor < v->list.count)
-		snprintf(k->file, sizeof k->file, "%s", v->list.items[v->cursor].file);
+		snprintf(k->file, sizeof k->file, "%s", sv_game(v, v->cursor)->file);
 }
 
 static void shots_put_back(app *a, const shots_keep *k)
@@ -1142,7 +1155,7 @@ static void shots_put_back(app *a, const shots_keep *k)
 	}
 	sort_shelf(a, at);
 	for (int i = 0; k->file[0] && i < v->list.count; i++)
-		if (!strcmp(v->list.items[i].file, k->file)) c = i;
+		if (!strcmp(sv_game(v, i)->file, k->file)) c = i;
 	/* The shot it was on gone (deleted): the one that took its place */
 	if (c < 0 && k->had) c = k->cursor < v->list.count ? k->cursor : v->list.count - 1;
 	v->cursor = c > 0 ? c : 0;
@@ -1272,6 +1285,261 @@ void refresh_recents_shelf(app *a)
 	home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
 }
 
+/* ---- All Games (DESIGN.md 11.88) -----------------------------------------
+ *
+ * Every game on the card in one shelf, a group like Favorites, after the
+ * others, Off as it ships (MENU > Display > Home Systems, src/homesys.h).
+ * Every system's games, the systems turned off the home too, as Favorites
+ * keeps theirs; a second card's with their own shelves'. Never an entry
+ * that is no game: a folder, Splore, PortMaster itself. Its games are
+ * places (sysview.ref): a pointer to each where its own system keeps it,
+ * and that system in `owner`, so a game is never copied (my pick in the
+ * All Games lab, 2026-12-16). */
+
+/* Whether game `g` of system `si` is one of All Games' */
+static bool allgames_takes(const app *a, int si, const game_entry *g)
+{
+	return !g->folder && !pm_is_entry(a, si, g) &&
+	       !(!strcmp(a->sys.systems[si].tag, P8_TAG) && splore_file(g->file));
+}
+
+/* Every game's place and system, in the systems' order; false with none,
+ * or no memory */
+static bool allgames_gather(app *a, game_entry ***ref_out, int **owner_out, int *n_out)
+{
+	game_entry **ref;
+	int *owner, n = 0, si, k;
+
+	for (si = 0; si < sys_kept(a); si++) {
+		const sysview *v = &a->view[si];
+
+		if (v->owner || v->album || is_mp4(&a->sys.systems[si])) continue;
+		n += sys_games_c(v)->count;
+	}
+	if (n <= 0) return false;
+	ref = malloc((size_t)n * sizeof *ref);
+	owner = malloc((size_t)n * sizeof *owner);
+	if (!ref || !owner) { free(ref); free(owner); return false; }
+	n = 0;
+	for (si = 0; si < sys_kept(a); si++) {
+		sysview *v = &a->view[si];
+		game_list *gl;
+
+		if (v->owner || v->album || is_mp4(&a->sys.systems[si])) continue;
+		gl = sys_games(v);
+		for (k = 0; k < gl->count; k++)
+			if (allgames_takes(a, si, &gl->items[k])) {
+				ref[n] = &gl->items[k];
+				owner[n++] = si;
+			}
+	}
+	if (n == 0) { free(ref); free(owner); return false; }
+	*ref_out = ref;
+	*owner_out = owner;
+	*n_out = n;
+	return true;
+}
+
+int shelf_all_at(const app *a)
+{
+	return group_at(a, HOMESYS_ALL);
+}
+
+/* After the other groups, or first when there is none */
+static int allgames_place(const app *a)
+{
+	static const char *const before[] = { HOMESYS_FAV, HOMESYS_RECENT, HOMESYS_COLL, HOMESYS_SHOT };
+	int at = 0;
+
+	for (unsigned i = 0; i < sizeof before / sizeof *before; i++) {
+		int g = group_at(a, before[i]);
+
+		if (g + 1 > at) at = g + 1;
+	}
+	return at;
+}
+
+static void build_allgames_shelf(app *a)
+{
+	game_entry **ref;
+	int *owner, n, at, i;
+	sysview *v;
+
+	if (!homesys_shown(HOMESYS_ALL) || sys_kept(a) <= 0) return;
+	if (sys_kept(a) >= CFG_MAX_SYSTEMS) {
+		fprintf(stderr, "scan: no room for an All Games shelf\n");
+		return;
+	}
+	if (!allgames_gather(a, &ref, &owner, &n)) return;
+	at = allgames_place(a);
+	shelf_insert(a, at);
+	for (i = 0; i < n; i++)
+		if (owner[i] >= at) owner[i]++;
+	v = &a->view[at];
+	snprintf(a->sys.systems[at].name, CFG_STR, "%s", T(S_LIBRARY_ALL_GAMES));
+	snprintf(a->sys.systems[at].tag, sizeof a->sys.systems[at].tag, "%s", HOMESYS_ALL);
+	snprintf(a->sys.systems[at].card, CFG_STR, "%s", "ALLGAMES.png");
+	a->sys.systems[at].accent = ZYPEROS_ACCENT;
+	v->ref = ref;
+	v->owner = owner;
+	v->list.items = NULL;
+	v->list.count = n;
+	v->list.scanned = true;
+	/* Its View, kept by its tag; the List as it ships (my pick in the lab:
+	 * the longest list on the card reads as a list, DESIGN.md 11.39) */
+	v->listed = view_listed(HOMESYS_ALL);
+	v->grid = !v->listed && view_grid(HOMESYS_ALL);
+	v->video = !v->listed && !v->grid && view_video(HOMESYS_ALL);
+	{
+		char on[8];
+
+		v->fav_first = db_get_str(db_dev(), "favfirst." HOMESYS_ALL, on, sizeof on, NULL) &&
+		               !strcmp(on, "on");
+	}
+	v->tex = calloc((size_t)n, sizeof *v->tex);
+	v->tw  = calloc((size_t)n, sizeof *v->tw);
+	v->th  = calloc((size_t)n, sizeof *v->th);
+	v->cb  = calloc((size_t)n, sizeof *v->cb);
+	if (!v->tex || !v->tw || !v->th || !v->cb) {
+		free(v->tex); free(v->tw); free(v->th); free(v->cb);
+		free(ref); free(owner);
+		v->ref = NULL; v->owner = NULL; v->list.count = 0;
+		shelf_remove(a, at);
+		return;
+	}
+	fprintf(stderr, "scan: %-16s %d game%s, %zu bytes in places\n", "All Games", n, n == 1 ? "" : "s",
+	        (size_t)n * (sizeof *ref + sizeof *owner + sizeof *v->tex + sizeof *v->tw + sizeof *v->th +
+	                     sizeof *v->cb));
+}
+
+static void drop_allgames_shelf(app *a)
+{
+	int at = group_at(a, HOMESYS_ALL);
+	sysview *v;
+
+	if (at < 0) return;
+	v = &a->view[at];
+	for (int i = 0; i < v->list.count; i++)
+		if (v->tex && v->tex[i]) SDL_DestroyTexture(v->tex[i]);
+	free(v->tex); free(v->tw); free(v->th); free(v->cb);
+	free(v->ref);
+	free(v->owner);
+	v->ref = NULL;
+	v->owner = NULL;
+	v->list.count = 0;
+	shelf_remove(a, at);
+}
+
+/* While every shelf is sorted (sort_all): one follow at its end */
+static bool g_allgames_hold;
+
+/* The game All Games' cursor was on before a system's games moved: its
+ * place is a pointer into them, so once they have moved it names whichever
+ * game took that spot, and the game must be read first */
+static struct {
+	bool set;
+	int owner;
+	char file[LIB_PATH];
+} g_allgames_was;
+
+void allgames_mark(const app *a)
+{
+	int at = group_at(a, HOMESYS_ALL);
+	const sysview *v;
+
+	/* The first mark stands until the follow, over every move between */
+	if (at < 0 || g_allgames_was.set) return;
+	v = &a->view[at];
+	if (v->cursor < 0 || v->cursor >= v->list.count) return;
+	g_allgames_was.set = true;
+	g_allgames_was.owner = v->owner[v->cursor];
+	snprintf(g_allgames_was.file, sizeof g_allgames_was.file, "%s", v->ref[v->cursor]->file);
+}
+
+void allgames_hold(bool hold)
+{
+	g_allgames_hold = hold;
+}
+
+/* All Games' places taken again from its systems, in place: called when a
+ * system's games moved or were let go (sort_shelf on a system's shelf,
+ * sort_all's end, a rename, the titles read again), so no place names
+ * another game. Its order, Favorites First, cursor (by the game) and View
+ * kept; its textures let go, as its indices now name other games. */
+void allgames_follow(app *a)
+{
+	int at = group_at(a, HOMESYS_ALL), n, i, cur = -1, owner_was = -1;
+	game_entry **ref;
+	int *owner;
+	char file[LIB_PATH] = "";
+	sysview *v;
+
+	if (g_allgames_hold) return;
+	/* Nothing moved since it was read: the place still names its game */
+	allgames_mark(a);
+	if (g_allgames_was.set) {
+		snprintf(file, sizeof file, "%s", g_allgames_was.file);
+		owner_was = g_allgames_was.owner;
+		g_allgames_was.set = false;
+	}
+	if (at < 0) return;
+	v = &a->view[at];
+	texload_bump();
+	if (!allgames_gather(a, &ref, &owner, &n)) {
+		/* No game is left to it: the shelf goes, as Favorites' does */
+		drop_allgames_shelf(a);
+		return;
+	}
+	for (i = 0; i < v->list.count; i++)
+		if (v->tex && v->tex[i]) { SDL_DestroyTexture(v->tex[i]); v->tex[i] = NULL; }
+	if (n != v->list.count) {
+		SDL_Texture **tex = calloc((size_t)n, sizeof *tex);
+		int *tw = calloc((size_t)n, sizeof *tw), *th = calloc((size_t)n, sizeof *th);
+		float *cb = calloc((size_t)n, sizeof *cb);
+
+		if (!tex || !tw || !th || !cb) {
+			free(tex); free(tw); free(th); free(cb); free(ref); free(owner);
+			drop_allgames_shelf(a);
+			return;
+		}
+		free(v->tex); free(v->tw); free(v->th); free(v->cb);
+		v->tex = tex; v->tw = tw; v->th = th; v->cb = cb;
+	} else {
+		memset(v->tw, 0, (size_t)n * sizeof *v->tw);
+		memset(v->th, 0, (size_t)n * sizeof *v->th);
+		memset(v->cb, 0, (size_t)n * sizeof *v->cb);
+	}
+	free(v->ref);
+	free(v->owner);
+	v->ref = ref;
+	v->owner = owner;
+	v->list.count = n;
+	sort_shelf(a, at);
+	for (i = 0; file[0] && i < n; i++)
+		if (v->owner[i] == owner_was && !strcmp(v->ref[i]->file, file)) { cur = i; break; }
+	if (cur < 0) cur = v->cursor < n ? v->cursor : n - 1;
+	v->cursor = cur > 0 ? cur : 0;
+	cf_reset(&v->cf, v->cursor);
+	games_reset(&v->row, v->cursor, n, plat_now_ms());
+	v->lm.set = false;
+	v->gm.set = false;
+}
+
+/* Its cursor put on place `k`, as its Search Games lands it */
+void allgames_land(app *a, int at, int k)
+{
+	sysview *v;
+
+	if (at < 0 || at >= a->sys.count || !a->view[at].ref) return;
+	v = &a->view[at];
+	if (k < 0 || k >= v->list.count) return;
+	v->cursor = k;
+	cf_reset(&v->cf, k);
+	games_reset(&v->row, k, v->list.count, plat_now_ms());
+	v->lm.set = false;
+	v->gm.set = false;
+}
+
 /* The names of the groups, Favorites, Recents and Collections, in the
  * language that is on: they are words, where every other shelf's name is a
  * system's */
@@ -1287,6 +1555,8 @@ void shelf_groups_rename(app *a)
 		snprintf(a->sys.systems[i].name, sizeof a->sys.systems[i].name, "%s", T(S_LIBRARY_COLLECTIONS));
 	if ((i = group_at(a, HOMESYS_SHOT)) >= 0)
 		snprintf(a->sys.systems[i].name, sizeof a->sys.systems[i].name, "%s", T(S_LIBRARY_SCREENSHOTS));
+	if ((i = group_at(a, HOMESYS_ALL)) >= 0)
+		snprintf(a->sys.systems[i].name, sizeof a->sys.systems[i].name, "%s", T(S_LIBRARY_ALL_GAMES));
 }
 
 /* MP4's shelf: a card per album, and which album each card is. Built in the
@@ -1329,7 +1599,7 @@ void mp4_order_view(sysview *v)
 	v->list.count = ml_shelf_order_kind(&g_mp4, (ml_order)v->sort, mp4_kind_shown(),
 	                                    v->album);
 	for (k = 0; k < v->list.count; k++) {
-		game_entry *e = &v->list.items[k];
+		game_entry *e = sv_game(v, k);
 		int al = v->album[k];
 
 		snprintf(e->name, sizeof e->name, "%s", g_mp4.artists[mp4_artist_of(al)].name);
@@ -1690,6 +1960,21 @@ static struct {
 	bool     splore;          /* the PICO-8 shelf, listed with Splore's entry */
 } g_shown[CFG_MAX_SYSTEMS];
 static int g_nshown;
+/* The same of each shelf's sibling folders (src/library.h, "The folders of
+ * one shelf"), none for a card with one folder a system. What each one's scan
+ * left out is kept here too, for the saved file: the shelf's own list has its
+ * own folder's alone. */
+typedef struct {
+	int       row;            /* its shelf's in g_shown */
+	int       sib;            /* game_entry.sib */
+	char      folder[LIB_NAME];
+	uint64_t  shown, saved;   /* lib_folder_digest */
+	int       games;
+	bool      in_file;
+	game_list left;           /* its `skipped` and `skipped_eg` alone */
+} shown_sib;
+static shown_sib *g_sibs;
+static int g_nsibs;
 static int g_saved_extra;     /* the file's shelves for folders no system has */
 /* The start's games the file had no added time for (src/savedlib.h): the
  * check after it reads theirs off the card and writes the file again */
@@ -1812,8 +2097,8 @@ int pm_shelf_offers(const app *a, int sys)
 		int n = 0;
 
 		for (int i = 0; !v->all && i < v->list.count; i++)
-			if (splore_is_entry(a, v->owner[i], &v->list.items[i]) ||
-			    pm_is_offer(a, v->owner[i], &v->list.items[i]))
+			if (splore_is_entry(a, v->owner[i], sv_game(v, i)) ||
+			    pm_is_offer(a, v->owner[i], sv_game(v, i)))
 				n++;
 		return n;
 	}
@@ -1879,13 +2164,15 @@ bool own_cover_path(const app *a, int sys, const game_entry *g, int theme_ix,
 
 /* ---------- EmulationStation's folders (config/systems.cfg, es lines) ----
  *
- * A system's shelf reads ONE folder: its own while that has a game, and
- * otherwise the one of its EmulationStation names on the card with the most
- * games, the first listed on a tie. Chosen whenever the card is read - a
- * rescan, and the check after a start that came from the saved library -
- * and kept by home folder (lib_folder_set) for every load of systems.cfg
- * after it (shelf_folders_apply). A start from the saved library takes the
- * folder the file has, so it reads nothing more off the card. */
+ * A system's shelf has one folder as its own: the system's while that has a
+ * game, and otherwise the one of its EmulationStation names on the card with
+ * the most games, the first listed on a tie. The others with a game are its
+ * siblings, whose games join the same shelf (src/folderpick.h). Chosen
+ * whenever the card is read - a rescan, and the check after a start that came
+ * from the saved library - and kept by home folder (lib_folder_set,
+ * lib_sib_set) for every load of systems.cfg after it (shelf_folders_apply).
+ * A start from the saved library takes the folders the file has, so it reads
+ * nothing more off the card. */
 
 void shelf_folders_apply(systems_cfg *s)
 {
@@ -1900,17 +2187,25 @@ void shelf_folders_apply(systems_cfg *s)
  * does, or NULL. */
 static void shelf_folder_choose(const char *tag, const char *home, const char *es,
                                 const char *exts, const roms_dirs *d,
-                                char *folder, size_t fn, game_list *out,
+                                char *folder, size_t fn, game_list *out, sib_lists *sibs,
                                 lib_seen_fn seen, void *ctx)
 {
-	lib_folder_choose_seen(P_ROMS, "scan", "Roms", tag, home, es, exts, d, folder, fn, out, NULL,
-	                       seen, ctx);
+	lib_folder_choose_seen(P_ROMS, "scan", "Roms", tag, home, es, exts, d, folder, fn, out, sibs,
+	                       NULL, seen, ctx);
+}
+
+/* A shelf's siblings as the table every other part asks has them */
+static void sibs_note(const char *home, const sib_lists *sibs)
+{
+	lib_sibs_clear(home);
+	for (int i = 0; i < sibs->n; i++) lib_sib_set(home, sibs->of[i].sib, sibs->of[i].folder);
 }
 
 void shelf_folders_from_card(systems_cfg *s)
 {
 	roms_dirs dirs = { 0 };
 	game_list l = { 0 };
+	sib_lists sibs;
 
 	for (int i = 0; s && i < s->count; i++) {
 		system_cfg *sc = &s->systems[i];
@@ -1918,30 +2213,84 @@ void shelf_folders_from_card(systems_cfg *s)
 		if (!sc->es[0]) continue;
 		if (!dirs.read) roms_dirs_read(P_ROMS, &dirs);
 		shelf_folder_choose(sc->tag, sc->home, sc->es, sc->exts, &dirs, sc->folder,
-		                    sizeof sc->folder, &l, NULL, NULL);
+		                    sizeof sc->folder, &l, &sibs, NULL, NULL);
 		lib_free(&l);
 		lib_folder_set(sc->home, sc->folder);
+		sibs_note(sc->home, &sibs);
+		sib_lists_free(&sibs);
 	}
 	roms_dirs_free(&dirs);
 }
 
-/* An untaken saved shelf for one of a system's EmulationStation names,
- * taken: the folder a start before this one chose (shelf_folder_choose).
- * `folder` gets the saved spelling. */
-static bool saved_take_es(saved_lib *saved, const system_cfg *sc, char *folder, size_t fn,
-                          game_list *out)
+/* What a folder's scan left out, and what the folder takes, so a game that is
+ * on the card and not on the shelf has its reason in the log */
+static void log_left_out(const char *folder, const char *exts, const game_list *l)
 {
-	char name[LIB_NAME];
+	char names[LIB_SKIPS_SHOWN * (LIB_NAME + 4)] = "";
+	int k, shown = l->skipped < LIB_SKIPS_SHOWN ? l->skipped : LIB_SKIPS_SHOWN;
 
-	for (int k = 0; cfg_es_at(sc, k, name, sizeof name); k++)
-		for (int i = 0; i < saved->count; i++) {
-			saved_shelf *sh = &saved->shelves[i];
+	if (!l->skipped) return;
+	for (k = 0; k < shown; k++) {
+		size_t at = strlen(names);
 
-			if (sh->taken || strcasecmp(sh->folder, name) || strcmp(sh->exts, sc->exts)) continue;
-			snprintf(folder, fn, "%s", sh->folder);
-			return savedlib_take(saved, sh->folder, sh->exts, out);
+		snprintf(names + at, sizeof names - at, "%s\"%s\"", k ? ", " : "", l->skipped_eg[k]);
+	}
+	fprintf(stderr, "scan: %-16s left out %d (it takes %s): %s%s\n", folder, l->skipped,
+	        exts[0] ? exts : "anything", names, l->skipped > shown ? ", and more" : "");
+}
+
+/* A shelf's siblings joined to its finished list `l`, each titled by its own
+ * folder's rows, and noted for the check (g_sibs) as shelf `row`'s. `kept`:
+ * they are the saved file's. */
+static void sibs_join(const system_cfg *sc, int row, bool kept, sib_lists *sibs, game_list *l)
+{
+	shown_sib *bigger;
+
+	sibs_note(sc->home, sibs);
+	if (!sibs->n) return;
+	if ((bigger = realloc(g_sibs, (size_t)(g_nsibs + sibs->n) * sizeof *bigger))) g_sibs = bigger;
+	for (int i = 0; i < sibs->n; i++) {
+		sib_list *f = &sibs->of[i];
+
+		if (bigger) {
+			shown_sib *sh = &g_sibs[g_nsibs++];
+
+			memset(sh, 0, sizeof *sh);
+			sh->row = row;
+			sh->sib = f->sib;
+			snprintf(sh->folder, sizeof sh->folder, "%s", f->folder);
+			sh->shown = lib_folder_digest(&f->list, f->sib, f->list.skipped);
+			sh->saved = kept ? sh->shown : 0;
+			sh->in_file = kept;
+			sh->games = f->list.count;
+			sh->left.skipped = f->list.skipped;
+			memcpy(sh->left.skipped_eg, f->list.skipped_eg, sizeof sh->left.skipped_eg);
 		}
-	return false;
+		lib_scan_finish(f->folder, &f->list);
+		lib_list_join(l, &f->list);
+	}
+	sib_lists_free(sibs);
+}
+
+/* The saved file's rows of the system `sc`, whose listing is `gl`: its own
+ * folder's, then its siblings'. `row` its place in g_shown. How many rows
+ * there are now. */
+static int saved_rows_add(savedlib_row *rows, int n, const system_cfg *sc, int row, const game_list *gl)
+{
+	rows[n++] = (savedlib_row){ .folder = sc->folder, .exts = sc->exts, .list = gl };
+	for (int i = 0; i < g_nsibs; i++)
+		if (g_sibs[i].row == row)
+			rows[n++] = (savedlib_row){ .folder = g_sibs[i].folder, .exts = sc->exts, .list = gl,
+			                            .sib = g_sibs[i].sib, .left = &g_sibs[i].left };
+	return n;
+}
+
+/* A system's place in g_shown, by the folder it reads as its own; -1 */
+static int shown_at(const char *folder)
+{
+	for (int i = 0; i < g_nshown; i++)
+		if (!strcmp(g_shown[i].folder, folder)) return i;
+	return -1;
 }
 
 int scan_all_from(app *a, saved_lib *saved, bool save)
@@ -1955,12 +2304,17 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 	 * card: a check of it begun before still counts (shelves_card2_rebuild) */
 	if (!g_card2_only) SDL_AtomicIncRef(&g_lib_gen);
 	g_nshown = 0;
+	free(g_sibs);
+	g_sibs = NULL;
+	g_nsibs = 0;
 	g_saved_unknown = 0;
 	for (int i = 0; i < a->sys.count; i++) {
 		sysview *v = &a->view[i];
 		system_cfg *sc = &a->sys.systems[i];
 		bool kept = saved && savedlib_take(saved, sc->folder, sc->exts, &v->list);
+		sib_lists sibs = { 0 };
 		uint64_t digest;
+		int row = -1;
 
 		bool pm = is_ports(sc) && pm_installer;
 		bool sp = splore && !strcmp(sc->tag, P8_TAG);
@@ -1968,14 +2322,15 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 		/* The saved library under one of its EmulationStation names: the
 		 * folder the last read of the card chose */
 		if (!kept && saved && sc->es[0] &&
-		    saved_take_es(saved, sc, sc->folder, sizeof sc->folder, &v->list)) {
+		    lib_folder_saved(saved, sc->es, sc->exts, sc->folder, sizeof sc->folder, &v->list)) {
 			kept = true;
 			lib_folder_set(sc->home, sc->folder);
 		}
+		if (kept && sc->es[0]) lib_sibs_saved(saved, sc->es, sc->exts, sc->folder, &sibs);
 		if (!kept && sc->es[0]) {
 			if (!dirs.read) roms_dirs_read(P_ROMS, &dirs);
 			shelf_folder_choose(sc->tag, sc->home, sc->es, sc->exts, &dirs,
-			                    sc->folder, sizeof sc->folder, &v->list, NULL, NULL);
+			                    sc->folder, sizeof sc->folder, &v->list, &sibs, NULL, NULL);
 			lib_folder_set(sc->home, sc->folder);
 		} else if (!kept) {
 			lib_scan_listing(P_ROMS, sc->folder, sc->exts, &v->list);
@@ -1984,8 +2339,11 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 		 * that are no games of the card (PortMaster's, Splore's) */
 		if (kept)
 			for (int k = 0; k < v->list.count; k++)
-				g_saved_unknown += !v->list.items[k].card &&
-				                   v->list.items[k].added == LIB_ADDED_UNKNOWN;
+				g_saved_unknown += !sv_game(v, k)->card &&
+				                   sv_game(v, k)->added == LIB_ADDED_UNKNOWN;
+		for (int f = 0; kept && f < sibs.n; f++)
+			for (int k = 0; k < sibs.of[f].list.count; k++)
+				g_saved_unknown += sibs.of[f].list.items[k].added == LIB_ADDED_UNKNOWN;
 		if (pm) pm_listing_add(&v->list);
 		if (sp) splore_listing_add(&v->list);
 		digest = lib_listing_digest(&v->list);
@@ -2000,10 +2358,12 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 			g_shown[g_nshown].in_file = kept;
 			g_shown[g_nshown].pm = pm;
 			g_shown[g_nshown].splore = sp;
-			g_nshown++;
+			row = g_nshown++;
 		}
 		from_saved += kept;
 		lib_scan_finish(sc->folder, &v->list);
+		/* Its sibling folders' games, as one shelf with its own folder's */
+		if (sc->es[0]) sibs_join(sc, row, kept, &sibs, &v->list);
 		/* A second card's games of the system, after its own, as one shelf:
 		 * the digests above are the system card's alone */
 		card2_shelf_join(sc, &v->list);
@@ -2013,7 +2373,7 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 	g_saved_extra = saved ? savedlib_untaken(saved) : 0;
 	/* Read off the card (a rescan): the file is this now */
 	if (save) {
-		savedlib_row rows[CFG_MAX_SYSTEMS];
+		savedlib_row *rows = calloc((size_t)(CFG_MAX_SYSTEMS + g_nsibs), sizeof *rows);
 		char path[LIB_PATH];
 		saved_lib old;
 		bool had;
@@ -2023,18 +2383,21 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 		 * a listing read off the card has none (src/savedlib.h) */
 		saved_path(path, sizeof path);
 		had = savedlib_load(path, ZYPEROS_VERSION, &old);
-		for (int i = 0; i < a->sys.count && n < CFG_MAX_SYSTEMS; i++, n++) {
-			if (had)
-				savedlib_fill_added(&old, a->sys.systems[i].folder, a->sys.systems[i].exts,
+		/* each shelf in g_shown's place, as the loop above filled it */
+		for (int i = 0; rows && i < a->sys.count && i < g_nshown; i++) {
+			int first = n;
+
+			n = saved_rows_add(rows, n, &a->sys.systems[i], i, sys_games(&a->view[i]));
+			for (int k = first; had && k < n; k++)
+				savedlib_fill_added(&old, rows[k].folder, rows[k].exts, rows[k].sib,
 				                    sys_games(&a->view[i]));
-			rows[n] = (savedlib_row){ a->sys.systems[i].folder, a->sys.systems[i].exts,
-			                          sys_games(&a->view[i]) };
 		}
 		if (had) savedlib_free(&old);
 		if (g_save_lock) SDL_LockMutex(g_save_lock);
-		if (!savedlib_write(path, ZYPEROS_VERSION, rows, n))
+		if (!rows || !savedlib_write(path, ZYPEROS_VERSION, rows, n))
 			fprintf(stderr, "saved library: could not write %s\n", path);
 		if (g_save_lock) SDL_UnlockMutex(g_save_lock);
+		free(rows);
 	}
 	for (int i = 0; i < a->sys.count; i++) {
 		sysview *v = &a->view[i];
@@ -2062,22 +2425,12 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 		else
 			fprintf(stderr, "scan: %-16s %d game%s\n", a->sys.systems[i].folder,
 			        gl->count, gl->count == 1 ? "" : "s");
-		/* What was left out, and what the folder takes, so a game that is
-		 * on the card and not on the shelf has its reason in the log. */
-		if (gl->skipped) {
-			char names[LIB_SKIPS_SHOWN * (LIB_NAME + 4)] = "";
-			int k, shown = gl->skipped < LIB_SKIPS_SHOWN ? gl->skipped : LIB_SKIPS_SHOWN;
-
-			for (k = 0; k < shown; k++) {
-				size_t at = strlen(names);
-
-				snprintf(names + at, sizeof names - at, "%s\"%s\"", k ? ", " : "",
-				         gl->skipped_eg[k]);
-			}
-			fprintf(stderr, "scan: %-16s left out %d (it takes %s): %s%s\n",
-			        a->sys.systems[i].folder, gl->skipped,
-			        a->sys.systems[i].exts[0] ? a->sys.systems[i].exts : "anything",
-			        names, gl->skipped > shown ? ", and more" : "");
+		log_left_out(a->sys.systems[i].folder, a->sys.systems[i].exts, gl);
+		for (int k = 0; k < g_nsibs; k++) {
+			if (g_sibs[k].row != i) continue;
+			fprintf(stderr, "scan: %-16s %d game%s of them, a folder of %s too\n", g_sibs[k].folder,
+			        g_sibs[k].games, g_sibs[k].games == 1 ? "" : "s", a->sys.systems[i].name);
+			log_left_out(g_sibs[k].folder, a->sys.systems[i].exts, &g_sibs[k].left);
 		}
 	}
 	hide_empty_systems(a);
@@ -2088,6 +2441,8 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 	coll_load(P_CARD);
 	build_collections_shelf(a);
 	build_shots_shelf(a);
+	/* After the other groups (DESIGN.md 11.88) */
+	build_allgames_shelf(a);
 	/* Before show_off_systems: a Ports shelf with PortMaster's entry alone
 	 * is no game (no_games, pm_only_offer) */
 	pm_offer_refresh(a);
@@ -2120,8 +2475,15 @@ void scan_all_start(app *a, bool use_saved)
 
 struct lib_check {
 	int         gen;
-	int         n;
-	saved_shelf fresh[CFG_MAX_SYSTEMS];
+	int         n;                /* the shelves */
+	/* What it read: each shelf's own folder in its place, 0 to n - 1, then
+	 * the siblings of them all, side[i] saying whose fresh[n + i] is */
+	saved_shelf *fresh;
+	int         nfresh;
+	struct check_side { int row, sib; } *side;
+	/* The siblings the shelves showed (g_sibs) */
+	shown_sib   *sibs;
+	int         nsibs;
 	uint64_t    shown[CFG_MAX_SYSTEMS], saved[CFG_MAX_SYSTEMS];
 	bool        in_file[CFG_MAX_SYSTEMS];
 	bool        pm[CFG_MAX_SYSTEMS], splore[CFG_MAX_SYSTEMS];
@@ -2134,8 +2496,8 @@ struct lib_check {
 	 * whether what it read there differs from what the shelf shows */
 	char        was[CFG_MAX_SYSTEMS][LIB_NAME];
 	bool        differs[CFG_MAX_SYSTEMS];
-	/* What lib_check_import wrote of each folder's gamelist.xml */
-	es_import_list got[CFG_MAX_SYSTEMS];
+	/* What lib_check_import wrote of each folder's gamelist.xml, as fresh */
+	es_import_list *got;
 	bool        rewrite;          /* the file is not the card, or there is none */
 	char        changed[96];      /* the folders the shelves are behind on, for the log */
 	bool        behind;           /* and whether there are any */
@@ -2152,9 +2514,18 @@ lib_check *lib_check_begin(void)
 	lib_check *c;
 
 	if (g_nshown <= 0 || !(c = calloc(1, sizeof *c))) return NULL;
+	if (!(c->fresh = calloc((size_t)g_nshown, sizeof *c->fresh)) ||
+	    (g_nsibs && !(c->sibs = malloc((size_t)g_nsibs * sizeof *c->sibs)))) {
+		free(c->fresh);
+		free(c->sibs);
+		free(c);
+		return NULL;
+	}
+	if (g_nsibs) memcpy(c->sibs, g_sibs, (size_t)g_nsibs * sizeof *c->sibs);
+	c->nsibs = g_nsibs;
 	if (!g_save_lock) g_save_lock = SDL_CreateMutex();
 	c->gen = SDL_AtomicGet(&g_lib_gen);
-	c->n = g_nshown;
+	c->n = c->nfresh = g_nshown;
 	c->rewrite = g_saved_extra > 0 || g_saved_unknown > 0;
 	_Static_assert(sizeof c->fresh[0].folder == sizeof g_shown[0].folder &&
 	               sizeof c->fresh[0].exts == sizeof g_shown[0].exts, "the same fields");
@@ -2189,6 +2560,61 @@ int lib_check_found(lib_check *c)
 	return c ? atomic_load_explicit(&c->found, memory_order_relaxed) : 0;
 }
 
+/* A folder the shelves are behind on, for the log */
+static void check_behind(lib_check *c, int k, const char *folder)
+{
+	size_t at = strlen(c->changed);
+
+	c->differs[k] = true;
+	if (at + strlen(folder) + 3 < sizeof c->changed)
+		snprintf(c->changed + at, sizeof c->changed - at, "%s%s", at ? ", " : "", folder);
+	c->behind = true;
+}
+
+/* Shelf `k`'s siblings as just read, held against the ones it showed and the
+ * file's: a game in one of them, one that came or one that went is a change
+ * as one in the shelf's own folder is. Their listings are kept after every
+ * shelf's own (`fresh`). */
+static void check_sibs(lib_check *c, int k, sib_lists *sibs)
+{
+	for (int s = 0; s < c->nsibs; s++) {
+		bool there = false;
+
+		if (c->sibs[s].row != k) continue;
+		for (int i = 0; i < sibs->n && !there; i++) there = sibs->of[i].sib == c->sibs[s].sib;
+		if (there) continue;
+		c->rewrite = true;
+		/* one whose last game the launcher deleted itself is no news */
+		if (c->sibs[s].games > 0) check_behind(c, k, c->sibs[s].folder);
+	}
+	for (int i = 0; i < sibs->n; i++) {
+		sib_list *f = &sibs->of[i];
+		uint64_t d = lib_folder_digest(&f->list, f->sib, f->list.skipped);
+		const shown_sib *was = NULL;
+		saved_shelf *fresh;
+		struct check_side *side;
+
+		c->done += f->list.count;
+		for (int s = 0; s < c->nsibs && !was; s++)
+			if (c->sibs[s].row == k && c->sibs[s].sib == f->sib) was = &c->sibs[s];
+		if (!was || !was->in_file || d != was->saved || strcmp(was->folder, f->folder)) c->rewrite = true;
+		if (was ? d != was->shown || strcmp(was->folder, f->folder) : f->list.count > 0)
+			check_behind(c, k, f->folder);
+		if ((fresh = realloc(c->fresh, (size_t)(c->nfresh + 1) * sizeof *fresh))) c->fresh = fresh;
+		if ((side = realloc(c->side, (size_t)(c->nfresh - c->n + 1) * sizeof *side))) c->side = side;
+		if (!fresh || !side) continue;          /* sib_lists_free has its games */
+		fresh = &c->fresh[c->nfresh];
+		memset(fresh, 0, sizeof *fresh);
+		snprintf(fresh->folder, sizeof fresh->folder, "%s", f->folder);
+		memcpy(fresh->exts, c->fresh[k].exts, sizeof fresh->exts);
+		fresh->list = f->list;
+		memset(&f->list, 0, sizeof f->list);
+		c->side[c->nfresh++ - c->n] = (struct check_side){ k, f->sib };
+	}
+	atomic_store_explicit(&c->found, c->done, memory_order_relaxed);
+	sib_lists_free(sibs);
+}
+
 void lib_check_run(lib_check *c)
 {
 	unsigned t0 = plat_now_ms();
@@ -2196,6 +2622,7 @@ void lib_check_run(lib_check *c)
 	roms_dirs dirs = { 0 };
 
 	for (int k = 0; k < c->n; k++) {
+		sib_lists sibs = { 0 };
 		uint64_t d;
 
 		if (c->es[k][0]) {
@@ -2208,7 +2635,7 @@ void lib_check_run(lib_check *c)
 			snprintf(was, sizeof was, "%s", c->fresh[k].folder);
 			shelf_folder_choose(c->home[k], c->home[k], c->es[k], c->fresh[k].exts, &dirs,
 			                    c->fresh[k].folder, sizeof c->fresh[k].folder,
-			                    &c->fresh[k].list, check_seen, c);
+			                    &c->fresh[k].list, &sibs, check_seen, c);
 			c->moved[k] = strcmp(was, c->fresh[k].folder) != 0;
 			if (c->moved[k]) c->rewrite = true;
 		} else {
@@ -2223,18 +2650,12 @@ void lib_check_run(lib_check *c)
 		if (c->splore[k]) splore_listing_add(&c->fresh[k].list);
 		d = lib_listing_digest(&c->fresh[k].list);
 		if (!c->in_file[k] || d != c->saved[k]) c->rewrite = true;
-		if (d != c->shown[k] || c->moved[k]) {
-			size_t at = strlen(c->changed);
-
-			c->differs[k] = true;
-			if (at + strlen(c->fresh[k].folder) + 3 < sizeof c->changed)
-				snprintf(c->changed + at, sizeof c->changed - at, "%s%s", at ? ", " : "",
-				         c->fresh[k].folder);
-			c->behind = true;
-		}
+		if (d != c->shown[k] || c->moved[k]) check_behind(c, k, c->fresh[k].folder);
+		if (c->es[k][0]) check_sibs(c, k, &sibs);
 	}
+	c->got = calloc((size_t)c->nfresh, sizeof *c->got);
 	if (c->rewrite) {
-		savedlib_row rows[CFG_MAX_SYSTEMS];
+		savedlib_row *rows = calloc((size_t)c->nfresh, sizeof *rows);
 		saved_lib old;
 		bool had;
 
@@ -2244,23 +2665,26 @@ void lib_check_run(lib_check *c)
 		 * behind the home, so no start has to before its first frame. */
 		saved_path(path, sizeof path);
 		had = savedlib_load(path, ZYPEROS_VERSION, &old);
-		for (int k = 0; k < c->n; k++) {
+		for (int k = 0; rows && k < c->nfresh; k++) {
 			game_list *l = &c->fresh[k].list;
+			int sib = k < c->n ? 0 : c->side[k - c->n].sib;
 
-			if (had) savedlib_fill_added(&old, c->fresh[k].folder, c->fresh[k].exts, l);
+			if (had) savedlib_fill_added(&old, c->fresh[k].folder, c->fresh[k].exts, sib, l);
 			for (int i = 0; i < l->count; i++)
 				if (l->items[i].added == LIB_ADDED_UNKNOWN)
 					l->items[i].added = lib_added(P_ROMS, c->fresh[k].folder,
 					                              l->items[i].file, l->items[i].dir);
-			rows[k] = (savedlib_row){ c->fresh[k].folder, c->fresh[k].exts, l };
+			rows[k] = (savedlib_row){ .folder = c->fresh[k].folder, .exts = c->fresh[k].exts,
+			                          .list = l, .sib = sib };
 		}
 		if (had) savedlib_free(&old);
 		SDL_LockMutex(g_save_lock);
 		/* Not over a rescan's: the card may have changed since this read it */
 		if (SDL_AtomicGet(&g_lib_gen) == c->gen &&
-		    !savedlib_write(path, ZYPEROS_VERSION, rows, c->n))
+		    (!rows || !savedlib_write(path, ZYPEROS_VERSION, rows, c->nfresh)))
 			fprintf(stderr, "saved library: could not write %s\n", path);
 		SDL_UnlockMutex(g_save_lock);
+		free(rows);
 	}
 	roms_dirs_free(&dirs);
 	c->ms = plat_now_ms() - t0;
@@ -2318,7 +2742,7 @@ static const char *g_keep_file;
 static void rebuild(app *a, saved_lib *pre, bool keep_place)
 {
 	char tag[sizeof a->sys.systems[0].tag];
-	char path[CFG_STR * 2], file[LIB_PATH] = "", dir[LIB_PATH] = "";
+	char path[CFG_STR * 2], file[LIB_PATH] = "", dir[LIB_PATH] = "", own[sizeof a->sys.systems[0].tag] = "";
 	int i;
 
 	/* Indices move when a system appears or empties, so the tag is the only
@@ -2333,11 +2757,15 @@ static void rebuild(app *a, saved_lib *pre, bool keep_place)
 		const sysview *v = &a->view[a->sys_cursor];
 
 		if (v->cursor >= 0 && v->cursor < v->list.count)
-			snprintf(file, sizeof file, "%s", v->list.items[v->cursor].file);
+			snprintf(file, sizeof file, "%s", sv_game(v, v->cursor)->file);
+		/* A group can have one file name from two systems: whose this is */
+		if (file[0] && v->owner && !sv_game(v, v->cursor)->folder)
+			snprintf(own, sizeof own, "%s", a->sys.systems[v->owner[v->cursor]].tag);
 	}
 
 	/* First, and on their own: their lists and owner maps are this file's
 	 * allocations rather than lib_scan's, and their textures are their own. */
+	drop_allgames_shelf(a);
 	drop_shots_shelf(a);
 	drop_collections_shelf(a);
 	drop_recents_shelf(a);
@@ -2416,7 +2844,8 @@ static void rebuild(app *a, saved_lib *pre, bool keep_place)
 		if (dir[0] && (v->all || a->sys_cursor == shelf_coll_at(a)) && i < a->sys.count)
 			shelf_open_dir(a, a->sys_cursor, dir, NULL);
 		for (int k = 0; file[0] && k < v->list.count; k++)
-			if (!strcmp(v->list.items[k].file, file)) { at = k; break; }
+			if (!strcmp(sv_game(v, k)->file, file) &&
+			    (!own[0] || !v->owner || !strcmp(a->sys.systems[v->owner[k]].tag, own))) { at = k; break; }
 		a->tint = a->sys.systems[a->sys_cursor].accent;
 		/* The rebuilt view starts at zero, or on the kept game, and its
 		 * coverflow has to agree, or the shelf animates from wherever the
@@ -2455,13 +2884,13 @@ static bool pre_from_views(app *a, saved_lib *pre)
 	int n = sys_kept(a);
 
 	pre->count = 0;
-	if (!(pre->shelves = calloc((size_t)(n > 0 ? n : 1), sizeof *pre->shelves))) return false;
+	if (!(pre->shelves = calloc((size_t)(n > 0 ? n : 1) + (size_t)g_nsibs, sizeof *pre->shelves))) return false;
 	for (int i = 0; i < n; i++) {
 		sysview *v = &a->view[i];
 		const system_cfg *sc = &a->sys.systems[i];
 		game_list *gl = sys_games(v);
 		saved_shelf *sh;
-		int keep = 0;
+		int keep = 0, row = shown_at(sc->folder);
 
 		if (v->owner || v->album || is_mp4(sc) || !sc->folder[0]) continue;
 		sh = &pre->shelves[pre->count++];
@@ -2470,8 +2899,31 @@ static bool pre_from_views(app *a, saved_lib *pre)
 		sh->list = *gl;
 		memset(gl, 0, sizeof *gl);
 		if (gl == &v->list) v->cursor = 0;
+		/* Its siblings' each a listing of its own again, as the saved
+		 * library's file has them */
+		for (int s = 0; row >= 0 && s < g_nsibs; s++) {
+			saved_shelf *more = &pre->shelves[pre->count];
+			int count = 0;
+
+			if (g_sibs[s].row != row) continue;
+			for (int k = 0; k < sh->list.count; k++)
+				count += !sh->list.items[k].card && sh->list.items[k].sib == g_sibs[s].sib;
+			more->list = g_sibs[s].left;
+			more->list.scanned = true;
+			if (count && !(more->list.items = calloc((size_t)count, sizeof *more->list.items))) {
+				memset(more, 0, sizeof *more);
+				continue;
+			}
+			snprintf(more->folder, sizeof more->folder, "%s", g_sibs[s].folder);
+			memcpy(more->exts, sh->exts, sizeof more->exts);
+			for (int k = 0; k < sh->list.count; k++)
+				if (!sh->list.items[k].card && sh->list.items[k].sib == g_sibs[s].sib)
+					more->list.items[more->list.count++] = sh->list.items[k];
+			pre->count++;
+		}
 		for (int k = 0; k < sh->list.count; k++)
-			if (!sh->list.items[k].card) sh->list.items[keep++] = sh->list.items[k];
+			if (!sh->list.items[k].card && !sh->list.items[k].sib)
+				sh->list.items[keep++] = sh->list.items[k];
 		sh->list.count = keep;
 	}
 	return true;
@@ -2480,7 +2932,8 @@ static bool pre_from_views(app *a, saved_lib *pre)
 void shelves_card2_rebuild(app *a)
 {
 	static struct shown_keep { char b[sizeof g_shown]; } shown;
-	int nshown = g_nshown, extra = g_saved_extra;
+	int nshown = g_nshown, extra = g_saved_extra, nsibs = g_nsibs;
+	shown_sib *sibs = NULL;
 	saved_lib pre;
 	char tag[sizeof a->sys.systems[0].tag] = "", file[LIB_PATH] = "";
 	unsigned t0 = plat_now_ms();
@@ -2492,9 +2945,11 @@ void shelves_card2_rebuild(app *a)
 
 		snprintf(tag, sizeof tag, "%s", a->sys.systems[a->sys_cursor].tag);
 		if (v->cursor >= 0 && v->cursor < v->list.count)
-			snprintf(file, sizeof file, "%s", v->list.items[v->cursor].file);
+			snprintf(file, sizeof file, "%s", sv_game(v, v->cursor)->file);
 	}
 	memcpy(shown.b, g_shown, sizeof g_shown);
+	if (nsibs && (sibs = malloc((size_t)nsibs * sizeof *sibs)))
+		memcpy(sibs, g_sibs, (size_t)nsibs * sizeof *sibs);
 	g_card2_only = true;
 	if (pre_from_views(a, &pre)) {
 		g_keep_file = file;
@@ -2510,6 +2965,11 @@ void shelves_card2_rebuild(app *a)
 	memcpy(g_shown, shown.b, sizeof g_shown);
 	g_nshown = nshown;
 	g_saved_extra = extra;
+	if (sibs) {
+		free(g_sibs);
+		g_sibs = sibs;
+		g_nsibs = nsibs;
+	}
 	fprintf(stderr, "card2: the shelves built again in %u ms, still on %s %s\n", plat_now_ms() - t0,
 	        tag, file);
 }
@@ -2532,32 +2992,43 @@ void rescan_all(app *a)
  * for the check, and the file for the next start (src/savedlib.h) */
 static void saved_follow(app *a, const char *folder)
 {
-	savedlib_row rows[CFG_MAX_SYSTEMS];
+	savedlib_row *rows = calloc((size_t)(CFG_MAX_SYSTEMS + g_nsibs), sizeof *rows);
 	char path[LIB_PATH];
 	int i, n = 0;
 
 	for (i = 0; i < g_nshown; i++) {
+		const game_list *gl = NULL;
 		int k;
 
 		if (strcmp(g_shown[i].folder, folder)) continue;
-		g_shown[i].shown = 0;
 		for (k = 0; k < sys_kept(a); k++)
 			if (!a->view[k].owner && !strcmp(a->sys.systems[k].folder, folder))
-				g_shown[i].shown = lib_listing_digest(sys_games(&a->view[k]));
-		g_shown[i].saved = g_shown[i].shown;
+				gl = sys_games(&a->view[k]);
+		g_shown[i].shown = g_shown[i].saved = gl ? lib_listing_digest(gl) : 0;
+		/* and its siblings', whichever folder the game was in */
+		for (int s = 0; gl && s < g_nsibs; s++) {
+			shown_sib *sh = &g_sibs[s];
+
+			if (sh->row != i) continue;
+			sh->shown = sh->saved = lib_folder_digest(gl, sh->sib, sh->left.skipped);
+			sh->games = 0;
+			for (k = 0; k < gl->count; k++)
+				sh->games += !gl->items[k].card && gl->items[k].sib == sh->sib;
+		}
 	}
 	/* The systems off the home too: the file is every system's */
-	for (i = 0; i < sys_kept(a) && n < CFG_MAX_SYSTEMS; i++) {
+	for (i = 0; rows && i < sys_kept(a) && i < CFG_MAX_SYSTEMS; i++) {
 		const system_cfg *sc = &a->sys.systems[i];
 
 		if (a->view[i].owner || !strcmp(sc->tag, MP4_TAG) || !sc->folder[0]) continue;
-		rows[n++] = (savedlib_row){ sc->folder, sc->exts, sys_games(&a->view[i]) };
+		n = saved_rows_add(rows, n, sc, shown_at(sc->folder), sys_games(&a->view[i]));
 	}
 	saved_path(path, sizeof path);
 	if (g_save_lock) SDL_LockMutex(g_save_lock);
-	if (!savedlib_write(path, ZYPEROS_VERSION, rows, n))
+	if (!rows || !savedlib_write(path, ZYPEROS_VERSION, rows, n))
 		fprintf(stderr, "saved library: could not write %s\n", path);
 	if (g_save_lock) SDL_UnlockMutex(g_save_lock);
+	free(rows);
 }
 
 /* One shelf's system taken off the home, or one of the systems off it
@@ -2596,7 +3067,7 @@ static void drop_system(app *a, int si)
 void shelf_drop_game(app *a, const char *tag, const char *file)
 {
 	char stand[sizeof a->sys.systems[0].tag], folder[CFG_STR] = "";
-	group_keep fav, rec;
+	group_keep fav, rec, all;
 	coll_keep col;
 	shots_keep shot;
 	int was_sys, si, k, i;
@@ -2611,8 +3082,11 @@ void shelf_drop_game(app *a, const char *tag, const char *file)
 
 	group_note(a, HOMESYS_FAV, &fav);
 	group_note(a, HOMESYS_RECENT, &rec);
+	group_note(a, HOMESYS_ALL, &all);
 	coll_note(a, &col);
 	shots_note(a, &shot);
+	/* All Games' places are in the games about to move: gone first */
+	drop_allgames_shelf(a);
 	drop_shots_shelf(a);
 	drop_collections_shelf(a);
 	drop_recents_shelf(a);
@@ -2655,7 +3129,7 @@ void shelf_drop_game(app *a, const char *tag, const char *file)
 		size_t rest = (size_t)(v->list.count - k - 1);
 
 		snprintf(folder, sizeof folder, "%s", a->sys.systems[si].folder);
-		dropped_card = v->list.items[k].card;
+		dropped_card = sv_game(v, k)->card;
 		if (dropped_card) card2_shelf_forget(tag, file);
 		memmove(&v->list.items[k], &v->list.items[k + 1], rest * sizeof *v->list.items);
 		if (v->tex) memmove(&v->tex[k], &v->tex[k + 1], rest * sizeof *v->tex);
@@ -2688,10 +3162,12 @@ void shelf_drop_game(app *a, const char *tag, const char *file)
 	build_collections_shelf(a);
 	/* its shots stay, with no game (a picture is the player's) */
 	build_shots_shelf(a);
+	build_allgames_shelf(a);
 	group_put_back(a, HOMESYS_FAV, &fav);
 	group_put_back(a, HOMESYS_RECENT, &rec);
 	coll_put_back(a, &col);
 	shots_put_back(a, &shot);
+	group_put_back(a, HOMESYS_ALL, &all);
 
 	/* Back where the player stood. On the game's own shelf its cursor was
 	 * the game, and moved above to the next one or the one before at the
@@ -2749,7 +3225,7 @@ bool shelf_rename_game(app *a, const char *tag, const char *file, const char *ne
 	snprintf(folder, sizeof folder, "%s", a->sys.systems[si].folder);
 	k = lib_find_entry(&v->list, NULL, 0, file);
 	if (v->cursor >= 0 && v->cursor < v->list.count)
-		snprintf(was, sizeof was, "%s", v->cursor == k ? new_file : v->list.items[v->cursor].file);
+		snprintf(was, sizeof was, "%s", v->cursor == k ? new_file : sv_game(v, v->cursor)->file);
 	for (int c = 0; c < 2; c++) {
 		game_list *gl = c ? &v->list : v->all;
 
@@ -2784,6 +3260,8 @@ bool shelf_rename_game(app *a, const char *tag, const char *file, const char *ne
 	refresh_collections_shelf(a);
 	/* Its shots keep their names, with no game now (DESIGN.md 11.68) */
 	refresh_shots_shelf(a);
+	/* All Games' places, its system's games sorted again */
+	allgames_follow(a);
 	return true;
 }
 
@@ -2810,52 +3288,64 @@ static bool own_entry(const lib_check *c, int k, const game_entry *g)
 	return (c->pm[k] && !strcasecmp(g->file, PM_SCRIPT)) || (c->splore[k] && splore_file(g->file));
 }
 
-/* How many of `a`'s games `b` has not, by their files (shelf `k`'s two
- * listings, either NULL for none). The system card's alone: a second card's
- * games on the shelf (game_entry.card) are its own listing's, which the
- * check does not read. */
-static int games_not_in(const lib_check *c, int k, const game_list *a, const game_list *b)
+/* A shelf's listings held against each other: its own folder's and its
+ * siblings', as one library of games */
+typedef struct {
+	const game_list *of[LIB_SIBS + 1];
+	int n;
+} shelf_lists;
+
+/* How many of `a`'s games `b` has not, by their files (shelf `k`'s listings,
+ * read and shown). The system card's alone: a second card's games on the
+ * shelf (game_entry.card) are its own listing's, which the check does not
+ * read. */
+static int games_not_in(const lib_check *c, int k, const shelf_lists *a, const shelf_lists *b)
 {
 	uint64_t *keys = NULL;
-	int n = 0, nb = 0;
+	int n = 0, nb = 0, total = 0;
 
-	if (!a) return 0;
-	if (b && b->count > 0 && !(keys = malloc((size_t)b->count * sizeof *keys))) return 0;
-	for (int i = 0; b && i < b->count; i++)
-		if (!b->items[i].card) keys[nb++] = file_key(b->items[i].file);
+	for (int l = 0; l < b->n; l++) total += b->of[l]->count;
+	if (total > 0 && !(keys = malloc((size_t)total * sizeof *keys))) return 0;
+	for (int l = 0; l < b->n; l++)
+		for (int i = 0; i < b->of[l]->count; i++)
+			if (!b->of[l]->items[i].card) keys[nb++] = file_key(b->of[l]->items[i].file);
 	if (nb > 0) qsort(keys, (size_t)nb, sizeof *keys, key_cmp);
-	for (int i = 0; i < a->count; i++) {
-		uint64_t key = file_key(a->items[i].file);
+	for (int l = 0; l < a->n; l++)
+		for (int i = 0; i < a->of[l]->count; i++) {
+			const game_entry *g = &a->of[l]->items[i];
+			uint64_t key = file_key(g->file);
 
-		if (a->items[i].card || own_entry(c, k, &a->items[i])) continue;
-		if (!nb || !bsearch(&key, keys, (size_t)nb, sizeof *keys, key_cmp)) n++;
-	}
+			if (g->card || own_entry(c, k, g)) continue;
+			if (!nb || !bsearch(&key, keys, (size_t)nb, sizeof *keys, key_cmp)) n++;
+		}
 	free(keys);
 	return n;
 }
 
-/* The games each changed folder has new and has lost against what its shelf
- * shows, before the shelves are built again: a system with no games is no
- * shelf, and so had none. MP4's shelf is its albums, not its folder's
- * files, and is left out. */
+/* The games each changed shelf has new and has lost against what it shows,
+ * before the shelves are built again: a system with no games is no shelf,
+ * and so had none. MP4's shelf is its albums, not its folder's files, and is
+ * left out. */
 static void change_count(const app *a, const lib_check *c, lib_change *ch)
 {
 	for (int k = 0; k < c->n; k++) {
-		const game_list *was = NULL;
+		shelf_lists was = { { 0 }, 0 }, now = { { &c->fresh[k].list }, 1 };
 		bool mp4 = false;
 
 		if (!c->differs[k]) continue;
-		for (int i = 0; i < sys_kept(a) && !was && !mp4; i++) {
+		for (int i = 0; i < sys_kept(a) && !was.n && !mp4; i++) {
 			const system_cfg *sc = &a->sys.systems[i];
 
 			if (a->view[i].owner || strcmp(sc->folder, c->was[k]) || strcmp(sc->exts, c->fresh[k].exts))
 				continue;
 			if (is_mp4(sc)) mp4 = true;
-			else was = sys_games_c(&a->view[i]);
+			else was.of[was.n++] = sys_games_c(&a->view[i]);
 		}
 		if (mp4) continue;
-		ch->added += games_not_in(c, k, &c->fresh[k].list, was);
-		ch->gone += games_not_in(c, k, was, &c->fresh[k].list);
+		for (int i = c->n; i < c->nfresh && now.n <= LIB_SIBS; i++)
+			if (c->side[i - c->n].row == k) now.of[now.n++] = &c->fresh[i].list;
+		ch->added += games_not_in(c, k, &now, &was);
+		ch->gone += games_not_in(c, k, &was, &now);
 	}
 }
 
@@ -2900,7 +3390,7 @@ bool lib_check_apply(app *a, lib_check *c, lib_change *ch, bool force)
 	for (int k = 0; k < c->n; k++)
 		if (c->moved[k]) lib_folder_set(c->home[k], c->fresh[k].folder);
 	pre.shelves = c->fresh;
-	pre.count = c->n;
+	pre.count = c->nfresh;
 	rebuild(a, &pre, true);
 	for (int i = 0; i < a->sys.count; i++)
 		if (!a->view[i].owner && !is_mp4(&a->sys.systems[i]) && !tag_in(home, nhome, a->sys.systems[i].tag))
@@ -2912,7 +3402,7 @@ bool lib_check_apply(app *a, lib_check *c, lib_change *ch, bool force)
 		const sysview *v = &a->view[a->sys_cursor];
 
 		fprintf(stderr, "saved library: still on %s, %s\n", a->sys.systems[a->sys_cursor].tag,
-		        v->list.count > 0 ? v->list.items[v->cursor].file : "no game");
+		        v->list.count > 0 ? sv_game(v, v->cursor)->file : "no game");
 	}
 	return true;
 }
@@ -2920,10 +3410,14 @@ bool lib_check_apply(app *a, lib_check *c, lib_change *ch, bool force)
 void lib_check_free(lib_check *c)
 {
 	if (!c) return;
-	for (int k = 0; k < c->n; k++) {
+	for (int k = 0; k < c->nfresh; k++) {
 		lib_free(&c->fresh[k].list);
-		es_import_free(&c->got[k]);
+		if (c->got) es_import_free(&c->got[k]);
 	}
+	free(c->got);
+	free(c->fresh);
+	free(c->side);
+	free(c->sibs);
 	free(c);
 }
 
@@ -2939,10 +3433,10 @@ void lib_check_import(lib_check *c)
 	unsigned t0 = plat_now_ms();
 	int rows = 0;
 
-	for (int k = 0; c && k < c->n; k++)
+	for (int k = 0; c && c->got && k < c->nfresh; k++)
 		if (c->fresh[k].list.count > 0)
 			rows += es_import(P_ROMS, c->fresh[k].folder, &c->fresh[k].list, &c->got[k],
-			                  import_keeps_name, c->core[k]);
+			                  import_keeps_name, c->core[k < c->n ? k : c->side[k - c->n].row]);
 	if (rows)
 		fprintf(stderr, "gamelist.xml: details of %d game%s into the library (%u ms)\n", rows,
 		        rows == 1 ? "" : "s", plat_now_ms() - t0);
@@ -2951,6 +3445,6 @@ void lib_check_import(lib_check *c)
 void lib_check_imported(lib_check *c,
                         void (*fn)(const char *folder, const es_import_list *l, void *ctx), void *ctx)
 {
-	for (int k = 0; c && k < c->n; k++)
+	for (int k = 0; c && c->got && k < c->nfresh; k++)
 		if (c->got[k].n) fn(c->fresh[k].folder, &c->got[k], ctx);
 }

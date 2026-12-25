@@ -36,6 +36,11 @@ Diatom's.
   modules vendored in it, on the four release handhelds. Buildroot's Go
   (go-bin, Go 1.26.3, BSD-3-Clause) builds it; a release's sources tar
   carries Go's source too.
+- **libtelio** 6.2.6 (GPL-3.0-only), by Nord Security,
+  https://github.com/NordSecurity/libtelio: ZyperOS's Private Network over
+  NordVPN Meshnet, built from its source with ZyperOS's program in it
+  (`buildroot/package/zyper-meshnet`), its Rust crates vendored at the
+  download. Buildroot's Rust (rust-bin 1.88.0, Apache-2.0 or MIT) builds it.
 - **Josefin Sans** (SIL Open Font License 1.1), by Santiago Orozco: the boot
   splash's lettering is drawn from it (`scripts/make-logo.py`).
 - **ladspa.h**, the LADSPA 1.1 API header (LGPL-2.1-or-later), by Richard
