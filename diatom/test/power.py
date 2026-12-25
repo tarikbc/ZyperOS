@@ -26,16 +26,18 @@ check-resident does. SDL's dummy drivers: no window, no sound.
 
     python3 test/power.py
 """
-import os, shutil, socket, subprocess, sys, tempfile, time
+import os, socket, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BIN = f"{ROOT}/build/desktop/diatom"
 STUB = f"{ROOT}/build/desktop/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
     print("skipped: no build/desktop/diatom and stubcore.so (make; make stub)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-power-")
+TMP = scratch.folder("diatom-power-")
 RAM, GPU = f"{TMP}/ram_max_freq", f"{TMP}/gpu_max_freq"
 SLOW = "328000000"              # the launcher's ceiling on a still screen
 for f in (RAM, GPU):
@@ -152,7 +154,6 @@ try: p.wait(30)
 except subprocess.TimeoutExpired: p.kill()
 err.close()
 
-shutil.rmtree(TMP, ignore_errors=True)
 if fails:
     print(f"{len(fails)} failed")
     sys.exit(1)

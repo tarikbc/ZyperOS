@@ -22,6 +22,7 @@
 #include "clock_screen.h"
 #include "ctl_channel.h"
 #include "dlq.h"
+#include "devmode_screen.h"
 #include "emptyhome.h"
 #include "esmedia.h"
 #include "favorites.h"
@@ -331,6 +332,8 @@ bool tick_theme(app *a)
 	sync_tick(a, g_ctl_shelf_pass);
 	mesh_tick(a, g_ctl_shelf_pass);  /* and Private Network's (src/meshd.h) */
 	if (!g_ctl_shelf_pass) ctl_poll(a, CTL_AT_SCREEN);
+	/* A device's own work that can wait, started once (src/latework.h) */
+	late_work_tick();
 	tick_update_trial();
 	/* A list's cursor showing a language, a zone, an accent or a theme that
 	 * is not kept (src/ds/hover.h): what keeps the boot screen's words, the
@@ -1588,7 +1591,8 @@ bool no_games(const app *a)
  * radio change under it as the cable or the adapter go in and out.
  * g_eh_shot is --ways's stand-in for a shot: -1 none, else EH_* bits, with
  * 4 for a Brick-like device (no shared port, Wi-Fi built in), 8 for a
- * host_demand port, and 16 for USB Accessories (host mode) on. */
+ * host_demand port, 16 for USB Accessories (host mode) on, and 32 for a
+ * port SSH over USB keeps. */
 static eh_state g_eh;
 int g_eh_shot = -1;
 static void eh_poll(bool force)
@@ -1611,6 +1615,7 @@ static void eh_poll(bool force)
 		s.builtin_wifi = !s.shared_port;
 		s.host_demand = (g_eh_shot & 8) != 0;
 		s.usb_host = (g_eh_shot & 16) != 0;
+		s.port_kept = (g_eh_shot & 32) != 0;
 		snprintf(s.cable_addr, sizeof s.cable_addr, "%s", s.shared_port ? "zyperos.local" : plat_cable_addr());
 		s.drive = s.shared_port;
 	} else {
@@ -1630,6 +1635,7 @@ static void eh_poll(bool force)
 		snprintf(s.cable_addr, sizeof s.cable_addr, "%s",
 		         s.shared_port && last_addr[0] ? "zyperos.local" : last_addr);
 		s.drive = usb_drive_offered();
+		s.port_kept = dev_usb_keeps_wifi_off();
 		/* Wi-Fi File Transfer shows its address on a network, or makes its
 		 * own where it can (xfer_wants_hotspot): only the first needs
 		 * wpa_cli, which forks, so it is asked every two seconds */
