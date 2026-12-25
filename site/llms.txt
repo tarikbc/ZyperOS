@@ -9,6 +9,7 @@
 - [Everything in one file](https://zyperos.com/llms-full.txt): this file's top, then every blog post's whole text.
 - [Download ZyperOS](https://zyperos.com/download/): direct files from the latest release and checksums.
 - [Source code on GitHub](https://github.com/tarikbc/ZyperOS): the launcher, the card's scripts, the Diatom emulator frontend, ZyperOS Installer and the tools.
+- [Developer docs](https://zyperos.com/docs/): how the system works, porting ZyperOS to a handheld, and contributing, from the first build to a pull request. Each page is also text, at the same address with .md at its end.
 - [Support](https://zyperos.com/tip/): an optional one-time tip to support my work.
 - [User guide](https://zyperos.com/blog/zyperos-guide/): setup, controls, saves, themes, music, Player 2 and storage.
 - [Source and community](https://zyperos.com/blog/about-zyperos/#source-and-community): development repository, support, and discussion.

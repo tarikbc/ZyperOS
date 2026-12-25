@@ -174,21 +174,10 @@ class Page:
         self.dt.call('Emulation.setEmulatedMedia', features=[{'name': 'prefers-reduced-motion', 'value': 'reduce'}])
 
     def js(self, expr):
-        r = self.dt.call('Runtime.evaluate', expression=expr, returnByValue=True, awaitPromise=True)
-        if 'exceptionDetails' in r:
-            raise RuntimeError(f'{expr[:60]}...: {r["exceptionDetails"]}')
-        return r.get('result', {}).get('value')
+        return self.dt.js(expr)
 
     def until(self, expr, seconds=30):
-        """expr again until it holds, at most `seconds`, and once more at the
-        end: it returns as soon as it holds, so the ceiling is only how long
-        a loaded machine may take, never a guess at how long a step takes"""
-        end = time.time() + seconds
-        while time.time() < end:
-            if self.js(expr):
-                return True
-            time.sleep(0.1)
-        return bool(self.js(expr))
+        return self.dt.until(expr, seconds)
 
     def close(self):
         rs.end_chrome(self.browser, self.profile)
@@ -322,6 +311,28 @@ WATCH_ASKS = """(() => {
     return true;
 })()"""
 ASKED = "!!window.__asks && __asks.made > 0 && __asks.done === __asks.made"
+
+
+def waits(page):
+    """The wait itself, on the empty page (DevTools.until in
+    tools/readme-shots.py, which check-mesh-page and check-play use too): an
+    element that comes 300 ms after the first question for it is waited for,
+    one that never comes is raised with the page's words, and what is only
+    not so is no error"""
+    def ask(expr, seconds):
+        try:
+            return page.until(expr, seconds), ''
+        except rs.PageError as e:
+            return None, str(e)
+
+    came, said = ask("""(window.__late = window.__late || setTimeout(() => document.body.append(
+        Object.assign(document.createElement('p'), { id: 'late' })), 300),
+        !document.getElementById('late').hidden)""", 30)
+    check(came is True, f'an element that is not there yet is waited for: {said or came}')
+    came, said = ask("!document.getElementById('never').hidden", 0.3)
+    check(came is None and 'TypeError' in said, f'one that never comes is raised, with the reason: {said or came}')
+    came, said = ask('1 > 2', 0.3)
+    check(came is False, f'and what does not hold is no error: {said or came}')
 
 
 def fresh(page, url):
@@ -571,13 +582,14 @@ def report_logs(page, card, web):
     computer, the form opened with their ticket, the card's copy gone"""
     print("Report a Bug's logs on the card, sent through the computer:")
     board = Board()
-    pack, link = card / 'zyperos-logs.tar.gz', card / '.userdata/pixel2/report-logs.txt'
+    pack, link = card / 'ZyperOS/logs/zyperos-logs.tar.gz', card / '.userdata/pixel2/report-logs.txt'
     data = bytes([0x1f, 0x8b]) + bytes(range(256)) * 40
     try:
         server = Server(card, web, 'usb', 'update=off', 'report=' + board.origin + '/board')
         check(signed_in(page, server) and page.until("document.getElementById('report').hidden === true"),
               'with none on the card, nothing of it shows')
         server.stop()
+        pack.parent.mkdir(parents=True, exist_ok=True)
         pack.write_bytes(data)
         link.parent.mkdir(parents=True, exist_ok=True)
         link.write_text(board.origin + '/board/r?h=pixel2&v=1.1.2&r=K1W\n')
@@ -691,6 +703,21 @@ SIDE = """(() => { const id = (x) => document.getElementById(x), shown = (x) => 
         .filter((w) => /^[a-z_]+(\\.[a-z0-9_]+)+$/.test(w)) }; })()"""
 
 
+def room_until(page, expr, seconds=30):
+    """expr holds once the page has drawn the room again, asked as until()
+    asks. The drawing is a step of its own, waited for: it is the page's
+    code, and what it throws, once or always, ends the check"""
+    end = time.time() + seconds
+    while True:
+        late = time.time() >= end
+        page.js('drawRoom()')
+        if page.js(expr):
+            return True
+        if late:
+            return False
+        time.sleep(0.1)
+
+
 def second_card(page, card, web, base):
     """The second card's place, in and out, and in every language (see the
     top); the names the handheld's, by res/strings"""
@@ -742,7 +769,7 @@ def second_card(page, card, web, base):
     card2_state(state, 'absent')
     # The page hears it at its next question: the room, asked again until
     # the handheld's poll has read the state file
-    check(page.until("drawRoom(), roots[1] && roots[1].out === true && document.getElementById('room2').hidden"),
+    check(room_until(page, "roots[1] && roots[1].out === true && document.getElementById('room2').hidden"),
           'the room says it went')
     got = page.js(SIDE)
     check(got['places'][1][1:] == ['i-card-out', True] and got['lines'] == ['System Card: 26.1 GB free of 64.0 GB', None],
@@ -769,8 +796,8 @@ def second_card(page, card, web, base):
 
     print('put back:')
     card2_state(state, 'mounted')
-    check(page.until("drawRoom(), roots[1] && roots[1].out === false && !document.getElementById('room2').hidden && "
-                     "document.getElementById('cardout').hidden && cwd === 'card2' && entries.length === 2"),
+    check(room_until(page, "roots[1] && roots[1].out === false && !document.getElementById('room2').hidden && "
+                           "document.getElementById('cardout').hidden && cwd === 'card2' && entries.length === 2"),
           'the place is in again, its tree and its line with it')
     server.stop()
 
@@ -794,7 +821,7 @@ def second_card(page, card, web, base):
         crumbs = page.js(CRUMBS)
         check(crumbs == crumb, f"{lang}: ROMs's heading: {crumbs}")
         card2_state(state, 'absent')
-        page.until("drawRoom(), roots[1] && roots[1].out === true")
+        room_until(page, "roots[1] && roots[1].out === true")
         page.js("open('card2')")
         page.until("!(document.getElementById('cardout') || { hidden: true }).hidden")
         got = page.js(SIDE)
@@ -906,6 +933,8 @@ def main():
         (card / 'Roms/NES/.media').mkdir()
         page = Page(args.chrome, base)
         try:
+            print('the waits on the page:')
+            waits(page)
             print('the folders, their art, and what is hidden:')
             server = Server(card, web, 'usb', 'update=off')
             check(signed_in(page, server), 'the page came up past the PIN')

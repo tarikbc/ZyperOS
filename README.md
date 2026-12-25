@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="#the-handhelds">Handhelds</a> &nbsp;·&nbsp; <a href="#install-in-three-steps">Install</a> &nbsp;·&nbsp; <a href="#features">Features</a> &nbsp;·&nbsp; <a href="#bugs-ideas-and-whats-next">Board</a> &nbsp;·&nbsp; <a href="docs/guide.md">Guide</a> &nbsp;·&nbsp; <a href="https://zyperos.com">zyperos.com</a>
+  <a href="#the-handhelds">Handhelds</a> &nbsp;·&nbsp; <a href="#install-in-three-steps">Install</a> &nbsp;·&nbsp; <a href="#features">Features</a> &nbsp;·&nbsp; <a href="#bugs-ideas-and-whats-next">Board</a> &nbsp;·&nbsp; <a href="docs/guide.md">Guide</a> &nbsp;·&nbsp; <a href="https://zyperos.com/docs/">Developers</a> &nbsp;·&nbsp; <a href="https://zyperos.com">zyperos.com</a>
 </p>
 
 <p align="center">
@@ -209,7 +209,8 @@ Each system's games go in its folder under `Roms/`, and EmulationStation's folde
 
 ZyperOS is C and SDL2: the launcher and the card's scripts here, [`diatom/`](diatom/), the libretro frontend that starts once at boot (its own Makefile, under the Mozilla Public License 2.0), [`installer/`](installer/), ZyperOS Installer (Rust and Tauri), and [`plastron/`](plastron/), the Linux under it, built with Buildroot in Docker, under the GNU GPL version 3. [Building](docs/building.md) covers the toolchain, the card, QEMU, the simulator, releasing, developer mode and the checks.
 
-- **Every change starts on the Board.** Pick an item or post one, and put `Fixes zyperos.com/board/123` in your pull request: the item moves when it is merged. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
+- **New here?** [Start here](https://zyperos.com/docs/contributing/start-here/) gets the launcher running in a window on your computer. You need no handheld.
+- **Every change starts on the Board.** Pick an item or post one, and put `Fixes zyperos.com/board/123` in your pull request: the item moves when it is merged. [Contributing to ZyperOS](https://zyperos.com/docs/contributing/pull-requests/) has the rest.
 - **Help test:** items [Ready to test](https://zyperos.com/board?f=ready) wait for someone with that handheld to say Works for me or Still broken.
 
 ### Work on it with your coding tool
@@ -237,7 +238,7 @@ make desk          # the GKD Pixel 2; make desk-brick or make desk-r36s for the 
 
 The first run builds the launcher, Diatom and a NES core, and makes a sample card with a game on each system. The arrows are the d-pad, X Z S A are A B X Y, Q W E R are L1 R1 L2 R2, Return is START, Right Shift SELECT and Esc MENU; Option shows each key's letter, and F1 lists the rest. Linux works too ([Building](docs/building.md#work-on-the-ui-without-a-device)).
 
-**The [ZyperOS Simulator](docs/simulator.md)** is the whole system in QEMU on a Mac with Apple silicon: the boot, the first start, the battery, the charger and the side lights. `tools/qemu-run.sh fetch` downloads the latest release's image and checks it against the release's `SHA256SUMS`, or plastron builds it in Docker (`make -C plastron qemu`, [how](docs/qemu.md#setting-it-up)).
+**The [ZyperOS Simulator](https://zyperos.com/docs/contributing/simulator/)** is the whole system in QEMU on a Mac with Apple silicon: the boot, the first start, the battery, the charger and the side lights. `tools/qemu-run.sh fetch` downloads the latest release's image and checks it against the release's `SHA256SUMS`, or plastron builds it in Docker (`make -C plastron qemu`, [how](https://zyperos.com/docs/contributing/qemu/#setting-it-up)).
 
 ```sh
 brew install qemu
