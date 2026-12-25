@@ -218,9 +218,26 @@ unsigned plat_now_ms(void) { return SDL_GetTicks(); }
 static powerhold g_power;
 static bool      g_power_pill;      /* the pill shows this hold */
 
+/* The hold's clock: SDL's, except where desk mode stopped it (platform.h) */
+static bool     g_power_stopped;
+static unsigned g_power_stop_at, g_power_behind;
+
+static unsigned power_ms(void)
+{
+	return (g_power_stopped ? g_power_stop_at : SDL_GetTicks()) - g_power_behind;
+}
+
+void plat_power_clock(bool runs)
+{
+	if (runs != g_power_stopped) return;
+	if (runs) g_power_behind += SDL_GetTicks() - g_power_stop_at;
+	else g_power_stop_at = SDL_GetTicks();
+	g_power_stopped = !runs;
+}
+
 static void power_pill(void)
 {
-	int pm = powerhold_permille(&g_power, SDL_GetTicks());
+	int pm = powerhold_permille(&g_power, power_ms());
 
 	if (pm >= 0) {
 		/* Said once a hold, as POWER pressed is (klog.h) */
@@ -257,7 +274,7 @@ bool plat_power_event(bool down)
 	const bool music = down && !g_power.down && g_power_music && g_power_music();
 	/* The button test: a hold whatever the mode, as with music playing,
 	 * and its click locks nothing (forgotten below) */
-	bool off = powerhold_key_music(&g_power, down, SDL_GetTicks(), music || g_capture);
+	bool off = powerhold_key_music(&g_power, down, power_ms(), music || g_capture);
 
 	if (music) fprintf(stderr, "power: music playing: a click locks, a hold turns off\n");
 	if (g_capture && !down) powerhold_clicked(&g_power);
@@ -278,13 +295,13 @@ bool plat_music_plays(void) { return g_power_music && g_power_music(); }
 
 bool plat_power_due(void)
 {
-	bool due = powerhold_due(&g_power, SDL_GetTicks());
+	bool due = powerhold_due(&g_power, power_ms());
 
 	power_pill();
 	return due;
 }
 
-int plat_power_hold(void) { return powerhold_permille(&g_power, SDL_GetTicks()); }
+int plat_power_hold(void) { return powerhold_permille(&g_power, power_ms()); }
 
 /* POWER's time to turn the handheld on (platform.h, src/pwron.h): the
  * profile's chip, opened the first time it is asked for and kept */
@@ -359,7 +376,7 @@ void plat_power_poll(in_state *st)
 unsigned plat_power_wait(unsigned ms)
 {
 	/* The pill's next segment, or the end of the hold */
-	int left = powerhold_next_ms(&g_power, SDL_GetTicks(), OSDBAR_POWER_STEPS);
+	int left = powerhold_next_ms(&g_power, power_ms(), OSDBAR_POWER_STEPS);
 
 	return left >= 0 && (unsigned)left < ms ? (unsigned)left : ms;
 }
@@ -397,6 +414,7 @@ static bool (*g_menu_take)(in_button b);
 static void (*g_menu_run)(in_state *st, in_button b);
 static inengine g_in;
 static void (*g_battery)(void);
+static void (*g_own_menu)(void);
 /* MENU's stand-in (plat_menu_as), kept for an engine made again */
 static in_button g_menu_as = IN_NONE;
 
@@ -413,6 +431,12 @@ void plat_in_battery(void (*fn)(void))
 	g_in.battery = fn;
 }
 
+void plat_in_own_menu(void (*fn)(void))
+{
+	g_own_menu = fn;
+	g_in.own = fn;
+}
+
 /* The engine for the profile in force: the host build's can change with
  * --device before the first poll */
 static inengine *engine(void)
@@ -420,6 +444,7 @@ static inengine *engine(void)
 	if (g_in.p != plat_profile()) {
 		g_in.take = g_menu_take;
 		g_in.battery = g_battery;
+		g_in.own = g_own_menu;
 		ie_init(&g_in, plat_profile());
 		g_in.menu_as = g_menu_as;
 	}
@@ -524,6 +549,13 @@ void plat_menu_as(in_button as)
 void plat_menu_forget(void)
 {
 	ie_forget(engine());
+}
+
+void plat_flushed_up(in_button b)
+{
+	if (b != IN_POWER) return;
+	powerhold_let_go(&g_power);
+	power_pill();
 }
 
 static bool g_menu_again;
@@ -764,14 +796,6 @@ static char **child_environ(const char *const envkv[])
 	return out;
 }
 
-/* The launcher's slice of a game run the slow way (plat_run_on_tick), and
- * a stop asked of it (plat_run_stop) */
-static void (*run_tick)(void);
-static volatile bool run_stop;
-
-void plat_run_on_tick(void (*fn)(void)) { run_tick = fn; }
-void plat_run_stop(void) { run_stop = true; }
-
 int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 {
 	pid_t pid;
@@ -780,7 +804,6 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 
 	if (!env) return -1;
 	run_power_pressed = false;
-	run_stop = false;
 	pid = fork();
 	if (pid < 0) { free(env); return -1; }
 	if (pid == 0) {
@@ -811,7 +834,6 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 		if (r == pid) break;
 		if (r < 0) return -1;
 		usleep(100 * 1000);
-		if (run_tick) run_tick();
 		if (device_power_pressed() && ms_since_term < 0) {
 			run_power_pressed = true;
 			kill(pid, SIGTERM);
@@ -821,13 +843,6 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 		 * the screen and nothing stops it for a lock. Taken, so it is not
 		 * a lock on the screen after it (a hold still turns it off) */
 		(void)plat_power_clicked();
-		/* A quit asked from the launcher's own channel (px2-open): ended as
-		 * a power press ends it, TERM and its state written, but not taken
-		 * for one */
-		if (run_stop && ms_since_term < 0) {
-			kill(pid, SIGTERM);
-			ms_since_term = 0;
-		}
 		if (ms_since_term >= 0) {
 			ms_since_term += 100;
 			if (ms_since_term > 3000) {

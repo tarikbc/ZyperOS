@@ -407,7 +407,7 @@ static void the_storage(void)
 {
 	char shared[300], zroot[300], f[1200], d[1200];
 	st_paths sp;
-	st_systems ss = { { "Nintendo DS" }, 1, NULL };
+	st_systems ss = { .folders = { "Nintendo DS" }, .n = 1 };
 	st_game_in g = { "Nintendo DS", "NDS", "dsperate", "nds|zip", "Chrono Trigger (USA).zip",
 	                 "Chrono Trigger (USA)", false, 0, 0 };
 	st_game_size gz;

@@ -30,6 +30,16 @@ typedef struct {
 	bool crashed;
 } game_page_state;
 
+/* What is said of game `g` of system `owner` beside its name, read from the
+ * card and the libraries now: its play time, whether it resumes, its
+ * achievements, the firmware it lacks, its cheats. Files are opened, so once
+ * the cursor rests on it and never in a frame. */
+void game_facts_read(app *a, int owner, const game_entry *g, game_page_state *p);
+/* Its first part, what the game is to its player: the play time, whether it
+ * resumes, the achievements. The play time is stats_summarize's of STATS_ALL,
+ * the caller's to have run, once for many games: it reads every session. */
+void game_facts_mine(app *a, int owner, const game_entry *g, game_page_state *p);
+
 /* Zyper in the cheer, posed by the rig at the cheer's clock */
 typedef struct { zr_rig z; unsigned now; } cheer_ctx;
 
@@ -42,6 +52,10 @@ typedef struct {
 	 * up_notice_watch; the last start's restart, lastboot_watch): its two
 	 * lines and no thermometer; "" for the heat */
 	char     line1[160], line2[256];
+	/* The last start's restart has a key (DESIGN.md 11.70): a row under
+	 * its lines, X and Report a Bug, and he waits for a press in place of
+	 * hold-heat (heatpop_away, from the home's keys) */
+	bool     key, wait;
 } heatpop_state;
 
 /* What main.c uses of it; each is described where it is defined */
@@ -98,6 +112,8 @@ bool libpop_drawn(void);
 void libpop_shot(app *a, unsigned up_at, unsigned now);
 void heatpop_show(unsigned now);
 void heatpop_draw(app *a, unsigned now);
+/* A press while he waits with his key row (the restart's): he goes */
+void heatpop_away(unsigned now);
 /* Zyper's bubble saying the last start's restart (src/lastboot.h), after
  * heatpop_show */
 void lastboot_bubble(const lastboot *lb);

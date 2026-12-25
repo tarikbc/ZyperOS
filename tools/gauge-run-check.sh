@@ -13,8 +13,10 @@
 # Per board, by the light's node: the R36S's tree names its two colours
 # (led-high-color red, led-low-color green), so the setting's "one=red"
 # (LED Lights' Color) makes it red at rest, from the start, and each part
-# the other colour; the clone trees' one red LED names none, so it stays
-# dark at rest whatever the card says. Linux only: signalfd, netlink.
+# the other colour, and "one=off" is green, as its line has no dark; a clone
+# tree whose red LED names nothing stays dark at rest whatever the card says;
+# and the trees whose light can go dark (led-goes-dark) are dark at rest on
+# "one=off", each part as ever. Linux only: signalfd, netlink.
 #
 # sh tools/gauge-run-check.sh GAUGE_SRC BOARD_FILE
 set -u
@@ -57,7 +59,8 @@ grep -v '^#' "$R/etc/default/gauge" | grep -q '=/sys\|=/mnt' && bad "a path in t
 # names one
 tree() { printf '%s\0' "$2" > "$L/device/of_node/led-1/$1"; }
 two() { tree led-high-color red; printf 'green\0blue\0' > "$L/device/of_node/led-1/led-low-color"; }
-none() { rm -f "$L/device/of_node/led-1/led-high-color" "$L/device/of_node/led-1/led-low-color"; }
+none() { rm -f "$L/device/of_node/led-1/led-high-color" "$L/device/of_node/led-1/led-low-color" "$L/device/of_node/led-1/led-goes-dark"; }
+dark() { : > "$L/device/of_node/led-1/led-goes-dark"; }   # a boolean property is an empty file
 battery() { echo "$1" > "$T/sys/battery/capacity"; echo "$2" > "$T/sys/dc/online"; echo "$3" > "$T/sys/battery/status"; }
 setting() { echo "$1" > "$T/card/side-lights"; }
 light() { cat "$L/brightness"; }
@@ -86,6 +89,12 @@ battery 60 0 Discharging; setting "$NEW"; hup
 becomes 0 && ok "Color back on Green: green" || bad "back to green: \"$(light)\", not 0"
 stop
 [ "$(light)" = 0 ] && ok "green at rest, stopped: it leaves green" || bad "stopped green: \"$(light)\""
+setting "$NEW one=off"; battery 40 1 Charging
+start
+becomes 1 && ok "a card that says Off, from a board that has it: red while it charges" || bad "one=off, charging: \"$(light)\", not 1"
+battery 60 0 Discharging; hup
+becomes 0 && ok "and green at rest: this line has no dark" || bad "one=off: \"$(light)\", not 0"
+stop
 setting "$NEW one=red"
 start
 becomes 1 && ok "the card says Red at the start: red from the gauge's start" || bad "start on red: \"$(light)\", not 1"
@@ -117,7 +126,7 @@ stop
 
 echo "the R36 Ultra's tree: red and blue, each an LED of its own"
 mkdir -p "$B"; printf x > "$B/brightness"
-tree led-high-color red; tree led-low-color blue; setting "$NEW"
+tree led-high-color red; tree led-low-color blue; dark; setting "$NEW"
 blue() { i=0; while [ $i -lt 40 ] && [ "$(cat "$B/brightness")" != "$1" ]; do sleep 0.05; i=$((i + 1)); done; [ "$(cat "$B/brightness")" = "$1" ]; }
 start
 becomes 0 && blue 1 && ok "at rest: the blue lit, the red dark" || bad "at rest: red \"$(light)\", blue \"$(cat "$B/brightness")\""
@@ -128,12 +137,50 @@ becomes 1 && blue 0 && ok "Color on Red: the red lit at rest" || bad "one=red: r
 stop
 setting "$NEW"; start; becomes 0; stop
 [ "$(light)" = 0 ] && blue 1 && ok "stopped: the blue stays" || bad "stopped: red \"$(light)\", blue \"$(cat "$B/brightness")\""
+both() { becomes "$1" && blue "$2" && ok "$3" || bad "$3: red \"$(light)\", blue \"$(cat "$B/brightness")\", not $1 and $2"; }
+setting "$NEW one=off"; start
+both 0 0 "Color on Off: both dark from the gauge's start"
+battery 40 1 Charging; hup
+both 1 0 "Off, it charges: the red"
+battery 100 1 Full; hup
+both 0 1 "Off, full on the charger: the blue"
+battery 60 0 Discharging; hup
+both 0 0 "Off, unplugged: dark again"
+setting "$NEW"; hup
+both 0 1 "Color back on Blue: the blue at once"
+setting "$NEW one=off"; hup
+both 0 0 "and Off again: dark at once"
+stop
+both 0 0 "Off, stopped: it leaves both dark"
+
+echo "a Y3506's tree: the blue alone named, the red not known to light"
+none; tree led-low-color blue; dark; setting "$NEW"; start
+both 0 1 "at rest: the blue"
+battery 40 1 Charging; hup
+both 1 0 "it charges: the red line up, the blue dark"
+setting "$NEW one=off"; hup
+both 1 1 "Off, it charges: the blue lit too, so the part shows on the light that is sure"
+battery 60 0 Discharging; hup
+both 0 0 "Off, unplugged: dark"
+setting "$NEW one=red"; hup
+both 0 1 "a card that says Red: the blue, as it ships"
+stop
 none; rm -r "$B"
+
+echo "a clone's tree: the red alone named, on a line that goes dark"
+tree led-high-color red; dark; setting "$NEW"; start
+becomes 0 && ok "a new card: dark at rest" || bad "red alone: \"$(light)\", not 0"
+setting "$NEW one=red"; hup
+becomes 1 && ok "Color on Red: red at rest" || bad "red alone, one=red: \"$(light)\", not 1"
+setting "$NEW one=off"; hup
+becomes 0 && ok "Off: dark" || bad "red alone, one=off: \"$(light)\", not 0"
+stop
+none
 
 echo "a tree that names one colour only"
 tree led-high-color red; setting "$NEW one=red"
 start
-becomes 0 && ok "not two colours: dark at rest" || bad "one colour named: \"$(light)\", not 0"
+becomes 0 && ok "not two colours, nor a light said to go dark: dark at rest" || bad "one colour named: \"$(light)\", not 0"
 stop
 
 if [ $fails -gt 0 ]; then

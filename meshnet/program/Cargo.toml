@@ -1,0 +1,31 @@
+# The program: ../main.rs with libtelio, Nord's own library. Its lock file began
+# as libtelio 6.2.6's, so every crate is at the version Nord builds with.
+[package]
+name = "zyper-meshnet"
+version = "0.0.0"
+edition = "2018"
+license = "GPL-3.0-only"
+publish = false
+
+# Not one of libtelio's own workspace, inside which the image builds it
+[workspace]
+
+[[bin]]
+name = "zyper-meshnet"
+path = "../main.rs"
+
+[dependencies]
+base64 = "0.22"
+reqwest = { version = "0.12.23", default-features = false, features = ["json", "blocking", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Without its one default feature: the error notices of Nord's VPN servers
+# (ENS), which Meshnet has no use for
+telio = { git = "https://github.com/NordSecurity/libtelio.git", tag = "v6.2.6", default-features = false }
+
+# As libtelio's own release, and with no symbols
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "symbols"

@@ -13,4 +13,6 @@ CHECKS += check-crashlog
 #| and the kernel's time at its last line; the report's name with it; U-Boot's `zyreset=chip` a W; and
 #| the start's marker on the card (made at every start, C1, a line for each step): one left by a start
 #| whose RAM was lost is a report with its last step and no time, one the home removed or a console
-#| that ends in a restart or power-off says nothing
+#| that ends in a restart or power-off says nothing; and the RK817's reason for the
+#| start (its driver's "on 0x14"): the reset line pulled low, RESET or a dip of the power, is an E,
+#| the chip's own watchdog (0x04) a W, and a start by POWER or a charger neither

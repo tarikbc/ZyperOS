@@ -2,10 +2,16 @@
 # The BatleXP G350's boot.scr tail: board/zyperos/boot-slots.cmd with panel
 # overlay application (zy_panel=, overlays/mipi-panel.dtbo, or
 # zy_panel_default) and optional zy_audio= override.
-load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image
+# zy_files: as board/zyperos/boot-slots.cmd says
+setenv zy_files
+if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image; then setenv zy_files 1; fi
 if test -n "${zy_dtb}"; then
-	load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/${zy_dtb}
 	setenv zy_fdt ${fdt_addr_r}
+	if load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/${zy_dtb}; then
+		echo "boot: slot ${slot}, ${zy_dtb}"
+	else
+		setenv zy_files
+	fi
 else
 	setenv zy_fdt ${fdtcontroladdr}
 fi
@@ -34,4 +40,6 @@ if test -n "${zy_audio}"; then setenv zy_audio_arg zyaudio=${zy_audio}; fi
 setenv zy_reset_arg
 if test -n "${zy_reset}"; then setenv zy_reset_arg zyreset=${zy_reset}; fi
 setenv bootargs "root=${zy_root}${zy_part} ${zy_args} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme} ${zy_charge_arg} ${zy_audio_arg} ${zy_test} ${zy_reset_arg}"
-booti ${kernel_addr_r} - ${zy_fdt}
+if test -n "${zy_files}"; then
+	booti ${kernel_addr_r} - ${zy_fdt}
+fi

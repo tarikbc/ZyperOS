@@ -227,12 +227,12 @@ typedef struct device_profile {
 	 * tester has seen them lit one by one). */
 	bool rgb_lights;
 	const dev_light_zone *light_zones;
-	/* Or one LED that shows one colour while its line is high and another
-	 * while it is low, never dark (the R36S's red and green on gpio2 PB5,
-	 * plastron's gauge's ONE_LIGHT, lights_one): LED Lights' page has Color,
-	 * the colour at rest, where the board's device tree names both colours
-	 * on the LED's node (src/sidelights.h, side_one_read), so not on the
-	 * clone boards, whose tree gives their one red LED none. */
+	/* Or one light (plastron's gauge's ONE_LIGHT, lights_one): the R36S's
+	 * red and green on gpio2 PB5, one colour while the line is high and
+	 * the other while it is low, never dark. LED Lights' page has Color,
+	 * the light at rest, by what the board's device tree says on the LED's
+	 * node (src/sidelights.h, side_one_read): its colours, and Off on the
+	 * boards of the family whose light can go dark. */
 	bool one_light;
 	dev_wifi wifi;
 	/* The chip's thermal zones by their type, as its device tree names
@@ -276,7 +276,12 @@ typedef struct device_profile {
 	 * lines, worn when the panel comes up at its mode (plat_profile_panel).
 	 * The R46H's board HL-R46H-V22, 640x480, beside its V20's 1024x768:
 	 * one case, one name, one aspect, so the canvas laid out before the
-	 * panel is known stays the same. NULL for one panel. */
+	 * panel is known stays the same. The R36S's clone board with a 720x720
+	 * panel (the R36 Ultra's), beside its 640x480: another aspect, so the
+	 * launcher makes its canvas again when it wears the twin
+	 * (src/device/pixel2.c). A handheld with boards of three panels has the
+	 * third as the twin's own twin (the R36S's: the R36 Ultra X's
+	 * 1024x768). NULL for one panel, and for the last. */
 	const struct device_profile *panel_twin;
 	/* The same profile with a physical Fn key, if the board declares it. */
 	const struct device_profile *joypad_fn;
@@ -309,7 +314,7 @@ bool plat_profile_select(const char *id);
 bool plat_profile_from_cmdline(const char *line);
 bool plat_profile_boot(void);
 /* The panel came up at `w` x `h` (as it scans): where the profile in force
- * has a panel_twin with that mode and is not that mode itself, wear the
+ * has a panel_twin (or that one has) with that mode and is not that mode itself, wear the
  * twin, so the screen's facts are the board's (its pixels in the log
  * pack's facts, the display's page, the shots' cells). True when it did.
  * The handheld is the one the boot named; its panel only picks which of
