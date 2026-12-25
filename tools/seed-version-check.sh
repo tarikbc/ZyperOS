@@ -25,7 +25,7 @@ mkdir -p "$D/card/ZyperOS" || exit 1
 # The same range post-build.sh evals
 VOF='/^version_of()/,/^}/p'
 sed -n "$VOF" "$INIT" > "$D/version_of.sh"
-sed -n -e '/^start_once() {$/,/^}$/p' -e '/^newer_seed() {$/,/^}$/p' "$INIT" > "$D/newer_seed.sh"
+sed -n -e '/^start_once() {$/,/^}$/p' -e '/^too_new() {$/,/^}$/p' -e '/^newer_seed() {$/,/^}$/p' "$INIT" > "$D/newer_seed.sh"
 grep -q '^version_of() {' "$D/version_of.sh" || { echo "FAIL no version_of in $INIT"; exit 1; }
 grep -q '^newer_seed() {' "$D/newer_seed.sh" || { echo "FAIL no newer_seed in $INIT"; exit 1; }
 for b in px2 brick; do
@@ -91,6 +91,8 @@ seed() {
 	fi
 	rm -f "$D/card/ZyperOS/VERSION"
 	[ "$2" = none ] || printf '%s\n' "$2" > "$D/card/ZyperOS/VERSION"
+	rm -f "$D/card/ZyperOS/MIN-SYSTEM"
+	[ -z "${3:-}" ] || printf '%s\n' "$3" > "$D/card/ZyperOS/MIN-SYSTEM"
 	(
 		CARD=$D/card
 		. "$D/version_of.sh"
@@ -99,8 +101,8 @@ seed() {
 	) 2>/dev/null || echo died
 }
 want() {
-	got=$(seed "$2" "$3")
-	[ "$got" = "$1" ] || fail "image $2 over card $3: want $1, got $got"
+	got=$(seed "$2" "$3" "${4:-}")
+	[ "$got" = "$1" ] || fail "image $2 over card $3${4:+, which needs system $4}: want $1, got $got"
 }
 want copy 1.1.0-test.1 1.0.6
 want copy 1.1.0-rc.1 1.0.6
@@ -118,6 +120,15 @@ want keep 1.1.0-test.1 1.1.0-rc.1
 want keep 1.0.6 1.1.0-rc.1
 want keep none 1.0.6
 want keep x 1.0.6
+# A newer folder that needs a newer system than the image's: by the three
+# numbers alone, as update/apply.sh, and never the image's own version again
+want copy 1.1.3 1.2.1 1.2.0
+want copy 1.1.3 1.2.1 1.2.0-rc.1
+want keep 1.1.3 1.2.1 1.1.3
+want keep 1.1.3-rc.1 1.2.1 1.1.3
+want keep 1.1.3 1.2.1 x
+want keep 1.1.3 1.1.3 1.2.0
+want keep none 1.2.1 1.2.0
 
 if [ "$fails" -gt 0 ]; then
 	echo "check-seed-version: $fails failed"

@@ -1,6 +1,6 @@
 {
  "What a finished port looks like in the repository: the R36S's own files, from its kernel to its row in the installer, with what each one holds and the...": "完成した移植がリポジトリ内でどうなるかを、R36S のファイルで示します。カーネルからインストーラーの項目まで、各ファイルの中身と、それを書くステップをまとめます。",
- "What a finished port looks like in the repository: the R36S's own files, from its kernel to its row in the installer, with what each one holds and the step that writes it. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#the-pieces-and-where-each-one-lives\">The pieces, and where each one lives</a> is the same list for any handheld.": "完成した移植がリポジトリ内でどうなるかを、R36S のファイルで示します。カーネルからインストーラーの項目まで、各ファイルの中身と、それを書くステップをまとめます。どの携帯ゲーム機にも当てはまる同様の一覧は、<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#the-pieces-and-where-each-one-lives\">構成要素とその場所</a>にあります。",
+ "What a finished port looks like in the repository: the R36S's own files, from its kernel to its row in the installer, with what each one holds and the step that writes it. <a href=\"/docs/porting/adding-a-handheld/#the-pieces-and-where-each-one-lives\">The pieces, and where each one lives</a> is the same list for any handheld.": "完成した移植がリポジトリ内でどうなるかを、R36S のファイルで示します。カーネルからインストーラーの項目まで、各ファイルの中身と、それを書くステップをまとめます。どの携帯ゲーム機にも当てはまる同様の一覧は、<a href=\"/docs/porting/adding-a-handheld/#the-pieces-and-where-each-one-lives\">構成要素とその場所</a>にあります。",
  "The least a handheld has": "携帯ゲーム機に最低限必要なもの",
  "The launcher&#x27;s side": "ランチャー側",
  "Games": "ゲーム",

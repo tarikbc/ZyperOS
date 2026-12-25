@@ -362,6 +362,12 @@ marks. Measured on an M3 against Lexend (2026-11-07): 1 ms to open the eight
 sizes, 0.5 MB more memory, and a new line of Chinese about six times
 Lexend's time the first time it is drawn, then cached like any line.
 
+Lexend has no Korean either. **한국어** is drawn in **Noto Sans KR**:
+`ko-menu.ttf` (Regular) and `ko-title.ttf` (Bold) beside `menu.ttf`,
+`design/tools/korean-font.py`'s cuts with every modern Hangul syllable and
+the Korean characters ZyperOS writes, about 3 MB a weight
+(`design/fonts/KOREAN.md`, `design/fonts/OFL-NotoSansKR.txt`).
+
 Four characters no face here has are drawn as shapes, wherever they come
 from: the arrows **←**, **↑**, **→** and **↓** (U+2190 to U+2193), in the
 text's color at a capital's height, as the PlayStation's faces are
@@ -1616,6 +1622,14 @@ Down on the home's Spotlight and Gallery and on the cover row, a group or a
 letter at a time), and the keyboard's grid. *(2026-12-12; the game lists
 2026-12-13: any list held goes faster the same way, so Storage's held
 letter and five-row steps are gone.)*
+
+**The cursor stays on its row.** A row of MENU that comes or goes above it
+(Wi-Fi's, as an adapter starts) moves the cursor with its row, so A never
+opens another one; where its own row goes, it keeps its place. The Wi-Fi
+screen's networks and Bluetooth's devices the same, each list read again as
+the screen is open: A joins or pairs, and X forgets, the one it is on. So do
+the menus of MP4 and of a system, Sync's Devices, and Storage, where a page
+opened from the card comes back to its own row though the sizes moved it.
 
 **A list's page goes by the same rule.** Where L1 and R1 page a list - the
 shelf's list (11.39) and grid (11.47), the home's Grid (11.1), the
@@ -2993,7 +3007,7 @@ it has priority for direct volume or brightness feedback.
   address yet), the whole fan in **text-dim**, crossed by a 5-unit slash cut
   4 units out of it. Off, or no radio (a Pixel 2 with no adapter): no mark.
 - **Private Network**, 30 wide, directly left of the fan and right of the
-  headphones, while it is on (11.88): three devices, discs of radius 4.75,
+  headphones, while it is on (11.98): three devices, discs of radius 4.75,
   each joined to both others by a 3-unit line. In **text-soft** connected; in
   **track**, as the fan's unlit arcs, while it connects and while it waits
   for the battery or to cool down; in **warning** when it could not connect,
@@ -4081,7 +4095,10 @@ meanwhile. Turned on it says so once, as SSH over Wi-Fi's message does:
 "While this is on, USB is only for the computer: no Wi-Fi adapter, DAC or
 Link Cable. Use a USB-A to USB-C cable." *(My picks in the USB SSH lab,
 2026-12-19: the Developer page, SSH over USB, a message once, kept until
-turned off.)*; a rule; then up to three
+turned off.)* While it is on and no Wi-Fi radio is seen, MENU > Connections
+keeps its Wi-Fi row, live, its value "Turn off SSH over USB first": A opens
+this page with the cursor on SSH over USB, and B comes back to the row, which
+is Wi-Fi's own again once an adapter is up, or gone with none in the port; a rule; then up to three
 full-width **text-dim** lines, left-aligned: what to type (`ssh root@<address>`,
 the address first as Wi-Fi File Transfer has it, then over Wi-Fi
 `ssh root@zyperos.local`, or on the cable "Password: x7k4mq2d"), the keys
@@ -4124,9 +4141,11 @@ demand (`usb_port.host_demand`), the Wi-Fi card sets its steps in **chrome** so
 five single-line steps fit cleanly (Open Settings > Connections, Turn on USB
 Accessories, Plug in the Wi-Fi adapter, Press Y, Open the address it shows), and
 its foot reads "Turn USB Accessories on first." while USB Accessories is off
-and "Plug in the Wi-Fi adapter first." once it is on. The Brick's words are its
-own (a cable that links when a computer is on it, Wi-Fi built in). Nothing on
-it moves by itself.
+and "Plug in the Wi-Fi adapter first." once it is on.While SSH over USB (11.36) keeps the port
+for a computer, an adapter in it has no power and is never seen, so Wi-Fi's
+line is "Turn off SSH over USB first." The Brick's words are its own (a cable
+that links when a computer is on it, Wi-Fi built in). Nothing on it moves by
+itself.
 
 When games arrive (the transfer screen closes and rescans, or Roms/ changes
 by any other way, which it looks at every two seconds), the home becomes
@@ -4633,9 +4652,18 @@ chip passes 85 C in about 2 min 20 s, and the kernel then holds its CPU at
 1008 MHz about half the time; the GPU has one step there, so only the CPU
 slows. The row trades heat for that speed. Only where the profile names
 such a trip (`throttle`, src/throttle.h): every RK3326 handheld, whose trees
-all take px30.dtsi's zones. Not on the TrimUI handhelds or the RG35XX SP,
-whose trees slow their chips at other trips (the Brick's at 58 and 63 C,
-its critical trip at 90 C).
+all take px30.dtsi's zones, and *(2026-12-24)* the TrimUI handhelds, where
+the choices stay at or under the tree's own trip, never over it, from the
+lowest as everywhere (Right is higher), the tree's own the last: 58 and
+63°C on the Brick and Brick Pro (the A133P's trip 1 of cpu_thermal_zone;
+58 C has no cooling map, 90 C is critical; no 53°C until a tester has read
+a Brick's chip on the home and in a game, as a warmer one would sit at its
+lowest CPU step, menus too), 70, 75 and 80°C on the Smart Pro (70 C no
+map, 110 C critical), 60, 65 and 70°C on the Smart Pro S (its three zones'
+70 C trip, 105 C critical), the tree's own until the player picks; the
+same note is true of them. "Getting hot" stays at 85 C there
+whatever the row says (`warn_c`): at 63 C it would come up in normal play
+and worry a player for nothing. Not on the RG35XX SP, a volunteers' port.
 
 ### 11.24 A battery too low to start
 A start at 2% or less off the charger (BATT_EMPTY_PCT, where a game already
@@ -6138,7 +6166,7 @@ name), the label **text-dim** and the value **text-soft** in **meta**; at
 them; and B's hint at the foot (720) as Flash Drive's: "close", "keep going
 or stop" while files move, "hide" while it closes after the file on its
 way. Either line slides where it is too long. The In / out row is gone: the
-tiles say it. Play after this file's wait (11.23) is the same page, its
+tiles say it. Play After This File's wait (11.23) is the same page, its
 heading the screen's name and "Finishing Tobu Tobu Girl.gb..." where the
 news is, B "back to the shelf". On the hotspot the code goes and the heading
 is the network and its password over the PIN, for another phone to join;
@@ -7978,7 +8006,7 @@ decoding; then the covers in sight come first. Before a game starts the grid
 lets go of all but the rows in sight, so the game has that memory; the rows
 ahead are asked for again when the grid is back. The row keeps eight.
 
-### 11.88 Private Network
+### 11.98 Private Network
 
 *(My picks, 2026-12-20 to 2026-12-22, in the Private Network lab.)* The
 handheld joins the private network the player already has, so their computer,
@@ -8133,7 +8161,7 @@ for the program, the images' parts), `check-menus` (the row), and
       which is part of the mark and is sized from the glyph; nothing
       truncated.
 - [ ] A host shot of it in each theme (`--shot ... --theme light|dark`).
-- [ ] Every word from `res/strings`, in all five languages, and its shot in
+- [ ] Every word from `res/strings`, in all ten languages, and its shot in
       `check-i18n-shots` (`--lang CODE`), the pseudo-locale's (`--lang xx`)
       looked at.
 - [ ] If it adds a pattern, the pattern is added here.
@@ -8195,8 +8223,12 @@ when its change lands.
   in when Auto passes 7:00 or 19:00: the launcher waits for the fallback
   without asking the clock, so `/tmp/zyperos-theme` is not written again
   until it is back.
-- The loading loop's frames (design/tools/genloading.py, tarikbc/ZyperOS#6) are
-  drawn for a dark ground; Beard needs them with Zyper's shadow (section 10).
+- The loading loop has a set of frames for each theme (design/tools/genloading.py,
+  tarikbc/ZyperOS#6): Salt & Pepper's, and Beard's with Zyper's shadow
+  (section 10) in `design/illustrations/loading/light/`. Only Salt & Pepper's
+  is on the card: the loop over a paused game is drawn in it in either theme
+  (mk/payload.sh says why). Beard's set is for the loop on a port's loading
+  screen, which is the point on Zyper's loop below.
 - The keyboard's press pop of 11.5 is not built; it comes with motion. Its
   sounds are (section 9).
 - The shelf's menus draw about 849 wide in Lexend, not 5's 800: "Audio
@@ -8242,10 +8274,10 @@ File Transfer 2 lab)*:
   "B: Close".
 - **B while files move** asks, in three tiles as Computer Connected (11.18),
   heading **Files are still moving**, "Receiving Tobu Tobu Girl.gb" under the
-  rule: **Keep going** (two arrows: the screen goes and the files keep moving
-  behind the shelf), **Stop after this file** (a page with a tick: nothing
+  rule: **Keep Going** (two arrows: the screen goes and the files keep moving
+  behind the shelf), **Stop After This File** (a page with a tick: nothing
   new starts, the browser is told, and File Transfer closes once the file on
-  its way is in) and **Cancel now** (a ring crossed: closed at once; the file
+  its way is in) and **Cancel Now** (a ring crossed: closed at once; the file
   that was half written is a `.part` file, deleted with its connection, and
   never shows on the shelf as a broken game). Under the tiles, what the
   focused one does; button hints (11.4) "< > Move   A Choose   B Keep Going".
@@ -8266,14 +8298,14 @@ File Transfer 2 lab)*:
   for the page to go on from (`GET /api/upload`, `src/hare.c`), the Now row
   says "paused: NAME" and the Download tile keeps its bar where the file
   stopped. For the 10 minutes the page waits for the handheld it counts as a
-  file still moving (B asks, Auto Off waits); Cancel now drops it, and a part
+  file still moving (B asks, Auto Off waits); Cancel Now drops it, and a part
   nobody goes on with goes after 30 minutes. The page says **Waiting for the
   handheld** with what is kept and **Stop sending**, then "Connection back.
   Going on from 58%.", or after 10 minutes with no answer **Try again**.
-- **A game** while files move asks first, in the same tiles: **Not now**
-  (back to the shelf), **Play after this file** (a wait on the news's page,
+- **A game** while files move asks first, in the same tiles: **Not Now**
+  (back to the shelf), **Play After This File** (a wait on the news's page,
   11.35, "Finishing Tobu Tobu Girl.gb...", then the game) or **Cancel and
-  play**. With nothing
+  Play**. With nothing
   moving, File Transfer closes for the game and a one-line message says so
   (11.8): "File Transfer closed for the game." A game takes the loop that
   moves the files, and a port restarts the launcher, so the two never run
@@ -8349,7 +8381,7 @@ The art, where it comes from and what holds it:
 |---|---|---|---|---|
 | `design/systems/system-icons` | `design/systems/original/animations` | `make system-art` (`design/tools/systemart.py`, which writes `src/systemart_data.h` too) | `src/home.c`, Storage, File Transfer's page | `check-systemart` |
 | Zyper's pictures | `design/tools/zyperdef.py` | `design/tools/genzyper.py`: `src/zypermark.h`, `design/brand/`, `res/web/*.svg`; `installer/tools/icons.sh`, `design/tools/site-art.sh` | `src/zyperhead.c`, `src/zyperdraw.c`, `src/noticeart.c` | `checkmark`, `check-zyperhead`, `check-zyper` |
-| `design/fonts` | Lexend; Noto Sans SC and JP | as they come; `make cjk-font` | `ui_init`, `ui_fonts_for` (`DS_FONT_*`) | |
+| `design/fonts` | Lexend; Noto Sans SC, JP and KR | as they come; `make cjk-font`; `design/tools/korean-font.py` | `ui_init`, `ui_fonts_for` (`DS_FONT_*`) | |
 | `design/sounds` | `design/tools/designdef.py`'s voices | `make sounds` | `src/uisound_out.c` | `check-sounds` |
 | `design/illustrations/loading` | `design/tools/zyperdef.py` | `design/tools/genloading.py` | plastron's splash, once Zyper's loop lands (14) | `check-genloading`, by hand |
 | `design/illustrations/boot/first-start` | `design/tools/zyperdef.py`, `res/strings` | `design/tools/genfirststart.py` | plastron's splash | `check-genfirststart`, by hand (its text needs Pillow with Raqm) |
@@ -10764,7 +10796,7 @@ game)*. The same Reset two more ways, neither one asking a core:
   and those picks, values and all, are not the ones the player kept after
   this question last time. The question says what happened and never why,
   as a missing BIOS or a damaged game stops a start too: heading **Reset
-  Core Settings**, "The game stopped before it started. Put back the default
+  Core Settings**, "The game closed before it could start. Put back the default
   core settings for every Dreamcast game?", **Cancel** first (the cursor on
   it, B gives it), **Reset** in **warning**. Reset forgets the picks as the
   menu's row does. Cancel keeps them and a print of them
@@ -13809,9 +13841,12 @@ Wi-Fi. It turns Wi-Fi on and joins the saved network as Splore's question
 does (`wifi_join_saved`, 15 s at most), or with none saved opens MENU >
 Wi-Fi's list; online, the logs go as above. Not Now, no network joined, the
 phone's data declined, or no radio at all: the same pack is saved on the
-card, `zyperos-logs.tar.gz` in its top folder, one file replaced each time,
-and beside it in the handheld's folder `report-logs.txt`, the code's link
-(src/reportsend.h's `reportsend_save`). It is made on the pack's thread and
+card, `zyperos-logs.tar.gz` in the folder `ZyperOS/logs`, one file replaced
+each time, and in the handheld's folder `report-logs.txt`, the code's link
+(src/reportcard.h). One an older version left at the card's top moves there
+ten seconds into a start, as does one in the ZyperOS folder a System Update
+set aside; the newest is kept, and half of one from a power cut at the top
+goes. It is made on the pack's thread and
 copied to the card there, a temporary renamed into place (src/atomic.h);
 leaving the screen does not stop it. A pack made now keeps the bug's logs
 however often the handheld restarts before they reach the Board. Then **X**
@@ -13822,8 +13857,9 @@ radio **USB File Transfer** while File Transfer has its way over the cable
 through the computer and opens the form with its ticket; once the Board has
 it the page asks the handheld to remove its copy, and back on this screen
 the line is **Logs sent**. **What It Sends** says **Logs**
-`zyperos-logs.tar.gz`, the file to find on the card (a row: the panel holds
-five and no more on an R36S family card with a Last Restart code).
+`ZyperOS/logs`, the folder to find them in on the card (a row: the panel
+holds five and no more on an R36S family card with a Last Restart code; the
+folder alone, as with the file's name it is wider than the panel).
 
 **What It Sends** (Y): a panel of rows, read-only as About's pages, no
 legend: **Handheld** (the profile's name), **Board** (where the kernel names
@@ -13835,8 +13871,10 @@ B or Y goes back; the logs go on meanwhile.
 on Y, **back** on B, **reward** when the Board has the logs.
 
 **Checks.** `check-reportlink`: the link, its values, the code's size, the
-kernel line's board, the Board's ticket. `check-menus`: the row, after
-About ZyperOS, live, plain. The i18n shots `report-off`, `report-sending`,
+kernel line's board, the Board's ticket. `check-reportcard`: the logs on
+the card, on a full one and one taken out, and an older copy moved.
+`check-menus`: the row, after About ZyperOS, live, plain. The i18n shots
+`report-off`, `report-sending`,
 `report-sent`, `report-failed`, `report-limit`, `report-what`,
 `report-saving`, `report-saved`, `report-saved-wifi`, `report-not-saved`,
 `report-what-card` and the questions `ask-report-metered` and

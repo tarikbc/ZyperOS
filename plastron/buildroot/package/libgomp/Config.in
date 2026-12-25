@@ -1,0 +1,20 @@
+config BR2_PACKAGE_LIBGOMP
+	bool "libgomp"
+	depends on !BR2_STATIC_LIBS
+	depends on BR2_TOOLCHAIN_BUILDROOT
+	depends on !BR2_GCC_ENABLE_OPENMP # the toolchain installs it then
+	help
+	  libgomp.so.1, GCC's OpenMP runtime, from the sources of the
+	  toolchain's own GCC. For programs built with -fopenmp
+	  elsewhere: some of PortMaster's ports (GZDoom in Doom Engines,
+	  Icy Tower) take it from the system.
+
+	  The library alone goes into the image: the compiler here still
+	  has no OpenMP (BR2_GCC_ENABLE_OPENMP builds the whole
+	  toolchain again), no omp.h and nothing in staging, so no
+	  package built here finds it.
+
+	  https://gcc.gnu.org/projects/gomp/
+
+comment "libgomp needs Buildroot's own toolchain w/ dynamic library"
+	depends on BR2_STATIC_LIBS || !BR2_TOOLCHAIN_BUILDROOT

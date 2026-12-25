@@ -547,6 +547,7 @@ html:not([lang="en"]) .hero-title { overflow-wrap: break-word; }
 /* A creator's picture, squared as Eric's further down the page */
 .yt-by { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; min-width: 0; }
 .yt-by img { width: 48px; height: 48px; border-radius: 10px; }
+.yt-by > :only-child { grid-column: 1 / -1; }
 .yt-by b, .yt-by span { display: block; line-height: 1.45; }
 .yt-by b { font-size: 15px; font-weight: 600; color: var(--text); }
 .yt-by span { font-size: 13px; color: var(--text-dim); }

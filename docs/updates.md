@@ -172,17 +172,32 @@ the other slot ran for one time. The system's own folder always goes in.
    came with a system (`ZyperOS/.system` has the version) goes back at the first
    start of another one, as U-Boot has gone back from its system.
 
+A folder that is off trial can lose its system too: the slot it came with was
+kept, and is given up later. The system that runs from then on takes a folder
+whose `MIN-SYSTEM` is newer than itself out at its first start: it changes
+places with `ZyperOS.prev/` when that one runs on it, as for a Roll Back, so
+nothing in it is lost (`update/result` says `failed <version>`). When it does
+not, or there is none, the image's own folder goes in, as a new system's does.
+
 **Roll Back** (one step) asks the next start to swap `ZyperOS/` and
 `ZyperOS.prev/`, so a step forward is the same again. Refused when the
 previous version is older than the image's own ZyperOS, which the init
-script would copy straight back over it. On a card with two system slots
+script would copy straight back over it, and when it needs a newer system
+than the one that runs. On a card with two system slots
 and a system in the other one, Roll Back goes to that system instead, and
 the folder goes back with it only when it is that system's own (layer 2,
 "A system update"). The request (`update/rollback`) is `<folder version>
 <system version>`. When another system starts instead, `apply.sh` drops it
 and leaves the folder as it is: the system it was for was given up, or the
 power went before `bootstate.txt` named its slot. A request without a system
-is from an updater before 1.1.3 and is taken as it was.
+is from an updater before 1.1.3 and is taken as it was. One for a version that
+`ZyperOS.prev/` does not hold any more is dropped. The request goes last:
+with the power gone at any step of the swap, the next start finishes it.
+
+Logs that Report a Bug saved in `ZyperOS/logs` do not go with the folder:
+as the step back is written down, `zyperos-update` moves the pack to the
+card's top, where every version before 1.1.3 looks for it; a later version
+moves it back into the folder at its next start.
 
 What it costs: the download is the changed files only (a launcher-only
 release is a few MB; a release that changes cores, more). The card holds up

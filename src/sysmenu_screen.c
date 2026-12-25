@@ -35,6 +35,7 @@
 #include "clock_screen.h"
 #include "collect_screen.h"
 #include "devmode.h"
+#include "devmode_screen.h"
 #include "devtools_screen.h"
 #include "report_screen.h"
 #include "testbuild_screen.h"
@@ -1063,19 +1064,20 @@ static void menu_choices(app *a, int sys, bool games)
 	}
 	g_pm_choice[PM_CHARGE] = ch_make(&P[2], CHARGE_LIMITS_COUNT, cur, false);
 	{
-		/* Slow Down At's three, the tree's own first, as Left and Right
-		 * step them (throttle_step), each with what the row is for under
-		 * it: the trade between the heat and the speed */
+		/* Slow Down At's choices, from the lowest, as Left and Right step
+		 * them (throttle_step), each with what the row is for under it:
+		 * the trade between the heat and the speed */
 		static const char *tnotes[THROTTLE_CHOICES];
-		int tree = plat_profile()->throttle.tree_c;
+		const device_profile *tp = plat_profile();
+		const int tree = tp->throttle.tree_c, step = tp->throttle.step_c, n = tp->throttle.choices;
 
-		for (i = 0; i < THROTTLE_CHOICES; i++) {
-			snprintf(P[15].buf[i], sizeof P[15].buf[i], "%d\xc2\xb0" "C", throttle_choice(tree, i));
+		for (i = 0; i < throttle_count(n); i++) {
+			snprintf(P[15].buf[i], sizeof P[15].buf[i], "%d\xc2\xb0" "C", throttle_choice(tree, step, n, i));
 			P[15].lab[i] = P[15].buf[i];
 			tnotes[i] = T(S_SYSMENU_SLOW_DOWN_NOTE);
 		}
-		cur = throttle_index(tree, g_throttle_c);
-		g_pm_choice[PM_THROTTLE] = ch_make(&P[15], THROTTLE_CHOICES, cur, false);
+		cur = throttle_index(tree, step, n, g_throttle_c);
+		g_pm_choice[PM_THROTTLE] = ch_make(&P[15], throttle_count(n), cur, false);
 		g_pm_choice[PM_THROTTLE].notes = tnotes;
 	}
 	{
@@ -2635,7 +2637,10 @@ static menu_choice g_lk_choice[LK_ROWS];
  * a row's place is the same in all three */
 static sys_ui menu_dev(void)
 {
-	return (sys_ui){ .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(), .no_sync = !sync_row_here(),
+	bool kept = dev_usb_keeps_wifi_off();
+
+	return (sys_ui){ .no_wifi = kept || !plat_has_wifi(), .wifi_port_kept = kept,
+	                 .no_bt = !plat_has_bluetooth(), .no_sync = !sync_row_here(),
 	                 .no_mesh = !mesh_row_here(),
 	                 .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
 	                 .no_developer = !dev_offered(),
@@ -2797,21 +2802,20 @@ static void look_screen(app *a)
 
 menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 {
+	const sysmenu_ctx *c = ctx;
 	int d = key == IN_RIGHT ? 1 : key == IN_LEFT ? -1 : 0;
-
-	(void)ctx;
 
 	if (a->screen == SCREEN_GAMES) {
 		/* MP4's menu is its own rows - see SM_MP4_ROWS - and which is
 		 * where depends on what its shelf shows, so the enum's row numbers
-		 * below mean nothing on it: sys_menu_mp4_rows says. Sort By goes on
+		 * below mean nothing on it: the build says (menu_bufs's id), and
+		 * the device is not asked again. An adapter that came since the rows
+		 * were drawn put Album Art above Rescan, and A was on another row:
+		 * Rescan's was Album Art's, Quit's Rescan's. Sort By goes on
 		 * to the Sort By below like any shelf's. Album Art is a dead row off
 		 * the network, and the runner does not land on dead rows. */
 		if (is_mp4(&a->sys.systems[a->sys_cursor])) {
-			sm_mp4_row ids[SM_MP4_ROWS];
-			int n = sys_menu_mp4_rows(mp4_rows_kind(), mp4_kinds() > 1,
-			                           !plat_has_wifi() && !net_internet(NULL), ids);
-			sm_mp4_row id = sel >= 0 && sel < n ? ids[sel] : SMM_COUNT;
+			sm_mp4_row id = sel >= 0 && sel < c->bufs.n_ids ? (sm_mp4_row)c->bufs.id[sel] : SMM_COUNT;
 
 			/* Quit, or X from any row (DESIGN.md 11.14): closes the menu,
 			 * and MP4 after it, as the in-game menu's Quit and its X. A is
@@ -2950,22 +2954,10 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			    : sel == SMA_VIEW ? SM_VIEW : SM_GAMES;
 		} else if (a->view[a->sys_cursor].owner)
 			sel = sel == 1 ? SM_RANDOM : sel == 2 ? SM_SORT : sel == 3 ? SM_VIEW : SM_GAMES;
-		/* And a console's rows lose Box Art on a device with no radio, which
-		 * moves Rescan Folder up one: which row is which comes from the same
-		 * list the build used. */
-		else if (!is_mp4(&a->sys.systems[a->sys_cursor])) {
-			sys_ui dev = { .no_wifi = !plat_has_wifi(), .online = net_internet(NULL),
-			               .dslang = dslang_row_shown(a, a->sys_cursor) ? "" : NULL,
-			               .pace = pacing_row_shown(a, a->sys_cursor) ? "" : NULL,
-			               .sgb = sgb_row_shown(a, a->sys_cursor) ? "" : NULL,
-			               .border = border_row_value(a, a->sys_cursor),
-			               .border_color = border_color_value(a, a->sys_cursor),
-			               .no_strength = !shader_has_strength(a->view[a->sys_cursor].shader) };
-			sm_row ids[SM_ROWS];
-			int n = sys_menu_system_rows(&dev, ids);
-
-			sel = sel >= 0 && sel < n ? (int)ids[sel] : SM_ROWS;
-		}
+		/* And a console's rows are the ones it has (its core's, its
+		 * screen's): which row is which, as the build made them. */
+		else if (!is_mp4(&a->sys.systems[a->sys_cursor]))
+			sel = sel >= 0 && sel < c->bufs.n_ids ? (int)c->bufs.id[sel] : SM_ROWS;
 		/* The core, on a shelf that lists more than one: left, right or A
 		 * steps to the next, saved at once like the display mode. The next
 		 * game launched from here runs on it. */
@@ -3111,18 +3103,20 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	}
 
 	/* The row's identity rather than its position: a device with no radio has
-	 * fewer of them, and the same list the build used says which is which. */
+	 * fewer of them, and the list the build made says which is which. The
+	 * device is not asked again: an adapter that came since the rows were
+	 * drawn would have A act on the row above. */
 	{
-		sys_ui dev = menu_dev();
-		pm_row ids[PM_ROWS];
-		int n = sys_menu_tab_rows(&dev, (pm_tab)g_tabs.at, ids);
+		const menu_bufs *m = &c->bufs;
 
 		/* L1 and R1 go round the tabs (DESIGN.md 11.3): the row each tab
 		 * is on is kept, and the cursor lands on the next tab's own */
 		if (key == IN_L1 || key == IN_R1) {
-			int dir = key == IN_R1 ? +1 : -1, k;
+			int dir = key == IN_R1 ? +1 : -1, k, n;
+			sys_ui dev = menu_dev();
+			pm_row ids[PM_ROWS];
 
-			if (sel >= 0 && sel < n) g_tab_row[g_tabs.at] = ids[sel];
+			if (sel >= 0 && sel < m->n_ids) g_tab_row[g_tabs.at] = (pm_row)m->id[sel];
 			tabs_turn(&g_tabs, dir);
 			n = sys_menu_tab_rows(&dev, (pm_tab)g_tabs.at, ids);
 			for (k = 0; k < n && ids[k] != g_tab_row[g_tabs.at]; k++) ;
@@ -3131,7 +3125,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			redraw_now();
 			return MENU_STAY;
 		}
-		sel = sel >= 0 && sel < n ? (int)ids[sel] : PM_ROWS;
+		sel = sel >= 0 && sel < m->n_ids ? (int)m->id[sel] : PM_ROWS;
 	}
 
 	/* Auto Off, on the left/right idiom Display mode uses. A step past either
@@ -3236,7 +3230,8 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	 * hot" told at once, so the chip slows at the new trip from the zones'
 	 * next reading */
 	if (sel == PM_THROTTLE && (d || key == IN_ACCEPT)) {
-		g_throttle_c = throttle_step(plat_profile()->throttle.tree_c, g_throttle_c, d ? d : 1);
+		g_throttle_c = throttle_step(plat_profile()->throttle.tree_c, plat_profile()->throttle.step_c,
+		                             plat_profile()->throttle.choices, g_throttle_c, d ? d : 1);
 		db_set_int(db_dev(), THROTTLE_KEY, g_throttle_c);
 		throttle_apply();
 		redraw_now();
@@ -3432,7 +3427,12 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	}
 	if (key != IN_ACCEPT) return MENU_STAY;
 	switch (sel) {
-	case PM_WIFI:         wifi_screen(a); break;
+	/* SSH over USB in the adapter's way: its switch, and B back here, where
+	 * the row is built from the port as it is then */
+	case PM_WIFI:
+		if (dev_usb_keeps_wifi_off()) dev_screen_at(a, DEV_ROW_USB);
+		else wifi_screen(a);
+		break;
 	/* A game from every system: the menu closes and it starts */
 	case PM_RANDOM:
 		if (!random_pick(a, true, &g_pick.shelf, &g_pick.game)) break;
@@ -3515,6 +3515,8 @@ void zyperos_menu_for(app *a, int screen)
 	st.vcolors = c.bufs.vcol;
 	/* And its choices, so an option row's A opens its list (menu_choose) */
 	st.choices = c.bufs.choice;
+	/* And which row each is, so the cursor stays on its row */
+	st.ids = c.bufs.id;
 
 	if (st.tabs) {
 		sys_ui dev = menu_dev();
@@ -3536,11 +3538,10 @@ void zyperos_menu_for(app *a, int screen)
 		st.sel_out = &c.seen;
 		g_pick.shelf = -1;
 		menu_run(a, &st, sysmenu_build, sysmenu_key, &c);
-		/* where it was closed, for the next time it opens; Strength may
-		 * have come or gone with a Shader step */
-		dev.no_strength = !screen_strength_shown();
-		n = sys_menu_tab_rows(&dev, (pm_tab)g_tabs.at, ids);
-		if (c.seen >= 0 && c.seen < n) g_tab_row[g_tabs.at] = ids[c.seen];
+		/* where it was closed, for the next time it opens, in the rows as
+		 * they were then */
+		if (c.seen >= 0 && c.seen < c.bufs.n_ids)
+			g_tab_row[g_tabs.at] = (pm_row)c.bufs.id[c.seen];
 	} else {
 		g_pick.shelf = -1;
 		menu_run(a, &st, sysmenu_build, sysmenu_key, &c);

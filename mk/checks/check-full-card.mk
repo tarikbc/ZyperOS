@@ -6,4 +6,5 @@ CHECKS += check-full-card
 #| Roll Back or over the card's file by file; a copy that fails half way leaves launch.sh and no file
 #| cut short, and the next start finishes it; the launcher or systems.cfg missing put back, the
 #| version before making way when nothing else does; a newer image that runs for one time
-#| (`zyperos.once=1`) copies nothing; and a new card's first copy as before
+#| (`zyperos.once=1`) copies nothing; a card's folder that needs a newer system than the image's
+#| makes way for the one before it, or for the image's own; and a new card's first copy as before

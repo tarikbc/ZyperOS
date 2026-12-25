@@ -183,6 +183,19 @@ it = Manca l'adattatore Wi-Fi.
 vi = Hãy cắm bộ thu Wi-Fi trước.
 ko = Wi-Fi 어댑터를 먼저 연결하세요.
 
+[emptyhome.ssh_usb_first]
+note = Under Wi-Fi's steps on a handheld whose SSH over USB (devmode.usb) is on: it keeps the USB port for a computer, so an adapter has no power. The switch's name as devmode.usb has it. tight: about 420 units.
+en = Turn off SSH over USB first.
+zh-Hans = 先关闭“通过 USB 使用 SSH”。
+es = Desactiva SSH por USB.
+pt-BR = Desligue o SSH pelo USB.
+fr = Désactivez SSH en USB.
+de = SSH über USB ausschalten.
+ja = 先に「USB で SSH」をオフに。
+it = Prima disattiva SSH via USB.
+vi = Hãy tắt SSH qua USB trước.
+ko = USB로 SSH 연결을 먼저 끄세요.
+
 [emptyhome.bios]
 note = Under the two cards: where the files some emulators need go. Bios/ is the card's folder, kept as it is.
 en = BIOS files go in Bios/ on the card.
