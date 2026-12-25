@@ -311,6 +311,19 @@ def each_way(tag):
     got, n, log = start(env, tag, up=True, ends='vulkan')
     check('  and the next start is on OpenGL ES', n == 1 and run_keys(got).get('novulkan') == '1',
           (n, run_keys(got).get('novulkan'), log[-600:]))
+    # Vulkan chosen again in Core Settings, which takes this row out
+    # (check-coreopts-vulkan), and it crashes again: as the first time
+    gone = 0
+    for f in (ALL / tag).rglob('*.db'):
+        with closing(sqlite3.connect(f)) as d, d:
+            gone += d.execute("DELETE FROM settings WHERE key LIKE 'novulkan.%'").rowcount
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('  Vulkan chosen again and it dies again: the same press still starts it, on OpenGL ES',
+          gone == 1 and n == 2 and run_keys(got).get('novulkan') == '1' and 'launch: said' not in log,
+          (gone, n, run_keys(got).get('novulkan'), log[-600:]))
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('  and it is kept again', n == 1 and run_keys(got).get('novulkan') == '1',
+          (n, run_keys(got).get('novulkan'), log[-600:]))
     (ALL / tag / 'root/diatom-leaves').touch()
     got, n, log = start(env, tag, up=True)
     check('a Diatom that is gone before it takes the game, twice: the shelf, which says so',

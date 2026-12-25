@@ -2736,7 +2736,7 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 
 		/* Live OPTIONS from the resident, over the paused game; X on the
 		 * page is Quit, as on this menu's rows (gm_x_row) */
-		if (coreopts_page(a, q, c->bg)) {
+		if (coreopts_page(a, q, sv_game(sv, sv->cursor)->file, c->bg)) {
 			gm_quit();
 			return MENU_DONE;
 		}

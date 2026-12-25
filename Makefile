@@ -3750,6 +3750,19 @@ build-native/coreopts-page-check: tools/coreopts-page-check.c src/coreopt_defs.c
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
 	      -o $@ tools/coreopts-page-check.c src/coreopt_defs.c src/atomic.c
 
+# Core Settings over a game whose Vulkan start crashed (src/vkstart.h): the
+# real page and a real settings store. SDL's headers only, nothing of it linked.
+check-coreopts-vulkan: build-native/coreopts-vulkan-check
+	@./build-native/coreopts-vulkan-check
+
+build-native/coreopts-vulkan-check: tools/coreopts-vulkan-check.c src/coreopts_page.c src/coreopts_page.h \
+                                    src/vkstart.c src/vkstart.h src/coreopts.c src/coreopt_defs.c src/db.c \
+                                    src/atomic.c src/i18n_ids.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' -O1 -g -Isrc \
+	      $(shell sdl2-config --cflags) -o $@ tools/coreopts-vulkan-check.c src/vkstart.c src/coreopts.c \
+	      src/coreopt_defs.c src/db.c src/atomic.c src/strength.c src/device/pixel2_coreopts.c -lsqlite3 -lpthread
+
 # The sticks' calibration (src/stickcal.h) on the R36S's stick reader
 # (src/device/rocknix_sticks.c): the gains from the reaches, the device
 # tree's from the joypad's of_node, and the measure's rules; and the shared

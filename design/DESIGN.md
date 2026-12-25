@@ -10742,6 +10742,15 @@ which the question's second sentence says in the in-game menu's own word
 for Reset. *(`coreopts_own`, `coreopts_reset`, src/coreopts.h;
 check-coreopts, check-confirm, check-coreopts-x.)*
 
+**A PSP game whose Vulkan start crashed** *(1.1.3)* draws with OpenGL ES
+from then on, whatever the option says (src/vkstart.h). The option's row
+says so: OpenGL, for that game alone. Choosing Vulkan there is the way
+back: the note goes, and the game's next start is on Vulkan. If it crashes
+again, the same press starts it on OpenGL ES and the note is back. Reset
+Core Settings lets the note go too, and is live while there is one. OpenGL
+chosen by hand is a pick as any other, for every PSP game. *(`vkstart_shown`,
+`vkstart_picked`; check-vkstart, check-coreopts-vulkan, check-game-start.)*
+
 **With no game running** *(1.1.3, a player on the Board: a Dreamcast core
 setting made every game stop at its start, and the reset was only inside a
 game)*. The same Reset two more ways, neither one asking a core:

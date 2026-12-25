@@ -20,6 +20,7 @@
 typedef struct {
 	char            tag[8];
 	char            core[40];
+	char            file[LIB_PATH];   /* the game that runs, as its list has it */
 	codefs          defs;
 	int             sel;
 	unsigned char   sound[CODEFS_MAX + 4];
@@ -27,13 +28,15 @@ typedef struct {
 	const char     *labels[CODEFS_MAX][CODEFS_VALUES_MAX];
 	char            cur[CODEFS_MAX][CODEFS_VAL_MAX];
 	bool            empty;
-	/* Some option has a row of the player's for this system: Reset Core
-	 * Settings, the last row, is live */
+	/* Some option has a row of the player's for this system, or this game a
+	 * Vulkan crash kept (src/vkstart.h): Reset Core Settings, the last row,
+	 * is live */
 	bool            own;
 } coreopts_ui;
 
-/* Load definitions for `tag` / `core` from the resident's OPTIONS. */
-void coreopts_ui_init(coreopts_ui *ui, const char *tag, const char *core);
+/* Load definitions for `tag` / `core` from the resident's OPTIONS; `file`:
+ * the game that runs. */
+void coreopts_ui_init(coreopts_ui *ui, const char *tag, const char *core, const char *file);
 
 /* Free the defs blob heap held by `ui`. */
 void coreopts_ui_finish(coreopts_ui *ui);
@@ -54,13 +57,14 @@ bool coreopts_ui_is_reset(const coreopts_ui *ui, int sel);
 /* Reset Core Settings, once asked (DESIGN.md 11.65): this system's rows of
  * the player's for the core's options forgotten, and each option that was
  * not already there sent to the running core at the value the game gets
- * with no row. How many rows went. */
+ * with no row. A Vulkan crash kept for the running game goes too. How many
+ * rows went. */
 int coreopts_ui_reset(coreopts_ui *ui);
 
-/* Open as a full page over the paused game (`bg`). True when X closed it:
+/* Open as a full page over the paused game (`bg`), `file` of `s`. True when X closed it:
  * X is Quit from the page as from the in-game menu's rows, and the caller,
  * the menu, quits the game as its Quit row does. */
-bool coreopts_page(app *a, const system_cfg *s, SDL_Texture *bg);
+bool coreopts_page(app *a, const system_cfg *s, const char *file, SDL_Texture *bg);
 
 /* ---- with no game running (DESIGN.md 11.65) ---------------------------- */
 
