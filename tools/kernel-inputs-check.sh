@@ -108,11 +108,14 @@ for flavor in "$PLASTRON_BOARDS"/*/*.flavor; do
 	{
 		echo "set -eu; DEV=$dev; IMAGES=$images; . $S/scripts/flavor.sh"
 		sed -n "${from},${to}p" "plastron/$script" | sed "s#/src/#$S/#g"
-		echo "$last"
-	} > "$T/record.sh"
+	} > "$T/begun.sh"
+	{ cat "$T/begun.sh"; echo "$last"; } > "$T/record.sh"
 	sh "$T/record.sh" || { bad "$script's lines leave no record"; continue; }
 
 	goes "the kernel is this source's"
+	sh "$T/begun.sh"
+	stops "its kernel's build began again and did not end"
+	sh "$T/record.sh"
 	for p in $inputs; do
 		# One patch of a folder, and each other file in it
 		for f in $(find "$S/$p" -type f ! -name '.*' ! -name '*.patch') \
