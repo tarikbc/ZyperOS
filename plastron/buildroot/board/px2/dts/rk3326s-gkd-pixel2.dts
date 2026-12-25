@@ -596,8 +596,24 @@
 		 * (p.55, note 7), which init 20 and D0's 100 make. The first
 		 * picture comes about 0.18 s sooner, measured on the device.
 		 */
+		/*
+		 * plastron: the reset is held 20 ms, not 150. The 150 came with
+		 * the commit above, which took it from panel-sitronix-st7701.c:
+		 * there the reset is held while the supplies come up plus 20 ms,
+		 * and the 150 ms are the wait AFTER it is let go, before the first
+		 * command. Here it was put on the other side, as the time the
+		 * reset is held. The ST7701S's own sheet (V1.4, table 9, p.54)
+		 * asks for 10 us of reset, and the stock system's tree holds it
+		 * for 1 ms (reset-delay-ms). The waits that the sheet does set
+		 * are after the reset and stay as they were: 5 ms before any
+		 * command and 120 ms before SLPOUT (p.55, note 7), which init 20
+		 * and D0's 100 make. This driver powers the panel on once in a
+		 * start and never again (its unprepare does nothing), so there
+		 * is no wake that the longer hold could serve. The backlight
+		 * comes 0.13 s sooner.
+		 */
 		panel_description =
-			"G size=68,121 delays=20,150,20,0,20 format=rgb888 lanes=2 flags=0xe03",
+			"G size=68,121 delays=20,20,20,0,20 format=rgb888 lanes=2 flags=0xe03",
 			"M clock=25000 horizontal=480,40,10,40 vertical=640,40,10,40 default=1",
 			"I seq=ff7701000013",
 			"I seq=ef08",
