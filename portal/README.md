@@ -14,12 +14,11 @@ request shows as New until a maintainer (anyone with write access to this
 repository) accepts it. Until then it is in no list for visitors, but its link works
 for everyone: someone who is not signed in sees its title and its text, marked as
 waiting, and nothing else of it (`waitingPage` in `src/pages/request.js`). That page is
-never kept nor indexed, and its preview has no word of the reporter. The post form says
-so before it is sent, and an item from before that form was first drawn
-(`settings.waiting_links_from`) stays for signed-in people. Zyper's form on Discord says it
-too, and its posts have a mark each (`waiting_link:<id>`). An item from a test report or
-posted in someone's name stays too. A blocked person's New item, a draft and a hidden item
-are not there. A PR that says `Fixes zyperos.com/board/12` (or
+never kept nor indexed, and its preview has no word of the reporter. The post form
+and Zyper's on Discord say so before they are sent, and each post from them has a mark
+(`waiting_link:<id>` in `settings`). An item with no mark stays for signed-in people: one from
+before, from a test report, or posted in someone's name. A blocked person's New item, a
+draft and a hidden item are not there. A PR that says `Fixes zyperos.com/board/12` (or
 `Part of ...`) links to it; the merge and the release that has it move it to
 Ready to test (an rc) and Released (a final), and everyone who follows it
 hears so, by email or as a Discord message from Zyper: one for a release, however

@@ -6,12 +6,12 @@ import { wipe, call, request, signedIn, person } from "./helpers.js";
 import { setStatus } from "../src/db.js";
 import { discordPost } from "../src/discordpost.js";
 import { tellLink } from "../src/requests.js";
-// The post form was drawn before these items (linkOpen in src/requests.js)
-beforeEach(async () => { await wipe(); await from(1); });
-const from = t => env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('waiting_links_from', ?)").bind(String(t)).run();
+beforeEach(wipe);
 const ON = { PAGE_CACHE_SECONDS: "300" };
 const TITLE = "Sound stops after sleep", BODY = "First line\nSee https://example.com/clip and www.example.org";
-const item = (o = {}) => request({ kind: "bug", title: TITLE, body: BODY, handheld: "R36S", ...o });
+const plain = (o = {}) => request({ kind: "bug", title: TITLE, body: BODY, handheld: "R36S", ...o });
+// From a form that said that its link is open (linkOpen in src/requests.js)
+const item = async o => { const id = await plain(o); await tellLink(env, id); return id; };
 const text = async r => (await r).text();
 const main = t => t.slice(t.indexOf("<main"), t.indexOf("</main>"));
 const head = t => t.slice(0, t.indexOf("</head>"));
@@ -93,22 +93,21 @@ describe("what stays closed for a visitor", () => {
     await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(bad).run();
     for (const id of ids) { const r = await call(`/board/${id}`); expect(r.status).toBe(404); expect(await r.text()).not.toContain(TITLE); }
   });
-  it("one from before the post form said that its link is open", async () => {
-    await env.DB.prepare("DELETE FROM settings WHERE key = 'waiting_links_from'").run();
-    const [c] = await signedIn("sami"), old = await item();
-    await set(old, "created_at = created_at - 1000");
+  it("one whose form did not say that its link is open", async () => {
+    const [c] = await signedIn("sami"), told = "As soon as you send it, anyone with the link can read its title and text.";
+    const send = async more => { const r = await call("/board/new", { method: "POST", cookie: c, form: { kind: "idea", handheld: "R36S", ...more } }); return [r, Number((r.headers.get("location") || "").match(/^\/board\/(\d+)/)?.[1])]; };
+    const form = await text(call("/board/new?kind=idea"));
+    expect(form).toContain(told);
+    expect(form).toContain('name="told" value="1"');
+    const [, old] = await send({ title: "Count the hours of a game" }), [, open] = await send({ title: "Dim the lamp at night", told: "1" });
     expect((await call(`/board/${old}`)).status).toBe(404);
-    const form = await text(call("/board/new?kind=bug"));
-    expect(form).toContain("As soon as you send it, anyone with the link can read its title and text.");
-    const time = () => env.DB.prepare("SELECT value FROM settings WHERE key = 'waiting_links_from'").first("value"), first = await time();
-    await call("/board/new?kind=idea");
-    expect(await time()).toBe(first);
-    const fresh = await item();
-    expect((await call(`/board/${old}`)).status).toBe(404);
-    expect((await call(`/board/${fresh}`)).status).toBe(200);
+    expect((await call(`/board/${open}`)).status).toBe(200);
     const mine = await text(call(`/board/${old}?sent=1`, { cookie: c }));
     expect(mine).toContain("Only you and signed-in people see it");
     expect(mine).not.toContain("Anyone with the link");
+    // The mark goes through "Is it one of these?" too
+    const [ask] = await send({ title: "Dim the lamp at night please", told: "1" });
+    expect(await ask.text()).toContain('name="told" value="1"');
   });
   it("one from Discord, but for each post whose form said that its link is open", async () => {
     const post = async told => (await discordPost({ ...env, ORIGIN: "https://zyperos.com" }, { kind: "bug", title: TITLE, body: BODY, told, user: { id: "123456789012345678", name: "sami" } })).id;
@@ -120,10 +119,8 @@ describe("what stays closed for a visitor", () => {
     expect(main(t)).toContain(TITLE);
     expect(t).not.toContain("sami");
   });
-  it("one from a test report, or moved here from another place", async () => {
-    const id = await item({ origin_provider: "tests" }), moved = await item({ origin_provider: "discord", origin_url: "https://discord.com/channels/1/2/3" });
-    await tellLink(env, moved);
-    for (const n of [id, moved]) expect((await call(`/board/${n}`)).status, n).toBe(404);
+  it("one from a test report, or in someone's name: no mark", async () => {
+    for (const id of [await plain(), await plain({ origin_provider: "discord", origin_url: "https://discord.com/channels/1/2/3" })]) expect((await call(`/board/${id}`)).status, id).toBe(404);
   });
   it("its pictures, and a comment, a file or a log on it", async () => {
     const id = await item(), key = `r/${id}/abcdefgh.png`;

@@ -5,7 +5,7 @@ import { setStatus, addEvent } from "../db.js";
 import { html, redirect } from "../http.js";
 import { tr, tk, en } from "../i18n.js";
 import { currentPerson } from "../auth/session.js";
-import { postRequest, openLinks, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, TEST_VERSION, cleanRestart } from "../requests.js";
+import { postRequest, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, TEST_VERSION, cleanRestart } from "../requests.js";
 import { HANDHELD_IDS } from "../gen/devices.js";
 import { TICKET } from "../tickets.js";
 import { BOARD_IDS, BOARD_BY_CLONE, BOARD_BY_PANEL } from "../gen/boards.js";
@@ -73,8 +73,6 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <div class="tiles"><a class="tile" href="/board/new?kind=bug">${px("bug", "big")}<b>${tr("A bug")}</b><span>${tr("Something does not work as it should.")}</span></a>
 <a class="tile" href="/board/new?kind=idea">${px("idea", "big")}<b>${tr("An idea")}</b><span>${tr("Something you want ZyperOS to do.")}</span></a></div>` });
   }
-  // This form says that a post's link is open: posts from now on are (linkOpen)
-  await openLinks(env).catch(e => console.error("links from", e.message));
   const vs = await versions(env);
   const c = COPY[kind];
   const other = kind === "bug" ? "idea" : "bug";
@@ -85,7 +83,7 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <p class="small">${tr("Write in any language: the Board shows it in English for everyone, with your words below.")}</p></div></div>
 <div class="formgrid">
 <form method="post" action="/board/new" class="form" data-draft>
-<input type="hidden" name="kind" value="${kind}">
+<input type="hidden" name="kind" value="${kind}"><input type="hidden" name="told" value="1">
 ${draft.restart ? html`<input type="hidden" name="restart" value="${draft.restart}">` : ""}${draft.t ? html`<input type="hidden" name="t" value="${draft.t}">` : ""}${draft.hhq ? html`<input type="hidden" name="hhq" value="${draft.hhq}">` : ""}
 ${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>${tr("Filled in from your handheld.")}</b> <span>${[draft.handheld ? hhName(draft.handheld) : "", draft.board, draft.found_on === "I don't know" ? tr("I don't know") : draft.found_on, draft.restart ? tr("Last Restart {code}", { code: draft.restart }) : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t ? tr("Your logs come with it.") + " " : kind === "bug" ? html`${tr("If the handheld saved its logs on its card, add {file} once you have sent this.", { file: html`<code>zyperos-logs.tar.gz</code>` })} ` : ""}${tr("Check it, then say what happened.")}</span></p></div>` : ""}
 <div class="field"><label for="title"><span>${tr(c.title)}</span><span class="count" data-count aria-hidden="true">${(draft.title || "").length}/${TITLE_MAX}</span></label>
