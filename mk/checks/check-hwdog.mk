@@ -9,5 +9,6 @@ CHECKS += check-hwdog
 #| `hwdA` once armed, `hwdL` when the heartbeat stands still, `hwdS` at a shutdown's TERM, the other
 #| words untouched, and the respawn line's copy says nothing of the session before; and POWER
 #| held (`-p`): the card made safe, then off, nothing for a shorter press, a slow save given the
-#| later time while a power-off is under way, the key still read after a stuck launcher, and a
-#| board's own times built in as `hwdog.mk` builds them; Linux only
+#| later time while a power-off is under way, with the card written again and again until then, one
+#| write at a time, the key still read after a stuck launcher, and a board's own times built in as
+#| `hwdog.mk` builds them; Linux only

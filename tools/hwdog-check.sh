@@ -14,7 +14,8 @@
 # its three moments. And POWER held (-p): the card written, read-only and
 # off past the time, nothing for a shorter press, one whose release another
 # program took among it; one with a power-off under way (-p MS:LATE) given
-# the later time, so a slow save ends by itself; one held after a stuck
+# the later time, so a slow save ends by itself, with the card written more
+# than once until then, one write at a time; one held after a stuck
 # launcher; and a board's own times, built in as hwdog.mk builds them. The
 # ioctls fail on a plain file, so the petting itself
 # is the device's to show (docs/building.md). Linux only: linux/watchdog.h.
@@ -317,6 +318,28 @@ echo 1 > "$T/state"; key 1
 off_within 20 && said "hwdog: POWER held 2 s: everything written" && ok "one that never ends: off at LATE" ||
 	bad "past LATE: $(cat "$T/kmsg"), sysrq \"$(cat "$T/sysrq")\""
 [ -n "$p" ] && kill -9 $p 2> /dev/null
+# Between MS and LATE the card is written again and again, so little is left at
+# LATE: eight looks of 250 ms fit in, four are asked for on a busy computer
+export HWDOG_AHEAD="$T/ahead" HWDOG_AHEAD_S=0
+: > "$T/ahead"
+new_key
+held_dog "$T/hwdog" dev22 -p 500:2500
+echo 1 > "$T/state"; key 1
+off_within 20 || bad "past LATE: $(cat "$T/kmsg")"
+n=$(wc -c < "$T/ahead" | tr -d ' ')
+[ "$n" -ge 4 ] && [ "$(grep -c "with a power-off under way" "$T/kmsg")" = 1 ] &&
+	ok "until then the card is written again and again ($n times), said once" ||
+	bad "written $n times between MS and LATE, said $(grep -c "with a power-off under way" "$T/kmsg") times"
+[ -n "$p" ] && kill -9 $p 2> /dev/null
+HWDOG_AHEAD_S=20
+: > "$T/ahead"
+new_key
+held_dog "$T/hwdog" dev23 -p 500:2500
+echo 1 > "$T/state"; key 1
+off_within 20 && [ "$(cat "$T/ahead")" = . ] && ok "a card still busy with one: no second beside it, and off at LATE" ||
+	bad "a slow card: written \"$(cat "$T/ahead")\" at once, sysrq \"$(cat "$T/sysrq")\""
+[ -n "$p" ] && kill -9 $p 2> /dev/null
+unset HWDOG_AHEAD HWDOG_AHEAD_S
 rm -f "$T/ending"
 new_key
 held_dog "$T/hwdog" dev18 -p 1000:600000

@@ -88,8 +88,9 @@
  * write it as a power-off begins, and nothing else does; RAM, as the
  * heartbeat), the hold is the later LATE (-p MS:LATE, or
  * BR2_PACKAGE_HWDOG_POWER_LATE_MS), just ahead of the chip's cut: the save
- * gets the time the chip gives. What the card has been given by MS is
- * written then, by a process of its own, so little is left to write at LATE.
+ * gets the time the chip gives. From MS on, what the card has not been given
+ * yet is written every AHEAD_MS by a process of its own, one at a time, so
+ * little is left to write at LATE however much a save writes in between.
  * A frozen game has ENDING too, as the launcher that asks it to end is
  * alive: it is turned off at LATE. A launcher frozen itself is at MS.
  * The key's events start the count, and its state in the kernel
@@ -165,8 +166,11 @@ static unsigned g_late_ms = HOLD_LATE_MS;
 static int g_dog = -1;       /* the watchdog's device, open while it is petted */
 static const char *g_input, *g_mounts = "/proc/mounts";
 #define HOLD_LOOK_MS 250     /* between two looks at the key's state while it is held */
+#define AHEAD_MS     250     /* between two writes ahead of LATE */
 #ifdef HWDOG_CHECK
 static const char *g_keystate;   /* the check's file for the key's state: "1" down */
+static const char *g_ahead;      /* the check's file for the writes ahead, a dot each */
+static unsigned g_ahead_s;       /* and how long each takes: a slow card */
 #endif
 
 /* The note across a reset (-n): its file, open from the start on, and where
@@ -400,15 +404,27 @@ static bool all_read_only(void)
 }
 
 /* What the card has been given so far, written by a process of its own, so
- * the key is still read meanwhile. The device closed there first: a shutdown
- * that comes now stops the watchdog only once nobody has it open. */
+ * the key is still read meanwhile; none while the one before still writes (a
+ * slow card). Its end is nobody's to wait for (SIGCHLD ignored), so its pid
+ * is gone once it has ended. The device closed there first: a shutdown that
+ * comes now stops the watchdog only once nobody has it open. */
 static void write_ahead(void)
 {
-	pid_t pid = fork();
+	static pid_t last;
 
-	if (pid != 0) return;                /* the parent, or no process to be had */
+	if (last > 0 && kill(last, 0) == 0) return;
+	last = fork();
+	if (last != 0) return;               /* the parent, or no process to be had */
 	if (g_dog >= 0) close(g_dog);
 	sync();
+#ifdef HWDOG_CHECK
+	if (g_ahead) {
+		int fd = open(g_ahead, O_WRONLY | O_APPEND | O_CLOEXEC);
+
+		if (fd >= 0 && write(fd, ".", 1) < 0) { /* the check counts one less */ }
+		sleep(g_ahead_s);
+	}
+#endif
 	_exit(0);
 }
 
@@ -449,7 +465,8 @@ static void power_held(unsigned ms)
  * is held, 0 not. The key's descriptor back, -1 once its device is gone. */
 static int pet_wait(int key, unsigned *held)
 {
-	static bool ahead;                   /* write_ahead done for this hold */
+	static bool said;                    /* the later time said for this hold */
+	static unsigned ahead;               /* and when it was last written ahead */
 	unsigned end = mono_ms() + g_pet_s * 1000u;
 
 	while (!g_stop) {
@@ -462,16 +479,20 @@ static int pet_wait(int key, unsigned *held)
 		if ((int)(end - now) <= 0) break;
 		left = end - now;
 		if (*held && !power_key_down(key)) *held = 0;
-		if (!*held) ahead = false;
+		if (!*held) said = false;
 		if (*held) {
 			unsigned ms = hold_ms();
 
 			if ((int)(*held + ms - now) <= 0) power_held(ms);
-			if (ms > g_hold_ms && !ahead && (int)(*held + g_hold_ms - now) <= 0) {
-				say("POWER held %u s with a power-off under way: turned off at %u ms if it is not done",
-				    g_hold_ms / 1000u, ms);
-				write_ahead();
-				ahead = true;
+			if (ms > g_hold_ms && (int)(*held + g_hold_ms - now) <= 0) {
+				if (!said)
+					say("POWER held %u s with a power-off under way: turned off at %u ms if it is not done",
+					    g_hold_ms / 1000u, ms);
+				if (!said || now - ahead >= AHEAD_MS) {
+					write_ahead();
+					ahead = now;
+				}
+				said = true;
 			}
 			if (*held + ms - now < left) left = *held + ms - now;
 			if (left > HOLD_LOOK_MS) left = HOLD_LOOK_MS;
@@ -549,6 +570,8 @@ int main(int argc, char **argv)
 	if (getenv("HWDOG_INPUT")) g_input = getenv("HWDOG_INPUT");
 	if (getenv("HWDOG_MOUNTS")) g_mounts = getenv("HWDOG_MOUNTS");
 	g_keystate = getenv("HWDOG_KEYSTATE");
+	g_ahead = getenv("HWDOG_AHEAD");
+	if (getenv("HWDOG_AHEAD_S")) g_ahead_s = (unsigned)atoi(getenv("HWDOG_AHEAD_S"));
 #endif
 
 	/* The session before's note, read in init's own line, before anything
