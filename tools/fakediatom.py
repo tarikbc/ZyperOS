@@ -20,6 +20,8 @@ the root it is installed in:
 - diatom-ends: how the games end instead of EXIT reason=user: "crash" (EXIT
   reason=crash, then gone, as a signal in a core), "gone" (no word at all, as
   a kill), or "quit" (played until STOP comes, then as "crash");
+- diatom-core-refuses: while it is there, the core refuses every game: ERROR
+  code=rom_unreadable in RUNNING's place, a new process's too;
 - diatom-err.txt: what it says itself, a fault of its own among it.
 
 It ends by itself when nothing has asked anything of it for 20 s, so a check
@@ -91,7 +93,9 @@ def main():
                 with open(root / 'diatom-lines.txt', 'a') as f:
                     f.write(line + '\n')
                 verb = line.split('\t')[0]
-                if verb == 'RUN':
+                if verb == 'RUN' and (root / 'diatom-core-refuses').exists():
+                    c.sendall(b'ERROR\tcode=rom_unreadable\tmsg=core refused the rom\n')
+                elif verb == 'RUN':
                     dies = root / 'diatom-dies'
                     left = int(dies.read_text()) if dies.exists() else 0
                     if left > 0:

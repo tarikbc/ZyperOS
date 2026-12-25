@@ -1688,6 +1688,8 @@ EXTRA.setdefault("launch-game-damaged", ("demo", "SFC", ["--screen", "games", "-
 EXTRA.setdefault("launch-game-stopped", ("demo", "SFC", ["--screen", "games", "--game-stopped"]))
 # ZyperOS's own files damaged on the card: its message, up to five lines
 EXTRA.setdefault("launch-card-damaged", ("demo", "SFC", ["--screen", "games", "--card-damaged"]))
+# A BIOS file that is no dump, on a shelf whose games start without it
+EXTRA.setdefault("launch-bios-spare", ("demo", "SFC", ["--screen", "games", "--bios-said"]))
 # Two cores on the Game Boy shelves (DESIGN.md 11.62): the GB shelf's menu
 # on Core, and a game's details with its Core fact
 EXTRA.setdefault("system-menu-core-gb", ("demo", "GB", ["--screen", "games", "--menu", "Core"]))

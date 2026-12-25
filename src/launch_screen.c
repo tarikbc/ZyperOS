@@ -1477,7 +1477,10 @@ static void launch_on_run(app *a)
 	 * And a file of the wrong size as well as no file: the core would start
 	 * a 0-byte saturn_bios.bin to a black screen with no sound. Looked at in
 	 * the core's order, so a bad first name is said even beside a good later
-	 * one the core never reaches (src/biosfile.h). */
+	 * one the core never reaches (src/biosfile.h).
+	 *
+	 * And a file the core would start without, when it is no dump: DSperate
+	 * refuses every DS game for a 0-byte firmware.bin. */
 	{
 		const char *gf = sv_game(v, v->cursor)->file;
 		bios_result br;
@@ -1990,6 +1993,23 @@ static void launch_on_run(app *a)
 		fprintf(stderr, "launch: %s not started: ZyperOS's files on the card are damaged\n", s->name);
 		core_said = true;
 		snprintf(core_msg, sizeof core_msg, "%s", T(S_LAUNCH_CARD_DAMAGED));
+	}
+
+	/* The core refused the game, in a new Diatom too, and the BIOS set it looks
+	 * for in Bios/ is not there: the file is named (Board #323, an Atomiswave
+	 * shelf with no awbios.zip, 2026-12-22), and nothing asked about its core's
+	 * settings, as why is known. Only then: a game's own zip may have the set
+	 * in it, and a core left in a bad state refuses that one once. */
+	if (start_failed && !no_diatom && !strcmp(plat_resident_error(), "rom_unreadable")) {
+		bios_result br;
+
+		if (bios_set_missing(s, bios, &br)) {
+			bios_message(&br, core_msg, sizeof core_msg);
+			fprintf(stderr, "launch: %s: %s refused the game, and there is no Bios/%s\n",
+			        s->name, s->core, br.name);
+			core_said = true;
+			start_failed = false;
+		}
 	}
 
 	/* The emulator died with the game or as it ended (EXIT reason=crash, a

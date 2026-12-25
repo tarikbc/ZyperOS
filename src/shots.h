@@ -90,6 +90,7 @@ extern bool shot_unread;
  * --game-stopped, 3: for a game that ended by itself (src/launch_screen.c);
  * --card-damaged, 4: for ZyperOS's own files damaged (src/ownfile.h) */
 extern int shot_zip_said;
+extern int shot_bios_said;
 extern int shot_gm_said;
 extern int shot_delete_now;
 extern int shot_controls;
