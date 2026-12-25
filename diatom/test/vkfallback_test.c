@@ -70,7 +70,7 @@ int main(void)
 
 	g_start_ok = false;
 	check("no Vulkan context: the start fails", !start(&c, RETRO_HW_CONTEXT_VULKAN));
-	order("the game goes before the device", "vk_start unload gpu_end vk_end ");
+	order("the game goes, then its core, before the device", "vk_start unload deinit gpu_end vk_end ");
 	check("and the game can load again", diatom_hw_vulkan_failed());
 	check("nothing is left up", !diatom_hw_active() && c.run == run);
 
