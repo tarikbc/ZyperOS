@@ -1343,6 +1343,27 @@ static void shot_ask_draw(app *a)
 	confirm_preview(a, q, text);
 }
 
+/* The question's lines are its words as they are, but for the spaces they
+ * broke at: none cut in two, none run together (a unit's kept space,
+ * src/ds/confirm.c, is a space here) */
+static bool lines_say(const char *text, const ds_confirm_lay *l)
+{
+	const char *t = text;
+	int i;
+
+	for (i = 0; i < l->nlines; i++) {
+		const char *p = l->lines[i];
+
+		while (*t == ' ' || *t == '\n') t++;
+		while (*p) {
+			if ((unsigned char)p[0] == 0xC2 && (unsigned char)p[1] == 0xA0 && *t == ' ') { p += 2; t++; continue; }
+			if (*p++ != *t++) return false;
+		}
+	}
+	while (*t == ' ' || *t == '\n') t++;
+	return !*t;
+}
+
 /* --confirm-fit: every question in every language, as the panel lays it
  * out on this handheld (tools/confirm-fit.py holds them: side by side,
  * nothing cut, nothing sliding) */
@@ -1360,9 +1381,9 @@ static void confirm_fit_report(app *a)
 			shot_ask_text((cq_id)q, shot_ask_item, text, sizeof text);
 			confirm_lay(a, (cq_id)q, text, &lay);
 			fprintf(stderr, "confirm-fit: %s %s side=%d small=%d meta=%d lines=%d scroll=%d whole=%d "
-			        "heading=%d rule=%d w=%d h=%d\n", lang_code((lang)l), cq_of((cq_id)q)->name,
+			        "heading=%d rule=%d w=%d h=%d words=%d\n", lang_code((lang)l), cq_of((cq_id)q)->name,
 			        lay.side, lay.small, lay.meta, lay.nlines, lay.scroll, lay.whole, lay.head_lines,
-			        lay.rule, lay.panel.w, lay.panel.h);
+			        lay.rule, lay.panel.w, lay.panel.h, lines_say(text, &lay));
 		}
 	}
 	i18n_set(was);

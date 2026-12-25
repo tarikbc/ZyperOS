@@ -10,7 +10,8 @@ questions in each of the eight languages with the inventory's own words
 Screenshot with "Castlevania - Symphony of the Night") and says, a line a
 question, how it laid it out. This fails on a question whose answers are not
 side by side, whose words are not all shown whole (a heading or an answer cut),
-or whose question scrolls; and on a question or a language missing. The panel
+whose question scrolls, or whose lines are not its words (a space where a line
+was joined to a word that has none); and on a question or a language missing. The panel
 is as wide on the Smart Pro's wide canvas as on the 4:3 screens (menu_most_w,
 my rule for the 4:3 room); with its profile in the tree it is laid out
 there too.
@@ -41,7 +42,7 @@ DEVICES = tuple(ids())
 LANGS = ("en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko")
 QUESTIONS = 60
 LINE = re.compile(r"confirm-fit: (\S+) (\S+) side=(\d) small=(\d) meta=(\d) lines=(\d+) scroll=(\d) "
-                  r"whole=(\d) heading=(\d) rule=(\d) w=(\d+) h=(\d+)")
+                  r"whole=(\d) heading=(\d) rule=(\d) w=(\d+) h=(\d+) words=(\d)")
 
 
 def lay(device, tmp, item=None):
@@ -60,7 +61,7 @@ def lay(device, tmp, item=None):
     for m in LINE.finditer(r.stdout):
         code, name, *v = m.groups()
         rows[(code, name)] = dict(zip(("side", "small", "meta", "lines", "scroll", "whole", "heading",
-                                       "rule", "w", "h"), map(int, v)))
+                                       "rule", "w", "h", "words"), map(int, v)))
     return r, rows
 
 
@@ -102,6 +103,9 @@ def main():
                         fails.append("%s %s %s: the question scrolls (%d lines in meta)" % (device, code, n, v["lines"]))
                     elif not v["whole"]:
                         fails.append("%s %s %s: a word cut (the heading or an answer)" % (device, code, n))
+                    if not v["scroll"] and not v["words"]:
+                        fails.append("%s %s %s: the lines do not say the question as it is written "
+                                     "(a space put in a word, or one lost)" % (device, code, n))
                     if v["heading"] > 1:
                         print("    note: %s %s %s: the heading on two lines" % (device, code, n))
                 most = max(mine.values(), key=lambda v: (v["meta"], v["lines"]), default=None)
