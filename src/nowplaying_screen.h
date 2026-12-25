@@ -9,6 +9,7 @@
 #include "menukeys_screen.h"
 #include "mp4lock.h"
 #include "mp4c.h"
+#include "panel.h"
 #include "platform.h"
 
 #include <stdbool.h>
@@ -30,6 +31,8 @@ unsigned np_draw_now(app *a, const mu_now *mn, const char *next);
  * can happen here */
 void mp4_ask_lock(void);
 void mp4_ask_shuffle(void);
+/* Every song on the card, shuffled, playing; false with none */
+bool mp4_shuffle_all(void);
 /* MENU's Quit (or X there): MP4 closes after its menu */
 void mp4_ask_quit(void);
 bool lock_allowed(void);
@@ -44,6 +47,7 @@ bool mp4_keys(app *a);
  * (src/menukeys_screen.h's one lock, over MP4's live picture) */
 void lock_panel(app *a, const mp4lock *l);
 void mp4_locked(app *a);
+bool mp4_keys_chord(app *a);
 /* Whether MP4's screens are up (src/mp4_screen.c's mp4_shelf_screen and
  * everything over it); and MP4's picture for the lock while they are and
  * something is loaded, playing or paused (what SELECT opens Now Playing
@@ -52,6 +56,11 @@ bool mp4_up(void);
 const mk_live *mp4_live(void);
 /* MP4's menu, from Now Playing and the shelf */
 mp4_exit mp4_menu(app *a);
+/* A panel of MP4's own over one of its screens (a song's Details, a
+ * playlist's, the Lock panel): menu_run, and MENU inside it closes it alone,
+ * as it closes MP4's menu. Every panel that MP4 opens over its own screens
+ * goes through this. True when MENU closed it. */
+bool mp4_panel_run(app *a, const menu_style *st, menu_build_fn build, menu_key_fn key, void *ctx);
 
 /* A frame of the video player, its controls and the header at k (0 hidden,
  * 1 shown) and the picture `grow` of the way to the whole screen (with the
