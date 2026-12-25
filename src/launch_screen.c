@@ -1256,7 +1256,16 @@ static bool game_resident(void)
 	return plat_resident_start();
 }
 
+static void launch_on_run(app *a);
+/* Work that can wait stands back for the whole game, both ways into Diatom,
+ * its loading and the in-game menu too (src/latework.h) */
 static void launch_on(app *a)
+{
+	late_work_game_open();
+	launch_on_run(a);
+	late_work_game_close();
+}
+static void launch_on_run(app *a)
 {
 	/* The game has the screen, and the CPU: no snap under it */
 	snap_off();

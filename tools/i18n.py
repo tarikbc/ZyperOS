@@ -804,9 +804,10 @@ def write(path, text):
 
 def fresh(path):
     """The tables were already right but are older than what they are made
-    from (a checkout, a note changed): their time moves on, so make does not
-    run this again on every build, and nothing else is rewritten"""
-    inputs = glob.glob(os.path.join(SRC_DIR, "*.txt")) + [os.path.abspath(__file__)]
+    from (a checkout, a note changed), the folder's own time too, as make's
+    rule has it: their time moves on, so make does not run this again on every
+    build, and nothing else is rewritten"""
+    inputs = glob.glob(os.path.join(SRC_DIR, "*.txt")) + [SRC_DIR, os.path.abspath(__file__)]
     newest = max(os.path.getmtime(p) for p in inputs)
     if os.path.getmtime(path) < newest:
         os.utime(path)

@@ -71,8 +71,10 @@ sites = {
     # method Diatom cannot read, a game's firmware fixed by itself, the
     # original kept (src/biosfile.h), a disc whose firmware is missing or the
     # wrong size, and a core that would not load (src/startfail.h); launch_on
-    # is launch's body, launch the game's own core around it
-    "launch_port_core": (0, 2), "splore_open": (0, 1), "launch_on": (0, 6),
+    # is launch's body, launch the game's own core around it, and
+    # launch_on_run is what launch_on runs inside the game's span
+    # (src/latework.h)
+    "launch_port_core": (0, 2), "splore_open": (0, 1), "launch_on_run": (0, 6),
 }
 for name, counts in sites.items():
     body = function(name)

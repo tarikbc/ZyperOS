@@ -16,9 +16,11 @@ SKIPS without Linux's /proc (the fix is glibc's) and without build/desktop.
 
     python3 test/heaptrim.py
 """
-import os, socket, subprocess, sys, tempfile, time
+import os, socket, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BUILD = sys.argv[1] if len(sys.argv) > 1 else f"{ROOT}/build/desktop"
 BIN, STUB = f"{BUILD}/diatom", f"{BUILD}/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
@@ -29,14 +31,14 @@ if not os.path.exists("/proc/self/status"):
     sys.exit(0)
 
 MB = 96
-TMP = tempfile.mkdtemp(prefix="diatom-heaptrim-")
+TMP = scratch.folder("diatom-heaptrim-")
 
 def rss_mb(pid):
     with open(f"/proc/{pid}/status") as f:
         for l in f:
             if l.startswith("VmRSS:"):
                 return int(l.split()[1]) / 1024
-    raise SystemExit("no VmRSS")
+    sys.exit("no VmRSS")
 
 sock = f"{TMP}/d.sock"
 p = subprocess.Popen([BIN, "--socket", sock, "--save", TMP, "--system", TMP],

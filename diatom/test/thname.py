@@ -12,9 +12,11 @@ SKIPS without Linux's /proc and without build/desktop.
 
     python3 test/thname.py
 """
-import os, socket, subprocess, sys, tempfile, time
+import os, socket, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BUILD = sys.argv[1] if len(sys.argv) > 1 else f"{ROOT}/build/desktop"
 BIN, STUB = f"{BUILD}/diatom", f"{BUILD}/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
@@ -24,7 +26,7 @@ if not sys.platform.startswith("linux"):
     print("skipped: not Linux (no /proc/<pid>/comm to lose)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-thname-")
+TMP = scratch.folder("diatom-thname-")
 sock = f"{TMP}/d.sock"
 p = subprocess.Popen([BIN, "--socket", sock, "--save", TMP, "--system", TMP],
                      env=dict(os.environ, SDL_VIDEODRIVER="dummy",

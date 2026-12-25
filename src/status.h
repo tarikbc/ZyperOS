@@ -188,7 +188,7 @@ typedef struct {
 	 * a third and two thirds again (status_card2_alpha). */
 	bool card2;
 	int  card2_step;
-	/* Private Network (MENU > Connections, DESIGN.md 11.88), my pick of
+	/* Private Network (MENU > Connections, DESIGN.md 11.98), my pick of
 	 * three, 2026-12-23: three devices, each joined to both others, 30
 	 * wide, directly left of the fan. In **text-soft** connected; in
 	 * **track**, as the fan's unlit arcs, while it connects or waits; in
