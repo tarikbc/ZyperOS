@@ -1,0 +1,260 @@
+From: plastron
+Subject: [PATCH] phy: rockchip-inno-usb2: a wall charger is said, the PHY stays on
+
+Not from upstream. The PHY's charger detection (BC1.2) begins 2 s after the
+driver's start, on the data lines, also when a computer has set the gadget up
+by then. The driver powers the PHY off for one answer, a dedicated charger
+(DCP), and leaves it off until the cable goes. Read on the lines of a link in
+use, that answer can be wrong: the computer loses the device, and only a
+replug brings it back.
+
+Rockchip's own driver only reports a DCP and leaves the PHY as it is. So does
+this one now. The extcon says the same words at the same moments, so the
+RK817's input limit follows the port as before (2 A from a wall charger).
+The PHY goes off as the charger's cable goes, where it was off already.
+
+The answer is one line in the kernel's log, as Rockchip's driver has it.
+
+The two functions stand whole in this patch: tools/usbphy-check.sh runs them.
+---
+diff --git a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c b/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
+--- a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
++++ b/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
+@@ -660,113 +660,121 @@ static const struct phy_ops rockchip_usb2phy_ops = {
+ static void rockchip_usb2phy_otg_sm_work(struct work_struct *work)
+ {
+ 	struct rockchip_usb2phy_port *rport =
+ 		container_of(work, struct rockchip_usb2phy_port,
+ 			     otg_sm_work.work);
+ 	struct rockchip_usb2phy *rphy = dev_get_drvdata(rport->phy->dev.parent);
+ 	static unsigned int cable;
+ 	unsigned long delay;
+ 	bool vbus_attach, sch_work, notify_charger;
+ 
+ 	vbus_attach = property_enabled(rphy->grf,
+ 				       &rport->port_cfg->utmi_bvalid);
+ 
+ 	sch_work = false;
+ 	notify_charger = false;
+ 	delay = OTG_SCHEDULE_DELAY;
+ 	dev_dbg(&rport->phy->dev, "%s otg sm work\n",
+ 		usb_otg_state_string(rport->state));
+ 
+ 	switch (rport->state) {
+ 	case OTG_STATE_UNDEFINED:
+ 		rport->state = OTG_STATE_B_IDLE;
+ 		if (!vbus_attach)
+ 			rockchip_usb2phy_power_off(rport->phy);
+ 		fallthrough;
+ 	case OTG_STATE_B_IDLE:
+ 		if (extcon_get_state(rphy->edev, EXTCON_USB_HOST) > 0) {
+ 			dev_dbg(&rport->phy->dev, "usb otg host connect\n");
+ 			rport->state = OTG_STATE_A_HOST;
+ 			rockchip_usb2phy_power_on(rport->phy);
+ 			return;
+ 		} else if (vbus_attach) {
+ 			dev_dbg(&rport->phy->dev, "vbus_attach\n");
+ 			switch (rphy->chg_state) {
+ 			case USB_CHG_STATE_UNDEFINED:
+ 				schedule_delayed_work(&rport->chg_work, 0);
+ 				return;
+ 			case USB_CHG_STATE_DETECTED:
+ 				switch (rphy->chg_type) {
+ 				case POWER_SUPPLY_TYPE_USB:
+ 					dev_dbg(&rport->phy->dev, "sdp cable is connected\n");
+ 					rockchip_usb2phy_power_on(rport->phy);
+ 					rport->state = OTG_STATE_B_PERIPHERAL;
+ 					notify_charger = true;
+ 					sch_work = true;
+ 					cable = EXTCON_CHG_USB_SDP;
+ 					break;
+ 				case POWER_SUPPLY_TYPE_USB_DCP:
++					/*
++					 * Only said: the PHY stays as it is. With the
++					 * cable in at the start a computer may talk to
++					 * the gadget already, and this answer, read on
++					 * its data lines, cut that link until a replug.
++					 */
+ 					dev_dbg(&rport->phy->dev, "dcp cable is connected\n");
+-					rockchip_usb2phy_power_off(rport->phy);
+ 					notify_charger = true;
+ 					sch_work = true;
+ 					cable = EXTCON_CHG_USB_DCP;
+ 					break;
+ 				case POWER_SUPPLY_TYPE_USB_CDP:
+ 					dev_dbg(&rport->phy->dev, "cdp cable is connected\n");
+ 					rockchip_usb2phy_power_on(rport->phy);
+ 					rport->state = OTG_STATE_B_PERIPHERAL;
+ 					notify_charger = true;
+ 					sch_work = true;
+ 					cable = EXTCON_CHG_USB_CDP;
+ 					break;
+ 				default:
+ 					break;
+ 				}
+ 				break;
+ 			default:
+ 				break;
+ 			}
+ 		} else {
+ 			notify_charger = true;
++			/* The wall charger's cable is out: the PHY off now */
++			if (rphy->chg_type == POWER_SUPPLY_TYPE_USB_DCP)
++				rockchip_usb2phy_power_off(rport->phy);
+ 			rphy->chg_state = USB_CHG_STATE_UNDEFINED;
+ 			rphy->chg_type = POWER_SUPPLY_TYPE_UNKNOWN;
+ 		}
+ 
+ 		if (rport->vbus_attached != vbus_attach) {
+ 			rport->vbus_attached = vbus_attach;
+ 
+ 			if (notify_charger && rphy->edev) {
+ 				extcon_set_state_sync(rphy->edev,
+ 							cable, vbus_attach);
+ 				if (cable == EXTCON_CHG_USB_SDP)
+ 					extcon_set_state_sync(rphy->edev,
+ 							      EXTCON_USB,
+ 							      vbus_attach);
+ 			}
+ 		}
+ 		break;
+ 	case OTG_STATE_B_PERIPHERAL:
+ 		if (!vbus_attach) {
+ 			dev_dbg(&rport->phy->dev, "usb disconnect\n");
+ 			rphy->chg_state = USB_CHG_STATE_UNDEFINED;
+ 			rphy->chg_type = POWER_SUPPLY_TYPE_UNKNOWN;
+ 			rport->state = OTG_STATE_B_IDLE;
+ 			delay = 0;
+ 			rockchip_usb2phy_power_off(rport->phy);
+ 		}
+ 		sch_work = true;
+ 		break;
+ 	case OTG_STATE_A_HOST:
+ 		if (extcon_get_state(rphy->edev, EXTCON_USB_HOST) == 0) {
+ 			dev_dbg(&rport->phy->dev, "usb otg host disconnect\n");
+ 			rport->state = OTG_STATE_B_IDLE;
+ 			rockchip_usb2phy_power_off(rport->phy);
+ 		}
+ 		break;
+ 	default:
+ 		break;
+ 	}
+ 
+ 	if (sch_work)
+ 		schedule_delayed_work(&rport->otg_sm_work, delay);
+ }
+@@ -815,112 +823,112 @@ static void rockchip_chg_enable_secondary_det(struct rockchip_usb2phy *rphy,
+ #define CHG_DCD_POLL_TIME	(100 * HZ / 1000)
+ #define CHG_DCD_MAX_RETRIES	6
+ #define CHG_PRIMARY_DET_TIME	(40 * HZ / 1000)
+ #define CHG_SECONDARY_DET_TIME	(40 * HZ / 1000)
+ static void rockchip_chg_detect_work(struct work_struct *work)
+ {
+ 	struct rockchip_usb2phy_port *rport =
+ 		container_of(work, struct rockchip_usb2phy_port, chg_work.work);
+ 	struct rockchip_usb2phy *rphy = dev_get_drvdata(rport->phy->dev.parent);
+ 	struct regmap *base = get_reg_base(rphy);
+ 	bool is_dcd, tmout, vout, vbus_attach;
+ 	unsigned long delay;
+ 
+ 	vbus_attach = property_enabled(rphy->grf, &rport->port_cfg->utmi_bvalid);
+ 
+ 	dev_dbg(&rport->phy->dev, "chg detection work state = %d\n",
+ 		rphy->chg_state);
+ 	switch (rphy->chg_state) {
+ 	case USB_CHG_STATE_UNDEFINED:
+ 		if (!rport->suspended && !vbus_attach)
+ 			rockchip_usb2phy_power_off(rport->phy);
+ 		/* put the controller in non-driving mode */
+ 		if (!vbus_attach)
+ 			property_enable(base, &rphy->phy_cfg->chg_det.opmode, false);
+ 		/* Start DCD processing stage 1 */
+ 		rockchip_chg_enable_dcd(rphy, true);
+ 		rphy->chg_state = USB_CHG_STATE_WAIT_FOR_DCD;
+ 		rphy->dcd_retries = 0;
+ 		delay = CHG_DCD_POLL_TIME;
+ 		break;
+ 	case USB_CHG_STATE_WAIT_FOR_DCD:
+ 		/* get data contact detection status */
+ 		is_dcd = property_enabled(rphy->grf,
+ 					  &rphy->phy_cfg->chg_det.dp_det);
+ 		tmout = ++rphy->dcd_retries == CHG_DCD_MAX_RETRIES;
+ 		/* stage 2 */
+ 		if (is_dcd || tmout) {
+ 			/* stage 4 */
+ 			/* Turn off DCD circuitry */
+ 			rockchip_chg_enable_dcd(rphy, false);
+ 			/* Voltage Source on DP, Probe on DM */
+ 			rockchip_chg_enable_primary_det(rphy, true);
+ 			delay = CHG_PRIMARY_DET_TIME;
+ 			rphy->chg_state = USB_CHG_STATE_DCD_DONE;
+ 		} else {
+ 			/* stage 3 */
+ 			delay = CHG_DCD_POLL_TIME;
+ 		}
+ 		break;
+ 	case USB_CHG_STATE_DCD_DONE:
+ 		vout = property_enabled(rphy->grf,
+ 					&rphy->phy_cfg->chg_det.cp_det);
+ 		rockchip_chg_enable_primary_det(rphy, false);
+ 		if (vout) {
+ 			/* Voltage Source on DM, Probe on DP  */
+ 			rockchip_chg_enable_secondary_det(rphy, true);
+ 			delay = CHG_SECONDARY_DET_TIME;
+ 			rphy->chg_state = USB_CHG_STATE_PRIMARY_DONE;
+ 		} else {
+ 			if (rphy->dcd_retries == CHG_DCD_MAX_RETRIES) {
+ 				/* floating charger found */
+ 				rphy->chg_type = POWER_SUPPLY_TYPE_USB_DCP;
+ 				rphy->chg_state = USB_CHG_STATE_DETECTED;
+ 				delay = 0;
+ 			} else {
+ 				rphy->chg_type = POWER_SUPPLY_TYPE_USB;
+ 				rphy->chg_state = USB_CHG_STATE_DETECTED;
+ 				delay = 0;
+ 			}
+ 		}
+ 		break;
+ 	case USB_CHG_STATE_PRIMARY_DONE:
+ 		vout = property_enabled(rphy->grf,
+ 					&rphy->phy_cfg->chg_det.dcp_det);
+ 		/* Turn off voltage source */
+ 		rockchip_chg_enable_secondary_det(rphy, false);
+ 		if (vout)
+ 			rphy->chg_type = POWER_SUPPLY_TYPE_USB_DCP;
+ 		else
+ 			rphy->chg_type = POWER_SUPPLY_TYPE_USB_CDP;
+ 		fallthrough;
+ 	case USB_CHG_STATE_SECONDARY_DONE:
+ 		rphy->chg_state = USB_CHG_STATE_DETECTED;
+ 		fallthrough;
+ 	case USB_CHG_STATE_DETECTED:
+ 		/* put the controller in normal mode */
+ 		if (!vbus_attach)
+ 			property_enable(base, &rphy->phy_cfg->chg_det.opmode, true);
+-		rockchip_usb2phy_otg_sm_work(&rport->otg_sm_work.work);
+-		dev_dbg(&rport->phy->dev, "charger = %s\n",
++		dev_info(&rport->phy->dev, "charger = %s\n",
+ 			 chg_to_string(rphy->chg_type));
++		rockchip_usb2phy_otg_sm_work(&rport->otg_sm_work.work);
+ 		return;
+ 	default:
+ 		return;
+ 	}
+ 
+ 	schedule_delayed_work(&rport->chg_work, delay);
+ }
+ 
+ /*
+  * The function manage host-phy port state and suspend/resume phy port
+  * to save power.
+  *
+  * we rely on utmi_linestate and utmi_hostdisconnect to identify whether
+  * devices is disconnect or not. Besides, we do not need care it is FS/LS
+  * disconnected or HS disconnected, actually, we just only need get the
+  * device is disconnected at last through rearm the delayed work,
+  * to suspend the phy port in _PHY_STATE_DISCONNECT_ case.
+  *
+  * NOTE: It may invoke *phy_powr_off or *phy_power_on which will invoke
+  * some clk related APIs, so do not invoke it from interrupt context directly.
+  */
