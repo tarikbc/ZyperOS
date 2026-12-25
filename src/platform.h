@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <time.h>
 
+#include "bootfiles.h"   /* plat_boot_read_open and _close: a file of the boot partition, with no SDL */
 #include "sidelights.h"
 #include "startfail.h"   /* plat_start_error: why a game never started, with no SDL */
 #include "device/profile.h"   /* what the handheld is, and the answers it gives */

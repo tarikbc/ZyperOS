@@ -202,6 +202,15 @@ SQLITE_CONF_OPTS += --enable-readline \
 	--with-readline-ldflags="-lreadline -lncurses"
 endif
 
+# SDL2_mixer as it was before FluidSynth came for the ports that load it
+# themselves (board/zyperos/ports.config): with FluidSynth in the image
+# Buildroot builds SDL2_mixer with it, and then each port that plays a sound
+# with SDL2_mixer, 139 of them, may load it and its GLib as well, where some
+# carry an older GLib. MIDI in SDL2_mixer stays Timidity's.
+ifeq ($(BR2_PACKAGE_FLUIDSYNTH),y)
+SDL2_MIXER_CONF_OPTS += --disable-music-midi-fluidsynth
+endif
+
 # Desktop OpenGL in SDL2, on the display through EGL, for PortMaster's ports:
 # Stardew Valley's MonoGame asks SDL for an OpenGL 2.1 context, which the port
 # serves with its own gl4es (OpenGL over the GLES2 Panfrost already has),

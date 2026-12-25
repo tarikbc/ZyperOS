@@ -20,6 +20,10 @@ And each program's source has its sum in the package's .hash file, which
 Buildroot only warns about when there is none; the file the package takes
 from llt-proto is of the commit meshnet/program/Cargo.lock builds with.
 
+The program leaves the handheld's name server as it is: libtelio has one of
+its own, which only enable_magic_dns() starts, and no line of meshnet/ calls
+it.
+
     python3 tools/mesh-image-check.py       (make check-mesh)"""
 import re
 import sys
@@ -78,8 +82,20 @@ def sums():
     return bad
 
 
+def name_server():
+    """Where the Meshnet program starts libtelio's own name server"""
+    top = BR.parent.parent
+    files = sorted((top / "meshnet").glob("*.rs"))
+    if not files:
+        return ["meshnet/ has no program to read"]
+    return [f"{f.relative_to(top)}:{n} starts libtelio's own name server: the handheld keeps its own"
+            for f in files for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1)
+            if "enable_magic_dns" in line.split("//")[0]]
+
+
 def main():
     bad, held = sums(), []
+    bad += name_server()
     for image, dev, files in released_images():
         if not has_network(dev):
             continue
