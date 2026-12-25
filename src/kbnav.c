@@ -94,6 +94,11 @@ bool kb_hold_armed(bool armed, bool on, bool pressed, bool down)
 	return armed;
 }
 
+bool kb_back_closes(bool search, int len, bool pressed)
+{
+	return search && len == 0 && pressed;
+}
+
 void kb_move(int *row, int *col, kb_dir d)
 {
 	int n;

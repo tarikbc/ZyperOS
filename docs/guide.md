@@ -577,7 +577,8 @@ best first, each with its cover. The one you are on opens to show its system,
 year and genre, how long you played it, its achievements and the collections
 it is in. **A** starts it, **X** opens its details without starting it, **Y**
 starts it from the beginning when it would resume, and **B** goes back to the
-keyboard. **Random Game** picks one and starts
+keyboard. There **B** deletes, and with nothing left to delete it closes the
+search, as in every search. **Random Game** picks one and starts
 it, from every system in MENU or from one shelf in that system's menu.
 
 **MENU > Controls** lists the buttons on six pages, each drawn as your

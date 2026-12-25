@@ -22,8 +22,8 @@
  */
 
 typedef enum {
-	KB_CANCEL,   /* MENU, or B held on an empty field */
-	KB_ACCEPT,   /* START */
+	KB_CANCEL,   /* MENU */
+	KB_ACCEPT,   /* START, or B on a search's empty field (kb_search_next) */
 	KB_POWER     /* the power button, handed back for the caller to act on */
 } kb_result;
 
@@ -72,6 +72,11 @@ void kb_note_next(const char *note);
 /* The next kb_prompt (or preview) shows `text` dimmed in its field while
  * the field is empty: what START on nothing gives. Once. */
 void kb_placeholder_next(const char *text);
+/* The next kb_prompt is a search's: B with nothing left to delete closes it,
+ * the field taken as it is, empty, so the words that were deleted are not
+ * back the next time. Once. Every search asks by keyboard_search
+ * (src/panel.h), which says it. */
+void kb_search_next(void);
 
 kb_result kb_prompt(SDL_Renderer *r, in_state *in, const char *title,
                     char *buf, int cap, kb_panel panel, kb_idle idle,

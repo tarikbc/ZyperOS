@@ -789,6 +789,12 @@ kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap)
 	return keyboard_prompt_fields(a, &f, 1);
 }
 
+kb_result keyboard_search(app *a, const char *title, char *buf, int cap)
+{
+	kb_search_next();
+	return keyboard_prompt(a, title, buf, cap);
+}
+
 kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n)
 {
 	keyboard_transition tr = { .a = a };

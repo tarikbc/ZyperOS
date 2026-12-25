@@ -2347,7 +2347,7 @@ static mp4_exit lib_search(app *a)
 
 	snprintf(heading, sizeof heading, "%s / %s", T(S_SYSMENU_MP4_MUSIC), T(S_MP4_SEARCH));
 	while (got == MP4_BACK && a->running && !want_quit && !g_mp4_gone) {
-		kb_result kr = keyboard_prompt(a, T(S_MP4_SEARCH), query, (int)sizeof query);
+		kb_result kr = keyboard_search(a, T(S_MP4_SEARCH), query, (int)sizeof query);
 		const ms_lib *m;
 		sr_item *items, *hits;
 		char (*words)[400], (*titles)[160];
