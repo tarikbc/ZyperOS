@@ -802,18 +802,19 @@ fi
 # load and no image had (tools/portlibs-census.py): Armagetron Advanced,
 # FreeCiv and Pokemon Reborn each stopped at one of them on the Pixel 2
 cp -R "$D/full" "$D/v112"
-census="libSDL2_net-2.0.so.0 libSDL2_gfx-1.0.so.0 libpixman-1.so.0 libcairo.so.2 libxml2.so.2 libfontconfig.so.1"
+census="libSDL2_net-2.0.so.0 libSDL2_gfx-1.0.so.0 libpixman-1.so.0 libcairo.so.2 libxml2.so.2 libfontconfig.so.1 libFLAC.so.8"
 for so in $census; do
 	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: PortMaster's ports load it (tools/portlibs-census.py)"
 	rm -f "$D/v112/usr/lib/$so" "$D/v112/usr/lib/$so.real"
 done
 out=$(sh "$LIBS" "$D/v112" 2>&1)
 s=$?
-if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 6 ] &&
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 7 ] &&
+	printf '%s\n' "$out" | grep -q 'libFLAC.so.8 is not in the image (flac-compat, BR2_PACKAGE_FLAC_COMPAT): 9 ports' &&
 	printf '%s\n' "$out" | grep -q 'libxml2.so.2 is not in the image (libxml2-compat, BR2_PACKAGE_LIBXML2_COMPAT): Armagetron Advanced' &&
 	printf '%s\n' "$out" | grep -q 'libSDL2_gfx-1.0.so.0 is not in the image (sdl2_gfx, BR2_PACKAGE_SDL2_GFX): 13 ports, FreeCiv' &&
 	printf '%s\n' "$out" | grep -q 'libpixman-1.so.0 is not in the image (pixman, BR2_PACKAGE_PIXMAN): RPG Maker'; then
-	ok "an image without what PortMaster's own programs load (1.1.2's): fails on those six, libxml2.so.2 (Armagetron Advanced), libSDL2_gfx-1.0.so.0 (FreeCiv) and libpixman-1.so.0 (Pokemon Reborn) among them"
+	ok "an image without what PortMaster's own programs load (1.1.2's): fails on those seven, libxml2.so.2 (Armagetron Advanced), libSDL2_gfx-1.0.so.0 (FreeCiv) and libpixman-1.so.0 (Pokemon Reborn) among them"
 else
 	fail "an image without what PortMaster's own programs load: exit $s, $out"
 fi
@@ -835,9 +836,8 @@ if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')"
 else
 	fail "an image without what Doom Engines loads: exit $s, $out"
 fi
-# A FluidSynth that loads libsndfile is there and still stops Crispy Doom:
-# the port's folder comes first for the loader, and its own libsndfile.so.1
-# asks for a libFLAC.so.8 no image has
+# A FluidSynth that loads libsndfile would get the port's own libsndfile.so.1
+# in Crispy Doom, an old one: the port's folder comes first for the loader
 cp -R "$D/full" "$D/sndfile"
 rm -f "$D/sndfile/usr/lib/libfluidsynth.so.3" "$D/sndfile/usr/lib/libfluidsynth.so.3.real"
 printf 'libglib-2.0.so.0\0libsndfile.so.1\0libm.so.6\0' > "$D/sndfile/usr/lib/libfluidsynth.so.3"

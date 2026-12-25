@@ -38,8 +38,7 @@
 # so a package that leaves takes no port with it unseen.
 #
 # And bash must not load libreadline from the system: ports carry older ones.
-# Nor FluidSynth libsndfile: Doom Engines carries one that needs a libFLAC no
-# image has.
+# Nor FluidSynth libsndfile: Doom Engines carries an old one of its own.
 # Nor SDL2_mixer FluidSynth, which brings GLib: it is for the ports that load
 # it themselves.
 # A root with fontconfig must have its settings (/etc/fonts/fonts.conf) and a
@@ -163,11 +162,11 @@ for f in "$TARGET/bin/bash" "$TARGET/usr/bin/bash"; do
 done
 
 # FluidSynth takes no libsndfile: Doom Engines' folder, first in its
-# LD_LIBRARY_PATH, has a libsndfile.so.1 that asks for libFLAC.so.8, which no
-# image has (board/zyperos/ports.config)
+# LD_LIBRARY_PATH, has an old libsndfile.so.1, which FluidSynth would get
+# (board/zyperos/ports.config)
 f=$TARGET/usr/lib/libfluidsynth.so.3
 if [ -f "$f" ] && LC_ALL=C grep -q 'libsndfile\.so' "$f"; then
-	echo "ports-libs: /usr/lib/libfluidsynth.so.3 loads libsndfile.so, and Doom Engines' own would stop its Crispy Doom (board/zyperos/ports.config)" >&2
+	echo "ports-libs: /usr/lib/libfluidsynth.so.3 loads libsndfile.so, and Doom Engines' Crispy Doom would get that port's own old one (board/zyperos/ports.config)" >&2
 	missing=$((missing + 1))
 fi
 # And SDL2_mixer takes no FluidSynth: every port that plays a sound with
