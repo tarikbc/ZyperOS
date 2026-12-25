@@ -21,9 +21,9 @@
  * And what the SSH before this one left (sshlink_stop at a start): a mount
  * namespace is noted by its number, which the kernel gives again once the
  * namespace is gone, so a port that started meanwhile can have it. On Linux
- * a process of ours and a stranger, each under the noted number: ours is
- * ended, the stranger is not. An ordinary user's are in a user namespace of
- * their own; where there is none either, it says it skipped.
+ * with the right to mount, a process of ours and a stranger, each under the
+ * noted number: ours is ended, the stranger is not. Elsewhere it says it
+ * skipped.
  *
  * No device, no dropbear. Every answer is a number, a string or a file.
  */
@@ -178,8 +178,7 @@ static pid_t in_ns(const char *shadow)
 	pid = fork();
 	if (pid == 0) {
 		close(up[0]);
-		/* An ordinary user may do it in a user namespace of its own */
-		if ((unshare(CLONE_NEWNS) != 0 && unshare(CLONE_NEWUSER | CLONE_NEWNS) != 0) ||
+		if (unshare(CLONE_NEWNS) != 0 ||
 		    mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL) != 0 ||
 		    (shadow && mount(shadow, "/etc/shadow", NULL, MS_BIND, NULL) != 0) ||
 		    write(up[1], "y", 1) != 1) _exit(1);

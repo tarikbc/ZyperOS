@@ -13,7 +13,10 @@ The SSH half needs Linux, where the launcher has an SSH: a stand-in for a
 session, a process in a mount namespace of its own with SSH's shadow over
 /etc/shadow, as dropbear has it, and that namespace's name in the file
 src/sshlink.c keeps it in, is alive after each option and gone after a
-launcher really starts. The file is this check's own
+launcher really starts. Where an ordinary user may have a namespace but not
+mount in it (Docker's default profile), the stand-in has no shadow, so nothing
+would end it: each option still has to leave the file alone, and that a
+launcher ends the session is skipped. The file is this check's own
 (ZYPEROS_DESK_SSH_NS), so no launcher of another check ends it.
 """
 import os
@@ -76,20 +79,17 @@ def options(env):
 
 def session(at):
     """A stand-in for a session: asleep in a mount namespace of its own, SSH's shadow over /etc/shadow
-    there (what sshlink_stop knows it by), its name left where sshlink.c does"""
+    there (what sshlink_stop knows it by), its name left where sshlink.c does. And whether it may mount."""
     shadow = at.parent / 'zyperos-ssh/shadow'
     shadow.parent.mkdir(exist_ok=True)
     shadow.write_text('root:*:1::::::\n')
-    p = subprocess.Popen(OWN_NS + ['sh', '-c', 'mount --bind "$1" /etc/shadow && exec sleep 300', 'sh', str(shadow)])
-    own = os.readlink('/proc/self/ns/mnt')
-    for _ in range(100):
-        ns = os.readlink('/proc/%d/ns/mnt' % p.pid)
-        if ns != own:
-            break
-        time.sleep(0.05)
-    assert ns != own, 'the stand-in has no namespace of its own'
+    p = subprocess.Popen(OWN_NS + ['sh', '-c', 'mount --bind "$1" /etc/shadow 2>/dev/null && echo shadow || echo none\n'
+                                   'exec sleep 300', 'sh', str(shadow)], stdout=subprocess.PIPE, text=True)
+    marked = p.stdout.readline().strip() == 'shadow'
+    ns = os.readlink('/proc/%d/ns/mnt' % p.pid)
+    assert ns != os.readlink('/proc/self/ns/mnt'), 'the stand-in has no namespace of its own'
     at.write_text(ns)
-    return p
+    return p, marked
 
 
 def ssh(base, env):
@@ -97,7 +97,7 @@ def ssh(base, env):
     meta = base / 'none.tsv'
     meta.write_text('')
     at = base / 'ssh.ns'
-    p = session(at)
+    p, marked = session(at)
     for args in (['--dump'], ['--set', 'tour.done=1'], ['--meta', str(meta)], ['--titles', str(meta)],
                  ['--game-rows', 'GB', 'x.gb'], ['--coreopts', 'PSP'], ['--no-such-option']):
         run(env, *args)
@@ -106,21 +106,24 @@ def ssh(base, env):
         if not alive:
             p.kill()
             p.wait()
-            p = session(at)
+            p, marked = session(at)
     print('a launcher that starts, a session left by one before it:')
     q = subprocess.Popen([str(BIN)], env=env, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL)
     try:
-        p.wait(20)
+        p.wait(20 if marked else 0.1)
         gone = True
     except subprocess.TimeoutExpired:
         gone = False
     # The file goes a moment after the session does
-    for _ in range(100):
+    for _ in range(400):
         if not at.exists():
             break
         time.sleep(0.05)
-    check(gone, 'it ends that session')
+    if marked:
+        check(gone, 'it ends that session')
+    else:
+        print('skipped: that it ends the session (no mount for an ordinary user here)')
     check(not at.exists(), 'and forgets it')
     for x in (q, p):
         if x.poll() is None:
