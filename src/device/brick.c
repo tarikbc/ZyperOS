@@ -2755,7 +2755,14 @@ bool plat_battery(int *pct, bool *charging)
 	}
 	return pct != NULL;
 #else
-	(void)pct;
-	return false;
+	/* The host has no gauge: the charging screen's test file is one */
+	{
+		ch_reading r;
+
+		if (!plat_charge_read(&r)) return false;
+		if (pct) *pct = r.pct;
+		if (charging) *charging = r.online;
+		return true;
+	}
 #endif
 }

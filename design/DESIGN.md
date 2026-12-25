@@ -4749,6 +4749,9 @@ showing the charge; any button lights it again. POWER held for
 **hold-power**, one second, the same as Power Button's Hold (11.47; since
 1.0.6), starts ZyperOS: a start the charger made goes on, and a
 power-off on a charger starts afresh, back into a game as any start goes. The
+hold counts only once POWER has been up on this screen: a POWER still down
+from the power-off that brought it is that power-off's, however long it
+lasts, and fills no bar. The
 cable out: "Unplugged" for **hold-short**, the screen dims to the ground and
 the handheld turns off; the cable back while it dims, or in the 5 s after
 it, brings the screen back, and back later in the power-off, the handheld

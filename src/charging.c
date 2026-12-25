@@ -176,7 +176,13 @@ void ch_screen_start(ch_screen *s, unsigned now)
 cs_step ch_screen_tick(ch_screen *s, unsigned now, bool any_press, bool power_down,
                        bool online)
 {
+	bool hold;
+
 	if (s->step == CS_START || s->step == CS_OFF) return s->step;
+	/* A POWER kept down through the power-off that brought this screen was
+	 * a hold here too, and turned the handheld on again a second later */
+	if (!power_down) s->power_was_up = true;
+	hold = power_down && s->power_was_up;
 	if (!online) {
 		if (s->step != CS_UNPLUGGED) {
 			s->step = CS_UNPLUGGED;
@@ -186,20 +192,19 @@ cs_step ch_screen_tick(ch_screen *s, unsigned now, bool any_press, bool power_do
 		/* POWER: on after all, as an off handheld's press would start
 		 * it, without the hold a charging one asks for (I pressed it
 		 * here and waited for the power-off to end, 2026-11-06) */
-		if (power_down) return s->step = CS_START;
+		if (hold) return s->step = CS_START;
 		/* Said for its time, then off; another button does not keep it */
 		if (now - s->unplugged_at >= DS_MS_HOLD_SHORT) s->step = CS_OFF;
 		return s->step;
 	}
 	/* Plugged in again before it turned off: lit, as from a press */
 	if (s->step == CS_UNPLUGGED) s->lit_at = now;
-	if (any_press) s->lit_at = now;
-	if (power_down) {
+	if (any_press || power_down) s->lit_at = now;
+	if (hold) {
 		if (!s->holding) {
 			s->holding = true;
 			s->held_at = now;
 		}
-		s->lit_at = now;
 		/* One second, as Power Button on Hold's turn-off (since
 		 * 1.0.6) */
 		if (now - s->held_at >= DS_MS_HOLD_POWER) return s->step = CS_START;
