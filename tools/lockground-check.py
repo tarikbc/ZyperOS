@@ -233,8 +233,7 @@ class Launcher:
         return False
 
     def key(self, k):
-        self.ask(f'press {k}')
-        self.ask(f'release {k}')
+        walk.tap(self.sock, k)
 
     def held(self, k):
         return k in self.state().get('held', [])

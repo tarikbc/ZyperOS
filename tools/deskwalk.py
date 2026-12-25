@@ -4,11 +4,10 @@ every wait a wait for an event, never for a time or a count of frames: on a
 runner busy with other checks the walk is slower, and says the same
 (tools/pico8-keys-check.py, pico8-display-check.py, p8fx-check.py).
 
-- A key is a press and a let-go (a press and a let-go in one pass are a tap
-  to every screen), then a wait for what it does: the panel it lands on (the
-  desk's `state`: a menu panel's heading as `screen` and the row under the
-  cursor as `focus`, src/menu_runner.c), a file or a setting, or the
-  launcher's end.
+- A key is a tap, its let-go the launcher's own (tap), then a wait for what
+  it does: the panel it lands on (the desk's `state`: a menu panel's
+  heading as `screen` and the row under the cursor as `focus`,
+  src/menu_runner.c), a file or a setting, or the launcher's end.
 - A string drawn is found wherever its line begins (drawn_lines): ALSA's
   complaints from the interface sounds' thread can come out in front of
   "fit: drawn: " on its line, on a runner with no sound card (as #415 found).
@@ -51,6 +50,26 @@ def ask(sock, line, timeout=10):
             break
         out += b
     return json.loads(out.decode() or '{}')
+
+
+def tap(sock, key):
+    """`key` (or a chord, "select+start") pressed, let go, and the let-go seen;
+    False when the launcher has gone. The launcher lets go itself, 20 ms later:
+    as two messages the let-go waited for this script, and on a busy computer
+    it came so late that the key was a held one and the row stepped twice
+    (check-p8fx, 2026-12-25). Back only once no part of it is down: a press of
+    a key still down is none."""
+    keys = set(key.split('+'))
+    end = time.monotonic() + CEILING
+    try:
+        ask(sock, f'tap {key} 20')
+        while keys & set(ask(sock, 'state').get('held') or []):
+            if time.monotonic() > end:
+                return False
+            time.sleep(0.005)
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 def drawn_lines(log):
@@ -100,12 +119,7 @@ class Walk:
 
     def press(self, key):
         """A press and a let-go; False when the launcher has gone"""
-        try:
-            ask(self.sock, f'press {key}')
-            ask(self.sock, f'release {key}')
-            return True
-        except (OSError, ValueError):
-            return False
+        return tap(self.sock, key)
 
     def step(self, key, screen=None, focus=None, then=None):
         """`key`, then a wait until the panel is as said and then() (when
@@ -134,9 +148,9 @@ class Walk:
         names the tab row may have drawn already, are read off the cursor.
         A press is waited for by the launcher's loop going round twice after
         its let-go: `state` is answered as the loop reads its events, and
-        the pass that read the let-go acts on the press, so the second
-        answer after it says where the cursor went, or that it stayed (a
-        tab of one row)"""
+        the pass that read the let-go may be the one that acts on the press,
+        so the second answer after it says where the cursor went, or that it
+        stayed (a tab of one row)"""
         first = self.state().get('focus')
         out = [first]
         for _ in range(most):
