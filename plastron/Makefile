@@ -574,6 +574,25 @@ charge-limit-check:
 # kernel, no device. Into out/.
 BATTERY_TEMP_PATCH := $(wildcard buildroot/board/brick/linux/patches/0086-*.patch)
 BATTERY_TEMP_OUT := out/battery-temp-check
+# The rule out of the patch and the trees' lines, into the folder $(1): what the
+# Smart Pro asks of the cable goes by them too (charger-input-check)
+define battery_temp_rule
+mkdir -p $(1) && \
+		{ sed -n 's/^+\(#define AXP2202_TS_\)/\1/p' $(BATTERY_TEMP_PATCH) && \
+		  sed -n '/^+struct axp2202_ts[a-z_]* {/,/^+};/s/^+//p' $(BATTERY_TEMP_PATCH) && \
+		  sed -n '/^+static const .*axp2202_ts_/,/^+};/s/^+//p' $(BATTERY_TEMP_PATCH) && \
+		  for f in start temp read; do \
+			sed -n "/^+static int axp2202_ts_$$f(/,/^+}/s/^+//p" $(BATTERY_TEMP_PATCH); \
+		  done; \
+		} > $(1)/ts-rule.c && \
+		for d in brick smartpro; do \
+			echo "static const struct prop $${d}_lines[] = {" && \
+			sed -n 's/^[[:space:]]*\(pmu_[a-z0-9_]*\) = <\(0x[0-9a-f]*\)>;.*/	{ "\1", \2 },/p' \
+				buildroot/board/$$d/dts/sun50iw10p1-trimui-$$d.dts && \
+			echo "};" && \
+			echo "static const struct device_node $${d}_node = { $${d}_lines, sizeof $${d}_lines / sizeof $${d}_lines[0] };" || exit 1; \
+		done > $(1)/ts-trees.c
+endef
 battery-temp-check:
 	@[ -n "$(BATTERY_TEMP_PATCH)" ] || { echo "no kernel patch for the battery's temperature"; exit 1; }
 	@grep -q '^-.*regmap_bulk_write(regmap, AXP2202_TS_CFG, data, 1);' $(BATTERY_TEMP_PATCH) && \
@@ -583,39 +602,30 @@ battery-temp-check:
 		! grep -q '^+.*ret = axp2202_ts_start(' $(BATTERY_TEMP_PATCH) && \
 		grep -q '^+.*axp2202_ts_read(di->regmap, &di->ts, &val->intval)' $(BATTERY_TEMP_PATCH) || \
 		{ echo "the driver does not go by the battery's temperature rule"; exit 1; }
-	@mkdir -p $(BATTERY_TEMP_OUT) && \
-		{ sed -n 's/^+\(#define AXP2202_TS_\)/\1/p' $(BATTERY_TEMP_PATCH) && \
-		  sed -n '/^+struct axp2202_ts[a-z_]* {/,/^+};/s/^+//p' $(BATTERY_TEMP_PATCH) && \
-		  sed -n '/^+static const .*axp2202_ts_/,/^+};/s/^+//p' $(BATTERY_TEMP_PATCH) && \
-		  for f in start temp read; do \
-			sed -n "/^+static int axp2202_ts_$$f(/,/^+}/s/^+//p" $(BATTERY_TEMP_PATCH); \
-		  done; \
-		} > $(BATTERY_TEMP_OUT)/ts-rule.c && \
-		for d in brick smartpro; do \
-			echo "static const struct prop $${d}_lines[] = {" && \
-			sed -n 's/^[[:space:]]*\(pmu_[a-z0-9_]*\) = <\(0x[0-9a-f]*\)>;.*/	{ "\1", \2 },/p' \
-				buildroot/board/$$d/dts/sun50iw10p1-trimui-$$d.dts && \
-			echo "};" && \
-			echo "static const struct device_node $${d}_node = { $${d}_lines, sizeof $${d}_lines / sizeof $${d}_lines[0] };" || exit 1; \
-		done > $(BATTERY_TEMP_OUT)/ts-trees.c && \
+	@$(call battery_temp_rule,$(BATTERY_TEMP_OUT)) && \
 		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(BATTERY_TEMP_OUT) -o $(BATTERY_TEMP_OUT)/check \
 			buildroot/board/brick/battery-temp-check.c && \
 		$(BATTERY_TEMP_OUT)/check
 
 # What the TrimUI Smart Pro asks of the cable (board/smartpro/charger-input-check.c):
-# the driver's five functions and their two times out of its kernel patch as
-# they stand, and the currents for a computer and a charger out of its device
-# tree, in mA. No Docker, no kernel, no device. Into out/.
+# the driver's seven functions and their numbers out of its kernel patch as they
+# stand, with the battery's temperature and the charge limit out of theirs, and
+# the currents for a computer and a charger out of its device tree, in mA. No
+# Docker, no kernel, no device. Into out/.
 CHARGER_INPUT_PATCH := $(wildcard buildroot/board/smartpro/linux/patches/0018-*.patch)
 CHARGER_INPUT_DTS := buildroot/board/smartpro/dts/sun50iw10p1-trimui-smartpro.dts
 CHARGER_INPUT_OUT := out/charger-input-check
 charger-input-check:
 	@[ -n "$(CHARGER_INPUT_PATCH)" ] || { echo "no kernel patch for the Smart Pro's input limit"; exit 1; }
-	@mkdir -p $(CHARGER_INPUT_OUT) && \
+	@$(call battery_temp_rule,$(CHARGER_INPUT_OUT)) && \
 		{ sed -n 's/^[[:space:]]*pmu_usb_typec_used = <\(0x[0-9a-f]*\)>;/#define TREE_TYPEC_USED \1/p;s/^[[:space:]]*pmu_usbpc_cur = <\(0x[0-9a-f]*\)>;/#define TREE_USBPC \1/p;s/^[[:space:]]*pmu_usbad_cur = <\(0x[0-9a-f]*\)>;/#define TREE_USBAD \1/p' $(CHARGER_INPUT_DTS) && \
 		  sed -n 's/^+\(#define AXP2202_LOOK_\)/\1/p' $(CHARGER_INPUT_PATCH) && \
-		  for f in write ask plugged look_work start; do \
+		  sed -n 's/^+\(#define AXP2202_IIN_HOLD\)/\1/p' $(BRICK_CHARGE_LIMIT_PATCH) && \
+		  for f in write ask plugged battery charger look_work start; do \
 			sed -n "/^+static [a-z]* axp2202_input_$$f(/,/^+}/s/^+//p" $(CHARGER_INPUT_PATCH); \
+		  done; \
+		  for f in hold let_go check; do \
+			sed -n "/^+static [a-z]* axp2202_limit_$$f(/,/^+}/s/^+//p" $(BRICK_CHARGE_LIMIT_PATCH); \
 		  done; \
 		} > $(CHARGER_INPUT_OUT)/input-rule.c && \
 		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(CHARGER_INPUT_OUT) -o $(CHARGER_INPUT_OUT)/check \

@@ -5,14 +5,17 @@ Subject: [PATCH] The USB input's current for a charger, as TrimUI's kernel
  each plug-in and at the start, and for the device tree's pmu_usbad_cur 5 s
  after a plug-in and 20 s after a start, unless a computer reset the bus.
  board/brick/linux/patches/0022 took the first step from TrimUI's driver and
- not the second, so a charger whose cable was in at the start stayed at 500 mA
+ not the second, so a charger whose cable was in at the start stayed at 500 mA.
+ A charger's current is asked for only with a battery whose temperature is
+ known (0086): the thermistor set up, and its readings steady and between the
+ limits that the PMIC charges by. If not, the 500 mA stay.
 
 ---
 diff --git a/drivers/power/supply/axp2202_charger.c b/drivers/power/supply/axp2202_charger.c
-index fd83a4a..9d68749 100644
+index f2a4c2f..49519bf 100644
 --- a/drivers/power/supply/axp2202_charger.c
 +++ b/drivers/power/supply/axp2202_charger.c
-@@ -151,6 +151,11 @@ struct axp2202_device_info {
+@@ -158,6 +158,12 @@ struct axp2202_device_info {
  	/* plastron: the USB node's pmu_usb_typec_used, for the Type-C state
  	 * (axp2202_get_cc_status) */
  	bool                       typec_used;
@@ -21,10 +24,11 @@ index fd83a4a..9d68749 100644
 +	int                        usbpc_cur;
 +	int                        usbad_cur;
 +	bool                       input_computer;
++	unsigned int               input_plugs;
  };
  
  static enum power_supply_property axp2202_props[] = {
-@@ -664,6 +669,93 @@ static int axp2202_get_cc_status(struct power_supply *ps,
+@@ -787,6 +793,167 @@ static int axp2202_get_cc_status(struct power_supply *ps,
  	return 0;
  }
  
@@ -40,21 +44,31 @@ index fd83a4a..9d68749 100644
 + * is in. A charger that gives less than it is asked for is held by the input
 + * voltage limit (pmu_usbad_vol).
 + *
++ * TrimUI's kernel asks for the second step whatever the battery's thermistor
++ * says; here it waits for one that is known to work (axp2202_input_battery).
++ *
 + * usbad_cur is 0 with Type-C in use: the PMIC sets the limit there, and
 + * nothing here writes it but a computer's 500 mA.
 + */
 +#define AXP2202_LOOK_PLUG_MS  5000
 +#define AXP2202_LOOK_START_MS 20000
++/* The battery's temperature then: so many readings, their distance in ms, and
++ * how far apart they may lie, in tenths of a degree */
++#define AXP2202_LOOK_TEMPS    5
++#define AXP2202_LOOK_TEMP_MS  50
++#define AXP2202_LOOK_STEADY   20
 +
 +/* In mA, with limit_lock held. Held at the charge limit, the number is kept
-+ * for when that lets go */
++ * for when that lets go, and the register goes back to the hold's: after a
++ * cable came out and in again it has the PMIC's own 2000 mA, which the hold
++ * would take for the cable's (axp2202_limit_hold) */
 +static int axp2202_input_write(struct axp2202_device_info *di, int ma)
 +{
 +	unsigned int v = (clamp_val(ma, 100, 3250) - 100) / 50;
 +
 +	if (di->limit_held) {
 +		di->iin_saved = v;
-+		return 0;
++		v = AXP2202_IIN_HOLD;
 +	}
 +	return regmap_update_bits(di->regmap, AXP2202_IIN_LIM, GENMASK(5, 0), v);
 +}
@@ -73,29 +87,93 @@ index fd83a4a..9d68749 100644
 +	return ret;
 +}
 +
++/* In the PMIC's interrupt thread, the POWER key's too: it does not wait for a
++ * look that runs now. The count tells that one it is late */
 +static void axp2202_input_plugged(struct axp2202_device_info *di)
 +{
 +	if (!di->usbad_cur)
 +		return;
-+	cancel_delayed_work_sync(&di->input_look);
 +	mutex_lock(&di->limit_lock);
++	di->input_plugs++;
 +	di->input_computer = false;
 +	axp2202_input_write(di, di->usbpc_cur);
 +	mutex_unlock(&di->limit_lock);
-+	schedule_delayed_work(&di->input_look, msecs_to_jiffies(AXP2202_LOOK_PLUG_MS));
++	mod_delayed_work(system_wq, &di->input_look, msecs_to_jiffies(AXP2202_LOOK_PLUG_MS));
 +}
 +
-+/* Looked at and written under one lock, so a computer that asks at this
-+ * moment has the last word */
++/*
++ * Is the battery's temperature known? The more current goes in, the more it
++ * counts that the PMIC sees a battery that is too warm. So a charger's current
++ * needs a thermistor that was set up with no error (axp2202_ts_start fills its
++ * table last), and readings that stay together and lie between the PMIC's own
++ * two limits for a charge. A short reads as a hot battery, a broken wire as a
++ * cold one, and a loose one wanders. If not, a computer's current stays, and
++ * the log says why; the next plug-in looks again.
++ */
++static bool axp2202_input_battery(struct axp2202_device_info *di)
++{
++	int i, ret, t, low = INT_MAX, high = INT_MIN;
++	unsigned int cold, hot;
++
++	if (!di->ts.table) {
++		pr_info("usb input: the battery's thermistor is not set up, %d mA stay\n",
++			di->usbpc_cur);
++		return false;
++	}
++	ret = regmap_read(di->regmap, AXP2202_VLTF_CHG, &cold);
++	if (!ret)
++		ret = regmap_read(di->regmap, AXP2202_VHTF_CHG, &hot);
++	for (i = 0; !ret && i < AXP2202_LOOK_TEMPS; i++) {
++		if (i)
++			msleep(AXP2202_LOOK_TEMP_MS);
++		ret = axp2202_ts_read(di->regmap, &di->ts, &t);
++		low = min(low, t);
++		high = max(high, t);
++	}
++	if (ret) {
++		pr_info("usb input: the battery's temperature cannot be read (%d), %d mA stay\n",
++			ret, di->usbpc_cur);
++		return false;
++	}
++	/* REG 54 and 55: 32 mV and 2 mV a step */
++	if (low > axp2202_ts_temp(&di->ts, cold * 32) &&
++	    high < axp2202_ts_temp(&di->ts, hot * 2) &&
++	    high - low <= AXP2202_LOOK_STEADY)
++		return true;
++	pr_info("usb input: the battery reads %d to %d tenths of a degree, %d mA stay\n",
++		low, high, di->usbpc_cur);
++	return false;
++}
++
++/* With limit_lock held: a cable with no computer on it */
++static bool axp2202_input_charger(struct axp2202_device_info *di)
++{
++	unsigned int stat0;
++
++	return !di->input_computer && !regmap_read(di->regmap, AXP2202_COMM_STAT0, &stat0) &&
++	       (stat0 & AXP2202_MASK_VBUS_STATE);
++}
++
++/* The battery is read for 200 ms without the lock, so nobody waits for that.
++ * Then all is looked at again and written under one lock: a computer that asked
++ * meanwhile, or asks at this moment, has the last word, and after another
++ * plug-in the next look decides */
 +static void axp2202_input_look_work(struct work_struct *work)
 +{
 +	struct axp2202_device_info *di =
 +		container_of(work, struct axp2202_device_info, input_look.work);
-+	unsigned int stat0;
++	unsigned int plugs;
++	bool charger;
 +
 +	mutex_lock(&di->limit_lock);
-+	if (!di->input_computer && !regmap_read(di->regmap, AXP2202_COMM_STAT0, &stat0) &&
-+	    (stat0 & AXP2202_MASK_VBUS_STATE)) {
++	plugs = di->input_plugs;
++	charger = axp2202_input_charger(di);
++	mutex_unlock(&di->limit_lock);
++	if (!charger || !axp2202_input_battery(di))
++		return;
++
++	mutex_lock(&di->limit_lock);
++	if (plugs == di->input_plugs && axp2202_input_charger(di)) {
 +		axp2202_input_write(di, di->usbad_cur);
 +		pr_info("usb input: no computer on the cable, %d mA\n", di->usbad_cur);
 +	}
@@ -118,7 +196,7 @@ index fd83a4a..9d68749 100644
  /*
   * The USB input current limit (REG 17: 100 mA plus 50 mA a step). On a plug-in
   * the PMIC sets it itself: what a Type-C source offers on CC when that is
-@@ -702,27 +794,15 @@ static int axp2202_usb_set_property(struct power_supply *psy,
+@@ -825,27 +992,15 @@ static int axp2202_usb_set_property(struct power_supply *psy,
  {
  	struct axp2202_device_info *di = power_supply_get_drvdata(psy);
  	unsigned int cc;
@@ -150,7 +228,7 @@ index fd83a4a..9d68749 100644
  }
  
  static int axp2202_usb_writeable(struct power_supply *psy,
-@@ -1168,6 +1248,7 @@ static irqreturn_t axp2202_irq_handler_usb_in(int irq, void *data)
+@@ -1297,6 +1452,7 @@ static irqreturn_t axp2202_irq_handler_usb_in(int irq, void *data)
  	} else {
  		di->stat.usb_connect = 0;
  	}
@@ -158,7 +236,7 @@ index fd83a4a..9d68749 100644
  
  	return IRQ_HANDLED;
  }
-@@ -1336,13 +1417,14 @@ static void axp2202_usb_input_init(struct axp2202_device_info *di)
+@@ -1460,13 +1616,14 @@ static void axp2202_usb_input_init(struct axp2202_device_info *di)
  {
  	struct device_node *np;
  	struct regmap *regmap = di->regmap;
@@ -174,7 +252,7 @@ index fd83a4a..9d68749 100644
  		of_property_read_u32(np, "pmu_usbad_vol", &usbad_vol);
  		of_property_read_u32(np, "pmu_bc12_en", &bc12_en);
  		of_property_read_u32(np, "pmu_boost_vol", &boost_vol);
-@@ -1365,16 +1447,17 @@ static void axp2202_usb_input_init(struct axp2202_device_info *di)
+@@ -1489,16 +1646,17 @@ static void axp2202_usb_input_init(struct axp2202_device_info *di)
  	 * PMIC; so it is left as the PMIC set it. Measured on the Brick
  	 * 2026-10-14: a Mac's port offering 3 A gave 3000 mA (REG 06 says
  	 * Type-C CC set it), where with bit 7 set it stayed at the 500 mA
@@ -197,7 +275,7 @@ index fd83a4a..9d68749 100644
  	}
  
  	/* The boost's voltage, for when the port supplies power instead */
-@@ -1627,6 +1710,15 @@ err_read:
+@@ -1751,6 +1909,15 @@ err_read:
  }
  
  
@@ -213,7 +291,7 @@ index fd83a4a..9d68749 100644
  static int axp2202_charger_probe(struct platform_device *pdev)
  {
  	int ret = 0;
-@@ -1664,6 +1756,9 @@ static int axp2202_charger_probe(struct platform_device *pdev)
+@@ -1788,6 +1955,9 @@ static int axp2202_charger_probe(struct platform_device *pdev)
  		goto err;
  	}
  	axp2202_usb_input_init(di);
@@ -223,7 +301,7 @@ index fd83a4a..9d68749 100644
  
  	ret = axp2202_register_battery(di);
  	if (ret < 0) {
-@@ -1790,6 +1885,7 @@ static void axp2202_shutdown(struct platform_device *p)
+@@ -1914,6 +2084,7 @@ static void axp2202_shutdown(struct platform_device *p)
  
  	/* plastron: the limit let go, so a Brick that is off charges full */
  	cancel_delayed_work_sync(&di->bat_chk);

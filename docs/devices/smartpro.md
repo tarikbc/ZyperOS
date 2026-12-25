@@ -70,8 +70,10 @@ more updates this list.
 - What it asks of the cable, as TrimUI's kernel does it with the Type-C logic
   off (kernel patch 0018): 500 mA at each plug-in and at the start, and the
   tree's `pmu_usbad_cur`, 2500 mA, 5 s after a plug-in and 20 s after a
-  start, unless a computer reset the bus in between. The kernel's log says
-  it: `usb input: no computer on the cable, 2500 mA`.
+  start, unless a computer reset the bus in between. Ours alone: the second
+  step waits for a battery whose temperature is known, its readings steady
+  and between the limits it charges by. The kernel's log says which: `usb
+  input: no computer on the cable, 2500 mA`, or why `500 mA stay`.
 - A computer sees "TrimUI Smart Pro" on the USB cable, and Developer Mode
   reads `.userdata/smartpro/developer`.
 - The release checks its image has dropbear and dropbearkey (`IMAGE_NEEDS`
