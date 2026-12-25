@@ -6,8 +6,10 @@ comment and follow; developers sign in with GitHub to claim work. Someone
 with no Discord, or whose Discord refuses the message, hears of updates by
 email, through Resend (`RESEND_KEY`).
 Updates wait 10 minutes to be joined and a person gets one email in 6 hours at
-most. Signing in by email goes the same way, at most 40 links a day; with no
-`RESEND_KEY` both need `SEND_EMAIL` "on" (Cloudflare's Email Service). A new
+most. A comment tells the person who posted the item and the developers on it; a
+developer's comment tells everyone who follows it too, and one person's comments
+within an hour are one update. Signing in by email goes the same way, at most 40
+links a day; with no `RESEND_KEY` both need `SEND_EMAIL` "on" (Cloudflare's Email Service). A new
 request shows as New until a maintainer (anyone with write access to this
 repository) accepts it. A PR that says `Fixes zyperos.com/board/12` (or
 `Part of ...`) links to it; the merge and the release that has it move it to

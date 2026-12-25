@@ -8,7 +8,9 @@ and one PNG a frame beside it. Standard library only.
 
     python3 tools/handframe-sheet.py OUT
 """
-import os, struct, subprocess, sys, tempfile, zlib
+import os, struct, subprocess, sys, zlib
+
+import scratch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -34,7 +36,7 @@ def ppm(path):
 def main():
     out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
     os.makedirs(out, exist_ok=True)
-    tmp = tempfile.mkdtemp(prefix="handframe-")
+    tmp = scratch.folder("handframe-")
     tool = os.path.join(tmp, "sheet")
     subprocess.check_call(["cc", "-std=gnu11", "-O2", "-o", tool, os.path.join(ROOT, "tools/handframe-sheet.c"),
                            os.path.join(ROOT, "src/handframe.c"), os.path.join(ROOT, "src/handframe_models.c"), "-lm"])

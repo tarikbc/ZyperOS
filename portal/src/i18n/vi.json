@@ -1031,6 +1031,8 @@
  "{name} added logs to #{id}.": "{name} đã thêm nhật ký vào #{id}.",
  "{name} answered": "{name} đã trả lời",
  "{name} answered on #{id}.": "{name} đã trả lời ở #{id}.",
+ "{name} commented on #{id}.": "{name} đã bình luận ở #{id}.",
+ "{name} wrote {n} comments on #{id}.": "{name} đã viết {n} bình luận ở #{id}.",
  "{name} asked for {list}": "{name} đã yêu cầu {list}",
  "{name} asked to work on it": "{name} đã xin nhận làm",
  "{name} asks the reporter": "{name} hỏi người đăng",
@@ -1160,9 +1162,6 @@
  "{n} pull requests": {
   "other": "{n} pull request"
  },
- "{n} pull requests, {age}": {
-  "other": "{n} pull request, {age}"
- },
  "{version} has the test build rc.{n}": "{version} có bản thử nghiệm rc.{n}",
  "{version} is out for {age}": "{version} đã ra được {age}",
  "{version} is the newest release": "{version} là bản phát hành mới nhất",
@@ -1281,6 +1280,24 @@
   "other": "lượt gộp"
  },
  "Merges on each of the last 5 days": "Lượt gộp trong 5 ngày qua",
+ "Trains": "Chuyến tàu",
+ "quick checks": "kiểm tra nhanh",
+ "all checks": "kiểm tra đầy đủ",
+ "checks on Linux": "kiểm tra trên Linux",
+ "merges now": "đang gộp",
+ "looks for what failed": "đang tìm chỗ lỗi",
+ "Ends about {time}": "Dự kiến xong khoảng {time}",
+ "Later than usual": "Lâu hơn thường lệ",
+ "Later than usual. Ends about {time}": "Lâu hơn thường lệ. Dự kiến xong khoảng {time}",
+ "Its pull requests are not known.": "Không rõ chuyến này có những pull request nào.",
+ "No train runs or waits.": "Không chuyến tàu nào đang chạy hay đang chờ.",
+ "Checks that failed in its gates": "Kiểm tra bị trượt ở các cổng của tàu",
+ "trains run": {
+  "other": "chuyến tàu đang chạy"
+ },
+ "trains wait": {
+  "other": "chuyến tàu đang chờ"
+ },
  "merges today": {
   "other": "lượt gộp hôm nay"
  },

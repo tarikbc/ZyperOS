@@ -1403,6 +1403,10 @@ def check(out, posts):
                 json.loads(ld)
             except ValueError as e:
                 problems.append("%s: its structured data is not JSON (%s)" % (rel, e))
+        # A <use> of a drawing in the page itself, by its "#name" alone: with an address in front, the drawing is gone as
+        # soon as the page's own address has a "?device=" on it
+        for use in re.findall(r'<use\b[^>]*?\bhref="([^#"][^"]*)"', text):
+            problems.append('%s: <use href="%s">, not its "#name" alone' % (rel, use))
         base = re.search(r'<base href="(/[^"]*)">', text)
         base = base.group(1) if base else None
         for href in re.findall(r'\b(?:href|src|srcset)="([^"]+)"', text):

@@ -125,10 +125,6 @@ bool codefs_hides(const codefs *s);
  * (CODEFS_MAX of them). How many. */
 int codefs_rows(const codefs *s, int *opt);
 
-/* The row of `s->opt[i]`; where it has none now, the next one's shown, else
- * the last. 0 with no rows. */
-int codefs_row_of(const codefs *s, int i);
-
 /* Takes what is hidden from `now`, the core's list asked for again, by key;
  * an option `now` does not have stays as it is. True when some row came or
  * went. */

@@ -1037,6 +1037,8 @@
  "{name} added logs to #{id}.": "{name} a ajouté des journaux à #{id}.",
  "{name} answered": "{name} a répondu",
  "{name} answered on #{id}.": "{name} a répondu sur #{id}.",
+ "{name} commented on #{id}.": "{name} a commenté #{id}.",
+ "{name} wrote {n} comments on #{id}.": "{name} a écrit {n} commentaires sur #{id}.",
  "{name} asked for {list}": "{name} a demandé {list}",
  "{name} asked to work on it": "{name} a demandé à s'en occuper",
  "{name} asks the reporter": "{name} demande à l'auteur",
@@ -1186,10 +1188,6 @@
   "one": "{n} pull request",
   "other": "{n} pull requests"
  },
- "{n} pull requests, {age}": {
-  "one": "{n} pull request, {age}",
-  "other": "{n} pull requests, {age}"
- },
  "{version} has the test build rc.{n}": "La {version} a la version de test rc.{n}",
  "{version} is out for {age}": "La {version} est sortie il y a {age}",
  "{version} is the newest release": "La {version} est la dernière version publiée",
@@ -1315,6 +1313,26 @@
   "other": "fusions"
  },
  "Merges on each of the last 5 days": "Fusions des 5 derniers jours",
+ "Trains": "Trains",
+ "quick checks": "vérifications rapides",
+ "all checks": "toutes les vérifications",
+ "checks on Linux": "vérifications sous Linux",
+ "merges now": "fusionne maintenant",
+ "looks for what failed": "cherche ce qui a échoué",
+ "Ends about {time}": "Fin estimée : {time}",
+ "Later than usual": "Plus tard que d’habitude",
+ "Later than usual. Ends about {time}": "Plus tard que d’habitude. Fin estimée : {time}",
+ "Its pull requests are not known.": "Ses pull requests ne sont pas connues.",
+ "No train runs or waits.": "Aucun train en route ni en attente.",
+ "Checks that failed in its gates": "Vérifications échouées à ses contrôles",
+ "trains run": {
+  "one": "train en route",
+  "other": "trains en route"
+ },
+ "trains wait": {
+  "one": "train en attente",
+  "other": "trains en attente"
+ },
  "merges today": {
   "one": "fusion aujourd’hui",
   "other": "fusions aujourd’hui"

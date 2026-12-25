@@ -354,7 +354,7 @@ static void add_line(codefs *s, const char *line)
 }
 
 /* What a core hides (Diatom's hidden=): its rows left out, the option itself
- * kept, and the cursor on the option it was on */
+ * kept */
 static void hidden_rows(void)
 {
 	codefs s = {0}, now = {0}, plain = {0};
@@ -367,16 +367,13 @@ static void hidden_rows(void)
 	ck(s.opt[0].hidden && !s.opt[1].hidden && codefs_hides(&s), "hidden= is read, and that this core hides");
 	ck(s.n == 3 && codefs_rows(&s, opt) == 2 && opt[0] == 1 && opt[1] == 2,
 	   "a hidden option has no row, and is still one of the options");
-	ck(codefs_row_of(&s, 1) == 0 && codefs_row_of(&s, 2) == 1, "an option's row among those shown");
 
 	/* Probe changed: Above comes, Under goes */
 	add_line(&now, "OPTION\tkey=above\tvalue=a\tdefault=a\thidden=0\tvalues=a|b\tdesc=Above");
 	add_line(&now, "OPTION\tkey=probe\tvalue=b\tdefault=a\thidden=0\tvalues=a|b\tdesc=Probe");
 	add_line(&now, "OPTION\tkey=under\tvalue=a\tdefault=a\thidden=1\tvalues=a|b\tdesc=Under");
 	ck(codefs_follow(&s, &now), "the list asked again: something came or went");
-	ck(codefs_rows(&s, opt) == 2 && opt[0] == 0 && opt[1] == 1 && codefs_row_of(&s, 1) == 1,
-	   "the changed row moved down one, and its place is known");
-	ck(codefs_row_of(&s, 2) == 1, "a row that went leaves the cursor on the last one shown");
+	ck(codefs_rows(&s, opt) == 2 && opt[0] == 0 && opt[1] == 1, "the changed row moved down one");
 	ck(!codefs_follow(&s, &now), "the same list again changes nothing");
 	codefs_clear(&now);
 	ck(!codefs_follow(&s, &now) && !s.opt[0].hidden && s.opt[2].hidden,
@@ -386,7 +383,7 @@ static void hidden_rows(void)
 	ck(!plain.opt[0].hidden && !codefs_hides(&plain) && codefs_rows(&plain, opt) == 1,
 	   "a core that never hides: every option a row, nothing to ask again");
 	plain.opt[0].hidden = true;
-	ck(codefs_rows(&plain, opt) == 0 && codefs_row_of(&plain, 0) == 0, "all hidden: no rows");
+	ck(codefs_rows(&plain, opt) == 0, "all hidden: no rows");
 	codefs_clear(&s);
 	codefs_clear(&plain);
 }

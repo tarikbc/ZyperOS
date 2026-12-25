@@ -116,7 +116,7 @@ static void gather(coreopts_ui *ui)
  * the server is one the player types. So the list is asked for again after a
  * change, before the rows are next built, and not between the steps of a pick
  * from a list, which are sent to one row by its place. The cursor stays on
- * the option that was changed. */
+ * its option (row_id). */
 static void follow_core(coreopts_ui *ui)
 {
 	codefs *now;
@@ -127,12 +127,7 @@ static void follow_core(coreopts_ui *ui)
 	now = calloc(1, sizeof *now);
 	if (!now) return;
 	plat_resident_options(on_option_line, now, 400);
-	if (codefs_follow(&ui->defs, now)) {
-		int opt[CODEFS_MAX];
-
-		menu_cursor_to(ui->sent_at < 0 ? codefs_rows(&ui->defs, opt)
-		                               : codefs_row_of(&ui->defs, ui->sent_at));
-	}
+	codefs_follow(&ui->defs, now);
 	codefs_clear(now);
 	free(now);
 }
@@ -159,7 +154,6 @@ static void keep(coreopts_ui *ui, int i)
 	plat_coreopts_invalidate();
 	plat_resident_line("SETOPT\tkey=%s\tvalue=%s", o->key, ui->cur[i]);
 	ui->sent = true;
-	ui->sent_at = i;
 	find_own(ui);
 }
 
@@ -191,6 +185,7 @@ int coreopts_ui_rows(coreopts_ui *ui, menu_row *rows, int max)
 	memset(ui->choice, 0, sizeof ui->choice);
 
 	if (ui->empty || ui->nopt == 0) {
+		ui->row_id[0] = CODEFS_MAX;
 		if (max > 0) rows[n++] = MENU_NOTE(T(S_SYSMENU_CORE_SETTINGS_EMPTY));
 		return n;
 	}
@@ -211,6 +206,7 @@ int coreopts_ui_rows(coreopts_ui *ui, menu_row *rows, int max)
 		rows[n] = (menu_row){ o->desc[0] ? o->desc : o->key,
 		                      o->nvals ? codef_label(o, v) : ui->cur[i], true };
 		ui->sound[n] = MENU_SND_RING;
+		ui->row_id[n] = (unsigned char)i;
 		for (k = 0; k < o->nvals && k < CODEFS_VALUES_MAX; k++)
 			ui->labels[i][k] = codef_label(o, k);
 		ui->choice[n] = (menu_choice){
@@ -223,7 +219,10 @@ int coreopts_ui_rows(coreopts_ui *ui, menu_row *rows, int max)
 	/* Last, as Cheats' Turn All Off is: live while some option has a pick
 	 * of the player's, quiet otherwise, as Reset Buttons is; no value and
 	 * no choices, so A is the page's, which asks first (11.65) */
-	if (n < max) rows[n++] = (menu_row){ T(S_SYSMENU_CORE_SETTINGS_RESET), NULL, ui->own };
+	if (n < max) {
+		ui->row_id[n] = CODEFS_MAX;
+		rows[n++] = (menu_row){ T(S_SYSMENU_CORE_SETTINGS_RESET), NULL, ui->own };
+	}
 	return n;
 }
 
@@ -286,7 +285,6 @@ int coreopts_ui_reset(coreopts_ui *ui)
 	gone = coreopts_reset(db_lib(), ui->tag, keys, n);
 	plat_coreopts_invalidate();
 	ui->sent = true;
-	ui->sent_at = -1;
 	find_own(ui);
 	fprintf(stderr, "coreopts: Reset Core Settings, %d rows of %s forgotten\n", gone, ui->tag);
 	return gone;
@@ -370,6 +368,7 @@ bool coreopts_page(app *a, const system_cfg *s, SDL_Texture *bg)
 	st.sound = pg->ui.sound;
 	st.choices = pg->ui.choice;
 	st.sel_out = &pg->ui.sel;
+	st.ids = pg->ui.row_id;
 	st.backdrop = cop_backdrop;
 	st.on_power = cop_power;
 	menu_run(a, &st, cop_build, cop_key, pg);

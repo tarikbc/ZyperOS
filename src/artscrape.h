@@ -231,10 +231,10 @@ const char *art_collection(const char *folder, int n);
  * Art run is going: it reads the folder into the same list a run uses. */
 int art_missing(const char *dir, const char *exts,
                 void (*fn)(const char *stem, void *ctx), void *ctx);
-/* The same for a second card's folder (src/dlcard2.h): a game also in
- * `twin`, the system card's folder for its system, is that card's copy's
- * and not this folder's (NULL or "": none is) */
-int art_missing_apart(const char *dir, const char *exts, const char *twin,
+/* The same for one of a system's folders on either card, less the games that
+ * are another folder's on the shelf (src/dlcard2.h; NULL: none is) */
+struct dl_apart;
+int art_missing_apart(const char *dir, const char *exts, const struct dl_apart *apart,
                       void (*fn)(const char *stem, void *ctx), void *ctx);
 
 /* Whether a run looks for a shelf's missing covers at all: libretro has a

@@ -197,21 +197,20 @@ static bool dir_has(char **v, int n, const char *name)
 	return n && bsearch(&name, v, (size_t)n, sizeof *v, name_cmp);
 }
 
-/* System `s`'s games in `folder` under `roms_dir`, those also in `twin`
- * (the system card's folder, for the second card's: src/dlcard2.h) left
- * out; the line is the system's, by its folder on the system card */
-static bool plan_one(const system_cfg *s, const char *roms_dir, const char *folder, const char *twin,
+/* System `s`'s games in `folder` under `roms_dir`, those another folder of
+ * its shelf has (`apart`: src/dlcard2.h) left out, added to `o`; the line is
+ * the system's, by its folder on the system card */
+static void plan_one(const system_cfg *s, const char *roms_dir, const char *folder, const dl_apart *apart,
                      radl_sys *o)
 {
 	game_list l;
 	char dir[RADL_SET_PATH], **names;
 	int k, nn = 0;
 
-	memset(o, 0, sizeof *o);
-	if (!s || !radl_consoles(s->tag, NULL)) return false;
+	if (!radl_consoles(s->tag, NULL)) return;
 	memset(&l, 0, sizeof l);
-	if (!lib_scan_listing(roms_dir, folder, s->exts, &l)) return false;
-	dl_card2_drop_twins(&l, twin);
+	if (!lib_scan_listing(roms_dir, folder, s->exts, &l)) return;
+	dl_apart_drop(&l, apart, roms_dir, s->exts);
 	snprintf(o->folder, sizeof o->folder, "%s", s->folder);
 	snprintf(o->tag, sizeof o->tag, "%s", s->tag);
 	snprintf(dir, sizeof dir, "%s/%s/.cheevos", roms_dir, folder);
@@ -245,22 +244,28 @@ static bool plan_one(const system_cfg *s, const char *roms_dir, const char *fold
 	for (k = 0; k < nn; k++) free(names[k]);
 	free(names);
 	lib_free(&l);
-	return o->games > 0;
 }
 
 bool radl_plan_one(const system_cfg *s, const char *roms_dir, radl_sys *o)
 {
-	return s && plan_one(s, roms_dir, s->folder, NULL, o);
+	const char *f;
+	dl_apart apart;
+
+	memset(o, 0, sizeof *o);
+	for (int k = 0; s && (f = lib_shelf_folder(s->home, s->folder, k, NULL)); k++)
+		if (dl_apart_of(&apart, s, NULL, k)) plan_one(s, roms_dir, f, &apart, o);
+	return o->games > 0;
 }
 
 bool radl_plan_card2(const system_cfg *s, const dl_card2 *c, radl_sys *o)
 {
-	const char *f2 = s ? dl_card2_folder(c, s->tag) : NULL;
-	char twin[LIB_PATH];
+	const char *f2;
+	dl_apart apart;
 
 	memset(o, 0, sizeof *o);
-	if (!f2 || !dl_card2_twin_dir(c, s->folder, twin, sizeof twin)) return false;
-	return plan_one(s, c->root, f2, twin, o);
+	for (int k = 0; s && (f2 = dl_card2_folder(c, s->tag, k)); k++)
+		if (dl_apart_of(&apart, s, c, k)) plan_one(s, c->root, f2, &apart, o);
+	return o->games > 0;
 }
 
 int radl_plan(const systems_cfg *sys, const char *roms_dir, radl_sys *out, int max)
@@ -599,8 +604,10 @@ static const unsigned BACKOFF[] = { 5000, 15000, 30000 };
 /* The run's systems: the system card's (`sys`'s rows as given), then the
  * same systems' games on the second card (src/dlcard2.h), each by its row
  * (its tag, its extensions, and its folder on the system card: the line,
- * the console page's `only`) and the folder it reads under its card's root.
- * A second card's row leaves out a game the system card has too (`twin`). */
+ * the console page's `only`) and the folder it reads under its card's root:
+ * a row for each folder of a shelf that shows several (src/library.h), in
+ * their order. A second card's row leaves out a game the system card has
+ * too (`twin`). */
 typedef struct {
 	const system_cfg *s;
 	char folder[LIB_NAME];
@@ -608,9 +615,22 @@ typedef struct {
 	char twin[LIB_PATH];
 	bool away;               /* on the second card */
 } radl_row;
-#define RADL_ROWS (CFG_MAX_SYSTEMS * 2)
+#define RADL_ROWS (LIB_SHELF_FOLDERS * 2)
 static radl_row g_rows[RADL_ROWS];
 static int g_nrows;
+
+/* The games of `r`'s folder that are not its (src/dlcard2.h): its folders
+ * before it are the rows before it */
+static const dl_apart *row_apart(const radl_row *r)
+{
+	static dl_apart a;
+
+	snprintf(a.twin, sizeof a.twin, "%s", r->twin);
+	a.n = 0;
+	for (const radl_row *q = g_rows; q < r && a.n <= LIB_SIBS; q++)
+		if (q->away == r->away && q->s == r->s) a.before[a.n++] = q->folder;
+	return &a;
+}
 /* The second card asked for the next radl_begin (radl_card2), the run's
  * own copy, and its part left once its `there` said no */
 static dl_card2 g_c2_next, g_c2;
@@ -880,7 +900,7 @@ static bool system_open(void)
 		if (!(g.ncons = radl_consoles(s->tag, g.cons))) continue;
 		memset(&l, 0, sizeof l);
 		if (!lib_scan_listing(r->root, r->folder, s->exts, &l)) continue;
-		dl_card2_drop_twins(&l, r->twin);
+		dl_apart_drop(&l, row_apart(r), r->root, s->exts);
 		g.games = calloc((size_t)(l.count ? l.count : 1), sizeof *g.games);
 		if (!g.games) { lib_free(&l); continue; }
 		g.ng = 0;
@@ -977,8 +997,8 @@ static bool system_open(void)
 			g.sys_asks[g.nsys_asks][0] = RQ_PROG;
 			g.sys_asks[g.nsys_asks++][1] = g.cons[i];
 		}
-		snprintf(msg, sizeof msg, "%s%s: %d games, %d to hash", s->folder, r->away ? " (second card)" : "",
-		         g.ng, want);
+		snprintf(msg, sizeof msg, "%s%s: %d games, %d to hash", r->away ? s->folder : r->folder,
+		         r->away ? " (second card)" : "", g.ng, want);
 		log_line(msg);
 	}
 	return true;
@@ -1444,26 +1464,34 @@ bool radl_begin(const systems_cfg *sys, const char *roms_dir, const char *only,
 
 	/* The systems: the system card's, then the second card's */
 	g_nrows = 0;
-	for (i = 0; i < sys->count && g_nrows < RADL_ROWS; i++) {
-		radl_row *r = &g_rows[g_nrows++];
+	for (i = 0; i < sys->count; i++) {
+		const system_cfg *s = &sys->systems[i];
+		const char *f;
 
-		memset(r, 0, sizeof *r);
-		r->s = &sys->systems[i];
-		snprintf(r->folder, sizeof r->folder, "%s", sys->systems[i].folder);
-		snprintf(r->root, sizeof r->root, "%s", roms_dir);
+		for (int k = 0; g_nrows < RADL_ROWS && (f = lib_shelf_folder(s->home, s->folder, k, NULL)); k++) {
+			radl_row *r = &g_rows[g_nrows++];
+
+			memset(r, 0, sizeof *r);
+			r->s = s;
+			snprintf(r->folder, sizeof r->folder, "%s", f);
+			snprintf(r->root, sizeof r->root, "%s", roms_dir);
+		}
 	}
-	for (i = 0; dl_card2_there(&g_c2) && i < sys->count && g_nrows < RADL_ROWS; i++) {
-		const char *f2 = dl_card2_folder(&g_c2, sys->systems[i].tag);
-		radl_row *r = &g_rows[g_nrows];
+	for (i = 0; dl_card2_there(&g_c2) && i < sys->count; i++) {
+		const system_cfg *s = &sys->systems[i];
+		const char *f2;
 
-		if (!f2) continue;
-		memset(r, 0, sizeof *r);
-		r->s = &sys->systems[i];
-		snprintf(r->folder, sizeof r->folder, "%s", f2);
-		snprintf(r->root, sizeof r->root, "%s", g_c2.root);
-		if (!dl_card2_twin_dir(&g_c2, sys->systems[i].folder, r->twin, sizeof r->twin)) continue;
-		r->away = true;
-		g_nrows++;
+		for (int k = 0; g_nrows < RADL_ROWS && (f2 = dl_card2_folder(&g_c2, s->tag, k)); k++) {
+			radl_row *r = &g_rows[g_nrows];
+
+			memset(r, 0, sizeof *r);
+			r->s = s;
+			snprintf(r->folder, sizeof r->folder, "%s", f2);
+			snprintf(r->root, sizeof r->root, "%s", g_c2.root);
+			if (!dl_card2_twin_dir(&g_c2, s->folder, r->twin, sizeof r->twin)) continue;
+			r->away = true;
+			g_nrows++;
+		}
 	}
 
 	/* What there is, for the bar */
@@ -1471,7 +1499,9 @@ bool radl_begin(const systems_cfg *sys, const char *roms_dir, const char *only,
 		radl_sys one;
 
 		if (g.only[0] && strcmp(g.only, g_rows[i].s->folder)) continue;
-		if (!plan_one(g_rows[i].s, g_rows[i].root, g_rows[i].folder, g_rows[i].twin, &one)) continue;
+		memset(&one, 0, sizeof one);
+		plan_one(g_rows[i].s, g_rows[i].root, g_rows[i].folder, row_apart(&g_rows[i]), &one);
+		if (one.games <= 0) continue;
 		g.p.systems++;
 		g.p.games += one.games;
 	}

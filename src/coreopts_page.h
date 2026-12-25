@@ -26,10 +26,11 @@ typedef struct {
 	 * (codefs_rows), as the last build had them */
 	int             opt[CODEFS_MAX];
 	int             nopt;
-	/* A value was sent since the core was last asked what it hides, and the
-	 * option it was, which keeps the cursor; -1 for Reset Core Settings */
+	/* Which row each is, for the cursor to stay on it (menu_style's ids):
+	 * the option's place in the list, CODEFS_MAX for Reset Core Settings */
+	unsigned char   row_id[CODEFS_MAX + 4];
+	/* A value was sent since the core was last asked what it hides */
 	bool            sent;
-	int             sent_at;
 	unsigned char   sound[CODEFS_MAX + 4];
 	menu_choice     choice[CODEFS_MAX + 4];
 	const char     *labels[CODEFS_MAX][CODEFS_VALUES_MAX];

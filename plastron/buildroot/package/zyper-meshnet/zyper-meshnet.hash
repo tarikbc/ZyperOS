@@ -1,0 +1,4 @@
+# Locally calculated, of the source with what it is built with vendored in
+sha256  ebbb625f4a01b6da01168f7117cacb59c56935a1671415bb050eae701022d816  zyper-meshnet-6.2.6-cargo4.tar.gz
+sha256  f20ed62dc381ca7fc07da69e43c3b25028ec5bd09363b48a1f2859b7f644d3dd  ens.proto
+sha256  1b3782ccad7b8614100cda30d3faf42fc39f2e97932908c543005053b654ca68  LICENSE

@@ -505,15 +505,6 @@ int codefs_rows(const codefs *s, int *opt)
 	return n;
 }
 
-int codefs_row_of(const codefs *s, int i)
-{
-	int opt[CODEFS_MAX], n = codefs_rows(s, opt), k;
-
-	for (k = 0; k < n; k++)
-		if (opt[k] >= i) return k;
-	return n > 0 ? n - 1 : 0;
-}
-
 bool codefs_follow(codefs *s, const codefs *now)
 {
 	bool moved = false;

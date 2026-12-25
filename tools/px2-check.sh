@@ -176,12 +176,16 @@ echo "scp $from" >> "$FAKE_DIR/calls-scp"
 EOF
 cat > "$D/bin/pidof" <<'EOF'
 #!/bin/sh
+# Every process of the name, the newest first, as busybox's pidof: the one
+# in pids/NAME and those started with arguments (pids/NAME.PID)
 out=
 for n in "$@"; do
-	[ -f "$FAKE_DIR/pids/$n" ] && out="$out $(cat "$FAKE_DIR/pids/$n")"
+	for f in "$FAKE_DIR/pids/$n" "$FAKE_DIR/pids/$n".[0-9]*; do
+		[ -f "$f" ] && out="$out $(cat "$f")"
+	done
 done
 [ -n "$out" ] || exit 1
-echo $out
+echo $(for p in $out; do echo "$p"; done | sort -rn)
 EOF
 cat > "$D/bin/fakekill" <<'EOF'
 #!/bin/sh
@@ -192,9 +196,13 @@ sig=$1 pid=$2
 P=$FAKE_DIR/proc
 [ -d "$P/$pid" ] || exit 1
 name=$(cat "$P/$pid/comm")
-echo "kill $sig $name" >> "$FAKE_DIR/kills"
+# Its arguments, if it was started with any (the kernel's follower's)
+args=$(tr '\0' '\n' < "$P/$pid/cmdline" | sed 1d | tr '\n' ' ')
+args=${args% }
+echo "kill $sig $name${args:+ $args}" >> "$FAKE_DIR/kills"
 rm -rf "${P:?}/$pid"
-rm -f "$FAKE_DIR/pids/$name"
+if [ -f "$FAKE_DIR/pids/$name.$pid" ]; then rm -f "$FAKE_DIR/pids/$name.$pid"; name=$name.$pid
+else rm -f "$FAKE_DIR/pids/$name"; fi
 case $name in
 zyperos.elf)
 	if [ -f "$FAKE_DIR/flags/zyperos_restart" ]; then
@@ -212,14 +220,19 @@ esac
 EOF
 cat > "$D/start" <<'EOF'
 #!/bin/sh
-# A process named $1 running the file $2
+# A process named $1 running the file $2, with the arguments after it if
+# any: one of those is written down beside the others of the name
+# (pids/NAME.PID), as launch.sh's kernel follower is beside the launcher
 n=$(($(cat "$FAKE_DIR/lastpid" 2> /dev/null || echo 9000) + 1))
 echo $n > "$FAKE_DIR/lastpid"
 mkdir -p "$FAKE_DIR/proc/$n"
 cp "$2" "$FAKE_DIR/proc/$n/exe"
 echo "$1" > "$FAKE_DIR/proc/$n/comm"
-echo $n > "$FAKE_DIR/pids/$1"
-[ "$1" = diatom ] && echo $n > "$FAKE_DIR/flags/diatom.pid"
+f=$2; shift 2
+printf '%s\0' "$f" "$@" > "$FAKE_DIR/proc/$n/cmdline"
+name=$(cat "$FAKE_DIR/proc/$n/comm")
+if [ $# -gt 0 ]; then echo $n > "$FAKE_DIR/pids/$name.$n"; else echo $n > "$FAKE_DIR/pids/$name"; fi
+[ "$name" = diatom ] && echo $n > "$FAKE_DIR/flags/diatom.pid"
 exit 0
 EOF
 cat > "$D/bin/reboot" <<'EOF'
@@ -230,6 +243,7 @@ rm -rf "$FAKE_DIR/systmp" "$FAKE_DIR/devtmp" "$FAKE_DIR/binds" "$FAKE_DIR/pids" 
 mkdir -p "$FAKE_DIR/pids" "$FAKE_DIR/flags"
 for p in "$FAKE_DIR"/proc/[0-9]*; do rm -rf "$p"; done
 echo "boot-$(date +%s)-$$" > "$FAKE_DIR/proc/sys/kernel/random/boot_id"
+"$FAKE_DIR/start" zyperos.elf "$FAKE_DIR/card/ZyperOS/zyperos.elf" --kernel-follow
 "$FAKE_DIR/start" diatom "$FAKE_DIR/card/ZyperOS/diatom"
 "$FAKE_DIR/start" zyperos.elf "$FAKE_DIR/card/ZyperOS/zyperos.elf"
 "$FAKE_DIR/start" gauge "$FAKE_DIR/root/usr/sbin/gauge"
@@ -299,6 +313,8 @@ fresh() {
 	ln -s 'mnt:[4026531840]' "$D/proc/1/ns/mnt"
 	ln -s 'mnt:[4026531840]' "$D/proc/self/ns/mnt"
 	echo boot-1 > "$D/proc/sys/kernel/random/boot_id"
+	# launch.sh's kernel follower, a zyperos.elf too, for the whole session
+	"$D/start" zyperos.elf "$D/card/ZyperOS/zyperos.elf" --kernel-follow
 	"$D/start" diatom "$D/card/ZyperOS/diatom"
 	"$D/start" zyperos.elf "$D/card/ZyperOS/zyperos.elf"
 	"$D/start" gauge "$D/root/usr/sbin/gauge"
@@ -360,6 +376,8 @@ check "the card's own launcher is kept with the system it came with, the new upd
 check "the launcher restarted as the charging screen restarts it, Diatom left running" \
 	'[ "$(cat "$D/kills")" = "$(printf "kill -TERM zyperos.elf\nlaunch.sh: restart")" ] && said "restarting ZyperOS"'
 check "and seen running the new build" 'grep -q "new launcher" "$(echo "$D/proc/$(cat "$D/pids/zyperos.elf")/exe")" && said "zyperos.elf now runs that build"'
+check "the kernel's follower, a zyperos.elf too, left running: the launcher alone was ended" \
+	'f=$(cat "$D"/pids/zyperos.elf.[0-9]* 2> /dev/null) && [ -d "$D/proc/$f" ] && ! grep -q -- "--kernel-follow" "$D/kills"'
 check "System Update's program needs no restart, and it says so" 'said "read at their next use" && said "zyperos-update"'
 check "the lock let go after a deploy" '[ ! -e "$D/lock" ]'
 out=$(dep deploy "$P" 2>&1); rc=$?
@@ -382,6 +400,17 @@ check "the launcher restarted, running the slot's own again" \
 	'grep -q "kill -TERM zyperos.elf" "$D/kills" && grep -q "slot launcher" "$D/proc/$(cat "$D/pids/zyperos.elf")/exe"'
 dep restore > /dev/null 2>&1; rc=$?
 check "a restore with nothing kept is a refusal (3)" '[ $rc -eq 3 ]'
+check "and the kernel's follower left running through the restore" \
+	'f=$(cat "$D"/pids/zyperos.elf.[0-9]* 2> /dev/null) && [ -d "$D/proc/$f" ] && ! grep -q -- "--kernel-follow" "$D/kills"'
+# The launcher gone (its charging screen's power-off), the kernel's follower
+# still running: no restart can bring it back, as before the follower came
+fresh; build
+elf "$P/zyperos.elf" "new launcher"
+rm -rf "${D:?}/proc/$(cat "$D/pids/zyperos.elf")"
+rm -f "$D/pids/zyperos.elf"
+out=$(dep deploy "$P" 2>&1); rc=$?
+check "the launcher gone, its follower running: ZyperOS is not running, nothing sent ($rc)" \
+	'[ $rc -ne 0 ] && said "ZyperOS is not running" && [ ! -e "$D/calls-scp" ] && grep -q "slot launcher" "$D/card/ZyperOS/zyperos.elf"'
 
 # The loader's no: a library or a symbol the system does not have
 fresh; build
