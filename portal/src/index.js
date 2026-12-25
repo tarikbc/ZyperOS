@@ -59,7 +59,7 @@ import * as zyperbot from "./zyperbot.js";
 import * as tips from "./tips.js";
 import { reviewStates } from "./zyperbot-queue.js";
 import * as machines from "./machines.js";
-import { recordAlarms } from "./control-room.js";
+import { alarmsForReport } from "./control-room.js";
 import { checkKept } from "./kept.js";
 import { dropOldAlarms } from "./alarms.js";
 import { controlRoomPage, stampPage } from "./pages/control-room.js";
@@ -403,8 +403,9 @@ const board = {
     // What may not have reached #general, for the Control Room
     await discord.countCutShouts(env).catch(e => console.error("shout-outs", e.message));
     // The Control Room's alarms that went on or off (src/alarms.js)
-    // from tables read in the last 5 minutes when a page or a report did
-    await recordAlarms(env, Date.now(), 5 * 60000).catch(e => console.error("alarms", e.message));
+    // As for a machine's report: when one wrote them in the last 5 minutes they are
+    // as good, and the tick is spared its largest part, GitHub's list and the line
+    await alarmsForReport(env, Date.now()).catch(e => console.error("alarms", e.message));
     if (!daily) return;
     await claims.expireClaims(env, ctx);
     await backfillSeasoned(env.DB);
