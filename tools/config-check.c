@@ -16,6 +16,7 @@
  * directory of its own.
  */
 #include "../src/config.h"
+#include "../src/library.h"      /* LIB_SIBS, LIB_SHELF_FOLDERS: the header alone */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,7 +70,7 @@ static void es_names_check(void)
 {
 	static systems_cfg c;
 	char names[512][CFG_STR], one[CFG_STR];
-	int n = 0, i, k, j, lines = 0, tags = 0, dup = 0, own = 0, cut = 0;
+	int n = 0, i, k, j, lines = 0, tags = 0, dup = 0, own = 0, cut = 0, most = 0;
 	FILE *f;
 	char line[1024];
 
@@ -86,7 +87,12 @@ static void es_names_check(void)
 				}
 			snprintf(names[n++], sizeof names[0], "%s", one);
 		}
+		if (k > most) most = k;
 	}
+	/* A shelf shows them all: a name past the room would be left out, its
+	 * games with it (src/library.h, "The folders of one shelf") */
+	ck(most <= LIB_SIBS, "no shelf has more ES names than it can read");
+	ck(c.count + n <= LIB_SHELF_FOLDERS, "and every folder of every shelf has its room");
 	ck(n > 60, "the shipped shelves have their ES names");
 	ck(!dup, "an ES name belongs to one shelf");
 	ck(!own, "no ES name is a shelf's own folder in other capitals");
