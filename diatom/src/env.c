@@ -23,6 +23,16 @@
 #include "mic.h"
 #include "player2.h"
 #include "stick.h"
+/* A build made with REPLAY=1 (replay.h): the pad that this file reads is the
+ * one written down, where a test start names one. No other build has it. */
+#ifdef DIATOM_REPLAY
+#include "replay.h"
+#define diatom_port_input_poll    diatom_replay_poll
+#define diatom_port_input_state   diatom_replay_state
+#define diatom_port_input_pressed diatom_replay_pressed
+#define diatom_port_input_axes    diatom_replay_axes
+#define diatom_port_input_lstick  diatom_replay_lstick
+#endif
 
 /* Experimental commands carry 0x10000, and the same command reads the same
  * with or without it. ONLY that bit: RetroArch's private commands sit at
@@ -817,6 +827,9 @@ bool diatom_input_same(void)
 void diatom_env_frame_begin(void)
 {
 	g_polled = false;
+#ifdef DIATOM_REPLAY
+	diatom_replay_frame();
+#endif
 }
 
 /* RUN lstick=dpad: the left stick is the d-pad too (stick.h). g_lstick is
@@ -1456,6 +1469,9 @@ extern void diatom_on_audio_batch_store(const int16_t *data, size_t frames);
 
 static void cb_video(const void *data, unsigned w, unsigned h, size_t pitch)
 {
+#ifdef DIATOM_REPLAY
+	diatom_replay_video(data, w, h, pitch, g_policy->pixfmt == DIATOM_PIX_RGB565 ? 2 : 4);
+#endif
 	diatom_on_video(data, w, h, pitch);
 	/* Player 2's copy of the frame (player2.h), after Diatom's own, so the
 	 * Pixel's picture never waits on it. Nothing for a dupe, for a frame the
@@ -1467,12 +1483,18 @@ static void cb_video(const void *data, unsigned w, unsigned h, size_t pitch)
 }
 static size_t cb_audio_batch(const int16_t *data, size_t frames)
 {
+#ifdef DIATOM_REPLAY
+	diatom_replay_audio(data, frames);
+#endif
 	diatom_on_audio_batch_store(data, frames);
 	return frames;
 }
 static void cb_audio_sample(int16_t l, int16_t r)
 {
 	int16_t f[2] = { l, r };
+#ifdef DIATOM_REPLAY
+	diatom_replay_audio(f, 1);
+#endif
 	diatom_on_audio_batch_store(f, 1);
 }
 
@@ -1549,6 +1571,9 @@ void diatom_env_bind(diatom_core *c, diatom_policy *p, diatom_port_caps *caps)
 	 * options from inside that call, and they must land in its own table. */
 	diatom_options_bind(c);
 
+#ifdef DIATOM_REPLAY
+	diatom_replay_start(c->get_memory_data, c->get_memory_size);
+#endif
 	c->set_environment(env_cb);
 	c->set_video_refresh(cb_video);
 	c->set_audio_sample(cb_audio_sample);
