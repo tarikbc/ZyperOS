@@ -48,6 +48,7 @@ tree: their overlays hold their panel and their battery, and the tree
 everything else, checked here on the built tree line by line (Y3506 below).
 """
 import argparse
+import importlib.util
 import os
 import re
 import struct
@@ -431,6 +432,13 @@ class Overlay:
         return None if not v or len(v) != 4 else (v[0], v[1], v[2])
 
 
+def dead_supplies(o):
+    """The supplies an overlay names and turns off itself: a driver that asks
+    for one waits for it for good, and never starts"""
+    return sorted({label for (path, prop), refs in o.refs.items() if prop.endswith('-supply')
+                   for label in refs.values() if o.by.get(label) is not None and not o.by[label].on()})
+
+
 def check_overlay(oid, b):
     path = os.path.join(OVERLAYS, 'clone-%s.dtbo' % oid)
     print('clone-%s (%s)' % (oid, b['stock']))
@@ -496,6 +504,8 @@ def check_overlay(oid, b):
     supply = b['rail'] or 'vcc18_lcd0'
     sup = [o.refs.get((panel.path, k), {}).get(0) for k in ('vdd-supply', 'iovcc-supply')]
     check(sup == [supply, supply], 'the panel\'s vdd and iovcc on %s' % supply)
+    dead = dead_supplies(o)
+    check(not dead, 'no supply it names is one it turns off%s' % (': ' + ', '.join(dead) if dead else ''))
     if b['switch']:
         check(o.gpio('vcc18_lcd0', 'gpio') == b['switch'] + (0,), 'its power switch on %s, on while high' % name(b['switch']))
         check(o.pins('vcc18_lcd_n') == b['switch'] + (0,), 'the switch\'s pin is a GPIO (vcc18_lcd_n)')
@@ -1095,6 +1105,65 @@ def check_sound():
             check_speaker_switch(oid, b, said)
 
 
+def check_panel_power():
+    """What r36s-panel.py makes of each way a stock tree powers its panel, on
+    trees written here: its switch, an RK817 rail, or an enable line alone,
+    which is the switch. And the fault it must never make again, planted: a
+    panel left on a vcc18_lcd0 the overlay turns off (dead_supplies)"""
+    print('the panel\'s power, as r36s-panel.py reads it')
+    spec = importlib.util.spec_from_file_location('r36s_panel', PANEL_PY)
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    cells = lambda *v: struct.pack('>%dI' % len(v), *v)
+
+    def power(supply=None, enable=None):
+        """(switch, rail, enable), or the words it is refused with"""
+        root = tool.Node('', None)
+        bank = tool.Node('gpio@ff270000', root)
+        bank.props = {'gpio-controller': b'', 'phandle': cells(1)}
+        reg = tool.Node('LDO_REG8' if supply == 'rail' else 'vcc18-lcd0', root)
+        reg.props = {'phandle': cells(2)}
+        if supply == 'switch':
+            reg.props.update({'compatible': b'regulator-fixed\0', 'enable-active-high': b'', 'gpio': cells(1, 3, 0)})
+        panel = tool.Node('panel@0', root)
+        if supply:
+            panel.props['power-supply'] = cells(2)
+        if enable is not None:
+            panel.props['enable-gpios'] = cells(1, 3, enable)
+        root.kids = [bank, reg, panel]
+        st = tool.Stock.__new__(tool.Stock)
+        st.root, st.by_phandle = root, {1: bank, 2: reg}
+
+        def refuse(why):
+            raise ValueError(why)
+        try:
+            return tool.panel_power(st, panel, refuse)
+        except ValueError as e:
+            return str(e)
+    line = P('gpio3 PA3') + (0,)
+    check(power('switch') == (line, None, None), 'a supply that is a GPIO\'s regulator: the switch, on gpio3 PA3')
+    check(power('rail') == (None, 'vcc3v0_dvp', None), 'a supply that is the RK817\'s LDO8: that rail, no switch')
+    check(power(enable=0) == (line, None, None), 'an enable line and no supply: that line is the switch')
+    check(power('rail', enable=0) == (None, 'vcc3v0_dvp', line), 'an enable line beside a supply: both')
+    check('not on while high' in power(enable=1), 'an enable line alone, active low: refused')
+    check('neither' in power(), 'no supply and no enable line: refused')
+    # The R36 Ultra V1's switch is on the same line: its overlay has the lines
+    with open(os.path.join(OVERLAYS, 'clone-ultrav1.dts')) as f:
+        good = f.read()
+    lines = '\n'.join(tool.power_lines(*power(enable=0)[:2]))
+    check(lines in good, 'the overlay\'s lines for it: clone-ultrav1\'s, vcc18_lcd0 on, its pin a GPIO')
+    off = '\n'.join(tool.power_lines(None, 'vcc3v0_dvp'))
+    with tempfile.TemporaryDirectory() as t:
+        for text, dead, what in ((good, [], 'clone-ultrav1 as it is: its supply is one it leaves on'),
+                                 (good.replace(lines, off), ['vcc18_lcd0'],
+                                  'the same with vcc18_lcd0 turned off under its panel: found')):
+            src, out = os.path.join(t, 'p.dts'), os.path.join(t, 'p.dtbo')
+            with open(src, 'w') as f:
+                f.write(text)
+            r = subprocess.run([DTC, '-q', '-@', '-I', 'dts', '-O', 'dtb', '-o', out, src])
+            check(r.returncode == 0 and dead_supplies(Overlay(out)) == dead, what)
+
+
 def check_stock(stock, vendor=False, sticks=None):
     print('the overlays made again from the stock trees in %s' % stock)
     file = VENDOR_FILE if vendor else 'rk3326-r36s-linux.dtb'
@@ -1171,6 +1240,7 @@ def main():
     else:
         check_wiring()
         check_sound()
+        check_panel_power()
     if a.stock:
         check_stock(a.stock)
     if a.vendor:
