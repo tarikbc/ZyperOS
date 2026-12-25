@@ -26,8 +26,10 @@ typedef enum {
 	                           * the program that loads it */
 	PORTWHY_OLD_PORT,         /* name: a library the port brings, too old */
 	PORTWHY_OLD_SYSTEM,       /* name: the system's, too old for the port */
-	PORTWHY_RUNTIME,          /* name: a PortMaster runtime not on the card */
-	PORTWHY_BAD_RUNTIME,      /* name: one that is, and the system cannot open it */
+	PORTWHY_RUNTIME,          /* name: a PortMaster runtime that is not mounted:
+	                           * not on the card, when its file is not there */
+	PORTWHY_BAD_RUNTIME,      /* name, or "": one the system cannot open. Whether
+	                           * it is damaged is not known */
 	PORTWHY_PROGRAM,          /* a program of the port's this system cannot run */
 	PORTWHY_RETROARCH,        /* the port is a script around RetroArch */
 	PORTWHY_PORTMASTER,       /* PortMaster's control.txt is not there */
@@ -46,8 +48,9 @@ typedef struct {
 	                           * Quit, the power key, another Display */
 	/* The reader's own: what the kernel ended for memory, and what the shell
 	 * saw killed */
-	long oom, killed[PORTWHY_KILLED];
-	unsigned nkilled;
+	long oom[PORTWHY_KILLED], killed[PORTWHY_KILLED];
+	unsigned noom, nkilled;
+	bool over, ended_137;
 } portwhy;
 
 /* How long a port may have run and still have failed to start, its script's
@@ -62,9 +65,9 @@ typedef struct {
  *     game was played. The kernel ending it for memory is, at any time;
  *   - and portwhy_line forgets a cause that a sign of the game running came
  *     after.
- * The caller alone can see the card: before it says a PORTWHY_RUNTIME is not
- * there it looks for the file, as mount says the same of a folder that is not
- * there to mount on. */
+ * The caller alone can see the card: for a PORTWHY_RUNTIME it looks for the
+ * runtime's file, and with the file there it says what it says for
+ * PORTWHY_BAD_RUNTIME. */
 portwhy_cause portwhy_say(const portwhy *w, long seconds);
 
 /* One line of the port's part of the log, `n` bytes, with no line end. The

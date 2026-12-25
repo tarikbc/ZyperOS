@@ -23,16 +23,19 @@ static bool name_ok(const char *name, size_t n)
 static bool named(portwhy_cause c)
 {
 	return c == PORTWHY_LIBRARY || c == PORTWHY_BAD_LIBRARY || c == PORTWHY_OLD_PORT ||
-	       c == PORTWHY_OLD_SYSTEM || c == PORTWHY_RUNTIME || c == PORTWHY_BAD_RUNTIME;
+	       c == PORTWHY_OLD_SYSTEM || c == PORTWHY_RUNTIME;
 }
 
 static void found(portwhy *w, portwhy_cause c, const char *name, size_t n)
 {
-	if (w->cause != PORTWHY_NONE && (w->cause != PORTWHY_CRASH || c == PORTWHY_CRASH)) return;
+	/* Memory is proven by two lines of one process: it takes any other's
+	 * place. A helper that lacked a library may be an hour older */
+	if (c != PORTWHY_MEMORY && w->cause != PORTWHY_NONE &&
+	    (w->cause != PORTWHY_CRASH || c == PORTWHY_CRASH)) return;
 	if (named(c) && !name_ok(name, n)) return;
 	w->cause = c;
 	w->name[0] = 0;
-	if (named(c)) snprintf(w->name, sizeof w->name, "%.*s", (int)n, name);
+	if (name_ok(name, n)) snprintf(w->name, sizeof w->name, "%.*s", (int)n, name);
 }
 
 static bool starts(const char *s, const char *with)
@@ -65,7 +68,7 @@ static long out_of_memory(const char *k)
 	static const char KILLED[] = "Killed process ";
 
 	if (starts(k, "Out of memory: ")) k += 15;
-	if (!starts(k, KILLED) || !strstr(k, " total-vm:")) return 0;
+	if (!starts(k, KILLED) || !strstr(k, " total-vm:") || strstr(k, " (syncthing) ")) return 0;
 	return strtol(k + sizeof KILLED - 1, NULL, 10);
 }
 
@@ -73,15 +76,18 @@ static long out_of_memory(const char *k)
  * ("line 134:  4120 Killed"): the kernel's first choice is Syncthing, which
  * is stopped while a port runs (src/syncd.h), and then the port goes on. The
  * two lines come in either order, as the kernel's have their own way into
- * the log */
+ * the log. A script that became its game (exec) has no such shell: launch.sh
+ * waited for it, and says "port: ended, 137" */
 static void memory(portwhy *w, long kernels, long shells)
 {
-	size_t i;
+	size_t i, j;
 
-	if (kernels > 0) w->oom = kernels;
+	if (kernels > 0) w->oom[w->noom++ % PORTWHY_KILLED] = kernels;
 	if (shells > 0) w->killed[w->nkilled++ % PORTWHY_KILLED] = shells;
-	for (i = 0; w->oom && i < PORTWHY_KILLED; i++)
-		if (w->killed[i] == w->oom) found(w, PORTWHY_MEMORY, "", 0);
+	if (w->noom && w->ended_137) found(w, PORTWHY_MEMORY, "", 0);
+	for (i = 0; i < PORTWHY_KILLED; i++)
+		for (j = 0; w->oom[i] && j < PORTWHY_KILLED; j++)
+			if (w->killed[j] == w->oom[i]) found(w, PORTWHY_MEMORY, "", 0);
 }
 
 /* A read that failed: the card's (a sector, or its FAT or exFAT not whole),
@@ -119,7 +125,9 @@ static const char *shell(const char *l)
 }
 
 /* The programs of PortMaster's runtimes, which a port's script calls by name
- * and version once the runtime is mounted: frt_3.5.2, solarus-1.6.5 */
+ * and version once the runtime is mounted: frt_3.5.2, solarus-1.6.5. Not
+ * found, the runtime is not mounted, and mount's own line, before it, may say
+ * why */
 static bool runtime_program(const char *s)
 {
 	static const char *const RUNTIMES[] = { "frt_", "godot_", "solarus-" };
@@ -194,14 +202,18 @@ static void shell_line(portwhy *w, const char *s)
 
 /* "mount: mounting /…/PortMaster/libs/dotnet-8.0.12.squashfs on /… failed: No
  * such file or directory": the runtime is not on the card, or the folder it
- * goes on is not there (portwhy.h). "Invalid argument": it is, and is not a
- * file the system can open */
+ * goes on is not there (portwhy.h). "Invalid argument": it is, and the system
+ * cannot open it: damaged, or packed in a way this kernel does not read. The
+ * other line names no file, a kernel with no loop device to open one with:
+ * "mount: can't setup loop device: No such device or address" (every runtime
+ * on 1.1.1-rc.11's Smart Pro) */
 static void mount_line(portwhy *w, const char *l)
 {
 	const char *e = strstr(l, ".squashfs on "), *b;
 	bool gone;
 
-	if (!e) return;
+	if (starts(l, "mount: can't setup loop device: ")) found(w, PORTWHY_BAD_RUNTIME, "", 0);
+	if (!e || !starts(l, "mount: mounting /")) return;
 	gone = ends(e, " failed: No such file or directory");
 	if (!gone && !ends(e, " failed: Invalid argument")) return;
 	for (b = e; b > l && b[-1] != '/'; b--) ;
@@ -268,13 +280,21 @@ static void portkeys_line(portwhy *w, const char *l)
 
 /* launch.sh's own: the run starts ("port: /…/X.sh", again after a new
  * Display), and it ends the port itself. What comes after that is of the
- * ending, and the kernel's last lines it adds may be older than the run */
+ * ending, and the kernel's last lines it adds may be older than the run.
+ * After "port: ended, N" only a late word of the kernel's about memory is
+ * still the port's */
 static void launch_line(portwhy *w, const char *l)
 {
-	if (starts(l, "port: /")) memset(w, 0, sizeof *w);
-	else if (starts(l, "port: Quit in the in-game menu") || starts(l, "port: powering off") ||
-	         starts(l, "port: Display ") || starts(l, "port: still there 4 s after TERM"))
+	if (starts(l, "port: /")) {
+		memset(w, 0, sizeof *w);
+	} else if (starts(l, "port: ended, ")) {
+		w->over = true;
+		w->ended_137 = !strcmp(l, "port: ended, 137");
+		if (!w->ended) memory(w, 0, 0);
+	} else if (starts(l, "port: Quit in the in-game menu") || starts(l, "port: powering off") ||
+	         starts(l, "port: Display ") || starts(l, "port: still there 4 s after TERM")) {
 		w->ended = true;
+	}
 }
 
 void portwhy_line(portwhy *w, const char *line, size_t n)
@@ -295,8 +315,10 @@ void portwhy_line(portwhy *w, const char *line, size_t n)
 		portkeys_line(w, l);
 	} else if ((p = kernel(l))) {
 		memory(w, out_of_memory(p), 0);
-		if (unreadable(p)) found(w, PORTWHY_FILES, "", 0);
-	} else if (starts(l, "mount: mounting /")) {
+		if (!w->over && unreadable(p)) found(w, PORTWHY_FILES, "", 0);
+	} else if (w->over) {
+		return;
+	} else if (starts(l, "mount: ")) {
 		mount_line(w, l);
 	} else if ((p = shell(l))) {
 		shell_line(w, p);

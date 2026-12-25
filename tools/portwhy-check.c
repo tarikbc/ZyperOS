@@ -46,6 +46,7 @@ static void is(const char *text, portwhy_cause cause, const char *name)
 #define NOFILE "No such file or directory"
 #define LOADING ": error while loading shared libraries: "
 #define CANNOT ": cannot open shared object file: " NOFILE
+#define LACKS "./nblood" LOADING "libFLAC.so.8" CANNOT "\n"
 
 /* A log, one run after the other as launch.sh writes them */
 static int read_log(const char *path)
@@ -102,7 +103,12 @@ int main(int argc, char **argv)
 	is("/roms/ports/a b/game: /usr/lib/libstdc++.so.6: version `GLIBCXX_3.4.99' not found (required by /roms/ports/a b/libs/libx.so.1)",
 	   PORTWHY_OLD_SYSTEM, "libstdc++.so.6");
 
-	/* A runtime that is not on the card */
+	/* A runtime the kernel had no loop device for, though its file was there:
+	 * every one on a Smart Pro's 1.1.1-rc.11 */
+	is("mount: can't setup loop device: No such device or address\n"
+	   "umount: can't unmount /roms/ports/PortMaster/libs/solarus-1.6.5.squashfs: Invalid argument\n"
+	   P "Ocean's Heart.sh: line 58: solarus-1.6.5: command not found\n", PORTWHY_BAD_RUNTIME, "");
+	/* One that is not mounted, with no word of mount's (form) */
 	is(P "Charge Kid.sh: line 62: frt_3.2.3: command not found\n"
 	   "umount: can't unmount /mnt/SDCARD/.userdata/smartpro/godot: Invalid argument\n", PORTWHY_RUNTIME, "frt_3.2.3");
 	is(P "Ocean's Heart.sh: line 58: solarus-1.6.5: command not found", PORTWHY_RUNTIME, "solarus-1.6.5");
@@ -146,6 +152,20 @@ int main(int argc, char **argv)
 	is("<3>[  812.114203] Out of memory: Killed process 911 (syncthing) total-vm:100kB, anon-rss:1kB\n"
 	   "/roms/ports/PortMaster/funcs.txt: line 140:  911 Killed                  $GPTOKEYB \"x\" -c \"x.gptk\"\n"
 	   P "X.sh: line 9:  912 Killed                  ./helper\n", PORTWHY_NONE, "");
+	/* It takes the place of what a helper lacked at the start; the game is
+	 * not the last one the kernel ended; and a script that became its game */
+#define OOM(pid, name) "<3>[  812.114203] Out of memory: Killed process " pid " (" name ") total-vm:2913044kB, anon-rss:611232kB\n"
+	after(3600, "./helper" LOADING "libz.so.9" CANNOT "\n" OOM("4120", "game") OOM("4200", "gptokeyb")
+	      P "X.sh: line 9:  4120 Killed                  ./game\n", PORTWHY_MEMORY, "");
+	after(3600, OOM("4120", "game") "port: ended, 137\n", PORTWHY_MEMORY, "");
+	after(3600, "port: ended, 137\n" OOM("4120", "game"), PORTWHY_MEMORY, "");
+	is("port: ended, 137\n", PORTWHY_NONE, "");
+	is(OOM("911", "syncthing") "port: ended, 137\n", PORTWHY_NONE, "");
+	is(OOM("4120", "game") "port: ended, 0\n", PORTWHY_NONE, "");
+	is("port: Quit in the in-game menu, ending it\n" OOM("4120", "game") "port: ended, 137\n", PORTWHY_NONE, "");
+	/* What comes after the port is not its own */
+	is("port: ended, 0\n[   91.5] exFAT-fs (mmcblk0p5): error, invalid access to FAT\n" LACKS, PORTWHY_NONE, "");
+	is(LACKS "port: ended, 0\n", PORTWHY_LIBRARY, "libFLAC.so.8");
 	is("<3>[   91.5] SQUASHFS error: Xattrs in filesystem, these will be ignored\n"
 	   "<3>[   91.5] SQUASHFS error: Filesystem uses \"zstd\" compression. This is not supported\n", PORTWHY_NONE, "");
 	is("<3>[   91.5] SQUASHFS error: Unable to read data cache entry [1a2b3c]", PORTWHY_FILES, "");
@@ -206,7 +226,6 @@ int main(int argc, char **argv)
 
 	/* The game was played: longer than a start takes, or with a sign of it
 	 * after the line. A line after the sign counts again */
-#define LACKS "./nblood" LOADING "libFLAC.so.8" CANNOT "\n"
 	after(PORTWHY_EARLY_S, LACKS, PORTWHY_LIBRARY, "libFLAC.so.8");
 	after(PORTWHY_EARLY_S + 1, LACKS, PORTWHY_NONE, "");
 	after(-1, LACKS, PORTWHY_NONE, "");
