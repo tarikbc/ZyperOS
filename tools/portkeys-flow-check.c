@@ -709,6 +709,18 @@ static void heat_trips(void)
 	ck(heat_trip_c(95, root) == 85, "getting hot: a zone that kept its own trip slows first");
 	heat_file(root, 0, "trip_point_1_temp", "72000\n");
 	ck(heat_trip_c(0, root) == 90, "getting hot: a trip Slow Down At has no choice for, the default");
+	/* A TrimUI handheld's: the notice at its own 85 C, not at a trip of 63
+	 * or under that normal play crosses */
+	heat_worn.throttle.tree_c = 63;
+	heat_worn.throttle.def_c = 63;
+	heat_worn.throttle.step_c = -5;
+	heat_worn.throttle.warn_c = 85;
+	heat_file(root, 0, "trip_point_1_temp", "58000\n");
+	heat_file(root, 1, "trip_point_1_temp", "58000\n");
+	ck(heat_trip_c(58, root) == 85 && heat_trip_c(0, root) == 85,
+	   "getting hot: the profile's own 85 C where it does not follow the trip (a TrimUI handheld at 58 C)");
+	heat_worn.throttle.step_c = 0;
+	heat_worn.throttle.warn_c = 0;
 	heat_worn.throttle.tree_c = 0;
 	ck(heat_trip_c(0, root) == 0, "getting hot: no Slow Down At on this handheld, its own degrees left as they are");
 	snprintf(rm, sizeof rm, "rm -r %s", root);

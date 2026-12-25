@@ -39,11 +39,11 @@ import socket
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
 import fakediatom
+import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
 CPS = {'cps1': ['ffight', 'sf2', 'pang'],
@@ -96,7 +96,7 @@ class Start:
 
     def __init__(self, binary, card, tmp, name):
         # a socket's path is short: not in the scratch folder
-        self.ctl = Path(tempfile.mkdtemp(prefix='zysf-'))
+        self.ctl = Path(scratch.folder('zysf-'))
         flags = tmp / f'{name}-flags'
         flags.mkdir(exist_ok=True)
         env = dict(env_of(card), ZYPEROS_FLAG_DIR=str(flags), ZYPEROS_CTL_DIR=str(self.ctl),
@@ -323,7 +323,7 @@ def main():
     if not binary.is_file():
         print(f'FAIL no {binary}: make native first')
         return 1
-    tmp = Path(args.keep).resolve() if args.keep else Path(tempfile.mkdtemp(prefix='shelffolders-'))
+    tmp = Path(args.keep).resolve() if args.keep else Path(scratch.folder('shelffolders-'))
     tmp.mkdir(parents=True, exist_ok=True)
     card = tmp / 'card'
     try:

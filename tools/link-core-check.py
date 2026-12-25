@@ -116,9 +116,14 @@ def main():
         s.sendall((line + "\n").encode())
         return s.makefile().readline().strip()
 
-    def tap(key, wait=0.5):
+    def tap(key):
+        """A press and its let-go. What it does is waited for by `shows`:
+        a next key sent by the clock went to the game when the launcher was
+        late with the menu, and the check then pressed A one row up"""
         ask(f"tap {key} 100")
-        time.sleep(wait)
+        end = time.time() + gk.CEILING
+        while time.time() < end and desk_state().get("held"):
+            time.sleep(0.02)
 
     def wait_for(needle, secs):
         end = time.time() + secs
@@ -136,12 +141,42 @@ def main():
         heading) and whether the keys go to the game ("game")"""
         return json.loads(ask("state") or "{}")
 
-    def until_game(secs=5):
+    def shows(screen, row=None, secs=gk.CEILING):
+        """The panel shows `screen`, the cursor on `row`, and the keys are
+        its own; False once `secs` are over"""
+        end = time.time() + secs
+        while time.time() < end:
+            st = desk_state()
+            if st.get("screen") == screen and row in (None, st.get("focus")) and not st.get("game"):
+                return True
+            time.sleep(0.02)
+        return False
+
+    def drawn():
+        st = desk_state()
+        return f"{st.get('screen')!r}, on {st.get('focus')!r}, the keys the game's: {st.get('game')}"
+
+    def until_game(secs=gk.CEILING):
         end = time.time() + secs
         while time.time() < end:
             if desk_state().get("game") is True:
                 return True
-            time.sleep(0.1)
+            time.sleep(0.02)
+        return False
+
+    def ran():
+        """How many games the resident Diatom has started: its first frames'
+        line, from which on it reads the keys"""
+        return (tmp / "diatom.log").read_text(errors="replace").count("diatom: warmup ")
+
+    def plays(n, secs=gk.CEILING):
+        """A game after the first `n` runs and has the keys: a press that
+        comes sooner is no one's"""
+        end = time.time() + secs
+        while time.time() < end:
+            if ran() > n:
+                return until_game(end - time.time())
+            time.sleep(0.02)
         return False
 
     def until_shelf(secs=10):
@@ -172,29 +207,36 @@ def main():
     one, two = f"{gb}/Link One.gb", f"{gb}/Link Two.gb"
     try:
         for _ in range(200):
-            if sock.exists():
+            if sock.exists() and (ctl / "ctl.sock").exists():
                 break
             time.sleep(0.05)
-        time.sleep(2)
+        ck(until_shelf()[-1:] == ["shelf"], "the launcher is on its shelf")
         here()
+        n = ran()
         ck(ctlcmd(f"open\tpath={one}").startswith("ok"), "Link One opens")
         ck(wait_for("launch: Game Boy/Link One.gb on mgba", 8), "it starts on mgba, the shelf's choice",
            since()[-300:])
-        time.sleep(3)
+        ck(plays(n), "the game has the keys", drawn())
         # MENU, Link Cable (after Quick Slot), A: the question
         tap("menu")
-        for _ in range(gk.ROW_DOWNS):
-            tap("down", 0.3)
-        tap("a", 1)
-        ask(f"shot {tmp}/ask.png")
-        ck("link: " not in since() or "now runs on" not in since(), "A asks first: nothing restarted yet")
-        tap("b", 1)   # B: Cancel
-        ck("now runs on" not in since() and db_core("core.GB.Link One.gb") is None,
-           "B on the question: Cancel, nothing kept, no restart")
-        tap("a", 1)          # the question again, from the row
-        tap("right", 0.3)
+        ck(shows("Game", gk.FIRST_ROW), "MENU opens its menu", drawn())
+        for row in ("Save", "Load", "Quick Slot", gk.LINK_ROW):
+            tap("down")
+            ck(shows("Game", row), f"Down: {row}", drawn())
         here()
-        tap("a", 1)          # Restart
+        tap("a")
+        ck(shows("Restart on Gambatte", "Cancel") and "now runs on" not in since(),
+           "A asks first, Cancel under the cursor: nothing restarted yet", drawn())
+        ask(f"shot {tmp}/ask.png")
+        tap("b")   # B: Cancel
+        ck(shows("Game", gk.LINK_ROW) and "now runs on" not in since() and db_core("core.GB.Link One.gb") is None,
+           "B on the question: Cancel, nothing kept, no restart", drawn())
+        tap("a")             # the question again, from the row
+        ck(shows("Restart on Gambatte", "Cancel"), "A asks again", drawn())
+        tap("right")
+        ck(shows("Restart on Gambatte", "Restart"), "Right: Restart", drawn())
+        here()
+        tap("a")             # Restart
         ck(wait_for("link: Link One.gb now runs on gambatte", 6), "Restart: Gambatte this game's own")
         ck(wait_for("launch: Game Boy/Link One.gb on gambatte", 12), "it starts again on gambatte",
            since()[-400:])
@@ -208,49 +250,55 @@ def main():
         # stops"); B on the tiles closes the page. B used to close the page
         # at once with the join still going, and only the game's end stopped
         # it ("Bringing the Wi-Fi back" over a game the player had left)
+        ck(shows("Link Cable"), "the page has the keys", drawn())
         here()
-        tap("a", 1)          # Join: this end of the cable gives the power
+        tap("a")             # Join: this end of the cable gives the power
         ck(wait_for("link: joining on the cable", 3), "A on Join: it joins and waits", since()[-300:])
         here()
-        tap("b", 1)
+        tap("b")
         off = wait_for("link: off", 3)
         st = desk_state()
         ck(off and st.get("screen") == "Link Cable" and st.get("game") is not True,
            "B while it waits: the join stops, the page stays open on the tiles",
            f"screen {st.get('screen')!r}, game {st.get('game')}, log: {since()[-300:]!r}")
         here()
-        tap("b", 1)          # the page closes, the game goes on
+        tap("b")             # the page closes, the game goes on
         ck(until_game() and "link: off" not in since(), "B on the tiles: the page closes, the game goes on",
            since()[-300:])
         quit_to_shelf("Link One's")
         here()
+        n = ran()
         ck(ctlcmd(f"open\tpath={two}").startswith("ok"), "Link Two opens")
         ck(wait_for("launch: Game Boy/Link Two.gb on mgba", 8), "another Game Boy game still starts on mgba",
            since()[-300:])
-        time.sleep(2)
+        ck(plays(n), "the game has the keys", drawn())
         quit_to_shelf("Link Two's")
         here()
+        n = ran()
         ctlcmd(f"open\tpath={one}")
         ck(wait_for("launch: Game Boy/Link One.gb on gambatte", 8), "Link One starts on its own gambatte",
            since()[-300:])
-        time.sleep(2)
+        ck(plays(n), "the game has the keys", drawn())
         quit_to_shelf("Link One's own gambatte")
-        time.sleep(1)
+        ck(shows("games", "Link One"), "the shelf has the keys, on Link One", drawn())
         here()
         # Its details page: X on it on the shelf, the Core row first (no scrape)
-        tap("x", 1)
+        tap("x")
+        ck(shows("Link One", "Core"), "X: its details, on the Core row", drawn())
         ask(f"shot {tmp}/details-own.png")
-        tap("right", 0.6)
-        ask(f"shot {tmp}/details-shelf.png")
+        tap("right")
         ck(wait_for("core: Game Boy/Link One.gb goes by its shelf", 3), "Right on its Core row: the shelf's",
            since()[-300:])
+        ask(f"shot {tmp}/details-shelf.png")
         ck(db_core("core.GB.Link One.gb") is None, "the key is gone")
-        tap("x", 1)
+        tap("x")
+        ck(shows("games", "Link One"), "X again: back on the shelf", drawn())
         here()
+        n = ran()
         ctlcmd(f"open\tpath={one}")
         ck(wait_for("launch: Game Boy/Link One.gb on mgba", 8), "and it starts on the shelf's mgba again",
            since()[-300:])
-        time.sleep(1)
+        ck(plays(n), "the game has the keys", drawn())
         ctlcmd("quit")
         keep = os.environ.get("LINK_CORE_KEEP")
         if keep:

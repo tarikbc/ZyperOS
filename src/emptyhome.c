@@ -59,6 +59,8 @@ void eh_words(const eh_state *s, eh_way w, eh_text *out, char *buf, size_t n)
 		if (!s->ok[EH_WIFI]) {
 			if (s->builtin_wifi)
 				out->why = T(S_EMPTYHOME_CONNECT_WIFI_FIRST);
+			else if (s->port_kept)
+				out->why = T(S_EMPTYHOME_SSH_USB_FIRST);
 			else if (s->host_demand && !s->usb_host)
 				out->why = T(S_EMPTYHOME_USB_ACCESSORIES_FIRST);
 			else
