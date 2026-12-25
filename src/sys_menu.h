@@ -125,6 +125,10 @@
  * Its value is the state, never "On"; A opens its page. Only where the
  * image has Syncthing (no_sync); with no radio and no other network it stays
  * and says Needs Wi-Fi, and A says what it needs. */
+/* PM_MESH is Private Network, under Sync: the network of the player's own
+ * devices, reached from any Wi-Fi (DESIGN.md 11.88). Its value is the state;
+ * A opens its page, which says what it needs. Only where the image has the
+ * program of a service (no_mesh). */
 /* PM_FNSWITCH is FN Switch, under Sticks and over Power Button, with the
  * rows about the handheld's own controls: what the switch does while it is
  * on (src/fnswitch.h, DESIGN.md 11.82), Mute, Fast Forward, Night Mode,
@@ -138,10 +142,12 @@
  * where its tab's rows are, and into sys_menu_tab_of's switch, which the
  * compiler checks has every row (-Wswitch), and tools/menu-check.c that each
  * row is in a tab. */
-/* PM_POWER is Power Button, over Auto Off, the first of the rows about the
- * handheld going off: Press, POWER pressed turns it off, as it always has;
- * Hold, POWER held for one second (src/powerhold.h). Two choices, so A
- * switches it, as Left and Right do (1.0.6, asked for on the Discord). */
+/* PM_POWER is Power Button, over Auto Off: A opens its page, Turn On (how
+ * long POWER is held to start the handheld, where its power chip has a time
+ * to set: src/pwron.h) and Turn Off (Press, POWER pressed turns it off, as
+ * it always has, or Hold, POWER held for one second: src/powerhold.h, 1.0.6,
+ * asked for on the Discord). The row says no value: the page has two
+ * (1.1.3; until then the row was Turn Off's own, turned over in place). */
 /* PM_HOMESYS is Home Systems, under System Order: which shelves the home
  * shows, each system with games, Favorites, Recents and Collections (src/homesys.h). Its
  * value "All", or how many of them are on; A opens the page of switches
@@ -180,7 +186,7 @@ typedef enum {
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
-	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_USB, PM_SS, PM_RA,
+	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_MESH, PM_USB, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS, PM_THROTTLE,
@@ -242,6 +248,13 @@ typedef enum {
 /* Recents' has a fifth, Card Picture (DESIGN.md 11.48): each card its cover,
  * as it ships, or the screen the game was left on */
 #define SM_RECENTS_ROWS (SM_FAV_ROWS + 1)
+
+/* All Games' menu (DESIGN.md 11.88): Favorites' rows, Search Games under
+ * Games (MENU's own, its results landing the cursor on the game here), and
+ * Favorites First, as a console's shelf has it: Games, Search Games, Random
+ * Game, Sort By, Favorites First, View */
+typedef enum { SMA_GAMES, SMA_SEARCH, SMA_RANDOM, SMA_SORT, SMA_FAVFIRST, SMA_VIEW } sm_all_row;
+#define SM_ALL_ROWS 6
 
 /* What the Screenshots shelf's menu is (DESIGN.md 11.68): Sort By, its
  * own three (sort.h's SORT_SHOTS_ORDERS), and View. No count, no Random
@@ -410,6 +423,7 @@ typedef struct {
 	bool coll;               /* or Collections; see SM_COLL_ROWS */
 	bool shots;              /* or Screenshots; see SM_SHOT_ROWS */
 	bool recents;            /* or Recents, whose fifth row is Card Picture */
+	bool all;                /* or All Games; see SM_ALL_ROWS */
 	bool recents_screen;     /* and its value Last Screen, not Cover */
 	/* Card Picture's two, as a list with a picture (A opens it) */
 	const struct menu_choice *pic_choice;
@@ -557,7 +571,6 @@ typedef struct {
 	const char *names;
 	const char *battery;    /* the corner's battery: Bars (default), Percentage or Time Left */
 	int         auto_off;    /* seconds, 0 for off */
-	bool        power_hold;  /* Power Button is Hold; false, Press */
 	int         saver;       /* the screensaver's delay, seconds, 0 for off */
 	int         charge_limit;   /* percent, 0 for Off */
 	/* Slow Down At's degrees C (src/throttle.h), its value as "85°C"; 0
@@ -601,6 +614,9 @@ typedef struct {
 	bool        no_sync;
 	const char *sync;
 	bool        sync_dead;
+	/* Private Network: whether the image has a service for it, and the state */
+	bool        no_mesh;
+	const char *mesh;
 	/* FN Switch: the job's name, fns_job_name's; NULL reads Nothing. And
 	 * no switch on the handheld (plat_has_fn_switch): no row */
 	const char *fnswitch;
@@ -787,8 +803,12 @@ typedef struct {
 	/* The card has a screenshot (shelf_shots_have): Screenshots has its row */
 	bool shots;
 } homesys_ui;
-/* The groups' rows first: Favorites, Recents, Collections and Screenshots */
-#define HS_GROUPS 4
+/* The groups' rows first: Favorites, Recents, Collections, Screenshots and
+ * All Games (DESIGN.md 11.88), in the home's order. Home Systems' value
+ * counts the first four and the systems: All Games is Off as it ships, so a
+ * new card's value is All, as before it came (my pick in its lab). */
+#define HS_GROUPS 5
+#define HS_COUNTED 4
 #define HS_ROWS (CFG_MAX_SYSTEMS + HS_GROUPS + 4)
 int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids);
 

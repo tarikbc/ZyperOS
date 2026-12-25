@@ -199,9 +199,12 @@ void net_async_abort(void);
  * to the server as a field of its own. */
 void net_urlencode(const char *in, char *out, size_t outn);
 
-/* Whether there is any point trying: curl present and an address on a
- * non-loopback interface. Cheap, and it turns "achievements did not appear"
+/* Whether there is any point trying: curl present and an address on an
+ * interface that is neither loopback nor the private network's. Cheap, and it turns "achievements did not appear"
  * into something the menu can explain. */
 bool net_online(void);
+/* The interfaces of it (getifaddrs) */
+struct ifaddrs;
+bool net_way_up(const struct ifaddrs *all);
 
 #endif

@@ -23,6 +23,7 @@
 #include "esmedia.h"
 #include "fileio.h"
 #include "hare.h"
+#include "meshseal.h"
 #include "i18n.h"
 #include "macfiles.h"
 #include "monoclock.h"
@@ -86,6 +87,9 @@ static char  *(*g_albums_wanted)(size_t *len, char *why, size_t wn);
 static char  *(*g_albums_pick)(int id, const char *json, size_t n,
                                size_t *len, char *why, size_t wn);
 static hare_sgdb_fn g_sgdb;
+static bool (*g_mesh_token)(const char *text, char *why, size_t n);
+static const char *(*g_mesh_state)(void);
+static bool g_mesh_only;
 
 /* A key as pasted, with room for white space around it: anything longer is
  * not one. */
@@ -723,6 +727,14 @@ void hare_set_sgdb(hare_sgdb_fn fn)
 	g_sgdb = fn;
 }
 
+void hare_set_mesh(bool (*token)(const char *text, char *why, size_t n), const char *(*state)(void))
+{
+	g_mesh_token = token;
+	g_mesh_state = state;
+}
+
+void hare_only_mesh(bool only) { g_mesh_only = only; }
+
 void hare_set_albums(char *(*wanted)(size_t *len, char *why, size_t wn),
                      char *(*pick)(int id, const char *json, size_t n,
                                    size_t *len, char *why, size_t wn))
@@ -1106,7 +1118,7 @@ static void route_list(httpd_req *r)
 	 * is the only combination that survives a round trip: echoing the encoded
 	 * form back put "roms%2FNES" in the breadcrumb and then encoded it again
 	 * on the next click. */
-	char  raw[XFER_PATH_MAX], req[XFER_PATH_MAX], abs[XFER_PATH_MAX], hid[4];
+	char  raw[XFER_URL_MAX], req[XFER_PATH_MAX], abs[XFER_PATH_MAX], hid[4];
 	hj    j;
 	DIR  *d;
 	struct dirent *e;
@@ -1938,7 +1950,7 @@ static bool card2_known(const char *folder)
 /* One request into the second card, ended now that it is not in (httpd_each) */
 static void card2_end(httpd_req *r, void *ctx)
 {
-	char raw[XFER_PATH_MAX], dec[XFER_PATH_MAX];
+	char raw[XFER_URL_MAX], dec[XFER_PATH_MAX];
 	int tag = httpd_tag(r);
 	kept_up *k;
 
@@ -2001,7 +2013,7 @@ static bool card2_part_away(const char *path)
  * route. The routes' own xfer_resolve refuses it all the same. */
 static bool card2_refused(httpd_req *r, bool done)
 {
-	char raw[XFER_PATH_MAX], why[160];
+	char raw[XFER_URL_MAX], why[160];
 
 	if (!xfer_card2_out(httpd_query(r, "p", raw, sizeof raw)) &&
 	    !(!strcmp(httpd_path(r), "/api/move") && xfer_card2_out(httpd_query(r, "to", raw, sizeof raw))))
@@ -2233,10 +2245,26 @@ static void put_kept_done(httpd_req *r, kept_up *k, long trail)
 	reply_placed(r);
 }
 
+/* A path xfer_resolve refused, as the URL has it: whether it is a name or a
+ * path longer than the card's, which is said as that */
+static bool too_long(const char *raw)
+{
+	char dec[XFER_URL_MAX];
+
+	return xfer_decode(raw, dec, sizeof dec) &&
+	       (strlen(base_of(dec)) >= XFER_NAME_MAX || strlen(dec) >= XFER_PATH_MAX);
+}
+
+static void refuse_write(httpd_req *r, const char *raw)
+{
+	if (too_long(raw)) httpd_reply_status(r, 400, T(S_HARE_LONG_NAME));
+	else httpd_reply_status(r, 403, T(S_HARE_CANNOT_WRITE));
+}
+
 /* GET: how much of that file is here; DELETE: its part, gone */
 static void route_upload(httpd_req *r, bool del)
 {
-	char req[XFER_PATH_MAX], abs[XFER_PATH_MAX], json[160];
+	char req[XFER_URL_MAX], abs[XFER_PATH_MAX], json[160];
 	long long size, mod, have = 0, from;
 	struct stat st;
 	kept_up *k;
@@ -2245,7 +2273,7 @@ static void route_upload(httpd_req *r, bool del)
 
 	httpd_query(r, "p", req, sizeof req);
 	if (!xfer_resolve(req, abs, sizeof abs)) {
-		httpd_reply_status(r, 403, T(S_HARE_CANNOT_WRITE));
+		refuse_write(r, req);
 		return;
 	}
 	if (!xfer_name_ok(base_of(abs)) || upload_key(r, false, &size, &mod, &from) != 1) {
@@ -2288,7 +2316,7 @@ static void route_upload(httpd_req *r, bool del)
  * whole. */
 static void on_end(httpd_req *r, bool whole, void *ctx)
 {
-	char req[XFER_PATH_MAX], abs[XFER_PATH_MAX];
+	char req[XFER_URL_MAX], abs[XFER_PATH_MAX];
 	int tag = httpd_tag(r);
 	kept_up *k;
 
@@ -2318,6 +2346,76 @@ static void on_end(httpd_req *r, bool whole, void *ctx)
 	} else {
 		note(T(S_HARE_FAILED), base_of(abs));
 	}
+}
+
+/* A private network's sign-in (hare_only_mesh). True when it answered; the
+ * PIN, the words and the page's files are the rest of on_request's. */
+#define MESH_BODY_MAX 512
+static bool route_mesh(httpd_req *r, bool done)
+{
+	const char *m = httpd_method(r), *path = httpd_path(r);
+	const bool get = !strcmp(m, "GET"), known = session_valid(r);
+	const bool token = !strcmp(m, "POST") && !strcmp(path, "/api/mesh/token") && g_mesh_token;
+	char out[64], why[192] = "";
+	size_t n = 0;
+	const char *body;
+
+	if (!strcmp(path, "/api/auth") || !strcmp(path, "/i18n.js") || !strncmp(path, "/web/", 5)) return false;
+	if (get && (!strcmp(path, "/mesh") || !strcmp(path, "/"))) {
+		char file[XFER_PATH_MAX];
+
+		if (done) return true;
+		if (snprintf(file, sizeof file, "%s/mesh.html", g_web) >= (int)sizeof file)
+			httpd_reply_status(r, 404, "no");
+		else httpd_reply_static(r, file, mime_for(file));
+		return true;
+	}
+	/* a sealed body needs no PIN: the code's key, which only a phone that
+	 * scanned it has, says more than four digits, and it comes before the PIN
+	 * goes over the air */
+	if (!known && !token) {
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_reply_status(r, 401, "sign in first");
+		return true;
+	}
+	if (get && !strcmp(path, "/api/mesh") && g_mesh_state) {
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		snprintf(out, sizeof out, "{\"state\":\"%s\"}", g_mesh_state());
+		httpd_reply(r, 200, "application/json", out, strlen(out), NULL);
+		return true;
+	}
+	if (!token) {
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_reply_status(r, 404, "no such thing");
+		return true;
+	}
+	if (!done) {
+		const long len = httpd_content_len(r);
+
+		/* hare_quiet_ms, as below: a token is the player's, and the page
+		 * asking each second how it goes is nobody at it */
+		if (known) g_last_req = now_ms32();
+		httpd_want_body(r, len > 0 && len <= MESH_BODY_MAX ? HTTPD_BODY_MEM : HTTPD_BODY_NONE, NULL);
+		if (len <= 0 || len > MESH_BODY_MAX) httpd_reply_status(r, 413, T(S_MESH_TOKEN_BAD));
+		return true;
+	}
+	body = httpd_body(r, &n);
+	{
+		char text[MESH_BODY_MAX + 1];
+		bool ok, allowed;
+
+		snprintf(text, sizeof text, "%.*s", (int)n, body ? body : "");
+		allowed = known || meshseal_is(text);
+		ok = allowed && g_mesh_token(text, why, sizeof why);
+		/* gone from both before anything else can be given the memory */
+		memset(text, 0, sizeof text);
+		__asm__ volatile("" : : "r"(text) : "memory");
+		if (body && n) memset((char *)body, 0, n);
+		if (ok) httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
+		else if (!allowed) httpd_reply_status(r, 401, "sign in first");
+		else httpd_reply_status(r, 400, why);
+	}
+	return true;
 }
 
 static void on_request(httpd_req *r, bool done, void *ctx)
@@ -2352,6 +2450,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		            n > 0 && n < (int)sizeof body ? (size_t)n : 0, loc);
 		return;
 	}
+	if (g_mesh_only && route_mesh(r, done)) return;
 	if (!g_captive[0] && !strcmp(path, "/web/captive.js")) {
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		httpd_reply(r, 200, "text/javascript; charset=utf-8", "", 0, NULL);
@@ -2672,7 +2771,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	     !strcmp(path, "/api/art/nointro")) && !strcmp(m, "POST")) {
 		hare_art_fn fn = !strcmp(path, "/api/art/crc") ? g_art_crc
 		               : !strcmp(path, "/api/art/nointro") ? g_art_nointro : g_art_match;
-		char raw[XFER_PATH_MAX], folder[XFER_PATH_MAX], why[128] = "";
+		char raw[XFER_URL_MAX], folder[XFER_PATH_MAX], why[128] = "";
 		size_t len = 0;
 		char *body, *json;
 
@@ -2877,7 +2976,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	}
 
 	if (!strcmp(path, "/api/file") && !strcmp(m, "GET")) {
-		char req[XFER_PATH_MAX], abs[XFER_PATH_MAX];
+		char req[XFER_URL_MAX], abs[XFER_PATH_MAX];
 		char extra[XFER_PATH_MAX + 64];
 
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
@@ -2932,7 +3031,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	}
 
 	if (!strcmp(path, "/api/file") && !strcmp(m, "PUT")) {
-		char req[XFER_PATH_MAX], abs[XFER_PATH_MAX];
+		char req[XFER_URL_MAX], abs[XFER_PATH_MAX];
 		long trail = trailer_of(r);
 		long long size = 0, mod = 0, from = 0;
 		int key = upload_key(r, true, &size, &mod, &from);
@@ -2941,7 +3040,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		httpd_query(r, "p", req, sizeof req);
 		if (!xfer_resolve(req, abs, sizeof abs)) {
 			if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
-			httpd_reply_status(r, 403, T(S_HARE_CANNOT_WRITE));
+			refuse_write(r, req);
 			return;
 		}
 		/* One that says which file it is: kept when it breaks, and on from
@@ -3053,7 +3152,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	}
 
 	if (!strcmp(path, "/api/rename") && !strcmp(m, "POST")) {
-		char req[XFER_PATH_MAX], to[XFER_NAME_MAX];
+		char req[XFER_URL_MAX], to[XFER_URL_MAX];
 		char abs[XFER_PATH_MAX], dst[XFER_PATH_MAX];
 		char *slash;
 		bool music;
@@ -3085,7 +3184,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			char dec[XFER_NAME_MAX];
 
 			if (!xfer_decode(to, dec, sizeof dec) || !xfer_name_ok(dec)) {
-				httpd_reply_status(r, 400, T(S_HARE_BAD_NAME));
+				httpd_reply_status(r, 400, too_long(to) ? T(S_HARE_LONG_NAME) : T(S_HARE_BAD_NAME));
 				return;
 			}
 			snprintf(dst, sizeof dst, "%s", abs);
@@ -3120,7 +3219,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 	if (!strcmp(path, "/api/tidy") && (!strcmp(m, "GET") || !strcmp(m, "POST"))) {
 		static tidy_item it[TIDY_MAX];
-		char req[XFER_PATH_MAX], abs[XFER_PATH_MAX], from[XFER_PATH_MAX], to[XFER_PATH_MAX];
+		char req[XFER_URL_MAX], abs[XFER_PATH_MAX], from[XFER_PATH_MAX], to[XFER_PATH_MAX];
 		const xfer_root *rt;
 		bool apply = !strcmp(m, "POST");
 		int n, i, renamed = 0, skipped = 0;
@@ -3206,7 +3305,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	}
 
 	if (!strcmp(path, "/api/delete") && !strcmp(m, "POST")) {
-		char req[XFER_PATH_MAX], abs[XFER_PATH_MAX];
+		char req[XFER_URL_MAX], abs[XFER_PATH_MAX];
 		struct stat st;
 
 		if (!done) { httpd_want_body(r, HTTPD_BODY_NONE, NULL); return; }
@@ -3264,7 +3363,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	 * how much is in it, and whether it may go whole, only empty, or not at
 	 * all - xfer_delete_rule, with the reason when it will not. */
 	if (!strcmp(path, "/api/count") && !strcmp(m, "GET")) {
-		char req[XFER_PATH_MAX], abs[XFER_PATH_MAX];
+		char req[XFER_URL_MAX], abs[XFER_PATH_MAX];
 		const char *why, *rule;
 		int files = 0, folders = 0, n;
 		struct stat st;
@@ -3308,7 +3407,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	if (!strcmp(path, "/api/move") && !strcmp(m, "POST")) {
 		static char from[MOVE_MAX][XFER_PATH_MAX], into[MOVE_MAX][XFER_PATH_MAX];
 		static sheet_names sn;
-		char req[XFER_PATH_MAX], toq[XFER_PATH_MAX], abs[XFER_PATH_MAX], dir[XFER_PATH_MAX];
+		char req[XFER_URL_MAX], toq[XFER_URL_MAX], abs[XFER_PATH_MAX], dir[XFER_PATH_MAX];
 		char parent[XFER_PATH_MAX], msg[512];
 		const char *base, *with[2];
 		const xfer_root *rt;
@@ -3438,12 +3537,12 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	}
 
 	if (!strcmp(path, "/api/mkdir") && !strcmp(m, "POST")) {
-		char req[XFER_PATH_MAX], abs[XFER_PATH_MAX];
+		char req[XFER_URL_MAX], abs[XFER_PATH_MAX];
 
 		if (!done) { httpd_want_body(r, HTTPD_BODY_NONE, NULL); return; }
 		httpd_query(r, "p", req, sizeof req);
 		if (!xfer_resolve(req, abs, sizeof abs)) {
-			httpd_reply_status(r, 403, T(S_HARE_CANNOT_WRITE));
+			refuse_write(r, req);
 			return;
 		}
 		if (!xfer_name_ok(base_of(abs))) {

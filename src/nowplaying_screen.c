@@ -409,8 +409,8 @@ static bool keys_more(app *a, void (*under)(app *, void *))
 
 		if (!lock_allowed()) { uisound_play(DS_SOUND_DENY); return false; }   /* nothing playing to lock over */
 		uisound_play(DS_SOUND_ACCEPT);
-		menu_run(a, &(menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a),
-		                           .backdrop = under ? lockmore_backdrop : NULL }, lockmore_build, lockmore_key, &x);
+		mp4_panel_run(a, &(menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a),
+		                                .backdrop = under ? lockmore_backdrop : NULL }, lockmore_build, lockmore_key, &x);
 		plat_input_flush();
 		memset(&a->in, 0, sizeof a->in);
 		mp4_input_reset();
@@ -725,6 +725,24 @@ void mp4_locked(app *a)
  * and the shelf finds itself again the way it does after its own MENU. */
 static int g_np_depth;                   /* Now Playing is open, under whatever is */
 
+/* A panel of MP4's own over one of its screens: a song's Details, a
+ * playlist's, the Lock panel. MENU inside it closes it, and only it, as
+ * MENU closes MP4's menu (mp4_menu): the word "every screen is closing"
+ * that MENU leaves (g_menu_closing) is taken back here, and the screen under
+ * the panel comes back as after B. Left standing, it made every later panel
+ * of MP4 close the moment it opened, until MP4's menu or MP4's end cleared
+ * it. True when MENU closed the panel. */
+bool mp4_panel_run(app *a, const menu_style *st, menu_build_fn build, menu_key_fn key, void *ctx)
+{
+	bool by_menu;
+
+	menu_run(a, st, build, key, ctx);
+	by_menu = g_menu_closing;
+	g_menu_closing = false;
+	if (by_menu) panel_return();
+	return by_menu;
+}
+
 mp4_exit mp4_menu(app *a)
 {
 	unsigned gen = g_mp4_gen;
@@ -853,7 +871,7 @@ int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 	h[n].key = "B";  h[n++].label = T(S_CONTROLS_BACK);
 	/* X is More (DESIGN.md 11.92): a song's, or a book's, where the lock
 	 * is its row. A video keeps the lock on it until it has its own */
-	h[n].key = "X";  h[n++].label = T(video ? S_MP4_HINT_LOCK : S_MP4_HINT_MORE);
+	h[n].key = "X";  h[n++].label = T(video ? S_MP4_HINT_LOCK : S_GAMES_DETAILS);
 	if (video) {
 		h[n].key = "Y"; h[n++].label = T(S_SYSMENU_MP4_REPEAT);
 		if (count > 1) { h[n].key = "L1/R1"; h[n++].label = T(S_MP4_HINT_VIDEO); }

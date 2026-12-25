@@ -704,6 +704,7 @@ void anim_launch(app *a);
 bool up_read(const char *path, char *buf, size_t n);
 void up_first_line(const char *path, char *buf, size_t n);
 bool xs_before_game(app *a);
+bool xs_make_way(app *a);
 
 /* ---- what src/sysmenu_screen.c calls of the launcher's; each is described where it
  * is defined ---- */

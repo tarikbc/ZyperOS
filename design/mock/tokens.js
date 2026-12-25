@@ -191,6 +191,9 @@ window.ZYPER_TOKENS = {
     "scale-knob": 32,
     "scale-mark": 8,
     "scale-zero": 12,
+    "mesh-tile-w": 208,
+    "mesh-tile-h": 296,
+    "mesh-art-h": 176,
     "scale-min-w": 192,
     "tile-w": 272,
     "tile-w-wide": 408,
@@ -413,6 +416,10 @@ window.ZYPER_TOKENS = {
       "ms": 1100,
       "curve": "-"
     },
+    "tour-told": {
+      "ms": 2600,
+      "curve": "-"
+    },
     "tour-pulse": {
       "ms": 440,
       "curve": "-"
@@ -495,6 +502,10 @@ window.ZYPER_TOKENS = {
     },
     "slide-end": {
       "ms": 900,
+      "curve": "-"
+    },
+    "letter-hold": {
+      "ms": 700,
       "curve": "-"
     },
     "sheen": {

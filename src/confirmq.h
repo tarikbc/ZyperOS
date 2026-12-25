@@ -57,6 +57,7 @@ typedef enum {
 	CQ_BUTTONS_RESET_ALL,    /* ...All <System> */
 	CQ_USB_OFFER,            /* Zyper's one-time offer of Automatic */
 	CQ_RA_SIGN_OUT,          /* RetroAchievements' Sign Out */
+	CQ_MESH_SIGN_OUT,        /* Private Network's: %s its service */
 	CQ_DL_DELETE_VIDEOS,     /* Downloads > On the Card's Videos */
 	CQ_DL_DELETE_CHEATS,     /* ...Cheats */
 	CQ_DL_DELETE_SETS,       /* ...Achievements */

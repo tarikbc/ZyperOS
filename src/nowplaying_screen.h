@@ -9,6 +9,7 @@
 #include "menukeys_screen.h"
 #include "mp4lock.h"
 #include "mp4c.h"
+#include "panel.h"
 #include "platform.h"
 
 #include <stdbool.h>
@@ -55,6 +56,11 @@ bool mp4_up(void);
 const mk_live *mp4_live(void);
 /* MP4's menu, from Now Playing and the shelf */
 mp4_exit mp4_menu(app *a);
+/* A panel of MP4's own over one of its screens (a song's Details, a
+ * playlist's, the Lock panel): menu_run, and MENU inside it closes it alone,
+ * as it closes MP4's menu. Every panel that MP4 opens over its own screens
+ * goes through this. True when MENU closed it. */
+bool mp4_panel_run(app *a, const menu_style *st, menu_build_fn build, menu_key_fn key, void *ctx);
 
 /* A frame of the video player, its controls and the header at k (0 hidden,
  * 1 shown) and the picture `grow` of the way to the whole screen (with the

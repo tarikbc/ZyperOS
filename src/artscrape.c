@@ -470,8 +470,9 @@ static bool    g_crc_tried;
  * card's consoles, then the second card's (src/dlcard2.h), each with the
  * system card's folder of its system (`key`: its switches) and where a copy
  * of one of its games the system card has too would be (`twin`, "" on the
- * system card) */
-#define ART_ROWS (CFG_MAX_SYSTEMS * 2)
+ * system card). A console whose shelf shows several folders (src/library.h)
+ * has a row for each, in their order. */
+#define ART_ROWS (LIB_SHELF_FOLDERS * 2)
 typedef struct {
 	char folder[LIB_NAME];
 	char exts[CFG_STR];
@@ -481,6 +482,19 @@ typedef struct {
 	bool away;               /* on the second card */
 } sysrow;
 static sysrow  g_sys[ART_ROWS];
+
+/* The games of `r`'s folder that are not its (src/dlcard2.h): its folders
+ * before it are the rows before it */
+static const dl_apart *row_apart(const sysrow *r)
+{
+	static dl_apart a;
+
+	snprintf(a.twin, sizeof a.twin, "%s", r->twin);
+	a.n = 0;
+	for (const sysrow *q = g_sys; q < r && a.n <= LIB_SIBS; q++)
+		if (q->away == r->away && !strcmp(q->key, r->key)) a.before[a.n++] = q->folder;
+	return &a;
+}
 static int     g_nsys;
 static char    g_romdir[LIB_PATH];
 /* The second card asked for the next art_begin (art_card2), and the run's
@@ -801,10 +815,9 @@ static void rom_file(int i, char *out, size_t n)
  * list in systems.cfg takes, so `.media/`, dotfiles and a stray text file
  * are no games, which reported missing art for things that were never going
  * to have any. A disc set is a folder of its own and stays out, as it always
- * did here. On the second card, a game the system card has too (`twin`,
- * its folder there; NULL or "" for none) is that card's copy's, and no game
- * of this folder's (src/dlcard2.h). */
-static void read_roms(const char *dir, const char *exts, const char *twin)
+ * did here. A game that is another folder's on the shelf (`apart`, NULL for
+ * none) is no game of this folder's (src/dlcard2.h). */
+static void read_roms(const char *dir, const char *exts, const dl_apart *apart)
 {
 	char root[ARTPATH_MAX];
 	const char *slash = strrchr(dir, '/');
@@ -814,6 +827,7 @@ static void read_roms(const char *dir, const char *exts, const char *twin)
 	g_nrdirs = 0;
 	snprintf(root, sizeof root, "%.*s", slash ? (int)(slash - dir) : 1, slash ? dir : ".");
 	if (!lib_scan_listing(root, slash ? slash + 1 : dir, exts, &l)) { lib_free(&l); return; }
+	dl_apart_drop(&l, apart, root, exts);
 	for (int k = 0; k < l.count && g_nroms < ENTRIES_MAX; k++) {
 		const game_entry *e = &l.items[k];
 		const char *own = e->file + (e->dir ? e->dir + 1 : 0), *dot;
@@ -821,7 +835,6 @@ static void read_roms(const char *dir, const char *exts, const char *twin)
 
 		/* A disc set's own folder */
 		if (strchr(own, '/')) continue;
-		if (dl_card2_has_twin(twin, e->file)) continue;
 		/* PortMaster's script on the Ports shelf has its own cover in
 		 * every theme (src/pminstall.h, PM_COVER_LIGHT): no game of a
 		 * scrape, which would fetch art the shelf never shows */
@@ -1404,13 +1417,18 @@ int art_count_missing(const systems_cfg *sys, const char *roms_dir)
 	int i, n = 0;
 
 	for (i = 0; sys && i < sys->count; i++) {
+		const system_cfg *sc = &sys->systems[i];
 		char dir[ARTPATH_MAX];
+		dl_apart apart;
+		const char *f;
 
 		/* Favorites has no folder of its own: see art_begin */
-		if (!sys->systems[i].folder[0]) continue;
-		if (snprintf(dir, sizeof dir, "%s/%s", roms_dir ? roms_dir : "",
-		             sys->systems[i].folder) >= (int)sizeof dir) continue;
-		art_missing(dir, sys->systems[i].exts, count_one, &n);
+		if (!sc->folder[0]) continue;
+		for (int k = 0; (f = lib_shelf_folder(sc->home, sc->folder, k, NULL)); k++) {
+			if (snprintf(dir, sizeof dir, "%s/%s", roms_dir ? roms_dir : "", f) >= (int)sizeof dir ||
+			    !dl_apart_of(&apart, sc, NULL, k)) continue;
+			art_missing_apart(dir, sc->exts, &apart, count_one, &n);
+		}
 	}
 	return n;
 }
@@ -1463,13 +1481,13 @@ int art_missing(const char *dir, const char *exts,
 	return art_missing_apart(dir, exts, NULL, fn, ctx);
 }
 
-int art_missing_apart(const char *dir, const char *exts, const char *twin,
+int art_missing_apart(const char *dir, const char *exts, const struct dl_apart *apart,
                       void (*fn)(const char *stem, void *ctx), void *ctx)
 {
 	int i, n = 0, nhave;
 	char **have;
 
-	read_roms(dir, exts, twin);
+	read_roms(dir, exts, apart);
 	have = cover_stems(dir, &nhave);
 	for (i = 0; i < g_nroms; i++) {
 		const char *stem = g_roms[i];
@@ -1709,9 +1727,9 @@ void art_begin(const systems_cfg *sys, const char *roms_dir, const char *only)
 		sys = NULL;
 	}
 
-	for (i = 0; sys && i < sys->count && g_nsys < CFG_MAX_SYSTEMS; i++) {
-		char dir[ARTPATH_MAX];
-		struct stat st;
+	for (i = 0; sys && i < sys->count; i++) {
+		const system_cfg *sc = &sys->systems[i];
+		const char *f;
 
 		/* Only shelves with a ROM folder on the card. The launcher appends a
 		 * Favorites shelf to this list - games drawn from every system, with
@@ -1726,38 +1744,47 @@ void art_begin(const systems_cfg *sys, const char *roms_dir, const char *only)
 		 * through and the count went back to ten the moment anyone favorited
 		 * a game. A shelf with no folder is not a shelf with a folder that
 		 * happens to be missing. */
-		if (!sys->systems[i].folder[0]) continue;
-		if (snprintf(dir, sizeof dir, "%s/%s", g_romdir,
-		             sys->systems[i].folder) >= (int)sizeof dir) continue;
-		if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+		if (!sc->folder[0]) continue;
+		for (int k = 0; g_nsys < ART_ROWS && (f = lib_shelf_folder(sc->home, sc->folder, k, NULL)); k++) {
+			char dir[ARTPATH_MAX];
+			struct stat st;
+			sysrow *r = &g_sys[g_nsys];
 
-		memset(&g_sys[g_nsys], 0, sizeof g_sys[g_nsys]);
-		snprintf(g_sys[g_nsys].folder, sizeof g_sys[g_nsys].folder, "%s", sys->systems[i].folder);
-		snprintf(g_sys[g_nsys].exts,   CFG_STR, "%s", sys->systems[i].exts);
-		snprintf(g_sys[g_nsys].root, sizeof g_sys[g_nsys].root, "%s", g_romdir);
-		snprintf(g_sys[g_nsys].key, CFG_STR, "%s", sys->systems[i].folder);
-		g_nsys++;
+			if (snprintf(dir, sizeof dir, "%s/%s", g_romdir, f) >= (int)sizeof dir) continue;
+			if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+
+			memset(r, 0, sizeof *r);
+			snprintf(r->folder, sizeof r->folder, "%s", f);
+			snprintf(r->exts, sizeof r->exts, "%s", sc->exts);
+			snprintf(r->root, sizeof r->root, "%s", g_romdir);
+			snprintf(r->key, sizeof r->key, "%s", sc->folder);
+			g_nsys++;
+		}
 	}
 	/* The same consoles' games on the second card, after them: a console
 	 * there whose games the system card has none of too */
-	for (i = 0; sys && !g_only[0] && dl_card2_there(&g_card2) && i < sys->count && g_nsys < ART_ROWS; i++) {
+	for (i = 0; sys && !g_only[0] && dl_card2_there(&g_card2) && i < sys->count; i++) {
 		const system_cfg *sc = &sys->systems[i];
-		const char *f2 = sc->folder[0] ? dl_card2_folder(&g_card2, sc->tag) : NULL;
-		char dir[ARTPATH_MAX];
-		struct stat st;
-		sysrow *r = &g_sys[g_nsys];
+		const char *f2;
 
-		if (!f2 || snprintf(dir, sizeof dir, "%s/%s", g_card2.root, f2) >= (int)sizeof dir ||
-		    card2io_stat(dir, &st) != 0 || !S_ISDIR(st.st_mode))
-			continue;
-		memset(r, 0, sizeof *r);
-		snprintf(r->folder, sizeof r->folder, "%s", f2);
-		snprintf(r->exts, sizeof r->exts, "%s", sc->exts);
-		snprintf(r->root, sizeof r->root, "%s", g_card2.root);
-		snprintf(r->key, sizeof r->key, "%s", sc->folder);
-		dl_card2_twin_dir(&g_card2, sc->folder, r->twin, sizeof r->twin);
-		r->away = true;
-		g_nsys++;
+		if (!sc->folder[0]) continue;
+		for (int k = 0; g_nsys < ART_ROWS && (f2 = dl_card2_folder(&g_card2, sc->tag, k)); k++) {
+			char dir[ARTPATH_MAX];
+			struct stat st;
+			sysrow *r = &g_sys[g_nsys];
+
+			if (snprintf(dir, sizeof dir, "%s/%s", g_card2.root, f2) >= (int)sizeof dir ||
+			    card2io_stat(dir, &st) != 0 || !S_ISDIR(st.st_mode))
+				continue;
+			memset(r, 0, sizeof *r);
+			snprintf(r->folder, sizeof r->folder, "%s", f2);
+			snprintf(r->exts, sizeof r->exts, "%s", sc->exts);
+			snprintf(r->root, sizeof r->root, "%s", g_card2.root);
+			snprintf(r->key, sizeof r->key, "%s", sc->folder);
+			dl_card2_twin_dir(&g_card2, sc->folder, r->twin, sizeof r->twin);
+			r->away = true;
+			g_nsys++;
+		}
 	}
 	g_st.systems = g_nsys;
 
@@ -2113,7 +2140,7 @@ static int details_count(const sysrow *r, const char *dir)
 		lib_free(&l);
 		return 0;
 	}
-	dl_card2_drop_twins(&l, r->twin);
+	dl_apart_drop(&l, row_apart(r), r->root, r->exts);
 	have = cover_stems(dir, &nhave);
 	db_titles_load(db_lib(), folder, &titles);
 	db_ss_misses_load(db_lib(), folder, now - SS_MISS_DAYS * 86400LL, now + 86400, &miss);
@@ -2312,7 +2339,8 @@ int art_step(void)
 		if (g_ss_stop) { g_si = g_nsys; return 1; }
 		if (g_dcount[g_si] > 0 &&
 		    lib_scan(g_sys[g_si].root, g_sys[g_si].folder, g_sys[g_si].exts, &g_meta_games)) {
-			dl_card2_drop_twins(&g_meta_games, g_sys[g_si].twin);
+			dl_apart_drop(&g_meta_games, row_apart(&g_sys[g_si]), g_sys[g_si].root,
+			              g_sys[g_si].exts);
 			misses_load(g_sys[g_si].folder);
 			g_phase = P_META;
 			return 1;
@@ -2414,7 +2442,7 @@ int art_step(void)
 			g_rdir[0] = 0;
 			g_nroms = 1;
 		} else {
-			read_roms(dir, g_sys[g_si].exts, g_sys[g_si].twin);
+			read_roms(dir, g_sys[g_si].exts, row_apart(&g_sys[g_si]));
 		}
 		if (g_nroms == 0) return next_system(NO_WHY);
 

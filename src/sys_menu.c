@@ -58,6 +58,7 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		/* Sync where the image has its engine; with no network it stays
 		 * and says so (sync_dead) */
 		if (u->no_sync && r == PM_SYNC) continue;
+		if (u->no_mesh && r == PM_MESH) continue;
 		if (u->no_bt && r == PM_BT) continue;
 		if (u->no_developer && r == PM_DEVELOPER) continue;
 		if (u->no_devtools && r == PM_DEVTOOLS) continue;
@@ -99,7 +100,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 		return PT_DISPLAY;
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
-	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_USB:
+	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_MESH: case PM_USB:
 	case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
@@ -294,9 +295,10 @@ int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int
 
 int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids)
 {
-	static const char *const groups[HS_GROUPS] = { HOMESYS_FAV, HOMESYS_RECENT, HOMESYS_COLL, HOMESYS_SHOT };
+	static const char *const groups[HS_GROUPS] = { HOMESYS_FAV, HOMESYS_RECENT, HOMESYS_COLL, HOMESYS_SHOT,
+	                                               HOMESYS_ALL };
 	static const str_id names[HS_GROUPS] = { S_LIBRARY_FAVORITES, S_LIBRARY_RECENTS, S_LIBRARY_COLLECTIONS,
-	                                         S_LIBRARY_SCREENSHOTS };
+	                                         S_LIBRARY_SCREENSHOTS, S_LIBRARY_ALL_GAMES };
 	int n = 0, i, on = 0;
 
 	for (i = 0; i < HS_GROUPS; i++) {
@@ -392,7 +394,6 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	 * whether it moved, as Auto Off; A opens its list */
 	[PM_RUMBLE]     = MENU_SND_NO_A,
 	[PM_SLEEP]      = MENU_SND_NO_A,
-	[PM_POWER]      = MENU_SND_RING,
 	/* Its jobs round; A opens the list */
 	[PM_FNSWITCH]   = MENU_SND_RING,
 	[PM_CHARGE]     = MENU_SND_RING,
@@ -485,6 +486,25 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 			if (u->sm_choice) b->choice[0] = u->sm_choice[SM_SORT];
 			if (u->sm_choice) b->choice[1] = u->sm_choice[SM_VIEW];
 			return SM_SHOT_ROWS;
+		}
+		/* All Games' own six (SM_ALL_ROWS) */
+		if (u->all) {
+			out[SMA_GAMES]    = (menu_row){ T(S_SYSMENU_GAMES), b->a, false };
+			out[SMA_SEARCH]   = (menu_row){ T(S_SYSMENU_SEARCH), NULL, u->game_count > 0 };
+			out[SMA_RANDOM]   = (menu_row){ T(S_SYSMENU_RANDOM_GAME), NULL, u->game_count > 0 };
+			out[SMA_SORT]     = (menu_row){ T(S_SYSMENU_SORT_BY), u->sort ? u->sort : T(S_SORT_NAME), true };
+			out[SMA_FAVFIRST] = (menu_row){ T(S_SYSMENU_FAVORITES_FIRST),
+			                                T(u->fav_first ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), true };
+			out[SMA_VIEW]     = (menu_row){ T(S_SYSMENU_VIEW),
+			                                T(u->listed ? S_SYSMENU_VIEW_LIST : u->grid ? S_SYSMENU_VIEW_GRID
+			                                  : u->video ? S_SYSMENU_VIEW_VIDEO : S_SYSMENU_VIEW_COVERS), true };
+			b->sound[SMA_RANDOM] = SM_SOUND[SM_RANDOM];
+			b->sound[SMA_SORT] = SM_SOUND[SM_SORT];
+			b->sound[SMA_FAVFIRST] = SM_SOUND[SM_FAVFIRST];
+			b->sound[SMA_VIEW] = SM_SOUND[SM_VIEW];
+			if (u->sm_choice) b->choice[SMA_SORT] = u->sm_choice[SM_SORT];
+			if (u->sm_choice) b->choice[SMA_VIEW] = u->sm_choice[SM_VIEW];
+			return SM_ALL_ROWS;
 		}
 		/* A shelf of favorites gets the two rows that are true of it and
 		 * nothing else - not even the enum's order, since Core sits between
@@ -787,6 +807,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* Saves, states and the chosen settings on the player's other devices
 	 * (src/sync_screen.h): the state as its value, Off until it is on */
 	full[PM_SYNC]         = (menu_row){ T(S_SYNC_ROW), u->sync ? u->sync : T(S_MENU_OFF_TITLE), !u->sync_dead };
+	/* The player's own network (src/mesh_screen.h): Sign in until they did */
+	full[PM_MESH]         = (menu_row){ T(S_MESH_ROW), u->mesh ? u->mesh : T(S_SYSMENU_SIGN_IN), true };
 	full[PM_STATS]        = (menu_row){ T(S_SYSMENU_PLAY_TIME),   NULL, true  };
 	/* A game from any system, picked and started (src/randgame.h) */
 	full[PM_RANDOM]       = (menu_row){ T(S_SYSMENU_RANDOM_GAME), NULL, true  };
@@ -809,10 +831,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* What the FN switch does while it is on (src/fnswitch.h): A opens the
 	 * list of its jobs */
 	full[PM_FNSWITCH]     = (menu_row){ T(S_FNSWITCH_ROW), u->fnswitch ? u->fnswitch : T(S_CONTROLS_NOTHING), true };
-	/* Press or Hold: what turns the handheld off (src/powerhold.h) */
-	full[PM_POWER]        = (menu_row){ T(S_SYSMENU_POWER_BUTTON),
-	                                   u->power_hold ? T(S_SYSMENU_POWER_HOLD)
-	                                                 : T(S_SYSMENU_POWER_PRESS), true };
+	/* Its page on A: what POWER takes to turn the handheld on, and off
+	 * (src/pwron.h, src/powerhold.h) */
+	full[PM_POWER]        = (menu_row){ T(S_SYSMENU_POWER_BUTTON), NULL, true };
 	full[PM_SLEEP]        = (menu_row){ T(S_SYSMENU_AUTO_OFF), b->c, true  };
 	/* Off, 80%, 85%, 90%, stepped round like Side Lights */
 	if (u->charge_limit > 0) snprintf(b->e, sizeof b->e, "%d%%", u->charge_limit);
