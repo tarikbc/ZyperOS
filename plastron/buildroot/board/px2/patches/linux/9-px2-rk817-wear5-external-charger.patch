@@ -25,13 +25,15 @@ going in for a moment.
 At it, the level is 100% and the counter the full charge, counting from a
 full charge (RK817_NV_FULL), as CHARGE_FINISH sets them, so the wear is
 measured from there as on the Pixel 2. Said once a charge in the kernel's
-log ("battery full on another charger: 65% from the counter, set to 100%").
+log ("battery full on another charger: 65% from the counter, set to 100%"),
+by the level as it is shown: the counter reads back a step under the full
+charge it was set to, and a level of 99.995% said it again every 24 s.
 
 Named to sort after 9-px2-rk817-wear4-kept-level.patch in LC_ALL=C order,
 as Buildroot applies them; start-soc-check fails if the order is ever wrong.
 ---
- drivers/power/supply/rk817_charger.c | 91 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 91 insertions(+)
+ drivers/power/supply/rk817_charger.c | 102 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 102 insertions(+)
 
 diff --git a/drivers/power/supply/rk817_charger.c b/drivers/power/supply/rk817_charger.c
 --- a/drivers/power/supply/rk817_charger.c
@@ -45,7 +47,7 @@ diff --git a/drivers/power/supply/rk817_charger.c b/drivers/power/supply/rk817_c
  
  	/* Implementation specific immutable properties from device tree */
  	int res_div;
-@@ -1725,6 +1727,101 @@
+@@ -1725,6 +1727,112 @@
  		 rest_uv / 1000, charger->volt_avg_uv / 1000,
  		 charger->cur_avg_ua / 1000, charger->fcc_mah, was_fcc, learns,
  		 wear);
@@ -103,6 +105,17 @@ diff --git a/drivers/power/supply/rk817_charger.c b/drivers/power/supply/rk817_c
 +}
 +
 +/*
++ * Whether that full charge is known already: the level shows 100% and the
++ * counter counts from a full charge. Shows, not is: the counter set to the
++ * full charge reads back a step under it (2999852 of 3000000 uAh on an
++ * R36S), so at the next one the level is 99.995%.
++ */
++static bool rk817_external_full_known(int was_soc, bool was_full)
++{
++	return was_full && was_soc + 500 >= 100000;
++}
++
++/*
 + * Another charger's charge at its end, at an update (rk817_charging_monitor,
 + * after rk817_read_props): the level 100% and the counter at the full
 + * charge, counting from a full charge from now (RK817_NV_FULL), as
@@ -136,7 +149,7 @@ diff --git a/drivers/power/supply/rk817_charger.c b/drivers/power/supply/rk817_c
 +	charger->charge_now_uah = charger->fcc_mah * 1000;
 +	charger->nv_flags |= RK817_NV_FULL;
 +	rk817_record_battery_nvram_values(charger);
-+	if (was_soc >= 100000 && was_full)
++	if (rk817_external_full_known(was_soc, was_full))
 +		return;
 +
 +	dev_info(charger->dev,
@@ -147,7 +160,7 @@ diff --git a/drivers/power/supply/rk817_charger.c b/drivers/power/supply/rk817_c
  	power_supply_changed(charger->bat_ps);
  }
  
-@@ -1737,6 +1834,7 @@
+@@ -1737,6 +1845,7 @@
  	rk817_read_props(charger);
  	/* Only here, so the run counts the 8 s updates and not a cable's */
  	rk817_empty_cal(charger);

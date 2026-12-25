@@ -86,6 +86,13 @@ int ur_grant(ur_state *s, unsigned plug);
  * none (the pin is followed). */
 const char *ur_fixed_role(const char *text);
 
+/* Whether the kernel's line has zyusbrole=pin or zyusbrole=demand, a word of
+ * its own: the port follows its pin whatever ROLE= says (usbrole.c,
+ * pin_asked). A card's boot.scr puts it there, and System Update never
+ * writes that file, so every word a card was ever written with stays here:
+ * "demand" is the test card 1.1.3-y3506usb.1's, for the same boards. */
+int ur_cmdline_pin(const char *line);
+
 typedef struct {
 	int wanted;     /* launcher requested host mode: 1 on, 0 off */
 	int seen_dev;   /* a non-modeswitch, non-computer accessory enumerated in host mode */

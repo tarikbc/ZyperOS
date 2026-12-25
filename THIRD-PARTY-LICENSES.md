@@ -86,7 +86,7 @@ that rebuilds it to the same bytes.
 | `picodrive_libretro.so` | Sega CD, 32X | **Non-commercial** | https://github.com/libretro/picodrive at 1890c29 |
 | `neocd_libretro.so` | Neo Geo CD | LGPL-3.0 | https://github.com/libretro/neocd_libretro at b1e04c7 |
 | `fake08_libretro.so` | PICO-8 | MIT | https://github.com/jtothebell/fake-08 at 814991a, with plorpOS's three patches (MIT, Copyright (c) 2026 Thwonp, `mk/patches/fake08-load.patch`, `-states.patch` and `-bound-lua.patch`) and ZyperOS's `mk/patches/fake08-input-taps.patch`, built by `mk/build-fake08.sh` |
-| `dsperate_libretro.so` | Nintendo DS | GPL-3.0-or-later | https://github.com/thwonp/dsperate-lr at 27b9d76, the libretro wrapper, with https://github.com/beebono/DSperate v3.4.1 (ecb27c9) in place of its submodule's v3.3.0 and the wrapper's patch to it, plus ZyperOS's `mk/patches/dsperate-lr-pgo-v341.patch` (the wrapper's patch, made for v3.4.1), `mk/patches/dsperate-lr-threads.patch`, `mk/patches/dsperate-lr-language.patch`, `mk/patches/dsperate-lr-rtc.patch`, `mk/patches/dsperate-lr-ext-bg.patch` (which adds a second patch to DSperate, extended backgrounds read from one host range) `mk/patches/dsperate-lr-frame-direct.patch`, `mk/patches/dsperate-lr-bands.patch` (which adds a third patch to DSperate, two 3D raster bands under the thread layout) and `mk/patches/dsperate-lr-zip-cache.patch`; built by `mk/build-dsperate.sh`, not the buildbot |
+| `dsperate_libretro.so` | Nintendo DS | GPL-3.0-or-later | https://github.com/thwonp/dsperate-lr at 27b9d76, the libretro wrapper, with https://github.com/beebono/DSperate v3.4.1 (ecb27c9) in place of its submodule's v3.3.0 and the wrapper's patch to it, plus ZyperOS's `mk/patches/dsperate-lr-pgo-v341.patch` (the wrapper's patch, made for v3.4.1), `mk/patches/dsperate-lr-threads.patch`, `mk/patches/dsperate-lr-language.patch`, `mk/patches/dsperate-lr-rtc.patch`, `mk/patches/dsperate-lr-ext-bg.patch` (which adds a second patch to DSperate, extended backgrounds read from one host range) `mk/patches/dsperate-lr-frame-direct.patch`, `mk/patches/dsperate-lr-bands.patch` (which adds a third patch to DSperate, two 3D raster bands under the thread layout), `mk/patches/dsperate-lr-zip-cache.patch` and `mk/patches/dsperate-lr-unload-jit.patch`; built by `mk/build-dsperate.sh`, not the buildbot |
 | `flycast2021_libretro.so` | Dreamcast | GPL-2.0-or-later | https://github.com/metallic77/flycast at 603814c (ROCKNIX's flycast2021-lr pin, a fork of libretro's Flycast), plus ZyperOS's `mk/patches/flycast2021-postprocess-render.patch`, `mk/patches/flycast2021-disk-paths.patch` and `mk/patches/flycast2021-vmem-fd.patch`; built by `mk/build-flycast2021.sh`, not the buildbot |
 | `a5200_libretro.so` | Atari 5200 | GPL-2.0 | https://github.com/libretro/a5200 at 40c6f2f |
 | `handy_libretro.so` | Atari Lynx | zlib | https://github.com/libretro/libretro-handy at bc55d46 |
@@ -341,6 +341,18 @@ as `Licenses/menu-music-CC-BY-4.0.txt`
   (`plastron/buildroot/package/syncthing`), with the Go modules that release
   vendors, each under its own license (listed in its `vendor/modules.txt`).
   A release's sources tar carries its source and license text.
+
+## Private Network's Meshnet
+
+- **libtelio** 6.2.6 (GPL-3.0-only), by Nord Security,
+  https://github.com/NordSecurity/libtelio: MENU > Connections > Private
+  Network joins the player's own NordVPN Meshnet with it. ZyperOS's own
+  program (`meshnet/`) is built with it by plastron
+  (`plastron/buildroot/package/zyper-meshnet`), with the Rust crates that
+  `meshnet/program/Cargo.lock` names, each under its own license. A release's sources tar
+  carries its source, those crates' and their license texts. ZyperOS is not
+  made, checked or supported by Nord Security; NordVPN and Meshnet are its
+  names.
 
 ---
 

@@ -80,6 +80,12 @@
 	status = "okay";
 };
 
+/* Its light is red alone, on a line of its own */
+&red_status_led {
+	led-high-color = "red";
+	led-goes-dark;
+};
+
 /* Its battery and charging */
 &battery {
 	charge-full-design-microamp-hours = <2808000>;

@@ -35,6 +35,8 @@ bool artsrc_format(const art_source *s, char *out, size_t n)
 	if (!s || s->src < 0 || s->src >= AS_SOURCES || s->kind < 0 || s->kind >= AK_KINDS) return false;
 	if (!plain(s->region) || !plain(s->by)) return false;
 	len = snprintf(out, n, "%s|%s|%s|%s", SRC[s->src], KIND[s->kind], s->region, s->by);
+	if (len >= 0 && (size_t)len < n && s->size > 0)
+		len += snprintf(out + len, n - (size_t)len, "|%lld %lld", s->size, s->small);
 	if (len < 0 || (size_t)len >= n) { out[0] = '\0'; return false; }
 	return true;
 }
@@ -54,23 +56,28 @@ static bool part(const char **p, char *out, size_t n)
 
 bool artsrc_parse(const char *v, art_source *out)
 {
-	char src[8], kind[8];
+	char src[8], kind[8], file[48] = "";
 	int i;
 
 	if (!v || !out) return false;
 	memset(out, 0, sizeof *out);
 	out->src = AS_NONE;
-	/* Four parts, three bars: anything else is not a record */
+	/* Four parts, or five with the file's size: anything else is not a record.
+	 * 1.1.2 and before read four alone, so after a Roll Back to one a record
+	 * with a size is none there: the page then names no source, and names it
+	 * again when this version is back. */
 	{
 		const char *q;
 		int bars = 0;
 
 		for (q = v; *q; q++) bars += *q == '|';
-		if (bars != 3) return false;
+		if (bars != 3 && bars != 4) return false;
 	}
 	if (!part(&v, src, sizeof src) || !part(&v, kind, sizeof kind) ||
-	    !part(&v, out->region, sizeof out->region) || !part(&v, out->by, sizeof out->by))
+	    !part(&v, out->region, sizeof out->region) || !part(&v, out->by, sizeof out->by) ||
+	    !part(&v, file, sizeof file))
 		return false;
+	if (file[0] && sscanf(file, "%lld %lld", &out->size, &out->small) != 2) out->size = out->small = 0;
 	for (i = 0; i < AS_SOURCES; i++) if (!strcmp(src, SRC[i])) out->src = (as_source)i;
 	for (i = 0; i < AK_KINDS; i++) if (!strcmp(kind, KIND[i])) break;
 	if (out->src == AS_NONE || i == AK_KINDS) { out->src = AS_NONE; return false; }
@@ -128,14 +135,23 @@ bool artsrc_get_before(const char *folder, const char *name, art_source *out)
 	return get("artbefore", folder, name, out);
 }
 
-void artsrc_swap(const char *folder, const char *name)
+bool artsrc_of(const art_source *s, long long size)
 {
-	art_source now, before;
+	return s && s->src != AS_NONE && size > 0 && (size == s->size || size == s->small);
+}
 
-	artsrc_get(folder, name, &now);
-	artsrc_get_before(folder, name, &before);
-	put("artsrc", folder, name, &before);
-	put("artbefore", folder, name, &now);
+bool artsrc_records(const char *folder, const char *name, const art_source *shelf, const art_source *before)
+{
+	bool one, ok;
+
+	if (!db_lib()) return true;
+	/* None to be had while another thread has one (a gamelist's import,
+	 * src/esmedia.c): they are in that one then, which is its own to end */
+	one = db_begin_kept(db_lib());
+	ok = put("artsrc", folder, name, shelf);
+	ok = put("artbefore", folder, name, before) && ok;
+	if (one) ok = db_commit_kept(db_lib(), ok);
+	return ok;
 }
 
 void artsrc_forget(const char *folder, const char *name)

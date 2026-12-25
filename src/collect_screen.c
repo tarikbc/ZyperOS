@@ -3,6 +3,8 @@
 #include "collect_screen.h"
 #include "keyboard.h"
 
+#include "card2_shelf.h"
+#include "card2lib.h"
 #include "collect.h"
 #include "gamedel_screen.h"
 #include "menu_panel.h"
@@ -15,11 +17,33 @@
 #include <string.h>
 #include <strings.h>
 
-void collect_value(const char *folder, const char *file, char *out, size_t n)
+/* A line names it in any of its system's folders, on either card, as the
+ * shelf finds it (coll_resolve, src/shelfbuild.c), for a game can move
+ * between them */
+bool collect_has(int i, const system_cfg *s, const char *file)
+{
+	const char *f, *root;
+
+	for (int k = 0; (f = card2_system_folder(s, P_ROMS, k, &root)); k++)
+		if (coll_has(i, f, file)) return true;
+	return false;
+}
+
+static bool game_out(int i, const system_cfg *s, const char *file)
+{
+	const char *f, *root;
+	bool ok = true;
+
+	for (int k = 0; (f = card2_system_folder(s, P_ROMS, k, &root)); k++)
+		if (coll_has(i, f, file)) ok = coll_remove(i, f, file) && ok;
+	return ok;
+}
+
+void collect_value(const system_cfg *s, const char *file, char *out, size_t n)
 {
 	int in = 0;
 
-	for (int i = 0; i < coll_count(); i++) in += coll_has(i, folder, file);
+	for (int i = 0; i < coll_count(); i++) in += collect_has(i, s, file);
 	if (in) snprintf(out, n, T(S_COLLECT_IN), in);
 	else if (n) out[0] = '\0';
 }
@@ -55,7 +79,8 @@ static bool ask_name(app *a, const char *title, char *typed, size_t n, int self)
 /* ---- Add to Collection ---------------------------------------------------- */
 
 typedef struct {
-	char folder[CFG_STR], file[LIB_PATH];
+	const system_cfg *s;
+	char folder[CFG_STR], file[LIB_PATH];      /* where a new line names it */
 	bool changed;
 	unsigned char sound[COLL_MAX + 2];
 } collect_ctx;
@@ -67,7 +92,7 @@ static int cp_build(void *ctx, menu_row *rows, int max, const char **heading)
 
 	*heading = T(S_COLLECT_ADD);
 	for (int i = 0; i < coll_count() && n < max - 2; i++) {
-		rows[n] = (menu_row){ coll_name(i), coll_has(i, c->folder, c->file) ? MENU_TICK : NULL, true };
+		rows[n] = (menu_row){ coll_name(i), collect_has(i, c->s, c->file) ? MENU_TICK : NULL, true };
 		/* Its own sounds: in, the reward; out, back */
 		c->sound[n++] = MENU_SND_OWN;
 	}
@@ -88,9 +113,9 @@ static menu_result cp_key(app *a, void *ctx, in_button key, int sel)
 
 	if (key != IN_ACCEPT) return MENU_STAY;
 	if (sel >= 0 && sel < coll_count()) {
-		bool in = coll_has(sel, c->folder, c->file);
+		bool in = collect_has(sel, c->s, c->file);
 
-		if (!(in ? coll_remove(sel, c->folder, c->file) : coll_add(sel, c->folder, c->file))) {
+		if (!(in ? game_out(sel, c->s, c->file) : coll_add(sel, c->folder, c->file))) {
 			uisound_play(DS_SOUND_DENY);
 			fprintf(stderr, "coll: %s could not take %s/%s\n", coll_name(sel), c->folder, c->file);
 			result_message(a, T(S_COLLECT_ADD), T(S_COLLECT_FAILED));
@@ -121,10 +146,14 @@ static menu_result cp_key(app *a, void *ctx, in_button key, int sel)
 
 bool collect_page(app *a, int owner, const game_entry *g, unsigned accent)
 {
+	/* Its own: the shelves can be read again under the page, and the place
+	 * in systems[] is another system's then */
+	const system_cfg own = a->sys.systems[owner];
 	collect_ctx c;
 
 	memset(&c, 0, sizeof c);
-	snprintf(c.folder, sizeof c.folder, "%s", a->sys.systems[owner].folder);
+	c.s = &own;
+	snprintf(c.folder, sizeof c.folder, "%s", game_system_folder(c.s, g));
 	snprintf(c.file, sizeof c.file, "%s", g->file);
 	menu_run(a, &(menu_style){ .accent = accent, .fixed_w = menu_std_width(a), .sound = c.sound },
 	         cp_build, cp_key, &c);
@@ -143,8 +172,8 @@ static int shelf_collection(app *a, sysview **vout)
 	v = &a->view[s];
 	if (vout) *vout = v;
 	if (v->dir[0]) return coll_find(v->dir);
-	if (v->cursor < 0 || v->cursor >= v->list.count || !v->list.items[v->cursor].folder) return -1;
-	return coll_find(v->list.items[v->cursor].file);
+	if (v->cursor < 0 || v->cursor >= v->list.count || !sv_game(v, v->cursor)->folder) return -1;
+	return coll_find(sv_game(v, v->cursor)->file);
 }
 
 /* After a collection left the top (deleted, or its last game taken out), the
@@ -158,7 +187,7 @@ static void cursor_after(app *a, const char *gone)
 	v = &a->view[s];
 	if (v->dir[0]) return;
 	for (i = 0; i < v->list.count; i++)
-		if (strcasecmp(v->list.items[i].file, gone) > 0) break;
+		if (strcasecmp(sv_game(v, i)->file, gone) > 0) break;
 	v->cursor = i < v->list.count ? i : v->list.count - 1;
 	if (v->cursor < 0) v->cursor = 0;
 	cf_reset(&v->cf, v->cursor);
@@ -184,7 +213,7 @@ bool collect_rename_screen(app *a)
 	/* Kept by its new name: in it, the shelf stays in it; on the top, the
 	 * cursor stays on its card */
 	if (v->dir[0]) snprintf(v->dir, sizeof v->dir, "%s", coll_name(at));
-	else snprintf(v->list.items[v->cursor].file, sizeof v->list.items[v->cursor].file, "%s", coll_name(at));
+	else snprintf(sv_game(v, v->cursor)->file, sizeof sv_game(v, v->cursor)->file, "%s", coll_name(at));
 	refresh_collections_shelf(a);
 	return true;
 }
@@ -198,12 +227,13 @@ void collect_remove_game(app *a)
 	if (c < 0 || !v->dir[0] || v->cursor < 0 || v->cursor >= v->list.count) return;
 	o = v->owner[v->cursor];
 	snprintf(name, sizeof name, "%s", coll_name(c));
-	if (!coll_remove(c, a->sys.systems[o].folder, v->list.items[v->cursor].file)) {
+	if (!game_out(c, &a->sys.systems[o], sv_game(v, v->cursor)->file)) {
 		uisound_play(DS_SOUND_DENY);
 		result_message(a, T(S_COLLECT_REMOVE), T(S_COLLECT_FAILED));
 		return;
 	}
-	fprintf(stderr, "coll: %s/%s out of %s\n", a->sys.systems[o].folder, v->list.items[v->cursor].file, name);
+	fprintf(stderr, "coll: %s/%s out of %s\n", game_folder(&a->sys.systems[o], sv_game(v, v->cursor)),
+	        sv_game(v, v->cursor)->file, name);
 	refresh_collections_shelf(a);
 	/* Its last game: the shelf on its top, on the collection after it */
 	cursor_after(a, name);
@@ -241,11 +271,12 @@ void collect_page_preview(app *a, int sel)
 	const char *heading;
 	int owner, n;
 
-	if (v->list.count == 0 || v->list.items[v->cursor].folder) return;
+	if (v->list.count == 0 || sv_game(v, v->cursor)->folder) return;
 	owner = shelf_owner(a, a->sys_cursor, v->cursor);
 	memset(&c, 0, sizeof c);
-	snprintf(c.folder, sizeof c.folder, "%s", a->sys.systems[owner].folder);
-	snprintf(c.file, sizeof c.file, "%s", v->list.items[v->cursor].file);
+	c.s = &a->sys.systems[owner];
+	snprintf(c.folder, sizeof c.folder, "%s", game_system_folder(c.s, sv_game(v, v->cursor)));
+	snprintf(c.file, sizeof c.file, "%s", sv_game(v, v->cursor)->file);
 	n = cp_build(&c, rows, COLL_MAX + 2, &heading);
 	if (sel < 0 || sel >= n || !rows[sel].live) sel = 0;
 	draw_shelf(a);

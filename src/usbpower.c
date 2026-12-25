@@ -108,6 +108,28 @@ bool usbpower_resume(const usb_power *p, bool kept, unsigned since_start_ms)
 	       !p->computer && !p->automatic && since_start_ms < USBPOWER_RESUME_MS;
 }
 
+int usbpower_kept_step(usbpower_kept *k, const usb_power *p, bool seen, unsigned since_start_ms)
+{
+	if (!k->kept) return USBPOWER_KEPT_NOTHING;
+	if (!k->asked) {
+		if (since_start_ms >= USBPOWER_RESUME_MS || (p->known && (p->host || p->computer))) {
+			k->kept = false;
+			return USBPOWER_KEPT_NOTHING;
+		}
+		if (!p->known || p->vbus != 0) return USBPOWER_KEPT_NOTHING;
+		k->asked = true;
+		k->at = since_start_ms;
+		return USBPOWER_KEPT_ON;
+	}
+	if (seen || (p->known && p->computer)) {
+		k->kept = false;
+		return USBPOWER_KEPT_NOTHING;
+	}
+	if (since_start_ms - k->at < USBPOWER_KEPT_LOOK_MS) return USBPOWER_KEPT_NOTHING;
+	k->kept = false;
+	return p->known && p->host ? USBPOWER_KEPT_OFF : USBPOWER_KEPT_NOTHING;
+}
+
 bool usbpower_offer_after(unsigned answers, bool automatic, bool answered, unsigned *count)
 {
 	*count = answers;

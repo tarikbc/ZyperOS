@@ -7,6 +7,7 @@
 #include "gamefile.h"
 #include "ctl.h"
 #include "panel.h"
+#include "menukeys_screen.h"
 #include "platform.h"
 #include "shelfbuild.h"
 #include "launch_screen.h"
@@ -74,6 +75,9 @@ static void ctl_find(app *a, const char *folder, const char *file, int *si, int 
 	for (i = 0; i < n; i++)
 		folders[i] = a->view[i].owner || is_mp4(&a->sys.systems[i]) ? NULL
 		                                                             : a->sys.systems[i].folder;
+	/* Another of a shelf's folders (src/library.h) is that shelf */
+	for (i = 0; i < n; i++)
+		if (folders[i] && lib_shelf_has(a->sys.systems[i].home, folders[i], folder)) folder = folders[i];
 	if ((*si = ctl_find_system(folder, folders, n)) < 0) return;
 	l = sys_games(&a->view[*si]);
 	if (l->count <= 0 || !(files = malloc(sizeof *files * (size_t)l->count))) return;
@@ -225,10 +229,7 @@ static void ctl_open_now(app *a, const ctl_target *t, bool fresh)
  * menu, the menu closes too (menu_run_body) */
 static void ctl_stop_game(void)
 {
-	if (!g_ctl_game.stopping) {
-		if (g_ctl_game.fallback) plat_run_stop();
-		else gm_quit();
-	}
+	if (!g_ctl_game.stopping) gm_quit();
 	g_ctl_game.stopping = true;
 	if (g_ctl_game.paused) g_ctl_close_menu = true;
 }
@@ -240,23 +241,20 @@ static void ctl_status(app *a, int at, int cfd)
 
 	if (g_ctl_next_on) snprintf(next, sizeof next, "\tnext=%s", g_ctl_next.path);
 	if (g_ctl_game.on) {
-		/* A game run the slow way is running from the start: there is no
-		 * resident to say its first frame */
 		const char *state = g_ctl_game.stopping ? "stopping"
 		                  : g_ctl_game.paused   ? "paused"
-		                  : g_ctl_game.fallback || plat_resident_started() ? "running" : "starting";
+		                  : plat_resident_started() ? "running" : "starting";
 
-		ctl_answer(cfd, "ok\tstate=%s\tsystem=%s\tname=%s\tpath=%s\tcore=%s\tsince=%ld\tup=%ld%s%s",
+		ctl_answer(cfd, "ok\tstate=%s\tsystem=%s\tname=%s\tpath=%s\tcore=%s\tsince=%ld\tup=%ld%s",
 		           state, g_ctl_game.tag, g_ctl_game.name, g_ctl_game.path, g_ctl_game.core,
-		           g_ctl_game.since, now - g_ctl_game.since, g_ctl_game.fallback ? "\tfallback=1" : "",
-		           next);
+		           g_ctl_game.since, now - g_ctl_game.since, next);
 	} else if (at == CTL_AT_SHELF && a->sys.count > 0) {
 		const sysview *v = &a->view[a->sys_cursor];
 		const system_cfg *s = &a->sys.systems[a->sys_cursor];
 		char on[LIB_PATH + 8] = "";
 
 		if (a->screen == SCREEN_GAMES && v->cursor >= 0 && v->cursor < v->list.count)
-			snprintf(on, sizeof on, "\tgame=%s", v->list.items[v->cursor].file);
+			snprintf(on, sizeof on, "\tgame=%s", sv_game(v, v->cursor)->file);
 		ctl_answer(cfd, "ok\tstate=shelf\tscreen=%s\tsystem=%s\tname=%s%s%s",
 		           a->screen == SCREEN_GAMES ? "games" : "systems", s->tag, s->name, on, next);
 	} else {
@@ -285,6 +283,11 @@ bool ctl_poll(app *a, int at)
 		return false;
 	}
 	fprintf(stderr, "ctl: %s\n", line);
+	if (c.verb == CTL_MENU_SELECT) {
+		mk_rescue(at == CTL_AT_GAME);
+		ctl_answer(cfd, "ok");
+		return false;
+	}
 	if (c.verb == CTL_QUIT) {
 		if (!g_ctl_game.on) {
 			ctl_answer(cfd, "error\tcode=not-running\tmsg=no game is running");

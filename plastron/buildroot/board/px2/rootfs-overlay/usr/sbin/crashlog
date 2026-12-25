@@ -65,7 +65,8 @@
 # start's report stays for setuplog, and LASTBOOT, its summary for the
 # launcher, ZYSTART, the start's marker (below), CMDLINE, the kernel's line,
 # and PMIC_STATUS, the two registers' values ("0x00 0x01") in place of
-# reading them.
+# reading them, and RK817_ON, the RK817's reason for this start ("0x14"), in
+# place of the kernel's line.
 PSTORE=${PSTORE:-/sys/fs/pstore}
 RCU_PANIC=${RCU_PANIC:-/proc/sys/kernel/panic_on_rcu_stall}
 RUN_REPORT=${RUN_REPORT:-/run/crashlog.txt}
@@ -202,6 +203,21 @@ if [ -r "$CMDLINE" ]; then
 fi
 chipreset=
 case $zyreset in chip|wdt) chipreset=1 ;; esac
+
+# The RK817's own reason for this start (its ON_SOURCE, which its driver says
+# in "battery at start: ... on 0x14"), on the boards that have one. U-Boot
+# calls every reset of the chip "chip"; this tells two apart. 0x04 alone is
+# the chip's own reset, its watchdog (measured on an R36S-V21, 2026-12-24).
+# With 0x10 the reset line was pulled low from outside: RESET pressed gives
+# 0x14 (the same day), and so did a Pixel 2 whose supply dipped (2026-12-03).
+# Neither is a freeze (E). Not with POWER (0x80) or a charger (0x40) in it:
+# that is what started the handheld then.
+[ -n "${RK817_ON+set}" ] ||
+	RK817_ON=$(dmesg 2> /dev/null | sed -n 's/.*rk817-charger.*battery at start: .* on \(0x[0-9a-f]*\),.*/\1/p' | head -n 1)
+resetline=
+case $RK817_ON in
+0x[0-9a-fA-F]*) [ $((RK817_ON & 0xd0)) = 16 ] && resetline=1 && chipreset= ;;
+esac
 
 # The PMIC's own word, where the board names its register file (PMIC_REG,
 # its /etc/default/crashlog): its power-on status, 0 after a warm restart
@@ -357,7 +373,8 @@ report=$(mktemp) || exit 0
 	else
 		echo "The handheld was reset before this start without the kernel's own restart ($now)."
 	fi
-	[ -n "$zyreset" ] && [ -z "$lost" ] && echo "U-Boot read the reset as: $zyreset (the chip's own: its watchdog or its thermal cut-off)."
+	[ -n "$resetline" ] && echo "The RK817 said: the reset line was pulled low ($RK817_ON): RESET was pressed, or the power dipped."
+	[ -n "$zyreset" ] && [ -z "$lost" ] && [ -z "$resetline" ] && echo "U-Boot read the reset as: $zyreset (the chip's own: its watchdog, its thermal cut-off, or a drop of its supply)."
 	[ -n "$pmic_on" ] && echo "The PMIC said: $(pmic_words) (power-on status $(printf '0x%02x' "$pmic_on"), power-off status $(printf '0x%02x' "$pmic_off"))."
 	[ -r /etc/zyperos/system ] && sed -n 's/^version /System version: /p' /etc/zyperos/system
 	echo "Kernel: $(uname -r)"
@@ -389,11 +406,14 @@ report=$(mktemp) || exit 0
 #           panic before the home, which is the chip's watchdog's where the
 #           image starts it (U-Boot, and plastron's hwdog pets it); X a
 #           reset with nothing of its own to say after the home
-#           (the chip's watchdog, a power glitch, its thermal cut)
+#           (the chip's watchdog, a power glitch, its thermal cut); E the
+#           reset line pulled low, as the RK817 says (RESET pressed, or a dip
+#           of the power), in place of a reset's W or X
 #   stage   H once ZyperOS drew its first frame, else the last step the start
 #           said ("zyboot: stage=", from datapart and zyperos.init); before
 #           any, C1 once init ran, K2 once the card was found, else K1; and H
 #           for a console past two minutes with none of them left in it
+#   wifi    usb when a USB adapter's Wi-Fi was coming up as the reset came
 #   kernel_time  the kernel's clock at its last line; last, that line;
 #   report  the report's name in CRASH_DIR
 # Beside the report on PX2BOOT too (zyperos-lastboot.txt), for a computer.
@@ -423,25 +443,35 @@ if [ -n "$text" ]; then
 		     grep -q -E 'Waiting for root device|Cannot open root device|Unable to mount root' "$text"; then why=R
 		else why=P
 		fi
-	elif grep -q 'zyperos: watchdog: .*an emergency sync, and a restart' "$text" || [ "$stage" != H ] ||
-	     [ -n "$chipreset" ]; then why=W
+	elif grep -q 'zyperos: watchdog: .*an emergency sync, and a restart' "$text"; then why=W
+	elif [ -n "$resetline" ]; then why=E
+	elif [ "$stage" != H ] || [ -n "$chipreset" ]; then why=W
 	else why=X
 	fi
-	if [ -n "$after" ]; then
-		stage=H
+	if [ -n "$after" ] || [ -n "$lost" ]; then
+		if [ -n "$lost" ]; then stage=$was_stage; else stage=H; fi
 		kt=
-		if [ -n "$chipreset" ]; then why=W; else why=X; fi
+		if [ -n "$resetline" ]; then why=E
+		elif [ -n "$chipreset" ]; then why=W
+		else why=X
+		fi
 	fi
-	if [ -n "$lost" ]; then
-		stage=$was_stage
-		kt=
-		if [ -n "$chipreset" ]; then why=W; else why=X; fi
+	# A reset nobody asked for, not a panic's nor the launcher's watchdog's,
+	# within seconds of a USB adapter's Wi-Fi coming up
+	# (/etc/init.d/wpa_supplicant's lines): launch.sh leaves it off this
+	# start, and Zyper's bubble says so
+	wifi=
+	if [ -n "$reset" ] && ! grep -q 'zyperos: watchdog: .*an emergency sync, and a restart' "$text"; then
+		case $(grep 'wifi: a USB adapter ' "$text" | tail -n 1) in
+		*"adapter comes up") wifi=usb ;;
+		esac
 	fi
 	last=$(grep -v '^ *$' "$text" | tail -n 1 | cut -c1-120)
 	{
 		echo "reason=$why"
 		echo "stage=$stage"
 		[ -n "$kt" ] && echo "kernel_time=$kt"
+		[ -n "$wifi" ] && echo "wifi=$wifi"
 		echo "time=$now"
 		[ -r /etc/zyperos/system ] && sed -n 's/^version /version=/p; s/^device /device=/p' /etc/zyperos/system
 		echo "last=$last"
