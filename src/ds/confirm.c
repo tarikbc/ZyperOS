@@ -38,6 +38,15 @@ static const char *units_kept(const char *text)
 	return out;
 }
 
+/* Whether a space stands before the text's last line, `last`, in the text */
+static bool broke_at_space(const char *text, const char *last)
+{
+	size_t n = strlen(text), k = strlen(last);
+
+	while (n && text[n - 1] == ' ') n--;
+	return n > k && !strncmp(text + n - k, last, k) && text[n - k - 1] == ' ';
+}
+
 /* The lines `text` takes at `w` in `f`, filled, each as full as it goes (lb_fill), into
  * `out`; more than DS_CONFIRM_LINES says DS_CONFIRM_LINES + 1. Filled, not balanced:
  * balanced lines come out near one length, well short of the answers' row
@@ -49,17 +58,21 @@ static int lines_of(TTF_Font *f, const char *text, int w, char out[DS_CONFIRM_LI
 	int n;
 
 	if (!text || !*text) return 0;
-	n = ui_fill_lines(f, units_kept(text), w, DS_CONFIRM_LINES + 1, big);
+	text = units_kept(text);
+	n = ui_fill_lines(f, text, w, DS_CONFIRM_LINES + 1, big);
 	if (n < 0) n = 0;
 	/* No word alone on the last line (filling left "quiser." alone under
 	 * Portuguese's Switch to Test): the line before gives it its own last
 	 * word, when both fit together and the line before keeps one. Words are
-	 * what spaces part, so Chinese, broken between characters, stays filled */
+	 * what spaces part, so Chinese, broken between characters, stays filled,
+	 * and a Japanese word broken so (after a file's name, which has its
+	 * space) is whole again with none put in it */
 	if (n >= 2 && n <= DS_CONFIRM_LINES && !strchr(big[n - 1], ' ')) {
 		char *cut = strrchr(big[n - 2], ' '), two[LB_LINE];
 
 		if (cut && cut > big[n - 2] &&
-		    snprintf(two, sizeof two, "%s %s", cut + 1, big[n - 1]) < (int)sizeof two &&
+		    snprintf(two, sizeof two, "%s%s%s", cut + 1, broke_at_space(text, big[n - 1]) ? " " : "",
+		             big[n - 1]) < (int)sizeof two &&
 		    ui_text_width(f, two) <= w) {
 			*cut = '\0';
 			memcpy(big[n - 1], two, sizeof two);
