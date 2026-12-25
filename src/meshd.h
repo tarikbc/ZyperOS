@@ -36,8 +36,9 @@
 void meshd_init(const char *name, bool (*has)(const char *part));
 
 /* Every pass out of a game. Of the facts, only the ones from outside are
- * read: network, charging, hot, battery, lan_ip (meshd_lan_ip). True when
- * what the row or the page say changed. */
+ * read: network, charging, hot, battery, lan_ip (meshd_lan_ip) and
+ * starting. True when what the row or the page say changed. A sign-in, the
+ * page and the switch do not wait for the launcher's start. */
 bool meshd_tick(const mesh_facts *f, unsigned now_ms);
 /* This handheld's own address on the way out to the internet, 0 for none */
 uint32_t meshd_lan_ip(void);

@@ -7,7 +7,8 @@
  * /bootstate.txt there: slot=, trial=, try=, fell=, a=, b= (the version in
  * each slot). U-Boot's boot.scr (plastron's board/zyperos/boot-slots.cmd)
  * reads it, counts trial starts, and goes back to the other slot after three;
- * it tells the kernel zyperos.slot= and zyperos.trial=.
+ * it tells the kernel zyperos.slot= and zyperos.trial=, and zyperos.once=1
+ * when the slot that starts from now on was not read this time.
  *
  * Tests point everything at files: ZYPEROS_UPDATE_CMDLINE (a file standing
  * for /proc/cmdline), ZYPEROS_UPDATE_BOOT (a folder standing for the mounted
@@ -35,7 +36,7 @@
 #define BOOT_MOUNT "/run/zyperos-boot"
 
 static char g_part[2][512], g_bootdev[512], g_bootdir[256], g_slot;
-static bool g_mounted, g_remounted, g_trial;
+static bool g_mounted, g_remounted, g_trial, g_once;
 /* The boot partition's writers' lock (src/bootlock.h), held from
  * up_boot_open to up_boot_close; -1 when not held */
 static int g_bootlock = -1;
@@ -98,13 +99,14 @@ bool up_slots_init(void)
 	int boot, root_a, root_b;
 
 	g_slot = 0;
-	g_trial = false;
+	g_trial = g_once = false;
 	if (!read_line_file(cmd ? cmd : "/proc/cmdline", text, sizeof text)) return false;
 	s = strstr(text, "zyperos.slot=");
 	if (!s || (s[13] != 'a' && s[13] != 'b')) return false;
 	g_slot = s[13];
 	s = strstr(text, "zyperos.trial=");
 	g_trial = s && s[14] == '1';
+	g_once = strstr(text, "zyperos.once=1") != NULL;
 
 	if (read_line_file("/etc/default/datapart", text, sizeof text)) {
 		/* The value after CARD=, on the first line or after a newline.
@@ -163,6 +165,7 @@ bool up_boot_fast_lz4(void)
 
 char up_slot_running(void) { return g_slot; }
 bool up_slot_trial(void) { return g_trial; }
+bool up_slot_once(void) { return g_once; }
 char up_slot_other(void) { return g_slot == 'b' ? 'a' : 'b'; }
 const char *up_slot_part(char slot) { return g_part[slot == 'b' ? 1 : 0]; }
 
