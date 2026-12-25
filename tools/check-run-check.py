@@ -65,8 +65,9 @@ import re
 import signal
 import subprocess
 import sys
-import tempfile
 import time
+
+import scratch
 
 ROOT = Path(__file__).resolve().parent.parent
 fails = []
@@ -240,7 +241,7 @@ def most_at_once(sp, names):
 
 
 def slots(cr):
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-checkrun-'))
+    tmp = Path(scratch.folder('zyperos-checkrun-'))
     stand_in = tmp / 'stand-in.py'
     stand_in.write_text(STAND_IN)
     trace = tmp / 'trace'
@@ -459,7 +460,7 @@ def alive(pid):
 
 def declarations(cr):
     """What a check says of itself, read and refused"""
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-checkrun-decl-'))
+    tmp = Path(scratch.folder('zyperos-checkrun-decl-'))
     old = cr.DECL_DIR, cr.LOGS, cr.TIMES, cr.RECORD_FILE, cr.MAKE
     cr.DECL_DIR, cr.LOGS, cr.TIMES, cr.RECORD_FILE = tmp / 'mk', tmp / 'logs', tmp / 'logs' / 'times.tsv', tmp / 'rec'
     try:
@@ -505,7 +506,7 @@ def limits_and_preflight(cr):
     record; the preflight; --declared; and every check headless"""
     import contextlib
     import io
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-checkrun-limit-'))
+    tmp = Path(scratch.folder('zyperos-checkrun-limit-'))
     stand_in = tmp / 'stand-in.py'
     stand_in.write_text(STAND_IN)
     trace = tmp / 'trace'
@@ -735,7 +736,7 @@ def i18n_parts():
 
 
 def skips(cr):
-    tmp = Path(tempfile.mkdtemp(prefix='check-run-skips-'))
+    tmp = Path(scratch.folder('check-run-skips-'))
     old = cr.LOGS
     cr.LOGS = tmp
     try:

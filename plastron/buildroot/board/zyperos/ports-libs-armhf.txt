@@ -40,3 +40,36 @@ libfontconfig.so.1  fontconfig   BR2_PACKAGE_FONTCONFIG   the GoldSrc and Source
 libbz2.so.1.0       bzip2        BR2_PACKAGE_BZIP2        Fire Arrow
 libzip.so.5         libzip       BR2_PACKAGE_LIBZIP       Risk of Rain
 libpulse.so.0       libpulse     BR2_PACKAGE_LIBPULSE     box86's wrapped PulseAudio client, and the libraries 32-bit ports carry from Debian
+# The rest of what configs/lib32_defconfig builds so that a 32-bit port
+# finds what a 64-bit one does. The release's check held only the names
+# above, so one of these could go missing from an image unseen: found
+# 2026-12-25 by reading a built image's /usr/lib32 against this list (36
+# files that no name above loads). "as 64-bit" = the reason is the one in
+# ports-libs.txt beside this, where the 64-bit library first failed a port;
+# the 32-bit build of the same port, or of the libraries it carries, asks
+# for the same name.
+libvorbis.so.0      libvorbis    BR2_PACKAGE_LIBVORBIS    libvorbisfile.so.3 loads it
+libogg.so.0         libogg       -                        libvorbis.so.0, libvorbisfile.so.3 and libtheoradec load it
+libtheoradec.so.1   libtheora    BR2_PACKAGE_LIBTHEORA    as 64-bit: the LOVE 11.5 runtime's name for it (package/lib32's link to libtheoradec.so.2)
+libmpg123.so.0      mpg123       BR2_PACKAGE_MPG123       as 64-bit: the LOVE 11.5 runtime
+libmodplug.so.1     libmodplug   BR2_PACKAGE_LIBMODPLUG   as 64-bit: Dodgin Diamonds 2D ("error while loading shared libraries: libmodplug.so.1")
+libsndfile.so.1     libsndfile   BR2_PACKAGE_LIBSNDFILE   as 64-bit: the FluidSynth and libinstpatch ports carry from Debian and Ubuntu
+libpulse-simple.so.0 libpulse    BR2_PACKAGE_LIBPULSE     as 64-bit: the FluidSynth and MikMod ports carry from Debian and Ubuntu
+libglib-2.0.so.0    libglib2     BR2_PACKAGE_LIBGLIB2     as 64-bit: the FluidSynth and libinstpatch ports carry
+libgobject-2.0.so.0 libglib2     BR2_PACKAGE_LIBGLIB2     as 64-bit: the FluidSynth and libinstpatch ports carry
+libgmodule-2.0.so.0 libglib2     BR2_PACKAGE_LIBGLIB2     as 64-bit: the FluidSynth (libfluidsynth.so.2) ports carry
+libgthread-2.0.so.0 libglib2     BR2_PACKAGE_LIBGLIB2     GLib's own, built with it: a GLib library a port carries may name it
+libgio-2.0.so.0     libglib2     BR2_PACKAGE_LIBGLIB2     GLib's own, built with it: a GLib library a port carries may name it
+libdbus-1.so.3      dbus         BR2_PACKAGE_DBUS         as 64-bit: the FluidSynth (libfluidsynth.so.2) ports carry
+libwebp.so.7        webp         BR2_PACKAGE_WEBP         libwebpdemux.so.2 and libwebpmux.so.3 load it
+libwebpdemux.so.2   webp         BR2_PACKAGE_WEBP_DEMUX   as 64-bit: Blupimania ("error while loading shared libraries: libwebpdemux.so.2")
+libwebpmux.so.3     webp         BR2_PACKAGE_WEBP_MUX     as 64-bit: libwebp's writing half, for a port built with all of libwebp
+libzstd.so.1        zstd         BR2_PACKAGE_ZSTD         libzip.so.5 loads it; as 64-bit: the libtiff.so.5 ports carry from Ubuntu (Yatka)
+liblzma.so.5        xz           BR2_PACKAGE_XZ           libzip.so.5 loads it
+libevdev.so.2       libevdev     BR2_PACKAGE_LIBEVDEV     as 64-bit: the libinput a port carries
+libudev.so.1        libudev-zero BR2_PACKAGE_LIBUDEV_ZERO as 64-bit: the libinput a port carries
+libcurl.so.4        libcurl      BR2_PACKAGE_LIBCURL      box86 hands the system's libcurl to the x86 games that ask for it
+libssl.so.3         libopenssl   BR2_PACKAGE_OPENSSL      libcurl.so.4 loads it
+libcrypto.so.3      libopenssl   BR2_PACKAGE_OPENSSL      libcurl.so.4, libssl.so.3 and libzip.so.5 load it
+libnss_dns.so.2     glibc        -                        the C library loads it to find a host by name: libcurl.so.4's downloads
+libnss_files.so.2   glibc        -                        the C library loads it to read /etc/hosts and /etc/passwd

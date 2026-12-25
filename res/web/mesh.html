@@ -1,0 +1,74 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- A private network's sign-in, on a phone or a computer: the token its
+     service gives is pasted here and goes to the handheld. Served only while
+     the handheld's sign-in page is up (src/hare.h, hare_only_mesh). The words
+     are the handheld's language: /i18n.js, loaded before mesh.js. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>ZyperOS</title>
+<link rel="icon" href="/web/icon.svg">
+<link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+
+<!-- The PIN, for an address typed by hand: the code on the handheld's screen
+     carries it. File Transfer's gate, its boxes and its Zyper. -->
+<section id="gate" class="gate" hidden>
+  <div class="panel">
+    <div class="zy" aria-hidden="true">
+      <img class="rest" src="/web/zyper.svg" alt="" width="90" height="87">
+      <img class="shut" src="/web/zyper-shut.svg" alt="" width="90" height="87">
+      <img class="wrong" src="/web/zyper-wrong.svg" alt="" width="90" height="87">
+      <img class="land" src="/web/zyper-land.svg" alt="" width="90" height="87">
+    </div>
+    <p class="sub" data-t="gate.sub"></p>
+    <form id="pinform" autocomplete="off">
+      <div id="boxes" class="boxes" role="group" aria-label="PIN">
+        <input inputmode="numeric" maxlength="1" autocomplete="one-time-code">
+        <input inputmode="numeric" maxlength="1">
+        <input inputmode="numeric" maxlength="1">
+        <input inputmode="numeric" maxlength="1">
+      </div>
+    </form>
+    <p id="gatemsg" class="msg" role="status"></p>
+  </div>
+</section>
+
+<section id="mesh" class="gate mesh" hidden>
+  <div class="panel">
+    <div class="zy" aria-hidden="true">
+      <img class="rest" src="/web/zyper.svg" alt="" width="90" height="87">
+      <img class="shut" src="/web/zyper-shut.svg" alt="" width="90" height="87">
+      <img class="wrong" src="/web/zyper-wrong.svg" alt="" width="90" height="87">
+      <img class="land" src="/web/zyper-land.svg" alt="" width="90" height="87">
+    </div>
+    <h1 id="title" data-t="mesh.title"></h1>
+    <p id="lead" class="sub" data-t="mesh.lead"></p>
+    <div id="how">
+      <ol class="steps">
+        <li><span class="n" aria-hidden="true">1</span>
+            <div class="t"><span data-t="mesh.step_open"></span>
+              <a class="btn" href="https://my.nordaccount.com/" target="_blank" rel="noopener noreferrer" data-t="mesh.open"></a></div></li>
+        <li><span class="n" aria-hidden="true">2</span><div class="t"><span data-t="mesh.step_find"></span></div></li>
+        <li><span class="n" aria-hidden="true">3</span><div class="t"><span data-t="mesh.step_copy"></span></div></li>
+      </ol>
+      <p id="plain" class="sub" data-t="mesh.plain" hidden></p>
+      <form id="tokenform" autocomplete="off">
+        <input id="token" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+               maxlength="200" data-t-placeholder="mesh.paste" data-t-aria="mesh.paste">
+        <button id="join" class="btn pri" type="submit" data-t="mesh.join"></button>
+      </form>
+    </div>
+    <p id="msg" class="msg" role="status"></p>
+  </div>
+</section>
+
+<script src="/i18n.js"></script>
+<script src="/web/mesh.js"></script>
+</body>
+</html>

@@ -28,11 +28,11 @@ static char reason_of(const char *v)
 	static const struct { const char *w; char r; } W[] = {
 		{ "watchdog", 'W' }, { "launcher", 'W' }, { "panic", 'P' }, { "lockup", 'P' }, { "rcu", 'P' },
 		{ "oops", 'P' }, { "hung_task", 'T' }, { "rootwait", 'R' }, { "reset", 'X' },
-		{ "crash", 'C' },
+		{ "crash", 'C' }, { "reset-line", 'E' },
 	};
 	size_t i;
 
-	if (v[0] && !v[1] && strchr("WPTRXC", v[0])) return v[0];
+	if (v[0] && !v[1] && strchr("WPTRXCE", v[0])) return v[0];
 	for (i = 0; i < sizeof W / sizeof W[0]; i++)
 		if (!strcmp(v, W[i].w)) return W[i].r;
 	return 0;
@@ -89,6 +89,7 @@ bool lastboot_parse(const char *text, lastboot *out)
 			else if (!strcmp(key, "version")) field(out->version, sizeof out->version, val, vn, false);
 			else if (!strcmp(key, "device")) field(out->device, sizeof out->device, val, vn, false);
 			else if (!strcmp(key, "last")) field(out->last, sizeof out->last, val, vn, true);
+			else if (!strcmp(key, "wifi")) out->wifi = !strcmp(val, "usb");
 			else if (!strcmp(key, "seen")) out->seen = strtol(val, NULL, 10);
 		}
 		p = end ? end + 1 : NULL;
@@ -133,7 +134,12 @@ bool lastboot_same(const lastboot *a, const lastboot *b)
 
 bool lastboot_froze(const lastboot *lb)
 {
-	return lb->valid && !strcmp(lb->stage, "H") && lb->reason != 'C';
+	return lb->valid && !strcmp(lb->stage, "H") && lb->reason != 'C' && lb->reason != 'E';
+}
+
+bool lastboot_reset_line(const lastboot *lb)
+{
+	return lb->valid && lb->reason == 'E';
 }
 
 bool lastboot_crashed(const lastboot *lb)
@@ -163,6 +169,7 @@ bool lastboot_write(const char *path, const lastboot *lb)
 	if (!(f = fopen(tmp, "w"))) return false;
 	fprintf(f, "reason=%c\nstage=%s\n", lb->reason, lb->stage);
 	if (lb->kernel_time >= 0.0) fprintf(f, "kernel_time=%.2f\n", lb->kernel_time);
+	if (lb->wifi) fprintf(f, "wifi=usb\n");
 	fprintf(f, "time=%s\nversion=%s\ndevice=%s\nlast=%s\nseen=%ld\n",
 	        lb->time[0] ? lb->time : "-", lb->version, lb->device, lb->last, lb->seen);
 	ok = fflush(f) == 0 && fsync(fileno(f)) == 0;

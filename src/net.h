@@ -103,7 +103,8 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
  *
  * Everything runs on the screens' thread, so the slot in use is plain
  * state: whoever selects one puts the old one back before returning. */
-typedef enum { NET_SLOT_MAIN, NET_SLOT_ART, NET_SLOT_RA, NET_SLOT_CHT, NET_SLOT_REPORT, NET_SLOTS } net_slot;
+typedef enum { NET_SLOT_MAIN, NET_SLOT_ART, NET_SLOT_RA, NET_SLOT_CHT, NET_SLOT_REPORT, NET_SLOT_MUS,
+               NET_SLOTS } net_slot;
 net_slot net_slot_use(net_slot s);
 
 /* The same request, started and left to run. Nothing waits for it.
@@ -198,9 +199,12 @@ void net_async_abort(void);
  * to the server as a field of its own. */
 void net_urlencode(const char *in, char *out, size_t outn);
 
-/* Whether there is any point trying: curl present and an address on a
- * non-loopback interface. Cheap, and it turns "achievements did not appear"
+/* Whether there is any point trying: curl present and an address on an
+ * interface that is neither loopback nor the private network's. Cheap, and it turns "achievements did not appear"
  * into something the menu can explain. */
 bool net_online(void);
+/* The interfaces of it (getifaddrs) */
+struct ifaddrs;
+bool net_way_up(const struct ifaddrs *all);
 
 #endif

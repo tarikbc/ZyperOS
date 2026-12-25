@@ -2,6 +2,7 @@
 /* See rule.h. */
 #include "rule.h"
 
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <signal.h>
@@ -103,6 +104,20 @@ const char *ur_fixed_role(const char *text)
 			return "demand";
 	}
 	return NULL;
+}
+
+int ur_cmdline_pin(const char *line)
+{
+	static const char *const words[] = { "zyusbrole=pin", "zyusbrole=demand" };
+
+	for (unsigned i = 0; line && i < sizeof words / sizeof words[0]; i++) {
+		size_t n = strlen(words[i]);
+
+		for (const char *p = line; (p = strstr(p, words[i])); p += n)
+			if ((p == line || isspace((unsigned char)p[-1])) && (!p[n] || isspace((unsigned char)p[n])))
+				return 1;
+	}
+	return 0;
 }
 
 int ur_demand_parse(const char *text, int *on)

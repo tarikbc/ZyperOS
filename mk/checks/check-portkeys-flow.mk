@@ -27,4 +27,5 @@ CHECKS += check-portkeys-flow
 #| filling, the loop woken for its next segment, full at the hold, gone at once as MENU opens, let
 #| go early or made a chord; none under another MENU Button. "Getting hot" said at the trip the
 #| kernel has, an R36 Ultra's 85 C before its panel is known, and the saved or default degrees
-#| only where none can be read (heat_trip_c).
+#| only where none can be read (heat_trip_c); on a TrimUI handheld at the profile's own 85 C
+#| whatever the trip (warn_c).

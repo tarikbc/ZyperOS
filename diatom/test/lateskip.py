@@ -29,16 +29,18 @@ check-hotkeys does. SDL's dummy drivers: no window, no sound.
 
     python3 test/lateskip.py
 """
-import os, re, shutil, socket, subprocess, sys, tempfile, time
+import os, re, socket, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BIN = f"{ROOT}/build/desktop/diatom"
 STUB = f"{ROOT}/build/desktop/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
     print("skipped: no build/desktop/diatom and stubcore.so (make; make stub)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-lateskip-")
+TMP = scratch.folder("diatom-lateskip-")
 fails = []
 def check(name, ok, got=None):
     print(("  ok   " if ok else "  FAIL ") + name + ("" if ok else f"\n         got  {got}"))
@@ -180,7 +182,6 @@ check("PSP, on time again: every frame drawn, a few frames after the stretch",
 check("PSP: the summary names the mode", "(frameskip=late)" in psp_out,
       [l for l in psp_out.splitlines() if "left undrawn" in l])
 
-shutil.rmtree(TMP, ignore_errors=True)
 if fails:
     print(f"{len(fails)} failed")
     sys.exit(1)

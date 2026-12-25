@@ -14,6 +14,7 @@
 #include "i18n.h"
 #include "menumotion.h"
 #include "panel.h"
+#include "scraper_screen.h"
 #include "shelfbuild.h"
 #include "shots.h"
 #include "snaps.h"
@@ -76,7 +77,8 @@ typedef struct {
 	bool fixture;                 /* a shot's stand-in card */
 	int fix_count[ST_MAX_SYS];    /* ...and its systems' games */
 	int page;                     /* -1 the card, else a system: its place in c.sys */
-	int main_sel;                 /* the card's cursor while a system's page is up */
+	int main_sel;                 /* the card's cursor while a system's page is up, */
+	st_key main_key;              /* and its row, as the sizes under it change */
 	sp_row *rows;
 	int nrows, cap;
 	sp_page pg;
@@ -319,14 +321,21 @@ static void store_request(store_view *v)
 			long secs = 0, last = 0;
 
 			stats_lookup(s->tag, g->file, &secs, &last);
-			v->games[v->ngames++] = (st_game_in){ s->folder, s->tag, s->core, s->exts,
+			v->games[v->ngames++] = (st_game_in){ game_system_folder(s, g), s->tag, s->core, s->exts,
 			                                      g->file, g->name, hooked, last, g->dir };
 		}
 	}
 	v->sys.n = 0;
-	for (i = 0; v->cfg_ok && i < v->cfg.count && v->sys.n < ST_MAX_SYS; i++)
-		if (v->cfg.systems[i].folder[0] && !is_mp4(&v->cfg.systems[i]))
-			v->sys.folders[v->sys.n++] = v->cfg.systems[i].folder;
+	for (i = 0; v->cfg_ok && i < v->cfg.count; i++) {
+		const system_cfg *s = &v->cfg.systems[i];
+		const char *f;
+
+		if (!s->folder[0] || is_mp4(s)) continue;
+		for (k = 0; v->sys.n < ST_MAX_FOLDERS && (f = lib_shelf_folder(s->home, s->folder, k, NULL)); k++) {
+			v->sys.system[v->sys.n] = k ? s->folder : NULL;
+			v->sys.folders[v->sys.n++] = f;
+		}
+	}
 	v->sys.ports = NULL;
 	for (i = 0; v->cfg_ok && i < v->cfg.count; i++)
 		if (!strcmp(v->cfg.systems[i].core, "port") && v->cfg.systems[i].folder[0])
@@ -533,12 +542,17 @@ static const char *store_sort_label(st_sort mode)
 /* A system's games' last time played: its newest */
 static long store_sys_last(const store_view *v, const char *folder)
 {
+	char home[LIB_NAME];
+	const char *f;
 	long last = 0;
 	int i;
 
-	for (i = 0; i < v->ngames; i++)
-		if (!strcmp(v->games[i].folder, folder) && v->games[i].last_played > last)
-			last = v->games[i].last_played;
+	/* its games in every folder its shelf shows (src/library.h) */
+	lib_folder_home(folder, home, sizeof home);
+	for (int k = 0; (f = lib_shelf_folder(home, folder, k, NULL)); k++)
+		for (i = 0; i < v->ngames; i++)
+			if (!strcmp(v->games[i].folder, f) && v->games[i].last_played > last)
+				last = v->games[i].last_played;
 	return last;
 }
 
@@ -804,7 +818,7 @@ static void store_caption(store_view *v, sp_row *r)
 		} else {
 			snprintf(r->caption, sizeof r->caption, "%s", T(S_STORAGE_NEVER_PLAYED));
 		}
-		if (store_game_size(v, c->sys[v->page].folder, g, &sz) && sz.saves + sz.states) {
+		if (store_game_size(v, game_system_folder(&v->a->sys.systems[sh], g), g, &sz) && sz.saves + sz.states) {
 			store_bytes(sz.saves + sz.states, a, sizeof a);
 			snprintf(part, sizeof part, T(S_STORAGE_SAVES_PART), a);
 			snprintf(r->caption + strlen(r->caption), sizeof r->caption - strlen(r->caption), " \xc2\xb7 %s", part);
@@ -830,16 +844,31 @@ static void store_rest(store_view *v, unsigned long long whole, unsigned long lo
 
 /* The page's rows from the numbers as they are, in the list's order (X's),
  * the cursor kept on the row it was on */
+/* Which row it is, by what names it on the card (st_key) */
+static st_key store_key(store_view *v, const sp_row *r)
+{
+	switch (r->kind) {
+	case SR_SYSTEM: return st_key_of(r->kind, v->c.sys[r->index].folder);
+	case SR_MEDIA:  return st_key_of(r->kind, v->med[r->index].rel);
+	case SR_ORPHAN: return st_key_of(r->kind, v->orph[r->index].folder);
+	case SR_GAME: {
+		int sh = store_shelf(v->a, v->c.sys[v->page].folder);
+
+		return st_key_of(r->kind, sys_games(&v->a->view[sh])->items[r->index].file);
+	}
+	default: return st_key_of(r->kind, NULL);   /* one of each */
+	}
+}
+
 static void store_rows(store_view *v)
 {
 	const st_card *c = &v->c;
-	int was_kind = -1, was_index = -1, i, n = 0;
+	bool was = v->nrows > 0 && v->pg.sel >= 0 && v->pg.sel < v->nrows;
+	st_key was_key = { 0, 0 };
+	int i, n = 0;
 	st_item *it;
 
-	if (v->nrows > 0 && v->pg.sel >= 0 && v->pg.sel < v->nrows) {
-		was_kind = v->rows[v->pg.sel].kind;
-		was_index = v->rows[v->pg.sel].index;
-	}
+	if (was) was_key = v->rows[v->pg.sel].key;
 	v->nrows = 0;
 	v->cap_for = -1;
 	v->sort = store_sort_mode(v);
@@ -1045,7 +1074,7 @@ static void store_rows(store_view *v)
 			for (i = 0; i < cnt; i++) {
 				const game_entry *g = &sys_games(&v->a->view[sh])->items[i];
 				st_game_size sz;
-				bool ok = store_game_size(v, s->folder, g, &sz);
+				bool ok = store_game_size(v, game_system_folder(&v->a->sys.systems[sh], g), g, &sz);
 				long secs = 0, last = 0;
 
 				/* Read only for the order that needs it: a lookup walks the
@@ -1081,11 +1110,10 @@ static void store_rows(store_view *v)
 		if (all_sized) store_rest(v, whole, owned);
 	}
 	/* Back on the row it was on, or the nearest */
+	for (i = 0; i < v->nrows; i++) v->rows[i].key = store_key(v, &v->rows[i]);
 	if (v->pg.sel >= v->nrows) v->pg.sel = v->nrows ? v->nrows - 1 : 0;
-	if (was_kind >= 0)
-		for (i = 0; i < v->nrows; i++)
-			if (v->rows[i].kind == was_kind && v->rows[i].index == was_index) { v->pg.sel = i; break; }
 	if (v->pg.sel < 0) v->pg.sel = 0;
+	if (was && v->nrows > 0) v->pg.sel = st_key_at(&v->rows[0].key, sizeof v->rows[0], v->nrows, was_key, v->pg.sel);
 }
 
 static void store_part(sp_page *p, unsigned long long bytes, SDL_Color c, const char *name,
@@ -1565,6 +1593,7 @@ static void store_act(store_view *v)
 	case SR_SYSTEM:
 		uisound_play(DS_SOUND_ACCEPT);
 		v->main_sel = v->pg.sel;
+		v->main_key = r->key;
 		v->page = r->index;
 		v->pg.sel = 0;
 		memset(&v->m, 0, sizeof v->m);
@@ -1636,7 +1665,7 @@ static void store_act(store_view *v)
 		st_stop();
 		snap_off();
 		wdog_hold("Storage");            /* a whole folder deleted (wdog.h) */
-		b = snaps_delete(P_ROMS, folder);
+		b = snaps_shelf_bytes(folder, true);
 		wdog_release();
 		store_said(a, T(S_STORAGE_DELETE_SNAPS), b, S_SNAPS_GIVEN_BACK);
 		store_after(v);
@@ -1649,6 +1678,7 @@ static void store_act(store_view *v)
 		 * songs can be looked through in Storage too) */
 		uisound_play(DS_SOUND_ACCEPT);
 		v->main_sel = v->pg.sel;
+		v->main_key = r->key;
 		v->media = r->kind == SR_MUSIC ? STM_MUSIC : r->kind == SR_VIDEOS ? STM_VIDEOS : STM_BOOKS;
 		v->pg.sel = 0;
 		memset(&v->m, 0, sizeof v->m);
@@ -1808,6 +1838,14 @@ static void store_card_moved(store_view *v)
 			return;
 		}
 	}
+	/* Repaired and mounted again, and gone before the page had read it:
+	 * pulled out, unreadable, or put in again (no repair's statuses then,
+	 * or another card's serial). Its walk is stopped and never ends
+	 * (st2_walks), so nothing else would answer: the wait is over, and its
+	 * tab says what is so */
+	if (v->repairing && v->repair_back &&
+	    (v->cs.state != CARD2_MOUNTED || v->cs.repaired < 0 || strcmp(was_serial, v->cs.serial)))
+		v->repairing = false;
 	if (v->repairing && !v->repair_back) {
 		bool answered = v->cs.seq != v->repair_seq;
 
@@ -1986,7 +2024,9 @@ void storage_screen(app *a)
 			memset(&v->m, 0, sizeof v->m);
 			v->nrows = 0;
 			store_rows(v);
-			v->pg.sel = v->main_sel < v->nrows ? v->main_sel : 0;
+			/* The walk may have ended meanwhile, and the list is by size */
+			v->pg.sel = v->nrows ? st_key_at(&v->rows[0].key, sizeof v->rows[0], v->nrows,
+			                                 v->main_key, v->main_sel) : 0;
 		} else if (v->nrows > 0) {
 			/* A row a step, as every list: held, sooner the longer
 			 * it is held (in_repeat, DESIGN.md 11.3) */

@@ -63,6 +63,14 @@ int main(void)
 	lastboot_parse("reason=W\nstage=L1\nkernel_time=61\n", &a);
 	CHECK(!lastboot_froze(&a), "stage L1 read as a freeze");
 
+	/* The reset line pulled low: no freeze, on the home or in a start */
+	code_is("reason=E\nstage=H\nkernel_time=49.511022\n", "HE\xc2\xa0\xc2\xb7\xc2\xa0" "50\xc2\xa0s");
+	code_is("reason=reset-line\nstage=L1\nkernel_time=4.9\n", "L1E\xc2\xa0\xc2\xb7\xc2\xa0" "4.9\xc2\xa0s");
+	lastboot_parse("reason=E\nstage=H\nkernel_time=49.5\n", &a);
+	CHECK(lastboot_reset_line(&a) && !lastboot_froze(&a) && !lastboot_crashed(&a), "RESET read as a freeze or a crash");
+	lastboot_parse("reason=W\nstage=H\nkernel_time=49.5\n", &a);
+	CHECK(!lastboot_reset_line(&a) && lastboot_froze(&a), "a watchdog read as RESET");
+
 	/* Said once: a report with no copy on the card is due, and the copy
 	 * carries the day it was said; the same report again (the launcher
 	 * started again after a game, the same /run file) is not; another
@@ -77,14 +85,20 @@ int main(void)
 	memset(&b, 0, sizeof b);
 	CHECK(!lastboot_due(&b, &keep, now, &a), "no report at all is said");
 
+	/* A reset as a USB adapter's Wi-Fi came up: its own word, kept in the
+	 * card's copy; any other value, or none, is not it */
+	CHECK(lastboot_parse("reason=W\nstage=H\nkernel_time=4.9\nwifi=usb\n", &a) && a.wifi, "wifi=usb not read");
+	CHECK(lastboot_parse("reason=W\nstage=H\nkernel_time=4.9\n", &a) && !a.wifi, "no wifi= read as one");
+	CHECK(lastboot_parse("reason=W\nstage=H\nwifi=\n", &a) && !a.wifi, "an empty wifi= read as one");
+
 	/* The card's copy: written whole, read back the same report with its day */
-	lastboot_parse("reason=W\nstage=K1\nkernel_time=0.62\ntime=2026-11-23 22:14:05\nversion=1.1.0\ndevice=px2\nlast=[    0.620000] mmc0: x\n", &a);
+	lastboot_parse("reason=W\nstage=K1\nkernel_time=0.62\ntime=2026-11-23 22:14:05\nversion=1.1.0\ndevice=px2\nwifi=usb\nlast=[    0.620000] mmc0: x\n", &a);
 	lastboot_due(&a, &b, now, &keep);
 	CHECK(mkdtemp(path) != NULL, "no scratch folder");
 	snprintf(file, sizeof file, "%s/%s", path, LASTBOOT_FILE);
 	CHECK(lastboot_write(file, &keep), "the copy was not written");
 	CHECK(lastboot_read(file, &b), "the copy does not read back");
-	CHECK(lastboot_same(&b, &a) && b.seen == now && !strcmp(b.version, "1.1.0") &&
+	CHECK(lastboot_same(&b, &a) && b.wifi && b.seen == now && !strcmp(b.version, "1.1.0") &&
 	      !strcmp(b.device, "px2") && !strcmp(b.last, "[    0.620000] mmc0: x"),
 	      "the copy read back is another report");
 	snprintf(file + strlen(file), sizeof file - strlen(file), ".new");
