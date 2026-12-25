@@ -72,6 +72,7 @@ ja = 先に「USB で SSH」をオフ
 it = Disattiva SSH via USB
 vi = Tắt SSH qua USB trước
 ko = 먼저 USB로 SSH 연결 끄기
+ru = Выключите SSH по USB
 
 [sysmenu.audio_output]
 note = A MENU row: where the sound goes

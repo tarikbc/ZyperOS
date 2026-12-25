@@ -1231,12 +1231,6 @@
   "many": "{n} запросов на слияние",
   "other": "{n} запроса на слияние"
  },
- "{n} pull requests, {age}": {
-  "one": "{n} запрос на слияние, {age}",
-  "few": "{n} запроса на слияние, {age}",
-  "many": "{n} запросов на слияние, {age}",
-  "other": "{n} запроса на слияние, {age}"
- },
  "{version} has the test build rc.{n}": "{version} имеет тестовую сборку rc.{n}",
  "{version} is out for {age}": "{version} вышел для {age}",
  "{version} is the newest release": "{version} — это самый новый релиз",

@@ -209,6 +209,7 @@ ja = 先に「USB で SSH」をオフに。
 it = Prima disattiva SSH via USB.
 vi = Hãy tắt SSH qua USB trước.
 ko = USB로 SSH 연결을 먼저 끄세요.
+ru = Сначала выключите SSH по USB.
 
 [emptyhome.bios]
 note = Under the two cards: where the files some emulators need go. Bios/ is the card's folder, kept as it is.

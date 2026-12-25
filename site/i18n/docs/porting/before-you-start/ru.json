@@ -57,7 +57,6 @@
  "what already works on a real unit, if you have started,": "что уже работает на реальном устройстве, если вы начали,",
  "which of the four decisions above it needs.": "какое из четырех решений выше ему необходимо.",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "Добавьте файл <code class=\"nb\">.dtb</code> к элементу: форум воспринимает его как файл. Другие пользователи с таким же консолью находят элемент, голосуют за него и могут отправить то, чего вам не хватает.",
- "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing gets a channel of its own.": "Затем перейдите к <a href=\"/docs/contributing/ask/\">ZyperOS Discord</a>. Консоль, находящееся на этапе тестирования, получает свой собственный канал.",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">Порядок портирования</a>: каждый шаг и то, что его подтверждает.",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">Одна консоль, файл за файлом</a>: как выглядит готовое портирование в репозитории."
 }
