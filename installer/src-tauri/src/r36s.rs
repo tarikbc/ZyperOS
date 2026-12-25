@@ -818,7 +818,7 @@ pub(crate) mod tests {
         let tail = include_str!("../../../plastron/buildroot/board/r36s/boot-slots.cmd");
         let board = tail.find("/overlays/board-${zy_board}.dtbo").expect("zy_board's overlay");
         let light = tail.find("/overlays/light-${zy_light}.dtbo").expect("zy_light's overlay");
-        assert!(board < light && light < tail.find("\nbooti ").unwrap());
+        assert!(board < light && light < tail.find("\n\tbooti ").unwrap());
         let word = "if test -n \"${zy_handheld}\"; then setenv zy_handheld_arg zyperos.handheld=${zy_handheld}; fi";
         assert!(tail.lines().any(|l| l.trim_end() == word));
         assert!(tail.lines().any(|l| l.starts_with("setenv bootargs ") && l.contains(" ${zy_handheld_arg}")));

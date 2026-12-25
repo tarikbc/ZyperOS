@@ -24,16 +24,18 @@ check-proto does. SDL's dummy drivers: no window, no sound.
 
     python3 test/fdssgb.py
 """
-import os, socket, subprocess, sys, tempfile, time
+import os, socket, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BIN = f"{ROOT}/build/desktop/diatom"
 STUB = f"{ROOT}/build/desktop/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
     print("skipped: no build/desktop/diatom and stubcore.so (make; make stub)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-fdssgb-")
+TMP = scratch.folder("diatom-fdssgb-")
 fails = []
 
 

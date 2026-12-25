@@ -16,7 +16,13 @@
  *   - turned off and on; signed out while it runs, while it is stopped,
  *     while it is off, and while it answers nothing: gone, its folder too;
  *   - taken off the network elsewhere: signed out here, and why;
+ *   - the word that names the network: the same after a lost Wi-Fi, off and
+ *     on and a restart; another after each sign-in, off the card from its
+ *     first moment; none while nothing is carried;
  *   - the launcher ends: so does it; one an older launcher left is ended;
+ *   - a sign-out cut at any step, by a crash or with the power, is signed out
+ *     at the next start, with nothing on the card; a sign-in cut before it
+ *     was one leaves nothing either;
  *   - no pass waits for a program that does not answer;
  *   - what a log pack masks: every name and address of the network.
  *
@@ -361,10 +367,10 @@ static void deaf(void)
 	meshd_game_end();
 	PASSES(5);
 	OK(meshd_pid() == pid, "the game took its time");
+	OK(worst < 50, "a pass took %u ms", worst);
 	skip += 31000;
 	UNTIL(!meshd_pid());
 	OK(state_of(pid) == '?' && !on_card(), "a deaf one is not ended");
-	OK(worst < 50, "a pass took %u ms", worst);
 }
 
 static void removed(void)
@@ -413,6 +419,205 @@ static void launcher_ends(void)
 	meshd_quit();
 }
 
+/* The word that says which network this is (mesh_network) */
+static void which(void)
+{
+	char a[MESH_WORD], b[MESH_WORD], path[600], half[17];
+	struct stat st;
+	FILE *f;
+	int given;
+
+	good();
+	OK(!mesh_network(a, sizeof a) && !a[0], "one with no network");
+	join('a');
+	OK(mesh_network(a, sizeof a) && strlen(a) == 32 && strspn(a, "0123456789abcdef") == 32, "\"%s\"", a);
+	OK(!mesh_network(b, 32) && !b[0], "cut to fit");
+	snprintf(path, sizeof path, "%s/meshnet/which", state_dir);
+	OK(!stat(path, &st) && (st.st_mode & 0777) == 0600, "not on the card, or others may read it");
+
+	facts.network = false;
+	pass();
+	OK(!mesh_network(b, sizeof b) && !b[0], "one while nothing is carried");
+	good();
+	UNTIL(mesh_network(b, sizeof b));
+	OK(!strcmp(a, b), "another after the Wi-Fi came back");
+	meshd_set_on(false);
+	UNTIL(!meshd_pid());
+	OK(!mesh_network(b, sizeof b), "one while it is off");
+	meshd_set_on(true);
+	UNTIL(mesh_network(b, sizeof b));
+	OK(!strcmp(a, b), "another after off and on");
+	meshd_quit();
+	meshd_init("Pixel 2", NULL);
+	OK(!mesh_network(b, sizeof b), "one before it is up");
+	UNTIL(mesh_network(b, sizeof b));
+	OK(!strcmp(a, b), "another after a restart");
+
+	/* a new sign-in over the one that is there: it can be another account's */
+	given = logged("token a");
+	meshd_sign_in(NULL, token('a'));
+	OK(access(path, F_OK), "the word before is on the card in the middle of a new sign-in");
+	UNTIL(logged("token a") == given + 1 && now_status().state == MS_UP && mesh_network(b, sizeof b) && strcmp(a, b));
+	OK(!access(path, F_OK), "the new one is not on the card");
+
+	/* the power went in the middle of the write */
+	meshd_quit();
+	snprintf(half, sizeof half, "%.16s", b);
+	if ((f = fopen(path, "w"))) { fputs(half, f); fclose(f); }
+	meshd_init("Pixel 2", NULL);
+	UNTIL(mesh_network(a, sizeof a));
+	OK(strlen(a) == 32 && strcmp(a, b), "half a word taken: %s", a);
+
+	/* signed out, and in to the same service again */
+	meshd_sign_out();
+	OK(!mesh_network(b, sizeof b) && !b[0], "one after the sign-out");
+	UNTIL(!meshd_pid());
+	OK(!on_card(), "its folder is left");
+	join('a');
+	OK(mesh_network(b, sizeof b) && strcmp(a, b), "the same one after a sign-out");
+	leave();
+}
+
+/* The launcher is gone in the middle: crashed, with the program left as it is,
+ * or with the power, which takes both. Then the next start. */
+static void cut(bool power)
+{
+	char path[600];
+	long pid = meshd_pid();
+
+	if (power && pid) {
+		signal_it(pid, SIGKILL);
+		for (int i = 0; i < 200 && state_of(pid) != '?'; i++) usleep(10000);
+		snprintf(path, sizeof path, "%s/sock.pid", dir);
+		unlink(path);
+	}
+	meshd_init("Pixel 2", NULL);
+	good();
+}
+
+/* Signed out, with nothing on the card, and nothing that signs in again */
+static void stays_out(const char *when, int step)
+{
+	int starts = logged("args");
+
+	OK(!meshd_signed_in() && meshd_run() == MR_SIGNED_OUT, "%s, step %d: signed in again", when, step);
+	OK(!on_card(), "%s, step %d: something is left on the card", when, step);
+	PASSES(20);
+	OK(!meshd_pid() && logged("args") == starts, "%s, step %d: started again", when, step);
+}
+
+static void put(const char *name, const char *text)
+{
+	char path[700];
+	FILE *f;
+
+	mkdir(state_dir, 0700);
+	snprintf(path, sizeof path, "%s/meshnet", state_dir);
+	mkdir(path, 0700);
+	snprintf(path, sizeof path, "%s/%s", state_dir, name);
+	if ((f = fopen(path, "w"))) { fputs(text, f); fclose(f); }
+	OK(f != NULL, "%s not written", path);
+}
+
+/* A sign-out counts from the press: cut at any step of it, the next start is
+ * signed out and the card has nothing */
+static void out_and_cut(void)
+{
+	char path[700];
+	int step;
+
+	/* 'd' never answers, so its sign-out is still open at each of these;
+	 * 'a' is told, then its file goes, then it does */
+	for (int power = 0; power < 2; power++) {
+		for (step = 0; step < 4; step++) {
+			join('d');
+			meshd_sign_out();
+			PASSES(step);
+			cut(power);
+			stays_out(power ? "power, deaf" : "crash, deaf", step);
+		}
+		for (step = 0; step < 8; step++) {
+			join('a');
+			meshd_sign_out();
+			PASSES(step);
+			cut(power);
+			stays_out(power ? "power" : "crash", step);
+		}
+		/* its program not there, or stopped by a game */
+		join('a');
+		meshd_set_on(false);
+		UNTIL(!meshd_pid());
+		meshd_sign_out();
+		cut(power);
+		stays_out("while it was off", power);
+		join('a');
+		meshd_sign_out();
+		meshd_game_begin();
+		cut(power);
+		stays_out("then a game", power);
+		/* the service's no, not the player's */
+		good();
+		meshd_sign_in(NULL, token('b'));
+		UNTIL(now_status().state == MS_NEED_TOKEN);
+		cut(power);
+		stays_out("a refused token", power);
+	}
+
+	/* the files were going: some, all, and the mark alone */
+	put("meshnet/state.json", token('a'));
+	put("meshnet/which", "0");
+	put("meshnet.signed-out", "");
+	cut(false);
+	stays_out("before the first file went", 0);
+	put("meshnet/which", "0");
+	put("meshnet.signed-out", "");
+	cut(false);
+	stays_out("between two files", 0);
+	put("meshnet.signed-out", "");
+	snprintf(path, sizeof path, "%s/meshnet", state_dir);
+	rmdir(path);
+	cut(false);
+	stays_out("the mark alone", 0);
+
+	/* files that do not go: signed out all the same */
+	put("meshnet/state.json", token('a'));
+	put("meshnet.signed-out", "");
+	chmod(path, 0500);
+	cut(false);
+	OK(!meshd_signed_in() && meshd_run() == MR_SIGNED_OUT, "signed in with files that cannot go");
+	PASSES(20);
+	OK(!meshd_pid(), "started with files that cannot go");
+	chmod(path, 0700);
+
+	/* and the next sign-in is one, and stays. The program says it is up from
+	 * the old files first, so wait for the new one to be given */
+	step = logged("token a");
+	join('a');
+	UNTIL(logged("token a") > step);
+	cut(false);
+	OK(meshd_signed_in(), "a sign-in after it is not kept");
+	UNTIL(now_status().state == MS_UP);
+	leave();
+}
+
+/* A sign-in that was cut leaves no token behind a page that says signed out */
+static void in_and_cut(void)
+{
+	char path[700];
+
+	put("meshnet/state.json.tmp", token('a'));
+	cut(true);
+	stays_out("a first sign-in, half written", 0);
+
+	join('a');
+	put("meshnet/state.json.tmp", token('b'));
+	snprintf(path, sizeof path, "%s/meshnet/state.json.tmp", state_dir);
+	cut(true);
+	OK(meshd_signed_in() && access(path, F_OK), "a half written one beside it: signed in %d", meshd_signed_in());
+	UNTIL(now_status().state == MS_UP);
+	leave();
+}
+
 /* Everything it was given and everything printed, with no token in it */
 static void secrets(const char *said)
 {
@@ -455,7 +660,10 @@ int main(int argc, char **argv)
 	off();
 	deaf();
 	removed();
+	which();
 	launcher_ends();
+	out_and_cut();
+	in_and_cut();
 	secrets(said);
 	db_shutdown();
 	if (fails) {
