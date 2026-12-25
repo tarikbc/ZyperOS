@@ -32,7 +32,7 @@ jobs:
               elif not m.group(1).strip():
                   bad.append(f'"## {title}" is empty')
           if bad:
-              print("The pull request description needs (CONTRIBUTING.md):")
+              print("The pull request description needs (https://zyperos.com/docs/contributing/pull-requests/#pull-requests):")
               for b in bad:
                   print("  - " + b)
               sys.exit(1)

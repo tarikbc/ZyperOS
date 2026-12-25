@@ -92,7 +92,9 @@ be read on a computer. After a panic, the next first start also copies in
 what pstore kept across the reboot (`ramoops@110000` in `rk3326.dtsi`,
 where the device's own firmware keeps it): the panic's dump and the end of
 the kernel log before it. While it runs, an RCU stall panics, so a CPU stuck
-in the kernel reboots with a report instead of hanging.
+in the kernel reboots with a report instead of hanging. When there is no
+boot partition to write it on, or not the one with this handheld's label, one
+line in the kernel's log (`setuplog: no zyperos-setup.txt: ...`) says why.
 
 ## Building
 
