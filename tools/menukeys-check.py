@@ -194,7 +194,14 @@ def tour(tmp, env):
         ask(sock, 'tap menu 40')
         time.sleep(0.4)
         ask(sock, 'tap x 40')
-        check(to('lock') == 'lock', f'pressed through to Lock the Screen ({step()})')
+        to('shot')
+        time.sleep(0.4)
+        ask(sock, 'press menu')
+        time.sleep(0.2)
+        ask(sock, 'tap l1 40')
+        time.sleep(0.2)
+        ask(sock, 'release menu')
+        check(to('lock') == 'lock', f'pressed through Take a Screenshot to Lock the Screen ({step()})')
         time.sleep(0.4)
         ask(sock, 'press menu')
         time.sleep(0.2)
@@ -413,7 +420,7 @@ def main():
     sfc = [l for l in (ROOT / 'config/systems.cfg').read_text().splitlines()
            if l.startswith('sys|') and l.split('|')[4] == 'SFC']
     (base / 'ZyperOS/systems.cfg').write_text(sfc[0] + '\n')
-    (base / 'ZyperOS/system-icons').symlink_to(ROOT / 'res/system-icons', target_is_directory=True)
+    (base / 'ZyperOS/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
     folder = base / 'Roms' / sfc[0].split('|')[2]
     folder.mkdir(parents=True)
     for g in GAMES:
@@ -421,7 +428,7 @@ def main():
     env = dict(os.environ, ZYPEROS_ROOT=str(base / 'ZyperOS'), ZYPEROS_CARD=str(base),
                ZYPEROS_ROMS=str(base / 'Roms'), ZYPEROS_USERDATA=str(base / 'userdata'),
                ZYPEROS_SHARED=str(base / 'shared'), ZYPEROS_WEB=str(base / 'web'),
-               ZYPEROS_FONT=str(ROOT / 'res/fonts/menu.ttf'))
+               ZYPEROS_FONT=str(ROOT / 'design/fonts/menu.ttf'))
     subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
     (base / 'ZyperOS/.last').write_text('SFC\nAlpha.sfc\n\n')
     sock = Path(tempfile.gettempdir()) / f'zyperos-mkcheck-{os.getpid()}.sock'

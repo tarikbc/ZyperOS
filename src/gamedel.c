@@ -332,7 +332,7 @@ static bool port_plan(const gd_card *card, const gd_game *g, const gd_other *oth
 {
 	static const char *const MEDIA[] = { "png", "mp4", "png.part", "mp4.part", "mp4.snap",
 	                                     "mp4.snap.part", "png.sgdb", "png.tmp", "png.pick",
-	                                     "png.swap" };
+	                                     "png.swap", "png.swap2", "png.kept", "png.kept2" };
 	pi_port *ports = malloc(PI_MAX * sizeof *ports);
 	char (*mine)[PI_NAME] = malloc(PI_ITEMS * sizeof *mine);
 	char (*theirs)[PI_NAME] = malloc(PI_ITEMS * sizeof *theirs);
@@ -357,17 +357,9 @@ static bool port_plan(const gd_card *card, const gd_game *g, const gd_other *oth
 		bool shared = false;
 
 		for (j = 0; j < nothers && !shared; j++) {
-			const char *slash = strchr(others[j].file, '/');
 			int nt;
 
 			if (strcmp(others[j].folder, g->folder)) continue;
-			/* A folder the shelf lists as a game of its own is that game's */
-			if (slash) {
-				if (strlen(mine[k]) == (size_t)(slash - others[j].file) &&
-				    !strncasecmp(others[j].file, mine[k], (size_t)(slash - others[j].file)))
-					shared = true;
-				continue;
-			}
 			nt = pi_folders(romdir, ports, np, others[j].file, theirs, PI_ITEMS);
 			for (t = 0; t < nt; t++)
 				if (!strcasecmp(theirs[t], mine[k])) shared = true;
@@ -406,7 +398,7 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 	static const char *const SLOTS[] = { "auto", "1", "2", "3", "4", "5", "6", "undo" };
 	static const char *const MEDIA[] = { "png", "mp4", "png.part", "mp4.part", "mp4.snap",
 	                                     "mp4.snap.part", "png.sgdb", "png.tmp", "png.pick",
-	                                     "png.swap" };
+	                                     "png.swap", "png.swap2", "png.kept", "png.kept2" };
 	char romdir[GD_PATH], stem[LIB_NAME], sbase[LIB_PATH], ds_image[GD_PATH] = "";
 	const char *slash, *core = g->core ? g->core : "";
 	bool hooked = lib_shelf_hooked(g->exts), arcade_set;
@@ -425,10 +417,9 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 		return false;
 	}
 	snprintf(romdir, sizeof romdir, "%s/%s", card->roms, g->folder);
-	/* A port is a script at the top; a folder the shelf lists as a game of
-	 * its own (a disc image inside it, lib_scan_listing's second pass) goes
-	 * whole, as on any shelf */
-	if (!strcmp(core, "port") && !strchr(g->file, '/'))
+	/* A port is a script at the top of its shelf (lib_shelf_scripts: a
+	 * port's folder is its data, never a game of its own) */
+	if (!strcmp(core, "port"))
 		return port_plan(card, g, others, nothers, p, romdir);
 	/* The game's own folder, if it is one: past the folders of games it is
 	 * kept in, which are no game's and never go with it */

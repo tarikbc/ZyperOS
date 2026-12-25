@@ -54,6 +54,12 @@
  * is the same file (a hard link), and a FIFO named as a game: none counted,
  * opened or deleted; a real copy beside them is, alone.
  *
+ * And a system whose shelf shows several folders (Arcade's cps1 and cps2):
+ * one row, by its own folder's name, with the games, art, saves, states,
+ * unused art and old states of them all, nothing of theirs in Other, a game
+ * in two of them by its own folder, the same from the cache, and the
+ * recommendations' work done in each.
+ *
  * And a damaged second card, whose system folder gives EIO when it is
  * opened (tools/card2io-eio.c stands in for src/card2io.c, as the host has
  * no filesystem that fails so): that folder named among the card's folders
@@ -245,7 +251,7 @@ static const char *SYS_GB = "Game Boy", *SYS_PS = "PlayStation", *SYS_PRT = "Por
 
 static st_systems systems(void)
 {
-	st_systems s = { { SYS_GB, SYS_PS, SYS_PRT }, 3, SYS_PRT };
+	st_systems s = { .folders = { SYS_GB, SYS_PS, SYS_PRT }, .n = 3, .ports = SYS_PRT };
 	return s;
 }
 
@@ -902,6 +908,96 @@ static void second_card_links(void)
 	st2_reset();
 }
 
+/* A shelf of several folders (src/library.h, "The folders of one shelf") */
+static void one_shelf_folders(void)
+{
+	st_paths p = paths();
+	st_systems s = { .folders = { SYS_GB, "cps1", "cps2" }, .system = { NULL, NULL, "cps1" }, .n = 3 };
+	st_game_in g[] = {
+		{ .folder = SYS_GB, .tag = "GB", .core = "mgba", .exts = "gb,gbc,zip", .file = "Tetris.gb", .name = "Tetris" },
+		{ .folder = "cps1", .tag = "ARCADE", .core = "fbneo", .exts = "zip,7z", .file = "sf2.zip", .name = "sf2" },
+		{ .folder = "cps2", .tag = "ARCADE", .core = "fbneo", .exts = "zip,7z", .file = "ssf2t.zip", .name = "ssf2t" },
+	};
+	static const char *const MINE[] = {
+		"Roms/cps1", "Roms/cps1/.media", "Roms/cps2", "Roms/cps2/.media",
+		".userdata/shared/.zyperos/cps1", ".userdata/shared/.zyperos/cps2",
+		/* and the media pages', which the parts before this wrote in */
+		"Music/.media", "Music/Artist", "Videos/Series", "Audiobooks/Author", "Menu Music",
+	};
+	const long old = 2L * 365 * 24 * 3600;
+	unsigned long long games_without, art_without;
+	st_card c;
+	const st_sys *arc;
+	st_game_size z;
+	int files, games_n;
+
+	printf("a system's games in two folders are one system's:\n");
+	put("Roms/cps1/sf2.zip", 70000);
+	put("Roms/cps1/.media/sf2.png", 9000);
+	put("Roms/cps2/ssf2t.zip", 150000);
+	put("Roms/cps2/.media/ssf2t.png", 13000);
+	put("Roms/cps2/.media/ssf2t.mp4", 300000);
+	put("Roms/cps2/.media/gone.png", 21000);
+	put("Saves/ssf2t.srm", 9000);
+	put(".userdata/shared/.zyperos/cps1/sf2.zip.auto.state", 40000);
+	put(".userdata/shared/.zyperos/cps2/ssf2t.zip.auto.state", 60000);
+	put(".userdata/shared/.zyperos/cps2/gone.zip.auto.state", 80000);
+	age(".userdata/shared/.zyperos/cps2/gone.zip.auto.state", old);
+	settle(3600);
+	for (int i = 0; i < (int)(sizeof MINE / sizeof MINE[0]); i++) age(MINE[i], 3600);
+
+	/* told of cps1 alone, cps2's games and art are Other's: what the page
+	 * said before */
+	s.n = 2;
+	st_reset();
+	st_measure_now(&p, &s, g, 2, (long)time(NULL), false);
+	st_snapshot(&c);
+	games_without = c.cat[STC_GAMES];
+	art_without = c.cat[STC_ART];
+	CHECK(sys_of(&c, "cps1") && sys_of(&c, "cps1")->games == on("Roms/cps1/sf2.zip"));
+
+	s.n = 3;
+	for (int start = 0; start < 2; start++) {
+		st_reset();
+		st_measure_now(&p, &s, g, 3, (long)time(NULL), true);
+		st_snapshot(&c);
+		CHECK_EQ(c.nsys, 2);
+		CHECK(!sys_of(&c, "cps2"));
+		arc = sys_of(&c, "cps1");
+		CHECK(arc != NULL);
+		if (!arc) return;
+		CHECK_EQ(arc->games, on("Roms/cps1/sf2.zip") + on("Roms/cps2/ssf2t.zip"));
+		CHECK_EQ(arc->covers, on("Roms/cps1/.media/sf2.png") + on("Roms/cps2/.media/ssf2t.png") +
+		                      on("Roms/cps2/.media/gone.png"));
+		CHECK_EQ(arc->snaps, on("Roms/cps2/.media/ssf2t.mp4"));
+		CHECK_EQ(arc->saves, on("Saves/ssf2t.srm"));
+		CHECK_EQ(arc->states, on(".userdata/shared/.zyperos/cps1/sf2.zip.auto.state") +
+		                      on(".userdata/shared/.zyperos/cps2/ssf2t.zip.auto.state") +
+		                      on(".userdata/shared/.zyperos/cps2/gone.zip.auto.state"));
+		CHECK_EQ(arc->unused_art, on("Roms/cps2/.media/gone.png"));
+		CHECK_EQ(arc->old_states, on(".userdata/shared/.zyperos/cps2/gone.zip.auto.state"));
+		CHECK_EQ(arc->games_sized, 2);
+		/* a second start says the same from its cache */
+		if (start) CHECK_EQ(st_listed(), 0);
+	}
+	/* No byte of cps2 is Other's: Games and Art have them, to the byte.
+	 * Not asked of Other itself, which is the rest of the disk's: a host's
+	 * moves with everything that writes to it between two walks. */
+	CHECK_EQ(c.cat[STC_GAMES], games_without + on("Roms/cps2/ssf2t.zip"));
+	CHECK_EQ(c.cat[STC_ART], art_without + on("Roms/cps2/.media/ssf2t.png") +
+	                         on("Roms/cps2/.media/ssf2t.mp4") + on("Roms/cps2/.media/gone.png"));
+	CHECK(st_game("cps2", "ssf2t.zip", &z) && z.games == on("Roms/cps2/ssf2t.zip") &&
+	      z.saves == on("Saves/ssf2t.srm"));
+
+	CHECK(st_delete_unused_art(&p, &s, g, 3, &files) > 0 && files == 1);
+	CHECK(!there("Roms/cps2/.media/gone.png") && there("Roms/cps2/.media/ssf2t.png") &&
+	      there("Roms/cps1/.media/sf2.png"));
+	CHECK(st_delete_old_states(&p, &s, g, 3, (long)time(NULL), &games_n) > 0 && games_n == 1);
+	CHECK(!there(".userdata/shared/.zyperos/cps2/gone.zip.auto.state") &&
+	      there(".userdata/shared/.zyperos/cps2/ssf2t.zip.auto.state"));
+	st_reset();
+}
+
 int main(void)
 {
 	st_card c;
@@ -1087,6 +1183,7 @@ int main(void)
 	second_card();
 	second_card_links();
 	second_card_unread();
+	one_shelf_folders();
 
 	{
 		char cmd[1200];
@@ -1102,6 +1199,6 @@ int main(void)
 	       "and is never believed when it cannot be read; the recommendations delete exactly their files;\n"
 	       "the media pages' items come to their folders and delete only themselves; X's orders hold;\n"
 	       "the second card is measured from its own tree into its own cache, and Games on Both Cards\n"
-	       "takes only the second card's copies\n");
+	       "takes only the second card's copies; a system's games in two folders are one row's\n");
 	return 0;
 }

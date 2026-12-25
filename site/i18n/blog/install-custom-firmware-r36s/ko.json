@@ -54,7 +54,7 @@
  "Memory speed": "메모리 속도",
  "[yes] 528 MHz, the speed its own firmware uses": "[yes] 자체 펌웨어가 쓰는 속도인 528MHz예요",
  "Wi-Fi": "Wi-Fi",
- "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">which adapters</a>)": "[yes] 대부분의 보드는 내장 Wi-Fi가 없어요. OTG 포트에 USB-C to USB-A 어댑터로 USB Wi-Fi 어댑터를 꽂으면 Wi-Fi, Wi-Fi 파일 전송을 쓰고, 어댑터가 지원하면 자체 핫스폿도 만들 수 있어요(<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">어떤 어댑터</a>)",
+ "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/zyperos-wifi-adapter/\">which adapters</a>)": "[yes] 대부분의 보드는 내장 Wi-Fi가 없어요. OTG 포트에 USB-C to USB-A 어댑터로 USB Wi-Fi 어댑터를 꽂으면 Wi-Fi, Wi-Fi 파일 전송을 쓰고, 어댑터가 지원하면 자체 핫스폿도 만들 수 있어요(<a href=\"/blog/zyperos-wifi-adapter/\">어떤 어댑터</a>)",
  "Bluetooth": "Bluetooth",
  "[no] None built in": "[no] 내장돼 있지 않아요",
  "PortMaster's ports": "PortMaster의 포트 게임",
@@ -88,5 +88,5 @@
  "<strong>The screen stays black:</strong> pick another board in ZyperOS Installer and install again. On a computer, <code>r36s-boot.txt</code> on the card's <strong>R36SBOOT</strong> drive also picks the screen, and its first lines say how.": "<strong>화면이 계속 검게 나와요:</strong> ZyperOS Installer에서 다른 보드를 골라 다시 설치하세요. 컴퓨터에서 카드의 <strong>R36SBOOT</strong> 드라이브에 있는 <code>r36s-boot.txt</code>로도 화면을 고를 수 있고, 첫 줄들에 방법이 나와 있어요.",
  "<strong>The first start stops:</strong> wait a minute. The card records setup details in <code>zyperos-setup.txt</code> on its <strong>R36SBOOT</strong> drive. Keep that file when you ask for help on <a href=\"https://discord.gg/Ust8sE22Tm\">the ZyperOS Discord</a>.": "<strong>첫 시작이 멈춰요:</strong> 1분 기다리세요. 카드가 설정 내용을 <strong>R36SBOOT</strong> 드라이브의 <code>zyperos-setup.txt</code>에 기록해요. <a href=\"https://discord.gg/Ust8sE22Tm\">ZyperOS Discord</a>에서 도움을 요청할 때 그 파일을 함께 주세요.",
  "<strong>To go back to the R36S's own system,</strong> turn it off and put its original card in <strong>TF1-OS</strong>.": "<strong>R36S의 원래 시스템으로 돌아가려면</strong> 끄고 원래 카드를 <strong>TF1-OS</strong>에 꽂으세요.",
- "Sylver and moroboshi69 tested the R36S test cards with me on the ZyperOS Discord, and their logs showed me what to fix. Thank you both.": "Sylver와 moroboshi69가 ZyperOS Discord에서 저와 함께 R36S 테스트 카드를 시험해 주었고, 두 분의 로그로 무엇을 고칠지 알 수 있었어요. 두 분께 고마워요."
+ "Sylver and Sean tested the R36S test cards with me on the ZyperOS Discord, and their logs showed me what to fix. Thank you both.": "Sylver와 Sean가 ZyperOS Discord에서 저와 함께 R36S 테스트 카드를 시험해 주었고, 두 분의 로그로 무엇을 고칠지 알 수 있었어요. 두 분께 고마워요."
 }

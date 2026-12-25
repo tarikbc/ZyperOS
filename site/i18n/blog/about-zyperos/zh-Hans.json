@@ -1,6 +1,6 @@
 {
  "About ZyperOS: The Name, People and Music": "关于 ZyperOS：名字、人和音乐",
- "Meet Zyper, find the ZyperOS source and community, and read the credits for the code, music and original artwork.": "认识 Zyper，找到 ZyperOS 的源码和社区，了解代码、音乐和原创插画的致谢名单。",
+ "Meet Zyper, find the ZyperOS source and community, and read the credits for the code, music and artwork.": "认识 Zyper，找到 ZyperOS 的源码和社区，了解代码、音乐和插画的致谢名单。",
  "The dog behind the name, the people behind the software, and the music in your pocket.": "名字背后的小狗，软件背后的人，还有你口袋里的音乐。",
  "About ZyperOS": "关于 ZyperOS",
  "ZyperOS is free software for retro handhelds: the TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S, the R36S, its clone boards, the R36S Plus, the R36H and the R36XX, the GKD Pixel 2, the Powkiddy RGB20S, the BatleXP G350 and the R46H. It brings games, music, books and videos to one small handheld.": "ZyperOS 是为复古掌机做的免费软件，支持 TrimUI Brick、Brick Pro、Smart Pro 和 Smart Pro S，R36S 及其克隆机主板、R36S Plus、R36H 和 R36XX，GKD Pixel 2，Powkiddy RGB20S、BatleXP G350 和 R46H。它把游戏、音乐、书籍和视频带进一台小小的掌机。",
@@ -25,7 +25,7 @@
  "<a href=\"https://opengameart.org/content/minimalworldsii-game-boy-style-album\">Starfall Island</a> by John Oestmann, from <em>minimal_worlds_ii</em>.": "<a href=\"https://opengameart.org/content/minimalworldsii-game-boy-style-album\">Starfall Island</a>，John Oestmann 作，出自 <em>minimal_worlds_ii</em>。",
  "<a href=\"https://opengameart.org/content/napping-on-a-cloud\">Napping on a Cloud</a> by congusbongus.": "<a href=\"https://opengameart.org/content/napping-on-a-cloud\">Napping on a Cloud</a>，congusbongus 作。",
  "<a href=\"https://opengameart.org/content/bossa-nova\">Bossa Nova</a> by Joth.": "<a href=\"https://opengameart.org/content/bossa-nova\">Bossa Nova</a>，Joth 作。",
- "The preview sleeves are original website illustrations. They are not the artists' official album covers. The <a href=\"/blog/gkd-pixel-2-music-video/\">music guide</a> explains how to add your own albums.": "预览中的封套是网站的原创插画，不是艺术家的官方专辑封面。<a href=\"/blog/gkd-pixel-2-music-video/\">音乐指南</a>讲解了怎么添加你自己的专辑。",
+ "The preview sleeves are original website illustrations. They are not the artists' official album covers. The <a href=\"/blog/zyperos-music-video/\">music guide</a> explains how to add your own albums.": "预览中的封套是网站的原创插画，不是艺术家的官方专辑封面。<a href=\"/blog/zyperos-music-video/\">音乐指南</a>讲解了怎么添加你自己的专辑。",
  "Support": "支持",
  "ZyperOS is free for everyone. An optional <a href=\"/tip/\">one-time tip</a> helps me continue the work. It unlocks no extra features.": "ZyperOS 对所有人免费。你可以选择给我一笔<a href=\"/tip/\">一次性小费</a>，帮我继续做下去。它不会解锁任何额外功能。",
  "Stripe processes the payment for Caramanico, my business in Italy. It is a tip, not a charitable donation.": "Stripe 为我在意大利的公司 Caramanico 处理这笔付款。这是小费，不是慈善捐款。",

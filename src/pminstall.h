@@ -42,6 +42,9 @@
 #define PM_FOLDER "PortMaster"
 /* What PortMaster's folder has when it is whole: its program */
 #define PM_PROGRAM "pugwash"
+/* What ports run from that folder themselves, for a copy brought by hand
+ * with no program of PortMaster's in it: gptokeyb, their keys */
+#define PM_KEYS "gptokeyb"
 /* The installer, in the card's ZyperOS folder (mk/payload.sh, the Pixel 2's
  * only: only its launch.sh runs ports), and where it says what it is doing */
 #define PM_INSTALLER "portmaster/pm-install.py"
@@ -56,7 +59,7 @@
  * so the installer script in it is never offered as one. */
 #define PM_OFFLINE_DIR "PortMaster-offline"
 #define PM_OFFLINE_FILES "Install.Full.PortMaster.sh", "Install.PortMaster.sh", "PortMaster.zip"
-/* The entry's own art, beside the installer (res/system-art/original/utility): its
+/* The entry's own art, beside the installer (design/systems/original/utility): its
  * cover in each theme, and the icon the Install PortMaster page draws */
 #define PM_COVER_LIGHT "portmaster/cover-light.png"
 #define PM_COVER_DARK  "portmaster/cover-dark.png"
@@ -107,6 +110,9 @@ typedef struct {
 	char have[32];            /* PortMaster/version on the card, "" unknown */
 	char failed[PM_WHY];      /* how it closed with an error, "" for no word */
 	bool crashed;             /* it closed with an error: failed[] says how */
+	const char *needs;        /* the port A was pressed on, which runs on
+	                           * PortMaster: the page says so. NULL for the
+	                           * page opened from PortMaster's own entry */
 } pm_view;
 
 /* The page: System Update's, with this one's words and keys. The keys' acts

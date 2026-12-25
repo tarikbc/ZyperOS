@@ -93,7 +93,6 @@
  * scope, SUPPLY= in DEFAULTS): the same rule, a sink on CC its pin and a
  * source on CC power coming in (rule.h, ur_otg_*).
  */
-#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -243,28 +242,21 @@ static int find_files(void)
 /* DEFAULTS' text, kept for the board's diagnostics (log_facts) */
 static char defaults[4096];
 
-/* zyusbrole= on the kernel's line, a word of its own, for a board the
- * R36S's image runs whose port is not the genuine R36S's (its ROLE=host:
- * a DC port of its own, the port's ID pin grounded for good):
- *
- *  - zyusbrole=pin: the port follows its pin whatever DEFAULTS' ROLE= says;
- *  - zyusbrole=demand: ROLE=demand (follow_demand), its rest a device
- *    rather than "none", so a computer on its cable is met as before. A
- *    board printed Y3506 boots with this (board/r36s/boot-prelude.cmd): its
- *    ID pin stays high with an OTG adapter in, so following it powered no
- *    accessory at all (a Y3506_V05_20251215 2601 on 1.1.2, an RTL8188FU on
- *    an A-to-C adapter: pin=0 with it in, the port a device at 5.46 s, the
- *    dongle gone), and its OTG 5 V is the RK817's boost, which stops the
- *    charge while it is on, so the port is not a host for good either.
- *
- * Its word, 'p' or 'd', or 0 for none */
-static int cmdline_role(void)
+/* Whether this is a board printed Y3506 (rule.h, ur_cmdline_y3506): the R36S's
+ * image is one for every R36S board, its ROLE=host the genuine one's (a DC port
+ * of its own, the port's ID pin grounded for good). A Y3506's zy_clone= boots
+ * with a word for its port (board/r36s/boot-prelude.cmd), and that port is
+ * ROLE=demand (follow_demand), its rest a device rather than "none", so a
+ * computer on its cable is met as before. Its ID pin stays high with an OTG
+ * adapter in, so following it powered no accessory at all (a
+ * Y3506_V05_20251215 2601 on 1.1.2, an RTL8188FU on an A-to-C adapter: pin=0
+ * with it in, the port a device at 5.46 s, the dongle gone), and its OTG 5 V
+ * is the RK817's boost, which stops the charge while it is on, so the port is
+ * not a host for good either */
+static int y3506_port(void)
 {
-	static const struct { const char *w; int r; } words[] = { { "zyusbrole=pin", 'p' },
-	                                                          { "zyusbrole=demand", 'd' } };
 	char line[2048];
 	ssize_t got;
-	unsigned i;
 	int fd = open("/proc/cmdline", O_RDONLY | O_CLOEXEC);
 
 	if (fd < 0)
@@ -272,21 +264,11 @@ static int cmdline_role(void)
 	got = read(fd, line, sizeof line - 1);
 	close(fd);
 	line[got > 0 ? got : 0] = '\0';
-	for (i = 0; i < sizeof words / sizeof words[0]; i++) {
-		size_t n = strlen(words[i].w);
-		const char *p = line;
-
-		while ((p = strstr(p, words[i].w))) {
-			if ((p == line || isspace((unsigned char)p[-1])) && (!p[n] || isspace((unsigned char)p[n])))
-				return words[i].r;
-			p += n;
-		}
-	}
-	return 0;
+	return ur_cmdline_y3506(line);
 }
 
 /* ROLE=host, ROLE=device or ROLE=demand in DEFAULTS, a line of its own
- * (rule.c), unless the kernel's line says otherwise (cmdline_role) */
+ * (rule.c), unless the kernel's line says a Y3506's (y3506_port) */
 static const char *read_fixed(void)
 {
 	ssize_t got;
@@ -297,13 +279,9 @@ static const char *read_fixed(void)
 	got = read(fd, defaults, sizeof defaults - 1);
 	close(fd);
 	defaults[got > 0 ? got : 0] = '\0';
-	switch (cmdline_role()) {
-	case 'p':
-		log_to_kernel("usbrole: zyusbrole=pin: the port follows its pin, not ROLE=\n");
-		return NULL;
-	case 'd':
-		log_to_kernel("usbrole: zyusbrole=demand: a device until USB Accessories asks for "
-		              "host, not ROLE=\n");
+	if (y3506_port()) {
+		log_to_kernel("usbrole: zyusbrole= on the kernel's line: a device until USB Accessories asks "
+		              "for host, not ROLE=\n");
 		demand.idle = "device";
 		demand.look = 1;
 		demand.bat_min = UR_BAT_MIN_MV;

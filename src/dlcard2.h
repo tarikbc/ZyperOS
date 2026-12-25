@@ -39,19 +39,20 @@ typedef struct dl_card2 {
 	int n;
 	struct {
 		char tag[8];           /* the system (systems.cfg's tag) */
-		char folder[LIB_NAME]; /* the folder its shelf reads on the second card */
-	} s[CFG_MAX_SYSTEMS];
+		char folder[LIB_NAME]; /* a folder its shelf reads on the second card */
+	} s[LIB_SHELF_FOLDERS];    /* a system's own first, then its siblings (src/library.h) */
 	/* Whether the card is still the one the run began with, in its slot,
 	 * with room to write; NULL for always (a check's card) */
 	bool (*there)(void);
 } dl_card2;
 
-/* The folder of system `tag` on the second card, NULL when it has none of
- * its games (or there is no second card) */
-static inline const char *dl_card2_folder(const dl_card2 *c, const char *tag)
+/* The `k`th folder of system `tag` on the second card, from 0, NULL past
+ * the last: at 0, when it has none of its games (or there is no second
+ * card) */
+static inline const char *dl_card2_folder(const dl_card2 *c, const char *tag, int k)
 {
 	for (int i = 0; c && c->root[0] && i < c->n; i++)
-		if (!strcmp(c->s[i].tag, tag)) return c->s[i].folder;
+		if (!strcmp(c->s[i].tag, tag) && k-- == 0) return c->s[i].folder;
 	return NULL;
 }
 
@@ -70,30 +71,72 @@ static inline bool dl_card2_twin_dir(const dl_card2 *c, const char *key, char *o
 }
 
 /* Whether `file`, a game's launch path in its folder, is in `twin` (a
- * dl_card2_twin_dir) too: the system card's copy is then the game, as the
- * library has it (card2_listing_read's on_system_card), and a run leaves
+ * dl_card2_twin_dir) too, or in a sibling of it: the system card's copy is
+ * then the game, as the library has it (card2_twin_folder), and a run leaves
  * the second card's out. "" or NULL: no copy anywhere. */
 static inline bool dl_card2_has_twin(const char *twin, const char *file)
 {
-	char p[LIB_PATH * 3];
+	const char *slash = twin ? strrchr(twin, '/') : NULL, *f;
+	char p[LIB_PATH * 3], home[LIB_NAME];
 	struct stat st;
 
-	return twin && twin[0] && snprintf(p, sizeof p, "%s/%s", twin, file) < (int)sizeof p && stat(p, &st) == 0;
+	if (!slash) return false;
+	lib_folder_home(slash + 1, home, sizeof home);
+	for (int k = 0; (f = lib_shelf_folder(home, slash + 1, k, NULL)); k++)
+		if (snprintf(p, sizeof p, "%.*s/%s/%s", (int)(slash - twin), twin, f, file) < (int)sizeof p &&
+		    stat(p, &st) == 0)
+			return true;
+	return false;
 }
 
-/* A listing of a second card's folder with the copies the system card has
- * too (dl_card2_has_twin) taken out, in place */
-static inline void dl_card2_drop_twins(game_list *l, const char *twin)
+/* The games of a folder's listing that are another folder's on the shelf,
+ * and so none of a run's or a count's there: on the second card, one the
+ * system card has too (`twin`, a dl_card2_twin_dir; "" on the system card);
+ * on either, one a folder of the same system before it has (`before`, `n` of
+ * them under the same root: src/library.h, "The folders of one shelf") */
+typedef struct dl_apart {
+	char twin[LIB_PATH];
+	const char *before[LIB_SIBS + 1];
+	int n;
+} dl_apart;
+
+/* For system `s`'s `k`th folder, on the second card with `c`, else on the
+ * system card; false when there is no way to say */
+static inline bool dl_apart_of(dl_apart *a, const system_cfg *s, const dl_card2 *c, int k)
+{
+	const char *f;
+
+	a->twin[0] = '\0';
+	a->n = 0;
+	if (c && !dl_card2_twin_dir(c, s->folder, a->twin, sizeof a->twin)) return false;
+	while (a->n < k && a->n <= LIB_SIBS &&
+	       (f = c ? dl_card2_folder(c, s->tag, a->n) : lib_shelf_folder(s->home, s->folder, a->n, NULL)))
+		a->before[a->n++] = f;
+	return true;
+}
+
+/* Those games taken out of the listing `l` of a folder under `root`, in
+ * place, `exts` its system's. No read for a system with one folder. */
+static inline void dl_apart_drop(game_list *l, const dl_apart *a, const char *root, const char *exts)
 {
 	int keep = 0;
 
-	if (!l || !twin || !twin[0]) return;
-	for (int k = 0; k < l->count; k++) {
-		if (dl_card2_has_twin(twin, l->items[k].file)) continue;
+	if (!l || !a) return;
+	for (int k = 0; k < l->count && a->twin[0]; k++) {
+		if (dl_card2_has_twin(a->twin, l->items[k].file)) continue;
 		if (keep != k) l->items[keep] = l->items[k];
 		keep++;
 	}
-	l->count = keep;
+	if (a->twin[0]) l->count = keep;
+	for (int k = 0; k < a->n && l->count > 0; k++) {
+		game_list b;
+		const game_list *had = &b;
+
+		memset(&b, 0, sizeof b);
+		lib_scan_listing(root, a->before[k], exts, &b);
+		lib_drop_doubles(l, &had, 1);
+		lib_free(&b);
+	}
 }
 
 #endif

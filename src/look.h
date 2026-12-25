@@ -14,7 +14,7 @@
  * From an accent and a tone this works out the whole theme - its surfaces,
  * its text, the accent's ink and the text on the accent - and holds every
  * text to 4.5:1 and every mark to 3:1 on what it is drawn on, as
- * tools/designdef.py holds the tokens (tools/look-check.c tries every
+ * design/tools/designdef.py holds the tokens (tools/look-check.c tries every
  * combination). The defaults give back the tokens exactly.
  *
  * The look that is on is the tables theme_at() returns (src/theme.h), so
@@ -38,17 +38,17 @@ typedef struct {
 } look;
 
 /* Highlight (2026-11-19, my picks in the focus lab): how the item in focus
- * is marked on the home and the shelves (DESIGN.md 3.5, 11.47). Bar, as it
- * ships: the item grows a little on a soft shadow, a short bar under it.
- * Border: a ring in the accent round it, a gap all round. Lift: it rises
- * higher on a deeper shadow. None: no mark; it grows and the others step
- * back. Menus keep their fill whatever it says. */
+ * is marked on the home and the shelves (DESIGN.md 3.5, 11.47). Bar: the
+ * item grows a little on a soft shadow, a short bar under it. Border: a
+ * ring in the accent round it, a gap all round. Lift, as it ships (Bar
+ * up to 1.1.2): it rises higher on a deeper shadow. None: no mark; it
+ * grows and the others step back. Menus keep their fill whatever it says. */
 enum { LOOK_FOCUS_BAR, LOOK_FOCUS_BORDER, LOOK_FOCUS_LIFT, LOOK_FOCUS_NONE, LOOK_FOCUSES };
 
 /* Folder Color's choices: System Colors, then the accents */
 #define LOOK_FOLDERS (DS_ACCENTS + 1)
 
-#define LOOK_DEFAULT ((look){ 0, { 0, 0 }, false, false, 0, LOOK_FOCUS_BAR })
+#define LOOK_DEFAULT ((look){ 0, { 0, 0 }, false, false, 0, LOOK_FOCUS_LIFT })
 
 /* The look that is on as one number, 0 to LOOK_IDS - 1: its accent, both
  * tones, its corners and its folders' color, what a card is painted with
@@ -88,9 +88,18 @@ bool look_zyper_off(void);
 int look_focus(void);
 
 /* Highlight's word as the database keeps it (look.focus): "bar", "border",
- * "lift" or "none"; NULL or a word from another release reads as Bar */
+ * "lift" or "none"; NULL or a word from another release reads as Lift */
 int look_focus_parse(const char *word);
 const char *look_focus_word(int focus);
+
+/* Keeps a new look: `put` once for each of the look's rows that `now` has
+ * otherwise than `was`, with its database key and word, and never for a row
+ * left alone. So a row the player never changed has no word on the card and
+ * follows what ZyperOS ships, whichever the others are. Up to 1.1.2 one row
+ * changed wrote all seven: a "bar" from then may be the player's or not, and
+ * is kept as theirs. */
+typedef void (*look_put)(void *ctx, const char *key, const char *word);
+void look_keep(const look *was, const look *now, look_put put, void *ctx);
 
 /* A folder's color as Folder Color has it: `system_rgb`, its system's own
  * (0xRRGGBB, or CFG_NO_COLOR, which the drawing gives its text-dim), with

@@ -134,6 +134,9 @@ bool db_game_title(db *d, const char *folder, const char *file, char *out, size_
  * column as stored; title_text it as db_game_title does, and an empty result
  * is no title. db_titles_load leaves `out` empty when it cannot read, which a
  * scan takes as no titles, as it took db_game_title's false. */
+/* db_titles_load's query, which the games table's index games_titles holds
+ * whole (db.c, games_schema): tools/db-check.c asks SQLite for its plan */
+#define DB_TITLES_SQL "SELECT file, title FROM games WHERE folder=? AND title<>'';"
 typedef struct { const char *file, *title; } db_title_row;
 typedef struct { db_title_row *rows; int n; } db_titles;
 bool db_titles_load(db *d, const char *folder, db_titles *out);
@@ -202,6 +205,13 @@ bool db_key_move(db *d, const char *from, const char *to);
  * then each write commits on its own, as without it. */
 bool db_begin(db *d);
 bool db_commit(db *d);
+/* The same, and on the card before db_commit_kept is back: for the few rows
+ * that a file's place depends on; `ok` false, or a card that does not take
+ * them, and none of them is. An fsync, so never for a setting. False
+ * while another thread has a transaction open: db_commit_kept is then not to
+ * be called, which would end that one. */
+bool db_begin_kept(db *d);
+bool db_commit_kept(db *d, bool ok);
 
 /* Inspectable without being editable. Nothing on the device can read a
  * database - there is no sqlite3 binary - and losing the ability to SEE what a

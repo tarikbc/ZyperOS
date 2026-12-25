@@ -54,9 +54,14 @@ typedef struct {
 
 /* The device's port: the default (platform_default.c) is its profile's
  * (usbport_of); desk mode's is the worn profile's with its stand-in cable;
- * the R36S's a host on demand on a board that boots with zyusbrole=demand
+ * the R36S's a host on demand on a board that boots with a Y3506's word
  * (src/device/r36s.c) */
 const usb_port *plat_usb_port(void);   /* optional: the profile's */
+/* Whether the kernel's line is a Y3506's: zyusbrole=demand, or
+ * zyusbrole=pin, which the boot.scr of a card made with 1.1.2 says for good
+ * (System Update never writes that file). As plastron's usbrole reads it
+ * (rule.h, ur_cmdline_y3506); check-usbhold holds the two to the same lines */
+bool usbport_line_demand(const char *line);
 struct device_profile;
 /* The port a profile's usb_port says (src/device/profile.h): a device
  * first, no peer of its own and no cable line for a profile that says
@@ -86,6 +91,26 @@ bool usbport_held(void);
  * request written whole with the parent's id, so usbrole keeps the port a
  * device all the way. Nothing on a port that nothing holds. */
 void usbport_hand_over(void);
+/* SSH over USB (Developer Mode's switch, src/devmode.h): the port kept for a
+ * computer while the handheld is on, not only while a screen holds it. The
+ * request is written with the id of the process that started this launcher
+ * (launch.sh), which lives from the start to the power-off, so the port stays
+ * a device through a port (the launcher leaves for it), a launcher's restart
+ * and a crash; a power-off empties /run, and the next start keeps it again
+ * from the setting. A screen's hold and let-go (usbport_hold) change nothing
+ * while it is kept; Flash Drive's hand-over (usbport_hand_over) still hands
+ * it on, and usbdrive lets it go at its end, and the launcher that comes
+ * after keeps it again. Off: let go, unless a screen holds it now (then that
+ * hold stays, by this launcher's id). Nothing on a port that is not a host by
+ * default: the Pixel 2's is a device already. Said in the log. */
+void usbport_keep(bool on);
+/* Whether the port is kept for SSH over USB now */
+bool usbport_kept(void);
+/* At the launcher's start, before usbport_reset: the hold launch.sh's id
+ * has on the port (SSH over USB, kept by a launcher before this one) taken
+ * as this launcher's own, so a restart does not make the port a host for a
+ * moment. True when there was one. */
+bool usbport_keep_found(void);
 /* Whether File Transfer over the cable asks Web Portal or Flash Drive, the
  * question MENU's row asks elsewhere (DESIGN.md 11.18), in its way in's
  * place: on a port that is a host by default, or a host on demand with a

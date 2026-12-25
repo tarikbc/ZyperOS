@@ -1,6 +1,6 @@
 {
  "About ZyperOS: The Name, People and Music": "ZyperOS 소개: 이름, 사람들, 음악",
- "Meet Zyper, find the ZyperOS source and community, and read the credits for the code, music and original artwork.": "Zyper를 만나 보고, ZyperOS의 소스와 커뮤니티를 찾아 보고, 코드, 음악, 오리지널 아트워크의 제작자 정보를 확인하세요.",
+ "Meet Zyper, find the ZyperOS source and community, and read the credits for the code, music and artwork.": "Zyper를 만나 보고, ZyperOS의 소스와 커뮤니티를 찾아 보고, 코드, 음악, 아트워크의 제작자 정보를 확인하세요.",
  "The dog behind the name, the people behind the software, and the music in your pocket.": "이름 속의 강아지, 소프트웨어를 만든 사람들, 주머니 속의 음악.",
  "About ZyperOS": "ZyperOS 소개",
  "ZyperOS is free software for retro handhelds: the TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S, the R36S, its clone boards, the R36S Plus, the R36H and the R36XX, the GKD Pixel 2, the Powkiddy RGB20S, the BatleXP G350 and the R46H. It brings games, music, books and videos to one small handheld.": "ZyperOS는 레트로 휴대용 게임기를 위한 무료 소프트웨어예요. TrimUI Brick, Brick Pro, Smart Pro, Smart Pro S, R36S와 클론 보드, R36S Plus, R36H, R36XX, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350, R46H에서 돌아가요. 작은 게임기 하나에 게임, 음악, 책, 영상을 담아 줘요.",
@@ -25,7 +25,7 @@
  "<a href=\"https://opengameart.org/content/minimalworldsii-game-boy-style-album\">Starfall Island</a> by John Oestmann, from <em>minimal_worlds_ii</em>.": "John Oestmann의 <a href=\"https://opengameart.org/content/minimalworldsii-game-boy-style-album\">Starfall Island</a>, 앨범 <em>minimal_worlds_ii</em>에 실린 곡이에요.",
  "<a href=\"https://opengameart.org/content/napping-on-a-cloud\">Napping on a Cloud</a> by congusbongus.": "congusbongus의 <a href=\"https://opengameart.org/content/napping-on-a-cloud\">Napping on a Cloud</a>.",
  "<a href=\"https://opengameart.org/content/bossa-nova\">Bossa Nova</a> by Joth.": "Joth의 <a href=\"https://opengameart.org/content/bossa-nova\">Bossa Nova</a>.",
- "The preview sleeves are original website illustrations. They are not the artists' official album covers. The <a href=\"/blog/gkd-pixel-2-music-video/\">music guide</a> explains how to add your own albums.": "미리 듣기의 슬리브는 웹사이트용으로 새로 그린 일러스트예요. 아티스트의 공식 앨범 커버가 아니에요. 나만의 앨범을 추가하는 방법은 <a href=\"/blog/gkd-pixel-2-music-video/\">음악 가이드</a>에 있어요.",
+ "The preview sleeves are original website illustrations. They are not the artists' official album covers. The <a href=\"/blog/zyperos-music-video/\">music guide</a> explains how to add your own albums.": "미리 듣기의 슬리브는 웹사이트용으로 새로 그린 일러스트예요. 아티스트의 공식 앨범 커버가 아니에요. 나만의 앨범을 추가하는 방법은 <a href=\"/blog/zyperos-music-video/\">음악 가이드</a>에 있어요.",
  "Support": "후원",
  "ZyperOS is free for everyone. An optional <a href=\"/tip/\">one-time tip</a> helps me continue the work. It unlocks no extra features.": "ZyperOS는 누구나 무료로 쓸 수 있어요. 선택 사항인 <a href=\"/tip/\">일회성 팁</a>은 제가 작업을 이어 가는 데 도움이 돼요. 추가 기능이 열리지는 않아요.",
  "Stripe processes the payment for Caramanico, my business in Italy. It is a tip, not a charitable donation.": "결제는 Stripe가 이탈리아에 있는 제 사업체 Caramanico를 위해 처리해요. 팁이지, 자선 기부가 아니에요.",

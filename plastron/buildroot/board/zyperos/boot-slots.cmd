@@ -1,7 +1,15 @@
-load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image
+# zy_files: both of this slot's files were read. With one missing, what is in
+# memory there is the last one read, which start-tries.cmd's next try could
+# take for this slot's: the other slot's kernel on this slot's root.
+setenv zy_files
+if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image; then setenv zy_files 1; fi
 if test -n "${zy_dtb}"; then
-	load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/${zy_dtb}
 	setenv zy_fdt ${fdt_addr_r}
+	if load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/${zy_dtb}; then
+		echo "boot: slot ${slot}, ${zy_dtb}"
+	else
+		setenv zy_files
+	fi
 else
 	setenv zy_fdt ${fdtcontroladdr}
 fi
@@ -21,4 +29,6 @@ if test "${zy_charge}" = "1"; then setenv zy_charge_arg zycharge=1; fi
 setenv zy_reset_arg
 if test -n "${zy_reset}"; then setenv zy_reset_arg zyreset=${zy_reset}; fi
 setenv bootargs "root=${zy_root}${zy_part} ${zy_args} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme} ${zy_charge_arg} ${zy_test} ${zy_reset_arg}"
-booti ${kernel_addr_r} - ${zy_fdt}
+if test -n "${zy_files}"; then
+	booti ${kernel_addr_r} - ${zy_fdt}
+fi

@@ -54,7 +54,7 @@
  "Memory speed": "Tốc độ bộ nhớ",
  "[yes] 528 MHz, the speed its own firmware uses": "[yes] 528 MHz, tốc độ firmware gốc của nó dùng",
  "Wi-Fi": "Wi-Fi",
- "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">which adapters</a>)": "[yes] Hầu hết các bo không có sẵn: bộ thu Wi-Fi USB ở cổng OTG, qua đầu chuyển USB-C sang USB-A, cho máy Wi-Fi, Truyền tệp qua Wi-Fi và, nếu bộ thu tạo được, hotspot riêng (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">bộ thu nào</a>)",
+ "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/zyperos-wifi-adapter/\">which adapters</a>)": "[yes] Hầu hết các bo không có sẵn: bộ thu Wi-Fi USB ở cổng OTG, qua đầu chuyển USB-C sang USB-A, cho máy Wi-Fi, Truyền tệp qua Wi-Fi và, nếu bộ thu tạo được, hotspot riêng (<a href=\"/blog/zyperos-wifi-adapter/\">bộ thu nào</a>)",
  "Bluetooth": "Bluetooth",
  "[no] None built in": "[no] Không có sẵn",
  "PortMaster's ports": "Port của PortMaster",
@@ -88,5 +88,5 @@
  "<strong>The screen stays black:</strong> pick another board in ZyperOS Installer and install again. On a computer, <code>r36s-boot.txt</code> on the card's <strong>R36SBOOT</strong> drive also picks the screen, and its first lines say how.": "<strong>Màn hình vẫn đen:</strong> chọn bo khác trong ZyperOS Installer và cài lại. Trên máy tính, <code>r36s-boot.txt</code> trên ổ <strong>R36SBOOT</strong> của thẻ cũng chọn màn hình, và những dòng đầu của nó chỉ cách làm.",
  "<strong>The first start stops:</strong> wait a minute. The card records setup details in <code>zyperos-setup.txt</code> on its <strong>R36SBOOT</strong> drive. Keep that file when you ask for help on <a href=\"https://discord.gg/Ust8sE22Tm\">the ZyperOS Discord</a>.": "<strong>Lần khởi động đầu bị dừng:</strong> chờ một phút. Thẻ ghi chi tiết thiết lập vào <code>zyperos-setup.txt</code> trên ổ <strong>R36SBOOT</strong> của nó. Hãy giữ tệp đó khi bạn nhờ giúp trên <a href=\"https://discord.gg/Ust8sE22Tm\">Discord của ZyperOS</a>.",
  "<strong>To go back to the R36S's own system,</strong> turn it off and put its original card in <strong>TF1-OS</strong>.": "<strong>Để quay về hệ thống gốc của R36S,</strong> tắt máy và cắm thẻ gốc vào <strong>TF1-OS</strong>.",
- "Sylver and moroboshi69 tested the R36S test cards with me on the ZyperOS Discord, and their logs showed me what to fix. Thank you both.": "Sylver và moroboshi69 đã cùng tôi thử các thẻ thử nghiệm R36S trên Discord của ZyperOS, và nhật ký của họ cho tôi thấy cần sửa gì. Cảm ơn cả hai."
+ "Sylver and Sean tested the R36S test cards with me on the ZyperOS Discord, and their logs showed me what to fix. Thank you both.": "Sylver và Sean đã cùng tôi thử các thẻ thử nghiệm R36S trên Discord của ZyperOS, và nhật ký của họ cho tôi thấy cần sửa gì. Cảm ơn cả hai."
 }

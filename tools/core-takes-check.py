@@ -15,7 +15,7 @@ zip's largest file, as Diatom stages it.
 
 The real host launcher, a card with the Dreamcast's and the PC Engine's
 rows from config/systems.cfg and one test shelf of two stand-in cores, and a stand-in
-Diatom that writes what it was given (as check-lateskip-launch's does): each
+Diatom that writes what it was given (it answers nothing): each
 game started by ZYPEROS_AUTOLAUNCH, and the core read from the launcher's own
 "launch: <folder>/<file> on <core>" line.
 
@@ -75,7 +75,7 @@ def card():
             rows.append(line)
     rows += TEST
     (OUT / 'root/systems.cfg').write_text('\n'.join(rows) + '\n')
-    (OUT / 'root/system-icons').symlink_to(ROOT / 'res/system-icons', target_is_directory=True)
+    (OUT / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
     (OUT / 'root/diatom').write_text(DIATOM)
     (OUT / 'root/diatom').chmod(0o755)
     for core in ('flycast2021', 'mednafen_pce_fast', 'mednafen_supergrafx', 'takes_one', 'takes_two'):
@@ -106,7 +106,7 @@ def card():
                         'SDL_RENDER_DRIVER': 'software', 'ZYPEROS_ROOT': str(OUT / 'root'),
                         'ZYPEROS_CARD': str(OUT), 'ZYPEROS_ROMS': str(OUT / 'Roms'),
                         'ZYPEROS_USERDATA': str(OUT / 'userdata'), 'ZYPEROS_SHARED': str(OUT / 'shared'),
-                        'ZYPEROS_WEB': str(OUT), 'ZYPEROS_FONT': str(ROOT / 'res/fonts/menu.ttf'),
+                        'ZYPEROS_WEB': str(OUT), 'ZYPEROS_FONT': str(ROOT / 'design/fonts/menu.ttf'),
                         'ZYPEROS_DIATOM_SOCKET': str(OUT / 'none.sock'),
                         'ZYPEROS_FLAG_DIR': str(OUT / 'flags')}
     env.pop('ZYPEROS_AUTOLAUNCH', None)

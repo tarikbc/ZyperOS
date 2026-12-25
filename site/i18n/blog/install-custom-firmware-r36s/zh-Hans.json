@@ -54,7 +54,7 @@
  "Memory speed": "内存速度",
  "[yes] 528 MHz, the speed its own firmware uses": "[yes] 528 MHz，是它自己固件使用的速度",
  "Wi-Fi": "Wi-Fi",
- "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">which adapters</a>)": "[yes] 大多数主板没有内置：OTG 口通过 USB-C 转 USB-A 转接头接 USB Wi-Fi 网卡，就有 Wi-Fi、Wi-Fi 文件传输，如果网卡能建热点，还有它自己的热点（<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">哪些网卡</a>）",
+ "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/zyperos-wifi-adapter/\">which adapters</a>)": "[yes] 大多数主板没有内置：OTG 口通过 USB-C 转 USB-A 转接头接 USB Wi-Fi 网卡，就有 Wi-Fi、Wi-Fi 文件传输，如果网卡能建热点，还有它自己的热点（<a href=\"/blog/zyperos-wifi-adapter/\">哪些网卡</a>）",
  "Bluetooth": "蓝牙",
  "[no] None built in": "[no] 没有内置",
  "PortMaster's ports": "PortMaster 的移植游戏",
@@ -88,5 +88,5 @@
  "<strong>The screen stays black:</strong> pick another board in ZyperOS Installer and install again. On a computer, <code>r36s-boot.txt</code> on the card's <strong>R36SBOOT</strong> drive also picks the screen, and its first lines say how.": "<strong>屏幕一直黑着：</strong>在 ZyperOS Installer 里换一个主板，重新安装。在电脑上，卡的 <strong>R36SBOOT</strong> 盘里的 <code>r36s-boot.txt</code> 也能选择屏幕，它的前几行说明了怎么做。",
  "<strong>The first start stops:</strong> wait a minute. The card records setup details in <code>zyperos-setup.txt</code> on its <strong>R36SBOOT</strong> drive. Keep that file when you ask for help on <a href=\"https://discord.gg/Ust8sE22Tm\">the ZyperOS Discord</a>.": "<strong>首次启动停住了：</strong>等一分钟。卡会把设置细节记录在它的 <strong>R36SBOOT</strong> 盘里的 <code>zyperos-setup.txt</code> 中。到 <a href=\"https://discord.gg/Ust8sE22Tm\">ZyperOS Discord</a> 求助时请保留这个文件。",
  "<strong>To go back to the R36S's own system,</strong> turn it off and put its original card in <strong>TF1-OS</strong>.": "<strong>想回到 R36S 自己的系统，</strong>关掉它，把原来的卡放进 <strong>TF1-OS</strong>。",
- "Sylver and moroboshi69 tested the R36S test cards with me on the ZyperOS Discord, and their logs showed me what to fix. Thank you both.": "Sylver 和 moroboshi69 在 ZyperOS Discord 上和我一起测试了 R36S 的测试卡，他们的日志让我知道了哪里要修。谢谢你们两位。"
+ "Sylver and Sean tested the R36S test cards with me on the ZyperOS Discord, and their logs showed me what to fix. Thank you both.": "Sylver 和 Sean 在 ZyperOS Discord 上和我一起测试了 R36S 的测试卡，他们的日志让我知道了哪里要修。谢谢你们两位。"
 }

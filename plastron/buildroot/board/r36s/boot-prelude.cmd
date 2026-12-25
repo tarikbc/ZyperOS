@@ -7,6 +7,9 @@
 # a test card").
 setenv kernel_addr_r 0x02200000
 setenv zy_root /dev/mmcblk0p
+# When neither slot starts (board/zyperos/start-refused.cmd): off, as
+# board/px2/boot-prelude.cmd says
+setenv zy_off 'mw.l ff18001c 7f; mw.l ff180000 9; echo boot: off; mw.l ff180100 21f440; mw.l ff180000 1; mw.l ff180010 3; md.l ff18001c 1; md.l ff18001c 1; md.l ff18001c 1; mw.l ff180000 11'
 setenv zy_dtb rk3326-gameconsole-r36s-zyperos.dtb
 # ROCKNIX's way for the R36S's other panels: an overlay on the boot
 # partition, applied over the device tree when it is there
@@ -28,7 +31,8 @@ setenv zy_args "rootfstype=squashfs ro rootwait console=ttyS2,1500000 console=tt
 # emptied first, so only a line on the card names a handheld.
 setenv zy_handheld
 # zy_board_id, the board ZyperOS Installer made the card for, is the card's
-# alone too (boot-slots.cmd passes it on for MENU > About > Report a Bug)
+# alone too (boot-slots.cmd passes it on for MENU > About > Report a Bug,
+# and zy_own_board below reads it)
 setenv zy_board_id
 if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /r36s-boot.txt; then
 	env import -t ${kernel_addr_r} ${filesize}
@@ -109,6 +113,15 @@ setenv zy_panel_default 4
 # board-r46h.dtbo and board-r46hv22.dtbo give the R46H's motor to its
 # joypad, and the V22's battery its numbers ("The R46H"). Read from
 # r36s-boot.txt above.
+# zy_own_board: the parts a board always has, by the id the card names it
+# with (zy_board_id), overlays/board-ID.dtbo as above, laid before zy_board's,
+# so a motor added to the board (zy_board=motor) keeps both. The R36S-V30's
+# Wi-Fi chip is powered by the RK817's LDO9 (board-v30.dtbo;
+# docs/devices/r36s.md, "The R36S-V30's Wi-Fi").
+setenv zy_own_board
+if test "${zy_board_id}" = "v30"; then
+	setenv zy_own_board v30
+fi
 # zy_light=ID: the colour of a genuine board's light with its line low,
 # overlays/light-ID.dtbo (green or blue), laid after zy_board's
 # (boot-slots.cmd). The light is one GPIO, red high and green or blue low
@@ -142,6 +155,7 @@ if test -n "${zy_clone}"; then
 	setenv zy_overlay overlays/clone-${zy_clone}.dtbo
 	setenv zy_panel_default
 	setenv zy_board
+	setenv zy_own_board
 	setenv zy_light
 	setenv zy_handheld
 	if test -z "${zy_audio}"; then
@@ -172,6 +186,9 @@ fi
 if test "${zy_clone}" = "ss2548"; then
 	setenv zy_dtb rk3326-gameconsole-r36s-y3506-zyperos.dtb
 fi
+if test "${zy_clone}" = "ssv06"; then
+	setenv zy_dtb rk3326-gameconsole-r36s-y3506-zyperos.dtb
+fi
 # And a Y3506's USB port is a host only when the player asks for it
 # (zyusbrole=demand, package/usbrole; MENU > USB Accessories), where every
 # other R36S board's is a host for good (etc/default/usbrole, ROLE=host).
@@ -182,8 +199,9 @@ fi
 # its ID pin, as 1.1.2 did: the pin stays high with an OTG adapter in, so no
 # accessory was ever powered (a Y3506_V05_20251215 2601 on 1.1.2, an
 # RTL8188FU on an A-to-C adapter: pin 0 with it in; Board #243, a V04 2548).
-# An accessory in at power-on keeps its power: the port is a host until
-# usbrole starts, and usbrole keeps one it finds on the bus.
+# An accessory in at power-on is found by usbrole's own look at its start
+# (rule.h's ur_demand_start). A card of 1.1.2 says zyusbrole=pin here and keeps
+# its boot.scr, so usbrole and the launcher take that word for this one.
 if test "${zy_dtb}" = "rk3326-gameconsole-r36s-y3506-zyperos.dtb"; then
 	setenv zy_args "${zy_args} zyusbrole=demand"
 fi

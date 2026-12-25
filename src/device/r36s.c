@@ -38,24 +38,22 @@
 #define RK_DC_ONLINE     "/sys/class/power_supply/dc-charger/online"
 #define RK_LEVELS_H      "r36s_levels.h"
 #define RK_JACK          0
+#define RK_DC_ENDS_OFF   1
 
 #include "pixel2.c"
-
-#include <ctype.h>
 
 /* ---- the OTG port ---------------------------------------------------------
  *
  * A USB host by default, its policy in its profile (r36s_profile.c's
- * usb_port, src/usbport.h's usbport_of), but on a board that boots with
- * zyusbrole=demand (one printed Y3506, board/r36s/boot-prelude.cmd): usbrole
- * keeps that port a device until the player asks for host, as on the
+ * usb_port, src/usbport.h's usbport_of), but on a board that boots with a
+ * Y3506's word for it (usbport_line_demand; board/r36s/boot-prelude.cmd):
+ * usbrole keeps that port a device until the player asks for host, as on the
  * BatleXP G350, so its port is that kind (host_demand) and MENU > USB
  * Accessories turns it Off and On. Read once from the kernel's line
  * (ZYPEROS_CMDLINE_FILE in the checks, as plat_profile_boot reads it). */
 static bool r36s_port_demand(void)
 {
 	static int demand = -1;
-	static const char word[] = "zyusbrole=demand";
 	const char *path = getenv("ZYPEROS_CMDLINE_FILE");
 	char line[4096];
 	FILE *f;
@@ -63,22 +61,10 @@ static bool r36s_port_demand(void)
 	if (demand >= 0) return demand;
 	demand = 0;
 	if ((f = fopen(path ? path : "/proc/cmdline", "r"))) {
-		if (fgets(line, sizeof line, f)) {
-			const char *p = line;
-
-			while ((p = strstr(p, word))) {
-				char after = p[sizeof word - 1];
-
-				if ((p == line || isspace((unsigned char)p[-1])) && (!after || isspace((unsigned char)after))) {
-					demand = 1;
-					break;
-				}
-				p += sizeof word - 1;
-			}
-		}
+		demand = fgets(line, sizeof line, f) && usbport_line_demand(line);
 		fclose(f);
 	}
-	if (demand) fprintf(stderr, "usb: zyusbrole=demand: the port a host only for USB Accessories\n");
+	if (demand) fprintf(stderr, "usb: zyusbrole=: the port a host only for USB Accessories\n");
 	return demand;
 }
 

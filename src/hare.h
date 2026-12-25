@@ -65,6 +65,21 @@ void hare_stop(void);
  * download should be called. Unset, the route answers that there are none. */
 void hare_set_logs(bool (*pack)(char *path, size_t pn, char *name, size_t nn));
 
+/* Report a Bug's logs on the card (src/reportsend.h's reportsend_save): the
+ * page sends them to the Board through the computer's internet and opens the
+ * form the handheld's code opens, with them. `info` fills in the pack's
+ * path, size and time, the code's link and the Board's address, false with
+ * none on the card; `sent` removes them once the Board has them. Unset, the
+ * page shows nothing of it. */
+typedef struct {
+	char      path[512];     /* the pack, on the card */
+	char      link[400];     /* the link the code had, with no ticket */
+	char      board[160];    /* the Board's address: its tickets are under it */
+	long      bytes;
+	long long when;          /* when it was saved */
+} hare_report;
+void hare_set_report(bool (*info)(hare_report *out), void (*sent)(void));
+
 /* Called with a folder's absolute path just before it is deleted with
  * everything in it, so the launcher can stop MP4 if it is playing a file in
  * there. Unset, nothing is told. */
@@ -132,6 +147,23 @@ typedef char *(*hare_sgdb_fn)(int op, const char *body, size_t n, size_t *len,
                               char *why, size_t wn);
 void hare_set_sgdb(hare_sgdb_fn fn);
 
+/* A private network's sign-in (src/mesh_screen.c): its token is long, and is
+ * pasted on a phone instead of typed on the handheld.
+ *
+ *   GET  /mesh             the page, and at / too
+ *   POST /api/mesh/token   with no PIN only when it is sealed (meshseal.h);
+ *                          the body the token as pasted: 200, or 400 with the
+ *                          reason in words
+ *   GET  /api/mesh         {"state":"..."}: how the sign-in goes, the hook's word
+ *
+ * hare_only_mesh(true) from before hare_start until after hare_stop: the
+ * server then answers these, the page's own files and the PIN, and nothing of
+ * the card. Out of it none of them is there. The token is a credential, as
+ * the key above is: wiped once the hook has it, never logged, never said
+ * back. The hooks run on the thread that polls. */
+void hare_set_mesh(bool (*token)(const char *text, char *why, size_t n), const char *(*state)(void));
+void hare_only_mesh(bool only);
+
 /* The hotspot's address while the handheld is its own network (hotspot.h),
  * or NULL. Set, a request for any other host is answered with a redirect to
  * the page: that is a phone's internet check, and the redirect is what opens
@@ -167,7 +199,7 @@ void hare_set_folder_color(unsigned (*color)(const char *folder));
 void hare_set_folder_icon(const char *(*icon)(const char *folder));
 
 /* Where those pictures are: <dir>/<KEY>-still.png, the shelf's own
- * (res/system-icons), served to a signed-in browser as /icons/<KEY>.png.
+ * (design/systems/system-icons), served to a signed-in browser as /icons/<KEY>.png.
  * NULL or unset serves none. */
 void hare_set_icons(const char *dir);
 

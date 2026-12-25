@@ -1,6 +1,6 @@
 {
  "About ZyperOS: The Name, People and Music": "ZyperOS について：名前の由来、関わった人、音楽",
- "Meet Zyper, find the ZyperOS source and community, and read the credits for the code, music and original artwork.": "マスコットの Zyper の紹介、ZyperOS のソースコードとコミュニティ、コード、音楽、オリジナルアートワークのクレジット。",
+ "Meet Zyper, find the ZyperOS source and community, and read the credits for the code, music and artwork.": "マスコットの Zyper の紹介、ZyperOS のソースコードとコミュニティ、コード、音楽、アートワークのクレジット。",
  "The dog behind the name, the people behind the software, and the music in your pocket.": "名前の由来の犬、ソフトウェアを支える人たち、ポケットの中の音楽。",
  "About ZyperOS": "ZyperOS について",
  "ZyperOS is free software for retro handhelds: the TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S, the R36S, its clone boards, the R36S Plus, the R36H and the R36XX, the GKD Pixel 2, the Powkiddy RGB20S, the BatleXP G350 and the R46H. It brings games, music, books and videos to one small handheld.": "ZyperOS は、レトロ携帯ゲーム機向けの無料ソフトウェアです。対応機種は、TrimUI Brick、Brick Pro、Smart Pro、Smart Pro S、R36S とそのクローンボード、R36S Plus、R36H、R36XX、GKD Pixel 2、Powkiddy RGB20S、BatleXP G350、R46H。ゲーム、音楽、本、動画を、小さな 1 台の携帯ゲーム機に集めます。",
@@ -25,7 +25,7 @@
  "<a href=\"https://opengameart.org/content/minimalworldsii-game-boy-style-album\">Starfall Island</a> by John Oestmann, from <em>minimal_worlds_ii</em>.": "<a href=\"https://opengameart.org/content/minimalworldsii-game-boy-style-album\">Starfall Island</a>、John Oestmann さん。<em>minimal_worlds_ii</em> から。",
  "<a href=\"https://opengameart.org/content/napping-on-a-cloud\">Napping on a Cloud</a> by congusbongus.": "<a href=\"https://opengameart.org/content/napping-on-a-cloud\">Napping on a Cloud</a>、congusbongus さん。",
  "<a href=\"https://opengameart.org/content/bossa-nova\">Bossa Nova</a> by Joth.": "<a href=\"https://opengameart.org/content/bossa-nova\">Bossa Nova</a>、Joth さん。",
- "The preview sleeves are original website illustrations. They are not the artists' official album covers. The <a href=\"/blog/gkd-pixel-2-music-video/\">music guide</a> explains how to add your own albums.": "試聴のスリーブは、ウェブサイト用に描いたオリジナルのイラストです。アーティストの公式アルバムカバーではありません。自分のアルバムを追加する方法は、<a href=\"/blog/gkd-pixel-2-music-video/\">音楽ガイド</a>で説明しています。",
+ "The preview sleeves are original website illustrations. They are not the artists' official album covers. The <a href=\"/blog/zyperos-music-video/\">music guide</a> explains how to add your own albums.": "試聴のスリーブは、ウェブサイト用に描いたオリジナルのイラストです。アーティストの公式アルバムカバーではありません。自分のアルバムを追加する方法は、<a href=\"/blog/zyperos-music-video/\">音楽ガイド</a>で説明しています。",
  "Support": "サポート",
  "ZyperOS is free for everyone. An optional <a href=\"/tip/\">one-time tip</a> helps me continue the work. It unlocks no extra features.": "ZyperOS は誰でも無料で使えます。任意の<a href=\"/tip/\">1 回限りのチップ</a>は、私が開発を続ける助けになります。追加機能が使えるようになることはありません。",
  "Stripe processes the payment for Caramanico, my business in Italy. It is a tip, not a charitable donation.": "支払いは、イタリアにある私の事業 Caramanico のために Stripe が処理します。チップであり、慈善目的の寄付ではありません。",

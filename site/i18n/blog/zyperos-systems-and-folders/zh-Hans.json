@@ -10,8 +10,8 @@
  "Find your system in the table below.": "在下面的表里找到你的系统。",
  "Copy the game into that system's folder under <code>Roms/</code>.": "把游戏复制到 <code>Roms/</code> 下该系统的文件夹里。",
  "Check that its file type matches the table.": "检查它的文件类型是否与表中一致。",
- "Add any required files from the <a href=\"/blog/gkd-pixel-2-bios-files/\">BIOS guide</a>.": "把 <a href=\"/blog/gkd-pixel-2-bios-files/\">BIOS 指南</a>里要求的文件都加上。",
- "The <a href=\"/blog/add-games-gkd-pixel-2/\">adding games guide</a> explains card readers, USB and Wi-Fi transfers. An empty system stays hidden on the home screen.": "<a href=\"/blog/add-games-gkd-pixel-2/\">添加游戏指南</a>介绍了读卡器、USB 和 Wi-Fi 传输。没有游戏的系统会在主屏幕上保持隐藏。",
+ "Add any required files from the <a href=\"/blog/zyperos-bios-files/\">BIOS guide</a>.": "把 <a href=\"/blog/zyperos-bios-files/\">BIOS 指南</a>里要求的文件都加上。",
+ "The <a href=\"/blog/zyperos-add-games/\">adding games guide</a> explains card readers, USB and Wi-Fi transfers. An empty system stays hidden on the home screen.": "<a href=\"/blog/zyperos-add-games/\">添加游戏指南</a>介绍了读卡器、USB 和 Wi-Fi 传输。没有游戏的系统会在主屏幕上保持隐藏。",
  "Full system table": "完整系统表",
  "Folder names appear exactly as ZyperOS uses them. On a narrow screen, scroll the table sideways to see the file types and emulator.": "文件夹名称与 ZyperOS 使用的完全一致。在窄屏幕上，请把表格左右滚动，查看文件类型和模拟器。",
  "System folders, file types and emulators. Scrolls sideways.": "系统文件夹、文件类型和模拟器。可左右滚动。",
@@ -199,7 +199,7 @@
  "<strong>TIC-80:</strong> use <code>.tic</code> files or PNG cart images. Its saved game data works, but its core has no save states.": "<strong>TIC-80：</strong>使用 <code>.tic</code> 文件或 PNG 卡带图片。它的游戏存档数据可用，但它的核心没有即时存档。",
  "<strong>SuperGrafx:</strong> put <code>.sgx</code> games, zipped or not, on the TurboGrafx-16 shelf. They always start on Beetle SuperGrafx, as Beetle PCE Fast has no SuperGrafx.": "<strong>SuperGrafx：</strong>把 <code>.sgx</code> 游戏（压缩或不压缩都行）放进 TurboGrafx-16 游戏列表。它们总是在 Beetle SuperGrafx 上启动，因为 Beetle PCE Fast 不支持 SuperGrafx。",
  "<strong>PSP:</strong> use one of the four file types in the table. PPSSPP needs no separate BIOS. Its game saves use <code>Saves/PSP/SAVEDATA</code>.": "<strong>PSP：</strong>使用表里四种文件类型之一。PPSSPP 不需要单独的 BIOS。它的游戏存档使用 <code>Saves/PSP/SAVEDATA</code>。",
- "<strong>Ports:</strong> the <code>.sh</code> launcher goes directly in <code>Roms/Ports</code>, with the port's data folder beside it. Follow the <a href=\"/blog/portmaster-gkd-pixel-2/\">PortMaster guide</a> for installation.": "<strong>Ports：</strong><code>.sh</code> 启动脚本直接放在 <code>Roms/Ports</code> 里，该移植游戏的数据文件夹放在它旁边。安装请参照 <a href=\"/blog/portmaster-gkd-pixel-2/\">PortMaster 指南</a>。",
+ "<strong>Ports:</strong> the <code>.sh</code> launcher goes directly in <code>Roms/Ports</code>, with the port's data folder beside it. Follow the <a href=\"/blog/zyperos-portmaster/\">PortMaster guide</a> for installation.": "<strong>Ports：</strong><code>.sh</code> 启动脚本直接放在 <code>Roms/Ports</code> 里，该移植游戏的数据文件夹放在它旁边。安装请参照 <a href=\"/blog/zyperos-portmaster/\">PortMaster 指南</a>。",
  "Doom games and mods": "Doom 游戏和模组",
  "An IWAD contains a complete game. Put it in <code>Roms/Doom</code>. A PWAD contains a mod and needs its base IWAD beside it.": "IWAD 包含一个完整的游戏。把它放进 <code>Roms/Doom</code>。PWAD 包含一个模组，需要它的基础 IWAD 放在旁边。",
  "To choose a specific IWAD or load several mods, create an <code>.m3u</code> file. Put the IWAD first, then one mod per line:": "要选择特定的 IWAD 或加载多个模组，请创建一个 <code>.m3u</code> 文件。先放 IWAD，然后每行一个模组：",
@@ -207,6 +207,6 @@
  "Use folders from another system": "使用来自其他系统的文件夹",
  "ZyperOS also accepts EmulationStation folder names, such as <code>gba</code>, <code>nds</code>, <code>psx</code> and <code>megadrive</code>. Copy those system folders into <code>Roms/</code>.": "ZyperOS 也接受 EmulationStation 的文件夹名，例如 <code>gba</code>、<code>nds</code>、<code>psx</code> 和 <code>megadrive</code>。把这些系统文件夹复制到 <code>Roms/</code> 里。",
  "Each system reads one folder. ZyperOS uses its normal folder when that folder contains a game. Otherwise, it uses the accepted alternate folder with the most games. It does not combine both folders into one shelf.": "每个系统读取一个文件夹。当它的常规文件夹里有游戏时，ZyperOS 使用常规文件夹。否则，它使用游戏最多的那个可接受的备用文件夹。它不会把两个文件夹合并成一个游戏列表。",
- "Put games for one system together if you want them on one shelf. The <a href=\"/blog/add-games-gkd-pixel-2/#my-games-do-not-show-up\">missing games checks</a> cover rescanning and file types.": "如果你想让同一个系统的游戏出现在一个游戏列表里，就把它们放在一起。<a href=\"/blog/add-games-gkd-pixel-2/#my-games-do-not-show-up\">游戏缺失检查</a>介绍了重新扫描和文件类型。",
+ "Put games for one system together if you want them on one shelf. The <a href=\"/blog/zyperos-add-games/#my-games-do-not-show-up\">missing games checks</a> cover rescanning and file types.": "如果你想让同一个系统的游戏出现在一个游戏列表里，就把它们放在一起。<a href=\"/blog/zyperos-add-games/#my-games-do-not-show-up\">游戏缺失检查</a>介绍了重新扫描和文件类型。",
  "Folder names and file types follow the ZyperOS 1.1.2 system configuration. Emulator names and special format notes follow its user documentation.": "文件夹名称和文件类型依据 ZyperOS 1.1.2 的系统配置。模拟器名称和特殊格式的说明依据它的用户文档。"
 }

@@ -14,6 +14,7 @@
 #include "i18n.h"
 #include "menumotion.h"
 #include "panel.h"
+#include "scraper_screen.h"
 #include "shelfbuild.h"
 #include "shots.h"
 #include "snaps.h"
@@ -55,7 +56,7 @@ enum {
 	SR_ART, SR_STATES, SR_DSCOPIES, SR_SYSTEM, SR_VIDEOS, SR_MUSIC, SR_BOOKS, SR_BIOS, SR_ZYPEROS,
 	SR_OTHER, SR_SNAPS, SR_GAME, SR_ORPHAN, SR_REST, SR_MEDIA, SR_BGM,
 	/* The second card's own rows (DESIGN.md 11.32) */
-	SR_C2_USE, SR_C2_EJECT, SR_C2_BOTH, SR_C2_UNREAD, SR_C2_REPAIR
+	SR_C2_USE, SR_C2_PM, SR_C2_EJECT, SR_C2_BOTH, SR_C2_UNREAD, SR_C2_REPAIR
 };
 
 /* The tabs of a handheld with a second card slot: the system card's and the
@@ -118,8 +119,9 @@ typedef struct {
 	bool repairing, repair_back;
 	unsigned long repair_seq;
 	unsigned repair_walks;
-	/* A shot's: Use for Games as the stand-in card has it */
-	int fix_use;
+	/* A shot's: Use for Games and Use for PortMaster as the stand-in card
+	 * has them */
+	int fix_use, fix_pm;
 	bool stale;                   /* the rows are another tab's: made again */
 } store_view;
 
@@ -247,7 +249,7 @@ static int store_count(store_view *v, int idx)
 	return s < 0 ? 0 : sys_games(&v->a->view[s])->count;
 }
 
-/* A design's still (res/system-icons, src/systemart_data.h), loaded once
+/* A design's still (design/systems/system-icons, src/systemart_data.h), loaded once
  * while the page is up; nearest-neighbour, as the home draws them */
 static SDL_Texture *store_tex(store_view *v, const char *key)
 {
@@ -318,14 +320,21 @@ static void store_request(store_view *v)
 			long secs = 0, last = 0;
 
 			stats_lookup(s->tag, g->file, &secs, &last);
-			v->games[v->ngames++] = (st_game_in){ s->folder, s->tag, s->core, s->exts,
+			v->games[v->ngames++] = (st_game_in){ game_system_folder(s, g), s->tag, s->core, s->exts,
 			                                      g->file, g->name, hooked, last, g->dir };
 		}
 	}
 	v->sys.n = 0;
-	for (i = 0; v->cfg_ok && i < v->cfg.count && v->sys.n < ST_MAX_SYS; i++)
-		if (v->cfg.systems[i].folder[0] && !is_mp4(&v->cfg.systems[i]))
-			v->sys.folders[v->sys.n++] = v->cfg.systems[i].folder;
+	for (i = 0; v->cfg_ok && i < v->cfg.count; i++) {
+		const system_cfg *s = &v->cfg.systems[i];
+		const char *f;
+
+		if (!s->folder[0] || is_mp4(s)) continue;
+		for (k = 0; v->sys.n < ST_MAX_FOLDERS && (f = lib_shelf_folder(s->home, s->folder, k, NULL)); k++) {
+			v->sys.system[v->sys.n] = k ? s->folder : NULL;
+			v->sys.folders[v->sys.n++] = f;
+		}
+	}
 	v->sys.ports = NULL;
 	for (i = 0; v->cfg_ok && i < v->cfg.count; i++)
 		if (!strcmp(v->cfg.systems[i].core, "port") && v->cfg.systems[i].folder[0])
@@ -386,6 +395,18 @@ static bool store_c2_used(const store_view *v)
 {
 	if (v->fixture) return v->fix_use != 0;
 	return card2_use(db_dev(), v->cs.serial) == CARD2_USE_ON;
+}
+
+/* Use for PortMaster's row, under it while the card's games are in the
+ * library (pm_card2_offered), and its answer */
+static bool store_pm_offered(const store_view *v)
+{
+	return v->fixture ? v->fix_use != 0 : pm_card2_offered(v->a);
+}
+
+static bool store_pm_used(const store_view *v)
+{
+	return v->fixture ? v->fix_pm != 0 : card2_pm(db_dev(), v->cs.serial);
 }
 
 static void store_bytes(unsigned long long b, char *out, size_t n)
@@ -520,12 +541,17 @@ static const char *store_sort_label(st_sort mode)
 /* A system's games' last time played: its newest */
 static long store_sys_last(const store_view *v, const char *folder)
 {
+	char home[LIB_NAME];
+	const char *f;
 	long last = 0;
 	int i;
 
-	for (i = 0; i < v->ngames; i++)
-		if (!strcmp(v->games[i].folder, folder) && v->games[i].last_played > last)
-			last = v->games[i].last_played;
+	/* its games in every folder its shelf shows (src/library.h) */
+	lib_folder_home(folder, home, sizeof home);
+	for (int k = 0; (f = lib_shelf_folder(home, folder, k, NULL)); k++)
+		for (i = 0; i < v->ngames; i++)
+			if (!strcmp(v->games[i].folder, f) && v->games[i].last_played > last)
+				last = v->games[i].last_played;
 	return last;
 }
 
@@ -613,7 +639,7 @@ static sp_row *store_add(store_view *v)
 }
 
 /* The card's folders that are no system's, by the design they wear
- * (res/system-art/original): Music's vinyl album and the others' own art,
+ * (design/systems/original): Music's vinyl album and the others' own art,
  * as on the File Transfer page */
 #define STORE_ART_MUSIC  "MUSIC"
 #define STORE_ART_VIDEOS "VIDEOS"
@@ -646,6 +672,7 @@ static void store_row_look(store_view *v, sp_row *r)
 	case SR_OTHER:   r->name = T(S_STORAGE_CAT_OTHER); r->icon = SP_ICON_TEX; r->tex = store_tex(v, "FOLDER"); break;
 	case SR_SNAPS:   r->name = T(S_STORAGE_DELETE_SNAPS); r->icon = SP_ICON_NONE; break;
 	case SR_C2_USE:  r->name = T(S_STORAGE_CARD2_USE); r->icon = SP_ICON_NONE; break;
+	case SR_C2_PM:   r->name = T(S_STORAGE_CARD2_PM); r->icon = SP_ICON_NONE; break;
 	case SR_C2_EJECT:
 		r->name = T(S_STORAGE_CARD2_EJECT);
 		r->icon = SP_ICON_GLYPH;
@@ -714,6 +741,10 @@ static void store_caption(store_view *v, sp_row *r)
 	case SR_C2_USE:
 		snprintf(r->caption, sizeof r->caption, "%s",
 		         T(store_c2_used(v) ? S_STORAGE_CARD2_USE_ON : S_STORAGE_CARD2_USE_OFF));
+		break;
+	case SR_C2_PM:
+		snprintf(r->caption, sizeof r->caption, "%s",
+		         T(store_pm_used(v) ? S_STORAGE_CARD2_PM_ON : S_STORAGE_CARD2_PM_OFF));
 		break;
 	case SR_C2_EJECT:
 		snprintf(r->caption, sizeof r->caption, T(S_STORAGE_CARD2_EJECT_CAPTION), plat_slot2_name());
@@ -786,7 +817,7 @@ static void store_caption(store_view *v, sp_row *r)
 		} else {
 			snprintf(r->caption, sizeof r->caption, "%s", T(S_STORAGE_NEVER_PLAYED));
 		}
-		if (store_game_size(v, c->sys[v->page].folder, g, &sz) && sz.saves + sz.states) {
+		if (store_game_size(v, game_system_folder(&v->a->sys.systems[sh], g), g, &sz) && sz.saves + sz.states) {
 			store_bytes(sz.saves + sz.states, a, sizeof a);
 			snprintf(part, sizeof part, T(S_STORAGE_SAVES_PART), a);
 			snprintf(r->caption + strlen(r->caption), sizeof r->caption - strlen(r->caption), " \xc2\xb7 %s", part);
@@ -871,6 +902,14 @@ static void store_rows(store_view *v)
 			bool used = store_c2_used(v);
 
 			r->kind = SR_C2_USE;
+			snprintf(r->value, sizeof r->value, "%s", T(used ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE));
+			r->ink = !used;
+			store_row_look(v, r);
+		}
+		if (store_pm_offered(v) && (r = store_add(v))) {
+			bool used = store_pm_used(v);
+
+			r->kind = SR_C2_PM;
 			snprintf(r->value, sizeof r->value, "%s", T(used ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE));
 			r->ink = !used;
 			store_row_look(v, r);
@@ -1019,7 +1058,7 @@ static void store_rows(store_view *v)
 			for (i = 0; i < cnt; i++) {
 				const game_entry *g = &sys_games(&v->a->view[sh])->items[i];
 				st_game_size sz;
-				bool ok = store_game_size(v, s->folder, g, &sz);
+				bool ok = store_game_size(v, game_system_folder(&v->a->sys.systems[sh], g), g, &sz);
 				long secs = 0, last = 0;
 
 				/* Read only for the order that needs it: a lookup walks the
@@ -1466,6 +1505,21 @@ static void store_act_second(store_view *v, sp_row *r)
 		store_rows(v);
 		break;
 	}
+	case SR_C2_PM: {
+		bool on = !store_pm_used(v);
+
+		/* PortMaster's next start is on it (launch_port_core) */
+		if (v->fixture) {
+			v->fix_pm = on;
+		} else if (!card2_pm_set(db_dev(), v->cs.serial, on)) {
+			uisound_play(DS_SOUND_DENY);
+			break;
+		}
+		uisound_play(DS_SOUND_MOVE);
+		ds_pop_say(UI_GLYPH_CARD, T(on ? S_STORAGE_CARD2_PM_JOINED : S_STORAGE_CARD2_PM_LEFT), plat_now_ms());
+		store_rows(v);
+		break;
+	}
 	case SR_C2_EJECT:
 		store_eject(v);
 		break;
@@ -1595,7 +1649,7 @@ static void store_act(store_view *v)
 		st_stop();
 		snap_off();
 		wdog_hold("Storage");            /* a whole folder deleted (wdog.h) */
-		b = snaps_delete(P_ROMS, folder);
+		b = snaps_shelf_bytes(folder, true);
 		wdog_release();
 		store_said(a, T(S_STORAGE_DELETE_SNAPS), b, S_SNAPS_GIVEN_BACK);
 		store_after(v);
@@ -1767,6 +1821,14 @@ static void store_card_moved(store_view *v)
 			return;
 		}
 	}
+	/* Repaired and mounted again, and gone before the page had read it:
+	 * pulled out, unreadable, or put in again (no repair's statuses then,
+	 * or another card's serial). Its walk is stopped and never ends
+	 * (st2_walks), so nothing else would answer: the wait is over, and its
+	 * tab says what is so */
+	if (v->repairing && v->repair_back &&
+	    (v->cs.state != CARD2_MOUNTED || v->cs.repaired < 0 || strcmp(was_serial, v->cs.serial)))
+		v->repairing = false;
 	if (v->repairing && !v->repair_back) {
 		bool answered = v->cs.seq != v->repair_seq;
 
@@ -2153,6 +2215,7 @@ static bool store_shot_second(store_view *v, const char *name)
 	v->card = STORE_SECOND;
 	v->tabs.at = v->tabs.from = STORE_SECOND;
 	v->fix_use = strcmp(name, "card2-off") != 0;
+	v->fix_pm = !strcmp(name, "card2-pm-on") || !strcmp(name, "card2-pop-pm");
 	store_fixture_second(v, strcmp(name, "card2-first") != 0);
 	v->ejecting = !strcmp(name, "card2-ejecting");
 	v->repairing = !strcmp(name, "card2-repairing");
@@ -2287,6 +2350,7 @@ void storage_shot(app *a)
 				{ "rest", SR_REST }, { "bgm", SR_BGM },
 				{ "eject", SR_C2_EJECT }, { "both", SR_C2_BOTH }, { "system", SR_SYSTEM },
 				{ "unread", SR_C2_UNREAD }, { "repair", SR_C2_REPAIR },
+				{ "pm", SR_C2_PM },
 			};
 			size_t k;
 
@@ -2310,6 +2374,8 @@ void storage_shot(app *a)
 				store_rows(&v);
 			}
 			if (!strcmp(name, "card2-pop-joined")) ds_pop_say(UI_GLYPH_CARD, T(S_STORAGE_CARD2_JOINED), t);
+			else if (!strcmp(name, "card2-pop-pm")) ds_pop_say(UI_GLYPH_CARD, T(S_STORAGE_CARD2_PM_JOINED), t);
+			else if (!strcmp(name, "card2-pop-pm-off")) ds_pop_say(UI_GLYPH_CARD, T(S_STORAGE_CARD2_PM_LEFT), t);
 			else if (!strcmp(name, "card2-pop-unread")) ds_pop_say(UI_GLYPH_CARD, T(S_STORAGE_CARD2_UNREAD_WHY), t);
 			else if (!strcmp(name, "card2-pop-left")) ds_pop_say(UI_GLYPH_CARD, T(S_STORAGE_CARD2_LEFT), t);
 			else ds_pop_say(UI_GLYPH_CARD_OUT, T(S_STORAGE_CARD2_EJECTED), t);

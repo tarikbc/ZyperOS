@@ -95,6 +95,11 @@ bool plat_profile_boot(void)
 	if (!f) return false;
 	if (fgets(line, sizeof line, f)) worn = plat_profile_from_cmdline(line);
 	fclose(f);
+	if (worn && active->joypad_fn &&
+	    access("/proc/device-tree/chosen/zyperos,joypad-fn", F_OK) == 0) {
+		active = active->joypad_fn;
+		fprintf(stderr, "profile: %s has a physical Fn key\n", active->id);
+	}
 	return worn;
 }
 
@@ -102,9 +107,10 @@ bool plat_profile_panel(int w, int h)
 {
 	const device_profile *t = active->panel_twin;
 
-	if (!t || w <= 0 || h <= 0) return false;
+	if (w <= 0 || h <= 0) return false;
 	if (active->screen.panel_w == w && active->screen.panel_h == h) return false;
-	if (t->screen.panel_w != w || t->screen.panel_h != h) return false;
+	while (t && (t->screen.panel_w != w || t->screen.panel_h != h)) t = t->panel_twin;
+	if (!t) return false;
 	fprintf(stderr, "profile: %s's panel is %dx%d, not %dx%d: its board's screen\n", t->id, w, h,
 	        active->screen.panel_w, active->screen.panel_h);
 	active = t;

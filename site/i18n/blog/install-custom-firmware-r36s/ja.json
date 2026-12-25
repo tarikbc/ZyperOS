@@ -54,7 +54,7 @@
  "Memory speed": "メモリの速度",
  "[yes] 528 MHz, the speed its own firmware uses": "[yes] 528 MHz。純正ファームウェアと同じ速度です",
  "Wi-Fi": "Wi-Fi",
- "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">which adapters</a>)": "[yes] ほとんどのボードは内蔵していません。OTG ポートに、USB-C から USB-A のアダプター経由で USB Wi-Fi アダプターをつなぐと、Wi-Fi と Wi-Fi ファイル転送が使えます。アダプターが対応していれば、専用のホットスポットも使えます（<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">対応アダプター</a>）",
+ "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/zyperos-wifi-adapter/\">which adapters</a>)": "[yes] ほとんどのボードは内蔵していません。OTG ポートに、USB-C から USB-A のアダプター経由で USB Wi-Fi アダプターをつなぐと、Wi-Fi と Wi-Fi ファイル転送が使えます。アダプターが対応していれば、専用のホットスポットも使えます（<a href=\"/blog/zyperos-wifi-adapter/\">対応アダプター</a>）",
  "Bluetooth": "Bluetooth",
  "[no] None built in": "[no] 内蔵はありません",
  "PortMaster's ports": "PortMaster のゲーム",
@@ -88,5 +88,5 @@
  "<strong>The screen stays black:</strong> pick another board in ZyperOS Installer and install again. On a computer, <code>r36s-boot.txt</code> on the card's <strong>R36SBOOT</strong> drive also picks the screen, and its first lines say how.": "<strong>画面が真っ暗のままのとき：</strong>ZyperOS Installer で別のボードを選んで、もう一度インストールします。パソコンで、カードの <strong>R36SBOOT</strong> ドライブにある <code>r36s-boot.txt</code> でも画面を選べます。最初の数行に方法が書かれています。",
  "<strong>The first start stops:</strong> wait a minute. The card records setup details in <code>zyperos-setup.txt</code> on its <strong>R36SBOOT</strong> drive. Keep that file when you ask for help on <a href=\"https://discord.gg/Ust8sE22Tm\">the ZyperOS Discord</a>.": "<strong>初回起動が止まったとき：</strong>1 分待ちます。カードは、セットアップの詳細を <strong>R36SBOOT</strong> ドライブの <code>zyperos-setup.txt</code> に記録します。<a href=\"https://discord.gg/Ust8sE22Tm\">ZyperOS の Discord</a> で助けを求めるときは、そのファイルを残しておいてください。",
  "<strong>To go back to the R36S's own system,</strong> turn it off and put its original card in <strong>TF1-OS</strong>.": "<strong>R36S 本来のシステムに戻すには、</strong>電源を切り、元のカードを <strong>TF1-OS</strong> に入れます。",
- "Sylver and moroboshi69 tested the R36S test cards with me on the ZyperOS Discord, and their logs showed me what to fix. Thank you both.": "Sylver さんと moroboshi69 さんが、ZyperOS の Discord で一緒に R36S のテスト用カードを試してくれました。その二人のログから、直すべき点がわかりました。ありがとうございます。"
+ "Sylver and Sean tested the R36S test cards with me on the ZyperOS Discord, and their logs showed me what to fix. Thank you both.": "Sylver さんと Sean さんが、ZyperOS の Discord で一緒に R36S のテスト用カードを試してくれました。その二人のログから、直すべき点がわかりました。ありがとうございます。"
 }

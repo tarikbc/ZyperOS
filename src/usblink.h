@@ -10,9 +10,10 @@
  * development image, Developer (SSH) (binds the link until the cable comes
  * out). B, or no answer, keeps charging only; unplugging ends any choice.
  *
- * Developer Mode keeps the link bound whenever the cable is in, with no
- * question, so the development image's dropbear is always reachable at
- * its cable address (src/cableid.h). It is on by default in a development image (one that starts
+ * Developer Mode keeps the link bound whenever the cable is in, so SSH is
+ * always reachable at the cable's address (src/cableid.h). On a development
+ * image nothing is asked; on a release image the question is asked at each
+ * plug as ever, the link and SSH kept beside it (Charge Only keeps them). It is on by default in a development image (one that starts
  * dropbear at boot: /etc/init.d/S50dropbear) and does not exist in a release
  * image. It is kept in the device database and mirrored to a file on the
  * card, .userdata/<device>/developer ("1" or "0"), which a development
@@ -75,6 +76,15 @@ bool usblink_follow(db *dev, unsigned now_ms);
  * is a new plug. */
 bool usblink_wants_ask(db *dev, unsigned now_ms);
 
+/* The start's first look, from Developer Mode's SSH tick, for a start with no
+ * shelf yet: one straight back into a game runs the shelf's loop only once
+ * that game ends. A port that is a host by default is kept for SSH over USB
+ * after usblink_release_dev has asked for the link, which it could not take
+ * then, so only a look binds it; and with no link the gadget controller never
+ * says a computer is there, and SSH waits for one. The question stays the
+ * shelf's. Nothing once anything has looked. */
+void usblink_first_look(db *dev, unsigned now_ms);
+
 /* The link for this plug, from the question's answer: on until the cable
  * comes out (Developer (SSH)), or off (Charge Only). File Transfer's comes
  * and goes with its screen (usblink_for_transfer, usblink_after_transfer). */
@@ -108,7 +118,10 @@ void usblink_transfer_watch(unsigned now_ms);
 
 /* Once, as the launcher starts: on a port that is a host by default, what a
  * launcher before this one left (a crash) dropped, its hold and its link, so
- * the port is a host again (usbport_reset). Nothing on another port. */
-void usblink_port_start(void);
+ * the port is a host again (usbport_reset). With `keep` (SSH over USB on,
+ * src/devmode.h) the port is kept for a computer instead: the hold
+ * launch.sh's id still has taken over as it is, link and all, or made now
+ * (usbport_keep). Nothing on another port. */
+void usblink_port_start(bool keep);
 
 #endif

@@ -3,6 +3,7 @@
 // phone, the time); a JPEG keeps only its turn, so it still shows upright.
 // Log archives go to developers' computers, so they may hold log files and a
 // board's device trees only. A device tree sent alone must read as one.
+import { tr } from "./i18n.js";
 
 const be16 = (b, o) => b[o] << 8 | b[o + 1];
 const cat = parts => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
@@ -189,8 +190,8 @@ export async function archiveProblem(b, name) {
   if (b[0] === 0x50 && b[1] === 0x4b) names = zipNames(b);
   else if (b[0] === 0x1f && b[1] === 0x8b) names = await tarGzNames(b);
   else return null;
-  if (!names) return "That archive could not be read. Send the Download logs file as it came, or a .zip of the logs folder.";
-  if (names.some(badName)) return "An archive of logs can hold only log files (.log, .txt) and device trees (.dtb, .dtbo): this one has something else, a link or a path outside its folder. Send the Download logs file as it came, or a .zip of the logs folder.";
+  if (!names) return tr("That archive could not be read. Send the Download logs file as it came, or a .zip of the logs folder.");
+  if (names.some(badName)) return tr("An archive of logs can hold only log files (.log, .txt) and device trees (.dtb, .dtbo): this one has something else, a link or a path outside its folder. Send the Download logs file as it came, or a .zip of the logs folder.");
   return null;
 }
 
@@ -201,8 +202,8 @@ export async function archiveProblem(b, name) {
 // most: a handheld's is about 100 KB.
 const FDT_MAX = 1024 * 1024, FDT_MAGIC = 0xd00dfeed, FDT_BEGIN_NODE = 1;
 export function deviceTreeProblem(b) {
-  if (b.length > FDT_MAX) return "A device tree can be 1 MB at most.";
-  const no = "That file is not a device tree. Send the .dtb file as it is on the card.";
+  if (b.length > FDT_MAX) return tr("A device tree can be 1 MB at most.");
+  const no = tr("That file is not a device tree. Send the .dtb file as it is on the card.");
   const r32 = o => (b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]) >>> 0;
   if (b.length < 40 || r32(0) !== FDT_MAGIC) return no;
   const total = r32(4), struct = r32(8), strings = r32(12), rsv = r32(16), version = r32(20), comp = r32(24);

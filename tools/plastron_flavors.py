@@ -13,7 +13,8 @@ a flavor with RELEASE=1, and every released board says what of it is built
 outside Buildroot (its release-sources.sh); a handheld's released flavor
 names in IMAGE_NEEDS the dropbear and dropbearkey that ZyperOS's USB File
 Transfer and Developer Mode run (src/sshlink.c), so plastron's release
-checks its image has them. plastron's build, release and
+checks its image has them; and every system with Dropbear takes its options
+file, so no RSA key under 2048 bits logs in. plastron's build, release and
 package list, and ZyperOS's tools/release.sh, read these files in place of a
 list of devices, so a new handheld adds its own file and edits none of them."""
 import glob
@@ -56,6 +57,31 @@ def released_boards():
     return dict(sorted(out.items()))
 
 
+def released_images():
+    """[(image, handheld, the files its configuration is made of)] for each
+    flavor a release builds (RELEASE=1): its defconfig and its fragments, as
+    plastron's build merges them"""
+    out = []
+    for found in flavors().values():
+        for board, facts in found:
+            if facts.get("RELEASE") == "1":
+                files = [os.path.join(BR, "configs", facts["DEFCONFIG"])] + \
+                    [os.path.join(BR, "board", f) for f in facts.get("FRAGMENTS", "").split()]
+                out.append((facts["DEFCONFIG"][: -len("_defconfig")], facts.get("DEVICE", board), files))
+    return sorted(out)
+
+
+def has_network(device):
+    """Whether the handheld has a way to a network, from
+    src/device/<device>_profile.c: Wi-Fi built in or from an adapter (wifi),
+    or a port that can be a host (link_cable)"""
+    with open(os.path.join(ROOT, "src", "device", f"{device}_profile.c"), encoding="utf-8") as f:
+        text = f.read()
+    wifi = re.search(r"\.wifi\s*=\s*(DEV_WIFI_[A-Z]+)", text)
+    host = re.search(r"\.link_cable\s*=\s*true\b", text)
+    return bool(host) or (bool(wifi) and wifi.group(1) != "DEV_WIFI_NONE")
+
+
 def plastron_device(defconfig, fragments):
     """BR2_PLASTRON_DEVICE as the defconfig and its fragments leave it, the
     last one to set it winning, as merge_config.sh merges them"""
@@ -77,8 +103,27 @@ def ssh_programs():
     return [m.group(1).lstrip("/") for m in re.finditer(r'^#define DROPBEAR(?:KEY)?\s+"([^"]+)"', text, re.M)]
 
 
-def check():
+def short_rsa():
+    """What lets an RSA key under 2048 bits log in: Dropbear's own limit is
+    1024, so each system with Dropbear names the options file that raises it"""
     bad = []
+    want = "board/zyperos/dropbear-localoptions.h"
+    with open(os.path.join(BR, want), encoding="utf-8") as f:
+        m = re.search(r"^#define MIN_RSA_KEYLEN (\d+)$", f.read(), re.M)
+    if not m or int(m.group(1)) < 2048:
+        bad.append(f"{want}: MIN_RSA_KEYLEN is not 2048 or more")
+    for path in sorted(glob.glob(os.path.join(BR, "configs", "*_defconfig"))):
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        if re.search(r"^BR2_PACKAGE_DROPBEAR=y$", text, re.M) and not re.search(
+                r'^BR2_PACKAGE_DROPBEAR_LOCALOPTIONS_FILE="\$\(BR2_EXTERNAL_PX2_PATH\)/' + re.escape(want) + '"$', text, re.M):
+            bad.append(f"configs/{os.path.basename(path)} has Dropbear without {want}: "
+                       f"an RSA key of 1024 bits would log in")
+    return bad
+
+
+def check():
+    bad = short_rsa()
     ssh = ssh_programs()
     if len(ssh) != 2:
         bad.append(f"src/sshlink.c: DROPBEAR and DROPBEARKEY not found ({ssh})")

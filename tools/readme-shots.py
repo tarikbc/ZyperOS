@@ -183,7 +183,7 @@ SHOTS={
     # so Your Own is in it (the blog's Border guide)
     'border':('demo','GB',['--screen','games','--menu','Border','--press','a','--pick-en','Handheld']),
     'mp4':('media','MP4',['--screen','games']),
-    'nowplaying':('demo','MP4',['--nowplaying','0','0','83']),
+    'nowplaying':('demo','MP4',['--nowplaying','0','0','83','--np-look','cover']),
     # The same song in the Cassette look, its tape filling the screen: the
     # landing page's music section shows it on each handheld (tools/build-<id>-model.py)
     'nowplaying-cassette':('demo','MP4',['--nowplaying','0','0','83','--np-look','cassette']),
@@ -475,7 +475,7 @@ def note_art(manifest,where,folder,kind,name,path):
 def card_dirs(card):
     for folder in ['ZyperOS','Roms','userdata','shared']: (card/folder).mkdir(parents=True)
     shutil.copyfile(ROOT/'config/systems.cfg',card/'ZyperOS/systems.cfg')
-    shutil.copytree(ROOT/'res/system-icons',card/'ZyperOS/system-icons')
+    shutil.copytree(ROOT/'design/systems/system-icons',card/'ZyperOS/system-icons')
     (card/'ZyperOS/VERSION').write_text('0.1.0\n')
 
 def stand_in_bios(card):
@@ -563,7 +563,7 @@ def demo_card(card,art,manifest):
         for track in ['01 First Light.mp3','02 Open Road.mp3','03 Home Again.mp3']: (d/track).touch()
     # The tutorial's Menu Music step shows only on a card with tracks
     shutil.copytree(ROOT/'res/bgm',card/'ZyperOS/res/bgm',ignore=shutil.ignore_patterns('*.json'))
-    shutil.copytree(ROOT/'res/tour',card/'ZyperOS/res/tour')
+    shutil.copytree(ROOT/'design/illustrations/tour',card/'ZyperOS/res/tour')
     # The Shader list's pictures (src/shaderdemo.h), each panel's
     shutil.copytree(ROOT/'res/shaderdemo',card/'ZyperOS/res/shaderdemo')
     up=card/'userdata/update';up.mkdir(parents=True)
@@ -681,10 +681,10 @@ def ports_card(card):
 
 def pm_art(card):
     """PortMaster's covers and icon in the card's ZyperOS, as the payload
-    puts them there (res/portmaster)"""
+    puts them there (design/systems/original/utility/portmaster-<name>)"""
     (card/'ZyperOS/portmaster').mkdir(parents=True,exist_ok=True)
     for name in ('cover-light.png','cover-dark.png','icon.png'):
-        shutil.copyfile(ROOT/'res/portmaster'/name,card/'ZyperOS/portmaster'/name)
+        shutil.copyfile(ROOT/'design/systems/original/utility'/f'portmaster-{name}',card/'ZyperOS/portmaster'/name)
 
 def pm_env(env,name,folder):
     """env with name's status file, when it is one of PM_SHOTS"""
@@ -785,14 +785,14 @@ def portal_card(card):
         (card/folder).mkdir(parents=True,exist_ok=True)
     shutil.copyfile(ROOT/'config/systems.cfg',card/'ZyperOS/systems.cfg')
     # The pictures every folder wears on the page, as the card has them
-    shutil.copytree(ROOT/'res/system-icons',card/'ZyperOS/system-icons')
+    shutil.copytree(ROOT/'design/systems/system-icons',card/'ZyperOS/system-icons')
     # The menu music's folder, at the top of the card with the cassette
     (card/'Menu Music').mkdir(exist_ok=True)
 
 def web_dir(web):
     """res/web as mk/payload.sh lays it out on the card"""
     shutil.copytree(ROOT/'res/web',web)
-    for font in ['menu.ttf','title.ttf']: shutil.copyfile(ROOT/'res/fonts'/font,web/font)
+    for font in ['menu.ttf','title.ttf']: shutil.copyfile(ROOT/'design/fonts'/font,web/font)
 
 class DevTools:
     """Just enough of a WebSocket client for Chrome's DevTools protocol:
@@ -824,18 +824,62 @@ class DevTools:
             whole+=self._take(n)
             if b0&0x0f==0x8: raise EOFError('DevTools closed')
             if b0&0x80: return whole.decode()
-    def call(self,method,**params):
+    def _send(self,method,params):
         self.n+=1
         data=json.dumps({'id':self.n,'method':method,'params':params}).encode()
         mask=os.urandom(4);head=bytearray([0x81])
         if len(data)<126: head.append(0x80|len(data))
         else: head.append(0x80|126);head+=struct.pack('>H',len(data))
         self.s.sendall(bytes(head)+mask+bytes(b^mask[i%4] for i,b in enumerate(data)))
+    def call(self,method,**params):
+        self._send(method,params)
         while True:
             m=json.loads(self._message())
             if m.get('id')==self.n:
                 if 'error' in m: raise RuntimeError(f'{method}: {m["error"]}')
                 return m.get('result',{})
+    def back(self):
+        """Back, as the browser's button: asked of the browser, not of the
+        page with history.back(), whose answer is lost when the page is gone
+        before it is sent ("Inspected target navigated or closed"). Returns
+        once the page before is the tab's, so the next call is for it."""
+        self.call('Page.enable')
+        history=self.call('Page.getNavigationHistory')
+        entry=history['entries'][history['currentIndex']-1]['id']
+        self._send('Page.navigateToHistoryEntry',{'entryId':entry})
+        answered=there=False
+        while not (answered and there):
+            m=json.loads(self._message())
+            if m.get('id')==self.n:
+                if 'error' in m: raise RuntimeError(f'Page.navigateToHistoryEntry: {m["error"]}')
+                answered=True
+            elif m.get('method')=='Page.frameNavigated' and 'parentId' not in m['params']['frame']: there=True
+
+def end_chrome(browser,profile):
+    """End a Chrome started with --remote-debugging-port=0 on `profile`, and
+    return once the profile is nobody's, so its folder can be removed. The
+    browser process does not wait for its network service, which writes its
+    state into the profile's Default as it ends, after the browser has. The
+    processes to wait for are the ones Chrome lists itself: Google Chrome's
+    updater, which it starts and which stays 20 s and more, is not one."""
+    others=[];port=profile/'DevToolsActivePort'
+    try:
+        if browser.poll() is None and port.is_file() and len(port.read_text().split())==2:
+            number,path=port.read_text().split()
+            dt=DevTools(f'ws://127.0.0.1:{number}{path}')
+            others=[p['id'] for p in dt.call('SystemInfo.getProcessInfo')['processInfo'] if p['id']!=browser.pid]
+            dt.s.close()
+    finally:
+        browser.terminate()
+        try: browser.wait(timeout=30)
+        except subprocess.TimeoutExpired: browser.kill();browser.wait()
+    end=time.monotonic()+30
+    while others:
+        for pid in list(others):
+            try: os.kill(pid,0)
+            except ProcessLookupError: others.remove(pid)
+        if others and time.monotonic()>end: raise RuntimeError(f"Chrome's processes {others} still run 30 s after it ended")
+        if others: time.sleep(0.02)
 
 def page_shots(chrome,dest,only,manifest):
     with tempfile.TemporaryDirectory(prefix='zyperos-portal-') as temporary:
@@ -907,7 +951,7 @@ def page_shots(chrome,dest,only,manifest):
                     'sha256':hashlib.sha256(target.read_bytes()).hexdigest()})
                 print('light/'+name,flush=True)
         finally:
-            if browser: browser.terminate();browser.wait()
+            if browser: end_chrome(browser,profile)
             server.stdin.close();server.wait(timeout=10)
 
 # NES Player 2's play page on a phone held upright and on its side, as the
@@ -927,7 +971,7 @@ def play_shots(chrome,dest,only,manifest):
         dest.mkdir(parents=True,exist_ok=True)
         # res/web as the card has it, the page's faces beside it too
         web_dir(web)
-        for font in ['menu.ttf','title.ttf']: shutil.copyfile(ROOT/'res/fonts'/font,web/'play'/font)
+        for font in ['menu.ttf','title.ttf']: shutil.copyfile(ROOT/'design/fonts'/font,web/'play'/font)
         subprocess.run(['make','-s','build-native/p2d','build-native/p2d-feed'],cwd=ROOT,check=True)
         # The feed stops after PLAY_FRAMES and holds the share as it is until
         # it is told to go, so every shot shows the same still picture
@@ -1006,7 +1050,7 @@ def play_shots(chrome,dest,only,manifest):
                 dt.s.close()
                 urllib.request.urlopen(f'http://127.0.0.1:{debug}/json/close/{tab["id"]}',timeout=30)
         finally:
-            if browser: browser.terminate();browser.wait()
+            if browser: end_chrome(browser,profile)
             for proc in (server,feed):
                 if not proc: continue
                 proc.terminate()
@@ -1017,7 +1061,7 @@ def env_for(card):
     return dict(os.environ, ZYPEROS_HEADLESS='1', SDL_VIDEODRIVER='dummy', SDL_RENDER_DRIVER='software',
                 ZYPEROS_ROOT=str(card/'ZyperOS'),ZYPEROS_CARD=str(card),ZYPEROS_ROMS=str(card/'Roms'),
                 ZYPEROS_USERDATA=str(card/'userdata'),ZYPEROS_SHARED=str(card/'shared'),ZYPEROS_WEB=str(card/'web'),
-                ZYPEROS_FONT=str(ROOT/'res/fonts/menu.ttf'))
+                ZYPEROS_FONT=str(ROOT/'design/fonts/menu.ttf'))
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)

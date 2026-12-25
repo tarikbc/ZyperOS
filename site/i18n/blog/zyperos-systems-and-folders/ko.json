@@ -10,8 +10,8 @@
  "Find your system in the table below.": "아래 표에서 내 시스템을 찾으세요.",
  "Copy the game into that system's folder under <code>Roms/</code>.": "게임을 <code>Roms/</code> 아래 그 시스템의 폴더에 복사하세요.",
  "Check that its file type matches the table.": "파일 형식이 표와 맞는지 확인하세요.",
- "Add any required files from the <a href=\"/blog/gkd-pixel-2-bios-files/\">BIOS guide</a>.": "<a href=\"/blog/gkd-pixel-2-bios-files/\">BIOS 가이드</a>에 나온 필요한 파일을 추가하세요.",
- "The <a href=\"/blog/add-games-gkd-pixel-2/\">adding games guide</a> explains card readers, USB and Wi-Fi transfers. An empty system stays hidden on the home screen.": "<a href=\"/blog/add-games-gkd-pixel-2/\">게임 넣기 가이드</a>에 카드 리더기, USB, Wi-Fi 전송 방법이 나와 있어요. 게임이 없는 시스템은 홈 화면에 나오지 않아요.",
+ "Add any required files from the <a href=\"/blog/zyperos-bios-files/\">BIOS guide</a>.": "<a href=\"/blog/zyperos-bios-files/\">BIOS 가이드</a>에 나온 필요한 파일을 추가하세요.",
+ "The <a href=\"/blog/zyperos-add-games/\">adding games guide</a> explains card readers, USB and Wi-Fi transfers. An empty system stays hidden on the home screen.": "<a href=\"/blog/zyperos-add-games/\">게임 넣기 가이드</a>에 카드 리더기, USB, Wi-Fi 전송 방법이 나와 있어요. 게임이 없는 시스템은 홈 화면에 나오지 않아요.",
  "Full system table": "전체 시스템 표",
  "Folder names appear exactly as ZyperOS uses them. On a narrow screen, scroll the table sideways to see the file types and emulator.": "폴더 이름은 ZyperOS가 쓰는 그대로 적었어요. 화면이 좁으면 표를 옆으로 스크롤해서 파일 형식과 에뮬레이터를 보세요.",
  "System folders, file types and emulators. Scrolls sideways.": "시스템 폴더, 파일 형식, 에뮬레이터. 옆으로 스크롤돼요.",
@@ -199,7 +199,7 @@
  "<strong>TIC-80:</strong> use <code>.tic</code> files or PNG cart images. Its saved game data works, but its core has no save states.": "<strong>TIC-80:</strong> <code>.tic</code> 파일이나 PNG 카트 이미지를 쓰세요. 게임 저장 데이터는 쓸 수 있지만, 이 코어에는 상태 저장이 없어요.",
  "<strong>SuperGrafx:</strong> put <code>.sgx</code> games, zipped or not, on the TurboGrafx-16 shelf. They always start on Beetle SuperGrafx, as Beetle PCE Fast has no SuperGrafx.": "<strong>SuperGrafx:</strong> <code>.sgx</code> 게임은 압축 여부와 상관없이 TurboGrafx-16 목록에 넣으세요. Beetle PCE Fast는 SuperGrafx를 지원하지 않으므로 항상 Beetle SuperGrafx로 시작해요.",
  "<strong>PSP:</strong> use one of the four file types in the table. PPSSPP needs no separate BIOS. Its game saves use <code>Saves/PSP/SAVEDATA</code>.": "<strong>PSP:</strong> 표의 네 가지 파일 형식 중 하나를 쓰세요. PPSSPP는 별도의 BIOS가 필요 없어요. 게임 저장 데이터는 <code>Saves/PSP/SAVEDATA</code>를 써요.",
- "<strong>Ports:</strong> the <code>.sh</code> launcher goes directly in <code>Roms/Ports</code>, with the port's data folder beside it. Follow the <a href=\"/blog/portmaster-gkd-pixel-2/\">PortMaster guide</a> for installation.": "<strong>Ports:</strong> <code>.sh</code> 런처는 <code>Roms/Ports</code>에 바로 넣고, 포트의 데이터 폴더를 그 옆에 두세요. 설치는 <a href=\"/blog/portmaster-gkd-pixel-2/\">PortMaster 가이드</a>를 따르세요.",
+ "<strong>Ports:</strong> the <code>.sh</code> launcher goes directly in <code>Roms/Ports</code>, with the port's data folder beside it. Follow the <a href=\"/blog/zyperos-portmaster/\">PortMaster guide</a> for installation.": "<strong>Ports:</strong> <code>.sh</code> 런처는 <code>Roms/Ports</code>에 바로 넣고, 포트의 데이터 폴더를 그 옆에 두세요. 설치는 <a href=\"/blog/zyperos-portmaster/\">PortMaster 가이드</a>를 따르세요.",
  "Doom games and mods": "Doom 게임과 모드",
  "An IWAD contains a complete game. Put it in <code>Roms/Doom</code>. A PWAD contains a mod and needs its base IWAD beside it.": "IWAD는 완전한 게임이에요. <code>Roms/Doom</code>에 넣으세요. PWAD는 모드이고, 기반이 되는 IWAD가 옆에 있어야 해요.",
  "To choose a specific IWAD or load several mods, create an <code>.m3u</code> file. Put the IWAD first, then one mod per line:": "특정 IWAD를 고르거나 모드를 여러 개 불러오려면 <code>.m3u</code> 파일을 만드세요. IWAD를 먼저 쓰고, 모드는 한 줄에 하나씩 쓰세요.",
@@ -207,6 +207,6 @@
  "Use folders from another system": "다른 시스템의 폴더 쓰기",
  "ZyperOS also accepts EmulationStation folder names, such as <code>gba</code>, <code>nds</code>, <code>psx</code> and <code>megadrive</code>. Copy those system folders into <code>Roms/</code>.": "ZyperOS는 <code>gba</code>, <code>nds</code>, <code>psx</code>, <code>megadrive</code> 같은 EmulationStation 폴더 이름도 받아요. 그 시스템 폴더를 <code>Roms/</code>에 복사하세요.",
  "Each system reads one folder. ZyperOS uses its normal folder when that folder contains a game. Otherwise, it uses the accepted alternate folder with the most games. It does not combine both folders into one shelf.": "시스템마다 폴더 하나를 읽어요. 기본 폴더에 게임이 있으면 ZyperOS는 그 폴더를 써요. 없으면 허용되는 대체 폴더 중 게임이 가장 많은 것을 써요. 두 폴더를 하나의 목록으로 합치지는 않아요.",
- "Put games for one system together if you want them on one shelf. The <a href=\"/blog/add-games-gkd-pixel-2/#my-games-do-not-show-up\">missing games checks</a> cover rescanning and file types.": "한 시스템의 게임을 한 목록에 두고 싶다면 한 폴더에 모아 두세요. <a href=\"/blog/add-games-gkd-pixel-2/#my-games-do-not-show-up\">게임이 나오지 않을 때의 확인</a>에 다시 검색하는 방법과 파일 형식이 나와 있어요.",
+ "Put games for one system together if you want them on one shelf. The <a href=\"/blog/zyperos-add-games/#my-games-do-not-show-up\">missing games checks</a> cover rescanning and file types.": "한 시스템의 게임을 한 목록에 두고 싶다면 한 폴더에 모아 두세요. <a href=\"/blog/zyperos-add-games/#my-games-do-not-show-up\">게임이 나오지 않을 때의 확인</a>에 다시 검색하는 방법과 파일 형식이 나와 있어요.",
  "Folder names and file types follow the ZyperOS 1.1.2 system configuration. Emulator names and special format notes follow its user documentation.": "폴더 이름과 파일 형식은 ZyperOS 1.1.2의 시스템 설정을 따랐어요. 에뮬레이터 이름과 특수 형식에 대한 설명은 사용자 문서를 따랐어요."
 }

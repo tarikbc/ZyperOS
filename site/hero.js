@@ -30,7 +30,12 @@ if (root && data.length) {
     root.querySelector('.hero-name b').textContent = d.title;
     root.querySelector('.hero-name span').textContent = d.line;
     root.querySelector('.hero-test')?.remove();
-    if (d.test) root.querySelector('.hero-name').insertAdjacentHTML('beforeend', `<span class="hero-test">${t('In testing')}</span>`);
+    if (d.test) {
+      const tag = document.createElement('span');
+      tag.className = 'hero-test';
+      tag.textContent = t('In testing');
+      root.querySelector('.hero-name').append(tag);
+    }
     root.querySelector('.hero-count').textContent = `${at + 1} / ${order.length}`;
   }
   let settle = 0;
@@ -85,7 +90,10 @@ if (root && data.length) {
   go(at, false);
   run();
   if (!navigator.connection?.saveData) {
-    import('./pixel2.js').then(m => m.mount(canvas, opts(order[at]))).then(v => {
+    // The page first, then its 3D: three.js and the model come after all else
+    const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 1500 }) : f => setTimeout(f, 200);
+    const loaded = new Promise(r => { if (document.readyState === 'complete') r(); else addEventListener('load', r, { once: true }); });
+    loaded.then(() => new Promise(idle)).then(() => import('./pixel2.js')).then(m => m.mount(canvas, opts(order[at]))).then(v => {
       view = v; canvas.hidden = false;
       box.style.setProperty('--ratio', ratio(order[at]));
       root.classList.add('live');
