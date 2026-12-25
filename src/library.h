@@ -50,6 +50,13 @@ typedef struct {
 	 * games join the shelf from its own listing. Where its files are, and so
 	 * every path that acts on it, follows (game_roms_root). */
 	unsigned char card;
+	/* Which of its system's folders on that card it is in: 0 the one its
+	 * shelf reads as its own, else a sibling, the folder of one of its
+	 * EmulationStation names, by that name's place on the es line counted
+	 * from 1 (Arcade's cps2 is 5; "THE FOLDERS OF ONE SHELF" below). `file`
+	 * is relative to that folder, and game_folder (src/card2_shelf.h) is
+	 * the one that names it. */
+	unsigned char sib;
 } game_entry;
 
 /* How many of the left-out names a scan keeps for the log. */
@@ -130,8 +137,15 @@ void lib_scan_finish(const char *folder, game_list *l);
  * memory, which leaves `l` as it was. */
 bool lib_list_join(game_list *l, game_list *more);
 /* A listing's fingerprint: its files, names and left-out count, in any
- * order; a second card's games in it (game_entry.card) not counted */
+ * order; a second card's games in it (game_entry.card) and a sibling
+ * folder's (game_entry.sib) not counted: each is another listing's */
 uint64_t lib_listing_digest(const game_list *l);
+/* The same of the games of one folder of a joined shelf, `sib` which
+ * (game_entry.sib), `skipped` what its scan left out */
+uint64_t lib_folder_digest(const game_list *l, int sib, int skipped);
+/* Out of `more`, the games the lists of `before` have already: the same
+ * launch path in any case, as the card's exFAT opens them. How many. */
+int lib_drop_doubles(game_list *more, const game_list *const *before, int n);
 
 /* An entry's added time before Recently Added has asked for it */
 #define LIB_ADDED_UNKNOWN (-1L)
@@ -252,7 +266,8 @@ static inline int lib_name_cmp(const game_entry *a, const game_entry *b)
  * home folder, which is one system's alone. lib_folder_set with `folder`
  * the home itself, or NULL, forgets it; lib_folder_get answers the folder
  * in use for `home`, `home` itself when none; lib_folder_home the home of a
- * folder in use, the folder itself when it is no other system's. Safe from
+ * folder in use, a sibling's too (lib_sib_set below), the folder itself when
+ * it is no other system's. Safe from
  * any thread: Box Art and ScreenScraper ask on theirs. */
 void lib_folder_set(const char *home, const char *folder);
 const char *lib_folder_get(const char *home, char *out, size_t n);
@@ -265,6 +280,32 @@ const char *lib_folder_home(const char *folder, char *out, size_t n);
  * every one: the library's second card listing changed. */
 void lib_folder_also(const char *home, const char *folder);
 void lib_folder_reset(void);
+/* THE FOLDERS OF ONE SHELF. A card another system filled can keep one
+ * system's games in several folders (Knulli's cps1, cps2 and cps3 are all
+ * Arcade's), and one shelf shows them all: the folder it reads as its own
+ * (lib_folder_get) and its siblings, every other folder of its
+ * EmulationStation names with a game in it. Each game says which one it is
+ * in (game_entry.sib), and everything kept for a game goes by that folder's
+ * name, as it did while the folder was the shelf's own.
+ *
+ * The system card's, by the system's home folder, set as the shelves are
+ * built and safe from any thread, as the rest of this table. lib_sibs_clear:
+ * the system has none until lib_sib_set names each one, `sib` its number and
+ * `folder` its name as the card spells it. lib_sib_folder: that name, NULL
+ * for a number never named; the string stays, so a game listed before a
+ * sibling went still says where it was. lib_shelf_folder: the system's `k`th
+ * folder from 0, `folder` itself and then its siblings in the es line's
+ * order, its number into `sib` (NULL: not asked); NULL past the last. */
+#define LIB_SIBS 16
+/* Room for every folder the shelves of one card can read: each system's own
+ * (CFG_MAX_SYSTEMS) and the EmulationStation names of them all (83 today) */
+#define LIB_SHELF_FOLDERS 160
+void lib_sibs_clear(const char *home);
+void lib_sib_set(const char *home, int sib, const char *folder);
+const char *lib_sib_folder(const char *home, int sib);
+const char *lib_shelf_folder(const char *home, const char *folder, int k, int *sib);
+/* Whether `name` is one of those, in any case, as the card opens it */
+bool lib_shelf_has(const char *home, const char *folder, const char *name);
 /* Which folder a shelf with EmulationStation names reads, by the games each
  * holds: -1 for its own (`home_games` of them) while that has any, else the
  * index into `games` of the folder with the most, the first on a tie; -1 too

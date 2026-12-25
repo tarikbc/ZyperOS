@@ -577,10 +577,10 @@ charge-limit-check:
 # (rk817_empty_due and its RK817_EMPTY_ limits) with ZyperOS's own
 # BATT_EMPTY_PCT beside them, a full charge from another charger out of the
 # wear5-external-charger patch (rk817_external_full_due and its
-# RK817_EXT_FULL_ limits), the battery's status on one out of the
-# wear6-external-status patch (rk817_external_status and RK817_EXT_OVER_UA,
-# with the launcher's CH_MA_OVER beside it), and the OCV table, the internal
-# resistance and
+# RK817_EXT_FULL_ limits, rk817_external_full_known), the battery's status
+# on one out of the wear6-external-status patch (rk817_external_status and
+# RK817_EXT_OVER_UA, with the launcher's CH_MA_OVER beside it), and the OCV
+# table, the internal resistance and
 # the charge's end current out of its device tree, with the R36S's and the
 # clones' battery values out of theirs. No Docker, no kernel, no device.
 # Into out/.
@@ -627,6 +627,7 @@ start-soc-check:
 		  done && \
 		  sed -n 's/^+\(#define RK817_EXT_FULL_[A-Z_]*[[:space:]]\)/\1/p' $(EXTERNAL_PATCH) && \
 		  sed -n '/^+static bool rk817_external_full_due(/,/^+}/s/^+//p' $(EXTERNAL_PATCH) && \
+		  sed -n '/^+static bool rk817_external_full_known(/,/^+}/s/^+//p' $(EXTERNAL_PATCH) && \
 		  sed -n 's/^+\(#define RK817_EXT_OVER_UA[[:space:]]\)/\1/p' $(STATUS_PATCH) && \
 		  sed -n '/^+static int rk817_external_status(/,/^+}/s/^+//p' $(STATUS_PATCH) && \
 		  sed -n 's/^#define CH_MA_OVER[[:space:]]/#define ZYPEROS_CH_MA_OVER /p' \

@@ -287,7 +287,9 @@
  * rk817-sound-classd-amp below, its amplifier fed from SPKO. With
  * use-ext-amplifier and the line, on an amplifier fed from the headphone
  * output (the 2601's): rk817-sound-amplified, its amplifier on HPOL and
- * HPOR. With zy_clone= the sound follows the jack (zyaudio=JACK,
+ * HPOR. The 2551 and the 2548 have that card too: silent on the class D
+ * their trees read as, they play from the headphone output
+ * (plastron/scripts/r36s-panel.py's SPEAKER_FROM_HP). With zy_clone= the sound follows the jack (zyaudio=JACK,
  * board/r36s/boot-prelude.cmd): with nothing in it SPK on the first two, HP
  * on the amplified one, which has an "Internal Speakers Switch"
  * (package/jackswitch turns it off with a plug on a board whose jack is

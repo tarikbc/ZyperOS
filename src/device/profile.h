@@ -279,7 +279,9 @@ typedef struct device_profile {
 	 * panel is known stays the same. The R36S's clone board with a 720x720
 	 * panel (the R36 Ultra's), beside its 640x480: another aspect, so the
 	 * launcher makes its canvas again when it wears the twin
-	 * (src/device/pixel2.c). NULL for one panel. */
+	 * (src/device/pixel2.c). A handheld with boards of three panels has the
+	 * third as the twin's own twin (the R36S's: the R36 Ultra X's
+	 * 1024x768). NULL for one panel, and for the last. */
 	const struct device_profile *panel_twin;
 	/* The same profile with a physical Fn key, if the board declares it. */
 	const struct device_profile *joypad_fn;
@@ -312,7 +314,7 @@ bool plat_profile_select(const char *id);
 bool plat_profile_from_cmdline(const char *line);
 bool plat_profile_boot(void);
 /* The panel came up at `w` x `h` (as it scans): where the profile in force
- * has a panel_twin with that mode and is not that mode itself, wear the
+ * has a panel_twin (or that one has) with that mode and is not that mode itself, wear the
  * twin, so the screen's facts are the board's (its pixels in the log
  * pack's facts, the display's page, the shots' cells). True when it did.
  * The handheld is the one the boot named; its panel only picks which of

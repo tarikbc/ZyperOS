@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "jumppop.h"
 #include "lastboot.h"
 #include "ds/hover.h"
 #include "shots.h"
+#include "mesh_screen.h"
 #include "sync_screen.h"
 #include "usb_mode_screen.h"
 #include "cheats_screen.h"
@@ -48,6 +50,7 @@
 #include "notice.h"
 #include "nowplaying_looks.h"
 #include "nowplaying_screen.h"
+#include "music_screen.h"
 #include "homesys_screen.h"
 #include "signin_screen.h"
 #include "shots_screen.h"
@@ -69,6 +72,8 @@
 #include "scraper_screen.h"
 #include "shelf_draw.h"
 #include "storage_screen.h"
+#include "search_page.h"
+#include "search_screen.h"
 #include "stickcal_screen.h"
 #include "sysmenu_screen.h"
 #include "devmode_screen.h"
@@ -132,6 +137,7 @@ int shot_homesys = -1;     /* --homesys-page ROW: MENU > Home Systems' page */
 int shot_ra = -1;          /* --ra-page ROW: MENU > RetroAchievements' page */
 int shot_lights = -1;      /* --lights-page ROW: MENU > LED Lights' page */
 int shot_lights_pick = -1; /* --lights-pick ROW: that row's list over it (--pick-at for its cursor) */
+const char *shot_mesh;     /* --mesh KIND: a page of Private Network's (src/mesh_screen.h) */
 const char *shot_sync;     /* --sync KIND: a page of Sync's (src/sync_screen.h) */
 int shot_coreopts = -1;    /* --coreopts-page ROW: Core Settings host shot */
 int shot_look_row;
@@ -305,7 +311,7 @@ static void gm_said_preview(app *a, int k)
 	 * check holds as a string (a copy of it is data, whose cut English is
 	 * let off) */
 	if (id == S_GAMEMENU_DELETE_PORT_UNKNOWN)
-		snprintf(said, sizeof said, T(id), v->list.items[v->cursor].title);
+		snprintf(said, sizeof said, T(id), sv_game(v, v->cursor)->title);
 	else if (id == S_GAMEMENU_DELETE_BIOS)
 		snprintf(said, sizeof said, T(id), "neogeo");
 	else {
@@ -318,6 +324,7 @@ static void gm_said_preview(app *a, int k)
 int shot_controls = -1;
 int shot_hotkeys = -1, shot_hk_scope = -1, shot_hk_capture, shot_hk_key = -1;
 const char *shot_menu_button;
+bool shot_no_menu_key;
 int shot_stickcal = -1;
 /* --glyph-warm: the button faces a long session has opened asked for first
  * (src/ui.c, button_font), so a shot shows a glyph as it is drawn after an
@@ -397,6 +404,7 @@ const char *shot_hare_move;                         /* --hare-move: the tiles' s
  * state, its hint shown where the state has one: unplugged, nocomputer,
  * noanswer, nodriver, address, noaddress, browser, nobrowser, nonetwork */
 const char *shot_steps_way, *shot_steps_state, *shot_steps_addr;
+const char *shot_steps_away; /* --hare-away ADDRESS: Private Network is up */
 bool shot_steps_noname;      /* ... noname: as when mDNS could not start */
 bool shot_steps_cable_note;  /* --hare-cable-note: the line about which cable */
 const char *shot_wait, *shot_wait_msg;   /* NULL: library.scanning's */
@@ -414,7 +422,8 @@ int shot_osd_boost;              /* ... +CELLS: the boost open past the top */
  * a press of the wrong button KEY, MS ago; --fn-volume the Pixel 2's keys,
  * whose brightness is MENU+VOL. --tour-pick N [MS]: in a choice step, the
  * focus moved to choice N MS ago (default long since); --tour-music a card
- * with menu music, so the strip counts its step. --tour-ids: the handheld's
+ * with menu music, so the strip counts its step. --tour-other stick|select:
+ * Settings landed by the stick's press or SELECT held, not MENU. --tour-ids: the handheld's
  * keys each in a color of its own (td_ids), each color said on stderr
  * ("TOUR-ID: l2 047df8"), so a check reads where the drawing puts a key. */
 int shot_tour = -2;          /* -2 none, -1 the skip message */
@@ -422,6 +431,7 @@ int shot_tour_ms = 2000, shot_tour_done = -1;
 int shot_tour_wrong = -1, shot_tour_wrong_ms = 300;
 int shot_tour_pick = -1, shot_tour_pick_ms = 5000;
 int shot_tour_held = -1;
+int shot_tour_other = -1;    /* 1 the stick's press, 0 SELECT held */
 bool shot_tour_music;
 bool shot_tour_ids;
 int shot_fn_volume;
@@ -462,7 +472,7 @@ void shot_card2_set(app *a)
 		return;
 	}
 	if (strncmp(shot_card2, "pop-", 4) && v && v->list.count > 0) {
-		if (second) v->list.items[v->cursor].card = 1;
+		if (second) sv_game(v, v->cursor)->card = 1;
 		card2_shelf_pose(true, grey, false);
 		free_all_textures(a);
 	}
@@ -598,6 +608,10 @@ bool shot_status_parse(const char *spec)
 		else if (!strcmp(w, "muted")) shot_st.m.muted = true;
 		/* online through a phone's USB tethering: the link mark */
 		else if (!strcmp(w, "tether=on")) shot_st.m.tether = true;
+		/* Private Network: connected, connecting, or lost */
+		else if (!strcmp(w, "mesh=on")) shot_st.m.mesh = STATUS_MESH_UP;
+		else if (!strcmp(w, "mesh=wait")) shot_st.m.mesh = STATUS_MESH_WAIT;
+		else if (!strcmp(w, "mesh=lost")) shot_st.m.mesh = STATUS_MESH_LOST;
 		/* the second card being read: its mark, card2=STEP of its pulse */
 		else if (!strncmp(w, "card2=", 6) && w[6] >= '0' && w[6] <= '9') {
 			shot_st.m.card2 = true;
@@ -687,6 +701,8 @@ int shot_slots, shot_slot_sel;
 int shot_jump;               /* letter-jumps to apply before drawing */
 /* --nowplaying ALBUM [TRACK [SECONDS]], and --paused with it. */
 int   shot_np = -1, shot_np_track, shot_np_paused;
+const char *shot_music;                  /* --music PAGE [N [ROW]]: a music page */
+int   shot_music_arg, shot_music_row;
 /* --locked: the lock screen over it, its hold three fifths done. --video
  * [full|controls]: Now Playing as a video, a test picture for the frame;
  * --video-size WxH that picture's size (640x360), --video-at K G the
@@ -1024,9 +1040,10 @@ static void shot_draw_gamemenu(app *a)
 	 * (src/cheats_screen.h): the Game tab's Cheats row, and its list */
 	if ((shot_cheats || shot_cheats_page >= 0) && a->view[a->sys_cursor].list.count > 0) {
 		const sysview *cv = &a->view[a->sys_cursor];
+		const system_cfg *cs = &a->sys.systems[shelf_owner(a, a->sys_cursor, cv->cursor)];
+		const game_entry *cg = sv_game(cv, cv->cursor);
 
-		cheats_shot_game(&a->sys.systems[shelf_owner(a, a->sys_cursor, cv->cursor)],
-		                 cv->list.items[cv->cursor].file, false);
+		cheats_shot_game(cs, game_system_folder(cs, cg), cg->file, false);
 	}
 	gm_gather(a, &u);
 	if (shot_cheats_page >= 0 && !u.port) {
@@ -1284,11 +1301,13 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_STORE_ORPHAN_PORT: cq_text(q, out, n, item ? item : "Stardew Valley", gb); break;
 	case CQ_GAME_DELETE: case CQ_GAME_DELETE_SYNC: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
 	case CQ_SYNC_STOP: cq_text(q, out, n, "Brick 0C11"); break;
+	case CQ_MESH_SIGN_OUT: cq_text(q, out, n, "Meshnet"); break;
 	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
 	/* a test build's first start: its version */
 	case CQ_TEST_START: cq_text(q, out, n, item ? item : "1.1.2-rc.3"); break;
 	case CQ_COLLECT_DELETE: cq_text(q, out, n, item ? item : "Couch Co-op"); break;
+	case CQ_PLAYLIST_DELETE: cq_text(q, out, n, item ? item : "Road Trip"); break;
 	case CQ_DL_DELETE_VIDEOS: cq_text(q, out, n, mb525); break;
 	case CQ_DL_DELETE_SETS: cq_text(q, out, n, mb38); break;
 	case CQ_DL_SYS_VIDEOS: cq_text(q, out, n, item ? item : "Game Boy", mb525); break;
@@ -1980,6 +1999,10 @@ static void shot_compose_once(app *a)
 		media_shot(a);
 		return;
 	}
+	if (shot_search) {
+		search_shot(a);
+		return;
+	}
 	if (shot_storage) {
 		storage_shot(a);
 		return;
@@ -2115,6 +2138,7 @@ static void shot_compose_once(app *a)
 	if (shot_ra >= 0) ra_shot_draw(a, shot_ra);
 	if (shot_lights >= 0) lights_shot_draw(a, shot_lights);
 	if (shot_sync) sync_shot(a, shot_sync);
+	if (shot_mesh) mesh_shot(a, shot_mesh);
 	if (shot_lights_pick >= 0) {
 		const char *label = NULL;
 		const menu_choice *ch = lights_shot_choice(shot_lights_pick, &label);
@@ -2182,9 +2206,9 @@ static void shot_compose_once(app *a)
 		static char plain[LIB_NAME];
 
 		if (shot_kb_rename_shown && v->list.count > 0) {
-			const game_entry *e = &v->list.items[v->cursor];
+			const game_entry *e = sv_game(v, v->cursor);
 
-			gr_shown_plain(a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)].folder,
+			gr_shown_plain(game_folder(&a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)], e),
 			               e->file, e->name, plain, sizeof plain);
 			kb_placeholder_next(plain);
 			if (shot_kb_rename_empty) shot_kb_text = "";
@@ -2236,10 +2260,15 @@ static void shot_compose_once(app *a)
 	if (shot_shots_said) result_preview(a, T(S_SHOTS_DELETE), T(S_SHOTS_FAILED));
 	if (shot_gm_said >= 0) gm_said_preview(a, shot_gm_said);
 	if (shot_collect_said >= 0) collect_said_preview(a, shot_collect_said);
-	/* --zip-said: a zip whose game Diatom cannot unpack, said under its name */
+	/* --zip-said: a zip whose game Diatom cannot unpack, or (--zip-damaged)
+	 * whose bytes are not the ones it was made of, or (--game-stopped) a game
+	 * that ended by itself as it was played, or (--card-damaged) one no core
+	 * can run, ZyperOS's own files being damaged, said under its name */
 	if (shot_zip_said && a->view[a->sys_cursor].list.count > 0)
-		result_preview(a, a->view[a->sys_cursor].list.items[a->view[a->sys_cursor].cursor].title,
-		               T(S_LAUNCH_ZIP_METHOD));
+		result_preview(a, sv_game(&a->view[a->sys_cursor], a->view[a->sys_cursor].cursor)->title,
+		               T(shot_zip_said == 4 ? S_LAUNCH_CARD_DAMAGED :
+		                 shot_zip_said == 3 ? S_LAUNCH_STOPPED :
+		                 shot_zip_said == 2 ? S_LAUNCH_GAME_DAMAGED : S_LAUNCH_ZIP_METHOD));
 	if (g_p8_said_shot >= 0) p8_said_shot(a, g_p8_said_shot);
 	if (shot_controls >= 0 && (shot_press != SHOT_SWAP || shot_pressed)) {
 		menu_row rows[CTL_MAX_ROWS];
@@ -2277,7 +2306,7 @@ static void shot_compose_once(app *a)
 		ctl_set_chords(&plat_profile()->chords);
 		if (shot_hk_game && sv->list.count > 0) {
 			hs = &a->sys.systems[shelf_owner(a, a->sys_cursor, sv->cursor)];
-			hf = sv->list.items[sv->cursor].file;
+			hf = sv_game(sv, sv->cursor)->file;
 		}
 		if (shot_glyph_warm) {
 			/* The SemiBold sizes the Pixel 2 opened over every screen the
@@ -2323,6 +2352,7 @@ static void shot_compose_once(app *a)
 		menu_draw(a, "ScreenScraper", rows, n, 0, menu_std_width(a), MENU_ZYPEROS);
 	}
 	if (shot_np >= 0) np_shot(a);
+	if (shot_music) music_shot(a, shot_music, shot_music_arg, shot_music_row);
 	if (shot_usb >= 0) {
 		/* The question a computer gets, at rest, as usb_ask asks it: all three tiles,
 		 * or with --usb-ask N plain the two a card without the development image has. In the language that is on, since the
@@ -2567,7 +2597,7 @@ static void shot_compose_once(app *a)
 			                 xs_way_legend());
 			xs_view_draw(a, XS_VIEW_STEPS, head, rows, n, 0.0f);
 		} else {
-			xs_way_set(cable, phone, name, shot_steps_addr ? shot_steps_addr : addr, "4071");
+			xs_way_set(cable, phone, name, shot_steps_addr ? shot_steps_addr : addr, shot_steps_away, "4071");
 			n = xs_way_rows(rows, &st, cable || phone,
 			                cable && shot_steps_cable_note ? T(S_XFER_CABLE_A_TO_C) : NULL,
 			                xs_way_legend());
@@ -2659,7 +2689,7 @@ static void shot_compose_once(app *a)
 		game_meta m;
 
 		if (v->list.count > 0 &&
-		    db_game_get(db_lib(), game_folder(s, &v->list.items[v->cursor]), v->list.items[v->cursor].file, &m) &&
+		    db_game_get(db_lib(), game_folder(s, sv_game(v, v->cursor)), sv_game(v, v->cursor)->file, &m) &&
 		    m.synopsis[0]) {
 			char lines[SYN_WRAP_LINES][CHV_WRAP_COLS];
 			menu_row rows[SYN_ROWS];
@@ -2668,7 +2698,7 @@ static void shot_compose_once(app *a)
 			int nl = syn_layout(m.synopsis, fixed, lines, rows, &loop_at);
 
 			ui_scrim(a->r, 0);
-			menu_draw_ex(a, v->list.items[v->cursor].title, rows, nl, -1, fixed,
+			menu_draw_ex(a, sv_game(v, v->cursor)->title, rows, nl, -1, fixed,
 			             s->accent, NULL, false, loop_at);
 		}
 	}
@@ -3204,10 +3234,13 @@ void shot_motion(app *a)
 		sysview *v = &a->view[a->sys_cursor];
 
 		shot_compose(a);
-		if (v->list.count > 1) {
+		/* the step the shot's time runs over, but --shelf-press's own
+		 * presses are the motion when it has some */
+		if (v->list.count > 1 && !shot_shelf_press) {
 			v->cursor = (v->cursor + 1) % v->list.count;
 			cf_set_cursor_dir(&v->cf, v->cursor, v->list.count, +1);
 		}
+		jumppop_again(t0);
 	} else {
 		shot_compose(a);
 		if (a->sys.count > 1) {
@@ -3297,7 +3330,7 @@ static void shot_flip_theme(app *a)
 		if (!v->tex[i]) {
 			fprintf(stderr, "  BLANK: %s had no card on the frame after the "
 			        "turn, so the shelf had a hole until its card came back\n",
-			        v->list.items[i].title);
+			        sv_game(v, i)->title);
 			shot_failed = 1;
 		}
 	}
@@ -3316,7 +3349,7 @@ static const char *shot_cards_have_feet(const app *a)
 		const sysview *v = &a->view[i];
 
 		for (int k = 0; v->tex && v->cb && k < v->list.count; k++)
-			if (v->tex[k] && !(v->cb[k] > 0.0f)) return v->list.items[k].title;
+			if (v->tex[k] && !(v->cb[k] > 0.0f)) return sv_game(v, k)->title;
 	}
 	return NULL;
 }
@@ -3339,8 +3372,8 @@ void shot_portload_take(app *a)
 
 			if (pass == 0 && !is_port(&a->sys.systems[si])) continue;
 			for (k = 0; k < v->list.count; k++)
-				if (!strcmp(v->list.items[k].title, shot_portload) ||
-				    !strcmp(v->list.items[k].name, shot_portload)) {
+				if (!strcmp(sv_game(v, k)->title, shot_portload) ||
+				    !strcmp(sv_game(v, k)->name, shot_portload)) {
 					a->sys_cursor = si;
 					gi = k;
 					break;
@@ -3382,7 +3415,7 @@ void shot_portload_take(app *a)
 	shot_save(out);
 	SDL_FreeSurface(out);
 	fprintf(stderr, "wrote %s  [portload] %s\n", shot_path,
-	        a->view[a->sys_cursor].list.items[gi].title);
+	        sv_game(&a->view[a->sys_cursor], gi)->title);
 }
 
 /* --loadstate start|continue|load|reset: a game's loading picture as Diatom
@@ -3489,6 +3522,8 @@ static void shot_tour_draw(app *a)
 		tour_set_empty(&t, no_games(a));
 		/* The sticks step where the handheld has it, and in its own shot */
 		tour_set_sticks(&t, plat_stick_tuning_here() || t.step == TOUR_STICKS);
+		tour_other_from(&t);
+		if (shot_tour_other >= 0) tour_pose_other(&t, shot_tour_other);
 		if (t.step == TOUR_STICKS) {
 			const int stage = shot_stickcal >= SCS_REST && shot_stickcal <= SCS_RIGHT_HOLD ? shot_stickcal : SCS_LEFT;
 
@@ -3666,7 +3701,7 @@ void take_shot(app *a)
 		{
 			sysview *v = &a->view[a->sys_cursor];
 			const char *what = a->screen == SCREEN_GAMES && v->list.count > 0
-			                 ? v->list.items[v->cursor].title
+			                 ? sv_game(v, v->cursor)->title
 			                 : a->sys.systems[a->sys_cursor].name;
 			/* Checked rather than assumed. This line once named a focused
 			 * game on a shot with no cards in it. A card drawn on the frame

@@ -1,0 +1,132 @@
+From: plastron
+Subject: [PATCH] usb: dwc2: unconfigure host children before leaving host mode
+
+Not from upstream. When dwc2_drd_role_sw_set() switches from host mode to
+USB_ROLE_NONE or USB_ROLE_DEVICE, it calls dwc2_force_mode(hsotg, false)
+immediately, cutting off the USB bus before attached class drivers'
+.disconnect() callbacks run.
+
+For devices such as the Realtek RTL8821CU (rtw88_8821cu), register writes
+needed to turn off the LED and power down the MAC during .disconnect()
+then fail with -ENODEV / status -104, leaving the dongle powered on and
+its LED frozen in whichever blink phase it happened to be in (seen on
+real BatleXP G350 hardware: Toggle #1 OFF, Toggle #2 stuck solid ON).
+
+Add dwc2_hcd_unconfigure_children() to walk attached root-hub children
+post-order using a heap-allocated snapshot array (holding no nested
+usb_lock_device locks) and call usb_set_configuration(child, -1) while
+the USB bus is still alive. In dwc2_drd_role_sw_set(), resolve
+USB_ROLE_NONE against role_sw_default_mode before locking hsotg->lock and
+unconfigure host children before switching out of host mode.
+---
+ drivers/usb/dwc2/core.h |  2 ++
+ drivers/usb/dwc2/drd.c  | 16 ++++++++++------
+ drivers/usb/dwc2/hcd.c  | 46 ++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 58 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/usb/dwc2/core.h b/drivers/usb/dwc2/core.h
+--- a/drivers/usb/dwc2/core.h
++++ b/drivers/usb/dwc2/core.h
+@@ -1506,6 +1506,7 @@
+ void dwc2_hcd_disconnect(struct dwc2_hsotg *hsotg, bool force);
+ void dwc2_hcd_start(struct dwc2_hsotg *hsotg);
+ void dwc2_hcd_shutdown(struct dwc2_hsotg *hsotg);
++void dwc2_hcd_unconfigure_children(struct dwc2_hsotg *hsotg);
+ int dwc2_core_init(struct dwc2_hsotg *hsotg, bool initial_setup);
+ int dwc2_port_suspend(struct dwc2_hsotg *hsotg, u16 windex);
+ int dwc2_port_resume(struct dwc2_hsotg *hsotg);
+@@ -1535,6 +1536,7 @@
+ static inline void dwc2_hcd_start(struct dwc2_hsotg *hsotg) {}
+ static inline void dwc2_hcd_remove(struct dwc2_hsotg *hsotg) {}
+ static inline void dwc2_hcd_shutdown(struct dwc2_hsotg *hsotg) {}
++static inline void dwc2_hcd_unconfigure_children(struct dwc2_hsotg *hsotg) {}
+ static inline int dwc2_core_init(struct dwc2_hsotg *hsotg, bool initial_setup)
+ { return 0; }
+ static inline int dwc2_port_suspend(struct dwc2_hsotg *hsotg, u16 windex)
+diff --git a/drivers/usb/dwc2/drd.c b/drivers/usb/dwc2/drd.c
+--- a/drivers/usb/dwc2/drd.c
++++ b/drivers/usb/dwc2/drd.c
+@@ -117,15 +117,19 @@
+ 			return ret;
+ 	}
+ 
+-	spin_lock_irqsave(&hsotg->lock, flags);
+-
+ 	if (role == USB_ROLE_NONE) {
+ 		/* default operation mode when usb role is USB_ROLE_NONE */
+ 		if (hsotg->role_sw_default_mode == USB_DR_MODE_HOST)
+ 			role = USB_ROLE_HOST;
+ 		else if (hsotg->role_sw_default_mode == USB_DR_MODE_PERIPHERAL)
+ 			role = USB_ROLE_DEVICE;
+ 	}
++
++	if (role != USB_ROLE_HOST && hsotg->hcd_enabled &&
++	    hsotg->ll_hw_enabled && dwc2_is_host_mode(hsotg))
++		dwc2_hcd_unconfigure_children(hsotg);
++
++	spin_lock_irqsave(&hsotg->lock, flags);
+ 
+ 	if ((IS_ENABLED(CONFIG_USB_DWC2_PERIPHERAL) ||
+ 	     IS_ENABLED(CONFIG_USB_DWC2_DUAL_ROLE)) &&
+diff --git a/drivers/usb/dwc2/hcd.c b/drivers/usb/dwc2/hcd.c
+--- a/drivers/usb/dwc2/hcd.c
++++ b/drivers/usb/dwc2/hcd.c
+@@ -5454,6 +5454,58 @@
+ 	dwc2_vbus_supply_exit(hsotg);
+ }
+ 
++static void dwc2_unconfigure_hub_children(struct usb_device *hdev)
++{
++	struct usb_device **children;
++	struct usb_device *child;
++	int port1, n = 0, i;
++
++	if (!hdev || !hdev->maxchild)
++		return;
++
++	children = kcalloc(hdev->maxchild, sizeof(*children), GFP_KERNEL);
++	if (!children)
++		return;
++
++	usb_lock_device(hdev);
++	usb_hub_for_each_child(hdev, port1, child) {
++		if (n < hdev->maxchild)
++			children[n++] = usb_get_dev(child);
++	}
++	usb_unlock_device(hdev);
++
++	for (i = 0; i < n; i++) {
++		child = children[i];
++		dwc2_unconfigure_hub_children(child);
++		usb_lock_device(child);
++		if (child->state != USB_STATE_NOTATTACHED && child->actconfig)
++			usb_set_configuration(child, -1);
++		usb_unlock_device(child);
++		usb_put_dev(child);
++	}
++
++	kfree(children);
++}
++
++void dwc2_hcd_unconfigure_children(struct dwc2_hsotg *hsotg)
++{
++	struct usb_hcd *hcd;
++	struct usb_device *rhdev;
++
++	if (!hsotg->flags.b.port_connect_status)
++		return;
++
++	hcd = dwc2_hsotg_to_hcd(hsotg);
++	if (!hcd)
++		return;
++
++	rhdev = hcd->self.root_hub;
++	if (!rhdev)
++		return;
++
++	dwc2_unconfigure_hub_children(rhdev);
++}
++
+ /**
+  * dwc2_backup_host_registers() - Backup controller host registers.
+  * When suspending usb bus, registers needs to be backuped

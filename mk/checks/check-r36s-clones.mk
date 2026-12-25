@@ -1,9 +1,12 @@
 CHECKS += check-r36s-clones
 #| the R36S clone boards: each overlay in board/r36s/overlays/clone-*.dtbo is dtc's build of its
 #| .dts and holds its board's lines as the board's stock tree has them (the V12 clones' and the G80
-#| boards', or the K36's and the R36 Ultra's own: the panel's mode and init commands, its reset, its
-#| power switch or RK817 rail, the sticks' enable and which axes turn round, the speaker's amplifier
-#| line and sound card, the second slot, the battery), written out by hand in the check, apart from
+#| boards', or the K36's, the R36 Ultra's and the R36 Ultra X's own: the panel's mode and init
+#| commands, whether its clock lane rests while they go out, its reset, its
+#| power switch or RK817 rail, the sticks' enable and which axes turn round, a button on another line
+#| than the clone tree's (the R36 Ultra X's FN, L2 and R2), the speaker's amplifier
+#| line and sound card, the second slot, the battery, and the charge's voltage where it is lower than
+#| the stock tree's), written out by hand in the check, apart from
 #| the script that makes them; the card carries the clone tree and every overlay, boot-prelude.cmd's
 #| zy_clone= boots them, the installer's Clone boards are the same boards and the kernel has the
 #| amplifier's driver; the clone tree and its overlays name nothing for their one red LED, but the
@@ -21,7 +24,8 @@ CHECKS += check-r36s-clones
 #| D with its amplifier line on gpio3 PC4, or an amplifier on that line fed from HP) with the jack's
 #| polarity, and the battery. Each card, run through the boot scripts, boots the tree its board goes
 #| on with its overlay. Each overlay laid on the built tree it goes on is checked by the image build
-#| (post-image.sh) and `make r36s-kernel`: the clone tree's jack active high there; on the Y3506
+#| (post-image.sh) and `make r36s-kernel`: the clone tree's jack active high and every button there;
+#| on the Y3506
 #| tree every button, the volume keys, the sticks, the RK817's interrupt, the DC port, the OTG
 #| port's 5 V on the RK817's switch, both slots' UHS modes, the board's sound card and jack, the
 #| light (red and blue, blue alone named) and the rails as the board's stock tree has them, and

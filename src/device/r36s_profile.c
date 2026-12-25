@@ -30,8 +30,8 @@
 extern const dev_default dev_coreopts_r36s[];
 
 /* Everything but the screen and the Wi-Fi, the same on every R36S board:
- * the R36S's 640x480 and, as its panel_twin, a clone board's 720x720
- * (below) */
+ * the R36S's 640x480 and, as its panel_twin, a clone board's 720x720, and
+ * as that one's, another's 1024x768 (below) */
 #define R36S_PROFILE \
 	.id = "r36s", \
 	.name = "R36S", \
@@ -149,8 +149,9 @@ extern const dev_default dev_coreopts_r36s[];
 	/* The port's 5 V: a GPIO 5 V switch, the controller's vbus-supply (rk3326-gameconsole-r36s-zyperos.dts) */ \
 	.usb_5v = "vcc_host"
 
-/* The 720x720 board's, below */
+/* The 720x720 board's and the 1024x768 board's, below */
 static const device_profile device_profile_r36s_720;
+static const device_profile device_profile_r36s_1024;
 
 const device_profile device_profile_r36s = {
 	R36S_PROFILE,
@@ -201,5 +202,26 @@ static const device_profile device_profile_r36s_720 = {
 	.wifi = DEV_WIFI_BUILTIN,
 	/* 85 C, the tree's: the R36S's 90 was measured on an R36S, and nobody
 	 * measured this board's heat */
+	.throttle = DEV_THROTTLE_PX30(85),
+	.panel_twin = &device_profile_r36s_1024,
+};
+
+/* Another clone board's 1024x768, the R36 Ultra X's (zy_clone=ultrax, board
+ * GRC802-MB V1.1-20260305): the R36S's 4:3 on a 4.5 in glass by its
+ * listings, 91.4 x 68.6 mm by the diagonal (its stock tree's 153 x 85 mm is
+ * another panel's), so a canvas of 1344 x 1008. It scans as it is seen. FN is
+ * MENU, as on the R36S: it has the key (its overlay has its line). Its
+ * Wi-Fi is the R36 Ultra's RK915, inside, and nobody measured its heat, so
+ * Slow Down At is the tree's. One ran on 1.1.2 with the R36S's own layout
+ * (Board 272), none with this one yet */
+static const device_profile device_profile_r36s_1024 = {
+	R36S_PROFILE,
+	.screen = {
+		.panel_w = 1024, .panel_h = 768, .turn = 0,
+		.active_w_mm = 91.4f, .active_h_mm = 68.6f,
+		.aspect_w = 4, .aspect_h = 3,
+		.still = true,
+	},
+	.wifi = DEV_WIFI_BUILTIN,
 	.throttle = DEV_THROTTLE_PX30(85),
 };

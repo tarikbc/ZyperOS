@@ -160,12 +160,14 @@
       "k36p4",
       "ultrav1",
       "ultrav2",
+      "ultrax",
       "ss2551",
       "ss2601",
       "ssp1",
       "ssp2",
       "ssp4",
-      "ss2548"
+      "ss2548",
+      "ssv06"
     ],
     "handhelds": [
       "r36h",
@@ -538,6 +540,17 @@
         "light": null
       },
       {
+        "id": "ultrax",
+        "name": "R36 Ultra X",
+        "group": "clone",
+        "panel": null,
+        "clone": "ultrax",
+        "tested": false,
+        "handheld": null,
+        "parts": null,
+        "light": null
+      },
+      {
         "id": "ss2551",
         "name": "Y3506_V05_20251215 · 2551 (Panel 3)",
         "group": "clone",
@@ -598,6 +611,17 @@
         "group": "clone",
         "panel": null,
         "clone": "ss2548",
+        "tested": false,
+        "handheld": null,
+        "parts": null,
+        "light": null
+      },
+      {
+        "id": "ssv06",
+        "name": "Y3506_V06_20260120 (Panel 2)",
+        "group": "clone",
+        "panel": null,
+        "clone": "ssv06",
         "tested": false,
         "handheld": null,
         "parts": null,

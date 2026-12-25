@@ -56,25 +56,26 @@ bool savedlib_write(const char *path, const char *version, const savedlib_row *r
 	put_text(f, version);
 	fputc('\n', f);
 	for (i = 0; i < n; i++) {
-		const game_list *l = rows[i].list;
-		int count = l->items ? l->count : 0, ours = 0;
-		int kept = l->skipped < LIB_SKIPS_SHOWN ? l->skipped : LIB_SKIPS_SHOWN;
+		const game_list *l = rows[i].list, *left = rows[i].left ? rows[i].left : l;
+		int count = l->items ? l->count : 0, ours = 0, sib = rows[i].sib;
+		int kept = left->skipped < LIB_SKIPS_SHOWN ? left->skipped : LIB_SKIPS_SHOWN;
 
-		/* The system card's games alone: a second card's joined the shelf
-		 * from its own listing, read again whenever it is in */
-		for (k = 0; k < count; k++) ours += !l->items[k].card;
-		fprintf(f, "shelf\t%d\t%d\t", ours, l->skipped);
+		/* The system card's games in this folder alone: a second card's
+		 * joined the shelf from its own listing, read again whenever it
+		 * is in, and a sibling folder's have a row of their own */
+		for (k = 0; k < count; k++) ours += !l->items[k].card && l->items[k].sib == sib;
+		fprintf(f, "shelf\t%d\t%d\t", ours, left->skipped);
 		put_text(f, rows[i].exts);
 		fputc('\t', f);
 		put_text(f, rows[i].folder);
 		fputc('\n', f);
 		for (k = 0; k < kept; k++) {
 			fputs("skip\t", f);
-			put_text(f, l->skipped_eg[k]);
+			put_text(f, left->skipped_eg[k]);
 			fputc('\n', f);
 		}
 		for (k = 0; k < count; k++) {
-			if (l->items[k].card) continue;
+			if (l->items[k].card || l->items[k].sib != sib) continue;
 			fputs("game\t", f);
 			put_text(f, l->items[k].file);
 			fputc('\t', f);
@@ -275,7 +276,8 @@ static int by_file(const void *a, const void *b)
 	return strcmp((*(const game_entry *const *)a)->file, (*(const game_entry *const *)b)->file);
 }
 
-int savedlib_fill_added(const saved_lib *s, const char *folder, const char *exts, game_list *l)
+int savedlib_fill_added(const saved_lib *s, const char *folder, const char *exts, int sib,
+                        game_list *l)
 {
 	const saved_shelf *sh = NULL;
 	const game_entry **idx;
@@ -294,7 +296,7 @@ int savedlib_fill_added(const saved_lib *s, const char *folder, const char *exts
 		game_entry *g = &l->items[k];
 		const game_entry *key = g, **hit;
 
-		if (g->card || g->added != LIB_ADDED_UNKNOWN) continue;
+		if (g->card || g->sib != sib || g->added != LIB_ADDED_UNKNOWN) continue;
 		hit = n ? bsearch(&key, idx, (size_t)n, sizeof *idx, by_file) : NULL;
 		if (hit) {
 			g->added = (*hit)->added;
