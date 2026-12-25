@@ -11,7 +11,7 @@ import { page, notFound } from "./pages/layout.js";
 import { HANDHELD_IDS } from "./gen/devices.js";
 import { BOARD_IDS } from "./gen/boards.js";
 import { TICKET, takeHeld, askTicket } from "./tickets.js";
-import { handhelds, cutTitle, similar, TEST_VERSION, BOARD_HANDHELDS } from "./requests.js";
+import { TESTS, handhelds, cutTitle, similar, TEST_VERSION, BOARD_HANDHELDS } from "./requests.js";
 import { award, release, giveToy, takeBack } from "./bones.js";
 import { zyper } from "./pages/zyper.js";
 import { tr, tk, en } from "./i18n.js";
@@ -283,7 +283,7 @@ export async function send(req, env, ctx, v) {
       else {
         room--;
         bug = await createRequest(db, { kind: "bug", status: firstStatus(p), title: cutTitle(`Test ${a.n} on the ${where}: ${a.title}`),
-          body: `${a.note || "It did not work."}\n\nFound in the ${v} tests, test ${a.n}: ${a.title}.`, handheld: hh, board: rep.board || undefined, found_on: v, person_id: p.id });
+          body: `${a.note || "It did not work."}\n\nFound in the ${v} tests, test ${a.n}: ${a.title}.`, handheld: hh, board: rep.board || undefined, found_on: v, person_id: p.id, origin_provider: TESTS });
         await addEvent(db, bug, en("From {name}'s {v} test report", { name: p.name, v }), p.id);
       }
       await db.batch([
@@ -295,7 +295,7 @@ export async function send(req, env, ctx, v) {
   }
   if (extra.length) {
     const bug = await createRequest(db, { kind: "bug", status: firstStatus(p), title: cutTitle(`More problems from the ${v} tests on the ${where}`),
-      body: extra.map(a => `Test ${a.n}, ${a.title}: ${a.note || "it did not work."}`).join("\n\n"), handheld: hh, board: rep.board || undefined, found_on: v, person_id: p.id });
+      body: extra.map(a => `Test ${a.n}, ${a.title}: ${a.note || "it did not work."}`).join("\n\n"), handheld: hh, board: rep.board || undefined, found_on: v, person_id: p.id, origin_provider: TESTS });
     await db.batch([
       ...extra.map(a => db.prepare("UPDATE answers SET request_id = ?, gap = ? WHERE report_id = ? AND test_id = ?").bind(bug, a.gap, rep.id, a.test_id)),
       db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(bug, p.id),

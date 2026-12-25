@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, request, signedIn, person } from "./helpers.js";
 import { setStatus } from "../src/db.js";
+import { discordPost } from "../src/discordpost.js";
 // The post form was drawn before these items (linkOpen in src/requests.js)
 beforeEach(async () => { await wipe(); await from(1); });
 const from = t => env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('waiting_links_from', ?)").bind(String(t)).run();
@@ -108,10 +109,21 @@ describe("what stays closed for a visitor", () => {
     expect(mine).toContain("Only you and signed-in people see it");
     expect(mine).not.toContain("Anyone with the link");
   });
-  it("one from Discord, whose form does not say that its link is open", async () => {
-    const id = await item();
-    await set(id, "origin_provider = 'discord', origin_id = '123456789012345678', origin_name = 'sami'");
-    expect((await call(`/board/${id}`)).status).toBe(404);
+  it("one from Discord, until Zyper's form said that its link is open", async () => {
+    const post = told => discordPost({ ...env, ORIGIN: "https://zyperos.com" }, { kind: "bug", title: TITLE, body: BODY, told, user: { id: "123456789012345678", name: "sami" } });
+    const old = (await post()).id;
+    await set(old, "created_at = created_at - 1000");
+    expect((await call(`/board/${old}`)).status).toBe(404);
+    const fresh = (await post(true)).id, r = await call(`/board/${fresh}`), t = await r.text();
+    expect(r.status).toBe(200);
+    expect(main(t)).toContain(TITLE);
+    expect(t).not.toContain("sami");
+    expect((await call(`/board/${old}`)).status).toBe(404);
+  });
+  it("one from a test report, or moved here from another place", async () => {
+    const id = await item({ origin_provider: "tests" }), moved = await item({ origin_provider: "discord", origin_url: "https://discord.com/channels/1/2/3" });
+    await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('waiting_links_from_discord', '1')").run();
+    for (const n of [id, moved]) expect((await call(`/board/${n}`)).status, n).toBe(404);
   });
   it("its pictures, and a comment, a file or a log on it", async () => {
     const id = await item(), key = `r/${id}/abcdefgh.png`;

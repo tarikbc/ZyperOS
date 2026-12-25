@@ -74,7 +74,7 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <a class="tile" href="/board/new?kind=idea">${px("idea", "big")}<b>${tr("An idea")}</b><span>${tr("Something you want ZyperOS to do.")}</span></a></div>` });
   }
   // This form says that a post's link is open: posts from now on are (linkOpen)
-  await openLinks(env).catch(e => console.error("links from", e.message));
+  await openLinks(env, "web").catch(e => console.error("links from", e.message));
   const vs = await versions(env);
   const c = COPY[kind];
   const other = kind === "bug" ? "idea" : "bug";
