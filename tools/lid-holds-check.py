@@ -26,6 +26,7 @@ TICKED = {
 }
 ELSEWHERE = {
     "TASK_COVERS": "MP4's own screen looks for them, and stops as it closes",
+    "TASK_LYRICS": "MP4's Get Lyrics asks for them in a panel of its own, and stops as it closes",
     "TASK_STORAGE": "Storage's own screen walks the card, and stops as it closes",
     "TASK_CARD2": "the shelf steps it, and nothing of it runs in a game",
 }

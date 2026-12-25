@@ -1867,7 +1867,7 @@ static void launch_on(app *a)
 			/* The downloads behind the screens wait while the game runs
 			 * (src/dlq.h): no frame of it is spent on them */
 			dlq_game(true);
-			lid_on_save(lid_save, &(lid_game){ st, a, o, &v->list.items[v->cursor], ds_lang });
+			lid_on_save(lid_save, &(lid_game){ st, a, o, sv_game(v, v->cursor), ds_lang });
 			for (;;) {
 				r = plat_resident_wait();
 				if (r == RES_PAUSED) {
