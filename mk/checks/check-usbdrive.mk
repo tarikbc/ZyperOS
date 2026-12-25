@@ -1,4 +1,5 @@
 CHECKS += check-usbdrive
+#@ handhelds
 #| plastron's usbdrive (src/drive.c), the card as a USB drive: never exported while mounted,
 #| held, or taken by a file system the kernel still has on it; an export ends on the computer's eject, the cable out for 1.5 s, POWER, or no computer in
 #| a minute; the page's numbers (src/drivestat.c): the totals and speeds as the page shows them,
