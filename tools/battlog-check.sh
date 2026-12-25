@@ -46,9 +46,26 @@ chmod +x "$T/pmic"
 printf '#!/bin/sh\n[ -e "%s/card-up" ]\n' "$T" > "$T/mountpoint"
 chmod +x "$T/mountpoint"
 touch "$T/card-up"
-# A lock someone else holds, as flock says it: -n refused, waiting given
-printf '#!/bin/sh\n[ "$1" = -n ] && exit 1\nexit 0\n' > "$T/flock-held"
-chmod +x "$T/flock-held"
+# A lock someone else holds, as flock says it. The other lets go only once it
+# is waited for, by a flock that waits or by a second try, so the order shows
+# a wait, whatever the computer's load: each way flock was asked is written
+# down, one -n alone is refused, and anything after it is given
+cat > "$T/flock-held" << 'EOF'
+#!/bin/sh
+echo "$*" >> "$LOCK_ASKED"
+[ "$(cat "$LOCK_ASKED")" = "-n 9" ] && exit 1
+exit 0
+EOF
+# The same before flock's own: the holder's end is what lets go
+cat > "$T/flock-real" << 'EOF'
+#!/bin/sh
+echo "$*" >> "$LOCK_ASKED"
+[ "$(cat "$LOCK_ASKED")" = "-n 9" ] || kill "$LOCK_HOLDER" 2> /dev/null
+exec flock "$@"
+EOF
+chmod +x "$T/flock-held" "$T/flock-real"
+export LOCK_ASKED="$T/lock-asked"
+lock_asked() { tr '\n' ',' < "$LOCK_ASKED" 2> /dev/null; }
 conf() {
 	cat > "$T/conf" << EOF
 LOG=$T/logs/battery.log
@@ -164,32 +181,33 @@ wait $WATCH 2> /dev/null
 WATCH=
 
 # The power-off never waits for the lock: held by another process, its line
-# goes at once, without registers, and the reader is not asked
+# goes without registers, the lock asked for once and the reader not at all
 conf "20 21 a4" "a4 a2"
-rm -f "$T/asked"
-t0=$(date +%s)
+rm -f "$T/asked" "$LOCK_ASKED"
 FLOCK_T=$T/flock-held run off
-t1=$(date +%s)
 case $(last) in *" off capacity="*" game=no version=1.1.3 regs=busy") ok "the lock held: the power-off's line at once, regs=busy" ;;
 *) bad "the lock held: $(last)" ;; esac
-[ ! -s "$T/asked" ] && [ $((t1 - t0)) -le 2 ] && ok "  ...in $((t1 - t0)) s, the reader not asked" \
-	|| bad "  ...took $((t1 - t0)) s, the reader asked: $(asked)"
+[ ! -s "$T/asked" ] && [ "$(lock_asked)" = "-n 9," ] && ok "  ...the lock asked for once and never waited for, the reader not asked" \
+	|| bad "  ...the lock was asked for: $(lock_asked) the reader: $(asked)"
 # ...and with the real lock where the computer has flock (the device's
-# busybox does): another process holding it, the power-off within 2 s
+# busybox does): the line is there, and the other process still holds it
 if command -v flock > /dev/null 2>&1; then
-	# the holder is the sleep itself (exec), so killing it lets the lock go
-	( flock 9 && exec sleep 30 ) 9>> "$T/lock" &
-	holder=$!
-	n=0
-	while ! FLOCK_T=flock sh -c 'flock -n 9 && exit 1 || exit 0' 9>> "$T/lock" && [ $n -lt 100 ]; do sleep 0.05; n=$((n + 1)); done
-	t0=$(date +%s)
-	FLOCK_T=flock run off
-	t1=$(date +%s)
-	kill $holder 2> /dev/null
-	wait $holder 2> /dev/null
-	case $(last) in *" regs=busy") [ $((t1 - t0)) -le 2 ] && ok "  ...with flock's own lock held by another process: back in $((t1 - t0)) s" \
-		|| bad "  ...with flock: $((t1 - t0)) s" ;;
-	*) bad "  ...with flock: $(last)" ;; esac
+	# the holder is the cat itself (exec), on a pipe nobody writes to, so
+	# killing it, and nothing else, lets the lock go
+	mkfifo "$T/held" "$T/never"
+	( flock 9; echo $? > "$T/held"; exec cat "$T/never" ) 9>> "$T/lock" &
+	WATCH=$!
+	read -r n < "$T/held"
+	[ "$n" = 0 ] || bad "  ...with flock: the lock was not taken ($n)"
+	export LOCK_HOLDER=$WATCH
+	rm -f "$LOCK_ASKED"
+	FLOCK_T=$T/flock-real run off
+	flock -n "$T/lock" true && n=free || n=held
+	kill $WATCH 2> /dev/null
+	wait $WATCH 2> /dev/null
+	WATCH=
+	case $n,$(lock_asked)$(last) in "held,-n 9,"*" regs=busy") ok "  ...with flock's own lock: the line written, and the other process holds it still" ;;
+	*) bad "  ...with flock: the lock $n after it, asked for: $(lock_asked) the line: $(last)" ;; esac
 	FLOCK_T=flock run off
 	case $(last) in *" a4=0xa4 a2=0xa2") ok "  ...and with it free, the registers read under it" ;; *) bad "  ...with flock free: $(last)" ;; esac
 fi

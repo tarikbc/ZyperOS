@@ -157,6 +157,10 @@ su_auto_do su_auto_step(su_auto *a, const su_view *v, unsigned now_ms, long long
 bool su_channel_next(bool test, int answer);
 /* The value of MENU's System Update row: the installed version, or the news. */
 const char *su_menu_value(const su_view *v, char *buf, size_t n);
+/* Whether the kernel's line says that this system runs for one time only, as
+ * the card did not read the slot that starts from now on (zyperos.once=1,
+ * plastron's start-refused.cmd) */
+bool su_start_once(const char *cmdline);
 /* 0.10.0 > 0.9.2; 0.2.0-beta.1 < 0.2.0, as the update program compares */
 int su_version_cmp(const char *a, const char *b);
 /* 14 MB, 6.1 MB, 950 KB: one decimal under 10. */

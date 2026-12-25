@@ -349,17 +349,10 @@ class Tab:
                                                             {'name': 'prefers-reduced-motion', 'value': 'reduce'}])
 
     def js(self, expr):
-        r = self.dt.call('Runtime.evaluate', expression=expr, returnByValue=True, awaitPromise=True)
-        if 'exceptionDetails' in r:
-            raise RuntimeError(f'{expr[:60]}...: {r["exceptionDetails"]}')
-        return r.get('result', {}).get('value')
+        return self.dt.js(expr)
 
     def until(self, expr, seconds=30):
-        """expr again until it holds, at most `seconds`: it returns as soon
-        as it holds, so the ceiling is only how long a loaded machine may
-        take (2026-11-24: 3 s to 15 s waits were guesses under make check's
-        parallel run)"""
-        return wait_for(lambda: self.js(expr), seconds, 0.1)
+        return self.dt.until(expr, seconds)
 
     def open(self, url, before=None):
         """The page at url, `before` run ahead of every script of it"""

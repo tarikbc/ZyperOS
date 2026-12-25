@@ -64,6 +64,7 @@ static struct {
 	/* what it has still to be told */
 	char token[MESH_TOKEN_LEN + 1];
 	bool gave_token, refresh, network, leave;
+	bool needed;               /* a start of the launcher does not hold it back */
 	/* what the launcher last drew */
 	bool changed;
 	bool shot;       /* a made-up network (meshd_shot): a pass does nothing */
@@ -597,7 +598,10 @@ bool meshd_tick(const mesh_facts *f, unsigned now_ms)
 		if (!g.in_game) cont();
 		if (!g.stopped && (int)(now_ms - g.end_by) >= 0) kill((pid_t)g.pid, SIGKILL);
 	} else if (g.run == MR_RUN) {
-		if (!g.pid && g.may_start) start();
+		if (!g.pid && g.may_start) {
+			if (!f->starting || g.needed) start();
+			else if (g.st.state != MS_JOINING) set_state(MS_JOINING, MW_NONE);
+		}
 		cont();
 	} else if (g.run == MR_OFF || g.run == MR_SIGNED_OUT || g.run == MR_CLASH) {
 		if (g.pid) quit_it(false);
@@ -703,7 +707,7 @@ void meshd_sign_in(const mesh_service *svc, const char *token)
 		unlink(path);
 		g.other = true;
 		set_state(MS_JOINING, MW_NONE);
-		g.signed_in = g.on = g.may_start = true;
+		g.signed_in = g.on = g.may_start = g.needed = true;
 		db_set_int(db_dev(), KEY_ON, 1);
 		/* What the row says until the next pass */
 		if (g.run == MR_SIGNED_OUT || g.run == MR_OFF) g.run = MR_RUN;
@@ -729,7 +733,7 @@ void meshd_set_on(bool on)
 	LOCK();
 	if (g.signed_in && on != g.on) {
 		g.on = on;
-		g.may_start = true;
+		g.may_start = g.needed = true;
 		db_set_int(db_dev(), KEY_ON, on);
 		if (!on) g.run = MR_OFF;
 		g.refresh = on;   /* its first word, once it runs: a new list */
@@ -741,6 +745,7 @@ void meshd_set_on(bool on)
 void meshd_refresh(void)
 {
 	LOCK();
+	g.needed = true;
 	g.refresh = g.pid > 0;
 	UNLOCK();
 }
@@ -749,7 +754,7 @@ void meshd_retry(void)
 {
 	LOCK();
 	g.refresh = g.pid > 0;
-	g.may_start = true;
+	g.may_start = g.needed = true;
 	if (g.st.state == MS_FAILED) set_state(MS_JOINING, MW_NONE);
 	UNLOCK();
 }
