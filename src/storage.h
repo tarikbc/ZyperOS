@@ -38,7 +38,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define ST_MAX_SYS     64
+#define ST_MAX_SYS     96
+#define ST_MAX_FOLDERS 160
 #define ST_FOLDER      96
 #define ST2_UNREAD     24             /* the second card's unread folders' names kept */
 #define ST_RACY_S      2
@@ -54,7 +55,8 @@ typedef enum {
 	STC_GAMES, STC_SAVES, STC_ART, STC_MEDIA, STC_ZYPEROS, STC_OTHER, STC_COUNT
 } st_cat;
 
-/* A system: its folders' bytes */
+/* A system: its folders' bytes. One whose shelf shows several folders
+ * (src/library.h) has them all in its one row, by its own. */
 typedef struct {
 	char folder[ST_FOLDER];          /* Roms/<folder> */
 	unsigned long long games;        /* Roms/<folder>, all but .media */
@@ -136,7 +138,10 @@ typedef struct {
 /* The systems the walk measures, by folder (systems.cfg's, MP4's none), and
  * which of them is the Ports shelf's (core "port"), NULL for none */
 typedef struct {
-	const char *folders[ST_MAX_SYS];
+	const char *folders[ST_MAX_FOLDERS];
+	/* The own folder of the system a folder is another of (src/library.h),
+	 * whose row has its numbers; NULL for a system's own */
+	const char *system[ST_MAX_FOLDERS];
 	int n;
 	const char *ports;
 } st_systems;
@@ -200,6 +205,22 @@ typedef struct {
 /* Put `n` rows in `mode`'s order; false when there was no memory, and
  * nothing moved */
 bool st_sort_items(st_item *v, int n, st_sort mode);
+
+/* Which row it is, whatever place a list read again gives it: its kind and
+ * what names it on the card (a folder, or a file's path; NULL for a kind there
+ * is one of). The place in the list it came from is no name: a game deleted moves
+ * every one after it. */
+typedef struct {
+	int kind;
+	unsigned id;
+} st_key;
+
+st_key st_key_of(int kind, const char *name);
+
+/* Where `want` is among `n` rows made again, the first row's key at `first`
+ * and each next `stride` bytes on; `sel` in the list, or its last row, when it
+ * is not there any more. 0 for no rows. */
+int st_key_at(const st_key *first, size_t stride, int n, st_key want, int sel);
 
 /* The order after `mode`: Size, A to Z, Last Played and round, Last Played
  * left out of a list that has no such time (`has_last` false) */

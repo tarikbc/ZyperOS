@@ -11,6 +11,7 @@
 
 #include "artscrape.h"
 #include "artshrink.h"
+#include "dlcard2.h"
 #include "i18n.h"
 
 static const systems_cfg *g_sys;
@@ -24,11 +25,14 @@ void hareart_init(const systems_cfg *sys, const char *roms_dir)
 
 /* ---- the answers ------------------------------------------------------- */
 
-static bool shelf_dir(const system_cfg *sc, char *dir, size_t n)
+/* A folder of a shelf's games, and what of it is another's (dlcard2.h):
+ * the `k`th its shelf shows (src/library.h) */
+static bool shelf_dir(const system_cfg *sc, const char *folder, int k, char *dir, size_t n, dl_apart *apart)
 {
 	struct stat st;
 
-	if (snprintf(dir, n, "%s/%s", g_roms, sc->folder) >= (int)n) return false;
+	if (!folder || !dl_apart_of(apart, sc, NULL, k)) return false;
+	if (snprintf(dir, n, "%s/%s", g_roms, folder) >= (int)n) return false;
 	return stat(dir, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
@@ -45,25 +49,34 @@ char *hareart_wanted(size_t *len, char *why, size_t wn)
 {
 	hj o = { 0 };
 	bool first = true;
-	int i, k;
+	const char *folder;
+	int i, k, f;
 
 	if (!g_sys) { snprintf(why, wn, "%s", T(S_HARE_NO_SHELVES)); return NULL; }
 	hj_lit(&o, "{\"shelves\":[");
-	for (i = 0; i < g_sys->count; i++) {
+	/* A shelf of several folders (src/library.h) is one for each here: a
+	 * cover goes beside its game */
+	for (i = f = 0; i < g_sys->count; f++) {
 		const system_cfg *sc = &g_sys->systems[i];
 		char dir[1100];
+		dl_apart apart;
 		int missing;
 
+		if (!(folder = lib_shelf_folder(sc->home, sc->folder, f, NULL))) {
+			i++;
+			f = -1;
+			continue;
+		}
 		/* A shelf libretro has no collection for (MP4, or one added to
 		 * systems.cfg later) has nothing to look in. */
-		if (!art_collection(sc->folder, 0) || !shelf_dir(sc, dir, sizeof dir)) continue;
-		if ((missing = art_missing(dir, sc->exts, NULL, NULL)) == 0) continue;
+		if (!art_collection(sc->folder, 0) || !shelf_dir(sc, folder, f, dir, sizeof dir, &apart)) continue;
+		if ((missing = art_missing_apart(dir, sc->exts, &apart, NULL, NULL)) == 0) continue;
 		if (!first) hj_lit(&o, ",");
 		first = false;
 		hj_lit(&o, "{\"name\":");
 		hj_str(&o, sc->name);
 		hj_lit(&o, ",\"folder\":");
-		hj_str(&o, sc->folder);
+		hj_str(&o, folder);
 		hj_lit(&o, ",\"collections\":[");
 		for (k = 0; art_collection(sc->folder, k); k++) {
 			if (k) hj_lit(&o, ",");
@@ -74,7 +87,7 @@ char *hareart_wanted(size_t *len, char *why, size_t wn)
 		/* The games themselves, by stem: the page asks for each by its own
 		 * name before anything else, which needs no listing at all. */
 		hj_lit(&o, ",\"games\":[");
-		art_missing(dir, sc->exts, wanted_one, &o);
+		art_missing_apart(dir, sc->exts, &apart, wanted_one, &o);
 		hj_lit(&o, "]}");
 	}
 	hj_lit(&o, "]}");
@@ -92,6 +105,7 @@ typedef struct {
 	const char *folder, *names, *dat;
 	const system_cfg *sc;
 	char        dir[1100];
+	dl_apart    apart;
 	int         found, left;
 } matching;
 
@@ -164,17 +178,21 @@ static void nointro_one(const char *stem, void *ctx)
 
 static bool find_shelf(matching *m, char *why, size_t wn)
 {
-	int i;
+	const char *f;
 
 	if (!g_sys) { snprintf(why, wn, "%s", T(S_HARE_NO_SHELVES)); return false; }
-	for (i = 0; i < g_sys->count; i++)
-		if (!strcmp(g_sys->systems[i].folder, m->folder)) break;
-	if (i == g_sys->count || !shelf_dir(&g_sys->systems[i], m->dir, sizeof m->dir)) {
-		snprintf(why, wn, "%s", T(S_HARE_NO_SHELF));
-		return false;
+	for (int i = 0; i < g_sys->count; i++) {
+		const system_cfg *sc = &g_sys->systems[i];
+
+		for (int k = 0; (f = lib_shelf_folder(sc->home, sc->folder, k, NULL)); k++) {
+			if (strcmp(f, m->folder)) continue;
+			if (!shelf_dir(sc, f, k, m->dir, sizeof m->dir, &m->apart)) break;
+			m->sc = sc;
+			return true;
+		}
 	}
-	m->sc = &g_sys->systems[i];
-	return true;
+	snprintf(why, wn, "%s", T(S_HARE_NO_SHELF));
+	return false;
 }
 
 /* {"matches":[...],"left":N}, the .media folder made when anything matched. */
@@ -184,7 +202,7 @@ static char *run(matching *m, void (*fn)(const char *, void *), size_t *len,
 	char media[1200];
 
 	hj_lit(m->o, "{\"matches\":[");
-	art_missing(m->dir, m->sc->exts, fn, m);
+	art_missing_apart(m->dir, m->sc->exts, &m->apart, fn, m);
 	hj_lit(m->o, "],\"left\":");
 	hj_int(m->o, m->left);
 	hj_lit(m->o, "}");

@@ -328,8 +328,15 @@ static void fill(struct pg_color_lut *lut, uint32_t n, int raw, const panelgamma
 		uint32_t pos = i * 255u * 256u / (n - 1), lo = pos >> 8, f = pos & 255, hi = lo < 255 ? lo + 1 : 255;
 		uint16_t v[3];
 
-		for (ch = 0; ch < 3; ch++)
-			v[ch] = (uint16_t)((out[ch][lo] * (256 - f) + out[ch][hi] * f));
+		/* 255 is 65535, as DRM has a full channel: 255 << 8 came out of
+		 * the kernel's rounding to 8 bits as 254 (drm_color_lut_extract,
+		 * every value from 129 up one less), and as 1020 of 1023 in the
+		 * A523's 10 bits */
+		for (ch = 0; ch < 3; ch++) {
+			uint32_t x = out[ch][lo] * (256 - f) + out[ch][hi] * f;
+
+			v[ch] = (uint16_t)(x + (x >> 8));
+		}
 		lut[i].red = v[0];
 		lut[i].green = v[1];
 		lut[i].blue = v[2];

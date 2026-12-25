@@ -146,6 +146,7 @@ struct dma_buf_sync { __u64 flags; };
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <sys/stat.h>
@@ -1045,7 +1046,9 @@ static bool chip_temp(int *mc)
 	return true;
 }
 
-/* The degrees "Getting hot" is said at: the trip the kernel has now, which the
+/* The degrees "Getting hot" is said at: the profile's own where they do not
+ * follow the trip (warn_c, the TrimUI handhelds' 85 C), as the launcher's
+ * throttle_apply; else the trip the kernel has now, which the
  * launcher gave it at its start (MENU > System > Slow Down At). Not worked out
  * again here: the default is the panel_twin's own on an R36 Ultra, and its
  * panel is not known yet as portkeys starts (find_crtc). Where no trip can be
@@ -1058,9 +1061,10 @@ static int heat_trip_c(int saved, const char *sysroot)
 	int c;
 
 	if (p->throttle.tree_c <= 0) return 0;
-	c = thermal_trip_c(p->thermal_zones, p->throttle.trip, sysroot);
-	if (throttle_index(p->throttle.tree_c, c) >= 0) return c;
-	return throttle_valid(p->throttle.tree_c, p->throttle.def_c, saved);
+	if (p->throttle.warn_c > 0) return p->throttle.warn_c;
+	c = thermal_trip_c(dev_throttle_zones(p), p->throttle.trip, sysroot);
+	if (throttle_index(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, c) >= 0) return c;
+	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c, saved);
 }
 
 /* A notice from the launcher's file, in its units, premultiplied; malloc'd,
@@ -2563,14 +2567,25 @@ static pid_t port_group(void)
 
 /* The launcher started for the menu, `arg` after the tag and the game
  * (NULL for none: the menu), as the first thing the kernel would kill if
- * memory runs out (PORT_MENU_OOM): its pid, or -1 */
+ * memory runs out (PORT_MENU_OOM): its pid, or -1.
+ *
+ * It ends with this process. Each caller waits for it to its end, TERM or
+ * not, so launch.sh, which waits for portkeys, finds no menu left up; a
+ * portkeys that went first (killed) would leave it holding the display the
+ * launcher takes next, so the kernel TERMs it then, as the launcher's own
+ * children are (src/spawn.c). launch.sh ended it by the name zyperos.elf
+ * before, which the kernel's follower has too. */
 static pid_t menu_spawn(const char *arg)
 {
-	pid_t child = fork();
+	pid_t parent = getpid(), child = fork();
 
 	if (child == 0) {
-		int o = open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC);
+		int o;
 
+		prctl(PR_SET_PDEATHSIG, SIGTERM);
+		/* Gone already, between the fork and that: no TERM will come */
+		if (getppid() != parent) _exit(127);
+		o = open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC);
 		if (o >= 0) {
 			if (write(o, PORT_MENU_OOM, strlen(PORT_MENU_OOM)) < 0) {}
 			close(o);

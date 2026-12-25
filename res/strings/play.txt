@@ -87,6 +87,42 @@ it = La partita è finita
 vi = Trò chơi đã kết thúc
 ko = 게임이 끝났습니다
 
+[play.state.full_sub]
+note = The line under "The game is full" on the friend's page, which then shows only Zyper, those words and this line: every player's place is taken, the page tries again by itself every 2 seconds and plays when one is free. Nothing to press.
+en = This page joins by itself when a place is free.
+zh-Hans = 有空位时，此页面会自动加入。
+es = Esta página se une sola cuando haya un lugar libre.
+pt-BR = Esta página entra sozinha quando houver um lugar livre.
+fr = Cette page rejoint la partie toute seule dès qu'une place se libère.
+de = Diese Seite tritt von selbst bei, sobald ein Platz frei ist.
+ja = 空きができると、このページは自動で参加します。
+it = Questa pagina si unisce da sola quando si libera un posto.
+vi = Trang này sẽ tự tham gia khi có chỗ trống.
+ko = 자리가 나면 이 페이지가 자동으로 참가합니다.
+[play.state.stopped_sub]
+note = The line under "The host stopped Player 2" on the friend's page: the game goes on at the handheld, the page keeps trying and plays again by itself if the host starts Player 2 again. Player 2 as player2.row names it. Nothing to press.
+en = The game plays here again when the host starts Player 2.
+zh-Hans = 主机重新开启玩家 2 后，游戏会在这里继续。
+es = El juego vuelve aquí cuando el anfitrión inicie el Jugador 2.
+pt-BR = O jogo volta aqui quando o anfitrião iniciar o Jogador 2.
+fr = Le jeu reprend ici dès que l'hôte relance Joueur 2.
+de = Das Spiel läuft hier weiter, sobald der Host Spieler 2 wieder startet.
+ja = ホストがプレイヤー 2 を開始すると、ここでまた遊べます。
+it = Il gioco riprende qui quando l'host avvia di nuovo Giocatore 2.
+vi = Trò chơi sẽ tiếp tục ở đây khi chủ máy bật lại Người chơi 2.
+ko = 호스트가 2P를 다시 시작하면 여기서 게임이 이어집니다.
+[play.state.ended_sub]
+note = The line under "The game ended" on the friend's page: the game on the handheld is over and nothing more happens here.
+en = You can close this page.
+zh-Hans = 你可以关闭此页面了。
+es = Ya puedes cerrar esta página.
+pt-BR = Você já pode fechar esta página.
+fr = Vous pouvez fermer cette page.
+de = Du kannst diese Seite schließen.
+ja = このページは閉じてかまいません。
+it = Puoi chiudere questa pagina.
+vi = Bạn có thể đóng trang này.
+ko = 이 페이지를 닫아도 됩니다.
 [play.pin_closed]
 note = On the PIN screen, after 10 wrong PINs in all for this game's code, from any browser: the handheld takes no PIN until its player stops Player 2 and starts it again, which makes a new code to scan. "The host" is the handheld's player, as in play.state.stopped; Player 2 as player2.row names it.
 en = Too many wrong PINs. Ask the host to stop Player 2 and start it again for a new code.

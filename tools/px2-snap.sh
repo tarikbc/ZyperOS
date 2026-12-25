@@ -166,6 +166,15 @@ game_open() {
 # The launcher answers --game-rows: one from before it would start a second
 # launcher for an argument it does not know
 rows_ok() { [ -x "$ELF" ] && grep -q -- '--game-rows-put' "$ELF"; }
+# The launcher's pid: the zyperos.elf with no argument, as launch.sh starts
+# it. Never the kernel's follower (--kernel-follow), which has the name too
+# and which nothing starts again; not by pidof's order either
+launcher_pid() {
+	for p in $(pidof zyperos.elf 2> /dev/null); do
+		case $(tr '\0' ' ' < "/proc/$p/cmdline" 2> /dev/null) in *zyperos.elf\ ) echo "$p"; return 0 ;; esac
+	done
+	return 1
+}
 
 cmd_save() {
 	[ $# -ge 1 ] || usage
@@ -268,14 +277,14 @@ cmd_restore() {
 	fi
 	sync
 	echo "px2-snap: $name: $back file(s) put back, $gone removed${changed:+, the rows put back}"
-	if [ -n "$changed" ] && [ -n "$restart" ] && pid=$(pidof zyperos.elf); then
+	if [ -n "$changed" ] && [ -n "$restart" ] && pid=$(launcher_pid); then
 		# launch.sh starts it again; five starts under 5 s in a row power
 		# the handheld off, so never one that has only just started
-		up=$(cut -d' ' -f22 "/proc/${pid%% *}/stat" 2> /dev/null)
+		up=$(cut -d' ' -f22 "/proc/$pid/stat" 2> /dev/null)
 		hz=100
 		now_t=$(cut -d. -f1 /proc/uptime)
 		[ -n "$up" ] && [ $((now_t - up / hz)) -lt 6 ] && sleep 6
-		kill ${pid%% *} 2> /dev/null && echo "px2-snap: the launcher is starting again"
+		kill "$pid" 2> /dev/null && echo "px2-snap: the launcher is starting again"
 	fi
 }
 
